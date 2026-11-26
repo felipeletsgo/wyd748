@@ -62,8 +62,45 @@ int RunReceivedPacketDispatchWorldStateTests(int& checks)
     check(!drop_list::Parse(&invalid,sizeof(invalid),parsed),"drop page cannot exceed total");
     invalid=drop;std::memset(invalid.Rows[0].Monster,'x',48);
     check(!drop_list::Parse(&invalid,sizeof(invalid),parsed),"drop names need a terminator");
-    invalid=drop;invalid.Version=2;
+    invalid=drop;invalid.Version=3;
     check(!drop_list::Parse(&invalid,sizeof(invalid),parsed),"unknown drop version rejected");
+
+    auto catalog = drop;
+    catalog.Version = drop_list::CatalogVersion;
+    catalog.Rows[0] = {};
+    catalog.Rows[0].SelectionLow = 0xABCDEF01u;
+    catalog.Rows[0].SelectionHigh = 0x12345678u;
+    std::memcpy(catalog.Rows[0].Monster, "Skeleton", 9);
+    check(drop_list::Parse(&catalog, sizeof(catalog), parsed) &&
+        parsed.Rows[0].MonsterSelection() == 0x12345678ABCDEF01ull &&
+        received_packet::CanDispatch({drop_list::ResultOpcode, reinterpret_cast<const char*>(&catalog), sizeof(catalog)}),
+        "monster catalog carries a complete selection but no relationship");
+    invalid = catalog; invalid.Rows[0].SelectionHigh = 0;
+    check(!drop_list::Parse(&invalid, sizeof(invalid), parsed), "a monster selection needs a generation");
+    invalid = catalog; invalid.Rows[0].Item = 412;
+    check(!drop_list::Parse(&invalid, sizeof(invalid), parsed), "a monster catalog cannot include an item");
+    pending.Begin(catalog.ID, catalog.Mode, catalog.Version);
+    check(!pending.Consume(drop) && pending.Consume(catalog), "a legacy reply cannot consume a catalog request");
+
+    auto items = catalog;
+    items.Mode = drop_list::Items;
+    items.Rows[0] = {};
+    items.Rows[0].Item = 412;
+    check(drop_list::Parse(&items, sizeof(items), parsed), "the item catalog carries only the exact item ID");
+    invalid = items; invalid.Rows[0].Current = 1;
+    check(!drop_list::Parse(&invalid, sizeof(invalid), parsed), "the item catalog rejects detail fields");
+    auto detail = drop;
+    detail.Version = drop_list::CatalogVersion;
+    detail.Mode = drop_list::ItemSources;
+    check(drop_list::Parse(&detail, sizeof(detail), parsed), "item sources keep the original chance fields");
+    pending.Begin(detail.ID, detail.Mode, detail.Version);
+    check(!pending.Consume(items) && pending.Consume(detail), "a catalog reply cannot replace its detail view");
+
+    drop_list::Query selected{};
+    selected.SetSelection(0x12345678ABCDEF01ull);
+    const unsigned char selectionBytes[] = {0x01, 0xEF, 0xCD, 0xAB, 0x78, 0x56, 0x34, 0x12};
+    check(std::memcmp(selected.Text, selectionBytes, sizeof(selectionBytes)) == 0 && selected.Text[8] == 0 &&
+        selected.Items[0] == 0, "detail queries encode an exact little-endian selection with zero padding");
 
     // Both instance counters use MSG_STANDARDPARM: a 16-byte envelope
     // with the integer value at offset 12. The callback receives the same

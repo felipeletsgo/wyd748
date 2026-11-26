@@ -120,11 +120,12 @@ type postgresCharacter struct {
 // accountSnapshot is immutable once created. This lets autosave leave the game
 // loop without observing pointers the World keeps changing.
 type accountSnapshot struct {
-	key        string
-	display    string
-	payload    []byte
-	characters []postgresCharacter
-	items      []postgresItem
+	key          string
+	display      string
+	payload      []byte
+	characters   []postgresCharacter
+	items        []postgresItem
+	leaseSession int64
 }
 
 type postgresCharStateSnapshot struct {
@@ -167,6 +168,9 @@ type PostgresStore struct {
 	writeSeq         atomic.Uint64
 	coalesced        atomic.Uint64
 	guildExportGen   atomic.Uint64
+
+	// Shared exports reread committed guild rows after local or peer writes.
+	sharedGuildExportWake chan struct{}
 	// instanceExportGen coalesces rollback exports of the instance rows (W8).
 	instanceExportGen atomic.Uint64
 	// guildStateExportGen coalesces exports of the guild rows (W8).
@@ -804,6 +808,10 @@ func (s *PostgresStore) retryDerived(job postgresWriteJob) {
 }
 
 func (s *PostgresStore) scheduleGuildExport(guilds *model.GuildRegistry) {
+	if s.sharedGuildExportWake != nil {
+		s.WakeSharedGuildExport()
+		return
+	}
 	if guilds == nil || s.guildsTxtPath == "" {
 		return
 	}
@@ -900,14 +908,16 @@ func snapshotAccount(acc *model.Account) (*accountSnapshot, error) {
 		return nil, fmt.Errorf("store: invalid account %q: %w", acc.Name, err)
 	}
 	snapshot := &accountSnapshot{
-		key:     strings.ToLower(acc.Name),
-		display: acc.Name,
+		key:          strings.ToLower(acc.Name),
+		display:      acc.Name,
+		leaseSession: acc.PersistenceLeaseSession,
 	}
+	repairLegacyAlternateFaceUIDs(acc)
 	seenUID := make(map[string]string)
-	for _, ref := range accountItemRefs(acc) {
+	for ref := range accountItemRefs(acc) {
 		item := ref.item
 		if item.Index == 0 {
-			if item.UID != "" || item.ActivatedUnix != 0 || item.ExpiresUnix != 0 {
+			if item.UID != "" || item.ActivatedUnix != 0 || item.ExpiresUnix != 0 || item.PausedUnix != 0 {
 				return nil, fmt.Errorf("store: account %q empty %s has identity/expiry", acc.Name, ref.location)
 			}
 			continue
@@ -1307,6 +1317,7 @@ func writeAccountSnapshots(ctx context.Context, tx pgx.Tx, snapshots []*accountS
 		rows.Close()
 	}
 	changed := make(map[string]struct{}, len(desired))
+	var removed []pgtype.UUID
 	for uid, current := range existing {
 		want, ok := desired[uid]
 		if ok && current.account == want.account && current.location == want.item.location &&
@@ -1314,11 +1325,14 @@ func writeAccountSnapshots(ctx context.Context, tx pgx.Tx, snapshots []*accountS
 			current.activatedUnix == want.item.activatedUnix && current.expiresUnix == want.item.expiresUnix {
 			continue
 		}
-		if _, err := tx.Exec(ctx, `DELETE FROM item_instances WHERE uid=$1`, currentUID(current.uid)); err != nil {
-			return err
-		}
+		removed = append(removed, currentUID(current.uid))
 		if ok {
 			changed[uid] = struct{}{}
+		}
+	}
+	if len(removed) > 0 {
+		if _, err := tx.Exec(ctx, `DELETE FROM item_instances WHERE uid=ANY($1)`, removed); err != nil {
+			return err
 		}
 	}
 	for uid := range desired {
@@ -1818,7 +1832,7 @@ func (s *PostgresStore) saveGameStateWithInstanceState(state *model.InstanceStat
 	if state != nil {
 		s.scheduleInstanceExport()
 	}
-	if guilds != nil && s.guildsTxtPath != "" {
+	if guilds != nil && (s.guildsTxtPath != "" || s.sharedGuildExportWake != nil) {
 		// Guilds.txt is a derived artifact: the PostgreSQL commit above is the
 		// truth. An export failure is retried and never reaches the handler as
 		// if the authoritative transaction had failed.
@@ -1892,7 +1906,7 @@ func (s *PostgresStore) SavePlayerState(guilds *model.GuildRegistry, account *mo
 	}); err != nil {
 		return err
 	}
-	if guilds != nil && s.guildsTxtPath != "" {
+	if guilds != nil && (s.guildsTxtPath != "" || s.sharedGuildExportWake != nil) {
 		s.scheduleGuildExport(guilds)
 		s.scheduleGuildStateExport()
 	}

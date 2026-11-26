@@ -369,6 +369,7 @@ int SGridControl::TradeItemOnTradeInv2(int& nCellX, int& nCellY, TMFieldScene*& 
 			pFScene->m_pControlContainer->SetFocusedControl(pEdit);
 
 			memset(pEdit->m_strComposeText, 0, sizeof(pEdit->m_strComposeText));
+			pEdit->m_nMaxStringLen = 10;
 			pEdit->SetText((char*)"");
 			pInputGold->SetVisible(1);
 			// FieldScene2.bin has no 7.59 chat selector. The native 7.48 path

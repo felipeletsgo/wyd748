@@ -10,6 +10,7 @@ import (
 
 func testSpatialWorld(mobs []*Mob, players ...*Player) *World {
 	w := &World{
+		npcRoles:       testNPCRoles(),
 		mobs:           mobs,
 		players:        make(map[*gameNet.Session]*Player),
 		playersByID:    make(map[uint16]*Player),

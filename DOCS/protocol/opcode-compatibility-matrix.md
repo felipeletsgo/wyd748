@@ -257,6 +257,8 @@ regeneration includes later source changes but retains these limits:
 - Regeneration now includes coordinated extensions `0x7F12`, `0x7F20`,
   `0x7F21`, `0x7F22`, `0x7F30` and `0x7F40`. Their native B flags are expected;
   they do not establish end-to-end coverage or native parity.
+- The generated table omits Drop list `0x7F41`–`0x7F42` and Party Manager
+  `0x7F43`–`0x7F44`. See the [current opcode contracts](../wire-opcode-catalog.md#drop-list-and-party-manager).
 - The server-send column omits Go emitters for `0x52A`, `0xD1D` and `0x3A2`.
 - Gap D shows 0 because these sizes were not compared. Six received sizes
   differ from native 7.48 as coordinated extensions that the Go builders also

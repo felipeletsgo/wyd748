@@ -372,3 +372,50 @@ func TestCounterUnlockRewardsOnce(t *testing.T) {
 		t.Fatal("unlock repetido consumiu/persistiu o segundo item")
 	}
 }
+
+func TestCounterUnlockFallbackPreservesStateOnCapacityAndStoreFailure(t *testing.T) {
+	t.Run("empty counter rule", func(t *testing.T) {
+		w, p, st := useItemWorld(model.VolatileRule{})
+		before := p.Char.Inv[0]
+
+		w.useCounterGrantOnce(p.Session, p, &p.Char.Inv[0], 0, model.VolatileRule{Consume: true}, 1)
+
+		if p.Char.Inv[0] != before || st.saves != 0 {
+			t.Fatalf("empty counter rule changed item or saved: item=%+v saves=%d", p.Char.Inv[0], st.saves)
+		}
+	})
+
+	t.Run("full inventory", func(t *testing.T) {
+		rule := model.VolatileRule{
+			Consume: false, Counters: map[string]uint32{"event_pass": 1}, RewardItems: []uint16{200},
+		}
+		w, p, st := useItemWorld(rule)
+		for slot := 1; slot < model.PlayerCarrySlots; slot++ {
+			p.Char.Inv[slot] = model.Item{Index: 200}
+		}
+		before := p.Char.Inv
+
+		w.useCounterGrantOnce(p.Session, p, &p.Char.Inv[0], 0, rule, 1)
+
+		if !reflect.DeepEqual(p.Char.Inv, before) || counterBalance(p, "event_pass") != 0 || st.saves != 0 {
+			t.Fatalf("full inventory changed state: item=%d counter=%d saves=%d",
+				p.Char.Inv[0].Index, counterBalance(p, "event_pass"), st.saves)
+		}
+	})
+
+	t.Run("persistence failure", func(t *testing.T) {
+		rule := model.VolatileRule{
+			Consume: true, Counters: map[string]uint32{"event_pass": 1}, RewardItems: []uint16{200},
+		}
+		w, p, st := useItemWorld(rule)
+		st.err = errors.New("database unavailable")
+		beforeChar, beforeCounters := cloneCharacterState(p.Char), copyCounters(p)
+
+		w.useCounterGrantOnce(p.Session, p, &p.Char.Inv[0], 0, rule, 1)
+
+		if !reflect.DeepEqual(*p.Char, beforeChar) || !reflect.DeepEqual(p.SpecialCoins, beforeCounters) || st.saves != 1 {
+			t.Fatalf("failed save was not rolled back: item=%d counter=%d saves=%d",
+				p.Char.Inv[0].Index, counterBalance(p, "event_pass"), st.saves)
+		}
+	})
+}

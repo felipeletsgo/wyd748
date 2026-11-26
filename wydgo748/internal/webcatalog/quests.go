@@ -34,6 +34,8 @@ type Recharge struct {
 	Quantity uint32 `json:"quantity"`
 }
 
+var publicCounterNames = map[string]string{"kefra_ticket": "Kefra entries"}
+
 // Quest is a public configuration snapshot, not a player's progress or a
 // promise that the server will accept an interaction. Levels are display-based.
 type Quest struct {
@@ -84,11 +86,11 @@ func ProjectQuests(file model.QuestFile, zones model.QuestZoneFile, items []Item
 	projectCounters := func(values map[string]uint32) ([]Counter, error) {
 		result := []Counter{}
 		for key, quantity := range values {
-			// The only currently verified public counter binding.
-			if key != "kefra_ticket" {
+			name, supported := publicCounterNames[key]
+			if !supported {
 				return nil, fmt.Errorf("unsupported public quest counter %q", key)
 			}
-			result = append(result, Counter{Name: "Kefra entries", Quantity: quantity})
+			result = append(result, Counter{Name: name, Quantity: quantity})
 		}
 		return result, nil
 	}
@@ -142,11 +144,9 @@ func ProjectQuests(file model.QuestFile, zones model.QuestZoneFile, items []Item
 			if !knownItems[recharge.Item] {
 				return nil, fmt.Errorf("quest recharge references unavailable public item %d", recharge.Item)
 			}
-			counter, err := projectCounters(map[string]uint32{recharge.Counter: recharge.Amount})
-			if err != nil {
-				return nil, err
-			}
-			q.Recharge = &Recharge{ItemID: recharge.Item, Counter: counter[0].Name, Quantity: recharge.Amount}
+			// Quest validation requires this counter in ConsumeCounters, which the
+			// projection above already checks against the public counter allowlist.
+			q.Recharge = &Recharge{ItemID: recharge.Item, Counter: publicCounterNames[recharge.Counter], Quantity: recharge.Amount}
 		}
 		result = append(result, q)
 	}

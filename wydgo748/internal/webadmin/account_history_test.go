@@ -4,13 +4,17 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
 
 	"wydgo/internal/control"
 	"wydgo/internal/logreader"
+	"wydgo/internal/store"
 )
 
 type testHistory struct {
@@ -19,13 +23,21 @@ type testHistory struct {
 	pruneErr     error
 	pruneCutoffs []time.Time
 	pruneLimits  []int
+	loginErr     error
+	auditErr     error
 }
 
-func (testHistory) ListAccountLogins(_ context.Context, account string, _ int) ([]control.AccountLogin, time.Time, error) {
+func (h testHistory) ListAccountLogins(_ context.Context, account string, _ int) ([]control.AccountLogin, time.Time, error) {
+	if h.loginErr != nil {
+		return nil, time.Time{}, h.loginErr
+	}
 	return []control.AccountLogin{{At: time.Now(), ClientIP: "203.0.113.7", Channel: 1}}, time.Now(), nil
 }
 
-func (testHistory) ListStaffAuditForAccount(_ context.Context, account string, _ int) ([]control.AuditEntry, time.Time, error) {
+func (h testHistory) ListStaffAuditForAccount(_ context.Context, account string, _ int) ([]control.AuditEntry, time.Time, error) {
+	if h.auditErr != nil {
+		return nil, time.Time{}, h.auditErr
+	}
 	return []control.AuditEntry{{ID: 3, Action: "account.sanction", Result: "ok", Details: map[string]any{"target_account": account}}}, time.Now(), nil
 }
 
@@ -44,9 +56,12 @@ func (h *testHistory) PruneAccountLogins(_ context.Context, cutoff time.Time, li
 	return count, nil
 }
 
-type testStorage struct{}
+type testStorage struct{ err error }
 
-func (testStorage) ReadCharacterStorage(_ context.Context, account, uid string) (control.CharacterStorage, error) {
+func (s testStorage) ReadCharacterStorage(_ context.Context, account, uid string) (control.CharacterStorage, error) {
+	if s.err != nil {
+		return control.CharacterStorage{}, s.err
+	}
 	return control.CharacterStorage{Version: 1, Account: account, UID: uid, Equipment: []control.StoredItem{{Slot: 6, ItemID: 801}},
 		Inventory: []control.StoredItem{{Slot: 0, ItemID: 400}}, Cargo: []control.StoredItem{}}, nil
 }
@@ -63,6 +78,77 @@ func TestHistoryErrorHidesBackendDetails(t *testing.T) {
 	if response.Code != 503 || !strings.Contains(response.Body.String(), "history_unavailable") ||
 		strings.Contains(response.Body.String(), "private database detail") {
 		t.Fatalf("history error response=%d %q", response.Code, response.Body.String())
+	}
+}
+
+func TestAccountPageRoutesRequireAuthentication(t *testing.T) {
+	h, _, _, _ := newTestHandler(t)
+	for _, path := range []string{
+		"/api/v1/staff/accounts/fixture/logins",
+		"/api/v1/staff/accounts/fixture/actions",
+		"/api/v1/staff/players/fixture-1/storage?account=fixture",
+	} {
+		if response := request(h, "GET", path, "", nil, ""); response.Code != http.StatusUnauthorized {
+			t.Errorf("unauthenticated account page %s: %d %s", path, response.Code, response.Body.String())
+		}
+	}
+}
+
+func TestAccountHistoryAndStorageHideBackendFailures(t *testing.T) {
+	h, entries, _, _ := newTestHandler(t)
+	h.cfg.AccountHistory = &testHistory{
+		loginErr: errors.New("private login database detail"),
+		auditErr: errors.New("private audit database detail"),
+	}
+	h.cfg.Storage = testStorage{err: errors.New("private storage database detail")}
+	entries["operator"] = Staff{Capabilities: []string{
+		StatusCapability, PlayersCapability, control.AuditReadCapability,
+	}}
+	cookie, _, _ := loginTest(t, h)
+	for _, test := range []struct{ path, code string }{
+		{path: "/api/v1/staff/accounts/fixture/logins", code: "history_unavailable"},
+		{path: "/api/v1/staff/accounts/fixture/actions", code: "history_unavailable"},
+		{path: "/api/v1/staff/players/fixture-1/storage?account=fixture", code: "storage_unavailable"},
+	} {
+		response := request(h, "GET", test.path, "", cookie, "")
+		if response.Code != 503 || !strings.Contains(response.Body.String(), test.code) ||
+			strings.Contains(response.Body.String(), "private ") {
+			t.Errorf("%s exposed backend failure: status=%d body=%s", test.path, response.Code, response.Body.String())
+		}
+	}
+}
+
+func TestMissingAccountPersistenceErrorsBecomeNotFoundResponses(t *testing.T) {
+	url := strings.TrimSpace(os.Getenv("WYD_TEST_POSTGRES_URL"))
+	if url == "" {
+		t.Skip("WYD_TEST_POSTGRES_URL requires an isolated test database")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	backend, err := store.NewPostgresStore(ctx, store.PostgresConfig{URL: url, MaxConns: 2})
+	if err != nil {
+		t.Fatal("open isolated PostgreSQL test store")
+	}
+	defer backend.Close()
+	account := fmt.Sprintf("miss%08x", uint32(time.Now().UnixNano()))
+	if _, _, err := backend.ListAccountLogins(ctx, account, 50); !store.IsAccountMissing(err) {
+		t.Fatalf("login history did not classify an absent account: %v", err)
+	}
+	h, entries, _, _ := newTestHandler(t)
+	h.cfg.AccountHistory, h.cfg.Storage, h.cfg.Notes = backend, backend, backend
+	entries["operator"] = Staff{Capabilities: []string{
+		StatusCapability, PlayersCapability, control.AuditReadCapability, control.MuteCapability,
+	}}
+	cookie, _, _ := loginTest(t, h)
+	for _, test := range []struct{ path, code string }{
+		{path: "/api/v1/staff/accounts/" + account + "/logins", code: "unknown_account"},
+		{path: "/api/v1/staff/accounts/" + account + "/notes", code: "unknown_account"},
+		{path: "/api/v1/staff/players/00000000000000000000000000000001/storage?account=" + account, code: "persistent_not_found"},
+	} {
+		response := request(h, "GET", test.path, "", cookie, "")
+		if response.Code != 404 || !strings.Contains(response.Body.String(), test.code) {
+			t.Errorf("%s returned status=%d body=%s, want 404 %s", test.path, response.Code, response.Body.String(), test.code)
+		}
 	}
 }
 
@@ -109,6 +195,9 @@ func TestAccountPageEndpoints(t *testing.T) {
 func TestServerLogsAndBackupsUseOnlyTheHelper(t *testing.T) {
 	h, entries, _, _ := newTestHandler(t)
 	logs := &testLogs{reply: logreader.Response{Version: 1, Entries: []logreader.Entry{{Cursor: "c1", Message: "LOGIN"}}, NextCursor: "c1"}}
+	if response := request(h, "GET", "/api/v1/staff/backups", "", nil, ""); response.Code != 401 {
+		t.Fatal("anonymous backup request", response.Code)
+	}
 	entries["operator"] = Staff{Capabilities: []string{StatusCapability}}
 	cookie, _, _ := loginTest(t, h)
 	if r := request(h, "GET", "/api/v1/staff/logs?source=game", "", cookie, ""); r.Code != 403 {
@@ -129,6 +218,15 @@ func TestServerLogsAndBackupsUseOnlyTheHelper(t *testing.T) {
 	if r.Code != 200 || logs.request.Source != "player" || logs.request.Limit != 50 || logs.request.Priority != 3 ||
 		logs.request.Until.Sub(logs.request.Since) != time.Hour || !strings.Contains(r.Body.String(), `"nextCursor":"c1"`) {
 		t.Fatal(r.Code, r.Body.String(), logs.request)
+	}
+	logs.err = logreader.ErrUnavailable
+	if r := request(h, "GET", "/api/v1/staff/logs?source=game", "", cookie, ""); r.Code != 503 || !strings.Contains(r.Body.String(), "logs_unavailable") {
+		t.Fatal("unavailable helper error was not normalized", r.Code, r.Body.String())
+	}
+	logs.err = nil
+	logs.reply = logreader.Response{Version: 1}
+	if r := request(h, "GET", "/api/v1/staff/logs?source=game", "", cookie, ""); r.Code != 200 || !strings.Contains(r.Body.String(), `"entries":[]`) {
+		t.Fatal("nil log entries were not normalized", r.Code, r.Body.String())
 	}
 	logs.reply = logreader.Response{Version: 1, Error: "cursor_expired"}
 	if r := request(h, "GET", "/api/v1/staff/logs?source=game&cursor=c1", "", cookie, ""); r.Code != 410 {

@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -153,7 +154,12 @@ func TestAccountDirectoryEndpoint(t *testing.T) {
 	for _, path := range []string{
 		"/api/v1/staff/accounts?search=inv%C3%A1lido",
 		"/api/v1/staff/accounts?limit=51",
+		"/api/v1/staff/accounts?limit=not-a-number",
+		"/api/v1/staff/accounts?limit=0",
 		"/api/v1/staff/accounts?search=a&search=b",
+		"/api/v1/staff/accounts?cursor=a&cursor=b",
+		"/api/v1/staff/accounts?limit=1&limit=2",
+		"/api/v1/staff/accounts?cursor=invalid%20key",
 		"/api/v1/staff/accounts?unknown=value",
 	} {
 		w = request(h, "GET", path, "", cookie, "")
@@ -182,6 +188,65 @@ func TestAccountDirectorySurvivesUnavailablePresence(t *testing.T) {
 	}
 	if got.PresenceAvailable || len(got.Accounts) != 1 || got.Accounts[0].Online {
 		t.Fatalf("unexpected directory without presence: %+v", got)
+	}
+}
+
+func TestAccountDirectoryHandlesPersistentFailuresAndMissingControl(t *testing.T) {
+	t.Run("store rejects query", func(t *testing.T) {
+		h, _, _, _ := newTestHandler(t)
+		h.cfg.Persistent.(*testPersistent).directoryErr = ErrInvalidAccountDirectory
+		cookie, _, _ := loginTest(t, h)
+		w := request(h, "GET", "/api/v1/staff/accounts", "", cookie, "")
+		if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "invalid_query") {
+			t.Fatalf("invalid store query: %d %s", w.Code, w.Body.String())
+		}
+	})
+
+	t.Run("store unavailable", func(t *testing.T) {
+		h, _, _, logs := newTestHandler(t)
+		h.cfg.Persistent.(*testPersistent).directoryErr = errors.New("database unavailable")
+		cookie, _, _ := loginTest(t, h)
+		w := request(h, "GET", "/api/v1/staff/accounts", "", cookie, "")
+		if w.Code != http.StatusServiceUnavailable || !strings.Contains(w.Body.String(), "persistent_unavailable") {
+			t.Fatalf("unavailable store: %d %s", w.Code, w.Body.String())
+		}
+		if !strings.Contains(logs.String(), `"result":"unavailable"`) {
+			t.Fatal("store failure was not audited")
+		}
+	})
+
+	t.Run("control does not expose presence", func(t *testing.T) {
+		h, _, _, _ := newTestHandler(t)
+		h.cfg.Control = nil
+		cookie, _, _ := loginTest(t, h)
+		w := request(h, "GET", "/api/v1/staff/accounts", "", cookie, "")
+		if w.Code != http.StatusOK {
+			t.Fatalf("account directory without control: %d %s", w.Code, w.Body.String())
+		}
+		var result AccountDirectory
+		if err := json.Unmarshal(w.Body.Bytes(), &result); err != nil {
+			t.Fatal(err)
+		}
+		if result.PresenceAvailable || result.Accounts[0].Online {
+			t.Fatalf("directory claims presence without control: %+v", result)
+		}
+	})
+}
+
+func TestAccountDirectoryRateLimitsRequests(t *testing.T) {
+	h, _, _, _ := newTestHandler(t)
+	cookie, _, _ := loginTest(t, h)
+	for requestNumber := 1; requestNumber <= 31; requestNumber++ {
+		w := request(h, "GET", "/api/v1/staff/accounts", "", cookie, "")
+		if requestNumber <= 30 && w.Code != http.StatusOK {
+			t.Fatalf("request %d status=%d body=%s", requestNumber, w.Code, w.Body.String())
+		}
+		if requestNumber == 31 {
+			if w.Code != http.StatusTooManyRequests || w.Header().Get("Retry-After") != "60" ||
+				!strings.Contains(w.Body.String(), "rate_limited") {
+				t.Fatalf("rate limited response: %d %v %s", w.Code, w.Header(), w.Body.String())
+			}
+		}
 	}
 }
 
@@ -233,6 +298,60 @@ func TestPersistentPlayerEndpoint(t *testing.T) {
 	if w.Code != 403 {
 		t.Fatalf("staff capability change should revoke session: %d", w.Code)
 	}
+}
+
+func TestPersistentPlayerEndpointRejectsStaffAndRateLimitFailures(t *testing.T) {
+	t.Run("staff data unavailable after session authorization", func(t *testing.T) {
+		h, entries, _, _ := newTestHandler(t)
+		cookie, _, _ := loginTest(t, h)
+		calls := 0
+		h.cfg.Staff = func() (map[string]Staff, error) {
+			calls++
+			if calls == 1 {
+				return entries, nil
+			}
+			return nil, errors.New("staff file unavailable")
+		}
+
+		w := request(h, "GET", "/api/v1/staff/players/fixture-1/persistent?account=fixture", "", cookie, "")
+		if w.Code != http.StatusServiceUnavailable || !strings.Contains(w.Body.String(), "staff_unavailable") {
+			t.Fatalf("staff read failure: %d %s", w.Code, w.Body.String())
+		}
+	})
+
+	t.Run("staff lacks player capability", func(t *testing.T) {
+		h, entries, _, _ := newTestHandler(t)
+		entries["operator"] = Staff{Capabilities: []string{StatusCapability}}
+		cookie, _, _ := loginTest(t, h)
+		w := request(h, "GET", "/api/v1/staff/players/fixture-1/persistent?account=fixture", "", cookie, "")
+		if w.Code != http.StatusForbidden || !strings.Contains(w.Body.String(), "capability_required") {
+			t.Fatalf("player read without capability: %d %s", w.Code, w.Body.String())
+		}
+	})
+
+	t.Run("request rate limit", func(t *testing.T) {
+		h, _, _, _ := newTestHandler(t)
+		cookie, _, _ := loginTest(t, h)
+		h.mu.Lock()
+		h.rates["persistent_player:operator"] = rate{until: h.now().Add(time.Minute), count: 60}
+		h.mu.Unlock()
+
+		w := request(h, "GET", "/api/v1/staff/players/fixture-1/persistent?account=fixture", "", cookie, "")
+		if w.Code != http.StatusTooManyRequests || w.Header().Get("Retry-After") != "60" ||
+			!strings.Contains(w.Body.String(), "rate_limited") {
+			t.Fatalf("rate-limited persistent read: %d %s retry=%q", w.Code, w.Body.String(), w.Header().Get("Retry-After"))
+		}
+	})
+
+	t.Run("invalid reader target", func(t *testing.T) {
+		h, _, _, _ := newTestHandler(t)
+		cookie, _, _ := loginTest(t, h)
+		h.cfg.Persistent.(*testPersistent).err = ErrInvalidPersistentTarget
+		w := request(h, "GET", "/api/v1/staff/players/fixture-1/persistent?account=fixture", "", cookie, "")
+		if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "invalid_target") {
+			t.Fatalf("invalid persistent target: %d %s", w.Code, w.Body.String())
+		}
+	})
 }
 
 func TestAnonymousSessionsCannotExhaustAuthenticatedCapacity(t *testing.T) {

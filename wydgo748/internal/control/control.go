@@ -252,6 +252,23 @@ func NewClient(base, token string) (*Client, error) {
 func (c *Client) Overview(ctx context.Context, actor string, q Query) (Overview, error) {
 	var result Overview
 	v := url.Values{"search": {q.Search}, "offset": {strconv.Itoa(q.Offset)}}
+	if q.MinLevel != 0 {
+		v.Set("minLevel", strconv.FormatUint(uint64(q.MinLevel), 10))
+	}
+	if q.MaxLevel != 0 {
+		v.Set("maxLevel", strconv.FormatUint(uint64(q.MaxLevel), 10))
+	}
+	if q.HasClass {
+		v.Set("class", strconv.FormatUint(uint64(q.Class), 10))
+	}
+	if q.GuildID != 0 {
+		v.Set("guild", strconv.FormatUint(uint64(q.GuildID), 10))
+	}
+	if q.Radius != 0 {
+		v.Set("x", strconv.FormatUint(uint64(q.AreaX), 10))
+		v.Set("y", strconv.FormatUint(uint64(q.AreaY), 10))
+		v.Set("radius", strconv.FormatUint(uint64(q.Radius), 10))
+	}
 	r, err := http.NewRequestWithContext(ctx, "GET", c.base+"/v1/overview?"+v.Encode(), nil)
 	if err != nil {
 		return result, err

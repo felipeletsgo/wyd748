@@ -20,6 +20,8 @@ func (w *World) removePlayerFromWorld(p *Player, reason string) {
 		return
 	}
 	w.detachPlayerFromItemInstances(p.ID, w.now())
+	w.leavePlayerChallenge(p, false)
+	delete(w.noatumSeals, p)
 	// A round invitation belongs to this character lifecycle, not the TCP
 	// connection: relogging into the same slot cannot revive an old token.
 	if w.quiz != nil {
@@ -36,7 +38,16 @@ func (w *World) removePlayerFromWorld(p *Player, reason string) {
 	w.removePlayerSummons(p.ID)
 	if p.InWorld {
 		for _, other := range w.players {
-			if other != p && other.InWorld && other.hasVisible(p.ID) {
+			if other == p || !other.InWorld {
+				continue
+			}
+			if other.InviteFrom == p.ID {
+				other.cancelPartyInvite()
+			}
+			if other.ChallengeFrom == p.ID && other.ChallengeSession == p.Session {
+				other.clearPlayerChallenge()
+			}
+			if other.hasVisible(p.ID) {
 				other.Session.Send(wire.RemoveMob(p.ID, 0))
 				other.hide(p.ID)
 			}
@@ -112,9 +123,7 @@ func resetCharacterRuntime(p *Player) {
 	p.Party = nil
 	p.InviteFrom = 0
 	p.InviteUntil = time.Time{}
-	p.ChallengeFrom = 0
-	p.ChallengeMode = 0
-	p.ChallengeUntil = time.Time{}
+	p.clearPlayerChallenge()
 	p.GuildInviteFrom = 0
 	p.GuildInviteUntil = time.Time{}
 	p.NextGuildInvite = time.Time{}
@@ -137,6 +146,9 @@ func resetCharacterRuntime(p *Player) {
 	p.LastPremiumFirework = time.Time{}
 	p.LastCraft = time.Time{}
 	p.LastDropList = time.Time{}
+	p.lastPartyManagerID = 0
+	p.nextPartyManager = time.Time{}
+	p.nextPartyPassword = time.Time{}
 	p.NextRegen = time.Time{}
 	p.NextCPRecovery = time.Time{}
 	p.NextMountTick = time.Time{}
@@ -169,7 +181,7 @@ func resetCharacterRuntime(p *Player) {
 // to return to TM_SELECTCHAR_STATE.
 func (w *World) onCharacterLogout(s *net.Session, pkt []byte) {
 	p := w.players[s]
-	if p == nil || !p.InWorld || p.Char == nil || len(pkt) != 12 {
+	if p == nil || !p.InWorld || p.Char == nil || len(pkt) != 12 || w.remoteTransfers[s] != nil {
 		return
 	}
 	charID, name := p.ID, p.Char.Name
@@ -251,6 +263,10 @@ func (w *World) onDeleteCharacter(s *net.Session, pkt []byte) {
 		return
 	}
 	previous := p.Account.Chars[slot]
+	if w.characterHoldsGuildMembership(p.Account, slot, &previous) {
+		s.Send(wire.MessagePanel(w.msg("_WG_Leave_Guild_Before_Deleting")))
+		return
+	}
 	if w.criticalWrites != nil {
 		images := criticalPreimages(p)
 		p.Account.Chars[slot] = model.Char{}

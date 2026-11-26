@@ -20,7 +20,8 @@ func TestDropListBossUsesOwnTableAndSharedAreaReward(t *testing.T) {
 			Drops: []model.BossDrop{{Item: 412, ChancePercent: 20}, {Item: 413, ChancePercent: 25}}, AreaReward: model.BossAreaReward{Item: 414, Amount: 3}}}}}
 	w.dropRates[0] = 1000
 	var foundBoss, foundArea bool
-	for _, r := range w.buildDropListIndex() {
+	relations := w.buildDropListIndex()
+	for _, r := range relations {
 		if r.flags == 2 && r.item == 412 {
 			foundBoss = true
 			if len(r.rates) != 0 || dropListChance(r, 0) != 200_000_000 || dropListChance(r, 100) != 200_000_000 {
@@ -37,6 +38,81 @@ func TestDropListBossUsesOwnTableAndSharedAreaReward(t *testing.T) {
 	if !foundBoss || !foundArea {
 		t.Fatal("boss drops or shared area reward are missing")
 	}
+	monsters := newDropListData(relations).catalog[wire.DropListMonsters]
+	if len(monsters) != 1 || !strings.HasSuffix(monsters[0].monster, " [boss]") {
+		t.Fatalf("boss area rewards did not group under the boss: %+v", monsters)
+	}
+	for _, r := range relations {
+		if r.source != monsters[0].source {
+			t.Fatal("the boss details would skip a configured reward")
+		}
+	}
+}
+
+func TestDropListCatalogPaginatesEntitiesAndOpensExactDetails(t *testing.T) {
+	p, _ := networkedTestPlayer(1, "Reader", 2100, 2100)
+	w := worldWithNetworkedPlayers(p)
+	w.items = map[uint16]model.ItemDef{}
+	var carry []model.Item
+	for id := uint16(412); id < 424; id++ {
+		w.items[id] = model.ItemDef{Index: id, Name: "Powder"}
+		carry = append(carry, model.Item{Index: id})
+	}
+	w.npcDefinitionState = &npcDefinitionRuntime{spawned: map[string]bool{}}
+	add := func(name string, drops []model.Item) {
+		w.npcDefinitionState.spawned[name] = true
+		w.npcs = append(w.npcs, model.NPCDef{Name: name, Tipo: model.TipoMonstro, Score: &model.Score{Level: 100}, Carry: drops})
+	}
+	add("Archer", carry)
+	add("Archer_Elite", carry[:1])
+	for i := 0; i < 11; i++ {
+		add("Skeleton"+string(rune('A'+i)), carry[:1])
+	}
+	query := func(mode byte, text string, offset uint32, selection uint64) []byte {
+		t.Helper()
+		p.LastDropList = time.Time{}
+		request := dropQueryPacket(mode, text, offset)
+		request[12] = wire.DropListCatalog
+		if selection != 0 {
+			binary.LittleEndian.PutUint64(request[24:32], selection)
+		}
+		w.handle(command{s: p.Session, pkt: request})
+		packet, ok := p.Session.DequeuePacketForTest()
+		if !ok || !wire.Decrypt(packet) || packet[12] != wire.DropListCatalog || packet[14] != mode || packet[15] != 0 {
+			t.Fatalf("invalid catalog reply for mode %d", mode)
+		}
+		return packet
+	}
+	checkPage := func(packet []byte, total, offset uint32, count uint16) {
+		t.Helper()
+		if binary.LittleEndian.Uint32(packet[24:28]) != total || binary.LittleEndian.Uint32(packet[20:24]) != offset || binary.LittleEndian.Uint16(packet[32:34]) != count {
+			t.Fatalf("unexpected page header: %x", packet[20:36])
+		}
+	}
+	checkPage(query(wire.DropListMonsters, "", 10, 0), 13, 10, 3)
+	archers := query(wire.DropListMonsters, "archer", 0, 0)
+	checkPage(archers, 2, 0, 2)
+	if string(archers[56:62]) != "Archer" || archers[62] != 0 || binary.LittleEndian.Uint16(archers[36:38]) != 0 {
+		t.Fatal("the monster catalog row contains a relationship")
+	}
+	selection := uint64(binary.LittleEndian.Uint32(archers[52:56]))<<32 | uint64(binary.LittleEndian.Uint32(archers[40:44]))
+	details := query(wire.DropListMonster, "", 10, selection)
+	checkPage(details, 12, 10, 2)
+	if binary.LittleEndian.Uint16(details[36:38]) != 422 || binary.LittleEndian.Uint32(details[44:48]) == 0 {
+		t.Fatal("the exact monster details lost item order or chance")
+	}
+	checkPage(query(wire.DropListItems, "powder", 10, 0), 12, 10, 2)
+	items := query(wire.DropListItems, "412", 0, 0)
+	checkPage(items, 1, 0, 1)
+	if binary.LittleEndian.Uint16(items[36:38]) != 412 || !reflect.DeepEqual(items[38:104], make([]byte, 66)) {
+		t.Fatal("the item catalog row contains drop details")
+	}
+	checkPage(query(wire.DropListItem, "", 10, 412), 13, 10, 3)
+	checkPage(query(wire.DropListItem, "", 10, 413), 1, 0, 1)
+	// Reordering definitions after invalidation must never retarget a selection.
+	w.npcs[0], w.npcs[1] = w.npcs[1], w.npcs[0]
+	w.dropListIndex = nil
+	checkPage(query(wire.DropListMonster, "", 0, selection), 0, 0, 0)
 }
 
 func dropQueryPacket(mode byte, query string, offset uint32) []byte {
@@ -126,7 +202,7 @@ func TestDropListSearchPagingLocalizedMaskAndReadOnly(t *testing.T) {
 }
 
 func TestDropListEventExpiryAndCacheIsolation(t *testing.T) {
-	w := &World{items: map[uint16]model.ItemDef{412: {Index: 412, Name: "Powder"}},
+	w := &World{items: map[uint16]model.ItemDef{412: {Index: 412, Name: "Powder"}, 413: {Index: 413, Name: "Event reward"}},
 		npcs: []model.NPCDef{{Name: "Skeleton", Tipo: model.TipoMonstro, Score: &model.Score{Level: 100}, Carry: []model.Item{{Index: 412}}},
 			{Name: "RemovedFromNPCGener", Tipo: model.TipoMonstro, Score: &model.Score{Level: 100}}},
 		npcDefinitionState: &npcDefinitionRuntime{spawned: map[string]bool{"Skeleton": true}}}
@@ -134,13 +210,22 @@ func TestDropListEventExpiryAndCacheIsolation(t *testing.T) {
 	now := time.Unix(100, 0)
 	end := now.Add(time.Second)
 	w.globalDrop = &globalDropState{status: control.GlobalDropStatus{Active: true, ItemID: 412, RatePercent: 50, EndsAt: &end}}
-	rows := w.dropListRelations(now)
+	rows := w.dropListData(now).relations
 	if len(rows) != 1 || rows[0].monster != "Skeleton" || rows[0].flags != 5 || len(rows[0].fixed) != 1 {
 		t.Fatal("active event was not combined")
 	}
-	rows = w.dropListRelations(end)
+	rows = w.dropListData(end).relations
 	if len(rows) != 1 || rows[0].flags != 1 || len(rows[0].fixed) != 0 {
 		t.Fatal("event mutated cached ordinary drops")
+	}
+	ordinary := w.dropListData(end)
+	selection := w.dropListMonsterSelection(ordinary.catalog[wire.DropListMonsters][0].source)
+	w.globalDrop = &globalDropState{status: control.GlobalDropStatus{Active: true, ItemID: 413, RatePercent: 25, EndsAt: &end}}
+	event := w.dropListData(now)
+	if len(event.catalog[wire.DropListItems]) != 2 || len(event.catalog[wire.DropListMonsters]) != 1 ||
+		w.dropListMonsterSelection(event.catalog[wire.DropListMonsters][0].source) != selection ||
+		len(w.dropListData(end).catalog[wire.DropListItems]) != 1 {
+		t.Fatal("event-only items must appear and expire without changing the monster selection")
 	}
 	if dropSearchKey("Poção_MÁGICA") != "pocao magica" {
 		t.Fatal("name folding failed")

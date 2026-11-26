@@ -5,6 +5,8 @@
 #include <cstdio>
 #include <cstring>
 
+#include "ItemEffect.h"
+
 // Pure decisions of the item tooltip (SGridTooltip.cpp). No scene dependency.
 
 namespace tooltip_rows
@@ -30,6 +32,32 @@ constexpr bool ShouldRequestTime(unsigned int lastReplyTime, unsigned int now,
 {
     return (lastReplyTime == 0 || now - lastReplyTime > kRequestIntervalMs) &&
         (!hasRequest || now - lastRequestTime > kRequestIntervalMs);
+}
+}
+
+namespace timed_mount_tooltip
+{
+// Mounts carry date, month and year offset. Unequipped stock has no date.
+template<class Effect, std::size_t N, std::size_t Capacity>
+bool FormatExpiry(const Effect (&effects)[N], const char* label, char (&text)[Capacity])
+{
+    int day = 0;
+    int month = 0;
+    int year = -1;
+    for (const auto& effect : effects)
+    {
+        const int value = static_cast<unsigned char>(effect.cValue);
+        switch (effect.cEffect)
+        {
+        case EF_DATE: day = value; break;
+        case EF_MONTH: month = value; break;
+        case EF_YEAR: year = value; break;
+        }
+    }
+    if (year < 0 || month < 1 || month > 12 || day < 1 || day > 31)
+        return false;
+    const int written = std::snprintf(text, Capacity, "%s %04d-%02d-%02d", label, year + 2000, month, day);
+    return written >= 0 && static_cast<std::size_t>(written) < Capacity;
 }
 }
 

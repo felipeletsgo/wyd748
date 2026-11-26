@@ -59,10 +59,11 @@ func (w *World) handleCarbMasterNPC(s *net.Session, p *Player, m *Mob) bool {
 	if m == nil || !isCarbMasterNPC(m.Def) {
 		return false
 	}
-	if s == nil || p == nil || p.Char == nil || !p.InWorld {
+	if s == nil || p == nil || p.Char == nil || !p.InWorld || w.shuttingDown ||
+		p.PersistencePoisoned || s.IsClosed() || w.criticalPlayerReserved(p) || playerCurHP(p.Char) == 0 {
 		return true
 	}
-	if strings.TrimSpace(p.Char.Evolution) != "" {
+	if !mortalSoulCharacter(p.Char) {
 		s.Send(wire.MessagePanel(w.msg("_WG_Only_Mortal_Characters_Can_Receive_Blessing")))
 		return true
 	}

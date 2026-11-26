@@ -39,11 +39,28 @@ func runWebAPITest(t *testing.T, configPath, staffPath string, extra ...string) 
 
 func TestRunRejectsInvalidStartupInputsBeforeOpeningDatabase(t *testing.T) {
 	const validStaff = `{"operator":{"capabilities":["server.status"]}}`
+	t.Run("server config must load", func(t *testing.T) {
+		configPath, staffPath := writeWebAPITestInputs(t, "admin_access_pin=001234\n", validStaff)
+		if err := os.Remove(configPath); err != nil {
+			t.Fatal(err)
+		}
+		err := runWebAPITest(t, configPath, staffPath)
+		if err == nil || !strings.Contains(err.Error(), "open configuration") {
+			t.Fatalf("missing server config error=%v", err)
+		}
+	})
 	t.Run("admin PIN is required", func(t *testing.T) {
 		configPath, staffPath := writeWebAPITestInputs(t, "", validStaff)
 		err := runWebAPITest(t, configPath, staffPath)
 		if err == nil || !strings.Contains(err.Error(), "admin_access_pin is required") {
 			t.Fatalf("missing admin PIN error=%v", err)
+		}
+	})
+	t.Run("admin PIN must contain six digits", func(t *testing.T) {
+		configPath, staffPath := writeWebAPITestInputs(t, "admin_access_pin=123\n", validStaff)
+		err := runWebAPITest(t, configPath, staffPath)
+		if err == nil || !strings.Contains(err.Error(), "admin_access_pin:") {
+			t.Fatalf("invalid admin PIN error=%v", err)
 		}
 	})
 	t.Run("trusted proxy must be a CIDR", func(t *testing.T) {
@@ -82,6 +99,22 @@ func TestRunRejectsInvalidStartupInputsBeforeOpeningDatabase(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), "read-only account database unavailable") ||
 			strings.Contains(err.Error(), "invalid-database-url") {
 			t.Fatalf("database failure was not sanitized: %v", err)
+		}
+	})
+	t.Run("trusted proxies from environment are validated in runWithSignals", func(t *testing.T) {
+		configPath, staffPath := writeWebAPITestInputs(t, "admin_access_pin=001234\n", validStaff)
+		t.Setenv("WYD_WEB_TRUSTED_PROXIES", "192.0.2.0/24")
+		t.Setenv("WYD_WEB_DATABASE_URL", "")
+		err := runWebAPITest(t, configPath, staffPath)
+		if err == nil || !strings.Contains(err.Error(), "WYD_WEB_DATABASE_URL is required") {
+			t.Fatalf("trusted proxy env blocked startup unexpectedly: %v", err)
+		}
+	})
+	t.Run("missing staff file flag is rejected even when origin is set", func(t *testing.T) {
+		setCommandArgs(t, "-addr", "127.0.0.1:8082", "-origin", "https://admin.example.test")
+		err := run()
+		if err == nil || !strings.Contains(err.Error(), "origin and staff-file are required") {
+			t.Fatalf("missing staff-file flag error=%v", err)
 		}
 	})
 }

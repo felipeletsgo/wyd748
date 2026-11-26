@@ -43,6 +43,7 @@ func mergeStackItems(target, origin model.Item) (model.Item, model.Item, bool) {
 	originSignature, originAmount, originOK := stackSignature(origin)
 	if !targetOK || !originOK || target.Index != origin.Index || targetSignature != originSignature ||
 		target.ActivatedUnix != origin.ActivatedUnix || target.ExpiresUnix != origin.ExpiresUnix ||
+		target.PausedUnix != origin.PausedUnix ||
 		target.UID != "" && target.UID == origin.UID {
 		return target, origin, false
 	}

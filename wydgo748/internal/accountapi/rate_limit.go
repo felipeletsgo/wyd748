@@ -27,14 +27,26 @@ func newRateLimiter(limit int) *rateLimiter {
 	return &rateLimiter{limit: limit, visitors: make(map[string]rateEntry)}
 }
 
+func canonicalRateKey(ip string) string {
+	addr, err := netip.ParseAddr(ip)
+	if err != nil {
+		return ip
+	}
+	addr = addr.Unmap()
+	if addr.Is6() {
+		if prefix, err := addr.Prefix(64); err == nil {
+			return prefix.Masked().String()
+		}
+	}
+	return addr.String()
+}
+
 func (l *rateLimiter) Allow(ip string) bool {
+	ip = canonicalRateKey(ip)
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	now := time.Now()
-	// Expurgo amortizado: sem isto o mapa cresceria sem limite, guardando uma
-	// entrada por IP distinto para sempre. No maximo uma varredura por minuto
-	// remove as janelas ja expiradas, limitando o mapa aos IPs ativos.
-	if now.Sub(l.lastSweep) >= time.Minute {
+	sweep := func() {
 		for addr, e := range l.visitors {
 			if !now.Before(e.reset) {
 				delete(l.visitors, addr)
@@ -42,8 +54,17 @@ func (l *rateLimiter) Allow(ip string) bool {
 		}
 		l.lastSweep = now
 	}
+	// Expurgo amortizado: sem isto o mapa cresceria sem limite, guardando uma
+	// entrada por IP distinto para sempre. No maximo uma varredura por minuto
+	// remove as janelas ja expiradas, limitando o mapa aos IPs ativos.
+	if now.Sub(l.lastSweep) >= time.Minute {
+		sweep()
+	}
 	if _, exists := l.visitors[ip]; !exists && len(l.visitors) >= maxRateLimiterVisitors {
-		return false
+		sweep()
+		if len(l.visitors) >= maxRateLimiterVisitors {
+			return false
+		}
 	}
 	entry := l.visitors[ip]
 	if entry.reset.IsZero() || !now.Before(entry.reset) {

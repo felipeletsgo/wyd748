@@ -132,6 +132,28 @@ func TestIndexReportsUnresolvedReferences(t *testing.T) {
 	}
 }
 
+func TestItemNameUsesOnlyPublicCatalogNames(t *testing.T) {
+	catalog := model.Catalog{Items: map[uint16]model.ItemDef{
+		400: {Index: 400, Name: "Small_Potion"},
+		401: {Index: 401, Name: "NULL"},
+	}}
+	for _, test := range []struct {
+		name string
+		id   uint16
+		want string
+	}{
+		{name: "public name", id: 400, want: "Small Potion"},
+		{name: "sentinel name", id: 401, want: ""},
+		{name: "missing item", id: 402, want: ""},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			if got := itemName(catalog, test.id); got != test.want {
+				t.Fatalf("itemName(%d)=%q, want %q", test.id, got, test.want)
+			}
+		})
+	}
+}
+
 func TestZonesAndTerrainImage(t *testing.T) {
 	_, zones := loadReal(t)
 	// The Big Cube return portal carries the native teleport attribute.

@@ -148,6 +148,16 @@ func TestRunColosseumReportsInputAndOutputFailures(t *testing.T) {
 			t.Fatal("accepted a generator output path occupied by a directory")
 		}
 	})
+	t.Run("NPC definition write failure", func(t *testing.T) {
+		source, output := t.TempDir(), t.TempDir()
+		writeColosseumSource(t, source, []string{"ForceCyclops"})
+		if err := os.Mkdir(filepath.Join(output, "ForceCyclops.json"), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := runColosseum(source, output); err == nil {
+			t.Fatal("accepted an NPC definition output path occupied by a directory")
+		}
+	})
 	t.Run("missing source NPC", func(t *testing.T) {
 		source, output := t.TempDir(), t.TempDir()
 		if err := os.WriteFile(filepath.Join(source, "NPCGener.txt"), []byte(colosseumFixture("ForceCyclops")), 0600); err != nil {

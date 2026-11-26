@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"slices"
+	"strings"
 	"time"
 
 	"wydgo/internal/model"
@@ -225,7 +226,7 @@ func (w *World) refreshGuildMembers() {
 		if p == nil || !p.InWorld || p.Char == nil || p.Session == nil || w.criticalPlayerReserved(p) {
 			continue
 		}
-		if w.repairGuildState(p.Char) {
+		if w.repairGuildState(p.Char, playerAccountName(p)) {
 			metricGuildSync.Add("members_repaired", 1)
 			w.publishGuildIdentity(p)
 		}
@@ -262,12 +263,25 @@ func (w *World) installGuildRow(state store.GuildRowState) bool {
 		return true
 	}
 	index := slices.IndexFunc(w.guilds.Guilds, func(g model.Guild) bool { return g.ID == state.GuildID })
+	recreated := false
+	if state.Present && state.Version > 0 {
+		if index < 0 {
+			recreated = true
+		} else {
+			existing := w.guilds.Guilds[index]
+			recreated = !strings.EqualFold(existing.Name, state.Guild.Name) ||
+				(!state.Guild.CreatedAt.IsZero() && state.Guild.CreatedAt.After(existing.CreatedAt))
+		}
+	}
 	switch {
-	case state.Present && state.Version > local:
+	case state.Present && (state.Version > local || recreated):
 		if index >= 0 {
 			w.guilds.Guilds[index] = state.Guild
 		} else {
 			w.guilds.Guilds = append(w.guilds.Guilds, state.Guild)
+		}
+		if w.guildVersions == nil {
+			w.guildVersions = make(map[uint16]int64)
 		}
 		w.guildVersions[state.GuildID] = state.Version
 		metricGuildSync.Add("installed", 1)

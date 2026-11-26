@@ -7,6 +7,7 @@
 #include "TMMesh.h"
 #include "TMCamera.h"
 #include "EntitySafetyPolicy.h"
+#include "RenderStateCache.h"
 
 TMGate::TMGate()
 	: TMItem()
@@ -146,6 +147,8 @@ int TMGate::Render()
         return 1;
     if (IsVisible() == 1)
     {
+        // Gate meshes are opaque. Their glow is a separate scene node.
+        const render_state_cache::ScopedOpaqueDraw opaqueGate(*g_pDevice);
         g_pDevice->m_pd3dDevice->SetMaterial(&m_Materials);
         if (m_stItem.sIndex >= 3145 && m_stItem.sIndex <= 3149)
             return TMItem::Render();

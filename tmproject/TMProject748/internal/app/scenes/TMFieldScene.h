@@ -2,6 +2,7 @@
 #include "../../game/entities/AirMoveRoutes.h"
 #include "ExtractedFlow.h"
 #include "../../wire/DropListPacket.h"
+#include "../../wire/PartyManagerPacket.h"
 
 #include "Basedef.h"
 #include "TMScene.h"
@@ -91,9 +92,12 @@ public:
 	void SetVisibleGamble(int bShow, char cType);
     void UpdateGambleRequestTimeout();
     void ToggleDropSearch();
+    void OpenDropSearch();
     void CloseDropSearch();
     bool IsDropSearchVisible() const;
+    bool IsHelpExtensionVisible() const;
     void SearchDrops(unsigned int offset);
+    void SearchDropCatalog();
     void UpdateDropSearch();
     int DropSearchControl(unsigned int id);
     int OnDropSearchResult(const void* bytes, unsigned int size);
@@ -103,14 +107,51 @@ public:
     SText* m_dropSearchBonus{};
     SText* m_dropSearchStatus{};
     SText* m_dropSearchMessage{};
-    SText* m_dropModeLabels[2]{};
-    SText* m_dropSearchRows[10][4]{};
-    SControl* m_dropPreviousModal{};
+    SText* m_dropSearchHeadings[3]{};
+    SText* m_dropSearchNotes[3]{};
+    SText* m_dropSearchRows[drop_list::PageSize][3]{};
+    SButton* m_dropCatalogRows[drop_list::PageSize]{};
+    std::uint64_t m_dropCatalogSelections[drop_list::PageSize]{};
     drop_list::PendingQuery m_dropPending{};
+    std::uint64_t m_dropSelection{};
     unsigned int m_dropRequestTime{}, m_dropOffset{}, m_dropTotal{};
-    unsigned int m_dropDeferredOffset{};
+    unsigned int m_dropDeferredOffset{}, m_dropCatalogOffset{};
     bool m_dropDeferred{};
     unsigned char m_dropMode{};
+    char m_dropQuery[64]{}, m_dropSelectionName[64]{};
+    void ToggleHelpTab(int tab);
+    void SetHelpPanelVisible(bool visible);
+    void InitializeHelpExtensions();
+    void OpenPartyManager();
+    void ClosePartyManager();
+    void UpdatePartyManager();
+    enum class PartyPrompt { None, Create, Join, Lock, Transfer, Kick };
+    void OpenPartyPrompt(PartyPrompt prompt, const char* member = nullptr);
+    void ResetPartyPrompt();
+    bool CancelPartyPrompt();
+    void SendPartyManager(party_manager::Action action, unsigned int offset, unsigned int group = 0,
+        unsigned int view = 0, unsigned short target = 0, const char* password = nullptr);
+    void UpdatePartyControls();
+    int PartyManagerControl(unsigned int id, unsigned int event);
+    int OnPartyManagerState(const void* bytes, unsigned int size);
+    SButton* m_helpExtensionButtons[2]{};
+    int m_helpTab{};
+    SPanel* m_partyManagerPanel{};
+    SListBox* m_partyDirectory{};
+    SListBox* m_partyRoster{};
+    SEditableText* m_partyPassword{};
+    SText* m_partyPasswordLabel{};
+    SText* m_partyStatus{};
+    SText* m_partyPage{};
+    SText* m_partyMode{};
+    SText* m_partyRosterTitle{};
+    SText* m_partyDirectoryEmpty{};
+    SText* m_partyRosterEmpty{};
+    SText* m_partyMemberHint{};
+    PartyPrompt m_partyPrompt{};
+    party_manager::State m_partyState{};
+    unsigned int m_partyPending{}, m_partySentAt{};
+    bool m_partyHasState{};
 	void UpdateInstanceTimerHud(unsigned int dwServerTime);
 	void SetVisiblePotal(int bShow, int nPos);
 	void SetVisibleMiniMap();
@@ -312,6 +353,7 @@ public:
 
 private:
 	// Helpers extracted from TMFieldScene::FrameMove.
+	void UpdateMainMenuSelector();
 	// Helpers extracted from TMFieldScene::AutoSkillUse.
 	ExtractedFlow SendAreaAutoSkillRequest(char& cSkillIndex, unsigned int& dwServerTime, int& nSpecForce, TMHuman*& pOver, D3DXVECTOR3& vec, int& extractedResult);
 	ExtractedFlow ApplyAutoSkillPkRules(char& cSkillIndex, TMHuman*& pOver, int& extractedResult);
@@ -405,7 +447,7 @@ private:
 	void SetQuestPanelVisible(bool visible);
 	// Selects one of the four resource-owned Quest list/content pairs.
 	void SelectQuestTab(int tabIndex);
-	// Selects one of the five native Helper tabs and clears every other page.
+	// Select one Helper tab and clear every other page.
 	// The 7.48 resource keeps the Help pages and list boxes as independent
 	// siblings, so hiding only the selected parent is not sufficient.
 	void SelectHelpTab(int tabIndex);
@@ -997,6 +1039,7 @@ public:
 	SButton* m_pBtnGuildOnOff{};
 	SButton* m_pBtnMountRun{};
 	SPanel* m_pMiniPanel{};
+	SControl* m_pMainMenuSelector{};
 	SPanel* m_pShortSkillPanel{};
 	SButton* m_pShortSkill_Btn{};
 	SText* m_pShortSkill_Txt{};

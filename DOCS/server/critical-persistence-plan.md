@@ -39,6 +39,13 @@ Operational containment and configuration are documented in
 | Verified account unlock and bounded recovery | Account-only quarantines release on a final XID status, periodically or by an audited staff check (`game.persistence.recovery`); nothing releases on time alone. Shared-object quarantines stay until restart | VPS observation; shared-object runtime recovery remains restart-based |
 | Real transport failure acceptance | Local PostgreSQL tests use a real-TCP proxy to lose COMMIT delivery or acknowledgement, including unreachable-database quarantine and final-XID recovery | Completed local acceptance is recorded in the [COMMIT-loss receipt](../bug-register.md#commit-loss-acceptance-and-closed-connection-fix--2026-11-01). Keep local evidence separate from unrecorded VPS fault injection |
 
+The local account lease correction binds each online snapshot to the login
+session that loaded it. PostgreSQL checks the exact process and session under
+the lease row lock before writing. A snapshot whose lease disappeared is
+rejected before COMMIT. A later session starts with a fresh autosave cache
+mark. A two-process PostgreSQL test covers a detached snapshot across takeover,
+release, and a new session reclaiming the same account.
+
 The [October 31 disconnect and performance audit](../bug-register.md#disconnect-and-performance-audit--2026-10-31)
 records autosave rejection (D1), rollback/COMMIT handling (D2), autosave latency
 (P2) and admission reads (P3). Their later corrections and owner acceptance

@@ -1,0 +1,246 @@
+{
+  "release": "/srv/wyd-go/releases/20261120T194118Z",
+  "previousRelease": "/srv/wyd-go/releases/20261120T184732Z",
+  "sourceHead": "48fe8a794bc894b66aa2d0b1fc16c13183d38f29",
+  "mode": "working tree, grouped Drop list, mandatory patch and public release pages",
+  "activation": {
+    "activeRelease": "/srv/wyd-go/releases/20261120T194118Z",
+    "previousRelease": "/srv/wyd-go/releases/20261120T184732Z",
+    "activationStarted": "2026-11-20T19:44:34Z",
+    "clientsAtShutdown": 0,
+    "serverSha256": "250386a274cd8f153f6110860aef714f1b53fcbb4b1a46a0d5db60958e4d178d",
+    "backup": {
+      "at": "2026-11-20T19:44:34Z",
+      "archive": "wydgo-20261120T194434Z.dump",
+      "bytes": 560555,
+      "sha256": "3ced85538979553604c1568e5a0e5d29ae4123be45e30d9a56ffa810a2bc30c4"
+    },
+    "services": {
+      "wyd-game@1.service": {
+        "MainPID": "3412746",
+        "NRestarts": "0",
+        "ActiveState": "active"
+      },
+      "wyd-game@2.service": {
+        "MainPID": "3412747",
+        "NRestarts": "0",
+        "ActiveState": "active"
+      },
+      "wyd-player.service": {
+        "MainPID": "2112021",
+        "NRestarts": "0",
+        "ActiveState": "active"
+      },
+      "wyd-log-reader.service": {
+        "MainPID": "3492336",
+        "NRestarts": "0",
+        "ActiveState": "active"
+      },
+      "postgresql@18-main.service": {
+        "MainPID": "2111984",
+        "NRestarts": "0",
+        "ActiveState": "active"
+      },
+      "caddy.service": {
+        "MainPID": "826",
+        "NRestarts": "0",
+        "ActiveState": "active"
+      }
+    },
+    "readiness": {
+      "8082": 200,
+      "8083": 200
+    },
+    "listeners": [
+      8281,
+      8282
+    ]
+  },
+  "gracefulShutdowns": 2,
+  "packaging": {
+    "candidate": "/srv/wyd-go/releases/20261120T194118Z",
+    "previous": "/srv/wyd-go/releases/20261120T184732Z",
+    "changed": [
+      "game/web/changelog/index.html",
+      "game/web/client-manifest.json",
+      "game/web/download/index.html",
+      "game/web/index.html",
+      "game/web/news/client-7-48-116/index.html",
+      "game/web/news/index.html",
+      "game/wyd-server",
+      "web/changelog/index.html",
+      "web/client-manifest.json",
+      "web/download/index.html",
+      "web/index.html",
+      "web/news/client-7-48-116/index.html",
+      "web/news/index.html"
+    ],
+    "inodesBefore": 3946,
+    "inodesAfter": 3827
+  },
+  "baselineServerRebuildSha256": "158b4595788a42c735aa0d8675ef6a1e393784cdf3a6dc2bc1a63dbce981e718",
+  "serverSourceDelta": [
+    "wydgo748/internal/game/drop_list.go",
+    "wydgo748/internal/game/world.go",
+    "wydgo748/internal/wire/drop_list.go",
+    "wydgo748/internal/wire/client_build.go"
+  ],
+  "clientPatch": {
+    "mode": "working-tree-candidate",
+    "baselineClientRevision": 115,
+    "head": "48fe8a794bc894b66aa2d0b1fc16c13183d38f29",
+    "revision": 116,
+    "feedVersion": 48116,
+    "path": "build/patch/patch-48116.zip",
+    "size": 947675,
+    "sha256": "2e6041e60d1b115165baaa2300198e9dedc86ae51564fac2bee736eb32ceaa9b",
+    "entries": [
+      {
+        "path": "WYD.exe",
+        "size": 2115072,
+        "sha256": "058ac90153e7e4f9993183fb87c6e5eef8cb551d4ff1e9e87275f217c65f434f",
+        "source": "build/release-748116/candidate/tmproject/build/TMProject748/Release/WYD.exe"
+      },
+      {
+        "path": "UI/UIString.txt",
+        "size": 5972,
+        "sha256": "7a8493783d0d275b44397dc40d775b3dab017e1b8e2b40815eb30426a21b73ab",
+        "source": "build/release-748116/candidate/tmproject/client748/UI/UIString.txt"
+      },
+      {
+        "path": "EN/UI/UIString.txt",
+        "size": 5972,
+        "sha256": "7a8493783d0d275b44397dc40d775b3dab017e1b8e2b40815eb30426a21b73ab",
+        "source": "build/release-748116/candidate/tmproject/client748/EN/UI/UIString.txt"
+      },
+      {
+        "path": "PT/UI/UIString.txt",
+        "size": 6401,
+        "sha256": "15ac2fbbc947af6a911583e7ab247e815128cbff87bd3322de6849289728ad0d",
+        "source": "build/release-748116/candidate/tmproject/client748/PT/UI/UIString.txt"
+      }
+    ],
+    "filesCompared": 10856,
+    "changedInputs": {
+      "tools/client-assets/client_locale_overrides.json": {
+        "priorSha256": "8a452ad81561010cf144c2661adb3212279aae0e6016c9defc38b8fa2a231cbd",
+        "sha256": "85015ab83b4e01b8e8ff5aee941d9d6099517b10a7b130cd2bfe1111891114a1",
+        "size": 114269
+      },
+      "tools/client-assets/test_client_locales.py": {
+        "priorSha256": "8f2298c221796ee3fb9760e5fcddca5f56758beff7394e11f2bfe40b8384656b",
+        "sha256": "8e6a26c07f3c9481e3f4cabf89d2689339d1c8da48aa0e9f64af579c89ce78e0",
+        "size": 21136
+      },
+      "tmproject/TMProject748/tests/ReceivedPacketDispatchWorldStateTests.cpp": {
+        "priorSha256": "de1ef3bfd1017c75ae165b423bf566116c08d379183b91c177f20f175a083267",
+        "sha256": "e6ec2fc35f8c4d5dbfc52a7b64753281bd41db1daa298bcd09c6d7371c55efbe",
+        "size": 38709
+      },
+      "tmproject/TMProject748/tests/UiModeContractTests.cpp": {
+        "priorSha256": "c52990de9b07cb97e7a6cc0f80f006defc98a0950e4b806b9673681d39e2ae2c",
+        "sha256": "aae53b7262e3b3552d5aa9bc5690c1d11a12b6db3df8340813bc37c102ba5020",
+        "size": 55692
+      },
+      "tmproject/TMProject748/internal/wire/ClientBuildContract.h": {
+        "priorSha256": "dfc14dc2501a82248559c1c91bb7fffe7c39711963b26ac557229d47deccfd35",
+        "sha256": "5e4163710710cd38c5f9025ceae1ac40e87c7cb9295b3f0f8a27be9c352eaaf4",
+        "size": 889
+      },
+      "tmproject/TMProject748/internal/wire/DropListPacket.h": {
+        "priorSha256": "4ca05d9b3cdf981a51859f6d877587862f30e01e75a20d587535b4d155cefe0a",
+        "sha256": "cbe5d497dc29aa4cae295553d48aadafbc11cb76d7c4a58e427d634bb0ffc049",
+        "size": 3893
+      },
+      "tmproject/TMProject748/internal/app/scenes/FieldHelpControls.h": {
+        "priorSha256": "775f31abc3b7934ba49f6c97388196732fa64048ad65c5c4faafe08caeb4bf47",
+        "sha256": "c82f5c29a81385062623f41f43aab0ca7b7b92691803e22c13c67aae22df0083",
+        "size": 2617
+      },
+      "tmproject/TMProject748/internal/app/scenes/TMFieldScene.cpp": {
+        "priorSha256": "ef7360a56e6746066bb0f059282d874df1124dc1e9bbe786974c3c731b8c541c",
+        "sha256": "0421fd2f2fc3259f7d9f8360fa7d49da6e414dab8f7dd6621b9b68300945973f",
+        "size": 164274
+      },
+      "tmproject/TMProject748/internal/app/scenes/TMFieldScene.h": {
+        "priorSha256": "455f087f6bc7e7ee0f5a157dbf43584b3f9dc7f9193f796e2f77280d18c2603f",
+        "sha256": "9792060878055ce861738051fa8cb7843f7b3bb677e85b1b3cd87789415e27ba",
+        "size": 45344
+      },
+      "tmproject/TMProject748/internal/app/scenes/TMFieldSceneDropList.cpp": {
+        "priorSha256": "8624049114b54445ae47f3697cc3eec3507c00495f3874744361a0cdc2ca4d35",
+        "sha256": "e2381147cc172ac3b2fa7d92a44eb7051318cec2bbd1e2892957a423eaaf12e1",
+        "size": 13478
+      },
+      "tmproject/client748/UI/UIString.txt": {
+        "priorSha256": "3347de7ce395e82a8ff1ebb78c748edfb7cb100d888a8c0259bc4a332dee47cf",
+        "sha256": "7a8493783d0d275b44397dc40d775b3dab017e1b8e2b40815eb30426a21b73ab",
+        "size": 5972
+      },
+      "tmproject/client748/PT/UI/UIString.txt": {
+        "priorSha256": "1234cc54d85bcbbd73f8e6e3d53c4c85320111fe3b1e6f0eaae649d080912575",
+        "sha256": "15ac2fbbc947af6a911583e7ab247e815128cbff87bd3322de6849289728ad0d",
+        "size": 6401
+      },
+      "tmproject/client748/EN/UI/UIString.txt": {
+        "priorSha256": "3347de7ce395e82a8ff1ebb78c748edfb7cb100d888a8c0259bc4a332dee47cf",
+        "sha256": "7a8493783d0d275b44397dc40d775b3dab017e1b8e2b40815eb30426a21b73ab",
+        "size": 5972
+      }
+    }
+  },
+  "publicVerification": {
+    "protocols": [
+      "http",
+      "https"
+    ],
+    "feedEntries": 18,
+    "latest": "48116 patch-48116.zip",
+    "patchSize": 947675,
+    "sha256": "2e6041e60d1b115165baaa2300198e9dedc86ae51564fac2bee736eb32ceaa9b",
+    "portal": true
+  },
+  "admission": {
+    "at": "2026-11-20T19:44:47.627294+00:00",
+    "results": [
+      {
+        "port": 8281,
+        "revision": 115,
+        "opcode": "0x101",
+        "message": "Atualização necessária. Feche o jogo e abra o launcher para atualizar."
+      },
+      {
+        "port": 8281,
+        "revision": 116,
+        "opcode": "0x101",
+        "message": "Conta ou senha incorreta."
+      },
+      {
+        "port": 8282,
+        "revision": 115,
+        "opcode": "0x101",
+        "message": "Client update required. Close the game and run the launcher to update."
+      },
+      {
+        "port": 8282,
+        "revision": 116,
+        "opcode": "0x101",
+        "message": "Wrong account or password."
+      }
+    ],
+    "realAccountAuthenticated": false
+  },
+  "finalFreeInodes": 3831,
+  "remoteStagingRemoved": true,
+  "activationRecovery": "The first SSH activation attempt timed out before authentication. The verified patch was reused.",
+  "validation": {
+    "go": "full suite passed on the same feature at revision 115; focused tests and race passed at 116",
+    "goVet": "passed at 116",
+    "client": "Win32 Release, architecture, socket, and crash capture passed",
+    "locales": "27 checks passed",
+    "portal": "static build and 117 tests passed",
+    "gameplay": "pending launcher extraction and in-game visual acceptance"
+  },
+  "localEvidence": "build/release-748116",
+  "recordedAt": "2026-11-20T19:44:58.747157+00:00"
+}

@@ -275,6 +275,9 @@ func migrateGuildRows(ctx context.Context, tx pgx.Tx) error {
 // scheduleGuildStateExport keeps the singleton guild_state row current for
 // the public view and for rollback. The newest request wins.
 func (s *PostgresStore) scheduleGuildStateExport() {
+	if s.sharedGuildExportWake != nil {
+		return
+	}
 	generation := s.guildStateExportGen.Add(1)
 	_ = s.enqueue(postgresWriteJob{
 		label: "export guild rollback state",
@@ -299,14 +302,20 @@ func (s *PostgresStore) exportGuildSingleton() error {
 	if err != nil || !ok {
 		return err
 	}
+	if err := writeGuildSingleton(ctx, tx, registry); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+func writeGuildSingleton(ctx context.Context, tx pgx.Tx, registry *model.GuildRegistry) error {
 	payload, err := json.Marshal(registry)
 	if err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `INSERT INTO guild_state(singleton,payload) VALUES(true,$1)
+	_, err = tx.Exec(ctx, `INSERT INTO guild_state(singleton,payload) VALUES(true,$1)
 		ON CONFLICT(singleton) DO UPDATE SET payload=EXCLUDED.payload,
-			version=guild_state.version+1,updated_at=now()`, payload); err != nil {
-		return err
-	}
-	return tx.Commit(ctx)
+			version=guild_state.version+1,updated_at=now()
+		WHERE guild_state.payload IS DISTINCT FROM EXCLUDED.payload`, payload)
+	return err
 }

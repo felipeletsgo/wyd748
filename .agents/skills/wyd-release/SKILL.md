@@ -87,8 +87,7 @@ Do not report success from exit code, empty tests, staging-file existence, or SS
 
 ## Current script limits
 
-- Both feed publishers currently parse non-header lines as numeric, while the native launcher accepts NOTIC directives.
-- If valid non-version directives exist, stop for a scoped publisher correction; never strip them.
+- The patch publisher preserves supported `NOTIC` directives and rejects unknown feed entries.
 - Respect the 8 KiB feed limit.
-- Publish-ClientPatch.ps1 may report an old feed after a remote error and may suppress cleanup errors.
+- Retry an ambiguous patch upload with the same version and ZIP bytes.
 - Independently verify live state and staging paths.

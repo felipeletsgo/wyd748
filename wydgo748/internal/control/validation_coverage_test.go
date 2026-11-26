@@ -1,6 +1,7 @@
 package control
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 )
@@ -151,4 +152,110 @@ func TestNoticePlayerMessageAndShutdownValidation(t *testing.T) {
 		DelaySeconds: 59, Reason: "scheduled maintenance"}.Validate())
 	requireInvalid(t, ShutdownCommand{Version: 1, OperationID: "operation-000001", Action: "cancel", Mode: "restart",
 		Reason: "maintenance canceled"}.Validate())
+}
+
+func TestNPCDefinitionCommandValidation(t *testing.T) {
+	base := NPCDefinitionCommand{
+		Version: 1, Channel: 1, ExpectedVersion: 2, Name: "Shop", Reason: "Update shop stock",
+		Definition: json.RawMessage(`{"items":[]}`),
+	}
+	requireValid(t, base.Validate())
+	for _, tc := range []struct {
+		name   string
+		mutate func(*NPCDefinitionCommand)
+	}{
+		{"version", func(c *NPCDefinitionCommand) { c.Version = 2 }},
+		{"channel", func(c *NPCDefinitionCommand) { c.Channel = 0 }},
+		{"missing version", func(c *NPCDefinitionCommand) { c.ExpectedVersion = 0 }},
+		{"overflow version", func(c *NPCDefinitionCommand) { c.ExpectedVersion = ^uint32(0) }},
+		{"empty name", func(c *NPCDefinitionCommand) { c.Name = "  " }},
+		{"long name", func(c *NPCDefinitionCommand) { c.Name = strings.Repeat("n", 65) }},
+		{"invalid reason", func(c *NPCDefinitionCommand) { c.Reason = "x" }},
+		{"missing definition", func(c *NPCDefinitionCommand) { c.Definition = nil }},
+		{"invalid json", func(c *NPCDefinitionCommand) { c.Definition = json.RawMessage(`{"`) }},
+		{"oversized definition", func(c *NPCDefinitionCommand) {
+			c.Definition = json.RawMessage("{" + strings.Repeat(" ", 64*1024-1) + "}")
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			command := base
+			tc.mutate(&command)
+			requireInvalid(t, command.Validate())
+		})
+	}
+
+	boundary := base
+	boundary.Definition = json.RawMessage("{" + strings.Repeat(" ", 64*1024-2) + "}")
+	requireValid(t, boundary.Validate())
+	restore := base
+	restore.RestoreSource = true
+	restore.Definition = nil
+	requireValid(t, restore.Validate())
+	restore.Definition = json.RawMessage(`{}`)
+	requireInvalid(t, restore.Validate())
+}
+
+func TestPremiumCatalogCommandValidationBoundaries(t *testing.T) {
+	base := PremiumCatalogCommand{Version: 1, Reason: "Update premium catalog", Items: []PremiumCatalogItem{{Slot: 0, ItemID: 1, Price: 1}}}
+	requireValid(t, base.Validate())
+	for _, tc := range []struct {
+		name   string
+		mutate func(*PremiumCatalogCommand)
+	}{
+		{"version", func(c *PremiumCatalogCommand) { c.Version = 2 }},
+		{"reason", func(c *PremiumCatalogCommand) { c.Reason = "x" }},
+		{"too many items", func(c *PremiumCatalogCommand) { c.Items = make([]PremiumCatalogItem, PremiumCatalogSlots+1) }},
+		{"negative slot", func(c *PremiumCatalogCommand) { c.Items[0].Slot = -1 }},
+		{"slot past catalog", func(c *PremiumCatalogCommand) { c.Items[0].Slot = PremiumCatalogSlots }},
+		{"duplicate slot", func(c *PremiumCatalogCommand) { c.Items = append(c.Items, c.Items[0]) }},
+		{"zero item", func(c *PremiumCatalogCommand) { c.Items[0].ItemID = 0 }},
+		{"unsupported item", func(c *PremiumCatalogCommand) { c.Items[0].ItemID = 6500 }},
+		{"zero price", func(c *PremiumCatalogCommand) { c.Items[0].Price = 0 }},
+		{"price too high", func(c *PremiumCatalogCommand) { c.Items[0].Price = MaxDonateAmount + 1 }},
+		{"unsupported category", func(c *PremiumCatalogCommand) { c.Items[0].Category = 4 }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			command := base
+			command.Items = append([]PremiumCatalogItem(nil), base.Items...)
+			tc.mutate(&command)
+			requireInvalid(t, command.Validate())
+		})
+	}
+
+	full := PremiumCatalogCommand{Version: 1, Reason: "Fill all premium slots", Items: make([]PremiumCatalogItem, PremiumCatalogSlots)}
+	for i := range full.Items {
+		full.Items[i] = PremiumCatalogItem{Slot: i, ItemID: 1, Price: 1}
+	}
+	requireValid(t, full.Validate())
+}
+
+func TestShutdownCommandValidationBoundaries(t *testing.T) {
+	base := ShutdownCommand{Version: 1, OperationID: "operation-000001", Action: "schedule", Mode: ShutdownModeShutdown,
+		DelaySeconds: 60, Reason: "scheduled maintenance"}
+	requireValid(t, base.Validate())
+	for _, tc := range []struct {
+		name   string
+		mutate func(*ShutdownCommand)
+	}{
+		{"version", func(c *ShutdownCommand) { c.Version = 2 }},
+		{"operation id", func(c *ShutdownCommand) { c.OperationID = "short" }},
+		{"reason", func(c *ShutdownCommand) { c.Reason = "x" }},
+		{"action", func(c *ShutdownCommand) { c.Action = "start" }},
+		{"mode", func(c *ShutdownCommand) { c.Mode = "maintenance" }},
+		{"delay below minimum", func(c *ShutdownCommand) { c.DelaySeconds = 59 }},
+		{"delay above maximum", func(c *ShutdownCommand) { c.DelaySeconds = 86401 }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			command := base
+			tc.mutate(&command)
+			requireInvalid(t, command.Validate())
+		})
+	}
+
+	base.DelaySeconds = 86400
+	requireValid(t, base.Validate())
+	cancel := ShutdownCommand{Version: 1, OperationID: "operation-000001", Action: "cancel", Reason: "cancel maintenance"}
+	requireValid(t, cancel.Validate())
+	cancel.DelaySeconds = 1
+	requireInvalid(t, cancel.Validate())
 }

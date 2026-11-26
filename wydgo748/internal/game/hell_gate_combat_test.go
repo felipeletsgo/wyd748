@@ -130,8 +130,9 @@ func TestHellGate759CasterTickTargetsOnlyItsOwnMembers(t *testing.T) {
 	w, p, _, merchant := hellStoreWorld(t)
 	inst := attachDionysStore(w, p, merchant)
 	inst.State = "lich_puzzle"
+	w.npcRoles.HellGateMage = "ConfiguredMage"
 	mage := &Mob{ID: 1300, InstanceID: inst.RuntimeID, X: p.X + 1, Y: p.Y, HP: 32000, Awake: true, TargetID: p.ID,
-		Def: &model.NPCDef{Name: "HG_SkelMage", Tipo: model.TipoMonstro, SkillBar: [4]byte{32, 33, 32, 255},
+		Def: &model.NPCDef{Name: w.npcRoles.HellGateMage, Tipo: model.TipoMonstro, SkillBar: [4]byte{32, 33, 32, 255},
 			Score: &model.Score{Level: 399, Attack: 3600, MaxHP: 32000}}}
 	inst.MobIDs = map[uint16]struct{}{mage.ID: {}}
 	w.registerMobSpatial(mage)

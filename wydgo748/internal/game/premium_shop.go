@@ -257,7 +257,9 @@ func (w *World) queuePremiumPurchase(p *Player, entry store.PremiumCatalogEntry,
 func (w *World) admitDonateCoin(p *Player, slot byte, rule model.VolatileRule) {
 	s := p.Session
 	reject := func(message string) {
-		resyncUsedItem(s, p, slot)
+		if p.Char != nil && int(slot) < model.PlayerCarrySlots {
+			resyncUsedItem(s, p, slot)
+		}
 		if message != "" {
 			s.Send(wire.MessagePanel(w.tr(message)))
 		}

@@ -57,6 +57,7 @@
 #include "WeatherPacket.h"
 #include "KefraPortalPacket.h"
 #include "DropListPacket.h"
+#include "PartyManagerPacket.h"
 #include "../application/ports/PacketDispatch.h"
 #include <cstring>
 
@@ -80,6 +81,7 @@ namespace received_packet
         case premium_shop::ResultOpcode: return sizeof(premium_shop::Result);
         case kefra_portal::StateOpcode: return sizeof(kefra_portal::State);
         case drop_list::ResultOpcode: return sizeof(drop_list::Result);
+        case party_manager::StateOpcode: return sizeof(party_manager::State);
         case MSG_ReqTransper_Opcode: return sizeof(MSG_ReqTransper);
         case MSG_SendItem_Opcode: return kSendItemPacketSize;
         case MSG_CNFGetItem_Opcode: return kPickupConfirmationPacketSize;
@@ -211,6 +213,12 @@ namespace received_packet
         {
             drop_list::Result result{};
             return packet.opcode == header.Type && drop_list::Parse(packet.data, packet.size, result);
+        }
+
+        if (header.Type == party_manager::StateOpcode || packet.opcode == party_manager::StateOpcode)
+        {
+            party_manager::State state{};
+            return packet.opcode == header.Type && party_manager::Parse(packet.data, packet.size, state);
         }
 
         // Attacks have native prefixes and variable-size coordinated extensions.

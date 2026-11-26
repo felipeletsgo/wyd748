@@ -14,10 +14,12 @@ type testGlobalDrop struct {
 	called        int
 	actor         string
 	beforeExecute func()
+	statusErr     error
+	commandErr    error
 }
 
 func (f *testGlobalDrop) GlobalDropStatus(context.Context) (control.GlobalDropStatus, error) {
-	return control.GlobalDropStatus{Version: 1, Epoch: strings.Repeat("a", 32), AsOf: time.Now()}, nil
+	return control.GlobalDropStatus{Version: 1, Epoch: strings.Repeat("a", 32), AsOf: time.Now()}, f.statusErr
 }
 func (f *testGlobalDrop) GlobalDropCommand(_ context.Context, actor string, c control.GlobalDropCommand, authorize func() bool) (control.GlobalDropResult, error) {
 	f.called++
@@ -29,7 +31,7 @@ func (f *testGlobalDrop) GlobalDropCommand(_ context.Context, actor string, c co
 	if !authorize() {
 		code = "capability_required"
 	}
-	return control.GlobalDropResult{OperationID: c.OperationID, Code: code}, nil
+	return control.GlobalDropResult{OperationID: c.OperationID, Code: code}, f.commandErr
 }
 
 func TestGlobalDropHTTPAuthCSRFAndRevocation(t *testing.T) {

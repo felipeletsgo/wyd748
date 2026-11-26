@@ -34,8 +34,18 @@ func holdCriticalLifecycleWrite(t *testing.T) (*World, *Player, *criticalPersist
 
 func TestCriticalDeferredPacketsReplayInArrivalOrderAfterAcknowledgement(t *testing.T) {
 	world, player, queue, release, _ := holdCriticalLifecycleWrite(t)
-	world.handle(command{s: player.Session, pkt: criticalPKModePacket(true)})
-	world.handle(command{s: player.Session, pkt: criticalPKModePacket(false)})
+	metrics := world.channelMetrics()
+	queues := latencyObservationCount(&metrics.queueAge)
+	metric := &retentionLatency[retentionOther][persistenceAccount]
+	held := &metric.held
+	holds := latencyObservationCount(held)
+	replays := latencyObservationCount(&metric.arrivalToReplay)
+	stages := &persistenceLatency[persistenceAccount]
+	completed := latencyObservationCount(&stages.worker)
+	applied := latencyObservationCount(&stages.waitForWorld)
+	queuedAt := time.Now().Add(-2 * time.Millisecond)
+	world.safeHandle(command{s: player.Session, pkt: criticalPKModePacket(true), queuedAt: queuedAt})
+	world.safeHandle(command{s: player.Session, pkt: criticalPKModePacket(false), queuedAt: queuedAt})
 	if player.PKMode || player.Session.QueuedPacketsForTest() != 0 || world.criticalDeferredCount != 2 {
 		t.Fatal("reserved packets were dispatched or discarded before acknowledgement")
 	}
@@ -43,6 +53,11 @@ func TestCriticalDeferredPacketsReplayInArrivalOrderAfterAcknowledgement(t *test
 	awaitReadyCriticalResults(t, queue, 1)
 	if world.criticalDeferredCount != 2 || player.Session.QueuedPacketsForTest() != 0 {
 		t.Fatal("worker completion replayed packets before World acknowledgement")
+	}
+	if latencyObservationCount(&stages.worker) != completed+1 ||
+		latencyObservationCount(&stages.waitForWorld) != applied ||
+		latencyObservationCount(held) != holds {
+		t.Fatal("worker completion counted actor application or replay early")
 	}
 	world.processCriticalCompletions(1)
 	if player.PKMode || player.Session.QueuedPacketsForTest() != 2 || world.criticalDeferredCount != 0 ||
@@ -55,6 +70,20 @@ func TestCriticalDeferredPacketsReplayInArrivalOrderAfterAcknowledgement(t *test
 	if got := dequeueSkillMessage(t, player); got != "PK mode disabled." {
 		t.Fatalf("second replayed response=%q", got)
 	}
+	if latencyObservationCount(&metrics.queueAge) != queues+2 ||
+		latencyObservationCount(held) != holds+2 ||
+		latencyObservationCount(&metric.arrivalToReplay) != replays+2 ||
+		latencyObservationCount(&stages.waitForWorld) != applied+1 {
+		t.Fatal("expected one initial wait and one retention per packet, and one apply per result")
+	}
+}
+
+func latencyObservationCount(latency *commandLatency) int64 {
+	var count int64
+	for _, value := range latency.read().Buckets {
+		count += value
+	}
+	return count
 }
 
 func TestCriticalDeferredBacklogKeepsNewerPacketsBehindOlderOnes(t *testing.T) {
@@ -89,8 +118,40 @@ func TestCriticalDeferredBacklogKeepsNewerPacketsBehindOlderOnes(t *testing.T) {
 	}
 }
 
+func TestCriticalDeferralAttributesTheObservedFence(t *testing.T) {
+	w, p, queue := inputFenceFixture()
+	queue.accounts["account"] = 1
+	queue.pending[1] = &criticalPersistencePending{background: true, class: persistenceAutosave}
+	queue.pending[2] = &criticalPersistencePending{class: persistenceGuild}
+	if got := w.retentionBlocker(p); got != persistenceSessionOrder || w.criticalPlayerReserved(p) {
+		t.Fatalf("background autosave alone attributed %v or fenced input", got)
+	}
+	queue.accounts["account"] = 2
+	if got := w.retentionBlocker(p); got != persistenceGuild {
+		t.Fatalf("foreground guild write attributed %v", got)
+	}
+	queue.pending[2].parked = &criticalPersistenceJob{}
+	if got := w.retentionBlocker(p); got != persistenceParked {
+		t.Fatalf("parked successor attributed %v", got)
+	}
+	queue.failedAccounts["account"] = 2
+	if got := w.retentionBlocker(p); got != persistenceQuarantine {
+		t.Fatalf("quarantine attributed %v", got)
+	}
+	for opcode, want := range map[uint16]int{
+		wire.OpAttackOne: retentionCombat, wire.OpAttackTwo: retentionCombat,
+		wire.OpAttackMulti: retentionCombat, wire.OpAction: retentionMovement,
+		wire.OpActionStop: retentionMovement, wire.OpPKMode: retentionOther,
+	} {
+		if got := retentionClass(inboundPacket(opcode, wire.HeaderSize)); got != want {
+			t.Fatalf("opcode %#x attributed %d, want %d", opcode, got, want)
+		}
+	}
+}
+
 func TestCriticalDeferredPacketsFromClosedTransportNeverReplay(t *testing.T) {
 	world, player, queue, release, _ := holdCriticalLifecycleWrite(t)
+	discarded := discardedDeferred.Load()
 	world.handle(command{s: player.Session, pkt: criticalPKModePacket(true)})
 	player.Session.Close()
 	release()
@@ -98,6 +159,9 @@ func TestCriticalDeferredPacketsFromClosedTransportNeverReplay(t *testing.T) {
 	world.processCriticalCompletions(1)
 	if player.PKMode || world.criticalDeferredCount != 0 || len(world.criticalDeferred) != 0 {
 		t.Fatal("closed transport packet mutated a retained player or leaked its backlog")
+	}
+	if discardedDeferred.Load() != discarded+1 {
+		t.Fatal("closed transport packet was not counted as discarded")
 	}
 }
 

@@ -31,6 +31,7 @@ func TestCriticalAccountEconomySettlement(t *testing.T) {
 					action, gold := "grant_exp", uint32(0)
 					if operation == "quest-reward" {
 						action, gold = "quest_reward", 100
+						p.Char.Inv[0].Eff = [6]byte{effectAmount, 2}
 					}
 					if operation == "grant-next-level" {
 						action = "grant_next_level"
@@ -98,10 +99,13 @@ func TestCriticalAccountEconomySettlement(t *testing.T) {
 				switch operation {
 				case "grant-exp", "quest-reward":
 					gold := before.Chars[p.CharSlot].Gold
+					var retained model.Item
 					if operation == "quest-reward" {
 						gold += 100
+						retained = before.Chars[p.CharSlot].Inv[0]
+						retained.Eff[1] = 1
 					}
-					if prepared.Exp != before.Chars[p.CharSlot].Exp+10_000 || prepared.Gold != gold || prepared.Inv[0].Index != 0 {
+					if prepared.Exp != before.Chars[p.CharSlot].Exp+10_000 || prepared.Gold != gold || prepared.Inv[0] != retained {
 						t.Fatal("experience reward did not bind progression, gold and source consumption")
 					}
 				case "grant-next-level":

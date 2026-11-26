@@ -50,6 +50,7 @@ type loginReloadResult struct {
 type entryRead struct {
 	slot      int
 	uid, name string
+	startedAt time.Time
 }
 
 type entryReadResult struct {
@@ -98,7 +99,9 @@ func (w *World) startLoginReload(s *net.Session, auth *loginResult, name string)
 			}
 			result.leased = true
 		}
+		started := time.Now()
 		result.account, result.err = w.store.LoadAccount(name)
+		loginLatency.accountReload.record(time.Since(started))
 		return result
 	}
 	if !w.asyncEntryReads {
@@ -106,6 +109,7 @@ func (w *World) startLoginReload(s *net.Session, auth *loginResult, name string)
 		return
 	}
 	if !w.acquireEntryReadSlot() {
+		loginLatency.entryWorkerRefused.Add(1)
 		w.failLoginReload(s, reload, "_WG_Login_Server_Busy_Try_Again")
 		return
 	}
@@ -181,6 +185,9 @@ func (w *World) onLoginReload(s *net.Session, result *loginReloadResult) {
 		delete(w.loginReloads, s)
 		admitted = true
 		w.holdAccountLease(s, reload.name, result.leased)
+		if result.leased {
+			result.account.PersistenceLeaseSession = s.ID
+		}
 		reload.auth.durableSlot = result.slot
 		w.completeLogin(s, reload.auth, result.account)
 	}

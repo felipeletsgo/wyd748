@@ -28,23 +28,30 @@ func (w *World) prepareCriticalCharacterEntry(p *Player, slot int) error {
 		return errCriticalPersistenceBusy
 	}
 	character := &p.Account.Chars[slot]
-	read := &entryRead{slot: slot, uid: character.UID, name: character.Name}
+	read := &entryRead{slot: slot, uid: character.UID, name: character.Name, startedAt: time.Now()}
 	p.entryRead = read
 	stateStore, ok := w.store.(charStateStore)
 	if !ok {
 		return w.finishCriticalEntryRead(p, read, nil, nil)
 	}
-	if !w.asyncEntryReads {
+	loadState := func() (*model.CharState, error) {
+		started := time.Now()
 		state, err := stateStore.LoadCharState(read.uid)
+		loginLatency.characterRead.record(time.Since(started))
+		return state, err
+	}
+	if !w.asyncEntryReads {
+		state, err := loadState()
 		return w.finishCriticalEntryRead(p, read, state, err)
 	}
 	if !w.acquireEntryReadSlot() {
+		loginLatency.entryWorkerRefused.Add(1)
 		p.entryRead = nil
 		return errEntryReadsBusy
 	}
 	s := p.Session
 	go func() {
-		state, err := stateStore.LoadCharState(read.uid)
+		state, err := loadState()
 		w.releaseEntryReadSlot()
 		w.commands <- command{s: s, queuedAt: time.Now(), entryRead: &entryReadResult{read: read, state: state, err: err}}
 	}()
@@ -78,10 +85,10 @@ func (w *World) finishCriticalEntryRead(p *Player, read *entryRead, state *model
 	if w.ensureCapeEmblem(planned.Char) {
 		changed = true
 	}
-	return w.continueCriticalCharacterEntry(p, planned, changed)
+	return w.continueCriticalCharacterEntry(p, planned, changed, read.startedAt)
 }
 
-func (w *World) continueCriticalCharacterEntry(p, planned *Player, changed bool) error {
+func (w *World) continueCriticalCharacterEntry(p, planned *Player, changed bool, startedAt time.Time) error {
 	if p.Session.IsClosed() || w.shuttingDown {
 		return nil // Committed item changes still feed the final lifecycle save.
 	}
@@ -102,6 +109,9 @@ func (w *World) continueCriticalCharacterEntry(p, planned *Player, changed bool)
 			}
 		}
 		w.publishCharacterEntry(p, p.CharSlot)
+		if p.InWorld && !startedAt.IsZero() {
+			loginLatency.entry.record(time.Since(startedAt))
+		}
 		return nil
 	}
 	_, err = w.submitCriticalWriteWithRejection(criticalWrite{accounts: []*model.Account{planned.Account}}, []*Player{p}, false,
@@ -131,7 +141,7 @@ func (w *World) continueCriticalCharacterEntry(p, planned *Player, changed bool)
 			// its removal needs a new durable transaction before entry, not a RAM
 			// deletion or publication of already-expired equipment. This is not
 			// replay of the accepted operation and never reloads the sidecar.
-			return w.continueCriticalCharacterEntry(p, planned, false)
+			return w.continueCriticalCharacterEntry(p, planned, false, startedAt)
 		}, w.rejectDetachedProposal("character entry", "", func(p *Player) {
 			// The selection screen stays active; the player can select again.
 			p.Session.Send(wire.MessagePanel(w.msgFor(p, "_WG_Character_Could_Not_Prepared_Try_Again")))

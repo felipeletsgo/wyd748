@@ -140,6 +140,23 @@ test('Maintenance stays disabled without a process hook', async () => {
   assert.match(f.element('maintenance-state').textContent, /Unavailable/);
 });
 
+test('Maintenance reschedules the pending plan without cancelling it first', async () => {
+  const f = fixture('maintenance', { 'maintenance-kind': 'restart', 'maintenance-minutes': '20', 'maintenance-reason': 'Upgrade postponed' });
+  const scheduled = shutdownStatus({ scheduled: true, mode: 'shutdown', at: '2026-10-21T15:15:00Z', secondsRemaining: 900 });
+  f.respond(async () => scheduled);
+  await f.controller.refresh();
+  assert.equal(f.element('maintenance-reschedule').disabled, false);
+  assert.equal(f.element('maintenance-settings').disabled, false);
+  f.respond(async (_path, _method, command) => ({ operationId: command.operationId, code: 'ok', replayed: false,
+    status: { ...scheduled, secondsRemaining: 1200, mode: 'restart' } }));
+  f.element('maintenance-reschedule').handlers.click(); await flush();
+  const command = f.calls[1].body;
+  assert.equal(command.action, 'reschedule');
+  assert.equal(command.mode, 'restart');
+  assert.equal(command.delaySeconds, 1200);
+  assert.match(f.confirmations[0], /Reschedule maintenance/);
+});
+
 test('Audit history filters, pages by keyset and summarizes details as text', async () => {
   const f = fixture('audit-log', { 'audit-actor': 'Operator', 'audit-action': 'account.sanction' });
   const entry = { id: 90, at: '2026-10-21T15:00:00Z', actor: 'operator', action: 'account.sanction', result: 'ok', requestId: 'r', clientIp: '127.0.0.1',

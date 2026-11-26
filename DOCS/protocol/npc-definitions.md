@@ -48,7 +48,18 @@ channels. Its spawn and stock remain unchanged. Unsupported supplemental item
 slots were cleared without shifting inventory or drop positions.
 
 `NPCGener` continues to own spawn locations, routes, counts, and timing. The
-editor changes template attributes only. It does not create spawn records.
+editor changes active NPC template attributes. Configure monster templates
+and spawn records in the data files loaded at startup. Treat an ordinary
+spawn relocation or removal as a content edit. Validate that the selected
+entry points remain reachable for the launch quests and events.
+
+Set the Hell Gate combat mage, protection merchant and public shop template
+keys in `data/content/npc-roles.json`. Set the Tower War template and anchor
+and the Thorn Wall template in the same file. Use `-npc-roles` to select a
+different file. Update the Hell Gate encounter references when you replace
+its templates. The server checks role references and the tower anchor at
+startup. Thorn Wall places its template at the validated cast target.
+Live edits still use the active NPC template key.
 
 Both channels load `data/spawns/NPCGener.txt` once and receive the same source groups.
 The former channel 2 population is the baseline. Another 396 groups retain

@@ -15,10 +15,12 @@ type testColosseum struct {
 	actor         string
 	locked        bool
 	beforeExecute func()
+	statusErr     error
+	commandErr    error
 }
 
 func (f *testColosseum) ColosseumStatus(context.Context) (control.ColosseumStatus, error) {
-	return control.ColosseumStatus{Version: 1, AsOf: time.Now(), Active: f.locked, Epoch: strings.Repeat("a", 32)}, nil
+	return control.ColosseumStatus{Version: 1, AsOf: time.Now(), Active: f.locked, Epoch: strings.Repeat("a", 32)}, f.statusErr
 }
 func (f *testColosseum) ColosseumCommand(_ context.Context, actor string, c control.ColosseumCommand, authorize func() bool) (control.ColosseumResult, error) {
 	f.called++
@@ -32,7 +34,7 @@ func (f *testColosseum) ColosseumCommand(_ context.Context, actor string, c cont
 	} else {
 		f.locked = c.Tier == "N"
 	}
-	return control.ColosseumResult{OperationID: c.OperationID, Code: code}, nil
+	return control.ColosseumResult{OperationID: c.OperationID, Code: code}, f.commandErr
 }
 
 func TestColosseumHTTPAuthCSRFAndRevocation(t *testing.T) {

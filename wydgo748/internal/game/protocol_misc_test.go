@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"wydgo/internal/data"
 	"wydgo/internal/wire"
 )
 
@@ -58,33 +59,80 @@ func TestPlayerChallengeRejectsInvalidModeAndForgedIdentity(t *testing.T) {
 	}
 }
 
-func TestPlayerChallengeAcceptsOnceAndRejectsExpiredInvite(t *testing.T) {
+func TestPlayerChallengeAcceptsMenuInviteAndSettlesDuel(t *testing.T) {
 	challenger, _ := networkedTestPlayer(1, "Challenger", 2100, 2100)
 	target, _ := networkedTestPlayer(2, "Target", 2101, 2100)
-	w := worldWithNetworkedPlayers(challenger, target)
+	observer, _ := networkedTestPlayer(3, "Observer", 147, 4046)
+	w := worldWithNetworkedPlayers(challenger, target, observer)
+	clock := newFakeClock(time.Date(2026, 11, 26, 18, 0, 0, 0, time.UTC))
+	w.clock = clock
+	var err error
+	w.terrain, err = data.LoadTerrain("../../data/world/maps/HeightMap.dat", "../../data/world/maps/AttributeMap.dat")
+	if err != nil {
+		t.Fatal(err)
+	}
 	challenger.show(target.ID)
-	w.onPlayerChallenge(challenger.Session, wire.StandardParm2(wire.OpPlayerChallenge, challenger.ID, uint32(target.ID), 1))
-	challengerBefore := challenger.Session.QueuedPacketsForTest()
-	targetBefore := target.Session.QueuedPacketsForTest()
+	w.onPlayerChallenge(challenger.Session, wire.StandardParm2(wire.OpPlayerChallenge, challenger.ID, uint32(target.ID), 0))
+	w.onPlayerChallenge(target.Session, wire.StandardParm2(wire.OpPlayerChallenge, target.ID, uint32(challenger.ID), 4))
+	match := w.playerChallenge
+	if match == nil || len(match.seats) != 2 || target.ChallengeFrom != 0 || !target.ChallengeUntil.IsZero() {
+		t.Fatal("the native menu acceptance did not start exactly one duel")
+	}
+	if !challengeArena.contains(challenger.X, challenger.Y) || !challengeArena.contains(target.X, target.Y) ||
+		challenger.Char.X != 2100 || target.Char.X != 2101 {
+		t.Fatal("arena admission changed the public return position")
+	}
+	if !w.canInitiatePvP(challenger, target) || w.canInitiatePvP(observer, target) ||
+		observer.hasVisible(target.ID) || w.challengeStepAllowed(target, 140, 4045) {
+		t.Fatal("challenge admission did not isolate combat, observers and movement")
+	}
+	w.onPlayerChallenge(target.Session, wire.StandardParm2(wire.OpPlayerChallenge, target.ID, uint32(challenger.ID), 4))
+	if w.playerChallenge != match {
+		t.Fatal("repeated acceptance replaced the match")
+	}
+	cp := challenger.Char.CP
+	setPlayerCurHP(target.Char, 0)
+	w.applyPvPKills(challenger, target)
+	w.tickPlayerChallenge(clock.Now().Add(challengeScoreInterval))
+	if w.playerChallenge != nil || challenger.X != 2100 || target.X != 2101 ||
+		challenger.Char.CP != cp || playerCurHP(target.Char) == 0 {
+		t.Fatal("duel did not return both characters alive without CP penalties")
+	}
+}
 
-	w.onPlayerChallenge(target.Session, wire.StandardParm2(wire.OpPlayerChallenge, target.ID, uint32(challenger.ID), 4))
-	if target.ChallengeFrom != 0 || target.ChallengeMode != 0 || !target.ChallengeUntil.IsZero() {
-		t.Fatal("convite nao foi consumido na aceitacao")
+func TestPlayerChallengeRejectsStaleAcceptAndReusedPlayerID(t *testing.T) {
+	first, _ := networkedTestPlayer(1, "First", 2100, 2100)
+	target, _ := networkedTestPlayer(2, "Target", 2101, 2100)
+	inviter, _ := networkedTestPlayer(3, "Inviter", 2102, 2100)
+	w := worldWithNetworkedPlayers(first, target, inviter)
+	for _, source := range []*Player{first, inviter} {
+		source.show(target.ID)
+		w.onPlayerChallenge(source.Session, wire.StandardParm2(wire.OpPlayerChallenge, source.ID, uint32(target.ID), 0))
 	}
-	if challenger.Session.QueuedPacketsForTest() != challengerBefore+1 || target.Session.QueuedPacketsForTest() != targetBefore+1 {
-		t.Fatal("aceitacao nao notificou os dois jogadores")
+	w.onPlayerChallenge(target.Session, wire.StandardParm2(wire.OpPlayerChallenge, target.ID, uint32(first.ID), 4))
+	if target.ChallengeSession != inviter.Session {
+		t.Fatal("the old response cancelled a newer invitation")
 	}
-	w.onPlayerChallenge(target.Session, wire.StandardParm2(wire.OpPlayerChallenge, target.ID, uint32(challenger.ID), 4))
-	if challenger.Session.QueuedPacketsForTest() != challengerBefore+1 || target.Session.QueuedPacketsForTest() != targetBefore+2 {
-		t.Fatal("convite aceito novamente")
+	inviter.Session.Close()
+	replacement, _ := networkedTestPlayer(inviter.ID, "Replacement", 2102, 2100)
+	w.playersByID[inviter.ID] = replacement
+	w.onPlayerChallenge(target.Session, wire.StandardParm2(wire.OpPlayerChallenge, target.ID, uint32(inviter.ID), 4))
+	if target.ChallengeSession != nil || replacement.Session.QueuedPacketsForTest() != 0 {
+		t.Fatal("the new session inherited the old invitation")
 	}
+}
 
-	target.ChallengeFrom = challenger.ID
-	target.ChallengeMode = 0
-	target.ChallengeUntil = time.Now().Add(-time.Second)
-	before := target.Session.QueuedPacketsForTest()
-	w.onPlayerChallenge(target.Session, wire.StandardParm2(wire.OpPlayerChallenge, target.ID, uint32(challenger.ID), 4))
-	if target.ChallengeFrom != 0 || !target.ChallengeUntil.IsZero() || target.Session.QueuedPacketsForTest() != before+1 {
-		t.Fatal("convite expirado nao foi rejeitado e limpo")
+func TestPlayerChallengeCancelsOnInviterCharacterLogout(t *testing.T) {
+	inviter, _ := networkedTestPlayer(1, "Inviter", 2100, 2100)
+	target, _ := networkedTestPlayer(2, "Target", 2101, 2100)
+	w := worldWithNetworkedPlayers(inviter, target)
+	inviter.show(target.ID)
+	w.onPlayerChallenge(inviter.Session, wire.StandardParm2(wire.OpPlayerChallenge, inviter.ID, uint32(target.ID), 0))
+	if target.ChallengeSession != inviter.Session {
+		t.Fatal("invitation setup failed")
+	}
+	w.removePlayerFromWorld(inviter, "test character logout")
+	if target.ChallengeSession != nil || target.ChallengeFrom != 0 || !target.ChallengeUntil.IsZero() {
+		t.Fatal("character logout did not cancel its outgoing invitation")
 	}
 }

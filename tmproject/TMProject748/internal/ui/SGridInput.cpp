@@ -166,7 +166,7 @@ int SGridControl::OnMouseEvent(unsigned int dwFlags, unsigned int wParam, int nX
 				if (sDestPos == -1)
 				{
 					if (!BASE_CanEquip(pItem->m_pItem, &pMobData->CurrentScore, sDestPos, pMobData->Equip[0].sIndex, pMobData->Equip,
-						g_pObjectManager->m_stSelCharData.Equip[g_pObjectManager->m_cCharacterSlot][0].sIndex, pMobData->HasSoulSkill()))
+						g_pObjectManager->SelectedCharFaceIndex(), pMobData->HasSoulSkill()))
 						return 1;
 
 					if (NewItemPos >= 64 && NewItemPos <= 192)
@@ -190,7 +190,7 @@ int SGridControl::OnMouseEvent(unsigned int dwFlags, unsigned int wParam, int nX
 							NewItemPosConv = 6;
 
 						if (!BASE_CanEquip(pItem->m_pItem, &pMobData->CurrentScore,	6, pMobData->Equip[0].sIndex, pMobData->Equip,
-							g_pObjectManager->m_stSelCharData.Equip[g_pObjectManager->m_cCharacterSlot][0].sIndex, pMobData->HasSoulSkill()) &&
+							g_pObjectManager->SelectedCharFaceIndex(), pMobData->HasSoulSkill()) &&
 							NewItemPos != 128)
 						{
 							return 1;

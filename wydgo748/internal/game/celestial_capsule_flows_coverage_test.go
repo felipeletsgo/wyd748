@@ -58,6 +58,9 @@ func TestUseCelestialCapsuleRejectsInvalidAccountStates(t *testing.T) {
 			w, p, _ := celestialExtractionFixture(t)
 			p.Char.Evolution = "celestial"
 			tc.setup(w, p)
+			// The fixture starts with a filled seal for extraction tests. These
+			// cases target the empty-seal use flow, so keep the item eligible.
+			p.Char.Inv[0] = model.Item{Index: model.CelestialSealItem}
 			beforeAccount := accountStateSnapshot(p.Account)
 			beforeWorld := p.InWorld
 

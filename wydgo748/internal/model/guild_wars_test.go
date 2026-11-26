@@ -111,6 +111,22 @@ func TestGuildFameOverflowAndLegacyRegistry(t *testing.T) {
 	}
 }
 
+func TestGuildWarConfigRejectsMissingAndUnknownTimezones(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		cfg  GuildWarConfig
+	}{
+		{name: "missing timezone", cfg: GuildWarConfig{TowerHour: 21, CityHour: 20}},
+		{name: "unknown timezone", cfg: GuildWarConfig{Timezone: "Mars/Olympus", TowerHour: 21, CityHour: 20}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			if err := test.cfg.Validate(); err == nil {
+				t.Fatal("accepted an incomplete or unknown war timezone")
+			}
+		})
+	}
+}
+
 func TestCityConquestReferenceFameAndDefenderRules(t *testing.T) {
 	for _, tc := range []struct {
 		name                                 string

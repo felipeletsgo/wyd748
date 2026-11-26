@@ -110,6 +110,9 @@ using this table to plan live play.
 | Cities | 20:06 | Enable combat for 25 minutes |
 | Cities | 20:26 and 20:30 | Five-minute and one-minute closing warnings |
 | Cities | 20:31 | Resolve all four cities, persist ownership, fame, defense counts and castle-owner reconciliation, and clear the arenas |
+| Noatum, Sunday on the selected channel | 21:00 | Commit preparation. The eligible channel alternates by week. |
+| Noatum | 21:06–21:09 | Open the assault, close the gates and create the event actors |
+| Noatum | 21:15, 21:50, 21:55 | Enable seal capture, warn about closing, finish unless a capture ended the battle first |
 
 The server must be running to publish warnings. After a restart, it publishes
 only warnings still relevant to the current window; it does not replay old
@@ -164,14 +167,10 @@ Economic results do not depend on this queue.
   tower at full HP or completes an expired round once. Rounds saved before the
   schedule change keep their original one-hour combat window.
 
-Ordinary generator loading and respawning exclude Tower of Thor generators
-inside Noatum `(1036,1672)..(1144,1764)`. W2PP creates those towers explicitly
-during the Sunday castle battle; event-owned does not mean permanent. The
-guard remains active on Sunday because the full Noatum battle controller is
-not implemented here. It does not suppress merchants or the Erion tower.
-Generator identity and region are checked instead of assuming historical
-generator indices are portable. Focused tests exercise installed fixtures,
-Sunday suppression, unrelated generators and the corrected Erion anchor.
+The ordinary generator loader and respawner reserve the Noatum towers and
+the daily Thor tower. Reservation recognizes the imported names and the
+configured template at its event anchor. Rune Track's private towers and
+other ordinary actors retain their own population rules.
 
 War movement gates, combat exceptions, tower targeting and arena cleanup apply
 only to the public gameplay space. Private instance participants at the same
@@ -254,8 +253,8 @@ these arenas, so no visual object was invented.
   otherwise the first nonzero city owner in territory order is selected.
   This preserves the reference's zero-value match: an unowned castle stays
   unowned while any city is unowned. If all cities are empty and the old
-  castle owner is nonzero, that owner is retained. This is ownership state,
-  **not an implemented Noatum battle controller**.
+  castle owner is nonzero, that owner is retained. The
+  [Noatum runtime](#noatum-and-player-challenge-runtime) runs its own battle.
 - Wars do not tax shop transactions, credit gold treasuries, or permit gold
   withdrawals. This is enforced from startup while fame wars are enabled,
   and remains enforced after the fame migration marker exists even if the
@@ -591,6 +590,9 @@ and the future medal-redemption NPC remain separate gaps.
 
 ## Staged Noatum domain controller (2026-10-19)
 
+The [Noatum runtime](#noatum-and-player-challenge-runtime) supersedes the
+runtime gaps recorded in this batch.
+
 This batch implements domain state and settlement only. It does not schedule
 a live castle battle, spawn actors, update doors, or send castle packets.
 Classification: `MODERNIZACAO_COMPATIVEL`; the supplied 7.59 reference guides
@@ -689,13 +691,45 @@ No live database/VPS deployment, client execution, patch publication, player
 disconnection or service restart was performed. Automated domain evidence
 does not establish a functional in-game castle battle.
 
+## Noatum and player challenge runtime
+
+Classification is `MODERNIZACAO_COMPATIVEL`. The supplied 7.59
+`TMSRVIN.c` establishes Noatum's calendar (`0x567780`), fixture changes
+(`0x566BE0`, `0x572640`, `0x565C00` family), seal (`0x55EC40`) and
+settlement (`0x55EAB0`). The local 7.48 content supplies the fixture positions.
+
+- `castle_war_hour` defaults to 21. The default uses the Sunday and
+  channel/week filter. A different configured hour applies the reference
+  daily override. The world schedules the round in `guild_wars_timezone`.
+- The assault spawns four configured towers and three attackable gate
+  actors. Defeating a gate actor opens its fixture. Defeated actors stay
+  gone for the round, including after a restart. Configure the NPC template
+  keys and tower positions in
+  [npc-roles.json](../wydgo748/data/content/npc-roles.json).
+- A living, visible guild leader from a city-owning guild must hold
+  `(1046,1690)` for 23 eight-second observations during the seal or closing
+  phase. Leaving the tile at an observation or using Hide clears progress.
+  A successful capture commits ownership and both fame adjustments before
+  publishing the result. The end of the round removes its actors and opens
+  the gates.
+- Ctrl + right-click uses the existing 7.48 `0x39F` invitation and
+  acceptance. Modes are duel, up to 5v5, up to 10v10, and parties or guilds.
+  Channel-local matches use a private arena, team combat, timed floor
+  hazards and survivor scores. The 7.59 bodies are `0x5745D0` and
+  `0x573A30`. The server uses the reference duel timeout for team modes,
+  restores public return positions, and leaves CP and held EXP unchanged.
+- Static client checks cover the invite, timer, floor effect, castle state
+  and seal effect handlers (`0x39F`, `0x3A1`, `0x3A2`, `0x3AC`, `0x3AD`).
+  Automated tests exercise the menu packet, teams, arena isolation, castle
+  calendar, gate breach, seal settlement, cleanup and replay protection.
+
 ## Remaining validation
 
 Run the built 7.48 client with opposing guilds to verify warnings and
 colors, targeting, arrival and barriers, death, skills and periodic damage,
 successive kingdom captures, conditional guild fame, medal appearance and
 deferred delivery, explicit multi-city bidding, midnight reset, collector
-guidance, relogin, and restart. A build or simulated clock does not replace
-this gate. RvR/Akelonia-Hekalotia and the full Noatum Castle battle are outside
-the tower/city war scope described here; castle-owner reconciliation alone
-does not implement that battle.
+guidance, relogin, and restart. Verify Noatum movement through the gates,
+the seal effect, match mode labels, arena transitions and outcome notices
+with the real 7.48 client. Verify both channels in the release topology.
+RvR/Akelonia-Hekalotia has separate acceptance criteria.

@@ -21,7 +21,6 @@ import (
 // see DOCS/protocol/hell-gate-store.md for authority and lifecycle boundaries.
 const (
 	hellStorePacketSize = 24
-	hellStoreNPCName    = "Hell_Store"
 
 	hellStoreWeapon = 1
 	hellStoreArmor  = 2
@@ -39,8 +38,8 @@ var hellStorePrices = map[int]uint64{
 	hellStoreRandom: 7_000_000,
 }
 
-func isHellStoreNPC(m *Mob) bool {
-	return m != nil && m.Def != nil && (m.Def.Name == hellStoreNPCName || m.Def.Name == "HG_Dionys")
+func (w *World) isHellStoreNPC(m *Mob) bool {
+	return mobHasTemplate(m, w.npcRoles.HellGateShop) || mobHasTemplate(m, w.npcRoles.HellGateProtector)
 }
 
 // The historical 0x37A handler discounts the quarter-price at strict thresholds.
@@ -57,10 +56,10 @@ func dionysSalePrice(quarterPrice uint64) uint64 {
 }
 
 func (w *World) hellStoreAvailable(p *Player, m *Mob) bool {
-	if p == nil || !isHellStoreNPC(m) {
+	if p == nil || !w.isHellStoreNPC(m) {
 		return false
 	}
-	if m.Def.Name == hellStoreNPCName {
+	if mobHasTemplate(m, w.npcRoles.HellGateShop) {
 		return true // Preserve the previously published public merchant contract.
 	}
 	inst := w.instanceForMob(m)
@@ -248,7 +247,7 @@ func (w *World) onHellStoreBuy(s *net.Session, pkt []byte) {
 		return
 	}
 	var rolled model.Item
-	if m.Def.Name == "HG_Dionys" {
+	if mobHasTemplate(m, w.npcRoles.HellGateProtector) {
 		rolled, ok = w.rollDionysStoreItem(option)
 	} else {
 		rolled, ok = w.rollHellStoreItem(option)

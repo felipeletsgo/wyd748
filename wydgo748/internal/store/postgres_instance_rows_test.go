@@ -3,12 +3,15 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"wydgo/internal/model"
 )
@@ -54,6 +57,27 @@ func instanceRowsRuntime(id string, stage int) model.InstanceRuntimeState {
 	return model.InstanceRuntimeState{RuntimeID: id, ConfigID: "nightmare_normal", State: "combat",
 		CurrentStage: stage, MemberCharacterUIDs: []string{"uid-" + id}, LeaderCharacterUID: "uid-" + id,
 		HardDeadline: time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC)}
+}
+
+func TestValidInstanceRuntimeIDBoundaries(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		id   string
+		want bool
+	}{
+		{name: "empty", id: "", want: false},
+		{name: "trimmed whitespace", id: " run-1", want: false},
+		{name: "trailing whitespace", id: "run-1\t", want: false},
+		{name: "maximum byte length", id: strings.Repeat("x", 160), want: true},
+		{name: "too long", id: strings.Repeat("x", 161), want: false},
+		{name: "UTF-8 identifier", id: "雪", want: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			if got := validInstanceRuntimeID(test.id); got != test.want {
+				t.Fatalf("validInstanceRuntimeID(%q)=%t, want %t", test.id, got, test.want)
+			}
+		})
+	}
 }
 
 func channelRows(t *testing.T, st *PostgresStore) *model.InstanceStateSnapshot {
@@ -166,6 +190,163 @@ func TestInstanceRowsMigrationRebuildsSingleton(t *testing.T) {
 	if err := migrateInstanceRows(ctx, tx); err == nil {
 		t.Fatal("a second migration merged into existing rows")
 	}
+}
+
+func TestInstanceRowsMigrationRejectsCorruptOrUnsupportedSingleton(t *testing.T) {
+	tests := []struct {
+		name      string
+		payload   []byte
+		wantError string
+	}{
+		{name: "corrupt JSON", payload: []byte(`[]`), wantError: "corrupt instance state before migration"},
+		{name: "unsupported version", payload: []byte(`{"version":2}`), wantError: "instance state version 2"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			pool, ctx, schema := instanceMigrationPool(t)
+			if _, err := pool.Exec(ctx, `CREATE TABLE instance_state(singleton boolean PRIMARY KEY, payload jsonb NOT NULL)`); err != nil {
+				t.Fatal(err)
+			}
+			tx, err := pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := tx.Exec(ctx, `INSERT INTO instance_state(singleton,payload) VALUES(true,$1)`, test.payload); err != nil {
+				t.Fatal(err)
+			}
+			err = migrateInstanceRows(ctx, tx)
+			if err == nil || !strings.Contains(err.Error(), test.wantError) {
+				t.Fatalf("migration error = %v, want %q", err, test.wantError)
+			}
+			if err := tx.Rollback(ctx); err != nil {
+				t.Fatal(err)
+			}
+			var tables int
+			if err := pool.QueryRow(ctx, `SELECT count(*) FROM information_schema.tables
+				WHERE table_schema=$1 AND table_name IN ('instance_runtime_state','instance_channel_state')`, schema).Scan(&tables); err != nil {
+				t.Fatal(err)
+			}
+			if tables != 0 {
+				t.Fatalf("failed migration left %d participant tables", tables)
+			}
+		})
+	}
+}
+
+func TestInstanceRowsMigrationReturnsCanceledDDLAndInvalidSnapshotErrors(t *testing.T) {
+	t.Run("missing singleton table", func(t *testing.T) {
+		pool, ctx, schema := instanceMigrationPool(t)
+		tx, err := pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = migrateInstanceRows(ctx, tx)
+		if err == nil || !strings.Contains(err.Error(), "instance_state") {
+			t.Fatalf("migration error = %v, want missing singleton table failure", err)
+		}
+		if err := tx.Rollback(ctx); err != nil {
+			t.Fatal(err)
+		}
+		var tables int
+		if err := pool.QueryRow(ctx, `SELECT count(*) FROM information_schema.tables
+			WHERE table_schema=$1 AND table_name IN ('instance_runtime_state','instance_channel_state')`, schema).Scan(&tables); err != nil {
+			t.Fatal(err)
+		}
+		if tables != 0 {
+			t.Fatalf("failed migration left %d participant tables", tables)
+		}
+	})
+
+	t.Run("canceled migration", func(t *testing.T) {
+		pool, ctx, _ := instanceMigrationPool(t)
+		tx, err := pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
+		if err != nil {
+			t.Fatal(err)
+		}
+		canceled, cancel := context.WithCancel(ctx)
+		cancel()
+		if err := migrateInstanceRows(canceled, tx); err == nil {
+			t.Fatal("migration with a canceled context succeeded")
+		}
+		if err := tx.Rollback(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+	})
+
+	t.Run("invalid runtime is rejected before migration writes", func(t *testing.T) {
+		pool, ctx, schema := instanceMigrationPool(t)
+		if _, err := pool.Exec(ctx, `CREATE TABLE instance_state(singleton boolean PRIMARY KEY, payload jsonb NOT NULL)`); err != nil {
+			t.Fatal(err)
+		}
+		invalid := instanceRowsRuntime(" invalid", 1)
+		payload, err := json.Marshal(&model.InstanceStateSnapshot{
+			Version:   model.InstanceStateVersion,
+			Instances: []model.InstanceRuntimeState{invalid},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := pool.Exec(ctx, `INSERT INTO instance_state(singleton,payload) VALUES(true,$1)`, payload); err != nil {
+			t.Fatal(err)
+		}
+		tx, err := pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = migrateInstanceRows(ctx, tx)
+		if err == nil || !strings.Contains(err.Error(), "invalid instance runtime ID") {
+			t.Fatalf("migration error = %v, want invalid runtime rejection", err)
+		}
+		if err := tx.Rollback(ctx); err != nil {
+			t.Fatal(err)
+		}
+		var tables int
+		if err := pool.QueryRow(ctx, `SELECT count(*) FROM information_schema.tables
+			WHERE table_schema=$1 AND table_name IN ('instance_runtime_state','instance_channel_state')`, schema).Scan(&tables); err != nil {
+			t.Fatal(err)
+		}
+		if tables != 0 {
+			t.Fatalf("failed migration left %d participant tables", tables)
+		}
+	})
+}
+
+func instanceMigrationPool(t *testing.T) (*pgxpool.Pool, context.Context, string) {
+	t.Helper()
+	url := strings.TrimSpace(os.Getenv("WYD_TEST_POSTGRES_URL"))
+	if url == "" {
+		t.Skip("WYD_TEST_POSTGRES_URL requires an isolated test database")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	t.Cleanup(cancel)
+	schema := fmt.Sprintf("wyd_instance_migration_%x", time.Now().UnixNano())
+	adminConfig, err := pgx.ParseConfig(url)
+	if err != nil {
+		t.Fatal("could not parse isolated test database configuration")
+	}
+	admin, err := pgx.ConnectConfig(ctx, adminConfig)
+	if err != nil {
+		t.Fatal("could not connect to isolated test database")
+	}
+	t.Cleanup(func() { _ = admin.Close(context.Background()) })
+	identifier := pgx.Identifier{schema}.Sanitize()
+	if _, err := admin.Exec(ctx, "CREATE SCHEMA "+identifier); err != nil {
+		t.Fatalf("create isolated migration schema: %v", err)
+	}
+	t.Cleanup(func() { _, _ = admin.Exec(context.Background(), "DROP SCHEMA "+identifier+" CASCADE") })
+
+	poolConfig, err := pgxpool.ParseConfig(url)
+	if err != nil {
+		t.Fatal("could not parse isolated pool configuration")
+	}
+	poolConfig.ConnConfig.RuntimeParams["search_path"] = schema
+	poolConfig.MaxConns = 2
+	pool, err := pgxpool.NewWithConfig(ctx, poolConfig)
+	if err != nil {
+		t.Fatal("could not open isolated migration schema")
+	}
+	t.Cleanup(pool.Close)
+	return pool, ctx, schema
 }
 
 func TestInstanceRowsExportKeepsRollbackSingletonCurrent(t *testing.T) {

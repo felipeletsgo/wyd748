@@ -85,6 +85,16 @@ func TestParseTradeRequestRejectsTamperingAndDuplicatePosition(t *testing.T) {
 	}
 }
 
+func TestParseTradeRequestRejectsInventoryPositionOutsideCarry(t *testing.T) {
+	ch := &model.Char{Gold: 500}
+	ch.Inv[0] = model.Item{Index: 4011}
+	pkt := tradePacket(2, ch, 0)
+	pkt[132] = model.PlayerCarrySlots
+	if _, err := parseTradeRequest(pkt, ch); err == nil {
+		t.Fatal("inventory position outside Carry was accepted")
+	}
+}
+
 func TestBuildTradeInventoryRemovesOfferThenReceivesItems(t *testing.T) {
 	ch := &model.Char{}
 	ch.Inv[0] = model.Item{Index: 100}
@@ -117,6 +127,12 @@ func TestBuildTradeInventoryRejectsFullDestinationAndChangedOffer(t *testing.T) 
 	outgoing.Items[0] = model.Item{Index: 777}
 	if _, ok := buildTradeInventory(ch, outgoing, emptyOffer); ok {
 		t.Fatal("changed item snapshot was accepted")
+	}
+
+	unpositioned := &TradeState{CarryPos: emptyTradePositions()}
+	unpositioned.Items[0] = model.Item{Index: 778}
+	if _, ok := buildTradeInventory(&model.Char{}, unpositioned, emptyOffer); ok {
+		t.Fatal("item without an offered position was accepted")
 	}
 }
 

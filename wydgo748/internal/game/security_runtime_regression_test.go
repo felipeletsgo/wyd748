@@ -22,6 +22,47 @@ func TestValidateInboundCommandAcceptsObservedAttackOne96Layout(t *testing.T) {
 	}
 }
 
+func TestShortTerrainRouteAvoidsBlockedCellsAndHonorsBounds(t *testing.T) {
+	w := &World{terrain: loadedFlatTerrain()}
+	route, ok := w.shortTerrainRoute(100, 100, 104, 100, 4)
+	if !ok || len(route) != 4 {
+		t.Fatalf("shortest route=%q ok=%t, want four steps", route, ok)
+	}
+	w.terrain.Height[100*model.TerrainWidth+102] = model.TerrainBlockedByte
+	route, ok = w.shortTerrainRoute(100, 100, 104, 100, 6)
+	if !ok || len(route) != 4 {
+		t.Fatalf("detour route=%q ok=%t, want a four-step shortest path", route, ok)
+	}
+	x, y := uint16(100), uint16(100)
+	for index, step := range route {
+		dx, dy := routeDirections[step][0], routeDirections[step][1]
+		nextX, nextY := uint16(int(x)+dx), uint16(int(y)+dy)
+		if !w.terrain.RouteHeightCompatible(x, y, nextX, nextY) {
+			t.Fatalf("route step %d crosses blocked terrain: (%d,%d)->(%d,%d)",
+				index, x, y, nextX, nextY)
+		}
+		x, y = nextX, nextY
+	}
+	if x != 104 || y != 100 {
+		t.Fatalf("detour ends at (%d,%d), want (104,100)", x, y)
+	}
+	if _, ok := w.shortTerrainRoute(100, 100, 104, 100, 3); ok {
+		t.Fatal("detour longer than limit was accepted")
+	}
+}
+
+func BenchmarkShortTerrainRoute(b *testing.B) {
+	w := &World{terrain: loadedFlatTerrain()}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		route, ok := w.shortTerrainRoute(100, 100, 148, 100, maxMovementVisualBridge)
+		if !ok || len(route) != maxMovementVisualBridge {
+			b.Fatalf("route=%q ok=%t", route, ok)
+		}
+	}
+}
+
 func TestValidateInboundCommandStillRejectsArbitraryAttackOneTail(t *testing.T) {
 	p, _ := networkedTestPlayer(1, "AttackTail", 2100, 2100)
 	w := worldWithNetworkedPlayers(p)

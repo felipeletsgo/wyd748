@@ -71,13 +71,7 @@ func (w *World) castThornWall(p *Player, req skillCastRequest, skill model.Skill
 	if !w.canCastThornWall(p, req, skill) {
 		return false
 	}
-	var source *model.NPCDef
-	for i := range w.npcs {
-		if w.npcs[i].Name == "Vinha" {
-			source = &w.npcs[i]
-			break
-		}
-	}
+	source := w.npcTemplate(w.npcRoles.ThornWall)
 	if source == nil || source.Score == nil {
 		return false
 	}

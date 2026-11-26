@@ -86,14 +86,6 @@ func loadNPCGener(path string, disableOutsideTerrain bool) ([]model.NPCGener, er
 		if g.Leader == "" || g.Leader == "0" {
 			return nil, fmt.Errorf("NPCGener %s: group %d has no valid Leader", path, g.Index)
 		}
-		if g.Follower == "" || g.Follower == "0" {
-			g.Follower = g.Leader
-		}
-		if g.MaxGroup < g.MinGroup {
-			// Hand-edited files may put the ceiling below the floor. Preserve
-			// boot compatibility by normalizing to a fixed-size group.
-			g.MaxGroup = g.MinGroup
-		}
 		if g.MaxNumMob <= 0 {
 			if disableOutsideTerrain {
 				log.Printf("NPCGener %s: disabled group %d (%s): nonpositive capacity %d", path, g.Index, g.Leader, g.MaxNumMob)
@@ -101,6 +93,29 @@ func loadNPCGener(path string, disableOutsideTerrain bool) ([]model.NPCGener, er
 				continue
 			}
 			return nil, fmt.Errorf("NPCGener %s: group %d MaxNumMob must be positive", path, g.Index)
+		}
+		if g.Segments[0].X == 0 || g.Segments[0].Y == 0 {
+			return nil, fmt.Errorf("NPCGener %s: group %d requires StartX and StartY", path, g.Index)
+		}
+		if g.MinGroup < 0 || g.MaxGroup < 0 {
+			return nil, fmt.Errorf("NPCGener %s: group %d requires nonnegative MinGroup and MaxGroup", path, g.Index)
+		}
+		// One TMSrv generator minute corresponds to twelve seconds.
+		if g.MinuteGenerate < -1 || int64(g.MinuteGenerate) > (1<<63-1)/int64(12*time.Second) {
+			return nil, fmt.Errorf("NPCGener %s: group %d invalid MinuteGenerate %d", path, g.Index, g.MinuteGenerate)
+		}
+		for segment, point := range g.Segments {
+			if point.Wait < -1 || int64(point.Wait) > (1<<63-1)/int64(time.Second) {
+				return nil, fmt.Errorf("NPCGener %s: group %d segment %d invalid wait %d", path, g.Index, segment, point.Wait)
+			}
+		}
+		if g.Follower == "" || g.Follower == "0" {
+			g.Follower = g.Leader
+		}
+		if g.MaxGroup < g.MinGroup {
+			// Hand-edited files may put the ceiling below the floor. Preserve
+			// boot compatibility by normalizing to a fixed-size group.
+			g.MaxGroup = g.MinGroup
 		}
 	}
 	return out, nil

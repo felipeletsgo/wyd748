@@ -10,6 +10,29 @@ import (
 	"wydgo/internal/model"
 )
 
+func TestGeneratorSkipsPlacementWhenNoFreeTileExists(t *testing.T) {
+	w := newZoneTestWorld()
+	w.terrain = loadedFlatTerrain()
+	const x, y, radius = 2100, 2100, 6
+	for row := y - radius; row <= y+radius; row++ {
+		for column := x - radius; column <= x+radius; column++ {
+			w.terrain.Height[row*model.TerrainWidth+column] = model.TerrainBlockedByte
+		}
+	}
+	def := &model.NPCDef{Name: "PlacementFixture", Score: &model.Score{MaxHP: 100}}
+	g := &generState{def: model.NPCGener{Enabled: true, MaxNumMob: 1}, leader: def, follower: def}
+	g.def.Segments[0] = model.GenerSegment{X: x, Y: y}
+	w.spawnGroup(g)
+	if g.current != 0 || len(w.mobs) != 0 {
+		t.Fatal("generator published a mob on blocked terrain")
+	}
+	w.terrain.Height[y*model.TerrainWidth+x] = 0
+	w.spawnGroup(g)
+	if g.current != 1 || len(w.mobs) != 1 {
+		t.Fatal("generator did not retry the available tile")
+	}
+}
+
 func TestMysticLandGeneratorRespawnConfiguration(t *testing.T) {
 	generators, err := data.LoadChannelNPCGener("../../data/spawns/NPCGener.txt")
 	if err != nil {

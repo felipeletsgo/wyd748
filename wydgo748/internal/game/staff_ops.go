@@ -81,6 +81,7 @@ type staffOpsState struct {
 	noticeSeq        int64
 	shutdown         *shutdownPlan
 	request          func(mode string)
+	distributed      *distributedMaintenance
 }
 
 // WithShutdownRequest installs the process hook a scheduled shutdown calls
@@ -562,49 +563,69 @@ func (w *World) CancelNotice(ctx context.Context, actor string, id int64, cmd co
 	return result, err
 }
 
+func (w *World) deliverPlayerMessage(actor string, cmd control.PlayerMessageCommand, remote bool, authorize func() bool) control.PlayerMessageResult {
+	result := control.PlayerMessageResult{OperationID: cmd.OperationID}
+	fingerprint := fmt.Sprintf("%#v", cmd)
+	if previous, replayed, conflict := w.staffReceiptFor("message", actor, cmd.OperationID, fingerprint); conflict {
+		result.Code = "operation_conflict"
+		return result
+	} else if replayed {
+		result = previous.(control.PlayerMessageResult)
+		result.Replayed = true
+		return result
+	}
+	switch {
+	case actor == "" || authorize == nil || !authorize():
+		result.Code = "capability_required"
+		return result
+	case !remote && cmd.Epoch != w.moderationEpoch():
+		result.Code = "stale_target"
+		return result
+	case !w.staffReceiptRoom("message"):
+		result.Code = "operation_capacity"
+		return result
+	}
+	result.Code = "stale_target"
+	for _, p := range w.globalPlayers() {
+		if p == nil {
+			continue
+		}
+		s := p.Session
+		if s == nil || s.ID != cmd.ExpectedSessionID || p.Session != s || !p.InWorld || p.Char == nil ||
+			p.Account == nil || p.Char.UID != cmd.UID || accountSessionKey(p.Account.Name) != cmd.Account || s.IsClosed() {
+			continue
+		}
+		s.Send(wire.MessagePanel(cmd.Message))
+		s.Send(wire.MessageWhisper(0, staffNoticeSender, cmd.Message, 7))
+		result.Code = "ok"
+		break
+	}
+	if result.Code == "stale_target" && !remote && w.remotePeers() > 0 {
+		return result
+	}
+	w.rememberStaffReceipt("message", actor, cmd.OperationID, fingerprint, result)
+	log.Printf("[web-admin] player message actor=%q operation=%q uid=%q result=%s message=%q",
+		actor, cmd.OperationID, cmd.UID, result.Code, cmd.Message)
+	return result
+}
+
 func (w *World) MessagePlayer(ctx context.Context, actor string, cmd control.PlayerMessageCommand, authorize func() bool) (control.PlayerMessageResult, error) {
 	if err := cmd.Validate(); err != nil {
 		return control.PlayerMessageResult{}, err
 	}
 	var result control.PlayerMessageResult
+	var needRemote bool
 	err := w.submitStaff(ctx, "control.player-message", func() {
-		result = control.PlayerMessageResult{OperationID: cmd.OperationID}
-		fingerprint := fmt.Sprintf("%#v", cmd)
-		if previous, replayed, conflict := w.staffReceiptFor("message", actor, cmd.OperationID, fingerprint); conflict {
-			result.Code = "operation_conflict"
-			return
-		} else if replayed {
-			result = previous.(control.PlayerMessageResult)
-			result.Replayed = true
-			return
-		}
-		switch {
-		case actor == "" || authorize == nil || !authorize():
-			result.Code = "capability_required"
-			return
-		case cmd.Epoch != w.moderationEpoch():
-			result.Code = "stale_target"
-			return
-		case !w.staffReceiptRoom("message"):
-			result.Code = "operation_capacity"
-			return
-		}
-		result.Code = "stale_target"
-		for s, p := range w.players {
-			if s == nil || s.ID != cmd.ExpectedSessionID || p == nil || p.Session != s || !p.InWorld || p.Char == nil ||
-				p.Account == nil || p.Char.UID != cmd.UID || accountSessionKey(p.Account.Name) != cmd.Account || s.IsClosed() {
-				continue
-			}
-			s.Send(wire.MessagePanel(cmd.Message))
-			s.Send(wire.MessageWhisper(0, staffNoticeSender, cmd.Message, 7))
-			result.Code = "ok"
-			break
-		}
-		w.rememberStaffReceipt("message", actor, cmd.OperationID, fingerprint, result)
-		log.Printf("[web-admin] player message actor=%q operation=%q uid=%q result=%s message=%q",
-			actor, cmd.OperationID, cmd.UID, result.Code, cmd.Message)
+		result = w.deliverPlayerMessage(actor, cmd, false, authorize)
+		needRemote = result.Code == "stale_target" && !result.Replayed && w.remotePeers() > 0
 	})
-	return result, err
+	if err != nil {
+		return result, err
+	}
+	if needRemote {
+		result = w.remoteMessagePlayer(ctx, actor, cmd, result)
+	}
+	return result, nil
 }
 
 // ---- Scheduled shutdown ----
@@ -654,6 +675,10 @@ func (w *World) shutdownStatus() control.ShutdownStatus {
 }
 
 func (w *World) ShutdownStatus(ctx context.Context) (control.ShutdownStatus, error) {
+	if state := w.staffOps.distributed; state != nil {
+		plan, err := state.backend.LoadMaintenance(ctx)
+		return w.distributedShutdownStatus(plan), err
+	}
 	var status control.ShutdownStatus
 	err := w.submitStaff(ctx, "control.shutdown", func() { status = w.shutdownStatus() })
 	return status, err
@@ -662,6 +687,9 @@ func (w *World) ShutdownStatus(ctx context.Context) (control.ShutdownStatus, err
 func (w *World) ShutdownCommand(ctx context.Context, actor string, cmd control.ShutdownCommand, authorize func() bool) (control.ShutdownResult, error) {
 	if err := cmd.Validate(); err != nil {
 		return control.ShutdownResult{}, err
+	}
+	if w.staffOps.distributed != nil {
+		return w.changeDistributedMaintenance(ctx, actor, cmd, authorize)
 	}
 	var result control.ShutdownResult
 	err := w.submitStaff(ctx, "control.shutdown", func() { result = w.shutdownCommand(actor, cmd, authorize) })
@@ -690,22 +718,22 @@ func (w *World) shutdownCommand(actor string, cmd control.ShutdownCommand, autho
 		result.Code = "server_maintenance"
 	case !w.staffReceiptRoom("shutdown"):
 		result.Code = "operation_capacity"
-	case cmd.Action == "schedule" && w.staffOps.request == nil:
+	case cmd.Action != "cancel" && w.staffOps.request == nil:
 		result.Code = "shutdown_unavailable"
 	case cmd.Action == "schedule" && plan != nil:
 		result.Code = "already_scheduled"
-	case cmd.Action == "schedule":
+	case cmd.Action != "schedule" && plan == nil:
+		result.Code = "not_scheduled"
+	case plan != nil && plan.requested:
+		result.Code = "already_started"
+	case cmd.Action == "cancel":
+		w.staffOps.shutdown = nil
+		w.staffNotice(func(c *World) string { return c.msg("_WG_Maintenance_Cancelled") })
+		result.Code = "ok"
+	default:
 		delay := time.Duration(cmd.DelaySeconds) * time.Second
 		w.staffOps.shutdown = &shutdownPlan{mode: cmd.Mode, at: now.Add(delay), actor: actor, reason: cmd.Reason, lastMark: delay}
 		w.staffNotice(func(c *World) string { return c.shutdownNotice(cmd.Mode, delay) })
-		result.Code = "ok"
-	case plan == nil:
-		result.Code = "not_scheduled"
-	case plan.requested:
-		result.Code = "already_started"
-	default:
-		w.staffOps.shutdown = nil
-		w.staffNotice(func(c *World) string { return c.msg("_WG_Maintenance_Cancelled") })
 		result.Code = "ok"
 	}
 	if result.Code != "capability_required" {
@@ -721,6 +749,7 @@ func (w *World) shutdownCommand(actor string, cmd control.ShutdownCommand, autho
 // broadcast costs the World O(online players), so a tick sends at most one:
 // the countdown first, then the earliest due notice; others wait a tick.
 func (w *World) tickStaffOps(now time.Time) {
+	w.pollMaintenance()
 	if w.tickShutdownCountdown(now) {
 		return
 	}
@@ -754,6 +783,9 @@ func (w *World) tickShutdownCountdown(now time.Time) bool {
 	}
 	left := plan.at.Sub(now)
 	if left <= 0 {
+		if w.staffOps.distributed != nil {
+			return false // Only a committed database transition may start the drain.
+		}
 		plan.requested = true
 		w.staffNotice(func(c *World) string { return c.msg("_NN_ServerReboot_Now") })
 		log.Printf("[web-admin] scheduled %s started actor=%q reason=%q", plan.mode, plan.actor, plan.reason)

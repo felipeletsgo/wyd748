@@ -89,7 +89,19 @@ func (w *World) handleKibitaSoul(s *net.Session, p *Player, m *Mob, quest *model
 		if !ok {
 			return true
 		}
-		p.Char.Equip[model.CapeSlot] = model.Item{Index: cape}
+		capeUID := p.Char.Equip[model.CapeSlot].UID
+		var capeItem model.Item
+		if capeUID != "" {
+			capeItem = model.Item{Index: cape, UID: capeUID}
+		} else {
+			var err error
+			capeItem, err = materializeItem(model.Item{Index: cape})
+			if err != nil {
+				rollback()
+				return true
+			}
+		}
+		p.Char.Equip[model.CapeSlot] = capeItem
 		p.Char.LearnedSkill |= celestialSoulBit
 	}
 	if !consumeInventoryItem(p.Char, item, 1) {

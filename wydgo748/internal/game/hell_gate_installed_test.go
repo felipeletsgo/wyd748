@@ -34,6 +34,10 @@ func installedHellGate(t *testing.T) (*World, model.VolatileRule) {
 	}
 	w, _, _, _, _ := instanceTestWorld()
 	w.terrain, w.npcs = terrain, npcs
+	w.npcRoles, err = LoadNPCRoles(filepath.Join(root, "content", "npc-roles.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
 	return w, rule
 }
 
@@ -74,6 +78,14 @@ func TestHellGateInstalledTicketPublishesAttackableEntry(t *testing.T) {
 		if !w.playerCanInteractWithMob(leader, mob) {
 			t.Fatal("entry monster is rejected by authoritative combat targeting")
 		}
+	}
+}
+
+func TestInstalledNPCRolesBindConfiguredTemplates(t *testing.T) {
+	w, rule := installedHellGate(t)
+	w.volatiles.Instances = map[string]model.VolatileInstance{"hell-gate": *rule.Instance}
+	if err := w.validateNPCRoles(); err != nil {
+		t.Fatal(err)
 	}
 }
 

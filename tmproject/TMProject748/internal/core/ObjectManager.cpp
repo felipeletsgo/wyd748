@@ -3,6 +3,7 @@
 #include "ObjectManager.h"
 #include "../application/AssetLoadValidation.h"
 #include "../application/ActorLifetime.h"
+#include "../game/entities/HumanPacketPolicy.h"
 #include "../wire/ReceivedPacketDispatch.h"
 #include "../application/ApplyCargoSlot.h"
 #include "../platform/diagnostics/ClientDiagnostics.h"
@@ -93,6 +94,12 @@ ObjectManager::~ObjectManager()
 	m_pPreviousScene = nullptr;
 	g_pCurrentScene = nullptr;
 	SAFE_DELETE(m_pRoot);
+}
+
+int ObjectManager::SelectedCharFaceIndex() const
+{
+	const int slot = m_cCharacterSlot;
+	return selection_slot::IsValid(slot) ? m_stSelCharData.Equip[slot][0].sIndex : m_stMobData.Equip[0].sIndex;
 }
 
 void ObjectManager::Finalize()

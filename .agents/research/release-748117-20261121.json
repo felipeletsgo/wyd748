@@ -1,0 +1,373 @@
+{
+  "release": "/srv/wyd-go/releases/20261121T172301Z",
+  "previousRelease": "/srv/wyd-go/releases/20261121T171126Z",
+  "mode": "working-tree client patch and admission-only server update",
+  "activation": {
+    "activeRelease": "/srv/wyd-go/releases/20261121T172301Z",
+    "previousRelease": "/srv/wyd-go/releases/20261121T171126Z",
+    "activationStarted": "2026-11-21T17:23:37Z",
+    "clientsAtShutdown": 0,
+    "serverSha256": "d4d7bab8e4319aaa7aceef68ea8dead14bc1e2f85a3dcbe274cb876ee38f93f6",
+    "backup": {
+      "at": "2026-11-21T17:23:38Z",
+      "archive": "wydgo-20261121T172337Z.dump",
+      "bytes": 560803,
+      "sha256": "aeeb259fe7a0312bbb58ce9dd2039d63674c5f19f17cc34ccf137eaac2f2bb03"
+    },
+    "services": {
+      "wyd-game@1.service": {
+        "MainPID": "3616972",
+        "NRestarts": "0",
+        "ActiveState": "active"
+      },
+      "wyd-game@2.service": {
+        "MainPID": "3616973",
+        "NRestarts": "0",
+        "ActiveState": "active"
+      },
+      "wyd-player.service": {
+        "MainPID": "2112021",
+        "NRestarts": "0",
+        "ActiveState": "active"
+      },
+      "wyd-log-reader.service": {
+        "MainPID": "3492336",
+        "NRestarts": "0",
+        "ActiveState": "active"
+      },
+      "postgresql@18-main.service": {
+        "MainPID": "2111984",
+        "NRestarts": "0",
+        "ActiveState": "active"
+      },
+      "caddy.service": {
+        "MainPID": "826",
+        "NRestarts": "0",
+        "ActiveState": "active"
+      }
+    },
+    "readiness": {
+      "8082": 200,
+      "8083": 200
+    },
+    "listeners": [
+      8281,
+      8282
+    ]
+  },
+  "prepared": {
+    "candidate": "/srv/wyd-go/releases/20261121T172301Z",
+    "previous": "/srv/wyd-go/releases/20261121T171126Z",
+    "changed": [
+      "game/web/changelog/index.html",
+      "game/web/client-manifest.json",
+      "game/web/download/index.html",
+      "game/web/index.html",
+      "game/web/news/client-7-48-117/index.html",
+      "game/web/news/index.html",
+      "game/wyd-server",
+      "web/changelog/index.html",
+      "web/client-manifest.json",
+      "web/download/index.html",
+      "web/index.html",
+      "web/news/client-7-48-117/index.html",
+      "web/news/index.html"
+    ],
+    "inodesBefore": 3711,
+    "inodesAfter": 3590
+  },
+  "patch": {
+    "mode": "working-tree-candidate",
+    "baselineClientRevision": 116,
+    "head": "48fe8a794bc894b66aa2d0b1fc16c13183d38f29",
+    "dirtyPathCount": 527,
+    "revision": 117,
+    "feedVersion": 48117,
+    "path": "build/patch/patch-48117.zip",
+    "size": 975456,
+    "sha256": "adc5591903e861c9e78c9a8c314223fd5db704ffd4216181850ee0146302e5bb",
+    "entries": [
+      {
+        "path": "WYD.exe",
+        "size": 2117120,
+        "sha256": "59792c439212557ffd6747b163e9a2124ab084e41b8b87a2eb31c1ae779cee53",
+        "source": "tmproject/build/TMProject748/Release/WYD.exe"
+      },
+      {
+        "path": "itemhelp.dat",
+        "size": 81801,
+        "sha256": "bcecfc099a538a1bd763159cc7d7b4561bcac6149643560266eac6825bfe4ff2",
+        "source": "tmproject/client748/itemhelp.dat"
+      },
+      {
+        "path": "EN/itemhelp.dat",
+        "size": 71400,
+        "sha256": "6bf5b11aad6784204d7fe88f0ddef199b57796212860178aa07f817b4a6957f2",
+        "source": "tmproject/client748/EN/itemhelp.dat"
+      },
+      {
+        "path": "PT/itemhelp.dat",
+        "size": 78289,
+        "sha256": "63daef81446bc0da4339250f8a12a0e86a8c3fdc28d94b81cfa50ddc3b2c3ac0",
+        "source": "tmproject/client748/PT/itemhelp.dat"
+      }
+    ],
+    "filesCompared": 1004,
+    "changedInputs": {
+      "TMProject748/internal/app/scenes/TMFieldSceneCombatPackets.cpp": {
+        "priorSha256": "b0e7360e60886992ea8bee5771aac7bafb7afa47f4cf76e0321a8b47f6cb1870",
+        "sha256": "7f5b0807bef5abe977dc4a2ad01b902c5746a9adfcca68114e44eff4bf9fcbbc",
+        "size": 88767
+      },
+      "TMProject748/internal/application/AttackTargetState.h": {
+        "priorSha256": "e7655b05dbbb73ed9965345f0bef8399b4c64752536fbeb010e39e8c8491372a",
+        "sha256": "5019e22d083278907d3561a81a4da37d98838442652cf211f84b590f4e83d961",
+        "size": 3860
+      },
+      "TMProject748/internal/game/entities/TMGate.cpp": {
+        "priorSha256": "c5c40a3925653c29a14270e1253d6a9ad335da3d39eac61b8f01e1b47ff71d7f",
+        "sha256": "843b548bb55ccab4fc7a6d49048ea6c8775507717ee08e39accc779a82ff0972",
+        "size": 17777
+      },
+      "TMProject748/internal/game/entities/TMHumanPackets.cpp": {
+        "priorSha256": "8da2f0765f5fb36ae319a1424bc5895071f2681384c52d6195a0433acb598435",
+        "sha256": "a61fdc6d042236b6402656d97a272ce0477e5c3735e9e2d573de1581e5cb5184",
+        "size": 87435
+      },
+      "TMProject748/internal/game/entities/TMItem.cpp": {
+        "priorSha256": "c741176838b3ed0202f6bee556425793209a438935f69467c2552974631e7ba3",
+        "sha256": "42b2f3545b8ea849c65fd4277660fe397d4663c51cc0f014f7ec34c8ae2a95d3",
+        "size": 42819
+      },
+      "TMProject748/internal/platform/windows/RenderDevice.h": {
+        "priorSha256": "a1cd8950fed78d1d96e2bcae0dba21920b5f744a9776361b5fcbc8852a0de788",
+        "sha256": "adc0bedd85919d804a7ff48618501ffbcf5716fa1067dee831624d69ca210e52",
+        "size": 6823
+      },
+      "TMProject748/internal/platform/windows/RenderDevicePrimitives.cpp": {
+        "priorSha256": "5718e321ccd9cea1fec97fcfd6d54b9568b213c35230baa6b74b45b989580523",
+        "sha256": "f5dd975d731f2cc74b7d4ed0d87405829726173bbe773bb8434deabcd64c767c",
+        "size": 42004
+      },
+      "TMProject748/internal/platform/windows/RenderStateCache.h": {
+        "priorSha256": "caa46a89e9ab176afa17199b5be9de3cd719df7d9e05391dcb91491d066db15a",
+        "sha256": "02175deee6ee5440ec9c45fd84490ce57664244fb980bdfa27162e6246a1e74e",
+        "size": 5252
+      },
+      "TMProject748/internal/platform/windows/TMFont3.cpp": {
+        "priorSha256": "35ed0aafa58d69129cd04fe28a59d87875c3da0f044e730496450a5a1ceb7d5d",
+        "sha256": "f2040fc7cd5851e7cc64e23497ca75f80e7759f487af98a8e03dfb292922fc73",
+        "size": 10019
+      },
+      "TMProject748/internal/render/world/terrain/TerrainQueryPolicy.h": {
+        "priorSha256": "7072cd2f720ca4cf5c5fb88e94851ba5d857c0cf0c52136c4aa1f6ad4ae46cba",
+        "sha256": "8c0d4047e9c16cf8ccdf0c6c4f7ebf7d61f968f715b4e0f8664b342f063d5501",
+        "size": 3639
+      },
+      "TMProject748/internal/render/world/terrain/TMGround.h": {
+        "priorSha256": "64748f5c3077e0fcca574e818feb2841031b0a2750cf3b9687f8b10699f78dee",
+        "sha256": "5801c7b98bcec248b944814386e47c186c1413ff790abfe3e6a1e536940300d3",
+        "size": 2748
+      },
+      "TMProject748/internal/render/world/terrain/TMGroundRender.cpp": {
+        "priorSha256": "07701bd96d1d856f985cd3113e8631c7a8b749ba5cf7179d7649c7f6d16cc489",
+        "sha256": "0f1127ec35b2bcc3d3afb10a72e17888f26b3b065ee9bcf67a91c549891f7e37",
+        "size": 27651
+      },
+      "TMProject748/internal/ui/SGridTooltip.cpp": {
+        "priorSha256": "47ee2f7bb18a525612caf9243216a755099eecbc67d9397ded972550180443ed",
+        "sha256": "239dc5910185e83a0dfc49c8a681459fbebc0260e4aaf2d41727fea581530877",
+        "size": 64461
+      },
+      "TMProject748/internal/ui/TooltipPolicy.h": {
+        "priorSha256": "010f1acecb8bc5b8081ee8039a062c8d727b7932793a01b7c140c59ef35ea672",
+        "sha256": "717d58dbf8a57616eb7fc32f16f771577c3a1614b12946c033b9e79fb87eaabb",
+        "size": 3016
+      },
+      "TMProject748/internal/wire/ClientBuildContract.h": {
+        "priorSha256": "5e4163710710cd38c5f9025ceae1ac40e87c7cb9295b3f0f8a27be9c352eaaf4",
+        "sha256": "ea2f0e88b55a4af39fbee3a767d52b59e8b68f51d00ae88091c147230984c1b7",
+        "size": 889
+      },
+      "TMProject748/tests/AttackTargetStateTests.cpp": {
+        "priorSha256": "5882a1e8c94c217ad55ee6eb4e8409894a59989ebe0f060d6f30cb91543747f0",
+        "sha256": "0dfc5405db451beb1af798531a458182ecec17581a5619f1fc4390b53409fd14",
+        "size": 11712
+      },
+      "TMProject748/tests/RenderStateCacheTests.cpp": {
+        "priorSha256": "a018bb0178d4791b8f05b322c3418d200f46949c26d8ca272bd063c1d22d89b0",
+        "sha256": "1fa0e2796dd5a99ec83652dca48338d430cec8e94083ea361bbc74878d21bcd3",
+        "size": 15799
+      },
+      "TMProject748/tests/SceneDisconnectContractTests.cpp": {
+        "priorSha256": "972d956ca6504304f6f6271137b100282f92e8c02f830cfae2ca4698a74dbaf3",
+        "sha256": "1004811e0ffdd16519cd56bfbbf61b0800110b50becc71eb8f052866e3c3267e",
+        "size": 223420
+      },
+      "TMProject748/tests/UiGridSafetyTests.cpp": {
+        "priorSha256": "f43296db8a701ff82abdfc5582c529d2a53fbe19d29c9775f6289bc9d934d4da",
+        "sha256": "965f4f8d6e0eaa52a23b052ac4bb288a368056d2d641db701d26daeb2eb98da0",
+        "size": 14227
+      },
+      "TMProject748/tests/WorldTerrainSafetyTests.cpp": {
+        "priorSha256": "1c84d49d83b9cc811a0151d67d23b641dd9e22e853d0cccc458661a97e1a475f",
+        "sha256": "01327171138461362ce6b147b21e5596bcca55ae004d14ee565a39b0d82395aa",
+        "size": 12810
+      }
+    }
+  },
+  "public": {
+    "protocols": [
+      "http",
+      "https"
+    ],
+    "feedEntries": 19,
+    "latest": "48117 patch-48117.zip",
+    "patchSize": 975456,
+    "sha256": "adc5591903e861c9e78c9a8c314223fd5db704ffd4216181850ee0146302e5bb",
+    "portal": true
+  },
+  "portal": {
+    "payload": [
+      {
+        "path": "web/index.html",
+        "size": 3266,
+        "sha256": "eb6ccd5225b5cfa9cefafb8700ddb7c0bdc892da4148317ebf9a1c254b3cf74f"
+      },
+      {
+        "path": "game/web/index.html",
+        "size": 3266,
+        "sha256": "eb6ccd5225b5cfa9cefafb8700ddb7c0bdc892da4148317ebf9a1c254b3cf74f"
+      },
+      {
+        "path": "web/download/index.html",
+        "size": 4275,
+        "sha256": "583a72872787988307e915bf88798b39eaf853a55a288324f937a912f98824dd"
+      },
+      {
+        "path": "game/web/download/index.html",
+        "size": 4275,
+        "sha256": "583a72872787988307e915bf88798b39eaf853a55a288324f937a912f98824dd"
+      },
+      {
+        "path": "web/changelog/index.html",
+        "size": 30125,
+        "sha256": "e6ad9b6d00ad56652154a280b58db93b682bd53b1a09c1514e1e3422d5749e89"
+      },
+      {
+        "path": "game/web/changelog/index.html",
+        "size": 30125,
+        "sha256": "e6ad9b6d00ad56652154a280b58db93b682bd53b1a09c1514e1e3422d5749e89"
+      },
+      {
+        "path": "web/news/index.html",
+        "size": 11462,
+        "sha256": "1878ee57f5f18ceb94090e14f3dc17effd0a2ed0ab4c64647a13c2ae474b3549"
+      },
+      {
+        "path": "game/web/news/index.html",
+        "size": 11462,
+        "sha256": "1878ee57f5f18ceb94090e14f3dc17effd0a2ed0ab4c64647a13c2ae474b3549"
+      },
+      {
+        "path": "web/news/client-7-48-117/index.html",
+        "size": 2713,
+        "sha256": "4b7306b86fefafe498130af30ca16f6bdab48feab42dc62457c42b96e40171d6"
+      },
+      {
+        "path": "game/web/news/client-7-48-117/index.html",
+        "size": 2713,
+        "sha256": "4b7306b86fefafe498130af30ca16f6bdab48feab42dc62457c42b96e40171d6"
+      },
+      {
+        "path": "web/client-manifest.json",
+        "size": 629,
+        "sha256": "682725b5f51e4f21d76836ea7623ca04b97464c9cb2e9360aebc7a77fc5ffdf5"
+      },
+      {
+        "path": "game/web/client-manifest.json",
+        "size": 629,
+        "sha256": "682725b5f51e4f21d76836ea7623ca04b97464c9cb2e9360aebc7a77fc5ffdf5"
+      },
+      {
+        "path": "web/_astro/Public.DhrL833X.css",
+        "size": 6842,
+        "sha256": "868928e02fe3b8e1c5cd5faa12d0ef2dc0370fac7e379ad987903af652916276"
+      },
+      {
+        "path": "game/web/_astro/Public.DhrL833X.css",
+        "size": 6842,
+        "sha256": "868928e02fe3b8e1c5cd5faa12d0ef2dc0370fac7e379ad987903af652916276"
+      },
+      {
+        "path": "web/_astro/Public.astro_astro_type_script_index_0_lang.BN9cv_tS.js",
+        "size": 22079,
+        "sha256": "2db0226425a5b0170cf26a1fda8d9f8f6bfa1632bfbb37c6ee0514bc906b9ee4"
+      },
+      {
+        "path": "game/web/_astro/Public.astro_astro_type_script_index_0_lang.BN9cv_tS.js",
+        "size": 22079,
+        "sha256": "2db0226425a5b0170cf26a1fda8d9f8f6bfa1632bfbb37c6ee0514bc906b9ee4"
+      },
+      {
+        "path": "web/_astro/registration-challenge.D_0lGxbD.js",
+        "size": 1420,
+        "sha256": "9cf66f34819da580bc0dda62e25ec9ed796caa5ce91f5e076858fae79d2bf8fc"
+      },
+      {
+        "path": "game/web/_astro/registration-challenge.D_0lGxbD.js",
+        "size": 1420,
+        "sha256": "9cf66f34819da580bc0dda62e25ec9ed796caa5ce91f5e076858fae79d2bf8fc"
+      },
+      {
+        "path": "web/_astro/wyd-theme.ex18z_-7.css",
+        "size": 5852,
+        "sha256": "47061d9babef8453d848c98c32df05c3fd0634037cdbc5c1476cca5189c9ddf0"
+      },
+      {
+        "path": "game/web/_astro/wyd-theme.ex18z_-7.css",
+        "size": 5852,
+        "sha256": "47061d9babef8453d848c98c32df05c3fd0634037cdbc5c1476cca5189c9ddf0"
+      }
+    ],
+    "archive": {
+      "size": 26634,
+      "sha256": "ce1d433340c824066092df4978ce73499fe18c869d386ba852ce27c533029768"
+    }
+  },
+  "admission": {
+    "at": "2026-11-21T17:24:16.068355+00:00",
+    "results": [
+      {
+        "port": 8281,
+        "revision": 116,
+        "opcode": "0x101",
+        "message": "Atualização necessária. Feche o jogo e abra o launcher para atualizar."
+      },
+      {
+        "port": 8281,
+        "revision": 117,
+        "opcode": "0x101",
+        "message": "Conta ou senha incorreta."
+      },
+      {
+        "port": 8282,
+        "revision": 116,
+        "opcode": "0x101",
+        "message": "Client update required. Close the game and run the launcher to update."
+      },
+      {
+        "port": 8282,
+        "revision": 117,
+        "opcode": "0x101",
+        "message": "Wrong account or password."
+      }
+    ],
+    "realAccountAuthenticated": false
+  },
+  "postCheck": {
+    "errorJournalEntries": 0,
+    "gameplayAcceptance": "pending",
+    "actualLauncherExtraction": "pending"
+  }
+}

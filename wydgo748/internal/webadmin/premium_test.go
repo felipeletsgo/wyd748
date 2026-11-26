@@ -15,10 +15,14 @@ type testPremium struct {
 	saves, credits int
 	actor          string
 	beforeExecute  func()
+	catalogErr     error
+	saveErr        error
+	donateReadErr  error
+	creditErr      error
 }
 
 func (f *testPremium) PremiumCatalog(context.Context) (control.PremiumCatalogView, error) {
-	return control.PremiumCatalogView{Version: 1, Available: true, CatalogVersion: 4, Items: []control.PremiumCatalogItem{}}, nil
+	return control.PremiumCatalogView{Version: 1, Available: true, CatalogVersion: 4, Items: []control.PremiumCatalogItem{}}, f.catalogErr
 }
 func (f *testPremium) SavePremiumCatalog(_ context.Context, actor string, c control.PremiumCatalogCommand, authorize func() bool) (control.PremiumCatalogResult, error) {
 	f.saves++
@@ -29,7 +33,7 @@ func (f *testPremium) SavePremiumCatalog(_ context.Context, actor string, c cont
 	if !authorize() {
 		return control.PremiumCatalogResult{Code: "capability_required"}, nil
 	}
-	return control.PremiumCatalogResult{Code: "ok", Catalog: control.PremiumCatalogView{Version: 1, CatalogVersion: c.ExpectedCatalogVersion + 1}}, nil
+	return control.PremiumCatalogResult{Code: "ok", Catalog: control.PremiumCatalogView{Version: 1, CatalogVersion: c.ExpectedCatalogVersion + 1}}, f.saveErr
 }
 func (f *testPremium) CreditDonate(_ context.Context, actor string, c control.DonateCreditCommand, authorize func() bool) (control.DonateCreditResult, error) {
 	f.credits++
@@ -37,9 +41,12 @@ func (f *testPremium) CreditDonate(_ context.Context, actor string, c control.Do
 	if !authorize() {
 		return control.DonateCreditResult{Code: "capability_required"}, nil
 	}
-	return control.DonateCreditResult{Code: "ok", CreditID: 11}, nil
+	return control.DonateCreditResult{Code: "ok", CreditID: 11}, f.creditErr
 }
 func (f *testPremium) DonateAccount(_ context.Context, account string) (control.DonateAccountView, error) {
+	if f.donateReadErr != nil {
+		return control.DonateAccountView{}, f.donateReadErr
+	}
 	if account == "ghost" {
 		return control.DonateAccountView{}, control.ErrUnknownAccount
 	}

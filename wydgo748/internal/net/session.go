@@ -30,8 +30,7 @@ const (
 	// defaultMaxQueuedBytes bounds retained output together with the packet
 	// capacity, so a few large packets cannot hold unbounded memory.
 	defaultMaxQueuedBytes = 512 * 1024
-	// writeBatchBytes bounds one coalesced write. The writer joins only packets
-	// already queued; it never waits to fill a batch.
+	// writeBatchBytes stops coalescing after a batch reaches this size.
 	writeBatchBytes = 64 * 1024
 )
 
@@ -79,6 +78,7 @@ type Session struct {
 	idleTimeout             time.Duration
 	frameReadTimeout        time.Duration
 	frameWriteTimeout       time.Duration
+	outputBatchWindow       time.Duration
 	maxInboundPacketsPerSec int
 	maxInboundBytesPerSec   int
 }
@@ -371,6 +371,13 @@ func (s *Session) writeLoop() {
 		timeout = defaultFrameWriteTimeout
 	}
 	var batch []byte
+	var lastWrite time.Time
+	var holdTimer *time.Timer
+	defer func() {
+		if holdTimer != nil {
+			holdTimer.Stop()
+		}
+	}()
 	for {
 		select {
 		case pkt, ok := <-s.out:
@@ -384,11 +391,23 @@ func (s *Session) writeLoop() {
 		coalesce:
 			for len(batch) < writeBatchBytes {
 				select {
-				case next := <-s.out:
+				case next, ok := <-s.out:
+					if !ok {
+						return
+					}
 					batch = s.takeOutbound(batch, next)
 					packets++
 				default:
 					break coalesce
+				}
+			}
+			window := s.outputBatchWindow
+			if window > 0 && len(batch) < writeBatchBytes &&
+				(packets > 1 || time.Since(lastWrite) <= 4*window) {
+				var keepWriting bool
+				batch, packets, keepWriting = s.holdBurst(batch, packets, window, &holdTimer)
+				if !keepWriting {
+					return
 				}
 			}
 			if err := s.conn.SetWriteDeadline(time.Now().Add(timeout)); err != nil {
@@ -404,6 +423,9 @@ func (s *Session) writeLoop() {
 				s.recordClose(CloseCauseWriteError, io.ErrShortWrite)
 				return
 			}
+			if window > 0 {
+				lastWrite = time.Now()
+			}
 			s.sentPackets.Add(packets)
 			metricOutputPackets.Add(packets)
 			metricOutputBytes.Add(int64(n))
@@ -415,6 +437,37 @@ func (s *Session) writeLoop() {
 			return
 		}
 	}
+}
+
+// holdBurst waits once for more packets after recent activity. One timer
+// bounds the whole batch and cancellation wakes it immediately.
+func (s *Session) holdBurst(batch []byte, packets int64, window time.Duration, timer **time.Timer) ([]byte, int64, bool) {
+	started := time.Now()
+	deadline := started.Add(window)
+	if *timer == nil {
+		*timer = time.NewTimer(window)
+	} else {
+		(*timer).Reset(window)
+	}
+	defer (*timer).Stop()
+	metricOutputBatchHolds.Add(1)
+	for len(batch) < writeBatchBytes && time.Now().Before(deadline) {
+		select {
+		case <-s.done:
+			return batch, packets, false
+		case <-(*timer).C:
+			raiseMax(&outputBatchHoldMax, time.Since(started).Microseconds())
+			return batch, packets, true
+		case next, ok := <-s.out:
+			if !ok {
+				return batch, packets, false
+			}
+			batch = s.takeOutbound(batch, next)
+			packets++
+		}
+	}
+	raiseMax(&outputBatchHoldMax, time.Since(started).Microseconds())
+	return batch, packets, true
 }
 
 // takeOutbound records one dequeued packet and appends it to the batch.
@@ -487,6 +540,10 @@ func (s *Session) Serve(handler func(*Session, []byte)) {
 	windowStarted := time.Now()
 	packetCount, byteCount := 0, 0
 	for {
+		if s.admissionRejected.Load() {
+			<-s.done
+			return
+		}
 		// Authenticated players may remain idle indefinitely. TCP keepalive and
 		// socket errors detect dead peers independently of gameplay activity.
 		if err := s.setPacketReadDeadline(true); err != nil {
@@ -532,6 +589,10 @@ func (s *Session) Serve(handler func(*Session, []byte)) {
 		byteCount += len(buf)
 		if packetCount > packetLimit || byteCount > byteLimit {
 			cause, detail = CloseCauseInboundFlood, fmt.Errorf("inbound flood: packets=%d bytes=%d/s", packetCount, byteCount)
+			return
+		}
+		if s.admissionRejected.Load() {
+			<-s.done
 			return
 		}
 		handler(s, buf)

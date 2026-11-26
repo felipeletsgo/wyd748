@@ -590,6 +590,8 @@ void TMFieldScene::AirMove_Start(int nIndex)
 		return;
 
 	m_vecAirMove_Origin = m_pMyHuman->m_vecPosition;
+	if (IsHelpExtensionVisible())
+		SetHelpPanelVisible(false);
 	m_nAirMove_State = 2;
 	m_bAirMove = 1;
 	m_eOldMotion = m_pMyHuman->m_eMotion;

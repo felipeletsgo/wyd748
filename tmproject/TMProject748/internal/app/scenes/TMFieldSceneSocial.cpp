@@ -172,6 +172,8 @@ void TMFieldScene::VisibleInputGuildName()
 	{
 		m_nCoinMsgType = 8;
 		pText->SetText(g_pMessageStringTable[363], 0);
+		pEdit->m_nMaxStringLen = sizeof(m_szGuildPromptTarget) - 1;
+		pEdit->SetText((char*)"");
 		m_pControlContainer->SetFocusedControl(pEdit);
 		pInputGoldPanel->SetVisible(1);
 
@@ -179,7 +181,6 @@ void TMFieldScene::VisibleInputGuildName()
 		if (pInputBG2)
 			pInputBG2->SetVisible(1);
 
-		pEdit->m_nMaxStringLen = 20;
 	}
 }
 

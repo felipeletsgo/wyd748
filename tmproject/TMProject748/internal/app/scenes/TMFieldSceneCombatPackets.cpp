@@ -505,12 +505,8 @@ ExtractedFlow TMFieldScene::ApplyTargetedAttackHits(MSG_Attack*& pAttack, const 
 							attack_target::SubtractPendingHP(m_nReqHP, nValue);
 
 							if ((int)pAttack->AttackerID > 1000)
-							{
-								if (pAttack->ReqMp > 0)
-									m_nReqMP -= pAttack->ReqMp;
-
-								pTargetHuman->m_stScore.CurMP = m_nReqMP;
-							}
+								attack_target::ApplyMonsterManaDrain(
+									pTargetHuman->m_stScore.CurMP, m_nReqMP, pAttack->ReqMp);
 
 							memcpy(&g_pObjectManager->m_stMobData.CurrentScore, &pTargetHuman->m_stScore, sizeof(pTargetHuman->m_stScore));
 						}

@@ -5,7 +5,9 @@
 /build/
 /tmproject/build/
 /tmproject/TMProject748/build/
+/wydgo748/build/
 /wydgo748/bin/
+/wydgo748/obj/
 /wydgo748/*.exe
 /wydgo748/cmd/server/*.exe
 /tmproject/client748/*.pdb
@@ -57,6 +59,15 @@ __pycache__/
 *.tmp
 *.tmp-*
 *~
+
+# Coverage profiles and CPU/heap captures belong under build/.
+*.coverprofile
+*.prof
+*.pprof
+coverage.out
+cover.out
+/wydgo748/$CoverageProfile
+/wydgo748/$pvpProfile
 
 # Per-installation language preference; updates must preserve it.
 /tmproject/client748/lang.txt

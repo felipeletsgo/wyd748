@@ -69,6 +69,18 @@ const char* ResolveTarget(unsigned int targetId, const char* storedName, FindNam
     const char* current = findName(targetId);
     return current && std::strcmp(current, storedName) == 0 ? storedName : nullptr;
 }
+
+template <std::size_t Capacity>
+bool CopyPromotionTarget(char (&body)[Capacity], const char* target, const char* confirmation)
+{
+    constexpr std::size_t maxNameBytes = 15;
+    const std::size_t length = strnlen_s(target, maxNameBytes + 1);
+    if (length == 0 || length > maxNameBytes || length >= Capacity ||
+        strnlen_s(confirmation, length + 1) != length || _strnicmp(target, confirmation, length) != 0)
+        return false;
+    std::memcpy(body, target, length + 1);
+    return true;
+}
 }
 
 // Camera path files: a 4-byte record count, then 28-byte records.

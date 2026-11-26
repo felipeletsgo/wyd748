@@ -29,7 +29,7 @@ func (w *World) playerCanInteractWithMob(p *Player, m *Mob) bool {
 	if w.criticalGuildMobReserved(m) {
 		return false
 	}
-	if !w.towerTargetAllowed(p, m) {
+	if !w.towerTargetAllowed(p, m) || !w.noatumTargetAllowed(p, m) {
 		return false
 	}
 	// The thorn wall is a player summon, but native Vinha is an ordinary mob
@@ -50,7 +50,7 @@ func (w *World) playerCanInteractWithMob(p *Player, m *Mob) bool {
 	if w.gameplaySpaceForPlayer(p) != mobGameplaySpace(m) {
 		return false
 	}
-	if m.InstanceID != "" {
+	if m.InstanceID != "" && m.InstanceID != challengeSpace {
 		// The attacker may still be hidden at this point. Aggressive attack
 		// paths break Hide only after target validation; requiring the AI's
 		// hidden-target rule here would reject the attack before that break.
@@ -161,7 +161,7 @@ func (w *World) resolveMobAffectSource(target *Mob, affect *model.Affect) (*Play
 	}
 	if uid := strings.TrimSpace(affect.OwnerCharacterUID); uid != "" {
 		owner := w.playerByCharacterUID(uid)
-		if !w.towerTargetAllowed(owner, target) {
+		if !w.towerTargetAllowed(owner, target) || !w.noatumTargetAllowed(owner, target) {
 			return nil, nil, false
 		}
 		if !validPlayerMobParticipant(owner) || w.gameplaySpaceForPlayer(owner) != mobGameplaySpace(target) {
@@ -173,13 +173,13 @@ func (w *World) resolveMobAffectSource(target *Mob, affect *model.Affect) (*Play
 		return owner, nil, true
 	}
 	if affect.OwnerID == 0 {
-		if target.GuildWarTower {
+		if target.GuildWarTower || target.noatumActor != 0 {
 			return nil, nil, false
 		}
 		return nil, nil, true
 	}
 	owner := w.mobByID(affect.OwnerID)
-	if target.GuildWarTower {
+	if target.GuildWarTower || target.noatumActor != 0 {
 		return nil, nil, false
 	}
 	if owner == nil || owner.Dead || owner.HP == 0 ||

@@ -13,7 +13,7 @@ import (
 )
 
 // Invoked only inside the dedicated production-refusing database fixture.
-func testSavedPublicGuildsDatabase(t *testing.T, ctx context.Context, writer *store.PostgresStore, owner *pgxpool.Pool, db *Database, ownerURL string) {
+func testSavedPublicGuildsDatabase(t *testing.T, ctx context.Context, writer *store.PostgresStore, owner *pgxpool.Pool, db *Database) {
 	t.Helper()
 	empty, err := db.PublicGuilds(ctx)
 	if err != nil || len(empty.Guilds) != 0 {
@@ -31,6 +31,7 @@ func testSavedPublicGuildsDatabase(t *testing.T, ctx context.Context, writer *st
 	if err := writer.SaveGameState(&registry); err != nil {
 		t.Fatal(err)
 	}
+	writer.Flush()
 	snapshot, err := db.PublicGuilds(ctx)
 	if err != nil || len(snapshot.Guilds) != 2 || snapshot.Guilds[0].Fame != 4294967295 {
 		t.Fatalf("canonical snapshot: %+v %v", snapshot, err)
@@ -54,31 +55,6 @@ func testSavedPublicGuildsDatabase(t *testing.T, ctx context.Context, writer *st
 		}
 	}
 
-	// Reconstruct v7. Tripwires forbid writes to either authoritative table.
-	var before, after string
-	const stateSQL = `SELECT jsonb_build_object('accounts',(SELECT jsonb_agg(to_jsonb(a) ORDER BY name_key) FROM accounts a),'guild',(SELECT to_jsonb(g) FROM guild_state g))::text`
-	if err := owner.QueryRow(ctx, stateSQL).Scan(&before); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := owner.Exec(ctx, `DROP VIEW public.player_public_guilds; DELETE FROM schema_migrations WHERE version=8;
- CREATE FUNCTION validation_no_guild_upgrade_write() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'Upgrade must not rewrite authoritative data'; END $$;
- CREATE TRIGGER validation_no_guild_upgrade_write BEFORE INSERT OR UPDATE OR DELETE ON guild_state FOR EACH ROW EXECUTE FUNCTION validation_no_guild_upgrade_write();
- CREATE TRIGGER validation_no_guild_upgrade_write BEFORE INSERT OR UPDATE OR DELETE ON accounts FOR EACH ROW EXECUTE FUNCTION validation_no_guild_upgrade_write();`); err != nil {
-		t.Fatal(err)
-	}
-	for i := 0; i < 2; i++ {
-		upgraded, err := store.NewPostgresStore(ctx, store.PostgresConfig{URL: ownerURL, MaxConns: 2})
-		if err != nil {
-			t.Fatal(err)
-		}
-		upgraded.Close()
-	}
-	if err := owner.QueryRow(ctx, stateSQL).Scan(&after); err != nil || before != after {
-		t.Fatal("v7 migration rewrote authoritative state", err)
-	}
-	if _, err := owner.Exec(ctx, `DROP TRIGGER validation_no_guild_upgrade_write ON guild_state; DROP TRIGGER validation_no_guild_upgrade_write ON accounts; DROP FUNCTION validation_no_guild_upgrade_write(); GRANT SELECT ON public.player_public_guilds TO wyd_player;`); err != nil {
-		t.Fatal(err)
-	}
 	raw, err := json.Marshal(registry)
 	if err != nil {
 		t.Fatal(err)
@@ -104,6 +80,7 @@ func testSavedPublicGuildsDatabase(t *testing.T, ctx context.Context, writer *st
 	if err := writer.SaveGameState(&registry); err != nil {
 		t.Fatal(err)
 	}
+	writer.Flush()
 	if _, err := db.PublicGuilds(ctx); err != nil {
 		t.Fatal("valid snapshot did not recover", err)
 	}

@@ -2,7 +2,6 @@ package game
 
 import (
 	"strings"
-	"time"
 
 	"wydgo/internal/wire"
 )
@@ -88,12 +87,8 @@ func (w *World) restoreNightmareParty(p *Player) {
 			return // Retry on World after the reserved operation completes.
 		}
 	}
-	party.Members = append(party.Members, p)
-	p.Party = party
-	p.InviteFrom = 0
-	p.InviteUntil = time.Time{}
 	delete(w.nightmarePartyReturns, uid)
-	w.syncParty(party)
+	w.addPartyPlayer(party, p)
 }
 
 func (w *World) tickNightmarePartyReturns() {
@@ -101,7 +96,7 @@ func (w *World) tickNightmarePartyReturns() {
 		if !w.liveNightmare(hint.instance) || hint.party == nil || hint.party.closed {
 			// Do not leave a one-member reconnect shell after its last offline
 			// member loses the encounter. Respect concurrent party reservations.
-			if party := hint.party; party != nil && len(party.Members) == 1 {
+			if party := hint.party; party != nil && !party.managed && len(party.Members) == 1 {
 				if w.criticalPartyReserved(party.Members[0]) {
 					continue
 				}

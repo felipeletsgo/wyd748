@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -33,7 +34,9 @@ func TestPlayerDatabaseIntegration(t *testing.T) {
 		}
 	}
 	ctx := context.Background()
-	writer, err := store.NewPostgresStore(ctx, store.PostgresConfig{URL: ownerURL, MaxConns: 2})
+	writer, err := store.NewPostgresStore(ctx, store.PostgresConfig{
+		URL: ownerURL, MaxConns: 2, GuildsTxtPath: filepath.Join(t.TempDir(), "Guilds.txt"),
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -176,7 +179,7 @@ func TestPlayerDatabaseIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 	testProgressionSchemaUpgrade(t, owner, ownerURL)
-	testSavedPublicGuildsDatabase(t, ctx, writer, owner, db, ownerURL)
+	testSavedPublicGuildsDatabase(t, ctx, writer, owner, db)
 	if _, err := account.Authenticate(db, "WebPlayer", "Safe1234"); err != nil {
 		t.Fatal(err)
 	}

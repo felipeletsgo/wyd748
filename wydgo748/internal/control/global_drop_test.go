@@ -16,7 +16,8 @@ func TestGlobalDropCommandValidation(t *testing.T) {
 		func(c *GlobalDropCommand) { c.MaxDrops = 10000001 }, func(c *GlobalDropCommand) { c.DurationSeconds = -1 },
 		func(c *GlobalDropCommand) { c.DurationSeconds = 604801 }, func(c *GlobalDropCommand) { c.ItemID = 0 },
 		func(c *GlobalDropCommand) { c.Reason = "  " }, func(c *GlobalDropCommand) { c.Reason = "reason\nforged log" },
-		func(c *GlobalDropCommand) { c.OperationID = "short" }, func(c *GlobalDropCommand) { c.Action = "arbitrary-lua" },
+		func(c *GlobalDropCommand) { c.OperationID = "short" }, func(c *GlobalDropCommand) { c.OperationID = "operation_000001" },
+		func(c *GlobalDropCommand) { c.Action = "arbitrary-lua" },
 		func(c *GlobalDropCommand) { c.Epoch = "" }, func(c *GlobalDropCommand) { c.Version = 2 },
 	} {
 		c := valid

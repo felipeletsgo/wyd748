@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"wydgo/internal/model"
+	"wydgo/internal/store"
+	"wydgo/internal/wire"
 )
 
 func fairyTestDef(index uint16, days int) model.ItemDef {
@@ -122,5 +124,90 @@ func TestDirectSilverUsesCatalogDuration(t *testing.T) {
 	}
 	if !w.hasActiveSilverFairy(ch) {
 		t.Fatal("active silver fairy must enable Water automation")
+	}
+}
+
+func TestFairyFlashUsesEquippedFairyAndCommitsBothSlots(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		flash, fairy uint16
+		want         uint16
+		keepTarget   bool
+		expired      bool
+		storeReject  bool
+	}{
+		{name: "red three days", flash: silverFlashIndex, fairy: 3902, want: silverFairyIndex},
+		{name: "red five days", flash: silverFlashIndex, fairy: 3905, want: silverFairyIndex},
+		{name: "red seven days", flash: silverFlashIndex, fairy: 3908, want: silverFairyIndex},
+		{name: "silver", flash: goldFlashIndex, fairy: silverFairyIndex, want: goldFairyIndex},
+		{name: "gold requires silver", flash: goldFlashIndex, fairy: 3902},
+		{name: "silver requires red", flash: silverFlashIndex, fairy: 3900},
+		{name: "expired", flash: silverFlashIndex, fairy: 3902, expired: true},
+		{name: "explicit destination", flash: silverFlashIndex, fairy: 3902, keepTarget: true},
+		{name: "write rejected", flash: silverFlashIndex, fairy: 3902, want: silverFairyIndex, storeReject: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w, p, fallback, backend, queue, release := criticalCargoFixture(t)
+			if tc.storeReject {
+				backend.failure = store.RejectUnsentWrite("test commit rejected")
+			}
+			w.items = fairyTestWorld().items
+			w.items[tc.flash] = model.ItemDef{Index: tc.flash}
+			now := w.now().Unix()
+			fairy := model.Item{Index: tc.fairy, UID: "11111111111141118111111111111111", ActivatedUnix: now - 60, ExpiresUnix: now + 300}
+			if tc.expired {
+				fairy.ExpiresUnix = now
+			}
+			flash := model.Item{Index: tc.flash, UID: "22222222222242228222222222222222"}
+			setItemAmount(&flash, 2)
+			p.Char.Equip[fairySlot], p.Char.Inv[0] = fairy, flash
+			before := accountStateSnapshot(p.Account)
+			packet := useItemPacket(0, 0)
+			if !tc.keepTarget {
+				clear(packet[20:28])
+			}
+			w.onUseItem(p.Session, packet)
+			assertCriticalCargoUnchanged(t, p, before, fallback)
+			if tc.want == 0 {
+				if len(queue.pending) != 0 || p.Session.QueuedPacketsForTest() != 2 {
+					t.Fatal("rejection must resync the Flash and send the reason")
+				}
+				return
+			}
+			write := awaitCriticalWrite(t, backend.entered)
+			wantFairy, wantFlash := fairy, flash
+			wantFairy.Index = tc.want
+			consumeOne(&wantFlash)
+			proposed := write.accounts[0].Chars[p.CharSlot]
+			if proposed.Equip[fairySlot] != wantFairy || proposed.Inv[0] != wantFlash {
+				t.Fatalf("unexpected durable upgrade: fairy=%+v flash=%+v", proposed.Equip[fairySlot], proposed.Inv[0])
+			}
+			w.onUseItem(p.Session, packet)
+			if len(queue.pending) != 1 || p.Session.QueuedPacketsForTest() != 0 {
+				t.Fatal("repeated request published or queued another write before acknowledgement")
+			}
+			release()
+			awaitReadyCriticalResults(t, queue, 1)
+			w.processCriticalCompletions(1)
+			if tc.storeReject {
+				assertCriticalCargoUnchanged(t, p, before, fallback)
+				if w.criticalPlayerReserved(p) || p.Session.QueuedPacketsForTest() == 0 {
+					t.Fatal("certified rejection must release the reservation and notify the owner")
+				}
+				return
+			}
+			if p.Char.Equip[fairySlot] != wantFairy || p.Char.Inv[0] != wantFlash || w.criticalPlayerReserved(p) {
+				t.Fatal("acknowledgement must publish both changes and release the reservation")
+			}
+			items := 0
+			for packet, ok := p.Session.DequeuePacketForTest(); ok; packet, ok = p.Session.DequeuePacketForTest() {
+				if wire.Decrypt(packet) && wire.ParseHeader(packet).Type == wire.OpSendItem {
+					items++
+				}
+			}
+			if items != 2 {
+				t.Fatalf("owner received %d item updates; want Carry and Equip", items)
+			}
+		})
 	}
 }

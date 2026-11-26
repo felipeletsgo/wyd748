@@ -1,13 +1,77 @@
 package game
 
 import (
+	"bytes"
 	"errors"
 	"path/filepath"
 	"testing"
 
 	"wydgo/internal/data"
+	"wydgo/internal/lang"
 	"wydgo/internal/model"
+	"wydgo/internal/wire"
 )
+
+func TestHydraAndElfEntryBoundariesAndMissingTicket(t *testing.T) {
+	file, err := data.LoadQuests(filepath.Join("..", "..", "data", "content", "quests.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries := make(map[string]*model.QuestDef, 2)
+	for i := range file.Quests {
+		quest := &file.Quests[i]
+		if quest.NPC == "Guard__" || quest.NPC == "Envoy" {
+			entries[quest.NPC] = quest
+		}
+	}
+	if len(entries) != 2 {
+		t.Fatal("Hydra or Elf entry quest is missing")
+	}
+	for _, tc := range []struct {
+		name      string
+		npc       string
+		language  lang.Language
+		level     uint32
+		hasTicket bool
+		notice    string
+	}{
+		{"Hydra missing ticket EN", "Guard__", lang.English, 320, false, "Bring Scout's Mana to enter the Hydra area."},
+		{"Hydra missing ticket PT", "Guard__", lang.Portuguese, 320, false, "Leve a Mana do Batedor"},
+		{"Hydra upper bound", "Guard__", lang.English, 320, true, ""},
+		{"Hydra above upper bound", "Guard__", lang.English, 321, true, "Your level or evolution does not allow entrance to the Hydra area."},
+		{"Elf below lower bound", "Envoy", lang.English, 320, true, "Your level or evolution does not allow entrance to the Elf area."},
+		{"Elf lower bound", "Envoy", lang.English, 321, true, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w := newZoneTestWorld()
+			w.language = tc.language
+			w.store = &atomicCharStateMemoryStore{}
+			p := addZonePlayer(w, 1, 2100, 2100, 500)
+			p.Char.UID = "paid-entry-boundary"
+			p.Char.Score.Level = tc.level - 1
+			quest := entries[tc.npc]
+			if tc.hasTicket {
+				p.Char.Inv[0] = model.Item{Index: quest.Consumes[0].Index}
+			}
+			before := p.Char.Inv
+			w.executeQuest(p.Session, p, &Mob{}, quest)
+			if tc.notice == "" {
+				if p.X != quest.Rewards.Teleport.X || p.Y != quest.Rewards.Teleport.Y || p.Char.Inv[0].Index != 0 {
+					t.Fatalf("level %d did not enter with one ticket consumed", tc.level)
+				}
+				return
+			}
+			pkt, ok := p.Session.DequeuePacketForTest()
+			if !ok || !wire.Decrypt(pkt) || wire.ParseHeader(pkt).Type != wire.OpMessagePanel ||
+				!bytes.Contains(pkt[12:], []byte(tc.notice)) {
+				t.Fatalf("expected notice %q, got %q", tc.notice, pkt)
+			}
+			if p.X != 2100 || p.Y != 2100 || p.Char.Inv != before {
+				t.Fatal("rejected entry mutated position or inventory")
+			}
+		})
+	}
+}
 
 func TestPaidQuestEntriesConsumeOnlyAfterSuccessfulSave(t *testing.T) {
 	file, err := data.LoadQuests(filepath.Join("..", "..", "data", "content", "quests.json"))
@@ -93,7 +157,7 @@ func TestQuestsDeDadosReaisSaoValidas(t *testing.T) {
 	}
 }
 
-func TestCadeiaPrincipalTemRecompensasEDropsNativos(t *testing.T) {
+func TestLevelQuestEntriesAndNativeRewardDrops(t *testing.T) {
 	root := filepath.Join("..", "..", "data")
 	quests, err := data.LoadQuests(filepath.Join(root, "content", "quests.json"))
 	if err != nil {
@@ -108,7 +172,7 @@ func TestCadeiaPrincipalTemRecompensasEDropsNativos(t *testing.T) {
 		"Gardener":    {115, 189, 2234, 1714},
 		"Scout":       {190, 264, 464, 3902},
 		"Guard__":     {265, 319, 668, 3756},
-		"Envoy":       {319, 349, 1322, 4041},
+		"Envoy":       {320, 349, 1322, 4041},
 	}
 	seenQuests := make(map[string]bool)
 	for i := range quests.Quests {
@@ -122,7 +186,7 @@ func TestCadeiaPrincipalTemRecompensasEDropsNativos(t *testing.T) {
 			quest.Requires.MinLevel != want.min || quest.Requires.MaxLevel != want.max ||
 			quest.Rewards.Teleport == nil || quest.Rewards.Teleport.X != want.x ||
 			quest.Rewards.Teleport.Y != want.y {
-			t.Fatalf("quest %s divergiu da tabela nativa: %+v", quest.NPC, *quest)
+			t.Fatalf("quest %s entry contract changed: %+v", quest.NPC, *quest)
 		}
 		// Owner-selected paid entry uses the supplied 7.59 quest scripts.
 		ticket := map[string]uint16{"Gravedigger": 4038, "Gardener": 4039, "Scout": 4040, "Guard__": 4041, "Envoy": 4042}[quest.NPC]
@@ -130,8 +194,9 @@ func TestCadeiaPrincipalTemRecompensasEDropsNativos(t *testing.T) {
 			t.Fatalf("quest %s has an incorrect entry charge", quest.NPC)
 		}
 		player := questTestPlayer(want.min, 0)
-		if _, allowed := (&World{}).questRequirementsMet(player, quest); allowed {
-			t.Fatalf("quest %s accepted an empty inventory", quest.NPC)
+		if reason, allowed := (&World{}).questRequirementsMet(player, quest); allowed ||
+			questBlockedMessage(quest, reason) != quest.Messages.MissingItems || quest.Messages.MissingItems == "" {
+			t.Fatalf("quest %s did not report its missing ticket: %q", quest.NPC, reason)
 		}
 		player.Char.Inv[0] = model.Item{Index: ticket}
 		if reason, allowed := (&World{}).questRequirementsMet(player, quest); !allowed {
@@ -184,6 +249,29 @@ func TestCadeiaPrincipalTemRecompensasEDropsNativos(t *testing.T) {
 			if !registered || code != 191 || rule.Action != "quest_reward" || !rule.Consume {
 				t.Fatalf("item %d sem quest_reward Vol 191: %+v code=%d", item, rule, code)
 			}
+			t.Run(npc.Name+"/gold fairy", func(t *testing.T) {
+				w := newZoneTestWorld()
+				w.items, w.volatiles, w.dropRates = catalog.Items, volatiles, rates
+				p := &Player{Char: &model.Char{}}
+				p.Char.Equip[fairySlot] = model.Item{Index: goldFairyIndex}
+				dropper := *npc
+				dropper.Carry = make([]model.Item, 57)
+				dropper.Carry[56] = npc.Carry[56]
+				units := itemStackAmount(dropper.Carry[56])
+				m := &Mob{Def: &dropper}
+
+				first, second := w.planMobDrops(p, m), w.planMobDrops(p, m)
+				if len(first) != 1 || len(second) != 1 || second[0].inventoryPos != 0 ||
+					p.Char.Inv[0].Index != item || itemStackAmount(p.Char.Inv[0]) != 2*units || p.Char.Inv[1].Index != 0 {
+					t.Fatalf("quest drops of %d units each did not form one stack", units)
+				}
+				p.Char.Equip[fairySlot] = model.Item{Index: goldFairyIndex, ExpiresUnix: w.now().Unix() - 1}
+				if third := w.planMobDrops(p, m); len(third) != 1 || third[0].inventoryPos != 1 ||
+					itemStackAmount(p.Char.Inv[0]) != 2*units || p.Char.Inv[1].Index != item ||
+					itemStackAmount(p.Char.Inv[1]) != units {
+					t.Fatal("an expired fairy grouped a quest drop")
+				}
+			})
 		}
 		if item, ok := followers[npc.Name]; ok {
 			if len(npc.Carry) <= 8 || npc.Carry[8].Index != item {

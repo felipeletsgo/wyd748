@@ -1,11 +1,11 @@
 module wydgo
 
-go 1.26.5
+go 1.26.11
 
 require (
 	github.com/jackc/pgx/v5 v5.10.0
 	github.com/yuin/gopher-lua v1.1.2
-	golang.org/x/text v0.40.0
+	golang.org/x/text v0.41.0
 )
 
 require (

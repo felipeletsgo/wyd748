@@ -30,6 +30,12 @@ func main() {
 	}
 }
 func run() error {
+	return runWithSignals(func() (context.Context, context.CancelFunc) {
+		return signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	})
+}
+
+func runWithSignals(newSignalContext func() (context.Context, context.CancelFunc)) error {
 	address := flag.String("addr", "127.0.0.1:8082", "literal loopback listener")
 	origin := flag.String("origin", "", "exact browser origin, without trailing slash")
 	dev := flag.Bool("dev-http", false, "allow HTTP on literal loopback for local development only")
@@ -50,10 +56,14 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	if serverConfig.AdminAccessPIN == "" {
+	pin := serverConfig.AdminAccessPIN
+	if serverConfig.AdminAccessPINEnv != "" {
+		pin = os.Getenv(serverConfig.AdminAccessPINEnv)
+	}
+	if pin == "" {
 		return errors.New("admin_access_pin is required in server config")
 	}
-	if err := data.ValidateAdminAccessPIN(serverConfig.AdminAccessPIN); err != nil {
+	if err := data.ValidateAdminAccessPIN(pin); err != nil {
 		return fmt.Errorf("admin_access_pin: %w", err)
 	}
 	trustedProxies, err := parseTrustedProxies(*trustedProxyRaw)
@@ -97,33 +107,36 @@ func run() error {
 			return err
 		}
 	}
-	handler, err := webadmin.New(webadmin.Config{Origin: *origin, DevHTTP: *dev, AdminAccessPIN: serverConfig.AdminAccessPIN, Staff: staff, Accounts: db, Control: client, Persistent: webadmin.NewAccountPersistentReader(db), Ready: db.Ping, Audit: audit, TrustedProxies: trustedProxies, RequireLoginProtection: !*dev, LoginVerifier: verification, AuthenticationLimiter: db.AuthenticationLimiter()})
+	handler, err := webadmin.New(webadmin.Config{Origin: *origin, DevHTTP: *dev, AdminAccessPIN: pin, Staff: staff, Accounts: db, Control: client, Persistent: webadmin.NewAccountPersistentReader(db), Ready: db.Ping, Audit: audit, TrustedProxies: trustedProxies, RequireLoginProtection: !*dev, LoginVerifier: verification, AuthenticationLimiter: db.AuthenticationLimiter()})
 	if err != nil {
 		return err
 	}
+	defer handler.Close()
 	site, err := handler.Site(*staticPath)
 	if err != nil {
 		return err
 	}
 	server := &http.Server{Addr: *address, Handler: site, ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 5 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 8192}
-	signalCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	signalCtx, stop := newSignalContext()
 	defer stop()
 	stopped := make(chan struct{})
 	defer close(stopped)
-	go func() {
-		select {
-		case <-signalCtx.Done():
-			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-			defer cancel()
-			_ = server.Shutdown(ctx)
-		case <-stopped:
-		}
-	}()
+	go shutdownServerOnSignal(signalCtx, stopped, server.Shutdown)
 	audit.Info("web_admin_started", "address", *address, "mode", "local-first read-only", "devHTTP", *dev)
 	if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return errors.New("web listener failed")
 	}
 	return nil
+}
+
+func shutdownServerOnSignal(signalCtx context.Context, stopped <-chan struct{}, shutdown func(context.Context) error) {
+	select {
+	case <-signalCtx.Done():
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = shutdown(ctx)
+	case <-stopped:
+	}
 }
 
 func parseTrustedProxies(raw string) ([]netip.Prefix, error) {

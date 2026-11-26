@@ -144,19 +144,28 @@ func nilIfAll(all bool, list []int32) []int32 {
 // connection it reconnects and reports a whole-registry change, because
 // notifications sent meanwhile are lost.
 func (s *PostgresStore) ListenGuildRows(ctx context.Context, self string, handle func(ids []uint16)) {
+	listenGuildRows(ctx, self, handle, s.listenGuildRowsOnce, waitGuildRowsRetry)
+}
+
+func listenGuildRows(ctx context.Context, self string, handle func(ids []uint16),
+	listenOnce func(context.Context, string, func([]uint16)) error, waitRetry func(context.Context)) {
 	first := true
 	for ctx.Err() == nil {
 		if !first {
 			handle(nil)
 		}
 		first = false
-		if err := s.listenGuildRowsOnce(ctx, self, handle); err != nil && ctx.Err() == nil {
+		if err := listenOnce(ctx, self, handle); err != nil && ctx.Err() == nil {
 			log.Printf("guild row notifications: %v; reconnecting", err)
-			select {
-			case <-ctx.Done():
-			case <-time.After(2 * time.Second):
-			}
+			waitRetry(ctx)
 		}
+	}
+}
+
+func waitGuildRowsRetry(ctx context.Context) {
+	select {
+	case <-ctx.Done():
+	case <-time.After(2 * time.Second):
 	}
 }
 

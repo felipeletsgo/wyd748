@@ -24,6 +24,19 @@ const SchemaVersion = 2
 var sourceNames = []string{"catalog/itemlist.csv", "catalog/Itemname.csv", "catalog/ItemEffect.h",
 	"catalog/SkillData.csv", "content/quests.json", "content/quest_zones.json"}
 
+var readCatalogSource = os.ReadFile
+var marshalCatalogCanonical = json.Marshal
+
+type catalogTempFile interface {
+	Write([]byte) (int, error)
+	Close() error
+	Name() string
+}
+
+var createCatalogTempFile = func(parent, pattern string) (catalogTempFile, error) {
+	return os.CreateTemp(parent, pattern)
+}
+
 type Source struct {
 	File   string `json:"file"`
 	SHA256 string `json:"sha256"`
@@ -96,7 +109,7 @@ func Export(dir string) ([]byte, error) {
 		return nil, err
 	}
 	catalog.Sources = before
-	canonical, err := json.Marshal(catalog)
+	canonical, err := marshalCatalogCanonical(catalog)
 	if err != nil {
 		return nil, err
 	}
@@ -108,7 +121,7 @@ func Export(dir string) ([]byte, error) {
 func sources(dir string) ([]Source, error) {
 	result := make([]Source, 0, len(sourceNames))
 	for _, name := range sourceNames {
-		contents, err := os.ReadFile(filepath.Join(dir, name))
+		contents, err := readCatalogSource(filepath.Join(dir, name))
 		if err != nil {
 			return nil, fmt.Errorf("read catalog source %s: %w", name, err)
 		}
@@ -226,7 +239,7 @@ func Write(dir, output string) error {
 	if err := os.MkdirAll(parent, 0755); err != nil {
 		return err
 	}
-	file, err := os.CreateTemp(parent, ".web-catalog-*")
+	file, err := createCatalogTempFile(parent, ".web-catalog-*")
 	if err != nil {
 		return err
 	}

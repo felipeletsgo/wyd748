@@ -82,8 +82,9 @@ func TestCloneForLoadtestRegeneratesIdentityAndRestoresVitals(t *testing.T) {
 		ch.Score.CurMP != ch.Score.MaxMP {
 		t.Fatalf("clone incorreto: %+v", ch)
 	}
-	if ch.Equip[0].UID != "" || ch.LearnedSkill != source.LearnedSkill {
-		t.Fatalf("clone perdeu habilidades ou manteve UID: %+v", ch)
+	if ch.Equip[0].UID != "" || ch.Equip[0].Index != 0 ||
+		ch.LearnedSkill != 0 || ch.SecondaryLearnedSkill != 0 {
+		t.Fatalf("clone de carga reteve equipamento ou habilidades: %+v", ch)
 	}
 }
 

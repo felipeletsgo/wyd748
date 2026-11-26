@@ -12,6 +12,8 @@ import (
 // cargoMerchantType is the low Merchant nibble of warehouse NPCs.
 const cargoMerchantType = 2
 
+const questMissingItemsReason = "You do not have the required items."
+
 // DESIGN NOTE: why there is no server-side "PendingQuest" here.
 //
 // The original plan required a pending state between offer and confirmation so
@@ -145,6 +147,9 @@ func (w *World) onQuestInteraction(s *net.Session, p *Player, m *Mob, quest *mod
 // questBlockedMessage returns the rejection reason, preferring the quest
 // author's text when one is defined.
 func questBlockedMessage(quest *model.QuestDef, reason string) string {
+	if reason == questMissingItemsReason && quest.Messages.MissingItems != "" {
+		return quest.Messages.MissingItems
+	}
 	if quest.Messages.Denied != "" {
 		return quest.Messages.Denied
 	}
@@ -182,14 +187,14 @@ func (w *World) questRequirementsMet(p *Player, quest *model.QuestDef) (string, 
 	}
 	for _, item := range req.Items {
 		if countInventoryItem(ch, item.Index) < item.Quantity() {
-			return "You do not have the required items.", false
+			return questMissingItemsReason, false
 		}
 	}
 	// Consumption must be available too: requiring it at the offer avoids
 	// promising a reward the confirmation could not pay for.
 	for _, item := range quest.Consumes {
 		if countInventoryItem(ch, item.Index) < item.Quantity() {
-			return "You do not have the required items.", false
+			return questMissingItemsReason, false
 		}
 	}
 	if name, ok := hasCounters(p, quest.Requires.Counters); !ok {

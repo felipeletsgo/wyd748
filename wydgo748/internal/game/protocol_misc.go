@@ -20,7 +20,7 @@ func (w *World) onPing(_ *net.Session, _ []byte) {}
 // Parm2=4 aceita o convite recebido.
 func (w *World) onPlayerChallenge(s *net.Session, pkt []byte) {
 	p := w.players[s]
-	if p == nil || !p.InWorld || p.Char == nil || len(pkt) != 20 {
+	if p == nil || s.IsClosed() || !p.InWorld || p.Char == nil || len(pkt) != 20 {
 		return
 	}
 	header := wire.ParseHeader(pkt)
@@ -31,6 +31,10 @@ func (w *World) onPlayerChallenge(s *net.Session, pkt []byte) {
 	challengerID := binary.LittleEndian.Uint32(pkt[12:16])
 	mode := binary.LittleEndian.Uint32(pkt[16:20])
 	if mode == 4 {
+		if challengerID > uint32(^uint16(0)) {
+			w.recordSecurityViolation(s, wire.OpPlayerChallenge, "invalid challenger ID")
+			return
+		}
 		w.acceptPlayerChallenge(s, p, uint16(challengerID))
 		return
 	}
@@ -40,13 +44,14 @@ func (w *World) onPlayerChallenge(s *net.Session, pkt []byte) {
 	}
 	challenger := p
 	target := w.playerByID(uint16(challengerID))
-	if target == nil || target == challenger || !target.InWorld || target.Char == nil ||
+	if target == nil || target == challenger || target.Session.IsClosed() || !target.InWorld || target.Char == nil ||
 		!w.playersShareGameplaySpace(challenger, target) || !challenger.hasVisible(target.ID) ||
 		!inView(challenger.X, challenger.Y, target.X, target.Y) {
 		s.Send(wire.MessagePanel(w.msg("_WG_Selected_Player_No_Longer_Nearby")))
 		return
 	}
 	target.ChallengeFrom = challenger.ID
+	target.ChallengeSession = challenger.Session
 	target.ChallengeMode = mode
 	target.ChallengeUntil = w.now().Add(playerChallengeTTL)
 	target.Session.Send(wire.StandardParm2(wire.OpPlayerChallenge, target.ID,
@@ -54,35 +59,34 @@ func (w *World) onPlayerChallenge(s *net.Session, pkt []byte) {
 }
 
 func (w *World) acceptPlayerChallenge(s *net.Session, target *Player, challengerID uint16) {
-	if challengerID == 0 || target.ChallengeFrom != challengerID ||
-		target.ChallengeUntil.IsZero() || w.now().After(target.ChallengeUntil) {
-		target.ChallengeFrom = 0
-		target.ChallengeMode = 0
-		target.ChallengeUntil = time.Time{}
-		s.Send(wire.MessagePanel(w.msg("_WG_Player_Challenge_Expired")))
+	if challengerID == 0 || target.ChallengeFrom != challengerID {
+		s.Send(wire.MessagePanel(w.msgFor(target, "_WG_Player_Challenge_Expired")))
+		return
+	}
+	deadline := target.ChallengeUntil
+	inviter := target.ChallengeSession
+	mode := target.ChallengeMode
+	target.clearPlayerChallenge()
+	if !w.now().Before(deadline) {
+		s.Send(wire.MessagePanel(w.msgFor(target, "_WG_Player_Challenge_Expired")))
 		return
 	}
 	challenger := w.playerByID(challengerID)
-	valid := challenger != nil && challenger != target && challenger.InWorld && challenger.Char != nil &&
-		w.playersShareGameplaySpace(challenger, target) && inView(challenger.X, challenger.Y, target.X, target.Y)
-	mode := target.ChallengeMode
-	// Consume before publishing either side so a duplicated acceptance cannot
-	// replay the transition even if a client retransmits the packet.
-	target.ChallengeFrom = 0
-	target.ChallengeMode = 0
-	target.ChallengeUntil = time.Time{}
-	if !valid {
-		s.Send(wire.MessagePanel(w.msg("_WG_Player_Challenge_No_Longer_Valid")))
+	if inviter == nil || challenger == nil || challenger == target || challenger.Session != inviter || inviter.IsClosed() || !challenger.InWorld ||
+		challenger.Char == nil || !w.playersShareGameplaySpace(challenger, target) ||
+		!inView(challenger.X, challenger.Y, target.X, target.Y) {
+		s.Send(wire.MessagePanel(w.msgFor(target, "_WG_Player_Challenge_No_Longer_Valid")))
 		return
 	}
-	message := "Player challenge accepted."
-	if mode == 1 {
-		message = "5 vs 5 challenge accepted."
-	} else if mode == 2 {
-		message = "10 vs 10 challenge accepted."
-	} else if mode == 3 {
-		message = "All vs all challenge accepted."
+	if rejection := w.startPlayerChallenge(target, challenger, mode); rejection != "" {
+		challenger.Session.Send(wire.MessagePanel(w.msgFor(challenger, rejection)))
+		s.Send(wire.MessagePanel(w.msgFor(target, rejection)))
 	}
-	challenger.Session.Send(wire.MessagePanel(w.trFor(challenger, message)))
-	target.Session.Send(wire.MessagePanel(w.trFor(target, message)))
+}
+
+func (p *Player) clearPlayerChallenge() {
+	p.ChallengeFrom = 0
+	p.ChallengeSession = nil
+	p.ChallengeMode = 0
+	p.ChallengeUntil = time.Time{}
 }

@@ -7,7 +7,26 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"wydgo/internal/loadtest"
 )
+
+func TestValidateLoadtestReportRequiresFullAdmissionAndNoFailures(t *testing.T) {
+	complete := loadtest.RunReport{Started: 600, Connected: 600, Entered: 600}
+	if err := validateLoadtestReport(complete, 600); err != nil {
+		t.Fatal(err)
+	}
+	for _, report := range []loadtest.RunReport{
+		{Started: 599, Connected: 599, Entered: 599},
+		{Started: 600, Connected: 600, Entered: 599},
+		{Started: 600, Connected: 600, Entered: 600, Errors: 1, WriteErrors: 1},
+		{Started: 600, Connected: 600, Entered: 600, UnexpectedDisconnects: 1},
+	} {
+		if err := validateLoadtestReport(report, 600); err == nil {
+			t.Fatalf("incomplete report accepted: %+v", report)
+		}
+	}
+}
 
 func TestLoadtestMainRejectsInvalidStartupArguments(t *testing.T) {
 	missingMap := filepath.Join(t.TempDir(), "missing-map.dat")
@@ -31,6 +50,28 @@ func TestLoadtestMainRejectsInvalidStartupArguments(t *testing.T) {
 				t.Fatalf("loadtest accepted %s: err=%v output=%s", test.name, err, output)
 			}
 		})
+	}
+}
+
+func TestLoadtestGroundMasksLoadRuntimeItemDefinitions(t *testing.T) {
+	catalogDir, err := filepath.Abs(filepath.Join("..", "..", "data", "catalog"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	masks, err := loadLoadtestGroundMasks(
+		filepath.Join(catalogDir, "itemlist.csv"),
+		filepath.Join(catalogDir, "Itemname.csv"),
+		filepath.Join(catalogDir, "ItemEffect.h"),
+		filepath.Join(catalogDir, "SkillData.csv"),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(masks) == 0 {
+		t.Fatal("ground collision masks were not loaded")
+	}
+	if mask := masks[761]; mask == 0 || mask >= 10 {
+		t.Fatalf("InitItem gate 761 mask=%d, want 1..9", mask)
 	}
 }
 

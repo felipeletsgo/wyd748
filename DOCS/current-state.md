@@ -1,10 +1,79 @@
 # Current project state
 
-Updated 2026-11-11 (São Paulo). Both channels require client revision 111.
+Updated 2026-11-21 (São Paulo). Both channels require client revision 117.
 
-## Active release 7.48.111
+## Active release 7.48.117
 
-Release `20261111T040102Z` runs on both game channels. Patch `48111` contains
+Release `20261121T172301Z` runs on both channels with patch `48117`. The
+patch contains the client executable and three item description files.
+Both channels reject revision 116 and pass revision 117 to credential
+validation. The rollback target is `20261121T171126Z`. Launcher extraction
+and in-game acceptance are pending.
+See the [activation receipt](../.agents/research/release-748117-20261121.json).
+
+## Previous quest and fairy update for 7.48.116
+
+Release `20261121T171126Z` ran on both channels with patch `48116`. It
+adds Hydra ticket feedback, starts Elf admission at level 321, groups
+quest rewards with the Gold Angel, and enables Silver and Gold Flash
+evolution. Both channels passed readiness and revision checks. The
+backup passed size and digest checks. In-game acceptance is pending.
+See the [activation receipt](../.agents/research/release-748116-quest-entry-loot-20261121.json).
+
+## Previous release 7.48.116
+
+Release `20261120T194118Z` added the grouped Drop list and its detail
+views with patch `48116`. It is the rollback target for the active
+release. Its rollback target was `20261120T184732Z`.
+See the [activation receipt](../.agents/research/release-748116-20261120.json).
+
+## Previous release 7.48.115
+
+Release `20261120T184732Z` ran on both channels. Patch `48115` restores the
+Character icon in the field menu. Both channels rejected revision 114 and sent
+revision 115 to credential validation. Its rollback target was `20261120T171057Z`.
+Launcher extraction and in-game acceptance remain pending.
+See the [activation receipt](../.agents/research/release-748115-20261120.json).
+
+## Previous release 7.48.114
+
+Release `20261120T171057Z` ran on both channels. Patch `48114` contains the
+client executable and three locale string tables. Both channels rejected
+revision 113 and sent revision 114 to credential validation.
+The release includes account lease fencing, expired Party invite cleanup, PvP
+challenge feedback, and the client mana display correction.
+Launcher extraction and in-game acceptance remain pending.
+Its rollback target was `20261116T150350Z`. Preserve `20261113T040547Z` for the
+portal database pages. See the [activation receipt](../.agents/research/release-748114-20261120.json).
+
+## Previous game releases 7.48.113
+
+Release `20261116T150350Z` ran on both channels with patch `48113`.
+See the [activation receipt](../.agents/research/release-748113-pvp-20261116.json)
+and the [November 19 load test record](../.agents/research/loadtest-900-pprof-20261119.md).
+
+Release `20261113T074102Z` ran on both game channels. Patch `48113` updates
+the Party tab layout, password prompts, and member confirmations. Both channels
+reject revision 112 and send revision 113 to credential validation.
+Verified the public patch, portal, database backup, and both running binaries.
+In-game acceptance of the Party changes remains pending.
+See the [release receipt](../.agents/research/release-748113-20261113.json).
+
+## Previous release 7.48.112
+
+Release `20261113T040547Z` ran on both game channels. Patch `48112` adds
+Party and Drop list tabs to Helper. It contains `WYD.exe` and three UI text files.
+Both channels reject revision 111 and send revision 112 to credential validation.
+Verified the public patch over HTTP and HTTPS, the portal, the database backup,
+and both running game binaries. Player API and log reader processes stayed active.
+The portal update recovered from inode exhaustion by applying 12 changed files.
+Real-client launcher extraction and in-game acceptance remain pending.
+The rollback release is `20261111T040102Z`.
+See the [release receipt](../.agents/research/release-748112-20261113.json).
+
+## Previous release 7.48.111
+
+Release `20261111T040102Z` ran on both game channels. Patch `48111` contains
 the updated `WYD.exe`. It removes legacy launcher replacement and uses HTTPS
 for guild mark downloads. Both channels reject revision 110 and send revision
 111 to credential validation. The public patch, portal, running executable hashes,
@@ -171,11 +240,25 @@ Revision 102 receives the localized mandatory-update notice on both channels; re
 
 ## Open correction and acceptance queue
 
+**BUG-032** remains open in the revision-113 client source. An incoming
+monster hit can copy cached maximum MP into current MP. The isolated
+revision-114 candidate corrects this projection and has a regression for
+successive hits between authoritative updates.
+See the [bug evidence](bug-register.md#bug-032--stale-player-mp-on-incoming-monster-hits).
+
 **BUG-026** affected the revision 103 Help window. Published revision 104 uses the same centering as Quest. Actual client acceptance remains pending.
 
 Published corrections still need targeted game acceptance. This includes the BM learned summons; the 7.48.103 drop-list layout, overlay and close/reopen flows; the earlier mount, party, skill-shop, quest, Gold Angel and coin-drop changes; and the eight client corrections listed in the [client port status](client/port-748.md#eight-native-source-corrections-2026-11-02). Automated checks and publication do not prove every gameplay scenario.
 
-The dated 271-row client audit is not reconciled row by row against later fixes. Its 13 owner deferrals, 19 evidence deferrals and 36 partial records are **not** a current bug count. Until that reconciliation is complete, the queue above cannot establish that BUG-026 is the only unresolved issue across historic audits.
+The dated 271-row client audit still needs row-by-row reconciliation against
+later fixes. Its 13 owner deferrals, 19 evidence deferrals, and 36 partial
+records describe the original audit snapshot.
+
+The November 20 server follow-up corrected the Party invite lifecycle and
+separated World queue wait from persistence replay locally. Automated checks
+passed. The latest recorded activation is listed above. See the
+[load test follow-up](../.agents/research/loadtest-900-pprof-20261119.md#persistence-output-and-admission-follow-up-2026-11-20-utc)
+for the measurements and remaining performance work.
 
 Other recorded limits are follow-up or product work rather than confirmed new player bugs: matched 30/60/144 FPS measurements; the unresolved sound-list ID 220 mapping and runtime playback; one unavailable conditional Hardcore mantle mesh; clean-machine VC++ installation; and shared-object persistence quarantine, which still needs a restart for recovery. See the owning client, asset and [persistence](server/critical-persistence-plan.md) documents.
 
@@ -287,7 +370,7 @@ The November 2 news draft remains in `build/release-748018/news-draft.md`; it wa
 
 ## Rollback and operations
 
-Use the rollback target in the [active release record](#active-release-748111).
+Use the rollback target in the [active release record](#active-release-748117).
 Verify the current feed, admission minimum, and running releases before
 rollback. Preserve the append-only feed and obtain authority before changing
 services. Older rollback records remain in the dated release history.

@@ -254,7 +254,7 @@ func TestProxyCacheFailuresAndConcurrency(t *testing.T) {
 		t.Fatal("proxy missing")
 	}
 	r.Header.Set("X-Forwarded-For", "203.0.113.9, 1.1.1.1")
-	if h.peer(r) != "127.0.0.1" {
+	if h.peer(r) != "1.1.1.1" {
 		t.Fatal("trusted chain")
 	}
 	var wg sync.WaitGroup

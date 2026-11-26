@@ -57,7 +57,7 @@ func (h *Handler) staffGate(w http.ResponseWriter, r *http.Request, event string
 	if !ok {
 		return session{}, [32]byte{}, false
 	}
-	if csrfSession.Actor != s.Actor || csrfSession.StaffFingerprint != s.StaffFingerprint {
+	if csrfSession.Actor != s.Actor || csrfSession.StaffFingerprint != s.StaffFingerprint || csrfSession.Peer != h.peer(r) {
 		writeError(w, 403, "staff_revoked")
 		return session{}, [32]byte{}, false
 	}
@@ -83,7 +83,7 @@ func (h *Handler) requireCapability(w http.ResponseWriter, r *http.Request, s se
 
 // recheck re-validates staff and session immediately before execution, so a
 // queued command cannot outlive logout, expiry or revoked permissions.
-func (h *Handler) recheck(key [32]byte, s session, capability string) func() bool {
+func (h *Handler) recheck(key [32]byte, s session, peer, capability string) func() bool {
 	return func() bool {
 		entries, err := h.cfg.Staff()
 		entry, exists := entries[s.Actor]
@@ -94,7 +94,7 @@ func (h *Handler) recheck(key [32]byte, s session, capability string) func() boo
 		defer h.mu.Unlock()
 		current, exists := h.sessions[key]
 		now := h.now()
-		return exists && current.Actor == s.Actor && current.CSRF == s.CSRF && current.Peer == s.Peer &&
+		return exists && current.Actor == s.Actor && current.CSRF == s.CSRF && current.Peer == peer && current.Peer == s.Peer &&
 			current.StaffFingerprint == s.StaffFingerprint && now.Before(current.Expires) && now.Sub(current.LastSeen) < 15*time.Minute
 	}
 }
@@ -167,7 +167,7 @@ func (h *Handler) sanctions(w http.ResponseWriter, r *http.Request) {
 	}
 	h.audit(r, "account.sanction", s.Actor, "requested", "request_id", cmd.RequestID, "target_account", cmd.Account,
 		"kind", cmd.Kind, "duration_minutes", cmd.DurationMinutes, "reason", cmd.Reason)
-	result, err := h.cfg.Sanctions.ApplySanction(ctx, s.Actor, cmd, h.recheck(key, s, capability))
+	result, err := h.cfg.Sanctions.ApplySanction(ctx, s.Actor, cmd, h.recheck(key, s, h.peer(r), capability))
 	if err != nil {
 		h.audit(r, "account.sanction", s.Actor, "outcome_unknown", "request_id", cmd.RequestID)
 		staffOpsTransportError(w, err)
@@ -208,7 +208,7 @@ func (h *Handler) revokeSanction(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	h.audit(r, "account.sanction.revoke", s.Actor, "requested", "sanction_id", id, "target_account", account,
 		"kind", cmd.Kind, "reason", cmd.Reason)
-	result, err := h.cfg.Sanctions.RevokeSanction(ctx, s.Actor, id, cmd, h.recheck(key, s, capability))
+	result, err := h.cfg.Sanctions.RevokeSanction(ctx, s.Actor, id, cmd, h.recheck(key, s, h.peer(r), capability))
 	if err != nil {
 		h.audit(r, "account.sanction.revoke", s.Actor, "outcome_unknown", "sanction_id", id)
 		staffOpsTransportError(w, err)
@@ -244,7 +244,7 @@ func (h *Handler) notices(w http.ResponseWriter, r *http.Request) {
 	}
 	h.audit(r, "server.notice", s.Actor, "requested", "operation_id", cmd.OperationID, "message", cmd.Message,
 		"delay_seconds", cmd.DelaySeconds, "repeat_count", cmd.RepeatCount, "repeat_every_seconds", cmd.RepeatEverySeconds)
-	result, err := h.cfg.Notices.ScheduleNotice(ctx, s.Actor, cmd, h.recheck(key, s, control.NoticeCapability))
+	result, err := h.cfg.Notices.ScheduleNotice(ctx, s.Actor, cmd, h.recheck(key, s, h.peer(r), control.NoticeCapability))
 	if err != nil {
 		h.audit(r, "server.notice", s.Actor, "outcome_unknown", "operation_id", cmd.OperationID)
 		staffOpsTransportError(w, err)
@@ -274,7 +274,7 @@ func (h *Handler) cancelNotice(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 	defer cancel()
 	h.audit(r, "server.notice.cancel", s.Actor, "requested", "operation_id", cmd.OperationID, "notice_id", id)
-	result, err := h.cfg.Notices.CancelNotice(ctx, s.Actor, id, cmd, h.recheck(key, s, control.NoticeCapability))
+	result, err := h.cfg.Notices.CancelNotice(ctx, s.Actor, id, cmd, h.recheck(key, s, h.peer(r), control.NoticeCapability))
 	if err != nil {
 		h.audit(r, "server.notice.cancel", s.Actor, "outcome_unknown", "operation_id", cmd.OperationID)
 		staffOpsTransportError(w, err)
@@ -301,7 +301,7 @@ func (h *Handler) messagePlayer(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	h.audit(r, "player.message", s.Actor, "requested", "operation_id", cmd.OperationID, "uid", cmd.UID,
 		"account", cmd.Account, "session_id", cmd.ExpectedSessionID, "message", cmd.Message)
-	result, err := h.cfg.Notices.MessagePlayer(ctx, s.Actor, cmd, h.recheck(key, s, control.NoticeCapability))
+	result, err := h.cfg.Notices.MessagePlayer(ctx, s.Actor, cmd, h.recheck(key, s, h.peer(r), control.NoticeCapability))
 	if err != nil {
 		h.audit(r, "player.message", s.Actor, "outcome_unknown", "operation_id", cmd.OperationID)
 		staffOpsTransportError(w, err)
@@ -337,7 +337,7 @@ func (h *Handler) shutdown(w http.ResponseWriter, r *http.Request) {
 	}
 	h.audit(r, "server.shutdown", s.Actor, "requested", "operation_id", cmd.OperationID, "action", cmd.Action,
 		"mode", cmd.Mode, "delay_seconds", cmd.DelaySeconds, "reason", cmd.Reason)
-	result, err := h.cfg.Shutdown.ShutdownCommand(ctx, s.Actor, cmd, h.recheck(key, s, control.ShutdownCapability))
+	result, err := h.cfg.Shutdown.ShutdownCommand(ctx, s.Actor, cmd, h.recheck(key, s, h.peer(r), control.ShutdownCapability))
 	if err != nil {
 		h.audit(r, "server.shutdown", s.Actor, "outcome_unknown", "operation_id", cmd.OperationID)
 		staffOpsTransportError(w, err)
@@ -492,7 +492,18 @@ func (h *Handler) pruneAudit() (deleted int64, more bool) {
 // persistedAudit keeps the database for actions with consequences. Successful
 // read-only requests stay in the stderr log so polling never becomes writes.
 func persistedAudit(entry control.AuditEntry) bool {
-	return !((entry.Method == http.MethodGet || entry.Method == http.MethodHead) && entry.Result == "succeeded")
+	if entry.Method == http.MethodGet || entry.Method == http.MethodHead {
+		if entry.Result == "succeeded" {
+			return false
+		}
+		switch entry.Action {
+		case "staff.audit", "persistent_player", "account_directory", "player_storage", "account.history":
+			return true
+		default:
+			return false
+		}
+	}
+	return true
 }
 
 func (h *Handler) persistAudit(entry control.AuditEntry) {

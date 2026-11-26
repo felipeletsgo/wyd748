@@ -5,7 +5,6 @@
 #include "../internal/application/NativeSpecialSkills.h"
 #include "../internal/application/NativeCostumeSlot.h"
 #include "../internal/application/InstanceTimerProjection.h"
-#include "../internal/application/DropSearchLayout.h"
 
 #include <algorithm>
 #include <cmath>
@@ -123,6 +122,23 @@ int RunUiModeContractTests(int& checks)
     // and quits only when that panel is missing; 0x3001 refuses above 699.
     const auto field = ReadAppSource("internal/app/scenes/TMFieldScene.cpp");
     const auto ui = ReadAppSource("internal/app/scenes/TMFieldSceneUI.cpp");
+    const auto fieldInit = source_contract::Method(ui, "int TMFieldScene::InitializeCompatFieldScene()");
+    check(fieldInit.find("FindControl(TMP_SELECTER)") != std::string::npos &&
+        fieldInit.find("selector->SetVisible(0);") != std::string::npos &&
+        fieldInit.find("background->SetNextNode(selector);") != std::string::npos,
+        "the flyout starts with its opaque selector hidden and ordered before the icons");
+    const auto menuSelector = source_contract::Method(ui, "void TMFieldScene::UpdateMainMenuSelector()");
+    const auto menuVisible = menuSelector.find("m_pMiniPanel->IsVisible()");
+    const auto showSelector = menuSelector.find("selector->SetVisible(1);");
+    check(menuVisible != std::string::npos && showSelector != std::string::npos &&
+        menuSelector.find("selector->SetVisible(0);") < menuVisible &&
+        menuSelector.find("button->IsVisible() && button->IsOver()") < showSelector &&
+        menuSelector.find("selector->SetPos(button->m_nPosX - 1.0f, button->m_nPosY - 1.0f);") != std::string::npos,
+        "only a hovered flyout button receives the selector at its one-pixel inset");
+    const auto menuFrame = source_contract::Method(field, "int TMFieldScene::FrameMove(unsigned int dwServerTime)");
+    const auto submitControls = menuFrame.find("TMScene::FrameMove(dwServerTime);");
+    check(submitControls != std::string::npos && menuFrame.find("UpdateMainMenuSelector();") < submitControls,
+        "the flyout selector updates before the controls enter the render queue");
     check(ui.find("m_pHelpList[1]->m_nMaxCount = 256;") != std::string::npos &&
         ui.find("TMScene::LoadMsgText2(m_pHelpList[1], \"UI\\\\command.txt\", 0, 255);") != std::string::npos,
         "the complete Help guide loads beyond the former hundred-row limit");
@@ -675,24 +691,6 @@ int RunUiModeContractTests(int& checks)
         inventoryPackets.find("m_sFamiliar = 0;") == std::string::npos &&
         selectChar.find("m_sFamiliar = 0;") == std::string::npos,
         "no equipment projection discards the slot-13 familiar");
-    // A drop-search frame must fit between the real status/minimap and bottom HUD.
-    for(const auto viewport : {std::pair<float,float>{800.0f,600.0f},{1024.0f,768.0f},{1280.0f,720.0f},{1920.0f,1080.0f}}) {
-        const float scale=std::floor((std::min)(viewport.first/800.0f,viewport.second/600.0f)*20.0f)/20.0f;
-        const float hudTop=170.0f*scale, hudBottom=viewport.second-49.0f*scale;
-        const auto placement=drop_search_layout::Place(viewport.first,viewport.second,scale,hudTop,hudBottom);
-        check(placement.fits && placement.panel.y>=hudTop+8.0f*scale &&
-            placement.panel.y+placement.panel.height<=hudBottom-8.0f*scale &&
-            placement.panel.x>=8.0f*scale && placement.panel.x+placement.panel.width<=viewport.first-8.0f*scale,
-            "drop search preserves the HUD at supported default viewport scales");
-    }
-    check(!drop_search_layout::Place(800,600,2,340,502).fits &&
-        !drop_search_layout::Place(800,600,0,170,551).fits,
-        "oversized or invalid UI scales cannot open a frame outside its safe band");
-    const auto closeArtwork=drop_search_layout::CloseButton;
-    check(closeArtwork.y+closeArtwork.height<=drop_search_layout::Height &&
-        closeArtwork.x>0 && closeArtwork.x+closeArtwork.width<drop_search_layout::Width &&
-        closeArtwork.y>390.0f*drop_search_layout::Height/420.0f,
-        "the close hit area stays inside the existing lower-button artwork");
     const auto dropHumanRender=ReadAppSource("internal/game/entities/TMHumanRender.cpp");
     const auto dropHumanUI=ReadAppSource("internal/game/entities/TMHumanUI.cpp");
     const auto labelProjection=source_contract::Method(dropHumanUI,"void TMHuman::UpdateLabelPosition(bool commonMesh)");
@@ -700,23 +698,41 @@ int RunUiModeContractTests(int& checks)
         dropHumanRender.find("UpdateLabelPosition(true);")!=std::string::npos &&
         dropHumanRender.find("\n            LabelPosition();")==std::string::npos &&
         dropHumanRender.find("\n    LabelPosition2();")==std::string::npos &&
-        source_contract::InOrder(labelProjection.find("IsDropSearchVisible()"),labelProjection.find("HideLabel();")) &&
+        source_contract::InOrder(labelProjection.find("IsHelpExtensionVisible()"),labelProjection.find("HideLabel();")) &&
         source_contract::InOrder(labelProjection.find("HideLabel();"),labelProjection.find("LabelPosition2();")) &&
         source_contract::InOrder(labelProjection.find("HideLabel();"),labelProjection.find("LabelPosition();")),
         "both human mesh paths hide world overlays before projecting labels while drop search is open");
     const auto dropItem=ReadAppSource("internal/game/entities/TMItem.cpp");
     const auto itemProjection=source_contract::Method(dropItem,"void TMItem::LabelPosition()");
-    check(itemProjection.find("IsDropSearchVisible()")!=std::string::npos &&
+    check(itemProjection.find("IsHelpExtensionVisible()")!=std::string::npos &&
         itemProjection.find("m_stGuildMark.pGuildMark->SetVisible(0);")!=std::string::npos,
         "ground-item and gate labels use the same drop-search visibility rule");
     const auto dropScene=ReadAppSource("internal/app/scenes/TMFieldSceneDropList.cpp");
-    const auto openDrop=source_contract::Method(dropScene,"void TMFieldScene::ToggleDropSearch()");
-    const auto closeDrop=source_contract::Method(dropScene,"void TMFieldScene::CloseDropSearch()");
-    check(source_contract::InOrder(openDrop.find("m_pDropListPanel->SetVisible(1);"),openDrop.find("human->HideLabel();")) &&
-        openDrop.find("item->LabelPosition();")!=std::string::npos,
-        "opening hides existing world labels before the first UI queue pass");
-    check(closeDrop.find("m_dropSearchEdit->SetFocused(0);")!=std::string::npos &&
-        closeDrop.find("m_pControlContainer->m_pFocusControl=nullptr;")!=std::string::npos,
-        "closing releases the hidden edit in both keyboard modes");
+    const auto openDrop = source_contract::Method(dropScene, "void TMFieldScene::OpenDropSearch()");
+    const auto closeDrop = source_contract::Method(dropScene, "void TMFieldScene::CloseDropSearch()");
+    const auto dropControls = source_contract::Method(dropScene, "int TMFieldScene::DropSearchControl(unsigned int id)");
+    const auto back = dropControls.find("case Back:");
+    check(source_contract::InOrder(dropControls.find("m_dropSelection = m_dropCatalogSelections[row]"),
+        dropControls.find("m_dropCatalogOffset = m_dropOffset")) &&
+        source_contract::InOrder(back, dropControls.find("m_dropSearchEdit->SetText(m_dropQuery)", back)) &&
+        source_contract::InOrder(back, dropControls.find("SearchDrops(m_dropCatalogOffset)", back)),
+        "Drop list follows the exact clicked row and Back restores the submitted search and page");
+    const auto manager = ReadAppSource("internal/app/scenes/TMFieldScenePartyManager.cpp");
+    const auto openParty = source_contract::Method(manager, "void TMFieldScene::OpenPartyManager()");
+    const auto closeParty = source_contract::Method(manager, "void TMFieldScene::ClosePartyManager()");
+    const auto resetPartyPrompt = source_contract::Method(manager, "void TMFieldScene::ResetPartyPrompt()");
+    const auto selectHelp = source_contract::Method(ui, "void TMFieldScene::SelectHelpTab(int tabIndex)");
+    check(openDrop.find("AttachPage(m_pHelpPanel, panel, m_pControlContainer);") != std::string::npos &&
+        openParty.find("AttachPage(m_pHelpPanel, panel, m_pControlContainer);") != std::string::npos &&
+        selectHelp.find("human->HideLabel();") != std::string::npos &&
+        selectHelp.find("item->LabelPosition();") != std::string::npos,
+        "Party and Drop list use the Helper tree and suppress queued world labels");
+    check(closeDrop.find("ReleaseEdit(m_pControlContainer, m_dropSearchEdit);") != std::string::npos &&
+        closeParty.find("ResetPartyPrompt();") != std::string::npos &&
+        resetPartyPrompt.find("ReleaseEdit(m_pControlContainer, m_partyPassword);") != std::string::npos &&
+        resetPartyPrompt.find("m_partyPassword->SetText(nullptr);") != std::string::npos &&
+        source_contract::InOrder(selectHelp.find("ClosePartyManager();"), selectHelp.find("OpenDropSearch();")) &&
+        source_contract::InOrder(selectHelp.find("CloseDropSearch();"), selectHelp.find("OpenPartyManager();")),
+        "Switching Helper tabs releases edit focus and clears the party password");
     return failures;
 }

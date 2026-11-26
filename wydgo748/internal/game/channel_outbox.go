@@ -31,12 +31,17 @@ type channelMessageStore interface {
 	ListenChannelMessages(ctx context.Context, wake func())
 }
 
+type channelMessageAfterIDStore interface {
+	ReadChannelMessagesAfterID(self string, channel byte, afterID int64, since time.Time, limit int) ([]store.ChannelMessage, error)
+}
+
 const (
-	channelOutboxCapacity = 1024
-	channelOutboxBatch    = 100
-	channelOutboxPoll     = time.Second
-	channelOutboxCleanup  = time.Minute
-	channelOutboxSeenTTL  = 2 * time.Minute
+	channelOutboxCapacity  = 1024
+	channelOutboxBatch     = 100
+	channelOutboxReadLimit = 500
+	channelOutboxPoll      = time.Second
+	channelOutboxCleanup   = time.Minute
+	channelOutboxSeenTTL   = 2 * time.Minute
 )
 
 var metricChannelOutbox = expvar.NewMap("world_channel_outbox_total")
@@ -124,6 +129,10 @@ func (o *ChannelOutbox) publishTo(target byte, kind string, payload outboxPayloa
 // request sends a request to every other channel and returns the replies
 // that arrive before expect replies, the timeout or ctx.
 func (o *ChannelOutbox) request(ctx context.Context, kind string, payload outboxPayload, expect int) []outboxPayload {
+	return o.requestTo(ctx, 0, kind, payload, expect)
+}
+
+func (o *ChannelOutbox) requestTo(ctx context.Context, target byte, kind string, payload outboxPayload, expect int) []outboxPayload {
 	if o == nil || expect <= 0 {
 		return nil
 	}
@@ -144,7 +153,7 @@ func (o *ChannelOutbox) request(ctx context.Context, kind string, payload outbox
 		delete(o.pending, payload.Request)
 		o.mu.Unlock()
 	}()
-	o.publishTo(0, kind, payload)
+	o.publishTo(target, kind, payload)
 	timeout := time.NewTimer(outboxRequestTimeout)
 	defer timeout.Stop()
 	var collected []outboxPayload
@@ -256,12 +265,30 @@ func (o *ChannelOutbox) runReader(ctx context.Context, w *World) {
 		case <-wake:
 		case <-poll.C:
 		}
-		messages, err := o.store.ReadChannelMessages(o.process, o.channel, lastID, since, 500)
+		messages, err := o.store.ReadChannelMessages(o.process, o.channel, lastID, since, channelOutboxReadLimit)
 		if err != nil {
 			log.Printf("channel outbox: read failed: %v", err)
 			continue
 		}
+		if len(messages) == channelOutboxReadLimit {
+			if pager, ok := o.store.(channelMessageAfterIDStore); ok {
+				cursor := messages[len(messages)-1].ID
+				for {
+					page, pageErr := pager.ReadChannelMessagesAfterID(o.process, o.channel, cursor, since, channelOutboxReadLimit)
+					if pageErr != nil {
+						log.Printf("channel outbox: page read failed: %v", pageErr)
+						break
+					}
+					messages = append(messages, page...)
+					if len(page) < channelOutboxReadLimit {
+						break
+					}
+					cursor = page[len(page)-1].ID
+				}
+			}
+		}
 		now := time.Now()
+		var worldDeliveries []store.ChannelMessage
 		for _, message := range messages {
 			if message.ID > lastID {
 				lastID = message.ID
@@ -275,7 +302,15 @@ func (o *ChannelOutbox) runReader(ctx context.Context, w *World) {
 				o.deliverReply(message.Payload)
 				continue
 			}
-			w.commands <- command{queuedAt: now, channelMessage: &message}
+			worldDeliveries = append(worldDeliveries, message)
+		}
+		for i := range worldDeliveries {
+			msg := worldDeliveries[i]
+			select {
+			case w.commands <- command{queuedAt: now, channelMessage: &msg}:
+			case <-ctx.Done():
+				return
+			}
 		}
 		for id, at := range seen {
 			if now.Sub(at) > channelOutboxSeenTTL {
@@ -343,8 +378,12 @@ func (w *World) onChannelMessage(message *store.ChannelMessage) {
 			defer cancel()
 			w.pushSanctionState(ctx, backend, account, notify)
 		}()
-	case outboxStaffOverview, outboxStaffPresence, outboxStaffKick, outboxStaffTeleport:
+	case outboxStaffOverview, outboxStaffPresence, outboxStaffKick, outboxStaffTeleport, outboxStaffMessage:
 		w.onRemoteStaffRequest(message.Kind, payload)
+	case outboxNPCCatalog, outboxNPCValidate, outboxNPCWake:
+		w.onRemoteNPCDefinition(message.Kind, payload)
+	case outboxChannelReadiness:
+		w.onChannelReadiness(message, payload)
 	default:
 		metricChannelOutbox.Add("unknown_kind", 1)
 	}

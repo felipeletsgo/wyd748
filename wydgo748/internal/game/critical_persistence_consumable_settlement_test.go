@@ -51,6 +51,9 @@ func configureCriticalConsumableSettlement(w *World, p *Player, operation string
 			p.Char.Score.Merchant = 0x1C5 // Nippleheim; guild owns Armia in this fixture.
 		}
 		rule.X, rule.Y = cityWarZones[1].exitX, cityWarZones[1].exitY
+		if operation == "warp_saved" {
+			rule.X, rule.Y = 2300, 2301
+		}
 		rule.RequiredEvolution = "mortal"
 		p.Char.SavedX, p.Char.SavedY = rule.X, rule.Y
 		if operation == "hunting_teleport" {
@@ -66,6 +69,8 @@ func configureCriticalConsumableSettlement(w *World, p *Player, operation string
 	case "gold":
 		rule.Gold = 100
 	case "save_position":
+		p.X, p.Y, p.Char.X, p.Char.Y = 2300, 2301, 2300, 2301
+		w.updatePlayerSpatial(p)
 		p.Char.SavedX, p.Char.SavedY = 1, 2
 	case "buff":
 		rule.AffectType, rule.DurationUnits = 39, 900

@@ -4,7 +4,7 @@ title: Posição inicial e toggle do menu inferior direito 7.48
 subsystem: ui-layout
 status: TRACED
 native_sha256: 8AA2F918844BCE3AFE21F1204F69757A443E32EB2F2F616936B1D9BFE215F593
-updated: 2026-09-02
+updated: 2026-11-20
 ---
 
 # Posição inicial e toggle do menu inferior direito 7.48
@@ -142,3 +142,24 @@ por logout/relogin em `800x600`, `1024x768` e `1280x960`.
   warnings preexistentes. Output e `tmproject/client748/project.exe` têm SHA-256
   `AD624D96A9F6DE7024D383594E9778586B20A113A9683150D9EDB1584CECCFEC`.
 - Não é `CLIENT-TESTED`: ainda falta aprovação visual do candidato deste lote.
+
+## BUG-034 — Character icon
+
+- `FieldScene2.bin` gives parent `292` a 30×30 selector `12840` at `(4, 3)`
+  and a 28×28 Character button `293` at `(5, 4)`. Atlas slot `134` supplies
+  selector set `428` and Character set `398`.
+- The selector crop in `MainBox2.wyt` is opaque. Its `(40, 40, 40)` center
+  matches the reported blank tile. The current resources match the archived
+  public full-client package. Set `398` has all five button states.
+- `FUN_00435b13` binds selector `0x3228` at field offset `0x27b14`.
+  `FUN_004776c3` hides it each tick and shows it for one of seven hovered
+  buttons. The matching executable stores `3.0` and `30.0` at `0x005a40f0`
+  and `0x005a40fc` for the selector Y origin and step.
+- The adapted client drew selector `12840` after button `293`. The fix
+  draws `5743` (menu background), then the selector, then the seven icons.
+  The client updates selector visibility and position before control submission.
+  Native renderer ordering remains unverified.
+- The local Win32 Release build with `-NoDeploy` passed ArchitectureTests,
+  SocketReceiveTests, and CrashCaptureTests. A composition check used all
+  seven shipped atlas crops and preserved their pixels in every hover state.
+  In-game acceptance is pending.

@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"flag"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -81,9 +82,71 @@ func TestRunetrackMainRequiresSourceAndOutput(t *testing.T) {
 	}
 }
 
+func TestRunetrackMainSelectsDefaultAndColosseumExtractors(t *testing.T) {
+	t.Run("default Rune Track", func(t *testing.T) {
+		source, output := t.TempDir(), t.TempDir()
+		writeRunetrackZeroPopulationFixture(t, source)
+		invokeRunetrackMain(t, source, output)
+		if _, err := os.Stat(filepath.Join(output, "RuneTrack0.txt")); err != nil {
+			t.Fatalf("default extractor did not stage Rune Track files: %v", err)
+		}
+	})
+
+	t.Run("Hell Gate", func(t *testing.T) {
+		source, output := t.TempDir(), t.TempDir()
+		writeHellGateFixture(t, source)
+		invokeRunetrackMain(t, source, output, "-hell-gate")
+		if _, err := os.Stat(filepath.Join(output, "HG_CorrSkel.json")); err != nil {
+			t.Fatalf("Hell Gate extractor did not stage its definitions: %v", err)
+		}
+	})
+
+	t.Run("Colosseum", func(t *testing.T) {
+		source, output := t.TempDir(), t.TempDir()
+		writeColosseumSource(t, source, []string{"ForceCyclops"})
+		invokeRunetrackMain(t, source, output, "-colosseum")
+		if _, err := os.Stat(filepath.Join(output, "ColiseuN.txt")); err != nil {
+			t.Fatalf("Colosseum extractor did not stage its generator: %v", err)
+		}
+	})
+}
+
+func invokeRunetrackMain(t *testing.T, source, output string, selector ...string) {
+	t.Helper()
+	previousArgs, previousFlags := os.Args, flag.CommandLine
+	defer func() {
+		os.Args, flag.CommandLine = previousArgs, previousFlags
+	}()
+	os.Args = []string{"runetrack759", "-source", source, "-output", output}
+	os.Args = append(os.Args, selector...)
+	flag.CommandLine = flag.NewFlagSet("runetrack759", flag.ExitOnError)
+	main()
+}
+
+func TestRunetrackMainReportsSelectedExtractorFailure(t *testing.T) {
+	source, output := t.TempDir(), t.TempDir()
+	cmd := exec.Command(os.Args[0], "-test.run=^TestRunHellGateMainHelperProcess$")
+	cmd.Env = append(os.Environ(), "WYD_RUNETRACK_MAIN_HELPER=hell-gate-failure",
+		"WYD_RUNETRACK_MAIN_SOURCE="+source, "WYD_RUNETRACK_MAIN_OUTPUT="+output)
+	combined, err := cmd.CombinedOutput()
+	exitErr, ok := err.(*exec.ExitError)
+	if !ok || exitErr.ExitCode() != 1 || !strings.Contains(string(combined), "Skeleton_") {
+		t.Fatalf("failed extractor exit=%v output=%s", err, combined)
+	}
+}
+
 func TestRunHellGateMainHelperProcess(t *testing.T) {
 	switch os.Getenv("WYD_RUNETRACK_MAIN_HELPER") {
 	case "hell-gate":
+		os.Args = []string{"runetrack759", "-source", os.Getenv("WYD_RUNETRACK_MAIN_SOURCE"),
+			"-output", os.Getenv("WYD_RUNETRACK_MAIN_OUTPUT"), "-hell-gate"}
+	case "colosseum":
+		os.Args = []string{"runetrack759", "-source", os.Getenv("WYD_RUNETRACK_MAIN_SOURCE"),
+			"-output", os.Getenv("WYD_RUNETRACK_MAIN_OUTPUT"), "-colosseum"}
+	case "run":
+		os.Args = []string{"runetrack759", "-source", os.Getenv("WYD_RUNETRACK_MAIN_SOURCE"),
+			"-output", os.Getenv("WYD_RUNETRACK_MAIN_OUTPUT")}
+	case "hell-gate-failure":
 		os.Args = []string{"runetrack759", "-source", os.Getenv("WYD_RUNETRACK_MAIN_SOURCE"),
 			"-output", os.Getenv("WYD_RUNETRACK_MAIN_OUTPUT"), "-hell-gate"}
 	case "missing":
@@ -93,6 +156,17 @@ func TestRunHellGateMainHelperProcess(t *testing.T) {
 	}
 	flag.CommandLine = flag.NewFlagSet("runetrack759", flag.ExitOnError)
 	main()
+}
+
+func writeRunetrackZeroPopulationFixture(t *testing.T, source string) {
+	t.Helper()
+	var input strings.Builder
+	for label := 5662; label <= 5988; label++ {
+		fmt.Fprintf(&input, "#[%d]\nLeader: 0\nFollower: 0\nUnknown: ignored\n", label)
+	}
+	if err := os.WriteFile(filepath.Join(source, "NPCGener.txt"), []byte(input.String()), 0600); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestRunHellGateRejectsMissingOrObsoleteSource(t *testing.T) {
@@ -109,4 +183,39 @@ func TestRunHellGateRejectsMissingOrObsoleteSource(t *testing.T) {
 	if err := runHellGate(source, output); err == nil {
 		t.Fatal("obsolete source layout was accepted")
 	}
+}
+
+func TestRunHellGateReportsOutputFailures(t *testing.T) {
+	t.Run("output path is a file", func(t *testing.T) {
+		source, output := t.TempDir(), filepath.Join(t.TempDir(), "output")
+		writeHellGateFixture(t, source)
+		if err := os.WriteFile(output, []byte("occupied"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := runHellGate(source, output); err == nil {
+			t.Fatal("accepted an output path occupied by a file")
+		}
+	})
+
+	t.Run("definition write failure", func(t *testing.T) {
+		source, output := t.TempDir(), t.TempDir()
+		writeHellGateFixture(t, source)
+		if err := os.Mkdir(filepath.Join(output, "HG_CorrSkel.json"), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := runHellGate(source, output); err == nil {
+			t.Fatal("accepted a definition output path occupied by a directory")
+		}
+	})
+
+	t.Run("manifest write failure", func(t *testing.T) {
+		source, output := t.TempDir(), t.TempDir()
+		writeHellGateFixture(t, source)
+		if err := os.Mkdir(filepath.Join(output, "sources.json"), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := runHellGate(source, output); err == nil {
+			t.Fatal("accepted a manifest output path occupied by a directory")
+		}
+	})
 }

@@ -23,6 +23,7 @@ type quizState struct {
 type quizReceipt struct {
 	command control.QuizCommand
 	result  control.QuizResult
+	at      time.Time
 }
 type quizRequest struct {
 	ctx       context.Context
@@ -136,8 +137,16 @@ func (w *World) handleQuiz(req *quizRequest) {
 	}
 	canStop := c.Action == "stop" && result.Status.Active && c.ExpectedEventID == result.Status.EventID
 	if len(w.quizReceipts) >= 1024 && !canStop {
-		finish("operation_capacity")
-		return
+		now := w.now()
+		for k, entry := range w.quizReceipts {
+			if !entry.at.IsZero() && now.Sub(entry.at) > staffReceiptTTL {
+				delete(w.quizReceipts, k)
+			}
+		}
+		if len(w.quizReceipts) >= 1024 {
+			finish("operation_capacity")
+			return
+		}
 	}
 	code := "ok"
 	switch {
@@ -174,7 +183,7 @@ func (w *World) handleQuiz(req *quizRequest) {
 	if w.quizReceipts == nil {
 		w.quizReceipts = make(map[string]quizReceipt)
 	}
-	w.quizReceipts[key] = quizReceipt{command: c, result: result}
+	w.quizReceipts[key] = quizReceipt{command: c, result: result, at: w.now()}
 	log.Printf("[web-admin] quiz actor=%q operation=%q action=%q reason=%q result=%q item=%d quantity=%d seconds=%d", req.actor, c.OperationID, c.Action, c.Reason, code, c.ItemID, c.RewardQuantity, c.DurationSeconds)
 	req.reply <- result
 }

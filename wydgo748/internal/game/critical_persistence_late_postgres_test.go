@@ -1,14 +1,10 @@
 package game
 
 import (
-	"context"
 	"errors"
-	"os"
-	"strings"
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"wydgo/internal/model"
 	gameNet "wydgo/internal/net"
 	"wydgo/internal/store"
@@ -37,33 +33,19 @@ func (s *criticalLatePostgresStore) SaveCriticalAccounts(accounts ...*model.Acco
 }
 
 func TestCriticalAccountPostgresLateCommitRetainsContainment(t *testing.T) {
-	url := os.Getenv("WYD_TEST_POSTGRES_URL")
-	if url == "" {
-		t.Skip("WYD_TEST_POSTGRES_URL is not configured for an isolated database")
-	}
-	st, err := store.NewPostgresStore(context.Background(), store.PostgresConfig{URL: url, MaxConns: 2})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(st.Close)
-	conn, err := pgx.Connect(context.Background(), url)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = conn.Close(context.Background()) })
+	st := newIsolatedAccountStore(t)
 	w, p, _ := handlerTestWorld(t)
-	name := "latepg" + time.Now().UTC().Format("150405.000000000")
+	const name = "latepg"
 	p.Account.Name, p.Char.UID = name, ""
-	t.Cleanup(func() {
-		if _, err := conn.Exec(context.Background(), `DELETE FROM accounts WHERE name_key=$1`, strings.ToLower(name)); err != nil {
-			t.Errorf("fixture cleanup: %v", err)
+	healthy := addShutdownPlayer(w, p.ID+1, newShutdownAccount("healthy"))
+	healthy.Account.PasswordHash = "test-only"
+	for _, player := range []*Player{p, healthy} {
+		if err := st.CreateAccount(player.Account); err != nil {
+			t.Fatal(err)
 		}
-	})
-	if err := st.CreateAccount(p.Account); err != nil {
-		t.Fatal(err)
+		w.indexPlayerCharacter(player)
 	}
-	w.indexPlayerCharacter(p)
-	claimCriticalTestPlayers(t, w, p)
+	claimCriticalTestPlayers(t, w, p, healthy)
 	w.store = st
 	clock := newFakeClock(time.Date(2026, 10, 7, 12, 0, 0, 0, time.UTC))
 	w.clock = clock
@@ -123,4 +105,23 @@ func TestCriticalAccountPostgresLateCommitRetainsContainment(t *testing.T) {
 	clock.Advance(30 * 24 * time.Hour)
 	w.tick()
 	assertContained()
+
+	healthy.Char.Gold = 456
+	done := make(chan error, 1)
+	w.runShutdown(done)
+	if err := <-done; !errors.Is(err, errCriticalPersistenceIndeterminate) {
+		t.Fatalf("shutdown lost the unresolved outcome: %v", err)
+	}
+	for account, want := range map[string]uint32{name: gold + 123, healthy.Account.Name: 456} {
+		reloaded, err := st.LoadAccount(account)
+		if err != nil || reloaded == nil || len(reloaded.Chars) != 1 {
+			t.Fatalf("load account %q after shutdown: %v", account, err)
+		}
+		if got := reloaded.Chars[0].Gold; got != want {
+			t.Fatalf("account %q after shutdown: gold=%d, want %d", account, got, want)
+		}
+	}
+	if !w.criticalAccountReserved(name) || len(backend.entered) != 0 {
+		t.Fatal("shutdown released or retried the uncertain write")
+	}
 }

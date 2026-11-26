@@ -180,7 +180,8 @@
     <ClInclude Include="internal\wire\KefraPortalPacket.h" />
     <ClInclude Include="internal\wire\DropListPacket.h" />
     <ClInclude Include="internal\application\DropSearchText.h" />
-    <ClInclude Include="internal\application\DropSearchLayout.h" />
+    <ClInclude Include="internal\wire\PartyManagerPacket.h" />
+    <ClInclude Include="internal\app\scenes\FieldHelpControls.h" />
     <ClInclude Include="internal\render\world\objects\KefraPortalVisual.h" />
     <ClInclude Include="internal\wire\ServerWarLetterContract.h" />
     <ClInclude Include="internal\wire\CombineCompleteContract.h" />
@@ -536,6 +537,7 @@
     <ClCompile Include="internal\app\scenes\TMFieldSceneAutomation.cpp" />
     <ClCompile Include="internal\app\scenes\TMFieldSceneEvents.cpp" />
     <ClCompile Include="internal\app\scenes\TMFieldSceneDropList.cpp" />
+    <ClCompile Include="internal\app\scenes\TMFieldScenePartyManager.cpp" />
     <ClCompile Include="internal\app\scenes\TMFieldSceneSocial.cpp" />
     <ClCompile Include="internal\app\scenes\TMFieldSceneWorld.cpp" />
     <ClCompile Include="internal\app\scenes\TMFieldSceneMovement.cpp" />

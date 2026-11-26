@@ -11,3 +11,4 @@ tmproject/TMProject748/Dependencies/Directx/** linguist-vendored=true
 # VPS scripts, units, Caddy and server configuration must keep Unix line
 # endings when checked out on Windows.
 tools/deployment/vps/** text eol=lf
+tmproject/Run-ClientWine.sh text eol=lf

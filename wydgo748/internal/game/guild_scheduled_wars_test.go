@@ -663,6 +663,35 @@ func TestScheduledWarPrivateSpaceIsolation(t *testing.T) {
 	}
 }
 
+func TestScheduledTowerPvPRequiresActiveOpposingGuildsInsideArena(t *testing.T) {
+	w, _, a, b, clock := scheduledWarWorld(t, "2026-09-14 21:10")
+	now := clock.Now()
+	w.guilds.Wars.Tower = model.TowerWarState{
+		Day: now.Format("2006-01-02"), Started: true, StartsAt: now.Add(-time.Minute),
+		EndsAt: now.Add(20 * time.Minute), Kingdom: 7, InitialKingdom: 7, DefenderCaptures: 1,
+	}
+	a.X, a.Y = towerWarArena.x1, towerWarArena.y1
+	b.X, b.Y = towerWarArena.x1+1, towerWarArena.y1
+
+	if allowed, handled := w.guildWarPvP(a, b); !allowed || !handled {
+		t.Fatal("active tower war rejected opposing guild fighters")
+	}
+	b.X = towerWarArena.x2 + 1
+	if allowed, handled := w.guildWarPvP(a, b); allowed || !handled {
+		t.Fatal("tower war authorized a fighter outside the arena")
+	}
+	b.X = towerWarArena.x1 + 1
+	w.guilds.FindByID(2).Kingdom = 7
+	if allowed, handled := w.guildWarPvP(a, b); allowed || !handled {
+		t.Fatal("tower war authorized fighters of the same kingdom")
+	}
+	w.guilds.FindByID(2).Kingdom = 8
+	b.Char.Name = "Unaffiliated"
+	if allowed, handled := w.guildWarPvP(a, b); allowed || !handled {
+		t.Fatal("tower war authorized a player without a guild")
+	}
+}
+
 func TestCastleOwnerPrunedOnGuildDissolution(t *testing.T) {
 	w, _, _, _, _ := scheduledWarWorld(t, "2026-09-13 20:21")
 	w.guilds.Wars.Castle.Owner = 1

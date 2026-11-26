@@ -15,10 +15,12 @@ type testPvPDoor struct {
 	actor         string
 	locked        bool
 	beforeExecute func()
+	statusErr     error
+	commandErr    error
 }
 
 func (f *testPvPDoor) PvPDoorStatus(context.Context) (control.PvPDoorStatus, error) {
-	return control.PvPDoorStatus{Version: 1, AsOf: time.Now(), Available: true, Locked: f.locked, X: 2123, Y: 2143}, nil
+	return control.PvPDoorStatus{Version: 1, AsOf: time.Now(), Available: true, Locked: f.locked, X: 2123, Y: 2143}, f.statusErr
 }
 func (f *testPvPDoor) PvPDoorCommand(_ context.Context, actor string, c control.PvPDoorCommand, authorize func() bool) (control.PvPDoorResult, error) {
 	f.called++
@@ -32,7 +34,7 @@ func (f *testPvPDoor) PvPDoorCommand(_ context.Context, actor string, c control.
 	} else {
 		f.locked = c.Action == "lock"
 	}
-	return control.PvPDoorResult{OperationID: c.OperationID, Code: code}, nil
+	return control.PvPDoorResult{OperationID: c.OperationID, Code: code}, f.commandErr
 }
 
 func TestPvPDoorHTTPAuthCSRFAndRevocation(t *testing.T) {

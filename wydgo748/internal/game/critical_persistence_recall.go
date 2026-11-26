@@ -32,7 +32,7 @@ func (w *World) queueCriticalRecall(p *Player, reason string) bool {
 		w.updatePartyMember(p)
 		log.Printf("[#%d] recall (%s) -> (%d,%d), bound city %s[%d], revived=%v",
 			p.ID, reason, p.X, p.Y, cityWarZones[city].name, city, dead)
-	}, nil, dead, nil, true)
+	}, nil, dead, nil, true, nil)
 	if err != nil {
 		log.Printf("[#%d] recall (%s) admission rejected: %v", p.ID, reason, err)
 	}

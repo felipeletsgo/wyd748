@@ -23,12 +23,19 @@ func (w *World) canInitiatePvP(attacker, target *Player) bool {
 		!w.terrain.PvPZone(attacker.X, attacker.Y) || !w.terrain.PvPZone(target.X, target.Y) {
 		return false
 	}
+	if allowed, handled := w.challengePvP(attacker, target); handled {
+		return allowed
+	}
 	if allowed, handled := w.guildWarPvP(attacker, target); handled {
 		return allowed
 	}
 	// Future Kingdom, Castle or Guild War exceptions must be authorized here
 	// explicitly without weakening PK Mode for ordinary combat.
 	return attacker != nil && target != nil && attacker.PKMode
+}
+
+func couragePvEMobTarget(m *Mob) bool {
+	return m != nil && m.SummonerID == 0 && !m.GuildWarTower && m.noatumActor == 0 && m.Def != nil && m.Def.IsMonster()
 }
 
 // applyCouragePvEDamage adds Courage's fixed bonus only to a valid monster hit.

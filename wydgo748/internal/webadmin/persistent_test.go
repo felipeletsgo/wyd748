@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -13,19 +14,27 @@ import (
 )
 
 type persistentAccounts struct {
-	player    store.PersistentPlayerSnapshot
-	directory store.AccountDirectoryPageSnapshot
-	err       error
+	player     store.PersistentPlayerSnapshot
+	directory  store.AccountDirectoryPageSnapshot
+	err        error
+	readPlayer func(context.Context, string, string) (store.PersistentPlayerSnapshot, error)
+	readPage   func(context.Context, string, string, int) (store.AccountDirectoryPageSnapshot, error)
 }
 
-func (s persistentAccounts) ReadAccountDirectory(context.Context, string, string, int) (store.AccountDirectoryPageSnapshot, error) {
+func (s persistentAccounts) ReadAccountDirectory(ctx context.Context, search, cursor string, limit int) (store.AccountDirectoryPageSnapshot, error) {
+	if s.readPage != nil {
+		return s.readPage(ctx, search, cursor, limit)
+	}
 	if s.err != nil {
 		return store.AccountDirectoryPageSnapshot{}, s.err
 	}
 	return s.directory, nil
 }
 
-func (s persistentAccounts) ReadPersistentPlayer(context.Context, string, string) (store.PersistentPlayerSnapshot, error) {
+func (s persistentAccounts) ReadPersistentPlayer(ctx context.Context, accountName, uid string) (store.PersistentPlayerSnapshot, error) {
+	if s.readPlayer != nil {
+		return s.readPlayer(ctx, accountName, uid)
+	}
 	if s.err != nil {
 		return store.PersistentPlayerSnapshot{}, s.err
 	}
@@ -88,6 +97,70 @@ func TestAccountPersistentReaderRejectsInvalidAndMissingTargets(t *testing.T) {
 	}
 }
 
+func TestAccountPersistentReaderRejectsLongAccountKey(t *testing.T) {
+	uid, err := model.NewCharacterUID()
+	if err != nil {
+		t.Fatal(err)
+	}
+	reader := NewAccountPersistentReader(persistentAccounts{})
+	if _, err := reader.Player(context.Background(), strings.Repeat("a", 13), uid); !errors.Is(err, ErrInvalidPersistentTarget) {
+		t.Fatalf("long account key accepted: %v", err)
+	}
+}
+
+func TestAccountPersistentReaderStopsCanceledReadsAndRejectsCorruptRows(t *testing.T) {
+	uid, err := model.NewCharacterUID()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var nilReader *accountPersistentReader
+	if _, err := nilReader.Player(context.Background(), "fixture", uid); !errors.Is(err, ErrInvalidPersistentTarget) {
+		t.Fatalf("nil player reader: %v", err)
+	}
+	if _, err := NewAccountPersistentReader(nil).Player(context.Background(), "fixture", uid); !errors.Is(err, ErrInvalidPersistentTarget) {
+		t.Fatalf("missing persistent store: %v", err)
+	}
+	reader := NewAccountPersistentReader(persistentAccounts{})
+	if _, err := reader.Player(nil, "fixture", uid); !errors.Is(err, ErrInvalidPersistentTarget) {
+		t.Fatalf("nil request context: %v", err)
+	}
+
+	called := false
+	canceled, cancel := context.WithCancel(context.Background())
+	cancel()
+	reader = NewAccountPersistentReader(persistentAccounts{readPlayer: func(context.Context, string, string) (store.PersistentPlayerSnapshot, error) {
+		called = true
+		return store.PersistentPlayerSnapshot{}, nil
+	}})
+	if _, err := reader.Player(canceled, "fixture", uid); !errors.Is(err, context.Canceled) || called {
+		t.Fatalf("pre-canceled player read: err=%v storeCalled=%t", err, called)
+	}
+
+	canceled, cancel = context.WithCancel(context.Background())
+	reader = NewAccountPersistentReader(persistentAccounts{readPlayer: func(context.Context, string, string) (store.PersistentPlayerSnapshot, error) {
+		cancel()
+		return store.PersistentPlayerSnapshot{UID: uid, Name: "Sentinela"}, nil
+	}})
+	if _, err := reader.Player(canceled, "fixture", uid); !errors.Is(err, context.Canceled) {
+		t.Fatalf("player read completed after cancellation: %v", err)
+	}
+
+	backendErr := errors.New("persistent database unavailable")
+	reader = NewAccountPersistentReader(persistentAccounts{err: backendErr})
+	if _, err := reader.Player(context.Background(), "fixture", uid); !errors.Is(err, backendErr) {
+		t.Fatalf("player store failure: %v", err)
+	}
+	for _, row := range []store.PersistentPlayerSnapshot{
+		{UID: "00000000000040008000000000000000", Name: "Sentinela"},
+		{UID: uid},
+	} {
+		reader = NewAccountPersistentReader(persistentAccounts{player: row})
+		if _, err := reader.Player(context.Background(), "fixture", uid); !errors.Is(err, ErrPersistentPlayerNotFound) {
+			t.Fatalf("invalid persistent row %+v: %v", row, err)
+		}
+	}
+}
+
 func TestAccountPersistentReaderProjectsDirectory(t *testing.T) {
 	now := time.Date(2026, 9, 20, 12, 0, 0, 0, time.UTC)
 	reader := NewAccountPersistentReader(persistentAccounts{directory: store.AccountDirectoryPageSnapshot{
@@ -114,5 +187,57 @@ func TestAccountPersistentReaderProjectsDirectory(t *testing.T) {
 	}
 	if _, err := reader.Accounts(context.Background(), "", "", 51); !errors.Is(err, ErrInvalidAccountDirectory) {
 		t.Fatalf("invalid directory limit: %v", err)
+	}
+}
+
+func TestAccountPersistentReaderDirectoryRejectsCanceledAndInvalidRequests(t *testing.T) {
+	var nilReader *accountPersistentReader
+	if _, err := nilReader.Accounts(context.Background(), "", "", 20); !errors.Is(err, ErrInvalidAccountDirectory) {
+		t.Fatalf("nil directory reader: %v", err)
+	}
+	reader := NewAccountPersistentReader(persistentAccounts{})
+	if _, err := reader.Accounts(context.Background(), strings.Repeat("a", 13), "", 20); !errors.Is(err, ErrInvalidAccountDirectory) {
+		t.Fatalf("long account directory key accepted: %v", err)
+	}
+	if _, err := reader.Accounts(nil, "", "", 20); !errors.Is(err, ErrInvalidAccountDirectory) {
+		t.Fatalf("nil directory context: %v", err)
+	}
+	for _, tc := range []struct {
+		search, cursor string
+		limit          int
+	}{
+		{search: "player-name", limit: 20},
+		{cursor: "inválido", limit: 20},
+		{limit: 0},
+		{limit: 51},
+	} {
+		if _, err := reader.Accounts(context.Background(), tc.search, tc.cursor, tc.limit); !errors.Is(err, ErrInvalidAccountDirectory) {
+			t.Errorf("invalid directory query %+v: %v", tc, err)
+		}
+	}
+
+	called := false
+	canceled, cancel := context.WithCancel(context.Background())
+	cancel()
+	reader = NewAccountPersistentReader(persistentAccounts{readPage: func(context.Context, string, string, int) (store.AccountDirectoryPageSnapshot, error) {
+		called = true
+		return store.AccountDirectoryPageSnapshot{}, nil
+	}})
+	if _, err := reader.Accounts(canceled, "", "", 20); !errors.Is(err, context.Canceled) || called {
+		t.Fatalf("pre-canceled directory read: err=%v storeCalled=%t", err, called)
+	}
+
+	canceled, cancel = context.WithCancel(context.Background())
+	reader = NewAccountPersistentReader(persistentAccounts{readPage: func(context.Context, string, string, int) (store.AccountDirectoryPageSnapshot, error) {
+		cancel()
+		return store.AccountDirectoryPageSnapshot{}, nil
+	}})
+	if _, err := reader.Accounts(canceled, "", "", 20); !errors.Is(err, context.Canceled) {
+		t.Fatalf("directory read completed after cancellation: %v", err)
+	}
+	backendErr := errors.New("directory database unavailable")
+	reader = NewAccountPersistentReader(persistentAccounts{err: backendErr})
+	if _, err := reader.Accounts(context.Background(), "", "", 20); !errors.Is(err, backendErr) {
+		t.Fatalf("directory store failure: %v", err)
 	}
 }

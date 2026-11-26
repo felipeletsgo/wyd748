@@ -391,6 +391,55 @@ func TestBossStaleGenerationCallbackIgnored(t *testing.T) {
 	}
 }
 
+func TestTickBossActionsRetriesIdleAndDropsInvalidSchedules(t *testing.T) {
+	t.Run("idle boss retries threshold rules", func(t *testing.T) {
+		w, _, boss, clock := newBossTestWorld(t, testBossProfile(t), 1000)
+		w.tickBossActions(clock.Now())
+		if boss.Pending != nil || boss.addsAlive() != 0 {
+			t.Fatalf("idle tick changed encounter state: pending=%+v adds=%d", boss.Pending, boss.addsAlive())
+		}
+	})
+
+	t.Run("future action remains pending", func(t *testing.T) {
+		w, _, boss, clock := newBossTestWorld(t, testBossProfile(t), 1000)
+		pending := &BossPendingAction{
+			Generation: boss.Generation, ActionID: bossActionOfKind(t, boss.Profile, ActionSummon),
+			ExecuteAt: clock.Now().Add(time.Minute),
+		}
+		boss.Pending = pending
+		w.tickBossActions(clock.Now())
+		if boss.Pending != pending || boss.addsAlive() != 0 {
+			t.Fatal("future action ran before its deadline")
+		}
+	})
+
+	for _, reason := range []string{"missing mob", "dead mob", "disabled phase action", "missing action"} {
+		t.Run(reason, func(t *testing.T) {
+			w, mob, boss, clock := newBossTestWorld(t, testBossProfile(t), 1000)
+			actionID := bossActionOfKind(t, boss.Profile, ActionSummon)
+			switch reason {
+			case "missing mob":
+				delete(w.mobsByID, mob.ID)
+			case "dead mob":
+				mob.Dead = true
+			case "disabled phase action":
+				phase := boss.Profile.Phases[boss.Phase]
+				phase.EnabledActions = map[BossActionID]struct{}{}
+				boss.Profile.Phases[boss.Phase] = phase
+			case "missing action":
+				actionID = BossActionID(65535)
+			}
+			boss.Pending = &BossPendingAction{
+				Generation: boss.Generation, ActionID: actionID, ExecuteAt: clock.Now(),
+			}
+			w.tickBossActions(clock.Now())
+			if boss.Pending != nil || boss.addsAlive() != 0 {
+				t.Fatalf("invalid action was retained or executed: pending=%+v adds=%d", boss.Pending, boss.addsAlive())
+			}
+		})
+	}
+}
+
 // TestCommonMobIgnoresBossSubsystem garante o requisito central: um mob comum
 // nao paga nada nem se comporta diferente por existir o subsistema.
 func TestCommonMobIgnoresBossSubsystem(t *testing.T) {

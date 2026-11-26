@@ -54,6 +54,21 @@ func TestOdinCrystalRecipeAndCapeUpgradeCommit(t *testing.T) {
 	})
 }
 
+func TestOdinDeterministicResultFailureRestoresIngredients(t *testing.T) {
+	recipe := []uint16{421, 422, 423, 424, 425, 426, 427}
+	w, p, _, items, positions := prepareOdinRecipe(t, recipe, nil)
+	beforeInventory, beforeEquipment, beforeGold := p.Char.Inv, p.Char.Equip, p.Char.Gold
+	req := combineRequest{Items: items, Pos: positions}
+
+	w.deterministicOdin(p, req, 4032)
+	if p.Char.Inv != beforeInventory || p.Char.Equip != beforeEquipment || p.Char.Gold != beforeGold {
+		t.Fatal("missing deterministic Odin output did not restore the full character inventory")
+	}
+	if got := w.store.(*craftStore).saves; got != 0 {
+		t.Fatalf("failed output placement persisted %d saves, want none", got)
+	}
+}
+
 func TestOdinCelestialLevel40RecipeRollsBackOnSaveFailure(t *testing.T) {
 	recipe := []uint16{4127, 4127, 5135, 5113, 5129, 5112, 5110}
 	w, p, session, items, positions := prepareOdinRecipe(t, recipe, nil)

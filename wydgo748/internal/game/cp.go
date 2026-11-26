@@ -138,6 +138,9 @@ func (w *World) applyPvPKills(killer *Player, victims ...*Player) {
 		if victim == nil || victim == killer || victim.Char == nil {
 			continue
 		}
+		if _, handled := w.challengePvP(killer, victim); handled {
+			continue
+		}
 		// Death has already set HP=0, so authorization cannot be re-evaluated
 		// with the living-target predicate here. War areas never charge CP/EXP.
 		if _, handled := w.guildWarPvP(killer, victim); handled {

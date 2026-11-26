@@ -12,6 +12,7 @@ import (
 type testTeleport struct {
 	called        int
 	actor         string
+	err           error
 	beforeExecute func()
 }
 
@@ -25,7 +26,7 @@ func (f *testTeleport) TeleportCommand(_ context.Context, actor string, c contro
 	if !authorize() {
 		code = "capability_required"
 	}
-	return control.TeleportResult{OperationID: c.OperationID, Code: code}, nil
+	return control.TeleportResult{OperationID: c.OperationID, Code: code}, f.err
 }
 func teleportHTTPBody() string {
 	b, _ := json.Marshal(control.TeleportCommand{Version: 1, OperationID: "operation-0000001", Epoch: strings.Repeat("a", 32), UID: "char-1", Account: "player", ExpectedSessionID: 77, Destination: "armia", Reason: "moderation test"})

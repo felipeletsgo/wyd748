@@ -54,10 +54,15 @@ func (w *World) criticalPlayerInputReserved(p *Player) bool {
 		if w.criticalAccountInputReserved(p.Account.Name) {
 			return true
 		}
-		for _, character := range p.Account.Chars {
-			if w.criticalCharacterInputReserved(character.UID) {
+		for i := range p.Account.Chars {
+			if w.criticalCharacterInputReserved(p.Account.Chars[i].UID) {
 				return true
 			}
+		}
+		// The actor already checked this UID in the account's character list.
+		if p.Char != nil && uint(p.CharSlot) < uint(len(p.Account.Chars)) &&
+			p.Account.Chars[p.CharSlot].UID == p.Char.UID {
+			return false
 		}
 	}
 	return p.Char != nil && w.criticalCharacterInputReserved(p.Char.UID)
@@ -93,7 +98,7 @@ func (w *World) criticalGuildIDReserved(id uint16) bool {
 // These public-world entities cannot move, expire, retarget or be replaced
 // while the shared registry transaction remains unacknowledged.
 func (w *World) criticalGuildMobReserved(m *Mob) bool {
-	return m != nil && (m.GuildWarTower || isKefraBoss(m)) && w.criticalGuildReserved()
+	return m != nil && (m.GuildWarTower || m.noatumActor != 0 || isKefraBoss(m)) && w.criticalGuildReserved()
 }
 
 // Check before any guild, invitation or account mutation. A save-time check is
@@ -162,17 +167,40 @@ func (w *World) criticalPlayerWriteReserved(p *Player) bool {
 // criticalKillParticipantsReserved must be checked before damage, not after a
 // lethal hit has already been published. Keep reward eligibility unchanged:
 // dropping a reserved party member would silently change EXP and party bonuses.
-func (w *World) criticalKillParticipantsReserved(killer *Player) bool {
-	// Guild fame/Kefra and event progression share retained aggregates. A
-	// lethal hit must not mutate membership/rewards behind an instance write.
-	if w.criticalGuildReserved() || w.criticalInstanceReserved() || w.criticalPlayerReserved(killer) {
+func (w *World) criticalKillParticipantsReserved(killer *Player, targets ...*Mob) bool {
+	if killer == nil {
+		return w.criticalGuildReserved() || w.criticalInstanceReserved()
+	}
+	// Whole-registry guild writes and whole-aggregate instance writes fence
+	// shared kills; keyed W8 writes fence only their owning runtime or guild mob.
+	if w.criticalGuildWholeReserved() || w.criticalInstanceWholeReserved() || w.criticalPlayerReserved(killer) {
 		return true
 	}
 	if w.criticalWrites == nil {
 		return false
 	}
+	if space := w.gameplaySpaceForPlayer(killer); space != "" {
+		if w.criticalInstanceRuntimeReserved(space) {
+			return true
+		}
+		if inst := w.itemInstances[space]; scheduledNightmare(inst) && inst.NightmareBossSpawned &&
+			!inst.NightmareBossKilled && w.criticalInstanceReserved() {
+			return true
+		}
+	}
+	for _, target := range targets {
+		if w.criticalGuildMobReserved(target) {
+			return true
+		}
+		if space := mobGameplaySpace(target); space != "" && w.criticalInstanceRuntimeReserved(space) {
+			return true
+		}
+	}
 	for _, share := range w.partyExpShares(killer, 1, 0) {
 		if w.criticalPlayerReserved(share.player) {
+			return true
+		}
+		if space := w.gameplaySpaceForPlayer(share.player); space != "" && w.criticalInstanceRuntimeReserved(space) {
 			return true
 		}
 	}

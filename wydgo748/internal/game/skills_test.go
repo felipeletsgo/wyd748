@@ -60,6 +60,43 @@ func TestSkillFinalDamageDoesNotClampWideAttackToWord(t *testing.T) {
 	}
 }
 
+func TestSkillFinalDamageWithRNGBoundaries(t *testing.T) {
+	tests := []struct {
+		name            string
+		damage, defense int
+		mastery, random int
+		want            int
+	}{
+		{name: "extreme negative clamps to one", damage: -100, want: 1},
+		{name: "small negative uses legacy offset", damage: -20, want: 3},
+		{name: "negative remainder clamps to one", damage: -49, want: 1},
+		{name: "low positive receives bonus", damage: 40, want: 50},
+		{name: "high positive keeps scaled value", damage: 100, want: 90},
+		{name: "defense halves before scale", damage: 100, defense: 101, want: 61},
+		{name: "mastery caps at fifteen", damage: 100, mastery: 99, random: 5, want: 110},
+		{name: "score saturates", damage: int(maxScoreValue) * 2, want: int(maxScoreValue)},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			intnCalls := 0
+			got := skillFinalDamageWithRNG(tc.damage, tc.defense, tc.mastery, func(n int) int {
+				intnCalls++
+				wantRange := 21 - tc.mastery
+				if wantRange < 6 {
+					wantRange = 6
+				}
+				if n != wantRange {
+					t.Fatalf("random range=%d, want %d", n, wantRange)
+				}
+				return tc.random
+			})
+			if got != tc.want || intnCalls != 1 {
+				t.Fatalf("damage=%d calls=%d, want %d and one random draw", got, intnCalls, tc.want)
+			}
+		})
+	}
+}
+
 // Owner rule: Enchant Frost (74) cannot be cast with a claw; Hide in Shadow
 // (75) and Another Soul (79) carry no weapon restriction.
 func TestEnchantFrostRejectsClaw(t *testing.T) {

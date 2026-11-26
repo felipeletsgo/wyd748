@@ -36,6 +36,7 @@ public:
 
 	ObjectManager();
 	virtual ~ObjectManager();
+	int SelectedCharFaceIndex() const;
 
 	virtual void Finalize();
 	virtual void OnPacketEvent(unsigned int dwCode, char* buf);

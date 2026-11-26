@@ -71,11 +71,10 @@ complete receiver identities of these indirect calls are not claimed.
 ## State and lifecycle
 
 In selection, every `0x182` is consumed; only `DestType=2` writes Cargo.
-In the world, the current flow updates storage, controls, and human appearance.
-Accepted Cargo state is copied before visual lookup. If the grid is unavailable,
-the corrected source skips visual replacement but reaches the common
-appearance/HUD/hover finalization, like the existing optional Equip/Carry grids.
-It neither creates a replacement without an owning grid nor undoes server state.
+In the world, Equip updates project the character appearance. Carry and Cargo
+updates keep the current model. Accepted Cargo state is copied before visual
+lookup. If the grid is unavailable, skip item projection and complete the
+HUD and hover updates. Create item visuals only when the owning grid exists.
 
 When a grid exists, removal transfers the old item's ownership to the caller.
 Matching cursor/hover/sale aliases are cleared before deletion. A newly created
@@ -128,8 +127,9 @@ insertion-failure cleanup, and final return value are unchanged.
 | Cargo in selection | Early copy and consumption | Capacity 128 | Storage snapshot | Preserve order |
 | World destinations | Indices used before visual guards | Validate actual capacities | Authoritative state | MODERNIZACAO_COMPATIVEL |
 | Selection cache | Character index separate from slot | Guard sentinel without blocking world | N/A | MODERNIZACAO_COMPATIVEL |
-| Missing Cargo grid | Slot copy and common completion are separate; null safety unproven | Skip projection, not common completion | No change | MODERNIZACAO_COMPATIVEL, not native null-grid parity |
+| Missing Cargo grid | Slot copy and common completion are separate; null safety unproven | Keep storage, HUD and hover updates | No change | MODERNIZACAO_COMPATIVEL |
 | Visual ownership | Still incomplete | Explicit local release/alias policy | No change | Preserve safe source policy; no full parity claim |
+| Model rebuild | Common finalization for all destinations | Rebuild only for Equip | Carry potion confirmation and vitals stay separate | MODERNIZACAO_COMPATIVEL |
 
 ## Decisions
 
@@ -150,6 +150,20 @@ from 128 to the usable limit 120 or remove `Equip[16..17]` merely because native
   regressions and a build do not establish runtime behavior.
 
 ## Validation
+
+### Potion stack and model refresh (2026-11-21)
+
+The gameplay report identified repeated appearance refresh during potion use.
+The restore path sends authoritative HP/MP and a separate Carry slot update.
+The old `0x182` handler used `InitObject` even for Carry, which replaced the
+character mesh and weapon effects. Gate that sequence on Equip. Keep slot
+copies, grid ownership, HUD refresh, and hover invalidation for all destinations.
+
+AUTOMATED TESTED: 67 isolated A/B cases ran the before and after handler with
+instrumented scene and grid calls. Carry stack updates, depletion, and unchanged
+confirmations preserve items and HUD without rebuilding the model. Equip and
+mount HP cases preserve the prior call sequence. CLIENT-TESTED remains pending
+for repeated potion use during combat and equipment changes.
 
 Historical Ghidra exports completed without `SCRIPT ERROR`, with the correct
 native program hash, `slot_outgoing 005A4604 -> 004B263E`, and caller

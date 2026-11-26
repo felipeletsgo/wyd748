@@ -1,8 +1,10 @@
 package game
 
 import (
+	"context"
 	"encoding/json"
 	"testing"
+	"time"
 
 	"wydgo/internal/model"
 	"wydgo/internal/store"
@@ -131,4 +133,96 @@ func TestOnChannelMessageHandlesStaffAndInvalidPayloads(t *testing.T) {
 	if staff.Session.QueuedPacketsForTest() != 0 {
 		t.Fatal("invalid, unknown or unsupported sanction message reached a player")
 	}
+}
+
+type mockOutboxReaderStore struct {
+	messages []store.ChannelMessage
+	wakeFn   func()
+}
+
+func (m *mockOutboxReaderStore) PublishChannelMessages([]store.ChannelMessage) error { return nil }
+func (m *mockOutboxReaderStore) ChannelMessageStart() (time.Time, error) {
+	return time.Unix(1_700_000_000, 0), nil
+}
+func (m *mockOutboxReaderStore) CleanupChannelMessages() error { return nil }
+func (m *mockOutboxReaderStore) ListenChannelMessages(ctx context.Context, wake func()) {
+	m.wakeFn = wake
+	wake()
+	<-ctx.Done()
+}
+func (m *mockOutboxReaderStore) ReadChannelMessages(_ string, _ byte, _ int64, _ time.Time, limit int) ([]store.ChannelMessage, error) {
+	if len(m.messages) <= limit {
+		return append([]store.ChannelMessage(nil), m.messages...), nil
+	}
+	return append([]store.ChannelMessage(nil), m.messages[:limit]...), nil
+}
+func (m *mockOutboxReaderStore) ReadChannelMessagesAfterID(_ string, _ byte, afterID int64, _ time.Time, limit int) ([]store.ChannelMessage, error) {
+	var out []store.ChannelMessage
+	for _, msg := range m.messages {
+		if msg.ID > afterID {
+			out = append(out, msg)
+			if len(out) == limit {
+				break
+			}
+		}
+	}
+	return out, nil
+}
+
+func TestChannelOutboxReaderDeliversRepliesBeforeBlockingCommandsAndPagesBeyondLimit(t *testing.T) {
+	mockStore := &mockOutboxReaderStore{}
+	for i := int64(1); i <= 505; i++ {
+		mockStore.messages = append(mockStore.messages, store.ChannelMessage{
+			ID:      i,
+			Source:  "remote",
+			Target:  1,
+			Kind:    outboxGlobalChat,
+			Payload: []byte(`{"sender":"A","message":"hi"}`),
+		})
+	}
+	replyPayload, err := json.Marshal(outboxPayload{Request: "req-506", Delivered: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mockStore.messages = append(mockStore.messages, store.ChannelMessage{
+		ID:      506,
+		Source:  "remote",
+		Target:  1,
+		Kind:    outboxReply,
+		Payload: replyPayload,
+	})
+
+	w := &World{commands: make(chan command, 1)}
+	// Fill w.commands completely to simulate World blocked inside outbox.request().
+	w.commands <- command{}
+
+	replyCh := make(chan outboxPayload, 1)
+	outbox := &ChannelOutbox{
+		store:   mockStore,
+		process: "local",
+		channel: 1,
+		queue:   make(chan store.ChannelMessage, 4),
+		pending: map[string]chan outboxPayload{"req-506": replyCh},
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		outbox.runReader(ctx, w)
+	}()
+
+	select {
+	case got := <-replyCh:
+		if !got.Delivered || got.Request != "req-506" {
+			t.Fatalf("unexpected reply payload: %+v", got)
+		}
+	case <-time.After(time.Second):
+		cancel()
+		<-done
+		t.Fatal("outboxReply #506 starved or deadlocked behind full w.commands and 500-row window")
+	}
+
+	cancel()
+	<-done
 }

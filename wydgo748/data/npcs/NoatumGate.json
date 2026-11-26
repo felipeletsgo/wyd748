@@ -1,0 +1,14 @@
+{
+  "name": "NoatumGate",
+  "displayName": "Gate",
+  "tipo": "monstro",
+  "equip": { "rosto": { "index": 220 } },
+  "score": {
+    "version": 2,
+    "level": 500,
+    "defense": 22000,
+    "maxHP": 32000,
+    "curHP": 32000
+  },
+  "expReward": 0
+}

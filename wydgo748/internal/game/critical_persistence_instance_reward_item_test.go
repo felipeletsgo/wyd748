@@ -41,6 +41,9 @@ func TestCriticalWaterRewardCommitsItemAndExitGraceTogether(t *testing.T) {
 
 	w.completeItemInstance(inst, now)
 	proposal := awaitCriticalWrite(t, backend.entered)
+	if err := w.queueCriticalInstanceReward(inst, now); !errors.Is(err, errCriticalPersistenceBusy) {
+		t.Fatalf("duplicate pending Water reward admission = %v, want busy", err)
+	}
 	if len(proposal.accounts) != 2 || len(proposal.instanceKeys) != 1 ||
 		proposal.instanceKeys[0].RuntimeID != inst.RuntimeID || !proposal.instances.Instances[0].RewardGranted ||
 		!proposal.instances.Instances[0].ExitAt.Equal(now.Add(10*time.Second)) ||
@@ -62,6 +65,31 @@ func TestCriticalWaterRewardCommitsItemAndExitGraceTogether(t *testing.T) {
 	}
 	if err := w.queueCriticalInstanceReward(inst, now); !errors.Is(err, errCriticalPersistenceIdentity) {
 		t.Fatalf("duplicate Water reward admission = %v, want identity rejection", err)
+	}
+}
+
+func TestCriticalWaterCompletionWithoutItemPersistsOnlyInstanceGrace(t *testing.T) {
+	w, leader, member, inst, backend, queue, release := criticalWaterItemRewardFixture(t)
+	inst.Config.RewardItem = 0
+	beforeLeader, beforeMember := accountStateSnapshot(leader.Account), accountStateSnapshot(member.Account)
+	now := w.now()
+
+	if err := w.queueCriticalInstanceReward(inst, now); err != nil {
+		t.Fatalf("queue no-item Water completion: %v", err)
+	}
+	proposal := awaitCriticalWrite(t, backend.entered)
+	if len(proposal.accounts) != 0 || len(proposal.instanceKeys) != 1 ||
+		!proposal.instances.Instances[0].RewardGranted || !proposal.instances.Instances[0].ExitAt.Equal(now.Add(10*time.Second)) ||
+		!reflect.DeepEqual(accountStateSnapshot(leader.Account), beforeLeader) ||
+		!reflect.DeepEqual(accountStateSnapshot(member.Account), beforeMember) || inst.RewardGranted {
+		t.Fatal("no-item completion changed account state or omitted its aggregate fence")
+	}
+	settleCriticalCelestialWrite(t, w, queue, release)
+	if !inst.RewardGranted || !inst.ExitAt.Equal(now.Add(10*time.Second)) ||
+		!reflect.DeepEqual(accountStateSnapshot(leader.Account), beforeLeader) ||
+		!reflect.DeepEqual(accountStateSnapshot(member.Account), beforeMember) ||
+		w.criticalInstanceRuntimeReserved(inst.RuntimeID) {
+		t.Fatal("no-item completion did not settle its instance grace atomically")
 	}
 }
 

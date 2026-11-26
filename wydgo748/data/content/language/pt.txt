@@ -112,6 +112,7 @@ _WG_Failed_Consume_Shout_No_Announcement_Was	Falha ao consumir o Grito. Nenhum a
 # consumables.go
 _WG_Position_Saved	Posição salva.
 _WG_No_Position_Saved	Nenhuma posição salva.
+_WG_Saved_Position_Restricted	Você não pode usar este item aqui.
 _WG_Drag_Dye_Onto_Item	Arraste a tinta sobre um item.
 _WG_Dye_Refined_Item_One_Glow	Tinja um item refinado (com brilho de +).
 _WG_Drag_Onto_Colored_Item	Arraste-o sobre um item colorido.
@@ -219,6 +220,7 @@ _WG_Mount_Item_Use_Unavailable_Please_Try	O uso de itens de montaria está indis
 
 # critical_persistence_native_consumables.go
 _WG_Item_Use_Could_Not_Saved_Please	Não foi possível salvar o uso do item. Tente novamente mais tarde.
+_WG_Fairy_Flash_Requires_Color	Equipe uma fada ativa da cor exigida.
 
 # critical_persistence_quiz.go
 _WG_Quiz_Correct_Answer_Reward_Delivered	Quiz: resposta correta! Recompensa entregue.
@@ -473,6 +475,18 @@ _WG_Received_D_Donate_Balance_D	Você recebeu %d de donate. Saldo: %d.
 _WG_Selected_Player_No_Longer_Nearby	O jogador selecionado não está mais por perto.
 _WG_Player_Challenge_Expired	O desafio entre jogadores expirou.
 _WG_Player_Challenge_No_Longer_Valid	O desafio entre jogadores não é mais válido.
+_WG_Player_Challenge_Busy	Já existe um desafio entre jogadores neste canal.
+_WG_Player_Challenge_Same_Team	Os jogadores devem representar equipes diferentes.
+_WG_Player_Challenge_Rating_Mismatch	Os demais membros das equipes estão em faixas de nível diferentes.
+_WG_Player_Challenge_Arena_Blocked	A arena do desafio não tem espaço para as duas equipes.
+_WG_Player_Challenge_Draw	O desafio entre jogadores terminou empatado.
+_WG_Player_Challenge_Winner	A equipe de %s venceu o desafio entre jogadores.
+_WG_Noatum_Preparing	A guerra de Noatum está prestes a começar.
+_WG_Noatum_Assault	A guerra de Noatum começou.
+_WG_Noatum_Seal	O selo de Noatum já pode ser conquistado.
+_WG_Noatum_Closing	A guerra de Noatum termina em cinco minutos.
+_WG_Noatum_Cancelled	A guerra de Noatum foi cancelada.
+_WG_Noatum_Finished	A guerra de Noatum terminou. Guilda dona: %s.
 
 # quest.go
 _WG_Quest_Destination_Unavailable	O destino da quest está indisponível.
@@ -729,6 +743,7 @@ _WG_Soul_Granted_One_Hour_STR_INT	Alma concedida por uma hora: 2.000 STR, 2.000 
 _WG_Sapphires	%d Safiras
 _WG_WYD_Lottery_Not_Available_Server	A Loteria WYD não está disponível neste servidor.
 _WG_Essence_Does_Not_Match_Mount	Esta essência não corresponde à montaria.
+_WG_Revive_Mount_Before_Essence	Reviva a montaria antes de usar uma essência.
 _WG_Mount_Already_Maximum_Level	A montaria já está no nível máximo.
 _WG_Failure_Mount_Lost_Level	Falha: a montaria perdeu um nível.
 _WG_Mount_Evolution_Failed	A evolução da montaria falhou.
@@ -808,6 +823,8 @@ _WG_Service_Not_Available_Server	Esse serviço não está disponível neste serv
 _WG_Only_One_Character_May_Equip_Greater	Somente um personagem pode equipar a Pedra de Troca Maior.
 _WG_Only_One_Character_May_Equip_Lesser	Somente um personagem pode equipar a Pedra de Troca Menor.
 _WG_Leave_Guild_Before_Exchanging_Names	Saia da sua guilda antes de trocar os nomes.
+_WG_Leave_Guild_Before_Deleting	Saia da sua guilda antes de excluir este personagem.
+_WG_Leave_Guild_Before_Sealing	Saia da sua guilda antes de selar este personagem.
 _WG_These_Characters_Share_Their_Name_Another	Estes personagens compartilham o nome com outro personagem.
 _WG_PK_Mode_Disabled	Modo PK desativado.
 _WG_PK_Mode_Enabled	Modo PK ativado.
@@ -875,6 +892,7 @@ _WG_Big_Cube	Grande Cubo
 _WG_Big_Cube_Wrong	Resposta errada. Você saiu do Grande Cubo.
 _WG_Quiz_Correct_Exp	Correto! +%s EXP.
 _WG_OX_Enrollment_Open	A inscrição do OX está aberta por 60 segundos. Use um Ingresso no saguão do Grande Cubo.
+_WG_OX_Event_Full	O evento OX está lotado. Seu Ingresso não foi consumido.
 _WG_OX_Enter_During_Enrollment	Entre no OX com um Ingresso durante a inscrição.
 _WG_OX_Wrong_Answer	Resposta errada. Você saiu do OX sem recompensa.
 _WG_OX_Enrollment_Closes	A inscrição do OX termina em %s segundos.
@@ -909,6 +927,7 @@ _WG_Kaizen_Took_My_Brother_Take_My	Kaizen levou meu irmão. Siga minhas instruç
 _WG_Entrance_Hydra_Area	Entrada para a área da Hidra.
 _WG_Have_Entered_Hydra_Area	Você entrou na área da Hidra.
 _WG_Level_Or_Evolution_Does_Not_Allow_4	Seu nível ou evolução não permite entrar na área da Hidra.
+_WG_Hydra_Entry_Ticket_Required	Leve a Mana do Batedor para entrar na área da Hidra.
 _WG_Come_Closer_Hydras_Drown_Valley_I	Chegue mais perto. As hidras afogam este vale e não consigo detê-las sozinho.
 _WG_Cut_One_Head_Two_Answer_Enter	Corte uma cabeça e duas respondem. Entre e veja você mesmo.
 _WG_Immortal_They_Call_Nothing_Bleeds_Immortal	Chamam-na de imortal. Nada que sangra é imortal.

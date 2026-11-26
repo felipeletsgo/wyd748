@@ -7,6 +7,17 @@ namespace terrain_tile_samples
 constexpr int kTilesPerSide = 64;
 constexpr int kTileCount = kTilesPerSide * kTilesPerSide;
 
+// Far tiles use two-tile quads anchored on odd tile coordinates.
+// A zero step skips the other half of the far tiles.
+constexpr int StepForAxis(int cameraTile, int coordinate)
+{
+    const int distance = cameraTile < coordinate ? coordinate - cameraTile : cameraTile - coordinate;
+    const int cameraParity = cameraTile % 2 != 0 ? 1 : 0;
+    if (distance <= 16 + cameraParity)
+        return 1;
+    return distance % 2 == cameraParity ? 0 : 2;
+}
+
 // Tile-map indices of the four corners of tile (x, y) for a quad that spans
 // `tickX` by `tickY` tiles: i00 = (x, y), i10 = (x + tickX, y),
 // i01 = (x, y + tickY), i11 = (x + tickX, y + tickY). A corner past the last

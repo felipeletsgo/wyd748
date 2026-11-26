@@ -362,6 +362,24 @@ func (h *Handler) peer(r *http.Request) string {
 	return current.String()
 }
 
+func rateNetworkKey(peer string) string {
+	addr, err := netip.ParseAddr(peer)
+	if err != nil {
+		return peer
+	}
+	addr = addr.Unmap()
+	if addr.Is6() {
+		if prefix, err := addr.Prefix(64); err == nil {
+			return prefix.Masked().String()
+		}
+	}
+	return addr.String()
+}
+
+func (h *Handler) peerRateKey(r *http.Request) string {
+	return rateNetworkKey(h.peer(r))
+}
+
 func (h *Handler) readSession(r *http.Request) ([32]byte, session, bool) {
 	c, err := r.Cookie(h.cookie)
 	if err != nil || len(c.Value) != 43 {
@@ -462,19 +480,28 @@ func (h *Handler) issue(w http.ResponseWriter, r *http.Request, old [32]byte, s 
 	}
 	h.sessions[sha256.Sum256([]byte(raw))] = s
 	h.setCookie(w, raw, int(s.Expires.Sub(now).Seconds()))
-	writeJSON(w, 200, sessionDTO(s))
+	var caps []string
+	if s.Actor != "" && h.cfg.Staff != nil {
+		if entries, err := h.cfg.Staff(); err == nil {
+			if staff, exists := entries[s.Actor]; exists {
+				caps = append([]string(nil), staff.Capabilities...)
+			}
+		}
+	}
+	writeJSON(w, 200, sessionDTO(s, caps))
 	return true
 }
 func (h *Handler) setCookie(w http.ResponseWriter, value string, age int) {
 	http.SetCookie(w, &http.Cookie{Name: h.cookie, Value: value, Path: "/", HttpOnly: true, Secure: !h.cfg.DevHTTP, SameSite: http.SameSiteLaxMode, MaxAge: age})
 }
-func sessionDTO(s session) any {
+func sessionDTO(s session, capabilities []string) any {
 	return struct {
 		Authenticated bool      `json:"authenticated"`
 		Account       string    `json:"account"`
 		CSRF          string    `json:"csrf"`
 		Expires       time.Time `json:"expiresAt"`
-	}{s.Actor != "", s.Actor, s.CSRF, s.Expires}
+		Capabilities  []string  `json:"capabilities,omitempty"`
+	}{s.Actor != "", s.Actor, s.CSRF, s.Expires, capabilities}
 }
 
 func (h *Handler) authorized(w http.ResponseWriter, r *http.Request) (session, bool) {
@@ -508,19 +535,25 @@ func (h *Handler) csrf(w http.ResponseWriter, r *http.Request) ([32]byte, sessio
 }
 
 func (h *Handler) sessionInfo(w http.ResponseWriter, r *http.Request) {
-	if !h.allow("session:"+h.peer(r), 60) {
+	if !h.allow("session:"+h.peerRateKey(r), 60) {
 		w.Header().Set("Retry-After", "60")
 		writeError(w, 429, "rate_limited")
 		return
 	}
 	key, s, ok := h.readSession(r)
 	if ok {
+		var caps []string
 		if s.Actor != "" {
 			if _, ok = h.authorized(w, r); !ok {
 				return
 			}
+			if entries, err := h.cfg.Staff(); err == nil {
+				if staff, exists := entries[s.Actor]; exists {
+					caps = append([]string(nil), staff.Capabilities...)
+				}
+			}
 		}
-		writeJSON(w, 200, sessionDTO(s))
+		writeJSON(w, 200, sessionDTO(s, caps))
 		return
 	}
 	if !h.issue(w, r, key, session{}) {
@@ -558,19 +591,12 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !h.allowAll(
-		rateLimit{key: "login:ip:" + h.peer(r), limit: 10},
+		rateLimit{key: "login:ip:" + h.peerRateKey(r), limit: 10},
 		rateLimit{key: "login:account:" + name, limit: 5},
 		rateLimit{key: "login:global", limit: 60},
 	) {
 		w.Header().Set("Retry-After", "60")
 		writeError(w, 429, "rate_limited")
-		return
-	}
-	select {
-	case h.hashSlots <- struct{}{}:
-		defer func() { <-h.hashSlots }()
-	default:
-		writeError(w, 503, "auth_busy")
 		return
 	}
 	if h.cfg.RequireLoginProtection || !h.cfg.DevHTTP {
@@ -596,6 +622,13 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 			writeError(w, 403, "human_verification_failed")
 			return
 		}
+	}
+	select {
+	case h.hashSlots <- struct{}{}:
+		defer func() { <-h.hashSlots }()
+	default:
+		writeError(w, 503, "auth_busy")
+		return
 	}
 	// Even a non-staff account runs the same password verification path.
 	acc, err := account.Authenticate(h.cfg.Accounts, body.Username, body.Password)

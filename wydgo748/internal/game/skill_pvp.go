@@ -1,6 +1,7 @@
 package game
 
 import (
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -180,6 +181,72 @@ func (w *World) breakHideOnAttack(p *Player) {
 	w.sendToPlayerView(p, func() []byte { return playerAppearancePacket(p) })
 }
 
+func (w *World) tickPlayerAreaSkill(caster *Player, aura, limit int) {
+	if limit <= 0 || playerCurHP(caster.Char) == 0 || w.criticalPlayerReserved(caster) ||
+		!w.terrain.PvPZone(caster.X, caster.Y) {
+		return
+	}
+	// TMSRVIN sub_55F990 emits Thunderbolt for affect 22 and Anger of Gnom
+	// for affect 23. The PvP pulse uses their damage and the current PK rules.
+	skillIndex, radius := 33, 2
+	if aura == 54 {
+		skillIndex, radius = 52, 1
+	}
+	skill, ok := w.skills[skillIndex]
+	if !ok {
+		return
+	}
+	guildID, allyID := caster.Char.GuildID, uint16(0)
+	if w.guilds != nil {
+		if guild := w.guilds.FindByID(guildID); guild != nil {
+			allyID = guild.Ally
+		}
+	}
+	targets := w.nearbyWorldPlayers(caster.X, caster.Y, radius)
+	targets = slices.DeleteFunc(targets, func(target *Player) bool {
+		targetGuildID := target.Char.GuildID
+		return target == caster || playerCurHP(target.Char) == 0 ||
+			!w.playersShareGameplaySpace(caster, target) || sameSupportGroup(caster, target) ||
+			(targetGuildID != 0 && (targetGuildID == guildID || targetGuildID == allyID)) ||
+			!w.canInitiatePvP(caster, target) ||
+			!w.combatLineOfSight(caster.X, caster.Y, target.X, target.Y)
+	})
+	if len(targets) == 0 {
+		return
+	}
+	sort.Slice(targets, func(i, j int) bool {
+		di := chebyshev(caster.X, caster.Y, targets[i].X, targets[i].Y)
+		dj := chebyshev(caster.X, caster.Y, targets[j].X, targets[j].Y)
+		if di == dj {
+			return targets[i].ID < targets[j].ID
+		}
+		return di < dj
+	})
+	w.breakHideOnAttack(caster)
+	mastery := int(playerMastery(caster.Char, skillIndex%24/8+1))
+	w.executePlayerSkill(caster, targets[:min(limit, len(targets))], skill, mastery, 254)
+}
+
+func (w *World) applyEnchantFrostPvP(caster, target *Player, now time.Time) bool {
+	if caster.Char.Class != 3 || !hasActiveAffectAt(caster.Char, 27, now) ||
+		hasActiveAffectAt(target.Char, 19, now) {
+		return false
+	}
+	weapon := caster.Char.Equip[6]
+	def, ok := w.items[weapon.Index]
+	if !ok || itemAbility(weapon, def, "EF_WTYPE") != 101 {
+		return false
+	}
+	// TMSRVIN applies skill 36 on half of damaging hits while a bow carries
+	// affect 27. Use the 7.48 Blizzard affect values and runtime duration.
+	slow, ok := w.skills[36]
+	if !ok || slow.AffectType != 1 || w.intn(2) != 0 {
+		return false
+	}
+	return setOwnedAffectForPlayerAt(target.Char, caster, byte(slow.AffectType),
+		slow.AffectValue, int(playerMastery(caster.Char, 1)), slow.AffectTime, now)
+}
+
 func (w *World) executePlayerSkill(caster *Player, targets []*Player, skill model.SkillDef, mastery int, motion byte) {
 	if caster == nil || caster.Char == nil || len(targets) == 0 || w.criticalPlayerReserved(caster) {
 		return
@@ -196,11 +263,19 @@ func (w *World) executePlayerSkill(caster *Player, targets []*Player, skill mode
 		baseDamage += holyJudgementSacrifice(caster.Char)
 	}
 	if skill.Index == 22 {
-		baseDamage = explosionBashBaseDamage(baseDamage, playerInt(caster.Char), int(playerCurMP(caster.Char)))
-		setPlayerCurMP(caster.Char, 0)
-		caster.X, caster.Y = w.findFreeGameplayPosition(caster, caster, targets[0].X, targets[0].Y, 2)
-		caster.Char.X, caster.Char.Y = caster.X, caster.Y
-		w.refreshPlayerVisibility(caster)
+		curMP := playerCurMP(caster.Char)
+		baseDamage = explosionBashBaseDamage(baseDamage, playerInt(caster.Char), int(curMP))
+		setPlayerCurMP(caster.Char, explosionBashRetainedMP(caster.Char, curMP))
+		if !immobileStructureFace(targets[0].Char.Equip[0].Index, true) {
+			nx, ny := w.findFreeGameplayPosition(caster, caster, targets[0].X, targets[0].Y, 2)
+			if w.forcedPlayerStepAllowed(caster, nx, ny, now) {
+				clearPublishedPlayerMove(caster)
+				caster.X, caster.Y = nx, ny
+				caster.Char.X, caster.Char.Y = caster.X, caster.Y
+				w.refreshPlayerVisibility(caster)
+				w.sendToPlayerView(caster, func() []byte { return wire.ActionStop(caster.ID, caster.X, caster.Y) })
+			}
+		}
 	}
 	directDamage := skill.InstanceType >= 1 && skill.InstanceType <= 5
 	wireTargets := make([]wire.SkillTarget, 0, len(targets))
@@ -228,6 +303,7 @@ func (w *World) executePlayerSkill(caster *Player, targets []*Player, skill mode
 
 			damageValue = applySkillResistance(damageValue, skill.InstanceType, playerElementalResists(target.Char), false)
 			perHit := uint32(clampInt(damageValue, 1, int(maxScoreValue)))
+			beforeHP := playerCurHP(target.Char)
 			for hit := 0; hit < hitCount && playerCurHP(target.Char) > 0; hit++ {
 				riderHit := w.resolvePlayerPvPDamage(caster, target, perHit, now)
 				applied := riderHit
@@ -245,6 +321,8 @@ func (w *World) executePlayerSkill(caster *Player, targets []*Player, skill mode
 				target.DeadAt = now
 				w.receiveDeathLetter(target, caster.Char.Name, "player")
 				killedPlayers = append(killedPlayers, target)
+			} else if playerCurHP(target.Char) < beforeHP {
+				w.applyEnchantFrostPvP(caster, target, now)
 			}
 		} else {
 			wireTargets = append(wireTargets, wire.SkillTarget{ID: target.ID})
@@ -259,31 +337,21 @@ func (w *World) executePlayerSkill(caster *Player, targets []*Player, skill mode
 				}
 			}
 		}
-		if !blocked && skill.AffectType > 0 {
-			duration := skill.AffectTime
-			if skill.Index == 40 {
-				duration = 4
-			}
-			applied := setOwnedAffectForPlayerAt(target.Char, caster, byte(skill.AffectType), skill.AffectValue, mastery, duration, now)
-			if applied && skill.Index == 40 && skill.AffectType == 20 {
-				for i := range target.Char.Affects {
-					if target.Char.Affects[i].Type == 20 {
-						target.Char.Affects[i].FinalTickAtExpiry = true
-					}
-				}
-			}
-		}
-		if !blocked && skill.TickType > 0 {
-			setOwnedAffectForPlayerAt(target.Char, caster, byte(skill.TickType), skill.TickValue, mastery, skill.AffectTime, now)
+		if !blocked {
+			applyHostilePlayerSkillAffects(caster, target, skill, mastery, now)
 		}
 		if skill.Index == 49 { // Ethereal Flames: W2PP alternates mana burn and dispel.
 			applyEtherealFlamesPlayer(target.Char, caster.Char, w.intn)
 		}
-		if skill.Index == 6 { // Divine Fury pulls the player.
-			target.X, target.Y = w.findFreeGameplayPosition(caster, target, caster.X, caster.Y, 2)
-			target.Char.X, target.Char.Y = target.X, target.Y
-			w.refreshPlayerVisibility(target)
-			w.sendToPlayerView(target, func() []byte { return wire.ActionStop(target.ID, target.X, target.Y) })
+		if skill.Index == 6 && playerCurHP(target.Char) > 0 && !immobileStructureFace(target.Char.Equip[0].Index, false) { // Divine Fury pulls the player.
+			nx, ny := w.findFreeGameplayPosition(caster, target, caster.X, caster.Y, 2)
+			if w.forcedPlayerStepAllowed(target, nx, ny, now) {
+				clearPublishedPlayerMove(target)
+				target.X, target.Y = nx, ny
+				target.Char.X, target.Char.Y = target.X, target.Y
+				w.refreshPlayerVisibility(target)
+				w.sendToPlayerView(target, func() []byte { return wire.ActionStop(target.ID, target.X, target.Y) })
+			}
 		}
 	}
 	w.applyPvPKills(caster, killedPlayers...)
@@ -321,6 +389,24 @@ func (w *World) executePlayerSkill(caster *Player, targets []*Player, skill mode
 		}
 	}
 	w.gameplayLogf("pvp", "[#%d] executed PvP skill=%d %q targets=%d", caster.Session.ID, skill.Index, skill.Name, len(targets))
+}
+
+func applyHostilePlayerSkillAffects(caster, target *Player, skill model.SkillDef, mastery int, now time.Time) {
+	poisonMist := skill.Index == 40
+	if poisonMist {
+		skill.AffectTime = 4 // Poison Mist has four eight-second ticks.
+	}
+	apply := func(affectType, value int) {
+		if affectType <= 0 {
+			return
+		}
+		if setOwnedAffectForPlayerAt(target.Char, caster, byte(affectType), value, mastery, skill.AffectTime, now) &&
+			poisonMist && affectType == 20 {
+			activePlayerAffectAt(target.Char, 20, now).FinalTickAtExpiry = true
+		}
+	}
+	apply(skill.AffectType, skill.AffectValue)
+	apply(skill.TickType, skill.TickValue)
 }
 
 // skillPvPFinalDamageWithRNG follows W2PP's PvP block: offensive skills use

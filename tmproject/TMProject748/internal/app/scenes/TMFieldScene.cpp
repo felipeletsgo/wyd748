@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "FieldHelpControls.h"
 #include "WeatherPacket.h"
 #include "TMFieldScene.h"
 #include "SGrid.h"
@@ -17,6 +18,7 @@
 #include "../../application/CCModePolicy.h"
 #include "../../application/FieldChatSubmitPolicy.h"
 #include "../../application/FieldCoinInputPolicy.h"
+#include "../../application/BoundedText.h"
 #include "../../ui/FieldChatControl.h"
 #include "../../core/NativeSalePrice.h"
 #include "TMLog.h"
@@ -603,10 +605,15 @@ TMFieldScene::~TMFieldScene()
 	if (m_pHelpList[3] && g_pObjectManager)
 	{
 		memset(g_pObjectManager->m_stMemo, 0, sizeof(g_pObjectManager->m_stMemo));
-		for (int i = 0; i < m_pHelpList[3]->m_nNumItem; ++i)
+		for (int i = 0; i < m_pHelpList[3]->m_nNumItem &&
+			i < static_cast<int>(std::size(g_pObjectManager->m_stMemo)); ++i)
 		{
-			g_pObjectManager->m_stMemo[i].dwColor = m_pHelpList[3]->m_pItemList[i]->m_GCText.dwColor;
-			sprintf(g_pObjectManager->m_stMemo[i].szString, "%s", m_pHelpList[3]->m_pItemList[i]->m_GCText.strString);
+			const auto* item = m_pHelpList[3]->m_pItemList[i];
+			if (!item)
+				continue;
+			auto& memo = g_pObjectManager->m_stMemo[i];
+			memo.dwColor = item->m_GCText.dwColor;
+			bounded_text::Copy(memo.szString, item->m_GCText.strString, sizeof(item->m_GCText.strString));
 		}
 	}
 
@@ -664,11 +671,16 @@ int TMFieldScene::InitializeScene()
 
 int TMFieldScene::OnControlEvent(unsigned int idwControlID, unsigned int idwEvent)
 {
-    if (idwControlID >= 0x7F410001u && idwControlID <= 0x7F410007u)
+    if (idwControlID == field_help::PartyTabButton || idwControlID == field_help::DropTabButton)
     {
-        if (idwControlID == 0x7F410003u && idwEvent != 0) return 1;
-        return DropSearchControl(idwControlID);
+        if (idwEvent == 0 && m_pHelpPanel && m_pHelpPanel->IsVisible() && !m_bAirMove)
+            SelectHelpTab(idwControlID == field_help::PartyTabButton ? field_help::PartyTab : field_help::DropTab);
+        return 1;
     }
+    if (idwControlID > field_help::DropBase && idwControlID <= field_help::DropLastControl)
+        return idwEvent == 0 && !m_bAirMove ? DropSearchControl(idwControlID) : 1;
+    if (idwControlID > field_help::PartyBase && idwControlID <= field_help::PartyLastControl)
+        return !m_bAirMove ? PartyManagerControl(idwControlID, idwEvent) : 1;
 	if (!m_pMyHuman || !m_pControlContainer)
 		return 1;
 	unsigned int dwServerTime = g_pTimerManager->GetServerTime();
@@ -1153,54 +1165,17 @@ int TMFieldScene::OnControlEvent(unsigned int idwControlID, unsigned int idwEven
 					return 1;
 				}
 
-				char str2[128]{};
-
-				sprintf_s(str2, "%s %s", targetName, inputText);
-
 				MSG_MessageWhisper stMessageWhisper{};
-
-				stMessageWhisper.Header.ID = g_pObjectManager->m_dwCharID;
-				stMessageWhisper.Header.Type = MSG_MessageWhisper_Opcode;
-				sprintf_s(stMessageWhisper.MobName, "subcreate");
-				sprintf_s(stMessageWhisper.String, "%s", str2);
-
-				if (strlen(str2) >= 16)
+				// The server resolves the entire body as the promoted character's name.
+				if (!guild_prompt::CopyPromotionTarget(stMessageWhisper.String, targetName, inputText))
 				{
-					str2[15] = 0;
-					str2[14] = 0;
-				}
-
-				if (!CheckGuildName(stMessageWhisper.String, 1))
-				{
-					m_pMessagePanel->SetMessage(g_pMessageStringTable[370], 2000);
+					m_pMessagePanel->SetMessage(g_pMessageStringTable[363], 2000);
 					m_pMessagePanel->SetVisible(1, 1);
 					return 1;
 				}
-				if (m_szWhisperList[0][0])
-				{
-					if (strcmp((char*)m_szWhisperList, str2) != 0)
-					{
-						for (int i = 4; i > 0; --i)
-							memcpy(m_szWhisperList[i], m_szWhisperList[i - 1], 16);
-
-						sprintf_s(m_szWhisperList[0], "%s", str2);
-					}
-				}
-				else
-				{
-					for (int i = 0; i < 5; ++i)
-						sprintf_s(m_szWhisperList[i], "%s", str2);
-				}
-				m_sWhisperIndex = 0;
-
-				char* text = pInputText->GetText();
-
-				if (text[strlen(str2) + 1])
-				{
-					sprintf(stMessageWhisper.String, "%s", &text[strlen(str2) + 2]);
-				}
-
-				BASE_TransCurse(stMessageWhisper.String);
+				stMessageWhisper.Header.ID = g_pObjectManager->m_dwCharID;
+				stMessageWhisper.Header.Type = MSG_MessageWhisper_Opcode;
+				sprintf_s(stMessageWhisper.MobName, "subcreate");
 				pInputText->SetText((char*)"");
 				SendOneMessage((char*)&stMessageWhisper, sizeof(stMessageWhisper));
 			}
@@ -1645,8 +1620,7 @@ int TMFieldScene::OnControlEvent(unsigned int idwControlID, unsigned int idwEven
 	{
 		if (m_pHelpPanel)
 		{
-			m_pHelpPanel->SetVisible(1);
-			m_pHelpBtn->SetSelected(1);
+			SetHelpPanelVisible(true);
 			OnControlEvent(873, 0);
 		}
 		if (m_pHelpMemo)
@@ -1666,12 +1640,7 @@ int TMFieldScene::OnControlEvent(unsigned int idwControlID, unsigned int idwEven
 	}
 	if (idwControlID == TMB_HELP_OK)
 	{
-		if (m_pHelpPanel)
-		{
-			m_pHelpPanel->SetVisible(0);
-			m_pHelpBtn->SetSelected(0);
-		}
-
+		SetHelpPanelVisible(false);
 		return 0;
 	}
 	if (idwControlID == TMB_QUEST_QUIT)
@@ -3840,6 +3809,8 @@ int TMFieldScene::OnCharEvent(char iCharCode, int lParam)
         ToggleDropSearch();
         return 1;
     }
+	if (OnKeyVisibleParty(iCharCode, lParam))
+		return 1;
 	if (g_nKeyType)
 		return 0;
 
@@ -3919,9 +3890,6 @@ int TMFieldScene::OnCharEvent(char iCharCode, int lParam)
 	if (OnKeyVisibleMinimap(iCharCode, lParam))
 		return 1;
 
-	if (OnKeyVisibleParty(iCharCode, lParam))
-		return 1;
-
 	if (OnKeyReturn(iCharCode, lParam))
 		return 1;
 
@@ -3956,6 +3924,8 @@ int TMFieldScene::OnPacketEvent(unsigned int dwCode, char* buf)
 		return 1;
 	case drop_list::ResultOpcode:
 		return OnDropSearchResult(buf, pStd->Size);
+	case party_manager::StateOpcode:
+		return OnPartyManagerState(buf, pStd->Size);
 	case MSG_CreateMob_Opcode:
 	case MSG_CreateMobTrade_Opcode:
 		// The 7.48 STRUCT_MOB materializer is byte-compatible and intentionally
@@ -4226,11 +4196,13 @@ int TMFieldScene::FrameMove(unsigned int dwServerTime)
 		if (m_pMiniMapDir)
 			m_pMiniMapDir->GetGeomControl()->fAngle = m_pMyHuman->m_fAngle - 2.3561945f;
 	}
+	UpdateMainMenuSelector();
 	TMScene::FrameMove(dwServerTime);
 	UpdateZoneMusic();
 	UpdateKefraDeathEffects(dwServerTime);
 	UpdateGambleRequestTimeout();
 	UpdateDropSearch();
+	UpdatePartyManager();
 	const auto statusRevision = BASE_PollHttpRequests();
 	if (statusRevision != m_channelStatusRevision)
 	{

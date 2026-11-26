@@ -428,6 +428,61 @@ func TestDonateCoinCreditsAccountInOneWrite(t *testing.T) {
 	}
 }
 
+func TestDonateCoinRejectsUnavailableAndInvalidAdmissions(t *testing.T) {
+	rule := model.VolatileRule{Action: "grant_counter", Consume: true,
+		Counters: map[string]uint32{donateCounter: 100}}
+
+	t.Run("premium backend unavailable", func(t *testing.T) {
+		w, p, _, backend, _, _ := premiumFixture(t)
+		p.Char.Inv[5] = model.Item{Index: 3394, UID: "coin-unavailable"}
+		w.store = backend.criticalTestStore
+
+		w.admitDonateCoin(p, 5, rule)
+		if wire.ParseHeader(nextPacket(t, p)).Type != wire.OpSendItem {
+			t.Fatal("unavailable donate coin did not restore its slot")
+		}
+		expectMessage(t, p, "Donate is not available")
+		if len(backend.entered) != 0 || p.Char.Inv[5].Index != 3394 {
+			t.Fatal("unavailable donate coin reached persistence or changed inventory")
+		}
+	})
+
+	t.Run("stale player binding", func(t *testing.T) {
+		w, p, _, backend, _, _ := premiumFixture(t)
+		p.Char.Inv[5] = model.Item{Index: 3394, UID: "coin-stale"}
+		p.InWorld = false
+
+		w.admitDonateCoin(p, 5, rule)
+		if len(backend.entered) != 0 || p.Char.Inv[5].Index != 3394 || p.Session.QueuedPacketsForTest() != 0 {
+			t.Fatal("stale player admission reached persistence or changed inventory")
+		}
+	})
+
+	t.Run("out-of-range slot", func(t *testing.T) {
+		w, p, _, backend, _, _ := premiumFixture(t)
+		w.admitDonateCoin(p, byte(model.PlayerCarrySlots), rule)
+		if len(backend.entered) != 0 || p.Session.QueuedPacketsForTest() != 0 {
+			t.Fatal("out-of-range slot produced a write or a packet")
+		}
+	})
+
+	t.Run("zero coin value", func(t *testing.T) {
+		w, p, _, backend, _, _ := premiumFixture(t)
+		p.Char.Inv[5] = model.Item{Index: 3394, UID: "coin-zero-value"}
+		zeroValue := model.VolatileRule{Action: "grant_counter", Consume: true,
+			Counters: map[string]uint32{donateCounter: 0}}
+
+		w.admitDonateCoin(p, 5, zeroValue)
+		if wire.ParseHeader(nextPacket(t, p)).Type != wire.OpSendItem {
+			t.Fatal("zero-value coin did not restore its slot")
+		}
+		expectMessage(t, p, "balance is full")
+		if len(backend.entered) != 0 || p.Char.Inv[5].Index != 3394 {
+			t.Fatal("zero-value coin reached persistence or changed inventory")
+		}
+	})
+}
+
 func TestDonateCreditsApplyOnceWhileInFlight(t *testing.T) {
 	w, p, _, backend, queue, release := premiumFixture(t)
 	credits := []store.DonateCredit{{ID: 7, Account: p.Account.Name, Amount: 300}, {ID: 8, Account: p.Account.Name, Amount: 200}}
@@ -451,6 +506,42 @@ func TestDonateCreditsApplyOnceWhileInFlight(t *testing.T) {
 		t.Fatal("credit must publish the balance")
 	}
 	expectMessage(t, p, "You received 500 donate")
+}
+
+func TestDonateCreditsRemainPendingWhenBalanceCapWouldBeExceeded(t *testing.T) {
+	t.Run("all credits exceed cap", func(t *testing.T) {
+		w, p, _, backend, _, _ := premiumFixture(t)
+		p.Account.Donate = model.MaxDonateBalance - 10
+
+		w.applyDonateCredits([]store.DonateCredit{{ID: 19, Account: p.Account.Name, Amount: 11}})
+
+		if len(backend.entered) != 0 || len(w.premiumInFlight) != 0 || p.Account.Donate != model.MaxDonateBalance-10 {
+			t.Fatal("over-cap credit was submitted or changed the account")
+		}
+	})
+
+	t.Run("only fitting credits are submitted", func(t *testing.T) {
+		w, p, _, backend, queue, release := premiumFixture(t)
+		p.Account.Donate = model.MaxDonateBalance - 100
+		credits := []store.DonateCredit{
+			{ID: 20, Account: p.Account.Name, Amount: 50},
+			{ID: 21, Account: p.Account.Name, Amount: 200},
+		}
+
+		w.applyDonateCredits(credits)
+		write := awaitCriticalWrite(t, backend.entered)
+		if len(write.donate.credits) != 1 || write.donate.credits[0] != 20 ||
+			write.accounts[0].Donate != model.MaxDonateBalance-50 || len(write.donate.ledger) != 1 ||
+			write.donate.ledger[0].CreditID != 20 || !w.premiumInFlight[20] || w.premiumInFlight[21] {
+			t.Fatalf("credit cap proposal=%+v in-flight=%v", write.donate, w.premiumInFlight)
+		}
+		release()
+		awaitReadyCriticalResults(t, queue, 1)
+		w.processCriticalCompletions(1)
+		if p.Account.Donate != model.MaxDonateBalance-50 || len(w.premiumInFlight) != 0 {
+			t.Fatal("accepted credit did not settle or rejected credit remained in flight")
+		}
+	})
 }
 
 func TestPremiumCatalogInstallSkipsUnknownItems(t *testing.T) {

@@ -58,3 +58,29 @@ func TestSendBoundsRetainedBytes(t *testing.T) {
 		t.Fatal("dequeue did not release retained bytes")
 	}
 }
+
+func TestWriterBatchWindowHoldsOnlyAnActiveBurst(t *testing.T) {
+	for _, size := range []int{1, 2} {
+		s, peer := tcpSession(t)
+		s.outputBatchWindow = time.Millisecond
+		var expected []byte
+		for i := range size {
+			pkt := wire.Build(wire.OpPing, uint16(i), wire.HeaderSize)
+			s.Send(pkt)
+			expected = append(expected, pkt...)
+		}
+		before := metricOutputBatchHolds.Value()
+		go s.writeLoop()
+		_ = peer.SetReadDeadline(time.Now().Add(time.Second))
+		got := make([]byte, len(expected))
+		_, err := io.ReadFull(peer, got)
+		s.Close()
+		peer.Close()
+		if err != nil || !bytes.Equal(got, expected) {
+			t.Fatalf("%d packets: stream=%x err=%v", size, got, err)
+		}
+		if holds := metricOutputBatchHolds.Value() - before; holds != int64(size-1) {
+			t.Fatalf("%d packets: holds=%d", size, holds)
+		}
+	}
+}

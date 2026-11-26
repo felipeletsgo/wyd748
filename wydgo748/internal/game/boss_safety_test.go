@@ -34,3 +34,42 @@ func TestBossRegistrationPreservesExistingEncounter(t *testing.T) {
 		t.Fatal("duplicate registration orphaned an add")
 	}
 }
+
+func TestBossSummonAddsRejectsMissingTemplatesAndHonorsAliveCap(t *testing.T) {
+	w, mob, boss, _ := newBossTestWorld(t, testBossProfile(t), 1000)
+	initialMobCount := len(w.mobsByID)
+	w.bossSummonAdds(boss, mob, BossActionDef{SummonNPC: "Missing Add", SummonCount: 2})
+	if len(w.mobsByID) != initialMobCount || boss.addsAlive() != 0 {
+		t.Fatal("missing summon template created mobs")
+	}
+
+	boss.Adds[65000] = struct{}{}
+	w.bossSummonAdds(boss, mob, BossActionDef{SummonNPC: "Skeleton", SummonCount: 2, SummonMax: 1})
+	if len(w.mobsByID) != initialMobCount || boss.addsAlive() != 1 {
+		t.Fatal("summon exceeded an already-full alive cap")
+	}
+	delete(boss.Adds, 65000)
+
+	w.bossSummonAdds(boss, mob, BossActionDef{
+		SummonNPC: "Skeleton", SummonCount: 4, SummonMax: 2, Message: "Adds arrive!",
+	})
+	if len(w.mobsByID) != initialMobCount+2 || boss.addsAlive() != 2 {
+		t.Fatalf("summon cap: mobs=%d adds=%d", len(w.mobsByID), boss.addsAlive())
+	}
+}
+
+func TestBossSummonStopsWhenMobIDRangeIsExhausted(t *testing.T) {
+	w, mob, boss, _ := newBossTestWorld(t, testBossProfile(t), 1000)
+	for id := uint32(firstMobID); id <= uint32(^uint16(0)); id++ {
+		candidate := uint16(id)
+		if !isReservedNonPlayerEntityID(candidate) {
+			w.mobsByID[candidate] = &Mob{ID: candidate}
+		}
+	}
+	w.nextMobID = firstMobID
+	before := len(w.mobsByID)
+	w.bossSummonAdds(boss, mob, BossActionDef{SummonNPC: "Skeleton", SummonCount: 1})
+	if len(w.mobsByID) != before || boss.addsAlive() != 0 {
+		t.Fatalf("exhausted summon changed mob state: mobs=%d adds=%d", len(w.mobsByID), boss.addsAlive())
+	}
+}

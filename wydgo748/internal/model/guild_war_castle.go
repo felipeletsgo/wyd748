@@ -32,7 +32,7 @@ func (s CastleWarState) active() bool {
 func (s CastleWarState) validate() error {
 	if s.Day == "" {
 		// The ownership-only schema remains loadable without a migration.
-		if s.Phase != "" || !s.StartsAt.IsZero() || s.Captured {
+		if s.Phase != "" || !s.StartsAt.IsZero() || s.Captured || s.Breaches != 0 {
 			return fmt.Errorf("invalid empty castle round")
 		}
 		return nil
@@ -45,7 +45,7 @@ func (s CastleWarState) validate() error {
 	if !s.active() && s.Phase != CastleFinished && s.Phase != CastleCancelled {
 		return fmt.Errorf("invalid castle phase %q", s.Phase)
 	}
-	if s.Captured && s.Phase != CastleFinished {
+	if s.Captured && s.Phase != CastleFinished || s.Breaches&0x80 != 0 {
 		return fmt.Errorf("unfinished castle capture")
 	}
 	return nil
@@ -72,7 +72,7 @@ func (r *GuildRegistry) BeginCastleWar(start time.Time) error {
 	if s.active() || s.Day > day {
 		return fmt.Errorf("castle round cannot be replaced")
 	}
-	s.Day, s.StartsAt, s.Phase, s.Captured = day, start, CastlePreparing, false
+	s.Day, s.StartsAt, s.Phase, s.Captured, s.Breaches = day, start, CastlePreparing, false, 0
 	return nil
 }
 

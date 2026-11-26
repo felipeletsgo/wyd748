@@ -3,6 +3,7 @@ package game
 import (
 	"encoding/binary"
 	"errors"
+	"reflect"
 	"testing"
 	"time"
 
@@ -186,6 +187,61 @@ func TestShopAndCargoRejectInvalidOperations(t *testing.T) {
 	w.onCargoGold(p.Session, transfer, true)
 	if p.Char.Gold != 1000 || p.Account.CargoGold != 0 {
 		t.Fatal("deposit without funds changed state")
+	}
+}
+
+func TestBuyItemCoversMerchantGridCatalogAndRollbackRejections(t *testing.T) {
+	for _, test := range []struct {
+		name      string
+		merchant  uint32
+		shopSlot  uint16
+		noCatalog bool
+		full      bool
+		saveError bool
+		wantSaves int
+	}{
+		{name: "nonmerchant NPC", merchant: 2},
+		{name: "invalid remapped grid gap", merchant: nativeShopMerchant, shopSlot: 9},
+		{name: "item absent from server catalog", merchant: nativeShopMerchant, noCatalog: true},
+		{name: "carry inventory full", merchant: nativeShopMerchant, full: true},
+		{name: "account save fails", merchant: nativeShopMerchant, saveError: true, wantSaves: 1},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			w, p, backend := handlerTestWorld(t)
+			if !test.noCatalog {
+				w.items[400] = model.ItemDef{Index: 400, Price: 1000}
+			}
+			merchant := test.merchant
+			if merchant == 0 {
+				merchant = nativeShopMerchant
+			}
+			shop := &Mob{ID: 1100, X: 2101, Y: 2100, Def: &model.NPCDef{
+				Name: "TestMerchant", Tipo: model.TipoNPC,
+				Score: &model.Score{Merchant: merchant}, Vende: []model.Item{{Index: 400}},
+			}}
+			w.registerMobSpatial(shop)
+			p.show(shop.ID)
+			p.ShopNPC, p.Char.Gold = shop.ID, 5000
+			if test.full {
+				for slot := range p.Char.Inv[:model.PlayerCarrySlots] {
+					p.Char.Inv[slot] = model.Item{Index: 401}
+				}
+			}
+			if test.saveError {
+				backend.err = errors.New("injected account write failure")
+			}
+			before := accountStateSnapshot(p.Account)
+			request := make([]byte, 24)
+			binary.LittleEndian.PutUint16(request[12:14], shop.ID)
+			binary.LittleEndian.PutUint16(request[14:16], test.shopSlot)
+			w.onBuyItem(p.Session, request)
+			if !reflect.DeepEqual(accountStateSnapshot(p.Account), before) || backend.saves != test.wantSaves {
+				t.Fatalf("rejected purchase changed the account or saved %d times", backend.saves)
+			}
+			if got := p.Session.QueuedPacketsForTest(); got != 1 {
+				t.Fatalf("purchase rejection queued %d packets, want one terminal panel", got)
+			}
+		})
 	}
 }
 

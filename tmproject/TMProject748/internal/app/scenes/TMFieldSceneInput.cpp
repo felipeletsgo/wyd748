@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "FieldHelpControls.h"
 #include "../../application/NativeCostumeSlot.h"
 #include "WeatherPacket.h"
 #include "TMFieldScene.h"
@@ -34,16 +35,17 @@ int TMFieldScene::OnMouseEventCompat(unsigned int dwFlags, unsigned int wParam, 
 		item_shortcuts::VisibleHit<SControl>(m_pCargoPanel, nX, nY);
 	const bool bOpenPGT = dwFlags == WM_RBUTTONUP && (wParam & MK_CONTROL) && !bItemPanelHit;
 	const bool bPGTAlreadyVisible = m_pPGTPanel && m_pPGTPanel->IsVisible();
+	const bool helpExtension = IsHelpExtensionVisible();
 	// Capture before dispatch: a confirmation can hide itself during this event.
 	const bool skillUIHit = item_shortcuts::VisibleHit<SControl>(m_pSkillMPanel, nX, nY) ||
 		item_shortcuts::VisibleHit<SControl>(m_pSkillPanel, nX, nY) ||
 		item_shortcuts::VisibleHit<SControl>(m_pMessageBox, nX, nY);
-	if (!bOpenPGT || bPGTAlreadyVisible)
+	if (!bOpenPGT || bPGTAlreadyVisible || helpExtension)
 	{
 		if (TMScene::OnMouseEvent(dwFlags, wParam, nX, nY) == 1)
 			return 1;
 	}
-	if (skillUIHit || (m_pDropListPanel && m_pDropListPanel->IsVisible()))
+	if (skillUIHit || helpExtension)
 		return 1;
 	if (!m_pMyHuman || !m_pGround)
 		return 0;
@@ -676,9 +678,18 @@ void TMFieldScene::MouseMove(int nX, int nY)
 
 void TMFieldScene::OnESC()
 {
-    if (m_pDropListPanel && m_pDropListPanel->IsVisible())
+    if (IsHelpExtensionVisible())
     {
-        CloseDropSearch();
+        for (auto box : {m_pMessageBox, m_pMessageBox2})
+        {
+            if (box && box->IsVisible())
+            {
+                box->SetVisible(0);
+                return;
+            }
+        }
+        if (CancelPartyPrompt()) return;
+        SetHelpPanelVisible(false);
         return;
     }
 	if (m_pccmode && m_pccmode->IsVisible())
@@ -776,11 +787,7 @@ void TMFieldScene::OnESC()
 	else if (m_pMsgPanel && m_pMsgPanel->IsVisible())
 		m_pMsgPanel->SetVisible(0);
 	else if (m_pHelpPanel && m_pHelpPanel->IsVisible())
-	{
-		m_pHelpPanel->SetVisible(0);
-		if (auto button = static_cast<SButton*>(m_pControlContainer->FindControl(TMB_HELP)))
-			button->SetSelected(0);
-	}
+		SetHelpPanelVisible(false);
 	else if (m_pServerPanel && m_pServerPanel->IsVisible())
 		m_pServerPanel->SetVisible(0);
 	else if (m_pPotalPanel && m_pPotalPanel->IsVisible())
@@ -1054,11 +1061,7 @@ int TMFieldScene::OnKeyHelp(char iCharCode, int lParam)
 		PositionCompatHelpPanel();
 		if (bVisible == 0)
 			SelectHelpTab(0);
-		m_pHelpPanel->SetVisible(bVisible == 0);
-		// Native resources pair panel 864 with button 314, but keep the guard so
-		// a malformed RC cannot turn an optional Help window into an input crash.
-		if (m_pHelpBtn)
-			m_pHelpBtn->SetSelected(bVisible == 0);
+		SetHelpPanelVisible(bVisible == 0);
 		GetSoundAndPlay(51, 0, 0);
 	}
 
@@ -1403,7 +1406,7 @@ int TMFieldScene::OnKeyVisibleParty(char iCharCode, int lParam)
 	if (iCharCode != 'p' && iCharCode != 'P')
 		return 0;
 
-	SetVisibleParty();
+	ToggleHelpTab(field_help::PartyTab);
 	return 1;
 }
 

@@ -404,6 +404,7 @@ func (w *World) onReqBuyAutoTrade(s *net.Session, pkt []byte) {
 // staged owner this runs after acknowledgement, without yielding actor ownership.
 func (w *World) finishGhostShopPurchase(buyer, seller *Player, shop *GhostShop, pos int,
 	item model.Item, price uint32, storageSlot, buyerSlot int) {
+	w.closeTradeContext(buyer, "personal shop purchase")
 	if !buyer.Session.IsClosed() {
 		buyer.Session.Send(wire.UpdateCarry(buyer.ID, buyer.Char.Inv[:], buyer.Char.Gold))
 	}

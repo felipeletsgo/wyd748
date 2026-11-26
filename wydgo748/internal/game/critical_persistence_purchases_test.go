@@ -330,6 +330,7 @@ func TestCriticalHellStoreActualDispatchKeepsWorldResponsiveDuringCommit(t *test
 	w, p, unrelatedUID, backend, queue, ticks, release, stop := criticalEconomyLoopFixture(t, nil,
 		func(w *World, p *Player) {
 			w.items, w.volatiles = items, volatiles
+			w.npcRoles.HellGateShop = hellStoreNPCName
 			w.mobsByID[1102].Def.Name = hellStoreNPCName
 			p.Char.Gold = 20_000_000
 		})
@@ -434,6 +435,7 @@ func TestCriticalHellStoreActualDispatchUnknownOutcomeEntersMaintenance(t *testi
 	w, p, _, backend, queue, ticks, release, stop := criticalEconomyLoopFixture(t, errors.New("commit acknowledgement lost"),
 		func(w *World, p *Player) {
 			w.items, w.volatiles = items, volatiles
+			w.npcRoles.HellGateShop = hellStoreNPCName
 			w.mobsByID[1102].Def.Name = hellStoreNPCName
 			p.Char.Gold = 20_000_000
 		})

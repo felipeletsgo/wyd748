@@ -90,6 +90,7 @@ func (w *World) finishShutdownIfReady() {
 	if !w.shutdownStarted || w.shutdownFinished {
 		return
 	}
+	var quarantines []error
 	if w.criticalWrites != nil {
 		for id := range w.criticalWrites.queue.pending {
 			continuation := w.criticalWrites.continuations[id]
@@ -99,7 +100,7 @@ func (w *World) finishShutdownIfReady() {
 		}
 		for id, pending := range w.criticalWrites.queue.pending {
 			if pending.quarantined {
-				w.shutdownErr = errors.Join(w.shutdownErr, fmt.Errorf("critical completion %d: %w",
+				quarantines = append(quarantines, fmt.Errorf("critical completion %d: %w",
 					id, w.criticalWrites.continuations[id].err))
 			}
 		}
@@ -107,7 +108,8 @@ func (w *World) finishShutdownIfReady() {
 	if w.shutdownErr == nil {
 		w.persistShutdownState()
 	}
-	// Never overwrite an uncertain durable outcome with a final RAM snapshot.
+	// The final drain skips fenced state. Retain its uncertainty in the result.
+	w.shutdownErr = errors.Join(w.shutdownErr, errors.Join(quarantines...))
 	w.shutdownFinished = true
 	for _, waiter := range w.shutdownWaiters {
 		replyShutdown(waiter, w.shutdownErr)
@@ -129,7 +131,7 @@ func (w *World) persistShutdownState() {
 	// must not accidentally persist the poisoned character's partial mutation.
 	poisoned := make(map[string]bool)
 	for _, p := range w.players {
-		if p != nil && p.Account != nil && p.PersistencePoisoned {
+		if p != nil && p.Account != nil && (p.PersistencePoisoned || w.criticalAccountWriteReserved(p.Account)) {
 			poisoned[accountSessionKey(p.Account.Name)] = true
 		}
 	}

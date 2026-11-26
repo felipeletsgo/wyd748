@@ -13,6 +13,7 @@ import (
 type kickReceipt struct {
 	command control.KickCommand
 	result  control.KickResult
+	at      time.Time
 }
 type kickRequest struct {
 	ctx       context.Context
@@ -106,10 +107,17 @@ func (w *World) handleKick(req *kickRequest) {
 		finish("server_maintenance")
 		return
 	}
-	// Receipts are never evicted in an epoch: a delayed retry cannot kick again.
 	if len(w.kickReceipts) >= 1024 {
-		finish("operation_capacity")
-		return
+		now := w.now()
+		for k, entry := range w.kickReceipts {
+			if !entry.at.IsZero() && now.Sub(entry.at) > staffReceiptTTL {
+				delete(w.kickReceipts, k)
+			}
+		}
+		if len(w.kickReceipts) >= 1024 {
+			finish("operation_capacity")
+			return
+		}
 	}
 	r.Code = "stale_target"
 	for _, p := range w.globalPlayers() {
@@ -141,7 +149,7 @@ func (w *World) handleKick(req *kickRequest) {
 	if w.kickReceipts == nil {
 		w.kickReceipts = make(map[string]kickReceipt)
 	}
-	w.kickReceipts[key] = kickReceipt{command: c, result: r}
+	w.kickReceipts[key] = kickReceipt{command: c, result: r, at: w.now()}
 	log.Printf("[web-admin] kick actor=%q operation=%q reason=%q result=%q uid=%q account=%q session=%d", req.actor, c.OperationID, c.Reason, r.Code, c.UID, c.Account, c.ExpectedSessionID)
 	req.reply <- r
 }

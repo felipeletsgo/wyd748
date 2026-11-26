@@ -2,6 +2,7 @@ package game
 
 import (
 	"encoding/binary"
+	"errors"
 	"log"
 	"time"
 
@@ -56,6 +57,10 @@ func (w *World) teleportPlayerWithHomeCity(p *Player, x, y uint16, preserveHomeC
 	if !ok {
 		return false
 	}
+	return w.teleportPlayerResolved(p, x, y, preserveHomeCity)
+}
+
+func (w *World) teleportPlayerResolved(p *Player, x, y uint16, preserveHomeCity bool) bool {
 	oldX, oldY := p.X, p.Y
 	p.X, p.Y = x, y
 	p.Char.X, p.Char.Y = x, y
@@ -91,10 +96,25 @@ func (w *World) resolvePlayerTeleportDestination(p *Player, x, y uint16) (uint16
 		w.guildCityAreaAllowed(p.Char, x, y)
 }
 
+func (w *World) resolveCheckedTeleportDestination(p *Player, x, y uint16, allowed func(uint16, uint16) bool) (uint16, uint16, error) {
+	if allowed != nil && !allowed(x, y) {
+		return 0, 0, errSavedPositionRestricted
+	}
+	resolvedX, resolvedY, ok := w.resolvePlayerTeleportDestination(p, x, y)
+	if !ok {
+		return 0, 0, errors.New("no available teleport destination")
+	}
+	if allowed != nil && (resolvedX != x || resolvedY != y) && !allowed(resolvedX, resolvedY) {
+		return 0, 0, errSavedPositionRestricted
+	}
+	return resolvedX, resolvedY, nil
+}
+
 func (w *World) publishPlayerTeleport(p *Player) {
 	if p == nil || p.Char == nil || !p.InWorld {
 		return
 	}
+	w.leavePlayerChallenge(p, false)
 	// A teleport forfeits this session's place; summon enrolls only after its
 	// own successful teleport. Returning by another route cannot restore it.
 	if _, fighting := w.cityFighters[p]; fighting {

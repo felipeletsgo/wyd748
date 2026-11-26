@@ -3,14 +3,19 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"errors"
 	"flag"
 	"io"
+	"net/url"
 	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	"wydgo/internal/model"
 	"wydgo/internal/store"
 )
@@ -129,6 +134,65 @@ func TestAccountCreateMainRejectsMalformedDatabaseURL(t *testing.T) {
 	}
 }
 
+func TestAccountCreateMainCreatesAccountAndHandlesPauseModes(t *testing.T) {
+	databaseURL := strings.TrimSpace(os.Getenv("WYD_TEST_POSTGRES_URL"))
+	if databaseURL == "" {
+		t.Skip("requires the isolated PostgreSQL test database")
+	}
+	parsed, err := url.Parse(databaseURL)
+	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
+		t.Fatal("isolated PostgreSQL URL is not valid")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	pool, err := pgxpool.New(ctx, databaseURL)
+	cancel()
+	if err != nil {
+		t.Fatal("open isolated account-create test database")
+	}
+	defer pool.Close()
+
+	suffix := strconv.FormatInt(time.Now().UnixNano(), 36)
+	if len(suffix) > 10 {
+		suffix = suffix[len(suffix)-10:]
+	}
+	names := []string{"t" + suffix, "p" + suffix}
+	t.Cleanup(func() {
+		cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cleanupCancel()
+		_, _ = pool.Exec(cleanupCtx, `DELETE FROM accounts WHERE name_key = ANY($1)`,
+			[]string{strings.ToLower(names[0]), strings.ToLower(names[1])})
+	})
+
+	for i, name := range names {
+		cmd := exec.Command(os.Args[0], "-test.run=^TestAccountCreateMainHelperProcess$")
+		cmd.Stdin = strings.NewReader("Pass123!\nPass123!\n\n")
+		for _, entry := range os.Environ() {
+			if !strings.HasPrefix(entry, "WYD_ACCOUNT_CREATE_MAIN_HELPER=") &&
+				!strings.HasPrefix(entry, "WYD_ACCOUNT_CREATE_TEST_DB_VALUE=") &&
+				!strings.HasPrefix(entry, "WYD_ACCOUNT_CREATE_TEST_USERNAME=") &&
+				!strings.HasPrefix(entry, "WYD_ACCOUNT_CREATE_TEST_NO_PAUSE=") {
+				cmd.Env = append(cmd.Env, entry)
+			}
+		}
+		cmd.Env = append(cmd.Env,
+			"WYD_ACCOUNT_CREATE_MAIN_HELPER=1",
+			"WYD_ACCOUNT_CREATE_TEST_DB_VALUE="+databaseURL,
+			"WYD_ACCOUNT_CREATE_TEST_USERNAME="+name,
+		)
+		if i == 1 {
+			cmd.Env = append(cmd.Env, "WYD_ACCOUNT_CREATE_TEST_NO_PAUSE=1")
+		}
+		output, err := cmd.CombinedOutput()
+		safeOutput := strings.ReplaceAll(string(output), databaseURL, "<isolated test database>")
+		if err != nil || !strings.Contains(safeOutput, "Account \""+name+"\" created successfully.") {
+			t.Fatalf("account-create main failed for interactive=%t: err=%v output=%s", i == 0, err, safeOutput)
+		}
+		if i == 0 && !strings.Contains(safeOutput, "Press ENTER to close") {
+			t.Fatal("interactive mode did not wait for ENTER after account creation")
+		}
+	}
+}
+
 func TestAccountCreateMainHelperProcess(t *testing.T) {
 	if os.Getenv("WYD_ACCOUNT_CREATE_MAIN_HELPER") != "1" {
 		return
@@ -138,7 +202,14 @@ func TestAccountCreateMainHelperProcess(t *testing.T) {
 	} else {
 		_ = os.Unsetenv("WYD_ACCOUNT_CREATE_TEST_DB")
 	}
-	os.Args = []string{"account-create", "-database-url-env=WYD_ACCOUNT_CREATE_TEST_DB"}
+	args := []string{"account-create", "-database-url-env=WYD_ACCOUNT_CREATE_TEST_DB"}
+	if username := os.Getenv("WYD_ACCOUNT_CREATE_TEST_USERNAME"); username != "" {
+		args = append(args, "-username", username)
+	}
+	if os.Getenv("WYD_ACCOUNT_CREATE_TEST_NO_PAUSE") == "1" {
+		args = append(args, "-no-pause")
+	}
+	os.Args = args
 	flag.CommandLine = flag.NewFlagSet("account-create", flag.ExitOnError)
 	main()
 }

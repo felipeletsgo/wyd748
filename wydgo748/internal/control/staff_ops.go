@@ -237,7 +237,7 @@ const (
 	ShutdownLoginCutoff = time.Minute
 )
 
-// ShutdownCommand schedules or cancels a maintenance shutdown.
+// ShutdownCommand schedules, reschedules or cancels a maintenance shutdown.
 type ShutdownCommand struct {
 	Version      int    `json:"version"`
 	OperationID  string `json:"operationId"`
@@ -252,7 +252,7 @@ func (c ShutdownCommand) Validate() error {
 		return errors.New("invalid_command")
 	}
 	switch c.Action {
-	case "schedule":
+	case "schedule", "reschedule":
 		if (c.Mode != ShutdownModeShutdown && c.Mode != ShutdownModeRestart) || c.DelaySeconds < 60 || c.DelaySeconds > 86400 {
 			return errors.New("invalid_command")
 		}

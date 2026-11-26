@@ -539,6 +539,30 @@ native store/schema and player-role trigger, and checks shared authentication,
 duplicate races, privilege rejection, forged registrations, profiles and
 ranking order. Fixture-skipped local tests are not database proof.
 
+### Database restore rehearsal
+
+Select a recent authorized archive and record its timestamp and SHA-256.
+On an isolated Linux staging host, run
+`sudo config/test-database.sh "$stage" "$archive"` from the release staging
+directory. This gate uses the staged `playerportal.test` and the effective
+`wyd_game` role. It checks ownership, opens the game store, writes a probe,
+reopens the store and checks the durable result. It removes its test databases.
+
+The 2026-11-26 Windows rehearsal restored one synthetic account in an isolated
+PostgreSQL 18.6 cluster. `TestRestoredGameDatabase` reopened the store and read
+its probe as `wyd_game`. The gate rejected `public.accounts` with a different
+owner. The recent authorized archive and Linux staging run remain pending.
+
+For gameplay acceptance, restore the archive into a separate disposable
+database owned by `wyd_game`. Apply the restricted portal grants there.
+Generate channel configs with `config/channel-configs.py`. Point both configs
+at the restored database, local listeners and staging-only export paths.
+Disable production proxy, log reader and webhook destinations. Start one
+`wyd-server` per channel from the candidate game directory. Record the
+executable hash and verify login, save, channel transfer and relogin with a
+disposable account. Stop both processes and repeat the durable read.
+Record the restore duration and both process results.
+
 ## Validation record — October 11, 2026
 
 - Automated: full Go suite and vet passed; PostgreSQL-dependent existing

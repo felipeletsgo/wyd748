@@ -174,8 +174,9 @@ func (h *Handler) accountNotes(w http.ResponseWriter, r *http.Request) {
 	// Writing notes is a moderation action: ban or mute permission, checked
 	// before reading the body and again, with the session, right before the
 	// write so a revocation during the request is honored.
+	peer := h.peer(r)
 	permitted := func() bool {
-		return h.recheck(key, s, control.BanCapability)() || h.recheck(key, s, control.MuteCapability)()
+		return h.recheck(key, s, peer, control.BanCapability)() || h.recheck(key, s, peer, control.MuteCapability)()
 	}
 	if !permitted() {
 		h.audit(r, "account.note", s.Actor, "forbidden")

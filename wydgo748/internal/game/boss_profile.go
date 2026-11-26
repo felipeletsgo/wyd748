@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"sort"
 	"time"
+
+	"wydgo/internal/model"
 )
 
 // boss_profile.go -- tipos que DESCREVEM um encontro de boss. Sao dados puros:
@@ -129,7 +131,8 @@ type BossActionDef struct {
 	SummonNPC   string
 	SummonCount int
 	// SummonMax limita o total simultaneo deste grupo. Zero = sem limite.
-	SummonMax int
+	SummonMax    int
+	ExtraSummons []model.BossSummon
 	// ActionApplyEffect/ActionRemoveEffect: affect nativo.
 	AffectType     byte
 	AffectValue    int

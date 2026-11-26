@@ -89,10 +89,7 @@ install -m 700 "$stage/config/backup.sh" /usr/local/sbin/wyd-backup
 systemctl daemon-reload
 systemctl enable --now wyd-game
 # The authoritative writer creates the versioned schema; do not invent a second migration path.
-for attempt in {1..20}; do
-    if runuser -u postgres -- psql -X -p 5433 -d wydgo -Atc "SELECT to_regclass('public.accounts') IS NOT NULL" | grep -qx t; then break; fi
-    sleep 1
-done
+bash "$stage/config/wait-player-schema.sh"
 runuser -u postgres -- psql -X -p 5433 -d wydgo -v ON_ERROR_STOP=1 < "$stage/config/player-privileges.sql"
 systemctl enable --now wyd-player wyd-backup.timer wyd-log-reader.socket
 ready=false

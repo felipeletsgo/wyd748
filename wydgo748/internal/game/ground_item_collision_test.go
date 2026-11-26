@@ -38,7 +38,7 @@ func TestGroundMaskBitsMatchClientSource(t *testing.T) {
 		}
 		binary.LittleEndian.PutUint32(nativeTable[i*4:], uint32(cell))
 		mask, rotation, bit := i/144, (i/36)%4, i%36
-		if got := groundMaskBits[mask][rotation]&(uint64(1)<<bit) != 0; got != (cell != 0) {
+		if got := model.GroundFixtureMask(mask, byte(rotation))&(uint64(1)<<bit) != 0; got != (cell != 0) {
 			t.Fatalf("mask %d rotation %d cell %d: server=%t client=%t", mask, rotation, bit, got, cell != 0)
 		}
 	}
@@ -112,11 +112,11 @@ func TestCSVFixturesUpdateServerTerrainLikeClient(t *testing.T) {
 	occupied := make(map[int]model.InitItem)
 	for _, object := range objects {
 		mask := staticEffect(catalog.Items[object.Index], "EF_GROUND")
-		if mask <= 0 || mask >= len(groundMaskBits) {
+		if model.GroundFixtureMask(mask, object.Rotate) == 0 {
 			continue
 		}
 		for cell := 0; cell < 36; cell++ {
-			if groundMaskBits[mask][object.Rotate]&(uint64(1)<<cell) == 0 {
+			if model.GroundFixtureMask(mask, object.Rotate)&(uint64(1)<<cell) == 0 {
 				continue
 			}
 			x := int(object.X) + cell%6 - 2
@@ -185,7 +185,7 @@ func TestCSVFixturesUpdateServerTerrainLikeClient(t *testing.T) {
 		mask := staticEffect(catalog.Items[item.Item.Index], "EF_GROUND")
 		// Only key-locked fixtures start closed; picking an open one from the
 		// unordered map made this test depend on iteration order.
-		if item.State == gateClosed && mask > 0 && mask < len(groundMaskBits) && groundMaskBits[mask][item.Rotate] != 0 {
+		if item.State == gateClosed && model.GroundFixtureMask(mask, item.Rotate) != 0 {
 			gate = item
 			break
 		}
@@ -195,7 +195,7 @@ func TestCSVFixturesUpdateServerTerrainLikeClient(t *testing.T) {
 	}
 	mask := staticEffect(catalog.Items[gate.Item.Index], "EF_GROUND")
 	for cell := 0; cell < 36; cell++ {
-		if groundMaskBits[mask][gate.Rotate]&(uint64(1)<<cell) == 0 {
+		if model.GroundFixtureMask(mask, gate.Rotate)&(uint64(1)<<cell) == 0 {
 			continue
 		}
 		x := int(gate.X) + cell%6 - 2

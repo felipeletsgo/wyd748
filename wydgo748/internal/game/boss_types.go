@@ -172,10 +172,14 @@ func compileBossProfile(config model.BossConfig) (*BossProfile, error) {
 		if phase.ShieldPercent <= 0 {
 			continue
 		}
+		shieldDuration := 30
+		if phase.ShieldUntilAddsDead {
+			shieldDuration = 4500
+		}
 		shieldID := allocAction(BossActionDef{
 			Kind: ActionApplyEffect, Priority: priorityMechanic,
 			AffectType: bossShieldAffect, AffectValue: phase.ShieldPercent,
-			AffectLevel: 1, AffectDuration: 30,
+			AffectLevel: 1, AffectDuration: shieldDuration,
 			Message: "",
 		})
 		phaseActions = append(phaseActions, shieldID)
@@ -199,11 +203,16 @@ func compileBossProfile(config model.BossConfig) (*BossProfile, error) {
 		//
 		// Prioridade abaixo do escudo de proposito: o escudo e instantaneo e
 		// precisa ser aceito ANTES deste summon virar acao pendente.
-		for _, summon := range config.Summons {
+		if len(config.Summons) > 0 {
+			first := config.Summons[0]
+			var extra []model.BossSummon
+			if len(config.Summons) > 1 {
+				extra = append([]model.BossSummon(nil), config.Summons[1:]...)
+			}
 			phaseSummonID := allocAction(BossActionDef{
 				Kind: ActionSummon, Priority: priorityMechanic - 2,
-				SummonNPC: summon.NPC, SummonCount: summon.Count,
-				SummonMax: summon.MaxAlive, Message: summon.Message,
+				SummonNPC: first.NPC, SummonCount: first.Count,
+				SummonMax: first.MaxAlive, ExtraSummons: extra, Message: first.Message,
 				CastTime: 500 * time.Millisecond, CanInterrupt: true, Interruptible: true,
 			})
 			phaseActions = append(phaseActions, phaseSummonID)

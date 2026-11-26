@@ -44,6 +44,35 @@ func TestSnapshotAccountMaterializesUIDBeforeMarshal(t *testing.T) {
 	}
 }
 
+func BenchmarkSnapshotAccountForAutosave(b *testing.B) {
+	acc := postgresTestAccount("autosave", "Autosave", model.Item{Index: 4011})
+	if _, err := snapshotAccount(acc); err != nil {
+		b.Fatal(err)
+	}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for range b.N {
+		if _, err := snapshotAccount(acc); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func TestAccountItemRefsEmitsOccupiedAndMalformedSlots(t *testing.T) {
+	acc := postgresTestAccount("autosave", "Autosave", model.Item{Index: 4011})
+	acc.Cargo[3].PausedUnix = 10
+	var locations []string
+	for ref := range accountItemRefs(acc) {
+		locations = append(locations, ref.location)
+	}
+	if strings.Join(locations, ",") != "char-slot[0]/inv[0],cargo[3]" {
+		t.Fatalf("item locations = %v", locations)
+	}
+	if _, err := snapshotAccount(acc); err == nil || !strings.Contains(err.Error(), "cargo[3]") {
+		t.Fatalf("invalid slot error = %v", err)
+	}
+}
+
 func TestSnapshotAccountsRejectsDuplicatedUIDInBatch(t *testing.T) {
 	uid, err := model.NewItemUID()
 	if err != nil {

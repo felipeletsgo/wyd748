@@ -220,9 +220,9 @@ The server has these systems. The server has authority on each system.
   evasion. Defender DEX builds up to 80% evasion at 4,000 points and directly
   lowers the attacker's accuracy, which never falls below 20%; Concentration
   adds 15 accuracy percentage points and raises that floor to 35%. Physical actions use
-  a fixed 900 ms interval, while Attack Speed above 100% becomes Double Hit chance and
-  reaches 100% Double Hit at 200%. A PvP kill never transfers experience or
-  gold from either player. Use `/parry <player>` to inspect the authoritative
+  a fixed 900 ms interval. Attack Speed affects Double Hit chance by band. At
+  200% Attack Speed the chance is 50%, and at 201% it is 100%. A PvP kill never
+  transfers experience or gold. Use `/parry <player>` to inspect the authoritative
   accuracy/evasion matchup against an online character.
 - **Weather** — The world starts clear and changes every 10 to 25 minutes
   (clear 60%, rain 25%, snow 10%, heavy snow 5%; `internal/game/weather.go`).
@@ -285,6 +285,23 @@ The server has these systems. The server has authority on each system.
   server also does a 10-minute area reset that clears every entry, and gives
   the native quest reward boxes. The full retail quest
   catalog is not complete.
+- **Star Gem and Warp Scroll** — `MODERNIZACAO_COMPATIVEL`. The server checks
+  quest and reset zones, configured instance rooms, city and war areas, OX,
+  the PvP challenge arena, Colosseum, Hidden Valley, and Kefra Hall. This
+  includes closed events and destinations saved before these checks existed.
+  The gem also requires the public gameplay space. The scroll checks the
+  saved tile and the actual landing tile. A rejected use keeps the item and
+  the bookmark. Portals, tickets, and quest NPCs keep their own entry rules.
+  Static 7.59 evidence comes from `TMSRVIN.c` (`0x519CA0`, `0x373`,
+  volatile 12/13) and `0x578EE0`. It gives city and arena checks, attribute
+  `0x20` for the gem, destination attribute `0x04` for the scroll, the raw
+  level 1000 attribute exception, forbidden sectors, and the closed Kefra
+  region. The five city and arena rows also match the 7.48 executable.
+  The 7.59 Hidden Ruins equipment exception and its Marathon/portal toggle
+  have no equivalent in this configuration. Client 7.48 keeps its existing
+  item-use packet. `TestSavedPositionUsesInstalled748Content` exercises that
+  packet with the actual items, map, zone files, and PT and EN catalog text.
+  Real-client validation remains pending.
 - **Volatiles** — You can configure potions, gold, teleports, refining and
   tinting, mount items, timed affects, the Magical Pill, the Hunting Scrolls,
   the summon contracts, the Sephira books, the gate keys, and the complete
@@ -492,8 +509,7 @@ versioned contract changes them.
 - For the first local start, follow the executable tutorial in the
   [repository README](../../README.md#quick-start-on-windows). This section
   is the detailed operational reference.
-- You must have the Go version declared in `wydgo748/go.mod` (currently
-  Go 1.26.5).
+- Use the Go toolchain declared in `wydgo748/go.mod`.
 - You must have Node.js 22.12 or later to build the integrated admin panel.
 - You must have Windows to run the client in `tmproject/client748/`.
 - You must have PostgreSQL 16 or later for the authoritative server.
@@ -856,6 +872,22 @@ A failure or restart of one channel process keeps the other channel's sessions a
 staff panel of channel 1 lists the players of both channels and routes kick and teleport to the
 process that holds the session.
 
+### Release retention
+
+Run `sudo python3 -B config/prune-releases.py --rollback RELEASE_ID` from a
+release staging directory to preview retention. Use the verified rollback ID.
+The plan keeps the active release, rollback, and three newest releases by
+default. Set `--keep N` to change the number of newest releases to preserve.
+It also keeps targets of links found in the deployment, configuration and
+game state trees, and releases with mounted paths. Pass `--protect RELEASE_ID`
+for shared files referenced directly by configuration or outside these trees.
+For the recorded 7.48.113 release, preserve `20261113T040547Z` while the portal
+shares its database pages. [Release record](../current-state.md)
+
+Add `--apply` to the reviewed command to remove eligible release directories.
+Retention and `update-release.sh` use the same lock. Retention checks the plan
+again before each removal and stops if a target becomes protected.
+
 ## Stop, backup, and restore
 
 Press Ctrl+C on Windows or send SIGTERM on Linux. The signal handler stops the
@@ -865,11 +897,12 @@ settle accepted continuations before terminal snapshots and the store flush.
 success; timeout or incomplete persistence exits with status 1. A forced process
 kill does not provide the normal drain guarantee.
 
-Under containment, poisoned/pending state must not overwrite an uncertain
-durable result. Shutdown reports incomplete persistence rather than certifying
-that state as saved; successful shutdown and restart-safe unknown-outcome
-recovery are different gates. Keep the failure logs and follow the containment
-instructions above before readmission or restart.
+Under containment, skip writes that could overwrite an uncertain outcome.
+The corrected drain saves independent accounts and flushes accepted writes.
+It preserves account, character and shared-state fences. An unresolved
+quarantine returns an incomplete drain. Keep the failure logs and follow
+the containment instructions before restarting.
+See the [launch audit](prelaunch-audit-2026-11-26.md#findings).
 
 Create backups with PostgreSQL tools, not by copying live database files. For
 example:
@@ -878,12 +911,17 @@ example:
 pg_dump --format=custom --file wydgo.backup $env:WYD_DATABASE_URL
 ```
 
-Restore into a new, empty database before replacing production data, and test
-that the restored database boots with the same server build:
+Set `WYD_RESTORE_DATABASE_URL` to a new, empty database owned by the game role.
+Connect as that role to restore object ownership and data:
 
 ```powershell
-pg_restore --clean --if-exists --no-owner --dbname $env:WYD_DATABASE_URL wydgo.backup
+pg_restore --exit-on-error --no-owner --dbname $env:WYD_RESTORE_DATABASE_URL wydgo.backup
 ```
+
+Boot the same release against the restored database and use a test account
+to verify login, saving and relogin. Check the restricted portal role separately.
+Use the [VPS database gate](public-launch.md#database-restore-rehearsal)
+to verify game-role ownership, store startup and a durable write.
 
 Keep at least one backup outside the server host. Do not use a production
 database for load tests or schema experiments.
@@ -978,6 +1016,134 @@ The source account is never used as a bot. Every clone receives independent
 CharacterUIDs and ItemUIDs. You can log in with the real source account while
 the test is active.
 
+For a test with no source database, use `-template-source -source-account
+loadseed -source-slot 0` when provisioning. New bots have 100,000 base HP
+and defense, zero base attack, and no equipment or learned skills. The server
+calculates their effective stats at entry. Provisioning skips existing bots.
+
+Set `-servers` and `-windows-per-player` to distribute cohorts across listeners.
+For example, use `-bots 600 -windows-per-player 4` with two listeners for 300
+clients per channel. Use `-source-ip-base` only with addresses the generator can
+bind locally. The ramp counts toward `-duration`. Set `-route-max-steps` to
+limit each movement plan to 1–24 steps. When the server enables test spawns,
+bots spawn near public monsters in eligible areas. `loadtest_spawn` supplies
+the fallback.
+
+The JSON report counts sent movement plans, proposed steps, and sent attacks.
+`EntryStats` records effective HP, defense, and attack from the entry score.
+`SpawnSectors` measures entry positions. `EnterLatency` measures TCP dial to
+world entry. The tool writes JSON and exits with an error for incomplete
+admission, session errors, or unexpected disconnects.
+
+Read the test server's `/debug/vars` before and after each run. Compare the
+`world_loadtest` counters for executed steps, attack attempts, accepted physical
+attacks, primary damage applied, mob damage received, and deaths. Misses count
+as accepted attacks. Read `world_loadtest_move_rejections` for rejected plans
+and `world_loadtest_move_stops` for interruptions during execution. These
+counters cover test accounts and accumulate for the life of the process.
+
+Measure command latency from counter deltas across the same interval. In
+`world_channels`, `QueueAge` measures enqueue-to-handler-start delay and
+`Command` measures handler duration. Each array uses `DurationBucketLabels`;
+report the bucket upper bound, not an exact percentile. `+Inf` means over one
+second. Keep the per-channel readings separate when comparing channels.
+
+On an isolated load-test server, pass `-world-debug 127.0.0.1:6060` to
+`cmd/loadtest`. Use the debug listener of the process serving the test bots.
+The reader samples `/debug/vars` once per second. It uses the load generator's
+last launch and last confirmed entry events. The stable phase starts at the
+second reading in the final uninterrupted window at the target population.
+One complete sampled interval at the target thus belongs to the peak
+transition. The interval across the last launch is reported separately.
+Failed, reset, and teardown intervals are counted as unclassified.
+Full population describes attendance. Draw conclusions about queue stability
+from the latency data.
+
+`world_command_latency_v2` publishes cumulative per-channel bucket counts and
+measured maxima since process start, rounded up to microseconds. The refined
+limits include 125/150/175/200/225/250 ms and 1.25/1.5/2/3/5 s.
+The existing process and channel histograms retain their original limits.
+`WorldLatency` in the load-test output includes aggregate and per-channel
+counts, p50/p95/p99 upper bounds, and a maximum upper bound for each measured
+phase. The report uses histogram deltas. The lifetime maximum can tighten
+the bound. Queue age starts at the existing enqueue timestamp, before a
+producer can wait to submit to a full queue. It counts the first dispatch
+only. Older captures included persistence replays at their original age.
+Handler duration covers each actor dispatch, including replays and panic
+recovery. A command without an enqueue timestamp contributes handler
+duration only.
+
+`world_persistence_latency_v1` reports persistence work separately. For each
+write class, `waitForWorker` includes time waiting behind an older write,
+`worker` covers execution, and `waitForWorld` ends when the owner starts to
+apply the result. Replayed packets contribute `held` from deferral to replay.
+Their `arrivalToReplay` spans the initial queue wait and the deferral.
+Use it as a separate total and read `discarded` alongside it. The packet class
+and the fence at deferral explain the hold. A later fence can extend it.
+The worker duration includes database work and other worker costs.
+
+`world_login_stage_latency_v1` counts grants and refusals for the nonblocking
+authentication slot. It measures successful hash waits, timeouts,
+cancellations and hash work separately. It also measures account reads,
+account reloads, character sidecar reads and waits for their actor results.
+`characterEntry` measures successful server-side preparation through
+publication. `publishCharacter` covers the publication body, including the
+initial visibility update. Compare these process-wide histograms with the
+load generator's client entry times. Their time intervals can overlap.
+
+Capture CPU profiles only after the target population reaches a stable plateau.
+Save `/debug/vars` snapshots around each profile and use the test server's
+loopback debug address. Replace port `6060` with the configured port:
+
+```sh
+curl -fsS http://127.0.0.1:6060/debug/vars -o profile-before.json
+curl -fsS 'http://127.0.0.1:6060/debug/pprof/profile?seconds=60' -o cpu.pprof
+curl -fsS http://127.0.0.1:6060/debug/vars -o profile-after.json
+go tool pprof -top ./wyd-server cpu.pprof
+go tool pprof -top -cum ./wyd-server cpu.pprof
+```
+
+Use flat output for CPU samples and cumulative output for call paths.
+Cumulative percentages overlap; do not add them. Pprof measures the game
+process. Measure PostgreSQL and the load generator separately. Keep the debug
+listener bound to loopback.
+
+Record the time with the target number of active sockets after the ramp. Report
+attempts, accepted attacks, applied damage, and executed movement separately.
+Check the route length distribution and normalize the server counter deltas
+over the plateau. Define the expected executed movement and combat rates
+before the run. Report which actions the generator exercised. The standard
+load test targets mobs. Use a separate workload for PvP skills and player
+effects.
+
+For a grouped combat run, set `loadtest_spawn_group_size=10` on the isolated
+server and use `-location-size 10` on the generator. With `-bots 900` and two
+listeners, each channel gets 45 locations of ten characters. Set the isolated
+connection limit above 450 per listener. The generator records entry coordinates
+and checks the size and spread of each group. Grouped bots keep their targets
+and route destinations within 16 tiles of their own entry positions.
+
+Use `-combat-profile foema -template-source -template-class 1 -source-slot 0
+-provision` to exercise Foema combat on loopback. The profile refreshes its
+buffs, heals after taking damage, and rotates five offensive spells against mobs.
+Its synthetic mana budget keeps the spell rotation active in long runs.
+`Combat` counts client requests. `world_loadtest_admitted_skills` counts casts
+after server validation, and `world_loadtest.skill_damage_applied` counts HP
+removed from mobs by direct casts.
+
+Set `-attack-interval` to change the generator's attack schedule. The default
+is one second after each attempt. Movement still checks every 900 ms.
+`AttackInterval` in the JSON report uses nanoseconds. This flag does not
+change the game server's combat rules.
+
+Use `output_batch_window_us` on a test server to compare socket writes. The
+default is zero. Values up to 1000 allow one short wait per busy batch. Read
+`net_output_batch_holds_total`, `net_output_batch_hold_max_micros`, and
+`net_output_writes_total`. Check latency and queue depth before enabling it.
+Measure the game server and all PostgreSQL processes separately from the load
+generator. Repeat on the target host with the intended process topology and
+measure WAN latency and loss from the players' regions.
+
 The in-process actor probes use the official map and spawns with a fixed seed.
 They measure actor work only, not TCP capacity or disconnect thresholds:
 
@@ -1062,10 +1228,10 @@ times, and on Linux close after 30 seconds of unacknowledged data
 (`tcp_keepalive_*`, `tcp_user_timeout_seconds`). A dead transport therefore
 ends with `read_error`, `read_timeout` or `write_error` within about a minute.
 
-`/readyz` returns 503 when the panel database does not answer, any live
-channel is in maintenance or shutdown, or a channel actor heartbeat is older
-than five seconds. `/healthz` reports only that the process answers. A tick
-or handler panic keeps that channel in maintenance until a restart.
+`/readyz` on port 8082 checks the panel database and each configured channel actor.
+A missing peer, a stalled actor or a channel that refuses logins returns 503.
+`/healthz` reports that the panel process answers.
+A tick or handler panic keeps that channel in maintenance until a restart.
 
 `net_session_close_causes_total` counts the same causes, and
 `net_connections_refused_total` counts pre-handshake refusals by

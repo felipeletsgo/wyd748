@@ -11,7 +11,7 @@ func TestNoatumTowersCannotSpawnThroughOrdinaryGenerators(t *testing.T) {
 	// Keep the import guard covered without retaining obsolete general spawns.
 	for i, start := range []model.GenerSegment{{X: 1051, Y: 1690}, {X: 1046, Y: 1690}, {X: 1124, Y: 1708}} {
 		def := model.NPCGener{
-			Index: i, Leader: "Tower_of_Thor", MinuteGenerate: -1, MaxNumMob: 1,
+			Index: i, Leader: "TowerOfThor", MinuteGenerate: -1, MaxNumMob: 1,
 			Segments: [model.MaxGenerSegments]model.GenerSegment{start},
 		}
 		if !generatorReservedForGuildWar(def) {
@@ -26,6 +26,18 @@ func TestNoatumTowersCannotSpawnThroughOrdinaryGenerators(t *testing.T) {
 				t.Fatalf("ordinary generator %d created/scheduled a Noatum war tower", def.Index)
 			}
 		}
+	}
+}
+
+func TestImportedDailyThorTowerIsReserved(t *testing.T) {
+	w := newZoneTestWorld()
+	g := &generState{def: model.NPCGener{
+		Leader: "Torre_de_Thor", MinuteGenerate: -1, MaxNumMob: 1,
+		Segments: [model.MaxGenerSegments]model.GenerSegment{{X: 2507, Y: 1873}},
+	}}
+	w.spawnGroup(g)
+	if !generatorReservedForGuildWar(g.def) || len(w.mobs) != 0 {
+		t.Fatal("the imported daily war tower can spawn outside its event")
 	}
 }
 

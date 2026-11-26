@@ -21,7 +21,8 @@
       "messages": {
         "offer": "Entrance to the Gravedigger area.",
         "success": "You have entered the Gravedigger area.",
-        "denied": "Your level or evolution does not allow entrance to the Gravedigger area."
+        "denied": "Your level or evolution does not allow entrance to the Gravedigger area.",
+        "missingItems": "You do not have the required items."
       },
       "dialogue": [
         "The dead do not rest here. I will open the way while your strength suits this trial.",
@@ -69,7 +70,8 @@
       "messages": {
         "offer": "Entrance to the Carbuncle area.",
         "success": "You have entered the Carbuncle area.",
-        "denied": "Your level or evolution does not allow entrance to the Carbuncle area."
+        "denied": "Your level or evolution does not allow entrance to the Carbuncle area.",
+        "missingItems": "You do not have the required items."
       },
       "dialogue": [
         "The garden grows wild and hungry. Step through while you are ready for its trial.",
@@ -97,7 +99,8 @@
       "messages": {
         "offer": "Entrance to the Kaizen area.",
         "success": "You have entered the Kaizen area.",
-        "denied": "Your level or evolution does not allow entrance to the Kaizen area."
+        "denied": "Your level or evolution does not allow entrance to the Kaizen area.",
+        "missingItems": "You do not have the required items."
       },
       "dialogue": [
         "The Dark Knight walks again. I have seen the banners from the ridge.",
@@ -125,7 +128,8 @@
       "messages": {
         "offer": "Entrance to the Hydra area.",
         "success": "You have entered the Hydra area.",
-        "denied": "Your level or evolution does not allow entrance to the Hydra area."
+        "denied": "Your level or evolution does not allow entrance to the Hydra area.",
+        "missingItems": "Bring Scout's Mana to enter the Hydra area."
       },
       "dialogue": [
         "Come closer. The hydras drown this valley and I cannot hold it alone.",
@@ -138,7 +142,7 @@
       "npc": "Envoy",
       "repeatable": true,
       "requires": {
-        "minLevel": 319,
+        "minLevel": 320,
         "maxLevel": 349,
         "mortalOnly": true,
         "items": [{ "index": 4042, "amount": 1 }]
@@ -153,7 +157,8 @@
       "messages": {
         "offer": "Entrance to the Elf area.",
         "success": "You have entered the Elf area.",
-        "denied": "Your level or evolution does not allow entrance to the Elf area."
+        "denied": "Your level or evolution does not allow entrance to the Elf area.",
+        "missingItems": "You do not have the required items."
       },
       "dialogue": [
         "The elves closed their borders. What they hide there began our sorrow.",

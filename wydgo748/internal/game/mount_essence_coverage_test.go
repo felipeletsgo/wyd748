@@ -49,6 +49,8 @@ func TestMountEssenceAdultGrowthOutcomes(t *testing.T) {
 			rng := &mountEssenceSequenceRNG{values: tc.rng}
 			w := &World{rng: rng}
 			mount := model.Item{Index: 2360}
+			mount.SetMountHP(5000)
+			mount.SetMountLongev(10)
 			mount.SetMountLevel(tc.level)
 			outcome := w.mountEssence(&mount, 2390)
 			if outcome.OK != tc.wantOK || outcome.Message != tc.wantOutcome || mount.MountLevel() != tc.wantLevel {
@@ -64,15 +66,17 @@ func TestMountEssenceAdultGrowthOutcomes(t *testing.T) {
 	}
 }
 
-func TestMountEssenceRejectsMaximumAdultAfterRestoringHP(t *testing.T) {
+func TestMountEssenceRejectsMaximumAdultWithoutMutatingHP(t *testing.T) {
 	w := &World{rng: fixedRNG{value: 0}}
 	mount := model.Item{Index: 2360}
+	mount.SetMountHP(5000)
+	mount.SetMountLongev(10)
 	mount.SetMountLevel(model.MountMaxLevel)
 	outcome := w.mountEssence(&mount, 2390)
 	if outcome.OK || outcome.Message != "The mount is already at maximum level." || mount.MountLevel() != model.MountMaxLevel {
 		t.Fatalf("maximum-level result=%+v level=%d", outcome, mount.MountLevel())
 	}
-	if mount.MountHP() != model.MountEssenceHP || len(outcome.Rolls) != 0 {
+	if mount.MountHP() != 5000 || len(outcome.Rolls) != 0 {
 		t.Fatalf("maximum-level essence state hp=%d rolls=%+v", mount.MountHP(), outcome.Rolls)
 	}
 }

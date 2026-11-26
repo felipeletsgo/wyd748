@@ -145,7 +145,28 @@ const logsPanel = setupServerLogs(api, explain);
 const worldPanel = setupWorldMap(api, explain, uid => { el<HTMLInputElement>('search').value = uid; void query(0, uid); document.getElementById('players')?.scrollIntoView({ block: 'start' }); });
 const instancesPanel = setupInstances(api, explain, (x, y) => worldPanel.focus(x, y));
 const contentPanel = setupContentIndex(api, explain);
-function refreshStaffOps() { void noticesPanel.refresh(); void maintenancePanel.refresh(); void runtimePanel.refresh(); void logsPanel.refreshBackups(); }
+const hasCapability = (...caps: string[]) =>
+  !session?.capabilities || caps.some(cap => session?.capabilities?.includes(cap));
+function refreshStaffOps() {
+  if (hasCapability('server.notice')) void noticesPanel.refresh();
+  if (hasCapability('server.shutdown')) void maintenancePanel.refresh();
+  if (hasCapability('server.status')) void runtimePanel.refresh();
+  if (hasCapability('operations.logs.read')) void logsPanel.refreshBackups();
+}
+function refreshAuthorizedPanels(nextOffset = 0, dirCursor = directoryCursor) {
+  if (hasCapability('server.status', 'moderation.player.search')) void query(nextOffset);
+  if (hasCapability('moderation.player.search')) void loadDirectory(dirCursor);
+  if (hasCapability('game.event.global-drop')) void globalDropPanel.refresh();
+  if (hasCapability('game.event.quiz')) void quizPanel.refresh();
+  if (hasCapability('game.boss.summon')) void bossesPanel.refresh();
+  if (hasCapability('game.world.pvp-door')) void pvpDoorPanel.refresh();
+  if (hasCapability('game.persistence.recovery')) void recoveryPanel.refresh();
+  if (hasCapability('game.event.ox')) void oxEventPanel.refresh();
+  if (hasCapability('game.event.colosseum')) void colosseumPanel.refresh();
+  if (hasCapability('economy.premium.catalog')) void premiumPanel.refresh();
+  if (hasCapability('content.npc.shop')) void npcEditorPanel.refresh();
+  refreshStaffOps();
+}
 function showSession() {
   const authenticated = session?.authenticated ?? false;
   el<HTMLButtonElement>('account-create-submit').disabled = !authenticated;
@@ -199,7 +220,7 @@ async function init() {
   try {
     session = await api<Session>('/auth/session');
     showSession(); text('login-message','');
-    if (session.authenticated) { void query(); void loadDirectory(); void globalDropPanel.refresh(); void quizPanel.refresh(); void bossesPanel.refresh(); void pvpDoorPanel.refresh(); void recoveryPanel.refresh(); void oxEventPanel.refresh(); void colosseumPanel.refresh(); void premiumPanel.refresh(); void npcEditorPanel.refresh(); refreshStaffOps(); }
+    if (session.authenticated) { refreshAuthorizedPanels(0, ''); }
   } catch (error) {
     session = undefined; showSession(); text('login-message',explain(error));
   } finally {
@@ -458,7 +479,7 @@ el<HTMLFormElement>('login-form').addEventListener('submit', async event => {
     if (!session) session = await api<Session>('/auth/session');
     session = await api<Session>('/auth/login','POST',{username:el<HTMLInputElement>('username').value,password:el<HTMLInputElement>('password').value,adminPin:el<HTMLInputElement>('adminPin').value,turnstileToken:loginChallenge.token});
     resetSnapshot(); showSession(); el<HTMLButtonElement>('refresh').focus();
-    void query(); void loadDirectory(); void globalDropPanel.refresh(); void quizPanel.refresh(); void bossesPanel.refresh(); void pvpDoorPanel.refresh(); void recoveryPanel.refresh(); void oxEventPanel.refresh(); void colosseumPanel.refresh(); void premiumPanel.refresh(); void npcEditorPanel.refresh(); refreshStaffOps();
+    refreshAuthorizedPanels(0, '');
   } catch (error) {
     text('login-message',explain(error)); if (error instanceof APIError && error.code === 'invalid_csrf') session = undefined;
   } finally {
@@ -473,7 +494,7 @@ el('logout').addEventListener('click',async () => {
     else {text('snapshot-state','Could not end the session');text('snapshot-detail',explain(error));el('snapshot-banner').classList.add('error');}
   } finally {button.disabled = false;}
 });
-el('refresh').addEventListener('click',() => { void query(0); void loadDirectory(directoryCursor); void globalDropPanel.refresh(); void quizPanel.refresh(); void bossesPanel.refresh(); void pvpDoorPanel.refresh(); void recoveryPanel.refresh(); void oxEventPanel.refresh(); void colosseumPanel.refresh(); void premiumPanel.refresh(); void npcEditorPanel.refresh(); refreshStaffOps(); });
+el('refresh').addEventListener('click',() => { refreshAuthorizedPanels(0, directoryCursor); });
 el<HTMLFormElement>('search-form').addEventListener('submit',event => {event.preventDefault();void query(0,el<HTMLInputElement>('search').value.trim());});
 el<HTMLFormElement>('player-filter-form').addEventListener('submit',event => {
   event.preventDefault();

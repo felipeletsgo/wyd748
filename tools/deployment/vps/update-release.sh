@@ -19,6 +19,9 @@ case "${2:-}" in
 esac
 stage=$(realpath -- "${1:?staging directory is required}")
 [[ "$stage" =~ ^/tmp/wyd-deploy-[A-Za-z0-9-]+$ ]] || { echo 'Invalid staging directory' >&2; exit 1; }
+# Retention takes the same lock before reading or removing releases.
+exec 8>>/srv/wyd-go/.release.lock
+flock -x -w 30 8
 test -L /srv/wyd-go/current
 test -f /etc/wyd-go/game.env
 test -f /etc/wyd-go/player.env
@@ -69,32 +72,11 @@ if [ "$game_only" = true ]; then
     chmod 755 "$release/game/wyd-server"
     test -s "$release/game/wyd-server"
     test -s "$release/game/data/spawns/NPCGener.txt"
-    rollback_game() {
-        trap - ERR
-        ln -sfn "$previous" /srv/wyd-go/current.new
-        mv -Tf /srv/wyd-go/current.new /srv/wyd-go/current
-        systemctl restart $(game_units) || true
-        echo "Game activation failed; restored $previous" >&2
-    }
-    trap rollback_game ERR
+    source "$stage/config/game-release-activation.sh"
+    second_channel=$channel_processes
+    if grep -qx 'channel2_enabled=true' /etc/wyd-go/server.txt; then second_channel=true; fi
     test -z "$(ss -Htn state established '( sport = :8281 or sport = :8282 )')"
-    ln -sfn "$release" /srv/wyd-go/current.new
-    mv -Tf /srv/wyd-go/current.new /srv/wyd-go/current
-    systemctl restart $(game_units)
-    ready=false
-    for attempt in {1..30}; do
-        if curl --fail --silent -o /dev/null -H 'Host: wyd.forjago.com' http://127.0.0.1:8083/readyz &&
-            game_active &&
-            ss -lnt '( sport = :8281 )' | grep -q LISTEN &&
-            { ! grep -qx 'channel2_enabled=true' /etc/wyd-go/server.txt ||
-                ss -lnt '( sport = :8282 )' | grep -q LISTEN; }; then
-            ready=true
-            break
-        fi
-        sleep 1
-    done
-    test "$ready" = true
-    trap - ERR
+    activate_game_release /srv/wyd-go/current "$release" "$previous" "$second_channel"
     rm -rf -- "$stage"
     printf 'Game release %s is live; previous: %s. Other services and configuration preserved.\n' "$release" "$previous"
     exit 0

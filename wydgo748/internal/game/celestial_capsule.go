@@ -185,6 +185,11 @@ func (w *World) useCelestialCapsule(s *net.Session, p *Player, item *model.Item,
 		resend()
 		return
 	}
+	if w.characterHoldsGuildMembership(p.Account, p.CharSlot, p.Char) {
+		resend()
+		s.Send(wire.MessagePanel(w.msg("_WG_Leave_Guild_Before_Sealing")))
+		return
+	}
 	for _, capsule := range p.Account.CelestialCapsules {
 		if capsule.SourceUID == p.Char.UID {
 			resend()

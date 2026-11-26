@@ -2,9 +2,16 @@ package game
 
 import (
 	"log"
+	"time"
 
 	"wydgo/internal/net"
 )
+
+type deferredCommand struct {
+	command command
+	since   time.Time
+	blocker persistenceClass
+}
 
 const (
 	// criticalDeferredCommandLimit bounds one session's backlog behind its own
@@ -35,9 +42,11 @@ func (w *World) deferCriticalCommand(cmd command) bool {
 		return true
 	}
 	if w.criticalDeferred == nil {
-		w.criticalDeferred = make(map[*net.Session][]command)
+		w.criticalDeferred = make(map[*net.Session][]deferredCommand)
 	}
-	w.criticalDeferred[cmd.s] = append(queued, cmd)
+	w.criticalDeferred[cmd.s] = append(queued, deferredCommand{
+		command: cmd, since: time.Now(), blocker: w.retentionBlocker(w.players[cmd.s]),
+	})
 	w.criticalDeferredCount++
 	w.observeDeferredCommands()
 	return true
@@ -49,6 +58,7 @@ func (w *World) dropCriticalDeferred(s *net.Session) {
 		return
 	}
 	w.criticalDeferredCount -= len(queued)
+	discardedDeferred.Add(int64(len(queued)))
 	clear(queued)
 	delete(w.criticalDeferred, s)
 	w.observeDeferredCommands()
@@ -74,8 +84,8 @@ func (w *World) resumeCriticalDeferredCommands(limit int) {
 			if w.criticalPlayerReserved(w.players[s]) {
 				break
 			}
-			cmd := queued[0]
-			queued[0] = command{}
+			retained := queued[0]
+			queued[0] = deferredCommand{}
 			queued = queued[1:]
 			w.criticalDeferredCount--
 			if len(queued) == 0 {
@@ -83,8 +93,15 @@ func (w *World) resumeCriticalDeferredCommands(limit int) {
 			} else {
 				w.criticalDeferred[s] = queued
 			}
+			cmd := retained.command
 			cmd.replayDeferred = true
 			limit--
+			replayAt := time.Now()
+			metric := &retentionLatency[retentionClass(cmd.pkt)][retained.blocker]
+			metric.held.record(replayAt.Sub(retained.since))
+			if !cmd.queuedAt.IsZero() {
+				metric.arrivalToReplay.record(replayAt.Sub(cmd.queuedAt))
+			}
 			w.safeHandle(cmd)
 			// The handler may close the session or enter maintenance.
 			queued = w.criticalDeferred[s]

@@ -93,6 +93,9 @@ func (w *World) oxEntryRejection(p *Player, item model.Item) string {
 	if w.isOXMember(p) || w.ox.admitting[p] {
 		return "You have already entered the OX event."
 	}
+	if len(w.ox.members)+len(w.ox.admitting) >= criticalPersistenceMaxAccounts {
+		return "The OX event is full. Your Entrance Ticket was not consumed."
+	}
 	if w.playerRuntimeInstanceID(p.ID) != "" {
 		return "Leave your current instance before entering OX."
 	}

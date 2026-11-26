@@ -92,6 +92,33 @@ func TestInitializeItemUIDsRejectsMalformedAndDuplicateAccounts(t *testing.T) {
 			t.Fatalf("duplicate item identity accepted: %v", err)
 		}
 	})
+
+	for _, tc := range []struct {
+		name   string
+		mutate func(*model.Account)
+		want   string
+	}{
+		{"invalid character UID", func(a *model.Account) { a.Chars[0].UID = "invalid" }, "character UID"},
+		{"invalid Arch origin UID", func(a *model.Account) { a.Chars[0].ArchMortalUID = "invalid" }, "character UID"},
+		{"missing account name", func(a *model.Account) { a.Name = "" }, "without a name"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			account := postgresTestAccount("valid-account", "Player", model.Item{})
+			tc.mutate(account)
+			raw, err := json.Marshal(account)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(dir, "account.json"), raw, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			err = (&JSONStore{dir: dir}).initializeItemUIDs()
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("invalid startup account error=%v, want %q", err, tc.want)
+			}
+		})
+	}
 }
 
 func TestInitializeItemUIDsTreatsMissingDirectoryAsEmpty(t *testing.T) {

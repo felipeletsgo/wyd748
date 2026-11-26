@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"wydgo/internal/model"
+	gameNet "wydgo/internal/net"
 )
 
 func TestConsumableAdmissionAdaptersResyncOnRejections(t *testing.T) {
@@ -66,6 +67,51 @@ func TestConsumableAdmissionAdaptersResyncOnRejections(t *testing.T) {
 			}
 			if player.Char.Inv[0].Index != tc.itemIndex {
 				t.Fatalf("rejected item use changed source slot: got %d, want %d", player.Char.Inv[0].Index, tc.itemIndex)
+			}
+		})
+	}
+}
+
+func TestConsumableAdmissionAdaptersShowGameplayRejections(t *testing.T) {
+	tests := []struct {
+		name   string
+		invoke func(*World, *Player)
+	}{
+		{
+			name: "item reward",
+			invoke: func(w *World, p *Player) {
+				w.admitItemReward(p, 0, model.VolatileRule{Action: "mount_revive"})
+			},
+		},
+		{
+			name: "sidecar",
+			invoke: func(w *World, p *Player) {
+				p.SpecialCoins = map[string]uint32{"daily_pass": 1}
+				w.admitSidecarConsumable(p, 0, model.VolatileRule{
+					Action: "grant_counter_once", Counters: map[string]uint32{"daily_pass": 1},
+				})
+			},
+		},
+		{
+			name: "mount",
+			invoke: func(w *World, p *Player) {
+				w.admitMountConsumable(p, 0, model.VolatileRule{MountAction: "feed"}, useItemRequest{}, false)
+			},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			w, p, _ := useItemWorld(model.VolatileRule{})
+			w.accountSessions = map[string]*gameNet.Session{accountSessionKey(p.Account.Name): p.Session}
+			before := p.Session.QueuedPacketsForTest()
+
+			test.invoke(w, p)
+
+			if got := p.Session.QueuedPacketsForTest(); got < before+2 {
+				t.Fatalf("gameplay rejection did not resync the item and send a message: packets %d -> %d", before, got)
+			}
+			if p.Char.Inv[0].Index != 100 {
+				t.Fatalf("rejected item use changed source slot: got %d, want 100", p.Char.Inv[0].Index)
 			}
 		})
 	}

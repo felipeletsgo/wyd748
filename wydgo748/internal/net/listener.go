@@ -21,6 +21,7 @@ type ListenerConfig struct {
 	OutputQueueSize int
 	// OutputQueueBytes bounds retained output bytes; zero uses the default.
 	OutputQueueBytes     int
+	OutputBatchWindow    time.Duration // Optional burst-only coalescing delay.
 	MaxConnections       int
 	MaxConnectionsPerIP  int
 	HandshakeTimeout     time.Duration
@@ -123,15 +124,23 @@ func ServeListenerWithConfig(ln stdnet.Listener, cfg ListenerConfig, onConn func
 	}
 	log.Printf("WYD-Go TMSrv listening on %s", ln.Addr())
 	limiter := newConnectionLimiter(cfg.MaxConnections, cfg.MaxConnectionsPerIP)
+	var acceptDelay time.Duration
 	for {
 		c, err := ln.Accept()
 		if err != nil {
 			if errors.Is(err, stdnet.ErrClosed) {
 				return nil
 			}
-			log.Printf("accept: %v", err)
+			if acceptDelay == 0 {
+				acceptDelay = 5 * time.Millisecond
+			} else {
+				acceptDelay = min(acceptDelay*2, 100*time.Millisecond)
+			}
+			log.Printf("accept: %v (retrying in %s)", err, acceptDelay)
+			time.Sleep(acceptDelay)
 			continue
 		}
+		acceptDelay = 0
 		ip := remoteIP(c.RemoteAddr())
 		originKey, validOrigin := OriginLimitKey(ip)
 		if !validOrigin {
@@ -152,6 +161,7 @@ func ServeListenerWithConfig(ln stdnet.Listener, cfg ListenerConfig, onConn func
 			handshakeTimeout:        cfg.HandshakeTimeout,
 			idleTimeout:             cfg.SessionIdleTimeout,
 			frameReadTimeout:        cfg.FrameReadTimeout,
+			outputBatchWindow:       max(0, min(cfg.OutputBatchWindow, time.Millisecond)),
 			maxInboundPacketsPerSec: cfg.InboundPacketsPerSec,
 			maxInboundBytesPerSec:   cfg.InboundBytesPerSec,
 		}

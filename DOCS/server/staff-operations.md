@@ -26,7 +26,7 @@ maintainer accounts. Add it only to other authorized accounts. The installed
 | `moderation.account.ban` | Read sanction history; apply and revoke bans |
 | `moderation.account.mute` | Read sanction history; apply and revoke chat mutes |
 | `server.notice` | Broadcast/schedule notices; message one player |
-| `server.shutdown` | Schedule and cancel maintenance shutdown or restart |
+| `server.shutdown` | Schedule, reschedule and cancel a maintenance shutdown or restart |
 | `staff.audit.read` | Read the persisted audit history |
 | `content.npc.shop` | Edit active NPC JSON definitions per channel; see [NPC definition management](../protocol/npc-definitions.md) |
 | `game.persistence.recovery` | List quarantined critical writes and request an audited exact-outcome check; see [server operations](operations.md#critical-persistence-operation). No staff file grants it by default |
@@ -74,18 +74,17 @@ maintainer accounts. Add it only to other authorized accounts. The installed
   countdown first, then the earliest due notice. Other due notices wait for
   the next tick, so simultaneous schedules are spread instead of stacked.
   Immediate notices sent from the panel are delivered by their own command.
-- Scheduled notices and operation receipts are process-local and lost on
-  restart. Receipts have separate budgets per operation kind (notice, notice
-  cancel, player message, shutdown), 1,024 each, so heavy notice use can
-  never block scheduling a shutdown. A full kind evicts its receipts older
-  than 24 hours; a retry within 24 hours always replays instead of repeating.
+- Scheduled staff notices and their receipts are process-local.
+  Local receipts have separate limits of 1,024 per operation kind.
+  A full kind evicts receipts older than 24 hours.
+  Standalone channel maintenance uses the shared receipts described below.
 - A player message targets one session with the same `moderationEpoch` /
   UID / account / session envelope as kick.
 
 ## Scheduled maintenance
 
 - Delay 1 minute to 24 hours, mode `shutdown` or `restart`, reason required.
-  Only one schedule exists at a time; cancel it before scheduling another.
+  Use Reschedule to change the pending plan. Only one plan can be active.
 - Players are warned at scheduling and when the countdown crosses 60, 30, 15,
   10, 5, 3, 2 and 1 minutes and 30 and 10 seconds. New logins are refused in
   the final minute. The cutoff and final-shutdown state are checked both when
@@ -97,7 +96,11 @@ maintainer accounts. Add it only to other authorized accounts. The installed
   the service and `0` leaves it stopped. A process started by hand does not
   restart itself.
 - An unsuccessful final drain exits `1`, exactly like SIGTERM.
-- Once the countdown has reached zero it cannot be cancelled.
+- Standalone channel processes use one PostgreSQL plan and share operation receipts.
+  Each channel sends notices to its own players and resumes the plan after restart.
+  A channel records completion only after its final persistence succeeds.
+  The plan finishes when every channel in the schedule completes its drain.
+- Once the countdown reaches zero, the plan is locked for final persistence.
 - Every start of the integrated panel writes a `server.start` audit row with
   process ID, channel, Go version, VCS revision/time/modified flag (when the
   binary was built from a Git checkout) and the executable's SHA-256. A

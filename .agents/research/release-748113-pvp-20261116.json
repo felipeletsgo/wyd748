@@ -1,0 +1,38 @@
+{
+  "release": "/srv/wyd-go/releases/20261116T150350Z",
+  "previousRelease": "/srv/wyd-go/releases/20261113T074102Z",
+  "sourceHead": "48fe8a794bc894b66aa2d0b1fc16c13183d38f29",
+  "mode": "working-tree game-only",
+  "archiveSha256": "2fbceb3cd49969db324a55b67b8e4505951ac207a4120c73f31f570f93d10d6f",
+  "serverSha256": "3cdd7019c0e02953a85867ea28c2958287bac7ce5cad3c29cac364d8d3128830",
+  "buildDirectory": "build/deploy/wyd-deploy-pvp-20261115",
+  "runtimeEntriesVerified": 1077,
+  "activationStartedAtUtc": "2026-11-16T15:04:45Z",
+  "activationNotes": "The first readiness probe omitted the Host header. HTTP 403 caused automatic rollback. The probe returned 200 with the configured Host. The second activation reused the verified candidate.",
+  "storageReuse": "The candidate hard-links the unchanged release files. Existing portal database symlinks still depend on the release paths they reference.",
+  "databaseBackup": "wyd-backup.service Result=success",
+  "publicPatch": {
+    "version": 48113,
+    "sha256": "25eed2fd63c6f8e0e1442ce9ae4474edd8e8988f7ae17ebedc829a3010ff4544"
+  },
+  "active": [
+    {"channel": 1, "gamePort": 8281, "readinessPort": 8082, "httpStatus": 200, "automaticRestarts": 0},
+    {"channel": 2, "gamePort": 8282, "readinessPort": 8083, "httpStatus": 200, "automaticRestarts": 0}
+  ],
+  "admission": "Revision 112 received the update-required message. Revision 113 reached credential validation on both public channels.",
+  "remotePvP": "Filtered Linux suite passed on the VPS with the release runtime data.",
+  "remoteMortal400Duel": {
+    "result": "PASS",
+    "reportSha256": "d6af403abdc9073979c968cfb0c042a195d87a200c56ac38a630791492acb24e",
+    "matchesLocalReport": true
+  },
+  "isolatedVpsLoad": {
+    "host": {"vcpus": 2, "memoryMiB": 3819},
+    "topology": "Loopback, one isolated game process serving two channels, separate PostgreSQL cluster",
+    "reports": "build/deploy/wyd-deploy-pvp-20261115/load-summary.json",
+    "ramp60s": {"connectedTotal": 600, "peakSockets": 380, "entered": 267, "entryTimeouts": 232, "hashBusy": 101},
+    "ramp240s": {"connectedTotal": 600, "peakPlayersInWorld": 600, "entered": 600, "unexpectedDisconnects": 0, "hashBusy": 0, "readErrorsAfterLastFullLoadSample": 31},
+    "plateau": {"secondsObserved": 70, "attacksAdmitted": 39805, "movementStepsExecuted": 45436, "loopLagP99Bucket": "<=50ms", "tickP99Bucket": "<=100ms"}
+  },
+  "clientTested": false
+}

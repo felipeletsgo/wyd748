@@ -350,8 +350,11 @@ func (w *World) tickRuneTrack(inst *ItemInstance, now time.Time) bool {
 		return false
 	}
 	if inst.State == "entry" {
-		if !now.Before(rt.Start) {
-			w.beginRuneTrack(inst)
+		if !now.Before(rt.Start) && !w.beginRuneTrack(inst) && !now.Before(rt.Start.Add(15*time.Minute)) {
+			rt.Settled = true
+			inst.State = "settled"
+			inst.HardDeadline = now
+			return false
 		}
 		return true
 	}

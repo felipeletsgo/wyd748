@@ -115,6 +115,7 @@ _WG_Failed_Consume_Shout_No_Announcement_Was	Failed to consume the Shout. No ann
 # consumables.go
 _WG_Position_Saved	Position saved.
 _WG_No_Position_Saved	No position saved.
+_WG_Saved_Position_Restricted	You cannot use this item here.
 _WG_Drag_Dye_Onto_Item	Drag the dye onto an item.
 _WG_Dye_Refined_Item_One_Glow	Dye a refined item (one with a + glow).
 _WG_Drag_Onto_Colored_Item	Drag it onto a colored item.
@@ -222,6 +223,7 @@ _WG_Mount_Item_Use_Unavailable_Please_Try	Mount item use is unavailable. Please 
 
 # critical_persistence_native_consumables.go
 _WG_Item_Use_Could_Not_Saved_Please	Item use could not be saved. Please try again later.
+_WG_Fairy_Flash_Requires_Color	Equip an active fairy of the required color.
 
 # critical_persistence_quiz.go
 _WG_Quiz_Correct_Answer_Reward_Delivered	Quiz: correct answer! Reward delivered.
@@ -476,6 +478,18 @@ _WG_Received_D_Donate_Balance_D	You received %d donate. Balance: %d.
 _WG_Selected_Player_No_Longer_Nearby	The selected player is no longer nearby.
 _WG_Player_Challenge_Expired	The player challenge expired.
 _WG_Player_Challenge_No_Longer_Valid	The player challenge is no longer valid.
+_WG_Player_Challenge_Busy	A player challenge is already active on this channel.
+_WG_Player_Challenge_Same_Team	The players must represent different teams.
+_WG_Player_Challenge_Rating_Mismatch	The teams' supporting members have different level brackets.
+_WG_Player_Challenge_Arena_Blocked	The challenge arena has no space for both teams.
+_WG_Player_Challenge_Draw	The player challenge ended in a draw.
+_WG_Player_Challenge_Winner	%s's team won the player challenge.
+_WG_Noatum_Preparing	The war of Noatum is about to begin.
+_WG_Noatum_Assault	The war of Noatum has begun.
+_WG_Noatum_Seal	The Noatum seal can now be captured.
+_WG_Noatum_Closing	The war of Noatum ends in five minutes.
+_WG_Noatum_Cancelled	The war of Noatum was cancelled.
+_WG_Noatum_Finished	The war of Noatum has ended. Owner: %s.
 
 # quest.go
 _WG_Quest_Destination_Unavailable	The quest destination is unavailable.
@@ -732,6 +746,7 @@ _WG_Soul_Granted_One_Hour_STR_INT	Soul granted for one hour: 2,000 STR, 2,000 IN
 _WG_Sapphires	%d Sapphires
 _WG_WYD_Lottery_Not_Available_Server	The WYD Lottery is not available on this server.
 _WG_Essence_Does_Not_Match_Mount	This essence does not match the mount.
+_WG_Revive_Mount_Before_Essence	Revive the mount before using an essence.
 _WG_Mount_Already_Maximum_Level	The mount is already at maximum level.
 _WG_Failure_Mount_Lost_Level	Failure: the mount lost a level.
 _WG_Mount_Evolution_Failed	The mount evolution failed.
@@ -811,6 +826,8 @@ _WG_Service_Not_Available_Server	That service is not available on this server.
 _WG_Only_One_Character_May_Equip_Greater	Only one character may equip the Greater Exchange Stone.
 _WG_Only_One_Character_May_Equip_Lesser	Only one character may equip the Lesser Exchange Stone.
 _WG_Leave_Guild_Before_Exchanging_Names	Leave your guild before exchanging names.
+_WG_Leave_Guild_Before_Deleting	Leave your guild before deleting this character.
+_WG_Leave_Guild_Before_Sealing	Leave your guild before sealing this character.
 _WG_These_Characters_Share_Their_Name_Another	These characters share their name with another character.
 _WG_PK_Mode_Disabled	PK mode disabled.
 _WG_PK_Mode_Enabled	PK mode enabled.
@@ -878,6 +895,7 @@ _WG_Big_Cube	Big Cube
 _WG_Big_Cube_Wrong	Wrong answer. You left Big Cube.
 _WG_Quiz_Correct_Exp	Correct! +%s EXP.
 _WG_OX_Enrollment_Open	OX enrollment is open for 60 seconds. Use an Entrance Ticket in the Big Cube lobby.
+_WG_OX_Event_Full	The OX event is full. Your Entrance Ticket was not consumed.
 _WG_OX_Enter_During_Enrollment	Enter OX with an Entrance Ticket during enrollment.
 _WG_OX_Wrong_Answer	Wrong answer. You left OX without a reward.
 _WG_OX_Enrollment_Closes	OX enrollment closes in %s seconds.
@@ -912,6 +930,7 @@ _WG_Kaizen_Took_My_Brother_Take_My	Kaizen took my brother. Take my directions, a
 _WG_Entrance_Hydra_Area	Entrance to the Hydra area.
 _WG_Have_Entered_Hydra_Area	You have entered the Hydra area.
 _WG_Level_Or_Evolution_Does_Not_Allow_4	Your level or evolution does not allow entrance to the Hydra area.
+_WG_Hydra_Entry_Ticket_Required	Bring Scout's Mana to enter the Hydra area.
 _WG_Come_Closer_Hydras_Drown_Valley_I	Come closer. The hydras drown this valley and I cannot hold it alone.
 _WG_Cut_One_Head_Two_Answer_Enter	Cut one head and two answer. Enter and see for yourself.
 _WG_Immortal_They_Call_Nothing_Bleeds_Immortal	Immortal, they call it. Nothing that bleeds is immortal.

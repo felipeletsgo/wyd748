@@ -65,8 +65,9 @@ func TestGeneralGeneratorsExcludeRemovedAndUnscheduledEvents(t *testing.T) {
 	}
 }
 
-// Event-owned populations belong in their dedicated files or lifecycle, rather
-// than the general population that every channel reads during startup.
+// Instance and Colosseum populations belong in their dedicated files.
+// Imported guild-war markers can stay in the base file because the runtime
+// reserves them before building any ordinary generator.
 func TestGeneralGeneratorsExcludeEventOwnedPopulations(t *testing.T) {
 	fixtures, err := eventFixtures()
 	if err != nil {
@@ -91,7 +92,9 @@ func TestGeneralGeneratorsExcludeEventOwnedPopulations(t *testing.T) {
 				case generatorReservedForColosseum(g):
 					owner = "colosseum"
 				case generatorReservedForGuildWar(g):
-					owner = "guild_war"
+					if w.npcGeneratorReservation(g) != "guild_war" {
+						t.Errorf("guild-war marker %q was admitted to the ordinary population", g.Leader)
+					}
 				}
 				if owner != "" {
 					t.Errorf("reserved general generator file=%s index=%d label=%d owner=%s leader=%q", name, g.Index, g.Label, owner, g.Leader)

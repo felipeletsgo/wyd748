@@ -137,6 +137,8 @@ func (w *World) advancePlayerMovement(p *Player, now time.Time) {
 	oldX, oldY := p.X, p.Y
 	lastCity := -1
 	guildAreaDenied := false
+	steps := 0
+	stopReason := ""
 	for p.MoveAuthorityStep < due {
 		encoded := p.MoveAuthorityRoute[p.MoveAuthorityStep]
 		direction, ok := routeDirections[encoded]
@@ -147,16 +149,19 @@ func (w *World) advancePlayerMovement(p *Player, now time.Time) {
 		nextX := uint16(int(p.X) + direction[0])
 		nextY := uint16(int(p.Y) + direction[1])
 		if !w.guildCityAreaStepAllowed(p, nextX, nextY) {
+			stopReason = "guild_area"
 			w.publishPlayerStop(p)
 			guildAreaDenied = true
 			break
 		}
-		if !w.oxStepAllowed(p, nextX, nextY) || !w.guildWarStepAllowed(p, nextX, nextY) ||
+		if !w.oxStepAllowed(p, nextX, nextY) || !w.guildWarStepAllowed(p, nextX, nextY) || !w.challengeStepAllowed(p, nextX, nextY) ||
 			!hiddenValleyDestinationAllowed(p, nextX, nextY, now) {
+			stopReason = "restricted_area"
 			w.publishPlayerStop(p)
 			break
 		}
 		if !w.newbieZoneDestinationAllowed(p, nextX, nextY) {
+			stopReason = "newbie_zone"
 			w.publishPlayerStop(p)
 			if p.Session != nil {
 				p.Session.Send(wire.MessagePanel(w.trFor(p, newbieZoneMessage)))
@@ -164,6 +169,7 @@ func (w *World) advancePlayerMovement(p *Player, now time.Time) {
 			break
 		}
 		if !w.terrain.RouteHeightCompatible(p.X, p.Y, nextX, nextY) {
+			stopReason = "terrain_changed"
 			w.publishPlayerStop(p)
 			break
 		}
@@ -173,19 +179,33 @@ func (w *World) advancePlayerMovement(p *Player, now time.Time) {
 		// never finish stacked with another entity in the gameplay space.
 		isFinalStep := p.MoveAuthorityStep+1 == len(p.MoveAuthorityRoute)
 		space := w.gameplaySpaceForPlayer(p)
-		if w.thornWallAt(nextX, nextY, space) || isFinalStep &&
-			w.positionOccupiedInGameplaySpace(nextX, nextY, space, nil, p, nil) {
+		if w.thornWallAt(nextX, nextY, space) {
+			stopReason = "thorn_wall"
+			w.publishPlayerStop(p)
+			break
+		}
+		if isFinalStep && w.positionOccupiedInGameplaySpace(nextX, nextY, space, nil, p, nil) {
+			stopReason = "destination_occupied"
 			w.publishPlayerStop(p)
 			break
 		}
 		p.X, p.Y = nextX, nextY
 		p.MoveAuthorityStep++
+		steps++
 		if city, ok := bindableCityAt(p.X, p.Y); ok {
 			lastCity = city
 		}
 	}
+	if w.isLoadtestPlayer(p) {
+		if steps != 0 {
+			loadtestMetrics.Add("movement_steps_executed", int64(steps))
+		}
+		if stopReason != "" {
+			loadtestMoveStops.Add(stopReason, 1)
+		}
+	}
 	p.MoveAuthorityX, p.MoveAuthorityY = p.X, p.Y
-	p.Char.X, p.Char.Y = p.X, p.Y
+	w.syncPublicPosition(p)
 	if shop := w.ghostShops[p.BrowsingGhostShopID]; shop == nil ||
 		!inView(p.X, p.Y, shop.X, shop.Y) {
 		p.BrowsingGhostShopID = 0

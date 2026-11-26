@@ -112,16 +112,26 @@ func Sanitize(message string) string {
 	var b strings.Builder
 	b.Grow(min(len(message), MaxMessage))
 	escape := false
+	csi := false
 	for _, r := range message {
 		switch {
 		case escape:
-			// CSI sequences end with a byte in @..~; other escapes end at once.
-			if r >= '@' && r <= '~' && r != '[' {
+			if !csi {
+				if r == '[' {
+					csi = true
+					continue
+				}
+				// Non-CSI escape sequences end at their first byte.
 				escape = false
+				continue
+			}
+			// CSI sequences end with a final byte in @..~.
+			if r >= '@' && r <= '~' {
+				escape, csi = false, false
 			}
 			continue
 		case r == 0x1b:
-			escape = true
+			escape, csi = true, false
 			continue
 		case r == '\t':
 		case unicode.IsControl(r):

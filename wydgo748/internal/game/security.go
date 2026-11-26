@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"log"
+	"sync"
 	"time"
 
 	"wydgo/internal/net"
@@ -198,6 +199,8 @@ func exactInboundPacketSize(opcode uint16) (int, bool) {
 	switch opcode {
 	case wire.OpDropListQuery:
 		return wire.DropListQuerySize, true
+	case wire.OpPartyManagerRequest:
+		return wire.PartyManagerReqSize, true
 	case wire.OpQuizAnswer:
 		return wire.QuizAnswerSize, true
 	case wire.OpPremiumBuy:
@@ -437,12 +440,17 @@ func (w *World) validPlayerMovePacket(p *Player, pkt []byte) bool {
 // plans remain valid after some steps, but only their untraveled suffix can
 // become authoritative.
 func (w *World) validatedPlayerMoveRoute(p *Player, pkt []byte) (uint16, uint16, []byte, []byte, bool) {
+	x, y, visual, authority, rejection := w.playerMoveRouteResult(p, pkt)
+	return x, y, visual, authority, rejection == ""
+}
+
+func (w *World) playerMoveRouteResult(p *Player, pkt []byte) (uint16, uint16, []byte, []byte, string) {
 	if p == nil || len(pkt) != 52 {
-		return 0, 0, nil, nil, false
+		return 0, 0, nil, nil, "packet_size"
 	}
 	targetX, targetY := actionTarget748(pkt)
 	if targetX == 0 || targetY == 0 || !w.terrain.Walkable(targetX, targetY) {
-		return 0, 0, nil, nil, false
+		return 0, 0, nil, nil, "destination_terrain"
 	}
 	startX := binary.LittleEndian.Uint16(pkt[12:14])
 	startY := binary.LittleEndian.Uint16(pkt[14:16])
@@ -451,7 +459,7 @@ func (w *World) validatedPlayerMoveRoute(p *Player, pkt []byte) (uint16, uint16,
 	}
 	if chebyshev(p.X, p.Y, startX, startY) > maxMovementVisualBridge ||
 		!w.terrain.Walkable(startX, startY) {
-		return 0, 0, nil, nil, false
+		return 0, 0, nil, nil, "origin_invalid"
 	}
 
 	x, y := int(startX), int(startY)
@@ -464,14 +472,14 @@ func (w *World) validatedPlayerMoveRoute(p *Player, pkt []byte) (uint16, uint16,
 		}
 		direction, ok := routeDirections[encoded]
 		if !ok {
-			return 0, 0, nil, nil, false
+			return 0, 0, nil, nil, "route_direction"
 		}
 		nextX, nextY := x+direction[0], y+direction[1]
 		if nextX <= 0 || nextY <= 0 || nextX >= 4096 || nextY >= 4096 {
-			return 0, 0, nil, nil, false
+			return 0, 0, nil, nil, "route_bounds"
 		}
 		if !w.terrain.RouteHeightCompatible(uint16(x), uint16(y), uint16(nextX), uint16(nextY)) {
-			return 0, 0, nil, nil, false
+			return 0, 0, nil, nil, "route_terrain"
 		}
 		x, y = nextX, nextY
 		wireRoute = append(wireRoute, encoded)
@@ -479,7 +487,7 @@ func (w *World) validatedPlayerMoveRoute(p *Player, pkt []byte) (uint16, uint16,
 	}
 	if len(wireRoute) > 0 {
 		if uint16(x) != targetX || uint16(y) != targetY {
-			return 0, 0, nil, nil, false
+			return 0, 0, nil, nil, "destination_mismatch"
 		}
 		// Choosing the last occurrence prevents a loop from forcing the
 		// character to repeat steps already traveled.
@@ -498,7 +506,7 @@ func (w *World) validatedPlayerMoveRoute(p *Player, pkt []byte) (uint16, uint16,
 			if found {
 				authority := append(prefix, wireRoute...)
 				if len(authority) <= maxMovementQueuedSteps {
-					return startX, startY, wireRoute, authority, true
+					return startX, startY, wireRoute, authority, ""
 				}
 			}
 			// 7.48 transmits plans continuously. A lost intermediate packet can
@@ -509,31 +517,31 @@ func (w *World) validatedPlayerMoveRoute(p *Player, pkt []byte) (uint16, uint16,
 				bridge, found := w.shortTerrainRoute(p.X, p.Y, startX, startY,
 					maxMovementVisualBridge)
 				if !found {
-					return 0, 0, nil, nil, false
+					return 0, 0, nil, nil, "bridge_unreachable"
 				}
 				authority := append(bridge, wireRoute...)
 				if len(authority) <= maxMovementQueuedSteps {
-					return startX, startY, wireRoute, authority, true
+					return startX, startY, wireRoute, authority, ""
 				}
 			}
-			return 0, 0, nil, nil, false
+			return 0, 0, nil, nil, "queued_steps_limit"
 		}
 		authority := append([]byte(nil), wireRoute[currentAt:]...)
-		return startX, startY, wireRoute, authority, true
+		return startX, startY, wireRoute, authority, ""
 	}
 	// Some intermediate 7.48 packets have no Route. They may report only a
 	// short, fully traversable segment. The server generates steps so the
 	// destination remains future movement, not a jump.
 	distance := chebyshev(p.X, p.Y, targetX, targetY)
 	if distance > movementSegmentLimit(p) {
-		return 0, 0, nil, nil, false
+		return 0, 0, nil, nil, "segment_limit"
 	}
 	authority, found := w.shortTerrainRoute(p.X, p.Y, targetX, targetY,
 		movementSegmentLimit(p))
 	if !found {
-		return 0, 0, nil, nil, false
+		return 0, 0, nil, nil, "segment_unreachable"
 	}
-	return p.X, p.Y, authority, authority, true
+	return p.X, p.Y, authority, authority, ""
 }
 
 func playerMovementPrefixTo(p *Player, targetX, targetY uint16) ([]byte, bool) {
@@ -581,23 +589,19 @@ func directMovementRoute(fromX, fromY, toX, toY uint16) []byte {
 	return route
 }
 
-type terrainRoutePredecessor struct {
-	previous uint32
-	step     byte
+const (
+	terrainRouteSearchWidth = maxMovementVisualBridge*2 + 1
+	terrainRouteSearchCells = terrainRouteSearchWidth * terrainRouteSearchWidth
+)
+
+type terrainRouteWorkspace struct {
+	parents [terrainRouteSearchCells]uint16
+	steps   [terrainRouteSearchCells]byte
+	depths  [terrainRouteSearchCells]uint8
+	queue   [terrainRouteSearchCells]uint16
 }
 
-type terrainRouteQueueEntry struct {
-	key   uint32
-	depth int
-}
-
-func terrainPositionKey(x, y uint16) uint32 {
-	return uint32(x)<<16 | uint32(y)
-}
-
-func terrainPositionFromKey(key uint32) (uint16, uint16) {
-	return uint16(key >> 16), uint16(key)
-}
+var terrainRouteWorkspaces = sync.Pool{New: func() any { return new(terrainRouteWorkspace) }}
 
 // shortTerrainRoute reconstructs only the short walk already shown visually
 // between two 0x366 packets. The client does not retransmit that turn in the
@@ -608,15 +612,24 @@ func (w *World) shortTerrainRoute(fromX, fromY, toX, toY uint16, maxSteps int) (
 	if fromX == toX && fromY == toY {
 		return nil, true
 	}
-	if maxSteps <= 0 || chebyshev(fromX, fromY, toX, toY) > maxSteps ||
+	if maxSteps <= 0 || maxSteps > maxMovementVisualBridge ||
+		chebyshev(fromX, fromY, toX, toY) > maxSteps ||
 		!w.terrain.Walkable(fromX, fromY) || !w.terrain.Walkable(toX, toY) {
 		return nil, false
 	}
-	startKey := terrainPositionKey(fromX, fromY)
-	targetKey := terrainPositionKey(toX, toY)
-	predecessors := map[uint32]terrainRoutePredecessor{startKey: {}}
-	queue := make([]terrainRouteQueueEntry, 1, (maxSteps*2+1)*(maxSteps*2+1))
-	queue[0] = terrainRouteQueueEntry{key: startKey}
+	gridWidth := maxSteps*2 + 1
+	gridCells := gridWidth * gridWidth
+	startIndex := maxSteps*gridWidth + maxSteps
+	targetGridX := int(toX) - int(fromX) + maxSteps
+	targetGridY := int(toY) - int(fromY) + maxSteps
+	targetIndex := targetGridY*gridWidth + targetGridX
+	workspace := terrainRouteWorkspaces.Get().(*terrainRouteWorkspace)
+	defer terrainRouteWorkspaces.Put(workspace)
+	clear(workspace.parents[:gridCells])
+	workspace.parents[startIndex] = uint16(startIndex + 1)
+	workspace.depths[startIndex] = 0
+	workspace.queue[0] = uint16(startIndex)
+	tail := 1
 	// Deterministic order. BFS still finds the fewest steps; diagonals closed
 	// by two walls are rejected, as in LOS.
 	steps := [...]struct {
@@ -627,44 +640,53 @@ func (w *World) shortTerrainRoute(fromX, fromY, toX, toY uint16, maxSteps int) (
 		{'8', 0, 1}, {'7', -1, 1}, {'4', -1, 0}, {'1', -1, -1},
 	}
 
-	for head := 0; head < len(queue); head++ {
-		current := queue[head]
-		if current.depth >= maxSteps {
+	for head := 0; head < tail; head++ {
+		currentIndex := int(workspace.queue[head])
+		currentDepth := int(workspace.depths[currentIndex])
+		if currentDepth >= maxSteps {
 			continue
 		}
-		x, y := terrainPositionFromKey(current.key)
+		x := int(fromX) + currentIndex%gridWidth - maxSteps
+		y := int(fromY) + currentIndex/gridWidth - maxSteps
 		for _, step := range steps {
 			nextX, nextY := int(x)+step.dx, int(y)+step.dy
 			if nextX <= 0 || nextY <= 0 || nextX >= 4096 || nextY >= 4096 {
 				continue
 			}
+			gridX := nextX - int(fromX) + maxSteps
+			gridY := nextY - int(fromY) + maxSteps
+			if gridX < 0 || gridY < 0 || gridX >= gridWidth || gridY >= gridWidth {
+				continue
+			}
 			nx, ny := uint16(nextX), uint16(nextY)
-			if !w.terrain.RouteHeightCompatible(x, y, nx, ny) {
+			if !w.terrain.RouteHeightCompatible(uint16(x), uint16(y), nx, ny) {
 				continue
 			}
 			if step.dx != 0 && step.dy != 0 &&
-				!w.terrain.Walkable(uint16(int(x)+step.dx), y) &&
-				!w.terrain.Walkable(x, uint16(int(y)+step.dy)) {
+				!w.terrain.Walkable(uint16(int(x)+step.dx), uint16(y)) &&
+				!w.terrain.Walkable(uint16(x), uint16(int(y)+step.dy)) {
 				continue
 			}
-			nextKey := terrainPositionKey(nx, ny)
-			if _, seen := predecessors[nextKey]; seen {
+			nextIndex := gridY*gridWidth + gridX
+			if workspace.parents[nextIndex] != 0 {
 				continue
 			}
-			predecessors[nextKey] = terrainRoutePredecessor{previous: current.key, step: step.encoded}
-			if nextKey == targetKey {
-				reversed := make([]byte, 0, current.depth+1)
-				for key := targetKey; key != startKey; {
-					predecessor := predecessors[key]
-					reversed = append(reversed, predecessor.step)
-					key = predecessor.previous
+			workspace.parents[nextIndex] = uint16(currentIndex + 1)
+			workspace.steps[nextIndex] = step.encoded
+			workspace.depths[nextIndex] = uint8(currentDepth + 1)
+			if nextIndex == targetIndex {
+				route := make([]byte, currentDepth+1)
+				for index, routeIndex := len(route)-1, nextIndex; index >= 0; index-- {
+					route[index] = workspace.steps[routeIndex]
+					routeIndex = int(workspace.parents[routeIndex]) - 1
 				}
-				for left, right := 0, len(reversed)-1; left < right; left, right = left+1, right-1 {
-					reversed[left], reversed[right] = reversed[right], reversed[left]
-				}
-				return reversed, true
+				return route, true
 			}
-			queue = append(queue, terrainRouteQueueEntry{key: nextKey, depth: current.depth + 1})
+			if tail >= gridCells {
+				return nil, false
+			}
+			workspace.queue[tail] = uint16(nextIndex)
+			tail++
 		}
 	}
 	return nil, false

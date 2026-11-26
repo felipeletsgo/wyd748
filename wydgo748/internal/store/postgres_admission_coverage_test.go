@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"net"
 	"strings"
 	"testing"
 
@@ -35,6 +36,19 @@ func TestPostgresConstructorsRejectMissingAndMalformedURLs(t *testing.T) {
 	store, err := NewPostgresStore(context.Background(), PostgresConfig{FenceGameInstance: true, FenceChannel: 2})
 	if err == nil || store != nil || !strings.Contains(err.Error(), "database URL is missing") {
 		t.Fatalf("fenced startup did not reach URL validation: store=%v err=%v", store, err)
+	}
+
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	address := listener.Addr().String()
+	if err := listener.Close(); err != nil {
+		t.Fatal(err)
+	}
+	store, err = NewPostgresStore(context.Background(), PostgresConfig{URL: "postgres://test:test@" + address + "/wyd?connect_timeout=1"})
+	if err == nil || store != nil || !strings.Contains(err.Error(), "connect to PostgreSQL") {
+		t.Fatalf("unreachable PostgreSQL endpoint result: store=%v err=%v", store, err)
 	}
 }
 

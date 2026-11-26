@@ -1,10 +1,12 @@
 package game
 
 import (
+	"encoding/binary"
 	"testing"
 	"time"
 
 	"wydgo/internal/model"
+	"wydgo/internal/wire"
 )
 
 func huntressSkillChar(learned uint32) *model.Char {
@@ -82,5 +84,97 @@ func TestHuntressAffectsFollowOfficialServer(t *testing.T) {
 	// Spirit Change, mortal: MP/4 + (Special[2]+Level)/4 = 140 moves to HP + 750.
 	if e := apply(0, model.Affect{Type: 38, Level: 40}); e.MaxHP != 1890 || e.MaxMP != 260 {
 		t.Fatalf("Spirit Change HP=%d MP=%d, want 1890/260", e.MaxHP, e.MaxMP)
+	}
+}
+
+func TestEnchantFrostPvPFromCatalog(t *testing.T) {
+	catalog, terrain := reportTestCatalog(t), pvpTestTerrain()
+	for _, test := range []struct {
+		name           string
+		bow, enchanted bool
+		immune         bool
+		hitSkill       int16
+		roll           int
+		wantSlow       bool
+	}{
+		{"physical", true, true, false, -1, 0, true},
+		{"offensive-skill", true, true, false, 94, 0, true},
+		{"proc-lost", true, true, false, -1, 1, false},
+		{"miss", true, true, false, -1, 99, false},
+		{"immune", true, true, true, -1, 0, false},
+		{"no-buff", true, false, false, -1, 0, false},
+		{"no-bow", false, true, false, -1, 0, false},
+	} {
+		for targetClass, targetName := range pvpTestClasses {
+			t.Run(test.name+"/"+targetName, func(t *testing.T) {
+				caster, _ := networkedTestPlayer(1, "Huntress", 2090, 2000)
+				target, _ := networkedTestPlayer(2, "Enemy", 2091, 2000)
+				target.Char.Class = byte(targetClass)
+				w := worldWithNetworkedPlayers(caster, target)
+				clock := newFakeClock(time.Unix(1800000000, 0))
+				w.clock, w.terrain, w.rng = clock, terrain, fixedRNG{value: test.roll}
+				w.items, w.skills = catalog.Items, catalog.Skills
+				caster.PKMode, target.PKMode = true, true
+				caster.show(target.ID)
+				target.show(caster.ID)
+				caster.Char.Class, caster.Char.LearnedSkill = 3, (1<<(74-72))|(1<<(94-72))
+				caster.Char.Score.Mastery[1] = 100
+				if test.bow {
+					caster.Char.Equip[6] = model.Item{Index: 816} // Small Bow
+				}
+				target.Char.Score.Dex, target.Char.Score.MaxHP = 1000, 100000
+				for _, p := range []*Player{caster, target} {
+					w.recalcPlayer(p.Char)
+					setPlayerCurMP(p.Char, playerMaxMP(p.Char))
+					setPlayerCurHP(p.Char, playerMaxHP(p.Char))
+				}
+				if test.roll == 99 {
+					target.Char.RuntimeScore.Dex = 4000
+				}
+				send := func(pkt []byte, tick uint32) {
+					binary.LittleEndian.PutUint32(pkt[8:12], tick)
+					wire.FinishPacket(pkt, 1)
+					if !wire.Decrypt(pkt) {
+						t.Fatal("invalid combat packet")
+					}
+					w.handle(command{s: caster.Session, pkt: pkt})
+				}
+				if test.enchanted {
+					send(wire.SkillHit(caster.ID, caster.ID, caster.X, caster.Y, caster.X, caster.Y,
+						0, 0, 0, 0, enchantFrostSkill, 5, 1), 1000)
+					if !hasActiveAffectAt(caster.Char, 27, clock.Now()) {
+						t.Fatal("Enchant Frost did not cast")
+					}
+				}
+				if test.immune {
+					setAffectAt(target.Char, 19, 15, 100, 150, clock.Now())
+				}
+				clock.Advance(time.Second)
+				hp, movement, attack := playerCurHP(target.Char), movementStepInterval(target), attackIntervalFor(target.Char)
+				if test.hitSkill < 0 {
+					send(wire.AttackHit(caster.ID, target.ID, caster.X, caster.Y, target.X, target.Y, 0, 0, 0, 0), 2000)
+				} else {
+					send(wire.SkillHit(caster.ID, target.ID, caster.X, caster.Y, target.X, target.Y,
+						0, 0, 0, 0, test.hitSkill, 5, 1), 2000)
+				}
+				if (playerCurHP(target.Char) < hp) != (test.roll != 99) {
+					t.Fatalf("unexpected combat hit result at accuracy %d", playerVersusPlayerAccuracy(caster.Char, target.Char))
+				}
+				slow := activePlayerAffectAt(target.Char, 1, clock.Now())
+				if (slow != nil) != test.wantSlow {
+					t.Fatalf("slow = %+v, want application %v", slow, test.wantSlow)
+				}
+				if test.wantSlow && (slow.Value != w.skills[36].AffectValue ||
+					slow.ExpiresAt.Sub(clock.Now()) != 8*time.Second || slow.OwnerCharacterUID != caster.Char.UID ||
+					movementStepInterval(target) <= movement || attackIntervalFor(target.Char) != attack) {
+					t.Fatalf("PvP slow did not use the Blizzard affect: %+v", slow)
+				}
+				clock.Advance(8 * time.Second)
+				w.tickPlayerAffects(clock.Now())
+				if hasActiveAffectAt(target.Char, 1, clock.Now()) || movementStepInterval(target) != movement {
+					t.Fatal("expired slow retained its movement penalty")
+				}
+			})
+		}
 	}
 }

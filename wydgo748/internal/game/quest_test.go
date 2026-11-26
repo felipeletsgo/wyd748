@@ -5,7 +5,6 @@ import (
 	"reflect"
 	"testing"
 
-	"wydgo/internal/data"
 	"wydgo/internal/model"
 	"wydgo/internal/wire"
 )
@@ -250,52 +249,33 @@ func TestQuestRepetivelNaoMarcaConclusao(t *testing.T) {
 	}
 }
 
-func TestCasinoGuideTeleportsFromArmia(t *testing.T) {
+func TestCasinoGuideTeleportsFromConfiguredSpawn(t *testing.T) {
 	const guide = "CasinoGuide"
 	w := newZoneTestWorld()
+	w.terrain = loadedFlatTerrain()
+	def := questNPC(guide, 43)
+	def.Tipo = model.TipoNPC
+	def.Equip.Rosto.Index = 58
+	quest := simpleQuest(23, guide)
+	quest.Repeatable = true
+	quest.Rewards.Teleport = &model.QuestTeleport{X: 4059, Y: 3998}
+	quests := model.QuestFile{Version: model.QuestFileVersion, Quests: []model.QuestDef{quest}}
 	var err error
-	w.terrain, err = data.LoadTerrain("../../data/world/maps/HeightMap.dat", "../../data/world/maps/AttributeMap.dat")
+	w.questsByNPC, err = indexQuests(quests, []model.NPCDef{def})
 	if err != nil {
 		t.Fatal(err)
 	}
-	npcs, err := data.LoadNPCs("../../data/npcs")
-	if err != nil {
-		t.Fatal(err)
-	}
-	quests, err := data.LoadQuests("../../data/content/quests.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	w.questsByNPC, err = indexQuests(quests, npcs)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var def *model.NPCDef
-	for i := range npcs {
-		if npcs[i].Name == guide {
-			def = &npcs[i]
-			break
-		}
-	}
-	if def == nil || def.Tipo != model.TipoNPC || def.Equip.Rosto.Index != 58 || def.Score == nil || def.Score.Merchant != 43 {
-		t.Fatalf("invalid Casino guide template: %+v", def)
-	}
-	generators, err := data.LoadChannelNPCGener("../../data/spawns/NPCGener.txt")
-	if err != nil {
-		t.Fatal(err)
-	}
-	p := addZonePlayer(w, 1, 2100, 2096, 500)
+	const x, y = 2100, 2095
+	p := addZonePlayer(w, 1, x, y+1, 500)
 	p.Char.Gold = 100
 	st := &atomicCharStateMemoryStore{}
 	w.store = st
 	p.Char.UID = "casino-visitor"
-	for _, generator := range generators {
-		if generator.Enabled && generator.Leader == guide {
-			w.spawnGroup(&generState{def: generator, leader: def, follower: def})
-		}
-	}
-	if len(w.mobs) != 1 || w.mobs[0].X != 2100 || w.mobs[0].Y != 2095 {
-		t.Fatalf("expected one Casino guide at (2100,2095), got %v", w.mobs)
+	spawn := model.NPCGener{Leader: guide, Enabled: true, MaxNumMob: 1}
+	spawn.Segments[0] = model.GenerSegment{X: x, Y: y}
+	w.spawnGroup(&generState{def: spawn, leader: &def, follower: &def})
+	if len(w.mobs) != 1 || w.mobs[0].X != x || w.mobs[0].Y != y {
+		t.Fatalf("guide did not use its fixture position: %v", w.mobs)
 	}
 	pkt := useNPCPacket(w.mobs[0].ID)
 	pkt[16] = 1

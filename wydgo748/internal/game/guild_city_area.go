@@ -35,6 +35,10 @@ func (w *World) guildCityAreaAllowed(ch *model.Char, x, y uint16) bool {
 	if w.guilds == nil {
 		return false // Missing ownership data is not an unowned city.
 	}
+	if city == len(w.guilds.Wars.Cities.Territories) && w.noatumBattleActive(w.now()) && noatumArena.contains(x, y) {
+		g, _ := w.guildOf(ch)
+		return g != nil
+	}
 	owner := w.guilds.Wars.Castle.Owner
 	if city < len(w.guilds.Wars.Cities.Territories) {
 		owner = w.guilds.Wars.Cities.Territories[city].Owner

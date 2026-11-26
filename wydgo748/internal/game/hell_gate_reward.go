@@ -154,7 +154,7 @@ func (w *World) hellGateRewardProposal(inst *ItemInstance, plan *criticalInstanc
 		}
 	}
 	publish := func() { publishHellGateExperience(w, changes) }
-	return w.queueCriticalInstanceAccounts(members[0], members, accountChanges, plan, apply, publish, nil, nil)
+	return w.queueCriticalInstanceRewardAccounts(members[0], members, accountChanges, plan, apply, publish, nil, nil)
 }
 
 // queueCriticalHellGateExperience prepares the configured EXP grant, honoring

@@ -68,6 +68,8 @@ func TestPostgresPlayerStateBatchCommitsAndRollsBackAtomically(t *testing.T) {
 	uid := owner.Chars[0].UID
 	owner.Chars[0].ArchLevel370, owner.Chars[0].Gold = true, 81
 	peer.CargoGold = 32
+	ownerItem, peerItem := owner.Chars[0].Inv[0], peer.Chars[0].Inv[0]
+	owner.Chars[0].Inv[0], peer.Chars[0].Inv[0] = peerItem, ownerItem
 	state := &model.CharState{Version: model.CharStateVersion, SpecialCoins: map[string]uint32{"fame": 1}}
 	if err := st.SavePlayerStateBatch(nil, uid, state, owner, peer); err != nil {
 		t.Fatal(err)
@@ -82,6 +84,15 @@ func TestPostgresPlayerStateBatchCommitsAndRollsBackAtomically(t *testing.T) {
 		if err != nil || loadedPeer == nil || loadedPeer.CargoGold != 32 {
 			t.Fatalf("peer state did not commit or was partially overwritten: %v", err)
 		}
+		var transferred int
+		if err := st.pool.QueryRow(context.Background(), `
+			SELECT count(*) FROM item_instances
+			WHERE (uid=$1 AND account_key=$2) OR (uid=$3 AND account_key=$4)`,
+			currentUID(peerItem.UID), strings.ToLower(owner.Name),
+			currentUID(ownerItem.UID), strings.ToLower(peer.Name)).
+			Scan(&transferred); err != nil || transferred != 2 {
+			t.Fatalf("item transfer did not commit or was partially overwritten: count=%d error=%v", transferred, err)
+		}
 		loadedState, err := st.LoadCharState(uid)
 		if err != nil || !reflect.DeepEqual(loadedState, state) {
 			t.Fatalf("sidecar state did not commit or was partially overwritten: state=%+v error=%v", loadedState, err)
@@ -91,11 +102,13 @@ func TestPostgresPlayerStateBatchCommitsAndRollsBackAtomically(t *testing.T) {
 	// The conflicting item belongs to a third account, so rejection must come
 	// from the durable ledger rather than duplicate detection within this batch.
 	owner.Chars[0].Gold, peer.CargoGold = 99, 55
+	owner.Chars[0].Inv[0], peer.Chars[0].Inv[0] = ownerItem, peerItem
 	peer.Chars[0].Inv[1] = foreign.Chars[0].Inv[0]
 	if err := st.SavePlayerStateBatch(nil, uid, &model.CharState{SpecialCoins: map[string]uint32{"fame": 0}}, owner, peer); !IsWriteRejected(err) {
 		t.Fatalf("ledger conflict did not return a certified atomic rejection: %v", err)
 	}
 	assertCommitted()
+	owner.Chars[0].Inv[0], peer.Chars[0].Inv[0] = peerItem, ownerItem
 	peer.Chars[0].Inv[1] = model.Item{}
 	if err := st.SavePlayerStateBatch(nil, uid, nil, owner, peer); err != nil {
 		t.Fatal(err)

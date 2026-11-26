@@ -233,6 +233,21 @@ int RunUiGridSafetyTests(int& checks)
             "A27-03 row bounds are exact");
     }
 
+    {
+        struct Effect { char cEffect; char cValue; };
+        char text[128]{};
+        const Effect sale[3]{};
+        const Effect expiry[3]{{EF_MONTH, 11}, {EF_DATE, 24}, {EF_YEAR, 26}};
+        const Effect year2000[3]{{EF_DATE, 1}, {EF_YEAR, 0}, {EF_MONTH, 1}};
+        const Effect invalid[3]{{EF_DATE, 24}, {EF_YEAR, 26}, {EF_MONTH, 13}};
+        check(!timed_mount_tooltip::FormatExpiry(sale, "Validity", text), "stock has no expiration date");
+        check(timed_mount_tooltip::FormatExpiry(expiry, "Validade", text) &&
+            std::strcmp(text, "Validade 2026-11-24") == 0, "mount expiration contains only the projected date");
+        check(timed_mount_tooltip::FormatExpiry(year2000, "Validity", text) &&
+            std::strcmp(text, "Validity 2000-01-01") == 0, "year offset zero is a complete date");
+        check(!timed_mount_tooltip::FormatExpiry(invalid, "Validity", text), "invalid month is hidden");
+    }
+
     // C-35: append without using the destination as a printf source.
     {
         char price[128] = "Price 1,010";

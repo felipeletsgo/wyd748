@@ -1,0 +1,130 @@
+{
+  "activation": {
+    "activeRelease": "/srv/wyd-go/releases/20261121T171126Z",
+    "previousRelease": "/srv/wyd-go/releases/20261120T194118Z",
+    "activationStarted": "2026-11-21T17:11:44Z",
+    "clientsAtShutdown": 0,
+    "serverSha256": "e1a64beb041096403640c85f20508a65f93335b106123c6030a76a72fda2e510",
+    "backup": {
+      "at": "2026-11-21T17:11:45Z",
+      "archive": "wydgo-20261121T171144Z.dump",
+      "bytes": 560082,
+      "sha256": "5c4abedf5869da239a9037b30cbcf39a2050bdb1e122a52c312d290baf7756a6"
+    },
+    "services": {
+      "wyd-game@1.service": {
+        "MainPID": "3614252",
+        "NRestarts": "0",
+        "ActiveState": "active"
+      },
+      "wyd-game@2.service": {
+        "MainPID": "3614253",
+        "NRestarts": "0",
+        "ActiveState": "active"
+      },
+      "wyd-player.service": {
+        "MainPID": "2112021",
+        "NRestarts": "0",
+        "ActiveState": "active"
+      },
+      "wyd-log-reader.service": {
+        "MainPID": "3492336",
+        "NRestarts": "0",
+        "ActiveState": "active"
+      },
+      "postgresql@18-main.service": {
+        "MainPID": "2111984",
+        "NRestarts": "0",
+        "ActiveState": "active"
+      },
+      "caddy.service": {
+        "MainPID": "826",
+        "NRestarts": "0",
+        "ActiveState": "active"
+      }
+    },
+    "readiness": {
+      "8082": 200,
+      "8083": 200
+    },
+    "listeners": [
+      8281,
+      8282
+    ]
+  },
+  "prepared": {
+    "candidate": "/srv/wyd-go/releases/20261121T171126Z",
+    "previous": "/srv/wyd-go/releases/20261120T194118Z",
+    "changed": [
+      "game/data/content/language/en.txt",
+      "game/data/content/language/pt.txt",
+      "game/data/content/quests.json",
+      "game/wyd-server"
+    ],
+    "inodesBefore": 3820,
+    "inodesAfter": 3710
+  },
+  "payload": {
+    "wyd-server": {
+      "path": "game/wyd-server",
+      "before": "250386a274cd8f153f6110860aef714f1b53fcbb4b1a46a0d5db60958e4d178d",
+      "after": "e1a64beb041096403640c85f20508a65f93335b106123c6030a76a72fda2e510"
+    },
+    "quests.json": {
+      "path": "game/data/content/quests.json",
+      "before": "d2096c14b111d77d83436705973c64f8b56cc99817bb68cdcafb9a58ae42ac7c",
+      "after": "e4e413bac79f616fb471cb813e12e7ac856699227a0b1bb481276b5c24466d8b"
+    },
+    "pt.txt": {
+      "path": "game/data/content/language/pt.txt",
+      "before": "291b569570765bdd138644e7a0716b6ca30e89ba3cce5086539060dbe20c905d",
+      "after": "3301baab05e860bd81cece05229785bfc3dd3498effdec4382b83446080db5ad"
+    },
+    "en.txt": {
+      "path": "game/data/content/language/en.txt",
+      "before": "46cac56bff92be9bff875b1d90fa31c03eba30f5939b84de223a50ea1a96b79c",
+      "after": "3491495ba5ce5fa38f9048ff641f7a70c8169d80575014883dcf76b746b8169f"
+    }
+  },
+  "changes": [
+    "Show missing entry ticket feedback for paid level quests, including the required Scout’s Mana for Hydra.",
+    "Start Elf admission at displayed level 321.",
+    "Group quest rewards 4117–4121 with the active Gold Angel.",
+    "Apply Silver and Gold Flash evolution to the equipped fairy."
+  ],
+  "publicFeed": "48116 patch-48116.zip",
+  "admission": {
+    "at": "2026-11-21T17:12:21.302633+00:00",
+    "results": [
+      {
+        "port": 8281,
+        "revision": 115,
+        "opcode": "0x101",
+        "message": "Atualização necessária. Feche o jogo e abra o launcher para atualizar."
+      },
+      {
+        "port": 8281,
+        "revision": 116,
+        "opcode": "0x101",
+        "message": "Conta ou senha incorreta."
+      },
+      {
+        "port": 8282,
+        "revision": 115,
+        "opcode": "0x101",
+        "message": "Client update required. Close the game and run the launcher to update."
+      },
+      {
+        "port": 8282,
+        "revision": 116,
+        "opcode": "0x101",
+        "message": "Wrong account or password."
+      }
+    ],
+    "realAccountAuthenticated": false
+  },
+  "postCheck": {
+    "errorJournalEntries": 0,
+    "gameplayAcceptance": "pending"
+  }
+}

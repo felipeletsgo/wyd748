@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"log"
 	"time"
 
@@ -109,6 +110,32 @@ func (s *PostgresStore) ReadChannelMessages(self string, channel byte, lastID in
 	return messages, rows.Err()
 }
 
+// ReadChannelMessagesAfterID pages strictly forward past afterID when a single
+// ReadChannelMessages batch hits its row limit inside channelMessageLag.
+func (s *PostgresStore) ReadChannelMessagesAfterID(self string, channel byte, afterID int64, since time.Time, limit int) ([]ChannelMessage, error) {
+	ctx, cancel := s.postgresReadContext()
+	defer cancel()
+	rows, err := s.pool.Query(ctx, `SELECT id, source, target, kind, payload FROM channel_messages
+		WHERE created_at > $4 AND (target = 0 OR target = $2) AND source <> $1
+		AND id > $3
+		ORDER BY id LIMIT $5`, self, int16(channel), afterID, since, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var messages []ChannelMessage
+	for rows.Next() {
+		var message ChannelMessage
+		var target int16
+		if err := rows.Scan(&message.ID, &message.Source, &target, &message.Kind, &message.Payload); err != nil {
+			return nil, err
+		}
+		message.Target = byte(target)
+		messages = append(messages, message)
+	}
+	return messages, rows.Err()
+}
+
 // CleanupChannelMessages removes messages older than ten minutes.
 func (s *PostgresStore) CleanupChannelMessages() error {
 	ctx, cancel := s.postgresContext()
@@ -134,6 +161,11 @@ func (s *PostgresStore) ListenChannelMessages(ctx context.Context, wake func()) 
 	}
 }
 
+const (
+	postgresListenPingInterval = 30 * time.Second
+	postgresListenPingTimeout  = 5 * time.Second
+)
+
 // listen holds one connection outside the pool and reports each payload of
 // the notification channel until an error or ctx ends.
 func (s *PostgresStore) listen(ctx context.Context, channel string, payload func(string)) error {
@@ -147,10 +179,25 @@ func (s *PostgresStore) listen(ctx context.Context, channel string, payload func
 		return err
 	}
 	for {
-		notification, err := conn.WaitForNotification(ctx)
-		if err != nil {
-			return err
+		waitCtx, cancelWait := context.WithTimeout(ctx, postgresListenPingInterval)
+		notification, err := conn.WaitForNotification(waitCtx)
+		cancelWait()
+		if err == nil {
+			payload(notification.Payload)
+			continue
 		}
-		payload(notification.Payload)
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if errors.Is(err, context.DeadlineExceeded) {
+			pingCtx, cancelPing := context.WithTimeout(ctx, postgresListenPingTimeout)
+			pingErr := conn.Ping(pingCtx)
+			cancelPing()
+			if pingErr == nil {
+				continue
+			}
+			return pingErr
+		}
+		return err
 	}
 }

@@ -21,6 +21,7 @@ type globalDropState struct {
 type globalDropReceipt struct {
 	command control.GlobalDropCommand
 	result  control.GlobalDropResult
+	at      time.Time
 }
 type globalDropRequest struct {
 	ctx       context.Context
@@ -128,8 +129,16 @@ func (w *World) handleGlobalDrop(req *globalDropRequest) {
 	// current event. This permits at most one extra receipt until restart.
 	canStop := c.Action == "stop" && result.Status.Active && c.ExpectedEventID == result.Status.EventID
 	if len(w.globalDropReceipts) >= 1024 && !canStop {
-		finish("operation_capacity")
-		return
+		now := w.now()
+		for k, entry := range w.globalDropReceipts {
+			if !entry.at.IsZero() && now.Sub(entry.at) > staffReceiptTTL {
+				delete(w.globalDropReceipts, k)
+			}
+		}
+		if len(w.globalDropReceipts) >= 1024 {
+			finish("operation_capacity")
+			return
+		}
 	}
 	code := "ok"
 	switch {
@@ -165,7 +174,7 @@ func (w *World) handleGlobalDrop(req *globalDropRequest) {
 	if w.globalDropReceipts == nil {
 		w.globalDropReceipts = make(map[string]globalDropReceipt)
 	}
-	w.globalDropReceipts[key] = globalDropReceipt{command: c, result: result}
+	w.globalDropReceipts[key] = globalDropReceipt{command: c, result: result, at: w.now()}
 	log.Printf("[web-admin] global-drop actor=%q operation=%q action=%q reason=%q result=%q item=%d rate=%d max=%d seconds=%d", req.actor, c.OperationID, c.Action, c.Reason, code, c.ItemID, c.RatePercent, c.MaxDrops, c.DurationSeconds)
 	req.reply <- result
 }

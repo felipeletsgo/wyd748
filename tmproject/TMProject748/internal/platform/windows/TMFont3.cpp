@@ -226,78 +226,64 @@ int TMFont3::Render()
 			g_pDevice->SetRenderState(D3DRS_FOGENABLE, 0);
 			g_pDevice->SetRenderState(D3DRS_ZENABLE, 0);
 
-			char szText[256]{};
-			strcpy(szText, m_Font2.GetText());
+			const char* const text = m_Font2.GetText();
+			const unsigned int alpha = (unsigned int)((1.0f - m_fVisualProgress) * 255.0f) << 24;
+			const float scale = RenderDevice::m_fUIScaleX * m_fCurrScale;
+			static_assert(sizeof(m_stNum) / sizeof(m_stNum[0]) == RenderDevice::MaxDamageGlyphs);
+			RenderDevice::DamageGlyph glyphs[RenderDevice::MaxDamageGlyphs];
+			unsigned glyphCount = 0;
+			IDirect3DTexture9* batchTexture = nullptr;
 
 			for (int i = 0; i < m_nStrLen; ++i)
 			{
 				// Digit glyphs index the set; an absent or short set skips the glyph.
-				if (UITextureCoordAt(pUISet, m_stNum[i].nTexIndex))
+				if (const auto* coord = UITextureCoordAt(pUISet, m_stNum[i].nTexIndex))
 				{
-					auto pTexture = g_pTextureManager->GetUITexture(pUISet->pTextureCoord[m_stNum[i].nTexIndex].nTextureIndex, 2000);
+					auto pTexture = g_pTextureManager->GetUITexture(coord->nTextureIndex, 2000);
 
 					if (pTexture)
 					{
-						float fStartX = (float)pUISet->pTextureCoord[m_stNum[i].nTexIndex].nStartX;
-						float fStartY = (float)pUISet->pTextureCoord[m_stNum[i].nTexIndex].nStartY;
-						float fWidth = (float)pUISet->pTextureCoord[m_stNum[i].nTexIndex].nWidth;
-						float fHeight = (float)pUISet->pTextureCoord[m_stNum[i].nTexIndex].nHeight;
+						float fStartX = (float)coord->nStartX;
+						float fStartY = (float)coord->nStartY;
+						float fWidth = (float)coord->nWidth;
+						float fHeight = (float)coord->nHeight;
 						float fTemp = fHalfLen == 0.0 ? 0.0f : ((float)i - fHalfLen) / fHalfLen;
 					
 						float fX;
 						if (m_nType != 5 && m_nType != 6)
 							fX = ((float)(m_stNum[i].nX
-								+ pUISet->pTextureCoord[m_stNum[i].nTexIndex].nDestX)
+								+ coord->nDestX)
 								+ ((((-fTemp * fWidth) * fHalfLen)
 									* 0.30000001f)
 									* (float)(0.55000001f - m_fCurrScale)))
 							+ (float)m_vecPosition.x;
 						else
 							fX = ((float)(m_stNum[i].nX
-								+ pUISet->pTextureCoord[m_stNum[i].nTexIndex].nDestX)
+								+ coord->nDestX)
 								+ ((((-fTemp * fWidth) * fHalfLen)
 									* 1.0f)
 									* (float)(1.3f - m_fCurrScale)))
 							+ (float)m_vecPosition.x;
 
-						float fY = (float)(m_stNum[i].nY + pUISet->pTextureCoord[m_stNum[i].nTexIndex].nDestY)
+						float fY = (float)(m_stNum[i].nY + coord->nDestY)
 							+ (float)m_vecPosition.y;
 
-						unsigned int dwColorValue = (unsigned int)((float)(1.0f - m_fVisualProgress) * 255.0f) << 24;
+						// Preserve the existing digit offset for every damage type.
+						if (text[i] == '1')
+							fX -= 3.0f * RenderDevice::m_fUIScaleY;
 
-						if (szText[i] == '1' && (m_nType != 5 || m_nType != 6))
-							g_pDevice->RenderRectTexDamage(
-								fStartX,
-								fStartY,
-								fWidth,
-								fHeight,
-								fX - (float)(3.0f * RenderDevice::m_fUIScaleY),
-								fY,
-								fWidth,
-								fHeight,
-								pTexture,
-								0xFFFFFF | dwColorValue,
-								1,
-								0.0f,
-								RenderDevice::m_fUIScaleX * m_fCurrScale);
-						else
-							g_pDevice->RenderRectTexDamage(
-								fStartX,
-								fStartY,
-								fWidth,
-								fHeight,
-								fX,
-								fY,
-								fWidth,
-								fHeight,
-								pTexture,
-								0xFFFFFF | dwColorValue,
-								1,
-								0.0f,
-								RenderDevice::m_fUIScaleX * m_fCurrScale);
+						if (glyphCount && batchTexture != pTexture)
+						{
+							g_pDevice->RenderDamageGlyphs(glyphs, glyphCount, batchTexture, 0xFFFFFF | alpha, scale);
+							glyphCount = 0;
+						}
+						batchTexture = pTexture;
+						glyphs[glyphCount++] = {fStartX, fStartY, fWidth, fHeight, fX, fY};
 					}
 				}
 			}
+			if (glyphCount)
+				g_pDevice->RenderDamageGlyphs(glyphs, glyphCount, batchTexture, 0xFFFFFF | alpha, scale);
 			g_pDevice->SetRenderState(D3DRS_ZENABLE, 1u);
 		}
 	}

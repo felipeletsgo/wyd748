@@ -106,9 +106,15 @@ func (w *World) releaseVerifiedQuarantine(id uint64, status string) bool {
 		delete(w.criticalQuarantineXID, id)
 		return false
 	}
-	if continuation := w.criticalWrites.continuations[id]; continuation != nil && continuation.sharedWorld {
+	continuation := w.criticalWrites.continuations[id]
+	if continuation != nil && continuation.sharedWorld {
 		delete(w.criticalQuarantineXID, id)
 		return false
+	}
+	if continuation != nil && continuation.releaseQuarantine != nil {
+		release := continuation.releaseQuarantine
+		continuation.releaseQuarantine = nil
+		release(status)
 	}
 	delete(queue.pending, id)
 	// Another unresolved quarantine of the same participant keeps its fence.

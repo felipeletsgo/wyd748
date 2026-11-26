@@ -40,6 +40,15 @@ func (s *Server) Serve(listener net.Listener) error {
 			}
 			return err
 		}
+		if s.Authorize == nil || s.Authorize(conn) != nil {
+			go func() {
+				defer conn.Close()
+				_ = conn.SetDeadline(time.Now().Add(time.Second))
+				_, _ = readRequest(conn)
+				_ = writeResponse(conn, Response{Version: 1, Error: "forbidden"})
+			}()
+			continue
+		}
 		select {
 		case slots <- struct{}{}:
 			go func() {

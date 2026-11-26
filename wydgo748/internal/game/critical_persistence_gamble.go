@@ -29,7 +29,7 @@ func (w *World) queueGamble(p *Player, kind, bet uint32) error {
 	if w.shuttingDown || q.stopping {
 		return errCriticalPersistenceStopping
 	}
-	if len(q.pending) >= q.capacity {
+	if len(q.pending)-q.quarantined >= q.capacity {
 		return errCriticalPersistenceFull
 	}
 	if _, certified := q.store.(criticalInstanceStore); !certified {

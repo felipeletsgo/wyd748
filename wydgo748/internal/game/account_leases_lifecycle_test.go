@@ -3,25 +3,35 @@ package game
 import (
 	"context"
 	"errors"
+	"expvar"
+	"log"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
+	"wydgo/internal/net"
 	"wydgo/internal/store"
 )
 
 type accountLeaseLifecycleStore struct {
 	store.Store
-	process          string
-	registerErr      error
-	claimOwner       string
-	claimErr         error
-	ticketSlot       int
-	ticketErr        error
-	heartbeatResults chan error
-	heartbeatCalls   chan error
-	processReleases  chan string
-	accountReleases  chan leaseCall
-	cancelledTickets chan []byte
+	process           string
+	registerErr       error
+	claimOwner        string
+	claimErr          error
+	reconcileErr      error
+	releaseErr        error
+	processReleaseErr error
+	cancelTicketErr   error
+	ticketSlot        int
+	ticketErr         error
+	heartbeatResults  chan error
+	heartbeatCalls    chan error
+	processReleases   chan string
+	accountReleases   chan leaseCall
+	reconciled        chan []string
+	cancelledTickets  chan []byte
 }
 
 func newAccountLeaseLifecycleStore() *accountLeaseLifecycleStore {
@@ -52,14 +62,19 @@ func (s *accountLeaseLifecycleStore) ClaimAccountLease(string, string, byte, int
 
 func (s *accountLeaseLifecycleStore) ReleaseAccountLease(account, _ string, session int64) error {
 	s.accountReleases <- leaseCall{account: account, session: session}
-	return nil
+	return s.releaseErr
 }
 
-func (s *accountLeaseLifecycleStore) ReconcileAccountLeases(string, []string) error { return nil }
+func (s *accountLeaseLifecycleStore) ReconcileAccountLeases(_ string, held []string) error {
+	if s.reconciled != nil {
+		s.reconciled <- append([]string(nil), held...)
+	}
+	return s.reconcileErr
+}
 
 func (s *accountLeaseLifecycleStore) ReleaseProcessLeases(process string) error {
 	s.processReleases <- process
-	return nil
+	return s.processReleaseErr
 }
 
 func (s *accountLeaseLifecycleStore) IssueChannelTicket([]byte, string, byte, int, time.Duration) error {
@@ -76,7 +91,24 @@ func (s *accountLeaseLifecycleStore) ClaimAccountLeaseWithTicket(string, string,
 
 func (s *accountLeaseLifecycleStore) CancelChannelTicket(ticket []byte) error {
 	s.cancelledTickets <- append([]byte(nil), ticket...)
-	return nil
+	return s.cancelTicketErr
+}
+
+type accountLeaseLogBuffer struct {
+	mu  sync.Mutex
+	log strings.Builder
+}
+
+func (b *accountLeaseLogBuffer) Write(data []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.log.Write(data)
+}
+
+func (b *accountLeaseLogBuffer) contains(value string) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return strings.Contains(b.log.String(), value)
 }
 
 func TestNewAccountLeasesHandlesOptionalAndFailedBackends(t *testing.T) {
@@ -246,4 +278,129 @@ func TestAccountLeaseLifecycleReleasesAndCancelsAsynchronously(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("process leases were not released on shutdown")
 	}
+}
+
+func TestAccountLeaseLifecycleReportsDeferredPersistenceFailures(t *testing.T) {
+	oldWriter := log.Writer()
+	logs := &accountLeaseLogBuffer{}
+	log.SetOutput(logs)
+	defer log.SetOutput(oldWriter)
+
+	backend := newAccountLeaseLifecycleStore()
+	backend.releaseErr = errors.New("account release unavailable")
+	backend.cancelTicketErr = errors.New("ticket cancellation unavailable")
+	backend.processReleaseErr = errors.New("process release unavailable")
+	leases, err := NewAccountLeases(backend)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	releaseFailures := accountLeaseMetricValue("release_failed")
+	leases.release("account", 31)
+	select {
+	case got := <-backend.accountReleases:
+		if got != (leaseCall{account: "account", session: 31}) {
+			t.Fatalf("account release=%+v", got)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("failed account release did not reach the store")
+	}
+	waitFor(t, func() bool {
+		return accountLeaseMetricValue("release_failed") > releaseFailures &&
+			logs.contains("release account=\"account\" failed")
+	})
+
+	leases.cancelTicket([]byte("expired"))
+	select {
+	case got := <-backend.cancelledTickets:
+		if string(got) != "expired" {
+			t.Fatalf("cancelled ticket=%q", got)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("failed ticket cancellation did not reach the store")
+	}
+	waitFor(t, func() bool { return logs.contains("cancel channel ticket failed") })
+
+	leases.Close()
+	select {
+	case got := <-backend.processReleases:
+		if got != backend.process {
+			t.Fatalf("released process=%q", got)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("failed process release did not reach the store")
+	}
+	waitFor(t, func() bool { return logs.contains("release at shutdown failed") })
+}
+
+func TestReleaseAccountLeaseIgnoresMissingLeaseOrSession(t *testing.T) {
+	(&World{}).releaseAccountLease(nil, "account")
+
+	backend := newAccountLeaseLifecycleStore()
+	leases, err := NewAccountLeases(backend)
+	if err != nil {
+		t.Fatal(err)
+	}
+	(&World{leases: leases}).releaseAccountLease(nil, "account")
+	select {
+	case got := <-backend.accountReleases:
+		t.Fatalf("released a lease without a session: %+v", got)
+	default:
+	}
+}
+
+func TestReconcileAccountLeasesHonorsCadenceAndPrimaryWorld(t *testing.T) {
+	now := time.Unix(2_000_000_000, 0)
+	(&World{}).reconcileAccountLeases(now)
+
+	backend := newAccountLeaseLifecycleStore()
+	backend.reconciled = make(chan []string, 1)
+	backend.reconcileErr = errors.New("lease reconcile unavailable")
+	leases, err := NewAccountLeases(backend)
+	if err != nil {
+		t.Fatal(err)
+	}
+	primary := &World{
+		leases:          leases,
+		accountSessions: map[string]*net.Session{"held-account": nil},
+	}
+	secondary := &World{leases: leases}
+	cluster := &ChannelCluster{worlds: []*World{primary, secondary}}
+	primary.cluster, secondary.cluster = cluster, cluster
+
+	secondary.reconcileAccountLeases(now)
+	primary.leaseReconcileAt = now.Add(time.Second)
+	primary.reconcileAccountLeases(now)
+	select {
+	case held := <-backend.reconciled:
+		t.Fatalf("reconcile ran before the primary cadence: held=%v", held)
+	default:
+	}
+
+	primary.leaseReconcileAt = time.Time{}
+	reconcileFailures := accountLeaseMetricValue("reconcile_failed")
+	primary.reconcileAccountLeases(now)
+	select {
+	case held := <-backend.reconciled:
+		if len(held) != 1 || held[0] != "held-account" {
+			t.Fatalf("reconciled held leases=%v", held)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("primary world did not reconcile account leases")
+	}
+	waitFor(t, func() bool {
+		return accountLeaseMetricValue("reconcile_failed") > reconcileFailures
+	})
+}
+
+func accountLeaseMetricValue(key string) int64 {
+	value := metricAccountLeases.Get(key)
+	if value == nil {
+		return 0
+	}
+	counter, ok := value.(*expvar.Int)
+	if !ok {
+		return 0
+	}
+	return counter.Value()
 }

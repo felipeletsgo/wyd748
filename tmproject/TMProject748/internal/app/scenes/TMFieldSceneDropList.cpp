@@ -1,131 +1,90 @@
 #include "pch.h"
 #include "TMFieldScene.h"
-#include "SControl.h"
-#include "SControlContainer.h"
-#include "TMGlobal.h"
+#include "FieldHelpControls.h"
 #include "TMUtil.h"
-#include "TMHuman.h"
-#include "TMItem.h"
-#include "../../application/SceneSafetyPolicy.h"
-#include <string>
 #include "../../application/DropSearchText.h"
-#include "../../application/DropSearchLayout.h"
+
+using namespace field_help;
 
 namespace {
-constexpr unsigned int ControlBase = drop_search_layout::PanelID;
-class DropButton final : public SButton {
-public:
-    using SButton::SButton;
-    void SetBackground(unsigned int color) {
-        m_dwColor=m_GCPanel.dwColor=color;
-        Update();
-    }
-};
-char* Text(int row, const char* fallback) { return const_cast<char*>(ui_text::RowOr(g_UIString,row,fallback)); }
-SText* Label(SPanel* parent, const char* text, float x,float y,float width,unsigned int color=0xFFFFFFFF) {
-    auto result=new SText(-1,text,color,x,y,width,16,0,0,0,SText::TEXT_ALIGN_NOMARGINE);
-    result->m_bSelectEnable=0;
-    parent->AddChild(result);return result;
-}
-void SetButtonEnabled(SControlContainer* container,unsigned int id,bool enabled) {
-    if(auto button=static_cast<SButton*>(container->FindControl(id))) {
-        button->SetEnable(enabled?1:0);
-        for(auto node=button->m_pDown;node;node=node->m_pNextLink)
-            if(auto label=dynamic_cast<SText*>(node)) label->SetTextColor(enabled?0xFFFFFFFFu:0xFF777777u);
-        button->Update();
-    }
+constexpr unsigned int SearchEdit = DropBase + 3;
+constexpr unsigned int SearchButton = DropBase + 4;
+constexpr unsigned int Previous = DropBase + 5, Next = DropBase + 6, Back = DropBase + 7;
+
+SText* Caption(SButton* button) {
+    return static_cast<SText*>(button->m_pDown);
 }
 
+void ItemCaption(unsigned int id, char (&name)[64]) {
+    const char* item = g_pItemList[id].Name;
+    if (!item[0]) {
+        sprintf_s(name, "#%u", id);
+        return;
+    }
+    strncpy_s(name, item, _TRUNCATE);
+    for (char& c : name)
+        if (c == '_') c = ' ';
+}
 }
 
 bool TMFieldScene::IsDropSearchVisible() const {
-    return m_pDropListPanel && m_pDropListPanel->IsVisible() == 1;
+    return m_pHelpPanel && m_pHelpPanel->IsVisible() && m_pDropListPanel && m_pDropListPanel->IsVisible();
 }
 
 void TMFieldScene::ToggleDropSearch() {
-    if(!m_pControlContainer || !m_pMyHuman) return;
-    if(m_pDropListPanel && m_pDropListPanel->IsVisible()) {CloseDropSearch();return;}
-    for(auto modal:m_pControlContainer->m_pModalControl)
-        if(modal && modal!=m_pDropListPanel && modal->m_bVisible && modal->m_bModal) return;
-    float topHudBottom=0.0f, bottomHudTop=static_cast<float>(g_pDevice->m_dwScreenHeight);
-    for(unsigned int id:{5723u,289u})
-        if(auto hud=m_pControlContainer->FindControl(id); hud && hud->IsVisible())
-            topHudBottom=(std::max)(topHudBottom,hud->m_nPosY+hud->m_nHeight);
-    for(unsigned int id:{5716u,5745u,12624u})
-        if(auto hud=m_pControlContainer->FindControl(id); hud && hud->IsVisible())
-            bottomHudTop=(std::min)(bottomHudTop,hud->m_nPosY);
-    const auto placement=drop_search_layout::Place(static_cast<float>(g_pDevice->m_dwScreenWidth),
-        static_cast<float>(g_pDevice->m_dwScreenHeight),RenderDevice::m_fUIScaleY,topHudBottom,bottomHudTop);
-    if(!placement.fits) {
-        if(m_pMessagePanel) {
-            m_pMessagePanel->SetMessage(Text(290,"Reduce UI scale in Settings to open the drop list."),4000);
-            m_pMessagePanel->SetVisible(1,1);
-        }
-        return;
-    }
-    if(!m_pDropListPanel) {
-        // FieldScene2 control 12848 uses the existing quest-window frame.
-        auto skin=dynamic_cast<SPanel*>(m_pControlContainer->FindControl(12848));
-        if(!skin) return;
-        auto panel=new SPanel(skin->m_GCPanel.nTextureSetIndex,0,0,
-            drop_search_layout::Width,drop_search_layout::Height,0xFFFFFFFF,RENDERCTRLTYPE::RENDER_IMAGE_STRETCH);
-        panel->SetControlID(ControlBase);panel->m_bModal=1;panel->m_bAlwaysOnTop=1;
-        m_pControlContainer->m_pControlRoot->AddChild(panel);
-        m_pDropListPanel=panel;
-        auto title=Label(panel,Text(267,"Drop list (D)"),16,4,588,0xFFFFFFAA);
-        title->m_dwAlignType=SText::TEXT_ALIGN_CENTER;
-        auto button=[&](unsigned int id,const char* caption,float x,float y,float width) {
-            auto control=new DropButton(-2,x,y,width,20,0x503A3935,1,nullptr);
-            control->SetControlID(ControlBase+id);control->SetEventListener(m_pControlContainer);panel->AddChild(control);
-            auto label=Label(control,caption,0,2,width);
-            label->m_dwAlignType=SText::TEXT_ALIGN_CENTER;
-            return label;
-        };
-        m_dropModeLabels[0]=button(1,Text(268,"Monsters"),16,31,90);
-        m_dropModeLabels[1]=button(2,Text(269,"Items"),110,31,70);
-        m_dropSearchEdit=new SEditableText(-2,"",63,0,0xFFFFFFFF,190,31,280,20,1,0xFF333333,0,0);
-        m_dropSearchEdit->SetControlID(ControlBase+3);m_dropSearchEdit->SetEventListener(m_pControlContainer);panel->AddChild(m_dropSearchEdit);
-        button(4,Text(270,"Search"),482,31,120);
-        m_dropSearchHint=Label(panel,Text(285,"Search monsters by name."),16,56,384,0xFFCCCCCC);
-        m_dropSearchBonus=Label(panel,Text(288,"Drop bonus: loading"),410,56,192,0xFFFFFFAA);
-        const float x[4]={16,234,414,506};const float width[4]={210,172,84,96};
-        const int captions[4]={271,272,273,274};const char* fallback[4]={"Item","Monster","Base chance","With bonus"};
-        for(int col=0;col<4;++col) Label(panel,Text(captions[col],fallback[col]),x[col],76,width[col],0xFFFFFFAA);
-        for(int row=0;row<10;++row) {
-            auto stripe=new SPanel(-2,14,96+16.0f*row,590,16,row%2?0x503A3935:0x50202020,RENDERCTRLTYPE::RENDER_IMAGE_STRETCH);
-            stripe->m_bSelectEnable=0;
+    ToggleHelpTab(DropTab);
+}
+
+void TMFieldScene::OpenDropSearch() {
+    if (!m_pDropListPanel) {
+        auto panel = new SPanel(-2, PageX, PageY, PageWidth, PageHeight, 0,
+            RENDERCTRLTYPE::RENDER_IMAGE_STRETCH);
+        panel->SetControlID(DropBase);
+        panel->m_bSelectEnable = 0;
+        AttachPage(m_pHelpPanel, panel, m_pControlContainer);
+        m_pDropListPanel = panel;
+
+        Button(panel, m_pControlContainer, DropBase+1, Text(268, "Monsters"), 0, 0, 78);
+        Button(panel, m_pControlContainer, DropBase+2, Text(269, "Items"), 82, 0, 60);
+        m_dropSearchEdit = new SEditableText(-2, nullptr, 63, 0, TextWhite, 148, 0, 218, 20,
+            1, 0xFF333333, 0, 0);
+        m_dropSearchEdit->SetControlID(SearchEdit);
+        m_dropSearchEdit->SetEventListener(m_pControlContainer);
+        panel->AddChild(m_dropSearchEdit);
+        Button(panel, m_pControlContainer, SearchButton, Text(270, "Search"), 372, 0, 92);
+        Button(panel, m_pControlContainer, Back, Text(334, "Back"), 148, 0, 86);
+        m_dropSearchHint = Label(panel, Text(285, "Search monsters by name."), 0, 26, PageWidth, 0xFFCCCCCC);
+        m_dropSearchBonus = Label(panel, Text(288, "Drop bonus: loading"), 0, 46, PageWidth, Gold);
+        const float x[] = {0, 284, 374};
+        const float width[] = {280, 86, 90};
+        m_dropSearchHeadings[0] = Label(panel, "", x[0], 68, width[0], Gold);
+        m_dropSearchHeadings[1] = Label(panel, Text(273, "Base chance"), x[1], 68, width[1], Gold);
+        m_dropSearchHeadings[2] = Label(panel, Text(274, "With bonus"), x[2], 68, width[2], Gold);
+        for (unsigned int row = 0; row < drop_list::PageSize; ++row) {
+            const float y = 88 + 16.0f * row;
+            m_dropCatalogRows[row] = Button(panel, m_pControlContainer, DropFirstRowControl+row,
+                "", 0, y, PageWidth, 16);
+            Caption(m_dropCatalogRows[row])->m_dwAlignType = SText::TEXT_ALIGN_LEFT;
+            for (int col = 0; col < 3; ++col)
+                m_dropSearchRows[row][col] = Label(panel, "", x[col], y, width[col]);
+            auto stripe = new SPanel(-2, 0, y, PageWidth, 16,
+                row % 2 ? 0x503A3935u : 0x50202020u, RENDERCTRLTYPE::RENDER_IMAGE_STRETCH);
+            stripe->m_bSelectEnable = 0;
             panel->AddChild(stripe);
-            for(int col=0;col<4;++col) m_dropSearchRows[row][col]=Label(panel,"",x[col],96+16.0f*row,width[col]);
         }
-        button(5,Text(275,"Previous"),16,262,100);
-        button(6,Text(276,"Next"),124,262,100);
-        SetButtonEnabled(m_pControlContainer,ControlBase+5,false);
-        SetButtonEnabled(m_pControlContainer,ControlBase+6,false);
-        const auto close=drop_search_layout::CloseButton;
-        auto closeLabel=button(7,Text(277,"Close"),close.x,close.y,close.width);
-        closeLabel->SetPos(0.0f,(close.height-16.0f)*RenderDevice::m_fUIScaleY*0.5f);
-        auto closeControl=static_cast<DropButton*>(m_pControlContainer->FindControl(ControlBase+7));
-        closeControl->SetSize(close.width*RenderDevice::m_fUIScaleX,close.height*RenderDevice::m_fUIScaleY);
-        closeControl->SetBackground(0);
-        m_dropSearchStatus=Label(panel,"",234,264,368,0xFFFFFFAA);
-        m_dropSearchMessage=Label(panel,"",16,176,588,0xFFFFFFAA);
-        m_dropSearchMessage->m_dwAlignType=SText::TEXT_ALIGN_CENTER;
-        m_dropSearchMessage->SetVisible(0);
-        Label(panel,Text(282,"Chance per eligible kill; combines independent item rolls."),16,284,588,0xFFCCCCCC);
-        Label(panel,Text(283,"Your bonus affects normal rates; fixed rewards do not change."),16,300,588,0xFFCCCCCC);
-        Label(panel,Text(284,"* Event/boss rules apply; EXP-only areas have no drops."),16,316,588,0xFFCCCCCC);
+        Button(panel, m_pControlContainer, Previous, Text(275, "Previous"), 0, 254, 100);
+        Button(panel, m_pControlContainer, Next, Text(276, "Next"), 108, 254, 100);
+        m_dropSearchStatus = Label(panel, "", 220, 256, 244, Gold);
+        m_dropSearchMessage = Label(panel, "", 0, 157, PageWidth, Gold);
+        // AddChild prepends. Draw feedback after the row backgrounds.
+        m_dropSearchRows[0][0]->SetNextNode(m_dropSearchMessage);
+        m_dropSearchMessage->m_dwAlignType = SText::TEXT_ALIGN_CENTER;
+        m_dropSearchNotes[0] = Label(panel, Text(282, "Chance per eligible kill. Item rolls are independent."), 0, 278, PageWidth, 0xFFCCCCCC);
+        m_dropSearchNotes[1] = Label(panel, Text(283, "Bonus affects normal rates. Fixed rewards keep their rates."), 0, 294, PageWidth, 0xFFCCCCCC);
+        m_dropSearchNotes[2] = Label(panel, Text(284, "* Events and bosses can add rules. EXP-only: no drops."), 0, 310, PageWidth, 0xFFCCCCCC);
     }
-    m_pDropListPanel->SetPos(placement.panel.x,placement.panel.y);
-    m_dropPreviousModal=m_pControlContainer->m_pModalControl[0];
-    m_pControlContainer->m_pModalControl[0]=m_pDropListPanel;
     m_pDropListPanel->SetVisible(1);
-    // UI geometry is queued before entity Render; hide existing labels on opening too.
-    for(auto node=m_pHumanContainer?m_pHumanContainer->m_pDown:nullptr;node;node=node->m_pNextLink)
-        if(auto human=dynamic_cast<TMHuman*>(node)) human->HideLabel();
-    for(auto node=m_pItemContainer?m_pItemContainer->m_pDown:nullptr;node;node=node->m_pNextLink)
-        if(auto item=dynamic_cast<TMItem*>(node)) item->LabelPosition();
-    m_pControlContainer->SetFocusedControl(m_dropSearchEdit);
-    SearchDrops(0);
+    SearchDropCatalog();
 }
 
 void TMFieldScene::SetDropSearchFeedback(int row,const char* fallback) {
@@ -138,35 +97,49 @@ void TMFieldScene::SetDropSearchFeedback(int row,const char* fallback) {
 
 void TMFieldScene::CloseDropSearch() {
     if(!m_pDropListPanel || !m_pControlContainer) return;
-    m_pDropListPanel->SetVisible(0);m_dropPending.Reset();m_dropRequestTime=0;m_dropDeferred=false;
-    if(m_pControlContainer->m_pModalControl[0]==m_pDropListPanel)
-        m_pControlContainer->m_pModalControl[0]=m_dropPreviousModal;
-    m_dropPreviousModal=nullptr;
-    if(m_pControlContainer->m_pFocusControl==m_dropSearchEdit) {
-        // SetFocusedControl(nullptr) refuses release in the alternate keyboard mode.
-        m_dropSearchEdit->SetFocused(0);
-        m_pControlContainer->m_pFocusControl=nullptr;
-    }
+    m_pDropListPanel->SetVisible(0);
+    m_dropPending.Reset();
+    m_dropDeferred = false;
+    ReleaseEdit(m_pControlContainer, m_dropSearchEdit);
+}
+
+void TMFieldScene::SearchDropCatalog() {
+    m_dropSelection = 0;
+    const char* query = m_dropSearchEdit->GetText();
+    strncpy_s(m_dropQuery, query ? query : "", _TRUNCATE);
+    SearchDrops(0);
 }
 
 void TMFieldScene::SearchDrops(unsigned int offset) {
-    if(!m_pDropListPanel || !m_pDropListPanel->IsVisible() || !m_dropSearchEdit || !m_pMyHuman) return;
-    for(unsigned int mode=0;mode<2;++mode) {
-        if(auto button=static_cast<DropButton*>(m_pControlContainer->FindControl(ControlBase+1+mode))) {
-            button->SetSelected(m_dropMode==mode);
-            button->SetBackground(m_dropMode==mode?0x90605A35u:0x503A3935u);
-            if(m_dropModeLabels[mode]) m_dropModeLabels[mode]->SetTextColor(m_dropMode==mode?0xFFFFFFAAu:0xFFCCCCCCu);
-            button->Update();
-        }
-    }
-    if(m_dropSearchHint)
-        m_dropSearchHint->SetText(Text(m_dropMode==0?285:286,m_dropMode==0?"Search monsters by name.":"Search items by name or ID."),0);
+    if(!IsDropSearchVisible() || !m_dropSearchEdit || !m_pMyHuman) return;
+    const bool detail = m_dropSelection != 0;
+    const bool items = m_dropMode == drop_list::Items;
+    m_dropSearchEdit->SetVisible(!detail);
+    m_pControlContainer->FindControl(Back)->SetVisible(detail);
+    auto* search = static_cast<SButton*>(m_pControlContainer->FindControl(SearchButton));
+    Caption(search)->SetText(detail ? Text(300, "Refresh") : Text(270, "Search"), 0);
+    for (unsigned int mode = 0; mode < 2; ++mode)
+        ButtonState(static_cast<SButton*>(m_pControlContainer->FindControl(DropBase+1+mode)), true, m_dropMode == mode);
+    m_dropSearchHint->SetText(detail ? m_dropSelectionName : (items
+        ? Text(336, "Find by name or ID. Select an item to view its sources.")
+        : Text(335, "Find by name. Select a monster to view its drops.")), 0);
+    const bool itemHeading = items != detail;
+    m_dropSearchHeadings[0]->SetText(itemHeading ? Text(271, "Item") : Text(272, "Monster"), 0);
+    m_dropSearchHeadings[1]->SetVisible(detail);
+    m_dropSearchHeadings[2]->SetVisible(detail);
+    for (auto* note : m_dropSearchNotes)
+        note->SetVisible(detail);
     SetDropSearchFeedback(278,"Loading...");
     if(m_dropSearchBonus) m_dropSearchBonus->SetText(Text(288,"Drop bonus: loading"),0);
     m_dropTotal=0;
-    for(auto& row:m_dropSearchRows) for(auto cell:row) cell->SetText(const_cast<char*>(""),0);
-    SetButtonEnabled(m_pControlContainer,ControlBase+5,false);
-    SetButtonEnabled(m_pControlContainer,ControlBase+6,false);
+    for (unsigned int i = 0; i < drop_list::PageSize; ++i) {
+        m_dropCatalogSelections[i] = 0;
+        m_dropCatalogRows[i]->SetVisible(0);
+        for (auto* cell : m_dropSearchRows[i])
+            cell->SetText(const_cast<char*>(""), 0);
+    }
+    ButtonState(static_cast<SButton*>(m_pControlContainer->FindControl(Previous)), false);
+    ButtonState(static_cast<SButton*>(m_pControlContainer->FindControl(Next)), false);
     const auto now=timeGetTime();
     if(m_dropRequestTime && now-m_dropRequestTime<300) {
         m_dropPending.Reset();m_dropDeferred=true;m_dropDeferredOffset=offset;return;
@@ -174,9 +147,15 @@ void TMFieldScene::SearchDrops(unsigned int offset) {
     m_dropDeferred=false;
     drop_list::Query query{};
     query.Header.Size=sizeof(query);query.Header.Type=drop_list::QueryOpcode;query.Header.ID=m_pMyHuman->m_dwID;
-    query.Version=1;query.Mode=m_dropMode;query.ID=m_dropPending.Start(query.Mode);query.Offset=offset;
-    strncpy_s(query.Text,m_dropSearchEdit->GetText(),_TRUNCATE);
-    if(m_dropMode==1 && query.Text[0]) {
+    query.Version = drop_list::CatalogVersion;
+    query.Mode = detail ? (items ? drop_list::ItemSources : drop_list::MonsterDrops) : m_dropMode;
+    query.ID = m_dropPending.Start(query.Mode, query.Version);
+    query.Offset = offset;
+    if (detail)
+        query.SetSelection(m_dropSelection);
+    else
+        strncpy_s(query.Text, m_dropQuery, _TRUNCATE);
+    if (query.Mode == drop_list::Items && query.Text[0]) {
         const auto key=drop_search::Key(query.Text);
         for(unsigned int id=1;id<6500;++id) {
             if(drop_search::Key(g_pItemList[id].Name).find(key)!=std::string::npos || std::to_string(id)==key)
@@ -184,18 +163,49 @@ void TMFieldScene::SearchDrops(unsigned int offset) {
         }
     }
     m_dropRequestTime=now;m_dropOffset=offset;
-    SendOneMessage(reinterpret_cast<char*>(&query),sizeof(query));
+    if (!SendOneMessage(reinterpret_cast<char*>(&query), sizeof(query))) {
+        m_dropPending.Reset();
+        SetDropSearchFeedback(281, "Server did not answer. Search again.");
+    }
 }
 
 int TMFieldScene::DropSearchControl(unsigned int id) {
-    if(!m_pDropListPanel || !m_pDropListPanel->IsVisible()) return 1;
-    switch(id-ControlBase) {
-    case 1:m_dropMode=0;SearchDrops(0);break;
-    case 2:m_dropMode=1;SearchDrops(0);break;
-    case 3:case 4:SearchDrops(0);break;
-    case 5:SearchDrops(m_dropOffset>=10?m_dropOffset-10:0);break;
-    case 6:if(m_dropOffset+10<m_dropTotal) SearchDrops(m_dropOffset+10);break;
-    case 7:CloseDropSearch();break;
+    if(!IsDropSearchVisible()) return 1;
+    if (id >= DropFirstRowControl && id <= DropLastControl) {
+        const auto row = id - DropFirstRowControl;
+        if (!m_dropSelection && m_dropCatalogSelections[row]) {
+            m_dropSelection = m_dropCatalogSelections[row];
+            strncpy_s(m_dropSelectionName, Caption(m_dropCatalogRows[row])->GetText(), _TRUNCATE);
+            m_dropCatalogOffset = m_dropOffset;
+            ReleaseEdit(m_pControlContainer, m_dropSearchEdit);
+            SearchDrops(0);
+        }
+        return 1;
+    }
+    switch (id) {
+    case DropBase+1:
+    case DropBase+2:
+        m_dropMode = id == DropBase+1 ? drop_list::Monsters : drop_list::Items;
+        SearchDropCatalog();
+        break;
+    case SearchEdit:
+    case SearchButton:
+        if (m_dropSelection) SearchDrops(m_dropOffset);
+        else SearchDropCatalog();
+        break;
+    case Previous:
+        if (m_dropOffset >= drop_list::PageSize) SearchDrops(m_dropOffset - drop_list::PageSize);
+        break;
+    case Next:
+        if (m_dropOffset + drop_list::PageSize < m_dropTotal) SearchDrops(m_dropOffset + drop_list::PageSize);
+        break;
+    case Back:
+        if (m_dropSelection) {
+            m_dropSelection = 0;
+            m_dropSearchEdit->SetText(m_dropQuery);
+            SearchDrops(m_dropCatalogOffset);
+        }
+        break;
     }
     return 1;
 }
@@ -214,9 +224,10 @@ void TMFieldScene::UpdateDropSearch() {
 
 int TMFieldScene::OnDropSearchResult(const void* bytes,unsigned int size) {
     drop_list::Result result{};
-    if(!drop_list::Parse(bytes,size,result) || !m_pDropListPanel || !m_pDropListPanel->IsVisible() ||
-        result.Mode!=m_dropMode || !m_dropPending.Consume(result)) return 0;
-    m_dropPending.Reset();m_dropOffset=result.Offset;m_dropTotal=result.Total;
+    if(!drop_list::Parse(bytes,size,result) || !IsDropSearchVisible() ||
+        !m_dropPending.Consume(result)) return 0;
+    m_dropOffset = result.Offset;
+    m_dropTotal = result.Total;
     if(result.Status) {
         SetDropSearchFeedback(280,"Search again in a moment.");
         if(m_dropSearchBonus) m_dropSearchBonus->SetText(Text(289,"Drop bonus unavailable."),0);
@@ -227,28 +238,50 @@ int TMFieldScene::OnDropSearchResult(const void* bytes,unsigned int size) {
         sprintf_s(bonus,"%s %+d%%",Text(287,"Drop bonus:"),result.Bonus);
         m_dropSearchBonus->SetText(bonus,0);
     }
-    for(unsigned int i=0;i<result.Count;++i) {
-        const auto& row=result.Rows[i];char name[64]{};
-        const char* item=g_pItemList[row.Item].Name;
-        if(!item[0]) sprintf_s(name,"#%u",row.Item);
-        else {strncpy_s(name,item,_TRUNCATE);for(char& c:name) if(c=='_') c=' ';}
-        m_dropSearchRows[i][0]->SetText(name,0);
-        char monster[64]{};strncpy_s(monster,row.Monster,_TRUNCATE);
-        if(row.Flags&14u) strcat_s(monster," *");
-        m_dropSearchRows[i][1]->SetText(monster,0);
+    const bool detail = m_dropSelection != 0;
+    for (unsigned int i = 0; i < result.Count; ++i) {
+        const auto& row = result.Rows[i];
+        char name[64]{};
+        if (result.Mode == drop_list::Items || result.Mode == drop_list::MonsterDrops)
+            ItemCaption(row.Item, name);
+        else
+            strncpy_s(name, row.Monster, _TRUNCATE);
+        if (!detail) {
+            m_dropCatalogSelections[i] = result.Mode == drop_list::Monsters ? row.MonsterSelection() : row.Item;
+            if (result.Mode == drop_list::Items && g_pItemList[row.Item].Name[0]) {
+                char namedID[64]{};
+                sprintf_s(namedID, "%.53s (#%u)", name, static_cast<unsigned int>(row.Item));
+                strncpy_s(name, namedID, _TRUNCATE);
+            }
+            Caption(m_dropCatalogRows[i])->SetText(name, 0);
+            ButtonState(m_dropCatalogRows[i], true);
+            m_dropCatalogRows[i]->SetVisible(1);
+            continue;
+        }
+        if (row.Flags & 8u) {
+            char area[64]{};
+            _snprintf_s(area, _TRUNCATE, "%s %s", name, Text(338, "(area reward)"));
+            strncpy_s(name, area, _TRUNCATE);
+        } else if (row.Flags & 6u) {
+            strncat_s(name, " *", _TRUNCATE);
+        }
+        m_dropSearchRows[i][0]->SetText(name, 0);
         char chance[32]{};sprintf_s(chance,"%.5g%%",100.0*row.Base/drop_list::ChanceScale);
-        m_dropSearchRows[i][2]->SetText(chance,0);
+        m_dropSearchRows[i][1]->SetText(chance,0);
         sprintf_s(chance,"%.5g%%",100.0*row.Current/drop_list::ChanceScale);
-        m_dropSearchRows[i][3]->SetText(chance,0);
+        m_dropSearchRows[i][2]->SetText(chance,0);
     }
     char status[128]{};
-    if(!result.Count) SetDropSearchFeedback(279,"No results. Check the search term and selected tab.");
+    if (!result.Count) {
+        if (detail) SetDropSearchFeedback(337, "No drops for this selection. Go back and choose again.");
+        else SetDropSearchFeedback(279, "No results. Check the search term and selected tab.");
+    }
     else {
         if(m_dropSearchMessage) m_dropSearchMessage->SetVisible(0);
         sprintf_s(status,"%u-%u / %u",result.Offset+1,result.Offset+result.Count,result.Total);
         m_dropSearchStatus->SetText(status,0);
     }
-    SetButtonEnabled(m_pControlContainer,ControlBase+5,result.Count>0 && result.Offset>0);
-    SetButtonEnabled(m_pControlContainer,ControlBase+6,result.Count>0 && result.Offset+result.Count<result.Total);
+    ButtonState(static_cast<SButton*>(m_pControlContainer->FindControl(Previous)),result.Count>0 && result.Offset>0);
+    ButtonState(static_cast<SButton*>(m_pControlContainer->FindControl(Next)),result.Count>0 && result.Offset+result.Count<result.Total);
     return 1;
 }

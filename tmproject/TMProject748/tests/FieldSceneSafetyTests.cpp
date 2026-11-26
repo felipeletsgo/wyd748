@@ -80,6 +80,16 @@ int RunFieldSceneSafetyTests(int& checks)
         guild_prompt::ResolveTarget(7, "Renamed", known) == nullptr &&
         guild_prompt::ResolveTarget(0, "Player", known) == nullptr,
         "A02-04 confirmation rejects a missing, renamed or unset guild target");
+    char promotionBody[96]{};
+    char shortBody[4]{};
+    check(guild_prompt::CopyPromotionTarget(promotionBody, "LongCharacter", "longcharacter") &&
+        std::strcmp(promotionBody, "LongCharacter") == 0 &&
+        !guild_prompt::CopyPromotionTarget(promotionBody, "Player", "Player extra") &&
+        !guild_prompt::CopyPromotionTarget(promotionBody, "Player", "Other") &&
+        !guild_prompt::CopyPromotionTarget(promotionBody, "Player", "") &&
+        !guild_prompt::CopyPromotionTarget(promotionBody, nullptr, "Player") &&
+        !guild_prompt::CopyPromotionTarget(shortBody, "Player", "Player"),
+        "guild promotion sends the resolved character name and rejects mismatches and short buffers");
 
     // A02-03/A03-07/A16-03: a list receives exactly one item per nonempty row.
     struct Row { std::string text; };
@@ -246,5 +256,50 @@ int RunFieldSceneSafetyTests(int& checks)
         scene.find("SendOneMessage((char*)&m_stUseItem", delayedUse) <
         scene.find("BASE_SetItemAmount", delayedUse),
         "A02-08 delayed consumption follows snapshot validation and queue acceptance");
+
+    // Audit reproducer source gates (opt-in enforcement via WYD_ASSERT_PENDING_FIXES=1;
+    // verified against Native 7.48 WYD.exe decompilation before applying production fixes).
+    const auto sgrid = Source("tmproject/TMProject748/internal/ui/SGrid.cpp");
+    const auto sgridInput = Source("tmproject/TMProject748/internal/ui/SGridInput.cpp");
+    const auto sgridTooltip = Source("tmproject/TMProject748/internal/ui/SGridTooltip.cpp");
+    const auto sgridCommerce = Source("tmproject/TMProject748/internal/ui/SGridCommerce.cpp");
+    const auto baseScene = Source("tmproject/TMProject748/internal/app/scenes/TMScene.cpp");
+    const auto eventsScene = Source("tmproject/TMProject748/internal/app/scenes/TMFieldSceneEvents.cpp");
+    const auto nellWindow = Source("tmproject/TMProject748/internal/platform/windows/PremiumNellWindow.cpp");
+    const auto renderDevice = Source("tmproject/TMProject748/internal/platform/windows/RenderDevice.cpp");
+    check(!sgrid.empty() && !sgridInput.empty() && !sgridTooltip.empty() && !sgridCommerce.empty() &&
+        !baseScene.empty() && !eventsScene.empty() && !nellWindow.empty() && !renderDevice.empty(),
+        "audit reproducer source targets exist in TMProject748");
+    char* pendingFixesEnv = nullptr;
+    std::size_t pendingFixesLen = 0;
+    const bool assertPendingFixes = _dupenv_s(&pendingFixesEnv, &pendingFixesLen, "WYD_ASSERT_PENDING_FIXES") == 0 &&
+        pendingFixesEnv != nullptr && std::strcmp(pendingFixesEnv, "1") == 0;
+    std::free(pendingFixesEnv);
+    if (assertPendingFixes) {
+        const std::string unguardedSlot = "Equip[g_pObjectManager->m_cCharacterSlot][0]";
+        check(source_contract::Lacks(sgrid, unguardedSlot) &&
+            source_contract::Lacks(sgridInput, unguardedSlot) &&
+            source_contract::Lacks(sgridTooltip, unguardedSlot),
+            "AUDIT-CPP-01 SGrid never indexes m_stSelCharData.Equip[m_cCharacterSlot] without selection_slot::IsValid");
+        const auto smsBody = source_contract::Method(baseScene, "void TMScene::ShowSmsMessage(MSG_MessagePanel*& pMsgPanel)");
+        check(!smsBody.empty() && smsBody.find("break;") != std::string::npos,
+            "AUDIT-CPP-02 TMScene::ShowSmsMessage breaks after writing one m_stMemo slot (native FUN_0049889a:352)");
+        const auto dtorBody = source_contract::Method(scene, "TMFieldScene::~TMFieldScene()");
+        check(dtorBody.find("i < 100") != std::string::npos || dtorBody.find("std::size(g_pObjectManager->m_stMemo)") != std::string::npos,
+            "AUDIT-CPP-03 ~TMFieldScene bounds m_stMemo copy to 100 entries");
+        check(source_contract::Lacks(scene, "text[strlen(str2) + 1]"),
+            "AUDIT-CPP-04 subcreate (m_nCoinMsgType==8) does not overwrite stMessageWhisper.String with whisper-history slicing");
+        const auto expMsgBody = source_contract::Method(eventsScene, "int TMFieldScene::OnPacketSendExpMsg(MSG_Exp_MsgPanel* pStd)");
+        check(source_contract::Lacks(expMsgBody, "pEdit->SetText"),
+            "AUDIT-CPP-05 OnPacketSendExpMsg (0x5000) does not wipe active chat input or focus");
+        check(source_contract::Lacks(sgridInput, "m_bEncrypt = 1") &&
+            source_contract::From(sgridCommerce, "m_nCoinMsgType = 4").find("m_nMaxStringLen = 10") != std::string::npos,
+            "AUDIT-CPP-06 TME_INPUT_GOLD resets m_nMaxStringLen for AutoTrade pricing and avoids sticky m_bEncrypt");
+        const auto webMsgBody = source_contract::From(nellWindow, "add_WebMessageReceived");
+        check(webMsgBody.find("L\"data:text/html") != std::string::npos,
+            "AUDIT-CPP-07 PremiumNellWindow WebMessage origin check permits local data: navigation");
+        check(source_contract::Lacks(renderDevice, "//InitPixelShader();"),
+            "AUDIT-CPP-08 RenderDevice restores pixel shaders after Direct3D9 device reset");
+    }
     return failures;
 }

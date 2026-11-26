@@ -111,3 +111,34 @@ func TestRunRejectsInvalidSourceAndMissingInput(t *testing.T) {
 		}
 	}
 }
+
+func TestStringListRejectsWhitespaceOnlyInput(t *testing.T) {
+	var inputs stringList
+	if err := inputs.Set(" \t "); err == nil || inputs.String() != "" {
+		t.Fatalf("empty input result=%q err=%v", inputs.String(), err)
+	}
+}
+
+func TestRunReportsFlagAndAtomicOutputFailures(t *testing.T) {
+	if err := run([]string{"-unknown"}, &bytes.Buffer{}); err == nil {
+		t.Fatal("accepted an unknown command-line flag")
+	}
+
+	dir := t.TempDir()
+	base := filepath.Join(dir, "base.json")
+	input := filepath.Join(dir, "ranges.txt")
+	if err := os.WriteFile(base, []byte(`{"version":1,"rules":[]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(input, []byte("203.0.113.0/24\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(dir, "output-directory")
+	if err := os.Mkdir(out, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	err := run([]string{"-base", base, "-out", out, "-source", "provider", "-input", input}, &bytes.Buffer{})
+	if err == nil || !bytes.Contains([]byte(err.Error()), []byte("gravar")) {
+		t.Fatalf("atomic output failure=%v", err)
+	}
+}

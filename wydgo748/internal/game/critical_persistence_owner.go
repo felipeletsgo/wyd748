@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"slices"
+	"time"
 
 	"wydgo/internal/net"
 	"wydgo/internal/store"
@@ -32,12 +33,13 @@ type criticalContinuation struct {
 	sharedWorld bool
 	// Retain admission ownership independently of callbacks, which are dropped
 	// after failure. Recovery must never evict a replacement session/account.
-	bindings  []criticalPlayerBinding
-	apply     func(criticalPersistenceResult) error
-	afterAck  func(criticalPersistenceResult) error
-	reject    func(criticalPersistenceResult) error
-	delivered bool
-	err       error
+	bindings          []criticalPlayerBinding
+	apply             func(criticalPersistenceResult) error
+	afterAck          func(criticalPersistenceResult) error
+	reject            func(criticalPersistenceResult) error
+	releaseQuarantine func(status string)
+	delivered         bool
+	err               error
 }
 
 func newCriticalPersistenceOwner(queue *criticalPersistence) *criticalPersistenceOwner {
@@ -185,6 +187,7 @@ func (owner *criticalPersistenceOwner) complete(result criticalPersistenceResult
 	if continuation.afterAck != nil {
 		afterAck := continuation.afterAck
 		continuation.apply, continuation.afterAck, continuation.reject = nil, nil, nil
+		continuation.releaseQuarantine = nil
 		if err := applyCriticalContinuation(afterAck, result); err != nil {
 			continuation.err = err
 			return err // World contains this confirmed, non-replayable failure.
@@ -230,6 +233,9 @@ func (w *World) applyCriticalCompletion(result criticalPersistenceResult) {
 	if w.cluster != nil && continuation != nil && continuation.world != nil && continuation.world != w {
 		w.cluster.inWorld(continuation.world, func() { continuation.world.applyCriticalCompletion(result) })
 		return
+	}
+	if !result.finishedAt.IsZero() {
+		persistenceLatency[result.class].waitForWorld.record(time.Since(result.finishedAt))
 	}
 	firstDelivery := continuation != nil && !continuation.delivered
 	if err := w.criticalWrites.complete(result); err != nil &&

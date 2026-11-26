@@ -72,6 +72,9 @@ func (w *World) queueBasicConsumable(p *Player, slot byte, rule model.VolatileRu
 		}
 		ch.Gold += value
 	case "save_position":
+		if !w.canSaveGemPosition(p) {
+			return reject(savedPositionRestrictedMessage)
+		}
 		ch.SavedX, ch.SavedY = p.X, p.Y
 	}
 	if rule.Consume {

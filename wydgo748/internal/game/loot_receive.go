@@ -20,15 +20,17 @@ func lootStackUnit(item model.Item) model.Item {
 func (w *World) receiveLoot(ch *model.Char, item model.Item, requested int) ([]int, bool) {
 	before := ch.Inv
 	staged := *ch
-	if ch.Equip[fairySlot].Index == 3915 && w.activeFairyBonus(ch) != (fairyBonus{}) {
+	if ch.Equip[fairySlot].Index == goldFairyIndex && w.activeFairyBonus(ch) != (fairyBonus{}) {
+		rule, _, hasRule := w.volatiles.Rule(item.Index)
+		// Quest loot uses singleton drops but its reward handler consumes one unit.
+		singletonStackable := item.Index == 412 || item.Index == 413 || hasRule && rule.Action == "quest_reward" && rule.Consume
 		for i := 0; i < model.PlayerCarrySlots && item.Index != 0; i++ {
 			candidate, incoming := staged.Inv[i], item
-			// Single powders have no EF_AMOUNT. An existing stack also proves
-			// that the matching item can carry quantities without changing type.
 			if candidate.Index != item.Index {
 				continue
 			}
-			stackable := item.Index == 412 || item.Index == 413 ||
+			// An existing amount also establishes compatibility with quantities.
+			stackable := singletonStackable ||
 				itemAmountEffectSlot(item) >= 0 || itemAmountEffectSlot(candidate) >= 0 ||
 				itemAbility(item, w.items[item.Index], "EF_AMOUNT") > 0
 			if !stackable {

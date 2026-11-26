@@ -54,11 +54,13 @@ func TestRunBotsCompletesLocal748Handshake(t *testing.T) {
 			serverDone <- errors.New("invalid character login")
 			return
 		}
+		// Ensure the measured handshake exceeds the platform clock resolution.
+		time.Sleep(20 * time.Millisecond)
 		if _, err := conn.Write(loadtestServerPacket(wire.OpEnterWorld, 7, 16, 120, 130)); err != nil {
 			serverDone <- err
 			return
 		}
-		time.Sleep(20 * time.Millisecond)
+		_, _ = io.Copy(io.Discard, conn)
 		serverDone <- nil
 	}()
 
@@ -67,11 +69,75 @@ func TestRunBotsCompletesLocal748Handshake(t *testing.T) {
 		Ramp: time.Millisecond, Duration: 120 * time.Millisecond,
 	}, nil)
 	if report.Started != 1 || report.Connected != 1 || report.Entered != 1 || report.Errors != 0 ||
+		report.UnexpectedDisconnects != 0 ||
 		report.Packets < 2 || report.BytesSent < 4+116+36 || report.BytesReceived < 24 {
 		t.Fatalf("load report: %+v", report)
 	}
+	timeline := report.Timeline
+	if timeline.AllBotsStartedAt == nil || timeline.TargetEnteredAt == nil ||
+		timeline.AllBotsStartedAt.Before(timeline.StartedAt) ||
+		timeline.TargetEnteredAt.Before(*timeline.AllBotsStartedAt) ||
+		timeline.StoppedAt.Before(*timeline.TargetEnteredAt) {
+		t.Fatalf("bad load-test event order: %+v", timeline)
+	}
+	if report.PlayerCohorts != 1 || len(report.Endpoints) != 1 ||
+		report.Endpoints[0].Started != 1 || report.Endpoints[0].Connected != 1 ||
+		report.Endpoints[0].Entered != 1 || report.Endpoints[0].Errors != 0 ||
+		report.Endpoints[0].UnexpectedDisconnects != 0 ||
+		report.Endpoints[0].EnterLatencyP50 <= 0 ||
+		report.Endpoints[0].EnterLatencyP95 < report.Endpoints[0].EnterLatencyP50 ||
+		report.Endpoints[0].EnterLatencyMax < report.Endpoints[0].EnterLatencyP95 {
+		t.Fatalf("endpoint report: %+v", report.Endpoints)
+	}
 	if err := <-serverDone; err != nil && !errors.Is(err, net.ErrClosed) {
 		t.Fatalf("server: %v", err)
+	}
+}
+
+func TestLoadtestCohortsKeepWindowsTogetherAndSpreadAcrossServers(t *testing.T) {
+	const windowsPerPlayer = 4
+	const serverCount = 2
+	var serverCounts [serverCount]int
+	for botIndex := 1; botIndex <= 600; botIndex++ {
+		cohort := loadtestPlayerCohort(botIndex, windowsPerPlayer)
+		server := loadtestEndpointIndex(cohort, serverCount)
+		serverCounts[server]++
+		if got := loadtestPlayerCohort(botIndex+1, windowsPerPlayer); botIndex%windowsPerPlayer != 0 && got != cohort {
+			t.Fatalf("bot %d split from its player cohort: cohort=%d next=%d", botIndex, cohort, got)
+		}
+		if botIndex%windowsPerPlayer == 0 && loadtestPlayerCohort(botIndex+1, windowsPerPlayer) == cohort {
+			t.Fatalf("bot %d was grouped with the next player", botIndex)
+		}
+	}
+	if serverCounts != [serverCount]int{300, 300} {
+		t.Fatalf("clients per server=%v, want [300 300]", serverCounts)
+	}
+	if got := loadtestPlayerCohort(600, windowsPerPlayer) + 1; got != 150 {
+		t.Fatalf("player cohorts=%d, want 150", got)
+	}
+}
+
+func TestLoadtestCohortIPUsesOneAddressPerPlayerAndRejectsOverflow(t *testing.T) {
+	first, err := loadtestCohortIP("127.0.0.2", 0)
+	if err != nil || first.String() != "127.0.0.2" {
+		t.Fatalf("first player IP=%v err=%v", first, err)
+	}
+	secondWindow, err := loadtestCohortIP("127.0.0.2", 0)
+	if err != nil || !first.Equal(secondWindow) {
+		t.Fatalf("windows in one cohort differ: %v and %v (err=%v)", first, secondWindow, err)
+	}
+	nextCohort, err := loadtestCohortIP("127.0.0.2", 1)
+	if err != nil || nextCohort.String() != "127.0.0.3" {
+		t.Fatalf("next player IP=%v err=%v", nextCohort, err)
+	}
+	if got, err := loadtestCohortIP("", 5); err != nil || got != nil {
+		t.Fatalf("unbound source IP=%v err=%v", got, err)
+	}
+	if _, err := loadtestCohortIP("not-an-ip", 0); err == nil {
+		t.Fatal("invalid source IP base was accepted")
+	}
+	if _, err := loadtestCohortIP("255.255.255.255", 1); err == nil {
+		t.Fatal("overflowing source IP range was accepted")
 	}
 }
 
@@ -104,11 +170,37 @@ func TestRunBotsStopsWhenContextEndsBeforeEntry(t *testing.T) {
 	report := RunBots(context.Background(), RunConfig{
 		Address: listener.Addr().String(), BotCount: 1, Ramp: time.Millisecond, Duration: 60 * time.Millisecond,
 	}, nil)
-	if report.Started != 1 || report.Connected != 1 || report.Entered != 0 || report.Errors != 0 {
+	if report.Started != 1 || report.Connected != 1 || report.Entered != 0 || report.Errors != 0 ||
+		report.UnexpectedDisconnects != 0 {
 		t.Fatalf("report=%+v", report)
 	}
 	if err := <-serverDone; err != nil {
 		t.Fatal(err)
+	}
+}
+
+type loadtestDeadlineContext struct {
+	context.Context
+	deadline time.Time
+}
+
+func (c loadtestDeadlineContext) Deadline() (time.Time, bool) {
+	return c.deadline, true
+}
+
+func TestLoadtestWindowActiveExcludesDeadlineRace(t *testing.T) {
+	if !loadtestWindowActive(context.Background()) {
+		t.Fatal("background context should keep the load window active")
+	}
+	if loadtestWindowActive(loadtestDeadlineContext{
+		Context: context.Background(), deadline: time.Now().Add(-time.Millisecond),
+	}) {
+		t.Fatal("expired deadline was counted as an unexpected disconnect")
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if loadtestWindowActive(ctx) {
+		t.Fatal("canceled test window remained active")
 	}
 }
 
@@ -172,7 +264,8 @@ func TestRunBotsStopsBeforeCharacterListWhenServerCloses(t *testing.T) {
 	report := RunBots(context.Background(), RunConfig{
 		Address: listener.Addr().String(), BotCount: 1, Ramp: time.Millisecond, Duration: 100 * time.Millisecond,
 	}, nil)
-	if report.Started != 1 || report.Connected != 1 || report.Entered != 0 || report.Errors != 0 {
+	if report.Started != 1 || report.Connected != 1 || report.Entered != 0 || report.Errors != 0 ||
+		report.UnexpectedDisconnects != 1 {
 		t.Fatalf("report=%+v", report)
 	}
 	if err := <-serverDone; err != nil {
@@ -199,10 +292,17 @@ func TestReadLoopTracksWorldPositionAndTargets(t *testing.T) {
 		loadtestServerPacket(wire.OpEnterWorld, 77, 16, 100, 110),
 		loadtestServerPacket(wire.OpAction, 76, 16, 900, 901),
 		loadtestServerPacket(wire.OpAction, 77, 16, 120, 130),
-		loadtestServerPacket(wire.OpCreateMob, 999, 16, 1, 2),
-		loadtestServerPacket(wire.OpCreateMob, 1000, 16, 200, 201),
+		wire.CreateMobVisual(999, "Player", 1, 2, nil, nil, nil, nil, 0),
+		wire.CreateMobVisual(1000, "First", 200, 201, nil, nil, nil, nil, 0),
+		wire.CreateMobVisual(1002, "Second", 230, 231, nil, nil, nil, nil, 0),
+		wire.CreateMobVisual(1003, "Third", 210, 211, nil, nil, nil, nil, 0),
+		wire.MobMove(1002, 230, 231, 233, 234, 3),
+		wire.CNFMobKill(1003, 77, 0, 0),
 		loadtestServerPacket(wire.OpCreateMob, 1001, 12, 0, 0),
 		loadtestServerPacket(wire.OpRemoveMob, 1000, 12, 0, 0),
+	}
+	for _, packet := range packets[3:9] {
+		wire.FinishPacket(packet, 1)
 	}
 	for _, packet := range packets {
 		if _, err := server.Write(packet); err != nil {
@@ -223,13 +323,79 @@ func TestReadLoopTracksWorldPositionAndTargets(t *testing.T) {
 	if _, exists := b.targets[1000]; exists {
 		t.Fatal("removed mob remained a target")
 	}
-	if got := b.targets[1001]; got != (targetPosition{}) {
-		t.Fatalf("short create mob position=%+v", got)
+	if got := b.targets[1002]; got != (targetPosition{x: 233, y: 234}) || len(b.targets) != 1 {
+		t.Fatalf("visible targets=%+v; expected only the second mob at its new position", b.targets)
 	}
 	select {
 	case <-b.entered:
 	default:
 		t.Fatal("EnterWorld did not release the bot")
+	}
+}
+
+func TestReadLoopMovementCorrectionBlocksRejectedDestination(t *testing.T) {
+	client, server := net.Pipe()
+	defer client.Close()
+	b := &bot{
+		conn: client, counters: &loadCounters{}, entered: make(chan struct{}),
+		targets: make(map[uint16]targetPosition),
+	}
+	b.id.Store(77)
+	b.setPendingMove(101, 100)
+	readDone := make(chan error, 1)
+	go func() { readDone <- b.readLoop(context.Background()) }()
+
+	correction := wire.ActionRouteCorrection(77, 100, 100)
+	wire.FinishPacket(correction, 1)
+	if _, err := server.Write(correction); err != nil {
+		t.Fatal(err)
+	}
+	_ = server.Close()
+	if err := <-readDone; err != nil {
+		t.Fatal(err)
+	}
+	if b.confirmedX.Load() != 100 || b.confirmedY.Load() != 100 ||
+		b.predictedX.Load() != 100 || b.predictedY.Load() != 100 {
+		t.Fatalf("correction position confirmed=(%d,%d) predicted=(%d,%d)",
+			b.confirmedX.Load(), b.confirmedY.Load(), b.predictedX.Load(), b.predictedY.Load())
+	}
+	if !b.moveDestinationRejected(101, 100) || b.counters.moveCorrections.Load() != 1 {
+		t.Fatalf("rejected destination=%t corrections=%d",
+			b.moveDestinationRejected(101, 100), b.counters.moveCorrections.Load())
+	}
+}
+
+func TestSendMoveChoosesAnotherTileAfterRouteCorrection(t *testing.T) {
+	client, server := net.Pipe()
+	defer client.Close()
+	defer server.Close()
+	b := &bot{
+		conn: client, counters: &loadCounters{}, targets: map[uint16]targetPosition{
+			1000: {x: 11, y: 10},
+		}, rejectedMoveTargets: map[uint32]struct{}{loadtestMoveKey(8, 7): {}},
+	}
+	b.id.Store(77)
+	b.applyServerPosition(10, 10)
+	readDone := make(chan []byte, 1)
+	go func() {
+		packet, _, err := wire.ReadPacket(server)
+		if err != nil {
+			readDone <- nil
+			return
+		}
+		readDone <- packet
+	}()
+
+	if sent, err := b.sendMove(); err != nil || !sent {
+		t.Fatalf("sendMove sent=%t err=%v", sent, err)
+	}
+	packet := <-readDone
+	if len(packet) != 52 || wire.ParseHeader(packet).Type != wire.OpAction {
+		t.Fatalf("expected an alternate movement plan: %x", packet)
+	}
+	x, y := binary.LittleEndian.Uint16(packet[24:26]), binary.LittleEndian.Uint16(packet[26:28])
+	if x == 8 && y == 7 || x == 11 && y == 10 || x == 10 && y == 10 {
+		t.Fatalf("movement ended at a rejected, occupied, or current tile: (%d,%d)", x, y)
 	}
 }
 
@@ -339,7 +505,7 @@ func TestSendAttackAndMovementEdgeCases(t *testing.T) {
 	if err := (&bot{}).send(nil); err == nil {
 		t.Fatal("send without connection succeeded")
 	}
-	if err := (&bot{}).sendAttack(); err != nil {
+	if sent, err := (&bot{}).sendAttack(); err != nil || sent {
 		t.Fatalf("attack without visible target: %v", err)
 	}
 	for _, tc := range []struct {
@@ -370,7 +536,7 @@ func TestSendAttackAndMovementEdgeCases(t *testing.T) {
 				err    error
 			}{packet, check, err}
 		}()
-		if err := b.sendAttack(); err != nil {
+		if sent, err := b.sendAttack(); err != nil || !sent {
 			t.Fatal(err)
 		}
 		got := <-readDone
@@ -382,12 +548,12 @@ func TestSendAttackAndMovementEdgeCases(t *testing.T) {
 	}
 
 	botWithoutTarget := &bot{counters: &loadCounters{}}
-	if err := botWithoutTarget.sendMove(); err != nil {
+	if sent, err := botWithoutTarget.sendMove(); err != nil || sent {
 		t.Fatal(err)
 	}
 	standing := &bot{counters: &loadCounters{}, targets: map[uint16]targetPosition{1000: {x: 20, y: 30}}}
 	standing.applyServerPosition(20, 30)
-	if err := standing.sendMove(); err != nil {
+	if sent, err := standing.sendMove(); err != nil || sent {
 		t.Fatal(err)
 	}
 	blocked := &bot{
@@ -397,7 +563,7 @@ func TestSendAttackAndMovementEdgeCases(t *testing.T) {
 		counters: &loadCounters{}, targets: map[uint16]targetPosition{1000: {x: 2, y: 2}},
 	}
 	blocked.applyServerPosition(1, 1)
-	if err := blocked.sendMove(); err != nil {
+	if sent, err := blocked.sendMove(); err != nil || sent {
 		t.Fatal(err)
 	}
 	moveClient, moveServer := net.Pipe()
@@ -407,7 +573,7 @@ func TestSendAttackAndMovementEdgeCases(t *testing.T) {
 		targets: map[uint16]targetPosition{1000: {x: 11, y: 10}},
 	}
 	failedMove.applyServerPosition(10, 10)
-	if err := failedMove.sendMove(); err == nil {
+	if sent, err := failedMove.sendMove(); err == nil || sent {
 		t.Fatal("failed move write was ignored")
 	}
 	_ = moveClient.Close()
@@ -451,6 +617,21 @@ func TestActivityLoopStopsOnCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	(&bot{counters: &loadCounters{}}).activityLoop(ctx)
+}
+
+func TestActivityLoopReturnsPacketWriteFailure(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	b := &bot{conn: packetWriteFailConn{}, counters: &loadCounters{},
+		targets: map[uint16]targetPosition{1000: {x: 12, y: 10}}}
+	b.applyServerPosition(10, 10)
+	var writeErr *loadtestWriteError
+	if err := b.activityLoop(ctx); !errors.As(err, &writeErr) {
+		t.Fatalf("expected a packet write failure, got %v", err)
+	}
+	if b.counters.attacks.Load() != 0 {
+		t.Fatal("failed attack was counted as sent")
+	}
 }
 
 func TestActivityLoopSendsMovementAndAttack(t *testing.T) {

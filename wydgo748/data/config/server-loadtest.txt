@@ -28,7 +28,6 @@ npcgener_log=summary
 heightmap=data/world/maps/HeightMap.dat
 attributemap=data/world/maps/AttributeMap.dat
 
-# Taurons de Noatum (NPCGener 3223/3224). Somente contas bot recebem este
-# nascimento; jogadores reais continuam em 2100,2100.
+# Test bots spawn near public monsters. Use this fallback when none are available.
 loadtest_spawn=1162,1700
 loadtest_account_prefix=bot

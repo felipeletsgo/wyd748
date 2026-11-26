@@ -76,6 +76,50 @@ func TestLoadCharStateMissingIsNilNotError(t *testing.T) {
 	}
 }
 
+func TestCharStateEmptySaveForMissingFileIsNoop(t *testing.T) {
+	store := &JSONStore{charStateDir: t.TempDir()}
+	if err := store.SaveCharState("missing", nil); err != nil {
+		t.Fatalf("removing a missing sidecar: %v", err)
+	}
+	if got, err := store.LoadCharState("missing"); err != nil || got != nil {
+		t.Fatalf("missing sidecar after empty save: state=%v err=%v", got, err)
+	}
+}
+
+func TestCharStateEmptySaveReportsRemovalFailure(t *testing.T) {
+	stateDir := t.TempDir()
+	blockedPath := filepath.Join(stateDir, "blocked.json")
+	if err := os.Mkdir(blockedPath, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(blockedPath, "keep"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	store := &JSONStore{charStateDir: stateDir}
+	if err := store.SaveCharState("blocked", &model.CharState{}); err == nil {
+		t.Fatal("empty save ignored failure to remove a non-empty target directory")
+	}
+}
+
+func TestCharStateAsyncWriteFailureIsContained(t *testing.T) {
+	stateDir := t.TempDir()
+	blockedPath := filepath.Join(stateDir, "blocked.json")
+	if err := os.Mkdir(blockedPath, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(blockedPath, "keep"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// A nil queue makes this unit test run the scheduled closure synchronously.
+	store := &JSONStore{charStateDir: stateDir}
+	if err := store.SaveCharStateAsync("blocked", &model.CharState{SpecialCoins: map[string]uint32{"fame": 1}}); err != nil {
+		t.Fatalf("async scheduling returned the write error: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(blockedPath, "keep")); err != nil {
+		t.Fatalf("failed write changed the existing target directory: %v", err)
+	}
+}
+
 func TestJSONStoreMigratesCharacterAndNamedCharStateToUID(t *testing.T) {
 	root := t.TempDir()
 	accountsDir := filepath.Join(root, "accounts")
@@ -163,6 +207,8 @@ func TestCharStateRejectsUnconfiguredPathsInvalidUIDsAndCorruptFiles(t *testing.
 		{name: "malformed JSON", body: `{"version":`},
 		{name: "unknown field", body: `{"version":1,"secret":true}`},
 		{name: "trailing JSON", body: `{"version":1}{"version":1}`},
+		{name: "trailing JSON null", body: `{"version":1}null`},
+		{name: "invalid trailing data", body: `{"version":1} trailing`},
 		{name: "wrong version", body: `{"version":999}`},
 	}
 	for i, tc := range cases {
@@ -175,6 +221,13 @@ func TestCharStateRejectsUnconfiguredPathsInvalidUIDsAndCorruptFiles(t *testing.
 				t.Fatal("corrupt sidecar was accepted")
 			}
 		})
+	}
+	directoryUID := "directory-state"
+	if err := os.Mkdir(filepath.Join(stateDir, directoryUID+".json"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.LoadCharState(directoryUID); err == nil {
+		t.Fatal("read failure for a non-file charstate path was ignored")
 	}
 }
 
@@ -207,5 +260,30 @@ func TestCharStateMigrationKeepsExistingUIDAndSkipsUnsafeNames(t *testing.T) {
 	got, err := store.LoadCharState("uid-current")
 	if err != nil || got == nil || got.SpecialCoins["fame"] != 20 {
 		t.Fatalf("existing UID sidecar=%+v err=%v", got, err)
+	}
+}
+
+func TestCharStateMigrationSkipsMissingLegacySidecarsAndNilAccounts(t *testing.T) {
+	store := &JSONStore{charStateDir: t.TempDir()}
+	if err := store.migrateNamedCharStates(nil); err != nil {
+		t.Fatalf("nil account: %v", err)
+	}
+	if err := store.migrateNamedCharStates(&model.Account{Chars: []model.Char{{Name: "Knight", UID: "uid-missing"}}}); err != nil {
+		t.Fatalf("missing legacy sidecar: %v", err)
+	}
+}
+
+func TestCharStateMigrationReturnsFilesystemStatErrors(t *testing.T) {
+	root := t.TempDir()
+	currentPathStore := &JSONStore{charStateDir: root + "\x00"}
+	account := &model.Account{Chars: []model.Char{{Name: "Knight", UID: "uid-current-error"}}}
+	if err := currentPathStore.migrateNamedCharStates(account); err == nil {
+		t.Fatal("migration ignored an invalid UID sidecar path")
+	}
+
+	legacyPathStore := &JSONStore{charStateDir: root}
+	account = &model.Account{Chars: []model.Char{{Name: "Knight\x00bad", UID: "uid-legacy-error"}}}
+	if err := legacyPathStore.migrateNamedCharStates(account); err == nil {
+		t.Fatal("migration ignored an invalid legacy sidecar path")
 	}
 }

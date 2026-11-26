@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"flag"
 	"net"
 	"os"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"wydgo/internal/data"
+	"wydgo/internal/model"
 )
 
 func TestConfigPathFromArgs(t *testing.T) {
@@ -126,12 +128,54 @@ func TestServerMainStopsAtInvalidRequiredDataInputs(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(invalidBosses, "broken.lua"), []byte("return {"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	validNPCBytes, err := os.ReadFile(filepath.Join("..", "..", "data", "npcs", "AkeMerchant.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var invalidNPC model.NPCDef
+	if err := json.Unmarshal(validNPCBytes, &invalidNPC); err != nil {
+		t.Fatal(err)
+	}
+	if len(invalidNPC.Vende) == 0 {
+		t.Fatal("NPC fixture has no shop stock to invalidate")
+	}
+	invalidNPC.Vende[0].Index = model.ItemListSize - 1
+	invalidNPCBytes, err := json.Marshal(invalidNPC)
+	if err != nil {
+		t.Fatal(err)
+	}
+	invalidNPCPath := filepath.Join(t.TempDir(), "unsupported-npc-item.json")
+	if err := os.WriteFile(invalidNPCPath, invalidNPCBytes, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	invalidColosseumGenerators := t.TempDir()
+	instanceGeneratorSource := filepath.Join("..", "..", "data", "spawns", "instances")
+	instanceGeneratorFiles, err := os.ReadDir(instanceGeneratorSource)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range instanceGeneratorFiles {
+		if entry.IsDir() {
+			continue
+		}
+		contents, err := os.ReadFile(filepath.Join(instanceGeneratorSource, entry.Name()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if entry.Name() == "ColiseuN.txt" {
+			contents = []byte("invalid generator record\n")
+		}
+		if err := os.WriteFile(filepath.Join(invalidColosseumGenerators, entry.Name()), contents, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
 	for _, tc := range []struct {
 		name, config, want string
 		key, value         string
 		args, env          []string
 	}{
 		{name: "NPC directory", key: "npcs", value: "missing", want: "load NPCs"},
+		{name: "NPC references unsupported catalog item", key: "npcs", value: invalidNPCPath, want: "validate NPC items"},
 		{name: "base generators", key: "npcgener", value: "missing", want: "load NPCGener"},
 		{name: "additional generators", key: "npcgener", value: "data/spawns/NPCGener.txt",
 			args: []string{"-gener-extra", "missing"}, want: "load additional NPCGener"},
@@ -155,6 +199,7 @@ func TestServerMainStopsAtInvalidRequiredDataInputs(t *testing.T) {
 		{name: "quest zones", key: "quest_zones", value: invalidJSON, want: "load quest zones"},
 		{name: "boss catalog", key: "boss", value: invalidBosses, want: "load bosses"},
 		{name: "corrupted crystal", args: []string{"-corrupted_crystal", invalidJSON}, want: "load corrupted crystal"},
+		{name: "Colosseum generators", config: "colosseum_enabled=true\ninstance_generators=" + invalidColosseumGenerators + "\n", want: "load Colosseum"},
 		{name: "Colosseum enabled startup", config: "colosseum_enabled=true\ndatabase_driver=postgres\ndatabase_url_env=WYD_TEST_EMPTY_DATABASE_URL\n",
 			env: []string{"WYD_TEST_EMPTY_DATABASE_URL="}, want: "is empty"},
 		{name: "initial world items", key: "init_items", value: "missing", want: "load world objects"},

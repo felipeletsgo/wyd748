@@ -120,7 +120,7 @@
 120	Auto_Trade
 121	Helper(H)
 122	Systems(ESC)
-123	Party(P)
+123	Party
 124     Normal
 125	Party
 126     Whisper
@@ -278,12 +278,60 @@
 279	No results. Try another name or tab.
 280	Search again in a moment.
 281	Server did not answer. Search again.
-282	Chance per eligible kill; combines independent item rolls.
-283	Your bonus changes normal rates; fixed rewards are unchanged.
-284	* Events/bosses can add rules; EXP-only areas have no drops.
+282	Chance per eligible kill. Item rolls are independent.
+283	Bonus affects normal rates. Fixed rewards keep their rates.
+284	* Events and bosses can add rules. EXP-only: no drops.
 285	Search monsters by name.
 286	Search items by name or ID.
 287	Drop bonus:
 288	Drop bonus: loading
 289	Drop bonus unavailable.
 290	Reduce UI scale in Settings to open the drop list.
+291	Party
+292	WYD Talk
+293	Drop list
+294	Available parties
+295	My party
+296	Leader
+297	Open
+298	Locked
+299	Unlisted
+300	Refresh
+301	Join
+302	Create
+303	List open
+304	Set password
+305	Hide
+306	Password
+307	Transfer leadership
+308	Kick
+309	Leave
+310	Use ASCII letters, digits or symbols. No spaces.
+311	Server did not answer. Refresh the party list.
+312	Enter a new password, then select Set password.
+313	This party requires a password.
+314	Enter a password to create a locked party.
+315	Party changed or is unavailable. Select it again.
+316	You already belong to a party.
+317	Only the leader can do that.
+318	This party is full.
+319	Incorrect party password.
+320	Wait a moment and try again.
+321	No party
+322	No parties listed.
+323	Slots
+324	Access
+325	Select a member to manage.
+326	Enter a password for the new party.
+327	Enter a new group password.
+328	Make %s the leader?
+329	Remove %s from the group?
+330	Unlisted party
+331	Open party
+332	Locked party
+333	Create with password
+334	Back
+335	Find by name. Select a monster to view its drops.
+336	Find by name or ID. Select an item to view its sources.
+337	No drops for this selection. Go back and choose again.
+338	(area reward)

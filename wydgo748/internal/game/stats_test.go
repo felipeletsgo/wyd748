@@ -106,6 +106,29 @@ func TestBaseHPMPProgressionForAllMortalClasses(t *testing.T) {
 	}
 }
 
+func TestNaturalStatsRejectsNilAndUnsupportedClasses(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		char *model.Char
+		want bool
+	}{
+		{name: "nil character", want: false},
+		{name: "first class", char: &model.Char{Class: 0}, want: true},
+		{name: "class past table", char: &model.Char{Class: byte(len(baseClassStats))}, want: false},
+		{name: "maximum class byte", char: &model.Char{Class: 255}, want: false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			got, ok := naturalStats(test.char)
+			if ok != test.want {
+				t.Fatalf("naturalStats ok=%t, want %t", ok, test.want)
+			}
+			if ok && got != baseClassStats[test.char.Class] {
+				t.Fatalf("natural stats=%v, want %v", got, baseClassStats[test.char.Class])
+			}
+		})
+	}
+}
+
 func TestMortalPointBudgetsUseHighLevelThresholds(t *testing.T) {
 	if got := mortalStatusPointBudget(253); got != 1265 {
 		t.Fatalf("status level 253=%d", got)

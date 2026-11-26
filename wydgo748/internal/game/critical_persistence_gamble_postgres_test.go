@@ -2,15 +2,11 @@ package game
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
-	"os"
 	"reflect"
-	"strings"
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"wydgo/internal/model"
 	"wydgo/internal/store"
 	"wydgo/internal/wire"
@@ -28,41 +24,10 @@ func (s *criticalHeldGamblePostgresStore) SaveCriticalInstanceState(state *model
 	return s.PostgresStore.SaveCriticalInstanceState(state, accounts...)
 }
 
-// Like the store aggregate gate, this fixture must run with go test -p 1:
-// instance_state is a singleton shared by packages in the isolated database.
 func TestCriticalGamblePostgresCommitAndRejection(t *testing.T) {
-	url := os.Getenv("WYD_TEST_POSTGRES_URL")
-	if url == "" {
-		t.Skip("WYD_TEST_POSTGRES_URL is not configured for an isolated database")
-	}
 	for _, mode := range []string{"loss", "silver", "silver-ledger-rejection"} {
 		t.Run(mode, func(t *testing.T) {
-			st, err := store.NewPostgresStore(context.Background(), store.PostgresConfig{URL: url, MaxConns: 2})
-			if err != nil {
-				t.Fatal(err)
-			}
-			t.Cleanup(st.Close)
-			ctx := context.Background()
-			conn, err := pgx.Connect(ctx, url)
-			if err != nil {
-				t.Fatal(err)
-			}
-			t.Cleanup(func() { _ = conn.Close(ctx) })
-			var previous []byte
-			if err := conn.QueryRow(ctx, `SELECT payload FROM instance_state WHERE singleton=true`).Scan(&previous); err != nil && err != pgx.ErrNoRows {
-				t.Fatal(err)
-			}
-			t.Cleanup(func() {
-				var err error
-				if previous == nil {
-					_, err = conn.Exec(ctx, `DELETE FROM instance_state WHERE singleton=true`)
-				} else {
-					_, err = conn.Exec(ctx, `UPDATE instance_state SET payload=$1 WHERE singleton=true`, previous)
-				}
-				if err != nil {
-					t.Errorf("restore isolated instance aggregate: %v", err)
-				}
-			})
+			st := newIsolatedAccountStore(t)
 			w, p, fallback := handlerTestWorld(t)
 			w.clock = newFakeClock(time.Unix(100, 0))
 			stops := findGambleStops(t, func(r [5]byte) bool {
@@ -78,19 +43,12 @@ func TestCriticalGamblePostgresCommitAndRejection(t *testing.T) {
 			} else {
 				p.Char.Gold, w.gambleJackpot, w.gamblePool = maxCharacterGold, gambleJackpotMax, gamblePoolMax
 			}
-			suffix := time.Now().UTC().Format("150405.000000000")
-			p.Account.Name, p.Char.Name = "gamblepg"+suffix, "GamblePG"
+			p.Account.Name, p.Char.Name = "gamblepg", "GamblePG"
 			delete(w.playersByCharacterUID, p.Char.UID)
 			p.Char.UID = ""
-			foreign := &model.Account{Name: "gambleforeign" + suffix, PasswordHash: "hash", Chars: []model.Char{{
+			foreign := &model.Account{Name: "gambleforeign", PasswordHash: "hash", Chars: []model.Char{{
 				Name: "ForeignPG", Score: &model.Score{Version: model.ScoreVersion}, Inv: [64]model.Item{{Index: 4011}},
 			}}}
-			t.Cleanup(func() {
-				if _, err := conn.Exec(ctx, `DELETE FROM accounts WHERE name_key=ANY($1)`,
-					[]string{strings.ToLower(p.Account.Name), strings.ToLower(foreign.Name)}); err != nil {
-					t.Errorf("remove isolated Gamble accounts: %v", err)
-				}
-			})
 			for _, account := range []*model.Account{p.Account, foreign} {
 				if err := st.CreateAccount(account); err != nil {
 					t.Fatal(err)

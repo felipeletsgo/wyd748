@@ -13,7 +13,8 @@ type criticalAccountMutationHooks struct {
 	check  func() error
 	reject func()
 	// Lifecycle cleanup must run even when the transport closed while saving.
-	afterAck func()
+	afterAck          func()
+	releaseQuarantine func(status string)
 }
 
 // A producer prepares its account on the actor and installs only its changed
@@ -68,7 +69,7 @@ func (w *World) queueCriticalAccountWrite(p *Player, proposed *model.Account, wr
 		return err
 	}
 	write.accounts = accounts
-	_, err := w.submitCriticalWriteWithRejection(write, participants, false,
+	id, err := w.submitCriticalWriteWithRejection(write, participants, false,
 		func(criticalPersistenceResult) error {
 			if err := check(); err != nil {
 				return err
@@ -105,5 +106,10 @@ func (w *World) queueCriticalAccountWrite(p *Player, proposed *model.Account, wr
 			log.Printf("[#%d] %s persistence rejected: %v", p.Session.ID, operation, result.err)
 			return nil
 		})
+	if err == nil && hooks.releaseQuarantine != nil && w.criticalWrites != nil {
+		if continuation := w.criticalWrites.continuations[id]; continuation != nil {
+			continuation.releaseQuarantine = hooks.releaseQuarantine
+		}
+	}
 	return err
 }

@@ -88,9 +88,15 @@ func TestBreakerRefusesOptionalReadsOnly(t *testing.T) {
 	if r := request(h, "GET", "/api/v1/staff/metrics?window=7d", "", cookie, ""); r.Code != 400 {
 		t.Fatal(r.Code)
 	}
+	if r := request(h, "GET", "/api/v1/staff/metrics", "", cookie, ""); r.Code != 200 || !strings.Contains(r.Body.String(), `"window":"1h"`) {
+		t.Fatal("default metrics window", r.Code, r.Body.String())
+	}
 }
 
 func TestBreakerThresholdsAndPriority(t *testing.T) {
+	if got := (&Handler{sampler: newMetricsSampler()}).breaker(); got.Open {
+		t.Fatalf("unprimed sampler opened breaker: %+v", got)
+	}
 	tests := []struct {
 		name   string
 		point  control.MetricsPoint

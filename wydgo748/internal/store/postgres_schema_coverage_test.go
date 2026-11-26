@@ -84,3 +84,19 @@ func TestApplyPostgresSchemaFreshAndCurrentVersion(t *testing.T) {
 		t.Fatal("newer schema version was accepted")
 	}
 }
+
+func TestApplyPostgresSchemaReturnsAcquireErrorForClosedPool(t *testing.T) {
+	config, err := pgxpool.ParseConfig("postgres://test:test@127.0.0.1:5432/wyd")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pool, err := pgxpool.NewWithConfig(context.Background(), config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pool.Close()
+
+	if err := applyPostgresSchema(context.Background(), pool); err == nil {
+		t.Fatal("schema setup accepted a closed connection pool")
+	}
+}

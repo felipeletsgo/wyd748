@@ -30,8 +30,6 @@ $head = & git -C $repo rev-parse HEAD
 if ($LASTEXITCODE -ne 0) { throw 'HEAD lookup failed' }
 $dirty = @(& git -C $repo -c core.quotepath=false status --porcelain=v1 --untracked-files=all)
 if ($LASTEXITCODE -ne 0) { throw 'Working tree status failed' }
-$goVersion = & go version
-if ($LASTEXITCODE -ne 0) { throw 'Go version lookup failed' }
 $portalBuild = $null
 if (!$GameOnly) {
     $nodeVersion = & node --version
@@ -50,6 +48,8 @@ try {
     $env:GOOS='linux'; $env:GOARCH='amd64'; $env:CGO_ENABLED='0'
     Push-Location (Join-Path $repo 'wydgo748')
     try {
+        $goVersion = & go version
+        if ($LASTEXITCODE -ne 0) { throw 'Go version lookup failed' }
         go build -trimpath -o "$release/game/wyd-server" ./cmd/server
         if ($LASTEXITCODE -ne 0) { throw 'Game cross-build failed' }
         if (!$GameOnly) {

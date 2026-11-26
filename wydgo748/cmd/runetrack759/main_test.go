@@ -132,6 +132,22 @@ func TestDecode759RejectsLossyInputs(t *testing.T) {
 	if _, err := decode("RT_Test", make([]byte, 960)); err == nil {
 		t.Fatal("accepted obsolete layout")
 	}
+	invalidScore := make([]byte, 1024)
+	binary.LittleEndian.PutUint32(invalidScore[92:], ^uint32(0))
+	if _, err := decode("RT_Test", invalidScore); err == nil || !strings.Contains(err.Error(), "score.level") {
+		t.Fatalf("expected score validation error, got %v", err)
+	}
+	invalidItem := make([]byte, 1024)
+	binary.LittleEndian.PutUint32(invalidItem[108:], 1)
+	binary.LittleEndian.PutUint16(invalidItem[140:], 0xffff)
+	if _, err := decode("RT_Test", invalidItem); err == nil || !strings.Contains(err.Error(), "invalid item") {
+		t.Fatalf("expected equipment index error, got %v", err)
+	}
+	invalidInventoryItem := make([]byte, 1024)
+	binary.LittleEndian.PutUint16(invalidInventoryItem[268:], 0xffff)
+	if _, err := decode("RT_Test", invalidInventoryItem); err == nil || !strings.Contains(err.Error(), "invalid item") {
+		t.Fatalf("expected inventory index error, got %v", err)
+	}
 	seen := map[string]bool{}
 	for _, alias := range aliases {
 		if len(alias) > model.MaxNPCDisplayNameBytes || seen[alias] {

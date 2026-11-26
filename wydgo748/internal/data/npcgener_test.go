@@ -7,6 +7,32 @@ import (
 	"testing"
 )
 
+func TestLoadGeneratorRejectsInvalidEnabledShape(t *testing.T) {
+	for _, tc := range []struct{ name, fields, want string }{
+		{"missing coordinate", "StartX: 2100\n", "StartX and StartY"},
+		{"negative group", "StartX: 2100\nStartY: 2100\nMinGroup: -1\n", "nonnegative MinGroup"},
+		{"invalid timer", "StartX: 2100\nStartY: 2100\nMinuteGenerate: -2\n", "invalid MinuteGenerate"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "NPCGener.txt")
+			const section = "[0]\nLeader: Fixture\n"
+			if err := os.WriteFile(path, []byte("# "+section+tc.fields), 0600); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := LoadChannelNPCGener(path); err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("invalid enabled record was accepted or misclassified: %v", err)
+			}
+			if err := os.WriteFile(path, []byte("#* "+section+tc.fields), 0600); err != nil {
+				t.Fatal(err)
+			}
+			records, err := LoadChannelNPCGener(path)
+			if err != nil || len(records) != 1 || records[0].Enabled {
+				t.Fatalf("disabled historical record was rejected: %v", err)
+			}
+		})
+	}
+}
+
 func TestLoadNPCGenerStandardFormat(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "NPCGener.txt")
 	content := `// comentario

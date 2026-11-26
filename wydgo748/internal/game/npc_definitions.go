@@ -16,6 +16,7 @@ import (
 
 const npcDefinitionPollInterval = 10 * time.Second
 const npcDefinitionPollTimeout = 3 * time.Second
+const npcDefinitionBootTimeout = 15 * time.Second
 
 type npcDefinitionEvent struct {
 	entries []store.NPCDefinitionRecord
@@ -76,6 +77,14 @@ func (w *World) loadNPCDefinitionsAtBoot(generators []model.NPCGener) error {
 	if err != nil {
 		return err
 	}
+	for _, tower := range w.npcRoles.NoatumTowers {
+		used[tower.Template], spawned[tower.Template] = true, true
+	}
+	for _, template := range []string{w.npcRoles.NoatumGate, w.npcRoles.TowerWar.Template} {
+		if template != "" {
+			used[template], spawned[template] = true, true
+		}
+	}
 	seeds := make([]store.NPCDefinitionSeed, 0, len(used))
 	for i := range w.npcs {
 		def := &w.npcs[i]
@@ -95,7 +104,8 @@ func (w *World) loadNPCDefinitionsAtBoot(generators []model.NPCGener) error {
 	if !ok {
 		return nil
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), npcDefinitionPollTimeout)
+	// Startup imports and validates the complete catalog before polling begins.
+	ctx, cancel := context.WithTimeout(context.Background(), npcDefinitionBootTimeout)
 	defer cancel()
 	if err := backend.SyncNPCDefinitions(ctx, w.channel, seeds); err != nil {
 		return err
@@ -126,6 +136,9 @@ func (w *World) loadNPCDefinitionsAtBoot(generators []model.NPCGener) error {
 
 // Share admission policy between reference registration and live population.
 func (w *World) npcGeneratorReservation(g model.NPCGener) string {
+	if w.generatorReservedForGuildWar(g) {
+		return "guild_war"
+	}
 	if w.generatorReservedForRuneTrack(g) {
 		return "rune_track"
 	}
@@ -218,7 +231,12 @@ func (w *World) installNPCDefinitionChanges(entries []store.NPCDefinitionRecord)
 
 func (w *World) refreshNPCDefinitionInstances(def *model.NPCDef) {
 	for _, mob := range w.mobsByID {
-		if mob == nil || mob.Def != def {
+		if mob == nil || mob.Def == nil {
+			continue
+		}
+		if mob.noatumActor != 0 && mob.Def.Name == def.Name {
+			mob.Def = noatumActorTemplate(def)
+		} else if mob.Def != def {
 			continue
 		}
 		if def.Score != nil && mob.HP > def.Score.MaxHP {

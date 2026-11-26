@@ -3,9 +3,9 @@
 export const clientRelease = {
   version: 2,
   // Owner-selected full-client baseline; subsequent patches start at 48101.
-  clientVersion: '7.48.111',
-  feedVersion: 48111,
-  publishedAt: '2026-11-11' as string | null,
+  clientVersion: '7.48.117',
+  feedVersion: 48117,
+  publishedAt: '2026-11-21' as string | null,
   launcherVersion: null,
   minimumLauncherVersion: null,
   fullClient: {
@@ -16,10 +16,10 @@ export const clientRelease = {
     sha256: '7f5f720a51c6ff592b0c805ad50a5bfa0878393613d6a7b1e6fff18cac509c66' as string | null,
   },
   patch: {
-    url: '/patch/patch-48111.zip',
-    sizeBytes: 930772,
-    sha256: 'df7eabe342a9cbbd3a00fba05de2ba5524a7564001ab6d006505fe0f2e68b04b',
-    executableSha256: '633CE35D888E9D9822B4B129F681CB33410616686A1F2E75889ACEF8E6507E2D',
+    url: '/patch/patch-48117.zip',
+    sizeBytes: 975456,
+    sha256: 'adc5591903e861c9e78c9a8c314223fd5db704ffd4216181850ee0146302e5bb',
+    executableSha256: '59792C439212557FFD6747B163E9A2124AB084E41B8B87A2EB31C1AE779CEE53',
   },
   // This is a website receipt, not a replacement for the legacy launcher feed.
   updateFeed: '/patch/update.htm',
@@ -29,6 +29,34 @@ export const clientRelease = {
 export { news } from './news';
 
 export const changelog = [
+  { date: '2026-11-21', category: 'Client and server', title: 'Client 7.48.117 — Mount descriptions and combat display', entries: [
+    'Timed mount tooltips show the activation or expiration status. Combat damage numbers stay separate for each hit.',
+    'As descrições das montarias temporárias indicam quando o prazo começa ou termina. Cada acerto continua exibindo seu próprio número de dano.',
+  ] },
+  { date: '2026-11-20', category: 'Client and server', title: 'Client 7.48.116 — Browse the Drop list', entries: [
+    'Select a monster to see its drops or an item to see which monsters drop it.',
+    'Selecione um monstro para ver seus drops ou um item para ver quais monstros o soltam.',
+  ] },
+  { date: '2026-11-20', category: 'Client', title: 'Client 7.48.115 — Character menu icon', entries: [
+    'The field menu shows the Character icon, including when you hover over it.',
+    'O menu lateral exibe o ícone de Personagem, inclusive ao passar o mouse sobre ele.',
+  ] },
+  { date: '2026-11-20', category: 'Client and server', title: 'Client 7.48.114 — Mana and party invites', entries: [
+    'The HUD keeps current mana between successive attacks and regeneration updates.',
+    'Expired party invites clear from the roster. Unsupported PvP challenges display a message when accepted.',
+    'O HUD mantém o MP atual entre ataques consecutivos e atualizações de regeneração.',
+    'Convites de grupo expirados saem da lista. Ao aceitar um desafio PvP indisponível, o jogo exibe uma mensagem.',
+  ] },
+  { date: '2026-11-13', category: 'Client and server', title: 'Client 7.48.113 — Party layout', entries: [
+    'Read party listings in aligned columns and confirm leadership transfers and member removals by name.',
+    'Leia os grupos em colunas alinhadas e confira o nome do membro ao confirmar uma transferência de liderança ou expulsão.',
+  ] },
+  { date: '2026-11-13', category: 'Client and server', title: 'Client 7.48.112 — Party and Drop list', entries: [
+    'Press H for the Party and Drop list tabs. Press P for Party or D for Drop list.',
+    'Create, list and join parties. Leaders can set a password, transfer leadership and remove members.',
+    'Pressione H para ver as abas Party e Drop list. Use P para Party ou D para Drop list.',
+    'Crie, liste e entre em grupos. Líderes podem definir uma senha, transferir a liderança e remover membros.',
+  ] },
   { date: '2026-11-11', category: 'Client and server', title: 'Client 7.48.111 — client update', entries: [
     'Download guild emblems over HTTPS and reject incomplete images.',
     'Baixa os emblemas de guilda por HTTPS e rejeita imagens incompletas.',

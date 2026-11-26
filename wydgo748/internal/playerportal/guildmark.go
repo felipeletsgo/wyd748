@@ -137,6 +137,10 @@ func decodeGuildMarkImage(raw []byte) (image.Image, error) {
 	if len(raw) >= 2 && raw[0] == 'B' && raw[1] == 'M' {
 		return decodeUncompressedBMP(raw)
 	}
+	cfg, _, err := image.DecodeConfig(bytes.NewReader(raw))
+	if err != nil || cfg.Width <= 0 || cfg.Height <= 0 || cfg.Width > 1024 || cfg.Height > 1024 {
+		return nil, errGuildMarkImage
+	}
 	img, _, err := image.Decode(bytes.NewReader(raw))
 	return img, err
 }
@@ -212,35 +216,112 @@ func accountGuild(profile Profile, snapshot PublicGuildSnapshot) (guildMembershi
 // writeGuildMark stores the mark atomically so the web server never serves
 // a partially written file.
 func writeGuildMark(dir string, guild uint16, bmp []byte) error {
-	temp, err := os.CreateTemp(dir, ".mark-*")
+	return writeGuildMarkWithOps(dir, guild, bmp, guildMarkFileOps{
+		createTemp: func(dir, pattern string) (guildMarkTempFile, error) {
+			return os.CreateTemp(dir, pattern)
+		},
+		remove: os.Remove,
+		rename: os.Rename,
+	})
+}
+
+type guildMarkTempFile interface {
+	Name() string
+	Write([]byte) (int, error)
+	Chmod(os.FileMode) error
+	Close() error
+}
+
+type guildMarkFileOps struct {
+	createTemp func(dir, pattern string) (guildMarkTempFile, error)
+	remove     func(string) error
+	rename     func(string, string) error
+}
+
+func writeGuildMarkWithOps(dir string, guild uint16, bmp []byte, ops guildMarkFileOps) error {
+	temp, err := ops.createTemp(dir, ".mark-*")
 	if err != nil {
 		return err
 	}
 	name := temp.Name()
-	defer os.Remove(name)
+	defer func() { _ = ops.remove(name) }()
 	if _, err := temp.Write(bmp); err != nil {
-		temp.Close()
+		_ = temp.Close()
 		return err
 	}
 	if err := temp.Chmod(0o644); err != nil {
-		temp.Close()
+		_ = temp.Close()
 		return err
 	}
 	if err := temp.Close(); err != nil {
 		return err
 	}
-	return os.Rename(name, filepath.Join(dir, GuildMarkFileName(guild)))
+	return ops.rename(name, filepath.Join(dir, GuildMarkFileName(guild)))
 }
 
 func guildMarkInfo(dir string, guild uint16) map[string]any {
+	return guildMarkInfoFor(dir, guild, time.Time{})
+}
+
+func guildMarkInfoFor(dir string, guild uint16, createdAt time.Time) map[string]any {
 	if dir == "" {
 		return nil
 	}
-	stat, err := os.Stat(filepath.Join(dir, GuildMarkFileName(guild)))
+	path := filepath.Join(dir, GuildMarkFileName(guild))
+	stat, err := os.Stat(path)
 	if err != nil {
 		return nil
 	}
+	if !createdAt.IsZero() && stat.ModTime().Before(createdAt.Truncate(time.Second)) {
+		_ = os.Remove(path)
+		return nil
+	}
 	return map[string]any{"url": GuildMarkURL(guild), "updatedAt": stat.ModTime().UTC().Format(time.RFC3339)}
+}
+
+func pruneStaleGuildMarks(dir string, guilds []SavedPublicGuild) {
+	if dir == "" {
+		return
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	createdByID := make(map[uint16]time.Time, len(guilds))
+	for _, g := range guilds {
+		createdByID[g.ID] = g.CreatedAt
+	}
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		name := entry.Name()
+		if len(name) != 8 || !strings.HasSuffix(name, ".bmp") {
+			continue
+		}
+		var id uint16
+		valid := true
+		for i := 0; i < 4; i++ {
+			if name[i] < '0' || name[i] > '9' {
+				valid = false
+				break
+			}
+			id = id*10 + uint16(name[i]-'0')
+		}
+		if !valid || id < model.MinGuildID || id > model.MaxGuildID {
+			continue
+		}
+		createdAt, active := createdByID[id]
+		if !active {
+			_ = os.Remove(filepath.Join(dir, name))
+			continue
+		}
+		if !createdAt.IsZero() {
+			if info, statErr := entry.Info(); statErr == nil && info.ModTime().Before(createdAt.Truncate(time.Second)) {
+				_ = os.Remove(filepath.Join(dir, name))
+			}
+		}
+	}
 }
 
 // guildLeadership resolves the signed-in account's guild. Only the leader may
@@ -279,17 +360,10 @@ func (h *Handler) guildManage(w http.ResponseWriter, r *http.Request) {
 		"fame": membership.Guild.Fame, "members": membership.Guild.Members,
 	}, "character": membership.Character, "rank": membership.Rank,
 		"leader": membership.Rank == model.GuildRankLeader, "marksEnabled": h.cfg.GuildMarkDir != "",
-		"mark": guildMarkInfo(h.cfg.GuildMarkDir, membership.Guild.ID), "source": "persisted snapshot"})
+		"mark": guildMarkInfoFor(h.cfg.GuildMarkDir, membership.Guild.ID, membership.Guild.CreatedAt), "source": "persisted snapshot"})
 }
 
 func (h *Handler) uploadGuildMark(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		Image string `json:"image"`
-	}
-	// Base64 of the 64 KB image limit plus JSON framing.
-	if !decodeLimited(w, r, &body, 96<<10) {
-		return
-	}
 	membership, ok := h.guildLeadership(w, r)
 	if !ok {
 		return
@@ -300,6 +374,13 @@ func (h *Handler) uploadGuildMark(w http.ResponseWriter, r *http.Request) {
 	}
 	if h.cfg.GuildMarkDir == "" {
 		failure(w, 503, "Guild marks are not available")
+		return
+	}
+	var body struct {
+		Image string `json:"image"`
+	}
+	// Base64 of the 64 KB image limit plus JSON framing.
+	if !decodeLimited(w, r, &body, 96<<10) {
 		return
 	}
 	if !h.allow(fmt.Sprintf("guildmark:%d", membership.Guild.ID), 6) {
@@ -320,7 +401,7 @@ func (h *Handler) uploadGuildMark(w http.ResponseWriter, r *http.Request) {
 		failure(w, 503, "The guild mark could not be saved")
 		return
 	}
-	reply(w, 200, map[string]any{"version": 1, "mark": guildMarkInfo(h.cfg.GuildMarkDir, membership.Guild.ID)})
+	reply(w, 200, map[string]any{"version": 1, "mark": guildMarkInfoFor(h.cfg.GuildMarkDir, membership.Guild.ID, membership.Guild.CreatedAt)})
 }
 
 func (h *Handler) deleteGuildMark(w http.ResponseWriter, r *http.Request) {

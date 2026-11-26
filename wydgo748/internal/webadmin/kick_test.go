@@ -12,6 +12,7 @@ import (
 type testKick struct {
 	called        int
 	actor         string
+	err           error
 	beforeExecute func()
 }
 
@@ -25,7 +26,7 @@ func (f *testKick) KickCommand(_ context.Context, actor string, c control.KickCo
 	if !authorize() {
 		code = "capability_required"
 	}
-	return control.KickResult{OperationID: c.OperationID, Code: code}, nil
+	return control.KickResult{OperationID: c.OperationID, Code: code}, f.err
 }
 func kickHTTPBody() string {
 	b, _ := json.Marshal(control.KickCommand{Version: 1, OperationID: "operation-0000001", Epoch: strings.Repeat("a", 32), UID: "char-1", Account: "player", ExpectedSessionID: 77, Reason: "moderation test"})

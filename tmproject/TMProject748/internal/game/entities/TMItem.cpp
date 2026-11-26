@@ -13,6 +13,7 @@
 #include "Structures.h"
 #include "GroundItemPresentation.h"
 #include "HumanVisualPolicy.h"
+#include "RenderStateCache.h"
 
 TMItem::TMItem()
 	: TMObject()
@@ -515,6 +516,7 @@ int TMItem::Render()
         auto pMesh = g_pMeshManager->GetCommonMesh(m_dwObjType, 0, 180000);
         if (pMesh)
         {
+            const render_state_cache::ScopedOpaqueDraw opaqueCannon(*g_pDevice, nMeshIndex == 1607);
             float fHeight = 0.0f;
             float fAxisAngle = D3DXToRadian(90);
             if (m_nItemType == 4 || m_nItemType == 5)
@@ -1005,7 +1007,7 @@ void TMItem::LabelPosition()
     auto pFieldScene = g_pCurrentScene &&
         g_pCurrentScene->GetSceneType() == ESCENE_TYPE::ESCENE_FIELD
         ? static_cast<TMFieldScene*>(g_pCurrentScene) : nullptr;
-    if (pFieldScene && pFieldScene->IsDropSearchVisible())
+    if (pFieldScene && pFieldScene->IsHelpExtensionVisible())
     {
         if (m_pNameLabel)
             m_pNameLabel->SetVisible(0);

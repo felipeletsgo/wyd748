@@ -15,10 +15,12 @@ type testOXEvent struct {
 	actor         string
 	locked        bool
 	beforeExecute func()
+	statusErr     error
+	commandErr    error
 }
 
 func (f *testOXEvent) OXEventStatus(context.Context) (control.OXEventStatus, error) {
-	return control.OXEventStatus{Version: 1, AsOf: time.Now(), QuizMode: f.locked, Doors: 6}, nil
+	return control.OXEventStatus{Version: 1, AsOf: time.Now(), QuizMode: f.locked, Doors: 6}, f.statusErr
 }
 func (f *testOXEvent) OXEventCommand(_ context.Context, actor string, c control.OXEventCommand, authorize func() bool) (control.OXEventResult, error) {
 	f.called++
@@ -32,7 +34,7 @@ func (f *testOXEvent) OXEventCommand(_ context.Context, actor string, c control.
 	} else {
 		f.locked = c.Action == "mode_on"
 	}
-	return control.OXEventResult{OperationID: c.OperationID, Code: code}, nil
+	return control.OXEventResult{OperationID: c.OperationID, Code: code}, f.commandErr
 }
 
 func TestOXEventHTTPAuthCSRFAndRevocation(t *testing.T) {

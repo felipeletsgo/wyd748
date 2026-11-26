@@ -372,7 +372,7 @@ func instancePartyMembers(leader *Player, partyMode string) ([]*Player, bool) {
 	if partyMode == "solo" {
 		return []*Player{leader}, true
 	}
-	if leader.Party == nil {
+	if leader.Party == nil || (leader.Party.managed && len(leader.Party.Members) == 1) {
 		if partyMode == "party" {
 			return nil, false
 		}
@@ -2905,7 +2905,28 @@ func (w *World) queueCriticalInstanceExit(id string, inst *ItemInstance) {
 	var players []moved
 	var accounts []*model.Account
 	seen := make(map[*model.Account]bool)
+	hadInst := w.itemInstances[id] == inst
+	pendingMembers, hadPendingMembers := w.pendingInstanceMembers[id]
+	pendingLeader, hadPendingLeader := w.pendingInstanceLeaders[id]
 	restore := func() {
+		if hadInst {
+			if w.itemInstances == nil {
+				w.itemInstances = make(map[string]*ItemInstance)
+			}
+			w.itemInstances[id] = inst
+			if hadPendingMembers {
+				if w.pendingInstanceMembers == nil {
+					w.pendingInstanceMembers = make(map[string]map[string]struct{})
+				}
+				w.pendingInstanceMembers[id] = pendingMembers
+			}
+			if hadPendingLeader {
+				if w.pendingInstanceLeaders == nil {
+					w.pendingInstanceLeaders = make(map[string]string)
+				}
+				w.pendingInstanceLeaders[id] = pendingLeader
+			}
+		}
 		for i := len(players) - 1; i >= 0; i-- {
 			m := players[i]
 			m.player.X, m.player.Y = m.x, m.y
@@ -2931,6 +2952,11 @@ func (w *World) queueCriticalInstanceExit(id string, inst *ItemInstance) {
 			accounts = append(accounts, member.Account)
 		}
 	}
+	if hadInst {
+		delete(w.itemInstances, id)
+		delete(w.pendingInstanceMembers, id)
+		delete(w.pendingInstanceLeaders, id)
+	}
 	w.commitInstanceMutation("instance exit", accounts, restore, func() {
 		w.retireItemInstanceEntities(inst)
 		for _, m := range players {
@@ -2943,8 +2969,11 @@ func (w *World) queueCriticalInstanceExit(id string, inst *ItemInstance) {
 				p.Session.Send(wire.StandardParm(wire.OpInstanceMobs, instanceSignalID, 0))
 			}
 		}
-		if w.itemInstances[id] == inst {
+		if hadInst && (w.itemInstances[id] == nil || w.itemInstances[id] == inst) {
 			w.closeItemInstance(id)
+			if w.criticalWrites != nil {
+				delete(w.instanceDirtyRuntimes, id)
+			}
 			w.tryWaterAutoRestart(inst, w.now())
 		}
 	}, nil)

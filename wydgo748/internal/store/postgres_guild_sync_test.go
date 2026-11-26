@@ -131,6 +131,117 @@ func TestGuildRowStatesAndNotifications(t *testing.T) {
 	}
 }
 
+func TestGuildRowListenerFiltersMalformedSelfAndOutOfRangeIDs(t *testing.T) {
+	st, conn := instanceRowsStore(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	notifications := make(chan []uint16, 4)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		st.ListenGuildRows(ctx, "w9-test/filter-reader", func(ids []uint16) { notifications <- ids })
+	}()
+	t.Cleanup(func() {
+		cancel()
+		select {
+		case <-done:
+		case <-time.After(time.Second):
+			t.Error("guild row listener did not stop after cancellation")
+		}
+	})
+
+	// LISTEN has no acknowledgement on the writer connection, so give the
+	// dedicated listener connection time to subscribe before its first probe.
+	time.Sleep(200 * time.Millisecond)
+	if _, err := conn.Exec(context.Background(), `SELECT pg_notify($1,$2)`, guildRowsChannel, "other|*"); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case ids := <-notifications:
+		if ids != nil {
+			t.Fatalf("whole-registry notification IDs=%v, want nil", ids)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("listener did not receive its startup notification")
+	}
+
+	for _, payload := range []string{"missing-separator", "w9-test/filter-reader|1,2"} {
+		if _, err := conn.Exec(context.Background(), `SELECT pg_notify($1,$2)`, guildRowsChannel, payload); err != nil {
+			t.Fatal(err)
+		}
+	}
+	select {
+	case ids := <-notifications:
+		t.Fatalf("malformed or self notification was delivered: %v", ids)
+	case <-time.After(75 * time.Millisecond):
+	}
+
+	if _, err := conn.Exec(context.Background(), `SELECT pg_notify($1,$2)`, guildRowsChannel, "other|4,not-an-id,65536,5"); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case ids := <-notifications:
+		if len(ids) != 2 || ids[0] != 4 || ids[1] != 5 {
+			t.Fatalf("partial notification IDs=%v, want [4 5]", ids)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("listener did not deliver valid IDs from a partial notification")
+	}
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("listener did not stop after cancellation")
+	}
+}
+
+func TestGuildRowListenerReconnectRequestsWholeRegistryRefresh(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	calls, waits := 0, 0
+	var updates [][]uint16
+	listenGuildRows(ctx, "reader", func(ids []uint16) { updates = append(updates, ids) },
+		func(gotCtx context.Context, self string, handle func([]uint16)) error {
+			calls++
+			if self != "reader" || gotCtx != ctx {
+				t.Fatalf("listener arguments: self=%q same context=%t", self, gotCtx == ctx)
+			}
+			if calls == 1 {
+				return errors.New("connection lost")
+			}
+			cancel()
+			return nil
+		},
+		func(gotCtx context.Context) {
+			waits++
+			if gotCtx != ctx {
+				t.Error("retry wait received a different context")
+			}
+		})
+	if calls != 2 || waits != 1 || len(updates) != 1 || updates[0] != nil {
+		t.Fatalf("calls=%d waits=%d updates=%v", calls, waits, updates)
+	}
+}
+
+func TestGuildRowListenerSkipsRetryAfterCancellation(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	calls, waits := 0, 0
+	listenGuildRows(ctx, "reader", func([]uint16) {},
+		func(context.Context, string, func([]uint16)) error {
+			calls++
+			cancel()
+			return errors.New("connection lost during shutdown")
+		}, func(context.Context) { waits++ })
+	if calls != 1 || waits != 0 {
+		t.Fatalf("calls=%d waits=%d after cancellation", calls, waits)
+	}
+}
+
+func TestGuildRowListenerRetryWaitHonorsCancellation(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	waitGuildRowsRetry(ctx)
+}
+
 // W9 phase 5: a guild name taken by another process's commit refuses the
 // second creation in the database.
 func TestGuildNamesAreUniqueInTheDatabase(t *testing.T) {

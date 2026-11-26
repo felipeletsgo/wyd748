@@ -2,6 +2,7 @@
 
 #include "WYD748Assets.h"
 #include "ClientLanguage.h"
+#include "LegacyDWeaponVisuals.h"
 
 #include "TextureManager.h"
 #include "Basedef.h"
@@ -532,6 +533,8 @@ bool WYD748_LoadItemList(
         if (index == 4020 && source.IndexMesh == 2837)
             destination[index].nIndexMesh = 2860;
     }
+
+    legacy_d_weapon_visuals::Apply(destination, destinationCount);
 
     return true;
 }

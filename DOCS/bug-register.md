@@ -1,6 +1,6 @@
 # Gameplay bug register
 
-Updated: 2026-11-09. This is the report status queue. Use [current state](current-state.md) for the latest recorded release.
+Updated: 2026-11-21. This is the report status queue. Use [current state](current-state.md) for the latest recorded release.
 
 ## Queue
 
@@ -32,8 +32,8 @@ in progress. No publication or restart is authorized by this register.
 | BUG-019 | P2 | Same-party characters are not visible on the minimap | Source corrected: restore the yellow party minimap marker when the visible actor is recreated. No new tracking outside visibility was added. Gameplay acceptance pending. |
 | BUG-020 | P2 | Buying a skill also triggers world movement | Source corrected: capture skill and confirmation hit bounds before dispatch; consume the event even if confirmation hides the panel. Gameplay acceptance pending. |
 | BUG-021 | P2 | Slot machine malfunction | Source corrected: clip reel symbols to the three-row viewport and separate the localized bet label and amount. Existing authoritative five-line payout and failure tests pass. Visual acceptance pending. |
-| BUG-022 | P2 | Level quests do not charge their entry tickets | Owner clarified on 2026-11-07: charge all five level-quest entrances. Require and consume one respective ticket, IDs 4038–4042, using supplied native 7.59 quest scripts. Save failures restore payment and position. Gameplay acceptance pending. |
-| BUG-023 | P2 | Gold Angel does not group collected stackable items | Owner clarified: only the equipped Gold Angel (3915) groups collected stackable items. Source corrected for ordinary, boss and global drops, plus ground pickup. Preserve quantities, effects and residual stacks; inactive fairies do not group. Gameplay acceptance pending. |
+| BUG-022 | P2 | Level-quest tickets, misleading refusal and early Elf admission | The published payment uses one ticket per entry (4038–4042). Release `20261121T171126Z` reports missing tickets separately and starts Elf admission at displayed level 321. Automated checks passed. Updated gameplay acceptance is pending. |
+| BUG-023 | P2 | Gold Angel leaves quest rewards in separate slots | Release `20261121T171126Z` includes consumable quest rewards 4117–4121 in Gold Angel loot grouping. Tests cover the five boss drops, an expired fairy, and one-unit consumption in the persistence proposal. Updated gameplay acceptance is pending. |
 | BUG-024 | P2 | Gold coin drops do not auto-convert to currency | Shipped in 7.48.101. Direct monster coin drops use the same catalog and instance coin effects as ground pickup. Credit gold inside the kill transaction. Preserve the coin on the ground at the gold cap. Gameplay acceptance pending. |
 | BUG-025 | P2 | NPC, player and ground-item labels overlap the drop-list window | Reopened after owner screenshots of 7.48.102. Revision 103 shipped gates for both actor render paths and hides existing labels on first open. Build and automated checks passed. The owner approved the local 103 candidate. Post-activation gameplay is unrecorded. |
 | BUG-026 | P2 | H (Help) table opens off-center | Revision 104 centers the complete resource root like Quest. Build and automated checks passed. Revision 104 is published. Gameplay acceptance remains pending. See the [Help update](client/ui-windows.md#help-commands-and-centering--2026-11-08). |
@@ -42,7 +42,10 @@ in progress. No publication or restart is authorized by this register.
 | BUG-029 | P2 | Drop-list frame overlaps HUD; footer text and Close leave the artwork | Owner screenshots confirmed the defect in 102. Revision 103 shipped a 620x360 frame, actual HUD bounds, measured text limits, and the existing artwork's Close position. Build and automated checks passed. The owner approved the local 103 candidate. EN/PT and resolution coverage is unrecorded. |
 | BUG-030 | P2 | Drop-list close/reopen can retain hidden focus or accept an old reply | Revision 103 releases focus in both keyboard modes and keeps request IDs across resets. Whitespace normalization agrees between localized item matching and the server. Focused automated checks passed. The owner approved the local 103 candidate. Specific lifecycle coverage is unrecorded. |
 | BUG-031 | P2 | Fire Tiger mount lacks its native flames | Revision 107 shipped the mount effects. Seven animated billboards attach to the Fire Tiger's bones for riders and observers. Gameplay acceptance remains pending. See the [Fire Tiger trace](../.agents/research/client748/flows/ui/mount-species-effects.md). |
-| BUG-032 | P2 | An incoming monster hit can display stale player MP | Confirmed in client source. The hit can briefly display maximum MP before the authoritative snapshot arrives. Timing in the real client is pending. |
+| BUG-032 | P2 | An incoming monster hit can display stale player MP | Fixed and tested in client 7.48.114. In-game acceptance is pending. |
+| BUG-033 | P2 | Castle gates and cannons appear translucent from some positions | Corrected in local client source. The Direct3D regression passed. Field acceptance is pending. |
+| BUG-034 | P2 | The Character icon is blank in the field menu | Patch 48115 is published. Automated checks passed. Field acceptance is pending. |
+| BUG-035 | P2 | Grade-D weapons are missing in item grids and on equipped characters | `FIXED_AND_TESTED`. Six D-grade catalog rows sold by `ShopWeaponsD2` had `nIndexMesh=0`, so the client had no weapon mesh for shop, inventory, or equipped rendering. Runtime aliases now copy only mesh and texture from matching standard weapons; item IDs and gameplay effects stay unchanged. Release/Win32 build and client architecture tests passed. In-game acceptance of this new build remains pending. See the [rendering investigation](client/port-748.md#grade-d-weapon-rendering-2026-11-21). |
 | BUG-001 | P2 | HIT/MISS feedback missing for the attacker | Closed: owner confirmed fixed in the client, 2026-11-01 |
 | BUG-002 | P1 | Noatun gate closes unexpectedly and blocks return | Closed: owner confirmed fixed in the client, 2026-11-01 |
 | BUG-003 | P1 | Hell Gate has no visible monsters after entry | Closed: owner confirmed fixed in the client, 2026-11-01 |
@@ -83,6 +86,7 @@ The candidate is not installed, published or active. No game was launched.
 - BUG-021: `SReelPanel` exposed symbols at negative y and below row three. Clip texture and destination bounds together. Preserve the existing server payout system.
 - BUG-022: owner-selected entry payments use native server scripts `13_350Quest__Gravekeeper.c` through `17_350Quest_Guard__.c` under `references/decompilacao server/dlls/TMSRV OFICIAL WYD BR ORIGINAL/DestinyServer-main/TMSRV2/run/Quest/`. Require and consume 4038/4039/4040/4041/4042 for Gravedigger/Gardener/Scout/Guard__/Envoy respectively. Other configured quest payments remain in force; do not invent tickets for free services.
 - BUG-023: owner-selected Gold Angel rule extends the existing quantity contract. Server 7.59 `sub_507C60` confirms singleton powder handling, but its 120-unit cap and fairy eligibility differ. Keep this project's 255-unit stack contract and the owner's gold-only requirement; do not claim native 7.48 parity.
+
 - BUG-024: use the existing `ground_gold` rule and `volatileGoldValue`; no coin denomination is inferred from its name.
 
 Validation: client build with `-NoDeploy` and its test gates passed. Focused tests cover
@@ -101,6 +105,22 @@ Owner acceptance: check EN/PT creation and bet labels, reciprocal party view ree
 join/leave and relogin, minimap marker removal, skill confirmation without movement,
 slot outcomes against credited gold, all five paid entries, Gold Angel collection,
 and direct coin drops with an empty or full inventory.
+
+## Level-quest entry and rewards (2026-11-21)
+
+- `MODERNIZACAO_COMPATIVEL`. The HUD displays `Score.Level + 1`. The corrected
+  Elf minimum stores 320, matching displayed level 321 and the reward rule.
+  Hydra accepts displayed levels 266–320. The EN/PT quest guides agree.
+- The payment check gave the correct reason, but the NPC's level notice
+  replaced it. Allow a missing-item message for all five paid entrances.
+  Hydra names Scout's Mana (4041) in EN and Mana do Batedor in PT.
+- `MODERNIZACAO_COMPATIVEL`. Quest drops 4117–4121 can lack `EF_AMOUNT`.
+  Group single units and existing stacks with an active equipped Gold Angel.
+  Preserve quantity limits and compatibility checks. Consume one unit per use.
+
+Validation: the full Go suite, focused race checks, vet, and diff checks passed.
+The tests use NPC and drop data, decode the EN/PT notices, and cover payment
+and reward persistence. In-game acceptance is pending.
 
 ## Disconnect and performance audit — 2026-10-31
 
@@ -810,6 +830,47 @@ same time, the version check refused the second write, and channel 2 reloaded th
 working as designed). Seven bot read timeouts and all 600 closes happened at the planned end of the
 run, from the bots; the server logged no timeout or overflow close.
 
+### PvP and local load evidence, 2026-11-14 to 2026-11-15
+
+The [PvP catalog matrix](../wydgo748/internal/game/pvp_catalog_test.go)
+covers IDs 0–102. It checks active casts and rejects direct use of passives.
+See the [effect tests](../wydgo748/internal/game/pvp_skill_effect_matrix_test.go)
+for damage, resistance, control, and expiry checks. Go statement coverage
+measures executed code. It does not establish skill balance or client acceptance.
+
+The Mortal level 400 duel in `build/pvp-duel-mortal400-20261115/report.json`
+uses fixed positions, restored HP, seven Foema damage spells, and separate
+random streams. At a 900 ms physical attempt interval, Huntress hit 79.9% of
+accepted attacks. Foema hit 19.7% of accepted spells without Concentration and
+35.7% with it. The first mana rejection came at 91.1 s in the scripted rotation.
+At 600 ms, the Go server accepted every other physical attempt. That schedule
+produces a 1,200 ms effective interval in the simulation.
+
+The saved 7.59 static review
+(`references/decompilacao server/dlls/rea-analysis/results/attack-request-cadence-759-20261115.md`)
+places the Core.dll hook before TMSRVIN dispatch. The hook rejects early
+attacks using a 600-tick `_clock()` check. The TMSRVIN listing shows a separate
+900-tick check against the packet timestamp with no immediate return at that
+point. The original handler also enforces a separate skill delay. The checks
+use different clocks. Effective native cadence and 7.48 client acceptance
+remain unmeasured.
+
+The local 180 s TCP run in `build/loadtest-route-verified-20261114/` reached
+600 sessions across two channels in one server process and used 150 cohorts
+of four clients. Sampling shows 600 sockets for about 144 s after ramp-up.
+All bots entered with 100,003 HP, 100,001 defense, and 5 attack. The server
+admitted 66,828 physical attacks out of 109,665 attempts against mobs.
+The generator sent 49,274 movement plans, including 49,123 single-step plans,
+and proposed 49,812 steps. The server recorded 4,896 executed steps.
+It also recorded 22,633 movement stops at occupied destinations.
+The generator reported zero unexpected disconnects.
+
+The earlier ten-minute run in `build/loadtest-route-final-20261114/` reported
+4,755,890 proposed steps and lacks the server-side executed-step counter.
+Use these runs to describe their measured local workload. For VPS sizing,
+repeat a representative plateau and measure WAN latency separately.
+See [load test operations](server/operations.md#run-the-load-test).
+
 ## Reports and acceptance checks
 
 ### BUG-001 — Attacker HIT/MISS feedback
@@ -1172,12 +1233,49 @@ run, from the bots; the server logged no timeout or overflow close.
 - Controlled hits of 461 and 500 after other mitigation consumed 414 and 450 MP.
   The server sent both deductions in its HP/MP snapshots. The next regeneration
   pulse restored the missing 864 MP. Keep BUG-004 and BUG-005 closed.
-- `STATICALLY VERIFIED`. The [client snapshot handler](../tmproject/TMProject748/internal/game/entities/TMHumanPackets.cpp)
-  stores maximum MP in `m_nReqMP`. The [incoming hit handler](../tmproject/TMProject748/internal/app/scenes/TMFieldSceneCombatPackets.cpp)
-  can copy that value over current MP and refresh the HUD before the next snapshot.
-  This also applies without Mana Control.
+- `STATICALLY VERIFIED`. Revision 113 stored maximum MP in `m_nReqMP`.
+  An incoming hit could briefly use that value as current MP, including
+  without Mana Control.
+- `AUTOMATED TESTED`. The [snapshot handler](../tmproject/TMProject748/internal/game/entities/TMHumanPackets.cpp)
+  stores current MP, and the [hit handler](../tmproject/TMProject748/internal/app/scenes/TMFieldSceneCombatPackets.cpp)
+  applies explicit MP drain to the current value. The Release client tests and
+  server attack and regeneration regression passed.
+- Patch 48114 includes the fix. See the [release receipt](../.agents/research/release-748114-20261120.json).
 - Acceptance. Display each confirmed MP deduction until a later authoritative
   update changes it. Verify successive hits between pulses in the real client.
+
+### BUG-033 — Castle gates and cannons appear translucent
+
+- Report (2026-11-20). The screenshot shows see-through gate leaves and
+  cannons beside opaque masonry. The owner reports a change with position.
+- `STATICALLY VERIFIED`. The castle gate (mesh 121) and cannon (mesh 1607)
+  use opaque textures. Both draw through the shared Direct3D device.
+  A preceding draw can leave additive blending active.
+- `AUTOMATED TESTED`. The gate and cannon draw with alpha blending disabled.
+  Each draw restores the incoming state for the next scene node.
+  An offscreen Direct3D 9 test reproduced background color bleed with the
+  inherited blend. The fixture pixel matched its source color after the change.
+  The following draw retained the original additive blend. The Win32 Release
+  build passed the architecture, socket receive, and crash capture suites.
+- `MODERNIZACAO_COMPATIVEL`. The change is local to client rendering.
+- Acceptance. Walk around the castle entrances and cannons from both sides.
+  Rotate and zoom the camera. Check doors during movement, and check cannon
+  smoke, muzzle flash, shadows, and nearby drops.
+
+### BUG-034 — Character icon is blank in the field menu
+
+- Report (2026-11-20). The `Personagem (C)` tooltip appears over an empty
+  first slot in the field menu.
+- `STATICALLY VERIFIED`. The atlas contains the Character icon. The opaque
+  selector remained visible over it. The screenshot center matches the selector
+  color. The [menu evidence](../.agents/research/client748/flows/ui/system-menu-initial-layout.md#bug-034--character-icon) records the native hover path.
+- `MODERNIZACAO_COMPATIVEL`. The client hides the selector until hover and draws
+  it before the seven menu icons. The existing controls handle clicks and `C`.
+- `AUTOMATED TESTED`. The local Win32 Release build passed. A pixel composition
+  check reproduced the blank tile and preserved all seven atlas icons on hover.
+- Patch `48115` ships the fix. See the [release receipt](../.agents/research/release-748115-20261120.json).
+- Field acceptance is pending. Open the menu after login, hover all seven buttons,
+  and open and close Character with the mouse and `C`.
 
 ### BUG-006 — Divine Judgment visual effect
 
@@ -1632,6 +1730,17 @@ Local installation and actual gameplay/`CLIENT_TESTED` remain pending.
 - Lightning Storm (37): each 8-second tick now hits as a Thunderbolt (33) cast
   by the owner (W2PP ProcessAffect Type 22), instead of the bare affect value
   (about 300). Test: `TestLightningStormTickHitsAsThunderbolt`.
+- PvP skill effects (`MODERNIZACAO_COMPATIVEL`). Poison Mist (40) takes its
+  periodic value from `TickType` and deals four ticks at 8/16/24/32 seconds.
+  Lightning Storm (37) and Elemental Stream (54) now use their periodic
+  Thunderbolt (33) and Anger of Gnom (52) attacks against eligible PvP targets.
+  The pulses exclude party and guild allies. They share the six-target limit
+  with PvE, which fills slots first. Enchant Frost (74) gives damaging bow hits
+  a 50% chance to apply
+  the 7.48 Blizzard movement penalty. This applies the recovered 7.59
+  hit rule to the 7.48 catalog. The help's separate attack-speed penalty
+  still needs native 7.48 evidence. Automated tests use catalog entries
+  and combat packets. Client acceptance is pending.
 - Native client checks (7.48 Ghidra): the `guildoff` control 299 and the
   `'`/`"` key match the native (`FUN_004662c5`, `FUN_0045288b`). Holy
   Judgement (30) uses the native TMSkillJudgement type 0, constructor,

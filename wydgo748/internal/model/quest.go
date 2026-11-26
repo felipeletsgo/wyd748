@@ -82,9 +82,10 @@ type QuestRefine struct {
 
 // QuestMessages sao os textos exibidos no painel.
 type QuestMessages struct {
-	Offer   string `json:"offer"`
-	Success string `json:"success"`
-	Denied  string `json:"denied,omitempty"`
+	Offer        string `json:"offer"`
+	Success      string `json:"success"`
+	Denied       string `json:"denied,omitempty"`
+	MissingItems string `json:"missingItems,omitempty"`
 }
 
 // MaxQuestLine e o limite de uma fala de NPC. O 0x333 carrega String[96] e o

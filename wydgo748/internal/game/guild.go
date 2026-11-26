@@ -80,14 +80,67 @@ func (w *World) guildOf(ch *model.Char) (*model.Guild, *model.GuildMember) {
 	return w.guilds.FindByCharacter(ch.Name)
 }
 
+func playerAccountName(p *Player) string {
+	if p == nil || p.Account == nil {
+		return ""
+	}
+	return p.Account.Name
+}
+
+func accountOtherSlotUsesName(account *model.Account, excludedSlot int, name string) bool {
+	if account == nil || strings.TrimSpace(name) == "" {
+		return false
+	}
+	for i := range account.Chars {
+		if i != excludedSlot && strings.EqualFold(account.Chars[i].Name, name) {
+			return true
+		}
+	}
+	return false
+}
+
+// characterHoldsGuildMembership reports whether removing ch from account slot
+// would orphan or abandon an active guild membership. A Mortal/Arch twin on the
+// same account that retains the shared name keeps the membership bound.
+func (w *World) characterHoldsGuildMembership(account *model.Account, slot int, ch *model.Char) bool {
+	if ch == nil || strings.TrimSpace(ch.Name) == "" {
+		return false
+	}
+	if slot >= 0 && accountOtherSlotUsesName(account, slot, ch.Name) {
+		return false
+	}
+	if w.guilds == nil {
+		return ch.GuildID != 0
+	}
+	guild, member := w.guildOf(ch)
+	if guild == nil {
+		return false
+	}
+	if member != nil && account != nil && strings.TrimSpace(member.Account) != "" &&
+		strings.TrimSpace(account.Name) != "" &&
+		!strings.EqualFold(strings.TrimSpace(member.Account), strings.TrimSpace(account.Name)) {
+		return false
+	}
+	return true
+}
+
 // repairGuildState reconciles denormalized character fields at login with the
 // canonical registry, including offline dissolution or rank changes. It returns
 // whether the caller needs to persist the repair.
-func (w *World) repairGuildState(ch *model.Char) bool {
+func (w *World) repairGuildState(ch *model.Char, accountName ...string) bool {
 	if ch == nil || ch.Name == "" {
 		return false
 	}
+	acct := ""
+	if len(accountName) > 0 {
+		acct = strings.TrimSpace(accountName[0])
+	}
 	guild, member := w.guildOf(ch)
+	if guild != nil && member != nil && acct != "" &&
+		strings.TrimSpace(member.Account) != "" &&
+		!strings.EqualFold(strings.TrimSpace(member.Account), acct) {
+		guild, member = nil, nil
+	}
 	if guild == nil {
 		if ch.GuildID == 0 && ch.GuildRank == 0 {
 			return false
@@ -430,7 +483,7 @@ func (w *World) guildCommandLeave(s *net.Session, p *Player, _ string) {
 		w.restoreGuilds(snapshot)
 		p.Char.GuildID, p.Char.GuildRank = oldID, oldRank
 		if promotedPlayer != nil {
-			w.repairGuildState(promotedPlayer.Char)
+			w.repairGuildState(promotedPlayer.Char, playerAccountName(promotedPlayer))
 		}
 		s.Send(wire.MessagePanel(w.msg("_WG_Save_Failed_Still_Guild")))
 		log.Printf("[#%d] ERROR /leave: %v", s.ID, err)
@@ -553,7 +606,7 @@ func (w *World) expelGuildMember(s *net.Session, actor *Player, guild *model.Gui
 		w.restoreGuilds(snapshot)
 		victim.Char.GuildID, victim.Char.GuildRank = oldID, oldRank
 		if promotedPlayer != nil {
-			w.repairGuildState(promotedPlayer.Char)
+			w.repairGuildState(promotedPlayer.Char, playerAccountName(promotedPlayer))
 		}
 		s.Send(wire.MessagePanel(w.msg("_WG_Save_Failed_Nobody_Was_Expelled")))
 		log.Printf("[#%d] ERROR expelling %q: %v", s.ID, victimName, err)

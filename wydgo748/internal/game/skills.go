@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"log"
 	"sort"
+	"strings"
 	"time"
 
 	"wydgo/internal/model"
@@ -219,6 +220,51 @@ func skillVisualLevel(mastery int) byte {
 
 func explosionBashBaseDamage(baseDamage, intelligence, currentMP int) int {
 	return baseDamage + intelligence + currentMP
+}
+
+func explosionBashRetainedMP(ch *model.Char, currentMP uint32) uint32 {
+	if ch != nil && celestialEvolution(ch.Evolution) && ch.LearnedSkill&0x100 != 0 {
+		return currentMP / 2
+	}
+	return currentMP / 5
+}
+
+func immobileStructureFace(face uint16, include53 bool) bool {
+	switch face {
+	case 219, 220, 357, 358, 362:
+		return true
+	case 53:
+		return include53
+	default:
+		return false
+	}
+}
+
+func (w *World) mobImmuneToDivineFuryPull(m *Mob) bool {
+	if m == nil || m.Dead || m.HP == 0 || m.Def == nil {
+		return true
+	}
+	if m.GuildWarTower || m.crystalRole != crystalNone || isThornWall(m) {
+		return true
+	}
+	if m.Def.Score != nil && m.Def.Score.Merchant != 0 {
+		return true
+	}
+	if !m.Def.IsMonster() || strings.EqualFold(m.Def.CombatRole, "boss") ||
+		immobileStructureFace(m.Def.Equip.Elmo.Index, false) {
+		return true
+	}
+	return isKefraBoss(m) || w.bossFor(m.ID) != nil || w.bossSpawnStateForMob(m.ID) != nil
+}
+
+func (w *World) forcedPlayerStepAllowed(p *Player, x, y uint16, now time.Time) bool {
+	if p == nil {
+		return false
+	}
+	return w.guildCityAreaStepAllowed(p, x, y) && w.challengeStepAllowed(p, x, y) &&
+		w.oxStepAllowed(p, x, y) &&
+		w.newbieZoneDestinationAllowed(p, x, y) &&
+		hiddenValleyDestinationAllowed(p, x, y, now)
 }
 
 func skillCooldownDuration(skill model.SkillDef) time.Duration {
@@ -641,7 +687,11 @@ func (w *World) onSkillAttack(p *Player, req skillCastRequest) {
 				// Player and mob lookups previously made the cast exclusive.
 				primary := playerTargets[0]
 				area := offensiveSkillAreaRadius(p.Char, skill)
-				candidates := w.nearbyMobs(p.X, p.Y, area)
+				centerX, centerY := primary.X, primary.Y
+				if skill.TargetType == 5 {
+					centerX, centerY = p.X, p.Y
+				}
+				candidates := w.nearbyMobs(centerX, centerY, area)
 				sort.Slice(candidates, func(i, j int) bool { return candidates[i].ID < candidates[j].ID })
 				for _, candidate := range candidates {
 					if len(targets)+len(playerTargets) >= offensiveSkillTargetLimit(p.Char, skill) {
@@ -650,7 +700,7 @@ func (w *World) onSkillAttack(p *Player, req skillCastRequest) {
 					if isCombatSummon(candidate) && !candidate.Dead && candidate.HP > 0 &&
 						w.playerCanInteractWithMob(p, candidate) &&
 						skillAreaContains(p.X, p.Y, primary.X, primary.Y, candidate.X, candidate.Y, skill, area) &&
-						w.combatLineOfSight(p.X, p.Y, candidate.X, candidate.Y) {
+						w.combatLineOfSight(centerX, centerY, candidate.X, candidate.Y) {
 						targets = append(targets, candidate)
 					}
 				}
@@ -679,7 +729,7 @@ func (w *World) onSkillAttack(p *Player, req skillCastRequest) {
 			return
 		}
 	}
-	if len(targets) > 0 && w.criticalKillParticipantsReserved(p) {
+	if len(targets) > 0 && w.criticalKillParticipantsReserved(p, targets...) {
 		return
 	}
 	mana := skillManaCost(skill, mastery, int(effectiveScore(p.Char).SaveMana))
@@ -687,30 +737,37 @@ func (w *World) onSkillAttack(p *Player, req skillCastRequest) {
 		return
 	}
 	if skillIndex == coinArmorSkill { // Coin Armor (7.48 skill help): costs Trade x 100 gold.
+		w.cancelTrade(p, "used Coin Armor")
 		cost := uint32(100 * mastery)
 		if p.goldenShieldPaid {
 			// The committed charge belongs to exactly this resumed cast.
 			p.goldenShieldPaid = false
-		} else if p.Char.Gold < cost {
-			p.Session.Send(wire.MessagePanel(w.msgFor(p, "_WG_Coin_Armor_Requires_D_Gold", cost)))
-			return
-		} else if w.criticalWrites != nil {
-			// Commit the native gold charge first, then resume this same cast
-			// on acknowledgement without charging again.
-			images := criticalPreimages(p)
-			p.Char.Gold -= cost
-			if err := w.queueCriticalLiveMutation("Coin Armor cost", images, func() {
-				if !p.Session.IsClosed() {
-					p.Session.Send(wire.UpdateEtc(p.ID, *p.Char))
-				}
-				p.goldenShieldPaid = true
-				w.onSkillAttack(p, req)
-				p.goldenShieldPaid = false
-			}, criticalLiveMutationOptions{}); err != nil {
-				log.Printf("[#%d] Coin Armor cost admission rejected: %v", p.Session.ID, err)
-			}
-			return
 		} else {
+			if affectType, value, ok := skillAffect(skill); ok &&
+				!canSetAffectAt(p.Char, affectType, value, mastery, nativeSkillAffectUnits(skill, mastery), now) {
+				return
+			}
+			if p.Char.Gold < cost {
+				p.Session.Send(wire.MessagePanel(w.msgFor(p, "_WG_Coin_Armor_Requires_D_Gold", cost)))
+				return
+			}
+			if w.criticalWrites != nil {
+				// Commit the native gold charge first, then resume this same cast
+				// on acknowledgement without charging again.
+				images := criticalPreimages(p)
+				p.Char.Gold -= cost
+				if err := w.queueCriticalLiveMutation("Coin Armor cost", images, func() {
+					if !p.Session.IsClosed() {
+						p.Session.Send(wire.UpdateEtc(p.ID, *p.Char))
+					}
+					p.goldenShieldPaid = true
+					w.onSkillAttack(p, req)
+					p.goldenShieldPaid = false
+				}, criticalLiveMutationOptions{}); err != nil {
+					log.Printf("[#%d] Coin Armor cost admission rejected: %v", p.Session.ID, err)
+				}
+				return
+			}
 			oldGold := p.Char.Gold
 			p.Char.Gold -= cost
 			if err := w.saveAccount(p.Account); err != nil {
@@ -734,6 +791,10 @@ func (w *World) onSkillAttack(p *Player, req skillCastRequest) {
 		p.SkillReady = make(map[int]time.Time)
 	}
 	p.SkillReady[skillIndex] = now.Add(delay)
+	testCaster := w.isLoadtestPlayer(p)
+	if testCaster {
+		loadtestAdmittedSkills.Add(skill.Name, 1)
+	}
 	if motion == 0 {
 		motion = 5
 	}
@@ -819,13 +880,18 @@ func (w *World) onSkillAttack(p *Player, req skillCastRequest) {
 		baseDamage += holyJudgementSacrifice(p.Char)
 	}
 	if skillIndex == 22 { // Explosion Bash converts current MP and INT into damage.
-		baseDamage = explosionBashBaseDamage(baseDamage, playerInt(p.Char), int(playerCurMP(p.Char)))
-		setPlayerCurMP(p.Char, 0)
-		if len(targets) > 0 {
-			p.X, p.Y = w.findFreeGameplayPosition(p, p, targets[0].X, targets[0].Y, 2)
-			p.Char.X, p.Char.Y = p.X, p.Y
-			w.refreshPlayerVisibility(p)
-			w.sendToPlayerView(p, func() []byte { return wire.ActionStop(p.ID, p.X, p.Y) })
+		curMP := playerCurMP(p.Char)
+		baseDamage = explosionBashBaseDamage(baseDamage, playerInt(p.Char), int(curMP))
+		setPlayerCurMP(p.Char, explosionBashRetainedMP(p.Char, curMP))
+		if len(targets) > 0 && targets[0].Def != nil && !immobileStructureFace(targets[0].Def.Equip.Elmo.Index, true) {
+			nx, ny := w.findFreeGameplayPosition(p, p, targets[0].X, targets[0].Y, 2)
+			if w.forcedPlayerStepAllowed(p, nx, ny, now) {
+				clearPublishedPlayerMove(p)
+				p.X, p.Y = nx, ny
+				w.syncPublicPosition(p)
+				w.refreshPlayerVisibility(p)
+				w.sendToPlayerView(p, func() []byte { return wire.ActionStop(p.ID, p.X, p.Y) })
+			}
 		}
 	}
 	magicDamage := skillUsesMagic(p.Char, skill)
@@ -845,7 +911,9 @@ func (w *World) onSkillAttack(p *Player, req skillCastRequest) {
 			damageValue := w.skillFinalDamage(baseDamage, effectiveMobElementalDefenseAt(target, now), skillDamageMastery(p.Char))
 			damageValue = damageValue * 70 / 100 // Historical 7.59 _MSG_Attack Mortal PvE reduction.
 			damageValue = applySkillResistance(damageValue, skill.InstanceType, effectiveMobResistancesAt(target, now), true)
-			damageValue = applyCouragePvEDamageAt(p.Char, damageValue, magicDamage, now)
+			if couragePvEMobTarget(target) {
+				damageValue = applyCouragePvEDamageAt(p.Char, damageValue, magicDamage, now)
+			}
 			damageValue = int(addFlatDamage(uint32(clampInt(damageValue, 1, int(maxScoreValue))),
 				w.equipmentGemBonuses(p.Char).forceDamage))
 			perHitCalculated := uint32(clampInt(damageValue, 1, int(maxScoreValue)))
@@ -871,15 +939,21 @@ func (w *World) onSkillAttack(p *Player, req skillCastRequest) {
 			// Notify once with total skill damage, not once per hit, so each HP
 			// threshold is crossed only once.
 			if damage := hpBeforeSkill - target.HP; damage > 0 {
+				if testCaster {
+					loadtestMetrics.Add("skill_damage_applied", int64(damage))
+				}
 				w.notifyMobDamaged(target, hpBeforeSkill, p.ID, damage)
 			}
 		} else {
 			wireTargets = append(wireTargets, wire.SkillTarget{ID: target.ID})
 		}
-		if skillIndex == 6 { // Divine Fury pulls the target toward the caster.
+		if skillIndex == 6 && !w.mobImmuneToDivineFuryPull(target) { // Divine Fury pulls eligible targets toward the caster.
 			oldX, oldY := target.X, target.Y
-			target.X, target.Y = w.findFreePosition(p.X, p.Y, 2)
-			w.publishMobMove(target, oldX, oldY, uint32(target.Def.Score.AttackRun&0x0f))
+			nx, ny := w.findFreeMobPosition(mobGameplaySpace(target), p.X, p.Y, 2)
+			if (target.InstanceID == "" || w.instanceMobStepAllowed(target, nx, ny)) && (nx != oldX || ny != oldY) {
+				target.X, target.Y = nx, ny
+				w.publishMobMove(target, oldX, oldY, uint32(target.Def.Score.AttackRun&0x0f))
+			}
 		}
 		if skillIndex == 26 { // Flash ends the target's combat and aggro.
 			target.TargetID = 0
@@ -889,11 +963,6 @@ func (w *World) onSkillAttack(p *Player, req skillCastRequest) {
 	}
 	primary := targets[0]
 	w.sendToMobView(primary, func() []byte {
-		if directDamage {
-			return playerAttackPacket(p.Char, wire.SkillHits(p.ID, p.X, p.Y, primary.X, primary.Y,
-				p.Char.Exp, playerCombatMP(p.Char), int16(skillIndex), motion, skillVisualLevel(mastery),
-				offensiveSkillWireMaxTargets(p.Char, skill), wireTargets))
-		}
 		return playerAttackPacket(p.Char, wire.SkillHits(p.ID, p.X, p.Y, primary.X, primary.Y,
 			p.Char.Exp, playerCombatMP(p.Char), int16(skillIndex), motion, skillVisualLevel(mastery),
 			offensiveSkillWireMaxTargets(p.Char, skill), wireTargets))

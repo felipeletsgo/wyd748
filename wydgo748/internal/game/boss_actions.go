@@ -132,45 +132,51 @@ func bossSkillDamageWithRNG(m *Mob, target *Player, skill model.SkillDef, intn f
 // bossSummonAdds creates ordinary mobs from a catalog NPC. The encounter
 // tracks them only for counting and cleanup; normal AI and death still apply.
 func (w *World) bossSummonAdds(boss *BossRuntime, mob *Mob, action BossActionDef) {
-	template := w.npcDefByName(action.SummonNPC)
-	if template == nil {
-		log.Printf("BOSS %q: add NPC %q missing from catalog", boss.Profile.ID, action.SummonNPC)
-		return
-	}
-	// max_alive bounds simultaneous adds during long encounters.
-	wanted := action.SummonCount
-	if action.SummonMax > 0 {
-		if free := action.SummonMax - boss.addsAlive(); free < wanted {
-			wanted = free
+	spawnGroup := func(npc string, count, maxAlive int, message string) {
+		template := w.npcDefByName(npc)
+		if template == nil {
+			log.Printf("BOSS %q: add NPC %q missing from catalog", boss.Profile.ID, npc)
+			return
 		}
-	}
-	if wanted <= 0 {
-		return
-	}
-	created := 0
-	for i := 0; i < wanted; i++ {
-		x, y := w.findFreeMobPosition(mobGameplaySpace(mob), mob.X, mob.Y, 3)
-		mobID := w.allocMobID()
-		if mobID == 0 {
-			log.Printf("BOSS %q: summoning stopped: mob IDs exhausted", boss.Profile.ID)
-			break
+		// max_alive bounds simultaneous adds during long encounters.
+		wanted := count
+		if maxAlive > 0 {
+			if free := maxAlive - boss.addsAlive(); free < wanted {
+				wanted = free
+			}
 		}
-		add := &Mob{
-			ID: mobID, Def: template, X: x, Y: y,
-			HP: template.Score.MaxHP, GenerIndex: -1,
-			InstanceID: mob.InstanceID,
-			// LeaderID links the add to its encounter boss.
-			LeaderID: mob.ID,
+		if wanted <= 0 {
+			return
 		}
-		w.appendMobInstance(add)
-		w.publishMobSpawn(add) // Register spatial state and publish to clients.
-		boss.Adds[add.ID] = struct{}{}
-		created++
+		created := 0
+		for i := 0; i < wanted; i++ {
+			x, y := w.findFreeMobPosition(mobGameplaySpace(mob), mob.X, mob.Y, 3)
+			mobID := w.allocMobID()
+			if mobID == 0 {
+				log.Printf("BOSS %q: summoning stopped: mob IDs exhausted", boss.Profile.ID)
+				break
+			}
+			add := &Mob{
+				ID: mobID, Def: template, X: x, Y: y,
+				HP: template.Score.MaxHP, GenerIndex: -1,
+				InstanceID: mob.InstanceID,
+				// LeaderID links the add to its encounter boss.
+				LeaderID: mob.ID,
+			}
+			w.appendMobInstance(add)
+			w.publishMobSpawn(add) // Register spatial state and publish to clients.
+			boss.Adds[add.ID] = struct{}{}
+			created++
+		}
+		if message != "" {
+			w.announceToMobView(mob, message)
+		}
+		log.Printf("BOSS %q: summoned %d adds %q", boss.Profile.ID, created, npc)
 	}
-	if action.Message != "" {
-		w.announceToMobView(mob, action.Message)
+	spawnGroup(action.SummonNPC, action.SummonCount, action.SummonMax, action.Message)
+	for _, extra := range action.ExtraSummons {
+		spawnGroup(extra.NPC, extra.Count, extra.MaxAlive, extra.Message)
 	}
-	log.Printf("BOSS %q: summoned %d adds %q", boss.Profile.ID, created, action.SummonNPC)
 }
 
 // bossApplyEffect applies a boss affect, such as a shield or enrage.

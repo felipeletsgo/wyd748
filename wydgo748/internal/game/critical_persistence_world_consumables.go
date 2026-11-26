@@ -57,6 +57,9 @@ func (w *World) queueGateKey(p *Player, gate *GroundItem, slot byte, consume boo
 			}
 			log.Printf("[#%d] committed gate opening object=%d key=%d keyid=%d volatile=%d", p.Session.ID, gate.ID, source.Index, keyID, code)
 		},
+		releaseQuarantine: func(string) {
+			gate.criticalGate = false
+		},
 	}
 	err := w.queueCriticalAccountWrite(p, proposed, criticalWrite{}, "gate key", "The door could not be opened.",
 		func() {
@@ -107,6 +110,11 @@ func (w *World) queueContractSummon(p *Player, slot byte, rule model.VolatileRul
 			m.X, m.Y = w.findFreeGameplayPosition(p, nil, oldX, oldY, 3)
 			delete(w.criticalSummonIDs, m.ID)
 			w.commitContractSummon(plan)
+		},
+		releaseQuarantine: func(string) {
+			if w.criticalSummonIDs[m.ID] == m {
+				delete(w.criticalSummonIDs, m.ID)
+			}
 		},
 	}
 	err := w.queueCriticalAccountWrite(p, proposed, criticalWrite{}, "contract summon", "The summon could not be created.",

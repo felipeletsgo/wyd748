@@ -53,6 +53,17 @@ func (w *World) admitQuizReward(e *quizState, participant *quizParticipant, p *P
 				p.Session.Send(wire.QuizClose(p.ID, token))
 			}
 		},
+		releaseQuarantine: func(status string) {
+			if e.criticalRewards > 0 {
+				e.criticalRewards--
+			}
+			e.status.Correct++
+			if status == "committed" {
+				e.status.Rewarded++
+			} else {
+				e.status.DeliveryFailures++
+			}
+		},
 	}
 	err := w.queueCriticalAccountWrite(p, proposed, criticalWrite{}, "quiz reward",
 		"Quiz: the reward could not be saved. Contact staff.", func() {

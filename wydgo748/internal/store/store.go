@@ -130,6 +130,35 @@ func (s *JSONStore) AccountNameExists(name string) (bool, error) {
 // A checagem case-insensitive e feita pela camada account; O_EXCL fecha a
 // janela de corrida para duas requisicoes simultaneas com a mesma grafia.
 func (s *JSONStore) CreateAccount(acc *model.Account) error {
+	return s.createAccountWithFileOps(acc, systemAccountCreateFileOps(s))
+}
+
+type accountCreateFile interface {
+	Name() string
+	Write([]byte) (int, error)
+	Sync() error
+	Close() error
+}
+
+type accountCreateFileOps struct {
+	accountNameExists func(string) (bool, error)
+	mkdirAll          func(string, os.FileMode) error
+	openFile          func(string, int, os.FileMode) (accountCreateFile, error)
+	remove            func(string) error
+}
+
+func systemAccountCreateFileOps(s *JSONStore) accountCreateFileOps {
+	return accountCreateFileOps{
+		accountNameExists: s.AccountNameExists,
+		mkdirAll:          os.MkdirAll,
+		openFile: func(path string, flags int, mode os.FileMode) (accountCreateFile, error) {
+			return os.OpenFile(path, flags, mode)
+		},
+		remove: os.Remove,
+	}
+}
+
+func (s *JSONStore) createAccountWithFileOps(acc *model.Account, ops accountCreateFileOps) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.initErr != nil {
@@ -138,7 +167,7 @@ func (s *JSONStore) CreateAccount(acc *model.Account) error {
 	if err := acc.Validate(); err != nil {
 		return fmt.Errorf("store: criar conta: %w", err)
 	}
-	exists, err := s.AccountNameExists(acc.Name)
+	exists, err := ops.accountNameExists(acc.Name)
 	if err != nil {
 		return err
 	}
@@ -153,10 +182,10 @@ func (s *JSONStore) CreateAccount(acc *model.Account) error {
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(s.dir, 0o755); err != nil {
+	if err := ops.mkdirAll(s.dir, 0o755); err != nil {
 		return err
 	}
-	f, err := os.OpenFile(s.path(acc.Name), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	f, err := ops.openFile(s.path(acc.Name), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 	if err != nil {
 		if os.IsExist(err) {
 			return ErrAccountExists
@@ -165,21 +194,30 @@ func (s *JSONStore) CreateAccount(acc *model.Account) error {
 	}
 	path := f.Name()
 	ok := false
+	closed := false
 	defer func() {
-		f.Close()
+		if !closed {
+			_ = f.Close()
+		}
 		if !ok {
-			os.Remove(path)
+			_ = ops.remove(path)
 		}
 	}()
-	if _, err := f.Write(b); err != nil {
+	written, err := f.Write(b)
+	if err != nil {
 		return err
+	}
+	if written != len(b) {
+		return io.ErrShortWrite
 	}
 	if err := f.Sync(); err != nil {
 		return err
 	}
 	if err := f.Close(); err != nil {
+		closed = true
 		return err
 	}
+	closed = true
 	s.itemOwners = nextOwners
 	ok = true
 	return nil
@@ -781,12 +819,42 @@ func writeFileAtomic(path string, b []byte) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(dir, "."+filepath.Base(path)+".tmp-")
+	return writeAtomicInExistingDir(dir, path, b, systemAtomicFileOps())
+}
+
+type atomicWriteFile interface {
+	Name() string
+	Chmod(os.FileMode) error
+	Write([]byte) (int, error)
+	Sync() error
+	Close() error
+}
+
+type atomicFileOps struct {
+	createTemp    func(string, string) (atomicWriteFile, error)
+	remove        func(string) error
+	rename        func(string, string) error
+	syncDirectory func(string) error
+}
+
+func systemAtomicFileOps() atomicFileOps {
+	return atomicFileOps{
+		createTemp: func(dir, pattern string) (atomicWriteFile, error) {
+			return os.CreateTemp(dir, pattern)
+		},
+		remove:        os.Remove,
+		rename:        os.Rename,
+		syncDirectory: syncDirectory,
+	}
+}
+
+func writeAtomicInExistingDir(dir, path string, b []byte, ops atomicFileOps) error {
+	tmp, err := ops.createTemp(dir, "."+filepath.Base(path)+".tmp-")
 	if err != nil {
 		return err
 	}
 	tmpPath := tmp.Name()
-	defer os.Remove(tmpPath)
+	defer ops.remove(tmpPath)
 	if err := tmp.Chmod(0o644); err != nil {
 		tmp.Close()
 		return err
@@ -802,42 +870,31 @@ func writeFileAtomic(path string, b []byte) error {
 	if err := tmp.Close(); err != nil {
 		return err
 	}
-	if err := os.Rename(tmpPath, path); err != nil {
+	if err := ops.rename(tmpPath, path); err != nil {
 		return err
 	}
-	return syncDirectory(dir)
+	return ops.syncDirectory(dir)
 }
 
 func (s *JSONStore) writeAccountFile(path string, b []byte) error {
-	tmp, err := os.CreateTemp(s.dir, "."+filepath.Base(path)+".tmp-")
-	if err != nil {
-		return err
-	}
-	tmpPath := tmp.Name()
-	defer os.Remove(tmpPath)
-	if err := tmp.Chmod(0o644); err != nil {
-		tmp.Close()
-		return err
-	}
-	if _, err := tmp.Write(b); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Sync(); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	if err := os.Rename(tmpPath, path); err != nil {
-		return err
-	}
-	return syncDirectory(s.dir)
+	return writeAtomicInExistingDir(s.dir, path, b, systemAtomicFileOps())
 }
 
 func writeSyncedFile(path string, data []byte, mode os.FileMode) error {
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, mode)
+	return writeSyncedFileWithOpen(path, data, mode, func(path string, flags int, mode os.FileMode) (syncWriteFile, error) {
+		return os.OpenFile(path, flags, mode)
+	})
+}
+
+type syncWriteFile interface {
+	Write([]byte) (int, error)
+	Sync() error
+	Close() error
+}
+
+func writeSyncedFileWithOpen(path string, data []byte, mode os.FileMode,
+	open func(string, int, os.FileMode) (syncWriteFile, error)) error {
+	f, err := open(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, mode)
 	if err != nil {
 		return err
 	}

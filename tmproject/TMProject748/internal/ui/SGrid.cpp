@@ -646,7 +646,7 @@ int SGridControl::CanChangeItem(SGridControlItem* ipNewItem, int inCellIndexX, i
 					sPos,
 					pMobData->Equip[0].sIndex,
 					pMobData->Equip,
-					g_pObjectManager->m_stSelCharData.Equip[g_pObjectManager->m_cCharacterSlot][0].sIndex,
+					g_pObjectManager->SelectedCharFaceIndex(),
 					pMobData->HasSoulSkill());
 			}
 			if (nItemType == 64 || nItemType == 192)
@@ -659,7 +659,7 @@ int SGridControl::CanChangeItem(SGridControlItem* ipNewItem, int inCellIndexX, i
 						6,
 						pMobData->Equip[0].sIndex,
 						pMobData->Equip,
-						g_pObjectManager->m_stSelCharData.Equip[g_pObjectManager->m_cCharacterSlot][0].sIndex,
+						g_pObjectManager->SelectedCharFaceIndex(),
 						pMobData->HasSoulSkill())
 						&& !bOnlyCheck)
 					{
@@ -698,7 +698,7 @@ int SGridControl::CanChangeItem(SGridControlItem* ipNewItem, int inCellIndexX, i
 			sPos,
 			pMobData->Equip[0].sIndex,
 			pMobData->Equip,
-			g_pObjectManager->m_stSelCharData.Equip[g_pObjectManager->m_cCharacterSlot][0].sIndex,
+			g_pObjectManager->SelectedCharFaceIndex(),
 			pMobData->HasSoulSkill());
 	}
 	else if (sType == 1)

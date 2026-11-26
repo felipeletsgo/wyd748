@@ -56,10 +56,11 @@ func TestLoadColosseumRequiresExpectedEventGenerators(t *testing.T) {
 	writeSet := func(t *testing.T, override string) {
 		t.Helper()
 		for tier, file := range colosseumFiles {
-			content := fmt.Sprintf("#[%d]\nLeader: EventMob\nMinuteGenerate: -1\n", file.labels[0])
+			const group = "#[%d]\nLeader: EventMob\nMinuteGenerate: -1\nStartX: 2100\nStartY: 2100\n"
+			content := fmt.Sprintf(group, file.labels[0])
 			if len(file.labels) > 1 {
 				for _, label := range file.labels[1:] {
-					content += fmt.Sprintf("#[%d]\nLeader: EventMob\nMinuteGenerate: -1\n", label)
+					content += fmt.Sprintf(group, label)
 				}
 			}
 			if tier == model.ColosseumTierN && override != "" {

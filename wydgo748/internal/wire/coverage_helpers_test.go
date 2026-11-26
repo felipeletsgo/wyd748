@@ -76,3 +76,43 @@ func TestPhysicalTwoTargetWideResultAndVisualModifiers(t *testing.T) {
 		t.Fatal("short visual packet changed length")
 	}
 }
+
+func TestPartyDisplayHPScalesOnlyValuesAboveNativeRange(t *testing.T) {
+	for _, test := range []struct {
+		name              string
+		hp, maxHP         uint32
+		wantHP, wantMaxHP uint32
+	}{
+		{name: "below threshold", hp: 31999, maxHP: 32000, wantHP: 31999, wantMaxHP: 32000},
+		{name: "maximum at threshold", hp: 32000, maxHP: 32000, wantHP: 32000, wantMaxHP: 32000},
+		{name: "current HP over threshold", hp: 32001, maxHP: 32000, wantHP: 320, wantMaxHP: 32000},
+		{name: "maximum HP over threshold", hp: 32000, maxHP: 32001, wantHP: 32000, wantMaxHP: 320},
+		{name: "both values over threshold", hp: 65000, maxHP: 100000, wantHP: 650, wantMaxHP: 1000},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			gotHP, gotMaxHP := partyDisplayHP(test.hp, test.maxHP)
+			if gotHP != test.wantHP || gotMaxHP != test.wantMaxHP {
+				t.Fatalf("partyDisplayHP(%d,%d)=(%d,%d), want (%d,%d)",
+					test.hp, test.maxHP, gotHP, gotMaxHP, test.wantHP, test.wantMaxHP)
+			}
+		})
+	}
+}
+
+func TestClampByteCoversBothBoundsAndInteriorValues(t *testing.T) {
+	for _, test := range []struct {
+		value int
+		want  byte
+	}{
+		{value: -1, want: 0},
+		{value: 0, want: 0},
+		{value: 127, want: 127},
+		{value: 255, want: 255},
+		{value: 256, want: 255},
+		{value: int(^uint(0) >> 1), want: 255},
+	} {
+		if got := clampByte(test.value); got != test.want {
+			t.Errorf("clampByte(%d)=%d, want %d", test.value, got, test.want)
+		}
+	}
+}

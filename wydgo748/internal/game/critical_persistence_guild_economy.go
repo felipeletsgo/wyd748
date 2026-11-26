@@ -33,7 +33,7 @@ func (w *World) queueCityTreasury(p *Player, city int) error {
 	if w.shuttingDown || q.stopping {
 		return errCriticalPersistenceStopping
 	}
-	if len(q.pending) >= q.capacity {
+	if len(q.pending)-q.quarantined >= q.capacity {
 		return errCriticalPersistenceFull
 	}
 	if _, ok := q.store.(criticalGameStateStore); !ok {

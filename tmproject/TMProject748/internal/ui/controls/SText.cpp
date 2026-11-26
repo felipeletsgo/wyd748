@@ -360,6 +360,11 @@ void SText::FrameMove2(stGeomList* pDrawList, TMVector2 ivParentPos, int inParen
 		else
 			m_GCText.nPosX = ivParentPos.x + band.left;
 	}
+	else if (m_dwControlID == field_caption_layout::PartyRowCaption)
+	{
+		const float padding = m_dwAlignType == TEXT_ALIGN_LEFT ? 12.0f : 4.0f;
+		m_Font.SetMaximumWidth((std::max)(1.0f, m_nWidth - padding * fWidthRatio));
+	}
 	else
 		m_Font.SetMaximumWidth(0.0f);
 

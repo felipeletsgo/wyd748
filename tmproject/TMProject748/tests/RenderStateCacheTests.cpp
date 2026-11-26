@@ -49,6 +49,32 @@ struct Cache {
         return true;
     }
 };
+
+struct FixtureDevice {
+    struct Backend {
+        DWORD blend = TRUE;
+        int reads = 0;
+        int writes = 0;
+        bool readFails = false;
+        HRESULT GetRenderState(D3DRENDERSTATETYPE, DWORD* value) {
+            ++reads;
+            if (readFails) return D3DERR_DEVICELOST;
+            *value = blend;
+            return S_OK;
+        }
+        HRESULT SetRenderState(D3DRENDERSTATETYPE, DWORD value) {
+            ++writes;
+            blend = value;
+            return S_OK;
+        }
+    } backend;
+
+    Backend* m_pd3dDevice = &backend;
+    DWORD m_dwRenderStateList[256]{};
+    void SetRenderState(D3DRENDERSTATETYPE state, DWORD value) {
+        render_state_cache::SetRender(m_pd3dDevice, m_dwRenderStateList, state, value);
+    }
+};
 }
 
 int RunRenderStateCacheTests(int& checks)
@@ -59,6 +85,47 @@ int RunRenderStateCacheTests(int& checks)
         if (!condition) { ++failures; std::fprintf(stderr, "RenderStateCache: %s\n", name); }
     };
     using namespace render_state_cache;
+    {
+        FixtureDevice draw;
+        auto& blend = draw.m_dwRenderStateList[D3DRS_ALPHABLENDENABLE];
+        blend = TRUE;
+        {
+            const ScopedOpaqueDraw fixture(draw);
+            check(blend == FALSE && draw.backend.blend == FALSE,
+                "the fixture draws without inheriting blend from the preceding effect");
+        }
+        check(blend == TRUE && draw.backend.blend == TRUE && draw.backend.reads == 0 &&
+            draw.backend.writes == 2, "the following effect sees its blend state restored from the cache");
+        {
+            const ScopedOpaqueDraw regularItem(draw, false);
+            check(draw.backend.blend == TRUE && draw.backend.writes == 2,
+                "items that do not use the fixture pass keep their existing blend");
+        }
+        draw.SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
+        const auto writes = draw.backend.writes;
+        {
+            const ScopedOpaqueDraw fixture(draw);
+        }
+        check(draw.backend.writes == writes && draw.backend.blend == FALSE,
+            "an already opaque pass needs no device writes");
+
+        blend = UnknownValue;
+        draw.backend.blend = TRUE;
+        {
+            const ScopedOpaqueDraw fixture(draw);
+            check(draw.backend.blend == FALSE && draw.backend.reads == 1,
+                "an invalidated cache reads the device before changing blend");
+        }
+        check(blend == TRUE && draw.backend.blend == TRUE, "restoration uses the captured device state");
+        blend = UnknownValue;
+        draw.backend.readFails = true;
+        const auto writesBeforeLost = draw.backend.writes;
+        {
+            const ScopedOpaqueDraw fixture(draw);
+        }
+        check(blend == UnknownValue && draw.backend.writes == writesBeforeLost,
+            "a failed read does not change state or restore an unknown value");
+    }
     D3DLIGHT9 iconLights[2]{};
     for (int index = 0; index < 2; ++index) {
         iconLights[index].Type = D3DLIGHT_DIRECTIONAL;

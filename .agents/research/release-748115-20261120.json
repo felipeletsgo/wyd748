@@ -1,0 +1,184 @@
+{
+  "release": "/srv/wyd-go/releases/20261120T184732Z",
+  "previousRelease": "/srv/wyd-go/releases/20261120T171057Z",
+  "sourceHead": "48fe8a794bc894b66aa2d0b1fc16c13183d38f29",
+  "mode": "working tree, Character menu fix, mandatory patch and public release pages",
+  "activation": {
+    "activeRelease": "/srv/wyd-go/releases/20261120T184732Z",
+    "previousRelease": "/srv/wyd-go/releases/20261120T171057Z",
+    "activationStarted": "2026-11-20T18:49:18Z",
+    "clientsAtShutdown": 1,
+    "serverSha256": "158b4595788a42c735aa0d8675ef6a1e393784cdf3a6dc2bc1a63dbce981e718",
+    "backup": {
+      "at": "2026-11-20T18:49:19Z",
+      "archive": "wydgo-20261120T184919Z.dump",
+      "bytes": 557144,
+      "sha256": "5f83fd2a3f9f66ccce0a23735d2b3948ad93e2bc46f99487e5fe2211f897857a"
+    },
+    "services": {
+      "wyd-game@1.service": {
+        "MainPID": "3403309",
+        "NRestarts": "0",
+        "ActiveState": "active"
+      },
+      "wyd-game@2.service": {
+        "MainPID": "3403310",
+        "NRestarts": "0",
+        "ActiveState": "active"
+      },
+      "wyd-player.service": {
+        "MainPID": "2112021",
+        "NRestarts": "0",
+        "ActiveState": "active"
+      },
+      "wyd-log-reader.service": {
+        "MainPID": "3492336",
+        "NRestarts": "0",
+        "ActiveState": "active"
+      },
+      "postgresql@18-main.service": {
+        "MainPID": "2111984",
+        "NRestarts": "0",
+        "ActiveState": "active"
+      },
+      "caddy.service": {
+        "MainPID": "826",
+        "NRestarts": "0",
+        "ActiveState": "active"
+      }
+    },
+    "readiness": {
+      "8082": 200,
+      "8083": 200
+    },
+    "listeners": [
+      8281,
+      8282
+    ]
+  },
+  "activationRecovery": "The SSH connection timed out before activation. The verified patch was reused; SSH recovered and activation succeeded.",
+  "gracefulShutdowns": 2,
+  "packaging": {
+    "candidate": "/srv/wyd-go/releases/20261120T184732Z",
+    "previous": "/srv/wyd-go/releases/20261120T171057Z",
+    "changed": [
+      "game/web/changelog/index.html",
+      "game/web/client-manifest.json",
+      "game/web/download/index.html",
+      "game/web/index.html",
+      "game/web/news/client-7-48-115/index.html",
+      "game/web/news/index.html",
+      "game/wyd-server",
+      "web/changelog/index.html",
+      "web/client-manifest.json",
+      "web/download/index.html",
+      "web/index.html",
+      "web/news/client-7-48-115/index.html",
+      "web/news/index.html"
+    ],
+    "inodesBefore": 4065,
+    "inodesAfter": 3948
+  },
+  "baselineServerRebuildSha256": "84049096c7a73ddd88fd993d8fa4912753a4cb5e84278f6826e80c77ccf61cda",
+  "serverSourceDelta": [
+    "wydgo748/internal/wire/client_build.go"
+  ],
+  "clientPatch": {
+    "mode": "working-tree-candidate",
+    "baselineClientRevision": 114,
+    "head": "48fe8a794bc894b66aa2d0b1fc16c13183d38f29",
+    "revision": 115,
+    "feedVersion": 48115,
+    "path": "build/patch/patch-48115.zip",
+    "size": 937420,
+    "sha256": "dd124bd157cc5c53252c0902565a2c975c0f37f85b62676a00eb409c62a2211a",
+    "entries": [
+      {
+        "path": "WYD.exe",
+        "size": 2112512,
+        "sha256": "b1e20b3d0038e43f54847646ff85f598111d1b955c911774690bf6b7ce197b9d",
+        "source": "build/release-748115/candidate/tmproject/build/TMProject748/Release/WYD.exe"
+      }
+    ],
+    "changedInputs": {
+      "tmproject/TMProject748/internal/app/scenes/TMFieldScene.cpp": {
+        "bytes": 164271,
+        "priorSha256": "e56c2342c9421d4c24e4f50a204bf1d3f52adec5f477d144cda7d281e9a30120",
+        "sha256": "ef7360a56e6746066bb0f059282d874df1124dc1e9bbe786974c3c731b8c541c"
+      },
+      "tmproject/TMProject748/internal/app/scenes/TMFieldScene.h": {
+        "bytes": 44981,
+        "priorSha256": "1af54c1758cb8b3c159ed491cb11d7d748919860dfa0f1eb73cff208b808e122",
+        "sha256": "455f087f6bc7e7ee0f5a157dbf43584b3f9dc7f9193f796e2f77280d18c2603f"
+      },
+      "tmproject/TMProject748/internal/app/scenes/TMFieldSceneUI.cpp": {
+        "bytes": 106020,
+        "priorSha256": "af2233823572554f3cc5ca156b236add115dad554d1ca72fc9d4c040651d008b",
+        "sha256": "bd7c584fb1d4475dc5f748d255209e625df4518bedecbd9207e6ff071996fee1"
+      },
+      "tmproject/TMProject748/internal/wire/ClientBuildContract.h": {
+        "bytes": 889,
+        "priorSha256": "b93961cf1c7a0fa78accaa83206cfbf3762440e064df894f1acd61ac8995116a",
+        "sha256": "dfc14dc2501a82248559c1c91bb7fffe7c39711963b26ac557229d47deccfd35"
+      },
+      "tmproject/TMProject748/tests/UiModeContractTests.cpp": {
+        "bytes": 55033,
+        "priorSha256": "6476a20aa89a01fb5b37e97f1f986e884238cc68d84bc81f0ea0f5fa71087081",
+        "sha256": "c52990de9b07cb97e7a6cc0f80f006defc98a0950e4b806b9673681d39e2ae2c"
+      }
+    }
+  },
+  "publicVerification": {
+    "protocols": [
+      "http",
+      "https"
+    ],
+    "feedEntries": 17,
+    "latest": "48115 patch-48115.zip",
+    "patchSize": 937420,
+    "sha256": "dd124bd157cc5c53252c0902565a2c975c0f37f85b62676a00eb409c62a2211a",
+    "portal": true
+  },
+  "admission": {
+    "at": "2026-11-20T18:49:32.150281+00:00",
+    "results": [
+      {
+        "port": 8281,
+        "revision": 114,
+        "opcode": "0x101",
+        "message": "Atualização necessária. Feche o jogo e abra o launcher para atualizar."
+      },
+      {
+        "port": 8281,
+        "revision": 115,
+        "opcode": "0x101",
+        "message": "Conta ou senha incorreta."
+      },
+      {
+        "port": 8282,
+        "revision": 114,
+        "opcode": "0x101",
+        "message": "Client update required. Close the game and run the launcher to update."
+      },
+      {
+        "port": 8282,
+        "revision": 115,
+        "opcode": "0x101",
+        "message": "Wrong account or password."
+      }
+    ],
+    "realAccountAuthenticated": false
+  },
+  "finalFreeInodes": 3952,
+  "remoteStagingRemoved": true,
+  "validation": {
+    "goPackagesPassed": 30,
+    "goVet": "passed",
+    "wireRace": "passed",
+    "client": "Win32 Release build, architecture, socket, and crash capture passed",
+    "portal": "static build and 117 tests passed",
+    "gameplay": "pending launcher extraction and in-game visual acceptance"
+  },
+  "localEvidence": "build/release-748115",
+  "recordedAt": "2026-11-20T18:50:53.511779+00:00"
+}

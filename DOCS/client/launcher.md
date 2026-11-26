@@ -1,6 +1,64 @@
 # WYD launcher and client patches
 
-## Active release 7.48.111 (2026-11-11)
+## Client patch 7.48.117 (2026-11-21)
+
+The launcher feed appends `48117 patch-48117.zip`. The ZIP contains
+`WYD.exe` and the root, English, and Portuguese `itemhelp.dat` files.
+The public HTTP and HTTPS downloads match the receipt. Release
+`20261121T172301Z` requires revision 117 on both channels. Launcher extraction
+and in-game acceptance are pending.
+See the [release receipt](../../.agents/research/release-748117-20261121.json).
+
+## Client patch 7.48.116 (2026-11-20)
+
+The public feed appends `48116 patch-48116.zip`. The ZIP ships `WYD.exe`
+and three Drop list string tables. Both game channels restarted and require
+revision 116. Launcher extraction and in-game acceptance remain pending.
+See the [release receipt](../../.agents/research/release-748116-20261120.json).
+
+## Client patch 7.48.115 (2026-11-20)
+
+The public feed appends `48115 patch-48115.zip`. The verified ZIP contains
+`WYD.exe` with the Character icon fix. Both game channels restarted and require
+revision 115. Launcher extraction and in-game acceptance remain pending.
+See the [release receipt](../../.agents/research/release-748115-20261120.json).
+
+## Client patch 7.48.114 (2026-11-20)
+
+Release `20261120T171057Z` requires revision 114 on both channels.
+The feed appends `48114 patch-48114.zip` and preserves the previous entries.
+The ZIP contains `WYD.exe` and the default, English, and Portuguese string tables.
+Both public channels send revision 113 the update notice and pass revision 114
+to credential validation. Launcher extraction and in-game acceptance remain pending.
+See the [release receipt](../../.agents/research/release-748114-20261120.json).
+
+## Game server update for 7.48.113 (2026-11-16)
+
+Release `20261116T150350Z` activated the combat and server changes on both
+channels. The public feed served patch 48113. The release verified
+matching runtime data, a database backup, and the running server binaries.
+Both public channels rejected revision 112 and reached credential validation
+with revision 113. See the [game release receipt](../../.agents/research/release-748113-pvp-20261116.json).
+
+## Client patch 7.48.113 (2026-11-13)
+
+Release `20261113T074102Z` required revision 113 on both channels.
+The feed appended `48113 patch-48113.zip` and preserved the previous entries.
+The ZIP contains `WYD.exe` and the default, English, and Portuguese UI text files.
+Revision 112 received the update notice. Revision 113 reached credential validation.
+Real-client extraction and in-game acceptance remain pending.
+See the [release receipt](../../.agents/research/release-748113-20261113.json).
+
+## Previous release 7.48.112 (2026-11-13)
+
+Release `20261113T040547Z` requires revision 112 on both channels.
+The feed appends `48112 patch-48112.zip` and preserves the previous entries.
+The ZIP contains `WYD.exe` and the default, English, and Portuguese UI text files.
+Revision 111 receives the update notice. Revision 112 reaches credential validation.
+Real-client extraction and in-game acceptance remain pending.
+See the [release receipt](../../.agents/research/release-748112-20261113.json).
+
+## Previous release 7.48.111 (2026-11-11)
 
 Release `20261111T040102Z` requires revision 111 on both channels.
 The feed appends `48111 patch-48111.zip` and preserves the previous entries.
@@ -1234,6 +1292,49 @@ check or installer button. If Windows reports a missing runtime, run the include
 Microsoft installer and follow its prompts. Clean-machine installation and any
 required reboot remain pending acceptance.
 
+## Run the client with Wine
+
+Use the full 7.48 client in a graphical Linux session. Install Wine with
+support for x86 Windows programs. On Ubuntu 24.04 x86-64, use the
+[distribution packages](https://packages.ubuntu.com/noble/wine).
+
+```bash
+sudo dpkg --add-architecture i386
+sudo apt update
+sudo apt install wine wine32:i386
+```
+
+From the repository root, pass the directory that contains `WYD.exe`.
+Run `setup` on first use to open the included Microsoft Visual C++ installer.
+Complete the installer, then use `launcher` to start the patch updater.
+
+```bash
+bash tmproject/Run-ClientWine.sh setup "$HOME/Games/WYD 7.48"
+bash tmproject/Run-ClientWine.sh launcher "$HOME/Games/WYD 7.48"
+```
+
+Use `game` with a fully patched client to open the game directly.
+Use `/w` for windowed mode.
+
+```bash
+bash tmproject/Run-ClientWine.sh game "$HOME/Games/WYD 7.48" /w
+```
+
+The [script](../../tmproject/Run-ClientWine.sh) uses
+`${XDG_DATA_HOME:-$HOME/.local/share}/wyd748/wine-prefix` by default.
+Set an absolute `WINEPREFIX` to use a different prefix. Use the same prefix
+for setup, updates, and gameplay. The script starts each program in the
+supplied client directory so it can find assets and configuration.
+
+Classification is `MODERNIZACAO_COMPATIVEL`. The game uses the existing
+Win32 build, Direct3D 9, and the 7.48 admission contract.
+[The reference TMProject](https://github.com/geffersonFerraz/wyd-client/commit/f0e338bf04e5d32a68c59ce417b31fbebb8b8b9f)
+also runs a Windows build through Wine and uses MinGW to compile on Linux.
+
+Linux acceptance is pending. Check the VC++ installer, launcher patch
+extraction and Start button, followed by login, character selection, map
+rendering, input, audio, and English and Portuguese text.
+
 ## HTTPS launcher migration decision (2026-11-02)
 
 Superseded by the owner's explicit native-launcher requirement on November 2.
@@ -1309,10 +1410,12 @@ Read the live feed before each publication and use its maximum plus one.
 pinned (a fresh Windows clone), skips `config.txt`, `ClientSettings.txt` and
 `lang.txt`, refuses `WYDLauncher.exe` and `WYDLauncherLanguage.dll` (the running
 launcher cannot replace itself or its loaded extension), and reports deletions,
-which players keep. `Publish-ClientPatch.ps1` appends `<version>
-patch-<version>.zip` to the live list; `vps/publish-patch.sh` tests the ZIP,
-installs it, keeps the previous list as `.update.htm.previous` and replaces
-`update.htm` last. A launcher change requires a new full client.
+which players keep. It verifies the partial ZIP before moving it into place.
+`Publish-ClientPatch.ps1` uses a separate upload directory for each attempt.
+The server validates the ZIP and its SHA-256 digest under the feed lock. It
+publishes the ZIP before replacing `update.htm` and keeps the prior feed in
+`.update.htm.previous`. Retry an interrupted publication with the same version
+and ZIP. A launcher change requires a new full client.
 
 The local multilingual candidate preserves this native updater and adds a
 source-built language selector to its main dialog. Build and install with

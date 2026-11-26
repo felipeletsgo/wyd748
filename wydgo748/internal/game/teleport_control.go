@@ -12,6 +12,7 @@ import (
 type teleportReceipt struct {
 	command control.TeleportCommand
 	result  control.TeleportResult
+	at      time.Time
 }
 type teleportRequest struct {
 	// remote marks a request of another channel process, which checked the
@@ -83,7 +84,7 @@ func (w *World) handleTeleport(req *teleportRequest) {
 		if w.teleportReceipts == nil {
 			w.teleportReceipts = make(map[string]teleportReceipt)
 		}
-		w.teleportReceipts[key] = teleportReceipt{command: c, result: result}
+		w.teleportReceipts[key] = teleportReceipt{command: c, result: result, at: w.now()}
 	}
 	settle := func(code string, x, y uint16) {
 		r.Code, r.X, r.Y = code, x, y
@@ -105,10 +106,17 @@ func (w *World) handleTeleport(req *teleportRequest) {
 		finish("server_maintenance")
 		return
 	}
-	// Receipts are never evicted in an epoch: a delayed retry cannot teleport again.
 	if len(w.teleportReceipts) >= 1024 {
-		finish("operation_capacity")
-		return
+		now := w.now()
+		for k, entry := range w.teleportReceipts {
+			if !entry.at.IsZero() && now.Sub(entry.at) > staffReceiptTTL {
+				delete(w.teleportReceipts, k)
+			}
+		}
+		if len(w.teleportReceipts) >= 1024 {
+			finish("operation_capacity")
+			return
+		}
 	}
 	r.Code = "stale_target"
 	for _, p := range w.globalPlayers() {

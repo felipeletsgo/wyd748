@@ -1739,24 +1739,24 @@ FFFFFFFF
 FFFF0000 > Clique com o botão direito
 FFFFFFFF
 3451
-FFFFFFFF Ao_utilizar_esse_item_com_a_fada_vermelha
-FFFFFFFF equipada_no_respectivo_slot,_ela_se
-FFFFFFFF transformará_na_Fada_Prateada.
+FFFFFFFF Equipe uma Fada Vermelha.
+FFFFFFFF Clique com o botão direito no Flash
+FFFFFFFF para torná-la uma Fada Prateada.
+FFFFFFFF Mantém o tempo restante.
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-FFFF0000
 FFFFFFFF
 3452
-FFFFFFFF Ao_utilizar_esse_item_com_a_fada_vermelha
-FFFFFFFF equipada_no_respectivo_slot,_ela_se
-FFFFFFFF transformará_na_Fada_Prateada.
+FFFFFFFF Equipe uma Fada Prateada.
+FFFFFFFF Clique com o botão direito no Flash
+FFFFFFFF para torná-la uma Fada Dourada.
+FFFFFFFF Mantém o tempo restante.
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-FFFF0000
 FFFFFFFF
 3453
 FFFFFFFF Com esse item você poderá reviver
@@ -1920,12 +1920,12 @@ FFFFFFFF
 FFFFFFFF
 3914
 FFFF00FF Familiar premium
-FFFFFFFF
+FFFFFFFF Usa o Pergaminho da Água
+FFFFFFFF para avançar automaticamente.
 FFFFFFFF Bônus enquanto equipado.
 FFFFFFFF Experiência obtida: +16%.
 FFFFFFFF Taxa de drop de itens: +32%.
 FFFFFFFF Shift + clique direito para vender.
-FFFFFFFF
 FFFF0000 O tempo pausa ao desequipar.
 FFFFFFFF
 3915
@@ -1936,7 +1936,7 @@ FFFFFFFF Experiência obtida: +18%.
 FFFFFFFF Taxa de drop de itens: +50%.
 FFFFFFFF Shift + clique direito para vender.
 FFFFFFFF Agrupa itens empilháveis ao coletar.
-FFFFFFFF
+FFFFFFFF Inclui itens de missão empilháveis.
 FFFF0000 O tempo pausa ao desequipar.
 3980
 FFFFFFFF Item especial
@@ -1951,8 +1951,8 @@ FFFFFFFF
 3981
 FFFFFFFF Item especial
 FFFFFFFF
-FFFFFFFF Montaria imortal que pertenceu
-FFFFFFFF a um deus.
+FFFFFFFF Cavalo Puro-Sangue.
+FFFFFFFF
 FFFFFFFF
 FFFFFFFF Não permite troca ou refinação.
 FFFFFFFF Duração após equipar: 3 dias.
@@ -1981,8 +1981,8 @@ FFFFFFFF
 3984
 FFFFFFFF Item especial
 FFFFFFFF
-FFFFFFFF Montaria imortal que pertenceu
-FFFFFFFF a um deus.
+FFFFFFFF Cavalo Puro-Sangue.
+FFFFFFFF
 FFFFFFFF
 FFFFFFFF Não permite troca ou refinação.
 FFFFFFFF Duração após equipar: 15 dias.
@@ -2011,8 +2011,8 @@ FFFFFFFF
 3987
 FFFFFFFF Item especial
 FFFFFFFF
-FFFFFFFF Montaria imortal que pertenceu
-FFFFFFFF a um deus.
+FFFFFFFF Cavalo Puro-Sangue.
+FFFFFFFF
 FFFFFFFF
 FFFFFFFF Não permite troca ou refinação.
 FFFFFFFF Duração após equipar: 30 dias.

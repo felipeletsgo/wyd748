@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 
 namespace
 {
@@ -94,6 +95,28 @@ int RunWorldTerrainSafetyTests(int& checks)
         check(!terrain_tile_samples::Resolve(64, 63, 1, 1, quad) &&
             !terrain_tile_samples::Resolve(63, 64, 1, 1, quad),
             "A25-03 direct callers at tile 64 get no sample (indices 4096..4223 before)");
+    }
+
+    {
+        bool sameSteps = true;
+        for (int camera = -96; camera <= 160; ++camera)
+            for (int coordinate = 0; coordinate < terrain_tile_samples::kTilesPerSide; ++coordinate)
+            {
+                const int distance = std::abs(coordinate - camera);
+                int oldStep = 1;
+                if (camera % 2)
+                {
+                    if (distance > 17)
+                        oldStep = distance % 2 ? 0 : 2;
+                }
+                else if (distance > 16)
+                {
+                    oldStep = distance % 2 ? 2 : 0;
+                }
+                if (terrain_tile_samples::StepForAxis(camera, coordinate) != oldStep)
+                    sameSteps = false;
+            }
+        check(sameSteps, "Terrain LOD keeps the same sampled tiles and steps across camera boundaries");
     }
 
     // A25-02: combat quake triggers cannot relocate the terrain block.

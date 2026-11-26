@@ -26,8 +26,9 @@ func authInFlightCapacity(hashConcurrency int) int {
 }
 
 type authHashGate struct {
-	slots   chan struct{}
-	session *net.Session
+	slots       chan struct{}
+	session     *net.Session
+	hashStarted time.Time
 }
 
 // hashGate returns a nil interface without configured slots; Authenticate
@@ -43,7 +44,7 @@ func (g *authHashGate) Acquire() bool {
 	started := time.Now()
 	select {
 	case g.slots <- struct{}{}:
-		observeBucket(metricAuthHashWaitBuckets, time.Since(started))
+		g.recordAcquired(started)
 		return true
 	default:
 	}
@@ -51,13 +52,26 @@ func (g *authHashGate) Acquire() bool {
 	defer timer.Stop()
 	select {
 	case g.slots <- struct{}{}:
-		observeBucket(metricAuthHashWaitBuckets, time.Since(started))
+		g.recordAcquired(started)
 		return true
 	case <-timer.C:
+		loginLatency.hashTimedOut.record(time.Since(started))
 	case <-g.session.Done():
+		loginLatency.hashCancelled.record(time.Since(started))
 	}
 	metricAuthHashBusy.Add(1)
 	return false
 }
 
-func (g *authHashGate) Release() { <-g.slots }
+func (g *authHashGate) recordAcquired(started time.Time) {
+	wait := time.Since(started)
+	observeBucket(metricAuthHashWaitBuckets, wait)
+	loginLatency.waitForHash.record(wait)
+	g.hashStarted = time.Now()
+}
+
+func (g *authHashGate) Release() {
+	work := time.Since(g.hashStarted)
+	<-g.slots
+	loginLatency.hashWork.record(work)
+}

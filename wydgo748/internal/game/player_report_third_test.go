@@ -50,6 +50,83 @@ func TestPoisonMistFourTicksAtEightSecondIntervals(t *testing.T) {
 	}
 }
 
+func TestPoisonMistPvPFromCatalog(t *testing.T) {
+	catalog := reportTestCatalog(t)
+	for _, name := range []string{"four-ticks", "immunity", "safe-cell"} {
+		t.Run(name, func(t *testing.T) {
+			caster, _ := networkedTestPlayer(1, "Caster", 2090, 2000)
+			target, _ := networkedTestPlayer(2, "Target", 2091, 2000)
+			w := worldWithNetworkedPlayers(caster, target)
+			start := time.Unix(1800000000, 0)
+			clock := newFakeClock(start)
+			w.clock, w.rng, w.terrain = clock, fixedRNG{}, pvpTestTerrain()
+			w.items, w.skills = catalog.Items, catalog.Skills
+			caster.PKMode, target.PKMode = true, true
+			caster.show(target.ID)
+			target.show(caster.ID)
+			caster.Char.Class, caster.Char.LearnedSkill = 1, 1<<(40-24)
+			caster.Char.Score.Mastery[3] = 100
+			w.recalcPlayer(caster.Char)
+			setPlayerCurMP(caster.Char, playerMaxMP(caster.Char))
+			target.Char.Score.MaxHP, target.Char.RuntimeScore.MaxHP = 100000, 100000
+			setPlayerCurHP(target.Char, 100000)
+			if name == "immunity" {
+				setAffectAt(target.Char, 19, 15, 100, 150, start)
+			}
+
+			pkt := wire.SkillHit(caster.ID, target.ID, caster.X, caster.Y, target.X, target.Y,
+				0, 0, 0, 0, 40, 5, 1)
+			binary.LittleEndian.PutUint32(pkt[8:12], 1000)
+			wire.FinishPacket(pkt, 1)
+			if !wire.Decrypt(pkt) {
+				t.Fatal("invalid Poison request")
+			}
+			w.handle(command{s: caster.Session, pkt: pkt})
+			afterHit := playerCurHP(target.Char)
+			if afterHit >= 100000 {
+				t.Fatal("Poison did not hit the player")
+			}
+			poison := activePlayerAffectAt(target.Char, 20, start)
+			if name == "immunity" {
+				if poison != nil {
+					t.Fatal("Poison applied through Immunity")
+				}
+				return
+			}
+			if poison == nil || poison.OwnerCharacterUID != caster.Char.UID ||
+				poison.ExpiresAt != start.Add(32*time.Second) || !poison.FinalTickAtExpiry {
+				t.Fatalf("Poison did not install a 32s schedule: %+v", poison)
+			}
+			damage := uint32(poison.Level/2 + w.skills[40].TickValue)
+			w.handle(command{s: caster.Session, pkt: pkt})
+			if playerCurHP(target.Char) != afterHit {
+				t.Fatal("replayed cast damaged the target")
+			}
+			if name == "safe-cell" {
+				target.X = 2100
+				w.updatePlayerSpatial(target)
+				damage = 0
+			}
+			for tick := range 4 {
+				clock.Advance(8 * time.Second)
+				w.tickPlayerAffects(clock.Now())
+				w.tickPlayerAffects(clock.Now())
+				want := afterHit - uint32(tick+1)*damage
+				if hp := playerCurHP(target.Char); hp != want {
+					t.Fatalf("tick %d HP = %d, want %d", tick+1, hp, want)
+				}
+				drainPackets(caster)
+				drainPackets(target)
+			}
+			clock.Advance(8 * time.Second)
+			w.tickPlayerAffects(clock.Now())
+			if *poison != (model.Affect{}) || playerCurHP(target.Char) != afterHit-4*damage {
+				t.Fatal("Poison persisted or ticked after expiration")
+			}
+		})
+	}
+}
+
 func TestTimedItemSweepRefreshesDisplayWithoutAccountWrite(t *testing.T) {
 	w, p, st, session := newTimedSwapWorld(t, nil)
 	p.Char.Inv[0] = model.Item{}
@@ -113,6 +190,7 @@ func TestPoisonMistPlayerTicksSurviveReconnect(t *testing.T) {
 
 func TestGuardianCannonHitsAuthorizedPlayerAndRequiresMapCannon(t *testing.T) {
 	w, target, caster, _ := bmSummonPvPWorld(t, 2000)
+	w.rng = fixedRNG{}
 	target.X, target.Y = caster.X+4, caster.Y
 	w.updatePlayerSpatial(target)
 	target.Char.Score.MaxHP, target.Char.RuntimeScore.MaxHP = 100000, 100000

@@ -12,7 +12,7 @@
         </div>
       </fieldset>
       <label for="maintenance-reason">Reason for operation</label><input id="maintenance-reason" minlength="3" maxlength="200" required placeholder="E.g. Apply patch 10042" />
-      <div class="event-actions"><button id="maintenance-schedule" class="button primary" type="submit" disabled>Schedule</button><button id="maintenance-cancel" class="button subtle" type="button" disabled>Cancel scheduled maintenance</button></div>
+      <div class="event-actions"><button id="maintenance-schedule" class="button primary" type="submit" disabled>Schedule</button><button id="maintenance-reschedule" class="button primary" type="button" hidden disabled>Reschedule</button><button id="maintenance-cancel" class="button subtle" type="button" disabled>Cancel scheduled maintenance</button></div>
     </form>
     <p id="maintenance-message" class="form-message" role="status" aria-live="polite"></p>
     <p id="maintenance-asof" class="muted">No automatic refresh.</p>

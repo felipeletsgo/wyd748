@@ -80,6 +80,7 @@ func main() {
 	flag.String("config", configPath, "text configuration file")
 	addr := flag.String("addr", cfg.ListenAddress, "listen address (host:port)")
 	npcPath := flag.String("npcs", cfg.NPCPath, "NPC directory (one .json file per NPC)")
+	npcRolesPath := flag.String("npc-roles", "data/content/npc-roles.json", "Gameplay NPC role configuration")
 	generPath := flag.String("gener", cfg.GeneratorPath, "default NPCGener.txt spawn file")
 	generExtraPath := flag.String("gener-extra", defaultGeneratorExtraPath,
 		"additional generator file (e.g. data/spawns/NPCGenerTest.txt); empty disables it")
@@ -142,6 +143,10 @@ func main() {
 		log.Fatalf("load NPCs (%s): %v", *npcPath, err)
 	}
 	log.Printf("%d NPCs loaded from %s", len(npcs), *npcPath)
+	npcRoles, err := game.LoadNPCRoles(*npcRolesPath)
+	if err != nil {
+		log.Fatalf("load NPC roles (%s): %v", *npcRolesPath, err)
+	}
 
 	geners, err := data.LoadChannelNPCGener(*generPath)
 	if err != nil {
@@ -315,6 +320,7 @@ func main() {
 		log.Fatalf("unknown database_driver %q", cfg.DatabaseDriver)
 	}
 	maintenance := make(chan string, 1)
+	distributedMaintenance := make(chan game.MaintenanceRequest, 1)
 	operational := game.OperationalConfig{
 		AuthAttemptsPerMinuteIP:      int(cfg.AuthAttemptsPerMinIP),
 		AuthAttemptsPerMinuteAccount: int(cfg.AuthAttemptsPerMinAccount),
@@ -327,6 +333,7 @@ func main() {
 		ChannelID:                    byte(cfg.ChannelID),
 	}
 	worldOptions := []game.WorldOption{
+		game.WithNPCRoles(npcRoles),
 		game.WithNPCGenerLog(cfg.NPCGenerLog),
 		game.WithGameplayLog(cfg.GameplayLog),
 		game.WithTeleports(teleports), game.WithGameplayConfig(cfg.Gameplay),
@@ -339,6 +346,7 @@ func main() {
 		game.WithBossCatalog(bosses), game.WithInitItems(initItems), game.WithCorruptedCrystal(crystal),
 		game.WithColosseum(cfg.Colosseum, colosseum),
 		game.WithLoadtestSpawn(cfg.LoadtestSpawn, cfg.LoadtestAccountPrefix),
+		game.WithLoadtestSpawnGroupSize(int(cfg.LoadtestSpawnGroupSize)),
 		// In-game staff commands use the panel's staff file, re-read per use.
 		game.WithCommandAuthorizer(func(account, capability string) bool {
 			return webadmin.StaffPermits(cfg.WebAdminStaffPath, account, capability)
@@ -367,9 +375,17 @@ func main() {
 			// the others. Guild rows carry versions, transfers use durable
 			// tickets, and chat and staff messages use the channel outbox.
 			postgresStore.EnableGuildRowSync()
+			postgresStore.EnableSharedGuildExports()
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			err := postgresStore.EnsureMaintenanceSchema(ctx)
+			cancel()
+			if err != nil {
+				log.Fatalf("prepare distributed maintenance: %v", err)
+			}
 			outbox = game.NewChannelOutbox(postgresStore, leases.Process(), byte(cfg.ChannelID))
 			worldOptions = append(worldOptions, game.WithRemoteChannels(cfg.ChannelPeers...),
-				game.WithGuildRowVersions(), game.WithChannelOutbox(outbox))
+				game.WithGuildRowVersions(), game.WithChannelOutbox(outbox),
+				game.WithDistributedMaintenance(func(request game.MaintenanceRequest) { distributedMaintenance <- request }))
 			log.Printf("channel process: channel %d, peers %v", cfg.ChannelID, cfg.ChannelPeers)
 		}
 		// Production persistence never blocks the World goroutine: gameplay
@@ -436,9 +452,15 @@ func main() {
 	} else {
 		go world.Run()
 	}
+	peerCtx, stopPeers := context.WithCancel(context.Background())
+	defer stopPeers()
 	if outbox != nil {
-		go outbox.Run(context.Background(), world)
-		go postgresStore.ListenGuildRows(context.Background(), leases.Process(), world.NotifyGuildRows)
+		go outbox.Run(peerCtx, world)
+		go postgresStore.RunSharedGuildExports(peerCtx)
+		go postgresStore.ListenGuildRows(peerCtx, leases.Process(), func(ids []uint16) {
+			postgresStore.WakeSharedGuildExport()
+			world.NotifyGuildRows(ids)
+		})
 	}
 	stopWebAdmin, webErr := startWebAdmin(cfg, world, postgresStore, panelInputs)
 	if webErr != nil {
@@ -470,10 +492,16 @@ func main() {
 	signal.Notify(signals, syscall.SIGTERM, syscall.SIGINT)
 	go func() {
 		exitCode := 0
+		var mode string
+		var planID int64
 		select {
 		case sig := <-signals:
 			log.Printf("received signal %v: persisting state before exit", sig)
-		case mode := <-maintenance:
+		case mode = <-maintenance:
+		case request := <-distributedMaintenance:
+			mode, planID = request.Mode, request.PlanID
+		}
+		if mode != "" {
 			log.Printf("scheduled %s: persisting state before exit", mode)
 			if mode == control.ShutdownModeRestart {
 				exitCode = game.RestartExitCode
@@ -488,6 +516,19 @@ func main() {
 			// Every account is saved: end this process's leases. After an
 			// incomplete drain they stay until the process is stale.
 			leases.Close()
+			if planID != 0 {
+				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				err := world.CompleteScheduledMaintenance(ctx, planID)
+				cancel()
+				if err != nil {
+					log.Printf("shutdown: record completed maintenance drain: %v", err)
+					exitCode = 1
+				}
+			}
+			if postgresStore != nil {
+				stopPeers()
+				postgresStore.Close()
+			}
 			log.Print("shutdown complete")
 			os.Exit(exitCode)
 		}
@@ -498,6 +539,7 @@ func main() {
 
 	listenerConfig := net.ListenerConfig{
 		OutputQueueSize:      int(cfg.SessionQueueCapacity),
+		OutputBatchWindow:    time.Duration(cfg.OutputBatchWindowMicros) * time.Microsecond,
 		MaxConnections:       int(cfg.MaxConnections),
 		MaxConnectionsPerIP:  int(cfg.MaxConnectionsPerIP),
 		HandshakeTimeout:     time.Duration(cfg.HandshakeTimeoutSecs) * time.Second,

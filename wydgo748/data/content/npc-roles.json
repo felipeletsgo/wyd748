@@ -1,0 +1,14 @@
+{
+  "hellGateMage": "HG_SkelMage",
+  "hellGateProtector": "HG_Dionys",
+  "hellGateShop": "Hell_Store",
+  "towerWar": { "template": "Torre", "x": 2507, "y": 1873 },
+  "noatumTowers": [
+    { "template": "TowerOfThor", "x": 1051, "y": 1690 },
+    { "template": "TowerOfThor", "x": 1046, "y": 1690 },
+    { "template": "TowerOfThor", "x": 1124, "y": 1708 },
+    { "template": "TowerOfThor", "x": 1106, "y": 1718 }
+  ],
+  "noatumGate": "NoatumGate",
+  "thornWall": "Vinha"
+}

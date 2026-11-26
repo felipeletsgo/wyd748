@@ -208,6 +208,9 @@ type Player struct {
 	CityWarGuild        uint16
 	CityWarUntil        time.Time
 	LastDropList        time.Time
+	lastPartyManagerID  uint32
+	nextPartyManager    time.Time
+	nextPartyPassword   time.Time
 	LastCraft           time.Time
 	DeadAt              time.Time
 	LastPotion          time.Time
@@ -228,6 +231,7 @@ type Player struct {
 	InviteFrom          uint16
 	InviteUntil         time.Time
 	ChallengeFrom       uint16
+	ChallengeSession    *net.Session
 	ChallengeMode       uint32
 	ChallengeUntil      time.Time
 	// Pending guild invitation. Like a party invitation, it stores the inviter
@@ -291,14 +295,20 @@ type Player struct {
 // Party is World-owned state, never persisted in the account. Members always
 // contains the leader first, followed by members in joining order.
 type Party struct {
-	Members []*Player
-	closed  bool // Explicit dissolution invalidates pending Nightmare reconnects.
+	Members  []*Player
+	closed   bool // Explicit dissolution invalidates pending Nightmare reconnects.
+	group    uint32
+	view     uint32
+	managed  bool
+	mode     byte
+	password [32]byte
 }
 
 // Mob is a live NPC/monster instance of an NPCDef in the world.
 type Mob struct {
 	crystalRole      crystalPhase
 	GuildWarTower    bool
+	noatumActor      uint8
 	ID               uint16
 	Def              *model.NPCDef
 	X, Y             uint16
@@ -480,6 +490,10 @@ func WithLoadtestSpawn(spawn model.CharacterSpawn, accountPrefix string) WorldOp
 	}
 }
 
+func WithLoadtestSpawnGroupSize(size int) WorldOption {
+	return func(w *World) { w.loadtestSpawnGroupSize = size }
+}
+
 // WithMounts supplies mount stat bonuses by type. Without it, the mount slot
 // adds no attributes.
 func WithMounts(catalog model.MountCatalog) WorldOption {
@@ -525,7 +539,7 @@ type World struct {
 	criticalDisconnects map[*net.Session]*criticalDisconnect
 	// criticalDeferred preserves per-session packet order while a player's
 	// account or character write is reserved. Packets are never discarded.
-	criticalDeferred      map[*net.Session][]command
+	criticalDeferred      map[*net.Session][]deferredCommand
 	criticalDeferredCount int
 	// terminalPersistence permits inline writes only for the final shutdown
 	// snapshot; syncPersistenceRejected logs each unmigrated operation once.
@@ -579,79 +593,91 @@ type World struct {
 	// charNames is an in-memory lowercase character-name index populated at
 	// startup and maintained on create/delete. It avoids scanning all accounts
 	// for each 0x20F request (DoS). nil falls back to a store scan.
-	charNames             map[string]struct{}
-	store                 store.Store
-	npcs                  []model.NPCDef
-	mobs                  []*Mob
-	mobsByID              map[uint16]*Mob
-	mobListIndex          map[uint16]int
-	mobCells              map[uint32]map[uint16]*Mob
-	playerCells           map[uint32]map[uint16]*Player
-	mobCell               map[uint16]uint32
-	playerCell            map[uint16]uint32
-	activeMobs            map[uint16]*Mob
-	mobActivationScratch  map[uint16]*Mob
-	summons               map[uint16]*Mob
-	sephiraObjects        map[uint16]*Mob
-	sephiraTickAt         time.Time
-	generators            []generState
-	generatorByIndex      map[int]int
-	reservedGenerators    map[int]string
-	nextMobID             uint16
-	items                 map[uint16]model.ItemDef
-	skills                map[int]model.SkillDef
-	groundItems           map[uint16]*GroundItem
-	ghostShops            map[uint16]*GhostShop
-	ghostShopHonorAt      map[uint16]time.Time       // next honor point per open shop
-	magicChamberRunes     map[string]magicChamberRun // rune colors and bonus, by run
-	gateRelockAt          map[uint16]time.Time       // key-opened gate -> relock time
-	colosseum             *colosseumRuntime
-	oxQuizMode            bool // Automatic OX event is active.
-	ox                    *oxRuntime
-	groundItemCells       map[uint32]map[uint16]*GroundItem
-	groundItemCell        map[uint16]uint32
-	groundExpiry          groundItemExpiryHeap
-	groundExpiryByID      map[uint16]time.Time
-	ghostShopCells        map[uint32]map[uint16]*GhostShop
-	ghostShopCell         map[uint16]uint32
-	nextItemID            uint16
-	nextAutoSave          time.Time
-	autoSaveBucket        uint8
-	autoSaveScratch       []*Player
-	activationScratch     activationNeighborhood // one recomputeMobsNearCell pass
-	nextTimedItemSweep    time.Time
-	dropListIndex         []dropListRelation
-	dropListEventIndex    []dropListRelation
-	dropListEvent         *globalDropState
-	dropRates             [model.MaxCarry]int // native drop rate by carry slot
-	volatiles             model.VolatileCatalog
-	mounts                model.MountCatalog
-	charSpawn             model.CharacterSpawn
-	loadtestSpawn         model.CharacterSpawn
-	loadtestAccountPrefix string
-	charTemplates         [4]model.CharacterTemplate
-	terrain               model.TerrainMap
-	npcGenerLogMode       npcGenerLogMode
-	npcGenerLog           npcGenerLogStats
-	nextGenerLog          time.Time
-	gameplayLogMode       gameplayLogMode
-	gameplayLog           gameplayLogStats
-	nextGameplayLog       time.Time
-	teleports             []model.Teleport
-	gameplay              model.GameplayConfig
-	clientIntegrity       model.ClientIntegrityFile
+	charNames              map[string]struct{}
+	store                  store.Store
+	npcs                   []model.NPCDef
+	npcRoles               NPCRoles
+	validateNPCRolesAtBoot bool
+	mobs                   []*Mob
+	mobsByID               map[uint16]*Mob
+	mobListIndex           map[uint16]int
+	mobCells               map[uint32]map[uint16]*Mob
+	playerCells            map[uint32]map[uint16]*Player
+	mobCell                map[uint16]uint32
+	playerCell             map[uint16]uint32
+	activeMobs             map[uint16]*Mob
+	mobActivationScratch   map[uint16]*Mob
+	summons                map[uint16]*Mob
+	sephiraObjects         map[uint16]*Mob
+	sephiraTickAt          time.Time
+	generators             []generState
+	generatorByIndex       map[int]int
+	reservedGenerators     map[int]string
+	nextMobID              uint16
+	items                  map[uint16]model.ItemDef
+	skills                 map[int]model.SkillDef
+	groundItems            map[uint16]*GroundItem
+	ghostShops             map[uint16]*GhostShop
+	ghostShopHonorAt       map[uint16]time.Time       // next honor point per open shop
+	magicChamberRunes      map[string]magicChamberRun // rune colors and bonus, by run
+	gateRelockAt           map[uint16]time.Time       // key-opened gate -> relock time
+	colosseum              *colosseumRuntime
+	oxQuizMode             bool // Automatic OX event is active.
+	ox                     *oxRuntime
+	groundItemCells        map[uint32]map[uint16]*GroundItem
+	groundItemCell         map[uint16]uint32
+	groundExpiry           groundItemExpiryHeap
+	groundExpiryByID       map[uint16]time.Time
+	ghostShopCells         map[uint32]map[uint16]*GhostShop
+	ghostShopCell          map[uint16]uint32
+	nextItemID             uint16
+	nextPartyGroup         uint32
+	nextAutoSave           time.Time
+	autoSaveBucket         uint8
+	autoSaveScratch        []*Player
+	activationScratch      activationNeighborhood // one recomputeMobsNearCell pass
+	nextTimedItemSweep     time.Time
+	dropListIndex          *dropListData
+	dropListEventIndex     *dropListData
+	dropListGeneration     uint32
+	dropListEvent          *globalDropState
+	dropRates              [model.MaxCarry]int // native drop rate by carry slot
+	volatiles              model.VolatileCatalog
+	mounts                 model.MountCatalog
+	charSpawn              model.CharacterSpawn
+	loadtestSpawn          model.CharacterSpawn
+	loadtestAccountPrefix  string
+	loadtestSpawnGroupSize int
+	loadtestSpawnPoints    []model.CharacterSpawn
+	loadtestSpawnReady     bool
+	charTemplates          [4]model.CharacterTemplate
+	terrain                model.TerrainMap
+	npcGenerLogMode        npcGenerLogMode
+	npcGenerLog            npcGenerLogStats
+	nextGenerLog           time.Time
+	gameplayLogMode        gameplayLogMode
+	gameplayLog            gameplayLogStats
+	nextGameplayLog        time.Time
+	teleports              []model.Teleport
+	gameplay               model.GameplayConfig
+	clientIntegrity        model.ClientIntegrityFile
 	// guilds is the canonical registry loaded from guilds.json. Char.GuildID
 	// is only a denormalized copy repaired at login.
-	guilds         *model.GuildRegistry
-	warConfig      model.GuildWarConfig
-	warLocation    *time.Location
-	warNextTick    time.Time
-	warInitialized bool
-	cityWarRunning bool
-	cityFighters   map[*Player]cityFighter
-	cityWarScores  [4]map[uint16]uint64 // frozen at deadline across persistence retries
-	warNotices     []string
-	warNoticeNext  time.Time
+	guilds          *model.GuildRegistry
+	warConfig       model.GuildWarConfig
+	warLocation     *time.Location
+	warNextTick     time.Time
+	warInitialized  bool
+	noatumNextSeal  time.Time
+	noatumSeals     map[*Player]model.CastleSealProgress
+	noatumActors    [7]*Mob
+	noatumEvict     bool
+	playerChallenge *playerChallengeMatch
+	cityWarRunning  bool
+	cityFighters    map[*Player]cityFighter
+	cityWarScores   [4]map[uint16]uint64 // frozen at deadline across persistence retries
+	warNotices      []string
+	warNoticeNext   time.Time
 	// questsByNPC is the quest allowlist; NPCs absent here never offer quests.
 	questFile   model.QuestFile
 	initItems   []model.InitItem
@@ -905,6 +931,9 @@ func NewWorld(st store.Store, npcs []model.NPCDef, geners []model.NPCGener, cata
 	w.authSlots = make(chan struct{}, authInFlightCapacity(w.operational.AuthHashConcurrency))
 	w.hashSlots = make(chan struct{}, w.operational.AuthHashConcurrency)
 	w.channel = w.operational.ChannelID
+	if err := w.loadMaintenanceAtBoot(); err != nil {
+		return nil, fmt.Errorf("load scheduled maintenance: %w", err)
+	}
 	// Initialize deadlines after options so an injected test clock starts them
 	// at the same instant as the world.
 	start := w.now()
@@ -927,6 +956,11 @@ func NewWorld(st store.Store, npcs []model.NPCDef, geners []model.NPCGener, cata
 	}
 	if err := w.loadNPCDefinitionsAtBoot(geners); err != nil {
 		return nil, fmt.Errorf("load PostgreSQL NPC definitions: %w", err)
+	}
+	if w.validateNPCRolesAtBoot {
+		if err := w.validateNPCRoles(); err != nil {
+			return nil, fmt.Errorf("NPC roles: %w", err)
+		}
 	}
 	// Shop mounts start alive (HP, food, lifespan) so they are not sold dead.
 	w.initShopMounts()
@@ -1047,7 +1081,7 @@ func NewWorld(st store.Store, npcs []model.NPCDef, geners []model.NPCGener, cata
 		return nil, err
 	}
 	w.startLoginHistory()
-	w.dropListIndex = w.buildDropListIndex()
+	w.rebuildDropListData()
 	return w, nil
 }
 
@@ -1080,7 +1114,7 @@ func (w *World) allocPlayerID() (uint16, bool) {
 }
 
 func (w *World) scheduleGenerator(g *generState, now time.Time) {
-	if generatorReservedForGuildWar(g.def) {
+	if w.generatorReservedForGuildWar(g.def) {
 		return
 	}
 	if g.def.RespawnSeconds > 0 {
@@ -1095,7 +1129,7 @@ func (w *World) scheduleGenerator(g *generState, now time.Time) {
 // spawnGroup ports GenerateMob: a leader and MinGroup..MaxGroup followers,
 // capped by MaxNumMob. StartRange scatters them around Start.
 func (w *World) spawnGroup(g *generState) {
-	if generatorReservedForGuildWar(g.def) || w.generatorBlockedByKefra(g) {
+	if w.generatorReservedForGuildWar(g.def) || w.generatorBlockedByKefra(g) {
 		return
 	}
 	remaining := g.def.MaxNumMob - g.current
@@ -1314,6 +1348,11 @@ func (w *World) rebuildPlayerInstanceIndex() {
 func (w *World) playerRuntimeInstanceID(playerID uint16) string {
 	if w == nil || playerID == 0 {
 		return ""
+	}
+	if w.playerChallenge != nil {
+		if _, ok := w.challengeSeat(w.playersByID[playerID]); ok {
+			return challengeSpace
+		}
 	}
 	if w.playerInstance != nil {
 		if runtimeID := w.playerInstance[playerID]; runtimeID != "" {
@@ -1985,8 +2024,17 @@ func commandLabel(cmd command) string {
 func (w *World) safeHandle(cmd command) {
 	label := commandLabel(cmd)
 	start := time.Now()
-	if !cmd.queuedAt.IsZero() {
-		w.observeCommandQueueAge(start.Sub(cmd.queuedAt))
+	if !cmd.replayDeferred && !cmd.queuedAt.IsZero() {
+		age := start.Sub(cmd.queuedAt)
+		w.observeCommandQueueAge(age)
+		switch {
+		case cmd.login != nil:
+			loginLatency.authToWorld.record(age)
+		case cmd.loginReload != nil:
+			loginLatency.reloadToWorld.record(age)
+		case cmd.entryRead != nil:
+			loginLatency.entryToWorld.record(age)
+		}
 	}
 	defer func() {
 		if r := recover(); r != nil {
@@ -2114,6 +2162,7 @@ func (w *World) tick() {
 	w.continueIncompleteScenes()
 	w.tickGlobalDrop(now)
 	w.tickGuildWars(now)
+	w.tickPlayerChallenge(now)
 	w.tickColosseum(now)
 	w.tickKefra(now)
 	// The grid limits this list to mobs near players. An active mob senses a
@@ -2509,6 +2558,8 @@ func (w *World) handle(cmd command) {
 		w.onSellItem(cmd.s, cmd.pkt)
 	case wire.OpDropListQuery:
 		w.onDropListQuery(cmd.s, cmd.pkt)
+	case wire.OpPartyManagerRequest:
+		w.onPartyManagerRequest(cmd.s, cmd.pkt)
 	case wire.OpQuotedSellItem:
 		w.onQuotedSellItem(cmd.s, cmd.pkt)
 	case wire.OpApplyBonus:

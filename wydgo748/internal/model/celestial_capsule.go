@@ -78,5 +78,8 @@ func (c CelestialCapsule) Validate() error {
 	if err := c.Character.Score.ValidatePlayerState(); err != nil {
 		return fmt.Errorf("capsula Celestial %d: %w", c.ID, err)
 	}
+	if err := c.Character.AlternateCelestial.Validate(); err != nil {
+		return fmt.Errorf("capsula Celestial %d: %w", c.ID, err)
+	}
 	return nil
 }

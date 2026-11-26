@@ -1,0 +1,208 @@
+{
+  "release": "/srv/wyd-go/releases/20261113T074102Z",
+  "previousRelease": "/srv/wyd-go/releases/20261113T040547Z",
+  "restartAuthorized": true,
+  "mode": "working-tree, game binary with unchanged runtime data, client patch, and portal",
+  "sourceHead": "48fe8a794bc894b66aa2d0b1fc16c13183d38f29",
+  "activeMinimumRevision": 113,
+  "provenance": {
+    "localDirectory": "build/release-748113",
+    "clientPatchManifestSha256": "dcea69f14c51af52228d1e2f5f2ea255419fe333e34911719c08b1f52092e03a",
+    "gameReleaseManifestSha256": "fa3d07d74b46ebcdcc82e3a390b1752fbf4b3df2e039ee7ed186b4b34ba267f7",
+    "websiteManifestSha256": "69e5dafa4f6cf84fca07c90ef5bae151f0324128707eab76bc314608835362ba"
+  },
+  "validation": [
+    "Game and wire suites and targeted admission and party tests passed.",
+    "Linux amd64 game server build passed. All 1076 runtime data files match 7.48.112.",
+    "Release client build, client contract checks, and EN/PT locale tests passed.",
+    "Portal check, build, and 116 tests passed."
+  ],
+  "localGameArchive": {
+    "path": "release.tar.gz",
+    "size": 14467761,
+    "sha256": "1bd580b527ccf109da49582f9f6d8a5fc25307db6bf067500586b913c30c54fb"
+  },
+  "websiteArchive": {
+    "path": "website.tar.gz",
+    "size": 878137,
+    "sha256": "153cdd16e588a7d985584a863db06d4bba834a9175a3173fcfecec78ef58fe92"
+  },
+  "patch": {
+    "feed": [
+      "[WYD]",
+      "48100 notice.txt",
+      "48101 patch-48101.zip",
+      "48102 patch-48102.zip",
+      "48103 patch-48103.zip",
+      "48104 patch-48104.zip",
+      "48105 patch-48105.zip",
+      "48106 patch-48106.zip",
+      "48107 patch-48107.zip",
+      "48108 patch-48108.zip",
+      "48109 patch-48109.zip",
+      "48110 patch-48110.zip",
+      "48111 patch-48111.zip",
+      "48112 patch-48112.zip",
+      "48113 patch-48113.zip"
+    ],
+    "sha256": "25eed2fd63c6f8e0e1442ce9ae4474edd8e8988f7ae17ebedc829a3010ff4544",
+    "size": 946294,
+    "entries": 4,
+    "protocols": [
+      "https",
+      "http"
+    ]
+  },
+  "patchEntries": [
+    {
+      "path": "WYD.exe",
+      "source": "tmproject/build/TMProject748/Release/WYD.exe",
+      "size": 2112512,
+      "sha256": "8d6dba15ef223dffdb7925b16f10a650793248de325b75faa81f46bc137f4ab8"
+    },
+    {
+      "path": "UI/UIString.txt",
+      "source": "tmproject/client748/UI/UIString.txt",
+      "size": 5767,
+      "sha256": "3347de7ce395e82a8ff1ebb78c748edfb7cb100d888a8c0259bc4a332dee47cf"
+    },
+    {
+      "path": "EN/UI/UIString.txt",
+      "source": "tmproject/client748/EN/UI/UIString.txt",
+      "size": 5767,
+      "sha256": "3347de7ce395e82a8ff1ebb78c748edfb7cb100d888a8c0259bc4a332dee47cf"
+    },
+    {
+      "path": "PT/UI/UIString.txt",
+      "source": "tmproject/client748/PT/UI/UIString.txt",
+      "size": 6192,
+      "sha256": "1234cc54d85bcbbd73f8e6e3d53c4c85320111fe3b1e6f0eaae649d080912575"
+    }
+  ],
+  "publicManifest": {
+    "version": 2,
+    "clientVersion": "7.48.113",
+    "feedVersion": 48113,
+    "publishedAt": "2026-11-13",
+    "launcherVersion": null,
+    "minimumLauncherVersion": null,
+    "fullClient": {
+      "clientVersion": "7.48.100",
+      "url": "https://drive.google.com/file/d/1Q0tx4tz73Yqp9xbNntZR6jGXoPXiIgvh/view?usp=drive_link",
+      "sizeBytes": 260877805,
+      "sha256": "7f5f720a51c6ff592b0c805ad50a5bfa0878393613d6a7b1e6fff18cac509c66"
+    },
+    "patch": {
+      "url": "/patch/patch-48113.zip",
+      "sizeBytes": 946294,
+      "sha256": "25eed2fd63c6f8e0e1442ce9ae4474edd8e8988f7ae17ebedc829a3010ff4544",
+      "executableSha256": "8D6DBA15EF223DFFDB7925B16F10A650793248DE325B75FAA81F46BC137F4AB8"
+    },
+    "updateFeed": "/patch/update.htm"
+  },
+  "publicPagesVerified": [
+    "/download",
+    "/changelog",
+    "/news/client-7-48-113"
+  ],
+  "active": {
+    "at": "2026-11-13T07:42:15.448354+00:00",
+    "activeRelease": "/srv/wyd-go/releases/20261113T074102Z",
+    "previousRelease": "/srv/wyd-go/releases/20261113T040547Z",
+    "schema": "20",
+    "serverPayloadFiles": 1078,
+    "websitePayloadFiles": 6675,
+    "preservedHashes": 352,
+    "backup": {
+      "at": "2026-11-13T07:42:05Z",
+      "archive": "wydgo-20261113T074205Z.dump",
+      "bytes": 550819,
+      "sha256": "6ece4bd21b832e0ad95bb2cd0e981c8e7eac0b7bc96740887a72a53e579a36bf"
+    },
+    "services": {
+      "wyd-game@1": {
+        "MainPID": "1668708",
+        "NRestarts": "0",
+        "ActiveState": "active",
+        "executablePath": "/srv/wyd-go/releases/20261113T074102Z/game/wyd-server",
+        "sha256": "769b7902a3117f22a56745d8e3927da2336be3a6ce2dcbd352eb79e338e5fc42"
+      },
+      "wyd-game@2": {
+        "MainPID": "1668709",
+        "NRestarts": "0",
+        "ActiveState": "active",
+        "executablePath": "/srv/wyd-go/releases/20261113T074102Z/game/wyd-server",
+        "sha256": "769b7902a3117f22a56745d8e3927da2336be3a6ce2dcbd352eb79e338e5fc42"
+      },
+      "wyd-player": {
+        "MainPID": "896681",
+        "NRestarts": "0",
+        "ActiveState": "active"
+      },
+      "wyd-log-reader": {
+        "MainPID": "3492336",
+        "NRestarts": "0",
+        "ActiveState": "active"
+      }
+    },
+    "readiness": {
+      "8082": "200",
+      "8083": "200"
+    },
+    "listeners": [
+      8281,
+      8282
+    ],
+    "shutdownComplete": {
+      "wyd-game@1": true,
+      "wyd-game@2": true
+    },
+    "warnings": []
+  },
+  "admission": {
+    "at": "2026-11-13T07:42:18.678195+00:00",
+    "results": [
+      {
+        "port": 8281,
+        "revision": 112,
+        "opcode": "0x101",
+        "message": "Atualiza\u00e7\u00e3o necess\u00e1ria. Feche o jogo e abra o launcher para atualizar."
+      },
+      {
+        "port": 8281,
+        "revision": 113,
+        "opcode": "0x101",
+        "message": "Conta ou senha incorreta."
+      },
+      {
+        "port": 8282,
+        "revision": 112,
+        "opcode": "0x101",
+        "message": "Client update required. Close the game and run the launcher to update."
+      },
+      {
+        "port": 8282,
+        "revision": 113,
+        "opcode": "0x101",
+        "message": "Wrong account or password."
+      }
+    ],
+    "realAccountAuthenticated": false
+  },
+  "portalActivation": {
+    "changedFiles": 12,
+    "verifiedFiles": 6675,
+    "sharedStaticDirectories": [
+      "web/database",
+      "game/web/database"
+    ],
+    "sharedStaticSource": "/srv/wyd-go/releases/20261113T040547Z",
+    "freeInodesAfterCleanup": 4326
+  },
+  "scope": [
+    "Party tab layout and contextual prompts",
+    "Mandatory client revision 113 on both channels"
+  ],
+  "clientTested": false,
+  "pending": "Real-client launcher extraction and in-game acceptance, including two-client party management."
+}

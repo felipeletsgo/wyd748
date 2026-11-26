@@ -309,6 +309,9 @@ the mode occupies `Parm2/+16`. The same envelope carries initial intent
 (`0..3`), the invitation sent to the target, and acceptance (`4`). The
 gate requires the full frame before `TMHuman::OnPacketReqRanking`; WYD-Go
 remains authoritative for lifecycle, range, expiration, and one-time use.
+WYD-Go declines all match modes at acceptance and informs both participants
+when the invitation is current. A stale response preserves any newer
+invitation. The inviter session binds the invitation across player ID reuse.
 
 `0x397` (AutoTrade, bidirectional, 196 bytes) uses `AutoTradeContract.h`:
 description at `+12`, twelve items at `+36`, positions at `+132`, prices at
@@ -370,9 +373,7 @@ item, position, and cooldown.
   character-deletion password prompt. Neither feature should be documented as
   an active 7.48 login gate.
 - The imported drop-list request/response (`0xA08`) has no 7.48 server
-  contract. The client hides its button and panel and no longer sends or
-  dispatches that opcode. Some inert UI structures remain in source; their
-  presence is not evidence that the feature works.
+  contract. The client no longer sends or dispatches that opcode.
 - The imported alternate mix request (`0x2C4`) remains behind a dormant
   client mode. No matching server recipe or completion contract was established;
   do not expose it as a supported combine flow.
@@ -401,6 +402,15 @@ item, position, and cooldown.
   persistence; committed sales publish item/gold snapshots. This coordinated
   extension preserves the current economy. See the
   [versioned contract](client/port-748.md#authoritative-item-use-and-merchant-display-2026-11-02).
+
+## Drop list and Party Manager
+
+| Opcode | Direction | Bytes | Contract |
+| --- | --- | ---: | --- |
+| `0x7F41` | Client to server | 904 | [Drop list query](protocol/drop-list.md#wire-v1) |
+| `0x7F42` | Server to client | 716 | [Drop list result](protocol/drop-list.md#wire-v1) |
+| `0x7F43` | Client to server | 60 | [Party Manager request](protocol/party-manager.md) |
+| `0x7F44` | Server to client | 580 | [Party Manager state](protocol/party-manager.md) |
 
 ## Migration rules
 

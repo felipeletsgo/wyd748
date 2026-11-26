@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "FieldHelpControls.h"
 #include "UiLayout.h"
 #include "WeatherPacket.h"
 #include "TMFieldScene.h"
@@ -23,6 +24,7 @@
 #include "ClientDiagnostics.h"
 #include "TMGround.h"
 #include "TMHuman.h"
+#include "TMItem.h"
 #include "TMObjectContainer.h"
 #include "TMCamera.h"
 #include "ServerEndpoint.h"
@@ -793,6 +795,7 @@ int TMFieldScene::InitializeCompatFieldScene()
 			if (m_pHelpInterfaceList[2])
 				LoadMsgText(m_pHelpInterfaceList[2], (char*)"UI\\interface3.txt");
 			m_nCurrInterfacePanelIndex = 0;
+			InitializeHelpExtensions();
 			SelectHelpTab(0);
 		}
 		// FUN_00435b13 binds classic buttons 314/315/316 before the help,
@@ -917,6 +920,18 @@ int TMFieldScene::InitializeCompatFieldScene()
 		// imported 7.59 initializer instead expects IDs 90400+, which do not exist
 		// in FieldScene2.bin and made Affect_Main return before drawing any buff.
 		m_pMiniPanel = static_cast<SPanel*>(pNativeMainMenuPanel);
+		if (auto* selector = m_pControlContainer->FindControl(TMP_SELECTER))
+		{
+			selector->SetVisible(0);
+			auto* background = m_pControlContainer->FindControl(TMP_MINIBTNPANEL_BG);
+			if (m_pMiniPanel && background && background->m_pTop == m_pMiniPanel &&
+				selector->m_pTop == m_pMiniPanel)
+			{
+				// The selector tile has an opaque center. Draw it before the icons.
+				background->SetNextNode(selector);
+				m_pMainMenuSelector = selector;
+			}
+		}
 		for (int affectIndex = 0; affectIndex < static_cast<int>(kOwnerAffectIconCount); ++affectIndex)
 		{
 			m_pAffectIcon[affectIndex] = new SPanel(200, 0.0f, 0.0f, 23.0f, 23.0f,
@@ -1777,9 +1792,19 @@ void TMFieldScene::SelectQuestTab(int tabIndex)
 
 void TMFieldScene::SelectHelpTab(int tabIndex)
 {
-	if (tabIndex < 0 || tabIndex >= 5)
+	if (!m_pHelpPanel || tabIndex < 0 || tabIndex > field_help::DropTab ||
+		(tabIndex >= field_help::PartyTab && !m_helpExtensionButtons[0]))
 		return;
 	PositionCompatHelpPanel();
+	CloseDropSearch();
+	ClosePartyManager();
+	m_helpTab = tabIndex;
+	const bool extension = tabIndex >= field_help::PartyTab && m_pHelpPanel->IsVisible();
+	m_pHelpPanel->m_bModal = extension;
+	m_pControlContainer->m_pModalControl[7] = extension ? m_pHelpPanel : nullptr;
+	for (int i = 0; i < 2; ++i)
+		if (m_helpExtensionButtons[i])
+			field_help::ButtonState(m_helpExtensionButtons[i], true, tabIndex == field_help::PartyTab + i);
 
 	// FieldScene2.bin can materialize the native Help controls as siblings of
 	// the 6067 panel instead of as one strict child tree.  FindControl() only
@@ -1856,6 +1881,19 @@ void TMFieldScene::SelectHelpTab(int tabIndex)
 		// separate panel (6071..6073).  Clear it explicitly as well: the
 		// resource/runtime can render these siblings even after the page/list
 		// bindings have been hidden.
+	}
+
+	if (tabIndex >= field_help::PartyTab)
+	{
+		if (tabIndex == field_help::PartyTab)
+			OpenPartyManager();
+		else
+			OpenDropSearch();
+		for (auto node = m_pHumanContainer ? m_pHumanContainer->m_pDown : nullptr; node; node = node->m_pNextLink)
+			if (auto human = dynamic_cast<TMHuman*>(node)) human->HideLabel();
+		for (auto node = m_pItemContainer ? m_pItemContainer->m_pDown : nullptr; node; node = node->m_pNextLink)
+			if (auto item = dynamic_cast<TMItem*>(node)) item->LabelPosition();
+		return;
 	}
 
 	if (tabIndex == 0)
@@ -2112,6 +2150,30 @@ void TMFieldScene::UpdateCompatObservedAffects()
 		observed_affect_ui::Project(m_pPartyAffectIcon[row], words, g_AffectSkillType, 41,
 			listX + (showParty ? m_pPartyList->m_nWidth : 0.0f) + 3.0f,
 			listY + static_cast<float>(row) * rowHeight, partySize, 32);
+	}
+}
+
+void TMFieldScene::UpdateMainMenuSelector()
+{
+	auto* selector = m_pMainMenuSelector;
+	if (!selector)
+		return;
+
+	// Native 7.48 FUN_004776c3 shows the selector only on a hovered button.
+	selector->SetVisible(0);
+	if (!m_pMiniPanel->IsVisible())
+		return;
+
+	for (auto* node = selector->m_pNextLink; node; node = node->m_pNextLink)
+	{
+		auto* button = static_cast<SControl*>(node);
+		if (button->m_eCtrlType == CONTROL_TYPE::CTRL_TYPE_BUTTON &&
+			button->IsVisible() && button->IsOver())
+		{
+			selector->SetPos(button->m_nPosX - 1.0f, button->m_nPosY - 1.0f);
+			selector->SetVisible(1);
+			break;
+		}
 	}
 }
 

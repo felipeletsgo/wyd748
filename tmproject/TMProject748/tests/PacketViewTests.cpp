@@ -38,6 +38,7 @@ int RunInstanceQuestionTests(int& checks);
 int RunCargoSlotTests(int& checks);
 int RunItemShortcutPolicyTests(int& checks);
 int RunGridInsertionTests(int& checks);
+int RunLegacyDWeaponVisualTests(int& checks);
 int RunListBoxItemsTests(int& checks);
 int RunSummonVisualScaleTests(int& checks);
 int RunAnkhInventoryTintTests(int& checks);
@@ -673,6 +674,7 @@ static int RunArchitectureTests()
     failures += RunSuite("CargoSlotTests", RunCargoSlotTests, checks);
     failures += RunSuite("ItemShortcutPolicyTests", RunItemShortcutPolicyTests, checks);
     failures += RunSuite("GridInsertionTests", RunGridInsertionTests, checks);
+    failures += RunSuite("LegacyDWeaponVisualTests", RunLegacyDWeaponVisualTests, checks);
     failures += RunSuite("ListBoxItemsTests", RunListBoxItemsTests, checks);
     failures += RunSuite("SummonVisualScaleTests", RunSummonVisualScaleTests, checks);
     failures += RunSuite("AnkhInventoryTintTests", RunAnkhInventoryTintTests, checks);

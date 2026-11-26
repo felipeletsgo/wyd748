@@ -232,6 +232,33 @@ func TestManaControlCombatPaths(t *testing.T) {
 	}
 }
 
+func TestMonsterHitsAndRegenerationPublishCurrentManaInOrder(t *testing.T) {
+	w, observer, target, mob := manaControlCombatFixture(t, true)
+	start := w.now()
+	target.NextRegen = start.Add(playerRegenInterval)
+	initial := playerCurMP(target.Char)
+	for range 2 {
+		previous := playerCurMP(target.Char)
+		w.mobAttackPlayer(mob, target, start)
+		if got := playerCurMP(target.Char); got >= previous {
+			t.Fatalf("monster hit left MP at %d, previous %d", got, previous)
+		}
+		assertManaControlVitalsPacket(t, target, target)
+		assertManaControlVitalsPacket(t, observer, target)
+	}
+	drained := playerCurMP(target.Char)
+	w.tickPlayerRegen(target.NextRegen.Add(-time.Nanosecond))
+	if got := playerCurMP(target.Char); got != drained {
+		t.Fatalf("MP changed before the regeneration pulse: %d -> %d", drained, got)
+	}
+	w.tickPlayerRegen(target.NextRegen)
+	if got := playerCurMP(target.Char); got <= drained || got > initial {
+		t.Fatalf("regeneration MP=%d, expected >%d and <=%d", got, drained, initial)
+	}
+	assertManaControlVitalsPacket(t, target, target)
+	assertManaControlVitalsPacket(t, observer, target)
+}
+
 func TestManaControlMountAndLethalDamage(t *testing.T) {
 	for _, tc := range []struct {
 		name                    string

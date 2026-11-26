@@ -67,7 +67,7 @@ func (h *Handler) createAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !h.allowAll(
-		rateLimit{key: "registration:ip:" + h.peer(r), limit: 8},
+		rateLimit{key: "registration:ip:" + h.peerRateKey(r), limit: 8},
 		rateLimit{key: "registration:account:" + nameKey, limit: 3},
 		rateLimit{key: "registration:global", limit: 40},
 	) {

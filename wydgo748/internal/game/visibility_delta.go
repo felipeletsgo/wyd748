@@ -110,7 +110,7 @@ func (w *World) applyMobVisibilityRegions(p *Player, regions [4]visibilityBounds
 						continue
 					}
 					if entering {
-						if w.mobVisibleToPlayer(p, m) {
+						if w.mobVisibleToPlayer(p, m) && (p.hasVisible(m.ID) || w.sceneRoom(p)) {
 							w.showMob(p, m)
 						}
 						continue
@@ -134,7 +134,9 @@ func (w *World) applyGhostShopVisibilityRegions(p *Player, regions [4]visibility
 						continue
 					}
 					if entering {
-						w.showGhostShop(p, shop)
+						if w.ghostShopVisibleToPlayer(p, shop) && (p.hasVisible(shop.ID) || w.sceneRoom(p)) {
+							w.showGhostShop(p, shop)
+						}
 						continue
 					}
 					if !inView(p.X, p.Y, shop.X, shop.Y) || !w.ghostShopVisibleToPlayer(p, shop) {
@@ -157,7 +159,12 @@ func (w *World) applyPlayerVisibilityRegions(p *Player, regions [4]visibilityBou
 					}
 					if entering {
 						if w.playersVisibleTogether(p, other) {
-							w.showPlayerPair(p, other)
+							if other.Session == nil || other.hasVisible(p.ID) || w.sceneRoom(other) {
+								w.showPlayerTo(other, p)
+							}
+							if p.hasVisible(other.ID) || w.sceneRoom(p) {
+								w.showPlayerTo(p, other)
+							}
 						}
 						continue
 					}
@@ -180,7 +187,7 @@ func (w *World) applyGroundItemVisibilityRegions(p *Player, regions [4]visibilit
 						continue
 					}
 					if entering {
-						if w.groundItemVisibleToPlayer(p, g) && !p.hasVisible(g.ID) {
+						if w.groundItemVisibleToPlayer(p, g) && !p.hasVisible(g.ID) && w.sceneRoom(p) {
 							p.Session.Send(w.groundItemCreatePacketFor(p, g))
 							p.show(g.ID)
 						}

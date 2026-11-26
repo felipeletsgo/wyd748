@@ -60,10 +60,9 @@ func TestMortalWeaponShopAdditionalEffects(t *testing.T) {
 	}
 }
 
-// Every mortal D/E weapon and armor set test shop must be spawned by an enabled generator,
-// next to the other Armia test shops.
+// The opt-in test population supplies the mortal D/E equipment shops.
 func TestMortalWeaponShopsHaveGenerators(t *testing.T) {
-	geners, err := LoadChannelNPCGener(filepath.Join("..", "..", "data", "spawns", "NPCGener.txt"))
+	geners, err := LoadNPCGener(filepath.Join("..", "..", "data", "spawns", "NPCGenerTest.txt"))
 	if err != nil {
 		t.Fatal(err)
 	}

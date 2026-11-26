@@ -10,6 +10,8 @@
 #include "TMSkillFire.h"
 #include "TerrainQueryPolicy.h"
 
+#include <algorithm>
+
 int TMGround::Render()
 {
     if (g_bHideBackground)
@@ -150,63 +152,32 @@ int TMGround::Render()
         nMaxY = nLen + nYList[2];
     }
 
-    int nTickX = 1, nTickY = 1;
-    for (int nY = nMinY; nY < nMaxY; ++nY)
+    const int firstX = (std::max)(nMinX, 0);
+    const int lastX = (std::min)(nMaxX, terrain_tile_samples::kTilesPerSide);
+    const int firstY = (std::max)(nMinY, 0);
+    const int lastY = (std::min)(nMaxY, terrain_tile_samples::kTilesPerSide);
+    int xSteps[terrain_tile_samples::kTilesPerSide];
+    for (int x = firstX; x < lastX; ++x)
+        xSteps[x] = terrain_tile_samples::StepForAxis(nCamPosX, x);
+
+    float quakeHeight = 0.0f;
+    const bool quakeActive = terrain_quake::Amplitude(m_dwServertime, m_dwEffStart, m_fEffHeight, quakeHeight);
+    const bool usesBackTexture = !m_bDungeon || m_bDungeon == 3 || m_bDungeon == 4;
+    constexpr DWORD terrainFVF = D3DFVF_XYZ | D3DFVF_NORMAL | D3DFVF_DIFFUSE | D3DFVF_TEX2;
+    bool terrainLayoutSet = false;
+
+    for (int nY = firstY; nY < lastY; ++nY)
     {
-        if (nY >= 0 && nY <= 63)
+        int nTickY = terrain_tile_samples::StepForAxis(nCamPosY, nY);
+        if (nTickY != 0)
         {
-            for (int nX = nMinX; nX < nMaxX; ++nX)
+            for (int nX = firstX; nX < lastX; ++nX)
             {
-                if (nX < 0 || nX > 63)
+                int nTickX = xSteps[nX];
+                if (nTickX == 0)
                     continue;
 
-                nTickX = 1;
-                nTickY = 1;
-
-                if (nCamPosX % 2)
-                {
-                    if (std::abs(nX - nCamPosX) > 17)
-                    {
-                        if (std::abs(nX - nCamPosX) % 2)
-                            continue;
-
-                        nTickX = 2;
-                    }
-                }
-                else
-                {
-                    if (std::abs(nX - nCamPosX) > 16)
-                    {
-                        if (!(std::abs(nX - nCamPosX) % 2))
-                            continue;
-
-                        nTickX = 2;
-                    }
-                }
-
-                if (nCamPosY % 2)
-                {
-                    if (std::abs(nY - nCamPosY) > 17)
-                    {
-                        if (std::abs(nY - nCamPosY) % 2 == 1)
-                            continue;
-
-                        nTickY = 2;
-                    }
-                }
-                else
-                {
-                    if (std::abs(nY - nCamPosY) > 16)
-                    {
-                        if (!(std::abs(nY - nCamPosY) % 2))
-                            continue;
-
-                        nTickY = 2;
-                    }
-                }
-
                 char bCoordIndex = m_TileMapData[nX + (nY << 6)].byTileCoord;
-                char bCoordBackIndex = m_TileMapData[nX + (nY << 6)].byBackTileCoord;
                 int nTexIndex = m_TileMapData[nX + (nY << 6)].wTileIndex + TerrainFrontTextureBase;
 
                 if (g_pDevice->m_bVoodoo == 1)
@@ -216,19 +187,15 @@ int TMGround::Render()
                 		continue;
                 }
 
-                int nIndex = m_TileMapData[nX + (nY << 6)].wTileIndex + TerrainFrontTextureBase;
-                for (int k = 0; k < 4; k++)
+                if (!usesBackTexture)
                 {
-                	const ExtractedFlow extractedFlow = SetTileTextureCoordinates(bCoordBackIndex, bCoordIndex, fX, fY, k, nIndex, nTexIndex, nX, nY);
-                	if (extractedFlow == ExtractedFlow::Continue)
-                		continue;
+                    int nIndex = m_TileMapData[nX + (nY << 6)].wTileIndex + TerrainFrontTextureBase;
+                    for (int k = 0; k < 4; ++k)
+                        SetSpecialTileTextureCoordinates(bCoordIndex, fX, fY, k, nIndex, nTexIndex, nX, nY);
                 }
 
                 BuildTileVertices(nTickX, nTickY, nX, nY);
-                // Signed elapsed time: the unsigned form raised every vertex by
-                // about 1.7e6 world units for two seconds after a quake (A25-01).
-                float Height = 0.0f;
-                if (terrain_quake::Amplitude(m_dwServertime, m_dwEffStart, m_fEffHeight, Height))
+                if (quakeActive)
                 {
                     for (int j = 0; j < 4; j++)
                     {
@@ -236,16 +203,19 @@ int TMGround::Render()
                             * (m_vecEffset.y - m_vertex[j].position.z))
                             / 10.0f + (float)((float)m_dwServertime / 300.0f));
 
-                        m_vertex[j].position.y = (float)(fCos * Height) + m_vertex[j].position.y;
+                        m_vertex[j].position.y = (float)(fCos * quakeHeight) + m_vertex[j].position.y;
                     }
                 }
 
+                // Keep texture requests in tile order to warm the traversal cache.
                 g_pDevice->SetTexture(0, g_pTextureManager->GetEnvTexture(nTexIndex, 5000));
 
-                if (!m_bDungeon || m_bDungeon == 3 || m_bDungeon == 4)
+                if (usesBackTexture)
                     g_pDevice->SetTexture(1, g_pTextureManager->GetEnvTexture(m_TileMapData[nX + (nY << 6)].wBackTileIndex + TerrainBackTextureBase, 5000));
 
-                g_pDevice->m_pd3dDevice->SetFVF(594);
+                // Keep per-tile binding in passes with special dungeon effects.
+                if (!usesBackTexture || !terrainLayoutSet)
+                    terrainLayoutSet = SUCCEEDED(g_pDevice->m_pd3dDevice->SetFVF(terrainFVF));
 
                 int bVisible = 0;
 
@@ -277,7 +247,21 @@ int TMGround::Render()
                     }
                 }
                 if (bVisible == 1)
+                {
+                    if (usesBackTexture)
+                    {
+                        const auto& frontUV = TileCoordList[(unsigned char)bCoordIndex];
+                        const auto& backUV = BackTileCoordList[(unsigned char)m_TileMapData[nX + (nY << 6)].byBackTileCoord];
+                        for (int k = 0; k < 4; ++k)
+                        {
+                            m_vertex[k].tu1 = frontUV[k][0];
+                            m_vertex[k].tv1 = frontUV[k][1];
+                            m_vertex[k].tu2 = backUV[k][0];
+                            m_vertex[k].tv2 = backUV[k][1];
+                        }
+                    }
                     g_pDevice->m_pd3dDevice->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, m_vertex, 44u);
+                }
             }
         }
     }
@@ -394,18 +378,11 @@ ExtractedFlow TMGround::BuildVoodooTileVertices(char& bCoordIndex, unsigned int 
 	return ExtractedFlow::Next;
 }
 
-// Extracted from TMGround::Render; behavior is unchanged.
-ExtractedFlow TMGround::SetTileTextureCoordinates(char& bCoordBackIndex, char& bCoordIndex, float (&fX)[4], float (&fY)[4], int& k, int& nIndex, int& nTexIndex, int& nX, int& nY)
+// Special dungeon tiles can update effects even when the tile is offscreen.
+ExtractedFlow TMGround::SetSpecialTileTextureCoordinates(char& bCoordIndex, float (&fX)[4], float (&fY)[4], int& k, int& nIndex, int& nTexIndex, int& nX, int& nY)
 {
                     m_vertex[k].tu1 = TMGround::TileCoordList[(unsigned char)bCoordIndex][k][0];
                     m_vertex[k].tv1 = TMGround::TileCoordList[(unsigned char)bCoordIndex][k][1];
-
-                    if (!m_bDungeon || m_bDungeon == 3 || m_bDungeon == 4)
-                    {
-                        m_vertex[k].tu2 = TMGround::BackTileCoordList[(unsigned char)bCoordBackIndex][k][0];
-                        m_vertex[k].tv2 = TMGround::BackTileCoordList[(unsigned char)bCoordBackIndex][k][1];
-                       return ExtractedFlow::Continue;
-                    }
 
                     if (m_vecOffsetIndex.x < 26 || m_vecOffsetIndex.x > 30 || m_vecOffsetIndex.y < 8 || m_vecOffsetIndex.y > 12)
                     {

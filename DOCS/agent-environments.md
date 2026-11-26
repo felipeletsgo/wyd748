@@ -69,6 +69,10 @@ preferences, not repository rules. Move a durable repository rule into
   `%TEMP%\codex-wyd748-lifecycle-149205b7` in research records and handoffs are
   historical evidence locations, not a required naming scheme.
   Root `build/<task>/` holds generated staging, audit reports, logs, and temporary databases.
+  Use the same root for coverage profiles. The layout check reports profiles
+  outside the build directories and rejects generated output staged in Git.
+  Review local `tmproject/client748/config.txt` changes before staging.
+  Use `-AllowClientConfigChange` only to validate an intentional template change.
   The client may write `client-debug.log` beside its executable and crash
   dumps to `tmproject/client748/dumps/`. Older clients may leave
   `crash-monitor-*.log` files there. Retain these files until the incident

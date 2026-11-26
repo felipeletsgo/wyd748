@@ -766,7 +766,6 @@ ExtractedFlow TMScene::ShowFireworkMessage(MSG_MessagePanel*& pMsgPanel, int& ex
 	return ExtractedFlow::Next;
 }
 
-// Extracted from TMScene::OnMessagePanelPacket; behavior is unchanged.
 void TMScene::ShowSmsMessage(MSG_MessagePanel*& pMsgPanel)
 {
 	SYSTEMTIME sysTime;
@@ -796,7 +795,8 @@ void TMScene::ShowSmsMessage(MSG_MessagePanel*& pMsgPanel)
 	}
 	else
 	{
-		for (int l = 0; l < 98; ++l)//
+		const int memoCount = static_cast<int>(std::size(g_pObjectManager->m_stMemo));
+		for (int l = 0; l + 2 < memoCount; ++l)
 		{
 			if (!g_pObjectManager->m_stMemo[l].szString[0] && !g_pObjectManager->m_stMemo[l + 1].szString[0])
 			{
@@ -807,6 +807,7 @@ void TMScene::ShowSmsMessage(MSG_MessagePanel*& pMsgPanel)
 
 				g_pObjectManager->m_stMemo[l + 2].dwColor = 0xFFBBFFCC;
 				sprintf_s(g_pObjectManager->m_stMemo[l + 2].szString, "%s", &pMsgPanel->String[1]);
+				break;
 			}
 		}
 	}

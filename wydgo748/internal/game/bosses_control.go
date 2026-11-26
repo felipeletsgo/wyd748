@@ -13,6 +13,7 @@ import (
 type bossesReceipt struct {
 	command control.BossesCommand
 	result  control.BossesResult
+	at      time.Time
 }
 type bossesRequest struct {
 	ctx       context.Context
@@ -126,10 +127,17 @@ func (w *World) handleBosses(req *bossesRequest) {
 		req.reply <- result
 		return
 	}
-	// Never evict receipts during this epoch: delayed retries must not summon again.
 	if len(w.bossesReceipts) >= 1024 {
-		finish("operation_capacity")
-		return
+		now := w.now()
+		for k, entry := range w.bossesReceipts {
+			if !entry.at.IsZero() && now.Sub(entry.at) > staffReceiptTTL {
+				delete(w.bossesReceipts, k)
+			}
+		}
+		if len(w.bossesReceipts) >= 1024 {
+			finish("operation_capacity")
+			return
+		}
 	}
 	code := "unknown_boss"
 	for _, state := range w.bossSpawns {
@@ -157,7 +165,7 @@ func (w *World) handleBosses(req *bossesRequest) {
 	// Only retain the receipt, not a full catalog per operation.
 	receipt := result
 	receipt.Status = control.BossesStatus{}
-	w.bossesReceipts[key] = bossesReceipt{command: c, result: receipt}
+	w.bossesReceipts[key] = bossesReceipt{command: c, result: receipt, at: w.now()}
 	log.Printf("[web-admin] bosses actor=%q operation=%q action=%q reason=%q result=%q boss=%q revision=%d",
 		req.actor, c.OperationID, c.Action, c.Reason, code, c.BossID, c.ExpectedRevision)
 	req.reply <- result

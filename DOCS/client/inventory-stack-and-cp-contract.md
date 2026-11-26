@@ -143,7 +143,7 @@ The corrected source/tests were published in
 | C++ policies and candidate build | Initial passing checks/build above remain applicable; no later C++ change in the S2-only correction invalidated them. Not rerun as client execution |
 | Other conditional fixtures | Separate read-only web-admin PostgreSQL test and optional local JSON account schema test skipped; not passing leaf gates |
 | Real gameplay | User reported apparently correct behavior on October 7; no agent-observed rendering or exhaustive owner/observer, drag/split, palette and relogin matrix |
-| Unknown-outcome recovery | Containment is implemented; durable operation reconciliation, restart-safe fencing and verified unlock remain open in the [S2 recovery queue](../server/critical-persistence-plan.md#current-gaps-and-acceptance-criteria) |
+| Unknown-outcome recovery | At this checkpoint, containment was implemented. W4 later added exact-XID reconciliation, startup fencing, and verified account unlock. See the [current recovery queue](../server/critical-persistence-plan.md#current-gaps-and-acceptance-criteria) for acceptance evidence and shared-object recovery limits. |
 
 The general user report does not promote individual catalog entries to
 `CLIENT_TESTED`. Existing native records, policy tests, successful builds and

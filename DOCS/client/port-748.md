@@ -1726,6 +1726,31 @@ Classification: `EXTENSAO_COORDENADA`. Contracts live in
   (attack, magic %, evasion, resistance, final speed 6) plus the lifetime
   encoded in each name. Activation, expiry and score use it.
 
+#### Timed mounts and Fairy Flash upgrades (2026-11-21)
+
+- `MODERNIZACAO_COMPATIVEL`. The timed mount tooltip renders the projected
+  date only when all three fields are present. Stock displays its duration
+  from item help. The protocol carries no time of day for mounts. Mount help
+  follows computed stats and reserves the last row for the price. The
+  Thoroughbred descriptions cover the 3-, 15-, and 30-day variants in EN/PT.
+- `EXTENSAO_COORDENADA`. Use Silver Flash (3451) on an equipped, active Red
+  Fairy. Use Gold Flash (3452) on an equipped, active Silver Fairy (3914).
+  The normal right-click item packet uses an empty target. The World saves
+  the consumed Flash and upgraded fairy together. The fairy keeps its UID
+  and expiry. Publish the inventory, equipment and appearance after the
+  save acknowledgement. Reuse Silver Water Scroll automation and Gold
+  (3915) loot stacking for items that support quantities.
+- `AUTOMATED TESTED`. Go covers both upgrades, all Red variants, expiry,
+  invalid targets, repeated requests, write rejection, and owner updates.
+  The client build gates check date formatting and matching EN/PT resources.
+  In-game acceptance remains pending.
+- The D-grade weapon finding is recorded below. The earlier probe tested
+  standard variants and did not load the affected runtime item rows.
+- `NEEDS_EVIDENCE`. Casino floor meshes 1834/1835 drew in the hidden probe.
+  Terrain textures 194/195 uploaded with one and four mips.
+  `Field3131.dat` matches the native copy. The post-teleport state and
+  actual camera at the black-floor position remain unverified.
+
 Validation: Go `model`, `data` and `game` tests for remapping, migration,
 coexistence with a familiar, deadline preservation, projection, echoed and
 forged wire items, the premium table and its rejections, and horse
@@ -1734,6 +1759,33 @@ Client contracts in `UiModeContractTests.cpp`; `Build-Client.ps1 -NoDeploy`
 passed. Pending: `CLIENT-TESTED` (equip a costume in slot 12 next to an Angel,
 tooltip dates, Run Mode on a Shire Horse) and deployment of server + client
 together, since an old client cannot equip costumes in slot 12.
+
+#### Grade-D weapon rendering (2026-11-21)
+
+Classification: `MODERNIZACAO_COMPATIVEL` (client-only visual fallback).
+
+`FIXED_AND_TESTED` (BUG-035). The owner reported missing D-grade weapon icons
+in shops and inventory, and a missing equipped Mjollnir after patch 48117.
+
+- `STATICALLY VERIFIED`. The runtime `ItemList.bin` rows for IDs `2103`,
+  `2106`, `2113`, `2116`, `2123`, and `2133` have mesh index `0`. Those IDs
+  appear in `ShopWeaponsD2.json`. The same-named standard weapons have valid
+  meshes `36`, `38`, `31`, `39`, `32`, and `34`. `SetPacketEquipItem` uses the
+  runtime mesh field for both hand models; grid items use it for 3D icons.
+- `FIXED`. `LegacyDWeaponVisuals.h` supplies only the missing mesh and texture
+  from each matching standard weapon during item-list loading. It preserves
+  D-grade IDs, names, stats, effects, and any mesh already defined by a later
+  table. Mjollnir D (`2116`) keeps its own damage data and uses mesh `39`.
+  The shared item catalog remains intact so existing inventory IDs stay valid.
+- `AUTOMATED TESTED`. Tests load the actual runtime `ItemList.bin`, verify all
+  six mesh aliases, confirm a defined mesh is not overwritten, and check that
+  Mjollnir D retains its separate damage value. Release/Win32 `-NoDeploy`
+  passed: 3,203,162 architecture checks, 295 socket checks, and 148 crash
+  capture checks. The Release client candidate was built successfully.
+- The owner reported that the weapon appeared during this investigation, before
+  this corrected candidate was installed. In-game acceptance for this build
+  remains pending; verify one D weapon in the shop, inventory, and equipped
+  field view. The installed client was not replaced or launched.
 
 ### Terrain borders and map objects (2026-10-14)
 

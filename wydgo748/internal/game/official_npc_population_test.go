@@ -5,7 +5,7 @@ import (
 	"math/rand"
 	"testing"
 
-	"wydgo/internal/data"
+	"wydgo/internal/model"
 )
 
 func TestOfficialMonsterPopulationBootstraps(t *testing.T) {
@@ -153,71 +153,39 @@ func TestConfiguredOfficialServicePositionsAndLegacyAliases(t *testing.T) {
 	// the complete historical population to remain enabled.
 }
 
-func TestOfficialAddedShopsBindAndPersistPurchases(t *testing.T) {
-	npcs, geners := officialNPCDataset(t)
-	catalog, err := data.LoadCatalog("../../data/catalog/itemlist.csv", "../../data/catalog/Itemname.csv", "../../data/catalog/SkillData.csv")
-	if err != nil {
-		t.Fatal(err)
+func TestConfiguredShopBindsAndPersistsPurchase(t *testing.T) {
+	w, p, st := handlerTestWorld(t)
+	const filler, product = 410, 411
+	w.items[filler] = model.ItemDef{Index: filler, Price: 90}
+	w.items[product] = model.ItemDef{Index: product, Price: 100}
+	def := &model.NPCDef{Name: "PurchaseFixture", Tipo: model.TipoNPC,
+		Score: &model.Score{Merchant: 1}, Vende: make([]model.Item, 15)}
+	for i := range def.Vende {
+		if i != 2 && i != 7 {
+			def.Vende[i] = model.Item{Index: filler}
+		}
 	}
-	terrain, err := data.LoadTerrain("../../data/world/maps/HeightMap.dat", "../../data/world/maps/AttributeMap.dat")
-	if err != nil {
-		t.Fatal(err)
+	def.Vende[len(def.Vende)-1] = model.Item{Index: product}
+	m := &Mob{ID: 1100, X: p.X + 1, Y: p.Y, Def: def}
+	w.registerMobSpatial(m)
+	p.show(m.ID)
+	w.onUseNPC(p.Session, useNPCPacket(m.ID))
+	if p.ShopNPC != m.ID {
+		t.Fatal("shop click did not bind the purchase context")
 	}
-	for _, name := range []string{"Arkanaun", "Redmiran", "VictoryAzran", "VictoryErion", "ArchArmor", "ArchWeapons", "MountDealer", "MountFeed", "EvolveShop", "NPC_TOTO", "Rapein", "Neptus", "Theron", "Aylinde", "Martine", "Creta"} {
-		t.Run(name, func(t *testing.T) {
-			def := npcs[name]
-			if def == nil || def.IsMonster() || len(def.Carry) != 0 || def.MakeScore(1).Merchant&15 != 1 {
-				t.Fatal("shop lacks its safe NPC role or ordinary-shop client selector")
-			}
-			for _, item := range def.Vende {
-				if item.Index != 0 {
-					if _, ok := catalog.Items[item.Index]; !ok {
-						t.Fatalf("unsupported stock item %d", item.Index)
-					}
-				}
-			}
-			found := 0
-			for _, g := range geners {
-				if !g.Enabled || g.Leader != name {
-					continue
-				}
-				found++
-				origin := g.Segments[0]
-				if !terrain.Walkable(origin.X, origin.Y) {
-					t.Fatalf("reference spawn is blocked in the current terrain: %v", origin)
-				}
-				w, p, st := handlerTestWorld(t)
-				w.items = catalog.Items
-				p.X, p.Y = origin.X-1, origin.Y
-				w.updatePlayerSpatial(p)
-				m := &Mob{ID: 1100, X: origin.X, Y: origin.Y, Def: def}
-				w.registerMobSpatial(m)
-				p.show(m.ID)
-				w.onUseNPC(p.Session, useNPCPacket(m.ID))
-				if p.ShopNPC != m.ID {
-					t.Fatal("shop click did not bind the purchase context")
-				}
-				kind, _ := shopTypeForMerchant(def.Score.Merchant)
-				display := shopDisplayList(def.Vende, kind)
-				if len(display) == 0 {
-					t.Fatal("shop has no visible products")
-				}
-				// Exercise the final visible product, including sparse native stock
-				// and the client's nine-column purchase-slot remapping.
-				slot := len(display) - 1
-				p.Char.Gold = 2_000_000_000
-				packet := make([]byte, 24)
-				binary.LittleEndian.PutUint16(packet[12:14], m.ID)
-				binary.LittleEndian.PutUint16(packet[14:16], uint16(slot%9+27*(slot/9)))
-				w.onBuyItem(p.Session, packet)
-				if p.Char.Inv[0].Index != display[slot].Index || p.Char.Inv[0].UID == "" || st.saves != 1 {
-					t.Fatalf("reference shop purchase did not persist: item=%+v saves=%d", p.Char.Inv[0], st.saves)
-				}
-			}
-			if found == 0 {
-				t.Fatal("shop has no enabled reference spawn")
-			}
-		})
+	kind, _ := shopTypeForMerchant(def.Score.Merchant)
+	display := shopDisplayList(def.Vende, kind)
+	if len(display) <= 9 {
+		t.Fatal("purchase fixture must extend beyond the first client row")
+	}
+	slot := len(display) - 1
+	p.Char.Gold = 1000
+	packet := make([]byte, 24)
+	binary.LittleEndian.PutUint16(packet[12:14], m.ID)
+	binary.LittleEndian.PutUint16(packet[14:16], uint16(slot%9+27*(slot/9)))
+	w.onBuyItem(p.Session, packet)
+	if p.Char.Inv[0].Index != product || p.Char.Inv[0].UID == "" || st.saves != 1 {
+		t.Fatalf("shop purchase did not persist: item=%+v saves=%d", p.Char.Inv[0], st.saves)
 	}
 }
 

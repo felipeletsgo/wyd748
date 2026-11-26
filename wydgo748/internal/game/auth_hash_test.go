@@ -21,6 +21,10 @@ func TestAuthInFlightCapacityStaysBounded(t *testing.T) {
 // W2/D9: a waiting attempt stops when its session closes and returns the
 // slot count unchanged; a free slot is taken at once.
 func TestAuthHashGateCancelsOnSessionCloseAndReleases(t *testing.T) {
+	stages := &loginLatency
+	granted := latencyObservationCount(&stages.waitForHash)
+	cancelled := latencyObservationCount(&stages.hashCancelled)
+	work := latencyObservationCount(&stages.hashWork)
 	w := &World{hashSlots: make(chan struct{}, 1)}
 	s := newLoginTestSession(1, 8)
 	gate := w.hashGate(s)
@@ -53,6 +57,11 @@ func TestAuthHashGateCancelsOnSessionCloseAndReleases(t *testing.T) {
 	if (&World{}).hashGate(s) != nil {
 		t.Fatal("a World without hash slots must hash without a gate")
 	}
+	if latencyObservationCount(&stages.waitForHash) != granted+2 ||
+		latencyObservationCount(&stages.hashCancelled) != cancelled+1 ||
+		latencyObservationCount(&stages.hashWork) != work+2 {
+		t.Fatal("hash waits, cancellations, and execution were not counted separately")
+	}
 }
 
 func TestLoginResultReportsBusyHashCapacity(t *testing.T) {
@@ -64,5 +73,21 @@ func TestLoginResultReportsBusyHashCapacity(t *testing.T) {
 	want := w.msg("_WG_Login_Server_Busy_Try_Again")
 	if !ok || !wire.Decrypt(pkt) || !strings.Contains(string(pkt[12:]), want) {
 		t.Fatal("busy hash capacity was not reported as a busy server")
+	}
+}
+
+func TestAuthHashGateTimesOutWithoutChangingCapacity(t *testing.T) {
+	w := &World{hashSlots: make(chan struct{}, 1)}
+	s := newLoginTestSession(1, 8)
+	defer s.Close()
+	w.hashSlots <- struct{}{}
+	timedOut := latencyObservationCount(&loginLatency.hashTimedOut)
+	busy := metricAuthHashBusy.Value()
+	if w.hashGate(s).Acquire() || len(w.hashSlots) != 1 {
+		t.Fatal("the timed-out login changed the occupied hash slot")
+	}
+	if latencyObservationCount(&loginLatency.hashTimedOut) != timedOut+1 ||
+		metricAuthHashBusy.Value() != busy+1 {
+		t.Fatal("hash timeout did not increment the timeout stage and busy count")
 	}
 }

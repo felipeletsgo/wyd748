@@ -105,4 +105,16 @@ func TestCriticalAccountContainmentKeepsSharedAggregatesFenced(t *testing.T) {
 		!held.PersistencePoisoned || !held.Session.IsClosed() || bystander.Session.IsClosed() || bystander.PersistencePoisoned {
 		t.Fatal("shared instance failure lost its fences or stopped unrelated players")
 	}
+	terminal := &atomicShutdownStore{}
+	world.store = terminal
+	world.instanceStateDirty = true
+	done := make(chan error, 1)
+	world.runShutdown(done)
+	if err := <-done; !errors.Is(err, errCriticalPersistenceIndeterminate) || !errors.Is(err, errCriticalPersistenceBusy) {
+		t.Fatalf("shutdown lost the shared instance fence or unknown outcome: %v", err)
+	}
+	if terminal.instanceSaves != 0 || terminal.playerStateSaves != 1 || terminal.flushes != 1 {
+		t.Fatalf("terminal writes: instance=%d account=%d flush=%d",
+			terminal.instanceSaves, terminal.playerStateSaves, terminal.flushes)
+	}
 }

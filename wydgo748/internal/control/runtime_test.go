@@ -2,6 +2,7 @@ package control
 
 import (
 	"net/url"
+	"runtime/metrics"
 	"testing"
 )
 
@@ -38,5 +39,11 @@ func TestBucketP99UsesIntervalDeltas(t *testing.T) {
 	}
 	if got := BucketP99(after, after); got != 0 {
 		t.Fatal(got)
+	}
+}
+
+func TestRuntimeValueIgnoresUnsupportedMetricKinds(t *testing.T) {
+	if got := runtimeValue(metrics.Sample{}); got != 0 {
+		t.Fatalf("empty metric sample value=%d, want zero", got)
 	}
 }

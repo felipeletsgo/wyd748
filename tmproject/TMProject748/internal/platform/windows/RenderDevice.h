@@ -62,9 +62,15 @@ public:
 	void RenderRectNoTex(float iX, float iY, float iCX, float iCY, DWORD dwColor, int bTrans);
 	void RenderRectTex(float iStartX, float iStartY, float iCX, float iCY, float iDestX, float iDestY,
 		float DestCX, float DestCY, IDirect3DTexture9* pTexture, DWORD dwColor, int bTrans, float fAngle, float fScale);
-	void RenderRectTexDamage(float iStartX, float iStartY, float iCX, float iCY, float iDestX, float iDestY,
-		float DestCX, float DestCY, IDirect3DTexture9* pTexture,
-		DWORD dwColor, int bTrans, float fAngle, float fScale);
+	struct DamageGlyph
+	{
+		float sourceX, sourceY, width, height;
+		float centerX, centerY;
+	};
+
+	static constexpr unsigned MaxDamageGlyphs = 11;
+	void RenderDamageGlyphs(const DamageGlyph* glyphs, unsigned count,
+		IDirect3DTexture9* texture, DWORD color, float scale);
 	void RenderRectRot(float iStartX, float iStartY, float iCX, float iCY, float iDestX, float iDestY, float nCenX, float nCenY,
 		float fAngle, IDirect3DTexture9* pTexture, float fScaleX, float fScaleY);
 

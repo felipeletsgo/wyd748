@@ -60,6 +60,77 @@ func hellGateGlobalFallback() []model.Teleport {
 	return []model.Teleport{{SourceX: 1756, SourceY: 3616, DestX: 1900, DestY: 3600}}
 }
 
+func TestHellGatePortalArenaUsesFallbackAndSpawnCoordinates(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		cfg  *model.VolatileHellGate
+		x    uint16
+		y    uint16
+		want hellGatePortalArena
+	}{
+		{name: "nil config", x: 1800, y: 3600, want: hellGatePortalArena{centerX: 1800, centerY: 3600, radius: hellGatePortalFallbackRadius}},
+		{
+			name: "unmatched quadrant",
+			cfg:  &model.VolatileHellGate{Quadrants: []model.VolatileHellGateQuadrant{{X: 100, Y: 100, SpawnX: 101, SpawnY: 101, AreaRadius: 8}}},
+			x:    1800,
+			y:    3600,
+			want: hellGatePortalArena{centerX: 1800, centerY: 3600, radius: hellGatePortalFallbackRadius},
+		},
+		{
+			name: "spawn supplies zero center and invalid radius",
+			cfg:  &model.VolatileHellGate{Quadrants: []model.VolatileHellGateQuadrant{{SpawnX: 1811, SpawnY: 3606}}},
+			x:    1811,
+			y:    3606,
+			want: hellGatePortalArena{centerX: 1811, centerY: 3606, radius: hellGatePortalFallbackRadius},
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			got := hellGatePortalArenaFor(test.cfg, test.x, test.y)
+			if got != test.want {
+				t.Fatalf("hellGatePortalArenaFor() = %+v, want %+v", got, test.want)
+			}
+		})
+	}
+}
+
+func TestHellGatePortalDestinationRejectsUnsafeAnchors(t *testing.T) {
+	w, _, inst, _, _ := hellGatePortalTestWorld(t, "protection", 1759, 3619)
+	w.terrain = loadedFlatTerrain()
+	portal := model.Teleport{DestX: 1811, DestY: 3606}
+	if _, _, ok := (*World)(nil).hellGatePortalDestination(inst, portal, nil); ok {
+		t.Fatal("nil world produced a portal destination")
+	}
+	if _, _, ok := w.hellGatePortalDestination(nil, portal, nil); ok {
+		t.Fatal("nil instance produced a portal destination")
+	}
+	if _, _, ok := w.hellGatePortalDestination(inst, model.Teleport{DestY: portal.DestY}, nil); ok {
+		t.Fatal("zero X coordinate produced a portal destination")
+	}
+
+	w.terrain.Attribute[(int(portal.DestY)/4)*model.AttributeWidth+int(portal.DestX)/4] = 0x02
+	if _, _, ok := w.hellGatePortalDestination(inst, portal, nil); ok {
+		t.Fatal("unwalkable portal destination was accepted")
+	}
+
+	w.terrain.Attribute[(int(portal.DestY)/4)*model.AttributeWidth+int(portal.DestX)/4] = 0
+	inst.Config.HellGate.Quadrants = []model.VolatileHellGateQuadrant{{
+		X: portal.DestX, Y: portal.DestY, SpawnX: portal.DestX + 20, SpawnY: portal.DestY, AreaRadius: 1,
+	}}
+	portal.DestX += 20
+	if _, _, ok := w.hellGatePortalDestination(inst, portal, nil); ok {
+		t.Fatal("destination outside the configured arena was accepted")
+	}
+}
+
+func TestHandleHellGatePortalConsumesNilInputs(t *testing.T) {
+	if (*World)(nil).handleHellGatePortal(nil) {
+		t.Fatal("nil world handled a portal request")
+	}
+	if (&World{}).handleHellGatePortal(nil) {
+		t.Fatal("nil player handled a portal request")
+	}
+}
+
 func TestHellGatePortalRejectsClosedPhasesBeforeGlobalRoute(t *testing.T) {
 	for _, state := range []string{"preparing", "entry", "corridors"} {
 		t.Run(state, func(t *testing.T) {

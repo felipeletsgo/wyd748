@@ -78,7 +78,9 @@ var (
 	metricOutputPackets      = expvar.NewInt("net_output_packets_total")
 	metricOutputBytes        = expvar.NewInt("net_output_bytes_total")
 	// Writes counts coalesced socket writes; packets/writes is the batch size.
-	metricOutputWrites = expvar.NewInt("net_output_writes_total")
+	metricOutputWrites     = expvar.NewInt("net_output_writes_total")
+	metricOutputBatchHolds = expvar.NewInt("net_output_batch_holds_total")
+	outputBatchHoldMax     atomic.Int64
 	// Queue depth at enqueue and queue wait at dequeue, as fixed distributions.
 	metricOutputDepth = expvar.NewMap("net_output_queue_depth_buckets")
 	metricOutputWait  = expvar.NewMap("net_output_wait_buckets")
@@ -102,6 +104,7 @@ func init() {
 	// High-water marks since process start, in packets and microseconds.
 	expvar.Publish("net_output_queue_high_water", expvar.Func(func() any { return outputHighWater.Load() }))
 	expvar.Publish("net_output_wait_max_micros", expvar.Func(func() any { return outputWaitMax.Load() }))
+	expvar.Publish("net_output_batch_hold_max_micros", expvar.Func(func() any { return outputBatchHoldMax.Load() }))
 }
 
 func raiseMax(value *atomic.Int64, candidate int64) {

@@ -120,7 +120,7 @@
 120	Loja_Automática
 121	Ajuda(H)
 122	Sistema(ESC)
-123	Grupo(P)
+123	Grupo
 124	Normal
 125	Grupo
 126	Sussurro
@@ -278,12 +278,60 @@
 279	Sem resultados. Tente outro nome ou aba.
 280	Pesquise novamente em instantes.
 281	Servidor não respondeu. Pesquise novamente.
-282	Chance por abate elegível; combina rolagens independentes.
-283	Seu bônus altera taxas normais; recompensas fixas não mudam.
-284	* Eventos/bosses têm regras; áreas só de EXP não têm drops.
+282	Chance por abate elegível. As rolagens são independentes.
+283	O bônus afeta taxas normais. Prêmios fixos mantêm a chance.
+284	* Eventos e chefes têm regras. Áreas só de EXP não dão drops.
 285	Busque monstros pelo nome.
 286	Busque itens pelo nome ou ID.
 287	Bônus de drop:
 288	Bônus de drop: carregando
 289	Bônus de drop indisponível.
 290	Reduza a escala da interface para abrir a lista de drops.
+291	Grupo
+292	Chat WYD
+293	Lista de drops
+294	Grupos disponíveis
+295	Meu grupo
+296	Líder
+297	Aberto
+298	Com senha
+299	Oculto
+300	Atualizar
+301	Entrar
+302	Criar
+303	Abrir
+304	Definir senha
+305	Ocultar
+306	Senha
+307	Transferir liderança
+308	Expulsar
+309	Sair
+310	Use letras sem acento, números ou símbolos. Sem espaços.
+311	Sem resposta do servidor. Atualize a lista.
+312	Digite a nova senha e clique em Definir senha.
+313	Este grupo exige uma senha.
+314	Digite uma senha para criar um grupo fechado.
+315	Grupo mudou ou está indisponível. Selecione novamente.
+316	Você já faz parte de um grupo.
+317	Apenas o líder pode fazer isso.
+318	Este grupo está cheio.
+319	Senha do grupo incorreta.
+320	Aguarde um momento e tente novamente.
+321	Sem grupo
+322	Nenhum grupo listado.
+323	Vagas
+324	Acesso
+325	Selecione um membro.
+326	Defina a senha do novo grupo.
+327	Digite a nova senha do grupo.
+328	Passar a liderança para %s?
+329	Expulsar %s do grupo?
+330	Grupo oculto
+331	Grupo aberto
+332	Grupo com senha
+333	Criar com senha
+334	Voltar
+335	Busque pelo nome e selecione um monstro para ver os drops.
+336	Busque por nome ou ID e selecione um item.
+337	Sem drops para esta seleção. Volte e selecione novamente.
+338	(prêmio de área)

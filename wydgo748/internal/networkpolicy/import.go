@@ -232,6 +232,36 @@ func Merge(base model.NetworkAdmissionFile, in Import) (model.NetworkAdmissionFi
 // somente onde o sistema operacional e o filesystem garantem essa propriedade;
 // ela nao promete durabilidade contra power loss alem dessas garantias.
 func WriteAtomic(path string, policy model.NetworkAdmissionFile) error {
+	return writeAtomicPolicy(path, policy, systemAtomicPolicyFileOps{})
+}
+
+type atomicPolicyFile interface {
+	Name() string
+	Chmod(os.FileMode) error
+	Write([]byte) (int, error)
+	Sync() error
+	Close() error
+}
+
+type atomicPolicyFileOps interface {
+	CreateTemp(string, string) (atomicPolicyFile, error)
+	Remove(string) error
+	Rename(string, string) error
+}
+
+type systemAtomicPolicyFileOps struct{}
+
+func (systemAtomicPolicyFileOps) CreateTemp(dir, pattern string) (atomicPolicyFile, error) {
+	return os.CreateTemp(dir, pattern)
+}
+
+func (systemAtomicPolicyFileOps) Remove(path string) error { return os.Remove(path) }
+
+func (systemAtomicPolicyFileOps) Rename(oldPath, newPath string) error {
+	return os.Rename(oldPath, newPath)
+}
+
+func writeAtomicPolicy(path string, policy model.NetworkAdmissionFile, files atomicPolicyFileOps) error {
 	if err := policy.Validate(); err != nil {
 		return err
 	}
@@ -241,12 +271,12 @@ func WriteAtomic(path string, policy model.NetworkAdmissionFile) error {
 	}
 	encoded = append(encoded, '\n')
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".network-admission-*.tmp")
+	tmp, err := files.CreateTemp(dir, ".network-admission-*.tmp")
 	if err != nil {
 		return err
 	}
 	tmpPath := tmp.Name()
-	defer os.Remove(tmpPath)
+	defer files.Remove(tmpPath)
 	if err := tmp.Chmod(0o644); err != nil {
 		tmp.Close()
 		return err
@@ -262,5 +292,5 @@ func WriteAtomic(path string, policy model.NetworkAdmissionFile) error {
 	if err := tmp.Close(); err != nil {
 		return err
 	}
-	return os.Rename(tmpPath, path)
+	return files.Rename(tmpPath, path)
 }

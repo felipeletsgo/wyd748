@@ -2,6 +2,7 @@ package webadmin
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http/httptest"
 	"strings"
@@ -32,13 +33,23 @@ func (r *testWorldReads) Instances(context.Context) (control.InstancesView, erro
 	return control.InstancesView{Version: 1, Instances: []control.InstanceStatus{}}, r.instanceErr
 }
 
-type testNotes struct{ added []control.AccountNoteCommand }
+type testNotes struct {
+	added   []control.AccountNoteCommand
+	listErr error
+	addErr  error
+}
 
 func (n *testNotes) ListAccountNotes(context.Context, string, int) ([]control.AccountNote, time.Time, error) {
+	if n.listErr != nil {
+		return nil, time.Time{}, n.listErr
+	}
 	return []control.AccountNote{}, time.Now(), nil
 }
 
 func (n *testNotes) AddAccountNote(_ context.Context, _ string, actor string, cmd control.AccountNoteCommand) (control.AccountNote, error) {
+	if n.addErr != nil {
+		return control.AccountNote{}, n.addErr
+	}
 	n.added = append(n.added, cmd)
 	return control.AccountNote{ID: 5, Actor: actor, Body: cmd.Body, BugRefs: cmd.BugRefs}, nil
 }
@@ -71,7 +82,11 @@ func TestContentAndZoneEndpoints(t *testing.T) {
 	if r := request(h, "GET", "/api/v1/staff/content/items/400", "", cookie, ""); r.Code != 200 || !strings.Contains(r.Body.String(), `"mob":"Wolf"`) {
 		t.Fatal(r.Code, r.Body.String())
 	}
-	for _, path := range []string{"/api/v1/staff/content/items/9999", "/api/v1/staff/content/items/x", "/api/v1/staff/content/mobs/Nobody"} {
+	if r := request(h, "GET", "/api/v1/staff/content/mobs/Wolf", "", cookie, ""); r.Code != 200 || !strings.Contains(r.Body.String(), `"name":"Wolf"`) {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	for _, path := range []string{"/api/v1/staff/content/items/9999", "/api/v1/staff/content/items/x", "/api/v1/staff/content/mobs/Nobody",
+		"/api/v1/staff/content/mobs/" + strings.Repeat("x", 65)} {
 		if r := request(h, "GET", path, "", cookie, ""); r.Code != 404 {
 			t.Fatal(path, r.Code)
 		}
@@ -89,8 +104,27 @@ func TestContentAndZoneEndpoints(t *testing.T) {
 		t.Fatal(r.Code)
 	}
 	h.cfg.Content = nil
+	if r := request(h, "GET", "/api/v1/staff/content/items/400", "", cookie, ""); r.Code != 503 || !strings.Contains(r.Body.String(), "content_unavailable") {
+		t.Fatalf("unavailable content item status=%d body=%s", r.Code, r.Body.String())
+	}
+	if r := request(h, "GET", "/api/v1/staff/content/mobs/Wolf", "", cookie, ""); r.Code != 503 || !strings.Contains(r.Body.String(), "content_unavailable") {
+		t.Fatalf("unavailable mob index status=%d body=%s", r.Code, r.Body.String())
+	}
 	if r := request(h, "GET", "/api/v1/staff/content/search?q=potion", "", cookie, ""); r.Code != 503 || !strings.Contains(r.Body.String(), "content_unavailable") {
 		t.Fatalf("unavailable content index status=%d body=%s", r.Code, r.Body.String())
+	}
+	if r := request(h, "GET", "/api/v1/staff/content/issues", "", cookie, ""); r.Code != 503 || !strings.Contains(r.Body.String(), "content_unavailable") {
+		t.Fatalf("unavailable content issues status=%d body=%s", r.Code, r.Body.String())
+	}
+}
+
+func TestTerrainRequiresStatusCapability(t *testing.T) {
+	h, entries := stage3Handler(t)
+	entries["operator"] = Staff{Capabilities: []string{PlayersCapability}}
+	cookie, _, _ := loginTest(t, h)
+	response := request(h, "GET", "/api/v1/staff/world/terrain", "", cookie, "")
+	if response.Code != 403 || response.Header().Get("Content-Type") == "image/png" {
+		t.Fatalf("terrain was served without status capability: status=%d content-type=%q", response.Code, response.Header().Get("Content-Type"))
 	}
 }
 
@@ -138,6 +172,35 @@ func TestMapAndInstancesAreOptionalBoundedReads(t *testing.T) {
 	if r := request(h, "GET", "/api/v1/staff/world/instances", "", cookie, ""); r.Code != 503 || reads.calls != before {
 		t.Fatal("instances read under load", r.Code)
 	}
+	if r := request(h, "GET", "/api/v1/staff/world/map?x=1&y=1&radius=32", "", cookie, ""); r.Code != 503 || reads.calls != before {
+		t.Fatal("map read under load", r.Code)
+	}
+}
+
+func TestWorldReadRoutesRejectMissingSourcesAndBadCoordinates(t *testing.T) {
+	h, entries := stage3Handler(t)
+	entries["operator"] = Staff{Capabilities: []string{StatusCapability, PlayersCapability}}
+	cookie, _, _ := loginTest(t, h)
+
+	h.cfg.Zones = nil
+	if response := request(h, "GET", "/api/v1/staff/world/zone?x=1&y=1", "", cookie, ""); response.Code != 503 || !strings.Contains(response.Body.String(), "content_unavailable") {
+		t.Fatalf("zone source missing: %d %s", response.Code, response.Body.String())
+	}
+	if response := request(h, "GET", "/api/v1/staff/world/terrain", "", cookie, ""); response.Code != 503 || !strings.Contains(response.Body.String(), "content_unavailable") {
+		t.Fatalf("terrain source missing: %d %s", response.Code, response.Body.String())
+	}
+
+	h.cfg.WorldReads = &testWorldReads{}
+	if response := request(h, "GET", "/api/v1/staff/world/map?x=invalid&y=1&radius=2", "", cookie, ""); response.Code != 400 || !strings.Contains(response.Body.String(), "invalid_query") {
+		t.Fatalf("invalid map coordinate: %d %s", response.Code, response.Body.String())
+	}
+	h.cfg.WorldReads = nil
+	if response := request(h, "GET", "/api/v1/staff/world/map?x=1&y=1&radius=2", "", cookie, ""); response.Code != 503 || !strings.Contains(response.Body.String(), "world_unavailable") {
+		t.Fatalf("map source missing: %d %s", response.Code, response.Body.String())
+	}
+	if response := request(h, "GET", "/api/v1/staff/world/instances", "", cookie, ""); response.Code != 503 || !strings.Contains(response.Body.String(), "world_unavailable") {
+		t.Fatalf("instance source missing: %d %s", response.Code, response.Body.String())
+	}
 }
 
 func TestCaseNotesNeedModerationToWrite(t *testing.T) {
@@ -178,6 +241,60 @@ func TestCaseNotesNeedModerationToWrite(t *testing.T) {
 	h.ServeHTTP(recorder, r)
 	if recorder.Code != 403 || len(notes.added) != 1 {
 		t.Fatal("note written after revocation", recorder.Code, recorder.Body.String())
+	}
+}
+
+func TestAccountNotesHideBackendFailures(t *testing.T) {
+	h, entries := stage3Handler(t)
+	h.cfg.Notes = &testNotes{
+		listErr: errors.New("private notes read detail"),
+		addErr:  errors.New("private notes write detail"),
+	}
+	entries["operator"] = Staff{Capabilities: []string{
+		StatusCapability, PlayersCapability, control.MuteCapability,
+	}}
+	cookie, session, _ := loginTest(t, h)
+	if response := request(h, "GET", "/api/v1/staff/accounts/fixture/notes", "", cookie, ""); response.Code != 503 || !strings.Contains(response.Body.String(), "history_unavailable") ||
+		strings.Contains(response.Body.String(), "private ") {
+		t.Fatalf("notes read leaked its backend failure: status=%d body=%s", response.Code, response.Body.String())
+	}
+	body := `{"version":1,"body":"Checked report and preserved evidence","bugRefs":["BUG-004"]}`
+	response := request(h, "POST", "/api/v1/staff/accounts/fixture/notes", body, cookie, session.CSRF)
+	if response.Code != 503 || !strings.Contains(response.Body.String(), "history_unavailable") ||
+		strings.Contains(response.Body.String(), "private ") {
+		t.Fatalf("notes write leaked its backend failure: status=%d body=%s", response.Code, response.Body.String())
+	}
+}
+
+type missingAccountNoteError struct{}
+
+func (missingAccountNoteError) Error() string { return "account missing" }
+func (missingAccountNoteError) Is(target error) bool {
+	return target.Error() == "store: account does not exist"
+}
+
+func TestAccountNotesRejectUnavailableInvalidAndUnknownTargets(t *testing.T) {
+	h, entries := stage3Handler(t)
+	entries["operator"] = Staff{Capabilities: []string{StatusCapability, PlayersCapability, control.MuteCapability}}
+	cookie, session, _ := loginTest(t, h)
+
+	if response := request(h, "GET", "/api/v1/staff/accounts/fixture/notes", "", cookie, ""); response.Code != 503 || !strings.Contains(response.Body.String(), "history_unavailable") {
+		t.Fatalf("missing notes store: %d %s", response.Code, response.Body.String())
+	}
+	h.cfg.Notes = &testNotes{}
+	if response := request(h, "GET", "/api/v1/staff/accounts/bad_name/notes", "", cookie, ""); response.Code != 400 || !strings.Contains(response.Body.String(), "invalid_account") {
+		t.Fatalf("invalid account path: %d %s", response.Code, response.Body.String())
+	}
+
+	notes := &testNotes{addErr: missingAccountNoteError{}}
+	h.cfg.Notes = notes
+	path := "/api/v1/staff/accounts/fixture/notes"
+	if response := request(h, "POST", path, `{"version":`, cookie, session.CSRF); response.Code != 400 || !strings.Contains(response.Body.String(), "invalid_command") {
+		t.Fatalf("malformed note command: %d %s", response.Code, response.Body.String())
+	}
+	body := `{"version":1,"body":"Account was not found","bugRefs":["BUG-004"]}`
+	if response := request(h, "POST", path, body, cookie, session.CSRF); response.Code != 404 || !strings.Contains(response.Body.String(), "unknown_account") {
+		t.Fatalf("unknown note account: %d %s", response.Code, response.Body.String())
 	}
 }
 

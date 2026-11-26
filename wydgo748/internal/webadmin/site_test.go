@@ -26,6 +26,9 @@ func newTestSite(t *testing.T) http.Handler {
 			t.Fatal(err)
 		}
 	}
+	if err := os.Mkdir(filepath.Join(dir, "empty"), 0755); err != nil {
+		t.Fatal(err)
+	}
 	site, err := h.Site(dir)
 	if err != nil {
 		t.Fatal(err)
@@ -93,5 +96,19 @@ func TestSiteRequiresCompiledAdminEntry(t *testing.T) {
 	h, _, _, _ := newTestHandler(t)
 	if _, err := h.Site(t.TempDir()); err == nil {
 		t.Fatal("missing compiled admin entry accepted")
+	}
+}
+
+func TestSiteRedirectsDirectoriesAndHidesMissingFiles(t *testing.T) {
+	site := newTestSite(t)
+	w := siteRequest(site, http.MethodGet, "/admin", "admin.test")
+	if w.Code != http.StatusTemporaryRedirect || w.Header().Get("Location") != "/admin/" {
+		t.Fatalf("admin directory redirect: %d location=%q", w.Code, w.Header().Get("Location"))
+	}
+	for _, target := range []string{"/empty", "/missing.js"} {
+		w = siteRequest(site, http.MethodGet, target, "admin.test")
+		if w.Code != http.StatusNotFound {
+			t.Fatalf("missing static entry %q returned %d", target, w.Code)
+		}
 	}
 }

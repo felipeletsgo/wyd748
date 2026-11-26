@@ -1,8 +1,19 @@
 package game
 
-import "wydgo/internal/model"
+import (
+	"log"
+
+	"wydgo/internal/model"
+	"wydgo/internal/wire"
+)
 
 const fairySlot = 13
+const (
+	silverFlashIndex = 3451
+	goldFlashIndex   = 3452
+	silverFairyIndex = 3914
+	goldFairyIndex   = 3915
+)
 
 type fairyBonus struct {
 	expPercent  int
@@ -21,9 +32,9 @@ func fairyBonusByIndex(index uint16) fairyBonus {
 		return fairyBonus{dropPercent: 32}
 	case 3902, 3905, 3908: // Red Angel
 		return fairyBonus{expPercent: 16, dropPercent: 32}
-	case 3914: // Silver Angel
+	case silverFairyIndex: // Silver Angel
 		return fairyBonus{expPercent: 16, dropPercent: 32}
-	case 3915: // Gold Angel
+	case goldFairyIndex: // Gold Angel
 		return fairyBonus{expPercent: 18, dropPercent: 50}
 	default:
 		return fairyBonus{}
@@ -56,9 +67,64 @@ func (w *World) activeFairyBonus(ch *model.Char) fairyBonus {
 }
 
 func (w *World) hasActiveSilverFairy(ch *model.Char) bool {
-	if ch == nil || ch.Equip[fairySlot].Index != 3914 {
+	if ch == nil || ch.Equip[fairySlot].Index != silverFairyIndex {
 		return false
 	}
 	bonus := w.activeFairyBonus(ch)
 	return bonus.expPercent == 16 && bonus.dropPercent == 32
+}
+
+// Right-click use sends an empty target. Upgrade only the active fairy in Equip.
+// Keep its UID and deadline, and consume the Flash in the same durable write.
+func (w *World) useFairyFlash(p *Player, slot byte, req useItemRequest) {
+	flash := p.Char.Inv[slot].Index
+	current := p.Char.Equip[fairySlot]
+	now := w.now().Unix()
+	reject := func() {
+		resyncUsedItem(p.Session, p, slot)
+		p.Session.Send(wire.MessagePanel(w.msgFor(p, "_WG_Fairy_Flash_Requires_Color")))
+	}
+	if req.dstType != 0 || req.dstPos != 0 || p.Account == nil ||
+		!bindCriticalPlayer(p).current(w) || current.UID == "" ||
+		current.ActivatedUnix <= 0 || current.ActivatedUnix > now ||
+		current.ExpiresUnix <= now || current.PausedUnix != 0 || w.timedItemDuration(current, fairySlot) <= 0 {
+		reject()
+		return
+	}
+	var replacement uint16
+	switch {
+	case flash == silverFlashIndex && (current.Index == 3902 || current.Index == 3905 || current.Index == 3908):
+		replacement = silverFairyIndex
+	case flash == goldFlashIndex && current.Index == silverFairyIndex:
+		replacement = goldFairyIndex
+	default:
+		reject()
+		return
+	}
+	current.Index = replacement
+	if _, ok := w.items[flash]; !ok || w.timedItemDuration(current, fairySlot) <= 0 {
+		reject()
+		return
+	}
+
+	proposed := accountStateSnapshot(p.Account)
+	ch := &proposed.Chars[p.CharSlot]
+	consumeOne(&ch.Inv[slot])
+	ch.Equip[fairySlot] = current
+	err := w.queueCriticalAccountMutation(p, proposed, "fairy upgrade",
+		"Item use could not be saved. Please try again later.", func() {
+			p.Char.Inv[slot] = ch.Inv[slot]
+			p.Char.Equip[fairySlot] = current
+			w.recalcPlayer(p.Char)
+		}, func() {
+			resyncUsedItem(p.Session, p, slot)
+			p.Session.Send(wire.SendItem(p.ID, placeEquip, fairySlot, current))
+			p.Session.Send(playerScorePacket(p))
+			w.refreshAppearance(p)
+		}, true)
+	if err != nil {
+		resyncUsedItem(p.Session, p, slot)
+		p.Session.Send(wire.MessagePanel(w.trFor(p, "Item use could not be saved. Please try again later.")))
+		log.Printf("[#%d] fairy upgrade admission rejected: %v", p.Session.ID, err)
+	}
 }

@@ -37,6 +37,8 @@ func TestOnUseItemRoutesCriticalBasicActionThroughPersistence(t *testing.T) {
 		ItemCodes: map[uint16]int{itemID: 187},
 	}
 	p.Char.Inv[0] = model.Item{Index: itemID, UID: "position-scroll"}
+	p.X, p.Y, p.Char.X, p.Char.Y = 2300, 2300, 2300, 2300
+	w.updatePlayerSpatial(p)
 	oldX, oldY := p.Char.SavedX, p.Char.SavedY
 
 	w.onUseItem(p.Session, useItemPacket(0, 0))

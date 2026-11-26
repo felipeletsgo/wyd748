@@ -103,7 +103,7 @@ func (s *PostgresStore) SavePlayerStateBatch(guilds *model.GuildRegistry,
 		return err
 	}
 	s.rememberUnchanged(snapshots, stateKey, statePayload)
-	if guilds != nil && s.guildsTxtPath != "" {
+	if guilds != nil && (s.guildsTxtPath != "" || s.sharedGuildExportWake != nil) {
 		s.scheduleGuildExport(guilds)
 		s.scheduleGuildStateExport()
 	}

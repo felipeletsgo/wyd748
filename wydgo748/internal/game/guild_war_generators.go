@@ -6,16 +6,28 @@ import (
 	"wydgo/internal/model"
 )
 
-// W2PP GuildProcess creates the three Noatum towers explicitly during the
-// Sunday castle battle. MinuteGenerate=-1 means event-owned, not permanent.
-// Generator indices differ between installed files, so identify the Noatum
-// tower by its template and region, never by W2PP's indices 23..25.
-// The full castle battle is not implemented here; ordinary NPC generation
-// must not impersonate that event, even on Sunday.
+var noatumArena = warRect{1036, 1672, 1144, 1764}
+
+// Match imported event markers independently of generator indices and spacing.
 func generatorReservedForGuildWar(g model.NPCGener) bool {
-	if !strings.EqualFold(generName(g.Leader), "Tower of Thor") {
-		return false
-	}
+	key := strings.ReplaceAll(strings.ToLower(generName(g.Leader)), " ", "")
 	start := g.Segments[0]
-	return (warRect{1036, 1672, 1144, 1764}).contains(start.X, start.Y)
+	return (key == "towerofthor" || key == "torredethor") && noatumArena.contains(start.X, start.Y) ||
+		key == "torredethor" && towerWarArena.contains(start.X, start.Y)
+}
+
+func (w *World) generatorReservedForGuildWar(g model.NPCGener) bool {
+	if generatorReservedForGuildWar(g) {
+		return true
+	}
+	start, tower := g.Segments[0], w.npcRoles.TowerWar
+	if strings.EqualFold(generName(g.Leader), generName(tower.Template)) && start.X == tower.X && start.Y == tower.Y {
+		return true
+	}
+	for _, spawn := range w.npcRoles.NoatumTowers {
+		if strings.EqualFold(generName(g.Leader), generName(spawn.Template)) && start.X == spawn.X && start.Y == spawn.Y {
+			return true
+		}
+	}
+	return false
 }

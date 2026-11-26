@@ -17,10 +17,55 @@ import (
 
 type dropListRelation struct {
 	monster, nameKey, itemKey string
+	source                    uint32
 	item                      uint16
 	rates                     []int
 	fixed                     []float64
 	flags                     uint16
+}
+
+type dropListData struct {
+	relations []dropListRelation
+	catalog   [2][]dropListRelation
+}
+
+func newDropListData(relations []dropListRelation) *dropListData {
+	data := &dropListData{relations: relations}
+	sources := make(map[uint32]bool)
+	items := make(map[uint16]bool)
+	for _, r := range relations {
+		if !items[r.item] {
+			items[r.item] = true
+			data.catalog[wire.DropListItems] = append(data.catalog[wire.DropListItems], r)
+		}
+		if !sources[r.source] {
+			sources[r.source] = true
+			if r.flags&8 != 0 {
+				r.monster = strings.TrimSuffix(r.monster, " [area]") + " [boss]"
+				r.nameKey = strings.Replace(r.nameKey, " [area] ", " [boss] ", 1)
+			}
+			data.catalog[wire.DropListMonsters] = append(data.catalog[wire.DropListMonsters], r)
+		}
+	}
+	itemCatalog := data.catalog[wire.DropListItems]
+	sort.Slice(itemCatalog, func(i, j int) bool {
+		a, b := itemCatalog[i], itemCatalog[j]
+		if a.itemKey != b.itemKey {
+			return a.itemKey < b.itemKey
+		}
+		return a.item < b.item
+	})
+	return data
+}
+
+func (w *World) rebuildDropListData() {
+	w.dropListGeneration++
+	if w.dropListGeneration == 0 {
+		w.dropListGeneration++
+	}
+	w.dropListIndex = newDropListData(w.buildDropListIndex())
+	w.dropListEvent = nil
+	w.dropListEventIndex = nil
 }
 
 func dropSearchKey(s string) string {
@@ -36,7 +81,7 @@ func dropSearchKey(s string) string {
 
 func (w *World) buildDropListIndex() []dropListRelation {
 	result := make([]dropListRelation, 0)
-	appendMob := func(def *model.NPCDef, label string, extras []model.BossDrop) {
+	appendMob := func(source uint32, def *model.NPCDef, label string, extras []model.BossDrop) {
 		if def == nil || def.Score == nil || def.Tipo != model.TipoMonstro {
 			return
 		}
@@ -50,7 +95,7 @@ func (w *World) buildDropListIndex() []dropListRelation {
 				return nil
 			}
 			if byItem[id] == nil {
-				byItem[id] = &dropListRelation{monster: strings.ReplaceAll(label, "_", " "), nameKey: dropSearchKey(label + " " + def.Name), itemKey: dropSearchKey(item.Name), item: id}
+				byItem[id] = &dropListRelation{source: source, monster: strings.ReplaceAll(label, "_", " "), nameKey: dropSearchKey(label + " " + def.Name), itemKey: dropSearchKey(item.Name), item: id}
 			}
 			return byItem[id]
 		}
@@ -80,19 +125,20 @@ func (w *World) buildDropListIndex() []dropListRelation {
 		if w.npcDefinitionState == nil || !w.npcDefinitionState.spawned[w.npcs[i].Name] {
 			continue
 		}
-		appendMob(&w.npcs[i], w.npcs[i].VisibleName(), nil)
+		appendMob(uint32(i+1), &w.npcs[i], w.npcs[i].VisibleName(), nil)
 	}
-	for _, boss := range w.bossCatalog.Bosses {
+	for i, boss := range w.bossCatalog.Bosses {
 		base := w.npcDefByName(boss.NPC)
 		if base == nil {
 			continue
 		}
 		def := bossDefFrom(base, boss)
 		name := def.VisibleName()
-		appendMob(def, name+" [boss]", boss.Drops)
-		if boss.AreaReward.Item != 0 && boss.AreaReward.Amount > 0 {
+		source := uint32(len(w.npcs) + i + 1)
+		appendMob(source, def, name+" [boss]", boss.Drops)
+		if boss.AreaReward.Item != 0 && boss.AreaReward.Item < 6500 && boss.AreaReward.Amount > 0 {
 			if item, ok := w.items[boss.AreaReward.Item]; ok {
-				result = append(result, dropListRelation{monster: strings.ReplaceAll(name, "_", " ") + " [area]", nameKey: dropSearchKey(name + " [area] " + def.Name), itemKey: dropSearchKey(item.Name), item: boss.AreaReward.Item, fixed: []float64{1}, flags: 8})
+				result = append(result, dropListRelation{source: source, monster: strings.ReplaceAll(name, "_", " ") + " [area]", nameKey: dropSearchKey(name + " [area] " + def.Name), itemKey: dropSearchKey(item.Name), item: boss.AreaReward.Item, fixed: []float64{1}, flags: 8})
 			}
 		}
 	}
@@ -121,10 +167,9 @@ func dropListName(name string) string {
 	return string(encoded)
 }
 
-func (w *World) dropListRelations(now time.Time) []dropListRelation {
+func (w *World) dropListData(now time.Time) *dropListData {
 	if w.dropListIndex == nil {
-		w.dropListIndex = w.buildDropListIndex()
-		w.dropListEvent = nil
+		w.rebuildDropListData()
 	}
 	e := w.globalDrop
 	if e == nil || !e.status.Active || (e.status.EndsAt != nil && !now.Before(*e.status.EndsAt)) ||
@@ -138,8 +183,8 @@ func (w *World) dropListRelations(now time.Time) []dropListRelation {
 	if w.dropListEvent == e {
 		return w.dropListEventIndex
 	}
-	rows := append([]dropListRelation(nil), w.dropListIndex...)
-	names := map[string]bool{}
+	rows := append([]dropListRelation(nil), w.dropListIndex.relations...)
+	sources := map[uint32]bool{}
 	chance := float64(e.status.RatePercent) / 100
 	for i := range rows {
 		r := &rows[i]
@@ -149,26 +194,26 @@ func (w *World) dropListRelations(now time.Time) []dropListRelation {
 		if r.item == e.status.ItemID {
 			r.fixed = append(append([]float64(nil), r.fixed...), chance)
 			r.flags |= 4
-			names[r.monster] = true
+			sources[r.source] = true
 		}
 	}
-	add := func(name, alias string) {
+	add := func(source uint32, name, alias string) {
 		name = strings.ReplaceAll(name, "_", " ")
-		if names[name] {
+		if sources[source] {
 			return
 		}
-		names[name] = true
-		rows = append(rows, dropListRelation{monster: name, nameKey: dropSearchKey(name + " " + alias), itemKey: dropSearchKey(item.Name), item: e.status.ItemID, fixed: []float64{chance}, flags: 4})
+		sources[source] = true
+		rows = append(rows, dropListRelation{source: source, monster: name, nameKey: dropSearchKey(name + " " + alias), itemKey: dropSearchKey(item.Name), item: e.status.ItemID, fixed: []float64{chance}, flags: 4})
 	}
-	for _, npc := range w.npcs {
+	for i, npc := range w.npcs {
 		if w.npcDefinitionState != nil && w.npcDefinitionState.spawned[npc.Name] && npc.Tipo == model.TipoMonstro {
-			add(npc.VisibleName(), npc.Name)
+			add(uint32(i+1), npc.VisibleName(), npc.Name)
 		}
 	}
-	for _, boss := range w.bossCatalog.Bosses {
+	for i, boss := range w.bossCatalog.Bosses {
 		if base := w.npcDefByName(boss.NPC); base != nil {
 			def := bossDefFrom(base, boss)
-			add(def.VisibleName()+" [boss]", def.Name)
+			add(uint32(len(w.npcs)+i+1), def.VisibleName()+" [boss]", def.Name)
 		}
 	}
 	sort.Slice(rows, func(i, j int) bool {
@@ -177,8 +222,8 @@ func (w *World) dropListRelations(now time.Time) []dropListRelation {
 		}
 		return rows[i].item < rows[j].item
 	})
-	w.dropListEvent, w.dropListEventIndex = e, rows
-	return rows
+	w.dropListEvent, w.dropListEventIndex = e, newDropListData(rows)
+	return w.dropListEventIndex
 }
 
 func dropListChance(r dropListRelation, bonus int) uint32 {
@@ -215,41 +260,66 @@ func (w *World) onDropListQuery(s *gameNet.Session, pkt []byte) {
 	decoded, _ := charmap.Windows1252.NewDecoder().String(q.Query)
 	key := dropSearchKey(strings.TrimSpace(decoded))
 	bonus := w.dropBonusFor(p)
-	relations := w.dropListRelations(now)
+	data := w.dropListData(now)
+	list := data.relations
+	catalog := q.Version == wire.DropListCatalog && q.Mode <= wire.DropListItems
+	if catalog {
+		list = data.catalog[q.Mode]
+	}
 	numeric, numericErr := strconv.ParseUint(key, 10, 16)
 	match := func(r dropListRelation) bool {
-		match := key == "" || strings.Contains(r.nameKey, key)
-		if q.Mode == 1 {
-			match = key == "" || strings.Contains(r.itemKey, key) || (numericErr == nil && uint64(r.item) == numeric) || q.Items[r.item/8]&(1<<uint(r.item%8)) != 0
+		switch q.Mode {
+		case wire.DropListMonster:
+			return q.Selection == w.dropListMonsterSelection(r.source)
+		case wire.DropListItem:
+			return uint64(r.item) == q.Selection
+		case wire.DropListItems:
+			if catalog && numericErr == nil {
+				return uint64(r.item) == numeric
+			}
+			return key == "" || strings.Contains(r.itemKey, key) || (numericErr == nil && uint64(r.item) == numeric) || q.Items[r.item/8]&(1<<uint(r.item%8)) != 0
+		default:
+			return key == "" || strings.Contains(r.nameKey, key)
 		}
-		return match
 	}
 	var total uint32
-	page := make([]dropListRelation, 0, wire.DropListPageSize)
-	for _, r := range relations {
+	var first, page [wire.DropListPageSize]dropListRelation
+	var count int
+	for _, r := range list {
 		if match(r) {
-			if total >= q.Offset && len(page) < wire.DropListPageSize {
-				page = append(page, r)
+			if total < wire.DropListPageSize {
+				first[total] = r
+			}
+			if total >= q.Offset && count < len(page) {
+				page[count] = r
+				count++
 			}
 			total++
 		}
 	}
 	if q.Offset >= total {
 		q.Offset = 0
-		page = page[:0]
-		for _, r := range relations {
-			if match(r) {
-				page = append(page, r)
-				if len(page) == wire.DropListPageSize {
-					break
-				}
-			}
-		}
+		page, count = first, int(min(total, wire.DropListPageSize))
 	}
 	rows := make([]wire.DropListRow, 0, wire.DropListPageSize)
-	for _, r := range page {
-		name := dropListName(r.monster)
-		rows = append(rows, wire.DropListRow{Item: r.item, Flags: r.flags, Base: dropListChance(r, 0), Current: dropListChance(r, bonus), Monster: name})
+	for _, r := range page[:count] {
+		if catalog {
+			if q.Mode == wire.DropListMonsters {
+				rows = append(rows, wire.DropListRow{Selection: w.dropListMonsterSelection(r.source), Monster: dropListName(r.monster)})
+			} else {
+				rows = append(rows, wire.DropListRow{Item: r.item})
+			}
+		} else {
+			name := r.monster
+			if q.Mode == wire.DropListItem && r.flags&8 != 0 {
+				name = strings.TrimSuffix(name, " [area]")
+			}
+			rows = append(rows, wire.DropListRow{Item: r.item, Flags: r.flags, Base: dropListChance(r, 0), Current: dropListChance(r, bonus), Monster: dropListName(name)})
+		}
 	}
 	s.Send(wire.DropListResult(q, total, int32(bonus), 0, rows))
+}
+
+func (w *World) dropListMonsterSelection(source uint32) uint64 {
+	return uint64(w.dropListGeneration)<<32 | uint64(source)
 }

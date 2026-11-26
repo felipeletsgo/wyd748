@@ -33,4 +33,9 @@ func TestNPCDefinitionTargetsRequireBothExplicitVersions(t *testing.T) {
 			}
 		})
 	}
+	base.Channel = 3
+	base.Targets = []NPCDefinitionTarget{{1, 7}, {2, 3}}
+	if base.Validate() == nil {
+		t.Fatal("target list without the primary channel was accepted")
+	}
 }

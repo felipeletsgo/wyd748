@@ -100,6 +100,7 @@ func TestMountEssenceLevelsAndEvolves(t *testing.T) {
 	// adulta (2360), level zera, longevidade sobe. Cria nao possui gate percentual.
 	w := &World{rng: fixedRNG{value: 0}}
 	mount := model.Item{Index: 2330}
+	mount.SetMountHP(5000)
 	mount.SetMountLevel(24)
 	outcome := w.mountEssence(&mount, 2390)
 	if !outcome.OK {

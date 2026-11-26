@@ -108,6 +108,7 @@ func init() {
 		metricCriticalAdmission.Add(label, 0)
 	}
 	expvar.Publish(control.ChannelMetricsName, expvar.Func(func() any { return readChannelMetrics(time.Now()) }))
+	expvar.Publish(control.WorldCommandLatencyName, expvar.Func(readCommandLatency))
 }
 
 // observeCriticalOutcome classifies one worker result before actor delivery.
@@ -174,8 +175,9 @@ type channelMetrics struct {
 	// heartbeat is the UnixNano end of the last tick or command batch.
 	heartbeat atomic.Int64
 	// maintenance mirrors World.shuttingDown for readiness (W5/D5).
-	maintenance                      atomic.Bool
-	loopLag, tick, command, queueAge durationBuckets
+	maintenance       atomic.Bool
+	loopLag, tick     durationBuckets
+	command, queueAge commandLatency
 }
 
 type durationBuckets [len(control.DurationBucketLabels)]atomic.Int64
@@ -221,7 +223,7 @@ func readChannelMetrics(now time.Time) map[string]control.ChannelReading {
 		reading := control.ChannelReading{
 			Players: m.players.Load(), Mobs: m.mobs.Load(), QueueDepth: m.queueDepth.Load(),
 			DeferredCommands: m.deferred.Load(), LoopLag: m.loopLag.read(), Tick: m.tick.read(),
-			Command: m.command.read(), QueueAge: m.queueAge.read(),
+			Command: m.command.readLegacy(), QueueAge: m.queueAge.readLegacy(),
 		}
 		if beat := m.heartbeat.Load(); beat != 0 {
 			reading.HeartbeatAgeMicros = max(now.Sub(time.Unix(0, beat)), 0).Microseconds()
@@ -327,6 +329,7 @@ var inboundCommandMetricLabels = map[uint16]string{
 	wire.OpSellItem:                "0x37A",
 	wire.OpQuotedSellItem:          "0x7F40",
 	wire.OpDropListQuery:           "0x7F41",
+	wire.OpPartyManagerRequest:     "0x7F43",
 	wire.OpApplyBonus:              "0x277",
 	wire.OpPartyRequest:            "0x37F",
 	wire.OpPartyAccept:             "0x3AB",
@@ -460,8 +463,9 @@ func (w *World) observeCommand(label string, duration time.Duration) {
 	metricCommandsTotal.Add(1)
 	metricCommandsByType.Add(label, 1)
 	metricCommandDurationMicros.Add(label, duration.Microseconds())
-	observeBucket(metricCommandDurationBuckets, duration)
-	w.channelMetrics().command.observe(duration)
+	bucket := durationBucketIndex(duration)
+	metricCommandDurationBuckets.Add(control.DurationBucketLabels[bucket], 1)
+	w.channelMetrics().command.observe(duration, bucket)
 }
 
 func (w *World) observeCommandQueueAge(age time.Duration) {
@@ -469,8 +473,9 @@ func (w *World) observeCommandQueueAge(age time.Duration) {
 		age = 0
 	}
 	metricCommandQueueAgeMicros.Set(age.Microseconds())
-	observeBucket(metricCommandAgeBuckets, age)
-	w.channelMetrics().queueAge.observe(age)
+	bucket := durationBucketIndex(age)
+	metricCommandAgeBuckets.Add(control.DurationBucketLabels[bucket], 1)
+	w.channelMetrics().queueAge.observe(age, bucket)
 }
 
 // observeBucket publishes fixed distributions. The operator can derive p50,

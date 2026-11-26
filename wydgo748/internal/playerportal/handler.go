@@ -79,6 +79,7 @@ type Handler struct {
 	rates             map[string]rate
 	nextRateSweep     time.Time
 	slots             chan struct{}
+	loginVerifySlots  chan struct{}
 	registrationSlots chan struct{}
 	registrationLimit registrationLimiter
 	now               func() time.Time
@@ -105,7 +106,7 @@ func New(cfg Config) (*Handler, error) {
 	} else if u.Scheme != "https" {
 		return nil, errors.New("portal: HTTPS origin is required")
 	}
-	h := &Handler{cfg: cfg, host: u.Host, cookie: "__Host-wyd_player", mux: http.NewServeMux(), sessions: make(map[[32]byte]session), rates: make(map[string]rate), slots: make(chan struct{}, 2), registrationSlots: make(chan struct{}, 1), now: time.Now}
+	h := &Handler{cfg: cfg, host: u.Host, cookie: "__Host-wyd_player", mux: http.NewServeMux(), sessions: make(map[[32]byte]session), rates: make(map[string]rate), slots: make(chan struct{}, 2), loginVerifySlots: make(chan struct{}, 8), registrationSlots: make(chan struct{}, 1), now: time.Now}
 	if cfg.DevHTTP {
 		h.cookie = "wyd_player_local"
 	}
@@ -154,7 +155,11 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.mux.ServeHTTP(w, r)
 		return
 	}
-	if !h.allow("read:"+limitNetwork(h.peer(r)), 120) || !h.allow("read:global", 1200) {
+	peerBucket := "read:" + limitNetwork(h.peer(r))
+	if r.Method == http.MethodGet && (r.URL.Path == "/api/player/v1/ranking" || strings.HasPrefix(r.URL.Path, "/api/player/v1/guilds/")) {
+		peerBucket = "pub:" + limitNetwork(h.peer(r))
+	}
+	if !h.allow(peerBucket, 120) || !h.allow("read:global", 1200) {
 		failure(w, 429, "Please wait before trying again")
 		return
 	}
@@ -182,12 +187,27 @@ func (h *Handler) peer(r *http.Request) string {
 		return "unknown"
 	}
 	ip := addr.Addr().Unmap()
-	if h.cfg.TrustLoopbackProxy && ip.IsLoopback() {
-		if forwarded, err := netip.ParseAddr(r.Header.Get("X-Forwarded-For")); err == nil {
-			ip = forwarded.Unmap()
+	if !h.cfg.TrustLoopbackProxy || !ip.IsLoopback() {
+		return ip.String()
+	}
+	forwarded := strings.Join(r.Header.Values("X-Forwarded-For"), ",")
+	if forwarded == "" {
+		return ip.String()
+	}
+	parts := strings.Split(forwarded, ",")
+	current := ip
+	for i := len(parts) - 1; i >= 0; i-- {
+		candidate, err := netip.ParseAddr(strings.TrimSpace(parts[i]))
+		if err != nil {
+			return ip.String()
+		}
+		candidate = candidate.Unmap()
+		current = candidate
+		if !candidate.IsLoopback() {
+			return candidate.String()
 		}
 	}
-	return ip.String()
+	return current.String()
 }
 func (h *Handler) allow(key string, limit int) bool {
 	h.mu.Lock()
@@ -247,6 +267,16 @@ func (h *Handler) issue(w http.ResponseWriter, r *http.Request, name string) (se
 	now, peer := h.now(), h.peer(r)
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	var callerKey [32]byte
+	var callerSession session
+	var hasCaller bool
+	if c, err := r.Cookie(h.cookie); err == nil && len(c.Value) == 64 {
+		callerKey = sha256.Sum256([]byte(c.Value))
+		if existing, ok := h.sessions[callerKey]; ok {
+			callerSession, hasCaller = existing, true
+			delete(h.sessions, callerKey)
+		}
+	}
 	anonymous, peerAnonymous := 0, 0
 	for key, s := range h.sessions {
 		if !now.Before(s.Expires) || now.Sub(s.Idle) > 30*time.Minute {
@@ -261,10 +291,10 @@ func (h *Handler) issue(w http.ResponseWriter, r *http.Request, name string) (se
 		}
 	}
 	if len(h.sessions) >= 512 || (name == "" && (anonymous >= 128 || peerAnonymous >= 4)) {
+		if hasCaller && now.Before(callerSession.Expires) && now.Sub(callerSession.Idle) <= 30*time.Minute {
+			h.sessions[callerKey] = callerSession
+		}
 		return session{}, false
-	}
-	if c, err := r.Cookie(h.cookie); err == nil {
-		delete(h.sessions, sha256.Sum256([]byte(c.Value)))
 	}
 	lifetime := 8 * time.Hour
 	if name == "" {
@@ -336,13 +366,32 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 		Password       string `json:"password"`
 		TurnstileToken string `json:"turnstileToken"`
 	}
-	if !decodeLimited(w, r, &c, 4096) || !h.work(w, r, c.Username, "login") {
+	if !decodeLimited(w, r, &c, 4096) {
+		return
+	}
+	if len(c.Username) > 12 {
+		failure(w, 422, "Username is too long")
+		return
+	}
+	if !h.durableLimit(w, r, "player_login", c.Username) {
+		return
+	}
+	if h.loginVerifySlots != nil {
+		select {
+		case h.loginVerifySlots <- struct{}{}:
+			defer func() { <-h.loginVerifySlots }()
+		default:
+			failure(w, 503, "Service busy; please try again")
+			return
+		}
+	}
+	if !h.verifyHuman(w, r, h.cfg.LoginVerifier, c.TurnstileToken) {
+		return
+	}
+	if !h.work(w, r, c.Username, "login") {
 		return
 	}
 	defer func() { <-h.slots }()
-	if !h.durableLimit(w, r, "player_login", c.Username) || !h.verifyHuman(w, r, h.cfg.LoginVerifier, c.TurnstileToken) {
-		return
-	}
 	a, err := account.Authenticate(h.cfg.Backend, c.Username, c.Password)
 	if errors.Is(err, account.ErrInvalidCredentials) {
 		failure(w, 401, "Invalid username or password")

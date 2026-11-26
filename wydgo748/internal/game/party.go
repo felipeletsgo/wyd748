@@ -11,7 +11,7 @@ import (
 )
 
 const (
-	maxPartyMembers = 13 // Leader plus PartyList[12] in legacy TMSrv.
+	maxPartyMembers = wire.PartyRosterCapacity // Leader plus PartyList[12] in legacy TMSrv.
 	partyInviteTTL  = 30 * time.Second
 	partySectorSize = 128 // Eligible members must share the same 128x128 sector.
 )
@@ -54,6 +54,19 @@ func (w *World) criticalPartyReserved(p *Player) bool {
 	return false
 }
 
+// Cancel only an outstanding invitation. Zero clears the legacy HUD before
+// a replacement invite or roster arrives on the same ordered session.
+func (p *Player) cancelPartyInvite() {
+	if p.InviteFrom == 0 {
+		return
+	}
+	p.InviteFrom = 0
+	p.InviteUntil = time.Time{}
+	if p.Party == nil && p.InWorld && p.Session != nil && !p.Session.IsClosed() {
+		p.Session.Send(wire.PartyRemove(0))
+	}
+}
+
 func (w *World) onPartyRequest(s *net.Session, pkt []byte) {
 	inviter := w.players[s]
 	if inviter == nil || !inviter.InWorld || inviter.Char == nil {
@@ -89,6 +102,9 @@ func (w *World) onPartyRequest(s *net.Session, pkt []byte) {
 		}
 	}
 
+	if target.InviteFrom != inviter.ID {
+		target.cancelPartyInvite()
+	}
 	target.InviteFrom = inviter.ID
 	target.InviteUntil = w.now().Add(partyInviteTTL)
 	level, currentHP, maximumHP := playerLevel(inviter.Char), playerCurHP(inviter.Char), playerMaxHP(inviter.Char)
@@ -124,36 +140,55 @@ func (w *World) onPartyAccept(s *net.Session, pkt []byte) {
 		return
 	}
 	name := cstr(pkt[14:30])
-	if leader == nil || leader.Char == nil || member.InviteFrom != leaderID ||
-		w.now().After(member.InviteUntil) || !strings.EqualFold(name, leader.Char.Name) ||
-		!w.playersShareGameplaySpace(member, leader) {
-		member.InviteFrom = 0
-		member.InviteUntil = time.Time{}
+	// An old click may arrive after the inviter has been replaced.
+	if member.InviteFrom == 0 || member.InviteFrom != leaderID {
+		s.Send(wire.MessagePanel(w.msg("_WG_Party_Invitation_Expired")))
+		return
+	}
+	if leader == nil || leader.Char == nil || !leader.InWorld ||
+		(leader.Session != nil && leader.Session.IsClosed()) ||
+		!w.now().Before(member.InviteUntil) || !w.playersShareGameplaySpace(member, leader) {
+		member.cancelPartyInvite()
+		s.Send(wire.MessagePanel(w.msg("_WG_Party_Invitation_Expired")))
+		return
+	}
+	if !strings.EqualFold(name, leader.Char.Name) {
 		s.Send(wire.MessagePanel(w.msg("_WG_Party_Invitation_Expired")))
 		return
 	}
 
 	party := leader.Party
 	if party == nil {
+		leader.cancelPartyInvite()
 		party = &Party{Members: []*Player{leader}}
 		leader.Party = party
 	}
 	if party.leader() != leader || len(party.Members) >= maxPartyMembers {
+		member.cancelPartyInvite()
 		s.Send(wire.MessagePanel(w.msg("_WG_Could_Not_Join_Party")))
 		return
 	}
-	party.Members = append(party.Members, member)
-	member.Party = party
-	member.InviteFrom = 0
-	member.InviteUntil = time.Time{}
-	w.syncParty(party)
+	w.addPartyPlayer(party, member)
 	log.Printf("[#%d] PARTY %s joined %s's party (%d members)", s.ID,
 		member.Char.Name, leader.Char.Name, len(party.Members))
 }
 
+func (w *World) addPartyPlayer(party *Party, member *Player) {
+	// A roster entry for the same leader replaces the pending legacy row.
+	if leader := party.leader(); leader == nil || member.InviteFrom != leader.ID {
+		member.cancelPartyInvite()
+	}
+	party.Members = append(party.Members, member)
+	party.advanceView()
+	member.Party = party
+	member.InviteFrom = 0
+	member.InviteUntil = time.Time{}
+	w.syncParty(party)
+}
+
 func (w *World) onPartyRemove(s *net.Session, pkt []byte) {
 	requester := w.players[s]
-	if requester == nil || requester.Party == nil || len(pkt) != 16 {
+	if requester == nil || len(pkt) != 16 {
 		return
 	}
 	// Zero remains a voluntary leave; high-word aliases must not become one.
@@ -162,6 +197,12 @@ func (w *World) onPartyRemove(s *net.Session, pkt []byte) {
 		return
 	}
 	targetID := uint16(targetValue)
+	if requester.Party == nil {
+		if targetID == 0 {
+			requester.cancelPartyInvite()
+		}
+		return
+	}
 	target := requester
 	if targetID != 0 && targetID != requester.ID {
 		if requester.Party.leader() != requester {
@@ -246,6 +287,7 @@ func (w *World) removePartyPlayerMode(leaving *Player, reconnect bool) {
 		return
 	}
 	wasLeader := index == 0
+	party.advanceView()
 	party.Members = append(party.Members[:index], party.Members[index+1:]...)
 	if wasLeader && len(party.Members) > 0 {
 		w.transferRuneTrackLeader(leaving, party.Members[0])
@@ -255,8 +297,9 @@ func (w *World) removePartyPlayerMode(leaving *Player, reconnect bool) {
 		leaving.Session.Send(wire.PartyRemove(0))
 	}
 
-	if len(party.Members) < 2 && !reconnect {
+	if !reconnect && (len(party.Members) == 0 || (len(party.Members) == 1 && !party.managed)) {
 		party.closed = true
+		party.password = [32]byte{}
 		for _, member := range party.Members {
 			member.Party = nil
 			if member.InWorld {
@@ -268,11 +311,7 @@ func (w *World) removePartyPlayerMode(leaving *Player, reconnect bool) {
 	if wasLeader {
 		// The first remaining member inherits leadership. Clear the panel first
 		// so the client does not keep highlighting the previous leader.
-		for _, member := range party.Members {
-			if member.InWorld {
-				member.Session.Send(wire.PartyRemove(0))
-			}
-		}
+		w.clearPartyHUD(party)
 	} else {
 		for _, member := range party.Members {
 			if member.InWorld {
@@ -281,6 +320,14 @@ func (w *World) removePartyPlayerMode(leaving *Player, reconnect bool) {
 		}
 	}
 	w.syncParty(party)
+}
+
+func (w *World) clearPartyHUD(party *Party) {
+	for _, member := range party.Members {
+		if member.InWorld {
+			member.Session.Send(wire.PartyRemove(0))
+		}
+	}
 }
 
 type partyExpShare struct {

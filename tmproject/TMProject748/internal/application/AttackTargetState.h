@@ -24,6 +24,14 @@ inline unsigned int ProjectPool(unsigned int hp, long long damage, unsigned int 
     return next <= 0 ? 0u : next >= maximum ? maximum : static_cast<unsigned int>(next);
 }
 
+inline void ApplyMonsterManaDrain(unsigned int& currentMp, unsigned int& pendingMp, unsigned int drain)
+{
+    if (drain == 0)
+        return;
+    currentMp = ProjectPool(currentMp, drain);
+    pendingMp = currentMp;
+}
+
 // Healing (instance type 6) on a regular HP pool, first receive loop.
 inline void HealPool(unsigned int& curHp, unsigned int maxHp, int damage, int damageRate)
 {

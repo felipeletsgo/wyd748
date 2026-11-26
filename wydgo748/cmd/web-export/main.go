@@ -3,22 +3,34 @@ package main
 import (
 	"flag"
 	"fmt"
+	"io"
 	"os"
 
 	"wydgo/internal/webcatalog"
 )
 
+var exitProcess = os.Exit
+
 func main() {
-	dir := flag.String("data-dir", "data", "Authoritative game tables directory")
-	output := flag.String("output", "", "Public JSON output file (required)")
-	flag.Parse()
-	if *output == "" || flag.NArg() != 0 {
-		fmt.Fprintln(os.Stderr, "web-export requires -output and accepts no positional arguments")
-		os.Exit(2)
+	exitProcess(run(os.Args[1:], os.Stdout, os.Stderr))
+}
+
+func run(args []string, stdout, stderr io.Writer) int {
+	flags := flag.NewFlagSet("web-export", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	dir := flags.String("data-dir", "data", "Authoritative game tables directory")
+	output := flags.String("output", "", "Public JSON output file (required)")
+	if err := flags.Parse(args); err != nil {
+		return 2
+	}
+	if *output == "" || flags.NArg() != 0 {
+		fmt.Fprintln(stderr, "web-export requires -output and accepts no positional arguments")
+		return 2
 	}
 	if err := webcatalog.Write(*dir, *output); err != nil {
-		fmt.Fprintln(os.Stderr, "Catalog export failed:", err)
-		os.Exit(1)
+		fmt.Fprintln(stderr, "Catalog export failed:", err)
+		return 1
 	}
-	fmt.Println("Public catalog exported:", *output)
+	fmt.Fprintln(stdout, "Public catalog exported:", *output)
+	return 0
 }

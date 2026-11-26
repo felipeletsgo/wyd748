@@ -10,6 +10,7 @@ import (
 
 func newZoneTestWorld() *World {
 	w := &World{
+		npcRoles:       testNPCRoles(),
 		store:          &craftStore{},
 		players:        make(map[*net.Session]*Player),
 		playersByID:    make(map[uint16]*Player),

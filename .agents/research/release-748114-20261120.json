@@ -1,0 +1,197 @@
+{
+  "release": "/srv/wyd-go/releases/20261120T171057Z",
+  "previousRelease": "/srv/wyd-go/releases/20261116T150350Z",
+  "sourceHead": "48fe8a794bc894b66aa2d0b1fc16c13183d38f29",
+  "mode": "working tree, game, mandatory client patch, and public portal release pages",
+  "activation": {
+    "activeRelease": "/srv/wyd-go/releases/20261120T171057Z",
+    "previousRelease": "/srv/wyd-go/releases/20261116T150350Z",
+    "activationStarted": "2026-11-20T17:12:44Z",
+    "clientsAtShutdown": 0,
+    "serverSha256": "84049096c7a73ddd88fd993d8fa4912753a4cb5e84278f6826e80c77ccf61cda",
+    "backup": {
+      "at": "2026-11-20T17:12:44Z",
+      "archive": "wydgo-20261120T171244Z.dump",
+      "bytes": 550339,
+      "sha256": "34116e085ec2c7f45503395c83de45c7a29e340bf5a656991106b818c060e253"
+    },
+    "services": {
+      "wyd-game@1.service": {
+        "MainPID": "3387157",
+        "NRestarts": "0",
+        "ActiveState": "active"
+      },
+      "wyd-game@2.service": {
+        "MainPID": "3387158",
+        "NRestarts": "0",
+        "ActiveState": "active"
+      },
+      "wyd-player.service": {
+        "MainPID": "2112021",
+        "NRestarts": "0",
+        "ActiveState": "active"
+      },
+      "wyd-log-reader.service": {
+        "MainPID": "3492336",
+        "NRestarts": "0",
+        "ActiveState": "active"
+      },
+      "postgresql@18-main.service": {
+        "MainPID": "2111984",
+        "NRestarts": "0",
+        "ActiveState": "active"
+      },
+      "caddy.service": {
+        "MainPID": "826",
+        "NRestarts": "0",
+        "ActiveState": "active"
+      }
+    },
+    "readiness": {
+      "8082": 200,
+      "8083": 200
+    },
+    "listeners": [
+      8281,
+      8282
+    ]
+  },
+  "packaging": {
+    "candidate": "/srv/wyd-go/releases/20261120T171057Z",
+    "previous": "/srv/wyd-go/releases/20261116T150350Z",
+    "gameFiles": 1078,
+    "siteFiles": 32,
+    "changed": [
+      "game/data/content/language/en.txt",
+      "game/data/content/language/pt.txt",
+      "game/web/_astro/index.astro_astro_type_script_index_0_lang.Z_NDjKlf.js",
+      "game/web/changelog/index.html",
+      "game/web/client-manifest.json",
+      "game/web/download/index.html",
+      "game/web/index.html",
+      "game/web/news/client-7-48-114/index.html",
+      "game/web/news/index.html",
+      "game/wyd-server",
+      "web/_astro/index.astro_astro_type_script_index_0_lang.Z_NDjKlf.js",
+      "web/changelog/index.html",
+      "web/client-manifest.json",
+      "web/download/index.html",
+      "web/index.html",
+      "web/news/client-7-48-114/index.html",
+      "web/news/index.html"
+    ],
+    "inodesBefore": 4196,
+    "inodesAfter": 4077
+  },
+  "gameArchive": {
+    "path": "release.tar.gz",
+    "size": 14599073,
+    "sha256": "b3c2eaf3f867236dce7448f80b2d3d27d612963c3cf02595159674e9a207103f"
+  },
+  "serverRebuild": {
+    "sha256": "84049096c7a73ddd88fd993d8fa4912753a4cb5e84278f6826e80c77ccf61cda",
+    "publishedBinarySha256": "84049096c7a73ddd88fd993d8fa4912753a4cb5e84278f6826e80c77ccf61cda",
+    "exactMatch": true
+  },
+  "overlayInputs": {
+    "client_build.go": "91ec88e6987c14fe73dc774166d7bbd257b3cf59168e30bee2f4374dc1a55f83",
+    "client_build_test.go": "2004a0d435c06333b3a8c2f1b335a0c232f50e7ea1b4ca2d1390dfb55f33ad48"
+  },
+  "clientPatch": {
+    "mode": "working-tree-candidate",
+    "head": "48fe8a794bc894b66aa2d0b1fc16c13183d38f29",
+    "revision": 114,
+    "feedVersion": 48114,
+    "candidatePatchSha256": "f08014febf45a4947a11eda7cca2f50b6c6a9086c54e4b680b29d6ad09e1aa20",
+    "path": "build/patch/patch-48114.zip",
+    "size": 956100,
+    "sha256": "e793c822b128db13e0fd85f36e1a73d1ce9d6604182f750b7d0abacf0d856508",
+    "entries": [
+      {
+        "path": "WYD.exe",
+        "source": "build/integration-followup-20261120/candidate-114/tmproject/build/TMProject748/Release/WYD.exe",
+        "size": 2112512,
+        "sha256": "87a6e6c9981f807a57858a3bb9b11f5e775c959d5a29a70958085ae08f503439"
+      },
+      {
+        "path": "UI/strdef.bin",
+        "source": "build/integration-followup-20261120/candidate-114/tmproject/client748/UI/strdef.bin",
+        "size": 63492,
+        "sha256": "30ed469264d5351b54aa341daa9b9de7b3db0d6193e6a0d33f4f3795df87a4fe"
+      },
+      {
+        "path": "EN/UI/strdef.bin",
+        "source": "build/integration-followup-20261120/candidate-114/tmproject/client748/EN/UI/strdef.bin",
+        "size": 63492,
+        "sha256": "30ed469264d5351b54aa341daa9b9de7b3db0d6193e6a0d33f4f3795df87a4fe"
+      },
+      {
+        "path": "PT/UI/strdef.bin",
+        "source": "build/integration-followup-20261120/candidate-114/tmproject/client748/PT/UI/strdef.bin",
+        "size": 63492,
+        "sha256": "46999aa6ce246892c207dcd3683c882a8bc1f861cf8135b88cbfb0d5d16851c2"
+      }
+    ]
+  },
+  "publicVerification": {
+    "protocols": [
+      "http",
+      "https"
+    ],
+    "feedEntries": 16,
+    "latest": "48114 patch-48114.zip",
+    "patchSize": 956100,
+    "sha256": "e793c822b128db13e0fd85f36e1a73d1ce9d6604182f750b7d0abacf0d856508",
+    "portal": true
+  },
+  "admission": {
+    "at": "2026-11-20T17:13:23.309439+00:00",
+    "results": [
+      {
+        "port": 8281,
+        "revision": 113,
+        "opcode": "0x101",
+        "message": "Atualização necessária. Feche o jogo e abra o launcher para atualizar."
+      },
+      {
+        "port": 8281,
+        "revision": 114,
+        "opcode": "0x101",
+        "message": "Conta ou senha incorreta."
+      },
+      {
+        "port": 8282,
+        "revision": 113,
+        "opcode": "0x101",
+        "message": "Client update required. Close the game and run the launcher to update."
+      },
+      {
+        "port": 8282,
+        "revision": 114,
+        "opcode": "0x101",
+        "message": "Wrong account or password."
+      }
+    ],
+    "realAccountAuthenticated": false
+  },
+  "portalDatabaseRelease": "/srv/wyd-go/releases/20261113T040547Z",
+  "finalFreeInodes": 4071,
+  "validation": {
+    "goFullSuite": "30 packages passed after local integration",
+    "goVet": "passed",
+    "wireRace": "passed after local integration",
+    "persistenceRace": "prior matching source passed PostgreSQL two-process takeover and persistence regressions",
+    "clientRelease": "prior x86 Release build, architecture, socket, and crash capture passed",
+    "clientDebug": "prior x86 Debug build and focused suites passed; full architecture run did not finish",
+    "clientLocales": "27 passed after local integration",
+    "portal": "Astro check, 117 tests and static build passed",
+    "repositoryLayout": "Only the three pre-existing output paths under wydgo748 remain flagged. The release documentation links resolve.",
+    "gameplay": "pending real launcher extraction and in-game acceptance"
+  },
+  "localEvidence": [
+    "build/release-748114",
+    "build/deploy/wyd-deploy-748114-20261120",
+    "build/integration-followup-20261120"
+  ],
+  "recordedAt": "2026-11-20T17:17:56.777438+00:00"
+}

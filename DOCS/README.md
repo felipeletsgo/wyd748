@@ -17,6 +17,7 @@ The current summaries, contracts and dated evidence have different owners. Start
 | Goal | Starting document |
 | --- | --- |
 | Resume work and distinguish source changes from the deployed release | [Current state](current-state.md) |
+| Review release blockers, NPC configuration and acceptance evidence | [Server launch audit](server/prelaunch-audit-2026-11-26.md) |
 | Track current player-reported gameplay defects and acceptance checks | [Gameplay bug register](bug-register.md) |
 | Execute the disconnect, persistence, performance and gameplay correction queue | [Server correction plan](server/server-correction-plan.md) |
 | Check implemented website features and remaining product-plan gaps | [Website feature status](server/website-feature-status.md) |
@@ -26,6 +27,7 @@ The current summaries, contracts and dated evidence have different owners. Start
 | Review Rune Track rooms +0 through +6 and their independent event monsters | [Rune Track](server/rune-track.md) |
 | Check Kibita's Mortal Soul exchanges and official server evidence | [Kibita Mortal Soul](server/kibita-soul.md) |
 | Search monster and item drops inside the client | [In-game drop search](protocol/drop-list.md) |
+| Find and manage parties inside the client | [Party manager](protocol/party-manager.md) |
 | Check how monster drops roll refinement and additional options | [Monster drop item options](server/drop-item-bonus.md) |
 | Understand native server functions or logic | [REA server research index](<../references/decompilacao server/dlls/rea-analysis/README.md>) |
 | Compare the supplied server 7.59 decompilation with current Go systems | [Server 7.59 map and gap analysis](<../references/decompilacao server/dlls/rea-analysis/maps/server-759-gap-analysis.md>) |
@@ -35,6 +37,7 @@ The current summaries, contracts and dated evidence have different owners. Start
 | Find, add, or move a server data file | [Server data layout](server/data-layout.md) |
 | Publish the public player portal and isolate its VPS services | [Public portal and native VPS deployment](server/public-launch.md) |
 | Publish client updates through the launcher | [WYD launcher and client patches](client/launcher.md) |
+| Start the 7.48 client on Linux | [Run the client with Wine](client/launcher.md#run-the-client-with-wine) |
 | Plan Brazilian Portuguese and English channels with one bilingual client | [Bilingual channels plan](bilingual-channels-plan.md) |
 | Maintain shared EN/PT resources and the launcher language preference | [Multilingual client](client/multilingual-client.md) |
 | Build and validate the server and client | [Build and integration](build-and-integration.md) |

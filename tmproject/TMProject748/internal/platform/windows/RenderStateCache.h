@@ -35,6 +35,36 @@ HRESULT SetRender(Device* device, Value (&cache)[States], D3DRENDERSTATETYPE sta
         [&] { return device->SetRenderState(state, value); });
 }
 
+// Keep earlier effects' blending out of an opaque draw. Restore it before
+// the next scene node, which can be a translucent effect.
+template<class Device>
+class ScopedOpaqueDraw {
+public:
+    explicit ScopedOpaqueDraw(Device& device, bool enabled = true) : m_device(device)
+    {
+        if (!enabled) return;
+        constexpr auto state = D3DRS_ALPHABLENDENABLE;
+        DWORD previous = device.m_dwRenderStateList[state];
+        if (previous == UnknownValue && FAILED(device.m_pd3dDevice->GetRenderState(state, &previous)))
+            return;
+        m_previous = previous;
+        device.SetRenderState(state, FALSE);
+    }
+
+    ~ScopedOpaqueDraw()
+    {
+        if (m_previous != UnknownValue)
+            m_device.SetRenderState(D3DRS_ALPHABLENDENABLE, m_previous);
+    }
+
+    ScopedOpaqueDraw(const ScopedOpaqueDraw&) = delete;
+    ScopedOpaqueDraw& operator=(const ScopedOpaqueDraw&) = delete;
+
+private:
+    Device& m_device;
+    DWORD m_previous = UnknownValue;
+};
+
 template<class Device, class Value, std::size_t Stages, std::size_t Types>
 HRESULT SetStage(Device* device, Value (&cache)[Stages][Types], DWORD stage,
     D3DTEXTURESTAGESTATETYPE type, DWORD value)

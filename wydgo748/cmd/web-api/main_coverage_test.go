@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"flag"
 	"io"
 	"net/netip"
@@ -44,6 +46,42 @@ func TestRunRejectsUnsafeListenerAndMissingRequiredOptions(t *testing.T) {
 		setCommandArgs(t, "-addr", "127.0.0.1:8082")
 		if err := run(); err == nil {
 			t.Fatal("missing origin and staff file accepted")
+		}
+	})
+}
+
+func TestShutdownServerOnSignal(t *testing.T) {
+	t.Run("stopped listener exits without shutdown", func(t *testing.T) {
+		signalCtx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		stopped := make(chan struct{})
+		close(stopped)
+		called := false
+
+		shutdownServerOnSignal(signalCtx, stopped, func(context.Context) error {
+			called = true
+			return nil
+		})
+		if called {
+			t.Fatal("shutdown called after listener stopped")
+		}
+	})
+
+	t.Run("signal shuts down with a deadline", func(t *testing.T) {
+		signalCtx, cancel := context.WithCancel(context.Background())
+		cancel()
+		stopped := make(chan struct{})
+		called := false
+
+		shutdownServerOnSignal(signalCtx, stopped, func(ctx context.Context) error {
+			called = true
+			if _, ok := ctx.Deadline(); !ok {
+				t.Error("shutdown context has no deadline")
+			}
+			return errors.New("shutdown failure is intentionally ignored")
+		})
+		if !called {
+			t.Fatal("shutdown not called after signal")
 		}
 	})
 }

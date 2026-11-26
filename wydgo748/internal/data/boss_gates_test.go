@@ -2,8 +2,7 @@ package data
 
 import "testing"
 
-// The four world bosses live in their own areas, and an Armia NPC per boss
-// teleports players to that area's entrance through a free repeatable quest.
+// Gate definitions remain usable when an operator enables their spawns.
 func TestBossGatesTeleportToTheBossEntrances(t *testing.T) {
 	terrain, err := LoadTerrain("../../data/world/maps/HeightMap.dat", "../../data/world/maps/AttributeMap.dat")
 	if err != nil {
@@ -16,18 +15,6 @@ func TestBossGatesTeleportToTheBossEntrances(t *testing.T) {
 	quests, err := LoadQuests("../../data/content/quests.json")
 	if err != nil {
 		t.Fatal(err)
-	}
-	geners, err := LoadChannelNPCGener("../../data/spawns/NPCGener.txt")
-	if err != nil {
-		t.Fatal(err)
-	}
-	npcs, err := LoadNPCs("../../data/npcs")
-	if err != nil {
-		t.Fatal(err)
-	}
-	known := map[string]bool{}
-	for _, npc := range npcs {
-		known[npc.Name] = true
 	}
 	want := []struct {
 		boss, gate                 string
@@ -56,18 +43,8 @@ func TestBossGatesTeleportToTheBossEntrances(t *testing.T) {
 					q.Requires.MinLevel == 0 && q.Requires.Gold == 0 && len(q.Consumes) == 0
 			}
 		}
-		if !quest || !terrain.Walkable(w.gateX, w.gateY) || !known[w.gate] {
+		if !quest || !terrain.Walkable(w.gateX, w.gateY) {
 			t.Fatalf("%s does not teleport freely to walkable (%d,%d)", w.gate, w.gateX, w.gateY)
-		}
-		placed := false
-		for _, g := range geners {
-			if g.Enabled && g.Leader == w.gate {
-				x, y := g.Segments[0].X, g.Segments[0].Y
-				placed = x >= 2085 && x <= 2115 && y >= 2085 && y <= 2115 && terrain.Walkable(x, y)
-			}
-		}
-		if !placed {
-			t.Fatalf("%s is not placed on a walkable Armia cell", w.gate)
 		}
 	}
 }

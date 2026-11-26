@@ -112,8 +112,13 @@ func (w *World) queueCelestialConsumable(p *Player, slot byte, action string) er
 				return err
 			}
 			subFace := ch.Equip[0]
+			subFace.UID = ""
 			subFace.Index = uint16(bodyBase + subClass)
 			markCelestialFace(&subFace, "subcelestial")
+			subFace, err = materializeItem(subFace)
+			if err != nil {
+				return err
+			}
 			ch.AlternateCelestial = &model.CelestialForm{
 				Evolution: "subcelestial", Class: byte(subClass), Face: subFace,
 				Score: newCelestialScore(byte(subClass), ch.Score), LearnedSkill: ch.LearnedSkill & celestialSpecialMask,

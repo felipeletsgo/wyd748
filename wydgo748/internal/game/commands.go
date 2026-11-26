@@ -106,6 +106,9 @@ func clearInventory(ch *model.Char) int {
 }
 
 func (w *World) executeClearInventory(s *net.Session, p *Player) {
+	if w.criticalTradeReserved(p) {
+		return
+	}
 	if p.GhostShop != nil {
 		s.Send(wire.MessagePanel(w.msg("_WG_Close_Auto_Trade_Before_Clearing_Inventory")))
 		return
@@ -125,6 +128,7 @@ func (w *World) executeClearInventory(s *net.Session, p *Player) {
 		}
 	}
 	publish := func() {
+		w.closeTradeContext(p, "clear inventory")
 		if !s.IsClosed() {
 			s.Send(wire.UpdateCarry(p.ID, p.Char.Inv[:], p.Char.Gold))
 			s.Send(wire.MessagePanel(w.msg("_WG_Inventory_Cleared")))
@@ -635,6 +639,9 @@ func (w *World) executeShout(s *net.Session, p *Player, message string) {
 	if len(message) > 120 {
 		message = message[:120]
 	}
+	if w.criticalTradeReserved(p) {
+		return
+	}
 	slot := -1
 	for i := 0; i < model.PlayerCarrySlots; i++ {
 		if p.Char.Inv[i].Index == magicTrumpet {
@@ -655,6 +662,7 @@ func (w *World) executeShout(s *net.Session, p *Player, message string) {
 		}
 	}
 	publish := func() {
+		w.closeTradeContext(p, "shout")
 		if !s.IsClosed() {
 			s.Send(wire.SendItem(p.ID, placeInv, byte(slot), p.Char.Inv[slot]))
 		}

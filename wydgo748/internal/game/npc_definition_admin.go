@@ -29,13 +29,10 @@ func npcDefinitionView(entry store.NPCDefinitionRecord) control.NPCDefinitionVie
 }
 
 func (w *World) NPCDefinitions(ctx context.Context, channel uint8) (control.NPCDefinitionCatalogView, error) {
-	target := w.worldForNPCChannel(channel)
-	if target == nil {
-		return control.NPCDefinitionCatalogView{Version: 1, Channel: channel, Available: false, NPCs: []control.NPCDefinitionView{}}, nil
-	}
-	backend, ok := target.store.(store.NPCDefinitionStore)
-	if !ok {
-		return control.NPCDefinitionCatalogView{Version: 1, Channel: channel, Available: false, NPCs: []control.NPCDefinitionView{}}, nil
+	target, backend := w.npcDefinitionTarget(channel)
+	unavailable := control.NPCDefinitionCatalogView{Version: 1, Channel: channel, NPCs: []control.NPCDefinitionView{}}
+	if backend == nil {
+		return unavailable, nil
 	}
 	entries, err := backend.LoadNPCDefinitions(ctx, channel)
 	if err != nil {
@@ -49,28 +46,72 @@ func (w *World) NPCDefinitions(ctx context.Context, channel uint8) (control.NPCD
 		}
 		views = append(views, npcDefinitionView(entry))
 	}
-	err = target.submitStaff(ctx, "staff.npc-definitions.catalog", func() {
-		for i := range views {
-			views[i].Active = target.npcDefinitionState.active[views[i].Name]
-			views[i].AppliedVersion = target.npcDefinitionState.versions[views[i].Name]
+	var versions map[string]uint32
+	if target == nil {
+		if !w.requestNPCDefinition(ctx, channel, outboxNPCCatalog, nil, &versions) {
+			return unavailable, ctx.Err()
 		}
-	})
-	return control.NPCDefinitionCatalogView{Version: 1, Available: true, Channel: channel, NPCs: views}, err
+	} else {
+		snapshot := make(chan map[string]uint32, 1)
+		if err := target.submitStaff(ctx, "staff.npc-definitions.catalog", func() {
+			snapshot <- target.npcDefinitionVersions()
+		}); err != nil {
+			return unavailable, err
+		}
+		versions = <-snapshot
+	}
+	for i := range views {
+		views[i].AppliedVersion, views[i].Active = versions[views[i].Name]
+	}
+	return control.NPCDefinitionCatalogView{Version: 1, Available: true, Channel: channel, NPCs: views}, nil
+}
+
+func (w *World) npcDefinitionTarget(channel uint8) (*World, store.NPCDefinitionStore) {
+	if target := w.worldForNPCChannel(channel); target != nil {
+		backend, _ := target.store.(store.NPCDefinitionStore)
+		return target, backend
+	}
+	if w.outbox != nil && w.remoteChannels[channel] {
+		backend, _ := w.store.(store.NPCDefinitionStore)
+		return nil, backend
+	}
+	return nil, nil
+}
+
+func (w *World) npcDefinitionVersions() map[string]uint32 {
+	versions := make(map[string]uint32)
+	if w.npcDefinitionState != nil {
+		for name, active := range w.npcDefinitionState.active {
+			if active {
+				versions[name] = w.npcDefinitionState.versions[name]
+			}
+		}
+	}
+	return versions
+}
+
+func (w *World) npcDefinitionSource(name string) json.RawMessage {
+	if w.npcDefinitionState == nil || !w.npcDefinitionState.active[name] {
+		return nil
+	}
+	return w.npcDefinitionState.source[name]
 }
 
 // prepareNPCDefinition captures actor-owned source data before content validation.
 func (w *World) prepareNPCDefinition(ctx context.Context, cmd control.NPCDefinitionCommand, expected uint32) (store.NPCDefinitionUpdate, string, error) {
-	var baselineRaw json.RawMessage
-	code := "unknown_npc"
+	source := make(chan json.RawMessage, 1)
 	err := w.submitStaff(ctx, "staff.npc-definitions.validate", func() {
-		if w.npcDefinitionState == nil || !w.npcDefinitionState.active[cmd.Name] {
-			return
-		}
-		baselineRaw = append(json.RawMessage(nil), w.npcDefinitionState.source[cmd.Name]...)
-		code = ""
+		source <- w.npcDefinitionSource(cmd.Name)
 	})
-	if err != nil || code != "" {
-		return store.NPCDefinitionUpdate{}, code, err
+	if err != nil {
+		return store.NPCDefinitionUpdate{}, "", err
+	}
+	return w.validateNPCDefinition(cmd, expected, <-source)
+}
+
+func (w *World) validateNPCDefinition(cmd control.NPCDefinitionCommand, expected uint32, baselineRaw json.RawMessage) (store.NPCDefinitionUpdate, string, error) {
+	if baselineRaw == nil {
+		return store.NPCDefinitionUpdate{}, "unknown_npc", nil
 	}
 	baseline, err := npccontent.Decode(baselineRaw)
 	if err != nil {
@@ -110,12 +151,8 @@ func (w *World) SaveNPCDefinition(ctx context.Context, actor string, cmd control
 	worlds := make(map[uint8]*World, len(targets))
 	var backend store.NPCDefinitionStore
 	for _, requested := range targets {
-		target := w.worldForNPCChannel(requested.Channel)
-		if target == nil {
-			return control.NPCDefinitionResult{Code: "unavailable"}, nil
-		}
-		candidate, ok := target.store.(store.NPCDefinitionStore)
-		if !ok {
+		target, candidate := w.npcDefinitionTarget(requested.Channel)
+		if candidate == nil {
 			return control.NPCDefinitionResult{Code: "unavailable"}, nil
 		}
 		// One transaction requires one shared persistence authority.
@@ -131,7 +168,14 @@ func (w *World) SaveNPCDefinition(ctx context.Context, actor string, cmd control
 	updates := make([]store.NPCDefinitionUpdate, 0, len(targets))
 	var effective json.RawMessage
 	for _, requested := range targets {
-		change, code, err := worlds[requested.Channel].prepareNPCDefinition(ctx, cmd, requested.ExpectedVersion)
+		var change store.NPCDefinitionUpdate
+		var code string
+		var err error
+		if target := worlds[requested.Channel]; target != nil {
+			change, code, err = target.prepareNPCDefinition(ctx, cmd, requested.ExpectedVersion)
+		} else {
+			change, code, err = w.prepareRemoteNPCDefinition(ctx, cmd, requested)
+		}
 		if err != nil || code != "" {
 			return control.NPCDefinitionResult{Code: code}, err
 		}
@@ -180,20 +224,24 @@ func (w *World) SaveNPCDefinition(ctx context.Context, actor string, cmd control
 	for _, entry := range entries {
 		target := worlds[entry.Channel]
 		view := npcDefinitionView(entry)
-		applied := make(chan uint32, 1)
-		ackErr := target.submitStaff(ctx, "staff.npc-definitions.apply", func() {
-			if !target.shuttingDown {
-				target.installNPCDefinitionChanges([]store.NPCDefinitionRecord{entry})
-				applied <- target.npcDefinitionState.versions[entry.Name]
-			} else {
-				applied <- 0
+		if target != nil {
+			applied := make(chan uint32, 1)
+			ackErr := target.submitStaff(ctx, "staff.npc-definitions.apply", func() {
+				if !target.shuttingDown {
+					target.installNPCDefinitionChanges([]store.NPCDefinitionRecord{entry})
+					applied <- target.npcDefinitionState.versions[entry.Name]
+				} else {
+					applied <- 0
+				}
+			})
+			if ackErr == nil {
+				view.AppliedVersion = <-applied
 			}
-		})
-		if ackErr == nil {
-			view.AppliedVersion = <-applied
+		} else {
+			w.outbox.publishTo(entry.Channel, outboxNPCWake, outboxPayload{ReplyTo: w.channel})
 		}
-		if ackErr != nil || view.AppliedVersion < entry.Version {
-			target.notifyNPCDefinition(entry)
+		if view.AppliedVersion < entry.Version {
+			w.notifyNPCDefinition(entry)
 			view.AppliedVersion = 0
 			result.Code = "saved_pending"
 		}

@@ -55,10 +55,22 @@ func (w *World) prepareAdvancedCraft(p *Player, req combineRequest, artisan stri
 		if odinRune(req.Items[0].Index) && odinRune(req.Items[1].Index) &&
 			req.Items[2].Index == 413 && itemStackAmount(req.Items[2]) >= 10 &&
 			exactRecipeTailEmpty(req, 3) {
-			consume(0, 2)
+			amount := itemStackAmount(req.Items[2])
+			pos2 := int(req.Pos[2])
+			preferred := pos2
+			consume(0, 1)
+			if amount == 10 {
+				consume(2, 2)
+			} else {
+				rem := ch.Inv[pos2]
+				setItemAmount(&rem, int(amount-10))
+				ch.Inv[pos2] = rem
+				plan.inv[pos2] = struct{}{}
+				preferred = int(req.Pos[0])
+			}
 			item := model.Item{Index: mysteriousStoneItem}
 			setItemAmount(&item, 10)
-			return plan, put(int(req.Pos[2]), item)
+			return plan, put(preferred, item)
 		}
 		for index, recipe := range soulRecipes {
 			if exactRecipe(req, recipe[:]) {

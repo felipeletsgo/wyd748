@@ -24,6 +24,7 @@ const (
 	outboxStaffPresence = "staff.presence"
 	outboxStaffKick     = "staff.kick"
 	outboxStaffTeleport = "staff.teleport"
+	outboxStaffMessage  = "staff.message"
 	// remoteTeleportWait bounds how long a peer waits for its teleport to
 	// settle before it stops waiting to reply.
 	remoteTeleportWait = 10 * time.Second
@@ -39,9 +40,10 @@ type overviewPart struct {
 }
 
 type remoteStaffCommand struct {
-	Actor    string                  `json:"actor"`
-	Kick     control.KickCommand     `json:"kick,omitempty"`
-	Teleport control.TeleportCommand `json:"teleport,omitempty"`
+	Actor    string                       `json:"actor"`
+	Kick     control.KickCommand          `json:"kick,omitempty"`
+	Teleport control.TeleportCommand      `json:"teleport,omitempty"`
+	Message  control.PlayerMessageCommand `json:"message,omitempty"`
 }
 
 // remotePeers is the number of other channel processes that answer requests.
@@ -117,6 +119,17 @@ func (w *World) remoteTeleport(ctx context.Context, actor string, c control.Tele
 	return local
 }
 
+func (w *World) remoteMessagePlayer(ctx context.Context, actor string, c control.PlayerMessageCommand, local control.PlayerMessageResult) control.PlayerMessageResult {
+	body, _ := json.Marshal(remoteStaffCommand{Actor: actor, Message: c})
+	for _, reply := range w.outbox.request(ctx, outboxStaffMessage, outboxPayload{Body: body}, w.remotePeers()) {
+		var result control.PlayerMessageResult
+		if json.Unmarshal(reply.Body, &result) == nil && result.Code != "stale_target" && result.Code != "" {
+			return result
+		}
+	}
+	return local
+}
+
 // onRemoteStaffRequest runs another process's staff request on the actor and
 // replies. The requesting process already authorized the actor and checked
 // its moderation epoch; this process checks the session, UID and account.
@@ -160,6 +173,14 @@ func (w *World) onRemoteStaffRequest(kind string, payload outboxPayload) {
 			w.outbox.reply(payload, outboxPayload{Body: body})
 		default:
 		}
+	case outboxStaffMessage:
+		var cmd remoteStaffCommand
+		if json.Unmarshal(payload.Body, &cmd) != nil || cmd.Message.Validate() != nil {
+			return
+		}
+		result := w.deliverPlayerMessage(cmd.Actor, cmd.Message, true, func() bool { return true })
+		body, _ := json.Marshal(result)
+		w.outbox.reply(payload, outboxPayload{Body: body})
 	case outboxStaffTeleport:
 		var cmd remoteStaffCommand
 		if json.Unmarshal(payload.Body, &cmd) != nil || cmd.Teleport.Validate() != nil {

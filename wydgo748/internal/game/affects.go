@@ -21,6 +21,26 @@ func canReplaceAffect(current model.Affect, value, level int, expires time.Time,
 	return !expires.Before(current.ExpiresAt)
 }
 
+func canSetAffectAt(ch *model.Char, affectType byte, value, level, durationUnits int, now time.Time) bool {
+	if ch == nil || affectType == 0 {
+		return false
+	}
+	if durationUnits < 1 {
+		durationUnits = 1
+	}
+	expires := now.Add(time.Duration(durationUnits*8) * time.Second)
+	slot := -1
+	for i := range ch.Affects {
+		if ch.Affects[i].Type == affectType {
+			return affectType == affectBMTransform || canReplaceAffect(ch.Affects[i], value, level, expires, now)
+		}
+		if slot < 0 && (ch.Affects[i].Type == 0 || !ch.Affects[i].ExpiresAt.After(now)) {
+			slot = i
+		}
+	}
+	return slot >= 0
+}
+
 func setAffect(ch *model.Char, affectType byte, value, level, durationUnits int) bool {
 	return setAffectAt(ch, affectType, value, level, durationUnits, time.Now())
 }
@@ -514,12 +534,16 @@ func (w *World) applySupportSkillToTargets(p *Player, targets []*Player, skill m
 				}
 				setPlayerCurMP(p.Char, playerCurMP(p.Char)-minU32(cost, playerCurMP(p.Char)))
 				if target != p {
-					target.X, target.Y = w.findFreeGameplayPosition(p, target, p.X, p.Y, 3)
-					target.Char.X, target.Char.Y = target.X, target.Y
-					w.refreshPlayerVisibility(target)
-					w.sendToPlayerView(target, func() []byte {
-						return wire.ActionStop(target.ID, target.X, target.Y)
-					})
+					nx, ny := w.findFreeGameplayPosition(p, target, p.X, p.Y, 3)
+					if w.forcedPlayerStepAllowed(target, nx, ny, now) {
+						clearPublishedPlayerMove(target)
+						target.X, target.Y = nx, ny
+						target.Char.X, target.Char.Y = target.X, target.Y
+						w.refreshPlayerVisibility(target)
+						w.sendToPlayerView(target, func() []byte {
+							return wire.ActionStop(target.ID, target.X, target.Y)
+						})
+					}
 				}
 				applied = true
 			}
@@ -545,12 +569,16 @@ func (w *World) applySupportSkillToTargets(p *Player, targets []*Player, skill m
 				continue
 			}
 			if target != p {
-				target.X, target.Y = w.findFreeGameplayPosition(p, target, p.X, p.Y, 4)
-				target.Char.X, target.Char.Y = target.X, target.Y
-				w.refreshPlayerVisibility(target)
-				w.sendToPlayerView(target, func() []byte {
-					return wire.ActionStop(target.ID, target.X, target.Y)
-				})
+				nx, ny := w.findFreeGameplayPosition(p, target, p.X, p.Y, 4)
+				if w.forcedPlayerStepAllowed(target, nx, ny, now) {
+					clearPublishedPlayerMove(target)
+					target.X, target.Y = nx, ny
+					target.Char.X, target.Char.Y = target.X, target.Y
+					w.refreshPlayerVisibility(target)
+					w.sendToPlayerView(target, func() []byte {
+						return wire.ActionStop(target.ID, target.X, target.Y)
+					})
+				}
 			}
 			applied = true
 		case cancellationSkill: // Cancellation removes Immunity (Affect 19).
@@ -1245,7 +1273,8 @@ func (w *World) tickMobAffects(now time.Time, shard, shardCount int) {
 			if now.Before(a.NextTick) {
 				continue
 			}
-			if a.Type == 20 && playerOwner != nil && w.criticalKillParticipantsReserved(playerOwner) {
+			if a.Type == 20 && (w.criticalGuildMobReserved(m) ||
+				playerOwner != nil && w.criticalKillParticipantsReserved(playerOwner, m)) {
 				continue
 			}
 			if a.FinalTickAtExpiry {
@@ -1427,30 +1456,34 @@ func (w *World) tickPlayerAffects(now time.Time) {
 				skillIndex = 54
 			}
 			a.NextTick = now.Add(8 * time.Second)
-			w.tickAreaDamageAffect(p, a, skillIndex)
+			mobHits := w.tickAreaDamageAffect(p, a, skillIndex)
+			w.tickPlayerAreaSkill(p, skillIndex, areaAffectTargetLimit-mobHits)
 		}
 	}
 }
 
-func (w *World) tickAreaDamageAffect(p *Player, affect *model.Affect, skillIndex int) {
+const areaAffectTargetLimit = 6
+
+func (w *World) tickAreaDamageAffect(p *Player, affect *model.Affect, skillIndex int) int {
 	if p == nil || p.Char == nil || affect == nil || w.criticalKillParticipantsReserved(p) {
-		return
+		return 0
 	}
-	targets := make([]*Mob, 0, 6)
+	targets := make([]*Mob, 0, areaAffectTargetLimit)
 	for _, m := range w.nearbyMobs(p.X, p.Y, 4) {
 		if m == nil || m.Dead || m.HP == 0 || !w.playerCanInteractWithMob(p, m) ||
 			chebyshev(p.X, p.Y, m.X, m.Y) > 4 {
 			continue
 		}
 		targets = append(targets, m)
-		if len(targets) == 6 {
+		if len(targets) == areaAffectTargetLimit {
 			break
 		}
 	}
 	if len(targets) == 0 {
-		return
+		return 0
 	}
 	wireTargets := make([]wire.SkillTarget, 0, len(targets))
+	calculatedByMob := make(map[*Mob]uint32, len(targets))
 	appliedByMob := make(map[*Mob]uint32, len(targets))
 	now := w.now()
 	for _, m := range targets {
@@ -1458,6 +1491,7 @@ func (w *World) tickAreaDamageAffect(p *Player, affect *model.Affect, skillIndex
 		if _, catalogued := w.skills[33]; skillIndex == 37 && catalogued {
 			damage = w.lightningStormTickDamage(p, m, now)
 		}
+		calculatedByMob[m] = damage
 		appliedByMob[m] = minU32(damage, m.HP)
 		w.recordCrystalAttack(m, p, appliedByMob[m])
 		if damage >= m.HP {
@@ -1477,8 +1511,7 @@ func (w *World) tickAreaDamageAffect(p *Player, affect *model.Affect, skillIndex
 	killPlans := make([]*killRewardPlan, 0, len(targets))
 	for _, m := range targets {
 		if m.HP == 0 {
-			damage := uint32(affect.Level + affect.Value)
-			if plan := w.planMobKill(p, m, damage, appliedByMob[m]); plan != nil {
+			if plan := w.planMobKill(p, m, calculatedByMob[m], appliedByMob[m]); plan != nil {
 				killPlans = append(killPlans, plan)
 			}
 		} else {
@@ -1490,6 +1523,7 @@ func (w *World) tickAreaDamageAffect(p *Player, affect *model.Affect, skillIndex
 		}
 	}
 	w.commitKillRewardBatch(p, killPlans, batchAccounts, "area-affect kills")
+	return len(targets)
 }
 
 // lightningStormTickDamage follows W2PP ProcessAffect Type 22: every eight
@@ -1505,7 +1539,9 @@ func (w *World) lightningStormTickDamage(p *Player, m *Mob, now time.Time) uint3
 		skillDamageMastery(p.Char))
 	damage = damage * 70 / 100 // the same Mortal PvE reduction as a cast skill
 	damage = applySkillResistance(damage, thunder.InstanceType, effectiveMobResistancesAt(m, now), true)
-	damage = applyCouragePvEDamageAt(p.Char, damage, skillUsesMagic(p.Char, thunder), now)
+	if couragePvEMobTarget(m) {
+		damage = applyCouragePvEDamageAt(p.Char, damage, skillUsesMagic(p.Char, thunder), now)
+	}
 	result := addFlatDamage(uint32(clampInt(damage, 1, int(maxScoreValue))),
 		w.equipmentGemBonuses(p.Char).forceDamage)
 	return w.bossMitigateDamage(m, result)

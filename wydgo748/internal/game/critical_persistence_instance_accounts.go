@@ -15,6 +15,18 @@ import (
 func (w *World) queueCriticalInstanceAccounts(actor *Player, members []*Player,
 	changes map[*Player]*model.Account, plan *criticalInstanceDeparture,
 	apply, publish, release func(), checkAllocation func() error) error {
+	return w.queueCriticalInstanceAccountsScoped(actor, members, changes, plan, true, apply, publish, release, checkAllocation)
+}
+
+func (w *World) queueCriticalInstanceRewardAccounts(actor *Player, members []*Player,
+	changes map[*Player]*model.Account, plan *criticalInstanceDeparture,
+	apply, publish, release func(), checkAllocation func() error) error {
+	return w.queueCriticalInstanceAccountsScoped(actor, members, changes, plan, false, apply, publish, release, checkAllocation)
+}
+
+func (w *World) queueCriticalInstanceAccountsScoped(actor *Player, members []*Player,
+	changes map[*Player]*model.Account, plan *criticalInstanceDeparture, retainParty bool,
+	apply, publish, release func(), checkAllocation func() error) error {
 	if w.criticalWrites == nil || actor == nil || plan == nil || apply == nil {
 		return errCriticalPersistenceIdentity
 	}
@@ -56,7 +68,7 @@ func (w *World) queueCriticalInstanceAccounts(actor *Player, members []*Player,
 		seen[p] = true
 		r := retained{p: p, account: accountStateSnapshot(p.Account), coins: maps.Clone(p.SpecialCoins),
 			trade: p.Trade, party: p.Party, x: p.X, y: p.Y, space: w.playerRuntimeInstanceID(p.ID)}
-		if p.Party != nil {
+		if retainParty && p.Party != nil {
 			r.partyMembers = slices.Clone(p.Party.Members)
 			// An ineligible party member may still remove or replace the party
 			// leader. Retain that lifecycle without moving or charging them.
@@ -105,7 +117,7 @@ func (w *World) queueCriticalInstanceAccounts(actor *Player, members []*Player,
 			if !reflect.DeepEqual(accountStateSnapshot(p.Account), r.account) || !maps.Equal(p.SpecialCoins, r.coins) ||
 				p.X != r.x || p.Y != r.y || w.playerRuntimeInstanceID(p.ID) != r.space ||
 				p.Trade != r.trade || (p.Trade != nil && *p.Trade != r.offer) ||
-				p.Party != r.party || (p.Party != nil && !slices.Equal(p.Party.Members, r.partyMembers)) {
+				(retainParty && (p.Party != r.party || (p.Party != nil && !slices.Equal(p.Party.Members, r.partyMembers)))) {
 				return errCriticalPersistenceIdentity
 			}
 		}

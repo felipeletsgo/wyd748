@@ -137,7 +137,7 @@ func (w *World) queueCriticalInstanceReward(inst *ItemInstance, now time.Time) e
 			}
 		}
 	}
-	err = w.queueCriticalInstanceAccounts(leader, members, map[*Player]*model.Account{leader: account}, plan,
+	err = w.queueCriticalInstanceRewardAccounts(leader, members, map[*Player]*model.Account{leader: account}, plan,
 		func() {
 			if slot >= 0 {
 				leader.Char.Inv[slot] = reward

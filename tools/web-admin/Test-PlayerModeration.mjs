@@ -20,7 +20,7 @@ function fixture(api, confirm = true) {
   };
   const exports = {};
   runInNewContext(code, { exports, document: { getElementById: node }, window: { confirm: () => confirm }, crypto: { randomUUID: () => 'operation-0000001' } });
-  const panel = exports.setupPlayerModeration(api, () => 'Falha HTTP.');
+  const panel = exports.setupPlayerModeration(api, () => 'HTTP request failed.');
   const player = { name: 'Knight', uid: 'char-1', account: 'Player', sessionId: 77 };
   const epoch = 'a'.repeat(32);
   const select = () => panel.select(player, epoch);
@@ -38,7 +38,7 @@ test('confirmation sends the selected identity and consumes matching receipt', a
   assert.equal(call.body.epoch, f.epoch);
   assert.equal(f.node('kick-submit').disabled, true);
   assert.equal(f.node('kick-retry').hidden, true);
-  assert.match(f.node('kick-message').textContent, /Jogador desconectado/);
+  assert.match(f.node('kick-message').textContent, /Player disconnected\./);
 });
 test('cancelled confirmation sends nothing', async () => {
   let calls = 0;
@@ -58,7 +58,7 @@ test('uncertain retry retains exact target/body and blocks target replacement', 
   f.panel.select({ ...f.player, uid: 'another', sessionId: 99 }, f.epoch);
   f.node('kick-retry').handlers.click(); await flush();
   assert.equal(bodies.length, 2); assert.equal(bodies[0], bodies[1]);
-  assert.match(f.node('kick-message').textContent, /Recibo recuperado/);
+  assert.match(f.node('kick-message').textContent, /Receipt recovered; the action was not repeated\./);
 });
 test('logout discards late response without altering new session controls', async () => {
   let resolve;
@@ -72,12 +72,12 @@ test('mismatched receipt remains uncertain and recoverable', async () => {
   const f = fixture(async () => ({ code: 'ok', operationId: 'different-operation', replayed: false }));
   f.select(); f.submit(); await flush();
   assert.equal(f.node('kick-retry').hidden, false);
-  assert.match(f.node('kick-message').textContent, /Resultado não confirmado/);
+  assert.match(f.node('kick-message').textContent, /Outcome not confirmed\./);
 });
 test('persistence failure is not reported as successful saving', async () => {
   const f = fixture(async (_path, _method, body) => ({ code: 'disconnected_persistence_failed', operationId: body.operationId, replayed: false }));
   f.select(); f.submit(); await flush();
-  assert.match(f.node('kick-message').textContent, /falha ao salvar/);
+  assert.match(f.node('kick-message').textContent, /Player disconnected, but saving failed\./);
   assert.equal(f.node('kick-retry').hidden, true);
 });
 test('older overview cannot enable moderation', () => {

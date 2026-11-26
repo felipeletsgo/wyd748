@@ -374,6 +374,16 @@ func (w *World) restoreInstanceState() error {
 		if !found || !resumableConfigOrWater(cfg) {
 			continue
 		}
+		pending := make(map[string]struct{}, len(saved.MemberCharacterUIDs))
+		for _, uid := range saved.MemberCharacterUIDs {
+			if uid := strings.TrimSpace(uid); uid != "" {
+				pending[uid] = struct{}{}
+			}
+		}
+		// A private room needs at least one character who can rejoin it.
+		if len(pending) == 0 && !sharedTimedInstance(cfg) {
+			continue
+		}
 		inst := &ItemInstance{
 			Config: cfgCopy(cfg), RuntimeID: saved.RuntimeID, State: saved.State,
 			CurrentStage: saved.CurrentStage, ScheduleEnd: saved.ScheduleEnd,
@@ -403,31 +413,6 @@ func (w *World) restoreInstanceState() error {
 			}
 			if !now.Before(inst.ScheduleEnd) {
 				inst.State = "combat"
-			}
-		}
-		if w.pendingInstanceMembers == nil {
-			w.pendingInstanceMembers = make(map[string]map[string]struct{})
-		}
-		if w.pendingInstanceLeaders == nil {
-			w.pendingInstanceLeaders = make(map[string]string)
-		}
-		if resumableInstance(inst) {
-			if len(saved.MemberCharacterUIDs) == 0 && !sharedTimedInstance(inst.Config) {
-				// An old snapshot without stable ownership cannot be safely
-				// reattached. Do not resurrect an unreachable event room.
-				continue
-			}
-			pending := make(map[string]struct{}, len(saved.MemberCharacterUIDs))
-			for _, uid := range saved.MemberCharacterUIDs {
-				if strings.TrimSpace(uid) != "" {
-					pending[strings.TrimSpace(uid)] = struct{}{}
-				}
-			}
-			if len(pending) > 0 {
-				w.pendingInstanceMembers[saved.RuntimeID] = pending
-			}
-			if leader := strings.TrimSpace(saved.LeaderCharacterUID); leader != "" {
-				w.pendingInstanceLeaders[saved.RuntimeID] = leader
 			}
 		}
 		if inst.CurrentStage < 0 {
@@ -473,6 +458,19 @@ func (w *World) restoreInstanceState() error {
 		}
 		if !scheduledNightmare(inst) && !saved.CombatDeadline.IsZero() {
 			setInstanceCombatDeadline(inst, saved.CombatDeadline)
+		}
+		// Publish reconnect records only after the room and its content are ready.
+		if len(pending) > 0 {
+			if w.pendingInstanceMembers == nil {
+				w.pendingInstanceMembers = make(map[string]map[string]struct{})
+			}
+			w.pendingInstanceMembers[saved.RuntimeID] = pending
+		}
+		if leader := strings.TrimSpace(saved.LeaderCharacterUID); leader != "" {
+			if w.pendingInstanceLeaders == nil {
+				w.pendingInstanceLeaders = make(map[string]string)
+			}
+			w.pendingInstanceLeaders[saved.RuntimeID] = leader
 		}
 		log.Printf("INSTANCE %q restored after restart", saved.RuntimeID)
 	}

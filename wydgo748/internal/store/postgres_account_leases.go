@@ -133,15 +133,23 @@ func claimAccountLeaseTx(ctx context.Context, tx pgx.Tx, key, process string, ch
 		WHERE l.account_key=$1 FOR UPDATE OF l`, key, AccountLeaseStaleAfter.Seconds()).Scan(&owner, &alive)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
-		if _, err := tx.Exec(ctx, `INSERT INTO account_leases(account_key,process,channel,session) VALUES($1,$2,$3,$4)
-			ON CONFLICT(account_key) DO NOTHING`, key, process, int16(channel), session); err != nil {
+		tag, err := tx.Exec(ctx, `INSERT INTO account_leases(account_key,process,channel,session) VALUES($1,$2,$3,$4)
+			ON CONFLICT(account_key) DO UPDATE SET channel=EXCLUDED.channel,session=EXCLUDED.session,claimed_at=now()
+			WHERE account_leases.process=EXCLUDED.process`, key, process, int16(channel), session)
+		if err != nil {
 			return "", err
 		}
-		// A concurrent claim may have inserted first; read the winner.
-		if err := tx.QueryRow(ctx, `SELECT process FROM account_leases WHERE account_key=$1`, key).Scan(&owner); err != nil {
+		// A concurrent claim may have inserted first; read and lock the winner.
+		if err := tx.QueryRow(ctx, `SELECT process FROM account_leases WHERE account_key=$1 FOR UPDATE`, key).Scan(&owner); err != nil {
 			return "", err
 		}
 		if owner == process {
+			if tag.String() == "INSERT 0 0" {
+				if _, err := tx.Exec(ctx, `UPDATE account_leases SET process=$2,channel=$3,session=$4,claimed_at=now()
+					WHERE account_key=$1`, key, process, int16(channel), session); err != nil {
+					return "", err
+				}
+			}
 			return "", nil
 		}
 		if !force {
@@ -211,17 +219,24 @@ var metricAccountLeaseFenced = expvar.NewInt("postgres_account_lease_fenced_tota
 
 // persistAccountSnapshots writes account rows after the lease fence. In a
 // registered game process the write locks the accounts' lease rows and is
-// rejected when another live process owns one. The shared lock keeps a
+// rejected when another live process owns one. A snapshot from a leased
+// login must still own its exact lease, even if the current row is absent.
+// The shared lock keeps a
 // takeover waiting until this transaction ends, so the new owner reads the
 // committed state. Without registration (tools, tests) there is no fence.
 func (s *PostgresStore) persistAccountSnapshots(ctx context.Context, tx pgx.Tx,
 	snapshots []*accountSnapshot, createOnly bool) error {
 	if process := s.leaseProcess.Load(); process != nil && len(snapshots) > 0 {
 		keys := make([]string, len(snapshots))
+		expected := make(map[string]int64)
 		for i, snapshot := range snapshots {
 			keys[i] = snapshot.key
+			if snapshot.leaseSession != 0 {
+				expected[snapshot.key] = snapshot.leaseSession
+			}
 		}
-		rows, err := tx.Query(ctx, `SELECT l.process, COALESCE(p.heartbeat_at >= now() - make_interval(secs => $2), false)
+		rows, err := tx.Query(ctx, `SELECT l.process, COALESCE(p.heartbeat_at >= now() - make_interval(secs => $2), false),
+			l.account_key, l.session
 			FROM account_leases l LEFT JOIN game_processes p ON p.process = l.process
 			WHERE l.account_key = ANY($1::text[]) ORDER BY l.account_key FOR SHARE OF l`,
 			keys, AccountLeaseStaleAfter.Seconds())
@@ -232,17 +247,24 @@ func (s *PostgresStore) persistAccountSnapshots(ctx context.Context, tx pgx.Tx,
 		for rows.Next() {
 			var owner string
 			var alive bool
-			if err := rows.Scan(&owner, &alive); err != nil {
+			var key string
+			var session int64
+			if err := rows.Scan(&owner, &alive, &key, &session); err != nil {
 				rows.Close()
 				return err
 			}
-			fenced = fenced || (owner != *process && alive)
+			if binding, bound := expected[key]; bound {
+				fenced = fenced || owner != *process || session != binding
+				delete(expected, key)
+			} else {
+				fenced = fenced || (owner != *process && alive)
+			}
 		}
 		rows.Close()
 		if err := rows.Err(); err != nil {
 			return err
 		}
-		if fenced {
+		if fenced || len(expected) != 0 {
 			metricAccountLeaseFenced.Add(1)
 			return ErrAccountLeaseFenced
 		}

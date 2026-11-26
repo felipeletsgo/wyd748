@@ -175,6 +175,9 @@ func startWebAdmin(cfg data.ServerConfig, source control.Source, registration ac
 			if err := db.Ping(ctx); err != nil {
 				return err
 			}
+			if server, ok := source.(interface{ ServerReadiness(context.Context) error }); ok {
+				return server.ServerReadiness(ctx)
+			}
 			return game.ChannelsReady(time.Now(), channelReadyHeartbeatAge)
 		},
 		GlobalDrop:          events,

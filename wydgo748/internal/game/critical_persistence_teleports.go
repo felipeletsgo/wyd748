@@ -33,7 +33,7 @@ func (w *World) queuePlayerTeleport(p *Player, proposed *model.Account, x, y uin
 
 func (w *World) queuePlayerTeleportState(p *Player, proposed *model.Account, x, y uint16,
 	operation string, publish func(), afterAck func(), reject func(), revive bool) error {
-	return w.queuePlayerTeleportSnapshot(p, proposed, x, y, operation, publish, afterAck, reject, revive, nil, false)
+	return w.queuePlayerTeleportSnapshot(p, proposed, x, y, operation, publish, afterAck, reject, revive, nil, false, nil)
 }
 
 // Counter-backed admission commits the balance and position together. A store
@@ -49,12 +49,12 @@ func (w *World) queuePlayerTeleportWithCounters(p *Player, proposed *model.Accou
 	state := buildCharState(p, w.now())
 	state.SpecialCoins = maps.Clone(counters)
 	return w.queuePlayerTeleportSnapshot(p, proposed, x, y, operation, publish, nil, nil, false,
-		&criticalCharacterState{uid: p.Char.UID, state: state}, false)
+		&criticalCharacterState{uid: p.Char.UID, state: state}, false, nil)
 }
 
 func (w *World) queuePlayerTeleportSnapshot(p *Player, proposed *model.Account, x, y uint16,
 	operation string, publish func(), afterAck func(), reject func(), revive bool, character *criticalCharacterState,
-	preserveHomeCity bool) error {
+	preserveHomeCity bool, destinationAllowed func(uint16, uint16) bool, releaseExtra ...func()) error {
 	if p == nil || p.Char == nil || p.Account == nil || proposed == nil ||
 		!bindCriticalPlayer(p).current(w) || w.criticalWrites == nil {
 		return errCriticalPersistenceIdentity
@@ -66,8 +66,11 @@ func (w *World) queuePlayerTeleportSnapshot(p *Player, proposed *model.Account, 
 	if err != nil {
 		return err
 	}
-	x, y, ok := w.resolvePlayerTeleportDestination(p, x, y)
-	if !ok || w.positionOccupiedExcept(x, y, nil, p) {
+	x, y, err = w.resolveCheckedTeleportDestination(p, x, y, destinationAllowed)
+	if err != nil {
+		return err
+	}
+	if w.positionOccupiedExcept(x, y, nil, p) {
 		return errors.New("critical teleport: no available destination")
 	}
 	// Access is fixed at admission. The zone guard handles later ownership
@@ -127,6 +130,16 @@ func (w *World) queuePlayerTeleportSnapshot(p *Player, proposed *model.Account, 
 				afterAck()
 			}
 		},
+		releaseQuarantine: func(string) {
+			if w.criticalTeleportTiles[tile] == p {
+				delete(w.criticalTeleportTiles, tile)
+			}
+			for _, fn := range releaseExtra {
+				if fn != nil {
+					fn()
+				}
+			}
+		},
 	}
 	returnErr := w.queueCriticalAccountWrite(p, proposed, criticalWrite{instances: departure.snapshot(),
 		instanceKeys: departure.keyed(w), character: character}, operation,
@@ -166,6 +179,7 @@ func criticalTeleportConsumable(action string) bool {
 
 func (w *World) admitTeleportConsumable(p *Player, slot byte, rule model.VolatileRule, req useItemRequest) {
 	x, y := rule.X, rule.Y
+	var destinationAllowed func(uint16, uint16) bool
 	fail := func(message string) {
 		resyncUsedItem(p.Session, p, slot)
 		if message != "" {
@@ -182,6 +196,7 @@ func (w *World) admitTeleportConsumable(p *Player, slot byte, rule model.Volatil
 			fail("No position saved.")
 			return
 		}
+		destinationAllowed = func(x, y uint16) bool { return w.canWarpToSavedPosition(p.Char, x, y) }
 	case "hunting_teleport":
 		if req.warpID < 1 || req.warpID > 10 || len(rule.Destinations) != 10 {
 			fail("")
@@ -208,7 +223,7 @@ func (w *World) admitTeleportConsumable(p *Player, slot byte, rule model.Volatil
 	if rule.Consume {
 		consumeOne(&proposed.Chars[p.CharSlot].Inv[slot])
 	}
-	var afterAck, reject func()
+	var afterAck, reject, releaseOX func()
 	if rule.Action == "ox_ticket" {
 		o := w.ox
 		o.admitting[p] = true
@@ -217,12 +232,17 @@ func (w *World) admitTeleportConsumable(p *Player, slot byte, rule model.Volatil
 			delete(o.admitting, p)
 			fail("OX entry could not be saved. Your Entrance Ticket was not consumed.")
 		}
+		releaseOX = func() { delete(o.admitting, p) }
 	}
 	if err := w.queuePlayerTeleportSnapshot(p, proposed, x, y, "teleport item",
 		func() { resyncUsedItem(p.Session, p, slot) }, afterAck, reject, false, nil,
-		rule.Action == "recall"); err != nil {
+		rule.Action == "recall", destinationAllowed, releaseOX); err != nil {
 		if rule.Action == "ox_ticket" {
 			delete(w.ox.admitting, p)
+		}
+		if errors.Is(err, errSavedPositionRestricted) {
+			fail(savedPositionRestrictedMessage)
+			return
 		}
 		fail("")
 		if !errors.Is(err, errCriticalPersistenceBusy) {

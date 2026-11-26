@@ -65,13 +65,17 @@ type criticalCharacterState struct {
 }
 
 type criticalPersistenceResult struct {
-	id  uint64
-	err error
+	id         uint64
+	err        error
+	finishedAt time.Time
+	class      persistenceClass
 }
 
 type criticalPersistenceJob struct {
-	id    uint64
-	write criticalWrite
+	id          uint64
+	write       criticalWrite
+	submittedAt time.Time
+	class       persistenceClass
 }
 
 // Certified adapters are optional while legacy stores/producers remain staged.
@@ -123,6 +127,7 @@ type criticalPersistencePending struct {
 	// background marks a detached autosave snapshot (W7). It holds no gameplay
 	// input: a later write of its participants is parked behind it instead.
 	background bool
+	class      persistenceClass
 	successors []uint64
 	// A parked job goes to a worker only after every predecessor it waits for
 	// is acknowledged, so an older snapshot can never commit after it.
@@ -191,7 +196,14 @@ func newCriticalPersistence(backend store.Store, workers, capacity int) (*critic
 				metricCriticalRunning.Add(1)
 				started := time.Now()
 				result := q.execute(job)
-				observeCriticalOutcome(result.err, time.Since(started))
+				result.finishedAt, result.class = time.Now(), job.class
+				latency := &persistenceLatency[job.class]
+				if !job.submittedAt.IsZero() {
+					latency.waitForWorker.record(started.Sub(job.submittedAt))
+				}
+				duration := result.finishedAt.Sub(started)
+				latency.worker.record(duration)
+				observeCriticalOutcome(result.err, duration)
 				metricCriticalRunning.Add(-1)
 				q.results <- result
 			}
@@ -415,9 +427,17 @@ func (q *criticalPersistence) submitOrdered(write criticalWrite, background bool
 	}
 	sort.Strings(keys)
 	id := q.lastID + 1
-	job := criticalPersistenceJob{id: id, write: snapshot}
-	pending := &criticalPersistencePending{keys: keys, uids: characterKeys, instances: write.instances != nil,
-		guilds: write.guilds != nil, submittedAt: time.Now(), background: background}
+	class := classifyCriticalWrite(write, background)
+	job := criticalPersistenceJob{id: id, write: snapshot, class: class, submittedAt: time.Now()}
+	pending := &criticalPersistencePending{
+		keys:        keys,
+		uids:        characterKeys,
+		instances:   write.instances != nil && (write.instanceKeys == nil || len(write.instanceKeys) > 0),
+		guilds:      write.guilds != nil && (write.guildKeys == nil || len(write.guildKeys) > 0),
+		submittedAt: job.submittedAt,
+		background:  background,
+		class:       class,
+	}
 	if len(predecessors) > 0 {
 		pending.parked, pending.waits, pending.waited = &job, len(predecessors), true
 		for holder := range predecessors {

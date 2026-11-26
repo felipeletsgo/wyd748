@@ -44,6 +44,7 @@ type ServerConfig struct {
 	CriticalPersistenceWorkers   uint32
 	CriticalPersistenceCapacity  uint32
 	SessionQueueCapacity         uint32
+	OutputBatchWindowMicros      uint32
 	WorldCommandQueueCapacity    uint32
 	AuthHashConcurrency          uint32
 	MaxConnections               uint32
@@ -111,11 +112,12 @@ type ServerConfig struct {
 	// LoadtestSpawn/LoadtestAccountPrefix are disabled by default. In staging
 	// they place bots directly on the test map without changing the spawn
 	// coordinate of real players.
-	LoadtestSpawn         model.CharacterSpawn
-	LoadtestAccountPrefix string
-	Gameplay              model.GameplayConfig
-	GuildWars             model.GuildWarConfig
-	Colosseum             model.ColosseumConfig
+	LoadtestSpawn          model.CharacterSpawn
+	LoadtestAccountPrefix  string
+	LoadtestSpawnGroupSize uint32
+	Gameplay               model.GameplayConfig
+	GuildWars              model.GuildWarConfig
+	Colosseum              model.ColosseumConfig
 }
 
 func DefaultServerConfig() ServerConfig {
@@ -263,6 +265,7 @@ func LoadServerConfig(path string) (ServerConfig, error) {
 		"guild_wars_timezone":              func(v string) error { cfg.GuildWars.Timezone = v; return nil },
 		"tower_war_hour":                   setUint32(&cfg.GuildWars.TowerHour),
 		"city_war_hour":                    setUint32(&cfg.GuildWars.CityHour),
+		"castle_war_hour":                  setUint32(&cfg.GuildWars.CastleHour),
 		"colosseum_enabled":                func(v string) error { b, err := strconv.ParseBool(v); cfg.Colosseum.Enabled = b; return err },
 		"colosseum_event_hour":             setUint32(&cfg.Colosseum.EventHour),
 		"listen_address":                   func(v string) error { cfg.ListenAddress = v; return nil },
@@ -273,6 +276,7 @@ func LoadServerConfig(path string) (ServerConfig, error) {
 		"critical_persistence_workers":     setUint32(&cfg.CriticalPersistenceWorkers),
 		"critical_persistence_capacity":    setUint32(&cfg.CriticalPersistenceCapacity),
 		"session_queue_capacity":           setUint32(&cfg.SessionQueueCapacity),
+		"output_batch_window_us":           setUint32(&cfg.OutputBatchWindowMicros),
 		"world_command_queue_capacity":     setUint32(&cfg.WorldCommandQueueCapacity),
 		"auth_hash_concurrency":            setUint32(&cfg.AuthHashConcurrency),
 		"max_connections":                  setUint32(&cfg.MaxConnections),
@@ -328,6 +332,7 @@ func LoadServerConfig(path string) (ServerConfig, error) {
 		"gameplay_log":                     func(v string) error { cfg.GameplayLog = strings.ToLower(v); return nil },
 		"debug_address":                    func(v string) error { cfg.DebugAddress = v; return nil },
 		"loadtest_spawn":                   setSpawn(&cfg.LoadtestSpawn),
+		"loadtest_spawn_group_size":        setUint32(&cfg.LoadtestSpawnGroupSize),
 		"loadtest_account_prefix": func(v string) error {
 			cfg.LoadtestAccountPrefix = strings.ToLower(strings.TrimSpace(v))
 			return nil
@@ -404,6 +409,9 @@ func LoadServerConfig(path string) (ServerConfig, error) {
 	}
 	if cfg.SessionQueueCapacity == 0 || cfg.SessionQueueCapacity > 8192 {
 		return ServerConfig{}, fmt.Errorf("%s: session_queue_capacity must be between 1 and 8192", path)
+	}
+	if cfg.OutputBatchWindowMicros > 1000 {
+		return ServerConfig{}, fmt.Errorf("%s: output_batch_window_us must be between 0 and 1000", path)
 	}
 	if cfg.WorldCommandQueueCapacity < 64 || cfg.WorldCommandQueueCapacity > 65536 {
 		return ServerConfig{}, fmt.Errorf("%s: world_command_queue_capacity must be between 64 and 65536", path)
@@ -488,6 +496,16 @@ func LoadServerConfig(path string) (ServerConfig, error) {
 	if cfg.DebugAddress != "" {
 		if err := ValidateDebugAddress(cfg.DebugAddress); err != nil {
 			return ServerConfig{}, fmt.Errorf("%s: debug_address: %w", path, err)
+		}
+	}
+	if cfg.LoadtestSpawnGroupSize > 16 ||
+		(cfg.LoadtestSpawnGroupSize > 0 && cfg.LoadtestAccountPrefix == "") {
+		return ServerConfig{}, fmt.Errorf("%s: loadtest_spawn_group_size requires a bot prefix and a value up to 16", path)
+	}
+	if cfg.LoadtestSpawnGroupSize > 0 {
+		if ValidateDebugAddress(cfg.ListenAddress) != nil ||
+			(cfg.Channel2Enabled && ValidateDebugAddress(cfg.Channel2Address) != nil) {
+			return ServerConfig{}, fmt.Errorf("%s: grouped load-test spawns require loopback game listeners", path)
 		}
 	}
 	if cfg.LoadtestAccountPrefix != "" {

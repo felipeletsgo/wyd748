@@ -66,6 +66,31 @@ func TestOnSkillAttackRejectsInvalidCastsBeforeResources(t *testing.T) {
 	}
 }
 
+func TestCoinArmorRejectsInsufficientGoldBeforeChargingSkill(t *testing.T) {
+	w, p, st := handlerTestWorld(t)
+	p.Char.Class = 3
+	p.Char.LearnedSkill = 1 << 14 // Global skill 86, Coin Armor.
+	p.Char.Gold = 499
+	p.Char.Score.Mastery[2] = 5
+	p.Char.Score.MaxMP, p.Char.Score.CurMP = 1_000, 1_000
+	applyScore(p.Char)
+	w.skills = map[int]model.SkillDef{86: {
+		Index: 86, Name: "Coin_Armor", ManaSpent: 10, Delay: 1,
+		AffectType: 1, AffectValue: 10, AffectTime: 10,
+	}}
+	beforeMP, beforePackets := playerCurMP(p.Char), p.Session.QueuedPacketsForTest()
+
+	w.onSkillAttack(p, skillCastRequest{Skill: 86, TargetID: p.ID, Motion: 5})
+
+	if p.Char.Gold != 499 || playerCurMP(p.Char) != beforeMP || len(p.SkillReady) != 0 || st.saves != 0 {
+		t.Fatalf("insufficient-gold cast mutated state: gold=%d mp=%d cooldowns=%v saves=%d",
+			p.Char.Gold, playerCurMP(p.Char), p.SkillReady, st.saves)
+	}
+	if p.Session.QueuedPacketsForTest() != beforePackets+1 {
+		t.Fatal("insufficient-gold cast did not report the cost requirement")
+	}
+}
+
 func TestSkillAttackBlessRevivalRematerializesDeadPartyMember(t *testing.T) {
 	caster, _ := networkedTestPlayer(1, "Foema", 2100, 2100)
 	target, _ := networkedTestPlayer(2, "Target", 2101, 2100)

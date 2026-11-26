@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"wydgo/internal/model"
@@ -89,6 +90,7 @@ func TestSaveGameStateRejectsInvalidTransactionalInputs(t *testing.T) {
 	}{
 		{name: "nil account", accounts: []*model.Account{nil}},
 		{name: "unsafe account name", accounts: []*model.Account{{Name: "../outside", PasswordHash: "hash"}}},
+		{name: "invalid account contents", accounts: []*model.Account{{Name: "player"}}},
 		{name: "duplicate case-insensitive account", accounts: []*model.Account{
 			{Name: "same", PasswordHash: "hash"}, {Name: "SAME", PasswordHash: "hash"},
 		}},
@@ -96,6 +98,15 @@ func TestSaveGameStateRejectsInvalidTransactionalInputs(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			if err := st.SaveAccounts(test.accounts...); err == nil {
 				t.Fatal("accepted invalid transaction accounts")
+			}
+			entries, err := os.ReadDir(st.dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, entry := range entries {
+				if strings.HasPrefix(entry.Name(), ".account-txn-") {
+					t.Fatalf("invalid transaction left journal %q", entry.Name())
+				}
 			}
 		})
 	}

@@ -218,11 +218,12 @@ func TestSephiraCannonAndThornWallLifecycle(t *testing.T) {
 	}
 
 	vine := model.NPCDef{
-		Name: "Vinha", Tipo: model.TipoNPC,
+		Name: "WallFixture", Tipo: model.TipoNPC,
 		Score: &model.Score{
 			Version: model.ScoreVersion, MaxHP: 500, CurHP: 100,
 		},
 	}
+	w.npcRoles.ThornWall = vine.Name
 	w.npcs = []model.NPCDef{vine}
 	w.nextMobID = firstMobID
 	skill := model.SkillDef{Index: 98, Range: 6}

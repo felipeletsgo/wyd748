@@ -1,12 +1,14 @@
 package game
 
 import (
+	"errors"
 	"fmt"
 	"path/filepath"
 	"testing"
 
 	"wydgo/internal/control"
 	"wydgo/internal/data"
+	"wydgo/internal/model"
 )
 
 func gotoTestWorld(t *testing.T, authorized bool) (*World, *Player) {
@@ -53,6 +55,65 @@ func TestStaffGotoRequiresCapabilityAndPublicMap(t *testing.T) {
 	w.setPlayerInstanceIndex(p.ID, "room")
 	if !w.staffGoto(p.Session, p, "2300 2200") || p.X != 2100 {
 		t.Fatal("/goto must refuse, not bypass, an instance")
+	}
+}
+
+func TestStaffGotoRejectsUnsafePlayerStatesAndCityWar(t *testing.T) {
+	for _, test := range []struct {
+		name  string
+		setup func(*World, *Player)
+	}{
+		{name: "dead", setup: func(_ *World, p *Player) { setPlayerCurHP(p.Char, 0) }},
+		{name: "poisoned persistence", setup: func(_ *World, p *Player) { p.PersistencePoisoned = true }},
+		{name: "trade", setup: func(_ *World, p *Player) { p.Trade = &TradeState{} }},
+		{name: "ghost shop", setup: func(_ *World, p *Player) { p.GhostShop = &GhostShop{} }},
+		{name: "city war", setup: func(w *World, p *Player) { w.cityFighters = map[*Player]cityFighter{p: {city: 0, guild: 1}} }},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			w, p := gotoTestWorld(t, true)
+			test.setup(w, p)
+			before := p.Session.QueuedPacketsForTest()
+			if !w.staffGoto(p.Session, p, "2300 2200") {
+				t.Fatal("unsafe /goto request was not consumed")
+			}
+			if p.X != 2100 || p.Y != 2100 || p.Char.X != 2100 || p.Char.Y != 2100 {
+				t.Fatalf("unsafe /goto moved player to (%d,%d)", p.X, p.Y)
+			}
+			if p.Session.QueuedPacketsForTest() != before+1 {
+				t.Fatal("unsafe /goto did not send one rejection message")
+			}
+		})
+	}
+}
+
+func TestStaffGotoRejectsBlockedSearchAndPersistenceFailure(t *testing.T) {
+	t.Run("no walkable tile in bounded search", func(t *testing.T) {
+		w, p := gotoTestWorld(t, true)
+		w.terrain = loadedFlatTerrain()
+		const x, y = 2300, 2200
+		for py := y - gotoSearchRadius; py <= y+gotoSearchRadius; py++ {
+			for px := x - gotoSearchRadius; px <= x+gotoSearchRadius; px++ {
+				w.terrain.Height[py*model.TerrainWidth+px] = model.TerrainBlockedByte
+			}
+		}
+		if !w.staffGoto(p.Session, p, "2300 2200") || p.X != 2100 || p.Y != 2100 {
+			t.Fatal("/goto accepted a target with no walkable tile in range")
+		}
+	})
+
+	t.Run("account save failure leaves player in place", func(t *testing.T) {
+		w, p := gotoTestWorld(t, true)
+		store := w.store.(*craftStore)
+		store.err = errors.New("injected teleport persistence failure")
+		if !w.staffGoto(p.Session, p, "2300 2200") || p.X != 2100 || p.Y != 2100 || store.saves != 1 {
+			t.Fatal("/goto moved the player or skipped the rejected persistence write")
+		}
+	})
+}
+
+func TestNearestWalkableSkipsWorldBoundary(t *testing.T) {
+	if _, _, ok := (&World{}).nearestWalkable(0, 0, 0); ok {
+		t.Fatal("world boundary was accepted as a staff destination")
 	}
 }
 

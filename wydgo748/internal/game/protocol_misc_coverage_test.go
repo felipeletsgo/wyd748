@@ -120,24 +120,32 @@ func TestPlayerChallengeClearsInviteWhenChallengerLeaves(t *testing.T) {
 	}
 }
 
-func TestPlayerChallengeAcceptsDefaultAndAllVsAllModes(t *testing.T) {
-	for _, mode := range []uint32{0, 2, 3} {
-		t.Run(map[uint32]string{0: "default", 2: "10 vs 10", 3: "all vs all"}[mode], func(t *testing.T) {
+func TestPlayerChallengeAcceptsAllMenuModes(t *testing.T) {
+	for _, mode := range []uint32{0, 1, 2, 3} {
+		t.Run(map[uint32]string{0: "duel", 1: "5 vs 5", 2: "10 vs 10", 3: "all vs all"}[mode], func(t *testing.T) {
 			challenger, _ := networkedTestPlayer(1, "Challenger", 2100, 2100)
 			target, _ := networkedTestPlayer(2, "Target", 2101, 2100)
-			w := worldWithNetworkedPlayers(challenger, target)
+			ally1, _ := networkedTestPlayer(3, "AllyOne", 2102, 2100)
+			ally2, _ := networkedTestPlayer(4, "AllyTwo", 2103, 2100)
+			challenger.Party = &Party{Members: []*Player{challenger, ally1}}
+			target.Party = &Party{Members: []*Player{target, ally2}}
+			ally1.Party, ally2.Party = challenger.Party, target.Party
+			w := worldWithNetworkedPlayers(challenger, target, ally1, ally2)
 			challenger.show(target.ID)
 			w.onPlayerChallenge(challenger.Session,
 				wire.StandardParm2(wire.OpPlayerChallenge, challenger.ID, uint32(target.ID), mode))
-			challengerBefore := challenger.Session.QueuedPacketsForTest()
-			targetBefore := target.Session.QueuedPacketsForTest()
-
 			w.onPlayerChallenge(target.Session,
 				wire.StandardParm2(wire.OpPlayerChallenge, target.ID, uint32(challenger.ID), 4))
 
-			if challenger.Session.QueuedPacketsForTest() != challengerBefore+1 ||
-				target.Session.QueuedPacketsForTest() != targetBefore+1 {
-				t.Fatalf("mode %d acceptance did not notify both players", mode)
+			want := 4
+			if mode == 0 {
+				want = 2
+			}
+			if m := w.playerChallenge; m == nil || len(m.seats) != want || m.mode != mode {
+				t.Fatalf("mode %d did not start the expected roster", mode)
+			}
+			if mode != 0 && (w.canInitiatePvP(challenger, ally1) || !w.canInitiatePvP(challenger, ally2)) {
+				t.Fatal("match sides do not protect teammates and admit rivals")
 			}
 		})
 	}

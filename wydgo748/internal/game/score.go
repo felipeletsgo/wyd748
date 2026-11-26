@@ -247,13 +247,23 @@ func playerCon(ch *model.Char) int {
 
 func restorePlayerHP(ch *model.Char, amount uint32) uint32 {
 	old := playerCurHP(ch)
-	setPlayerCurHP(ch, minU32(playerMaxHP(ch), old+amount))
+	maxHP := playerMaxHP(ch)
+	sum := uint64(old) + uint64(amount)
+	if sum > uint64(maxHP) {
+		sum = uint64(maxHP)
+	}
+	setPlayerCurHP(ch, uint32(sum))
 	return playerCurHP(ch) - old
 }
 
 func restorePlayerMP(ch *model.Char, amount uint32) uint32 {
 	old := playerCurMP(ch)
-	setPlayerCurMP(ch, minU32(playerMaxMP(ch), old+amount))
+	maxMP := playerMaxMP(ch)
+	sum := uint64(old) + uint64(amount)
+	if sum > uint64(maxMP) {
+		sum = uint64(maxMP)
+	}
+	setPlayerCurMP(ch, uint32(sum))
 	return playerCurMP(ch) - old
 }
 

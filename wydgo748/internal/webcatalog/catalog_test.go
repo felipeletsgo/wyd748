@@ -71,6 +71,26 @@ func fixture() model.Catalog {
 	return model.Catalog{Items: map[uint16]model.ItemDef{5000: {Index: 5000, Mesh: -1, Texture: 0, Name: "Heaven's_Dust", Price: 123}}, Skills: map[int]model.SkillDef{0: {Index: 0, Name: "Historical internal name", ManaSpent: 5, Delay: 3}}}
 }
 
+func TestEqualSourcesChecksLengthAndEverySource(t *testing.T) {
+	a := []Source{{File: "items.csv", SHA256: "items-hash"}, {File: "skills.csv", SHA256: "skills-hash"}}
+	if !equalSources(a, append([]Source(nil), a...)) {
+		t.Fatal("identical source manifests differ")
+	}
+	if equalSources(a, a[:1]) {
+		t.Fatal("source manifest with a missing entry matched")
+	}
+	changedFile := append([]Source(nil), a...)
+	changedFile[1].File = "other.csv"
+	if equalSources(a, changedFile) {
+		t.Fatal("source file change was not detected")
+	}
+	changedHash := append([]Source(nil), a...)
+	changedHash[1].SHA256 = "changed-hash"
+	if equalSources(a, changedHash) {
+		t.Fatal("source content change was not detected")
+	}
+}
+
 func TestProjectRejectsInvalidBindings(t *testing.T) {
 	for _, scenario := range []struct {
 		name   string

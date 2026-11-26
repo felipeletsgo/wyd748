@@ -4,11 +4,12 @@ Checks the single rules file and its Claude Code import, Claude Code skill
 pointers, documentation placement, and reproducible inventory.
 #>
 [CmdletBinding()]
-param([switch]$UpdateMap)
+param([switch]$UpdateMap, [string]$BaseRef, [switch]$AllowClientConfigChange)
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
+$configPath = 'tmproject/client748/config.txt'
 $mapPath = Join-Path $repoRoot 'DOCS/documentation-map.md'
 $issues = [Collections.Generic.List[string]]::new()
 foreach ($file in Get-ChildItem -LiteralPath $repoRoot -File) {
@@ -285,6 +286,28 @@ $ignored = @(& git -C $repoRoot ls-files --others --ignored --exclude-standard -
 if ($LASTEXITCODE -ne 0) { $issues.Add('Cannot list ignored files with git.') }
 foreach ($path in $ignored) {
     if ($path -notmatch $allowedIgnored) { $issues.Add("Generated artifact outside build/: $path") }
+}
+
+$forbiddenTracked = '^(?:build/|tmproject/(?:build/|TMProject748/(?:build|bin|obj)/)|wydgo748/(?:build|bin|obj|runtime)/)' +
+    '|(?:\.(?:coverprofile|prof|pprof)$|(?:^|/)(?:coverage\.out|cover\.out|\$CoverageProfile|\$pvpProfile)$)'
+$tracked = @(& git -C $repoRoot -c core.quotepath=false ls-files --cached)
+if ($LASTEXITCODE -ne 0) { $issues.Add('Cannot list tracked files with git.') }
+foreach ($path in $tracked) {
+    if ($path -match $forbiddenTracked) { $issues.Add("Generated artifact in Git: $path") }
+}
+
+$stagedConfig = @(& git -C $repoRoot diff --cached --name-only -- $configPath)
+if ($LASTEXITCODE -ne 0) { $issues.Add('Cannot check staged client configuration.') }
+if ($stagedConfig.Count -and -not $AllowClientConfigChange) {
+    $issues.Add("Runtime configuration staged: $configPath. Verify an intentional template update with -AllowClientConfigChange.")
+}
+$localConfig = @(& git -C $repoRoot diff --name-only -- $configPath)
+if ($LASTEXITCODE -ne 0) { $issues.Add('Cannot check local client configuration.') }
+if ($localConfig.Count) { Write-Warning "Local runtime settings differ in $configPath. Review before staging." }
+if ($BaseRef -and $BaseRef -notmatch '^0+$') {
+    $committedConfig = @(& git -C $repoRoot diff --name-only $BaseRef HEAD -- $configPath)
+    if ($LASTEXITCODE -ne 0) { $issues.Add('Cannot compare the client configuration with the validation base.') }
+    if ($committedConfig.Count) { Write-Warning "Client settings template changed in $configPath. Confirm the distributed defaults were intended." }
 }
 
 if ($issues.Count) { throw ($issues -join "`n") }

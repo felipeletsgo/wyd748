@@ -11,6 +11,9 @@ import (
 	"wydgo/internal/model"
 )
 
+const loadtestBotMaxHP uint32 = 100_000
+const loadtestBotDefense uint32 = 100_000
+
 // AccountStore e o subconjunto de persistencia usado pelo provisionador. A
 // conta de origem nunca e mutada; cada bot e uma conta nova com UIDs novos.
 type AccountStore interface {
@@ -31,6 +34,7 @@ type ProvisionConfig struct {
 	AccountPrefix   string
 	CharacterPrefix string
 	BotPassword     string
+	CombatProfile   string
 }
 
 type ProvisionResult struct {
@@ -76,6 +80,9 @@ func (c ProvisionConfig) normalize() (ProvisionConfig, error) {
 	}
 	if !account.ValidPassword(c.BotPassword) {
 		return c, fmt.Errorf("senha dos bots deve ter 4 a 10 caracteres ASCII visiveis")
+	}
+	if c.CombatProfile != "" && c.CombatProfile != CombatProfileFoema {
+		return c, fmt.Errorf("unknown load-test combat profile %q", c.CombatProfile)
 	}
 	return c, nil
 }
@@ -141,6 +148,9 @@ func ProvisionBotsFromSource(target, source AccountStore, cfg ProvisionConfig) (
 	if err != nil {
 		return result, err
 	}
+	if cfg.CombatProfile == CombatProfileFoema && origin.Class != 1 {
+		return result, errors.New("foema combat profile requires a Foema source")
+	}
 	hash, err := account.HashPassword(cfg.BotPassword)
 	if err != nil {
 		return result, fmt.Errorf("gerar hash dos bots: %w", err)
@@ -151,6 +161,9 @@ func ProvisionBotsFromSource(target, source AccountStore, cfg ProvisionConfig) (
 		clone, err := cloneForLoadtest(origin, accountName, charName, hash)
 		if err != nil {
 			return result, fmt.Errorf("clonar bot %s: %w", accountName, err)
+		}
+		if cfg.CombatProfile == CombatProfileFoema {
+			prepareFoema(&clone.Chars[0])
 		}
 		if err := target.CreateAccount(clone); err != nil {
 			if isAlreadyExists(err) {
@@ -258,6 +271,19 @@ func cloneForLoadtest(origin *model.Char, accountName, charName, passwordHash st
 		clone.Inv[i].UID = ""
 	}
 	clone.NextExp = 0
+	// Keep load bots alive and make every server-validated attack inexpensive.
+	// The production recalculation adds level, attributes, equipment, and
+	// passives; reset those inputs to a level-one, unequipped character.
+	extended.Level = 1
+	extended.Attack = 0
+	extended.MagicAttack = 0
+	extended.Defense = loadtestBotDefense
+	extended.MaxHP = loadtestBotMaxHP
+	extended.CurHP = loadtestBotMaxHP
+	clear(extended.Mastery[:])
+	clone.LearnedSkill = 0
+	clone.SecondaryLearnedSkill = 0
+	clear(clone.Equip[:])
 	acc := &model.Account{
 		Name:         accountName,
 		PasswordHash: passwordHash,

@@ -108,6 +108,21 @@ int RunAttackTargetStateTests(int& checks)
     const short damages[]{-32768, -32767, -100, -7, -6, -5, -1, 0, 1, 5, 99, 100, 101, 32767};
     const int rates[]{1, 2, 3, 127};
 
+    const unsigned int maximumMp = 10107;
+    unsigned int currentMp = maximumMp - 414;
+    unsigned int pendingMp = maximumMp;
+    attack_target::ApplyMonsterManaDrain(currentMp, pendingMp, 0);
+    check(currentMp == maximumMp - 414, "a hit without mana cost preserves the confirmed MP");
+    attack_target::ApplyMonsterManaDrain(currentMp, pendingMp, 450);
+    check(currentMp == maximumMp - 864 && pendingMp == currentMp,
+        "a legacy mana drain starts at current MP, even with a stale request value");
+    attack_target::ApplyMonsterManaDrain(currentMp, pendingMp, 0);
+    check(currentMp == maximumMp - 864, "the next hit does not restore MP between pulses");
+    currentMp = maximumMp;
+    pendingMp = currentMp;
+    attack_target::ApplyMonsterManaDrain(currentMp, pendingMp, 11000);
+    check(currentMp == 0 && pendingMp == 0, "drain after a regeneration snapshot saturates at zero");
+
     for (unsigned int curHp : hps)
         for (unsigned int bigHp : hps)
             for (unsigned int bigPool : {0u, 1u})

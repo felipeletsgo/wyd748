@@ -25,7 +25,7 @@ func historicalMonsterAttackSkill(bar [4]byte, roll int) int {
 
 func (w *World) hellGateCombatSkill(m *Mob) (model.SkillDef, bool) {
 	inst := w.instanceForMob(m)
-	if hellGatePopulation(inst) == nil || m == nil || m.Def == nil || m.Def.Name != "HG_SkelMage" {
+	if hellGatePopulation(inst) == nil || !mobHasTemplate(m, w.npcRoles.HellGateMage) {
 		return model.SkillDef{}, false
 	}
 	if _, owned := inst.MobIDs[m.ID]; !owned {

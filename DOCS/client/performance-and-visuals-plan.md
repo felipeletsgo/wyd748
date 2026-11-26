@@ -298,6 +298,46 @@ emitters and identify any remaining family. Do not treat completed cleanup as pe
   one call per particle (`WeatherParticles.h`), and attribute lookups stay
   inside the map.
 
+### 8. Terrain pass work reduction (2026-11-21)
+
+`MODERNIZACAO_COMPATIVEL`. The overnight run mostly measured the 15 FPS
+background mode. Use it for stability evidence. Measure foreground frame
+time separately.
+
+- Reuse terrain LOD steps per axis and the quake amplitude per pass. Keep
+  tile order, visibility, texture cache refreshes, and lava updates.
+- Bind the terrain vertex layout once per standard pass. Retry failed
+  binds and keep per-tile binds in special dungeon and legacy passes.
+- AUTOMATED TESTED: 16,448 camera/tile pairs preserve LOD steps. In 11,520
+  isolated cases, both versions produced the same tile, texture, effect-call,
+  and draw traces. The offscreen Direct3D9 fixture matched all 2,304 pixels
+  per case with visible and culled tiles. Its layout binds fell from 12 to 1.
+  Release passed with 3,203,135 architecture checks, 295 socket checks,
+  and 148 crash capture checks.
+- CLIENT-TESTED pending. Compare foreground frame times during camera turns
+  and traversal at terrain borders, in dungeons, and near water or lava.
+  Keep texture lookup order until traversal data can rule out reload stalls.
+
+### 9. Combat glyph and terrain UV work reduction (2026-11-21)
+
+`MODERNIZACAO_COMPATIVEL`. Read combat text from its existing buffer. Submit
+consecutive glyphs with the same texture together within each combat label.
+Keep glyph order, geometry, color, and blend state. Each target keeps its label.
+
+Prepare standard terrain UVs after the visibility test. Keep texture requests
+in tile order to warm the cache. Special dungeon tiles keep their effect path.
+
+- AUTOMATED TESTED. Compare both C++ render paths in 648 offscreen Direct3D9
+  cases with ten separate combat labels. Pixels, triangle counts, and final
+  blend states matched. Ten five-digit labels on one texture used 10 draws
+  instead of 50. Cases cover critical hits, healing, `MISS`, scale changes,
+  mixed textures, and unavailable textures.
+- AUTOMATED TESTED. In 11,520 isolated terrain cases, visible vertices and
+  texture and effect calls matched. Standard UV corner updates fell from
+  5,058,980 to 1,004,864 in that fixture.
+- CLIENT-TESTED pending for a foreground A/B run in combat and during map
+  crossings. The isolated counts measure submitted work and trace equality.
+
 ## Validation states
 
 - AUTOMATED TESTED: `ClientSettingsTests`, `PerfTraceTests`,

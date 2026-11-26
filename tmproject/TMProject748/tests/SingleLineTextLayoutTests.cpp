@@ -33,8 +33,9 @@ int RunSingleLineTextLayoutTests(int& checks)
     check(field_caption_layout::IsBoundedCaption(513, 5769), "resistance caption opts in");
     check(field_caption_layout::IsBoundedCaption(1905, 5786), "skill points caption opts in");
     check(field_caption_layout::IsBoundedCaption(0x7F410000u, 0) &&
-        field_caption_layout::IsBoundedCaption(0x7F410000u, 0x7F410003u),
-        "drop-search captions and editable queries opt into measured width limits");
+        field_caption_layout::IsBoundedCaption(0x7F410000u, 0x7F410003u) &&
+        field_caption_layout::IsBoundedCaption(0x7F431000u, 0),
+        "Helper extension captions and edits opt into measured width limits");
     for (unsigned int id = 5781; id <= 5785; ++id)
         check(field_caption_layout::IsBoundedCaption(513, id), "character title opts in");
     for (unsigned int id = 5788; id <= 5791; ++id)
@@ -120,15 +121,27 @@ int RunSingleLineTextLayoutTests(int& checks)
         {1889, 6050, 14, 40, 90, 2, 2, "Confian\xE7" "a"},
         {1889, 6052, 14, 220, 90, 2, 2, "Espada M\xE1gica"},
         {1905, 5786, 51, 400, 60, 8, 2, "Pts. Hab."},
-        {0x7F410000u, 0, 414, 76, 84, 2, 2, "Base chance"},
-        {0x7F410000u, 0, 414, 76, 84, 2, 2, "Chance base"},
-        {0x7F410000u, 0, 506, 76, 96, 2, 2, "With bonus"},
-        {0x7F410000u, 0, 506, 76, 96, 2, 2, "Com b\xF4nus"},
-        {0x7F410000u, 0, 410, 56, 192, 2, 2, "B\xF4nus de drop: +100%"},
-        {0x7F410000u, 0, 16, 284, 588, 2, 2, "Chance per eligible kill; combines independent item rolls."},
-        {0x7F410000u, 0, 16, 284, 588, 2, 2, "Chance por abate eleg\xEDvel; combina rolagens independentes."},
-        {0x7F410000u, 0, 16, 300, 588, 2, 2, "Your bonus changes normal rates; fixed rewards are unchanged."},
-        {0x7F410000u, 0, 16, 300, 588, 2, 2, "Seu b\xF4nus altera taxas normais; recompensas fixas n\xE3o mudam."},
+        {0x7F410000u, 0, 284, 68, 86, 2, 2, "Base chance"},
+        {0x7F410000u, 0, 284, 68, 86, 2, 2, "Chance base"},
+        {0x7F410000u, 0, 374, 68, 90, 2, 2, "With bonus"},
+        {0x7F410000u, 0, 374, 68, 90, 2, 2, "Com b\xF4nus"},
+        {0x7F410000u, 0, 0, 46, 464, 2, 2, "B\xF4nus de drop: +100%"},
+        {0x7F410000u, 0, 0, 278, 464, 2, 2, "Chance per eligible kill. Item rolls are independent."},
+        {0x7F410000u, 0, 0, 278, 464, 2, 2, "Chance por abate eleg\xEDvel. As rolagens s\xE3o independentes."},
+        {0x7F410000u, 0, 0, 294, 464, 2, 2, "Bonus affects normal rates. Fixed rewards keep their rates."},
+        {0x7F410000u, 0, 0, 294, 464, 2, 2, "O b\xF4nus afeta taxas normais. Pr\xEAmios fixos mant\xEAm a chance."},
+        {0x7F431000u, 0, 0, 133, 252, 2, 2, "Nenhum grupo listado."},
+        {0x7F431000u, 0, 0, 311, 464, 2, 2, "Grupo mudou ou est\xE1 indispon\xEDvel. Selecione novamente."},
+        {0x7F431000u, 0, 0, 0, 146, 8, 4, "WWWWWWWWWWWWW"},
+        {0x7F431000u, 0, 146, 0, 42, 2, 2, "13/13"},
+        {0x7F431000u, 0, 188, 0, 64, 2, 2, "Com senha"},
+        {0x7F431000u, 0, 262, 0, 202, 8, 4, "WWWWWWWWWWWWW  (L\xED" "der)"},
+        {0x7F431000u, 0, 262, 21, 112, 2, 2, "Grupo com senha"},
+        {0x7F431000u, 0, 0, 267, 464, 2, 2, "Expulsar WWWWWWWWWWWWW do grupo?"},
+        {0x7F431000u, 0, 0, 267, 464, 2, 2, "Passar a lideran\xE7" "a para WWWWWWWWWWWWW?"},
+        {0x7F431000u, 0, 0, 267, 252, 2, 2, "Defina a senha do novo grupo."},
+        {0x7F431000u, 0, 124, 278, 128, 2, 2, "Create with password"},
+        {0x7F431000u, 0, 262, 288, 132, 2, 2, "Transferir lideran\xE7" "a"},
     };
 
     // Measure the reported captions and representative values with real GDI

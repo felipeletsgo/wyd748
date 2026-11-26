@@ -34,7 +34,6 @@ var towerWarArena = warRect{2476, 1852, 2545, 1918}
 
 // DestinyServer NPCGener.txt: EndlessTower and Torre_de_Thor share this
 // arena anchor. W2PP uses a generator, not the arena midpoint.
-const towerWarSpawnX, towerWarSpawnY uint16 = 2507, 1873
 const towerWarWarningMinutes = 5
 const towerWarDuration = 30 * time.Minute
 
@@ -202,6 +201,12 @@ func (w *World) tickGuildWars(now time.Time) {
 	if w.criticalGuildReserved() {
 		return
 	}
+	if err := w.tickNoatum(local); err != nil {
+		log.Printf("Noatum war: %v", err)
+	}
+	if w.criticalGuildReserved() {
+		return
+	}
 	w.cleanCityArena()
 	w.syncCityArenaGates(now)
 	if err := w.deliverWarMedal(); err != nil {
@@ -321,23 +326,18 @@ func (w *World) warTower() *Mob {
 }
 
 func (w *World) spawnWarTower() error {
-	var def *model.NPCDef
-	for i := range w.npcs {
-		if strings.EqualFold(w.npcs[i].Name, "Torre") {
-			def = &w.npcs[i]
-			break
-		}
-	}
+	tower := w.npcRoles.TowerWar
+	def := w.npcTemplate(tower.Template)
 	if def == nil || def.Score == nil {
-		return fmt.Errorf("Torre NPC template unavailable")
+		return fmt.Errorf("tower war NPC template %q unavailable", tower.Template)
 	}
 	// Retain the installed 7.48 visual and HP/defense, but not its legacy
 	// merchant flag, AI, loot, exp or corrupted mastery/critical fields.
 	copyDef, score := *def, *def.Score
 	copyDef.Score, copyDef.Tipo, copyDef.Carry, copyDef.Gold, copyDef.ExpReward = &score, "monstro", nil, 0, 0
 	score.Merchant, score.AttackRun, score.Attack, score.Critical = 0, 0, 0, 0
-	x, y := w.findFreePosition(towerWarSpawnX, towerWarSpawnY, 3)
-	if !w.terrain.Walkable(x, y) {
+	x, y := w.findFreePosition(tower.X, tower.Y, 3)
+	if !towerWarArena.contains(x, y) || w.positionOccupiedExcept(x, y, nil, nil) {
 		return fmt.Errorf("tower spawn blocked")
 	}
 	id := w.allocMobID()
@@ -674,6 +674,12 @@ func (w *World) guildWarPvP(a, b *Player) (allowed, handled bool) {
 		// Public wars neither override a private runtime's combat policy nor
 		// authorize attacks between different gameplay spaces.
 		return false, aSpace != bSpace
+	}
+	if len(w.npcRoles.NoatumTowers) != 0 && (noatumArena.contains(a.X, a.Y) || noatumArena.contains(b.X, b.Y)) {
+		ga, _ := w.guildOf(a.Char)
+		gb, _ := w.guildOf(b.Char)
+		return w.noatumBattleActive(w.now()) && noatumArena.contains(a.X, a.Y) && noatumArena.contains(b.X, b.Y) &&
+			w.channelWarEligible(a) && w.channelWarEligible(b) && ga != nil && gb != nil && ga.ID != gb.ID, true
 	}
 	for i, z := range cityWarZones {
 		if z.arena.contains(a.X, a.Y) || z.arena.contains(b.X, b.Y) {

@@ -1064,8 +1064,7 @@ int TMHuman::OnPacketSendItem(MSG_STANDARD* pStd)
             pFScene->GetCargoCellForSlot(pSendItem->DestPos, CellIndexX, CellIndexY);
             auto pGrid = pFScene->GetCargoGridForSlot(pSendItem->DestPos);
 
-            // An unbound Cargo grid suppresses only its visual projection.
-            // Keep the committed slot and common appearance/HUD finalization.
+            // Keep the committed slot and HUD refresh when Cargo has no grid.
             if (pGrid)
             {
                 SGridControlItem* pOldGridItem = pGrid->PickupAtItem(CellIndexX, CellIndexY);
@@ -1091,21 +1090,25 @@ int TMHuman::OnPacketSendItem(MSG_STANDARD* pStd)
         }
     }
 
-    SetPacketMOBItem(pMobData);
-    SetCharHeight(static_cast<float>(m_stScore.Con));
-    SetRace(pMobData->Equip[0].sIndex);
-
-    if (m_nWeaponTypeL == 41)
+    // Carry and Cargo snapshots do not change the equipped model.
+    if (pSendItem->DestType == 0)
     {
-        m_stLookInfo.RightMesh = m_stLookInfo.LeftMesh;
-        m_stLookInfo.RightSkin = m_stLookInfo.LeftSkin;
-        m_stSancInfo.Sanc6 = m_stSancInfo.Sanc7;
-        m_stSancInfo.Legend6 = m_stSancInfo.Legend7;
-    }
+        SetPacketMOBItem(pMobData);
+        SetCharHeight(static_cast<float>(m_stScore.Con));
+        SetRace(pMobData->Equip[0].sIndex);
 
-    InitObject();
-    CheckWeapon(pMobData->Equip[6].sIndex, pMobData->Equip[7].sIndex);
-    InitAngle(0, m_fAngle, 0);
+        if (m_nWeaponTypeL == 41)
+        {
+            m_stLookInfo.RightMesh = m_stLookInfo.LeftMesh;
+            m_stLookInfo.RightSkin = m_stLookInfo.LeftSkin;
+            m_stSancInfo.Sanc6 = m_stSancInfo.Sanc7;
+            m_stSancInfo.Legend6 = m_stSancInfo.Legend7;
+        }
+
+        InitObject();
+        CheckWeapon(pMobData->Equip[6].sIndex, pMobData->Equip[7].sIndex);
+        InitAngle(0, m_fAngle, 0);
+    }
 
     updateMountHPBars();
 
@@ -1609,7 +1612,7 @@ int TMHuman::OnPacketSetHpMp(MSG_SetHpMp* pStd)
         // Zero maxima mean retain the entity maxima; render that resolved
         // snapshot rather than keeping the progress bars' previous scale.
         pFScene->m_nReqHP = maxHp;
-        pFScene->m_nReqMP = maxMp;
+        pFScene->m_nReqMP = m_stScore.CurMP;
         resource_ui::ProjectNativeHpVisual(pFScene->m_pHPBar, m_stScore.CurHP, m_stScore.MaxHP);
         if (pFScene->m_pControlContainer)
             resource_ui::ProjectNativeHpVisual(

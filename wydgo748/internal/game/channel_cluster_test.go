@@ -5,6 +5,7 @@ import (
 	"errors"
 	"reflect"
 	"testing"
+	"time"
 	"wydgo/internal/control"
 
 	"wydgo/internal/data"
@@ -177,6 +178,53 @@ func TestChannelClusterSharedAdmissionAndLocalWorlds(t *testing.T) {
 	}
 	if first.guilds != second.guilds || reflect.ValueOf(first.players).Pointer() == reflect.ValueOf(second.players).Pointer() {
 		t.Fatal("incorrect shared/local ownership")
+	}
+}
+
+func TestChannelClusterRunDispatchesEachWorldOnItsActor(t *testing.T) {
+	backend := &craftStore{}
+	cluster, err := NewChannelCluster(backend)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, second := newZoneTestWorld(), newZoneTestWorld()
+	for _, world := range []*World{first, second} {
+		world.store = backend
+		world.commands = make(chan command, 1)
+	}
+	first.channel, second.channel = 1, 2
+	if err := cluster.attach(first); err != nil {
+		t.Fatal(err)
+	}
+	if err := cluster.attach(second); err != nil {
+		t.Fatal(err)
+	}
+	observed := make(chan bool, 2)
+	first.commands <- command{apply: func() { observed <- cluster.active == first }}
+	second.commands <- command{apply: func() { observed <- cluster.active == second }}
+	stop := make(chan struct{})
+	done := make(chan struct{})
+	go func() {
+		cluster.run(nil, stop)
+		close(done)
+	}()
+	defer func() {
+		close(stop)
+		select {
+		case <-done:
+		case <-time.After(time.Second):
+			t.Error("cluster did not stop")
+		}
+	}()
+	for range 2 {
+		select {
+		case owned := <-observed:
+			if !owned {
+				t.Fatal("cluster dispatched a command outside its owning world")
+			}
+		case <-time.After(time.Second):
+			t.Fatal("cluster did not dispatch both world commands")
+		}
 	}
 }
 

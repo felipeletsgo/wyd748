@@ -1,9 +1,10 @@
 package store
 
 import (
+	"encoding/hex"
 	"expvar"
-	"fmt"
 	"hash/fnv"
+	"strconv"
 	"sync"
 )
 
@@ -13,8 +14,7 @@ import (
 // snapshot, so the game actor pays nothing. A mark is set only after a
 // confirmed COMMIT and is removed when any other write of that account or
 // sidecar starts. A skipped account is still written after unchangedMaxSkips
-// skips. Writes by other processes are not seen; the game stays authoritative
-// for online accounts and overwrites them on the next change, as before.
+// skips. A new lease session must confirm its own commit before it can skip.
 
 const (
 	unchangedMaxSkips = 19
@@ -24,8 +24,9 @@ const (
 var metricPostgresUnchangedSkipped = expvar.NewInt("postgres_unchanged_writes_skipped_total")
 
 type unchangedMark struct {
-	hash  uint64
-	skips uint8
+	hash         uint64
+	skips        uint8
+	leaseSession int64
 }
 
 type unchangedMarks struct {
@@ -36,27 +37,56 @@ type unchangedMarks struct {
 
 func accountSnapshotMark(snapshot *accountSnapshot) uint64 {
 	hash := fnv.New64a()
-	fmt.Fprintf(hash, "%s\x00%s\x00", snapshot.key, snapshot.display)
+	// Preserve the original byte stream, including the side-table rows.
+	var buffer [256]byte
+	identity := append(buffer[:0], snapshot.key...)
+	identity = append(identity, 0)
+	identity = append(identity, snapshot.display...)
+	identity = append(identity, 0)
+	_, _ = hash.Write(identity)
 	_, _ = hash.Write(snapshot.payload)
 	for _, c := range snapshot.characters {
-		mortal := ""
+		row := append(buffer[:0], "\x00c"...)
+		row = append(row, c.uid...)
+		row = strconv.AppendInt(append(row, '|'), int64(c.slot), 10)
+		row = append(append(row, '|'), c.nameKey...)
+		row = append(append(row, '|'), c.evolution...)
+		row = append(row, '|')
 		if c.mortalUID != nil {
-			mortal = fmt.Sprintf("%x", c.mortalUID.Bytes)
+			row = hex.AppendEncode(row, c.mortalUID.Bytes[:])
 		}
-		fmt.Fprintf(hash, "\x00c%s|%d|%s|%s|%s", c.uid, c.slot, c.nameKey, c.evolution, mortal)
+		_, _ = hash.Write(row)
 	}
 	for _, item := range snapshot.items {
-		fmt.Fprintf(hash, "\x00i%s|%s|%d|%x|%d|%d", item.uid, item.location, item.index, item.effects,
-			item.activatedUnix, item.expiresUnix)
+		row := append(buffer[:0], "\x00i"...)
+		row = append(row, item.uid...)
+		row = append(append(row, '|'), item.location...)
+		row = strconv.AppendUint(append(row, '|'), uint64(item.index), 10)
+		row = hex.AppendEncode(append(row, '|'), item.effects[:])
+		row = strconv.AppendInt(append(row, '|'), item.activatedUnix, 10)
+		row = strconv.AppendInt(append(row, '|'), item.expiresUnix, 10)
+		_, _ = hash.Write(row)
 	}
 	return hash.Sum64()
 }
 
 func stateMark(key string, payload []byte) uint64 {
 	hash := fnv.New64a()
-	fmt.Fprintf(hash, "%s\x00%t\x00", key, payload == nil)
+	_, _ = hash.Write([]byte(key))
+	if payload == nil {
+		_, _ = hash.Write([]byte("\x00true\x00"))
+	} else {
+		_, _ = hash.Write([]byte("\x00false\x00"))
+	}
 	_, _ = hash.Write(payload)
 	return hash.Sum64()
+}
+
+func accountSnapshotMarks(snapshots []*accountSnapshot, marks []uint64) []uint64 {
+	for _, snapshot := range snapshots {
+		marks = append(marks, accountSnapshotMark(snapshot))
+	}
+	return marks
 }
 
 // forgetUnchanged removes the marks of accounts and sidecars a write touches.
@@ -74,15 +104,19 @@ func (s *PostgresStore) forgetUnchanged(accountKeys, stateKeys []string) {
 // unchangedBatch reports whether every account and the sidecar equal their
 // last committed marks, and counts the skip. The caller holds their fences.
 func (s *PostgresStore) unchangedBatch(snapshots []*accountSnapshot, stateKey string, statePayload []byte) bool {
+	stateHash := stateMark(stateKey, statePayload)
+	var localMarks [8]uint64
+	marks := accountSnapshotMarks(snapshots, localMarks[:0])
+
 	s.unchanged.mu.Lock()
 	defer s.unchanged.mu.Unlock()
 	state, ok := s.unchanged.states[stateKey]
-	if !ok || state.hash != stateMark(stateKey, statePayload) || state.skips >= unchangedMaxSkips {
+	if !ok || state.hash != stateHash || state.skips >= unchangedMaxSkips {
 		return false
 	}
-	for _, snapshot := range snapshots {
+	for i, snapshot := range snapshots {
 		mark, ok := s.unchanged.accounts[snapshot.key]
-		if !ok || mark.hash != accountSnapshotMark(snapshot) || mark.skips >= unchangedMaxSkips {
+		if !ok || mark.hash != marks[i] || mark.leaseSession != snapshot.leaseSession || mark.skips >= unchangedMaxSkips {
 			return false
 		}
 	}
@@ -98,14 +132,18 @@ func (s *PostgresStore) unchangedBatch(snapshots []*accountSnapshot, stateKey st
 
 // rememberUnchanged records what a confirmed COMMIT wrote.
 func (s *PostgresStore) rememberUnchanged(snapshots []*accountSnapshot, stateKey string, statePayload []byte) {
+	stateHash := stateMark(stateKey, statePayload)
+	var localMarks [8]uint64
+	marks := accountSnapshotMarks(snapshots, localMarks[:0])
+
 	s.unchanged.mu.Lock()
 	defer s.unchanged.mu.Unlock()
 	if s.unchanged.accounts == nil || len(s.unchanged.accounts) > unchangedMaxMarks {
 		s.unchanged.accounts = make(map[string]unchangedMark)
 		s.unchanged.states = make(map[string]unchangedMark)
 	}
-	for _, snapshot := range snapshots {
-		s.unchanged.accounts[snapshot.key] = unchangedMark{hash: accountSnapshotMark(snapshot)}
+	for i, snapshot := range snapshots {
+		s.unchanged.accounts[snapshot.key] = unchangedMark{hash: marks[i], leaseSession: snapshot.leaseSession}
 	}
-	s.unchanged.states[stateKey] = unchangedMark{hash: stateMark(stateKey, statePayload)}
+	s.unchanged.states[stateKey] = unchangedMark{hash: stateHash}
 }

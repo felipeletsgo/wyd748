@@ -18,18 +18,19 @@ const CityWarConquestFame = uint32(50)
 const GuildWarTreasuryCap uint64 = 200_000_000_000
 
 type GuildWarConfig struct {
-	Enabled   bool
-	Timezone  string
-	TowerHour uint32
-	CityHour  uint32
+	Enabled    bool
+	Timezone   string
+	TowerHour  uint32
+	CityHour   uint32
+	CastleHour uint32
 }
 
 func DefaultGuildWarConfig() GuildWarConfig {
-	return GuildWarConfig{Enabled: true, Timezone: "America/Sao_Paulo", TowerHour: 21, CityHour: 20}
+	return GuildWarConfig{Enabled: true, Timezone: "America/Sao_Paulo", TowerHour: 21, CityHour: 20, CastleHour: 21}
 }
 
 func (c GuildWarConfig) Validate() error {
-	if c.TowerHour > 23 || c.CityHour > 23 {
+	if c.TowerHour > 23 || c.CityHour > 23 || c.CastleHour > 23 {
 		return fmt.Errorf("war hour must be 0..23")
 	}
 	if c.Timezone == "" {
@@ -59,6 +60,7 @@ type CastleWarState struct {
 	StartsAt  time.Time      `json:"startsAt,omitempty"`
 	Phase     CastleWarPhase `json:"phase,omitempty"`
 	Captured  bool           `json:"captured,omitempty"`
+	Breaches  uint8          `json:"breaches,omitempty"`
 }
 
 // ReconcileCastleOwner follows the 7.59 city-war finish routine: retain the

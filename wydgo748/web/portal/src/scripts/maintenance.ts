@@ -11,7 +11,7 @@ const outcomes: Record<Result['code'], string> = {
   operation_conflict: 'This operation ID was already used for a different command.',
   operation_capacity: 'The process-local receipt limit has been reached.',
   shutdown_unavailable: 'This server process cannot schedule a shutdown.',
-  already_scheduled: 'Maintenance is already scheduled. Cancel it before scheduling another.',
+  already_scheduled: 'Maintenance is already scheduled.',
   not_scheduled: 'No maintenance is scheduled.',
   already_started: 'The shutdown has already started and can no longer be cancelled.',
 };
@@ -20,6 +20,8 @@ export function setupMaintenance(api: API, explain: (error: unknown) => string) 
   const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
   const text = (id: string, value: string) => { el(id).textContent = value; };
   const path = '/staff/server/shutdown';
+  const portuguese = [document.documentElement?.lang, globalThis.navigator?.language].some(lang => lang?.toLowerCase().startsWith('pt'));
+  text('maintenance-reschedule', portuguese ? 'Reagendar' : 'Reschedule');
   let status: Status | undefined;
   let busy = false;
   let generation = 0;
@@ -27,8 +29,12 @@ export function setupMaintenance(api: API, explain: (error: unknown) => string) 
   function controls() {
     el<HTMLButtonElement>('maintenance-refresh').disabled = busy;
     const canSchedule = !busy && !!status?.available && !status.scheduled;
-    el<HTMLFieldSetElement>('maintenance-settings').disabled = !canSchedule;
+    const canReschedule = !busy && !!status?.available && status.scheduled && status.secondsRemaining > 0;
+    el<HTMLFieldSetElement>('maintenance-settings').disabled = !canSchedule && !canReschedule;
     el<HTMLButtonElement>('maintenance-schedule').disabled = !canSchedule;
+    el<HTMLButtonElement>('maintenance-schedule').hidden = status?.scheduled === true;
+    el<HTMLButtonElement>('maintenance-reschedule').disabled = !canReschedule;
+    el<HTMLButtonElement>('maintenance-reschedule').hidden = status?.scheduled !== true;
     el<HTMLButtonElement>('maintenance-cancel').disabled = busy || !status?.scheduled;
     el<HTMLInputElement>('maintenance-reason').disabled = busy || !status?.available;
   }
@@ -86,18 +92,27 @@ export function setupMaintenance(api: API, explain: (error: unknown) => string) 
     return value;
   }
 
-  el<HTMLFormElement>('maintenance-form').addEventListener('submit', event => {
-    event.preventDefault();
-    if (busy || !status?.available || status.scheduled) return;
+  function submitSchedule(action: 'schedule' | 'reschedule') {
+    if (busy || !status?.available || status.scheduled !== (action === 'reschedule')) return;
+    if (action === 'reschedule' && status.secondsRemaining <= 0) return;
     const minutes = Number(el<HTMLInputElement>('maintenance-minutes').value);
     const mode = el<HTMLSelectElement>('maintenance-kind').value as Command['mode'];
     const why = reason();
     if (!why) return;
     if (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440) { text('maintenance-message', 'Choose 1 to 1440 minutes.'); return; }
     const effect = mode === 'restart' ? 'The service manager restarts the server afterwards.' : 'The server stays OFFLINE until someone starts it again.';
-    if (!window.confirm(`${mode === 'restart' ? 'Restart' : 'Shut down'} the game server in ${minutes} minute${minutes === 1 ? '' : 's'}?\nEvery online player is warned and saved.\n${effect}\nReason: ${why}`)) return;
-    void submit({ version: 1, operationId: crypto.randomUUID(), action: 'schedule', mode, delaySeconds: minutes * 60, reason: why });
+    const confirmText = action === 'reschedule' && portuguese
+      ? `Reagendar para ${mode === 'restart' ? 'reiniciar' : 'desligar'} o servidor em ${minutes} min?\nMotivo: ${why}`
+      : `${action === 'reschedule' ? 'Reschedule maintenance. ' : ''}${mode === 'restart' ? 'Restart' : 'Shut down'} the game server in ${minutes} minute${minutes === 1 ? '' : 's'}?\nEvery online player is warned and saved.\n${effect}\nReason: ${why}`;
+    if (!window.confirm(confirmText)) return;
+    void submit({ version: 1, operationId: crypto.randomUUID(), action, mode, delaySeconds: minutes * 60, reason: why });
+  }
+
+  el<HTMLFormElement>('maintenance-form').addEventListener('submit', event => {
+    event.preventDefault();
+    submitSchedule(status?.scheduled ? 'reschedule' : 'schedule');
   });
+  el('maintenance-reschedule').addEventListener('click', () => submitSchedule('reschedule'));
   el('maintenance-cancel').addEventListener('click', () => {
     if (busy || !status?.scheduled) return;
     const why = reason();

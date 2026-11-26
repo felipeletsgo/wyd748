@@ -9,9 +9,9 @@ Use [agent environments](DOCS/agent-environments.md) for environment guidance.
 
 ## Fast task routing
 
-Read this file once. Read each selected skill entrypoint once per turn.
-Read a reference only when the selected route requires its decision or schema.
-Reopen a file only after a relevant edit, failure, or context compaction.
+Read only the files and excerpts required for the current task.
+Read this file and each selected skill entrypoint once per turn.
+Reuse verified context, evidence, and existing tests.
 
 | Task | Read | Skip |
 | --- | --- | --- |
@@ -23,7 +23,6 @@ Reopen a file only after a relevant edit, failure, or context compaction.
 | Client assets | `wyd-client748-assets`, research only for an affected legacy boundary | Unrelated asset or UI references |
 | Publication or deployment | `wyd-release`, affected DOCS sections, used scripts | Feature and research skills unless required |
 
-Use the smallest route that preserves the required evidence and validation.
 Do not turn a one-off failure into a permanent procedure.
 
 ## Language and writing
@@ -67,14 +66,13 @@ Do not turn a one-off failure into a permanent procedure.
 
 ## Work and authorization
 
-- Before nontrivial work, check `git status --short`, `HEAD`, and the scoped diff once.
+- Before nontrivial work, check the branch, `HEAD`, `git status --short`, and the scoped diff once.
 - Define packets, state, validation, failures, lifecycle, and ownership before cross-project UI or effects.
-- Make focused changes and run focused checks; preserve unrelated dirty files.
-- Reuse evidence and results; rerun only for changed inputs, failures, coverage gaps, or integration needs.
+- Implement only changes required to resolve the problem. Preserve unrelated dirty files.
 - After two attempts without new evidence, change the method or report the blocker.
 - Preserve bounded failure diagnostics with exit status and causal error.
-- Keep diagnosis and review read-only for product code; correct verified documentation drift.
-- Update outdated documentation when found, including during reviews; use verified evidence.
+- Keep plans, progress updates, logs, and reports concise.
+- Keep diagnosis and review read-only for product code. Correct verified documentation drift.
 - Preserve dated evidence; mark superseded status and link the current record.
 - A correction does not authorize publication, restart, commit, push, or security changes.
 - Use `wyd-release` for deployment, SSH, publication, and authorized restart diagnosis.
@@ -108,7 +106,10 @@ Do not turn a one-off failure into a permanent procedure.
 
 ## Validation and delivery
 
-Select checks by risk and affected consumers, then run each affected batch once.
+Prefer automated regression tests. Use manual QA only for requirements that automation cannot verify.
+Run focused tests and mandatory checks for affected components.
+Expand validation only for shared impact or a concrete unresolved risk.
+Repeat checks only after relevant changes, failures, or missing evidence.
 
 | Change | Minimum checks |
 | --- | --- |
@@ -126,6 +127,7 @@ Record skipped checks and missing prerequisites as pending.
 For replicated state, cover owners, observers, creation, updates, removal, scene changes, and relogin.
 Report `STATICALLY VERIFIED`, `AUTOMATED TESTED`, and `CLIENT-TESTED` separately.
 Report changed and removed files, checks, and pending requirements.
+Stop when the acceptance criteria are satisfied.
 
 ## Git
 

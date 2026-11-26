@@ -43,6 +43,11 @@ const STRUCT_ITEMLIST* CatalogRow(int itemIndex)
 {
 	return itemIndex >= 0 && itemIndex < MAX_ITEMLIST ? &g_pItemList[itemIndex] : nullptr;
 }
+
+bool IsTimedMountTooltip(int itemIndex)
+{
+	return itemIndex >= 3980 && itemIndex <= 3999 && itemIndex != 3993 && itemIndex != 3994;
+}
 }
 
 
@@ -327,7 +332,7 @@ int SGridControl::MouseOver(int nCellX, int nCellY, int bPtInRect)
 
 	unsigned int dwColor = 0;
 	if (BASE_CanEquip(pItem->m_pItem, &pMobData->CurrentScore, -1, pMobData->Equip[0].sIndex, pMobData->Equip,
-		g_pObjectManager->m_stSelCharData.Equip[g_pObjectManager->m_cCharacterSlot][0].sIndex, pMobData->HasSoulSkill()))
+		g_pObjectManager->SelectedCharFaceIndex(), pMobData->HasSoulSkill()))
 	{
 		dwColor = 0x0FFFFFFF;
 	}
@@ -343,7 +348,8 @@ int SGridControl::MouseOver(int nCellX, int nCellY, int bPtInRect)
 
 	for (auto text : pFScene->m_pSkillHelpText)
 		if (text) { text->SetVisible(0); text->SetText((char*)"", 0); }
-	if (pItem->m_pItem->sIndex >= 0 && pItem->m_pItem->sIndex < _countof(g_pItemHelp)
+	const bool timedMount = IsTimedMountTooltip(pItem->m_pItem->sIndex);
+	if (!timedMount && pItem->m_pItem->sIndex >= 0 && pItem->m_pItem->sIndex < _countof(g_pItemHelp)
 		&& g_pItemHelp[pItem->m_pItem->sIndex].Color[0])
 	{
 		// FUN_00418828 places the nine help lines in native rows 2..10.
@@ -617,6 +623,14 @@ int SGridControl::MouseOver(int nCellX, int nCellY, int bPtInRect)
 
 		SetTooltipRow(pFScene, nLineId, szDesc, 0xFF88AAFF);
 		++nLineId;
+	}
+
+	if (timedMount)
+	{
+		auto& help = g_pItemHelp[pItem->m_pItem->sIndex];
+		for (int row = 0; row < item_help_748::Rows && nLineId < NUM_ITEM_DESC_PARAMS - 1; ++row)
+			if (help.Help[row][0])
+				SetTooltipRow(pFScene, nLineId++, help.Help[row], help.Color[row]);
 	}
 
 	if (!pParamText)
@@ -1388,54 +1402,10 @@ void SGridControl::DescribeTimedItem(SGridControlItem*& pItem, TMFieldScene*& pF
 // Reserve the final rows for combat and gem bonuses.
 void SGridControl::DescribeGeneralItem(SGridControlItem*& pItem, TMFieldScene*& pFScene, unsigned int& dwColor, unsigned int& dwServerTime, unsigned int& nItemPos, int& nLineId, int& nWeaponType, STRUCT_MOB*& pMobData, char (&szDesc)[128], int lineLimit)
 {
-	if (pItem->m_pItem->sIndex >= 3980 && pItem->m_pItem->sIndex <= 3999 &&
-		pItem->m_pItem->sIndex != 3993 && pItem->m_pItem->sIndex != 3994)
+	if (IsTimedMountTooltip(pItem->m_pItem->sIndex))
 	{
-		auto itemEffect = pItem->m_pItem->stEffect;
-
-		unsigned char date = 0;
-		unsigned char year = 0;
-		unsigned char month = 0;
-		for (int i = 0; i < 3; ++i)
-		{
-			switch (itemEffect[i].cEffect)
-			{
-			case EF_DATE:
-				date = (unsigned char)itemEffect[i].cValue;
-				break;
-			case EF_YEAR:
-				year = (unsigned char)itemEffect[i].cValue;
-				break;
-			case EF_MONTH:
-				month = (unsigned char)itemEffect[i].cValue;
-				break;
-			}
-		}
-
-		char formattedDate[128]{};
-		char formattedYear[128]{};
-		char formattedMonth[128]{};
-
-		if (date)
-			sprintf(formattedDate, g_pMessageStringTable[291], date);
-		else
-			sprintf(formattedDate, "");
-		if (year)
-			sprintf(formattedYear, g_pMessageStringTable[297], year + 2000);
-		else
-			sprintf(formattedYear, "");
-		if (month)
-			sprintf(formattedMonth, g_pMessageStringTable[296], month);
-		else
-			sprintf(formattedMonth, "");
-
-		char timeTypeStr[128]{};
-		sprintf(timeTypeStr, g_pMessageStringTable[298], 0);
-		sprintf(szDesc, "%s %s %s %s 0%s", g_pMessageStringTable[299], formattedYear, formattedMonth, formattedDate, timeTypeStr);
-
-		pFScene->m_dwNightmareTime = dwServerTime;
-		SetTooltipRow(pFScene, nLineId, szDesc, 0xFFFFFFAA);
-		++nLineId;
+		if (timed_mount_tooltip::FormatExpiry(pItem->m_pItem->stEffect, g_pMessageStringTable[299], szDesc))
+			SetTooltipRow(pFScene, nLineId++, szDesc, 0xFFFFFFAA);
 	}
 	// Imported KR costumes beyond 4420 share the costume expiry projection.
 	else if (pItem->m_pItem->sIndex >= 4150 && pItem->m_pItem->sIndex <= 4189
@@ -1499,7 +1469,7 @@ void SGridControl::DescribeGeneralItem(SGridControlItem*& pItem, TMFieldScene*& 
 		-1,
 		pMobData->Equip[0].sIndex,
 		pMobData->Equip,
-		g_pObjectManager->m_stSelCharData.Equip[g_pObjectManager->m_cCharacterSlot][0].sIndex);
+		g_pObjectManager->SelectedCharFaceIndex());
 
 	for (int l = 0; l < 49 && nLineId < lineLimit; ++l)
 	{

@@ -5,7 +5,7 @@ Paths are normalized for the current architecture. Evidence records and handoffs
 preserve historical validation state; they do not prove current completion.
 Assets and binary dumps are not documents. Optional native evidence in `references/` is local-only and ignored by Git.
 
-Markdown documents: 226.
+Markdown documents: 229.
 
 | Document | Type |
 | --- | --- |
@@ -148,6 +148,7 @@ Markdown documents: 226.
 | [.agents/research/client748/inventory/scene-transition-evidence-log.md](<../.agents/research/client748/inventory/scene-transition-evidence-log.md>) | Research evidence |
 | [.agents/research/client748/inventory/set-my-human-magic-noop.md](<../.agents/research/client748/inventory/set-my-human-magic-noop.md>) | Research evidence |
 | [.agents/research/client748/README.md](<../.agents/research/client748/README.md>) | Research evidence |
+| [.agents/research/loadtest-900-pprof-20261119.md](<../.agents/research/loadtest-900-pprof-20261119.md>) | Research evidence |
 | [.agents/research/native-combat-audit-2026-10-21.md](<../.agents/research/native-combat-audit-2026-10-21.md>) | Research evidence |
 | [.agents/research/release-history.md](<../.agents/research/release-history.md>) | Research evidence |
 | [.agents/research/source-audit-2026-10-03.md](<../.agents/research/source-audit-2026-10-03.md>) | Research evidence |
@@ -213,6 +214,7 @@ Markdown documents: 226.
 | [DOCS/protocol/kefra-portal.md](<protocol/kefra-portal.md>) | Product documentation |
 | [DOCS/protocol/npc-definitions.md](<protocol/npc-definitions.md>) | Product documentation |
 | [DOCS/protocol/opcode-compatibility-matrix.md](<protocol/opcode-compatibility-matrix.md>) | Product documentation |
+| [DOCS/protocol/party-manager.md](<protocol/party-manager.md>) | Product documentation |
 | [DOCS/protocol/premium-shop.md](<protocol/premium-shop.md>) | Product documentation |
 | [DOCS/README.md](<README.md>) | Product documentation |
 | [DOCS/SCORE.md](<SCORE.md>) | Product documentation |
@@ -224,6 +226,7 @@ Markdown documents: 226.
 | [DOCS/server/hidden-valley-access.md](<server/hidden-valley-access.md>) | Product documentation |
 | [DOCS/server/kibita-soul.md](<server/kibita-soul.md>) | Product documentation |
 | [DOCS/server/operations.md](<server/operations.md>) | Product documentation |
+| [DOCS/server/prelaunch-audit-2026-11-26.md](<server/prelaunch-audit-2026-11-26.md>) | Product documentation |
 | [DOCS/server/public-launch.md](<server/public-launch.md>) | Product documentation |
 | [DOCS/server/rune-track.md](<server/rune-track.md>) | Product documentation |
 | [DOCS/server/s2-closure-audit-2026-10-07.md](<server/s2-closure-audit-2026-10-07.md>) | Product documentation |

@@ -376,6 +376,9 @@ func (w *World) applyMobDamageToPlayer(m *Mob, target *Player, damage uint32,
 	damage = uint32(w.absorbMountDamage(target, int(damage)))
 	damage = absorbManaControlDamageAt(target.Char, damage, now)
 	currentHP := playerCurHP(target.Char)
+	if w.isLoadtestPlayer(target) {
+		loadtestMetrics.Add("mob_damage_received", int64(minU32(damage, currentHP)))
+	}
 	lethal := damage >= currentHP
 	if lethal {
 		w.cancelTrade(target, "character died")

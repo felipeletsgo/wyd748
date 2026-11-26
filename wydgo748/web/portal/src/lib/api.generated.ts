@@ -3313,6 +3313,7 @@ export interface components {
             csrf: string;
             /** Format: date-time */
             expiresAt: string;
+            capabilities?: string[];
         };
         Player: {
             uid: string;
@@ -3522,13 +3523,13 @@ export interface components {
             code: "ok" | "stale_target" | "capability_required" | "operation_conflict" | "operation_capacity";
             replayed: boolean;
         };
-        /** @description schedule requires mode and delaySeconds 60..86400; cancel requires an empty mode and zero delay. */
+        /** @description Schedule and reschedule require a mode and a delay of 60 to 86400 seconds. Cancel requires an empty mode and zero delay. */
         ShutdownCommand: {
             /** @constant */
             version: 1;
             operationId: string;
             /** @enum {string} */
-            action: "schedule" | "cancel";
+            action: "schedule" | "reschedule" | "cancel";
             /** @enum {string} */
             mode: "" | "shutdown" | "restart";
             delaySeconds: number;

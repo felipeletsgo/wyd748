@@ -111,8 +111,19 @@ func (w *World) onCombineEhre(s *net.Session, pkt []byte) {
 		req.Items[5].Index == 0 && req.Items[6].Index == 0 && req.Items[7].Index == 0 {
 		oldInv, oldEquip, oldGold := p.Char.Inv, p.Char.Equip, p.Char.Gold
 		changed := make(map[int]struct{}, 3)
-		preferred := int(req.Pos[2])
-		consumeCombineItems(p.Char, req, 0, 2, changed)
+		amount := itemStackAmount(req.Items[2])
+		pos2 := int(req.Pos[2])
+		preferred := pos2
+		consumeCombineItems(p.Char, req, 0, 1, changed)
+		if amount == 10 {
+			consumeCombineItems(p.Char, req, 2, 2, changed)
+		} else {
+			rem := p.Char.Inv[pos2]
+			setItemAmount(&rem, int(amount-10))
+			p.Char.Inv[pos2] = rem
+			changed[pos2] = struct{}{}
+			preferred = int(req.Pos[0])
+		}
 		result := model.Item{Index: mysteriousStoneItem}
 		setItemAmount(&result, 10)
 		if !w.putCraftResult(p, preferred, result, changed) {

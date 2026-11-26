@@ -604,6 +604,10 @@ in one process and does not use it.
   a lost connection it reconnects and reloads every row.
 - Reload: a notification or a rejected write reads the rows off the actor. A newer row replaces the
   local guild, a removed row removes it, and a row with a write in flight is reloaded after that write.
+- Export: standalone channels rebuild `guild_state` and their configured `Guilds.txt` from the
+  committed rows. A local commit, a peer notification or a periodic check triggers the export.
+  PostgreSQL serializes exports. Each file is replaced atomically and an identical payload leaves
+  the singleton version unchanged. On the VPS, channel 1 owns the public file path.
 - Metrics: `world_guild_sync_total` (`conflicts`, `installed`, `removed`).
 
 Validation: store tests on PostgreSQL (create once, stale update, stale and current removal, absent

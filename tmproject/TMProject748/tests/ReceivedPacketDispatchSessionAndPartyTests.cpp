@@ -14,6 +14,34 @@ int RunReceivedPacketDispatchSessionAndPartyTests(int& checks)
         }
     };
 
+    party_manager::State manager{};
+    manager.Header.Size = sizeof(manager);
+    manager.Header.Type = party_manager::StateOpcode;
+    manager.Header.ID = 0x7530;
+    manager.Protocol = 1;
+    manager.ID = 7;
+    manager.Group = 23;
+    manager.View = 6;
+    manager.Mode = party_manager::Locked;
+    manager.DirectoryCount = manager.RosterCount = 1;
+    manager.Total = 1;
+    manager.Directory[0] = {23, 6, 1, party_manager::Locked, "Leader", 0};
+    manager.Roster[0] = {500, "Leader", 0};
+    const auto* managerBytes = reinterpret_cast<const char*>(&manager);
+    const auto managerView = PacketView{party_manager::StateOpcode, managerBytes, sizeof(manager)};
+    party_manager::State decodedManager{};
+    check(received_packet::CanDispatch(managerView) && party_manager::Parse(managerBytes, sizeof(manager), decodedManager) &&
+        decodedManager.Roster[0].ID == 500 && decodedManager.Directory[0].Group == 23,
+        "party manager state delivers the roster and locked listing");
+    check(!received_packet::CanDispatch({party_manager::StateOpcode, managerBytes, sizeof(manager) - 1}) &&
+        !received_packet::CanDispatch({0x37D, managerBytes, sizeof(manager)}),
+        "party manager state rejects incorrect framing");
+    manager.Directory[1].View = 1;
+    check(!received_packet::CanDispatch(managerView), "unused directory rows must be zero");
+    manager.Directory[1].View = 0;
+    manager.Roster[0].Name[16] = 'x';
+    check(!received_packet::CanDispatch(managerView), "party member name must terminate");
+
     std::array<char, 129> whisper{};
     whisper[0] = static_cast<char>(128);
     whisper[4] = 0x34; whisper[5] = 3;

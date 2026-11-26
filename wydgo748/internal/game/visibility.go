@@ -58,6 +58,9 @@ func (w *World) mobVisibleToPlayer(p *Player, m *Mob) bool {
 		return true
 	}
 	if m.InstanceID != "" {
+		if m.InstanceID == challengeSpace {
+			return w.gameplaySpaceForPlayer(p) == challengeSpace
+		}
 		return instanceMemberInStage(w.instanceForMob(m), p)
 	}
 	// Global NPCs/merchants remain public. Hostile public monsters, however,
@@ -621,6 +624,9 @@ func (w *World) publishPlayerDeath(victim *Player, killerID uint16) {
 	clearAirMove(victim)
 	if !victim.InWorld {
 		return
+	}
+	if w.isLoadtestPlayer(victim) {
+		loadtestMetrics.Add("deaths", 1)
 	}
 	for _, recipient := range w.nearbyWorldPlayers(victim.X, victim.Y, viewHalfX) {
 		if !w.playersVisibleTogether(recipient, victim) {

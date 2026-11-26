@@ -70,10 +70,10 @@ func (w *World) scheduleGateRelock(g *GroundItem) {
 func (w *World) gateOccupied(g *GroundItem) bool {
 	def, ok := w.items[g.Item.Index]
 	mask := staticEffect(def, "EF_GROUND")
-	if !ok || mask <= 0 || mask >= len(groundMaskBits) || g.Rotate >= 4 {
+	bits := model.GroundFixtureMask(mask, g.Rotate)
+	if !ok || bits == 0 {
 		return false
 	}
-	bits := groundMaskBits[mask][g.Rotate]
 	for _, p := range w.nearbyWorldPlayers(g.X, g.Y, 3) {
 		dx, dy := int(p.X)-int(g.X)+2, int(p.Y)-int(g.Y)+2
 		if dx >= 0 && dx < 6 && dy >= 0 && dy < 6 && bits&(uint64(1)<<(dy*6+dx)) != 0 {

@@ -932,12 +932,23 @@ int RunSceneDisconnectContractTests(int& checks)
         cargoUpdate.find("return ") == std::string::npos &&
         cargoRelease != std::string::npos && cargoPickup < cargoRelease &&
         cargoRelease < cargoAllocation,
-        "missing Cargo grid skips only visual replacement and still reaches common SendItem finalization");
-    check(applyAppearance != std::string::npos &&
-        sendItemHandler.find("InitObject();", applyAppearance) != std::string::npos &&
-        sendItemHandler.find("pFScene->UpdateScoreUI(0);", applyAppearance) != std::string::npos &&
-        sendItemHandler.find("SGridControl::m_sLastMouseOverIndex = -1;", applyAppearance) != std::string::npos,
-        "SendItem keeps appearance, score UI, and hover invalidation after all destination branches");
+        "missing Cargo grid skips only item projection and still reaches common SendItem finalization");
+    const auto appearanceGuard = sendItemHandler.rfind("if (pSendItem->DestType == 0)", applyAppearance);
+    const auto equipmentVisuals = source_contract::InOrder(cargoUpdateStart, appearanceGuard)
+        ? source_contract::Method(sendItemHandler.substr(appearanceGuard), "if (pSendItem->DestType == 0)")
+        : std::string{};
+    check(equipmentVisuals.find("SetPacketMOBItem(pMobData);") != std::string::npos &&
+        equipmentVisuals.find("InitObject();") != std::string::npos &&
+        equipmentVisuals.find("CheckWeapon(") != std::string::npos &&
+        equipmentVisuals.find("InitAngle(") != std::string::npos &&
+        sendItemHandler.find("InitObject();") == sendItemHandler.rfind("InitObject();"),
+        "Carry and Cargo updates, including potion stacks, do not rebuild the equipped model");
+    const auto itemFinalization = appearanceGuard != std::string::npos && !equipmentVisuals.empty()
+        ? sendItemHandler.substr(appearanceGuard + equipmentVisuals.size()) : std::string{};
+    check(itemFinalization.find("updateMountHPBars();") != std::string::npos &&
+        itemFinalization.find("pFScene->UpdateScoreUI(0);") != std::string::npos &&
+        itemFinalization.find("SGridControl::m_sLastMouseOverIndex = -1;") != std::string::npos,
+        "SendItem keeps the mount bars, score UI, and hover invalidation for each destination");
     const auto abilitySource = LoadBasedefSources();
     const auto itemAbilityStart = abilitySource.find("int BASE_GetItemAbility(STRUCT_ITEM* item, char Type)");
     const auto staticAbilityStart = abilitySource.find("int BASE_GetStaticItemAbility(STRUCT_ITEM* item, char Type)");

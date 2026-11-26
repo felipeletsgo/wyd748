@@ -1,12 +1,12 @@
 # In-game drop search
 
-Classification: `EXTENSAO_COORDENADA`, contract version 1. This feature has no claimed native 7.48 equivalent.
+The grouped catalog is an `EXTENSAO_COORDENADA` and uses contract version 2.
 
 ## Ownership and UI
 
-Press D outside editable controls to toggle the search window. D replaces its previous alternate C.C. shortcut.
-Reuse FieldScene2 background 12848, texture set 444, and existing text, edit and button widgets.
-The Field scene owns every control. Close and Escape hide the panel and release its edit focus.
+Press H and select Drop list, or press D outside text entry.
+The Drop list tab uses Helper root 864 and its FieldScene2 background 6055.
+The Field scene owns each control. Tab switches, Close and Escape release edit focus.
 While the panel is visible, suppress overhead character names, shop signs, health bars and ground-item labels; these world controls otherwise draw above the modal.
 Scene destruction owns cleanup. No thread, HTTP request or persistent state belongs to this feature.
 
@@ -15,8 +15,50 @@ The server owns catalog relationships, probabilities, bonus calculations and pag
 Only templates referenced by enabled spawn sources appear; files that remain under `data/npcs` without a spawn reference stay hidden.
 Bosses use their boss catalog; their base template is not shown as an ordinary monster unless another source also spawns it.
 Names and input use Windows-1252 on the wire; UI captions use EN/PT locale rows with English fallback.
-The mode tabs show the active search and a matching prompt. The result area labels base chance and chance with the player's bonus.
+The Monsters tab shows one entry per monster source. Select it to see its drops.
+The Items tab shows one entry per item ID. Select it to see the monsters that drop it.
+Use Back to return to the submitted search and page. The detail view shows both chances.
 The player's bonus remains visible when the search has no matches. Previous and Next are disabled outside available pages.
+
+## Wire v2
+
+Keep opcodes `0x7F41` and `0x7F42`, frame sizes, page size, and common fields from v1.
+Set version to 2. The server echoes the version and mode. It still accepts v1 queries.
+
+| Mode | Request | Successful response row |
+| --- | --- | --- |
+| 0 | Search monsters by name | Monster label and opaque selection |
+| 1 | Search items by name or ID | Item ID |
+| 2 | Select a monster | Item, conditions, and chances |
+| 3 | Select an item | Monster, conditions, and chances |
+
+Modes 0 and 1 keep the text and mask fields. A numeric item query selects the exact ID.
+Modes 2 and 3 replace bytes 24–31 with a little-endian `uint64` selection.
+Zero bytes 32–903. For mode 3, the selection is the item ID in 1–6499.
+For mode 2, copy the selection from the monster row. Its low and high words are
+at row offsets 4 and 16. The words identify the source and catalog generation.
+Unused catalog row fields stay zero. Only detail rows carry chances and flags.
+
+The server paginates unique catalog entries and detail rows separately.
+Boss details retain separate personal and shared area rewards. Active event
+changes update both views. A stale monster selection returns an empty detail page.
+Out-of-range offsets return the first page. The client matches responses by
+version, request ID and mode. Back and tab changes invalidate pending replies.
+
+Deploy the v2 client with a v2 server. A v1 server does not answer v2 queries.
+
+`STATICALLY VERIFIED` on 2026-11-20. The Helper tab and D shortcut use the
+same controls. The catalog uses unique sources and item IDs.
+
+`AUTOMATED TESTED`. The complete Go suite, vet, targeted race tests, EN/PT
+locale tests and Win32 Release build passed. Tests cover both directions,
+paging, exact selections, old replies, and catalog changes after event expiry.
+
+Patch `48116` ships the v2 client. Release `20261120T194118Z` introduced v2
+on both channels and required revision 116. See the [release receipt](../../.agents/research/release-748116-20261120.json).
+
+`CLIENT-TESTED` is pending. Select AdamantTauron and an item from its drops
+in the two tabs. Compare the chances and verify Back, Close and Escape.
 
 ## Wire v1
 
@@ -89,10 +131,10 @@ Client execution, EN/PT layout, focus, Escape, movement blocking and relogin acc
 - [Server wire contract](../../wydgo748/internal/wire/drop_list.go).
 - [Client window and lifecycle](../../tmproject/TMProject748/internal/app/scenes/TMFieldSceneDropList.cpp).
 - [Client parser and pending-request state](../../tmproject/TMProject748/internal/wire/DropListPacket.h).
-- EN/PT captions occupy UIString rows 267–289. Row 231 remains reserved.
-- The Help page now advertises D for drop search; P remains the party shortcut.
+- Use UIString rows 267–289 and 334–338 for EN/PT drop captions. Row 231 stays reserved.
+- Use D for drop search and P for the [Party tab](party-manager.md).
 
-`STATICALLY VERIFIED`: existing quest-window skin, unique control IDs, exact wire sizes,
+`STATICALLY VERIFIED` for patch 48101: quest-window skin, unique control IDs, exact wire sizes,
 server-derived chances, bounded pages, cache invalidation and source-only ownership.
 
 `AUTOMATED TESTED`: full Go suite and vet; focused race tests; probability, paging,

@@ -76,6 +76,8 @@ func asyncLoginWorld(t *testing.T) (*World, *gameNet.Session, *gatedLoginStore) 
 }
 
 func TestAsyncLoginReloadKeepsActorFreeAndAdmitsFreshAccount(t *testing.T) {
+	read := latencyObservationCount(&loginLatency.accountReload)
+	actorQueue := latencyObservationCount(&loginLatency.reloadToWorld)
 	w, s, st := asyncLoginWorld(t)
 	stale := loginTestAccount()
 	stale.Chars[0].Gold = 1
@@ -85,9 +87,13 @@ func TestAsyncLoginReloadKeepsActorFreeAndAdmitsFreshAccount(t *testing.T) {
 		t.Fatal("pending reload admitted the stale snapshot or lost the account claim")
 	}
 	close(st.gate)
-	w.handle(awaitEntryCommand(t, w))
+	w.safeHandle(awaitEntryCommand(t, w))
 	if p := w.players[s]; p == nil || p.Account.Chars[0].Gold != 99 || w.loginReloads[s] != nil || w.accountSessions["felipe"] != s {
 		t.Fatal("completed reload did not admit the fresh stored account")
+	}
+	if latencyObservationCount(&loginLatency.accountReload) != read+1 ||
+		latencyObservationCount(&loginLatency.reloadToWorld) != actorQueue+1 {
+		t.Fatal("account reload and actor wait were not recorded separately")
 	}
 }
 
@@ -139,6 +145,9 @@ func asyncEntryFixture(t *testing.T) (*World, *Player, *gatedSidecarStore) {
 }
 
 func TestAsyncCharacterEntryReadsSidecarOffTheActorOnce(t *testing.T) {
+	read := latencyObservationCount(&loginLatency.characterRead)
+	actorQueue := latencyObservationCount(&loginLatency.entryToWorld)
+	entry := latencyObservationCount(&loginLatency.entry)
 	w, p, st := asyncEntryFixture(t)
 	st.state = &model.CharState{Version: model.CharStateVersion, SpecialCoins: map[string]uint32{"fame": 7}}
 	w.onEnterWorld(p.Session, enterWorldPacket(0))
@@ -148,9 +157,14 @@ func TestAsyncCharacterEntryReadsSidecarOffTheActorOnce(t *testing.T) {
 		t.Fatal("pending sidecar read selected the character or started a duplicate read")
 	}
 	close(st.gate)
-	w.handle(awaitEntryCommand(t, w))
+	w.safeHandle(awaitEntryCommand(t, w))
 	if !p.InWorld || p.Char == nil || p.SpecialCoins["fame"] != 7 || p.entryRead != nil {
 		t.Fatal("completed sidecar read did not finish the entry with the stored state")
+	}
+	if latencyObservationCount(&loginLatency.characterRead) != read+1 ||
+		latencyObservationCount(&loginLatency.entryToWorld) != actorQueue+1 ||
+		latencyObservationCount(&loginLatency.entry) != entry+1 {
+		t.Fatal("entry read, actor wait, and publication were not recorded separately")
 	}
 	select {
 	case cmd := <-w.commands:

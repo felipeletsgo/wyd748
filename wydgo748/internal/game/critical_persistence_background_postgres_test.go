@@ -76,6 +76,14 @@ func TestCriticalBackgroundAutosaveOrderPostgres(t *testing.T) {
 	if queue.pending[parked].parked == nil || len(queue.results) != 0 {
 		t.Fatal("newer write was not parked behind the held autosave")
 	}
+	held := &retentionLatency[retentionOther][persistenceParked]
+	holds, replayed := latencyObservationCount(&held.held), latencyObservationCount(&held.arrivalToReplay)
+	snapshots := latencyObservationCount(&persistenceLatency[persistenceAutosave].worker)
+	foreground := latencyObservationCount(&persistenceLatency[persistenceAccount].waitForWorker)
+	w.safeHandle(command{s: p.Session, pkt: criticalPKModePacket(true), queuedAt: time.Now()})
+	if w.criticalDeferredCount != 1 || p.PKMode {
+		t.Fatal("the parked foreground write did not hold input")
+	}
 	if err := lock.Rollback(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -86,6 +94,12 @@ func TestCriticalBackgroundAutosaveOrderPostgres(t *testing.T) {
 	}
 	if len(queue.pending) != 0 || p.PersistencePoisoned || w.criticalPlayerWriteReserved(p) {
 		t.Fatalf("writes did not settle: pending=%d poisoned=%t", len(queue.pending), p.PersistencePoisoned)
+	}
+	if w.criticalDeferredCount != 0 || latencyObservationCount(&held.held) != holds+1 ||
+		latencyObservationCount(&held.arrivalToReplay) != replayed+1 ||
+		latencyObservationCount(&persistenceLatency[persistenceAutosave].worker) != snapshots+1 ||
+		latencyObservationCount(&persistenceLatency[persistenceAccount].waitForWorker) != foreground+1 {
+		t.Fatal("the autosave, parked foreground wait and replay were not counted separately")
 	}
 	loaded, err := st.LoadAccount(p.Account.Name)
 	if err != nil || loaded == nil {

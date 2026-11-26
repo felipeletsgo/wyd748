@@ -3,10 +3,12 @@ package store
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"wydgo/internal/model"
 )
@@ -75,6 +77,51 @@ func TestAccountLeaseIsSingleAcrossProcesses(t *testing.T) {
 	}
 }
 
+func TestRegisterGameProcessGeneratesIdentityAndRemovesStaleLeases(t *testing.T) {
+	const account = "w9leaseautoreg"
+	st, conn := accountLeasesStore(t, account)
+	ctx := context.Background()
+	const staleProcess = "w9-test/stale-register"
+	if _, err := conn.Exec(ctx, `INSERT INTO game_processes(process, heartbeat_at)
+		VALUES($1, now() - interval '1 minute') ON CONFLICT(process) DO UPDATE
+		SET heartbeat_at=EXCLUDED.heartbeat_at`, staleProcess); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := conn.Exec(ctx, `INSERT INTO account_leases(account_key,process,channel,session)
+		VALUES($1,$2,1,1) ON CONFLICT(account_key) DO UPDATE SET process=EXCLUDED.process`, account, staleProcess); err != nil {
+		t.Fatal(err)
+	}
+
+	first, err := st.RegisterGameProcess()
+	if err != nil || !strings.HasPrefix(first, gameInstanceApplicationPrefix) {
+		t.Fatalf("generated process=%q err=%v", first, err)
+	}
+	t.Cleanup(func() { _ = st.ReleaseProcessLeases(first) })
+	var staleProcesses, staleLeases int
+	if err := conn.QueryRow(ctx, `SELECT count(*) FROM game_processes WHERE process=$1`, staleProcess).Scan(&staleProcesses); err != nil {
+		t.Fatal(err)
+	}
+	if err := conn.QueryRow(ctx, `SELECT count(*) FROM account_leases WHERE account_key=$1 AND process=$2`, account, staleProcess).Scan(&staleLeases); err != nil {
+		t.Fatal(err)
+	}
+	if staleProcesses != 0 || staleLeases != 0 {
+		t.Fatalf("registration retained stale process=%d lease=%d", staleProcesses, staleLeases)
+	}
+
+	second, err := st.RegisterGameProcess()
+	if err != nil || !strings.HasPrefix(second, gameInstanceApplicationPrefix) || second == first {
+		t.Fatalf("second generated process=%q err=%v, first=%q", second, err, first)
+	}
+	t.Cleanup(func() { _ = st.ReleaseProcessLeases(second) })
+	var firstStillLive int
+	if err := conn.QueryRow(ctx, `SELECT count(*) FROM game_processes WHERE process=$1`, first).Scan(&firstStillLive); err != nil {
+		t.Fatal(err)
+	}
+	if firstStillLive != 1 {
+		t.Fatalf("non-exclusive registration removed the previous live process: count=%d", firstStillLive)
+	}
+}
+
 func TestAccountLeaseOfStoppedProcessIsTakenOver(t *testing.T) {
 	const account = "w9lease2"
 	st, conn := accountLeasesStore(t, account)
@@ -95,6 +142,115 @@ func TestAccountLeaseOfStoppedProcessIsTakenOver(t *testing.T) {
 	}
 	if process, _ := leaseOwner(t, conn, account); process != "w9-test/live" {
 		t.Fatalf("lease owner %q after takeover", process)
+	}
+}
+
+func TestAccountLeaseOperationsRejectInvalidNamesAndClosedPools(t *testing.T) {
+	empty := &PostgresStore{}
+	if _, err := empty.ClaimAccountLease("  ", "process", 1, 1); err == nil {
+		t.Fatal("claim accepted an empty account name")
+	}
+	if err := empty.ReleaseAccountLease("", "process", 1); err == nil {
+		t.Fatal("release accepted an empty account name")
+	}
+
+	const account = "w9leaseclosed"
+	st, _ := accountLeasesStore(t, account)
+	st.pool.Close()
+	if _, err := st.ClaimAccountLease(account, "w9-test/closed", 1, 1); err == nil {
+		t.Fatal("claim hid a closed database pool")
+	}
+	if err := st.ReleaseAccountLease(account, "w9-test/closed", 1); err == nil {
+		t.Fatal("release hid a closed database pool")
+	}
+	if _, err := st.RegisterGameProcess(); err == nil {
+		t.Fatal("process registration hid a closed database pool")
+	}
+	if err := st.HeartbeatGameProcess("w9-test/closed"); err == nil {
+		t.Fatal("heartbeat hid a closed database pool")
+	}
+}
+
+type accountLeaseTxRow struct {
+	owner string
+	alive bool
+	err   error
+}
+
+func (r accountLeaseTxRow) Scan(dest ...any) error {
+	if r.err != nil {
+		return r.err
+	}
+	switch len(dest) {
+	case 1:
+		*dest[0].(*string) = r.owner
+	case 2:
+		*dest[0].(*string) = r.owner
+		*dest[1].(*bool) = r.alive
+	default:
+		return errors.New("unexpected account lease row shape")
+	}
+	return nil
+}
+
+type accountLeaseTxStub struct {
+	pgx.Tx
+	rows      []accountLeaseTxRow
+	execErr   error
+	execCalls int
+}
+
+func (tx *accountLeaseTxStub) QueryRow(context.Context, string, ...any) pgx.Row {
+	if len(tx.rows) == 0 {
+		return accountLeaseTxRow{err: errors.New("unexpected account lease query")}
+	}
+	row := tx.rows[0]
+	tx.rows = tx.rows[1:]
+	return row
+}
+
+func (tx *accountLeaseTxStub) Exec(context.Context, string, ...any) (pgconn.CommandTag, error) {
+	tx.execCalls++
+	return pgconn.CommandTag{}, tx.execErr
+}
+
+func TestClaimAccountLeaseTransactionCoversOwnershipAndRaceOutcomes(t *testing.T) {
+	tests := []struct {
+		name         string
+		force        bool
+		rows         []accountLeaseTxRow
+		execErr      error
+		wantOwner    string
+		wantErr      string
+		wantExecCall int
+	}{
+		{name: "new lease", rows: []accountLeaseTxRow{{err: pgx.ErrNoRows}, {owner: "target"}}, wantExecCall: 1},
+		{name: "concurrent winner retained", rows: []accountLeaseTxRow{{err: pgx.ErrNoRows}, {owner: "source"}}, wantOwner: "source", wantExecCall: 1},
+		{name: "transfer race rejected", force: true, rows: []accountLeaseTxRow{{err: pgx.ErrNoRows}, {owner: "source"}}, wantErr: "changed during a channel transfer", wantExecCall: 1},
+		{name: "live owner blocks login", rows: []accountLeaseTxRow{{owner: "source", alive: true}}, wantOwner: "source"},
+		{name: "same process refreshes session", rows: []accountLeaseTxRow{{owner: "target", alive: true}}, wantExecCall: 1},
+		{name: "stopped owner is taken over", rows: []accountLeaseTxRow{{owner: "source", alive: false}}, wantExecCall: 1},
+		{name: "ticket force moves live owner", force: true, rows: []accountLeaseTxRow{{owner: "source", alive: true}}, wantExecCall: 1},
+		{name: "lease query failure", rows: []accountLeaseTxRow{{err: errors.New("lease query failed")}}, wantErr: "lease query failed"},
+		{name: "new lease write failure", rows: []accountLeaseTxRow{{err: pgx.ErrNoRows}}, execErr: errors.New("lease insert failed"), wantErr: "lease insert failed", wantExecCall: 1},
+		{name: "concurrent winner read failure", rows: []accountLeaseTxRow{{err: pgx.ErrNoRows}, {err: errors.New("winner read failed")}}, wantErr: "winner read failed", wantExecCall: 1},
+		{name: "session refresh write failure", rows: []accountLeaseTxRow{{owner: "target", alive: true}}, execErr: errors.New("lease update failed"), wantErr: "lease update failed", wantExecCall: 1},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			tx := &accountLeaseTxStub{rows: append([]accountLeaseTxRow(nil), tc.rows...), execErr: tc.execErr}
+			owner, err := claimAccountLeaseTx(context.Background(), tx, "player", "target", 2, 99, tc.force)
+			if tc.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+					t.Fatalf("claim error=%v, want %q", err, tc.wantErr)
+				}
+			} else if err != nil {
+				t.Fatalf("claim error=%v", err)
+			}
+			if owner != tc.wantOwner || tx.execCalls != tc.wantExecCall {
+				t.Fatalf("owner=%q execCalls=%d, want %q/%d", owner, tx.execCalls, tc.wantOwner, tc.wantExecCall)
+			}
+		})
 	}
 }
 

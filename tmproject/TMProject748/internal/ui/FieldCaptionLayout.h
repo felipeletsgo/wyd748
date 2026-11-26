@@ -5,6 +5,8 @@
 
 namespace field_caption_layout {
 
+constexpr unsigned int PartyRowCaption = 0x7F431080u;
+
 struct Band {
     float left, right;
     bool centered;
@@ -14,7 +16,7 @@ struct Band {
 // rectangles. Reserve actual text/value space, not the artwork's notch width.
 inline bool IsBoundedCaption(unsigned int parent, unsigned int control)
 {
-    if (parent == 0x7F410000u)
+    if (parent == 0x7F410000u || parent == 0x7F431000u)
         return true;
     if (parent == 513 && control >= 5768 && control <= 5785)
         return true;

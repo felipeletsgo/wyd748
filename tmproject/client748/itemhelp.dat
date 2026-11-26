@@ -1739,25 +1739,25 @@ FFFFFFFF
 FFFF0000 > Right click to use  
 FFFFFFFF
 3451
-FFFFFFFF Item allows to change into Silver
-FFFFFFFF Fairy by clicking right button 
-FFFFFFFF while wearing Red Fairy.
-FFFFFFFF 
-FFFFFFFF 
-FFFFFFFF 
-FFFFFFFF 
-FFFFFFFF 
-FFFFFFFF 
+FFFFFFFF Equip a Red Fairy, then right-click
+FFFFFFFF to turn it into a Silver Fairy.
+FFFFFFFF Keeps the remaining time.
+FFFFFFFF
+FFFFFFFF
+FFFFFFFF
+FFFFFFFF
+FFFFFFFF
+FFFFFFFF
 3452
-FFFFFFFF Item allows to change into Gold
-FFFFFFFF Fairy by clicking right button 
-FFFFFFFF while wearing Red Fairy.
-FFFFFFFF 
-FFFFFFFF 
-FFFFFFFF 
-FFFFFFFF 
-FFFFFFFF 
-FFFFFFFF 
+FFFFFFFF Equip a Silver Fairy, then right-click
+FFFFFFFF to turn it into a Gold Fairy.
+FFFFFFFF Keeps the remaining time.
+FFFFFFFF
+FFFFFFFF
+FFFFFFFF
+FFFFFFFF
+FFFFFFFF
+FFFFFFFF
 3453
 FFFFFFFF It's can resurrection directly 
 FFFFFFFF when you click the right with setup 
@@ -1921,12 +1921,12 @@ FFFFFFFF
 FFFFFFFF
 3914
 FFFF00FF Premium familiar
-FFFFFFFF
+FFFFFFFF Uses the Water Scroll automatically
+FFFFFFFF to continue the Water quest.
 FFFFFFFF Bonus while equipped.
 FFFFFFFF EXP gain: +16%.
 FFFFFFFF Item drop rate: +32%.
 FFFFFFFF Shift + right-click to sell items.
-FFFFFFFF
 FFFF0000 Timer pauses when unequipped.
 FFFFFFFF
 3915
@@ -1937,7 +1937,7 @@ FFFFFFFF EXP gain: +18%.
 FFFFFFFF Item drop rate: +50%.
 FFFFFFFF Shift + right-click to sell items.
 FFFFFFFF Groups stackable items you pick up.
-FFFFFFFF
+FFFFFFFF Includes stackable quest items.
 FFFF0000 Timer pauses when unequipped.
 3980
 FFFF00FF Special Item                   
@@ -1950,15 +1950,15 @@ FFFF0000 > Can only be used for 3 days
 FFFF0000   after equipped.              
 FFFF0000 > Will disappear when expired. 
 3981
-FFFF00FF Special Item                   
-FFFFFFFF 
-FFFFFFFF An immortal mount that was once
-FFFFFFFF owned by the god.              
-FFFFFFFF 
-FFFF0000 > Cannot be traded / upgraded  
-FFFF0000 > Can only be used for 3 days  
-FFFF0000   after equipped.              
-FFFF0000 > Will disappear when expired. 
+FFFF00FF Special Item
+FFFFFFFF
+FFFFFFFF Thoroughbred horse.
+FFFFFFFF
+FFFFFFFF
+FFFF0000 > Cannot be traded / upgraded
+FFFF0000 > Can only be used for 3 days
+FFFF0000 after equipped.
+FFFF0000 > Will disappear when expired.
 3982
 FFFF00FF Special Item                   
 FFFFFFFF 
@@ -1980,15 +1980,15 @@ FFFF0000 > Can only be used for 15 days
 FFFF0000   after equipped.              
 FFFF0000 > Will disappear when expired. 
 3984
-FFFF00FF Special Item                   
-FFFFFFFF 
-FFFFFFFF An immortal mount that was once
-FFFFFFFF owned by the god.              
-FFFFFFFF 
-FFFF0000 > Cannot be traded / upgraded  
-FFFF0000 > Can only be used for 15 days 
-FFFF0000   after equipped.              
-FFFF0000 > Will disappear when expired. 
+FFFF00FF Special Item
+FFFFFFFF
+FFFFFFFF Thoroughbred horse.
+FFFFFFFF
+FFFFFFFF
+FFFF0000 > Cannot be traded / upgraded
+FFFF0000 > Can only be used for 15 days
+FFFF0000 after equipped.
+FFFF0000 > Will disappear when expired.
 3985
 FFFF00FF Special Item                   
 FFFFFFFF 
@@ -2010,15 +2010,15 @@ FFFF0000 > Can only be used for 30 days
 FFFF0000   after equipped.              
 FFFF0000 > Will disappear when expired. 
 3987
-FFFF00FF Special Item                   
-FFFFFFFF 
-FFFFFFFF An immortal mount that was once
-FFFFFFFF owned by the god.              
-FFFFFFFF 
-FFFF0000 > Cannot be traded / upgraded  
-FFFF0000 > Can only be used for 30 days 
-FFFF0000   after equipped.              
-FFFF0000 > Will disappear when expired. 
+FFFF00FF Special Item
+FFFFFFFF
+FFFFFFFF Thoroughbred horse.
+FFFFFFFF
+FFFFFFFF
+FFFF0000 > Cannot be traded / upgraded
+FFFF0000 > Can only be used for 30 days
+FFFF0000 after equipped.
+FFFF0000 > Will disappear when expired.
 3988
 FFFF00FF Special Item                   
 FFFFFFFF 

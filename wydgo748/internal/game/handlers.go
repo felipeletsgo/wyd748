@@ -151,7 +151,9 @@ func (w *World) onLogin(s *net.Session, pkt []byte) {
 		clientBuild&0xFFFF, len(password))
 	select {
 	case w.authSlots <- struct{}{}:
+		loginLatency.slotGranted.Add(1)
 	default:
+		loginLatency.slotRefused.Add(1)
 		s.Send(wire.MessagePanel(w.msg("_WG_Login_Server_Busy_Try_Again")))
 		return
 	}
@@ -176,6 +178,7 @@ func (w *World) onLogin(s *net.Session, pkt []byte) {
 	leases, channel := w.leases, w.channel
 	go func() {
 		defer func() { <-w.authSlots }()
+		loginStore := loginReadStore{w.store}
 		var acc *model.Account
 		var err error
 		if durable != nil {
@@ -184,12 +187,12 @@ func (w *World) onLogin(s *net.Session, pkt []byte) {
 				err = errChannelTicketInvalid
 			}
 			if err == nil {
-				acc, err = w.store.LoadAccount(accountName)
+				acc, err = loginStore.LoadAccount(accountName)
 			}
 		} else if transfer != nil {
-			acc, err = w.store.LoadAccount(accountName)
+			acc, err = loginStore.LoadAccount(accountName)
 		} else {
-			acc, err = account.AuthenticateGated(w.store, accountName, password, w.hashGate(s))
+			acc, err = account.AuthenticateGated(loginStore, accountName, password, w.hashGate(s))
 		}
 		result := &loginResult{accountName: accountName, account: acc, err: err, sanctionVersion: sanctionVersion,
 			transfer: transfer, durableTicket: durable}
@@ -330,7 +333,7 @@ func (w *World) completeLogin(s *net.Session, result *loginResult, acc *model.Ac
 		filterShortSkills(&acc.Chars[i])
 		// GuildID/GuildRank are denormalized copies: the guild may have dissolved
 		// or the rank changed while this character was offline.
-		if w.repairGuildState(&acc.Chars[i]) {
+		if w.repairGuildState(&acc.Chars[i], acc.Name) {
 			accountRepaired = true
 		}
 	}
@@ -542,6 +545,7 @@ func (w *World) onEnterWorld(s *net.Session, pkt []byte) {
 		}
 		return
 	}
+	started := time.Now()
 	p.CharSlot = slot
 	p.Char = &p.Account.Chars[slot]
 	ch := p.Char
@@ -584,21 +588,24 @@ func (w *World) onEnterWorld(s *net.Session, pkt []byte) {
 		}
 	}
 	w.publishCharacterEntry(p, slot)
+	if p.InWorld {
+		loginLatency.entry.record(time.Since(started))
+	}
 }
 
 // publishCharacterEntry runs on World after preparation has committed. Position
 // and client IDs are allocated at publication, not before an asynchronous save:
 // unrelated players may have entered or moved while that save was pending.
 func (w *World) publishCharacterEntry(p *Player, slot int) {
+	started := time.Now()
 	s, ch := p.Session, p.Char
 	// Selection may outlive an offline guild kingdom/rank change. Reconcile
 	// this derived projection again before any appearance reaches the client.
-	w.repairGuildState(ch)
+	w.repairGuildState(ch, playerAccountName(p))
 	_, entryX, entryY := w.homeCitySpawn(ch)
 	entryX, entryY = w.findFreePlayerPosition(entryX, entryY, 8, p)
 	if isLoadtestAccountName(p.Account.Name, w.loadtestAccountPrefix) {
-		entryX, entryY = w.loadtestSpawn.X, w.loadtestSpawn.Y
-		entryX, entryY = w.findFreePlayerPosition(entryX, entryY, 32, p)
+		entryX, entryY = w.loadtestSpawnForAccount(p.Account.Name, p)
 	}
 	ch.X, ch.Y = entryX, entryY
 	w.recalcPlayer(ch)
@@ -663,12 +670,14 @@ func (w *World) publishCharacterEntry(p *Player, slot int) {
 	s.Send(wire.ActionStop(p.ID, ch.X, ch.Y))
 	s.Send(wire.SetShortSkill(p.ID, ch.ShortSkill))
 	w.sendKefraPortalState(p)
+	w.sendNoatumPhase(p)
 
 	// 4) Publish nearby mobs, players, and items, then populate p.Visible.
 	w.refreshPlayerVisibility(p)
 	w.restoreNightmareSession(p)
 	w.issueClientIntegrityChallenge(p)
 	log.Printf("[#%d] initial visibility: %d entities", s.ID, len(p.Visible))
+	loginLatency.publish.record(time.Since(started))
 }
 
 // isLoadtestAccountName restricts alternate spawning to the provisioned set.
@@ -1431,7 +1440,7 @@ func (w *World) onSellItem(s *net.Session, pkt []byte, expected ...saleExpectati
 		}
 		return
 	}
-	hellStore := isHellStoreNPC(m)
+	hellStore := w.isHellStoreNPC(m)
 	if hellStore && !w.hellStoreAvailable(p, m) {
 		return
 	}
@@ -1476,7 +1485,7 @@ func (w *World) onSellItem(s *net.Session, pkt []byte, expected ...saleExpectati
 	if exists {
 		basePrice = uint64(def.Price) / 4 // WYD sale price is 25% of purchase price.
 	}
-	if m.Def.Name == "HG_Dionys" {
+	if mobHasTemplate(m, w.npcRoles.HellGateProtector) {
 		basePrice = dionysSalePrice(basePrice)
 	}
 	basePrice = passiveMerchantSalePrice(p.Char, sold, basePrice)
@@ -1533,9 +1542,12 @@ func (w *World) onMove(s *net.Session, pkt []byte) {
 		w.onIllusionMove(p, pkt)
 		return
 	}
-	startX, startY, wireRoute, authorityRoute, ok := w.validatedPlayerMoveRoute(p, pkt)
-	if !ok {
-		reason := movementPacketRejectionSummary(p, pkt)
+	startX, startY, wireRoute, authorityRoute, rejection := w.playerMoveRouteResult(p, pkt)
+	if rejection != "" {
+		if w.isLoadtestPlayer(p) {
+			loadtestMoveRejections.Add(rejection, 1)
+		}
+		reason := rejection + ": " + movementPacketRejectionSummary(p, pkt)
 		// The client already animates its requested route. Stop the previous
 		// authoritative plan and correct the owner without using the teleport
 		// action, which would clear the source client's death state.
@@ -1573,7 +1585,8 @@ func actionTarget748(pkt []byte) (uint16, uint16) {
 
 func (w *World) onIllusionMove(p *Player, pkt []byte) {
 	const illusionSkill = 73
-	if p.Char.Class != 3 || p.Char.LearnedSkill&(1<<1) == 0 {
+	if p == nil || p.Char == nil || w.criticalPlayerReserved(p) ||
+		p.Char.Class != 3 || p.Char.LearnedSkill&(1<<1) == 0 {
 		return
 	}
 	skill, ok := w.skills[illusionSkill]
@@ -1591,8 +1604,8 @@ func (w *World) onIllusionMove(p *Player, pkt []byte) {
 	targetY := binary.LittleEndian.Uint16(pkt[26:28])
 	if targetX == 0 || targetY == 0 || chebyshev(p.X, p.Y, targetX, targetY) > 8 ||
 		!w.terrain.Walkable(targetX, targetY) ||
-		!w.guildCityAreaStepAllowed(p, targetX, targetY) ||
-		!w.oxStepAllowed(p, targetX, targetY) ||
+		!w.combatLineOfSight(p.X, p.Y, targetX, targetY) ||
+		!w.forcedPlayerStepAllowed(p, targetX, targetY, now) ||
 		w.isOXMember(p) && w.ox.phase == "question" && !now.Before(w.ox.deadline) {
 		return
 	}
@@ -1603,13 +1616,15 @@ func (w *World) onIllusionMove(p *Player, pkt []byte) {
 	}
 	fromX, fromY := p.X, p.Y
 	targetX, targetY = w.findFreePlayerPosition(targetX, targetY, 2, p)
-	if !w.oxStepAllowed(p, targetX, targetY) || !w.guildCityAreaStepAllowed(p, targetX, targetY) {
+	if !w.combatLineOfSight(fromX, fromY, targetX, targetY) ||
+		!w.forcedPlayerStepAllowed(p, targetX, targetY, now) {
 		return
 	}
 	spendPlayerMP(p.Char, uint32(mana))
 	p.SkillReady[illusionSkill] = now.Add(900 * time.Millisecond)
+	clearPublishedPlayerMove(p)
 	p.X, p.Y = targetX, targetY
-	p.Char.X, p.Char.Y = targetX, targetY
+	w.syncPublicPosition(p)
 	w.refreshPlayerVisibility(p)
 	speed := uint32(playerAttackRun(p.Char) & 0x0f)
 	w.sendToPlayerView(p, func() []byte {
@@ -1829,6 +1844,7 @@ func (w *World) recallPlayer(p *Player, reason string) bool {
 	if w.criticalWrites != nil {
 		return w.queueCriticalRecall(p, reason)
 	}
+	w.leavePlayerChallenge(p, false)
 	// Restart or recall also exits the instance. Without detaching the member,
 	// later cleanup could teleport them to the old room or block re-entry.
 	now := w.now()
@@ -1970,6 +1986,10 @@ func (w *World) onChangeCity(s *net.Session, pkt []byte) {
 func (w *World) onSysQuit(s *net.Session) {
 	p := w.players[s]
 	if p == nil || p.Char == nil {
+		return
+	}
+	if _, playing := w.challengeSeat(p); playing {
+		s.Send(wire.SysQuit(p.ID))
 		return
 	}
 	if w.criticalWrites != nil {
@@ -2153,14 +2173,19 @@ func acceptClientSkill(p *Player, pkt []byte, skillIndex int, now time.Time) boo
 // combat.go computes damage; zero HP kills the mob and schedules respawn.
 func (w *World) onAttack(s *net.Session, pkt []byte) {
 	p := w.players[s]
+	testPlayer := w.isLoadtestPlayer(p)
+	if testPlayer {
+		loadtestMetrics.Add("attack_attempts", 1)
+	}
 	if p == nil || p.Char == nil || !p.InWorld || w.criticalPlayerReserved(p) {
 		return
 	}
 	req := parseAttackSkill(pkt)
 	// Reserve the entire reward set before consuming attack/skill clocks or
 	// mutating either hit of Iron Spear. A later save guard is too late.
-	if (w.mobByID(req.TargetID) != nil || w.mobByID(req.SecondaryTargetID) != nil) &&
-		w.criticalKillParticipantsReserved(p) {
+	targetMob, secondaryMob := w.mobByID(req.TargetID), w.mobByID(req.SecondaryTargetID)
+	if (targetMob != nil || secondaryMob != nil) &&
+		w.criticalKillParticipantsReserved(p, targetMob, secondaryMob) {
 		return
 	}
 	if playerCurHP(p.Char) == 0 && !(req.Skill == 99 && specialSkillLearned(p.Char, 99)) {
@@ -2180,6 +2205,9 @@ func (w *World) onAttack(s *net.Session, pkt []byte) {
 			return
 		}
 		metricSkillPacketAccepted.Add(1)
+		if testPlayer {
+			loadtestMetrics.Add("skill_packets_accepted", 1)
+		}
 		w.onSkillAttack(p, req)
 		return
 	}
@@ -2210,6 +2238,9 @@ func (w *World) onAttack(s *net.Session, pkt []byte) {
 			return
 		}
 		commitClientAttackClock(p, attackClock, now)
+		if testPlayer {
+			loadtestMetrics.Add("physical_attacks_accepted", 1)
+		}
 		w.cancelTrade(p, "player attacked")
 		w.breakHideOnAttack(p)
 		w.cancelTrade(target, "character was attacked")
@@ -2241,6 +2272,9 @@ func (w *World) onAttack(s *net.Session, pkt []byte) {
 		hit = applyHuntressAirBlade(hit, p.Char, playerDefense(target.Char), airBladeEligible, w.intn)
 		calculated := w.resolvePlayerPvPDamage(p, target, hit.Damage, now)
 		applied := minU32(calculated, playerCurHP(target.Char))
+		if testPlayer {
+			loadtestMetrics.Add("primary_physical_damage_applied", int64(applied))
+		}
 		setPlayerCurHP(target.Char, playerCurHP(target.Char)-applied)
 		lethal := playerCurHP(target.Char) == 0
 		if lethal {
@@ -2272,6 +2306,10 @@ func (w *World) onAttack(s *net.Session, pkt []byte) {
 			return playerAttackPacket(p.Char, wire.AttackHitWideResult(p.ID, target.ID, p.X, p.Y, target.X, target.Y,
 				calculated, playerMaxHP(target.Char), p.Char.Exp, playerCombatMP(p.Char), hit.visualFlags(), false))
 		})
+		if applied > 0 && !lethal && w.applyEnchantFrostPvP(p, target, now) {
+			w.recalcPlayer(target.Char)
+			w.publishPlayerAffects(target)
+		}
 		w.syncPlayerVitals(target)
 		w.updatePartyMember(target)
 		w.finalizeIronSpearSecondary(p, secondary)
@@ -2291,6 +2329,9 @@ func (w *World) onAttack(s *net.Session, pkt []byte) {
 		return
 	}
 	commitClientAttackClock(p, attackClock, now)
+	if testPlayer {
+		loadtestMetrics.Add("physical_attacks_accepted", 1)
+	}
 	w.cancelTrade(p, "player attacked")
 	w.breakHideOnAttack(p)
 	p.CombatTargetID = m.ID
@@ -2321,12 +2362,17 @@ func (w *World) onAttack(s *net.Session, pkt []byte) {
 	}
 	hit = applyHuntressAirBlade(hit, p.Char, effectiveMobDefenseAt(m, now), airBladeEligible, w.intn)
 	dmg := hit.Damage
-	dmg = uint32(applyCouragePvEDamageAt(p.Char, int(dmg), false, now))
+	if couragePvEMobTarget(m) {
+		dmg = uint32(applyCouragePvEDamageAt(p.Char, int(dmg), false, now))
+	}
 	dmg = addFlatDamage(dmg, w.equipmentGemBonuses(p.Char).forceDamage)
 	// Boss shields absorb before applying damage so floating numbers
 	// show actual damage (zero while immune).
 	dmg = w.bossMitigateDamage(m, dmg)
 	oldHP := m.HP
+	if testPlayer {
+		loadtestMetrics.Add("primary_physical_damage_applied", int64(minU32(dmg, oldHP)))
+	}
 	if dmg >= m.HP {
 		m.HP = 0
 	} else {
@@ -2421,7 +2467,7 @@ func (w *World) applyHuntressIronSpearSecondary(attacker *Player, req skillCastR
 	}
 
 	if m := w.mobByID(id); m != nil {
-		if w.criticalKillParticipantsReserved(attacker) || m.Dead || m.HP == 0 || !w.playerCanInteractWithMob(attacker, m) ||
+		if w.criticalKillParticipantsReserved(attacker, m) || m.Dead || m.HP == 0 || !w.playerCanInteractWithMob(attacker, m) ||
 			!ironSpearBehindTile(attacker.X, attacker.Y, primaryX, primaryY, m.X, m.Y) ||
 			!w.combatLineOfSight(attacker.X, attacker.Y, m.X, m.Y) {
 			return ironSpearSecondaryResult{}
@@ -2435,7 +2481,10 @@ func (w *World) applyHuntressIronSpearSecondary(attacker *Player, req skillCastR
 			result.target.Miss = true
 			return result
 		}
-		dmg := uint32(applyCouragePvEDamageAt(attacker.Char, int(hit.Damage), false, now))
+		dmg := hit.Damage
+		if couragePvEMobTarget(m) {
+			dmg = uint32(applyCouragePvEDamageAt(attacker.Char, int(dmg), false, now))
+		}
 		dmg = addFlatDamage(dmg, w.equipmentGemBonuses(attacker.Char).forceDamage)
 		dmg = w.bossMitigateDamage(m, dmg)
 		result.damage, result.target.Damage = dmg, dmg
@@ -2492,6 +2541,10 @@ func (w *World) finalizeIronSpearSecondary(attacker *Player, result ironSpearSec
 	}
 	if result.player == nil {
 		return
+	}
+	if result.damage > 0 && !result.lethal && w.applyEnchantFrostPvP(attacker, result.player, w.now()) {
+		w.recalcPlayer(result.player.Char)
+		w.publishPlayerAffects(result.player)
 	}
 	w.syncPlayerVitals(result.player)
 	w.updatePartyMember(result.player)
@@ -2796,6 +2849,8 @@ func (w *World) finishDisconnect(s *net.Session, p *Player) {
 }
 
 func (w *World) finishDisconnectAfterInstances(s *net.Session, p *Player) {
+	w.leavePlayerChallenge(p, false)
+	delete(w.noatumSeals, p)
 	w.unregisterPlayerSpatial(p)
 	w.closeGhostShop(p, "disconnect")
 	w.cancelTrade(p, "disconnect")
@@ -2806,7 +2861,16 @@ func (w *World) finishDisconnectAfterInstances(s *net.Session, p *Player) {
 	// the next player to reuse this ID.
 	w.removePlayerSummons(p.ID)
 	for _, other := range w.players {
-		if other != p && other.InWorld && other.hasVisible(p.ID) {
+		if other == p || !other.InWorld {
+			continue
+		}
+		if other.InviteFrom == p.ID {
+			other.cancelPartyInvite()
+		}
+		if other.ChallengeFrom == p.ID && other.ChallengeSession == s {
+			other.clearPlayerChallenge()
+		}
+		if other.hasVisible(p.ID) {
 			other.Session.Send(wire.RemoveMob(p.ID, 0))
 			other.hide(p.ID)
 		}

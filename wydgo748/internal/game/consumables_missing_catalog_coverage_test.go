@@ -169,7 +169,7 @@ func TestOnUseItemLegacyPersistenceFailuresRestoreConsumableState(t *testing.T) 
 func TestOnUseItemLegacyRemainingRejectionsPreserveState(t *testing.T) {
 	t.Run("saved-position teleport fails", func(t *testing.T) {
 		w, p, st := useItemWorld(model.VolatileRule{Action: "warp_saved", Consume: true})
-		p.Char.SavedX, p.Char.SavedY = ^uint16(0), ^uint16(0)
+		p.Char.SavedX, p.Char.SavedY = 2300, 2301
 		st.err = errors.New("test write failure")
 		beforeItem, beforeX, beforeY := p.Char.Inv[0], p.X, p.Y
 

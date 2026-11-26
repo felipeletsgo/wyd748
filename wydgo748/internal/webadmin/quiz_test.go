@@ -14,10 +14,12 @@ type testQuiz struct {
 	called        int
 	actor         string
 	beforeExecute func()
+	statusErr     error
+	commandErr    error
 }
 
 func (f *testQuiz) QuizStatus(context.Context) (control.QuizStatus, error) {
-	return control.QuizStatus{Version: 1, Epoch: strings.Repeat("a", 32), AsOf: time.Now()}, nil
+	return control.QuizStatus{Version: 1, Epoch: strings.Repeat("a", 32), AsOf: time.Now()}, f.statusErr
 }
 func (f *testQuiz) QuizCommand(_ context.Context, actor string, c control.QuizCommand, authorize func() bool) (control.QuizResult, error) {
 	f.called++
@@ -29,7 +31,7 @@ func (f *testQuiz) QuizCommand(_ context.Context, actor string, c control.QuizCo
 	if !authorize() {
 		code = "capability_required"
 	}
-	return control.QuizResult{OperationID: c.OperationID, Code: code}, nil
+	return control.QuizResult{OperationID: c.OperationID, Code: code}, f.commandErr
 }
 
 func TestQuizHTTPAuthCSRFAndRevocation(t *testing.T) {

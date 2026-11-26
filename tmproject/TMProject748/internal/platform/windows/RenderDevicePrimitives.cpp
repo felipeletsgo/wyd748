@@ -297,52 +297,51 @@ void RenderDevice::RenderRectTex(float iStartX, float iStartY, float iCX, float 
 		28);
 }
 
-void RenderDevice::RenderRectTexDamage(float iStartX, float iStartY, float iCX, float iCY, float iDestX, float iDestY, float DestCX, float DestCY, IDirect3DTexture9* pTexture, DWORD dwColor, int bTrans, float fAngle, float fScale)
+void RenderDevice::RenderDamageGlyphs(const DamageGlyph* glyphs, unsigned count,
+	IDirect3DTexture9* texture, DWORD color, float scale)
 {
-	float fTexWidth = 256.0f;
-	float fTexHeight = 256.0f;
-	if (pTexture)
-	{
-		D3DSURFACE_DESC desc;
-		pTexture->GetLevelDesc(0, &desc);
-		fTexWidth = (float)desc.Width;
-		fTexHeight = (float)desc.Height;
-	}
+	if (count == 0 || count > MaxDamageGlyphs)
+		return;
 
-	m_CtrlVertex[0].position.x = iDestX - (float)(DestCX * (float)(fScale * 0.5));
-	m_CtrlVertex[0].position.y = iDestY - (float)(DestCY * (float)(fScale * 0.5));
-	m_CtrlVertex[1].position.x = (float)(DestCX * (float)(fScale * 0.5)) + iDestX;
-	m_CtrlVertex[1].position.y = iDestY - (float)(DestCY * (float)(fScale * 0.5));
-	m_CtrlVertex[2].position.x = (float)(DestCX * (float)(fScale * 0.5)) + iDestX;
-	m_CtrlVertex[2].position.y = (float)(DestCY * (float)(fScale * 0.5)) + iDestY;
-	m_CtrlVertex[3].position.x = iDestX - (float)(DestCX * (float)(fScale * 0.5));
-	m_CtrlVertex[3].position.y = (float)(DestCY * (float)(fScale * 0.5)) + iDestY;
+	D3DSURFACE_DESC desc{};
+	if (FAILED(texture->GetLevelDesc(0, &desc)) || desc.Width == 0 || desc.Height == 0)
+		return;
 
-	if (fAngle <= 0.1 && fAngle >= -0.1)
+	const float textureWidth = static_cast<float>(desc.Width);
+	const float textureHeight = static_cast<float>(desc.Height);
+	const float halfScale = static_cast<float>(scale * 0.5);
+	RDTLVERTEX triangles[MaxDamageGlyphs * 6];
+	for (unsigned i = 0; i < count; ++i)
 	{
-		m_CtrlVertex[0].tu = iStartX / fTexWidth;
-		m_CtrlVertex[0].tv = iStartY / fTexHeight;
-		m_CtrlVertex[1].tu = (float)(iStartX + iCX) / fTexWidth;
-		m_CtrlVertex[1].tv = iStartY / fTexHeight;
-		m_CtrlVertex[2].tu = (float)(iStartX + iCX) / fTexWidth;
-		m_CtrlVertex[2].tv = (float)(iStartY + iCY) / fTexHeight;
-		m_CtrlVertex[3].tu = iStartX / fTexWidth;
-		m_CtrlVertex[3].tv = (float)(iStartY + iCY) / fTexHeight;
-	}
-	else
-	{
-		m_CtrlVertex[3].tu = iStartX / fTexWidth;
-		m_CtrlVertex[3].tv = (float)((float)(iCY / 2.0) + iStartY) / fTexHeight;
-		m_CtrlVertex[0].tu = (float)((float)(iCX / 2.0) + iStartX) / fTexWidth;
-		m_CtrlVertex[0].tv = iStartY / fTexHeight;
-		m_CtrlVertex[1].tu = (float)(iStartX + iCX) / fTexWidth;
-		m_CtrlVertex[1].tv = (float)((float)(iCY / 2.0) + iStartY) / fTexHeight;
-		m_CtrlVertex[2].tu = (float)((float)(iCX / 2.0) + iStartX) / fTexWidth;
-		m_CtrlVertex[2].tv = (float)(iStartY + iCY) / fTexHeight;
-	}
+		const auto& glyph = glyphs[i];
+		const float halfWidth = glyph.width * halfScale;
+		const float halfHeight = glyph.height * halfScale;
+		const float left = glyph.centerX - halfWidth;
+		const float right = halfWidth + glyph.centerX;
+		const float top = glyph.centerY - halfHeight;
+		const float bottom = halfHeight + glyph.centerY;
+		const float u0 = glyph.sourceX / textureWidth;
+		const float u1 = (glyph.sourceX + glyph.width) / textureWidth;
+		const float v0 = glyph.sourceY / textureHeight;
+		const float v1 = (glyph.sourceY + glyph.height) / textureHeight;
 
-	for (int j = 0; j < 4; ++j)
-		m_CtrlVertex[j].diffuse = dwColor;
+		m_CtrlVertex[0] = {{left, top, m_CtrlVertex[0].position.z}, m_CtrlVertex[0].rhw, color, u0, v0};
+		m_CtrlVertex[1] = {{right, top, m_CtrlVertex[1].position.z}, m_CtrlVertex[1].rhw, color, u1, v0};
+		m_CtrlVertex[2] = {{right, bottom, m_CtrlVertex[2].position.z}, m_CtrlVertex[2].rhw, color, u1, v1};
+		m_CtrlVertex[3] = {{left, bottom, m_CtrlVertex[3].position.z}, m_CtrlVertex[3].rhw, color, u0, v1};
+
+		if (count > 1)
+		{
+			// Keep the same triangles and order as the individual fans.
+			auto* target = triangles + i * 6;
+			target[0] = m_CtrlVertex[0];
+			target[1] = m_CtrlVertex[1];
+			target[2] = m_CtrlVertex[2];
+			target[3] = m_CtrlVertex[0];
+			target[4] = m_CtrlVertex[2];
+			target[5] = m_CtrlVertex[3];
+		}
+	}
 
 	if (g_pDevice->m_iVGAID == 1)
 	{
@@ -360,28 +359,20 @@ void RenderDevice::RenderRectTexDamage(float iStartX, float iStartY, float iCX, 
 		g_pDevice->SetRenderState(D3DRS_ALPHAREF, 0xD);
 	}
 
-	SetTexture(0, pTexture);
-	if (bTrans == 1)
-	{
-		SetTextureStageState(0, D3DTSS_ALPHAOP, 4u);
-		SetRenderState(D3DRS_ALPHABLENDENABLE, 1u);
-		SetRenderState(D3DRS_SRCBLEND, 5u);
-		SetRenderState(D3DRS_DESTBLEND, 6u);
-		SetRenderState(D3DRS_ALPHAFUNC, 8u);
-		SetRenderState(D3DRS_ALPHATESTENABLE, 0);
-		SetRenderState(D3DRS_ZWRITEENABLE, 0);
-	}
-	else
-	{
-		SetRenderState(D3DRS_ALPHABLENDENABLE, 0);
-	}
+	SetTexture(0, texture);
+	SetTextureStageState(0, D3DTSS_ALPHAOP, 4u);
+	SetRenderState(D3DRS_ALPHABLENDENABLE, 1u);
+	SetRenderState(D3DRS_SRCBLEND, 5u);
+	SetRenderState(D3DRS_DESTBLEND, 6u);
+	SetRenderState(D3DRS_ALPHAFUNC, 8u);
+	SetRenderState(D3DRS_ALPHATESTENABLE, 0);
+	SetRenderState(D3DRS_ZWRITEENABLE, 0);
 
-	m_pd3dDevice->SetFVF(324);
-	m_pd3dDevice->DrawPrimitiveUP(
-		D3DPT_TRIANGLEFAN,
-		2u,
-		m_CtrlVertex,
-		28);
+	m_pd3dDevice->SetFVF(D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX1);
+	if (count == 1)
+		m_pd3dDevice->DrawPrimitiveUP(D3DPT_TRIANGLEFAN, 2, m_CtrlVertex, sizeof(RDTLVERTEX));
+	else
+		m_pd3dDevice->DrawPrimitiveUP(D3DPT_TRIANGLELIST, count * 2, triangles, sizeof(RDTLVERTEX));
 
 	if (m_dwBitCount == 32)
 		SetRenderState(D3DRS_ALPHAREF, 0xAA);

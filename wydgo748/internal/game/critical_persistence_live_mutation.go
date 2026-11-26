@@ -107,6 +107,18 @@ type criticalLiveMutationOptions struct {
 
 var errCriticalLiveMutationIdentity = errors.New("critical persistence: live mutation lost its participant identity")
 
+func accountCarryOrGoldChanged(before, after *model.Account) bool {
+	if before == nil || after == nil || len(before.Chars) != len(after.Chars) {
+		return false
+	}
+	for i := range before.Chars {
+		if before.Chars[i].Inv != after.Chars[i].Inv || before.Chars[i].Gold != after.Chars[i].Gold {
+			return true
+		}
+	}
+	return false
+}
+
 // queueCriticalLiveMutation persists a mutation a legacy producer already
 // applied to live state. The mutated accounts become the detached proposal,
 // live state is restored to the pre-images and stays reserved, and only a
@@ -118,13 +130,21 @@ func (w *World) queueCriticalLiveMutation(operation string, images []criticalPre
 	if len(images) == 0 {
 		return errCriticalLiveMutationIdentity
 	}
+	for _, image := range images {
+		if w.criticalTradeReserved(image.player) {
+			w.restoreCriticalPreimages(images)
+			return errCriticalPersistenceBusy
+		}
+	}
 	participants := make([]*Player, len(images))
 	proposals := make([]*model.Account, len(images))
 	proposedCoins := make([]map[string]uint32, len(images))
+	cancelParticipantTrade := make([]bool, len(images))
 	for i, image := range images {
 		participants[i] = image.player
 		proposals[i] = accountStateSnapshot(image.player.Account)
 		proposedCoins[i] = maps.Clone(image.player.SpecialCoins)
+		cancelParticipantTrade[i] = accountCarryOrGoldChanged(image.account, proposals[i])
 	}
 	sidecar := options.character
 	if !w.criticalStoreHasSidecars() {
@@ -171,6 +191,11 @@ func (w *World) queueCriticalLiveMutation(operation string, images []criticalPre
 			}
 			return nil
 		}, func(criticalPersistenceResult) error {
+			for i, participant := range participants {
+				if cancelParticipantTrade[i] {
+					w.closeTradeContext(participant, operation)
+				}
+			}
 			if publish != nil {
 				publish()
 			}

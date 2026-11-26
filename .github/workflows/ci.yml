@@ -17,9 +17,13 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
       - name: Validate documentation layout and links
         shell: pwsh
-        run: ./tools/repository/Test-RepositoryLayout.ps1
+        env:
+          VALIDATION_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: ./tools/repository/Test-RepositoryLayout.ps1 -BaseRef $env:VALIDATION_BASE
       - name: Audit client asset references
         shell: pwsh
         run: ./tools/client-assets/Audit-ClientAssets.ps1
@@ -90,6 +94,24 @@ jobs:
 
       - name: Check whitespace
         run: git diff --check
+
+  web:
+    name: Web panel behavior
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: wydgo748/web/portal/package-lock.json
+      - name: Install portal dependencies
+        run: npm ci --prefix wydgo748/web/portal
+      - name: Test player moderation and teleport
+        run: node --test tools/web-admin/Test-PlayerModeration.mjs tools/web-admin/Test-PlayerTeleport.mjs
 
   client:
     name: TMProject748 Windows validation

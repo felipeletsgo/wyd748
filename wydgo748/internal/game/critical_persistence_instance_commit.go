@@ -67,14 +67,14 @@ func (w *World) commitInstanceMutation(operation string, accounts []*model.Accou
 		positions = append(positions, [2]uint16{owner.X, owner.Y})
 	}
 	snapshot := w.instanceStateSnapshot()
-	plan := &criticalInstanceDeparture{at: w.now(), proposed: cloneCriticalInstanceMembership(w),
-		originals: maps.Clone(w.itemInstances)}
+	plan := &criticalInstanceDeparture{at: w.now(), proposed: cloneCriticalInstanceMembership(w)}
 	plan.proposed.rebuildPlayerInstanceIndex()
 	// Preparation is synchronous on the actor. Do not leave provisional
 	// membership, avatar fields or positions visible during database I/O.
 	rollback()
 	restored = true
 	w.rebuildPlayerInstanceIndex()
+	plan.originals = maps.Clone(w.itemInstances)
 	plan.before = cloneCriticalInstanceMembership(w)
 	plan.generation = w.criticalInstanceGeneration
 	before := make([]*model.Account, len(participants))
@@ -131,17 +131,23 @@ func (w *World) commitInstanceMutation(operation string, accounts []*model.Accou
 		log.Printf("%s: certified persistence rejection", operation)
 		return nil
 	}
+	var id uint64
 	var err error
 	if len(participants) == 0 {
 		if w.shuttingDown {
 			return fail(errCriticalPersistenceStopping)
 		}
-		_, err = w.criticalWrites.submitWithRejection(write, apply, afterAck, reject)
+		id, err = w.criticalWrites.submitWithRejection(write, apply, afterAck, reject)
 	} else {
-		_, err = w.submitCriticalWriteWithRejection(write, participants, false, apply, afterAck, reject)
+		id, err = w.submitCriticalWriteWithRejection(write, participants, false, apply, afterAck, reject)
 	}
 	if err != nil {
 		return fail(err)
+	}
+	if rejected != nil && w.criticalWrites != nil {
+		if continuation := w.criticalWrites.continuations[id]; continuation != nil {
+			continuation.releaseQuarantine = func(string) { rejected() }
+		}
 	}
 	return true
 }

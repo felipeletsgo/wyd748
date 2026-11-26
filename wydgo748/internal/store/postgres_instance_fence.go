@@ -27,8 +27,12 @@ const (
 // phase 5) carries the channel, so its fence ends only that channel's
 // previous process.
 func newGameInstanceName(channel byte) (string, error) {
+	return newGameInstanceNameWithReader(channel, rand.Read)
+}
+
+func newGameInstanceNameWithReader(channel byte, read func([]byte) (int, error)) (string, error) {
 	var id [8]byte
-	if _, err := rand.Read(id[:]); err != nil {
+	if _, err := read(id[:]); err != nil {
 		return "", err
 	}
 	return gameInstancePrefix(channel) + hex.EncodeToString(id[:]), nil

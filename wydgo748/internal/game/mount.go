@@ -126,6 +126,9 @@ func essenceMatchesMount(essenceIndex, mountIndex uint16) bool {
 
 // feedMatchesMount applies the Vol 15 mapping: several mount types share feed.
 func feedMatchesMount(feedIndex, mountIndex uint16) bool {
+	if feedIndex < 2420 || mountIndex < model.MountBabyBase {
+		return false
+	}
 	mount := int(mountIndex-model.MountBabyBase) % model.MountTypeCount
 	if mountIndex >= model.MountAdultBase {
 		mount = int(mountIndex-model.MountAdultBase) % model.MountTypeCount
@@ -865,6 +868,7 @@ func (w *World) applyMountItem(p *Player, s *net.Session, item *model.Item, invS
 		return
 	}
 	if !ok {
+		*mount = old
 		resend()
 		if msg != "" {
 			s.Send(wire.MessagePanel(w.tr(msg)))
@@ -919,13 +923,21 @@ func (w *World) mountEssence(mount *model.Item, essenceIndex uint16) mountEssenc
 	if !essenceMatchesMount(essenceIndex, mount.Index) {
 		return mountEssenceOutcome{Message: "This essence does not match the mount."}
 	}
-	mount.SetMountHP(model.MountEssenceHP)
+	if mount.MountHP() <= 0 {
+		return mountEssenceOutcome{Message: "Revive the mount before using an essence."}
+	}
+	if model.IsMountAdult(mount.Index) && mount.MountLongev() <= 0 {
+		return mountEssenceOutcome{Message: "This mount has no remaining life points."}
+	}
 	level := mount.MountLevel()
+	if model.IsMountAdult(mount.Index) && level >= model.MountMaxLevel {
+		return mountEssenceOutcome{Message: "The mount is already at maximum level."}
+	}
+	if mount.MountHP() < model.MountEssenceHP {
+		mount.SetMountHP(model.MountEssenceHP)
+	}
 	var rolls []percentRoll
 	if model.IsMountAdult(mount.Index) {
-		if level >= model.MountMaxLevel {
-			return mountEssenceOutcome{Message: "The mount is already at maximum level."}
-		}
 		growth := w.rollPercent(mountSuccessRate(level))
 		rolls = append(rolls, growth)
 		if !growth.Success {

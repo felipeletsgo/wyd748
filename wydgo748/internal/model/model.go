@@ -565,7 +565,9 @@ func (c Char) equalsZero() bool {
 		c.ShortSkill == [20]byte{} && c.Affects == [16]Affect{} &&
 		c.GuildID == 0 && c.GuildRank == 0 && c.Citizenship == 0 && c.CapeEmblem == 0 &&
 		c.SavedX == 0 && c.SavedY == 0 && c.NightmareTickets == 0 &&
-		c.LastNightmareUnix == 0
+		c.LastNightmareUnix == 0 &&
+		!c.DivineCircleUsed && !c.FullDivineCircleUsed &&
+		!c.MysticLandStarted && !c.MysticLandEligible && !c.MysticLandRewardClaimed
 }
 
 func (c Char) MarshalJSON() ([]byte, error) {
@@ -707,6 +709,8 @@ type Account struct {
 	// Donate is the account-wide premium balance (DOCS/protocol/premium-shop.md).
 	// It is saved with the account, so a purchase and its item commit together.
 	Donate uint32 `json:"donate,omitempty"`
+	// A leased login binds all copies of this aggregate to its original session.
+	PersistenceLeaseSession int64 `json:"-"`
 }
 
 // UnmarshalJSON requires the complete structural cargo. The eight slots without
@@ -736,6 +740,19 @@ func (a *Account) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
+type accountItemSlot struct {
+	section   string
+	character int
+	slot      int
+}
+
+func (s accountItemSlot) String() string {
+	if s.section == "cargo" {
+		return fmt.Sprintf("cargo[%d]", s.slot)
+	}
+	return fmt.Sprintf("character[%d].%s[%d]", s.character, s.section, s.slot)
+}
+
 func (a *Account) Validate() error {
 	if a == nil {
 		return fmt.Errorf("missing account")
@@ -753,7 +770,7 @@ func (a *Account) Validate() error {
 		return fmt.Errorf("account %q has %d characters; maximum 4", a.Name, len(a.Chars))
 	}
 	activeUIDs := make(map[string]struct{}, len(a.Chars))
-	validateItemTime := func(item Item, location string) error {
+	validateItemTime := func(item Item, location accountItemSlot) error {
 		if item.ActivatedUnix < 0 || item.ExpiresUnix < 0 ||
 			(item.ActivatedUnix == 0) != (item.ExpiresUnix == 0) ||
 			item.ExpiresUnix != 0 && item.ExpiresUnix < item.ActivatedUnix ||
@@ -817,18 +834,23 @@ func (a *Account) Validate() error {
 				a.Name, i, character.Name, PlayerCarrySlots)
 		}
 		for slot := range character.Equip {
-			if err := validateItemTime(character.Equip[slot], fmt.Sprintf("character[%d].equip[%d]", i, slot)); err != nil {
+			if err := validateItemTime(character.Equip[slot], accountItemSlot{"equip", i, slot}); err != nil {
 				return err
 			}
 		}
 		for slot := range character.Inv {
-			if err := validateItemTime(character.Inv[slot], fmt.Sprintf("character[%d].inv[%d]", i, slot)); err != nil {
+			if err := validateItemTime(character.Inv[slot], accountItemSlot{"inv", i, slot}); err != nil {
+				return err
+			}
+		}
+		if character.AlternateCelestial != nil {
+			if err := validateItemTime(character.AlternateCelestial.Face, accountItemSlot{"alt-face", i, 0}); err != nil {
 				return err
 			}
 		}
 	}
 	for i := range a.Cargo {
-		if err := validateItemTime(a.Cargo[i], fmt.Sprintf("cargo[%d]", i)); err != nil {
+		if err := validateItemTime(a.Cargo[i], accountItemSlot{section: "cargo", slot: i}); err != nil {
 			return err
 		}
 	}
@@ -859,6 +881,25 @@ func (a *Account) Validate() error {
 		if _, exists := activeUIDs[capsule.SourceUID]; exists {
 			return fmt.Errorf("account %q has an active character and a capsule for the same UID %q", a.Name, capsule.SourceUID)
 		}
+		if capsule.Character.Inv[PlayerCarrySlots].Index != 0 {
+			return fmt.Errorf("account %q capsule[%d] uses reserved inventory slot %d",
+				a.Name, i, PlayerCarrySlots)
+		}
+		for slot := range capsule.Character.Equip {
+			if err := validateItemTime(capsule.Character.Equip[slot], accountItemSlot{"capsule-equip", i, slot}); err != nil {
+				return err
+			}
+		}
+		for slot := range capsule.Character.Inv {
+			if err := validateItemTime(capsule.Character.Inv[slot], accountItemSlot{"capsule-inv", i, slot}); err != nil {
+				return err
+			}
+		}
+		if capsule.Character.AlternateCelestial != nil {
+			if err := validateItemTime(capsule.Character.AlternateCelestial.Face, accountItemSlot{"capsule-alt-face", i, 0}); err != nil {
+				return err
+			}
+		}
 		ids[capsule.ID] = struct{}{}
 		itemUIDs[capsule.ItemUID] = struct{}{}
 		sourceUIDs[capsule.SourceUID] = struct{}{}
@@ -867,7 +908,7 @@ func (a *Account) Validate() error {
 	// visible Carry and the same account's Cargo, but must exist exactly once.
 	// The reverse check also refuses a filled seal without a snapshot.
 	sealCounts := make(map[string]int, len(a.CelestialCapsules))
-	validateSeal := func(item Item, location string) error {
+	validateSeal := func(item Item, location accountItemSlot) error {
 		id, filled := CelestialSealID(item)
 		if !filled {
 			return nil
@@ -893,7 +934,7 @@ func (a *Account) Validate() error {
 		return nil
 	}
 	for i := 0; i < PlayerCargoSlots; i++ {
-		if err := validateSeal(a.Cargo[i], fmt.Sprintf("cargo[%d]", i)); err != nil {
+		if err := validateSeal(a.Cargo[i], accountItemSlot{section: "cargo", slot: i}); err != nil {
 			return err
 		}
 	}
@@ -903,7 +944,7 @@ func (a *Account) Validate() error {
 		}
 		for slot := 0; slot < PlayerCarrySlots; slot++ {
 			if err := validateSeal(a.Chars[charIndex].Inv[slot],
-				fmt.Sprintf("character[%d].inv[%d]", charIndex, slot)); err != nil {
+				accountItemSlot{"inv", charIndex, slot}); err != nil {
 				return err
 			}
 		}

@@ -147,6 +147,10 @@ func (w *World) onUseItem(s *net.Session, pkt []byte) {
 	}
 	slot := byte(req.srcPos)
 	item := &p.Char.Inv[slot]
+	if item.Index == silverFlashIndex || item.Index == goldFlashIndex {
+		w.useFairyFlash(p, slot, req)
+		return
+	}
 	if rule, ok := w.oxTicketRule(*item); ok {
 		w.useOXTicket(s, p, item, slot, rule)
 		return
@@ -591,6 +595,11 @@ func (w *World) onUseItem(s *net.Session, pkt []byte) {
 	case "save_position":
 		// Star Gem (volatile 12) records the current position for later Warp use.
 		// Persist before confirmation to prevent item duplication.
+		if !w.canSaveGemPosition(p) {
+			resyncUsedItem(s, p, slot)
+			s.Send(wire.MessagePanel(w.trFor(p, savedPositionRestrictedMessage)))
+			return
+		}
 		oldSX, oldSY, oldItem := p.Char.SavedX, p.Char.SavedY, *item
 		p.Char.SavedX, p.Char.SavedY = p.X, p.Y
 		if rule.Consume {
@@ -615,11 +624,20 @@ func (w *World) onUseItem(s *net.Session, pkt []byte) {
 			s.Send(wire.MessagePanel(w.msg("_WG_No_Position_Saved")))
 			return
 		}
+		x, y, err := w.resolveCheckedTeleportDestination(p, p.Char.SavedX, p.Char.SavedY,
+			func(x, y uint16) bool { return w.canWarpToSavedPosition(p.Char, x, y) })
+		if err != nil || w.positionOccupiedExcept(x, y, nil, p) {
+			resyncUsedItem(s, p, slot)
+			if err == errSavedPositionRestricted {
+				s.Send(wire.MessagePanel(w.trFor(p, savedPositionRestrictedMessage)))
+			}
+			return
+		}
 		oldItem := *item
 		if rule.Consume {
 			consumeOne(item)
 		}
-		if !w.teleportPlayer(p, p.Char.SavedX, p.Char.SavedY) {
+		if !w.teleportPlayerResolved(p, x, y, false) {
 			*item = oldItem
 			s.Send(wire.SendItem(p.ID, placeInv, slot, *item))
 			return

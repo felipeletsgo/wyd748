@@ -310,7 +310,7 @@ func (w *World) ownerSummonTarget(owner *Player) summonCombatTarget {
 		return summonCombatTarget{paused: true}
 	}
 	if target := w.summonTarget(owner, owner.CombatTargetID); target.id != 0 {
-		if target.mob != nil && w.criticalKillParticipantsReserved(owner) {
+		if target.mob != nil && w.criticalKillParticipantsReserved(owner, target.mob) {
 			return summonCombatTarget{paused: true}
 		}
 		return target
@@ -321,7 +321,7 @@ func (w *World) ownerSummonTarget(owner *Player) summonCombatTarget {
 		return summonCombatTarget{paused: true}
 	}
 	target := w.summonTarget(owner, owner.LastAttackerID)
-	if target.mob != nil && w.criticalKillParticipantsReserved(owner) {
+	if target.mob != nil && w.criticalKillParticipantsReserved(owner, target.mob) {
 		return summonCombatTarget{paused: true}
 	}
 	owner.CombatTargetID = 0

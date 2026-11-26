@@ -39,7 +39,7 @@ func TestNPCDefinitionUpdateIsolatesChannelsWithEqualEntityIDs(t *testing.T) {
 				versions: map[string]uint32{"Aylin": 1},
 			},
 		}
-		w.dropListIndex = []dropListRelation{{monster: "cached"}}
+		w.dropListIndex = newDropListData([]dropListRelation{{monster: "cached"}})
 		w.mobsByID = map[uint16]*Mob{1300: {ID: 1300, Def: &w.npcs[0], X: 2468, Y: 1996, HP: w.npcs[0].Score.MaxHP, InstanceID: "local-instance"}}
 		worlds[i] = w
 	}
@@ -56,7 +56,7 @@ func TestNPCDefinitionUpdateIsolatesChannelsWithEqualEntityIDs(t *testing.T) {
 		w.installNPCDefinitionChanges([]store.NPCDefinitionRecord{entry})
 	}
 	first, second := worlds[0].mobsByID[1300], worlds[1].mobsByID[1300]
-	if worlds[0].dropListIndex != nil || len(worlds[1].dropListIndex) != 1 {
+	if worlds[0].dropListIndex != nil || worlds[1].dropListIndex == nil || len(worlds[1].dropListIndex.relations) != 1 {
 		t.Fatal("drop cache invalidation crossed a channel or retained stale data")
 	}
 	if first.Def != &worlds[0].npcs[0] || first.X != 2468 || first.Y != 1996 || first.InstanceID != "local-instance" ||

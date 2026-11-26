@@ -4,7 +4,8 @@
     <ClInclude Include="internal\core\CameraZoom.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="internal\wire\DropListPacket.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="internal\application\DropSearchText.h"><Filter>Header Files</Filter></ClInclude>
-    <ClInclude Include="internal\application\DropSearchLayout.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="internal\wire\PartyManagerPacket.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="internal\app\scenes\FieldHelpControls.h"><Filter>Header Files</Filter></ClInclude>
   </ItemGroup>
   <ItemGroup>
     <Filter Include="Source Files">
@@ -1275,6 +1276,9 @@
       <Filter>Source Files\Engine</Filter>
     </ClCompile>
     <ClCompile Include="internal\app\scenes\TMFieldSceneDropList.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="internal\app\scenes\TMFieldScenePartyManager.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="internal\app\scenes\TMFieldSceneEvents.cpp">

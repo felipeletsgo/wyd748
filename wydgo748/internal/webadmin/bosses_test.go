@@ -14,10 +14,12 @@ type testBosses struct {
 	called        int
 	actor         string
 	beforeExecute func()
+	statusErr     error
+	commandErr    error
 }
 
 func (f *testBosses) BossesStatus(context.Context) (control.BossesStatus, error) {
-	return control.BossesStatus{Version: 1, Epoch: strings.Repeat("a", 32), AsOf: time.Now()}, nil
+	return control.BossesStatus{Version: 1, Epoch: strings.Repeat("a", 32), AsOf: time.Now()}, f.statusErr
 }
 func (f *testBosses) BossesCommand(_ context.Context, actor string, c control.BossesCommand, authorize func() bool) (control.BossesResult, error) {
 	f.called++
@@ -29,7 +31,7 @@ func (f *testBosses) BossesCommand(_ context.Context, actor string, c control.Bo
 	if !authorize() {
 		code = "capability_required"
 	}
-	return control.BossesResult{OperationID: c.OperationID, Code: code}, nil
+	return control.BossesResult{OperationID: c.OperationID, Code: code}, f.commandErr
 }
 
 func TestBossesHTTPAuthCSRFAndRevocation(t *testing.T) {

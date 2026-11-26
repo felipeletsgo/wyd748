@@ -24,7 +24,7 @@ func (w *World) queueGuildCreate(p *Player, name string) error {
 	if w.shuttingDown || q.stopping {
 		return errCriticalPersistenceStopping
 	}
-	if len(q.pending) >= q.capacity {
+	if len(q.pending)-q.quarantined >= q.capacity {
 		return errCriticalPersistenceFull
 	}
 	if _, ok := q.store.(criticalGameStateStore); !ok {
@@ -125,7 +125,7 @@ func (w *World) queueGuildJoin(actor, target *Player, guild *model.Guild, cost, 
 	if w.shuttingDown || q.stopping {
 		return errCriticalPersistenceStopping
 	}
-	if len(q.pending) >= q.capacity {
+	if len(q.pending)-q.quarantined >= q.capacity {
 		return errCriticalPersistenceFull
 	}
 	if _, ok := q.store.(criticalGameStateStore); !ok {

@@ -16,35 +16,80 @@ import (
 	"syscall"
 	"time"
 
+	"wydgo/internal/account"
 	"wydgo/internal/accountapi"
 	"wydgo/internal/store"
 )
 
-func main() {
-	addr := flag.String("addr", "127.0.0.1:8080", "HTTP address; publish it through an HTTPS proxy")
-	databaseURLEnv := flag.String("database-url-env", "WYD_DATABASE_URL",
-		"environment variable containing the PostgreSQL URL")
-	maxConns := flag.Int("database-max-conns", 4, "maximum PostgreSQL connections")
-	requestsPerMinute := flag.Int("requests-per-minute", 10, "registration limit per IP per minute")
-	hashConcurrency := flag.Int("hash-concurrency", 4, "maximum concurrent PBKDF2 hashes")
-	trustedProxyList := flag.String("trusted-proxies", "127.0.0.0/8,::1/128",
-		"CIDR prefixes of proxies allowed to set X-Forwarded-For")
-	flag.Parse()
+type accountAPIStore interface {
+	account.RegistrationStore
+	Ping(context.Context) error
+	Close()
+}
 
-	databaseURL := os.Getenv(*databaseURLEnv)
-	if databaseURL == "" {
-		log.Fatalf("account-api: variable %s is empty", *databaseURLEnv)
+type accountAPIDependencies struct {
+	getenv         func(string) string
+	openStore      func(context.Context, store.PostgresConfig) (accountAPIStore, error)
+	listenAndServe func(*http.Server) error
+	notify         func(chan<- os.Signal, ...os.Signal)
+	stop           func(chan<- os.Signal)
+	shutdown       func(*http.Server, context.Context) error
+}
+
+func main() {
+	runMain(os.Args[1:], defaultAccountAPIDependencies(), func(err error) { log.Fatal(err) })
+}
+
+func defaultAccountAPIDependencies() accountAPIDependencies {
+	return accountAPIDependencies{
+		getenv: os.Getenv,
+		openStore: func(ctx context.Context, cfg store.PostgresConfig) (accountAPIStore, error) {
+			return store.NewPostgresStore(ctx, cfg)
+		},
+		listenAndServe: func(server *http.Server) error { return server.ListenAndServe() },
+		notify:         signal.Notify,
+		stop:           signal.Stop,
+		shutdown:       func(server *http.Server, ctx context.Context) error { return server.Shutdown(ctx) },
 	}
-	st, err := store.NewPostgresStore(context.Background(), store.PostgresConfig{
+}
+
+func runMain(args []string, deps accountAPIDependencies, fatal func(error)) {
+	if err := run(args, deps); err != nil {
+		fatal(fmt.Errorf("account-api: %w", err))
+	}
+}
+
+func run(args []string, deps accountAPIDependencies) error {
+	flags := flag.NewFlagSet("account-api", flag.ContinueOnError)
+	addr := flags.String("addr", "127.0.0.1:8080", "HTTP address; publish it through an HTTPS proxy")
+	databaseURLEnv := flags.String("database-url-env", "WYD_DATABASE_URL",
+		"environment variable containing the PostgreSQL URL")
+	maxConns := flags.Int("database-max-conns", 4, "maximum PostgreSQL connections")
+	requestsPerMinute := flags.Int("requests-per-minute", 10, "registration limit per IP per minute")
+	hashConcurrency := flags.Int("hash-concurrency", 4, "maximum concurrent PBKDF2 hashes")
+	trustedProxyList := flags.String("trusted-proxies", "127.0.0.0/8,::1/128",
+		"CIDR prefixes of proxies allowed to set X-Forwarded-For")
+	if err := flags.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return nil
+		}
+		return err
+	}
+
+	databaseURL := deps.getenv(*databaseURLEnv)
+	if databaseURL == "" {
+		return fmt.Errorf("variable %s is empty", *databaseURLEnv)
+	}
+	st, err := deps.openStore(context.Background(), store.PostgresConfig{
 		URL: databaseURL, MaxConns: int32(*maxConns),
 	})
 	if err != nil {
-		log.Fatalf("account-api: open PostgreSQL: %v", err)
+		return fmt.Errorf("open PostgreSQL: %w", err)
 	}
 	defer st.Close()
 	trustedProxies, err := parseTrustedProxies(*trustedProxyList)
 	if err != nil {
-		log.Fatalf("account-api: %v", err)
+		return err
 	}
 	server := &http.Server{
 		Addr: *addr,
@@ -60,21 +105,23 @@ func main() {
 	}
 	log.Printf("WYD-Go Account API listening on http://%s", *addr)
 	errCh := make(chan error, 1)
-	go func() { errCh <- server.ListenAndServe() }()
+	go func() { errCh <- deps.listenAndServe(server) }()
 	stop := make(chan os.Signal, 1)
-	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
+	deps.notify(stop, os.Interrupt, syscall.SIGTERM)
+	defer deps.stop(stop)
 	select {
 	case err = <-errCh:
 		if err != nil && !errors.Is(err, http.ErrServerClosed) {
-			log.Fatalf("account-api: %v", err)
+			return err
 		}
 	case <-stop:
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		if err = server.Shutdown(ctx); err != nil {
+		if err = deps.shutdown(server, ctx); err != nil {
 			log.Printf("account-api shutdown: %v", err)
 		}
 	}
+	return nil
 }
 
 func parseTrustedProxies(value string) ([]netip.Prefix, error) {

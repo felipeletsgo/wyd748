@@ -14,7 +14,7 @@ function Get-VpsRuntimeInventory {
         'world/teleports.ini', 'world/init_items.csv',
         'catalog/itemlist.csv', 'catalog/Itemname.csv', 'catalog/ItemEffect.h', 'catalog/SkillData.csv',
         'content/quest_zones.json', 'content/quests.json', 'content/droprate.json',
-        'content/volatiles.json', 'content/instances.json', 'content/repliction.json',
+        'content/volatiles.json', 'content/instances.json', 'content/repliction.json', 'content/npc-roles.json',
         'content/mounts.json', 'content/character_templates.json', 'content/corrupted_crystal.json',
         'content/language/en.txt', 'content/language/pt.txt',
         'config/network_admission.json', 'config/client_integrity.json',

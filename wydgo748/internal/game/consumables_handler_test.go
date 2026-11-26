@@ -976,6 +976,46 @@ func TestOnUseItemBuffSkillAndCosmeticActions(t *testing.T) {
 		}
 	})
 
+	t.Run("territory pass restores item when destination is invalid", func(t *testing.T) {
+		w, p, st := useItemWorld(model.VolatileRule{
+			Action: "territory_pass", Consume: true, RequiredEvolution: "arch",
+			X: 0, Y: 2201,
+		})
+		p.Char.Evolution = "arch"
+		oldX, oldY := p.X, p.Y
+		w.onUseItem(p.Session, useItemPacket(0, 0))
+		if p.Char.Inv[0].Index != 100 || p.X != oldX || p.Y != oldY ||
+			p.Char.X != oldX || p.Char.Y != oldY || st.saves != 0 {
+			t.Fatalf("failed teleport consumed pass or moved player: item=%d player=(%d,%d) char=(%d,%d) saves=%d",
+				p.Char.Inv[0].Index, p.X, p.Y, p.Char.X, p.Char.Y, st.saves)
+		}
+	})
+
+	t.Run("territory pass can preserve a reusable pass", func(t *testing.T) {
+		w, p, st := useItemWorld(model.VolatileRule{
+			Action: "territory_pass", RequiredEvolution: "arch", X: 2200, Y: 2201,
+		})
+		p.Char.Evolution = "arch"
+		w.onUseItem(p.Session, useItemPacket(0, 0))
+		if p.Char.Inv[0].Index != 100 || p.X != 2200 || p.Y != 2201 || st.saves != 1 {
+			t.Fatalf("reusable pass: item=%d player=(%d,%d) saves=%d",
+				p.Char.Inv[0].Index, p.X, p.Y, st.saves)
+		}
+	})
+
+	t.Run("critical territory pass rejects evolution before admission", func(t *testing.T) {
+		w, p, st := useItemWorld(model.VolatileRule{
+			Action: "territory_pass", Consume: true, RequiredEvolution: "arch",
+			X: 2200, Y: 2201,
+		})
+		w.criticalWrites = &criticalPersistenceOwner{}
+		w.useTerritoryPass(p.Session, p, &p.Char.Inv[0], 0, w.volatiles.Items[100])
+		if p.Char.Inv[0].Index != 100 || p.X != 2100 || p.Y != 2100 || st.saves != 0 {
+			t.Fatalf("wrong evolution changed pass or position: item=%d pos=(%d,%d) saves=%d",
+				p.Char.Inv[0].Index, p.X, p.Y, st.saves)
+		}
+	})
+
 	t.Run("fairy blessing water", func(t *testing.T) {
 		w, p, st := useItemWorld(model.VolatileRule{
 			Action: "refine_equipped", Consume: true, TargetSlot: 13,
@@ -994,6 +1034,77 @@ func TestOnUseItemBuffSkillAndCosmeticActions(t *testing.T) {
 		w.onUseItem(p.Session, useItemPacket(0, 0))
 		if p.Char.Inv[0].Index != 100 || st.saves != 1 {
 			t.Fatal("fairy water exceeded +6")
+		}
+	})
+
+	t.Run("equipped refine rejects invalid targets and rolls back", func(t *testing.T) {
+		rule := model.VolatileRule{
+			Action: "refine_equipped", Consume: true, TargetSlot: 13,
+			TargetItems: []uint16{769}, RefineMax: 6,
+		}
+		w, p, st := useItemWorld(rule)
+		p.Char.Equip[13] = model.Item{Index: 770}
+		w.onUseItem(p.Session, useItemPacket(0, 0))
+		if p.Char.Inv[0].Index != 100 || st.saves != 0 {
+			t.Fatal("refine accepted an item outside the allowlist")
+		}
+
+		p.Char.Equip[13] = model.Item{Index: 769, Eff: [6]byte{1, 1, 2, 2, 3, 3}}
+		w.onUseItem(p.Session, useItemPacket(0, 0))
+		if p.Char.Inv[0].Index != 100 || st.saves != 0 || itemSanc(p.Char.Equip[13]) != 0 {
+			t.Fatal("refine changed an item without an existing or free SANC effect")
+		}
+
+		p.Char.Equip[13] = model.Item{Index: 769}
+		if !setItemSanc(&p.Char.Equip[13], 5) {
+			t.Fatal("fixture has no SANC slot")
+		}
+		oldConsumable, oldEquipment := p.Char.Inv[0], p.Char.Equip[13]
+		st.err = errors.New("database unavailable")
+		w.onUseItem(p.Session, useItemPacket(0, 0))
+		if p.Char.Inv[0] != oldConsumable || p.Char.Equip[13] != oldEquipment || st.saves != 1 {
+			t.Fatalf("failed save did not restore both items: consumable=%+v equipment=%+v saves=%d",
+				p.Char.Inv[0], p.Char.Equip[13], st.saves)
+		}
+	})
+
+	t.Run("equipped refine can preserve a reusable catalyst", func(t *testing.T) {
+		w, p, st := useItemWorld(model.VolatileRule{
+			Action: "refine_equipped", TargetSlot: 13,
+			TargetItems: []uint16{769}, RefineMax: 6,
+		})
+		p.Char.Equip[13] = model.Item{Index: 769}
+		w.onUseItem(p.Session, useItemPacket(0, 0))
+		if p.Char.Inv[0].Index != 100 || itemSanc(p.Char.Equip[13]) != 1 || st.saves != 1 {
+			t.Fatalf("reusable catalyst: item=%d sanc=%d saves=%d",
+				p.Char.Inv[0].Index, itemSanc(p.Char.Equip[13]), st.saves)
+		}
+	})
+
+	t.Run("equipped refine rejects invalid slot before state change", func(t *testing.T) {
+		w, p, st := useItemWorld(model.VolatileRule{Action: "refine_equipped", Consume: true})
+		itemBefore := p.Char.Inv[0]
+		packetsBefore := p.Session.QueuedPacketsForTest()
+		w.useEquippedRefine(p.Session, p, &p.Char.Inv[0], 0,
+			model.VolatileRule{TargetSlot: -1, TargetItems: []uint16{769}, RefineMax: 6})
+		if p.Char.Inv[0] != itemBefore || st.saves != 0 ||
+			p.Session.QueuedPacketsForTest() != packetsBefore {
+			t.Fatalf("invalid target slot mutated state: item=%+v saves=%d packets=%d",
+				p.Char.Inv[0], st.saves, p.Session.QueuedPacketsForTest())
+		}
+	})
+
+	t.Run("critical equipped refine rejects detached player", func(t *testing.T) {
+		w, p, st := useItemWorld(model.VolatileRule{Action: "refine_equipped", Consume: true})
+		w.criticalWrites = &criticalPersistenceOwner{queue: &criticalPersistence{}}
+		p.InWorld = false
+		itemBefore := p.Char.Inv[0]
+		equipmentBefore := p.Char.Equip[13]
+		w.useEquippedRefine(p.Session, p, &p.Char.Inv[0], 0,
+			model.VolatileRule{TargetSlot: 13, TargetItems: []uint16{769}, RefineMax: 6})
+		if p.Char.Inv[0] != itemBefore || p.Char.Equip[13] != equipmentBefore || st.saves != 0 {
+			t.Fatalf("detached player refine changed state: item=%+v equipment=%+v saves=%d",
+				p.Char.Inv[0], p.Char.Equip[13], st.saves)
 		}
 	})
 

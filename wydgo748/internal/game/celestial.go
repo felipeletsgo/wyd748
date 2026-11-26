@@ -470,8 +470,13 @@ func (w *World) createSubCelestial(s *net.Session, p *Player, item *model.Item, 
 		s.Send(wire.MessagePanel(w.msg("_WG_Celestial_Face_Invalid")))
 		return
 	}
+	subFace.UID = ""
 	subFace.Index = uint16(bodyBase + subClass)
 	markCelestialFace(&subFace, "subcelestial")
+	subFace, err = materializeItem(subFace)
+	if err != nil {
+		return
+	}
 	ch.AlternateCelestial = &model.CelestialForm{
 		Evolution: "subcelestial", Class: byte(subClass), Face: subFace,
 		Score:        newCelestialScore(byte(subClass), ch.Score),

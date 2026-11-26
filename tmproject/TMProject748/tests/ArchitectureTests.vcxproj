@@ -49,6 +49,7 @@
     <ClCompile Include="ReceivedPacketDispatchRequestsAndEventsTests.cpp" />
     <ClCompile Include="CargoSlotTests.cpp" />
     <ClCompile Include="GridInsertionTests.cpp" />
+    <ClCompile Include="LegacyDWeaponVisualTests.cpp" />
     <ClCompile Include="ListBoxItemsTests.cpp" />
     <ClCompile Include="SummonVisualScaleTests.cpp" />
     <ClCompile Include="AnkhInventoryTintTests.cpp" />

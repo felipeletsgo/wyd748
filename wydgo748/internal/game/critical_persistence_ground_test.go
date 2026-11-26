@@ -448,6 +448,30 @@ func TestCriticalGroundPickupReservedTradeCounterpartRetainsContext(t *testing.T
 	w.processCriticalCompletions(1)
 }
 
+func TestCriticalGroundCurrencyPickupKeepsGroundItemWhenAdmissionIsFull(t *testing.T) {
+	w, p, ground, fallback, backend, queue, release := criticalPickupFixture(t)
+	configureCriticalGroundCurrency(w, ground, 400)
+	competitor := criticalPickupCompetitor(t, w, ground)
+	queue.capacity = 1
+	if _, err := w.submitCriticalWrite(criticalWrite{accounts: []*model.Account{competitor.Account}}, []*Player{competitor},
+		func(criticalPersistenceResult) error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	awaitCriticalWrite(t, backend.entered)
+	before := accountStateSnapshot(p.Account)
+
+	w.onGetItem(p.Session, criticalPickupRequest(ground.ID, 7))
+
+	if !reflect.DeepEqual(accountStateSnapshot(p.Account), before) || p.Char.Gold != 0 ||
+		w.groundItems[ground.ID] != ground || ground.criticalPickup != 0 || len(queue.pending) != 1 ||
+		fallback.saves != 0 || p.Session.QueuedPacketsForTest() != 0 {
+		t.Fatal("full currency-pickup admission changed account state, loot ownership, or client state")
+	}
+	release()
+	awaitReadyCriticalResults(t, queue, 1)
+	w.processCriticalCompletions(1)
+}
+
 func TestCriticalGroundPickupActualDispatcherKeepsWorldResponsive(t *testing.T) {
 	for _, kind := range []string{"item", "currency", "unknown-item", "unknown-currency"} {
 		t.Run(kind, func(t *testing.T) {

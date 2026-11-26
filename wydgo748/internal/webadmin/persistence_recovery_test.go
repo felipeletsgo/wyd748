@@ -14,12 +14,14 @@ type testPersistenceRecovery struct {
 	called        int
 	actor         string
 	beforeExecute func()
+	statusErr     error
+	commandErr    error
 }
 
 func (f *testPersistenceRecovery) PersistenceRecoveryStatus(context.Context) (control.PersistenceRecoveryStatus, error) {
 	return control.PersistenceRecoveryStatus{Version: 1, AsOf: time.Now(), Quarantined: []control.QuarantinedOperation{
 		{ID: 7, Channel: 1, Since: time.Now(), Accounts: []string{"fenced"}, Checkable: true},
-	}}, nil
+	}}, f.statusErr
 }
 
 func (f *testPersistenceRecovery) PersistenceRecheck(_ context.Context, actor string, c control.PersistenceRecheckCommand,
@@ -33,7 +35,7 @@ func (f *testPersistenceRecovery) PersistenceRecheck(_ context.Context, actor st
 	if !authorize() {
 		code = "capability_required"
 	}
-	return control.PersistenceRecheckResult{OperationID: c.OperationID, Code: code}, nil
+	return control.PersistenceRecheckResult{OperationID: c.OperationID, Code: code}, f.commandErr
 }
 
 func TestPersistenceRecoveryHTTPAuthCSRFAndRevocation(t *testing.T) {

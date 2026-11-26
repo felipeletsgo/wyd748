@@ -15,7 +15,7 @@ type generatorRespawn struct {
 // Schedule only finalized deaths. Rejected and unsettled kills cannot respawn.
 func (w *World) scheduleGeneratorRespawn(g *generState, m *Mob, diedAt time.Time) {
 	if g == nil || m == nil || !m.Dead || g.def.RespawnSeconds <= 0 || g.def.MinuteGenerate <= 0 ||
-		!g.def.Enabled || m.InstanceID != "" || !w.hostileMob(m) || generatorReservedForGuildWar(g.def) {
+		!g.def.Enabled || m.InstanceID != "" || !w.hostileMob(m) || w.generatorReservedForGuildWar(g.def) {
 		return
 	}
 	g.respawns = append(g.respawns, generatorRespawn{mob: m,
@@ -23,7 +23,7 @@ func (w *World) scheduleGeneratorRespawn(g *generState, m *Mob, diedAt time.Time
 }
 
 func (w *World) tickGeneratorRespawns(g *generState, now time.Time) {
-	if !g.def.Enabled || generatorReservedForGuildWar(g.def) || w.generatorBlockedByKefra(g) {
+	if !g.def.Enabled || w.generatorReservedForGuildWar(g.def) || w.generatorBlockedByKefra(g) {
 		return
 	}
 	remaining := g.respawns[:0]
@@ -66,6 +66,12 @@ func (w *World) spawnGeneratorMob(g *generState, def *model.NPCDef, leaderID uin
 	pos := g.def.Segments[0]
 	requestedX, requestedY := w.scatter(pos.X, pos.Y, pos.Range)
 	x, y := w.findFreePosition(requestedX, requestedY, pos.Range)
+	if w.positionOccupiedExcept(x, y, nil, nil) {
+		if w.npcGenerLogMode == npcGenerLogVerbose {
+			log.Printf("NPCGener[%d]: no free spawn for %q near (%d,%d)", g.def.Index, def.Name, requestedX, requestedY)
+		}
+		return nil
+	}
 	if x != requestedX || y != requestedY {
 		w.npcGenerLog.relocations++
 		if w.npcGenerLogMode == npcGenerLogVerbose {

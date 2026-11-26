@@ -33,6 +33,74 @@ func hellGateRewardTestInstance(w *World, leader, member *Player, now time.Time)
 	return inst
 }
 
+func TestPrepareHellGateExperienceRejectsInvalidIdentityAndZeroReward(t *testing.T) {
+	for _, test := range []struct {
+		name   string
+		mutate func(*World, *Player) (*World, *Player, uint32)
+	}{
+		{name: "nil world", mutate: func(w *World, p *Player) (*World, *Player, uint32) { return nil, p, 100 }},
+		{name: "nil player", mutate: func(w *World, p *Player) (*World, *Player, uint32) { return w, nil, 100 }},
+		{name: "missing account", mutate: func(w *World, p *Player) (*World, *Player, uint32) { p.Account = nil; return w, p, 100 }},
+		{name: "missing character", mutate: func(w *World, p *Player) (*World, *Player, uint32) { p.Char = nil; return w, p, 100 }},
+		{name: "negative character slot", mutate: func(w *World, p *Player) (*World, *Player, uint32) { p.CharSlot = -1; return w, p, 100 }},
+		{name: "character slot out of range", mutate: func(w *World, p *Player) (*World, *Player, uint32) {
+			p.CharSlot = len(p.Account.Chars)
+			return w, p, 100
+		}},
+		{name: "character does not match selected account slot", mutate: func(w *World, p *Player) (*World, *Player, uint32) { p.Char = &model.Char{}; return w, p, 100 }},
+		{name: "zero reward", mutate: func(w *World, p *Player) (*World, *Player, uint32) { return w, p, 0 }},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			w, player, _, _, _ := instanceTestWorld()
+			w, player, reward := test.mutate(w, player)
+			if _, err := prepareHellGateExperience(w, player, reward); err == nil {
+				t.Fatal("invalid Hell Gate experience proposal was accepted")
+			}
+		})
+	}
+}
+
+func TestHellGateRewardMembersRejectsMissingContextAndDeduplicates(t *testing.T) {
+	if members := hellGateRewardMembers(nil, nil); members != nil {
+		t.Fatalf("nil reward context returned members: %+v", members)
+	}
+	w, leader, member, _, clock := instanceTestWorld()
+	inst := hellGateRewardTestInstance(w, leader, member, clock.Now())
+	claimCriticalTestPlayers(t, w, leader, member)
+	inst.MemberIDs = []uint16{leader.ID, leader.ID, member.ID, 999}
+
+	members := hellGateRewardMembers(w, inst)
+	if len(members) != 2 || members[0] != leader || members[1] != member {
+		t.Fatalf("reward members = %v, want each current online member once", members)
+	}
+
+	inst.RuntimeID, inst.Config.ID = "", ""
+	if members := hellGateRewardMembers(w, inst); members != nil {
+		t.Fatalf("instance without a gameplay-space ID returned members: %+v", members)
+	}
+}
+
+func TestPrepareHellGateExperienceBuildsDetachedAccountProposal(t *testing.T) {
+	w, leader, _, _, _ := instanceTestWorld()
+	setPlayerCurHP(leader.Char, 0)
+	setPlayerCurMP(leader.Char, 0)
+	before := accountStateSnapshot(leader.Account)
+
+	change, err := prepareHellGateExperience(w, leader, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if change.player != leader || change.account == leader.Account || change.account.Chars[leader.CharSlot].Exp <= before.Chars[leader.CharSlot].Exp {
+		t.Fatalf("experience proposal was not detached or applied: change=%+v", change)
+	}
+	if playerCurHP(&change.account.Chars[leader.CharSlot]) != 0 || playerCurMP(&change.account.Chars[leader.CharSlot]) != 0 {
+		t.Fatal("experience proposal resurrected or refilled a character")
+	}
+	if leader.Char.Exp != before.Chars[leader.CharSlot].Exp {
+		t.Fatal("experience proposal mutated the live account before persistence")
+	}
+}
+
 func TestGrantHellGateExperienceIsAtomicAndExactlyOnce(t *testing.T) {
 	w, leader, member, st, clock := instanceTestWorld()
 	inst := hellGateRewardTestInstance(w, leader, member, clock.Now())

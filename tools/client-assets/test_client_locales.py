@@ -25,6 +25,13 @@ class ClientLocalesTests(unittest.TestCase):
     def read(self, language, relative):
         return (self.runtime / language / relative).read_bytes()
 
+    def test_guild_promotion_prompt_uses_the_selected_member_name(self):
+        for folder, language in (('', 'EN'), ('EN', 'EN'), ('PT', 'PT')):
+            messages = self.read(folder, 'UI/strdef.bin')
+            row = bytes(value ^ 0x5a for value in messages[363 * 128:364 * 128])
+            text = row.split(b'\0', 1)[0].decode('cp1252')
+            self.assertEqual(text, self.policy['messages']['363'][language])
+
     def test_poison_duration_and_timer_units_are_readable_in_both_locales(self):
         for language in ('EN', 'PT'):
             records = locales.help_records(self.read(language, 'skillhelp.dat'))
@@ -246,10 +253,14 @@ class ClientLocalesTests(unittest.TestCase):
             return result
         en = parse(self.read('EN', 'UI/UIString.txt')); pt = parse(self.read('PT', 'UI/UIString.txt'))
         self.assertEqual(set(en), set(pt))
-        # Row 231 remains reserved; the drop-search captions append 267-290.
-        self.assertEqual(set(pt), set(range(1, 291)) - {231})
-        for index in range(267, 291):
+        # Row 231 remains reserved.
+        self.assertEqual(set(pt), set(range(1, 339)) - {231})
+        self.assertEqual(self.read('', 'UI/UIString.txt'), self.read('EN', 'UI/UIString.txt'))
+        for index in range(267, 339):
             self.assertTrue(en[index] and pt[index])
+        for rows in (en, pt):
+            self.assertEqual(locales.format_tokens(rows[328]), [b'%s'])
+            self.assertEqual(locales.format_tokens(rows[329]), [b'%s'])
         self.assertEqual(en[273].decode("cp1252"), "Base chance")
         self.assertEqual(en[274].decode("cp1252"), "With bonus")
         self.assertEqual(pt[273].decode("cp1252"), "Chance base")
@@ -261,7 +272,7 @@ class ClientLocalesTests(unittest.TestCase):
         for row in self.policy['files']['UI/UIString.txt'].splitlines():
             index, text = row.split(None, 1)
             policy_rows[int(index)] = text
-        for index in range(267, 291):
+        for index in range(267, 339):
             self.assertEqual(pt[index].decode("cp1252"), policy_rows[index], index)
 
     def test_custom_help_pagination_and_command_tokens_are_preserved(self):

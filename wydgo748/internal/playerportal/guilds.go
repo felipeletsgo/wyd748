@@ -145,6 +145,8 @@ func (h *Handler) publicGuildSnapshot(ctx context.Context) (PublicGuildSnapshot,
 		ttl := time.Minute
 		if err != nil {
 			snapshot, ttl = PublicGuildSnapshot{}, 5*time.Second
+		} else {
+			pruneStaleGuildMarks(h.cfg.GuildMarkDir, snapshot.Guilds)
 		}
 		h.guildMu.Lock()
 		h.guildSnapshot, h.guildError, h.guildAt = snapshot, err, h.now().Add(ttl)
