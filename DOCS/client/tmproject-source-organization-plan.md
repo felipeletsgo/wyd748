@@ -62,7 +62,7 @@ These rules make code easy to find and keep the split maintainable.
   and Debug Win32 compile/link once per phase.
 - For method extraction: `extract-method-tests.py` and the re-inlining check of
   each spec; for include pruning: object identity per removed include.
-- `go test ./...` in `wydgo748/` when a client source that a server test reads
+- `go test ./...` in `SOURCE/SERVER/` when a client source that a server test reads
   moves: `internal/game/ground_item_collision_test.go` reads the ground-mask
   table, now in `BasedefTables.h`, and failed until it was pointed there.
 - Repository layout validation and `git diff --check`.
@@ -199,7 +199,7 @@ literal became the single byte MSVC already kept, which removes C4305/C4309.
 
 Not changed, because the native 7.48 value is unverified (a Ghidra question,
 not an encoding one): the password-mask byte, the IME comparison text and the
-billing label. `wydgo748/data/catalog/ItemEffect.h` lost 735 comment characters before
+billing label. `SOURCE/SERVER/data/catalog/ItemEffect.h` lost 735 comment characters before
 this work (U+FFFD); it differs from the client copy, so the comments cannot be
 restored mechanically.
 
@@ -302,7 +302,7 @@ All runtime flows listed below remain pending; these results are not
 ### Objective and scope
 
 Split the 31,280-line
-[`TMFieldScene.cpp`](../../tmproject/TMProject748/internal/app/scenes/TMFieldScene.cpp)
+[`TMFieldScene.cpp`](../../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldScene.cpp)
 into responsibility-based translation units, then reduce coupling and oversized
 methods through narrowly scoped policies and application components.
 Preserve the existing 7.48 client/server contract and observable behavior.
@@ -314,7 +314,7 @@ Follow the [TMHuman separation plan](#tmhuman) where it applies,
 but do not copy its entity-oriented ownership model into a scene controller.
 
 The initial extraction retains the class, member layout, virtual methods, and
-ownership in [`TMFieldScene.h`](../../tmproject/TMProject748/internal/app/scenes/TMFieldScene.h).
+ownership in [`TMFieldScene.h`](../../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldScene.h).
 A behavior-preserving implementation is `MODERNIZACAO_COMPATIVEL`.
 Documentation alone changes no functional contract and needs no native research.
 Reuse valid 7.48 evidence; investigate only a newly crossed or unproven boundary.
@@ -362,7 +362,7 @@ initially. Move their domain helpers in focused batches. Keep `.cpp` files out
 of headers and other `.cpp` files; do not use a unity build to hide dependencies.
 
 Proposed files belong beside the current source under
-`tmproject/TMProject748/internal/app/scenes/`. These are target names, not an
+`SOURCE/CLIENT/TMProject748/internal/app/scenes/`. These are target names, not an
 instruction to create empty files. Representative methods are not a complete
 relocation manifest; each batch must resolve complete signatures and dependencies.
 
@@ -496,11 +496,11 @@ research for every mechanical move.
 <a id="tmfieldscene-test-migration-and-validation"></a>
 ### Test migration and validation
 
-[`SceneDisconnectContractTests.cpp`](../../tmproject/TMProject748/tests/SceneDisconnectContractTests.cpp)
-and [`LoginCredentialContractTests.cpp`](../../tmproject/TMProject748/tests/LoginCredentialContractTests.cpp)
+[`SceneDisconnectContractTests.cpp`](../../SOURCE/CLIENT/TMProject748/tests/SceneDisconnectContractTests.cpp)
+and [`LoginCredentialContractTests.cpp`](../../SOURCE/CLIENT/TMProject748/tests/LoginCredentialContractTests.cpp)
 load the monolith directly. Inventory their assertions before moving any
 referenced definition. The working tree contains
-[`SourceMethod.h`](../../tmproject/TMProject748/tests/SourceMethod.h), which can
+[`SourceMethod.h`](../../SOURCE/CLIENT/TMProject748/tests/SourceMethod.h), which can
 extract a complete method without using its neighbor as a delimiter. Validate
 it for the signatures being moved rather than assuming it handles every case.
 
@@ -514,11 +514,11 @@ Use focused architecture/packet tests and incremental affected-target builds
 per slice. Run an integrated executable build once per coherent C++ batch:
 
 ```powershell
-pwsh -NoProfile -ExecutionPolicy Bypass -File tmproject/Build-Client.ps1 -Configuration Release -NoDeploy
+pwsh -NoProfile -ExecutionPolicy Bypass -File SOURCE/CLIENT/Build-Client.ps1 -Configuration Release -NoDeploy
 git diff --check
 ```
 
-`-NoDeploy` does not overwrite `tmproject/client748/project.exe`. Do not deploy,
+`-NoDeploy` does not overwrite `SOURCE/CLIENT/client748/project.exe`. Do not deploy,
 launch, or stop the game as an incidental refactoring step. Coordinate an
 authorized runtime gate when the environment permits it. If a contract change
 becomes necessary, stop treating that slice as mechanical extraction and define
@@ -558,14 +558,14 @@ pushes require a separate user request.
 <a id="tmfieldscene-implemented-stage-2-contract-native-chat-filters"></a>
 ### Implemented Stage 2 contract: native chat filters
 
-[FieldChatControlPolicy.h](../../tmproject/TMProject748/internal/application/FieldChatControlPolicy.h)
+[FieldChatControlPolicy.h](../../SOURCE/CLIENT/TMProject748/internal/application/FieldChatControlPolicy.h)
 routes the eight existing primary/state control IDs to General, Party, Whisper
 or Guild only in native-HUD compatibility mode. Its decision takes a channel,
 primary-control presence and selection value; it returns an outcome and the
 requested enabled state. Selection zero enables the channel; any nonzero
 selection disables it, matching the original branch.
 
-[FieldChatControl.h](../../tmproject/TMProject748/internal/ui/FieldChatControl.h)
+[FieldChatControl.h](../../SOURCE/CLIENT/TMProject748/internal/ui/FieldChatControl.h)
 receives four borrowed primary/state button pairs and a synchronous channel
 callback. It neither receives a scene pointer nor allocates, stores or deletes
 controls. General updates the primary and optional state button directly.
@@ -603,12 +603,12 @@ literal copy of the replaced statements; source-contract checks pin call order.
 
 | Batch | Policy | Replaced decision | Executable coverage |
 | --- | --- | --- | --- |
-| 10a | [`SkillRequestPolicy.h`](../../tmproject/TMProject748/internal/application/SkillRequestPolicy.h), [`SkillAttackRequest.h`](../../tmproject/TMProject748/internal/wire/SkillAttackRequest.h) | Area/primary-target routing, range checks, area radius/limits and `MSG_Attack` preparation/envelope selection in `SkillUse` and `AutoSkillUse` | `SkillAttackRequestTests.cpp` |
-| 10b | [`AttackVisualDamage.h`](../../tmproject/TMProject748/internal/wire/AttackVisualDamage.h) | Optional `DMGX` wide-damage projection used only for damage text | `AttackVisualDamageTests.cpp` |
-| 10c | [`AttackAttackerState.h`](../../tmproject/TMProject748/internal/application/AttackAttackerState.h) | Swing force/start time, attacker mana application with local snapshot callback, visual-dispatch gate in `OnPacketAttack` | `AttackAttackerStateTests.cpp`: all mesh/class/weapon precedences, present/absent swings, every flag/skill/motion combination, actor-before-local order |
-| 11 | [`FieldChatSubmitPolicy.h`](../../tmproject/TMProject748/internal/application/FieldChatSubmitPolicy.h) | Chat-edit flood window, chat/whisper recall lists, local commands, prefix routing, relocation aliases (before truncation), command routing (after truncation), server keywords, handover level and progress gates | `FieldChatSubmitPolicyTests.cpp`: unsigned wrap, all 255x256 prefix pairs, literal/table collisions |
-| 12 | [`FieldCoinInputPolicy.h`](../../tmproject/TMProject748/internal/application/FieldCoinInputPolicy.h) | `B_IG_OK` non-digit scan and `%` rewrite, rejection order for every prompt mode, `all` amount source | `FieldCoinInputPolicyTests.cpp`: every mode, boundary values, and an identical count of carried-coin reads |
-| 13 | [`AttackTargetState.h`](../../tmproject/TMProject748/internal/application/AttackTargetState.h) | Target HP projection for healing/damage on regular and big pools in both receive loops | `AttackTargetStateTests.cpp`: unsigned/short boundary values, negative rates, zero-rate normalization |
+| 10a | [`SkillRequestPolicy.h`](../../SOURCE/CLIENT/TMProject748/internal/application/SkillRequestPolicy.h), [`SkillAttackRequest.h`](../../SOURCE/CLIENT/TMProject748/internal/wire/SkillAttackRequest.h) | Area/primary-target routing, range checks, area radius/limits and `MSG_Attack` preparation/envelope selection in `SkillUse` and `AutoSkillUse` | `SkillAttackRequestTests.cpp` |
+| 10b | [`AttackVisualDamage.h`](../../SOURCE/CLIENT/TMProject748/internal/wire/AttackVisualDamage.h) | Optional `DMGX` wide-damage projection used only for damage text | `AttackVisualDamageTests.cpp` |
+| 10c | [`AttackAttackerState.h`](../../SOURCE/CLIENT/TMProject748/internal/application/AttackAttackerState.h) | Swing force/start time, attacker mana application with local snapshot callback, visual-dispatch gate in `OnPacketAttack` | `AttackAttackerStateTests.cpp`: all mesh/class/weapon precedences, present/absent swings, every flag/skill/motion combination, actor-before-local order |
+| 11 | [`FieldChatSubmitPolicy.h`](../../SOURCE/CLIENT/TMProject748/internal/application/FieldChatSubmitPolicy.h) | Chat-edit flood window, chat/whisper recall lists, local commands, prefix routing, relocation aliases (before truncation), command routing (after truncation), server keywords, handover level and progress gates | `FieldChatSubmitPolicyTests.cpp`: unsigned wrap, all 255x256 prefix pairs, literal/table collisions |
+| 12 | [`FieldCoinInputPolicy.h`](../../SOURCE/CLIENT/TMProject748/internal/application/FieldCoinInputPolicy.h) | `B_IG_OK` non-digit scan and `%` rewrite, rejection order for every prompt mode, `all` amount source | `FieldCoinInputPolicyTests.cpp`: every mode, boundary values, and an identical count of carried-coin reads |
+| 13 | [`AttackTargetState.h`](../../SOURCE/CLIENT/TMProject748/internal/application/AttackTargetState.h) | Target HP projection for healing/damage on regular and big pools in both receive loops | `AttackTargetStateTests.cpp`: unsigned/short boundary values, negative rates, zero-rate normalization |
 
 Behavior that is preserved deliberately and recorded as separate defects, not
 fixed here:
@@ -735,8 +735,8 @@ only its pinned transformation, not arbitrary changes to that method.
 ```powershell
 python .agents/research/tmfieldscene-separation.py --complete --with-policies
 python .agents/research/tmfieldscene-separation-tests.py
-pwsh -NoProfile -ExecutionPolicy Bypass -File tmproject/Build-Client.ps1 -Configuration Release -NoDeploy
-& 'C:/Program Files/Microsoft Visual Studio/18/Community/MSBuild/Current/Bin/MSBuild.exe' tmproject/TMProject748/TMProject748.vcxproj /t:Build /p:Configuration=Debug /p:Platform=Win32 /p:SolutionDir=C:/Users/xereca/Documents/PROJETOS/wyd-go/tmproject/ /m /nologo /v:minimal /clp:ErrorsOnly
+pwsh -NoProfile -ExecutionPolicy Bypass -File SOURCE/CLIENT/Build-Client.ps1 -Configuration Release -NoDeploy
+& 'C:/Program Files/Microsoft Visual Studio/18/Community/MSBuild/Current/Bin/MSBuild.exe' SOURCE/CLIENT/TMProject748/TMProject748.vcxproj /t:Build /p:Configuration=Debug /p:Platform=Win32 /p:SolutionDir=C:/Users/xereca/Documents/PROJETOS/wyd-go/SOURCE/CLIENT/ /m /nologo /v:minimal /clp:ErrorsOnly
 git diff --check
 ```
 
@@ -1107,13 +1107,13 @@ pending and is not `CLIENT_TESTED`.
 ### Objective and scope
 
 Separate the approximately 18,661-line
-[`TMHuman.cpp`](../../tmproject/TMProject748/internal/game/entities/TMHuman.cpp)
+[`TMHuman.cpp`](../../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHuman.cpp)
 by responsibility, then extract narrowly scoped, testable policies where useful.
 Improve navigation, review boundaries, and selective agent context loading
 without changing the existing 7.48 client behavior or server contract.
 
 The first phase moves definitions into independent translation units while
-retaining [`TMHuman.h`](../../tmproject/TMProject748/internal/game/entities/TMHuman.h)
+retaining [`TMHuman.h`](../../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHuman.h)
 and the same class. The second phase reduces coupling inside selected methods.
 Smaller files alone do not make the class modular, reduce total source volume,
 or establish runtime performance or token savings.
@@ -1131,7 +1131,7 @@ ownership, and deleting unrelated code. Do not combine those tasks with a move.
 ### Implemented file ownership
 
 All proposed files belong beside the existing source in
-`tmproject/TMProject748/internal/game/entities/`. All ten units now exist and
+`SOURCE/CLIENT/TMProject748/internal/game/entities/`. All ten units now exist and
 compile independently. Representative methods do not constitute the complete
 relocation manifest; the full signature list is recorded below.
 
@@ -1209,16 +1209,16 @@ bodies and dependency changes independently.
 ### Build and test adaptation
 
 Register every new unit in
-[`TMProject748.vcxproj`](../../tmproject/TMProject748/TMProject748.vcxproj)
-and its [filters](../../tmproject/TMProject748/TMProject748.vcxproj.filters),
+[`TMProject748.vcxproj`](../../SOURCE/CLIENT/TMProject748/TMProject748.vcxproj)
+and its [filters](../../SOURCE/CLIENT/TMProject748/TMProject748.vcxproj.filters),
 retaining Debug/Release Win32 settings and precompiled-header behavior.
 Check affected files and consumers for hard-coded source paths when moving them.
 
-[`SceneDisconnectContractTests.cpp`](../../tmproject/TMProject748/tests/SceneDisconnectContractTests.cpp)
+[`SceneDisconnectContractTests.cpp`](../../SOURCE/CLIENT/TMProject748/tests/SceneDisconnectContractTests.cpp)
 now reads explicit core, movement, animation, combat and packet owners. Its
 former animation and angle checks depended on neighboring definitions; those
 boundaries have been replaced with complete-signature extraction by
-[`SourceMethod.h`](../../tmproject/TMProject748/tests/SourceMethod.h).
+[`SourceMethod.h`](../../SOURCE/CLIENT/TMProject748/tests/SourceMethod.h).
 The core `FrameMove` and `InitObject` assertions are likewise method-scoped.
 All previous contract assertions remain; eight extractor checks cover nesting,
 comments, ordinary/raw literals, overloads, missing/duplicate definitions,
@@ -1259,11 +1259,11 @@ For the integrated C++ batch, use the supported non-deploy workflow from the
 repository root, as described in [build and integration](../build-and-integration.md):
 
 ```powershell
-pwsh -NoProfile -ExecutionPolicy Bypass -File .\tmproject\Build-Client.ps1 -Configuration Release -NoDeploy
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\SOURCE\CLIENT\Build-Client.ps1 -Configuration Release -NoDeploy
 ```
 
 This builds/runs architecture tests and builds the solution without replacing
-`tmproject/client748/project.exe`. Do not repeat the full wrapper after every
+`SOURCE/CLIENT/client748/project.exe`. Do not repeat the full wrapper after every
 individual move when a focused gate suffices. Validate Debug Win32 configuration
 coverage for the new units; do not require a clean rebuild without a dependency
 or configuration reason. No server-wide suite is required for a contract-neutral
@@ -1306,7 +1306,7 @@ and the next unresolved dependency without creating a handoff per patch.
 <a id="tmhuman-completed-specialized-policy"></a>
 #### Completed specialized policy
 
-[`HumanCostumeRefinement.h`](../../tmproject/TMProject748/internal/game/entities/HumanCostumeRefinement.h)
+[`HumanCostumeRefinement.h`](../../SOURCE/CLIENT/TMProject748/internal/game/entities/HumanCostumeRefinement.h)
 extracts only the existing fixed body-refinement costume membership from
 `SetHumanCostume`. Its `constexpr` input/output is `int -> bool`; it has no
 scene, device, network or `TMHuman` dependency. The caller retains its existing
@@ -1315,7 +1315,7 @@ The two identical positive branches become one policy-selected branch; all
 other appearance selection, branch effects and return values are preserved.
 This is renderer membership, not new item validity or server refinement rules.
 
-[`HumanCostumeRefinementTests.cpp`](../../tmproject/TMProject748/tests/HumanCostumeRefinementTests.cpp)
+[`HumanCostumeRefinementTests.cpp`](../../SOURCE/CLIENT/TMProject748/tests/HumanCostumeRefinementTests.cpp)
 uses an independent explicit list of the original 128 accepted IDs. It checks
 every signed-short value (65,536 runtime inputs), four out-of-domain integer
 inputs and compile-time boundary assertions, including holes 4306/4307/4308,
@@ -1350,8 +1350,8 @@ Final reproducible commands from the repository root:
 ```powershell
 python .agents/research/tmhuman-separation.py --complete --with-policies
 python .agents/research/tmhuman-separation-tests.py
-pwsh -NoProfile -ExecutionPolicy Bypass -File .\tmproject\Build-Client.ps1 -Configuration Release -NoDeploy
-& 'C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Current\Bin\MSBuild.exe' tmproject/TMProject748/TMProject748.vcxproj /t:Build /p:Configuration=Debug /p:Platform=Win32 /p:SolutionDir=C:\Users\xereca\Documents\PROJETOS\wyd-go\tmproject\ /m /nologo /v:minimal
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\SOURCE\CLIENT\Build-Client.ps1 -Configuration Release -NoDeploy
+& 'C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Current\Bin\MSBuild.exe' SOURCE/CLIENT/TMProject748/TMProject748.vcxproj /t:Build /p:Configuration=Debug /p:Platform=Win32 /p:SolutionDir=C:\Users\xereca\Documents\PROJETOS\wyd-go\SOURCE\CLIENT\ /m /nologo /v:minimal
 pwsh -NoProfile -ExecutionPolicy Bypass -File .agents/research/client748/skill-visual-audit.ps1
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\repository\Test-RepositoryLayout.ps1
 git diff --check
@@ -1367,7 +1367,7 @@ The final whitespace-only cleanup passed the same token gate and did not
 invalidate the compile/link evidence. No server code or contracts changed,
 so a server-wide Go suite and new native/Ghidra research were not required.
 
-The installed `tmproject/client748/project.exe` SHA256 before and after was
+The installed `SOURCE/CLIENT/client748/project.exe` SHA256 before and after was
 `AEC3FD508CBC49F74C1E81DC2C6FE10214564B806835D31EA62B342206413679`.
 Build outputs remain in ignored build directories. Changes consist of the
 nine companion units, the policy, tests/extractor, project registrations,

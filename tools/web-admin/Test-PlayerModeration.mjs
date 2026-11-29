@@ -4,9 +4,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { runInNewContext } from 'node:vm';
-const require = createRequire(new URL('../../wydgo748/web/portal/package.json', import.meta.url));
+const require = createRequire(new URL('../../SOURCE/SERVER/web/portal/package.json', import.meta.url));
 const ts = require('typescript');
-const source = readFileSync(new URL('../../wydgo748/web/portal/src/scripts/player-moderation.ts', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../../SOURCE/SERVER/web/portal/src/scripts/player-moderation.ts', import.meta.url), 'utf8');
 const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
 const flush = () => new Promise(resolve => setImmediate(resolve));
 function fixture(api, confirm = true) {

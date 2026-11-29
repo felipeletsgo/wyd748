@@ -1,11 +1,11 @@
 # Server data layout
 
-`wydgo748/data/` holds the authored inputs of the game server. The server reads
+`SOURCE/SERVER/data/` holds the authored inputs of the game server. The server reads
 them at startup. It never writes to this directory. The root contains only the
 six areas below; `tools/repository/Test-RepositoryLayout.ps1` rejects loose files.
 
 ```text
-wydgo748/data/
+SOURCE/SERVER/data/
 ├─ config/    operational profiles; values change per environment
 ├─ catalog/   native 7.48 tables that must match the client
 ├─ world/     terrain maps and fixed world objects
@@ -20,11 +20,11 @@ wydgo748/data/
 - Keep native file names (`itemlist.csv`, `NPCGener.txt`, `SkillData.csv`).
   Only their directory belongs to this layout.
 - Put files the server writes while running outside `data/`. The local
-  `Guilds.txt` export goes to `wydgo748/runtime/`, which Git ignores.
+  `Guilds.txt` export goes to `SOURCE/SERVER/runtime/`, which Git ignores.
 - Persist accounts, characters, and guilds in PostgreSQL. `data/` has no
   account or character state.
 - Change a path in one place: the default in
-  `wydgo748/internal/data/server_config.go`, then the profiles in
+  `SOURCE/SERVER/internal/data/server_config.go`, then the profiles in
   `data/config/` and `tools/deployment/vps/server.txt`.
 
 ## Areas

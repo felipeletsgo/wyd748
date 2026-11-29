@@ -24,11 +24,24 @@ and older renderer paths stay within the signed range.
 - PostgreSQL persists `Score` directly in account state. There is no migration
   for old JSON containing `score`: accounts predating this contract must be
   recreated.
+- The client uses the unsigned `Con` from the canonical score for monster size.
+  Visual growth stops at 5000 CON. Players and summons keep their existing
+  size rules. The visual limit leaves the received combat value intact.
+
+## Progression display and first mastery
+
+The Celestial EXP table in the HUD and character selection matches all 201
+server milestones. Displayed levels 199 and 200 use next thresholds of
+4,000,000,000 and 4,020,000,000 EXP.
+
+The first mastery button caps allocation at 200, including Celestial forms.
+For Mortal and Arch, round 1.5 times the displayed level down and cap it at
+200. The server validates the `0x277` request.
 
 ## Equipment bonuses from WYD KR
 
 The KR equipment catalog shipped in 7.48.108. See
-[release status](current-state.md#gameplay-changes-in-748109) for activation
+[release status](../.agents/research/release-history.md#gameplay-changes-in-748109) for activation
 of the recovery formula below.
 
 Native 7.59 recovery runs every eight seconds. Each pulse restores the area
@@ -36,7 +49,7 @@ base plus the total equipment index rounded down to a multiple of four.
 The area base is 200 normally, 500 on attribute `0x01`, and 1000 on
 attribute `0x20`. Apply `0x20` first when both flags are set. Cap recovery
 at the missing HP or MP. The Huntress Hide modifier still applies to HP.
-See [the recovery pulse](../wydgo748/internal/game/regen.go).
+See [the recovery pulse](../SOURCE/SERVER/internal/game/regen.go).
 
 Classification `PARIDADE_NATIVA` for equipment index conversion, area
 amounts, and pulse cadence. TMSRVIN `0x4BB4C0` limits the index to 1000 before
@@ -45,7 +58,7 @@ The WYD-Go runtime score keeps the raw index, and the pulse rounds it.
 The persisted base score retains its existing validation.
 
 The WYD KR 7.70+ catalog replaces recovery on 153 pants and 153 gloves with
-bonuses to maximum HP and MP. The [server catalog](../wydgo748/data/catalog/itemlist.csv)
+bonuses to maximum HP and MP. The [server catalog](../SOURCE/SERVER/data/catalog/itemlist.csv)
 and the base, EN, and PT client catalogs copy these replacements.
 Item 1347 uses `EF_HPADD 5`, and item 1350 uses `EF_MPADD 6`.
 The client asset checksum policy tracks the base catalog.
@@ -65,7 +78,7 @@ Changing the maximum with an earring leaves the pulse amount fixed.
 The audit also aligned other armor bonuses and 138 weapon rows, including
 Ancient variants.
 
-The [mount catalog](../wydgo748/data/content/mounts.json) and the client mount
+The [mount catalog](../SOURCE/SERVER/data/content/mounts.json) and the client mount
 table mirror rider bonuses from KR `MountData.bin` for 30 adult mount types.
 The audit also checked ten timed horses and updated 12 timed KR imports via
 their source IDs. The adult mount HP caps and rider damage shares use the

@@ -23,13 +23,13 @@ o campo fixo de senha do packet `0x20D`?
   `socket-disconnect-return-selectserver.md`; o projeto não está disponível
   neste checkout, então os branches de tamanho deste recorte foram
   reproduzidos diretamente no executável exato com o disassembler do MSVC.
-- Asset: `tmproject/client748/UI/strdef.bin`, registros de 128 bytes ofuscados
+- Asset: `SOURCE/CLIENT/client748/UI/strdef.bin`, registros de 128 bytes ofuscados
   com XOR `0x5A`, conforme o loader `WYD748_LoadMessageStrings` em
-  `tmproject/TMProject748/internal/core/WYD748Assets.cpp`.
+  `SOURCE/CLIENT/TMProject748/internal/core/WYD748Assets.cpp`.
 - Source atual: `TMSelectServerScene.cpp`, `SharedStructs.h` e o teste
-  `LoginCredentialContractTests.cpp` em `tmproject/TMProject748/`.
+  `LoginCredentialContractTests.cpp` em `SOURCE/CLIENT/TMProject748/`.
 - Servidor e consumidores: `internal/account`, `internal/webadmin`,
-  `internal/accountapi`, `internal/loadtest`, portal e OpenAPI em `wydgo748/`.
+  `internal/accountapi`, `internal/loadtest`, portal e OpenAPI em `SOURCE/SERVER/`.
 
 O recorte fecha os limites observáveis antes da primeira conexão e sua
 validação autoritativa. Regras de composição além de tamanho/ASCII, recuperação
@@ -174,7 +174,7 @@ de consultar a senha armazenada.
   servidor. No portal, `npm run generate`, `npm run check` e `npm run build`
   passaram sem
   diagnósticos. `Build-Client.ps1` passou 51.711 checks, compilou Release/Win32
-  e instalou `tmproject/client748/project.exe` com SHA-256
+  e instalou `SOURCE/CLIENT/client748/project.exe` com SHA-256
   `24B8A2B08E93BFF1F6B9AA9F72DF9C0283B751F12DAB44535AB3BA25A5EF77C3`.
   O validador de fichas aprovou o estado `CONTRACT`.
 - Client real: não executado; `CLIENT_TESTED` não é alegado.

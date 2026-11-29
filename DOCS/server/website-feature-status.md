@@ -25,7 +25,7 @@ The current public service is `cmd/player-api`, behind Caddy with a loopback
 listener, and the integrated staff panel remains on the game process's private
 HTTP listener. Do not deploy `cmd/account-api` as an equivalent replacement.
 OpenAPI and generated types are the HTTP contract, not the historical product
-plan. Consult `wydgo748/api/openapi.yaml` for the source API version.
+plan. Consult `SOURCE/SERVER/api/openapi.yaml` for the source API version.
 Use [current state](../current-state.md) for the recorded active schema and release; avoid copying their versions into this feature matrix.
 
 ## Colosseum and OX controls — 2026-10-21

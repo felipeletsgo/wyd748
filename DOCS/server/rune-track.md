@@ -4,7 +4,7 @@
 
 The authoritative Go server implements the seven-room event from the supplied
 7.59 server decompilation and companion runtime data. The active configuration
-is `wydgo748/data/content/instances.json`, Uxmal version `759`. The older version-zero
+is `SOURCE/SERVER/data/content/instances.json`, Uxmal version `759`. The older version-zero
 path remains available for existing configuration fixtures.
 
 Classification: `MODERNIZACAO_COMPATIVEL`. Historical 7.59 gameplay is the
@@ -108,7 +108,7 @@ existing character gold cap. A completed party cannot receive a second award.
 
 ## Independent event population
 
-Seven files under `wydgo748/data/spawns/instances/` contain the 327 historical
+Seven files under `SOURCE/SERVER/data/spawns/instances/` contain the 327 historical
 generator blocks. Labels, templates, routes, timing, limits and coordinates stay unchanged.
 The `uxmal.roomGenerators` array selects one file per entry refinement:
 
@@ -138,7 +138,7 @@ through their room lifecycle after registration, entry, and preparation.
 Spawned groups are staged as a whole and require available walkable tiles;
 failed allocation does not publish a partial group.
 
-Thirty new `RT_*.json` templates under `wydgo748/data/npcs/` contain the
+Thirty new `RT_*.json` templates under `SOURCE/SERVER/data/npcs/` contain the
 historical event EXP, stats, equipment, skills and carry/drop-slot data. They
 do not alias or edit the ordinary monsters' definitions. Their independent
 carry arrays retain empty slot positions and item effects. For example,
@@ -295,8 +295,8 @@ successful in-game teleport, or full native parity. The `0x16E2` monster ID is
 now distinguished from the observed player-socket command namespace; any
 separate transport or internal route using the same number remains untraced.
 
-The reproducible converter is `wydgo748/cmd/runetrack759`. Run from
-`wydgo748/`, specifying the read-only source and an ignored staging output:
+The reproducible converter is `SOURCE/SERVER/cmd/runetrack759`. Run from
+`SOURCE/SERVER/`, specifying the read-only source and an ignored staging output:
 
 ```powershell
 go run ./cmd/runetrack759 -source '../references/decompilacao server/descompilacao tmsrv 7.59/DestinyServer-main/TMSRV2/run' -output '../build/rune-track759/import'
@@ -310,7 +310,7 @@ invalidate the current import evidence. Delete disposable staging afterward.
 
 ## Automated checks and remaining gameplay checks
 
-Passed on 2026-10-18 from `wydgo748/`:
+Passed on 2026-10-18 from `SOURCE/SERVER/`:
 
 ```text
 go test ./...
@@ -374,9 +374,9 @@ Repository-wide checks have unrelated existing failures: the research
 validator reports a missing `Gaps` section in
 `.agents/research/client748/flows/combat/persistent-buff-visuals.md` (the new
 environment-effect record passes). The layout validator reports
-`tmproject/client748/dumps/TMProject748_STACK_OVERFLOW_AUDIT_2026-10-17.md`,
-`tmproject/TMProject748/build/` and
-`tmproject/client748/dumps/crash-monitor-p31348.log` outside their permitted
+`SOURCE/CLIENT/client748/dumps/TMProject748_STACK_OVERFLOW_AUDIT_2026-10-17.md`,
+`SOURCE/CLIENT/TMProject748/build/` and
+`SOURCE/CLIENT/client748/dumps/crash-monitor-p31348.log` outside their permitted
 locations. These pre-existing files were preserved; the documentation index
 was updated successfully. These failures are not gameplay acceptance.
 

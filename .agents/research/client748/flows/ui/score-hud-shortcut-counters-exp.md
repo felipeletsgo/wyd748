@@ -21,11 +21,11 @@ projector differ?
   format strings read from the PE image at `0x005b7bc4..0x005b7ce0`; message
   indices derived from table base `0x00a34178` (128-byte rows) and checked in
   `client748/UI/strdef.bin`.
-- Ghidra project/corpus: `tmproject/build/native-research/WYD748.gpr`;
+- Ghidra project/corpus: `SOURCE/CLIENT/build/native-research/WYD748.gpr`;
   headless read-only instruction listings of `FUN_004431e4`, binder
   `FUN_00435b13` and patch thunks `0x013c0c60..0x013c0fa9`; exports
   `FUN_004431e4.c`, `FUN_005225c0.c`, `FUN_004fff0b.c`, `FUN_004fa8a1.c`.
-- Assets: `tmproject/client748/UI/FieldScene2.bin` walked with the
+- Assets: `SOURCE/CLIENT/client748/UI/FieldScene2.bin` walked with the
   `.agents/research/ui-matrix.py` record sizes.
 - Current source: `TMFieldScene::UpdateCompatScoreUI`,
   `internal/ui/NativeScoreHud.h`.

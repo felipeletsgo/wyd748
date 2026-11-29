@@ -18,7 +18,7 @@ Do not invoke gameplay, asset, research, or release skills for organization-only
 
 ## Invariants
 
-- Keep active source roots in tmproject/ and wydgo748/.
+- Keep active source roots in `SOURCE/CLIENT/` and `SOURCE/SERVER/`.
 - Keep documentation in DOCS/, skills in .agents/skills/, evidence in .agents/research/, and handoffs in .agents/handoffs/.
 - Keep native server REA under references/decompilacao server/dlls/rea-analysis/.
 - Keep references/ local-only and separate static evidence, proven behavior, and client 7.48 compatibility.

@@ -16,8 +16,8 @@ param([string]$BaseLauncher, [switch]$NoDeploy)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
-$client = Join-Path $repo 'tmproject/client748'
-$build = Join-Path $repo 'tmproject/build/native-launcher'
+$client = Join-Path $repo 'SOURCE/CLIENT/client748'
+$build = Join-Path $repo 'build/temporary/client-build/native-launcher'
 $expected = 'A60DCA35B68DBE36ECE57541917A433F48282518561E2F7E89282C50F3E2E901'
 $preserved = @{}
 foreach ($name in @('WYD.exe', 'config.txt', 'lang.txt')) {
@@ -44,7 +44,7 @@ $matches = @(& $vswhere -latest -products '*' -requires Microsoft.Component.MSBu
 if ($LASTEXITCODE -ne 0 -or $matches.Count -eq 0) { throw 'MSBuild discovery failed.' }
 $msbuild = $matches[0]
 foreach ($project in @('LanguageExtension', 'LanguageExtensionTests')) {
-    & $msbuild (Join-Path $repo "tmproject/NativeLauncher/$project.vcxproj") /p:Configuration=Release /p:Platform=Win32 /nologo /v:minimal
+    & $msbuild (Join-Path $repo "SOURCE/CLIENT/NativeLauncher/$project.vcxproj") /p:Configuration=Release /p:Platform=Win32 /nologo /v:minimal
     if ($LASTEXITCODE -ne 0) { throw "$project build failed; runtime was not changed." }
 }
 $candidate = Join-Path $build 'Release/WYDLauncher.exe'

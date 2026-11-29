@@ -87,7 +87,7 @@ unverified. The diagnosis does not establish the cause of movement pauses.
 
 ## Validation
 
-Static only. Read `tmproject/build/native-research/ground-click-marker/sites.txt`
+Static only. Read `SOURCE/CLIENT/build/native-research/ground-click-marker/sites.txt`
 for the instruction windows and `flow.txt` for the related functions. The
 full initializer decompilation timed out. Focused instruction windows
 verified its three constructors, pointer stores, and subtree insertion.

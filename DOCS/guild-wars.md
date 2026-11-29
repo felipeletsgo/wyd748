@@ -91,7 +91,7 @@ The configured timezone is explicitly `America/Sao_Paulo`, independent of
 the Windows system timezone.
 
 The 30-minute tower schedule below is in source. See the
-[release status](current-state.md#gameplay-changes-in-748109) before
+[release status](../.agents/research/release-history.md#gameplay-changes-in-748109) before
 using this table to plan live play.
 
 | Event | Time | Action |
@@ -321,7 +321,7 @@ with `CGO_ENABLED=1`:
 go test -race ./internal/model ./internal/game -run 'Test(CityConquestReference|CastleCityOwner|CastleOwnership|ScheduledCityConquest|ScheduledWarPrivateSpaceIsolation|CastleOwnerPruned)' -count=1
 ```
 
-The server candidate was built successfully from `wydgo748/`:
+The server candidate was built successfully from `SOURCE/SERVER/`:
 
 ```powershell
 go build -o C:\Users\xereca\Documents\PROJETOS\wyd-go\build\war-settlement-20261019\wyd-server.exe ./cmd/server
@@ -545,8 +545,8 @@ not remove existing ownership. Gold war economics remain disabled once the
 fame migration marker exists.
 Re-enabling uses the recovery rules above.
 
-The main implementation is `wydgo748/internal/game/guild_wars.go`, with
-models in `wydgo748/internal/model/guild_wars.go`. Relevant tests include
+The main implementation is `SOURCE/SERVER/internal/game/guild_wars.go`, with
+models in `SOURCE/SERVER/internal/model/guild_wars.go`. Relevant tests include
 `guild_scheduled_wars_test.go`, `guild_wars_test.go`, persistence and
 configuration tests, `WarInfo`, and `guild_city_contract_test.go`. Combat,
 movement, teleport, guild, economy, and tick integration reuse the
@@ -599,7 +599,7 @@ Classification: `MODERNIZACAO_COMPATIVEL`; the supplied 7.59 reference guides
 internal rules, but this is not a claim of native 7.48 parity or
 `CLIENT_TESTED` coverage.
 
-Implementation: `wydgo748/internal/model/guild_war_castle.go`, with optional
+Implementation: `SOURCE/SERVER/internal/model/guild_war_castle.go`, with optional
 round fields in `CastleWarState`. Existing ownership-only registries remain
 readable. `BeginCastleWar` accepts an already-authorized exact-hour start;
 same-round admission is idempotent and cannot reopen a completed round.
@@ -705,7 +705,7 @@ settlement (`0x55EAB0`). The local 7.48 content supplies the fixture positions.
   actors. Defeating a gate actor opens its fixture. Defeated actors stay
   gone for the round, including after a restart. Configure the NPC template
   keys and tower positions in
-  [npc-roles.json](../wydgo748/data/content/npc-roles.json).
+  [npc-roles.json](../SOURCE/SERVER/data/content/npc-roles.json).
 - A living, visible guild leader from a city-owning guild must hold
   `(1046,1690)` for 23 eight-second observations during the seal or closing
   phase. Leaving the tile at an observation or using Hide clears progress.

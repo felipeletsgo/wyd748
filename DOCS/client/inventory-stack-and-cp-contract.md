@@ -154,13 +154,13 @@ runtime observations remain distinct evidence categories.
 Server: `stack_merge.go`, `stack_merge_test.go`, `progression_cp_test.go`,
 `handlers.go`, `progression.go`, `critical_persistence_item_experience.go`,
 `quest_rewards.go`, `quest.go`, `big_cube.go`, `item_instances.go`, and
-`kill_rewards.go`, all under `wydgo748/internal/game/`.
+`kill_rewards.go`, all under `SOURCE/SERVER/internal/game/`.
 
 Client: `GridItemPresentation.h`, `NameColorPolicy748.h`, `SGridInput.cpp`, and
 `SGridItem.cpp` under `internal/ui/`; `TMHuman.h`, `TMHuman.cpp`, and
 `TMHumanUI.cpp` under `internal/game/entities/`; `TMFieldSceneWorld.cpp` under
 `internal/app/scenes/`; `GridInsertionTests.cpp`, `NativeScoreHudTests.cpp`, and
-the project/filter registrations, all under `tmproject/TMProject748/`.
+the project/filter registrations, all under `SOURCE/CLIENT/TMProject748/`.
 
 Documentation/evidence: this contract, the UI record, the existing S2 audit,
 and the central documentation inventory. No files were removed. Build/test

@@ -17,7 +17,7 @@ Can the Rune Track maze publish its historical floor pulse using an existing
 ## Evidence boundary
 
 - USED: native 7.48 Ghidra corpus, dispatcher `FUN_00492E7D` and consumer
-  `FUN_00489618`, under `tmproject/build/native-research/decompiled/`.
+  `FUN_00489618`, under `SOURCE/CLIENT/build/native-research/decompiled/`.
   Both exports identify the binary hash above.
 - USED: current `TMFieldSceneWorld.cpp::OnPacketEnvEffect` and
   `ReceivedPacketDispatch.h` minimum size for `0x3A2`.

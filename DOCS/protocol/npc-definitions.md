@@ -149,7 +149,7 @@ Polling recovers dropped notifications without advancing its checkpoint early.
 
 The panel requires the embedded server, PostgreSQL, and the
 `content.npc.shop` capability. The tracked maintainer accounts currently have
-that capability in `wydgo748/data/config/staff.json` and the VPS staff template.
+that capability in `SOURCE/SERVER/data/config/staff.json` and the VPS staff template.
 
 ## Operations
 

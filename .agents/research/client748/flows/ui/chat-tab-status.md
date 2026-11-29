@@ -18,7 +18,7 @@ boundary without respawning characters or interrupting animation?
 ## Evidence boundary
 
 - USED: native `references/client748/WYD.exe`, hash above, read-only Ghidra
-  project `tmproject/build/native-research/WYD748.gpr`; cached decompilation
+  project `SOURCE/CLIENT/build/native-research/WYD748.gpr`; cached decompilation
   `FUN_004662c5.c`. Focused `ExportWydFlow.java` and string-reference exports
   confirmed the command branch, caller and callees without modifying evidence.
 - USED: current chat submission, whisper/chat handlers, entity materialization,

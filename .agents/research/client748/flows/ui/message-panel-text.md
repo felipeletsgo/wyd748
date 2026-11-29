@@ -159,7 +159,7 @@ com um prefixo consumido pelo parser existente da cena.
 
 ## Lacunas
 
-- Exercitar no `tmproject/client748/project.exe` aviso comum, os prefixos usados pela
+- Exercitar no `SOURCE/CLIENT/client748/project.exe` aviso comum, os prefixos usados pela
   source, troca de cena e logout/relogin antes de qualquer claim
   `CLIENT_TESTED`.
 - Confirmar visualmente duracao, truncamento e apresentacao com um servidor

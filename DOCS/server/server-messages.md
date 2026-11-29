@@ -19,7 +19,7 @@ player's citizenship. `lang.txt` still selects the client interface text.
 
 ## Message files
 
-The server reads `wydgo748/data/content/language/en.txt` and `pt.txt` at
+The server reads `SOURCE/SERVER/data/content/language/en.txt` and `pt.txt` at
 startup. A missing or invalid file stops the server, as with other data files.
 
 The format follows the native server message table. The 7.59 `TMSRVIN.exe`

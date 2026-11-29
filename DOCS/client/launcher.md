@@ -1,5 +1,17 @@
 # WYD launcher and client patches
 
+Use [current state](../current-state.md) for the recorded release. Use
+[publish a patch](#publishing-a-patch), [build the launcher](#building-the-launcher),
+or [run with Wine](#run-the-client-with-wine) for procedures. The dated entries
+record past delivery. Add new release receipts to the
+[release history](../../.agents/research/release-history.md).
+
+The [November audit reconciliation](../../.agents/research/client748-audit-reconciliation-2026-11-26.md#item-by-item-record)
+records that the distributed native launcher uses HTTPS (C-21) and that the
+full package includes the x86 runtime installer (C-10). Clean Windows setup
+and patch extraction remain acceptance checks. C-07 records the per-user WER
+policy for concurrent clients. C-27 tracks a separate game transport decision.
+
 ## Client patch 7.48.117 (2026-11-21)
 
 The launcher feed appends `48117 patch-48117.zip`. The ZIP contains
@@ -214,7 +226,7 @@ The protocol and prefix remain 748 and `0x02EC0000`. The next update is
 
 The final Release gate passed. The game executable SHA-256 is
 `2287425438FC995D740205BE53280C0931ABA7E5876BEBED39552A28D64223C4`.
-The clean local folder is `tmproject/build/distribution/client748-748100-native/`.
+The clean local folder is `build/temporary/client-build/distribution/client748-748100-native/`.
 The verified ZIP is
 `build/client-baseline-748100-20261102/native-client/WYD-client-native-748100-20261102.zip`,
 317,136,058 bytes, SHA-256
@@ -244,7 +256,7 @@ or reuse 100. New incremental patch packages start at 48101.
 The owner requires the adapted native OnGame launcher. The replacement source
 launcher and its projects, tests, manifest/blob tools and generated programs
 have been removed. The native language extension remains under
-`tmproject/NativeLauncher/`; its PE adapter and validation scripts remain supported.
+`SOURCE/CLIENT/NativeLauncher/`; its PE adapter and validation scripts remain supported.
 `Build-Client.ps1` builds the game and crash reporter without the removed project.
 Native launcher SHA-256:
 `85C9C648B389BE91CA348351590FCBEFA6752A4D4E849AFBBCB1F054CA12FDE2`.
@@ -645,7 +657,7 @@ is reused; native 7.59 population data does not establish 7.48 gameplay parity.
 Specialized NPC services documented as incomplete remain incomplete.
 
 Source HEAD `40706d99b7715167d7aa4a2c484704f7e91c2c8b` plus the working tree;
-no commit or push. Client built through `tmproject/Build-Client.ps1 -NoDeploy`.
+no commit or push. Client built through `SOURCE/CLIENT/Build-Client.ps1 -NoDeploy`.
 The local runtime executable and player settings are unchanged. Exact dirty
 input hashes and archive receipts are recorded in
 `.agents/research/channel2-release-748004.json`;
@@ -746,7 +758,7 @@ Durable input/archive/probe metadata is recorded in
 
 Cleanup of this build's completed crash-test folder was rejected by automatic
 approval review with `blocked by policy`:
-`tmproject/build/tests/Release/crash-capture-tests-18580-85565468`.
+`build/temporary/client-build/tests/Release/crash-capture-tests-18580-85565468`.
 It remains untouched; no alternate cleanup method was attempted.
 
 After the successful provider-firewall verification, automatic execution review
@@ -767,8 +779,8 @@ labels and numeric fields preserve their previous rendering. This is
 
 Source HEAD `40706d99b7715167d7aa4a2c484704f7e91c2c8b` plus the explicitly
 selected working-tree inputs below; no commit or push. Built through
-`tmproject/Build-Client.ps1 -NoDeploy` into
-`tmproject/build/TMProject748/Release/WYD.exe`. The ZIP uses the established
+`SOURCE/CLIENT/Build-Client.ps1 -NoDeploy` into
+`build/temporary/client-build/TMProject748/Release/WYD.exe`. The ZIP uses the established
 working-tree executable allowlist, rather than misrepresenting a committed
 resource diff. No local runtime installation occurred.
 
@@ -816,7 +828,7 @@ run. This does not establish complete server or website localization.
 Repository layout validation still reports preserved pre-existing runtime
 artifacts outside build roots, all excluded from the archive. Automatic
 execution review rejected deletion of
-`tmproject/build/tests/Release/crash-capture-tests-1516-9365828/`; no alternate
+`build/temporary/client-build/tests/Release/crash-capture-tests-1516-9365828/`; no alternate
 cleanup was attempted. The two Python environments lack PyYAML, so skill
 validation could not execute; unchanged metadata and policy edits were
 reviewed manually.
@@ -830,49 +842,49 @@ the client ZIP itself contains only the executable above.
 
 | Input | SHA-256 |
 | --- | --- |
-| `tmproject/client748/EN/UI/command.txt` | `FC07616C20FAF3E76CCB84CC6F06AA89255A1D89065DDD052B57B7FAD0E9C683` |
-| `tmproject/client748/PT/UI/command.txt` | `722855F8D4A87EC7F7D6385C533ACD13F531CE6DA5A61606B7F3BD35C814D2BB` |
-| `tmproject/client748/UI/command.txt` | `FC07616C20FAF3E76CCB84CC6F06AA89255A1D89065DDD052B57B7FAD0E9C683` |
-| `tmproject/TMProject748/internal/app/scenes/TMFieldScene.cpp` | `D7C219AB851B8CF85B63104B9671C53B0210278600CEAD720B8BE431A54305C5` |
-| `tmproject/TMProject748/internal/app/scenes/TMFieldSceneUI.cpp` | `36FBEA44200E5E4842327A1FD6353F07467593257E2A2523292DCCBFF4A52CC5` |
-| `tmproject/TMProject748/internal/app/scenes/TMScene.h` | `592F97CA521EC72F2854C7C35BB6ED3163A3E68262CA31B854F60A5FC122E9EA` |
-| `tmproject/TMProject748/internal/app/scenes/TMSceneResources.cpp` | `1768DAD4D1DB0A616E94EEED3BE1F664FA1E01DB4C7AA7160D5396596EC687C3` |
-| `tmproject/TMProject748/internal/application/FieldChatSubmitPolicy.h` | `3751E4C5044E10AE05420AD18A368DC2FF90109FD859833C7BDCFF427CBDB455` |
-| `tmproject/TMProject748/internal/core/QuestSubjectLevel.h` | `1A72F1002CBAA6346645B4E9518C1F83F34F5339C70CC3C9F1C7EE5F14BBB5A0` |
-| `tmproject/TMProject748/internal/platform/windows/FontGdiResources.h` | `DADB506F2997DF7603928053432C6738CC256E62F44046BADE04F9AF5DE50179` |
-| `tmproject/TMProject748/internal/platform/windows/ResourceTextGdi.h` | `1EAB18D5B8C066448E1BD7AFB82E007A1A92C7EBC21FF0F248C74D3C4DA6E7A3` |
-| `tmproject/TMProject748/internal/platform/windows/SingleLineTextLayout.h` | `E75EF16CC6C92A95506A8D4FF1B48E28B447467E216B0087E61D56F5F5D6B437` |
-| `tmproject/TMProject748/internal/platform/windows/TMFont2.cpp` | `BF362349E6949787438DCB14E09542B3C57E96E5DBC6DC388241334CC54BD098` |
-| `tmproject/TMProject748/internal/platform/windows/TMFont2.h` | `75C85E204FE63734B2A9485CD13E71629DC9DB3415DB575F05750697A8FF7AA1` |
-| `tmproject/TMProject748/internal/ui/controls/SText.cpp` | `D0DE78E99D2B2C6059EA17C5E0EE25A5230F1438D95E1FFF1BA4B10FBBFBE386` |
-| `tmproject/TMProject748/internal/ui/FieldCaptionLayout.h` | `C4B44B74F177A8DABD4A02B113240A40E3AC5E61B3F3AD40443BC302134CCDC2` |
-| `tmproject/TMProject748/internal/ui/SGridTooltip.cpp` | `52C5A8EA3AE9C2B9795C8651CC948BD5BC76991AA94384BAF269534C2799F2A5` |
-| `tmproject/TMProject748/internal/wire/ClientBuildContract.h` | `0FE7F1A14115B89F70334D6FB01A60BE3F5FD9817EAF649C63C37F3AAA881F1B` |
-| `tmproject/TMProject748/tests/ArchitectureTests.vcxproj` | `094A2B1DE8E5C36B36F9978AE7B55B5C2D26ECE5963E59F079B9A4073DDEFC77` |
-| `tmproject/TMProject748/tests/LocaleBoundaryTests.cpp` | `E16355B62318695C38D4DCCBA358799A5D261F7585A5803A107C92BFE9765380` |
-| `tmproject/TMProject748/tests/PacketViewTests.cpp` | `35F64DFFF1DD4F61C769E7BA457918412ECE714E7E6C96E1F31837E1E4D7AA86` |
-| `tmproject/TMProject748/tests/SceneDisconnectContractTests.cpp` | `E60CE15C88729E13A8EA28362F2599F040C09D7EA58E5914FD0B8C8FB0A3EA3A` |
-| `tmproject/TMProject748/tests/SingleLineTextLayoutTests.cpp` | `37944ABC3AF076168167F8AA42440435E032E5A6A6AE8B34F79E79E8043C6FD0` |
-| `tmproject/TMProject748/TMProject748.vcxproj` | `F4DCD9DBFA0014588ECD6FDCE3AF403B66CB19C42C178590AFE924BA4FE38117` |
+| `SOURCE/CLIENT/client748/EN/UI/command.txt` | `FC07616C20FAF3E76CCB84CC6F06AA89255A1D89065DDD052B57B7FAD0E9C683` |
+| `SOURCE/CLIENT/client748/PT/UI/command.txt` | `722855F8D4A87EC7F7D6385C533ACD13F531CE6DA5A61606B7F3BD35C814D2BB` |
+| `SOURCE/CLIENT/client748/UI/command.txt` | `FC07616C20FAF3E76CCB84CC6F06AA89255A1D89065DDD052B57B7FAD0E9C683` |
+| `SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldScene.cpp` | `D7C219AB851B8CF85B63104B9671C53B0210278600CEAD720B8BE431A54305C5` |
+| `SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneUI.cpp` | `36FBEA44200E5E4842327A1FD6353F07467593257E2A2523292DCCBFF4A52CC5` |
+| `SOURCE/CLIENT/TMProject748/internal/app/scenes/TMScene.h` | `592F97CA521EC72F2854C7C35BB6ED3163A3E68262CA31B854F60A5FC122E9EA` |
+| `SOURCE/CLIENT/TMProject748/internal/app/scenes/TMSceneResources.cpp` | `1768DAD4D1DB0A616E94EEED3BE1F664FA1E01DB4C7AA7160D5396596EC687C3` |
+| `SOURCE/CLIENT/TMProject748/internal/application/FieldChatSubmitPolicy.h` | `3751E4C5044E10AE05420AD18A368DC2FF90109FD859833C7BDCFF427CBDB455` |
+| `SOURCE/CLIENT/TMProject748/internal/core/QuestSubjectLevel.h` | `1A72F1002CBAA6346645B4E9518C1F83F34F5339C70CC3C9F1C7EE5F14BBB5A0` |
+| `SOURCE/CLIENT/TMProject748/internal/platform/windows/FontGdiResources.h` | `DADB506F2997DF7603928053432C6738CC256E62F44046BADE04F9AF5DE50179` |
+| `SOURCE/CLIENT/TMProject748/internal/platform/windows/ResourceTextGdi.h` | `1EAB18D5B8C066448E1BD7AFB82E007A1A92C7EBC21FF0F248C74D3C4DA6E7A3` |
+| `SOURCE/CLIENT/TMProject748/internal/platform/windows/SingleLineTextLayout.h` | `E75EF16CC6C92A95506A8D4FF1B48E28B447467E216B0087E61D56F5F5D6B437` |
+| `SOURCE/CLIENT/TMProject748/internal/platform/windows/TMFont2.cpp` | `BF362349E6949787438DCB14E09542B3C57E96E5DBC6DC388241334CC54BD098` |
+| `SOURCE/CLIENT/TMProject748/internal/platform/windows/TMFont2.h` | `75C85E204FE63734B2A9485CD13E71629DC9DB3415DB575F05750697A8FF7AA1` |
+| `SOURCE/CLIENT/TMProject748/internal/ui/controls/SText.cpp` | `D0DE78E99D2B2C6059EA17C5E0EE25A5230F1438D95E1FFF1BA4B10FBBFBE386` |
+| `SOURCE/CLIENT/TMProject748/internal/ui/FieldCaptionLayout.h` | `C4B44B74F177A8DABD4A02B113240A40E3AC5E61B3F3AD40443BC302134CCDC2` |
+| `SOURCE/CLIENT/TMProject748/internal/ui/SGridTooltip.cpp` | `52C5A8EA3AE9C2B9795C8651CC948BD5BC76991AA94384BAF269534C2799F2A5` |
+| `SOURCE/CLIENT/TMProject748/internal/wire/ClientBuildContract.h` | `0FE7F1A14115B89F70334D6FB01A60BE3F5FD9817EAF649C63C37F3AAA881F1B` |
+| `SOURCE/CLIENT/TMProject748/tests/ArchitectureTests.vcxproj` | `094A2B1DE8E5C36B36F9978AE7B55B5C2D26ECE5963E59F079B9A4073DDEFC77` |
+| `SOURCE/CLIENT/TMProject748/tests/LocaleBoundaryTests.cpp` | `E16355B62318695C38D4DCCBA358799A5D261F7585A5803A107C92BFE9765380` |
+| `SOURCE/CLIENT/TMProject748/tests/PacketViewTests.cpp` | `35F64DFFF1DD4F61C769E7BA457918412ECE714E7E6C96E1F31837E1E4D7AA86` |
+| `SOURCE/CLIENT/TMProject748/tests/SceneDisconnectContractTests.cpp` | `E60CE15C88729E13A8EA28362F2599F040C09D7EA58E5914FD0B8C8FB0A3EA3A` |
+| `SOURCE/CLIENT/TMProject748/tests/SingleLineTextLayoutTests.cpp` | `37944ABC3AF076168167F8AA42440435E032E5A6A6AE8B34F79E79E8043C6FD0` |
+| `SOURCE/CLIENT/TMProject748/TMProject748.vcxproj` | `F4DCD9DBFA0014588ECD6FDCE3AF403B66CB19C42C178590AFE924BA4FE38117` |
 | `tools/client-assets/client_locale_overrides.json` | `886BC485E09133BD78AC57FC2605BB73B429EB8327458391E8154B663C2D6BFA` |
 | `tools/client-assets/test_client_locales.py` | `6E02B9F9F08D5CF53B712FBEC71EF6B07E2AEF36BB8EDE6957BC14BB27FE27AA` |
-| `wydgo748/internal/game/client_command_admission_test.go` | `21F24BE1168E0BF4B7EDBA39E709D79A75ABF1EBC36A7E4EBB383676734E4835` |
-| `wydgo748/internal/game/client_command_admission.go` | `8AE306563C9B820BB3843E161905D7F6BA5193EFF38A615AD6DAF2FD20BE808A` |
-| `wydgo748/internal/game/colosseum_combat_test.go` | `AE4AB47D71DAF677FBE62D9C6BE2530850645A9B81733A36427FD6568145205F` |
-| `wydgo748/internal/game/colosseum_control_test.go` | `87AA8059A88AF848CC384584A2D05834599320DDC7BD99745CBE3BCE1F1E1B5C` |
-| `wydgo748/internal/game/colosseum_notices.go` | `9C2BBD35B214CCF0A19EC1E9B9D5BA9708680FA36324478D75BCC29045AFC5C0` |
-| `wydgo748/internal/game/colosseum_test.go` | `5E7CF3DA34DAEAEEB3D448F8E0F0A938B5C0C07638580F8FCEFDB5A816E80FE9` |
-| `wydgo748/internal/game/colosseum.go` | `53012D82D7A0FC8A649BBCC4642FAA51EB0BDFEC1722398DB5DFF9785B431676` |
-| `wydgo748/internal/game/commands.go` | `B51F64302DE9957A1635EE2EAA9F0260488F95258ED6A9D993612D423AD2DE21` |
-| `wydgo748/internal/game/mob_combat.go` | `DB1A047DC6E3667DF4621406A7E987F42BCF9D81247A7F8E47FEB4FAAFC61952` |
-| `wydgo748/internal/wire/client_build_test.go` | `0F46B1D8B8723DEDF05C17A44BBAE139B901AE6C843B91B89FF70B27A75AA790` |
-| `wydgo748/internal/wire/client_build.go` | `DC2014864D26C56E31F4E2CF8F6F61F0F9EA84A342FA6A2A4E64456385B7445B` |
-| `wydgo748/web/portal/src/content/news/client-7-48-002.md` | `077A4CE8822A0DE67911637F17A4C271E4A9099CE08915B7E69AD03C758D0065` |
-| `wydgo748/web/portal/src/content/news/client-7-48-003.md` | `615B56897EC0EAB23E2DCDC47E5E70D9C17CA4523B43976D32366FFFA50D4FE9` |
-| `wydgo748/web/portal/src/data/public-content.ts` | `65FB0FF03008095B719BDE0683DDB0195980B5671B5D2049D4276E6CCF1DAA68` |
-| `wydgo748/web/portal/src/pages/download.astro` | `91BF8EF360F3B6E85C5A8B0AF53D61BE6BBA3CC641239608A265EE2C894447FC` |
-| `wydgo748/web/portal/tests/news-content.test.mjs` | `AACA0266C3218B8417CED8E7705F660EA2111475AC8B144C99BF57AFF3AFC12F` |
-| `wydgo748/web/portal/tests/public-content.test.mjs` | `A99052CAE1FAB67FA2282851DFEC726407BDF1D4469BE90D9F4E19C58D2BD785` |
+| `SOURCE/SERVER/internal/game/client_command_admission_test.go` | `21F24BE1168E0BF4B7EDBA39E709D79A75ABF1EBC36A7E4EBB383676734E4835` |
+| `SOURCE/SERVER/internal/game/client_command_admission.go` | `8AE306563C9B820BB3843E161905D7F6BA5193EFF38A615AD6DAF2FD20BE808A` |
+| `SOURCE/SERVER/internal/game/colosseum_combat_test.go` | `AE4AB47D71DAF677FBE62D9C6BE2530850645A9B81733A36427FD6568145205F` |
+| `SOURCE/SERVER/internal/game/colosseum_control_test.go` | `87AA8059A88AF848CC384584A2D05834599320DDC7BD99745CBE3BCE1F1E1B5C` |
+| `SOURCE/SERVER/internal/game/colosseum_notices.go` | `9C2BBD35B214CCF0A19EC1E9B9D5BA9708680FA36324478D75BCC29045AFC5C0` |
+| `SOURCE/SERVER/internal/game/colosseum_test.go` | `5E7CF3DA34DAEAEEB3D448F8E0F0A938B5C0C07638580F8FCEFDB5A816E80FE9` |
+| `SOURCE/SERVER/internal/game/colosseum.go` | `53012D82D7A0FC8A649BBCC4642FAA51EB0BDFEC1722398DB5DFF9785B431676` |
+| `SOURCE/SERVER/internal/game/commands.go` | `B51F64302DE9957A1635EE2EAA9F0260488F95258ED6A9D993612D423AD2DE21` |
+| `SOURCE/SERVER/internal/game/mob_combat.go` | `DB1A047DC6E3667DF4621406A7E987F42BCF9D81247A7F8E47FEB4FAAFC61952` |
+| `SOURCE/SERVER/internal/wire/client_build_test.go` | `0F46B1D8B8723DEDF05C17A44BBAE139B901AE6C843B91B89FF70B27A75AA790` |
+| `SOURCE/SERVER/internal/wire/client_build.go` | `DC2014864D26C56E31F4E2CF8F6F61F0F9EA84A342FA6A2A4E64456385B7445B` |
+| `SOURCE/SERVER/web/portal/src/content/news/client-7-48-002.md` | `077A4CE8822A0DE67911637F17A4C271E4A9099CE08915B7E69AD03C758D0065` |
+| `SOURCE/SERVER/web/portal/src/content/news/client-7-48-003.md` | `615B56897EC0EAB23E2DCDC47E5E70D9C17CA4523B43976D32366FFFA50D4FE9` |
+| `SOURCE/SERVER/web/portal/src/data/public-content.ts` | `65FB0FF03008095B719BDE0683DDB0195980B5671B5D2049D4276E6CCF1DAA68` |
+| `SOURCE/SERVER/web/portal/src/pages/download.astro` | `91BF8EF360F3B6E85C5A8B0AF53D61BE6BBA3CC641239608A265EE2C894447FC` |
+| `SOURCE/SERVER/web/portal/tests/news-content.test.mjs` | `AACA0266C3218B8417CED8E7705F660EA2111475AC8B144C99BF57AFF3AFC12F` |
+| `SOURCE/SERVER/web/portal/tests/public-content.test.mjs` | `A99052CAE1FAB67FA2282851DFEC726407BDF1D4469BE90D9F4E19C58D2BD785` |
 
 </details>
 
@@ -894,8 +906,8 @@ Unrelated research, reference clients and local configuration are excluded.
   `AB2BC312460D30C9415129D32FF8FF35DC08EDF0E9E1D3296524DAE6BB7732B0`.
 - `WYD.exe`: **1,937,408 bytes**, SHA-256
   `80CA48E77A8F83535401B7FE1415E33C9DE873E04F55C0313C844DF7B6A66209`.
-  Built from `tmproject/Build-Client.ps1 -NoDeploy`; candidate path
-  `tmproject/build/TMProject748/Release/WYD.exe`.
+  Built from `SOURCE/CLIENT/Build-Client.ps1 -NoDeploy`; candidate path
+  `build/temporary/client-build/TMProject748/Release/WYD.exe`.
 - `UI/command.txt` and `EN/UI/command.txt`: 1,959 bytes each, SHA-256
   `FC07616C20FAF3E76CCB84CC6F06AA89255A1D89065DDD052B57B7FAD0E9C683`.
 - `PT/UI/command.txt`: 1,759 bytes, SHA-256
@@ -925,47 +937,47 @@ recorded above. They exclude local runtime configuration and unrelated work.
 
 | Input | SHA-256 |
 | --- | --- |
-| `tmproject/client748/EN/UI/command.txt` | `FC07616C20FAF3E76CCB84CC6F06AA89255A1D89065DDD052B57B7FAD0E9C683` |
-| `tmproject/client748/PT/UI/command.txt` | `722855F8D4A87EC7F7D6385C533ACD13F531CE6DA5A61606B7F3BD35C814D2BB` |
-| `tmproject/client748/UI/command.txt` | `FC07616C20FAF3E76CCB84CC6F06AA89255A1D89065DDD052B57B7FAD0E9C683` |
-| `tmproject/TMProject748/internal/app/scenes/TMFieldScene.cpp` | `D7C219AB851B8CF85B63104B9671C53B0210278600CEAD720B8BE431A54305C5` |
-| `tmproject/TMProject748/internal/app/scenes/TMFieldSceneUI.cpp` | `36FBEA44200E5E4842327A1FD6353F07467593257E2A2523292DCCBFF4A52CC5` |
-| `tmproject/TMProject748/internal/app/scenes/TMScene.h` | `592F97CA521EC72F2854C7C35BB6ED3163A3E68262CA31B854F60A5FC122E9EA` |
-| `tmproject/TMProject748/internal/app/scenes/TMSceneResources.cpp` | `1768DAD4D1DB0A616E94EEED3BE1F664FA1E01DB4C7AA7160D5396596EC687C3` |
-| `tmproject/TMProject748/internal/application/FieldChatSubmitPolicy.h` | `3751E4C5044E10AE05420AD18A368DC2FF90109FD859833C7BDCFF427CBDB455` |
-| `tmproject/TMProject748/internal/core/QuestSubjectLevel.h` | `1A72F1002CBAA6346645B4E9518C1F83F34F5339C70CC3C9F1C7EE5F14BBB5A0` |
-| `tmproject/TMProject748/internal/platform/windows/FontGdiResources.h` | `DADB506F2997DF7603928053432C6738CC256E62F44046BADE04F9AF5DE50179` |
-| `tmproject/TMProject748/internal/platform/windows/ResourceTextGdi.h` | `1EAB18D5B8C066448E1BD7AFB82E007A1A92C7EBC21FF0F248C74D3C4DA6E7A3` |
-| `tmproject/TMProject748/internal/platform/windows/SingleLineTextLayout.h` | `DA3DCCCCB96D5831965A54DB41DA6AA7465BDAF764067E2D2FB799FABD5E4224` |
-| `tmproject/TMProject748/internal/platform/windows/TMFont2.cpp` | `292E39B5024672D2EF18DDB92200A1F737F4E4E7F4E851F6D556D919CBA56A1E` |
-| `tmproject/TMProject748/internal/platform/windows/TMFont2.h` | `F699F0ACE27AAC356D26FC7E85476062034A4EDC7AFEDDDD6E86B450316C6A1E` |
-| `tmproject/TMProject748/internal/ui/controls/SText.cpp` | `BF72473C5438F0B57CF1555B73798FA6BBEC1762B0A2C49C310126B051903EDC` |
-| `tmproject/TMProject748/internal/ui/FieldCaptionLayout.h` | `4135CE4F4E8A1AEBEAA703CB42138F69FEC6B5D86B855F2C3FAD6A987B2B1A51` |
-| `tmproject/TMProject748/internal/ui/SGridTooltip.cpp` | `52C5A8EA3AE9C2B9795C8651CC948BD5BC76991AA94384BAF269534C2799F2A5` |
-| `tmproject/TMProject748/internal/wire/ClientBuildContract.h` | `1274E2F35F7EE714A45F3AC04040A4DA4EB79A5F92C544E3479356A8C9D6A7AD` |
-| `tmproject/TMProject748/tests/ArchitectureTests.vcxproj` | `094A2B1DE8E5C36B36F9978AE7B55B5C2D26ECE5963E59F079B9A4073DDEFC77` |
-| `tmproject/TMProject748/tests/LocaleBoundaryTests.cpp` | `E16355B62318695C38D4DCCBA358799A5D261F7585A5803A107C92BFE9765380` |
-| `tmproject/TMProject748/tests/PacketViewTests.cpp` | `35F64DFFF1DD4F61C769E7BA457918412ECE714E7E6C96E1F31837E1E4D7AA86` |
-| `tmproject/TMProject748/tests/SingleLineTextLayoutTests.cpp` | `6CF9663576363AD3AF3A2BBCFBA620B5601901E382A2526E79F2CDA8B7B98CB9` |
-| `tmproject/TMProject748/TMProject748.vcxproj` | `F4DCD9DBFA0014588ECD6FDCE3AF403B66CB19C42C178590AFE924BA4FE38117` |
+| `SOURCE/CLIENT/client748/EN/UI/command.txt` | `FC07616C20FAF3E76CCB84CC6F06AA89255A1D89065DDD052B57B7FAD0E9C683` |
+| `SOURCE/CLIENT/client748/PT/UI/command.txt` | `722855F8D4A87EC7F7D6385C533ACD13F531CE6DA5A61606B7F3BD35C814D2BB` |
+| `SOURCE/CLIENT/client748/UI/command.txt` | `FC07616C20FAF3E76CCB84CC6F06AA89255A1D89065DDD052B57B7FAD0E9C683` |
+| `SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldScene.cpp` | `D7C219AB851B8CF85B63104B9671C53B0210278600CEAD720B8BE431A54305C5` |
+| `SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneUI.cpp` | `36FBEA44200E5E4842327A1FD6353F07467593257E2A2523292DCCBFF4A52CC5` |
+| `SOURCE/CLIENT/TMProject748/internal/app/scenes/TMScene.h` | `592F97CA521EC72F2854C7C35BB6ED3163A3E68262CA31B854F60A5FC122E9EA` |
+| `SOURCE/CLIENT/TMProject748/internal/app/scenes/TMSceneResources.cpp` | `1768DAD4D1DB0A616E94EEED3BE1F664FA1E01DB4C7AA7160D5396596EC687C3` |
+| `SOURCE/CLIENT/TMProject748/internal/application/FieldChatSubmitPolicy.h` | `3751E4C5044E10AE05420AD18A368DC2FF90109FD859833C7BDCFF427CBDB455` |
+| `SOURCE/CLIENT/TMProject748/internal/core/QuestSubjectLevel.h` | `1A72F1002CBAA6346645B4E9518C1F83F34F5339C70CC3C9F1C7EE5F14BBB5A0` |
+| `SOURCE/CLIENT/TMProject748/internal/platform/windows/FontGdiResources.h` | `DADB506F2997DF7603928053432C6738CC256E62F44046BADE04F9AF5DE50179` |
+| `SOURCE/CLIENT/TMProject748/internal/platform/windows/ResourceTextGdi.h` | `1EAB18D5B8C066448E1BD7AFB82E007A1A92C7EBC21FF0F248C74D3C4DA6E7A3` |
+| `SOURCE/CLIENT/TMProject748/internal/platform/windows/SingleLineTextLayout.h` | `DA3DCCCCB96D5831965A54DB41DA6AA7465BDAF764067E2D2FB799FABD5E4224` |
+| `SOURCE/CLIENT/TMProject748/internal/platform/windows/TMFont2.cpp` | `292E39B5024672D2EF18DDB92200A1F737F4E4E7F4E851F6D556D919CBA56A1E` |
+| `SOURCE/CLIENT/TMProject748/internal/platform/windows/TMFont2.h` | `F699F0ACE27AAC356D26FC7E85476062034A4EDC7AFEDDDD6E86B450316C6A1E` |
+| `SOURCE/CLIENT/TMProject748/internal/ui/controls/SText.cpp` | `BF72473C5438F0B57CF1555B73798FA6BBEC1762B0A2C49C310126B051903EDC` |
+| `SOURCE/CLIENT/TMProject748/internal/ui/FieldCaptionLayout.h` | `4135CE4F4E8A1AEBEAA703CB42138F69FEC6B5D86B855F2C3FAD6A987B2B1A51` |
+| `SOURCE/CLIENT/TMProject748/internal/ui/SGridTooltip.cpp` | `52C5A8EA3AE9C2B9795C8651CC948BD5BC76991AA94384BAF269534C2799F2A5` |
+| `SOURCE/CLIENT/TMProject748/internal/wire/ClientBuildContract.h` | `1274E2F35F7EE714A45F3AC04040A4DA4EB79A5F92C544E3479356A8C9D6A7AD` |
+| `SOURCE/CLIENT/TMProject748/tests/ArchitectureTests.vcxproj` | `094A2B1DE8E5C36B36F9978AE7B55B5C2D26ECE5963E59F079B9A4073DDEFC77` |
+| `SOURCE/CLIENT/TMProject748/tests/LocaleBoundaryTests.cpp` | `E16355B62318695C38D4DCCBA358799A5D261F7585A5803A107C92BFE9765380` |
+| `SOURCE/CLIENT/TMProject748/tests/PacketViewTests.cpp` | `35F64DFFF1DD4F61C769E7BA457918412ECE714E7E6C96E1F31837E1E4D7AA86` |
+| `SOURCE/CLIENT/TMProject748/tests/SingleLineTextLayoutTests.cpp` | `6CF9663576363AD3AF3A2BBCFBA620B5601901E382A2526E79F2CDA8B7B98CB9` |
+| `SOURCE/CLIENT/TMProject748/TMProject748.vcxproj` | `F4DCD9DBFA0014588ECD6FDCE3AF403B66CB19C42C178590AFE924BA4FE38117` |
 | `tools/client-assets/client_locale_overrides.json` | `886BC485E09133BD78AC57FC2605BB73B429EB8327458391E8154B663C2D6BFA` |
 | `tools/client-assets/test_client_locales.py` | `6E02B9F9F08D5CF53B712FBEC71EF6B07E2AEF36BB8EDE6957BC14BB27FE27AA` |
-| `wydgo748/internal/game/client_command_admission_test.go` | `21F24BE1168E0BF4B7EDBA39E709D79A75ABF1EBC36A7E4EBB383676734E4835` |
-| `wydgo748/internal/game/client_command_admission.go` | `8AE306563C9B820BB3843E161905D7F6BA5193EFF38A615AD6DAF2FD20BE808A` |
-| `wydgo748/internal/game/colosseum_combat_test.go` | `AE4AB47D71DAF677FBE62D9C6BE2530850645A9B81733A36427FD6568145205F` |
-| `wydgo748/internal/game/colosseum_control_test.go` | `87AA8059A88AF848CC384584A2D05834599320DDC7BD99745CBE3BCE1F1E1B5C` |
-| `wydgo748/internal/game/colosseum_notices.go` | `9C2BBD35B214CCF0A19EC1E9B9D5BA9708680FA36324478D75BCC29045AFC5C0` |
-| `wydgo748/internal/game/colosseum_test.go` | `5E7CF3DA34DAEAEEB3D448F8E0F0A938B5C0C07638580F8FCEFDB5A816E80FE9` |
-| `wydgo748/internal/game/colosseum.go` | `53012D82D7A0FC8A649BBCC4642FAA51EB0BDFEC1722398DB5DFF9785B431676` |
-| `wydgo748/internal/game/commands.go` | `B51F64302DE9957A1635EE2EAA9F0260488F95258ED6A9D993612D423AD2DE21` |
-| `wydgo748/internal/game/mob_combat.go` | `DB1A047DC6E3667DF4621406A7E987F42BCF9D81247A7F8E47FEB4FAAFC61952` |
-| `wydgo748/internal/wire/client_build_test.go` | `9F8515AD3119EAA393E8D32B906CCE1B62C06709C5B105A8B41F0704C3B28634` |
-| `wydgo748/internal/wire/client_build.go` | `0923B4B2E2D6BC8D5449A0A48E6D6464561BBAE46A06870D68A5025D9139E61B` |
-| `wydgo748/web/portal/src/content/news/client-7-48-002.md` | `077A4CE8822A0DE67911637F17A4C271E4A9099CE08915B7E69AD03C758D0065` |
-| `wydgo748/web/portal/src/data/public-content.ts` | `C5ACF64FD6AE6ECFAA29C6FF3D2FF28AD9F56BFE640C9FB6F6D1C9E6332D4619` |
-| `wydgo748/web/portal/src/pages/download.astro` | `91BF8EF360F3B6E85C5A8B0AF53D61BE6BBA3CC641239608A265EE2C894447FC` |
-| `wydgo748/web/portal/tests/news-content.test.mjs` | `592E282C6E5E80BD2C41961F04405888055412DB0F7ED0AE73AA9429F66222BB` |
-| `wydgo748/web/portal/tests/public-content.test.mjs` | `B6977AD7576D943491EC17E6B6AE14D94997C1102ABE5D9F677E992CB3CA2B44` |
+| `SOURCE/SERVER/internal/game/client_command_admission_test.go` | `21F24BE1168E0BF4B7EDBA39E709D79A75ABF1EBC36A7E4EBB383676734E4835` |
+| `SOURCE/SERVER/internal/game/client_command_admission.go` | `8AE306563C9B820BB3843E161905D7F6BA5193EFF38A615AD6DAF2FD20BE808A` |
+| `SOURCE/SERVER/internal/game/colosseum_combat_test.go` | `AE4AB47D71DAF677FBE62D9C6BE2530850645A9B81733A36427FD6568145205F` |
+| `SOURCE/SERVER/internal/game/colosseum_control_test.go` | `87AA8059A88AF848CC384584A2D05834599320DDC7BD99745CBE3BCE1F1E1B5C` |
+| `SOURCE/SERVER/internal/game/colosseum_notices.go` | `9C2BBD35B214CCF0A19EC1E9B9D5BA9708680FA36324478D75BCC29045AFC5C0` |
+| `SOURCE/SERVER/internal/game/colosseum_test.go` | `5E7CF3DA34DAEAEEB3D448F8E0F0A938B5C0C07638580F8FCEFDB5A816E80FE9` |
+| `SOURCE/SERVER/internal/game/colosseum.go` | `53012D82D7A0FC8A649BBCC4642FAA51EB0BDFEC1722398DB5DFF9785B431676` |
+| `SOURCE/SERVER/internal/game/commands.go` | `B51F64302DE9957A1635EE2EAA9F0260488F95258ED6A9D993612D423AD2DE21` |
+| `SOURCE/SERVER/internal/game/mob_combat.go` | `DB1A047DC6E3667DF4621406A7E987F42BCF9D81247A7F8E47FEB4FAAFC61952` |
+| `SOURCE/SERVER/internal/wire/client_build_test.go` | `9F8515AD3119EAA393E8D32B906CCE1B62C06709C5B105A8B41F0704C3B28634` |
+| `SOURCE/SERVER/internal/wire/client_build.go` | `0923B4B2E2D6BC8D5449A0A48E6D6464561BBAE46A06870D68A5025D9139E61B` |
+| `SOURCE/SERVER/web/portal/src/content/news/client-7-48-002.md` | `077A4CE8822A0DE67911637F17A4C271E4A9099CE08915B7E69AD03C758D0065` |
+| `SOURCE/SERVER/web/portal/src/data/public-content.ts` | `C5ACF64FD6AE6ECFAA29C6FF3D2FF28AD9F56BFE640C9FB6F6D1C9E6332D4619` |
+| `SOURCE/SERVER/web/portal/src/pages/download.astro` | `91BF8EF360F3B6E85C5A8B0AF53D61BE6BBA3CC641239608A265EE2C894447FC` |
+| `SOURCE/SERVER/web/portal/tests/news-content.test.mjs` | `592E282C6E5E80BD2C41961F04405888055412DB0F7ED0AE73AA9429F66222BB` |
+| `SOURCE/SERVER/web/portal/tests/public-content.test.mjs` | `B6977AD7576D943491EC17E6B6AE14D94997C1102ABE5D9F677E992CB3CA2B44` |
 
 </details>
 
@@ -1131,7 +1143,7 @@ The local installed executable was not replaced by this publication. Native
 formula conflicts, wide progress-bar end-to-end rendering and real-client
 acceptance remain open. No global language/release-readiness claim is made.
 
-`tmproject/client748/WYDLauncher.exe` is the OnGame 7.47 launcher adapted to
+`SOURCE/CLIENT/client748/WYDLauncher.exe` is the OnGame 7.47 launcher adapted to
 this client. It downloads incremental patches from the VPS, keeps
 `config.txt` and `guilds.txt` current and starts `WYD.exe`. Existing installations
 can still receive game corrections through this launcher. The current full client
@@ -1180,7 +1192,7 @@ python -I tools/client-assets/build_wyd_launcher.py
 The script reads the local-only reference `references/OnGame/WYD/WYDLauncher.exe`
 (SHA-256 `6cd8b16f…44da75`), refuses any other input, and writes the adapted
 executable plus the neutral `Launcher.bmp`/`Launcher.hat` artwork to
-`tmproject/client748/`. The reference is never modified. Every patch checks
+`SOURCE/CLIENT/client748/`. The reference is never modified. Every patch checks
 the original bytes first:
 
 | Change | Detail |
@@ -1284,6 +1296,9 @@ server release carrying contract v2 and deploy the portal.
 `WYD.exe` requires the dynamic x86 Visual C++ runtime. The native full client
 includes the signed Microsoft installer at `prerequisites/vc_redist.x86.exe`.
 The installer version is 14.51.36247.0; the game toolset requires 14.51.36244.0.
+The November 26 audit checked the staged installer's Microsoft signature and
+confirmed the revision 118 candidate imports `MSVCP140.dll` and
+`VCRUNTIME140.dll`. See the [prerequisite evidence](../../.agents/research/client748-audit-reconciliation-2026-11-26.md#follow-up-on-partial-and-unverified-items).
 `tools/deployment/Stage-ClientRuntime.ps1` verifies its Microsoft signature,
 version and hash before packaging. It does not install software.
 
@@ -1294,8 +1309,9 @@ required reboot remain pending acceptance.
 
 ## Run the client with Wine
 
-Use the full 7.48 client in a graphical Linux session. Install Wine with
-support for x86 Windows programs. On Ubuntu 24.04 x86-64, use the
+Use the full native DX11 client package in a graphical Linux session.
+This Wine procedure remains experimental. Install Wine with support for
+x86 Windows programs. On Ubuntu 24.04 x86-64, use the
 [distribution packages](https://packages.ubuntu.com/noble/wine).
 
 ```bash
@@ -1309,29 +1325,25 @@ Run `setup` on first use to open the included Microsoft Visual C++ installer.
 Complete the installer, then use `launcher` to start the patch updater.
 
 ```bash
-bash tmproject/Run-ClientWine.sh setup "$HOME/Games/WYD 7.48"
-bash tmproject/Run-ClientWine.sh launcher "$HOME/Games/WYD 7.48"
+bash SOURCE/CLIENT/Run-ClientWine.sh setup "$HOME/Games/WYD 7.48"
+bash SOURCE/CLIENT/Run-ClientWine.sh launcher "$HOME/Games/WYD 7.48"
 ```
 
 Use `game` with a fully patched client to open the game directly.
 Use `/w` for windowed mode.
 
 ```bash
-bash tmproject/Run-ClientWine.sh game "$HOME/Games/WYD 7.48" /w
+bash SOURCE/CLIENT/Run-ClientWine.sh game "$HOME/Games/WYD 7.48" /w
 ```
 
-The [script](../../tmproject/Run-ClientWine.sh) uses
+The [script](../../SOURCE/CLIENT/Run-ClientWine.sh) uses
 `${XDG_DATA_HOME:-$HOME/.local/share}/wyd748/wine-prefix` by default.
 Set an absolute `WINEPREFIX` to use a different prefix. Use the same prefix
 for setup, updates, and gameplay. The script starts each program in the
 supplied client directory so it can find assets and configuration.
 
-Classification is `MODERNIZACAO_COMPATIVEL`. The game uses the existing
-Win32 build, Direct3D 9, and the 7.48 admission contract.
-[The reference TMProject](https://github.com/geffersonFerraz/wyd-client/commit/f0e338bf04e5d32a68c59ce417b31fbebb8b8b9f)
-also runs a Windows build through Wine and uses MinGW to compile on Linux.
-
-Linux acceptance is pending. Check the VC++ installer, launcher patch
+The game uses the Win32 Direct3D 11 build and the 7.48 admission contract.
+Linux acceptance is pending for this renderer. Check the VC++ installer, launcher patch
 extraction and Start button, followed by login, character selection, map
 rendering, input, audio, and English and Portuguese text.
 
@@ -1369,6 +1381,9 @@ python -B tools/deployment/build_native_client_release.py verify --output 'build
 
 The builder checks the pinned native image, required launcher DLL and artwork,
 reviewed asset roots, runtime receipt, source hashes and every archive entry.
+It uses Visual Studio's `dumpbin` to inspect the PE inputs before creating
+the ZIP. The game must import Direct3D 11. Legacy graphics imports fail
+packaging. The receipt records the inspected imports and file hashes.
 It rejects linked paths, collisions, unexpected binaries and output overwrite.
 It excludes logs, dumps, screenshots and private settings. Generated defaults
 apply only to fresh full installations; incremental patches preserve user settings.
@@ -1438,8 +1453,8 @@ carries revision 2.
 
 Every published patch or player-visible server release also updates the
 website: the `clientRelease` receipt and a `changelog` entry in
-`wydgo748/web/portal/src/data/public-content.ts`, and a player-facing news
-post as a new file `wydgo748/web/portal/src/content/news/<slug>.md`. A post
+`SOURCE/SERVER/web/portal/src/data/public-content.ts`, and a player-facing news
+post as a new file `SOURCE/SERVER/web/portal/src/content/news/<slug>.md`. A post
 has `number` (the next one after the highest existing), `slug` (same as the
 file name), `date`, `category`, `title` and `summary` front-matter lines,
 then plain-text paragraphs separated by blank lines; markup and HTML are not
@@ -1510,7 +1525,7 @@ It requires server release `20261012T024132Z`, deployed first.
 - Pending: launcher extraction and in-game checks by a person
   (not `CLIENT_TESTED`).
 
-The earlier source launcher in `tmproject/WYDLauncher/` (content-addressed
+The earlier source launcher in `SOURCE/CLIENT/WYDLauncher/` (content-addressed
 HTTPS updates) is superseded by this adaptation.
 
 ## Published patch 10003 (2026-10-12)
@@ -1659,7 +1674,7 @@ The feed ends with `10008 patch-10008.zip`, containing only
 KR/OnGame attribute map marked cells x 136..243, y 188..191 with the
 cannot-go bit `0x02`, an invisible wall the native 7.48 map did not have.
 Only that bit was cleared in those 27 cells, in both the client map and
-`wydgo748/data/maps/AttributeMap.dat`; the arena's outer walls and the 4-byte
+`SOURCE/SERVER/data/maps/AttributeMap.dat`; the arena's outer walls and the 4-byte
 client trailer are unchanged, and the two map bodies remain identical.
 
 - ZIP: 10,960 bytes, SHA-256 `328EA9AEC023D334E6A015F5139DB337B7F5844F25C75492CFFF938CC426572D`.
@@ -2100,7 +2115,7 @@ No commit, push or local runtime replacement was performed.
   `60EB65FCD22EF96CE47337897999F409A927D4BA22365D2229616CB11191B411`.
 - `WYD.exe`: 1,881,088 bytes, SHA-256
   `E96B8514B8B5CEC3A6C7D832DE8E0FE3AA11F4A390816A74C96A34285CCB5A36`.
-  Candidate: `tmproject/build/TMProject748/Release/WYD.exe`.
+  Candidate: `build/temporary/client-build/TMProject748/Release/WYD.exe`.
 - `Publish-ClientPatch.ps1` appended 10032 without altering earlier entries.
   Public HTTP/HTTPS feeds and ZIP downloads returned 200; ZIP and embedded
   executable hashes match. Patch 10031 is unchanged and the previous feed

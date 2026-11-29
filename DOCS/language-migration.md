@@ -1,5 +1,7 @@
 # Scoped language migration
 
+> Historical record. Use [agent environments](agent-environments.md) for current guidance.
+
 Engineering identifiers and prose use English. Changed player-facing product
 content supports English (`EN`) and Brazilian Portuguese (`PT`) through locale
 resources, with English fallback when a translation is unavailable. The
@@ -19,14 +21,14 @@ release blocker.
   reference is also in English.
 - Root README and documentation README.
 - Generated documentation inventory labels and layout-validator messages.
-- `tmproject/Build-Client.ps1` help, diagnostics, and validation status.
+- `SOURCE/CLIENT/Build-Client.ps1` help, diagnostics, and validation status.
 - The staff portal's static and dynamic UI text, including forms, event controls,
   moderation, teleportation, status messages, and English date/number formatting.
 - The in-source 7.48 client CC-mode control labels, including the compact
   auto-combat panel modes and positions, the item position, and the selected
   server endpoint diagnostic. The compact panel retains its existing control
   IDs, textures, and state mapping; in-client visual validation remains pending.
-- The runtime `tmproject/client748/sn.bin` group labels: `Channel` and
+- The runtime `SOURCE/CLIENT/client748/sn.bin` group labels: `Channel` and
   `Featured` replaced the Portuguese and Korean labels while retaining all
   eleven fixed-width slots, group orders, and the 143-byte file layout. Since
   October 11, 2026 the table holds one public group, `WYD-Go`, and the hidden
@@ -202,14 +204,14 @@ release blocker.
 ## Remaining work
 
 1. Audit client-visible strings, resource text, and error paths in
-   `tmproject/TMProject748/` and `tmproject/client748/`. Translate prose without
+   `SOURCE/CLIENT/TMProject748/` and `SOURCE/CLIENT/client748/`. Translate prose without
    changing resource IDs, binary formats, or protocol payloads. Validate
    affected UI flows in the actual 7.48 client when client testing is possible.
-   `tmproject/client748/SkillData.csv` is a local, Git-ignored audit input,
+   `SOURCE/CLIENT/client748/SkillData.csv` is a local, Git-ignored audit input,
    not the runtime skill loader input; its labels are not evidence for skill
    semantics or in-client language. Keep numeric IDs and parameters intact.
 2. Audit remaining server-facing and administrator-facing messages in
-   `wydgo748/`, then update corresponding tests and API documentation together.
+   `SOURCE/SERVER/`, then update corresponding tests and API documentation together.
 3. Translate the remaining Portuguese engineering prose in
    `DOCS/GUIA/GUIAS_JOGABILIDADE.md`, `DOCS/w2pp-go-gap-analysis.md`, and
    `DOCS/WYD-WEB-PLATAFORM.md`, including headings and examples. The upstream
@@ -217,7 +219,7 @@ release blocker.
    identifier, not prose to translate. Keep established paths stable unless
    every reference is updated.
 4. Translate engineering prose, diagnostics, and test descriptions in `tools/`,
-   `tmproject/`, and `wydgo748/` as each affected workflow is validated.
+   `SOURCE/CLIENT/`, and `SOURCE/SERVER/` as each affected workflow is validated.
 5. Translate engineering prose in `.agents/research/` and `.agents/handoffs/`
    where those records still guide current decisions; preserve technical
    evidence and provenance.

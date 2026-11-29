@@ -212,7 +212,7 @@ apresentação, hitboxes e reconstrução da cena.
 - `AUTOMATED TESTED`: `ArchitectureTests` passou com `41231` checks e as
   assercoes estaticas passaram.
 - `SMOKE`: uma copia temporaria do candidato foi iniciada a partir de
-  `tmproject/client748`, carregou sem os falsos erros de `ItemList.bin` e
+  `SOURCE/CLIENT/client748`, carregou sem os falsos erros de `ItemList.bin` e
   `SkillData.bin` e encerrou com codigo `0`. O executavel temporario foi
   removido e `project.exe` permaneceu intacto. Esse smoke nao alcancou nem
   validou visualmente a selecao de personagem.

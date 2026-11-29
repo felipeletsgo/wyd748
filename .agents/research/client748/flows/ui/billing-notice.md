@@ -135,7 +135,7 @@ tráfego de billing sem uma feature coordenada.
 
 ## Lacunas
 
-- Executar um frame válido e um frame recusado no `tmproject/client748/project.exe` com
+- Executar um frame válido e um frame recusado no `SOURCE/CLIENT/client748/project.exe` com
   MessageBox materializado.
 - Confirmar em runtime o indicador billing após troca de cena e relogin.
 

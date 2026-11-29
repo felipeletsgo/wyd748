@@ -25,7 +25,7 @@ no TMProject atual?
   deleting destructor `FUN_00493BC0`.
 - Assets: N/A; o fluxo não carrega recurso visual.
 - Source atual: `TMFieldScene.cpp`, `TMFieldScene.h` e `Basedef.h` em
-  `tmproject/TMProject748/`.
+  `SOURCE/CLIENT/TMProject748/`.
 - Servidor: busca completa pelos opcodes/dispatchers atuais do WYD-Go; não há
   produtor de `0x2C8`.
 

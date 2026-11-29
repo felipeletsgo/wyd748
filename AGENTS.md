@@ -38,13 +38,21 @@ Do not turn a one-off failure into a permanent procedure.
 
 ## Layout and ownership
 
-- Build the Go server as an executable. Run it from `wydgo748/`.
+- Build the Go server as an executable. Run it from `SOURCE/SERVER/`.
 - Do not patch or deliver historical binaries.
-- Keep active source roots limited to `tmproject/` and `wydgo748/`.
-- Keep the adapted C++ client and runtime assets under `tmproject/`.
-- Keep authoritative game state and tests under `wydgo748/`.
+- Keep active source roots limited to `SOURCE/CLIENT/` and `SOURCE/SERVER/`.
+- Keep the adapted C++ client and runtime assets under `SOURCE/CLIENT/`.
+- Keep authoritative game state and tests under `SOURCE/SERVER/`.
+- Keep release candidates under `RELEASE/` and generated build data under `build/temporary/`.
+- Keep the active client Direct3D path native Direct3D 11. Preserve Direct3D 9 only under `REFERENCES/` as historical evidence.
 - Validate client intentions on the server with versioned, testable contracts.
 - Keep durable documentation in `DOCS/`, indexed by `DOCS/README.md` and its map.
+- Use the [documentation organization](DOCS/README.md#organization) and the [topic catalog](DOCS/documentation-catalog.json).
+- Update the canonical owner in place. Link to its section from other documents.
+- Update procedures and contracts in the same change as their implementation.
+- Update bug disposition and evidence in the bug register in the same change as the correction.
+- Record deployment and launch gates in current state. Put dated evidence in the owning history.
+- Mark retired documents historical and link their current owner. Use current documents for task routing.
 - Keep skills in `.agents/skills/`, evidence in `.agents/research/`, and handoffs in `.agents/handoffs/`.
 - For native server work, read `references/decompilacao server/dlls/rea-analysis/README.md` first.
 - Keep `references/` local-only and preserve original binaries and third-party sources.
@@ -93,14 +101,19 @@ Do not turn a one-off failure into a permanent procedure.
 ## Files, outputs, and cleanup
 
 - Put generated task output in ignored root `build/<task>/`.
-- Put client builds, tests, tools, and native research output in `tmproject/build/`.
+- Put client builds, tests, tools, and native research output in `build/temporary/client-build/`.
+- Keep pinned client SDK and third-party source dependencies under
+  `SOURCE/CLIENT/TMProject748/Dependencies/` and bootstrap them by version and
+  checksum. Keep generated dependency caches ignored by Git. Never make a
+  build output directory the only copy of a dependency required by the source
+  tree.
 - Put Go executables in root `build/` or system temporary storage with absolute paths.
-- Never use `wydgo748/build/`, `wydgo748/bin/`, or arbitrary `bin/` and `obj/` output.
-- Build clients through `tmproject/Build-Client.ps1` or the solution; never `tmproject/TMProject748/build/`.
-- Keep scratch files in agent temporary storage; keep product crash evidence in ignored `tmproject/client748/dumps/`.
+- Never use `SOURCE/SERVER/build/`, `SOURCE/SERVER/bin/`, or arbitrary `bin/` and `obj/` output.
+- Build clients through `SOURCE/CLIENT/Build-Client.ps1` or the solution; never write output under a source tree.
+- Keep scratch files in agent temporary storage; keep product crash evidence in ignored `SOURCE/CLIENT/client748/dumps/`.
 - Run Python with `-B` or `PYTHONDONTWRITEBYTECODE=1`.
 - Do not commit generated executables or duplicate documentation.
-- Never delete `references/`, `tmproject/build/tools/`, or `tmproject/build/native-research/`.
+- Never delete `references/`, `build/temporary/client-build/tools/`, or `build/temporary/client-build/native-research/`.
 - Resolve exact cleanup paths and stop when policy blocks cleanup.
 - Add legitimate output locations to `.gitignore` and the layout validator allowlist.
 
@@ -113,7 +126,7 @@ Repeat checks only after relevant changes, failures, or missing evidence.
 
 | Change | Minimum checks |
 | --- | --- |
-| Rules, docs, or skills | Links, layout, changed-skill validation, `git diff --check` |
+| Rules, docs, or skills | Topic ownership, links, layout, changed-skill validation, `git diff --check` |
 | Scripts or build | Changed path and relevant failure; targeted build when output changes |
 | Internal server | Changed flow, package, and consumers; full Go suite and vet for shared integration |
 | C++ source | Focused tests and incremental affected-target build |

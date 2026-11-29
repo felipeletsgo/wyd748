@@ -9,8 +9,8 @@ Optional PortalX/PortalY enable the portal bit for one native 4x4 block,
 preserving all other attributes and the client trailer. Requires -Apply.
 #>
 param(
-    [string]$ClientRoot = (Join-Path $PSScriptRoot '../../tmproject/client748'),
-    [string]$ServerRoot = (Join-Path $PSScriptRoot '../../wydgo748'),
+    [string]$ClientRoot = (Join-Path $PSScriptRoot '../../SOURCE/CLIENT/client748'),
+    [string]$ServerRoot = (Join-Path $PSScriptRoot '../../SOURCE/SERVER'),
     [switch]$Apply,
     [ValidateRange(-1, 4095)][int]$PortalX = -1,
     [ValidateRange(-1, 4095)][int]$PortalY = -1

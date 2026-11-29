@@ -44,7 +44,7 @@ and virtual control methods. The exact native construction and teardown have
 not been located, so this record remains `LOCATED`.
 
 The existing decompilation at
-`tmproject/build/native-research/decompiled/FUN_00489260.c` independently proves
+`SOURCE/CLIENT/build/native-research/decompiled/FUN_00489260.c` independently proves
 the counter format: `s__d_Left_005b88b0` is `%d Left`, with the packet value at
 `+0xC`. The handler records time at `+0x27910` and updates the control at
 `+0x278dc` through virtual offsets `+0x80` (text) and `+0x60` (visible, value

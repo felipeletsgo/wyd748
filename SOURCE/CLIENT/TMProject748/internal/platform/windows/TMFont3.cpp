@@ -1,0 +1,379 @@
+#include "pch.h"
+#include "TMFont3.h"
+#include "TMGlobal.h"
+#include "../../application/DamageNumberPolicy.h"
+#include <algorithm>
+
+TMFont3::TMFont3(char* szText, int nStartX, int nStartY, unsigned int dwColor, float fSize, unsigned int dwDelay, short sDir, unsigned int dwLifeTime, int bViewHalf, int nType)
+	: TreeNode(0),
+	m_vecPosition{},
+	m_vecStartPosition{},
+	m_Font2{}
+{
+	m_fScale = 0.69999999f;
+	m_fVisualProgress = 0.0;
+	m_nStrLen = 0;
+	m_nTextureSetIndex = damage_number::TextureSet(nType);
+	m_nType = nType;
+	m_bViewHalf = bViewHalf;
+	m_vecPosition.x = nStartX;
+	m_vecPosition.y = nStartY;
+	m_vecStartPosition = m_vecPosition;
+
+	m_sDir = sDir;
+	m_dwLifeTime = dwLifeTime;
+	m_dwCreateTime = dwDelay + g_pTimerManager->GetServerTime();
+	// Typed numbers use the digit atlas. Only type 0 rasterizes and uploads
+	// a font texture.
+	if (m_nType > 0)
+		m_Font2.StoreText(szText, dwColor, 0);
+	else
+		m_Font2.SetText(szText, dwColor, 0);
+	m_Font2.m_fSize = fSize;
+	m_dwDelay = dwDelay;
+	m_bVisible = 0;
+
+	switch (m_nType)
+	{
+	case 1: // experience
+		m_fScale = 0.60000002f;
+		break;
+	case 2: // healing
+		break;
+	case 3: // physical attack
+		break;
+	case 4: // poison
+		break;
+	case 5: // critical hit
+		m_fScale = 1.1f;
+		break;
+	case 6: // maximum critical hit
+		m_fScale = 0.80000001f;
+		break;
+	case 7: // magic attack
+		break;
+	case 8: // magic critical hit
+		m_fScale = 1.1f;
+		break;
+	}
+
+	auto pUISet = g_pTextureManager->GetUITextureSet(m_nTextureSetIndex);
+	if (m_nType > 0 && pUISet)
+	{
+		memset(m_stNum, 0, sizeof(m_stNum));
+		for (auto& glyph : m_stNum)
+			glyph.nTexIndex = -1;
+
+		const size_t textLength = strlen(szText);
+		m_nStrLen = static_cast<int>((std::min)(textLength, std::size(m_stNum)));
+
+		if (szText[0] == 'm')
+		{
+			m_nStrLen = 1;
+			m_stNum[0].nX = 0;
+			m_stNum[0].nY = 0;
+			m_stNum[0].nTexIndex = 11;
+		}
+		else if (szText[0] == '?')
+		{
+			m_nStrLen = 1;
+			m_stNum[0].nX = 0;
+			m_stNum[0].nY = 0;
+			switch (m_nTextureSetIndex)
+			{
+			case 137:
+				m_stNum[0].nTexIndex = 14;
+				break;
+			case 138:
+				m_stNum[0].nTexIndex = 11;
+				break;
+			case 139:
+				m_stNum[0].nTexIndex = 11;
+				break;
+			case 140:
+				m_stNum[0].nTexIndex = 12;
+				break;
+			case 141:
+				m_stNum[0].nTexIndex = 11;
+				break;
+			case 143:
+				m_stNum[0].nTexIndex = 11;
+				break;
+			case 144:
+				m_stNum[0].nTexIndex = 11;
+				break;
+			}
+		}
+		else if (strncmp(szText, "Exp ", 4) == 0 || strncmp(szText, "Cp ", 3) == 0)
+		{
+			const bool experience = szText[0] == 'E';
+			const size_t prefixLength = experience ? 4 : 3;
+			const char* value = szText + prefixLength;
+			m_nStrLen = static_cast<int>((std::min)(1 + textLength - prefixLength, std::size(m_stNum)));
+			m_stNum[0].nTexIndex = experience ? 11 : 15;
+
+			int nSX = UITextureGlyphAdvance(pUISet, m_stNum[0].nTexIndex,
+				RenderDevice::m_fUIScaleX, m_fScale);
+
+			for (int i = 1; i < m_nStrLen; i++)
+			{
+				m_stNum[i].nX = nSX;
+				m_stNum[i].nY = 0;
+				auto cValue = value[i - 1];
+
+				if (cValue >= '0' && cValue <= '9')
+				{
+					cValue = cValue - 48;
+				}
+				else
+				{
+					switch (cValue)
+					{
+					case '+':
+						cValue = 10;
+						break;
+					case '-':
+						cValue = 12;
+						break;
+					case ':':
+						cValue = 13;
+						break;
+					default:
+						m_stNum[i].nTexIndex = -1;
+						nSX += (int)(5.0f * RenderDevice::m_fUIScaleX);
+						continue;
+					}
+				}
+
+				m_stNum[i].nTexIndex = cValue;
+				nSX += UITextureGlyphAdvance(pUISet, m_stNum[i].nTexIndex,
+					RenderDevice::m_fUIScaleX, m_fScale);
+			}
+		}
+		else
+		{
+			int nSX = 0;
+			for (int i = 0; i < m_nStrLen; i++)
+			{
+				m_stNum[i].nX = nSX;
+				m_stNum[i].nY = 0;
+				auto cValue = szText[i];
+
+				if (cValue >= '0' && cValue <= '9')
+				{
+					cValue = cValue - 48;
+				}
+				else
+				{
+					switch (cValue)
+					{
+					case '+':
+						cValue = 10;
+						break;
+					case '-':
+						cValue = 12;
+						break;
+					case ':':
+						cValue = 13;
+						break;
+					default:
+						m_stNum[i].nTexIndex = -1;
+						nSX += (int)(5.0f * RenderDevice::m_fUIScaleX);
+						continue;
+					}
+				}
+
+				m_stNum[i].nTexIndex = cValue;
+				nSX += UITextureGlyphAdvance(pUISet, m_stNum[i].nTexIndex,
+					RenderDevice::m_fUIScaleX, m_fScale);
+			}
+		}
+	}
+
+	m_nSpeed = m_dwLifeTime / 700;
+}
+
+TMFont3::~TMFont3()
+{
+}
+
+int TMFont3::Render()
+{
+	if (m_bVisible == 1 && !g_pObjectManager->m_bTvControl)
+	{
+		if (!m_nType)
+		{
+			m_Font2.Render(m_vecPosition.x, m_vecPosition.y, 1);
+			return 1;
+		}
+		auto pUISet = g_pTextureManager->GetUITextureSet(m_nTextureSetIndex);
+		float fHalfLen = ((float)m_nStrLen * 0.5f) - 1.0f;
+
+		if (pUISet && pUISet->pTextureCoord)
+		{
+
+			const unsigned int alpha = (unsigned int)((1.0f - m_fVisualProgress) * 255.0f) << 24;
+			const float scale = RenderDevice::m_fUIScaleX * m_fCurrScale;
+			static_assert(sizeof(m_stNum) / sizeof(m_stNum[0]) == RenderDevice::MaxDamageGlyphs);
+			RenderDevice::DamageGlyph glyphs[RenderDevice::MaxDamageGlyphs];
+			unsigned glyphCount = 0;
+			ScreenTexture* batchTexture = nullptr;
+
+			for (int i = 0; i < m_nStrLen; ++i)
+			{
+				// Digit glyphs index the set; an absent or short set skips the glyph.
+				if (const auto* coord = UITextureCoordAt(pUISet, m_stNum[i].nTexIndex))
+				{
+					auto pTexture = g_pTextureManager->GetUITexture(coord->nTextureIndex, 2000);
+
+					if (pTexture)
+					{
+						float fStartX = (float)coord->nStartX;
+						float fStartY = (float)coord->nStartY;
+						float fWidth = (float)coord->nWidth;
+						float fHeight = (float)coord->nHeight;
+						float fTemp = fHalfLen == 0.0 ? 0.0f : ((float)i - fHalfLen) / fHalfLen;
+					
+						float fX;
+						if (m_nType != 5 && m_nType != 6)
+							fX = ((float)(m_stNum[i].nX
+								+ coord->nDestX)
+								+ ((((-fTemp * fWidth) * fHalfLen)
+									* 0.30000001f)
+									* (float)(0.55000001f - m_fCurrScale)))
+							+ (float)m_vecPosition.x;
+						else
+							fX = ((float)(m_stNum[i].nX
+								+ coord->nDestX)
+								+ ((((-fTemp * fWidth) * fHalfLen)
+									* 1.0f)
+									* (float)(1.3f - m_fCurrScale)))
+							+ (float)m_vecPosition.x;
+
+						float fY = (float)(m_stNum[i].nY + coord->nDestY)
+							+ (float)m_vecPosition.y;
+
+						// Preserve the existing digit offset for every damage type.
+						if (m_stNum[i].nTexIndex == 1)
+							fX -= 3.0f * RenderDevice::m_fUIScaleY;
+
+						if (glyphCount && batchTexture != pTexture)
+						{
+							g_pDevice->RenderDamageGlyphs(glyphs, glyphCount, batchTexture, 0xFFFFFF | alpha, scale);
+							glyphCount = 0;
+						}
+						batchTexture = pTexture;
+						glyphs[glyphCount++] = {fStartX, fStartY, fWidth, fHeight, fX, fY};
+					}
+				}
+			}
+			if (glyphCount)
+				g_pDevice->RenderDamageGlyphs(glyphs, glyphCount, batchTexture, 0xFFFFFF | alpha, scale);
+		}
+	}
+
+	return 1;
+}
+
+int TMFont3::FrameMove(unsigned int dwServerTime)
+{
+	dwServerTime = g_pTimerManager->GetServerTime();
+	const unsigned int elapsed = dwServerTime - m_dwCreateTime;
+	if (static_cast<int>(elapsed) < 0)
+	{
+		m_bVisible = 0;
+		return 1;
+	}
+
+	if (!m_dwLifeTime)
+		return 1;
+
+	float fProgress = (float)elapsed / (float)m_dwLifeTime;
+
+	if (m_bViewHalf)
+	{
+		if (fProgress >= 0.40000001f)
+			m_bVisible = fProgress > 0.40000001f && fProgress < 0.69999999f;
+		else
+			m_bVisible = 0;
+		m_fVisualProgress = (float)(fProgress - 0.40000001f) / 0.30000001f;
+		if (m_fVisualProgress >= 0.80000001f)
+			m_fVisualProgress = (float)(m_fVisualProgress - 0.80000001f) / 0.2f;
+		else
+			m_fVisualProgress = 0.0f;
+	}
+	else
+	{
+		m_bVisible = fProgress >= 0.30000001f;
+		m_fVisualProgress = (float)(fProgress - 0.30000001f) / 0.69999999f;
+		if (m_fVisualProgress >= 0.80000001f)
+			m_fVisualProgress = (float)(m_fVisualProgress - 0.80000001f) / 0.2f;
+		else
+			m_fVisualProgress = 0.0f;
+	}
+	if (m_nType == 5)
+	{
+		if (m_fVisualProgress >= 0.25)
+			m_fScale = 1.0f;
+		else
+			m_fScale = ((float)(0.25f - m_fVisualProgress) * 2.0f) + 1.0f;
+	}
+	else if (m_nType == 6)
+	{
+		if (m_fVisualProgress >= 0.25)
+			m_fScale = 0.6f;
+		else
+			m_fScale = ((float)(0.25f - m_fVisualProgress) * 2.0f) + 0.60000002f;
+	}
+	if (fProgress >= 1.0)
+	{
+		g_pObjectManager->DeleteObject(this);
+		return 1;
+	}
+
+	if (m_nType == 5 || m_nType == 6)
+	{
+		m_vecPosition.y = (signed int)(float)((float)m_vecStartPosition.y
+			- (float)((float)((float)((float)m_nSpeed * fProgress)
+				* 120.0)
+				* RenderDevice::m_fUIScaleY));
+	}
+	else
+	{
+		if (m_sDir == 1 || m_sDir == 5 || m_sDir == 7)
+			m_vecPosition.y = (int)((float)m_vecStartPosition.y
+				- ((((float)m_nSpeed * fProgress)
+					* 100.0f)
+					* RenderDevice::m_fUIScaleY));
+		if (m_sDir == 2 || m_sDir == 6 || m_sDir == 8)
+			m_vecPosition.y = (int)((float)m_vecStartPosition.y
+				+ ((((float)m_nSpeed * fProgress)
+					* 100.0f)
+					* RenderDevice::m_fUIScaleY));
+		if (m_sDir == 3 || m_sDir == 5 || m_sDir == 8)
+			m_vecPosition.x = (int)((float)m_vecStartPosition.x
+				- ((((float)m_nSpeed * fProgress)
+					* 100.0f)
+					* RenderDevice::m_fUIScaleY));
+		if (m_sDir == 4 || m_sDir == 6 || m_sDir == 7)
+			m_vecPosition.x = (int)((float)m_vecStartPosition.x
+				+ ((((float)m_nSpeed * fProgress)
+					* 100.0f)
+					* RenderDevice::m_fUIScaleY));
+		if (m_sDir == 9)
+		{
+			m_vecPosition.x = m_vecStartPosition.x - 50;
+			m_vecPosition.y = (int)((float)m_vecStartPosition.y
+				- ((((float)m_nSpeed * fProgress)
+					* 100.0f)
+					* RenderDevice::m_fUIScaleY));
+		}
+	}
+
+	if (m_nType == 5 || m_nType == 6)
+		m_fCurrScale = sinf(fProgress * WydToRadian(180)) * m_fScale;
+	else
+		m_fCurrScale = (float)(fProgress + 0.2) * m_fScale;
+
+	return 1;
+}

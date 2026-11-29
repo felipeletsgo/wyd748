@@ -72,7 +72,7 @@ behavior is not thereby approved as rendering parity.
 - **USED:** `references/client748/WYD.exe`, SHA-256 above, x86 image base
   `0x00400000`. Historical evidence is read-only.
 - **USED:** the recovered local Ghidra project at
-  `tmproject/build/native-research/WYD748.gpr`, program `WYD.exe`, with the
+  `SOURCE/CLIENT/build/native-research/WYD748.gpr`, program `WYD.exe`, with the
   same SHA-256. Read-only, no-analysis inspection of `FUN_00492e7d`,
   `FUN_00487e23`, `FUN_0055890a`, table `0x005a4294`, and the quote/helper
   bodies `FUN_00418828` and `FUN_0054cd07`.
@@ -137,7 +137,7 @@ behavior is not thereby approved as rendering parity.
 - **USED:** `FUN_0054e06c`, the refinement callee reached by ordinary ability
   lookup. Its matching 158-instruction export proves read-only item access,
   no further calls, and stack-only writes. Other ability types are not approved.
-- **USED:** `wydgo748/internal/game/handlers.go::onSellItem`, inbound size
+- **USED:** `SOURCE/SERVER/internal/game/handlers.go::onSellItem`, inbound size
   validation, `sale_ingress.go::validSaleInventorySource`, and merchant
   lifecycle/range/tax and network-ingress tests. The server does not emit the
   inherited sale response.
@@ -850,7 +850,7 @@ helmet skin, weapons, existing class/skeleton selection, and unrelated IDs.
 - Automation: `Build-Client.ps1 -Configuration Release -NoDeploy` passed:
   58,666 architecture checks, 221 socket checks, asset/shader gates, and the
   integrated incremental x86 build. Existing warnings in unchanged legacy source
-  remain. Artifact `tmproject/build/TMProject748/Release/WYD.exe`, SHA-256
+  remain. Artifact `SOURCE/CLIENT/build/TMProject748/Release/WYD.exe`, SHA-256
   `56A0A7E1D2D7B1B36C6B9658A7D77D1110AFF64F643636435E2F09CF22F9AB57`.
 - Initial envelope batch: focused `go test -count=1 -v ./internal/game -run` executed and passed
   `TestShopOpenBuyAndSellLifecycle`, `TestShopAndCargoRejectInvalidOperations`,
@@ -887,7 +887,7 @@ helmet skin, weapons, existing class/skeleton selection, and unrelated IDs.
   `Build-Client.ps1 -Configuration Release -NoDeploy` passed with 58,834
   architecture checks, 221 socket checks, asset/shader gates, and the integrated
   incremental x86 build. Existing legacy warnings remain. Artifact
-  `tmproject/build/TMProject748/Release/WYD.exe`, SHA-256
+  `SOURCE/CLIENT/build/TMProject748/Release/WYD.exe`, SHA-256
   `BF2B447836F5884B3D1F087D10BD683B3F2AA88EE47A5CA9986E8DBA8026A42F`.
   No server source changed; earlier server tests were not repeated. No runtime
   installation or DirectX execution occurred; this is not `CLIENT_TESTED`.
@@ -909,7 +909,7 @@ helmet skin, weapons, existing class/skeleton selection, and unrelated IDs.
   `Build-Client.ps1 -Configuration Release -NoDeploy` passed with 60,968
   architecture checks, 221 socket checks, asset/shader gates, and the integrated
   incremental x86 build. Existing signed/unsigned warnings in unrelated SGrid
-  comparisons remain. Artifact `tmproject/build/TMProject748/Release/WYD.exe`,
+  comparisons remain. Artifact `SOURCE/CLIENT/build/TMProject748/Release/WYD.exe`,
   SHA-256 `584ECC7D4ED2DDF0DB48A17EB6EB1CAC2DCB1882AE8167BD77710343D05BBF57`.
   No server input changed, so earlier server tests were not repeated. No new
   native export was needed for this adaptation. No installation or real client
@@ -925,7 +925,7 @@ helmet skin, weapons, existing class/skeleton selection, and unrelated IDs.
   `Build-Client.ps1 -Configuration Release -NoDeploy` passed with 60,969
   architecture checks, 221 socket checks, asset/shader gates, and an incremental
   x86 build. Existing signedness and deprecated Winsock warnings remain.
-  Artifact `tmproject/build/TMProject748/Release/WYD.exe`, SHA-256
+  Artifact `SOURCE/CLIENT/build/TMProject748/Release/WYD.exe`, SHA-256
   `1F36C6A6FE1364D8BB18C6A91266720E1A4579763FDD85E73451D6906B06ACC5`.
   No server source changed or Go tests were rerun. No runtime installation,
   real item-use/pickup execution, or `CLIENT_TESTED` promotion occurred.
@@ -941,7 +941,7 @@ helmet skin, weapons, existing class/skeleton selection, and unrelated IDs.
   `Build-Client.ps1 -Configuration Release -NoDeploy` passed: 60,987 architecture
   checks, 221 socket checks, asset/shader gates, and an incremental x86 build.
   Existing signedness and deprecated Winsock warnings remain. Artifact
-  `tmproject/build/TMProject748/Release/WYD.exe`, SHA-256
+  `SOURCE/CLIENT/build/TMProject748/Release/WYD.exe`, SHA-256
   `3AA30AD35A61FC9E807A1CA068EE7FF657624EBE79D89805D27EA73FA94750A3`.
   No server source or wire changed; unchanged Go validation was not repeated.
   No installation, client execution, or `CLIENT_TESTED` promotion occurred.

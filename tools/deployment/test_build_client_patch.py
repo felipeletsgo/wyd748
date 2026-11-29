@@ -21,7 +21,7 @@ class BuildClientPatchTest(unittest.TestCase):
         scripts.mkdir(parents=True)
         self.script = scripts / SCRIPT.name
         shutil.copyfile(SCRIPT, self.script)
-        self.client = self.root / "tmproject" / "client748"
+        self.client = self.root / "SOURCE/CLIENT" / "client748"
         self.client.mkdir(parents=True)
         self.git("init", "--quiet")
         self.git("config", "user.name", "Patch test")
@@ -34,7 +34,7 @@ class BuildClientPatchTest(unittest.TestCase):
         self.base = self.git("rev-parse", "HEAD").strip()
         (self.client / "A note.txt").write_bytes(b"line 1\nline 2\n")
         (self.client / "Z.bin").write_bytes(bytes(range(256)))
-        self.git("add", "tmproject")
+        self.git("add", "SOURCE/CLIENT")
         self.git("commit", "--quiet", "-m", "Test patch")
         self.output = self.root / "build" / "patch"
         self.final = self.output / "patch-48114.zip"

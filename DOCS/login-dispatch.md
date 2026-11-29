@@ -15,17 +15,11 @@ The reset started at `0x02EC0001`, which is **7.48.001**, with server prefix
 ([launcher](client/launcher.md#release-line-748)). Revision N pairs with
 `[VERSION] 48000 + N`.
 
-Historical state (2026-11-01). See the [active release](current-state.md) for the current revision.
-
-- Last published and activated client: **7.48.017**, revision 17
-  (`0x02EC0011`), `config.txt` `[VERSION] 48017`
-  (`.agents/research/release-748017.json`).
-- Source candidate: `ClientBuildContract.h` `Revision` and Go
-  `MinimumClientBuildRevision` are 18 (`0x02EC0012`, 7.48.018).
-  This candidate is not published and not activated.
-  `config.txt` stays `[VERSION] 48017` until that release.
-- Do not activate a server with minimum 18 before the 7.48.018 patch is
-  published and verified.
+Use [current state](current-state.md) for the recorded client revision.
+Read the current source minimum in [client_build.go](../SOURCE/SERVER/internal/wire/client_build.go).
+The [revision 17 receipt](../.agents/research/release-748017.json) and
+[revision 18 receipt](../.agents/research/release-748018.json) preserve the
+November 1 and 2 delivery sequence.
 
 Every retired v1 identity (`0x5747xxxx`, last published
 revision 3 with patch 10045) fails the prefix check and receives the update
@@ -39,11 +33,16 @@ From 7.48.001 on, each mandatory client patch raises `Revision` and
 `[VERSION] 48002`). Do not reuse the `0x5747` prefix. Release ordering is
 unchanged: distribute the new full client first, then activate the server gate.
 
-The unpublished client stops reading the network adapter identifier.
+The login sender leaves the reserved network-adapter identifier bytes empty.
 Classification: `MODERNIZACAO_COMPATIVEL`. Initial login and channel reconnect
 send zeroes in the reserved bytes 100 through 115. The packet keeps its
 116-byte size and the transfer ticket remains at bytes 48 through 99.
 The Go server accepts old and new clients with the same admission rules.
+
+The field client opens a 15-second transfer window after the request enters
+the send queue. The window uses elapsed monotonic time across timer wrap.
+The first on-time ticket for the requested channel is retained. Socket close
+consumes the ticket once within the window. See the [transfer evidence](bug-register.md#device-recovery-and-scene-lifecycle-evidence).
 
 ## Client build admission — contract v1 (retired), 2026-10-22
 
@@ -157,6 +156,17 @@ controls and clears the password edit on confirmation or cancellation. The
 complete flow still needs a manual client test.
 
 ## Extracted contract
+
+Character creation sends `0x20F/36` with the slot, name, and class. Enter and
+the button share the same visible, enabled creation form. The client allows
+one outstanding creation per connection. `0x11A` settles a rejected request.
+`0x110` settles a success
+and replaces the local selection snapshot. Cancelling the form clears focus
+and class selection while the server still owns the outstanding request.
+On send failure or after 30 seconds without a reply, close the connection
+and return to server selection. Reconnect to read slots before retrying.
+The send can fail after queueing bytes.
+The reply carries no request ID. Keep the 7.48 packet formats unchanged.
 
 `internal/wire/LoginPacketContract.h` classifies login/selection envelopes
 sent by the server:

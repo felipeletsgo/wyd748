@@ -16,7 +16,7 @@ Phoenix, Meteor Storm, Inferno, Blizzard, Resurrection, and Judgment effects?
 
 ## Evidence boundary
 
-- USED: saved native 7.48 exports under `tmproject/build/native-research/decompiled/`:
+- USED: saved native 7.48 exports under `SOURCE/CLIENT/build/native-research/decompiled/`:
   `FUN_00489a3e`, `FUN_004e9cf0`, `FUN_004e6590`, `FUN_004e74b5`,
   `FUN_004e754b`, and `FUN_004d5480`.
 - USED: existing [skill dispatch record](skill-visual-dispatch.md), current

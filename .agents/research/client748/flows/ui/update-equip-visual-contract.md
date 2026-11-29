@@ -18,7 +18,7 @@ play transformation effects rather than interrupting ordinary buff casts?
 ## Evidence boundary
 
 - USED: native binary with the hash above, Ghidra project
-  `tmproject/build/native-research/WYD748.gpr` and cached decompilations of
+  `SOURCE/CLIENT/build/native-research/WYD748.gpr` and cached decompilations of
   `FUN_0052eaa9`, `FUN_0052b116` and `FUN_0055890a`. The October 15 focused
   `ExportWydFlow.java` instruction export confirmed the unchanged conditional
   branch to `0x0052b46c`; no new corpus export is needed.
@@ -162,7 +162,7 @@ and require equipment/color/object/weapon/HUD updates outside it. Existing
 packet fixtures cover truncated/oversized/null/mismatched frames and arrays.
 Historical Go packet coverage is reused, not rerun for this client-only scope.
 
-Historical October 15 candidate `tmproject/build/TMProject748/Release/WYD.exe`, SHA-256:
+Historical October 15 candidate `SOURCE/CLIENT/build/TMProject748/Release/WYD.exe`, SHA-256:
 `BBCF4B139CC89B4A732E1461FC3CD85BA02D891270C3A04960DF94AC63F2D7BA`.
 The installed runtime recorded on October 15 was
 `0B0EB676E192DB1626B03EC38E8FA06DE1F6235CF5EC9F4B4557F12E21CB7DD6`.

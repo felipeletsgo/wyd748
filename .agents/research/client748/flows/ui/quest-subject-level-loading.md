@@ -16,7 +16,7 @@ Which resource indices and bounds must localized quest subject loading preserve?
 ## Evidence boundary
 
 - USED: native `references/client748/WYD.exe`, SHA-256 in front matter;
-  saved Ghidra project `tmproject/build/native-research/WYD748.gpr` and
+  saved Ghidra project `SOURCE/CLIENT/build/native-research/WYD748.gpr` and
   decompilations `FUN_0049ec64.c` and `FUN_00441823.c` in its `decompiled/`
   corpus. Both exports declare the same native hash.
 - USED: current `TMSceneResources.cpp::LoadMsgLevel`,

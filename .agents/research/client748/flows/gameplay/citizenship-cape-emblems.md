@@ -17,8 +17,8 @@ Kibita purchase update it without recreating a world entity?
 ## Evidence boundary
 
 Native evidence: read-only `references/client748/WYD.exe`, hash above verified
-against the existing Ghidra export in `tmproject/build/native-research/decompiled/`.
-The project is `tmproject/build/native-research/WYD748.gpr`. Reused the located
+against the existing Ghidra export in `SOURCE/CLIENT/build/native-research/decompiled/`.
+The project is `SOURCE/CLIENT/build/native-research/WYD748.gpr`. Reused the located
 appearance functions rather than importing or cataloguing the executable again.
 Native textures remain unchanged. A reported beginner-cape exception is recorded below.
 
@@ -144,7 +144,7 @@ The SDK emitted its default `DIRECTINPUT_VERSION` informational message.
 `STATICALLY VERIFIED` and `AUTOMATED TESTED`; not `CLIENT_TESTED`.
 No native visual execution, runtime install, VPS restart, launcher publication,
 commit or push was performed. Candidate:
-`tmproject/build/TMProject748/Release/WYD.exe`, SHA-256
+`SOURCE/CLIENT/build/TMProject748/Release/WYD.exe`, SHA-256
 `FDE1DF8F88CE7D1C7099BE044235F24E6C2C846F40143BD27CDF1AF2B6DC6D10`.
 
 Pending manual gates: acquire citizenship on a cape-wearing character; compare

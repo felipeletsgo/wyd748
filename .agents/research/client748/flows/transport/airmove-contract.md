@@ -25,12 +25,12 @@ owns its destination, and why can the imported Griphon remain in flight?
 - Current client: `TMFieldSceneMovement.cpp`, `TMFieldScene.cpp`,
   `TMFieldScene.h`, `TMHuman.cpp`, `TMHumanMovement.cpp`, `Basedef.h`,
   `AirMoveContract.h`, `AirMoveMotion.h`, and `AirMoveRoutes.h`.
-- Current server: `wydgo748/internal/game/airmove.go`, its tests, and
+- Current server: `SOURCE/SERVER/internal/game/airmove.go`, its tests, and
   `official_npc_dataset_test.go`. Imported NPC: `data/npcs/Griphon.json`.
 - The 2026-10-25 user screenshot demonstrates an active flight that does not
   finish. It does not identify the running executable's path or hash.
   Before this correction, both the local incremental build and installed
-  `tmproject/client748/WYD.exe` hashed
+  `SOURCE/CLIENT/client748/WYD.exe` hashed
   `AB06F70B1CDAF6E52B7DA3A6F1156B56B277AD44C0B01669074DED92BE05FD1F`.
   This differs from the published 7.48.004 client hash
   `61C34613ABA2069229D2DFE31350953EF6F7DE4140F70BEE5E8CA5B439D9FCC0`
@@ -203,19 +203,19 @@ flight; death, external teleport, logout and session reset clear the gate.
   passed: 3,176,754 architecture checks, 281 socket checks, 200 crash-capture
   checks, and 58 launcher checks. Candidate identity is recorded below;
   the installed client and published patch were not replaced.
-- Candidate: `tmproject/build/TMProject748/Release/WYD.exe`, 1,939,456 bytes,
+- Candidate: `SOURCE/CLIENT/build/TMProject748/Release/WYD.exe`, 1,939,456 bytes,
   SHA-256 `2C6288AA71E689FC02F9F5D7B5E6B67F3A087CAE8B3FB7A26EE539E9FDF632BD`.
 - The changed-record validator and scoped `git diff --check` passed. The
   repository layout gate failed on existing artifacts outside build roots:
-  the original installation's `WYD.log`, `tmproject/client748.zip`, and
-  `tmproject/client748/dumps/` with runtime crash-monitor logs. This task did
+  the original installation's `WYD.log`, `SOURCE/CLIENT/client748.zip`, and
+  `SOURCE/CLIENT/client748/dumps/` with runtime crash-monitor logs. This task did
   not create, remove or relocate those files. The original installation now
   resides in `references/client748/WYD 7.48 PORTUGUES/`; the earlier result is
   historical. Local cleanup later moved the client debug logs into `dumps/`
-  and recycled `tmproject/client748.zip` after confirming it had no paths absent
+  and recycled `SOURCE/CLIENT/client748.zip` after confirming it had no paths absent
   from the current client directory.
 - Cleanup was rejected by execution policy before execution. The remaining
   task artifacts are `build/griphon-build.log` and
-  `tmproject/build/tests/Release/crash-capture-tests-14236-96561343/`.
+  `SOURCE/CLIENT/build/tests/Release/crash-capture-tests-14236-96561343/`.
   No alternative deletion method was attempted.
 - STATICALLY VERIFIED and AUTOMATED TESTED; not CLIENT_TESTED.

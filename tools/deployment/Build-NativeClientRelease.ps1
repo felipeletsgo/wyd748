@@ -15,7 +15,11 @@ $buildRoot = [IO.Path]::GetFullPath((Join-Path $repo 'build')) + [IO.Path]::Dire
 if (-not $output.StartsWith($buildRoot, [StringComparison]::OrdinalIgnoreCase) -or (Test-Path -LiteralPath $output)) {
     throw 'Use a new output directory under root build/.'
 }
+$vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+$dumpbinPaths = @(& $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 `
+    -find 'VC\Tools\MSVC\**\bin\Host*\x86\dumpbin.exe')
+if ($LASTEXITCODE -ne 0 -or !$dumpbinPaths.Count) { throw 'Visual Studio C++ tools with dumpbin are required.' }
 & (Join-Path $PSScriptRoot 'Stage-ClientRuntime.ps1') -OutputDirectory "$output-runtime" | Out-Null
 & python -B (Join-Path $PSScriptRoot 'build_native_client_release.py') build --release $Release --version $Version `
-    --output $output --runtime-receipt (Join-Path "$output-runtime" 'runtime-receipt.json')
+    --output $output --dumpbin $dumpbinPaths[0] --runtime-receipt (Join-Path "$output-runtime" 'runtime-receipt.json')
 if ($LASTEXITCODE -ne 0) { throw 'Native client packaging failed.' }

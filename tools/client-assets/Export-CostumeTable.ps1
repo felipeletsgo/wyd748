@@ -5,7 +5,7 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $repo = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $manifestPath = Join-Path $repo 'tools/client-assets/inputs/Costumes-KR.json'
-$headerPath = Join-Path $repo 'tmproject/TMProject748/internal/render/mesh/CostumeTable.generated.h'
+$headerPath = Join-Path $repo 'SOURCE/CLIENT/TMProject748/internal/render/mesh/CostumeTable.generated.h'
 $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
 $items = @($manifest.items | Where-Object available | Sort-Object item)
 $renderers = @($manifest.renderers | Sort-Object type)
@@ -16,7 +16,7 @@ if (@($items | ForEach-Object { $_.item } | Sort-Object -Unique).Count -ne $item
 
 function ConvertTo-CppString([string]$Value, [int]$Capacity) {
     if ($Value.Length -ge $Capacity -or $Value -match '[^a-zA-Z0-9_./\\-]') { throw "Invalid asset path: $Value" }
-    if ($Value -and -not (Test-Path -LiteralPath (Join-Path $repo "tmproject/client748/$Value") -PathType Leaf)) {
+    if ($Value -and -not (Test-Path -LiteralPath (Join-Path $repo "SOURCE/CLIENT/client748/$Value") -PathType Leaf)) {
         throw "Missing costume asset: $Value"
     }
     return '"' + $Value.Replace('\', '\\') + '"'
@@ -49,7 +49,7 @@ foreach ($renderer in $renderers) {
     # costume face (chXX01<id>.msh) when one exists; the costume head hides the native face.
     if (-not $renderer.parts[0].mesh -and $renderer.parts[1].mesh -match '^mesh\\(ch\d\d)02(\d+)\.msh$') {
         $face = "mesh\$($Matches[1])01$($Matches[2]).msh"
-        if (Test-Path -LiteralPath (Join-Path $repo "tmproject/client748/$face") -PathType Leaf) {
+        if (Test-Path -LiteralPath (Join-Path $repo "SOURCE/CLIENT/client748/$face") -PathType Leaf) {
             throw "Renderer $($renderer.type) omits its costume face: $face"
         }
     }

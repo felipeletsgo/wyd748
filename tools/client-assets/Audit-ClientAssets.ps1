@@ -24,8 +24,8 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
 $repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
-$assetRoot = Join-Path $repoRoot 'tmproject/client748'
-$sourceRoot = Join-Path $repoRoot 'tmproject/TMProject748'
+$assetRoot = Join-Path $repoRoot 'SOURCE/CLIENT/client748'
+$sourceRoot = Join-Path $repoRoot 'SOURCE/CLIENT/TMProject748'
 $assetPattern = '(?i)\.(?:msh|wys|msa|wyt|trn|ani|bon)$'
 $sourceLiteralPattern = '(?i)"(?<path>(?:mesh|effect|env|ui)[/\\][^"\r\n%]+\.(?:msh|wys|msa|wyt|trn|ani|bon))"'
 

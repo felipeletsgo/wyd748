@@ -25,7 +25,7 @@ deve sobreviver ao login inicial, à migração e ao retorno à seleção?
 - Assets: N/A; a transição não carrega recurso visual.
 - Source atual: `CPSock.cpp`, `NewApp.cpp`, `TMGlobal.cpp`, `TMGlobal.h`,
   `TMScene.cpp`, `TMSelectServerScene.cpp`, `TMFieldScene.cpp`, `Basedef.h` e
-  `WYD748Compat.cpp` em `tmproject/TMProject748/`.
+  `WYD748Compat.cpp` em `SOURCE/CLIENT/TMProject748/`.
 - Servidor: o contrato TCP existente recebe o login `0x20D`; nenhuma fronteira
   server-side exige um segundo socket ou uma segunda mensagem Win32.
 

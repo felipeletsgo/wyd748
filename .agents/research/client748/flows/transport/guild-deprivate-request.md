@@ -80,7 +80,7 @@ genérica `MSG_STANDARDPARM` sem mudar alvo, caixa ou callback. O WYD-Go já exi
 ## Lacunas
 
 - Expulsão real, rejeição por cargo, publicação, troca de cena e relogin ainda
-  não foram executados no `tmproject/client748/project.exe`; não é `CLIENT_TESTED`.
+  não foram executados no `SOURCE/CLIENT/client748/project.exe`; não é `CLIENT_TESTED`.
 
 ## Validação
 

@@ -20,11 +20,11 @@ TransKnight. A triagem cobre todos os 104 registros, sem equiparar essa cobertur
 
 - Nativo 7.48: corpus `C:/Users/felipe/Tools/GhidraAnalysis/20260821/decompiled`,
   com o SHA histórico acima. Binário de referência não modificado.
-- Runtime: `tmproject/client748/SkillData.bin`, `SkillData.csv`, `AniSound4.txt`,
+- Runtime: `SOURCE/CLIENT/client748/SkillData.bin`, `SkillData.csv`, `AniSound4.txt`,
   `mesh/BoneAni4.txt`, `mesh/ValidIndex.bin`, animações e tabela de texturas.
 - Source: `TMHuman.cpp`, `TMSkillBash.cpp`, `TMSkillMagicShield.cpp`,
   `WYD748Assets.cpp`, `MeshManager.cpp`, `TMFieldScene.cpp`.
-- Servidor: leitura do affect 3 em `wydgo748/internal/game/affects.go`, que reduz
+- Servidor: leitura do affect 3 em `SOURCE/SERVER/internal/game/affects.go`, que reduz
   resistências. Nenhuma mudança Go ou no wire neste lote.
 
 ## Fluxo nativo 7.48

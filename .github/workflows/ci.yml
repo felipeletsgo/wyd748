@@ -24,6 +24,10 @@ jobs:
         env:
           VALIDATION_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: ./tools/repository/Test-RepositoryLayout.ps1 -BaseRef $env:VALIDATION_BASE
+
+      - name: Test documentation organization rules
+        shell: pwsh
+        run: ./tools/repository/Test-DocumentationOrganization.ps1
       - name: Audit client asset references
         shell: pwsh
         run: ./tools/client-assets/Audit-ClientAssets.ps1
@@ -49,7 +53,7 @@ jobs:
     timeout-minutes: 30
     defaults:
       run:
-        working-directory: wydgo748
+        working-directory: SOURCE/SERVER
 
     services:
       postgres:
@@ -76,8 +80,8 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v6
         with:
-          go-version-file: wydgo748/go.mod
-          cache-dependency-path: wydgo748/go.sum
+          go-version-file: SOURCE/SERVER/go.mod
+          cache-dependency-path: SOURCE/SERVER/go.sum
           cache: true
 
       - name: Test server
@@ -107,14 +111,14 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-          cache-dependency-path: wydgo748/web/portal/package-lock.json
+          cache-dependency-path: SOURCE/SERVER/web/portal/package-lock.json
       - name: Install portal dependencies
-        run: npm ci --prefix wydgo748/web/portal
+        run: npm ci --prefix SOURCE/SERVER/web/portal
       - name: Test player moderation and teleport
         run: node --test tools/web-admin/Test-PlayerModeration.mjs tools/web-admin/Test-PlayerTeleport.mjs
 
   client:
-    name: TMProject748 Windows validation
+    name: TMProject748 Windows DX11 validation
     runs-on: windows-2025-vs2026
     timeout-minutes: 30
     steps:
@@ -123,4 +127,5 @@ jobs:
 
       - name: Build and test client
         shell: pwsh
-        run: ./tmproject/Build-Client.ps1 -Configuration Release -Rebuild -NoDeploy
+        run: |
+          ./SOURCE/CLIENT/Build-Client.ps1 -Configuration Release -Rebuild -NoDeploy

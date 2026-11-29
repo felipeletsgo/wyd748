@@ -5,7 +5,7 @@ Set-StrictMode -Version Latest
 $version = '1.0.3856.49'
 $expected = 'BC0F76EB911B569838DC4AA8F8D325269B966BEDB592863D26211AEF3A099F1A'
 $repository = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
-$destination = Join-Path $repository "tmproject\build\tools\webview2\$version"
+$destination = Join-Path $repository "SOURCE\CLIENT\TMProject748\Dependencies\WebView2\$version"
 $header = Join-Path $destination 'build\native\include\WebView2.h'
 $library = Join-Path $destination 'build\native\x86\WebView2LoaderStatic.lib'
 if ((Test-Path -LiteralPath $header) -and (Test-Path -LiteralPath $library)) { return }

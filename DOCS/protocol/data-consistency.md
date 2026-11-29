@@ -135,11 +135,7 @@ client says `EF_REFLEVEL`); the comparison uses the numbers.
 
 ## Findings and recommended decisions (2026-10-03)
 
-Decision rule (project owner, 2026-10-03): the TMProject was built for a newer
-client and accepts more modern structures. Native 7.48 evidence informs the
-decision but is not the default; when the TMProject or the server has a
-superior structure, keep it, documented and tested. Port the native form only
-where no working superior equivalent exists.
+See the [native compatibility decision rule](../README.md#product-principles).
 
 | Finding | Items | Recommendation |
 | --- | --- | --- |

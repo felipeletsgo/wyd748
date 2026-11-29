@@ -35,9 +35,9 @@ autoritativo sem confundir consumo direto, alvo, confirmacao e interacao?
   `00435b13_FUN_00435b13.c`, `004658a7_FUN_004658a7.c`,
   `00465b05_FUN_00465b05.c`, `004662c5_FUN_004662c5.c`,
   `00416196_FUN_00416196.c` e `00418828_FUN_00418828.c`.
-- Source: `tmproject/TMProject748/internal/ui/SGrid.cpp`,
+- Source: `SOURCE/CLIENT/TMProject748/internal/ui/SGrid.cpp`,
   `internal/app/scenes/TMFieldScene.cpp` e `internal/application/NativeVolatileRoutes.h`.
-- Server: `wydgo748/data/volatiles.json`, `data/instances.json`, `data/itemlist.csv`,
+- Server: `SOURCE/SERVER/data/volatiles.json`, `data/instances.json`, `data/itemlist.csv`,
   `internal/game/consumables.go`, `item_instances.go`, `celestial_capsule.go`,
   `handlers.go` e testes dos pacotes game/data/wire.
 - Reutilizados: fichas `application-close-global-shutdown`, `req-teleport`,
@@ -131,7 +131,7 @@ Cobertura da tabela nao prova que os 355 efeitos foram exercitados no client.
   passou; resultados anteriores de game/wire continuam validos, sem mudancas.
 - `Build-Client.ps1 -Configuration Release`: 35439 checks C++ PASS e build
   Release/Win32 aprovado; warnings preexistentes C4018/C4305/C4309, sem erros.
-  Instalado `tmproject/client748/project.exe`, igualdade SHA-256 com artefato:
+  Instalado `SOURCE/CLIENT/client748/project.exe`, igualdade SHA-256 com artefato:
   `71CD0587610CFF8EEEBA2D13CC03A15099C70BBE5B17C0ED545EB12897DAE3EA`.
 - `CLIENT-TESTED`: pendente; nao executar ou alegar consumo real de personagens
   para substituir a validacao manual. Nenhum arquivo removido; dumps preservados.

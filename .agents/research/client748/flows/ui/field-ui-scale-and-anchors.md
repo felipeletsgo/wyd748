@@ -18,12 +18,12 @@ viewport other than 800x600, and where does the source differ?
 
 - Executable/hash: `references/client748/WYD.exe`, SHA-256 in front matter;
   floats read from the PE image (`0x005a34a0` = 0.5, `0x005a3670` = 10, ...).
-- Ghidra project/corpus: `tmproject/build/native-research/WYD748.gpr`;
+- Ghidra project/corpus: `SOURCE/CLIENT/build/native-research/WYD748.gpr`;
   `FUN_0040104c` (SControl constructor), anchor helpers `FUN_00401304`,
   `FUN_004013c2`, `FUN_00401367`, `FUN_004013ad`, `FUN_0040137c`,
   `FUN_004013f3`; binder `FUN_00435b13` decompile and instruction listing
   (receivers resolved from `MOV ECX,[reg+field]`).
-- Assets: `tmproject/client748/UI/FieldScene2.bin`.
+- Assets: `SOURCE/CLIENT/client748/UI/FieldScene2.bin`.
 - Current source: `SControl::SControl` (`internal/ui/controls/SControlBase.cpp`),
   `TMFieldScene::InitializeCompatFieldScene` and `PositionCompat*`.
 - Server: none.
@@ -278,7 +278,7 @@ normal alignment and padding. Class-specific titles updated by
 The fixed bands depend on the following current runtime resources. Changing
 their geometry invalidates these measurements and requires reviewing the bands.
 
-| Resource under `tmproject/client748/` | SHA-256 |
+| Resource under `SOURCE/CLIENT/client748/` | SHA-256 |
 | --- | --- |
 | `UI/FieldScene2.bin` | `7F42B940A855A13F2DDA038B433B550A2C339F09BCBCC1D8457AF68EDF10A700` |
 | `UI/Skill2.wyt` | `7B3FE4C6B50C2ACE4A9E04F4A5A55CF5269DA43A8CA7692D8BE2712445DB37F8` |

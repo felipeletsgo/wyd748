@@ -87,7 +87,7 @@ os valores de `TargetID`, `ClickOk`, timers ou callbacks. O WYD-Go já exige
 
 ## Lacunas
 
-- Clique/confirmar NPC, abertura de cada contexto, recusa, troca de cena e relogin ainda não foram executados no `tmproject/client748/project.exe`; não é `CLIENT_TESTED`.
+- Clique/confirmar NPC, abertura de cada contexto, recusa, troca de cena e relogin ainda não foram executados no `SOURCE/CLIENT/client748/project.exe`; não é `CLIENT_TESTED`.
 
 ## Validação
 

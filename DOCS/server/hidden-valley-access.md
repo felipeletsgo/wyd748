@@ -1,7 +1,7 @@
 # Hidden Valley access contract v1
 
-Status: local implementation and automated tests, 2026-10-13. Not deployed by
-this workstream; integrated client execution remains pending.
+The 2026-10-13 implementation record covers local source and automated tests.
+See [current state](../current-state.md) for deployment and launch acceptance.
 
 ## Scope and authority
 

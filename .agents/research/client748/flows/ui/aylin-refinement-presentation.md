@@ -17,7 +17,7 @@ each refined gem variant? This is distinct from the panel-positioning flow.
 ## Evidence boundary
 
 - USED: native executable identity above and existing Ghidra exports under
-  `tmproject/build/native-research/`: `FUN_004110f5.c`, and
+  `SOURCE/CLIENT/build/native-research/`: `FUN_004110f5.c`, and
   `decompiled/FUN_0054e75a.c`, `FUN_004bbcb5.c`, `FUN_004c3eec.c`,
   `FUN_00527032.c`. No historical executable is modified.
 - USED: 7.48 UI bindings in `TMFieldSceneUI.cpp`: root 6110, results 6129-6132.
@@ -155,11 +155,11 @@ Imported mesh 2906-2909 retains its pre-existing fixed glow intentionally.
   the helper to the scene and imported weapon path. ArchitectureTests passed
   1,208,967 checks; socket 231, crash capture 83, launcher 56 also passed.
 - Incremental `Build-Client.ps1 -NoDeploy` completed Release/Win32. Candidate:
-  `tmproject/build/TMProject748/Release/WYD.exe`, SHA-256
+  `SOURCE/CLIENT/build/TMProject748/Release/WYD.exe`, SHA-256
   `18B87EE8B32F6333BD0838C46E0BED85F0FD2B172A7C2AF61804EED054ECC418`.
 - Research validator and repository layout/link validation passed. Temporary
   crash-test evidence cleanup was blocked by the execution policy. The directory
-  `tmproject/build/tests/Release/crash-capture-tests-10680-361407312` remains;
+  `SOURCE/CLIENT/build/tests/Release/crash-capture-tests-10680-361407312` remains;
   no native research or runtime files were removed and no bypass was attempted.
 - Published in patch 10023 and retained in 10024. Not CLIENT-TESTED; no client
   launch or local runtime installation. See

@@ -9,9 +9,9 @@ to distinguish the working tree, installed client, and live VPS release.
 
 | Location | Contents |
 | --- | --- |
-| `wydgo748/` | Go server, configuration, and authoritative data |
-| `tmproject/TMProject748/` | C++ client source and tests |
-| `tmproject/client748/` | 7.48 client runtime and assets |
+| `SOURCE/SERVER/` | Go server, configuration, and authoritative data |
+| `SOURCE/CLIENT/TMProject748/` | C++ client source and tests |
+| `SOURCE/CLIENT/client748/` | 7.48 client runtime and assets |
 | `DOCS/` | Architecture, operations, and contract documentation |
 | `references/` | Optional local-only, Git-ignored research material |
 
@@ -23,7 +23,7 @@ account, and leaves the game server listening on TCP port `8281`.
 ### 1. Prerequisites
 
 - PowerShell 7;
-- the Go version specified in [`wydgo748/go.mod`](wydgo748/go.mod) (currently `1.26.5`);
+- the Go version specified in [`SOURCE/SERVER/go.mod`](SOURCE/SERVER/go.mod) (currently `1.26.5`);
 - Node.js `22.12` or later, with `npm`;
 - PostgreSQL 16 or later, with `psql` available in the terminal.
 
@@ -65,7 +65,7 @@ pwsh -NoProfile -File .\tools\web-admin\Start-WYDAdmin.ps1 -NoBrowser
 
 $serverOutput = Join-Path (Get-Location).Path 'build/server'
 New-Item -ItemType Directory -Force $serverOutput | Out-Null
-Push-Location .\wydgo748
+Push-Location .\SOURCE\SERVER
 try {
     go build -o (Join-Path $serverOutput 'tm.exe') ./cmd/server
     go build -o (Join-Path $serverOutput 'account-create.exe') ./cmd/account-create
@@ -76,17 +76,17 @@ try {
 
 The web-panel script only prepares web files; it does not start or stop the
 server. To work without the panel, set `web_admin_enabled=false` in
-[`wydgo748/data/config/server.txt`](wydgo748/data/config/server.txt) and skip that script.
+[`SOURCE/SERVER/data/config/server.txt`](SOURCE/SERVER/data/config/server.txt) and skip that script.
 
 ### 3. Start the server
 
-Always run it from `wydgo748/` because `data/config/server.txt` uses paths relative
+Always run it from `SOURCE/SERVER/` because `data/config/server.txt` uses paths relative
 to that directory.
 
 ```powershell
-Push-Location .\wydgo748
+Push-Location .\SOURCE\SERVER
 try {
-    & ..\build\server\tm.exe
+    & ..\..\build\server\tm.exe
 } finally {
     Pop-Location
 }
@@ -96,7 +96,7 @@ A successful boot reports authoritative PostgreSQL and finishes with the game
 listener at `0.0.0.0:8281`. If the panel is enabled, open
 `http://127.0.0.1:8082/admin/`. Change the example `admin_access_pin` before
 using the panel outside a local environment. The administrative account must
-also be authorized in `wydgo748/data/config/staff.json`.
+also be authorized in `SOURCE/SERVER/data/config/staff.json`.
 
 Use `Ctrl+C` so the server can drain persistence and shut down. Before a
 subsequent start, check PostgreSQL. Then repeat the server command above.
@@ -118,8 +118,8 @@ local utility in another PowerShell session from the repository root:
 
 ```powershell
 $env:WYD_DATABASE_URL = 'postgres://wydgo:wydgo-local@127.0.0.1:5432/wydgo?sslmode=disable'
-Push-Location .\wydgo748
-& ..\build\server\account-create.exe
+Push-Location .\SOURCE\SERVER
+& ..\..\build\server\account-create.exe
 Pop-Location
 ```
 
@@ -136,10 +136,10 @@ PostgreSQL endpoint and administrative ports private.
 To rebuild and install the client into the local runtime:
 
 ```powershell
-pwsh -NoProfile -File .\tmproject\Build-Client.ps1 -Configuration Release
+pwsh -NoProfile -File .\SOURCE\CLIENT\Build-Client.ps1 -Configuration Release
 ```
 
-The script installs the result as `tmproject/client748/WYD.exe`. For local
+The script installs the result as `RELEASE/CLIENT/WYD.exe`. For local
 development, create an ignored loopback override without changing the shipped
 public server list:
 
@@ -162,10 +162,10 @@ procedure.
   username, and database in the URL.
 - The game does not connect: confirm that the server announced
   `0.0.0.0:8281`, the client uses the correct address, and `8281/TCP` is open.
-- The panel did not start: generate `wydgo748/web/portal/dist` with
+- The panel did not start: generate `SOURCE/SERVER/web/portal/dist` with
   `tools/web-admin/Start-WYDAdmin.ps1` or disable the panel in the configuration.
 - `data/...` paths cannot be found: the process was started outside
-  `wydgo748/`.
+  `SOURCE/SERVER/`.
 
 The [server operations guide](DOCS/server/operations.md) covers the database,
 accounts, panel, security, backup, and shutdown. Build and validation gates

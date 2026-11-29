@@ -241,11 +241,11 @@ inventário, skill, alvo ou movimento.
 - Build: `Build-Client.ps1 -Configuration Release -NoDeploy` aprovado em
   Release/Win32 com zero erros; os testes de arquitetura registraram `35278`
   checks PASS. O build emitiu 13 warnings C4018 já existentes em
-  `TMFieldScene.cpp`. Artefato daquela etapa: `tmproject/build/TMProject748/Release/WYD.exe`,
+  `TMFieldScene.cpp`. Artefato daquela etapa: `SOURCE/CLIENT/build/TMProject748/Release/WYD.exe`,
   SHA-256 `CD8DB8950E57073216E9F171E03720E12EC88DEC62400BF2F3579838BBBE39B1`.
 - Instalação local: `Build-Client.ps1 -Configuration Release` concluído sobre
   `HEAD 77e2628e`, com 35278 checks PASS e build incremental aprovado.
-  `tmproject/client748/project.exe` substituído pelo candidato Release;
+  `SOURCE/CLIENT/client748/project.exe` substituído pelo candidato Release;
   o script confirmou igualdade SHA-256 entre artefato e runtime:
   `09F12F0CF8EFC8957EBB721F5D7C9F42DBA696767E811DFA6FF48B0E4BECD4DD`.
   Próximo gate: abrir a janela de skills, conferir cores, alternar `T`,
@@ -293,7 +293,7 @@ inventário, skill, alvo ou movimento.
   largura limitada à grade e início coincidente com a grade em dez slots.
 - `AUTOMATED TESTED`: `Build-Client.ps1 -Configuration Release` aprovado,
   35439 checks de arquitetura PASS; warnings C4018 preexistentes. Executável
-  instalado em `tmproject/client748/project.exe`, SHA-256
+  instalado em `SOURCE/CLIENT/client748/project.exe`, SHA-256
   `9502CEC318B617D3A0F9F7DECCA353108B58254A4EECA81DF79B91099F4F3C67`.
 - `CLIENT_TESTED` pendente para este candidato: conferir cores ao entrar,
   arrastar skills, trocar página e seleção; T e `-` em 1..10 slots; relogin.
@@ -328,7 +328,7 @@ inventário, skill, alvo ou movimento.
   .\tmproject\Build-Client.ps1 -Configuration Release` aprovado; 35656 checks
   de arquitetura e assertions estáticos PASS, build incremental Release/x86
   concluído, 13 warnings C4018 em trechos não alterados por este ciclo.
-  Instalado `tmproject/client748/project.exe`, com SHA-256 igual ao artefato:
+  Instalado `SOURCE/CLIENT/client748/project.exe`, com SHA-256 igual ao artefato:
   `C16BE8E7930A7B5A3351498C2153C312324271506BB8787BF55123B98BD5AA32`.
 - `CLIENT_TESTED` pendente: iniciar o executável novo e testar desligado,
   físico, mágico com buff na barra, suporte, limiares de poção/ração, modos
@@ -386,7 +386,7 @@ inventário, skill, alvo ou movimento.
 - `AUTOMATED TESTED`: `Build-Client.ps1 -Configuration Release` aprovado,
   40683 checks e static assertions PASS. Build integrado incremental e deploy
   verificados, com warnings preexistentes C4018 e C4305/C4309. Candidato final
-  `tmproject/client748/project.exe`, SHA-256
+  `SOURCE/CLIENT/client748/project.exe`, SHA-256
   `BEEBDC4A6BD1D37934080D9C05D476845D7F7BDDC1D36390EFDF3B09D349580D`.
   Testes C++ cobrem limites, repetição, wrap do relógio, barra/bloqueio
   concordantes em todo o intervalo, e mapeamento de todos os tipos de dano.
@@ -438,10 +438,10 @@ inventário, skill, alvo ou movimento.
   descritor/layout inválido, falhas de GetDesc/Lock/Unlock e Lock sem dados;
   verifica ausência de escrita nas rejeições, balanceamento de lock e
   preservação de geometria/UV no sucesso. Build integrado incremental e
-  instalação em `tmproject/client748/project.exe` verificados, SHA-256
+  instalação em `SOURCE/CLIENT/client748/project.exe` verificados, SHA-256
   `38CC2632AC847E9419A5346A41A486FFD0C1D9D66572222A4AFFF42FF19F1102`.
 - Binário/PDB anteriores preservados em
-  `tmproject/build/crash-20260914-234447/` (ignorado), para reabrir o dump.
+  `SOURCE/CLIENT/build/crash-20260914-234447/` (ignorado), para reabrir o dump.
   Arquivos deste ciclo: `TMSkillDoubleSwing.cpp`, novo `EffectVertexColor.h`,
   novo `EffectVertexColorTests.cpp`, runner `PacketViewTests.cpp`, projeto
   `ArchitectureTests.vcxproj`, este registro e executável local. Nenhuma
@@ -461,14 +461,14 @@ inventário, skill, alvo ou movimento.
   `GameAuto`; cíclico mantém sprite 557. Sem mudança de wire ou assets.
 - `AUTOMATED TESTED`: `Build-Client.ps1 -Configuration Release` compilou
   o client e executou 40721 checks PASS. Deploy falhou porque
-  `tmproject/client748/project.exe` está em uso; o artefato atualizado está
-  em `tmproject/build/TMProject748/Release/WYD.exe`. Não encerrar o jogo
+  `SOURCE/CLIENT/client748/project.exe` está em uso; o artefato atualizado está
+  em `SOURCE/CLIENT/build/TMProject748/Release/WYD.exe`. Não encerrar o jogo
   automaticamente. Fechar o client antes de instalar esse artefato.
 - `CLIENT_TESTED` pendente: instalar e conferir os três estados do botão.
   Alterados neste delta somente `TMFieldScene.cpp` e este registro;
   nenhum arquivo removido.
 - Instalação concluída após o usuário fechar o client e solicitar o deploy:
-  `Copy-Item` do artefato já compilado para `tmproject/client748/project.exe`,
+  `Copy-Item` do artefato já compilado para `SOURCE/CLIENT/client748/project.exe`,
   com igualdade SHA-256 verificada por `Get-FileHash`. Nenhuma recompilação
   necessária. Resta somente conferir os três estados no jogo.
 
@@ -491,9 +491,9 @@ inventário, skill, alvo ou movimento.
   aprovado, 40721 checks PASS e build integrado incremental sem erros;
   warnings C4018 preexistentes. Instalado por `Copy-Item` com igualdade
   SHA-256 conferida: `7385EB3BCB308DDF4412D1721454E1A7A1109822A19F57977D662B85D96508EB`.
-  Executável anterior preservado em `tmproject/build/cc-layout-backup-20260915/`.
+  Executável anterior preservado em `SOURCE/CLIENT/build/cc-layout-backup-20260915/`.
 - Arquivos alterados neste delta: `TMFieldScene.cpp`, este registro e
-  `tmproject/client748/project.exe`. Nenhum arquivo removido.
+  `SOURCE/CLIENT/client748/project.exe`. Nenhum arquivo removido.
 - `CLIENT_TESTED` pendente: abrir C.C., conferir legibilidade, quatro botões,
   tooltips, percentuais e fechamento no client atualizado. Nenhum processo
   do jogo foi iniciado ou encerrado por esta instalação.
@@ -512,8 +512,8 @@ inventário, skill, alvo ou movimento.
   40721 checks PASS e build incremental aprovado, com warnings C4018
   preexistentes. Instalação via `Copy-Item` e igualdade SHA-256 verificada:
   `78DE3E541E97C7CAE0AD2B089A298C2E4B9E519B4DB088A9DFE7A62EFF98257B`.
-  Backup anterior preservado em `tmproject/build/cc-layout-backup-20260915/`.
+  Backup anterior preservado em `SOURCE/CLIENT/build/cc-layout-backup-20260915/`.
 - Alterados neste delta: `TMFieldScene.cpp`, este registro e
-  `tmproject/client748/project.exe`. Nenhum arquivo removido.
+  `SOURCE/CLIENT/client748/project.exe`. Nenhum arquivo removido.
 - `CLIENT_TESTED` pendente: conferir abertura/reabertura e bordas coladas ao
   ícone no jogo. Nenhum processo do client iniciado ou encerrado.

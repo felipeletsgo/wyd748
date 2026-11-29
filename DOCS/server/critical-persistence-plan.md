@@ -935,6 +935,12 @@ and trade contexts are checked before applying a committed proposal. Unknown
 outcomes retain reservations and use the existing conservative containment;
 this batch does not supply reconciliation or enable production S2.
 
+The client binds its skill 83 confirmation to the displayed Carry item.
+Cancel the intent on a slot update, full Carry refresh or prompt dismissal.
+The client checks the current snapshot before it queues either packet.
+`0x2D4` keeps its 20-byte, slot-only format. The server checks the
+authoritative recipe and inventory when it receives the request.
+
 Implemented in `crafting_skills.go` and `critical_persistence_crafting.go`,
 with staged-path tests in `critical_persistence_skill_crafting_test.go`.
 The production nil-owner path remains synchronous until the remaining S2
@@ -1127,15 +1133,15 @@ Validation (`AUTOMATED TESTED` unless noted):
 
 Affected files in this batch (no files removed):
 
-- `wydgo748/internal/game/critical_persistence.go`
-- `wydgo748/internal/game/critical_persistence_owner.go`
-- `wydgo748/internal/game/critical_persistence_lifecycle.go`
-- `wydgo748/internal/game/critical_persistence_native_consumables.go`
-- `wydgo748/internal/game/critical_persistence_rejection_test.go`
-- `wydgo748/internal/game/critical_persistence_adapter_test.go`
-- `wydgo748/internal/game/critical_persistence_postgres_test.go`
-- `wydgo748/internal/store/postgres_critical_accounts.go`
-- `wydgo748/internal/store/postgres_critical_accounts_test.go`
+- `SOURCE/SERVER/internal/game/critical_persistence.go`
+- `SOURCE/SERVER/internal/game/critical_persistence_owner.go`
+- `SOURCE/SERVER/internal/game/critical_persistence_lifecycle.go`
+- `SOURCE/SERVER/internal/game/critical_persistence_native_consumables.go`
+- `SOURCE/SERVER/internal/game/critical_persistence_rejection_test.go`
+- `SOURCE/SERVER/internal/game/critical_persistence_adapter_test.go`
+- `SOURCE/SERVER/internal/game/critical_persistence_postgres_test.go`
+- `SOURCE/SERVER/internal/store/postgres_critical_accounts.go`
+- `SOURCE/SERVER/internal/store/postgres_critical_accounts_test.go`
 - `DOCS/server/critical-persistence-plan.md`
 
 Repository layout/local links passed (175 indexed documents). No-index
@@ -1222,15 +1228,15 @@ Validation (`AUTOMATED TESTED` unless noted):
 
 Affected files in this batch (no files removed):
 
-- `wydgo748/internal/game/critical_persistence.go`
-- `wydgo748/internal/game/critical_persistence_adapter_test.go`
-- `wydgo748/internal/game/critical_persistence_gamble.go`
-- `wydgo748/internal/game/critical_persistence_gamble_test.go`
-- `wydgo748/internal/game/critical_persistence_gamble_postgres_test.go`
-- `wydgo748/internal/game/gamble.go`
-- `wydgo748/internal/game/instance_state.go`
-- `wydgo748/internal/store/postgres_critical_instances.go`
-- `wydgo748/internal/store/postgres_critical_instances_test.go`
+- `SOURCE/SERVER/internal/game/critical_persistence.go`
+- `SOURCE/SERVER/internal/game/critical_persistence_adapter_test.go`
+- `SOURCE/SERVER/internal/game/critical_persistence_gamble.go`
+- `SOURCE/SERVER/internal/game/critical_persistence_gamble_test.go`
+- `SOURCE/SERVER/internal/game/critical_persistence_gamble_postgres_test.go`
+- `SOURCE/SERVER/internal/game/gamble.go`
+- `SOURCE/SERVER/internal/game/instance_state.go`
+- `SOURCE/SERVER/internal/store/postgres_critical_instances.go`
+- `SOURCE/SERVER/internal/store/postgres_critical_instances_test.go`
 - `DOCS/server/critical-persistence-plan.md`
 
 Repository layout/local links passed (175 indexed documents). The batch's
@@ -1292,10 +1298,10 @@ Validation:
 
 Affected files in this adapter batch (no files removed):
 
-- `wydgo748/internal/game/critical_persistence.go`
-- `wydgo748/internal/game/critical_persistence_game_state_test.go`
-- `wydgo748/internal/store/postgres_critical_game_state.go`
-- `wydgo748/internal/store/postgres_critical_game_state_test.go`
+- `SOURCE/SERVER/internal/game/critical_persistence.go`
+- `SOURCE/SERVER/internal/game/critical_persistence_game_state_test.go`
+- `SOURCE/SERVER/internal/store/postgres_critical_game_state.go`
+- `SOURCE/SERVER/internal/store/postgres_critical_game_state_test.go`
 - `DOCS/server/critical-persistence-plan.md`
 
 ### Detached city treasury collection
@@ -1365,13 +1371,13 @@ Validation:
 
 Affected files (no files removed):
 
-- `wydgo748/internal/game/critical_persistence_guild_economy.go`
-- `wydgo748/internal/game/critical_persistence_guild_economy_test.go`
-- `wydgo748/internal/game/critical_persistence_guild_economy_postgres_test.go`
-- `wydgo748/internal/game/critical_persistence_fences.go`
-- `wydgo748/internal/game/guild.go`
-- `wydgo748/internal/game/guild_economy.go`
-- `wydgo748/internal/game/guild_wars.go`
+- `SOURCE/SERVER/internal/game/critical_persistence_guild_economy.go`
+- `SOURCE/SERVER/internal/game/critical_persistence_guild_economy_test.go`
+- `SOURCE/SERVER/internal/game/critical_persistence_guild_economy_postgres_test.go`
+- `SOURCE/SERVER/internal/game/critical_persistence_fences.go`
+- `SOURCE/SERVER/internal/game/guild.go`
+- `SOURCE/SERVER/internal/game/guild_economy.go`
+- `SOURCE/SERVER/internal/game/guild_wars.go`
 - `DOCS/server/critical-persistence-plan.md`
 
 ### Detached guild creation and early command fences
@@ -1441,12 +1447,12 @@ Validation:
 
 Affected files (no files removed):
 
-- `wydgo748/internal/game/critical_persistence_guild_commands.go`
-- `wydgo748/internal/game/critical_persistence_guild_commands_test.go`
-- `wydgo748/internal/game/critical_persistence_guild_commands_postgres_test.go`
-- `wydgo748/internal/game/critical_persistence_fences.go`
-- `wydgo748/internal/game/guild.go`
-- `wydgo748/internal/game/guild_protocol.go`
+- `SOURCE/SERVER/internal/game/critical_persistence_guild_commands.go`
+- `SOURCE/SERVER/internal/game/critical_persistence_guild_commands_test.go`
+- `SOURCE/SERVER/internal/game/critical_persistence_guild_commands_postgres_test.go`
+- `SOURCE/SERVER/internal/game/critical_persistence_fences.go`
+- `SOURCE/SERVER/internal/game/guild.go`
+- `SOURCE/SERVER/internal/game/guild_protocol.go`
 - `DOCS/server/critical-persistence-plan.md`
 
 Next bounded implementation: detached invitation acceptance and native

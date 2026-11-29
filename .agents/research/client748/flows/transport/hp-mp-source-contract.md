@@ -145,7 +145,7 @@ Nao ha nova alocacao, ownership, callback ou alteracao de lifecycle.
   e asserts estaticos aprovados.
 - `go test ./internal/wire -run '^TestCanonicalHpMpUsesOnlyUint32Resources$' -count=1`:
   aprovado; nenhuma alteracao no servidor.
-- Candidato `tmproject/build/TMProject748/Release/WYD.exe`, SHA-256
+- Candidato `SOURCE/CLIENT/build/TMProject748/Release/WYD.exe`, SHA-256
   `C3E93F7370919740EB2C3EE827959AE6664C23204C4C34F70AFBB43BAC7FACB1`.
   Nao instalado neste lote. Estado `BUILD_VERIFIED` / `AUTOMATED_TESTED`;
   mudanca de maxima, dano/cura e textos ainda exigem validacao visual.

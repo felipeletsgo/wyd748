@@ -1,4 +1,4 @@
-"""Builds tmproject/client748/WYDLauncher.exe from the OnGame 7.47 launcher.
+"""Builds SOURCE/CLIENT/client748/WYDLauncher.exe from the OnGame 7.47 launcher.
 
 The original WYDLauncher.exe (local-only references/OnGame/WYD) is a working
 7.4x patcher whose update protocol matches this client: it downloads
@@ -25,7 +25,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE_DIR = ROOT / "references" / "OnGame" / "WYD"
-CLIENT_DIR = ROOT / "tmproject" / "client748"
+CLIENT_DIR = ROOT / "SOURCE/CLIENT" / "client748"
 
 SOURCE_SHA256 = "6cd8b16f15794e87cd9ffaec32d3e33ab90c98eb96303ba2ddf799dd8144da75"
 ASSETS = {  # copied unchanged: neutral "With Your Destiny" artwork and its HTML frame

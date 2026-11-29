@@ -15,7 +15,7 @@ Can a movement target close an open Noatun gate before the player leaves its vie
 
 ## Evidence boundary
 
-- USED: The recorded 7.48 `WYD.exe` identity and the matching decompiled `FUN_004f2b52 @ 0x004F2B52` in `tmproject/build/native-research/decompiled/`.
+- USED: The recorded 7.48 `WYD.exe` identity and the matching decompiled `FUN_004f2b52 @ 0x004F2B52` in `SOURCE/CLIENT/build/native-research/decompiled/`.
 - USED: `TMGate::FrameMove`, `Render`, the create/update/remove item handlers, and the existing ground-item state contract.
 - USED: WYD-Go ground-item visibility at 32 tiles and authoritative gate state/terrain projection.
 - NOT APPLICABLE: Assets do not define this distance transition; historical server projects are not parity authority.
@@ -110,7 +110,7 @@ The original project call graph and in-game Noatun scenario remain unverified. A
 
 - Research: Matching native decompilation located; full call graph not proven.
 - Automation: `Build-Client.ps1 -NoDeploy` passed, including the source contract
-  test. Candidate `tmproject/build/TMProject748/Release/WYD.exe` SHA-256:
+  test. Candidate `SOURCE/CLIENT/build/TMProject748/Release/WYD.exe` SHA-256:
   `A4C78CFA74786F6A9573B5887A09D73DDE37888873BB4A80E3A1F6AF3C40A5FC`.
   The installed runtime has a different hash and was not replaced.
 - Real client: Pending installed-candidate movement, war closure, leave/reenter, and relogin checks.

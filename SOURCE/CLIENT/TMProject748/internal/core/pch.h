@@ -1,0 +1,35 @@
+#ifndef PCH_H
+#define PCH_H
+
+// Cabeçalho pré-compilado compartilhado pela source Win32 do client.
+// Concentre aqui apenas dependências estáveis e amplamente usadas: cada include
+// aumenta o acoplamento e o custo de recompilação de todas as unidades.
+#include "framework.h"
+
+#include <Windows.h>
+#include <shellapi.h>
+#include <cstdio>
+#include <algorithm>
+#include <io.h>
+#include <fcntl.h>
+#include <time.h>
+
+#define DIRECTINPUT_VERSION 0x0800
+
+#include "../platform/windows/RenderMath.h"
+#include <Dshow.h>
+
+#include <iostream>
+#include <fileapi.h>
+#include <sys/types.h>
+#include <sys/stat.h>
+#include <chrono>
+using namespace std::chrono_literals;
+
+#pragma comment(lib, "Strmiids.lib")
+
+// Tipos compartilhados com o servidor. Alterações de layout nesta fronteira
+// exigem validação explícita de ABI/wire nos dois lados.
+#include "SharedStructs.h"
+
+#endif // PCH_H

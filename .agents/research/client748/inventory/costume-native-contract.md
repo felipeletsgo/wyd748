@@ -30,7 +30,7 @@ recompilado ainda exige `CLIENT-TESTED` em ambiente que permita observá-lo.
 Provenance: read-only Ghidra 12.1.2 inspection of the WYD KR client
 (`references/WYD_KR 7.70+/WYD.exe`, SHA-256
 `71d2e7746831fae932313602cfe827575fa3c2a0c61d3566142563b2814c872a`, project
-`tmproject/build/native-research/kr/WYDKR.gpr`). Static evidence only.
+`SOURCE/CLIENT/build/native-research/kr/WYDKR.gpr`). Static evidence only.
 
 - `TMSkinMesh::RestoreDeviceObjects` calls `SetCostume` (`0x005298F0`, call at
   `0x00537E9E`) for every part when `m_nCosType` (`+0x368`) is neither 0 nor

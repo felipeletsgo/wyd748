@@ -40,7 +40,7 @@ borrowed geometry before deletion; terminal disposal never follows node links or
 dereferences borrowed focus. Frame cleanup retains its original scene until the
 main loop collects retired scenes. Inaccessible-page and collector-root regressions
 pass. Real-client acceptance remains pending. Detailed local evidence and symbol
-copies remain in `tmproject/build/mount-crash-20261102/`.
+copies remain in `SOURCE/CLIENT/build/mount-crash-20261102/`.
 
 ## Pergunta
 
@@ -64,7 +64,7 @@ cena anterior para destruição? Quais partes da implementação do TMProject
   exports TSV gerados em `%TEMP%\codex-wyd748-lifecycle-149205b7`, separa o
   que foi interpretado do que ainda é somente pista e preserva a pergunta de
   cada export sem versionar aproximadamente 34,87 MiB de recortes regeneráveis.
-- Source recompilável consultada: `tmproject/TMProject748/`
+- Source recompilável consultada: `SOURCE/CLIENT/TMProject748/`
   (`ObjectManager`, `TMScene`, `TreeNode` e `NewApp`).
 - Servidor: não há regra server-side direta para troca de cena local; qualquer
   intenção posterior continua sujeita à autoridade do WYD-Go.
@@ -737,14 +737,14 @@ foi inferido a partir do TMProject.
 
 O equivalente semântico atual está em:
 
-- `tmproject/TMProject748/internal/core/ObjectManager.cpp:701-764`:
+- `SOURCE/CLIENT/TMProject748/internal/core/ObjectManager.cpp:701-764`:
   `SetCurrentState` converte `TM_FIELD2_STATE` para `TM_FIELD_STATE`, cria
   `TMFieldScene`, `TMSelectCharScene`, `TMSelectServerScene` ou `TMDemoScene`,
   inicializa, anexa ao root e reporta falhas.
-- `tmproject/TMProject748/internal/core/ObjectManager.cpp:766-783`:
+- `SOURCE/CLIENT/TMProject748/internal/core/ObjectManager.cpp:766-783`:
   `SetCurrentScene` troca a cena global, marca a anterior, copia o estado do
   painel de mensagens e chama `DeleteObject`.
-- `tmproject/TMProject748/internal/core/ObjectManager.cpp:924-963`:
+- `SOURCE/CLIENT/TMProject748/internal/core/ObjectManager.cpp:924-963`:
   `CleanUp` percorre a árvore, consome `m_cDeleted` e libera
   `m_pPreviousScene`.
 - `TMScene.cpp` e `TreeNode.cpp`: constroem containers/filhos e mantêm a lista
@@ -849,5 +849,5 @@ acceptance is claimed for that correction.
   `Basedef.h`, `ObjectManager.cpp`, `TMFieldScene.cpp` e `TMScene.cpp`; a
   classificação máxima antes do fluxo real permanece `STATICALLY VERIFIED`.
 - Client real: não executado; não há build, startup, screenshot, dump ou fluxo
-  real em `tmproject/client748/project.exe`. Portanto, nenhuma alegação `CLIENT_TESTED` é
+  real em `SOURCE/CLIENT/client748/project.exe`. Portanto, nenhuma alegação `CLIENT_TESTED` é
   permitida.

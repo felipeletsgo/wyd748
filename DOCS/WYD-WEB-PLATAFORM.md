@@ -1,7 +1,9 @@
 # WYD Web Platform
 
-Historical product proposal. Use [website feature status](server/website-feature-status.md) for scope,
-[staff operations](server/staff-operations.md) for controls, and [public deployment](server/public-launch.md) for operations.
+> Historical record. Use [website feature status](server/website-feature-status.md) for current guidance.
+
+This product proposal records the original scope. See [staff operations](server/staff-operations.md)
+for controls and [public deployment](server/public-launch.md) for procedures.
 Version numbers, pending claims and examples below describe their recorded snapshots.
 
 ## Estado e decisões desta revisão — 20/09/2026
@@ -114,7 +116,7 @@ arquitetura/contrato. `STATICALLY VERIFIED` e `AUTOMATED TESTED`; **não é
 CLIENT_TESTED**. Pendentes: janela real, quatro cliques, timeout, logout/relogin
 e recompensa com PostgreSQL real no fluxo integrado. O executável instalado e
 o servidor em execução não foram substituídos/reiniciados. Candidatos em
-`build/web-admin/tm-webadmin.exe` e `tmproject/build/TMProject748/Release/WYD.exe`;
+`build/web-admin/tm-webadmin.exe` e `build/temporary/client-build/TMProject748/Release/WYD.exe`;
 atualizar servidor e cliente juntos numa parada planejada. O frontend está
 compilado no `web/portal/dist` usado pelo painel embarcado.
 
@@ -204,12 +206,12 @@ Coordenadas livres e disparo de guerras seguem pendentes, com contratos próprio
 
 | Área | Evidência no repositório | Consequência para o plano |
 | --- | --- | --- |
-| Autoridade de gameplay | [`World`](../wydgo748/internal/game/world.go) processa comandos e ticks em uma goroutine; snapshots administrativos e os comandos de drop global, quiz e summon de boss entram pela fila autoritativa | Preservar o `World` como autoridade; cada nova mutação administrativa ainda exige comando tipado, rejeições, lifecycle e auditoria próprios |
-| Cadastro e credenciais | [`account`](../wydgo748/internal/account/service.go), [`validação`](../wydgo748/internal/account/validation.go) e [`hash`](../wydgo748/internal/account/password.go) | Reutilizar criação, autenticação e PBKDF2; sessão web, recuperação e alteração de senha são trabalho novo |
-| HTTP de contas | [`accountapi`](../wydgo748/internal/accountapi/handler.go) oferece cadastro e health/readiness | Preservar `POST /v1/accounts` durante a migração; não assumir login HTTP existente |
-| Persistência | [`PostgresStore`](../wydgo748/internal/store/postgres.go) e [`schema`](../wydgo748/internal/store/postgres_schema.sql) mantêm conta em JSONB, identidades de personagens e instâncias de item; o diretório administrativo usa projeção SQL estreita | Separar acesso web de snapshots de gameplay; novas leituras devem preservar projeções mínimas e não expor payload ou credenciais |
-| Guerras | [`guild_wars.go`](../wydgo748/internal/game/guild_wars.go) e [estado documentado](guild-wars.md) | Torre e cidades têm implementação e testes registrados, com gate no client pendente; RvR/reinos e castelo têm escopo separado |
-| Portal | [`cmd/web-api`](../wydgo748/cmd/web-api/main.go), [`internal/webadmin`](../wydgo748/internal/webadmin), [`api/openapi.yaml`](../wydgo748/api/openapi.yaml) e [`web/portal`](../wydgo748/web/portal) implementam a fundação administrativa, eventos e summon de bosses | O painel administrativo básico e as primeiras mutações autoritativas existem localmente; site público, painel do jogador, exportador e demais comandos administrativos seguem por fases |
+| Autoridade de gameplay | [`World`](../SOURCE/SERVER/internal/game/world.go) processa comandos e ticks em uma goroutine; snapshots administrativos e os comandos de drop global, quiz e summon de boss entram pela fila autoritativa | Preservar o `World` como autoridade; cada nova mutação administrativa ainda exige comando tipado, rejeições, lifecycle e auditoria próprios |
+| Cadastro e credenciais | [`account`](../SOURCE/SERVER/internal/account/service.go), [`validação`](../SOURCE/SERVER/internal/account/validation.go) e [`hash`](../SOURCE/SERVER/internal/account/password.go) | Reutilizar criação, autenticação e PBKDF2; sessão web, recuperação e alteração de senha são trabalho novo |
+| HTTP de contas | [`accountapi`](../SOURCE/SERVER/internal/accountapi/handler.go) oferece cadastro e health/readiness | Preservar `POST /v1/accounts` durante a migração; não assumir login HTTP existente |
+| Persistência | [`PostgresStore`](../SOURCE/SERVER/internal/store/postgres.go) e [`schema`](../SOURCE/SERVER/internal/store/postgres_schema.sql) mantêm conta em JSONB, identidades de personagens e instâncias de item; o diretório administrativo usa projeção SQL estreita | Separar acesso web de snapshots de gameplay; novas leituras devem preservar projeções mínimas e não expor payload ou credenciais |
+| Guerras | [`guild_wars.go`](../SOURCE/SERVER/internal/game/guild_wars.go) e [estado documentado](guild-wars.md) | Torre e cidades têm implementação e testes registrados, com gate no client pendente; RvR/reinos e castelo têm escopo separado |
+| Portal | [`cmd/web-api`](../SOURCE/SERVER/cmd/web-api/main.go), [`internal/webadmin`](../SOURCE/SERVER/internal/webadmin), [`api/openapi.yaml`](../SOURCE/SERVER/api/openapi.yaml) e [`web/portal`](../SOURCE/SERVER/web/portal) implementam a fundação administrativa, eventos e summon de bosses | O painel administrativo básico e as primeiras mutações autoritativas existem localmente; site público, painel do jogador, exportador e demais comandos administrativos seguem por fases |
 
 O lote administrativo possui testes automatizados de contrato, auth,
 Control API e servidor estático, além de build do frontend. A extensão de quiz
@@ -217,7 +219,7 @@ altera o client de jogo; os gates e limitações atuais estão registrados acima
 
 ### Decisões para execução
 
-1. Preservar as duas sources: Go e frontend do portal ficam sob `wydgo748/`,
+1. Preservar as duas sources: Go e frontend do portal ficam sob `SOURCE/SERVER/`,
    conforme a seção 135. Documentação permanece em `DOCS/`.
 2. A prioridade atual é tornar o painel administrativo operacional. Drop global,
    quiz, summon de bosses, kick, teleporte para cidades e diretório de contas já
@@ -3739,8 +3741,8 @@ wyd-go/
 ├── AGENTS.md
 ├── DOCS/
 │   └── WYD-WEB-PLATAFORM.md
-├── tmproject/                       # client e runtime existentes
-└── wydgo748/                        # raiz do go.mod
+├── SOURCE/CLIENT/                       # client e runtime existentes
+└── SOURCE/SERVER/                        # raiz do go.mod
     ├── cmd/
     │   ├── server/                  # existente
     │   ├── account-api/             # preservar durante a migração
@@ -4120,7 +4122,7 @@ Nunca retornar todos os registros.
 Manter:
 
 ```text
-wydgo748/api/openapi.yaml
+SOURCE/SERVER/api/openapi.yaml
 ```
 
 Gerar cliente TypeScript para o Astro e verificar geração reproduzível no CI.
@@ -4373,7 +4375,7 @@ try {
 git diff --check
 ```
 
-No frontend em `wydgo748/web/portal`: `npm ci`, geração/checagem do cliente
+No frontend em `SOURCE/SERVER/web/portal`: `npm ci`, geração/checagem do cliente
 OpenAPI, checagem de tipos, testes do fluxo alterado e `npm run build`. O build
 Astro isolado não comprova checagem de tipos ou compatibilidade de DTOs.
 
@@ -4452,7 +4454,7 @@ moderate command rate
 
 Comparar baseline e carga web com o mesmo cenário de jogadores, banco e
 recursos. Métricas já existentes em
-[`metrics.go`](../wydgo748/internal/game/metrics.go):
+[`metrics.go`](../SOURCE/SERVER/internal/game/metrics.go):
 
 ```text
 world_tick_duration_micros
@@ -4541,7 +4543,7 @@ O `cmd/server` agora inicia o painel dentro do próprio processo, sem subprocess
 `go run`, sem redirecionar o console e sem reiniciar outro servidor.
 Classificação: `MODERNIZACAO_COMPATIVEL`; o protocolo do client não muda.
 
-Configuração em `wydgo748/data/config/server.txt` (já habilitada no exemplo local):
+Configuração em `SOURCE/SERVER/data/config/server.txt` (já habilitada no exemplo local):
 
 ```ini
 web_admin_enabled=true
@@ -4569,7 +4571,7 @@ o executável. O script nunca encerra processos. Ele instala dependências quand
 necessário, compila o frontend e, se o painel já estiver disponível, pode abrir
 o navegador (omita `-NoBrowser`). `-SkipBuild` apenas pula o build do frontend.
 
-Uso diário: abra `wydgo748/tm.exe` e acesse
+Uso diário: abra `SOURCE/SERVER/tm.exe` e acesse
 `http://127.0.0.1:8082/admin/`. Não é necessário rodar PowerShell, npm ou uma
 segunda API a cada início. O navegador não abre automaticamente pelo servidor;
 o endereço aparece no console. Entre com `felipetr`, a senha normal da conta e

@@ -7,7 +7,7 @@ Native paths come from `.agents/research/client748/exports/native-path-strings.t
 | --- | --- | --- |
 | N | read by the native client, not referenced by TMProject | 54 |
 | T | referenced by TMProject, not by the native client | 507 |
-| M | referenced, missing from `tmproject/client748` | 562 |
+| M | referenced, missing from `SOURCE/CLIENT/client748` | 562 |
 | (M in KR) | missing rows available in `references/WYD_KR` | 184 |
 | S | data file that also exists on the server | 6 |
 
@@ -72,9 +72,9 @@ Individual `mesh/` model files (`.msh`, `.wys`, `.wyt`, `.msa`) are summarized a
 | `inititem.bin` | 005c4960 FUN_00556cc7 | - | 1 | - | - | N |
 | `inititem.csv` | FUN_00556fa8 | - | 0 | 0 | - | NM |
 | `itemhelp.dat` | FUN_0055bc0a | TMPaths.h | 1 | - | - | - |
-| `itemlist.bin` | FUN_0054f7b6 FUN_0054fa27 | Basedef.cpp | 1 | - | wydgo748/data/catalog/itemlist.csv | S |
-| `itemlist.csv` | FUN_0055474f | - | 0 | 0 | wydgo748/data/catalog/itemlist.csv | NMS |
-| `itemname.bin` | FUN_004b1d64 | TMPaths.h | 1 | - | wydgo748/data/catalog/Itemname.csv | S |
+| `itemlist.bin` | FUN_0054f7b6 FUN_0054fa27 | Basedef.cpp | 1 | - | SOURCE/SERVER/data/catalog/itemlist.csv | S |
+| `itemlist.csv` | FUN_0055474f | - | 0 | 0 | SOURCE/SERVER/data/catalog/itemlist.csv | NMS |
+| `itemname.bin` | FUN_004b1d64 | TMPaths.h | 1 | - | SOURCE/SERVER/data/catalog/Itemname.csv | S |
 | `itemprice.bin` | FUN_0054b14a | TMPaths.h | 0 | 1 | - | M |
 | `lang.txt` | - | Basedef.cpp | 0 | 0 | - | TM |
 | `mesh/%s.wys` | - | TMPaths.h | 1960 | 468 | - | T |
@@ -115,8 +115,8 @@ Individual `mesh/` model files (`.msh`, `.wys`, `.wyt`, `.msa`) are summarized a
 | `shader/pseffect%d.bin` | - | TMPaths.h | 6 | 0 | - | T |
 | `shader/skinmesh%d.bin` | - | TMPaths.h | 8 | 0 | - | T |
 | `shader/vseffect%d.bin` | - | TMPaths.h | 4 | 0 | - | T |
-| `skilldata.bin` | FUN_0054f692 FUN_0054f946 | TMPaths.h | 1 | - | wydgo748/data/catalog/SkillData.csv | S |
-| `skilldata.csv` | FUN_005571bd | - | 1 | - | wydgo748/data/catalog/SkillData.csv | NS |
+| `skilldata.bin` | FUN_0054f692 FUN_0054f946 | TMPaths.h | 1 | - | SOURCE/SERVER/data/catalog/SkillData.csv | S |
+| `skilldata.csv` | FUN_005571bd | - | 1 | - | SOURCE/SERVER/data/catalog/SkillData.csv | NS |
 | `sn.bin` | FUN_0055cf8f | TMPaths.h | 1 | - | - | - |
 | `sound.txt` | FUN_0042978d | - | 1 | - | - | N |
 | `sound/soundlist.txt` | FUN_0042978d | TMPaths.h | 1 | - | - | - |
@@ -191,7 +191,7 @@ python .agents/research/resource-matrix.py --tsv .agents/research/client748/inve
 ```
 
 Native paths are exported from the Ghidra project
-`tmproject/build/native-research/WYD748.gpr` by `ExportWydPathStrings.java`
+`build/temporary/client-build/native-research/WYD748.gpr` by `ExportWydPathStrings.java`
 (headless, `-readOnly -noanalysis`). A row is a lead: whether and how a loader
 reads a file (record size, count, checksum) is the R2 format contract.
 Resource scripts named `.txt` are loaded as compiled `.bin` by the native RC
@@ -199,18 +199,14 @@ loader (`FUN_0049e1e3`, format `"%s.bin"`); such rows show `as .bin`.
 
 ## Findings and recommended decisions (2026-10-03)
 
-Decision rule (project owner, 2026-10-03): the TMProject was built for a newer
-client and accepts more modern structures. Native 7.48 evidence informs the
-decision but is not the default; when the TMProject or the server has a
-superior structure, keep it, documented and tested. Port the native form only
-where no working superior equivalent exists.
+See the [native compatibility decision rule](../README.md#product-principles).
 
 ### Runtime audio
 
 Presence, format, loader and gameplay validation are separate states; only the
 first two are established.
 
-| Set | Present in `tmproject/client748` | Format/identity | Loader | Gameplay |
+| Set | Present in `SOURCE/CLIENT/client748` | Format/identity | Loader | Gameplay |
 | --- | --- | --- | --- | --- |
 | `sound/` | yes, imported from KR and other reference sets | 333 registered files contain complete PCM data | 333 unique IDs resolve; runtime loading not exercised | not `CLIENT_TESTED` |
 | `music/` (13 `.mp3`) | yes, imported from `references/WYD_KR` | byte-identical to the KR set | not exercised | not `CLIENT_TESTED` |
@@ -225,8 +221,8 @@ runtime sound list; the reference collection remains unchanged.
 
 | Added runtime file | Reference source | Bytes | SHA-256 |
 | --- | --- | --- | --- |
-| `tmproject/client748/Music.txt` | `references/WYD_KR/Music.txt` | 296 | `395236fd1cc147d0c952fe306dbcfbda04db589025feead2f33de1dea136c4c5` |
-| `tmproject/client748/sound.txt` | `references/WYD_KR/sound.txt` | 45 | `a40923875dd04dc2ceca7790005b7cfb7f96f1ecbde708359b16cdde8ddccd3a` |
+| `SOURCE/CLIENT/client748/Music.txt` | `references/WYD_KR/Music.txt` | 296 | `395236fd1cc147d0c952fe306dbcfbda04db589025feead2f33de1dea136c4c5` |
+| `SOURCE/CLIENT/client748/sound.txt` | `references/WYD_KR/sound.txt` | 45 | `a40923875dd04dc2ceca7790005b7cfb7f96f1ecbde708359b16cdde8ddccd3a` |
 
 Static validation checked the 17-column music path offset and resolved every
 root-list path. The table below records the 2026-10-03 cleanup. The
@@ -280,7 +276,7 @@ Unchanged reference list SHA-256:
 costume models (`mesh/ch01*`),
 and the newer data files the TMProject expects (`Config.bin`, `ItemPrice.bin`,
 `Mixlist.bin`, `UI/UITextureListN.bin`). Under the decision rule these are the
-source for the runtime: copy each set into `tmproject/client748` as an asset
+source for the runtime: copy each set into `SOURCE/CLIENT/client748` as an asset
 batch (identity, format and loader validated per set, then the real client
 flow), never by editing the reference collection. The root audio lists and
 the `sound/` and `music/` sets are now imported; see above.
@@ -313,6 +309,6 @@ costume models included); guard the references whose asset is not supplied.
 
 The client reads `ItemList.bin`, `SkillData.bin`, `Itemname.bin` and
 `Guilds.txt`. Their contents must agree with the server's
-`wydgo748/data/catalog/itemlist.csv`, `SkillData.csv`, `Itemname.csv` and `Guilds.txt`;
+`SOURCE/SERVER/data/catalog/itemlist.csv`, `SkillData.csv`, `Itemname.csv` and `Guilds.txt`;
 this is the client/server data consistency check of R2. The server reads the
 CSV skill table and does not need a second copy of the client's `SkillData.bin`.

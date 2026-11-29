@@ -16,7 +16,7 @@ requirements overwriting their text or displacing the learned-skill tooltip?
 ## Evidence boundary
 
 - Native binary and Ghidra: the hash above, read-only project
-  `tmproject/build/native-research/WYD748.gpr`; `FUN_00418828` (grid hover),
+  `SOURCE/CLIENT/build/native-research/WYD748.gpr`; `FUN_00418828` (grid hover),
   `FUN_00435b13` (field-scene binding), and `FUN_0055bc0a` (startup help loader).
   Existing decompilations and the previous focused caller export were reused.
 - Native content: read-only `references/OnGame/WYD/itemhelp.dat`, Windows-1252,
@@ -24,7 +24,7 @@ requirements overwriting their text or displacing the learned-skill tooltip?
   It has 102 skill records: 5000..5095 and 5097..5102. Many decimal ID lines
   end in whitespace. The earlier strict scan incorrectly classified several
   eighth-skill/passive descriptions as absent.
-- Materialized destination: `tmproject/client748/skillhelp.dat`, an ASCII
+- Materialized destination: `SOURCE/CLIENT/client748/skillhelp.dat`, an ASCII
   English localization of those native descriptions, including formulas,
   effects, conditions and native ARGB colors. SHA-256:
   `D614DA42CE36B2C2CA61DEC6BF4DF964D047C28A4A3B618D53695C26FC967629` (2026-10-15);
@@ -81,7 +81,7 @@ resources change. The active help table remains nine 32-bit colors and nine
 plus nine ARGB-prefixed-line format, with at most 48 text characters per row.
 It is a required local runtime dependency of this executable and must ship
 with the client patch. The patch builder includes changed/added files beneath
-`tmproject/client748/`; publishing only the executable is insufficient.
+`SOURCE/CLIENT/client748/`; publishing only the executable is insufficient.
 
 The nine local prose children and saved layout positions are internal C++
 presentation state, not native serialized resource controls or wire fields.
@@ -141,7 +141,7 @@ tree rules. This correction supersedes those eight affected descriptions:
 Classification: `MODERNIZACAO_COMPATIVEL`; descriptions match the corrected
 Go behavior. This is not a blanket native combat-parity claim.
 
-Static 7.48 evidence remains in `tmproject/build/native-research/decompiled/`:
+Static 7.48 evidence remains in `SOURCE/CLIENT/build/native-research/decompiled/`:
 `FUN_00557aff.c` selects mastery from the original skill index, uses the eighth
 skill of that tree, and identifies Rapid Hit as 95. `FUN_0054fdb9.c` uses
 Trade for bow/claw attack, bit 15 for its finisher, and bit 7 for Meditation.
@@ -223,7 +223,7 @@ Destiny's formula, Backpack's storage prose, isolated production writers,
 content-before-layout ordering and viewport anchors at belt/edge positions.
 No blocking build errors or warnings appeared in this incremental invocation.
 
-Candidate: `tmproject/build/TMProject748/Release/WYD.exe`, SHA-256
+Candidate: `SOURCE/CLIENT/build/TMProject748/Release/WYD.exe`, SHA-256
 `3F38F354E4108FDE1C24BE15E456DF2B77D9536429E16DC13C8CAF2B192A5429`.
 
 Published together as client patch 10030; see the

@@ -19,7 +19,7 @@ server persist both balances before publishing that transition?
 
 - **USED:** read-only `references/client748/WYD.exe`, SHA-256 above, x86
   image base `0x00400000`, recovered Ghidra project
-  `tmproject/build/native-research/WYD748.gpr`, program `WYD.exe`.
+  `SOURCE/CLIENT/build/native-research/WYD748.gpr`, program `WYD.exe`.
 - **USED:** unchanged prior instruction exports for field receiver
   `FUN_00492e7d`, size policy `FUN_0055890a`, and the field receiver table.
   Existing coverage was reused without exporting those roots again.
@@ -31,7 +31,7 @@ server persist both balances before publishing that transition?
 - **USED:** `CargoGoldTransferContract.h`, `ReceivedPacketDispatch.h`,
   `TMFieldScene::OnPacketDeposit`/`OnPacketWithdraw`, and existing
   `ReceivedPacketDispatchTests.cpp` coverage.
-- **USED:** `wydgo748/internal/game/handlers.go::onCargoGold`, `saveAccount`,
+- **USED:** `SOURCE/SERVER/internal/game/handlers.go::onCargoGold`, `saveAccount`,
   wire builders/tests, and new `cargo_gold_contract_test.go` regressions.
 - **USED:** [world-state parameter contracts](world-state-parameter-contracts.md)
   for the subsequent authoritative `0x339` snapshot. Gold in `0x337` is

@@ -220,6 +220,6 @@ def build(source, output):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", required=True, type=Path)
-    parser.add_argument("--output", type=Path, default=ROOT / "tmproject/build/native-launcher/Release/WYDLauncher.exe")
+    parser.add_argument("--output", type=Path, default=ROOT / "build/temporary/client-build/native-launcher/Release/WYDLauncher.exe")
     arguments = parser.parse_args()
     build(arguments.source, arguments.output)

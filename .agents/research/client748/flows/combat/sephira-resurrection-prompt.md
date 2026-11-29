@@ -17,7 +17,7 @@ The source client rejected 99 in `SkillUse` and offered only the recall prompt.
 ## Evidence boundary
 
 - Executable/hash: native `WYD.exe`, hash above.
-- Ghidra corpus: `tmproject/build/native-research/decompiled/FUN_004625da.c`
+- Ghidra corpus: `SOURCE/CLIENT/build/native-research/decompiled/FUN_004625da.c`
   (field mouse input) and `FUN_004640e5.c` (message box events).
 - Assets: `UI/strdef.bin` row 227, "Do you want to resurrect?" (EN) and the
   matching PT row. The address `DAT_00a3b2f8` is row 27 (`DAT_00a34ef8`) + 200.

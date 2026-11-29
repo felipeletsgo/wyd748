@@ -3,6 +3,372 @@
 
 This archive preserves dated release and implementation records. Delivery and pending statements apply to each entry's date. Use [current state](../../DOCS/current-state.md) for the latest recorded baseline.
 
+## November 2026 release records
+
+The following entries preserve earlier release and acceptance snapshots. Use the
+[current state](../../DOCS/current-state.md) and the [bug register](../../DOCS/bug-register.md)
+for current release and report status.
+
+### Previous quest and fairy update for 7.48.116
+
+Release `20261121T171126Z` ran on both channels with patch `48116`. It
+adds Hydra ticket feedback, starts Elf admission at level 321, groups
+quest rewards with the Gold Angel, and enables Silver and Gold Flash
+evolution. Both channels passed readiness and revision checks. The
+backup passed size and digest checks. In-game acceptance is pending.
+See the [activation receipt](release-748116-quest-entry-loot-20261121.json).
+
+### Previous release 7.48.116
+
+Release `20261120T194118Z` added the grouped Drop list and its detail
+views with patch `48116`. It is the rollback target for the active
+release. Its rollback target was `20261120T184732Z`.
+See the [activation receipt](release-748116-20261120.json).
+
+### Previous release 7.48.115
+
+Release `20261120T184732Z` ran on both channels. Patch `48115` restores the
+Character icon in the field menu. Both channels rejected revision 114 and sent
+revision 115 to credential validation. Its rollback target was `20261120T171057Z`.
+Launcher extraction and in-game acceptance remain pending.
+See the [activation receipt](release-748115-20261120.json).
+
+### Previous release 7.48.114
+
+Release `20261120T171057Z` ran on both channels. Patch `48114` contains the
+client executable and three locale string tables. Both channels rejected
+revision 113 and sent revision 114 to credential validation.
+The release includes account lease fencing, expired Party invite cleanup, PvP
+challenge feedback, and the client mana display correction.
+Launcher extraction and in-game acceptance remain pending.
+Its rollback target was `20261116T150350Z`. Preserve `20261113T040547Z` for the
+portal database pages. See the [activation receipt](release-748114-20261120.json).
+
+### Previous game releases 7.48.113
+
+Release `20261116T150350Z` ran on both channels with patch `48113`.
+See the [activation receipt](release-748113-pvp-20261116.json)
+and the [November 19 load test record](loadtest-900-pprof-20261119.md).
+
+Release `20261113T074102Z` ran on both game channels. Patch `48113` updates
+the Party tab layout, password prompts, and member confirmations. Both channels
+reject revision 112 and send revision 113 to credential validation.
+Verified the public patch, portal, database backup, and both running binaries.
+In-game acceptance of the Party changes remains pending.
+See the [release receipt](release-748113-20261113.json).
+
+### Previous release 7.48.112
+
+Release `20261113T040547Z` ran on both game channels. Patch `48112` adds
+Party and Drop list tabs to Helper. It contains `WYD.exe` and three UI text files.
+Both channels reject revision 111 and send revision 112 to credential validation.
+Verified the public patch over HTTP and HTTPS, the portal, the database backup,
+and both running game binaries. Player API and log reader processes stayed active.
+The portal update recovered from inode exhaustion by applying 12 changed files.
+Real-client launcher extraction and in-game acceptance remain pending.
+The rollback release is `20261111T040102Z`.
+See the [release receipt](release-748112-20261113.json).
+
+### Previous release 7.48.111
+
+Release `20261111T040102Z` ran on both game channels. Patch `48111` contains
+the updated `WYD.exe`. It removes legacy launcher replacement and uses HTTPS
+for guild mark downloads. Both channels reject revision 110 and send revision
+111 to credential validation. The public patch, portal, running executable hashes,
+channel readiness, and database backup passed verification.
+Windows Defender validation and real-client acceptance remain pending.
+The rollback release is `20261110T155851Z`.
+See the [release receipt](release-748111-20261111.json).
+
+### Previous release 7.48.110
+
+Release `20261110T155851Z` ran on both game channels. Patch `48110` updates
+`WYD.exe` to show the active guard and its remaining time in the buff bar.
+Both channels reject revision 109 and send revision 110 to credential validation.
+Verified the public patch, portal, running executable hashes, and database backup.
+In-game visual acceptance remains pending. The rollback release is `20261110T144127Z`.
+See the [release receipt](release-748110-20261110.json).
+
+### Previous release 7.48.109
+
+Release `20261110T144127Z` ran on both game channels. The launcher feed
+appended `48109 patch-48109.zip`. The portal advertised the verified patch.
+The patch contains `WYD.exe` and `Effect/cancel.wys`.
+
+Both channels reject revision 108 and send revision 109 to credential validation.
+Verified the running executable hashes, channel readiness, and database backup.
+Gameplay and real-client launcher extraction remain pending.
+The rollback release is `20261109T231129Z`.
+See the [release receipt](release-748109-20261110.json).
+
+### Previous release 7.48.108
+
+Release `20261109T231129Z` ran on both game channels and the player API.
+The launcher feed appends `48108 patch-48108.zip`. The ten-file patch
+contains the executable and base, EN, and PT equipment and tooltip resources.
+
+This release corrects progression, Celestial unlocks, equipment bonuses,
+Ancient weapons, PvP, and weather volume. The portal displays the new
+SubCelestial eligibility requirement and the patch notes.
+
+Both channels reject revision 107 and send revision 108 to credential validation.
+Verified the patch, portal, executable hashes, readiness, and database backup.
+Gameplay and real-client launcher extraction remain pending.
+The rollback release is `20261109T160924Z`.
+See the [release receipt](release-748108-20261109.json).
+
+### Gameplay changes in 7.48.109
+
+- [HP and MP recovery](../../DOCS/SCORE.md#equipment-bonuses-from-wyd-kr) uses an
+  eight-second pulse with flat points. The KR equipment catalog shipped in
+  7.48.108.
+- [Tower war](../../DOCS/guild-wars.md#default-schedule) warns at 21:00, opens at 21:05
+  and closes at 21:35, São Paulo time.
+- Left-click movement keeps the latest destination and displays a ground marker.
+- The Casino guide teleports to X4059 Y3998. Slots accept bets up to one million
+  gold and add 10% of a lost bet to the jackpot.
+
+#### Guard contracts
+
+`EXTENSAO_COORDENADA`. Knight contract 436 summons Asder, the tank.
+Mage contract 438 summons Sophia, the Blood healer. Both guards last one hour.
+Archer contract 437 still summons an Archer Troop until the HT is implemented.
+Each player can have one contract summon. A new letter
+replaces it after the item write succeeds. Guard death, timeout, and owner
+departure remove the guard. The world owns each guard and its timer.
+
+The owner-only `0x3B9` snapshot keeps its 140-byte base. The 148-byte form
+adds two little-endian `uint32` durations in seconds at offsets 140 and 144.
+Order is Asder, then Sophia. Zero clears a timer. The base clears both.
+The client accepts durations from 0 to 3600 seconds.
+Other players receive the existing mob spawn, combat, and removal packets.
+
+The owner reported that 7.48.109 summons the guards but omits the buff icon.
+`MODERNIZACAO_COMPATIVEL`. Revision 110 routes the snapshot to the owner HUD.
+It counts down on local uptime and shows the guard name and `mm:ss` on hover.
+Visual acceptance remains pending.
+
+### Previous release 7.48.107
+
+Release `20261109T160924Z` ran on both game channels before 7.48.108. The feed then ended with
+`48107 patch-48107.zip`. The patch contains `WYD.exe` and `sound/soundlist.txt`.
+
+The release restores summon and mount attack effects, ground-item pickup by
+right click, skill and world effects, and item drop and ambient sounds.
+It corrects inventory icons for 36 capes.
+
+Both channels reject revision 106 and send revision 107 to credential validation.
+Verified the public patch, portal, running executables, readiness, and database backup.
+Post-activation gameplay and cape visual checks remain pending.
+The rollback release is `20261109T040919Z`.
+See the [release receipt](release-748107-20261109.json).
+
+### Previous release 7.48.106
+
+Release `20261109T040919Z` ran on both game channels before 7.48.107. The native launcher
+feed appends `48106 patch-48106.zip`. The portal advertises 7.48.106.
+Both channels reject revision 105 and send revision 106 to credential validation.
+
+The large Corrupted Crystal at (1104, 1711) releases five medium crystals.
+After all five break, four small crystals spawn around each former medium.
+The complete encounter drops 60 separate Laktorerium Powder units.
+
+Verified the public patch, both running executables, readiness, and the database
+backup. In-game visual acceptance remains pending. The rollback release is
+`20261109T011640Z`. See the [release receipt](release-748106-20261109.json).
+
+### Previous release 7.48.105
+
+Release `20261109T011640Z` ran on both game channels before 7.48.106. The native launcher
+feed appends `48105 patch-48105.zip`. The portal advertises 7.48.105.
+Both channels reject revision 104 and send revision 105 to credential validation.
+
+The Corrupted Crystal at (1104, 1711) now has 100,000,000 HP and a persistent
+purple Lightning Storm aura. The four guardians and the Crystal Warden each
+have 10,000,000 HP. These HP overrides apply only to the encounter.
+
+Verified the public patch, both running executables, readiness, and the database
+backup. Actual client acceptance remains pending. The rollback release is
+`20261109T004923Z`. See the [release receipt](release-748105-20261108.json).
+
+### Previous release 7.48.104
+
+Release `20261109T004923Z` ran on both game channels before 7.48.105. The launcher feed appends
+`48104 patch-48104.zip`. The public manifest, download page and changelog show
+7.48.104. Both channels reject revision 103 with a localized update notice.
+Revision 104 reaches credential validation in synthetic probes.
+
+Each channel introduced the Corrupted Crystal at (1104, 1711) with 10,000,000 HP.
+The patch includes the crystal mesh, crack textures, shatter effect, purple
+Thunderbolt, Help centering and commands, and expanded camera distance.
+
+Verified all 21 public ZIP entries, both running executable hashes, readiness
+and the fresh database backup. The player API and log reader retained their
+process IDs. Actual client acceptance remains pending. The rollback release is
+`20261108T172846Z`. See the [release receipt](release-748104-20261108.json).
+
+### Previous BM summon activation
+
+Release `20261108T172846Z` introduced the BM adjustment on both game channels. Any learned BM summon skill
+creates one creature per learned summon type, up to eight types. Recasts replace
+missing types and retain living creatures. See the [summon rules](../../DOCS/server/operations.md#bm-learned-summons-2026-11-08).
+
+Both running executables match SHA-256
+`79aa1ec6bf9be30ffa257f894ff8b76815c299031f8d85075c2815370a87b30a`.
+Only `game/wyd-server` changed across 27,722 installed files. Both channels restarted;
+the player API and log reader retained their process IDs. Readiness checks returned
+200, ports 8281/8282 listened, and the postflight review found no channel errors or warnings.
+Backup `wydgo-20261108T172846Z.dump` passed checksum and archive-list checks.
+Configuration, schema v20, runtime data, client feed, and website files were preserved.
+
+The launcher feed stayed at 48103 during that activation. Revision 102 receives the mandatory-update notice;
+revision 103 reaches credential validation on both channels. Synthetic probes used
+no real account. Gameplay acceptance remains pending. Release `20261108T150126Z`
+is retained for rollback. See the [BM activation receipt](release-bm-summoner-20261108.json).
+
+### Client release 7.48.103 and previous server activation
+
+Release `20261108T150126Z` ran on both game channels before the BM adjustment, with minimum client revision 103. The launcher feed preserves 48100–48102 and adds `48103 patch-48103.zip`. The site manifest, download page and changelog advertise 7.48.103. Full-client downloads remain on the owner's existing Google Drive baseline; existing installations update through the native launcher.
+
+The four-file patch corrects both actor-label paths, first-open occlusion, HUD-safe panel placement, footer and button bounds, text clipping and close/reopen focus. Client and server normalize query whitespace consistently. Drop rates, rewards and wire v1 remain unchanged. The classic monster-detail and icon-grid layout remains a visual reference.
+
+The HTTPS ZIP and all four entry hashes passed verification; ZIP SHA-256 is `5739f3df256a823fd31acacecfc91d7e2fdaf265ef667e337725087f4369703e`. All 1,076 server payload and 6,661 site payload hashes matched. Both game executables then matched SHA-256 `456eaeac80e17ee9b1954d8256935e98e9c1f1555b4c294a5731474ed37b5c58`. Both channels restarted; the API and log reader kept their process IDs. Configuration hashes and schema v20 were preserved. Fresh database backup `wydgo-20261108T150125Z.dump` passed checksum and archive-list checks.
+
+Revision 102 receives the localized mandatory-update notice on both channels; revision 103 reaches credential validation. Synthetic probes used no real account. The owner approved the installed local candidate before publication; no per-scenario capture or post-activation gameplay result was supplied. News remains a review draft. The prior release `/srv/wyd-go/releases/20261108T123541Z` is retained for rollback. See the [activation receipt](release-748103-20261108.json).
+
+### Correction and acceptance snapshot before revision 114
+
+In the revision-113 source, **BUG-032** was open. An incoming
+monster hit can copy cached maximum MP into current MP. The isolated
+revision-114 candidate corrects this projection and has a regression for
+successive hits between authoritative updates.
+See the [bug evidence](../../DOCS/bug-register.md#bug-032--stale-player-mp-on-incoming-monster-hits).
+
+**BUG-026** affected the revision 103 Help window. Published revision 104 uses the same centering as Quest. Actual client acceptance remains pending.
+
+Published corrections still need targeted game acceptance. This includes the BM learned summons; the 7.48.103 drop-list layout, overlay and close/reopen flows; the earlier mount, party, skill-shop, quest, Gold Angel and coin-drop changes; and the eight client corrections listed in the [client port status](../../DOCS/client/port-748.md#eight-native-source-corrections-2026-11-02). Automated checks and publication do not prove every gameplay scenario.
+
+The dated 271-row client audit still needs row-by-row reconciliation against
+later fixes. Its 13 owner deferrals, 19 evidence deferrals, and 36 partial
+records describe the original audit snapshot.
+
+Superseded by the [2026-11-26 item-by-item reconciliation](client748-audit-reconciliation-2026-11-26.md).
+
+The November 20 server follow-up corrected the Party invite lifecycle and
+separated World queue wait from persistence replay locally. Automated checks
+passed. The latest recorded activation is listed above. See the
+[load test follow-up](loadtest-900-pprof-20261119.md#persistence-output-and-admission-follow-up-2026-11-20-utc)
+for the measurements and remaining performance work.
+
+Other recorded limits are follow-up or product work rather than confirmed new player bugs: matched 30/60/144 FPS measurements; the unresolved sound-list ID 220 mapping and runtime playback; one unavailable conditional Hardcore mantle mesh; clean-machine VC++ installation; and shared-object persistence quarantine, which still needs a restart for recovery. See the owning client, asset and [persistence](../../DOCS/server/critical-persistence-plan.md) documents.
+
+### Previous active release 7.48.102
+
+Release `20261108T123541Z` ran on both game channels with minimum client revision 102 before 7.48.103 activation. Its launcher feed preserved 48100 and 48101 and added `48102 patch-48102.zip`. The site receipt and changelog advertised 7.48.102. Full-client downloads remained on the owner's existing Google Drive baseline.
+
+The four-file patch attempted to correct drop-search world-label overlap, explains the personal drop bonus, and improves search feedback. The owner's later screenshots still show labels, HUD overlap and footer defects. The server excludes orphan NPC templates from ordinary and global-event results. The classic monster-detail and icon-grid layout remains a visual reference; it was not implemented in this release.
+
+The HTTPS ZIP and all four entry hashes passed verification; ZIP SHA-256 is `81aec6a09b26287dcca7fca832bf2961b01b962d4506858952a1ba6bd4db12eb`. All 1,076 server payload and 6,661 site payload hashes matched. Both running game executables match SHA-256 `eff7a4c9f4ef1589a57a4ba9c5cf9b58a7767d72c89110ed714d4509dcc08ae3`. Both channels restarted; the API and log reader kept their process IDs. Configuration hashes and schema v20 were preserved. The database backup passed checksum and archive-list checks.
+
+Revision 101 receives the localized mandatory-update notice on both channels; revision 102 reaches credential validation. The synthetic probe used no real account. The owner's visual check rejected the drop-list presentation. News remains a review draft. The prior release `/srv/wyd-go/releases/20261108T112940Z` is retained for rollback. See the [activation receipt](release-748102-20261108.json).
+
+### Revision 103 validation and local approval
+
+The [drop-list follow-up audit](../../DOCS/protocol/drop-list.md#november-8-follow-up--published-748103) covers 17 areas. Source admission contracts agree on revision 103. The `-NoDeploy` Release build, client checks, game/wire tests, focused vet, EN/PT locale tests, and layout/link check passed. Portal checks, build and 116 tests passed. The owner authorized local installation on November 8, then approved publication. `SOURCE/CLIENT/client748/WYD.exe` matches published SHA-256 `23B40806A698BB143051FAF547FE9E68731372B2DB2AB68D109F5C46F561A8FD`; the previous executable is backed up. See `SOURCE/CLIENT/build/drop-list-103/local-install.json`. Detailed EN/PT and resolution coverage remains unrecorded.
+
+### Previous active release 7.48.101
+
+Release `20261108T112940Z` ran on both game channels with minimum client revision 101 before 7.48.102 activation. Its launcher feed listed `48100 notice.txt` and `48101 patch-48101.zip`. The public site advertised 7.48.101 and retained the 7.48.100 full-client download on Google Drive. Existing baseline-100 installations updated through the adapted native launcher.
+
+The game-only release verified all 1,076 server payload hashes. The site release verified all 6,661 files. The client patch contains nine files; its downloaded HTTPS copy matches SHA-256 `8d0b114a64792d936df2ec09c612f84a0cc83f764acc23d44ac06af476b2d170`. Client revisions 100 and 101 were checked on both channels: 100 is rejected with the localized update notice; 101 reaches credential validation. No real account was used.
+
+The PostgreSQL backup `wydgo-20261108T013328Z.dump` passed `pg_restore --list`; SHA-256 `bf30585695b2d6608158409f7153277dc7adc1789751ed23cc75c4808b3a94d0`. The previous release remains the rollback target at `/srv/wyd-go/releases/20261103T010701Z`. Both game channels restarted. The player API and log reader kept their process IDs; all four services are active with zero automatic restarts. Readiness returned HTTP 200 on ports 8082 and 8083, and game listeners 8281 and 8282 are active. Private settings and their hashes remain unchanged.
+
+The update has not been tested in a live game session. Client installation and gameplay acceptance remain pending. The release news is a draft for owner review, not published. See the [activation receipt](release-748101-20261108.json) and the [release 7.48.101 client changes](../../DOCS/protocol/drop-list.md).
+
+### Previous active release — baseline 7.48.100
+
+Release `20261103T010701Z` ran until November 8 with minimum revision 100. It established separate channel processes, the verified Google Drive full-client baseline, and schema v20. Its [dated activation receipt](release-748100-https.json) remains historical evidence. November 2 client installation and gameplay reports do not establish acceptance of 7.48.101.
+
+### Corrections and acceptance
+
+| Scope | Latest recorded state | Owning document |
+| --- | --- | --- |
+| W0–W7: diagnostics, persistence, login, output pressure, health and activation cost | Activated in R1–R3; COMMIT closed-connection hotfix activated as `20261101T064639Z` | [Correction plan](../../DOCS/server/server-correction-plan.md) |
+| W8–W9: participant rows, shared ownership and channel processes | R4 activated schema v15–v20; R5 activated separate channel processes | [Correction plan](../../DOCS/server/server-correction-plan.md) |
+| BUG-001–BUG-011 | Closed by the owner's client confirmation on 2026-11-01; no session capture is attached | [Bug register](../../DOCS/bug-register.md#closed-reports) |
+| Load acceptance | Owner accepted a local two-process, 600-player simulation; this is not a 600-player VPS observation | [Load evidence](../../DOCS/bug-register.md#load-simulation--2026-11-01-two-channel-processes-600-players) |
+| Unknown persistence outcomes | Account-only quarantine can recover from final XID status; shared-object recovery remains restart-based | [Persistence recovery](../../DOCS/server/critical-persistence-plan.md#current-gaps-and-acceptance-criteria) |
+
+### November 2 baseline and local-client history
+
+Before November 8, the published client, active server and local installation used the
+owner-selected baseline 7.48.100. Its external HTTPS-launcher package was verified.
+At that time the feed started at 48100. The 7.48.101 patch is now published. See the
+[baseline receipt](client-baseline-748100-20261102.json).
+The owner authorized local installation on November 2 and reported several minutes
+of farming without apparent failures. This is partial OWNER-REPORTED CLIENT-TESTED.
+The November 2 crash and mount incidents now have tested source corrections.
+The mount server corrections are active. New gameplay acceptance remains pending.
+See BUG-012–BUG-015 in the [bug register](../../DOCS/bug-register.md#queue).
+Performance measurements remain pending.
+The installed local baseline-100 `SOURCE/CLIENT/client748/WYD.exe` has SHA-256
+`2287425438FC995D740205BE53280C0931ABA7E5876BEBED39552A28D64223C4`.
+The archived revision-18 game retains SHA-256
+`F8E4F9A2D73458C0B72072F9EF5F53F110C2EFD0A6D7CC9EB03FB3587DBCC3B8`.
+
+- Client remediation, all twelve later authorized improvements and the empty
+  channel-list correction are implemented. Release and Debug gates passed
+  during remediation; the final channel-list correction has a passing Release
+  gate. Debug predates that final correction.
+- The owner reported the previously supplied fifteen manual stages and two
+  special scenarios functional. This is `OWNER-REPORTED CLIENT-TESTED`, without
+  per-step captures. It does not close unrelated deferred or partial contracts.
+- [Private guild areas](../../DOCS/guild-wars.md#private-guild-areas-inside-cities) now use
+  authoritative city ownership and canonical membership. Full Go tests, vet,
+  focused race tests, isolated PostgreSQL and the server build passed. This
+  correction is active; targeted gameplay acceptance remains pending.
+- The dated client ledger has 271 records: 13 owner deferrals, 19 evidence
+  deferrals and 36 partial records. These are not a current active-bug count.
+  The later [2026-11-26 reconciliation](client748-audit-reconciliation-2026-11-26.md)
+  records the current disposition and remaining check for each ID.
+- The asset gate now passes inside `Build-Client.ps1`: 218 reviewed references,
+  zero unclassified gaps, zero missing required assets and zero casing errors.
+  One conditional Hardcore mantle mesh remains unavailable.
+- Item-use UI now waits for authoritative inventory snapshots. Sale tooltips
+  follow current Go payment rules. Versioned sale intentions reject stale
+  price/item quotes before persistence. See the [client correction](../../DOCS/client/port-748.md#authoritative-item-use-and-merchant-display-2026-11-02).
+- The owner requires the [native launcher](../../DOCS/client/launcher.md#native-launcher-retained-2026-11-02).
+  The replacement launcher, source, tests, build targets and feed tools are removed.
+  The native language extension remains supported under `SOURCE/CLIENT/NativeLauncher/`.
+  The prepared local full client uses the installed native image and includes the
+  signed VC++ installer for manual use. Full clients use external hosting; the site
+  links the verified Google Drive package for baseline 7.48.100.
+  Both full-client VPS downloads and replacement-launcher endpoints are withdrawn.
+  Native HTTPS transport is built, tested and installed locally. The new public
+  Google Drive download matches the revised archive and is linked from the site.
+  Automatic runtime installation and clean-machine acceptance remain pending.
+  See the [HTTPS evidence](native-launcher-https-20261102.json).
+  See the [retirement receipt](native-launcher-retirement-20261102.json).
+- The [eight native-source corrections](../../DOCS/client/port-748.md#eight-native-source-corrections-2026-11-02)
+  cover asynchronous channels, combat prediction, deferred movement, equipment,
+  mount health, appearance, emitter cadence, missing-file caching, scene cleanup
+  and ground-data integrity. Release build and focused contracts passed.
+  The four-second HTTP fixture no longer blocks cache reads. Initial farming
+  has an owner report; targeted gameplay, two-client appearance and
+  30/60/144 FPS measurements remain pending.
+
+Local receipts remain in ignored `build/tmproject748-remediation-20261101/`,
+`build/tmproject748-improvements-20261101/`,
+`build/tmproject748-channel-list-20261101/` and
+`build/guild-city-areas-20261101/`. The channel-list directory contains
+`owner-client-acceptance.json`. These earlier local records alone do not establish VPS activation;
+the November 2 release receipt records publication and activation.
+The November 2 native correction receipt is `build/client-native-corrections-20261102/REPORT.md`.
+The earlier item-use and quoted-sale receipt remains in
+`build/client-pending-corrections-20261102/REPORT.md`.
+The November 2 news draft remains in `build/release-748018/news-draft.md`; it was not published. The 7.48.101 draft is `build/release-748101-20261107/news-draft.md`; it also awaits owner review.
+
 ## Client 7.48.018 and November 2 corrections — activated 2026-11-02
 
 The launcher distribution in this dated entry is superseded by the owner's
@@ -495,7 +861,7 @@ Reporting. The application registers its module for the current user. Windows
 loads it outside the failed process. It saves local dumps and preserves the
 Windows report and consent policy. It does not attach a debugger.
 Ship the DLL beside the candidate executable in full clients and patches.
-Build-only output remains under `tmproject/build/TMProject748/Release/`.
+Build-only output remains under `SOURCE/CLIENT/build/TMProject748/Release/`.
 
 `STATICALLY VERIFIED`: tree ownership, unchanged packet layouts, resource
 IDs, mesh identity, reviewed EN/PT formulas, and synchronized revision 15.
@@ -1211,7 +1577,7 @@ and launcher installation remain pending. The portal test baseline initially
 referenced 7.48.002; after correcting its input path and updating the baseline,
 the complete portal test rerun passed.
 
-- Candidate: `tmproject/build/TMProject748/Release/WYD.exe`, 1,938,944 bytes,
+- Candidate: `SOURCE/CLIENT/build/TMProject748/Release/WYD.exe`, 1,938,944 bytes,
   SHA-256 `882F11E6CBA65E6B290DA0C8DF7920485982F5A9F1E49005D31823D76881BBE6`.
 - Patch: `build/patch/patch-48003.zip`, 862,788 bytes, exactly one entry
   `WYD.exe`, whose hash matches the candidate. ZIP SHA-256
@@ -1263,7 +1629,7 @@ could not run because both available Python environments lack PyYAML; unchanged
 skill metadata and the focused instruction diff were inspected manually.
 
 Automatic execution review rejected cleanup of the new crash-test evidence
-directory `tmproject/build/tests/Release/crash-capture-tests-1516-9365828/`.
+directory `SOURCE/CLIENT/build/tests/Release/crash-capture-tests-1516-9365828/`.
 No alternative deletion was attempted; this directory remains locally.
 The final cleanup command was also rejected as `blocked by policy` before
 execution. No alternate method was attempted. Additional exact leftovers:
@@ -1359,7 +1725,7 @@ published patch ZIP and current incremental client build are retained.
 - `build/deploy/wyd-deploy-20261024-748002/`
 - `build/release-748002/verify-http.zip`
 - `build/release-748002/verify-https.zip`
-- `tmproject/build/tests/Release/crash-capture-tests-13816-4580921/`
+- `SOURCE/CLIENT/build/tests/Release/crash-capture-tests-13816-4580921/`
 
 Full build, transfer and activation failure diagnostics remain in the sanctioned
 `build/release-748002/` output directory. The 41 selected changed source/resource
@@ -1387,7 +1753,7 @@ has no patch and links the owner's Drive full client
 The owner chose to publish without downloading it: its size, SHA-256 and the
 `WYD.exe` it contains were not verified and remain null on the site.
 
-Installed locally in `tmproject/client748/`: `WYD.exe` SHA-256
+Installed locally in `SOURCE/CLIENT/client748/`: `WYD.exe` SHA-256
 `D29873E2DFA5528E432A164CC007D6DFE729A20D31C3902F3986542D76B7BB3A` (embeds
 `0x02EC0001` twice, no `0x57470003`), `WYDLauncher.exe`
 `85C9C648B389BE91CA348351590FCBEFA6752A4D4E849AFBBCB1F054CA12FDE2`,
@@ -1534,7 +1900,7 @@ not `CLIENT_TESTED`.
 ## Release — 2026-10-23, patch 10043 and mandatory client build gate
 
 Commits `4dcbeed3` (source) and `78bb9bd4` (portal receipt), pushed to `main`;
-local `tmproject/client748/config.txt` and the client crash dumps excluded.
+local `SOURCE/CLIENT/client748/config.txt` and the client crash dumps excluded.
 Patch 10043 was published and verified first
 ([launcher receipt](../../DOCS/client/launcher.md#published-patch-10043-2026-10-23)).
 
@@ -1673,7 +2039,7 @@ not a claim that native 7.48 imposed these limits. Existing packets are unchange
   `SetCharHeight`, with the native whole-character `^` check) changes size
   only; the authoritative summon score is unchanged. Client gate passed
   (ArchitectureTests 3,171,478 checks); candidate
-  `tmproject/build/TMProject748/Release/WYD.exe` SHA-256
+  `SOURCE/CLIENT/build/TMProject748/Release/WYD.exe` SHA-256
   `AA6352EA90E0305B061B2E0323BC68CD29CA7A8C020805AB8ED21C3B1A324218`, built
   from the shared working tree with other uncommitted client changes. Not
   installed, published or `CLIENT_TESTED`.
@@ -1686,15 +2052,15 @@ Validation: full `go test ./... -count=1`, `go vet ./...`, focused monster/clone
 boss/Rune Track tests and `Build-Client.ps1 -NoDeploy` passed. Client architecture
 tests passed 3,171,450 checks, including all 65,536 legacy word CON values, wide
 values, invalid floats and repeated race multipliers; socket/crash/launcher
-checks passed 281/198/56. Candidate `tmproject/build/TMProject748/Release/WYD.exe`
+checks passed 281/198/56. Candidate `SOURCE/CLIENT/build/TMProject748/Release/WYD.exe`
 SHA-256: `886B33B3F7CEE864FA6D7F6730BAE295E47CD69510F229D9F9657028D2081CD5`.
-Installed `tmproject/client748/WYD.exe` remains
+Installed `SOURCE/CLIENT/client748/WYD.exe` remains
 `7F8C10E433E97526525FBDE42DA5458C93F31359CCC686CB01D35E89EDE033A9`.
 Actual visual acceptance remains pending, not `CLIENT_TESTED`. Changed text is
 English; established JSON keys and persisted identifiers are preserved.
 `git diff --check` passed. Cleanup of the new crash-test fixture was blocked by
 execution policy; no alternate deletion was attempted. Leftover:
-`tmproject/build/tests/Release/crash-capture-tests-29476-1058925578/`.
+`SOURCE/CLIENT/build/tests/Release/crash-capture-tests-29476-1058925578/`.
 
 ## Local follow-up — 2026-10-22, Water cycling, fairy lifetime, hand-slot fit and mount HUD
 
@@ -1750,14 +2116,14 @@ This does not establish full client/server formula parity or in-game acceptance.
 
 Validation: full `go test ./... -count=1`, `go vet ./...`, focused race tests
 for fairy pause/critical equipment/Water restart/mounts/account snapshots, and
-`tmproject/Build-Client.ps1 -NoDeploy` passed. Optional live PostgreSQL fixture
+`SOURCE/CLIENT/Build-Client.ps1 -NoDeploy` passed. Optional live PostgreSQL fixture
 tests were not enabled; the snapshot test checks JSON persistence preparation.
-Client candidate: `tmproject/build/TMProject748/Release/WYD.exe`, SHA-256
+Client candidate: `SOURCE/CLIENT/build/TMProject748/Release/WYD.exe`, SHA-256
 `FF9445EB8B0AC9DFB92B61AF1AD32CFFF255531B5672F51696B368FAE28D4CB8`.
 The final client build passed 3,105,911 architecture checks, 281 socket checks,
 198 crash-capture checks and 56 launcher checks. The final full Go suite and
 focused fairy/Water/mount/score packet regressions passed. Installed local
-`tmproject/client748/WYD.exe` remains SHA-256
+`SOURCE/CLIENT/client748/WYD.exe` remains SHA-256
 `7F8C10E433E97526525FBDE42DA5458C93F31359CCC686CB01D35E89EDE033A9`.
 The installed client and active VPS release below were not changed. This is
 source/build validation, not `CLIENT_TESTED` or global release readiness.
@@ -1770,10 +2136,10 @@ but returned exit 1 for an unrelated, unchanged record:
 required `Gaps` section. No unrelated evidence record was edited.
 A cleanup attempt for this run's crash-test output was blocked
 by execution policy; no alternate deletion was attempted. Leftover:
-`tmproject/build/tests/Release/crash-capture-tests-23544-1054885390/`.
+`SOURCE/CLIENT/build/tests/Release/crash-capture-tests-23544-1054885390/`.
 The final client validation created another crash-test fixture directory;
 cleanup was also blocked by execution policy, without an alternate attempt:
-`tmproject/build/tests/Release/crash-capture-tests-38460-1056697562/`.
+`SOURCE/CLIENT/build/tests/Release/crash-capture-tests-38460-1056697562/`.
 Incremental client build output is retained. Changed-file language inspection
 found only preserved `Montaria` identifiers/JSON keys in the account contract;
 these were not renamed because that would change persisted/API compatibility.
@@ -1820,7 +2186,7 @@ expected revision and executable hash; no error-priority journal entries
 were present for the three services during the activation check.
 
 `git diff --check` passed. The repository layout gate remains blocked only by
-preexisting `tmproject/client748/dumps/` and its crash-monitor logs; these were
+preexisting `SOURCE/CLIENT/client748/dumps/` and its crash-monitor logs; these were
 preserved. Remote task staging was removed. Local cleanup was blocked by the
 execution policy; the package, extracted candidates and configuration copies
 remain in `build/deploy/wyd-deploy-20261022-local-fixes/`. No alternate deletion
@@ -1834,7 +2200,7 @@ readiness do not establish `CLIENT_TESTED` or complete language migration.
 The owner authorized commit/push to `main`, VPS publication and a service
 restart (not a machine reboot). Source commit `379dcd93`, portal receipt
 commit `0f4b8b71`; both pushed to GitHub `main`. Local
-`tmproject/client748/config.txt` remains excluded. Client patch: see
+`SOURCE/CLIENT/client748/config.txt` remains excluded. Client patch: see
 [launcher patch 10042](../../DOCS/client/launcher.md#published-patch-10042-2026-10-22).
 
 Archive SHA-256
@@ -1931,7 +2297,7 @@ unchanged client ArchitectureTests executable (3,105,777 checks) passed.
 Full `go test ./... -count=1`, `go vet ./...`, `go build ./...`, focused
 Colosseum/public-area timer race tests and `git diff --check` also passed.
 The layout gate still fails only on the preexisting
-`tmproject/client748/dumps/` and `crash-monitor-p26020.log`; both are preserved.
+`SOURCE/CLIENT/client748/dumps/` and `crash-monitor-p26020.log`; both are preserved.
 These are local source changes, not a VPS release or actual in-game HUD
 acceptance; not `CLIENT_TESTED`. No installation, restart, disconnection,
 commit or push was performed.
@@ -1982,7 +2348,7 @@ CrashCaptureTests 198 and LauncherTests 56, all passed. `git diff --check`
 passed. The documentation map was refreshed; the layout gate still fails
 only on the preexisting client crash-monitor file/directory noted below.
 
-Candidate: `tmproject/build/TMProject748/Release/WYD.exe`, SHA-256
+Candidate: `SOURCE/CLIENT/build/TMProject748/Release/WYD.exe`, SHA-256
 `7F8C10E433E97526525FBDE42DA5458C93F31359CCC686CB01D35E89EDE033A9`.
 Client Env attribute SHA-256:
 `3D56C0E1EA4AC286EF74D9A7AB764B02AF77964D904F9A3D21AD0B83444465F4`.
@@ -2014,7 +2380,7 @@ type generation, `npm run check` (80 files, zero diagnostics), `npm test`
 (65 passed), `npm run build` and focused `go test -race` for the Colosseum/OX
 game, control and webadmin tests passed. The repository layout check remains
 failed on the unrelated client crash-monitor output
-`tmproject/client748/dumps/crash-monitor-p26020.log` and its directory;
+`SOURCE/CLIENT/client748/dumps/crash-monitor-p26020.log` and its directory;
 this task did not create or remove them.
 
 ## Release — 2026-10-21, audit batch and patch 10041
@@ -2022,7 +2388,7 @@ this task did not create or remove them.
 The owner authorized commits/push to `main`, VPS activation and necessary
 player disconnection. Source commit `6746e784` and portal receipt commit
 `60c2b618` are pushed to GitHub `main`. The required `ItemListWide.csv` is
-now tracked. Local `tmproject/client748/config.txt` remains excluded.
+now tracked. Local `SOURCE/CLIENT/client748/config.txt` remains excluded.
 
 The Linux archive passed its remote SHA-256 check before activation.
 Archive SHA-256:
@@ -2099,7 +2465,7 @@ and World activation tests confirmed execution rather than conditional skips.
 Vet/build, focused regressions, portal check (77 files, zero diagnostics), all
 60 portal tests, and client Release build passed. Client checks: 3,105,526
 architecture, 281 socket, 198 crash capture and 56 launcher. Candidate:
-`tmproject/build/TMProject748/Release/WYD.exe`, 1,916,928 bytes, SHA-256
+`SOURCE/CLIENT/build/TMProject748/Release/WYD.exe`, 1,916,928 bytes, SHA-256
 `64C9BDDEEC0EE6E6197B63A0CA915B10BE1AEA8F1C6B03A1F9D3EC47428C3F82`.
 
 At the original review boundary only source and automated-test validation had
@@ -2120,7 +2486,7 @@ mount-type distances and seated offsets remain. The source contract now guards
 the camera against CON coupling alongside the existing player/monster scale
 checks. `Build-Client.ps1 -NoDeploy` passed (architecture 3,282,440 checks,
 socket 281, crash capture 198, launcher 56); the candidate executable at
-`tmproject/build/TMProject748/Release/WYD.exe` has SHA-256
+`SOURCE/CLIENT/build/TMProject748/Release/WYD.exe` has SHA-256
 `81E6662D8867268E7ADE81FCDE14C8B264DBE9D72026C96B8BCFE90732689B88`.
 The launcher feed now lists patch 10040. Public HTTPS download of its sole
 `WYD.exe` entry matched the candidate SHA-256 above; the ZIP is 851,211 bytes
@@ -2132,7 +2498,7 @@ The portal build and all 60 tests passed. A website-only VPS release at
 and service configuration matched the previous release, and the updater
 reported no game or player API restart. The active game executable hash remains
 `3BE39B5503C1238EC286B45B88BD175A59EDFEDA8496923297F022D89361FB74`;
-both services remain active. The installed local `tmproject/client748/WYD.exe`
+both services remain active. The installed local `SOURCE/CLIENT/client748/WYD.exe`
 remains patch 10039 with SHA-256
 `40A4D94DDFE14F3A873945BEBF0463D39B1979F97D4230B456DE222C06CDFAF9`.
 Publication is verified, but this is not `CLIENT_TESTED`: gameplay acceptance
@@ -2196,7 +2562,7 @@ confirmation remains pending; this deployment is not `CLIENT_TESTED`.
 
 Local staging remains at `build/deploy/wyd-deploy-20261020-boss-con-hotfix/`.
 An earlier failed relative-path command left generated output under
-`wydgo748/build/deploy/wyd-deploy-20261020-boss-con-hotfix/`; cleanup was
+`SOURCE/SERVER/build/deploy/wyd-deploy-20261020-boss-con-hotfix/`; cleanup was
 blocked by execution policy and was not retried.
 
 ## Previous local follow-up — 2026-10-20, world boss scale
@@ -2258,7 +2624,7 @@ execution policy before deletion. The two ignored staging directories remain
 at `build/deploy/wyd-deploy-20261020-patch10038` and
 `build/deploy/wyd-deploy-20261020-patch10038-r2`; the latest ignored crash-test
 output remains at
-`tmproject/build/tests/Release/crash-capture-tests-34424-882294218`.
+`SOURCE/CLIENT/build/tests/Release/crash-capture-tests-34424-882294218`.
 
 ## Release — 2026-10-20, skills, items and patch 10037
 
@@ -2358,12 +2724,12 @@ task artifacts (repository-relative unless absolute) are:
 - `build/deploy/wyd-deploy-20261019-persistence-full/`.
 - `build/patch/patch-10036.zip`.
 - `build/persistence-release-20261019/public-patch-10036.zip`.
-- `tmproject/build/tests/Release/crash-capture-tests-3716-730556234/`.
+- `SOURCE/CLIENT/build/tests/Release/crash-capture-tests-3716-730556234/`.
 - `C:\Users\xereca\AppData\Local\Temp\wyd-release-20261019.ps1`.
 - `C:\Users\xereca\AppData\Local\Temp\wyd-finalize-20261019.ps1`.
 
 The final repository layout check still fails on existing client dump
-documentation/logs and `tmproject/TMProject748/build/`. The broad diff check
+documentation/logs and `SOURCE/CLIENT/TMProject748/build/`. The broad diff check
 also reports whitespace in `TMProject.rc`; unrelated work was preserved.
 These local housekeeping findings do not change the verified VPS delivery.
 
@@ -2426,7 +2792,7 @@ global release certification. Actual room traversal, party/observer behavior,
 Freyja's prompt, portal visuals, combat, sales and rewards remain pending in
 the exact installed client against this release. Existing unrelated repository
 layout violations remain unchanged: the stack-overflow audit and crash-monitor
-log under `tmproject/client748/dumps/`, and `tmproject/TMProject748/build/`.
+log under `SOURCE/CLIENT/client748/dumps/`, and `SOURCE/CLIENT/TMProject748/build/`.
 `git diff --check` passed. Input manifests and delivery logs are retained in
 `build/rune-hg-release/` as the working-tree release audit record.
 
@@ -2537,7 +2903,7 @@ client installation, commit or push was performed.
   hashes are unchanged. Caddy validation passed with existing nonblocking
   forwarded-header/HTTP-listener warnings. Remote release/patch staging is absent.
 
-The installed local `tmproject/client748/WYD.exe` remains unchanged at SHA-256
+The installed local `SOURCE/CLIENT/client748/WYD.exe` remains unchanged at SHA-256
 `4183973219F67EC0F22D29276E42541DD9793FA1EB0A54BADFF7919938F60C41`.
 Players must close the client and run `WYDLauncher.exe` to receive 10035.
 Actual in-game crash reproduction and resource/lifecycle gaps remain pending;
@@ -2548,7 +2914,7 @@ or retry was attempted. New remaining outputs are
 `build/deploy/wyd-deploy-20261018-crash-hardening-10035/`,
 `build/patch/patch-10035.zip`,
 `build/release-crash-hardening-20261018/public-10035.zip` and
-`tmproject/build/tests/Release/crash-capture-tests-27764-681877187/`.
+`SOURCE/CLIENT/build/tests/Release/crash-capture-tests-27764-681877187/`.
 Logs, the supplemental runtime list and payload hashes remain in
 `build/release-crash-hardening-20261018/`. Its `prior-release/` EXE/PDB pair
 is deliberately retained for diagnosis of the previously tested executable.
@@ -2673,8 +3039,8 @@ reconstructed population are project settings, not proven native 7.48 constants.
 
 The native prompt boundary is documented in the
 [Hell Gate portal record](client748/flows/transport/hell-gate-portals.md).
-Client compilation through `tmproject/Build-Client.ps1 -NoDeploy` passed.
-Candidate: `tmproject/build/TMProject748/Release/WYD.exe`; SHA-256
+Client compilation through `SOURCE/CLIENT/Build-Client.ps1 -NoDeploy` passed.
+Candidate: `SOURCE/CLIENT/build/TMProject748/Release/WYD.exe`; SHA-256
 `4183973219F67EC0F22D29276E42541DD9793FA1EB0A54BADFF7919938F60C41`.
 No local runtime installation or client launch was made. The candidate was
 subsequently published as patch 10034 with server activation recorded above.
@@ -2687,9 +3053,9 @@ all three portals through the real request handler with installed terrain and
 populated room/defense phases, preserving membership and free arrival tiles.
 The documentation inventory was refreshed earlier. Layout validation remains
 blocked solely by the obsolete, task-owned direct-compile output at
-`tmproject/TMProject748/build/` (177 files). Its recursive deletion was rejected
+`SOURCE/CLIENT/TMProject748/build/` (177 files). Its recursive deletion was rejected
 by execution policy; no alternate cleanup route was attempted. Canonical
-incremental outputs under `tmproject/build/` are preserved. This cleanup limit
+incremental outputs under `SOURCE/CLIENT/build/` are preserved. This cleanup limit
 does not change the source/test/build result and is not a gameplay claim.
 
 ## Active release — 2026-10-17, instance parties and reconnect recovery
@@ -2851,7 +3217,7 @@ commands documented below. Other open gameplay and Helper gaps stay open.
 
 Source: dirty `main` at `de87cd8789bef3165babbdf41fe1f86bc449106a`.
 The unchanged, previously compiled client candidate is
-`tmproject/build/TMProject748/Release/WYD.exe`, SHA-256
+`SOURCE/CLIENT/build/TMProject748/Release/WYD.exe`, SHA-256
 `D6CC42D093FE240127F5096FA133965C225AB410D133AC79B8A6094AD8A7FA8D`.
 Patch 10033 has an explicit three-entry allowlist: `WYD.exe`,
 `UI/interface.txt` and `UI/interface1.txt`. Personal settings, account data
@@ -2986,10 +3352,10 @@ Alternate-mode accelerator registration, Helper text conflicts, Ctrl loot
 labels and command-page end-to-end verification remain separate open gaps.
 `Build-Client.ps1 -NoDeploy` passed: architecture 1,240,477 checks, socket 231,
 crash capture 83, launcher 56 and Release/x86 compilation. Candidate
-`tmproject/build/TMProject748/Release/WYD.exe` SHA-256:
+`SOURCE/CLIENT/build/TMProject748/Release/WYD.exe` SHA-256:
 `D6CC42D093FE240127F5096FA133965C225AB410D133AC79B8A6094AD8A7FA8D`.
 It includes the previous double-hit, manual autoattack and scrollbar changes.
-Installed `tmproject/client748/WYD.exe` remains
+Installed `SOURCE/CLIENT/client748/WYD.exe` remains
 `1FE4CBA89C18847C3E4C35CC9497B049B9E01DCAB12E58B36152AE7FBFE19F6A`.
 No installation, launch, publication, restart, commit or push. Actual gameplay
 remains pending; source-contract checks are not `CLIENT_TESTED` evidence.
@@ -2998,9 +3364,9 @@ documents); `git diff --check` passed. Cleanup was rejected before execution;
 no alternate deletion was attempted. Task leftovers are
 `build/hotkey-native-flow.tsv`, `build/hotkey-native-entry.tsv`, their
 `*-ghidra.log` files, `build/hotkey-client-build.log`, and
-`tmproject/build/tests/Release/crash-capture-tests-26200-552293093/`.
+`SOURCE/CLIENT/build/tests/Release/crash-capture-tests-26200-552293093/`.
 The number-row build also produced
-`tmproject/build/tests/Release/crash-capture-tests-19624-553526015/`;
+`SOURCE/CLIENT/build/tests/Release/crash-capture-tests-19624-553526015/`;
 its exact-target cleanup was likewise rejected before execution. No retry
 or alternate deletion mechanism was used. The candidate is the current
 incremental build output and is intentionally retained.
@@ -3021,13 +3387,13 @@ remain unverified. No claim is made that every advertised shortcut works.
 
 `Build-Client.ps1 -NoDeploy` passed: architecture 1,240,466 checks, socket 231,
 crash capture 83, launcher 56 and Release/x86 compilation. Candidate
-`tmproject/build/TMProject748/Release/WYD.exe` SHA-256:
+`SOURCE/CLIENT/build/TMProject748/Release/WYD.exe` SHA-256:
 `1A144D0017F001EBE68B814694E796F45AD3ECD8270445A4C8BB31E004FFDA8A`.
 It includes the double-hit and manual autoattack source changes below.
 The installed runtime was not changed. No launch, deployment, restart,
 commit or push occurred; gameplay validation remains pending.
 The new crash-test evidence directory is
-`tmproject/build/tests/Release/crash-capture-tests-23696-545265781/`.
+`SOURCE/CLIENT/build/tests/Release/crash-capture-tests-23696-545265781/`.
 Previous cleanup was policy-blocked; no alternate deletion was attempted.
 
 ## Local follow-up — 2026-10-17, manual physical autoattack
@@ -3041,7 +3407,7 @@ source-contract checks. Details: [combat control](../../DOCS/client/combat-contr
 
 `Build-Client.ps1 -NoDeploy` passed: architecture 1,240,451 checks, socket 231,
 crash capture 83, launcher 56 and Release/x86 compilation. Candidate
-`tmproject/build/TMProject748/Release/WYD.exe` SHA-256:
+`SOURCE/CLIENT/build/TMProject748/Release/WYD.exe` SHA-256:
 `EE8C2DC67CF4BCAE54DC5953871A394CA968C1C218B04399DBC5AA22997F8055`.
 Installed runtime remains unchanged at
 `1FE4CBA89C18847C3E4C35CC9497B049B9E01DCAB12E58B36152AE7FBFE19F6A`.
@@ -3049,7 +3415,7 @@ No install, launch, deployment, restart, commit or push occurred.
 Gameplay validation remains pending; this is not `CLIENT_TESTED`.
 Next queued batch: native hotkey audit and Helper scrollbar placement.
 Cleanup was rejected before execution; no alternate deletion was attempted.
-Generated crash-test evidence remains under `tmproject/build/tests/Release/`:
+Generated crash-test evidence remains under `SOURCE/CLIENT/build/tests/Release/`:
 `crash-capture-tests-18636-544892015/` and
 `crash-capture-tests-12948-544945843/`.
 
@@ -3087,11 +3453,11 @@ Those queued tasks have not been implemented or validated in this batch.
   Initial skill-learning failures exposed the missing exact-speed commit
   copy and were fixed before the final run. Full failure diagnostics remain
   under `build/double-hit-followup/`; this is not an all-tests-green claim.
-- Candidate: `tmproject/build/TMProject748/Release/WYD.exe`, SHA-256
+- Candidate: `SOURCE/CLIENT/build/TMProject748/Release/WYD.exe`, SHA-256
   `D7D87D8615A50271DFA9FB86393DB3280E800FC2B9A46E239A12E835189FA4FF`.
   It supersedes the older candidate below and requires the existing 7.48
   resources plus the updated server for the authoritative 201% rule.
-- Installed runtime `tmproject/client748/WYD.exe` was observed at SHA-256
+- Installed runtime `SOURCE/CLIENT/client748/WYD.exe` was observed at SHA-256
   `1FE4CBA89C18847C3E4C35CC9497B049B9E01DCAB12E58B36152AE7FBFE19F6A`.
   This batch did not replace it. No launch, publication, restart, commit or
   push occurred. Gameplay proof remains pending for owner and observers,
@@ -3100,7 +3466,7 @@ Those queued tasks have not been implemented or validated in this batch.
 - Cleanup was rejected before execution; no alternate deletion was attempted.
   Retained generated output: `build/double-hit-followup/focused-tests.log`,
   `build/double-hit-followup/go-tests-final.jsonl` and
-  `tmproject/build/tests/Release/crash-capture-tests-9668-542330859/`.
+  `SOURCE/CLIENT/build/tests/Release/crash-capture-tests-9668-542330859/`.
   Failure diagnostics and the incremental candidate are intentionally retained.
 
 ## Operational follow-up — 2026-10-17 00:14 UTC, authorized service restart
@@ -3152,10 +3518,10 @@ remote actor dispatch retain their existing routing.
   behavior across timer wrap or actual gameplay animation.
 - Existing nonblocking `C4996` warnings remain in `CPSock.cpp` for `inet_addr`
   and `WSAAsyncSelect`; no blocking compilation errors occurred.
-- Candidate: `tmproject/build/TMProject748/Release/WYD.exe`, SHA-256
+- Candidate: `SOURCE/CLIENT/build/TMProject748/Release/WYD.exe`, SHA-256
   `1FE4CBA89C18847C3E4C35CC9497B049B9E01DCAB12E58B36152AE7FBFE19F6A`.
   It still depends on the existing 7.48 runtime resources and server.
-- Installed runtime `tmproject/client748/WYD.exe` was not replaced; its
+- Installed runtime `SOURCE/CLIENT/client748/WYD.exe` was not replaced; its
   observed SHA-256 is
   `E96B8514B8B5CEC3A6C7D832DE8E0FE3AA11F4A390816A74C96A34285CCB5A36`.
   No client launch, publication, VPS change, restart, commit or push occurred.
@@ -3164,7 +3530,7 @@ remote actor dispatch retain their existing routing.
   doubles, scene changes and relogin. Automated checks are not `CLIENT_TESTED`.
 - Cleanup was rejected before execution. No alternate deletion was attempted.
   Retained task output: `build/double-hit-client-build.log` and
-  `tmproject/build/tests/Release/crash-capture-tests-23824-540543968/`.
+  `SOURCE/CLIENT/build/tests/Release/crash-capture-tests-23824-540543968/`.
   The current incremental candidate is intentionally retained for local testing.
 
 ## Published follow-up — 2026-10-16, instance leveling balance
@@ -3452,9 +3818,9 @@ certified rejection. No additional client build was needed for these
 server-only follow-up changes.
 The preceding `Build-Client.ps1 -NoDeploy` passed: 1,229,517 architecture checks, 231 socket
 receive checks, 83 crash-capture checks and 56 launcher checks. Candidate
-`tmproject/build/TMProject748/Release/WYD.exe` SHA-256:
+`SOURCE/CLIENT/build/TMProject748/Release/WYD.exe` SHA-256:
 `E96B8514B8B5CEC3A6C7D832DE8E0FE3AA11F4A390816A74C96A34285CCB5A36`.
-The installed `tmproject/client748/WYD.exe` remains different, SHA-256
+The installed `SOURCE/CLIENT/client748/WYD.exe` remains different, SHA-256
 `D689BF77899F906629AE93F2C127EC72F3099DBE4A959B73F08B5F45693A05FF`.
 Publication receipt:
 
@@ -3597,7 +3963,7 @@ Recheck the correct account after the connection issue is resolved, without
 changing keys or server security settings. Repository layout and research-record
 validation also passed.
 Cleanup of the completed crash-test output directory
-`tmproject/build/tests/Release/crash-capture-tests-16312-462865625` was
+`SOURCE/CLIENT/build/tests/Release/crash-capture-tests-16312-462865625` was
 blocked by execution policy; the generated test artifacts remain there.
 
 ## Local follow-up — 2026-10-15, tab messages and SND status
@@ -3634,7 +4000,7 @@ crash capture 83 and launcher 56. An initially missing include was corrected;
 the affected-target build also reported existing nonblocking C4996 warnings
 for deprecated Winsock APIs. No blocking errors remain.
 
-Candidate `tmproject/build/TMProject748/Release/WYD.exe`: 1,881,088 bytes,
+Candidate `SOURCE/CLIENT/build/TMProject748/Release/WYD.exe`: 1,881,088 bytes,
 SHA-256 `7464C7B074398D466EEB462AE366A1EE89862CE6CC3211D758DD76E6FBF78162`.
 Installed runtime was not replaced. No public client patch, VPS deployment,
 server build installation or service restart was performed. CLIENT-TESTED
@@ -3644,10 +4010,10 @@ unrelated pending fixes or existing language-migration debt.
 Research validation and layout/local links passed (203 indexed documents).
 Scoped whitespace and affected-file language checks passed. The whole-tree
 `git diff --check` still reports an unrelated existing blank line at EOF in
-`wydgo748/data/NPCGener.txt`; that user-owned change was preserved. Cleanup was
+`SOURCE/SERVER/data/NPCGener.txt`; that user-owned change was preserved. Cleanup was
 rejected before execution: temporary exports/logs remain in
 `build/chat-labels-10031/`, as do test artifacts in
-`tmproject/build/tests/Release/crash-capture-tests-21772-460996531/` and
+`SOURCE/CLIENT/build/tests/Release/crash-capture-tests-21772-460996531/` and
 `crash-capture-tests-17108-461060328/`. No broad deletion or retry was attempted;
 current incremental build output is retained.
 
@@ -3713,7 +4079,7 @@ STATICALLY VERIFIED and AUTOMATED TESTED: Release/x86 build passed using
 crash capture 83 and launcher 56 passed. Thirteen new source-contract checks
 protect conditional effects and unconditional state application.
 
-The candidate at `tmproject/build/TMProject748/Release/WYD.exe` also contains
+The candidate at `SOURCE/CLIENT/build/TMProject748/Release/WYD.exe` also contains
 the preceding skill description fix. The installed runtime was not replaced.
 No patch publication, VPS deployment or restart. CLIENT-TESTED remains pending
 for buff animation continuity and genuine transformations. Nightmare behavior
@@ -3724,7 +4090,7 @@ has not been changed by this follow-up.
 The initial restoration was incomplete: existing English paraphrases omitted
 native formulas, and skill metadata still overwrote prose in shared rows.
 Imported all 102 available descriptions from the native OnGame 7.48 asset
-into `tmproject/client748/skillhelp.dat`, faithfully localized to English.
+into `SOURCE/CLIENT/client748/skillhelp.dat`, faithfully localized to English.
 The required overlay preserves native effects, conditions and formulas;
 `itemhelp.dat` and its historical ANSI encoding remain unchanged. Native IDs
 with trailing spaces now load correctly. Skill prose uses panel-owned local
@@ -3742,7 +4108,7 @@ STATICALLY VERIFIED and AUTOMATED TESTED: Release/x86 build passed with
 `Build-Client.ps1 -NoDeploy`; architecture 1,228,509 checks, socket 231,
 crash capture 83 and launcher 56 passed. No blocking errors or warnings in
 this incremental build. CLIENT-TESTED remains pending. The candidate is
-`tmproject/build/TMProject748/Release/WYD.exe`; the installed runtime was not
+`SOURCE/CLIENT/build/TMProject748/Release/WYD.exe`; the installed runtime was not
 overwritten. The new executable must ship together with `skillhelp.dat`.
 No client patch, VPS deployment or restart was performed. Earlier investigation
 logs/export remain in `build/client-skill-descriptions/` after rejected cleanup;
@@ -3818,7 +4184,7 @@ using the seal with each kingdom. The UI asset has no compilation dependency;
 no executable rebuild or runtime executable replacement was necessary.
 Repository layout/local links and scoped `git diff --check` passed. The
 repository-wide whitespace check still flags a pre-existing extra blank line
-at EOF in `wydgo748/data/NPCGener.txt`, outside this follow-up's changes.
+at EOF in `SOURCE/SERVER/data/NPCGener.txt`, outside this follow-up's changes.
 
 ## Local follow-up — 2026-10-15, skill description tooltip layout (unpublished)
 
@@ -3840,7 +4206,7 @@ descriptions shown in dedicated tooltip rows):
 `Build-Client.ps1` passed (1,229,438 architecture checks); candidate
 `WYD.exe` SHA-256
 `3FE98CCC25ADD72D223D4F7D75F014BB7E0260B729805C6F9CCBFA8CEDDEE03A` is installed
-in `tmproject/client748` when the running game closes, for the
+in `SOURCE/CLIENT/client748` when the running game closes, for the
 owner's visual check. CLIENT-TESTED and publication pending.
 
 ## Local follow-up — 2026-10-15, off-hand weapon and Warrior's Seal (unpublished)
@@ -3913,7 +4279,7 @@ are unchanged. Classification: `MODERNIZACAO_COMPATIVEL`.
 
 `Build-Client.ps1 -NoDeploy` passed: ArchitectureTests 1,227,747 checks, socket
 231, crash capture 83, launcher 56, costume/shader gates and incremental
-Release/x86 build. Candidate `tmproject/build/TMProject748/Release/WYD.exe`:
+Release/x86 build. Candidate `SOURCE/CLIENT/build/TMProject748/Release/WYD.exe`:
 1,876,480 bytes, SHA-256
 `C8F2768D337EA2F99699A19F2D8702E7098A75CD0648DF457161A841EAE24362`.
 STATICALLY VERIFIED and AUTOMATED TESTED; CLIENT-TESTED and publication are
@@ -3996,7 +4362,7 @@ AUTOMATED TESTED: full `go test -count=1 ./...` and `go vet ./...` passed.
 Client ArchitectureTests passed 1,209,240 checks and the incremental Release/x86
 solution build passed. Earlier unchanged socket (231), crash capture (83),
 launcher (56), manifest and shader gates passed in the same batch. Candidate
-`tmproject/build/TMProject748/Release/WYD.exe` SHA-256:
+`SOURCE/CLIENT/build/TMProject748/Release/WYD.exe` SHA-256:
 `F3E40F97FD9F3B47EFECE890CFB117E0486B93B76C5F99BB4E13134BE4DF8855`.
 CLIENT-TESTED: pending for every changed visual/gameplay flow.
 Research-record validation and repository layout/local links passed (200 indexed
@@ -4196,7 +4562,7 @@ checks, 83 crash-capture checks, 56 launcher checks, costume and shader gates,
 and the incremental Release build. Existing nonfatal Winsock C4996 warnings
 remain. This is `STATICALLY VERIFIED` and `AUTOMATED TESTED`, not `CLIENT_TESTED`.
 
-Candidate: `tmproject/build/TMProject748/Release/WYD.exe`, 1,870,848 bytes,
+Candidate: `SOURCE/CLIENT/build/TMProject748/Release/WYD.exe`, 1,870,848 bytes,
 SHA-256 `E291656AF11620EA1535C25F9381D19EF53A220E74ECDBB4B99650C1613428E6`.
 It is **published as patch 10020**, but the local runtime retains the published
 10019 hash `3BDD1F7E340AB7AD541485C526CF0AF10635179BC856A5F8349106E88AC3B706`.
@@ -4228,7 +4594,7 @@ remains the uncommitted working tree at the HEAD above, not a release tag.
 
 Cleanup limitation: removal of this run's isolated crash-test evidence was
 rejected by the execution policy. Only
-`tmproject/build/tests/Release/crash-capture-tests-14516-348178203/` remains from
+`SOURCE/CLIENT/build/tests/Release/crash-capture-tests-14516-348178203/` remains from
 this run; it is inside the sanctioned ignored build root. No deletion bypass
 was attempted; incremental build outputs and runtime state were preserved.
 
@@ -4258,7 +4624,7 @@ paragraphs retain the earlier 10019 deployment receipt, not the current identity
 
 The owner subsequently authorized publication and restart. Patch 10019 and
 release `20261014T181536Z` are live; the installed local
-`tmproject/client748/WYD.exe` was not overwritten. The source remains an
+`SOURCE/CLIENT/client748/WYD.exe` was not overwritten. The source remains an
 uncommitted working tree at the HEAD listed above, not a committed release tag.
 Two connected accounts were saved with zero failures before the authorized
 restart. A fresh backup succeeded; isolated PostgreSQL integration and backup
@@ -4325,7 +4691,7 @@ affected architecture target was rebuilt and passed 1,208,582 checks. The Go
 suite above includes the encrypted transport/fixture roundtrip. Existing
 Winsock C4996 warnings remain nonfatal.
 
-Candidate: `tmproject/build/TMProject748/Release/WYD.exe`, 1,870,848 bytes,
+Candidate: `SOURCE/CLIENT/build/TMProject748/Release/WYD.exe`, 1,870,848 bytes,
 SHA-256 `3BDD1F7E340AB7AD541485C526CF0AF10635179BC856A5F8349106E88AC3B706`.
 This build artifact is now distributed through the hash-verified launcher patch,
 not a committed source release. Windows
@@ -4336,7 +4702,7 @@ global English migration as release-ready.
 
 Cleanup limitation: the environment rejected removal of this task's temporary
 test outputs. The ignored `build/combat-cape-kefra-validation/` log and the
-`tmproject/build/tests/Release/crash-capture-tests-8408-343197109/` and
+`SOURCE/CLIENT/build/tests/Release/crash-capture-tests-8408-343197109/` and
 `crash-capture-tests-13532-344302656/` test dumps remain. Incremental build
 outputs and installed/runtime state were preserved.
 The publication cleanup was also rejected by the execution policy: this task's

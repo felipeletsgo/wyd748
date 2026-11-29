@@ -24,7 +24,7 @@ widgets herdados da topologia 7.59+?
 - Exports auxiliares: `.agents/research/client748/exports/ui-focus-ime.tsv`.
 - Source atual: `EventTranslator.cpp`, `NewApp.cpp`, `TMScene.cpp`,
   `TMFieldScene.cpp` e `SControlContainer.cpp` em
-  `tmproject/TMProject748/`.
+  `SOURCE/CLIENT/TMProject748/`.
 - Servidor: não há regra de gameplay neste fluxo; intenções originadas em
   controles continuam sujeitas à autoridade do WYD-Go.
 
@@ -279,7 +279,7 @@ ser usado como autoridade de gameplay.
 
 ## Lacunas
 
-- testar no `tmproject/client748/project.exe` composição real, troca de foco,
+- testar no `SOURCE/CLIENT/client748/project.exe` composição real, troca de foco,
   abrir/mudar/fechar candidatos e ausência de contexto;
 - testar troca de cena, logout e relogin durante/após composição;
 - confirmar visualmente clipping da página agregada em resoluções suportadas.
@@ -293,7 +293,7 @@ ser usado como autoridade de gameplay.
   `Release|Win32` v145 sem deploy passou, incluindo `ArchitectureTests` com
   `41231` checks. O candidato tem SHA-256
   `1FE6D0877AB0B68716636B9F9DF4B9EDCFD3F591E98B37F0AF4D4A6531D598F5`;
-  o `tmproject/client748/project.exe` preservado nao foi substituido.
+  o `SOURCE/CLIENT/client748/project.exe` preservado nao foi substituido.
 - Estado de entrega: `STATICALLY VERIFIED`; o build não promove a ficha a
   `CLIENT_TESTED`.
 - Client real: não executado. Nenhuma alegação `CLIENT_TESTED` é permitida para

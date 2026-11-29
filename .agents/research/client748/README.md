@@ -27,7 +27,7 @@ references/client748/WYD.exe
 8AA2F918844BCE3AFE21F1204F69757A443E32EB2F2F616936B1D9BFE215F593
 ```
 
-The active candidate is `tmproject/client748/project.exe`; a source commit
+The active candidate is `SOURCE/CLIENT/client748/project.exe`; a source commit
 or a `-NoDeploy` build does not update it. Bind any executed-client result
 to the actual executable and assets used, not to a historical handoff hash.
 
@@ -138,7 +138,7 @@ static/source checks and builds do not substitute for execution. The
 The historical full decompilation corpus and its metadata are local-only
 research inputs. Do not assume that a dated path in a handoff exists now.
 The currently reused recovered project is `WYD748`, program `WYD.exe`,
-under the ignored `tmproject/build/native-research/` directory. That is a
+under the ignored `SOURCE/CLIENT/build/native-research/` directory. That is a
 local research cache, not a product dependency or a versioned binary.
 
 The historical corpus listed 4,146 functions; that snapshot count is not a

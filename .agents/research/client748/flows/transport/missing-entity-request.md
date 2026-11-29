@@ -24,7 +24,7 @@ virar uma consulta global do mapa?
   `77EC34161BBB36E3F28B1B25C3FBF09EE2DAC8A0996AD24C7525F3943FD68B9F`.
 - Assets: `NÃO APLICÁVEL`; o request não contém recurso ou UI.
 - Source atual: `TMFieldScene.cpp` e `Basedef.h` em
-  `tmproject/TMProject748/`.
+  `SOURCE/CLIENT/TMProject748/`.
 - Servidor: `internal/game/character_session.go`, `internal/game/security.go`,
   `internal/game/session_drops_test.go` e `internal/wire/opcodes.go`.
 - TMProject posterior e guias: `NÃO APLICÁVEL`; o ABI foi decidido pelo

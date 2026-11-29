@@ -22,10 +22,10 @@ server persistence.
 
 - Native export: `build/hell-gate/portal-native.tsv`.
 - Native image SHA-256: `8AA2F918844BCE3AFE21F1204F69757A443E32EB2F2F616936B1D9BFE215F593`.
-- Native prompt decompilation: `tmproject/build/native-research/decompiled/FUN_004776c3.c`.
-- Native confirmation decompilation: `tmproject/build/native-research/decompiled/FUN_004640e5.c`.
-- Current prompt adaptation: `tmproject/TMProject748/internal/app/scenes/TMFieldSceneMovement.cpp`, `TMFieldScene::UpdateTeleportPrompt`.
-- Current confirmation callback: `tmproject/TMProject748/internal/app/scenes/TMFieldScene.cpp`, message case `16`.
+- Native prompt decompilation: `SOURCE/CLIENT/build/native-research/decompiled/FUN_004776c3.c`.
+- Native confirmation decompilation: `SOURCE/CLIENT/build/native-research/decompiled/FUN_004640e5.c`.
+- Current prompt adaptation: `SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneMovement.cpp`, `TMFieldScene::UpdateTeleportPrompt`.
+- Current confirmation callback: `SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldScene.cpp`, message case `16`.
 
 The supplied native export and decompilations are unchanged evidence for this
 bounded correction. No Ghidra rerun was required. Server behavior is owned by
@@ -146,5 +146,5 @@ Publication does not replace the pending client/gameplay checks above.
 - `C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Current\Bin\MSBuild.exe tmproject/TMProject748/TMProject748.vcxproj /t:ClCompile /p:Configuration=Release /p:Platform=Win32 /p:BuildProjectReferences=false /m /nologo /v:minimal` — passed with exit code `0`; compile-only, no link, install, deploy, or client launch. The initial object refresh emitted the existing DirectX-header warning `C5298` for a spurious `U+1A` character; the final incremental run rebuilt `TMFieldSceneMovement.cpp` and passed without a new warning.
 - `python -B .agents/skills/wyd-client748-research/scripts/validate_research.py --repo C:\Users\xereca\Documents\PROJETOS\wyd-go` — the new record reported `OK`, while the repository-wide run reported pre-existing missing sections in `flows/combat/persistent-buff-visuals.md` and `flows/ui/instance-runtime-counter-controls.md`; those unrelated records were not changed.
 - Focused gameplay validation — not run. No client installation was changed and no running client was stopped.
-- Full candidate build: `pwsh -NoProfile -File tmproject/Build-Client.ps1 -NoDeploy` passed with exit code `0`; log `build/hell-gate/client-build.log`. Linked candidate `tmproject/build/TMProject748/Release/WYD.exe` has SHA-256 `4183973219F67EC0F22D29276E42541DD9793FA1EB0A54BADFF7919938F60C41`. The final incremental build reported no new warning. No install, launch, publication or restart followed; this is build evidence only.
-- Cleanup limitation: the earlier direct compile created an obsolete duplicate `tmproject/TMProject748/build/` tree (177 task-owned files). After the canonical build succeeded, execution policy rejected removal of that exact duplicate. No alternate deletion was attempted; the sanctioned incremental output is unchanged. Repository layout validation therefore still reports this path, independently of the successful source and candidate checks.
+- Full candidate build: `pwsh -NoProfile -File tmproject/Build-Client.ps1 -NoDeploy` passed with exit code `0`; log `build/hell-gate/client-build.log`. Linked candidate `SOURCE/CLIENT/build/TMProject748/Release/WYD.exe` has SHA-256 `4183973219F67EC0F22D29276E42541DD9793FA1EB0A54BADFF7919938F60C41`. The final incremental build reported no new warning. No install, launch, publication or restart followed; this is build evidence only.
+- Cleanup limitation: the earlier direct compile created an obsolete duplicate `SOURCE/CLIENT/TMProject748/build/` tree (177 task-owned files). After the canonical build succeeded, execution policy rejected removal of that exact duplicate. No alternate deletion was attempted; the sanctioned incremental output is unchanged. Repository layout validation therefore still reports this path, independently of the successful source and candidate checks.

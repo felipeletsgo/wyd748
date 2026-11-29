@@ -28,7 +28,7 @@ globais antes de destruir a janela e encerrar o message loop?
   `%TEMP%\codex-wyd748-lifecycle-149205b7`; todos registram o hash nativo e
   nenhum contém `SCRIPT ERROR`.
 - Source recompilável: `NewApp.cpp` e contratos de packet em
-  `tmproject/TMProject748/`.
+  `SOURCE/CLIENT/TMProject748/`.
 - Servidor: `internal/game/handlers.go`, `internal/wire/codec.go`,
   `internal/wire/opcodes.go` e o gate de tamanho em `internal/game/security.go`.
 
@@ -297,7 +297,7 @@ logout prematuro.
 - Manter o cleanup do `JBlur` como `MODERNIZACAO_COMPATIVEL`; ele fecha um
   owner exclusivo da source e não é apresentado como paridade nativa.
 - Não promover para `CLIENT_TESTED` sem fechar a aplicação real a partir de
-  Field e de uma cena não-Field no `tmproject/client748/project.exe` hasheado.
+  Field e de uma cena não-Field no `SOURCE/CLIENT/client748/project.exe` hasheado.
 
 ## Lacunas
 

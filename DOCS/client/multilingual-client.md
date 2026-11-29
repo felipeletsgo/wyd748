@@ -31,10 +31,12 @@ Language does not select a channel or change citizenship.
 
 Missing, malformed or oversized preferences default to English. Surrounding
 ASCII whitespace is accepted. Arbitrary preference values never become paths.
-A save failure preserves the previous preference, restores the selector and
-blocks Start with an error. Updates preserve `lang.txt`: it is excluded from
-native patch generation. The alternative source launcher and its manifest parser
-were removed at the owner's request; the native extension remains supported.
+Start uses the active preference without rewriting it. This includes the
+English default and a read-only file that already matches the selector.
+A failed change preserves the previous preference and restores the selector.
+Native patches exclude `lang.txt`. The alternative source launcher and its
+manifest parser were removed at the owner's request. The native extension
+remains supported.
 
 The operational `WYDLauncher.exe` remains the adapted OnGame native launcher.
 Its main dialog now includes a language dropdown below the original controls.
@@ -104,13 +106,13 @@ not a release payload. Generate from the repository root:
 python -B tools/client-assets/build_client_locales.py --source 'references/client748/WYD 7.48 PORTUGUES'
 python -B tools/client-assets/build_client_locales.py --source 'references/client748/WYD 7.48 PORTUGUES' --check
 python -B tools/client-assets/test_client_locales.py
-pwsh -NoProfile -File tmproject/Build-Client.ps1 -NoDeploy
+pwsh -NoProfile -File SOURCE/CLIENT/Build-Client.ps1 -NoDeploy
 pwsh -NoProfile -File tools/client-assets/Build-NativeLauncherLanguage.ps1 -NoDeploy
 ```
 
 Omit `-NoDeploy` on the native launcher command to install the tested EXE and
 DLL into `client748`. Its first run preserves the pinned operational launcher
-under `tmproject/build/native-launcher/base/`; subsequent builds reuse that
+under `build/temporary/client-build/native-launcher/base/`; subsequent builds reuse that
 input. `-BaseLauncher` accepts an existing backup with the exact recorded hash.
 The older native branding builder's `references/OnGame/WYD/` input is currently
 absent; rebuilding this extension does not depend on that missing collection.
@@ -131,7 +133,7 @@ No packet or authoritative game-state contract changes in this batch.
 
 ## Validation and remaining delivery
 
-Local installation (2026-10-23): `tmproject/client748/WYD.exe` matches the game
+Local installation (2026-10-23): `SOURCE/CLIENT/client748/WYD.exe` matches the game
 candidate hash below. Both language folders pass regeneration verification.
 `lang.txt` currently selects `PT`; the initial installation used the documented
 English default when that preference was absent.
@@ -140,10 +142,10 @@ This client ships as the 7.48.001 full client: handshake contract v2
 ([client build admission](../login-dispatch.md)). It is distributed as a full
 client, not a patch; the 100xx patch history is retired.
 
-Use `tmproject/client748/WYDLauncher.exe` with its adjacent
+Use `SOURCE/CLIENT/client748/WYDLauncher.exe` with its adjacent
 `WYDLauncherLanguage.dll`. The native update entry point and site feed remain
 unchanged. The alternative launcher and its separate `manifest.txt` protocol
-have been removed. The native extension sources are in `tmproject/NativeLauncher/`.
+have been removed. The native extension sources are in `SOURCE/CLIENT/NativeLauncher/`.
 There is no alternate multilingual launcher executable in the runtime folder. Direct launches of
 `WYD.exe` still read `lang.txt`.
 
@@ -164,11 +166,11 @@ the native launcher build directory also retains installation rollback copies.
   SocketReceiveTests 281, CrashCaptureTests 200 and launcher tests 58.
   C++ integration tests decode both shipped language packs through the real
   loaders. This is automated validation, not `CLIENT_TESTED`.
-- Client candidate: `tmproject/build/TMProject748/Release/WYD.exe`, SHA-256
+- Client candidate: `build/temporary/client-build/TMProject748/Release/WYD.exe`, SHA-256
   `2A2FD180017F8CEE5F151B329EF010C803B8CC0EBD70BFDB80B6DB0AD8CCEECB`.
-- Native launcher candidate: `tmproject/build/native-launcher/Release/WYDLauncher.exe`,
+- Native launcher candidate: `build/temporary/client-build/native-launcher/Release/WYDLauncher.exe`,
   SHA-256 `EEFD20961D78122157915A3AB21B7EA920B3B8596CDDF0EC87FD024114A02180`.
-- Native language extension: `tmproject/build/native-launcher/Release/WYDLauncherLanguage.dll`,
+- Native language extension: `build/temporary/client-build/native-launcher/Release/WYDLauncherLanguage.dll`,
   SHA-256 `003134ABA581FD9802FD0DDFA8D2048D7EA834E14043ED6B8878377E8666BF59`.
 - Native language tests passed with zero failures: real Win32 controls,
   atomic preference saving, reopening, Start forwarding, hook activation,
@@ -238,9 +240,9 @@ class changes, panel reopen and resolution changes remain pending. This fix
 is not `CLIENT_TESTED` and does not close unrelated skill-icon issues.
 
 - Initial local candidate, superseded by the published revision-3 rebuild:
-  `tmproject/build/TMProject748/Release/WYD.exe`, SHA-256
+  `build/temporary/client-build/TMProject748/Release/WYD.exe`, SHA-256
   `627A97DF444BDEC0847CD947B00B297878373E8FE5EC9F6835BD3643A45F1FD6`.
-- Installed runtime: `tmproject/client748/WYD.exe`, unchanged during this fix,
+- Installed runtime: `SOURCE/CLIENT/client748/WYD.exe`, unchanged during this fix,
   SHA-256 `80CA48E77A8F83535401B7FE1415E33C9DE873E04F55C0313C844DF7B6A66209`.
 - The initial local check retained revision 2 and did not install or publish.
   The subsequent revision-3 rebuild was published as patch 48003 before the
@@ -252,7 +254,7 @@ is not `CLIENT_TESTED` and does not close unrelated skill-icon issues.
 The focused native evidence validator passes. Automatic execution review
 blocked the cleanup command as `blocked by policy`; it was not retried through
 another mechanism. Task leftovers are `build/ui-text-regression/` (build log)
-and `tmproject/build/tests/Release/crash-capture-tests-2560-5998234/` (isolated
+and `build/temporary/client-build/tests/Release/crash-capture-tests-2560-5998234/` (isolated
 crash-test output). The incremental candidate remains available above.
 
 ### Native caption comparison, October 25
@@ -282,9 +284,9 @@ language changes, relogin and resolution changes remain pending.
 The 17 locale resource tests, focused native-record validator and
 `git diff --check` also passed.
 
-- Local candidate: `tmproject/build/TMProject748/Release/WYD.exe`, SHA-256
+- Local candidate: `build/temporary/client-build/TMProject748/Release/WYD.exe`, SHA-256
   `1144368EED4C048C58335DC45A7837F017A10FCCBCECFD1E34FDBFA93A343A08`.
-- Installed runtime: `tmproject/client748/WYD.exe`, SHA-256
+- Installed runtime: `SOURCE/CLIENT/client748/WYD.exe`, SHA-256
   `882F11E6CBA65E6B290DA0C8DF7920485982F5A9F1E49005D31823D76881BBE6`.
 - Source and candidate only: no local installation, patch publication, VPS
   action, version change, commit or push. Revision 3 remains the last published
@@ -295,7 +297,7 @@ the command ran. No alternate deletion mechanism was attempted. The new
 task-only leftovers are:
 
 - `C:/Users/xereca/AppData/Local/Temp/wyd-caption-native-20261025/`
-- `tmproject/build/tests/Release/crash-capture-tests-17592-33167218/`
+- `build/temporary/client-build/tests/Release/crash-capture-tests-17592-33167218/`
 
 Hardcoded English strings, server-supplied messages and legacy untranslated
 content in the canonical English corpus remain outside this resource batch.
@@ -314,9 +316,9 @@ The installation preference `client748/lang.txt` is explicitly allowed by both
 the ignore rules and layout validator.
 Cleanup of this run's crash-test evidence was blocked by execution policy.
 The retained directory is
-`tmproject/build/tests/Release/crash-capture-tests-50152-1128362296`.
+`build/temporary/client-build/tests/Release/crash-capture-tests-50152-1128362296`.
 The Help/layout rebuild also retained
-`tmproject/build/tests/Release/crash-capture-tests-35276-1129819921`
+`build/temporary/client-build/tests/Release/crash-capture-tests-35276-1129819921`
 after its cleanup command was rejected by execution policy.
 No alternate deletion method was attempted.
 
@@ -324,14 +326,14 @@ The adaptive-caption builds also left the following test-only evidence after
 their cleanup command was rejected by execution policy. No alternate deletion
 method was attempted. Incremental build outputs remain in their normal location.
 
-- `tmproject/build/tests/Release/crash-capture-tests-32816-1146126156`
-- `tmproject/build/tests/Release/crash-capture-tests-48244-1146385578`
-- `tmproject/build/tests/Release/crash-capture-tests-25516-1146469843`
+- `build/temporary/client-build/tests/Release/crash-capture-tests-32816-1146126156`
+- `build/temporary/client-build/tests/Release/crash-capture-tests-48244-1146385578`
+- `build/temporary/client-build/tests/Release/crash-capture-tests-25516-1146469843`
 
 The title-tab follow-up cleanup was also rejected by execution policy. No
 alternate deletion method was attempted. Its remaining temporary output is:
 
-- `tmproject/build/tests/Release/crash-capture-tests-29692-1147563671`
+- `build/temporary/client-build/tests/Release/crash-capture-tests-29692-1147563671`
 - `C:/Users/xereca/AppData/Local/Temp/wyd-caption-panels.png`
 - `C:/Users/xereca/AppData/Local/Temp/wyd-other-caption-panels.png`
 
@@ -407,7 +409,7 @@ Validation completed:
 - `git diff --check`: passed. Existing Winsock deprecation warnings remain
   outside this correction.
 
-Candidate: `tmproject/build/TMProject748/Release/WYD.exe`, SHA-256
+Candidate: `build/temporary/client-build/TMProject748/Release/WYD.exe`, SHA-256
 `D5A36487DA7938E845B58FD91B697E412EE20301251F284502E3CA2F4D549085`.
 The previous candidate identity above is superseded. The installed game
 executable remains SHA-256
@@ -428,6 +430,6 @@ validation and an observed launcher-to-game update flow remain pending.
 
 Cleanup of the new crash-test evidence was rejected by execution policy.
 The retained directory is
-`tmproject/build/tests/Release/crash-capture-tests-3516-1150995812`.
+`build/temporary/client-build/tests/Release/crash-capture-tests-3516-1150995812`.
 No alternate deletion method was attempted. This cleanup limitation does
 not invalidate the successful build or imply publication.

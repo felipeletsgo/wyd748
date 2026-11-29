@@ -16,7 +16,7 @@ describes these actions, but its text alone is not proof.
 ## Evidence boundary
 
 - USED: read-only `references/client748/WYD.exe`, SHA-256 above, and Ghidra
-  project `tmproject/build/native-research/WYD748.gpr`.
+  project `SOURCE/CLIENT/build/native-research/WYD748.gpr`.
 - USED: native `FUN_00454763`, `FUN_0049abde`, `FUN_0040c0f0`, field constructor
   `FUN_004343a4`, destructor `FUN_004358da`, initializer `FUN_00435b13`, and
   character-selection routine `FUN_004528c5`.
@@ -240,9 +240,9 @@ tests target the shared helper. Architecture 1,240,477 checks, socket 231,
 crash capture 83 and launcher 56 passed.
 
 Historical October 17 `Build-Client.ps1 -NoDeploy` exited zero, Release/x86. Candidate:
-`tmproject/build/TMProject748/Release/WYD.exe`, SHA-256
+`SOURCE/CLIENT/build/TMProject748/Release/WYD.exe`, SHA-256
 `D6CC42D093FE240127F5096FA133965C225AB410D133AC79B8A6094AD8A7FA8D`.
-Installed `tmproject/client748/WYD.exe` remains
+Installed `SOURCE/CLIENT/client748/WYD.exe` remains
 `1FE4CBA89C18847C3E4C35CC9497B049B9E01DCAB12E58B36152AE7FBFE19F6A`.
 No installation, launch, publication, restart, commit or push. Real client:
 not run. Source changes and a candidate are not `CLIENT_TESTED` evidence.
@@ -253,7 +253,7 @@ checks. Pure policy checks cover forward/reverse projection, lifecycle gates,
 bounds and blocked terrain. Architecture: 3,282,308 checks; socket: 281;
 crash capture: 198; launcher: 56; all passed. `Build-Client.ps1 -NoDeploy`
 exited zero, Release/x86, without emitted compiler warnings. New candidate
-`tmproject/build/TMProject748/Release/WYD.exe` SHA-256:
+`SOURCE/CLIENT/build/TMProject748/Release/WYD.exe` SHA-256:
 `B20510B20D34651D206C72340B96D2B7314D56B19072AC25678D37183889DE3D`.
 Installed EXE SHA-256:
 `251CF754409F8AE4C0251C9FDD88EDA14C6799E78A377BD0665B6E858FDAFAB0`.
@@ -265,10 +265,10 @@ Win32 inspection of the built PE resource 109 confirmed 55 accelerator entries,
 including Ctrl+Q/W/E/F and Alt+right-bracket with the expected flags. The
 candidate contains the resource; this does not establish runtime dispatch.
 The repository-layout check exits 1 for pre-existing artifacts: the crash
-audit under `tmproject/client748/dumps/`, `tmproject/TMProject748/build/`,
-and `tmproject/client748/dumps/crash-monitor-p31348.log`. They were preserved.
+audit under `SOURCE/CLIENT/client748/dumps/`, `SOURCE/CLIENT/TMProject748/build/`,
+and `SOURCE/CLIENT/client748/dumps/crash-monitor-p31348.log`. They were preserved.
 Cleanup of this batch's exact temporary directory
-`tmproject/build/tests/Release/crash-capture-tests-13484-713942328/` was blocked
+`SOURCE/CLIENT/build/tests/Release/crash-capture-tests-13484-713942328/` was blocked
 by execution policy. No alternative deletion was attempted; the test output
 remains. Current incremental build outputs are intentionally retained.
 

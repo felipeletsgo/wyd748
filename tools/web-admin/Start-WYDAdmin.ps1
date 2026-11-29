@@ -6,7 +6,7 @@ param(
 # Prepare/open the integrated panel. Do not start, restart, or stop the server.
 $ErrorActionPreference = "Stop"
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
-$serverRoot = Join-Path $repoRoot "wydgo748"
+$serverRoot = Join-Path $repoRoot "SOURCE/SERVER"
 $portalRoot = Join-Path $serverRoot "web\portal"
 $configFile = Join-Path $serverRoot "data/config/server.txt"
 if (-not (Test-Path -LiteralPath $configFile -PathType Leaf)) {

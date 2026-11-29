@@ -127,10 +127,10 @@ Client execution, EN/PT layout, focus, Escape, movement blocking and relogin acc
 
 ## Implementation and check results
 
-- [Server search and probability index](../../wydgo748/internal/game/drop_list.go).
-- [Server wire contract](../../wydgo748/internal/wire/drop_list.go).
-- [Client window and lifecycle](../../tmproject/TMProject748/internal/app/scenes/TMFieldSceneDropList.cpp).
-- [Client parser and pending-request state](../../tmproject/TMProject748/internal/wire/DropListPacket.h).
+- [Server search and probability index](../../SOURCE/SERVER/internal/game/drop_list.go).
+- [Server wire contract](../../SOURCE/SERVER/internal/wire/drop_list.go).
+- [Client window and lifecycle](../../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneDropList.cpp).
+- [Client parser and pending-request state](../../SOURCE/CLIENT/TMProject748/internal/wire/DropListPacket.h).
 - Use UIString rows 267–289 and 334–338 for EN/PT drop captions. Row 231 stays reserved.
 - Use D for drop search and P for the [Party tab](party-manager.md).
 
@@ -143,7 +143,7 @@ active-event expiry, per-channel cache invalidation and character-runtime reset.
 The client gate passed 3,202,296 architecture checks, 295 socket checks and 148 crash-capture checks.
 All 22 locale tests passed. The final boss-coverage check is recorded in `build/drop-list-focused.log`.
 
-Client patch 48101 is published at `/patch/patch-48101.zip`; its live SHA-256 is recorded in the [release receipt](../../.agents/research/release-748101-20261108.json). The active server binary and Linux release hashes are recorded in that receipt. Logs remain in ignored `build/` and `tmproject/build/` task outputs.
+Client patch 48101 is published at `/patch/patch-48101.zip`; its live SHA-256 is recorded in the [release receipt](../../.agents/research/release-748101-20261108.json). The active server binary and Linux release hashes are recorded in that receipt. Logs remain in ignored `build/` and `build/temporary/client-build/` task outputs.
 
 ## Published client and search-index correction 7.48.102
 
@@ -195,13 +195,13 @@ GDI tests measured complete EN/PT headings, bonus and notes at UI scales 1, 1.25
 They also checked ellipsis for a 63-byte query. Placement tests cover default scales at 800x600, 1024x768, 1280x720 and 1920x1080.
 `go test ./internal/game -count=1`, `go test ./internal/wire -count=1`, and `go vet ./internal/game ./internal/wire` passed.
 All 22 locale tests and the repository layout/link check passed. No database or economy contract changed; dedicated database/race tests were not rerun.
-Logs: `tmproject/build/drop-list-103/client-build.log`, `tmproject/build/drop-list-103/layout-check.log`, and `build/drop-list-103-game-test.log`.
-The Windows server build also passed. The saved client EXE/PDB pair and file hashes are in `tmproject/build/drop-list-103/`.
+Logs: `build/temporary/client-build/drop-list-103/client-build.log`, `build/temporary/client-build/drop-list-103/layout-check.log`, and `build/drop-list-103-game-test.log`.
+The Windows server build also passed. The saved client EXE/PDB pair and file hashes are in `build/temporary/client-build/drop-list-103/`.
 `validation.json` lists affected source, locale and documentation files. No files were removed.
 `CLIENT-TESTED`: owner approved the installed local candidate before publication. No per-scenario capture was supplied; post-activation gameplay remains unobserved.
 At audit completion, no game was launched, installed executable replaced, or follow-up release published.
-The owner then authorized local installation. On November 8, `tmproject/client748/WYD.exe` was replaced with the verified candidate above.
-The previous executable and its verified hash are preserved; `tmproject/build/drop-list-103/local-install.json` records both identities and the backup path.
+The owner then authorized local installation. On November 8, `SOURCE/CLIENT/client748/WYD.exe` was replaced with the verified candidate above.
+The previous executable and its verified hash are preserved; `build/temporary/client-build/drop-list-103/local-install.json` records both identities and the backup path.
 EN/PT locale files match validated inputs. The agent did not launch the game. The owner then approved the local candidate and requested publication.
 
 Patch 48103 was downloaded over HTTPS and all four entry hashes matched. The HTTP and HTTPS feeds agree.

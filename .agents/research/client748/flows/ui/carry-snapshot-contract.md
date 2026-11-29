@@ -19,7 +19,7 @@ retain 64 structural items with only 63 visual cells, and invalidate trade?
 - USED: the native binary identified above and the existing Ghidra
   decompilations of `FUN_0052EAA9`, `FUN_0052E3C8`, `FUN_0040D13E`,
   and `FUN_0055890A`. The same-identity Carry consumer is already available
-  in the ignored `tmproject/build/native-research/FUN_0052e3c8.c` cache;
+  in the ignored `SOURCE/CLIENT/build/native-research/FUN_0052e3c8.c` cache;
   no repeated export or binary analysis was required.
 - USED: current `MSG_Carry`, `TMHuman::OnPacketCarry`, the 9x7 grid,
   `SGridControlItem` ownership, and `ReceivedPacketDispatch`.
@@ -123,9 +123,9 @@ The resource remains the existing 9x7 grid; no control is created.
 
 ## Current mapping
 
-Source: `tmproject/TMProject748/internal/game/entities/TMHuman.cpp` ::
+Source: `SOURCE/CLIENT/TMProject748/internal/game/entities/TMHuman.cpp` ::
 `TMHuman::OnPacketCarry`; optional UI closure delegates to
-`tmproject/TMProject748/internal/app/scenes/TMFieldScene.cpp` ::
+`SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldScene.cpp` ::
 `TMFieldScene::SetVisibleTrade` and `TMFieldScene::SetVisibleInventory`.
 
 The consumer retains native row-major slots and visible indexes 0..62.

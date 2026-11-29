@@ -18,10 +18,10 @@ and where does the source diverge?
 ## Evidence boundary
 
 - Executable/hash: `references/client748/WYD.exe`, SHA-256 above.
-- Ghidra project/corpus: `tmproject/build/native-research/decompiled`.
+- Ghidra project/corpus: `SOURCE/CLIENT/build/native-research/decompiled`.
 - Assets: the cape length table was read from the PE image at `0x005BB488`.
 - Current source: `TMSky.cpp`, `TMGroundRender.cpp`, `TMItem.cpp`,
-  `TMHumanRender.cpp`, `TMHumanCombat.cpp` under `tmproject/TMProject748`.
+  `TMHumanRender.cpp`, `TMHumanCombat.cpp` under `SOURCE/CLIENT/TMProject748`.
 - Server: not involved; all five are client rendering or targeting rules.
 
 ## Native 7.48 flow

@@ -123,9 +123,11 @@ balance updates retain v1/132 bytes. Purchase envelopes are unchanged.
 
 ### Purchase result, v1
 
-- Success: the native `0x379` confirmation (the client copies the shop item
-  into the Carry slot chosen by the server) and `0x7F20` kind 0 with the new
-  balance.
+- The native fallback maps grid rows 0, 3, and 6 to the compact catalog
+  for prices and purchase requests. It uses the active EN or PT price text.
+- Success sends `0x379` with the sparse grid cell, `0x182` with the committed
+  Carry item, and `0x7F20` kind 0 with the new balance. The item arrives
+  independently of the active shop panel.
 - Rejection: a `0x101` message and no state change.
 
 ### 0x7F22 PremiumBuyResult, server to client, 24 bytes
@@ -215,6 +217,8 @@ write. It is not a durable receipt across reconnection.
   Items and prices are supplied by the host, never accepted from the page.
   Navigation, new windows and permissions are denied; the embedded page has
   no network dependencies and uses text nodes for catalog names.
+- Category and page redraws restore keyboard focus to the equivalent button.
+  If a focused page disappears, focus moves to the current page.
 - Confirmation latches the purchase before sending it. Further purchases,
   shop changes and window close are blocked until a matching request-ID
   completion arrives. Stale completions cannot unlock a different purchase.
@@ -262,15 +266,15 @@ needed for catalog changes. Existing version checks and staff audit apply.
 
 | Part | Where |
 | --- | --- |
-| Balance | `model.Account.Donate` (`wydgo748/internal/model/model.go`) |
+| Balance | `model.Account.Donate` (`SOURCE/SERVER/internal/model/model.go`) |
 | Storage | schema v5 in `internal/store/postgres_schema.sql`; `internal/store/donate.go`, `postgres_donate.go` |
 | World | `internal/game/premium_shop.go` (open, buy, coins, credits, poll), `premium_control.go` (staff capability); donate writes go through the critical coordinator (`criticalWrite.donate`) |
-| Wire | `internal/wire/premium.go`; client `tmproject/TMProject748/internal/wire/PremiumShopPacket.h` |
+| Wire | `internal/wire/premium.go`; client `SOURCE/CLIENT/TMProject748/internal/wire/PremiumShopPacket.h` |
 | NPC | `data/npcs/Premium_Nell.json` (face 57; the name keeps its conservative 12-byte spelling within the 16-byte NPC field, including NUL), spawned at Armia (2101, 2100) by `data/spawns/NPCGener.txt` |
 | Wyden coins | `data/content/volatiles.json` items 3393..3396 and 3441: `grant_counter` with the single counter `donate`, which the server credits to the account balance. They are no longer sold for gold (`ShopUse20B`) |
 | Staff panel | `internal/webadmin/premium.go`, `internal/control/premium.go`, `api/openapi.yaml`, `web/portal/src/components/PremiumShop.astro`, `src/scripts/premium-shop.ts` |
 | Client | `TMFieldSceneMerchant.cpp` (face 57, catalog, page bridge and completion), `SGridCommerce.cpp` (native fallback), `SGridTooltip.cpp` (Donate price) |
-| Browser host | `tmproject/TMProject748/internal/platform/windows/PremiumNellWindow.{h,cpp}`; `Resources/PremiumNell.html` embedded as neutral UTF-8 RCDATA |
+| Browser host | `SOURCE/CLIENT/TMProject748/internal/platform/windows/PremiumNellWindow.{h,cpp}`; `Resources/PremiumNell.html` embedded as neutral UTF-8 RCDATA |
 
 The premium shop needs `database_driver=postgres` and the critical
 persistence coordinator; otherwise the NPC answers that the shop is not
@@ -282,7 +286,7 @@ available. Staff accounts need the capabilities `economy.premium.catalog`
 
 The client statically links the x86 WebView2 loader. Builds bootstrap the
 official NuGet SDK **1.0.3856.49** into the ignored
-`tmproject/build/tools/webview2/` directory through
+`SOURCE/CLIENT/TMProject748/Dependencies/WebView2/` directory through
 `tools/client-assets/Initialize-WebView2.ps1`. Package SHA-256:
 `BC0F76EB911B569838DC4AA8F8D325269B966BEDB592863D26211AEF3A099F1A`.
 Players need the Evergreen WebView2 Runtime; this feature does not install
@@ -344,11 +348,11 @@ Historical candidate, superseded by v3 before publication.
 - C++ architecture tests passed 3,176,767 checks, including result packet
   ABI, strict bridge grammar and JSON escaping. Socket, crash-capture,
   launcher and asset build gates passed; the Release candidate compiled.
-  Candidate: `tmproject/build/TMProject748/Release/WYD.exe`, SHA-256
+  Candidate: `build/temporary/client-build/TMProject748/Release/WYD.exe`, SHA-256
   `6CE0DC659AC7BAA63114160CA63E1370BF090250A76EE47DAA82E60BE0F26B4D`.
-  `Build-Client.ps1 -NoDeploy` left `tmproject/client748/WYD.exe` unchanged
+  `Build-Client.ps1 -NoDeploy` left `SOURCE/CLIENT/client748/WYD.exe` unchanged
   (SHA-256 `B0ADA8F60BEA7A82A3F3D1F86810959A0FBF2A3685D93A5C28A1F9CEC5B3C476`).
-- `node --test tmproject/TMProject748/tests/PremiumNellPageTests.mjs`:
+- `node --test SOURCE/CLIENT/TMProject748/tests/PremiumNellPageTests.mjs`:
   four page-state tests passed, covering EN/PT key coverage, English
   fallback, safe text, confirmation, pending lock, completion, catalog
   invalidation, balance, filtering and empty/offline states.
@@ -367,7 +371,7 @@ Historical candidate, superseded by v3 before publication.
   exercise duplicate ingress through `World.handle` during persistence,
   reopening, stale/conflicting IDs, a legitimate second intent, explicit
   failures and certified write rejection without a second charge or item.
-- `node --test tmproject/TMProject748/tests/PremiumNellPageTests.mjs`:
+- `node --test SOURCE/CLIENT/TMProject748/tests/PremiumNellPageTests.mjs`:
   six tests passed, including additional-stat text in cards/confirmation,
   configured effects, EN/PT coverage, escaping and local enqueue rejection.
 - `Build-Client.ps1 -NoDeploy` passed: architecture 3,176,779 checks,
@@ -375,13 +379,13 @@ Historical candidate, superseded by v3 before publication.
   compilation. The initial architecture gate caught accidental removal of
   base tooltip rows during extraction; those rows were restored before
   the successful build, including the mount run-speed line.
-- Final candidate: `tmproject/build/TMProject748/Release/WYD.exe`, SHA-256
+- Final candidate: `build/temporary/client-build/TMProject748/Release/WYD.exe`, SHA-256
   `A36BD2CDFB7E61F06E93A2BEC3E81EAAD7FA1ED80390AFF9F71CFD07204690B5`.
-  Installed `tmproject/client748/WYD.exe` remained unchanged, SHA-256
+  Installed `SOURCE/CLIENT/client748/WYD.exe` remained unchanged, SHA-256
   `B0ADA8F60BEA7A82A3F3D1F86810959A0FBF2A3685D93A5C28A1F9CEC5B3C476`.
 - The repository-layout validator failed on existing runtime logs/dumps
-  under `tmproject/client748/`, the original installation's `WYD.log`, and
-  `tmproject/client748.zip`. The installation now resides in
+  under `SOURCE/CLIENT/client748/`, the original installation's `WYD.log`, and
+  `SOURCE/CLIENT/client748.zip`. The installation now resides in
   `references/client748/WYD 7.48 PORTUGUES/`; the earlier result is historical.
   The ZIP was later recycled after its file paths were confirmed in the current
   client directory.
@@ -457,7 +461,7 @@ Those checks do not exercise the WebView host or complete a purchase.
 ## Blank host window after 7.48.007 (2026-10-26)
 
 The owner reported a completely white Premium Nell window. The installed
-`tmproject/client748/WYD.exe` matches published 7.48.007, SHA-256
+`SOURCE/CLIENT/client748/WYD.exe` matches published 7.48.007, SHA-256
 `B4E5540A5F509983716CCC66680E887837729C0808AE78D667DCBE7200F19CE6`.
 The current session log identifies that executable and contains no Premium
 Nell failure entry. The host only shows its window after receiving `ready`;
@@ -479,7 +483,7 @@ and EN/PT page resources are unchanged.
 The canonical `Build-Client.ps1 -NoDeploy -Configuration Release` succeeded:
 architecture 3,176,791 checks, socket 281, crash capture 200, launcher 58,
 asset/shader gates and Release compilation. All six page tests passed.
-The candidate `tmproject/build/TMProject748/Release/WYD.exe` has SHA-256
+The candidate `build/temporary/client-build/TMProject748/Release/WYD.exe` has SHA-256
 `958804E1311CCF1B9FA693F18F6B5289D70414F00B6FCCA2460F60C622DA7689`.
 These checks do not execute the WebView host or establish the white-window
 root cause. The installed runtime remains unchanged. No game interaction,
@@ -523,7 +527,7 @@ UTF-8 text and catalog escaping. No page strings or wire fields changed.
 An existing source-contract assertion was updated for the new input polling
 parameter; its polling and transient-delta requirements remain intact.
 
-Final candidate: `tmproject/build/TMProject748/Release/WYD.exe`, 2,013,696
+Final candidate: `build/temporary/client-build/TMProject748/Release/WYD.exe`, 2,013,696
 bytes, SHA-256
 `5CE379167DD1AF7DBE8F6C1C34BFE3AFB3A0CA039BB4B09FD9D13C9FCED384E3`.
 The installed runtime remains SHA-256
@@ -535,7 +539,7 @@ focus/typing, resize/minimize/restore, close/reopen, death/disconnect, fallback
 and real purchases in both locales remain pending client acceptance.
 
 At that time, the repository-layout check reported existing runtime crash
-logs, the original installation's `WYD.log`, and `tmproject/client748.zip`
+logs, the original installation's `WYD.log`, and `SOURCE/CLIENT/client748.zip`
 outside build roots. The installation now resides in
 `references/client748/WYD 7.48 PORTUGUES/`; the earlier result is historical.
 The ZIP was later recycled after its file paths were confirmed in the current
@@ -543,13 +547,13 @@ client directory.
 Automatic approval review
 rejected cleanup of this turn's three temporary crash-test evidence directories
 with `blocked by policy`, without a detailed reason. No alternative deletion
-method was attempted. Leftovers under `tmproject/build/tests/Release/`:
+method was attempted. Leftovers under `build/temporary/client-build/tests/Release/`:
 `crash-capture-tests-19060-188630968`,
 `crash-capture-tests-15888-188758046`, and
 `crash-capture-tests-23304-188809421`. Current incremental build outputs remain.
 
 The owner subsequently authorized local installation for manual testing. The
-unchanged validated candidate above was copied to `tmproject/client748/WYD.exe`;
+unchanged validated candidate above was copied to `SOURCE/CLIENT/client748/WYD.exe`;
 the installed SHA-256 matches
 `5CE379167DD1AF7DBE8F6C1C34BFE3AFB3A0CA039BB4B09FD9D13C9FCED384E3`.
 Only the executable was replaced. This private revision-7 candidate preserves
@@ -574,15 +578,15 @@ Validation passed: all six page tests (including localized close labels and
 pending-purchase closure guards), architecture 3,176,834 checks, socket 281,
 crash capture 200, launcher 58, asset/shader gates and canonical Release build.
 The geometry checks now cover full-area sizing across the existing dimension
-matrix. Candidate: `tmproject/build/TMProject748/Release/WYD.exe`, 2,014,208
+matrix. Candidate: `build/temporary/client-build/TMProject748/Release/WYD.exe`, 2,014,208
 bytes, SHA-256
 `7CC96BA988A486BB253B10DAC37903C323FBE7C5F33BA67A3E7A843734A7A145`.
 Local installation was attempted but Windows rejected replacement because
-`tmproject/client748/WYD.exe` was in use. Its previous hash remains unchanged.
+`SOURCE/CLIENT/client748/WYD.exe` was in use. Its previous hash remains unchanged.
 No process was stopped or launched; installation awaits the owner closing the
 client, and visual acceptance of the full-area layout remains pending. No VPS
 release or launcher patch was published. Automatic approval review blocked
-cleanup of `tmproject/build/tests/Release/crash-capture-tests-23412-189901796`
+cleanup of `build/temporary/client-build/tests/Release/crash-capture-tests-23412-189901796`
 with `blocked by policy`; no alternate deletion was attempted.
 
 ### Official presentation mismatch reported by the owner
@@ -653,7 +657,7 @@ settlement continue to come from this project's server and staff panel.
 Art provenance, fetched 2026-10-26: the PNG files below come from
 `https://celular.tapiocahut.com/StaticFiles/`; the two GIF flags come from
 `https://wydglobal.raidhut.com/media/mod_languages/images/`.
-They are product assets under `tmproject/TMProject748/Resources/PremiumNell/`.
+They are product assets under `SOURCE/CLIENT/TMProject748/Resources/PremiumNell/`.
 
 | Asset | SHA-256 |
 | --- | --- |
@@ -696,12 +700,12 @@ and purchases with the updated catalog remain pending client acceptance. See
 the [release receipt](../client/launcher.md#published-patch-748008-2026-10-26).
 
 Initial private Release candidate (`Build-Client.ps1 -Configuration Release
--NoDeploy`): `tmproject/build/TMProject748/Release/WYD.exe`, 2,071,040 bytes,
+-NoDeploy`): `build/temporary/client-build/TMProject748/Release/WYD.exe`, 2,071,040 bytes,
 SHA-256 `3261246FB159C9FE7BDEC1A6F1A39423CB32A8B5122AA2D76B9E71C7A696C2DC`.
 Architecture 3,176,841 checks, socket 281, crash capture 200 and launcher 58
 checks passed, together with asset/shader gates. The installed client was
 not replaced. The repository-layout check exited 1 for pre-existing runtime
-crash logs and `tmproject/client748.zip`. The ZIP was later recycled after its
+crash logs and `SOURCE/CLIENT/client748.zip`. The ZIP was later recycled after its
 file paths were confirmed in the current client directory. The scoped
 whitespace check passed.
 
@@ -738,8 +742,8 @@ The canonical revision-9 client build and all client gates pass, as do the Go wi
 
 Automatic approval review rejected the exact-path cleanup command with
 `blocked by policy`; no alternate deletion method was attempted. Current
-task leftovers are `tmproject/build/tests/Release/crash-capture-tests-11880-191203218`,
-`tmproject/build/tests/Release/crash-capture-tests-11252-191426671`, and
+task leftovers are `build/temporary/client-build/tests/Release/crash-capture-tests-11880-191203218`,
+`build/temporary/client-build/tests/Release/crash-capture-tests-11252-191426671`, and
 `C:/Users/xereca/AppData/Local/Temp/wyd-premium-nell-preview.cjs`. Prior blocked
 paths listed above were not retried. The preview and validation logs remain
 under the sanctioned `build/premium-nell-layout/` output directory for review.

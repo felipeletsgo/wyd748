@@ -4,7 +4,7 @@ Starts the built client at one or more resolutions and saves a screenshot of
 its window, optionally after simulated clicks or keys.
 
 .DESCRIPTION
-UI layout check for tmproject/client748. For each [RES] index the script
+UI layout check for SOURCE/CLIENT/client748. For each [RES] index the script
 writes it into config.txt, starts WYD.exe, waits, sends the requested
 input, captures the client area with PrintWindow and closes the client. The
 original config.txt is always restored. Clicks are given in 800x600 layout
@@ -27,7 +27,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$client = Join-Path $PSScriptRoot '..\..\tmproject\client748' | Resolve-Path
+$client = Join-Path $PSScriptRoot '..\..\SOURCE\CLIENT\client748' | Resolve-Path
 New-Item -ItemType Directory -Force $OutDir | Out-Null
 
 Add-Type -AssemblyName System.Drawing

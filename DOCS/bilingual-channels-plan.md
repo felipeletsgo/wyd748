@@ -1,5 +1,7 @@
 # Bilingual channels and shared client plan
 
+> Historical record. Use [server messages](server/server-messages.md) for current guidance.
+
 Status (2026-10-25): a local two-channel implementation candidate is available.
 The owner's guild departure and war isolation policies were confirmed on
 2026-10-23. Installation, publication and in-game acceptance remain pending.

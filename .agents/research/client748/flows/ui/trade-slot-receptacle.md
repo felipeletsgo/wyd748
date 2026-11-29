@@ -20,10 +20,10 @@ item once an item is placed in it?
   project live in the local-only `references/` collection.
 - Ghidra project/corpus: `FUN_0040fc3e` (grid frame) is located in
   `inventory/functions.tsv`; its trade-slot branch is not traced yet.
-- Assets: `tmproject/client748/UI/FieldScene2.bin` supplies the trade panel
+- Assets: `SOURCE/CLIENT/client748/UI/FieldScene2.bin` supplies the trade panel
   `576` and its slot receptacles.
 - Current source: `SGridControl::FrameMove2` in
-  `tmproject/TMProject748/internal/ui/SGrid.cpp`.
+  `SOURCE/CLIENT/TMProject748/internal/ui/SGrid.cpp`.
 - Server: not applicable; slot rendering is client-only.
 - Real client: a 2026-10-14 screenshot of the recompiled client shows every
   occupied slot of both trade grids as a solid black square while empty slots

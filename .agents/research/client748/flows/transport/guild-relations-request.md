@@ -95,7 +95,7 @@ aliança, rejeição e rollback em testes.
 ## Lacunas
 
 - Guerra e aliança reais, rejeições, atualização dos dois clientes, troca de
-  cena e relogin ainda não foram executados no `tmproject/client748/project.exe`; não é
+  cena e relogin ainda não foram executados no `SOURCE/CLIENT/client748/project.exe`; não é
   `CLIENT_TESTED`.
 
 ## Validação

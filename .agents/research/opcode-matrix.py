@@ -12,8 +12,8 @@ and classifies the compatibility gaps:
 Sources:
   native   size gate FUN_0055890a.c and the decompiled corpus written by
            ExportWydOpcodeSites.java (tmproject/build/native-research/decompiled)
-  client   tmproject/TMProject748 constants, receive dispatch, ExpectedSize,
-           Header.Type assignments and static_assert sizes
+  client   tmproject/TMProject748 constants, the compiled ExpectedSize gate,
+           Header.Type assignments and compiled struct sizes
   server   wydgo748/internal/wire opcodes, exactInboundPacketSize, handler
            switch cases and packet builders
 
@@ -163,7 +163,7 @@ def client_constants():
     for path in tracked('tmproject/TMProject748', ('.h', '.cpp')):
         if 'Dependencies' in path.parts:
             continue
-        for match in re.finditer(r'\b(?:constexpr|const|#define)\s+(?:auto|unsigned short|unsigned int|int|short)?\s*'
+        for match in re.finditer(r'\b(?:constexpr|const|#define)\s+(?:auto|unsigned short|unsigned int|int|short|std::uint16_t)?\s*'
                                  r'(\w*Opcode\w*)\s*=?\s*(0x[0-9A-Fa-f]+|\d+|\w+)', strip_comments(read(path))):
             name, value = match.groups()
             if re.match(r'0x|\d', value):
@@ -177,17 +177,8 @@ def client_constants():
     return raw
 
 
-def client_sizes():
-    """Struct name -> size from static_assert(sizeof(X) == N)."""
-    sizes = {}
-    for path in tracked('tmproject/TMProject748', ('.h',)):
-        for match in re.finditer(r'static_assert\(\s*sizeof\(\s*([\w:]+)\s*\)\s*==\s*(0x[0-9A-Fa-f]+|\d+)', read(path)):
-            sizes[match.group(1).split('::')[-1]] = int(match.group(2), 0)
-    return sizes
-
-
-def compiled_sizes(struct_names, extra_headers=()):
-    """Exact sizeof() of client structs, asked from the compiler.
+def compiled_sizes(struct_names, opcodes):
+    """Query the compiled client gate and exact sizeof() of sender structs.
 
     A probe including Basedef.h and the wire headers is compiled and run with
     the Debug|Win32 options MSBuild recorded (see include-prune.py), so the
@@ -202,11 +193,14 @@ def compiled_sizes(struct_names, extra_headers=()):
     options = [o for o in options if not re.match(r'/(?:Fo|Fd|Fp|Yc|Yu|ZI|Z7|Zi|Gm|JMC|c$)', o, re.I)]
     work = prune.WORK
     work.mkdir(parents=True, exist_ok=True)
-    headers = sorted({p.name for p in (CLIENT / 'internal/wire').glob('*.h')}) + list(extra_headers)
+    headers = sorted({p.name for p in (CLIENT / 'internal/wire').glob('*.h')})
     probe = ['#include "pch.h"', '#include "Basedef.h"'] + [f'#include "{h}"' for h in headers] + \
             ['#include <cstdio>', 'int main()', '{']
     probe += [f'    std::printf("%s %u\\n", "{name}", static_cast<unsigned>(sizeof({name})));'
               for name in sorted(struct_names)]
+    probe += [f'    std::printf("0x{opcode:X} %u\\n", '
+              f'static_cast<unsigned>(received_packet::ExpectedSize(0x{opcode:X})));'
+              for opcode in sorted(opcodes)]
     probe += ['    return 0;', '}']
     source = work / 'size_probe.cpp'
     source.write_text('\n'.join(probe) + '\n', encoding='utf-8')
@@ -228,14 +222,14 @@ def compiled_sizes(struct_names, extra_headers=()):
         names -= bad
         source.write_text('\n'.join(l for l in source.read_text(encoding='utf-8').split('\n')
                                     if not any(f'"{n}"' in l for n in bad)) + '\n', encoding='utf-8')
-    output = prune.subprocess.run([str(exe)], capture_output=True, text=True).stdout
+    output = prune.subprocess.run([str(exe)], capture_output=True, text=True, check=True).stdout
     return {name: int(size) for name, size in (line.split() for line in output.splitlines() if line.strip())}
 
 
-def client_usage(constants, struct_sizes):
+def client_usage(constants):
     """Opcode -> receive/send sites and struct types in the TMProject client."""
     usage = defaultdict(lambda: {'recv': set(), 'send': set(), 'gate_size': None, 'send_size': None,
-                                 'gate_type': None, 'send_type': None})
+                                 'send_type': None})
     names = sorted(constants, key=len, reverse=True)
     name_pattern = re.compile(r'(?:\w+::)?\b(' + '|'.join(map(re.escape, names)) + r')\b')
     for path in tracked('tmproject/TMProject748/internal', ('.cpp', '.h')):
@@ -264,9 +258,6 @@ def client_usage(constants, struct_sizes):
                 before = line[:match.start()].rstrip()
                 if before.endswith('case') or before.endswith('==') or before.endswith('!='):
                     usage[value]['recv'].add(rel)
-                    returned = re.search(r'return\s+sizeof\(\s*([\w:]+)\s*\)', line)
-                    if returned and 'ReceivedPacketDispatch' in rel:
-                        usage[value]['gate_type'] = returned.group(1)
                 elif re.search(r'\.\s*Type\s*=$', before):    # x.Type / x.Header.Type, not pStd->Type
                     usage[value]['send'].add(rel)
                     variable = re.search(r'(\w+)\s*(?:\.|->)\s*(?:Header\s*\.\s*)?Type\s*=$', before)
@@ -290,7 +281,7 @@ def server_constants():
     for path in tracked('wydgo748/internal', ('.go',)):
         if path.name.endswith('_test.go'):
             continue
-        for match in re.finditer(r'^\s*(\w+)\s*(?:uint16|int|uint32)?\s*=\s*(0x[0-9A-Fa-f]+|\d+)\s*(?://\s*(.*))?$',
+        for match in re.finditer(r'^\s*(?:const\s+)?(\w+)\s*(?:uint16|int|uint32)?\s*=\s*(0x[0-9A-Fa-f]+|\d+)\s*(?://\s*(.*))?$',
                                  read(path), re.M):
             name, value, comment = match.groups()
             constants[name] = int(value, 0)
@@ -317,29 +308,44 @@ def server_usage(constants):
             continue
         rel = path.relative_to(SERVER).as_posix()
         for line in strip_comments(read(path)).split('\n'):
+            for opcode in server_send_operands(line, ops):
+                usage[opcode]['send'].add(rel)
             refs = [r for r in re.findall(r'\b(?:wire\.)?(Op\w+)\b', line) if r in ops]
             if not refs:
                 continue
             if line.strip().startswith('case ') and path.name == 'world.go':
                 for ref in refs:
                     usage[ops[ref]]['handled'] = True
-            elif re.search(r'\b(Build|StandardParm2?|PutHeader)\s*\(|\bType:\s*', line):
+            elif re.search(r'\b(PutHeader)\s*\(|\bType:\s*', line):
                 for ref in refs:
                     usage[ops[ref]]['send'].add(rel)
     return usage
 
 
+def server_send_operands(line, ops):
+    """Resolve direct builder opcodes and the character-selection dispatch wrapper."""
+    operands = re.findall(
+        r'\b(?:Build|StandardParm2?)\(\s*(?:wire\.)?(Op\w+|0x[0-9A-Fa-f]+|\d+)\s*,',
+        line,
+    )
+    operands += re.findall(r'\bselectionUpdatePacket\([^,]+,\s*wire\.(Op\w+)\s*,', line)
+    for operand in operands:
+        if operand in ops:
+            yield ops[operand]
+        elif operand[0].isdigit():
+            yield int(operand, 0)
+
+
 # ---------------------------------------------------------------- matrix ---
 
 def size_gaps(native_size, client_gate_size, server_size, client_recv, server_recv):
-    """D when two known receive sizes differ; U when a receiving side's size is unknown.
+    """D compares native and adapted S->C sizes. U marks unknown receive sizes.
 
-    An unknown size leaves that contract uncompared, so it is reported, never
-    treated as a match (and never inferred to clear the marker).
+    Server receive sizes describe C->S. Some opcodes use a different
+    envelope in each direction.
     """
     gaps = []
-    known = {v for v in (native_size, client_gate_size, server_size) if v}
-    if len(known) > 1:
+    if native_size and client_gate_size and native_size != client_gate_size:
         gaps.append('D')
     if (client_recv and not client_gate_size) or (server_recv and not server_size):
         gaps.append('U')
@@ -353,11 +359,15 @@ def build():
     server_consts, comments = server_constants()
     known = set(gate) | set(constants.values()) | {v for k, v in server_consts.items() if k.startswith('Op')}
     sites = native_corpus(opcodes=known)
-    client = client_usage(constants, client_sizes())
-    types = {t for info in client.values() for t in (info['gate_type'], info['send_type']) if t}
-    sizes = compiled_sizes(types)
+    client = client_usage(constants)
+    types = {info['send_type'] for info in client.values() if info['send_type']}
+    sizes = compiled_sizes(types, known | set(client) | set(sites))
+    for opcode in known | set(client) | set(sites):
+        gate_size = sizes[f'0x{opcode:X}']
+        if gate_size:
+            client[opcode]['gate_size'] = gate_size
+            client[opcode]['recv'].add('internal/wire/ReceivedPacketDispatch.h')
     for info in client.values():
-        info['gate_size'] = sizes.get(info['gate_type'])
         info['send_size'] = sizes.get(info['send_type'])
     server = server_usage(server_consts)
     names = defaultdict(set)
@@ -445,7 +455,7 @@ def write_markdown(rows, path):
            f"| A | sent by a client, no server handler | {counts['A']} |",
            f"| B | unknown to the native client | {counts['B']} |",
            f"| C | native, missing in TMProject | {counts['C']} |",
-           f"| D | size mismatch | {counts['D']} |",
+           f"| D | native and adapted client receive sizes differ | {counts['D']} |",
            f"| E | server emits, TMProject does not handle | {counts['E']} |",
            f"| U | received with an unknown size (size not compared) | {counts['U']} |", '',
            '| Opcode | Names | Native size | Native recv/send sites | TMProject recv | TMProject send | TMProject sizes (gate/send) | Server recv (size) | Server send | Gaps |',

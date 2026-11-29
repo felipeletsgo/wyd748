@@ -17,10 +17,10 @@ affect name colors without rebuilding an existing entity?
 ## Evidence boundary
 
 Native: read-only `references/client748/WYD.exe`, hash above. Ghidra 12.1.2
-project/corpus: ignored `tmproject/build/native-research/`; targeted inspection
+project/corpus: ignored `SOURCE/CLIENT/build/native-research/`; targeted inspection
 script `.agents/research/InspectInventoryName748.java` and ignored
-`tmproject/build/inventory-name-native.log`. Existing decompilations were reused.
-Active resource: `tmproject/client748/UI/strdef.bin`, 440 records of 128 bytes;
+`SOURCE/CLIENT/build/inventory-name-native.log`. Existing decompilations were reused.
+Active resource: `SOURCE/CLIENT/client748/UI/strdef.bin`, 440 records of 128 bytes;
 row 408 is empty. Historical server evidence in local `references/W2PP-master/`
 is secondary and does not establish native parity for CP rewards.
 

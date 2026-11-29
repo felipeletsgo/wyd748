@@ -1,5 +1,7 @@
 # S2 closure audit — 2026-10-07
 
+> Historical record. Use [persistence recovery](critical-persistence-plan.md) for current guidance.
+
 ## Decision and scope
 
 The production entry point enables S2; the previous staged-only status no
@@ -55,7 +57,7 @@ additional coverage are recorded below.
 ### S2-A01 — P2: certified ground rejection is not settled
 
 `queueGroundPickup` and `queueGroundDrop` in
-`../../wydgo748/internal/game/critical_persistence_ground.go` submit only a
+`../../SOURCE/SERVER/internal/game/critical_persistence_ground.go` submit only a
 success continuation. The owner needs an explicit rejection continuation to
 settle a certified pre-commit rejection. Without one, even a certified rejection
 enters failure containment, closes/poisons the participant, and retains the
@@ -142,7 +144,7 @@ unknown-outcome containment. Do not resurrect or credit rewards blindly.
 ## Initial audit tests and validation (historical)
 
 New file:
-`../../wydgo748/internal/game/critical_persistence_closure_audit_test.go`.
+`../../SOURCE/SERVER/internal/game/critical_persistence_closure_audit_test.go`.
 It uses held workers, adapter-certified rejection, a fake clock for ground
 expiry, and explicit account acknowledgement. No client session, operational
 database writes, sleep-based retry, or repeated migration cycle is involved.
@@ -225,7 +227,7 @@ Additional tests:
   This is not a TCP-loss/late-COMMIT or account-readmission timing test.
 
 Validation commands and final integrated results are recorded below. The
-fixture uses the verified ignored `tmproject/build/pg-audit-67d6b7d98c534474885db9a477dec24f`
+fixture uses the verified ignored `build/temporary/client-build/pg-audit-67d6b7d98c534474885db9a477dec24f`
 directory, loopback port 55484, database `s2_audit`, and role `audit_runner`.
 No operational database or client is used.
 
@@ -241,7 +243,7 @@ Final correction integration (not a rerun of the initial failing audit):
 | Gate | Result |
 | --- | --- |
 | `WYD_TEST_POSTGRES_URL` set to the isolated fixture; `CGO_ENABLED=1 go test -race -count=1 -timeout=300s ./...` | Pass: all 15 tested packages; four command packages have no tests. Game completed in 87.740 s and webadmin in 124.065 s; no races reported. Includes the new PostgreSQL shared-object matrix |
-| `go build -o ../tmproject/build/s2-fix-server.exe ./cmd/server` | Pass: `STATICALLY VERIFIED`; ignored candidate only, never run or deployed |
+| `go build -o ../build/temporary/client-build/s2-fix-server.exe ./cmd/server` | Pass: `STATICALLY VERIFIED`; ignored candidate only, never run or deployed |
 | `Test-RepositoryLayout.ps1` | Pass: local links/layout valid; 183 documents indexed; no map rewrite needed |
 | Scoped `git diff --check`, plus `git -c core.autocrlf=false diff --no-index --check -- NUL <file>` for the new Go sources | Pass: no whitespace errors; new untracked files checked explicitly |
 | Isolated PostgreSQL cleanup | Fixture stopped and stop status verified; no files deleted and no operational service changed |
@@ -256,7 +258,7 @@ Correction file scope: `critical_persistence_ground.go`,
 `critical_persistence_kill_rewards.go`, `critical_persistence_owner.go`,
 `critical_persistence_lifecycle.go`, `critical_persistence_containment.go`,
 `critical_persistence_closure_audit_test.go`, and the two new shared-settlement
-test files listed above, all under `wydgo748/internal/game/`; this audit and
+test files listed above, all under `SOURCE/SERVER/internal/game/`; this audit and
 `critical-persistence-plan.md` are the two documentation updates. Only the
 comment changed in the original acceptance test; its assertions were preserved.
 
@@ -276,7 +278,7 @@ configuration, weather-wire, field-boundary, C++ weather/corner, resource and
 matrix audit tests/tools, this report, the persistence-plan audit link, Hell Gate
 activation wording, and central inventory. The later production/UI changes and
 their tests are listed in the inventory/CP contract. Generated isolated test
-artifacts stay under the existing ignored `tmproject/build/` directory.
+artifacts stay under the existing ignored `build/temporary/client-build/` directory.
 
 ## Follow-up correction: account timing and instance readers
 
@@ -324,7 +326,7 @@ Follow-up integration results:
 | --- | --- |
 | `WYD_TEST_POSTGRES_URL` set to the isolated fixture; `CGO_ENABLED=1 go test -race -count=1 -timeout=300s ./...` | Pass: all 15 tested packages; four command packages have no tests. Game completed in 88.671 s and webadmin in 124.178 s; no races reported. Includes the delayed real PostgreSQL commit regression |
 | `go vet ./...` | Pass |
-| `go build -o ../tmproject/build/s2-pending-server.exe ./cmd/server` | Pass: `STATICALLY VERIFIED`; ignored candidate only, never run or deployed |
+| `go build -o ../build/temporary/client-build/s2-pending-server.exe ./cmd/server` | Pass: `STATICALLY VERIFIED`; ignored candidate only, never run or deployed |
 | `Test-RepositoryLayout.ps1` | Pass: links/layout valid; 183 documents indexed |
 | Scoped whitespace and English checks | Pass: affected untracked Go sources checked explicitly as well as tracked changes |
 | Isolated PostgreSQL cleanup | Fixture stopped; process status and absence of a listener on port 55484 verified. No files deleted or operational services changed |

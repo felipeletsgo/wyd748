@@ -4,8 +4,8 @@
 > supersedes its current-status claims. Not every finding was accurate, and not
 > every architectural or language issue is resolved.
 
-Read-only audit of the Go server (`wydgo748/`, ~53k non-test lines) and the
-C++ client (`tmproject/TMProject748/`, ~134k lines excluding the DirectX SDK).
+Read-only audit of the Go server (`SOURCE/SERVER/`, ~53k non-test lines) and the
+C++ client (`SOURCE/CLIENT/TMProject748/`, ~134k lines excluding the DirectX SDK).
 Base: `HEAD 34b7dcae` plus the uncommitted working tree. Another session was
 editing the server working tree during this audit; results reflect the tree at
 about 20:40 local time.
@@ -215,7 +215,7 @@ destructor deletes again.
 | L2 | CONFIRMED | `guild_wars.go:130-136` | A bad `Timezone` logs once per second forever, and wars silently stay off. Validate at config load. |
 | L3 | CONFIRMED | `operational.go:81-99` | When `maxAuthIPRateKeys` (2048) or `maxAuthAccountRateKeys` (4096) fill within one window, every new origin or account is refused for up to a minute. That allows a distributed login DoS. |
 | L4 | HYPOTHESIS | `store/postgres.go:490-491` | Overflow coalesces `run` jobs by `label`. Today, only the generation-guarded `Guilds.txt` export uses it. A future `run` job with a shared label or a `done` channel would be dropped or never signaled. |
-| L5 | CONFIRMED | `wydgo748/cmd/server/tm.exe` | A 22 MB generated binary inside the source tree (Git-ignored). It violates the `AGENTS.md` file-organization rule. Build into `bin/` or `build/`. |
+| L5 | CONFIRMED | `SOURCE/SERVER/cmd/server/tm.exe` | A 22 MB generated binary inside the source tree (Git-ignored). It violates the `AGENTS.md` file-organization rule. Build into `bin/` or `build/`. |
 | L6 | CONFIRMED | `.agents/skills/wydgo748-feature/references/audit.md` | The "intentionally unused" list names `magicDamage` and `mobHasActivePlayer`, which no longer exist as symbols. |
 | L7 | CONFIRMED | `CPSock.cpp:178` | Blocking `connect()` on the UI thread before `WSAAsyncSelect`. An unreachable server freezes the window for the TCP timeout. This is native behavior, so treat it as a UX modernization. |
 | L8 | CONFIRMED | `TMProject748.vcxproj` | 21 headers in use are not listed in the project (`CCModePolicy.h`, `QuizEventPacket.h`, `ServerWarLetterContract.h`, …), so they are missing from IDE filters and search. |
@@ -318,7 +318,7 @@ assigned these priorities. No confirmed P0 was found in this repair scope.
 | L2 | P2 | Not a defect in the current tree | Configuration already validates timezone and hours; timezone data embedded |
 | L3 | P2 | Confirmed blanket refusal at rate-key cap | Mitigated with bounded salted overflow buckets; distributed abuse remains possible |
 | L4 | P3 | Future-risk hypothesis, not a current failing consumer | No speculative store-job rewrite |
-| L5 | P3 | Confirmed generated executable in source tree | Moved recoverably into ignored `wydgo748/bin/` |
+| L5 | P3 | Confirmed generated executable in source tree | Moved recoverably into ignored `SOURCE/SERVER/bin/` |
 | L6 | P3 | Confirmed stale skill-reference symbols | Reference corrected and translated |
 | L7 | P2 | Confirmed blocking connection setup | Nonblocking connection lifecycle implemented and loopback tested |
 | L8 | P3 | Confirmed incomplete project/header filter inventory | Header registration and filter coverage corrected |
@@ -333,7 +333,7 @@ inventory was needed. Translation changes presentation, not wire constants.
 ### Server repairs and remaining architecture work
 
 **S1 — account ownership and character admission.** Locations:
-`wydgo748/internal/game/handlers.go:2319` (`claimAccountSession`), `:359`
+`SOURCE/SERVER/internal/game/handlers.go:2319` (`claimAccountSession`), `:359`
 (`onEnterWorld`), and `account_session_test.go`. A closed transport no longer
 releases account ownership before its World disconnect command. A competing
 login is rejected before loading stale storage; normal cleanup persists/removes
@@ -351,9 +351,9 @@ of the entire timed `processCommandBatch` loop. Duplicate UID and repeated-entry
 rejection are tested separately at `:55`.
 
 **S2 — corrected assessment, still open.** Locations:
-`wydgo748/internal/data/server_config.go:114,369`,
-`wydgo748/cmd/server/main.go:271`, and
-`wydgo748/internal/store/postgres.go:876`. Production passes a configurable
+`SOURCE/SERVER/internal/data/server_config.go:114,369`,
+`SOURCE/SERVER/cmd/server/main.go:271`, and
+`SOURCE/SERVER/internal/store/postgres.go:876`. Production passes a configurable
 critical-operation timeout (default 500 ms, allowed 100–10,000 ms). The 10-second
 constant is a fallback, not the production default. Transaction begin, callback,
 commit and all three retries share one context deadline, so the report must not
@@ -370,7 +370,7 @@ fixture and with race tests before replacing synchronous critical saves.
 Unfenced fire-and-forget saves would reintroduce economic duplication. No such
 cross-cutting persistence rewrite was implemented in this batch.
 
-**S3 — poisoned final state.** `wydgo748/internal/game/shutdown.go:46` first
+**S3 — poisoned final state.** `SOURCE/SERVER/internal/game/shutdown.go:46` first
 collects normalized account names with any poisoned player. It skips every
 character of those aggregates, including a nominally healthy sibling that could
 otherwise save the poisoned payload. Healthy accounts and instance state retain
@@ -500,7 +500,7 @@ as displayed text, not a discriminator. Reserved-name denylist entries remain
 unchanged compatibility identifiers. Untouched summon/template/tower lookup
 names are not translated without reviewing their consumers.
 
-`tmproject/client748/UI/hellStoredesc.txt` is now ASCII English. The original
+`SOURCE/CLIENT/client748/UI/hellStoredesc.txt` is now ASCII English. The original
 CP949 asset had 100 physical lines; that count and color prefixes are preserved.
 The loader uses inclusive zero-based page ranges, so category headers are placed
 at physical lines 22, 42, 62 and 82 (not the last line of the prior page).
@@ -520,8 +520,8 @@ four remaining skill references remains migration debt. Historical file/line
 counts above were not refreshed. This batch does not make a global release ready.
 
 **L5 — recoverable move.** The 22,765,568-byte ignored generated binary moved
-from `wydgo748/cmd/server/tm.exe` to
-`wydgo748/bin/tm-audit-2026-10-03.exe`. Exact paths, ignored destination,
+from `SOURCE/SERVER/cmd/server/tm.exe` to
+`SOURCE/SERVER/bin/tm-audit-2026-10-03.exe`. Exact paths, ignored destination,
 absence of a collision and absence of a running process at the source were
 checked before the native `Move-Item`. It was not deleted. Future builds should
 use explicit `bin/` output. No service was stopped.
@@ -549,7 +549,7 @@ The existing client linker dead-code map was reused, not regenerated.
 | Gate | Result and limits |
 | --- | --- |
 | `gofmt` on changed Go files | Pass |
-| `go test -count=1 ./...` from `wydgo748/` | Pass; database fixture variables removed from the child process, so PostgreSQL-dependent tests skipped |
+| `go test -count=1 ./...` from `SOURCE/SERVER/` | Pass; database fixture variables removed from the child process, so PostgreSQL-dependent tests skipped |
 | `go vet ./...` | Pass |
 | Focused account/admission/shutdown/CP/rate tests | Pass after strengthening the queue-order fixture; includes injected save failure |
 | `Build-Client.ps1 -Configuration Release -NoDeploy` | Pass; ignored build output only |
@@ -594,18 +594,18 @@ chat differences need their own disposition. Build success cannot replace this.
 Paths below are repository-relative. The surrounding working tree contains
 many pre-existing changes not owned by this batch.
 
-- Server: `wydgo748/internal/game/{handlers,account_session_test,shutdown,world,quiz,global_drop,quiz_round,cp,operational}.go`;
+- Server: `SOURCE/SERVER/internal/game/{handlers,account_session_test,shutdown,world,quiz,global_drop,quiz_round,cp,operational}.go`;
   new `supplemental_audit_regression_test.go` in the same directory.
-- Client: `tmproject/TMProject748/internal/core/{ObjectManager,BasedefItems}.cpp`;
+- Client: `SOURCE/CLIENT/TMProject748/internal/core/{ObjectManager,BasedefItems}.cpp`;
   `internal/app/scenes/{TMFieldScene,TMFieldSceneSkills}.cpp`;
   `internal/game/entities/TMHumanUI.cpp`; `internal/ui/{SGridInput,SGridTooltip}.cpp`;
   `internal/render/resources/TextureManager.cpp`; `internal/render/effects/core/TMShade.cpp`;
   `internal/platform/windows/CPSock.{h,cpp}`; `internal/application/FieldChatSubmitPolicy.h`;
   new `internal/application/{WrappedTexture,ShadeGrid}.h`;
   `tests/{AuditSafetyTests,SocketReceiveTests}.cpp`; `TMProject748.vcxproj` and `.filters`.
-- Asset: `tmproject/client748/UI/hellStoredesc.txt`.
+- Asset: `SOURCE/CLIENT/client748/UI/hellStoredesc.txt`.
 - Guidance/evidence: `.agents/skills/wydgo748-feature/references/audit.md` and this report.
-- Recoverable local move: `wydgo748/cmd/server/tm.exe` → `wydgo748/bin/tm-audit-2026-10-03.exe`.
+- Recoverable local move: `SOURCE/SERVER/cmd/server/tm.exe` → `SOURCE/SERVER/bin/tm-audit-2026-10-03.exe`.
 
 No source or asset was deleted by this repair batch. Installed client runtime
 changes already present at entry were not repaired or overwritten by `-NoDeploy`.
@@ -735,19 +735,19 @@ native gameplay contract changes. No new Ghidra research is necessary.
 
 #### Implemented foundation
 
-- `wydgo748/internal/game/critical_persistence.go`: bounded worker and pending
+- `SOURCE/SERVER/internal/game/critical_persistence.go`: bounded worker and pending
   capacity; nonblocking admission; canonical account fences; all-or-none
   multi-account admission; immutable detached account/sidecar snapshots; atomic
   backend capability checks; explicit completion acknowledgement; admission
   close and accepted-job drain. Fences/capacity include completed results not
   yet acknowledged by the owner. Sidecar deletion retains its explicit UID.
-- `wydgo748/internal/game/critical_persistence_owner.go`: owner-only
+- `SOURCE/SERVER/internal/game/critical_persistence_owner.go`: owner-only
   continuation registration and delivery; successful continuation before
   acknowledgement; unknown/duplicate completion rejection; panic containment;
   retained fences and capacity after store or continuation failure. Delivered
   failures discard their callback closure rather than retaining live objects or
   permitting a mutation replay. Reconciliation/release is not yet implemented.
-- `wydgo748/internal/game/world.go`: dormant completion-channel selection and
+- `SOURCE/SERVER/internal/game/world.go`: dormant completion-channel selection and
   bounded drains in the Run, command-batch and tick paths. Per-drain count is
   eight; at most one completion is drained between session commands. Command
   budgeting and tick-duration instrumentation include their completion work.
@@ -832,8 +832,8 @@ limited scope of the new reservations.
 
 #### Confirmed bug corrected: mutation after final persistence
 
-- **Location:** `wydgo748/internal/game/world.go`, `World.tick`; shutdown entry
-  and final persistence in `wydgo748/internal/game/shutdown.go`.
+- **Location:** `SOURCE/SERVER/internal/game/world.go`, `World.tick`; shutdown entry
+  and final persistence in `SOURCE/SERVER/internal/game/shutdown.go`.
 - **Trigger:** a shutdown or maintenance barrier has stopped packet handling,
   but the World ticker continues running before process exit.
 - **Impact:** timer/gameplay mutations and additional autosave enqueueing can
@@ -927,7 +927,7 @@ ABI, schema or adapter changes, and no new native research requirement.
 
 #### Staged hazard corrected: disconnect releases an unsettled account
 
-- **Location:** `wydgo748/internal/game/handlers.go`, `World.onDisconnect`;
+- **Location:** `SOURCE/SERVER/internal/game/handlers.go`, `World.onDisconnect`;
   new `critical_persistence_lifecycle.go`, `deferCriticalDisconnect` and
   `resumeCriticalDisconnects`.
 - **Trigger:** a physical disconnect reaches World while an accepted critical
@@ -1040,10 +1040,10 @@ native evidence is retained; no new Ghidra research was necessary.
 
 | Location | Trigger, impact and origin | Applied correction |
 | --- | --- | --- |
-| `wydgo748/internal/game/combat.go:15`, `skill_pvp.go:175,184` | Another player attacks a reserved target, or a direct multi-target skill encounters a reserved later participant. Packet admission only checks its sender; caster sacrifice, teleport, target effects or combat publication could precede a reservation rejection. Preexisting consumers did not know about the staged S2 coordinator. | Reject reserved attacker/target before PvP authorization, including war exceptions. Preserve a reserved caster's hide affect. Preflight the caster and every direct-skill target before costs, movement or mutation. Invalid participant sets also reject before mutation. |
-| `wydgo748/internal/game/gameplay_space.go:61`, `mob_combat.go:26,217,241` | Mob perception/actions, direct attacks or boss damage reach a reserved player without a player packet. HP, Mana Control MP, mount damage, attacker identity and death/publication could change while the snapshot is pending. Retargeting alone could also consume the retained target or chase deadline. Existing combat consumers lacked reservation checks. | Common target authorization excludes reserved players. Retained target chasing pauses before target loss/movement; active attack authorization pauses before the attack deadline. Direct attack and common damage boundaries reject before damage/roll/publication. |
-| `wydgo748/internal/game/cp.go:16,77` | A due negative-CP tick mutates before a fenced save rejects, consuming its recovery deadline despite rollback. Neutral/initial deadlines also change without a save. A kill batch can alter earlier participants or war state before encountering a reserved later victim. Existing consumers lacked pre-mutation guards. | Skip reserved players before any deadline mutation; preflight the killer and every victim before penalties, cleanup or publication. Existing recovery cadence and atomic-save behavior remain intact. |
-| `wydgo748/internal/game/timed_items.go:152,188` | Expiry/entry preparation mutates equipment, inventory, Cargo or inactive characters before the save wrapper reports busy. Rollback at the save boundary is not a substitute for reservation admission. Existing consumers lacked pre-mutation guards. | Entry preparation returns busy and periodic expiry skips the reserved account before removals/activation. Expiry resumes at the next eligible sweep using the original absolute timestamp; reservation does not extend item lifetime. |
+| `SOURCE/SERVER/internal/game/combat.go:15`, `skill_pvp.go:175,184` | Another player attacks a reserved target, or a direct multi-target skill encounters a reserved later participant. Packet admission only checks its sender; caster sacrifice, teleport, target effects or combat publication could precede a reservation rejection. Preexisting consumers did not know about the staged S2 coordinator. | Reject reserved attacker/target before PvP authorization, including war exceptions. Preserve a reserved caster's hide affect. Preflight the caster and every direct-skill target before costs, movement or mutation. Invalid participant sets also reject before mutation. |
+| `SOURCE/SERVER/internal/game/gameplay_space.go:61`, `mob_combat.go:26,217,241` | Mob perception/actions, direct attacks or boss damage reach a reserved player without a player packet. HP, Mana Control MP, mount damage, attacker identity and death/publication could change while the snapshot is pending. Retargeting alone could also consume the retained target or chase deadline. Existing combat consumers lacked reservation checks. | Common target authorization excludes reserved players. Retained target chasing pauses before target loss/movement; active attack authorization pauses before the attack deadline. Direct attack and common damage boundaries reject before damage/roll/publication. |
+| `SOURCE/SERVER/internal/game/cp.go:16,77` | A due negative-CP tick mutates before a fenced save rejects, consuming its recovery deadline despite rollback. Neutral/initial deadlines also change without a save. A kill batch can alter earlier participants or war state before encountering a reserved later victim. Existing consumers lacked pre-mutation guards. | Skip reserved players before any deadline mutation; preflight the killer and every victim before penalties, cleanup or publication. Existing recovery cadence and atomic-save behavior remain intact. |
+| `SOURCE/SERVER/internal/game/timed_items.go:152,188` | Expiry/entry preparation mutates equipment, inventory, Cargo or inactive characters before the save wrapper reports busy. Rollback at the save boundary is not a substitute for reservation admission. Existing consumers lacked pre-mutation guards. | Entry preparation returns busy and periodic expiry skips the reserved account before removals/activation. Expiry resumes at the next eligible sweep using the original absolute timestamp; reservation does not extend item lifetime. |
 
 These are activation-blocking S2 hazards, now corrected for the listed entry
 points. They are not proof that all cross-player/shared-resource mutation paths
@@ -1123,9 +1123,9 @@ was reused without restarting Ghidra research.
 
 | Priority and location | Trigger, impact and origin | Correction and limitation |
 | --- | --- | --- |
-| P1 activation gate: `wydgo748/internal/game/affects.go:274,413`, `skills.go:490` | A support cast selects a reserved explicit target or later party member. Caster MP/cooldown, an earlier target's healing/buff, revival cost or teleport can change before any fenced save detects the conflict. Preexisting support consumers did not participate in the staged S2 reservation system. | Reject reserved casters/explicit targets and the whole selected party cast before costs. Direct application separately preflights all participants, including invalid character/target pointers, before applying any result. The tests exercise heal, revival, teleport, cleanse and buff entry points; this is not a complete summon/shared-state migration. |
-| P1 activation gate: `wydgo748/internal/game/affects.go:942,1017,1103` | A world tick bypasses packet admission and changes reserved target HP/MP, affect expiry or `NextTick`. A reserved effect owner can also cause damage/rewards through an unreserved target. Resolving source validity first can discard a disconnected reserved owner's mob affect before acknowledgement. Existing periodic consumers lacked these guards. | Skip reserved players before any per-player tick mutation. Check the retained stable-UID owner before source validity, expiry and damage in player/mob effects; pause the individual owner-linked effect. Direct area damage also rejects reserved casters. Unrelated effects on an unreserved target may still advance. Party reward recipients and other shared aggregates remain uncovered. |
-| P1 activation gate: `wydgo748/internal/game/regen.go:31` | Regeneration restores HP/MP or consumes `NextRegen` while a detached critical snapshot is still pending, including worker-completed but unacknowledged writes. This preexisting tick bypasses sender admission. | Check reservation before deadline advancement or regeneration. After owner acknowledgement, existing three-second cadence resumes; dead characters are not revived. |
+| P1 activation gate: `SOURCE/SERVER/internal/game/affects.go:274,413`, `skills.go:490` | A support cast selects a reserved explicit target or later party member. Caster MP/cooldown, an earlier target's healing/buff, revival cost or teleport can change before any fenced save detects the conflict. Preexisting support consumers did not participate in the staged S2 reservation system. | Reject reserved casters/explicit targets and the whole selected party cast before costs. Direct application separately preflights all participants, including invalid character/target pointers, before applying any result. The tests exercise heal, revival, teleport, cleanse and buff entry points; this is not a complete summon/shared-state migration. |
+| P1 activation gate: `SOURCE/SERVER/internal/game/affects.go:942,1017,1103` | A world tick bypasses packet admission and changes reserved target HP/MP, affect expiry or `NextTick`. A reserved effect owner can also cause damage/rewards through an unreserved target. Resolving source validity first can discard a disconnected reserved owner's mob affect before acknowledgement. Existing periodic consumers lacked these guards. | Skip reserved players before any per-player tick mutation. Check the retained stable-UID owner before source validity, expiry and damage in player/mob effects; pause the individual owner-linked effect. Direct area damage also rejects reserved casters. Unrelated effects on an unreserved target may still advance. Party reward recipients and other shared aggregates remain uncovered. |
+| P1 activation gate: `SOURCE/SERVER/internal/game/regen.go:31` | Regeneration restores HP/MP or consumes `NextRegen` while a detached critical snapshot is still pending, including worker-completed but unacknowledged writes. This preexisting tick bypasses sender admission. | Check reservation before deadline advancement or regeneration. After owner acknowledgement, existing three-second cadence resumes; dead characters are not revived. |
 
 Reservations preserve stored deadlines while blocked, not elapsed buff lifetime.
 On resume, the existing absolute-time expiry/source rules apply; missed periodic
@@ -1184,10 +1184,10 @@ formula, face ID or native boundary changed. Existing evidence was reused.
 
 | Priority and location | Trigger, impact and origin | Correction and limitation |
 | --- | --- | --- |
-| P1 activation gate: `wydgo748/internal/game/skill_summons.go:313,161,109` | A summon tick runs while its owner has a held or completed-but-unacknowledged write. It can rebind gameplay space, follow, consume deadlines and attack, including PvP kills that change owner state. The preexisting tick did not participate in the staged S2 reservation system. | Reject reserved owners before all tick mutations, including passive mount pets and thorn-wall rebinding. Direct BM creation and contract planning also reject reserved owners and missing characters. Existing post-save contract publication was not changed into an asynchronous continuation. |
-| P1 activation gate: `wydgo748/internal/game/skill_summons.go:276` | A valid PvP command points to a reserved target. Existing PvP authorization rejects it, then target selection clears the owner's command and possibly follows or rebinds the summon. | Distinguish a paused command from an invalid command. Check primary and fallback reservations before cleanup, movement, rebinding or attack deadlines. Resume the retained command after acknowledgement. A valid primary command still takes priority over an unrelated reserved fallback. |
-| P1 activation gate: `wydgo748/internal/game/skill_summons.go:284,295`; `wydgo748/internal/game/critical_persistence_fences.go:39` | A summon kills a mob for an unreserved owner while an eligible party EXP recipient is reserved. Reward planning can mutate that recipient's character before persistence detects a conflict, and a late guard would leave already-published lethal damage requiring reconciliation. This was an unguarded preexisting producer. | Preflight the killer and every eligible reward recipient before damage or owner-command cleanup. Do not remove reserved recipients from EXP eligibility or change bonuses. Tests verify zero damage, reward mutation, save or publication during both reservation phases, then one two-account reward commit after acknowledgement. This helper is integrated only into summon targeting so far, not every physical/skill/effect producer or guild/instance aggregate. |
-| P2 language debt: `wydgo748/internal/game/skill_summons.go:24,227,240,410,413` | Generated summon names, creation diagnostics and death-notification kind still contained Portuguese. Existing debt conflicts with English-only delivery. | Translate all authored prose in this affected file. Preserve faces, ordering, formulas and the `^` display suffix. Names are generated display text with no name-based consumer found; death kind only formats the whisper. Tests spawn all eight templates and decrypt the real lethal summon notification. External contract-summon names remain data-migration scope. |
+| P1 activation gate: `SOURCE/SERVER/internal/game/skill_summons.go:313,161,109` | A summon tick runs while its owner has a held or completed-but-unacknowledged write. It can rebind gameplay space, follow, consume deadlines and attack, including PvP kills that change owner state. The preexisting tick did not participate in the staged S2 reservation system. | Reject reserved owners before all tick mutations, including passive mount pets and thorn-wall rebinding. Direct BM creation and contract planning also reject reserved owners and missing characters. Existing post-save contract publication was not changed into an asynchronous continuation. |
+| P1 activation gate: `SOURCE/SERVER/internal/game/skill_summons.go:276` | A valid PvP command points to a reserved target. Existing PvP authorization rejects it, then target selection clears the owner's command and possibly follows or rebinds the summon. | Distinguish a paused command from an invalid command. Check primary and fallback reservations before cleanup, movement, rebinding or attack deadlines. Resume the retained command after acknowledgement. A valid primary command still takes priority over an unrelated reserved fallback. |
+| P1 activation gate: `SOURCE/SERVER/internal/game/skill_summons.go:284,295`; `SOURCE/SERVER/internal/game/critical_persistence_fences.go:39` | A summon kills a mob for an unreserved owner while an eligible party EXP recipient is reserved. Reward planning can mutate that recipient's character before persistence detects a conflict, and a late guard would leave already-published lethal damage requiring reconciliation. This was an unguarded preexisting producer. | Preflight the killer and every eligible reward recipient before damage or owner-command cleanup. Do not remove reserved recipients from EXP eligibility or change bonuses. Tests verify zero damage, reward mutation, save or publication during both reservation phases, then one two-account reward commit after acknowledgement. This helper is integrated only into summon targeting so far, not every physical/skill/effect producer or guild/instance aggregate. |
+| P2 language debt: `SOURCE/SERVER/internal/game/skill_summons.go:24,227,240,410,413` | Generated summon names, creation diagnostics and death-notification kind still contained Portuguese. Existing debt conflicts with English-only delivery. | Translate all authored prose in this affected file. Preserve faces, ordering, formulas and the `^` display suffix. Names are generated display text with no name-based consumer found; death kind only formats the whisper. Tests spawn all eight templates and decrypt the real lethal summon notification. External contract-summon names remain data-migration scope. |
 
 #### Regression and validation evidence
 
@@ -1249,11 +1249,11 @@ and existing evidence was reused. This is not a new repository-wide audit.
 
 | Priority and current location | Trigger, impact and origin | Applied correction and remaining limitation |
 | --- | --- | --- |
-| P1: `wydgo748/internal/game/handlers.go:1718,1975`; `skills.go:543`; `affects.go:977,1057,1110` | Physical/Iron Spear, offensive skill or periodic poison/area damage reaches a mob while an eligible party reward recipient is reserved. Damage, caster costs, cooldowns or effect deadlines can change before reward persistence detects the conflict. These preexisting producers did not participate in the staged reservation layer. | Preflight the killer and eligible recipients before those mutations, including direct secondary/area entry points. Delay `SkillReady` allocation until an accepted cast. Tests hold an actual write both during worker execution and after completion before acknowledgement, then verify resumed lethal damage and the party EXP commit. This is consumer fencing, not asynchronous kill-reward planning or shared-resource migration. |
-| P1: `wydgo748/internal/game/mount.go:149,304,598` and mount mutation entry points | A reserved owner can lose food/HP/longevity, change incubation clocks/items, spawn/remove/rebind its follower, earn mount EXP or consume feed while its aggregate snapshot is pending. A late persistence guard cannot undo unrelated clocks/entities or already-sent packets. This is a preexisting consumer gap before queue activation. | Guard ticks, item/incubation boundaries, follower reconciliation, hunt EXP, damage absorption and rider death. Recheck the reservation immediately after submitting egg hours in the outer mount tick. Explicit lifecycle summon removal is not blindly blocked: later producer migration must order already-committed follower changes after acknowledgement rather than discard them. |
-| P1/S2 migration: `wydgo748/internal/game/cp.go:43,64` | Due negative-CP recovery performs its account save on World. Simply moving the save would expose CP or consume its deadline before commit. | Build a detached proposal; reserve identity/account/UID; apply CP and the next 450-second deadline on successful owner completion; retain packet order and omit confirmation to a closed transport. Admission rejection changes no CP/deadline and performs no inline fallback. Unknown outcome retains fences and enters maintenance without publication/retry. This staged path is not enabled by the production constructor. |
-| P1/S2 migration: `wydgo748/internal/game/mount.go:328,351` | Charging equipped-egg hours synchronously can block World. An asynchronous save alone would expose new item state/clock progress or let same-tick follower reconciliation consume an uncommitted proposal. | Persist a detached slot-14 item proposal. Apply charged hours, fractional deadline and completion clock reset only after identity-checked acknowledgement. Keep effect 84 and the existing whole-hour/remaining-hour cap. No live mutation, confirmation or inline fallback on rejected admission; no rollback/replay on unknown commit. The coordinator remains disabled in `NewWorld`. |
-| P2 language debt: `wydgo748/internal/game/mount.go:566,986` and `handlers.go` attack log | Generated hatchling name, feed/revival messages, mount comments and diagnostics contain Portuguese. Existing affected-file debt violates English-only delivery. | Translate all authored mount prose and the remaining attack log. Preserve faces, item/effect/slot IDs, formulas and established identifiers. `Hatchling^` is generated display text with no name-based consumer found; the suffix is unchanged. Tests materialize the follower and assert the English feed/revival results returned by the mount-feed helper; they do not decode outgoing feed packets. This does not close S10 or the global language migration. |
+| P1: `SOURCE/SERVER/internal/game/handlers.go:1718,1975`; `skills.go:543`; `affects.go:977,1057,1110` | Physical/Iron Spear, offensive skill or periodic poison/area damage reaches a mob while an eligible party reward recipient is reserved. Damage, caster costs, cooldowns or effect deadlines can change before reward persistence detects the conflict. These preexisting producers did not participate in the staged reservation layer. | Preflight the killer and eligible recipients before those mutations, including direct secondary/area entry points. Delay `SkillReady` allocation until an accepted cast. Tests hold an actual write both during worker execution and after completion before acknowledgement, then verify resumed lethal damage and the party EXP commit. This is consumer fencing, not asynchronous kill-reward planning or shared-resource migration. |
+| P1: `SOURCE/SERVER/internal/game/mount.go:149,304,598` and mount mutation entry points | A reserved owner can lose food/HP/longevity, change incubation clocks/items, spawn/remove/rebind its follower, earn mount EXP or consume feed while its aggregate snapshot is pending. A late persistence guard cannot undo unrelated clocks/entities or already-sent packets. This is a preexisting consumer gap before queue activation. | Guard ticks, item/incubation boundaries, follower reconciliation, hunt EXP, damage absorption and rider death. Recheck the reservation immediately after submitting egg hours in the outer mount tick. Explicit lifecycle summon removal is not blindly blocked: later producer migration must order already-committed follower changes after acknowledgement rather than discard them. |
+| P1/S2 migration: `SOURCE/SERVER/internal/game/cp.go:43,64` | Due negative-CP recovery performs its account save on World. Simply moving the save would expose CP or consume its deadline before commit. | Build a detached proposal; reserve identity/account/UID; apply CP and the next 450-second deadline on successful owner completion; retain packet order and omit confirmation to a closed transport. Admission rejection changes no CP/deadline and performs no inline fallback. Unknown outcome retains fences and enters maintenance without publication/retry. This staged path is not enabled by the production constructor. |
+| P1/S2 migration: `SOURCE/SERVER/internal/game/mount.go:328,351` | Charging equipped-egg hours synchronously can block World. An asynchronous save alone would expose new item state/clock progress or let same-tick follower reconciliation consume an uncommitted proposal. | Persist a detached slot-14 item proposal. Apply charged hours, fractional deadline and completion clock reset only after identity-checked acknowledgement. Keep effect 84 and the existing whole-hour/remaining-hour cap. No live mutation, confirmation or inline fallback on rejected admission; no rollback/replay on unknown commit. The coordinator remains disabled in `NewWorld`. |
+| P2 language debt: `SOURCE/SERVER/internal/game/mount.go:566,986` and `handlers.go` attack log | Generated hatchling name, feed/revival messages, mount comments and diagnostics contain Portuguese. Existing affected-file debt violates English-only delivery. | Translate all authored mount prose and the remaining attack log. Preserve faces, item/effect/slot IDs, formulas and established identifiers. `Hatchling^` is generated display text with no name-based consumer found; the suffix is unchanged. Tests materialize the follower and assert the English feed/revival results returned by the mount-feed helper; they do not decode outgoing feed packets. This does not close S10 or the global language migration. |
 
 #### Actual actor-loop and lifecycle evidence
 
@@ -1289,7 +1289,7 @@ EXP, damage, rider death, feed, refinement and accelerated hatching.
 
 #### Validation
 
-All Go commands below ran from `wydgo748/`.
+All Go commands below ran from `SOURCE/SERVER/`.
 
 | Command/gate | Result and limitation |
 | --- | --- |
@@ -1337,9 +1337,9 @@ preexisting tracked/untracked changes were preserved. No files were removed.
 
 | Location | Trigger and impact | Correction and evidence |
 | --- | --- | --- |
-| `wydgo748/internal/game/critical_persistence_lifecycle.go`, `resumeCriticalDisconnects`; `handlers.go`, `onDisconnect` / `finishDisconnect` | A physical disconnect previously resumed its final account/sidecar save synchronously after an earlier staged write. A slow final store call still blocked unrelated World commands/ticks. Existing S2 architecture issue. | Submit a detached final snapshot, retaining session/account/character/UID/index ownership through actor acknowledgement. Atomic sidecar-capable stores receive one account/sidecar operation, not two independent saves. The private closed-session admission path requires an exact retained disconnect; normal gameplay admission still rejects closed transports. The continuation only marks successful persistence; cleanup runs on the actor afterwards. Updated CP/lifecycle tests prove the earlier commit precedes the final snapshot and readmission waits for both acknowledgements. |
+| `SOURCE/SERVER/internal/game/critical_persistence_lifecycle.go`, `resumeCriticalDisconnects`; `handlers.go`, `onDisconnect` / `finishDisconnect` | A physical disconnect previously resumed its final account/sidecar save synchronously after an earlier staged write. A slow final store call still blocked unrelated World commands/ticks. Existing S2 architecture issue. | Submit a detached final snapshot, retaining session/account/character/UID/index ownership through actor acknowledgement. Atomic sidecar-capable stores receive one account/sidecar operation, not two independent saves. The private closed-session admission path requires an exact retained disconnect; normal gameplay admission still rejects closed transports. The continuation only marks successful persistence; cleanup runs on the actor afterwards. Updated CP/lifecycle tests prove the earlier commit precedes the final snapshot and readmission waits for both acknowledgements. |
 | `critical_persistence_fences.go`, `criticalPlayerReserved` / `criticalAccountStateReserved`; `critical_persistence_lifecycle.go`, `criticalDisconnect` | Final disconnect admission can be rejected because all bounded slots belong to unrelated accounts. Queue reservations alone cannot freeze the disconnected player's gameplay or prevent a cloned account save while it waits. Staged integration hazard exposed by this migration. | Retain an intent fence independently of actual queue fences. Existing guarded consumers and canonical account wrappers honor it. Full/busy admission retries on bounded drains without inline fallback, a new lifecycle token or live mutation. Permanent stopping/unsupported/identity rejection retains ownership and records one diagnostic rather than replaying every tick. Tests include a full queue, frozen due CP recovery, detached-account wrapper fencing, unsupported non-atomic sidecars and repeated disconnect commands. This does not prove every shared consumer is guarded. |
-| `wydgo748/internal/game/shutdown.go`, `persistShutdownState` | A queue-rejected disconnect on character selection retains an account with no active character. The previous terminal loop only saved in-world characters and could discard that newly retained account. Staged lifecycle gap, not a claim that all selection-screen shutdown behavior was previously covered. | Include retained account-only disconnects in the terminal synchronous snapshot. Intent fences stop blocking only after gameplay stops; accepted unresolved writes still drain first. Tests cover accepted final writes, account-only accepted/rejected admission and terminal shutdown after unknown final outcomes. An unknown outcome skips terminal writes/flush and retains failure rather than overwriting durable state. |
+| `SOURCE/SERVER/internal/game/shutdown.go`, `persistShutdownState` | A queue-rejected disconnect on character selection retains an account with no active character. The previous terminal loop only saved in-world characters and could discard that newly retained account. Staged lifecycle gap, not a claim that all selection-screen shutdown behavior was previously covered. | Include retained account-only disconnects in the terminal synchronous snapshot. Intent fences stop blocking only after gameplay stops; accepted unresolved writes still drain first. Tests cover accepted final writes, account-only accepted/rejected admission and terminal shutdown after unknown final outcomes. An unknown outcome skips terminal writes/flush and retains failure rather than overwriting durable state. |
 
 #### Verification and limits
 
@@ -1361,7 +1361,7 @@ real World actor, holds the final store call, advances three unrelated ticks and
 overview commands, and joins the actor before inspecting its maps. Autosave is
 deliberately outside the fixture window, and no item instance is present.
 
-All Go commands ran from `wydgo748/`:
+All Go commands ran from `SOURCE/SERVER/`:
 
 - `go test -count=1 -timeout=60s ./internal/game -run 'TestCritical(ChaosRecovery|Lifecycle)'` — pass after migrating the existing ordering tests.
 - `go test -count=1 -timeout=60s ./internal/game -run 'TestCritical(Disconnect|ChaosRecovery|Lifecycle)|TestShutdown'` — pass for the new lifecycle/account-only cases.
@@ -1411,7 +1411,7 @@ native contract, deployed executable or service changed. HEAD remained
 
 | Location | Scenario, origin and impact | Correction and limits |
 | --- | --- | --- |
-| `wydgo748/internal/game/critical_persistence.go`, `criticalWrite` / `submit` / `execute` / `acknowledge` | The staged coordinator had no instance aggregate. Moving only account disconnect saves left the existing S2 synchronous membership flush on World. Independently queuing snapshots could reorder the single durable instance aggregate. | Add detached instance-only and exact atomic account/instance forms. Clone nested party-run maps and every member-UID slice. Hold one global instance writer reservation through actor acknowledgement, including completed-but-unacknowledged work. Reject unsupported adapters and combined account/sidecar/instance admission before writing; do not substitute separate transactions. Guild forms remain pending. |
+| `SOURCE/SERVER/internal/game/critical_persistence.go`, `criticalWrite` / `submit` / `execute` / `acknowledge` | The staged coordinator had no instance aggregate. Moving only account disconnect saves left the existing S2 synchronous membership flush on World. Independently queuing snapshots could reorder the single durable instance aggregate. | Add detached instance-only and exact atomic account/instance forms. Clone nested party-run maps and every member-UID slice. Hold one global instance writer reservation through actor acknowledgement, including completed-but-unacknowledged work. Reject unsupported adapters and combined account/sidecar/instance admission before writing; do not substitute separate transactions. Guild forms remain pending. |
 | `critical_persistence_instances.go:19`, `queueInstanceState`; `instance_state.go:542`, `markInstanceStateDirty` / `flushInstanceStateIfDirty` | Live dirty state can change after an older snapshot is admitted. Blindly clearing the dirty flag on its completion loses the newer mutation; inline fallback can overwrite queued state. Staged integration hazards exposed by this migration. | Use opaque actor-only dirty-generation tokens. A completion clears dirty state only for its captured generation. Full/busy admission leaves state dirty and retries later; permanent admission rejection logs once and retains state. Normal staged flush never writes inline, including during shutdown/maintenance. Existing inline instance wrappers reject overlap before writing. This is non-confirming snapshot coalescing, not save-before-confirm economic planning or a freeze of every instance consumer. |
 | `critical_persistence_lifecycle.go`, `resumeCriticalDisconnects`; `handlers.go:2312`, `finishDisconnectAfterInstances` | After account acknowledgement, slow instance persistence blocked World. Releasing account/UID/player ownership first also permits reentry before durable membership cleanup. Existing S2 lifecycle issue; an older snapshot cannot cover a disconnect arriving later. | Detach membership once on the actor, retaining resumable Water member and leader UIDs. Hold disconnect-intent identity until a covering instance snapshot is acknowledged, then perform final cleanup once. Capture and validate every retained waiter before admission and again before applying any waiter/dirty mutation. A later disconnect waits for its own covering snapshot. Unknown store errors, panic and identity mismatch retain fences, enter maintenance and suppress replay/terminal overwrites. Shared trade/shop/party consumer reservations remain incomplete. |
 | `critical_persistence_instances_test.go`, shutdown and actual actor-loop regressions | Counter-only tests or direct helper calls would not prove snapshot contents, shutdown ordering or continued World responsiveness. Test coverage gap, not production runtime approval. | The shutdown capture verifies the later `GamblePool` value, not merely write counts. The real actor-loop fixture holds the membership write while three unrelated ticks, regeneration and overview requests advance; ownership remains until acknowledgement. Autosave is deliberately postponed, so this test does not prove autosave or other economy paths. |
@@ -1426,7 +1426,7 @@ Unknown outcomes do not retry accepted work or overwrite it with final state.
 
 #### Validation
 
-From `wydgo748/`:
+From `SOURCE/SERVER/`:
 
 - `go test -count=1 -timeout=60s ./internal/game -run 'TestCriticalInstance|TestCriticalPersistence'` — pass.
 - `go test -count=1 -timeout=60s ./internal/game -run 'TestCritical|TestShutdown|TestInstance|TestSaveAccountsAndInstanceState'` — pass after producer integration.
@@ -1490,7 +1490,7 @@ covers unchanged request/response layouts; no new binary research was needed.
 
 | Location | Scenario, impact and origin | Correction and evidence |
 | --- | --- | --- |
-| `wydgo748/internal/game/handlers.go:719`, `onCargoGold`; `critical_persistence_cargo.go:11`, `queueCargoGoldTransfer` | Existing S2 path changes live balances then blocks World on saving. A naive queue wrapper would expose uncommitted balances and confirm before persistence. | Validate the living in-world participant, banker, exact 16-byte request, amount and caps before planning. Queue a detached account with the selected character's proposed gold and proposed cargo balance; apply only those two fields inside the identity-bound successful continuation. Do not replace live character/account/score identity or normalized entry positions. Admission rejection leaves economic state unchanged and never falls back to a synchronous save. |
+| `SOURCE/SERVER/internal/game/handlers.go:719`, `onCargoGold`; `critical_persistence_cargo.go:11`, `queueCargoGoldTransfer` | Existing S2 path changes live balances then blocks World on saving. A naive queue wrapper would expose uncommitted balances and confirm before persistence. | Validate the living in-world participant, banker, exact 16-byte request, amount and caps before planning. Queue a detached account with the selected character's proposed gold and proposed cargo balance; apply only those two fields inside the identity-bound successful continuation. Do not replace live character/account/score identity or normalized entry positions. Admission rejection leaves economic state unchanged and never falls back to a synchronous save. |
 | `critical_persistence_cargo.go:36`, `publishCargoGoldTransfer`; `critical_persistence_cargo_test.go:53` | A held or completed-but-unacknowledged write could accept a competing transfer or publish success too early. The native wire has no transaction ID, so permanent duplicate suppression would incorrectly reject later legitimate transfers. | Reserve the participant through acknowledgement. Tests cover both directions and first/second character slots, unchanged sibling fields and identity, then a new identical post-acknowledgement transfer. Assert exact encrypted transfer, cargo balance and character balance frames in their existing order only after the continuation applies committed balances. Exact 2,000,000,000 cap and one-gold boundary tests also pass. |
 | `critical_persistence_cargo_test.go:129`, admission; `:182`, domain; `:232`, capacity recovery; `:267`, banker context | Invalid inputs, a full/stopping queue or invalid account/character ownership must not mutate balances, install lifecycle tokens/fences or silently write inline. A reserved intention must not first mutate banker context. | Both directions exercise zero/over-limit/insufficient/destination-limit, dead/out-of-world, hidden/distant banker and truncated/oversized packets; admission covers missing owner/index, bad slot/pointer, closed/poisoned/stopping participants. Rejection sends only the existing domain error or a new admission error panel when appropriate. Capacity recovery proves a rejected request is not retained/replayed and a later new request can commit once. Reservation is checked before banker resolution. |
 | `critical_persistence_cargo_test.go:288`, uncertain outcomes; `:376`, disconnect; `:455`, shutdown | Unknown commit or stale identity must not apply/confirm/replay the transfer or overwrite it with a final old-balance snapshot. Disconnect must not free ownership before final persistence; shutdown must wait for accepted work. Existing S2 lifecycle requirements. | Error/panic/identity tests retain fences and readmission denial, enter maintenance without balance publication, and suppress terminal overwrite. Disconnect tests independently hold the transfer and final atomic account/sidecar write through completed-but-unacknowledged phases. The final snapshot includes committed balances; no packets go to the closed transport. Shutdown checks terminal snapshot contents and repeated callers, not merely save counts. |
@@ -1498,7 +1498,7 @@ covers unchanged request/response layouts; no new binary research was needed.
 
 #### Validation
 
-From `wydgo748/`:
+From `SOURCE/SERVER/`:
 
 - `go test -count=1 -timeout=60s ./internal/game -run 'TestCargoGoldContract|TestCriticalChaosRecovery'` — pass after the producer patch, 0.033 s.
 - `go test -count=1 -timeout=60s ./internal/game -run 'TestCriticalCargoGold|TestCargoGoldContract'` — pass for staged admission/proposal/failure tests and again after lifecycle/actual-loop coverage, latest 0.042 s.
@@ -1552,7 +1552,7 @@ the [Hell Gate contract](../../DOCS/protocol/hell-gate-store.md).
 | `critical_persistence_purchases_test.go:257`, `:292`, `:384` | Unknown outcome, stale identity, disconnect or shutdown could replay a charge or overwrite committed/uncertain inventory. | Error/panic/identity tests retain fences and deny readmission, without grant/charge/publication or terminal overwrite. Final atomic account/sidecar snapshots include committed UID/options/gold. Shutdown inspects the complete terminal snapshot, waits for acknowledgement and returns repeated callers without re-saving; closed transports receive no confirmation. |
 | `critical_persistence_purchases_test.go:328`, `:432`; common actor fixture `critical_persistence_cargo_test.go:516` | Helper tests alone do not prove actual dispatcher scheduling. | Held actual purchases allow three unrelated ticks, regeneration and overview commands to advance; success applies exactly once. Actual-loop unknown outcomes enter maintenance and stop gameplay without replay or publication. Shared fixture configuration occurs before actor startup; mutable state is inspected after joining the actor. Autosave is postponed and not certified. |
 
-Validation from `wydgo748/`:
+Validation from `SOURCE/SERVER/`:
 
 - Initial new publication tests failed because the test compared finalized
   `Header.Size` with the unfinished builder's zero size. Inspection of `Build`
@@ -1590,14 +1590,14 @@ packet layouts and item semantics are preserved, with no new native claim.
 
 | Location | Scenario and impact | Correction and evidence |
 | --- | --- | --- |
-| `wydgo748/internal/game/inventory_handlers.go`, `onDeleteItem` / `onSplitItem`; `critical_persistence_inventory.go`, `queueInventorySlotChanges` | Changing live slots before a delayed save would expose uncommitted deletion or a split and allow competing requests to operate on it. | The injected owner persists a detached full-account proposal. Successful identity-bound delivery installs all changed slots before sending the existing inventory snapshots. Admission rejection does not save inline or mutate inventory; corrective snapshots contain the old state. The nil-owner production path remains synchronous. |
+| `SOURCE/SERVER/internal/game/inventory_handlers.go`, `onDeleteItem` / `onSplitItem`; `critical_persistence_inventory.go`, `queueInventorySlotChanges` | Changing live slots before a delayed save would expose uncommitted deletion or a split and allow competing requests to operate on it. | The injected owner persists a detached full-account proposal. Successful identity-bound delivery installs all changed slots before sending the existing inventory snapshots. Admission rejection does not save inline or mutate inventory; corrective snapshots contain the old state. The nil-owner production path remains synchronous. |
 | `critical_persistence_inventory_test.go`, `TestCriticalInventoryDetachedCommitAndRepeatedRequests` | Worker aliasing, wrong selected-character slots, quantity effect positions or regenerated split identifiers could corrupt committed state. | Cover source slots 0/5/62, all three amount-effect positions and both selected-character slots. Compare full normalized proposals, preserved siblings and metadata, stable live identity, and exact encrypted response bodies/order. Held and completed-but-unacknowledged operations retain reservations and reject competing requests. |
 | `TestCriticalInventoryRejectionsDoNotPersistOrMutate`; `TestCriticalInventoryReservedTradeCounterpartRetainsContext` | Invalid packets, unavailable participants, saturation, stopping, or a reserved reciprocal trade partner could mutate state before rejection. | Test domain/admission failures, hidden slots, quantities, account/character ownership, full inventory and closed/poisoned/shutdown paths. A reserved trade partner retains both trade contexts; eligible cancellation preserves close-trade ordering before committed inventory publication. |
 | `TestCriticalInventorySplitAllowsNewIdenticalRequestAfterAcknowledgement` | Treating every identical packet as a duplicate would reject legitimate subsequent splits: the legacy request has no transaction identifier. | Two acknowledged identical valid splits each create one distinct UID and preserve the total quantity. Pending requests remain fenced; invalid stale requests after acknowledgement do not create another write. This is reservation coverage, not permanent request deduplication. |
 | `TestCriticalInventoryUnknownOutcomeNeverPublishesOrOverwrites`; `TestCriticalInventoryDisconnectFinalSnapshotContainsCommit`; `TestCriticalInventoryShutdownWaitsForCommittedSnapshot` | Unknown commits or stale identity could trigger unsafe replay/old-state final saves; disconnect or shutdown could discard a successful change. | Error/panic/identity cases enter maintenance and retain ownership without confirmation or overwrite. Disconnect independently holds the operation and final atomic account/sidecar save; snapshots contain committed items and closed transports receive nothing. Repeated shutdown callers wait for accepted work and reuse the terminal result without another save. |
 | `TestCriticalInventoryActualDispatcherKeepsWorldResponsive` | Helper-only tests would not prove that a held inventory save permits World scheduling. | Dispatch real inventory intentions through the World command channel. Unrelated overview commands, regeneration and three ticks advance while persistence is held. Completion publishes once. Autosave is deliberately postponed in this fixture and is not certified. |
 
-Validation from `wydgo748/`:
+Validation from `SOURCE/SERVER/`:
 
 - The initial new tests exposed two fixture mistakes: an untyped opcode local
   and a one-character fixture indexed as a four-character account. Both were
@@ -1651,7 +1651,7 @@ remaining gates; no new native research was needed for these internal changes.
 
 | Location | Scenario and impact | Correction and evidence |
 | --- | --- | --- |
-| `wydgo748/internal/game/trade.go`, `commitTrade`; `critical_persistence_trade.go`, `queueTrade` | A held two-player save must not expose proposed items/gold, lose capsule ownership or let cancellation invalidate the trade. | Prepare full detached accounts, transfer capsules and remap account-local seal IDs privately, then submit one atomic `SaveAccounts`. Bind both reciprocal trade contexts through acknowledgement. Apply both economic results before the existing Carry/close packets. Missing capability, invalid identity and queue saturation reject without live mutation or inline fallback. |
+| `SOURCE/SERVER/internal/game/trade.go`, `commitTrade`; `critical_persistence_trade.go`, `queueTrade` | A held two-player save must not expose proposed items/gold, lose capsule ownership or let cancellation invalidate the trade. | Prepare full detached accounts, transfer capsules and remap account-local seal IDs privately, then submit one atomic `SaveAccounts`. Bind both reciprocal trade contexts through acknowledgement. Apply both economic results before the existing Carry/close packets. Missing capability, invalid identity and queue saturation reject without live mutation or inline fallback. |
 | `critical_persistence_trade_test.go` | Helper-only success would miss shared-context consumers, stale identity and terminal snapshots. | Cover selected slots, two-way gold/items/seals, collisions, nested accounts, pending/completed-unacknowledged requests and cancellations, third participants, rejections, unknown error/panic/identity, fresh acknowledged trades, disconnect final snapshots, repeated shutdown and actual command/tick progress. These actor fixtures postpone autosave and do not certify all combined schedules. |
 | `ghost_shop.go`, `buyGhostShop` / `closeGhostShop`; `critical_persistence_ghost_shop.go`, `queueGhostShopPurchase` | Competing buyers or owner closure could change a listing while buyer/seller persistence is outstanding; premature stock-out cleanup could publish an uncommitted sale. | Submit detached buyer/seller accounts in one atomic batch. Retain exact shop registration, listing values and browsing context; account reservations protect participants and owner closure. Install both account results and remove the listing before publication. Stock-out cleanup runs after acknowledgement without yielding World ownership. |
 | `critical_persistence_ghost_shop_test.go` | A single purchase test would not prove subsequent valid purchases, reciprocal trade fences, disconnects or held real dispatch. | Cover selected slots, stocked/stock-out cases, full proposals, observers and competing buyers, owner toggle/close/logout, 25 domain/admission rejection cases, unknown outcomes, disconnect combinations, shutdown and actual dispatch. Additional tests prove a fresh second purchase after acknowledgement and buyer/seller direct or reciprocal-trade reservations. Exact packet bodies/order and unchanged private state are checked. |
@@ -1667,7 +1667,7 @@ polling to commit multiple legitimate fresh deposits. The fixture now holds the
 post-autosave transfer independently. These corrections preserve actual
 protocol and lifecycle expectations, not weakened success assertions.
 
-Validation from `wydgo748/`:
+Validation from `SOURCE/SERVER/`:
 
 - Ghost-shop focused suite: `go test -count=1 -timeout=90s ./internal/game
   -run '^TestCriticalGhostShop'` — pass, 0.053 s.
@@ -1735,7 +1735,7 @@ economic producer and its shared consumers before constructor activation.
   progress under held writes. These fixtures postpone autosave; they do not
   validate all combined schedules or an isolated database.
 
-Validation from `wydgo748/`:
+Validation from `SOURCE/SERVER/`:
 
 - `go test -count=1 ./internal/game -run
   'TestCriticalTiny|TestCombineTiny|TestTiny|TestCombineResult|TestCombineNPC'`
@@ -1791,7 +1791,7 @@ wire layouts or native evidence requirements.
   the existing "Processing complete." message. No production response was
   removed to accommodate the test.
 
-Validation from `wydgo748/`:
+Validation from `SOURCE/SERVER/`:
 
 - The preceding artisan/trade-disconnect focused gate passed 50 repetitions
   in 7.972 s. It is historical evidence for that unchanged batch, not database
@@ -1859,7 +1859,7 @@ persistence scheduling under the injected coordinator, not wire layouts.
   changed base mastery while retaining a different runtime mastery. Both were
   corrected in the tests without weakening assertions or production behavior.
 
-Validation from `wydgo748/`:
+Validation from `SOURCE/SERVER/`:
 
 - Existing extraction/alchemy and staged artisan focused tests passed in
   0.185 s before the new tests were added. The expanded

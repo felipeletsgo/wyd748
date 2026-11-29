@@ -18,12 +18,12 @@ the death prompt allow it to reopen without another player action?
 
 - Current implementation: `TMHuman.cpp`, `TMFieldScene.cpp/.h`,
   `DeathMotionPolicy.h`, and `ResourceBarProjectionTests.cpp` under
-  `tmproject/TMProject748/`.
+  `SOURCE/CLIENT/TMProject748/`.
 - Reused native contract: [restart recall request](../transport/restart-recall-request.md)
   and its existing `exports/restart-recall-flow.tsv` evidence.
 - Continuation: verified the native SHA-256 above and inspected the analyzed
   native binary with Ghidra 12.1.2 headless, read-only. Focused exports under
-  ignored `tmproject/build/native-research/` include `FUN_004c3eec.c`
+  ignored `SOURCE/CLIENT/build/native-research/` include `FUN_004c3eec.c`
   (skinned rendering), `FUN_004c3a1b.c` (materials), `FUN_0052a737.c`
   (inventory updates), and `FUN_00541065.c` (field objects).
 - The user's screenshot and requested behavior identify the regression, but
@@ -135,9 +135,9 @@ completion. UI controls still receive input before world-click handling.
   paths, and two alpha modes (200 assertions). The build used the shared
   working tree, including other pending changes; it is not an isolated build
   of the task-only commit.
-- Focused server command passed from `wydgo748/`:
+- Focused server command passed from `SOURCE/SERVER/`:
   `go test -count=1 ./internal/game -run 'TestOnUseItemTintUntintReplictionAndFallback|Test.*Repliction|Test.*ConsumeOne'`.
-- Candidate: `tmproject/client748/project.exe`, SHA-256
+- Candidate: `SOURCE/CLIENT/client748/project.exe`, SHA-256
   `0DFC25714BF05E35B3216034486C7AFBE1E7260BF8C2ED21FC7C3ED38597BC5F`.
 - `CLIENT-TESTED`: not performed. Neither the built candidate nor native
   WYD.exe was driven through these scenarios in this session.
@@ -306,7 +306,7 @@ NOT APPLICABLE. No new asset, packet, ownership, or teardown path is added.
   Dye regression cases cover black +1 texture values, field/selection lighting,
   both adapter paths, zero-valued base texels, dark detail, and all ten legends.
   Shader validation, negative fixtures, and costume dependencies passed.
-- Release build and installation of `tmproject/client748/project.exe` passed;
+- Release build and installation of `SOURCE/CLIENT/client748/project.exe` passed;
   SHA-256 `D6994A002DFD845E0359F820DD1EC30A583B33E227E3B3A9A0677424631D96FF`.
   The user's GPU-preference export edits in TMProject.cpp/.h were preserved.
   Their existing runtime `WYD.exe` was not replaced; the candidate is project.exe.
@@ -367,7 +367,7 @@ other historical clients NOT APPLICABLE. Ownership/teardown is unchanged.
   branches. Reintroducing the old MULTIPLYADD/ADD pair is explicitly rejected.
   It does not manipulate the user's game or require a logged-in character.
 - Once the game process exited, the built artifact was copied without
-  rebuilding to `tmproject/client748/project.exe`; source and destination
+  rebuilding to `SOURCE/CLIENT/client748/project.exe`; source and destination
   SHA-256 matched `2192CE6E3A522452CB308CE4AA9B87EDDFD6A57E272924940A3A889CD1631B9C`.
   The separate runtime `WYD.exe` and historical evidence were not replaced.
 - `CLIENT-TESTED`: not yet. The device test verifies composition, not the
@@ -423,7 +423,7 @@ open. Server changes are NOT APPLICABLE; historical assets are read-only input.
   and the integrated incremental Release build. Existing compiler warnings
   remain; the build succeeded.
 - After the user closed the game, the built artifact was installed as
-  `tmproject/client748/project.exe`. Source and destination SHA-256 matched
+  `SOURCE/CLIENT/client748/project.exe`. Source and destination SHA-256 matched
   `262D58EFB4AF97E9247330DFD8B4A4184B830599D47A7B7AEA2775B8336F1E01`.
   Neither the separate runtime WYD.exe nor historical binaries were replaced.
 - `CLIENT-TESTED`: pending for this candidate. The pink equipped breastplate
@@ -475,7 +475,7 @@ parity evidence and does not close the separate material attenuation gap.
   -NoDeploy` passed the integrated incremental Release build, 58,659
   architecture checks, 221 socket checks, and the skin shader gates.
   After confirming the game process had exited, installed the candidate as
-  `tmproject/client748/project.exe`; build and installed SHA-256 both equal
+  `SOURCE/CLIENT/client748/project.exe`; build and installed SHA-256 both equal
   `BC6825EEC1178F0A79477C8DBBA9CB3FEE09E0F5B4D6DE3600A77E6F50BF38E4`.
 - `CLIENT-TESTED`: pending for the matte candidate. The user's screenshot
   validates improvement of the previous candidate, not this new draw path.
@@ -536,7 +536,7 @@ batch; the zero-strength shader is a regression baseline for these tests.
   -ExecutionPolicy Bypass -File tmproject/Build-Client.ps1 -NoDeploy`, including
   58,659 architecture checks, 221 socket checks, and four skin shader gates.
   With no running project.exe process, installed the build into
-  `tmproject/client748/project.exe`; source and destination SHA-256 match
+  `SOURCE/CLIENT/client748/project.exe`; source and destination SHA-256 match
   `B2421BF86D18F15B22B34802678CC97C1C20E7F914D3C397BFA62AC237C53AA1`.
   Historical and runtime WYD.exe were not replaced. Research validation and
   `git diff --check` passed.
@@ -579,7 +579,7 @@ parity claim, asset edit, server change, or protocol change is made.
 - Integrated incremental Release build passed using `Build-Client.ps1
   -NoDeploy`, including 58,659 architecture checks, 221 socket checks, and four
   skin shader gates. With no running project.exe process, installed the build
-  as `tmproject/client748/project.exe`. Build and runtime SHA-256 match:
+  as `SOURCE/CLIENT/client748/project.exe`. Build and runtime SHA-256 match:
   `F77F4B2F135A1A2C47C6D522FF88A1325BAA266B628842BCCC2995C0354F33EC`.
   Native/runtime WYD.exe remain unchanged. Research validation passed.
 - `CLIENT-TESTED`: pending for this darker candidate; GPU readbacks do not
@@ -611,8 +611,8 @@ parity claim or any server, wire, or asset change.
   animation, alpha and fog preservation for blue, black and pink dyes, including
   fully white base textures with partial alpha. Added failure diagnostics.
 - Integrated `Build-Client.ps1 -NoDeploy` passed, including 58,659 architecture
-  checks and 221 socket checks. Log: `tmproject/build/lighter-dye-build.log`.
-  With project.exe closed, installed only `tmproject/client748/project.exe`.
+  checks and 221 socket checks. Log: `SOURCE/CLIENT/build/lighter-dye-build.log`.
+  With project.exe closed, installed only `SOURCE/CLIENT/client748/project.exe`.
   Build and runtime SHA-256 match:
   `B4E1FDECFA9CC55FFEB5D546C040DF31EBBBA32C249B14DB6DE831BB2DE1E83B`.
 - `STATICALLY VERIFIED`: English authored text, research validation and
@@ -651,8 +651,8 @@ unchanged. Classification remains `MODERNIZACAO_COMPATIVEL`.
   exceeded 2,700 and red exceeded 330 in the measured phases; these are
   synthetic GPU thresholds, not an in-game perception test.
 - Integrated `Build-Client.ps1 -NoDeploy` passed; log:
-  `tmproject/build/visible-dye-build.log`. With no project.exe process running,
-  installed only `tmproject/client748/project.exe`. Its SHA-256 matches the
+  `SOURCE/CLIENT/build/visible-dye-build.log`. With no project.exe process running,
+  installed only `SOURCE/CLIENT/client748/project.exe`. Its SHA-256 matches the
   build artifact:
   `D752AA20497AE3DE24C36D77C1E3EBB279AD9F297C78939B9955278ABD0F8803`.
 - `STATICALLY VERIFIED`: English authored text, `git diff --check`, research
@@ -677,11 +677,11 @@ Classification remains `MODERNIZACAO_COMPATIVEL`.
   +0..+15, four real dye textures, two lighting levels, three animated phases,
   alpha, fog, shader restoration, and +9 contrast on real armor texels.
 - The integrated `Build-Client.ps1 -NoDeploy` passed and produced
-  `tmproject/build/TMProject748/Release/WYD.exe` with SHA-256
+  `SOURCE/CLIENT/build/TMProject748/Release/WYD.exe` with SHA-256
   `4A31523AFC9574D8CDFDB2F5A01DAE9B928C03C7B718C55891C4470B5430FE1C`.
-  The build log is `tmproject/build/dye-sheen-90-build.log`.
+  The build log is `SOURCE/CLIENT/build/dye-sheen-90-build.log`.
 - After the game process closed, installed only
-  `tmproject/client748/project.exe`; its SHA-256 matches the build artifact.
+  `SOURCE/CLIENT/client748/project.exe`; its SHA-256 matches the build artifact.
   `STATICALLY VERIFIED`: authored English text and `git diff --check` passed;
   the research record validator accepted the update. No files were removed.
   `CLIENT-TESTED`: pending in-game inspection of the black breastplate and
@@ -708,7 +708,7 @@ instead of UV-animated. Classification: `MODERNIZACAO_COMPATIVEL`.
   palette channel has variation; yellow's uniform asset is checked against
   the same silver reflection formula without an impossible movement assertion.
 - Integrated `Build-Client.ps1 -NoDeploy` passed, including architecture and
-  socket tests. Installed only `tmproject/client748/project.exe` after
+  socket tests. Installed only `SOURCE/CLIENT/client748/project.exe` after
   confirming no `project.exe` process was running. Build and runtime SHA-256
   match: `78617328F1EC441D1B843189A1F589AEFFA56CFCFA3ECDAD8432660384F415F8`.
 - `CLIENT-TESTED`: pending visual inspection of the installed candidate on
@@ -751,7 +751,7 @@ item state, packet, or server behavior changed.
   The integrated `Build-Client.ps1 -NoDeploy` also passed its architecture,
   socket and client build gates.
 - After confirming the game was closed, installed the candidate at
-  `tmproject/client748/project.exe`; its SHA-256 matches the build artifact:
+  `SOURCE/CLIENT/client748/project.exe`; its SHA-256 matches the build artifact:
   `23861BD39FA33F1AEE4A5593DCB70904B3F6592BDEF82D7EAE3B3BE2A34065E4`.
   The prior executable is backed up under the ignored build directory.
 - `STATICALLY VERIFIED`: research validator and `git diff --check` passed.
@@ -774,7 +774,7 @@ unrefined fixed-function path are unchanged. Classification:
   all ten dye legends, grades +0..+15, two lighting levels, moving streak
   phases, real armor texels, fog, alpha, and state restoration.
 - Integrated `Build-Client.ps1` passed its preflight tests and client build,
-  and installed `tmproject/client748/project.exe` with SHA-256
+  and installed `SOURCE/CLIENT/client748/project.exe` with SHA-256
   `2586980D953B8E6FC8D8446342038C792F444083405580C978ACA636B8AA1BA0`.
 - `CLIENT-TESTED`: pending visual inspection of the installed client. Automated
   readback confirms the composition but not the perceived color depth.
@@ -796,7 +796,7 @@ limit by folding the existing light gain into the diffuse dot-product weight.
   real armor texels, fog, alpha, and state restoration.
 - Integrated `Build-Client.ps1 -NoDeploy` passed its preflight tests and
   client build. After the game process closed, the built artifact was installed
-  at `tmproject/client748/project.exe`; both SHA-256 values match:
+  at `SOURCE/CLIENT/client748/project.exe`; both SHA-256 values match:
   `4247D91D5E140163FBCF79BA6D921D7C85721F6B894EE681B4953CF9A6957488`.
 - `CLIENT-TESTED`: pending in-game visual judgment of the new saturation.
 
@@ -823,7 +823,7 @@ pixel identity across different geometry and lighting.
   all ten dyes, grades +0..+15, lighting levels 140/255, real armor texels,
   moving grade streak, fog, alpha, and render-state restoration.
 - Integrated `Build-Client.ps1` passed preflight tests and installed
-  `tmproject/client748/project.exe`; build and candidate SHA-256 match:
+  `SOURCE/CLIENT/client748/project.exe`; build and candidate SHA-256 match:
   `68EBC0B5D92131FE2AD84774A1D98D13C7ABD8EA28B3489D3EAE583555CFC726`.
 - `CLIENT-TESTED`: pending in-game comparison of inventory and equipped armor.
 
@@ -856,7 +856,7 @@ restore prior device state after the icon draw.
   restoration. An in-game icon comparison remains necessary.
 - Integrated `Build-Client.ps1` passed its asset checks, architecture tests,
   socket tests, and Release/x86 client build. It installed
-  `tmproject/client748/project.exe`; the built and installed SHA-256 match:
+  `SOURCE/CLIENT/client748/project.exe`; the built and installed SHA-256 match:
   `AEC3FD508CBC49F74C1E81DC2C6FE10214564B806835D31EA62B342206413679`.
 - `CLIENT-TESTED`: pending side-by-side visual comparison of the inventory
   icons and worn armor in the running client. No other file or asset was

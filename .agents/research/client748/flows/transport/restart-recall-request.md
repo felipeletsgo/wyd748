@@ -23,7 +23,7 @@ transições o mesmo opcode é usado pelo recall periódico?
   `BC97BBAD136A733A391F9E1732D26AC1EBEBE95A2EA2045D29AC896DDBFAA6CF`.
 - Assets: `NÃO APLICÁVEL`; o frame só contém header.
 - Source atual: `TMFieldScene.cpp` e `Basedef.h` em
-  `tmproject/TMProject748/`.
+  `SOURCE/CLIENT/TMProject748/`.
 - Servidor: `internal/game/world.go`, `internal/game/handlers.go`,
   `internal/game/security.go` e testes de morte/restart.
 - TMProject posterior e guias: `NÃO APLICÁVEL`; fontes legadas externas

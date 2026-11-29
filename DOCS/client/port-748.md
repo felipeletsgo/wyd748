@@ -2,17 +2,24 @@
 
 ## Status
 
-The imported source originally targeted the Global/KR 7.69+ client. In this
-tree, it is being adapted as a single-version Win32/DirectX 9 implementation
-for the proven WYD-Go 7.48 protocol, ABI, UI, and assets. Do not retain an
-executable path for the upstream version.
+This tree adapts the imported TMProject source to a Win32 client with a
+native Direct3D 11 renderer. It uses the WYD-Go 7.48 protocol, ABI, UI, and
+assets. The [upstream provenance](../architecture-map.md#upstream-provenance)
+records the original repository and commit. The
+[native build and package verification](performance-and-visuals-plan.md#native-build-and-package-verification)
+records current acceptance.
 
-The installed candidate is `tmproject/client748/WYD.exe`, the executable the
-launcher starts. Until October 11, 2026 it was installed as `project.exe` to
-avoid replacing an older `WYD.exe`; earlier records use that name. With
-`Build-Client.ps1 -NoDeploy`, only the artifact in `tmproject/build/` is
-updated; the installed executable remains unchanged. Historical executables
-and patchers are not fallbacks, products, or validation gates.
+The launcher starts `WYD.exe` from its client directory. Earlier records
+refer to `project.exe`, the name used for the local candidate until
+October 11, 2026. The current build writes to
+`build/temporary/client-build/`. Use the
+[build and packaging procedure](../build-and-integration.md#client)
+for the artifacts and local release packages.
+
+An authorized local install stages and verifies the executable and crash
+reporter together. If replacement or verification fails, it restores both
+previous files. If rollback fails, recover from `client748/.wyd-install/`
+before retrying. See [local install evidence](../bug-register.md#camera-sky-ui-and-diagnostics-evidence).
 
 The adapted source includes the drop-list query/result path and the
 versioned sale quote. Revision 103 shipped the drop-list layout correction.
@@ -22,6 +29,40 @@ Repurchase and numeric AccountLock remain unsupported; war letters, alternate
 mix, and account transfer are not implemented end to end. See the
 [opcode catalog](../wire-opcode-catalog.md#retired-and-incomplete-legacy-paths)
 and the [revision 103 receipt](../../.agents/research/release-748103-20261108.json).
+
+### November source audit reconciliation
+
+The [November 27 source audit](../../.agents/research/client748-source-audit-2026-11-27.md)
+records current file coverage, new findings and validation limits.
+
+The [reconciliation matrix](../../.agents/research/client748-audit-reconciliation-2026-11-26.md)
+tracks the original 271 records by ID, current evidence and remaining check.
+Use its dispositions for the November 1 audit. The October 3 source audit is
+a separate snapshot. Keep field acceptance in the [bug register](../bug-register.md).
+
+Source checks confirm the deferred movement path, authoritative item use, the
+Help resource loader and the Hydra render dispatch. Verify those flows in the
+client. Draw cadence and field measurements are tracked in the
+[performance plan](performance-and-visuals-plan.md).
+
+The follow-up restores native dungeon bounds (A25-08) and Judgment
+rotation (A22-07). After-images use a typed base owner (A21-06).
+The guild-mark queue limits active downloads to four (C-12).
+Visible player and ground-item labels rebind by guild and channel (CS-118).
+An unchanged label retries a failed download after five minutes.
+If the cache is full, it can reuse a slot after one second without a label
+request or a draw. A late result cannot change the replacement slot.
+See the [audit evidence and checks](../../.agents/research/client748-audit-reconciliation-2026-11-26.md#follow-up-on-partial-and-unverified-items).
+
+### C-11 graphics dependency
+
+The historical revision 118 Direct3D 9 candidate replaced D3DX9 with
+DirectXMath, DirectXTex, and Windows Imaging Component. It preserved the
+mesh and animation record layouts, texture wrappers, and shader profiles.
+Use the [C-11 evidence](../../.agents/research/client748-audit-reconciliation-2026-11-26.md#c-11-candidate)
+for the artifact and comparison results. The
+[Direct3D 11 migration history](performance-and-visuals-plan.md#direct3d-11-migration)
+records its replacement.
 
 ### Eight native-source corrections (2026-11-02)
 
@@ -58,7 +99,7 @@ minutes of farming without apparent failures: partial OWNER-REPORTED CLIENT-TEST
 The field-to-server-selection crash and mount incidents reported later that day
 now have tested source corrections. See BUG-012–BUG-015 in the
 [bug register](../bug-register.md#queue). New gameplay acceptance remains pending.
-Evidence: `tmproject/build/mount-crash-20261102/REPORT.md`.
+Evidence: `build/temporary/client-build/mount-crash-20261102/REPORT.md`.
 The owner authorized local installation on November 2; the installed hash matches the validated build.
 Patch 48018 and server release `20261102T233404Z` were published and active at
 that time. The subsequent native-launcher baseline 7.48.100 includes these
@@ -66,6 +107,20 @@ corrections.
 The alternative source launcher was removed at the owner's request; see
 the [retirement receipt](../../.agents/research/native-launcher-retirement-20261102.json).
 See the [release receipt](../../.agents/research/release-748018.json).
+
+### Channel selection and login timeout (2026-11-28)
+
+The A09-09 status cache now accepts bounded numeric responses through end of stream.
+Both channel lists keep the physical destination across status refresh.
+Each response must include the population entries for the group's configured
+slots represented in the feed. Preserve the existing two calendar fields.
+Unreported populations remain unknown. Login uses the selected endpoint.
+The field requests only a different channel in the connected group with a known
+population below 700. The `srv` command retains server authority.
+
+The login scene closes the connection when authentication has no outcome within
+15 seconds. The scene restores retry controls and shows the localized notice.
+See the [client audit evidence](../bug-register.md#channel-selection-and-authentication-deadline-evidence).
 
 ### Mount and scene-retirement corrections (2026-11-02)
 
@@ -143,7 +198,7 @@ Publish the client patch before activating this server minimum. Rollback
 requires the previously verified compatible client/server pair.
 
 Source: `ServerSaleQuote.h`, `SGridTooltip.cpp`, item-use scene handlers and
-`wydgo748/internal/game/consumables.go`. Validation and remaining runtime gates:
+`SOURCE/SERVER/internal/game/consumables.go`. Validation and remaining runtime gates:
 `build/client-pending-corrections-20261102/REPORT.md`. Earlier dated receipts
 remain historical. The later eight-correction candidate is now installed locally.
 
@@ -184,7 +239,7 @@ special scenarios on the installed Release candidate. The receipt is
 `build/tmproject748-channel-list-20261101/owner-client-acceptance.json`.
 This is owner-reported client acceptance, not closure of every native evidence,
 measurement or partial-contract limit below. See the
-[November 2 baseline and local-client history](../current-state.md#november-2-baseline-and-local-client-history) for local versus
+[November 2 baseline and local-client history](../../.agents/research/release-history.md#november-2-baseline-and-local-client-history) for local versus
 published status.
 
 ## Recent integrated contracts and validation limits
@@ -406,12 +461,12 @@ The integrated Release build through `Build-Client.ps1 -NoDeploy` passed:
 - Costume dependencies and shader gates pass. Existing Winsock deprecation
   warnings for `inet_addr` and `WSAAsyncSelect` remain nonblocking.
 
-Candidate: `tmproject/build/TMProject748/Release/WYD.exe`, SHA-256
+Candidate: `build/temporary/client-build/TMProject748/Release/WYD.exe`, SHA-256
 `784DE7CD7F1DF968C52CEBBA58375412A35F14B102A8BD40121D5E6B89517B3D`.
 Its matching `WYD.pdb` SHA-256 is
 `478F00F6893B5CC8CFD041891C45901F8543A61C1D2D16181596A3DA460053D4`.
 Preserve this pair before another build if it will be used for crash diagnosis.
-The installed `tmproject/client748/WYD.exe` remains unchanged, SHA-256
+The installed `SOURCE/CLIENT/client748/WYD.exe` remains unchanged, SHA-256
 `4183973219F67EC0F22D29276E42541DD9793FA1EB0A54BADFF7919938F60C41`.
 No game process was launched, stopped or replaced; no launcher patch or VPS
 release was published.
@@ -425,7 +480,7 @@ and unrestricted release readiness are not claimed.
 
 Repository validation: the scoped diff whitespace check passes. The layout
 validator still fails on two pre-existing locations: the user-supplied audit
-under `tmproject/client748/dumps/` and `tmproject/TMProject748/build/`. Neither
+under `SOURCE/CLIENT/client748/dumps/` and `SOURCE/CLIENT/TMProject748/build/`. Neither
 was created by this batch; neither was moved or deleted. This layout failure
 is separate from the successful client build and automated checks.
 
@@ -434,9 +489,9 @@ no alternate deletion method was attempted. The following ignored locations
 remain and can be removed later without deleting the user's original dumps
 or the current incremental build:
 
-- `tmproject/build/tests/Release/crash-capture-tests-26568-636432828/`
-- `tmproject/build/tests/Release/crash-capture-tests-32372-636540109/`
-- `tmproject/build/tests/Release/crash-capture-tests-29380-636730281/`
+- `build/temporary/client-build/tests/Release/crash-capture-tests-26568-636432828/`
+- `build/temporary/client-build/tests/Release/crash-capture-tests-32372-636540109/`
+- `build/temporary/client-build/tests/Release/crash-capture-tests-29380-636730281/`
 - `build/crash-hardening/` (build log).
 
 ### Correction plan update, 2026-10-18
@@ -550,12 +605,12 @@ or remove supported legacy behavior.
    Render-target/default-pool ownership, borrowed meshes and gameplay recovery
    remain pending.
 
-   **Status 2026-11-01:** the source audit found a concrete blocker (C-29).
-   `TextureManager` creates unused `D3DPOOL_DEFAULT` render targets at startup
-   and never releases them, so every `Reset` fails while they exist. Device
-   recovery remains pending: freeing borrowed managed meshes (A23-01) and other
-   recovery lifecycle issues (A21-09) must be corrected together with C-29. No
-   device-loss test has run.
+   The 2026-11-01 audit identified the unused `D3DPOOL_DEFAULT` targets (C-29).
+   The current resource-release path clears the default-pool boundary. It keeps
+   managed mesh ownership across reset (A23-01), including borrowed effect
+   meshes (A21-09). Saved isolated Direct3D reset evidence and source checks
+   are in the [reconciliation](../../.agents/research/client748-audit-reconciliation-2026-11-26.md#item-by-item-record).
+   Integrated device-loss and scene recovery remain pending.
 4. **P1 — Actor, effect and scene lifetime.** Trace delayed deletion through
    lookup, packet delivery, effect creation and final owner detachment;
    include nested effect containers, delayed actors after device recovery,
@@ -607,32 +662,32 @@ visual or runtime asset was changed by this crash-boundary continuation.
 The build includes the existing dirty tree at base `de87cd8789bef3165babbdf41fe1f86bc449106a`;
 passing it does not certify unrelated changes in that tree.
 
-- `pwsh -NoProfile -File tmproject/Build-Client.ps1 -Configuration Release -NoDeploy`
+- `pwsh -NoProfile -File SOURCE/CLIENT/Build-Client.ps1 -Configuration Release -NoDeploy`
   completed successfully: 3,263,747 architecture checks and static assertions,
   231 socket checks, 198 isolated crash-capture checks and 56 launcher checks.
   Costume and skin-shader gates passed. Two nonblocking C4996 warnings remain
   for the existing `inet_addr` and `WSAAsyncSelect` APIs in the socket test build.
-- Built candidate: `tmproject/build/TMProject748/Release/WYD.exe`, SHA-256
+- Built candidate: `build/temporary/client-build/TMProject748/Release/WYD.exe`, SHA-256
   `8F1E95377995A6C773761D30AE5E3C5DA07A6A6AAD249CB9752CF7020DA4CAAB`.
-  Matching build PDB: `tmproject/build/TMProject748/Release/WYD.pdb`, SHA-256
+  Matching build PDB: `build/temporary/client-build/TMProject748/Release/WYD.pdb`, SHA-256
   `6B6EAC20D68653E4258E4192DCDA6DA1A1027665BEE4DE69BED5B97ECE47C838`.
   Retain this pair for diagnostics until a later build replaces it; these paths
   are current incremental outputs, not a separately archived release.
 - The candidate still depends on the current 7.48 runtime assets/configuration
   and compatible server contracts. No asset package, server binary or Go rule
-  was produced by this batch. The installed `tmproject/client748/WYD.exe` was
+  was produced by this batch. The installed `SOURCE/CLIENT/client748/WYD.exe` was
   not replaced; its observed SHA-256 is
   `4183973219F67EC0F22D29276E42541DD9793FA1EB0A54BADFF7919938F60C41`.
 - State: **source corrected / automated checks passed / candidate built**.
   Installation, launcher publication, VPS update and `CLIENT_TESTED` acceptance
   are pending and were not attempted. No game was started or stopped.
 - `git diff --check` passed. Repository layout validation remains blocked by
-  pre-existing paths: `tmproject/client748/dumps/TMProject748_STACK_OVERFLOW_AUDIT_2026-10-17.md`
-  and generated output under `tmproject/TMProject748/build/`. Neither was moved
+  pre-existing paths: `SOURCE/CLIENT/client748/dumps/TMProject748_STACK_OVERFLOW_AUDIT_2026-10-17.md`
+  and generated output under `SOURCE/CLIENT/TMProject748/build/`. Neither was moved
   or removed as part of this correction.
 - Cleanup of this continuation's generated fixtures/log was rejected by
   execution policy. No alternate deletion method was attempted. Remaining
-  ignored paths: `tmproject/build/tests/Release/crash-capture-tests-31336-639862375/`
+  ignored paths: `build/temporary/client-build/tests/Release/crash-capture-tests-31336-639862375/`
   and `build/crash-boundary-hardening/`. Original dumps and current incremental
   EXE/PDB outputs were preserved.
 - Next: continue render-resource/actor/effect lifetimes and the remaining P2
@@ -670,11 +725,11 @@ Debug build is compilation evidence, not a fresh integrated Release gate or
 render-target/default-pool and borrowed-mesh recovery, followed by the `CMesh`
 loader and the remaining UI/index bounds; do not declare the audit closed.
 
-- Integration command: MSBuild `tmproject/WYDESTINY.sln /t:Build
+- Integration command: MSBuild `SOURCE/CLIENT/WYDESTINY.sln /t:Build
   /p:Configuration=Debug /p:Platform=x86 /m /nologo /v:minimal`; exit 0.
   No build errors were reported. The socket test build retains the two existing
   nonblocking C4996 API warnings; those APIs were not replaced by this batch.
-- Separate candidate: `tmproject/build/TMProject748/Debug/WYDestiny.exe`,
+- Separate candidate: `build/temporary/client-build/TMProject748/Debug/WYDestiny.exe`,
   SHA-256 `6B48AA4EB471CA885822E6D31B144BB7163434EAB4330F5266D6CD426B02203C`.
   Its `WYDestiny.pdb` SHA-256 is
   `40AE4EEE55AE3DB5FD46174E91152D4CBD03B4C855726EF02CAAAED113BCBF54`.
@@ -686,7 +741,7 @@ loader and the remaining UI/index bounds; do not declare the audit closed.
 - `git diff --check` passed. The layout validator still reports the same two
   pre-existing out-of-place documentation/build paths recorded above. They and
   the previously policy-blocked cleanup targets were left untouched. This
-  continuation created only current incremental outputs under `tmproject/build/`;
+  continuation created only current incremental outputs under `build/temporary/client-build/`;
   no new crash fixtures, staging downloads or scratch files were retained.
 
 #### Third continuation: bounded skin-mesh loading, 2026-10-18
@@ -719,7 +774,7 @@ ownership is documented; general device recovery remains pending.
   and missing-bone checks before rendering.
 - Debug solution integration build passed (MSBuild, Debug/x86, exit 0); no
   errors or warnings were reported by that incremental build. Its current
-  `tmproject/build/TMProject748/Debug/WYDestiny.exe` SHA-256 is
+  `build/temporary/client-build/TMProject748/Debug/WYDestiny.exe` SHA-256 is
   `6E9354A24C48FD675BB1F6C671DF8F6BD771BC154E1B7F0AC9FE8641FF3BCCC8`;
   matching `WYDestiny.pdb` SHA-256 is
   `800232109AA6D2D3198BF47396302AB1680E310F7F603729980885FF96DCC7D7`.
@@ -732,7 +787,7 @@ ownership is documented; general device recovery remains pending.
 - No new scratch files or fixtures were retained. Existing policy-blocked
   cleanup targets and user-provided audit/dump files remain untouched.
 - `git diff --check` passed. Layout validation exited 1 on the same pre-existing
-  misplaced audit and generated `tmproject/TMProject748/build/` paths recorded
+  misplaced audit and generated `SOURCE/CLIENT/TMProject748/build/` paths recorded
   above; neither was removed or relocated by this batch.
 
 State: **source corrected / focused checks passed / separate Debug built**.
@@ -830,7 +885,7 @@ Corrections in this batch (`MODERNIZACAO_COMPATIVEL`, no wire/asset change):
 
 Validation: `ArchitectureTests` passed 1,152,749 checks and static assertions;
 `SocketReceiveTests` passed 231 checks. The Release client build passed via
-`pwsh -NoProfile -ExecutionPolicy Bypass -File tmproject/Build-Client.ps1 -NoDeploy`.
+`pwsh -NoProfile -ExecutionPolicy Bypass -File SOURCE/CLIENT/Build-Client.ps1 -NoDeploy`.
 Asset/shader gates also passed. The socket test build still reports the existing
 `inet_addr` and `WSAAsyncSelect` deprecation warnings. Status is `STATICALLY
 VERIFIED` and `AUTOMATED TESTED`, not `CLIENT-TESTED`. Only the build artifact
@@ -840,7 +895,7 @@ Changed files: new `internal/core/CameraInput.h`; existing
 `internal/core/{EventTranslator.cpp,EventTranslator.h,ClientSettings.h,UiLayout.h}`,
 `internal/app/scenes/TMFieldSceneUI.cpp`, `TMProject748.vcxproj` and
 `tests/{ClientSettingsTests.cpp,UiModeContractTests.cpp,FieldViewContractTests.cpp}`
-under `tmproject/TMProject748/`, plus this document and the UI evidence record.
+under `SOURCE/CLIENT/TMProject748/`, plus this document and the UI evidence record.
 No files were removed. Repository layout/local links and research schema passed;
 `git diff --check` found no whitespace errors. Pre-existing edits were preserved.
 
@@ -928,7 +983,7 @@ remain applicable because their code and inputs were unchanged.
 
 Commands: MSBuild `tests/ArchitectureTests.vcxproj /t:Build
 /p:Configuration=Release /p:Platform=Win32`, `ArchitectureTests.exe`, and
-MSBuild `tmproject/WYDESTINY.sln /t:Build /p:Configuration=Release
+MSBuild `SOURCE/CLIENT/WYDESTINY.sln /t:Build /p:Configuration=Release
 /p:Platform=x86`. No deployment or client execution was performed. Status:
 `STATICALLY VERIFIED`, `AUTOMATED TESTED`, and `BUILD_VERIFIED`; not
 `CLIENT-TESTED`.
@@ -936,7 +991,7 @@ MSBuild `tmproject/WYDESTINY.sln /t:Build /p:Configuration=Release
 Changed files in this follow-up: `internal/ui/UIBinary.h`,
 `internal/app/scenes/TMSceneResources.cpp`, new `tests/UIBinaryTests.cpp`,
 `tests/{ArchitectureTests.vcxproj,PacketViewTests.cpp,SceneDisconnectContractTests.cpp}`
-under `tmproject/TMProject748/`, and this document. No files were removed.
+under `SOURCE/CLIENT/TMProject748/`, and this document. No files were removed.
 
 ### RC geometry preflight continuation, 2026-10-11
 
@@ -970,12 +1025,12 @@ size to be supplied before control dispatch.
 
 Changed files: `internal/ui/UIBinary.h`,
 `internal/app/scenes/TMSceneResources.cpp`, `tests/UIBinaryTests.cpp` and
-`tests/SceneDisconnectContractTests.cpp` under `tmproject/TMProject748/`,
+`tests/SceneDisconnectContractTests.cpp` under `SOURCE/CLIENT/TMProject748/`,
 plus this document. No files were removed. Existing dirty-tree work remains
 preserved. Validation commands are MSBuild
 `tests/ArchitectureTests.vcxproj /t:Build /p:Configuration=Release
 /p:Platform=Win32`, `ArchitectureTests.exe`, and MSBuild
-`tmproject/WYDESTINY.sln /t:Build /p:Configuration=Release /p:Platform=x86`.
+`SOURCE/CLIENT/WYDESTINY.sln /t:Build /p:Configuration=Release /p:Platform=x86`.
 
 The focused suite passed 1,153,490 checks and static assertions, including 196
 new checks in this batch. Repository layout/local links passed with 186
@@ -1025,7 +1080,7 @@ layout/local links passed with 186 documents indexed; scoped whitespace and
 English-text checks passed. Commands:
 MSBuild `tests/ArchitectureTests.vcxproj /t:Build /p:Configuration=Release
 /p:Platform=Win32`, `ArchitectureTests.exe`, and MSBuild
-`tmproject/WYDESTINY.sln /t:Build /p:Configuration=Release /p:Platform=x86`.
+`SOURCE/CLIENT/WYDESTINY.sln /t:Build /p:Configuration=Release /p:Platform=x86`.
 Only the ignored build artifact was updated; the installed `project.exe` was
 not overwritten and the client was not launched. Status: `STATICALLY VERIFIED`,
 `AUTOMATED TESTED`, `BUILD_VERIFIED`; not `CLIENT-TESTED`. Existing renderer/font
@@ -1034,7 +1089,7 @@ transactional through exception handling. The font-upload continuation below
 covers font texture return/HRESULT failures; other graphics-resource failures
 and live visual acceptance remain pending.
 
-Changed files under `tmproject/TMProject748/`: new
+Changed files under `SOURCE/CLIENT/TMProject748/`: new
 `internal/ui/RCControlTransaction.h`, `internal/app/scenes/TMSceneResources.cpp`,
 `internal/ui/{SGrid.cpp,SControlContainer.cpp}`,
 `internal/ui/controls/{SButton.cpp,SScrollBar.cpp,SPanel.cpp,SProgressBar.cpp}`,
@@ -1077,13 +1132,13 @@ Startup bindings are not execution of the GUI failure path.
 
 Validation commands: MSBuild `tests/ArchitectureTests.vcxproj /t:Build
 /p:Configuration=Release /p:Platform=Win32`, `ArchitectureTests.exe`, MSBuild
-`tmproject/WYDESTINY.sln /t:Build /p:Configuration=Release /p:Platform=x86`,
+`SOURCE/CLIENT/WYDESTINY.sln /t:Build /p:Configuration=Release /p:Platform=x86`,
 and `tools/repository/Test-RepositoryLayout.ps1`. The incremental Release build
 passed without new warnings; layout/local links passed with 186 documents
 indexed. Scoped English-text and whitespace checks passed. Status:
 `STATICALLY VERIFIED`, `AUTOMATED TESTED`, `BUILD_VERIFIED`; not `CLIENT-TESTED`.
 
-Changed files under `tmproject/TMProject748/`:
+Changed files under `SOURCE/CLIENT/TMProject748/`:
 `internal/ui/UIBinary.h`, `internal/core/{Basedef.cpp,Basedef.h}`,
 `internal/app/scenes/{NewApp.cpp,TMSceneResources.cpp}` and
 `tests/{UIBinaryTests.cpp,SceneDisconnectContractTests.cpp}`, plus this document.
@@ -1133,7 +1188,7 @@ Direct3D driver fault injection, nor execution of a widget failure in the GUI.
 
 Commands: MSBuild `tests/ArchitectureTests.vcxproj /t:Build
 /p:Configuration=Release /p:Platform=Win32`, `ArchitectureTests.exe`, MSBuild
-`tmproject/WYDESTINY.sln /t:Build /p:Configuration=Release /p:Platform=x86`,
+`SOURCE/CLIENT/WYDESTINY.sln /t:Build /p:Configuration=Release /p:Platform=x86`,
 and `tools/repository/Test-RepositoryLayout.ps1`. The incremental Release build
 passed without new warnings. Status: `STATICALLY VERIFIED`, `AUTOMATED TESTED`,
 `BUILD_VERIFIED`; not `CLIENT-TESTED`. No installation or client launch occurred.
@@ -1141,7 +1196,7 @@ GDI creation/cleanup coverage was subsequently added by the follow-up below.
 Actual Direct3D reset, other widget/resource failures and live visual acceptance
 remain pending.
 
-Changed files under `tmproject/TMProject748/`: new
+Changed files under `SOURCE/CLIENT/TMProject748/`: new
 `internal/platform/windows/FontTextureUpload.h` and
 `tests/FontTextureUploadTests.cpp`; updated
 `internal/platform/windows/{TMFont2.cpp,TMFont2.h}`,
@@ -1188,7 +1243,7 @@ assuming that the returned header retains a negative height.
 
 Commands: MSBuild `tests/ArchitectureTests.vcxproj /t:Build
 /p:Configuration=Release /p:Platform=Win32`, `ArchitectureTests.exe`, MSBuild
-`tmproject/WYDESTINY.sln /t:Build /p:Configuration=Release /p:Platform=x86`,
+`SOURCE/CLIENT/WYDESTINY.sln /t:Build /p:Configuration=Release /p:Platform=x86`,
 and `tools/repository/Test-RepositoryLayout.ps1`. The incremental Release build
 passed without new warnings. Status: `STATICALLY VERIFIED`, `AUTOMATED TESTED`,
 `BUILD_VERIFIED`; not `CLIENT-TESTED`. No installation, window or game launch
@@ -1199,7 +1254,7 @@ follow-up below. Other widget/resource failures remain separate follow-ups.
 Live UI acceptance remains pending under
 the existing restriction on visual client testing.
 
-Changed files under `tmproject/TMProject748/`: new
+Changed files under `SOURCE/CLIENT/TMProject748/`: new
 `internal/platform/windows/FontGdiResources.h` and
 `tests/FontGdiResourcesTests.cpp`; updated
 `internal/platform/windows/RenderDevice.cpp`,
@@ -1254,7 +1309,7 @@ performed.
 
 Commands: MSBuild `tests/ArchitectureTests.vcxproj /t:Build
 /p:Configuration=Release /p:Platform=Win32`, `ArchitectureTests.exe`, MSBuild
-`tmproject/WYDESTINY.sln /t:Build /p:Configuration=Release /p:Platform=x86`,
+`SOURCE/CLIENT/WYDESTINY.sln /t:Build /p:Configuration=Release /p:Platform=x86`,
 `tools/repository/Test-RepositoryLayout.ps1` and scoped `git diff --check`.
 The incremental Release build passed without new warnings. Status:
 `STATICALLY VERIFIED`, `AUTOMATED TESTED`, `BUILD_VERIFIED`; not
@@ -1267,7 +1322,7 @@ acceptance when the existing testing restriction is lifted. Checking the
 shader initializer's return does not prove that its internal error paths are
 complete. Public void setters still do not propagate errors to draw callers.
 
-Changed files under `tmproject/TMProject748/`: new
+Changed files under `SOURCE/CLIENT/TMProject748/`: new
 `internal/platform/windows/{RenderStateCache.h,DeviceRestore.h}` and
 `tests/{RenderStateCacheTests.cpp,DeviceRestoreTests.cpp}`; updated
 `internal/platform/windows/{RenderDevice.cpp,RenderDeviceState.cpp}`,
@@ -1320,7 +1375,7 @@ The failure seams use fake IO/COM-style objects, not a real graphics driver.
 
 Commands: MSBuild `tests/ArchitectureTests.vcxproj /t:Build
 /p:Configuration=Release /p:Platform=Win32`, `ArchitectureTests.exe`, MSBuild
-`tmproject/WYDESTINY.sln /t:Build /p:Configuration=Release /p:Platform=x86`,
+`SOURCE/CLIENT/WYDESTINY.sln /t:Build /p:Configuration=Release /p:Platform=x86`,
 `tools/repository/Test-RepositoryLayout.ps1` and scoped `git diff --check`.
 The incremental Release build passed without warnings. Status:
 `STATICALLY VERIFIED`, `AUTOMATED TESTED`, `BUILD_VERIFIED`; not
@@ -1334,7 +1389,7 @@ device-loss/reset and UI visual acceptance after the existing testing
 restriction is lifted. These checks do not close the overall compatibility
 or native-function implementation effort.
 
-Changed files under `tmproject/TMProject748/`: new
+Changed files under `SOURCE/CLIENT/TMProject748/`: new
 `internal/platform/windows/ShaderResources.h` and `tests/ShaderResourcesTests.cpp`;
 updated `internal/platform/windows/RenderDeviceShaders.cpp`,
 `tests/{SceneDisconnectContractTests.cpp,PacketViewTests.cpp,ArchitectureTests.vcxproj}`
@@ -1382,7 +1437,7 @@ a graphics driver.
 
 Commands: MSBuild `tests/ArchitectureTests.vcxproj /t:Build
 /p:Configuration=Release /p:Platform=Win32`, `ArchitectureTests.exe`, MSBuild
-`tmproject/WYDESTINY.sln /t:Build /p:Configuration=Release /p:Platform=x86`,
+`SOURCE/CLIENT/WYDESTINY.sln /t:Build /p:Configuration=Release /p:Platform=x86`,
 `tools/repository/Test-RepositoryLayout.ps1` and scoped `git diff --check`.
 The incremental Release build passed without warnings. Status:
 `STATICALLY VERIFIED`, `AUTOMATED TESTED`, `BUILD_VERIFIED`; not
@@ -1396,7 +1451,7 @@ restriction is lifted. The legacy screenshot search at its numbering limit
 is not changed or newly certified by this batch. This does not close the
 overall compatibility or native-function implementation effort.
 
-Changed files under `tmproject/TMProject748/`: new
+Changed files under `SOURCE/CLIENT/TMProject748/`: new
 `internal/platform/windows/DeviceBackBuffer.h` and `tests/DeviceBackBufferTests.cpp`;
 updated `internal/platform/windows/D3DDevice.cpp`,
 `tests/{SceneDisconnectContractTests.cpp,PacketViewTests.cpp,ArchitectureTests.vcxproj}`
@@ -1443,7 +1498,7 @@ a real graphics driver.
 
 Commands: MSBuild `tests/ArchitectureTests.vcxproj /t:Build
 /p:Configuration=Release /p:Platform=Win32`, `ArchitectureTests.exe`, MSBuild
-`tmproject/WYDESTINY.sln /t:Build /p:Configuration=Release /p:Platform=x86`,
+`SOURCE/CLIENT/WYDESTINY.sln /t:Build /p:Configuration=Release /p:Platform=x86`,
 `tools/repository/Test-RepositoryLayout.ps1` and scoped whitespace checks.
 The test build initially rejected a shadowed local test variable under `/WX`;
 renaming that variable resolved it. The final test and incremental Release
@@ -1451,7 +1506,7 @@ builds passed without warnings. Status: `STATICALLY VERIFIED`,
 `AUTOMATED TESTED`, `BUILD_VERIFIED`; not `CLIENT-TESTED`. No installation,
 window or game launch occurred.
 
-Changed files under `tmproject/TMProject748/`: new
+Changed files under `SOURCE/CLIENT/TMProject748/`: new
 `internal/platform/windows/DeviceFrame.h` and `tests/DeviceFrameTests.cpp`;
 updated `internal/platform/windows/RenderDevice.cpp`,
 `internal/app/scenes/NewApp.cpp`,
@@ -1503,7 +1558,7 @@ Changed files: new `internal/render/resources/UITextureSetList.h` and
 `internal/ui/controls/SProgressBar.cpp`,
 `internal/render/world/terrain/TMGround.cpp`,
 `TMProject748.vcxproj` and `tests/{ArchitectureTests.vcxproj,PacketViewTests.cpp}`
-under `tmproject/TMProject748/`, and this document. No files were removed.
+under `SOURCE/CLIENT/TMProject748/`, and this document. No files were removed.
 
 ### UI texture-set review and continuation, 2026-10-11
 
@@ -1536,10 +1591,10 @@ remain pending; automated tests do not establish `CLIENT_TESTED`.
 The incremental Release solution build also passed with no new warnings.
 Commands: MSBuild `tests/ArchitectureTests.vcxproj /t:Build
 /p:Configuration=Release /p:Platform=Win32`, `ArchitectureTests.exe`, MSBuild
-`tmproject/WYDESTINY.sln /t:Build /p:Configuration=Release /p:Platform=x86`,
+`SOURCE/CLIENT/WYDESTINY.sln /t:Build /p:Configuration=Release /p:Platform=x86`,
 `tools/repository/Test-RepositoryLayout.ps1` and scoped `git diff --check`.
 Layout/local links passed for 186 indexed documents and the whitespace check
-passed. The generated artifact is `tmproject/build/TMProject748/Release/WYD.exe`;
+passed. The generated artifact is `build/temporary/client-build/TMProject748/Release/WYD.exe`;
 no deployment or game execution was performed.
 
 Changed files in this review: `internal/render/resources/UITextureSetList.h`,
@@ -1550,7 +1605,7 @@ review. The installed `client748/project.exe` remains the October 7 candidate.
 
 ## 7.48 asset profile
 
-The buildable client can read `tmproject/client748/` directly through
+The buildable client can read `SOURCE/CLIENT/client748/` directly through
 `WYD_ASSET_ROOT`. Its loaders explicitly recognize and translate:
 
 - 7.48 texture tables with 264-byte records into the 528-byte in-memory
@@ -1598,7 +1653,7 @@ build is described in [Build and integration](../build-and-integration.md).
 
 For same-machine development, run
 `tools/client-assets/New-LocalServerList.ps1` from the repository root. It
-creates the ignored `tmproject/client748/serverlist.local.bin`, preserving the
+creates the ignored `SOURCE/CLIENT/client748/serverlist.local.bin`, preserving the
 7.48 encoded table and status URLs while setting configured game channels to
 `127.0.0.1`. The source-built client prefers this local table when it exists;
 otherwise it reads the versioned `serverlist.bin`. A malformed or unreadable
@@ -1696,8 +1751,8 @@ drag a special skill, close Cargo through the Inventory X).
 ### WYD-Go extensions: costume slot, expiry display, timed horses (2026-10-12)
 
 Classification: `EXTENSAO_COORDENADA`. Contracts live in
-`wydgo748/internal/model/costume_slot.go` and `timed_display.go`, and in
-`tmproject/TMProject748/internal/application/NativeCostumeSlot.h`.
+`SOURCE/SERVER/internal/model/costume_slot.go` and `timed_display.go`, and in
+`SOURCE/CLIENT/TMProject748/internal/application/NativeCostumeSlot.h`.
 
 - Costume slot. Native 7.48 equips costumes and familiars in slot 13 and the
   guild medal in slot 12. Medals are server-side state here, so costumes move
@@ -1889,7 +1944,7 @@ Grid and ground icons resolve `BASE_GetMeshIndex` through `mesh/MeshList.txt`.
   Shire_Horse face row and kept its bush mesh (7, `bnsh05.msa`) and model class
   43. Class 43 omits the BeastMaster bit, so the server rejected those mounts
   for BeastMasters and the tooltip printed a partial class list. Both
-  `wydgo748/data/catalog/itemlist.csv` and `tmproject/client748/ItemList.bin` now use the
+  `SOURCE/SERVER/data/catalog/itemlist.csv` and `SOURCE/CLIENT/client748/ItemList.bin` now use the
   timed-horse icon (2821, `ches15.msa`) and `EF_CLASS 255`, matching WYD KR and
   the native mounts. Mount visuals still come from the imported item table.
 - Tooltip. A KR mount row keeps `EF_RUNSPEED 6` as the server's final mounted
@@ -1933,7 +1988,7 @@ exhaustive coverage of that matrix.
 3. Score fields received from the client never drive gameplay.
 4. Additional attributes are part of score directly; no sidecar is active.
 5. Migrate each packet with size and offset tests on both sides.
-6. `tmproject/client748/WYD.exe` is the only executable candidate; the
+6. `SOURCE/CLIENT/client748/WYD.exe` is the only executable candidate; the
    historical 7.48 binary is a read-only Ghidra reference.
 
 ### Rule for comparing versions
@@ -1992,7 +2047,7 @@ These checks do not execute the DirectX scene. The server split-response tests
 remain applicable because valid Carry destinations and wire bytes are unchanged.
 `Build-Client.ps1 -Configuration Release -NoDeploy` passed with 58,274
 architecture checks and 221 socket checks. The built artifact is updated in
-`tmproject/build/`; no runtime executable was installed and no game was launched.
+`build/temporary/client-build/`; no runtime executable was installed and no game was launched.
 
 The 2026-10-01 Cargo correction also makes its visual grid optional: the
 accepted slot is copied first, and an unbound grid skips only pickup and
@@ -2261,6 +2316,9 @@ adapted handler returned early when the UI container was absent, retaining
 stale local trade state. It now skips only visual cleanup in that case,
 while preserving null scene/model and local-human guards.
 
+Closing the trade invalidates its gold prompt. If the edit is open, the
+shared prompt close also clears the draft and restores the configured focus.
+
 This cleanup-order fix is `MODERNIZACAO_COMPATIVEL`; no packet, asset, or
 server rule changed. Four source-contract regressions protect the order and
 guards; two assertions failed before the fix. ArchitectureTests now passes
@@ -2452,6 +2510,9 @@ using existing message IDs. `IsValidAutoTradePrice` retains the existing client
 range of 1 through 1,999,999,999; it does not change the server's independently
 validated ceiling of 2,000,000,000. No tax or purchase accounting changed.
 
+The title prompt treats `all` as text. Only prompts with a balance source
+interpret the same word as an amount shortcut.
+
 Opening the price prompt now validates its caption, edit control, and Cargo
 slot before changing the item highlight, prompt mode, or selected position.
 The shared stack-split entry also rejects missing scene/container, item data,
@@ -2617,6 +2678,12 @@ input blocked. Scene-owned effects are allocated only while their container
 exists, avoiding a leak if that container is absent. The
 [native flow record](../../.agents/research/client748/flows/transport/motion-emote-roundtrip.md)
 holds the wire offsets and evidence; client execution remains pending.
+
+The adapted client starts the pending emote and key cooldown after the socket
+queue accepts the request. The owner echo must match the motion and use zero
+Parm. The pending gate expires after 1500 ms. The legacy frame has no request
+ID, so identical motions share the same echo value. A keypad character uses
+its own scan code for suppression. A subsequent skill shortcut works as usual.
 
 ### Legacy skin animation dispatch
 
@@ -2788,13 +2855,25 @@ the server stores exactly the consumed payload. The server asset SHA-256 is
 The server's 16,777,216-byte `HeightMap.dat` is the complete world-height
 source. The client has only 96 terrain tiles, so reconstructing a global map
 from those tiles would erase or block regions that still exist on the server.
-An exact copy is packaged at `tmproject/client748/Env/HeightMap.dat`. Client
+An exact copy is packaged at `SOURCE/CLIENT/client748/Env/HeightMap.dat`. Client
 startup rejects a missing or malformed copy. `BASE_ApplyAttribute` projects
 the shared global heights into each route window before applying the shared
 attribute mask, including initial load and neighbor transitions. The terrain
 tile and object masks still provide rendering geometry; dynamic collision
 changes are separate. The shared height payload SHA-256 is
 `B83A9DE78A32A79FC2647699EB44BE1561BED62FBC48EAA7165BA26C1297C640`.
+
+Field and selection startup keep terrain and object nodes local until both
+loads succeed. The scene tree owns them after attachment. Each terrain
+shade vertex samples the loaded block at its coordinates. When that block
+is missing, the shade uses the nearest edge of the current tile.
+
+Route prediction rejects blocked destinations before testing signed height.
+A diagonal requires a reachable orthogonal neighbor. Attack prediction
+checks the origin, every transition, and the target on the same grid line.
+A height difference of 8 rejects a step. Two blocked neighbors close a corner.
+Approach checks can return the last reachable cell at a cliff. Exact checks
+reject the target. The server still validates each route and attack.
 
 **WYD KR maps (2026-10-06).** The client `Env/AttributeMap.dat` payload, its
 `HeightMap.dat` and the server `data/world/maps` copies are now the WYD KR maps,
@@ -2805,6 +2884,8 @@ adds 28 portal cells (Noatum `(1052,1708)` <-> Karden Outpost `(3648,3108)`,
 Kingdom War Field `(1056,1724)`), removes the PK bit from the dungeon fields
 and adjusts town areas; the KR height map differs mostly in fields without
 7.48 terrain, plus small changes in Fields 2611 and 1830 (Kefra hall walls).
+The Kingdom War Field prompt uses `UIString` row 343. A missing locale row
+uses the English destination name.
 Of 8,258 server points checked, only NPCGener `(1988,1754)` changed, from
 blocked to walkable. The client trailer is `BASE_GetSum` of the payload
 (`0x027B1D17`). Attribute payload SHA-256 `B527E85E712DE4FDDF0CE9C833CC089B5E032E15055797C9456D87FAEB54264F`, height
@@ -2866,7 +2947,7 @@ death/respawn behavior remain unverified in the executable client.
 
 The server now overlays permanent ground-object collision onto its private
 HeightMap copy during world creation. Object identity, position, and rotation
-come from the 96-row `wydgo748/data/world/init_items.csv`; mask geometry comes from
+come from the 96-row `SOURCE/SERVER/data/world/init_items.csv`; mask geometry comes from
 the active client's `g_pGroundMask[10][4][6][6]`. A gate opening clears those
 cells only after key consumption is persisted, matching the `0x374` update
 sent to observers. Automated tests compare all 1,440 mask cells against the
@@ -2875,11 +2956,11 @@ successful opening, and persistence rollback. The exact 5,760-byte table
 also matches both native 7.48 executables at file offset `0x001BED50`;
 `FUN_005554CC` references its VA `0x005BED50`. The automated test pins the
 native table hash, so the active client/server mask geometry has native
-evidence. The client collision primitive now rejects out-of-range mask and
-rotation indices and a null HeightMap before indexing; valid object packets
-use the unchanged mask logic. The incremental Release `-NoDeploy` build and
-its architecture/socket gates passed, but executable-client behavior remains
-pending.
+evidence. The client collision primitive rejects invalid mask indices,
+invalid rotations, and missing height data. It applies each mask cell
+that overlaps the interior of the current window. Opening restores the
+immutable height for those cells. Automated tests cover a clipped left
+edge. In-game gate transitions at the window edge remain pending.
 
 The server now stops any pending authoritative route and sends its current
 position to the owner when it rejects a `0x366` route. This is a coordinated
@@ -2897,8 +2978,8 @@ map fix or evidence that death and respawn UI works in the running client.
 
 The [canonical contract](../SCORE.md) replaces the historical 48-byte layout.
 The current size is protected by `static_assert` in
-`tmproject/TMProject748/internal/core/WYD748Compat.cpp` and by the encoder and
-tests in `wydgo748/internal/wire/score.go` and `score_test.go`. Changes must
+`SOURCE/CLIENT/TMProject748/internal/core/WYD748Compat.cpp` and by the encoder and
+tests in `SOURCE/SERVER/internal/wire/score.go` and `score_test.go`. Changes must
 also cover every packet embedding the score.
 
 ## Quest countdown and fairy duration audit (2026-10-12)
@@ -3178,14 +3259,14 @@ unknown outcomes, disconnect and shutdown. ArchitectureTests: 1,240,536 checks;
 socket: 231; crash capture: 83; launcher: 56; all passed. Release/Win32 candidate
 built with `Build-Client.ps1 -NoDeploy`; SHA-256
 `8D811FF60B70D8ADAE4AB37E89BC6A6268235035D9574142D1F9A43359ED10F1` at
-`tmproject/build/TMProject748/Release/WYD.exe`. No runtime installation, game
+`build/temporary/client-build/TMProject748/Release/WYD.exe`. No runtime installation, game
 launch, VPS release, restart or launcher publication. Real-client Odin layout,
 drag/removal, close/reopen, successful unlocking and relogin remain pending.
 
 Repository-wide checks are not globally green: the research validator accepts
 the changed grid evidence record but reports missing sections in the unrelated
 `persistent-buff-visuals.md` and `instance-runtime-counter-controls.md` records.
-The layout validator reports the existing `tmproject/TMProject748/build/`
+The layout validator reports the existing `SOURCE/CLIENT/TMProject748/build/`
 directory (created earlier at 18:10, outside the permitted output root). It was
 not created or removed by this change. Full diagnostics:
 `build/odin-correction/research-validation.log` and
@@ -3194,7 +3275,7 @@ Scoped `git diff --check` and the English-text inspection passed. No global
 release-readiness claim follows from the successful Odin tests/build.
 Cleanup of this run's disposable crash-test evidence was rejected by execution
 policy; no alternate deletion method was attempted. Leftover directory:
-`tmproject/build/tests/Release/crash-capture-tests-28740-634458171/`.
+`build/temporary/client-build/tests/Release/crash-capture-tests-28740-634458171/`.
 The candidate remains in the normal incremental build output; no runtime or
 player data was deleted.
 
@@ -3232,8 +3313,8 @@ Pending: `CLIENT-TESTED` for FM and HT in both costumes, owner and observer.
    path only when evidence and a replacement contract exist.
 4. Protect wire/ABI with `static_assert` and byte-for-byte tests.
 5. Validate assets and compile. If installation is part of the gate, confirm
-   the SHA-256 of `tmproject/client748/WYD.exe`. With `-NoDeploy`, record
-   only the artifact in `tmproject/build/` and the pending installation.
+   the SHA-256 of `SOURCE/CLIENT/client748/WYD.exe`. With `-NoDeploy`, record
+   only the artifact in `build/temporary/client-build/` and the pending installation.
 6. Test owner, observer, failure, and relogin before promoting behavior.
 
 Do not change several structural packets at once: `STRUCT_SCORE` is embedded
@@ -3247,7 +3328,7 @@ This incident and the hardening notes below describe older clients that used
 the external collector. The 7.48.013 source candidate removes that collector;
 its historical dumps and logs remain evidence for the original incident.
 
-Evidence: `tmproject/client748/dumps/client-crash-20261023-001533-597-p22476-t34116.dmp`
+Evidence: `SOURCE/CLIENT/client748/dumps/client-crash-20261023-001533-597-p22476-t34116.dmp`
 and `crash-monitor-p22476.log`, written by the external collector for the
 installed patch 10042 client (`WYD.exe` SHA-256 `7F8C10E4…E033A9`, PDB GUID
 `95ae9d6e26e8994791c45942dba8e6f7` age 438). Code `0xC0000374` was raised in
@@ -3258,7 +3339,7 @@ The original age-438 PDB was overwritten by later builds. Commit `379dcd93`'s
 client source was rebuilt in isolation; its `.text` is 100% identical to the
 crashed executable, so that PDB symbolizes it exactly. It is stored with the
 original executable in
-`tmproject/build/crash-symbols/7F8C10E433E97526525FBDE42DA5458C93F31359CCC686CB01D35E89EDE033A9/`
+`build/temporary/client-build/crash-symbols/7F8C10E433E97526525FBDE42DA5458C93F31359CCC686CB01D35E89EDE033A9/`
 (load the PDB with a mismatch allowance; GUID/age differ, code does not).
 
 Main thread, from the heap failure record's own stack trace:
@@ -3304,9 +3385,9 @@ Classification: `MODERNIZACAO_COMPATIVEL`; no wire, asset or UI layout change.
 
 `Build-Client.ps1 -NoDeploy` passed: ArchitectureTests 3,171,473 checks,
 SocketReceiveTests 281, CrashCaptureTests 200 (0 failures), launcher 56.
-Candidate `tmproject/build/TMProject748/Release/WYD.exe` SHA-256
+Candidate `build/temporary/client-build/TMProject748/Release/WYD.exe` SHA-256
 `4D83048D1A543A6963365D6B36E42D04E55E55244A4949D5A53EF1EFCE506089`, PDB
 `AC2C6E97514E0888501B13D2B10DA2DD6CE5FE869FB7154B46FA115521888B95`. The
 working tree also contained other sessions' uncommitted client UI edits,
-which this candidate includes. The installed `tmproject/client748/WYD.exe`
+which this candidate includes. The installed `SOURCE/CLIENT/client748/WYD.exe`
 is unchanged (patch 10042, `7F8C10E4…`). Not published, not `CLIENT_TESTED`.

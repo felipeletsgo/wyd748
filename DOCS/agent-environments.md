@@ -61,23 +61,23 @@ preferences, not repository rules. Move a durable repository rule into
 ## Working conventions for either agent
 
 - Reuse the selected checkout and preserve its dirty changes. Follow the Git
-  rules in `AGENTS.md`. A fresh checkout can lack ignored runtime inputs
-  such as `tmproject/client748/WYD.exe`. Check prerequisites before classifying
-  fixture failures as product regressions.
+  rules in `AGENTS.md`. A fresh checkout can lack the ignored client build
+  output under `build/temporary/client-build/`. Check prerequisites before
+  classifying fixture failures as regressions.
 - Keep scratch output in the agent's temporary directory or ignored build
-  directories, never in `tmproject/` or `wydgo748/`. Recorded paths such as
+  directories, never in `SOURCE/CLIENT/` or `SOURCE/SERVER/`. Recorded paths such as
   `%TEMP%\codex-wyd748-lifecycle-149205b7` in research records and handoffs are
   historical evidence locations, not a required naming scheme.
   Root `build/<task>/` holds generated staging, audit reports, logs, and temporary databases.
   Use the same root for coverage profiles. The layout check reports profiles
   outside the build directories and rejects generated output staged in Git.
-  Review local `tmproject/client748/config.txt` changes before staging.
+  Review local `SOURCE/CLIENT/client748/config.txt` changes before staging.
   Use `-AllowClientConfigChange` only to validate an intentional template change.
   The client may write `client-debug.log` beside its executable and crash
-  dumps to `tmproject/client748/dumps/`. Older clients may leave
+  dumps to `SOURCE/CLIENT/client748/dumps/`. Older clients may leave
   `crash-monitor-*.log` files there. Retain these files until the incident
   closes, or for 30 days when no incident exists. Never commit or package them.
-  Retain `tmproject/client748.zip` only while its matching build or receipt is
+  Retain `SOURCE/CLIENT/client748.zip` only while its matching build or receipt is
   under review. Remove it after publication verification.
   Cleanup examples include staging, verification downloads, stopped temporary
   clusters, and unused candidate executables created by the current task.
@@ -88,8 +88,16 @@ preferences, not repository rules. Move a durable repository rule into
   `skill-creator` skill and the layout validator.
 - Research scripts named without a path in the research references live in
   `.agents/skills/wyd-client748-research/scripts/`.
-- `tmproject/Build-Client.ps1` installs `tmproject/client748/WYD.exe`
-  by default. Pass `-NoDeploy` unless the task includes replacing the runtime.
+- `SOURCE/CLIENT/Build-Client.ps1` builds the native DX11 candidate by default at
+  `build/temporary/client-build/TMProject748/Release/WYD.exe`. The release
+  directory receives verified packages from the packaging procedure.
+  The pinned WebView2 SDK is kept under
+  `SOURCE/CLIENT/TMProject748/Dependencies/WebView2/` and is
+  restored there by the project bootstrap when absent.
+  The pinned DirectXTex source and library are kept under
+  `SOURCE/CLIENT/TMProject748/Dependencies/DirectXTex/` and are restored there by the project
+  bootstrap when absent. Cleaning `build/temporary/client-build/` does not remove either
+  dependency.
   `CLIENT-TESTED` always requires running the built client.
 
 ## Writing guidance
@@ -134,7 +142,7 @@ Run them from the repository root only when the affected scope requires them.
 For a Go integration batch:
 
 ```powershell
-Push-Location .\wydgo748
+Push-Location .\SOURCE\SERVER
 try {
     go test -count=1 ./...
 } finally {
@@ -145,11 +153,11 @@ try {
 For a client build without runtime replacement, use PowerShell 7:
 
 ```powershell
-pwsh -NoProfile -File .\tmproject\Build-Client.ps1 -NoDeploy
+pwsh -NoProfile -File .\SOURCE\CLIENT\Build-Client.ps1 -NoDeploy
 ```
 
-When runtime replacement is authorized, omit `-NoDeploy`.
-The script then installs and verifies `tmproject/client748/WYD.exe`.
+Use `-NoDeploy` to keep the installed runtime unchanged. To install the
+selected target, omit `-NoDeploy` when runtime replacement is authorized.
 Running the built client is a separate validation step.
 Record its path, SHA-256, dependencies, scenario, and observed result.
 See [build and integration](build-and-integration.md) for additional build details.

@@ -26,7 +26,7 @@ login e relogin?
 - Source ativa: `TMSelectServerScene::InitializeScene` e
   `TMSelectServerScene::InitializeUI`.
 - Recurso: `UI\SelServerScene2.txt`, materializado por
-  `tmproject/client748/UI/SelServerScene2.bin`.
+  `SOURCE/CLIENT/client748/UI/SelServerScene2.bin`.
 - Captura fornecida em 2026-09-02: o conjunto Server/Channel aparecia
   deslocado para baixo em relacao ao client original.
 
@@ -340,7 +340,7 @@ por si só a presença de lacunas no runtime do usuário.
 - Automacao do guard: testes cobrem endereco normal, vazio, sem NUL e o limite
   de 63 bytes; a versao anterior preservava o destino nas rejeicoes. O build oficial
   `Release|Win32` v145 executou 51.715 checks/asserts, compilou e instalou
-  `tmproject/client748/project.exe` com SHA-256
+  `SOURCE/CLIENT/client748/project.exe` com SHA-256
   `0030265DE55056F7BA3887EB09E60CF60B9B3C0095DE8BB987C78A78ECC33C60`.
 - Gate atual do destino em falha: testes cobrem limpeza de um endereco anterior
   para celula vazia e sem NUL; `Build-Client.ps1 -NoDeploy` passou 51.787 checks
@@ -538,7 +538,7 @@ corrects a local index conversion and preserves the existing resource contract.
 The owner reported a visible WYD-Go group with an empty channel column.
 Runtime diagnostics recorded clicks on native control 4618, translated to
 65542, with visible row zero. The launched executable was
-`tmproject/client748/WYD.exe`, SHA-256
+`SOURCE/CLIENT/client748/WYD.exe`, SHA-256
 `319D8A304B1DBB2FC6CFBB2F66D79C02F912CDFFE5F11B98F5F3A549CB405471`.
 
 `sn.bin` defines public order 1 and hidden featured order 2. The public server

@@ -21,10 +21,10 @@ function Get-VpsRuntimeInventory {
         'world/maps/HeightMap.dat', 'world/maps/AttributeMap.dat'
     )
     $requiredPattern = ($required | ForEach-Object { [regex]::Escape($_) }) -join '|'
-    $allowed = "^wydgo748/data/(?:npcs/[^/]+\.json|content/boss/[^/]+\.lua|spawns/instances/[^/]+\.txt|(?:$requiredPattern))$"
+    $allowed = "^SOURCE/SERVER/data/(?:npcs/[^/]+\.json|content/boss/[^/]+\.lua|spawns/instances/[^/]+\.txt|(?:$requiredPattern))$"
     $options = @('ls-files', '--cached')
     if ($WorkingTree) { $options += @('--others', '--exclude-standard') }
-    $files = @(& git -C $Repository -c core.quotepath=false @options -- wydgo748/data)
+    $files = @(& git -C $Repository -c core.quotepath=false @options -- SOURCE/SERVER/data)
     if ($LASTEXITCODE -ne 0) { throw 'Data inventory failed' }
     foreach ($additional in $AdditionalRuntimeData) {
         if ($additional -cnotmatch $allowed -or $additional -match '(^|/)\.\.(/|$)' -or
@@ -56,7 +56,7 @@ function Get-VpsRuntimeInventory {
         $included.Add($file)
     }
     foreach ($file in $required) {
-        if ($included -cnotcontains "wydgo748/data/$file") { throw "Missing runtime data: $file" }
+        if ($included -cnotcontains "SOURCE/SERVER/data/$file") { throw "Missing runtime data: $file" }
     }
     [pscustomobject]@{
         Files = $included.ToArray()

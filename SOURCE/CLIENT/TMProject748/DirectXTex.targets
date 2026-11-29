@@ -1,0 +1,15 @@
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <DirectXTexRoot>$(MSBuildThisFileDirectory)Dependencies\DirectXTex\DirectXTex-may2026\DirectXTex</DirectXTexRoot>
+    <DirectXTexProject>$(DirectXTexRoot)\DirectXTex_Desktop_2026.vcxproj</DirectXTexProject>
+    <DirectXTexLibrary>$(DirectXTexRoot)\Bin\Desktop_2026\Win32\$(Configuration)\DirectXTex.lib</DirectXTexLibrary>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile><AdditionalIncludeDirectories>$(DirectXTexRoot);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories></ClCompile>
+    <Link><AdditionalDependencies>$(DirectXTexLibrary);windowscodecs.lib;ole32.lib;%(AdditionalDependencies)</AdditionalDependencies></Link>
+  </ItemDefinitionGroup>
+  <Target Name="BuildDirectXTex" BeforeTargets="ClCompile" Condition="!Exists('$(DirectXTexLibrary)')">
+    <Exec Condition="!Exists('$(DirectXTexProject)')" Command="pwsh -NoProfile -File &quot;$(MSBuildThisFileDirectory)..\..\tools\client-assets\Initialize-DirectXTex.ps1&quot;" />
+    <MSBuild Projects="$(DirectXTexProject)" Targets="Build" Properties="Configuration=$(Configuration);Platform=Win32" />
+  </Target>
+</Project>

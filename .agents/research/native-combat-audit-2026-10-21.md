@@ -20,20 +20,20 @@ parity claim.
 
 ## Corrections applied
 
-- `wydgo748/internal/game/combat.go` now exposes the recovered physical mob-hit
+- `SOURCE/SERVER/internal/game/combat.go` now exposes the recovered physical mob-hit
   path for mob and summon attackers. It combines effective attack, Strength,
   Dexterity, and level, then uses the existing `BASE_GetDamage`-compatible
   `hitDamageWithRNG` path before applying target defense. This replaces the
   simplified `attack - defense/2` calculation used by summon-versus-mob hits.
-- `wydgo748/internal/game/affects.go` and
-  `wydgo748/internal/game/skills.go` apply the recovered class-1 elemental
+- `SOURCE/SERVER/internal/game/affects.go` and
+  `SOURCE/SERVER/internal/game/skills.go` apply the recovered class-1 elemental
   defense factor (`defense * 3 / 2`) to mob skill targets. The same isolated
   defense helper is used by the lightning-storm tick path.
-- `wydgo748/internal/game/skill_pvp.go` applies the same class-1 elemental
+- `SOURCE/SERVER/internal/game/skill_pvp.go` applies the same class-1 elemental
   defense factor in the direct player-versus-player elemental-skill path. The
   existing double-defense rule remains explicit and separate.
-- `tmproject/TMProject748/internal/application/AttackTargetState.h` and
-  `tmproject/TMProject748/internal/app/scenes/TMFieldSceneCombatPackets.cpp`
+- `SOURCE/CLIENT/TMProject748/internal/application/AttackTargetState.h` and
+  `SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneCombatPackets.cpp`
   keep pending HP in a signed, clamped 32-bit calculation. Damage cannot
   underflow, healing cannot exceed maximum HP, and damage-rate scaling is
   applied only to regular pools. Large HP pools no longer pass through a native
@@ -65,8 +65,8 @@ contract; they add no opcode, packet layout, capability, or native-parity claim.
 | Medium | `internal/game/boss.go`, `RegisterBoss` | Registering a second runtime for one mob discarded encounter/add ownership. | Reject duplicate registration without replacing the existing runtime. `TestBossRegistrationPreservesExistingEncounter` also verifies add cleanup. |
 | Medium | `internal/game/ox_event.go`, side rectangles | The X/O regions overlapped near the gate while status counts used separate sides; result handling could move the opposite side or neutral column. | Use the same disjoint regions for status and result handling, with the gate neutral. `TestOXResultMatchesStatusAtTheGateBoundary` covers columns 1340-1343 and both result commands. |
 
-Paths without a source-root prefix in this table are relative to `wydgo748/`;
-the C++ filenames are under `tmproject/TMProject748/`.
+Paths without a source-root prefix in this table are relative to `SOURCE/SERVER/`;
+the C++ filenames are under `SOURCE/CLIENT/TMProject748/`.
 
 The suspected Magic Chamber restart defect was not changed: its private rooms
 are explicitly process-local and non-resumable in `instance_state.go` and the
@@ -111,7 +111,7 @@ The following checks passed after the corrections:
   added skipped-hour case.
 - `go vet ./...`
 - `go build ./...`
-- Client release build through `tmproject/Build-Client.ps1 -Configuration
+- Client release build through `SOURCE/CLIENT/Build-Client.ps1 -Configuration
   Release -NoDeploy`.
 - Client checks: 3,105,526 architecture checks, 281 socket tests, 198 crash
   capture tests, and 56 launcher tests, all passed.
@@ -121,7 +121,7 @@ The following checks passed after the corrections:
   215 indexed documents. The new record was indexed with `-UpdateMap`.
 
 The resulting candidate executable is
-`tmproject/build/TMProject748/Release/WYD.exe`, 1,916,928 bytes, SHA-256
+`SOURCE/CLIENT/build/TMProject748/Release/WYD.exe`, 1,916,928 bytes, SHA-256
 `64C9BDDEEC0EE6E6197B63A0CA915B10BE1AEA8F1C6B03A1F9D3EC47428C3F82`.
 The architecture count changed because comparisons against legacy wrapping
 arithmetic now exclude its overflow domain; new independent saturation and
@@ -134,7 +134,7 @@ validation only. No installation, publication, restart, disconnection, commit,
 push or actual gameplay occurred in that review phase.
 
 At that boundary the local client build also depended on the untracked
-`tmproject/client748/ItemListWide.csv` sidecar. The subsequent authorized
+`SOURCE/CLIENT/client748/ItemListWide.csv` sidecar. The subsequent authorized
 publication committed that sidecar in `6746e784` and
 pushed the source and portal receipt (`60c2b618`) to GitHub `main`.
 See [current state](../../DOCS/current-state.md) for the subsequent publication:

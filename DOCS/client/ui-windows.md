@@ -137,6 +137,17 @@ across viewport sizes and UI scales, and command transport. Real-client checks
 remain pending: H/menu/letter opening, every tab and mouse diagram, final-row
 scrolling, close/reopen, EN/PT readability, changed resolutions and `/srv`.
 
+## Input and HUD behavior
+
+Changing the focused edit or ending IME composition clears pending composition.
+Button release consumes the press before the click interval check.
+The scrollbar uses the last viewport position, including an attached editor.
+Resizing chat with Plus recalculates this position.
+
+The buff tooltip retains its text mask during steady hover. Stat buttons use
+elapsed time for the existing 1,500 ms hold delay and 100 ms repeat interval.
+See the [input and HUD evidence](../bug-register.md#input-controls-and-field-hud-evidence).
+
 ## Verification rule
 
 ### Ground loot clicks — 2026-11-09
@@ -211,7 +222,7 @@ The October 18 candidate passed 3,282,308 architecture checks, 281 socket
 checks, 198 crash-capture checks and 56 launcher checks. Release/x86 build
 completed without errors or emitted compiler warnings. Candidate SHA-256:
 `B20510B20D34651D206C72340B96D2B7314D56B19072AC25678D37183889DE3D`.
-Installed `tmproject/client748/WYD.exe` remains
+Installed `SOURCE/CLIENT/client748/WYD.exe` remains
 `251CF754409F8AE4C0251C9FDD88EDA14C6799E78A377BD0665B6E858FDAFAB0`.
 Help text assets are edited in that local runtime directory, but the new EXE
 is only a build candidate. No install, game launch, publication or restart.
@@ -232,7 +243,7 @@ records. Full diagnostics are retained in
 `build/shortcut-corrections/research-validation.log`. Repository layout also
 remains blocked by pre-existing misplaced artifacts; this batch did not
 remove them. Execution policy blocked cleanup of the newly generated
-`tmproject/build/tests/Release/crash-capture-tests-13484-713942328/`
+`build/temporary/client-build/tests/Release/crash-capture-tests-13484-713942328/`
 test directory. Neither limitation invalidates the recorded build/test
 results, and neither is a clean global release gate.
 

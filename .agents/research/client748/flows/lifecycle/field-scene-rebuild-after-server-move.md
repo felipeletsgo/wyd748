@@ -24,7 +24,7 @@ reutilizar um ticket obsoleto?
   `objectmanager-slots-14-20-traversals-focused.tsv`.
 - Assets: N/A; a transição não seleciona recurso visual novo.
 - Source atual: `Basedef.h`, `TMScene.cpp`, `TMFieldScene.cpp` e
-  `ObjectManager.cpp` em `tmproject/TMProject748/`.
+  `ObjectManager.cpp` em `SOURCE/CLIENT/TMProject748/`.
 - Servidor: a busca no WYD-Go não localizou implementação de `0x52A` ou
   `RemoveServer`; esta ficha não projeta nem autoriza um packet server-side
   novo.
@@ -187,7 +187,7 @@ Este fallback é `MODERNIZACAO_COMPATIVEL` server-side, não é migração funci
 
 ## Lacunas
 
-- Executar migração real entre canais/servidores no `tmproject/client748/project.exe` e
+- Executar migração real entre canais/servidores no `SOURCE/CLIENT/client748/project.exe` e
   registrar servidor de origem/destino, timestamps e hash do candidato.
 - Correlacionar a origem server-side de `0x52A` antes de qualquer alteração do
   protocolo Go.

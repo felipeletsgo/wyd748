@@ -1,6 +1,6 @@
 # WYD-Go 7.48 server operations
 
-Server commands in this guide run from `wydgo748/` unless stated otherwise.
+Server commands in this guide run from `SOURCE/SERVER/` unless stated otherwise.
 Client build commands run from the repository root. System descriptions are
 maintained implementation notes, not proof of end-to-end client validation.
 
@@ -164,7 +164,7 @@ prepare, build, configure, start, and use the server, and it gives an overview
 of every available system.
 
 The central index is [DOCS/README.md](../README.md). The source and tests in
-`wydgo748/` establish current server behavior. Client 7.48 contracts and
+`SOURCE/SERVER/` establish current server behavior. Client 7.48 contracts and
 remaining validation gates are tracked in the [client port](../client/port-748.md),
 the [opcode catalog](../wire-opcode-catalog.md), and the applicable flow records
 in `.agents/research/client748/`. The parity handoff is historical.
@@ -469,7 +469,7 @@ The server has these systems. The server has authority on each system.
   Each wave has a ten-minute deadline. A new large crystal can spawn 30 minutes
   after completion or expiry, once its tile is clear and pending drops land.
   Live encounter state belongs to the channel and resets on server restart. Edit
-  [`corrupted_crystal.json`](../../wydgo748/data/content/corrupted_crystal.json)
+  [`corrupted_crystal.json`](../../SOURCE/SERVER/data/content/corrupted_crystal.json)
   to tune the encounter. Pass `-corrupted_crystal=` to disable it.
 - **Communication** — The protocol carries local, party, guild, and global chat.
   It carries whisper, death letters, and server announcements. A message needs
@@ -509,9 +509,9 @@ versioned contract changes them.
 - For the first local start, follow the executable tutorial in the
   [repository README](../../README.md#quick-start-on-windows). This section
   is the detailed operational reference.
-- Use the Go toolchain declared in `wydgo748/go.mod`.
+- Use the Go toolchain declared in `SOURCE/SERVER/go.mod`.
 - You must have Node.js 22.12 or later to build the integrated admin panel.
-- You must have Windows to run the client in `tmproject/client748/`.
+- You must have Windows to run the client in `SOURCE/CLIENT/client748/`.
 - You must have PostgreSQL 16 or later for the authoritative server.
 - The server uses `gopher-lua` (MIT) and `pgx` (MIT). `go build` downloads them.
 
@@ -526,7 +526,7 @@ $repoRootPath = (Get-Location).Path
 $serverOutput = Join-Path $repoRootPath 'build/server'
 New-Item -ItemType Directory -Force $serverOutput | Out-Null
 pwsh -NoProfile -File tools\web-admin\Start-WYDAdmin.ps1 -NoBrowser
-Push-Location wydgo748
+Push-Location SOURCE/SERVER
 try {
     go build -o (Join-Path $serverOutput 'tm.exe') ./cmd/server
     go build -o (Join-Path $serverOutput 'account-api.exe') ./cmd/account-api
@@ -536,7 +536,7 @@ try {
 }
 ```
 
-The server binary is `build/server/tm.exe`; run it with `wydgo748/` as its
+The server binary is `build/server/tm.exe`; run it with `SOURCE/SERVER/` as its
 working directory.
 
 ## Prepare PostgreSQL
@@ -559,7 +559,7 @@ CREATE DATABASE wydgo OWNER wydgo;
 
 Keep PostgreSQL on the local interface. Do not publish port 5432. At boot, the
 game server installs or migrates and validates its declared schema version.
-See the [schema version in source](../../wydgo748/internal/store/postgres.go)
+See the [schema version in source](../../SOURCE/SERVER/internal/store/postgres.go)
 and the [Windows prerequisites](../../README.md#1-prerequisites).
 
 ## Start the server
@@ -575,7 +575,7 @@ The game server reads the variable named by `database_url_env`; its default is
 the same default and accept a different name through their `-database-url-env`
 flag.
 
-Build [the server executable](#build-the-software). From `wydgo748/`, run it.
+Build [the server executable](#build-the-software). From `SOURCE/SERVER/`, run it.
 
 ```powershell
 & ../build/server/tm.exe
@@ -602,7 +602,7 @@ example uses these values in `data/config/server.txt`:
 web_admin_enabled=true
 web_admin_address=127.0.0.1:8082
 web_admin_staff=data/config/staff.json
-web_admin_static=web/portal/dist
+web_admin_static=../../build/temporary/server-portal/dist
 admin_access_pin=123456
 ```
 
@@ -663,8 +663,11 @@ automated tests, not a real-player/browser/PostgreSQL acceptance run.
 
 These mutations are queued into the authoritative `World`. The separate Control
 API remains read-only. The quiz uses a server-issued per-round/per-player token,
-validates its time window, and accepts only the first valid answer. Replaying a
-packet or only forcing the quiz UI to appear does not grant a reward.
+validates its time window, and settles at most one answer per account per round.
+A temporary reservation or full write queue before reward admission can return
+the same round token with the remaining time. An admitted reward retains the
+attempt after certified rejection or an indeterminate result. See the
+[quiz wire contract](../wire-opcode-catalog.md#current-dispatch).
 
 Operational limits also live there: TCP connections globally/per IP, InitCode,
 idle and partial-frame timeouts, inbound packet/byte rates, login and chat
@@ -692,7 +695,7 @@ The server flushes all pending account transactions before it stops. Send
 SIGTERM or press Ctrl+C. The database schema is installed automatically at
 boot. Keep port 5432 private and use `pg_dump` for backups.
 
-Start the server from the `wydgo748/` directory. Then the server finds the
+Start the server from the `SOURCE/SERVER/` directory. Then the server finds the
 `data/...` paths. Starting it from the repository root without path overrides
 causes required data files to be resolved from the wrong directory.
 
@@ -902,7 +905,8 @@ The corrected drain saves independent accounts and flushes accepted writes.
 It preserves account, character and shared-state fences. An unresolved
 quarantine returns an incomplete drain. Keep the failure logs and follow
 the containment instructions before restarting.
-See the [launch audit](prelaunch-audit-2026-11-26.md#findings).
+See the [historical launch audit](prelaunch-audit-2026-11-26.md#candidate-corrections)
+for this correction's evidence.
 
 Create backups with PostgreSQL tools, not by copying live database files. For
 example:
@@ -928,7 +932,7 @@ database for load tests or schema experiments.
 
 ## Build and verify the client
 
-The supported 7.48 client is built exclusively from `tmproject`.
+The supported 7.48 client is built exclusively from `SOURCE/CLIENT`.
 The executables and PowerShell patchers under
 `references/client748/` are read-only historical material for
 Ghidra and must never be executed, edited, or used as a validation gate.
@@ -936,12 +940,12 @@ Ghidra and must never be executed, edited, or used as a validation gate.
 From the repository root, build the source with:
 
 ```powershell
-pwsh -NoProfile -File tmproject/Build-Client.ps1 -Configuration Release
+pwsh -NoProfile -File SOURCE/CLIENT/Build-Client.ps1 -Configuration Release -NoDeploy
 ```
 
-Unless `-NoDeploy` is specified, a successful build installs `tmproject/client748/WYD.exe`, verifies
-that its hash matches the transient build output, and prints the installed hash.
-An installation or hash failure fails the build workflow.
+The default build produces the native DX11 candidate at
+`build/temporary/client-build/TMProject748/Release/WYD.exe`. Use `-NoDeploy`
+to keep the installed runtime unchanged.
 
 Every client behavior change must be adapted in the 7.48 source; visual data
 changes belong in the assets. Configure the client connection for the public
@@ -969,7 +973,7 @@ use the same absolute UID-bound expiration system.
 Do these commands:
 
 ```powershell
-Push-Location wydgo748
+Push-Location SOURCE/SERVER
 try {
     $serverOutput = Join-Path (Split-Path -Parent (Get-Location).Path) 'build/server'
     New-Item -ItemType Directory -Force $serverOutput | Out-Null
@@ -1182,7 +1186,7 @@ mounts, quests, and guilds. It is not one large file.
 
 ## Data files
 
-The game content is in `wydgo748/data/`, organized in six areas: `config/`,
+The game content is in `SOURCE/SERVER/data/`, organized in six areas: `config/`,
 `catalog/`, `world/`, `npcs/`, `spawns/`, and `content/`. The server reads these
 files when it starts and never writes to them. See
 [Server data layout](data-layout.md) for each file, its configuration key, and
@@ -1273,7 +1277,7 @@ this project and are not related to it.
 *With Your Destiny* and all related names, logos, artwork, trademarks, and game
 data are the property of their owners.
 
-This repository includes server data files and a client bundle in `tmproject/client748/`.
+This repository includes server data files and a client bundle in `SOURCE/CLIENT/client748/`.
 The server needs these files to work with version 7.48. The original game data,
 the client, the artwork, the audio, and the map assets are not original work.
 They stay the property of the game owners. This project includes them only for

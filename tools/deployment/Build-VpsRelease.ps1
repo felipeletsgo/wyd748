@@ -19,10 +19,10 @@ function Get-InputRecords([string[]]$Paths, [string]$Root) {
         }
     })
 }
-$sourcePaths = @(& git -C $repo -c core.quotepath=false ls-files --cached --others --exclude-standard -- wydgo748 tools/deployment)
+$sourcePaths = @(& git -C $repo -c core.quotepath=false ls-files --cached --others --exclude-standard -- SOURCE/SERVER tools/deployment)
 if ($LASTEXITCODE -ne 0) { throw 'Source inventory failed' }
 $sourcePaths = @($sourcePaths | Where-Object {
-    $_ -match '^wydgo748/(?:.*\.go|go\.(?:mod|sum)|api/.*|web/portal/(?:package(?:-lock)?\.json|astro\.config\.mjs|tsconfig\.json|src/.*|public/.*))$|^tools/deployment/' -and
+    $_ -match '^SOURCE/SERVER/(?:.*\.go|go\.(?:mod|sum)|api/.*|web/portal/(?:package(?:-lock)?\.json|astro\.config\.mjs|build-paths\.mjs|tsconfig\.json|src/.*|public/.*))$|^tools/deployment/' -and
     $_ -notmatch '/(?:node_modules|dist|__pycache__)/'
 }) + @($inventory.Files)
 $sourceRecords = @(Get-InputRecords $sourcePaths $repo)
@@ -32,11 +32,14 @@ $dirty = @(& git -C $repo -c core.quotepath=false status --porcelain=v1 --untrac
 if ($LASTEXITCODE -ne 0) { throw 'Working tree status failed' }
 $portalBuild = $null
 if (!$GameOnly) {
+    $dist = Join-Path $repo 'build/temporary/server-portal/dist'
+    if (!(Test-Path -LiteralPath "$dist/register/index.html" -PathType Leaf)) { throw 'Build the public portal before packaging' }
+    if (!(Test-Path -LiteralPath "$dist/admin/index.html" -PathType Leaf)) { throw 'Build the admin panel before packaging' }
     $nodeVersion = & node --version
     if ($LASTEXITCODE -ne 0) { throw 'Node version lookup failed' }
     $npmVersion = & npm --version
     if ($LASTEXITCODE -ne 0) { throw 'npm version lookup failed' }
-    $portalBuild = [ordered]@{ node = $nodeVersion; npm = $npmVersion; command = 'npm run build'; lockfile = 'wydgo748/web/portal/package-lock.json' }
+    $portalBuild = [ordered]@{ node = $nodeVersion; npm = $npmVersion; command = 'npm run build'; lockfile = 'SOURCE/SERVER/web/portal/package-lock.json' }
 }
 $stage = Join-Path $repo "build/deploy/$ReleaseId"
 if (Test-Path -LiteralPath $stage) { throw 'Release staging already exists; refusing overwrite' }
@@ -46,7 +49,7 @@ Copy-Item -LiteralPath "$PSScriptRoot/vps/data-layout.version" -Destination "$re
 $priorGoOS, $priorGoArch, $priorCGO = $env:GOOS, $env:GOARCH, $env:CGO_ENABLED
 try {
     $env:GOOS='linux'; $env:GOARCH='amd64'; $env:CGO_ENABLED='0'
-    Push-Location (Join-Path $repo 'wydgo748')
+    Push-Location (Join-Path $repo 'SOURCE/SERVER')
     try {
         $goVersion = & go version
         if ($LASTEXITCODE -ne 0) { throw 'Go version lookup failed' }
@@ -65,30 +68,27 @@ try {
     $env:GOOS=$priorGoOS; $env:GOARCH=$priorGoArch; $env:CGO_ENABLED=$priorCGO
 }
 foreach ($file in $inventory.Files) {
-    $relative = $file.Substring('wydgo748/data/'.Length)
+    $relative = $file.Substring('SOURCE/SERVER/data/'.Length)
     $target = Join-Path "$release/game/data" $relative
     New-Item -ItemType Directory -Path (Split-Path $target) -Force | Out-Null
     Copy-Item -LiteralPath (Join-Path $repo $file) -Destination $target
 }
 if (!$GameOnly) {
-$dist = Join-Path $repo 'wydgo748/web/portal/dist'
-if (!(Test-Path -LiteralPath "$dist/register/index.html")) { throw 'Build the public portal before packaging' }
 foreach ($entry in Get-ChildItem -LiteralPath $dist) {
     if ($entry.Name -eq 'admin') { continue }
     Copy-Item -LiteralPath $entry.FullName -Destination "$release/web" -Recurse
 }
 # The staff panel is served only by the game's loopback listener (behind the
 # authenticated /admin proxy), never from the public static root.
-if (!(Test-Path -LiteralPath "$dist/admin/index.html")) { throw 'Build the admin panel before packaging' }
 Copy-Item -LiteralPath $dist -Destination "$release/game/web" -Recurse
 }
 # Files only: local caches such as __pycache__ must never reach the VPS.
 Get-ChildItem -LiteralPath "$PSScriptRoot/vps" -File | Copy-Item -Destination "$stage/config"
 $currentInventory = Get-VpsRuntimeInventory -Repository $repo -WorkingTree:$WorkingTree -AdditionalRuntimeData $AdditionalRuntimeData
-$currentPaths = @(& git -C $repo -c core.quotepath=false ls-files --cached --others --exclude-standard -- wydgo748 tools/deployment)
+$currentPaths = @(& git -C $repo -c core.quotepath=false ls-files --cached --others --exclude-standard -- SOURCE/SERVER tools/deployment)
 if ($LASTEXITCODE -ne 0) { throw 'Source inventory recheck failed' }
 $currentPaths = @($currentPaths | Where-Object {
-    $_ -match '^wydgo748/(?:.*\.go|go\.(?:mod|sum)|api/.*|web/portal/(?:package(?:-lock)?\.json|astro\.config\.mjs|tsconfig\.json|src/.*|public/.*))$|^tools/deployment/' -and
+    $_ -match '^SOURCE/SERVER/(?:.*\.go|go\.(?:mod|sum)|api/.*|web/portal/(?:package(?:-lock)?\.json|astro\.config\.mjs|build-paths\.mjs|tsconfig\.json|src/.*|public/.*))$|^tools/deployment/' -and
     $_ -notmatch '/(?:node_modules|dist|__pycache__)/'
 }) + @($currentInventory.Files)
 if ((ConvertTo-Json -InputObject $sourceRecords -Depth 4 -Compress) -cne

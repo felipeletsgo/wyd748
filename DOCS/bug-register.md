@@ -1,19 +1,21 @@
 # Gameplay bug register
 
-Updated: 2026-11-21. This is the report status queue. Use [current state](current-state.md) for the latest recorded release.
+Reviewed on 2026-11-26. This register owns the current status of each `BUG` ID.
+Use [current state](current-state.md) for release identity and launch gates.
 
 ## Queue
 
-BUG-012–BUG-015 have source corrections and passing automated checks.
-Their corrections were published in patch 48018 and consolidated into baseline 7.48.100.
-See current state for the last recorded active release.
-New owner gameplay acceptance remains pending. See the [release receipt](../.agents/research/release-748018.json).
-BUG-016–BUG-024 corrections were published in mandatory patch 48101 and activated in release 7.48.101. Build and server regression checks passed; owner gameplay acceptance remains pending. See the [November 8 release receipt](../.agents/research/release-748101-20261108.json) and November 7 correction evidence below.
-BUG-025 and BUG-027–BUG-028 were introduced in mandatory patch 48102. The owner's screenshots rejected its label occlusion and layout. Patch 48103 and release 7.48.103 now include the follow-up corrections for BUG-025 and BUG-029–BUG-030. Automated, publication and admission checks passed. The owner approved the installed local candidate; detailed scenario coverage and post-activation gameplay remain unrecorded. See the [current activation receipt](../.agents/research/release-748103-20261108.json) and [dated 102 evidence](../.agents/research/release-748102-20261108.json).
-Published revision 104 corrects BUG-026 with the Quest centering calculation. Build and automated checks passed. Actual client acceptance remains pending; see the [Help update](client/ui-windows.md#help-commands-and-centering--2026-11-08).
-The original eleven reports remain closed. On 2026-11-01 the owner confirmed BUG-001 to
-BUG-011 fixed in the client (`CLIENT-TESTED` by the owner's report; no session
-log or capture is attached). Reopen an ID only for a new concrete reproduction.
+This queue includes open reports and corrected reports that still need
+acceptance. Use the row to decide the next step. The evidence sections preserve
+the state observed on their dates.
+
+The [November client audit matrix](../.agents/research/client748-audit-reconciliation-2026-11-26.md)
+tracks engineering findings by their original IDs. The register keeps the
+player reports and their field acceptance. Scene retirement work on C-13 does
+not establish a new client result for BUG-013.
+
+See [client source audit corrections](#client-source-audit-corrections)
+for dispositions of the November 27 engineering findings.
 
 Priority is provisional: P1 blocks an encounter or loses essential session
 state; P2 affects feedback, presentation, or behavior requiring diagnosis.
@@ -41,11 +43,717 @@ in progress. No publication or restart is authorized by this register.
 | BUG-028 | P2 | Drop list includes NPC files with no active spawn source | The correction shipped in 7.48.102 and carried forward into 7.48.103. Index enabled generators, encounters, instances, and boss-summon sources. Exclude orphan templates from normal and global-event rows. Go tests and vet passed. Gameplay acceptance pending. |
 | BUG-029 | P2 | Drop-list frame overlaps HUD; footer text and Close leave the artwork | Owner screenshots confirmed the defect in 102. Revision 103 shipped a 620x360 frame, actual HUD bounds, measured text limits, and the existing artwork's Close position. Build and automated checks passed. The owner approved the local 103 candidate. EN/PT and resolution coverage is unrecorded. |
 | BUG-030 | P2 | Drop-list close/reopen can retain hidden focus or accept an old reply | Revision 103 releases focus in both keyboard modes and keeps request IDs across resets. Whitespace normalization agrees between localized item matching and the server. Focused automated checks passed. The owner approved the local 103 candidate. Specific lifecycle coverage is unrecorded. |
-| BUG-031 | P2 | Fire Tiger mount lacks its native flames | Revision 107 shipped the mount effects. Seven animated billboards attach to the Fire Tiger's bones for riders and observers. Gameplay acceptance remains pending. See the [Fire Tiger trace](../.agents/research/client748/flows/ui/mount-species-effects.md). |
+| BUG-031 | P2 | Fire Tiger mount lacks its native flames | Revision 107 shipped the mount effects. Local 7.48.118 captures show animated flames on the rider and observer mounts in both renderers. See the [mounted combat comparison](client/performance-and-visuals-plan.md#mounted-combat-comparison-2026-11-26). |
 | BUG-032 | P2 | An incoming monster hit can display stale player MP | Fixed and tested in client 7.48.114. In-game acceptance is pending. |
-| BUG-033 | P2 | Castle gates and cannons appear translucent from some positions | Corrected in local client source. The Direct3D regression passed. Field acceptance is pending. |
+| BUG-033 | P2 | Castle gates and cannons appear translucent from some positions | The render correction shipped in patch 48117. The Direct3D regression passed. Field acceptance is pending. See the [patch receipt](../.agents/research/release-748117-20261121.json). |
 | BUG-034 | P2 | The Character icon is blank in the field menu | Patch 48115 is published. Automated checks passed. Field acceptance is pending. |
-| BUG-035 | P2 | Grade-D weapons are missing in item grids and on equipped characters | `FIXED_AND_TESTED`. Six D-grade catalog rows sold by `ShopWeaponsD2` had `nIndexMesh=0`, so the client had no weapon mesh for shop, inventory, or equipped rendering. Runtime aliases now copy only mesh and texture from matching standard weapons; item IDs and gameplay effects stay unchanged. Release/Win32 build and client architecture tests passed. In-game acceptance of this new build remains pending. See the [rendering investigation](client/port-748.md#grade-d-weapon-rendering-2026-11-21). |
+| BUG-035 | P2 | Grade-D weapons are missing in item grids and on equipped characters | Source corrected for revision 118. Release/Win32 build and architecture checks passed. Publication and in-game acceptance are pending. See the [rendering investigation](client/port-748.md#grade-d-weapon-rendering-2026-11-21). |
+| BUG-036 | P2 | Overhead HP/MP strips show combat texture fragments | The DX9 rectangle draw restores texture state. The native DX11 strips stayed solid in the reviewed mounted EN/PT combat frames. See [native mounted combat](client/performance-and-visuals-plan.md#native-mounted-combat). |
+| BUG-037 | P2 | The expanded minimap is too small and DX11 can retain missing tiles | Restored the native size in both clients. The native renderer retries unreadable tiles. See the [final DX11 audit corrections](client/performance-and-visuals-plan.md#final-dx11-audit-corrections). |
+| BUG-038 | P2 | Fading static objects disappear under the NVIDIA alpha policy | Corrected the native threshold and compared intermediate opacity with DX9. Physical NVIDIA validation is pending. See the [final DX11 audit corrections](client/performance-and-visuals-plan.md#final-dx11-audit-corrections). |
+| BUG-039 | P3 | The native renderer ignores the DXT texture setting | Both clients honor the launcher setting. See [texture validation](client/performance-and-visuals-plan.md#final-dx11-audit-corrections). |
+
+## Client source audit corrections
+
+Use the [November 27 audit](../.agents/research/client748-source-audit-2026-11-27.md)
+for original findings and the [November 26 reconciliation](../.agents/research/client748-audit-reconciliation-2026-11-26.md)
+for earlier evidence. The 22 P2 and 111 P3 findings each have a local
+correction and automated evidence. Use the scenarios in each row for the
+remaining game and hardware acceptance. The native DX11 candidate remains
+in beta.
+
+| ID | Disposition and scope | Files and evidence | Validation |
+| --- | --- | --- | --- |
+| CS-001 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `NewApp.cpp`, `TimerManager.cpp/.h`. Removed the unused local timer path. The server clock starts before scene owners. | **AUTOMATED TESTED.** Architecture startup contract and both Release builds passed. |
+| CS-002 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `NewAppWindow.cpp` uses the activation word. | **AUTOMATED TESTED.** The lifecycle probe passed activation, click activation, and inactive notifications with and without the minimized bit. |
+| CS-003 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `DeviceRecovery11.h`, `FrameRenderer11.cpp`, `TerrainTexture11.h`. Keep the first device-loss result and skip dependent draws. | **AUTOMATED TESTED.** WARP device-loss injection passed. In game, inject loss during effect texture upload, water overlay upload, and terrain upload. Confirm recovery and the next frame. |
+| CS-004 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `DeviceFrame.h`, `RenderDevice.cpp`. Preserve the terminal DX9 presentation result and close the next frame. | **AUTOMATED TESTED.** The fake device confirmed orderly close without another frame or reset. Hardware removal is pending. |
+| CS-005 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `D3DDevice.cpp`, `ScreenshotJpeg.cpp/.h`. Stage each image separately and publish with a nonreplacing rename. | **AUTOMATED TESTED.** Two concurrent WIC captures produced distinct files and preserved the original. Invalid input did not alter existing captures. |
+| CS-006 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `RenderDevice.cpp/.h`, `RenderDeviceState.cpp`, `Sprite9.cpp/.h`, `FrameRenderer11.cpp/.h`, `TexturedDraw11.cpp/.h`, and `FrameBrightness.h`. Replace display gamma writes with a frame-local RGB gain. Remove `DesktopGamma.h`. | **STATICALLY VERIFIED.** No active renderer calls gamma-ramp APIs. **AUTOMATED TESTED.** DX9 HAL, DX11 WARP, and DX11 Iris Xe passed independent brightness, saturation, and coverage checks. In game, open two clients with brightness 25 and 75. Close both orders and check a desktop reference and the remaining window. |
+| CS-007 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `ObjectManager.cpp` clears actor references only when the retiring node is an actor. | **AUTOMATED TESTED.** The owner probe checked scene, actor, and null retirement. In game, change scenes with actor effects still active. |
+| CS-008 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMScene*.cpp/.h`, `TMFieldScene.cpp`, `TMFieldSceneSessionPackets.cpp`. Bind the first matching ticket to the queued request and use elapsed time. | **AUTOMATED TESTED.** Nine transfer checks and the Go transfer suites passed. Exercise a real client between two game processes with a clock near wrap and a delayed close. |
+| CS-009 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `NewApp.cpp/.h`, `NewAppWindow.cpp`, `TimerManager.cpp`. Partial startup and normal exit release the renderer before window destruction. | **AUTOMATED TESTED.** The lifecycle probe released the mock renderer once in both paths. Renderer teardown after an injected real startup failure is pending. CS-006 removed the desktop ramp writes. |
+| CS-010 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `NewApp.cpp` loads the music catalog before playback when music is enabled. | **AUTOMATED TESTED.** Music list parser and startup contract passed. Listen to dungeon track 7 with sound effects muted to confirm in-game selection. |
+| CS-011 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `DirShow.cpp/.h`, `TMSelectServerScene.cpp`, `TMSelectCharScene.cpp`. Publish the track after playback starts and delay retries of the failed track. | **AUTOMATED TESTED.** Seven graph checks passed. In game, enter a zone with a temporarily unreadable track and confirm playback after recovery. |
+| CS-012 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMSceneGround.cpp`, `TMScene.cpp`, `TMFieldScene.cpp`, `TMFieldSceneWorld.cpp`. Restore the active dungeon class after neighbor prefetch and update weather after crossing. | **AUTOMATED TESTED.** Five terrain and weather checks passed. Cross from field 0711 to 0811 with snow enabled in each renderer. |
+| CS-013 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMScene.cpp` applies the camera pose at the first, interior, and last exact keyframe ticks. | **AUTOMATED TESTED.** Four shipped camera path checks passed. Observe the selected character camera on both targets. |
+| CS-014 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMSelectCharScene*.cpp/.h`, `SControlContainer.cpp/.h`. Enter and the button share the creation guard. Settlement owns the pending request. | **AUTOMATED TESTED.** The creation probe passed 12 checks. Test keyboard and mouse creation, cancel, delayed reply, and reconnect with a real session. |
+| CS-015 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMSelectCharScene.cpp`, `SceneSafetyPolicy.h`, `ControlType.h`, `SControlBase.h`. Validate all required selection IDs and types before binding. | **AUTOMATED TESTED.** The stock layout passed. Each missing or incorrectly typed required control failed preflight. Verify selection and class menus in game. |
+| CS-016 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMSceneResources.cpp` uses the list capacity and the requested inclusive line range. | **AUTOMATED TESTED.** All 105 help rows load in base, EN, and PT. The portal and store ranges passed. Scroll to the final help entry in each locale in game. |
+| CS-017 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMSelectCharScene.cpp` and `TMSelectServerScene.cpp` keep local ownership until the terrain and objects load. | **AUTOMATED TESTED.** The production excerpts release both allocations on object-load failure and release terrain on terrain-load failure. Success transfers both nodes to the scene. In game, inject each resource failure in both selection scenes and confirm orderly exit. |
+| CS-018 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMGroundQueries.cpp`, `TMSceneGround.cpp`. Each pick returns a hit from its ray or a miss. Scene selection ignores misses. | **AUTOMATED TESTED.** The probe covered hit, miss, and adjacent terrain. In game, click across a block boundary during Auto Run and repeat at a high camera angle. Check the click marker and destination. |
+| CS-019 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMSea.cpp/.h`, `TMGroundQueries.cpp`, `TMSceneGround.cpp`, `TMFloat.cpp`. Share the grid origin, vertex heights and frame tick. Keep a flat immersion height. | **AUTOMATED TESTED.** Both targets passed the Azran record, fractional interpolation, and fog and dungeon wave checks. In game, compare the moving float and ripple to the water near (2459.5, 1692.5). |
+| CS-020 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMLight.cpp/.h`, `TMObjectContainer.cpp`, `TMScene.cpp`, `ObjectManager.cpp`, `NewApp.cpp`. Select the nearest visible lights each frame. Publish within device capacity. | **AUTOMATED TESTED.** Both stock `Field0816.dat` lights coexist on Iris Xe DX9 HAL and in the native frame input. In game, compare brightness while rotating the camera and while the block leaves the active set. |
+| CS-021 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMFloat.cpp` uses the base scene for its terrain queries. | **AUTOMATED TESTED.** The probe found 47 stock menu float records and ran the floating model and billboard paths. Observe the default server menu and a field with both types. |
+| CS-022 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMSea.cpp/.h`, `TMObjectContainer.cpp`, `TMGroundQueries.cpp`. Retain valid geometry and retry the DX9 mesh. Expose water queries only when the surface is available. | **AUTOMATED TESTED.** Eight injected creation failures released incomplete buffers. The next eligible attempt rebuilt the mesh. In game, inject DX9 buffer failure while approaching the Azran sea. Observe the water, camera, and float after recovery. |
+| CS-023 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `AirMoveMotion.h`, `TMFieldSceneMovement.cpp`, `PacketViewTests.cpp`. Cap travel at each waypoint and skip zero-time updates. | **AUTOMATED TESTED.** All five routes reached their endpoints at 33 and 100 ms. The test gate also covers 16 ms. Observe route 2 and 4 landing at 10 FPS in game. |
+| CS-024 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMFieldSceneMovement.cpp`, `TMFieldScene.cpp/.h`, `SceneDisconnectContractTests.cpp`. Accept Mode 1 before starting flight. Retry Mode 2 only after local queue rejection. | **AUTOMATED TESTED.** The probe checked both rejected sends, one accepted retry, death, and external teleport. The Go flight tests passed. Inject client send backpressure at takeoff and landing. Confirm the panel, rider, and server-owned endpoint after retry. |
+| CS-025 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMFieldSceneInput.cpp`, `TMFieldScene.cpp/.h`, `FieldViewContractTests.cpp`. Suppress the keypad character by its scan code. Remove the cross-event latch. | **AUTOMATED TESTED.** All ten keypad characters are consumed. The first skill shortcut after an emote selects its slot in both keyboard modes. Repeat with a physical keyboard in game. |
+| CS-026 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMFieldSceneInput.cpp`, `TMHuman.h`, `TMHumanPackets.cpp`. Arm the pending emote after queue acceptance. Match the owner echo and expire the guard after 1500 ms. | **AUTOMATED TESTED.** Rejection, retry, duplicate input, wrap, rewind, and an unrelated late echo passed. Observe the emote on the owner and observer after injected rejection and delayed delivery. |
+| CS-027 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMFieldSceneAutomation.cpp`. Send the C.C. return through the checked ground route. The route commits prediction only after transport acceptance. | **AUTOMATED TESTED.** The return probe preserved state on rejection and delegated the retry to the ground route. The Go rejection test passed. Force rejection while returning to an anchor within ten cells. Compare owner and observer until the accepted retry arrives. |
+| CS-028 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMUtil.cpp/.h`, `TMFieldSceneSkills.cpp`, `SGridInput.cpp`. Queue the request before prediction, facing, cooldown, and rotation. | **AUTOMATED TESTED.** Cast excerpts cover socket rejection, cadence, and accepted enqueue without flush. Source contracts cover the grid. In game, force rejection and retry through targeted, area, automatic, and grid casts. Verify effects and cooldown. |
+| CS-029 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMFieldSceneCombat.cpp`, `TMFieldScene.h`, `TMFieldSceneInput.cpp`, `MountedCombatProbe.inl`. Distinguish retryable submission from an unhandled click. Commit attack progress only after acceptance. | **AUTOMATED TESTED.** Source contracts check click and repeat consumers and local echo ordering. In game, reject a click and a repeat. Confirm no ground movement and a hit on the retained target after recovery. |
+| CS-030 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMFieldSceneSkills.cpp` scans the configured belt suffix once in cyclic order. | **AUTOMATED TESTED.** The audit probe checks sparse wrap and empty suffix on both pages. In game, verify that the belt highlight follows the rotated skill. |
+| CS-031 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMFieldSceneCombat.cpp` applies the enqueued flag to both PK controls. | **AUTOMATED TESTED.** The production toggle probe covers rejection and accepted enable and disable. In game, compare the key and toolbar with the server's mode notice after queue recovery. |
+| CS-032 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMFieldSceneCombatPackets.cpp` uses the distance limit only for floating numbers. | **AUTOMATED TESTED.** The production loop applies HP and reactions to distant and nearby targets in one frame, with a known or unresolved attacker. In game, observe that two-target frame through another player. |
+| CS-033 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMFieldSceneCombatPackets.cpp`, `TMHuman.h`, `TMHumanEffects.cpp`, `TMArrow.cpp/.h`. Bind animation to its caster and copy the attack flag into delayed effects. | **AUTOMATED TESTED.** Observed normal and critical hits preserve the local flag. **STATICALLY VERIFIED.** The projectile stores the event flag. In game, interleave local and remote normal and critical attacks. Compare arrows in flight and at impact. |
+| CS-034 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMFieldSceneCombatPackets.cpp` commits the Kefra push only after queue acceptance. | **AUTOMATED TESTED.** The push excerpt preserves target and run state on rejection. It applies the accepted route once. In game, confirm rider, stop coordinates, and observer movement during a rejected then accepted push. |
+| CS-036 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMHumanCombat.cpp`, `ground_pickup_edges_test.go`, `critical_persistence_ground_test.go`. Send currency pickup with slot hint zero. Preserve the target and cooldown on queue failure. | **AUTOMATED TESTED.** The pickup probe and Go tests covered full Carry, queue rejection, retry, settlement, and rollback. In game, fill Carry, collect Gold Coin 454 after a queue rejection, and verify one balance credit and removal on the observer. |
+| CS-037 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMHumanAnimation.cpp`, `TMHuman.cpp/.h`. Give each hand its own cooldown and record only effects added to the scene. | **AUTOMATED TESTED.** Both hands emit on the first eligible tick. Lost creation, exact deadlines, clock wrap, and rewind passed. In game, verify both flashes and particles on a two-hand attack. |
+| CS-038 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMHumanEffects.cpp` runs Hydra's dedicated emitter and keeps its eye updates. | **AUTOMATED TESTED.** Both billboards emitted at the existing cadence. Eye updates and the retirement guard passed. Observe both heads at normal and low FPS in game. |
+| CS-039 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMHumanEffects.cpp` projects the Mana Control shade on world X and Z. | **AUTOMATED TESTED.** Terrain sampled the caster's horizontal position across a block seam with a different altitude. Verify skill 46 on uneven terrain in game. |
+| CS-040 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMHumanEffects.cpp` sets Skill Amplify visibility before adding the plane. | **AUTOMATED TESTED.** Hidden and visible creation passed. Capture the first rendered frame after applying the buff with buff effects hidden and shown. |
+| CS-041 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMShade.cpp` samples the loaded neighbor that contains each vertex. It recomputes a fallback when the tile is missing. | **AUTOMATED TESTED.** The production probe checks the right-hand seam with both neighbors loaded, with the right tile missing, and without terrain. In game, cross that seam with a visible shade in each renderer. |
+| CS-042 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMEffectBillBoard2.cpp/.h`, `EffectTiming.h`. Use one wrap-safe age for expiry, progress, and scale. | **AUTOMATED TESTED.** Tick zero, a backward correction, forward wrap, and exact expiry passed. Capture a timed ground plane across an injected 85 ms rewind. |
+| CS-035 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMHumanPackets.cpp`, `SceneDisconnectContractTests.cpp`. Stage routes before changing the active waypoint, speed, or stop state. | **AUTOMATED TESTED.** Two rejected plans and a failed bridge preserve movement. A usable bridge and accepted local stop update commit. Compare a displaced remote actor and its observer during an obstructed reroute in game. |
+| CS-043 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMEffectSkinMesh.cpp`. Use the wing skeleton cut. Bound actor animation lookups to the actor table. | **AUTOMATED TESTED.** The effect source regression and both Release builds passed. Observe all three delayed wings in game. |
+| CS-044 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMHuman.cpp` hides the actor title and its bar during delayed deletion. | **AUTOMATED TESTED.** The owner probe confirmed hiding only the retiring actor's controls. In game, remove a visible target with a title banner and confirm it disappears immediately. |
+| CS-045 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMHumanRender.cpp`, `TMHumanUI.cpp`. Look up common meshes only for IDs 2888 and 2889. | **AUTOMATED TESTED.** Ordinary actors leave the cache and its retention untouched. Both special IDs use the cache and missing assets fall back. Check actor drawing and mouse selection in game. |
+| CS-046 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMEffectMeshRotate.cpp`, `TMSkillSpChange.cpp`, `EffectTiming.h`. Clamp the timed phase and expire after the configured lifetime. | **AUTOMATED TESTED.** Both effects survive a rewind and the exact deadline. Wrapped phase and expiry passed. Observe the orbital effect and the Spirit Change light across a clock correction in game. |
+| CS-047 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMHumanAppearance.cpp`. Recompute the footprint class from the current skeleton. Use the fresh actor default for unclassified skeletons. | **AUTOMATED TESTED.** Fire Pogball uses class 1 with or without a prior Pumpkin Bat. Unknown and retiring actors passed. Check both mounts on terrain that shows footprints. |
+| CS-048 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMHuman.h`, `TMHumanMounts.cpp`, `TMHumanRender.cpp`, `TMHumanAnimation.cpp`, `HumanStateSafetyTests.cpp`. Use the flight scale for the mesh, rider offsets, and animation. Preserve the equipped scale. | **AUTOMATED TESTED.** Both flight meshes use 0.90 axes at rider scale 0.90. The owner and scene guards passed. Compare flight appearance and the restored mount after arrival, death, and external teleport in game. |
+| CS-049 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `MonsterVisualScale.h`, `SceneDisconnectContractTests.cpp`. Apply the visual ceiling to canonical unsigned CON and guard against a nonpositive scale. | **AUTOMATED TESTED.** All 65,536 word-range values, wider inputs, and nonpositive scale fallback passed. Spawn configured fixtures with CON 40000 and 63536. Compare both renderers and confirm their delivered score. |
+| CS-050 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMCannon.cpp` sets the recoil pose before the item pick update. A new shot uses the authored base. | **AUTOMATED TESTED.** Recoil returned to base at the deadline, after a stalled frame, and across clock wrap. Muzzle and shade anchors matched on a second shot during recoil. Observe the kick, muzzle, and pointer selection in game. |
+| CS-051 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMDrop.cpp/.h` starts the emitter clock on its first visible update and caps each step at 100 ms. | **AUTOMATED TESTED.** First visibility, re-entry, stall, rewind, and wrap passed. Observe a newly visible emitter and check its splash cadence and sound in game. |
+| CS-052 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMGate.cpp` bounds the angle and commits the endpoint pose with the stable state. | **AUTOMATED TESTED.** Open, close, lock, stalled frame, deadline, rewind, and wrap passed. Ground mask and Go gate checks passed. Observe the first frame after a stall during an open and a lock in game. |
+| CS-053 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMFish.cpp`, `TMButterFly.cpp`. Use the matching light channel for each emissive component. | **AUTOMATED TESTED.** All RGB components match the expected material values under unequal light and backlight. Observe both actors under tinted field lighting in game. |
+| CS-054 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMArrow.cpp/.h`. A scene-owned beam and its arrow clear the borrow when either dies. Update skips a beam marked for deletion. | **AUTOMATED TESTED.** The lifecycle probe exercised both destruction orders. Magic Arrow cancellation and map exit are pending in game. |
+| CS-055 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMArrow.cpp` retires a projectile at expiry even when mesh lookup fails. | **AUTOMATED TESTED.** The lifecycle probe kept a missing-mesh projectile before expiry and retired it without impact at expiry. |
+| CS-056 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMArrow.cpp` assigns the target position before emitting the impact. | **AUTOMATED TESTED.** The lifecycle probe checked a first update after expiry. Visual impact alignment under a stalled frame is pending. |
+| CS-057 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `GroundItemCollision.h` clips each gate mask row to the current height window. | **AUTOMATED TESTED.** The native Kefra mask stamps all overlapping interior cells and restores the base when reopened. In game, observe owner and observer movement after close and open with the gate on the left window edge. |
+| CS-058 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `SGridTooltip.cpp` uses the level requirement result for the level row. | **AUTOMATED TESTED.** The long Club tooltip probe displays red below the required level and white at the requirement. In game, verify the boundary in EN and PT. |
+| CS-059 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMFieldSceneInventoryPackets.cpp` treats an empty pickup payload as an acknowledgement. The authoritative slot update owns inventory and grid changes. | **AUTOMATED TESTED.** The pickup probe covered occupied and empty slots, a legacy payload and the reserved slot. Gold Fairy merge and removal in game are pending. |
+| CS-060 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMFieldSceneTrade.cpp`, `TMFieldScene.cpp`. Close the trade gold edit through the shared helper and invalidate its mode. | **AUTOMATED TESTED.** Both focus modes, queued confirmation after close, and an unrelated modal passed. Cancel from the peer with the gold edit focused, then type in chat in game. |
+| CS-061 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `InventoryTransactionContract.h`, `SGridCommerce.cpp`, `SGridTooltip.cpp`, `premium_shop.go`. Translate between sparse grid cells and compact catalog slots. Deliver the committed item separately. | **AUTOMATED TESTED.** Purchases and prices map across all 27 cells. The Go settlement test covers slot 26 and its receipt. Force WebView2 failure and buy from both lower rows in game. |
+| CS-062 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMFieldSceneMerchant.cpp`, `handlers.go`, `critical_persistence_shops.go`. Publish the committed Carry slot and gold regardless of server shop context. Apply the receipt through Carry replacement. | **AUTOMATED TESTED.** A held commit publishes the item and gold with the original server shop still bound. Switch to a different merchant during a delayed commit in game. |
+| CS-063 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `SGridTooltip.cpp`, `SceneSafetyPolicy.h`, EN/PT `UIString.txt`, `client_locale_overrides.json`. Use row 339 with English fallback. | **AUTOMATED TESTED.** Both locale rows preserve the unsigned amount and fit the UI string buffer. Check the fallback tooltip in EN and PT in game. |
+| CS-064 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `SGridTooltip.cpp`, grid and hover lifecycles, `TMFieldSceneInventoryPackets.cpp`. Clear old tooltip rows. Deduplicate read-only requests by capsule ID and update only the matching visible hover. | **AUTOMATED TESTED.** The scene probe preserved the current tooltip across a late reply, local enqueue rejection, timeout, and a modal. In game, hover a priced item and two filled seals in EN/PT. Delay and reorder the server replies and keep the cursor still. |
+| CS-065 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `SGridTooltip.cpp`, `TooltipPolicy.h`, `TMScene.cpp`, `TMFieldScene.cpp/.h`. Display loading until clock synchronization. Refresh on reply and each displayed second. | **AUTOMATED TESTED.** The probe advanced a stationary tooltip from loading to 10:00 to 09:59 and checked the opening label. The unit test covered tick zero and wrap. In game, hold the cursor on each ticket schedule through synchronization and an opening boundary. |
+| CS-066 | Corrected locally. `EXTENSAO_COORDENADA`. | `celestial_capsule.go`, `codec.go`, `CapsuleInfoContract.h`, `SGridTooltip.cpp`. Use a reserved word for skill ID zero in the existing 52-byte response. | **AUTOMATED TESTED.** Go tests distinguish an empty skill slot, the first TransKnight skill, and a mixed branch. The client probe draws skill zero and a legacy positive ID from the same reply. In game, inspect a seal with only the first TransKnight skill in EN/PT. |
+| CS-067 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `SCursor.cpp` centers the copied sprite by its actual width and height. | **AUTOMATED TESTED.** The cursor probe passed rectangular and square sprites, resize, item offset, and the mesh route. In game, drag 24- and 32-pixel sprites at scale 1 and 2 and drop them into the grid on DX9 and native DX11. |
+| CS-068 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `SCursor.cpp` clears the active cursor on destruction only if it owns the published reference. | **AUTOMATED TESTED.** The lifecycle probe destroyed the old and active cursors. Mouse input during a real scene initialization failure is pending. |
+| CS-069 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `EventTranslator.cpp` uses a single context for status and conversion. Release it on every acquired path. [Win32 input context](https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immgetcontext) | **AUTOMATED TESTED.** The production excerpt balanced open, closed, absent, and failed conversion queries. In game, alternate focus between edits while the Windows IME is closed and open. |
+| CS-070 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `SEditableText.cpp`, `SControlContainer.cpp`, and `NewAppWindow.cpp` clear unfinished composition on focus loss and composition end. Committed text remains editable. [Win32 composition end](https://learn.microsoft.com/en-us/windows/win32/intl/wm-ime-endcomposition) | **AUTOMATED TESTED.** The probe checked active composition, focus loss, ended composition, and Backspace. In game, commit and cancel with a Windows IME, then return focus and press Backspace in both renderers. |
+| CS-071 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `SButton.cpp` consumes the press and refreshes the skin before suppressing a callback. Measure the 500 ms interval with elapsed time. | **AUTOMATED TESTED.** A throttled release cleared the skin. A later release after an outside press did not activate the button. Rollover preserved the exact interval. Repeat on a modal and field button in game. |
+| CS-072 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `SListBox.cpp/.h`, `SScrollBar.cpp`, and `TMFieldSceneInput.cpp` share the last viewport position, including an attached editor. Clamp both on mutation and resize. | **AUTOMATED TESTED.** The production probe covered fitting rows, a full final page, deletion, resize, attached editor, and emptying. In game, resize chat with Plus and scroll both a fitting and overflowing list. |
+| CS-073 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMFieldSceneUI.cpp`, `TMFieldScene.cpp`, and `SListBox.cpp/.h` store the configured group and slot in the row. The field checks the endpoint and its population. | **AUTOMATED TESTED.** The production probe used a group with channels 1 and 3. Row 1 queued 3 and the current channel was rejected. Confirm both outcomes in that topology in game. |
+| CS-074 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `ChannelStatusRequest.h`, `ChannelStatusCache.h`, `ServerStatus.h`, and `Basedef.h` / `BasedefSystem.cpp` read through EOF and require the configured population entries. `SceneSafetyPolicy.h` and EN/PT `UIString.txt` with the locale override provide feedback. | **AUTOMATED TESTED.** The production probe read two fragments and refused the channel at 700. Missing counts showed the unavailable message. The architecture regression checks exact fit, overflow, failed completion, and embedded NUL. Observe a split response and an unavailable feed in EN/PT in game. |
+| CS-075 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMFieldSceneUI.cpp` submits one visible buff caption to the existing `SText` cache. Hide the tooltip on hover exit. | **AUTOMATED TESTED.** The production excerpt sent the final hovered caption, reused an unchanged caption, updated at the next second, and hid without clearing. Verify the live buff countdown and mask updates during a steady hover on both renderers. |
+| CS-076 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMFieldSceneUI.cpp` transfers terrain and object ownership after both bootstrap loads. | **AUTOMATED TESTED.** The production excerpt releases failed loads and attaches successful loads once. In game, inject a missing initial terrain file and a malformed object file in separate runs and confirm orderly cleanup. |
+| CS-077 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `NativeScoreHud.h` arms the hold explicitly and uses elapsed time for both repeat stages. `NativeScoreHudTests.cpp` covers timer rollover. | **AUTOMATED TESTED.** The regression checked short holds across rollover, both strict interval boundaries, release, and timestamp zero. The Go stat-point tests passed. In game, confirm a short hold produces one request and a long hold repeats until release. |
+| CS-078 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TextureManager.cpp/.h` and `FrameRenderer11.cpp` share the effect mip-count policy. | **AUTOMATED TESTED.** Iris Xe DX9 HAL and DX11 WARP uploaded one Fire01 level at quality 0 and 9 and four at 10 and 30. Compare the receding effect at both settings in game. |
+| CS-079 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `dsutil.cpp/.h` keep the shared sample refill pending until writing and unlocking succeed. | **AUTOMATED TESTED.** The probe rejected restore, lock, reset, read, and unlock failures. A duplicate retried the refill and played only after recovery. Induce a DirectSound buffer loss on a physical audio output and verify resumed effects in game. |
+| CS-080 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `dsutil.cpp/.h` initialize waveform state and release each WinMM handle once. | **AUTOMATED TESTED.** WinMM closed one handle per malformed, reopened, and retired file. A valid file returned its original PCM bytes. |
+| CS-081 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `dsutil.cpp/.h` validate the effects list before sound setup. `NewApp.cpp` uses the existing startup failure path and initializes music independently. | **AUTOMATED TESTED.** The loader reported missing, empty, and malformed lists. A valid list retained the path and channel count. Start with effects enabled and the sound list absent in a client fixture. Check the startup log and music. |
+| CS-082 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMMesh.cpp`, `MsaLoad.h`, and `CMesh.cpp` use the full bounds scan and initialize every animated overlay UV. | **AUTOMATED TESTED.** The last vertex expanded `etc006.msa` to Z=0 and copied both `elfbow.msa` UVs. The color layout and a skin whose final vertex sets the radius passed. Check culling, picking, and inventory centering in game. |
+| CS-083 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `MeshManager.cpp/.h` publish a common mesh after successful load and space retries by one second. Keep the file-open miss policy. | **AUTOMATED TESTED.** The transient open probe blocked publication and retries before the deadline, then loaded and reused the geometry. Confirm the visible mesh recovers after a transient runtime resource failure. |
+| CS-084 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `CFrame.cpp` transforms offsets for skeletons 54, 56, and 57 through the combined frame matrix. | **AUTOMATED TESTED.** The attachment probe checked rotation, translation, zero offset, and the separate rider matrix. Observe the affected attachments during movement and turning in game. |
+| CS-085 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `CMesh.cpp` uploads the normalized direction in a four-float DX9 constant with W=0. | **AUTOMATED TESTED.** The upload probe verified register 1, normalized XYZ, and W=0. The shipped skin shader instructions use the register for three-component lighting. |
+| CS-086 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMSkinMesh.cpp/.h` and `SkinAnimationIndex.h` track sampled and selected cuts separately. `TMHuman.cpp` explicitly restarts combo clips. | **AUTOMATED TESTED.** The probe selected twice before sampling, including a one-tick intermediate cut. Matrix and quaternion paths kept the earlier sample. Extent and explicit restart checks passed. Inspect mounted afterimages and restarted attack combos in game. |
+| CS-087 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMEffectSWSwing.cpp/.h`, `CMesh.cpp`, `TMSkinMesh.cpp`. Remove the permanent enchant glow when the trail is replaced or its skin is retired. | **AUTOMATED TESTED.** Source contracts and both Release builds passed. Rebuild an enchanted weapon's skin in game to confirm one glow. |
+| CS-088 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMEffectSWSwing.cpp` expires attack state before hidden and invisible exits. Both backends suppress hidden ribbons. | **AUTOMATED TESTED.** The lifecycle probe covered the expiry boundary. Skill 75 after a visible swing remains pending in game. |
+| CS-089 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMEffectSWSwing.cpp`, `EffectVisualMath.h`. Decode the packed grade and rate. Reject any grade without a palette entry. | **AUTOMATED TESTED.** All 256 packed values were checked. The four valid grades keep their legacy colors. |
+| CS-090 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMEffect.cpp/.h` apply camera rejection with radius and zoom padding. The affected skill and billboard updates retain their show policy. | **AUTOMATED TESTED.** The probe exercised both camera shapes, padding, hidden and non-field behavior, and an Ice Spear crossing into view. Check weapon trails, billboards, and moving spells at both camera edges in game. |
+| CS-091 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMEffectFirework.cpp` gives colored quads alpha and selects texture and diffuse modulation in DX9. | **AUTOMATED TESTED.** The production color probe checked red, green, and the faded phase. Compare the colored and gray layers in both renderers in game. |
+| CS-092 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMRain.cpp` and `TMSnow.cpp` recycle particles above their current fall floor in each camera state. | **AUTOMATED TESTED.** The rain probe observed one splash and a new fall without focus. The snow probe covered unfocused, focused, and server selection heights. Check a field focus transition during precipitation. |
+| CS-093 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMDust.cpp` uses a padded fog distance for emission and the existing four-unit listener threshold for audio. | **AUTOMATED TESTED.** All three types skipped far emission, preserved their interval, and played sound only inside the listener range. Walk from out of view through the audible range of each emitter in game. |
+| CS-094 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMEffectMesh.cpp` checks both DX9 buffers before changing device state. The draw still reaches the existing restore sequence. | **AUTOMATED TESTED.** The `EffectSafetyTests.cpp` source contract verified the guard and restore order. Inject missing geometry before a second effect and inspect the second draw in DX9. |
+| CS-095 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMFireEffect.cpp` clamps the float duration before conversion. | **AUTOMATED TESTED.** The production expression passed coincident, short, normal, long, and non-finite inputs. Observe a fire breath with nearly coincident source and target. |
+| CS-096 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMSkillMagicArrow.cpp/.h` and `TMSkillFreezeBlade.cpp/.h` keep one trail clock per effect. | **AUTOMATED TESTED.** Overlapping instances emitted independently. Arrow types 3 and 4 emitted no trail. Interval boundaries and tick wrap passed. Compare two simultaneous trails in game. |
+| CS-097 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMSkillHolyTouch.cpp` uses the Z offsets for the Z axis. | **AUTOMATED TESTED.** The production placement generated four distinct centers. Observe the four type-0 pillars in game. |
+| CS-098 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMSkillIceSpear.cpp` and `TMSkillMeteorStorm.cpp` apply the original impact offsets to the final target. | **AUTOMATED TESTED.** Ice Spear placed its burst at the target after a skipped flight frame. Meteor impact ignored stale flight height. Check both spells against a moving or vertically offset target. |
+| CS-099 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMSkillThunderBolt.cpp` initializes both positions of the second billboard. | **AUTOMATED TESTED.** Both layers used the target and original vertical offset. Observe the Corrupted Crystal bolt away from the map origin in game. |
+| CS-100 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMSkillMeteorStorm.cpp` shares a center for each level-2 particle, blast, and billboard group. | **AUTOMATED TESTED.** Four centers were distinct. Each group kept its height and lifetime. Observe the four bursts during a level-2 meteor impact in game. |
+| CS-101 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMCamera.cpp/.h` calculate collision and map-edge distance for the current pose only. | **AUTOMATED TESTED.** The probe covered repeated collisions, near-horizontal pitch, large overlap, fixed camera, obstacle exit, and map-edge adjustment. Verify zoom input during and after a collision on raised terrain in game. |
+| CS-102 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMSky.cpp` renders each moon layer once after the star loop. | **AUTOMATED TESTED.** The probe counted 20 stars and two moon layers across night and transition states. Check moon brightness and fade in DX9 and native DX11. |
+| CS-103 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMSky.cpp` makes the server selection preset exclusive. | **AUTOMATED TESTED.** Server selection keeps both configured distances plus the shared offset. Demo, character selection, and open field use their own profiles. Check selection scenery and field transition. |
+| CS-104 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `LightingProfile.h` rejects non-finite color records before assigning their channels. | **AUTOMATED TESTED.** `LightingProfileTests.cpp` checked NaN, infinity, preservation of previous channels, and the shipped file. |
+| CS-105 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMHouse.cpp` uses visibility for type-4 particle emission. Sound retains its three-unit threshold. | **AUTOMATED TESTED.** The probe counted particles and sounds inside and outside camera and listening ranges. Check map object 607 while turning the camera with effects enabled. |
+| CS-106 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `ClientDiagnostics.cpp` includes dimensions, scale, and logged rectangle precision in the layout signature. | **AUTOMATED TESTED.** Duplicate snapshots were suppressed. Width, height, scale, and fractional position changes emitted records. |
+| CS-107 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `CrashCapture.h` uses the worker's path formatter during installation with the maximum filename length. | **AUTOMATED TESTED.** `CrashCaptureTests.cpp` accepted the last fitting temporary filename and rejected the next byte before the worker started. |
+| CS-108 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMFont3.cpp/.h` parse the prefix before bounding output. `ScreenQuads.h` allows the symbol, sign, and ten digits. | **AUTOMATED TESTED.** EXP 4,294,967,295, CP, and normal damage retained their glyphs. Check the full award on screen in EN and PT. |
+| CS-109 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMFont3.cpp` compares signed deltas for delayed activation and uses elapsed time for expiry. | **AUTOMATED TESTED.** An active number stayed visible across wrap and expired. A delayed number remained hidden until its normal visibility phase. |
+| CS-110 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `RenderDevicePrimitives.cpp` uses existing legend scales at listed resolutions and cell-based dimensions elsewhere. | **AUTOMATED TESTED.** Submission passed at ten resolutions. Missing atlas and unsupported grades kept the base icon. Compare a shipped 2D legend item at 1280 × 720, 1600 × 900, and 1920 × 1080. |
+| CS-111 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `Build-Client.ps1` stages and hashes both files before replacing either. It restores previous targets if the transaction fails. | **AUTOMATED TESTED.** Isolated fixtures checked both destination locks, missing input, rollback without an existing executable, staging contention, bad hashes, and repeat success. The installed client needs separate authorization. |
+| CS-112 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `LanguageExtension.cpp`. Start uses the saved language without rewriting the preference. | **AUTOMATED TESTED.** The launcher fixture forwarded Start with read-only PT and with no preference file using EN. Real launcher-to-game startup is pending. |
+| CS-113 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `PremiumNell.html`, `PremiumNellPageTests.mjs`. Restore focus to the equivalent category or page after redraw. Use the current page if the focused page disappears. | **AUTOMATED TESTED.** The page test preserves focus through category selection, page selection, catalog shrink, and search. In game, tab to the controls in WebView2 and use Enter or Space across consecutive redraws. |
+| CS-114 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMFieldScene.cpp/.h`, `TMFieldSceneEvents.cpp`, `QuizEventPacket.h`, `SceneSafetyPolicy.h`, `UIString.txt`, and `client_locale_overrides.json`. Keep the question and deadline on local queue rejection. | **AUTOMATED TESTED.** The production excerpt preserved the panel and showed the English fallback. The architecture gate loaded EN/PT row 340. In game, reject the local queue and resubmit before expiry in both languages. |
+| CS-115 | Corrected locally. `EXTENSAO_COORDENADA`. | Quiz scene and packet files, `quiz_round.go`, `critical_persistence_quiz.go`, and `internal/wire/quiz.go`. Retry preserves the token and deadline. Reward admission reserves the attempt. | **AUTOMATED TESTED.** The client reopens the original choices and rejects stale and expired retry frames. The server fixture reports two queue refusals, settles one durable reward, and retains the fence after an indeterminate commit. In game, fill the local server's critical queue, receive Retry, clear the queue, and verify one reward within the same round in EN/PT. |
+| CS-116 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMFieldScene.cpp`, `TMFieldSceneEvents.cpp`, and `premium_firework.go`. Only an accepted enqueue closes the drawing. The server owns the inventory update. | **AUTOMATED TESTED.** The production excerpt preserved the drawing and stack after rejection. The accepted intent preserved slot and pattern bytes. Go tests checked consumption, rollback, and observer delivery. In game, try a full client queue and then retry with a stack, including its final item. |
+| CS-117 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `ClientSettings.h` discards an overlong logical record and continues at the next line. | **AUTOMATED TESTED.** A long comment cannot set the idle cap. A malformed long setting is discarded. The last line without a newline still loads. |
+| CS-118 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMFieldSceneSocial.cpp/.h`, `TMHumanUI.cpp`, `TMHuman.cpp/.h`, and `TMItem.cpp`. Refresh visible marks by guild and channel. Remove the one-time binding flag. | **AUTOMATED TESTED.** The producer and completion probe passed retry, deduplication, timer wrap, and slot reuse. In game, keep a guild member in view through an HTTPS failure and a later successful retry. Force cache eviction and confirm the correct emblem and rank border on a player and a guild-marked ground item. |
+| CS-119 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `Structures.h`, `TMGlobal.h`, `TMFieldSceneMovement.cpp`, locale row 343, and loader tests. The existing route uses its localized destination with English fallback. | **AUTOMATED TESTED.** The production loader and fallback passed for base, EN, and PT. In game, open the named prompt at `(1056,1724)` in EN and PT and confirm that the destination and both actions fit. |
+| CS-120 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `BasedefWorld.cpp` and `HeightWindowBounds.h` exclude blocked height before the slope check. | **AUTOMATED TESTED.** The route probe covers all eight directions, a corner closed by two walls, and a valid diagonal. In game, walk from height 126 toward an adjacent blocked cell and verify the predicted and authoritative positions. |
+| CS-121 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `BasedefWorld.cpp` shares a traversal between attack approach and exact target checks. | **AUTOMATED TESTED.** The production probe covers signed heights, corner walls, the first and final step, and out-of-window rejection. The server line-of-sight tests passed. In game, fire a physical attack and an area skill at targets on flat ground and across a final-step cliff. |
+| CS-122 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `BasedefTables.h`, `CoreDataSafetyTests.cpp`, `native_audit_contract_test.go`. Match all 201 server Celestial EXP milestones. The HUD and selection screen use the corrected table. | **AUTOMATED TESTED.** The Go contract test compared every milestone. In game, confirm the EXP band and next threshold at displayed levels 199 and 200 on both screens. |
+| CS-123 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMSelectServerScene.cpp/.h`, `SListBox.cpp/.h`, and `ServerEndpoint.h` resolve the daily configured slot before drawing the featured row. Confirmation and refresh keep that identity. | **AUTOMATED TESTED.** The production probe confirmed the featured label, group, endpoint, sparse rotation, refreshed order, and cleared selection after removal. Select a featured row and connect to its displayed physical group in a client fixture. |
+| CS-124 | Corrected locally. `EXTENSAO_COORDENADA`. | `TMFieldSceneMix.cpp`, `FieldActionPending.h`, `ObjectManager.h`, `CPSock.h`, `TMScene.cpp`, `MessagePanelPacket.h`, `codec.go`, and the Go composition handlers. Bind completion to the sending connection and initiating panel opening. | **AUTOMATED TESTED.** The production excerpt probe covered failed enqueue, late completion after a panel switch or reopen, malformed replies, and scene reload. In game, delay Tiny's result, open Aylin and stage an item, then deliver Tiny's result. Repeat with the same panel reopened and with a certified rejection. |
+| CS-125 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `AccountLoginAttempt.h` and `TMSelectServerScene.cpp/.h` enforce a 15-second monotonic deadline and close the socket before accepting a late reply. `SceneSafetyPolicy.h`, EN/PT `UIString.txt`, and the locale override define the retry notice. | **AUTOMATED TESTED.** The production scene excerpt closed the connection once and restored the controls. The architecture regression verifies the exact deadline, late reply, and retry window. Hold the socket open past the deadline, deliver a late reply, and retry in EN/PT in game. |
+| CS-126 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `SGridInput.cpp`, `TMFieldScene.cpp/.h`, `SlotItemConfirmation.h`, `TMHumanPackets.cpp` and `TMFieldSceneInventoryPackets.cpp`. Capture the displayed item and cancel on changes. Check identity and each enqueue. | **AUTOMATED TESTED.** The extraction probe tested replacement, invalidation, cancellation, both queue failures and one successful confirmation. Inventory replacement during an open prompt is pending in game. |
+| CS-127 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMFieldScene.cpp` preserves the selected channel across refresh and sends the snapshotted slot with the existing `srv` request. Start migration grace only after enqueue succeeds. | **AUTOMATED TESTED.** The production selection probe preserved channel 3 across a repeated click. The Go channel transfer tests passed. Switch from channel 1 to channel 3, refresh during the countdown, and confirm the server receives channel 3. |
+| CS-128 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMFieldScene.cpp` applies the server's cap to the first mastery button. The localized cap notice and the allocation packet stay in use. | **AUTOMATED TESTED.** The probe covered level limits, both Celestial skill exceptions, one valid allocation, and rejection at the cap. In game, allocate the 200th point and confirm repeated clicks show the cap notice in EN/PT. |
+| CS-129 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMFieldScene.cpp`. Use the `all` shortcut only for prompts with an amount source. | **AUTOMATED TESTED.** Title `all` enters text validation. The four balance shortcuts still fill their amounts. Confirm the title and reopen the shop list in game. |
+| CS-130 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMFieldScene.cpp` clears the submitted `exp` command and preserves focus. | **AUTOMATED TESTED.** Two consecutive submissions produce one toggle and one notice. Repeat in both keyboard modes and locales in game. |
+| CS-131 | Corrected locally. `EXTENSAO_COORDENADA`. | `TMFieldSceneEvents.cpp`, `TMFieldScene.cpp/.h`, the shared reply state, `gamble.go`, and `critical_persistence_gamble.go`. Stop animation at timeout and release the socket slot only on a terminal response or reconnect. Row 344 supplies the localized wait notice. | **AUTOMATED TESTED.** The production excerpt probe covered timeout, rejection, switching reels, and late and malformed results. In game, hold the result for more than ten seconds, switch reels, then deliver it. Verify both jackpots, the second reel, and the next stake in EN/PT. |
+| CS-132 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `Build-Client.ps1`, `WerCrashReporter.vcxproj`, `CrashCaptureTests.vcxproj`. The executable and reporter share the native Release output. The crash suite copy matches the native reporter hash. | **AUTOMATED TESTED.** Native and standard Release Win32 gates passed. Each current crash suite passed 151 checks. |
+| CS-133 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `Build-Client.ps1` runs both native graphics executables and rejects nonzero results. | **AUTOMATED TESTED.** The WARP renderer and 140 current field-scene comparison rows passed against Iris Xe DX9 HAL. A gate probe confirmed each test's nonzero exit stops validation. |
+
+### Independent final audit — 2026-11-28
+
+The audit ran on `main` at `fbdd88b66c7a4a0957bc3acefa39cf24a38cb250` with
+the existing local changes preserved. The source audit and this register each
+contain CS-001 through CS-133. The priority split remains 22 P2 and 111 P3.
+
+#### Per-ID disposition accounting
+
+The primary disposition is assigned from the current row and its matching
+source-audit entry. All 133 IDs have a current `AUTOMATED TESTED` marker.
+`CS-006` and `CS-033` also have `STATICALLY VERIFIED` evidence.
+
+| Primary disposition | IDs | Count |
+| --- | --- | ---: |
+| Corrected and proven | — | 0 |
+| Corrected with automated validation | CS-001 through CS-133 | 133 |
+| Already corrected previously | — | 0 |
+| Partial | — | 0 |
+| Pending | — | 0 |
+| Reopened | — | 0 |
+| Invalid evidence | — | 0 |
+
+No CS row has an explicit current `CLIENT-TESTED` marker. Broader
+`CLIENT-TESTED` receipts in the performance plan do not map one-to-one to these
+IDs, and several use superseded hashes. They cannot close an individual CS row
+without a current ID mapping. The final acceptance gate therefore remains
+pending for CS-001 through CS-133. This is a separate acceptance gate, not a
+second primary disposition. CS-124 and CS-131 have current production-excerpt,
+`CriticalFlowTests` and `FieldSceneSafetyTests` coverage for rejection, timeout,
+late and malformed replies. Their real-client flows remain pending.
+
+The audit gate built and invoked both `D3D11RenderTests.exe` and
+`D3D11FieldSceneTests.exe`. Its field output contained 140 comparison
+rows across `metrics.csv`, equipment, combat, leaf, sky and water, sprite and
+static-material outputs. Earlier references to 147 comparisons and 148 crash
+checks belong to superseded receipts. See the
+[current DX11 validation](client/performance-and-visuals-plan.md#native-runtime-branch-removal)
+for the active gate and candidate hashes.
+
+The reported regressions below are outside CS-001 through CS-133.
+
+| ID | Disposition | Automated evidence | Gameplay acceptance |
+| --- | --- | --- | --- |
+| REG-001 | Corrected with automated validation. `MODERNIZACAO_COMPATIVEL`. | `TMHumanAppearance.cpp` now retains the catalog-driven weapon posture when either hand model is unavailable and uses a neutral swing length until the model loads. This prevents the default pose for TransKnight two-handed weapons and Foema Divine Fury when the empty hand has no mesh. `FieldSceneSafetyTests` checks the no-early-return contract. | **CLIENT-TESTED.** The owner confirmed the reported weapon poses in game. |
+| REG-002 | Corrected with automated validation. `PARIDADE_NATIVA`. | `TMFieldSceneSkills.cpp` now stops skill 97 when no item-746 cannon is on the player tile and cannot fall through to `GetItemFromGround`. The server keeps the authoritative exact-tile `groundCannonAt` rule. `FieldSceneSafetyTests` covers the client gate, and the focused Go cannon suite covers no cannon, adjacent cannon, player-tile cannon, damage and reserved IDs. | **CLIENT-TESTED.** The owner confirmed the reported Guardian Cannon regression is fixed. |
+| REG-003 | Corrected with automated validation. `PARIDADE_NATIVA`. | `mount_health::DisplayMaximum` and `DisplayCurrent` project every configured premium no-life mount as `1/1` for the HUD. Imported premium mounts now apply that projection during appearance materialization. `TMHumanUI.cpp` no longer hides the 3980–3999 range in either label-position path, so the full bar remains visible for timed and KR premium IDs. `CoreDataSafetyTests` covers the premium ranges and `FieldSceneSafetyTests` rejects the old visibility override and missing imported projection. Server item effects and ordinary mount HP remain unchanged. | **CLIENT-TESTED.** The owner confirmed the reported premium mount bar regression is fixed. |
+
+### Regression correction evidence — 2026-11-28
+
+- `ArchitectureTests.exe` passed 3,200,041 checks. The current client regression set covers REG-001 through REG-003.
+- Focused Go cannon tests passed `TestSephiraCannonAndThornWallLifecycle`, `TestCriticalGroundCannonCannotUseReservedLoot`, `TestGuardianCannonHitsAuthorizedPlayerAndRequiresMapCannon`, `TestWorldEntityIDsReserveCannonAndPlayerRanges` and `TestAllocGroundItemIDCannonExhaustionIsBounded`.
+- The native DX11 `-NoDeploy` build passed with client SHA-256 `01E568978546A268F60834135D63FE62081C2BACA7A5314B2B028BC30647ED4A` and reporter SHA-256 `8C16769611F6FBA2486B2DC7ABA243302FF7667EC0B253D429F6F3E70BD84A5E`.
+- The DX9 reference `-NoDeploy` build passed with client SHA-256 `C47556D9A8F2DA7CA8EADDB53AB0FD52BE67F6A7E146E80FE6B12C9CB4E42CA1` and reporter SHA-256 `D4048C65827468BDBD989EC6D467A88B3AE97726632DB894D42AC7DB575B04DF`.
+- **CLIENT-TESTED, owner confirmation.** On 2026-11-28, the owner confirmed the reported regressions are fixed in game, including the equipped fairy model. The tested executable hash and detailed scenario logs remain unrecorded.
+
+### Historical audit build evidence
+
+- The audit used separate native DX11 and DX9 reference targets. Use the
+  [active client build procedure](build-and-integration.md#client) for current candidates.
+- Audit native executable SHA-256
+  `01E568978546A268F60834135D63FE62081C2BACA7A5314B2B028BC30647ED4A`.
+  Audit native reporter SHA-256
+  `8C16769611F6FBA2486B2DC7ABA243302FF7667EC0B253D429F6F3E70BD84A5E`.
+- Logs and the PowerShell gate probe are in the ignored
+  `build/temporary/client-build/client-audit-fixes/` directory. The probe covers success
+  and both independent graphics test failures.
+- A fresh PE import scan for those exact hashes found `d3d11.dll` and
+  `D3DCOMPILER_47.dll` in the game and no matching graphics imports in the
+  reporter. The scan is in
+  `build/temporary/client-build/client-audit-fixes/final-audit/current-native-imports.txt`.
+- Verify the final candidate's package, loaded modules and gameplay on physical GPUs. Keep native DX11 in beta until the release gates pass.
+
+### Startup and effect lifecycle evidence
+
+- Both Release `-NoDeploy` builds passed. The architecture suite passed
+  3,199,798 checks. The renderer and field comparison passed on WARP.
+- The ignored `build/temporary/client-build/client-audit-fixes/` directory contains
+  `batch02-native.log`, `batch02-dx9.log` and `batch02-lifecycle.log`.
+  Run `python -B build/temporary/client-build/client-audit-fixes/Extract-LifecycleProbe.py`
+  then `build/temporary/client-build/client-audit-fixes/Build-LifecycleProbe.cmd` to
+  exercise the production excerpts with stubs. Both variants passed
+  16 checks.
+
+### Capture and inventory evidence
+
+- Both Release `-NoDeploy` builds passed. Architecture passed 3,199,803
+  checks. The native WARP renderer and field tests passed.
+- Run `python -B build/temporary/client-build/client-audit-fixes/Extract-ItemProbes.py`,
+  then `build/temporary/client-build/client-audit-fixes/Build-ItemProbes.cmd`. The pickup
+  probe passed 12 checks. The extraction probe passed six. The `batch03-*`
+  logs record the builds and probe results.
+- The focused Go Gold Fairy, critical pickup and skill crafting tests passed.
+  The Go wire suite passed. Run
+  `go test ./internal/game -run 'Test(GoldFairy.*|CriticalGroundPickupDetachedCommitAndSharedReservation|Extracao.*|CombineExtracao.*|SkillCraft.*|CriticalSkillCraftDetachedBoundaryReplayAndTrade)$' -count=1`
+  and `go test ./internal/wire -count=1` from `SOURCE/SERVER/`.
+
+### Launcher evidence
+
+- Run `pwsh -NoProfile -File tools/client-assets/Build-NativeLauncherLanguage.ps1 -NoDeploy`.
+  The hidden dialog regression passed. All seven PE and bootstrap tests passed.
+  Installation was disabled. See `batch04-launcher.log` in the ignored audit output.
+- Launcher SHA-256 `85C9C648B389BE91CA348351590FCBEFA6752A4D4E849AFBBCB1F054CA12FDE2`.
+  Extension SHA-256 `0F8BC374718102129C36DAE6490676A0CAA67D5F0EE8EA0DBE752D1F8A24B4DD`.
+
+### Character creation and wing animation evidence
+
+- Both Release `-NoDeploy` builds passed 3,199,863 architecture checks.
+  See `batch04-dx9.log` and `batch04-native.log`. The native WARP graphics
+  tests passed. The build executables had SHA-256 hashes
+  `6882D26D31A612124358F696B3D545A5E4D2327C35731631B068DF7866E7D3FA` (DX9)
+  and `F18DA7C1150B178DF8EEEC3DCBBEF4B5B88EA680696500E778190E53366D03C5` (DX11).
+- Run `python -B build/temporary/client-build/client-audit-fixes/Extract-CreationProbe.py`
+  and `build/temporary/client-build/client-audit-fixes/Build-CreationProbe.cmd`.
+  The probe passed send failure, repetition, cancel, late success and timeout.
+- From `SOURCE/SERVER/`, run
+  `go test ./internal/game -run 'Test(CreateCharacterHandler.*|CharacterNameTakenUsesIndexOrStoreFallback|CriticalCreatedCharactersRewardsAndDisconnect)$' -count=1`
+  and `go test ./internal/wire -count=1`. Both passed.
+- **STATICALLY VERIFIED.** `mesh/BoneAni4.txt` binds skeleton 86 to one cut.
+  The first entry for skeleton 86 in `ValidIndex.bin` selects `wg010001.ani`.
+
+### Merchant and Nell evidence
+
+- Both Release `-NoDeploy` builds passed 3,199,947 architecture checks,
+  295 socket checks, and 148 crash checks. The native WARP graphics tests
+  passed, including 147 image comparisons. See `batch05-dx9.log` and
+  `batch05-native.log`.
+  Executable SHA-256 values are
+  `30DAA06555463632BF3FD3622524DAF8DC4F919F9D236E579C0B880017098B6F` (DX9)
+  and `F7AB4BF81AE52D9C7043DDEA0099777A475069422474CD602EAA5A456B502372` (DX11).
+- Run `python -B build/temporary/client-build/client-audit-fixes/Extract-ShopProbe.py`
+  and `build/temporary/client-build/client-audit-fixes/Build-ShopProbe.cmd`.
+  All 111 checks passed. The probe uses current click, tooltip, native
+  receipt, and Carry replacement code. It covers a shop switch and replay.
+- Run `python -B tools/client-assets/test_client_locales.py`. All 27 locale
+  tests passed. See `batch05-locales.log` in the ignored audit output.
+- The focused Go purchase tests passed with and without `-race`.
+  Run `go test -race ./internal/game -run 'Test(CriticalShop.*|CriticalTaxedMerchantSettlement|ShopOpenBuyAndSellLifecycle|BuyItemCoversMerchantGridCatalogAndRollbackRejections|Premium.*)$' -count=1`
+  from `SOURCE/SERVER/`. The tests cover settlement, rejection, replay, unknown
+  outcomes, and the existing Donate ledger contract.
+- Run `go test ./internal/game ./internal/wire -count=1` from `SOURCE/SERVER/`.
+  Both package suites passed.
+
+### Movement and AirMove evidence
+
+- **STATICALLY VERIFIED.** Ground input still validates a pick before it sets the
+  target and marker. AirMove keeps the `0xAD9` envelope and action handlers.
+- Run `python -B build/temporary/client-build/client-audit-fixes/Extract-MovementProbes.py`
+  and `build/temporary/client-build/client-audit-fixes/Build-MovementProbes.cmd`.
+  The terrain and flight probe executes current production methods with test doubles.
+  The movement and timing probes reuse audit batches 08 and 06, respectively.
+  All passed. See `batch06-probes.log`.
+- From `SOURCE/SERVER/`, run
+  `go test ./internal/game -run 'Test(AirMove.*|OnUseNPCLeavesAirMoveWindowToClient|RejectedMovementStopsPendingRouteAndCorrectsOwner|DeadPlayerMovementDoesNotSendCorrection)$' -count=1`.
+  The tests passed. They cover route start, matching completion, destination,
+  premature end, death, teleport, logout, and movement correction.
+- Both Release Win32 `-NoDeploy` builds passed the build gate commands above.
+  Each passed 3,199,959 architecture checks, 295 socket checks, and 148 crash checks.
+  The native WARP renderer passed. The field gate passed 147 comparisons against Iris Xe DX9 HAL.
+  See `batch06-dx9.log` and `batch06-native.log`.
+  Executable SHA-256 values are
+  `2F8976BF8F879E56353FCEF6D4667905FEDB6D3D30C160AC7C80D2C0A0B3764B` (DX9)
+  and `04097320CB0371F332BD830C29D19656511A0F90DFEA3ECD3049CB7D3CA4D88C` (DX11).
+- **CLIENT-TESTED pending.** Use the four scenarios in the disposition table.
+
+### Combat intent and hit evidence
+
+- Run `python -B build/temporary/client-build/client-audit-fixes/Extract-CombatProbes.py`
+  and `build/temporary/client-build/client-audit-fixes/Build-CombatProbes.cmd`.
+  Submission excerpts and the targeted hit loop passed with test doubles.
+  The updated audit rotation probe and 602,570 existing combat checks passed.
+  See `batch07-probes.log`.
+- From `SOURCE/SERVER/`, run
+  `go test ./internal/game ./internal/wire -run 'Test(AcceptClientSkill.*|TeleportPKAndGuildChallengeHandlers|PhysicalAttackHandler.*|OnSkillAttackRejectsInvalidCastsBeforeResources|SkillAttackSupportHealsAndRejectsCooldown|TwoTargetSkillUsesOnlyTheExplicitValidatedSecondTarget|PvPAreaSkillCapsTargetsByDistanceThenPlayerID|Attack.*)$' -count=1`.
+  Both packages passed. The packet formats and server contracts are unchanged.
+- Both Release Win32 `-NoDeploy` builds passed. Each passed 3,199,967 architecture
+  checks, 295 socket checks, and 148 crash checks.
+  Native WARP renderer tests and 147 comparisons against Iris Xe DX9 HAL passed.
+  See `batch07-dx9.log` and `batch07-native.log`.
+  Executable SHA-256 values are
+  `B843628000F85292CD74739C5866B0C6A6D9A687CB4F2CB58B5958ECD2E4BAFC` (DX9)
+  and `E55126D16AFB8DE4561BE69442CAFAAE7E735713733510C8E29B9AA7DBDA6864` (DX11).
+- **CLIENT-TESTED pending.** Use the seven scenarios in the disposition table.
+
+### Quiz and premium firework evidence
+
+- Run `python -B build/temporary/client-build/client-audit-fixes/Extract-QuizFireworkProbe.py`
+  and `build/temporary/client-build/client-audit-fixes/Build-QuizFireworkProbe.cmd`.
+  The updated x86 probe passed the three production paths with a stub queue.
+  See `batch08-probe.log`.
+- From `SOURCE/SERVER/`, run
+  `go test ./internal/game ./internal/wire -run 'Test.*(Quiz|Firework)' -count=1`
+  and `go test -race ./internal/game -run 'Test(CriticalQuiz|PremiumFirework)' -count=1`.
+  Both commands passed. The persistence fixture controls admission and commit outcomes.
+  See `batch08-go.log` and `batch08-race.log`.
+- Both Release Win32 `-NoDeploy` gates passed, including 3,199,981 architecture
+  checks, 295 socket checks, and 148 crash checks per target. The native WARP
+  render and field comparison suites passed against the Iris Xe DX9 reference.
+  See `batch08-dx9.log` and `batch08-native.log`. Executable SHA-256 values are
+  `18A14DB686305E1DD1E60EA8AC52C5F76A6CB1AB0D4D9CCFC7819948681A114A` (DX9)
+  and `1F18A793C254ED988DD642398D60065240048AFE5735CE9FB84CECDAF9644C68` (DX11).
+- **CLIENT-TESTED pending.** Use the three scenarios in the disposition table.
+
+### Terrain prediction and gate mask evidence
+
+- Run `python -B build/temporary/client-build/client-audit-fixes/Extract-TerrainProbe.py`
+  and `build/temporary/client-build/client-audit-fixes/Build-TerrainProbe.cmd`. The x86
+  probe exercised the current route and sight helpers. See `batch09-probe.log`.
+- From `SOURCE/SERVER/`, run
+  `go test ./internal/model ./internal/game -run 'Test(Terrain.*|PhysicalAttackCannotCrossBlockedTerrain|SkillAOEDoesNotHitSecondaryAcrossBlockedLineOfSight|SkillPvPAOEDoesNotHitSecondaryAcrossBlockedLineOfSight|ClosedGroundMaskRejectsRouteUntilOpened|GatePersistenceControlsTerrainTransition|CSVFixturesUpdateServerTerrainLikeClient)$' -count=1`.
+  Both packages passed. See `batch09-go.log`.
+- Both Release Win32 `-NoDeploy` gates passed, including 3,199,984 architecture
+  checks, 295 socket checks, and 148 crash checks per target. Native WARP
+  rendering and the field comparison with Iris Xe DX9 also passed.
+  See `batch09-dx9.log` and `batch09-native.log`. Executable SHA-256 values are
+  `CAB613BDA68917C448ED1A6F9DF9BDDF5D6788C4C2ECF30F67D0EC69CB27AE08` (DX9)
+  and `EC544D92E4E4CFD239FC8EAF89CF15E6B4A8CB3CEAF3699F0CC0432EFCB636B1` (DX11).
+- **CLIENT-TESTED pending.** Use the scenarios for CS-057, CS-120, and CS-121.
+
+### Terrain bootstrap and shade evidence
+
+- Run `python -B build/temporary/client-build/client-audit-fixes/Extract-TerrainLifecycleProbe.py`
+  and `build/temporary/client-build/client-audit-fixes/Build-TerrainLifecycleProbe.cmd`.
+  The probe passed three load outcomes for each scene and three shade conditions.
+  See `batch10-probe.log`.
+- Both Release Win32 `-NoDeploy` gates passed, including 3,199,984 architecture
+  checks, 295 socket checks, and 148 crash checks per target. The three existing
+  terrain guards in `SceneDisconnectContractTests.cpp` now follow the local owner.
+  Native WARP rendering and the field comparison with Iris Xe DX9 passed.
+  See `batch10-dx9.log` and `batch10-native.log`. Executable SHA-256 values are
+  `B847FB27B193DFC450A0E2874F3BEB998AF2C30FF07E215F728B429EC0CA862D` (DX9)
+  and `C5696A745379E4F6B919729CA3A386E2F44C037C7B07482ECF32C003F3801046` (DX11).
+- **CLIENT-TESTED pending.** Use the scenarios for CS-017, CS-041, and CS-076.
+
+### Channel selection and authentication deadline evidence
+
+- Run `python -B build/temporary/client-build/client-audit-fixes/Extract-ChannelLoginProbe.py`
+  and `build/temporary/client-build/client-audit-fixes/Build-ChannelLoginProbe.cmd`.
+  The adapted audit probe passed 12 production-excerpt checks. See `batch11-probe.log`.
+- Build the Release Win32 `ClientIoProbe.vcxproj` test. Run
+  `python -B build/temporary/client-build/client-audit-fixes/Run-ChannelStatusHttpProbe.py`.
+  WinINet and the real cache passed the four loopback cases. See `batch11-io.log`.
+- From `SOURCE/SERVER/`, run `go test ./internal/game -run 'Test(ChannelTransfer|LoginOnlyAdmittedAccounts)' -count=1`.
+  The focused server suite passed.
+- Both Release Win32 `-NoDeploy` gates passed with 3,199,990 architecture
+  checks, 295 socket checks, and 148 crash checks per target. The native WARP
+  renderer passed, including 147 field comparisons against Iris Xe DX9 HAL.
+  See `batch11-dx9.log` and `batch11-native.log`. Executable SHA-256 values are
+  `24C4B986E16D0F74B918EC56CD6065729E132A71FFE5BB84C5FB81AB4A3E4867` (DX9)
+  and `853BB1439690981BD253C1120D1FE96C762F4DE9BF27D5E1D64E30A2C6EC03FE` (DX11).
+- **CLIENT-TESTED pending.** Use the scenarios for CS-073, CS-074, CS-123, CS-125, and CS-127.
+
+### Input controls and field HUD evidence
+
+- Run `python -B build/temporary/client-build/client-audit-fixes/Extract-InputAndHudProbe.py`
+  and `build/temporary/client-build/client-audit-fixes/Build-InputAndHudProbe.cmd`.
+  The adapted audit probe passed 23 production-excerpt checks. It uses
+  simulated IME, controls, and tooltip mask updates. See `batch12-probe.log`.
+- From `SOURCE/SERVER/`, run
+  `go test ./internal/game -run 'Test(ApplyStatusConsumesPointAndDoesNotCompound|StatusPointsAreFixedByLevelAndSpentStats)$' -count=1`.
+  Both stat-point tests passed.
+- Both Release Win32 `-NoDeploy` gates passed. Each ran 3,199,998 architecture
+  checks, 295 socket checks, and 148 crash checks. The native WARP tests passed
+  with 147 field comparisons against Iris Xe DX9 HAL.
+  See `batch12-dx9.log` and `batch12-native.log`. Executable SHA-256 values are
+  `AEEDC3B904045D74EB060C0A6F946F8D7D86F73E0C26DF8CD45D2AD14747B9B7` (DX9)
+  and `7915491BFE561E65AF785438DA514C834687F4337981748A73EA34AF7277D2CB` (DX11).
+- **CLIENT-TESTED pending.** Use the scenarios for CS-069, CS-070, CS-071,
+  CS-072, CS-075, and CS-077.
+
+### Audio and render resource evidence
+
+- Run `pwsh -NoProfile -File build/temporary/client-build/client-audit-fixes/batch13/Build-Probes.ps1`
+  to reuse the audit's production-excerpt probes. Audio passed 19 checks.
+  Mesh passed 23 focused and 155 resource checks. The mip probe passed five
+  focused and 48 interface texture checks. See the three `*-probe.log` files.
+  `fxc /dumpbin` found `dp3` at the only `c1` use in each of eight skin shaders.
+  See `skin-shader-c1.log`.
+- The historical builds used separate DX9 and DX11 targets. Both
+  Release Win32 gates passed 3,200,000 architecture checks, 295 socket checks,
+  and 148 crash checks. The native WARP renderer and 147 field comparisons
+  against Iris Xe DX9 HAL passed. See `batch13/dx9-final.log` and
+  `batch13/dx11-final.log` under `build/temporary/client-build/client-audit-fixes/`.
+  Executable SHA-256 values are
+  `DCA7981FF755EB94FABF66760C1EE3F5ED0BCE608E601D5E6627BCA5501F8013` (DX9)
+  and `2ABF39286F1686A485D38157A475E3AB6B6C267761BCE22F9880B090108AA561` (DX11).
+- **CLIENT-TESTED pending.** Use the individual rows for effect mip selection,
+  audio recovery and startup, mesh recovery and bounds, attachments, and the DX9
+  missing-geometry case.
+
+### Animation, weather, and spell effect evidence
+
+- Run `pwsh -NoProfile -File build/temporary/client-build/client-audit-fixes/batch14/Build-Probes.ps1`.
+  The production probes passed 22 pose, three weather, and 33 effect checks.
+  `-Probe effects` passed after the final change to the dust listener check.
+- The historical builds used separate DX9 and DX11 targets. Both passed the asset,
+  architecture (3,200,002 checks), socket (295), and crash reporter (148) gates.
+  The DX11 renderer suite and 147 field comparisons passed on WARP against
+  Iris Xe DX9 HAL. See `dx9-final.log` and `dx11-final.log` in the batch directory.
+  Executable SHA-256 values are
+  `73051A21D6A14C6877EED04AD4062AAE7BC58E47CCCB0C00C28CDCD081F83DA4` (DX9)
+  and `547EF81B7C007732A04EC6E13BA72BFA12A050D034CD963B9257958D983A59F4` (DX11).
+- **CLIENT-TESTED pending.** See CS-086, CS-090 through CS-093, and CS-095 through
+  CS-100 for the animation, view edges, weather, and spell scenarios.
+
+### Camera, sky, UI, and diagnostics evidence
+
+- Run `pwsh -NoProfile -File build/temporary/client-build/client-audit-fixes/batch15/Build-Probes.ps1`.
+  The production probes passed 15 camera and sky, four emitter, ten diagnostics
+  and floating number, and 13 legend checks. See the `*-probe.log` files.
+- Run `pwsh -NoProfile -File build/temporary/client-build/client-audit-fixes/batch15/Test-PairedInstall.ps1`.
+  Eight isolated install checks passed. The fixture invokes the production
+  install function against temporary files under the batch directory.
+- The historical builds used separate DX9 and DX11 targets. Both gates passed
+  the asset, architecture (3,200,004 checks), socket (295), and crash
+  capture (151) suites. DX11 passed its WARP renderer suite and 147 field
+  comparisons against Iris Xe DX9 HAL. See the two `*-final.log` files.
+  Executable SHA-256 values are
+  `99B144959600A1C2555B609C342F1AA94DE9B4E32DA7647AFC13643EAB201408` (DX9)
+  and `C6D4F6D628330A2252FA06BFFB704850704F5BDB0FF92E2487A30F266C20A2AC` (DX11).
+- **CLIENT-TESTED pending.** Use the visual scenarios in CS-101 through CS-103,
+  CS-105, CS-108, and CS-110. The paired installer needs separate authorization.
+
+### Device recovery and scene lifecycle evidence
+
+- Run `pwsh -NoProfile -File build/temporary/client-build/client-audit-fixes/batch16/Build-Probes.ps1`.
+  The production excerpts passed 18 scene, four owner and title, and seven
+  DirectShow graph checks. The weather fixture uses the shipped terrain pair
+  and models failed, fresh, and cached prefetch. The camera reads `SelCamAction.bin`.
+- From `wydgo748`, run `go test ./internal/wire ./internal/game -run 'Test(Channel(Migration|Transfer|Ticket)|DurableChannelTicket)' -count=1 -v`.
+  The Go wire and game tests passed, including a transfer between two processes
+  with isolated PostgreSQL. The C++ probe exercises the client timer separately.
+- The historical builds used separate DX9 and DX11 targets. Both builds passed the asset,
+  architecture (3,200,010 checks), socket (295), and crash capture (151) suites.
+  The native gate passed `D3D11RenderTests` on WARP and the automated field fixture
+  against Iris Xe DX9 HAL. See `batch16/dx9-final.log` and `batch16/dx11-final.log`
+  under `build/temporary/client-build/client-audit-fixes/`. Executable SHA-256 values are
+  `C13B6B3E77E7CAA1229FE78C134A5787B248E52AAC44C3C8384E97C83FA7659B` (DX9)
+  and `1EC08D144C0FA053DE5AFED47CD4F8CB056AE611DD9803947788B619BBFEE083` (DX11).
+- **CLIENT-TESTED pending.** Use the scenarios in the rows for this batch.
+
+### Water and floating scenery evidence
+
+- Run `pwsh -NoProfile -File build/temporary/client-build/client-audit-fixes/batch17/Build-Probe.ps1`.
+  The production excerpts passed 38 DX9 and nine native DX11 checks. The probe
+  uses the shipped Azran grid and server menu records. DX9 failures use fake buffers.
+  Wave sampling covers float-before-sea traversal and a failed animation upload.
+- The historical builds used separate DX9 and DX11 targets. Both builds passed the asset, architecture
+  (3,200,010 checks), socket (295), and crash capture (151) checks.
+  The native gate passed the WARP renderer suite and all 147 field comparisons
+  against Iris Xe DX9 HAL. See `batch17/dx9-final.log` and `batch17/dx11-final.log`
+  under `build/temporary/client-build/client-audit-fixes/`. Executable SHA-256 values are
+  `B14534034A802D9B933C8BF69221548CABBE83613A265C11EC34DEB879F8C16A` (DX9)
+  and `6B5606CD1700C05753BAD444C7E846AAA143C1AFD411A9F7EDF1B4BF8A5B34BA` (DX11).
+- **CLIENT-TESTED pending.** Use the scenarios in CS-019, CS-021, and CS-022.
+
+### Scene lights and combat effect evidence
+
+- Run `pwsh -NoProfile -File build/temporary/client-build/client-audit-fixes/batch18/Build-Probes.ps1`.
+  The updated audit probes passed 20 effects checks, eight light checks on
+  Iris Xe DX9 HAL, and seven native frame-input checks. The light probe reads
+  both stock `Field0816.dat` lights and covers overflow, culling, and retirement.
+  DX9 reserves two directional lights within the device's active-light limit.
+  See [SetLight](https://learn.microsoft.com/en-us/windows/win32/api/d3d9/nf-d3d9-idirect3ddevice9-setlight).
+- The historical builds used separate DX9 and DX11 targets. Both gates passed the asset,
+  architecture (3,200,012 checks), socket (295), and crash capture (151) checks.
+  The native gate passed the WARP renderer suite and 147 field comparisons
+  against Iris Xe DX9 HAL. See `batch18/dx9-final.log` and `batch18/dx11-final.log`
+  under `build/temporary/client-build/client-audit-fixes/`. Executable SHA-256 values are
+  `854EF811FF35929F04EA05AED58BAD76BABB97BBF6022AD5E7D7D33FD9A5990C` (DX9)
+  and `CDD582847ED3D48C24FD8AE637779F128A91BBA9FCD31EEFE83F373C35D2039C` (DX11).
+- **CLIENT-TESTED pending.** See CS-020, CS-037 through CS-040, CS-042, and CS-046.
+
+### Scenery animation and actor mesh evidence
+
+- Run `pwsh -NoProfile -File build/temporary/client-build/client-audit-fixes/batch19/Build-Probes.ps1`.
+  The updated audit probes passed 41 production excerpt checks and 471 existing
+  ground-item checks. Before correction, 26 excerpt checks failed. See
+  `probe-before.log` and `probe-after.log` in the same directory.
+- From `SOURCE/SERVER/`, run `go test ./internal/game -run 'Test(GroundItemCreatePacketProjectsClientGateState|GatePersistenceControlsTerrainTransition|OpenGateStateReachesLateViewer|ColosseumGatesAndFirstWaveShareMinuteSixTick|SephiraCannonAndThornWallLifecycle|GuardianCannonHitsAuthorizedPlayerAndRequiresMapCannon|Client748InitItemsSpawnWithReservedCannonIDs)$' -count=1 -v`.
+  All seven tests passed. See `server-contracts.log` in the batch directory.
+  Server collision and shot authorization continue to use their existing contracts.
+- The historical builds used separate DX9 and DX11 targets. Both gates passed. See `dx9.log`
+  and `dx11.log` in the batch directory. Executable SHA-256 values are
+  `B8879B01A17B3D52FDC7BEAB1F877B87C54E5A2B266F4797506F0D50DF147719` (DX9)
+  and `A5C1814516FE348B2E8F479E2850E75839F6BCF8020F24EA067AADC84679EAA0` (DX11).
+- **CLIENT-TESTED pending.** See CS-045 and CS-050 through CS-053.
+
+### Mount projection and monster scale evidence
+
+- Run `pwsh -NoProfile -File build/temporary/client-build/client-audit-fixes/batch20/Build-Probes.ps1`.
+  The updated audit probe passed 18 mount and scale checks and 65,540 existing
+  refinement checks. See `mounts.log` in the batch directory. The November 26
+  reconciliation A15-11 covers restore of the mount flag and visual identity.
+- Run `go test ./internal/game ./internal/wire -run 'Test(AirMove|EncodeClientScorePreservesCanonicalUint32Fields)' -count=1 -v` from `SOURCE/SERVER/`.
+  Seven flight tests and the canonical score test passed. See `server-contracts.log`.
+  Current source NPC templates have no five-digit CON. Commit `de87cd87`
+  replaced Basilisk's historical word value 64736 with CON 1. See the
+  [canonical score contract](SCORE.md#authority).
+- The historical builds used separate DX9 and DX11 targets. Both gates passed. See `dx9.log`
+  and `dx11.log` in the batch directory. Executable SHA-256 values are
+  `FB7FA0BB556693C9E61616C5C1A7658144E56101DB5EF5418FC7968B122640A3` (DX9)
+  and `D5BFC8CDF721C1F5F31793224CC54DDB07D73366DBD5ED26FE36A6C4BCC3037C` (DX11).
+- **CLIENT-TESTED pending.** See CS-047 through CS-049.
+
+### Keyboard emotes and cyclic return evidence
+
+- Run `pwsh -NoProfile -File build/temporary/client-build/client-audit-fixes/batch21/Build-Probes.ps1`.
+  The production input and cyclic return excerpts passed 25 checks. The 21-check
+  baseline had 18 failures before correction. See `probe-before.log` and
+  `probe-after.log`. See [WM_CHAR](https://learn.microsoft.com/en-us/windows/win32/inputdev/wm-char)
+  for the character event scan code.
+- From `SOURCE/SERVER/`, run `go test ./internal/game -run 'Test(Motion|ActionTarget748|RejectedMovementStopsPendingRouteAndCorrectsOwner)' -count=1 -v`.
+  All six tests passed. See `server-contracts.log` and the
+  [emote contract](client/port-748.md#motionemote-0x36a).
+- The historical builds used separate DX9 and DX11 targets. Both gates passed. See `dx9.log`
+  and `dx11.log` in the batch directory. Executable SHA-256 values are
+  `D2909001E7C61FDA7C7330DEF3C38814E8DBFA14CF4E742BD8B9DBCF135C1B00` (DX9)
+  and `F8CCE792DC78CF3129EB980FB47CD9A576C87843D3D24380CBF406E013F5CF2E` (DX11).
+- **CLIENT-TESTED pending.** See CS-025 through CS-027.
+
+### Resource loading and field prompt evidence
+
+- Run `pwsh -NoProfile -File build/temporary/client-build/client-audit-fixes/batch22/Build-Probes.ps1`.
+  The resource and modal probes passed 21 checks. The 20-check baseline had
+  12 failures. See `probe-before.log` and `probe-after.log` in the batch directory.
+- From `SOURCE/SERVER/`, run `go test ./internal/game -run 'Test(PlayerTradeRollbackCancelsBothSides|CriticalTradeCertifiedRejectionClosesOffersAndKeepsBothOnline|ParseAutoTradeUsesAuthoritativeCargo|AutoTradeToggleClosesTheRegisteredShop)$' -count=1 -v`.
+  All four tests passed. See `server-contracts.log` in the batch directory.
+- The historical builds used separate DX9 and DX11 targets. Both gates passed. See `dx9.log`
+  and `dx11.log` in the batch directory. Executable SHA-256 values are
+  `D66156FCB83FE52B098B23D107FB541B7E5069A71DA94CAE5A4EE607A102D0A5` (DX9)
+  and `EDE11055A3F94EC76BEDEE15746D68C412E011941710BFECA5A12A0F0D8C945A` (DX11).
+- **CLIENT-TESTED pending.** See CS-016, CS-060, CS-129, and CS-130.
+
+### Ground pickup, tooltip color, and cursor evidence
+
+- Run `pwsh -NoProfile -File build/temporary/client-build/client-audit-fixes/batch23/Build-Probes.ps1`.
+  All 13 checks passed. The 11-check baseline had seven failures. See
+  `probe-before.log` and `probe-after.log` in the batch directory.
+- From `SOURCE/SERVER/`, run `go test ./internal/game -run 'Test(GroundCurrencyPickupCommitsOrRollsBack|GroundPickupRejectsFullInventoryWithoutMutation|CriticalGroundPickupDetachedCommitAndSharedReservation)$' -count=1`.
+  All three passed with and without `-race`. See `server-contracts.log`
+  and `server-race.log` in the batch directory.
+- The historical builds used separate DX9 and DX11 targets. Both gates passed. See `dx9.log`
+  and `dx11.log` in the batch directory. Executable SHA-256 values are
+  `8F811EDFED2D578838D6C3B79B34CB7877F4EE15951F575A6904A7B9E9A35CE4` (DX9)
+  and `41262CA9C32E98C8BADFD42DD4B3D09C94D3C4DC53A33050BA91278367EB912B` (DX11).
+- **CLIENT-TESTED pending.** See CS-036, CS-058, and CS-067.
+
+### Celestial experience and mastery evidence
+
+- Run `pwsh -NoProfile -File build/temporary/client-build/client-audit-fixes/batch24/Build-Probes.ps1`.
+  The production mastery handler passed ten checks. The baseline failed four.
+  See `probe-before.log` and `probe-after.log` in the batch directory.
+- From `SOURCE/SERVER/`, run `go test ./internal/game -run 'Test(NativeAuditCelestialExperienceThresholds|CelestialProgressionLocksAndExperienceCurve|CelestialSkillAndMasteryBudgets|MasteryCapFollowsEighthAndSecondarySkills|SecondaryMasteryCapAffectsOnlyItsBranch)$' -count=1 -v`.
+  All five passed. The baseline contract check found a size mismatch and two
+  mismatched milestones. See `server-contracts.log` in the batch directory.
+- The historical builds used separate DX9 and DX11 targets. Both gates passed. See `dx9.log`
+  and `dx11.log` in the batch directory. The first DX9 attempt shared the
+  architecture test build with DX11 and failed on a locked log. The retry
+  passed after the shared build finished. Executable SHA-256 values are
+  `063116B7B7E3548DBD9FC11BA554226DAC6F2C7A5A1AB1E5EA8E2C463A3637E5` (DX9)
+  and `BDAC3248AEBE2905D9C42F341E2D846545E73A70BE260699B07AFEEF03B10812` (DX11).
+- **CLIENT-TESTED pending.** See CS-122 and CS-128.
+
+### Nell keyboard and Kingdom War portal evidence
+
+- Run `node --test SOURCE/CLIENT/TMProject748/tests/PremiumNellPageTests.mjs`.
+  All 11 tests passed. The baseline failed the new focus regression. See
+  `nell-before.log` and `nell-after.log` in `build/temporary/client-build/client-audit-fixes/batch25/`.
+- Run `python -B tools/client-assets/test_client_locales.py ClientLocalesTests.test_ui_string_indices_preserve_current_contract`.
+  The UI row, size, EN fallback file, and canonical digest checks passed. See
+  `locales.log` in the batch directory. The architecture gate also loaded
+  row 343 with the production loader and exercised English fallback.
+- The historical builds used separate DX9 and DX11 targets. Both gates passed. See `dx9.log`
+  and `dx11.log` in the batch directory. Executable SHA-256 values are
+  `C3ED57F12B63E7781AF793FA303E9911B31A236EB2DB98A3078CC8672F49A564` (DX9)
+  and `FD5B88837F4502C7F844F8CFCB81E671B0590F64C93C4B342AAD0C3F152FD0FB` (DX11).
+  Both executables contain the exact updated `PremiumNell.html` resource.
+- **CLIENT-TESTED pending.** See CS-113 and CS-119.
+
+### Spirit's Seal and Nightmare tooltip evidence
+
+- Run `pwsh -NoProfile -File build/temporary/client-build/client-audit-fixes/batch26/Build-Probe.ps1`.
+  The extracted production hover, reply, and display paths passed all 17
+  checks. See `probe.log` in the batch directory.
+- From `SOURCE/SERVER/`, run `go test ./internal/game ./internal/wire -run 'Test(CapsuleInfo|CelestialCapsule|UseCelestialCapsule|NightmareTimeMessage)' -count=1 -v`.
+  Eight tests passed, including capsule ownership and all response offsets.
+  The skill zero regression failed for both learned cases with the previous
+  projection. See `server-before.log` and `server-contracts.log`.
+  The full `go test ./internal/wire -count=1` run also passed.
+- The historical builds used separate DX9 and DX11 targets. Both builds and their gates passed.
+  See `dx9.log` and `dx11.log` in the batch directory. Executable SHA-256 values are
+  `6FE55D4376B7CB7FE25FD655950C55E8681073CF300AA319BF870089E85FA674` (DX9)
+  and `D608CC0242EFD6B6870BDF63BD0D2681816F193B9B011EBF4D45FD82567C8AB3` (DX11).
+- **CLIENT-TESTED pending.** See CS-064 through CS-066.
+
+### Visible guild mark evidence
+
+- Run `pwsh -NoProfile -File build/temporary/client-build/client-audit-fixes/batch27/Build-Probe.ps1`.
+  All 16 production excerpt checks passed. See `probe.log` in that directory.
+  The probe uses controlled time and mock texture loading. The architecture
+  gate checks every affected label route and the four-worker limit.
+- The historical builds used separate DX9 and DX11 targets. Both builds and their gates passed.
+  See `dx9.log` and `dx11.log` in the batch directory. Executable SHA-256 values are
+  `F53CFED8F45A71F02CD74B892D3DB142F6AC5DEABDFEE2C3377B57BB45169842` (DX9)
+  and `BA67D0AED559CE2EA8BE668C0D516035DF976051F993EB048323B6E4B362965E` (DX11).
+- **CLIENT-TESTED pending.** See CS-118.
+
+### Frame brightness evidence
+
+- The historical builds used separate DX9 and DX11 targets. Both builds and their gates passed.
+  See `build/temporary/client-build/client-audit-fixes/batch28/dx9.log` and `dx11.log` in the same directory.
+- The historical field comparison recorded the hardware frames under `batch28/hardware-frames/`.
+  This run and the WARP gate used the DX9 HAL. They checked every pixel at
+  five brightness levels, including clipped RGB, intact alpha, and coverage
+  beyond the scene viewport. See `hardware.log` in the batch directory.
+- Release executable SHA-256 values are `E757BA2B7113400CF2E24B325727DCE9B39646A9BBF4BC041E40E61AAD7322E8` (DX9)
+  and `7D5F9B32B29954D572E6C558C5D24D9C252B82D757136DF789C5D3048AE598EF` (DX11).
+- **CLIENT-TESTED pending.** See CS-006.
+
+### Composition and Gamble response evidence
+
+- Run `pwsh -NoProfile -File build/temporary/client-build/client-audit-fixes/batch29/Build-Probe.ps1`.
+  The Win32 probe compiled the production submit, timeout, and receive paths.
+  All 17 checks passed. The probe SHA-256 is
+  `018F558DABBB90C627044448395609447940891555D32B9A190C50D458276342`.
+- From `SOURCE/SERVER/`, run `go test -race ./internal/game ./internal/wire -run 'Test.*(Gamble|Compos|Craft|Tiny|Lindy|Aylin|Ehre|Odin|Agatha|FieldActionRejection)' -count=1`.
+  Both packages passed. The fixtures verify packet bytes, rollback, pending
+  duplicates, and PostgreSQL Gamble outcomes. See `go-race.log`.
+  The full `go test ./...` and `go vet ./...` passed. See `go-final.log`
+  and `go-vet.log` in the same directory.
+- Run `go build -trimpath -o <output> ./cmd/server` from `SOURCE/SERVER/`.
+  The local Windows executable under `build/client-audit-fixes/batch29/`
+  has SHA-256 `709618BDB14EBE334B8B0F5D4CA630EE7DBD89DBBFDD35237B0A20F7833D3C5E`.
+- The historical builds used separate DX9 and DX11 targets. The Architecture suite passed
+  3,200,034 checks, including CP1252 locale loading and English fallback.
+  The socket and crash tests passed 295 and 151 checks per target. The native
+  gate also passed the WARP renderer and the DX9 HAL comparison on Iris Xe.
+  See `native-dx11.log` and `dx9.log` in the same directory.
+  Native executable and reporter SHA-256 values are
+  `12D462A6787152D5C3A6AE6F975FDA9E654400112B3CA587CAA0626008A860C1` and
+  `3B6B8C63C3076CC32BC64C6DEBD5FFFC053D79940582C23432DECEA858974AD6`.
+  DX9 executable and reporter SHA-256 values are
+  `DCB077FC8460D0547FF173C1946F39A3E8993A66C67AEF2806DDD5E99D9B61B0` and
+  `D4048C65827468BDBD989EC6D467A88B3AE97726632DB894D42AC7DB575B04DF`.
+- **CLIENT-TESTED pending.** See CS-124 and CS-131. The test fixtures use
+  controlled replies. Validate each scenario with the coordinated server,
+  both client targets, and the EN/PT notices during play.
+
+## Closed reports
+
+The owner confirmed BUG-001 through BUG-011 in the client on 2026-11-01.
+This is owner-reported acceptance without a session log or capture.
+Reopen the existing ID only for a new concrete reproduction.
+
+| ID | Priority | Issue | Current status |
+| --- | --- | --- | --- |
 | BUG-001 | P2 | HIT/MISS feedback missing for the attacker | Closed: owner confirmed fixed in the client, 2026-11-01 |
 | BUG-002 | P1 | Noatun gate closes unexpectedly and blocks return | Closed: owner confirmed fixed in the client, 2026-11-01 |
 | BUG-003 | P1 | Hell Gate has no visible monsters after entry | Closed: owner confirmed fixed in the client, 2026-11-01 |
@@ -58,22 +766,29 @@ in progress. No publication or restart is authorized by this register.
 | BUG-010 | P2 | Magic Chamber entrance floor runes are missing | Closed: owner confirmed fixed in the client, 2026-11-01 |
 | BUG-011 | P1 | Compounder and city guards attack players | Closed: owner confirmed fixed in the client, 2026-11-01 |
 
+## November 7 correction evidence
+
+Earlier delivery receipts cover [patch 48018](../.agents/research/release-748018.json),
+[revision 101](../.agents/research/release-748101-20261108.json),
+[the rejected visual check on revision 102](../.agents/research/release-748102-20261108.json),
+and [the revision 103 follow-up](../.agents/research/release-748103-20261108.json).
+The revision 103 owner approval applies to the installed local candidate.
+Detailed scenario coverage and post-activation gameplay remain unrecorded in that receipt.
+
 Historical static lead — BUG-018/019 (2026-11-03; superseded by the November 7 source correction below): `TMHuman` initializes `m_bParty` to zero
-(`tmproject/TMProject748/internal/game/entities/TMHuman.cpp:2576`). The observer
+(`SOURCE/CLIENT/TMProject748/internal/game/entities/TMHuman.cpp:2576`). The observer
 CreateMob path materializes a new human without resolving the party roster
-(`tmproject/TMProject748/internal/app/scenes/TMFieldSceneWorld.cpp:457-536`).
+(`SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneWorld.cpp:457-536`).
 `OnPacketAddParty` sets `m_bParty` and creates
 the minimap marker only when `GetHumanByID` already finds that human
-(`tmproject/TMProject748/internal/app/scenes/TMFieldSceneSocial.cpp:286-291`).
+(`SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneSocial.cpp:286-291`).
 Server view entry sends CreateMob, HP and
-Stop (`wydgo748/internal/game/visibility.go:193-201`); party roster entries use
-separate 0x37D PartyMember packets (`wydgo748/internal/game/party.go:182-197`).
+Stop (`SOURCE/SERVER/internal/game/visibility.go:193-201`); party roster entries use
+separate 0x37D PartyMember packets (`SOURCE/SERVER/internal/game/party.go:182-197`).
 If the roster arrives before the actor exists, its party flag and marker are
 not reapplied when CreateMob later creates the actor. This can explain the
 asymmetric view reported by the owner; the exact runtime sequence and native
 7.48 behavior remain unverified.
-
-## November 7 correction evidence
 
 Classification: `MODERNIZACAO_COMPATIVEL`. Existing wire formats and resource IDs remain intact.
 Admission advances both source contracts from published revision 100 to candidate 101.
@@ -99,7 +814,7 @@ The final `go test ./...`, focused race checks, `go vet ./...`, and the server b
 The full-suite run used the configured isolated `WYD_TEST_POSTGRES_URL`.
 Correction-only build SHA-256: `78E96DAADE29A8497FA51695BE7F476F6D5F79D1215901B6B23E01D130550C48`.
 This dated build is superseded by the [drop-search candidate](protocol/drop-list.md#implementation-and-check-results), which includes these corrections.
-Task logs are in ignored `build/bugs-016-024-*.log` and `tmproject/build/bugs-016-024-build.log`.
+Task logs are in ignored `build/bugs-016-024-*.log` and `build/temporary/client-build/bugs-016-024-build.log`.
 
 Owner acceptance: check EN/PT creation and bet labels, reciprocal party view reentry,
 join/leave and relogin, minimap marker removal, skill confirmation without movement,
@@ -165,9 +880,9 @@ The following sections preserve the diagnosis and implementation sequence. Pendi
 ### Evidence and acceptance boundaries
 
 **D1 — certified autosave rejection.**
-[queueAccountAutoSave](../wydgo748/internal/game/critical_persistence_autosave.go)
+[queueAccountAutoSave](../SOURCE/SERVER/internal/game/critical_persistence_autosave.go)
 uses `submitCriticalWrite` without a rejection callback. The
-[owner](../wydgo748/internal/game/critical_persistence_owner.go) therefore
+[owner](../SOURCE/SERVER/internal/game/critical_persistence_owner.go) therefore
 retains even an adapter-certified rejection, and production containment closes
 the affected session. An audit overlay reproduced
 `sessionClosed=true accountFenced=true quarantined=1`.
@@ -180,7 +895,7 @@ state, and retain uncertain outcomes. Acceptance must cover fresh-state retry,
 duplicate completions, concurrent commands, disconnect and unknown COMMIT.
 
 **D2 — deadline and outcome classification.**
-[certifiedTransactionAttempt](../wydgo748/internal/store/postgres_critical_transaction.go)
+[certifiedTransactionAttempt](../SOURCE/SERVER/internal/store/postgres_critical_transaction.go)
 passes the same context to the callback, rollback and deferred cleanup. The
 overlay reproduced `rollback outcome unknown: context deadline exceeded`,
 with zero COMMIT calls and both rollback attempts using an expired context.
@@ -201,11 +916,11 @@ repetition, crash/restart and later writes. The audit deadline probe uses a
 context-aware test transaction; it is not PostgreSQL fault-injection evidence.
 
 **D3 — output pressure and diagnostics.**
-[Session.Send and writeLoop](../wydgo748/internal/net/session.go) close on queue
+[Session.Send and writeLoop](../SOURCE/SERVER/internal/net/session.go) close on queue
 overflow, write error, short write or deadline-setup failure. These branches
 do not log the initiating cause; the reader may subsequently log closure.
 The default queue size comes from
-[listener.go](../wydgo748/internal/net/listener.go), with 256 also selected in
+[listener.go](../SOURCE/SERVER/internal/net/listener.go), with 256 also selected in
 the tracked deployment configuration. The overlay filled 256 slots and
 confirmed closure on packet 257.
 
@@ -234,7 +949,7 @@ fit the kernel buffer. No explicit `TCP_USER_TIMEOUT` is configured. Linux
 describes this option's bound for unacknowledged or unsent data. Exact detection
 time and the VPS TCP settings were not measured in this audit.
 
-[claimAccountSession](../wydgo748/internal/game/handlers.go) retains account
+[claimAccountSession](../SOURCE/SERVER/internal/game/handlers.go) retains account
 ownership until actor disconnect cleanup; an existing test requires this even
 when `Session.IsClosed()` is true. Network client-slot pruning is separate
 from account ownership. Do not replace an existing session merely because a
@@ -243,10 +958,10 @@ owner, settle persistence/trade/instance cleanup and reject uncertain outcomes.
 Test abrupt loss, network blackholes, slow legitimate links and repeated login.
 
 **D5 — panic and readiness.**
-[safeHandle](../wydgo748/internal/game/world.go) recovers command-handler panic,
+[safeHandle](../SOURCE/SERVER/internal/game/world.go) recovers command-handler panic,
 poisons online accounts in that World and sets `shuttingDown`. The process
 stays alive, so `Restart=on-failure` does not act. The
-[readiness callback](../wydgo748/cmd/server/web_admin.go) only checks database
+[readiness callback](../SOURCE/SERVER/cmd/server/web_admin.go) only checks database
 ping; it can therefore report success while gameplay admission is closed.
 `ChannelCluster.run` calls `tick` without a panic recovery boundary, so an
 unhandled tick panic terminates the process that hosts both channels.
@@ -257,7 +972,7 @@ partial-state suppression and the selected recovery policy. Do not resume a
 partially mutated actor simply by recovering the panic.
 
 **P1–P3 — actor and persistence latency.**
-[ChannelCluster.run](../wydgo748/internal/game/channel_cluster.go) serializes
+[ChannelCluster.run](../SOURCE/SERVER/internal/game/channel_cluster.go) serializes
 both channels' command batches and ticks. Networking, authentication, HTTP,
 persistence workers and Go runtime work can use other threads; saying the
 whole server uses one core is inaccurate. `CPUQuota=150%` is a process CPU
@@ -266,7 +981,7 @@ must remain valid under any proposed channel split.
 
 Autosave clones the account and character-state snapshot before worker
 persistence. Reserved player commands wait until actor acknowledgement.
-[PostgreSQL persistence](../wydgo748/internal/store/postgres.go) writes account
+[PostgreSQL persistence](../SOURCE/SERVER/internal/store/postgres.go) writes account
 JSON, character/name projections and an incremental item ledger. It does not
 rewrite every unchanged item. The claimed 20–30 sequential SQL statements and
 periodic visible stutters were not measured here; query count depends on
@@ -276,7 +991,7 @@ counts and command-latency percentiles with realistic populated accounts.
 Initial account loading and password verification already run in an
 authentication goroutine. P3 concerns the later `onLoginResult` account reload
 after session reservation and
-[loadCharStateInto](../wydgo748/internal/game/charstate.go) during character
+[loadCharStateInto](../SOURCE/SERVER/internal/game/charstate.go) during character
 entry. These synchronous reads block the shared actor. Worker conversion must
 preserve the fresh reload that prevents stale authentication snapshots from
 restoring pre-trade items or gold.
@@ -284,9 +999,9 @@ restoring pre-trade items or gold.
 ### Expansion review and acceptance boundaries
 
 **D8 — read deadline and login error mapping.**
-[main.go](../wydgo748/cmd/server/main.go) passes the critical timeout into the
+[main.go](../SOURCE/SERVER/cmd/server/main.go) passes the critical timeout into the
 whole PostgreSQL store. The tracked defaults select 500 ms and eight pool
-connections. [LoadAccount](../wydgo748/internal/store/postgres.go) uses that
+connections. [LoadAccount](../SOURCE/SERVER/internal/store/postgres.go) uses that
 same context for account reads, including pool acquisition and queries.
 This is not a separate 500 ms allowance for each query. Four persistence
 workers and four authentication slots can contend with other store users;
@@ -299,16 +1014,16 @@ pool wait, database delay, retry and fresh-state admission. Pool increases and
 longer read deadlines require measurements, not fixed untested values.
 
 **D9 — authentication admission and CPU.**
-[password.go](../wydgo748/internal/account/password.go) creates hashes with
+[password.go](../SOURCE/SERVER/internal/account/password.go) creates hashes with
 600,000 PBKDF2-SHA256 iterations. Verification uses the stored iteration count.
 Unknown valid account names also run a hash to reduce account enumeration.
-[onLogin](../wydgo748/internal/game/handlers.go) rejects excess work when its
+[onLogin](../SOURCE/SERVER/internal/game/handlers.go) rejects excess work when its
 four shared slots are occupied; authentication already runs outside the actor.
 The slots also cover account reads and sanction checks, not only hashing.
 A local verification benchmark reproduced 132.8–133.5 ms per hash across three
 runs. This is local elapsed time, not VPS throughput or a measured attack cost.
 
-[Operational limits](../wydgo748/internal/game/operational.go) already enforce
+[Operational limits](../SOURCE/SERVER/internal/game/operational.go) already enforce
 30 attempts per IP/minute and ten per account/minute with bounded key storage.
 A burst can receive the busy panel; its production duration and CPU impact
 remain unmeasured. Distributed attempts remain a capacity risk, not a proven
@@ -327,7 +1042,7 @@ Changing the dependency requires tested persistence-outage handling; merely
 keeping the process alive does not resolve D1 or D2.
 
 **D11 — final-save throughput.**
-[persistShutdownState](../wydgo748/internal/game/shutdown.go) saves eligible
+[persistShutdownState](../SOURCE/SERVER/internal/game/shutdown.go) saves eligible
 account/character pairs one at a time, after accepted critical writes settle.
 The cluster shares a deadline, and the process exits after the configured
 20-second shutdown wait fails. The service's 30-second stop limit does not
@@ -352,7 +1067,7 @@ the improvement is workload-dependent. These are nondeterministic spawn/map
 runs, not identical-state timing guarantees or VPS measurements.
 
 The overlay changes only the predicate order in
-[spatial.go](../wydgo748/internal/game/spatial.go). Existing spatial boundary
+[spatial.go](../SOURCE/SERVER/internal/game/spatial.go). Existing spatial boundary
 and target-selection tests passed. Preserve an explicit nil guard: the prototype
 reads `p.X` before `validMobTargetAt`, which previously rejected nil entries.
 Target score validation and runtime-index lookup also have observable failure
@@ -360,9 +1075,9 @@ or cache-repair behavior. Further acceptance must cover dead/hidden targets,
 expired affects, public/private runtimes and index invariants before adoption.
 
 **P8 — synchronous routine logging.**
-[handlers.go](../wydgo748/internal/game/handlers.go) directly logs ordinary
-PvP hits, misses and pickups; [skill_pvp.go](../wydgo748/internal/game/skill_pvp.go)
-also bypasses [gameplay summary mode](../wydgo748/internal/game/gameplay_logging.go).
+[handlers.go](../SOURCE/SERVER/internal/game/handlers.go) directly logs ordinary
+PvP hits, misses and pickups; [skill_pvp.go](../SOURCE/SERVER/internal/game/skill_pvp.go)
+also bypasses [gameplay summary mode](../SOURCE/SERVER/internal/game/gameplay_logging.go).
 These standard logger writes occur on the actor. They can add output latency
 and log volume even when gameplay logging is quiet. Actual stalls or lost VPS
 logs were not measured. Journald can drop a service's excess messages under
@@ -370,12 +1085,12 @@ its [rate-limit settings](https://www.freedesktop.org/software/systemd/man/lates
 the effective limit also depends on overrides and available journal disk space.
 
 **P10 — aggregate reservation scope.**
-[PostgreSQL storage](../wydgo748/internal/store/postgres.go) writes complete
+[PostgreSQL storage](../SOURCE/SERVER/internal/store/postgres.go) writes complete
 JSON snapshots to singleton `guild_state` and `instance_state` rows.
-The [shared coordinator](../wydgo748/internal/game/critical_persistence.go)
+The [shared coordinator](../SOURCE/SERVER/internal/game/critical_persistence.go)
 admits one write per corresponding aggregate through actor acknowledgement.
 `criticalInstanceReserved` gates `tickItemInstances` and party-return processing
-in [World.tick](../wydgo748/internal/game/world.go); competing aggregate writes
+in [World.tick](../SOURCE/SERVER/internal/game/world.go); competing aggregate writes
 return busy. Other gameplay ticks continue. The reservation can span several
 ticks, not necessarily one, and a failed aggregate fence can retain it.
 Absolute deadlines can be checked when lifecycle processing resumes; skipped
@@ -384,7 +1099,7 @@ unrelated rooms, slow writes, rejection, unknown outcomes and concurrent guild
 or account settlement before splitting aggregates.
 
 **P6 metrics — corrected scope.**
-[ReadRuntime](../wydgo748/internal/control/runtime.go) already supplies staff
+[ReadRuntime](../SOURCE/SERVER/internal/control/runtime.go) already supplies staff
 with lag, tick, command queue, transaction duration and async-store counters.
 Some critical counters also exist in expvar, including quarantine and deferred
 commands. The missing work is pool statistics, detailed critical queue/outcome
@@ -832,9 +1547,9 @@ run, from the bots; the server logged no timeout or overflow close.
 
 ### PvP and local load evidence, 2026-11-14 to 2026-11-15
 
-The [PvP catalog matrix](../wydgo748/internal/game/pvp_catalog_test.go)
+The [PvP catalog matrix](../SOURCE/SERVER/internal/game/pvp_catalog_test.go)
 covers IDs 0–102. It checks active casts and rejects direct use of passives.
-See the [effect tests](../wydgo748/internal/game/pvp_skill_effect_matrix_test.go)
+See the [effect tests](../SOURCE/SERVER/internal/game/pvp_skill_effect_matrix_test.go)
 for damage, resistance, control, and expiry checks. Go statement coverage
 measures executed code. It does not establish skill balance or client acceptance.
 
@@ -911,7 +1626,7 @@ See [load test operations](server/operations.md#run-the-load-test).
 - Validation: `Build-Client.ps1 -NoDeploy` passed, including the source contract
   check; candidate SHA-256 is
   `A4C78CFA74786F6A9573B5887A09D73DDE37888873BB4A80E3A1F6AF3C40A5FC`.
-  The installed `tmproject/client748/WYD.exe` is still a different build
+  The installed `SOURCE/CLIENT/client748/WYD.exe` is still a different build
   (`B20510B20D34651D206C72340B96D2B7314D56B19072AC25678D37183889DE3D`).
 - Next check: in the exact installed candidate test a distant click while
   beside an open gate, actual view exit
@@ -1177,8 +1892,8 @@ See [load test operations](server/operations.md#run-the-load-test).
   no installed runtime was replaced. Cleanup was blocked by execution policy;
   the candidate remains at that exact path.
   `git diff --check` passed. The layout validator remains blocked by preexisting
-  `tmproject/TMProject748/build/`, a stack-overflow audit Markdown file under
-  `tmproject/client748/dumps/`, and `crash-monitor-p31348.log` in that directory.
+  `SOURCE/CLIENT/TMProject748/build/`, a stack-overflow audit Markdown file under
+  `SOURCE/CLIENT/client748/dumps/`, and `crash-monitor-p31348.log` in that directory.
   Those unrelated files were preserved. Cleanup of the seven temporary JSON
   files under `build/hell-gate759/infantry/` was also blocked. The cleanup was
   not retried through another mechanism; source identities are recorded below.
@@ -1228,7 +1943,7 @@ See [load test operations](server/operations.md#run-the-load-test).
   during Tauron combat with zero potions in the HUD.
 - `AUTOMATED TESTED`. The saved equipment and the active release's item catalog
   reproduced 10,107 maximum MP. Mithril Robe Gloves +9 contributed 54 MP
-  regeneration points. The [server pulse](../wydgo748/internal/game/regen.go)
+  regeneration points. The [server pulse](../SOURCE/SERVER/internal/game/regen.go)
   restores up to 4,558 MP every three seconds with those gloves, or 10 without them.
 - Controlled hits of 461 and 500 after other mitigation consumed 414 and 450 MP.
   The server sent both deductions in its HP/MP snapshots. The next regeneration
@@ -1236,8 +1951,8 @@ See [load test operations](server/operations.md#run-the-load-test).
 - `STATICALLY VERIFIED`. Revision 113 stored maximum MP in `m_nReqMP`.
   An incoming hit could briefly use that value as current MP, including
   without Mana Control.
-- `AUTOMATED TESTED`. The [snapshot handler](../tmproject/TMProject748/internal/game/entities/TMHumanPackets.cpp)
-  stores current MP, and the [hit handler](../tmproject/TMProject748/internal/app/scenes/TMFieldSceneCombatPackets.cpp)
+- `AUTOMATED TESTED`. The [snapshot handler](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanPackets.cpp)
+  stores current MP, and the [hit handler](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneCombatPackets.cpp)
   applies explicit MP drain to the current value. The Release client tests and
   server attack and regeneration regression passed.
 - Patch 48114 includes the fix. See the [release receipt](../.agents/research/release-748114-20261120.json).
@@ -1752,14 +2467,25 @@ Local installation and actual gameplay/`CLIENT_TESTED` remain pending.
   behavior. Source correction removes only the target-distance close/delete;
   authoritative gate updates and visibility removal remain intact. The
   `-NoDeploy` client build and source contract test passed; the candidate
-  `tmproject/build/TMProject748/Release/WYD.exe` has SHA-256
+  `build/temporary/client-build/TMProject748/Release/WYD.exe` has SHA-256
   `A4C78CFA74786F6A9573B5887A09D73DDE37888873BB4A80E3A1F6AF3C40A5FC`.
   It was not installed or tested in game; see the [gate evidence record](../.agents/research/client748/flows/gameplay/gate-target-distance-closure.md).
+- Premium no-life mount HUD: the client projected zero `EF_MOUNTHP` for timed
+  and KR premium mount items, leaving a one-pixel yellow residue in the bar.
+  `mount_health::DisplayMaximum` and `DisplayCurrent` now project these items
+  as full for the HUD only. Ordinary mount HP and server gameplay values are
+  unchanged. A follow-up regression found two UI paths that hid IDs 3980–3999
+  after the full projection. The hide was removed. CoreDataSafetyTests covers
+  IDs 3980, 3990, 4216 and 6007, and FieldSceneSafetyTests checks both the
+  projection and visibility contract. The native DX11 build passed. Candidate
+  hashes and checks are in the
+  [current DX11 receipt](client/performance-and-visuals-plan.md#native-runtime-branch-removal).
+  See the [regression correction evidence](#regression-correction-evidence--2026-11-28) for the owner confirmation.
 
 
 ### November 2 mount and crash evidence
 
-Correction receipt: `tmproject/build/mount-crash-20261102/REPORT.md`.
+Correction receipt: `build/temporary/client-build/mount-crash-20261102/REPORT.md`.
 The original November 2 EXE/PDB pair is preserved beside the report.
 The October 30 image was recovered from `build/patch/patch-48016.zip`.
 Its RSDS, timestamp and image size match the dump. Static calls and the saved

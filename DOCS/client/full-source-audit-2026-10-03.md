@@ -1,5 +1,7 @@
 # Client and Go server source audit — 2026-10-03
 
+> Historical record. Use [client adaptation](port-748.md) for current guidance.
+
 > This audit snapshot is preserved below. Corrections were subsequently applied
 > to the working tree; see the [correction follow-up](#correction-follow-up--2026-10-03)
 > for implementation details, current test results, and unresolved gates. The
@@ -34,7 +36,7 @@ bug-free source tree, 7.48 parity, or gameplay readiness.
   changes and untracked files. The inspected working tree, not HEAD alone, is the
   subject of this report. Line numbers refer to that snapshot.
 - Scope: active non-ignored `.cpp`, `.h`, `.hpp`, and `.c` files under
-  `tmproject/`, and `.go` files under `wydgo748/`, including their tests and
+  `SOURCE/CLIENT/`, and `.go` files under `SOURCE/SERVER/`, including their tests and
   source consumers. Build registration and selected resource contracts were
   also checked. Generated binaries, ignored historical corpora, and a complete
   recensus of runtime assets are not part of the per-file source inventory.
@@ -78,7 +80,7 @@ delivery issue. Priority is not a claim of demonstrated remote exploitation.
 
 ### F01 — P1: DirectSound errors become success or unsafe partial objects
 
-**Location:** [dsutil.cpp](../../tmproject/TMProject748/internal/platform/windows/dsutil.cpp),
+**Location:** [dsutil.cpp](../../SOURCE/CLIENT/TMProject748/internal/platform/windows/dsutil.cpp),
 lines 78–81, 169–247, and 270–283.
 
 **Trigger:** an audio driver/device/allocation failure while creating the first
@@ -117,7 +119,7 @@ and later validate real audio/device-loss behavior when client execution is allo
 
 ### F02 — P2: animation file reads exceed the allocation model
 
-**Location:** [MeshManager.cpp](../../tmproject/TMProject748/internal/render/mesh/MeshManager.cpp),
+**Location:** [MeshManager.cpp](../../SOURCE/CLIENT/TMProject748/internal/render/mesh/MeshManager.cpp),
 lines 115–185.
 
 **Trigger:** a missing/truncated `.bon` or `.ani` file, an oversized header, or
@@ -153,9 +155,9 @@ Verify cleanup and unchanged behavior with existing valid 7.48 fixtures.
 
 ### F03 — P2: text asset parsers lack bounds and guaranteed progress
 
-**Locations:** [dsutil.cpp](../../tmproject/TMProject748/internal/platform/windows/dsutil.cpp),
-lines 64–72; [MeshManager.cpp](../../tmproject/TMProject748/internal/render/mesh/MeshManager.cpp),
-lines 62–65 and 104–113; [MeshManager.h](../../tmproject/TMProject748/internal/render/mesh/MeshManager.h),
+**Locations:** [dsutil.cpp](../../SOURCE/CLIENT/TMProject748/internal/platform/windows/dsutil.cpp),
+lines 64–72; [MeshManager.cpp](../../SOURCE/CLIENT/TMProject748/internal/render/mesh/MeshManager.cpp),
+lines 62–65 and 104–113; [MeshManager.h](../../SOURCE/CLIENT/TMProject748/internal/render/mesh/MeshManager.h),
 lines 7 and 35–37.
 
 **Trigger:** a non-numeric token, out-of-range ID, partial record, or long filename
@@ -188,10 +190,10 @@ Every rejected record must terminate or advance predictably, never spin.
 
 ### F04 — P2: party indexed-chat decoding has an unbounded table write
 
-**Locations:** [TMFieldSceneChat.cpp](../../tmproject/TMProject748/internal/app/scenes/TMFieldSceneChat.cpp),
-lines 97–122; [TMFieldScene.cpp](../../tmproject/TMProject748/internal/app/scenes/TMFieldScene.cpp),
-lines 3946–3968; [TMScene.cpp](../../tmproject/TMProject748/internal/app/scenes/TMScene.cpp),
-lines 548–552; [source_client.go](../../wydgo748/internal/wire/source_client.go),
+**Locations:** [TMFieldSceneChat.cpp](../../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneChat.cpp),
+lines 97–122; [TMFieldScene.cpp](../../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldScene.cpp),
+lines 3946–3968; [TMScene.cpp](../../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMScene.cpp),
+lines 548–552; [source_client.go](../../SOURCE/SERVER/internal/wire/source_client.go),
 lines 274–281.
 
 **Trigger:** a complete indexed-chat frame routed to the field scene with
@@ -225,9 +227,9 @@ unchanged neighboring packet framing. Cover both the base and field dispatch pat
 
 ### F05 — P2: skill learning trusts a stale master context
 
-**Locations:** [handlers.go](../../wydgo748/internal/game/handlers.go), lines 497–510;
-[skills.go](../../wydgo748/internal/game/skills.go), lines 24–40;
-[npc_interaction.go](../../wydgo748/internal/game/npc_interaction.go), line 32 onward.
+**Locations:** [handlers.go](../../SOURCE/SERVER/internal/game/handlers.go), lines 497–510;
+[skills.go](../../SOURCE/SERVER/internal/game/skills.go), lines 24–40;
+[npc_interaction.go](../../SOURCE/SERVER/internal/game/npc_interaction.go), line 32 onward.
 
 **Trigger:** open a skill master, move away or lose visibility, then send
 ApplyBonus type 2 with the remembered master identity and a valid skill item.
@@ -256,7 +258,7 @@ legacy learning tests. Convert the reproduction into a rejection assertion.
 
 ### F06 — P2: failed outbound writer leaves a live session lifetime
 
-**Location:** [session.go](../../wydgo748/internal/net/session.go), lines 172–190.
+**Location:** [session.go](../../SOURCE/SERVER/internal/net/session.go), lines 172–190.
 
 **Trigger:** `conn.Write` fails while the separate reader has not yet failed.
 
@@ -284,10 +286,10 @@ authentication-slot release, and no leaked writer. Run race tests when supported
 
 ### F07 — P2: account/charstate fallback is not an aggregate transaction
 
-**Locations:** [charstate.go](../../wydgo748/internal/game/charstate.go), lines 173–186;
-[store/charstate.go](../../wydgo748/internal/store/charstate.go), lines 64–103;
-[main.go](../../wydgo748/cmd/server/main.go), lines 279–280;
-[celestial_capsule.go](../../wydgo748/internal/game/celestial_capsule.go), lines 238–243.
+**Locations:** [charstate.go](../../SOURCE/SERVER/internal/game/charstate.go), lines 173–186;
+[store/charstate.go](../../SOURCE/SERVER/internal/store/charstate.go), lines 64–103;
+[main.go](../../SOURCE/SERVER/cmd/server/main.go), lines 279–280;
+[celestial_capsule.go](../../SOURCE/SERVER/internal/game/celestial_capsule.go), lines 238–243.
 
 **Trigger:** use the JSON-compatible fallback store, persist charstate, then fail
 the subsequent account write during an operation changing both representations.
@@ -304,7 +306,7 @@ delete charstate before an account rejection and restore only its in-memory acco
 **Impact:** fallback persistence can leave durable account and session state
 inconsistent after failure or restart. This applies to JSON/fallback mode, not
 to the PostgreSQL aggregate transaction. The PostgreSQL `SavePlayerState` path
-at [postgres.go](../../wydgo748/internal/store/postgres.go), lines 1676–1759,
+at [postgres.go](../../SOURCE/SERVER/internal/store/postgres.go), lines 1676–1759,
 was reviewed separately and commits the aggregate transactionally.
 
 **Origin:** the fallback ordering already exists at entry HEAD. This is not a
@@ -324,9 +326,9 @@ tests against an explicitly disposable database.
 
 ### F08 — P2: ghost shops are outside the gameplay-space predicate
 
-**Locations:** [visibility.go](../../wydgo748/internal/game/visibility.go), lines 162–169;
-[visibility_delta.go](../../wydgo748/internal/game/visibility_delta.go), lines 127–137;
-[ghost_shop.go](../../wydgo748/internal/game/ghost_shop.go), lines 285–351.
+**Locations:** [visibility.go](../../SOURCE/SERVER/internal/game/visibility.go), lines 162–169;
+[visibility_delta.go](../../SOURCE/SERVER/internal/game/visibility_delta.go), lines 127–137;
+[ghost_shop.go](../../SOURCE/SERVER/internal/game/ghost_shop.go), lines 285–351.
 
 **Trigger:** a private-runtime participant and a public ghost shop occupy the
 same world coordinates, or equivalent coordinates pass existing proximity checks.
@@ -358,7 +360,7 @@ production economy bug.
 
 ### F09 — P3: ConvertBGM writes through a character value
 
-**Location:** [DirShow.cpp](../../tmproject/TMProject748/internal/platform/windows/DirShow.cpp),
+**Location:** [DirShow.cpp](../../SOURCE/CLIENT/TMProject748/internal/platform/windows/DirShow.cpp),
 lines 43–64 and 354–389.
 
 **Trigger:** a future or indirect caller selects music slot 13/14 and reaches
@@ -388,11 +390,11 @@ names, and failed reads; retain this as latent until an actual caller is demonst
 
 ### F10 — P3: English-only delivery remains incomplete
 
-**Examples:** [account-api/main.go](../../wydgo748/cmd/account-api/main.go), line 41;
-[drops.go](../../wydgo748/internal/game/drops.go), line 162;
-[shutdown.go](../../wydgo748/internal/game/shutdown.go), line 36;
-[client_integrity.go](../../wydgo748/internal/data/client_integrity.go), line 26;
-[session.go](../../wydgo748/internal/net/session.go), lines 1–3 and 171–195.
+**Examples:** [account-api/main.go](../../SOURCE/SERVER/cmd/account-api/main.go), line 41;
+[drops.go](../../SOURCE/SERVER/internal/game/drops.go), line 162;
+[shutdown.go](../../SOURCE/SERVER/internal/game/shutdown.go), line 36;
+[client_integrity.go](../../SOURCE/SERVER/internal/data/client_integrity.go), line 26;
+[session.go](../../SOURCE/SERVER/internal/net/session.go), lines 1–3 and 171–195.
 
 **Trigger/evidence:** normal startup failures, full-inventory drop diagnostics,
 shutdown failures, malformed integrity input, and inspection of active comments
@@ -489,11 +491,11 @@ server service, deploy, approval rewrite, or operational database migration ran.
 
 | Gate | Command/path | Result |
 | --- | --- | --- |
-| Go integration | `go test -count=1 -json ./...` from `wydgo748/`, with `WYD_TEST_POSTGRES_URL` and `WYD_WEB_TEST_DATABASE_URL` unset in that process | Exit 0; enabled tests passed; PostgreSQL gates skipped. Verbose output exceeded the display limit and was not saved as a complete raw log |
-| Go static analysis | `go vet ./...` from `wydgo748/` | Exit 0 |
+| Go integration | `go test -count=1 -json ./...` from `SOURCE/SERVER/`, with `WYD_TEST_POSTGRES_URL` and `WYD_WEB_TEST_DATABASE_URL` unset in that process | Exit 0; enabled tests passed; PostgreSQL gates skipped. Verbose output exceeded the display limit and was not saved as a complete raw log |
+| Go static analysis | `go vet ./...` from `SOURCE/SERVER/` | Exit 0 |
 | Defect reproductions | `go test -count=1 -overlay ../.agents/research/full-source-audit-2026-10-03/overlay.json -run '^TestAuditEvidence' -v ./internal/game ./internal/net` | Four tests passed by reproducing the audited behavior |
-| Client Release | `pwsh -NoProfile -ExecutionPolicy Bypass -File .\tmproject\Build-Client.ps1 -Configuration Release -NoDeploy` | Exit 0; artifact under `tmproject/build/TMProject748/Release/` |
-| Client Debug | Same build command with `-Configuration Debug -NoDeploy` | Exit 0; artifact under `tmproject/build/TMProject748/Debug/` |
+| Client Release | `pwsh -NoProfile -ExecutionPolicy Bypass -File .\SOURCE\CLIENT\Build-Client.ps1 -Configuration Release -NoDeploy` | Exit 0; artifact under `build/temporary/client-build/TMProject748/Release/` |
+| Client Debug | Same build command with `-Configuration Debug -NoDeploy` | Exit 0; artifact under `build/temporary/client-build/TMProject748/Debug/` |
 | Client build tests | ArchitectureTests, SocketReceiveTests, costume and shader checks | Both builds passed: 1,144,287 architecture assertions; 221 socket assertions; 135 costume items, 129 renderers, 774 parts; four shader variants plus negative checks |
 | Human extraction | `python .agents/research/tmhuman-separation.py --complete --with-policies` | Passed; 128 baseline methods, 126 current; ownership, registration, and policy checks passed |
 | Field extraction | `python .agents/research/tmfieldscene-separation.py --complete --with-policies` | Passed; 293 baseline methods, 282 current, eleven helper checks; ownership/registration passed |
@@ -612,7 +614,7 @@ not delete, restore, or replace it. No approved extraction digest was rewritten.
 
 #### F01: resource ownership and failure behavior
 
-[dsutil.cpp](../../tmproject/TMProject748/internal/platform/windows/dsutil.cpp)
+[dsutil.cpp](../../SOURCE/CLIENT/TMProject748/internal/platform/windows/dsutil.cpp)
 now clears the caller's sound pointer before work and rejects invalid buffer
 counts. `OwnedSoundBuffers` starts with null references and releases only
 acquired buffers on failure. Ownership transfers only after `CSound` construction
@@ -633,7 +635,7 @@ reference, published partial object, or stale global.
 
 #### F02/F03: bounded loaders without invented asset formats
 
-[MeshManager.cpp](../../tmproject/TMProject748/internal/render/mesh/MeshManager.cpp)
+[MeshManager.cpp](../../SOURCE/CLIENT/TMProject748/internal/render/mesh/MeshManager.cpp)
 uses checked matrix extents before multiplication or allocation. Both animation
 passes must agree on positive counts and a common frame stride. Reads cannot
 exceed the first-pass allocation; a newly appeared cut is not read into an
@@ -666,7 +668,7 @@ compatibility check, not a complete resource-format or animation/playback test.
 
 #### F04: bounded indexed chat, with an explicit approval gap
 
-[TMFieldSceneChat.cpp](../../tmproject/TMProject748/internal/app/scenes/TMFieldSceneChat.cpp)
+[TMFieldSceneChat.cpp](../../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneChat.cpp)
 uses `IndexedPartyMessage` to decode the signed 16-bit code with `memcpy`, reject
 indices outside the 2,000-row table, and copy at most the output capacity minus
 one. Empty entries use a bounded numeric fallback. Neither packet memory nor the
@@ -684,20 +686,20 @@ independent review accepts the new method bodies and their behavioral evidence.
 
 #### F05–F08: authoritative boundaries and persistence
 
-[npc_interaction.go](../../wydgo748/internal/game/npc_interaction.go) rejects a
+[npc_interaction.go](../../SOURCE/SERVER/internal/game/npc_interaction.go) rejects a
 missing definition, dead or unmaterialized NPC, a gameplay-space mismatch, or a
 Chebyshev distance greater than eight. Skill learning uses that common resolver
 rather than trusting a previously opened shop context. Existing global-NPC
 visibility exceptions remain governed by the shared visibility policy.
 
-[session.go](../../wydgo748/internal/net/session.go) closes the connection on
+[session.go](../../SOURCE/SERVER/internal/net/session.go) closes the connection on
 every writer exit so the blocked reader can finish and the Serve-owned disconnect
 callback releases gameplay ownership. The default per-frame write timeout is ten
 seconds. Tests cover a peer that stops reading after a real handshake, in addition
 to synthetic write/deadline failures; they do not substitute for long-running
 network/concurrency stress.
 
-[charstate.go](../../wydgo748/internal/game/charstate.go) no longer attempts an
+[charstate.go](../../SOURCE/SERVER/internal/game/charstate.go) no longer attempts an
 account write followed by a separate sidecar write. PostgreSQL's aggregate
 adapter remains the supported atomic path. **The JSON adapter does not implement
 that aggregate contract, so operations requiring account-plus-charstate atomicity
@@ -719,7 +721,7 @@ economy handler rather than relying on an invalid listing to reject the request.
 
 #### F09/F10: latent conversion and bounded language migration
 
-[DirShow.cpp](../../tmproject/TMProject748/internal/platform/windows/DirShow.cpp)
+[DirShow.cpp](../../SOURCE/CLIENT/TMProject748/internal/platform/windows/DirShow.cpp)
 retains the opaque key bytes and empty unsupported music slots. Conversion no
 longer casts a character to an output pointer or uses a path as a format string.
 An exclusive sibling temporary file prevents truncating a prior destination on
@@ -742,13 +744,13 @@ No whole product file or asset was removed by this batch.
 
 - Client implementation: `internal/platform/windows/dsutil.cpp`,
   `internal/platform/windows/DirShow.cpp`, `internal/render/mesh/MeshManager.cpp`,
-  and `internal/app/scenes/TMFieldSceneChat.cpp`, under `tmproject/TMProject748/`.
+  and `internal/app/scenes/TMFieldSceneChat.cpp`, under `SOURCE/CLIENT/TMProject748/`.
 - New client helpers under `internal/application/`: `AssetLoadValidation.h`,
   `OwnedSoundBuffers.h`, and `IndexedPartyMessage.h`.
 - Client regression/build registration: new `tests/AuditSafetyTests.cpp`,
   `tests/PacketViewTests.cpp`, `tests/ArchitectureTests.vcxproj`,
   `TMProject748.vcxproj`, and `TMProject748.vcxproj.filters`.
-- Go game implementation under `wydgo748/internal/game/`: `npc_interaction.go`,
+- Go game implementation under `SOURCE/SERVER/internal/game/`: `npc_interaction.go`,
   `skills.go`, `charstate.go`, `ghost_shop.go`, new `ghost_shop_space.go`,
   `visibility.go`, `visibility_delta.go`, `drops.go`, and `shutdown.go`.
 - Go regression coverage: new `internal/game/audit_boundary_regression_test.go`,
@@ -769,8 +771,8 @@ never printed, and not changed in the user's persistent environment.
 | Focused Go regressions | Skill-master rejection/positive flows, public shop publication/reconciliation/purchase, non-atomic aggregate rejection, and writer failure/deadline lifecycle tests passed |
 | Go integration | `go test -count=1 ./...` passed with operational database test URLs unset; final strengthened game regressions subsequently passed in a focused run |
 | Go static analysis | `go vet ./...` passed |
-| Client Release | `pwsh -NoProfile -ExecutionPolicy Bypass -File .\tmproject\Build-Client.ps1 -Configuration Release -NoDeploy` passed; final incremental build produced `tmproject/build/TMProject748/Release/WYD.exe` |
-| Client Debug | Same command with `-Configuration Debug -NoDeploy` passed; produced `tmproject/build/TMProject748/Debug/WYDestiny.exe`. Existing `inet_addr` and `WSAAsyncSelect` deprecation warnings remain |
+| Client Release | `pwsh -NoProfile -ExecutionPolicy Bypass -File .\SOURCE\CLIENT\Build-Client.ps1 -Configuration Release -NoDeploy` passed; final incremental build produced `build/temporary/client-build/TMProject748/Release/WYD.exe` |
+| Client Debug | Same command with `-Configuration Debug -NoDeploy` passed; produced `build/temporary/client-build/TMProject748/Debug/WYDestiny.exe`. Existing `inet_addr` and `WSAAsyncSelect` deprecation warnings remain |
 | C++ safety regression | 51 new isolated checks integrated into ArchitectureTests; both configurations report 1,144,338 total checks and SocketReceiveTests reports 221 checks. Costume and shader checks passed |
 | Current asset compatibility | Animation/header/extent and sound/mesh list checks passed with the compatibility exceptions documented above; no resource was rewritten |
 | Human extraction | `tmhuman-separation.py --complete --with-policies` passed |
@@ -835,10 +837,10 @@ comparison. This is not evidence that an operational database was damaged;
 the observed target was the test database. No further database tests were run
 after identifying the side effects.
 
-Relevant locations are `wydgo748/internal/store/postgres_test.go:259-263`,
+Relevant locations are `SOURCE/SERVER/internal/store/postgres_test.go:259-263`,
 `:318-322`, and `:451-500`,
-`wydgo748/internal/store/postgres_fence_test.go:66-71`, and
-`wydgo748/internal/store/postgres.go:206-220`.
+`SOURCE/SERVER/internal/store/postgres_fence_test.go:66-71`, and
+`SOURCE/SERVER/internal/store/postgres.go:206-220`.
 Future validation must use an explicitly disposable, isolated database.
 
 <a id="refactoring-batch-method-and-evidence-boundaries"></a>
@@ -896,7 +898,7 @@ from inherited or preexisting behavior; they are not blame assignments.
 <a id="refactoring-batch-a01--p1-kefra-defeat-is-not-durable-after-persistence-failure"></a>
 #### A01 — P1: Kefra defeat is not durable after persistence failure
 
-**Location:** [kefra.go:138](C:/Users/xereca/Documents/PROJETOS/wyd-go/wydgo748/internal/game/kefra.go:138),
+**Location:** [kefra.go:138](C:/Users/xereca/Documents/PROJETOS/wyd-go/SOURCE/SERVER/internal/game/kefra.go:138),
 with the repeat guard at line 119 and the failure test in `kefra_test.go:83-96`.
 
 **Trigger:** Kefra's kill has already completed, but `warCommit` fails while
@@ -940,9 +942,9 @@ responses, not only in-memory values.
 <a id="refactoring-batch-a02--p2-aura-expiry-restores-obsolete-weather"></a>
 #### A02 — P2: Aura expiry restores obsolete weather
 
-**Locations:** [TMHumanEffects.cpp:2664](C:/Users/xereca/Documents/PROJETOS/wyd-go/tmproject/TMProject748/internal/game/entities/TMHumanEffects.cpp:2664),
-[TMFieldSceneWorld.cpp:346](C:/Users/xereca/Documents/PROJETOS/wyd-go/tmproject/TMProject748/internal/app/scenes/TMFieldSceneWorld.cpp:346),
-and [TMFieldScene.cpp:4195](C:/Users/xereca/Documents/PROJETOS/wyd-go/tmproject/TMProject748/internal/app/scenes/TMFieldScene.cpp:4195).
+**Locations:** [TMHumanEffects.cpp:2664](C:/Users/xereca/Documents/PROJETOS/wyd-go/SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanEffects.cpp:2664),
+[TMFieldSceneWorld.cpp:346](C:/Users/xereca/Documents/PROJETOS/wyd-go/SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneWorld.cpp:346),
+and [TMFieldScene.cpp:4195](C:/Users/xereca/Documents/PROJETOS/wyd-go/SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldScene.cpp:4195).
 
 **Trigger:** Enter the guard aura under weather A, receive server weather B
 while the aura remains active, and then let the aura expire.
@@ -1122,7 +1124,7 @@ restoration error. Assert exact original bytes after each rejected operation.
 <a id="refactoring-batch-a08--p2-audio-list-references-missing-assets"></a>
 #### A08 — P2: Audio list references missing assets
 
-**Location:** [soundlist.txt:47](C:/Users/xereca/Documents/PROJETOS/wyd-go/tmproject/client748/sound/soundlist.txt:47),
+**Location:** [soundlist.txt:47](C:/Users/xereca/Documents/PROJETOS/wyd-go/SOURCE/CLIENT/client748/sound/soundlist.txt:47),
 also lines 78, 79, 86, and 331. Loader failure handling is in
 `internal/platform/windows/dsutil.cpp:272-281`.
 
@@ -1179,10 +1181,10 @@ because its hash matches a historical collection.
 <a id="refactoring-batch-a10--p3-affected-files-violate-english-only-delivery"></a>
 #### A10 — P3: Affected files violate English-only delivery
 
-**Locations:** [kefra.go:18](C:/Users/xereca/Documents/PROJETOS/wyd-go/wydgo748/internal/game/kefra.go:18),
-`DOCS/server/operations.md:206-208`, `wydgo748/data/NPCGener.txt:113773`,
-[account-api/main.go:23](C:/Users/xereca/Documents/PROJETOS/wyd-go/wydgo748/cmd/account-api/main.go:23),
-and [guild_wars.go:104](C:/Users/xereca/Documents/PROJETOS/wyd-go/wydgo748/internal/game/guild_wars.go:104).
+**Locations:** [kefra.go:18](C:/Users/xereca/Documents/PROJETOS/wyd-go/SOURCE/SERVER/internal/game/kefra.go:18),
+`DOCS/server/operations.md:206-208`, `SOURCE/SERVER/data/NPCGener.txt:113773`,
+[account-api/main.go:23](C:/Users/xereca/Documents/PROJETOS/wyd-go/SOURCE/SERVER/cmd/account-api/main.go:23),
+and [guild_wars.go:104](C:/Users/xereca/Documents/PROJETOS/wyd-go/SOURCE/SERVER/internal/game/guild_wars.go:104).
 
 **Evidence:** New guard descriptions use untranslated terminology; the account
 API help and guild-war text retain Portuguese. Korean comments also remain in
@@ -1273,15 +1275,15 @@ effects before reuse. Do not use approval-writing flags such as `--review`,
 | `python .agents/research/tmfieldscene-separation-tests.py` | Repository root | 22 tests passed |
 | `python .agents/research/tmhuman-separation-tests.py` | Repository root | 11 tests passed |
 | `python .agents/research/opcode-matrix-tests.py` | Repository root | Three tests passed; missing working-tree coverage remains |
-| `pwsh -NoProfile -ExecutionPolicy Bypass -File ./tmproject/Build-Client.ps1 -Configuration Release -NoDeploy` | Repository root | Passed, including architecture/socket gates |
+| `pwsh -NoProfile -ExecutionPolicy Bypass -File ./SOURCE/CLIENT/Build-Client.ps1 -Configuration Release -NoDeploy` | Repository root | Passed, including architecture/socket gates |
 | Same build command with `-Configuration Debug` | Repository root | Passed, including architecture/socket gates |
 | ArchitectureTests | Build targets | 1,144,278 checks passed |
 | SocketReceiveTests | Build targets | 221 checks passed |
 | Release costume/item/render validation | Release build | 135 items, 129 renderers, 774 parts, four shaders passed |
-| `go test -count=1 ./...` | `wydgo748/` | Passed; used PostgreSQL tests with writes |
-| `go vet ./...` | `wydgo748/` | Passed |
-| Focused Kefra tests | `wydgo748/` | Passed existing expectations, including the problematic failure fallback |
-| `go test -race ./internal/game ./internal/store ./internal/net` | `wydgo748/` | Failed prerequisite: race requires CGO; `CGO_ENABLED=0` |
+| `go test -count=1 ./...` | `SOURCE/SERVER/` | Passed; used PostgreSQL tests with writes |
+| `go vet ./...` | `SOURCE/SERVER/` | Passed |
+| Focused Kefra tests | `SOURCE/SERVER/` | Passed existing expectations, including the problematic failure fallback |
+| `go test -race ./internal/game ./internal/store ./internal/net` | `SOURCE/SERVER/` | Failed prerequisite: race requires CGO; `CGO_ENABLED=0` |
 | `pwsh -NoProfile -File tools/repository/Test-RepositoryLayout.ps1` | Repository root | Passed, 171 documents at the audit snapshot; no `-UpdateMap` |
 | `git -c core.safecrlf=false diff --check` | Repository root | Passed |
 | Resource `build()` / effects `class_headers(...)`, invoked without output writes | Repository root | `FileNotFoundError` (A04) |
@@ -1293,12 +1295,12 @@ fixtures were missing. It provides no coverage for that path.
 Build warnings included signedness/deprecation warnings and a legacy DirectX
 header character warning; they were not build failures. No clean rebuild,
 deployment, installed-client replacement, game launch, or service change was
-performed. The installed `tmproject/client748/project.exe` was already absent
+performed. The installed `SOURCE/CLIENT/client748/project.exe` was already absent
 before the audit and was not restored.
 
-The built Release candidate was `tmproject/build/TMProject748/Release/WYD.exe`
+The built Release candidate was `build/temporary/client-build/TMProject748/Release/WYD.exe`
 (SHA-256 prefix `8AF2E24FD74998080`); the Debug candidate was
-`tmproject/build/TMProject748/Debug/WYDestiny.exe`
+`build/temporary/client-build/TMProject748/Debug/WYDestiny.exe`
 (prefix `3E0B417AF34EB`). These are identity prefixes, not full integrity
 records. Historical visual acceptance referred to a different candidate
 (prefix `D567`), not these builds or the current local changes.
@@ -1402,14 +1404,14 @@ changes and does not update approved relocation digests.
 <a id="refactoring-batch-a10-identified-residuals-corrected"></a>
 #### A10: Identified residuals corrected
 
-- `tmproject/TMProject748/internal/render/world/objects/TMObjectContainer.h`:
+- `SOURCE/CLIENT/TMProject748/internal/render/world/objects/TMObjectContainer.h`:
   translated the ownership/lifecycle and method comments; removed the orphaned
   persistence comment left behind by the earlier deletion of `Save`. No class
   declaration, ABI, ownership operation, or executable statement changed.
-- `wydgo748/internal/data/catalog_test.go`: translated the invalid-skill
+- `SOURCE/SERVER/internal/data/catalog_test.go`: translated the invalid-skill
   diagnostic and described skill 5 by its numeric ID in the regeneration
   diagnostic. The authoritative skill-name expectations remain unchanged.
-- `wydgo748/internal/store/guild_txn_test.go`: translated test names, a local
+- `SOURCE/SERVER/internal/store/guild_txn_test.go`: translated test names, a local
   variable, temporary account/file fixtures, and invalid destination-kind
   fixtures. No external references to the renamed tests were found. Actual
   journal kind constants, serialization keys, and operational data are
@@ -1452,7 +1454,7 @@ See [the exact paths and IDs](resource-compatibility-matrix.md#runtime-audio).
 
 | Gate | Result |
 | --- | --- |
-| `go test -count=1 -v ./internal/data ./internal/store` from `wydgo748/` | PASS; both PostgreSQL environment variables were unset in the child shell. Five PostgreSQL tests and the absent project-account-fixture test were skipped. No configured operational database was used. |
+| `go test -count=1 -v ./internal/data ./internal/store` from `SOURCE/SERVER/` | PASS; both PostgreSQL environment variables were unset in the child shell. Five PostgreSQL tests and the absent project-account-fixture test were skipped. No configured operational database was used. |
 | `go vet ./internal/data ./internal/store` | PASS |
 | TMHuman/TMFieldScene `--complete --with-policies` | PASS; unchanged definition counts and no approved-digest writes |
 | `Build-Client.ps1 -Configuration Release -NoDeploy` | PASS; incremental build, ArchitectureTests 1,144,287 checks and SocketReceiveTests 221 checks. Existing signed/unsigned comparison warnings remain. The installed executable was not deployed or replaced. |
@@ -1468,13 +1470,13 @@ pending. No deployment, client launch, service modification, or commit was made.
 ### Supplied KR audio follow-up (2026-10-03)
 
 After the user supplied the KR music and sound folders, a scoped comparison
-found all 363 source files already present in `tmproject/client748`: 13 MP3
+found all 363 source files already present in `SOURCE/CLIENT/client748`: 13 MP3
 files, 349 WAV files, and `sound/soundlist.txt`. SHA-256 comparisons found no
 differences. Existing files were not replaced and reference files were not
 moved or deleted.
 
 The two missing root lists, `Music.txt` and `sound.txt`, were copied from
-`references/WYD_KR` to `tmproject/client748`, preserving their exact bytes.
+`references/WYD_KR` to `SOURCE/CLIENT/client748`, preserving their exact bytes.
 Their source paths, sizes, and hashes are recorded in the
 [runtime audio inventory](resource-compatibility-matrix.md#runtime-audio).
 Static checks resolved all eight `Music.txt` entries using the loader's
@@ -1499,7 +1501,7 @@ performed. This import does not claim native parity or close A08.
 The user explicitly requested removal of the five unavailable audio references
 after the KR comparison. Rechecked absence in both runtime and reference before
 removing only IDs 55, 95, 96, 103, and 363 from
-`tmproject/client748/sound/soundlist.txt`. No WAV file was deleted because none
+`SOURCE/CLIENT/client748/sound/soundlist.txt`. No WAV file was deleted because none
 existed. The original KR list remains unchanged and can restore these entries.
 
 Static validation passed: 332 nonblank declarations remain, every declared file

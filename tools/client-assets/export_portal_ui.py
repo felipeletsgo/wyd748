@@ -3,7 +3,7 @@
 UI/*.wyt textures are uncompressed TGA images behind a 4-byte "WT10" prefix.
 Only the 7.48 NewUI sheets are used (ServerList2.wyt, loginbox2.wyt) plus the
 7.48 login logo; the pre-7.48 classic sheets are not. This script writes, into
-wydgo748/web/portal/public/ui/:
+SOURCE/SERVER/web/portal/public/ui/:
 
 * panel.png  - the empty stone window of the server list, for a CSS 9-slice;
 * button.png - the login-box button, for a CSS 9-slice;
@@ -18,8 +18,8 @@ import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-UI = ROOT / "tmproject" / "client748" / "UI"
-OUT = ROOT / "wydgo748" / "web" / "portal" / "public" / "ui"
+UI = ROOT / "SOURCE/CLIENT" / "client748" / "UI"
+OUT = ROOT / "SOURCE/SERVER" / "web" / "portal" / "public" / "ui"
 
 
 def read_wyt(path: Path):

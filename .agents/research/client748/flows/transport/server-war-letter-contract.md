@@ -19,11 +19,11 @@ payload envia somente depois que o jogador confirma o canal alvo?
 - Executável/hash: `references/client748/WYD.exe`, SHA-256 do frontmatter.
 - Binário nativo: disassembly read-only das regiões `0x0042097D`,
   `0x0044C947`, `0x0044C9D6`, `0x0046A019` e `0x0046A077`.
-- Assets: `tmproject/client748/UI/strdef.bin`, entradas 374 e 375; controles
+- Assets: `SOURCE/CLIENT/client748/UI/strdef.bin`, entradas 374 e 375; controles
   nativos 627 (edit), 630 (texto), 625 (painel), 626 (OK) e 628 (cancelar).
 - Source atual: `SGrid.cpp`, `TMFieldScene.cpp`, `Basedef.h` e
   `internal/wire/ServerWarLetterContract.h`.
-- Servidor: `wydgo748/internal/game`, configuração de `ChannelID` e modelo de
+- Servidor: `SOURCE/SERVER/internal/game`, configuração de `ChannelID` e modelo de
   `World`; não existe handler de `0xED7/0xED8` nem coordenador entre Worlds.
 - TMProject 7.69: usado apenas para localizar nomes; não fundamenta o contrato.
 

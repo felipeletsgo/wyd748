@@ -1,6 +1,6 @@
 param(
-    [string]$ClientRoot = (Join-Path $PSScriptRoot '../../tmproject/client748'),
-    [string]$ServerRoot = (Join-Path $PSScriptRoot '../../wydgo748'),
+    [string]$ClientRoot = (Join-Path $PSScriptRoot '../../SOURCE/CLIENT/client748'),
+    [string]$ServerRoot = (Join-Path $PSScriptRoot '../../SOURCE/SERVER'),
     [ValidateRange(1, 4094)][int]$CenterX = 3647,
     [ValidateRange(1, 4094)][int]$CenterY = 3112,
     [ValidateRange(0, 40)][int]$Radius = 20,
@@ -43,7 +43,7 @@ function Get-ClientHeight([byte[]]$Bytes, [int]$Offset, [int]$LocalX, [int]$Loca
 function Get-ObjectOverlay([string]$Root, [int]$TileX, [int]$TileY) {
     $fieldPath = Join-Path $Root ('Env/Field{0:D2}{1:D2}.dat' -f $TileX, $TileY)
     $objectPath = Join-Path $Root 'object.bin'
-    $keySource = Get-Content (Join-Path $PSScriptRoot '../../tmproject/TMProject748/internal/render/mesh/MeshManager.h') -Raw
+    $keySource = Get-Content (Join-Path $PSScriptRoot '../../SOURCE/CLIENT/TMProject748/internal/render/mesh/MeshManager.h') -Raw
     $keyMatch = [regex]::Match($keySource, 'ObjectMaskEncKeys\[172\]\s*=\s*\{(?<bytes>.*?)\}', 'Singleline')
     if (!$keyMatch.Success) { throw 'The object mask decryption key could not be found.' }
     $keys = @([regex]::Matches($keyMatch.Groups['bytes'].Value, '0x[0-9A-Fa-f]{2}') | ForEach-Object { [Convert]::ToInt32($_.Value, 16) })

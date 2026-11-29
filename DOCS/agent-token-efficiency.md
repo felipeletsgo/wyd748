@@ -1,5 +1,7 @@
 # Agent token efficiency and Jev integration
 
+> Historical record. Use [agent environments](agent-environments.md) for current guidance.
+
 Audit date: 2026-10-01. Repository snapshot: `77e8dcc7f1af929be1c6418d08b97c7dd8412713`.
 This is a development-tooling proposal, not a gameplay change or a measured
 claim of Jev savings in WYD-Go. No Jev integration has been installed or tested.
@@ -23,7 +25,7 @@ Physical sizes include blank lines; bytes are not tokenizer measurements.
 
 | Input | Bytes | Lines | Lower-cost access |
 | --- | ---: | ---: | --- |
-| `tmproject/TMProject748/internal/game/entities/TMHuman.cpp` | 702,727 | 18,661 | Search symbols, then read the affected function and callers |
+| `SOURCE/CLIENT/TMProject748/internal/game/entities/TMHuman.cpp` | 702,727 | 18,661 | Search symbols, then read the affected function and callers |
 | `DOCS/client/port-748.md` | 69,112 | 1,081 | Read the relevant section, not the entire status history |
 | `.agents/research/client748/flows/transport/legacy-sale-confirmation-envelope.md` | 62,320 | 911 | Select the contract, evidence, and unresolved transition |
 | `AGENTS.md` | 10,636 | 196 | Read once on entry; retain mandatory rules |

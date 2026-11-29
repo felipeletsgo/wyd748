@@ -11,7 +11,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
 NATIVE_SHA256 = '85c9c648b389be91ca348351590fcbefa6752a4d4e849afbbcb1f054ca12fde2'
-DIRECTORIES = ('Effect', 'EN', 'Env', 'mesh', 'music', 'PT', 'Shader', 'sound', 'UI')
+DIRECTORIES = ('Effect', 'EN', 'Env', 'mesh', 'music', 'PT', 'sound', 'UI')
 ROOT_FILES = ('AniSound4.txt', 'cdata.bin', 'InitItem.bin', 'itemhelp.dat', 'ItemList.bin',
               'ItemListWide.csv', 'Itemname.bin', 'minimap.dat', 'Music.txt', 'object.bin',
               'serverlist.bin', 'SkillData.bin', 'skillhelp.dat', 'sn.bin', 'sound.txt',
@@ -39,6 +39,22 @@ def safe(relative):
                 segment.endswith('.') or stem in ('con', 'prn', 'aux', 'nul') or
                 re.fullmatch(r'(com|lpt)[1-9]', stem)):
             raise ValueError(f'Unsafe archive path: {relative}')
+
+
+def read_native_imports(dumpbin, name, path):
+    result = subprocess.run([dumpbin, '/imports', path], capture_output=True, text=True, errors='replace')
+    if result.returncode:
+        detail = (result.stderr or result.stdout).strip().splitlines()
+        raise ValueError(f'PE inspection failed for {name} (exit {result.returncode}): {detail[-1] if detail else ""}')
+    imports = sorted(set(re.findall(r'^[ \t]+([\w.-]+\.dll)[ \t]*$', result.stdout.lower(), re.MULTILINE)))
+    if not imports:
+        raise ValueError(f'No PE import data for {name}')
+    legacy = [module for module in imports if module.startswith(('d3d9', 'd3dx', 'dgvoodoo'))]
+    if legacy:
+        raise ValueError(f'Legacy graphics imports in {name}: {", ".join(legacy)}')
+    if name == 'WYD.exe' and 'd3d11.dll' not in imports:
+        raise ValueError(f'Direct3D 11 import missing from {name}')
+    return imports
 
 
 def verify(output):
@@ -72,7 +88,7 @@ def build(args):
     for ancestor in output.parents:
         if ancestor.exists() and (ancestor.is_symlink() or getattr(ancestor.lstat(), 'st_file_attributes', 0) & 0x400):
             raise ValueError('Linked output ancestor rejected')
-    client = ROOT / 'tmproject/client748'
+    client = ROOT / 'SOURCE/CLIENT/client748'
     sources = {name: client / name for name in ROOT_FILES}
     for folder in DIRECTORIES:
         if not (client / folder).is_dir():
@@ -85,7 +101,7 @@ def build(args):
                     raise ValueError(f'Unexpected asset file: {path}')
                 sources[path.relative_to(client).as_posix()] = path
     for name in ('WYD.exe', 'WydCrashReporter.dll'):
-        sources[name] = ROOT / 'tmproject/build/TMProject748/Release' / name
+        sources[name] = ROOT / 'build/temporary/client-build/TMProject748/Release' / name
     regular(Path(args.runtime_receipt))
     runtime = json.loads(Path(args.runtime_receipt).read_text(encoding='utf-8-sig'))
     if runtime['signatureStatus'] != 'Valid' or runtime['architecture'] != 'x86':
@@ -101,6 +117,11 @@ def build(args):
         raise ValueError('Operational native launcher required; replacement launchers are rejected')
     if sha(sources['prerequisites/vc_redist.x86.exe']) != runtime['sha256'].lower():
         raise ValueError('Runtime receipt mismatch')
+    pe_imports = {}
+    for name, path in sources.items():
+        if path.suffix.lower() in ('.exe', '.dll'):
+            digest = sha(path)
+            pe_imports[name] = dict(sha256=digest, imports=read_native_imports(args.dumpbin, name, path))
     generated = {
         'lang.txt': b'EN\r\n',
         'config.txt': (f'[VERSION] {args.version}\r\n[RES] 3\r\n[ANIMATION] 2\r\n[SOUND] 100\r\n[MUSIC] 100\r\n'
@@ -113,6 +134,8 @@ def build(args):
     with zipfile.ZipFile(archive, 'x', compression=zipfile.ZIP_DEFLATED, compresslevel=1) as bundle:
         for name, path in sorted(sources.items()):
             digest = sha(path); size = path.stat().st_size
+            if name in pe_imports and digest != pe_imports[name]['sha256']:
+                raise ValueError(f'Inspected PE input changed before packaging: {name}')
             bundle.write(path, name)
             if sha(path) != digest:
                 raise ValueError(f'Input changed during packaging: {path}')
@@ -122,7 +145,7 @@ def build(args):
             entries.append(dict(path=name, sha256=hashlib.sha256(data).hexdigest(), size=len(data), source='generated fresh-install default'))
     receipt = dict(schemaVersion=1, release=args.release, feedVersion=args.version, launcher='native-adapted',
                    head=subprocess.check_output(['git', '-C', str(ROOT), 'rev-parse', 'HEAD'], text=True).strip(),
-                   provenance='working-tree', files=entries, runtime=runtime,
+                   provenance='working-tree', files=entries, runtime=runtime, peImports=pe_imports,
                    archive=dict(path=archive.name, size=archive.stat().st_size, sha256=sha(archive)))
     (output / 'release.json').write_text(json.dumps(receipt, indent=2)+'\n', encoding='utf-8')
     return verify(output)
@@ -135,6 +158,7 @@ if __name__ == '__main__':
     for name in ('release', 'output', 'runtime-receipt'):
         create.add_argument('--'+name, required=True)
     create.add_argument('--version', required=True, type=int)
+    create.add_argument('--dumpbin', default='dumpbin.exe')
     check = sub.add_parser('verify'); check.add_argument('--output', required=True)
     args = parser.parse_args()
     try:

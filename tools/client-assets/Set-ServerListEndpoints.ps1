@@ -18,7 +18,7 @@ Optional channel-slot to TCP-port map. Existing explicit ports are preserved.
 .PARAMETER EnsureSecondChannel
 Adds channel 2 to the first group using the explicit ChannelPorts mapping.
 .PARAMETER SourcePath
-Input table. Defaults to tmproject/client748/serverlist.bin.
+Input table. Defaults to SOURCE/CLIENT/client748/serverlist.bin.
 .PARAMETER DestinationPath
 Output table. Defaults to the source path.
 .PARAMETER Force
@@ -70,7 +70,7 @@ function Game-Endpoint([int]$slot, [string]$current) {
     return $Address
 }
 
-$assetRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../tmproject/client748'))
+$assetRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../SOURCE/CLIENT/client748'))
 if (-not $SourcePath) { $SourcePath = Join-Path $assetRoot 'serverlist.bin' }
 if (-not $DestinationPath) { $DestinationPath = $SourcePath }
 $source = [IO.Path]::GetFullPath($SourcePath)

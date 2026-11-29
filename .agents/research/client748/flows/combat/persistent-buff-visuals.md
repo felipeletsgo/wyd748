@@ -19,8 +19,8 @@ equating a source inventory or parameter comparison with complete visual parity.
 
 - Primary authority: read-only `references/client748/WYD.exe`, identified by
   the SHA256 above. No historical executable was patched.
-- Ghidra project: `tmproject/build/native-research/WYD748.gpr`; reusable local
-  exports: `tmproject/build/native-research/decompiled/FUN_*.c`.
+- Ghidra project: `SOURCE/CLIENT/build/native-research/WYD748.gpr`; reusable local
+  exports: `SOURCE/CLIENT/build/native-research/decompiled/FUN_*.c`.
 - The user supplied a screenshot of the undersized yellow plane. It motivates
   the investigation; constructor arguments in the native binary establish scale.
 - This record covers persistent affect visuals, weapon emissions, and actor
@@ -318,7 +318,7 @@ CLIENT-TESTED: pending, including movement, mounts, and relogin.
 - ArchitectureTests: 1,200,844 checks PASS; static assertions PASS.
 - SocketReceiveTests: 231 checks PASS. Launcher tests: 56 checks, zero failures.
 - Costume dependencies and all four skin-shader variants PASS.
-- Release executable: `tmproject/build/TMProject748/Release/WYD.exe`.
+- Release executable: `SOURCE/CLIENT/build/TMProject748/Release/WYD.exe`.
 - Artifact SHA256: `55C4A3D2E19404CC4E2ED9F529E7407CF8209B00EE7BD08FB4F44569BCEAF977`.
 - Build emitted the existing DirectInput default-version informational message.
 - Classification: `STATICALLY VERIFIED`, `AUTOMATED TESTED`, Release build

@@ -135,6 +135,6 @@ nao sao precondicao para o novo wire documentado e testado separadamente.
   nao comprova a entrega integrada no PostgreSQL real.
 - C++: `pwsh -NoProfile -ExecutionPolicy Bypass -File tmproject/Build-Client.ps1
   -NoDeploy`, arquitetura/contrato 35.621 checks e build Release aprovados.
-  Candidato `tmproject/build/TMProject748/Release/WYD.exe`; runtime nao substituido.
+  Candidato `SOURCE/CLIENT/build/TMProject748/Release/WYD.exe`; runtime nao substituido.
 - Painel: OpenAPI generate, Astro check (zero erros/warnings) e build aprovados.
 - Client real: pendente; nao e CLIENT_TESTED.

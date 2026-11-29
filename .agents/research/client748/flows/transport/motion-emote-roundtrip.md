@@ -22,9 +22,9 @@ release pending input, and which values must remain server-owned?
   `75038059083E12532ED4D83B573C3F5D2DFA9C3CE3706FB073CA29D1F99015CD`.
 - Assets: NOT APPLICABLE; no animation, sound, or effect assets change.
 - Active client: `TMFieldScene.cpp`, `TMHuman.cpp`, `Basedef.h` in
-  `tmproject/TMProject748/`.
+  `SOURCE/CLIENT/TMProject748/`.
 - Server: `internal/game/character_session.go`, `visibility.go`, `security.go`,
-  `internal/wire/codec.go`, and their tests in `wydgo748/`.
+  `internal/wire/codec.go`, and their tests in `SOURCE/SERVER/`.
 - Later TMProject and external guides: NOT APPLICABLE to this contract;
   the native binary, active source, and authoritative server decide it.
 

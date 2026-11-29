@@ -32,8 +32,8 @@ The server chooses and validates the destination and charge.
 The native portal prompt reads bit `0x10` in a 4x4 world block, so this portal
 covers X1340..1343 / Y1464..1467. Attribute offset 375119 changes from `0x04`
 to `0x14`, preserving the safe-zone bit. Both active maps are synchronized:
-`tmproject/client748/Env/AttributeMap.dat` (1,048,580 bytes, trailer preserved)
-and `wydgo748/data/world/maps/AttributeMap.dat` (1,048,576 bytes). No historical
+`SOURCE/CLIENT/client748/Env/AttributeMap.dat` (1,048,580 bytes, trailer preserved)
+and `SOURCE/SERVER/data/world/maps/AttributeMap.dat` (1,048,576 bytes). No historical
 reference asset is modified. The generic portal prompt sends the existing
 16-byte `0x290`; no new client destination table is necessary.
 

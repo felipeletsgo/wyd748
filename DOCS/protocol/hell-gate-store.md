@@ -58,7 +58,7 @@ participants are rejected without a purchase response.
   NPC is not `Hell_Store`, unknown category, slot outside the Carry or
   occupied, not enough gold, save failure (gold and slot roll back).
 
-Code: `wydgo748/internal/game/hell_store.go`; client open path:
+Code: `SOURCE/SERVER/internal/game/hell_store.go`; client open path:
 `TMFieldScene::MouseClick_NPC` in `TMFieldSceneInput.cpp`.
 
 ## Instance Dionys: historical 7.59 adaptation (2026-10-18)

@@ -1,10 +1,12 @@
 # Auditoria estática W2PP x WYD-Go
 
+> Historical record. Use [server operations](server/operations.md) for current guidance.
+
 ## Escopo e regra de evidência
 
 Este documento consolida diferenças funcionais e arquiteturais observadas entre
 o código legado em `W2PP/Code/TMSrv/` e o servidor atual em
-`wydgo748/internal/`. O objetivo é identificar lacunas reais, diferenças
+`SOURCE/SERVER/internal/`. O objetivo é identificar lacunas reais, diferenças
 intencionais e extensões específicas do W2PP sem transformar o W2PP em fonte de
 paridade para o WYD 7.48.
 
@@ -61,7 +63,7 @@ skins de montaria e compositores genéricos — são extensões próprias e opci
 
 O `W2PP/Code/TMSrv/ProcessClientMessage.cpp` concentra handlers em um dispatcher
 monolítico. O Go distribui o protocolo em handlers por domínio a partir de
-`wydgo748/internal/game/world.go` e arquivos especializados.
+`SOURCE/SERVER/internal/game/world.go` e arquivos especializados.
 
 | Domínio / fluxo | W2PP | WYD-Go | Estado | Impacto / recomendação |
 | --- | --- | --- | --- | --- |
@@ -104,7 +106,7 @@ e teleporte falharam antes da correção e passaram depois; executados também
 `go build -o bin/tm-home-city.exe ./cmd/server` e `git diff --check`.
 `WYD_TEST_POSTGRES_URL` estava configurada para a suíte; a nova regressão de
 quest usa store de teste e não comprova sozinha o fluxo real do jogo. Candidato gerado em
-`wydgo748/bin/tm-home-city.exe`, sem substituir/reiniciar o `wydgo748/tm.exe`
+`SOURCE/SERVER/bin/tm-home-city.exe`, sem substituir/reiniciar o `SOURCE/SERVER/tm.exe`
 em execução. `CLIENT_TESTED` pendente: visitar Armia partindo de Nippleheim,
 sair/reentrar e morrer/renascer com o novo servidor instalado.
 

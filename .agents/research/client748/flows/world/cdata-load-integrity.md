@@ -47,7 +47,7 @@ The file handle closes on success and failure. No asynchronous owner exists.
 
 ## Wire, ABI, and resources
 
-Client-local resource: `tmproject/client748/cdata.bin`, 64 by 32 little-endian
+Client-local resource: `SOURCE/CLIENT/client748/cdata.bin`, 64 by 32 little-endian
 32-bit integers. File size remains 8,192 bytes. No packet or resource ID changes.
 The legacy checksum is an accidental-corruption check, not a signature.
 

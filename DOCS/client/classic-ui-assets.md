@@ -3,7 +3,7 @@
 The client always runs the modern UI (`g_UIVer = 2`, as native
 `FUN_0055bc0a` does; see the [UI compatibility matrix](ui-compatibility-matrix.md)).
 The assets below serve only the classic UI. Removing them makes the runtime
-about 4.7 MB lighter, roughly 0.5% of `tmproject/client748` (973 MB): a small
+about 4.7 MB lighter, roughly 0.5% of `SOURCE/CLIENT/client748` (973 MB): a small
 gain, mainly in package size, since the client loads a texture only when a
 control or effect asks for it.
 

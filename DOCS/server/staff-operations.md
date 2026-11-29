@@ -6,17 +6,17 @@ through the top notice and the authoritative disconnect path). No opcode,
 packet layout or client resource changes.
 
 All endpoints live in the panel embedded in `tm.exe`
-(`wydgo748/internal/webadmin/staff_ops.go`), require a staff session, CSRF for
+(`SOURCE/SERVER/internal/webadmin/staff_ops.go`), require a staff session, CSRF for
 mutations, and re-check the staff file and session immediately before
 execution. The standalone Web API cannot use them. The contract is in
-`wydgo748/api/openapi.yaml`.
+`SOURCE/SERVER/api/openapi.yaml`.
 
 ## Capabilities
 
 Add these to the staff file (`web_admin_staff`, `/etc/wyd-go/staff.json` on
 the VPS) to grant each operation. Staff must sign in again after a change.
 A staff entry may hold up to 32 capabilities. The tracked local
-(`wydgo748/data/config/staff.json`) and VPS template
+(`SOURCE/SERVER/data/config/staff.json`) and VPS template
 (`tools/deployment/vps/staff.json`) grant `content.npc.shop` to their
 maintainer accounts. Add it only to other authorized accounts. The installed
 `/etc/wyd-go/staff.json` remains separately managed.
@@ -355,7 +355,7 @@ Corrections to the research notes:
   the restart. What is still missing is the post-restart readiness and
   version receipt (stage 2).
 - `DOCS/CRAFTING.md` does not exist; crafting rules live in
-  `wydgo748/internal/game/crafting*.go`.
+  `SOURCE/SERVER/internal/game/crafting*.go`.
 - There is no loop-lag histogram yet, only last/max values. The research's
   p95/p99 lag gates cannot be measured until it exists (H5).
 

@@ -25,7 +25,7 @@ os controles nativos?
   `1863` e botão inferior `5742`.
 - Source atual: `TMFieldScene::InitializeCompatFieldScene`,
   `PositionCompatPartyPanel`, `SetVisibleParty`, `OnControlEvent` e handlers
-  Party em `tmproject/TMProject748/internal/app/scenes/TMFieldScene.cpp`.
+  Party em `SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldScene.cpp`.
 - Servidor: `internal/wire/opcodes.go`, `internal/wire/codec.go` e
   `internal/game/party.go`.
 

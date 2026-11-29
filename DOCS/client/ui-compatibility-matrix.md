@@ -447,14 +447,14 @@ with `SetControlID`) and 65861 (null-safe scan in `TradeItemOnItemMix`).
   gameplay-validation claim. `CLIENT-TESTED` remains pending.
 
   Validation for this correction: `pwsh -NoProfile -ExecutionPolicy Bypass
-  -File tmproject/Build-Client.ps1 -NoDeploy` passed with 1,229,517 architecture
+  -File SOURCE/CLIENT/Build-Client.ps1 -NoDeploy` passed with 1,229,517 architecture
   checks, 231 socket checks, 83 crash-capture checks, and 56 launcher checks;
   the Release x86 build completed without blocking errors or emitted warnings.
   `Test-RepositoryLayout.ps1` passed (205 documents). The built candidate is
-  `tmproject/build/TMProject748/Release/WYD.exe`, SHA-256
+  `build/temporary/client-build/TMProject748/Release/WYD.exe`, SHA-256
   `D689BF77899F906629AE93F2C127EC72F3099DBE4A959B73F08B5F45693A05FF`.
   After the user closed the client and authorized local installation, the
-  candidate was copied to `tmproject/client748/WYD.exe`; its installed SHA-256
+  candidate was copied to `SOURCE/CLIENT/client748/WYD.exe`; its installed SHA-256
   was verified equal to the candidate above (1,881,088 bytes). The previous
   runtime SHA-256 was
   `2F75CA77281CCF21F899A6879DBB1A353C6FBE69A98A2F24C52D6E9309A51F1A`.
@@ -465,7 +465,7 @@ with `SetControlID`) and 65861 (null-safe scan in `TradeItemOnItemMix`).
   `D214B0CF9DF4DC6C33FD7FBBB7ADA7BA10A58D1A2AEAA5C86350DEBE44B575D2`.
   Cleanup limitation: the environment policy rejected removal of the synthetic
   crash-test artifacts in
-  `tmproject/build/tests/Release/crash-capture-tests-2980-468225062/`.
+  `build/temporary/client-build/tests/Release/crash-capture-tests-2980-468225062/`.
   No alternate cleanup method was attempted. Those test dumps/logs and the
   task logs in `build/server-channel-selector/` remain in ignored build roots;
   they are not runtime dependencies. Incremental build outputs are retained.

@@ -4,7 +4,7 @@ Classification: `MODERNIZACAO_COMPATIVEL` (2026-10-30).
 The port reuses the recovered 7.59 tables within the existing 7.48 item format.
 Native 7.48 server parity is not established. The grade-5 table guard below
 prevents reading unrelated native memory as a value table.
-Code: `wydgo748/internal/game/drop_item_bonus.go`, called from `planMobDrops`
+Code: `SOURCE/SERVER/internal/game/drop_item_bonus.go`, called from `planMobDrops`
 in `drops.go`. Tests: `drop_item_bonus_test.go`.
 
 ## Defect

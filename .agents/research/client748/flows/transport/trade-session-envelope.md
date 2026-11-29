@@ -523,7 +523,7 @@ Confirmation, persistence/rollback, and teardown remain server-owned.
   SocketReceiveTests passed 221 checks. Source-contract tests do not execute
   `TMHuman` with real controls.
 - Build: incremental Release x86 `Build-Client.ps1 -NoDeploy` passed.
-  Artifact `tmproject/build/TMProject748/Release/WYD.exe` SHA-256:
+  Artifact `SOURCE/CLIENT/build/TMProject748/Release/WYD.exe` SHA-256:
   `8E308566035634E6AFFDA6ED39E9BF8F21E5982CD6B2DC25E4548A431942C016`.
   Existing legacy compiler warnings remain. Installed `project.exe` untouched.
 - Server results reused: published `e92c5749` covers exact trade/close

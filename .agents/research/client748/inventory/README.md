@@ -17,7 +17,7 @@ Este relatório cobre todas as entradas presentes em `functions.tsv`. Ele identi
 
 - Arquivos: `source-files.tsv`
 - Símbolos: `source-symbols.tsv`
-- Escopo: `tmproject/TMProject748`, incluindo headers, testes e a fronteira `Dependencies/`
+- Escopo: `SOURCE/CLIENT/TMProject748`, incluindo headers, testes e a fronteira `Dependencies/`
 - Arquivos encontrados: **547** (**333** produto, **10** testes, **1** gerado e **203** terceiros)
 - Linhas físicas classificadas: **445448**
 - Símbolos indexados: **3977** (**2035** definições, **1831** declarações, **101** lambdas e **10** macros funcionais)

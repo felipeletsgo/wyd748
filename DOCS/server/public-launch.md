@@ -449,7 +449,7 @@ own `/var/lib/wyd-go` state/export directory.
 
 ## Deployment and operations
 
-Build the portal first from `wydgo748/web/portal` with `npm run check` and
+Build the portal first from `SOURCE/SERVER/web/portal` with `npm run check` and
 `npm run build`. Package from the repository root:
 
 ```powershell

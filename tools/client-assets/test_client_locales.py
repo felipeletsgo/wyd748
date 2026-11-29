@@ -254,13 +254,14 @@ class ClientLocalesTests(unittest.TestCase):
         en = parse(self.read('EN', 'UI/UIString.txt')); pt = parse(self.read('PT', 'UI/UIString.txt'))
         self.assertEqual(set(en), set(pt))
         # Row 231 remains reserved.
-        self.assertEqual(set(pt), set(range(1, 339)) - {231})
+        self.assertEqual(set(pt), set(range(1, 344)) - {231})
         self.assertEqual(self.read('', 'UI/UIString.txt'), self.read('EN', 'UI/UIString.txt'))
-        for index in range(267, 339):
+        for index in range(267, 344):
             self.assertTrue(en[index] and pt[index])
         for rows in (en, pt):
             self.assertEqual(locales.format_tokens(rows[328]), [b'%s'])
             self.assertEqual(locales.format_tokens(rows[329]), [b'%s'])
+            self.assertEqual(locales.format_tokens(rows[339]), [b'%u'])
         self.assertEqual(en[273].decode("cp1252"), "Base chance")
         self.assertEqual(en[274].decode("cp1252"), "With bonus")
         self.assertEqual(pt[273].decode("cp1252"), "Chance base")
@@ -268,11 +269,16 @@ class ClientLocalesTests(unittest.TestCase):
         self.assertEqual(pt[287].decode("cp1252"), "Bônus de drop:")
         self.assertEqual(pt[285].decode("cp1252"), "Busque monstros pelo nome.")
         self.assertEqual(pt[286].decode("cp1252"), "Busque itens pelo nome ou ID.")
+        self.assertEqual(en[343].decode("cp1252"), "Kingdom War Field")
+        self.assertEqual(pt[343].decode("cp1252"), "Campo da Guerra dos Reinos")
+        canonical = b'\r\n'.join(self.read('', 'UI/UIString.txt').splitlines()) + b'\r\n'
+        self.assertEqual(hashlib.sha256(canonical).hexdigest(),
+                         self.policy['canonical_text_sha256']['UI/UIString.txt'])
         policy_rows = {}
         for row in self.policy['files']['UI/UIString.txt'].splitlines():
             index, text = row.split(None, 1)
             policy_rows[int(index)] = text
-        for index in range(267, 339):
+        for index in range(267, 344):
             self.assertEqual(pt[index].decode("cp1252"), policy_rows[index], index)
 
     def test_custom_help_pagination_and_command_tokens_are_preserved(self):
@@ -287,7 +293,7 @@ class ClientLocalesTests(unittest.TestCase):
 
     def test_help_covers_all_server_player_aliases_and_client_commands(self):
         root = Path(__file__).resolve().parents[2]
-        source = (root / 'wydgo748/internal/game/commands.go').read_text(encoding='utf-8')
+        source = (root / 'SOURCE/SERVER/internal/game/commands.go').read_text(encoding='utf-8')
         aliases = source.split('var chatCommandAliases = map[string]string{', 1)[1].split('}', 1)[0]
         required = set(re.findall(r'"([a-z]+)"\s*:', aliases))
         required.update(['tab', *('tab' + str(n) for n in range(2, 10)), 'snd', 'fps', 'help'])

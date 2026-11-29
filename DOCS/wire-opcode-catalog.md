@@ -145,7 +145,10 @@ client-to-server intention with the character's `Header.ID`, route `0..4`
 in `Parm1/+12`, and start mode `1` or end mode `2` in `Parm2/+16`. It carries
 neither NPC ID nor destination. The server validates the visible NPC and
 origin chunk, stores the flight, and publishes only the native route's final
-point after the corresponding end. See
+point after the corresponding end. The client starts the flight after local
+queue acceptance. It keeps completion pending after queue rejection and
+applies the server's destination or position correction through the existing
+action handlers. See
 [the air-move contract](../.agents/research/client748/flows/transport/airmove-contract.md).
 
 `0x28B` uses `UseNPCPacket.h`: a 20-byte client-to-server intention with
@@ -246,6 +249,9 @@ PosXY at `+12`, Speed at `+16`, Effect at `+20`, TargetXY at `+24`, and
 Route[24] at `+28`. The receive gate requires the complete frame before
 `TMHuman` chooses movement, stop, or Illusion; semantics and authority
 remain with WYD-Go.
+The interpolation handler commits a route only after it can use the supplied
+steps, reach the target locally, or bridge to the packet's route. A failed
+plan preserves the actor's current movement and stop state.
 
 `0x39D/0x39E/0x36C` use `AttackFrameContract.h`: native prefixes of
 48/52/96 bytes for one, two, and thirteen targets, with the damage list at
@@ -254,6 +260,14 @@ physical `0x39D/52`, `0x39D/60`, `0x39E/64|68`, and `0x36C/108..156` in
 steps of four with `DMGX`. The gate requires actual size, `Header.Size`,
 and the opcode's allowed size set to match before `OnPacketAttack`;
 calculation and publication remain authoritative in WYD-Go.
+Local queue acceptance starts attack prediction and cooldown. A rejected
+physical attack keeps the selected target eligible for retry. Distance
+limits floating numbers, while resolved targets still receive HP updates.
+Each delayed projectile retains its originating attack's critical flag.
+
+`0x399` uses a 16-byte `MSG_STANDARDPARM` with `0` or `1` at `+12`.
+The client changes its PK state and controls after local queue acceptance.
+The server applies the requested state and reports it through a message panel.
 
 `0x376/20` and `0x379/24` use `InventoryTransactionContract.h`. SwapItem
 carries source/destination at `+12..+15` and TargetID at `+16`; Buy carries
@@ -263,8 +277,9 @@ WYD-Go: Equip `0..15`, Carry `0..62`, Cargo `0..119`, and shop cells
 `0..8`, `27..35`, or `54..62`. WYD-Go also rejects the face slot (Equip 0) as
 a swap endpoint; client face-slot handling is tracked separately (A04-03).
 A successful swap is completed by `0x376`;
-`0x182` resynchronizes cells after rejection. A successful purchase is
-confirmed by `0x379` itself.
+`0x182` resynchronizes cells after rejection. A successful ordinary purchase
+sends `0x379`, then the committed Carry slot (`0x182`) and gold (`0x337`).
+The client can apply the slot and gold after closing or switching shops.
 
 `0x387/0x388` (Cargo gold withdrawal/deposit, bidirectional, 16 bytes) use
 `CargoGoldTransferContract.h`: the `uint32` amount occupies `+12`. The gate
@@ -337,9 +352,56 @@ quest at `+50`. The old 7.69 facade had four masteries and 56 bytes; the
 ABI and gate now match WYD-Go's 7.48 builder, which checks account and seal
 ownership before replying.
 
+The skill words use zero for an empty slot and `0xFFFF` for TransKnight skill
+ID zero. Other skill IDs keep their wire values. Older clients skip the
+reserved word, and the current client accepts earlier summaries. The tooltip
+tracks the requested capsule ID in the field session. It replaces the visible
+summary only for the pending capsule under the cursor.
+
+The Nightmare tooltip requests the clock with a `nig` whisper. It shows the
+localized loading label until an `!!HHMMSS` notice supplies the time. The
+visible countdown uses elapsed time and redraws each second. The clock
+request retains its 60-second throttle.
+
 `0x1BF` (Gamble result, 36 bytes, server to client) and `0x2BE` (wager,
 20 bytes, client to server) use `GamblePacket.h`. Result, prize, and jackpot
 are copied to the UI; balance, pool, and RNG remain server-authoritative.
+
+`0x3A7` (composition result, 16 bytes, server to client) keeps the result
+DWORD at `+12`. It uses the existing results 0, 1, and 2. The completion
+closes the initiating artisan panel when that opening is still active.
+
+Each result has one outstanding request per connection. The client reserves
+its slot when the socket queues the request. Closing a panel or reloading the
+field detaches the local view. A ten-second timeout warns the player and
+stops the pending reel. The slot remains reserved until a terminal response
+or a new connection. A valid detached Gamble result updates both jackpots.
+
+`0x101` can carry a certified rejection for either action
+(`EXTENSAO_COORDENADA`). Keep ID 0 and the 108-byte size. The localized
+CP1252 text ends by `+99`. Bytes at `+100..103` are `WYDR`, `+104` is
+version 1, and `+105` is 1 for composition or 2 for Gamble. The final two
+bytes are zero. Older clients display the same notice. The field receiver
+releases only the matching slot. Ordinary notices and uncertain writes
+cannot authorize a retry. The server ignores a repeated request while its
+original action is pending.
+
+`0x7F10` carries quiz instructions (148 bytes, server to client). The
+version at `+12` is 1, the kind at `+14` is Close (0), Show (1), or
+Retry (2), and the 16-byte round token starts at `+16`. Show supplies
+10,000 ms at `+32`, a 96-byte terminated question at `+36`, and four
+32-bit choices at `+132`. Retry supplies 1–10,000 remaining milliseconds
+at `+32` and an increasing positive 32-bit serial at `+132`. Its other
+payload bytes after the time field are zero.
+
+`0x7F11` carries version 1, a choice index from 0 to 3, and the token
+(36 bytes, client to server, with a zero DWORD at `+32`). The client
+keeps the original deadline on local enqueue failure. After enqueue, it
+accepts a Retry only for the pending token with a newer serial and time
+remaining. Retry preserves the choices and can shorten the deadline.
+Close settles the token. Older clients ignore kind 2 and still receive
+the localized busy notice. Show, Close, and Answer retain their wire
+layouts. Retry is `EXTENSAO_COORDENADA`.
 
 `0x338` (CNFMobKill, 24 bytes, server to client) uses
 `MobKillConfirmPacket.h`: Hold/FakeExp at `+12`, victim at `+16`, killer at
@@ -360,7 +422,8 @@ own the visual effect.
 Request `0x3C9` uses `PremiumFireworkUsePacket.h`: 52 bytes,
 source/destination equivalent to UseItem, ItemID at `+32`, and bitmap at
 `+34`. The server validates the final two bytes, bits outside the grid,
-item, position, and cooldown.
+item, position, and cooldown. The client keeps the drawing on local queue
+rejection. The server's slot update owns inventory changes.
 
 ## Retired and incomplete legacy paths
 
@@ -374,9 +437,8 @@ item, position, and cooldown.
   an active 7.48 login gate.
 - The imported drop-list request/response (`0xA08`) has no 7.48 server
   contract. The client no longer sends or dispatches that opcode.
-- The imported alternate mix request (`0x2C4`) remains behind a dormant
-  client mode. No matching server recipe or completion contract was established;
-  do not expose it as a supported combine flow.
+- The client rejects the dormant alternate mix mode (`0x2C4`) before enqueue.
+  A matching server recipe and completion contract remain unestablished.
 - The `0xED7/0xED8` war-letter client requests retain the native envelope
   described above. Like `0xFAA`, the server validates them and answers only
   that the feature is unavailable; there is no cross-instance war.
@@ -438,7 +500,7 @@ comments and whitespace before decoding the hex.
   captures. They normalize the transport keyword, checksum and tick to zero.
 
 The movement-capture corpus, which still has a server-only consumer, remains
-in `wydgo748/internal/game/testdata/packets/` until that consumer migrates.
+in `SOURCE/SERVER/internal/game/testdata/packets/` until that consumer migrates.
 Do not duplicate a fixture in both source trees.
 
 Do not add dumps taken after a `PacketProtocolV754` bridge as though they

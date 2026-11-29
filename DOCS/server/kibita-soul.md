@@ -1,7 +1,7 @@
 # Kibita Mortal Soul
 
-Implementation and evidence review: 2026-10-23. Status: source implemented and
-automatically tested; installation, publication, and gameplay validation pending.
+The 2026-10-23 implementation review covers source and automated tests.
+See [current state](../current-state.md) for deployment and launch acceptance.
 Classification: `MODERNIZACAO_COMPATIVEL`, using the existing NPC, skill,
 inventory, cape, score, and affect contracts. This is not a claim of native
 7.48 gameplay parity.
@@ -138,13 +138,13 @@ Existing native 7.48 boundary evidence is reused:
 
 ## Validation and delivery
 
-Implementation: `wydgo748/internal/game/kibita.go`, the validated NPC route in
+Implementation: `SOURCE/SERVER/internal/game/kibita.go`, the validated NPC route in
 `handlers.go`, affect calculation in `affects.go`, and the fixed-HP interaction
 in `equipment.go`. Regression coverage is in `kibita_test.go`.
 
 Passed:
 
-- `go test ./...` and `go vet ./...` from `wydgo748/`.
+- `go test ./...` and `go vet ./...` from `SOURCE/SERVER/`.
 - Focused tests for all four stones, duplicate requests, eligibility, invisible
   NPC rejection, schedule edges, one-hour expiry, reconnection, all ten Mortal
   configurations, invalid configurations, rounding, equipment attributes,
@@ -154,7 +154,7 @@ Passed:
 
 `git diff --check` passed. The documentation inventory was updated. The
 repository layout validator reported eleven pre-existing ignored
-`crash-monitor-p*.log` files under `tmproject/client748/dumps/`, outside its
+`crash-monitor-p*.log` files under `SOURCE/CLIENT/client748/dumps/`, outside its
 allowed output locations; it reported no documentation placement or link
 errors. Those unrelated runtime dumps and the existing client configuration
 change were preserved. Release staging created during the subsequent deployment
@@ -178,7 +178,7 @@ constants remain at revision 3. No client patch was required or published.
 Build inputs: HEAD `76626439342037f92b72518b94745ea4c795fc74` plus the
 following explicit working-tree allowlist. The two new files were untracked
 and included by the normal Go package build; no commit or push was performed.
-All paths below are relative to `wydgo748/internal/game/`.
+All paths below are relative to `SOURCE/SERVER/internal/game/`.
 
 | File | SHA-256 at build time |
 | --- | --- |

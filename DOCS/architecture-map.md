@@ -1,8 +1,34 @@
 # TMProject 7.48 architecture map
 
 This document owns the current structure, [target architecture](#target-architecture),
-[water macro ownership](#water-macro) and [upstream provenance](#upstream-provenance).
-The target remains a proposal; the structural map does not certify its completion.
+[water macro ownership](#water-macro-ownership) and [upstream provenance](#upstream-provenance).
+The source split is active. The native DX11 renderer is the only client build
+path. The structural map does not certify gameplay acceptance.
+
+## Repository layout and native renderer
+
+| Origin | Current location |
+| --- | --- |
+| `tmproject/` client source, tests, pinned dependencies, and assets | `SOURCE/CLIENT/` |
+| `wydgo748/` server source, tests, contracts, and runtime inputs | `SOURCE/SERVER/` |
+| Client build and test output | `build/temporary/client-build/` |
+| Generated staff panel and public portal | `build/temporary/server-portal/` |
+| Distribution packages and manifests | `RELEASE/CLIENT/` and `RELEASE/SERVER/` |
+| Retired graphics inputs and comparisons | Local `references/client748/dx9-retired/` |
+
+`SOURCE/CLIENT/Build-Client.ps1` builds the native DX11 candidate without a
+renderer selector. The Release executable is generated at
+`build/temporary/client-build/TMProject748/Release/WYD.exe`. The
+[packaging procedure](build-and-integration.md#client) puts the measured game
+and crash reporter pair inside the full client archive.
+
+The current Release candidate imports `d3d11.dll` and
+`D3DCOMPILER_47.dll`. The import table contains no `d3d9.dll`, `D3DX9`, or
+dgVoodoo module. Renderer-owned `Wyd*` types and functions replace the legacy
+math calls. The layout validator rejects legacy graphics headers, library
+dependencies, and DLL references in active client inputs. See the
+[native build and package verification](client/performance-and-visuals-plan.md#native-build-and-package-verification)
+for the checks and remaining gates.
 
 ## Scope
 
@@ -71,7 +97,7 @@ This section preserves an incremental proposal and its dated transport evidence.
 This is an incremental proposal, not a claim that the migration is complete.
 The current layout is documented in [architecture-map.md](architecture-map.md).
 On the client, domain logic means presentation, prediction, and reconciliation;
-local formulas do not replace validation or authoritative state in `wydgo748/`.
+local formulas do not replace validation or authoritative state in `SOURCE/SERVER/`.
 
 The project should evolve toward a layered architecture with inward-pointing
 dependencies. Legacy compatibility belongs at the boundaries; game rules and
@@ -286,7 +312,7 @@ Pointers returned by `MacroFactory` are borrowed. The factory alone owns the
 strategies and releases them when the singleton shuts down.
 
 <a id="upstream-provenance"></a>
-## Upstream provenance and license
+## Upstream provenance
 
 <a id="upstream-provenance-upstream-provenance"></a>
 
@@ -313,4 +339,4 @@ submodule and must not receive its own `.git` directory.
 
 Historical executables and patchers do not participate in upstream sync,
 builds, or validation. Every active change belongs in this source or in assets
-consumed directly by `tmproject/client748/WYD.exe`.
+consumed directly by `SOURCE/CLIENT/client748/WYD.exe`.

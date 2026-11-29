@@ -3,7 +3,7 @@
 .SYNOPSIS
 Builds an incremental client patch ZIP for WYDLauncher.exe.
 .DESCRIPTION
-Collects every file under tmproject/client748 that was added or changed
+Collects every file under SOURCE/CLIENT/client748 that was added or changed
 between two Git revisions (never uncommitted working-tree edits) and writes
 build/patch/patch-<Version>.zip with paths relative to the client folder.
 WYDLauncher.exe extracts the ZIP over the client and records <Version> in
@@ -33,7 +33,7 @@ Set-StrictMode -Version Latest
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 
 $repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
-$prefix = 'tmproject/client748/'
+$prefix = 'SOURCE/CLIENT/client748/'
 $requiredClientFiles = @('ItemListWide.csv')
 $skipped = @('config.txt', 'ClientSettings.txt', 'lang.txt')
 $refused = @('WYDLauncher.exe', 'WYDLauncherLanguage.dll', 'update.dat')

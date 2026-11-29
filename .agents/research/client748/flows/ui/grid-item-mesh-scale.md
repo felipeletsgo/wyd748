@@ -138,7 +138,7 @@ and the ordered Odin/cape recipe guards. SocketReceiveTests (231),
 CrashCaptureTests (83) and LauncherTests (56) passed. Release/Win32 build with
 `Build-Client.ps1 -NoDeploy` passed; candidate SHA-256:
 `8D811FF60B70D8ADAE4AB37E89BC6A6268235035D9574142D1F9A43359ED10F1`.
-Candidate: `tmproject/build/TMProject748/Release/WYD.exe`. Assets, installed
+Candidate: `SOURCE/CLIENT/build/TMProject748/Release/WYD.exe`. Assets, installed
 runtime, launcher feed and VPS were not changed. Real client: not run; Odin
 placement, removal, closure/reopen and relogin still require visual acceptance.
 

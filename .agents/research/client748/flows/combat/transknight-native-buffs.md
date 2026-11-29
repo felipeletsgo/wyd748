@@ -18,14 +18,14 @@ its skill 9 is Two-Hand Master, and its Critical Armor buff only sets a flag.
 ## Evidence boundary
 
 - Executable/hash: native `WYD.exe`, hash above.
-- Ghidra project/corpus: `tmproject/build/native-research/WYD748.gpr`;
+- Ghidra project/corpus: `SOURCE/CLIENT/build/native-research/WYD748.gpr`;
   `decompiled/FUN_0054fdb9.c` (local score builder) and
   `decompiled/FUN_00557aff.c` (skill damage).
 - Assets: `references/client748/WYD 7.48 PORTUGUES/itemhelp.dat`, SHA-256
   `79C42A01DE8E62A9839193DBE30AB028EFAEC09FF6DFA4AD0D44AD6391D8EF3F`,
   records 5009, 5014, and 5015. 7.48 `SkillData.csv`: Berserk affect 8,
   Critical Armor affect 50 (not passive), Combat Sensibility passive.
-- Current source: `wydgo748/internal/game/affects.go`, `combat.go`,
+- Current source: `SOURCE/SERVER/internal/game/affects.go`, `combat.go`,
   `skills.go`, `skill_passives.go`.
 - Server: TMSRVIN `sub_4BB4C0` and `sub_4CE1C0` give contradictory 7.59 rules
   (bit 9 Two-Hand Master; Critical Armor learned passive). W2PP

@@ -120,7 +120,7 @@ Não há coletor de Nippleheim atualmente, portanto nenhum NPC foi sintetizado.
 ## Lacunas
 
 - O fluxo ainda não foi exercitado ponta a ponta no
-  `tmproject/client748/project.exe` com dois clients/guildas; não é
+  `SOURCE/CLIENT/client748/project.exe` com dois clients/guildas; não é
   `CLIENT_TESTED`.
 
 ## Validação

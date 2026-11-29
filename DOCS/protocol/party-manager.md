@@ -1,7 +1,7 @@
 # Party manager
 
-Classification `EXTENSAO_COORDENADA`. Contract version 1. Published client
-patch 48113 and server admission revision 113. See [current state](../current-state.md).
+Classification `EXTENSAO_COORDENADA`. Patch 48113 introduced contract version 1.
+See [current state](../current-state.md) for recorded admission and deployment.
 
 ## Player flow
 
@@ -101,10 +101,10 @@ busy. A throttled response can carry no snapshot.
 
 ## Validation
 
-- [Server packet and state](../../wydgo748/internal/wire/party_manager.go)
-- [World request handling](../../wydgo748/internal/game/party_manager.go)
-- [Client packet checks](../../tmproject/TMProject748/internal/wire/PartyManagerPacket.h)
-- [Helper party page](../../tmproject/TMProject748/internal/app/scenes/TMFieldScenePartyManager.cpp)
+- [Server packet and state](../../SOURCE/SERVER/internal/wire/party_manager.go)
+- [World request handling](../../SOURCE/SERVER/internal/game/party_manager.go)
+- [Client packet checks](../../SOURCE/CLIENT/TMProject748/internal/wire/PartyManagerPacket.h)
+- [Helper party page](../../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldScenePartyManager.cpp)
 
 Test join, leave, kick and transfer with a second client. Verify both
 locales, tab switching, password focus, late replies and relogin.

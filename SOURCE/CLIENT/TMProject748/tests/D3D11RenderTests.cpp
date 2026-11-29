@@ -1,0 +1,378 @@
+#include "D3D11Offscreen.h"
+#include "../internal/render/d3d11/DeviceRecovery11.h"
+#include "../internal/render/d3d11/TerrainTexture11.h"
+#include "../internal/application/WrappedTexture.h"
+#include "../internal/render/d3d11/TexturedDraw11.h"
+#include "../internal/render/d3d11/TextureUpload11.h"
+#include "../internal/render/mesh/MsaLoad.h"
+
+#include <DirectXTex.h>
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <stdexcept>
+#include <string_view>
+#include <vector>
+#include <fcntl.h>
+#include <share.h>
+
+using namespace DirectX;
+using Microsoft::WRL::ComPtr;
+
+namespace {
+constexpr UINT Side = 256;
+constexpr std::uint32_t Background = 0xFF132731;
+constexpr float ClearColor[] = {0x13 / 255.0f, 0x27 / 255.0f, 0x31 / 255.0f, 1.0f};
+
+using render_test::Check;
+using render_test::Require;
+using Offscreen = render_test::Offscreen<Side, Side>;
+
+ComPtr<ID3D11ShaderResourceView> LoadWrapped(ID3D11Device* device, const std::filesystem::path& path,
+    UINT levels = 1, DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN)
+{
+    const bool dds = _wcsicmp(path.extension().c_str(), L".wys") == 0;
+    int descriptor = -1, size = 0;
+    Check(_wsopen_s(&descriptor, path.c_str(), _O_RDONLY | _O_BINARY, _SH_DENYNO, 0) == 0,
+        "Open 7.48 wrapped texture");
+    constexpr char footer[] = "TRUEVISION-XFILE.";
+    const std::unique_ptr<char[]> bytes(wrapped_texture::Read(descriptor, dds, footer, size));
+    Check(bytes != nullptr, "Unwrap 7.48 texture");
+    ComPtr<ID3D11ShaderResourceView> view;
+    texture_upload11::Options options{};
+    options.levels = levels;
+    options.format = format;
+    options.filter = levels == 1 ? texture_decode::Filter::Copy : texture_decode::Filter::Box;
+    options.colorKey = dds ? 0 : 0xFF000000;
+    Require(texture_upload11::Load(device, bytes.get(), static_cast<UINT>(size + (dds ? 0 : sizeof(footer))),
+        options, view.GetAddressOf()), "Upload 7.48 texture");
+    return view;
+}
+
+template<class T>
+void Read(std::ifstream& file, T* data, size_t count)
+{
+    Check(static_cast<bool>(file.read(reinterpret_cast<char*>(data),
+        static_cast<std::streamsize>(count * sizeof(T)))), "Read test mesh or baseline");
+}
+
+struct Model {
+    textured_draw11::Geometry geometry;
+    XMFLOAT4X4 transform;
+};
+
+Model LoadArmor(ID3D11Device* device, const std::filesystem::path& path)
+{
+    std::ifstream file(path, std::ios::binary | std::ios::ate);
+    Check(file && file.tellg() > 0 && file.tellg() <= 1024 * 1024, "Read test mesh size");
+    const auto end = file.tellg();
+    file.seekg(0);
+
+    std::uint32_t header[3]{}, indexBytes = 0, vertexBytes = 0;
+    msa_load::Range range{};
+    char texture[msa_load::TextureFieldBytes]{};
+    Read(file, header, 3);
+    Check(header[0] == 274 && header[1] == 32 && header[2] == 1
+        && msa_load::ValidHeader(header[0], header[1], header[2]), "Expect named armor fixture format");
+    Read(file, &range, 1);
+    Read(file, texture, sizeof(texture));
+    Read(file, &indexBytes, 1);
+    Check(msa_load::ValidIndexBytes(indexBytes, static_cast<std::uint64_t>(end - file.tellg())),
+        "Validate armor fixture indices");
+    std::vector<std::uint16_t> indices(indexBytes / sizeof(std::uint16_t));
+    Read(file, indices.data(), indices.size());
+    Read(file, &vertexBytes, 1);
+    msa_load::VertexPlan plan;
+    Check(msa_load::PlanVertices(header[0], header[1], vertexBytes,
+        static_cast<std::uint64_t>(end - file.tellg()), plan)
+        && msa_load::RangesFit(&range, 1, plan.vertices, static_cast<std::uint32_t>(indices.size())),
+        "Validate armor fixture geometry");
+
+    std::vector<textured_draw11::Vertex> vertices(plan.vertices);
+    for (auto& vertex : vertices) {
+        float fields[8]{};
+        Read(file, fields, 8);
+        vertex = {{fields[0], fields[1], fields[2]}, {fields[6], fields[7]}};
+    }
+    auto low = XMLoadFloat3(&vertices[0].position);
+    auto high = low;
+    for (const auto& vertex : vertices) {
+        const auto position = XMLoadFloat3(&vertex.position);
+        low = XMVectorMin(low, position);
+        high = XMVectorMax(high, position);
+    }
+    XMFLOAT3 dimensions;
+    XMStoreFloat3(&dimensions, high - low);
+    const float factor = 0.95f / (std::max)({dimensions.x, dimensions.y, dimensions.z});
+    const auto world = XMMatrixTranslationFromVector((low + high) * -0.5f)
+        * XMMatrixScaling(factor, factor, factor) * XMMatrixRotationRollPitchYaw(-0.31f, 0.54f, 0.19f);
+    const auto view = XMMatrixLookAtLH(XMVectorSet(0.45f, 0.3f, -1.8f, 0),
+        XMVectorZero(), XMVectorSet(0, 1, 0, 0));
+    const auto projection = XMMatrixPerspectiveFovLH(0.83f, 1, 0.1f, 10);
+    Model model;
+    XMStoreFloat4x4(&model.transform, world * view * projection);
+    Require(model.geometry.Create(device, vertices.data(), plan.vertices,
+        indices.data() + size_t(range.FaceStart) * 3, range.FaceCount * 3), "Upload armor geometry");
+    return model;
+}
+
+void CheckTerrainRetry(Offscreen& screen, textured_draw11::Pipeline& pipeline)
+{
+    using namespace textured_draw11;
+    TerrainTexture11 cache;
+    HRESULT frameResult = S_OK;
+    unsigned attempts = 0;
+    unsigned char green[22]{};
+    green[2] = 2;
+    green[12] = green[14] = 1;
+    green[16] = 32;
+    green[17] = 0x28;
+    green[19] = green[21] = 255;
+    const auto load = [&](ID3D11ShaderResourceView** output) {
+        ++attempts;
+        if (attempts == 1) return E_FAIL; // Temporarily unreadable.
+        const auto bytes = attempts == 2 ? 10u : static_cast<UINT>(sizeof(green));
+        return texture_upload11::Load(screen.device.Get(), green, bytes, {}, output);
+    };
+    constexpr DWORD start = 0xffffff00u;
+    Check(!cache.Get(start, frameResult, load), "Unreadable terrain accepted");
+    cache.Expire();
+    Check(!cache.Get(start + 1, frameResult, load) && attempts == 1, "Terrain failure retried per tile");
+    Check(!cache.Get(start + TerrainTexture11::RetryMs, frameResult, load) && attempts == 2, "Invalid terrain uploaded");
+    constexpr DWORD restored = start + 2 * TerrainTexture11::RetryMs;
+    TerrainTile tile{};
+    tile.front = cache.Get(restored, frameResult, load);
+    Check(tile.front && cache.Get(restored, frameResult, load) == tile.front && attempts == 3, "Terrain did not recover");
+    tile.overlay = TerrainOverlay::Disabled;
+    for (size_t i = 0; i < tile.vertices.size(); ++i) {
+        tile.vertices[i].position = {i % 2 ? 0.8f : -0.8f, i / 2 ? -0.8f : 0.8f, 0.5f};
+        tile.vertices[i].uv = {0.5f, 0.5f};
+    }
+    XMFLOAT4X4 transform;
+    XMStoreFloat4x4(&transform, XMMatrixIdentity());
+    screen.Begin(ClearColor);
+    Require(pipeline.DrawTerrain(screen.context.Get(), &tile, 1, transform, Side, Side, {}), "Draw recovered terrain");
+    const auto pixels = screen.Read();
+    Check(std::count(pixels.begin(), pixels.end(), 0xff00ff00u) > Side * Side / 5, "Recovered tile stayed invisible");
+
+    for (const HRESULT loss : {DXGI_ERROR_DEVICE_REMOVED, DXGI_ERROR_DEVICE_RESET}) {
+        TerrainTexture11 missing;
+        frameResult = S_OK;
+        Check(!missing.Get(restored, frameResult, [=](auto**) { return loss; }) && frameResult == loss,
+            "Terrain upload hid the device failure");
+        RecordUploadResult11(loss == DXGI_ERROR_DEVICE_REMOVED ? DXGI_ERROR_DEVICE_RESET : DXGI_ERROR_DEVICE_REMOVED,
+            frameResult);
+        bool submitted = false;
+        DrawIfFrameReady11(frameResult, [&] {
+            submitted = true;
+            return pipeline.DrawTerrain(screen.context.Get(), &tile, 1, transform, Side, Side, {});
+        });
+        Check(!submitted && frameResult == loss, "Cached sampler draw replaced the first upload failure");
+        frameResult = S_OK;
+        Check(missing.Get(restored + 1, frameResult, load) && frameResult == S_OK,
+            "Device failure throttled the next usable terrain upload");
+    }
+}
+
+void CheckRecoveryBudget()
+{
+    DeviceRecovery11 recovery;
+    Check(recovery.Failure(E_INVALIDARG, S_OK, 0, false) == E_INVALIDARG, "Invalid draw accepted");
+    Check(recovery.Failure(DXGI_ERROR_DEVICE_REMOVED, S_OK, 0, false) == S_FALSE, "First device removal escaped");
+    Check(!recovery.Ready(1) && recovery.Ready(250), "Recovery did not defer reopen");
+    Check(recovery.Failure(E_FAIL, S_OK, 250, true) == S_FALSE, "Failed reopen closed the client");
+    Check(recovery.Failure(DXGI_ERROR_DEVICE_RESET, S_OK, 750, false) == S_FALSE, "Second device loss escaped");
+    Check(recovery.Failure(E_FAIL, DXGI_ERROR_DEVICE_REMOVED, 1500, false) == E_FAIL, "Recovery exceeded its budget");
+    recovery.Presented();
+    Check(!recovery.Pending() && recovery.Ready(1501), "Successful present did not replenish recovery");
+}
+
+void CheckAlphaAndDepth(Offscreen& screen, textured_draw11::Pipeline& pipeline)
+{
+    // Two uncompressed BGRA texels, top origin and eight alpha bits. The
+    // opaque black first pixel becomes a transparent color-key pixel.
+    unsigned char keyed[26]{};
+    keyed[2] = 2;
+    keyed[12] = 2;
+    keyed[14] = 1;
+    keyed[16] = 32;
+    keyed[17] = 0x28;
+    keyed[21] = 255;
+    keyed[24] = 255;
+    keyed[25] = 128;
+    ComPtr<ID3D11ShaderResourceView> decal;
+    texture_upload11::Options options{};
+    options.colorKey = 0xFF000000;
+    Require(texture_upload11::Load(screen.device.Get(), keyed, sizeof(keyed), options,
+        decal.GetAddressOf()), "Upload color-key fixture");
+    auto* previous = decal.Get();
+    Check(FAILED(texture_upload11::Load(screen.device.Get(), keyed, 12, {}, &previous))
+        && previous == decal.Get(), "Partial texture replaced the existing view");
+
+    keyed[19] = keyed[23] = 255;
+    keyed[24] = 0;
+    keyed[25] = 255;
+    ComPtr<ID3D11ShaderResourceView> green;
+    Require(texture_upload11::Load(screen.device.Get(), keyed, sizeof(keyed), {}, green.GetAddressOf()),
+        "Upload opaque green texture");
+    const textured_draw11::Vertex quad[] = {
+        {{-0.75f, 0.75f, 0}, {0, 0}},
+        {{0.75f, 0.75f, 0}, {1, 0}},
+        {{0.75f, -0.75f, 0}, {1, 1}},
+        {{-0.75f, -0.75f, 0}, {0, 1}}
+    };
+    textured_draw11::Geometry geometry;
+    constexpr std::uint16_t indices[] = {0, 1, 2, 0, 2, 3};
+    Require(geometry.Create(screen.device.Get(), quad, ARRAYSIZE(quad), indices, ARRAYSIZE(indices)),
+        "Upload test quad");
+    constexpr std::uint16_t invalid[] = {0, 4, 2};
+    Check(FAILED(geometry.Create(screen.device.Get(), quad, ARRAYSIZE(quad), invalid, ARRAYSIZE(invalid))),
+        "Out-of-range vertex was accepted");
+
+    XMFLOAT4X4 front, middle, rear;
+    XMStoreFloat4x4(&front, XMMatrixTranslation(0, 0, 0.25f));
+    XMStoreFloat4x4(&middle, XMMatrixTranslation(0, 0, 0.5f));
+    XMStoreFloat4x4(&rear, XMMatrixTranslation(0, 0, 0.75f));
+    screen.Begin(ClearColor);
+    pipeline.Draw(screen.context.Get(), geometry, green.Get(), middle, Side, Side, false);
+    pipeline.Draw(screen.context.Get(), geometry, decal.Get(), rear, Side, Side, false);
+    pipeline.Draw(screen.context.Get(), geometry, decal.Get(), front, Side, Side, true);
+    const auto pixels = screen.Read();
+    Check(pixels[Side * 128 + 80] == 0xFF00FF00, "Color key changed background color");
+    Check((pixels[Side * 128 + 176] & 0x00FFFFFF) == 0x00807F00, "Unexpected alpha or depth output");
+    Check(pixels[0] == Background, "Test quad changed clear color outside its coverage");
+    std::puts("Color key, alpha blend, depth ordering and rejection PASS");
+
+    textured_draw11::WorldMeshStyle style;
+    style.surface.cull = textured_draw11::Cull::CounterClockwise;
+    style.textureAlphaOnly = true;
+    style.minAlpha = 170;
+    screen.Begin(ClearColor);
+    const textured_draw11::PassState pass;
+    Require(pipeline.DrawWorldMesh(screen.context.Get(), geometry, 3, 3, green.Get(), middle,
+        Side, Side, pass, style), "Draw second world attribute range");
+    Require(pipeline.DrawWorldMesh(screen.context.Get(), geometry, 0, 6, decal.Get(), front,
+        Side, Side, pass, style), "Draw clipped foreground world attribute");
+    Check(FAILED(pipeline.DrawWorldMesh(screen.context.Get(), geometry, 3, 6, green.Get(), rear,
+        Side, Side, pass, style)), "World attribute read beyond the index buffer");
+    const auto world = screen.Read();
+    Check(world[Side * 176 + 80] == 0xFF00FF00 && world[Side * 80 + 176] == Background,
+        "World draw ignored its index range, cull direction, or alpha reference");
+    std::puts("World attribute ranges, cull and alpha reference PASS");
+}
+
+void CheckTextureCorpus(ID3D11Device* device, const std::filesystem::path& runtime)
+{
+    UINT files = 0;
+    for (const auto& entry : std::filesystem::recursive_directory_iterator(runtime)) {
+        if (!entry.is_regular_file()) continue;
+        const auto extension = entry.path().extension();
+        if (_wcsicmp(extension.c_str(), L".wys") && _wcsicmp(extension.c_str(), L".wyt")) continue;
+        try {
+            for (const UINT levels : {1U, 4U}) {
+                for (const auto format : {DXGI_FORMAT_UNKNOWN, DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_FORMAT_B4G4R4A4_UNORM}) {
+                    const auto view = LoadWrapped(device, entry.path(), levels, format);
+                    D3D11_SHADER_RESOURCE_VIEW_DESC description{};
+                    view->GetDesc(&description);
+                    Check(description.ViewDimension == D3D11_SRV_DIMENSION_TEXTURE2D
+                        && description.Texture2D.MipLevels == levels, "Unexpected texture view shape");
+                }
+            }
+        } catch (...) {
+            std::fprintf(stderr, "Texture corpus fixture: %ls\n", entry.path().c_str());
+            throw;
+        }
+        ++files;
+    }
+    Check(files >= 3300, "Missing shipped texture fixtures");
+    std::printf("%u wrapped textures, %u upload cases PASS\n", files, 6 * files);
+}
+}
+
+int wmain(int argc, wchar_t* argv[])
+{
+    if (argc < 3 || argc > 4) {
+        std::fputs("Usage: D3D11RenderTests <client748 assets> <warp|hardware> [--corpus]\n", stderr);
+        return 2;
+    }
+    try {
+        const std::filesystem::path runtime(argv[1]);
+        const std::wstring driver(argv[2]);
+        const bool checkCorpus = argc == 4;
+        Check(!checkCorpus || std::wstring_view(argv[3]) == L"--corpus", "Expected --corpus");
+        Check(driver == L"warp" || driver == L"hardware", "Use warp or hardware");
+        Offscreen screen(driver == L"warp" ? D3D_DRIVER_TYPE_WARP : D3D_DRIVER_TYPE_HARDWARE);
+        textured_draw11::Pipeline pipeline;
+        Require(pipeline.Create(screen.device.Get()), "Create textured pipeline");
+        CheckAlphaAndDepth(screen, pipeline);
+        CheckRecoveryBudget();
+        CheckTerrainRetry(screen, pipeline);
+        std::puts("Repeated device loss, bounded reopen and same-device terrain retry PASS");
+
+        const auto mipChain = LoadWrapped(screen.device.Get(), runtime / "mesh/aabarrack.wys", 4);
+        const auto generated = LoadWrapped(screen.device.Get(), runtime / "mesh/ch010635.wys", 4);
+        const auto interfaceTexture = LoadWrapped(screen.device.Get(), runtime / "UI/hanui.wyt");
+        D3D11_SHADER_RESOURCE_VIEW_DESC mipDesc{}, generatedDesc{}, interfaceDesc{};
+        mipChain->GetDesc(&mipDesc);
+        generated->GetDesc(&generatedDesc);
+        interfaceTexture->GetDesc(&interfaceDesc);
+        Check(mipDesc.Format == DXGI_FORMAT_BC1_UNORM && mipDesc.Texture2D.MipLevels == 4,
+            "Stored BC1 mip chain changed");
+        Check(generatedDesc.Format == DXGI_FORMAT_BC1_UNORM && generatedDesc.Texture2D.MipLevels == 4,
+            "Generated BC1 mip chain changed");
+        Check(interfaceDesc.Format == DXGI_FORMAT_B8G8R8A8_UNORM, "Expected keyed UI surface");
+
+        // Compare both DDS policies on shipped opaque and cutout assets, at every stored mip.
+        for (const char alpha : {'N', 'A'}) {
+            const auto path = runtime / "mesh" / (alpha == 'N' ? "aabarrack.wys" : "win012.wys");
+            DirectX::ScratchImage expanded[2];
+            for (const bool compress : {false, true}) {
+                const auto view = LoadWrapped(screen.device.Get(), path, 4, texture_upload11::DdsFormat(compress, alpha));
+                D3D11_SHADER_RESOURCE_VIEW_DESC desc{};
+                view->GetDesc(&desc);
+                const auto unpacked = alpha == 'N' ? DXGI_FORMAT_B8G8R8X8_UNORM : DXGI_FORMAT_B8G8R8A8_UNORM;
+                Check(desc.Texture2D.MipLevels == 4 && (compress ? DirectX::IsCompressed(desc.Format) : desc.Format == unpacked),
+                    "DDS compression setting changed the format or mip count");
+                ComPtr<ID3D11Resource> resource;
+                view->GetResource(resource.GetAddressOf());
+                DirectX::ScratchImage image;
+                Require(DirectX::CaptureTexture(screen.device.Get(), screen.context.Get(), resource.Get(), image), "Read DDS mips");
+                if (compress) {
+                    Require(DirectX::Decompress(image.GetImages(), image.GetImageCount(), image.GetMetadata(),
+                        DXGI_FORMAT_B8G8R8A8_UNORM, expanded[1]), "Expand compressed DDS reference");
+                } else expanded[0] = std::move(image);
+            }
+            for (size_t mip = 0; mip < 4; ++mip) {
+                const auto& actual = *expanded[0].GetImage(mip, 0, 0);
+                const auto& expected = *expanded[1].GetImage(mip, 0, 0);
+                for (size_t y = 0; y < actual.height; ++y) {
+                    for (size_t x = 0; x < actual.width; ++x) {
+                        Check(!memcmp(actual.pixels + y * actual.rowPitch + x * 4,
+                            expected.pixels + y * expected.rowPitch + x * 4, alpha == 'N' ? 3 : 4),
+                            "Expanded DDS mip differs from stored compressed pixels");
+                    }
+                }
+            }
+        }
+
+        for (const std::string name : {"ch010202", "ch010203"}) {
+            const auto model = LoadArmor(screen.device.Get(), runtime / "mesh" / (name + ".msa"));
+            const auto texture = LoadWrapped(screen.device.Get(), runtime / "mesh" / (name + ".wys"));
+            screen.Begin(ClearColor);
+            pipeline.Draw(screen.context.Get(), model.geometry, texture.Get(), model.transform, Side, Side, false);
+            const auto pixels = screen.Read();
+            const auto visible = std::count_if(pixels.begin(), pixels.end(), [](auto pixel) { return pixel != Background; });
+            Check(visible > 11000 && visible < 14000, "Armor has incorrect coverage");
+            std::printf("%s: %td visible pixels\n", name.c_str(), visible);
+        }
+        if (checkCorpus) CheckTextureCorpus(screen.device.Get(), runtime);
+        std::puts("D3D11RenderTests PASS");
+        return 0;
+    }
+    catch (const std::exception& error) {
+        std::fprintf(stderr, "D3D11RenderTests FAIL: %s\n", error.what());
+        return 1;
+    }
+}

@@ -118,7 +118,7 @@ position. Hometown binding does not require the old client sender.
 ## Lacunas
 
 - Entrada real em cidade, troca de vila, disconnect, troca de cena e relogin
-  ainda não foram executados no `tmproject/client748/project.exe`; a ficha não é
+  ainda não foram executados no `SOURCE/CLIENT/client748/project.exe`; a ficha não é
   `CLIENT_TESTED`.
 
 ## Validação

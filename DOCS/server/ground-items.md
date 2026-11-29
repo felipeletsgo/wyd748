@@ -1,7 +1,7 @@
 # Ground items
 
 Rules for items lying on the map: placement, lifetime and pickup rights.
-Implementation: `wydgo748/internal/game/ground_rules.go`, `world.go`
+Implementation: `SOURCE/SERVER/internal/game/ground_rules.go`, `world.go`
 (`createGroundDropCell`), `handlers.go` (`onDropItem`, `onGetItem`).
 
 ## Evidence
@@ -35,6 +35,15 @@ Implementation: `wydgo748/internal/game/ground_rules.go`, `world.go`
   is public until it disappears.
 - **Instances:** items created inside an instance are visible and collectable
   only inside that instance, as before.
+
+The client sends `0x270` with slot hint zero for ground currency. The server
+credits the balance without using a Carry slot. For ordinary items, the
+client still checks for an available Carry cell. The client preserves its
+target on queue rejection.
+
+An empty item in the pickup acknowledgement (`0x171`) confirms collection.
+The client plays pickup feedback. The following `0x182` packets update each
+affected inventory slot, including occupied stacks.
 
 ## Validation
 

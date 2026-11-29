@@ -1,6 +1,11 @@
 # Server correction plan
 
-Updated: 2026-11-01. Status: W0–W7 active since release `20261101T050356Z` (R1–R3); W8 and W9 active since release `20261101T145133Z` (R4); one process per channel since release `20261101T165857Z` (R5); G is closed by the owner's client confirmation.
+Use this plan for reliability requirements and validation. Use
+[current state](../current-state.md) for launch gates and deployment identity.
+
+Activation record, 2026-11-01. R1–R3 activated W0–W7 in `20261101T050356Z`.
+R4 activated W8 and W9 in `20261101T145133Z`. R5 started one process per channel
+in `20261101T165857Z`. The owner confirmed closure of the original G reports.
 The [bug register](../bug-register.md#w6-activation-cost--source-2026-10-31) records W0–W6 evidence.
 
 ## Scope and ownership
@@ -85,7 +90,7 @@ Shared-object quarantine recovery remains restart-based, as defined in the [pers
 
 Affected paths: `internal/net/session.go`, `internal/game/metrics.go`,
 `internal/control/runtime.go`, `internal/store/postgres.go` and the staff metrics consumer.
-Paths in these work packages are relative to `wydgo748/`, unless stated otherwise.
+Paths in these work packages are relative to `SOURCE/SERVER/`, unless stated otherwise.
 
 1. Add a single first-cause close record shared by reader, writer, overflow and explicit disconnect paths.
 2. Use bounded cause values: overflow, write timeout/error, read error, admission, persistence, shutdown and panic containment.
@@ -709,7 +714,7 @@ Worlds directly; each caller needs a delivery path through the transactional out
 Use the exact scenario and evidence in the [bug register](../bug-register.md#reports-and-acceptance-checks).
 Reconcile the candidate, installed binary, published patch and active server before changing already-correct source.
 All eleven reports are closed by the owner's 2026-11-01 client confirmation.
-The [bug register](../bug-register.md#queue) owns that acceptance. The table
+The [bug register](../bug-register.md#closed-reports) owns that acceptance. The table
 below preserves the earlier scenario definitions; it is not an open work queue
 or a new agent-executed gameplay result. Reopen an ID only for a new reproduction.
 

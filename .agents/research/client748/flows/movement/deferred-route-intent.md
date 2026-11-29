@@ -15,7 +15,7 @@ Does the native client apply a route before the one-second packet gate opens?
 
 ## Evidence boundary
 
-USED: cached `FUN_00520216.c` under `tmproject/build/native-research/decompiled/`.
+USED: cached `FUN_00520216.c` under `SOURCE/CLIENT/build/native-research/decompiled/`.
 The cache header matches the original 7.48 executable hash above.
 USED: current `TMHumanMovement.cpp`, `TMHuman::FrameMove`, and `PendingMoveTarget.h`.
 NOT APPLICABLE: TMSRVIN and Core.dll cannot establish local rendering or input cadence.
@@ -94,7 +94,7 @@ No native binary was executed.
 
 USED for comparison: `references/WYD_KR 7.70+/WYD.exe`, SHA-256
 `71D2E7746831FAE932313602CFE827575FA3C2A0C61D3566142563B2814C872A`.
-Read-only Ghidra exports are in `tmproject/build/native-research/kr-movement/`.
+Read-only Ghidra exports are in `SOURCE/CLIENT/build/native-research/kr-movement/`.
 The KR binary is a separate client lineage and supplies no 7.48 parity proof.
 
 - `FUN_004fc0c0` handles `WM_LBUTTONDOWN` after the UI and target checks.

@@ -6,11 +6,11 @@ Native client `references/client748/WYD.exe` (SHA-256 `8aa2f918844b...`); native
 | Gap | Meaning | Rows |
 | --- | --- | --- |
 | A | sent by a client, no server handler | 2 |
-| B | unknown to the native client | 25 |
+| B | unknown to the native client | 29 |
 | C | native, missing in TMProject | 11 |
-| D | size mismatch | 0 |
-| E | server emits, TMProject does not handle | 2 |
-| U | received with an unknown size (size not compared) | 86 |
+| D | native and adapted client receive sizes differ | 6 |
+| E | server emits, TMProject does not handle | 1 |
+| U | received with an unknown size (size not compared) | 40 |
 
 | Opcode | Names | Native size | Native recv/send sites | TMProject recv | TMProject send | TMProject sizes (gate/send) | Server recv (size) | Server send | Gaps |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -18,30 +18,30 @@ Native client `references/client748/WYD.exe` (SHA-256 `8aa2f918844b...`); native
 | 0x102 | MSG_LegacySceneMessage102_Opcode | 116 | 1/0 | yes | - | 116/- | - | - | - |
 | 0x103 | - | 20 | 0/0 | - | - | -/- | - | - | - |
 | 0x104 | MSG_LegacySceneMessage104_Opcode | 152 | 1/0 | yes | - | 152/- | - | - | - |
-| 0x105 | MSG_MessageIndexed_Opcode, OpMessageIndexed | - | 0/0 | yes | - | ?/- | - | yes | BU |
-| 0x106 | MSG_MessageParameterized_Opcode, OpMessageParameterized | - | 0/0 | yes | - | ?/- | - | yes | BU |
-| 0x10A | MSG_CNFAccountLogin_Opcode, OpCharList | - | 0/0 | yes | - | ?/- | - | yes | BU |
+| 0x105 | MSG_MessageIndexed_Opcode, OpMessageIndexed | - | 0/0 | yes | - | 108/- | - | yes | B |
+| 0x106 | MSG_MessageParameterized_Opcode, OpMessageParameterized | - | 0/0 | yes | - | 108/- | - | yes | B |
+| 0x10A | MSG_CNFAccountLogin_Opcode, OpCharList | - | 0/0 | yes | - | 2360/- | - | yes | B |
 | 0x10E | - | 1824 | 2/0 | - | - | -/- | - | - | C |
-| 0x110 | MSG_CNFNewCharacter_Opcode, OpCNFNewCharacter | 756 | 1/0 | yes | - | ?/- | - | - | U |
-| 0x112 | MSG_CNFDeleteCharacter_Opcode, OpCNFDeleteCharacter | 756 | 1/0 | yes | - | ?/- | - | - | U |
-| 0x114 | MSG_CNFCharacterLogin_Opcode, OpEnterWorld | 1244 | 2/0 | yes | - | ?/- | - | yes | U |
+| 0x110 | MSG_CNFNewCharacter_Opcode, OpCNFNewCharacter | 756 | 1/0 | yes | - | 1288/- | - | yes | D |
+| 0x112 | MSG_CNFDeleteCharacter_Opcode, OpCNFDeleteCharacter | 756 | 1/0 | yes | - | 1288/- | - | yes | D |
+| 0x114 | MSG_CNFCharacterLogin_Opcode, OpEnterWorld | 1244 | 2/0 | yes | - | 2104/- | - | yes | D |
 | 0x116 | MSG_CNFCharacterLogout_Opcode, OpCNFCharacterLogout | 12 | 1/0 | yes | - | 12/- | - | yes | - |
 | 0x117 | - | 12 | 0/0 | - | - | -/- | - | - | - |
 | 0x119 | - | 12 | 1/0 | yes | - | ?/- | - | - | U |
-| 0x11A | MSG_CNFNewCharacterFail_Opcode, OpNewCharacterFail | 12 | 1/0 | yes | - | ?/- | - | yes | U |
+| 0x11A | MSG_CNFNewCharacterFail_Opcode, OpNewCharacterFail | 12 | 1/0 | yes | - | 12/- | - | yes | - |
 | 0x11B | - | 12 | 1/0 | yes | - | ?/- | - | - | U |
-| 0x11C | MSG_AlreadyPlaying_Opcode, OpAlreadyPlaying | 12 | 1/0 | yes | - | ?/- | - | yes | U |
+| 0x11C | MSG_AlreadyPlaying_Opcode, OpAlreadyPlaying | 12 | 1/0 | yes | - | 12/- | - | yes | - |
 | 0x11D | - | 12 | 1/0 | yes | - | ?/- | - | - | U |
-| 0x165 | MSG_RemoveMob_Opcode, OpRemoveMob | 16 | 1/0 | yes | - | ?/- | - | yes | U |
-| 0x16F | MSG_RemoveItem_Opcode, OpRemoveItem | 16 | 1/0 | yes | - | ?/- | - | yes | U |
-| 0x171 | MSG_CNFGetItem_Opcode, OpCNFGetItem | 28 | 1/0 | yes | - | ?/- | - | yes | U |
-| 0x175 | MSG_CNFDropItem_Opcode, OpCNFDropItem | 28 | 1/0 | yes | - | ?/- | - | yes | U |
-| 0x17C | MSG_ShopList_Opcode, OpShopList | 236 | 1/0 | yes | - | ?/- | - | yes | U |
-| 0x181 | MSG_SetHpMp_Opcode, OpSetHpMp | 20 | 1/0 | yes | - | ?/- | - | yes | U |
-| 0x182 | MSG_SendItem_Opcode, OpSendItem | 24 | 2/0 | yes | - | ?/- | - | yes | U |
-| 0x185 | MSG_UpdateCarry_Opcode, OpUpdateCarry | 528 | 1/0 | yes | - | ?/- | - | yes | U |
-| 0x18A | - | 16 | 1/0 | yes | - | ?/- | - | - | U |
-| 0x18B | MSG_Weather_Opcode, OpWeather | 16 | 1/0 | yes | - | ?/- | - | yes | U |
+| 0x165 | MSG_RemoveMob_Opcode, OpRemoveMob | 16 | 1/0 | yes | - | 16/- | - | yes | - |
+| 0x16F | MSG_RemoveItem_Opcode, OpRemoveItem | 16 | 1/0 | yes | - | 16/- | - | yes | - |
+| 0x171 | MSG_CNFGetItem_Opcode, OpCNFGetItem | 28 | 1/0 | yes | - | 28/- | - | yes | - |
+| 0x175 | MSG_CNFDropItem_Opcode, OpCNFDropItem | 28 | 1/0 | yes | - | 28/- | - | yes | - |
+| 0x17C | MSG_ShopList_Opcode, OpShopList | 236 | 1/0 | yes | - | 236/- | - | yes | - |
+| 0x181 | MSG_SetHpMp_Opcode, OpSetHpMp | 20 | 1/0 | yes | - | 28/- | - | yes | D |
+| 0x182 | MSG_SendItem_Opcode, OpSendItem | 24 | 2/0 | yes | - | 24/- | - | yes | - |
+| 0x185 | MSG_UpdateCarry_Opcode, OpUpdateCarry | 528 | 1/0 | yes | - | 528/- | - | yes | - |
+| 0x18A | OpSetHpDam | 16 | 1/0 | yes | - | ?/- | - | yes | U |
+| 0x18B | MSG_Weather_Opcode, OpWeather | 16 | 1/0 | yes | - | 16/- | - | yes | - |
 | 0x18D | MSG_ReqChallenge_Opcode, OpReqChallenge | 12 | 1/0 | yes | - | 12/- | - | yes | - |
 | 0x193 | - | 16 | 1/0 | yes | - | ?/- | - | - | U |
 | 0x194 | MSG_BillingNotice_Opcode | 16 | 1/0 | yes | - | 16/- | - | - | - |
@@ -61,7 +61,7 @@ Native client `references/client748/WYD.exe` (SHA-256 `8aa2f918844b...`); native
 | 0x211 | MSG_DeleteCharacter_Opcode, OpDeleteCharacter | 44 | 0/1 | - | yes | -/44 | yes (44) | - | - |
 | 0x213 | MSG_CharacterLogin_Opcode, OpCharacterLogin | 36 | 0/1 | - | yes | -/36 | yes (36) | - | - |
 | 0x215 | MSG_CharacterLogout_Opcode, OpCharacterLogout | - | 0/2 | - | yes | -/12 | yes (12) | - | - |
-| 0x26E | MSG_CreateItem_Opcode, OpCreateItem | 32 | 1/0 | yes | - | ?/- | - | yes | U |
+| 0x26E | MSG_CreateItem_Opcode, OpCreateItem | 32 | 1/0 | yes | - | 32/- | - | yes | - |
 | 0x270 | MSG_GetItem_Opcode, OpGetItem | 28 | 0/1 | - | yes | -/28 | yes (28) | - | - |
 | 0x272 | MSG_DropItem_Opcode, OpDropItem | 32 | 0/1 | - | yes | -/32 | yes (32) | - | - |
 | 0x277 | MSG_ApplyBonus_Opcode, OpApplyBonus | 20 | 0/2 | - | yes | -/20 | yes (20) | - | - |
@@ -78,7 +78,7 @@ Native client `references/client748/WYD.exe` (SHA-256 `8aa2f918844b...`); native
 | 0x2BC | MSG_MessageLog_Opcode, OpClientUnknown2BC | 108 | 0/1 | - | yes | -/108 | yes (108) | - | - |
 | 0x2BD | OpHellStoreBuy | 24 | 0/1 | - | yes | -/- | yes (24) | - | - |
 | 0x2BE | MSG_DoJackpotBet_Opcode, OpDoJackpotBet | 20 | 0/1 | - | yes | -/20 | yes (20) | - | - |
-| 0x2C2 | MSG_CNFArray_Opcode, OpClientIntegrityResponse | 24 | 0/1 | - | yes | -/24 | yes (?) | - | U |
+| 0x2C2 | MSG_CNFArray_Opcode, OpClientIntegrityResponse | 24 | 0/1 | - | yes | -/24 | yes (24) | - | - |
 | 0x2C3 | MSG_CombineItemLindy_Opcode, OpCombineLindy | 84 | 0/0 | - | yes | -/- | yes (84) | - | - |
 | 0x2C4 | MSG_CombineItemLindyAlt_Opcode | 84 | 0/0 | - | - | -/- | - | - | AC |
 | 0x2C7 | - | 16 | 0/1 | - | - | -/- | - | - | AC |
@@ -94,63 +94,63 @@ Native client `references/client748/WYD.exe` (SHA-256 `8aa2f918844b...`); native
 | 0x301 | - | - | 0/0 | yes | - | ?/- | - | - | BU |
 | 0x333 | MSG_MessageChat_Opcode, OpMessageChat | 108 | 2/1 | yes | yes | 108/108 | yes (108) | yes | - |
 | 0x334 | MSG_MessageWhisper_Opcode, OpMessageWhisper | 128 | 2/6 | yes | yes | 128/128 | yes (128) | yes | - |
-| 0x336 | MSG_UpdateScore_Opcode, OpUpdateScore | 92 | 1/0 | yes | - | ?/- | yes (?) | yes | U |
+| 0x336 | MSG_UpdateScore_Opcode, OpUpdateScore | 92 | 1/0 | yes | - | 232/- | yes (12) | yes | D |
 | 0x337 | MSG_UpdateEtc_Opcode, OpUpdateEtc | 36 | 1/0 | yes | - | 36/- | - | yes | - |
 | 0x338 | MSG_CNFMobKill_Opcode, OpCNFMobKill | 24 | 1/0 | yes | - | 24/- | - | yes | - |
-| 0x339 | MSG_UpdateCargoGold_Opcode, OpUpdateCargoGold | - | 1/0 | yes | - | ?/- | - | yes | U |
-| 0x363 | MSG_CreateMobTrade_Opcode, OpCreateMobTrade | - | 2/0 | yes | - | ?/- | - | yes | U |
-| 0x364 | MSG_CreateMob_Opcode, OpCreateMob | 176 | 1/0 | yes | - | ?/- | - | yes | U |
-| 0x366 | MSG_Action_Opcode, OpAction | 52 | 2/1 | yes | yes | ?/52 | yes (52) | yes | U |
-| 0x367 | MSG_Action_Stop_Opcode, OpActionStop | 52 | 2/0 | yes | yes | ?/52 | yes (52) | - | U |
-| 0x368 | MSG_Action2_Opcode, OpIllusion | - | 2/1 | yes | yes | ?/52 | yes (52) | yes | U |
+| 0x339 | MSG_UpdateCargoGold_Opcode, OpUpdateCargoGold | - | 1/0 | yes | - | 16/- | - | yes | - |
+| 0x363 | MSG_CreateMobTrade_Opcode, OpCreateMobTrade | - | 2/0 | yes | - | 352/- | - | yes | - |
+| 0x364 | MSG_CreateMob_Opcode, OpCreateMob | 176 | 1/0 | yes | - | 328/- | - | yes | D |
+| 0x366 | MSG_Action_Opcode, OpAction | 52 | 2/1 | yes | yes | 52/52 | yes (52) | yes | - |
+| 0x367 | MSG_Action_Stop_Opcode, OpActionStop | 52 | 2/0 | yes | yes | 52/52 | yes (52) | - | - |
+| 0x368 | MSG_Action2_Opcode, OpIllusion | - | 2/1 | yes | yes | 52/52 | yes (52) | yes | - |
 | 0x369 | MSG_REQMobByID_Opcode, OpREQMobByID | 16 | 0/2 | - | yes | -/16 | yes (16) | - | - |
 | 0x36A | MSG_Motion_Opcode, OpMotion | 20 | 1/2 | yes | yes | 20/20 | yes (20) | yes | - |
-| 0x36B | MSG_UpdateEquip_Opcode, OpUpdateEquip | 60 | 1/0 | yes | - | ?/- | - | yes | U |
+| 0x36B | MSG_UpdateEquip_Opcode, OpUpdateEquip | 60 | 1/0 | yes | - | 60/- | - | yes | - |
 | 0x36C | MSG_Attack_Multi_Opcode, OpAttackMulti | 96 | 1/1 | yes | yes | ?/96 | yes (96) | - | U |
 | 0x373 | MSG_UseItem_Opcode, OpUseItem | 36 | 0/9 | - | yes | -/36 | yes (36) | - | - |
-| 0x374 | MSG_UpdateItem_Opcode, OpUpdateItem | 20 | 1/1 | yes | yes | ?/20 | yes (20) | yes | U |
-| 0x376 | MSG_SwapItem_Opcode, OpSwapItem | 20 | 1/3 | yes | yes | ?/20 | yes (20) | yes | U |
-| 0x378 | MSG_SetShortSkill_Opcode, OpSetShortSkill | 32 | 1/4 | yes | yes | ?/32 | yes (32) | yes | U |
-| 0x379 | MSG_Buy_Opcode, OpBuyItem | 24 | 1/1 | yes | yes | ?/24 | yes (24) | yes | U |
+| 0x374 | MSG_UpdateItem_Opcode, OpUpdateItem | 20 | 1/1 | yes | yes | 20/20 | yes (20) | yes | - |
+| 0x376 | MSG_SwapItem_Opcode, OpSwapItem | 20 | 1/3 | yes | yes | 20/20 | yes (20) | yes | - |
+| 0x378 | MSG_SetShortSkill_Opcode, OpSetShortSkill | 32 | 1/4 | yes | yes | 32/32 | yes (32) | yes | - |
+| 0x379 | MSG_Buy_Opcode, OpBuyItem | 24 | 1/1 | yes | yes | 24/24 | yes (24) | yes | - |
 | 0x37A | MSG_Sell_Opcode, OpSellItem | 20 | 1/2 | yes | - | 20/- | yes (20) | - | C |
 | 0x37D | MSG_AddParty_Opcode, OpPartyAdd | 40 | 1/0 | yes | - | 40/- | - | yes | - |
 | 0x37E | MSG_RemoveParty_Opcode, OpPartyRemove | 16 | 1/2 | yes | yes | 16/16 | yes (16) | yes | - |
 | 0x37F | MSG_REQParty_Opcode, OpPartyRequest | 44 | 1/1 | yes | yes | 44/44 | yes (44) | yes | - |
 | 0x380 | - | 16 | 0/0 | - | - | -/- | - | - | - |
-| 0x383 | MSG_Trade_Opcode, OpTrade | 156 | 1/1 | yes | yes | ?/156 | yes (156) | yes | U |
-| 0x384 | MSG_CloseTrade_Opcode, OpCloseTrade | 12 | 1/2 | yes | yes | ?/12 | yes (12) | yes | U |
-| 0x386 | MSG_CNFTradeCheck_Opcode, OpCNFTradeCheck | 12 | 1/0 | yes | - | ?/- | - | yes | U |
-| 0x387 | MSG_Withdraw_Opcode, OpWithdraw | 16 | 1/1 | yes | yes | ?/16 | yes (16) | - | U |
-| 0x388 | MSG_Deposit_Opcode, OpDeposit | 16 | 1/1 | yes | yes | ?/16 | yes (16) | - | U |
-| 0x397 | MSG_AutoTrade_Opcode, OpAutoTrade | - | 1/0 | yes | yes | ?/- | yes (196) | yes | U |
+| 0x383 | MSG_Trade_Opcode, OpTrade | 156 | 1/1 | yes | yes | 156/156 | yes (156) | yes | - |
+| 0x384 | MSG_CloseTrade_Opcode, OpCloseTrade | 12 | 1/2 | yes | yes | 12/12 | yes (12) | yes | - |
+| 0x386 | MSG_CNFTradeCheck_Opcode, OpCNFTradeCheck | 12 | 1/0 | yes | - | 12/- | - | yes | - |
+| 0x387 | MSG_Withdraw_Opcode, OpWithdraw | 16 | 1/1 | yes | yes | 16/16 | yes (16) | - | - |
+| 0x388 | MSG_Deposit_Opcode, OpDeposit | 16 | 1/1 | yes | yes | 16/16 | yes (16) | - | - |
+| 0x397 | MSG_AutoTrade_Opcode, OpAutoTrade | - | 1/0 | yes | yes | 196/- | yes (196) | yes | - |
 | 0x398 | MSG_ReqBuy_Opcode, OpReqBuyAutoTrade | - | 0/1 | - | yes | -/36 | yes (36) | - | - |
 | 0x399 | MSG_SetPKMode_Opcode, OpPKMode | - | 0/1 | - | yes | -/16 | yes (16) | - | - |
 | 0x39A | OpReqTradeList | - | 0/1 | - | yes | -/- | yes (16) | - | - |
-| 0x39B | MSG_ItemSold_Opcode, OpItemSold | - | 1/0 | yes | - | ?/- | - | yes | U |
+| 0x39B | MSG_ItemSold_Opcode, OpItemSold | - | 1/0 | yes | - | 20/- | - | yes | - |
 | 0x39D | MSG_Attack_One_Opcode, OpAttackOne | - | 2/3 | yes | yes | ?/48 | yes (48) | - | U |
 | 0x39E | MSG_Attack_Two_Opcode, OpAttackTwo | - | 2/2 | yes | yes | ?/96 | yes (52) | - | U |
-| 0x39F | MSG_PlayerChallenge_Opcode, OpPlayerChallenge | - | 1/2 | yes | yes | ?/20 | yes (20) | yes | U |
+| 0x39F | MSG_PlayerChallenge_Opcode, OpPlayerChallenge | - | 1/2 | yes | yes | 20/20 | yes (20) | yes | - |
 | 0x3A0 | MSG_Ping_Opcode, OpPing | - | 0/2 | - | yes | -/12 | yes (12) | - | - |
-| 0x3A1 | MSG_InstanceTime_Opcode, OpInstanceTime | - | 1/0 | yes | - | ?/- | - | yes | U |
-| 0x3A2 | - | - | 1/0 | yes | - | ?/- | - | - | U |
+| 0x3A1 | MSG_InstanceTime_Opcode, OpInstanceTime | - | 1/0 | yes | - | 16/- | - | yes | - |
+| 0x3A2 | - | - | 1/0 | yes | - | ?/- | - | yes | U |
 | 0x3A3 | - | - | 1/0 | yes | - | ?/- | - | - | U |
 | 0x3A4 | OpGuildDisable | - | 1/0 | yes | - | ?/- | - | yes | U |
 | 0x3A5 | - | - | 1/0 | - | - | -/- | - | - | C |
 | 0x3A6 | MSG_CombineItem_Opcode, OpCombineCompositor | - | 0/0 | - | yes | -/- | yes (84) | - | - |
-| 0x3A7 | MSG_CombineComplete_Opcode, OpCombineComplete | - | 1/0 | yes | - | ?/- | - | yes | U |
-| 0x3A8 | MSG_WarInfo_Opcode, OpWarInfo | - | 1/0 | yes | - | ?/- | - | yes | U |
+| 0x3A7 | MSG_CombineComplete_Opcode, OpCombineComplete | - | 1/0 | yes | - | 16/- | - | yes | - |
+| 0x3A8 | MSG_WarInfo_Opcode, OpWarInfo | - | 1/0 | yes | - | 24/- | - | yes | - |
 | 0x3AB | MSG_CNFParty2_Opcode, OpPartyAccept | - | 0/1 | - | yes | -/32 | yes (32) | - | - |
-| 0x3AC | - | - | 1/0 | yes | - | ?/- | - | - | U |
-| 0x3AD | - | - | 1/0 | yes | - | ?/- | - | - | U |
+| 0x3AC | - | - | 1/0 | yes | - | ?/- | - | yes | U |
+| 0x3AD | - | - | 1/0 | yes | - | ?/- | - | yes | U |
 | 0x3AE | MSG_DelayStart_Opcode, MSG_SysQuit_Opcode, OpSysQuit | - | 0/4 | yes | yes | 16/16 | yes (16) | yes | - |
 | 0x3AF | - | - | 1/0 | yes | - | ?/- | - | - | U |
-| 0x3B0 | MSG_InstanceMobs_Opcode, OpInstanceMobs | - | 1/0 | yes | - | ?/- | - | yes | U |
+| 0x3B0 | MSG_InstanceMobs_Opcode, OpInstanceMobs | - | 1/0 | yes | - | 16/- | - | yes | - |
 | 0x3B2 | - | - | 1/0 | yes | - | ?/- | - | - | U |
 | 0x3B3 | - | - | 1/0 | yes | - | ?/- | - | - | U |
 | 0x3B4 | - | - | 1/0 | yes | - | ?/- | - | - | U |
 | 0x3B5 | MSG_CombineItemAylin_Opcode, OpCombineAylin | - | 0/0 | - | yes | -/- | yes (84) | - | - |
 | 0x3B8 | OpBuyLotteryTicket | - | 0/0 | - | - | -/- | yes (32) | - | C |
-| 0x3B9 | MSG_UpdateAffect_Opcode, OpUpdateAffect | - | 1/0 | yes | - | ?/- | - | yes | U |
+| 0x3B9 | MSG_UpdateAffect_Opcode, OpUpdateAffect | - | 1/0 | yes | - | 140/- | - | yes | - |
 | 0x3BA | MSG_CombineItemAgatha_Opcode, OpCombineAgatha | - | 0/0 | - | yes | -/- | yes (84) | - | - |
 | 0x3BB | - | - | 1/0 | yes | - | ?/- | - | - | U |
 | 0x3C0 | MSG_CombineItemTiny_Opcode, OpCombineTiny | 84 | 0/0 | - | yes | -/- | yes (84) | - | - |
@@ -185,12 +185,12 @@ Native client `references/client748/WYD.exe` (SHA-256 `8aa2f918844b...`); native
 | 0x424 | - | 12 | 0/0 | - | - | -/- | - | - | - |
 | 0x425 | - | 12 | 0/0 | - | - | -/- | - | - | - |
 | 0x457 | - | - | 0/0 | yes | - | ?/- | - | - | BU |
-| 0x52A | MSG_CNFRemoveServer_Opcode | - | 1/0 | yes | - | 80/- | - | - | - |
+| 0x52A | MSG_CNFRemoveServer_Opcode | - | 1/0 | yes | - | 80/- | - | yes | - |
 | 0x755 | - | - | 0/0 | yes | - | ?/- | - | - | BU |
 | 0x7A9 | - | - | 1/0 | yes | - | ?/- | - | - | U |
 | 0x7B1 | - | - | 1/0 | yes | - | ?/- | - | - | U |
 | 0x7BE | - | 180 | 1/0 | yes | - | ?/- | - | - | U |
-| 0x7DB | MSG_ChinaPlaytime_Opcode | - | 0/0 | yes | - | ?/- | - | - | BU |
+| 0x7DB | MSG_ChinaPlaytime_Opcode | - | 0/0 | yes | - | 16/- | - | - | B |
 | 0x801 | - | 224 | 0/0 | - | - | -/- | - | - | - |
 | 0x802 | - | 36 | 0/0 | - | - | -/- | - | - | - |
 | 0x803 | - | 116 | 0/0 | - | - | -/- | - | - | - |
@@ -202,9 +202,9 @@ Native client `references/client748/WYD.exe` (SHA-256 `8aa2f918844b...`); native
 | 0xAD9 | MSG_AirMove_Start_Opcode, OpAirMove | - | 0/2 | - | yes | -/20 | yes (20) | - | - |
 | 0xADA | - | - | 0/0 | yes | - | ?/- | - | - | BU |
 | 0xBBF | - | 180 | 1/0 | - | - | -/- | - | - | C |
-| 0xBFF | MSG_Encode_Opcode | - | 0/0 | yes | - | ?/- | - | - | BU |
-| 0xD1D | MSG_MessageShout_Opcode | - | 1/0 | yes | - | 108/- | - | - | - |
-| 0xDC3 | MSG_CapsuleInfo_Opcode, OpCNFCapsuleInfo | - | 1/0 | yes | - | ?/- | - | yes | U |
+| 0xBFF | MSG_Encode_Opcode | - | 0/0 | yes | - | 180/- | - | - | B |
+| 0xD1D | MSG_MessageShout_Opcode, OpMessageShout | - | 1/0 | yes | - | 108/- | - | yes | - |
+| 0xDC3 | MSG_CapsuleInfo_Opcode, OpCNFCapsuleInfo | - | 1/0 | yes | - | 52/- | - | yes | - |
 | 0xE0E | MSG_GuildWar_Opcode, OpGuildWar | 20 | 0/1 | - | yes | -/20 | yes (20) | - | - |
 | 0xE12 | MSG_GuildAlly_Opcode, OpGuildAlly | - | 0/1 | - | yes | -/20 | yes (20) | - | - |
 | 0xED7 | MSG_UseDeclarationOfWar_Opcode, OpDeclareServerWar | - | 0/1 | - | yes | -/16 | yes (16) | - | - |
@@ -228,11 +228,15 @@ Native client `references/client748/WYD.exe` (SHA-256 `8aa2f918844b...`); native
 | 0x7F10 | ChallengeOpcode, OpQuizChallenge | - | 0/0 | yes | - | 148/- | - | yes | B |
 | 0x7F11 | AnswerOpcode, OpQuizAnswer | - | 0/0 | - | yes | -/- | yes (36) | - | B |
 | 0x7F12 | OpInstanceQuestion, Opcode | - | 0/0 | yes | - | 116/- | - | yes | B |
-| 0x7F20 | OpPremiumShopState, StateOpcode | - | 0/0 | yes | - | 16/- | - | yes | B |
+| 0x7F20 | OpPremiumShopState, StateOpcode | - | 0/0 | yes | - | ?/- | - | yes | BU |
 | 0x7F21 | BuyOpcode, OpPremiumBuy | - | 0/0 | - | yes | -/- | yes (28) | yes | BE |
 | 0x7F22 | OpPremiumBuyResult, ResultOpcode | - | 0/0 | yes | - | 24/- | - | yes | B |
-| 0x7F30 | OpKefraPortalState | - | 0/0 | - | - | -/- | - | yes | BE |
+| 0x7F30 | OpKefraPortalState | - | 0/0 | yes | - | 16/- | - | yes | B |
 | 0x7F40 | MSG_QuotedSale_Opcode, OpQuotedSellItem | - | 0/0 | - | yes | -/- | yes (32) | - | B |
+| 0x7F41 | OpDropListQuery, QueryOpcode | - | 0/0 | - | yes | -/904 | yes (904) | - | B |
+| 0x7F42 | OpDropListResult | - | 0/0 | yes | - | 716/- | - | yes | B |
+| 0x7F43 | OpPartyManagerRequest, RequestOpcode | - | 0/0 | - | yes | -/60 | yes (60) | - | B |
+| 0x7F44 | OpPartyManagerState | - | 0/0 | yes | - | 580/- | - | yes | B |
 
 <!-- Decisions below are maintained by hand and kept on regeneration. -->
 
@@ -244,41 +248,33 @@ the generator does not infer its client send size through the helper.
 `0x37A` remains accepted by Go and received by the client. Its client send
 path was deliberately replaced. See [the contract](../client/port-748.md#authoritative-item-use-and-merchant-display-2026-11-02).
 
-## Known generator gaps (updated 2026-11-02)
+## Known generator gaps
 
-The table above is incomplete. Do not read its gap counts as proof of
-compatibility. The 2026-11-01 audit (D-10, D-16) found input gaps. The current
-regeneration includes later source changes but retains these limits:
+The Win32 probe calls the production `received_packet::ExpectedSize` gate.
+It resolves named sizes, grouped cases, and the login classifier. The matrix
+includes Drop List `0x7F41`–`0x7F42`, Party Manager `0x7F43`–`0x7F44`, and
+the server emitters for `0x52A`, `0xD1D` and `0x3A2`.
 
-- The generator does not read named size constants or
-  `LoginPacketContract.h`. Of the 70 received opcodes with an exact gate,
-  45 show `?` (for example `0x10A`, `0x114`, `0x181`, `0x336` and `0xD1D`,
-  which requires exactly `sizeof(MSG_MessageShout)`, 108 bytes).
-- Regeneration now includes coordinated extensions `0x7F12`, `0x7F20`,
-  `0x7F21`, `0x7F22`, `0x7F30` and `0x7F40`. Their native B flags are expected;
-  they do not establish end-to-end coverage or native parity.
-- The generated table omits Drop list `0x7F41`–`0x7F42` and Party Manager
-  `0x7F43`–`0x7F44`. See the [current opcode contracts](../wire-opcode-catalog.md#drop-list-and-party-manager).
-- The server-send column omits Go emitters for `0x52A`, `0xD1D` and `0x3A2`.
-- Gap D shows 0 because these sizes were not compared. Six received sizes
-  differ from native 7.48 as coordinated extensions that the Go builders also
-  use: `0x110` and `0x112` (1288, native 756), `0x114` (2104, native 1244),
-  `0x181` (28, native 20), `0x336` (232, native 92) and `0x364` (328, native
-  176). Matching client and Go sizes do not prove native compatibility.
-- Gap E now shows two rows. The send/receive detectors remain incomplete;
-  inspect the actual dispatcher and builders before treating a row as a defect.
+Gap D reports six coordinated client receive differences from native 7.48:
+`0x110`, `0x112`, `0x114`, `0x181`, `0x336` and `0x364`. The server receive
+size describes the opposite direction. For example, it accepts a 12-byte
+`0x336` intention to discard, while the server sends the 232-byte update.
 
-Improve the generator before using gap totals as a completion gate.
+Some senders use indirect builders. Some receivers accept minimum or variable
+lengths. Inspect their implementation and the owning
+[opcode contracts](../wire-opcode-catalog.md#drop-list-and-party-manager)
+before treating A, E, or U as a defect. See the
+[audit follow-up](../../.agents/research/client748-audit-reconciliation-2026-11-26.md#follow-up-on-partial-and-unverified-items).
 
 ## How to regenerate
 
 ```powershell
-python .agents/research/opcode-matrix.py matrix --tsv .agents/research/client748/inventory/opcode-matrix.tsv --markdown DOCS/protocol/opcode-compatibility-matrix.md --native-export .agents/research/client748/exports/opcode-census-native.tsv
+python -B .agents/research/opcode-matrix.py matrix --tsv .agents/research/client748/inventory/opcode-matrix.tsv --markdown DOCS/protocol/opcode-compatibility-matrix.md --native-export .agents/research/client748/exports/opcode-census-native.tsv
 ```
 
 The native side needs the decompiled corpus in
-`tmproject/build/native-research/decompiled/` (ignored). It is produced from the
-Ghidra project `tmproject/build/native-research/WYD748.gpr` by
+`build/temporary/client-build/native-research/decompiled/` (ignored). It is produced from the
+Ghidra project `build/temporary/client-build/native-research/WYD748.gpr` by
 `ExportWydOpcodeSites.java` (headless, `-readOnly -noanalysis`); see
 `.agents/skills/wyd-client748-research/scripts/`. Client sizes are asked from
 the compiler with the recorded Debug|Win32 options.

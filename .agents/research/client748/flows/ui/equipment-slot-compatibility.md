@@ -147,9 +147,9 @@ recorded below; this is not gameplay evidence.
 - Release/Win32 `Build-Client.ps1 -NoDeploy` passed. A final incremental solution
   build passed after changing rejected equipment attempts to consume input;
   unchanged policy, socket, crash and launcher test evidence was reused.
-- Built candidate: `tmproject/build/TMProject748/Release/WYD.exe`, SHA-256
+- Built candidate: `SOURCE/CLIENT/build/TMProject748/Release/WYD.exe`, SHA-256
   `82D30DA50B5606C55A9062E8216D58E3FB88DEFF6A534243EE1424A07C74C362`.
-- Installed runtime: `tmproject/client748/WYD.exe`, SHA-256
+- Installed runtime: `SOURCE/CLIENT/client748/WYD.exe`, SHA-256
   `251CF754409F8AE4C0251C9FDD88EDA14C6799E78A377BD0665B6E858FDAFAB0`.
   It was not replaced. No running client was stopped, no patch published, and
   no VPS service restarted for this batch.
@@ -172,7 +172,7 @@ record to CLIENT_TESTED before execution.
 Cleanup limitation: removal of the validated task-only scratch directories was
 blocked by execution policy. No alternate deletion mechanism was attempted.
 Leftovers are `build/inventory-shortcuts/` (native exports and validation logs)
-and `tmproject/build/tests/Release/crash-capture-tests-31332-712756125/`
+and `SOURCE/CLIENT/build/tests/Release/crash-capture-tests-31332-712756125/`
 (isolated crash-test artifacts). The current incremental build output remains
 intentionally preserved. These leftovers do not change the passing build or
 the pending installation/gameplay status.

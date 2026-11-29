@@ -88,7 +88,9 @@ CORPUS = {
 
 class OpcodeMatrixTests(unittest.TestCase):
     def setUp(self):
-        self.dir = Path(tempfile.mkdtemp())
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.dir = Path(directory.name)
 
     def test_gate_reads_equalities_cases_and_inequality_form(self):
         gate = self.dir / 'gate.c'
@@ -113,6 +115,19 @@ class OpcodeMatrixTests(unittest.TestCase):
         self.assertEqual(sites[0x3b8]['send_sizes'], {0x20})
     def test_missing_corpus_is_empty(self):
         self.assertEqual(len(matrix.native_corpus(self.dir / "absent")), 0)
+
+    def test_server_emitters_resolve_literal_and_named_builder_arguments(self):
+        ops = {'OpMessageShout': 0xD1D, 'OpCNFNewCharacter': 0x110}
+        self.assertEqual(list(matrix.server_send_operands('b := Build(0x52A, id, 80)', ops)), [0x52A])
+        self.assertEqual(list(matrix.server_send_operands('b := Build(OpMessageShout, 0, 108)', ops)), [0xD1D])
+        self.assertEqual(list(matrix.server_send_operands(
+            's.Send(selectionUpdatePacket(s, wire.OpCNFNewCharacter, id, p))', ops)), [0x110])
+        self.assertEqual(list(matrix.server_send_operands('b := Build(op, id, 20)', ops)), [])
+
+    def test_size_comparison_keeps_packet_directions_separate(self):
+        self.assertEqual(matrix.size_gaps(92, 232, 12, True, True), ['D'])
+        self.assertEqual(matrix.size_gaps(92, 92, 12, True, True), [])
+        self.assertEqual(matrix.size_gaps(92, None, 12, True, True), ['U'])
 
 
 if __name__ == "__main__":

@@ -11,7 +11,7 @@ import re
 import struct
 
 ROOT = Path(__file__).resolve().parents[2]
-RUNTIME = ROOT / "tmproject/client748"
+RUNTIME = ROOT / "SOURCE/CLIENT/client748"
 POLICY = Path(__file__).with_name("client_locale_overrides.json")
 PROTECTED_ITEMS = {4151, 4153, 4154, 4156}
 TEXT_FILES = [

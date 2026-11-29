@@ -23,11 +23,11 @@ exclusao ao envio do pedido `0x211`?
   `exports/select-character-transfer-focused.tsv`: vtable `0x005A44B4`,
   initializer pelo slot `0x005A4500` e handler de controles pelo slot
   `0x005A450C`; o handler chama o emissor `FUN_0042550E`.
-- UTILIZADA: `tmproject/client748/UI/SelCharScene2.bin`, SHA-256
+- UTILIZADA: `SOURCE/CLIENT/client748/UI/SelCharScene2.bin`, SHA-256
   `3ED90543644E3AF96EEC99C16FDE36DCA21BE91632EFEACE31A92065BD6F1E3B`;
   leitura conforme `internal/ui/UIBinary.h`: 85 registros, EOF em 4820 bytes.
 - UTILIZADA: `TMSelectCharScene.cpp`, `Basedef.h`, `SControl.cpp` e
-  `wydgo748/internal/game/character_session.go`, `security.go`.
+  `SOURCE/SERVER/internal/game/character_session.go`, `security.go`.
 - CONTRADITORIA: comentario anterior da source afirmava que o painel 626 era
   posterior ao 7.48; binario, RC e handler nativo mostram o oposto.
 - NAO APLICAVEL: TMProject 7.69 como autoridade para IDs do recurso 7.48.

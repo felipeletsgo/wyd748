@@ -111,7 +111,7 @@ nenhum destino fornecido pelo client é aceito.
 ## Lacunas
 
 - Confirmação real do portal, recusa fora do atributo, cobrança, troca de cena
-  e relogin ainda não foram executados no `tmproject/client748/project.exe`; não é
+  e relogin ainda não foram executados no `SOURCE/CLIENT/client748/project.exe`; não é
   `CLIENT_TESTED`.
 
 ## Validação

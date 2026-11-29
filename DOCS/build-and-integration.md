@@ -1,19 +1,21 @@
 # Build and integration
 
 The paths below start at the repository root. Relative server data paths are
-resolved from `wydgo748/`.
+resolved from `SOURCE/SERVER/`.
 
 ## Server
 
 Requirements:
 
-- Go at the exact or compatible version specified in `wydgo748/go.mod`;
+- Go at the exact or compatible version specified in `SOURCE/SERVER/go.mod`;
 - Node.js `22.12` or later to build the Astro staff panel;
 - PostgreSQL for startup and database integration tests.
 
-The panel is enabled in the versioned `data/config/server.txt`, but
-`web/portal/dist/` is generated and ignored by Git. In a fresh clone, build
-the panel before first startup or disable `web_admin_enabled`.
+The versioned `data/config/server.txt` enables the panel. In a fresh clone,
+build the panel before first startup or disable `web_admin_enabled`.
+The portal generates its catalog, static pages, and build cache under
+`build/temporary/server-portal/`. Astro keeps its local type declarations
+in the ignored `.astro/` directory next to `tsconfig.json`.
 
 ```powershell
 pwsh -NoProfile -File tools/web-admin/Start-WYDAdmin.ps1 -NoBrowser
@@ -21,7 +23,7 @@ pwsh -NoProfile -File tools/web-admin/Start-WYDAdmin.ps1 -NoBrowser
 $repoRootPath = (Get-Location).Path
 $serverOutput = Join-Path $repoRootPath 'build/server'
 New-Item -ItemType Directory -Force $serverOutput | Out-Null
-Push-Location wydgo748
+Push-Location SOURCE/SERVER
 try {
     go test -count=1 ./...
     go vet ./...
@@ -38,16 +40,16 @@ try {
 | `build/server/tm.exe` | game server with integrated staff panel |
 | `build/server/account-create.exe` | interactive local account registration |
 | `build/server/player-api.exe` | public account, player, ranking and guild API; keep the listener private behind HTTPS |
-| `wydgo748/web/portal/dist/` | built assets for the integrated panel |
+| `build/temporary/server-portal/dist/` | static assets for the integrated panel and server packaging |
 
-Start `build/server/tm.exe` with `wydgo748/` as the current directory; starting
+Start `build/server/tm.exe` with `SOURCE/SERVER/` as the current directory; starting
 it from the repository root makes relative `data/...` paths point to the wrong
 location.
 
 ```powershell
-Push-Location wydgo748
+Push-Location SOURCE/SERVER
 try {
-    & ..\build\server\tm.exe
+    & ..\..\build\server\tm.exe
 } finally {
     Pop-Location
 }
@@ -59,6 +61,31 @@ The deployed player API is separate from the game process and normally listens
 on loopback port `8083`. `cmd/account-api` remains a legacy registration utility,
 not the current public deployment entry point. The staff listener on `8082`
 must also remain private. See [current deployment state](current-state.md).
+
+### Linux server package verification
+
+On 2026-11-28, the repository build moved the portal catalog, static pages,
+and cache to `build/temporary/server-portal/` (`MODERNIZACAO_COMPATIVEL`).
+The local server and release script use that output. The Linux package
+continues to serve the staff panel from `game/web/` and the public site
+from `web/`.
+
+- **AUTOMATED TESTED.** Astro checked 116 files without diagnostics. The
+  build produced 3,322 pages and all 117 portal tests passed. Packaging
+  rejected missing portal output before staging. `go test ./...` and
+  `go vet ./...` passed.
+- **STATICALLY VERIFIED.** The working-tree package contains 7,765 files
+  verified against its manifest. It includes three Linux AMD64 binaries.
+  Every `game/data/` entry matches the previous archive. The staff pages
+  appear only under `game/web/`. The game and player API are the only
+  changed payload files.
+- `RELEASE/SERVER/WYD-server-linux-amd64-reorg-portal-20261128.tar.gz`
+  has SHA-256 `32367F6AFCA69FC3D0D28A71C6EFBFC55EB8CC809CA7B8B767B422BCE5D1C34B`.
+  Its manifest sits beside the archive. The package was verified locally.
+- The former portal `dist/` and generated catalog were moved to the ignored
+  `build/pre-push-portal-20261128/` directory. The inventory in
+  `build/dx11-reorg-20261128/portal-output-before.csv` records 3,343 files
+  and 9,568,699 bytes. That directory also holds the build logs and package receipt.
 
 ### Database and race-test gates
 
@@ -73,7 +100,7 @@ repository root after setting `WYD_TEST_POSTGRES_URL` to the isolated fixture:
 
 ```powershell
 $env:CGO_ENABLED = '1'
-Push-Location wydgo748
+Push-Location SOURCE/SERVER
 go test -race -count=1 -timeout=300s ./...
 go vet ./...
 Pop-Location
@@ -84,7 +111,7 @@ Pop-Location
 | Store/S2 PostgreSQL tests | `WYD_TEST_POSTGRES_URL` points to a disposable writable database |
 | Player API PostgreSQL tests | `WYD_TEST_PLAYER_OWNER_URL`, `WYD_TEST_PLAYER_DATABASE_URL` and `WYD_TEST_PLAYER_PRIVILEGES` identify an isolated fixture and its role grants |
 | `TestStartWebAdminPostgres` in `cmd/server` | Separate `WYD_WEB_TEST_DATABASE_URL`; an initialized compatible database accessible through the read-only pool. This test does not migrate or seed it |
-| `TestProjectAccountsUseCurrentSchema` in `internal/store` | Optional local `wydgo748/data/accounts/*.json` fixtures; absent/empty local accounts produce a skip. Do not publish private account snapshots to satisfy it |
+| `TestProjectAccountsUseCurrentSchema` in `internal/store` | Optional local `SOURCE/SERVER/data/accounts/*.json` fixtures; absent/empty local accounts produce a skip. Do not publish private account snapshots to satisfy it |
 
 The October 7 [S2 audit](server/s2-closure-audit-2026-10-07.md)
 records a passing full race suite with its S2 PostgreSQL fixtures enabled, but
@@ -98,7 +125,7 @@ transport-loss/restart recovery remains distinct from injected worker outcomes.
 The versioned workflow checks repository layout, research, assets, the Go
 server with PostgreSQL, and the C++ client on Windows. It neither publishes
 nor configures an external server. The supported runtime is the native
-`build/server/tm.exe` process started from `wydgo748/`; the repository has no
+`build/server/tm.exe` process started from `SOURCE/SERVER/`; the repository has no
 container architecture or deployment-provider integration.
 
 The historical `cmd/npcconvert` converter is not part of the runtime. When its
@@ -108,33 +135,41 @@ converted results before incorporating them into `data/`.
 
 ## Client
 
-Requirements: Windows, Visual Studio with C++ x86 and toolset v145, and the
-Windows SDK. DirectX dependencies are in the client tree.
+Use Windows, PowerShell 7, Visual Studio with C++ x86 and toolset v145, and
+the Windows SDK. Build the native Direct3D 11 client against the SDK.
+The first build retrieves the pinned DirectXTex source from GitHub,
+verifies its SHA-256 and keeps the source and generated x86 library under
+`SOURCE/CLIENT/TMProject748/Dependencies/DirectXTex/`. Include the upstream MIT notice in a
+distribution that contains that library. The `build/temporary/client-build/` tree remains
+disposable build output and is never the only dependency location.
+The pinned WebView2 SDK is kept under `SOURCE/CLIENT/TMProject748/Dependencies/WebView2/` and is
+restored by its bootstrap when absent.
 
 ```powershell
-pwsh -NoProfile -File tmproject/Build-Client.ps1 -Configuration Release -NoDeploy
+pwsh -NoProfile -File SOURCE/CLIENT/Build-Client.ps1 -Configuration Release -NoDeploy
 ```
 
-The script builds and runs architecture, socket and crash-capture tests, builds
-the game and crash reporter, and copies
-`tmproject/build/TMProject748/Release/WYD.exe` to
-`tmproject/client748/WYD.exe`, the executable players run through the
-launcher, verifying SHA-256. It neither starts nor
-stops the game. The installed executable is a product, not the native
-reference.
+The default script builds and validates the native DX11 candidate in
+`build/temporary/client-build/TMProject748/Release/WYD.exe`. It runs architecture, socket,
+crash-capture and DX11 graphics gates. The build output stays under
+`build/temporary/`. Use the packaging procedure to prepare a release archive.
 
 The adapted native launcher remains separate from the game solution. Validate
 its language extension with `Build-NativeLauncherLanguage.ps1 -NoDeploy`.
-Its source is in `tmproject/NativeLauncher/`. The alternative launcher is removed.
+Its source is in `SOURCE/CLIENT/NativeLauncher/`. The alternative launcher is removed.
 Use the [native packaging route](client/launcher.md#native-full-client-packaging-2026-11-02)
 for a full installation with the native launcher and signed runtime installer.
 Keep the resulting full-client ZIP on the owner's external file host, not the VPS.
 
-To validate without replacing the installed executable, add `-NoDeploy`.
-In this mode, the artifact and its SHA-256 remain in `tmproject/build/`; no
-result should be described as a visual test or `CLIENT-TESTED`. When client
-execution is unavailable, record the runtime gate as pending rather than
-inferring it from a build or static test.
+The script reports the local artifact and its SHA-256 with or without
+`-NoDeploy`. Record client execution separately as `CLIENT-TESTED`.
+
+Run the native Direct3D 11 gate with `-NoDeploy`. The script
+checks and hashes the executable and crash reporter in the same native
+output directory. The crash-capture suite uses that native reporter.
+The gate runs `D3D11RenderTests.exe` and `D3D11FieldSceneTests.exe` on WARP.
+Find the field scene metrics and captures in
+`build/temporary/client-build/dx11/native-field-gate/`.
 
 ## Boundary between projects
 
@@ -172,7 +207,7 @@ historical, not active development tools.
 <a id="windows-setup-windows-development-environment-for-wyd-go"></a>
 
 This guide covers setup of the current checkout on Windows. For dependency
-versions, consult `wydgo748/go.mod`, `wydgo748/web/portal/package.json`, and
+versions, consult `SOURCE/SERVER/go.mod`, `SOURCE/SERVER/web/portal/package.json`, and
 the `.vcxproj` projects first. Do not reuse paths, executables, or credentials
 from earlier installations.
 
@@ -180,18 +215,16 @@ from earlier installations.
 ### Tools
 
 - Git and PowerShell 7 (`pwsh`);
-- the Go version declared in `wydgo748/go.mod`;
-- Node.js compatible with `wydgo748/web/portal/package.json`, and `npm`;
+- the Go version declared in `SOURCE/SERVER/go.mod`;
+- Node.js compatible with `SOURCE/SERVER/web/portal/package.json`, and `npm`;
 - Visual Studio with MSBuild, x86 C++ tools, and the toolset specified in
-  `tmproject/TMProject748/TMProject748.vcxproj`;
+  `SOURCE/CLIENT/TMProject748/TMProject748.vcxproj`;
 - PostgreSQL and `psql` for server persistence;
 - Python and Java only when native/Ghidra research requires them.
 
-The client uses the DirectX dependencies already present in
-`tmproject/TMProject748/Dependencies/Directx`. Docker, CMake, and Ninja are
-not requirements of the current architecture. Keep the Ghidra project and
-its data outside the repository; `references/client748/` contains read-only
-historical evidence.
+Use the [client build prerequisites](#client) for the graphics dependencies.
+Keep the Ghidra project and its data outside the repository.
+`references/client748/` contains read-only historical evidence.
 
 <a id="windows-setup-prepare-the-checkout"></a>
 ### Prepare the checkout
@@ -218,11 +251,11 @@ Keep credentials out of Git. See [Server operations](server/operations.md) for
 
 Use the [client build procedure](#client) and [integration gates](#boundary-between-projects) above.
 
-Run the server with `wydgo748/` as its working directory. To connect the
+Run the server with `SOURCE/SERVER/` as its working directory. To connect the
 client locally, run `tools/client-assets/New-LocalServerList.ps1` from the
 repository root. It writes the ignored `serverlist.local.bin` loopback override
 without modifying the shipped public `serverlist.bin`. Move the override out
 of the runtime before connecting to the VPS; launcher patches do not remove
 local overrides. Run `WYD.exe` or `WYDLauncher.exe` from
-`tmproject/client748/`, because it resolves assets relative to the runtime
+`RELEASE/CLIENT/`, because it resolves assets relative to the runtime
 directory. See [server operations](server/operations.md) for operating steps.

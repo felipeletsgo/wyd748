@@ -17,11 +17,11 @@ in the native 7.48 client, and which consumers read that state?
 ## Evidence boundary
 
 - Executable/hash: `references/client748/WYD.exe`, SHA-256 in front matter.
-- Ghidra project/corpus: `tmproject/build/native-research/WYD748.gpr`
+- Ghidra project/corpus: `SOURCE/CLIENT/build/native-research/WYD748.gpr`
   exports `FUN_00435b13.c` (binder), `decompiled/FUN_004662c5.c` (control
   events), `FUN_00481dd6`, `FUN_00481ff3`, `FUN_0052d060`, `FUN_0052d2c8`,
   `FUN_0049889a` (consumers).
-- Assets: `tmproject/client748/UI/FieldScene2.bin`.
+- Assets: `SOURCE/CLIENT/client748/UI/FieldScene2.bin`.
 - Current source: `TMFieldScene` chat bindings in `TMFieldSceneUI.cpp`,
   `internal/ui/FieldChatControl.h`, `TMFieldSceneChat.cpp`,
   `TMHumanPackets.cpp`.
