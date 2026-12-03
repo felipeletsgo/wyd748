@@ -105,7 +105,7 @@ DS_SOUND_CHANNEL::DS_SOUND_CHANNEL()
 	}
 	else
 	{
-		init_flag = SUCCEEDED(media_event->SetNotifyWindow((OAHWND)g_pApp->GetSafeHwnd(), 1125, 0));
+		init_flag = true;
 	}
 }
 
@@ -134,8 +134,8 @@ char DS_SOUND_CHANNEL::CleanGraph()
 	if (!init_flag || !graph_builder)
 		return 0;
 
-	if (media_control)
-		media_control->Stop();
+	if (FAILED(Stop()))
+		return 0;
 
 	IEnumFilters* pFilterEnum = nullptr;
 	if (FAILED(graph_builder->EnumFilters(&pFilterEnum)) || !pFilterEnum)
@@ -161,16 +161,15 @@ FILTER_STATE DS_SOUND_CHANNEL::GetState()
 	return FILTER_STATE();
 }
 
-void DS_SOUND_CHANNEL::OnEvent()
+HRESULT DS_SOUND_CHANNEL::OnEvent(LPARAM notification)
 {
-	// One notification can cover several queued events. Free each event and
-	// restart the loop once when playback completed.
-	if (media_event && dirshow_graph::DrainEvents(*media_event))
-	{
-		Stop();
-		SetPosition(0ll);
-		Run();
-	}
+	if (!m_notification || notification != m_notification || !dirshow_graph::DrainEvents(*media_event))
+		return S_FALSE;
+
+	HRESULT result = Stop();
+	if (SUCCEEDED(result))
+		result = SetPosition(0ll);
+	return SUCCEEDED(result) ? RunLoop(g_pApp->GetSafeHwnd()) : result;
 }
 
 IGraphBuilder* DS_SOUND_CHANNEL::GetGraphBuilder()
@@ -198,9 +197,41 @@ HRESULT DS_SOUND_CHANNEL::Run()
 	return media_control ? media_control->Run() : E_FAIL;
 }
 
+HRESULT DS_SOUND_CHANNEL::RunLoop(HWND window)
+{
+	if (!init_flag || !window)
+		return E_FAIL;
+
+	// A queued window message can outlive both a track and its manager.
+	static ULONG_PTR nextNotification = 0;
+	if (++nextNotification == 0)
+		++nextNotification;
+	const auto notification = static_cast<LPARAM>(nextNotification);
+
+	dirshow_graph::DrainEvents(*media_event);
+	const HRESULT registered = media_event->SetNotifyWindow(reinterpret_cast<OAHWND>(window),
+		WM_USER + 101, notification);
+	if (FAILED(registered))
+		return registered;
+
+	m_notification = notification;
+	const HRESULT result = Run();
+	if (FAILED(result))
+		Stop();
+	return result;
+}
+
 HRESULT DS_SOUND_CHANNEL::Stop()
 {
-	return media_control ? media_control->Stop() : E_FAIL;
+	if (m_notification)
+	{
+		m_notification = 0;
+		media_event->SetNotifyWindow(0, 0, 0);
+	}
+	const HRESULT result = media_control ? media_control->Stop() : E_FAIL;
+	if (media_event)
+		dirshow_graph::DrainEvents(*media_event);
+	return result;
 }
 
 HRESULT DS_SOUND_CHANNEL::Pause()
@@ -309,8 +340,19 @@ int DS_SOUND_MANAGER::PlaySoundA(const char* path, const bool BGM_flag)
 	SAFE_RELEASE(pPin);
 	SAFE_RELEASE(temp_filter);
 
+	if (BGM_flag)
+	{
+		const long volume = g_pApp->m_binactive ? m_lBGMVolume : -10000;
+		if (FAILED(channels[channel].SetVolume(volume)))
+		{
+			channels[channel].CleanGraph();
+			return -1;
+		}
+	}
 	channels[channel].SetPosition(0ll);
-	if (FAILED(channels[channel].Run()))
+	const HRESULT result = BGM_flag
+		? channels[channel].RunLoop(g_pApp->GetSafeHwnd()) : channels[channel].Run();
+	if (FAILED(result))
 		return -1;
 
 	if (BGM_flag == 1)
@@ -354,8 +396,6 @@ void DS_SOUND_MANAGER::PlayMusic(int nIndex)
 		{
 			m_nMusicIndex = nIndex;
 			m_failedMusicIndex = -1;
-			if (GetVolume(0) != -10000)
-				SetVolume(0, m_lBGMVolume);
 			return;
 		}
 	}
@@ -381,9 +421,6 @@ void DS_SOUND_MANAGER::PlayMusic2(int nIndex)
 			PlayBGM(m_szMusicPathOrigin[nIndex]);
 		else
 			PlayBGM(m_szMusicPath[nIndex]);
-
-		if (GetVolume(0) != -10000)
-			SetVolume(0, m_lBGMVolume);
 	}
 }
 
@@ -397,9 +434,10 @@ void DS_SOUND_MANAGER::StopASF()
 	// not used
 }
 
-void DS_SOUND_MANAGER::OnEvent()
+void DS_SOUND_MANAGER::OnEvent(LPARAM notification)
 {
-	channels->OnEvent();
+	if (init_flag && FAILED(channels->OnEvent(notification)))
+		m_nMusicIndex = -1;
 }
 
 HRESULT DS_SOUND_MANAGER::RunAll()

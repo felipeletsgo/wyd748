@@ -126,3 +126,9 @@ cover closed/open/reset admission and charging. The client build is published
 as patch 10020, paired with release `20261014T184657Z`, but actual passage use
 has not yet been tested in game; see the
 [repair receipt](../../.agents/research/release-history.md#published-kefra-passage-activation-repair--2026-10-14).
+
+### Passage confirmation
+
+Offer the Uxmal confirmation in the aligned `(2364,3924)` block only when a
+valid snapshot opens it. A closed snapshot cancels an open confirmation for
+that passage. The hall entrance and other portals use their existing prompts.

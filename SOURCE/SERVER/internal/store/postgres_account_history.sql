@@ -1,4 +1,4 @@
--- v10: account investigation (DOCS/server/staff-operations.md). One row per
+-- account investigation (DOCS/server/staff-operations.md). One row per
 -- admitted game login, kept 90 days by the staff panel writer.
 CREATE TABLE IF NOT EXISTS account_logins (
     id          bigserial PRIMARY KEY,
@@ -13,5 +13,3 @@ CREATE INDEX IF NOT EXISTS account_logins_account_idx ON account_logins(account_
 -- Staff actions name their target account under one of two detail keys.
 CREATE INDEX IF NOT EXISTS staff_audit_target_idx
     ON staff_audit ((COALESCE(details->>'target_account', details->>'account')), id DESC);
-
-INSERT INTO schema_migrations(version) VALUES (10) ON CONFLICT (version) DO NOTHING;

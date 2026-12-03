@@ -360,7 +360,7 @@ func TestAuditPersistenceAndHistory(t *testing.T) {
 	h, entries, _, _ := newTestHandler(t)
 	store := &testAuditStore{}
 	h.cfg.AuditStore = store
-	h.startAuditWriter()
+	h.startAuditWriter(auditPruneFirst)
 	cookie, _, _ := loginTest(t, h)
 	if r := request(h, "GET", "/api/v1/staff/audit", "", cookie, ""); r.Code != 403 {
 		t.Fatal("audit read without capability", r.Code)
@@ -426,7 +426,7 @@ func TestAuditPersistsOnlyConsequentialEvents(t *testing.T) {
 	h, entries, _, _ := newTestHandler(t)
 	store := &testAuditStore{}
 	h.cfg.AuditStore = store
-	h.startAuditWriter()
+	h.startAuditWriter(auditPruneFirst)
 	cookie, _, _ := loginTest(t, h)
 	entries["operator"] = Staff{Capabilities: []string{StatusCapability, PlayersCapability}}
 	cookie, _, _ = loginTest(t, h)
@@ -460,16 +460,16 @@ func TestAuditRetentionPrunesInBoundedBatches(t *testing.T) {
 	h.now = func() time.Time { return now }
 	store := &testAuditStore{old: auditPruneBatch*auditPruneBatches + 7}
 	h.cfg.AuditStore = store
-	deleted, more := h.pruneAudit()
+	deleted, more := h.pruneAudit(context.Background())
 	if deleted != auditPruneBatch*auditPruneBatches || !more || len(store.pruned) != auditPruneBatches ||
 		!store.pruned[0].Equal(now.Add(-auditRetention)) {
 		t.Fatal(deleted, more, len(store.pruned))
 	}
-	if deleted, more := h.pruneAudit(); deleted != 7 || more {
+	if deleted, more := h.pruneAudit(context.Background()); deleted != 7 || more {
 		t.Fatal("backlog not finished", deleted, more)
 	}
 	store.pruneErr = context.DeadlineExceeded
-	if _, more := h.pruneAudit(); more {
+	if _, more := h.pruneAudit(context.Background()); more {
 		t.Fatal("a failing prune must wait for the next daily run")
 	}
 }

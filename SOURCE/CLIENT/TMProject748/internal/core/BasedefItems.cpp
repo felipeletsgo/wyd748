@@ -471,6 +471,11 @@ int BASE_GetItemAmount(STRUCT_ITEM* item)
     return BASE_GetEffectValue(item, EF_AMOUNT);
 }
 
+int BASE_GetOffhandRequirement(int requirement, int weaponType)
+{
+    return weaponType % 10 > 1 ? requirement * 130 / 100 : requirement;
+}
+
 int BASE_CanEquip(STRUCT_ITEM* item, STRUCT_SCORE* score, int Pos, int Class, STRUCT_ITEM* pBaseEquip, int OriginalFace, bool hasSoulLimitSkill)
 {
     int idx = item->sIndex;
@@ -572,29 +577,14 @@ int BASE_CanEquip(STRUCT_ITEM* item, STRUCT_SCORE* score, int Pos, int Class, ST
     int agi = BASE_GetItemAbility(item, EF_REQ_DEX);
     int con = BASE_GetItemAbility(item, EF_REQ_CON);
 
-    int wtype = BASE_GetItemAbility(item, EF_WTYPE);
-
-    int weapontype = wtype % 10;
-    int modweapon = wtype % 10;
-
-    int divweapon = wtype % 10 / 10;
-    if (Pos == 7 && weapontype)
+    if (Pos == 7)
     {
-        int rate = 100;
-        if (divweapon || modweapon <= 1)
-        {
-            if (divweapon == 6 && modweapon > 1)
-                rate = 150;
-        }
-        else
-        {
-            rate = 130;
-        }
-        lvl = rate * lvl / 100;
-        str = rate * str / 100;
-        spt = rate * spt / 100;
-        agi = rate * agi / 100;
-        con = rate * con / 100;
+        const int weaponType = BASE_GetItemAbility(item, EF_WTYPE);
+        lvl = BASE_GetOffhandRequirement(lvl, weaponType);
+        str = BASE_GetOffhandRequirement(str, weaponType);
+        spt = BASE_GetOffhandRequirement(spt, weaponType);
+        agi = BASE_GetOffhandRequirement(agi, weaponType);
+        con = BASE_GetOffhandRequirement(con, weaponType);
     }
 
     if (trans < 5)
@@ -714,38 +704,22 @@ int BASE_CanEquip_RecvRes(STRUCT_REQ* req, STRUCT_ITEM* item, STRUCT_SCORE* scor
     int spt = BASE_GetItemAbility(item, 23);
     int agi = BASE_GetItemAbility(item, 24);
     int con = BASE_GetItemAbility(item, 25);
-    int wtype = BASE_GetItemAbility(item, 21);
-    int modweapon = wtype % 10;
-    int divweapon = wtype % 10 / 10;
-    if (Pos == 7 && modweapon)
+    if (Pos == 7)
     {
-        int rate = 100;
-        if (divweapon || modweapon <= 1)
-        {
-            if (divweapon == 6 && modweapon > 1)
-                rate = 150;
-        }
-        else
-        {
-            rate = 130;
-        }
-        lvl = rate * lvl / 100;
-        str = rate * str / 100;
-        spt = rate * spt / 100;
-        agi = rate * agi / 100;
-        con = rate * con / 100;
+        const int weaponType = BASE_GetItemAbility(item, EF_WTYPE);
+        lvl = BASE_GetOffhandRequirement(lvl, weaponType);
+        str = BASE_GetOffhandRequirement(str, weaponType);
+        spt = BASE_GetOffhandRequirement(spt, weaponType);
+        agi = BASE_GetOffhandRequirement(agi, weaponType);
+        con = BASE_GetOffhandRequirement(con, weaponType);
     }
 
-    if (static_cast<long long>(score->Level) >= lvl)
-        req->Level = 1;
-    if (static_cast<long long>(score->Str) >= str)
-        req->Str = 1;
-    if (static_cast<long long>(score->Int) >= spt)
-        req->Int = 1;
-    if (static_cast<long long>(score->Dex) >= agi)
-        req->Dex = 1;
-    if (static_cast<long long>(score->Con) >= con)
-        req->Con = 1;
+    const bool bypassStats = trans >= 5;
+    req->Level = bypassStats || static_cast<long long>(score->Level) >= lvl;
+    req->Str = bypassStats || static_cast<long long>(score->Str) >= str;
+    req->Int = bypassStats || static_cast<long long>(score->Int) >= spt;
+    req->Dex = bypassStats || static_cast<long long>(score->Dex) >= agi;
+    req->Con = bypassStats || static_cast<long long>(score->Con) >= con;
 
     return 1;
 }

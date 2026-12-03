@@ -1,9 +1,11 @@
 package game
 
 import (
+	"encoding/binary"
 	"testing"
 
 	"wydgo/internal/model"
+	"wydgo/internal/wire"
 )
 
 // pvpTestTerrain marks x < 2100 as a PK cell (0x40) and the rest as a safe
@@ -137,5 +139,47 @@ func TestBMSummonPvPHitUsesNativeThirtyPercent(t *testing.T) {
 	w.tickSummonCombat(w.now())
 	if got := hp - playerCurHP(attacker.Char); got != full*3/10 {
 		t.Fatalf("summon PvP damage=%d, want 30%% of %d", got, full)
+	}
+}
+
+func TestBMSummonPvPDeathWaitsForOwnerWrite(t *testing.T) {
+	w, owner, victim, summon := bmSummonPvPWorld(t, 2000)
+	w.rng = fixedRNG{}
+	summon.Def.Score.Attack, summon.Def.Score.Accuracy = 2000, 1000
+	summon.X, summon.Y = victim.X, victim.Y+1
+	w.registerMobSpatial(summon)
+	owner.CombatTargetID = victim.ID
+	owner.show(victim.ID)
+	owner.Char.CP, victim.Char.CP, victim.Char.Exp = 20, -10, 800_000
+	setPlayerCurHP(victim.Char, 1)
+	claimCriticalTestPlayers(t, w, owner, victim)
+	gate, release := criticalGate(t)
+	backend := &criticalTestStore{entered: make(chan criticalWrite, 1), release: gate}
+	queue := newCriticalTestQueue(t, &criticalBatchTestStore{backend}, 1, 2)
+	t.Cleanup(release)
+	w.criticalWrites = newCriticalPersistenceOwner(queue)
+
+	w.tickSummonCombat(w.now())
+	proposal := awaitCriticalWrite(t, backend.entered)
+	if len(proposal.accounts) != 2 || playerCurHP(victim.Char) != 1 || !victim.DeadAt.IsZero() {
+		t.Fatal("summon settled its lethal attack before the owner write")
+	}
+	assertPendingPvPDeathUnpublished(t, victim)
+	release()
+	w.applyCriticalCompletion(awaitCriticalResult(t, queue))
+	if playerCurHP(victim.Char) != 0 || owner.Char.CP != 17 || victim.Char.CP != -9 {
+		t.Fatal("summon did not settle the owner's penalty and the victim's death")
+	}
+	deaths := 0
+	for _, pkt := range readPvPTestPackets(t, victim) {
+		if wire.ParseHeader(pkt).Type == wire.OpCNFMobKill {
+			deaths++
+			if binary.LittleEndian.Uint16(pkt[18:20]) != summon.ID {
+				t.Fatal("death packet lost the summon identity")
+			}
+		}
+	}
+	if deaths != 1 {
+		t.Fatalf("victim got %d summon death notices", deaths)
 	}
 }

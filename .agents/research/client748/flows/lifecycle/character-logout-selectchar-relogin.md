@@ -4,7 +4,7 @@ title: Character logout, select-character return, and relogin
 subsystem: lifecycle
 status: CONTRACT
 native_sha256: 8AA2F918844BCE3AFE21F1204F69757A443E32EB2F2F616936B1D9BFE215F593
-updated: 2026-08-31
+updated: 2026-11-29
 ---
 
 # Character logout, select-character return, and relogin
@@ -161,6 +161,14 @@ reconexão TCP e migração entre servidores não fazem parte deste contrato.
 - `TMFieldScene::OnPacketCNFCharacterLogout` já validava o ID, copiava
   `Score/Equip` e solicitava `TM_SELECTCHAR_STATE`.
 - O dispatcher já roteava `0x116`, e a seleção/`0x114` já retornava à Field.
+
+### Confirmed selection slot
+
+The current server records the requested slot during delayed persistence.
+The selection-scene consumer uses the confirmed slot before field creation.
+The existing transfer flow can produce a confirmation after the account
+list without a queued selection. See the
+[entry contract](../../../../../DOCS/login-dispatch.md#character-entry-confirmation).
 
 ### WYD-Go
 

@@ -38,11 +38,18 @@ CREATE INDEX IF NOT EXISTS account_leases_process_idx ON account_leases(process)
 // another process takes over its leases. Heartbeats run every third of it.
 const AccountLeaseStaleAfter = 30 * time.Second
 
-// RegisterGameProcess records this process and removes the leases of
-// processes that stopped beating. A process that fenced the previous game
-// instances at startup is the only one: it also removes the leases of every
-// other process, so players who reconnect after a restart are not refused.
-// It returns the process name.
+var (
+	// ErrGameProcessFenced means the database retired this process generation.
+	ErrGameProcessFenced = errors.New("store: game process registration was revoked")
+	errGameProcessStale  = errors.New("store: game process heartbeat expired")
+)
+
+// Serialize registration so overlapping replacements cannot each keep a row.
+const gameProcessRegistrationLock int64 = 0x5759444c45415345
+
+// RegisterGameProcess records this process. Exclusive registration revokes
+// only the processes in its startup fence scope. Otherwise it removes stale
+// registrations. Both modes clean up the leases of removed processes.
 func (s *PostgresStore) RegisterGameProcess() (string, error) {
 	name, exclusive := s.gameInstance, s.gameInstance != ""
 	if name == "" {
@@ -59,16 +66,21 @@ func (s *PostgresStore) RegisterGameProcess() (string, error) {
 		return "", err
 	}
 	defer func() { _ = tx.Rollback(context.Background()) }()
-	if _, err := tx.Exec(ctx, `INSERT INTO game_processes(process) VALUES($1)
-		ON CONFLICT(process) DO UPDATE SET heartbeat_at=now()`, name); err != nil {
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, gameProcessRegistrationLock); err != nil {
 		return "", err
 	}
-	// An exclusive process ends the processes that its fence covers: every
-	// game process, or for a channel process its channel's previous process
-	// and a previous whole-server process.
+	// A fenced store has one identity for its lifetime, including after replacement.
+	if exclusive && s.leaseProcess.Load() != nil {
+		return "", errors.New("store: game process already registered")
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO game_processes(process) VALUES($1)`, name); err != nil {
+		return "", err
+	}
+	// Exclusive registration must leave peer identities available to renew
+	// after an outage, even when their leases were eligible for takeover.
 	if _, err := tx.Exec(ctx, `DELETE FROM game_processes WHERE process <> $2
 		AND (($4 AND (NOT $5 OR process LIKE $1 OR process ~ '^wydgo-game/[0-9a-f]+$'))
-			OR heartbeat_at < now() - make_interval(secs => $3))`,
+			OR (NOT $4 AND heartbeat_at < now() - make_interval(secs => $3)))`,
 		gameInstancePrefix(s.fenceChannel)+"%", name, AccountLeaseStaleAfter.Seconds(), exclusive, s.fenceChannel != 0); err != nil {
 		return "", err
 	}
@@ -83,13 +95,36 @@ func (s *PostgresStore) RegisterGameProcess() (string, error) {
 	return name, nil
 }
 
-// HeartbeatGameProcess renews this process's liveness.
-func (s *PostgresStore) HeartbeatGameProcess(process string) error {
-	ctx, cancel := s.postgresContext()
+// HeartbeatGameProcess renews an existing process generation.
+func (s *PostgresStore) HeartbeatGameProcess(parent context.Context, process string) error {
+	ctx, cancel := s.postgresOperationContext(parent)
 	defer cancel()
-	_, err := s.pool.Exec(ctx, `INSERT INTO game_processes(process) VALUES($1)
-		ON CONFLICT(process) DO UPDATE SET heartbeat_at=now()`, process)
-	return err
+	tag, err := s.pool.Exec(ctx, `UPDATE game_processes SET heartbeat_at=clock_timestamp() WHERE process=$1`, process)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrGameProcessFenced
+	}
+	return nil
+}
+
+// Lock the generation before any account or ticket row. Replacement waits
+// for transactions that acquired this lock. Renewal can update the timestamp.
+func lockLiveGameProcess(ctx context.Context, tx pgx.Tx, process string) error {
+	var live bool
+	err := tx.QueryRow(ctx, `SELECT heartbeat_at >= clock_timestamp() - make_interval(secs => $2)
+		FROM game_processes WHERE process=$1 FOR KEY SHARE`, process, AccountLeaseStaleAfter.Seconds()).Scan(&live)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrGameProcessFenced
+	}
+	if err != nil {
+		return err
+	}
+	if !live {
+		return errGameProcessStale
+	}
+	return nil
 }
 
 // ClaimAccountLease gives the account to this process and session. It
@@ -107,6 +142,9 @@ func (s *PostgresStore) ClaimAccountLease(account, process string, channel byte,
 		return "", err
 	}
 	defer func() { _ = tx.Rollback(context.Background()) }()
+	if err := lockLiveGameProcess(ctx, tx, process); err != nil {
+		return "", err
+	}
 	var pending bool
 	if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM channel_tickets
 		WHERE account_key=$1 AND consumed_by IS NULL AND expires_at > now())`, key).Scan(&pending); err != nil {
@@ -204,15 +242,21 @@ func (s *PostgresStore) ReconcileAccountLeases(process string, held []string) er
 func (s *PostgresStore) ReleaseProcessLeases(process string) error {
 	ctx, cancel := s.postgresContext()
 	defer cancel()
-	if _, err := s.pool.Exec(ctx, `DELETE FROM account_leases WHERE process=$1`, process); err != nil {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
 		return err
 	}
-	_, err := s.pool.Exec(ctx, `DELETE FROM game_processes WHERE process=$1`, process)
-	return err
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	if _, err := tx.Exec(ctx, `DELETE FROM game_processes WHERE process=$1`, process); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM account_leases WHERE process=$1`, process); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }
 
-// ErrAccountLeaseFenced rejects an account write of a process that does not
-// own the account: another live process holds its lease.
+// ErrAccountLeaseFenced rejects an account write that lost its process or lease.
 var ErrAccountLeaseFenced = errors.New("store: another game process owns the account")
 
 var metricAccountLeaseFenced = expvar.NewInt("postgres_account_lease_fenced_total")
@@ -227,6 +271,13 @@ var metricAccountLeaseFenced = expvar.NewInt("postgres_account_lease_fenced_tota
 func (s *PostgresStore) persistAccountSnapshots(ctx context.Context, tx pgx.Tx,
 	snapshots []*accountSnapshot, createOnly bool) error {
 	if process := s.leaseProcess.Load(); process != nil && len(snapshots) > 0 {
+		if err := lockLiveGameProcess(ctx, tx, *process); err != nil {
+			if errors.Is(err, ErrGameProcessFenced) || errors.Is(err, errGameProcessStale) {
+				metricAccountLeaseFenced.Add(1)
+				return errors.Join(ErrAccountLeaseFenced, err)
+			}
+			return err
+		}
 		keys := make([]string, len(snapshots))
 		expected := make(map[string]int64)
 		for i, snapshot := range snapshots {

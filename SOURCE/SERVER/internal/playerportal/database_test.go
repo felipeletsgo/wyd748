@@ -74,8 +74,12 @@ func TestPlayerDatabaseIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := account.Authenticate(writer, "webplayer", "Safe1234"); err != nil {
+	registered, err := account.Authenticate(writer, "webplayer", "Safe1234")
+	if err != nil {
 		t.Fatalf("native game authentication rejected web registration: %v", err)
+	}
+	if !account.ValidStarterCargo(&registered.Cargo) || a.Cargo != registered.Cargo {
+		t.Fatal("web registration did not persist and return the three bound rewards")
 	}
 	for _, name := range []string{"WebPlayer", "WEBPLAYER"} {
 		if _, err := account.Create(db, name, "Safe1234", "Safe1234"); !errors.Is(err, account.ErrUsernameUnavailable) {
@@ -127,6 +131,7 @@ func TestPlayerDatabaseIntegration(t *testing.T) {
 	} {
 		invalid := *a
 		invalid.Name = "BadPlayer"
+		invalid.Cargo = [model.MaxCargo]model.Item{}
 		payload, _ := json.Marshal(&invalid)
 		_, err := db.pool.Exec(ctx, "INSERT INTO accounts(name_key,payload) VALUES('badplayer',"+mutation+")", string(payload))
 		var pgerr *pgconn.PgError
@@ -173,12 +178,12 @@ func TestPlayerDatabaseIntegration(t *testing.T) {
 	a.Chars[0].Equip[15] = model.Item{Index: 101}
 	a.Chars[0].Inv[0] = model.Item{Index: 412, Eff: [6]byte{61, 255}}
 	a.Chars[0].Inv[62] = model.Item{Index: 2330, Eff: [6]byte{61, 200}}
-	a.Cargo[119] = model.Item{Index: 413, Eff: [6]byte{43, 9, 61, 10}}
+	a.Cargo[125] = model.Item{Index: 413, Eff: [6]byte{43, 9, 61, 10}}
 	a.CargoGold = 4000000000
 	if err := writer.SaveAccount(a); err != nil {
 		t.Fatal(err)
 	}
-	testProgressionSchemaUpgrade(t, owner, ownerURL)
+	testProgressionSchemaReopen(t, owner, ownerURL)
 	testSavedPublicGuildsDatabase(t, ctx, writer, owner, db)
 	if _, err := account.Authenticate(db, "WebPlayer", "Safe1234"); err != nil {
 		t.Fatal(err)
@@ -336,7 +341,9 @@ func TestPlayerDatabaseIntegration(t *testing.T) {
 		t.Fatalf("inventory snapshot: %+v %v", inventory, err)
 	}
 	cargo, err := db.Cargo(ctx, "WEBPLAYER")
-	if err != nil || cargo.Capacity != 120 || cargo.Gold == nil || *cargo.Gold != 4000000000 || cargo.CharacterSlot != nil || len(cargo.Items) != 1 || cargo.Items[0].Slot != 119 || !cargo.AsOf.Equal(savedAt) {
+	if err != nil || cargo.Capacity != 126 || cargo.Gold == nil || *cargo.Gold != 4000000000 || cargo.CharacterSlot != nil ||
+		len(cargo.Items) != 4 || cargo.Items[0].Slot != 0 || cargo.Items[1].Slot != 1 ||
+		cargo.Items[2].Slot != 2 || cargo.Items[3].Slot != 125 || !cargo.AsOf.Equal(savedAt) {
 		t.Fatalf("Cargo snapshot: %+v %v", cargo, err)
 	}
 	for _, slot := range []int{-1, 1, 4} {
@@ -353,13 +360,13 @@ func TestPlayerDatabaseIntegration(t *testing.T) {
 	if _, err := db.Cargo(cancelled, "WebPlayer"); err == nil {
 		t.Fatal("cancelled Cargo query succeeded")
 	}
-	emptyCargo, err := db.Cargo(ctx, "RacePlayer")
-	if err != nil || emptyCargo.Items == nil || len(emptyCargo.Items) != 0 || emptyCargo.Gold == nil || *emptyCargo.Gold != 0 {
-		t.Fatalf("empty Cargo is not a zero balance and empty list: %+v %v", emptyCargo, err)
+	raceCargo, err := db.Cargo(ctx, "RacePlayer")
+	if err != nil || len(raceCargo.Items) != 3 || raceCargo.Gold == nil || *raceCargo.Gold != 0 {
+		t.Fatalf("concurrent registrations did not leave exactly one package: %+v %v", raceCargo, err)
 	}
 	// Deliberately corrupt only this disposable fixture to prove SQL excludes
 	// reserved ABI cells even when persisted data bypasses model validation.
-	if _, err := owner.Exec(ctx, `UPDATE accounts SET payload=jsonb_set(jsonb_set(payload,'{chars,0,inv,63}','{"index":999,"uid":"reserved-secret"}'),'{cargo,120}','{"index":999,"uid":"reserved-secret"}') WHERE name_key='webplayer'`); err != nil {
+	if _, err := owner.Exec(ctx, `UPDATE accounts SET payload=jsonb_set(jsonb_set(payload,'{chars,0,inv,63}','{"index":999,"uid":"reserved-secret"}'),'{cargo,126}','{"index":999,"uid":"reserved-secret"}') WHERE name_key='webplayer'`); err != nil {
 		t.Fatal(err)
 	}
 	for _, read := range []func() (StorageSnapshot, error){

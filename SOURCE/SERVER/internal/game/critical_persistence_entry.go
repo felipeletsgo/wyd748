@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"wydgo/internal/model"
-	"wydgo/internal/wire"
 )
 
 // prepareCriticalCharacterEntry leaves the authenticated selection state intact
@@ -143,8 +142,7 @@ func (w *World) continueCriticalCharacterEntry(p, planned *Player, changed bool,
 			// replay of the accepted operation and never reloads the sidecar.
 			return w.continueCriticalCharacterEntry(p, planned, false, startedAt)
 		}, w.rejectDetachedProposal("character entry", "", func(p *Player) {
-			// The selection screen stays active; the player can select again.
-			p.Session.Send(wire.MessagePanel(w.msgFor(p, "_WG_Character_Could_Not_Prepared_Try_Again")))
+			w.rejectCharacterEntry(p, "_WG_Character_Could_Not_Prepared_Try_Again")
 		}, p))
 	return err
 }

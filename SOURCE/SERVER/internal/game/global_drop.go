@@ -4,12 +4,14 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"log"
 	"strings"
 	"time"
 
 	"wydgo/internal/control"
 	"wydgo/internal/model"
+	"wydgo/internal/store"
 )
 
 // MODERNIZACAO_COMPATIVEL: ordinary item delivery, no new client packet.
@@ -76,6 +78,7 @@ func (w *World) globalDropSnapshot() control.GlobalDropStatus {
 	s := control.GlobalDropStatus{}
 	if w.globalDrop != nil {
 		s = w.globalDrop.status
+		s.Reserved = w.globalDrop.reserved
 	}
 	s.Version, s.Epoch, s.AsOf = 1, w.globalDropEpoch, w.now().UTC()
 	return s
@@ -192,11 +195,13 @@ func (w *World) tickGlobalDrop(now time.Time) {
 	}
 }
 
-// Reservation prevents a multi-target kill from exceeding the cap before the
-// shared account transaction is committed. Failed saves release reservations.
+// Reserve one slot until the inventory transaction or ground delivery settles.
 type globalDropReservation struct {
-	event   *globalDropState
-	settled bool
+	event      *globalDropState
+	owner      groundOwner
+	inventory  bool
+	unresolved bool
+	settled    bool
 }
 
 func (w *World) settleGlobalDrop(r *globalDropReservation, delivered bool) {
@@ -205,6 +210,9 @@ func (w *World) settleGlobalDrop(r *globalDropReservation, delivered bool) {
 	}
 	r.settled = true
 	r.event.reserved--
+	if r.unresolved {
+		r.event.status.Unresolved--
+	}
 	if delivered {
 		r.event.status.Dropped++
 	}
@@ -212,6 +220,34 @@ func (w *World) settleGlobalDrop(r *globalDropReservation, delivered bool) {
 		w.endGlobalDrop("quantity")
 	}
 }
+
+func (w *World) completeGlobalDropWrite(c *criticalContinuation, err error) {
+	final := err == nil || store.IsWriteRejected(err) && !errors.Is(err, errCriticalPersistenceIndeterminate)
+	w.reconcileGlobalDropWrite(c, final, err == nil)
+}
+
+// The kill callbacks have finished or been discarded. A ground drop counts
+// only at registration. An inventory grant counts on a durable commit.
+func (w *World) reconcileGlobalDropWrite(c *criticalContinuation, final, committed bool) {
+	pending := c.globalDrops[:0]
+	for _, reward := range c.globalDrops {
+		if reward.settled {
+			continue
+		}
+		if final || !reward.inventory {
+			w.settleGlobalDrop(reward, committed && reward.inventory)
+			continue
+		}
+		if !reward.unresolved {
+			reward.unresolved = true
+			reward.event.status.Unresolved++
+		}
+		pending = append(pending, reward)
+	}
+	clear(c.globalDrops[len(pending):])
+	c.globalDrops = pending
+}
+
 func (w *World) planGlobalDrop(p *Player, m *Mob) []plannedDrop {
 	w.tickGlobalDrop(w.now())
 	e := w.globalDrop
@@ -230,8 +266,8 @@ func (w *World) planGlobalDrop(p *Player, m *Mob) []plannedDrop {
 	}
 	slots, received := w.receiveLoot(p.Char, item, -1)
 	e.reserved++
-	reservation := &globalDropReservation{event: e}
-	if received && len(slots) > 0 {
+	reservation := &globalDropReservation{event: e, owner: groundOwner{uid: p.Char.UID}, inventory: received && len(slots) > 0}
+	if reservation.inventory {
 		planned := make([]plannedDrop, 0, len(slots))
 		for _, pos := range slots {
 			planned = append(planned, plannedDrop{player: p, inventoryPos: pos, item: p.Char.Inv[pos],
@@ -240,6 +276,7 @@ func (w *World) planGlobalDrop(p *Player, m *Mob) []plannedDrop {
 		planned[0].globalDrop = reservation
 		return planned
 	}
+	reservation.owner.party = p.Party
 	return []plannedDrop{{player: p, inventoryPos: -1, item: item, x: m.X, y: m.Y,
 		instanceID: strings.TrimSpace(m.InstanceID), source: "global-drop", sourceSlot: -1,
 		globalDrop: reservation}}

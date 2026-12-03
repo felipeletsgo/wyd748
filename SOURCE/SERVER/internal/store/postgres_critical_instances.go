@@ -58,10 +58,9 @@ func (s *PostgresStore) SaveCriticalInstanceRows(state *model.InstanceStateSnaps
 		if err := s.persistAccountSnapshots(ctx, tx, snapshots, false); err != nil {
 			return err
 		}
-		return writeInstanceRows(ctx, tx, state, keys)
+		return s.writeOwnedInstanceRows(ctx, tx, state, keys, len(snapshots) != 0)
 	}); err != nil {
 		return err
 	}
-	s.scheduleInstanceExport()
 	return nil
 }

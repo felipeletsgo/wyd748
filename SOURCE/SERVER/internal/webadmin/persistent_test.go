@@ -171,7 +171,7 @@ func TestAccountPersistentReaderProjectsDirectory(t *testing.T) {
 		}},
 	}}).(*accountPersistentReader)
 	reader.now = func() time.Time { return now }
-	got, err := reader.Accounts(context.Background(), "FIX", "", 20)
+	got, err := reader.Accounts(context.Background(), "DirectoryMaxA", "", 20)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -196,7 +196,7 @@ func TestAccountPersistentReaderDirectoryRejectsCanceledAndInvalidRequests(t *te
 		t.Fatalf("nil directory reader: %v", err)
 	}
 	reader := NewAccountPersistentReader(persistentAccounts{})
-	if _, err := reader.Accounts(context.Background(), strings.Repeat("a", 13), "", 20); !errors.Is(err, ErrInvalidAccountDirectory) {
+	if _, err := reader.Accounts(context.Background(), strings.Repeat("a", 14), "", 20); !errors.Is(err, ErrInvalidAccountDirectory) {
 		t.Fatalf("long account directory key accepted: %v", err)
 	}
 	if _, err := reader.Accounts(nil, "", "", 20); !errors.Is(err, ErrInvalidAccountDirectory) {
@@ -208,6 +208,7 @@ func TestAccountPersistentReaderDirectoryRejectsCanceledAndInvalidRequests(t *te
 	}{
 		{search: "player-name", limit: 20},
 		{cursor: "inválido", limit: 20},
+		{cursor: "directorymaxa", limit: 20},
 		{limit: 0},
 		{limit: 51},
 	} {

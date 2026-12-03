@@ -89,6 +89,15 @@ func (w *World) activateTimedItem(item *model.Item, slot byte, now time.Time) (b
 		return false, errors.New("timed item has no server UID")
 	}
 	duration := w.timedItemDuration(*item, slot)
+	if slot == fairySlot && isFairyIndex(item.Index) && item.HasNoTradeEffect() {
+		for i := 0; i < len(item.Eff); i += 2 {
+			if item.Eff[i] == model.EffectWDay && item.Eff[i+1] > 0 {
+				duration = time.Duration(item.Eff[i+1]) * 24 * time.Hour
+				item.Eff[i], item.Eff[i+1] = 0, 0
+				break
+			}
+		}
+	}
 	activated := now.UTC().Unix()
 	item.ActivatedUnix = activated
 	item.ExpiresUnix = time.Unix(activated, 0).UTC().Add(duration).Unix()
@@ -149,35 +158,52 @@ func restoreTimedAccountItems(account *model.Account, snapshot timedAccountItems
 // except paused fairies carried or stored in Cargo. The caller
 // owns the save/rollback boundary and must not publish these removals first.
 func expireTimedAccountItems(account *model.Account, now time.Time) []timedItemRemoval {
+	removals := findExpiredTimedAccountItems(account, now)
+	applyTimedItemRemovals(account, removals)
+	return removals
+}
+
+func findExpiredTimedAccountItems(account *model.Account, now time.Time) []timedItemRemoval {
 	if account == nil {
 		return nil
 	}
+	unix := now.Unix()
 	expired := func(item model.Item) bool {
-		return item.Index != 0 && item.PausedUnix == 0 && item.ExpiresUnix > 0 && item.ExpiresUnix <= now.Unix()
+		return item.Index != 0 && item.PausedUnix == 0 && item.ExpiresUnix > 0 && item.ExpiresUnix <= unix
 	}
-	removals := make([]timedItemRemoval, 0, 2)
+	var removals []timedItemRemoval
 	for charIndex := range account.Chars {
 		ch := &account.Chars[charIndex]
 		for slot := range ch.Equip {
 			if expired(ch.Equip[slot]) {
-				ch.Equip[slot] = model.Item{}
 				removals = append(removals, timedItemRemoval{charIndex: charIndex, place: placeEquip, slot: byte(slot)})
 			}
 		}
 		for slot := range ch.Inv {
 			if expired(ch.Inv[slot]) {
-				ch.Inv[slot] = model.Item{}
 				removals = append(removals, timedItemRemoval{charIndex: charIndex, place: placeInv, slot: byte(slot)})
 			}
 		}
 	}
 	for slot := range account.Cargo {
 		if expired(account.Cargo[slot]) {
-			account.Cargo[slot] = model.Item{}
 			removals = append(removals, timedItemRemoval{charIndex: -1, place: placeStorage, slot: byte(slot)})
 		}
 	}
 	return removals
+}
+
+func applyTimedItemRemovals(account *model.Account, removals []timedItemRemoval) {
+	for _, removal := range removals {
+		switch removal.place {
+		case placeStorage:
+			account.Cargo[removal.slot] = model.Item{}
+		case placeEquip:
+			account.Chars[removal.charIndex].Equip[removal.slot] = model.Item{}
+		case placeInv:
+			account.Chars[removal.charIndex].Inv[removal.slot] = model.Item{}
+		}
+	}
 }
 
 func (w *World) prepareTimedEquipmentForEnter(p *Player, now time.Time) error {
@@ -245,6 +271,78 @@ func (w *World) planTimedEquipmentForEnter(p *Player, now time.Time) (bool, erro
 
 const timedItemSweepInterval = time.Minute
 
+func timedMountDeadline(ch *model.Char) int64 {
+	item := ch.Equip[mountSlot]
+	if item.Index == 0 || item.PausedUnix != 0 || item.ExpiresUnix <= 0 {
+		return 0
+	}
+	return item.ExpiresUnix
+}
+
+func (w *World) trackTimedMount(p *Player) {
+	deadline := timedMountDeadline(p.Char)
+	if deadline != p.expiredMountDeadline {
+		p.expiredMountDeadline, p.expiredMountScore = 0, nil
+	}
+	if deadline == 0 || deadline == p.expiredMountDeadline {
+		delete(w.mountDeadlines, p)
+		return
+	}
+	if w.mountDeadlines == nil {
+		w.mountDeadlines = make(map[*Player]int64)
+	}
+	w.mountDeadlines[p] = deadline
+	if w.nextMountDeadline == 0 || deadline < w.nextMountDeadline {
+		w.nextMountDeadline = deadline
+	}
+}
+
+func (w *World) expireTimedMountBonuses(now time.Time) {
+	if w.shuttingDown || w.nextMountDeadline == 0 || now.Unix() < w.nextMountDeadline {
+		return
+	}
+	w.nextMountDeadline = 0
+	for p, deadline := range w.mountDeadlines {
+		if deadline > now.Unix() {
+			if w.nextMountDeadline == 0 || deadline < w.nextMountDeadline {
+				w.nextMountDeadline = deadline
+			}
+			continue
+		}
+		delete(w.mountDeadlines, p)
+		if !p.InWorld || p.Char == nil || p.PersistencePoisoned || timedMountDeadline(p.Char) != deadline {
+			continue
+		}
+		w.applyDuePlayerMovement(p, time.Unix(deadline, 0))
+		p.expiredMountDeadline = deadline
+		if w.criticalPlayerReserved(p) {
+			// Gameplay stays fenced. Publish a detached score while the pending
+			// write still owns the live account and its rejection checks.
+			projected := cloneCharacterState(p.Char)
+			w.recalcExtendedPlayer(&projected)
+			p.expiredMountScore = projected.RuntimeScore
+		} else {
+			w.recalcPlayer(p.Char)
+		}
+		if p.MovePublished {
+			w.publishPlayerStop(p)
+			if p.Session != nil && !p.Session.IsClosed() {
+				p.Session.Send(wire.ActionRouteCorrection(p.ID, p.X, p.Y))
+			}
+		}
+		if p.Session != nil && !p.Session.IsClosed() {
+			p.Session.Send(playerScorePacket(p))
+		}
+		w.refreshAppearance(p)
+	}
+}
+
+func (w *World) finishTimedMountExpiry(p *Player) {
+	if p.expiredMountScore != nil && p.InWorld && p.Char != nil && !w.criticalPlayerReserved(p) {
+		w.recalcPlayer(p.Char)
+	}
+}
+
 // tickTimedItems removes expired UID instances with persist-before-publish.
 // A failed save restores every location, so an item can never disappear only
 // from RAM while its UID remains alive in PostgreSQL.
@@ -275,11 +373,12 @@ func (w *World) tickTimedItems(now time.Time) {
 			}
 			continue
 		}
-		snapshot := snapshotTimedAccountItems(p.Account)
-		removals := expireTimedAccountItems(p.Account, now)
+		removals := findExpiredTimedAccountItems(p.Account, now)
 		if len(removals) == 0 {
 			continue
 		}
+		snapshot := snapshotTimedAccountItems(p.Account)
+		applyTimedItemRemovals(p.Account, removals)
 		if err := w.saveAccount(p.Account); err != nil {
 			restoreTimedAccountItems(p.Account, snapshot)
 			log.Printf("[#%d] failed to expire timed equipment: %v", p.ID, err)

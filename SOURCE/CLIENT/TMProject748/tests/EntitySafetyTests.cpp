@@ -2,6 +2,7 @@
 #include "../internal/game/entities/HumanMovementPolicy.h"
 #include "../internal/application/ActorLifetime.h"
 #include "../internal/application/ClientSendCadence.h"
+#include "../internal/application/SkillRequestPolicy.h"
 #include "SourceMethod.h"
 
 #include <algorithm>
@@ -314,6 +315,99 @@ int RunEntitySafetyTests(int& checks)
         "TMHuman sources located");
 
     {
+        const auto distance = [](int x, int y, int tx, int ty) {
+            return (std::max)(std::abs(tx - x), std::abs(ty - y));
+        };
+        using skill_request::ApproachDestination;
+        const auto straight = ApproachDestination(10, 10, 17, 10, 3, distance);
+        const auto diagonal = ApproachDestination(17, 10, 10, 14, 2, distance);
+        check(straight && straight->x == 14 && straight->y == 10 &&
+            diagonal && diagonal->x == 12 && diagonal->y == 14,
+            "A04 approach ends at the first tile within range on either axis or a diagonal");
+        check(!ApproachDestination(10, 10, 13, 10, 3, distance) &&
+            !ApproachDestination(10, 10, 17, 10, -1, distance) &&
+            !ApproachDestination(10, 10, 600, 10, 1, distance),
+            "A04 rejects an unnecessary approach, an invalid range or an unreachable planning bound");
+
+        const auto skills = ReadSource("internal/app/scenes/TMFieldSceneSkills.cpp");
+        const auto direct = source_contract::Method(skills,
+            "int TMFieldScene::SkillUse(int nX, int nY, WydVECTOR3 vec, unsigned int dwServerTime, "
+            "int bMoving, TMHuman* pTarget, skill_request::Invocation invocation)");
+        const auto area = source_contract::Method(skills,
+            "ExtractedFlow TMFieldScene::SendAreaSkillRequest(int& bMoving, char& cSkillIndex, unsigned int& dwServerTime, int& nCannonIndex, int& nSpecForce, STRUCT_MOB*& pMobData, TMHuman*& pOver, WydVECTOR3& vec, int& extractedResult)");
+        const auto approach = source_contract::Method(skills,
+            "int TMFieldScene::MoveIntoSkillRange(TMHuman& target, int skill, int range, unsigned int now)");
+        check(source_contract::Before(direct, "bMoving == 1 && nDX == nTX && nDY == nTY", "MoveIntoSkillRange(") &&
+            source_contract::Before(area, "bHit && pOver", "MoveIntoSkillRange(") &&
+            source_contract::Before(approach, "SetSpeed(m_bMountDead)", "GetRoute(") &&
+            source_contract::Before(approach, "if (!m_pMyHuman->GetRoute(", "m_moveSkillTargetID = target.m_dwID;"),
+            "A04 both clear paths use the existing route and keep intent only if the route can advance");
+        const auto resume = source_contract::Method(skills, "void TMFieldScene::ResumeSkillApproach(unsigned int now)");
+        const auto arrival = source_contract::Method(human,
+            "ExtractedFlow TMHuman::UpdateMoveTargetsOnArrival(unsigned int& dwServerTime, int& nRouteIndex, TMScene*& pScene, int& extractedResult)");
+        check(source_contract::Before(resume, "m_pendingMoveTarget.Due(", "GetHumanByID(") &&
+            source_contract::Before(resume, "human.ClearSkillApproach()", "SkillUse(") &&
+            source_contract::Before(resume, "skill != field_action::ResolveShortSkill(", "SkillUse(") &&
+            source_contract::Before(resume, "target->m_stScore.CurHP <= 0", "SkillUse(") &&
+            source_contract::Before(arrival, "m_eMotion == ECHAR_MOTION::ECMOTION_STAND01", "ResumeSkillApproach("),
+            "A04 resumes the same live target and skill only after movement, and leaves a rearmed segment intact");
+        const auto input = ReadSource("internal/app/scenes/TMFieldSceneInput.cpp");
+        const auto movement = ReadSource("internal/game/entities/TMHumanMovement.cpp");
+        const auto speed = source_contract::Method(ReadSource("internal/core/BasedefCombat.cpp"),
+            "int BASE_GetSpeed(STRUCT_SCORE* score)");
+        check(source_contract::Before(speed, "if (Run > 7)", "Run = 7") &&
+            movement.find("stAction.Speed = g_nMyHumanSpeed;") != std::string::npos,
+            "A04 keeps speed 7 available on the normal action route");
+        const auto cancel = source_contract::Method(movement, "void TMHuman::ClearSkillApproach()");
+        check(source_contract::Before(input, "m_pMyHuman->ClearSkillApproach();", "SetGroundMoveTarget(") &&
+            source_contract::Before(cancel, "m_pendingMoveTarget.Clear();", "m_moveSkillTargetID = 0;") &&
+            human.find("!m_moveSkillTargetID && m_pendingMoveTarget.Due(") != std::string::npos,
+            "A04 manual movement cancels its predecessor and the generic retry cannot emit a stale skill route");
+
+        const auto illusion = source_contract::Method(ReadSource("internal/game/entities/TMHumanPackets.cpp"),
+            "int TMHuman::OnPacketIllusion(MSG_STANDARD* pStd)");
+        const auto die = source_contract::Method(ReadSource("internal/game/entities/TMHumanCombat.cpp"),
+            "void TMHuman::Die()");
+        check(source_contract::Before(illusion, "g_pCurrentScene->m_pMyHuman == this", "ClearSkillApproach();") &&
+            source_contract::Before(illusion, "ClearSkillApproach();", "InitPosition(vecPosition.x,") &&
+            source_contract::Before(die, "localHuman->m_moveSkillTargetID == m_dwID", "localHuman->ClearSkillApproach();"),
+            "G14 cancels the local approach on teleport or death of its selected target");
+
+        const auto portals = ReadSource("internal/app/scenes/TMFieldSceneMovement.cpp");
+        const auto tilePrompt = source_contract::Method(portals, "int TMFieldScene::UpdateTeleportPrompt()");
+        const auto airMove = source_contract::Method(portals, "int TMFieldScene::AirMove_ShowUI(bool bShow)");
+        const auto portalList = source_contract::Method(ReadSource("internal/app/scenes/TMFieldSceneWorld.cpp"),
+            "void TMFieldScene::SetVisiblePotal(int bShow, int nPos)");
+        check(source_contract::Before(tilePrompt, "m_pMyHuman->ClearSkillApproach();", "m_pMessageBox->SetVisible(1);") &&
+            source_contract::Before(airMove, "m_pMyHuman->ClearSkillApproach();", "pPotalPanel->SetVisible(1);") &&
+            source_contract::Before(portalList, "if (bShow && m_pMyHuman)", "m_pMyHuman->ClearSkillApproach();"),
+            "G14 portal UI discards the previous approach on open");
+    }
+
+    {
+        struct ActorState
+        {
+            bool m_cDeleted = false, m_sDelayDel = false, m_dwDelayDel = false, m_cDie = false;
+            struct { int CurHP = 1; } m_stScore;
+        };
+        ActorState npc{};
+        npc.m_stScore.CurHP = 0;
+        check(human_combat::IsActiveActor(npc) && !human_combat::IsLivingActor(npc),
+            "G15 requires positive health for a hit while keeping active NPC occupancy");
+        const auto fieldCombat = ReadSource("internal/app/scenes/TMFieldSceneCombat.cpp");
+        check(source_contract::Before(fieldCombat, "while (pNode)", "human_combat::IsLivingActor(*pNode)") &&
+            source_contract::Before(source_contract::Method(combat, "void TMHuman::MoveAttack(TMHuman* pTarget)"),
+                "while (pNode)", "human_combat::IsLivingActor(*pNode)") &&
+            source_contract::Before(source_contract::Method(combat, "int TMHuman::MAutoAttack(TMHuman* pTarget, int mode)"),
+                "while (pNode)", "human_combat::IsLivingActor(*pNode)"),
+            "G15 all three Iron Spear searches visit living actors through the last node");
+        const auto route = source_contract::Method(ReadSource("internal/game/entities/TMHumanMovement.cpp"),
+            "bool TMHuman::GetRoute(IVector2 vecTarget, int nCount, int bStop, bool groundMove)");
+        check(source_contract::Before(route, "pNode == this || !human_combat::IsActiveActor(*pNode)", "pNode->m_vecRouteBuffer[47]"),
+            "G15 skips the local actor and retired actors before checking route occupancy");
+    }
+
+    {
         // C-03: no index past the seven-entry eye-fire arrays.
         const auto initObject = source_contract::Method(human, "int TMHuman::InitObject()");
         check(source_contract::Lacks(initObject, "for (int i = 8; i < 10; ++i)") &&
@@ -376,6 +470,10 @@ int RunEntitySafetyTests(int& checks)
         check(none, "TMHuman timers compare elapsed time instead of absolute deadlines");
         check(CountOf(human, "human_timer::Elapsed(") >= 8 && CountOf(animation, "human_timer::Elapsed(") == 2 &&
             CountOf(combat, "human_timer::Elapsed(") >= 6, "timer sites use the wrap-safe helper");
+        const auto attackFrame = source_contract::Method(animation, "void TMHuman::PlayAttackFrame()");
+        check(CountOf(attackFrame, "human_timer::Elapsed(now, m_dwAttackEffectTime, 100)") == 2 &&
+            CountOf(attackFrame, "m_dwAttackEffectTime = now;") == 2,
+            "both melee hands read and stamp the same effect timer");
     }
     {
         // A13-07 / A13-08 / A13-09: frame loop.

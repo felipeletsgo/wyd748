@@ -63,6 +63,13 @@ type DonateCredit struct {
 	AppliedAt *time.Time `json:"appliedAt,omitempty"`
 }
 
+// DonateCreditCursor records the position and end of one pending-credit pass.
+// Its zero value starts a new pass.
+type DonateCreditCursor struct {
+	AfterID   int64
+	ThroughID int64
+}
+
 // DonateLedgerEntry records one balance change, written in the same
 // transaction as the account.
 type DonateLedgerEntry struct {
@@ -90,8 +97,11 @@ type DonateSummary struct {
 // applied (or does not belong to the account); the transaction rolls back.
 var ErrDonateCreditApplied = errors.New("store: donate credit already applied")
 
-// ErrPremiumCatalogStale rejects a catalog save based on an outdated version.
+// ErrPremiumCatalogStale rejects a save or purchase using an outdated catalog.
 var ErrPremiumCatalogStale = errors.New("store: premium catalog changed")
+
+// ErrPremiumCatalogExhausted rejects updates at the maximum wire revision.
+var ErrPremiumCatalogExhausted = errors.New("store: premium catalog version exhausted")
 
 // ErrDonateCreditConflict reports a reused request ID with different content.
 var ErrDonateCreditConflict = errors.New("store: donate request ID reused with different content")

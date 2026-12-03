@@ -47,7 +47,7 @@ func TestCriticalInstanceConsumersRestoreBeforeAdmission(t *testing.T) {
 				w.criticalWrites = newCriticalPersistenceOwner(q)
 				switch flow {
 				case "room-move":
-					if !w.moveInstanceMembersAtomic(inst, cfg.Stages[0], nil, nil) {
+					if !w.moveInstanceMembersAtomic(inst, cfg.Stages[0], nil, nil, nil) {
 						t.Fatal("room move was not admitted")
 					}
 				case "quiz":

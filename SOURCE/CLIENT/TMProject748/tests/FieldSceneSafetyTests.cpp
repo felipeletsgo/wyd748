@@ -39,9 +39,31 @@ std::string Source(const char* relative)
 }
 }
 
+int RunSceneFrameTransitionTests(int& checks)
+{
+    const auto source = Source("SOURCE/CLIENT/TMProject748/internal/core/ObjectManager.cpp");
+    const auto frame = source_contract::Method(source, "void ObjectManager::FrameMove(unsigned int dwServerTime)");
+    const auto callback = frame.find("pCurrentNode->FrameMove(dwServerTime)");
+    const auto replaced = frame.find("if (g_pCurrentScene != pRootNode)", callback);
+    const auto stop = frame.find("break;", replaced);
+    const auto child = frame.find("pCurrentNode->m_pDown", callback);
+    const bool stopsRetiredTraversal = source_contract::InOrder(callback, replaced) &&
+        source_contract::InOrder(replaced, stop) && source_contract::InOrder(stop, child);
+    const bool skipsReplacementEffects = source_contract::Before(frame,
+        "if (g_pCurrentScene == pRootNode && g_pDevice->m_bShowEffects)",
+        "EffectFrameMove(pRootNode->m_pEffectContainer, dwServerTime);");
+
+    checks += 2;
+    if (!stopsRetiredTraversal)
+        std::fprintf(stderr, "FAIL M01: a replaced scene stops traversal before any child lookup\n");
+    if (!skipsReplacementEffects)
+        std::fprintf(stderr, "FAIL M01: the effect pass only runs on the scene updated by this frame\n");
+    return static_cast<int>(!stopsRetiredTraversal) + static_cast<int>(!skipsReplacementEffects);
+}
+
 int RunFieldSceneSafetyTests(int& checks)
 {
-    int failures = 0;
+    int failures = RunSceneFrameTransitionTests(checks);
     const auto check = [&](bool ok, const char* name) {
         ++checks;
         if (!ok) {
@@ -236,6 +258,12 @@ int RunFieldSceneSafetyTests(int& checks)
     const auto packets = Source("SOURCE/CLIENT/TMProject748/internal/app/scenes/TMSelectCharScenePackets.cpp");
     const auto selectionInput = Source("SOURCE/CLIENT/TMProject748/internal/app/scenes/TMSelectCharSceneInput.cpp");
     const auto selection = Source("SOURCE/CLIENT/TMProject748/internal/app/scenes/TMSelectCharScene.cpp");
+    const auto initializeSelection = source_contract::Method(selection, "int TMSelectCharScene::InitializeScene()");
+    check(source_contract::Before(initializeSelection, "FindControl(TME_CHAR_NAME)",
+        "nameEdit->SetPos(RenderDevice::UiPx(104.0f), RenderDevice::UiPx(331.0f))") &&
+        source_contract::Before(initializeSelection, "nameEdit->m_nMaxStringLen = 13",
+            "nameEdit->SetSize(RenderDevice::UiPx(116.0f), RenderDevice::UiPx(15.0f))"),
+        "BUG-016 the 13-character edit and hit area match the box in NewCharacter2.wyt");
     const auto createAction = selectionInput.find("if (idwControlID == 1545)");
     const auto createGuard = selectionInput.find("!m_pCreateWin->IsVisible() || !m_pBtnCreate->m_bEnable", createAction);
     const auto rejectedSend = selectionInput.find("if (!g_pSocketManager->SendPacket({stNewCharacter.Header.Type", createAction);
@@ -244,8 +272,8 @@ int RunFieldSceneSafetyTests(int& checks)
         source_contract::InOrder(rejectedSend, selectionInput.find("m_pendingCreateStarted = GetTickCount64()", createAction)),
         "CS-014 Enter shares the visible enabled button guard and only an accepted send starts a request");
     const auto reconnectCreate = source_contract::Method(selection,
-        "void TMSelectCharScene::ReconnectAfterUncertainCreation()");
-    check(source_contract::Before(selection, ">= kCreateTimeoutMs", "ReconnectAfterUncertainCreation();") &&
+        "void TMSelectCharScene::ReconnectAfterUncertainSelection()");
+    check(source_contract::Before(selection, ">= kSelectionRequestTimeoutMs", "ReconnectAfterUncertainSelection();") &&
         source_contract::Before(reconnectCreate, "g_pSocketManager->CloseSocket()", "TM_SELECTSERVER_STATE") &&
         source_contract::Before(selectionInput, "ClearCharacterCreationIntent();", "m_pCreateWin->SetVisible(0);") &&
         source_contract::Before(packets, "if (!ResolveCharacterCreation())", "ReloadCharList(RELOAD_CHARLIST_TYPE::CREATE_CHARACTER)") &&
@@ -257,10 +285,57 @@ int RunFieldSceneSafetyTests(int& checks)
     const auto transition = packets.find("TM_FIELD_STATE", snapshot);
     check(snapshot != std::string::npos && equipment < transition && carry < transition,
         "A09-10 login clears invalid catalog indices before entering the field");
+    const auto confirm = source_contract::Method(packets, "void TMSelectCharScene::HandleCharacterLogin(char* buf)");
+    const auto input = source_contract::Method(selectionInput,
+        "int TMSelectCharScene::OnControlEvent(unsigned int idwControlID, unsigned int idwEvent)");
+    const auto mouse = source_contract::Method(selectionInput,
+        "int TMSelectCharScene::OnMouseEvent(unsigned int dwFlags, unsigned int wParam, int nX, int nY)");
+    check(source_contract::Before(input, "if (m_pendingLogin)", "RequestCharacterLogin(loginSender, nSlot)") &&
+        source_contract::Before(input, "RequestCharacterLogin(loginSender, nSlot)", "m_pendingLogin = PendingLogin") &&
+        source_contract::Before(mouse, "if (m_pendingLogin)", "OnMouseEventWhileSelecting(pOver)") &&
+        source_contract::Before(selection, "now - m_pendingLogin->Started >= kSelectionRequestTimeoutMs", "ReconnectAfterUncertainSelection();"),
+        "HS-002 an accepted request holds the selected character until confirmation or reconnect");
+    check(source_contract::Before(confirm, "selection_slot::IsValid(slot)", "m_stSelCharData.MobName[slot]") &&
+        source_contract::Before(confirm, "m_pendingLogin->Slot != slot", "m_cCharacterSlot = static_cast<char>(slot)") &&
+        source_contract::Before(confirm, "m_stSelCharData.Guild[slot] = login->MOB.Guild", "TM_FIELD_STATE"),
+        "HS-002 the confirmed slot and its guild are installed before field materialization");
+    const auto rejected = source_contract::Method(packets, "case MSG_CNFCharacterLoginFail_Opcode:");
+    check(source_contract::Before(rejected, "if (m_pendingLogin)", "m_pendingLogin.reset();") &&
+        source_contract::Before(rejected, "m_pendingLogin.reset();", "ShowCharacterOperationMessage(21);"),
+        "G01 a character entry rejection settles only a pending selection");
     const auto deleted = packets.find("void TMSelectCharScene::HandleCharacterDeleted");
     check(packets.find("m_cCharacterSlot = -1", deleted) < packets.find("OnControlEvent(4616", deleted),
         "A07-05 deletion clears selection before the controls and models reload");
+    const auto deleteReply = source_contract::Method(packets, "void TMSelectCharScene::HandleCharacterDeleted(char* buf)");
+    check(!deleteReply.empty() && deleteReply.find("m_pendingLogin") == std::string::npos,
+        "DA-01 a deletion reply leaves entry pending until its own result arrives");
     const auto scene = Source("SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldScene.cpp");
+    const auto fieldControl = source_contract::Method(scene,
+        "int TMFieldScene::OnControlEvent(unsigned int idwControlID, unsigned int idwEvent)");
+    const auto goldEdit = source_contract::From(fieldControl, "if (idwControlID == E_INPUT_GOLD)");
+    check(source_contract::Before(goldEdit, "if (idwEvent != 0", "OnControlEvent(B_IG_OK, 0)"),
+        "G08 only the Enter event from the gold editor can confirm");
+
+    const auto fieldChat = Source("SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneChat.cpp");
+    const auto humanPackets = Source("SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanPackets.cpp");
+    const auto affects = source_contract::Method(humanPackets, "int TMHuman::OnPacketUpdateAffect(MSG_STANDARD* pStd)");
+    const auto score = source_contract::Method(humanPackets, "int TMHuman::OnPacketUpdateScore(MSG_STANDARD* pStd)");
+    const auto hud = Source("SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneUI.cpp");
+    const auto automation = Source("SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneAutomation.cpp");
+    check(source_contract::Before(affects, "memcpy(m_stAffect, pUpdateAffect->Affect", "m_ownerAffectReceivedAt = dwServerTime") &&
+        score.find("memcpy(m_usAffect, pUpdateScore->Affect") != std::string::npos &&
+        score.find("m_ownerAffectReceivedAt") == std::string::npos &&
+        hud.find("dwServerTime - m_ownerAffectReceivedAt") != std::string::npos &&
+        automation.find("dwServerTime, m_ownerAffectReceivedAt") != std::string::npos,
+        "DA-02 owner HUD and rebuff timing follow full affects across score-only updates");
+    for (const auto& whisper : {
+        source_contract::Method(fieldChat, "int TMFieldScene::OnPacketMessageWhisper(MSG_MessageWhisper* pMsg)"),
+        source_contract::Method(humanPackets, "int TMHuman::OnPacketMessageWhisper(MSG_MessageWhisper* pMsg)")}) {
+        check(whisper.find("pMsg->String[0] == '=' && pMsg->Color == kWhisperPartyColor") != std::string::npos &&
+            whisper.find("pMsg->String[0] == '@' && pMsg->Color == kWhisperChannelColor") != std::string::npos &&
+            whisper.find("pMsg->String[0] == '-' && pMsg->Color == kWhisperChannelColor") != std::string::npos,
+            "G05 both receive paths use channel color before consuming a private prefix");
+    }
     const auto shopReceipt = source_contract::Method(
         Source("SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneMerchant.cpp"),
         "int TMFieldScene::OnPacketBuy(MSG_STANDARD* pStd)");
@@ -318,6 +393,25 @@ int RunFieldSceneSafetyTests(int& checks)
     rejection.String[87] = 'a';
     check(field_action_notice::ReadRejection(rejection) == Rejection::None,
         "CS-124/131 require legacy text termination before trailer");
+    MSG_MessagePanel transferRefusal{};
+    transferRefusal.Header.Size = sizeof(transferRefusal);
+    transferRefusal.Header.Type = MSG_MessagePanel_Opcode;
+    const unsigned char transferSuffix[]{'W', 'Y', 'C', '1', 0xA7, 0x3E, 1, 0x53};
+    std::memcpy(transferRefusal.String + 88, transferSuffix, sizeof(transferSuffix));
+    check(channel_transfer_notice::ReadRefusedRequest(transferRefusal) == 0x53013EA7 &&
+        field_action_notice::ReadRejection(transferRefusal) == Rejection::None,
+        "G26 a valid channel receipt echoes the exact ID without settling another action");
+    transferRefusal.Header.ID = 17;
+    check(channel_transfer_notice::ReadRefusedRequest(transferRefusal) == 0,
+        "G26 an actor-addressed notice cannot settle channel transfer");
+    transferRefusal.Header.ID = 0;
+    transferRefusal.String[91] = '2';
+    check(channel_transfer_notice::ReadRefusedRequest(transferRefusal) == 0,
+        "G26 an unknown receipt version cannot settle channel transfer");
+    transferRefusal.String[91] = '1';
+    transferRefusal.String[87] = 'x';
+    check(channel_transfer_notice::ReadRefusedRequest(transferRefusal) == 0,
+        "G26 require termination before the receipt");
     const auto placeSymbol = source_contract::Method(reelSource,
         "void PlaceReelSymbol(SPanel* panel, float x, int y, float width, int height, bool visible)");
     check(!placeSymbol.empty() && placeSymbol.find("SetPos(RenderDevice::UiPx(x), top * RenderDevice::m_fUIScaleY)") != std::string::npos &&
@@ -333,7 +427,8 @@ int RunFieldSceneSafetyTests(int& checks)
 
     const auto skillsSource = Source("SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneSkills.cpp");
     const auto cannonSkill = source_contract::Method(skillsSource,
-        "int TMFieldScene::SkillUse(int nX, int nY, WydVECTOR3 vec, unsigned int dwServerTime, int bMoving, TMHuman* pTarget)");
+        "int TMFieldScene::SkillUse(int nX, int nY, WydVECTOR3 vec, unsigned int dwServerTime, "
+        "int bMoving, TMHuman* pTarget, skill_request::Invocation invocation)");
     const auto cannonCase = cannonSkill.find("case 97:");
     const auto cannonBlockEnd = cannonCase != std::string::npos
         ? cannonSkill.find("if (m_pMyHuman->m_eMotion", cannonCase) : std::string::npos;

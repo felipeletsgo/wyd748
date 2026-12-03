@@ -3,6 +3,7 @@ package game
 import (
 	"context"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -66,7 +67,7 @@ func TestChannelOutboxCarriesChatBetweenProcessesPostgres(t *testing.T) {
 	go two.outbox.Run(run, two)
 	time.Sleep(300 * time.Millisecond) // readers take their start time
 
-	one.deliverWhisper(sender.Session, sender, "Member", "hello across")
+	one.onMessageWhisper(sender.Session, whisperPacket("Member", "@@hello across"))
 	one.sendGuildChat(sender, "-guild line")
 	one.outbox.publish(outboxGlobalChat, outboxPayload{Sender: "Sender", Message: "=global line"})
 	one.staffBroadcast("staff line")
@@ -96,9 +97,8 @@ func TestChannelOutboxCarriesChatBetweenProcessesPostgres(t *testing.T) {
 			}
 		}
 	}
-	joined := strings.Join(received[member], "|")
-	for _, want := range []string{"hello across", "-guild line", "=global line", "staff line"} {
-		if !strings.Contains(joined, want) {
+	for _, want := range []string{"@@hello across", "-guild line", "=global line", "staff line"} {
+		if !slices.Contains(received[member], want) {
 			t.Fatalf("member missed %q: %q", want, received[member])
 		}
 	}

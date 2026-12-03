@@ -27,6 +27,19 @@ void TMHuman::SetTabLabel(const char* text, unsigned char color)
     }
 }
 
+bool TMHuman::IsHiddenFromObserver() const
+{
+    const auto* observer = g_pCurrentScene->m_pMyHuman;
+    return m_cHide || (m_cShadow == 1 && observer != this && (!observer || !observer->m_JewelGlasses));
+}
+
+void TMHuman::ClearMouseOver()
+{
+    m_bMouseOver = 0;
+    if (g_pCurrentScene->m_pMouseOverHuman == this)
+        g_pCurrentScene->m_pMouseOverHuman = nullptr;
+}
+
 int TMHuman::IsMouseOver()
 {
     if (m_dwDelayDel)
@@ -42,9 +55,9 @@ int TMHuman::IsMouseOver()
         m_bMouseOver = 0;
         return 0;
     }
-    if (m_cHide || m_cShadow == 1 && g_pCurrentScene->m_pMyHuman != this && (!g_pCurrentScene->m_pMyHuman || !g_pCurrentScene->m_pMyHuman->m_JewelGlasses))
+    if (IsHiddenFromObserver())
     {
-        m_bMouseOver = 0;
+        ClearMouseOver();
         return 0;
     }
 
@@ -713,11 +726,8 @@ void TMHuman::LabelPosition()
                         m_pMountHPBar->Update();
                         m_pProgressBar->Update();
                         m_pProgressBar1->Update();
-                        m_pProgressBar->m_GCProgress.nWidth = m_pProgressBar->m_nProgressWidth - 4.0f;
                         m_pProgressBar->m_GCProgress.nHeight = m_pProgressBar->m_nHeight - 4.0f;
-                        m_pProgressBar1->m_GCProgress.nWidth = m_pProgressBar1->m_nProgressWidth - 3.5f;
                         m_pProgressBar1->m_GCProgress.nHeight = m_pProgressBar1->m_nHeight - 5.0f;
-                        m_pMountHPBar->m_GCProgress.nWidth = m_pMountHPBar->m_nProgressWidth - 4.0f;
                         m_pMountHPBar->m_GCProgress.nHeight = m_pMountHPBar->m_nHeight - 4.0f;
                     }
 
@@ -1191,14 +1201,11 @@ void TMHuman::LabelPosition2()
 
                         m_pMountHPBar->Update();
                         m_pProgressBar->Update();
-                        m_pProgressBar->m_GCProgress.nWidth = m_pProgressBar->m_nProgressWidth;
                         m_pProgressBar->m_GCProgress.nHeight = m_pProgressBar->m_nHeight - 4.0f;
 
                         m_pProgressBar1->Update();
-                        m_pProgressBar1->m_GCProgress.nWidth = m_pProgressBar1->m_nProgressWidth;
                         m_pProgressBar1->m_GCProgress.nHeight = m_pProgressBar1->m_nHeight - 5.0f;
 
-                        m_pMountHPBar->m_GCProgress.nWidth = m_pMountHPBar->m_nProgressWidth;
                         m_pMountHPBar->m_GCProgress.nHeight = m_pMountHPBar->m_nHeight - 4.0f;
                     }
 

@@ -17,12 +17,27 @@ import "time"
 // server process time zone (TZ in the service unit). Occupied effect pairs are
 // never overwritten and the projection is never persisted.
 const (
-	effectWDay   = 106
-	effectHour   = 107
-	effectMin    = 108
-	effectYear   = 109
-	effectWMonth = 110
+	EffectWDay    = 106
+	effectHour    = 107
+	effectMin     = 108
+	effectYear    = 109
+	effectWMonth  = 110
+	EffectNoTrade = 111
 )
+
+// HasNoTradeEffect reads the instance marker without relying on catalog aliases.
+func (item Item) HasNoTradeEffect() bool {
+	// Native mounts store positional HP/level/feed bytes here.
+	if item.Index == 0 || item.Index >= 2330 && item.Index < 2390 {
+		return false
+	}
+	for i := 0; i < len(item.Eff); i += 2 {
+		if item.Eff[i] == EffectNoTrade && item.Eff[i+1] != 0 {
+			return true
+		}
+	}
+	return false
+}
 
 // ExpiryDisplayEffects returns the effect bytes sent to the client for item.
 func ExpiryDisplayEffects(item Item, now time.Time) [6]byte {
@@ -45,14 +60,19 @@ func ExpiryDisplayEffects(item Item, now time.Time) [6]byte {
 			days = 255
 		}
 		values = [3][2]byte{
-			{effectWDay, byte(days)},
+			{EffectWDay, byte(days)},
 			{effectHour, byte(minutes / 60 % 24)},
 			{effectMin, byte(minutes % 60)},
+		}
+		// The non-transferable marker takes a pair. When under a day,
+		// keep hours and minutes visible, including the final minute.
+		if days == 0 && item.HasNoTradeEffect() {
+			values[0], values[1], values[2] = values[1], values[2], values[0]
 		}
 	} else {
 		expires := time.Unix(item.ExpiresUnix, 0).In(time.Local)
 		values = [3][2]byte{
-			{effectWDay, byte(expires.Day())},
+			{EffectWDay, byte(expires.Day())},
 			{effectYear, byte(expires.Year() - 2000)},
 			{effectWMonth, byte(expires.Month())},
 		}
@@ -70,5 +90,5 @@ func ExpiryDisplayEffects(item Item, now time.Time) [6]byte {
 
 // isExpiryDisplayEffect reports whether code is one of the projected fields.
 func isExpiryDisplayEffect(code byte) bool {
-	return code >= effectWDay && code <= effectWMonth
+	return code >= EffectWDay && code <= effectWMonth
 }

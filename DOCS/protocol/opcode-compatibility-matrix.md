@@ -240,6 +240,12 @@ Native client `references/client748/WYD.exe` (SHA-256 `8aa2f918844b...`); native
 
 <!-- Decisions below are maintained by hand and kept on regeneration. -->
 
+## Character entry rejection (2026-12-03)
+
+The generated `0x119` row predates the active Go sender and the exact 12-byte
+client receive gate. See the current
+[entry contract](../login-dispatch.md#character-entry-confirmation).
+
 ## Current quote contract (2026-11-02)
 
 `0x7F40` is a coordinated client-to-server extension, version 1, exactly
@@ -354,7 +360,7 @@ and the server sizes. The matrix now compares receive contracts only.
 | Opcode | Where | Recommended decision |
 | --- | --- | --- |
 | 0x105 / 0x106 | server sends, client receives (indexed messages) | Keep: superior to fixed text (indexed and parameterized); document and test both sides |
-| 0x10A | server sends the character list (2,360 bytes, 32-bit Score), client receives | Keep: wider Score than native 0x10E; document as a coordinated extension |
+| 0x10A | server sends the account snapshot (2,360 bytes, 32-bit Score), client receives | Coordinated extension. The header ID distinguishes account login from a committed return to selection. See the [login and selection contract](../login-dispatch.md#return-after-a-committed-character-change). |
 | 0x7F10 / 0x7F11 | quiz challenge/answer extension, both sides | Keep as a documented coordinated extension (already versioned) |
 | 0x7F20 / 0x7F21 | premium shop state (S->C: 132-byte balance state and 160-byte categorized v4 opening state) and purchase (C->S: v1 28 bytes or v3 32 bytes); 0x17C with ShopType 4 | Coordinated extension, v1 2026-10-07 and categorized v4 2026-10-26: [premium-shop.md](premium-shop.md) |
 | 0x2E4 / 0x2E5 | client sends delete/split item, server handles | Keep: working features on both sides; document and test |

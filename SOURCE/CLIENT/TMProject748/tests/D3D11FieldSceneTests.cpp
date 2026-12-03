@@ -1,6 +1,7 @@
 #include "FieldScene748.h"
 #include "../internal/application/DamageNumberPolicy.h"
 #include "../internal/application/WrappedTexture.h"
+#include "../internal/game/entities/EntitySafetyPolicy.h"
 #include "../internal/platform/windows/FontGdiResources.h"
 #include "../internal/platform/windows/NativeInventoryLighting.h"
 #include "../internal/platform/windows/WindowDevice11.h"
@@ -10,6 +11,7 @@
 #include "../internal/render/mesh/MsaLoad.h"
 #include "../internal/render/world/terrain/LeafFade.h"
 #include "../internal/render/world/terrain/TerrainQueryPolicy.h"
+#include "../internal/ui/ResourceBarProjection.h"
 
 #include <DirectXTex.h>
 #include <fcntl.h>
@@ -959,6 +961,80 @@ void CompareCombatOverlay(const fs::path& root, const fs::path& folder,
     Check(CoversLayer(metrics, 0, {"HP/MP strips", 300}, damage, bars), "Solid combat strips differ");
     Check(CoversLayer(metrics, 0, {"EN/PT text", 180}, bars, labels), "Localized font masks differ");
     Save(folder / "combat-overlay-dx11.bmp", labels);
+
+    BeginFrame(candidate);
+    constexpr int BarX = 285;
+    constexpr int BarWidth = 72;
+    constexpr int EmptyHpY = 304;
+    constexpr int FullMpY = 314;
+    constexpr unsigned BarBackground = 0xff333333u;
+    const auto drawResource = [&](int y, int current, unsigned color) {
+        const float left = static_cast<float>(BarX);
+        const float width = static_cast<float>(BarWidth);
+        const float top = static_cast<float>(y);
+        const auto panel = screen_quads::Rectangle(left, top, width, 7);
+        draw(nullptr, &panel, 1, {BarBackground, Blend::Alpha});
+        const float inset = resource_ui::HorizontalFillInset;
+        const auto fill = screen_quads::Rectangle(left + inset, top + inset,
+            resource_ui::InsetHorizontalFillWidth(width, current, 919), 3);
+        draw(nullptr, &fill, 1, {color, Blend::Alpha});
+    };
+    drawResource(EmptyHpY, 0, 0xff9ef048u);
+    drawResource(FullMpY, 919, 0xff0077ffu);
+    const auto boundedBars = ReadFrame(candidate);
+    const auto emptyHp = (EmptyHpY + 2) * Width + BarX;
+    Check(boundedBars[emptyHp - 1] == empty[emptyHp - 1] && boundedBars[emptyHp] == BarBackground &&
+        boundedBars[emptyHp + 2] == BarBackground, "Empty HP fill leaves the left edge clear");
+    const auto fullMp = (FullMpY + 2) * Width + BarX;
+    Check(boundedBars[fullMp + 2] == 0xff0077ffu && boundedBars[fullMp + BarWidth - 3] == 0xff0077ffu &&
+        boundedBars[fullMp + BarWidth - 2] == BarBackground && boundedBars[fullMp + BarWidth] == empty[fullMp + BarWidth],
+        "Full MP fill stops inside the panel");
+    PresentFrame(candidate);
+}
+
+void CheckReceivedHitFlash(const fs::path& root, const fs::path& folder,
+    WindowDevice11& candidate, Pipeline& pipeline, const Pixels& empty)
+{
+    auto textures = Open(root / "Effect/EffectTextureList.bin");
+    const auto countChanged = [&](const Pixels& frame) {
+        std::size_t changed = 0;
+        for (std::size_t i = 0; i < frame.size(); ++i)
+            changed += (frame[i] & 0x00ffffffu) != (empty[i] & 0x00ffffffu);
+        return changed;
+    };
+    for (const int index : {119, 120}) {
+        const FieldTexture texture(root / TexturePath(textures, 264, index), candidate.Device());
+        const auto render = [&](float size, std::uint32_t color, int hits) {
+            const textured_draw11::Vertex vertices[] = {
+                {{-0.5f, -0.5f, 0.5f}, {0.02f, 0.98f}, {}, {}, {}, color},
+                {{-0.5f,  0.5f, 0.5f}, {0.02f, 0.02f}, {}, {}, {}, color},
+                {{ 0.5f, -0.5f, 0.5f}, {0.98f, 0.98f}, {}, {}, {}, color},
+                {{ 0.5f,  0.5f, 0.5f}, {0.98f, 0.02f}, {}, {}, {}, color},
+            };
+            const auto transform = Matrix(XMMatrixScaling(size * 0.36f, size * 0.36f, 1));
+            const PassState pass{Blend::Alpha, Depth::Read, Sampling::LinearWrap};
+            BeginFrame(candidate);
+            for (int hit = 0; hit < hits; ++hit)
+                Require(pipeline.DrawWorldStream(candidate.Context(), vertices, ARRAYSIZE(vertices),
+                    nullptr, 0, D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP, texture.view.Get(),
+                    transform, Width, Height, pass, {}), "Draw received-hit flash");
+            auto pixels = ReadFrame(candidate);
+            PresentFrame(candidate);
+            return pixels;
+        };
+        constexpr float ActorHeight = 1.5f;
+        const auto before = render(1.5f * (ActorHeight + 1.01f) + 0.5f, 0xffffffffu, 2);
+        const auto after = render(human_combat::HitFlashSize(ActorHeight), human_combat::kHitFlashColor, 2);
+        const auto beforeCount = countChanged(before);
+        const auto afterCount = countChanged(after);
+        Check(afterCount > 0 && afterCount < beforeCount, "Received-hit flash must remain visible in a smaller area");
+        Check(std::none_of(after.begin(), after.end(), [](std::uint32_t pixel) {
+            return (pixel & 0x00ffffffu) == 0x00ffffffu;
+        }), "Two overlapping hit flashes produced a white pixel");
+        std::printf("Received-hit texture %d, changed pixels before=%zu after=%zu\n", index, beforeCount, afterCount);
+        Save(folder / ("received-hit-" + std::to_string(index) + "-before.bmp"), before);
+        Save(folder / ("received-hit-" + std::to_string(index) + "-after.bmp"), after);
+    }
 }
 
 void CheckReducedFontStroke(WindowDevice11& candidate, Pipeline& pipeline)
@@ -1288,6 +1364,7 @@ int wmain(int argc, wchar_t** argv)
         Check(acceptable, "DX11 field scene exceeds a visual comparison limit");
         CompareEquipment(root, folder, candidate, pipeline, empty);
         CompareCombatOverlay(root, folder, candidate, pipeline, empty);
+        CheckReceivedHitFlash(root, folder, candidate, pipeline, empty);
         CheckReducedFontStroke(candidate, pipeline);
         CompareStaticObjectMaterials(root, folder, candidate, pipeline, empty);
         CompareTerrainMaterial(root, folder, candidate, pipeline, landscape.front(), empty);

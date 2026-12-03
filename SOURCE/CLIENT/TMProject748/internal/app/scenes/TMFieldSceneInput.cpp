@@ -17,6 +17,7 @@
 #include "WYD748Assets.h"
 #include "../../application/FieldInteractionPolicy.h"
 #include "../../application/ItemShortcutPolicy.h"
+#include "../../application/SkillRequestPolicy.h"
 #include "TMObjectContainer.h"
 #include "TMSkinMesh.h"
 
@@ -36,16 +37,17 @@ int TMFieldScene::OnMouseEventCompat(unsigned int dwFlags, unsigned int wParam, 
 	const bool bOpenPGT = dwFlags == WM_RBUTTONUP && (wParam & MK_CONTROL) && !bItemPanelHit;
 	const bool bPGTAlreadyVisible = m_pPGTPanel && m_pPGTPanel->IsVisible();
 	const bool helpExtension = IsHelpExtensionVisible();
+	const bool coinEditorOpen = m_pInputGoldPanel && m_pInputGoldPanel->IsVisible();
 	// Capture before dispatch: a confirmation can hide itself during this event.
 	const bool skillUIHit = item_shortcuts::VisibleHit<SControl>(m_pSkillMPanel, nX, nY) ||
 		item_shortcuts::VisibleHit<SControl>(m_pSkillPanel, nX, nY) ||
 		item_shortcuts::VisibleHit<SControl>(m_pMessageBox, nX, nY);
-	if (!bOpenPGT || bPGTAlreadyVisible || helpExtension)
+	if (!bOpenPGT || bPGTAlreadyVisible || helpExtension || coinEditorOpen)
 	{
 		if (TMScene::OnMouseEvent(dwFlags, wParam, nX, nY) == 1)
 			return 1;
 	}
-	if (skillUIHit || helpExtension)
+	if (skillUIHit || helpExtension || coinEditorOpen)
 		return 1;
 	if (!m_pMyHuman || !m_pGround)
 		return 0;
@@ -102,6 +104,7 @@ int TMFieldScene::OnMouseEventCompat(unsigned int dwFlags, unsigned int wParam, 
 	{
 		if (wParam & MK_CONTROL)
 			return 1;
+		m_pMyHuman->ClearSkillApproach();
 		m_pMyHuman->ClearGroundMoveTarget();
 		// Item and actor hover are independent. Let a plain right click reach
 		// the item even if an actor would take the same click as a skill target.
@@ -111,10 +114,10 @@ int TMFieldScene::OnMouseEventCompat(unsigned int dwFlags, unsigned int wParam, 
 		{
 			m_pTargetHuman = nullptr;
 			m_pMyHuman->m_pMoveTargetHuman = nullptr;
-			m_pMyHuman->m_pMoveSkillTargetHuman = nullptr;
 			return 1;
 		}
-		return SkillUse(nX, nY, pick, serverTime, (wParam & MK_SHIFT) ? 0 : 1, nullptr);
+		return SkillUse(nX, nY, pick, serverTime, (wParam & MK_SHIFT) ? 0 : 1, nullptr,
+			skill_request::Invocation::Manual);
 	}
 	if (dwFlags == 514)
 	{
@@ -124,6 +127,7 @@ int TMFieldScene::OnMouseEventCompat(unsigned int dwFlags, unsigned int wParam, 
 	if (dwFlags != 513 || (wParam & 4))
 		return 0;
 
+	m_pMyHuman->ClearSkillApproach();
 	// Native clicks first resolve a combat or merchant target.  Only an empty
 	// field click becomes a route, keeping NPC shops and attacks reachable.
 	if (MobAttack(wParam, pick, serverTime) != MobAttackResult::Unhandled || CheckMerchant(m_pMouseOverHuman))
@@ -143,7 +147,6 @@ int TMFieldScene::OnMouseEventCompat(unsigned int dwFlags, unsigned int wParam, 
 
 	m_pTargetHuman = nullptr;
 	m_pMyHuman->m_pMoveTargetHuman = nullptr;
-	m_pMyHuman->m_pMoveSkillTargetHuman = nullptr;
 	m_pMouseOverHuman = nullptr;
 	m_pTargetItem = nullptr;
 	m_bMoveing = 1;
@@ -328,7 +331,7 @@ int TMFieldScene::OnKeyDownEvent(unsigned int iKeyCode)
 
 int TMFieldScene::OnAccel(int nMsg)
 {
-	if (g_nKeyType != 1)
+	if (g_nKeyType != 1 || (m_pControlContainer && m_pControlContainer->ActiveMessageBox()))
 		return 1;
 
 	switch (nMsg)
@@ -626,10 +629,10 @@ int TMFieldScene::MouseClick_NPC(int nX, int nY, WydVECTOR3 vec, unsigned int dw
 
 			stPacket.Header.Type = 0x28E;
 			stPacket.Header.ID = m_pMyHuman->m_dwID;
-			m_dwTID = pOver->m_dwID;
-			stPacket.Parm = m_dwTID;
+			stPacket.Parm = pOver->m_dwID;
 
-			SendPacket({reinterpret_cast<MSG_STANDARD*>(&stPacket)->Type, reinterpret_cast<char*>(&stPacket), sizeof(stPacket)});
+			if (SendPacket({stPacket.Header.Type, reinterpret_cast<char*>(&stPacket), sizeof(stPacket)}))
+				m_pendingChallengeNPC = pOver->m_dwID;
 
 			m_dwNPCClickTime = dwServerTime;
 			return 1;
@@ -641,6 +644,7 @@ int TMFieldScene::MouseClick_NPC(int nX, int nY, WydVECTOR3 vec, unsigned int dw
 	{
 		m_pMessageBox->SetMessage(g_pMessageStringTable[437], pOver->m_sHeadIndex, 0);
 		m_pMessageBox->m_dwArg = pOver->m_dwID;
+		m_pMessageBox->m_npcTarget = pOver->m_dwID;
 		m_pMessageBox->SetVisible(1);
 	}
 
@@ -675,20 +679,17 @@ void TMFieldScene::MouseMove(int nX, int nY)
 
 void TMFieldScene::OnESC()
 {
-    if (IsHelpExtensionVisible())
-    {
-        for (auto box : {m_pMessageBox, m_pMessageBox2})
-        {
-            if (box && box->IsVisible())
-            {
-                box->SetVisible(0);
-                return;
-            }
-        }
-        if (CancelPartyPrompt()) return;
-        SetHelpPanelVisible(false);
-        return;
-    }
+	if (m_pInputGoldPanel && m_pInputGoldPanel->IsVisible())
+	{
+		SetInVisibleInputCoin();
+		return;
+	}
+	if (IsHelpExtensionVisible())
+	{
+		if (!CancelPartyPrompt())
+			SetHelpPanelVisible(false);
+		return;
+	}
 	if (m_pccmode && m_pccmode->IsVisible())
 	{
 		m_pccmode->SetVisible(0);
@@ -771,16 +772,12 @@ void TMFieldScene::OnESC()
 	}
 	else if (m_pShopPanel && m_pShopPanel->IsVisible())
 		SetVisibleShop(0);
+	else if (m_pHellgateStore && m_pHellgateStore->IsVisible())
+		SetVisibleHellGateStore(0);
 	else if (m_pCargoPanel && m_pCargoPanel->IsVisible())
 		SetVisibleCargo(0);
 	else if (m_pGambleStore && m_pGambleStore->IsVisible())
 		SetVisibleGamble(0, 0);
-	else if (m_pInputGoldPanel && m_pInputGoldPanel->IsVisible())
-	{
-		m_pInputGoldPanel->SetVisible(0);
-		if (m_pInputBG2)
-			m_pInputBG2->SetVisible(0);
-	}
 	else if (m_pMsgPanel && m_pMsgPanel->IsVisible())
 		m_pMsgPanel->SetVisible(0);
 	else if (m_pHelpPanel && m_pHelpPanel->IsVisible())
@@ -788,10 +785,8 @@ void TMFieldScene::OnESC()
 	else if (m_pServerPanel && m_pServerPanel->IsVisible())
 		m_pServerPanel->SetVisible(0);
 	else if (m_pPotalPanel && m_pPotalPanel->IsVisible())
-		m_pPotalPanel->SetVisible(0);
-	else if (m_pMessageBox && m_pMessageBox->IsVisible())
-		m_pMessageBox->SetVisible(0);
-	else if (m_pSystemPanel)
+		CancelPortalSelection();
+	else if (m_pSystemPanel && m_pControlContainer)
 	{
 		// With no modal window open, native ESC toggles the system panel and
 		// mirrors that state on the bottom-bar system button.
@@ -931,9 +926,10 @@ int TMFieldScene::OnKeyPlus(char iCharCode, int lParam)
 	// scrollbar/backdrop are not the 656xx controls imported from 7.59,
 	// so touching those newer pointers makes the native '+' shortcut unsafe.
 	pChatList->m_nVisibleCount = 10 * m_nChatListSize + 8;
-	pChatList->SetSize(300.0f, static_cast<float>(140 * m_nChatListSize + 112));
+	const float scaleY = RenderDevice::m_fUIScaleY;
+	pChatList->SetSize(pChatList->m_nWidth, (140 * m_nChatListSize + 112) * scaleY);
 	if (auto pChatPanel = static_cast<SPanel*>(m_pControlContainer->FindControl(TMP_CHAT_PANEL)))
-		pChatList->SetPos(pChatList->m_nPosX, pChatPanel->m_nPosY - pChatList->m_nHeight - 4.0f);
+		pChatList->SetPos(pChatList->m_nPosX, pChatPanel->m_nPosY - pChatList->m_nHeight - 4.0f * scaleY);
 	if (m_nChatListSize == 3)
 		pChatList->SetVisible(0);
 	else if (!pChatList->m_bVisible)
@@ -969,7 +965,7 @@ int TMFieldScene::OnKeyAutoTarget(char iCharCode, int lParam)
 	if (iCharCode != 'T' && iCharCode != 't')
 		return 0;
 
-	SetAutoTarget();
+	SetAutoTarget(!m_cAutoAttack);
 	return 1;
 }
 
@@ -978,7 +974,7 @@ int TMFieldScene::OnKeyAuto(char iCharCode, int lParam)
 	if (iCharCode != 'f' && iCharCode != 'F')
 		return 0;
 
-	if (!m_pGridInv || !m_pMyHuman || !g_pObjectManager || !g_pTimerManager || !g_pEventTranslator)
+	if (!m_pGridInv || !m_pMyHuman || !g_pObjectManager || !g_pTimerManager)
 		return 1;
 
 	auto* pEquippedItem = &g_pObjectManager->m_stMobData.Equip[costume_slot::CostumeSlot];
@@ -1042,7 +1038,6 @@ int TMFieldScene::OnKeyAuto(char iCharCode, int lParam)
 	SendPacket({reinterpret_cast<MSG_STANDARD*>(&stUseItem)->Type, reinterpret_cast<char*>(&stUseItem), sizeof(stUseItem)});
 
 	m_dwUseItemTime = dwServerTime;
-	g_pEventTranslator->m_bRBtn = 1;
 	GetSoundAndPlay(54, 0, 0);
 	return 1;
 }
@@ -1149,6 +1144,8 @@ int TMFieldScene::OnKeyAutoRun(char iCharCode, int lParam)
 	}
 
 	m_bAutoRun = m_bAutoRun == 0;
+	if (m_bAutoRun)
+		m_pMyHuman->ClearSkillApproach();
 	if (m_pAutoRunBtn)
 		m_pAutoRunBtn->SetSelected(m_bAutoRun);
 
@@ -1408,26 +1405,25 @@ int TMFieldScene::OnKeyVisibleParty(char iCharCode, int lParam)
 
 int TMFieldScene::OnKeyReturn(char iCharCode, int lParam)
 {
-	// Native FUN_00453b65 only toggles edit 5123 (and panel 5739 when
-	// g_UIVer == 2).  The 901xx chat selector is a later-client control set
-	// and must never be reached by the 7.48 resource path.
-	if (iCharCode != 13 || !m_pEditChat)
+	if (iCharCode != VK_RETURN || !m_pEditChat || !m_pControlContainer)
 		return 0;
+	if ((lParam & (1L << 30)) || m_pControlContainer->ActiveMessageBox())
+		return 1;
 
-	if (m_pEditChat->IsFocused())
+	if (auto* focus = m_pControlContainer->InputFocusControl())
 	{
-		m_pEditChat->SetVisible(0);
-		if (g_UIVer == 2 && m_pEditChatPanel)
-			m_pEditChatPanel->SetVisible(0);
-		m_pControlContainer->SetFocusedControl(0);
+		if (focus == m_pEditChat)
+		{
+			CloseShortcutChatEditor();
+			return 1;
+		}
+		if (focus->m_eCtrlType == CONTROL_TYPE::CTRL_TYPE_EDITABLETEXT)
+			return 1;
 	}
-	else
-	{
-		m_pEditChat->SetVisible(1);
-		if (g_UIVer == 2 && m_pEditChatPanel)
-			m_pEditChatPanel->SetVisible(1);
-		m_pControlContainer->SetFocusedControl(m_pEditChat);
-	}
+	m_pEditChat->SetVisible(1);
+	if (g_UIVer == 2 && m_pEditChatPanel)
+		m_pEditChatPanel->SetVisible(1);
+	m_pControlContainer->SetFocusedControl(m_pEditChat);
 	return 1;
 }
 

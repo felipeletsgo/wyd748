@@ -1,17 +1,22 @@
 # WYD-Go emulator technical reference
 
-Go paths are relative to `wydgo748/`. This reference summarizes invariants;
+Go paths are relative to `SOURCE/SERVER/`. This reference summarizes invariants;
 verify specific values and layouts against current code and tests. Working
-rules live only in the root `AGENTS.md`.
+rules live only in the root [AGENTS.md](../../../../AGENTS.md).
 
 ## Architecture and ownership
 
-- `model`: pure state; `wire`: bytes; `net`: transport; `store`: persistence;
-  `data`: loaders; `game`: coordination.
-- One `World` goroutine mutates gameplay state. Sessions only deliver commands
-  and send packets through their own queues.
+- Core gameplay packages: `model` (pure state), `wire` (bytes and framing),
+  `net` (transport), `store` (PostgreSQL persistence and test JSON adapter),
+  `data` (loaders and catalog validation), and `game` (actor-owned gameplay).
+- Operational and web packages: `control`, `webadmin`, `playerportal`,
+  `staffcontent`, `account`/`accountapi`, `authlimit`, `networkpolicy`, `lang`,
+  `npccontent`, `webcatalog`, `nativebridge`, and `web/portal/` (Astro UI).
+- Each `World` owns one channel's gameplay state. A standalone process runs
+  one world loop. An in-process cluster runs all worlds on one shared actor.
+  Sessions deliver commands and send packets through bounded queues.
 - Divide features by responsibility. Handlers decode and route; domain
-  services validate and mutate.
+  services validate, stage persistence, and mutate after acknowledgement.
 - `Score` is authoritative; the current coordinated contract sends 35
   `uint32` fields (140 bytes).
 
@@ -20,12 +25,20 @@ rules live only in the root `AGENTS.md`.
 - The header is 12 bytes. Finalize/encrypt a fresh copy for each send; never
   reuse a mutated buffer for broadcast.
 - Reject frames outside 12..8192 bytes and invalid checksums at the socket.
-  In the game loop, require `Header.Size == len(pkt)`, the exact size of
-  confirmed layouts, and an opcode compatible with the session phase.
+  In the game loop, require `Header.Size == len(pkt)`, check the single C->S
+  allowlist in `exactInboundPacketSize` (plus explicit `inboundAlternateSize`
+  variants only for verified frames such as 96-byte `0x39D` and 32-byte
+  `0x7F21`), and enforce session phase.
 - The client sends intentions only: a packet does not authorize damage,
   critical hits, coordinates, slots, prices, learned skills, or login state.
 - Rate-limit floods per connection and count refusals with rate-limited logs;
   disconnect repeat offenders without letting logs become a denial of service.
+- Keep authentication locked through former-owner settlement and fresh account
+  reload (`HS-004`). Confirm the selected slot, its guild, and all 20
+  shortcuts across both segments before opening the field (`HS-002`, `HS-003`).
+- Preserve tagged 13-character player names on field projections (`HS-001`) and
+  13-character account directory searches across portal, HTTP, and SQL
+  (`PE-004`).
 - Confirm in client source any action for which the UI determines the flow
   before sending a packet.
 - Client 7.48 `0x213 CharacterLogin` is 36 bytes: header (12), `Slot@12`,
@@ -41,14 +54,19 @@ rules live only in the root `AGENTS.md`.
 - Player movement arrives in `0x366`; `Route[24]` is a complete planned route
   and may repeat while the client interpolates. Do not apply the mob-generated
   segment limit of `2*Speed` to players. Constrain speed hacks through a
-  server-side time budget, route, terrain, and height.
+  server-side time budget, route, terrain, and height. Share one diagonal step
+  and height walkability rule across route admission, reconstruction, and
+  execution (`MV-001`).
 - Visibility is bidirectional: create/remove, movement, HP, death, respawn,
-  and affects update observers.
+  and affects update observers. Scale wide party HP using maximum HP so small
+  pools stay exact and `Cur <= Max` stays within positive signed wire bounds
+  (`PT-001`).
 - `CreateMob` materializes an entity upon entering view and carries position.
   A visual change to an already visible player uses 60-byte `0x36B UpdateEquip`
-  (`ItemEff[16]@12` + `AnctCode[16]@44`) for the owner and observers. The final
-  16 bytes are essential for dye color. Recreating during movement causes a
-  snap/teleport.
+  (`ItemEff[16]@12` + `AnctCode[16]@44`) for the owner and observers. Gate
+  `0x36B` on actual appearance change so support skills do not rebuild client
+  meshes unnecessarily. The final 16 bytes carry dye color; recreating during
+  movement causes a snap/teleport.
 - Dye (volatile 186, `tint`) is a project rule: it paints only the five armor
   set pieces (item `Pos` 2, 4, 8, 16 or 32), validated server-side in both the
   direct and critical-persistence paths. Weapons, shields, capes, mounts and
@@ -74,9 +92,9 @@ rules live only in the root `AGENTS.md`.
 - Player-facing text must use the selected EN/PT locale on both sides.
   Use English fallback when a translation is unavailable. Keep protocol result
   values unchanged.
-- Transactional flow: validate snapshot/recipe, copy state, mutate, persist,
-  synchronize items/score, then send message/result. Restore all fields on
-  error.
+- Apply the [critical persistence contract](repository-contracts.md#persistence-and-duplication-prevention).
+  Build a detached proposal and recalculate affected derived state before
+  submitting it for durable commit.
 
 ## AI, movement, and world
 
@@ -116,22 +134,33 @@ rules live only in the root `AGENTS.md`.
   hit even if it exceeds remaining HP.
 - Summons stay outside parties and have explicit ownership.
 
-## Inventory and persistence
+## Inventory, critical persistence, and startup
 
-- Inventory: 64 ABI slots, 63 usable. Cargo: 128 ABI slots, 120 usable.
+- Inventory has 64 ABI slots and 63 usable slots. Cargo has 128 ABI slots and
+  126 usable slots. Reserve Cargo indices 126 and 127.
 - Never accept client price, item, effect, or slot without comparison against
   authoritative state.
 - Purchases/sales revalidate NPC, merchant, visibility, and distance for every
   packet. Ordinary sales do not accept Equip/Face. Publish a drop only after
   persisting its removal from inventory.
 - Autosave timing comes from current configuration/code; it is not the
-  durability boundary for economy, crafting, or trade. Follow the authoritative
-  persistence contract in `repository-contracts.md` and the active store adapter.
+  durability boundary for economy, crafting, trade, guild, premium, or
+  instance rewards. Route durable mutations through detached critical
+  persistence (`criticalPersistenceOwner`) with per-participant reservations,
+  process lease generation locks, keyed guild/instance row checks, and bounded
+  reconciliation deadlines.
+- Migrated consumables and shops reserve both trade participants and cancel
+  trades only after durable acknowledgement.
 - Trades between two accounts require atomic multi-account persistence;
   never silently degrade to two sequential saves.
-- PostgreSQL is authoritative; do not describe historical JSON file-save or
-  journal mechanics as the production transaction model. The explicit JSON
-  development adapter must still preserve its own atomicity/rollback contract.
+- PostgreSQL is authoritative; the JSON store in `internal/store` is a test
+  adapter only. When optimizing keyed instance/guild writes, preserve
+  whole-snapshot fallback behavior for adapters without row interfaces.
+- Validate world content and bind game listeners before fencing the incumbent
+  process. Open the worlds from PostgreSQL after fencing (`BO-001`). Join lease
+  heartbeats before releasing leases on shutdown (`CL-001`).
+- Keep score refreshes active where timed state (such as timed mounts) can
+  expire between periodic sweeps.
 - Current position does not determine re-entry; characters spawn at the
   configured entry point.
 
@@ -141,22 +170,24 @@ Use the validation matrix in [AGENTS.md](../../../../AGENTS.md). To close an
 integrated server batch, run these commands from the repository root:
 
 ```powershell
-$serverCheckDirectory = Join-Path (Get-Location).Path 'build/server-check'
+$serverCheckDirectory = Join-Path (Get-Location).Path 'build/server'
 New-Item -ItemType Directory -Force -Path $serverCheckDirectory | Out-Null
-$serverCheckBinary = Join-Path $serverCheckDirectory 'wyd-server.exe'
-Push-Location wydgo748
-go test ./...
+$serverCheckBinary = Join-Path $serverCheckDirectory 'tm.exe'
+Push-Location SOURCE/SERVER
+go test -p 1 ./...
 go vet ./...
 go build -o $serverCheckBinary ./cmd/server
 Pop-Location
 git diff --check
 ```
 
-The output resolves under the root `build/server-check/`, not the module root.
-Check each command's exit status before proceeding. Run this integration gate
-once for the affected batch; reuse unchanged results under the root matrix.
+Add focused `-race` and disposable PostgreSQL tests for persistence, economy,
+guild, instance, or concurrency changes. The output resolves under root
+`build/server/`, not under `SOURCE/SERVER/`. Check each command's exit status
+before proceeding. Run this integration gate once for the affected batch;
+reuse unchanged results under the root matrix.
 
 When an action appears to do nothing, record its opcode, size, and essential
-fields, reproduce once, and compare the current TMProject and server handlers.
+fields, reproduce once, and compare the current client and server handlers.
 Native boundaries require the 7.48 evidence specified in `AGENTS.md`. Logs
 must explain refusals without dumping structs or flooding every tick.

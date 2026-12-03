@@ -166,14 +166,14 @@ func checkPvPCatalogSkill(t *testing.T, w *World, caster, enemy *Player, clock *
 	castSaveMana := int(effectiveScore(caster.Char).SaveMana)
 	castAt := w.now()
 	accepted := pvpTestCastAt(t, w, caster, recipient, id, x, y)
-	wantCast := skill.Passive == 0 && id != 85 && id != 96
+	wantCast := skill.Passive == 0 && id != bargainSkill && id != 85 && id != 96
 	if accepted != wantCast {
 		t.Fatalf("cast accepted=%v, want %v", accepted, wantCast)
 	}
 	if !accepted {
 		if playerCurMP(caster.Char) != mana || caster.Char.Gold != gold || playerCurHP(recipient.Char) != hp ||
 			!caster.LastAttackAt.IsZero() {
-			t.Fatal("passive or client-only action changed combat resources")
+			t.Fatal("rejected combat cast changed combat resources")
 		}
 		return
 	}

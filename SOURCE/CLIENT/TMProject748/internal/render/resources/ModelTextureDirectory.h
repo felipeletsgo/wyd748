@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdio>
 #include <cstring>
@@ -19,18 +20,38 @@ inline bool SameName(std::string_view requested, std::string_view registered)
             == registered.substr(0, registered.size() - 3);
 }
 
+inline bool SameNameIgnoringCase(std::string_view requested, std::string_view registered)
+{
+    if (requested.size() != registered.size() || requested.empty()) return false;
+    if (requested.size() >= 5 && requested[requested.size() - 4] == '.' &&
+        registered[registered.size() - 4] == '.')
+    {
+        requested.remove_suffix(3);
+        registered.remove_suffix(3);
+    }
+    const auto lower = [](char ch) { return ch >= 'A' && ch <= 'Z' ? ch + ('a' - 'A') : ch; };
+    return std::equal(requested.begin(), requested.end(), registered.begin(),
+        [lower](char a, char b) { return lower(a) == lower(b); });
+}
+
 template<class Row>
 int Find(const char* name, const Row* rows, std::size_t capacity)
 {
-    if (!name || !rows) return -1;
+    if (!name || !*name || !rows) return -1;
+    const std::string_view requested(name);
+    int foldedMatch = -1;
     for (std::size_t i = 0; i < capacity; ++i) {
         const auto* end = static_cast<const char*>(
             std::memchr(rows[i].szFileName, '\0', sizeof(rows[i].szFileName)));
-        if (end && SameName(name, {rows[i].szFileName,
-                static_cast<std::size_t>(end - rows[i].szFileName)}))
+        if (!end) continue;
+        const std::string_view registered(rows[i].szFileName,
+            static_cast<std::size_t>(end - rows[i].szFileName));
+        if (SameName(requested, registered))
             return static_cast<int>(i);
+        if (foldedMatch < 0 && SameNameIgnoringCase(requested, registered))
+            foldedMatch = static_cast<int>(i);
     }
-    return -1;
+    return foldedMatch;
 }
 
 // Native skins 40..199 request file numbers 41..200. The distributed table

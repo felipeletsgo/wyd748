@@ -75,70 +75,76 @@ func (s *PostgresStore) PublishChannelMessages(messages []ChannelMessage) error 
 
 // ChannelMessageStart returns the database time from which a new reader
 // delivers messages.
-func (s *PostgresStore) ChannelMessageStart() (time.Time, error) {
-	ctx, cancel := s.postgresReadContext()
+func (s *PostgresStore) ChannelMessageStart(parent context.Context) (time.Time, error) {
+	ctx, cancel := s.postgresReadOperationContext(parent)
 	defer cancel()
 	var now time.Time
 	err := s.pool.QueryRow(ctx, `SELECT now()`).Scan(&now)
 	return now, err
 }
 
-// ReadChannelMessages returns the messages of other processes for channel
-// that are newer than lastID, or recent enough to have become visible late.
-// It never returns messages created before since.
-func (s *PostgresStore) ReadChannelMessages(self string, channel byte, lastID int64, since time.Time, limit int) ([]ChannelMessage, error) {
-	ctx, cancel := s.postgresReadContext()
-	defer cancel()
-	rows, err := s.pool.Query(ctx, `SELECT id, source, target, kind, payload FROM channel_messages
-		WHERE created_at > $4 AND (target = 0 OR target = $2) AND source <> $1
-		AND (id > $3 OR created_at > now() - make_interval(secs => $5))
-		ORDER BY id LIMIT $6`, self, int16(channel), lastID, since, channelMessageLag.Seconds(), limit)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var messages []ChannelMessage
-	for rows.Next() {
-		var message ChannelMessage
-		var target int16
-		if err := rows.Scan(&message.ID, &message.Source, &target, &message.Kind, &message.Payload); err != nil {
-			return nil, err
-		}
-		message.Target = byte(target)
-		messages = append(messages, message)
-	}
-	return messages, rows.Err()
+// ChannelMessageRead selects an ordered page from one delivery stream.
+// A nonzero RecentThrough limits the page to late arrivals up to that ID.
+type ChannelMessageRead struct {
+	Self          string
+	Channel       byte
+	Since         time.Time
+	AfterID       int64
+	RecentThrough int64
+	Replies       bool
+	Limit         int
 }
 
-// ReadChannelMessagesAfterID pages strictly forward past afterID when a single
-// ReadChannelMessages batch hits its row limit inside channelMessageLag.
-func (s *PostgresStore) ReadChannelMessagesAfterID(self string, channel byte, afterID int64, since time.Time, limit int) ([]ChannelMessage, error) {
-	ctx, cancel := s.postgresReadContext()
+// ReadChannelMessagePage reads one stream and returns the ID through which it
+// scanned. A short forward page advances over irrelevant rows from the same
+// database snapshot, even if it contained no messages for the stream.
+func (s *PostgresStore) ReadChannelMessagePage(parent context.Context, q ChannelMessageRead) ([]ChannelMessage, int64, error) {
+	ctx, cancel := s.postgresReadOperationContext(parent)
 	defer cancel()
-	rows, err := s.pool.Query(ctx, `SELECT id, source, target, kind, payload FROM channel_messages
-		WHERE created_at > $4 AND (target = 0 OR target = $2) AND source <> $1
-		AND id > $3
-		ORDER BY id LIMIT $5`, self, int16(channel), afterID, since, limit)
+	rows, err := s.pool.Query(ctx, `WITH horizon AS (SELECT COALESCE(MAX(id), 0) AS id FROM channel_messages)
+		SELECT COALESCE(msg.id, 0), COALESCE(msg.source, ''), COALESCE(msg.target, 0::smallint),
+			COALESCE(msg.kind, ''), msg.payload, horizon.id
+		FROM horizon LEFT JOIN LATERAL (
+			SELECT id, source, target, kind, payload FROM channel_messages
+			WHERE created_at > $4 AND (target = 0 OR target = $2) AND source <> $1
+			AND id > $3 AND id <= CASE WHEN $5::bigint = 0 THEN horizon.id ELSE $5 END
+			AND ($5 = 0 OR created_at > now() - make_interval(secs => $6))
+			AND (kind = 'reply') = $7
+			ORDER BY id LIMIT $8
+		) AS msg ON true ORDER BY msg.id`, q.Self, int16(q.Channel), q.AfterID, q.Since,
+		q.RecentThrough, channelMessageLag.Seconds(), q.Replies, q.Limit)
 	if err != nil {
-		return nil, err
+		return nil, q.AfterID, err
 	}
 	defer rows.Close()
 	var messages []ChannelMessage
+	var horizon int64
 	for rows.Next() {
 		var message ChannelMessage
 		var target int16
-		if err := rows.Scan(&message.ID, &message.Source, &target, &message.Kind, &message.Payload); err != nil {
-			return nil, err
+		if err := rows.Scan(&message.ID, &message.Source, &target, &message.Kind, &message.Payload, &horizon); err != nil {
+			return nil, q.AfterID, err
 		}
-		message.Target = byte(target)
-		messages = append(messages, message)
+		if message.ID != 0 {
+			message.Target = byte(target)
+			messages = append(messages, message)
+		}
 	}
-	return messages, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, q.AfterID, err
+	}
+	if len(messages) == q.Limit && len(messages) != 0 {
+		return messages, messages[len(messages)-1].ID, nil
+	}
+	if q.RecentThrough != 0 {
+		horizon = q.RecentThrough
+	}
+	return messages, max(horizon, q.AfterID), nil
 }
 
 // CleanupChannelMessages removes messages older than ten minutes.
-func (s *PostgresStore) CleanupChannelMessages() error {
-	ctx, cancel := s.postgresContext()
+func (s *PostgresStore) CleanupChannelMessages(parent context.Context) error {
+	ctx, cancel := s.postgresOperationContext(parent)
 	defer cancel()
 	_, err := s.pool.Exec(ctx, `DELETE FROM channel_messages WHERE created_at < now() - interval '10 minutes'`)
 	return err
@@ -148,7 +154,7 @@ func (s *PostgresStore) CleanupChannelMessages() error {
 // each reconnect until ctx ends.
 func (s *PostgresStore) ListenChannelMessages(ctx context.Context, wake func()) {
 	for ctx.Err() == nil {
-		err := s.listen(ctx, channelMessagesChannel, func(string) { wake() })
+		err := s.listen(ctx, channelMessagesChannel, nil, func(string) { wake() })
 		if ctx.Err() != nil {
 			return
 		}
@@ -166,9 +172,9 @@ const (
 	postgresListenPingTimeout  = 5 * time.Second
 )
 
-// listen holds one connection outside the pool and reports each payload of
-// the notification channel until an error or ctx ends.
-func (s *PostgresStore) listen(ctx context.Context, channel string, payload func(string)) error {
+// listen holds one connection outside the pool. It calls subscribed after
+// LISTEN succeeds, then reports each payload until an error or ctx ends.
+func (s *PostgresStore) listen(ctx context.Context, channel string, subscribed func(), payload func(string)) error {
 	pooled, err := s.pool.Acquire(ctx)
 	if err != nil {
 		return err
@@ -177,6 +183,9 @@ func (s *PostgresStore) listen(ctx context.Context, channel string, payload func
 	defer conn.Close(context.Background())
 	if _, err := conn.Exec(ctx, "LISTEN "+pgx.Identifier{channel}.Sanitize()); err != nil {
 		return err
+	}
+	if subscribed != nil {
+		subscribed()
 	}
 	for {
 		waitCtx, cancelWait := context.WithTimeout(ctx, postgresListenPingInterval)

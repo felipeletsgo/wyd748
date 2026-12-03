@@ -83,12 +83,16 @@ func TestSanitizeStripsEscapesAndBoundsLength(t *testing.T) {
 
 func TestJournalArgsAreFixed(t *testing.T) {
 	r := validRequest()
-	r.Cursor = "s=abc;i=1"
 	args := strings.Join(journalArgs("wyd-game.service", r), " ")
-	for _, want := range []string{"--unit=wyd-game.service", "--output=json", "--reverse", "--priority=0..6", "--cursor=s=abc;i=1", "--since=@"} {
+	for _, want := range []string{"--unit=wyd-game.service", "--output=json", "--reverse", "--priority=0..6", "--since=@", "--until=@"} {
 		if !strings.Contains(args, want) {
 			t.Fatal(want, args)
 		}
+	}
+	r.Cursor = "s=abc;i=1"
+	args = strings.Join(journalArgs("wyd-game.service", r), " ")
+	if !strings.Contains(args, "--cursor=s=abc;i=1") || strings.Contains(args, "--since=") || strings.Contains(args, "--until=") {
+		t.Fatalf("resume args: %s", args)
 	}
 	if journalMessage([]byte(`[104,105]`)) != "hi" || journalMessage([]byte(`"ok"`)) != "ok" {
 		t.Fatal("message decoding")

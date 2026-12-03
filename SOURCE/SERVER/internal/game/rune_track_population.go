@@ -30,7 +30,10 @@ func (w *World) generatorReservedForRuneTrack(g model.NPCGener) bool {
 func (w *World) runeGeneratorCount(inst *ItemInstance, label int) int {
 	count := 0
 	for id, g := range inst.RuneTrack.Generators {
-		if m := w.mobsByID[id]; g == label && m != nil && !m.Dead && m.HP > 0 {
+		if g != label {
+			continue
+		}
+		if m := w.mobsByID[id]; m != nil && !m.Dead && m.HP > 0 {
 			count++
 		}
 	}
@@ -165,7 +168,7 @@ func (w *World) initializeRuneTrack(inst *ItemInstance, now time.Time) bool {
 	case 5:
 		spawn(5908)
 	case 6:
-		spawn(5775)
+		spawn(runeTrackFreyjaGenerator)
 		for id := 5985; id <= 5988; id++ {
 			spawn(id)
 		}
@@ -187,6 +190,12 @@ func (w *World) tickRunePopulation(inst *ItemInstance, now time.Time) {
 		}
 	}
 	switch inst.UxmalRoom {
+	case 0:
+		for i, pending := range rt.LichSpawnRetry {
+			if pending && w.spawnRuneGenerator(inst, 5662+i) {
+				rt.LichSpawnRetry[i] = false
+			}
+		}
 	case 1:
 		for id := 5718; id <= 5774; id++ {
 			w.spawnRuneGenerator(inst, id)
@@ -204,6 +213,9 @@ func (w *World) tickRunePopulation(inst *ItemInstance, now time.Time) {
 		}
 		w.restrictRuneBossAccess(inst)
 	case 4:
+		if rt.ShadowSpawnParty != 0 {
+			w.spawnRuneShadow(inst)
+		}
 		if rt.Ticks%3 == 0 && !rt.DangerPaused {
 			w.runeTrackFloorDamage(inst)
 		}
@@ -234,24 +246,55 @@ func (w *World) tickRunePopulation(inst *ItemInstance, now time.Time) {
 	}
 }
 
-func (w *World) onRuneTrackKill(killer *Player, m *Mob, now time.Time) {
-	if m == nil {
-		return
-	}
-	inst := w.instanceForMob(m)
-	if inst == nil || inst.RuneTrack == nil {
+func (w *World) spawnRuneShadow(inst *ItemInstance) {
+	if !w.spawnRuneGenerator(inst, 5858) {
 		return
 	}
 	rt := inst.RuneTrack
-	label, ok := rt.Generators[m.ID]
+	rt.Parties[rt.ShadowSpawnParty-1].Destination = [2]uint16{3351, 1335}
+	rt.ShadowSpawnParty = 0
+}
+
+type runeTrackKill struct {
+	room     *ItemInstance
+	label    int
+	party    int
+	eligible bool
+}
+
+func (w *World) onRuneTrackKill(killer *Player, m *Mob, now time.Time) {
+	w.applyRuneTrackKill(w.captureRuneTrackKill(killer, m, now), m, now)
+}
+
+func (w *World) captureRuneTrackKill(killer *Player, m *Mob, at time.Time) runeTrackKill {
+	if m == nil {
+		return runeTrackKill{}
+	}
+	inst := w.instanceForMob(m)
+	if inst == nil || inst.RuneTrack == nil {
+		return runeTrackKill{}
+	}
+	label, ok := inst.RuneTrack.Generators[m.ID]
 	if !ok {
+		return runeTrackKill{}
+	}
+	return runeTrackKill{
+		room: inst, label: label, party: w.runeTrackPartyFor(inst, killer),
+		eligible: inst.State == "combat" && at.Before(inst.RuneTrack.Start.Add(runeTrackDuration)),
+	}
+}
+
+func (w *World) applyRuneTrackKill(kill runeTrackKill, m *Mob, now time.Time) {
+	inst := kill.room
+	if inst == nil || w.itemInstances[inst.RuntimeID] != inst || inst.RuneTrack.Generators[m.ID] != kill.label {
 		return
 	}
+	rt, label, index := inst.RuneTrack, kill.label, kill.party
 	delete(rt.Generators, m.ID)
 	delete(inst.MobIDs, m.ID)
 	delete(inst.NPCIDs, m.ID)
 	inst.Remaining = len(inst.MobIDs)
-	if inst.State != "combat" || !now.Before(rt.Start.Add(15*time.Minute)) {
+	if !kill.eligible {
 		return
 	}
 	if label >= 5715 && label <= 5717 {
@@ -261,11 +304,11 @@ func (w *World) onRuneTrackKill(killer *Player, m *Mob, now time.Time) {
 		}
 		return
 	}
-	index := w.runeTrackPartyFor(inst, killer)
 	if index < 0 {
 		return
 	}
 	group := &rt.Parties[index]
+	combatOpen := now.Before(rt.Start.Add(runeTrackDuration))
 	switch {
 	case label == 5662 || label == 5663:
 		if rt.ObjectiveWon {
@@ -273,12 +316,13 @@ func (w *World) onRuneTrackKill(killer *Player, m *Mob, now time.Time) {
 		}
 		if index == label-5662 && w.intn(8) == 0 {
 			rt.ObjectiveWon = true
+			rt.LichSpawnRetry = [2]bool{}
 			group.PendingReward = true
 			w.removeRuneGenerator(inst, 5662)
 			w.removeRuneGenerator(inst, 5663)
-		} else {
+		} else if combatOpen {
 			w.removeRuneGenerator(inst, label)
-			w.spawnRuneGenerator(inst, label)
+			rt.LichSpawnRetry[label-5662] = !w.spawnRuneGenerator(inst, label)
 		}
 	case label == 5798 || label == 5908 || label == 5858:
 		if !rt.ObjectiveWon {
@@ -286,6 +330,9 @@ func (w *World) onRuneTrackKill(killer *Player, m *Mob, now time.Time) {
 			group.PendingReward = true
 		}
 	case label >= 5981 && label <= 5984:
+		if !combatOpen {
+			return
+		}
 		active := false
 		for id := 5957; id <= 5964; id++ {
 			active = active || w.runeGeneratorCount(inst, id) > 0
@@ -297,9 +344,9 @@ func (w *World) onRuneTrackKill(killer *Player, m *Mob, now time.Time) {
 		group.Score++
 	case label >= 5863 && label <= 5903:
 		if w.runeGeneratorCount(inst, label) == 0 {
-			if label == rt.HiddenGenerator {
-				group.Destination = [2]uint16{3351, 1335}
-				w.spawnRuneGenerator(inst, 5858)
+			if combatOpen && label == rt.HiddenGenerator {
+				rt.ShadowSpawnParty = index + 1
+				w.spawnRuneShadow(inst)
 			}
 			rt.DangerPaused = !rt.DangerPaused
 		}
@@ -308,7 +355,7 @@ func (w *World) onRuneTrackKill(killer *Player, m *Mob, now time.Time) {
 			return
 		}
 		rt.Collected[index] = min(rt.Targets[index], rt.Collected[index]+1)
-		if rt.Collected[index] == rt.Targets[index] && rt.Targets[0] != 0 && rt.Targets[1] != 0 && rt.Targets[2] != 0 {
+		if combatOpen && rt.Collected[index] == rt.Targets[index] && rt.Targets[0] != 0 && rt.Targets[1] != 0 && rt.Targets[2] != 0 {
 			w.spawnRuneGenerator(inst, 5776)
 		}
 	case label == 5776:

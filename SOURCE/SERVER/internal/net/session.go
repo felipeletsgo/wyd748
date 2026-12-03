@@ -59,6 +59,7 @@ type Session struct {
 	conn                    stdnet.Conn
 	remoteIP                string
 	out                     chan outboundPacket
+	sendMu                  sync.Mutex
 	done                    chan struct{}
 	doneOnce                sync.Once
 	closeMu                 sync.Mutex
@@ -179,39 +180,76 @@ func (s *Session) closeDone() {
 // Queue overflow disconnects a slow client without blocking the world loop.
 // It is safe to call from any goroutine; gameplay normally owns the caller.
 func (s *Session) Send(pkt []byte) {
-	if s == nil || len(pkt) < wire.HeaderSize || len(pkt) > wire.MaxPacketSize || s.out == nil {
-		// A builder regression must not panic in the World goroutine.
-		// Fail closed; handler diagnostics identify the originating packet.
-		if s != nil {
+	s.TrySend(pkt)
+}
+
+// TrySend reports whether the packet was queued for delivery.
+func (s *Session) TrySend(pkt []byte) bool {
+	return s.enqueuePackets(0, false, pkt)
+}
+
+// TrySendOptional queues a complete scene creation in order. A full queue
+// defers the entire sequence and leaves the packets available for reuse.
+func (s *Session) TrySendOptional(reserve int, packets ...[]byte) bool {
+	return s.enqueuePackets(max(0, reserve), true, packets...)
+}
+
+func (s *Session) enqueuePackets(reserve int, optional bool, packets ...[]byte) bool {
+	if s == nil || len(packets) == 0 {
+		return false
+	}
+	var size int64
+	for _, pkt := range packets {
+		if len(pkt) < wire.HeaderSize || len(pkt) > wire.MaxPacketSize || s.out == nil {
 			s.CloseWithCause(CloseCauseInvalidOutbound, fmt.Errorf("invalid outbound packet: %d bytes", len(pkt)))
+			return false
 		}
-		return
+		size += int64(len(pkt))
 	}
+
+	s.sendMu.Lock()
 	if s.IsClosed() {
-		return
+		s.sendMu.Unlock()
+		return false
 	}
-	size, limit := int64(len(pkt)), s.maxQueuedBytes
+	limit := s.maxQueuedBytes
 	if limit <= 0 {
 		limit = defaultMaxQueuedBytes
 	}
-	if s.queuedBytes.Add(size) > limit {
-		s.queuedBytes.Add(-size)
-		s.CloseWithCause(CloseCauseOutputOverflow, fmt.Errorf("output queue holds more than %d bytes", limit))
-		return
+	byteBudget := limit
+	if optional {
+		byteBudget -= min(limit/4, max(0, limit-size))
 	}
+	if s.queuedBytes.Load()+size > byteBudget {
+		s.sendMu.Unlock()
+		if !optional {
+			s.CloseWithCause(CloseCauseOutputOverflow, fmt.Errorf("output queue holds more than %d bytes", limit))
+		}
+		return false
+	}
+	if len(packets) > s.QueueFree()-reserve {
+		s.sendMu.Unlock()
+		if !optional {
+			s.CloseWithCause(CloseCauseOutputOverflow, fmt.Errorf("output queue full at %d packets", cap(s.out)))
+		}
+		return false
+	}
+
+	// The writer only frees room. Holding sendMu makes the entire sequence
+	// fit even if a different producer tries to enqueue at the same time.
+	s.queuedBytes.Add(size)
 	elapsed := time.Since(serverStart)
-	binary.LittleEndian.PutUint32(pkt[8:12], tickAt(elapsed))
-	wire.FinishPacket(pkt, byte(sendKey.Add(1)))
-	select {
-	case s.out <- outboundPacket{data: pkt, queuedAt: elapsed}:
+	for _, pkt := range packets {
+		binary.LittleEndian.PutUint32(pkt[8:12], tickAt(elapsed))
+		wire.FinishPacket(pkt, byte(sendKey.Add(1)))
+		s.out <- outboundPacket{data: pkt, queuedAt: elapsed}
 		depth := len(s.out)
 		raiseMax(&s.queueHighWater, int64(depth))
 		raiseMax(&outputHighWater, int64(depth))
 		metricOutputDepth.Add(outputDepthLabel(depth, cap(s.out)), 1)
-	default:
-		s.queuedBytes.Add(-size)
-		s.CloseWithCause(CloseCauseOutputOverflow, fmt.Errorf("output queue full at %d packets", cap(s.out)))
 	}
+	s.sendMu.Unlock()
+	return true
 }
 
 // QueueFree reports how many more packets fit in the output queue now. Scene

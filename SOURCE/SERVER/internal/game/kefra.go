@@ -62,7 +62,7 @@ func (w *World) broadcastKefraPortalState() {
 }
 
 func isKefraGate(portal model.Teleport) bool {
-	return samePortalAttributeBlock(portal.SourceX, portal.SourceY, kefraGateX, kefraGateY)
+	return model.SamePortalAttributeBlock(portal.SourceX, portal.SourceY, kefraGateX, kefraGateY)
 }
 
 // generatorBlockedByKefra keeps a defeated Kefra, and his guards, from

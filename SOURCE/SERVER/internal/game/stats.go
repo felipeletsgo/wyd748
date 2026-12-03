@@ -244,11 +244,11 @@ func syncMasteryPoints(ch *model.Char) {
 		return
 	}
 	ensureScore(ch)
-	var spent uint32
+	var spent uint64
 	for _, value := range ch.Score.Mastery {
-		spent += value
+		spent += uint64(value)
 	}
-	total := ch.Score.Level * masteryPointsPerLevel
+	total := uint64(ch.Score.Level) * masteryPointsPerLevel
 	if isCelestialEvolution(ch) {
 		total = 855
 	} else if isArch(ch) {
@@ -259,7 +259,7 @@ func syncMasteryPoints(ch *model.Char) {
 		ch.Score.MasterPts = 0
 		return
 	}
-	ch.Score.MasterPts = total - spent
+	ch.Score.MasterPts = uint32(min(total-spent, uint64(model.MaxScoreValue)))
 }
 
 // O saldo e sempre recalculado pelo nivel e atributos gastos. Um JSON

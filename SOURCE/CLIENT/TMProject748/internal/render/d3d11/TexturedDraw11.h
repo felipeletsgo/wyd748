@@ -183,7 +183,8 @@ public:
 
 private:
     HRESULT CreateTerrainBuffers(ID3D11DeviceContext* context);
-    HRESULT PrepareTerrainSamplers(ID3D11DeviceContext* context, const TerrainStyle& style);
+    HRESULT PrepareTerrainSamplers(ID3D11DeviceContext* context, const TerrainStyle& style,
+        ID3D11SamplerState* (&samplers)[2]);
     HRESULT SubmitScreen(ID3D11DeviceContext* context, ID3D11ShaderResourceView* texture,
         const Vertex* vertices, UINT count, D3D11_PRIMITIVE_TOPOLOGY topology, UINT width, UINT height,
         const DirectX::XMFLOAT2& clipPixelOffset, const ScreenStyle& style);
@@ -207,9 +208,8 @@ private:
     UINT worldIndexBytes_ = 0;
     Microsoft::WRL::ComPtr<ID3D11Buffer> terrainVertices_;
     Microsoft::WRL::ComPtr<ID3D11Buffer> terrainIndices_;
-    std::array<Microsoft::WRL::ComPtr<ID3D11SamplerState>, 2> terrainSamplers_;
-    UINT terrainAnisotropy_ = 0;
-    bool terrainFrontMipmapped_ = false;
+    using SamplerPair = std::array<Microsoft::WRL::ComPtr<ID3D11SamplerState>, 2>;
+    std::array<std::array<SamplerPair, 2>, D3D11_REQ_MAXANISOTROPY> terrainSamplers_;
     std::array<Microsoft::WRL::ComPtr<ID3D11SamplerState>, 3> samplers_;
     std::array<Microsoft::WRL::ComPtr<ID3D11RasterizerState>, 3> rasterizers_;
     std::array<Microsoft::WRL::ComPtr<ID3D11DepthStencilState>, 3> depths_;

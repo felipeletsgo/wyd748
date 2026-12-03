@@ -6,6 +6,7 @@
 #include "TMGround.h"
 #include "../../../application/ShadeGrid.h"
 #include "EffectGuards.h"
+#include <limits>
 #include <memory>
 #include "../../d3d11/FrameRenderer11.h"
 
@@ -86,10 +87,6 @@ int TMShade::SetPosition(TMVector2 vecPosition)
     if (!m_pVertex)
         return 0;
 
-    m_vecPosition.x = vecPosition.x;
-    m_vecPosition.z = vecPosition.y;
-    m_vecPosition.y = 0.0f;
-
     int nX = (int)(vecPosition.x / 2.0f) - m_nGridNum / 2;
     int nY = (int)(vecPosition.y / 2.0f) - m_nGridNum / 2;
 
@@ -102,6 +99,8 @@ int TMShade::SetPosition(TMVector2 vecPosition)
     if (vecPosition.y > 0.0f && (vecPosition.y - ((float)(nY + 1) * 2.0f)) > (((float)(nY + 2) * 2.0f) - vecPosition.y))
         ++nY;
 
+    float minHeight = (std::numeric_limits<float>::max)();
+    float maxHeight = (std::numeric_limits<float>::lowest)();
     auto pGround = g_pCurrentScene ? g_pCurrentScene->m_pGround : nullptr;
     if (pGround)
     {
@@ -166,11 +165,15 @@ int TMShade::SetPosition(TMVector2 vecPosition)
                     else
                         m_pVertex[x + y * (m_nGridNum + 1)].position.y = 0.5f;
                 }
+                const float height = m_pVertex[x + y * (m_nGridNum + 1)].position.y;
+                minHeight = (std::min)(minHeight, height);
+                maxHeight = (std::max)(maxHeight, height);
             }
         }
     }
     else
     {
+        minHeight = maxHeight = 0.05f;
         for (int i = 0; i < m_nGridNum + 1; ++i)
         {
             for (int j = 0; j < m_nGridNum + 1; ++j)
@@ -184,11 +187,15 @@ int TMShade::SetPosition(TMVector2 vecPosition)
                 m_pVertex[j + i * (m_nGridNum + 1)].tu = ((-cosf(m_fAngle) * fU) - (sinf(m_fAngle) * fV)) - 0.5f;
                 m_pVertex[j + i * (m_nGridNum + 1)].tv = ((sinf(m_fAngle) * fU) - (cosf(m_fAngle) * fV)) - 0.5f;
 
-                m_pVertex[j + i * (m_nGridNum + 1)].position.y = 0.05f;
+                m_pVertex[j + i * (m_nGridNum + 1)].position.y = minHeight;
             }
         }
     }
 
+    const float halfWidth = static_cast<float>(m_nGridNum);
+    const float halfHeight = (maxHeight - minHeight) * 0.5f;
+    m_vecPosition = {nX * 2.0f + halfWidth, minHeight + halfHeight, nY * 2.0f + halfWidth};
+    m_fRadius = sqrtf(2.0f * halfWidth * halfWidth + halfHeight * halfHeight);
     return 1;
 }
 
@@ -294,8 +301,6 @@ int TMShade::IsVisible()
 {
     if (!m_bShow)
         return 0;
-
-    m_fRadius = (float)m_nGridNum / 2.0f;
 
     return TMEffect::IsVisible();
 }

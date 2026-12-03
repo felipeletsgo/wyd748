@@ -149,32 +149,23 @@ SMessageBox::~SMessageBox()
 
 int SMessageBox::OnControlEvent(DWORD idwControlID, DWORD idwEvent)
 {
-	if (idwControlID == m_pOKButton->GetControlID()	&&
-		!idwEvent &&
-		m_pEventListener != nullptr)
-	{
-		SetVisible(0);
+	if (idwEvent || !IsVisible())
+		return 0;
+	const bool confirm = m_pOKButton && idwControlID == m_pOKButton->GetControlID();
+	const bool cancel = m_pCancelButton && idwControlID == m_pCancelButton->GetControlID();
+	if (!confirm && !cancel)
+		return 0;
 
-		m_pEventListener->OnControlEvent(m_dwControlID, 0);
-		return 1;
-	}
-	else if (m_pCancelButton != nullptr &&
-		idwControlID == m_pCancelButton->GetControlID()	&&
-		!idwEvent &&
-		m_pEventListener != nullptr)
-	{
-		SetVisible(0);
-
-		m_pEventListener->OnControlEvent(m_dwControlID, 1);
-		return 1;
-	}
-
-	return 0;
+	SetVisible(0);
+	if (m_pEventListener)
+		m_pEventListener->OnControlEvent(m_dwControlID, confirm ? TMC_MESSAGE_OK : TMC_MESSAGE_CANCEL);
+	return 1;
 }
 
 void SMessageBox::SetMessage(char* istrMessage, unsigned int dwMessageValue, char* istrMessage2)
 {
 	m_dwMessage = dwMessageValue;
+	m_npcTarget = 0;
 
 	if (strlen(istrMessage) > 34 && !istrMessage2)
 	{
@@ -197,6 +188,7 @@ void SMessageBox::SetMessage(char* istrMessage, unsigned int dwMessageValue, cha
 void SMessageBox::SetMessage(unsigned int dwMessageValue)
 {
 	m_dwMessage = dwMessageValue;
+	m_npcTarget = 0;
 }
 
 unsigned int SMessageBox::GetMessageA()
@@ -206,48 +198,24 @@ unsigned int SMessageBox::GetMessageA()
 
 int SMessageBox::OnCharEvent(char iCharCode, int lParam)
 {
-	if (m_pEventListener == nullptr)
+	if (lParam & (1 << 30))
 		return 0;
 
 	if (iCharCode == VK_RETURN || iCharCode == 'Y' || iCharCode == 'y')
+		return OnControlEvent(TMC_OKBUTTON_ID, 0);
+	if (iCharCode == VK_ESCAPE && m_byMessageBoxType == TMC_MESSAGEBOX_OK && !m_pEventListener && IsVisible())
 	{
 		SetVisible(0);
-		m_pEventListener->OnControlEvent(m_dwControlID, 0);
 		return 1;
 	}
-
-	if (iCharCode != 'N' && iCharCode != 'n')
-		return 0;
-
-	SetVisible(0);
-	m_pEventListener->OnControlEvent(m_dwControlID, 1);
-	return 1;
+	if (iCharCode == VK_ESCAPE || iCharCode == 'N' || iCharCode == 'n')
+		return OnControlEvent(TMC_CANCELBUTTON_ID, 0);
+	return 0;
 }
 
 void SMessageBox::FrameMove2(stGeomList* pDrawList, TMVector2 ivParentPos, int inParentLayer, int nFlag)
 {
 	SControl::FrameMove2(pDrawList, ivParentPos, inParentLayer, nFlag);
-}
-
-void SMessageBox::SetVisible(int bVisible)
-{
-	SControl::SetVisible(bVisible);
-
-	if (g_pCurrentScene != nullptr)
-	{
-		if (bVisible == 1)
-		{
-			SControlContainer* Ctrl = g_pCurrentScene->GetCtrlContainer();
-			if (Ctrl != nullptr)
-				Ctrl->SetFocusedControl(this);
-		}
-		else
-		{
-			SControlContainer* Ctrl = g_pCurrentScene->GetCtrlContainer();
-			if (Ctrl != nullptr)
-				Ctrl->SetFocusedControl(nullptr);
-		}
-	}
 }
 
 int SMessageBox::OnMouseEvent(unsigned int dwFlags, unsigned int wParam, int nX, int nY)
@@ -257,14 +225,8 @@ int SMessageBox::OnMouseEvent(unsigned int dwFlags, unsigned int wParam, int nX,
 
 	m_bOver = PointInRect(nX, nY, m_nPosX, m_nPosY, m_nWidth, m_nHeight);
 
-	if (dwFlags != WM_LBUTTONDOWN || m_bOver != 1)
-		return SPanel::OnMouseEvent(dwFlags, wParam, nX, nY);
-
-	if (g_pCurrentScene == nullptr)
+	if (dwFlags == WM_LBUTTONDOWN && m_bOver == 1 && g_pCurrentScene == nullptr)
 		return 1;
 
-	TMScene* pScene = g_pCurrentScene;
-	pScene->GetCtrlContainer()->SetFocusedControl(this);
-
-	return SPanel::OnMouseEvent(0x201, wParam, nX, nY);
+	return SPanel::OnMouseEvent(dwFlags, wParam, nX, nY);
 }

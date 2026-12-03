@@ -201,8 +201,6 @@ func (w *World) onEntryRead(s *net.Session, result *entryReadResult) {
 	}
 	if err := w.finishCriticalEntryRead(p, result.read, result.state, result.err); err != nil {
 		log.Printf("[#%d] failed to prepare character entry: %v", s.ID, err)
-		if !s.IsClosed() {
-			s.Send(wire.MessagePanel(w.msgFor(p, "_WG_Character_Could_Not_Prepared_Try_Again")))
-		}
+		w.rejectCharacterEntry(p, "_WG_Character_Could_Not_Prepared_Try_Again")
 	}
 }

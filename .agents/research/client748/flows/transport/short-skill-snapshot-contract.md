@@ -4,7 +4,7 @@ title: Snapshot autoritativo da barra de vinte skills
 subsystem: transport
 status: CONTRACT
 native_sha256: 8AA2F918844BCE3AFE21F1204F69757A443E32EB2F2F616936B1D9BFE215F593
-updated: 2026-10-30
+updated: 2026-11-29
 ---
 
 # Snapshot autoritativo da barra de vinte skills
@@ -137,6 +137,20 @@ para `[12:32]`. O request e registrado com tamanho 32; o handler rejeita
 prefixo, filtra o array e devolve o estado autoritativo. Enter-world, compra ou
 reset de skills, consumiveis de inicializacao e mudanca celestial reutilizam o
 mesmo builder.
+
+### Initial character confirmation
+
+The active client assembles four shortcut bytes from MOB and sixteen from
+`MSG_CNFCharacterLogin.ShortSkill` before it creates the field scene.
+The server now projects slots 4–19 into the second segment. See the
+[wire catalog](../../../../../DOCS/wire-opcode-catalog.md#current-dispatch)
+for the offsets and the following full update. The native transition record
+establishes the scene change. The current sources establish the split layout.
+
+The two client handlers apply different class adjustments to raw IDs 105–116.
+The server filters those IDs out at login for the four playable classes.
+The entry regression reconstructs both snapshots with twenty distinct valid
+entries. Real-client first-frame acceptance is pending.
 
 ## Matriz de delta
 

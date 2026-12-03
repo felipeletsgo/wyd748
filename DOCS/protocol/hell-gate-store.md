@@ -1,8 +1,8 @@
 # Hell Gate store (0x2BD)
 
-Classification: `EXTENSAO_COORDENADA` on the server, restoring a native 7.48
-client flow. The client side and the packet are native (`PARIDADE_NATIVA`
-evidence below). The public merchant retains the reconstruction approved by the
+The server flow is `EXTENSAO_COORDENADA`. The panel routing and packet retain
+their native 7.48 contract. The single-slot purchase check is
+`MODERNIZACAO_COMPATIVEL`. The public merchant retains the reconstruction approved by the
 project owner on 2026-10-03. Instance Dionys now adapts the supplied historical
 7.59 server tables; this does not establish complete native-7.48 event parity.
 
@@ -13,6 +13,17 @@ project owner on 2026-10-03. Instance Dionys now adapts the supplied historical
 | Open | `FUN_0045ee28` → `FUN_0044a3a9` | Clicking an NPC with `ID >= 1000` and head 51 while the player is at `x/128` 13-14, `y/128` 28 stores the NPC ID and toggles panel 6185. It is checked before every merchant-type branch. |
 | Choose | `FUN_004662c5` | Buttons 6193-6196 select the category and show its text from `UI/hellStoredesc.txt`; 6192 opens the confirmation box. |
 | Confirm | `FUN_004640e5` | Finds free inventory space (2x4 weapon, 2x3 armor, 1x1 amulet, 2x4 random) and sends 0x2BD. |
+
+The current client closes Cargo when the store opens and keeps Carry visible.
+OK opens the prompt only while the store is visible, an NPC target exists, and
+one of the four categories is selected.
+
+The confirmation resolves an empty slot in the current Carry snapshot. Each
+category fits one logical slot. The historical icon dimensions do not affect
+occupancy. The client checks slots 0 through 62, keeps the local inventory
+unchanged until the server replies, and preserves the shop for another purchase.
+If Carry is full, the client gives local feedback and sends no request. The
+server still validates the slot if the inventory changes before processing.
 
 The current English `UI/hellStoredesc.txt` lists purchase rules: a random item
 of the category, random options, no refinement, unlimited purchases and required
@@ -48,6 +59,8 @@ participants are rejected without a purchase response.
     32) with `EF_ITEMLEVEL 4`, an ancient version and `EF_MOBTYPE 0`; 120
     items (Dwarven Plate and Golden Embersed bands for every class and part);
   - amulets tier 1-3: Silver, Gold and Mystic, 551-562.
+- World preparation builds the three public pools from the loaded item catalog.
+  Each pool keeps ascending item IDs. A catalog replacement must rebuild them.
 - Options: every item keeps `EF_SANC +0` (no refinement). Armor draws one pair
   from the native `SetItemBonus2` pools also used by Repliction
   (`data/content/repliction.json`). Weapons use the weapon branch of the native drop
@@ -137,9 +150,9 @@ When a coordinator is configured, a detached account proposal contains the charg
 and the already materialized item UID/options. Live inventory/gold and the two
 success frames are applied only after successful identity-checked World delivery.
 Pending requests cannot reroll or charge again. Queue admission failure leaves
-economic state unchanged without inline persistence. A reserved trade counterpart
-prevents cancellation; otherwise cancellation remains at the existing point,
-including before later validation/admission failures.
+economic state unchanged. A purchase reserves both participants of a reciprocal
+trade. A successful commit closes both offers before publishing the purchase.
+Validation failure and certified rejection preserve the offers.
 
 The bare `NewWorld` constructor without persistence options retains the
 synchronous save/rollback path for legacy fixtures. The production server

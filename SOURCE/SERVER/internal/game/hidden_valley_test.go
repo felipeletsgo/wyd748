@@ -17,7 +17,7 @@ func hiddenValleyPortal(t *testing.T) model.Teleport {
 	if err != nil {
 		t.Fatal(err)
 	}
-	portal, ok := teleportAt(routes, 2548, 1740)
+	portal, ok := model.TeleportAt(routes, 2548, 1740)
 	if !ok || portal.Price != 1000 || !inHiddenValley(portal.DestX, portal.DestY) {
 		t.Fatalf("missing or invalid Hidden Valley route: %+v", portal)
 	}

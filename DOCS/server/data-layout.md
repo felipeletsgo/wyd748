@@ -51,9 +51,26 @@ SOURCE/SERVER/data/
 | | `corrupted_crystal.json` ([Corrupted Crystal](operations.md)) | `-corrupted_crystal` flag |
 | | `language/en.txt`, `language/pt.txt` ([server messages](server-messages.md)) | `language_dir` |
 
+Catalog prices must fit an unsigned 32-bit integer. Zero is valid.
+Catalog validation reports physical file lines. For a field validation
+error in a multiline record, it reports the first field's line.
+
 Generator references inside `content/instances.json` are file names relative to
 `instance_generators` (for example `"CartaA.txt"`). The Colosseum loads
 `ColiseuN/M/A.txt` from the same directory.
+Instance expansion skips `#*` blocks when it loads a whole file.
+An explicit selection of a disabled block reports the file and label.
+
+Each saved `ConfigID` identifies one validated room layout across named
+templates and default, item, and code rules. Aliases can share this ID when
+their definitions match after reference expansion and normalization.
+Restore keeps the saved `RuntimeID`. If the saved `ConfigID` is unavailable,
+restore accepts the legacy runtime key only when one layout matches.
+
+The loader trims group keys and preserves their case. It trims and lowercases
+mode, finish policy, and state machine values before validation.
+A shared timed zone requires a shared group. A state machine must use
+different keys for its shared and exclusive groups.
 
 Keep Rune Track generators in `instances/RuneTrack0.txt` through `RuneTrack6.txt`.
 The `uxmal.roomGenerators` array maps these files to entry refinements +0 through +6.
@@ -74,6 +91,8 @@ by `MaxNumMob`. Different leader and follower templates remain separate spawns.
 The Normal final group has one `OrcTrooper@` and five `Carbunkle@` followers;
 its capacity of 100 does not mean 100 creatures per activation. Other generator
 consumers retain their existing capacity-based expansion when this mode is absent.
+The first wave and later waves both search a generator's `StartRange` from its
+start position, with a four-tile minimum and the room bounds applied.
 
 Keep the RvR population outside the general file until its lifecycle exists.
 RvR means Realm versus Realm: Hekalotia (red) against Akelonia (blue).
@@ -91,6 +110,70 @@ The guard draws nearby idle monsters and monsters targeting its owner.
 It takes their attacks while it stays near its owner in the same runtime.
 Scripted bosses and protected encounters keep their own targeting.
 This behavior is a `MODERNIZACAO_COMPATIVEL` that uses the current item and combat packets.
+
+## Training Camp and starter weapon exchange
+
+`MODERNIZACAO_COMPATIVEL`. The server uses the existing NPC interaction and
+inventory packets. Both channels load the quests and Unicornio spawn.
+
+- Trainer II sets the equipped weapon to +6. Staffs receive 24 magic.
+  Other weapons receive 54 damage. A stronger bonus of the same type stays
+  in place. The quest leaves weapons above +6 alone.
+- The Trainer Leader consumes Orc Emblem (524) and grants the Lovers' Amulet
+  (1738) once per character. The existing completion mark covers repeat clicks
+  and already completed characters. The quest keeps its level and evolution gates.
+- Unicornio stands at (2110, 2083) near the entrance. Equip a supported +6 weapon
+  and leave one visible inventory slot free. The replacement keeps +6, the
+  item identity, and its additional effects. It goes to inventory so that
+  the player can equip it when the normal requirements are met.
+
+The exchange table is `rewards.weaponExchange` in `content/quests.json`.
+The listed Galford weapons map by family. The Ash Bow also maps to Skull Bow.
+Both quest item changes and completion marks use the existing atomic save.
+
+## Account-bound quest rewards
+
+`MODERNIZACAO_COMPATIVEL`. Set `accountBound` on a `rewards.items` entry in
+`content/quests.json`. The server uses the existing `EF_NOTRADE` effect (111).
+Premium horses use their catalog binding. Other rewards carry the effect
+on the item instance. Ordinary catalog trade restrictions keep their existing
+sale and drop rules.
+Split stacks retain the effect. Identical stacks merge only when their bindings match.
+
+Players can use, equip, and keep bound items in their account's shared Cargo.
+The server rejects trades, player-shop sales, NPC sales, and ground drops.
+A filled Spirit's Seal with bound items also stays within its original account.
+
+New accounts receive a three-day Shire Horse, five Roast Chickens, and a Gold
+Angel with 24 equipped hours in their shared Cargo. The Gold Angel groups
+eligible loot while equipped and active. Registration inserts the account
+and its starter Cargo together. The unique account key prevents repeated
+delivery, including concurrent registrations. Character creation and
+deletion do not grant rewards. Existing accounts keep their current Cargo.
+
+```json
+[
+  {"index": 3980, "accountBound": true},
+  {"index": 3314, "amount": 5, "accountBound": true},
+  {"index": 3915, "accountBound": true, "fairyDays": 1}
+]
+```
+
+Both timers start at first equip. The horse uses an absolute deadline.
+The fairy timer pauses when unequipped. A Flash upgrade preserves its binding
+and remaining time. The normal fairy keeps its catalog duration.
+The public portal submits empty Cargo. Its PostgreSQL registration trigger
+creates the same items with database-generated identities. Apply the current
+[`player-privileges.sql`](../../tools/deployment/vps/player-privileges.sql) to
+enable this behavior on an existing portal database. The change requires
+no new table or column. The web role retains its existing grants.
+Other account registration paths populate the Cargo in Go.
+
+**STATICALLY VERIFIED.** The effect uses the existing item and PostgreSQL formats.
+**AUTOMATED TESTED.** The checks cover grant rollback, repeat claims on the same
+character, stack splits, fairies, trade, sale, drop, and PostgreSQL reload.
+Evidence is under `build/immovable-items/`.
+**CLIENT-TESTED.** Pending for the configured rewards and notices in game.
 
 ## Consumers outside the game server
 

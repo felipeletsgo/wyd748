@@ -3,11 +3,13 @@ package store
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // lostAckTx models a lost COMMIT acknowledgement. The real transaction either
@@ -80,6 +82,94 @@ func TestUnknownCommitStaysUnknownWhileInProgress(t *testing.T) {
 	err = st.reconcileUnknownCommit(xid, unknown, 200*time.Millisecond)
 	if err == nil || IsWriteRejected(err) || !errors.Is(err, unknown) {
 		t.Fatalf("an open transaction was settled: %v", err)
+	}
+}
+
+func TestUnknownCommitReconciliationBudgetIncludesPoolWait(t *testing.T) {
+	st, _ := criticalFaultStore(t, 2*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	for range st.pool.Config().MaxConns {
+		conn, err := st.pool.Acquire(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer conn.Release()
+	}
+
+	const budget = 150 * time.Millisecond
+	const xid = "1"
+	unknown := indeterminateWrite(errors.New("commit acknowledgement lost"))
+	start := time.Now()
+	err := st.reconcileUnknownCommit(xid, unknown, budget)
+	elapsed := time.Since(start)
+	var unresolved *UnresolvedCommitError
+	if !errors.As(err, &unresolved) || unresolved.XID != xid || !errors.Is(err, unknown) || IsWriteRejected(err) {
+		t.Fatalf("pool wait produced the wrong transaction outcome: %v", err)
+	}
+	if elapsed > budget+500*time.Millisecond {
+		t.Fatalf("pool acquisition exceeded the reconciliation budget: %v", elapsed)
+	}
+}
+
+// Delay the second status poll with a real PostgreSQL response on the same
+// connection and context. The first poll still reads the real open XID.
+type slowSecondStatusPoll struct {
+	count    int
+	readErr  error
+	started  time.Time
+	deadline time.Time
+}
+
+func (p *slowSecondStatusPoll) TraceQueryStart(ctx context.Context, conn *pgx.Conn, query pgx.TraceQueryStartData) context.Context {
+	if strings.Contains(query.SQL, "pg_xact_status(") {
+		p.count++
+		if p.count == 2 {
+			p.started = time.Now()
+			p.deadline, _ = ctx.Deadline()
+			_, p.readErr = conn.PgConn().Exec(ctx, "SELECT pg_sleep(2)").ReadAll()
+		}
+	}
+	return ctx
+}
+
+func (*slowSecondStatusPoll) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
+
+func TestUnknownCommitReconciliationBudgetIncludesSlowStatusResponse(t *testing.T) {
+	st, _ := criticalFaultStore(t, 2*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	tx, err := st.pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(context.Background())
+	var xid string
+	if err := tx.QueryRow(ctx, "SELECT pg_current_xact_id()::text").Scan(&xid); err != nil {
+		t.Fatal(err)
+	}
+
+	tracer := &slowSecondStatusPoll{}
+	config := st.pool.Config()
+	config.ConnConfig.Tracer = tracer
+	pool, err := pgxpool.NewWithConfig(ctx, config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	if err := pool.Ping(ctx); err != nil {
+		t.Fatal(err)
+	}
+	const budget = 300 * time.Millisecond
+	start := time.Now()
+	reader := &PostgresStore{pool: pool}
+	unknown := indeterminateWrite(errors.New("commit acknowledgement lost"))
+	err = reader.reconcileUnknownCommit(xid, unknown, budget)
+	if !errors.Is(err, unknown) || IsWriteRejected(err) || tracer.count != 2 || tracer.readErr == nil {
+		t.Fatalf("slow second poll: polls=%d query err=%v outcome=%v", tracer.count, tracer.readErr, err)
+	}
+	if !tracer.deadline.After(tracer.started) || tracer.deadline.After(start.Add(budget+30*time.Millisecond)) {
+		t.Fatalf("status poll deadline %s went past the original budget ending near %s", tracer.deadline, start.Add(budget))
 	}
 }
 

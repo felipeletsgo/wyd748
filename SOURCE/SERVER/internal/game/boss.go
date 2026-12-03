@@ -48,21 +48,22 @@ type BossRuntime struct {
 
 	Cooldowns map[BossActionID]time.Time
 	Pending   *BossPendingAction
+	// pendingKill holds scheduled actions until the World settles the kill reward.
+	pendingKill bool
 	// ConsumedRules keeps the Once rules already accepted.
 	ConsumedRules map[BossRuleID]struct{}
 
 	// Generation grows with every started action, cancellation or reset.
 	Generation uint64
 
-	// Adds are the mobs summoned by THIS encounter, for counting and cleanup.
-	Adds map[uint16]struct{}
+	// Adds maps each unsettled member to its configured summon group.
+	Adds           map[uint16]int
+	addGroupCounts map[int]int
 
 	// crossedThresholds avoids re-emitting a threshold already crossed while
 	// the encounter has not reset.
 	crossedThresholds map[int]struct{}
-	// pendingThresholds keeps a mandatory transition whose event was evaluated
-	// while no action could be accepted because of a priority or pending-action
-	// conflict. The threshold becomes crossed only after it is accepted.
+	// pendingThresholds holds crossings deferred by a shield or action conflict.
 	pendingThresholds map[int]BossEvent
 }
 
@@ -74,7 +75,8 @@ func newBossRuntime(mobID uint16, profile *BossProfile) *BossRuntime {
 		Phase:             profile.InitialPhase,
 		Cooldowns:         make(map[BossActionID]time.Time, len(profile.Actions)),
 		ConsumedRules:     make(map[BossRuleID]struct{}),
-		Adds:              make(map[uint16]struct{}),
+		Adds:              make(map[uint16]int),
+		addGroupCounts:    make(map[int]int),
 		crossedThresholds: make(map[int]struct{}),
 		pendingThresholds: make(map[int]BossEvent),
 	}
@@ -88,6 +90,21 @@ func (b *BossRuntime) actionReady(actionID BossActionID, now time.Time) bool {
 
 // addsAlive counts the encounter's living adds.
 func (b *BossRuntime) addsAlive() int { return len(b.Adds) }
+
+func (b *BossRuntime) trackAdd(id uint16, group int) {
+	b.Adds[id] = group
+	b.addGroupCounts[group]++
+}
+
+func (b *BossRuntime) forgetAdd(id uint16) bool {
+	group, tracked := b.Adds[id]
+	if !tracked {
+		return false
+	}
+	delete(b.Adds, id)
+	b.addGroupCounts[group]--
+	return true
+}
 
 // RegisterBoss binds a profile to an already spawned mob. It returns an error
 // instead of panicking: a malformed profile must not bring down the whole world boot.
@@ -136,19 +153,26 @@ func (w *World) bossFor(mobID uint16) *BossRuntime {
 	return w.bosses[mobID]
 }
 
-// removeBossAdds removes the encounter's living adds from the world. It follows
-// the same path as summons (removePlayerSummons): it hides them from whoever saw
-// them and only then discards the instance, so no ghost entry remains in the
-// client's Visible list.
+// removeBossAdds ends the encounter's ownership of each add. A pending kill
+// needs the exact mob in the index until the write settles.
 func (w *World) removeBossAdds(boss *BossRuntime) {
 	for addID := range boss.Adds {
-		if mob := w.mobsByID[addID]; mob != nil && !mob.Dead {
-			for _, viewer := range w.players {
-				w.hideMob(viewer, mob, 0)
+		if add := w.mobsByID[addID]; add != nil {
+			if add.Dead {
+				add.bossAddRetiring = true
+			} else {
+				w.despawnBossAdd(add)
 			}
-			mob.Dead = true
-			w.removeMobInstance(mob)
 		}
-		delete(boss.Adds, addID)
 	}
+	clear(boss.Adds)
+	clear(boss.addGroupCounts)
+}
+
+func (w *World) despawnBossAdd(add *Mob) {
+	for _, viewer := range w.players {
+		w.hideMob(viewer, add, 0)
+	}
+	add.Dead = true
+	w.removeMobInstance(add)
 }

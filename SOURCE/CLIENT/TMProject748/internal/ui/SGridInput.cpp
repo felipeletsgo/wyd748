@@ -13,10 +13,11 @@
 #include "TMUtil.h"
 #include "ItemEffect.h"
 #include "ClientDiagnostics.h"
-#include "SellConfirmationText.h"
-#include "NativeSaleQuote.h"
 #include "SGridSupport.h"
 #include "../application/ItemShortcutPolicy.h"
+#include "../app/scenes/InventoryCellSlots.h"
+#include "../app/scenes/FieldActionPolicy.h"
+#include "../application/SkillRequestPolicy.h"
 
 
 int SGridControl::OnMouseEvent(unsigned int dwFlags, unsigned int wParam, int nX, int nY)
@@ -40,6 +41,17 @@ int SGridControl::OnMouseEvent(unsigned int dwFlags, unsigned int wParam, int nX
 	int nCellY = grid_cell_geometry::CellAt((float)nY - m_nPosY, m_nHeight, m_nRowGridCount);
 	int bPtInRect = PointInRect(nX, nY, m_nPosX, m_nPosY, m_nWidth, m_nHeight);
 	bool bClick = false;
+
+	if (bPtInRect && m_dwControlID == TMG_CARGO_GRID &&
+		inventory_cell_slots::CargoSlot(true, nCellX, nCellY) < 0)
+	{
+		for (int i = 0; i < m_nNumItem; ++i)
+			m_pItemList[i]->m_bOver = 0;
+		m_dwEnableColor = 0;
+		if (auto* description = g_pCurrentScene->m_pDescPanel)
+			description->SetVisible(0);
+		return 1;
+	}
 
 	if (!bPtInRect)
 	{
@@ -106,28 +118,8 @@ int SGridControl::OnMouseEvent(unsigned int dwFlags, unsigned int wParam, int nX
 		if (!pFScene || !pFScene->m_pMyHuman)
 			return 0;
 
-		auto pMyHuman = pFScene->m_pMyHuman;
 		auto pItem = SelectItem(nCellX, nCellY);
 
-		if (m_eGridType == TMEGRIDTYPE::GRID_DEFAULT && // Sell with a fairy equipped.
-			(pMyHuman->m_sFamiliar == 3914 || pMyHuman->m_sFamiliar == 3915)
-			&& g_pEventTranslator->m_bShift == 1 && !(wParam & MK_CONTROL))
-		{
-			if (pItem)
-			{
-				if (pItem->m_pGridControl->m_eItemType == TMEITEMTYPE::ITEMTYPE_NONE)
-				{
-					char szMessage[128]{};
-					if (!WYD748_FormatSellConfirmation(szMessage, pItem))
-						return 1;
-					pFScene->m_pGridShop->m_dwMerchantID = 0;
-					SGridControl::m_pSellItem = pItem;
-					pFScene->m_pMessageBox->SetMessage(szMessage, 890, g_pMessageStringTable[343]);
-					pFScene->m_pMessageBox->SetVisible(1);
-					return 1;
-				}
-			}
-		}
 		if (shortcut != item_shortcuts::Action::Equipment)
 			return 0;
 		// Cargo must pass through Carry; the authoritative 7.48 server rejects
@@ -381,7 +373,6 @@ ExtractedFlow SGridControl::OnLeftButtonUp(int& bPtInRect, int& nCellVHeight, in
 	return ExtractedFlow::Next;
 }
 
-// Extracted from SGridControl::OnMouseEvent; behavior is unchanged.
 ExtractedFlow SGridControl::OnShiftLeftButtonDown(int& bPtInRect, int& nCellX, int& nCellY, TMFieldScene*& pFScene, int& extractedResult)
 {
 	if (!pFScene || !pFScene->m_pControlContainer)
@@ -389,7 +380,7 @@ ExtractedFlow SGridControl::OnShiftLeftButtonDown(int& bPtInRect, int& nCellX, i
 	// Mouse events are broadcast to visible controls. Only the clicked
 	// Carry grid may select a split source; rounded cell coordinates alone
 	// do not prove that the pointer is inside this grid.
-	if (!bPtInRect || this != pFScene->m_pGridInv)
+	if (!bPtInRect || this != pFScene->m_pGridInv || m_eGridType != TMEGRIDTYPE::GRID_DEFAULT)
 		{ extractedResult = 0; return ExtractedFlow::Return; }
 	auto pText = (SText*)pFScene->m_pControlContainer->FindControl(65888);
 	auto pEdit = (SEditableText*)pFScene->m_pControlContainer->FindControl(65889);
@@ -400,24 +391,7 @@ ExtractedFlow SGridControl::OnShiftLeftButtonDown(int& bPtInRect, int& nCellX, i
 	if (pInputGold->IsVisible())
 		{ extractedResult = 0; return ExtractedFlow::Return; }
 	auto pItem = SelectItem(nCellX, nCellY);
-	if (!pItem || !pItem->m_pItem)
-		{ extractedResult = 0; return ExtractedFlow::Return; }
-
-	int nAmount = BASE_GetItemAmount(pItem->m_pItem);
-	if (nAmount <= 1)
-		{ extractedResult = 0; return ExtractedFlow::Return; }
-
-	bool itemcheck = 0;
-
-	if (pItem->m_pItem->sIndex == 412)
-		itemcheck = true;
-	else if (pItem->m_pItem->sIndex == 413)
-		itemcheck = true;
-	else if (pItem->m_pItem->sIndex >= 0)
-		itemcheck = true;
-
-
-	if (!itemcheck)
+	if (pFScene->GetCarrySplitSlot(pItem) < 0 || BASE_GetItemAmount(pItem->m_pItem) <= 1)
 		{ extractedResult = 0; return ExtractedFlow::Return; }
 
 	pItem->m_GCObj.dwColor = 0xFFFF00FF;
@@ -660,22 +634,25 @@ void SGridControl::RButton(int nCellX, int nCellY, int bPtInRect)
 		int nItemSIndex = pItem->m_pItem->sIndex;
 		if (unsupported_item_features::Reject(nItemSIndex, nType)) return;
 
-		int skillId = g_pObjectManager->m_cShortSkill[g_pObjectManager->m_cSelectShortSkill];
-		if (skillId >= 105)
-			skillId += 95;
-
-		if (skillId == 83 && pFScene->m_eSceneType == ESCENE_TYPE::ESCENE_FIELD)
+		const auto& owner = g_pObjectManager->m_stMobData;
+		const int selected = g_pObjectManager->m_cSelectShortSkill;
+		if (m_eGridType == TMEGRIDTYPE::GRID_DEFAULT &&
+			field_action::ValidShortSkillSlot(selected) &&
+			owner.Class == 3 && (owner.LearnedSkill[0] & (1u << (skill_request::BargainSkill - 72))) &&
+			g_pObjectManager->m_cShortSkill[selected] == skill_request::BargainSkill &&
+			!(pFScene->m_pHellgateStore && pFScene->m_pHellgateStore->IsVisible()) &&
+			!(pFScene->m_pShopPanel && pFScene->m_pShopPanel->IsVisible()) &&
+			!(pFScene->m_pTradePanel && pFScene->m_pTradePanel->IsVisible()))
 		{
-			// The prompt names the catalog row; a malformed wire item has none (C-35).
-			if (pFScene->m_dwOldAttackTime + 1000 < g_pTimerManager->GetServerTime() &&
-				pItem->m_pItem && WYD748_IsValidItemIndex(pItem->m_pItem->sIndex))
+			char message[128]{};
+			if (pFScene->m_pMessageBox && !pFScene->m_pMessageBox->IsVisible() &&
+				WYD748_FormatSellConfirmation(message, pItem))
 			{
-				char szMessage[128]{};
-				sprintf(szMessage, g_pMessageStringTable[149], g_pItemList[pItem->m_pItem->sIndex].Name);
-				pFScene->m_pendingExtraction.Capture(nativeCarryPos, pItem->m_pItem);
-				pFScene->m_pMessageBox->SetMessage(szMessage, 84, g_pMessageStringTable[150]);
+				pFScene->m_pendingBargain.Capture(nativeCarryPos, pItem->m_pItem);
+				pFScene->m_pMessageBox->SetMessage(message, 84, g_pMessageStringTable[343]);
 				pFScene->m_pMessageBox->m_dwArg = nativeCarryPos;
 				pFScene->m_pMessageBox->SetVisible(1);
+				g_pEventTranslator->m_bRBtn = 1;
 			}
 			return;
 		}
@@ -820,7 +797,8 @@ void SGridControl::RButton(int nCellX, int nCellY, int bPtInRect)
 				}
 				else if (nItemSIndex < 4132 || nItemSIndex > 4139)
 				{
-					pFScene->UseItem(pItem, nType, nItemSIndex, nCellX, nCellY);
+					if (pFScene->UseItem(pItem, nType, nItemSIndex, nCellX, nCellY))
+						g_pEventTranslator->m_bRBtn = 1;
 				}
 			}
 		}

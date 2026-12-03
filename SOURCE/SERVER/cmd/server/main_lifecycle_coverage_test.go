@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"net"
 	"net/http"
 	"os"
@@ -9,12 +10,20 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"wydgo/internal/store"
 )
 
 func TestServerMainStartsAndStopsGameProcess(t *testing.T) {
-	if strings.TrimSpace(os.Getenv("WYD_TEST_POSTGRES_URL")) == "" {
-		t.Skip("WYD_TEST_POSTGRES_URL is not configured")
-	}
+	t.Run("graceful", func(t *testing.T) { testServerMainStopsGameProcess(t, false) })
+	t.Run("replacement", func(t *testing.T) { testServerMainStopsGameProcess(t, true) })
+}
+
+func testServerMainStopsGameProcess(t *testing.T, revoke bool) {
+	t.Helper()
+	previous := openIncumbentGameBackend(t)
 
 	repoRoot, err := filepath.Abs(filepath.Join("..", ".."))
 	if err != nil {
@@ -59,6 +68,9 @@ func TestServerMainStartsAndStopsGameProcess(t *testing.T) {
 		"listen_address=" + address,
 		"channel2_enabled=true",
 		"channel2_address=" + channel2Address,
+		"loadtest_account_prefix=bota",
+		"loadtest_spawn=2100,2100",
+		"loadtest_spawn_group_size=4",
 		"web_admin_enabled=true",
 		"web_admin_address=" + adminAddress,
 		"web_admin_staff=" + staffPath,
@@ -197,20 +209,68 @@ func TestServerMainStartsAndStopsGameProcess(t *testing.T) {
 		stopServerMainTestProcess(t, cmd, finished)
 		t.Fatalf("private Control API returned %s", controlResponse.Status)
 	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	pingErr := previous.Ping(ctx)
+	ctxErr := ctx.Err()
+	cancel()
+	if pingErr == nil || ctxErr != nil {
+		stopServerMainTestProcess(t, cmd, finished)
+		t.Fatalf("valid replacement did not fence the incumbent backend: ping=%v context=%v", pingErr, ctxErr)
+	}
 
-	if err := interruptServerMainProcess(cmd); err != nil {
+	ctx, cancel = context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	url := os.Getenv("WYD_TEST_POSTGRES_URL")
+	observer, err := pgx.Connect(ctx, url)
+	if err != nil {
+		stopServerMainTestProcess(t, cmd, finished)
+		t.Fatal(err)
+	}
+	defer observer.Close(context.Background())
+	var process string
+	if err := observer.QueryRow(ctx, `SELECT process FROM game_processes WHERE process LIKE 'wydgo-game/%'`).Scan(&process); err != nil {
+		stopServerMainTestProcess(t, cmd, finished)
+		t.Fatalf("read the running process generation: %v", err)
+	}
+	wantLog := "shutdown complete"
+	if revoke {
+		replacement, err := store.NewPostgresStore(ctx, store.PostgresConfig{URL: url, MaxConns: 2, FenceGameInstance: true})
+		if err != nil {
+			stopServerMainTestProcess(t, cmd, finished)
+			t.Fatal(err)
+		}
+		defer replacement.Close()
+		generation, err := replacement.RegisterGameProcess()
+		if err != nil {
+			stopServerMainTestProcess(t, cmd, finished)
+			t.Fatal(err)
+		}
+		defer replacement.ReleaseProcessLeases(generation)
+		wantLog = "server stopped after process revocation"
+	} else if err := interruptServerMainProcess(cmd); err != nil {
 		stopServerMainTestProcess(t, cmd, finished)
 		t.Fatalf("send server interrupt: %v", err)
 	}
 	select {
 	case err := <-finished:
 		output := serverMainTestLog(t, logFile, logPath)
-		if err != nil || !strings.Contains(output, "shutdown complete") {
-			t.Fatalf("server did not complete graceful shutdown: err=%v log=%s", err, output)
+		if err != nil || !strings.Contains(output, wantLog) {
+			t.Fatalf("server did not exit with %q: err=%v log=%s", wantLog, err, output)
 		}
-	case <-time.After(30 * time.Second):
+		for _, channelAddress := range []string{address, channel2Address} {
+			if !strings.Contains(output, "WYD-Go TMSrv listening on "+channelAddress) {
+				t.Fatalf("game listener %s never started serving", channelAddress)
+			}
+		}
+	case <-time.After(35 * time.Second):
 		stopServerMainTestProcess(t, cmd, finished)
 		t.Fatalf("server did not stop after interrupt: log=%s", serverMainTestLog(t, logFile, logPath))
+	}
+	verifyCtx, stopVerify := context.WithTimeout(context.Background(), 3*time.Second)
+	defer stopVerify()
+	var registered bool
+	if err := observer.QueryRow(verifyCtx, `SELECT EXISTS(SELECT 1 FROM game_processes WHERE process=$1)`, process).Scan(&registered); err != nil || registered {
+		t.Fatalf("stopped generation remained registered: registered=%v err=%v", registered, err)
 	}
 }
 

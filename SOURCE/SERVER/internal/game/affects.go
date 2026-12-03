@@ -1,7 +1,7 @@
 package game
 
 import (
-	"log"
+	"slices"
 	"strings"
 	"time"
 
@@ -380,9 +380,10 @@ func cleansePlayer(ch *model.Char, cureSoul bool) bool {
 // supportSkillResult describes a change from the non-aggressive _MSG_Attack path.
 // The client selects/displays targets; the server validates group, range and values.
 type supportSkillResult struct {
-	player  *Player
-	hpDelta uint32
-	revived bool
+	player            *Player
+	hpDelta           uint32
+	revived           bool
+	appearanceChanged bool
 	// recall asks the caller to recall a still-dead Resurrection caster.
 	recall bool
 }
@@ -464,6 +465,7 @@ func nativeSkillAffectUnits(skill model.SkillDef, mastery int) int {
 // growing with the Celestial level to 15 minutes at level 199 (SubCelestial
 // included). Other evolutions keep the 5-minute minimum.
 const (
+	affectSoulLimit   = 29
 	soulLimitMinUnits = 38  // 304 s
 	soulLimitMaxUnits = 113 // 904 s
 )
@@ -476,15 +478,38 @@ func soulLimitAffectTime(_ model.SkillDef, ch *model.Char) int {
 	return soulLimitMinUnits + (soulLimitMaxUnits-soulLimitMinUnits)*level/int(maxCelestialLevel)
 }
 
-func setSoulLimitAffectAt(ch *model.Char, affectType byte, value, level, durationUnits int, now time.Time) bool {
+func soulLimitAffectSlot(ch *model.Char, affectType byte, now time.Time) int {
 	if ch == nil || affectType == 0 {
+		return -1
+	}
+	free := -1
+	for i := range ch.Affects {
+		affect := &ch.Affects[i]
+		if affect.Type == affectType {
+			return i
+		}
+		if (free < 0 || i == len(ch.Affects)-1) && (affect.Type == 0 || !affect.ExpiresAt.After(now)) {
+			free = i
+		}
+	}
+	return free
+}
+
+func setSoulLimitAffectAt(ch *model.Char, affectType byte, value, level, durationUnits int, now time.Time) bool {
+	slot := soulLimitAffectSlot(ch, affectType, now)
+	if slot < 0 {
 		return false
 	}
 	if durationUnits < 0 {
 		durationUnits = 0
 	}
 	expires := now.Add(time.Duration(durationUnits*8) * time.Second)
-	ch.Affects[15] = model.Affect{
+	for i := range ch.Affects {
+		if i != slot && ch.Affects[i].Type == affectType {
+			ch.Affects[i] = model.Affect{}
+		}
+	}
+	ch.Affects[slot] = model.Affect{
 		Type: affectType, ClientType: affectType, Value: value, Level: level,
 		ExpiresAt: expires, NextTick: now.Add(8 * time.Second),
 	}
@@ -514,6 +539,7 @@ func (w *World) applySupportSkillToTargets(p *Player, targets []*Player, skill m
 		}
 		oldMaxHP := playerMaxHP(target.Char)
 		oldHP := playerCurHP(target.Char)
+		oldMesh, oldAncient := playerVisualEquipment(target)
 		applied := false
 		switch skill.Index {
 		case 25: // Detoxify
@@ -534,8 +560,7 @@ func (w *World) applySupportSkillToTargets(p *Player, targets []*Player, skill m
 				}
 				setPlayerCurMP(p.Char, playerCurMP(p.Char)-minU32(cost, playerCurMP(p.Char)))
 				if target != p {
-					nx, ny := w.findFreeGameplayPosition(p, target, p.X, p.Y, 3)
-					if w.forcedPlayerStepAllowed(target, nx, ny, now) {
+					if nx, ny, ok := w.findForcedPlayerPosition(target, p.X, p.Y, 3, now); ok {
 						clearPublishedPlayerMove(target)
 						target.X, target.Y = nx, ny
 						target.Char.X, target.Char.Y = target.X, target.Y
@@ -569,8 +594,7 @@ func (w *World) applySupportSkillToTargets(p *Player, targets []*Player, skill m
 				continue
 			}
 			if target != p {
-				nx, ny := w.findFreeGameplayPosition(p, target, p.X, p.Y, 4)
-				if w.forcedPlayerStepAllowed(target, nx, ny, now) {
+				if nx, ny, ok := w.findForcedPlayerPosition(target, p.X, p.Y, 4, now); ok {
 					clearPublishedPlayerMove(target)
 					target.X, target.Y = nx, ny
 					target.Char.X, target.Char.Y = target.X, target.Y
@@ -649,12 +673,11 @@ func (w *World) applySupportSkillToTargets(p *Player, targets []*Player, skill m
 		if skill.Index == 27 || skill.Index == 29 {
 			hpDelta = uint32(maxInt(0, foemaHealAmount(p.Char, skill.Index, mastery, skill.InstanceValue)))
 		}
+		mesh, ancient := playerVisualEquipment(target)
 		changed = append(changed, supportSkillResult{
 			player: target, hpDelta: hpDelta, revived: oldHP == 0 && playerCurHP(target.Char) > 0,
+			appearanceChanged: !slices.Equal(oldMesh, mesh) || !slices.Equal(oldAncient, ancient),
 		})
-	}
-	if len(changed) > 0 {
-		log.Printf("[#%d] support %q affected=%d mastery=%d", p.Session.ID, skill.Name, len(changed), mastery)
 	}
 	return changed
 }
@@ -909,6 +932,7 @@ func (w *World) applyExtendedAffectStats(ch *model.Char) int {
 		return uint32(result)
 	}
 	fixedMortalSoul := false
+	soulLimitApplied := false
 	for i := range ch.Affects {
 		a := &ch.Affects[i]
 		if a.Type == 0 || !a.ExpiresAt.After(now) {
@@ -1084,7 +1108,11 @@ func (w *World) applyExtendedAffectStats(ch *model.Char) int {
 			e.ResistThunder = uint32(clampInt(int(e.ResistThunder)+resist, 0, 100))
 		case 26:
 			e.Evasion = add(e.Evasion, int64(a.Level+a.Value*10))
-		case 29: // Soul Limit; the learned bit selects the Mortal branch.
+		case affectSoulLimit:
+			if soulLimitApplied {
+				continue
+			}
+			soulLimitApplied = true
 			// The existing Celestial branch calculates from raw bStatus.
 			// The official server's Mortal branch uses the current attributes.
 			// SoulInfo is shared between forms; affects belong to each form.
@@ -1232,8 +1260,14 @@ func (w *World) applyExtendedAffectStats(ch *model.Char) int {
 }
 
 func (w *World) tickMobAffects(now time.Time, shard, shardCount int) {
-	accountsToSave := make(map[*model.Account]struct{})
-	killPlans := make([]*killRewardPlan, 0)
+	const tickInterval = 8 * time.Second
+	type rewardGroup struct {
+		party   *Party
+		solo    *Player
+		runtime string
+	}
+	var groupIndex map[rewardGroup]int
+	var batches [][]*killRewardPlan
 	tick := func(m *Mob) {
 		if m == nil || m.Dead || m.HP == 0 || w.criticalGuildMobReserved(m) {
 			return
@@ -1259,7 +1293,7 @@ func (w *World) tickMobAffects(now time.Time, shard, shardCount int) {
 			if w.criticalPlayerReserved(w.affectOwnerPlayer(a)) {
 				continue
 			}
-			playerOwner, _, sourceOK := w.resolveMobAffectSource(m, a)
+			playerOwner, mobOwner, sourceOK := w.resolveMobAffectSource(m, a)
 			if !sourceOK {
 				*a = model.Affect{}
 				expired = true
@@ -1273,14 +1307,15 @@ func (w *World) tickMobAffects(now time.Time, shard, shardCount int) {
 			if now.Before(a.NextTick) {
 				continue
 			}
-			if a.Type == 20 && (w.criticalGuildMobReserved(m) ||
+			if a.Type == 20 && (now.Before(m.periodicKillRetryAt) || w.criticalGuildMobReserved(m) ||
 				playerOwner != nil && w.criticalKillParticipantsReserved(playerOwner, m)) {
 				continue
 			}
+			previous := *a
 			if a.FinalTickAtExpiry {
-				a.NextTick = a.NextTick.Add(8 * time.Second)
+				a.NextTick = a.NextTick.Add(tickInterval)
 			} else {
-				a.NextTick = now.Add(8 * time.Second)
+				a.NextTick = now.Add(tickInterval)
 			}
 			if a.Type != 20 { // Poison/bleeding.
 				continue
@@ -1288,11 +1323,18 @@ func (w *World) tickMobAffects(now time.Time, shard, shardCount int) {
 			if isCombatSummon(m) && (playerOwner == nil || !w.playerCanInteractWithMob(playerOwner, m)) {
 				continue // A prior cast cannot bypass current summon PvP permissions.
 			}
-			damage := uint32(clampInt(a.Level/2+a.Value, 1, int(m.HP)))
+			rawDamage := uint32(clampInt(a.Level/2+a.Value, 1, int(maxScoreValue)))
 			if a.FinalTickAtExpiry && a.NextTick.After(a.ExpiresAt) {
 				*a = model.Affect{}
 				expired = true
 			}
+			sourceID := uint16(0)
+			if playerOwner != nil {
+				sourceID = playerOwner.ID
+			} else if mobOwner != nil {
+				sourceID = mobOwner.ID
+			}
+			_, damage := w.applyMobEncounterDamage(m, sourceID, rawDamage)
 			if playerOwner != nil {
 				w.sendToMobViewProtocol(m, func(observer *Player) []byte {
 					return playerAttackPacket(playerOwner.Char, wire.AttackHitWideResult(playerOwner.ID, m.ID,
@@ -1300,21 +1342,32 @@ func (w *World) tickMobAffects(now time.Time, shard, shardCount int) {
 						playerOwner.Char.Exp, playerCombatMP(playerOwner.Char), 0, false))
 				})
 			}
-			m.HP -= damage
-			w.recordCrystalAttack(m, playerOwner, damage)
 			if m.HP == 0 {
 				if isCombatSummon(m) {
 					w.destroyPlayerSummon(m, playerOwner.ID)
 					break // No EXP, loot, quest progress or account write.
 				}
 				if playerOwner != nil {
-					owner := playerOwner
-					for _, account := range uniqueKillAccounts(owner,
-						w.partyExpShares(owner, 1, w.gameplay.PartyEXPBonusPercent)) {
-						accountsToSave[account] = struct{}{}
-					}
-					if plan := w.planMobKill(owner, m, damage, damage); plan != nil {
-						killPlans = append(killPlans, plan)
+					if plan := w.planMobKill(playerOwner, m, damage, damage); plan != nil {
+						// A successful death removes the mob. On rejection the revived
+						// mob can still run this tick, including a final expired tick.
+						*a = previous
+						// Let other effects from the same owner resume after rejection.
+						m.periodicKillRetryAt = now.Add(tickInterval)
+						group := rewardGroup{party: playerOwner.Party, runtime: mobGameplaySpace(m)}
+						if group.party == nil {
+							group.solo = playerOwner
+						}
+						if groupIndex == nil {
+							groupIndex = make(map[rewardGroup]int)
+						}
+						index, exists := groupIndex[group]
+						if !exists {
+							index = len(batches)
+							groupIndex[group] = index
+							batches = append(batches, nil)
+						}
+						batches[index] = append(batches[index], plan)
 					}
 				} else {
 					w.killMobWithoutPlayer(m)
@@ -1334,12 +1387,9 @@ func (w *World) tickMobAffects(now time.Time, shard, shardCount int) {
 	for _, m := range w.activeMobs {
 		tick(m)
 	}
-	if len(killPlans) > 0 {
-		accounts := make([]*model.Account, 0, len(accountsToSave))
-		for account := range accountsToSave {
-			accounts = append(accounts, account)
-		}
-		w.commitKillRewardBatch(nil, killPlans, accounts, "affect kills")
+	// Keep overlapping party rewards together and isolate unrelated accounts.
+	for _, plans := range batches {
+		w.commitKillRewardBatch(nil, plans, nil, "affect kills")
 	}
 	// MODERNIZACAO_COMPATIVEL: summons share effects, not hostile-mob AI.
 	// Admit normal rewards first; summon packets must not expose pending EXP.
@@ -1356,6 +1406,7 @@ func (w *World) tickPlayerAffects(now time.Time) {
 			continue
 		}
 		expired, hpChanged := false, false
+		formExpired := false
 		// Area damage can kill and submit a reward write that reserves p.
 		// Run it after every other mutation of p in this tick, with its
 		// deadline already advanced, so the persisted proposal is final.
@@ -1429,6 +1480,7 @@ func (w *World) tickPlayerAffects(now time.Time) {
 				}
 			}
 			if a.Type != 0 && !a.ExpiresAt.After(now) && !(a.FinalTickAtExpiry && !a.NextTick.After(a.ExpiresAt)) {
+				formExpired = formExpired || a.Type == affectBMTransform || a.Type == affectFaceTransform
 				*a = model.Affect{}
 				expired = true
 			}
@@ -1440,7 +1492,9 @@ func (w *World) tickPlayerAffects(now time.Time) {
 			w.recalcPlayer(p.Char)
 			w.publishPlayerAffects(p)
 			w.syncPlayerVitals(p)
-			w.sendToPlayerView(p, func() []byte { return playerAppearancePacket(p) })
+			if formExpired {
+				w.sendToPlayerView(p, func() []byte { return playerAppearancePacket(p) })
+			}
 			// Removing the in-memory affect and waiting for autosave would allow
 			// a quick relog to resurrect it. Queue the expired character sidecar
 			// immediately for persistence outside the game loop.
@@ -1456,17 +1510,20 @@ func (w *World) tickPlayerAffects(now time.Time) {
 				skillIndex = 54
 			}
 			a.NextTick = now.Add(8 * time.Second)
-			mobHits := w.tickAreaDamageAffect(p, a, skillIndex)
-			w.tickPlayerAreaSkill(p, skillIndex, areaAffectTargetLimit-mobHits)
+			w.tickAreaDamageAffect(p, a, skillIndex)
 		}
 	}
 }
 
 const areaAffectTargetLimit = 6
 
-func (w *World) tickAreaDamageAffect(p *Player, affect *model.Affect, skillIndex int) int {
-	if p == nil || p.Char == nil || affect == nil || w.criticalKillParticipantsReserved(p) {
-		return 0
+func (w *World) tickAreaDamageAffect(p *Player, affect *model.Affect, skillIndex int) {
+	if p == nil || p.Char == nil || affect == nil {
+		return
+	}
+	if w.criticalKillParticipantsReserved(p) {
+		w.tickPlayerAreaSkill(p, skillIndex, areaAffectTargetLimit)
+		return
 	}
 	targets := make([]*Mob, 0, areaAffectTargetLimit)
 	for _, m := range w.nearbyMobs(p.X, p.Y, 4) {
@@ -1480,7 +1537,8 @@ func (w *World) tickAreaDamageAffect(p *Player, affect *model.Affect, skillIndex
 		}
 	}
 	if len(targets) == 0 {
-		return 0
+		w.tickPlayerAreaSkill(p, skillIndex, areaAffectTargetLimit)
+		return
 	}
 	wireTargets := make([]wire.SkillTarget, 0, len(targets))
 	calculatedByMob := make(map[*Mob]uint32, len(targets))
@@ -1491,14 +1549,8 @@ func (w *World) tickAreaDamageAffect(p *Player, affect *model.Affect, skillIndex
 		if _, catalogued := w.skills[33]; skillIndex == 37 && catalogued {
 			damage = w.lightningStormTickDamage(p, m, now)
 		}
-		calculatedByMob[m] = damage
-		appliedByMob[m] = minU32(damage, m.HP)
-		w.recordCrystalAttack(m, p, appliedByMob[m])
-		if damage >= m.HP {
-			m.HP = 0
-		} else {
-			m.HP -= damage
-		}
+		damage, applied := w.applyMobEncounterDamage(m, p.ID, damage)
+		calculatedByMob[m], appliedByMob[m] = damage, applied
 		wireTargets = append(wireTargets, wire.SkillTarget{ID: m.ID, Damage: damage, MaxHP: m.Def.Score.MaxHP})
 	}
 	primary := targets[0]
@@ -1507,6 +1559,15 @@ func (w *World) tickAreaDamageAffect(p *Player, affect *model.Affect, skillIndex
 		return wire.AttackerHold(wire.SkillHits(p.ID, p.X, p.Y, primary.X, primary.Y, p.Char.Exp,
 			playerCombatMP(p.Char), int16(visualSkill), motion, skillVisualLevel(affect.Level), 13, wireTargets), p.Char.Hold)
 	})
+	pvpSlots := areaAffectTargetLimit - len(targets)
+	resolveBeforeAdmission := pvpSlots > 0 &&
+		slices.ContainsFunc(targets, func(m *Mob) bool { return m.HP == 0 })
+	var pvp *pvpKillMutation
+	if resolveBeforeAdmission {
+		// Resolve the remaining targets before the mob rewards can reserve the
+		// caster. Settle both types of lethal hit in the same write.
+		pvp = w.planPlayerAreaSkill(p, skillIndex, pvpSlots)
+	}
 	batchAccounts := uniqueKillAccounts(p, w.partyExpShares(p, 1, w.gameplay.PartyEXPBonusPercent))
 	killPlans := make([]*killRewardPlan, 0, len(targets))
 	for _, m := range targets {
@@ -1522,14 +1583,16 @@ func (w *World) tickAreaDamageAffect(p *Player, affect *model.Affect, skillIndex
 			})
 		}
 	}
-	w.commitKillRewardBatch(p, killPlans, batchAccounts, "area-affect kills")
-	return len(targets)
+	w.commitCombatKillBatch(p, killPlans, batchAccounts, "area-affect kills", pvp)
+	if !resolveBeforeAdmission {
+		w.tickPlayerAreaSkill(p, skillIndex, pvpSlots)
+	}
 }
 
 // lightningStormTickDamage follows W2PP ProcessAffect Type 22: every eight
 // seconds the storm attacks up to six nearby enemies as a Thunderbolt (33)
-// cast by the owner, so each hit uses Thunderbolt's skill damage, mitigation
-// and bonuses instead of the bare affect value (about 300 at high mastery).
+// cast by the owner, so each hit uses Thunderbolt's skill damage, defense
+// and bonuses instead of the bare affect value. The caller applies the shield.
 func (w *World) lightningStormTickDamage(p *Player, m *Mob, now time.Time) uint32 {
 	thunder, ok := w.skills[33]
 	if !ok {
@@ -1542,9 +1605,8 @@ func (w *World) lightningStormTickDamage(p *Player, m *Mob, now time.Time) uint3
 	if couragePvEMobTarget(m) {
 		damage = applyCouragePvEDamageAt(p.Char, damage, skillUsesMagic(p.Char, thunder), now)
 	}
-	result := addFlatDamage(uint32(clampInt(damage, 1, int(maxScoreValue))),
+	return addFlatDamage(uint32(clampInt(damage, 1, int(maxScoreValue))),
 		w.equipmentGemBonuses(p.Char).forceDamage)
-	return w.bossMitigateDamage(m, result)
 }
 
 func tickAreaVisual(skillIndex int) (int, byte) {

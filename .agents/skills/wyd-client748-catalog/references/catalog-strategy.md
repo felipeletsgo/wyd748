@@ -68,7 +68,7 @@ address so unchanged inputs produce the same queue.
    or a coordinated extension distinct from native knowledge.
 6. Validation: focused static/automated checks and, only when actually executed,
    `CLIENT_TESTED` with the built candidate's exact path, hash and scenario.
-   The normal installed executable is `tmproject/client748/WYD.exe`, not a
+   The normal installed executable is `SOURCE/CLIENT/client748/WYD.exe`, not a
    historical `project.exe` assumed to be current.
 
 A cataloged function may remain `LOCATED`. That blocks an unsupported parity

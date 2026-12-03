@@ -20,24 +20,8 @@ const (
 // tickGhostShopHonor keeps its schedule outside GhostShop, so a held shop
 // persistence never sees the shop snapshot change.
 func (w *World) tickGhostShopHonor(now time.Time) {
-	if w.ghostShopHonorAt == nil {
-		w.ghostShopHonorAt = make(map[uint16]time.Time)
-	}
-	for id := range w.ghostShopHonorAt {
-		if w.ghostShops[id] == nil {
-			delete(w.ghostShopHonorAt, id)
-		}
-	}
-	for id, shop := range w.ghostShops {
-		if shop == nil {
-			continue
-		}
-		next, scheduled := w.ghostShopHonorAt[id]
-		if !scheduled {
-			w.ghostShopHonorAt[id] = now.Add(ghostShopHonorInterval)
-			continue
-		}
-		if now.Before(next) {
+	for shop, next := range w.ghostShopHonorAt {
+		if now.Before(next) || w.ghostShops[shop.ID] != shop {
 			continue
 		}
 		owner := w.playerByID(shop.OwnerID)
@@ -55,8 +39,8 @@ func (w *World) tickGhostShopHonor(now time.Time) {
 		images := criticalPreimages(owner)
 		grantCounters(owner, map[string]uint32{honorCounter: 1})
 		publish := func() {
-			if w.ghostShops[id] == shop && owner.GhostShop == shop {
-				w.ghostShopHonorAt[id] = next.Add(ghostShopHonorInterval)
+			if w.ghostShops[shop.ID] == shop && owner.GhostShop == shop {
+				w.ghostShopHonorAt[shop] = next.Add(ghostShopHonorInterval)
 			}
 			if !owner.Session.IsClosed() {
 				owner.Session.Send(wire.MessageWhisper(0, w.tr(ghostShopHonorSender), w.tr(ghostShopHonorLetter), 0))

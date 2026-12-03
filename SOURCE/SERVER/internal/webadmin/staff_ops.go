@@ -3,6 +3,7 @@ package webadmin
 import (
 	"context"
 	"errors"
+	"expvar"
 	"fmt"
 	"mime"
 	"net/http"
@@ -50,14 +51,14 @@ func (h *Handler) staffGate(w http.ResponseWriter, r *http.Request, event string
 		writeError(w, 429, "rate_limited")
 		return session{}, [32]byte{}, false
 	}
-	if r.Method == http.MethodGet {
+	if isReadMethod(r.Method) {
 		return s, [32]byte{}, true
 	}
 	key, csrfSession, ok := h.csrf(w, r)
 	if !ok {
 		return session{}, [32]byte{}, false
 	}
-	if csrfSession.Actor != s.Actor || csrfSession.StaffFingerprint != s.StaffFingerprint || csrfSession.Peer != h.peer(r) {
+	if csrfSession.Actor != s.Actor || csrfSession.StaffFingerprint != s.StaffFingerprint {
 		writeError(w, 403, "staff_revoked")
 		return session{}, [32]byte{}, false
 	}
@@ -93,9 +94,8 @@ func (h *Handler) recheck(key [32]byte, s session, peer, capability string) func
 		h.mu.Lock()
 		defer h.mu.Unlock()
 		current, exists := h.sessions[key]
-		now := h.now()
 		return exists && current.Actor == s.Actor && current.CSRF == s.CSRF && current.Peer == peer && current.Peer == s.Peer &&
-			current.StaffFingerprint == s.StaffFingerprint && now.Before(current.Expires) && now.Sub(current.LastSeen) < 15*time.Minute
+			current.StaffFingerprint == s.StaffFingerprint && sessionActive(current, h.now())
 	}
 }
 
@@ -144,7 +144,7 @@ func (h *Handler) sanctions(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
-	if r.Method == http.MethodGet {
+	if isReadMethod(r.Method) {
 		view, err := h.cfg.Sanctions.AccountSanctions(ctx, account)
 		if err != nil {
 			staffOpsTransportError(w, err)
@@ -225,7 +225,7 @@ func (h *Handler) notices(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 	defer cancel()
-	if r.Method == http.MethodGet {
+	if isReadMethod(r.Method) {
 		view, err := h.cfg.Notices.Notices(ctx)
 		if err != nil {
 			staffOpsTransportError(w, err)
@@ -318,7 +318,7 @@ func (h *Handler) shutdown(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 	defer cancel()
-	if r.Method == http.MethodGet {
+	if isReadMethod(r.Method) {
 		status, err := h.cfg.Shutdown.ShutdownStatus(ctx)
 		if err != nil {
 			staffOpsTransportError(w, err)
@@ -400,6 +400,12 @@ const (
 	auditPruneFirst     = 10 * time.Minute
 	auditPruneEvery     = 24 * time.Hour
 	auditPruneBacklog   = time.Hour
+	auditFlushTimeout   = 5 * time.Second
+)
+
+var (
+	metricAuditOverflow        = expvar.NewInt("web_admin_audit_overflow_total")
+	metricAuditShutdownDropped = expvar.NewInt("web_admin_audit_shutdown_dropped_total")
 )
 
 func auditDetails(attrs []any) map[string]any {
@@ -434,51 +440,81 @@ func truncateAudit(value string) string {
 
 // startAuditWriter persists audit entries off the request path. The stderr
 // log stays authoritative when PostgreSQL is slow or unavailable.
-func (h *Handler) startAuditWriter() {
+func (h *Handler) startAuditWriter(firstPrune time.Duration) {
 	if h.cfg.AuditStore == nil {
 		return
 	}
 	h.auditQueue = make(chan control.AuditEntry, auditQueueSize)
 	h.auditDone = make(chan struct{})
-	go func() {
-		defer close(h.auditDone)
-		// Retention shares this goroutine so it never races audit writes.
-		prune := time.NewTimer(auditPruneFirst)
-		defer prune.Stop()
-		for {
-			select {
-			case entry, ok := <-h.auditQueue:
-				if !ok {
-					return
-				}
-				ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-				err := h.cfg.AuditStore.AppendStaffAudit(ctx, entry)
-				cancel()
-				if err != nil {
-					h.cfg.Audit.Warn("web_admin_audit_persist_failed", "action", entry.Action, "actor", entry.Actor)
-				}
-			case <-prune.C:
-				_, moreAudit := h.pruneAudit()
-				if _, moreLogins := h.pruneLogins(); moreAudit || moreLogins {
-					prune.Reset(auditPruneBacklog)
-				} else {
-					prune.Reset(auditPruneEvery)
-				}
-			}
+	h.pruneDone = make(chan struct{})
+	writeCtx, cancelWrite := context.WithCancel(context.Background())
+	pruneCtx, cancelPrune := context.WithCancel(context.Background())
+	h.auditCancel, h.pruneCancel = cancelWrite, cancelPrune
+	go h.writeAudit(writeCtx)
+	go h.runAuditRetention(pruneCtx, firstPrune)
+}
+
+func (h *Handler) writeAudit(ctx context.Context) {
+	defer close(h.auditDone)
+	dropped := 0
+	for entry := range h.auditQueue {
+		if ctx.Err() != nil {
+			dropped++
+			continue
 		}
-	}()
+		writeCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+		err := h.cfg.AuditStore.AppendStaffAudit(writeCtx, entry)
+		cancel()
+		if err != nil && ctx.Err() != nil {
+			dropped++
+		} else if err != nil {
+			h.cfg.Audit.Warn("web_admin_audit_persist_failed", "action", entry.Action, "actor", entry.Actor)
+		}
+	}
+	if dropped != 0 {
+		metricAuditShutdownDropped.Add(int64(dropped))
+		h.cfg.Audit.Warn("web_admin_audit_shutdown_dropped", "count", dropped)
+	}
+}
+
+func (h *Handler) runAuditRetention(ctx context.Context, firstPrune time.Duration) {
+	defer close(h.pruneDone)
+	timer := time.NewTimer(firstPrune)
+	defer timer.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-timer.C:
+			_, moreAudit := h.pruneAudit(ctx)
+			_, moreLogins := h.pruneLogins(ctx)
+			next := auditPruneEvery
+			if moreAudit || moreLogins {
+				next = auditPruneBacklog
+			}
+			timer.Reset(next)
+		}
+	}
 }
 
 // pruneAudit deletes rows past retention in a bounded number of small
 // batches. more reports that old rows remain for the next run.
-func (h *Handler) pruneAudit() (deleted int64, more bool) {
-	cutoff := h.now().Add(-auditRetention)
+func (h *Handler) pruneAudit(ctx context.Context) (deleted int64, more bool) {
+	return h.pruneHistory(ctx, h.now().Add(-auditRetention), h.cfg.AuditStore.PruneStaffAudit, "web_admin_audit_prune_failed")
+}
+
+func (h *Handler) pruneHistory(ctx context.Context, cutoff time.Time, prune func(context.Context, time.Time, int) (int64, error), failure string) (deleted int64, more bool) {
 	for range auditPruneBatches {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		n, err := h.cfg.AuditStore.PruneStaffAudit(ctx, cutoff, auditPruneBatch)
+		if ctx.Err() != nil {
+			return deleted, false
+		}
+		batchCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		n, err := prune(batchCtx, cutoff, auditPruneBatch)
 		cancel()
 		if err != nil {
-			h.cfg.Audit.Warn("web_admin_audit_prune_failed", "deleted", deleted)
+			if ctx.Err() == nil {
+				h.cfg.Audit.Warn(failure, "deleted", deleted)
+			}
 			return deleted, false
 		}
 		deleted += n
@@ -511,37 +547,57 @@ func (h *Handler) persistAudit(entry control.AuditEntry) {
 		return
 	}
 	h.auditMu.Lock()
-	defer h.auditMu.Unlock()
 	if h.auditQueue == nil || h.auditClosed {
+		h.auditMu.Unlock()
 		return
 	}
 	select {
 	case h.auditQueue <- entry:
+		h.auditMu.Unlock()
 	default:
+		h.auditMu.Unlock()
+		metricAuditOverflow.Add(1)
 		h.cfg.Audit.Warn("web_admin_audit_dropped", "action", entry.Action, "actor", entry.Actor)
 	}
 }
 
 // Close flushes queued audit entries. Call it after the HTTP server stopped.
 func (h *Handler) Close() {
-	h.samplerOnce.Do(func() {
+	h.closeOnce.Do(func() {
 		if h.samplerStop != nil {
 			close(h.samplerStop)
 			<-h.samplerDone
 		}
+		h.closeAudit(auditFlushTimeout)
 	})
+}
+
+func (h *Handler) closeAudit(timeout time.Duration) {
 	h.auditMu.Lock()
-	if h.auditQueue == nil || h.auditClosed {
+	if h.auditQueue == nil {
 		h.auditMu.Unlock()
 		return
 	}
 	h.auditClosed = true
 	close(h.auditQueue)
 	h.auditMu.Unlock()
-	select {
-	case <-h.auditDone:
-	case <-time.After(5 * time.Second):
-		h.cfg.Audit.Warn("web_admin_audit_flush_timeout")
+
+	h.pruneCancel()
+	defer h.auditCancel()
+	timer := time.NewTimer(timeout)
+	defer timer.Stop()
+	writeDone, pruneDone := h.auditDone, h.pruneDone
+	for writeDone != nil || pruneDone != nil {
+		select {
+		case <-writeDone:
+			writeDone = nil
+		case <-pruneDone:
+			pruneDone = nil
+		case <-timer.C:
+			h.cfg.Audit.Warn("web_admin_audit_flush_timeout", "queued", len(h.auditQueue),
+				"writer_pending", writeDone != nil, "retention_pending", pruneDone != nil)
+			return
+		}
 	}
 }
 

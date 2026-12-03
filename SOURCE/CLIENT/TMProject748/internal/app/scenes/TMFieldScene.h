@@ -18,6 +18,7 @@
 #include "Structures.h"
 #include "../../application/SlotItemConfirmation.h"
 #include <optional>
+#include <string>
 #include <unordered_map>
 // Native WYD 7.48 FUN_00435b13 binds twelve FieldScene2 tooltip rows (0..11).
 // Later TMProject controls 800/801 are outside this single-version client ABI.
@@ -26,6 +27,7 @@ class SGridControlItem;
 // SGrid.h owns the grid-mode enum; the scene header only needs its opaque type
 // here, which avoids pulling the full control implementation into every scene user.
 enum class TMEGRIDTYPE;
+namespace skill_request { enum class Invocation; }
 class SButton;
 class SPanel;
 class SProgressBar;
@@ -56,7 +58,8 @@ public:
 	
 	void PGTVisible(unsigned int dwServerTime);
 	void MouseMove(int nX, int nY);
-	int SkillUse(int nX, int nY, WydVECTOR3 vec, unsigned int dwServerTime, int bMoving, TMHuman* pTarget);
+	int SkillUse(int nX, int nY, WydVECTOR3 vec, unsigned int dwServerTime, int bMoving, TMHuman* pTarget, skill_request::Invocation invocation);
+	void ResumeSkillApproach(unsigned int now);
 	int AutoSkillUse(int nX, int nY, WydVECTOR3 vec, unsigned int dwServerTime, int bMoving, TMHuman* pTarget);
 	// Mana cost of one skill for the current character (0 for another class).
 	long long SkillManaCost(unsigned char cSkillIndex);
@@ -80,12 +83,6 @@ public:
 	void SetVisibleShop(int bShow, bool showPanels = true);
 	void SetVisibleCargo(int bShow);
 	void SetVisibleTrade(int bShow);
-	void DoCombine();
-	void DoCombine2();
-	void DoCombine3();
-	void DoCombine4();
-	void DoCombine5();
-	void DoCombine6();
 	void SetVisibleMixItem(int bShow);
 	void SetVisibleMixItem2(int bShow);
 	void SetVisibleMixItem3(int bShow);
@@ -161,6 +158,7 @@ public:
     bool m_partyHasState{};
 	void UpdateInstanceTimerHud(unsigned int dwServerTime);
 	void SetVisiblePotal(int bShow, int nPos);
+	void CancelPortalSelection();
 	void SetVisibleMiniMap();
 	void SetVisibleParty();
 	void SetVisibleSkillMaster();
@@ -168,6 +166,8 @@ public:
 	void SetVisibleServerWar();
 	void SetVisibleRefuseServerWar();
 	void SetInVisibleInputCoin();
+	SGridControlItem* GetAutoTradePriceItem() const;
+	static constexpr unsigned int AutoTradePriceSelectionColor = 0xFFFF00FF;
 	void SetGridState();
 	void SetEquipGridState(int bDefault);
 	void UpdateScoreUI(unsigned int unFlag);
@@ -183,7 +183,7 @@ public:
 	void InitCameraView();
 	void SetPK();
 	void SetVisibleNameLabel();
-	void SetAutoTarget();
+	void SetAutoTarget(bool enabled);
 	void SetVisibleAutoTrade(int bShow, int bCargo);
 	void SetWhisper(char cOn);
 	void SetPartyChat(char cOn);
@@ -196,7 +196,8 @@ public:
 	void SetMyHumanMagic();
 	void SetWeather(int nWeather);
 	void UpdateWeatherEffects();
-	int LoadMsgText(SListBox* pListBox, char* szFileName);
+	void UpdateBerialAura(unsigned int now);
+	int LoadMsgText(SListBox* pListBox, const char* szFileName);
 	void SetPosPKRun();
 	char UseHPotion();
 	char UseMPotion();
@@ -214,6 +215,7 @@ public:
 	void RefreshPremiumNell();
 	void UpdateFireWorkButton(int nIndex);
 	void ClearFireWork();
+	void ApplyFireWorkPreset(int preset);
 	void UseFireWork();
 	void SubmitQuizAnswer(unsigned int choice);
 	void TotoSelect();
@@ -231,7 +233,7 @@ public:
 	void VisibleInputPass();
 	void VisibleInputGuildName();
 	void VisibleInputCharName(SGridControlItem* pItem, int nCellX, int nCellY);
-	void UseItem(SGridControlItem* pItem, int nType, int nItemSIndex, int nCellX, int nCellY);
+	bool UseItem(SGridControlItem* pItem, int nType, int nItemSIndex, int nCellX, int nCellY);
 	bool SendCapsuleItem();
 	void SetQuestStatus(bool bStart);
 	int OnMsgBoxEvent(unsigned int idwControlID, unsigned int idwEvent, unsigned int dwServerTime);
@@ -267,7 +269,7 @@ public:
 	int OnPacketMessageChat(MSG_MessageChat* pStd);
 	int OnPacketMessageChat_Index(MSG_MessageChat* pStd);
 	int OnPacketMessageWhisper(MSG_MessageWhisper* pMsg);
-	int OnPacketLongMessagePanel(MSG_LongMessagePanel* pMsg);
+	int OnPacketLongMessagePanel(const MSG_STANDARD* packet);
 	int OnPacketReqSummon(MSG_ReqSummon* pStd);
 	int OnPacketCancelSummon(MSG_STANDARD* pStd);
 	int OnPacketAction(MSG_STANDARD* pStd);
@@ -277,6 +279,8 @@ public:
 	// independent from optional HUD controls until those controls are mapped.
 	int OnPacketCreateMobCompat(MSG_STANDARD* pStd);
 	int OnPacketCNFCharacterLogout(MSG_STANDARD* pStd);
+	bool RequestChannelTransfer(MSG_MessageWhisper& request);
+	bool OnChannelTransferDisconnect();
 	int OnPacketCNFRemoveServer(MSG_CNFRemoveServer* pStd);
 	// WYD-Go sends the native account-login aggregate, whose SecretCode precedes
 	// STRUCT_SELCHAR. The remove-server aggregate has a different field order.
@@ -300,7 +304,7 @@ public:
 	int OnPacketREQParty(MSG_REQParty* pStd);
 	int OnPacketAddParty(MSG_AddParty* pStd);
 	int OnPacketRemoveParty(MSG_RemoveParty* pStd);
-	int OnPacketSetHpMode(MSG_SetHpMode* pStd);
+	int OnPacketSetHpMode(const MSG_STANDARD* packet);
 	int OnPacketDeposit(MSG_STANDARD* pStd);
 	int OnPacketWithdraw(MSG_STANDARD* pStd);
 	int OnPacketReqChallange(MSG_STANDARD* pStd);
@@ -358,9 +362,29 @@ public:
 
 	void GameAuto();
 	bool OfferRespawnPrompt(bool playerAction);
+	void CloseInteractionsOnDeath();
+	void CloseActorInteractions(unsigned int actorID);
 	bool OfferResurrectionPrompt(unsigned int wParam);
 
 private:
+	struct ChannelTransferTarget
+	{
+		int channel{};
+		int slot{};
+		char endpoint[128]{};
+		unsigned long long generation{};
+		unsigned long long startedAt{};
+		bool accountReady{};
+		bool receivedNotice{};
+	};
+	std::optional<ChannelTransferTarget> m_channelTransferTarget{};
+	bool ConnectChannelTransfer(const MSG_CNFRemoveServer& ticket, int requestedChannel);
+	bool ExpireChannelTransfer();
+	bool HandleChannelTransferRefusal(const MSG_MessagePanel& packet);
+	bool HandleChannelTransferNotice(const MSG_STANDARD& packet);
+	void PublishChannelTransfer();
+	void FailChannelTransfer(const char* message);
+
 	// Helpers extracted from TMFieldScene::FrameMove.
 	void UpdateMainMenuSelector();
 	// Helpers extracted from TMFieldScene::AutoSkillUse.
@@ -369,7 +393,7 @@ private:
 	void AddAutoPartySkillTargets(int& nDX, int& nDY, int& nTargetIndex, TMHuman*& pOver, TMHuman*& pTarget, MSG_Attack& stAttack);
 	// Helpers extracted from TMFieldScene::SkillUse.
 	ExtractedFlow SendAreaSkillRequest(int& bMoving, char& cSkillIndex, unsigned int& dwServerTime, int& nCannonIndex, int& nSpecForce, STRUCT_MOB*& pMobData, TMHuman*& pOver, WydVECTOR3& vec, int& extractedResult);
-	ExtractedFlow MoveIntoSkillRange(int& bMoving, char& cSkillIndex, unsigned int& dwServerTime, int& nDX, int& nDY, int& nDistance, int& nMobAttackRange, int& nSpecForce, int& nTX, int& nTY, TMHuman*& pOver, WydVECTOR3& vec, int& extractedResult);
+	int MoveIntoSkillRange(TMHuman& target, int skill, int range, unsigned int now);
 	void AddPartySkillTargets(int& nDX, int& nDY, int& nTargetIndex, TMHuman*& pOver, TMHuman*& pTarget, MSG_Attack& stAttack);
 	// Helpers extracted from TMFieldScene::InitializeScene.
 	// Helpers extracted from TMFieldScene::OnControlEvent.
@@ -377,6 +401,8 @@ private:
 	ExtractedFlow OnHellStoreSelect(unsigned int& idwControlID, int& extractedResult);
 	ExtractedFlow OnGambleButton(unsigned int& idwControlID, int& extractedResult);
 	ExtractedFlow OnChatEditSubmit(unsigned int& dwServerTime, STRUCT_MOB*& pMobData, int& extractedResult);
+	void CloseShortcutChatEditor();
+	bool FinishDelayedChatSubmit(bool accepted, std::string& pendingDraft);
 	ExtractedFlow OnMoneyButton(int& extractedResult);
 	ExtractedFlow OnPgtPartyButton(int& extractedResult);
 	ExtractedFlow OnPgtTradeButton(int& extractedResult);
@@ -479,16 +505,29 @@ public:
 	// numbering instead of letting each caller recreate the newer paged formula.
 	int GetCarrySlotForCell(const SGridControl* grid, int cellX, int cellY) const;
 	int GetCargoSlotForCell(const SGridControl* grid, int cellX, int cellY) const;
+	int GetCarrySplitSlot(const SGridControlItem* item);
 	// Native mix grids reuse numeric enum values later assigned to quickslots.
 	// Resolve them by the visible 7.48 panel and exact control pointer instead.
 	int TryStageNativeMixItem(SGridControl* sourceGrid, SGridControlItem* sourceItem,
 		SGridControl* preferredTarget);
 	int TryRemoveNativeMixItem(SGridControl* mixGrid);
+	void PrepareCarrySnapshot();
+	void RefreshNativeMixCarry();
 	// The recompilable client targets only WYD 7.48; dependent systems must not
 	// select a second inventory ABI from runtime resource detection.
 	bool UsesNative748InventoryLayout() const { return true; }
 
 private:
+	void CloseInventoryPeers(const SPanel* nextPanel = nullptr);
+	void CancelFieldConfirmation();
+	void TickNpcInteractions();
+	bool IsNpcInInteractionRange(unsigned int npcID, int range = 8) const;
+	// Freyja's donation uses the server's larger encounter activation range.
+	static constexpr int RuneDonationRange = 16;
+	unsigned int m_mixNpcTarget{};
+	int m_mixNpcPanel{};
+	unsigned int m_donationNpcTarget{};
+	unsigned int m_lastNpcInteractionCheck{};
 	// Reproduces the native 7.48 world-click movement path without touching the
 	// optional 7.59 target/chat controls that are absent from FieldScene2.bin.
 	int OnMouseEventCompat(unsigned int dwFlags, unsigned int wParam, int nX, int nY);
@@ -497,10 +536,12 @@ private:
 	MSG_CombineItem* GetNativeMixPacket(int mixIndex);
 	int GetNativeMixSlotCount(int mixIndex) const;
 	void ResetNativeMixPacket(int mixIndex);
-	void ClearNativeMix(int mixIndex);
+	void ClearNativeMix(int mixIndex, bool keepPanelState = false);
+	bool IsNativeMixCarryReserved(int carrySlot);
 	// Aylin (mix 2) shows four possible results of the staged pair once a
 	// refinement gem is in slot 3, as native FUN_004110f5 does.
 	void RefreshNativeMixPreview();
+	static int NativeMixIndexForControl(unsigned int controlID);
 	void DoNativeMix(int mixIndex);
 	void SetVisibleNativeMix(int mixIndex, int bShow);
 	int MouseClick_MixNPC(TMHuman* pOver);
@@ -509,7 +550,7 @@ private:
 	int MouseClick_QuestNPC(unsigned int dwServerTime, TMHuman* pOver);
 	void NewCCMode(bool bResetCombat = false, bool bCapturePosition = false);
 	
-	void InsertInChatList(SListBox* pChatList, STRUCT_MOB* pMobData, SEditableText* pEditChat, unsigned int dwColor, int colorId, unsigned int startId);
+	bool InsertInChatList(SListBox* pChatList, STRUCT_MOB* pMobData, SEditableText* pEditChat, unsigned int dwColor, int colorId, unsigned int startId);
 
 public:
 	int m_bAirMove{};
@@ -561,7 +602,7 @@ public:
 	unsigned int m_dwStartFlashTime{};
 	float m_fFlashTerm{};
 	unsigned int m_dwOpID{};
-	unsigned int m_dwTID{};
+	unsigned int m_pendingChallengeNPC{};
 	int m_nCoinMsgType{};
 	// Sub-guild prompt (coin mode 8) target, captured when the prompt opens.
 	unsigned int m_dwGuildPromptTargetID{};
@@ -571,6 +612,8 @@ public:
 	short m_sWhisperIndex{};
 	short m_sChatIndex{};
 	char m_szLastChatList[5][128]{};
+	std::string m_pendingReloDraft{};
+	std::string m_pendingWhisperDraft{};
 	char m_szWhisperList[5][16]{};
 	unsigned int m_dwLastPappusTime{};
 	unsigned int m_dwLastDustTime{};
@@ -590,7 +633,7 @@ public:
 	MSG_UseItem m_stUseItem{};
 	MSG_UseItem m_stPotalItem{};
 	SlotItemConfirmation<STRUCT_ITEM> m_pendingItemConfirmation{};
-	SlotItemConfirmation<STRUCT_ITEM> m_pendingExtraction{};
+	SlotItemConfirmation<STRUCT_ITEM> m_pendingBargain{};
 	SlotItemConfirmation<STRUCT_ITEM> m_pendingPortalItem{};
 	MSG_CAPSULEUSEITEM m_stCapsuleItem{};
 	char m_cLastTown{};
@@ -620,7 +663,7 @@ public:
 	unsigned int m_dwGetItemTime{};
 	unsigned int m_dwUseItemTime{};
 	unsigned int m_dwNPCClickTime{};
-	unsigned int m_dwStartAffectTime[32]{};
+	unsigned int m_ownerAffectReceivedAt{};
 	GuardTimers m_guardTimers{};
 	std::uint64_t m_guardTimerSync{};
 	unsigned int m_dwLastChatTime[4]{};
@@ -832,7 +875,6 @@ public:
 	SGridControl* m_pGridItemMix5[7]{};
 	SPanel* m_pItemMixPanel6{};
 	SGridControl* m_pGridItemMix6[3]{};
-	SListBox* m_pMix4Desc{};
 	SGridControl* m_pGridMixResult[4]{};
 	SPanel* m_pSystemPanel{};
 	SPanel* m_pPGTPanel{};
@@ -1136,7 +1178,6 @@ public:
 	int m_bShowExp{};
 	int m_bSkillBeltSwitch{};
 	bool m_bTempCastlewar{};
-	int m_bShowBoss{};
 	// Server weather and the BerialGuard darkness override (BerielAuraPolicy.h).
 	beriel_aura::WeatherOverride m_berielAura{};
 	SButton* m_pDailyQuestButton{};

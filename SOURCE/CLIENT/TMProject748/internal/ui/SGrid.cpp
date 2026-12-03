@@ -14,6 +14,7 @@
 #include "GridItemPresentation.h"
 #include "ServerSaleQuote.h"
 #include "TMHuman.h"
+#include "../app/scenes/InventoryCellSlots.h"
 #include <memory>
 
 
@@ -28,16 +29,16 @@ int WYD748_MerchantSalePrice(TMFieldScene* scene, const STRUCT_ITEM& item, unsig
     const auto& character = g_pObjectManager->m_stMobData;
     return server_sale_quote::Calculate(item.sIndex, g_pItemList[item.sIndex].nPrice,
         character.Class, character.LearnedSkill[0], character.CurrentScore.Mastery[2],
-        hellStore ? 0 : g_pObjectManager->m_nTax,
+        hellStore || !merchantID ? 0 : g_pObjectManager->m_nTax,
         merchant && !strncmp(merchant->m_szName, "HG_Dionys", sizeof merchant->m_szName));
 }
 
-bool WYD748_BuildQuotedSale(TMFieldScene* scene, const SGridControlItem* item,
+bool WYD748_BuildQuotedSale(TMFieldScene* scene, const STRUCT_ITEM& item,
     unsigned int merchantID, int place, int slot, MSG_QuotedSale& packet)
 {
-    if (!scene || !scene->m_pMyHuman || !item || !item->m_pItem || !merchantID ||
-        merchantID > 0xFFFF || place != 1 || slot < 0 || slot >= MAX_VISIBLE_CARRY ||
-        !WYD748_IsValidItemIndex(item->m_pItem->sIndex)) return false;
+    if (!scene || !scene->m_pMyHuman || merchantID > 0xFFFF ||
+        place != 1 || slot < 0 || slot >= MAX_VISIBLE_CARRY ||
+        !WYD748_IsValidItemIndex(item.sIndex) || !item.sIndex) return false;
     packet = {};
     packet.Header.ID = static_cast<unsigned short>(scene->m_pMyHuman->m_dwID);
     packet.Header.Type = MSG_QuotedSale_Opcode;
@@ -45,9 +46,9 @@ bool WYD748_BuildQuotedSale(TMFieldScene* scene, const SGridControlItem* item,
     packet.TargetID = static_cast<unsigned short>(merchantID);
     packet.MyType = 1;
     packet.MyPos = static_cast<unsigned short>(slot);
-    packet.ExpectedPrice = WYD748_MerchantSalePrice(scene, *item->m_pItem, merchantID);
+    packet.ExpectedPrice = WYD748_MerchantSalePrice(scene, item, merchantID);
     static_assert(sizeof(STRUCT_ITEM) == sizeof packet.ExpectedItem, "Item fingerprint size");
-    memcpy(packet.ExpectedItem, item->m_pItem, sizeof packet.ExpectedItem);
+    memcpy(packet.ExpectedItem, &item, sizeof packet.ExpectedItem);
     return true;
 }
 
@@ -438,10 +439,16 @@ void SGridControl::FrameMove2(stGeomList* pDrawList, TMVector2 ivParentPos, int 
 		if (!m_pItemList[0])
 			return;
 
-		// FieldScene2.bin already supplies the native receptacle of every trade
-		// slot (GRID_TRADEOP, GRID_TRADEMY and GRID_TRADEMY2). The opaque black
-		// backdrop inherited from the 7.69 source replaced that background with
-		// a black square as soon as an item entered the slot, so none is drawn.
+		// Keep the slot texture visible under occupied Auto Trade listings.
+		if (m_dwControlID >= TMG_ATRADE_MY1 && m_dwControlID <= TMG_ATRADE_MY12 && m_nTradeMoney > 0)
+		{
+			m_GCEnable.nPosX = m_GCPanel.nPosX;
+			m_GCEnable.nPosY = m_GCPanel.nPosY;
+			m_GCEnable.nWidth = m_nWidth;
+			m_GCEnable.nHeight = m_nHeight;
+			m_GCEnable.dwColor = 0x66000000;
+			AddRenderControlItem(pDrawList, &m_GCEnable, inParentLayer);
+		}
 		// Trade/mix receptacles follow the same native centre contract as equipment;
 		// item-local offsets remain available for the few stock mix arrangements.
 		TMVector2 vecCenter = TMVector2((ivParentPos.x + m_nPosX) + (m_nWidth * 0.5f),
@@ -519,6 +526,9 @@ void SGridControl::FrameMove2(stGeomList* pDrawList, TMVector2 ivParentPos, int 
 
 int SGridControl::CanItAdd(int* bFilledBuffer, int inCellIndexX, int inCellIndexY, int inCellWidth, int inCellHeight)
 {
+	if (m_dwControlID == TMG_CARGO_GRID &&
+		inventory_cell_slots::CargoSlot(true, inCellIndexX, inCellIndexY) < 0)
+		return 0;
 	// Local hardening of FUN_0040E604: preserve occupancy == 1 for valid
 	// rectangles and reject invalid bounds before reading memory.
 	return grid_occupancy::CanPlace(bFilledBuffer, m_nColumnGridCount,
@@ -527,6 +537,9 @@ int SGridControl::CanItAdd(int* bFilledBuffer, int inCellIndexX, int inCellIndex
 
 int SGridControl::AddItem(SGridControlItem* ipNewItem, int inCellIndexX, int inCellIndexY)
 {
+	if (m_dwControlID == TMG_CARGO_GRID &&
+		inventory_cell_slots::CargoSlot(true, inCellIndexX, inCellIndexY) < 0)
+		return 0;
 	return grid_insertion::Execute(m_pItemList, m_nNumItem, ipNewItem, [&]()
 	{
 
@@ -622,104 +635,41 @@ IVector2 SGridControl::CanAddItemInEmpty(int nWidth, int nHeight)
 	return vec;
 }
 
-int SGridControl::CanChangeItem(SGridControlItem* ipNewItem, int inCellIndexX, int inCellIndexY, int bOnlyCheck)
+short SGridControl::GetEquipmentDropSlot(SGridControlItem& item)
 {
-	// WYD748: slot validation needs the active scene's native Carry/Cargo
-	// topology before it emits an automatic equipment swap.
-	auto pFScene = static_cast<TMFieldScene*>(g_pCurrentScene);
-	if (IsSkill(ipNewItem->m_pItem->sIndex) == 1)
+	short slot = CheckPos(m_eItemType);
+	if (slot < 0)
+		return -1;
+
+	auto& mob = g_pObjectManager->m_stMobData;
+	if (m_eItemType == TMEITEMTYPE::ITEMTYPE_RIGHT)
+	{
+		const int mask = BASE_GetItemAbility(item.m_pItem, EF_POS);
+		const int mainHand = static_cast<int>(TMEITEMTYPE::ITEMTYPE_LEFT);
+		const int eitherHand = mainHand | static_cast<int>(TMEITEMTYPE::ITEMTYPE_RIGHT);
+		if (mask == mainHand || mask == eitherHand)
+		{
+			if (item.m_pGridControl->m_eItemType == TMEITEMTYPE::ITEMTYPE_LEFT)
+				return -1;
+
+			// Native control 339 routes weapons from Carry to an empty main hand.
+			const short mainSlot = CheckPos(TMEITEMTYPE::ITEMTYPE_LEFT);
+			const auto* scene = static_cast<TMFieldScene*>(g_pCurrentScene);
+			if (mob.Equip[mainSlot].sIndex <= 0 && item.m_pGridControl == scene->m_pGridInv)
+				slot = mainSlot;
+		}
+	}
+
+	return BASE_CanEquip(item.m_pItem, &mob.CurrentScore, slot, mob.Equip[0].sIndex,
+		mob.Equip, g_pObjectManager->SelectedCharFaceIndex(), mob.HasSoulSkill()) ? slot : -1;
+}
+
+int SGridControl::CanChangeItem(SGridControlItem* item)
+{
+	if (!item || !item->m_pItem || !item->m_pGridControl || IsSkill(item->m_pItem->sIndex) == 1)
 		return 0;
 
-	auto pMobData = &g_pObjectManager->m_stMobData;
-	short sType = CheckType(m_eItemType, m_eGridType);
-	short sPos = CheckPos(m_eItemType);
-
-	if (!sType)
-	{
-		unsigned int nItemType = BASE_GetItemAbility(ipNewItem->m_pItem, 17);
-		if (m_dwControlID == 65556)
-		{
-			if (nItemType == 128)
-			{
-				return BASE_CanEquip(
-					ipNewItem->m_pItem,
-					&pMobData->CurrentScore,
-					sPos,
-					pMobData->Equip[0].sIndex,
-					pMobData->Equip,
-					g_pObjectManager->SelectedCharFaceIndex(),
-					pMobData->HasSoulSkill());
-			}
-			if (nItemType == 64 || nItemType == 192)
-			{
-				if (pMobData->Equip[6].sIndex <= 0)
-				{
-					if (BASE_CanEquip(
-						ipNewItem->m_pItem,
-						&pMobData->CurrentScore,
-						6,
-						pMobData->Equip[0].sIndex,
-						pMobData->Equip,
-						g_pObjectManager->SelectedCharFaceIndex(),
-						pMobData->HasSoulSkill())
-						&& !bOnlyCheck)
-					{
-						short sDestType = CheckType(ipNewItem->m_pGridControl->m_eItemType, ipNewItem->m_pGridControl->m_eGridType);
-						short sDestPos = CheckPos(ipNewItem->m_pGridControl->m_eItemType);
-						if (sDestPos == -1)
-							sDestPos = WYD748_ResolveWireSlot(pFScene, ipNewItem->m_pGridControl,
-								sDestType, ipNewItem->m_nCellIndexX, ipNewItem->m_nCellIndexY);
-						if (sDestPos < 0)
-							return 0;
-
-						MSG_SwapItem stSwapItem{};
-						stSwapItem.Header.ID = g_pObjectManager->m_dwCharID;
-						stSwapItem.Header.Type = MSG_SwapItem_Opcode;
-						stSwapItem.SourType = 0;
-						stSwapItem.SourPos = 6;
-						stSwapItem.DestType = static_cast<char>(sDestType);
-						stSwapItem.DestPos = static_cast<char>(sDestPos);
-						stSwapItem.TargetID = TMFieldScene::m_dwCargoID;
-						SendOneMessage((char*)&stSwapItem, 20);
-					}
-
-					return 0;
-				}
-
-				short sDestType = CheckType(ipNewItem->m_pGridControl->m_eItemType, ipNewItem->m_pGridControl->m_eGridType);
-				short sDestPos = CheckPos(ipNewItem->m_pGridControl->m_eItemType);
-				if (sDestType == 0 && sDestPos == 6)
-					return 0;
-			}
-		}
-
-		return BASE_CanEquip(
-			ipNewItem->m_pItem,
-			&pMobData->CurrentScore,
-			sPos,
-			pMobData->Equip[0].sIndex,
-			pMobData->Equip,
-			g_pObjectManager->SelectedCharFaceIndex(),
-			pMobData->HasSoulSkill());
-	}
-	else if (sType == 1)
-		return 1;
-	else
-	{
-		// WYD748: cargo uses the native 9-column topology; this position is
-		// later used to clear the simulated source item during placement checks.
-		int nPos = pFScene->GetCargoSlotForCell(ipNewItem->m_pGridControl,
-			ipNewItem->m_nCellIndexX, ipNewItem->m_nCellIndexY);
-
-		STRUCT_ITEM stCargo[128]{};
-		memcpy(stCargo, g_pObjectManager->m_stItemCargo, sizeof(stCargo));
-		if (ipNewItem->m_pGridControl->m_eGridType == TMEGRIDTYPE::GRID_CARGO && nPos >= 0)
-			memset(&stCargo[nPos], 0, sizeof(STRUCT_ITEM));
-
-		return 1;
-	}
-
-	return 0;
+	return CheckType(m_eItemType, m_eGridType) != 0 || GetEquipmentDropSlot(*item) >= 0;
 }
 
 SGridControlItem* SGridControl::PickupItem(int inCellIndexX, int inCellIndexY)

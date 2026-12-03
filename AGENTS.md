@@ -44,7 +44,8 @@ Do not turn a one-off failure into a permanent procedure.
 - Keep the adapted C++ client and runtime assets under `SOURCE/CLIENT/`.
 - Keep authoritative game state and tests under `SOURCE/SERVER/`.
 - Keep release candidates under `RELEASE/` and generated build data under `build/temporary/`.
-- Keep the active client Direct3D path native Direct3D 11. Preserve Direct3D 9 only under `REFERENCES/` as historical evidence.
+- Keep the active client Direct3D path native Direct3D 11. Preserve Direct3D 9 only under `references/` as historical evidence.
+- Keep the active launcher in `SOURCE/CLIENT/NativeLauncher/`. Treat `SOURCE/CLIENT/WYDLauncher/` as retired.
 - Validate client intentions on the server with versioned, testable contracts.
 - Keep durable documentation in `DOCS/`, indexed by `DOCS/README.md` and its map.
 - Use the [documentation organization](DOCS/README.md#organization) and the [topic catalog](DOCS/documentation-catalog.json).
@@ -65,9 +66,11 @@ Do not turn a one-off failure into a permanent procedure.
 - Use native 7.48 evidence before claiming legacy parity; reuse valid records for unchanged contracts.
 - Do not require native equivalents for new coordinated contracts or internal compatible changes.
 - Keep catalog entries distinct from `CLIENT_TESTED` execution evidence.
-- Enforce channel ownership first. Within a channel, use `RuntimeID` to separate public and private gameplay spaces.
+- Enforce channel ownership first across clustered and standalone topologies. Within a channel, use `RuntimeID` to separate public and private spaces.
 - Keep client 7.48 and server 7.59 evidence separate.
 - Document account, guild, and persistence coordination as shared only where the contract defines it.
+- Stage durable economy, guild, and instance mutations through critical persistence. Confirm success after acknowledgement. Quarantine indeterminate errors.
+- Use paired measurements before adding persistent hot-path caches or indexes. Cover applicable mutation, expiry, rollback, and relogin paths.
 - Distinguish static facts, runtime observations, automated tests, and client acceptance.
 - Distinguish source, built, installed, published, active, and gameplay evidence.
 - Do not invent missing recipes, probabilities, timers, rewards, or descriptive text.
@@ -85,7 +88,8 @@ Do not turn a one-off failure into a permanent procedure.
 - A correction does not authorize publication, restart, commit, push, or security changes.
 - Use `wyd-release` for deployment, SSH, publication, and authorized restart diagnosis.
 - Never guess credentials, disable host verification, or change firewalls to bypass refusal.
-- Do not launch the game or replace an installed executable without authorization.
+- Install each verified client build in `SOURCE/CLIENT/client748/` for local testing.
+- Require authorization to launch the game or replace another installation.
 
 ## Client admission
 
@@ -109,7 +113,7 @@ Do not turn a one-off failure into a permanent procedure.
   tree.
 - Put Go executables in root `build/` or system temporary storage with absolute paths.
 - Never use `SOURCE/SERVER/build/`, `SOURCE/SERVER/bin/`, or arbitrary `bin/` and `obj/` output.
-- Build clients through `SOURCE/CLIENT/Build-Client.ps1` or the solution; never write output under a source tree.
+- Build clients through `SOURCE/CLIENT/Build-Client.ps1` or the solution. Keep compiler output under `build/temporary/`.
 - Keep scratch files in agent temporary storage; keep product crash evidence in ignored `SOURCE/CLIENT/client748/dumps/`.
 - Run Python with `-B` or `PYTHONDONTWRITEBYTECODE=1`.
 - Do not commit generated executables or duplicate documentation.
@@ -129,12 +133,13 @@ Repeat checks only after relevant changes, failures, or missing evidence.
 | Rules, docs, or skills | Topic ownership, links, layout, changed-skill validation, `git diff --check` |
 | Scripts or build | Changed path and relevant failure; targeted build when output changes |
 | Internal server | Changed flow, package, and consumers; full Go suite and vet for shared integration |
-| C++ source | Focused tests and incremental affected-target build |
+| C++ source | Focused tests, WARP render/scene gates when rendering changes, and incremental affected-target build |
 | Wire, ABI, or coordinated feature | Both contracts, rejection/failure tests, sizes, affected builds, integrated flow |
-| Persistence, economy, or concurrency | Rejection, rollback, repetition, concurrency, database, and race checks |
+| Persistence, economy, or concurrency | Rejection, indeterminate quarantine, rollback, repetition, concurrency, PostgreSQL, and race checks |
 | Assets | Identity, format, IDs, loader, fallback, and client flow |
 
-Use PowerShell 7 and `-NoDeploy` for client build-only checks.
+Use PowerShell 7 for client builds. Use `-NoDeploy` for CI or explicitly requested build-only checks.
+WARP render gates prove `AUTOMATED TESTED`, not physical-GPU `CLIENT-TESTED`.
 Use clean rebuilds only for dependency or configuration needs.
 Record skipped checks and missing prerequisites as pending.
 For replicated state, cover owners, observers, creation, updates, removal, scene changes, and relogin.

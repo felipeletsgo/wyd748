@@ -51,7 +51,7 @@ int RunItemShortcutPolicyTests(int& checks)
         for (int slot = -1; slot <= 129; ++slot)
         {
             const bool expected = (type == 0 && slot > 0 && slot < 16) ||
-                (type == 1 && slot >= 0 && slot < 63) || (type == 2 && slot >= 0 && slot < 120);
+                (type == 1 && slot >= 0 && slot < 63) || (type == 2 && slot >= 0 && slot < 126);
             check(ValidSlot(type, slot) == expected,
                 "shortcut rejects face modern equipment and reserved storage slots");
         }

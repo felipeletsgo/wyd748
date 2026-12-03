@@ -93,8 +93,7 @@ func TestPostgresSchemaContainsAuthoritativeItemConstraints(t *testing.T) {
 		"REFERENCES accounts(name_key) ON DELETE CASCADE",
 		"character_uid uuid PRIMARY KEY",
 		"REFERENCES characters(character_uid) ON DELETE CASCADE",
-		"INSERT INTO schema_migrations(version) VALUES (2)",
-		"INSERT INTO schema_migrations(version) VALUES (4)",
+
 		"activated_unix bigint NOT NULL DEFAULT 0",
 		"expires_unix   bigint NOT NULL DEFAULT 0",
 		"item_instances_timed_window_check",
@@ -167,6 +166,45 @@ func TestPostgresAccountDirectoryIntegration(t *testing.T) {
 	}
 	if page.NextCursor != "" && page.NextCursor != previous {
 		t.Fatalf("invalid next cursor %q after %q", page.NextCursor, previous)
+	}
+}
+
+func TestPostgresAccountDirectoryDistinguishesFullCharacterNames(t *testing.T) {
+	url := os.Getenv("WYD_TEST_POSTGRES_URL")
+	if url == "" {
+		t.Skip("WYD_TEST_POSTGRES_URL requires an isolated database")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	st, err := NewPostgresStore(ctx, PostgresConfig{URL: url, MaxConns: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	for _, entry := range []struct{ account, character string }{
+		{"dirmaxa", "DirectoryMaxA"}, {"dirmaxb", "DirectoryMaxB"},
+	} {
+		if err := st.CreateAccount(postgresTestAccount(entry.account, entry.character, model.Item{})); err != nil {
+			t.Fatal(err)
+		}
+		defer func() {
+			_, _ = st.pool.Exec(context.Background(), "DELETE FROM accounts WHERE name_key=$1", entry.account)
+		}()
+	}
+
+	both, err := st.ReadAccountDirectory(ctx, "DirectoryMax", "", 1)
+	if err != nil || len(both.Accounts) != 1 || both.Accounts[0].Key != "dirmaxa" || both.NextCursor != "dirmaxa" {
+		t.Fatalf("shared prefix should return the first page and account cursor: %+v, %v", both, err)
+	}
+	next, err := st.ReadAccountDirectory(ctx, "DirectoryMax", both.NextCursor, 1)
+	if err != nil || len(next.Accounts) != 1 || next.Accounts[0].Key != "dirmaxb" || next.NextCursor != "" {
+		t.Fatalf("shared prefix should return the second page: %+v, %v", next, err)
+	}
+	for name, want := range map[string]string{"DirectoryMaxA": "dirmaxa", "DirectoryMaxB": "dirmaxb"} {
+		got, err := st.ReadAccountDirectory(ctx, name, "", 20)
+		if err != nil || len(got.Accounts) != 1 || got.Accounts[0].Key != want {
+			t.Errorf("full search for %s returned %+v, %v; want %s", name, got, err, want)
+		}
 	}
 }
 

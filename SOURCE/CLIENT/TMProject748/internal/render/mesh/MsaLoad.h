@@ -20,6 +20,8 @@ constexpr std::size_t TextureFieldBytes = 11;
 struct Range
 {
     std::uint32_t AttribId, FaceStart, FaceCount, VertexStart, VertexCount;
+
+    constexpr std::uint32_t FirstIndex() const { return 3 * FaceStart; }
 };
 static_assert(sizeof(Range) == 20, "MSA attribute range layout");
 

@@ -3,9 +3,11 @@ package game
 import (
 	"errors"
 	"testing"
+	"time"
 
 	"wydgo/internal/model"
 	"wydgo/internal/net"
+	"wydgo/internal/wire"
 )
 
 type failingCharStateStore struct {
@@ -44,9 +46,9 @@ func TestDeleteCharacterRejectsInvalidContextAndMetadata(t *testing.T) {
 			}
 			before := session.QueuedPacketsForTest()
 			if tc.name == "unknown session" {
-				w.onDeleteCharacter(net.NewTestSession(2, 64), request)
+				handleDeleteRequest(t, w, net.NewTestSession(2, 64), request)
 			} else {
-				w.onDeleteCharacter(session, request)
+				handleDeleteRequest(t, w, session, request)
 			}
 			if got := session.QueuedPacketsForTest() - before; (got > 0) != tc.wantReply {
 				t.Fatalf("reply packets=%d, wantReply=%t", got, tc.wantReply)
@@ -59,7 +61,7 @@ func TestDeleteCharacterRestoresSlotAfterStoreFailureAndToleratesSidecarFailure(
 	t.Run("account write rejected", func(t *testing.T) {
 		w, p, session := newDeleteWorld(t, model.Char{Name: "Felipe"})
 		w.store.(*craftStore).err = errors.New("account write failed")
-		w.onDeleteCharacter(session, deleteCharacterPacket(0, "Felipe", deleteTestPassword))
+		handleDeleteRequest(t, w, session, deleteCharacterPacket(0, "Felipe", deleteTestPassword))
 		if p.Account.Chars[0].Name != "Felipe" || !nameIsTaken(w, "Felipe") ||
 			session.QueuedPacketsForTest() == 0 {
 			t.Fatal("failed account write lost the character, name, or failure response")
@@ -69,7 +71,7 @@ func TestDeleteCharacterRestoresSlotAfterStoreFailureAndToleratesSidecarFailure(
 	t.Run("derived sidecar cleanup fails after commit", func(t *testing.T) {
 		w, p, session := newDeleteWorld(t, model.Char{Name: "Felipe", UID: "character-uid"})
 		w.store = &failingCharStateStore{craftStore: craftStore{}, err: errors.New("sidecar delete failed")}
-		w.onDeleteCharacter(session, deleteCharacterPacket(0, "Felipe", deleteTestPassword))
+		handleDeleteRequest(t, w, session, deleteCharacterPacket(0, "Felipe", deleteTestPassword))
 		if p.Account.Chars[0].Name != "" || nameIsTaken(w, "Felipe") || session.QueuedPacketsForTest() == 0 {
 			t.Fatal("sidecar cleanup failure changed the committed character deletion")
 		}
@@ -94,9 +96,8 @@ func TestDeleteCharacterCriticalPersistenceSettlement(t *testing.T) {
 			if !tc.admit {
 				queue.closeAdmission()
 			}
-			w.accountSessions = map[string]*net.Session{accountSessionKey(p.Account.Name): session}
 			w.criticalWrites = newCriticalPersistenceOwner(queue)
-			w.onDeleteCharacter(session, deleteCharacterPacket(0, "Felipe", deleteTestPassword))
+			handleDeleteRequest(t, w, session, deleteCharacterPacket(0, "Felipe", deleteTestPassword))
 			if tc.admit {
 				write := awaitCriticalWrite(t, base.entered)
 				if len(write.accounts) != 1 || write.accounts[0].Chars[0].Name != "" ||
@@ -110,6 +111,94 @@ func TestDeleteCharacterCriticalPersistenceSettlement(t *testing.T) {
 				session.QueuedPacketsForTest() == 0 {
 				t.Fatalf("deletion settlement inconsistent: char=%q nameTaken=%t packets=%d",
 					p.Account.Chars[0].Name, nameIsTaken(w, "Felipe"), session.QueuedPacketsForTest())
+			}
+		})
+	}
+}
+
+func TestEnterWorldRefusesDeletedSelectionAfterCommit(t *testing.T) {
+	w, p, session := newDeleteWorld(t, model.Char{Name: "Felipe", UID: "deleted-character"})
+	base := &criticalTestStore{entered: make(chan criticalWrite, 1)}
+	queue := newCriticalTestQueue(t, &criticalStateTestStore{&criticalBatchTestStore{base}}, 1, 2)
+	w.criticalWrites = newCriticalPersistenceOwner(queue)
+
+	handleDeleteRequest(t, w, session, deleteCharacterPacket(0, "Felipe", deleteTestPassword))
+	awaitCriticalWrite(t, base.entered)
+	w.handle(command{s: session, pkt: enterWorldPacket(0)})
+	if w.criticalDeferredCount != 1 || session.QueuedPacketsForTest() != 0 {
+		t.Fatal("entry should wait silently for the in-flight deletion")
+	}
+
+	w.applyCriticalCompletion(awaitCriticalResult(t, queue))
+	reply, ok := session.DequeuePacketForTest()
+	if !ok || !wire.Decrypt(reply) || wire.ParseHeader(reply).Type != wire.OpCNFDeleteCharacter {
+		t.Fatal("committed deletion did not publish the new selection")
+	}
+	w.resumeCriticalDeferredCommands(1)
+	assertCharacterEntryRejection(t, w, p, "_WG_Character_Not_Available")
+	if p.InWorld || p.CharSlot != -1 || p.Account.Chars[0].Name != "" {
+		t.Fatal("entry changed the committed deletion or admitted the player")
+	}
+}
+
+func TestCharacterDeleteWaitsForTheSharedHashGate(t *testing.T) {
+	w, p, session := newDeleteWorld(t, model.Char{Name: "Felipe", UID: "delete-character"})
+	w.hashSlots <- struct{}{}
+	request := deleteCharacterPacket(0, "Felipe", deleteTestPassword)
+	loginHashes := latencyObservationCount(&loginLatency.hashWork)
+	w.handle(command{s: session, pkt: request})
+	if p.deleteRequest == nil || p.Account.Chars[0].Name != "Felipe" || session.QueuedPacketsForTest() != 0 {
+		t.Fatal("deletion bypassed the shared hash gate")
+	}
+	w.handle(command{s: session, pkt: request})
+	if reply, ok := session.DequeuePacketForTest(); !ok || !wire.Decrypt(reply) || wire.ParseHeader(reply).Type != wire.OpMessagePanel {
+		t.Fatal("a second request did not receive a retry notice while verification waited")
+	}
+	<-w.hashSlots
+	applyDeleteVerification(t, w)
+	reply, ok := session.DequeuePacketForTest()
+	if p.deleteRequest != nil || p.Account.Chars[0].Name != "" ||
+		!ok || !wire.Decrypt(reply) || wire.ParseHeader(reply).Type != wire.OpCNFDeleteCharacter {
+		t.Fatal("verified request did not complete after the hash slot opened")
+	}
+	if latencyObservationCount(&loginLatency.hashWork) != loginHashes {
+		t.Fatal("deletion changed login-only hash metrics")
+	}
+}
+
+func TestCharacterDeleteRejectsStaleVerification(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		change func(*World, *Player, *net.Session)
+	}{
+		{"slot reused with the same name", func(_ *World, p *Player, _ *net.Session) {
+			p.Account.Chars[0].UID = "replacement"
+		}},
+		{"account reloaded", func(_ *World, p *Player, _ *net.Session) {
+			account := *p.Account
+			p.Account = &account
+		}},
+		{"password changed", func(_ *World, p *Player, _ *net.Session) {
+			p.Account.PasswordHash = "new-hash"
+		}},
+		{"session replaced", func(w *World, p *Player, _ *net.Session) {
+			w.accountSessions[accountSessionKey(p.Account.Name)] = net.NewTestSession(2, 64)
+		}},
+		{"session closed", func(_ *World, _ *Player, s *net.Session) { s.Close() }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w, p, session := newDeleteWorld(t, model.Char{Name: "Felipe", UID: "delete-character"})
+			w.handle(command{s: session, pkt: deleteCharacterPacket(0, "Felipe", deleteTestPassword)})
+			var result command
+			select {
+			case result = <-w.commands:
+			case <-time.After(5 * time.Second):
+				t.Fatal("character deletion did not return its verification result")
+			}
+			tc.change(w, p, session)
+			w.handle(result)
+			if p.Account.Chars[0].Name != "Felipe" || !nameIsTaken(w, "Felipe") {
+				t.Fatal("stale verification deleted the character or released its name")
 			}
 		})
 	}

@@ -189,6 +189,7 @@ int TMEffectBillBoard2::FrameMove(unsigned int dwServerTime)
 			vecScale.z = ((m_fProgress * 500.0f) * m_fScaleVel) + m_vecScale.z;
 		}
 
+		m_fRadius = 0.5f * (fabsf(vecScale.x) + fabsf(vecScale.z));
 		WydMatrixIdentity(&m_matEffect);
 		WydMatrixScaling(&matScale, vecScale.x, vecScale.y, vecScale.z);
 		WydMatrixTranslation(&matTrans, m_vecPosition.x, m_vecPosition.y, m_vecPosition.z);

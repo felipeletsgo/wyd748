@@ -54,17 +54,24 @@ in the scene parser; these extensions are not native-message parity.
 
 `0x52A` (server/channel migration, 80 bytes) uses
 `ServerMigrationPacket.h`. The network entry point validates the frame
-before the scene copies its image for replay. Local replay remains direct
-in the handler with its existing state and window; this gate does not
-validate ticket text or the server index. The reconnection handler separately
+before the field saves its image. The disconnect callback alone consumes
+the saved ticket inside the request window. The reconnection handler
 validates the TID's numeric prefix with `ParseMigrationServer` (bounded to
 52 bytes, with overflow and capacity checks) and the local group before
-indexing `g_pServerList`. The ticket suffix remains opaque.
+resolving the server endpoint. The ticket suffix remains opaque. See the
+[login transfer flow](login-dispatch.md#in-world-channel-transfer).
 
 `0x334` (whisper/channel/mail, 128 bytes) uses
 `WhisperMessagePacket.h`, with the name at offset 12, text at 28, and color
 at 124. `ReceivedPacketDispatch` validates the envelope before the existing
-handlers; prefixes and filters remain in those handlers. Shout opcode
+handlers. The server resolves explicit destinations as private after command
+and character-info handling. Only an empty destination selects a channel
+by prefix. The receiving scene and entity handlers use color 1 for group
+chat and color 3 for the guild, global, channel, and citizenship prefixes.
+Private text retains these prefixes and uses the whisper filter. The
+`!` letter route keeps its existing behavior. An eligible `/srv` request uses
+the Color field to opt into a correlated `0x101` source refusal. See the
+[login transfer flow](login-dispatch.md#in-world-channel-transfer). Shout opcode
 `0xD1D` has its own exact gate: `ReceivedPacketDispatch.h` requires
 `sizeof(MSG_MessageShout)` (108 bytes) before the shout handler.
 
@@ -83,6 +90,11 @@ message 132; WYD-Go has no emitter or charging rule for it.
 at `+12` and a final reserved field at `+38`. The gate preserves the existing
 Party-panel insertion callback; invitation, removal, and confirmation are
 separate contracts.
+
+The `PARTY` payload shared with `0x37F` carries maximum HP at `+16` and current
+HP at `+18` as signed 16-bit display values. WYD-Go keeps pools through 32,000
+exact. For larger pools, it caps the compressed maximum at 32,767 and uses
+the same scale for current HP.
 
 `0x37E` uses `PartyRemovePacket.h`: a 16-byte bidirectional frame with `Parm`
 at `+12`. Zero clears/dissolves the list; another value identifies the
@@ -120,7 +132,8 @@ special effects in the server-to-client direction.
 `0x369` uses `MissingEntityRequestPacket.h`: a 16-byte client-to-server
 intention with short `MobID` at `+12` and a reserved WORD at `+14`. Action
 and Attack use the same type; the server limits responses to visible,
-nearby, authorized entities.
+nearby, authorized entities. Offline shop recovery requires public gameplay
+space, including when the shop was previously visible to the requester.
 
 `0x289` uses `RestartRecallPacket.h`: a 12-byte client-to-server request
 consisting only of `MSG_STANDARD`. Death and recall retain their timers;
@@ -181,15 +194,15 @@ confirmation with `Parm1` at `+12` and `Parm2` at `+16`. Native confirmation
 retains `Parm1=m_dwTID` and `Parm2=0`; the server still decides contest rules.
 
 `0x116` (character logout confirmation, 12 bytes) uses
-`CharacterLogoutConfirmPacket.h`. The contract is header-only; the scene
-validates the character ID and then copies Score/Equip before transitioning
-to SelectChar. The receive gate does not change that authority or transition.
+`CharacterLogoutConfirmPacket.h`. It follows the account snapshot on success.
+When the active field receives this header alone, it validates the character
+ID and copies score, equipment, and EXP before it opens character selection.
 
 Client-to-server request `0x215` uses `CharacterLogoutRequestPacket.h` and
 the same 12-byte envelope, but it lies outside `ReceivedPacketDispatch`
 because it is outbound. The FieldScene five-second timer fills in the local
-ID and sends the request; the server decides persistence before emitting
-`0x116`.
+ID and sends the request. After commit, the server sends `0x10A` followed by
+`0x116`. See the [selection return contract](login-dispatch.md#return-after-a-committed-character-change).
 
 `0x114` (CharacterLogin confirmation, 2,104 bytes) uses
 `CharacterLoginConfirmContract.h`. The gate validates only the envelope;
@@ -197,6 +210,13 @@ selection still interprets Pos/MOB/Slot/ClientID/Weather/ShortSkill and
 sidecars before rebuilding FieldScene. WYD-Go writes the current world weather
 at `+1244` (`PutEnterWorldWeather`); the client accepts 0–3 and treats other
 values as clear.
+WYD-Go writes shortcut slots 0–3 at `+1004` inside MOB and slots 4–19 at
+`+1246` in the confirmation. The client combines both segments before it
+creates the field scene. The following `0x378` sends the same twenty stored
+shortcut bytes at `+12` and refreshes the belt.
+See the [entry confirmation](login-dispatch.md#character-entry-confirmation)
+for slot and guild binding and the [player name projection](client/inventory-stack-and-cp-contract.md#player-display-names-in-the-field)
+for the owner and observer layouts.
 
 `0x18B` (world weather, 16 bytes, `MSG_STANDARDPARM`, native receiver
 `FUN_00492e7d`) uses `WeatherPacket.h`; `ReceivedPacketDispatch` validates the
@@ -249,9 +269,18 @@ PosXY at `+12`, Speed at `+16`, Effect at `+20`, TargetXY at `+24`, and
 Route[24] at `+28`. The receive gate requires the complete frame before
 `TMHuman` chooses movement, stop, or Illusion; semantics and authority
 remain with WYD-Go.
+For ordinary player movement, the server and client use speeds 1 through 7.
+The server takes the speed from the character score. It uses the same limit
+for step timing and the observer frame.
 The interpolation handler commits a route only after it can use the supplied
 steps, reach the target locally, or bridge to the packet's route. A failed
 plan preserves the actor's current movement and stop state.
+
+WYD-Go applies one terrain rule to explicit steps, reconstructed routes,
+reused route prefixes, and scheduled movement. The destination must be
+walkable with a signed height difference below eight. A diagonal also needs
+one orthogonal neighbor that meets the same rule from the step origin.
+The server checks the current terrain again before it applies each step.
 
 `0x39D/0x39E/0x36C` use `AttackFrameContract.h`: native prefixes of
 48/52/96 bytes for one, two, and thirteen targets, with the damage list at
@@ -273,7 +302,7 @@ The server applies the requested state and reports it through a message panel.
 carries source/destination at `+12..+15` and TargetID at `+16`; Buy carries
 the merchant at `+12`, sparse shop cell at `+14`, Carry at `+16`, and Coin at
 `+20`. Beyond envelope validation, the client applies the same domains as
-WYD-Go: Equip `0..15`, Carry `0..62`, Cargo `0..119`, and shop cells
+WYD-Go: Equip `0..15`, Carry `0..62`, Cargo `0..125`, and shop cells
 `0..8`, `27..35`, or `54..62`. WYD-Go also rejects the face slot (Equip 0) as
 a swap endpoint; client face-slot handling is tracked separately (A04-03).
 A successful swap is completed by `0x376`;
@@ -291,6 +320,8 @@ then reconciles balances with authoritative `0x339` and `0x337` frames.
 use `TradeSessionContract.h`. The [native session trace](../.agents/research/client748/flows/transport/trade-session-envelope.md)
 resolves their human consumers, offer field reads, model-first closure, and
 outgoing invitation/acceptance, item insertion, gold, checks, and closure sends.
+The server binds each pending trade invitation to its recipient's session and
+character. Accept only before the 30-second deadline.
 The adapted closure clears local opponent/check/hover state even without a
 UI container; only panel cleanup depends on UI availability. Native insertion
 searches fifteen slots, copies one eight-byte item, and stores the low byte
@@ -357,6 +388,15 @@ ID zero. Other skill IDs keep their wire values. Older clients skip the
 reserved word, and the current client accepts earlier summaries. The tooltip
 tracks the requested capsule ID in the field session. It replaces the visible
 summary only for the pending capsule under the cursor.
+
+Move filled seals from the character's Carry to Cargo before sealing.
+The server refreshes the selected item and explains this requirement when
+the character still carries a filled seal.
+
+Sealing commits the empty character slot, filled Cargo seal and removed
+character sidecar together. The server retains the old character identity
+through acknowledgement to clear world ownership. Selection updates follow
+only while the session is open.
 
 The Nightmare tooltip requests the clock with a `nig` whisper. It shows the
 localized loading label until an `!!HHMMSS` notice supplies the time. The
@@ -461,8 +501,9 @@ rejection. The server's slot update owns inventory changes.
   existing merchant, passive and tax policy. Item 412 has no display-only
   override. New `0x7F40` version-1 intentions carry 32 bytes, including the
   expected net price and complete item value. Go rejects stale quotes before
-  persistence; committed sales publish item/gold snapshots. This coordinated
-  extension preserves the current economy. See the
+  persistence. Sale validation and certified write rejection preserve open
+  trade offers. After a successful save, Go closes the trade and publishes
+  the sale's item and gold snapshots. See the
   [versioned contract](client/port-748.md#authoritative-item-use-and-merchant-display-2026-11-02).
 
 ## Drop list and Party Manager

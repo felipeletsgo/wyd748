@@ -1,6 +1,7 @@
 package data
 
 import (
+	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -8,6 +9,30 @@ import (
 
 	"wydgo/internal/model"
 )
+
+func TestInstanceGeneratorSkipsDisabledBlocksUnlessExplicitlySelected(t *testing.T) {
+	dir := t.TempDir()
+	const file = "population.txt"
+	content := "#[1]\nLeader: Walker\nMaxNumMob: 2\nStartX: 100\nStartY: 200\n" +
+		"#*[2]\nLeader: Disabled\nMaxNumMob: 3\nStartX: 101\nStartY: 201\n#*[3]\n"
+	if err := os.WriteFile(filepath.Join(dir, file), []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cache := &instanceGeneratorCache{dir: dir, files: make(map[string][]model.NPCGener)}
+	wildcard := &model.VolatileInstance{Generator: file}
+	if err := cache.expand("wildcard", wildcard); err != nil || len(wildcard.Spawns) != 1 ||
+		wildcard.Spawns[0].NPC != "Walker" || wildcard.Spawns[0].Count != 2 {
+		t.Errorf("wildcard must preserve only enabled spawns: %v, %v", wildcard.Spawns, err)
+	}
+	for _, mode := range []string{"", "initial_group"} {
+		inst := &model.VolatileInstance{Stages: []model.VolatileInstanceStage{{
+			Generator: file, GeneratorIDs: []int{2}, GeneratorMode: mode,
+		}}}
+		if err := cache.expand("explicit", inst); err == nil || !strings.Contains(err.Error(), "population.txt block #[2] is disabled") {
+			t.Errorf("explicit selection in mode %q must report the disabled block: %v", mode, err)
+		}
+	}
+}
 
 // Magic Chamber (Carta) rooms and Nightmare waves spawn from the dedicated
 // generator files in data/spawns/instances, at each block's native start point.

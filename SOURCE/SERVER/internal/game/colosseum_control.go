@@ -15,7 +15,10 @@ import (
 type colosseumReceipt struct {
 	command control.ColosseumCommand
 	result  control.ColosseumResult
+	at      time.Time
 }
+
+const colosseumReceiptLimit = 1024
 
 type colosseumRequest struct {
 	ctx       context.Context
@@ -136,44 +139,57 @@ func (w *World) handleColosseum(req *colosseumRequest) {
 		return
 	}
 	key := req.actor + ":" + cmd.OperationID
+	now := w.now()
 	if receipt, ok := c.receipts[key]; ok {
-		if receipt.command != cmd {
-			finish("operation_conflict")
+		if now.Sub(receipt.at) < staffReceiptTTL {
+			if receipt.command != cmd {
+				finish("operation_conflict")
+				return
+			}
+			r = receipt.result
+			r.Replayed = true
+			r.Status = w.colosseumSnapshot()
+			req.reply <- r
 			return
 		}
-		r = receipt.result
-		r.Replayed = true
-		r.Status = w.colosseumSnapshot()
-		req.reply <- r
+		delete(c.receipts, key)
+	}
+	if cmd.ExpectedRevision != c.revision {
+		finish("stale_event")
 		return
 	}
-	if len(c.receipts) >= 1024 {
-		finish("operation_capacity")
-		return
+	if len(c.receipts) >= colosseumReceiptLimit {
+		for key, receipt := range c.receipts {
+			if now.Sub(receipt.at) >= staffReceiptTTL {
+				delete(c.receipts, key)
+			}
+		}
+		if len(c.receipts) >= colosseumReceiptLimit {
+			finish("operation_capacity")
+			return
+		}
 	}
 	tier := strings.Index("NMA", cmd.Tier)
 	code := "ok"
 	scheduled := r.Status.Schedule[tier]
 	switch {
-	case cmd.ExpectedRevision != c.revision:
-		code = "stale_event"
 	case r.Status.Active:
 		code = "event_active"
 	case len(c.exits) != 0:
 		code = "event_busy"
 	case scheduled.Claimed:
 		code = "already_started"
-	case !w.now().Before(scheduled.StartsAt):
+	case !now.Before(scheduled.StartsAt):
 		code = "schedule_passed"
 	default:
 		loc, _ := w.serverLocation()
-		w.startColosseum(tier, w.now().In(loc))
+		w.startColosseum(tier, now.In(loc))
 	}
 	r.Code, r.Status = code, w.colosseumSnapshot()
 	if c.receipts == nil {
 		c.receipts = make(map[string]colosseumReceipt)
 	}
-	c.receipts[key] = colosseumReceipt{command: cmd, result: r}
+	c.receipts[key] = colosseumReceipt{command: cmd, result: r, at: now}
 	log.Printf("[web-admin] colosseum actor=%q operation=%q tier=%q reason=%q result=%q", req.actor, cmd.OperationID, cmd.Tier, cmd.Reason, code)
 	req.reply <- r
 }

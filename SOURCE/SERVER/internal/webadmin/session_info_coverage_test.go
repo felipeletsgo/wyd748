@@ -3,11 +3,73 @@ package webadmin
 import (
 	"crypto/sha256"
 	"net/http"
+	"net/http/httptest"
 	"net/netip"
 	"strings"
 	"testing"
 	"time"
 )
+
+func TestStaffSessionUsesNormalizedPeerWithoutRefreshingOnMismatch(t *testing.T) {
+	now := time.Date(2026, 11, 30, 18, 0, 0, 0, time.UTC)
+	staff := Staff{Capabilities: []string{StatusCapability}}
+	h := &Handler{
+		cfg: Config{Staff: func() (map[string]Staff, error) { return map[string]Staff{"operator": staff}, nil }},
+		now: func() time.Time { return now }, cookie: "session",
+		trustedProxies: []netip.Prefix{netip.MustParsePrefix("127.0.0.1/32"), netip.MustParsePrefix("198.51.100.6/32")},
+		sessions:       make(map[[32]byte]session),
+	}
+	initial := &http.Request{RemoteAddr: "192.0.2.2:1024"}
+	signedIn := httptest.NewRecorder()
+	if !h.issue(signedIn, initial, [32]byte{}, session{Actor: "operator", StaffFingerprint: staff.fingerprint()}) {
+		t.Fatal("staff session was not issued")
+	}
+	cookie := signedIn.Result().Cookies()[0]
+	key := sha256.Sum256([]byte(cookie.Value))
+	check := func(remote, forwarded string) (bool, int) {
+		req := httptest.NewRequest(http.MethodGet, "https://admin.test", nil)
+		req.RemoteAddr = remote
+		if forwarded != "" {
+			req.Header.Set("X-Forwarded-For", forwarded)
+		}
+		req.AddCookie(cookie)
+		w := httptest.NewRecorder()
+		_, ok := h.authorized(w, req)
+		return ok, w.Code
+	}
+	if ok, status := check("[::ffff:192.0.2.2]:2048", ""); !ok {
+		t.Fatalf("reconnect from the same address failed: %d", status)
+	}
+	if ok, status := check("127.0.0.1:1234", "192.0.2.2, 198.51.100.6"); !ok {
+		t.Fatalf("normalized address through trusted proxies failed: %d", status)
+	}
+	lastSeen := h.sessions[key].LastSeen
+	now = now.Add(time.Minute)
+	if ok, status := check("192.0.2.3:2048", ""); ok || status != http.StatusForbidden {
+		t.Errorf("a different peer must be refused: authorized=%v status=%d", ok, status)
+	}
+	if h.sessions[key].LastSeen != lastSeen {
+		t.Error("a different peer refreshed the original session")
+	}
+	if ok, status := check("192.0.2.2:2049", ""); !ok {
+		t.Fatalf("the original peer could not reconnect: %d", status)
+	}
+
+	admitted := h.sessions[key]
+	queued := h.recheck(key, admitted, "192.0.2.2", StatusCapability)
+	if !queued() || h.recheck(key, admitted, "192.0.2.3", StatusCapability)() {
+		t.Fatal("execution did not enforce the admitted peer")
+	}
+	staff = Staff{Capabilities: []string{PlayersCapability}}
+	if queued() {
+		t.Fatal("execution accepted a changed permission")
+	}
+	staff = Staff{Capabilities: []string{StatusCapability}}
+	now = admitted.LastSeen.Add(15 * time.Minute)
+	if queued() {
+		t.Fatal("execution accepted an idle session at expiry")
+	}
+}
 
 func TestSessionInfoReturnsAndRevokesStaffSession(t *testing.T) {
 	h, entries, _, _ := newTestHandler(t)

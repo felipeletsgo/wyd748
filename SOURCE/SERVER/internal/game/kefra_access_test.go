@@ -60,7 +60,7 @@ func kefraAccessFixture(t *testing.T) (*World, *Player, *kefraAccessStore) {
 	w.store = st
 	p.Char.Gold = 50_000
 	setKefraAccessPosition(w, p, 2366, 3893)
-	portal, ok := teleportAt(w.teleports, p.X, p.Y)
+	portal, ok := model.TeleportAt(w.teleports, p.X, p.Y)
 	if !ok || !isKefraHallEntrance(portal) || portal.DestX != 2366 || portal.DestY != 3910 {
 		t.Fatal("installed data does not contain the expected Kefra hall entrance")
 	}

@@ -3,8 +3,10 @@ package game
 import (
 	"log"
 	"reflect"
+	"slices"
 
 	"wydgo/internal/model"
+	"wydgo/internal/store"
 	"wydgo/internal/wire"
 )
 
@@ -94,8 +96,19 @@ func (w *World) resurrectPendingKillMobs(plans []*killRewardPlan) {
 		if m == nil {
 			continue
 		}
+		if m.colosseumRetiring {
+			w.retireColosseumMob(m)
+			continue
+		}
+		if m.bossAddRetiring {
+			w.despawnBossAdd(m)
+			continue
+		}
 		m.Dead = false
 		m.HP = plan.mobHPBeforeDeath
+		if boss := w.bossFor(m.ID); boss != nil {
+			boss.pendingKill = false
+		}
 		if m.Def != nil && m.Def.Score != nil {
 			if m.HP > m.Def.Score.MaxHP {
 				m.HP = m.Def.Score.MaxHP
@@ -128,7 +141,8 @@ func restoreKillCharacters(plans []*killRewardPlan) {
 // those post-kill accounts as the detached proposal, restores live state, and
 // keeps each mob dead but unpublished. Rewards, deaths, drops, generator and
 // boss/instance progression become visible only after acknowledgement.
-func (w *World) queueCriticalKillRewards(p *Player, plans []*killRewardPlan, accounts []*model.Account, operation string) bool {
+func (w *World) queueCriticalKillRewards(p *Player, plans []*killRewardPlan, accounts []*model.Account,
+	operation string, pvp *pvpKillMutation) bool {
 	participants, ok := w.killRewardParticipants(plans, accounts)
 	var proposals []*model.Account
 	if ok {
@@ -139,13 +153,28 @@ func (w *World) queueCriticalKillRewards(p *Player, plans []*killRewardPlan, acc
 	}
 	kefraPlan, guildProposal, kefraGuildID := w.kefraDefeatProposal(plans)
 	restoreKillCharacters(plans)
+	if pvp != nil {
+		// The action stages PvP deaths before planning mob rewards. Restore the
+		// overlapping caster in reverse order.
+		w.restoreCriticalPreimages(pvp.images)
+	}
 	reject := func(err error) bool {
 		w.resurrectPendingKillMobs(plans)
+		if pvp != nil {
+			pvp.reject()
+		}
 		log.Printf("persist %s: admission rejected: %v", operation, err)
 		return false
 	}
 	if !ok {
 		return reject(errCriticalPersistenceIdentity)
+	}
+	if pvp != nil {
+		for _, image := range pvp.images {
+			if w.criticalTradeReserved(image.player) {
+				return reject(errCriticalPersistenceBusy)
+			}
+		}
 	}
 	before := make([]*model.Account, len(participants))
 	for i, participant := range participants {
@@ -160,11 +189,18 @@ func (w *World) queueCriticalKillRewards(p *Player, plans []*killRewardPlan, acc
 	// restart after the acknowledgement must not resurrect a rewarded boss.
 	at, instanceGeneration := w.now(), w.criticalInstanceGeneration
 	var instanceBefore, instanceProposal *model.InstanceStateSnapshot
+	var retainedRooms []store.InstanceParticipant
 	for _, plan := range plans {
 		if plan == nil || plan.mob == nil {
 			continue
 		}
 		inst := w.instanceForMob(plan.mob)
+		if room := plan.runeTrack.room; room != nil {
+			key := store.InstanceParticipant{Channel: w.instanceRowChannel(), RuntimeID: room.RuntimeID}
+			if !slices.Contains(retainedRooms, key) {
+				retainedRooms = append(retainedRooms, key)
+			}
+		}
 		if !scheduledNightmare(inst) || inst.NightmareBossID != plan.mob.ID || !inst.NightmareBossSpawned {
 			continue
 		}
@@ -196,11 +232,23 @@ func (w *World) queueCriticalKillRewards(p *Player, plans []*killRewardPlan, acc
 			if plan != nil && plan.mob != nil && (!plan.mob.Dead || w.mobsByID[plan.mob.ID] != plan.mob) {
 				return errCriticalPersistenceIdentity
 			}
+			if plan != nil && plan.runeTrack.room != nil {
+				room := plan.runeTrack.room
+				if w.itemInstances[room.RuntimeID] != room || room.RuneTrack == nil ||
+					room.RuneTrack.Generators[plan.mob.ID] != plan.runeTrack.label {
+					return errCriticalPersistenceIdentity
+				}
+			}
 		}
 		return nil
 	}
 	write := criticalWrite{accounts: proposals, guilds: guildProposal, instances: instanceProposal}
-	_, err := w.submitCriticalSharedWriteWithRejection(write, participants,
+	if instanceProposal == nil {
+		// The room is process-local. Retain its entities without writing an
+		// instance row alongside the accounts. A Nightmare snapshot owns all.
+		write.instanceKeys = retainedRooms
+	}
+	id, err := w.submitCriticalSharedWriteWithRejection(write, participants,
 		func(criticalPersistenceResult) error {
 			if err := check(); err != nil {
 				return err
@@ -213,6 +261,9 @@ func (w *World) queueCriticalKillRewards(p *Player, plans []*killRewardPlan, acc
 			}
 			return nil
 		}, func(criticalPersistenceResult) error {
+			if pvp != nil {
+				pvp.publish()
+			}
 			for _, plan := range plans {
 				w.finalizeKillRewardWithState(plan, true, len(plans) == 1)
 				w.respawnKefraGuard(plan.mob)
@@ -233,11 +284,25 @@ func (w *World) queueCriticalKillRewards(p *Player, plans []*killRewardPlan, acc
 				return err
 			}
 			w.resurrectPendingKillMobs(plans)
+			if pvp != nil {
+				pvp.reject()
+			}
 			log.Printf("persist %s: certified rejection: %v", operation, result.err)
 			return nil
 		})
 	if err != nil {
 		return reject(err)
+	}
+	continuation := w.criticalWrites.continuations[id]
+	for _, plan := range plans {
+		if boss := w.bossFor(plan.mob.ID); boss != nil {
+			boss.pendingKill = true
+		}
+		for _, drop := range plan.drops {
+			if drop.globalDrop != nil {
+				continuation.globalDrops = append(continuation.globalDrops, drop.globalDrop)
+			}
+		}
 	}
 	return true
 }

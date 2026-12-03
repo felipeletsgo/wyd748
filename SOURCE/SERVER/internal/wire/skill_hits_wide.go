@@ -1,5 +1,7 @@
 package wire
 
+const wideDamageMagic = 0x58474D44 // "DMGX" little-endian.
+
 // SkillHits keeps the native 7.48 prefix and appends the real 32-bit values
 // the TMProject748 client already consumes, so no second 0x39D per target is
 // needed just for the floating number.
@@ -16,20 +18,25 @@ package wire
 func SkillHits(attackerID, attackerX, attackerY, targetX, targetY uint16,
 	currentExp, currentMP uint32, skill int16, motion, mastery byte,
 	maxTargets int, targets []SkillTarget) []byte {
-	capacity := 1
+	opcode, baseSize, capacity := uint16(OpAttackOne), 48, 1
 	if maxTargets == 2 {
-		capacity = 2
+		opcode, baseSize, capacity = OpAttackTwo, 52, 2
 	} else if maxTargets > 2 {
-		capacity = 13
+		opcode, baseSize, capacity = OpAttackMulti, 96, 13
 	}
 	if len(targets) > capacity {
 		targets = targets[:capacity]
 	}
 
-	base := buildSkillHitsPacket(attackerID, attackerX, attackerY, targetX, targetY,
-		currentExp, currentMP, skill, motion, mastery, maxTargets, targets)
+	size := baseSize
+	if len(targets) != 0 {
+		// Single-target skills use 60 bytes. Melee uses the 52-byte layout.
+		size += 8 + 4*len(targets)
+	}
+	b := buildAttackPacket(opcode, size, attackerID, attackerX, attackerY, targetX, targetY,
+		currentExp, currentMP, skill, motion, mastery, targets)
 	if len(targets) == 0 {
-		return base
+		return b
 	}
 
 	// The wide packet replaces the old compact + SkillHitExtended pair.
@@ -37,34 +44,14 @@ func SkillHits(attackerID, attackerX, attackerY, targetX, targetY uint16,
 	// path creates the floating number. The previous format also sent the extra
 	// 0x39D with this flag cleared; keeping it set would hide the numbers from
 	// the attacker while observers still processed the hit.
-	base[30] = 0
-
-	// Skill single-target must not collide with the physical 0x39D/52 layout.
-	// The source-built client deliberately reserves 52 bytes for melee and reads a
-	// skill's self-describing DMGX tail only from a packet of at least 60 bytes.
-	if maxTargets <= 1 {
-		extended := make([]byte, 60)
-		copy(extended, base)
-		putU16(extended, 0, uint16(len(extended)))
-		putU32(extended, 48, 0x58474D44)
-		putU32(extended, 52, 1)
-		putU32(extended, 56, wideTailValue(targets[0]))
-		return extended
-	}
-
-	// The client helper reserves eight bytes before the vector. It checks the
-	// size and reads the vector directly; signature and count keep the contract
-	// self-describing and allow future validation without moving offsets.
-	baseSize := len(base)
-	extended := make([]byte, baseSize+8+4*len(targets))
-	copy(extended, base)
-	putU16(extended, 0, uint16(len(extended)))
-	putU32(extended, baseSize, 0x58474D44) // "DMGX" little-endian.
-	putU32(extended, baseSize+4, uint32(len(targets)))
+	b[30] = 0
+	putU16(b, 0, uint16(len(b)))
+	putU32(b, baseSize, wideDamageMagic)
+	putU32(b, baseSize+4, uint32(len(targets)))
 	for i, target := range targets {
-		putU32(extended, baseSize+8+i*4, wideTailValue(target))
+		putU32(b, baseSize+8+i*4, wideTailValue(target))
 	}
-	return extended
+	return b
 }
 
 // wideTailValue is the real 32-bit amount behind the saturated prefix WORD: the

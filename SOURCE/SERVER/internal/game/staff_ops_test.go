@@ -484,11 +484,11 @@ func TestStaffBroadcastsAreCappedAtOnePerTick(t *testing.T) {
 }
 
 func TestLoginHistoryIsQueuedWithoutBlocking(t *testing.T) {
-	w := &World{loginHistory: make(chan loginRecord, 1)}
+	w := &World{loginHistory: loginHistoryWorker{queue: make(chan loginRecord, 1)}}
 	w.recordLogin("Player", "198.51.100.4")
 	before := metricLoginHistoryDropped.Value()
 	w.recordLogin("Other", "198.51.100.5") // queue full: dropped, never blocks the World
-	if got := <-w.loginHistory; got.account != "Player" || got.clientIP != "198.51.100.4" {
+	if got := <-w.loginHistory.queue; got.account != "Player" || got.clientIP != "198.51.100.4" {
 		t.Fatal(got)
 	}
 	if metricLoginHistoryDropped.Value() != before+1 {

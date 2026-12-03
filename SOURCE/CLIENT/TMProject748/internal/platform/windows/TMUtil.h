@@ -16,10 +16,7 @@ bool QueueClientPacket(char* message, int size);
 
 // Synchronous send through the legacy limiter. Does not keep the pointer;
 // needs a writable buffer because the socket edits the header. An invalid size is not sent.
-void SendPacket(const MutablePacketView& packet);
+bool SendPacket(const MutablePacketView& packet);
 
 void GetSoundAndPlay(int soundId, int priority, int flag);
 void GetSoundAndPlayIfNot(int soundId, int priority, int flag);
-
-// This function must be here because of the TMVector3 argument.
-int BASE_IsInView(TMVector3 vec, float fRadius);

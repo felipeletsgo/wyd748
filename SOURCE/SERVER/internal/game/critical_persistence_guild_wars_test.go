@@ -9,6 +9,79 @@ import (
 	"wydgo/internal/wire"
 )
 
+func TestCriticalTowerStartRetriesCommittedPlacement(t *testing.T) {
+	for _, mode := range []string{"id exhaustion", "blocked cells", "restart", "late acknowledgement", "certified rejection"} {
+		t.Run(mode, func(t *testing.T) {
+			w, _, _, _, clock := scheduledWarWorld(t, "2026-10-19 21:15")
+			now := clock.Now()
+			w.guilds.Wars.Tower = model.TowerWarState{
+				Day: now.Format("2006-01-02"), StartsAt: now.Add(-time.Minute), EndsAt: now.Add(time.Minute),
+				Notices: 15, Started: mode == "restart",
+			}
+			gate, release := criticalGate(t)
+			backend := &criticalTestStore{entered: make(chan criticalWrite, 2), release: gate}
+			if mode == "certified rejection" {
+				backend.failure = criticalCertifiedRejection(t)
+			}
+			queue := newCriticalTestQueue(t, &criticalTreasuryTestStore{criticalGameStateTestStore: &criticalGameStateTestStore{backend}}, 1, 2)
+			t.Cleanup(release)
+			w.criticalWrites = newCriticalPersistenceOwner(queue)
+			if mode != "restart" {
+				if err := w.tickTowerWar(now); err != nil {
+					t.Fatal(err)
+				}
+				proposal := awaitCriticalWrite(t, backend.entered)
+				if !proposal.guilds.Wars.Tower.Started || w.guilds.Wars.Tower.Started || w.warTower() != nil {
+					t.Fatal("tower intent was missing or combat opened before acknowledgement")
+				}
+				if mode == "id exhaustion" {
+					for id := int(firstMobID); id <= int(^uint16(0)); id++ {
+						w.mobsByID[uint16(id)] = nil
+					}
+				}
+				if mode == "blocked cells" {
+					for y := towerWarSpawnY - 8; y <= towerWarSpawnY+8; y++ {
+						for x := towerWarSpawnX - 8; x <= towerWarSpawnX+8; x++ {
+							w.terrain.Height[int(y)*model.TerrainWidth+int(x)] = model.TerrainBlockedByte
+						}
+					}
+				}
+				if mode == "late acknowledgement" {
+					clock.Advance(time.Minute)
+				}
+				release()
+				w.applyCriticalCompletion(awaitCriticalResult(t, queue))
+				if w.shuttingDown || w.warTower() != nil || len(w.warNotices) != 0 ||
+					w.guilds.Wars.Tower.Started == (mode == "certified rejection") {
+					t.Fatal("start settlement changed the event incorrectly or caused maintenance")
+				}
+				if mode == "late acknowledgement" || mode == "certified rejection" {
+					return
+				}
+				clear(w.mobsByID)
+				if mode == "blocked cells" {
+					w.terrain = loadedFlatTerrain()
+				}
+			}
+			for range 2 {
+				if err := w.tickTowerWar(clock.Now()); err != nil {
+					t.Fatal(err)
+				}
+			}
+			count := 0
+			for _, mob := range w.mobs {
+				if mob.GuildWarTower {
+					count++
+				}
+			}
+			if count != 1 || len(w.warNotices) != 1 || len(queue.pending) != 0 {
+				t.Fatalf("want one tower, one start notice and no extra write, got %d towers, %d notices and %d writes",
+					count, len(w.warNotices), len(queue.pending))
+			}
+		})
+	}
+}
+
 func TestCriticalCityWarCancelAcknowledgementAndRejection(t *testing.T) {
 	for _, reject := range []bool{false, true} {
 		t.Run(map[bool]string{false: "commit", true: "rejection"}[reject], func(t *testing.T) {
@@ -143,12 +216,20 @@ func TestCriticalCityWarSchedulerAcknowledgesPhaseTransitions(t *testing.T) {
 				Day: tt.start.Format("2006-01-02"), Phase: tt.phase, StartsAt: tt.start,
 				Notices: 63, // These cases exercise the phase transition after all countdowns.
 			}
+			if tt.phase == "waiting" {
+				w.guilds.Wars.Cities.FameBids = true
+				w.guilds.Wars.Cities.Entries = []model.CityWarEntry{{Guild: 1, City: 0, Bid: 20}}
+			}
 			if err := w.tickCriticalCityWar(tt.at); err != nil {
 				t.Fatal(err)
 			}
 			proposal := awaitCriticalWrite(t, base.entered)
 			if proposal.guilds.Wars.Cities.Phase != tt.want || w.guilds.Wars.Cities.Phase != tt.phase {
 				t.Fatal("phase transition was not staged behind persistence acknowledgement")
+			}
+			if tt.phase == "waiting" && (proposal.guilds.Wars.Cities.Territories[0].Challenger != 1 ||
+				w.guilds.Wars.Cities.Territories[0].Challenger != 0) {
+				t.Fatal("preparation did not stage the challenger for the persisted vacancy")
 			}
 			release()
 			w.applyCriticalCompletion(awaitCriticalResult(t, q))
@@ -157,6 +238,9 @@ func TestCriticalCityWarSchedulerAcknowledgesPhaseTransitions(t *testing.T) {
 			}
 			if tt.want == "preparing" && !w.cityWarRunning {
 				t.Fatal("preparation acknowledgement did not start city-war admission")
+			}
+			if tt.phase == "waiting" && w.guilds.Wars.Cities.Territories[0].Challenger != 1 {
+				t.Fatal("preparation did not install the replacement before summoning")
 			}
 		})
 	}

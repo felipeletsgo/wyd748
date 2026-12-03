@@ -60,6 +60,54 @@ func mergeStackItems(target, origin model.Item) (model.Item, model.Item, bool) {
 	return target, origin, true
 }
 
+func stackUnitWithAmount(item model.Item) model.Item {
+	if itemAmountEffectSlot(item) >= 0 {
+		return item
+	}
+	for pair := 0; pair < 3; pair++ {
+		if item.Eff[pair*2] == 0 && item.Eff[pair*2+1] == 0 {
+			item.Eff[pair*2], item.Eff[pair*2+1] = effectAmount, 1
+			break
+		}
+	}
+	return item
+}
+
+func (w *World) isStackableItem(index uint16) bool {
+	def := w.items[index]
+	if index == 0 || def.Pos != 0 || model.IsMount(index) || model.IsMountEgg(index) {
+		return false
+	}
+	// W2PP _MSG_TradingItem lists the legacy IDs. Its broad 5752–6500 range
+	// overlaps unrelated items in the active 7.48 catalog.
+	switch index {
+	case 412, 413, 415, 419, 420, 697, 777, 787, 1774, 3140, 3173, 3182,
+		3326, 3336, 4010, 4011, 4046, 4097, 4140, 4146:
+		return true
+	// The active NPC shops explicitly sell these IDs in packs.
+	case 3322, 3323, 4024:
+		return true
+	}
+	return index >= 2390 && index <= 2419 || index >= 2441 && index <= 2444 ||
+		index >= 3027 && index <= 3030 || index >= 3200 && index <= 3209 ||
+		index >= 4016 && index <= 4020 || index >= 4026 && index <= 4029 ||
+		index >= 4051 && index <= 4055 || index >= 4117 && index <= 4121 ||
+		index >= 5811 && index <= 5817 || itemAbility(model.Item{}, def, "EF_AMOUNT") > 0
+}
+
+func (w *World) mergeInventoryStackItems(target, origin model.Item) (model.Item, model.Item, bool) {
+	if target.Index != origin.Index || !w.isStackableItem(target.Index) {
+		return target, origin, false
+	}
+	// Add quantity to copies. A rejected merge or full target keeps the original cells.
+	targetUnit, originUnit := stackUnitWithAmount(target), stackUnitWithAmount(origin)
+	merged, rest, ok := mergeStackItems(targetUnit, originUnit)
+	if !ok || merged == targetUnit && rest == originUnit {
+		return target, origin, ok
+	}
+	return merged, rest, true
+}
+
 func (w *World) tryStackMerge(p *Player, st, sp, dt, dp byte, targetID uint16) bool {
 	if (st != placeInv && st != placeStorage) || (dt != placeInv && dt != placeStorage) || st == dt && sp == dp {
 		return false
@@ -68,7 +116,7 @@ func (w *World) tryStackMerge(p *Player, st, sp, dt, dp byte, targetID uint16) b
 	if src == nil || dst == nil {
 		return false
 	}
-	target, origin, compatible := mergeStackItems(*src, *dst)
+	target, origin, compatible := w.mergeInventoryStackItems(*src, *dst)
 	if !compatible {
 		return false
 	}

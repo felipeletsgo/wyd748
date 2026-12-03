@@ -38,6 +38,29 @@ func guildByID(r *model.GuildRegistry, id uint16) (model.Guild, bool) {
 	return model.Guild{}, false
 }
 
+// guildPlanLookup uses a short scan for small snapshots and an index for
+// larger ones. A lookup returns the first row with the requested ID.
+func guildPlanLookup(guilds []model.Guild) func(uint16) *model.Guild {
+	if len(guilds) < 32 {
+		return func(id uint16) *model.Guild {
+			for i := range guilds {
+				if guilds[i].ID == id {
+					return &guilds[i]
+				}
+			}
+			return nil
+		}
+	}
+	byID := make(map[uint16]*model.Guild, len(guilds))
+	for i := range guilds {
+		guild := &guilds[i]
+		if byID[guild.ID] == nil {
+			byID[guild.ID] = guild
+		}
+	}
+	return func(id uint16) *model.Guild { return byID[id] }
+}
+
 // newCriticalGuildPlan computes the scope of a proposal. keyed false keeps
 // the whole-registry semantics for producers that read across guilds.
 func newCriticalGuildPlan(registry, retained, proposed *model.GuildRegistry, keyed bool) *criticalGuildPlan {
@@ -46,18 +69,20 @@ func newCriticalGuildPlan(registry, retained, proposed *model.GuildRegistry, key
 	if !keyed {
 		return plan
 	}
-	for _, guild := range retained.Guilds {
-		if next, ok := guildByID(proposed, guild.ID); !ok || !reflect.DeepEqual(guild, next) {
+	findRetained, findProposed := guildPlanLookup(retained.Guilds), guildPlanLookup(proposed.Guilds)
+	for i := range retained.Guilds {
+		guild := &retained.Guilds[i]
+		if next := findProposed(guild.ID); next == nil || !reflect.DeepEqual(guild, next) {
 			plan.guilds[guild.ID] = true
 		}
 	}
 	for _, guild := range proposed.Guilds {
-		if _, ok := guildByID(retained, guild.ID); !ok {
+		if findRetained(guild.ID) == nil {
 			plan.guilds[guild.ID] = true
 		}
 	}
 	for _, id := range maps2Keys(plan.guilds) {
-		if guild, ok := guildByID(proposed, id); ok {
+		if guild := findProposed(id); guild != nil {
 			for _, target := range []uint16{guild.Ally, guild.WarTarget} {
 				if target != 0 {
 					plan.guilds[target] = true

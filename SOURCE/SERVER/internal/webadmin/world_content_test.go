@@ -2,7 +2,9 @@ package webadmin
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http/httptest"
 	"strings"
@@ -10,6 +12,7 @@ import (
 	"time"
 
 	"wydgo/internal/control"
+	"wydgo/internal/data"
 	"wydgo/internal/model"
 	"wydgo/internal/staffcontent"
 )
@@ -115,6 +118,50 @@ func TestContentAndZoneEndpoints(t *testing.T) {
 	}
 	if r := request(h, "GET", "/api/v1/staff/content/issues", "", cookie, ""); r.Code != 503 || !strings.Contains(r.Body.String(), "content_unavailable") {
 		t.Fatalf("unavailable content issues status=%d body=%s", r.Code, r.Body.String())
+	}
+}
+
+func TestZoneEndpointUsesServerPortalSelection(t *testing.T) {
+	h, entries := stage3Handler(t)
+	entries["operator"] = Staff{Capabilities: []string{StatusCapability}}
+	cookie, _, _ := loginTest(t, h)
+	portals, err := data.LoadTeleports("../../data/world/teleports.ini")
+	if err != nil {
+		t.Fatal(err)
+	}
+	portals = append(portals, model.Teleport{SourceX: 1050, SourceY: 1717, DestX: 2200, DestY: 2201, Name: "Neighbor"})
+	h.cfg.Zones = staffcontent.NewZones(model.TerrainMap{}, portals, model.QuestZoneFile{}, model.VolatileCatalog{})
+	noatum := staffcontent.ZoneTeleport{Name: "Noatum to Azran", DestX: 2481, DestY: 1717, Price: 700}
+	neighbor := staffcontent.ZoneTeleport{Name: "Neighbor", DestX: 2200, DestY: 2201}
+	for _, tc := range []struct {
+		name string
+		x, y uint16
+		want staffcontent.ZoneTeleport
+	}{
+		{"configured source", 1044, 1717, noatum},
+		{"aligned block edge", 1044, 1716, noatum},
+		{"diagonal margin", 1043, 1715, noatum},
+		{"neighbor exact before margin", 1048, 1717, neighbor},
+		{"outside margin", 1043, 1714, staffcontent.ZoneTeleport{}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := fmt.Sprintf("/api/v1/staff/world/zone?x=%d&y=%d", tc.x, tc.y)
+			response := request(h, "GET", path, "", cookie, "")
+			if response.Code != 200 {
+				t.Fatalf("zone status=%d body=%s", response.Code, response.Body.String())
+			}
+			var zone staffcontent.ZoneInfo
+			if err := json.Unmarshal(response.Body.Bytes(), &zone); err != nil {
+				t.Fatal(err)
+			}
+			if tc.want.Name == "" {
+				if zone.Teleports == nil || len(zone.Teleports) != 0 {
+					t.Fatalf("teleports = %+v, want an empty list", zone.Teleports)
+				}
+			} else if len(zone.Teleports) != 1 || zone.Teleports[0] != tc.want {
+				t.Fatalf("teleports = %+v, want %v", zone.Teleports, tc.want)
+			}
+		})
 	}
 }
 

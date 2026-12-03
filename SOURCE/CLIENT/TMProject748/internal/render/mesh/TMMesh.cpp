@@ -286,11 +286,14 @@ int TMMesh::LoadMsa(const char* szFileName)
 			return fail("folder name");
 		szPathName[nSeparator] = szFileName[nSeparator];
 	}
-	if (nSeparator + 2 > len)
+	const char* fileName = szFileName + nSeparator;
+	while (*fileName == '\\')
+		++fileName;
+	if (!*fileName)
 		return fail("file name");
 
 	char szTmpFileName[24] = { 0, };
-	if (strncpy_s(szTmpFileName, &szFileName[nSeparator + 2], _TRUNCATE) != 0)
+	if (strncpy_s(szTmpFileName, fileName, _TRUNCATE) != 0)
 		return fail("file name length");
 	const bool bEffectFolder = !_stricmp(szPathName, "effect");
 

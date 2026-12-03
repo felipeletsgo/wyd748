@@ -277,14 +277,14 @@ int RunRemediationImprovementsTests(int& checks)
         check(!received_packet::CanDispatch({opcode, bytes.data(), bytes.size()}), name + " rejects an unannounced trailing byte");
         ++packets;
     }
-    check(packets == 72, "all independent Go builder cases were exercised");
+    check(packets == 73, "all independent Go builder cases were exercised");
     for (unsigned int opcode : {0u, 0x1234u, 0xFFFFu}) {
         std::vector<char> bytes(16);
         PutWord(bytes, 0, 16);
         PutWord(bytes, 4, opcode);
         check(!received_packet::CanDispatch({opcode, bytes.data(), bytes.size()}), "unknown opcode never reaches a consumer");
     }
-    for (unsigned int opcode : {0x119u, 0x11Bu, 0x11Du, 0x196u, 0x19Cu, 0x301u, 0x3B3u, 0x7A9u}) {
+    for (unsigned int opcode : {0x11Bu, 0x11Du, 0x196u, 0x19Cu, 0x301u, 0x3B3u, 0x7A9u}) {
         std::vector<char> bytes(12);
         PutWord(bytes, 0, 12);
         PutWord(bytes, 4, opcode);

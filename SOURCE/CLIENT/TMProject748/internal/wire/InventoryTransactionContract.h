@@ -1,5 +1,7 @@
 #pragma once
 
+#include "CargoSlotLimits.h"
+
 #include <cstddef>
 
 // Authoritative confirmations complete item movement and purchases in the
@@ -20,7 +22,7 @@ constexpr unsigned char kSwapPlaceCarry = 1;
 constexpr unsigned char kSwapPlaceCargo = 2;
 constexpr int kSwapEquipSlotCount = 16;
 constexpr int kSwapVisibleCarrySlotCount = 63;
-constexpr int kSwapUsableCargoSlotCount = 120;
+constexpr int kSwapUsableCargoSlotCount = kPlayerCargoSlotCount;
 
 constexpr bool IsSwapPlacePosition(unsigned char type, unsigned char position)
 {

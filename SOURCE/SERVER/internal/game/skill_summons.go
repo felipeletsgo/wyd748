@@ -487,18 +487,12 @@ func (w *World) tickSummonCombat(now time.Time) {
 			if isCombatSummon(target.mob) {
 				damage = summonPvPDamage(damage)
 			}
-			oldHP := target.mob.HP
-			w.recordCrystalAttack(target.mob, owner, minU32(damage, oldHP))
-			if damage >= target.mob.HP {
-				target.mob.HP = 0
-			} else {
-				target.mob.HP -= damage
-			}
+			damage, applied := w.applyMobEncounterDamage(target.mob, owner.ID, damage)
 			w.sendToMobView(summon, func() []byte {
 				return visual.packet(summon, target, damage, target.mob.Def.Score.MaxHP, false)
 			})
 			if target.mob.HP == 0 {
-				w.killMobState(owner, target.mob, damage, minU32(damage, oldHP))
+				w.killMobState(owner, target.mob, damage, applied)
 			} else if castsSpell && damage > 0 && activeMobAffectAt(target.mob, 19, now) == nil {
 				w.applySkillMobEffects(owner, target.mob, spell, bmSummonSpellMastery(summon, spell))
 			}
@@ -525,27 +519,29 @@ func (w *World) tickSummonCombat(now time.Time) {
 		damage = absorbManaControlDamageAt(target.user.Char, damage, now)
 		w.cancelTrade(target.user, "character was attacked")
 		currentHP := playerCurHP(target.user.Char)
-		if damage >= currentHP {
-			w.receiveDeathLetter(target.user, owner.Char.Name, "player")
-			w.mountRiderDied(target.user)
-			setPlayerCurHP(target.user.Char, 0)
-			target.user.DeadAt = now
-			w.applyPvPKills(owner, target.user)
-		} else {
-			setPlayerCurHP(target.user.Char, currentHP-damage)
-		}
 		target.user.LastAttackerID = owner.ID
+		if damage >= currentHP {
+			mutation := w.preparePvPKillMutation(owner, summon.ID, func(committed bool) {
+				if committed {
+					w.sendToPlayerView(target.user, func() []byte {
+						return visual.packet(summon, target, damage, playerMaxHP(target.user.Char), false)
+					})
+					w.syncPlayerVitals(target.user)
+					w.updatePartyMember(target.user)
+				}
+			}, target.user)
+			w.commitPvPKillMutation(mutation)
+			continue
+		}
+		setPlayerCurHP(target.user.Char, currentHP-damage)
 		w.sendToPlayerView(target.user, func() []byte {
 			return visual.packet(summon, target, damage, playerMaxHP(target.user.Char), false)
 		})
-		if castsSpell && damage > 0 && playerCurHP(target.user.Char) > 0 {
+		if castsSpell && damage > 0 {
 			w.applyBMSummonPlayerSpell(owner, summon, target.user, spell, now)
 		}
 		w.syncPlayerVitals(target.user)
 		w.updatePartyMember(target.user)
-		if playerCurHP(target.user.Char) == 0 {
-			w.publishPlayerDeath(target.user, summon.ID)
-		}
 	}
 }
 

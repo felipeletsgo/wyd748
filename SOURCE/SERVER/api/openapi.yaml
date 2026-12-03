@@ -20,11 +20,11 @@ paths:
   /api/player/v1/cargo:
     get:
       summary: Read saved Cargo belonging to the signed-in website account
-      description: Only nonempty visible slots 0-119 and stored gold. Owner comes exclusively from the authenticated session. No account selector or economy mutation is available.
+      description: Only nonempty visible slots 0-125 and stored gold. Owner comes exclusively from the authenticated session. No account selector or economy mutation is available.
       security: [{ playerSession: [] }]
       responses:
         '200':
-          description: No-store versioned Cargo with gold and capacity 120; no characterSlot field
+          description: No-store versioned Cargo with gold and capacity 126; no characterSlot field
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PlayerStorageResponse' }
@@ -556,7 +556,7 @@ paths:
       parameters:
         - in: query
           name: search
-          schema: { type: string, maxLength: 12, pattern: '^[a-zA-Z0-9]*$' }
+          schema: { type: string, maxLength: 13, pattern: '^[a-zA-Z0-9]*$' }
           description: Case-insensitive account or character-name prefix
         - in: query
           name: cursor
@@ -567,7 +567,7 @@ paths:
           schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
       responses:
         '200':
-          description: Keyset-paginated persistent accounts; online is meaningful only when presenceAvailable is true
+          description: Keyset-paginated accounts. An online flag of true confirms presence. A false flag confirms absence only when presenceAvailable is true.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AccountDirectory' }
@@ -1197,7 +1197,7 @@ components:
           required: [asOf, capacity, items]
           properties:
             asOf: { type: string, format: date-time }
-            capacity: { type: integer, enum: [63, 120] }
+            capacity: { type: integer, enum: [63, 126] }
             characterSlot: { type: integer, minimum: 0, maximum: 3, description: Inventory only }
             gold: { type: integer, minimum: 0, maximum: 4294967295, description: Cargo only }
             items:
@@ -1208,7 +1208,7 @@ components:
                 additionalProperties: false
                 required: [slot, itemId, name, effects, quantity]
                 properties:
-                  slot: { type: integer, minimum: 0, maximum: 119, description: Zero-based; inventory maximum is 62 }
+                  slot: { type: integer, minimum: 0, maximum: 125, description: Zero-based; inventory maximum is 62 }
                   itemId: { type: integer, minimum: 1, maximum: 65535 }
                   name: { type: string, description: Authoritative catalogue name or empty for unknown items }
                   quantity: { type: integer, minimum: 1, maximum: 255, description: Server-resolved quantity, not mount HP }
@@ -1366,7 +1366,7 @@ components:
       properties:
         version: { type: integer, const: 1 }
         asOf: { type: string, format: date-time, description: Timestamp of the PostgreSQL read }
-        presenceAvailable: { type: boolean, description: Whether online flags were resolved by the authoritative World loop }
+        presenceAvailable: { type: boolean, description: Whether presence is known for every account on the page }
         accounts:
           type: array
           maxItems: 50
@@ -1455,7 +1455,7 @@ components:
         durationSeconds: { type: integer, minimum: 0, maximum: 604800 }
     GlobalDropStatus:
       type: object
-      required: [version, epoch, asOf, eventId, active, itemId, itemName, ratePercent, maxDrops, dropped, startedAt, endsAt, endedBy, actor]
+      required: [version, epoch, asOf, eventId, active, itemId, itemName, ratePercent, maxDrops, dropped, reserved, unresolved, startedAt, endsAt, endedBy, actor]
       properties:
         version: { type: integer, const: 1 }
         epoch: { type: string }
@@ -1467,6 +1467,8 @@ components:
         ratePercent: { type: integer }
         maxDrops: { type: integer }
         dropped: { type: integer }
+        reserved: { type: integer, minimum: 0, description: Slots held for pending delivery }
+        unresolved: { type: integer, minimum: 0, description: Reserved slots held for inventory grants with an unknown transaction outcome }
         startedAt: { type: [string, 'null'], format: date-time }
         endsAt: { type: [string, 'null'], format: date-time }
         endedBy: { type: string, enum: ['', time, quantity, manual] }
@@ -1772,7 +1774,7 @@ components:
         since: { type: string, format: date-time }
         accounts: { type: array, items: { type: string }, maxItems: 64 }
         shared: { type: boolean, description: Ground objects, mobs, guilds or instances; released only by a restart }
-        checkable: { type: boolean, description: The exact transaction is known; a final status releases the accounts }
+        checkable: { type: boolean, description: The exact transaction can be checked. Only account-only fences can release on a final status. }
         lastStatus: { type: string, enum: [committed, aborted, in progress, unknown, read_error] }
     PersistenceRecoveryStatus:
       type: object
@@ -1946,6 +1948,7 @@ components:
         version: { type: integer, const: 1 }
         asOf: { type: string, format: date-time }
         state: { type: string, enum: [running, maintenance] }
+        partial: { type: boolean, description: True when at least one configured channel did not return a usable snapshot }
         uptimeSeconds: { type: integer, minimum: 0 }
         online: { type: integer, minimum: 0 }
         authenticated: { type: integer, minimum: 0 }

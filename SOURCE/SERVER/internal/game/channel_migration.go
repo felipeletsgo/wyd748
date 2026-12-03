@@ -1,6 +1,7 @@
 package game
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
@@ -17,7 +18,13 @@ import (
 	"wydgo/internal/wire"
 )
 
-const channelTicketTTL = 30 * time.Second
+const (
+	channelTicketTTL = 30 * time.Second
+	// TMScene::ChannelTransferPending accepts the packet and disconnect within
+	// 15 seconds of the request. Leave one second for delivery and socket close.
+	channelTransferDeadline   = 14 * time.Second
+	channelTransferCloseDelay = 300 * time.Millisecond
+)
 
 type channelTicket struct {
 	account string
@@ -30,11 +37,15 @@ type channelTicket struct {
 func (c *ChannelCluster) expireTickets(now time.Time) {
 	for token, ticket := range c.tickets {
 		if !now.Before(ticket.expires) {
-			delete(c.tickets, token)
-			if c.transfers[ticket.account] == ticket {
-				delete(c.transfers, ticket.account)
-			}
+			c.removeTicket(token, ticket)
 		}
+	}
+}
+
+func (c *ChannelCluster) removeTicket(token string, ticket *channelTicket) {
+	delete(c.tickets, token)
+	if c.transfers[ticket.account] == ticket {
+		delete(c.transfers, ticket.account)
 	}
 }
 
@@ -130,7 +141,11 @@ func (w *World) channelTransferBlocked(p *Player) bool {
 		p.Trade != nil || p.GhostShop != nil || w.channelWarParticipant(p) || w.remoteTransfers[p.Session] != nil
 }
 
-func (w *World) requestChannelTransfer(p *Player, argument string) {
+func (w *World) requestChannelTransfer(p *Player, argument string, command ...chatCommandInput) {
+	var input chatCommandInput
+	if len(command) != 0 {
+		input = command[0]
+	}
 	parsed, err := strconv.ParseUint(strings.TrimSpace(argument), 10, 8)
 	channel := byte(parsed)
 	var target *World
@@ -139,67 +154,94 @@ func (w *World) requestChannelTransfer(p *Player, argument string) {
 	}
 	remote := target == nil && w.remoteChannels[channel] && w.durableTickets()
 	if err != nil || channel == w.channel || target == nil && !remote {
-		w.sendChannelMessage(p, "transfer_destination")
+		w.sendChannelTransferRefusal(p, "transfer_destination", input.channelTransferID)
 		return
 	}
 	if w.channelTransferBlocked(p) || target != nil && (target.shuttingDown || target.shutdownLoginsBlocked(target.now())) {
-		w.sendChannelMessage(p, "transfer_busy")
+		w.sendChannelTransferRefusal(p, "transfer_busy", input.channelTransferID)
+		return
+	}
+	start := time.Now()
+	if !input.receivedAt.IsZero() {
+		start = input.receivedAt
+	}
+	deadline := start.Add(channelTransferDeadline)
+	if !time.Now().Before(deadline) {
+		w.sendChannelTransferRefusal(p, "transfer_failed", input.channelTransferID)
 		return
 	}
 	if remote {
-		w.requestRemoteChannelTransfer(p, channel)
+		w.requestRemoteChannelTransfer(p, channel, deadline, input.channelTransferID)
 		return
 	}
-	stopped := func() bool { return target.shuttingDown }
-	ready := func() bool { return !target.shutdownLoginsBlocked(target.now()) }
-	issue := func() (string, error) {
-		return w.cluster.issueTicket(p.Account.Name, channel, p.CharSlot, w.now())
-	}
-	w.commitChannelTransfer(p, stopped, ready, issue, nil)
+	w.commitChannelTransfer(p, target, nil, deadline, input.channelTransferID)
 }
 
-// commitChannelTransfer saves the player's final state and, once that write
-// is acknowledged, issues or reveals the ticket and moves the client. A
-// stopped target ends the transfer silently; a target that refuses logins
-// reports a failure. cancel removes a durable ticket that will not be
-// delivered.
-func (w *World) commitChannelTransfer(p *Player, stopped, ready func() bool, issue func() (string, error), cancel func()) {
-	failed := func(p *Player) {
-		if cancel != nil {
-			cancel()
+// The account stays reserved until the final save and remote activation settle.
+// Only the actor can publish the ticket and end the source session.
+func (w *World) commitChannelTransfer(p *Player, target *World, remote *remoteTransfer, deadline time.Time, requestID uint32) {
+	s := p.Session
+	cancel := func() {
+		if remote != nil {
+			w.discardChannelTransfer(s, remote)
 		}
-		w.sendChannelMessage(p, "transfer_failed")
 	}
-	// Reserve the account only after the final durable snapshot is acknowledged.
-	publish := func() error {
-		if p.Session.IsClosed() || w.shuttingDown || stopped() {
-			if cancel != nil {
+	failed := func(p *Player) {
+		cancel()
+		w.sendChannelTransferRefusal(p, "transfer_failed", requestID)
+	}
+	publish := func(result criticalPersistenceResult) error {
+		if s.IsClosed() || w.shuttingDown ||
+			remote != nil && w.remoteTransfers[s] != remote {
+			cancel()
+			return nil
+		}
+		if !time.Now().Before(deadline) || w.shutdownLoginsBlocked(w.now()) ||
+			target != nil && (target.shuttingDown || target.shutdownLoginsBlocked(target.now())) {
+			failed(p)
+			return nil
+		}
+		var token string
+		if remote == nil {
+			var err error
+			token, err = w.cluster.issueTicket(p.Account.Name, target.channel, p.CharSlot, w.now())
+			if err != nil {
+				failed(p)
+				return nil
+			}
+		} else {
+			if result.channelTicketErr != nil {
+				log.Printf("[#%d] channel transfer activation failed: %v", s.ID, result.channelTicketErr)
+				failed(p)
+				return nil
+			}
+			token = remote.token
+		}
+		if !s.TrySend(wire.ChannelMigration(p.ID, p.Account.Name, token)) {
+			if remote == nil {
+				w.cluster.removeTicket(token, w.cluster.tickets[token])
+			} else {
 				cancel()
 			}
 			return nil
 		}
-		// Admission can close while the durable snapshot awaits acknowledgement.
-		// Keep the source session when the destination would reject its login.
-		if w.shutdownLoginsBlocked(w.now()) || !ready() {
-			failed(p)
-			return nil
+		if remote != nil {
+			delete(w.remoteTransfers, s)
+			remote.cancel()
 		}
-		token, err := issue()
-		if err != nil {
-			failed(p)
-			return nil
-		}
-		p.Session.Send(wire.ChannelMigration(p.ID, p.Account.Name, token))
-		w.finishDisconnectAfterInstances(p.Session, p)
-		w.releaseAuthenticatedClientSlot(p.Session)
-		time.AfterFunc(300*time.Millisecond, p.Session.Close)
+		w.finishDisconnectAfterInstances(s, p)
+		w.releaseAuthenticatedClientSlot(s)
+		time.AfterFunc(channelTransferCloseDelay, s.Close)
 		return nil
 	}
 	if w.criticalWrites != nil {
 		write := criticalWrite{accounts: []*model.Account{accountPersistenceSnapshot(p.Account)},
 			character: &criticalCharacterState{uid: p.Char.UID, state: buildCharState(p, w.now())}}
+		if remote != nil {
+			write.channelTicket = remote.activation
+		}
 		_, err := w.submitCriticalWriteWithRejection(write, []*Player{p}, false,
-			func(criticalPersistenceResult) error { return nil }, func(criticalPersistenceResult) error { return publish() },
+			func(criticalPersistenceResult) error { return nil }, publish,
 			w.rejectDetachedProposal("channel transfer", "", failed, p))
 		if err != nil {
 			failed(p)
@@ -210,71 +252,120 @@ func (w *World) commitChannelTransfer(p *Player, stopped, ready func() bool, iss
 		failed(p)
 		return
 	}
-	_ = publish()
+	var result criticalPersistenceResult
+	if remote != nil {
+		result.channelTicketErr = remote.activation.activate()
+	}
+	_ = publish(result)
 }
 
-// remoteTransfer is a durable ticket issue in flight for one session.
+// remoteTransfer tracks one session until cancellation or publication.
 type remoteTransfer struct {
-	player  *Player
-	channel byte
-	token   string
-	hash    []byte
+	player     *Player
+	token      string
+	requestID  uint32
+	activation *channelTicketActivation
+	cancel     context.CancelFunc
 }
 
-// channelTicketIssued returns a durable ticket issue to the actor.
-type channelTicketIssued struct {
+// Only detached transfer data crosses into the persistence worker.
+type channelTicketActivation struct {
+	ctx     context.Context
+	backend channelTicketStore
+	ticket  store.ChannelTicketReservation
+}
+
+func (a *channelTicketActivation) activate() error {
+	if err := a.ctx.Err(); err != nil {
+		return err
+	}
+	return a.backend.ActivateChannelTicket(a.ctx, a.ticket, channelTicketTTL)
+}
+
+type channelTicketReserved struct {
 	transfer *remoteTransfer
 	err      error
 }
 
-// requestRemoteChannelTransfer stores the ticket off the actor first. The
-// token reaches the client only after the final write commits, so the target
-// cannot load the account before that write.
-func (w *World) requestRemoteChannelTransfer(p *Player, channel byte) {
+// Reserve the ticket off the actor before submitting the final write.
+func (w *World) requestRemoteChannelTransfer(p *Player, channel byte, deadline time.Time, requestID uint32) {
 	token, err := newChannelTicketToken(channel)
 	if err != nil || p.CharSlot < 0 || p.CharSlot >= maxCharactersPerAccount {
-		w.sendChannelMessage(p, "transfer_failed")
+		w.sendChannelTransferRefusal(p, "transfer_failed", requestID)
 		return
 	}
-	transfer := &remoteTransfer{player: p, channel: channel, token: token, hash: channelTicketHash(token)}
+	leases, s := w.leases, p.Session
+	ctx, cancel := context.WithDeadline(context.Background(), deadline)
+	ticket := store.ChannelTicketReservation{Hash: channelTicketHash(token), Account: p.Account.Name, Channel: channel,
+		Slot: p.CharSlot, SourceProcess: leases.process, SourceSession: s.ID}
+	transfer := &remoteTransfer{player: p, token: token, requestID: requestID, cancel: cancel,
+		activation: &channelTicketActivation{ctx: ctx, backend: leases.tickets, ticket: ticket}}
 	if w.remoteTransfers == nil {
 		w.remoteTransfers = make(map[*gameNet.Session]*remoteTransfer)
 	}
-	w.remoteTransfers[p.Session] = transfer
-	leases, account, slot := w.leases, p.Account.Name, p.CharSlot
+	w.remoteTransfers[s] = transfer
 	go func() {
-		err := leases.tickets.IssueChannelTicket(transfer.hash, account, channel, slot, channelTicketTTL)
-		w.commands <- command{s: p.Session, queuedAt: time.Now(), channelTicket: &channelTicketIssued{transfer: transfer, err: err}}
+		err := leases.tickets.ReserveChannelTicket(ctx, ticket, channelTicketTTL)
+		select {
+		case w.commands <- command{s: s, queuedAt: time.Now(), channelTicket: &channelTicketReserved{transfer: transfer, err: err}}:
+		case <-s.Done():
+			cancel()
+			leases.cancelTicket(ticket.Hash)
+		}
 	}()
 }
 
-func (w *World) onChannelTicketIssued(s *gameNet.Session, issued *channelTicketIssued) {
-	transfer := issued.transfer
+func (w *World) cancelRemoteChannelTransfer(s *gameNet.Session) {
+	if transfer := w.remoteTransfers[s]; transfer != nil {
+		w.discardChannelTransfer(s, transfer)
+	}
+}
+
+func (w *World) discardChannelTransfer(s *gameNet.Session, transfer *remoteTransfer) {
+	if w.remoteTransfers[s] == transfer {
+		delete(w.remoteTransfers, s)
+	}
+	transfer.cancel()
+	w.leases.cancelTicket(transfer.activation.ticket.Hash)
+}
+
+func (w *World) onChannelTicketReserved(s *gameNet.Session, reserved *channelTicketReserved) {
+	transfer := reserved.transfer
+	hash := transfer.activation.ticket.Hash
 	if w.remoteTransfers[s] != transfer {
-		w.leases.cancelTicket(transfer.hash)
+		w.discardChannelTransfer(s, transfer)
 		return
 	}
 	delete(w.remoteTransfers, s)
 	p := transfer.player
-	if issued.err != nil {
-		log.Printf("[#%d] channel transfer ticket failed: %v", s.ID, issued.err)
-		if errors.Is(issued.err, store.ErrChannelTransferPending) {
-			w.sendChannelMessage(p, "transfer_busy")
+	if reserved.err != nil {
+		transfer.cancel()
+		log.Printf("[#%d] channel transfer reservation failed: %v", s.ID, reserved.err)
+		if errors.Is(reserved.err, store.ErrChannelTransferPending) {
+			w.sendChannelTransferRefusal(p, "transfer_busy", transfer.requestID)
 		} else {
-			w.sendChannelMessage(p, "transfer_failed")
+			// The reservation may have committed before its reply failed.
+			w.leases.cancelTicket(hash)
+			w.sendChannelTransferRefusal(p, "transfer_failed", transfer.requestID)
 		}
 		return
 	}
-	cancel := func() { w.leases.cancelTicket(transfer.hash) }
 	if w.players[s] != p || w.channelTransferBlocked(p) {
-		cancel()
+		transfer.cancel()
+		w.leases.cancelTicket(hash)
 		if w.players[s] == p && !s.IsClosed() {
-			w.sendChannelMessage(p, "transfer_busy")
+			w.sendChannelTransferRefusal(p, "transfer_busy", transfer.requestID)
 		}
 		return
 	}
-	always, never := func() bool { return true }, func() bool { return false }
-	w.commitChannelTransfer(p, never, always, func() (string, error) { return transfer.token, nil }, cancel)
+	w.remoteTransfers[s] = transfer
+	if transfer.activation.ctx.Err() != nil {
+		w.cancelRemoteChannelTransfer(s)
+		w.sendChannelTransferRefusal(p, "transfer_failed", transfer.requestID)
+		return
+	}
+	deadline, _ := transfer.activation.ctx.Deadline()
+	w.commitChannelTransfer(p, nil, transfer, deadline, transfer.requestID)
 }
 
 func (w *World) channelWarParticipant(p *Player) bool {
@@ -290,9 +381,9 @@ var channelMessages = map[string]string{
 	"leave_guild_first":    "_WG_Leave_Guild_Before_Citizenship",
 }
 
-func (w *World) sendChannelMessage(p *Player, key string) {
+func (w *World) sendChannelTransferRefusal(p *Player, key string, requestID uint32) {
 	if p == nil || p.Session == nil {
 		return
 	}
-	w.panel(p.Session, channelMessages[key])
+	p.Session.Send(wire.ChannelTransferRefusal(w.msg(channelMessages[key]), requestID))
 }

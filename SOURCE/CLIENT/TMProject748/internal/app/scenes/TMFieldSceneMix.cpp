@@ -106,9 +106,14 @@ void TMFieldScene::ResetNativeMixPacket(int mixIndex)
 		packet->CarryPos[slot] = -1;
 }
 
-void TMFieldScene::ClearNativeMix(int mixIndex)
+void TMFieldScene::ClearNativeMix(int mixIndex, bool keepPanelState)
 {
-	if (m_compositionRequestPanel == mixIndex)
+	if (m_pMessageBox && NativeMixIndexForControl(m_pMessageBox->m_dwMessage) == mixIndex)
+	{
+		m_pMessageBox->SetVisible(0);
+		m_pMessageBox->m_dwMessage = 0;
+	}
+	if (!keepPanelState && m_compositionRequestPanel == mixIndex)
 		m_compositionRequestPanel = 0;
 	auto packet = GetNativeMixPacket(mixIndex);
 	if (!packet)
@@ -142,8 +147,62 @@ void TMFieldScene::ClearNativeMix(int mixIndex)
 	if (mixIndex == 2)
 		RefreshNativeMixPreview();
 
-	SetInventoryGridType(TMEGRIDTYPE::GRID_DEFAULT);
-	SetEquipGridState(1);
+	if (!keepPanelState)
+	{
+		SetInventoryGridType(TMEGRIDTYPE::GRID_DEFAULT);
+		SetEquipGridState(1);
+	}
+}
+
+bool TMFieldScene::IsNativeMixCarryReserved(int carrySlot)
+{
+	if (carrySlot < 0)
+		return false;
+
+	for (int mixIndex = 1; mixIndex <= 6; ++mixIndex)
+	{
+		const auto panel = GetNativeMixPanel(mixIndex);
+		const auto packet = GetNativeMixPacket(mixIndex);
+		if (!panel || !panel->IsVisible() || !packet)
+			continue;
+
+		for (int slot = 0; slot < GetNativeMixSlotCount(mixIndex); ++slot)
+		{
+			if (packet->CarryPos[slot] == carrySlot && packet->Item[slot].sIndex > 0)
+				return true;
+		}
+	}
+	return false;
+}
+
+void TMFieldScene::RefreshNativeMixCarry()
+{
+	for (int mixIndex = 1; mixIndex <= 6; ++mixIndex)
+	{
+		const auto panel = GetNativeMixPanel(mixIndex);
+		const auto packet = GetNativeMixPacket(mixIndex);
+		if (!panel || !panel->IsVisible() || !packet)
+			continue;
+
+		for (int slot = 0; slot < GetNativeMixSlotCount(mixIndex); ++slot)
+		{
+			const int carrySlot = packet->CarryPos[slot];
+			if (carrySlot < 0)
+				continue;
+
+			int x = 0, y = 0;
+			GetCarryCellForSlot(carrySlot, x, y);
+			const auto grid = GetCarryGridForSlot(carrySlot);
+			const auto item = grid ? grid->GetAtItem(x, y) : nullptr;
+			if (!item || !item->m_pItem || std::memcmp(item->m_pItem, &packet->Item[slot], sizeof(STRUCT_ITEM)) != 0)
+			{
+				// Clear the invalid recipe while preserving its panel and any request already sent.
+				ClearNativeMix(mixIndex, true);
+				break;
+			}
+			item->m_GCObj.dwColor = 0xFFFF0000;
+		}
+	}
 }
 
 void TMFieldScene::RefreshNativeMixPreview()
@@ -185,6 +244,11 @@ void TMFieldScene::DoNativeMix(int mixIndex)
 	auto packet = GetNativeMixPacket(mixIndex);
 	if (!panel || !panel->IsVisible() || !packet || !g_pSocketManager)
 		return;
+	if (m_mixNpcPanel == mixIndex && !IsNpcInInteractionRange(m_mixNpcTarget))
+	{
+		SetVisibleNativeMix(mixIndex, 0);
+		return;
+	}
 	const auto connection = g_pSocketManager->ConnectionGeneration();
 	if (g_pObjectManager->m_compositionReply.Waiting(connection))
 		return;
@@ -296,7 +360,7 @@ void TMFieldScene::DoNativeMix(int mixIndex)
 void TMFieldScene::SetVisibleNativeMix(int mixIndex, int bShow)
 {
 	auto panel = GetNativeMixPanel(mixIndex);
-	if (!panel)
+	if (!panel || (!bShow && !panel->IsVisible()))
 		return;
 
 	SGridControl::m_sLastMouseOverIndex = -1;
@@ -305,33 +369,17 @@ void TMFieldScene::SetVisibleNativeMix(int mixIndex, int bShow)
 
 	if (bShow)
 	{
-		// The stock client exposes one artisan window at a time. Close and clear
-		// every other native panel before assigning Carry to this panel's raw type.
-		for (int other = 1; other <= 6; ++other)
-		{
-			if (other == mixIndex)
-				continue;
-			auto otherPanel = GetNativeMixPanel(other);
-			if (otherPanel && otherPanel->IsVisible())
-			{
-				otherPanel->SetVisible(0);
-				ClearNativeMix(other);
-			}
-		}
+		CloseInventoryPeers(panel);
 
 		if (m_pSkillPanel) m_pSkillPanel->SetVisible(0);
 		if (m_pSkillMPanel) m_pSkillMPanel->SetVisible(0);
 		if (m_pCPanel) m_pCPanel->SetVisible(0);
-		if (m_pCargoPanel) m_pCargoPanel->SetVisible(0);
-		if (m_pAutoTrade && m_pAutoTrade->IsVisible())
-			SetVisibleAutoTrade(0, 0);
 		if (m_pInvenPanel) m_pInvenPanel->SetVisible(1);
 		PositionCompatNativeMixPanels();
 
 		ClearNativeMix(mixIndex);
 		panel->SetVisible(1);
 		if (g_pDevice) g_pDevice->m_nWidthShift = 0;
-		if (g_pCursor) g_pCursor->DetachItem();
 		// Native 7.48 uses odd Carry types 13..23 for ItemMix1..6. The modern
 		// enum names at these values are unrelated and must not drive dispatch.
 		SetInventoryGridType(static_cast<TMEGRIDTYPE>(mixIndex * 2 + 11));
@@ -340,6 +388,11 @@ void TMFieldScene::SetVisibleNativeMix(int mixIndex, int bShow)
 	else
 	{
 		panel->SetVisible(0);
+		if (m_mixNpcPanel == mixIndex)
+		{
+			m_mixNpcTarget = 0;
+			m_mixNpcPanel = 0;
+		}
 		ClearNativeMix(mixIndex);
 		if (m_pInvenPanel && m_pInvenPanel->IsVisible())
 			m_pInvenPanel->SetVisible(0);
@@ -365,7 +418,7 @@ int TMFieldScene::TryStageNativeMixItem(SGridControl* sourceGrid,
 			break;
 		}
 	}
-	if (!activeMix)
+	if (!activeMix || sourceGrid->m_eGridType != static_cast<TMEGRIDTYPE>(activeMix * 2 + 11))
 		return -1;
 
 	const int carrySlot = GetCarrySlotForCell(sourceGrid,
@@ -473,34 +526,19 @@ int TMFieldScene::TryRemoveNativeMixItem(SGridControl* mixGrid)
 	return -1;
 }
 
-void TMFieldScene::DoCombine()
+int TMFieldScene::NativeMixIndexForControl(unsigned int controlID)
 {
-	DoNativeMix(1);
-}
-
-void TMFieldScene::DoCombine2()
-{
-	DoNativeMix(2);
-}
-
-void TMFieldScene::DoCombine3()
-{
-	DoNativeMix(3);
-}
-
-void TMFieldScene::DoCombine4()
-{
-	DoNativeMix(4);
-}
-
-void TMFieldScene::DoCombine5()
-{
-	DoNativeMix(5);
-}
-
-void TMFieldScene::DoCombine6()
-{
-	DoNativeMix(6);
+	switch (controlID)
+	{
+	case B_ITEMMIX_RUN:
+	case TMB_ITEMMIX_RUN: return 1;
+	case TMB_ITEMMIX2_RUN: return 2;
+	case TMB_ITEMMIX3_RUN: return 3;
+	case TMB_ITEMMIX4_RUN: return 4;
+	case TMB_ITEMMIX5_RUN: return 5;
+	case TMB_ITEMMIX6_RUN: return 6;
+	default: return 0;
+	}
 }
 
 void TMFieldScene::SetVisibleMixItem(int bShow)
@@ -562,12 +600,18 @@ int TMFieldScene::MouseClick_MixNPC(TMHuman* pOver)
 		pOver->m_dwID, pOver->m_sHeadIndex, static_cast<unsigned int>(pOver->m_stScore.Merchant & 0xFF),
 		chunkX, chunkY, m_pItemMixPanel, m_pItemMixPanel2, m_pItemMixPanel3,
 		m_pItemMixPanel4, m_pItemMixPanel5, m_pItemMixPanel6);
-	auto toggleMix = [this](int mixIndex)
+	auto toggleMix = [this, pOver](int mixIndex)
 	{
 		auto panel = GetNativeMixPanel(mixIndex);
 		if (!panel)
 			return false;
-		SetVisibleNativeMix(mixIndex, panel->IsVisible() == 0);
+		const bool opening = !panel->IsVisible();
+		SetVisibleNativeMix(mixIndex, opening);
+		if (opening)
+		{
+			m_mixNpcTarget = pOver->m_dwID;
+			m_mixNpcPanel = mixIndex;
+		}
 		return true;
 	};
 

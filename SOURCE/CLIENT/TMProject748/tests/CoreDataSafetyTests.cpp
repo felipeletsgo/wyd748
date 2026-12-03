@@ -144,9 +144,9 @@ int RunCoreDataSafetyTests(int& checks)
                 "A08-01: twenty digits (saturated parse) are rejected");
             check(validate(mode, "12a") == coin_input::Rejection::InvalidAmount,
                 "A08-01: non-digits stay rejected");
-            check(validate(mode, "0") == coin_input::Rejection::None &&
-                validate(mode, "1500") == coin_input::Rejection::None,
-                "A08-01: ordinary amounts stay valid");
+            const auto zero = mode == coin_input::kRuneDonationMode ? coin_input::Rejection::InvalidAmount : coin_input::Rejection::None;
+            check(validate(mode, "0") == zero && validate(mode, "1500") == coin_input::Rejection::None,
+                "ordinary positive amounts stay valid, and donations reject zero");
         }
         check(validate(0, "2147483648") == coin_input::Rejection::InvalidAmount,
             "A08-01: deposit stays bounded by the carried coin");

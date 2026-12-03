@@ -2,6 +2,8 @@
 
 #include <cstddef>
 
+class TMHuman;
+
 // Presentation decisions of TMHuman without scene or Direct3D dependencies.
 namespace effect_visibility
 {
@@ -17,6 +19,8 @@ namespace effect_visibility
     {
         return hideSkillBuff == 1 || hideSkillBuff2 == 1;
     }
+
+    bool HidesAttachment(const TMHuman& owner, bool hideWithBuffs);
 
     // Hide switches only clear m_bShow; constructors are its only other writer.
     template <class Effect>
@@ -38,18 +42,12 @@ namespace afterimage_clip
     constexpr int kHumanSkins = 6;      // MeshManager MAX_ANI_CLASS
     constexpr int kAnimationTypes = 60; // g_MobAniTable rows, MAX_ANI_TYPE
     constexpr int kMotionColumns = 56;  // dwAniTable width, MAX_ANI_MOTION
-    constexpr int kWolfBearSkin = 3;    // never filled in m_sAnimationArray
+    constexpr int kWolfBearSkin = 3;
+    constexpr int kMountedColumn = 28;
 
     inline bool IsTableCell(int skin, int column)
     {
         return skin >= 0 && skin < kAnimationTypes && column >= 0 && column < kMotionColumns;
-    }
-
-    // TMHuman::SetAnimation resolves skins 0..5, except the wolf/bear
-    // skeleton, through m_sAnimationArray; other skins use the table value.
-    inline bool UsesHumanArray(int skin)
-    {
-        return skin >= 0 && skin < kHumanSkins && skin != kWolfBearSkin;
     }
 
     // Body clip of an after-image, selected as SetAnimation selects it.
@@ -59,7 +57,7 @@ namespace afterimage_clip
         if (!IsTableCell(skin, column))
             return 0;
         const unsigned int animation = table[skin].dwAniTable[column];
-        if (!UsesHumanArray(skin))
+        if (skin >= kHumanSkins || (skin == kWolfBearSkin && column >= kMountedColumn))
             return static_cast<int>(animation);
         if (weapon < 0 || weapon >= kAnimationTypes || animation >= static_cast<unsigned int>(kMotionColumns))
             return 0;

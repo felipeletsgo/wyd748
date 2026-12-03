@@ -12,30 +12,51 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"wydgo/internal/data"
 	"wydgo/internal/model"
 )
 
-func TestConfigPathFromArgs(t *testing.T) {
+func TestServerMainUsesParsedConfig(t *testing.T) {
+	root := t.TempDir()
+	const defaultConfig = "data/config/server.txt"
+	const customConfig = "selected.txt"
+	if err := os.MkdirAll(filepath.Join(root, "data", "config"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for path, npcPath := range map[string]string{defaultConfig: "default-npcs", customConfig: "selected-npcs"} {
+		if err := os.WriteFile(filepath.Join(root, path), []byte("npcs="+npcPath+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
 	tests := []struct {
 		name string
 		args []string
 		want string
 	}{
-		{name: "default", want: "data/config/server.txt"},
-		{name: "short separate", args: []string{"-config", "data/vps.txt"}, want: "data/vps.txt"},
-		{name: "long separate", args: []string{"--config", "data/vps.txt"}, want: "data/vps.txt"},
-		{name: "short equals", args: []string{"-config=data/vps.txt"}, want: "data/vps.txt"},
-		{name: "long equals", args: []string{"--config=data/vps.txt"}, want: "data/vps.txt"},
-		{name: "among flags", args: []string{"-addr", "127.0.0.1:8281", "-config", "custom.txt"}, want: "custom.txt"},
-		{name: "short flag without value", args: []string{"-config"}, want: "data/config/server.txt"},
-		{name: "long flag without value", args: []string{"--config"}, want: "data/config/server.txt"},
+		{name: "default", want: "load NPCs (default-npcs)"},
+		{name: "short separate", args: []string{"-config", customConfig}, want: "load NPCs (selected-npcs)"},
+		{name: "long separate", args: []string{"--config", customConfig}, want: "load NPCs (selected-npcs)"},
+		{name: "short equals", args: []string{"-config=" + customConfig}, want: "load NPCs (selected-npcs)"},
+		{name: "long equals", args: []string{"--config=" + customConfig}, want: "load NPCs (selected-npcs)"},
+		{name: "last config wins", args: []string{"-config=missing.txt", "--config", customConfig}, want: "load NPCs (selected-npcs)"},
+		{name: "repeated with override", args: []string{"-config=missing.txt", "-npcs", "override-npcs", "--config=" + customConfig}, want: "load NPCs (override-npcs)"},
+		{name: "after terminator", args: []string{"--", "-config=" + customConfig}, want: "load NPCs (default-npcs)"},
+		{name: "after positional", args: []string{"positional", "-config=" + customConfig}, want: "load NPCs (default-npcs)"},
+		{name: "missing value", args: []string{"-config"}, want: "flag needs an argument: -config"},
+		{name: "flag syntax before configuration", args: []string{"-config=missing.txt", "-unknown"}, want: "flag provided but not defined: -unknown"},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := configPathFromArgs(tt.args); got != tt.want {
-				t.Fatalf("configPathFromArgs(%q) = %q; want %q", tt.args, got, tt.want)
+			cmd := exec.Command(os.Args[0], "-test.run=^TestServerMainHelperProcess$")
+			cmd.Dir = root
+			cmd.Env = append(os.Environ(), "WYD_SERVER_MAIN_HELPER=1", "WYD_SERVER_MAIN_CONFIG=",
+				"WYD_SERVER_MAIN_ARGS="+strings.Join(tt.args, "\x1f"))
+			output, err := cmd.CombinedOutput()
+			if err == nil || !strings.Contains(string(output), tt.want) {
+				t.Fatalf("want %q: err=%v output=%s", tt.want, err, output)
 			}
 		})
 	}
@@ -113,6 +134,115 @@ func TestServerMainRejectsOccupiedControlListener(t *testing.T) {
 	if err == nil || !strings.Contains(string(output), "could not open the private control listener") {
 		t.Fatalf("server accepted occupied control address: err=%v output=%s", err, output)
 	}
+}
+
+func TestServerMainGroupedSpawnsUseEffectiveListeners(t *testing.T) {
+	for _, tc := range []struct {
+		name, primary, second, override, want string
+	}{
+		{name: "overridden primary", primary: "127.0.0.1:8281", second: "127.0.0.1:8282", override: "0.0.0.0:8281", want: "grouped load-test spawns require loopback game listeners"},
+		{name: "configured secondary", primary: "127.0.0.1:8281", second: "0.0.0.0:8282", want: "grouped load-test spawns require loopback game listeners"},
+		{name: "valid pair", primary: "127.0.0.1:8281", second: "127.0.0.1:8282", override: "[::1]:8281", want: "load NPCs (missing-npcs)"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			config := filepath.Join(root, "server.txt")
+			contents := "npcs=missing-npcs\nloadtest_account_prefix=bota\nloadtest_spawn=2100,2100\nloadtest_spawn_group_size=4\n" +
+				"listen_address=" + tc.primary + "\nchannel2_enabled=true\nchannel2_address=" + tc.second + "\n"
+			if err := os.WriteFile(config, []byte(contents), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			var extra string
+			if tc.override != "" {
+				extra = "-addr=" + tc.override
+			}
+			cmd := exec.Command(os.Args[0], "-test.run=^TestServerMainHelperProcess$")
+			cmd.Dir = root
+			cmd.Env = append(os.Environ(), "WYD_SERVER_MAIN_HELPER=1", "WYD_SERVER_MAIN_CONFIG="+config, "WYD_SERVER_MAIN_ARGS="+extra)
+			output, err := cmd.CombinedOutput()
+			if err == nil || !strings.Contains(string(output), tc.want) {
+				t.Fatalf("want %q: err=%v output=%s", tc.want, err, output)
+			}
+		})
+	}
+}
+
+func TestServerMainRejectsInvalidCandidateBeforeFencing(t *testing.T) {
+	repoRoot, err := filepath.Abs(filepath.Join("..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, failure := range []string{"secondary listener", "invalid NPC roles"} {
+		t.Run(failure, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+			defer cancel()
+			previous := openIncumbentGameBackend(t)
+			occupied, err := net.Listen("tcp", "127.0.0.1:0")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer occupied.Close()
+			primary := reserveServerTestAddress(t)
+			config := "database_url_env=WYD_TEST_POSTGRES_URL\nlisten_address=" + primary + "\n"
+			var extra, want string
+			switch failure {
+			case "secondary listener":
+				config += "channel2_enabled=true\nchannel2_address=" + occupied.Addr().String() + "\n"
+				want = "bind channel 2"
+			case "invalid NPC roles":
+				roles := filepath.Join(t.TempDir(), "npc-roles.json")
+				if err := os.WriteFile(roles, []byte(`{}`), 0o600); err != nil {
+					t.Fatal(err)
+				}
+				extra = "-npc-roles=" + roles
+				want = "NPC roles: hellGateMage has an invalid template reference"
+			}
+			configPath := filepath.Join(t.TempDir(), "candidate.txt")
+			if err := os.WriteFile(configPath, []byte(config), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestServerMainHelperProcess$")
+			cmd.Dir = repoRoot
+			cmd.Env = append(os.Environ(), "WYD_SERVER_MAIN_HELPER=1", "WYD_SERVER_MAIN_CONFIG="+configPath, "WYD_SERVER_MAIN_ARGS="+extra)
+			output, err := cmd.CombinedOutput()
+			if err == nil || !strings.Contains(string(output), want) {
+				t.Fatalf("want %q: err=%v output=%s", want, err, output)
+			}
+			if _, err := previous.Exec(ctx, "SELECT 1"); err != nil {
+				t.Fatalf("candidate ended the incumbent PostgreSQL connection: %v", err)
+			}
+			reopened, err := net.Listen("tcp", primary)
+			if err != nil {
+				t.Fatalf("failed candidate retained the primary listener: %v", err)
+			}
+			reopened.Close()
+		})
+	}
+}
+
+func openIncumbentGameBackend(t *testing.T) *pgx.Conn {
+	t.Helper()
+	databaseURL := os.Getenv("WYD_TEST_POSTGRES_URL")
+	if databaseURL == "" {
+		t.Skip("WYD_TEST_POSTGRES_URL requires an isolated database")
+	}
+	config, err := pgx.ParseConfig(databaseURL)
+	if err != nil {
+		t.Fatal("invalid test PostgreSQL configuration")
+	}
+	config.RuntimeParams["application_name"] = "wydgo-game/abcdefabcdefabcd"
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	previous, err := pgx.ConnectConfig(ctx, config)
+	if err != nil {
+		t.Fatalf("connect incumbent test backend: %v", err)
+	}
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = previous.Close(ctx)
+	})
+	return previous
 }
 
 func TestServerMainStopsAtInvalidRequiredDataInputs(t *testing.T) {
@@ -268,7 +398,10 @@ func TestServerMainHelperProcess(t *testing.T) {
 	if os.Getenv("WYD_SERVER_MAIN_HELPER") != "1" {
 		return
 	}
-	args := []string{"server", "-config", os.Getenv("WYD_SERVER_MAIN_CONFIG")}
+	args := []string{"server"}
+	if config := os.Getenv("WYD_SERVER_MAIN_CONFIG"); config != "" {
+		args = append(args, "-config", config)
+	}
 	if extra := os.Getenv("WYD_SERVER_MAIN_ARGS"); extra != "" {
 		args = append(args, strings.Split(extra, "\x1f")...)
 	}

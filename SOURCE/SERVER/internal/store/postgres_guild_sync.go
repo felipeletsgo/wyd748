@@ -22,14 +22,6 @@ import (
 
 const guildRowsChannel = "wyd_guild_rows"
 
-// postgresGuildNamesSchema makes guild names unique in the database, with the
-// same rule as model.NormalizeGuildName (names are trimmed ASCII). Two
-// processes that create one name at once then cannot both commit.
-const postgresGuildNamesSchema = `
-ALTER TABLE guild_rows ADD COLUMN IF NOT EXISTS name_key text
-    GENERATED ALWAYS AS (lower(btrim(payload->>'name'))) STORED;
-CREATE UNIQUE INDEX IF NOT EXISTS guild_rows_name_key_idx ON guild_rows(name_key);`
-
 // GuildRowState is one guild row as stored. GuildID 0 is the registry
 // header; Present is false for a removed guild.
 type GuildRowState struct {
@@ -140,21 +132,16 @@ func nilIfAll(all bool, list []int32) []int32 {
 }
 
 // ListenGuildRows calls handle for each guild row notification of another
-// process until ctx ends. ids is nil for a whole-registry write. After a lost
-// connection it reconnects and reports a whole-registry change, because
-// notifications sent meanwhile are lost.
+// process until ctx ends. A nil argument requests a whole-registry refresh.
+// Each successful subscription first requests this refresh to cover commits
+// between the last registry read and LISTEN.
 func (s *PostgresStore) ListenGuildRows(ctx context.Context, self string, handle func(ids []uint16)) {
 	listenGuildRows(ctx, self, handle, s.listenGuildRowsOnce, waitGuildRowsRetry)
 }
 
 func listenGuildRows(ctx context.Context, self string, handle func(ids []uint16),
 	listenOnce func(context.Context, string, func([]uint16)) error, waitRetry func(context.Context)) {
-	first := true
 	for ctx.Err() == nil {
-		if !first {
-			handle(nil)
-		}
-		first = false
 		if err := listenOnce(ctx, self, handle); err != nil && ctx.Err() == nil {
 			log.Printf("guild row notifications: %v; reconnecting", err)
 			waitRetry(ctx)
@@ -170,7 +157,7 @@ func waitGuildRowsRetry(ctx context.Context) {
 }
 
 func (s *PostgresStore) listenGuildRowsOnce(ctx context.Context, self string, handle func(ids []uint16)) error {
-	return s.listen(ctx, guildRowsChannel, func(payload string) {
+	return s.listen(ctx, guildRowsChannel, func() { handle(nil) }, func(payload string) {
 		process, list, ok := strings.Cut(payload, "|")
 		if !ok || process == self {
 			return

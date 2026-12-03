@@ -15,7 +15,11 @@ player reports and their field acceptance. Scene retirement work on C-13 does
 not establish a new client result for BUG-013.
 
 See [client source audit corrections](#client-source-audit-corrections)
-for dispositions of the November 27 engineering findings.
+for dispositions of the November 27 engineering findings and the
+[November 30 Direct3D 11 post-migration audit](#direct3d-11-post-migration-audit--2026-11-30).
+
+See [server source audit corrections](#server-source-audit-corrections)
+for dispositions from the November 29 emulator audit.
 
 Priority is provisional: P1 blocks an encounter or loses essential session
 state; P2 affects feedback, presentation, or behavior requiring diagnosis.
@@ -24,11 +28,12 @@ in progress. No publication or restart is authorized by this register.
 
 | ID | Priority | Issue | Current status |
 | --- | --- | --- | --- |
+| IN-009 | P1 | Separate channel processes share durable instance rows | Source corrected and verified with two local PostgreSQL-backed channel processes. Both channels restored only their own rooms after restart. Legacy row attribution remains a launch check. [Namespace evidence](#in-009--standalone-channels-share-durable-instance-rows) |
 | BUG-012 | P1 | FelipeTr Unicorn injury while the HUD shows high HP and C.C. is set to 50% | Published in 7.48.018; included in baseline 7.48.100: publish intermediate mount HP to its owner; update C.C., bars and tooltip without rebuilding appearance. Client acceptance pending. Exact death sequence remains unlogged. |
 | BUG-013 | P1 | Crash returning from field to server selection | Published in 7.48.018: detach retired-scene geometry, discard terminal lists without traversal and avoid dereferencing borrowed focus during destruction. Local client installed; repeated-transition acceptance pending. |
 | BUG-014 | P1 | October 30 client stack overflow | Published in 7.48.018: exact patch-48016 image, RTTI and saved stack prove recursive TMScene destruction. No-reentry and bounded collector corrections pass regression checks. Client acceptance pending. |
 | BUG-015 | P2 | Mount food appears to decrease before one equipped hour | Published in 7.48.018; included in baseline 7.48.100: an accepted slot-14 move clears the previous mount's deadline, including moves between ticks. Same-slot and rejected requests preserve the clock. One-hour interval was already correct; timed client acceptance pending. |
-| BUG-016 | P2 | Character creation label overlaps the nickname field | Source corrected: place the localized name caption above the nickname input, within the creation panel. EN/PT visual acceptance pending. |
+| BUG-016 | P2 | Character creation name and click area sit beside the input box | Source corrected and Release build verified. Align the editable control with the drawn box. EN/PT client acceptance pending. [Alignment evidence](#bug-016--character-creation-name-alignment) |
 | BUG-017 | P2 | Party invite gives no feedback when the target already has a party | Source corrected: remove the silent client party-flag rejection and let the server return its existing localized already-in-party message. Gameplay acceptance pending. |
 | BUG-018 | P2 | Same-party health bar uses dark green like the local player's | Source corrected: restore the confirmed roster flag after observer creation and InitObject. Existing frame rendering resolves the dark green party color. Reciprocal view acceptance pending. |
 | BUG-019 | P2 | Same-party characters are not visible on the minimap | Source corrected: restore the yellow party minimap marker when the visible actor is recreated. No new tracking outside visibility was added. Gameplay acceptance pending. |
@@ -52,6 +57,3101 @@ in progress. No publication or restart is authorized by this register.
 | BUG-037 | P2 | The expanded minimap is too small and DX11 can retain missing tiles | Restored the native size in both clients. The native renderer retries unreadable tiles. See the [final DX11 audit corrections](client/performance-and-visuals-plan.md#final-dx11-audit-corrections). |
 | BUG-038 | P2 | Fading static objects disappear under the NVIDIA alpha policy | Corrected the native threshold and compared intermediate opacity with DX9. Physical NVIDIA validation is pending. See the [final DX11 audit corrections](client/performance-and-visuals-plan.md#final-dx11-audit-corrections). |
 | BUG-039 | P3 | The native renderer ignores the DXT texture setting | Both clients honor the launcher setting. See [texture validation](client/performance-and-visuals-plan.md#final-dx11-audit-corrections). |
+| BUG-040 | P2 | Items cannot move into the final six visible Cargo cells | Source corrected. Enable all 126 cells. PostgreSQL item moves verified. Client acceptance pending. [Cargo evidence](#bug-040--final-cargo-cells-reject-item-moves) |
+| BUG-041 | P2 | A bright white effect obscures the player after an incoming hit | Source corrected. Limit the size, opacity, and duration of the incoming-hit effect. Client acceptance pending. [Impact evidence](#bug-041--white-flash-on-incoming-hit) |
+| BUG-042 | P2 | Players above level 35 can enter the Training quest area | Source corrected. Restore the player's last allowed position when the server rejects the entry step. Client acceptance pending. [Training evidence](#bug-042--training-quest-area-admits-players-above-level-35) |
+| BUG-043 | P2 | The player shop gives no usable insufficient-gold or self-purchase notice | Source corrected. Send the purchase rejection in the buyer's channel language. [Purchase notices](#bug-043--player-shop-insufficient-gold-notice) |
+| BUG-044 | P3 | Occupied player-shop slots have the same background as empty slots | Source corrected. Shade occupied listings under the item icon. [Slot shading](#bug-044--player-shop-occupied-slot-shading) |
+| BUG-045 | P3 | The red auto-attack bar starts off | Source corrected. Enable auto-attack and show its bar on field entry. [Auto-attack default](#bug-045--auto-attack-default) |
+| BUG-046 | P3 | The second skill slot shows an icon while empty | Asset corrected. Remove the assigned grid texture. [Skill slot](#bug-046--empty-skill-slot-icon) |
+| BUG-047 | P3 | Kibita hides the citizenship fee on refusal | Source corrected. Show the configured fee when gold is insufficient. [Citizenship fee](#bug-047--kibita-citizenship-fee) |
+| BUG-048 | P3 | Perzen gives a generic item error | Source corrected. Name the sphere in the player's channel language. [Perzen prompt](#bug-048--perzen-sphere-prompt) |
+| BUG-049 | P2 | GodGovernment has no service | The 7.48 client confirms a 100 Kill Point cost. The exact 7.48 server reward remains unverified. [Service evidence](#bug-049--godgovernment-service) |
+| BUG-050 | P2 | Regional merchants lack fairy flashes and alchemy writs | Stock corrected locally. [Merchant evidence](#bug-050--regional-merchant-stock) |
+| BUG-051 | P3 | Ehre and Aylin show displaced costs | Asset and captions corrected. [Artisan costs](#bug-051--artisan-cost-labels) |
+| BUG-052 | P3 | Overhead resource fill extends past its frame | Bound the HP, MP, and mount fill to the panel. [Resource bars](#bug-052--overhead-resource-bar-bounds) |
+| BUG-053 | P2 | Berialguard darkness makes the scene flash | Keep the aura active across render passes. Client acceptance pending. [Berialguard aura](#bug-053--berialguard-aura-flickers) |
+| BUG-054 | P2 | Trainer II grants +7 and the Orc Emblem grants gold and EXP | Source corrected with +6 weapon bonuses and the one-time amulet. [Training rewards](#bug-054--training-camp-rewards) |
+
+## Server source audit corrections
+
+The November 29 audit covers emulator source at `95276538c09099b2e734415976987c6c707b4964`.
+Keep its original findings and coverage as historical evidence. Record the
+current disposition here after checking each ID against the worktree.
+
+### High severity
+
+| ID | Disposition | Changed flow and evidence | Validation |
+| --- | --- | --- | --- |
+| SE-001 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `celestial_capsule.go`, `critical_persistence_live_mutation.go`. Validate the empty selected slot and sidecar deletion proposal. Keep the selected identity through acknowledgement, then install the cleared slot and remove world ownership. | **STATICALLY VERIFIED. AUTOMATED TESTED** for commit with local PostgreSQL, certified rejection, admission failure, retry and disconnect during the write. **CLIENT-TESTED** pending. |
+| CH-002 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `channel_wars.go`. Use the same citizenship rule for a shared cluster and configured remote channel peers. Preserve legacy single-channel admission. | **STATICALLY VERIFIED. AUTOMATED TESTED** for tower combat and medal eligibility in both topology configurations. **CLIENT-TESTED** pending. |
+| GW-001 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `critical_persistence_guild_wars.go`. The committed start is a retryable intent until the tower exists. Keep the original deadline and publish the start after placement. | **STATICALLY VERIFIED. AUTOMATED TESTED** for blocked placement cells, ID exhaustion, restart, late acknowledgement and certified rejection. Recovery creates one tower. **CLIENT-TESTED** pending. |
+| CE-001 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `colosseum.go`, `critical_persistence_kill_rewards.go`, `generator_respawn.go`, `world.go`. Close the arena on time and retain unpublished deaths through settlement. Rejection removes an expired mob. Commit grants the reward once and suppresses respawn. | **STATICALLY VERIFIED. AUTOMATED TESTED** for delayed commit, certified rejection and unrelated instance expiry. **CLIENT-TESTED** pending. |
+
+### Login and entry
+
+| ID | Disposition | Changed flow and evidence | Validation |
+| --- | --- | --- | --- |
+| HS-001 | Corrected locally. `EXTENSAO_COORDENADA`. | `source_client.go`, `PlayerMobName.h`, `TMFieldScene*.cpp`. The owner and observer receive the tagged thirteenth letter with the existing CP and PvP fields. An untagged player name uses the existing prefix. | **STATICALLY VERIFIED. AUTOMATED TESTED** for distinct names with the same prefix, CP, wire layout and the client decoder. **CLIENT-TESTED** pending for owner and observer displays. See the [field name contract](client/inventory-stack-and-cp-contract.md#player-display-names-in-the-field). |
+| HS-002 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMSelectCharScene*.cpp`, `critical_persistence_entry_test.go`. Lock selection during a manual request. Apply the confirmed slot and its guild before opening the field. A confirmed channel transfer uses the same slot and guild fields. | **STATICALLY VERIFIED. AUTOMATED TESTED** for the server confirmation and client transition guards. **CLIENT-TESTED** pending for entry with different guilds across slots and channel transfer. See the [entry confirmation](login-dispatch.md#character-entry-confirmation). |
+| HS-003 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `source_client.go`. The confirmation projects slots 4–19 into its second shortcut segment. The client combines the two segments, then applies the complete update. | **STATICALLY VERIFIED. AUTOMATED TESTED** with twenty distinct slots through world entry. **CLIENT-TESTED** pending for the first visible frame. See the [wire catalog](wire-opcode-catalog.md#current-dispatch). |
+| HS-004 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `security.go`, `handlers.go`, `login_replacement.go`. Keep the authentication phase while a former owner settles and through the fresh account read. A disconnect removes its own waiting request. | **STATICALLY VERIFIED. AUTOMATED TESTED** for waiting, fresh admission, timeout, disconnect, sanction changes and shutdown. **CLIENT-TESTED** pending. See the [W2 entry contract](server/server-correction-plan.md#w2--login-entry-and-authentication-capacity). |
+
+### Player movement
+
+**MV-001. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+`security.go`, `player_movement.go`, and `terrain_route_heights.go` share one
+diagonal step rule for route admission, reconstruction, and execution. One
+orthogonal step from the origin must be walkable within the height limit.
+The `CS-120` record supplies the corresponding client rule. See the
+[movement contract](wire-opcode-catalog.md#current-dispatch).
+
+**AUTOMATED TESTED.** Both blocked sides and unreachable side heights reject
+the diagonal. A reachable side and flat terrain permit it. A terrain change
+invalidates reused prefixes and stops queued movement before displacement.
+The focused packages, full Go suite, `go vet`, layout, and local links passed.
+The local route benchmark kept one allocation per operation. See
+`build/server-audit-fixes/` for `mv-001-revision.txt`, `mv-001-before.log`,
+`mv-001-{focused,full,vet,layout}.log`, and `mv-001-benchmark-{before,final}.log`.
+**CLIENT-TESTED** pending for walking near walls and height changes.
+
+### Party HP display
+
+**PT-001. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+`internal/wire/codec.go` uses the maximum HP to scale both display values.
+Small pools keep their exact values. Larger pools fit the positive signed
+range, and the current value stays bounded by the projected maximum.
+See the [party packet contract](wire-opcode-catalog.md#current-dispatch).
+
+**AUTOMATED TESTED.** Both invitation and roster frames preserve exact
+values at the threshold. The tests cover a split threshold, half HP, full
+HP, and zero HP at the stat cap. The game test verifies the invitation
+from the normal party handler. The wire suite, focused game tests, and `go vet`
+passed. See `build/server-audit-fixes/` for `pt-001-revision.txt` and
+`pt-001-{before,wire,game,vet}.log`.
+**CLIENT-TESTED** pending for the party health bar.
+
+### Persistence and account directory
+
+| ID | Disposition | Changed flow and evidence | Validation |
+| --- | --- | --- | --- |
+| CO-001 | Suspicion confirmed and corrected locally. `MODERNIZACAO_COMPATIVEL`. | `critical_persistence_sidecar_consumables.go`, `counters.go`. Recalculate the score for the Elite cape before saving and before a closed session's final snapshot. Restore the prior score after a synchronous rejection. | **STATICALLY VERIFIED. AUTOMATED TESTED** with held acknowledgement, full and partial HP, final snapshot, fresh entry, rejection and repeated use. The fresh entry restored the correct values in both before-fix cases. **CLIENT-TESTED** pending. See the [score contract](SCORE.md#authority). |
+| PE-001 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `postgres.go`, `postgres_instance_rows.go`, `postgres_guild_rows.go`. Use the same sequence for export freshness and queue order. Keep the highest pending sequence per artifact. | **STATICALLY VERIFIED. AUTOMATED TESTED** for both rollback singletons and the single-process `Guilds.txt` export with a full queue. The file test also covers a write failure followed by a successful current export. See the [W8 storage contract](server/server-correction-plan.md#w8--p10-finer-instance-and-guild-ownership). |
+| PE-002 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `postgres_critical_transaction.go`. Apply one reconciliation deadline to pool acquisition, status queries and retry delays. Keep the XID and the original unknown result on timeout. | **STATICALLY VERIFIED. AUTOMATED TESTED** with PostgreSQL for exhausted pool, slow second query, unknown outcome and both terminal outcomes. See the [W4 contract](server/critical-persistence-plan.md#w4-durable-record-decision-2026-11-01). |
+| PE-004 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `postgres.go`, `internal/webadmin/`, `AccountDirectory.astro`, `openapi.yaml`. Accept 13 characters for search across the form, HTTP and database. Keep the 12-character cursor limit. | **STATICALLY VERIFIED. AUTOMATED TESTED** for HTTP bounds and a PostgreSQL lookup of two full names sharing a 12-character prefix. Manual staff-console acceptance pending. See the [staff operations contract](server/staff-operations.md#account-page-and-saved-items). |
+
+The before-fix logs in `build/server-audit-fixes/` record the stale
+retained score, the overwritten export requests, the over-budget pool wait,
+and the rejected full-name searches. Filtered `go test -p 1` runs with the
+disposable PostgreSQL database passed in `persistence-reliability-focused.log`
+and `account-directory-focused.log`. The full Go suite (`go test -p 1
+./... -count=1`), `go vet ./...`, and focused race tests in `game`, `store`,
+and `webadmin` passed. See `persistence-reliability-{full,vet,race}.log`.
+The portal passed `npm run generate`, `npm run check`, `npm run build`,
+and `npm test` (117 tests).
+
+### Startup validation
+
+| Audit ID | Disposition | Change | Evidence |
+| --- | --- | --- | --- |
+| BO-001 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `cmd/server/main.go`, `world.go`, `npc_definitions.go`, `boss_spawn.go`, `corrupted_crystal.go`. Validate both worlds and reserve game listeners before fencing PostgreSQL. Restore authoritative state after the fence. | **STATICALLY VERIFIED. AUTOMATED TESTED** with a real incumbent PostgreSQL connection, invalid NPC roles, an occupied second port, and a valid replacement followed by a graceful shutdown. See the [W4 startup order](server/server-correction-plan.md#d2-ambiguous-commit-and-restart-safe-ownership). |
+| BO-002 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `cmd/server/main.go`. Parse once, select the last parsed config path, and apply explicit overrides to the selected file. | **STATICALLY VERIFIED. AUTOMATED TESTED** for both flag prefixes and forms, repetition, overrides, malformed flags, and the argument boundary. See [build and integration](build-and-integration.md#server). |
+| BO-003 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `server_config.go`, `cmd/server/main.go`. Check group staging on configured and effective addresses. Confirm loopback on the bound sockets. | **STATICALLY VERIFIED. AUTOMATED TESTED** for a public primary override, a public second listener, and a loopback pair. See [server operations](server/operations.md#run-the-load-test). |
+
+`build/server-audit-fixes/bootstrap-before.log` shows the two candidate failures
+that ended the incumbent connection. It also records the CLI and loopback
+failures. The same startup scenarios passed in `bootstrap-entry.log`.
+The full Go suite with PostgreSQL, focused race tests, `go vet`, and the
+Linux amd64 build passed. See `bootstrap-full.log`, `bootstrap-race.log`,
+`bootstrap-vet.log`, and `bootstrap-linux-build.log` in the same directory.
+Linux service and game-client acceptance are pending.
+
+### W9 process replacement
+
+**CL-001. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+`postgres_account_leases.go`, `postgres_channel_tickets.go`, `account_leases.go`,
+and `cmd/server/main.go` tie renewals, login claims, and account writes to the
+registered generation. Shutdown joins the heartbeat before releasing leases.
+See the [W9 process contract](server/server-correction-plan.md#w9-phase-1-status--account-leases-2026-11-01-source-only).
+
+**AUTOMATED TESTED.** `build/server-audit-fixes/lease-generation-before.log`
+records renewal, plain login, ticket consumption, and account writes by a
+replaced process. The PostgreSQL regression in `lease-generation-entry.log`
+rejects all four, preserves channel 2's backend and existing lease, and admits
+a new account on channel 2. `lease-generation-peer-recovery.log` repeats the
+replacement with a stale peer heartbeat. The peer renews and claims again.
+`lease-generation-takeover.log` verifies old snapshots across two processes.
+The real server entry point exits when replaced and clears its generation
+after a normal shutdown. The full Go suite with PostgreSQL, focused race tests,
+`go vet`, and the Linux amd64 build passed. See `lease-generation-final-full.log`
+and `lease-generation-final-race.log`.
+
+The overlap test on PostgreSQL 18.6 started a replacement for channel 1 while
+both channels served TCP sessions. The old process lost its generation and
+lease and exited cleanly. The replacement admitted the original account.
+Channel 2 kept its session and lease and admitted a new account during the
+transition. See `cl-001-overlap/verification.log`,
+`cl-001-requested-postgres.log`, and `cl-001-cl-002-requested-race.log`
+under `build/server-audit-fixes/`. **CLIENT-TESTED** pending.
+
+**CL-002. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+`channel_migration.go`, `critical_persistence.go`, and `postgres_channel_tickets.go`
+reserve the ticket before the final save and activate it for 30 seconds after
+the commit. The actor queues the packet within 14 seconds of command ingress.
+This leaves time for delivery and disconnect within the client's 15-second
+window. A failed activation or late completion keeps the live source session.
+See the [ticket contract](server/server-correction-plan.md#w9-phase-2-status--durable-channel-tickets-2026-11-01-source-only).
+
+**AUTOMATED TESTED.** `channel-ticket-lifetime-before.log` records the expired
+ticket rejection. `channel-ticket-focused.log` covers the held PostgreSQL
+commit, activation after the reservation expires, destination entry with saved
+gold, single use, source lease loss, and late actor completion. It also covers
+the v20 upgrade and the existing packet layout. `channel-ticket-rollback.log`
+verifies that rollback retains active tickets and clears pending reservations.
+The full Go suite with PostgreSQL, focused race tests, `go vet`, and the Linux
+amd64 build passed. See `channel-ticket-full.log` and `channel-ticket-race.log`.
+
+A TCP test on PostgreSQL 18.6 held the account row during the final save.
+The source delivered the ticket after the commit and closed the connection.
+The destination entered the character, acquired the lease, and refused a
+replayed ticket. See `cl-001-overlap/transfer-verification.log`,
+`cl-002-requested-postgres.log`, and `cl-001-cl-002-requested-race.log`
+under `build/server-audit-fixes/`.
+**CLIENT-TESTED** pending.
+
+### Instance shutdown and disconnect
+
+| ID | Disposition | Change | Evidence |
+| --- | --- | --- | --- |
+| SD-001 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `shutdown.go`, `critical_persistence_instances.go`. Save dirty unreserved runtime rows. Keep the whole-aggregate fence and report unresolved writes. | **STATICALLY VERIFIED. AUTOMATED TESTED** with dirty rows in both channels and a quarantined room. PostgreSQL kept the fenced row and saved healthy rows. Whole-aggregate dirt stayed fenced. |
+| SD-002 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `critical_persistence_lifecycle.go`, `critical_persistence_instance_departure.go`. Release a public-map session after its account save. For room members, acknowledge the affected rows before releasing ownership. | **STATICALLY VERIFIED. AUTOMATED TESTED** for public and peer-channel disconnect, shared runtime IDs, delayed acknowledgement, repeated disconnect, certified rejection and unknown outcome. **CLIENT-TESTED** pending. |
+
+See the [W8 instance contract](server/server-correction-plan.md#w8--p10-finer-instance-and-guild-ownership).
+The before-fix and focused PostgreSQL results are in
+`build/server-audit-fixes/instance-shutdown-isolation-before.log` and
+`instance-shutdown-isolation-focused.log`. The full Go suite with PostgreSQL,
+focused race tests, and `go vet` passed. See `instance-shutdown-isolation-full.log`,
+`instance-shutdown-isolation-race.log`, and `instance-shutdown-isolation-vet.log`.
+
+### Instance catalog and restore
+
+| ID | Disposition | Change and evidence |
+| --- | --- | --- |
+| DA-002 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `volatiles.go`, `volatile.go`, `instance_state.go`. **STATICALLY VERIFIED. AUTOMATED TESTED.** Reject conflicting layouts across named templates and every ticket source. Restore the exact `ConfigID` and preserve `RuntimeID`. Accept a legacy runtime key only when one layout matches. |
+| DA-003 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `volatiles.go`. **STATICALLY VERIFIED. AUTOMATED TESTED.** Normalize mode, finish policy, state machine, and group keys before validation. Preserve group case. Verify required groups, distinct groups, and Rune Track stage validation. |
+
+See the [data contract](server/data-layout.md) and `build/server-audit-fixes/`
+for `instance-catalog-revision.txt`, `instance-catalog-repro.log`, and
+`instance-catalog-focused.log`. The restore test loads split server data and
+checks an exact default layout, a unique legacy key, and an ambiguous key.
+The full Go suite passed with PostgreSQL 18.6. `go vet ./...`, layout, and
+local links passed. See `instance-catalog-full.log` and
+`instance-catalog-layout.log`.
+**CLIENT-TESTED** pending for re-entry after an instance restore.
+
+**HG-001. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+`hell_gate_lifecycle.go` and `hell_gate_reward.go` checkpoint a successful
+defense and its online character UIDs before they settle EXP. `instance_state.go`
+restores only the pending reward and exit grace. The origin channel holds
+deferred claims and commits each removal with the matching account update.
+PostgreSQL reads all instance rows in one snapshot. A revoked generation
+cannot restore a paid claim through an instance-only save. See the
+[Hell Gate lifecycle](server/operations.md#systems).
+
+**AUTOMATED TESTED.** PostgreSQL 18.6 preserved the pending defense across
+process replacement and rejected settlement without a matching account lease.
+A retry paid the present recipient. The absent recipient received EXP on return.
+The peer channel kept its row. A restart after commit restored exit grace and
+queued no second payment. The synchronous test excluded an offline member and
+restored a proven reward after removal of its room template.
+The focused race tests, full Go suite, `go vet`, layout, and local links passed.
+See `build/server-audit-fixes/hell-gate-pending-defense-before.log` and
+`hell-gate-reward-{revision.txt,race.log,full.log,vet.log,layout.log}`.
+**CLIENT-TESTED** pending for delayed EXP feedback and room exit.
+
+**HG-002. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+`hell_gate_population.go` adds each replacement to the defense roster before
+recomputing activation and publishing the mob. See the [Hell Gate lifecycle](server/operations.md#systems).
+
+**AUTOMATED TESTED.** The original code left a distant replacement asleep.
+After the fix, configured near and far anchors each produced one active
+replacement that could target Dionys with stationary players. The focused
+race test passed. See `build/server-audit-fixes/hg-002-before.log`,
+`hg-002-rt-003-final-race.log`, and `hg-002-rt-003-revision.txt` in that directory.
+The game and server command packages, `go vet`, layout, and local links
+passed. See `hg-002-rt-003-{packages,vet,layout}.log` in the same directory.
+**CLIENT-TESTED** pending for replacement movement in a live defense.
+
+### Instance stage transitions
+
+**IN-001. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+`item_instances.go` restores the old stage with the player positions before submission.
+`world.go` shares the prepared entity ID reservation between summons and room waves.
+The actor installs the wave and publishes the room after acknowledgement.
+Big Cube opens its next question with the full answer window after acknowledgement.
+See the [W8 instance contract](server/server-correction-plan.md#w8--p10-finer-instance-and-guild-ownership).
+
+**AUTOMATED TESTED.** The regression reproduced the new stage and mob in live
+state during the blocked write. After the fix, a delayed commit publishes the
+wave once. Certified rejection restores retry eligibility. An unknown outcome
+isolates the room and accounts. The PostgreSQL 18.6 case commits the account
+write, leaves Cube process-local, and preserves the same runtime key on the
+peer channel. See `build/server-audit-fixes/in-001-{before.log,focused.log,revision.txt}`.
+The full Go suite with PostgreSQL, focused race checks, `go vet`, layout, and
+local links passed. See `in-001-{full,race,vet,layout}.log` in the same directory.
+**CLIENT-TESTED** pending for the next-stage display and question prompt.
+
+**IN-002. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+`instance_quiz_cutoff.go` records each live character's choice at the deadline.
+`world.go`, `player_movement.go`, and `critical_persistence_owner.go` capture
+due choices before movement and completion effects. `item_instances.go` and `big_cube.go` reuse
+the choices when the queue refuses or the store rejects an answer write.
+See the [question timing contract](protocol/instance-question.md).
+
+**AUTOMATED TESTED.** Cube and Big Cube kept the cutoff choice across a full
+queue and a certified rejection. Steps due at the deadline counted even when
+the next tick, packet, or write completion arrived late. Movement that crosses
+the cutoff during dispatch also preserves the choice. In the PostgreSQL 18.6
+case, a prior write held the room key through the deadline. The later answer
+write persisted EXP from the cutoff choice after the player left that tile.
+See `build/server-audit-fixes/in-002-{before.log,movement-crossing-before.log,final-focused.log,revision.txt}`.
+The first full run reproduced the movement crossing. The final version passed
+the complete game and server packages with PostgreSQL, the focused race checks,
+`go vet`, layout, and local links. Every other package passed the full run.
+See `in-002-{full,final-packages,final-race,final-vet,layout}.log`.
+**CLIENT-TESTED** pending for the panel close and EXP feedback in the game.
+
+**IN-003. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+`critical_persistence_instance_reward.go`, `instance_state.go`, and
+`water_ground_reward.go` keep the scroll in the channel runtime row when
+the leader's Carry is full. Room closure retains the claim until expiry or
+pickup. `critical_persistence_ground.go` removes the claim in the same
+transaction that credits the account. See the [Water recovery contract](server/ground-items.md#water-scroll-recovery).
+
+**AUTOMATED TESTED.** The baseline restored the completed room without its
+scroll. PostgreSQL 18.6 rolled back the grant and the pickup on a late write
+failure. Restoring World before grant acknowledgement recovered the original
+scroll once. A second restore after room closure recovered it in the public
+world. After the pickup commit, the account held that UID and restore found
+no drop. A repeat pickup did not start another write. The focused race test
+also covered expiry and retry after a blocked placement. See
+`build/server-audit-fixes/in-003-{before.log,final-race.log,revision.txt}`.
+The full Go suite, `go vet`, layout and local links passed. See
+`in-003-{full,vet,layout}.log` in the same directory.
+**CLIENT-TESTED** pending for scroll appearance and pickup after restart.
+
+**IN-005. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+`item_instances.go` retries completion of a cleared room with no combat
+deadline. Expired combat, room, and schedule deadlines still take precedence.
+See the [Cube room contract](protocol/instance-question.md#regular-mystic-and-arcane-cube-rooms).
+
+**AUTOMATED TESTED.** The final monster kill left the room open in both baseline
+cases. The fixed tick retried after a full queue and a certified rejection.
+The accepted completion started one exit grace period. Focused race checks
+also preserved combat and hard expiry. See
+`build/server-audit-fixes/in-005-{before.log,race.log,revision.txt}`.
+The game and server command packages, `go vet`, layout, and local links
+passed. See `in-005-{packages,vet,layout}.log` in the same directory.
+**CLIENT-TESTED** pending for final Cube exit after a delayed write.
+
+### Rune Track objectives
+
+**RT-001. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+`rune_track.go`, `rune_track_reward.go`, `item_instances.go`, `uxmal.go`, and
+`world.go` keep party retries independent. At minute 15 the room ends combat,
+removes its population, and lets ready members exit while busy members wait.
+An ungranted reward follows the character UID for the lifetime of the process.
+See the [Rune Track contract](server/rune-track.md#schedule-admission-and-lifecycle).
+
+**AUTOMATED TESTED.** Blocked maze terrain reproduced starvation of a second
+party and the room update. PostgreSQL 18.6 held one account row while another
+member exited and received a rune. A certified ledger rejection removed two
+unpublished drops and preserved the claim. The next attempt published the two
+protected drops once. Rejected writes also rotated the next party and freed
+the deferred population update. See
+`build/server-audit-fixes/rune-track-settlement-{before,postgres,race,full,vet,layout}.log`
+and `rune-track-settlement-revision.txt` in that directory.
+All packages passed across the full Go run and the isolated retry. The full
+run received SQLSTATE `57P01` during `cmd/server` startup. That package passed
+against a separate PostgreSQL 18.6 database. See
+`rune-track-settlement-server-retry.log` in the same directory.
+The RT-001 integration gate found a dependency on RT-003. A population retry
+could create the Shadow destination before the movement pass consumed it in
+the same tick. The corrected pass retains the route until the next movement
+update. See `rune-track-settlement-{order-before,shadow}.log`.
+**CLIENT-TESTED** pending for deferred award and exit visibility.
+
+**RT-003. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+`rune_track.go` retains failed Lich and Shadow placements. The room update in
+`rune_track_population.go` retries during combat. It opens the hidden route
+after Shadow spawns. See the [Rune Track contract](server/rune-track.md).
+
+**AUTOMATED TESTED.** Blocked terrain reproduced the missing Lich and
+premature Shadow route. Clearing the terrain after a failed retry restored
+one objective population. The focused race run also covered all seven room
+objectives and the installed-terrain maze passage. See
+`build/server-audit-fixes/rt-003-before.log`, `hg-002-rt-003-final-race.log`,
+and `hg-002-rt-003-revision.txt` in that directory.
+The game and server command packages, `go vet`, layout, and local links
+passed. See `hg-002-rt-003-{packages,vet,layout}.log` in the same directory.
+**CLIENT-TESTED** pending for recovery and party movement in a live room.
+
+**RT-005. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+`kill_rewards.go` and `rune_track_population.go` capture eligibility at the
+lethal hit. `critical_persistence_kill_rewards.go`, `critical_persistence.go`,
+and `critical_persistence_fences.go` hold only the affected room through
+the account write and prevent new kills after the cutoff.
+
+**AUTOMATED TESTED.** The Amon kill crossed minute 15 before acknowledgement.
+Confirmation recorded the objective before settlement. Certified rejection
+restored the boss and left the objective unearned. Both outcomes kept the
+room and mob while the write waited. See
+`build/server-audit-fixes/rune-track-settlement-{race,full,vet,layout}.log`
+and `rune-track-settlement-revision.txt` in that directory.
+**CLIENT-TESTED** pending for presentation across the combat cutoff.
+
+Audit batch closed RT-001 and RT-005. Next open item is DR-002.
+
+### Global drop reservations
+
+**DR-002. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+`global_drop.go` retains the grant destination and owner until settlement.
+`critical_persistence_kill_rewards.go`, `critical_persistence_owner.go`,
+`critical_persistence_containment.go`, and `critical_persistence_quarantine.go`
+settle inventory reservations from the exact write outcome. Shared objects
+and accounts stay fenced. In `drops.go`, ground rewards count at registration.
+The staff API and portal show reserved and unresolved slots. See the
+[global drop controls](server/operations.md#start-the-server) and the
+[W4 contract](server/server-correction-plan.md#w4--verified-recovery-and-stale-session-replacement).
+
+**AUTOMATED TESTED.** A quantity-only event reproduced a stuck last slot in
+`build/server-audit-fixes/dr-002-before.log`. The focused race run covered
+pending, committed, aborted, and repeated outcomes, actor apply failure after
+commit, and ground delivery that never registered. The PostgreSQL 18.6 test
+saved the inventory grant and simulated loss of its acknowledgement. The
+exact transaction check counted the grant once without replay or fence release.
+See `dr-002-race-postgres.log` and `dr-002-revision.txt` in the same directory.
+The full Go suite with PostgreSQL, `go vet`, layout and local links passed.
+The portal type check, tests and build passed. See
+`dr-002-{full-postgres,vet,layout,portal-check,portal-test,portal-build}.log`.
+**CLIENT-TESTED** pending for live presentation in the game and embedded staff panel.
+
+Audit batch closed DR-002. Next open item is BS-001.
+
+### Configured boss placement
+
+**BS-001. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+`boss_spawn.go` verifies the selected public cell before allocating a mob ID.
+Startup reports the boss and anchor if placement fails. A failed staff summon
+keeps the existing deadline. A failed timed respawn schedules a retry.
+See the [boss placement contract](server/boss-data.md#how-it-works).
+
+**AUTOMATED TESTED.** Startup placed a boss on blocked terrain, and a staff
+request placed one on a player. Both failures are in `bs-001-before.log`.
+The focused tests confirm rejection without allocation or publication.
+Opening one cell lets startup and the timed retry place one boss each.
+The observer sees the retried spawn. See `bs-001-focused.log` and
+`bs-001-revision.txt` under `build/server-audit-fixes/`.
+The game package passed with local fixtures. The server entry point started
+with the installed content and an isolated PostgreSQL 18.6 database.
+Targeted `go vet`, layout and local links passed. See
+`bs-001-{game,cmd-server,vet,layout}.log` in the same directory.
+**CLIENT-TESTED** pending for live presentation of the boss respawn.
+
+Audit batch closed BS-001. Next open item is BS-002.
+
+### Boss add settlement
+
+**BS-002. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+`boss.go` marks a pending add for removal when its encounter ends. The mob
+keeps its identity in `world.go` until its write settles.
+`critical_persistence_kill_rewards.go` removes it on certified rejection.
+A committed reward follows normal settlement. An unknown result stays under
+containment. See [boss data](server/boss-data.md#how-it-works).
+
+**AUTOMATED TESTED.** Two independent account writes reproduced an orphaned
+add after the boss commit in `bs-002-before.log`. The focused race tests
+covered commit, rejection, unknown outcome, and rejection during a live
+encounter. PostgreSQL 18.6 committed the boss reward and rolled back the add
+reward. Each observer received one removal for the rejected add.
+See `bs-002-verified-race.log` and `bs-002-revision.txt` under
+`build/server-audit-fixes/`. The full Go suite with PostgreSQL, `go vet`,
+layout and diff checks passed. See `bs-002-{full,vet,layout}.log`.
+**CLIENT-TESTED** pending for in-game removal.
+
+Audit batch closed BS-002. Next open item is BS-004.
+
+### Boss summon limits
+
+**BS-004. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+`boss_types.go` and `boss_profile.go` retain the configured group index.
+`boss_actions.go` uses the same index for routine and phase summons.
+`boss.go` and `boss_events.go` update the group count when adds enter or leave
+the roster. The shield and encounter cleanup use the full roster.
+See [boss data](server/boss-data.md#how-it-works).
+
+**AUTOMATED TESTED.** A shield phase failed to fill the second group in
+`bs-004-before.log`. The focused run filled two groups of the same NPC with
+different caps and reused members created by the routine summon. A death
+freed one slot in its own group. The shield cleared after both groups died.
+See `bs-004-focused.log` and `bs-004-revision.txt` under
+`build/server-audit-fixes/`. The game package, targeted `go vet`, layout and
+diff checks passed. See `bs-004-{game,vet,layout}.log`.
+**CLIENT-TESTED** pending for shield presentation.
+
+Audit batch closed BS-004. Next open item is BS-005.
+
+**BS-005. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+`boss.go`, `boss_profile.go`, `boss_types.go` and `boss_events.go` keep
+lower health thresholds pending while the guard shield is active.
+A prior add death cannot interrupt the required cast. `boss_actions.go`
+clears the shield if that cast finishes without guards.
+See [boss data](server/boss-data.md#how-it-works).
+
+**AUTOMATED TESTED.** A hit crossed 60% and 25% and canceled the guard
+summon in `bs-005-before.log`. In `bs-005-focused.log`, the lower phase
+waited for the last guard. A failed summon cleared the shield, a partial
+summon kept it, and a prior add death left the required cast scheduled.
+A simulated pending boss kill paused the cast until the boss could act.
+See `bs-005-revision.txt` for the tested worktree hashes. These files are
+under `build/server-audit-fixes/`.
+**CLIENT-TESTED** pending for shield presentation.
+
+Audit batch closed BS-005. Next open item is BS-006.
+
+**BS-006. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+`boss_events.go` skips live boss reactions on a lethal hit and still
+records crystal damage. `boss.go` and
+`critical_persistence_kill_rewards.go` hold an existing cast only during
+an admitted kill write. A rejection restores HP and resumes the cast.
+A commit removes the encounter through the normal kill path.
+See [boss data](server/boss-data.md#how-it-works).
+
+The package gate for BS-005 found that a dead mob could retain its guard
+cast without an admitted kill. The BS-006 fixture verifies the shared cast
+with a real queued kill and a dead mob without a queue reservation.
+
+**AUTOMATED TESTED.** Physical attacks, Iron Spear follow-ups and
+two-target skills ran boss reactions before the write in
+`bs-006-before.log`. The focused race run verified commit and certified
+rejection for all three. A subsequent nonlethal hit still triggers the
+caster and the shield after rejection. PostgreSQL 18.6 over TCP verified
+both outcomes for the skill batch and matched the persisted reward to
+live state. The guard cast waited during a reserved kill and resumed only
+after rejection. The invalid-schedule test that failed in
+`bs-005-game.log` passed. See `bs-006-focused-race.log`,
+`bs-006-postgres-version.log` and `bs-006-revision.txt` under
+`build/server-audit-fixes/`. **CLIENT-TESTED** pending for presentation.
+The full Go suite, `go vet ./...`, layout, links and scoped diff passed.
+PostgreSQL-specific tests ran in the focused race check above. See
+`bs-006-{full,vet,layout,diff}.log`.
+
+Audit batch closed BS-006. Next open item is BS-007.
+
+**BS-007. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+`model/boss.go` rejects an explicit zero `max_hp`. `game/boss_spawn.go`
+and `game/world.go` check effective boss HP and summon templates after
+stored NPC overrides, before the World spawns the catalog. A summon
+template must be hostile and have a score with positive maximum HP.
+`game/boss_actions.go` checks the same rule at each cast after live edits.
+See [boss data](server/boss-data.md#how-it-works).
+
+**AUTOMATED TESTED.** `bs-007-before.log` reproduces zero maximum HP,
+friendly and merchant adds, missing scores, and a live invalid edit.
+`bs-007-focused.log` rejects these cases and verifies startup placement,
+the four installed encounters and a positive HP override. See
+`bs-007-revision.txt` for the worktree hashes. The logs are under
+`build/server-audit-fixes/`. **CLIENT-TESTED** pending for presentation.
+The full Go suite, `go vet ./...`, layout, links and scoped diff passed.
+See `bs-007-{full,vet,layout,diff}.log`.
+
+Audit batch closed BS-007. Next open item is CM-001.
+
+### Combat calculations
+
+**CM-001. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+`combat.go`, `equipment.go` and `skills.go` use wide products for
+magic scaling, with the original division order. The skill base ceiling
+retains enough headroom for defense and the lowest damage roll.
+See [canonical score](SCORE.md#contract).
+
+**AUTOMATED TESTED.** `cm-001-before.log` records zero derived magic
+attack and one damage with accepted Foema and Beastmaster scores.
+`cm-001-focused.log` verifies both classes in PvE and PvP at the limit,
+including timed mounts and finishers. A lower hit retains its defense
+reduction. Wide signed arithmetic matches an exact-integer reference.
+The same run passed ordinary spell and mount formula tests. The full Go
+suite, vet, layout and scoped whitespace checks passed in the
+`cm-001-{full,vet,layout,diff}.log` files.
+See `cm-001-revision.txt` for hashes. These files are under
+`build/server-audit-fixes/`. **CLIENT-TESTED** pending for presentation.
+
+Audit batch closed CM-001. Next open item is CM-002.
+
+**CM-002. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+`skills.go` stages the Coin Armor charge, MP and recipient affect together.
+The actor installs the committed cast against the retained player identities.
+It publishes to connected players and starts the cooldown after acknowledgement.
+See [Coin Armor persistence](server/critical-persistence-plan.md#coin-armor-persistence).
+
+**AUTOMATED TESTED.** `cm-002-before.log` reproduced the charge without
+the affect after a retained disconnect. `cm-002-focused.log` passed with
+PostgreSQL 18.6 over TCP. It covers self casts, caster or party recipient
+disconnect, live delivery, repeated requests and a sidecar constraint
+rejection that rolls back the charge. It also checks the affect loaded
+back from storage. See `cm-002-revision.txt` for source hashes.
+These files are under `build/server-audit-fixes/`.
+**CLIENT-TESTED** pending for presentation.
+
+The full Go suite, vet, layout and scoped whitespace checks also passed.
+See `cm-002-{full,vet,layout,diff}.log`.
+The game package passed with the race detector and the TCP PostgreSQL fixture
+enabled. See `cm-002-race.log`.
+
+Audit batch closed CM-002. Next open item is CM-004.
+
+**CM-004. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+`skills.go`, `skill_pvp.go`, `affects.go` and `handlers.go` check a
+destination in the displaced entity's gameplay space before moving it.
+The cast's position search can return an occupied anchor when crowded.
+Illusion applies the same collision check before spending MP.
+See [skill movement](client/combat-control.md#server-skill-movement).
+
+**AUTOMATED TESTED.** `cm-004-before.log` reproduced Party Summon
+placing the recipient on the caster's tile in public and private spaces.
+`cm-004-focused.log` passed crowded and open cases in both spaces,
+including a public occupant ignored inside a private runtime. It also
+covers Illusion, revival, PvP pulls and jumps, and guild-city restrictions.
+See `cm-004-revision.txt` for hashes under `build/server-audit-fixes/`.
+**CLIENT-TESTED** pending for presentation.
+
+The full Go suite, vet, layout and scoped whitespace checks also passed.
+See `cm-004-{full,vet,layout,diff}.log`.
+
+Audit batch closed CM-004. Next open item is CM-006.
+
+**CM-006. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+`skill_summons.go` uses the encounter damage boundary in `boss_actions.go`.
+The shield applies before HP changes. Effective damage triggers boss
+reactions, with visuals and kill credit still attributed to the summon cast
+and its owner.
+
+**AF-001. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+`affects.go` uses the same boundary for poison, Lightning Storm and
+Elemental Stream. Apply the shield once and report the applied HP loss to
+encounter rules. Lethal damage enters the existing reward settlement path.
+See [boss encounters](server/boss-data.md#how-it-works).
+
+**AUTOMATED TESTED.** `cm-006-af-001-before.log` reproduces missing
+absorption and skipped thresholds. `cm-006-af-001-focused.log` covers
+complete absorption, partial absorption, threshold crossing, one lethal
+settlement and crystal contribution for all four sources. It also covers
+summon reward admission and periodic hit limits. See
+`cm-006-af-001-revision.txt` for hashes under `build/server-audit-fixes/`.
+**CLIENT-TESTED** pending for presentation.
+
+The full Go suite, vet, layout and scoped whitespace checks also passed.
+See `cm-006-af-001-{full,vet,layout,diff}.log`.
+
+Audit batch closed CM-006 and AF-001. Next open item is AF-002.
+
+**AF-002. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+`affects.go` resolves the PvP targets of a mixed lethal pulse before the
+mob reward can reserve its caster. `skill_pvp.go` records combat deaths.
+`cp.go`, `kill_rewards.go` and `critical_persistence_kill_rewards.go` stage
+and settle mob rewards and PvP penalties in the same account transaction.
+See [area pulse settlement](server/critical-persistence-plan.md#area-pulse-settlement).
+
+**AUTOMATED TESTED.** `af-002-before.log` reproduced skipped PvP damage
+after the mob died in either aura. The focused and race/PostgreSQL runs
+cover nonlethal mixed damage, held mob rewards, both deaths in one
+transaction, and unchanged state on a repeated tick. A constraint
+rejected the victim write and rolled back both accounts. The actor
+installed state only after acknowledgement. See `af-002-revision.txt`
+and `af-002-{focused,race-postgres}.log` under `build/server-audit-fixes/`.
+The PostgreSQL fixture used TCP. **CLIENT-TESTED** pending for presentation.
+
+The full Go suite, vet, layout and scoped whitespace checks also passed.
+See `af-002-{full,vet,layout,diff}.log`.
+
+Audit batch closed AF-002. Next open item is AF-003.
+
+**AF-003. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+`charstate.go` retains the latest valid Soul Limit at reconnect. `affects.go`
+refreshes the existing slot and applies its score bonus once, including for a
+stored form with duplicate affects. `skills.go` rejects a new effect before
+charging MP or starting cooldown when every slot holds another active effect.
+`celestial.go` documents the existing preference for slot 15. The client
+processes Soul Limit by affect type in every slot. See
+[Soul Limit](server/kibita-soul.md#learn-soul-limit-with-a-secret-stone).
+
+**AUTOMATED TESTED.** `soul_limit_reconnect_test.go` reproduced duplicate
+effects, overwritten affects and the full-slot failure in `af-003-before.log`.
+The race run on PostgreSQL 18.6 over TCP passed all eight reconnect and cast
+scenarios for Mortals and Celestials. It also passed the stored-form score
+regression and the slot, duration and cooldown checks in `skills_test.go`.
+See `af-003-{race-postgres.log,revision.txt}` under `build/server-audit-fixes/`.
+**CLIENT-TESTED** pending for presentation.
+
+The full Go suite, vet, layout and scoped whitespace checks also passed.
+See `af-003-{full,vet,layout,diff}.log`.
+
+Audit batch closed AF-003. Next open item is AF-004.
+
+**AF-004. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+`affects.go` keeps each party or solo player's lethal periodic ticks in one
+reward batch per runtime. The party size bounds the account participants.
+Each pending death retains its tick, so a rejected write revives the mob with
+its original deadline. `world.go` holds the next retry at the normal poison
+interval. See [periodic mob kill settlement](server/critical-persistence-plan.md#periodic-mob-kill-settlement).
+
+**AUTOMATED TESTED.** `af-004-before.log` shows the old batch with 66 accounts
+rejected by the 64-account limit. `periodic_kill_settlement_test.go` verified
+all 66 deaths settle, with the two party deaths sharing one write. The race
+run on PostgreSQL 18.6 over TCP rejected one party member's account write,
+rolled back both party rewards, and committed the unrelated solo reward.
+The rejected mob retried its expired final tick and settled once. See
+`af-004-{race-postgres.log,revision.txt}` under `build/server-audit-fixes/`.
+**CLIENT-TESTED** pending for presentation.
+
+The package gate in `af-004-full.log` found a shared-flow regression. An
+immediate retry reserved the caster again and blocked an independent summon
+tick. `af-004-vs-001-race-postgres.log` verifies that a certified rejection
+allows the summon tick to resume, an uncertain outcome keeps containment,
+and the party's final tick retries only at the poison interval. See
+`af-004-vs-001-revision.txt` for the final worktree hashes.
+
+**VS-001. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+`visibility.go` checks observers in the old spatial window before replacing
+the player's cell. `visibility_delta.go` removes stale avatars after a move
+or runtime change, including when only the observer received its creation.
+See [scene publication](server/server-correction-plan.md#w3--d3-output-pressure-and-visibility-publication).
+
+**AUTOMATED TESTED.** `vs-001-before.log` reproduced the stale avatar on a
+disjoint teleport and a same-position runtime change in `scene_test.go`.
+The shared race run verified one removal in both cases, no removal for the
+overlapping view, and continued scene publication after deferral. See
+`af-004-vs-001-{race-postgres.log,revision.txt}` under `build/server-audit-fixes/`.
+**CLIENT-TESTED** pending for presentation.
+
+The full Go suite, vet, layout and scoped whitespace checks passed for AF-004
+and VS-001. See `af-004-vs-001-{full,vet,layout,diff}.log`.
+
+Audit batch closed AF-004 and VS-001. Next open item is VS-002.
+
+**VS-002. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+`session.go` admits each optional creation against the receiver's packet and
+byte budgets under one enqueue lock. `listener.go` keeps room for four scene
+packets and one control packet even at the smallest configured capacity.
+`scene.go`, `visibility.go`, `visibility_delta.go` and `character_session.go`
+defer optional creation and set visibility after acceptance. Required
+updates and removals keep their overflow behavior. See
+[scene publication](server/server-correction-plan.md#w3--d3-output-pressure-and-visibility-publication)
+and [session operations](server/operations.md).
+
+**AUTOMATED TESTED.** `vs-002-before.log` reproduced partial optional
+publication and loss of the queue reserve. `vs-002-race.log` verified
+packet and byte limits, concurrent enqueue, TCP writer order, dense arrivals
+and delayed spawn of mobs, shops and drops. The shared VS-001 scenario covered
+a congested stationary observer and a subject that left before the retry.
+The accepted direction was removed and the deferred one stayed absent.
+See `vs-002-revision.txt` under `build/server-audit-fixes/` for source hashes.
+**CLIENT-TESTED** pending for presentation and dense live scenes.
+
+Audit batch closed VS-002. Next open item is QZ-001.
+
+**QZ-001. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+`world.go` marks public-area occupants at the shared cutoff before the area
+guard can replace their countdown. `quest_zone_guard.go` retries the recall
+after the account releases its reservation. `spatial.go` retires that stay
+when movement or a committed teleport leaves the area. `character_session.go`
+clears the pending state during character teardown. See
+[quest area reset recall](server/critical-persistence-plan.md#quest-area-reset-recall).
+
+**AUTOMATED TESTED.** `qz-001-before.log` reproduced the early HUD clear.
+`quest_zone_reset_postgres_test.go` held an account write across the cutoff,
+forced PostgreSQL to reject the first recall, and confirmed a later commit.
+The position and countdown changed only when the actor applied the result.
+A later entrant received the next deadline. `quest_zone_timer_test.go`
+verified an exit and immediate reentry on the room boundary. The focused race
+run passed all six tests. See `qz-001-{race-postgres.log,revision.txt}` under
+`build/server-audit-fixes/`.
+**CLIENT-TESTED** pending for countdown presentation.
+
+The full Go suite, vet, layout and scoped whitespace checks passed.
+See `qz-001-{full,vet,layout,diff}.log`.
+
+Audit batch closed QZ-001. Next open item is OX-001.
+
+**OX-001. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+`ox_runtime.go` captures each member's answer at the deadline and retains
+it through admission delays and certified rejection. `instance_quiz_cutoff.go`,
+`critical_persistence_owner.go`, `world.go` and `player_movement.go` capture
+before movement or acknowledgement can change the position. `skills.go`
+and `handlers.go` use the same deadline for forced steps. See
+[public OX lifecycle](protocol/instance-question.md#automatic-public-ox).
+
+**AUTOMATED TESTED.** `ox-001-before.log` reproduced a Party Summon changing
+the answer while another instance write delayed settlement.
+`ox_persistence_test.go` verified late walking and displacement rejection,
+retry after a certified rejection, and a teleport acknowledgement that
+changes position without changing the answer. The OX race suite passed with
+controlled persistence workers. See `ox-001-{race.log,revision.txt}` under
+`build/server-audit-fixes/`.
+**CLIENT-TESTED** pending for movement and countdown presentation.
+
+The full Go suite, vet, layout and scoped whitespace checks passed.
+See `ox-001-{full,vet,layout,diff}.log`.
+
+Audit batch closed OX-001. Next open item is CR-001.
+
+**CR-001. Closed as specified behavior. STATICALLY VERIFIED.**
+Both server paths consume each nonempty ingredient submitted to Alchemy on
+an accepted roll. The [Alchemy migration contract](server/critical-persistence-plan.md#extraction-and-alchemy-migration-contract)
+preserves this input rule. `TestCombineAlquimiaAllowsSagacidadeAndPreservesFirstUID`
+explicitly checks extra ingredient consumption in `crafting_skills_test.go`.
+Skill 84 returns without opening the mix panel in `TMFieldSceneSkills.cpp`.
+The [opcode matrix](protocol/opcode-compatibility-matrix.md) records the
+server-only `0x2E1` path. The integrated 7.48 client cannot submit this
+composition through its skill UI.
+
+Audit batch closed CR-001. Next open item is TI-001.
+
+**TI-001. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+`timed_items.go` and `equipment.go` track the next equipped mount deadline.
+`world.go` checks it before gameplay, and `player_movement.go` ends the
+boosted route at its cutoff. `client_protocol.go` and `visibility.go`
+publish the score and appearance during pending writes. The acknowledgement
+in `critical_persistence_owner.go` refreshes live scores before command
+replay. `handlers.go` holds the expired slot for durable cleanup, and
+`gameplay_space.go` retires deadline tracking on character exit. See
+[timed equipment expiry](server/critical-persistence-plan.md#implemented-expiry-and-entry-preparation-migrations).
+
+**AUTOMATED TESTED.** `ti-001-before.log` reproduced stale attack, magic
+and movement between sweeps. The race run verified the route cutoff and
+used PostgreSQL to hold an unrelated account write, reject the expiry, and
+commit the retry. It checked the owner score, existing and fresh views,
+rejected equipment moves, and removal only after acknowledgement.
+See `ti-001-{race-postgres.log,revision.txt}` under `build/server-audit-fixes/`.
+The full Go suite, `go vet`, layout and local link checks, and the scoped diff
+check passed. See `ti-001-{full,vet,layout,diff}.log` in the same directory.
+**CLIENT-TESTED** pending for movement and appearance.
+
+Audit batch closed TI-001. Next open item is GU-003.
+
+### Guild refresh
+
+- **GU-001. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+  `guild_sync.go` defers results for each guild that commits during a reload.
+  A delayed read previously removed a new guild and restored deleted or
+  recreated guilds. The remaining rows apply from the same read.
+  See `build/server-audit-fixes/guild-refresh-before.log`.
+- **GU-002. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+  `postgres_guild_sync.go` requests a full reload after the first subscription
+  and each resubscription. The initial subscription previously missed peer
+  commits, and reconnect requested the reload before subscribing.
+  See `build/server-audit-fixes/guild-listener-before.log`.
+
+See the [W9 guild row contract](server/server-correction-plan.md#w9-phase-3-status--versioned-guild-rows-2026-11-01-source-only).
+
+**AUTOMATED TESTED.** The focused suite covered stale positive and absent rows,
+same-ID recreation, and unrelated row updates. PostgreSQL confirmed that
+the first reload sees earlier peer commits and that a commit during the
+reload reaches the listener. Tests also covered reconnect, cancellation,
+and cross-process convergence. See `build/server-audit-fixes/guild-refresh-focused.log`
+and `guild-refresh-race.log`. The full Go suite with PostgreSQL and `go vet`
+passed. See `guild-refresh-full.log` and `guild-refresh-vet.log`.
+**CLIENT-TESTED** pending.
+
+**GU-003. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+`guild.go`, `guild_invitation.go`, `world.go`, and `character_session.go`
+bind each pending invite to its guild incarnation and clear it on character
+switch. `critical_persistence_guild_commands.go` and
+`critical_persistence_guild_membership.go` retain the invitation through
+rejection and invalidate it after a committed dissolution. `guild_sync.go`
+retires stale invitations after refresh, using the row delivery covered by
+GU-002. `model/guild.go` persists the incarnation in the JSON payload.
+`postgres_guild_rows.go` rejects a stale versioned update to a reused row.
+
+**AUTOMATED TESTED.** `gu-003-before.log` shows the old invite joining the
+replacement in a co-hosted channel. `gu-003-race-postgres.log` covers local
+dissolution rollback, rejection of the old invite, and acceptance of a new
+invite. `gu-003-guild-row-race.log` covers two PostgreSQL-backed channels
+and reuse of the same ID, name, creation time, and row version. The stale
+accept conflicts on the guild row before refresh. The refreshed actor discards
+both invites and PostgreSQL preserves both accounts and the replacement guild.
+See `gu-003-revision.txt` under `build/server-audit-fixes/` for source hashes.
+The full Go suite, `go vet`, layout and local link checks, and the scoped diff
+check passed. See `gu-003-{full,vet,layout,diff}.log` in the same directory.
+**CLIENT-TESTED** pending.
+
+Audit batch closed GU-003. Next open item is GU-004.
+
+**GU-004. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+`guild.go` clears incoming alliances and war declarations on last-member
+departure. The detached plan includes every changed source guild in the same
+versioned transaction as the departing account. See [guild wars](guild-wars.md).
+
+**AUTOMATED TESTED.** `gu-004-baseline.log` shows registry validation rejecting
+the original departure. `gu-004-race-postgres.log` covers a constraint failure
+on the last changed row. PostgreSQL and the actor retain the departing member,
+the dissolved guild, and both relations after rejection. The retry removes the
+guild, clears both relations, and leaves an unrelated row and its version intact.
+The focused race suite, game package vet, layout and local links, and scoped
+diff check passed. See `gu-004-{race-postgres,vet,layout,diff}.log` and
+`gu-004-revision.txt` under `build/server-audit-fixes/`. **CLIENT-TESTED** pending.
+
+Audit batch closed GU-004. Next open item is GW-002.
+
+**GW-002. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+`model/guild_wars.go` selects the highest surviving bid for a vacant spot up
+to summoning. Equal replacements use application order. `game/guild_wars.go`
+and `critical_persistence_guild_wars.go` repair a saved vacancy before the
+lineup locks. The departure transaction covered by GU-004 updates the affected
+calendars. `guild.go` restores the inactive channel calendars on synchronous
+save failure. See [City registration and combat](guild-wars.md#city-registration-and-combat).
+
+**AUTOMATED TESTED.** `gw-002-before.log` shows a vacant challenger with two
+paid bids. `gw-002-race-postgres.log` covers rollback, retry, the earlier of
+two equal paid bids, and lineup lock at preparation. The channel already in
+combat keeps its defender and settles without a substitute or fame refund.
+The same run covers a synchronous rejection and recovery of a saved vacancy.
+`go vet`, layout, local links, and the scoped diff check passed. See
+`gw-002-{race-postgres,vet,layout,diff}.log` and `gw-002-revision.txt` under
+`build/server-audit-fixes/`. **CLIENT-TESTED** pending.
+The full Go suite passed. See `build/server-audit-fixes/gw-002-full.log`.
+
+Audit batch closed GW-002. Next open item is GW-003.
+
+**GW-003. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+`guild_war_noatum.go` and `world.go` track the original public occupants
+of each eviction phase. They pace retries while persistence is busy.
+`spatial.go` and `character_session.go` retire the retry on arena or character
+exit. A new phase replaces the candidate set. See
+[Noatum runtime](guild-wars.md#noatum-and-player-challenge-runtime).
+
+**AUTOMATED TESTED.** `gw-003-before.log` shows a PostgreSQL recall rejection
+losing the retry. `gw-003-race-postgres.log` covers a held write, a certified
+rejection, and one successful retry. It checks the live position after commit,
+the durable entry state, and later arrivals and re-entry. Focused tests cover
+zone exit, disconnect, character selection, and phase change. The full Go
+suite, `go vet`, layout, local links, and the scoped diff check passed. See
+`gw-003-{race-postgres,full,vet,layout,diff}.log` and `gw-003-revision.txt`
+under `build/server-audit-fixes/`. **CLIENT-TESTED** pending.
+
+Audit batch closed GW-003. Next open item is GU-005.
+
+**GU-005. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+`guild_kingdom.go` and `critical_persistence_guild_membership.go` check the
+64-account atomic admission limit, including reciprocal trade partners.
+`kingdom.go` and the English and Portuguese catalogs report an explicit
+refusal before payment. `critical_persistence_kingdom.go` limits a same-kingdom
+promotion to the leader's change. See the [kingdom contract](guild-wars.md#guild-kingdom-and-cape-membership).
+
+**AUTOMATED TESTED.** The PostgreSQL race test rejects 65 participants before
+payment, checks both notices, then admits 64 after a trade closes. A focused
+test promotes the leader's cape above the guild transaction limit.
+
+**GU-006. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+`guild_kingdom.go` includes in-world accounts from both co-hosted channels.
+`critical_persistence_fences.go` uses each participant's own channel for
+trade checks. Each World publishes to its own observers. `handlers.go` and
+`world.go` keep late guild entries in selection until the transaction settles.
+
+**AUTOMATED TESTED.** A PostgreSQL rejection rolls back the guild, payment,
+active cape, and inactive cape. One retry commits all four. The test checks
+repeated input, the remote owner and observer, the other channel's visibility,
+and entry after commit. See `gu-005-gu-006-race-postgres.log` and
+`gu-005-gu-006-revision.txt` under `build/server-audit-fixes/` for both IDs.
+The full Go suite, vet, layout, local links, and `git diff --check` passed.
+See `gu-005-gu-006-{full,vet,layout,diff}.log` in the same directory.
+**CLIENT-TESTED** pending for both IDs.
+
+Audit batch closed GU-005 and GU-006. Next open item is MC-001.
+
+**MC-001. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+`magic_chamber_runes.go` retains an earned
+[BUG-010 rune bonus](#bug-010--magic-chamber-ground-markings) after failed
+placement. `item_instances.go` keeps the room open and retries at most once
+per second before the existing fourth-room deadline. The normal timeout closes
+an expired room. A spawned guardian must die to complete the encounter.
+
+**AUTOMATED TESTED.** `mc-001-before.log` shows early completion with blocked
+terrain. `mc-001-focused.log` covers a repeated placement failure, one guardian
+after recovery, and expiry without a reward or a guardian. See
+`mc-001-revision.txt` under `build/server-audit-fixes/`. **CLIENT-TESTED** pending.
+The full Go suite, vet, layout, local links, and scoped diff check passed.
+See `mc-001-{full,vet,layout,diff}.log` in the same directory.
+
+Audit batch closed MC-001. Next open item is CP-001.
+
+**CP-001. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+`cp.go` and `mount.go` stage lethal HP, mount longevity loss, CP and
+experience debt in one write. `handlers.go`, `skills.go`, `skill_pvp.go`,
+`affects.go` and `skill_summons.go` defer lethal damage and death publication.
+`kill_rewards.go` and `critical_persistence_kill_rewards.go` reuse AF-002's
+detached settlement for mixed kills. `critical_persistence_deferral.go`
+discards recovery packets sent while the character is alive. See
+[PvP lethal settlement](server/critical-persistence-plan.md#pvp-lethal-settlement).
+
+**AUTOMATED TESTED.** `cp-001-final-race-postgres.log` covers a full queue,
+certified PostgreSQL rollback, and a single successful retry for a swing
+and mixed Iron Spear. It also covers the affected mixed-pulse contract,
+held and indeterminate area deaths, summon credit, and war exemptions.
+See `cp-001-revision.txt` under `build/server-audit-fixes/` for file hashes.
+**CLIENT-TESTED** pending.
+
+The first full suite exposed five combat fixtures without atomic account
+writes. The lethal fixtures now use an atomic test store. The target-filter
+fixture now tests nonlethal damage. See `cp-001-fixtures-revision.txt`.
+
+Audit batch closed CP-001. Next open item is CR-004.
+
+**CR-004. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+`official_npc_services.go` checks the 160-second Magic Weapon grant on a copy
+before rolling the weapon or consuming crystals. The EN and PT catalogs tell
+the player why the exchange refused.
+
+**AUTOMATED TESTED.** The full affect bar and stronger existing buff cases kept
+the weapon, inventory, and effects intact. The affected NPC routes confirmed
+the 160-second grant. See those passing cases in `cr-004-cr-005-first.log` and
+see `cr-004-revision.txt` under `build/server-audit-fixes/` for file hashes.
+**CLIENT-TESTED** pending.
+
+Audit batch closed CR-004. Next open item is CR-005.
+
+**CR-005. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+`official_npc_services.go` commits the account and character sidecar together.
+The owner receives the private affect timer after acknowledgement. CR-005
+depends on CR-004 for the committed replacement and its timer. See
+[seven-crystal weapon exchange](server/critical-persistence-plan.md#seven-crystal-weapon-exchange).
+
+**AUTOMATED TESTED.** `cr-005-final-race-postgres.log` covers sidecar rejection
+and rollback of the weapon and crystals, a successful retry, a repeated
+click before acknowledgement, and one 160-second private timer. A fresh
+World loaded the original expiry before any autosave. See
+`cr-005-revision.txt` under `build/server-audit-fixes/` for file hashes.
+**CLIENT-TESTED** pending.
+
+Audit batch closed CR-005. Next open item is CE-002.
+
+The full Go suite, vet, layout, local links, and scoped diff check passed for
+CP-001, CR-004, and CR-005. See `cp-001-cr-004-cr-005-full.log` and
+`cr-004-cr-005-{vet,layout,diff}.log` under `build/server-audit-fixes/`.
+
+**CE-002. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+Colosseum A saves the entry credit with the elixir debit in one account write.
+The World spends the credit when the first wave opens for its holder.
+A late acknowledgement cannot change another run's admission state.
+The credit remains eligible for the next entry if combat never opens for that
+character. An interrupted process can retain a credit whose use was unsaved.
+See the [Colosseum contract](server/website-feature-status.md#colosseum-and-ox-controls--2026-10-21).
+
+**AUTOMATED TESTED** with PostgreSQL. The arena closed at the deadline with a
+payment pending, both alone and with another player paid. Both accounts
+retained their unused credits on reload. The next run opened and used each
+credit once. It took no additional elixirs. Certified rejection kept the
+original item and no credit. The scenario covers the open dependency on
+CE-001's deadline. **CLIENT-TESTED** pending.
+
+Evidence is `build/server-audit-fixes/ce-002/focused.log`, SHA-256
+`A1B9088EBBBE33ED514BDB25C767E4E81C461E8C6A05F5F0053D481853EFC77D`.
+Source and test SHA-256 prefixes are `69D3D3816C7C` for `colosseum.go`,
+`54C099C7A0DA` for `model.go`, `C4C844A08CCB` for `colosseum_test.go`,
+and `10B5456D0341` for `colosseum_critical_test.go`.
+The notice catalogs are `en.txt` (`23B06561103A`) and `pt.txt` (`08694B6103AA`).
+The contract is in `website-feature-status.md` (`539F30F1FA7A`).
+The focused PostgreSQL and language run with the race detector passed.
+See `build/server-audit-fixes/ce-002/race.log` (SHA-256 prefix `FF727381D057`).
+
+Audit batch closed CE-002. Next open item is AD-002.
+
+**CE-004. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+The full Go suite found that a nameless slot with CE-002's credit could
+serialize as empty. Include the credit in the character emptiness check.
+**AUTOMATED TESTED.** The model suite rejects a nameless slot with a credit.
+The failure is in `build/server-audit-fixes/ad-002/integration.log`
+(`6CDD46BAC46A`), and the correction passed in
+`build/server-audit-fixes/ce-002/model.log` (`54330C58D73F`).
+Updated `model.go` SHA-256 starts with `742886034490`.
+
+### Staff operation cancellation
+
+**AD-002. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+Map, instance, notice, player-message, and shutdown calls read World results
+only after the completion signal. Canceled calls return a zero result.
+Keep the operation receipt when the World finishes a command after cancellation.
+See the [staff operations contract](server/staff-operations.md#world-queue-cancellation).
+
+**AUTOMATED TESTED.** Cancel the request while the World runs notice
+cancellation. The original caller received a partial result. The corrected
+caller returned an empty result with the context error. The World completed
+the command once and released its slot. World tests passed with the race
+detector. Evidence is `build/server-audit-fixes/ad-002/before.log` (SHA-256
+prefix `6C5D3546F044`) and `race.log` (`22215FF90FA4`) in the same directory.
+Source and test SHA-256 prefixes are `6156A35F7CEA` for
+`panel_world_reads.go`, `D2A75CAE7721` for `staff_ops.go`, and
+`1F0223524F9F` for `staff_queue_coverage_test.go`. The staff operations
+contract is `staff-operations.md` (`023AB821C974`).
+
+Audit batch closed AD-002. Next open item is MO-001.
+
+### Paid announcement mute
+
+**MO-001. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+Check the account mute before consuming a Shout or publishing its text.
+See [sanctions](server/staff-operations.md#sanctions-ban-and-mute).
+
+**AUTOMATED TESTED.** The original command consumed the item and sent the
+message under an active mute. The corrected command kept the item, skipped
+the save and sent an existing mute notice. Expiry restored the paid
+announcement to the existing audience. Balance queries, label clearing and
+save rejection checks passed. **CLIENT-TESTED** pending.
+
+Evidence is `build/server-audit-fixes/mo-001/before.log` (`6249840D466E`)
+and `focused.log` (`B04EB1F297E3`). Source, test and contract SHA-256
+prefixes are `7175C2961F67` for `commands.go`, `F3D59683BF07` for
+`shout_test.go`, and `3CF027A94ED6` for `staff-operations.md`.
+
+Audit batch closed MO-001. Next open item is WA-001.
+
+### Staff session address binding
+
+**WA-001. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+Check the normalized request address in the shared session reader.
+All queued panel mutations use the same session and permission recheck.
+See [staff sessions](server/staff-operations.md#staff-sessions).
+
+**AUTOMATED TESTED.** A different address was refused without extending the
+original session. The same address reconnected on another port and through
+a trusted proxy chain. The execution check refused a changed address,
+changed permissions and an idle session at expiry. The existing moderation
+and premium route tests passed.
+
+Evidence is `build/server-audit-fixes/wa-001/before.log` (`4FDEDDC91A88`)
+and `focused.log` (`CBF0297AF48C`). The `source.sha256` manifest in that
+directory lists the changed handlers, test, and contract (`60295BE3D169`).
+The race-detector runs passed. See `race.log` (`8254E5CDCD1A`) and
+`race-peer.log` (`63A7B9F9E20C`) in the same directory.
+The full Go suite and vet passed. See `integration.log` (`0CE3DC8D2D84`)
+and `vet.log` (`A651BF380954`) in that directory.
+
+Audit batch closed WA-001. Next open item is TR-001.
+
+### TCP option warning isolation
+
+**TR-001. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+Keep a separate warning limit for TCP keepalive and user timeout. A failed
+socket option still lets the listener accept the connection.
+
+**AUTOMATED TESTED.** Repeated socket option errors logged each warning once.
+Successful keepalive on accepted sockets preserved the connection. The
+platform user-timeout and socket failure tests passed with the race detector.
+Evidence is `build/server-audit-fixes/tr-001/focused.log` (`F4D32291C8F2`).
+SHA-256 prefixes are `DC472A68652A` for `tcp_options.go`, `1E0FA06361AE`
+for `tcp_options_test.go`, and `EE18111DBFC1` for `operations.md`.
+
+Audit batch closed TR-001. Next open item is MV-002.
+
+### Player movement speed for observers
+
+**MV-002. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+Use the same range of 1 through 7 for server movement timing and player
+Action frames. Keep the 52-byte frame and the speed field at offset 16.
+Client source used: `TMHumanPackets.cpp` lines 140–227 accept speed 7 and
+apply it to interpolation. Reuse the A13-07 audit evidence for the receiver.
+The native equivalence claim is outside this correction.
+See the [wire catalog](wire-opcode-catalog.md).
+
+The owner selected 7 to give server route calculation room when a movement
+packet from a player at speed 6 arrives late. The server can catch up on
+already traveled steps at speed 7. Later steps use the player's server score.
+See `game/player_movement.go`. The observed benefit under high latency
+remains pending client acceptance.
+
+**AUTOMATED TESTED.** The original server sent 6 when timing steps at 7.
+The corrected server sent 6 and 7 at the respective rates for initial
+publication, remaining route and a soft observer correction. Owner route
+correction, packet bounds and load-test movement checks passed.
+**CLIENT-TESTED** pending for observed interpolation.
+
+Evidence is `build/server-audit-fixes/mv-002/before.log` (`35240D53090B`)
+and `focused.log` (`83D503C98F98`). SHA-256 prefixes are `6F77F4949073`
+for `codec.go`, `CA966505915F` for `security.go`, `7ACF9FAB5C86` for
+`session_packets_test.go`, `E8D9881DEB3A` for `visibility_test.go`, and
+`D28D0657EAD0` for `wire-opcode-catalog.md`.
+
+Audit batch closed MV-002. Next open item is DA-001.
+
+### Catalog price and line diagnostics
+
+**DA-001. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+Check catalog prices against the unsigned 32-bit range before conversion.
+Allow zero. **AUTOMATED TESTED.** The loader kept zero and the maximum and
+rejected the first value above the maximum. The active catalog loaded.
+
+**DA-005. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+Use the CSV parser's physical position for catalog errors.
+**AUTOMATED TESTED.** The duplicate item after blank lines and a multiline
+record moved from the wrong record number to its actual source line.
+
+Evidence is `build/server-audit-fixes/da-001-da-005/before.log`
+(`86F9B461DED3`) and `focused.log` (`D70F4BE41E9F`). SHA-256 prefixes
+are `BB472AA25E94` for `catalog.go`, `59CCEBBD0506` for
+`catalog_validation_coverage_test.go`, and `CC5C9D2E3EF7` for
+`data-layout.md`.
+
+Audit batch closed DA-001 and DA-005. Next open item is DA-004.
+
+**DA-004. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+Skip disabled blocks during whole-file instance expansion. Reject an explicit
+block selection with the file and label. **AUTOMATED TESTED.** Whole-file
+expansion skipped a complete and an incomplete disabled block. Explicit
+selection rejected the disabled block in both modes. The installed Carta,
+Nightmare, Hell Gate and Cube population checks passed.
+
+Evidence is `build/server-audit-fixes/da-004/before.log` (`9BD3A92EC353`)
+and `focused.log` (`B5FC69B01886`). SHA-256 prefixes are `98BB2B6B8374`
+for `instance_generators.go`, `F28D5C2050D7` for its test, and
+`8ABD42857359` for `data-layout.md`.
+
+**Batch integration.** Go vet and the repository layout check passed. The
+full PostgreSQL suite failed in the slow channel transfer test and the shared
+Go/client receive fixture. Evidence is `build/server-audit-fixes/da-004` in
+`integration.log` (`07DF27EC0573`), `vet.log` (`A651BF380954`) and
+`layout.log` (`A63726E0DA1F`). See SV-001 and SV-002 for the gate failures.
+
+**SV-001. Corrected locally. PostgreSQL test isolation.** The store lease
+fixture only cleans its own `w9-test/store/%` registrations. The dependency
+on CL-002 called for checking ticket refresh after a slow final save when
+both packages run concurrently. **AUTOMATED TESTED.** The old cleanup removed
+another package's sentinel. The replacement kept the sentinel and passed
+both packages' focused tests for ten iterations on TCP PostgreSQL.
+Evidence is `build/server-audit-fixes/sv-001/before.log` (`A4618DC3B6BA`)
+and `focused.log` (`C296798BC297`). Test source prefix is `A624AD903B54`.
+
+**SV-002. Corrected locally. Shared Action receive fixture.** The Go/client
+fixture now expects speed 7 for a builder input of 8. The dependency on
+MV-002 called for checking this fixture and its receiver. **AUTOMATED TESTED.**
+All 72 Go fixtures matched byte for byte. The existing local C++ architecture
+test executable passed with the updated fixture. No client product build was
+required. Evidence is `build/server-audit-fixes/sv-002/go.log` (`57C4E9418584`)
+and `client-architecture.log` (`6C8604F1AD36`). Fixture SHA-256 prefix is
+`488791350675`. Client test executable prefix is `D2F2E08EA615`.
+
+**SV-003. Corrected locally. Store channel ticket fixture namespace.** Ticket
+fixtures failed with duplicate process keys after SV-001 narrowed cleanup.
+The callers now use the same store namespace. **AUTOMATED TESTED.** Expiry,
+single-consumer and activation rollback tests each passed five times on TCP
+PostgreSQL. Evidence is `build/server-audit-fixes/dr-001/integration.log`
+(`0BD0A70E4702`) and `build/server-audit-fixes/sv-003/focused.log`
+(`C25EBCF237F7`). Test source prefix is `D544F4D18D98`.
+
+**SV-004. Validated locally. Guild singleton validation gate.** The parallel
+suite reported a registry mismatch in the recruitment rejection test. Its
+fixture saves and restores the shared guild singleton. **AUTOMATED TESTED.**
+The complete Go suite through BS-003 passed on TCP PostgreSQL with
+`go test -p 1 ./... -count=1`. CM-003 passed its focused checks on the
+later snapshot. Go vet, layout and local links passed on the later snapshot.
+Evidence is `build/server-audit-fixes/sv-004` in `integration.log`
+(`F2780E4A0654`), `vet.log` (`4056D4410030`) and `layout.log` (`A63726E0DA1F`).
+
+**IN-004. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+First-wave admission uses the same generator search radius as later waves.
+Retain the room bounds, gameplay space, and detached tile reservations.
+**AUTOMATED TESTED.** Both paths rejected a generator with no free tile in
+range and accepted the same free tile when the generator range covered it.
+The explicit room bounds, instance ticket, and Cube tests passed.
+
+Evidence is `build/server-audit-fixes/in-004/before.log` (`ACBE062721C1`)
+and `focused.log` (`BF56F6B2FAFD`). SHA-256 prefixes are `4A1799F34DBA`
+for `critical_persistence_instance_wave.go`, `C90666821C2A` for
+`instance_reentry_test.go`, and `7F2AC82EF3A3` for `data-layout.md`.
+
+**RT-002. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+Close admission by cycle minute 15. An entry already admitted for persistence
+still completes. Skip the preparation merchant, combat setup and unearned
+runes after cutoff. Route confirmed participants through durable exit.
+**AUTOMATED TESTED.** A returning leader and a previously rejected write
+could not start entry at the cutoff. Held writes for rooms +1 and +6 confirmed
+late and exited without rewards or a preparation merchant. The focused race
+checks and Rune Track suite passed, including PostgreSQL reward settlement.
+
+Evidence is `build/server-audit-fixes/rt-002` in `before.log` (`073544786360`),
+`focused.log` (`E3040FBCD2D3`) and `race.log` (`C502E4FDBF71`). SHA-256
+prefixes are `D32286384AC5` for `rune_track.go`, `91A62464BC70` for
+`rune_track_test.go`, and `CCDF7E5162A0` for `rune-track.md`.
+
+**DR-001. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+Count and log ground delivery after placement succeeds. Name the loot source
+in the verbose line. **AUTOMATED TESTED.** A failed placement left the event
+quota and gameplay drop counter unchanged and produced no delivery line. A
+coin at the gold cap logged the ground delivery with free inventory slots.
+Successful delivery and event settlement checks passed.
+
+Evidence is `build/server-audit-fixes/dr-001/before.log` (`8D02895F33F1`) and
+`focused.log` (`A7283A9283C1`). SHA-256 prefixes are `3637A8BCE1AD` for
+`drops.go`, `8DDFED7B346F` for `global_drop_test.go`, `02E7EAA4B8C4` for
+`loot_receive_test.go`, and `F96D3E5A7158` for `operations.md`.
+
+**BS-003. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+Place area rewards on walkable public cells. Reuse the ground occupancy rule
+for public items and permanent fixtures. **AUTOMATED TESTED.** Public and
+private items shared a tile without displacing either item. The area reward
+skipped blocked terrain, an existing public drop and a permanent fixture.
+The configured boss lifecycle and ground placement checks passed.
+
+Evidence is `build/server-audit-fixes/bs-003/before.log` (`B545884AC7F7`) and
+`focused.log` (`4F6E19AB0E72`). SHA-256 prefixes are `CBADD3239312` for
+`boss_spawn.go`, `59A98817F47D` for `ground_rules.go`, `D7B8BF55C30A` for
+`boss_area_test.go`, and `66113D5CE5A2` for `ground-items.md`.
+
+**CM-003. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+Prepare Thorn Wall and allocate its entity ID before charging mana, clearing
+Hide or starting cooldown. Publish the wall after the costs settle.
+**AUTOMATED TESTED.** A cast with no ID left mana, cooldown and packets
+unchanged. The next cast placed one wall and charged once. Placement,
+lifecycle and ordinary skill attack checks passed.
+
+Evidence is `build/server-audit-fixes/cm-003/before.log` (`B790A428EFD8`),
+`focused.log` (`DAB38FEC1076`) and `vet.log` (`3B16607C8724`). SHA-256
+prefixes are `E8E1AE0AE6EC` for `skills.go`, `BB6B8439E195` for
+`skill_sephira.go`, `790D12183B11` for `skills_handler_coverage_test.go`,
+`5482160BB608` for `commands_sephira_test.go` and `934A028A1D00` for
+`npc-definitions.md`.
+
+Audit batch closed DA-004, IN-004, RT-002, DR-001, BS-003 and CM-003. Next
+open original item is TD-001. The audit has 85 of 110 confirmed items closed.
+The remaining 25 are low severity. CH-001, CR-002 and GW-005 still require
+validation.
+
+**TD-001. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+Bind each pending invitation to its recipient's session and character. Check
+the deadline at acceptance and close a rejected attempt on both clients.
+**AUTOMATED TESTED.** The invitation predicate rejected a changed session
+and character. The trade handler opened the pair before the deadline and sent
+the close packet at equality. Atomic settlement, rollback and race checks passed.
+
+Evidence is `build/server-audit-fixes/td-001/validated.log` (`9429E57CDD5D`).
+SHA-256 prefixes are `427B58A5047C` for `trade.go`, `AA3B76E92C11` for
+`trade_test.go` and `2EF2C2946C8B` for `wire-opcode-catalog.md`.
+
+Audit batch closed TD-001. Next open original item is SE-002.
+
+**SE-002. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+Check Carry for another filled Spirit's Seal before creating a capsule.
+Refresh the selected item and direct the player to Cargo. **AUTOMATED TESTED.**
+English and Portuguese fixtures retained both seals and the prior capsule
+without calling persistence. The Portuguese case had full Cargo. The
+catalog key and selection checks passed.
+
+Evidence is `build/server-audit-fixes/se-002/before.log` (`F570AFB5E387`)
+and `focused.log` (`BA496903E497`). SHA-256 prefixes are `83BE87602B51`
+for `celestial_capsule.go`, `111EFCF44C2A` for its test, `64D399F61D62`
+for `en.txt`, `9F64052B0CE5` for `pt.txt` and `5F787E070D6D` for the
+wire catalog.
+
+Audit batch closed SE-002. Next open original item is ST-003.
+
+### Mastery balance on imported characters
+
+**ST-003. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+`stats.go` compares the full allocation with the mastery budget. A character
+above budget has zero points available. The stored branch allocations stay
+intact. The current score ceiling still applies to the derived balance.
+See [progression operations](server/operations.md).
+
+**AUTOMATED TESTED.** The regression uses a score accepted by player-state
+validation. The old calculation gave it 95 points. The corrected calculation
+gave zero and preserved all four allocations. Normal mastery, Celestial
+budgets, bonus allocation, and equipment score recalculation also passed.
+Evidence is `build/server-audit-fixes/st-003/before.log` (`F627491FA07E`)
+and `focused.log` (`3858EB22510A`). SHA-256 prefixes are `B47F99026825`
+for `stats.go`, `609BDCD8FCF7` for `stats_test.go`, and `E9E437BDB1F6` for
+`operations.md`.
+
+Audit batch closed ST-003. Next open original item is NC-001.
+
+### Positive maximum HP for combat actors
+
+**NC-001. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+`data.go` checks maximum HP for monsters and city guards before the server
+admits their definitions. Source files, editor validation, stored definitions,
+and live revisions share this check. The editor already blocks monster edits.
+Ordinary NPCs still accept zero maximum HP. See [NPC definitions](protocol/npc-definitions.md).
+
+**AUTOMATED TESTED.** Source loading rejects combat actors at zero maximum HP
+and accepts the noncombat fixture. The editor rejects the guard change. The
+World keeps the previous revision and HP for active and idle monsters and
+existing guards. New spawns use the retained HP. Channel isolation, stock
+updates, and editor acknowledgement passed in the same run. Evidence is
+`build/server-audit-fixes/nc-001/before.log` (`3A2E8897F721`) and `focused.log`
+(`D651644A0969`). SHA-256 prefixes are `3A8C4C947DED` for `data.go`,
+`3D55E534486B` for `data_test.go`, `6BBA7DD092B7` for `npc_definitions_test.go`,
+and `7DEF4A86AD03` for `npc-definitions.md`.
+
+The batch suite found a diagnostic precedence regression for definitions with
+an invalid client merchant override. The existing checks now report their
+original errors first. The complete data package passed on `data.go`
+`6A8269A77817`. Evidence is `diagnostic-order.log` (`29C0DB001F1A`).
+
+Audit batch closed NC-001. Next open original item is CR-003.
+
+### Cape appearance after composition
+
+**CR-003. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+Lindy's first unlock and Odin's cape refinement send `UpdateEquip` (`0x36B`)
+after durable acknowledgement. The owner receives the equipped slot. Visible
+players receive the committed appearance without a movement frame. The
+client's `TMHumanPackets.cpp` applies the visual equipment from this packet.
+See [the persistence contract](server/critical-persistence-plan.md#lindy-level-unlock-batch-contract).
+
+**AUTOMATED TESTED.** Both recipes omitted the observer appearance before the
+change. After it, the owner and observer received the committed appearance.
+The route stayed published and re-entry included the new cape in `CreateMob`.
+No appearance was sent while the write waited. Replay, admission rejection,
+and disconnect coverage also passed with the race detector. **CLIENT-TESTED**
+pending for in-game appearance while walking.
+Evidence is `build/server-audit-fixes/cr-003/before.log` (`317021E8E79F`)
+and `focused-race.log` (`3260544C510C`). SHA-256 prefixes are `388A20BA3598`
+for `critical_persistence_lindy.go`, `BB7A6C9A214F` for its test, `834F6663728B`
+for `critical_persistence_advanced_crafting.go`, `FFA275BA3DC0` for its test,
+and `A18959F1DB3C` for `critical-persistence-plan.md`.
+
+Audit batch closed CR-003. Next open original item is IN-006.
+
+### Inventory settlement and trade cancellation
+
+**IN-006. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+Deletion, split, and Cargo movement reserve both sides of an active trade.
+A committed change closes the trade before it confirms the item slots. A
+rejected change preserves the items and both offers. A pending invitation
+uses the identity recorded by TD-001. Settlement preserves the invite on
+rejection and closes only the inviter's context on success. See the
+[persistence contract](server/critical-persistence-plan.md#cargo-item-swap-migration-batch).
+
+**AUTOMATED TESTED.** Certified rejection, successful retry, peer reservation,
+unknown outcomes, disconnect and shutdown passed with the race detector.
+The pending-invite scenario tested inventory settlement only. The unchanged
+PostgreSQL account batch adapter also passed its store package in the TCP
+suite through CR-003. The first batch suite had one NPC diagnostic failure,
+corrected and verified in the data package under NC-001.
+Evidence is `build/server-audit-fixes/in-006/before.log` (`51F63B2E58C6`),
+`focused-race.log` (`9D72A80FB13C`), and
+`build/server-audit-fixes/batch-through-cr-003/go-postgres.log` (`B4EB304C855D`).
+SHA-256 prefixes are `7AE9A46AD010` for `critical_persistence_account_mutation.go`,
+`4E0CCED0DB9D` for `critical_persistence_inventory.go`, `C5BFFA9F0534` for
+`critical_persistence_cargo_items.go`, `A22C6D20B70E` for `inventory_handlers.go`,
+`170918F0F947` for `handlers.go`, `6643EF237F86` for the inventory test,
+`7B36148CCC8F` for the Cargo test, and `BB0879AC324C` for the persistence plan.
+
+Audit batch closed IN-006. Next open original item is GS-001.
+
+The full serial Go suite through IN-006 passed against local PostgreSQL over
+TCP. The final run included NC-001's diagnostic order correction. Vet, layout,
+and diff whitespace checks passed. Evidence is
+`build/server-audit-fixes/batch-through-in-006/go-postgres.log` (`F7403AC0F843`)
+and `layout.log` (`A63726E0DA1F`).
+
+### Honor schedule for each ghost shop listing
+
+**GS-001. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+Each shop registration starts its own honor interval. The World tracks each
+open listing by instance and removes its deadline on unregister. The schedule
+stays outside the persisted shop snapshot. Reindexing the same instance retains
+its deadline. See [player shop operations](server/operations.md).
+
+**AUTOMATED TESTED.** A close and immediate reopen used to award honor at the
+old deadline, including when a different character reused the player ID. The
+replacement now receives its first point at its own deadline. A stale cleanup
+leaves the replacement registered. A held honor write prevents closure,
+certified rejection preserves the deadline, and commit sends one letter.
+The critical shop purchase tests passed in the same race run. Evidence is
+`build/server-audit-fixes/gs-001/before.log` (`119E8CA9CD95`) and
+`focused-race.log` (`4A30A56AAF4C`). SHA-256 prefixes are `9D635D1EF74B`
+for `world.go`, `7E1A84561C94` for `spatial.go`, `A664200E086A` for
+`ghost_shop_honor.go`, `C7BCD1D19693` for its test, and `66C1BDE428CC`
+for `operations.md`.
+
+Audit batch closed GS-001. Next open original item is IN-007.
+
+### Merchant sale and active trade
+
+**IN-007. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+Validate the merchant, quote, and balance before any trade settlement. Close
+the trade only after the sale commits, then send item and gold snapshots.
+Reuse IN-006's account write and TD-001's pending invitation binding. A taxed
+sale keeps the account and treasury in one transaction. Reserve both accounts
+for an active reciprocal trade and only the seller for a pending invitation.
+See the [merchant sale contract](client/port-748.md#authoritative-item-use-and-merchant-display-2026-11-02).
+
+**AUTOMATED TESTED.** The previous handler closed offers for a stale merchant,
+a stale quote, and a taxed sale awaiting its write. The focused race run passed
+sale rejection and retry, unchanged offers while a sale awaits acknowledgment,
+and packet order after commit. The taxed fixture covered active trades and
+pending invitations. PostgreSQL covered quoted sale commit and rollback,
+multi-account writes, and combined guild and account transactions. Evidence is
+`build/server-audit-fixes/in-007/before.log` (`7F9C27743C13`) and
+`focused-race.log` (`A7AD53683355`). SHA-256 prefixes are `5919E18FB3B4` for
+`handlers.go`, `93A7AFEC8D15` for `critical_persistence_shops.go`, and
+`00C3FBF56841` for `critical_persistence_guild_membership.go`.
+
+Audit batch closed IN-007. Next open original item is LO-001.
+
+### Log pagination and helper availability
+
+**LO-001. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+Resume with `journalctl --cursor` and apply the time window while scanning.
+The [systemd parser](https://github.com/systemd/systemd/blob/v257/src/journal/journalctl.c#L942-L944)
+rejects combining `--cursor` with `--since`. A successful seek must resolve
+the same cursor. Preserve context and command errors so the panel reports a
+backend failure and keeps the current page position. See the
+[staff log contract](server/staff-operations.md#server-logs-and-backup-status).
+
+**AUTOMATED TESTED.** The baseline treated cancellation and command failure
+as expiration. The focused race run covered these failures, a missing cursor,
+an exact cursor at the end, window boundaries, and the panel's HTTP mapping.
+The journal process test used a stub. A Linux journald smoke check is pending.
+Evidence is `build/server-audit-fixes/lo-001/before.log` (`CB8BFAE4D33A`) and
+`focused-race.log` (`8C333855DAB2`). SHA-256 prefixes are `E452937F4301`
+for `journalctl.go` and `E12DA9FA2AE9` for `staff-operations.md`.
+
+Audit batch closed LO-001. Next open original item is LO-002.
+
+**LO-002. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+Close the panel's established helper connection when the request context ends.
+Keep the socket deadline and the existing transport error mapping. Cancel the
+callback when the exchange finishes. See the
+[staff log contract](server/staff-operations.md#server-logs-and-backup-status).
+
+**AUTOMATED TESTED.** The baseline left a response read blocked after the
+caller canceled. The focused race run interrupted a blocked request write and
+closed three consecutive Unix connections while waiting for their replies.
+Normal pagination and the panel helper tests passed. Evidence is
+`build/server-audit-fixes/lo-002/before.log` (`1ED8A19EE00E`) and
+`focused-race.log` (`3E03451D5EAE`). SHA-256 prefixes are `A80BC4C0B343`
+for `server.go`, `FF693EB8DF2C` for `coverage_test.go`, and `0E575DBBBE64B`
+for `staff-operations.md`.
+
+Audit batch closed LO-002. Next open original item is VS-003.
+
+**AUTOMATED TESTED.** The full Go suite passed through LO-002 against the
+configured local PostgreSQL database over TCP. `go vet ./...`, repository
+layout, and diff whitespace checks passed. Evidence is
+`build/server-audit-fixes/batch-through-lo-002/go-postgres.log` (`5A57BFC02698`),
+`vet.log` (`1A090EFC5D4C`), and `layout.log` (`A63726E0DA1F`).
+
+### Offline shop recovery and gameplay space
+
+**VS-003. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+Missing-entity recovery and normal visibility share the offline shop
+publication path. Check public gameplay space before building the packet,
+even when visibility tracking still contains the shop. Recovery of an already
+visible public shop uses the required send path. First publication keeps the
+existing scene budget. See the [wire catalog](wire-opcode-catalog.md#current-dispatch).
+
+**AUTOMATED TESTED.** The race run covered first publication and repeat
+recovery of a public shop, suppression of duplicate normal publication,
+and the repair publication guard after entering a private runtime at the
+same position. Evidence is `build/server-audit-fixes/vs-003/focused-race.log`
+(`7DB50C7237C5`). SHA-256 prefixes are `38DED4C5B2F9` for
+`character_session.go`, `A409706F787F` for `visibility.go`, `BE878CA71C84`
+for `visibility_integration_test.go`, and `B4F5B011A11E` for the wire catalog.
+**CLIENT-TESTED** pending for recovery during a scene transition.
+
+The same run passed the Go check that compares the client header and server
+admission constants. Both source trees specify revision 118. The last recorded
+activation remains revision 117. See [current state](current-state.md).
+The affected game package passed vet. The repository layout check passed.
+
+Audit batch closed IN-007, LO-001, LO-002, and VS-003. There are 96 closed
+original defects and 14 open low-severity defects. Next open item is AD-001.
+
+**AD-001. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+Request each configured channel in parallel under the caller's deadline. Keep
+rows and totals from responding channels and mark incomplete overviews as
+partial. Preserve confirmed online accounts when a channel fails to answer.
+Report unconfirmed presence as unknown. Extend the existing panel response
+with an optional `partial` field. See the
+[staff operations contract](server/staff-operations.md#player-filters-and-boss-phase).
+
+**AUTOMATED TESTED.** The focused race run covered a missing peer, a reply
+after the read ended, the partial HTTP responses, and healthy channels over
+local PostgreSQL. Portal type checks, all 117 portal tests, and the production
+build passed. The bundle contains the English and Portuguese status labels.
+Evidence is `build/server-audit-fixes/ad-001/focused-race.log` (`E92320C4619F`),
+`portal-check.log` (`7A8CE5511E48`), `portal-test.log` (`CEE2CD20891E`), and
+`portal-build.log` (`97D464055171`). SHA-256 prefixes are `9CAA0CD3D7C9` for
+`game/channel_staff.go`, `563B2262E606` for `game/control.go`, `230BB1E2EDFF`
+for `control/control.go`, `745E5D3F9CDA` for `webadmin/handler.go`,
+`CA8D0313ECEA` for `admin.ts`, `3314B99B7A0E` for `openapi.yaml`, and
+`3418B46756F0` for `api.generated.ts`.
+
+Audit batch closed AD-001. Next open original item is QT-001.
+
+**QT-001. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+Place item rewards after spending inputs in `game/quest.go` (`CB14EF5C821D`).
+Roll back every mutation if a reward cannot fit.
+**AUTOMATED TESTED.** Both bundled priest exchanges place the reward in the
+released Carry slot. A partial stack or a second reward without space leaves
+the original inventory and gold intact. See
+`build/server-audit-fixes/qt-001-004/focused-race.log` (`3A5E98DD0D7B6`). The
+passing cases used `game/quest_data_test.go` (`22C070C6B297`) and
+`game/quest_execution_edges_coverage_test.go` (`373DF5FE488E`). The obsolete
+precheck assertion was removed in `game/quest_test.go` (`D8F546855819`).
+
+**QT-002. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+After persistence, send changed equipment slots to the owner. Refresh visible
+equipment for the owner and nearby observers in the same gameplay space.
+`game/quest.go` (`CB14EF5C821D`) uses the packet contract linked from CR-003.
+CR-003 covered a cape and an Odin refinement. The quest now covers a weapon
+and a whole kit. The client handlers remain in `TMHumanPackets.cpp` at
+`OnPacketSendItem` and `OnPacketUpdateEquip`.
+**AUTOMATED TESTED.** Verify staged rewards, delayed acknowledgement, owner
+slot payloads, and observer visuals. A certified rejection retains the
+original equipment and emits no equipment update. See
+`build/server-audit-fixes/qt-001-004/trainer-publish-race.log` (`233AFBC357C2`)
+and `game/quest_data_test.go` (`3A3CF08261DC`). The initial fixture failures
+remain in `focused-race.log` (`3A5E98DD0D7B6`) and `trainer-race.log`
+(`BA1806C6393E`). **CLIENT-TESTED** pending for the trainer visual update.
+
+**QT-003. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+Reject prerequisites that reach a cycle or depend on a repeatable quest in
+`model/quest.go` (`FDCF92C767AF`). Check shared chains once.
+**AUTOMATED TESTED.** The focused race log above shows a passing bundled quest
+load and coverage for valid unordered chains, an indirect cycle, and a
+repeatable prerequisite in `model/quest_test.go` (`7564E4FBEABF`).
+
+**QT-004. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+Cap total gold after widened addition in `game/quest.go` (`CB14EF5C821D`).
+Reject oversized reward stacks in `model/quest.go` (`FDCF92C767AF`) and during
+grant staging. **AUTOMATED TESTED.** The focused race log above shows passing
+checks for maximum input gold, exactly 255 reward units, and rollback on an
+oversized second reward. See `game/quest_execution_edges_coverage_test.go`
+(`373DF5FE488E`) and `model/quest_test.go` (`7564E4FBEABF`). The
+[quest contract](server/operations.md#systems) records reward limits and
+prerequisites in `server/operations.md` (`9255A4862486`).
+
+Audit batch closed QT-001, QT-002, QT-003, and QT-004. There are 101 closed
+original defects and nine open low-severity defects. Next open original item
+is GW-004.
+
+The shared gate for AD-001 and the four quest changes passed `go test -p 1
+./... -count=1` with PostgreSQL, `go vet ./...`, and the repository layout
+and local-link check. Evidence under `build/server-audit-fixes/batch-through-qt-004/`
+is `go-postgres.log` (`A47B34CC357B`), `vet.log` (`1A090EFC5D4C`), and
+`layout.log` (`A63726E0DA1F`).
+
+**GW-004. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+Check pending recipients against committed PostgreSQL character identities on
+a five-minute cadence while claims exist. Run the read off the actor. Remove
+only absent UIDs in the active channel through the guild header transaction.
+Keep pending claims when the read or the transaction fails. See the
+[tower war contract](guild-wars.md#tower-war) (`18D0E41DF5DF`). Sources are
+`game/guild_wars.go` (`3D641C15DAE7`), `game/guild_war_medals.go`
+(`7E40F1DC814E`), `game/world.go` (`4204C5BE789B`), and
+`store/postgres_war_medals.go` (`9560DD6C0680`).
+**AUTOMATED TESTED.** Delete a character through the normal selection request
+in an isolated PostgreSQL schema. Retain its claims until cleanup commits.
+Remove that UID and an older orphan, retain the offline full-inventory
+recipient, preserve the other channel, and verify idempotent replay. Evidence
+is `build/server-audit-fixes/gw-004/postgres-race.log` (`79BDD33A1BD9`) and
+`game/guild_war_medals_postgres_test.go` (`34496ED32AAF`).
+
+Audit batch closed GW-004. There are 102 closed original defects and eight
+open low-severity defects. Next open original item is CP-002.
+
+**CP-002. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+Defer the affected account after admission rejection in `game/cp.go`
+(`59BD292038A6`). Keep the recovery deadline and let other due accounts
+proceed on later ticks. Use the existing background delay. See the
+[persistence migration sequence](server/critical-persistence-plan.md#migration-sequence)
+(`82F47B39703D`). **AUTOMATED TESTED.** A full queue, shutdown and invalid
+binding preserve CP and avoid a second submission before the delay. A second
+account proceeds and the first retries once at its next eligible time. The
+activated world also committed CP recovery through local PostgreSQL. Evidence
+is `build/server-audit-fixes/cp-002-ar-001/focused-race.log` (`7FCDE99CE604`)
+and `game/critical_persistence_cp_test.go` (`031F3AB45C3B`).
+
+**AR-001. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+Show the raw draw and effective conversion chance as separate values. Keep
+the conversion thresholds and forced failure on roll 1. Changed files are
+`game/arch_stone_conversion.go` (`CB3EC1F36D7C`), `game/consumables.go`
+(`CBFAEE4E684E`), `game/critical_persistence_equipment_consumables.go`
+(`296810F62600`), `language/en.txt` (`FF3AEBDDBD18`), and `language/pt.txt`
+(`FC331950CCF8`). See the [operations contract](server/operations.md#systems)
+(`2B1AC662CD16`). **AUTOMATED TESTED.** The same race log checks all 100 draws
+for each stone, English and Portuguese notices, and rejection rollback. See
+`game/player_reports_regression_test.go` (`14EC988F4F48`).
+
+Audit batch closed CP-002 and AR-001. There are 104 closed original defects
+and six open low-severity defects. Next open original item is CE-003.
+
+The shared gate for GW-004, CP-002 and AR-001 passed the full Go suite with
+PostgreSQL, vet, and the repository layout and local-link check. Evidence
+under `build/server-audit-fixes/batch-through-ar-001/` is `go-postgres.log`
+(`C6606E76A2A4`), `vet.log` (`1A090EFC5D4C`), and `layout.log`
+(`A63726E0DA1F`).
+
+**CE-003. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+Expire manual start receipts after the existing staff retention period. Reject
+stale revisions before reserving receipt space. An expired successful command
+cannot start a second event because its revision changed at the first start.
+See `game/colosseum_control.go` (`C8D86C084F06`) and the
+[staff feature contract](server/website-feature-status.md#colosseum-and-ox-controls--2026-10-21)
+(`D431D8B37934`). **AUTOMATED TESTED.** A full receipt cache replays current
+replies. Advancing the clock past retention allows a fresh start and rejects
+the old one as stale. The HTTP authorization flow passed. See
+`build/server-audit-fixes/ce-003/receipt-race.log` (`15771FEB59FA`) and
+`game/colosseum_control_test.go` (`F66F84C544C9`). The first run
+(`1DC80286A382`) left the test stage active. The regression now advances
+through the actual event expiry tick.
+
+Audit batch closed CE-003. There are 105 closed original defects and five
+open low-severity defects. Next open original item is IN-008.
+
+**IN-008. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+Reserve reciprocal trade participants after validation. Close the offers only
+after the purchase commits. Use the existing slot write in
+`game/critical_persistence_purchases.go` (`17C536C16BF9`). Apply the same order
+to the synchronous path in `game/hell_store.go` (`D05AA868DA3A`). See the
+[Hell Gate store contract](protocol/hell-gate-store.md#existing-persistence-path)
+(`9215A9153868`). **AUTOMATED TESTED.** A stale merchant and a rejected write
+preserve both offers. A real PostgreSQL commit preserves both until actor
+acknowledgement and then closes the trade and publishes the purchase once.
+Evidence is `build/server-audit-fixes/in-008/focused-postgres-race.log`
+(`4F3CD0ACD610`) and `game/critical_persistence_purchases_test.go`
+(`AF3C6D85384E`).
+
+Audit batch closed IN-008. There are 106 closed original defects and four
+open low-severity defects. Next open original item is LH-001.
+
+The CE-003 and IN-008 follow-up gate passed package vet, the repository layout
+and local-link check, and `git diff --check HEAD`. Evidence under
+`build/server-audit-fixes/batch-through-in-008/` is `vet.log` (`1A090EFC5D4C`)
+and `layout.log` (`A63726E0DA1F`).
+
+**LH-001. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+Give each World ownership of its login history worker. Close its queue at
+shutdown and let it finish accepted writes within two seconds. Cancel overdue
+writes and count shutdown drops separately from queue overflow. Keep the
+World actor free to process shutdown work for other channels. See
+[login history](server/staff-operations.md#account-page-and-saved-items).
+
+**AUTOMATED TESTED.** A standalone World drained two records and closed its
+worker before replying. Repeated shutdown succeeded. In a two-channel cluster,
+a stalled write was cancelled, two records were counted as dropped, and the
+other channel wrote its record. Nonblocking enqueue and PostgreSQL account
+history passed with the race detector. Evidence is
+`build/server-audit-fixes/lh-001/focused-race-postgres.log` (`44ED62C2FDAF`).
+SHA-256 prefixes are `CA80C45B167B` for `game/login_history.go`, `0561EB39A61A`
+for `game/world.go`, `EB0C562973B4` for `game/channel_cluster.go`, `4FAA64BF788A`
+for `game/shutdown.go`, `4E65785DCD7B` for `game/login_history_coverage_test.go`,
+`20596F8F5485` for `game/staff_ops_test.go`, and `3F219A22F667` for
+`server/staff-operations.md`.
+
+Audit batch closed LH-001. There are 107 closed original defects and three
+open low-severity defects. Next open original item is WC-001.
+
+**WC-001. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+Use the World portal selector in the staff zone endpoint. Align the exact
+block to the attribute grid. Apply the one-tile margin after all exact
+matches. Return the selected configured route with its destination and fee.
+See [cell rules](server/staff-operations.md#world-map-instances-and-content-index).
+
+**AUTOMATED TESTED.** The authenticated zone endpoint returned the installed
+Noatum route at its source, aligned edge, and diagonal margin. An exact
+neighbor replaced the overlapping margin, and a tile outside the range had
+an empty route list. The game selector, fee, coordinate bounds and portal
+consumer tests passed. Evidence is
+`build/server-audit-fixes/wc-001/portal-selection.log` (`7DD44DC2DB38`).
+SHA-256 prefixes are `9F7140F4B423` for `model/teleport.go`, `7BAD2AE345AF`
+for `model/model.go`, `8473A7A6E4EA` for `staffcontent/zones.go`,
+`6DC6FCD4DC8A` for `game/teleports.go`, `90B43592F687` for `game/kefra.go`,
+`CEAA95398864` for `game/kefra_access.go`, `C22FFCDDEF73` for
+`game/hell_gate_portals.go`, `E2FCC1332BC5` for `game/teleports_test.go`,
+`C3691862791B` for `game/big_cube_entry_test.go`, `E9197E9B8478` for
+`game/kefra_access_test.go`, `0ACEE4F1DF5E` for `game/hidden_valley_test.go`,
+`0B95BD9A9D83` for `webadmin/world_content_test.go`, and `FFBD75723119`
+for `server/staff-operations.md`.
+
+Audit batch closed WC-001. There are 108 closed original defects and two
+open low-severity defects. Next open original item is WA-002.
+
+**WA-002. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+Use one GET and HEAD predicate for origin checks, read authorization and
+dispatch. Let ServeMux enforce the configured write methods. Preserve CSRF
+and content-type validation on mutations. See
+[staff HTTP operations](server/staff-operations.md).
+
+**AUTOMATED TESTED.** A loopback HTTP server returned status 200, JSON
+headers, and an empty body for authenticated HEAD on the affected routes
+and the read-only account directory. Missing authentication returned 401,
+a write without CSRF returned 403, and HEAD on a write-only route returned
+405. The race test passed. Evidence is
+`build/server-audit-fixes/wa-002/head-race.log` (`57725C64E68B`).
+The initial account directory fixture lacked its read capability
+(`http-methods-race.log`, `A81924A8B425`). The other checks in that run passed.
+
+SHA-256 prefixes in `internal/webadmin` are `C9CC041B3827` for `handler.go`,
+`124FA815C7D7` for `bosses.go`, `24E7A6B5C37F` for `colosseum.go`,
+`86871F2251BD` for `global_drop.go`, `13463598F8B3` for `npc_definitions.go`,
+`FBE4C63025BC` for `ox_event.go`, `7174B42BF5E3` for
+`persistence_recovery.go`, `3E2B026CA4BD` for `quiz.go`, `3D37B6EE44F1`
+for `premium.go`, `A8DD37AD375E` for `world_content.go`, `ED6D0F34210B`
+for `pvp_door.go`, `799866AE06AF` for `staff_ops.go`, and `E817B6B438BA`
+for `read_methods_test.go`. The staff operations document is `4AF6591ADBC8`.
+
+Audit batch closed WA-002. There are 109 closed original defects and one
+open low-severity defect. Next open original item is WA-003.
+
+**WA-003. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+Run audit and login retention separately from the audit writer. Cancel
+retention on close. Give the writer five seconds to drain accepted entries.
+Log backlog at the deadline. Count queue overflow and shutdown loss in
+separate counters. Keep stderr as the audit authority. See
+[audit history](server/staff-operations.md#audit-history).
+
+**AUTOMATED TESTED.** A blocked retention call allowed new audit appends.
+Graceful close cancelled that call and drained the writer. A stalled write
+reported one queued entry at the deadline and counted two shutdown drops
+after cancellation. The overflow, retention bounds, and PostgreSQL audit
+history checks passed with the race detector. Evidence is
+`build/server-audit-fixes/wa-003/retention-race-postgres.log` (`AD5E91325AF0`).
+
+SHA-256 prefixes in `internal/webadmin` are `C96BE5C4E8A9` for `handler.go`,
+`8DBC06C89A6E` for `staff_ops.go`, `09B2FD3CE245` for `account_history.go`,
+`B14600819B93` for `audit_writer_edges_coverage_test.go`, `E3A9CDCDD4F8` for
+`audit_reproducers_and_edges_test.go`, `12A61E6764BB` for `staff_ops_test.go`,
+and `9E30CAB9CDCF` for `account_history_test.go`. The staff operations
+document is `1464FDFD09D5`.
+
+Audit batch closed WA-003. All 110 original defects have a closed disposition.
+The remaining validation items are CH-001, CR-002, and GW-005. Next open
+item is CH-001.
+
+The LH-001 through WA-003 integration gate passed the full Go suite with
+PostgreSQL, `go vet ./...`, the layout and local-link check, and
+`git diff --check HEAD`. Evidence under
+`build/server-audit-fixes/batch-through-wa-003/` is `go-postgres.log`
+(`F01EE6942369`), `vet.log` (`E3B0C44298FC`), and `layout.log`
+(`FE2BCACAD1FE`).
+
+**CH-001. Expected behavior. STATICALLY VERIFIED.**
+Keep the cap and exclusion of both challenge principals in
+`game/player_challenge.go`. The supplied `TMSRVIN.c` lines 77244–77285
+select the highest supporting level, apply the advanced formula, cap each
+rating at 2, and compare the results for modes 1 and 2. The saved thunk map
+resolves `0x4B1668` to `0x4C61D0`. The body at lines 20085–20088 checks
+whether the final face digit exceeds 5. The reference executable SHA-256 is
+`27EE313BB4B4D4A0D897DAC9A188D8249068CE701311CBDA1E24AD28C5E43642`.
+
+Two rosters without support both rate 0. For full rosters a supporting
+level of 10 and one of 300 produce the same cap. Ordinary level 1 rates 1.
+Advanced level 1 rates 2. The Go adapter rates the roster admitted to the
+match. The reference iterates party slots before arena placement. The
+finding concerned the formula and the two principals. Source
+`game/player_challenge.go` is `CFC9F5528CDF`. See the
+[challenge contract](guild-wars.md#noatum-and-player-challenge-runtime)
+(`D0656B1F3160`).
+
+Audit batch resolved CH-001. Next open item is CR-002.
+
+**CR-002. Suspicion confirmed and corrected locally. `MODERNIZACAO_COMPATIVEL`.**
+**STATICALLY VERIFIED.** The supplied 7.59 `TMSRVIN.c` lines 50872–50923
+change the Soul configuration, recalculate the score, and send it in the
+same operation. The Go Ehre handler now recalculates an active Soul Limit
+after the recipe commits. Keep the original effect expiration. Publish the
+new score to the owner and observers. See the
+[Soul Limit contract](server/kibita-soul.md#learn-soul-limit-with-a-secret-stone).
+
+**AUTOMATED TESTED.** Synchronous and critical commits updated STR and INT
+while keeping current HP and the same affect. While the database proposal
+was held, the live configuration and score stayed unchanged. Rejections
+kept the prior score. The owner and observer each received one score packet
+on commit. Later damage-state recalculation preserved the settled bonuses.
+The focused race test passed. Evidence is
+`build/server-audit-fixes/cr-002/soul-score-race.log` (`E111FF8587FB`).
+The first fixture inspected encrypted frames (`active-soul-race.log`,
+`CAE4D8896048`). The existing Soul tests in that run passed.
+
+SHA-256 prefixes are `10EB1E0C1865` for `game/crafting_advanced.go`,
+`CB238192A31E` for `game/critical_persistence_advanced_crafting.go`,
+`DEFE4F447643` for `game/critical_persistence_advanced_crafting_test.go`,
+and `DB90DC27BCE6` for `server/kibita-soul.md`.
+**CLIENT-TESTED** remains pending for score and effect presentation.
+
+Audit batch resolved CR-002. Next open item is GW-005.
+
+**GW-005. Expected behavior. STATICALLY VERIFIED. AUTOMATED TESTED.**
+The final eligible Noatum observation defines the capture. The local 7.59
+`TMSRVIN.c` checks eligibility at line 68586 and awards the seal at lines
+68742–68784 in the same call. The reference executable SHA-256 is
+`27EE313BB4B4D4A0D897DAC9A188D8249068CE701311CBDA1E24AD28C5E43642`.
+`guild_war_noatum.go` submits the resulting capture as a guild transaction.
+The actor publishes the committed result after it installs the new registry.
+Player movement, death, and disconnect after submission leave that result valid.
+
+`guild_war_noatum_postgres_test.go` checked a missed final observation,
+followed by a valid capture. It delayed application of the PostgreSQL result
+until the leader left the tile, died, and disconnected. Ownership and fame
+changed once in the live and reloaded registries. Later samples queued no
+write. `TestCastleDomainCriticalAcknowledgement` covers certified rejection.
+The focused race run with PostgreSQL passed. Evidence is
+`build/server-audit-fixes/gw-005/capture-ack-race-postgres.log` (`D230FE3374F4`).
+The first fixture injected an extra completion and triggered the queue's
+maintenance guard. The final fixture repeats normal samples after settlement.
+
+The gameplay code retains the existing capture rule. Updated its description
+in `guild_war_castle.go` and the [guild wars contract](guild-wars.md#noatum-and-player-challenge-runtime).
+**CLIENT-TESTED** remains pending for seal and settlement presentation.
+
+Audit batch resolved GW-005. All five validation items have a closed
+disposition. No audit defect ID remains open.
+
+### Server audit closeout
+
+The audit covered 450 files and 99,721 lines in the daemon and its embedded
+inputs at the recorded baseline. The inventory excluded 16,870 files and
+2,900,546 text lines. These include installed dependencies, test inputs,
+runtime data, generated files, documentation, and separate tools and portals.
+The review has zero pending files and lines. See the historical inventory
+and file ranges under `build/server-static-audit/`.
+
+| Queue | Corrected locally | Specified or expected behavior | Open |
+| --- | ---: | ---: | ---: |
+| High severity | 4 | 0 | 0 |
+| Medium severity | 60 | 1 | 0 |
+| Low severity | 45 | 0 | 0 |
+| Items initially requiring validation | 2 | 3 | 0 |
+| Total | 111 | 4 | 0 |
+
+The [server optimization plan](server/server-correction-plan.md#server-source-audit-optimization-plan)
+assigns the 54 historical opportunities to delivery or backlog. **PE-036 is
+closed.** The unreachable leader branch is absent. The guild membership check
+still protects concurrent changes.
+[Kingdom persistence](../SOURCE/SERVER/internal/game/critical_persistence_kingdom.go).
+
+**STATICALLY VERIFIED.** The ordinary connection sequence aligns on the
+7.48.118 source pair. The last documented activation is 7.48.117. See
+[current state](current-state.md#source-and-candidate).
+
+| Stage | Current source verdict |
+| --- | --- |
+| Endpoint and TCP | Matches for configured IPv4 addresses and game ports. |
+| InitCode and framing | Matches on the four-byte little-endian InitCode, packet header, and login frame encoding. |
+| Build admission | `0x20D` carries protocol 748 and build `0x02EC0076`. The server accepts that line at revision 118 or later. The selector requires four-character credentials. The authenticator also supports shorter legacy values. |
+| Account authentication and selection | The actor keeps one authentication phase through settlement and reload. `0x10A` transitions the client to character selection. See HS-004. |
+| Character selection and world entry | `0x213` requests the slot. `0x114` confirms the slot and its guild before the field opens. Player projections preserve the thirteenth name character and CP. See HS-001 and HS-002. |
+| Initial field frames | Field setup precedes later world updates. The confirmation carries all 20 shortcuts across its two segments. See HS-003. |
+| Optional integrity exchange | Request `0x1C1` and response `0x2C2` agree on the 24-byte frame. Runtime loading of the probe animation remains pending. |
+
+**AUTOMATED TESTED.** The admission and entry tests passed in
+`build/server-audit-fixes/handshake-focused-race.log` (`3AB4FDC99FFB`).
+The Release client build with `-NoDeploy` and its architecture gate passed in
+`client-entry-build.log` (`985E8C990E8B`) in the same directory. The client
+artifact hash starts with `8EA1E5D60199`. See the later batch receipts for
+server results and PostgreSQL scenarios.
+
+The full Go suite with PostgreSQL and `go vet ./...` passed through WA-003.
+After CR-002 and GW-005, `go test -p 1 ./internal/game ./internal/model -count=1`
+passed with PostgreSQL in `build/server-audit-fixes/final/go-game-model-postgres.log`
+(`2ABB2AF590E2`). Vet passed for both packages. The layout and local links
+passed in `final/layout.log` (`FE2BCACAD1FE`). `git diff --check HEAD` passed.
+
+**CLIENT-TESTED** remains pending for the exact 7.48.118 pair. Exercise
+accepted and rejected login, both name views, delayed selection with distinct
+guilds, the first shortcut display, and the optional integrity asset.
+The MV-002 catch-up behavior under high latency also awaits in-game acceptance.
+
+### Server optimization phase 1
+
+**PE-045. Implemented and validated locally. `MODERNIZACAO_COMPATIVEL`.**
+Session issuance in `webadmin/handler.go` updates state under the mutex and
+writes the response after release. Login uses the capabilities from the
+verified staff record. See the [staff session contract](server/staff-operations.md#staff-sessions).
+
+**STATICALLY VERIFIED. AUTOMATED TESTED.** Before the change, both anonymous
+issuance and login blocked an unrelated staff recheck past the 250 ms fixture
+limit. In both corrected cases the recheck returned while the response was
+still held. Staff reads before the login response fell from two to one.
+The focused race run also passed session capacity, expiry, address binding,
+replacement, logout and revocation. Evidence under
+`build/server-optimization-phase1/pe-045/` is `before.log` (`CAEF653DFCA1`)
+and `after-race.log` (`B6B7B6C8DD18`). The timings describe the controlled
+fixture. **CLIENT-TESTED** does not apply to this internal web change.
+
+**CL-004. Implemented and validated locally. `MODERNIZACAO_COMPATIVEL`.**
+`game/channel_outbox.go` and `store/postgres_channel_messages.go` use separate
+command and reply readers. Each delivers one page before reading another.
+The forward cursor and short-page upper bound share a database snapshot.
+The recent scan has a fixed upper ID. Reads and delivery observe cancellation.
+See the [channel message contract](server/server-correction-plan.md#w9-phase-4-status--channel-messages-2026-11-01-source-only).
+
+**STATICALLY VERIFIED. AUTOMATED TESTED.** Before the change the first
+command was still waiting at 250 ms while the next read was held. After the
+change all 500 commands of the first page arrived in order during that hold.
+With a full actor queue, the reply arrived ahead of 1,505 queued commands.
+All commands then arrived in order. The race tests with PostgreSQL covered
+channel delivery, duplicate suppression, a blocked read deadline and a
+late commit with a lower ID than the delivered cursor. A separate race test
+canceled delivery while the actor queue was full and left the queue intact.
+Evidence under `build/server-optimization-phase1/cl-004/` is `before.log` (`A8DD30526C55`),
+`after-race-postgres.log` (`49275202FEB1`), `late-commit-postgres.log`
+(`8826FDB04ED0`) and `cancel-delivery-race.log` (`3A57905133C2`).
+The 250 ms bound is from the controlled fixture.
+**CLIENT-TESTED** remains pending for player-visible cross-channel delivery.
+
+**PE-010. Implemented and validated locally. `MODERNIZACAO_COMPATIVEL`.**
+`game/nightmare_run_history.go` keeps known party counters through the longest
+applicable admission window and the existing combat recovery period. The actor
+checks at most once per minute during its periodic instance flush. Pruning
+waits for outstanding globals writes and persists through the channel's globals
+row. See the [instance behavior](server/operations.md#systems).
+
+**STATICALLY VERIFIED. AUTOMATED TESTED.** In the same PostgreSQL fixture, an
+idle-channel flush originally left 173 counters and 8,089 serialized JSON bytes.
+After pruning, reload returned 6 counters and 240 JSON bytes, also after 48 more
+hourly occurrences. This measures the counter map only. The race tests covered
+admission rejection across the hour, recovery cutoff, a repeated local-clock
+window, queue rejection and retry, and neighbor-channel isolation. Untimed,
+unknown and malformed keys survived reload. Evidence under
+`build/server-optimization-phase1/pe-010/` is `before.log` (`668E13926606`) and
+`after-race-postgres.log` (`7F9E9DACDE5D`). **CLIENT-TESTED** remains pending for
+in-game admission and reconnect acceptance.
+
+**Shared gates.** The full Go suite passed in 30 packages with PostgreSQL.
+`go vet` and the repository layout and link checks passed. The receipts in
+`build/server-optimization-phase1/` are `full-postgres.log` (`8A7DDC33DEC4`),
+`vet.log` (`2095D5302E46`) and `layout.log` (`B324041CC88B`). The files validated
+on `main` at `95276538c` are identified in `source-manifest.log` (`E6980E352F51`).
+The existing local client settings warning remains in the layout receipt.
+
+### Server optimization phase 2
+
+**PE-025. Implemented and validated locally. `MODERNIZACAO_COMPATIVEL`.**
+The autosave slice filters by bucket and retry deadline before reading write
+reservations. The account fence and queue admission read UIDs by character
+index. The UID collection normalizes the account name once per account.
+
+**STATICALLY VERIFIED. AUTOMATED TESTED.** Across five single-CPU runs, a slice
+with 900 accounts and the selected bucket fenced went from 1,021.9 to 36.3 µs
+median. The isolated four-character write fence went from 297.5 to 131.6 ns
+median. Allocations stayed at zero for the slice and two for the isolated check.
+The race tests covered bucket distribution, sibling and removed sidecar UIDs,
+duplicate UID rejection, certified retry and PostgreSQL write ordering.
+Evidence in `build/server-optimization-phase2/` uses the `pe-025-` prefix.
+
+**PE-029. Implemented and validated locally. `MODERNIZACAO_COMPATIVEL`.**
+The timed item sweep finds expired slots before taking a snapshot. The proposal,
+acknowledgement and synchronous fallback use the same removal list.
+
+**STATICALLY VERIFIED. AUTOMATED TESTED.** Across five runs with 64 accounts
+and no expired items, the staged sweep went from 547.8 to 56.0 µs median and
+from 2,310,440 to 2,344 bytes per sweep. The synchronous sweep went from
+331.7 to 53.5 µs median and from 1,315,112 to 2,344 bytes. Race tests covered
+all item locations, paused fairies, refusal, retry, login rollback and held
+or unknown writes. Evidence uses the `pe-029-` prefix.
+
+**PE-033. Implemented and validated locally. `MODERNIZACAO_COMPATIVEL`.**
+The war economy checks the weekly calendar, legacy reset marker and bid
+migration before cloning the registry.
+
+**STATICALLY VERIFIED. AUTOMATED TESTED.** The idle economy heartbeat with
+100 guilds and 24 members each went from 39.7 µs to 142.4 ns median and from
+190,608 to 16 bytes across five runs. Race tests covered the upgrade baseline,
+marker synchronization, registration close, weekly reset, channel scope,
+acknowledgement and rejection. Evidence uses the `pe-033-` prefix.
+
+**PE-005. PostgreSQL measurement complete. Ledger batching deferred.**
+Three paired fixture runs exercised the normal batch save with a leased
+four-character account and its sidecar. Idle saves skipped 24 of 25
+transactions in each run. Changed EXP with identical items and names used
+30 SQL calls per save, including 22 character and name calls, one ledger read
+and zero ledger writes. Moving two items used 33 calls, including three ledger
+writes. Median save time was 1.01 ms idle, 4.39 ms for EXP and 4.70 ms for
+item moves. The existing eight-account ledger writer benchmark measured
+44.75 ms median per batch. See `pe-005-postgres.log` for per-stage timings.
+
+**AUTOMATED TESTED.** The normal save benchmark verifies the lease, commits,
+skip behavior and expected ledger writes on PostgreSQL. Character and name
+maintenance makes most SQL calls. The isolated writer does not measure
+worker queueing, parking or contention under channel load. Keep production
+SQL as it is until a matched profile shows where worker time goes.
+
+**PE-024. Implemented and validated locally. `MODERNIZACAO_COMPATIVEL`.**
+`consumables.go` shares the restore calculation with staged writes.
+`critical_persistence_basic_consumables.go` checks Cancellation, cooldown
+and available HP or MP before making an account proposal. The live account
+still changes only after a successful acknowledgement.
+
+In five paired runs for a four-character account, median admission fell
+from 6.62 to 0.55 µs at full resources, 6.54 to 0.57 µs under Cancellation
+and 6.77 to 0.58 µs during cooldown. Each refusal fell from 36,320 to 576 B
+and from ten to six allocations. Accepted admission measured 121.3 and
+130.1 µs with overlapping run ranges and the same 147,240 B and 54
+allocations. The benchmark alone does not establish an accepted-path change.
+
+**AUTOMATED TESTED.** The focused race suite covered partial restoration,
+clamping, the exact cooldown boundary, cancellation, inventory resync and
+legacy rollback. The same run passed PostgreSQL commit and ledger rejection
+for other staged consumables. Evidence uses the `pe-024-` prefix.
+
+**PE-027. Implemented and validated locally. `MODERNIZACAO_COMPATIVEL`.**
+`critical_persistence_account_mutation.go` runs the producer check at
+admission. It compares retained account, coin and trade state at settlement.
+`indexed_use_items.go` copies the live character for Adamantite rollback
+only on the synchronous path.
+
+Median accepted admission fell from 115.3 to 19.3 µs and 110,768 to
+75,024 B with one account. With a reciprocal trade it fell from 231.3 to
+34.2 µs and 218,368 to 146,880 B. Producer refusal fell from 103.5 to
+8.7 µs without trade and from 216.1 to 14.1 µs with trade. These benchmarks
+measure admission and fixture cleanup without worker I/O.
+
+**AUTOMATED TESTED.** The focused race suite verified the producer check at
+admission and both settlement outcomes. It covered retained offers, stale
+identity, unknown results, gate reservation and staged and synchronous
+Adamantite settlement. Evidence uses the `pe-027-` prefix.
+
+**WF-002. Implemented and validated locally. `MODERNIZACAO_COMPATIVEL`.**
+`wire/drop_list.go` checks the monster mask by byte. Item listings check
+the reserved bits and copy only an accepted mask.
+
+Median parser time fell from 5,812 to 289.7 ns for monster listings and
+from 5,681 to 70.5 ns for item listings. A reserved tail bit fell from
+5,877 to 49.1 ns and from eight to zero allocated bytes. Accepted queries
+still allocate eight bytes for the fixture search text.
+
+**STATICALLY VERIFIED.** Keep both versions, detail offsets, the result
+layout and the existing parse-before-cooldown order.
+**AUTOMATED TESTED.** The race suite verified each individual mask bit in
+both versions and list modes. It also checked exact details, paging,
+cooldown, malformed frames and the read-only actor path.
+Evidence uses the `wf-002-` prefix.
+
+**WF-001. Implemented and validated locally. `MODERNIZACAO_COMPATIVEL`.**
+`wire/codec.go` and `wire/skill_hits_wide.go` write the native prefix
+and wide damage into one packet buffer.
+
+Median physical attack serialization fell from 52.2 to 31.4 ns and
+112 to 64 B. Flank fell from 56.4 to 35.6 ns and 128 to 80 B. Single
+skills fell from 51.3 to 37.0 ns and 112 to 64 B. The 13-target skill
+fell from 256 to 160 B with overlapping times of 198.0 and 199.7 ns.
+All four cases use one allocation, down from two.
+
+**STATICALLY VERIFIED. AUTOMATED TESTED.** The 38-packet corpus matched
+the baseline SHA-256 `178725deef28ad1a7f1787a2120c4838ad29ac9d2506b658d260da64d0a1e0a4`.
+The race suite covered layout, target order, overflow, misses, healing,
+physical handlers and PvP across class pairs. Evidence uses the `wf-001-`
+prefix. **CLIENT-TESTED** remains pending for live rendering.
+
+**PE-013. Implemented and validated locally. `MODERNIZACAO_COMPATIVEL`.**
+`drops.go` reads citizenship, equipment gems and the Huntress passive
+once, when the first eligible carry item is reached. It checks the timed
+fairy at the original roll and item-option decision points.
+
+For 32 eligible carry entries that miss, the median fell from 508.0 to
+80.8 ns per entry. The fixture retained one allocation of 9,472 B per
+kill. The fixed-seed fixture matched the baseline item effects, inventory,
+ground fallback, gold cap, drop order and random draws with an active
+fairy and with a fairy that expires during the kill.
+
+**STATICALLY VERIFIED. AUTOMATED TESTED.** The focused race suite covered
+ordinary loot, boss fallback, gems and fairy lifetime. The PostgreSQL
+kill suite covered commit, rejection and lost acknowledgements after
+each outcome. Evidence uses the `pe-013-` prefix.
+
+**Shared gates.** The full Go suite passed in 30 packages with isolated
+PostgreSQL. Vet, repository layout and local links passed. Evidence in
+`build/server-optimization-phase2/` includes `full-postgres.log`
+(`B45511F54E5A`), `vet.log` (`2095D5302E46`) and `layout.log`
+(`B324041CC88B`). The layout receipt preserves the existing warning for
+local client settings.
+
+`source-manifest.log` (`7E84D4FEE5D1`) records the working source on
+`main` at `95276538c` and Go 1.26.11 on Windows. The Go benchmarks
+compare five single-CPU runs per variant in the same working tree.
+Matched channel and room load, worker queueing and client rendering
+remain pending. Use the local timings for the measured fixtures.
+
+### Server optimization phase 3
+
+Use `build/server-optimization-phase3/` for profiles, raw counters,
+benchmark fixtures and test logs. The comparison starts from local
+`main` at `95276538c09099b2e734415976987c6c707b4964`, with 392 tracked
+changes and 54 untracked entries already present. Go 1.26.11 built the
+server and load generator from this tree.
+
+The TCP trial uses two loopback endpoints in one channel cluster, an
+isolated PostgreSQL 18.6 schema per run, and 120 Foema bots per channel.
+Each round uses a 36-second ramp, 110-second duration and 50% movement
+mix. A plateau starts after ten consecutive full-population snapshots.
+Each CPU profile spans 40 seconds. Compare counters over the same
+window and sample retained heap after an explicit GC. Private room
+fixtures execute the same game functions in two channel worlds.
+
+**PE-009. Implemented and validated locally. `MODERNIZACAO_COMPATIVEL`.**
+Instance perception resolves the stage and center once per member scan.
+Target selection uses the authoritative member iteration and keeps its
+runtime, distance, visibility and tie checks.
+
+**STATICALLY VERIFIED. AUTOMATED TESTED.** Five runs across two channel
+worlds used six overlapping rooms per channel, 12 members and 36 mobs
+per room, and 48 public players per channel. Median time fell from
+211.55 to 140.85 µs per combined scan (33.4%). Both versions allocated
+zero bytes and returned the same checksum. The race suite checked the
+live target filter, the stage override, tie order, Hide expiry, public
+visitors, concurrent chamber isolation and Nightmare cleanup.
+See `focused-before.log`, `pe-009-candidate.log` and `pe-009-race.log` in
+`build/server-optimization-phase3/`.
+
+**PE-012. Implemented and validated locally. `MODERNIZACAO_COMPATIVEL`.**
+The Rune Track refill scan checks the generator label before reading
+`mobsByID`. The live count uses the same HP and death checks.
+
+**STATICALLY VERIFIED. AUTOMATED TESTED.** Five runs used two populated
+rooms per channel, at 69 and 60 mobs, with the installed Uxmal generators.
+Median time for the four refill passes fell from 403.82 to 164.21 µs
+(59.3%). This fixture measures full rooms. It does not time new spawns.
+The race suite passed production population validation, all seven room
+objectives and objective marchers. See `focused-before.log`,
+`pe-012-candidate.log` and `pe-012-race.log`.
+
+**PE-016. Implemented and validated locally. `MODERNIZACAO_COMPATIVEL`.**
+Prepared worlds index their own NPC definitions by normalized name. Each
+key retains the first match and the pointer to the live channel definition.
+Permanent generator binding keeps its existing exact-name precedence.
+
+**STATICALLY VERIFIED. AUTOMATED TESTED.** The installed catalog, terrain
+and Uxmal content produced 116 mobs per burst across two channels. In
+five single-CPU runs, median time fell from 2.537 to 0.289 ms (88.6%).
+Allocated bytes fell from 757,750 to 347,422 per burst. Allocations fell
+from 27,249 to 344. The fixture has no socket observers. The race suite
+checked aliases, first-match precedence, case, live updates, and pointer
+ownership across channels. See `extra-focused-before.log`,
+`pe-016-candidate.log` and `pe-016-race.log`.
+
+#### Public two-channel comparison
+
+The first four trials alternated the baseline and the two-change build
+with PE-009 and PE-012. Two more trials checked the final build against
+the baseline in reverse order. Each admitted all 240 bots and reported zero
+unexpected disconnects or errors. The sampled windows had no world panics,
+rejected or indeterminate durability outcomes, or empty pool acquisitions.
+
+| Trial | Queue p99 (ms) | Handler p99 (ms) | Tick p99 (ms) | Loop lag p99 (ms) | Sampled CPU (s) | Allocated (MiB) | Retained (MiB) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Baseline 1 | 5 / 5 | 1 / 1 | 5 / 25 | 1 / 5 | 3.82 | 256.0 | 141.03 |
+| PE-009 and PE-012, 1 | 5 / 5 | 1 / 1 | 10 / 10 | 1 / 10 | 4.82 | 250.3 | 145.17 |
+| Baseline 2 | 5 / 5 | 1 / 1 | 5 / 10 | 5 / 5 | 3.74 | 248.6 | 149.28 |
+| PE-009 and PE-012, 2 | 5 / 5 | 1 / 1 | 10 / 10 | 1 / 10 | 4.94 | 251.5 | 137.82 |
+| Final with PE-016 | 1 / 5 | 1 / 1 | 5 / 10 | 5 / 5 | 4.16 | 256.2 | 137.78 |
+| Baseline recheck | 5 / 5 | 1 / 1 | 10 / 10 | 1 / 5 | 4.17 | 249.1 | 153.82 |
+
+Each latency pair reports channel 1 and 2 histogram upper bounds. The
+writer and persistence worker account for much of the initial sampled
+CPU difference. The Windows process counter measured 4.58 seconds
+for the final build and 5.75 for the baseline recheck. The sampled CPU
+increase did not recur with the final build. These runs establish
+the public latency bounds and admission results. Treat global CPU and
+heap effects as inconclusive. See `paired-summary.log`,
+`public-cpu-crosscheck.log` and each trial's `comparison.json`.
+
+PE-005 remains closed for the measured SQL decision. Across all six
+trials, autosave worker p99 was in the 5–10 ms buckets. Queue p99 before
+the worker used 25 ms in three rounds and 50, 100 and 225 ms in the others.
+The public trace does not attribute that tail to ledger statements.
+Keep the existing SQL decision.
+
+#### Conditional backlog decisions
+
+| ID | Disposition and evidence |
+| --- | --- |
+| PE-019 | Defer a live membership index. PE-009 removed the repeated member check and showed a gain without new state. Leave entry, restore, rollback and exit ownership as it is. |
+| PE-011 | Defer. The TCP profile did not exercise offline Nightmare return hints or queued war medals. The UID lookup uses the channel index for hits and a repair scan for misses. Measure the real miss rate before changing that fallback. |
+| PE-015 | Defer. The TCP cohort used movement and combat. It did not measure item transfer, inventory copy or mutation admission with trade. |
+| PE-023 | Defer. The cohort did not measure accepted or rejected inventory consumable dispatch. A comparison must use the actual rule mix and include rejected uses. |
+| PE-017 | Defer. The combat sample combines skills and movement. It does not isolate the area target set, ordering or deduplication cost. |
+| PE-018 | Defer. The sample lacks representative lethal combat and cannot isolate duplicate collection of reward accounts. |
+| PE-020 | Defer. The sample lacks isolated score derivation and target refresh measurements. |
+| PE-007 | Defer. The public cohort does not write keyed instance state. Test a held write with unrelated runtimes in both supported process layouts before changing acknowledgement copies. |
+| PE-032 | Defer. The separate tower fixture covers a stable war window. It does not exercise repeated combat membership resolution. |
+| PE-034 | Defer. The stable war fixture has no large keyed guild write or retry. |
+| PE-035 | Defer gate and tower indexing. Five runs with an active tower window, 7,000 mob entries and 400 ground items per channel spent 93.09 µs median across two once-per-second heartbeats. The fixture does not measure active siege actions. |
+| TR-002 | Defer output diagnostics changes. The public profile measures the writer, whose cumulative samples include framing and I/O. It does not establish a material cost for timing buckets. |
+| TR-003 | Defer inbound validation changes. Its cumulative cost was zero to two 10 ms CPU samples per 40-second window. Keep the current accepted frame variants. |
+| PE-043 | Defer rate-key changes. Normal movement, combat and admission did not show a rate-key hotspot. Chat or deliberately rate-limited traffic needs its own measurement. |
+| PE-040 | Defer catalog pools. The public cohort did not buy from the Hell Store. Keep the current ordered draw until purchase profiling supports a change. |
+
+The PE-027 settlement follow-up measured the real acknowledgement callback
+with four-character accounts. Five runs across two worlds took 205.05 µs
+and 71,520 bytes per pair of single-account checks. Reciprocal trade took
+433.41 µs and 143,040 bytes per pair. The fixture excludes database I/O,
+reservation release and packet publication. This measures local allocation
+cost. Trade settlement frequency under live load remains unknown. Keep
+the existing comparator and the closed admission result. See
+`extra-focused-before.log`.
+
+#### Validation
+
+**AUTOMATED TESTED.** The affected Go game package passed with the
+local PostgreSQL test service configured. The package run excluded the
+ten tests already covered by the three focused race runs. Package vet
+passed. The PostgreSQL receipt confirms removal of the six TCP schemas.
+See `game-postgres.log`, `vet.log` and `postgres-receipt.log`.
+The source manifest and per-trial receipts record source and binary hashes.
+
+**2026-12-01. AUTOMATED TESTED.** A focused server fixture attached two
+worlds to one channel cluster and decoded encrypted outbound 7.48
+frames from each session queue. A test clock controlled event ticks. The
+fixture and separate race-test logs are in `build/server-optimization-phase3/`.
+
+| ID | Result in channels 1 and 2 | Evidence |
+| --- | --- | --- |
+| PE-009 | Passed. The Magic Chamber monster acquired the nearest room member and sent one attack frame to each member. The public visitor on the same tile and the other channel received no frames. Both channels used the same runtime and actor IDs. | `pe-009-server-packets.log` |
+| PE-012 | Passed. Both Rune Track members received the death frame before removal. The next tick published one replacement for installed generator 5802. A subsequent tick produced no duplicate. The public visitor and the other channel received no frames. | `pe-012-server-packets.log` |
+| PE-016 | Passed. Both Rune Track members received one 328-byte creation frame from installed generator 5799. The name, mesh, level and HP matched the `HellAmonChief` definition. The public visitor and the other channel received no frames. | `pe-016-server-packets.log` |
+
+**CLIENT-TESTED remains pending.** The native 7.48.118 client displayed
+both local channel choices. The request shifted to server-side checks
+before world entry. The gameplay checks used test sessions.
+
+### Server optimization phase 4
+
+On 2026-12-01, the inventory batch started from local `main` at
+`95276538c09099b2e734415976987c6c707b4964`. The tree had 393 tracked
+changes and 54 untracked entries. Go 1.26.11 built both sides of each
+comparison. Nine matched pairs alternated run order on one logical
+processor. Each fixture alternated between two channel worlds.
+`build/server-optimization-phase4/` holds the fixture, source manifest,
+binary hashes, raw pairs, summaries and validation logs.
+
+#### PE-015 — Loot reception
+
+**Implemented. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+An ordinary pickup writes only the selected Carry slot. Gold Fairy merges
+stage visible slots and commit only when every remaining unit fits.
+Automatic placement checks for space before generating or normalizing a
+UID. Explicit ground pickup retains its existing identity path.
+
+| Workload | Median before → after | Pairs faster |
+| --- | ---: | ---: |
+| Ground pickup into requested slot | 311.90 → 22.24 ns/op | 9/9 |
+| New drop into last available slot in the fixture | 477.80 → 205.00 ns/op | 9/9 |
+| New drop with full Carry | 261.60 → 33.54 ns/op | 9/9 |
+| Gold Fairy multistack pickup | 911.00 → 870.10 ns/op | 5/9 |
+| Gold Fairy full Carry rollback | 615.70 → 526.50 ns/op | 9/9 |
+
+Full Carry dropped from 32 to 0 B/op for new loot and from 16 to 0
+B/op for the failed Fairy merge. The successful multistack timing
+overlapped run variation. The fixture measures inventory placement before
+persistence or network delivery. See `pe-015-summary.log`.
+
+**AUTOMATED TESTED.** The focused race run verified explicit and fallback
+slots, UID, slot 63, stack merge and rollback, trade reservation and
+duplicate pickup. The local PostgreSQL cases passed for committed global
+loot recovery and Water ground reward restoration, certified rejection
+and successful pickup. See `pe-015-validation.log`.
+
+#### PE-023 — Consumable dispatch
+
+**Implemented. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+Resolve the installed volatile rule once after Fairy Flash. Reuse it for
+OX, donation coins, critical dispatch and the synchronous fallback.
+Keep handler order and the existing catalog and trade checks.
+
+| Workload | Median before → after | Pairs faster |
+| --- | ---: | ---: |
+| Potion refused at full HP | 2.189 → 1.460 µs/op | 9/9 |
+| Potion refused at full HP during trade | 2.458 → 1.700 µs/op | 9/9 |
+| Chamber ticket refused | 7.822 → 6.839 µs/op | 9/9 |
+| Unknown item refused | 0.986 → 0.376 µs/op | 9/9 |
+| Potion admitted | 37.794 → 35.750 µs/op | 7/9 |
+| Potion admitted during trade | 58.829 → 57.210 µs/op | 7/9 |
+
+The clear gain was in rejected requests. Accepted potion timings
+overlapped run variation. The fixture includes actor admission and a
+synthetic reservation release for accepted requests. It excludes database
+I/O and client rendering. See `pe-023-summary.log`.
+
+**AUTOMATED TESTED.** The focused race run verified Fairy Flash, OX
+admission, donation coins, missing catalog entries, instance tickets and
+legacy refusals. Settlement tests covered held writes, rejection and
+trade disconnect. PostgreSQL verified the native consumable commit and
+ledger rejection paths through the dispatcher. See `pe-023-validation.log`.
+
+The combined build and vet passed for the game and server command.
+Separate consumer tests passed for shops, quiz rewards, war medals and
+ascension recipes. See `server-build-hash.log`, `vet.log` and
+`consumer-validation.log`.
+
+**CLIENT-TESTED pending.** The acceptance checks used the 7.48 server
+handlers and test sessions.
+
+### Server optimization phase 5
+
+On 2026-12-01, the area combat and rewards batch started from local
+`main` at `95276538c09099b2e734415976987c6c707b4964`. The tree had 395
+tracked changes and 54 untracked entries. Go 1.26.11 built both sides.
+Nine pairs alternated build order on one logical processor. Each fixture
+alternated two independent channel worlds in one process.
+`build/server-optimization-phase5/` holds the fixtures, source and binary
+hashes, raw results, and validation logs.
+
+#### PE-017 — Area target selection
+
+**Implemented. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+Filter cone geometry before the typed sort. Keep the primary first and
+sort secondary targets by distance and ID. Apply world eligibility and
+line of sight before each secondary hit. Keep the Freeze Spiral summon
+scan and its ID order.
+[PvE](../SOURCE/SERVER/internal/game/skills.go#L591) ·
+[PvP](../SOURCE/SERVER/internal/game/skill_pvp.go#L29)
+
+| Workload | Median before → after | Pairs faster |
+| --- | ---: | ---: |
+| PvE sparse cone | 1.098 → 0.841 µs/op | 9/9 |
+| PvE dense cone with private runtimes | 38.900 → 12.892 µs/op | 9/9 |
+| PvE dense radial area | 7.142 → 6.723 µs/op | 6/9 |
+| PvP sparse cone | 1.292 → 0.922 µs/op | 9/9 |
+| PvP dense cone with private runtimes | 218.543 → 74.228 µs/op | 9/9 |
+| PvP dense radial area | 8.384 → 7.480 µs/op | 9/9 |
+
+All six cases used two fewer allocations per selection. The dense PvE
+radial timing overlapped run variation. The fixture stops at target
+selection and checks the ordered target IDs on both channels.
+See `pe-017-summary.log` and `pe-017-paired.log`.
+
+**AUTOMATED TESTED.** Focused race tests passed for the target cap, ID ties,
+cone direction, blocked lines of sight, spatial lookup, private runtimes
+and Freeze Spiral summons. See `pe-017-validation.log`.
+
+#### PE-018 — Kill reward accounts
+
+**Implemented. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+Collect each distinct account pointer once. Keep the loot owner first,
+including at the EXP cap, then retain the order of the eligible shares.
+The roster has a 13-member limit.
+[Account collection](../SOURCE/SERVER/internal/game/skills.go#L1090)
+
+| Workload | Median before → after | Allocations before → after | Pairs faster |
+| --- | ---: | ---: | ---: |
+| Solo kill | 76.98 → 33.12 ns/op | 1 → 1 | 9/9 |
+| Party of 13 | 1,010.00 → 153.70 ns/op | 8 → 1 | 9/9 |
+| Party with duplicate and missing accounts | 646.90 → 102.40 ns/op | 8 → 1 | 9/9 |
+| Four collections for a party of 13 | 3,998.00 → 572.90 ns/op | 32 → 4 | 9/9 |
+
+The fixture measures account collection before account snapshots and
+database I/O. It checks exact pointer identity and ordered membership
+in both channel fixtures. See `pe-018-summary.log` and `pe-018-paired.log`.
+
+**AUTOMATED TESTED.** Focused race tests passed for owner inclusion,
+deduplication, one party transaction, rollback, room progress and packet
+coalescing. Local PostgreSQL passed a multi-target boss batch and a
+mixed PvE/PvP area pulse, including rejected writes. See
+`pe-018-validation.log`.
+
+#### PE-020 — Character score derivation
+
+**Implemented. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+Resolve eligible item definitions once per score calculation. Reuse the
+existing effect formulas and share the computed weapon damage between the
+TransKnight physical and magic branches. Keep target refresh for misses:
+expiry can change a mount bonus before the next timed sweep.
+[Score calculation](../SOURCE/SERVER/internal/game/equipment.go#L332)
+
+| Workload | Median before → after | Pairs faster |
+| --- | ---: | ---: |
+| Score with sparse equipment | 10.583 → 2.899 µs/op | 9/9 |
+| Score with equipped slots | 42.614 → 28.355 µs/op | 9/9 |
+| PvP area cast, six misses | 375.580 → 313.781 µs/op | 9/9 |
+| PvP area cast, three hits and three misses | 386.846 → 323.502 µs/op | 9/9 |
+
+Allocation counts stayed equal in all four workloads. The PvP fixture
+includes publication to test queues and drains those queues. It bypasses
+client transport and rendering. See `pe-020-summary.log` and
+`pe-020-paired.log`.
+
+**AUTOMATED TESTED.** The four channel/cast cases produced equal score
+and packet payload hashes before and after. The check compares packet
+order and excludes transport checksum, key and timestamp. A separate
+race test verified that a miss refreshes an expired mount score on both
+channels and sends the expected owner and observer packets. The focused
+race run covered equipment, refinement, class passives, timed mounts,
+transformation, overkill and party experience. See `pe-020-validation.log`
+and `pe-020-equivalent-publication.log`.
+
+The final server executable and vet for the game and server command
+passed. See `server-build-hash.log` and `vet.log`.
+
+**CLIENT-TESTED pending.** This batch used server-side tests. The paired
+fixtures represent local channel worlds and give no production rate or
+client rendering measurements.
+
+### Server optimization phase 6
+
+On 2026-12-01, the identity lookup and publication batch started from
+local `main` at `95276538c09099b2e734415976987c6c707b4964`. The tree had
+395 tracked changes and 54 untracked entries. Go 1.26.11 built both sides.
+Nine pairs alternated run order on one logical processor. Each workload
+alternated two independent channel worlds in one process.
+`build/server-optimization-phase6/` holds the fixtures, source and
+binary hashes, raw measurements and validation logs.
+
+#### PE-011 — Offline identity lookups
+
+**Implemented. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+Reuse one repair scan after the first index miss in larger Nightmare
+return and war medal batches. The first miss uses normal lookup. The
+repair map lives for one actor pass, retains only unindexed online
+players and preserves recovery of stale or missing UID entries.
+[Batch lookup](../SOURCE/SERVER/internal/game/gameplay_space.go#L131)
+
+| Offline workload | Median before → after | Pairs faster |
+| --- | ---: | ---: |
+| Nightmare, 200 online and 4 offline | 10.520 → 7.546 µs/pass | 9/9 |
+| Medals, 200 online and 4 offline | 10.269 → 7.460 µs/pass | 9/9 |
+| Nightmare, 200 online and 40 offline | 102.265 → 9.625 µs/pass | 9/9 |
+| Medals, 200 online and 40 offline | 104.996 → 8.381 µs/pass | 9/9 |
+| Nightmare, 600 online and 100 offline | 814.917 → 28.053 µs/pass | 9/9 |
+| Medals, 600 online and 100 offline | 812.750 → 26.471 µs/pass | 9/9 |
+
+Eligible all-offline batches used one extra 48-byte allocation per pass.
+With 20 players and one pending UID, medians increased by 8 ns for
+Nightmare and 19 ns for medals. The timing ranges overlapped. The mixed
+medal batch with one offline UID measured 9.865 → 9.527 µs/pass, within
+run variation. The benchmark measures actor work before storage. Actual
+queue sizes and miss rates under production load remain unmeasured.
+See `pe-011-summary.log` and `pe-011-paired.log`.
+
+**AUTOMATED TESTED.** Race tests covered stale, missing and empty
+identities, reused actor IDs, reconnect restoration, reservation retry,
+expiry, and medal delivery after rejection. The PostgreSQL test proved
+commit and rejection with offline claims ahead of an unindexed online
+recipient, no publication before acknowledgement, and preservation of
+the other channel's claim. See `pe-011-validation.log`.
+
+#### PE-019 — Runtime checks during player packet publication
+
+**Implemented for player packet fan-out. `MODERNIZACAO_COMPATIVEL`.
+STATICALLY VERIFIED.** Resolve the subject's runtime once per publication.
+Check observer visibility before resolving observer membership. Continue
+to use the authoritative runtime lookup for every eligible observer.
+[Publication](../SOURCE/SERVER/internal/game/visibility.go#L717)
+
+| Workload | Movement packet before → after | Vitals packet before → after | Pairs faster |
+| --- | ---: | ---: | ---: |
+| Public, 4 nearby players | 1.337 → 1.302 µs/op | 1.276 → 1.211 µs/op | 7/9 each |
+| Public, 64 nearby players | 12.450 → 11.121 µs/op | 11.204 → 9.810 µs/op | 9/9 each |
+| Public subject, 24 overlapping rooms | 61.739 → 20.070 µs/op | 60.427 → 18.411 µs/op | 9/9 each |
+| Private subject, 24 overlapping rooms | 24.956 → 16.946 µs/op | 24.654 → 15.677 µs/op | 9/9 each |
+
+Sparse measurements overlapped. Allocation counts stayed equal. The
+fixture sends to session queues and drains them. The published gain
+supports the caller-local change. A persistent membership index remains
+conditional on measured residual cost and coverage of every transition.
+See `pe-019-summary.log` and `pe-019-paired.log`.
+
+**AUTOMATED TESTED.** Both channels passed exact recipient, packet order
+and payload checks through public, private and challenge membership.
+Cover stale visibility across rooms and eligible players not yet in view.
+Focused race tests covered movement, room edges, deferred reciprocal
+visibility, observer removal and Nightmare teardown.
+See `pe-019-validation.log`.
+
+The server build, targeted vet, link and layout checks, and scoped Git
+whitespace check passed. See `server-build-hash.log`, `vet.log`,
+`repository-layout.log` and `diff-check.log`.
+
+**CLIENT-TESTED pending.** This batch used local server sessions and an
+isolated PostgreSQL schema. Production tick impact and client rendering
+remain unmeasured.
+
+### Server optimization phase 7
+
+On 2026-12-01, instance persistence work started from local `main` at
+`95276538c09099b2e734415976987c6c707b4964`. The tree had 397 tracked
+changes and 55 untracked entries. Go 1.26.11 built each variant.
+Nine pairs alternated run order on one logical processor. Each workload
+alternated two channel worlds. The separate layout used independent
+owners and queues. The cluster layout used one shared owner and committed
+root. See `build/server-optimization-phase7/` for exact source and binary
+hashes, fixtures, raw pairs and validation logs.
+
+#### PE-007 — Keyed instance persistence
+
+**Implemented. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+Queue copies and clustered acknowledgements retain the selected rows.
+Worker and acknowledgement copies have independent ownership. A keyed
+retained-state check copies the affected runtimes and compares their
+membership. Dirty-row flushes construct only the selected durable
+rows for a row-capable adapter. Keep full snapshots for whole-aggregate
+writes and adapters that lack the row API. Keep deletion keys when
+no runtime payload remains.
+[Queue projection](../SOURCE/SERVER/internal/game/critical_persistence_instance_scope.go#L248) ·
+[Scoped check](../SOURCE/SERVER/internal/game/critical_persistence_instance_scope.go#L146) ·
+[Snapshot preparation](../SOURCE/SERVER/internal/game/instance_state.go#L40)
+
+| First comparison, 128 rooms per world | Median before → after | Bytes per operation before → after |
+| --- | ---: | ---: |
+| Separate owners, keyed queue and completion | 24.044 → 3.812 µs | 58,338 → 1,904 |
+| Shared owner, keyed queue and completion | 181.541 → 27.486 µs | 405,195 → 4,168 |
+| Shared owner, retained-state check | 176.698 → 26.092 µs | 271,896 → 1,408 |
+
+| Second comparison, scoped dirty snapshot added | Median before → after | Bytes per operation before → after |
+| --- | ---: | ---: |
+| Separate owners, 32 rooms per world | 34.514 → 3.060 µs | 32,593 → 2,944 |
+| Separate owners, 128 rooms per world | 151.933 → 3.445 µs | 128,087 → 2,944 |
+| Shared owner, 32 rooms per world | 45.335 → 11.658 µs | 34,857 → 5,208 |
+| Shared owner, 128 rooms per world | 179.186 → 23.790 µs | 130,350 → 5,208 |
+
+All displayed workloads were faster in all nine pairs. With one room
+and a separate owner, the queue-only median increased from 1.417 to
+1.655 µs and added 496 bytes per operation. The one-room dirty-flush
+timing ranges overlapped. These measurements cover actor work before
+database I/O, and the queue fixture delivers acknowledgement locally.
+Confirmed departures still capture full before/proposed membership
+to identify participants. Further redesign needs separate measurements
+and equivalent transition coverage.
+See `pe-007-summary.log` and `pe-007-rows-summary.log`.
+
+**AUTOMATED TESTED.** Race tests verified detached worker and cluster
+receipt state, whole writes, retained-state changes, dirty generations,
+Water rewards and Hell Gate settlement. An isolated PostgreSQL test
+held one runtime row. An unrelated runtime and the second channel
+committed before release. The clustered channels reused one RuntimeID.
+The separate-process test used distinct runtime IDs. Both paths
+verified database deletion, certified rejection and fence release.
+See `candidate-validation.log` and the namespace finding below.
+The module test run passed and excluded the already proven focused
+cases. The server build, vet, layout and scoped diff checks passed.
+See `full-suite.log`, `server-build-hash.log`, `vet.log` and
+`repository-layout.log`.
+
+**CLIENT-TESTED pending.** The checks used server-side fixtures and
+PostgreSQL. Client behavior and production tick times were outside
+this measurement.
+
+#### IN-009 — Standalone channels share durable instance rows
+
+**Source corrected and locally accepted on 2026-12-01.**
+The baseline used row channel 1 for keyed writes from both standalone
+worlds. It also restored both worlds from the top-level instance state.
+Both worlds can allocate the same RuntimeID from the same configuration.
+
+The isolated baseline test generated `water-normal` in channel worlds
+1 and 2. Both commits addressed row channel 1. The second stage replaced
+the first, and no row existed for channel 2. A restart can therefore
+restore the other channel's room state. The receipt is
+`build/server-optimization-phase7/baseline-namespace.log`.
+[Row channel](../SOURCE/SERVER/internal/game/critical_persistence_instance_scope.go#L27) ·
+[Restore view](../SOURCE/SERVER/internal/game/channel_cluster.go#L214) ·
+[RuntimeID allocation](../SOURCE/SERVER/internal/game/item_instances.go#L122)
+
+**STATICALLY VERIFIED — MODERNIZACAO_COMPATIVEL.** A standalone world
+uses its configured channel for keyed and whole writes, including
+combined account writes and shutdown. Its PostgreSQL pool reads only
+that channel, rejects foreign keys, and limits replacement and deletion
+to its own rows. The in-process cluster and rollback export keep the
+aggregate format. The correction retains existing rows in place.
+[Restore and write view](../SOURCE/SERVER/internal/game/channel_cluster.go#L214) ·
+[PostgreSQL write scope](../SOURCE/SERVER/internal/store/postgres_instance_rows.go#L94)
+
+**AUTOMATED TESTED.** On PostgreSQL 18.6, two channel worker processes
+committed the same RuntimeID with distinct owners, stages and globals.
+The test covered atomic account writes, rollback after rejection of a
+peer-channel key, concurrent keyed writes, scoped whole-state deletion, and
+graceful shutdown. The replacement channel 1 restored stage 12 and
+its three rooms. The replacement channel 2 restored stage 22 and its
+two rooms. The concurrent rollback export logged one serialization
+retry. The authoritative rows and restart assertions passed.
+[PostgreSQL regression](../SOURCE/SERVER/internal/game/instance_channel_process_postgres_test.go#L22)
+
+Two standalone server executables shared one disposable PostgreSQL 18.6
+database over loopback TCP. The test restarted channel 2, then channel 1,
+and checked that the other process stayed up during each restart. Both
+replacement processes restored their own Water room and their own row for
+the shared RuntimeID. The final query found two rows per channel, all with
+the expected stages. The executable test used forced stops. The race test
+above verified graceful shutdown saves. See
+`build/server-audit-fixes/in-009/process-race.log` and
+`build/server-audit-fixes/in-009/server-restarts.log`.
+
+**Launch and client acceptance pending.** The old channel 1 namespace
+can contain records written by either channel. Verify their ownership
+against the launch database and backups before moving any record.
+The local checks used Windows and disposable PostgreSQL data.
+
+### Server optimization phase 8
+
+On 2026-12-01, the guild batch started from local `main` at
+`95276538c09099b2e734415976987c6c707b4964`. The tree had 401 tracked
+changes and 55 untracked entries. Go 1.26.11 built each variant.
+Nine pairs alternated run order on one logical processor. The combat
+fixture alternated clustered and standalone peer channel contexts.
+See `build/server-optimization-phase8/` for exact source and binary
+hashes, fixtures, paired measurements and validation logs.
+
+#### PE-032 — War combat membership
+
+**Implemented. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+Resolve canonical character membership once per player in tower, city
+and Noatum combat decisions. Use that result for citizenship and realm
+or guild identity. Keep the existing private runtime and arena checks.
+[Channel citizenship](../SOURCE/SERVER/internal/game/channel_wars.go#L18)
+
+| Workload | Median before → after | Pairs faster |
+| --- | ---: | ---: |
+| Tower PvP, 4 guilds | 1.661 → 0.876 µs | 9/9 |
+| Tower PvP, 64 guilds | 26.252 → 12.912 µs | 9/9 |
+| Tower PvP, 512 guilds | 202.024 → 96.334 µs | 9/9 |
+| Tower attack checks, 512 guilds | 195.749 → 97.047 µs | 9/9 |
+| City PvP, 512 guilds | 195.840 → 97.643 µs | 9/9 |
+
+The tower attack case checks one admitted attacker and one refused
+defender per operation. The fixture uses 16 members per guild and puts
+the combatants at the end of the registry. All five cases allocated zero
+heap bytes. The workload isolates rule evaluation before damage or I/O.
+See `pe-032-summary.log` and `pe-032-paired.log`.
+
+**AUTOMATED TESTED.** Race tests covered stale projected GuildID,
+case-insensitive canonical names, removal and restoration of membership,
+citizenship, private runtime, castle ownership, inactive windows, tower
+damage and city combat.
+See `pe-032-validation.log`.
+
+#### PE-034 — Guild write planning
+
+**Implemented. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+Use a short pointer scan below 32 rows and build a temporary ID index
+for each larger snapshot. Compare complete guilds and keep the first ID
+match. Retain keys for the header, deletions, additions, alliances and
+war targets.
+[Guild plan](../SOURCE/SERVER/internal/game/critical_persistence_guild_scope.go#L43)
+
+| Guilds | Header median before → after | Member median before → after | Member B/op | Member allocations |
+| ---: | ---: | ---: | ---: | ---: |
+| 4 | 8.746 → 8.651 µs | 7.427 → 7.094 µs | 2,064 → 1,168 | 13 → 5 |
+| 32 | 63.346 → 61.268 µs | 61.100 → 60.570 µs | 8,336 → 3,552 | 69 → 11 |
+| 128 | 258.877 → 236.704 µs | 259.714 → 239.087 µs | 29,840 → 10,976 | 261 → 11 |
+| 512 | 1.319 → 0.945 ms | 1.347 → 0.947 ms | 115,856 → 38,112 | 1,029 → 11 |
+| 2,048 | 11.863 → 3.855 ms | 11.684 → 3.850 ms | 459,920 → 148,944 | 4,101 → 23 |
+
+Both cases improved in nine of nine pairs at 128 rows or more. The
+small cases showed a consistent allocation drop. Timing ranges overlap
+at four and 32 rows. The fixture alternates channel data and uses 16
+members per guild. Member edits include two reference keys. Timings
+cover plan construction and exclude snapshot preparation and database I/O.
+See `pe-034-summary.log` and `pe-034-paired.log`.
+
+**AUTOMATED TESTED.** Race checks covered reordered proposals, header
+changes, new and deleted guilds, relationship keys and unrelated live
+state. Two channel owners with separate PostgreSQL pools verified stale
+dependency rejection without memory or database mutation, conflict
+refresh and a successful retry with one publication. The test uses
+an isolated schema and leaves unrelated rows unchanged.
+See `pe-034-validation.log`.
+
+#### PE-035 — War fixture scans
+
+**Measured and deferred. STATICALLY VERIFIED.**
+The prototype retains the current tower pointer and queries indexed
+ground cells around each city arena. Keep the existing scans. The peak
+median saving was 31.226 µs per channel at one heartbeat per second.
+The prototype also adds three allocations per heartbeat and another
+live reference to synchronize with tower removal.
+[War heartbeat](../SOURCE/SERVER/internal/game/guild_wars.go#L159)
+
+| State | Median before → prototype | Pairs faster | B/op | Allocations/op |
+| --- | ---: | ---: | ---: | ---: |
+| Idle | 4.941 → 1.457 µs | 9/9 | 240 → 296 | 5 → 8 |
+| Active tower | 32.771 → 1.545 µs | 9/9 | 240 → 296 | 5 → 8 |
+| Active city war | 4.910 → 1.576 µs | 9/9 | 240 → 296 | 5 → 8 |
+
+**AUTOMATED TESTED.** Both variants used the installed item catalog,
+terrain, 96 map objects, 12 arena gates and the Thor tower definition.
+The fixture verified tower spawn and gate states. Each of the two
+channels had 7,000 synthetic mob entries and 400 registered drops.
+Each measured operation ran one channel heartbeat. The case excludes
+active players, network I/O and calendar transitions. The combined
+prototype stayed outside product code. Reconsider if a representative
+profile shows material fixture cost.
+See `pe-035-paired.log`, `pe-035-summary.log` and the smoke logs.
+
+#### Shared server checks
+
+**AUTOMATED TESTED.** The Go package suite, vet and the server build
+passed after integration. The suite used default test settings. The
+separate PostgreSQL conflict test used a disposable schema. Phase 8
+validation covered the server.
+See `full-suite.log`, `vet.log` and `server-build-hash.log`.
+
+### Server optimization phase 9
+
+On 2026-12-01, the transport batch started from local `main` at
+`95276538c09099b2e734415976987c6c707b4964`. The tree had 404 tracked
+changes and 55 untracked entries. Go 1.26.11 built all variants.
+Each comparison uses nine pairs with alternating order and two
+logical processors. See `build/server-optimization-phase9/` for source
+and binary hashes, workload code, raw measurements and test results.
+
+#### TR-002 — Output queue metrics
+
+**Measured and deferred. STATICALLY VERIFIED.** The prototype prebinds
+counter objects to bucket indexes. Keep the current metrics lookup.
+The existing 240-client public trials on two channels recorded about
+12.3 thousand output frames per second. At that rate the 23 ns per
+frame saving from the serial case projects to about 0.29 ms of CPU per
+second. The projection excludes socket and World activity. The public
+profile attributes 0.02–0.04 s per 40 s to all expvar map increments.
+It cannot isolate these two histograms.
+
+| Queue case | Median before → prototype | Pairs faster | Allocations |
+| --- | ---: | ---: | ---: |
+| Two frames, alternating sessions | 428.5 → 382 ns | 9/9 | 0 → 0 |
+| Bursts of 24 frames, two workers | 3.385 → 2.830 µs | 9/9 | 0 → 0 |
+
+Each operation covers framing, enqueue, dequeue and writer batch
+append. It excludes socket writes. The modest absolute saving does
+not warrant a product change on the recorded load.
+
+**AUTOMATED TESTED.** Prototype race checks verified exact depth and
+wait counter increments, expvar types and published label boundaries.
+See `tr-002-validation.log`, `tr-002-summary.log` and
+`public-workload-context.log`.
+
+#### TR-003 — Inbound frame validation
+
+**Implemented. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+Resolve the opcode and expected size once. Format a size description
+only on rejection. Use the wire account-size constant in the gate.
+The gate preserves phase checks, sale validation, integrity close
+behavior and both confirmed variants of AttackOne and PremiumBuy.
+[Inbound gate](../SOURCE/SERVER/internal/game/security.go#L100)
+
+| Accepted command | Median before → after | Pairs faster | Reported allocations/op |
+| --- | ---: | ---: | ---: |
+| Movement and stop | 58.31 → 13.73 ns | 9/9 | 1 → 0 |
+| Mixed combat sizes | 33.81 → 26.41 ns | 9/9 | 0 → 0 |
+| Both premium purchase sizes | 14.44 → 14.50 ns | 6/9 | 0 → 0 |
+
+The benchmark alternates two Worlds. It covers ingress only. Premium
+timing remained within run variation. The combat batch mixes compact
+and extended AttackOne with AttackTwo. Its average baseline allocation
+count is below one and appears as zero in the Go benchmark output.
+Previously recorded movement traffic was about 123–125 commands/s.
+The measured per-command reduction projects to about 0.006 ms of CPU
+per second for movement at that rate. Apply the change to simplify
+the gate and remove temporary strings on accepted canonical frames.
+See `tr-003-summary.log` and `tr-003-paired.log`.
+
+**AUTOMATED TESTED.** Both channel contexts verified the two purchase
+sizes, wrong size, wrong phase, account login and replay counters.
+Existing checks covered confirmed 7.48 sizes, the opcode metrics
+allowlist, movement, combat, quoted sale and integrity rejection.
+All focused checks ran under the race detector. Validation covers
+server ingress.
+See `tr-003-validation.log`.
+
+#### PE-043 — Chat and login rate keys
+
+**Measured and deferred. STATICALLY VERIFIED.** The prototype defers
+overflow-key formatting until an exact lookup misses. Keep the current
+key logic. Activity above the configured chat rate retains the same
+limits and notification state.
+
+| Rate check | Median before → prototype | Pairs faster | Reported B/op | Reported allocations/op |
+| --- | ---: | ---: | ---: | ---: |
+| Existing account, global chat | 215.9 → 123.6 ns | 9/9 | 62 → 48 | 3 → 1 |
+| Existing origin and account, login | 278.6 → 122.1 ns | 9/9 | 48 → 28 | 4 → 1 |
+| Exact and shared keys at capacity | 94.49 → 60.13 ns | 9/9 | 2 → 1 | 1 → 0 |
+
+The chat and login fixtures alternate two channel-local World states
+with 120 existing accounts each. The at-capacity case alternates exact
+and shared hits. Go reports integer averages, so the recorded zero
+does not imply that shared hits allocate nothing.
+The historical public cohort measured movement and combat. At the
+default global chat allowance, 240 accounts could send 48 messages/s.
+The measured check saving projects to about 4.4 µs of CPU and 672 bytes
+of allocations per second in that scenario. This does not measure the
+chat delivery path or claim a live chat rate. No recorded load supports
+changing the current path.
+
+**AUTOMATED TESTED.** A prototype race check covered independent channel
+state, exact and shared counters at capacity, single notification,
+normalization, expiry, clock rewind and invalid capacity.
+See `pe-043-validation.log`, `pe-043-summary.log` and the paired logs.
+
+#### Shared server checks
+
+**AUTOMATED TESTED.** The Go package suite, vet and server build passed
+with the TR-003 source change. Integration validation covered the
+server. See `full-suite.log`, `vet.log` and `server-build-hash.log`.
+
+### Server optimization phase 10
+
+On 2026-12-01, the Hell Store work started from local `main` at
+`95276538c09099b2e734415976987c6c707b4964`. The tree had 406 tracked
+changes and 55 untracked entries. Go 1.26.11 built both variants.
+Nine matched pairs alternated run order on one logical processor.
+See `build/server-optimization-phase10/` for source and catalog hashes,
+binary hashes, workload fixtures and measurements.
+
+#### PE-040 — Public Hell Store pools
+
+**Implemented. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
+Build the ordered weapon, armor and amulet pools during World
+preparation. The catalog in the benchmark has 3,154 definitions and yields
+20 weapons, 120 pieces of armor and 12 amulets. Each World derives its pools
+from its own catalog. The category, option and item draws keep their
+existing order. [Public store contract](protocol/hell-gate-store.md#existing-public-merchant)
+
+| Workload | Median before → after | Before and after ranges | Allocations/op |
+| --- | ---: | ---: | ---: |
+| Prepare a World | 89.6 → 358.6 µs | 87.9–93.6 and 319.7–378.3 µs | 105 → 114 |
+| Select an item and its options | 67.985 µs → 53.97 ns | 63.268–70.967 µs and 53.46–55.92 ns | 3 → 0 |
+| Submit 32 purchases in each of two channels | 7.430 → 1.059 ms | 7.087–7.811 and 1.036–1.098 ms | 3,460 → 3,264 |
+
+Both purchase workloads improved in all nine pairs. Building the pools
+adds 269 µs and 943 allocated bytes at World preparation in this workload.
+The batch times dispatch and submission to the persistence worker. Database
+I/O, response delivery and scheduler timing are outside the timed interval.
+See `pe-040-summary.log` and `pe-040-paired.log`.
+
+**AUTOMATED TESTED.** The deterministic receipt matched for item IDs,
+effects and RNG arguments and results. It covers all four options in two
+channels, sparse catalogs and unsupported options. The isolated PostgreSQL
+race test used two pools and the prepared store path. It verified durable
+grants and charges, rollback on worker rejection, reservation release,
+retry with a distinct item UID and publication after acknowledgement.
+See `draw-receipt.log` and `pe-040-validation.log`.
+
+#### Shared server checks
+
+**AUTOMATED TESTED.** All 30 Go packages passed. `go vet ./...` and the
+server build passed. The full suite used default test settings. The
+focused race test used local PostgreSQL with an isolated schema.
+See `full-suite.log` and `server-build-hash.log`.
+
+### Server optimization closeout
+
+Server-side delivery is complete for all ten phases. The [optimization plan](server/server-correction-plan.md#server-source-audit-optimization-plan)
+accounts for all 54 opportunities from the source audit. The phase records
+hold the measurements, validation scope and limits for each item.
+
+| Disposition | Items | Evidence or condition |
+| --- | ---: | --- |
+| Implemented and validated locally | 26 | Phases 1–10 record the changes and server-side checks. |
+| Measured and deferred | 4 | PE-005, PE-035, TR-002 and PE-043 keep the current paths. |
+| Previously closed | 1 | PE-036. The existing guild membership check remains in place. |
+| Retained with a trigger | 23 | [Retained backlog](server/server-correction-plan.md#retained-backlog). |
+
+The closeout used the existing evidence for phases 1–9. Native client and
+deployment evidence remain in their owning records. The separate
+[IN-009](#in-009--standalone-channels-share-durable-instance-rows) finding
+was open at this closeout.
+
+### Retained server optimization review
+
+On 2026-12-01, this review started from local `main` at
+`95276538c09099b2e734415976987c6c707b4964` with 406 tracked changes and 55
+untracked entries. It covers the 23 conditional entries at phase 10 closeout.
+The tests use Go 1.26.11. For hashes, fixtures, source deltas, benchmark
+ranges and raw output, see `build/server-optimization-retained/`.
+Three changes advanced after paired measurements. Two prototypes were
+measured and deferred. The other 18 entries retain their stated triggers.
+
+#### Decision for each entry
+
+The phase 3 two-channel profiles and the existing 900-client load record
+provide ordinary traffic context. These workloads do not cover the feature
+populations, long service lifetimes or recovery events required below.
+[Phase 3](#server-optimization-phase-3) · [900-client workload](../.agents/research/loadtest-900-pprof-20261119.md)
+
+| ID | Current evidence and trigger |
+| --- | --- |
+| AU-001 | The shared scope row serializes atomic quotas. Compare transaction and lock latency when normal web traffic shows sustained waits. [Quota admission](../SOURCE/SERVER/internal/authlimit/limit.go#L53) |
+| BO-004 | Measured and deferred. [Disabled staff panel at boot](#bo-004--disabled-staff-panel-at-boot) |
+| CL-003 | Ticket issue removes old rows for the issuing account. Measure the age and size of retained rows once a representative transfer history is available. [Ticket store](../SOURCE/SERVER/internal/store/postgres_channel_tickets.go#L41) |
+| MV-003 | Search already skips visited cells. Only the late stop fallback discards the reconstructed route. Measure the fallback frequency before changing it. [Stop validation](../SOURCE/SERVER/internal/game/security.go#L702) |
+| PE-003 | Sequence keys stay live across writes. Measure heap against unique account and character churn over a representative process lifetime. [Write fences](../SOURCE/SERVER/internal/store/postgres_fence.go#L112) |
+| PE-006 | The rollback export already drops superseded work. Require material export cost and an agreed freshness limit before batching committed requests. [Export](../SOURCE/SERVER/internal/store/postgres_instance_rows.go#L339) |
+| PE-008 | Recovery serializes transaction status reads off the actor. Measure first and final release latency during a sustained quarantine backlog. [Quarantine check](../SOURCE/SERVER/internal/game/critical_persistence_quarantine.go#L43) |
+| PE-014 | Staff authorization rechecks the file at execution. Measure actor delay during panel mutations before changing revocation or adding a snapshot. [Authorization](../SOURCE/SERVER/cmd/server/web_admin.go#L97) |
+| PE-021 | The linear lookup runs only for filled Celestial seals. Measure representative capsule counts before expanding the duplicate-ID map. [Seal validation](../SOURCE/SERVER/internal/model/model.go#L915) |
+| PE-022 | Measured and deferred. [Party roster](#pe-022--party-roster) |
+| PE-026 | Sync and detached crafting still prepare some recipes separately. Bundle this consolidation with a recipe change that exercises both adapters and their outcome rules. [Craft preparation](../SOURCE/SERVER/internal/game/critical_persistence_advanced_crafting.go#L27) |
+| PE-028 | Implemented and validated. [Guard perception](#pe-028--guard-perception) |
+| PE-030 | Shop registration and removal already own the timer. One deadline scan remains. Measure real shop counts and due ratios before adding a scheduler. [Honor tick](../SOURCE/SERVER/internal/game/ghost_shop_honor.go#L22) |
+| PE-031 | Similar staff commands validate IDs and reasons with different request fields. Consolidate matching rules during a related contract change. [Staff commands](../SOURCE/SERVER/internal/control/staff_ops.go#L69) |
+| PE-037 | The detached death path builds the small fallback account list. Measure the residual allocation during representative lethal PvP bursts. [PvP death](../SOURCE/SERVER/internal/game/cp.go#L152) |
+| PE-038 | Normal removal clears the rune entry and the stage sweep remains. Require proof for all replacement paths and repeated-room cost before removing the sweep. [Rune stage](../SOURCE/SERVER/internal/game/magic_chamber_runes.go#L70) |
+| PE-039 | Implemented and validated. [Quiz rounds](#pe-039--quiz-rounds) |
+| PE-041 | The private Dionys draw consumes the historical RNG sequence. Measure the accessory-table copy only if private store preparation becomes material. [Lottery](../SOURCE/SERVER/internal/game/hell_store_759.go#L49) |
+| PE-042 | Browse and join still scan the player set on demand. Require observed directory traffic and a material scan cost before retaining another index. [Party directory](../SOURCE/SERVER/internal/game/party_manager.go#L137) |
+| PE-044 | Boot resolves required and spawned names separately. The PostgreSQL sync has a demonstrated cost. Measure the resolver separately if startup profiling puts it on the remaining critical path. [NPC references](../SOURCE/SERVER/internal/game/npc_definitions.go#L49) |
+| PE-046 | Staff search decodes an ID only for an item hit. Quest projection runs during index construction. Measure a panel search or projection bottleneck before changing its stored entries. [Staff search](../SOURCE/SERVER/internal/staffcontent/index.go#L291) |
+| ST-001 | The JSON adapter is outside production admission. Inventory its fixture and recovery consumers when an owning maintenance task warrants a package change. [JSON store](../SOURCE/SERVER/internal/store/store.go#L406) |
+| ST-002 | Implemented and validated. [PostgreSQL NPC sync](#st-002--postgresql-npc-sync) |
+
+#### ST-002 — PostgreSQL NPC sync
+
+**Implemented. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.** Update only
+changed definitions and deactivate only missing active names. Keep the
+per-channel transaction lock, exact keys, selector rebase and revision order.
+[NPC definition management](protocol/npc-definitions.md#active-catalog)
+
+| Two-channel workload | Median before → after | Row updates before → after |
+| --- | ---: | ---: |
+| Unchanged source | 920.0 → 744.0 ms | 2,676 → 0 |
+| One source edit in each channel | 883.6 → 745.0 ms | 2,676 → 2 |
+| Remove one active template in one channel | Separate row-count check | 1,337 → 1 |
+
+The benchmark used the installed definitions for the 669 templates from
+each channel's recorded boot. Both workloads improved in all seven pairs.
+The unchanged pair allocated an additional 133,288 Go bytes per operation.
+The timed operation is the sync for both channels, including SQL. Readiness
+and server-wide WAL were outside this measurement.
+
+**AUTOMATED TESTED.** The receipt verified add, edit, deactivation,
+repetition, reactivation, an empty seed set, channel isolation and revisions.
+The focused PostgreSQL race tests verified staff overrides, concurrent writes,
+rollback on revision failure, cancellation and input rejection.
+See `st-002-summary.log`, `st-002-receipt.log` and `st-002-validation.log`.
+
+#### PE-022 — Party roster
+
+**Measured and deferred. STATICALLY VERIFIED. AUTOMATED TESTED.** A prototype
+reused encoded member data while giving each recipient a separate buffer.
+Payloads and order matched for full rosters and suffix refreshes. Each measured
+operation changed HP and published one roster refresh per channel.
+
+| Players per party | Median before → prototype | Pairs faster | Allocations/op |
+| ---: | ---: | ---: | ---: |
+| 2 | 1.138 → 1.184 µs | 0/7 | 6 → 6 |
+| 4 | 3.682 → 3.701 µs | 4/7 | 20 → 20 |
+| 13 | 32.667 → 33.141 µs | 3/7 | 182 → 182 |
+
+Retain the current encoding. See `pe-022-summary.log` and
+`pe-022-receipt.log`.
+
+#### PE-028 — Guard perception
+
+**Implemented. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.** Keep the
+candidate collection and reuse a local buffer for the guard scan. The shared
+spatial query keeps the same filters. The guard keeps its taunt cadence and
+the distance and ID tie order. [Guard scan](../SOURCE/SERVER/internal/game/contract_tank.go#L50)
+
+| Nearby mobs per guard | Median before → after | Pairs faster | Bytes/op | Allocations/op |
+| ---: | ---: | ---: | ---: | ---: |
+| 12 | 9.315 → 7.640 µs | 7/7 | 4,096 → 0 | 8 → 0 |
+| 48 | 26.647 → 24.770 µs | 6/7 | 4,096 → 0 | 8 → 0 |
+| 75 | 48.584 → 47.252 µs | 5/7 | 13,312 → 9,216 | 16 → 8 |
+
+Each operation runs eight guard scans on the installed terrain. The dense
+case still grows its buffer. This measures guard perception and excludes
+other tick work. **AUTOMATED TESTED.** Race checks verified eligible targets,
+awakening, nearest-target selection, runtime and World isolation, Asder abilities,
+Sophia healing, tank death and the shared area lookup.
+See `pe-028-summary.log`, `pe-028-validation.log` and `pe-028-target-validation.log`.
+
+#### PE-039 — Quiz rounds
+
+**Implemented. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.** Build the
+eligible distractors once per round. Shuffle a private fixed array for each
+eligible player. Keep the draw sequence, question, answer index and token.
+[Round preparation](../SOURCE/SERVER/internal/game/quiz_round.go#L74)
+
+| Players per channel | Median before → after | Pairs faster | Allocations/op |
+| ---: | ---: | ---: | ---: |
+| 120 | 216.9 → 189.7 µs | 7/7 | 1,461 → 755 |
+| 450 | 877.8 → 747.6 µs | 7/7 | 5,405 → 2,744 |
+
+Each operation prepares and queues a round in both channels and drains the
+local session queues. The larger case saves 49,250 allocated bytes per
+operation. The fixture excludes socket I/O, rewards and the rest of the tick.
+**AUTOMATED TESTED.** Race checks covered the round schedule and token
+isolation. Across 32 seeded questions, the ordered options, answer slot and
+subsequent random draw matched the previous algorithm. The check read the
+published challenge. See `pe-039-summary.log` and `pe-039-validation.log`.
+
+#### BO-004 — Disabled staff panel at boot
+
+**Measured and deferred. STATICALLY VERIFIED. AUTOMATED TESTED.** The
+prototype prepared panel inputs only when enabled. In seven paired boots
+with the panel disabled, it removed a median 7.00 ms of preparation and
+6,199,904 allocated bytes from that stage. Both instrumented variants
+served `/admin/` and `/readyz` when enabled. The disabled panel stayed closed.
+[Panel boot](../SOURCE/SERVER/cmd/server/main.go#L450)
+
+Ten additional pairs used uninstrumented binaries with two Go processors
+and the same optimized NPC sync. The median time to observe two Worlds in
+local diagnostics rose from 2.437 to 2.507 s. The prototype was faster in
+two pairs. Windows process CPU medians were 1.54 and 1.56 s. The readiness
+ranges overlap. Keep the existing boot order until a representative run
+shows a readiness or live memory benefit. See `bo-004-summary.log` and
+`bo-004-ready-summary.log`.
+
+#### Shared server checks
+
+All 30 Go packages, `go vet ./...` and the server build passed. The full
+suite used default settings. The focused PostgreSQL checks used disposable
+local schemas. Prior phases kept their existing evidence. The measured
+binary hashes remain in `verified-manifest.json` after executable cleanup.
+This review validated the server locally.
+
+The repository validator stopped on the absent `SOURCE/CLIENT/WYDLauncher`
+directory. A scratch copy omitted that obsolete input and checked all 232
+indexed documents and their local links. See `repository-layout-snapshot.log`.
+
+### Premium catalog and credits
+
+| ID | Disposition | Change |
+| --- | --- | --- |
+| PR-001 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `premium_shop.go` and `postgres_donate.go` page through a bounded pass. Start another pass to revisit deferred credits. |
+| PR-002 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `premium_shop.go` installs higher revisions and settles only poll results. `critical_persistence.go` forwards the revision so `postgres_donate.go` can lock and validate it before purchase settlement. |
+| PR-003 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `postgres_donate.go` reads the balance, pending credits, and ledger in one read-only snapshot. |
+| PR-004 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `postgres_donate.go` rejects edits at the wire revision limit. `premium_control.go` reports a definite refusal with the existing result code. |
+
+**STATICALLY VERIFIED.** See the [premium shop contract](protocol/premium-shop.md).
+The before-fix scenarios are in `build/server-audit-fixes/premium-poll-before.log`
+and `premium-store-before.log`.
+
+**AUTOMATED TESTED.** PostgreSQL tests covered progress past capped credits,
+retry of deferred credits, and a bounded pass with new inserts. The tests held
+a concurrent catalog edit, verified that an old-price purchase rolled back,
+and completed a fresh purchase at the new price. They also checked a
+concurrent credit application during the staff summary and the last valid
+catalog revision. The focused HTTP, game, and store tests passed with `-race`.
+See `premium-corrections-focused.log` and `premium-corrections-race.log`.
+The full Go suite with PostgreSQL and `go vet` passed. See
+`premium-corrections-full.log` and `premium-corrections-vet.log`.
+**CLIENT-TESTED** pending for catalog refresh and purchase feedback.
+
+### Server character selection
+
+| ID | Disposition | Change and evidence |
+| --- | --- | --- |
+| CS-001 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | **STATICALLY VERIFIED. AUTOMATED TESTED.** A certified logout rejection keeps the live character and sends the existing retry notice. A second request settles the logout. |
+| CS-002 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | **STATICALLY VERIFIED. AUTOMATED TESTED.** Selection clears the quest-zone credential with its timers. Entry into the same or a different slot starts without the previous credential. |
+| AU-002 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | **STATICALLY VERIFIED. AUTOMATED TESTED.** Deletion waits for the shared password budget off the world actor. The actor rejects stale results after slot, account, password, or session changes and after world entry. PostgreSQL removes the slot and sidecar before the actor publishes success. |
+
+See the [selection contract](login-dispatch.md#character-deletion-in-the-748-release-candidate),
+`build/server-audit-fixes/character-session-before.log`, and
+`build/server-audit-fixes/character-session-focused.log`.
+The full Go suite with PostgreSQL, focused race tests, and `go vet ./...` passed.
+See `character-session-full.log`, `character-session-race.log`,
+`character-session-hash-metrics-race.log`, and `character-session-vet.log`.
+**CLIENT-TESTED** pending for logout retry, zone re-entry, and deletion feedback.
+
+### Rune Track floor overlap
+
+**RT-004. Expected behavior. STATICALLY VERIFIED.** The 7.59 reference applies
+floor damage separately for each unprotected rectangle. The Go loop in
+`rune_track_terrain.go` follows that rule. The server terrain data marks
+684 overlap coordinates as walkable, including `(3385, 1300)` in four rectangles.
+See the [Rune Track evidence](server/rune-track.md#provenance-and-reproduction).
 
 ## Client source audit corrections
 
@@ -147,7 +3247,7 @@ in beta.
 | CS-081 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `dsutil.cpp/.h` validate the effects list before sound setup. `NewApp.cpp` uses the existing startup failure path and initializes music independently. | **AUTOMATED TESTED.** The loader reported missing, empty, and malformed lists. A valid list retained the path and channel count. Start with effects enabled and the sound list absent in a client fixture. Check the startup log and music. |
 | CS-082 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMMesh.cpp`, `MsaLoad.h`, and `CMesh.cpp` use the full bounds scan and initialize every animated overlay UV. | **AUTOMATED TESTED.** The last vertex expanded `etc006.msa` to Z=0 and copied both `elfbow.msa` UVs. The color layout and a skin whose final vertex sets the radius passed. Check culling, picking, and inventory centering in game. |
 | CS-083 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `MeshManager.cpp/.h` publish a common mesh after successful load and space retries by one second. Keep the file-open miss policy. | **AUTOMATED TESTED.** The transient open probe blocked publication and retries before the deadline, then loaded and reused the geometry. Confirm the visible mesh recovers after a transient runtime resource failure. |
-| CS-084 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `CFrame.cpp` transforms offsets for skeletons 54, 56, and 57 through the combined frame matrix. | **AUTOMATED TESTED.** The attachment probe checked rotation, translation, zero offset, and the separate rider matrix. Observe the affected attachments during movement and turning in game. |
+| CS-084 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `CFrame.cpp` transforms offsets for skeletons 54, 56, and 57 through the combined frame matrix. | **AUTOMATED TESTED.** The attachment probe checked rotation, translation, zero offset, and the separate rider matrix. The December 2 follow-up corrected the third attachment output. [Follow-up](#native-client-audit-follow-up--2026-12-02). |
 | CS-085 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `CMesh.cpp` uploads the normalized direction in a four-float DX9 constant with W=0. | **AUTOMATED TESTED.** The upload probe verified register 1, normalized XYZ, and W=0. The shipped skin shader instructions use the register for three-component lighting. |
 | CS-086 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMSkinMesh.cpp/.h` and `SkinAnimationIndex.h` track sampled and selected cuts separately. `TMHuman.cpp` explicitly restarts combo clips. | **AUTOMATED TESTED.** The probe selected twice before sampling, including a one-tick intermediate cut. Matrix and quaternion paths kept the earlier sample. Extent and explicit restart checks passed. Inspect mounted afterimages and restarted attack combos in game. |
 | CS-087 | Corrected locally. `MODERNIZACAO_COMPATIVEL`. | `TMEffectSWSwing.cpp/.h`, `CMesh.cpp`, `TMSkinMesh.cpp`. Remove the permanent enchant glow when the trail is replaced or its skin is retired. | **AUTOMATED TESTED.** Source contracts and both Release builds passed. Rebuild an enchanted weapon's skin in game to confirm one glow. |
@@ -252,6 +3352,20 @@ The reported regressions below are outside CS-001 through CS-133.
 - The native DX11 `-NoDeploy` build passed with client SHA-256 `01E568978546A268F60834135D63FE62081C2BACA7A5314B2B028BC30647ED4A` and reporter SHA-256 `8C16769611F6FBA2486B2DC7ABA243302FF7667EC0B253D429F6F3E70BD84A5E`.
 - The DX9 reference `-NoDeploy` build passed with client SHA-256 `C47556D9A8F2DA7CA8EADDB53AB0FD52BE67F6A7E146E80FE6B12C9CB4E42CA1` and reporter SHA-256 `D4048C65827468BDBD989EC6D467A88B3AE97726632DB894D42AC7DB575B04DF`.
 - **CLIENT-TESTED, owner confirmation.** On 2026-11-28, the owner confirmed the reported regressions are fixed in game, including the equipped fairy model. The tested executable hash and detailed scenario logs remain unrecorded.
+
+### Direct3D 11 post-migration audit — 2026-11-30
+
+Use the [November 30 DX11 audit](../.agents/research/client748-dx11-audit-2026-11-30.md)
+for baseline findings, corrections, and clean-build evidence in the working
+tree based on `95276538c09099b2e734415976987c6c707b4964`.
+
+| ID | Priority | Disposition | Files and summary | Validation |
+| --- | --- | --- | --- | --- |
+| DX11-001 | P1 | Source corrected (`CM-031` follow-up). | Restore the SDK cull and blend values. Use named constants for the frame cull default and destination-color draws. | **STATICALLY VERIFIED** against the SDK. **AUTOMATED TESTED** on WARP. Client visuals pending. |
+| DX11-002 | P1 | Source corrected. | Resolve DirectXTex and WebView2 bootstrap scripts from the repository root. Route launcher binaries and intermediates under `build/temporary/client-build/`. | **AUTOMATED TESTED.** Both cold bootstrap targets, the clean client build, both clean launcher builds, and launcher language tests passed. |
+| DX11-003 | P2 | Source corrected. | Cache world sampler pairs by anisotropy and front mip setting until the pipeline is released. | **STATICALLY VERIFIED** for cache creation. **AUTOMATED TESTED** on WARP for state selection. Frame-time impact remains unmeasured. |
+| DX11-004 | P2 | Source corrected (`CM-017`). | Restore legacy draw state after butterfly, actor, skin-effect, and floating-object draws. Restore the additive body state before the cape draw. | **AUTOMATED TESTED** for nested state restoration. Client visuals pending. |
+| DX11-005 | P3 | Latent defect corrected. | Use `Range::FirstIndex()` for special and standard MSA draws. All 29 current special meshes start at face zero and cover 14,330 triangles. | **STATICALLY VERIFIED** against the assets. **AUTOMATED TESTED** on WARP with a nonzero first face. |
 
 ### Historical audit build evidence
 
@@ -1588,6 +4702,1024 @@ See [load test operations](server/operations.md#run-the-load-test).
 
 ## Reports and acceptance checks
 
+### Repliction stack creation — 2026-12-01
+
+- **STATICALLY VERIFIED.** The client sends the existing drag request for
+  single items. The initial correction enabled unmarked units. A follow-up
+  restores the [stack eligibility list](client/inventory-stack-and-cp-contract.md#authoritative-stack-policy).
+  Both manual merges and Gold Fairy pickup check item type before quantity.
+  Classification is `MODERNIZACAO_COMPATIVEL`.
+- **AUTOMATED TESTED.** Normal Repliction A–E, catalog and approved shop packs,
+  quantity limits, binding, and Carry and Cargo settlement are covered. The
+  follow-up adds checks for an ineligible item with effect 61 in either slot,
+  regular moves between Carry and Cargo, and Gold Fairy pickup. The preceding
+  policy fails both new regressions. Focused race checks, the full Go suite
+  with isolated PostgreSQL, `go vet ./...`, and the server build pass.
+- **CLIENT-TESTED.** Pending. Drag two unmarked Grade B items together and
+  confirm one stack shows two units. Add an unmarked Grade A to a stack of 59.
+
+### Regressions reported after the DX11 migration
+
+On 2026-12-01, the owner reported that the character creation name alignment
+([BUG-016](#bug-016--character-creation-name-alignment)), final Cargo cells
+([BUG-040](#bug-040--final-cargo-cells-reject-item-moves)), incoming hit effect
+([BUG-041](#bug-041--white-flash-on-incoming-hit)), and Training quest entry
+([BUG-042](#bug-042--training-quest-area-admits-players-above-level-35))
+regressed after the DX11 migration. The first affected builds and any causal
+link to the migration remain unverified.
+
+### BUG-040 — Final Cargo cells reject item moves
+
+- **Owner report, 2026-12-01.** The Cargo and Equipment panels are open.
+  The owner cannot move items into the last six visible Cargo cells.
+- **Superseded evidence.** The previous client covered six cells. Its build
+  verified the old 120-slot limit. The owner confirmed that the six cells must
+  work. See `build/temporary/client-build/post-dx11-bug-040-042-build.log`.
+- **STATICALLY VERIFIED** (`EXTENSAO_COORDENADA`). The native 7.48 grid has
+  14 rows of 9 cells. Remove the mask and enable indices 0 through 125.
+  Keep the 128-entry account and login layouts. See the
+  [Cargo move contract](client/inventory-stack-and-cp-contract.md#item-mouse-shortcuts--october-18-2026).
+- **AUTOMATED TESTED.** PostgreSQL saved items in all six cells. The server
+  withdrew them after account reload with their UIDs and effects intact.
+  Indices 126 and 127 were rejected. See `build/cargo-126/postgres-tail.log`.
+- **AUTOMATED TESTED.** The Release build verified cell mapping, swap and
+  drop limits, and Direct3D 11 WARP gates. The Go race checks covered the
+  PostgreSQL moves and the Player API. The login packet test verified
+  slot 125 at its existing offset. See `build/cargo-126/client-build.log`
+  and `build/cargo-126/go-race-postgres.log`.
+- **INSTALLED LOCALLY, 2026-12-02.** `SOURCE/CLIENT/client748/WYD.exe`
+  matches the verified Release SHA-256
+  `CCC0C26AD2A062F050A3A6DA49FA1970F53DDA0A019AFED80FE018825D169389`.
+- **CLIENT-TESTED.** Pending. Move items into and out of all six cells, then
+  reopen Cargo after logging in again.
+- **Release dependency.** Publish the client and activate the matching server.
+  Before restoring a 120-slot server, clear indices 120 through 125 by moving
+  their items to supported slots. The old server rejects accounts with items
+  in those positions.
+
+### BUG-041 — White flash on incoming hit
+
+- **Owner report, 2026-12-01.** The effect still appears when the player takes
+  a hit. The screenshot shows a bright white effect covering the character
+  and nearby creatures during an encounter with Águia.
+- **STATICALLY VERIFIED** (`MODERNIZACAO_COMPATIVEL`). `TMHuman::Punched`
+  used an expanding 500 ms effect. Keep both impact textures. Draw a fixed-size
+  flash with alpha blending and a 240 ms lifetime. The
+  [earlier incoming-hit comparison](client/performance-and-visuals-plan.md#native-magic-arrow-isolation)
+  used a mounted character and a War Boar.
+- **AUTOMATED TESTED.** D3D11 WARP drew two overlapping flashes at peak opacity
+  in a controlled view. Changed pixels fell from 188,442 to 15,710 for texture
+  119 and from 283,515 to 24,300 for texture 120. Neither candidate produced a
+  fully white pixel. See `build/temporary/client-build/post-dx11-bug-040-042-build.log`.
+- **CLIENT-TESTED.** Pending. Capture an isolated Águia hit while the player
+  stands idle. Check the effect's size, brightness, and duration.
+
+### BUG-042 — Training quest area admits players above level 35
+
+- **Owner report, 2026-12-01.** A character above level 35 can still enter
+  the Training quest area. The report does not identify the entry route.
+- **Historical evidence.** The [October 15 release receipt](server/public-launch.md#guild-marks-and-gameplay-release--2026-10-15)
+  records the server's level-35 return and entry block for the training field.
+- **STATICALLY VERIFIED** (`MODERNIZACAO_COMPATIVEL`). The movement step
+  already rejected entry at level 35 and above. It informed observers of the stop.
+  Send the owner the existing `0x366` route correction before the localized notice.
+- **AUTOMATED TESTED.** The shipped map boundary at `(2112,2052)` to
+  `(2112,2051)` admits level 34. Levels 35 and 36 stay outside. The new test
+  fails before the change because the owner does not receive the position correction.
+  The game suite without PostgreSQL, wire tests, and `go vet` passed. The
+  configured PostgreSQL test database still uses v21. The current server requires v22.
+- **CLIENT-TESTED.** Pending. Walk across the boundary at levels 34, 35, and 36.
+  Verify the corrected position and the notice for blocked entry.
+
+### BUG-043 — Player-shop insufficient-gold notice
+
+- **Owner report, 2026-12-01.** Confirming a purchase without enough gold gives
+  no useful feedback in the player shop. The screenshot shows the same buyer
+  and seller name.
+- **STATICALLY VERIFIED** (`MODERNIZACAO_COMPATIVEL`). Replace the client-indexed
+  rejection with the existing `0x101` notice in the buyer's channel language.
+  Use a separate notice when a buyer tries to purchase their own listing.
+  See the [Auto Trade contract](client/port-748.md#auto-trade-listing-presentation-and-rejection).
+- **AUTOMATED TESTED.** Both rejections send one localized panel in EN and PT.
+  Balances, inventories, the listing, and persistence stay unchanged. The
+  valid purchase also passed. See `build/temporary/client-build/player-shop-purchase-notices.log`.
+- **CLIENT-TESTED.** Pending. Confirm a purchase above the buyer's balance on
+  each channel. Check the notice and the unchanged listing. Repeat on an owned
+  listing and check the self-purchase notice.
+
+### BUG-044 — Player-shop occupied-slot shading
+
+- **Owner report, 2026-12-01.** The native client darkens listings that contain
+  items. The current client shows the same background in occupied and empty slots.
+- **STATICALLY VERIFIED** (`MODERNIZACAO_COMPATIVEL`). Draw a translucent shade
+  under the occupied, priced slots of Auto Trade. Existing snapshot and sale
+  handlers own the item visuals. See the [Auto Trade contract](client/port-748.md#auto-trade-listing-presentation-and-rejection).
+- **AUTOMATED TESTED.** The architecture test verifies the empty-slot guard,
+  slot ID range, positive price, and render order. The Release and WARP gates
+  passed. See `build/temporary/client-build/player-shop-auto-target-build.log`.
+- **CLIENT-TESTED.** Pending. Compare an occupied slot with an empty one.
+  Verify that a sale clears the shading while the shop is open.
+
+### BUG-045 — Auto-attack default
+
+- **Owner request, 2026-12-01.** Start the game with the red T bar active.
+- **STATICALLY VERIFIED** (`MODERNIZACAO_COMPATIVEL`). Use the shared auto-attack
+  setter after binding the bar. See the [auto-attack start state](client/combat-control.md#auto-attack-start-state).
+- **AUTOMATED TESTED.** The Release architecture checks cover startup and the
+  T toggle. See `build/temporary/client-build/player-shop-auto-target-build.log`.
+- **CLIENT-TESTED.** Pending. Enter the world and toggle T twice. Check that the
+  bar starts on, turns off, and comes back on.
+
+### BUG-046 — Empty skill slot icon
+
+- **STATICALLY VERIFIED** (`MODERNIZACAO_COMPATIVEL`, 2026-12-01).
+  `client748/UI/FieldScene2.bin` grid 548 assigned texture 1. Set it to
+  the empty value `-1` used by grids 547 and 549. Preserve the grid geometry
+  and learned-skill slot.
+- **AUTOMATED TESTED.** The layout test checks all three texture selectors.
+  Release build-only passed, including the DX11 WARP gates.
+- **CLIENT-TESTED.** Pending. Inspect the slot before and after learning its skill.
+
+### BUG-047 — Kibita citizenship fee
+
+- **STATICALLY VERIFIED** (`MODERNIZACAO_COMPATIVEL`, 2026-12-01).
+  The quest denial in `internal/game/quest.go` masked insufficient gold.
+  Send the configured fee (400,000 gold) in the channel language. Check
+  existing citizenship before the balance.
+- **AUTOMATED TESTED.** Test EN/PT notices with a changed fee. Verify that
+  the denial leaves gold and citizenship intact.
+- **CLIENT-TESTED.** Pending.
+
+### BUG-048 — Perzen sphere prompt
+
+- **STATICALLY VERIFIED** (`MODERNIZACAO_COMPATIVEL`, 2026-12-01).
+  `internal/game/perzen.go` names the required item in the channel language.
+  Keep sphere IDs 4128, 4129, and 4130 and the existing exchanges.
+- **AUTOMATED TESTED.** Click each NPC without its sphere in EN and PT. Check
+  the outgoing notice and confirm that the request does not save a mutation.
+- **CLIENT-TESTED.** Pending.
+
+### BUG-049 — GodGovernment service
+
+- **STATICALLY VERIFIED** (2026-12-01). The user capture shows the Kill Point
+  confirmation. Entry 348 in the active EN/PT `UI/strdef.bin` and the historical
+  PT 7.48 table gives the cost of 100 Kill Points. `TMFieldSceneEvents.cpp`
+  opens it for merchant low nibble 4 and face 271. `TMFieldScene.cpp` case 271
+  sends `UseNPC` (0x28B, 20 bytes, target at 12, `ClickOk=0` at 16).
+- The WYD Global 7.52 patch notes specify 100 Kill Points for +10 Chaos Points.
+  WYD International's own rules also grant +10 Fame on that server.
+  [WYD Global 7.52 notes](https://wydglobal.wordpress.com/2008/07/28/wyd-global-new-beginning/)
+  [WYD International guide](https://wyd.international/guides/46/chaos-system-pk-system)
+- **Historical 7.59 evidence.** `TMSRVIN.c` case 68 at lines 36124–36157 gates
+  refinement by face 271 and the Hardcore flag. It spends Fame equal to 100
+  times the current refinement and adds one level up to +9. This revises the
+  earlier disposition that treated Divine evolution as a prerequisite here.
+- **Pending.** The client confirms the cost and delegates the outcome to the
+  server. The exact 7.48 reward, eligibility, and PvP award rules remain
+  unverified. The Go NPC uses the neutral interaction and has no Kill Point
+  exchange. No gameplay behavior changed in this verification.
+
+### BUG-050 — Regional merchant stock
+
+- **STATICALLY VERIFIED** (`MODERNIZACAO_COMPATIVEL`, 2026-12-01).
+  Add Silver Flash at Farche in Erion. The project uses its existing Karden
+  merchant Martine for Gold Flash. The official guide locates Gold Flash at
+  Mai. Use the existing item catalog prices for both.
+  [Official fairy guide](https://feedback.kersef.com/pt-br/knowledge-bases/21/articles/58182-guia-fadas)
+- Add recovery items, a recall scroll, food, the lodestar gem, and Oriharucon
+  Powder to Martine. Add the two alchemy writs (3445/3446) from the local
+  7.59 Martin_ template. Add the recall scroll to Martin in Armia.
+  [Official Nippleheim map](https://feedback.kersef.com/en/knowledge-bases/21/articles/20376-mapa-nippleheim)
+  [Official Armia map](https://feedback.kersef.com/pt-br/knowledge-bases/21/articles/20375-mapa-armia)
+- **AUTOMATED TESTED.** Open all three shops from their active spawn
+  definitions. Check each added listing, slot mapping, price, and saved purchase.
+- **CLIENT-TESTED.** Pending.
+
+### BUG-051 — Artisan cost labels
+
+- **STATICALLY VERIFIED** (`MODERNIZACAO_COMPATIVEL`, 2026-12-01).
+  `FieldScene2.bin` gives Ehre and Aylin separate cost labels and values.
+  Use Cost/Custo beside the field. Center each value inside its artwork.
+- **AUTOMATED TESTED.** The layout test checks both rows and locales. Release
+  build-only and DX11 WARP gates passed.
+- **CLIENT-TESTED.** Pending. Inspect both costs at the reported game resolution.
+
+The affected Go packages passed with PostgreSQL integration disabled for this
+run. The configured test database has schema 21 and the code requires 22.
+The new server tests also passed with the race detector. Build and test logs
+are under `build/temporary/client-build/npc-ui-fixes/`.
+
+### BUG-052 — Overhead resource bar bounds
+
+- **STATICALLY VERIFIED** (`MODERNIZACAO_COMPATIVEL`, 2026-12-01).
+  `TMHumanUI.cpp` subtracted the border after calculating the fill. A zero
+  value produced a negative width and drew past the left edge. Use the inner
+  width in `SProgressBar` for player HP, player MP, and mount HP. Apply the
+  same calculation in both label layouts and keep both side margins.
+- **AUTOMATED TESTED.** Release x86 build and DX11 WARP gates passed.
+  Geometry checks cover empty, partial, and full values at three widths.
+  The field gate checks empty HP and full MP pixels at their panel edges.
+  Logs are under `build/temporary/client-build/overhead-resource-bars/`.
+- **CLIENT-TESTED.** Pending. Check zero HP after death, zero MP, revival,
+  and mount HP in the reported resolution.
+
+### BUG-053 — Berialguard aura flickers
+
+- **STATICALLY VERIFIED** (`MODERNIZACAO_COMPATIVEL`, 2026-12-01).
+  The render state consumed the darkness flag before the next particle emission.
+  `TMFieldSceneWorld.cpp` now updates the aura from live nearby guards each frame.
+  `RenderDeviceState.cpp` reads the same aura state across render passes.
+  The aura keeps its eight-tile radius and 500 ms release delay.
+- **AUTOMATED TESTED.** The Release build passed the field contract and DX11
+  WARP checks. The policy test covers repeated active passes and ground state
+  restoration. See `build/temporary/client-build/berial-aura/release.log`.
+- **CLIENT-TESTED.** Pending. Approach, circle, and leave a Berialguard.
+  Check continuous darkness inside the radius and stable light after leaving.
+
+### BUG-054 — Training Camp rewards
+
+- **STATICALLY VERIFIED** (`MODERNIZACAO_COMPATIVEL`, 2026-12-01).
+  Trainer II grants +6 and the weapon-family bonus. The Trainer Leader
+  consumes the Orc Emblem and grants the Lovers' Amulet (1738).
+  Both quests keep their existing completion records. The owner also
+  requested the [Unicornio exchange](server/data-layout.md#training-camp-and-starter-weapon-exchange).
+- **AUTOMATED TESTED.** The tests cover both weapon bonus types, delayed
+  publication, write rejection, repeat claims, and the Unicornio spawn.
+  PostgreSQL 18.6 retained the amulet, completion mark, and exchanged weapon.
+  See `build/training-camp/race.log` and `build/training-camp/postgres-final.log`.
+- **CLIENT-TESTED.** Pending for the trainer's item tooltip, the repeated
+  amulet claim notice, and the Unicornio exchange near the entrance.
+
+### Native client audit follow-up — 2026-12-02
+
+| Finding | Disposition and evidence |
+| --- | --- |
+| Six artisan buttons send immediately | **Corrected.** `PARIDADE_NATIVA`. Open message 319 before sending. Confirm through the existing packet sender. Cancel or close the panel without sending. Use the same recipe checks and connection-scoped reply tracker. [Field controls](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldScene.cpp#L689) |
+| Agatha, Tiny, and Ehre have empty descriptions | **Corrected.** `PARIDADE_NATIVA`. Bind controls 6184, 6439, and 6519 to the existing localized descriptions. [Field setup](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneUI.cpp#L1275) |
+| Helper can retain hidden keyboard focus | **Corrected.** `MODERNIZACAO_COMPATIVEL`. Use the same close path for the menu, Drop Search, and Party Manager. [Helper lifecycle](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldScenePartyManager.cpp#L85) |
+| Firework presets have no click action | **Corrected.** `MODERNIZACAO_COMPATIVEL`. Populate all 100 cells with one of five original symbol patterns. Keep packet construction in the existing OK action. [Editor](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneEvents.cpp#L300) |
+| Snow Queen resolves all motions to cut zero | **Corrected.** `MODERNIZACAO_COMPATIVEL`. Map both banks within their own skeleton rows. Preserve the verified absolute cut selection of the existing wolf and bear forms. The use of the second wolf and bear bank remains unverified. [Clip mapping](../SOURCE/CLIENT/TMProject748/internal/render/mesh/MeshManager.cpp#L328) |
+| Imported costume parts fail to bind across body rigs | **Corrected.** `MODERNIZACAO_COMPATIVEL`. Use the declared visual rig for imported costumes on the two player rigs. Select the same rig for the motion and weapon stance. Preserve the character class and legacy paths. [Costume rig](../SOURCE/CLIENT/TMProject748/internal/render/mesh/CostumeSelection.h#L34) |
+| Shared frame meshes replace earlier parts, and legacy costume textures reach weapon slots | **Corrected.** `MODERNIZACAO_COMPATIVEL`. Retain, link, draw, and release each part. Keep the separate hand attachment path and its texture. [Mesh restore](../SOURCE/CLIENT/TMProject748/internal/render/mesh/TMSkinMesh.cpp#L308) |
+| CS-084 attachment position modifies actor opacity | **Corrected.** `MODERNIZACAO_COMPATIVEL`. Store the third transformed offset in position 10 for rigs 54, 56, and 57. [Frame update](../SOURCE/CLIENT/TMProject748/internal/core/CFrame.cpp#L472) |
+| Swing matrix sampling can exceed buffers | **Corrected.** `MODERNIZACAO_COMPATIVEL`. Validate the clip, loaded frames, and parent indices. Bound the number of samples and handle an empty parent chain. [Swing matrix](../SOURCE/CLIENT/TMProject748/internal/render/mesh/TMSkinMesh.cpp#L796) |
+| Asset loader and rendering edge cases | **Corrected.** `MODERNIZACAO_COMPATIVEL`. Preserve the first character after mesh path separators. Accept texture name case differences after checking the legacy match. Bound mip levels. Use the registered hand-mesh capacity. Read compact texture tables with an empty first row. Distinguish the evidenced stamped skill-table layouts. [Asset decoders](../SOURCE/CLIENT/TMProject748/internal/core/WYD748Assets.cpp#L148) |
+| Whisper split can inspect bytes after its text ends | **Corrected.** `MODERNIZACAO_COMPATIVEL`. Split only messages longer than the existing text boundary. Preserve the character boundary check. [Chat](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneChat.cpp#L245) |
+
+- **STATICALLY VERIFIED.** The native confirm calls cover all six controls.
+  The active bundle contains nine valid description resources across base,
+  EN, and PT. The costume inventory covers 1,622 bindings across 276
+  player and costume combinations. The declared rigs contain each mesh
+  owner and palette bone. The two affected animation banks provide
+  20 wolf and bear clips and 22 Snow Queen clips. Client protocol, admission
+  revision, packet layouts, and the Go implementation retain their current
+  contracts.
+- **AUTOMATED TESTED.** Release x86 build and local installation passed.
+  Architecture, socket, crash capture, mounted combat receipts, and both
+  D3D11 WARP gates passed. A mip fixture uses a 2x1 texture. Loader fixtures
+  cover both equal-size skill layouts and a compact table with an empty
+  first row. Focused Go tests cover artisan context, composition, premium
+  fireworks, and build admission.
+- **CLIENT-TESTED.** Pending. Accept artisan confirm and cancel in EN/PT,
+  Helper focus after close, presets, Snow Queen movement and combat, and
+  costume changes on mounted and unmounted owner and observer characters.
+- **Compatibility status.** See the [subsequent candidate](#native-client-compatibility-follow-up--2026-12-02)
+  for the field packets, quest notices, effects table, and scoped asset findings.
+
+The installed `SOURCE/CLIENT/client748/WYD.exe` matches the tested build
+SHA-256 `37FBDF25A1365B1A7E82E3E7E9AFEAED5C866A866EB1AC1DAEE725EFF88C9BAD`.
+Logs are in `build/temporary/client-build/client-audit-fixes/2026-12-02/`.
+
+### Native client compatibility follow-up — 2026-12-02
+
+| Finding | Disposition and evidence |
+| --- | --- |
+| Wolf and bear select absolute animation cuts on foot | **Corrected.** `PARIDADE_NATIVA`. Native `0x51E1E8–0x51E222` selects the stance bank on foot. Mounted `0x51E021–0x51E044` uses absolute cuts. Native `0x51BD38–0x51BD62` selects bank zero for class 26. All 28 unmounted columns resolve to the same cuts with the active bank. The second bank has seven clips and remains selectable through the table. Both forms keep the original stance. [Animation](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanAnimation.cpp#L108) |
+| Level-up quest notices display a generic message or access an invalid level | **Corrected.** `MODERNIZACAO_COMPATIVEL`. Bound the level search and select the latest reached subject. Use the EN/PT Quest Log title if the catalog has one subject at that level. Keep the generic notice for several subjects and give a dedicated notice file precedence when supplied. Preserve the current character and tier checks. The active EN and PT catalogs each have 41 entries and 21 levels with a unique subject. [Level notice](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanPackets.cpp#L1344) |
+| Native HP mode and long panel layouts rejected | **Corrected.** `PARIDADE_NATIVA`. Read the signed HP mode at byte 14 for the 16-byte packet (`0x488DE8`). Read four 96-byte lines for the 400-byte panel (`0x482623–0x482672`). Keep acceptance of the existing layouts of at least 18 and 528 bytes. This is a client receive change. [Decoder](../SOURCE/CLIENT/TMProject748/internal/wire/FieldNoticeContract.h#L7) |
+| Wide effects table exceeds the cache capacity | **Corrected.** `MODERNIZACAO_COMPATIVEL`. Accept 600 wide rows for the evidenced KR table. Preserve all row IDs and decode the active 512 compact rows. Limit lookup and retirement to the populated range. [Texture loading](../SOURCE/CLIENT/TMProject748/internal/render/resources/TextureManager.cpp#L283) |
+| Rigid Fenrir mesh is suppressed | **Native behavior.** The active `bt010201.msh` is byte-identical to the native asset. It has zero influences and zero palette entries. The native renderer takes the ordinary branch for skeleton 42 and rejects zero influences at `0x4C4FD3` before the indexed draw. Keep the part hidden. [Renderer](../SOURCE/CLIENT/TMProject748/internal/render/mesh/CMesh.cpp#L119) |
+| Old IDs 3993 through 3999 lack current mount definitions | **Already migrated.** The active server and client item catalogs leave these IDs unassigned. The import manifest maps the KR versions to current item IDs, including Blood Spider 6013 and Deer 6014. [Mount manifest](../tools/client-assets/inputs/Mounts-KR.json#L1180) |
+
+- **STATICALLY VERIFIED.** Native references use `references/client748/WYDoriginal.exe`
+  with SHA-256 `B545EA104DE50641E820F00B6BC54E4B2B14583ED75C7DCEC06F50BA5042619C`.
+  The client changes preserve the server wire and admission contracts.
+- **AUTOMATED TESTED.** Release x86, architecture, socket framing, crash capture,
+  mounted combat receipts, and both D3D11 WARP gates passed. Regression cases
+  cover the two field layouts, incomplete frames, text termination, both
+  animation paths, quest-level bounds, and compact and wide effect tables.
+- **CLIENT-TESTED.** Pending in-game checks for the affected animations and
+  quest notices. The artisan, Helper, fireworks, Snow Queen, and costume
+  checks listed for the previous candidate also require in-game acceptance.
+
+The candidate installed in that round matched the tested build
+SHA-256 `528A5DDF14231E87D2779F3CBF9D2095D14675CE4243B954F4352E9BE497ECD8`.
+Logs are in `build/temporary/client-build/client-audit-fixes/2026-12-02-pending/`.
+
+### Antigravity audit corrections — 2026-12-02
+
+| Finding | Disposition |
+| --- | --- |
+| A01. Celestial sealing or extraction leaves the client in the field. | **Corrected.** `EXTENSAO_COORDENADA`. Publish all four slots and the account cargo after commit. Apply them before opening character selection. [Server settlement](../SOURCE/SERVER/internal/game/celestial_capsule.go#L263) |
+| A02. Arch or Celestial evolution leaves stale selection data. | **Corrected.** `EXTENSAO_COORDENADA`. Reuse the committed snapshot and keep the authenticated connection. Ordinary logout, creation, and deletion keep their existing messages. [Selection contract](login-dispatch.md#return-after-a-committed-character-change) |
+| A03. `/srv` fails to reconnect to the destination channel. | **Corrected.** `MODERNIZACAO_COMPATIVEL`. Share the selector's request and ticket lifecycle. Protect an outstanding destination until its window ends. [Client request](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneSessionPackets.cpp#L38) |
+
+- **STATICALLY VERIFIED.** Both peers retain the 2,360-byte account snapshot.
+  The header ID identifies the departing character. Older clients can return
+  through `0x116`. The updated selection snapshot requires both new peers.
+- **AUTOMATED TESTED.** The Go suite, vet, and executable build passed.
+  Focused race tests checked commit, certified rejection, and normal logout.
+  PostgreSQL 18.6 tests covered committed sealing, manual deletion, and channel
+  transfer after a delayed save. The isolated schema was removed afterward.
+  The Release x86 client passed architecture, socket, and both D3D11 WARP gates.
+- **CLIENT-TESTED pending.** Check the four committed return flows and change
+  channels through both the selector and `/srv` with the updated peers.
+
+The `SOURCE/CLIENT/client748/WYD.exe` installed for that batch matched
+SHA-256 `53343BF33E0B49859A3279A11B9EE871DDE9D0EA88C4DD01924E65F1DAEA7E8B`.
+The local server build has SHA-256
+`F21FC0F393107FCEBEFB0368D96BD7DE30459D070EBBF516F5F8C95DEFFB4D99`.
+Logs are in `build/antigravity-audit/first-fixes/`.
+
+#### A04. Manual skill does not approach an out-of-range target
+
+- **Corrected.** `MODERNIZACAO_COMPATIVEL`. Direct and targeted area skills
+  send the existing movement request. Resume the same skill and live target
+  when each segment ends. See the [manual skill contract](client/combat-control.md#manual-skill-approach).
+- **STATICALLY VERIFIED.** Keep the speed ceiling at 7 and retain the
+  existing movement and attack formats. New movement orders, target removal,
+  death, and forced relocation cancel the pending approach.
+- **AUTOMATED TESTED.** The affected client suites and incremental Release
+  x86 build passed. New checks cover approach geometry, both routing paths,
+  retained intent, and cancellation. That batch installed `WYD.exe` with
+  SHA-256 `6BF5C352269CF2E8791A8BDA9A56D7043A44EBB81497A412F9CC1B9401DF2D5F`.
+  Logs are in `build/temporary/client-build/audit-a04/`.
+- **CLIENT-TESTED pending.** Check a direct skill and a targeted area skill
+  outside range. Repeat with Shift, a blocked path, and a new movement order.
+
+#### M01. A frame keeps updating a replaced scene
+
+- **Corrected.** `MODERNIZACAO_COMPATIVEL`. Stop the tree update after any
+  callback that replaces the scene. Count effects only for the updated scene.
+  See the [frame contract](client/port-748.md#scene-replacement-during-a-frame).
+- **STATICALLY VERIFIED.** The countdown can replace the field from its root
+  callback. Failed initialization clears the active scene. The frame checks
+  identity before reading the next tree link or the effect root.
+- **AUTOMATED TESTED.** A probe compiled the production frame method before
+  and after the change. Three of five cases failed before. All five passed
+  after, including root and child replacement, a null scene, and the next frame.
+  Both source integration checks and the incremental Release x86 build passed.
+  The installed `WYD.exe` matches SHA-256
+  `C09BE0EBA4C9D9E928909471624CF89549B053ABB89A0D08EA1CF48B195ECE7F`.
+  Logs are in `build/temporary/client-build/audit-m01/`.
+- **CLIENT-TESTED pending.** Return from the field to server selection with
+  items and effects visible, then enter the world again.
+
+#### M02. Startup reads visual settings from the wrong directory
+
+- **Corrected.** `MODERNIZACAO_COMPATIVEL`. Resolve the asset root before
+  [loading both settings files](../SOURCE/CLIENT/TMProject748/internal/app/scenes/NewApp.cpp#L769).
+- **STATICALLY VERIFIED.** The executable directory, explicit override, and
+  invalid-path behavior follow the [startup contract](client/port-748.md#startup-configuration-root).
+- **AUTOMATED TESTED.** A Windows probe used the production startup order,
+  path resolver, and settings loaders. Three of five cases failed before the
+  change. All five passed after it. The Release x86 build and the installed
+  `WYD.exe` match SHA-256
+  `AB0D5E0AA0765BC2564ACB3097677580E3DB7263448FB560460EF7897C204696`.
+  Logs are in `build/temporary/client-build/audit-m02/`.
+- **CLIENT-TESTED pending.** Start the installed game from a shortcut with a
+  different working directory and check the local settings.
+
+#### M03. The right-click item latch can survive release
+
+- **Corrected.** `MODERNIZACAO_COMPATIVEL`. Clear the latch on native release
+  and on a successful up sample. Set it from the right-click grid path.
+  See the [input contract](client/port-748.md#input-on-release-and-deactivation).
+- **STATICALLY VERIFIED.** The medal shortcut and item confirmations keep
+  the item timer. Only a right-click grid action can set the latch.
+- **AUTOMATED TESTED.** Three of six M03 checks failed before the fix.
+  All six passed after it. They cover native release before coordinate
+  conversion, polling fallback, a failed poll, and a held button.
+  See `build/temporary/client-build/audit-m03-m04/after-input-probe.log`.
+- **CLIENT-TESTED pending.** Use the medal shortcut. Right-click an inventory
+  consumable, release outside the game window, and repeat inside the window.
+  Wait for the item timer between separate actions.
+
+#### M04. Keys can remain latched after Alt+Tab
+
+- **Corrected.** `MODERNIZACAO_COMPATIVEL`. Reset transient input on window
+  deactivation. Filter autorepeat in the scene's key-down path.
+  See the [input contract](client/port-748.md#input-on-release-and-deactivation).
+- **STATICALLY VERIFIED.** Window activation and the keyboard message handler
+  own the reset and repeat gate. Keyboard modifiers are sampled again on input.
+- **AUTOMATED TESTED.** Three of five M04 checks failed before the fix.
+  All five passed after it. They cover deactivation, a new press, repeat,
+  modifiers, and IME buffers. The shared modal mouse-release case also passed.
+  See `build/temporary/client-build/audit-m03-m04/after-input-probe.log`.
+- **CLIENT-TESTED pending.** Hold a movement key while switching away.
+  Release it outside the game, refocus, and press that key again. Check Ctrl,
+  Shift, and an active chat edit with IME.
+
+The shared Release x86 build passed. The installed `WYD.exe` matches SHA-256
+`350D4F9CB31DCA14099FD1DA8DC1B9E75204EB7857600FF159544821C317D893`.
+Build and installation logs are in `build/temporary/client-build/audit-m03-m04/`.
+
+#### M05. Keyboard input reaches the editor behind a confirmation
+
+- **Corrected.** `MODERNIZACAO_COMPATIVEL`. Use the active modal for keyboard
+  input in both modes. Keep the editor's focus independent of the modal.
+  See the [confirmation contract](client/port-748.md#confirmation-keyboard-focus).
+- **STATICALLY VERIFIED.** Modal capture precedes scene shortcuts and form
+  submission. Hidden parents block edit input. The OK-only notice closes
+  locally because its control ID is also used by the confirmation box.
+- **AUTOMATED TESTED.** The focused probe found 19 failures in 25 before the
+  correction. All 25 passed after it. The Release x86 build passed and the
+  installed binary matches SHA-256
+  `78697CD0E084640DCA7D3BCE10D2833CF77BCADCDA6D04F59618CB8DA09368D4`.
+  Logs are in `build/temporary/client-build/audit-m05/`.
+- **CLIENT-TESTED pending.** Open a confirmation while chat has focus.
+  Type unrelated keys and cancel. Verify the chat draft and the next input.
+  Check both keyboard modes and the OK-only notice during character selection.
+
+#### M06. Insert sends a field request during character selection
+
+- **Corrected.** `MODERNIZACAO_COMPATIVEL`. Keep Insert in the field.
+  Character selection keeps its normal UI dispatch.
+- **STATICALLY VERIFIED.** The client time query uses `0x334`. The server
+  rejects that opcode during character selection. See the
+  [phase check](../SOURCE/SERVER/internal/game/security.go#L67).
+- **AUTOMATED TESTED.** The selection case failed before the change.
+  Both the selection and field cases passed after it.
+- **CLIENT-TESTED pending.** Press Insert during selection and in the field.
+
+#### M07. Submitted whispers and commands remain in the chat editor
+
+- **Corrected.** `MODERNIZACAO_COMPATIVEL`. Clear the editor on local
+  success or transport acceptance. Retain rejected and composing text.
+  See the [chat contract](client/port-748.md#field-shortcuts-and-chat-submission).
+- **STATICALLY VERIFIED.** Normal, prefixed, whisper and command paths use
+  the transport result. Delayed commands clear only a matching draft.
+  The reply alias and destination history keep their existing format.
+- **AUTOMATED TESTED.** Eighteen of 24 M07 checks failed before the change.
+  All 24 passed after it. The two affected existing source assertions passed.
+- **CLIENT-TESTED pending.** Send a whisper and a reply, then check the editor
+  and recipient history. Check a rejected send and a delayed command.
+
+The Release x86 build passed. The installed `WYD.exe` matches SHA-256
+`FFAD9897FAE1014A1A2E8BC7F5E06FAA61CFAF56397D942977835C473960CA8E`.
+Logs are in `build/temporary/client-build/audit-m06-m07/`.
+
+#### M08. Artisans and commerce share an active Carry grid
+
+- **Corrected.** `MODERNIZACAO_COMPATIVEL`. Close the previous panel before
+  the next panel sets the Carry mode. See the
+  [ownership contract](client/port-748.md#inventory-window-ownership).
+- **STATICALLY VERIFIED.** Each visible peer uses its own close path.
+  A hidden shop close preserves the active grid. Artisan staging requires
+  the Carry mode of the visible artisan.
+- **AUTOMATED TESTED.** The focused scene probe failed 75 of 106 checks
+  before the change and passed all 106 afterward. It used source methods
+  with stub controls for both transition directions, cleanup, and late
+  closes. The six affected source-contract checks also passed.
+- **CLIENT-TESTED pending.** Switch between an artisan with staged items
+  and a trade. Repeat with AutoTrade, Cargo, a merchant, and Hell Gate.
+  Verify that the previous panel closes and the new one accepts items.
+
+The Release x86 build passed. The installed `WYD.exe` matches SHA-256
+`9EEF8E28EC7B48D76CD7D06B3CB73229845A0CD44E088A51EBE1A64C09DDEBE9`.
+Logs are in `build/temporary/client-build/audit-m08/`.
+
+#### M09. Field window closure can leave pending input
+
+- **Corrected.** `MODERNIZACAO_COMPATIVEL`. Escape cancels the active
+  quantity prompt before closing a background panel. Mouse Cancel and
+  parent closure use the same cleanup. See the
+  [focus contract](client/port-748.md#confirmation-keyboard-focus).
+- **STATICALLY VERIFIED.** Cancel clears the active selection, prompt
+  background, edit composition, and focus. Successful AutoTrade listings
+  keep their tint. Stock shop and Hell Gate close their own confirmations.
+- **AUTOMATED TESTED.** Eleven of 13 focused checks failed before the change.
+  All 13 passed afterward with source methods and stub controls. Nine focused
+  source checks and the Release x86 build passed.
+- **CLIENT-TESTED pending.** Open a split or price prompt. Hold Escape and
+  check that the item and editor reset while the parent stays open. Press
+  Escape again to close the parent. Check the merchant and Hell Gate dialogs.
+
+The installed `WYD.exe` matches SHA-256
+`9C65C9E0A3E2556A4024D7D146D47FCEBF3DEE3B3D5BEAC032F0CAB3ED6DD9B1`.
+Logs are in `build/temporary/client-build/audit-m09/`.
+
+#### M10. Resizing chat moves the scrollbar hit area away from the track
+
+- **Corrected.** `MODERNIZACAO_COMPATIVEL`. Keep the bar width and anchor
+  on resize. Use the edge of each arrow and the thumb size for scrolling.
+  See [UI2 vertical scrollbar](client/port-748.md#ui2-vertical-scrollbar-2026-10-13).
+- **STATICALLY VERIFIED.** The visible arrow and track bounds own drag input.
+  The list yields those hits to its scrollbar. The wheel keeps its camera path.
+- **AUTOMATED TESTED.** A focused probe with source methods and stub controls
+  passed 43 of 300 checks before the correction and 300 afterward. It covered
+  both UI modes, five scales, resize, drag endpoints, arrows, and outside hits.
+  Another 33 focused checks, Release x86, and both D3D11 WARP gates passed.
+- **CLIENT-TESTED pending.** Resize chat with `+`, scroll from end to end,
+  test both arrows, and click beside the bar. Check camera zoom with the wheel.
+
+The installed `WYD.exe` matches SHA-256
+`61BBA9A2507290C391286895B95996326C4A7A7DD78F7FAB4555C1E6C2B25D79`.
+Logs are in `build/temporary/client-build/audit-m10/`.
+
+#### M11. Floating effects remain active after their field enters the cache
+
+- **Corrected.** `MODERNIZACAO_COMPATIVEL`. Detach the lotus and water effects
+  with their field. Restore them to the scene effect list on a cache hit.
+  See [field cache](client/performance-and-visuals-plan.md#2-field-loading---implemented).
+- **STATICALLY VERIFIED.** `TMFloat` retains both effects and releases them on
+  destruction. Cache hits reuse the same nodes in load order. The neighbor
+  and warp paths restore effects after the object container joins the scene.
+- **AUTOMATED TESTED.** The focused probe used source lifecycle methods,
+  scene tree links, and renderer stubs. It passed 15 of 40 checks before the
+  correction and 40 afterward. It covered repeated visits, warp, eviction,
+  cache disabled, rejection, and destruction. Release x86 and both WARP
+  gates passed.
+- **CLIENT-TESTED pending.** Leave and revisit a field with lotus or water
+  effects. Check the effect positions and draw order across the boundary.
+
+The installed `WYD.exe` matches SHA-256
+`ADB28DD406CA518FB72EE479C98AD2A73008A4EA68350646FD33B8FD6CF122CD`.
+Logs are in `build/temporary/client-build/audit-m11/`.
+
+#### M12. Culling stops the orbital effect lifecycle
+
+- **Corrected.** `MODERNIZACAO_COMPATIVEL`. Check the lifetime before visibility.
+  Update the orbit and its billboard before testing the current position.
+  See [rotating effects](client/performance-and-visuals-plan.md#native-rings-shields-and-rotating-effects-2026-11-26).
+- **STATICALLY VERIFIED.** The actor can suppress both draws for the current
+  frame. The next update checks the new position and visual settings.
+  Hidden emissions do not accumulate. Persistent effects retain zero lifetime.
+- **AUTOMATED TESTED.** The focused probe used production orbit, visibility,
+  and cleanup methods with graphics stubs. It passed eight of 20 checks
+  before the correction and all 20 afterward. It covered reentry, expiry,
+  effect options, billboard position, and cleanup. Release x86 and both
+  WARP gates passed.
+- **CLIENT-TESTED pending.** Move an actor with Soul or rotating bones across
+  the camera edge. Toggle effects and buffs. Check that the orbit and its
+  billboard return together and that a timed Hunter effect expires offscreen.
+
+The installed `WYD.exe` matches SHA-256
+`08184E47FDAB2024ABFAA1CCC1B2C1C7584CB150CBEE5016B7159EC44FCF1A00`.
+Logs are in `build/temporary/client-build/audit-m12/`.
+
+#### M13. Retiring actors occupy skill target slots
+
+- **Corrected.** `MODERNIZACAO_COMPATIVEL`. Reject retiring actors before
+  manual or automatic selection, area priority, and secondary target writes.
+  See [target identity](client/port-748.md#combat-target-identity-during-actor-retirement).
+- **STATICALLY VERIFIED.** Skip the invalid full-width ID before conversion
+  to `TargetID`. A real ID of 65535 remains valid. Keep resurrection identities,
+  ground and caster markers, and all attack envelope sizes.
+- **AUTOMATED TESTED.** Production selection and collector code ran with scene
+  and geometry stubs. The primary and area probe passed 16 of 76 checks before
+  the correction and all 76 afterward. Secondary selection passed two of six
+  before and all six afterward. Release x86 passed.
+- **CLIENT-TESTED pending.** Cast area and cone skills manually and with C.C.
+  near a retiring actor and a valid target. Check resurrection on a registered
+  corpse and a ground cast with no actor selected.
+
+The installed `WYD.exe` matches SHA-256
+`D9DB1945FAD723936F7BCBD7802AB790CEC255D615882B9C764E852EEE822DE8`.
+Logs are in `build/temporary/client-build/audit-m13/`.
+
+#### M14. Silent removal leaves or animates the old actor
+
+- **Corrected.** `MODERNIZACAO_COMPATIVEL`. Retire remote actors on removal
+  type 3 before portal or death handling. See the [reentry contract](client/port-748.md#silent-actor-removal-and-reentry).
+- **STATICALLY VERIFIED.** [The handler](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanPackets.cpp#L719)
+  clears actor references and removes the ID from lookup before deferred deletion.
+  The next creation can reuse the ID. Type 3 leaves the local actor in place.
+- **AUTOMATED TESTED.** The probe ran production removal, lookup, and tree
+  cleanup with scene and effect stubs. It passed 42 of 66 checks before the
+  correction and all 66 afterward. The incremental Release x86 build passed.
+- **CLIENT-TESTED pending.** Observe revival with two clients. Check that the
+  corpse disappears without a portal and the living actor appears once. Check
+  an observer who remains outside the new position's range.
+
+The installed `WYD.exe` matches SHA-256
+`3AD70B4574570E56B23683984CA0FA514EE8BD94B369F9769A0559DF8B674B26`.
+Logs are in `build/temporary/client-build/audit-m14/`.
+
+#### M15. Actor attachments reappear after effect hiding
+
+- **Corrected.** `MODERNIZACAO_COMPATIVEL`. Apply the [attachment policy](client/port-748.md#actor-attachment-visibility)
+  when the effect draws or emits particles.
+- **STATICALLY VERIFIED.** Draw-time culling could replace the actor's visibility
+  decision. The [skin effect](../SOURCE/CLIENT/TMProject748/internal/render/effects/core/TMEffectSkinMesh.cpp#L176)
+  checks its role. [Attached butterflies](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMButterFly.cpp#L130)
+  check the actor policy. Shadow familiar cleanup and unrelated effects keep their paths.
+- **AUTOMATED TESTED.** The focused probe passed 68 of 131 checks before the
+  correction and all 131 afterward. It used production gates with draw stubs.
+  Release x86 and both Direct3D 11 WARP gates passed.
+- **CLIENT-TESTED pending.** Observe Shadow and its reveal from two clients.
+  Toggle buff visuals while the protector and butterflies are present. Check
+  that attachments resume when their condition clears.
+
+The installed `WYD.exe` matches SHA-256
+`4BF499EE87D488C081D110C2F822BF7D8E78DB84D24247D3413FF31E46C85238`.
+Logs are in `build/temporary/client-build/audit-m15/`.
+
+#### M16. Movement and automatic attacks mispredict physical attacks
+
+- **Corrected.** `MODERNIZACAO_COMPATIVEL`. Stage the critical cursor until
+  the send accepts the attack. Use the Spectral Force bit in the local copy.
+  See the [physical prediction contract](client/port-748.md#local-physical-attack-prediction).
+- **STATICALLY VERIFIED.** The [local copy](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanCombat.cpp#L34)
+  can include an eligible neutral Iron Spear target. The request keeps its
+  existing envelope and secondary target. The server still selects real hits.
+- **AUTOMATED TESTED.** Production attack send and preview blocks passed
+  268 of 318 checks before the correction and all 318 afterward. The 48
+  captured requests matched byte for byte at the send boundary. Release x86 passed.
+- **CLIENT-TESTED pending.** Compare Spectral Force and Iron Spear during
+  movement and C.C. Check the server's hit feedback against the local visual.
+
+The installed `WYD.exe` matches SHA-256
+`F06E04AF6FA12E97186EA94A34F2EC7E75AAE80D3FCA087BC8E20AB269EF1654`.
+Logs are in `build/temporary/client-build/audit-m16/`.
+
+#### B01. The close gate expires early when server time wraps
+
+- **Corrected.** `MODERNIZACAO_COMPATIVEL`. The [window handler](../SOURCE/CLIENT/TMProject748/internal/app/scenes/NewAppWindow.cpp#L559)
+  uses the same elapsed-time arithmetic as field countdowns.
+- **STATICALLY VERIFIED.** The gate still delays close before 3000 ms and
+  allows it at 3000 ms. Keep the acknowledgement and five-second fallback.
+  See the [window close timing contract](client/port-748.md#window-close-timing-in-the-field).
+- **AUTOMATED TESTED.** The production window handler with timer, network,
+  and window stubs passed 12 of 14 checks before and all 14 after the change.
+  The incremental Release x86 build passed.
+- **CLIENT-TESTED pending.** Close the game window in the field and observe
+  the normal confirmation or fallback.
+
+The installed `WYD.exe` matches SHA-256
+`83E53FA5D81A2FBA0BD03F6513FCC53FECF01FE73B92DA0ADDF12483810C7636`.
+Logs are in `build/temporary/client-build/audit-b01/`.
+
+#### B02. Active login disconnect leaves the retry controls disabled
+
+- **Corrected.** `MODERNIZACAO_COMPATIVEL`. The [login scene](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMSelectServerScene.cpp#L738)
+  enables OK and the password field as soon as an active attempt disconnects.
+- **STATICALLY VERIFIED.** Reuse the connection failure message. The socket
+  event path still checks stream ownership. A retired scene cannot resolve
+  the active attempt. The authentication deadline keeps its own outcome.
+- **AUTOMATED TESTED.** The focused callback probe passed seven of 13 checks
+  before the change and all 13 afterward. It used the production attempt and
+  event policies with UI stubs. The incremental Release x86 build passed.
+- **CLIENT-TESTED pending.** Retry immediately after a channel closes during
+  login. Check that OK and the password field are available.
+
+The installed `WYD.exe` matches SHA-256
+`4D5A92554A6B1BB8730701871D2881E60E9DFA00877C1786E1E19D34BFA013B3`.
+Logs are in `build/temporary/client-build/audit-b02/`.
+
+#### B03. Fairy shortcut offers a sale with no merchant
+
+- **Corrected.** `MODERNIZACAO_COMPATIVEL`. Remove the unfulfillable sale
+  confirmation from the default inventory grid. [Item shortcut contract](client/inventory-stack-and-cp-contract.md#item-mouse-shortcuts--october-18-2026).
+- **STATICALLY VERIFIED.** The old action cleared the merchant ID. Quoted
+  sales require a valid merchant and a Carry slot. Merchant sale controls
+  still use `GRID_SELL`. Warehouse and equipment shortcuts keep their routes.
+- **AUTOMATED TESTED.** The default-grid release probe passed 17 of 21
+  checks before the change and all 21 afterward. It used production shortcut
+  decisions with grid stubs. The incremental Release x86 build passed.
+- **CLIENT-TESTED pending.** Try Shift + right click with a fairy and the
+  warehouse closed. Check the normal sale when a merchant is open.
+
+The installed `WYD.exe` matches SHA-256
+`D2C8698DEC8A658FA73E440228ABBF01C19EBB35ED9DC4650498C3260CDA3262`.
+Logs are in `build/temporary/client-build/audit-b03/`.
+
+#### B04. Item tooltips disagree with item state and equipment rules
+
+- **Corrected.** `MODERNIZACAO_COMPATIVEL`. Draw the critical bonus in opaque
+  white. Show the current incubation delay or the ready message once per egg.
+  Follow the evolution bypass and use the equip validator's offhand arithmetic.
+  [Item tooltip contract](client/port-748.md#item-tooltip-state-and-requirements).
+- **STATICALLY VERIFIED.** Read egg delay from the instance effect that the
+  server writes. Share the existing client offhand calculation with the
+  tooltip. The authoritative server rules and wire values remain the same.
+- **AUTOMATED TESTED.** The focused probe passed 24 of 40 checks before the
+  correction and all 40 afterward. Release x86 and both D3D11 WARP gates passed.
+- **CLIENT-TESTED pending.** Hover over an incubating egg, a ready egg, and a
+  weapon with critical bonus. Check the offhand text before and after evolution.
+
+The installed `WYD.exe` matches SHA-256
+`67717AC6FE1BE5574A47D2E8B225E78543617DA4CAECB1380CCAAF1A421CD630`.
+Logs are in `build/temporary/client-build/audit-b04/`.
+
+#### B05. Hell Gate Store accepts OK without a selection
+
+- **Corrected.** `MODERNIZACAO_COMPATIVEL`. Open confirmation only for a
+  visible store with an NPC target and one of the four purchase options.
+  [Hell Gate store contract](protocol/hell-gate-store.md#native-client-flow).
+- **STATICALLY VERIFIED.** M08 already closed Cargo through `CloseInventoryPeers`
+  and kept Carry visible. The four purchase mappings and packet remain the same.
+- **AUTOMATED TESTED.** The OK probe passed five of 12 checks before the fix
+  and all 12 afterward. A separate probe passed both Cargo visibility cases.
+  The incremental Release x86 build passed.
+- **CLIENT-TESTED pending.** Open the store with Cargo open. Press OK before
+  and after selection. Cancel the prompt and check that Carry stays available.
+
+The installed `WYD.exe` matches SHA-256
+`CD1907FBA3A26BBD72DAB6280F61CB9D202BFCAA5ECC3E959EEE80E2E017B661`.
+Logs are in `build/temporary/client-build/audit-b05/`.
+
+#### B06. Auto-trade price can apply to a replacement Cargo item
+
+- **Corrected.** `MODERNIZACAO_COMPATIVEL`. Resolve the marked Cargo visual
+  before parsing the price. Close the prompt and clear focus when the item
+  is missing or replaced. [Auto-trade contract](client/port-748.md#auto-trade-visual-ownership).
+- **STATICALLY VERIFIED.** The previous code already closed the prompt for an
+  empty slot and valid price. A replacement in the same slot could receive
+  that price. Cancel now restores only the visual marked by the prompt.
+- **AUTOMATED TESTED.** The focused probe passed four of ten checks before the
+  fix and all ten afterward. It covered missing items, replacement with equal
+  or different bytes, focus, accepted prices, and rejected offer insertion.
+  Both revised source checks and the incremental Release x86 build passed.
+- **CLIENT-TESTED pending.** Select a timed Cargo item. Let it expire during
+  the price prompt, then press OK. Confirm that another item cannot inherit
+  the price.
+
+The installed `WYD.exe` matches SHA-256
+`5569B31653A8821EFCCA5EAA5A9D3F941CEE0B6EE48547D7C620898661348145`.
+Logs are in `build/temporary/client-build/audit-b06/`.
+
+#### B07. Freyja sends a generic notice over the donation prompt
+
+- **Corrected.** `MODERNIZACAO_COMPATIVEL`. Accept the opening click for the
+  live Rune Track +6 donation NPC without sending the generic notice.
+  [Rune Track contract](server/rune-track.md#explicit-compatibility-adaptations).
+- **STATICALLY VERIFIED.** The NPC handler still validates visibility and
+  distance, closes trade, and clears previous service contexts. The client
+  still opens the prompt. The amount request retains its existing rules.
+- **AUTOMATED TESTED.** The native `0x28B` regression failed before the fix
+  and passed afterward. It covered a reciprocal trade, repeated clicks,
+  prior contexts, range, runtime, and the public fallback. Server build and
+  `go vet ./internal/game` passed.
+- **CLIENT-TESTED pending.** Click Freyja in Rune Track +6 preparation and
+  check for a single amount prompt. The fix requires a server update.
+
+Logs are in `build/temporary/client-build/audit-b07/`.
+
+#### B08. Cache cleanup cadence fails at clock wrap
+
+- **Corrected.** `MODERNIZACAO_COMPATIVEL`. Subtract the last sweep tick from
+  the current unsigned tick. [Cache timing](client/performance-and-visuals-plan.md#client-resource-cleanup-intervals).
+- **STATICALLY VERIFIED.** Texture sweeps still wait 900 ms. Common mesh
+  sweeps still wait 1,200 ms. Each entry keeps its own age and lifetime rule.
+- **AUTOMATED TESTED.** Both production methods passed eight of 12 checks
+  before the correction and all 12 afterward. The probe covered early and
+  delayed eviction across wrap and verified retention at the age boundary.
+  The incremental Release x86 build passed. WARP gates do not execute these
+  two methods. The probe uses a synthetic clock and resource doubles.
+- **CLIENT-TESTED pending.** Observe resources in a live session across a
+  `timeGetTime()` wrap.
+
+The installed `WYD.exe` matches SHA-256
+`A5E0B729EC8936F8AE66A838778A471BE3F655CDAF6F17216B9C3D198323B7AD`.
+Logs are in `build/temporary/client-build/audit-b08/`.
+
+#### B09. Wide text exceeds its font atlas
+
+- **Corrected.** `MODERNIZACAO_COMPATIVEL`. Allocate a temporary wider GDI
+  bitmap only for a run that requires it. Use the uploaded width in the UVs.
+  [Font raster contract](client/port-748.md#font-raster-width).
+- **STATICALLY VERIFIED.** Keep the existing line breaks and UI bounds.
+  Preserve the global sampler and restore the shared bitmap after wide draws.
+- **AUTOMATED TESTED.** GDI measured a 1,848-pixel run for a 1,024-pixel base
+  atlas. The WARP probe passed five of nine checks before the fix and all nine
+  afterward. The probe read back glyphs beyond the previous width. Both WARP
+  gates, the revised source-contract check, and Release x86 passed.
+- **CLIENT-TESTED pending.** Check a wide font at high UI scale, including
+  bounded captions and a two-line field message.
+
+The installed `WYD.exe` matches SHA-256
+`FA1BA477D2CCF9B349CF8D6758876B0942E08394E8D8FDF1CB3318E4A058343F`.
+Logs are in `build/temporary/client-build/audit-b09/`.
+
+#### B10. Remote arrival effect uses raw terrain height
+
+- **Corrected.** `MODERNIZACAO_COMPATIVEL`. Convert the remote arrival sample
+  to world units before creating `TMEffectLevelUp`. [Arrival height](client/port-748.md#arrival-effect-height).
+- **STATICALLY VERIFIED.** Keep the actor's positioning, local Warp resample,
+  and Judgement offset. The `0x366` server `ActionStop` packet is unchanged.
+- **AUTOMATED TESTED.** The focused probe passed eight of ten checks before
+  and all ten afterward. It covered signed terrain values, local Warp,
+  Judgement, Illusion, and hidden actors. Release x86 and both WARP gates passed.
+- **CLIENT-TESTED pending.** Observe another player arriving on uneven terrain.
+
+The installed `WYD.exe` matches SHA-256
+`66DA4D1C2C7632A8EDD805D69731DA71D241E10B80094AB3005C8D27E6BC1C7A`.
+Logs are in `build/temporary/client-build/audit-b10/`.
+
+#### B11. Closed Kefra passage still offers travel
+
+- **Corrected.** `MODERNIZACAO_COMPATIVEL`. Use the replicated passage state
+  for the Uxmal confirmation. [Passage contract](protocol/kefra-portal.md#passage-confirmation).
+- **STATICALLY VERIFIED.** The prompt waits for a valid open snapshot, like
+  the visual. A closed snapshot cancels only that passage confirmation.
+  The server remains authoritative for the request and price.
+- **AUTOMATED TESTED.** The focused probe passed six of nine checks before
+  the fix and all nine afterward. It covered the whole block, open and reset
+  snapshots, neighboring portals, and unrelated confirmations. Release x86 passed.
+- **CLIENT-TESTED pending.** Check the passage before defeat, after defeat,
+  and when a reset arrives with the confirmation open.
+
+The installed `WYD.exe` matches SHA-256
+`6FF9F81C18CCE6D87CF2CFBA959DF64D63E5CAF942A15877283A5B9F1CE299BE`.
+Logs are in `build/temporary/client-build/audit-b11/`.
+
+#### B12. Local actor loses its ground shade after revival
+
+- **Corrected.** `MODERNIZACAO_COMPATIVEL`. Share the shade initializer between
+  creation and the local positive-HP revival transition.
+  [Ground shade contract](client/port-748.md#ground-shade-after-revival).
+- **STATICALLY VERIFIED.** Death clears the shade. Revival initializes only a
+  missing shade at the actor position. Observer replacement and frame visibility
+  follow their existing paths.
+- **AUTOMATED TESTED.** The focused probe passed nine of 13 checks before the
+  fix and all 13 afterward. It covered repeated death and revival, mounted shade,
+  observer updates, special skins, and suppression. Both D3D11 WARP gates and
+  Release x86 passed.
+- **CLIENT-TESTED pending.** Check the ground shade after repeated death and
+  revival with and without a mount. Compare the owner and observer views.
+
+The installed `WYD.exe` matches SHA-256
+`A9B294C95E7A48AC1781EC7BA767095AF92793964566BBBEDF564CF8271D23EC`.
+Logs are in `build/temporary/client-build/audit-b12/`.
+
+#### B13. Extraction particles lose the weapon height
+
+- **Superseded on 2026-12-02.** The 7.48 game has Discount (83) and Bargain
+  (84). The later-version Extraction action is disabled. The original particle
+  validation below remains historical. See [client QA follow-up](#client-qa-follow-up--2026-12-02).
+
+- **Corrected.** `MODERNIZACAO_COMPATIVEL`. Seed the gold particle trajectory
+  from the weapon emission point. [Particle contract](client/port-748.md#extraction-particles).
+- **STATICALLY VERIFIED.** Particle type 1 reads its starting height on each
+  update. The shared integrator and extraction request path were untouched.
+- **AUTOMATED TESTED.** The focused emitter and integrator probe passed seven
+  of ten checks before the fix and all ten afterward. It checked first-frame
+  height, descent, scatter, hide effects, and expiration. The Release x86 build
+  and D3D11 render and field WARP gates passed.
+- **CLIENT-TESTED pending.** Confirm the gold particles start at the weapon
+  during Extraction (83) and disappear after their normal lifetime.
+
+The installed `WYD.exe` matches SHA-256
+`120553FF45E010460AABA543814F1154585D0DAF55F4A8E7AE34B28EF5377FCB`.
+Logs are in `build/temporary/client-build/audit-b13/`.
+
+#### B15. Mounted Dodge afterimages use rider scale and timing
+
+- **Corrected.** `MODERNIZACAO_COMPATIVEL`. Use the rendered mount scale and
+  frame interval in both Dodge paths. [Dodge contract](client/port-748.md#dodge-afterimages).
+- **STATICALLY VERIFIED.** The movement trail and effect 89 use the mounted
+  model, look, clip, scale, and frame interval. Each path keeps its original
+  motion type, placement, and lifetime.
+- **AUTOMATED TESTED.** The focused probe passed eight of 13 checks before the
+  fix and all 13 afterward. It checked both Dodge paths, standard and imported
+  mounts, rider fallback, and emission timing. The Release x86 build and both
+  D3D11 WARP gates passed.
+- **CLIENT-TESTED pending.** Cast Dodge and move while it is active. Compare
+  the mount silhouette on standard and imported mounts, then check on foot.
+
+The installed `WYD.exe` matches SHA-256
+`E2B6B3CC13A7BCE33235768096FB352A7845AA90035892C9A1F10738098A29FF`.
+Logs are in `build/temporary/client-build/audit-b15/`.
+
+#### Remaining observations
+
+The 34 confirmed audit items have corrections and automated evidence.
+Gameplay acceptance remains pending where recorded in each entry.
+
+| ID | Disposition |
+| --- | --- |
+| B14 | **Latent.** The Kefra branch writes a destination on the attacker. No reachable effect that uses this destination was confirmed for Kefra. [Destination assignment](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneCombatPackets.cpp#L1723) |
+| V01 | **Observation pending.** Compare background music during track and scene changes with the window active and inactive. [Music playback](../SOURCE/CLIENT/TMProject748/internal/platform/windows/DirShow.cpp#L353) |
+| V02 | **Observation pending.** Confirm an audio notification can reach the graph during release. [Notification registration](../SOURCE/CLIENT/TMProject748/internal/platform/windows/DirShow.cpp#L108) |
+
+### Helper reopening and mounted effect 88 — 2026-12-02
+
+| Finding | Disposition |
+| --- | --- |
+| The main menu reopens an empty Helper after closing Drop Search or Party Manager. | **Corrected.** `MODERNIZACAO_COMPATIVEL`. Send the menu action through the keyboard toggle. It selects the first page on open and clears extension state on close. [Menu handler](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldScene.cpp#L2388) |
+| Mounted Snick Attack (effect 88) applies the rider's clip and frame interval to each mount afterimage. | **Corrected.** `MODERNIZACAO_COMPATIVEL`. Use the active mount's clip and frame interval when the afterimage uses the mount mesh. On foot, keep the existing body clip and frame interval. [Effect dispatch](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanEffects.cpp#L2028) |
+
+- **STATICALLY VERIFIED.** Native `WYDoriginal.exe` (SHA-256
+  `B545EA104DE50641E820F00B6BC54E4B2B14583ED75C7DCEC06F50BA5042619C`)
+  checks for effect 88 at `0x50BD1C`. It copies the mount model and look at
+  `0x50BED0–0x50BF32` but selects the rider's clip and timing at
+  `0x50C04F–0x50C0C1`. The defect predates the DX11 port.
+- **AUTOMATED TESTED.** Both new source regressions failed before the fix and
+  passed after it. The focused UI and human-state suites, incremental Release
+  x86 build, and both D3D11 WARP gates passed.
+- **CLIENT-TESTED pending.** Close and reopen the Helper from each extension
+  with the main menu. Cast Snick Attack while mounted and inspect the afterimages.
+
+Installed `SOURCE/CLIENT/client748/WYD.exe` with verified SHA-256
+`61C64EB4EAB5F5268A0A68856F5044188C2136B8EDD2B63C1533AD3F007A17A3`.
+Logs are in `build/temporary/client-build/helper-mounted88-2026-12-02/`.
+
+### Local visual acceptance setup — 2026-12-02
+
+- **STATICALLY VERIFIED.** Load the optional [visual test spawns](../SOURCE/SERVER/data/spawns/NPCGenerVisualQA.txt)
+  with `-gener-extra`. It adds [QAVisual](../SOURCE/SERVER/data/npcs/QAVisual.json)
+  in Armia and a [Snow Queen target](../SOURCE/SERVER/data/npcs/QAQueen.json).
+  The server does not load these spawns in its default configuration.
+- **AUTOMATED TESTED.** The NPC and generator tests passed. On both local
+  channels backed by the same isolated PostgreSQL database, the probe entered
+  the world and received all 27 shop listings at (2092, 2101).
+  A purchase on channel 1 delivered the KR Griffin to inventory.
+  See `build/visual-qa-748/shop-probe-active.log` and `shop-purchase.log`.
+- **CLIENT-TESTED (owner acceptance).** The owner approved the local visual
+  round and requested one change to the starter rewards. The report does not
+  identify the channels or list individual scenarios. The QA copy matches the
+  Helper and mounted effect 88 candidate above.
+- **Starter reward correction** (`MODERNIZACAO_COMPATIVEL`). The
+  [starter reward set](server/data-layout.md#account-bound-quest-rewards)
+  uses an account-bound Gold Angel for 24 equipped hours. Registration
+  inserts the set once in the account's shared Cargo.
+- **AUTOMATED TESTED.** PostgreSQL kept one set after concurrent web
+  registrations. The restricted role could not inject different items.
+  The game test confirmed the Gold Angel's timer, binding, and eligible
+  loot grouping. See `build/visual-qa-748/starter-cargo-postgres-final.log`
+  and `starter-cargo-effects.log`.
+- **AUTOMATED TESTED on the VPS.** The 48202 release returned one starter set
+  through the game protocol. Both characters shared the same items after
+  relogin on channel 2. [Patch 48202 evidence](../.agents/research/release-history.md#patch-48202)
+
+### Armia portal lights — 2026-12-02
+
+- **STATICALLY VERIFIED** (`MODERNIZACAO_COMPATIVEL`). Armia's portal has four
+  violet light objects of type 503. At player position (2102, 2099), the
+  reported glow disappears while the teleport remains visible. Map lights
+  of types 501 through 503 now bypass the ground camera bounds and use DX11
+  quad clipping. The sector and distance draw limits still apply.
+- **AUTOMATED TESTED.** Release x86 build, the map-light source regression,
+  and both DX11 WARP gates passed for SHA-256
+  `CD94FD3EED5ABC19BC0E666C208337EEE1FA5FAE65AFA1E2EEF0A071A4953AE6`.
+  See `build/temporary/client-build/armia-map-lights.log`.
+- The replacement uses the [shared field effect visibility](#shared-field-effect-visibility--2026-12-02).
+
+### Shared field effect visibility — 2026-12-02
+
+- **STATICALLY VERIFIED** (`MODERNIZACAO_COMPATIVEL`). Projectiles, trails,
+  billboards, mesh effects, projected ground effects, and explosion
+  emitters use a common camera test. It includes the effect bounds and
+  follows the fog depth adjusted by zoom. The minimum depth is 45 world units.
+  Map lights now use this path. Weather and effects tied to an actor use
+  their existing visibility rules.
+- **AUTOMATED TESTED.** The range cases cover both Armia coordinates, distant
+  effects inside the view, and effects outside the camera. Both DX11 WARP
+  gates passed. The QA shortcut uses the installed Release x86 build with
+  SHA-256 `90A3E7B1D5F762C6E5008428B28F94809825FAFF4678F5DE19CFA192F3938171`.
+  See `build/temporary/client-build/field-effect-range-final.log`.
+- **CLIENT-TESTED pending.** Check the portal between (2102, 2099) and
+  (2104, 2099). Check moving and ground effects at both edges and at distant
+  points within the camera view.
+
+### Combat visuals — 2026-12-01
+
+| Report | Disposition | Client acceptance pending |
+| --- | --- | --- |
+| Thorn Wall (Vinha) shows the wrong light. | `PARIDADE_NATIVA`. Face the cast tile. Restore the fading character, light and shade to Resurrection (99). | Cast Thorn Wall on several tiles. Check the vine spawn and facing from the caster and observer. Verify Resurrection at the target. |
+| A melee impact shows repeated arcs at different angles. | `PARIDADE_NATIVA`. Use one native 100 ms emission timer for both hands. | Check landed hits and misses with one weapon and two weapons. Compare playback from the defender and observer. |
+| Recovery and other buffs stop the cast gesture early. | `MODERNIZACAO_COMPATIVEL`. Suppress equipment packets on ordinary support casts and buff expiry. Preserve equipment updates for form changes and form expiry. | Cast Recovery on self and an ally. Apply and refresh a buff during another actor's cast. Check the full gesture, HP, buff duration, form change, and expiry. |
+
+- **STATICALLY VERIFIED.** The [effects matrix](client/effects-compatibility-matrix.md#combat-and-world-effects-audit-2026-11-09)
+  records the native call sites and the server-to-client pose reset.
+- **AUTOMATED TESTED.** Go packet tests cover owner and observer delivery on
+  Recovery, Aura of Life, and form application, refresh, and expiry. The tests
+  detect 12 unexpected equipment deliveries with the original send rules.
+  The Release x86 build passed the architecture and both WARP DX11 gates.
+  The full Go suite passed with `-p 1` after PostgreSQL sessions closed during
+  the parallel run. `go vet ./...` passed.
+  The logs are in `build/temporary/client-build/combat-visual-fixes/`.
+- **CLIENT-TESTED.** Pending. The Windows client and Go server candidates
+  were built locally. The installed client and running server were left as found.
+
+### BUG-016 — Character creation name alignment
+
+2026-12-01. Classification for this correction: `MODERNIZACAO_COMPATIVEL`.
+
+- **STATICALLY VERIFIED.** The creation scene moved control 4626 left while
+  `NewCharacter2.wyt` draws the box on the right. Match the edit rectangle to
+  the texture at (104, 331), with a size of 116 by 15 UI pixels. Text and mouse
+  focus use that rectangle. Keep the localized caption above the box.
+- **AUTOMATED TESTED.** The selection regression checks the rectangle and
+  the 13-character limit. Windows GDI measurements checked short names and
+  wide 13-letter names with the caret at six UI scales. The Release build
+  passed both WARP gates. Logs are in
+  `build/temporary/client-build/bug-016-build.log` and
+  `build/temporary/client-build/bug-016-layout.log`.
+- **CLIENT-TESTED.** Pending EN/PT visual and click acceptance in the
+  character creation scene.
+
 ### BUG-001 — Attacker HIT/MISS feedback
 
 - Report: the defender sees hit/miss feedback, but the attacker does not see it
@@ -2362,9 +6494,9 @@ Local installation and actual gameplay/`CLIENT_TESTED` remain pending.
   32-bit amount in the DMGX slot (`wideTailValue`, client `ReadHeal`) instead of
   the 32,767 prefix word. EXP is uint32 on both sides with no server cap; the
   gain text no longer passes a 64-bit value to an `int` format. Remaining
-  16-bit projections are native display packets only: party HP (`/100` above
-  32,000, ratio preserved) and the Spirit's Seal capsule's stored base stats
-  (32,767).
+  16-bit projections cover the [party HP display](#party-hp-display) and the
+  Spirit's Seal capsule's stored base stats (32,767). PT-001 supersedes the
+  earlier party HP projection.
 - World bosses moved (owner request, 2026-10-20): Black Archmage (3910,3418),
   Guardian of the Ruins (3806,4019), Demon Lord (731,3173), Ancient
   Necromancer (2083,347). Four Armia NPCs at y=2095 (ArchmageGate 2093,
@@ -2494,3 +6626,970 @@ The new Release client is installed locally. Go tests, vet and focused race chec
 The server correction is built locally; no account change or server restart occurred.
 Food points decrease hourly. C.C. can use inventory feed more often to heal damage;
 inventory feed consumption and the food-point timer are different operations.
+
+## Client QA follow-up — 2026-12-02
+
+- **Mount name and egg tooltip.** `MODERNIZACAO_COMPATIVEL`. Adult mounts
+  display their catalog names. The obsolete format read quiz text as the name
+  and interpreted the food value as an item reference. The PT string table now
+  localizes required level and incubation time. The EN table keeps its original
+  rows. [Mount tooltip](../SOURCE/CLIENT/TMProject748/internal/ui/SGridTooltip.cpp#L1134)
+- **Bargain and retired Extraction.** `EXTENSAO_COORDENADA`. Skill 84 uses
+  a confirmed Carry sale. The version-1 quote reserves merchant ID 0 for
+  Bargain. The server commits the item, gold and mana together. Skill 83
+  remains Discount. The 7.56+ Extraction request has no action in 7.48.
+  [Quote contract](client/port-748.md#authoritative-item-use-and-merchant-display-2026-11-02)
+- **Rapid Hit.** `MODERNIZACAO_COMPATIVEL`. PvP sends the damage entries in
+  one wide attack frame. The 7.48 client schedules each number from its entry
+  index. Total damage and the lethal settlement order keep their existing
+  authority. PvE stops damage at zero HP. The KR 7.70+ catalog uses skill 79
+  for this attack. `FUN_004f1260` keeps one target and `FUN_00559250` builds
+  three to six staggered effects. The KR binary SHA-256 is
+  `71D2E7746831FAE932313602CFE827575FA3C2A0C61D3566142563B2814C872A`.
+  [PvP publication](../SOURCE/SERVER/internal/game/skill_pvp.go#L368)
+- **Keyboard.** The WASD movement step in the QA guide was incorrect.
+  Movement uses mouse input. The active key bindings remain W for MP, A for
+  Combat Control, S for skills, and D for Drop Search.
+  [Keyboard controls](client/ui-windows.md#helper-shortcut-audit-and-corrections--2026-10-18)
+
+**AUTOMATED TESTED.** PostgreSQL confirmed Bargain commit and rejection.
+Focused race checks covered duplicate submission and indeterminate outcomes.
+The QA TCP client observed the item removal and credit. The PvP matrix
+confirmed six distinct damage entries against each class. The full Go suite
+passed on an isolated PostgreSQL v22 schema. The PT table comparison and the
+D3D11 render and field WARP gates passed. Release x86 was built through the
+solution and installed with SHA-256
+`F07C321CFE73B6E5955D8101777D4E3A929404E5B307F5D6C33168EEBA300EAE`.
+
+**CLIENT-TESTED pending.** Use the feedback QA client on ports 18381 and 18382.
+It has a separate database and a high-HP target for the six impacts.
+
+## Consolidated client audit — 2026-12-03
+
+### G05. Private chat routes by the text prefix
+
+- **Corrected.** `MODERNIZACAO_COMPATIVEL`. Command and character lookup run
+  first. An explicit recipient uses private delivery. The receive handlers
+  use the channel color before filtering or removing a chat prefix.
+  [Server](../SOURCE/SERVER/internal/game/commands.go#L207) ·
+  [Packet contract](wire-opcode-catalog.md)
+- **AUTOMATED TESTED.** Ten recipient and prefix cases failed before the
+  change and passed afterward. The same cases passed with race detection.
+  Two channel worlds in one test process verified the PostgreSQL v22 outbox
+  route in an isolated schema. The client probe passed 32 checks, with 12
+  failures before the change. Channel and command regression tests passed.
+- **CLIENT-TESTED pending.** Send each prefix as private text to a character
+  on the same or another channel. Check the recipient, bystander, chat
+  filter and literal prefix with the sender in and out of view.
+
+### G08. Numeric editing events can submit an operation
+
+- **Corrected.** `MODERNIZACAO_COMPATIVEL`. Only Enter invokes the active
+  prompt confirmation from the editor. The OK and Cancel controls keep
+  their own paths. [Client](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldScene.cpp#L1274)
+- **AUTOMATED TESTED.** The probe compiled the production dispatch block.
+  It passed 128 checks, with 49 failures before the change. It covered
+  editor events, the existing blocked mode, and the dead-player guard.
+- **CLIENT-TESTED pending.** Fill amount, price, split and donation prompts.
+  Edit the text or navigate. Confirm an operation with Enter or OK.
+
+### Build and validation evidence
+
+- The Release x86 solution build passed ArchitectureTests, SocketReceiveTests,
+  and CrashCaptureTests. The asset gate in the wrapper rejected a prior
+  `TMHuman.cpp` hash mismatch. The solution build used the same active project.
+  Two stale test anchors were updated. The chat draft now explicitly initializes
+  to its existing default of an empty string.
+- The local `SOURCE/CLIENT/client748/WYD.exe` matches the built executable.
+  SHA-256 `A0604C2E40EAE7D631B852D64AF28536E805DDE6C665B4C85ED4B4E36AB49ECD`.
+- Go vet and the server build passed. The full Go suite with PostgreSQL
+  reported failures outside the changed flows. The default local test
+  database has schema v21, and some fixtures copy its public tables even
+  when given a v22 search path. The run also recorded a load-test bootstrap
+  failure and a server process connection loss. The focused G05 PostgreSQL
+  test used its own v22 tables.
+- Evidence is in `build/gemini-audit-review/phase1/`. The local candidate
+  uses the current compiled admission identity. The next release revision
+  is assigned in the first commit for the next mandatory patch.
+
+### G01. Entry refusal keeps character selection locked
+
+- **Corrected.** `MODERNIZACAO_COMPATIVEL`. A terminal entry refusal
+  sends the 12-byte `0x119` signal before the localized notice. The
+  selector settles only a pending request. It keeps the existing button
+  cooldown. A second request during a character state read cannot queue
+  another result. [Entry contract](login-dispatch.md#character-entry-confirmation)
+- **STATICALLY VERIFIED.** The same session can retry after a known
+  refusal. Abandoned read results are ignored. An indeterminate write uses
+  the existing quarantine and disconnect path. The transfer destination
+  remains in the scope of G02.
+- **AUTOMATED TESTED.** Synchronous and certified refusals previously sent
+  only the notice. A different-slot duplicate could also send a notice
+  while the first read was pending. The focused Go tests now verify packet
+  order, duplicate suppression, a successful retry on the same session,
+  stale read handling, and indeterminate containment. The focused race
+  checks and Go vet passed. The cross-language fixture covers the exact
+  Go frame through the C++ receive gate.
+- **Builds.** The Go game and wire package regression suites passed with
+  PostgreSQL integration disabled and the completed focused cases skipped.
+  The Go server build, C++ architecture and socket tests, and Release x86
+  solution build passed. The standard local installation received
+  `WYD.exe` with SHA-256
+  `1703EA7E8B11C335EACEECEFBEF3D8350F6956D46B8BB0B9EBEFD7A20D84AF99`.
+  Evidence is in `build/gemini-audit-review/g01/`.
+- **CLIENT-TESTED pending.** Observe the notice on the selector and retry
+  entry over the same connection. Test the destination transfer separately
+  with G02.
+
+### G10. Transfer transport failure leaves the field active
+
+- **Corrected.** `MODERNIZACAO_COMPATIVEL`. After source disconnect, the
+  client consumes the saved ticket once and validates the candidate endpoint.
+  Endpoint, connection and login queue failures use the same path to close the
+  socket and show the connection notice in server selection. A destination
+  disconnect before entry uses that path too. The `0x114` reply publishes the
+  destination channel and endpoint. [Transfer contract](login-dispatch.md#in-world-channel-transfer)
+- **STATICALLY VERIFIED.** The candidate uses the existing 116-byte login
+  envelope, compiled build identity and opaque ticket. The socket dispatcher
+  discards events from the previous connection. The notice uses the current
+  locale and transfers with the message panel.
+- **AUTOMATED TESTED.** The extracted production transport flow used the
+  actual ticket, endpoint and login contracts with simulated socket outcomes.
+  Of 41 checks, nine failed before the change and all passed after it. Cases
+  cover a wrong ticket while connected, an invalid saved ticket, invalid
+  group, incomplete endpoint, invalid port, failed connect, failed queue,
+  asynchronous disconnect and successful confirmation.
+- **Build.** The architecture tests and incremental Release x86 solution
+  build passed. The installed game executable matches the build with SHA-256
+  `EB87D169A44A9749739F36DC15F483744A30663A5E13ADDF4777E9E0FC6FD1C1`.
+  Prior socket and server package checks cover the unchanged transport and
+  server. Evidence is in `build/gemini-audit-review/g10/`.
+- **CLIENT-TESTED pending.** Verify the notice and recovery in the game, then
+  exercise the destination account and entry phases on two channels with G02.
+
+### G02. Destination admission keeps the old field active
+
+- **Corrected locally.** `MODERNIZACAO_COMPATIVEL`. Separate the destination
+  account snapshot from the character result. The account snapshot precedes
+  automatic entry, including after an Exchange Stones commit or certified
+  rejection. The automatic request uses the normal entry dispatcher with a
+  complete header. A recoverable character refusal keeps the destination
+  socket for selection. [Contract](login-dispatch.md#in-world-channel-transfer)
+- **STATICALLY VERIFIED.** The current socket and scene own the attempt.
+  A general notice keeps the attempt pending. Pre-authentication refusal,
+  EOF and timeout return to server selection. After the account snapshot,
+  `0x119` opens the destination's character selector and the localized
+  `0x101` follows. A matching `0x114` enters the field. The old channel's
+  in-field selection return remains separate.
+- **AUTOMATED TESTED.** The Go baseline reproduced missing-slot refusal and
+  entry loss behind the Exchange Stones reservation. The fixed cases and
+  pre-authentication checks passed with race detection. The pre-authentication
+  cases cover maintenance, rate limit and busy workers, with manual retries
+  still available. The Go suite with PostgreSQL-specific cases disabled,
+  `go vet`, and the server build passed.
+- **PostgreSQL TCP.** Two separate channel processes shared PostgreSQL 18.6.
+  A destination character-state read failure produced `0x10A`, `0x119` and
+  the localized `0x101` in order. The account lease stayed on channel 2.
+  After the read recovered, `0x213` on the same TCP stream received `0x114`.
+  A transfer back received the destination `0x10A` and `0x114` without a
+  manual character request. Channel 1 acquired the lease. The disposable
+  PostgreSQL and both test processes stopped after the check.
+- **Client build.** The extracted client logic passed 26 state checks. The
+  architecture suite, D3D11 field WARP gate and Release x86 solution build
+  passed. The local installation matches the built `WYD.exe` with SHA-256
+  `1A062B63E5FCB97BE36654753D532ABEA3934388874480D1ACF23CAC3CB21D06`.
+  Evidence is in `build/gemini-audit-review/g02/`.
+- **CLIENT-TESTED pending.** Check the notice after a refused transfer and
+  retry character selection without logging in again. Check a normal
+  transfer in both directions with the installed game client.
+
+### G26. Source refusal leaves channel transfer pending
+
+- **Corrected locally.** `EXTENSAO_COORDENADA`. The client shows a localized
+  notice for a duplicate `/srv` request. A refusal from the source releases
+  the matching wait before the ticket and shows the server's reason.
+  [Transfer contract](login-dispatch.md#in-world-channel-transfer)
+- **STATICALLY VERIFIED.** The tagged `0x334` and `0x101` preserve their sizes.
+  The server sends the receipt only when the request opts in. Plain notices,
+  stale receipts and receipts after a saved ticket preserve the pending state.
+  Older servers still use the existing 15-second wait.
+- **AUTOMATED TESTED.** The baseline missed receipts for synchronous refusal,
+  reservation conflict and activation failure. The fixed cases passed with
+  race detection. The Go suite with PostgreSQL cases disabled and the focused
+  cases omitted, `go vet` and the server build passed. The first race run
+  also selected a historical integration case and found a schema mismatch
+  in the default external database. The isolated PostgreSQL check below covers G26.
+- **PostgreSQL TCP.** Two channel processes shared an isolated PostgreSQL
+  18.6 database. A reservation conflict sent the localized refusal with the
+  correct request ID. The source kept the same account lease and the other
+  reservation. After the fixture removed that reservation, the same TCP
+  connection retried and received one `0x52A` before EOF. Both test processes
+  and PostgreSQL stopped after the check.
+- **Client build.** The extracted client path consumed the captured TCP
+  receipt and passed 14 state checks. Architecture, D3D11 field WARP and
+  Release x86 passed. The installed `WYD.exe` matches the build with SHA-256
+  `312114A1CE53FAA95F78337C8D1E85891430259F29EDF80EC6BE02403CBD4A2E`.
+  Evidence is in `build/gemini-audit-review/g26/`.
+- **CLIENT-TESTED pending.** Observe localized feedback for a duplicate and
+  a refused request. Retry on the same channel when the restriction clears.
+
+### R01. Periodic clock correction after channel migration
+
+- **Latent in this checkout.** The receive loop retains the previous correction
+  timestamp across an accepted clock rebase. Its correction branch requires
+  `m_nAdjustTime != 0`. Scene construction and terrain changes are its only
+  writers, and all set zero. Successful login and migration still set the
+  estimated server clock from the accepted packet independently.
+  [Receive loop](../SOURCE/CLIENT/TMProject748/internal/app/scenes/NewAppWindow.cpp#L509)
+  · [Scene flag](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMScene.h#L152)
+  · [Migration rebase](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneSessionPackets.cpp#L296)
+- **STATICALLY VERIFIED.** Reopen if a production caller enables periodic
+  correction. At that point verify the cadence across a rebase and signed
+  drift across the 32-bit Tick wrap. The existing guard stays in effect.
+
+### G06. Carry snapshots close unrelated inventory panels
+
+- **Corrected locally.** `MODERNIZACAO_COMPATIVEL`. A full inventory update
+  refreshes the contents and Coin. Visible Trade closes and restores Carry.
+  Other panels keep their visibility and mode. A valid artisan reservation
+  keeps its highlight. An invalid recipe clears its staging and preview while
+  the artisan stays open and any queued reply keeps its owner.
+  [Inventory ownership](client/port-748.md#inventory-window-ownership)
+- **STATICALLY VERIFIED.** The handler still accepts only the local human's
+  snapshot. It copies 64 items and projects 63 cells. It clears the trade
+  flags before closure to suppress an extra cancellation. Carry item prompts
+  release their targets before the grid removes the old objects. Cargo sales
+  keep their own target. The packet and both trade emitters keep their format.
+- **AUTOMATED TESTED.** A probe of the production receive path used simulated
+  controls. Nine checks failed before the change. All 13 passed after it.
+  Cases cover five inventory peers, hidden Carry, visible Trade, artisan slot
+  changes, split and sale prompts, remote actors, and the missing-grid path.
+  The architecture suite, D3D11 field WARP and Release x86 passed. Installed
+  `WYD.exe` SHA-256 is
+  `9511E0C4E48C2DD3F8F54918C21F008CE4632171862E6A51EB8C5EFBBADEA9D5`.
+  Evidence is in `build/gemini-audit-review/g06/`.
+- **CLIENT-TESTED pending.** Make consecutive purchases at a shop that sends
+  a full inventory update. Refresh Carry with a recipe staged and confirm the
+  kept or cleared staging on the visible artisan panel.
+
+### G18. Shift-click overrides an artisan reservation
+
+- **Corrected locally.** `MODERNIZACAO_COMPATIVEL`. Open a split only in the
+  ordinary Carry grid. Both opening and confirmation check the live slot
+  and the visible artisan's staged positions. The split editor releases
+  its own highlight on cancel. A mount HP byte cannot open the editor.
+  [Split contract](client/inventory-stack-and-cp-contract.md#quantity-and-split-ui)
+- **STATICALLY VERIFIED.** The client checks the staged item and its source
+  slot independently of visual color. A replaced visual cannot confirm a
+  split. An eligible source uses the existing `0x2E5` and server update.
+- **AUTOMATED TESTED.** Six cases failed in the ten-check baseline. The
+  expanded probe passed all 17 checks. It covers a rebuilt Carry visual,
+  reserved and free slots, quantities, focus, confirmation, repeat, cancel,
+  replacement, and ineligible items. The architecture suite, D3D11 field
+  WARP and Release x86 passed. Installed `WYD.exe` SHA-256 is
+  `B07612523717D6A41C5474FD0B6852DEA8778DD4A01620BE54073D8CDFE99DA1`.
+  Evidence is in `build/gemini-audit-review/g18/`.
+- **CLIENT-TESTED pending.** Shift-click a reserved stack while the artisan
+  is open. Close the artisan and split the released stack in Carry.
+
+### G19. Hell Gate purchases reject fragmented Carry space
+
+- **Corrected locally.** `MODERNIZACAO_COMPATIVEL`. All four categories find
+  an empty logical cell in the current Carry snapshot before sending `0x2BD`.
+  The shop stays open for consecutive purchases. A full inventory gives
+  local feedback. A stale confirmation cannot target a different merchant.
+  [Hell Gate purchase contract](protocol/hell-gate-store.md#native-client-flow)
+- **STATICALLY VERIFIED.** The client uses the 63 visible slots and keeps
+  item display independent of capacity. The server owns slot validation,
+  payment and inventory mutation. The 24-byte packet keeps its layout.
+- **AUTOMATED TESTED.** The extracted confirmation path reproduced the
+  weapon, armor and random category failures with one isolated slot. All 14
+  checks passed after the change, including consecutive purchases, full
+  Carry, empty selection and stale merchant. Architecture and incremental
+  Release x86 passed. The installed `WYD.exe` SHA-256 is
+  `DF32DE5F84AF118411E5BB63134573FAF3E43DD30306F75EC860E5B57B8DCCB2`.
+  Evidence is in `build/gemini-audit-review/g19/`.
+- **CLIENT-TESTED pending.** Buy an item with one isolated Carry slot. Verify
+  the item and gold update, then repeat with a new empty slot.
+
+### G20. Death and NPC removal leave stale interactions active
+
+- **Closed.** `MODERNIZACAO_COMPATIVEL`. Local death dismisses
+  incompatible confirmations before respawn. An NPC prompt carries its owner
+  separately from its action argument. Actor removal or loss of range closes
+  its interaction. Cargo opened through Backpack stays available when a
+  banker leaves. [Inventory ownership](client/port-748.md#inventory-window-ownership)
+- **STATICALLY VERIFIED.** Death cleanup runs only for the local field actor.
+  Confirmation rechecks NPC range and death state before sending. Queued
+  composition, gamble, and premium responses keep their existing ownership.
+  Normal NPC interactions use eight tiles and Freyja uses sixteen, matching
+  the current server checks. The server retains its own validations.
+- **AUTOMATED TESTED.** The focused probe reproduced a stale sale prompt
+  blocking respawn. All 17 checks passed with cleanup enabled. Cases include
+  unrelated removal, matching despawn, an absent apprentice, rebind,
+  Backpack, both distance limits, and pending results. Architecture and
+  Release x86 passed for the installed build. The D3D11 field WARP gate
+  passed before the final distance adjustment. Installed `WYD.exe` SHA-256 is
+  `C3D4EC48D87CDF98ADB85AE92D3EFF0F8898962A8B05BE5757E56B74DCE1C629`.
+  Evidence is in `build/gemini-audit-review/g20/`.
+- **Follow-up corrected.** `MODERNIZACAO_COMPATIVEL`. Close the scroll and
+  griffon selectors on death. Reject confirmation before starting the timer.
+  Bind apprentice purchases and city-war confirmations to their own NPC.
+  Despawn and loss of range now clear those prompts.
+- **Follow-up AUTOMATED TESTED.** Ten focused checks passed after eight
+  baseline failures. The portal countdown and apprentice packet controls
+  passed on both builds. Evidence is in
+  `build/temporary/client-build/g20-g16-g12-followup/g20-*.log`.
+- **CLIENT-TESTED, 2026-12-03.** The owner approved G20 in the QA batch.
+
+### G33. Freyja reuses input from another prompt
+
+- **Corrected locally.** `MODERNIZACAO_COMPATIVEL`. The localized donation
+  prompt opens with a fresh draft, decimal wire limit and clean focus state.
+  An active confirmation or numeric prompt keeps its owner.
+  [Rune Track donation contract](server/rune-track.md)
+- **STATICALLY VERIFIED.** Confirmation checks the original NPC and requires
+  a positive affordable amount. The request still uses `0x3D1`, 16 bytes.
+  The server retains its checks and applies the donation cap after admission.
+- **AUTOMATED TESTED.** Four checks failed on the existing prompt. The new
+  probe passed 18 checks in each locale, including cancelled and out-of-range
+  input, repeated confirmation, explicit `all` and fallback. Architecture,
+  Release x86 and the costume dependency check passed. The broader asset
+  audit stops at an existing `TMHuman.cpp` classification hash mismatch.
+  The affected locale rows and invalid-amount text passed individual checks.
+  Installed `WYD.exe` SHA-256 is
+  `D128AD53ED9DDEF8E568CD10FBB38E0DB3F6C211F9998AC666B93BA7E81411F1`.
+  Evidence is in `build/gemini-audit-review/g33/`.
+- **CLIENT-TESTED pending.** Open Freyja after a cancelled text-entry prompt.
+  Check the label, enter a legal amount and observe the committed gold update.
+
+### G09. The retired field overwrites selection EXP
+
+- **Corrected locally.** `MODERNIZACAO_COMPATIVEL`. A normal logout updates
+  EXP in the selected slot while the field is active. Scene destruction
+  leaves the account snapshot alone. A delayed `0x116` cannot write through a
+  retired scene. [Logout contract](login-dispatch.md#return-after-a-committed-character-change)
+- **STATICALLY VERIFIED.** The existing four-slot `0x10A` stays authoritative
+  after a structural change. The local `0x116` fallback uses the slot index,
+  including when two entries share a name. The server format is unchanged.
+- **AUTOMATED TESTED.** Two checks failed before the correction. All six
+  passed after it. Cases cover the four-slot snapshot, late acknowledgement,
+  destruction, duplicate names, normal logout, invalid slots and a pending
+  channel transfer. Architecture and Release x86 passed. Installed `WYD.exe`
+  SHA-256 is `61C825C0EA6915BC3F4D942EC8019D08496A4C87AFDA01E8BE7D31FB6EA1FEB5`.
+  Evidence is in `build/gemini-audit-review/g09/`.
+- **CLIENT-TESTED pending.** Check EXP after ordinary logout and after a
+  committed character change with two slots that share the same name.
+
+### R03. Ordinary logout leaves selection data stale
+
+- **Corrected locally.** `MODERNIZACAO_COMPATIVEL`. Ordinary logout now uses
+  the committed return path. It sends the four-slot `0x10A` snapshot before
+  `0x116`, then accepts character entry on the same account connection.
+  [Logout contract](login-dispatch.md#return-after-a-committed-character-change)
+- **STATICALLY VERIFIED.** The server publishes the snapshot only after the
+  save succeeds. The selector reads the bound city from `Score.Merchant`
+  bits 7 and 6. It uses the existing localized city names. The entry
+  position rules and both packet formats stay unchanged.
+- **AUTOMATED TESTED.** The baseline returned a 12-byte acknowledgement
+  without the snapshot. Six focused race cases and the additional
+  indeterminate-save case passed. The cases verify publication after the
+  commit, the correct slot, a preserved sibling, rejection, quarantine,
+  and world cleanup. The remaining Go suite without PostgreSQL and `go vet`
+  passed. On PostgreSQL 18.6, two channels started on the same database.
+  The first channel sent the committed city, gold, and EXP over TCP in the
+  expected order and accepted entry on the same socket again. The client
+  consumer passed seven checks with a captured TCP snapshot. Architecture
+  and Release x86 passed. Installed `WYD.exe` SHA-256
+  is `34D6C64A123BAD7BCCCDBAEF04BECA8A732C13069F41DB95FABF3E7C046C4744`.
+  Evidence is in `build/gemini-audit-review/r03/`.
+- **CLIENT-TESTED pending.** Change the bound city and gold. Log out to
+  selection, check the slot details, and reenter the field.
+
+### G07. Delayed relocation closes the shared chat bar
+
+- **Corrected locally.** `MODERNIZACAO_COMPATIVEL`. After `/relo`, Chat Mode
+  keeps the editor ready. Shortcut Mode closes only its own editor and
+  releases its focus. The shared chat bar stays visible.
+  [Field chat contract](client/port-748.md#field-shortcuts-and-chat-submission)
+- **STATICALLY VERIFIED.** Relocation and delayed kingdom commands retain
+  separate drafts. Completion clears a matching draft after transport
+  acceptance. Changes to the text, active IME composition, and another
+  control's focus survive completion. The timer and packet layout stay the same.
+- **AUTOMATED TESTED.** Seven cases failed in the baseline probe. All 14
+  passed after the change, including both keyboard modes, an active
+  confirmation, transport failure, and overlapping delays. Architecture and
+  Release x86 passed. Installed `WYD.exe` SHA-256 is
+  `B7D71F7232C770A6634FE610FF2E5AB9EA696DF630885D38157409EA9FADF202`.
+  Evidence is in `build/gemini-audit-review/g07/`.
+- **CLIENT-TESTED pending.** Complete `/relo` in both keyboard modes. During
+  the countdown, start typing a new message or open a confirmation.
+
+### G31. Empty Enter leaves the chat editor visible in Shortcut Mode
+
+- **Corrected locally.** `MODERNIZACAO_COMPATIVEL`. Empty Enter closes the
+  editor and releases its focus in Shortcut Mode. Chat Mode keeps the
+  editor active. [Field chat contract](client/port-748.md#field-shortcuts-and-chat-submission)
+- **STATICALLY VERIFIED.** One close routine handles empty Enter, the field
+  key fallback, and delayed relocation. It preserves the shared chat bar.
+  A fresh Enter can reopen the editor. A held Enter or another active editor
+  cannot transfer focus to it.
+- **AUTOMATED TESTED.** Six baseline failures passed after the change. The
+  probe passed 10 checks, including modal priority and IME composition.
+  The 14 relocation checks passed again because that path now uses the
+  shared routine. Architecture and Release x86 passed. Installed `WYD.exe`
+  SHA-256 is `E618EFF7CD02B8B6C874236DB90877DEF026B8F00AE9DED2B3AADD734F5851DC`.
+  Evidence is in `build/gemini-audit-review/g31/`.
+- **CLIENT-TESTED pending.** Open the editor in Shortcut Mode. Hold Enter
+  with an empty line, then press it again. Repeat an empty Enter in Chat Mode.
+
+### G32. Slash input can reuse a relocation target or corrupt the body
+
+- **Corrected locally.** `MODERNIZACAO_COMPATIVEL`. Read the slash name at
+  its actual position in the edit buffer. `/relo` starts a countdown only
+  when it receives one target within the existing name field limit.
+  [Field chat contract](client/port-748.md#field-shortcuts-and-chat-submission)
+- **STATICALLY VERIFIED.** Invalid relocation input leaves the target,
+  countdown, and draft untouched. Whisper text starts after the actual
+  delimiter. The `0x334` layout, name-only lookup, and locale aliases stay
+  the same. The current Go dispatcher has no `/relo` gameplay handler.
+- **AUTOMATED TESTED.** Six cases failed in the baseline probe. All 14
+  checks passed after the change, including the 13-byte name, spacing, and
+  Portuguese encoded text. Architecture and Release x86 passed. Installed
+  `WYD.exe` SHA-256 is `A39EEBDA8C2F9CE6ED35357DC549BCE588DF0AEFC0374EFB202BB96F4483603B`.
+  Evidence is in `build/gemini-audit-review/g32/`.
+- **CLIENT-TESTED pending.** Send a whisper with spaces after the slash.
+  Submit `/relo` with no target and check that no countdown starts.
+
+### G17. Literal whisper names show a reply label
+
+- **Corrected locally.** `MODERNIZACAO_COMPATIVEL`. The client shows `r`
+  and `re` as the names sent, using the ordinary whisper row.
+  [Field chat contract](client/port-748.md#field-shortcuts-and-chat-submission)
+- **STATICALLY VERIFIED.** The server looks up the literal recipient. The
+  client keeps the same name, body, query, and command dispatch in `0x334`.
+  It adds the local row after transport acceptance. Bounded formatting
+  retains both rows for a long body.
+- **AUTOMATED TESTED.** Four baseline cases showed the false reply label.
+  All ten checks passed after the change. The additional maximum-width
+  case preserved both chat rows. Architecture and Release x86 passed.
+  Installed `WYD.exe` SHA-256 is
+  `3D4C580A0D8F1B10C54B794B1EABFC892AA0F96FA062BCB7DD714D1F08CFDA4C`.
+  Evidence is in `build/gemini-audit-review/g17/`.
+- **CLIENT-TESTED pending.** Submit `/r` and `/re` with a body. Check the
+  displayed destination. Verify a normal whisper and a name-only lookup.
+
+### G11. Escape acts behind the delete-password prompt
+
+- **Corrected locally.** `MODERNIZACAO_COMPATIVEL`. Escape uses the same
+  cancellation action as button 921 when the password prompt is visible.
+  [Character deletion contract](login-dispatch.md#character-deletion-in-the-748-release-candidate)
+- **STATICALLY VERIFIED.** Cancellation clears the password and its IME
+  draft. It closes the prompt and releases focus. It keeps the current
+  character selected and sends no deletion request. A held Escape cannot
+  act on the screen behind the prompt.
+- **AUTOMATED TESTED.** Four baseline failures passed after the change.
+  All ten checks passed, including modal priority and explicit confirmation
+  in the original 44-byte format. Architecture and Release x86 passed.
+  Installed `WYD.exe` SHA-256 is
+  `F35B8515DC9D47300042F75949456D621820F1AC23EFBA40EB6A5F0E033287E8`.
+  Evidence is in `build/gemini-audit-review/g11/`.
+- **CLIENT-TESTED pending.** Open the delete-password prompt and type test
+  text. Hold Escape, verify the selection, and reopen the prompt.
+
+### G27. Escape leaves an informational notice open
+
+- **Corrected locally.** `MODERNIZACAO_COMPATIVEL`. Escape dismisses a
+  visible OK-only notice without an operation listener.
+  [Dialog contract](client/port-748.md)
+- **STATICALLY VERIFIED.** Hiding the box releases its mouse capture and
+  modal routing. Editor focus and modal registration remain available.
+  Dialogs with an operation listener use their existing actions.
+- **AUTOMATED TESTED.** Two baseline checks failed. All 11 passed after
+  the change, including repeat Escape, reopening, mouse OK, and decision
+  callbacks. Architecture and Release x86 passed. Installed `WYD.exe`
+  SHA-256 is `7010A2543ABF08F7D975B9604091F7CF418E126B4759AAB4D466D525A2788DA6`.
+  Evidence is in `build/gemini-audit-review/g27/`.
+- **CLIENT-TESTED pending.** Dismiss a character-selection notice with
+  Escape. Reopen a notice and verify OK. Verify Escape in a decision box.
+
+### G23. Overflow can erase an accented character in a full editor
+
+- **Corrected locally.** `MODERNIZACAO_COMPATIVEL`. The game window reads
+  UTF-16 character messages and dispatches exact Windows-1252 bytes. A full
+  editor preserves its text and composition. [Input contract](client/port-748.md#input-on-release-and-deactivation)
+- **STATICALLY VERIFIED.** The keyboard and IME result use one conversion
+  path. Unrepresentable characters produce no input event. Backspace removes
+  a single committed byte outside composition. Name and password limits,
+  focus, submission, and the native child paste destination use the existing
+  routes.
+- **AUTOMATED TESTED.** The baseline reproduced the erased accent. A window
+  probe passed 20 checks on Windows-1252 and 21 in a UTF-8 process. It used
+  the production message and edit handlers. It also covered an IME result
+  decoded from a Windows-932 pair and the native child paste route.
+  Architecture and Release x86 passed. Installed `WYD.exe` SHA-256 is
+  `F0F3353089BCA8F149A21D3C59B4CF28CE0309BA0247749FFD024DD371F45976`.
+  Evidence is in `build/gemini-audit-review/g23/`.
+- **CLIENT-TESTED pending.** Fill chat to its byte limit with an accent at
+  the end. Type another character and check Backspace and submission. Check
+  the name and password editors and the native paste route.
+
+### G03. C.C. loses a physical target between attacks
+
+- **Corrected locally.** `MODERNIZACAO_COMPATIVEL`. A physical target
+  within pursuit range stays selected while the attack interval runs.
+  [Combat Control scheduling](client/combat-control.md#cc-physical-attack-interval)
+- **STATICALLY VERIFIED.** A waiting attempt sends neither an attack nor a
+  route. Death, removal, and ineligibility still release the target.
+  Acquisition adopts a target after an accepted send. The attack timer,
+  packet layout, and speed 7 route calculation use their existing paths.
+- **AUTOMATED TESTED.** Seven checks failed in the baseline. All 20 passed
+  after the change. The probe used the physical C.C. tick and attack method
+  with test actors and a transport fixture. It covered a return route after
+  target loss, resumed attack and pursuit, transport refusal, and timer wrap.
+  Architecture and Release x86 passed. Installed `WYD.exe` SHA-256 is
+  `221A835F62C5F694FC4C5347008A34C9BA4FC3550B263B41E4395332F13428FF`.
+  Evidence is in `build/gemini-audit-review/g03/`.
+- **CLIENT-TESTED pending.** Enable physical C.C. with return to anchor and
+  fight a mob away from the anchor. Check the interval between hits, then
+  verify return after the mob dies or leaves range.
+
+### G04. Cursor hover can redirect or block a C.C. self buff
+
+- **Corrected locally.** `MODERNIZACAO_COMPATIVEL`. C.C. supplies the caster
+  as the explicit target for Magic Shield, Skill Amplify, and Samaritan.
+  [Combat Control scheduling](client/combat-control.md#compatibility-adjustments)
+- **STATICALLY VERIFIED.** The client and Go catalogs agree on the target
+  types. The automatic scan applies the type 2 and Samaritan rules. Manual,
+  area, party, and summon requests retain their target and validation paths.
+- **AUTOMATED TESTED.** Nine baseline checks failed. All 30 passed after
+  the change. The probe executed the buff scan, target selection, and direct
+  packet preparation with the loaded catalog. It covered hovered actors,
+  manual ally casts, area dispatch, cooldown, mana, and transport refusal.
+  Architecture and Release x86 passed. Installed `WYD.exe` SHA-256 is
+  `6DC0341C8C22905CB01BFFE07C0B67100B5F90B325D046E0EED1C760978FC62A`.
+  Evidence is in `build/gemini-audit-review/g04/`.
+- **CLIENT-TESTED pending.** In C.C., cast the three buffs with the cursor
+  over a mob and over a nearby player. Then cast an ally buff manually.
+
+### G21. A rejected automatic cast can use a ground object
+
+- **Corrected locally.** `MODERNIZACAO_COMPATIVEL`. C.C. rejects failed casts
+  without initiating pickup, ground item updates, or Gamble. The manual
+  right-click path keeps these actions. Portal travel keeps its movement
+  and confirmation path. [Combat Control](client/combat-control.md#cc-ground-interactions)
+- **STATICALLY VERIFIED.** Direct automatic attacks return on range and
+  path rejection. Scheduled buffs and summons send the automatic invocation
+  to `SkillUse`. This method permits ground fallback only for a manual
+  invocation without an explicit actor. Pickup and wire formats remain intact.
+- **AUTOMATED TESTED.** The baseline failed 20 of 30 focused checks. All 30
+  passed after the change. The probe ran the affected cast and input blocks
+  with the production ground handler. It used controlled geometry and
+  recorded pickup calls, Gamble, `0x374`, timer state, and skill requests.
+  Successful manual interactions and the three G04 self targets passed.
+  Architecture passed 3,196,329 checks. Release x86 built and the installed
+  `WYD.exe` matched `7FD23D28AB8E25F553AA498061BFB5A14791C94B72E76073604AF7C74BCED61E`.
+  Evidence is in `build/gemini-audit-review/g21/`.
+- **CLIENT-TESTED pending.** Let C.C. reject a cast with a ground item under
+  the cursor. Right-click the item and confirm the manual action. Confirm
+  portal travel and a valid attack on a target in range.
+
+### G22. Physical attack checks the attacker's guard selector
+
+- **Latent under the current catalog.** `MoveAttack` and `MAutoAttack` read
+  the attacker's merchant selector. The manual click already checks the
+  target's selector. C.C. already rejects equal nonzero cape sides before
+  the suspect branch.
+- **STATICALLY VERIFIED.** The 1,034 source NPC definitions contain one
+  client selector 15, `Mestre_Hab`. It is a service NPC. The loader limits
+  explicit client selectors to NPCs. Attackable guards use selector 0.
+  The dynamically spawned war tower also uses selector 0. The server checks
+  tower eligibility by battle, space, guild, and kingdom. Its guard kingdom
+  check governs initial aggro. It preserves retaliation.
+- [Manual click](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneCombat.cpp#L186)
+  · [C.C. attack](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanCombat.cpp#L1086)
+  · [NPC rules](../SOURCE/SERVER/internal/model/model.go#L1234)
+  · [Tower rules](../SOURCE/SERVER/internal/game/guild_wars.go#L334)
+- Reopen with an active attacker or attackable target that reaches this
+  selector check and changes the result of an otherwise valid attack.
+  The static inventory is in `build/gemini-audit-review/g22/catalog.log`.
+
+### G14. Skill approach survives a local transition
+
+- **Closed.** `MODERNIZACAO_COMPATIVEL`. Local relocation, death
+  of the selected target, and opening portal UI discard the previous
+  approach. [Manual skill approach](client/combat-control.md#manual-skill-approach)
+- **STATICALLY VERIFIED.** The local `OnPacketIllusion` branch clears the
+  approach before position reset. Route correction and target removal keep
+  their existing cancellation. Portal checks clear only on show. The route
+  implementation and speed ceiling of 7 retain their A04 evidence.
+- **AUTOMATED TESTED.** Six baseline checks failed. All 17 passed after the
+  change. The probe used production reset, resume, and portal code. It
+  distinguished a local warp from a remote warp, target death from another
+  death, and a visible portal from a deferred or rejected opening. It also
+  verified a new cast and unrelated queued movement. Architecture passed
+  3,196,331 checks. Release x86 built and the installed `WYD.exe` matched
+  `61CE9A9D16447677FDFFC4215CC378FD93CD85140C65F0BE7595367EE808248E`.
+  Evidence is in `build/gemini-audit-review/g14/`.
+- **Follow-up corrected.** `MODERNIZACAO_COMPATIVEL`. An accepted skill 110
+  push clears the pending approach before applying movement. A blocked route
+  or failed send preserves the approach.
+  [Push handler](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneCombatPackets.cpp#L2238)
+  [Skill resume](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHuman.cpp#L2117)
+- **Follow-up AUTOMATED TESTED.** Two baseline cases failed. All seven passed
+  after the fix. The cases cover direct and nearby pushes, the movement packet,
+  blocked routes, send failure, distance, and independent queued movement.
+  Evidence is in `build/temporary/client-build/g14-r06-followup/g14-*.log`.
+- **Follow-up build.** Release x86 passed after the R06 edit was reverted.
+  Source comparison confirmed G14 as the only change from that baseline.
+  The game and QA copies of `WYD.exe` match SHA-256
+  `7B6ACFBE6C21979EDFE8134966E598A3F15D4EB0408E36DDA7105DD5C8FF57BE`.
+  Evidence is in `build/temporary/client-build/g14-only-followup/`.
+- **QA fixture.** The current Kefra attack path emits physical attacks.
+  The isolated fixture in `build/client-qa-audit/kefra/` maps Ice Spear on
+  QAEmpurrao to a non-damaging skill 110 cast. The caster and observer both
+  received the original single-target cast and monster slide in the TCP check.
+  [Server attack path](../SOURCE/SERVER/internal/game/mob_combat.go#L338)
+- **QA area scenario.** The owner confirmed the single-target slide in the
+  client. The separate local channel 2 now uses one area cast. Both sessions
+  received one skill 110 cast and four monster slides with no damage. The mob
+  outside the area stayed in place. Reentry restored the targets. Evidence is
+  in `build/client-qa-audit/kefra/area/smoke.log`.
+- **QA routing verified.** The manual retest used the single-target server on
+  port 18381. The client QA override now offers only the area server on port
+  18382. Evidence is in `build/client-qa-audit/kefra/area/client-routing-area-only.log`.
+- **CLIENT-TESTED, 2026-12-03.** The owner confirmed the area push in the QA
+  client and approved G14 in the batch. The QA server recorded the manual
+  casts on port 18382 in `build/client-qa-audit/kefra/area/server.stderr.log`.
+
+### G15. Residual actors affect Iron Spear and local routing
+
+- **Corrected locally.** `MODERNIZACAO_COMPATIVEL`. The three physical
+  attack consumers skip dead and retiring actors during secondary searches.
+  Local route occupancy skips retired actors and the route owner. Both
+  searches visit the last attached actor.
+- **STATICALLY VERIFIED.** Secondary targets require positive HP. Route
+  occupancy retains active NPCs independently of HP. Existing faction,
+  PvP, prediction, packet, and server damage rules still apply.
+  [Local attack prediction](client/port-748.md#local-physical-attack-prediction)
+  · [Route contract](client/combat-control.md#manual-skill-approach)
+- **AUTOMATED TESTED.** Thirteen baseline checks failed. All 17 passed after
+  the change. The probe used the three production target loops, the local
+  prediction helper, and route occupancy. It covered each retirement flag,
+  zero HP, final actors, the route owner, and an ineligible party member.
+  Architecture passed 3,196,334 checks. Release x86 built and the installed
+  `WYD.exe` matched `C530C027B5C482792938DCF46BCE492D211911AAC67CBCAF234C0E67B8A0DD31`.
+  Evidence is in `build/gemini-audit-review/g15/`.
+- **CLIENT-TESTED pending.** Test Iron Spear with an active and a disappearing
+  actor behind the primary. Move through a tile vacated during removal.
+  Confirm an active NPC still shortens the local route.
+
+### G28. Arena revival can lose the local ground shade
+
+- **Corrected locally.** `MODERNIZACAO_COMPATIVEL`. Retain the local shade
+  recovery through a warp. Recover the shade once after positive `0x181`
+  vitals. Preserve the existing animation and shade settings.
+  [Ground shade contract](client/port-748.md#ground-shade-after-revival)
+- **STATICALLY VERIFIED.** A dead arena exit sends `0x366/52` then `0x181/28`
+  with HP 1 to its owner. A durable exit publishes those packets after the
+  world applies the commit. Corpse removal uses the source view at publication.
+  The new actor supplies the observer's vitals. A rejected critical exit
+  sends no warp. Indeterminate writes still enter containment.
+- **AUTOMATED TESTED.** Go regression tests cover owner and observer packets,
+  a late observer, direct and critical exits, OX round settlement, and failures.
+  Race checks passed. Isolated PostgreSQL 18.6 and the game TCP listener
+  confirmed both packet order and the absence of output before the world ack
+  for Coliseum and the OX arena guard. The persisted HP is 1 with the neutral
+  entry coordinates. The active warp destination remains session state.
+  The client probe passed all ten scenarios. Architecture, both D3D11 WARP
+  gates, and Release x86 passed. The installed `WYD.exe` matched SHA-256
+  `93CE72510E8DA5BAD1CE8D01CC247B6E16DD48A997D04A6E8757FD27A5908697`.
+  The Go suite passed with the default v21 database setting cleared. Go vet
+  and the server build passed. Evidence is in `build/gemini-audit-review/g28/`.
+- **CLIENT-TESTED pending.** Exit Coliseum and OX while dead. Confirm the
+  local shade appears at the destination. Move the revived character and
+  verify its appearance from a second client.
+
+### G29. A remote warp places the actor above the arrival effect
+
+- **Corrected locally.** `MODERNIZACAO_COMPATIVEL`. Initialize the remote
+  actor and its mount at the world height used by the arrival effect.
+  [Remote warp height](client/port-748.md#remote-warp-height)
+- **STATICALLY VERIFIED.** `InitPosition` installs the sampled height as the
+  current and desired height. `SetPosition` also installs it on the active mesh.
+  The local warp resamples terrain after loading. Special Judgement keeps its
+  offset. The G14 cancellation still runs before position initialization.
+- **AUTOMATED TESTED.** The positioning probe passed seven checks, including
+  three that failed before the fix. It uses the production position and mesh
+  methods with controlled terrain samples. It covers a remote actor on foot
+  and mounted, flat terrain, local warp, and the special arrival offset.
+  Architecture, both D3D11 WARP gates, and Release x86 passed. The installed
+  `WYD.exe` matched SHA-256
+  `025D1E01A43FAF74FDD64ECEB3BEB066C571443CFAACA056F907076438EC9BF3`.
+  Evidence is in `build/gemini-audit-review/g29/`.
+- **CLIENT-TESTED pending.** Watch a second client arrive on sloped ground on
+  foot and mounted. Confirm the model starts at the effect's ground height.
+
+### G16. Undetected Shadow leaves footprints and stale hover
+
+- **Closed.** `MODERNIZACAO_COMPATIVEL`. Apply one observer policy
+  to footprint emission and cursor targeting. Clear matching hover on
+  visibility changes from affect and detection updates.
+  [Shadow visibility](client/port-748.md#shadow-footprints-and-hover)
+- **STATICALLY VERIFIED.** Input can consume hover from the last completed
+  scene pass. Score affects and the observer's reveal status now clear that
+  hover when its actor becomes hidden. Footprints use the same visibility rule.
+  Existing footprints retain their original lifetime and terrain restrictions.
+- **AUTOMATED TESTED.** All 14 probe scenarios passed after seven baseline
+  failures. The probe uses production footprint code and transition guards with
+  controlled actor states. Architecture, both D3D11 WARP gates, and Release x86
+  passed. The installed `WYD.exe` matched SHA-256
+  `C7D1C26AEBD9CFCCC7D693F584924EB7AD7982A68F4BAB00543798DD6816BD5C`.
+  Evidence is in `build/gemini-audit-review/g16/`.
+- **Follow-up corrected.** `MODERNIZACAO_COMPATIVEL`. The trail respects
+  observer visibility at update and draw. Active sparks check their actor at
+  draw and stop drawing if the actor is removed.
+- **Follow-up AUTOMATED TESTED.** Nine focused checks passed after five
+  baseline failures. Cases cover hidden actors, reveal, the local caster,
+  existing sparks, an active weapon enchant, and owner removal. Evidence is
+  in `build/temporary/client-build/g20-g16-g12-followup/g16-*.log`.
+- **CLIENT-TESTED, 2026-12-03.** The owner approved G16 in the QA batch.
+
+### G12. Terrain picking fallback samples the wrong mask cell
+
+- **Closed.** `MODERNIZACAO_COMPATIVEL`. Check the mask cell at the
+  fallback ray hit. Reject the blocked value and let each block own its cells.
+  [Terrain picking mask](client/port-748.md#terrain-picking-mask)
+- **STATICALLY VERIFIED.** The loader writes four mask cells per terrain tile.
+  The old fallback read tile indices as mask indices. Both triangles now use
+  the hit position and keep the existing tile height tolerance and view check.
+- **AUTOMATED TESTED.** The probe passed all eight scenarios after three
+  baseline failures. It uses the production ray, projection, terrain query,
+  and scene query. It covers the shipped `Field0129.trn`, ordinary ground,
+  both triangles, signed and blocked heights, autorun, and a region seam.
+  Architecture, the D3D11 field WARP gate, and Release x86 passed. The installed
+  `WYD.exe` matched SHA-256
+  `AADA4D65D44BBC8959B357819263E3181B021EB6A2B43AF4933E5836A86C701E`.
+  Evidence is in `build/gemini-audit-review/g12/`.
+- **Follow-up corrected.** `MODERNIZACAO_COMPATIVEL`. Cap both exclusive
+  fallback bounds at 64 so the search includes tile 63.
+- **Follow-up AUTOMATED TESTED.** The five new ray cases failed before and
+  passed after. They cover both mask cells on each final edge and the corner.
+  Evidence is in `build/temporary/client-build/g20-g16-g12-followup/g12-*.log`.
+- **G20, G16, and G12 follow-up build.** Release x86 and the D3D11 render
+  and field WARP gates passed. The game and QA copies of `WYD.exe` match
+  SHA-256 `21F9860ED8054B791027E8A36476CD28CB3C3A1373C66B115AD0AA14DF97A821`.
+  Build, WARP, and install logs are in `build/temporary/client-build/g20-g16-g12-followup/`.
+- **CLIENT-TESTED, 2026-12-03.** The owner approved G12 in the QA batch.
+
+### G24. A new music track starts at the renderer's default volume
+
+- **Confirmed and corrected locally.** `MODERNIZACAO_COMPATIVEL`. Apply the
+  window's focus policy to each new music renderer before `Run`. Abort the
+  start if the volume write fails.
+  [Music volume contract](client/port-748.md#music-volume-and-graph-notifications)
+- **STATICALLY VERIFIED.** The first track, normal zone changes, and
+  `PlayMusic2` reach the same start path. Regular field music updates require
+  an active window. Selection scenes can request music independently.
+- **AUTOMATED TESTED.** The isolated DirectShow probe measured the live
+  renderer at the `Run` boundary. Before the fix, it reported 0 during all
+  tested starts, including the inactive window. After the fix it reported
+  -2500 with focus and -10000 without it. Focus restoration, disabled music,
+  injected render failure and injected volume failure passed. The probe used
+  silent WAV fixtures and dispatched the production activation logic.
+  Architecture and Release x86 passed. Evidence is in
+  `build/gemini-audit-review/g24-g25/`.
+- **CLIENT-TESTED pending.** Test shipped tracks with the saved volume low.
+  Change scenes while minimized and restore the game window.
+
+### G25. Delayed music notifications can restart a stopped graph
+
+- **Confirmed and corrected locally.** `MODERNIZACAO_COMPATIVEL`. Route
+  notifications by playback cycle. Unregister and drain events after stop.
+  Preserve normal playback loops for the current graph.
+  [Graph notification contract](client/port-748.md#music-volume-and-graph-notifications)
+- **STATICALLY VERIFIED.** DirectShow posts a window message separately from
+  its event queue. The message carries the cycle value in `lParam`. A message
+  can arrive after its graph stops or is released.
+  [SetNotifyWindow](https://learn.microsoft.com/en-us/windows/win32/api/control/nf-control-imediaeventex-setnotifywindow)
+- **AUTOMATED TESTED.** Real completion events restarted a stopped graph
+  before the fix. A message posted by a destroyed graph could also consume a
+  completion from its replacement. After the fix, both cases passed. The
+  replacement with a longer track already passed before the fix. Current
+  completions still loop, and messages with no manager remain harmless.
+  Architecture and Release x86 passed. The installed `WYD.exe` for G24 and
+  G25 matched SHA-256
+  `1A4A6554031DDEDDDEED1080AB36E15608448721FBBF50BA3882FC351FA6090A`.
+  Evidence is in `build/gemini-audit-review/g24-g25/`.
+- **CLIENT-TESTED pending.** Change zones or return to selection as a track
+  ends. Confirm that the current track loops and the prior track stays stopped.
+
+### G30. The Kefra effect branch writes the attacker's destination
+
+- **Latent under the shipped rules.** The secondary branch writes the
+  attacker's position field while it schedules the target's event.
+  The same packet has already assigned the current skill to the attacker.
+- **STATICALLY VERIFIED.** Recovery and Haste target players in the active
+  support flow. The shipped summon spell lists do not give those skills to a
+  caster that targets Kefra. Thunderbolt uses a separate branch. Slow Slash can
+  enter the Kefra branch. Both Slow Slash effects use a start position and the
+  target pointer when creating the visual.
+  [Attack events](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneCombatPackets.cpp)
+  [Slow Slash](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanEffects.cpp)
+  [Support targets](../SOURCE/SERVER/internal/game/affects.go)
+- **AUTOMATED TESTED.** Seven production-excerpt checks confirmed the write,
+  the earlier effect replacement, and the two scheduled Slow Slash visuals.
+  Assigning the midpoint to the target in the fixture produced identical
+  visual constructor arguments. Evidence is in `build/gemini-audit-review/g30/`.
+- Reopen if a supported cast can apply a destination-reading effect to Kefra.
+
+### R06. Reported magic critical number lifetime
+
+- **Closed as a false positive for WYD-Go 7.48.** Critical hits are physical
+  only. Spell result packets leave the critical flag clear. The reported
+  number is in a legacy client branch outside the supported combat flow.
+  [Combat rule](client/combat-control.md#critical-hits)
+  [Spell packet](../SOURCE/SERVER/internal/wire/codec.go#L787)
+  [Physical packet](../SOURCE/SERVER/internal/wire/codec.go#L641)
+- **Superseded evidence.** The previous probe supplied the critical flag on
+  a synthetic spell result. Its logs and build receipt remain in
+  `build/temporary/client-build/g14-r06-followup/`. The timing edit was reverted.
+  See the [G14 build](#g14-skill-approach-survives-a-local-transition).
+
+### G34. An initial weapon drop on the secondary hand uses the wrong slot
+
+- **Confirmed and corrected.** Native grid 339 redirects the first weapon to
+  main slot 6. The adapter used a later-client control ID for that decision.
+  A two-handed weapon was rejected when dropped on the secondary hand, even
+  when it met the requirements and both slots were empty.
+- **STATICALLY VERIFIED.** The preview and drop now check the same slot. The
+  regular 20-byte swap applies the redirect. Shields and eligible second weapons
+  still use slot 7. Ctrl-right uses its existing input path.
+  [Native evidence](../.agents/research/client748/flows/ui/secondary-hand-weapon-drop.md)
+- **AUTOMATED TESTED.** Twelve checks passed after four baseline failures. Every
+  preview sent zero packets. Each valid drop sent a single swap with the expected
+  equipment and Carry slots. Architecture, WARP field and Release x86 passed.
+  The installed `WYD.exe` matched SHA-256
+  `775C9DE8FED7F9C07AB78CE99B905BA4094AD3AE38B4FA892CEEC31C9DB6AB2D`.
+  Evidence is in `build/gemini-audit-review/g34/`.
+- **Follow-up.** The old release path sent two swaps for one gesture. See
+  [R08](#r08-a-mouse-release-sends-two-inventory-swaps).
+- **CLIENT-TESTED pending.** Drop a two-handed weapon on the secondary hand
+  with both slots empty. Then check a shield and two compatible weapons.
+
+### R04. Portal selection can interrupt an item interaction
+
+- **Confirmed and corrected.** `MODERNIZACAO_COMPATIVEL`. While editing trade
+  gold, a click outside the editor could reach Griphon Master at `(2115, 2080)`.
+  The flight selector closed the trade and discarded the draft. Starting trade
+  or an artisan interaction could also leave an earlier portal selector visible.
+- **STATICALLY VERIFIED.** The editor owns the entire mouse event. Item panel
+  owners cancel a visible portal selector. Button close and Escape clear the
+  staged selection. A hidden selector cannot confirm. The confirmed scroll
+  countdown retains its item check.
+  [Portal selection and item panels](client/port-748.md#portal-selection-and-item-panels)
+- **AUTOMATED TESTED.** Eleven checks passed after six baseline failures. The
+  harness executes the production input gate, panel transition, close callback
+  and confirmation guard with controlled UI state. Architecture, WARP field
+  and Release x86 passed. The installed `WYD.exe` matched SHA-256
+  `D92555BAF2378BC63E7A173188E9067DA469EAFB38A73F8A0726AD23322B88E4`.
+  Evidence is in `build/gemini-audit-review/r04/`.
+- **CLIENT-TESTED pending.** With trade gold open beside Griphon Master, click
+  the NPC outside the editor. Verify the draft and trade remain active.
+  Open a hunting scroll selector, accept a trade, and check that no warp starts.
+
+### R08. A mouse release sends two inventory swaps
+
+- **Confirmed in game on the R04 candidate.** The `qainicio` session logged
+  30 accepted swaps in 15 identical pairs. The second swap restored the
+  original positions. Examples cover Carry, Cargo, and unequip.
+- **Corrected locally.** `MODERNIZACAO_COMPATIVEL`. G34 removed the release
+  of the pending drag source. The grid now claims that source before sending
+  a swap. The nested scene dispatch and the outer mouse release share it.
+  The swap packet, equipment routing, and server rules retain their formats
+  and validation. [Swap handler](../SOURCE/CLIENT/TMProject748/internal/ui/SGridCommerce.cpp#L1046)
+- **AUTOMATED TESTED.** Eight focused checks passed after reproducing the
+  duplicate send. Cases cover Carry, Cargo, cross-storage, unequip, two-handed
+  weapon, shield and same-cell drops. Independent releases still send one
+  swap each. Architecture tests and the incremental Release x86 build passed.
+  Both local installations match SHA-256
+  `27873BCC8A650A43FD3EC3A35883630EBE0586D56ABE9C1E05E3877A5788730E`.
+  Evidence is in `build/client-qa-audit/swap-*.log`.
+- **CLIENT-TESTED pending.** Reopen the QA client. Move an item between two
+  Carry cells, unequip to a free Carry cell, and change a Cargo slot at the
+  warehouse. Each valid release must apply once.
+
+### R09. Celestial capes reuse the Elite icons
+
+- **Observed in QA.** QAOrigem displayed the Elite icon for the Master cape
+  in the equipment window. The item preview forced mesh 27 and texture 27
+  for item 3199, with equivalent overrides for items 3197 and 3198.
+- **Corrected locally.** `PARIDADE_NATIVA`. The item grid uses mesh 2880 and
+  catalog textures 31, 32, and 33 for the three Master capes. The native
+  constructor at `0x0040D13E` uses the catalog texture for that mesh.
+  [Item preview](../SOURCE/CLIENT/TMProject748/internal/ui/GridItemPresentation.h#L11)
+- **AUTOMATED TESTED.** The grid tests, asset audit, both Direct3D WARP gates,
+  and Release x86 passed. Base, EN, and PT catalogs resolve the three textures
+  in both local copies. Installed `WYD.exe` SHA-256 is
+  `8AAA7FDBD9002D6046AFEDC25704CF6779CB67362D37329E9977F754B6F4FBF5`.
+  Evidence is in `build/temporary/client-build/celestial-cape-icon/`.
+- **CLIENT-TESTED pending.** Reopen the QA client and inspect QAOrigem's cape
+  in Equipment and Carry.
+
+## Deep client audit follow-up — 2026-12-03
+
+### DA-01. Entry waits for a deleted character
+
+- **Corrected.** `MODERNIZACAO_COMPATIVEL`. After the deletion snapshot,
+  deferred entry for the empty slot receives the existing `0x119` refusal
+  and localized notice. The client holds its entry lock until this result.
+  Entry that starts before password verification keeps its existing priority.
+  [Selection contract](login-dispatch.md#character-entry-confirmation)
+- **AUTOMATED TESTED.** The focused regression failed without a reply
+  before the change and passed after it. The race check passed. PostgreSQL
+  18.6 with an isolated v22 schema confirmed commit, selection snapshot,
+  refusal, an empty slot, and a session that stays open.
+  Evidence is in `build/gemini-deep-audit-20261203/da-01-*.log`.
+- **Release validation.** The selection harness verifies the localized refusal
+  for an invalid slot. It also verifies that closed and quarantined sessions
+  stay silent. The Go suite passed in `build/client-7482/patch-48202/go-test-final.log`.
+
+### DA-02. Score updates reset the owner buff clock
+
+- **Corrected.** `MODERNIZACAO_COMPATIVEL`. Only the full owner affect
+  snapshot sets the clock for the HUD and automatic recast. Score packets
+  still update the compact visual affects. The server retains expiry ownership.
+  [Combat Control](client/combat-control.md#compatibility-adjustments)
+- **AUTOMATED TESTED.** The client architecture check verifies the two
+  packet paths, the HUD read, and the automatic recast read.
+
+### DA-03. Combat Control spends feed while its control is off
+
+- **Corrected.** `MODERNIZACAO_COMPATIVEL`. At 0%, Combat Control skips both
+  automatic feed triggers. Positive settings keep the two triggers and
+  priority. Manual feeding remains available. The EN/PT controls retain
+  their existing labels.
+  [Combat Control priority](client/combat-control.md#existing-scheduling-policy)
+- **AUTOMATED TESTED.** The client architecture check covers the off gate
+  and the existing consumable order.
+
+### DA-04. A party refresh interrupts password editing
+
+- **Corrected.** `MODERNIZACAO_COMPATIVEL`. The open password edit stays
+  enabled during a pending refresh. Confirmation remains gated on the
+  reply. Group revision checks still cancel stale prompts.
+  [Party Manager flow](protocol/party-manager.md#player-flow)
+- **AUTOMATED TESTED.** The client architecture check verifies edit
+  availability and pending confirmation.
+
+### Build and acceptance
+
+The Release x86 client build and architecture suite passed. The same
+graphics paths passed both WARP gates. The installed `client748/WYD.exe`
+matches SHA-256
+`80D2E1BE7069342AC1E5E12C4B7EB78020BBEAD87AFA8FB3949CA93ADB2275A0`.
+The local server executable compiled successfully. Build evidence is in
+`build/gemini-deep-audit-20261203/client-fixes*.log`.
+
+**CLIENT-TESTED pending.** Verify the affected flows in the installed
+client with the matching server build. No server activation is recorded.

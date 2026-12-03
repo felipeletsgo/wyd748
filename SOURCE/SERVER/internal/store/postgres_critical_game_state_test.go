@@ -48,8 +48,8 @@ func TestPostgresCriticalGameStateRejectsInvalidAdmission(t *testing.T) {
 }
 
 // Global singleton fixtures must not overlap tests in another package: use -p 1.
-func preserveCriticalGameStateSingletons(t *testing.T, st *PostgresStore) {
-	for _, table := range []string{"guild_state", "instance_state"} {
+func preservePublicGuildSnapshot(t *testing.T, st *PostgresStore) {
+	for _, table := range []string{"guild_state"} {
 		var payload []byte
 		var version int64
 		err := st.pool.QueryRow(context.Background(), "SELECT payload,version FROM "+table+" WHERE singleton=true").Scan(&payload, &version)
@@ -74,7 +74,7 @@ func TestPostgresCriticalGameStateAtomicFormsAndRepetition(t *testing.T) {
 	for _, form := range []string{"guild-only", "guild-accounts", "guild-sidecar", "guild-instance", "instance-sidecar", "all", "delete"} {
 		t.Run(form, func(t *testing.T) {
 			st, accounts := criticalAccountsPostgresFixture(t)
-			preserveCriticalGameStateSingletons(t, st)
+			preservePublicGuildSnapshot(t, st)
 			owner, peer := accounts[0], accounts[1]
 			var guilds *model.GuildRegistry
 			var instances *model.InstanceStateSnapshot
@@ -136,7 +136,7 @@ func TestPostgresCriticalGameStateAtomicFormsAndRepetition(t *testing.T) {
 
 func TestPostgresCriticalGameStateLateRejectionRollsBackEveryAggregate(t *testing.T) {
 	st, accounts := criticalAccountsPostgresFixture(t)
-	preserveCriticalGameStateSingletons(t, st)
+	preservePublicGuildSnapshot(t, st)
 	owner, peer, foreign := accounts[0], accounts[1], accounts[2]
 	guilds := &model.GuildRegistry{Version: model.GuildRegistryVersion, Guilds: []model.Guild{{
 		ID: 1, Name: "Critical", Fame: 2, Members: []model.GuildMember{{Character: owner.Chars[0].Name, Account: owner.Name, Rank: model.GuildRankLeader}},
@@ -208,7 +208,7 @@ func TestPostgresCriticalGameStateFencesQueuedAutosaves(t *testing.T) {
 	for _, deletion := range []bool{false, true} {
 		t.Run(fmt.Sprintf("delete=%t", deletion), func(t *testing.T) {
 			st, accounts := criticalAccountsPostgresFixture(t)
-			preserveCriticalGameStateSingletons(t, st)
+			preservePublicGuildSnapshot(t, st)
 			owner, peer := accounts[0], accounts[1]
 			uid := owner.Chars[0].UID
 			started, release := make(chan struct{}), make(chan struct{})

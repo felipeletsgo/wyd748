@@ -12,7 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-func TestApplyPostgresSchemaReturnsConflictingDDLFailure(t *testing.T) {
+func TestApplyPostgresSchemaRejectsUnversionedOccupiedSchema(t *testing.T) {
 	url := os.Getenv("WYD_TEST_POSTGRES_URL")
 	if url == "" {
 		t.Skip("WYD_TEST_POSTGRES_URL requires an isolated test database")
@@ -34,7 +34,7 @@ func TestApplyPostgresSchemaReturnsConflictingDDLFailure(t *testing.T) {
 	if _, err := admin.Exec(ctx, "CREATE SCHEMA "+identifier); err != nil {
 		t.Fatalf("create isolated schema: %v", err)
 	}
-	t.Cleanup(func() { _, _ = admin.Exec(context.Background(), "DROP SCHEMA "+identifier+" CASCADE") })
+	defer func() { _, _ = admin.Exec(context.Background(), "DROP SCHEMA "+identifier+" CASCADE") }()
 	if _, err := admin.Exec(ctx, "CREATE VIEW "+identifier+`.accounts AS SELECT 'preexisting-view'::text AS name_key`); err != nil {
 		t.Fatalf("create conflicting relation: %v", err)
 	}
@@ -52,14 +52,14 @@ func TestApplyPostgresSchemaReturnsConflictingDDLFailure(t *testing.T) {
 	defer pool.Close()
 
 	err = applyPostgresSchema(ctx, pool)
-	if err == nil || !strings.Contains(strings.ToLower(err.Error()), "accounts") {
-		t.Fatalf("conflicting schema DDL returned %v, want accounts relation error", err)
+	if err == nil || !strings.Contains(strings.ToLower(err.Error()), "not empty") {
+		t.Fatalf("conflicting schema DDL returned %v, want occupied schema error", err)
 	}
 	var migrationsTable bool
 	if err := pool.QueryRow(ctx, `SELECT to_regclass('schema_migrations') IS NOT NULL`).Scan(&migrationsTable); err != nil {
 		t.Fatal(err)
 	}
 	if migrationsTable {
-		t.Fatal("failed base DDL left a partial migration schema")
+		t.Fatal("refusal installed a schema marker")
 	}
 }

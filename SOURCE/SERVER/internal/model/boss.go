@@ -189,6 +189,9 @@ func (c *BossConfig) Validate() error {
 	if c.Spawn.RespawnSeconds < 0 || int64(c.Spawn.RespawnSeconds) > MaxBossDurationSeconds {
 		return fmt.Errorf("%s: boss %q has an unsafe respawn delay %d", where, c.ID, c.Spawn.RespawnSeconds)
 	}
+	if c.Stats.MaxHP != nil && *c.Stats.MaxHP == 0 {
+		return fmt.Errorf("%s: boss %q max_hp must be positive", where, c.ID)
+	}
 
 	// A caster without skills cannot cast anything.
 	if c.Type == BossTypeCaster && len(c.Skills) == 0 {

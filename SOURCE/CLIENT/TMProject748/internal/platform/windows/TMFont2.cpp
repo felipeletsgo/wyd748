@@ -9,6 +9,52 @@
 #include <climits>
 #include <limits>
 
+namespace {
+
+// Keep the selected font and GDI state when a wide run needs a larger bitmap.
+class ScopedFontBitmap
+{
+public:
+	explicit ScopedFontBitmap(HDC dc) : m_dc(dc) {}
+	~ScopedFontBitmap()
+	{
+		if (m_previous)
+			SelectObject(m_dc, m_previous);
+		if (m_bitmap)
+			DeleteObject(m_bitmap);
+	}
+
+	bool Create(int width, int height, unsigned int*& bits)
+	{
+		BITMAPINFO info{};
+		info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+		info.bmiHeader.biWidth = width;
+		info.bmiHeader.biHeight = -height;
+		info.bmiHeader.biPlanes = 1;
+		info.bmiHeader.biBitCount = 32;
+		info.bmiHeader.biCompression = BI_RGB;
+		void* pixels = nullptr;
+		m_bitmap = CreateDIBSection(m_dc, &info, DIB_RGB_COLORS, &pixels, nullptr, 0);
+		if (!m_bitmap || !pixels)
+			return false;
+		const auto previous = SelectObject(m_dc, m_bitmap);
+		if (!previous || previous == HGDI_ERROR)
+			return false;
+		m_previous = previous;
+		bits = static_cast<unsigned int*>(pixels);
+		return true;
+	}
+
+	ScopedFontBitmap(const ScopedFontBitmap&) = delete;
+	ScopedFontBitmap& operator=(const ScopedFontBitmap&) = delete;
+
+private:
+	HDC m_dc;
+	HBITMAP m_bitmap{};
+	HGDIOBJ m_previous{};
+};
+
+}
 
 TMFont2::TMFont2()
 {
@@ -89,6 +135,7 @@ int TMFont2::Rasterize()
 	m_bRasterMultiLine = m_bMultiLine;
 	const auto failTexture = [this]() {
 		m_mask.Reset();
+		m_nRasterWidth = 0;
 		return FALSE;
 	};
 	if (!g_pDevice || !g_pDevice->m_hDC)
@@ -126,14 +173,38 @@ int TMFont2::Rasterize()
 	const int maskRows = m_nLineNumber * (RenderDevice::m_nFontSize + 1);
 	if (!font_mask::ValidMaskDimensions(RenderDevice::m_nFontTextureSize,
 		RenderDevice::m_nFontTextureSize, maskRows) ||
-		maskRows > RenderDevice::m_nFontTextureSize / 8)
+		maskRows > RenderDevice::m_nFontTextureSizeY)
 		return failTexture();
+
+	memset(m_szStringSize, 0, sizeof(m_szStringSize));
+	const int baseWidth = RenderDevice::m_nFontTextureSize;
+	int bitmapWidth = baseWidth;
+	for (int line = 0; line < m_nLineNumber; ++line)
 	{
-		memset(m_szStringSize, 0, sizeof(m_szStringSize));
+		SIZE size{};
+		if (!resource_text::Measure(g_pDevice->m_hDC, m_szStringArray[line],
+			static_cast<int>(strlen(m_szStringArray[line])), &size) ||
+			size.cx < 0 || size.cx >= D3D11_REQ_TEXTURE2D_U_OR_V_DIMENSION)
+			return failTexture();
+		m_szStringSize[line] = static_cast<short>(size.cx);
+		// Keep one clear column beyond the measured run for edge sampling.
+		bitmapWidth = (std::max)(bitmapWidth, static_cast<int>(size.cx) + 1);
+	}
+
+	ScopedFontBitmap wideBitmap(g_pDevice->m_hDC);
+	int bitmapHeight = baseWidth;
+	auto* bitmapBits = g_pDevice->m_pBitmapBits;
+	if (bitmapWidth > baseWidth)
+	{
+		bitmapHeight = RenderDevice::m_nFontTextureSizeY;
+		if (!wideBitmap.Create(bitmapWidth, bitmapHeight, bitmapBits))
+			return failTexture();
+	}
+	{
 		RECT rect;
 		rect.left = 0;
 		rect.top = 0;
-		rect.right = RenderDevice::m_nFontTextureSize;
+		rect.right = bitmapWidth;
 		rect.bottom = maskRows;
 
 		if (!FillRect(g_pDevice->m_hDC, &rect, static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH))))
@@ -185,12 +256,6 @@ int TMFont2::Rasterize()
 				}
 			}
 
-			SIZE size{};
-			if (!resource_text::Measure(g_pDevice->m_hDC, m_szStringArray[nLine],
-				static_cast<int>(strlen(m_szStringArray[nLine])), &size))
-				return failTexture();
-
-			m_szStringSize[nLine] = static_cast<short>(size.cx);
 		}
 	}
 
@@ -199,10 +264,10 @@ int TMFont2::Rasterize()
 		return failTexture();
 	if (!m_mask.Get())
 		m_mask.Store(renderer->CachedResources(), std::make_unique<texture_upload11::FontMask>());
-	if (FAILED(m_mask.Get()->Update(renderer->Context(), g_pDevice->m_pBitmapBits,
-		RenderDevice::m_nFontTextureSize, RenderDevice::m_nFontTextureSize, maskRows,
-		RenderDevice::m_nFontTextureSize / 8)))
+	if (FAILED(m_mask.Get()->Update(renderer->Context(), bitmapBits, bitmapWidth,
+		bitmapHeight, maskRows, RenderDevice::m_nFontTextureSizeY)))
 		return failTexture();
+	m_nRasterWidth = bitmapWidth;
 	return TRUE;
 }
 
@@ -247,7 +312,7 @@ int TMFont2::Render(int nPosX, int nPosY, int nRenderType)
 	auto* renderer = g_pDevice->NativeFrame();
 	const auto draw = [&](float sourceY, float width, float x, float y, DWORD color, float scale) {
 		const auto quad = screen_quads::Font(0.0f, sourceY, width, static_cast<float>(RenderDevice::m_nFontSize),
-			x, y, scale, scale, static_cast<float>(RenderDevice::m_nFontTextureSize),
+			x, y, scale, scale, static_cast<float>(m_nRasterWidth),
 			static_cast<float>(RenderDevice::m_nFontTextureSizeY));
 		renderer->DrawFontMask(m_mask.Get()->View(), quad, color);
 	};

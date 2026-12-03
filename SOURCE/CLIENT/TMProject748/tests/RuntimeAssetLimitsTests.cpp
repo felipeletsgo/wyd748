@@ -3,7 +3,7 @@
 #include "../internal/application/SkinFrameValidation.h"
 #include "../internal/application/WrappedTexture.h"
 #include "../internal/render/resources/ModelTextureDirectory.h"
-#include "../internal/render/mesh/CostumeTable.generated.h"
+#include "../internal/render/mesh/CostumeSelection.h"
 #include "../internal/core/WYD748Assets.h"
 #include "../internal/wire/CorruptedCrystalAppearance.h"
 #include "../internal/render/resources/TextureManager.h"
@@ -14,6 +14,10 @@
 #include <sstream>
 #include <string>
 #include <windows.h>
+#pragma warning(push)
+#pragma warning(disable: 4201)
+#include "../internal/core/BasedefStructs.h"
+#pragma warning(pop)
 #include <vector>
 #include <memory>
 #include <fcntl.h>
@@ -71,6 +75,14 @@ int RunRuntimeAssetLimitsTests(int& checks)
         if (!condition) { ++failures; std::printf("FAIL runtime asset limits: %s\n", name); }
     };
 
+    check(costume748::RenderSkeleton(0, 4157, costume748::Select(4157, 0)) == 1,
+        "a fixed female costume uses the female visual skeleton");
+    check(costume748::RenderSkeleton(1, 4158, costume748::Select(4158, 1)) == 0,
+        "a fixed male costume uses the male visual skeleton");
+    check(costume748::RenderSkeleton(0, 4152, costume748::Select(4152, 0)) == 0 &&
+        costume748::RenderSkeleton(3, 4157, costume748::Select(4157, 3)) == 3,
+        "legacy costume and monster form keep their original skeleton");
+
     const auto meshList = FindRuntimeFile("Mesh/MeshList.txt");
     check(!meshList.empty(), "Mesh/MeshList.txt is available");
     if (!meshList.empty()) {
@@ -93,6 +105,66 @@ int RunRuntimeAssetLimitsTests(int& checks)
             ++entries;
         }
         check(allValid && entries > 0, "every MeshList entry fits MAX_COMMON_MESH");
+    }
+
+    const auto skills = FindRuntimeFile("SkillData.bin");
+    std::array<STRUCT_SPELL, MAX_SPELL_LIST> baseline{}, decoded{};
+    const bool skillsLoaded = WYD748_LoadSkillData(skills.string().c_str(), baseline.data(), baseline.size());
+    check(skillsLoaded && baseline[0].SkillPoint == 24 && baseline[1].SkillPoint == 48,
+        "the shipped skill table loads with native 96-byte records");
+    if (skillsLoaded) {
+        std::ifstream input(skills, std::ios::binary);
+        const std::string payload((std::istreambuf_iterator<char>(input)), {});
+        wchar_t temporaryPath[MAX_PATH]{};
+        const auto directory = std::filesystem::temp_directory_path();
+        const bool created = GetTempFileNameW(directory.c_str(), L"wyd", 0, temporaryPath) != 0;
+        check(created, "create a skill table fixture file");
+        if (created) {
+            const auto file = std::filesystem::path(temporaryPath);
+            const auto loadFixture = [&](const std::string& data) {
+                std::ofstream output(file, std::ios::binary | std::ios::trunc);
+                output.write(data.data(), data.size());
+                output.close();
+                return output && WYD748_LoadSkillData(file.string().c_str(), decoded.data(), decoded.size());
+            };
+            const std::string stamp("\x29\0\0\0", 4);
+            check(loadFixture(payload + stamp) &&
+                std::memcmp(baseline.data(), decoded.data(), sizeof(baseline)) == 0,
+                "the 7.48 stamp does not change any decoded skills");
+            if (payload.size() == 104 * 96) {
+                std::string modern;
+                for (std::size_t row = 0; row < 96; ++row) {
+                    modern.append(payload, 96 * row, 96);
+                    modern += "\x5BZZZZZZZ";
+                }
+                check(loadFixture(modern + stamp) && decoded[1].SkillPoint == baseline[1].SkillPoint &&
+                    decoded[1].UNK_01 == 1 && decoded[96].SkillPoint == 0,
+                    "a modern table with the same file size keeps its 104-byte records");
+            }
+            std::vector<stTextureListInfo> effectRows(MAX_EFFECT_TEXTURE);
+            std::string effectTable(512 * 264, '\0');
+            effectTable.replace(264, 15, "Effect\\demo.wys");
+            effectTable[264 + 255] = 'N';
+            std::ofstream output(file, std::ios::binary | std::ios::trunc);
+            output.write(effectTable.data(), effectTable.size());
+            output.close();
+            check(output && WYD748_LoadTextureList(file.string().c_str(), nullptr, effectRows.data(), effectRows.size()) &&
+                std::strcmp(effectRows[1].szFileName, "Effect\\demo.wys") == 0 && effectRows[1].cAlpha == 'N',
+                "an empty first row preserves compact effect texture indices");
+            std::string wideEffects(600 * 528, '\0');
+            wideEffects.replace(528, 15, "Effect\\demo.wys");
+            wideEffects.replace(599 * 528, 15, "Effect\\last.wys");
+            wideEffects[528 + 510] = 'N';
+            wideEffects[599 * 528 + 510] = 'C';
+            output.open(file, std::ios::binary | std::ios::trunc);
+            output.write(wideEffects.data(), wideEffects.size());
+            output.close();
+            check(output && WYD748_LoadTextureList(file.string().c_str(), nullptr, effectRows.data(), effectRows.size()) &&
+                std::strcmp(effectRows[1].szFileName, "Effect\\demo.wys") == 0 && effectRows[1].cAlpha == 'N' &&
+                std::strcmp(effectRows[599].szFileName, "Effect\\last.wys") == 0 && effectRows[599].cAlpha == 'C',
+                "the 600-row table retains old and expanded effect IDs");
+            std::filesystem::remove(file);
+        }
     }
 
     const auto objectMask = FindRuntimeFile("object.bin");

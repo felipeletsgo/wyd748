@@ -39,15 +39,24 @@ declare a global client/server release ready.
   party and moves it into the room. Remain at the entrance until that time.
 - Preparation lasts through the first 30 seconds. Combat starts at second 31;
   Amon appears at cycle minute 5. Settlement and cleanup start at minute 15.
+- The server stops new admissions at minute 15. Entry confirmed after the
+  cutoff proceeds to durable exit without starting combat or awarding runes.
 - Parties in one room share one exact runtime space and compete over its
   objectives. Different rooms and the public map remain isolated. Arrival
   positions are terrain/collision checked and reserved across every party,
   including rooms whose historical starting coordinates coincide.
 - Ownership uses both entity ID and character UID, not coordinates or a reused
   player ID. Registered-member leader transfer updates event leadership.
-- Completion does not end the other parties' run. Final cleanup removes the
-  event population and returns remaining members to the configured entrance
-  near `(3297,1685)` through the existing durable instance-departure path.
+- A blocked arrival or award leaves that party's action pending. Other parties
+  and room updates continue. Rotate the first party after a queued action.
+- At minute 15, cancel pending combat moves and remove the event population
+  after pending kills resolve. The durable exit returns ready members to
+  `(3297,1685)` while busy members wait for a later exit. A new cycle can open
+  its own runtime while an earlier exit waits.
+- Move ungranted awards to character UID claims at settlement. Deliver each
+  independently on the public map. Reserve fallback ground drops, then publish
+  them with owner protection after confirmation. Certified rejection retains
+  the claim for retry. Pending claims last for the lifetime of the process.
 
 The runtime is process-local: registration and encounter progress are not
 restart-resumable. Character, ticket, gold, relocation and reward writes use
@@ -55,6 +64,11 @@ the existing critical-persistence coordinator. Detached writes keep proposed
 state and packets hidden until confirmation; rejection rolls back for retry,
 and an unknown outcome retains containment instead of issuing another grant.
 This integration does not change the deployment's S2 enablement policy.
+
+Capture the kill's room, party and eligibility at the lethal hit. An accepted
+kill holds its own room until persistence resolves. A pre-cutoff kill can
+complete an objective after minute 15. Certified rejection restores the mob
+and leaves the objective unearned. The cutoff prevents new lethal actions.
 
 ## Rooms and objectives
 
@@ -68,11 +82,11 @@ This integration does not change the deployment's S2 enablement policy.
 | +5 | 3 | 5908–5956 | Balrog: ten portal rectangles use the historical destination probabilities. A portal consumes one full powder slot (`4032`) from the leader and moves that party. The Balrog-killing party wins. |
 | +6 | 3 | 5775–5797, 5985–5988 | Golden rabbits: each party collects toward its target. Donations reduce its target from 100 to a minimum of 50. Completing a target can summon the Rabbit King. Its killing party receives runes and the historical gold award; arriving Zakums reduce counters without going below zero. |
 
-The labyrinth uses 34 decoded floor rectangles, not one broad damage area.
-An unprotected pulse subtracts 25% of maximum HP, with the historical
-nonlethal 1,000-HP floor (bounded by character maximum HP). A registered leader
-inside a rectangle protects that rectangle. Nearby event members receive the
-existing `0x3A2` effect 32; public-map observers do not.
+The labyrinth uses 34 decoded floor rectangles. On each pulse, every
+unprotected rectangle subtracts 25% of maximum HP from each player inside it.
+Overlapping rectangles apply separately, with a nonlethal floor of 1,000 HP
+bounded by maximum HP. A registered leader inside a rectangle protects that
+rectangle. Send the existing `0x3A2` effect 32 only to nearby event members.
 
 The +5 portals are configured in the event runtime, not in the general map
 teleport list. During combat, every fifteenth event update (approximately
@@ -82,6 +96,9 @@ draw and party movement follow the room rules; inventory consumption and
 movement publish only after persistence succeeds. The +4 hidden objective
 instead schedules automatic party movement to Shadow at `(3351, 1335)`;
 it does not require portal powder.
+
+During combat, a failed Lich or Shadow placement retries on the room update.
+The hidden group's party receives the route only after Shadow spawns.
 
 Every winning member receives one independent, uniform random draw from the
 complete configured rune pool for that room. Draws use replacement: two or
@@ -180,9 +197,17 @@ writing Hell Gate's protected-NPC state.
 - The historical +6 donation accepts gold before combat, but its Freyja spawn
   occurs at combat initialization. The adaptation makes Freyja available
   during preparation so the existing merchant-9 gold prompt is reachable.
+  The opening `0x28B` click checks the NPC and closes trade. It returns without
+  a generic notice for Freyja in her own Rune Track +6 runtime. The separate
+  `0x3D1` amount request applies the donation rules.
   Only the registered leader may donate while alive and near Freyja. The
   supplied amount must first be affordable, then is capped at 50 million.
   Only the three valid room party indexes are accepted.
+- The client opens a fresh numeric editor with the localized donation label.
+  It preserves an active prompt. Confirmation requires a positive signed
+  wire amount within the current Carry balance and a live Freyja target.
+  Cancel and loss of the target clear the draft. The server applies the cap
+  and remains authoritative for admission, payment and the objective.
 - Full-inventory rewards use the existing owned, instance-local ground-item
   fallback instead of silently losing the historical reward. Ground allocation,
   character changes and the party completion marker share the same grant;
@@ -215,6 +240,10 @@ Anchors in that decompilation:
 - Objective death handling `sub_5849B0`: 84144–84260; periodic room logic
   `sub_584F00`: 84280–84500; cleanup `sub_585990` / `sub_585AC0`:
   84536–84588; rewards `sub_585BC0`: 84600–84720.
+- Floor overlap: `sub_584F00` calls the damage helper for each unprotected
+  rectangle at lines 84454–84459. Thunk `0x4B2C3E` resolves to `sub_5619F0`.
+  That helper checks inclusive bounds and updates current HP at lines
+  69735–69752 on each call.
 - Donation through `0x3D1`: 64385–64425; leader transfer: 76287.
 - Generator population `sub_514310`: 44232 onward; event ID registration
   `sub_589AE0`: 86504–86520. Floor rectangles come from the executable's

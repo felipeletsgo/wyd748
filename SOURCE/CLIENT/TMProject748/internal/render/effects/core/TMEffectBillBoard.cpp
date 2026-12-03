@@ -6,6 +6,7 @@
 #include "TMHuman.h"
 #include "TMCamera.h"
 #include "EffectTiming.h"
+#include "EffectVisibility.h"
 #include "../../d3d11/FrameRenderer11.h"
 
 TMEffectBillBoard::TMEffectBillBoard(int nTextureIndex, unsigned int dwLifeTime, float fScaleX, float fScaleY, float fScaleZ, float fVelocity, int nCycleCount, int nCycleTime) :
@@ -85,6 +86,23 @@ TMEffectBillBoard::~TMEffectBillBoard()
 	}
 }
 
+int TMEffectBillBoard::IsVisible()
+{
+	if (!g_pCurrentScene || g_pCurrentScene->GetSceneType() != ESCENE_TYPE::ESCENE_FIELD)
+	{
+		const auto* camera = g_pObjectManager ? g_pObjectManager->m_pCamera : nullptr;
+		if (!camera)
+			return m_bVisible = 1;
+		return m_bVisible = m_vecPosition.DistanceFrom({camera->m_cameraPos.x, 0.0f, camera->m_cameraPos.z}) <= 45.0f;
+	}
+	if (!m_bShow)
+		return m_bVisible = 0;
+	const auto& world = m_matEffect;
+	const float radius = 0.5f * (fabsf(world._11) + fabsf(world._12) + fabsf(world._13) +
+		fabsf(world._21) + fabsf(world._22) + fabsf(world._23));
+	return m_bVisible = effect_visibility::InFieldView({world._41, world._42, world._43}, radius);
+}
+
 int TMEffectBillBoard::Render()
 {
 	if (g_bHideBackground == 1)
@@ -103,21 +121,6 @@ int TMEffectBillBoard::Render()
 		return 0;
 	}
 
-	int AlphaEnd = 28;
-
-	TMVector3 vec
-	{
-		g_pObjectManager->m_pCamera->m_cameraPos.x,
-		0.0f,
-		g_pObjectManager->m_pCamera->m_cameraPos.z
-	};
-
-	float fLen = m_vecPosition.DistanceFrom(vec);
-	float FogLen = static_cast<float>(AlphaEnd);
-
-	if (fLen > 45.0f)
-		return 1;
-
 	if (g_bHideEffect == 1 && m_nTextureIndex != 56 && m_nTextureIndex != 60 && m_nTextureIndex != 45)
 		return 1;
 
@@ -127,7 +130,7 @@ int TMEffectBillBoard::Render()
 	if (m_dwLifeTime && m_fProgress < 0.050000001f)
 		return 1;
 
-	if (m_bVisible == 1)
+	if (IsVisible() == 1)
 	{
 		using namespace textured_draw11;
 		const bool bright = m_efAlphaType == EEFFECT_ALPHATYPE::EF_BRIGHT;
@@ -170,6 +173,7 @@ int TMEffectBillBoard::FrameMove(unsigned int dwServerTime)
 
 	if (m_dwLifeTime && static_cast<int>(m_dwLifeTime) <= timespent)
 	{
+		m_bIsinit = 0;
 		m_bVisible = 0;
 		g_pObjectManager->DeleteObject(static_cast<TreeNode*>(this));
 		
@@ -423,7 +427,7 @@ int TMEffectBillBoard::FrameMove(unsigned int dwServerTime)
 		break;
 	}
 
-	if (UpdateVisibility())
+	if (ShouldShow())
 	{
 		WydMATRIX matTrans{};
 		WydMATRIX matScale{};

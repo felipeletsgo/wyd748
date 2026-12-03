@@ -209,7 +209,9 @@ int RunDeviceResourceSafetyTests(int& checks)
         char shortName[4] = "ab";
         check(model_texture_748::Find(shortName, rows, 5) == -1, "short names and empty rows never match");
         char exact[32] = "UI\\m0101.wyt";
-        check(model_texture_748::Find(exact, rows, 5) == 4, "exact name matches");
+        strcpy_s(rows[1].szFileName, "UI\\M0101.WYS");
+        check(model_texture_748::Find(exact, rows, 5) == 4, "existing case-sensitive match takes precedence");
+        check(model_texture_748::Find("EFFECT\\FIRE.WYT", rows, 5) == 0, "fold case for texture lookup");
     }
 
     // C-04 and A23-05: .msa structure limits and UV-animation preconditions.

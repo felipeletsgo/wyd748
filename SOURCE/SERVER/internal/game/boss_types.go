@@ -63,7 +63,10 @@ func compileBossProfile(config model.BossConfig) (*BossProfile, error) {
 		if name == "" {
 			name = string(config.Type)
 		}
-		profile.Phases[id] = BossPhase{ID: id, Name: name, EnterMessage: phase.Message}
+		profile.Phases[id] = BossPhase{
+			ID: id, Name: name, EnterMessage: phase.Message,
+			shieldUntilAddsDead: phase.ShieldPercent > 0 && phase.ShieldUntilAddsDead,
+		}
 		profile.HealthThresholds = append(profile.HealthThresholds, phase.HPPercent)
 	}
 
@@ -116,7 +119,7 @@ func compileBossProfile(config model.BossConfig) (*BossProfile, error) {
 	}
 
 	// --- summons: uma regra por grupo.
-	for _, summon := range config.Summons {
+	for group, summon := range config.Summons {
 		actionID := allocAction(BossActionDef{
 			Kind: ActionSummon,
 			// Reacao de combate, NAO mecanica de fase: precisa ficar abaixo das
@@ -126,6 +129,7 @@ func compileBossProfile(config model.BossConfig) (*BossProfile, error) {
 			SummonNPC:   summon.NPC,
 			SummonCount: summon.Count,
 			SummonMax:   summon.MaxAlive,
+			summonGroup: group,
 			Cooldown:    time.Duration(summon.CooldownSeconds) * time.Second,
 			Message:     summon.Message,
 			// Meio segundo de conjuracao: o client processa a animacao antes de
@@ -213,7 +217,9 @@ func compileBossProfile(config model.BossConfig) (*BossProfile, error) {
 				Kind: ActionSummon, Priority: priorityMechanic - 2,
 				SummonNPC: first.NPC, SummonCount: first.Count,
 				SummonMax: first.MaxAlive, ExtraSummons: extra, Message: first.Message,
-				CastTime: 500 * time.Millisecond, CanInterrupt: true, Interruptible: true,
+				// Complete the required cast even if a previous guard dies during it.
+				guardSummon: true,
+				CastTime:    500 * time.Millisecond, CanInterrupt: true,
 			})
 			phaseActions = append(phaseActions, phaseSummonID)
 			allocRule(BossRule{

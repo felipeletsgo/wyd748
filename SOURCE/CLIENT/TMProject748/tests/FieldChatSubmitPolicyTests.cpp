@@ -244,9 +244,5 @@ int RunFieldChatSubmitPolicyTests(int& checks)
     for (float rate : rates)
         check(chat_submit::IsBlockedByProgress(rate) == (rate < 0.89999998f && rate > 0.0f),
             "progress gate matches legacy");
-    for (const char* name : {"r", "re", "R", "rr", "", "reply"})
-        check(chat_submit::IsReplyAlias(name) == (!std::strcmp(name, "r") || !std::strcmp(name, "re")),
-            "reply alias");
-
     return failures;
 }

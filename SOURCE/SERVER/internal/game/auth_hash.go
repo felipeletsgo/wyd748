@@ -28,6 +28,7 @@ func authInFlightCapacity(hashConcurrency int) int {
 type authHashGate struct {
 	slots       chan struct{}
 	session     *net.Session
+	login       bool
 	hashStarted time.Time
 }
 
@@ -37,7 +38,7 @@ func (w *World) hashGate(s *net.Session) account.HashGate {
 	if w.hashSlots == nil {
 		return nil
 	}
-	return &authHashGate{slots: w.hashSlots, session: s}
+	return &authHashGate{slots: w.hashSlots, session: s, login: true}
 }
 
 func (g *authHashGate) Acquire() bool {
@@ -55,9 +56,13 @@ func (g *authHashGate) Acquire() bool {
 		g.recordAcquired(started)
 		return true
 	case <-timer.C:
-		loginLatency.hashTimedOut.record(time.Since(started))
+		if g.login {
+			loginLatency.hashTimedOut.record(time.Since(started))
+		}
 	case <-g.session.Done():
-		loginLatency.hashCancelled.record(time.Since(started))
+		if g.login {
+			loginLatency.hashCancelled.record(time.Since(started))
+		}
 	}
 	metricAuthHashBusy.Add(1)
 	return false
@@ -66,12 +71,15 @@ func (g *authHashGate) Acquire() bool {
 func (g *authHashGate) recordAcquired(started time.Time) {
 	wait := time.Since(started)
 	observeBucket(metricAuthHashWaitBuckets, wait)
-	loginLatency.waitForHash.record(wait)
-	g.hashStarted = time.Now()
+	if g.login {
+		loginLatency.waitForHash.record(wait)
+		g.hashStarted = time.Now()
+	}
 }
 
 func (g *authHashGate) Release() {
-	work := time.Since(g.hashStarted)
+	if g.login {
+		loginLatency.hashWork.record(time.Since(g.hashStarted))
+	}
 	<-g.slots
-	loginLatency.hashWork.record(work)
 }

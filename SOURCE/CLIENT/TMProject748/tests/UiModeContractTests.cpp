@@ -219,11 +219,54 @@ int RunUiModeContractTests(int& checks)
         source_contract::Method(ui, "void TMFieldScene::SelectHelpTab(int tabIndex)")
             .find("PositionCompatHelpPanel();") != std::string::npos,
         "Help reopening and page changes refresh the complete window position");
-    const auto serverCommand = field.find("case chat_submit::Command::ServerQuery:");
-    const auto nextCommand = field.find("case chat_submit::Command::Nickname:", serverCommand);
-    check(serverCommand != std::string::npos && nextCommand != std::string::npos &&
-        field.substr(serverCommand, nextCommand - serverCommand).find("SendPacket(") != std::string::npos,
-        "the documented channel command reaches the server instead of being discarded");
+    const auto compatControls = source_contract::Method(field,
+        "ExtractedFlow TMFieldScene::OnCompatFieldControl(unsigned int& dwServerTime, unsigned int& idwControlID, int& extractedResult)");
+    const auto helpMenu = compatControls.find("case B_HELP:");
+    if (helpMenu == std::string::npos) {
+        check(false, "the Helper menu uses the shared open and close path");
+    } else {
+        const auto nextControl = compatControls.find("case ", helpMenu + 1);
+        const auto menuToggle = compatControls.substr(helpMenu, nextControl - helpMenu);
+        check(menuToggle.find("OnKeyHelp('h', 0);") != std::string::npos &&
+            source_contract::InOrder(helpKey.find("SelectHelpTab(0);"), helpKey.find("SetHelpPanelVisible(bVisible == 0);")),
+            "the Helper menu uses the shared toggle and selects the default page before reopening");
+    }
+    const auto submission = source_contract::Method(field,
+        "ExtractedFlow TMFieldScene::OnChatEditSubmit(unsigned int& dwServerTime, STRUCT_MOB*& pMobData, int& extractedResult)");
+    const auto serverCommand = submission.find("command == chat_submit::Command::ServerQuery");
+    const auto session = ReadAppSource("internal/app/scenes/TMFieldSceneSessionPackets.cpp");
+    const auto transfer = source_contract::Method(session,
+        "bool TMFieldScene::RequestChannelTransfer(MSG_MessageWhisper& request)");
+    check(source_contract::InOrder(serverCommand, submission.find("? RequestChannelTransfer(stMsgWhisper)")) &&
+        field.find("RequestChannelTransfer(stWhisper)") != std::string::npos &&
+        source_contract::InOrder(transfer.find("ChannelTransferPending(timeGetTime())"), transfer.find("SendOneMessage(")) &&
+        source_contract::InOrder(transfer.find("SendOneMessage("), transfer.find("m_pendingChannelTransfer = PendingChannelTransfer")),
+        "chat and panel preserve the first pending transfer and arm it after an accepted send");
+    const auto replay = source_contract::Method(session, "bool TMFieldScene::OnChannelTransferDisconnect()");
+    const auto connect = source_contract::Method(session,
+        "bool TMFieldScene::ConnectChannelTransfer(const MSG_CNFRemoveServer& ticket, int requestedChannel)");
+    const auto fail = source_contract::Method(session,
+        "void TMFieldScene::FailChannelTransfer(const char* message)");
+    const auto publish = source_contract::Method(session, "void TMFieldScene::PublishChannelTransfer()");
+    const auto entry = source_contract::Method(session,
+        "int TMFieldScene::OnPacketCNFCharacterLogin(MSG_CNFCharacterLogin* pStd)");
+    check(source_contract::Before(replay, "m_pendingChannelTransfer.reset()", "ConnectChannelTransfer(ticket, requestedChannel)") &&
+        source_contract::Before(connect, "ResolveGameEndpoint", "ConnectServer") &&
+        source_contract::Before(connect, "if (!g_pSocketManager->SendPacket", "m_channelTransferTarget = target") &&
+        source_contract::Lacks(connect, "m_nServerIndex ="),
+        "G10 consume the ticket once and queue the login before retaining the candidate");
+    check(source_contract::Before(fail, "CloseSocket()", "SetCurrentState(") &&
+        source_contract::Before(fail, "SetVisible(1, 1)", "SetCurrentState(") &&
+        source_contract::Before(publish, "m_nServerIndex = m_channelTransferTarget->channel",
+            "m_channelTransferTarget.reset()") &&
+        source_contract::Before(entry, "PublishChannelTransfer()", "TM_FIELD2_STATE"),
+        "G10 carry the transport notice into selection and publish the destination on entry");
+    const auto fieldPackets = source_contract::Method(field,
+        "int TMFieldScene::OnPacketEvent(unsigned int dwCode, char* buf)");
+    check(source_contract::Before(fieldPackets, "g_pCurrentScene != this", "HandleChannelTransferNotice(") &&
+        source_contract::Before(fieldPackets, "ConnectionGeneration()", "HandleChannelTransferNotice(") &&
+        source_contract::Before(fieldPackets, "ExpireChannelTransfer()", "HandleChannelTransferNotice("),
+        "G02 only the current field and connection can settle a transfer before its deadline");
     const auto party = source_contract::Method(ui, "void TMFieldScene::PositionCompatPartyPanel()");
     check(party.find("PartyHintOffsetX(m_pPartyBtn->m_nWidth,") != std::string::npos &&
         party.find("m_pAltText->m_nPosX +") == std::string::npos,
@@ -428,11 +471,19 @@ int RunUiModeContractTests(int& checks)
     // whose items are picked up and dropped on a belt like class skills.
     const auto skillsSource = ReadAppSource("internal/app/scenes/TMFieldSceneSkills.cpp");
     const auto beltInit = source_contract::Method(skillsSource, "void TMFieldScene::InitializeCompatSkillBelts()");
+    const auto autoTarget = source_contract::Method(automation, "void TMFieldScene::SetAutoTarget(bool enabled)");
+    check(source_contract::InOrder(beltInit.find("FindControl(TMP_SKILL_SEL)"), beltInit.find("SetAutoTarget(true);")) &&
+        autoTarget.find("m_cAutoAttack = enabled;") != std::string::npos &&
+        autoTarget.find("m_pAutoSkillPanel->SetVisible(m_cAutoAttack);") != std::string::npos,
+        "field entry turns on auto-attack and its red bar after binding the indicator");
     check(beltInit.find("m_pGridSkillBelt->m_eGridType") == std::string::npos &&
         beltInit.find("m_pGridSkillBelt2->m_eGridType = TMEGRIDTYPE::GRID_SKILLB;") != std::string::npos &&
         beltInit.find("m_pGridSkillBelt3->m_eGridType = TMEGRIDTYPE::GRID_SKILLB;") != std::string::npos,
         "the special skill list is not a shortcut belt");
     const auto shortcutKeys = ReadAppSource("internal/app/scenes/TMFieldSceneInput.cpp");
+    const auto autoTargetKey = source_contract::Method(shortcutKeys, "int TMFieldScene::OnKeyAutoTarget(char iCharCode, int lParam)");
+    check(autoTargetKey.find("SetAutoTarget(!m_cAutoAttack);") != std::string::npos,
+        "T toggles the initialized auto-attack state through the indicator setter");
     check(shortcutKeys.find("SetShortSkill(CodeIndex + nBase, pItem);") != std::string::npos &&
         shortcutKeys.find("m_pGridSkillBelt->m_nColumnGridCount") != std::string::npos &&
         shortcutKeys.find("SetShortSkill(nBase, pItem);") == std::string::npos,
@@ -678,13 +729,10 @@ int RunUiModeContractTests(int& checks)
         minimapFrame.find("if (!_stricmp(str1, \"fps\"))") != std::string::npos &&
         minimapWorld.find("m_pNetStatsText->SetVisible(layout.visible && m_bShowNetStats);") != std::string::npos,
         "the local /fps command toggles FPS and TCP round-trip time below the minimap coordinates");
-    // MeshManager never fills m_sAnimationArray[3]; the BM Wolf/Bear forms
-    // must read AniSound4 file indices directly or every motion is frame 0.
     const auto humanAnimation = ReadAppSource("internal/game/entities/TMHumanAnimation.cpp");
-    const auto riderMeshAnimations = ReadAppSource("internal/render/mesh/MeshManager.cpp");
-    check(humanAnimation.find("else if (m_nSkinMeshType == 3)\n                {\n                    if (!m_pSkinMesh->SetAnimation(g_MobAniTable[m_nSkinMeshType].dwAniTable[(int)eMotion])") != std::string::npos &&
-        riderMeshAnimations.find("MeshManager::m_sAnimationArray[3][") == std::string::npos,
-        "the wolf/bear transformation animates from its own animation table");
+    check(humanAnimation.find("else if (animationSkin == 3)\n                    m_pSkinMesh->SetAnimation(g_MobAniTable[animationSkin].dwAniTable[(int)eMotion + 28]);") != std::string::npos &&
+        humanAnimation.find("else if (!m_pSkinMesh->SetAnimation(human_animation::HumanClip(MeshManager::m_sAnimationArray, animationSkin, m_nWeaponTypeIndex,\n                        g_MobAniTable[animationSkin].dwAniTable[(int)eMotion]))") != std::string::npos,
+        "wolf and bear select an absolute mounted cut and use the unmounted animation bank");
     // A gate received before its region's warp must survive the height-window
     // rebuild; otherwise the client walks through a gate the server enforces.
     const auto sceneGround = ReadAppSource("internal/app/scenes/TMSceneGround.cpp");
@@ -740,7 +788,10 @@ int RunUiModeContractTests(int& checks)
         "the field scene draws and expires the instance/quest countdown");
     const auto inventory = ReadAppSource("internal/app/scenes/TMFieldSceneInventory.cpp");
     const auto cascade = source_contract::Method(inventory, "void TMFieldScene::SetVisibleInventory()");
-    check(cascade.find("m_pCargoPanel, m_pShopPanel, m_pHellgateStore, m_pInputGoldPanel") != std::string::npos,
+    const auto closePeers = source_contract::Method(inventory, "void TMFieldScene::CloseInventoryPeers(const SPanel* nextPanel)");
+    check(cascade.find("CloseInventoryPeers();") != std::string::npos &&
+        closePeers.find("shouldClose(m_pCargoPanel)") != std::string::npos &&
+        closePeers.find("SetVisibleCargo(0);") != std::string::npos,
         "the inventory cascade still closes Cargo");
     check(appearance.find("m_sFamiliar = 0;") == std::string::npos &&
         inventoryPackets.find("m_sFamiliar = 0;") == std::string::npos &&
@@ -776,6 +827,11 @@ int RunUiModeContractTests(int& checks)
     const auto openParty = source_contract::Method(manager, "void TMFieldScene::OpenPartyManager()");
     const auto closeParty = source_contract::Method(manager, "void TMFieldScene::ClosePartyManager()");
     const auto resetPartyPrompt = source_contract::Method(manager, "void TMFieldScene::ResetPartyPrompt()");
+    const auto partyControls = source_contract::Method(manager, "void TMFieldScene::UpdatePartyControls()");
+    check(partyControls.find("const bool canAct = m_partyHasState && !m_partyPending;") != std::string::npos &&
+        partyControls.find("m_partyPassword->SetEnable(password);") != std::string::npos &&
+        partyControls.find("button(ConfirmPrompt, prompt, canAct);") != std::string::npos,
+        "DA-04 a pending refresh blocks submission and leaves the password editable");
     const auto selectHelp = source_contract::Method(ui, "void TMFieldScene::SelectHelpTab(int tabIndex)");
     check(openDrop.find("AttachPage(m_pHelpPanel, panel, m_pControlContainer);") != std::string::npos &&
         openParty.find("AttachPage(m_pHelpPanel, panel, m_pControlContainer);") != std::string::npos &&

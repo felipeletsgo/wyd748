@@ -3,6 +3,7 @@ package game
 import (
 	"errors"
 	"log"
+	"maps"
 
 	"wydgo/internal/model"
 	"wydgo/internal/wire"
@@ -46,6 +47,24 @@ func (w *World) queueGroundPickup(p *Player, g *GroundItem, requestedSlot int, g
 		slot = changed[0]
 		item = character.Inv[slot]
 	}
+	write := criticalWrite{accounts: []*model.Account{proposed}}
+	var water *criticalInstanceDeparture
+	if g.waterRewardRuntime != "" {
+		if w.criticalInstanceRuntimeReserved(g.waterRewardRuntime) {
+			return errCriticalPersistenceBusy
+		}
+		now := w.now()
+		if !w.groundPickupAllowed(p, g, now) {
+			return errCriticalPersistenceIdentity
+		}
+		water = &criticalInstanceDeparture{at: now, generation: w.criticalInstanceGeneration,
+			before: cloneCriticalInstanceMembership(w), proposed: cloneCriticalInstanceMembership(w),
+			originals: maps.Clone(w.itemInstances)}
+		if _, ok := water.proposed.takeWaterGroundReward(g); !ok {
+			return errCriticalPersistenceIdentity
+		}
+		write.instances, write.instanceKeys = water.snapshot(), water.writeKeys(w)
+	}
 	context := *g
 	var operation uint64
 	var err error
@@ -61,13 +80,14 @@ func (w *World) queueGroundPickup(p *Player, g *GroundItem, requestedSlot int, g
 			(gold != 0 && p.Char.Gold != beforeGold) || (gold == 0 && p.Char.Inv != beforeInv) {
 			return errors.New("critical pickup: reserved object or economic source changed")
 		}
-		return nil
+		return water.check(w)
 	}
-	operation, err = w.submitCriticalSharedWriteWithRejection(criticalWrite{accounts: []*model.Account{proposed}}, []*Player{p},
+	operation, err = w.submitCriticalSharedWriteWithRejection(write, []*Player{p},
 		func(criticalPersistenceResult) error {
 			if err := check(); err != nil {
 				return err
 			}
+			water.install(w)
 			if gold != 0 {
 				p.Char.Gold = beforeGold + gold
 			} else {

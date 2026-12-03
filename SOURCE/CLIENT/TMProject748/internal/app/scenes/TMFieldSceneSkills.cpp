@@ -47,6 +47,19 @@
 #include "TMHuman.h"
 #include "TMObjectContainer.h"
 
+#include <limits>
+
+namespace
+{
+bool HasSelectableSkillIdentity(const TMHuman* actor)
+{
+	// Validate before narrowing to the attack target WORD. Dead actors can
+	// still have a valid identity for resurrection.
+	return actor && !actor->m_cDeleted && !actor->m_sDelayDel && !actor->m_dwDelayDel &&
+		actor->m_dwID > 0 && actor->m_dwID <= (std::numeric_limits<unsigned short>::max)();
+}
+}
+
 void TMFieldScene::InitializeCompatSkillBelts()
 {
 	if (!m_pControlContainer)
@@ -66,12 +79,9 @@ void TMFieldScene::InitializeCompatSkillBelts()
 	m_pGridSkillBelt2 = static_cast<SGridControl*>(m_pControlContainer->FindControl(TMG_SKILL_BELT2));
 	m_pGridSkillBelt3 = static_cast<SGridControl*>(m_pControlContainer->FindControl(TMG_SKILL_BELT3));
 	// FUN_00435b13 stores control 575 as the native auto-skill selection bar.
-	// The serialized control is visible by default, so hide it until T enables
-	// auto-attack and let SetAutoSkillNum apply the initial native geometry.
 	m_pAutoSkillPanel = static_cast<SPanel*>(m_pControlContainer->FindControl(TMP_SKILL_SEL));
-	if (m_pAutoSkillPanel)
-		m_pAutoSkillPanel->SetVisible(0);
 	SetAutoSkillNum(m_nAutoSkillNum);
+	SetAutoTarget(true);
 	// FUN_00435b13 also owns the page selectors 587/588. Binding their native
 	// instances keeps keyboard Z and mouse clicks on the same 7.48 state path.
 	m_pShortSkillTglBtn1 = static_cast<SButton*>(m_pControlContainer->FindControl(TMB_SHORTSKILL_TGL1));
@@ -145,7 +155,7 @@ void TMFieldScene::UpdateSkillCooldownUI(unsigned int now)
 	}
 }
 
-int TMFieldScene::SkillUse(int nX, int nY, WydVECTOR3 vec, unsigned int dwServerTime, int bMoving, TMHuman* pTarget)
+int TMFieldScene::SkillUse(int nX, int nY, WydVECTOR3 vec, unsigned int dwServerTime, int bMoving, TMHuman* pTarget, skill_request::Invocation invocation)
 {
 	if (m_pPotalPanel && m_pPotalPanel->m_bVisible == 1)
 		return 0;
@@ -165,6 +175,14 @@ int TMFieldScene::SkillUse(int nX, int nY, WydVECTOR3 vec, unsigned int dwServer
 		nSpecForce = 1;
 
 	TMHuman* pOver = pTarget ? pTarget : m_pMouseOverHuman;
+	if (!HasSelectableSkillIdentity(pOver))
+	{
+		if (pTarget)
+			return 0;
+		pOver = nullptr;
+	}
+	const bool manual = invocation == skill_request::Invocation::Manual;
+	const auto pickupOrStop = [&] { return manual && !pTarget ? GetItemFromGround(dwServerTime) : 0; };
 
 	if (pOver && pOver->m_cShadow == 1 && pOver->m_nClass == 66 && !m_pMyHuman->m_JewelGlasses)
 		return 0;
@@ -210,12 +228,8 @@ int TMFieldScene::SkillUse(int nX, int nY, WydVECTOR3 vec, unsigned int dwServer
 	{
 	case 99:
 		return 0;
-	case 83:
-		return 0;
-	case 84:
-		// Alchemy opened the later client's item-mix window, which the 7.48
-		// resources do not contain; its 0x2E1 request is not native either.
-		return 0;
+	case skill_request::BargainSkill:
+		return 0; // Use the selected skill on a Carry item.
 	case 97:
 		bool bFind = false;
 		for (int i = 0; i < 100; ++i)
@@ -240,20 +254,20 @@ int TMFieldScene::SkillUse(int nX, int nY, WydVECTOR3 vec, unsigned int dwServer
 	if (m_pMyHuman->m_eMotion == ECHAR_MOTION::ECMOTION_WALK && m_pMyHuman->m_eMotion == ECHAR_MOTION::ECMOTION_RUN)
 		return 0;
 	if ((unsigned char)cSkillIndex >= 248)
-		return GetItemFromGround(dwServerTime);
+		return pickupOrStop();
 	if (m_stAutoTrade.TargetID == m_pMyHuman->m_dwID)
-		return GetItemFromGround(dwServerTime);
+		return pickupOrStop();
 	if (g_pSpell[(unsigned char)cSkillIndex].Passive == 1)
-		return GetItemFromGround(dwServerTime);
+		return pickupOrStop();
 
 	if (pOver)
 	{
 		if (g_pSpell[(unsigned char)cSkillIndex].Aggressive == 1 && pOver && pOver->m_bParty == 1)
-			return GetItemFromGround(dwServerTime);
+			return pickupOrStop();
 		if (g_pSpell[(unsigned __int8)cSkillIndex].Aggressive == 1 && pOver && m_pMyHuman->m_usGuild && g_pObjectManager->m_usAllyGuild &&
 			(m_pMyHuman->m_usGuild == pOver->m_usGuild || g_pObjectManager->m_usAllyGuild == pOver->m_usGuild))
 		{
-			return GetItemFromGround(dwServerTime);
+			return pickupOrStop();
 		}
 	}
 
@@ -266,7 +280,7 @@ int TMFieldScene::SkillUse(int nX, int nY, WydVECTOR3 vec, unsigned int dwServer
 				if (pOver->m_cMantua == m_pMyHuman->m_cMantua)
 				{
 					if ((pOver->m_dwID > 0 && pOver->m_dwID < 1000) && pOver->IsInPKZone() == 1)
-						return TMFieldScene::GetItemFromGround(dwServerTime);
+						return pickupOrStop();
 				}
 			}
 		}
@@ -278,7 +292,7 @@ int TMFieldScene::SkillUse(int nX, int nY, WydVECTOR3 vec, unsigned int dwServer
 			&& pOver->m_usGuild
 			&& !pOver->IsInCastleZone())
 		{
-			return GetItemFromGround(dwServerTime);
+			return pickupOrStop();
 		}
 	}
 	else
@@ -290,7 +304,7 @@ int TMFieldScene::SkillUse(int nX, int nY, WydVECTOR3 vec, unsigned int dwServer
 				if (!pOver->m_cMantua)
 				{
 					if ((pOver->m_dwID > 0 && pOver->m_dwID < 1000) && pOver->IsInPKZone() == 1)
-						return GetItemFromGround(dwServerTime);
+						return pickupOrStop();
 				}
 			}
 		}
@@ -301,7 +315,7 @@ int TMFieldScene::SkillUse(int nX, int nY, WydVECTOR3 vec, unsigned int dwServer
 			&& g_pObjectManager->m_usWarGuild != pOver->m_usGuild
 			&& pOver->m_usGuild)
 		{
-			return TMFieldScene::GetItemFromGround(dwServerTime);
+			return pickupOrStop();
 		}
 	}
 
@@ -338,8 +352,9 @@ int TMFieldScene::SkillUse(int nX, int nY, WydVECTOR3 vec, unsigned int dwServer
 	}
 	if (!pOver || pOver->m_bMouseOver != 1 && !pTarget || m_pMyHuman->m_eMotion == ECHAR_MOTION::ECMOTION_WALK || m_pMyHuman->m_eMotion == ECHAR_MOTION::ECMOTION_RUN)
 	{
-		m_pMouseOverHuman = 0;
-		return GetItemFromGround(dwServerTime);
+		if (manual)
+			m_pMouseOverHuman = nullptr;
+		return pickupOrStop();
 	}
 
 	if (m_pMyHuman->m_cHide == 1)
@@ -451,7 +466,7 @@ int TMFieldScene::SkillUse(int nX, int nY, WydVECTOR3 vec, unsigned int dwServer
 		|| pOver->m_TradeDesc[0]
 		|| field_time::NotAfter(dwServerTime, m_dwOldAttackTime, 1000))
 	{
-		return GetItemFromGround(dwServerTime);
+		return pickupOrStop();
 	}
 	if ((pOver->m_stScore.Merchant & 0xF) == 15 && g_pSpell[(unsigned char)cSkillIndex].Aggressive == 1)
 	{
@@ -499,10 +514,9 @@ int TMFieldScene::SkillUse(int nX, int nY, WydVECTOR3 vec, unsigned int dwServer
 
 	if (nDistance > nMobAttackRange || nDX != nTX || nDY != nTY)
 	{
-		int extractedResult{};
-		const ExtractedFlow extractedFlow = MoveIntoSkillRange(bMoving, cSkillIndex, dwServerTime, nDX, nDY, nDistance, nMobAttackRange, nSpecForce, nTX, nTY, pOver, vec, extractedResult);
-		if (extractedFlow == ExtractedFlow::Return)
-			return extractedResult;
+		if (bMoving == 1 && nDX == nTX && nDY == nTY)
+			return MoveIntoSkillRange(*pOver, resolvedSkill, nMobAttackRange, dwServerTime);
+		return pickupOrStop();
 	}
 
 	if (g_pSpell[(unsigned char)cSkillIndex].Range == -1)
@@ -557,7 +571,7 @@ int TMFieldScene::SkillUse(int nX, int nY, WydVECTOR3 vec, unsigned int dwServer
 		pOver->m_dwID);
 
 	pTarget = (TMHuman*)g_pObjectManager->GetHumanByID(stAttack.Dam[0].TargetID);
-	if (!pTarget)
+	if (!HasSelectableSkillIdentity(pTarget))
 		return 1;
 
 	int nTargetIndex = 0;
@@ -603,7 +617,7 @@ int TMFieldScene::SkillUse(int nX, int nY, WydVECTOR3 vec, unsigned int dwServer
 	OnPacketEvent(stAttack.Header.Type, (char*)&stLocalAttack);
 	m_dwOldAttackTime = dwServerTime;
 	m_dwSkillLastTime[(unsigned char)cSkillIndex] = dwServerTime;
-	m_pMyHuman->m_pMoveSkillTargetHuman = 0;
+	m_pMyHuman->ClearSkillApproach();
 
 	return 1;
 }
@@ -658,7 +672,7 @@ ExtractedFlow TMFieldScene::SendAreaSkillRequest(int& bMoving, char& cSkillIndex
 		while (pNode != nullptr && nMobCount <= 1000)
 		{
 			++nMobCount;
-			if (pNode == m_pMyHuman)
+			if (pNode == m_pMyHuman || !HasSelectableSkillIdentity(pNode))
 			{
 				pNode = static_cast<TMHuman*>(pNode->m_pNextLink);
 				continue;
@@ -842,6 +856,11 @@ ExtractedFlow TMFieldScene::SendAreaSkillRequest(int& bMoving, char& cSkillIndex
 		while (pNode != nullptr && nMobCount < 1000)
 		{
 			++nMobCount;
+			if (!HasSelectableSkillIdentity(pNode))
+			{
+				pNode = static_cast<TMHuman*>(pNode->m_pNextLink);
+				continue;
+			}
 			int x2 = (int)pNode->m_vecPosition.x;
 			int y2 = (int)pNode->m_vecPosition.y;
 
@@ -927,86 +946,11 @@ ExtractedFlow TMFieldScene::SendAreaSkillRequest(int& bMoving, char& cSkillIndex
 					if (!bMoving)
 						{ extractedResult = 0; return ExtractedFlow::Return; }
 
-					if (nDistanceFromMe < nSpecForce + g_pSpell[(unsigned char)cSkillIndex].Range)
-						{ extractedResult = 0; return ExtractedFlow::Return; }
-
-					if (!bHit)
-						{ extractedResult = 0; return ExtractedFlow::Return; }
-
-					if ((int)m_pMyHuman->m_eMotion >= 4 && (int)m_pMyHuman->m_eMotion <= 9 && m_pMyHuman->m_pSkinMesh)
-					{
-						unsigned int dwMod = MeshManager::m_BoneAnimationList[m_pMyHuman->m_nSkinMeshType].numAniCut[m_pMyHuman->m_pSkinMesh->m_nAniIndex];
-						if (dwMod > 2)
-							dwMod -= 2;
-
-						const unsigned int dwSwing = 4 * dwMod * m_pMyHuman->m_pSkinMesh->m_dwFPS;
-						if (g_pEventTranslator->button[0] && dwSwing)
-						{
-							if (field_time::Before(dwServerTime, m_pMyHuman->m_dwStartAnimationTime, dwSwing))
-								{ extractedResult = 1; return ExtractedFlow::Return; }
-						}
-					}
-
-					if (m_pGround == nullptr)
-						{ extractedResult = 0; return ExtractedFlow::Return; }
-
-					if (vec.y < -5000.0f && pOver)
-					{
-						vec.x = pOver->m_vecPosition.x;
-						vec.z = pOver->m_vecPosition.y;
-						vec.y = pOver->m_fHeight;
-					}
-
-					m_pMyHuman->SetSpeed(m_bMountDead);
-					if (vec.x == m_pMyHuman->m_vecPosition.x && vec.z == m_pMyHuman->m_vecPosition.y)
-						{ extractedResult = 1; return ExtractedFlow::Return; }
-
-					m_pTargetItem = nullptr;
-					m_pMyHuman->m_pMoveSkillTargetHuman = pOver;
-					m_dwLastSetTargetHuman = dwServerTime;
-					if (m_pMyHuman->m_cCantMove)
-						{ extractedResult = 0; return ExtractedFlow::Return; }
-
-					int nMoveSX = (int)m_pMyHuman->m_vecPosition.x;
-					int nMoveSY = (int)m_pMyHuman->m_vecPosition.y;
-					if (m_stMoveStop.NextX)
-					{
-						nMoveSX = m_stMoveStop.NextX;
-						nMoveSY = m_stMoveStop.NextY;
-					}
-
-					if (!pOver)
-						{ extractedResult = 0; return ExtractedFlow::Return; }
-
-					tx = (int)pOver->m_vecPosition.x;
-					ty = (int)pOver->m_vecPosition.y;
-
-					int nMoveDistance2 = BASE_GetDistance(nMoveSX, nMoveSY, tx, ty);
-					int PlusX = 1;
-					int PlusY = 1;
-					if (nMoveSX > tx)
-						PlusX = -1;
-					if (nMoveSY > ty)
-						PlusY = -1;
-
-					int nBreak = 0;
-					while (nMoveDistance2 > nSpecForce + g_pSpell[(unsigned char)cSkillIndex].Range)
-					{
-						if (nBreak > 500)
-							{ extractedResult = 1; return ExtractedFlow::Return; }
-
-						if (nMoveSX != tx)
-							nMoveSX += PlusX;
-						if (nMoveSY != ty)
-							nMoveSY += PlusY;
-
-						nMoveDistance2 = BASE_GetDistance(nMoveSX, nMoveSY, tx, ty);
-						++nBreak;
-					}
-
-					m_vecMyNext.x = nMoveSX;
-					m_vecMyNext.y = nMoveSY;
-					{ extractedResult = 0; return ExtractedFlow::Return; }
+					extractedResult = bHit && pOver
+						? MoveIntoSkillRange(*pOver, static_cast<unsigned char>(cSkillIndex),
+							nSpecForce + g_pSpell[(unsigned char)cSkillIndex].Range, dwServerTime)
+						: 0;
+					return ExtractedFlow::Return;
 				}
 				if (cSkillIndex == 97)
 				{
@@ -1270,7 +1214,7 @@ ExtractedFlow TMFieldScene::SendAreaSkillRequest(int& bMoving, char& cSkillIndex
 				auto pPartyItem = (SListBoxPartyItem*)pPartyList->m_pItemList[k];
 				auto pHuman = (TMHuman*)g_pObjectManager->GetHumanByID(pPartyItem->m_dwCharID);
 
-				if (pHuman && (m_pMyHuman->IsInPKZone() || pHuman->IsInPKZone() != 1))
+				if (HasSelectableSkillIdentity(pHuman) && (m_pMyHuman->IsInPKZone() || pHuman->IsInPKZone() != 1))
 				{
 					int nMX = (signed int)m_pMyHuman->m_vecPosition.x;
 					int nMY = (signed int)m_pMyHuman->m_vecPosition.y;
@@ -1464,85 +1408,69 @@ ExtractedFlow TMFieldScene::SendAreaSkillRequest(int& bMoving, char& cSkillIndex
 	return ExtractedFlow::Next;
 }
 
-// Extracted from TMFieldScene::SkillUse; behavior is unchanged.
-ExtractedFlow TMFieldScene::MoveIntoSkillRange(int& bMoving, char& cSkillIndex, unsigned int& dwServerTime, int& nDX, int& nDY, int& nDistance, int& nMobAttackRange, int& nSpecForce, int& nTX, int& nTY, TMHuman*& pOver, WydVECTOR3& vec, int& extractedResult)
+int TMFieldScene::MoveIntoSkillRange(TMHuman& target, int skill, int range, unsigned int now)
 {
-	if (bMoving == 1 && nDistance >= nMobAttackRange && nDX == nTX && nDY == nTY)
+	if (!m_pGround || m_pMyHuman->m_cCantMove || m_pMyHuman->m_cDie ||
+		target.m_cDie || target.m_dwDelayDel || target.m_stScore.CurHP <= 0)
+		return 0;
+
+	const int motion = static_cast<int>(m_pMyHuman->m_eMotion);
+	if (motion >= 4 && motion <= 9 && m_pMyHuman->m_pSkinMesh)
 	{
-		if ((signed int)m_pMyHuman->m_eMotion >= 4 && (signed int)m_pMyHuman->m_eMotion <= 9 && m_pMyHuman->m_pSkinMesh)
-		{
-			unsigned int dwMod = MeshManager::m_BoneAnimationList[m_pMyHuman->m_nSkinMeshType].numAniCut[m_pMyHuman->m_pSkinMesh->m_nAniIndex];
-			if (dwMod > 2)
-				dwMod -= 2;
-			const unsigned int dwSwing = 4 * dwMod * m_pMyHuman->m_pSkinMesh->m_dwFPS;
-			if (g_pEventTranslator->button[0] && dwSwing &&
-				field_time::Before(dwServerTime, m_pMyHuman->m_dwStartAnimationTime, dwSwing))
-			{
-				{ extractedResult = 1; return ExtractedFlow::Return; }
-			}
-		}
-
-		if (!m_pGround)
-			{ extractedResult = 0; return ExtractedFlow::Return; }
-		if (vec.y < -5000.0f && pOver)
-		{
-			vec.x = pOver->m_vecPosition.x;
-			vec.z = pOver->m_vecPosition.y;
-			vec.y = pOver->m_fHeight;
-		}
-
-		m_pMyHuman->SetSpeed(m_bMountDead);
-		if (vec.x == m_pMyHuman->m_vecPosition.x && vec.z == m_pMyHuman->m_vecPosition.y)
-			{ extractedResult = 1; return ExtractedFlow::Return; }
-
-		m_pTargetItem = nullptr;
-		m_pMyHuman->m_pMoveSkillTargetHuman = pOver;
-		m_dwLastSetTargetHuman = dwServerTime;
-		if (m_pMyHuman->m_cCantMove)
-			{ extractedResult = 0; return ExtractedFlow::Return; }
-
-		int nMoveSX = (int)m_pMyHuman->m_vecPosition.x;
-		int nMoveSY = (int)m_pMyHuman->m_vecPosition.y;
-		if (m_stMoveStop.NextX)
-		{
-			nMoveSX = m_stMoveStop.NextX;
-			nMoveSY = m_stMoveStop.NextY;
-		}
-
-		if (!pOver)
-			{ extractedResult = 0; return ExtractedFlow::Return; }
-
-		nTX = (int)pOver->m_vecPosition.x;
-		nTY = (int)pOver->m_vecPosition.y;
-
-		int nMoveDistance2 = BASE_GetDistance(nMoveSX, nMoveSY, nTX, nTY);
-		int PlusX = 1;
-		int PlusY = 1;
-		if (nMoveSX > nTX)
-			PlusX = -1;
-		if (nMoveSY > nTY)
-			PlusY = -1;
-
-		int nBreak = 0;
-		while (nMoveDistance2 > nSpecForce + g_pSpell[(unsigned char)cSkillIndex].Range)
-		{
-			if (nBreak > 500)
-				{ extractedResult = 1; return ExtractedFlow::Return; }
-
-			if (nMoveSX != nTX)
-				nMoveSX += PlusX;
-			if (nMoveSY != nTY)
-				nMoveSY += PlusY;
-
-			nMoveDistance2 = BASE_GetDistance(nMoveSX, nMoveSY, nTX, nTY);
-			++nBreak;
-		}
-
-		m_vecMyNext.x = nMoveSX;
-		m_vecMyNext.y = nMoveSY;
+		const auto* mesh = m_pMyHuman->m_pSkinMesh;
+		const unsigned int frames = MeshManager::m_BoneAnimationList[m_pMyHuman->m_nSkinMeshType].numAniCut[mesh->m_nAniIndex];
+		const unsigned int swing = 4 * (frames > 2 ? frames - 2 : frames) * mesh->m_dwFPS;
+		if (g_pEventTranslator->button[0] && swing &&
+			field_time::Before(now, m_pMyHuman->m_dwStartAnimationTime, swing))
+			return 1;
 	}
-	{ extractedResult = GetItemFromGround(dwServerTime); return ExtractedFlow::Return; }
 
+	const int startX = m_stMoveStop.NextX ? m_stMoveStop.NextX : static_cast<int>(m_pMyHuman->m_vecPosition.x);
+	const int startY = m_stMoveStop.NextX ? m_stMoveStop.NextY : static_cast<int>(m_pMyHuman->m_vecPosition.y);
+	const int targetX = static_cast<int>(target.m_vecPosition.x);
+	const int targetY = static_cast<int>(target.m_vecPosition.y);
+	const auto destination = skill_request::ApproachDestination(startX, startY, targetX, targetY,
+		range, BASE_GetDistance);
+	if (!destination)
+		return 0;
+
+	m_pMyHuman->SetSpeed(m_bMountDead);
+	if (!m_pMyHuman->GetRoute({destination->x, destination->y}, 0, 0))
+		return 0;
+
+	m_pTargetItem = nullptr;
+	m_pMyHuman->m_pMoveTargetHuman = nullptr;
+	m_bAutoRun = 0;
+	if (m_pAutoRunBtn)
+		m_pAutoRunBtn->SetSelected(0);
+	m_pMyHuman->m_moveSkillTargetID = target.m_dwID;
+	m_pMyHuman->m_moveSkillIndex = skill;
+	m_dwLastSetTargetHuman = now;
+	return 1;
+}
+
+void TMFieldScene::ResumeSkillApproach(unsigned int now)
+{
+	auto& human = *m_pMyHuman;
+	if (human.m_pendingMoveTarget.pending &&
+		(!human.m_pendingMoveTarget.Due(now, human.m_dwOldMovePacketTime) ||
+		 field_time::NotAfter(now, m_dwLastSetTargetHuman, client_send_cadence::GroundActionInterval)))
+		return;
+
+	auto* target = g_pObjectManager->GetHumanByID(human.m_moveSkillTargetID);
+	const int skill = human.m_moveSkillIndex;
+	human.ClearSkillApproach();
+	const int slot = g_pObjectManager->m_cSelectShortSkill;
+	if (!target || target->m_cDie || target->m_dwDelayDel || target->m_stScore.CurHP <= 0 ||
+		!field_action::ValidShortSkillSlot(slot) || skill != field_action::ResolveShortSkill(
+			static_cast<unsigned char>(g_pObjectManager->m_cShortSkill[slot])))
+		return;
+
+	// A successful retry may queue the next segment. Aim at the current target,
+	// since hover and the original ground pick can change during movement.
+	const auto position = target->m_vecPosition;
+	SkillUse(static_cast<int>(position.x), static_cast<int>(position.y),
+		WydVECTOR3(position.x, target->m_fHeight, position.y), now, 1, target, skill_request::Invocation::Manual);
 }
 
 // Extracted from TMFieldScene::SkillUse; behavior is unchanged.
@@ -1566,7 +1494,7 @@ void TMFieldScene::AddPartySkillTargets(int& nDX, int& nDY, int& nTargetIndex, T
 
 	while (pNode)
 	{
-		if (pNode == m_pMyHuman	|| pNode == pTarget
+		if (pNode == m_pMyHuman || pNode == pTarget || !HasSelectableSkillIdentity(pNode)
 			|| (int)pNode->m_vecPosition.x != TX
 			|| (int)pNode->m_vecPosition.y != TY)
 		{
@@ -1637,7 +1565,7 @@ void TMFieldScene::AddPartySkillTargets(int& nDX, int& nDY, int& nTargetIndex, T
 
 int TMFieldScene::AutoSkillUse(int nX, int nY, WydVECTOR3 vec, unsigned int dwServerTime, int bMoving, TMHuman* pTarget)
 {
-	if (!pTarget)
+	if (!HasSelectableSkillIdentity(pTarget))
 		return 0;
 	if (m_pMyHuman->m_cHide == 1)
 		return 0;
@@ -1723,12 +1651,8 @@ int TMFieldScene::AutoSkillUse(int nX, int nY, WydVECTOR3 vec, unsigned int dwSe
 			return extractedResult;
 	}
 
-	if (!pOver || pOver->m_bMouseOver != 1 && !pTarget)
-	{
-		m_pMouseOverHuman = 0;
-		GetItemFromGround(dwServerTime);
+	if (!pOver)
 		return 0;
-	}
 
 	if (m_pMyHuman->m_cHide == 1)
 		return 0;
@@ -1847,10 +1771,7 @@ int TMFieldScene::AutoSkillUse(int nX, int nY, WydVECTOR3 vec, unsigned int dwSe
 	}
 
 	if (nDistance > nMobAttackRange || nDX != nTX || nDY != nTY)
-	{
-		GetItemFromGround(dwServerTime);
 		return 0;
-	}
 
 	if (g_pSpell[(unsigned char)cSkillIndex].Range == -1)
 	{
@@ -1904,7 +1825,7 @@ int TMFieldScene::AutoSkillUse(int nX, int nY, WydVECTOR3 vec, unsigned int dwSe
 		pOver->m_dwID);
 
 	pTarget = (TMHuman*)g_pObjectManager->GetHumanByID(stAttack.Dam[0].TargetID);
-	if (!pTarget)
+	if (!HasSelectableSkillIdentity(pTarget))
 		return 0;
 
 	int nTargetIndex = 0;
@@ -1950,7 +1871,7 @@ int TMFieldScene::AutoSkillUse(int nX, int nY, WydVECTOR3 vec, unsigned int dwSe
 	OnPacketEvent(stAttack.Header.Type, (char*)&stLocalAttack);
 	m_dwOldAttackTime = dwServerTime;
 	m_dwSkillLastTime[(unsigned char)cSkillIndex] = dwServerTime;
-	m_pMyHuman->m_pMoveSkillTargetHuman = 0;
+	m_pMyHuman->ClearSkillApproach();
 
 	return 1;
 }
@@ -1997,7 +1918,7 @@ ExtractedFlow TMFieldScene::SendAreaAutoSkillRequest(char& cSkillIndex, unsigned
 		{
 			++nMobCount;
 
-			if (pNode == m_pMyHuman)
+			if (pNode == m_pMyHuman || !HasSelectableSkillIdentity(pNode))
 			{
 				pNode = static_cast<TMHuman*>(pNode->m_pNextLink);
 				continue;
@@ -2090,6 +2011,11 @@ ExtractedFlow TMFieldScene::SendAreaAutoSkillRequest(char& cSkillIndex, unsigned
 		{
 			++nMobCount;
 
+			if (!HasSelectableSkillIdentity(pNode))
+			{
+				pNode = static_cast<TMHuman*>(pNode->m_pNextLink);
+				continue;
+			}
 			int x2 = (int)pNode->m_vecPosition.x;
 			int y2 = (int)pNode->m_vecPosition.y;
 
@@ -2404,7 +2330,7 @@ ExtractedFlow TMFieldScene::SendAreaAutoSkillRequest(char& cSkillIndex, unsigned
 				auto pPartyItem = (SListBoxPartyItem*)pPartyList->m_pItemList[k];
 				auto pHuman = (TMHuman*)g_pObjectManager->GetHumanByID(pPartyItem->m_dwCharID);
 
-				if (pHuman && (m_pMyHuman->IsInPKZone() || pHuman->IsInPKZone() != 1))
+				if (HasSelectableSkillIdentity(pHuman) && (m_pMyHuman->IsInPKZone() || pHuman->IsInPKZone() != 1))
 				{
 					int nMX = (signed int)m_pMyHuman->m_vecPosition.x;
 					int nMY = (signed int)m_pMyHuman->m_vecPosition.y;
@@ -2583,7 +2509,7 @@ void TMFieldScene::AddAutoPartySkillTargets(int& nDX, int& nDY, int& nTargetInde
 
 	while (pNode)
 	{
-		if (pNode == m_pMyHuman || pNode == pTarget
+		if (pNode == m_pMyHuman || pNode == pTarget || !HasSelectableSkillIdentity(pNode)
 			|| (int)pNode->m_vecPosition.x != TX
 			|| (int)pNode->m_vecPosition.y != TY)
 		{
@@ -2673,26 +2599,15 @@ void TMFieldScene::SetVisibleSkillMaster()
 
 	if (bVisible == 1)
 	{
+		CloseInventoryPeers();
 		if (m_pSystemPanel)
 			m_pSystemPanel->SetVisible(0);
-
-		if (m_pCargoPanel)
-			m_pCargoPanel->SetVisible(0);
-
-		if (m_pAutoTrade && m_pAutoTrade->IsVisible() == 1)
-			SetVisibleAutoTrade(0, 0);
-
-		if (m_pTradePanel && m_pTradePanel->IsVisible() == 1)
-			SetVisibleTrade(0);
 
 		if (m_pInvenPanel)
 			m_pInvenPanel->SetVisible(0);
 
 		if (m_pCPanel)
 			m_pCPanel->SetVisible(0);
-
-		if (m_pShopPanel)
-			m_pShopPanel->SetVisible(0);
 
 		if (g_pDevice)
 		{
@@ -2708,13 +2623,6 @@ void TMFieldScene::SetVisibleSkillMaster()
 
 		m_pSkillMPanel->SetVisible(1);
 		m_pSkillPanel->SetVisible(1);
-
-		if (m_pHellgateStore)
-			m_pHellgateStore->SetVisible(0);
-
-		if (m_pGambleStore)
-			SetVisibleGamble(0, 0);
-
 	}
 	else
 	{
@@ -3180,7 +3088,11 @@ int TMFieldScene::MouseClick_SkillMasterNPC(unsigned int dwServerTime, TMHuman* 
 	{
 		m_pMessageBox->SetMessage(g_pMessageStringTable[152], 1742, 0);
 		m_pMessageBox->m_dwArg = pOver->m_dwID;
+		m_pMessageBox->m_npcTarget = pOver->m_dwID;
 		m_pMessageBox->SetVisible(1);
+		// The same click can return the skill list before the composition answer.
+		m_pGridSkillMaster->m_dwMerchantID = pOver->m_dwID;
+		m_sShopTarget = pOver->m_dwID;
 
 		MSG_UseNPC stQuest{};
 

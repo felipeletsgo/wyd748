@@ -254,9 +254,9 @@ class ClientLocalesTests(unittest.TestCase):
         en = parse(self.read('EN', 'UI/UIString.txt')); pt = parse(self.read('PT', 'UI/UIString.txt'))
         self.assertEqual(set(en), set(pt))
         # Row 231 remains reserved.
-        self.assertEqual(set(pt), set(range(1, 344)) - {231})
+        self.assertEqual(set(pt), set(range(1, 346)) - {231})
         self.assertEqual(self.read('', 'UI/UIString.txt'), self.read('EN', 'UI/UIString.txt'))
-        for index in range(267, 344):
+        for index in range(267, 346):
             self.assertTrue(en[index] and pt[index])
         for rows in (en, pt):
             self.assertEqual(locales.format_tokens(rows[328]), [b'%s'])
@@ -340,6 +340,37 @@ class ClientLocalesTests(unittest.TestCase):
                 seen.add(control)
                 self.assertIn(control, parents)
                 control = parents[control]
+
+    def test_skill_slot_and_artisan_cost_layout(self):
+        data = self.read('', 'UI/FieldScene2.bin')
+        sizes = {1: 40, 2: 40, 3: 32, 6: 52, 10: 48, 12: 52, 13: 184, 15: 28, 16: 40}
+        controls = {}
+        offset = 0
+        while offset < len(data):
+            kind, control, parent = struct.unpack_from('<iii', data, offset)
+            if control in (547, 548, 549, 6133, 6139, 6532, 6533):
+                self.assertNotIn(control, controls)
+                controls[control] = kind, parent, struct.unpack_from('<9i', data, offset + 12)
+                if kind == 12:
+                    controls[control] += struct.unpack_from('<2i', data, offset + 48)
+            offset += 4 + sizes[kind]
+        self.assertEqual(offset, len(data))
+        for control in (547, 548, 549):
+            self.assertEqual(controls[control][:2], (16, 1905))
+            self.assertEqual(controls[control][2][0], -1)
+        for number, label, parent, x, y, index in ((6133, 6139, 6110, 109, 233, 168),
+                                                    (6532, 6533, 6512, 120, 299, 202)):
+            self.assertEqual(controls[number][:2], (12, parent))
+            self.assertEqual(controls[label][:2], (12, parent))
+            self.assertEqual(controls[number][2][1:4], (x, y, 65))
+            self.assertEqual(controls[number][3:], (1, index))
+            _, left, top, width, *_ = controls[label][2]
+            self.assertEqual(top, y)
+            self.assertLess(left + width, x)
+            self.assertEqual(controls[label][3:], (3, 345))
+        for language, label, cost in (('EN', b'Cost', b'50,000,000'), ('PT', b'Custo', b'50.000.000')):
+            strings = dict(row.split(None, 1) for row in self.read(language, 'UI/UIString.txt').splitlines())
+            self.assertEqual((strings[b'345'], strings[b'168'], strings[b'202']), (label, cost, b'0'))
 
     def test_caption_keys_cover_all_shared_layout_captions(self):
         def parse(language):

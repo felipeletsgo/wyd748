@@ -78,6 +78,7 @@ versioned documentation and exports.
 | Gamble/Jackpot betting, roll, and result | `CONTRACT` | [flows/ui/gamble-jackpot.md](flows/ui/gamble-jackpot.md) |
 | Skill-master opening, rendering, and purchase | `CONTRACT` | [flows/ui/skill-master-purchase.md](flows/ui/skill-master-purchase.md) |
 | Grid-item visual bounds and scale | `TRACED` | [flows/ui/grid-item-mesh-scale.md](flows/ui/grid-item-mesh-scale.md) |
+| Secondary hand weapon drop | `CONTRACT` | [flows/ui/secondary-hand-weapon-drop.md](flows/ui/secondary-hand-weapon-drop.md) |
 | Shop and Inventory side-by-side layout | `TRACED` | [flows/ui/shop-inventory-layout.md](flows/ui/shop-inventory-layout.md) |
 | Trade and Inventory side-by-side layout | `TRACED` | [flows/ui/trade-inventory-layout.md](flows/ui/trade-inventory-layout.md) |
 | Occupied player-trade slot background | `UNMAPPED` | [flows/ui/trade-slot-receptacle.md](flows/ui/trade-slot-receptacle.md) |

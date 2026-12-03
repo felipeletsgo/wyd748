@@ -100,6 +100,8 @@ func TestLoadBossCatalogValidatesContent(t *testing.T) {
 	for _, tc := range []struct{ name, body, want string }{
 		{"invalid type", `return { id="a", npc="b", type="tank", spawn={x=1,y=1} }`, "invalid type"},
 		{"missing spawn", `return { id="a", npc="b", type="chaser", spawn={x=0,y=0} }`, "spawn position"},
+		{"zero maximum HP", `return { id="a", npc="b", type="chaser", spawn={x=1,y=1},
+			stats={max_hp=0} }`, "max_hp"},
 		{"caster without skills", `return { id="a", npc="b", type="caster", spawn={x=1,y=1} }`, "skills"},
 		{"summoner without summons", `return { id="a", npc="b", type="summoner", spawn={x=1,y=1} }`, "summons"},
 		{"phased without phases", `return { id="a", npc="b", type="phased", spawn={x=1,y=1} }`, "phases"},

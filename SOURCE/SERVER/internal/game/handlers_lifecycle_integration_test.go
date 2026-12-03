@@ -232,6 +232,7 @@ func TestPhysicalAttackHandlerDamagesEnemyPlayerOnly(t *testing.T) {
 	target.Char.Score.Defense = 0
 	target.Char.Score.Dex = 0
 	target.Char.Score.Parry = 0
+	target.Char.Score.MaxHP, target.Char.Score.CurHP = 10_000, 10_000
 	applyScore(attacker.Char)
 	applyScore(target.Char)
 	w := worldWithNetworkedPlayers(attacker, target)
@@ -249,7 +250,7 @@ func TestPhysicalAttackHandlerDamagesEnemyPlayerOnly(t *testing.T) {
 
 	attacker.PKMode = true
 	w.onAttack(attacker.Session, physicalAttackPacket(1000, target.ID, target.X, target.Y))
-	if playerCurHP(target.Char) >= hpBefore || target.LastAttackerID != attacker.ID {
+	if playerCurHP(target.Char) == 0 || playerCurHP(target.Char) >= hpBefore || target.LastAttackerID != attacker.ID {
 		t.Fatalf("physical PvP damage was not applied: hp=%d/%d attacker=%d", playerCurHP(target.Char), hpBefore, target.LastAttackerID)
 	}
 

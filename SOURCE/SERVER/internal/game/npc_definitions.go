@@ -46,7 +46,7 @@ type npcDefinitionRuntime struct {
 	polling    atomic.Bool
 }
 
-func (w *World) loadNPCDefinitionsAtBoot(generators []model.NPCGener) error {
+func (w *World) prepareNPCDefinitions(generators []model.NPCGener) ([]store.NPCDefinitionSeed, error) {
 	state := &npcDefinitionRuntime{
 		source: make(map[string]json.RawMessage, len(w.npcs)), active: make(map[string]bool),
 		versions: make(map[string]uint32),
@@ -67,7 +67,7 @@ func (w *World) loadNPCDefinitionsAtBoot(generators []model.NPCGener) error {
 	}
 	used, err := npccontent.RequiredNames(w.npcs, sources)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	spawnSources := sources
 	if w.colosseum == nil || !w.colosseum.config.Enabled {
@@ -75,7 +75,7 @@ func (w *World) loadNPCDefinitionsAtBoot(generators []model.NPCGener) error {
 	}
 	spawned, err := npccontent.SpawnNames(w.npcs, spawnSources)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	for _, tower := range w.npcRoles.NoatumTowers {
 		used[tower.Template], spawned[tower.Template] = true, true
@@ -90,7 +90,7 @@ func (w *World) loadNPCDefinitionsAtBoot(generators []model.NPCGener) error {
 		def := &w.npcs[i]
 		raw, err := json.Marshal(def)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		state.source[def.Name] = raw
 		if used[def.Name] {
@@ -100,6 +100,10 @@ func (w *World) loadNPCDefinitionsAtBoot(generators []model.NPCGener) error {
 	}
 	state.spawned = spawned
 	w.npcDefinitionState = state
+	return seeds, nil
+}
+
+func (w *World) loadStoredNPCDefinitions(seeds []store.NPCDefinitionSeed) error {
 	backend, ok := w.store.(store.NPCDefinitionStore)
 	if !ok {
 		return nil
@@ -120,6 +124,7 @@ func (w *World) loadNPCDefinitionsAtBoot(generators []model.NPCGener) error {
 	if err != nil {
 		return err
 	}
+	state := w.npcDefinitionState
 	for _, entry := range entries {
 		source, err := npccontent.Decode(state.source[entry.Name])
 		if err != nil {
@@ -129,7 +134,7 @@ func (w *World) loadNPCDefinitionsAtBoot(generators []model.NPCGener) error {
 			return fmt.Errorf("stored NPC definition %q is invalid: %w", entry.Name, err)
 		}
 	}
-	w.npcDefinitionState.lastChange = cursor
+	state.lastChange = cursor
 	w.installNPCDefinitionChanges(entries)
 	return nil
 }

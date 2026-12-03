@@ -12,24 +12,17 @@ func (w *World) queueTimedItemExpiry(p *Player, now time.Time) error {
 	if p.CharSlot < 0 || p.CharSlot >= len(p.Account.Chars) || p.Char != &p.Account.Chars[p.CharSlot] {
 		return errCriticalPersistenceIdentity
 	}
-	proposed := accountStateSnapshot(p.Account)
-	removals := expireTimedAccountItems(proposed, now)
+	removals := findExpiredTimedAccountItems(p.Account, now)
 	if len(removals) == 0 {
 		return nil
 	}
+	proposed := accountStateSnapshot(p.Account)
+	applyTimedItemRemovals(proposed, removals)
 	// A rejection keeps the items; the next sweep proposes their expiry again.
 	_, err := w.submitCriticalWriteWithRejection(criticalWrite{accounts: []*model.Account{proposed}}, []*Player{p}, false,
 		func(criticalPersistenceResult) error {
 			// Do not replace the live account or unrelated score/position fields.
-			for _, removal := range removals {
-				if removal.place == placeStorage {
-					p.Account.Cargo[removal.slot] = model.Item{}
-				} else if removal.place == placeEquip {
-					p.Account.Chars[removal.charIndex].Equip[removal.slot] = model.Item{}
-				} else {
-					p.Account.Chars[removal.charIndex].Inv[removal.slot] = model.Item{}
-				}
-			}
+			applyTimedItemRemovals(p.Account, removals)
 			return nil
 		}, func(criticalPersistenceResult) error {
 			w.publishTimedItemExpiry(p, removals)

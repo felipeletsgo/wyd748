@@ -124,13 +124,14 @@ void SGridControl::BuyItem(int nCellX, int nCellY)
 	else if (m_eGridType == TMEGRIDTYPE::GRID_SKILLM)
 	{
 		auto pItem = GetItem(nCellX, nCellY);
-		if (pItem)
+		if (pItem && m_dwMerchantID)
 		{
 			char szMsg[128]{};
 			sprintf(szMsg, g_pMessageStringTable[47], g_pItemList[pItem->m_pItem->sIndex].Name);
 			g_pCurrentScene->m_pMessageBox->SetMessage(szMsg, 4, 0);
+			g_pCurrentScene->m_pMessageBox->m_npcTarget = m_dwMerchantID;
+			g_pCurrentScene->m_pMessageBox->m_dwArg = pItem->m_pItem->sIndex;
 			g_pCurrentScene->m_pMessageBox->SetVisible(1);
-			g_pCurrentScene->m_pMessageBox->m_dwArg = pScene->m_sShopTarget | (pItem->m_pItem->sIndex << 16);
 		}
 	}
 }
@@ -361,7 +362,7 @@ int SGridControl::TradeItemOnTradeInv2(int& nCellX, int& nCellY, TMFieldScene*& 
 				return 1;
 
 			// Commit selection only after all prompt dependencies are valid.
-			pItem->m_GCObj.dwColor = 0xFFFF00FF;
+			pItem->m_GCObj.dwColor = TMFieldScene::AutoTradePriceSelectionColor;
 			pFScene->m_nCoinMsgType = 4;
 			pFScene->m_nLastAutoTradePos = cargoSlot;
 
@@ -852,7 +853,7 @@ ExtractedFlow SGridControl::SellItemOnShop(TMFieldScene*& pScene, int& extracted
 				SGridControl::m_pSellItem->m_nCellIndexY);
 
 		MSG_QuotedSale stSell{};
-		if (!WYD748_BuildQuotedSale(pScene, SGridControl::m_pSellItem,
+		if (!m_dwMerchantID || !WYD748_BuildQuotedSale(pScene, *SGridControl::m_pSellItem->m_pItem,
 			m_dwMerchantID, sDestType, sDestPos, stSell))
 		{
 			SGridControl::m_pSellItem = nullptr;
@@ -871,6 +872,7 @@ ExtractedFlow SGridControl::SellItemOnShop(TMFieldScene*& pScene, int& extracted
 			{ extractedResult = 1; return ExtractedFlow::Return; }
 		}
 		pScene->m_pMessageBox->SetMessage(szMessage, 890, g_pMessageStringTable[343]);
+		pScene->m_pMessageBox->m_npcTarget = m_dwMerchantID;
 		pScene->m_pMessageBox->SetVisible(1);
 		g_pCursor->m_pAttachedItem = 0;
 	}
@@ -1019,7 +1021,7 @@ ExtractedFlow SGridControl::SellItemOnOtherGrid(int& nCellX, int& nCellY, unsign
 	g_pCurrentScene->m_pMessagePanel->SetMessage(g_pMessageStringTable[303], 3000);
 	g_pCurrentScene->m_pMessagePanel->SetVisible(1, 1);
 	}
-	else if (CanChangeItem(g_pCursor->m_pAttachedItem, nCellX, nCellY, 0))
+	else if (CanChangeItem(g_pCursor->m_pAttachedItem))
 	{
 	// The 7.48 grid has no locked pages; every valid CanChangeItem target must
 	// reach the scene swap handler so the blue preview and mouse-up agree.
@@ -1044,21 +1046,20 @@ int SGridControl::SellItem2()
 
 void SGridControl::SwapItem(int nCellX, int nCellY, int nCellVWidth, int nCellVHeight, STRUCT_ITEM* pItem)
 {
+	auto* const attached = m_pLastAttachedItem;
 	if (!pItem || !g_pCurrentScene || !g_pObjectManager || nCellVWidth <= 0 || nCellVHeight <= 0 ||
-		!m_pLastAttachedItem || !m_pLastAttachedItem->m_pItem || !m_pLastAttachedItem->m_pGridControl)
+		!attached || !attached->m_pItem || !attached->m_pGridControl)
 		return;
-	auto pGeom = SGridControl::m_pLastAttachedItem->GetGeomControl();
+
+	// The outer mouse-up can revisit a drop already handled by the scene.
+	m_pLastAttachedItem = nullptr;
+
+	auto pGeom = attached->GetGeomControl();
 	if (!pGeom)
 		return;
 	auto nWidth = (int)(pGeom->nWidth / (float)nCellVWidth);
 	auto nHeight = (int)(pGeom->nHeight / (float)nCellVHeight);
-	unsigned int nAtItemPos = 0;
-
-	if (SGridControl::m_pLastAttachedItem)
-	{
-		memcpy(pItem, SGridControl::m_pLastAttachedItem->m_pItem, sizeof(STRUCT_ITEM));
-		nAtItemPos = BASE_GetItemAbility(pItem, 17);
-	}
+	memcpy(pItem, attached->m_pItem, sizeof(STRUCT_ITEM));
 
 	auto pFScene = static_cast<TMFieldScene*>(g_pCurrentScene);
 
@@ -1067,10 +1068,10 @@ void SGridControl::SwapItem(int nCellX, int nCellY, int nCellVWidth, int nCellVH
 	{
 		if (m_eItemType == TMEITEMTYPE::ITEMTYPE_NONE)
 		{
-			short sDestType = CheckType(SGridControl::m_pLastAttachedItem->m_pGridControl->m_eItemType,
-				SGridControl::m_pLastAttachedItem->m_pGridControl->m_eGridType);
+			short sDestType = CheckType(attached->m_pGridControl->m_eItemType,
+				attached->m_pGridControl->m_eGridType);
 
-			short sDestPos = CheckPos(SGridControl::m_pLastAttachedItem->m_pGridControl->m_eItemType);
+			short sDestPos = CheckPos(attached->m_pGridControl->m_eItemType);
 			// WYD748: derive both endpoints from the active grid topology.  This
 			// replaces every 5x3 page calculation in this swap packet at once.
 			const short sSourceType = CheckType(m_eItemType, m_eGridType);
@@ -1078,9 +1079,9 @@ void SGridControl::SwapItem(int nCellX, int nCellY, int nCellVWidth, int nCellVH
 				nCellX, nCellY);
 			if (sDestPos == -1)
 				sDestPos = WYD748_ResolveWireSlot(pFScene,
-					SGridControl::m_pLastAttachedItem->m_pGridControl, sDestType,
-					SGridControl::m_pLastAttachedItem->m_nCellIndexX,
-					SGridControl::m_pLastAttachedItem->m_nCellIndexY);
+					attached->m_pGridControl, sDestType,
+					attached->m_nCellIndexX,
+					attached->m_nCellIndexY);
 
 			MSG_SwapItem stSwapItem{};
 			stSwapItem.Header.ID = g_pObjectManager->m_dwCharID;
@@ -1098,52 +1099,29 @@ void SGridControl::SwapItem(int nCellX, int nCellY, int nCellVWidth, int nCellVH
 				SendPacket({reinterpret_cast<MSG_STANDARD*>(&stSwapItem)->Type, reinterpret_cast<char*>(&stSwapItem), sizeof(stSwapItem)});
 			}
 		}
-		else if ((nAtItemPos & (int)m_eItemType) == (int)m_eItemType)
+		else if (const short equipmentSlot = GetEquipmentDropSlot(*attached); equipmentSlot >= 0)
 		{
-			short sSrcType = CheckType(m_eItemType, m_eGridType);
-			short sSrcPos = CheckPos(m_eItemType);
+			const auto& item = *attached;
+			const short inventoryType = CheckType(item.m_pGridControl->m_eItemType,
+				item.m_pGridControl->m_eGridType);
+			if (!inventoryType)
+				return;
 
-			short sDestType = CheckType(SGridControl::m_pLastAttachedItem->m_pGridControl->m_eItemType,
-				SGridControl::m_pLastAttachedItem->m_pGridControl->m_eGridType);
-			short sDestPos = CheckPos(SGridControl::m_pLastAttachedItem->m_pGridControl->m_eItemType);
+			const short inventorySlot = WYD748_ResolveWireSlot(pFScene, item.m_pGridControl,
+				inventoryType, item.m_nCellIndexX, item.m_nCellIndexY);
+			if (inventorySlot < 0)
+				return;
 
-			int nAX = SGridControl::m_pLastAttachedItem->m_nCellIndexX;
-			int nAY = SGridControl::m_pLastAttachedItem->m_nCellIndexY;
-
-			if (sSrcType || sDestType)
-			{
-				// WYD748: equipment positions remain fixed, while inventory/cargo
-				// positions are resolved by their native 9x7/9-column grids.
-				if (sSrcType)
-					sSrcPos = WYD748_ResolveWireSlot(pFScene, this, sSrcType, nCellX, nCellY);
-				if (sDestType)
-					sDestPos = WYD748_ResolveWireSlot(pFScene,
-						SGridControl::m_pLastAttachedItem->m_pGridControl, sDestType, nAX, nAY);
-
-				MSG_SwapItem stSwapItem{};
-				stSwapItem.Header.ID = g_pObjectManager->m_dwCharID;
-				stSwapItem.Header.Type = MSG_SwapItem_Opcode;
-				stSwapItem.SourType = static_cast<char>(sSrcType);
-				stSwapItem.SourPos = static_cast<char>(sSrcPos);
-				stSwapItem.DestType = static_cast<char>(sDestType);
-				stSwapItem.TargetID = TMFieldScene::m_dwCargoID;
-
-				if (sDestType)
-					stSwapItem.DestPos = static_cast<char>(sDestPos);
-				else
-					stSwapItem.DestPos = static_cast<char>(sDestPos);
-
-				if (sSrcPos >= 0 && sDestPos >= 0 &&
-					(stSwapItem.DestPos != stSwapItem.SourPos ||
-					stSwapItem.SourType != stSwapItem.DestType))
-				{
-					SendPacket({reinterpret_cast<MSG_STANDARD*>(&stSwapItem)->Type, reinterpret_cast<char*>(&stSwapItem), sizeof(stSwapItem)});
-				}
-			}
+			MSG_SwapItem swap{};
+			swap.Header.ID = g_pObjectManager->m_dwCharID;
+			swap.Header.Type = MSG_SwapItem_Opcode;
+			swap.SourType = 0;
+			swap.SourPos = static_cast<char>(equipmentSlot);
+			swap.DestType = static_cast<char>(inventoryType);
+			swap.DestPos = static_cast<char>(inventorySlot);
+			swap.TargetID = TMFieldScene::m_dwCargoID;
+			SendPacket({swap.Header.Type, reinterpret_cast<char*>(&swap), sizeof(swap)});
 		}
-
-		SGridControl::m_pLastAttachedItem = 0;
-		return;
 	}
 }
 

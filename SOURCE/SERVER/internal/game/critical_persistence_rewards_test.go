@@ -55,7 +55,7 @@ func TestCriticalRewardRecipientsPauseEveryDamageProducer(t *testing.T) {
 				case "iron-spear-direct":
 					result := w.applyHuntressIronSpearSecondary(owner, skillCastRequest{SecondaryTargetID: secondary.ID},
 						mob.ID, mob.X, mob.Y, false, false, w.now())
-					w.finalizeIronSpearSecondary(owner, result)
+					w.settlePhysicalAttack(owner, nil, false, physicalMobHit{}, result, func(bool) {})
 				case "skill":
 					w.onSkillAttack(owner, skillCastRequest{Skill: 24, TargetID: mob.ID})
 				case "poison":

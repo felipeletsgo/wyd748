@@ -2,6 +2,7 @@ package game
 
 import (
 	"bytes"
+	"encoding/binary"
 	"errors"
 	"path/filepath"
 	"testing"
@@ -9,6 +10,7 @@ import (
 	"wydgo/internal/data"
 	"wydgo/internal/lang"
 	"wydgo/internal/model"
+	"wydgo/internal/net"
 	"wydgo/internal/wire"
 )
 
@@ -68,6 +70,184 @@ func TestHydraAndElfEntryBoundariesAndMissingTicket(t *testing.T) {
 			}
 			if p.X != 2100 || p.Y != 2100 || p.Char.Inv != before {
 				t.Fatal("rejected entry mutated position or inventory")
+			}
+		})
+	}
+}
+
+func TestConfiguredQuestExchangesUseFreedCarrySlot(t *testing.T) {
+	file, err := data.LoadQuests(filepath.Join("..", "..", "data", "content", "quests.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		npc           string
+		input, reward uint16
+	}{
+		{"Priest_Ameria", 4125, 4126},
+		{"Priest_Kruno", 4123, 4124},
+	} {
+		var quest *model.QuestDef
+		for i := range file.Quests {
+			if file.Quests[i].NPC == tc.npc {
+				quest = &file.Quests[i]
+				break
+			}
+		}
+		if quest == nil {
+			t.Fatalf("missing quest for %s", tc.npc)
+		}
+		for _, scenario := range []struct {
+			name   string
+			amount uint32
+		}{{"last input releases a slot", 1}, {"remaining input occupies the slot", 2}} {
+			t.Run(tc.npc+"/"+scenario.name, func(t *testing.T) {
+				w := newZoneTestWorld()
+				st := &atomicCharStateMemoryStore{}
+				w.store = st
+				p := addZonePlayer(w, 1, 2100, 2100, 500)
+				p.Char.UID, p.Char.Score.Level = "priest-exchange", quest.Requires.MinLevel
+				for i := range model.PlayerCarrySlots {
+					p.Char.Inv[i] = model.Item{Index: 1}
+				}
+				p.Char.Inv[0] = model.Item{Index: tc.input}
+				if scenario.amount > 1 {
+					p.Char.Inv[0].Eff = [6]byte{effectAmount, byte(scenario.amount)}
+				}
+				before := p.Char.Inv
+
+				w.executeQuest(p.Session, p, &Mob{}, quest)
+
+				if scenario.amount == 2 {
+					if st.atomicSaves != 0 || p.Char.Inv != before {
+						t.Fatal("exchange without a free slot changed or saved inventory")
+					}
+					return
+				}
+				if st.atomicSaves != 1 || p.Char.Inv[0].Index != tc.reward ||
+					st.accountSnapshot.Chars[0].Inv != p.Char.Inv {
+					t.Fatal("exchange did not commit the reward in the released slot")
+				}
+			})
+		}
+	}
+}
+
+func TestConfiguredTrainerRewardsPublishAfterQuestCommit(t *testing.T) {
+	file, err := data.LoadQuests(filepath.Join("..", "..", "data", "content", "quests.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name, npc string
+		reject    bool
+		wantSanc  [2]byte
+	}{
+		{"weapon", "Treinador_II", false, [2]byte{6, 3}},
+		{"rejected weapon", "Treinador_II", true, [2]byte{6, 3}},
+		{"whole kit", "Treinador_III", false, [2]byte{6, 6}},
+		{"rejected kit", "Treinador_III", true, [2]byte{6, 6}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var quest *model.QuestDef
+			for i := range file.Quests {
+				if file.Quests[i].NPC == tc.npc {
+					quest = &file.Quests[i]
+					break
+				}
+			}
+			if quest == nil {
+				t.Fatalf("missing quest for %s", tc.npc)
+			}
+			gate, release := criticalGate(t)
+			base := &criticalTestStore{entered: make(chan criticalWrite, 1), release: gate}
+			if tc.reject {
+				base.failure = criticalCertifiedRejection(t)
+			}
+			backend := &criticalTreasuryTestStore{criticalGameStateTestStore: &criticalGameStateTestStore{base}}
+			q := newCriticalTestQueue(t, backend, 2, 4)
+			t.Cleanup(release)
+			w := newZoneTestWorld()
+			w.items = map[uint16]model.ItemDef{
+				816: {Index: 816, Pos: 64, StaticEffects: []model.StaticEffect{{Name: "EF_WTYPE", Value: 101}}},
+			}
+			w.criticalWrites = newCriticalPersistenceOwner(q)
+			p := addZonePlayer(w, 1, 2100, 2100, 500)
+			observer := addZonePlayer(w, 2, 2101, 2100, 500)
+			observer.Account.Name = "observer"
+			observer.show(p.ID)
+			if !w.claimAccountSession(p.Session, p.Account.Name) {
+				t.Fatal("trainer player could not claim the account")
+			}
+			p.Char.UID = "trainer-reward"
+			w.indexPlayerCharacter(p)
+			p.Char.Inv[0] = model.Item{Index: quest.Requires.Items[0].Index, UID: "training-key"}
+			p.Char.Equip[6] = model.Item{Index: 816, UID: "weapon", Eff: [6]byte{43, 3}}
+			p.Char.Equip[7] = model.Item{Index: 401, UID: "shield", Eff: [6]byte{43, 3}}
+			markQuestCompleted(p.Char, quest.Requires.AfterQuest)
+			before := p.Char.Equip
+
+			w.executeQuest(p.Session, p, &Mob{}, quest)
+			proposal := awaitCriticalWrite(t, base.entered)
+			if len(proposal.accounts) != 1 || proposal.character == nil {
+				t.Fatal("trainer reward did not stage its account and character state")
+			}
+			prepared := proposal.accounts[0].Chars[0].Equip
+			if prepared[6].Eff[1] != tc.wantSanc[0] || prepared[7].Eff[1] != tc.wantSanc[1] {
+				t.Fatalf("wrong equipment proposal: %v %v", prepared[6], prepared[7])
+			}
+			if tc.npc == "Treinador_II" && prepared[6].Eff != [6]byte{43, 6, 2, 54} {
+				t.Fatalf("wrong starter weapon bonus: %v", prepared[6])
+			}
+			if p.Char.Equip != before || p.Session.QueuedPacketsForTest() != 0 || observer.Session.QueuedPacketsForTest() != 0 {
+				t.Fatal("trainer equipment changed or published before acknowledgment")
+			}
+			release()
+			w.applyCriticalCompletion(awaitCriticalResult(t, q))
+
+			wantEquip := prepared
+			wantVisuals := 1
+			if tc.reject {
+				wantEquip, wantVisuals = before, 0
+			}
+			if p.Char.Equip != wantEquip || questCompleted(p.Char, quest.ID) == tc.reject {
+				t.Fatal("trainer reward result does not match the persistence decision")
+			}
+			for _, s := range []*net.Session{p.Session, observer.Session} {
+				visuals := 0
+				var slots [model.MaxEquipSlots]int
+				for packet, ok := s.DequeuePacketForTest(); ok; packet, ok = s.DequeuePacketForTest() {
+					if !wire.Decrypt(packet) {
+						t.Fatal("could not decrypt trainer result")
+					}
+					header := wire.ParseHeader(packet)
+					switch header.Type {
+					case wire.OpUpdateEquip:
+						if header.ID != p.ID || !bytes.Equal(packet[wire.HeaderSize:], wire.SelfEquip(p.ID, wantEquip[:])[wire.HeaderSize:]) {
+							t.Fatal("trainer appearance differs from committed equipment")
+						}
+						visuals++
+					case wire.OpSendItem:
+						slot := int(binary.LittleEndian.Uint16(packet[14:16]))
+						if header.ID != p.ID || s != p.Session || slot >= len(slots) || wantEquip[slot] == before[slot] ||
+							!bytes.Equal(packet[wire.HeaderSize:], wire.SendItem(p.ID, placeEquip, byte(slot), wantEquip[slot])[wire.HeaderSize:]) {
+							t.Fatalf("unexpected equipment update for slot %d", slot)
+						}
+						slots[slot]++
+					}
+				}
+				if visuals != wantVisuals {
+					t.Fatalf("session %d received %d equipment visuals, want %d", s.ID, visuals, wantVisuals)
+				}
+				for slot, count := range slots {
+					want := 0
+					if s == p.Session && wantEquip[slot] != before[slot] {
+						want = 1
+					}
+					if count != want {
+						t.Fatalf("session %d received %d updates for slot %d, want %d", s.ID, count, slot, want)
+					}
+				}
 			}
 		})
 	}

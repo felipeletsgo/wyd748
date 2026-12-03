@@ -4,9 +4,71 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"wydgo/internal/control"
 )
+
+func TestStaffNoticeCancelReturnsNoResultWhileWorldIsStillRunning(t *testing.T) {
+	w := &World{commands: make(chan command, 1)}
+	w.staffOps.notices = []*staffNotice{{id: 1}}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	started := make(chan struct{})
+	release, resume := criticalGate(t)
+	type reply struct {
+		result control.NoticeResult
+		err    error
+	}
+	response := make(chan reply, 1)
+	cmd := control.NoticeCancelCommand{Version: 1, OperationID: "staff-cancel-queue-test"}
+	go func() {
+		result, err := w.CancelNotice(ctx, "operator", 1, cmd, func() bool {
+			close(started)
+			<-release
+			return true
+		})
+		response <- reply{result, err}
+	}()
+	var pending command
+	select {
+	case pending = <-w.commands:
+	case early := <-response:
+		t.Fatalf("request failed before admission: %v", early.err)
+	case <-ctx.Done():
+		t.Fatal("staff request did not enqueue")
+	}
+	actorDone := make(chan struct{})
+	go func() {
+		defer close(actorDone)
+		w.handleStaff(pending.staff)
+	}()
+	select {
+	case <-started:
+	case <-ctx.Done():
+		t.Fatal("the World did not start the admitted operation")
+	}
+	cancel()
+	select {
+	case got := <-response:
+		if !errors.Is(got.err, context.Canceled) || got.result.OperationID != "" || got.result.Code != "" {
+			t.Errorf("canceled caller received a partial actor result: %+v, %v", got.result, got.err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Error("the caller waited for the actor after cancellation")
+	}
+	resume()
+	select {
+	case <-actorDone:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the World did not finish the admitted operation")
+	}
+	result, replayed, conflict := w.staffReceiptFor("notice-cancel", "operator", cmd.OperationID, "1")
+	if !replayed || conflict || result.(control.NoticeResult).Code != "ok" ||
+		len(w.staffOps.notices) != 0 || w.staffOps.pending.Load() != 0 {
+		t.Fatal("the operation did not complete once and release its admission slot")
+	}
+}
 
 func TestQueueStaffRunsAndReleasesHandledRequest(t *testing.T) {
 	w := &World{commands: make(chan command, 1)}

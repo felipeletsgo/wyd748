@@ -1,5 +1,7 @@
 #include "D3D11Offscreen.h"
+#include "../internal/platform/windows/RenderStateScope.h"
 #include "../internal/render/d3d11/DeviceRecovery11.h"
+#include "../internal/render/d3d11/LegacyDrawState11.h"
 #include "../internal/render/d3d11/TerrainTexture11.h"
 #include "../internal/application/WrappedTexture.h"
 #include "../internal/render/d3d11/TexturedDraw11.h"
@@ -114,7 +116,7 @@ Model LoadArmor(ID3D11Device* device, const std::filesystem::path& path)
     Model model;
     XMStoreFloat4x4(&model.transform, world * view * projection);
     Require(model.geometry.Create(device, vertices.data(), plan.vertices,
-        indices.data() + size_t(range.FaceStart) * 3, range.FaceCount * 3), "Upload armor geometry");
+        indices.data() + range.FirstIndex(), range.FaceCount * 3), "Upload armor geometry");
     return model;
 }
 
@@ -189,6 +191,47 @@ void CheckRecoveryBudget()
     Check(!recovery.Pending() && recovery.Ready(1501), "Successful present did not replenish recovery");
 }
 
+void CheckLegacyDrawState()
+{
+    using namespace textured_draw11;
+    static_assert(D3DCULL_NONE == 1 && D3DCULL_CW == 2 && D3DCULL_CCW == 3);
+    static_assert(D3DBLEND_DESTCOLOR == 9 && D3DRS_INDEXEDVERTEXBLENDENABLE == 167 &&
+        D3DRS_ANTIALIASEDLINEENABLE == 176);
+    static_assert(legacy_draw_state11::CullMode(1) == Cull::None &&
+        legacy_draw_state11::CullMode(2) == Cull::Clockwise &&
+        legacy_draw_state11::CullMode(3) == Cull::CounterClockwise);
+
+    unsigned int state[256]{};
+    state[D3DRS_DESTBLEND] = 6;
+    state[D3DRS_SRCBLEND] = 2;
+    state[D3DRS_ALPHATESTENABLE] = 1;
+    state[D3DRS_ZWRITEENABLE] = 1;
+    state[D3DRS_ALPHAREF] = 170;
+    const auto draw = [&] {
+        const ScopedSkinRenderState drawState(state);
+        state[D3DRS_ALPHABLENDENABLE] = 1;
+        state[D3DRS_DESTBLEND] = 9;
+        state[D3DRS_SRCBLEND] = 5;
+        state[D3DRS_ZWRITEENABLE] = 0;
+        state[D3DRS_ALPHAREF] = 0;
+        Check(legacy_draw_state11::SkinBlend(state) == Blend::SourceAlphaDestinationColor,
+            "Raw destination-color state selected the wrong DX11 blend");
+        {
+            const ScopedRenderState<D3DRS_ALPHATESTENABLE, D3DRS_DESTBLEND> bodyState(state);
+            state[D3DRS_ALPHATESTENABLE] = 0;
+            state[D3DRS_DESTBLEND] = 2;
+            Check(legacy_draw_state11::SkinBlend(state) == Blend::Additive, "Additive body blend was not selected");
+        }
+        Check(state[D3DRS_ALPHATESTENABLE] == 1 && state[D3DRS_DESTBLEND] == 9,
+            "The cape inherited the body-only state");
+    };
+    draw();
+    Check(state[D3DRS_ALPHABLENDENABLE] == 0 && state[D3DRS_DESTBLEND] == 6 && state[D3DRS_SRCBLEND] == 2 &&
+        state[D3DRS_ZWRITEENABLE] == 1 && state[D3DRS_ALPHAREF] == 170,
+        "The next draw inherited an earlier draw's render state");
+    std::puts("Legacy cull and blend translation, nested draw state PASS");
+}
+
 void CheckAlphaAndDepth(Offscreen& screen, textured_draw11::Pipeline& pipeline)
 {
     // Two uncompressed BGRA texels, top origin and eight alpha bits. The
@@ -207,6 +250,14 @@ void CheckAlphaAndDepth(Offscreen& screen, textured_draw11::Pipeline& pipeline)
     options.colorKey = 0xFF000000;
     Require(texture_upload11::Load(screen.device.Get(), keyed, sizeof(keyed), options,
         decal.GetAddressOf()), "Upload color-key fixture");
+    ComPtr<ID3D11ShaderResourceView> tinyMipChain;
+    options.levels = 4;
+    Require(texture_upload11::Load(screen.device.Get(), keyed, sizeof(keyed), options,
+        tinyMipChain.GetAddressOf()), "Clamp mip levels for a 2x1 texture");
+    D3D11_SHADER_RESOURCE_VIEW_DESC mipView{};
+    tinyMipChain->GetDesc(&mipView);
+    Check(mipView.Texture2D.MipLevels == 2, "A 2x1 texture has exactly two mip levels");
+
     auto* previous = decal.Get();
     Check(FAILED(texture_upload11::Load(screen.device.Get(), keyed, 12, {}, &previous))
         && previous == decal.Get(), "Partial texture replaced the existing view");
@@ -246,12 +297,15 @@ void CheckAlphaAndDepth(Offscreen& screen, textured_draw11::Pipeline& pipeline)
     std::puts("Color key, alpha blend, depth ordering and rejection PASS");
 
     textured_draw11::WorldMeshStyle style;
-    style.surface.cull = textured_draw11::Cull::CounterClockwise;
+    style.surface.cull = legacy_draw_state11::CullMode(3);
     style.textureAlphaOnly = true;
     style.minAlpha = 170;
     screen.Begin(ClearColor);
     const textured_draw11::PassState pass;
-    Require(pipeline.DrawWorldMesh(screen.context.Get(), geometry, 3, 3, green.Get(), middle,
+    constexpr msa_load::Range secondFace{0, 1, 1, 0, ARRAYSIZE(quad)};
+    Check(msa_load::RangesFit(&secondFace, 1, ARRAYSIZE(quad), ARRAYSIZE(indices)),
+        "A nonzero first face must be a valid range");
+    Require(pipeline.DrawWorldMesh(screen.context.Get(), geometry, secondFace.FirstIndex(), 3, green.Get(), middle,
         Side, Side, pass, style), "Draw second world attribute range");
     Require(pipeline.DrawWorldMesh(screen.context.Get(), geometry, 0, 6, decal.Get(), front,
         Side, Side, pass, style), "Draw clipped foreground world attribute");
@@ -261,6 +315,36 @@ void CheckAlphaAndDepth(Offscreen& screen, textured_draw11::Pipeline& pipeline)
     Check(world[Side * 176 + 80] == 0xFF00FF00 && world[Side * 80 + 176] == Background,
         "World draw ignored its index range, cull direction, or alpha reference");
     std::puts("World attribute ranges, cull and alpha reference PASS");
+
+    for (const auto anisotropy : {8u, 1u, 8u}) {
+        for (const bool mipmapped : {true, false, true}) {
+            style.surface.anisotropy = anisotropy;
+            style.surface.frontMipmapped = mipmapped;
+            Require(pipeline.DrawWorldMesh(screen.context.Get(), geometry, 0, 6, green.Get(), middle,
+                Side, Side, pass, style), "Draw with the selected sampler pair");
+            ID3D11SamplerState* samplers[2]{};
+            screen.context->PSGetSamplers(0, ARRAYSIZE(samplers), samplers);
+            for (UINT slot = 0; slot < ARRAYSIZE(samplers); ++slot) {
+                ComPtr<ID3D11SamplerState> sampler;
+                sampler.Attach(samplers[slot]);
+                Check(sampler != nullptr, "World sampler was not bound");
+                D3D11_SAMPLER_DESC desc{};
+                sampler->GetDesc(&desc);
+                const bool useMipmaps = slot == 0 && mipmapped;
+                const auto filter = anisotropy > 1 ? D3D11_FILTER_ANISOTROPIC :
+                    (useMipmaps ? D3D11_FILTER_MIN_MAG_MIP_LINEAR : D3D11_FILTER_MIN_MAG_LINEAR_MIP_POINT);
+                const bool correct = desc.Filter == filter && (anisotropy == 1 || desc.MaxAnisotropy == anisotropy) &&
+                    desc.AddressU == D3D11_TEXTURE_ADDRESS_WRAP &&
+                    (useMipmaps ? desc.MaxLOD > 0.0f : desc.MaxLOD == 0.0f);
+                if (!correct)
+                    std::fprintf(stderr, "Sampler slot %u at %ux, mips %u: filter %u, anisotropy %u, address %u, max LOD %g\n",
+                        slot, anisotropy, useMipmaps ? 1u : 0u, static_cast<unsigned>(desc.Filter),
+                        desc.MaxAnisotropy, static_cast<unsigned>(desc.AddressU), static_cast<double>(desc.MaxLOD));
+                Check(correct, "Sampler key change selected the wrong anisotropy or mip settings");
+            }
+        }
+    }
+    std::puts("World sampler anisotropy and mip key changes PASS");
 }
 
 void CheckTextureCorpus(ID3D11Device* device, const std::filesystem::path& runtime)
@@ -306,6 +390,7 @@ int wmain(int argc, wchar_t* argv[])
         Offscreen screen(driver == L"warp" ? D3D_DRIVER_TYPE_WARP : D3D_DRIVER_TYPE_HARDWARE);
         textured_draw11::Pipeline pipeline;
         Require(pipeline.Create(screen.device.Get()), "Create textured pipeline");
+        CheckLegacyDrawState();
         CheckAlphaAndDepth(screen, pipeline);
         CheckRecoveryBudget();
         CheckTerrainRetry(screen, pipeline);

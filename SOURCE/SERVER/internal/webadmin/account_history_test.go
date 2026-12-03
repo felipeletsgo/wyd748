@@ -252,7 +252,7 @@ func TestServerLogsAndBackupsUseOnlyTheHelper(t *testing.T) {
 
 func TestLoginRetentionRunsWithAuditRetention(t *testing.T) {
 	h, _, _, audit := newTestHandler(t)
-	if deleted, more := h.pruneLogins(); deleted != 0 || more {
+	if deleted, more := h.pruneLogins(context.Background()); deleted != 0 || more {
 		t.Fatal("missing history store should be a no-op", deleted, more)
 	}
 	now := time.Date(2026, 10, 22, 4, 0, 0, 0, time.UTC)
@@ -264,7 +264,7 @@ func TestLoginRetentionRunsWithAuditRetention(t *testing.T) {
 	counts = append(counts, 7)
 	history := &testHistory{pruneCounts: counts}
 	h.cfg.AccountHistory = history
-	deleted, more := h.pruneLogins()
+	deleted, more := h.pruneLogins(context.Background())
 	if deleted != auditPruneBatch*auditPruneBatches || !more || history.pruned != auditPruneBatches {
 		t.Fatal("login prune exceeded its batch bound", deleted, more, history.pruned)
 	}
@@ -272,11 +272,11 @@ func TestLoginRetentionRunsWithAuditRetention(t *testing.T) {
 		history.pruneLimits[0] != auditPruneBatch {
 		t.Fatal("login prune used the wrong retention window or batch size", history.pruneCutoffs, history.pruneLimits)
 	}
-	if deleted, more := h.pruneLogins(); deleted != 7 || more {
+	if deleted, more := h.pruneLogins(context.Background()); deleted != 7 || more {
 		t.Fatal("login prune did not finish remaining rows", deleted, more)
 	}
 	history.pruneErr = errors.New("private database detail")
-	if deleted, more := h.pruneLogins(); deleted != 0 || more || strings.Contains(audit.String(), "private database detail") {
+	if deleted, more := h.pruneLogins(context.Background()); deleted != 0 || more || strings.Contains(audit.String(), "private database detail") {
 		t.Fatal("failed login prune exposed backend details", deleted, more, audit.String())
 	}
 }

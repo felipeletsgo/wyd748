@@ -691,6 +691,15 @@ int RunSceneDisconnectContractTests(int& checks)
         "movement publishes route and stop state only after the fallback bridge succeeds");
     const auto combatSource = LoadSource("SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanCombat.cpp");
     const auto dieBody = source_contract::Method(combatSource, "void TMHuman::Die()");
+    check(dieBody.find("if (g_pCurrentScene->m_pMyHuman == this && g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_FIELD)\n"
+        "    {\n        auto pFScene = static_cast<TMFieldScene*>(g_pCurrentScene);\n"
+        "        pFScene->m_dwLastDeadTime = g_pTimerManager->GetServerTime();\n"
+        "        pFScene->CloseInteractionsOnDeath();") != std::string::npos,
+        "only local field death closes interactions before respawn");
+    const auto removeMob = source_contract::Method(packetSource, "int TMHuman::OnPacketRemoveMob(MSG_STANDARD* pStd)");
+    check(source_contract::InOrder(removeMob.find("if (pScene->m_pMyHuman == this)"),
+        removeMob.find("pFScene->CloseActorInteractions(m_dwID);")),
+        "actor removal dispatches cleanup using the removed actor ID");
     check(!dieBody.empty() &&
         dieBody.find("routePoint = m_vecPosition;") != std::string::npos &&
         dieBody.find("m_nMaxRouteIndex = 0;") != std::string::npos &&
@@ -752,7 +761,8 @@ int RunSceneDisconnectContractTests(int& checks)
         "premium lists prepare hidden fallback panels while ordinary shops remain visible");
     const auto shopVisibility = source_contract::Method(merchantSource,
         "void TMFieldScene::SetVisibleShop(int bShow, bool showPanels)");
-    check(shopVisibility.find("const int panelsVisible = bShow && showPanels;") != std::string::npos &&
+    check(shopVisibility.find("const bool panelsVisible = bShow && showPanels && m_pShopPanel;") != std::string::npos &&
+        shopVisibility.find("if (panelsVisible || wasVisible)") != std::string::npos &&
         shopVisibility.find("m_pShopPanel->SetVisible(panelsVisible);") != std::string::npos &&
         shopVisibility.find("m_pInvenPanel->SetVisible(panelsVisible);") != std::string::npos &&
         shopVisibility.find("panelsVisible ? TMEGRIDTYPE::GRID_SELL : TMEGRIDTYPE::GRID_DEFAULT") != std::string::npos,
@@ -768,7 +778,8 @@ int RunSceneDisconnectContractTests(int& checks)
     const auto browserFailed = premiumTick.find("action.Kind == premium_nell::ActionKind::Failed");
     check(browserFailed != std::string::npos &&
         premiumTick.find("if (!m_premiumNellPending) SetVisibleShop(1);", browserFailed) != std::string::npos &&
-        shopVisibility.find("if (m_premiumNellPending) return;") != std::string::npos,
+        shopVisibility.find("if (bShow && m_premiumNellPending)") != std::string::npos &&
+        shopVisibility.find("if (!m_premiumNellPending)\n\t\t\tm_premiumShop.Close();") != std::string::npos,
         "asynchronous browser failure restores fallback without releasing a pending purchase");
     const auto skillBranch = shopListHandler.find("else if (pShopList->ShopType == 3)");
     const auto skillFirstItemGuard = shopListHandler.find(
@@ -1103,7 +1114,8 @@ int RunSceneDisconnectContractTests(int& checks)
     const auto carryCheckClear = carryBody.find("m_stTrade.MyCheck = 0;");
     const auto carryGridGuard = carryBody.find("if (!pScene->m_pGridInv)");
     const auto carryClose = carryBody.find("pScene->SetVisibleTrade(0);");
-    const auto carryToggle = carryBody.find("pScene->SetVisibleInventory();");
+    const auto carryTradeGuard = carryBody.find("if (pScene->m_pTradePanel && pScene->m_pTradePanel->IsVisible())");
+    const auto carryShow = carryBody.find("pScene->m_pInvenPanel->SetVisible(1);");
     check(carryBody.find("if (!pStd || !g_pObjectManager || pScene->m_pMyHuman != this)") < carryCopy &&
         carryBody.find("GetSceneType() != ESCENE_TYPE::ESCENE_FIELD") < carryCopy &&
         carryCopy != std::string::npos,
@@ -1115,53 +1127,47 @@ int RunSceneDisconnectContractTests(int& checks)
         carryClose != std::string::npos && carryOpponentClear < carryClose && carryCheckClear < carryClose &&
         source_contract::InOrder(carryClose, carryGridGuard),
         "Carry snapshot clears native trade flags before optional UI closure and the missing-grid return");
-    check(carryBody.find("if (pScene->m_pControlContainer)") < carryClose &&
-        carryBody.find("if (pScene->m_pTradePanel && pScene->m_pTradePanel->IsVisible() == 1)") == std::string::npos &&
-        carryClose != std::string::npos && carryToggle != std::string::npos &&
-        carryClose < carryToggle && source_contract::InOrder(carryToggle, carryBody.find("pScene->UpdateScoreUI(0);")) &&
-        source_contract::InOrder(carryToggle, carryGridGuard) &&
+    check(source_contract::InOrder(carryBody.find("if (pScene->m_pControlContainer)"), carryTradeGuard) &&
+        source_contract::InOrder(carryTradeGuard, carryClose) && source_contract::InOrder(carryClose, carryShow) &&
+        source_contract::InOrder(carryShow, carryBody.find("pScene->UpdateScoreUI(0);")) &&
+        carryBody.find("SetVisibleInventory") == std::string::npos &&
         carryBody.find("SendPacket") == std::string::npos,
-        "Carry snapshot closes even hidden trade state before the native inventory toggle and score projection");
+        "Carry snapshot closes visible Trade without closing other inventory peers or sending a quit");
     check(carryGridGuard != std::string::npos &&
         source_contract::InOrder(carryGridGuard, carryBody.find("pScene->m_pGridInv->Empty();")) &&
         source_contract::InOrder(carryBody.find("pScene->m_pGridInv->Empty();"), carryBody.find("new STRUCT_ITEM")) &&
         carryBody.find("nCarryIndex < 63") != std::string::npos &&
         carryBody.find("nCarryIndex % 9, nCarryIndex / 9") != std::string::npos &&
-        carryBody.find("SAFE_DELETE(pGridItem);") != std::string::npos,
+        carryBody.find("SAFE_DELETE(pGridItem);") != std::string::npos &&
+        source_contract::InOrder(carryBody.find("pScene->PrepareCarrySnapshot();"), carryBody.find("pScene->m_pGridInv->Empty();")) &&
+        source_contract::InOrder(carryBody.find("pScene->m_pGridInv->AddItem(pGridItem,"), carryBody.find("pScene->RefreshNativeMixCarry();")),
         "Carry snapshot retains alias cleanup, native 63-cell projection, and rejected-visual ownership");
-    const auto inventorySource = source_contract::Method(LoadSource("SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneInventory.cpp"),
+    const auto inventorySource = LoadSource("SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneInventory.cpp");
+    const auto inventoryCompat = source_contract::Method(inventorySource,
         "void TMFieldScene::SetVisibleInventory()");
-    const auto inventoryStart = inventorySource.find("void TMFieldScene::SetVisibleInventory()");
-    // The method is the native UI2 inventory path only.
-    const auto inventoryEnd = inventoryStart != std::string::npos ? inventorySource.size() : std::string::npos;
-    const auto inventoryCompat = inventoryStart != std::string::npos && inventoryEnd != std::string::npos
-        ? inventorySource.substr(inventoryStart, inventoryEnd - inventoryStart) : std::string{};
-    const auto inventoryTarget = inventoryCompat.find("const int visible = m_pInvenPanel->IsVisible() == 0;");
-    const auto inventoryAutoTrade = inventoryCompat.find("SetVisibleAutoTrade(0, 0);");
-    const auto inventoryGamble = inventoryCompat.find("SetVisibleGamble(0, 0);");
-    const auto inventoryClosing = inventoryCompat.find("if (!visible)");
-    check(inventoryTarget != std::string::npos && inventoryAutoTrade != std::string::npos &&
-        inventoryGamble != std::string::npos && inventoryTarget < inventoryAutoTrade &&
-        inventoryAutoTrade < inventoryGamble && source_contract::InOrder(inventoryGamble, inventoryClosing) &&
-        source_contract::InOrder(inventoryCompat.find("m_pInvenPanel->SetVisible(!visible);"), inventoryClosing),
-        "native UI2 inventory captures the toggle target before closing AutoTrade and Gamble");
-    check(source_contract::InOrder(inventoryCompat.find("if (m_pGambleStore && m_pGambleStore->IsVisible() == 1)"), inventoryTarget) &&
-        source_contract::InOrder(inventoryCompat.find("m_pInvenPanel->m_bVisible = 0;"), inventoryTarget) &&
-        source_contract::InOrder(inventoryCompat.find("if (m_pCPanel)"), inventoryTarget) &&
-        source_contract::InOrder(inventoryCompat.find("m_pCPanel->m_bVisible = 0;"), inventoryTarget),
-        "native Gamble visibility forces Inventory and Character hidden before deciding the inventory target");
-    check(inventoryClosing != std::string::npos &&
-        inventoryCompat.find("mixIndex <= 6") != std::string::npos &&
-        source_contract::InOrder(inventoryClosing, inventoryCompat.find("ClearNativeMix(mixIndex);")) &&
-        inventoryCompat.find("if (auto panel = GetNativeMixPanel(mixIndex))") != std::string::npos &&
-        inventoryCompat.find("SetVisibleNativeMix(") == std::string::npos,
-        "closing native inventory clears all six artisan packets and hides bound roots without recursive toggles");
-    check(inventoryCompat.find("m_pCargoPanel, m_pShopPanel, m_pHellgateStore, m_pInputGoldPanel") != std::string::npos &&
-        inventoryCompat.find("if (panel)") != std::string::npos &&
-        source_contract::InOrder(inventoryCompat.find("SetGridState();"), inventoryCompat.find("SetVisibleTrade(0);")) &&
-        inventoryCompat.find("if (m_pTradePanel && m_pTradePanel->IsVisible() == 1)") != std::string::npos &&
-        source_contract::InOrder(inventoryCompat.find("if (g_pCursor)"), inventoryCompat.find("g_pCursor->DetachItem();")),
-        "inventory closure hides only bound native peers and restores grids, trade, and cursor state");
+    const auto closePeers = source_contract::Method(inventorySource,
+        "void TMFieldScene::CloseInventoryPeers(const SPanel* nextPanel)");
+    const auto inventoryTarget = inventoryCompat.find("const bool visible = gambleVisible || !m_pInvenPanel->IsVisible();");
+    const auto inventoryClosing = inventoryCompat.find("CloseInventoryPeers();");
+    check(source_contract::InOrder(inventoryTarget, inventoryClosing) &&
+        source_contract::InOrder(closePeers.find("SetVisibleAutoTrade(0, 0);"), closePeers.find("SetVisibleCargo(0);")) &&
+        source_contract::InOrder(closePeers.find("SetVisibleAutoTrade(0, 0);"), closePeers.find("SetVisibleGamble(0, 0);")),
+        "Inventory preserves its toggle target and closes AutoTrade before other Carry owners");
+    check(inventoryCompat.find("if (gambleVisible && m_pCPanel)") != std::string::npos &&
+        source_contract::InOrder(inventoryClosing, inventoryCompat.find("m_pCPanel->SetVisible(0);")),
+        "opening Inventory from Gamble hides the character panel");
+    check(closePeers.find("panel && panel != nextPanel && panel->IsVisible()") != std::string::npos &&
+        closePeers.find("mixIndex <= 6") != std::string::npos &&
+        source_contract::InOrder(closePeers.find("shouldClose(GetNativeMixPanel(mixIndex))"),
+            closePeers.find("SetVisibleNativeMix(mixIndex, 0);")),
+        "the cascade closes each visible artisan through its packet and grid cleanup");
+    check(closePeers.find("SetInVisibleInputCoin();") != std::string::npos &&
+        closePeers.find("g_pCursor->DetachItem();") != std::string::npos &&
+        closePeers.find("SetVisibleTrade(0);") != std::string::npos &&
+        closePeers.find("SetVisibleShop(0);") != std::string::npos &&
+        closePeers.find("SetVisibleHellGateStore(0);") != std::string::npos &&
+        source_contract::InOrder(inventoryClosing, inventoryCompat.find("SetGridState();")),
+        "the cascade uses panel cleanup before restoring the plain inventory grid");
     check(inventoryCompat.find("FindControl(TMB_SKILL)") != std::string::npos &&
         inventoryCompat.find("skillButton->SetSelected(m_pSkillPanel && m_pSkillPanel->IsVisible());") != std::string::npos &&
         source_contract::InOrder(inventoryClosing, inventoryCompat.find("m_pInvenPanel->SetVisible(visible);")) &&
@@ -1265,13 +1271,14 @@ int RunSceneDisconnectContractTests(int& checks)
         coinValidate != std::string::npos && coinAction != std::string::npos &&
         coinAction == priceGuardEnd,
         "coin input scans, parses and validates before any mode action");
-    const auto priceEnd = controlSource.find("m_nLastAutoTradePos = -1;", priceStart);
-    const auto priceBody = priceStart != std::string::npos && priceEnd != std::string::npos
-        ? controlSource.substr(priceStart, priceEnd - priceStart) : std::string{};
-    const auto cargoPayloadGuard = priceBody.find("if (!pCargoItem || !pCargoItem->m_pItem)");
-    check(cargoPayloadGuard != std::string::npos &&
-        source_contract::InOrder(cargoPayloadGuard, priceBody.find("memcpy(&selectedItem, pCargoItem->m_pItem, sizeof(STRUCT_ITEM));")),
-        "seller offer preparation rejects a missing cargo payload before copying it");
+    const auto cargoSelection = controlSource.find("pCargoItem = GetAutoTradePriceItem();");
+    const auto cargoPayloadGuard = controlSource.find("if (!pCargoItem || !pCargoItem->m_pItem)", cargoSelection);
+    const auto cancelPrice = controlSource.find("SetInVisibleInputCoin();", cargoPayloadGuard);
+    check(source_contract::InOrder(cargoSelection, cargoPayloadGuard) &&
+        source_contract::InOrder(cargoPayloadGuard, cancelPrice) &&
+        source_contract::InOrder(cancelPrice, coinScan) &&
+        source_contract::InOrder(priceStart, controlSource.find("const STRUCT_ITEM selectedItem = *pCargoItem->m_pItem;", priceStart)),
+        "seller offer preparation cancels a stale cargo selection before validating the price or copying the item");
     const auto publishStart = controlSource.find("if (idwControlID == 667)");
     const auto publishSend = controlSource.find("SendOneMessage((char*)&m_stAutoTrade, sizeof(m_stAutoTrade));", publishStart);
     const auto publishBody = publishStart != std::string::npos && publishSend != std::string::npos
@@ -1542,16 +1549,19 @@ int RunSceneDisconnectContractTests(int& checks)
         "split dialog does not dereference an item invalidated by swap cleanup");
     const auto splitQuantityGuard = splitHandler.find("!field_interaction::IsValidStackSplitQuantity(");
     const auto splitSend = splitHandler.find("SendPacket(");
-    check(splitQuantityGuard != std::string::npos && splitSend != std::string::npos &&
-        splitQuantityGuard < splitSend &&
+    const auto splitSlotGuard = splitHandler.find("GetCarrySplitSlot(pSplitItem)");
+    check(source_contract::InOrder(splitGuard, splitSlotGuard) && source_contract::InOrder(splitSlotGuard, splitQuantityGuard) &&
+        source_contract::InOrder(splitQuantityGuard, splitSend) &&
+        splitHandler.find("stPacket.Parm1 = slot;") < splitSend &&
         splitHandler.find("SetInVisibleInputCoin();", splitSend) != std::string::npos &&
         splitHandler.find("PickupItem(") == std::string::npos,
-        "split validates quantity before send and closes selection without changing inventory");
+        "split rechecks slot ownership and quantity before sending without changing inventory");
     const auto closeSplit = source_contract::Method(LoadSource("SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneInventory.cpp"),
         "void TMFieldScene::SetInVisibleInputCoin()");
     check(!closeSplit.empty() && closeSplit.find("if (m_nCoinMsgType == 12)") != std::string::npos &&
         source_contract::InOrder(closeSplit.find("field_interaction::FindOwnedItem("), closeSplit.find("pSplitItem->m_GCObj.dwColor")) &&
         closeSplit.find("SGridControl::m_pSellItem = nullptr;") != std::string::npos &&
+        closeSplit.find("IsNativeMixCarryReserved(slot) ? 0xFFFF0000 : 0xFFFFFFFF") != std::string::npos &&
         closeSplit.find("m_nCoinMsgType = -1;") != std::string::npos,
         "closing a split clears its mode and alias and restores only a live item highlight");
     const auto compatInit = source_contract::Method(LoadSource("SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneUI.cpp"),
@@ -1596,16 +1606,18 @@ int RunSceneDisconnectContractTests(int& checks)
         "\t\tconst ExtractedFlow extractedFlow = OnShiftLeftButtonDown(bPtInRect, nCellX, nCellY, pFScene, extractedResult);")
         != std::string::npos, "shift-click split prompt is routed to its helper");
     const auto splitControlsGuard = splitPrompt.find("if (!pText || !pEdit || !pInputGold)" + splitReturnZero);
+    const auto openSplitEligibility = splitPrompt.find("GetCarrySplitSlot(pItem) < 0 || BASE_GetItemAmount(");
     check(!splitPrompt.empty() && splitControlsGuard != std::string::npos &&
         source_contract::InOrder(splitPrompt.find("if (!pFScene || !pFScene->m_pControlContainer)"), splitPrompt.find("SelectItem(")) &&
-        source_contract::InOrder(splitPrompt.find("if (!pItem || !pItem->m_pItem)"), splitPrompt.find("BASE_GetItemAmount(")) &&
+        source_contract::InOrder(openSplitEligibility, splitPrompt.find("pItem->m_GCObj.dwColor =")) &&
+        source_contract::InOrder(openSplitEligibility, splitPrompt.find("SetFocusedControl(pEdit)")) &&
         source_contract::InOrder(splitControlsGuard, splitPrompt.find("pItem->m_GCObj.dwColor =")) &&
         source_contract::InOrder(splitControlsGuard, splitPrompt.find("m_nCoinMsgType = 12;")) &&
         source_contract::InOrder(splitControlsGuard, splitPrompt.find("SGridControl::m_pSellItem = pItem;")) &&
         source_contract::InOrder(splitControlsGuard, splitPrompt.find("pText->SetText(")),
         "split prompt rejects missing controls before reserving or dereferencing dialog state");
     const auto splitSelection = splitPrompt.find("SelectItem(");
-    const auto splitHitGuard = splitPrompt.find("if (!bPtInRect || this != pFScene->m_pGridInv)" + splitReturnZero);
+    const auto splitHitGuard = splitPrompt.find("if (!bPtInRect || this != pFScene->m_pGridInv || m_eGridType != TMEGRIDTYPE::GRID_DEFAULT)" + splitReturnZero);
     const auto splitBusyGuard = splitPrompt.find("if (pInputGold->IsVisible())" + splitReturnZero);
     check(splitSelection != std::string::npos && splitHitGuard != std::string::npos &&
         splitHitGuard < splitSelection,
@@ -1622,7 +1634,7 @@ int RunSceneDisconnectContractTests(int& checks)
         != std::string::npos, "trade item routes the auto-trade price prompt to its helper");
     check(!pricePrompt.empty() && priceControlsGuard != std::string::npos && priceSlotGuard != std::string::npos &&
         priceControlsGuard < priceSlotGuard &&
-        source_contract::InOrder(priceSlotGuard, pricePrompt.find("pItem->m_GCObj.dwColor = 0xFFFF00FF;")) &&
+        source_contract::InOrder(priceSlotGuard, pricePrompt.find("pItem->m_GCObj.dwColor = TMFieldScene::AutoTradePriceSelectionColor;")) &&
         source_contract::InOrder(priceSlotGuard, pricePrompt.find("m_nCoinMsgType = 4;")) &&
         source_contract::InOrder(priceSlotGuard, pricePrompt.find("m_nLastAutoTradePos = cargoSlot;")) &&
         source_contract::InOrder(priceSlotGuard, pricePrompt.find("pText->SetText(")),
@@ -1675,7 +1687,7 @@ int RunSceneDisconnectContractTests(int& checks)
             "%s%s", sizeof("%s%s"), malformedName, sizeof(malformedName)),
         "sell prompt rejects output overflow and ambiguous templates");
     check(gridSource.find("sprintf(szMessage, g_pMessageStringTable[342]") == std::string::npos &&
-        gridSource.find("WYD748_FormatSellConfirmation(szMessage, pItem)") != std::string::npos &&
+        gridSource.find("WYD748_FormatSellConfirmation(message, pItem)") != std::string::npos &&
         gridSource.find("WYD748_FormatSellConfirmation(szMessage, SGridControl::m_pSellItem)") != std::string::npos,
         "both sell interactions and the drag path use the bounded formatter");
 
@@ -1828,9 +1840,13 @@ int RunSceneDisconnectContractTests(int& checks)
         "void SGridControl::FrameMove2(stGeomList* pDrawList, TMVector2 ivParentPos, int inParentLayer, int nFlag)"));
     const auto centeredBranch = gridFrame.find("if (isCenteredSingleCellGrid)");
     const auto centeredDraw = gridFrame.find("FrameMoveAtCenter748(", centeredBranch);
-    check(centeredBranch != std::string::npos && centeredDraw != std::string::npos &&
-        gridFrame.substr(centeredBranch, centeredDraw - centeredBranch).find("m_GCEnable") == std::string::npos,
-        "occupied trade slots keep the FieldScene2 receptacle instead of an opaque black backdrop");
+    const auto emptySlot = gridFrame.find("if (!m_pItemList[0])", centeredBranch);
+    const auto shopSlot = gridFrame.find("m_dwControlID >= TMG_ATRADE_MY1 && m_dwControlID <= TMG_ATRADE_MY12 && m_nTradeMoney > 0", centeredBranch);
+    const auto tint = gridFrame.find("m_GCEnable.dwColor = 0x66000000;", shopSlot);
+    const auto tintDraw = gridFrame.find("AddRenderControlItem(pDrawList, &m_GCEnable, inParentLayer)", tint);
+    check(source_contract::InOrder(emptySlot, shopSlot) && source_contract::InOrder(shopSlot, tint) &&
+        source_contract::InOrder(tint, tintDraw) && source_contract::InOrder(tintDraw, centeredDraw),
+        "only occupied Auto Trade slots draw a translucent shade before their item");
     // Guild marks: bytes are downloaded off-thread, textures are created on the
     // render thread, the untrusted BMP header is bounded, the address is the
     // WYD-Go site and other characters receive their mark on CreateMob.
@@ -1972,9 +1988,9 @@ int RunSceneDisconnectContractTests(int& checks)
         "scrollbar construction attaches each allocation before allocating the next panel");
     // FUN_0040586f, UI mode 2: up 423, down 424, thumb 425, track 426, added
     // in that order; the 7.69 sets 174..176/510 are absent or wrong in 7.48.
-    const auto nativeUp = rcScrollSource.find("m_pUpPanel = attachPanel(new SPanel(423, x, 0.0f, 10.0f, m_nBtnSize, 0xAAAA00FF");
+    const auto nativeUp = rcScrollSource.find("m_pUpPanel = attachPanel(new SPanel(423, x, 0.0f, 10.0f, buttonSize, 0xAAAA00FF");
     const auto nativeDown = rcScrollSource.find("m_pDownPanel = attachPanel(new SPanel(424, x, scrollbar_layout::DownArrowY(inHeight, 1.0f), 10.0f");
-    const auto nativeThumb = rcScrollSource.find("m_pBar = attachPanel(new SPanel(425, x + 1.0f, 0.0f, 10.0f - 2.0f, m_nBtnSize, 0xFFFFFFFF");
+    const auto nativeThumb = rcScrollSource.find("m_pBar = attachPanel(new SPanel(425, x + 1.0f, 0.0f, 10.0f - 2.0f, buttonSize, 0xFFFFFFFF");
     const auto nativeTrack = rcScrollSource.find("m_pBackground1 = attachPanel(new SPanel(426, x, 0.0f, 10.0f, inHeight, 0xFFFFFFFF");
     check(rcScrollSource.find("if (m_dwStyle == 0 && g_UIVer == 2)") != std::string::npos &&
         nativeUp != std::string::npos && source_contract::InOrder(nativeUp, nativeDown) && source_contract::InOrder(nativeDown, nativeThumb) && source_contract::InOrder(nativeThumb, nativeTrack),
@@ -1999,7 +2015,7 @@ int RunSceneDisconnectContractTests(int& checks)
     }
     const auto rcFontSource = LoadSource("SOURCE/CLIENT/TMProject748/internal/platform/windows/TMFont2.cpp");
     const auto raster = source_contract::Method(rcFontSource, "int TMFont2::Rasterize()");
-    const auto upload = raster.find("if (FAILED(m_mask.Get()->Update(renderer->Context(), g_pDevice->m_pBitmapBits,");
+    const auto upload = raster.find("if (FAILED(m_mask.Get()->Update(renderer->Context(), bitmapBits, bitmapWidth,");
     check(source_contract::InOrder(raster.find("m_mask.Store("), upload) &&
         source_contract::InOrder(upload, raster.find("return failTexture();", upload)) &&
         raster.find("m_mask.Reset();") != std::string::npos &&
@@ -2816,7 +2832,7 @@ int RunSceneDisconnectContractTests(int& checks)
         // windows may run at once; the server limits authenticated clients per IP.
         const auto paths = LoadSource("SOURCE/CLIENT/TMProject748/internal/platform/windows/TMPaths.h");
         const auto app = LoadSource("SOURCE/CLIENT/TMProject748/internal/app/scenes/NewApp.cpp");
-        check(paths.find("GameWindow_Title = \"WYD 7.48\";") != std::string::npos,
+        check(paths.find("GameWindow_Title = L\"WYD 7.48\";") != std::string::npos,
             "the game window is titled WYD 7.48");
         check(!app.empty() && app.find("FindWindowA(") == std::string::npos,
             "the client has no single-instance gate");
@@ -2854,9 +2870,11 @@ int RunSceneDisconnectContractTests(int& checks)
     {
         // A buff that SkillUse consumed without casting must not stall the
         // C.C. loop: only a recorded cast ends the frame.
-        const auto skillUse = ccModeScene.find("SkillUse(nSX, nSY, GroundGetPickPos(), dwServerTime, 1, 0);");
+        const auto buffScan = ccModeScene.find("if (cc_mode::IsAutomaticBuff(idxSkill))");
+        const auto skillUse = ccModeScene.find("SkillUse(nSX, nSY, GroundGetPickPos(), dwServerTime, 0, targetsSelf ? m_pMyHuman : nullptr,", buffScan);
         const auto castCheck = ccModeScene.find("if (m_dwSkillLastTime[idxSkill] != lastCast)", skillUse);
         check(skillUse != std::string::npos && castCheck != std::string::npos &&
+            ccModeScene.find("skill_request::Invocation::Automatic);", skillUse) < castCheck &&
             ccModeScene.find("cc_mode::BuffDelayMs(") == std::string::npos &&
             ccModeScene.find("!IsSkillCoolingDown(static_cast<unsigned char>(idxSkill), dwServerTime)") != std::string::npos &&
             ccModeScene.find("restoreManualTarget();", skillUse) < castCheck &&
@@ -2873,6 +2891,8 @@ int RunSceneDisconnectContractTests(int& checks)
             source_contract::InOrder(mpPotion, hunger) && source_contract::InOrder(hunger, buffs) && source_contract::InOrder(buffs, support) && support < physicalAttack &&
             physicalAttack != std::string::npos,
             "reference order is mount HP, potions, hunger, buffs, support stop, attacks");
+        check(ccModeScene.find("g_GameAuto_mountValue > 0 && cc_mode::Hungry(nMountFeed) && FeedMount()") != std::string::npos,
+            "DA-03 the feed switch disables the hunger branch as well as the HP threshold");
     }
     check(ccModeScene.find("ui_text::RowOr(g_UIString, ui_text::kCombatOff, \"Off\")") != std::string::npos &&
         ccModeScene.find("ui_text::RowOr(g_UIString, ui_text::kCombatPhysical, \"Physical\")") != std::string::npos &&

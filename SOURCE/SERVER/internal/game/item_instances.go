@@ -54,6 +54,7 @@ type ItemInstance struct {
 	HellGateValidLichMask   uint8
 	HellGateWrongLich       bool
 	HellGateDionysHP        uint32
+	HellGatePendingRewards  []model.HellGateRewardClaim
 	// Terrain-only reverse distances are shared by the defense population.
 	// They are rebuilt after restoration or when the protector changes tile.
 	HellGateRouteTarget    [2]uint16
@@ -123,14 +124,14 @@ func (w *World) nextItemInstanceRuntimeID(cfg *model.VolatileInstance) string {
 	if base == "" || w == nil {
 		return base
 	}
-	if _, occupied := w.itemInstances[base]; !occupied {
-		return base
-	}
+	candidate := base
 	for suffix := 1; ; suffix++ {
-		candidate := fmt.Sprintf("%s:%d", base, suffix)
-		if _, occupied := w.itemInstances[candidate]; !occupied {
+		_, occupied := w.itemInstances[candidate]
+		_, unclaimed := w.waterGroundRewards[candidate]
+		if !occupied && !unclaimed {
 			return candidate
 		}
+		candidate = fmt.Sprintf("%s:%d", base, suffix)
 	}
 }
 
@@ -935,23 +936,19 @@ func (w *World) instanceMobStepAllowed(m *Mob, x, y uint16) bool {
 	return chebyshev(x, y, areaX, areaY) <= radius
 }
 
-func (w *World) instanceMobTargetAllowed(m *Mob, p *Player) bool {
-	if p == nil || !validMobTargetAt(p, w.now()) {
-		return false
-	}
-	return instanceMemberInStage(w.instanceForMob(m), p)
-}
-
 func (w *World) nearestInstanceMember(m *Mob) *Player {
 	inst := w.instanceForMob(m)
-	if inst == nil {
+	stage, ok := instanceStageForMob(inst)
+	if !ok || stage.AreaRadius <= 0 {
 		return nil
 	}
+	areaX, areaY := instanceStageAreaCenter(stage)
 	var best *Player
 	bestDistance := int(^uint(0) >> 1)
+	// The scan already enumerates the authoritative members of this room.
 	for _, id := range inst.MemberIDs {
 		p := w.playersByID[id]
-		if !w.instanceMobTargetAllowed(m, p) {
+		if !validMobTargetAt(p, w.now()) || chebyshev(p.X, p.Y, areaX, areaY) > stage.AreaRadius {
 			continue
 		}
 		distance := chebyshev(m.X, m.Y, p.X, p.Y)
@@ -967,12 +964,14 @@ func (w *World) instanceMobHasNearbyMember(m *Mob, radius int) bool {
 		return false
 	}
 	inst := w.instanceForMob(m)
-	if inst == nil {
+	stage, ok := instanceStageForMob(inst)
+	if !ok || stage.AreaRadius <= 0 {
 		return false
 	}
+	areaX, areaY := instanceStageAreaCenter(stage)
 	for _, id := range inst.MemberIDs {
 		p := w.playersByID[id]
-		if w.instanceMobTargetAllowed(m, p) &&
+		if validMobTargetAt(p, w.now()) && chebyshev(p.X, p.Y, areaX, areaY) <= stage.AreaRadius &&
 			chebyshev(m.X, m.Y, p.X, p.Y) <= radius {
 			return true
 		}
@@ -1841,10 +1840,10 @@ func stageMobCount(stage model.VolatileInstanceStage) int {
 
 // moveInstanceMembersAtomic changes the group's room in one commit. Individual
 // teleportPlayer calls could strand half the group on a PostgreSQL failure.
-// then runs after the move is durable and published; rejected runs after a
-// certified rejection under the coordinator, once positions were restored.
+// restoreStage restores any prepared stage together with the positions.
+// then runs after the move is durable; rejected runs on certified rejection.
 func (w *World) moveInstanceMembersAtomic(inst *ItemInstance, stage model.VolatileInstanceStage,
-	then, rejected func()) bool {
+	restoreStage, then, rejected func()) bool {
 	if inst == nil {
 		return false
 	}
@@ -1884,6 +1883,9 @@ func (w *World) moveInstanceMembersAtomic(inst *ItemInstance, stage model.Volati
 		}
 	}
 	restore := func() {
+		if restoreStage != nil {
+			restoreStage()
+		}
 		for _, old := range oldPositions {
 			old.player.X, old.player.Y = old.x, old.y
 			old.player.Char.X, old.player.Char.Y = old.x, old.y
@@ -2053,10 +2055,10 @@ func (w *World) spawnItemInstanceStageThen(inst *ItemInstance, stageIndex int, n
 		}
 		return 0, 0, false
 	}
-	rollback := func() {
-		// Mobs are not published or spatially registered yet. With publish=true,
-		// rollbackItemInstanceMobs remains safe if a future publisher is added.
-		w.rollbackItemInstanceMobs(created, false)
+	releaseWave := func() {
+		for _, mob := range created {
+			delete(w.criticalSummonIDs, mob.ID)
+		}
 	}
 	for _, spawn := range stage.Spawns {
 		def := w.npcDefByName(spawn.NPC)
@@ -2069,12 +2071,12 @@ func (w *World) spawnItemInstanceStageThen(inst *ItemInstance, stageIndex int, n
 			// No blocked-tile fallback: invalid terrain or overlapping mobs would
 			// make the wave impossible to target.
 			if !ok {
-				rollback()
+				releaseWave()
 				return false, false
 			}
 			mobID := w.allocMobID()
 			if mobID == 0 {
-				rollback()
+				releaseWave()
 				return false, false
 			}
 			runtimeID := inst.RuntimeID
@@ -2083,8 +2085,10 @@ func (w *World) spawnItemInstanceStageThen(inst *ItemInstance, stageIndex int, n
 			}
 			mob := &Mob{ID: mobID, Def: def, X: x, Y: y,
 				HP: def.Score.MaxHP, GenerIndex: -1, InstanceID: runtimeID}
-			w.appendMobInstance(mob)
-			w.mobsByID[mob.ID] = mob
+			if w.criticalSummonIDs == nil {
+				w.criticalSummonIDs = make(map[uint16]*Mob)
+			}
+			w.criticalSummonIDs[mob.ID] = mob
 			reserved[uint32(x)<<16|uint32(y)] = struct{}{}
 			created = append(created, mob)
 			if scheduledNightmare(inst) {
@@ -2094,10 +2098,10 @@ func (w *World) spawnItemInstanceStageThen(inst *ItemInstance, stageIndex int, n
 		}
 	}
 	oldInstance := *inst
-	// Make the new stage authoritative before movement so the position commit
-	// and the instance snapshot are written together.
+	// Prepare the stage for the position commit. The coordinator restores the
+	// previous stage before admitting the detached proposal.
+	restoreStage := func() { *inst = oldInstance }
 	inst.CurrentStage = stageIndex
-	w.rollMagicChamberRune(inst, stageIndex)
 	newMobIDs := make(map[uint16]struct{}, len(created))
 	for _, mob := range created {
 		newMobIDs[mob.ID] = struct{}{}
@@ -2125,7 +2129,11 @@ func (w *World) spawnItemInstanceStageThen(inst *ItemInstance, stageIndex int, n
 	}
 	setInstanceCombatDeadline(inst, deadline)
 	finish := func() {
+		releaseWave()
+		w.rollMagicChamberRune(inst, stageIndex)
 		for _, mob := range created {
+			w.appendMobInstance(mob)
+			w.mobsByID[mob.ID] = mob
 			if publish {
 				w.publishMobSpawn(mob)
 			} else {
@@ -2144,18 +2152,17 @@ func (w *World) spawnItemInstanceStageThen(inst *ItemInstance, stageIndex int, n
 		}
 	}
 	if move {
-		undoStage := func() {
-			*inst = oldInstance
-			rollback()
+		rejected := func() {
+			releaseWave()
 			log.Printf("INSTANCE %q: room %d transition rejected by persistence",
 				inst.Config.ID, stageIndex+1)
 			if undo != nil {
 				undo()
 			}
 		}
-		if !w.moveInstanceMembersAtomic(inst, stage, finish, undoStage) {
-			*inst = oldInstance
-			rollback()
+		if !w.moveInstanceMembersAtomic(inst, stage, restoreStage, finish, rejected) {
+			restoreStage()
+			releaseWave()
 			log.Printf("INSTANCE %q: atomic group movement failed for room %d",
 				inst.Config.ID, stageIndex+1)
 			return false, true
@@ -2326,19 +2333,28 @@ func (w *World) grantItemInstanceReward(inst *ItemInstance, now time.Time) (item
 		if w.groundItems == nil {
 			w.groundItems = make(map[uint16]*GroundItem)
 		}
-		ground := w.createGroundDropCell(leader.X, leader.Y, reward, true, inst.RuntimeID, ownerOf(leader))
+		runtimeID := inst.RuntimeID
+		if runtimeID == "" {
+			runtimeID = inst.Config.ID
+		}
+		ground := w.createGroundDropCell(leader.X, leader.Y, reward, false, runtimeID, ownerOf(leader))
 		if ground == nil {
+			return itemInstanceRewardReceipt{}, false
+		}
+		if !w.retainWaterGroundReward(inst, runtimeID, ground) {
+			w.unregisterGroundItem(ground)
 			return itemInstanceRewardReceipt{}, false
 		}
 		finish()
 		if err := persistRewardState(leader.Account); err != nil {
-			w.publishItemRemove(ground)
+			delete(w.waterGroundRewards, ground.waterRewardRuntime)
 			w.unregisterGroundItem(ground)
 			inst.RewardGranted, inst.ExitAt, inst.ExitDeadline = oldRewardGranted, oldExitAt, oldExitDeadline
 			log.Printf("INSTANCE %q: save ground reward %d: %v",
 				inst.Config.ID, inst.Config.RewardItem, err)
 			return itemInstanceRewardReceipt{}, false
 		}
+		w.publishItemSpawn(ground)
 		leader.Session.Send(wire.MessagePanel(w.msgFor(leader, "_WG_Inventory_Full_Next_Water_Scroll_Was")))
 		return itemInstanceRewardReceipt{}, true
 	}
@@ -2477,7 +2493,7 @@ func (w *World) onItemInstanceMobKilled(m *Mob, now time.Time) {
 			setInstanceCombatDeadline(inst, now)
 			return
 		}
-		if w.spawnMagicChamberRuneBonus(inst, stages[inst.CurrentStage], now) {
+		if w.advanceMagicChamberRuneBonus(inst, stages[inst.CurrentStage], now) {
 			w.markInstanceRuntimeDirty(inst.RuntimeID)
 			return
 		}
@@ -2489,8 +2505,7 @@ func (w *World) onItemInstanceMobKilled(m *Mob, now time.Time) {
 					now = committedAt
 				}
 				deadline := now.Add(instanceQuestionDuration)
-				inst.QuizAt = deadline
-				inst.QuizDeadline = deadline
+				w.openInstanceQuiz(inst, deadline)
 				inst.TransitionAt = time.Time{}
 				inst.TransitionDeadline = time.Time{}
 				for _, id := range inst.MemberIDs {
@@ -2570,13 +2585,14 @@ func (w *World) resolveItemInstanceQuiz(inst *ItemInstance, now time.Time) bool 
 	states := make([]state, 0, len(inst.MemberIDs))
 	accounts := make([]*model.Account, 0, len(inst.MemberIDs))
 	seenAccounts := make(map[*model.Account]struct{}, len(inst.MemberIDs))
+	answers := w.captureInstanceQuizAnswers(inst, quiz, now)
 	for _, id := range inst.MemberIDs {
 		p := w.playersByID[id]
 		if p == nil || !p.InWorld || p.Char == nil || p.Account == nil {
 			continue
 		}
 		current := state{player: p, char: cloneCharacterState(p.Char), x: p.X, y: p.Y}
-		current.ok = instanceQuizCorrect(p, quiz)
+		current.ok = answers.correct(p)
 		if current.ok && quiz.RewardExp > 0 {
 			oldHP, oldMP := playerCurHP(p.Char), playerCurMP(p.Char)
 			current.levels, current.exp = grantExp(p.Char, quiz.RewardExp)
@@ -2597,6 +2613,7 @@ func (w *World) resolveItemInstanceQuiz(inst *ItemInstance, now time.Time) bool 
 		}
 	}
 	if len(states) == 0 {
+		delete(w.instanceQuizAnswers, inst)
 		inst.MemberIDs = nil
 		inst.QuizAt = time.Time{}
 		inst.QuizDeadline = time.Time{}
@@ -2636,6 +2653,7 @@ func (w *World) resolveItemInstanceQuiz(inst *ItemInstance, now time.Time) bool 
 		}
 	}
 	return w.commitInstanceMutation("instance quiz answer", accounts, restore, func() {
+		delete(w.instanceQuizAnswers, inst)
 		// Close every member's question before result publication can send
 		// party updates or EXP packets to another member.
 		for _, result := range states {
@@ -2672,6 +2690,11 @@ func (w *World) resolveItemInstanceQuiz(inst *ItemInstance, now time.Time) bool 
 }
 
 func (w *World) tickItemInstances(now time.Time) {
+	for inst, answers := range w.instanceQuizAnswers {
+		if w.itemInstances[inst.RuntimeID] != inst || inst.QuizAt.IsZero() || !answers.matches(inst) {
+			delete(w.instanceQuizAnswers, inst)
+		}
+	}
 	// Only a whole-aggregate write stops every room (W8). A room whose own
 	// write is pending waits; the other rooms keep their timers.
 	if w.criticalInstanceWholeReserved() {
@@ -2715,10 +2738,7 @@ func (w *World) tickItemInstances(now time.Time) {
 			hardExpired = true
 			w.markInstanceRuntimeDirty(inst.RuntimeID)
 		}
-		quizDeadline := inst.QuizDeadline
-		if quizDeadline.IsZero() {
-			quizDeadline = inst.QuizAt
-		}
+		quizDeadline := instanceQuizDeadline(inst)
 		transitionDeadline := inst.TransitionDeadline
 		if transitionDeadline.IsZero() {
 			transitionDeadline = inst.TransitionAt
@@ -2734,8 +2754,8 @@ func (w *World) tickItemInstances(now time.Time) {
 				}
 				setInstanceCombatDeadline(inst, now)
 			}
-			if !inst.QuizAt.IsZero() && !now.Before(inst.QuizDeadline) {
-				if !w.resolveBigCubeQuestion(inst, now) {
+			if !inst.QuizAt.IsZero() && !now.Before(quizDeadline) {
+				if !w.resolveBigCubeQuestion(inst, now) || w.criticalInstanceRuntimeReserved(id) {
 					continue
 				}
 				transitionDeadline = inst.TransitionDeadline
@@ -2758,32 +2778,42 @@ func (w *World) tickItemInstances(now time.Time) {
 			}
 		}
 		if !hardExpired && !scheduleExpired && !inst.TransitionAt.IsZero() && !now.Before(transitionDeadline) {
-			previousStage := inst.CurrentStage
-			if ok, retryable := w.spawnItemInstanceStage(inst, previousStage+1, now, true, true); !ok {
+			var afterStage func()
+			if isBigCubeInstance(inst) {
+				afterStage = func() {
+					if !w.startBigCubeQuestion(inst, now) {
+						setInstanceCombatDeadline(inst, w.now())
+					}
+				}
+			}
+			if ok, retryable := w.spawnItemInstanceStageThen(inst, inst.CurrentStage+1, now, true, true, afterStage, nil); !ok {
 				if retryable {
 					// A movement persistence failure is retryable. Retain the
 					// transition until the next tick.
 					continue
 				}
-				// The group moved but the next wave could not be materialized.
-				// Remaining=0 with a future clock would incorrectly grant an
+				// The next wave could not be prepared. Remaining=0 with a
+				// future clock would incorrectly grant an
 				// unearned reward. Close the execution in this tick.
 				inst.TransitionAt = time.Time{}
 				inst.QuizAt = time.Time{}
 				inst.TransitionDeadline = time.Time{}
 				inst.QuizDeadline = time.Time{}
 				setInstanceCombatDeadline(inst, now)
-			} else if isBigCubeInstance(inst) && !w.startBigCubeQuestion(inst, now) {
-				setInstanceCombatDeadline(inst, now)
+			} else if w.criticalInstanceRuntimeReserved(id) {
+				continue
 			}
 		}
 		combatDeadline := instanceCombatDeadline(inst)
 		combatExpired := !combatDeadline.IsZero() && !now.Before(combatDeadline)
+		if !combatExpired && !hardExpired && !scheduleExpired && w.tickMagicChamberRuneBonus(inst, now) {
+			continue
+		}
 		sharedTimed := sharedTimedInstance(inst.Config) &&
 			instanceFinishPolicy(inst.Config) == "respawn_until_timeout"
 		linearCompletion := instanceCompletesOnClear(inst)
 		if (hellGateAcceptsFinalState(inst) || linearCompletion) && inst.Remaining == 0 && inst.TransitionAt.IsZero() && inst.QuizAt.IsZero() &&
-			inst.ExitAt.IsZero() && (hellGateAcceptsFinalState(inst) || now.Before(combatDeadline)) {
+			inst.ExitAt.IsZero() && !combatExpired && !hardExpired && !scheduleExpired {
 			w.completeItemInstance(inst, now)
 			if w.criticalInstanceWholeReserved() {
 				return
@@ -2894,8 +2924,8 @@ func (w *World) closeItemInstance(id string) {
 	log.Printf("INSTANCE %q closed", id)
 }
 
-// queueCriticalInstanceExit moves every remaining member of an expired room
-// to its exit in one account/instance transaction, then closes the room.
+// queueCriticalInstanceExit moves remaining members in one account/instance
+// transaction. Settled Rune Track rooms can leave busy members for later.
 func (w *World) queueCriticalInstanceExit(id string, inst *ItemInstance) {
 	type moved struct {
 		player *Player
@@ -2905,10 +2935,17 @@ func (w *World) queueCriticalInstanceExit(id string, inst *ItemInstance) {
 	var players []moved
 	var accounts []*model.Account
 	seen := make(map[*model.Account]bool)
+	partial := inst.RuneTrack != nil && inst.RuneTrack.Settled
+	var waitingIDs []uint16
+	var waitingUIDs []string
+	memberIDs, memberUIDs := inst.MemberIDs, inst.MemberCharacterUIDs
+	leaderID, leaderUID := inst.LeaderID, inst.LeaderCharacterUID
 	hadInst := w.itemInstances[id] == inst
 	pendingMembers, hadPendingMembers := w.pendingInstanceMembers[id]
 	pendingLeader, hadPendingLeader := w.pendingInstanceLeaders[id]
 	restore := func() {
+		inst.MemberIDs, inst.MemberCharacterUIDs = memberIDs, memberUIDs
+		inst.LeaderID, inst.LeaderCharacterUID = leaderID, leaderUID
 		if hadInst {
 			if w.itemInstances == nil {
 				w.itemInstances = make(map[string]*ItemInstance)
@@ -2938,8 +2975,16 @@ func (w *World) queueCriticalInstanceExit(id string, inst *ItemInstance) {
 		if member == nil || !member.InWorld || w.playerInOtherItemInstance(playerID, inst) {
 			continue
 		}
+		if partial && w.runeTrackPartyFor(inst, member) < 0 {
+			continue
+		}
 		x, y, ok := w.resolvePlayerTeleportDestination(member, inst.Config.ExitX, inst.Config.ExitY)
 		if !ok || w.criticalPlayerReserved(member) {
+			if partial {
+				waitingIDs = append(waitingIDs, playerID)
+				waitingUIDs = append(waitingUIDs, member.Char.UID)
+				continue
+			}
 			restore()
 			return
 		}
@@ -2952,13 +2997,24 @@ func (w *World) queueCriticalInstanceExit(id string, inst *ItemInstance) {
 			accounts = append(accounts, member.Account)
 		}
 	}
-	if hadInst {
+	closing := len(waitingIDs) == 0
+	if !closing {
+		if len(players) == 0 {
+			return
+		}
+		inst.MemberIDs, inst.MemberCharacterUIDs = waitingIDs, waitingUIDs
+		if !itemInstanceHasMember(inst, leaderID) {
+			inst.LeaderID, inst.LeaderCharacterUID = waitingIDs[0], waitingUIDs[0]
+		}
+	} else if hadInst {
 		delete(w.itemInstances, id)
 		delete(w.pendingInstanceMembers, id)
 		delete(w.pendingInstanceLeaders, id)
 	}
 	w.commitInstanceMutation("instance exit", accounts, restore, func() {
-		w.retireItemInstanceEntities(inst)
+		if closing {
+			w.retireItemInstanceEntities(inst)
+		}
 		for _, m := range players {
 			p := m.player
 			clearAirMove(p)
@@ -2969,7 +3025,7 @@ func (w *World) queueCriticalInstanceExit(id string, inst *ItemInstance) {
 				p.Session.Send(wire.StandardParm(wire.OpInstanceMobs, instanceSignalID, 0))
 			}
 		}
-		if hadInst && (w.itemInstances[id] == nil || w.itemInstances[id] == inst) {
+		if closing && hadInst && (w.itemInstances[id] == nil || w.itemInstances[id] == inst) {
 			w.closeItemInstance(id)
 			if w.criticalWrites != nil {
 				delete(w.instanceDirtyRuntimes, id)

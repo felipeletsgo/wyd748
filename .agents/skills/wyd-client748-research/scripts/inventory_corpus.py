@@ -48,7 +48,7 @@ def source_inventory_summary(inventory_dir: Path) -> list[str]:
         "",
         "- Arquivos: `source-files.tsv`",
         "- Símbolos: `source-symbols.tsv`",
-        "- Escopo: `tmproject/TMProject748`, incluindo headers, testes e a fronteira `Dependencies/`",
+        "- Scope: `SOURCE/CLIENT/TMProject748`, including headers, tests, and the `Dependencies/` boundary",
         f"- Arquivos encontrados: **{len(files)}** (**{ownership['PRODUCT']}** produto, **{ownership['TEST']}** testes, **{ownership['GENERATED']}** gerado e **{ownership['THIRD_PARTY']}** terceiros)",
         f"- Linhas físicas classificadas: **{integer_sum('lines')}**",
         f"- Símbolos indexados: **{len(symbols)}** (**{kinds['function']}** definições, **{kinds['declaration']}** declarações, **{kinds['lambda']}** lambdas e **{kinds['macro']}** macros funcionais)",
@@ -266,7 +266,7 @@ def resolve_documented_entries(
 
 def source_reference_counts(repo: Path) -> Counter[str]:
     counts: Counter[str] = Counter()
-    source_root = repo / "tmproject" / "TMProject748"
+    source_root = repo / "SOURCE" / "CLIENT" / "TMProject748"
     if not source_root.is_dir():
         return counts
     for path in source_root.rglob("*"):

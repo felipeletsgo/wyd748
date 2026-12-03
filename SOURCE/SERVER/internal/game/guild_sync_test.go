@@ -177,3 +177,54 @@ func TestGuildRefreshSkipsPlayerOwnedByCriticalDisconnect(t *testing.T) {
 		t.Fatal("guild refresh modified a character while critical disconnect persistence owned it")
 	}
 }
+
+func TestGuildReloadDefersRowsCommittedAfterReadStarted(t *testing.T) {
+	oldGuild := model.Guild{ID: 7, Name: "Before", Fame: 10}
+	newGuild := model.Guild{ID: 7, Name: "After", Fame: 20}
+	for _, tc := range []struct {
+		name    string
+		all     bool
+		rows    []store.GuildRowState
+		next    *model.Guild
+		version int64
+	}{
+		{name: "scoped-before-create", rows: []store.GuildRowState{{GuildID: 7}}, next: &newGuild, version: -1},
+		{name: "whole-before-create", all: true, next: &newGuild, version: -1},
+		{name: "positive-before-delete", rows: []store.GuildRowState{{GuildID: 7, Present: true, Version: 4, Guild: oldGuild}}, version: 4},
+		{name: "positive-before-recreate", all: true, rows: []store.GuildRowState{{GuildID: 7, Present: true, Version: 4, Guild: oldGuild}}, next: &newGuild, version: -1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w := newZoneTestWorld()
+			w.guildVersioning = true
+			w.guildRefreshInFlight = true
+			w.guildVersions = make(map[uint16]int64)
+			w.guilds = &model.GuildRegistry{Version: model.GuildRegistryVersion}
+			if tc.next != nil {
+				w.guilds.Guilds = append(w.guilds.Guilds, *tc.next)
+			}
+			w.advanceGuildVersions(criticalWrite{guilds: w.guilds, guildVersionKeys: []store.GuildParticipant{{GuildID: 7, Version: tc.version}}})
+			// An unrelated guild arrived from the same read.
+			peer := model.Guild{ID: 8, Name: "Peer", Fame: 30}
+			states := append([]store.GuildRowState{{GuildID: 8, Present: true, Version: 2, Guild: peer}}, tc.rows...)
+			w.onGuildSync(&guildSyncEvent{ids: []uint16{7, 8}, all: tc.all, loaded: true, states: states})
+			got := w.guilds.FindByID(7)
+			if (tc.next == nil) != (got == nil) || got != nil && got.Name != tc.next.Name {
+				t.Errorf("earlier read changed locally settled row: got %+v, want %+v", got, tc.next)
+			}
+			if got := w.guilds.FindByID(8); got == nil || got.Name != peer.Name {
+				t.Fatal("an independent row did not progress")
+			}
+			if !w.guildRefreshPending[7] || w.guildRefreshPending[8] || w.guildRefreshAll {
+				t.Fatalf("refresh did not request only the affected row: %v", w.guildRefreshPending)
+			}
+
+			w.guildRefreshPending, w.guildRefreshInFlight = nil, true
+			current := model.Guild{ID: 7, Name: "CurrentPeer", Fame: 40}
+			w.onGuildSync(&guildSyncEvent{ids: []uint16{7}, loaded: true,
+				states: []store.GuildRowState{{GuildID: 7, Present: true, Version: 5, Guild: current}}})
+			if got := w.guilds.FindByID(7); got == nil || got.Name != current.Name || len(w.guildRefreshPending) != 0 {
+				t.Fatalf("the next read did not install current row: guild=%+v pending=%v", got, w.guildRefreshPending)
+			}
+		})
+	}
+}

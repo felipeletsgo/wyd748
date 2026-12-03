@@ -115,7 +115,7 @@ int TextureManager::InitTextureManager()
 void TextureManager::ReleaseNotUsingTexture()
 {
 	unsigned int dwCurrentTime = timeGetTime();
-	if (m_LastLoadTime + 900 <= dwCurrentTime)
+	if (dwCurrentTime - m_LastLoadTime >= 900u)
 	{
 		m_LastLoadTime = dwCurrentTime;
 		for (int nIndex = 0; nIndex < MAX_UI_TEXTURE; ++nIndex)
@@ -127,7 +127,7 @@ void TextureManager::ReleaseNotUsingTexture()
 			}
 		}
 
-		for (int nIndex = 0; nIndex < MAX_EFFECT_TEXTURE; ++nIndex)
+		for (int nIndex = 0; nIndex < m_effectTextureCount; ++nIndex)
 		{
 			if (dwCurrentTime - m_stEffectTextureList[nIndex].dwLastUsedTime > m_stEffectTextureList[nIndex].dwShowTime)
 			{
@@ -282,7 +282,8 @@ int TextureManager::GetUITextureIndex(char* szTextureName)
 
 int TextureManager::InitEffectTextureList()
 {
-	// Effect tables share the same legacy 264-byte record contract as UI.
+	// Accept compact 7.48 rows and the wide effect table without remapping IDs.
+	m_effectTextureCount = 0;
 	if (!WYD748_LoadTextureList(
 		EffectTextureList_Path,
 		nullptr,
@@ -293,6 +294,10 @@ int TextureManager::InitEffectTextureList()
 		return 0;
 	}
 
+	// Limit lookups and cache retirement to the populated range.
+	m_effectTextureCount = MAX_EFFECT_TEXTURE;
+	while (m_effectTextureCount > 0 && !m_stEffectTextureList[m_effectTextureCount - 1].szFileName[0])
+		--m_effectTextureCount;
 	return 1;
 }
 
@@ -300,7 +305,7 @@ int TextureManager::InitEffectTextureList()
 int TextureManager::GetEffectTextureIndex(char* szTextureName)
 {
 	// Same stem comparison as the UI and model tables.
-	return model_texture_748::Find(szTextureName, m_stEffectTextureList, MAX_EFFECT_TEXTURE);
+	return model_texture_748::Find(szTextureName, m_stEffectTextureList, m_effectTextureCount);
 }
 
 int TextureManager::InitModelTextureList()
@@ -395,7 +400,7 @@ std::unique_ptr<char[]> TextureManager::ReadWrappedTexture(const char* name, boo
 {
 	size = 0;
 	const char* extension = std::strrchr(name, '.');
-	isDds = extension && !std::strcmp(extension, TextureList_FileFormat);
+	isDds = extension && !_stricmp(extension, TextureList_FileFormat);
 	const int handle = asset_file::Open("texture", name);
 	if (handle == -1)
 		return nullptr;

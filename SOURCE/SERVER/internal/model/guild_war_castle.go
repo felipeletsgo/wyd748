@@ -172,8 +172,8 @@ func (p *CastleSealProgress) Observe(r *GuildRegistry, character string, x, y ui
 }
 
 // CaptureCastle settles a completed server-owned sample on a registry snapshot.
-// Fame, ownership and the terminal marker share one write. The coordinator
-// must revalidate runtime identity/position/status before submitting and at ack.
+// The final eligible observation defines the capture. Fame, ownership and
+// the terminal marker share one write before the coordinator publishes it.
 func (r *GuildRegistry) CaptureCastle(progress CastleSealProgress, now time.Time) error {
 	s := &r.Wars.Castle
 	if s.Phase == CastleFinished && s.Captured && s.Day == progress.day && s.Owner == progress.guild {

@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"log"
+	"strconv"
 	"sync"
 	"time"
 
@@ -47,11 +48,14 @@ const (
 )
 
 func (w *World) phaseFor(s *net.Session) sessionPhase {
-	if w.authPending[s] {
+	if w.authPending[s] || w.loginReloads[s] != nil {
 		return phaseAuthenticating
 	}
 	p := w.players[s]
 	if p == nil {
+		if _, waiting := w.waitingLoginKey(s); waiting {
+			return phaseAuthenticating
+		}
 		return phaseConnected
 	}
 	if p.InWorld {
@@ -102,12 +106,19 @@ func (w *World) validateInboundCommand(s *net.Session, pkt []byte) bool {
 		return w.rejectInboundCommand(s, pkt, header.Type,
 			fmt.Sprintf("Size=%d bytes=%d", header.Size, len(pkt)))
 	}
-	if !knownInboundOpcode(header.Type) {
+	expected, known := exactInboundPacketSize(header.Type)
+	if !known {
 		return w.rejectInboundCommand(s, pkt, header.Type, "unknown C->S opcode")
 	}
-	if allowed, expected := inboundPacketSizeAllowed(header.Type, len(pkt)); !allowed {
-		return w.rejectInboundCommand(s, pkt, header.Type,
-			fmt.Sprintf("size %d, expected %s", len(pkt), expected))
+	if len(pkt) != expected {
+		alternate, description := inboundAlternateSize(header.Type)
+		if len(pkt) != alternate {
+			if description == "" {
+				description = strconv.Itoa(expected)
+			}
+			return w.rejectInboundCommand(s, pkt, header.Type,
+				fmt.Sprintf("size %d, expected %s", len(pkt), description))
+		}
 	}
 	phase := w.phaseFor(s)
 	if !opcodeAllowedInPhase(phase, header.Type) {
@@ -164,36 +175,20 @@ func (w *World) relaxLearnedSkillIngressThrottle(s *net.Session, pkt []byte, opc
 	p.LastSkillAt = time.Time{}
 }
 
-// knownInboundOpcode is the canonical C->S allowlist. An opcode without a
-// confirmed parser/semantics cannot reach dispatch, create an arbitrary metric
-// label, or amplify CPU/I/O through synchronous logs. AttackOne has multiple
-// observed/confirmed sizes.
-func knownInboundOpcode(opcode uint16) bool {
-	_, exact := exactInboundPacketSize(opcode)
-	return exact
-}
-
-// inboundPacketSizeAllowed preserves strict framing while admitting variants
-// observed from the real 7.48 client. An in-game capture recorded 96-byte 0x39D
-// frames during magic combat; the parser uses the supported prefix fields and
-// the server recalculates targets/damage. Other sizes, including arbitrary
-// tails, remain rejected.
-func inboundPacketSizeAllowed(opcode uint16, size int) (bool, string) {
-	if opcode == wire.OpPremiumBuy {
-		return size == wire.PremiumBuySize || size == wire.PremiumWebBuySize, "28 or 32"
+// inboundAlternateSize lists the supported noncanonical frame variants.
+func inboundAlternateSize(opcode uint16) (int, string) {
+	switch opcode {
+	case wire.OpPremiumBuy:
+		return wire.PremiumWebBuySize, "28 or 32"
+	case wire.OpAttackOne:
+		return attackOneObservedExtendedSize, "48 or 96"
+	default:
+		return 0, ""
 	}
-	if opcode == wire.OpAttackOne {
-		return size == 48 || size == attackOneObservedExtendedSize, "48 or 96"
-	}
-	expected, exact := exactInboundPacketSize(opcode)
-	if !exact {
-		return false, "confirmed layout"
-	}
-	return size == expected, fmt.Sprintf("%d", expected)
 }
 
 // exactInboundPacketSize contains 7.48 layouts and versioned coordinated
-// extensions. Restricting ignored opcodes also prevents arbitrary tails from
+// extensions. This is also the ingress allowlist. Restricting ignored opcodes also prevents arbitrary tails from
 // becoming a packet-smuggling channel or exploiting a future parser.
 func exactInboundPacketSize(opcode uint16) (int, bool) {
 	switch opcode {
@@ -206,7 +201,7 @@ func exactInboundPacketSize(opcode uint16) (int, bool) {
 	case wire.OpPremiumBuy:
 		return wire.PremiumBuySize, true
 	case wire.OpConnectAccount:
-		return 116, true
+		return wire.AccountLoginSize, true
 	case wire.OpCreateCharacter:
 		return 36, true
 	case wire.OpDeleteCharacter:
@@ -376,19 +371,12 @@ func movementSegmentLimit(_ *Player) int {
 }
 
 func movementTilesPerSecond(p *Player) float64 {
-	speed := 0
-	if p != nil && p.Char != nil {
-		speed = int(playerAttackRun(p.Char) & 0x0F)
-	}
 	// TMHuman interpolates one step every 1000/Speed ms. Authority shares this
-	// cadence but derives Speed from server-side Score; the received field never
-	// increases speed. The 7.48 client BASE_GetSpeed clamps to 1..7.
-	if speed < 1 {
-		speed = 1
-	} else if speed > 7 {
-		speed = 7
+	// cadence and derives Speed from the server score.
+	if p == nil || p.Char == nil {
+		return 1
 	}
-	return float64(speed)
+	return float64(wire.ClampPlayerMoveSpeed(uint32(playerAttackRun(p.Char) & 0x0F)))
 }
 
 func movementPacketRejectionSummary(p *Player, pkt []byte) string {
@@ -478,7 +466,7 @@ func (w *World) playerMoveRouteResult(p *Player, pkt []byte) (uint16, uint16, []
 		if nextX <= 0 || nextY <= 0 || nextX >= 4096 || nextY >= 4096 {
 			return 0, 0, nil, nil, "route_bounds"
 		}
-		if !w.terrain.RouteHeightCompatible(uint16(x), uint16(y), uint16(nextX), uint16(nextY)) {
+		if !w.terrain.RouteStepAllowed(uint16(x), uint16(y), uint16(nextX), uint16(nextY)) {
 			return 0, 0, nil, nil, "route_terrain"
 		}
 		x, y = nextX, nextY
@@ -502,7 +490,7 @@ func (w *World) playerMoveRouteResult(p *Player, pkt []byte) (uint16, uint16, []
 			// a few steps ahead of authority. Accept that origin only if it
 			// belongs to the old pending plan; preserve the missing steps
 			// instead of skipping them.
-			prefix, found := playerMovementPrefixTo(p, startX, startY)
+			prefix, found := w.playerMovementPrefixTo(p, startX, startY)
 			if found {
 				authority := append(prefix, wireRoute...)
 				if len(authority) <= maxMovementQueuedSteps {
@@ -544,7 +532,7 @@ func (w *World) playerMoveRouteResult(p *Player, pkt []byte) (uint16, uint16, []
 	return p.X, p.Y, authority, authority, ""
 }
 
-func playerMovementPrefixTo(p *Player, targetX, targetY uint16) ([]byte, bool) {
+func (w *World) playerMovementPrefixTo(p *Player, targetX, targetY uint16) ([]byte, bool) {
 	if p == nil || !p.MovePublished || p.MoveAuthorityStep >= len(p.MoveAuthorityRoute) {
 		return nil, false
 	}
@@ -558,6 +546,9 @@ func playerMovementPrefixTo(p *Player, targetX, targetY uint16) ([]byte, bool) {
 		x, y = x+direction[0], y+direction[1]
 		prefix = append(prefix, encoded)
 		if uint16(x) == targetX && uint16(y) == targetY {
+			if !w.movementRouteAllowed(p.X, p.Y, prefix) {
+				return nil, false
+			}
 			return prefix, true
 		}
 	}
@@ -630,8 +621,7 @@ func (w *World) shortTerrainRoute(fromX, fromY, toX, toY uint16, maxSteps int) (
 	workspace.depths[startIndex] = 0
 	workspace.queue[0] = uint16(startIndex)
 	tail := 1
-	// Deterministic order. BFS still finds the fewest steps; diagonals closed
-	// by two walls are rejected, as in LOS.
+	// Deterministic order. Search for the fewest traversable steps.
 	steps := [...]struct {
 		encoded byte
 		dx, dy  int
@@ -658,17 +648,11 @@ func (w *World) shortTerrainRoute(fromX, fromY, toX, toY uint16, maxSteps int) (
 			if gridX < 0 || gridY < 0 || gridX >= gridWidth || gridY >= gridWidth {
 				continue
 			}
-			nx, ny := uint16(nextX), uint16(nextY)
-			if !w.terrain.RouteHeightCompatible(uint16(x), uint16(y), nx, ny) {
-				continue
-			}
-			if step.dx != 0 && step.dy != 0 &&
-				!w.terrain.Walkable(uint16(int(x)+step.dx), uint16(y)) &&
-				!w.terrain.Walkable(uint16(x), uint16(int(y)+step.dy)) {
-				continue
-			}
 			nextIndex := gridY*gridWidth + gridX
 			if workspace.parents[nextIndex] != 0 {
+				continue
+			}
+			if !w.terrain.RouteStepAllowed(uint16(x), uint16(y), uint16(nextX), uint16(nextY)) {
 				continue
 			}
 			workspace.parents[nextIndex] = uint16(currentIndex + 1)
@@ -726,7 +710,7 @@ func (w *World) validReportedStop(p *Player, x, y uint16) bool {
 	// FUN_0046087b copies the current visual position into 0x2CB before some
 	// attacks. Accept coordinates still on the authoritative plan, while
 	// onMoveStop ends the route only at the current server-side position.
-	if _, found := playerMovementPrefixTo(p, x, y); found {
+	if _, found := w.playerMovementPrefixTo(p, x, y); found {
 		return true
 	}
 	// For a lost intermediate plan, apply the same traversability limit as
@@ -770,19 +754,19 @@ func (w *World) validatedActionStopRoute(p *Player, pkt []byte) (uint16, uint16,
 
 	// The destination may belong to the validated plan. This is the strongest
 	// reconciliation because it preserves the previously transmitted turns.
-	if route, found := playerMovementPrefixTo(p, targetX, targetY); found {
+	if route, found := w.playerMovementPrefixTo(p, targetX, targetY); found {
 		return targetX, targetY, route, true
 	}
 
 	stopRoute := directMovementRoute(startX, startY, targetX, targetY)
-	if !w.movementRouteHeightCompatible(startX, startY, stopRoute) {
+	if !w.movementRouteAllowed(startX, startY, stopRoute) {
 		return 0, 0, nil, false
 	}
 
 	var route []byte
 	if p.X == startX && p.Y == startY {
 		route = stopRoute
-	} else if prefix, found := playerMovementPrefixTo(p, startX, startY); found {
+	} else if prefix, found := w.playerMovementPrefixTo(p, startX, startY); found {
 		route = append(prefix, stopRoute...)
 	} else {
 		// An intermediate movement packet may be lost. Reconstruct only a
@@ -805,7 +789,7 @@ func (w *World) validatedActionStopRoute(p *Player, pkt []byte) (uint16, uint16,
 	return targetX, targetY, route, true
 }
 
-func (w *World) movementRouteHeightCompatible(startX, startY uint16, route []byte) bool {
+func (w *World) movementRouteAllowed(startX, startY uint16, route []byte) bool {
 	x, y := startX, startY
 	for _, encoded := range route {
 		direction, ok := routeDirections[encoded]
@@ -815,7 +799,7 @@ func (w *World) movementRouteHeightCompatible(startX, startY uint16, route []byt
 		nextX := int(x) + direction[0]
 		nextY := int(y) + direction[1]
 		if nextX <= 0 || nextY <= 0 || nextX >= 4096 || nextY >= 4096 ||
-			!w.terrain.RouteHeightCompatible(x, y, uint16(nextX), uint16(nextY)) {
+			!w.terrain.RouteStepAllowed(x, y, uint16(nextX), uint16(nextY)) {
 			return false
 		}
 		x, y = uint16(nextX), uint16(nextY)

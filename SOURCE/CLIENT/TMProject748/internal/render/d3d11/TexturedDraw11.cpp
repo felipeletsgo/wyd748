@@ -507,11 +507,11 @@ HRESULT Pipeline::DrawWorldMesh(ID3D11DeviceContext* context, const Geometry& ge
 {
     if (firstIndex > geometry.indexCount_ || indexCount > geometry.indexCount_ - firstIndex)
         return E_INVALIDARG;
-    const HRESULT result = PrepareTerrainSamplers(context, style.surface);
+    ID3D11SamplerState* samplers[2]{};
+    const HRESULT result = PrepareTerrainSamplers(context, style.surface, samplers);
     if (FAILED(result)) return result;
     BindPass(context, texture, transform, {1.0f / width, -1.0f / height}, state, pixelShader_.Get(),
         style.minAlpha, style.surface, &style);
-    ID3D11SamplerState* samplers[] = {terrainSamplers_[0].Get(), terrainSamplers_[1].Get()};
     context->PSSetSamplers(0, ARRAYSIZE(samplers), samplers);
     DrawIndexed(context, geometry, firstIndex, indexCount);
     return S_OK;
@@ -567,11 +567,11 @@ HRESULT Pipeline::DrawWorldStream(ID3D11DeviceContext* context, const Vertex* ve
             indices, indexCount * static_cast<UINT>(sizeof(std::uint16_t)));
         if (FAILED(result)) return result;
     }
-    result = PrepareTerrainSamplers(context, style.surface);
+    ID3D11SamplerState* samplers[2]{};
+    result = PrepareTerrainSamplers(context, style.surface, samplers);
     if (FAILED(result)) return result;
     BindPass(context, texture, transform, {1.0f / width, -1.0f / height}, state, pixelShader_.Get(),
         style.minAlpha, style.surface, &style);
-    ID3D11SamplerState* samplers[] = {terrainSamplers_[0].Get(), terrainSamplers_[1].Get()};
     context->PSSetSamplers(0, ARRAYSIZE(samplers), samplers);
     const UINT stride = sizeof(Vertex);
     const UINT offset = 0;
@@ -631,7 +631,8 @@ HRESULT Pipeline::DrawTerrain(ID3D11DeviceContext* context, const TerrainTile* t
         const HRESULT status = CreateTerrainBuffers(context);
         if (FAILED(status)) return status;
     }
-    const HRESULT samplerStatus = PrepareTerrainSamplers(context, style);
+    ID3D11SamplerState* samplers[2]{};
+    const HRESULT samplerStatus = PrepareTerrainSamplers(context, style, samplers);
     if (FAILED(samplerStatus)) return samplerStatus;
 
     D3D11_MAPPED_SUBRESOURCE mapped{};
@@ -653,7 +654,6 @@ HRESULT Pipeline::DrawTerrain(ID3D11DeviceContext* context, const TerrainTile* t
     BindPass(context, tiles[0].front, transform, {1.0f / width, -1.0f / height},
         {style.blend, Depth::Write, Sampling::LinearWrap, tiles[0].back},
         terrainPixelShaders_[static_cast<size_t>(operation)].Get(), 0, style);
-    ID3D11SamplerState* samplers[] = {terrainSamplers_[0].Get(), terrainSamplers_[1].Get()};
     context->PSSetSamplers(0, ARRAYSIZE(samplers), samplers);
     for (UINT first = 0; first < count;) {
         const auto& tile = tiles[first];
@@ -674,31 +674,32 @@ HRESULT Pipeline::DrawTerrain(ID3D11DeviceContext* context, const TerrainTile* t
     return S_OK;
 }
 
-HRESULT Pipeline::PrepareTerrainSamplers(ID3D11DeviceContext* context, const TerrainStyle& style)
+HRESULT Pipeline::PrepareTerrainSamplers(ID3D11DeviceContext* context, const TerrainStyle& style,
+    ID3D11SamplerState* (&samplers)[2])
 {
     const UINT anisotropy = std::clamp(style.anisotropy, 1u, static_cast<UINT>(D3D11_REQ_MAXANISOTROPY));
-    if (terrainAnisotropy_ == anisotropy && terrainFrontMipmapped_ == style.frontMipmapped)
-        return S_OK;
-
-    ComPtr<ID3D11Device> device;
-    context->GetDevice(device.GetAddressOf());
-    std::array<ComPtr<ID3D11SamplerState>, 2> pending;
-    for (UINT stage = 0; stage < pending.size(); ++stage) {
-        const bool mipmapped = stage == 0 && style.frontMipmapped;
-        D3D11_SAMPLER_DESC sampler{};
-        sampler.Filter = anisotropy > 1 ? D3D11_FILTER_ANISOTROPIC :
-            (mipmapped ? D3D11_FILTER_MIN_MAG_MIP_LINEAR : D3D11_FILTER_MIN_MAG_LINEAR_MIP_POINT);
-        sampler.AddressU = sampler.AddressV = sampler.AddressW = D3D11_TEXTURE_ADDRESS_WRAP;
-        sampler.ComparisonFunc = D3D11_COMPARISON_NEVER;
-        sampler.MaxAnisotropy = anisotropy;
-        // Keep non-mipmapped terrain overlays at LOD zero.
-        sampler.MaxLOD = mipmapped ? D3D11_FLOAT32_MAX : 0;
-        const HRESULT status = device->CreateSamplerState(&sampler, pending[stage].GetAddressOf());
-        if (FAILED(status)) return status;
+    auto& cached = terrainSamplers_[anisotropy - 1][style.frontMipmapped];
+    if (!cached[0]) {
+        ComPtr<ID3D11Device> device;
+        context->GetDevice(device.GetAddressOf());
+        SamplerPair pending;
+        for (size_t stage = 0; stage < pending.size(); ++stage) {
+            const bool mipmapped = stage == 0 && style.frontMipmapped;
+            D3D11_SAMPLER_DESC sampler{};
+            sampler.Filter = anisotropy > 1 ? D3D11_FILTER_ANISOTROPIC :
+                (mipmapped ? D3D11_FILTER_MIN_MAG_MIP_LINEAR : D3D11_FILTER_MIN_MAG_LINEAR_MIP_POINT);
+            sampler.AddressU = sampler.AddressV = sampler.AddressW = D3D11_TEXTURE_ADDRESS_WRAP;
+            sampler.ComparisonFunc = D3D11_COMPARISON_NEVER;
+            sampler.MaxAnisotropy = anisotropy;
+            // Keep non-mipmapped terrain overlays at LOD zero.
+            sampler.MaxLOD = mipmapped ? D3D11_FLOAT32_MAX : 0;
+            const HRESULT status = device->CreateSamplerState(&sampler, pending[stage].GetAddressOf());
+            if (FAILED(status)) return status;
+        }
+        cached = std::move(pending);
     }
-    terrainSamplers_ = std::move(pending);
-    terrainAnisotropy_ = anisotropy;
-    terrainFrontMipmapped_ = style.frontMipmapped;
+    samplers[0] = cached[0].Get();
+    samplers[1] = cached[1].Get();
     return S_OK;
 }
 

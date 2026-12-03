@@ -18,6 +18,33 @@
 #include "TMEffectSpark.h"
 #include "ItemEffect.h"
 #include "EntitySafetyPolicy.h"
+#include "../../application/CCModePolicy.h"
+
+#include <limits>
+
+namespace
+{
+bool IsNeutralPierceTarget(TMHuman& target)
+{
+    return target.m_dwID >= 1000 && target.m_dwID <= (std::numeric_limits<unsigned short>::max)() &&
+        !target.m_usGuild && !target.m_cSummons && !target.IsMerchant() && !target.m_cHide;
+}
+
+void CompleteLocalPhysicalPrediction(MSG_Attack& attack, bool spectralForce, unsigned short neutralTarget)
+{
+    attack.FlagLocal = 1;
+    if (spectralForce)
+        attack.DoubleCritical |= 8;
+    // Keep the legacy request. An additional target here affects only local visuals.
+    if (neutralTarget && !attack.Dam[1].TargetID)
+    {
+        attack.Header.Type = MSG_Attack_Two_Opcode;
+        attack.Header.Size = sizeof(MSG_AttackTwo);
+        attack.Dam[1].TargetID = neutralTarget;
+        attack.Dam[1].Damage = -2;
+    }
+}
+}
 
 void TMHuman::MoveAttack(TMHuman* pTarget)
 {
@@ -210,16 +237,17 @@ void TMHuman::MoveAttack(TMHuman* pTarget)
         auto pHumanTarget = g_pObjectManager->GetHumanByID(stAttack.Dam[0].TargetID);
         if (pHumanTarget)
         {
-            int nCritical = (unsigned char)g_pObjectManager->m_stMobData.CurrentScore.Critical;
             stAttack.Dam[0].Damage = -2;
             stAttack.Progress = TMFieldScene::m_usProgress;
 
-            BASE_GetDoubleCritical(&g_pObjectManager->m_stMobData, 0, &TMFieldScene::m_usProgress, &stAttack.DoubleCritical);
+            auto nextProgress = stAttack.Progress;
+            BASE_GetDoubleCritical(pMobData, nullptr, &nextProgress, &stAttack.DoubleCritical);
 
             stAttack.TargetX = (int)pHumanTarget->m_vecPosition.x;
             stAttack.TargetY = (int)pHumanTarget->m_vecPosition.y;
 
             int nSize = sizeof(MSG_Attack);
+            unsigned short neutralTarget = 0;
             if (pMobData->Class == 3 && pMobData->LearnedSkill[0] & 0x200000)
             {
                 stAttack.Header.Type = MSG_Attack_Two_Opcode;
@@ -243,9 +271,10 @@ void TMHuman::MoveAttack(TMHuman* pTarget)
 
                 auto pNode = (TMHuman*)pScene->m_pHumanContainer->m_pDown;
 
-                while (pNode->m_pNextLink != nullptr)
+                while (pNode)
                 {
-                    if (pNode == pScene->m_pMyHuman || pNode == pHumanTarget || (int)pNode->m_vecPosition.x != TX || (int)pNode->m_vecPosition.y != TY)
+                    if (pNode == pScene->m_pMyHuman || pNode == pHumanTarget || !human_combat::IsLivingActor(*pNode) ||
+                        (int)pNode->m_vecPosition.x != TX || (int)pNode->m_vecPosition.y != TY)
                     {
                         pNode = (TMHuman*)pNode->m_pNextLink;
                         continue;
@@ -282,6 +311,8 @@ void TMHuman::MoveAttack(TMHuman* pTarget)
                     }
                     else
                     {
+                        if (!neutralTarget && IsNeutralPierceTarget(*pNode))
+                            neutralTarget = static_cast<unsigned short>(pNode->m_dwID);
                         if (!TMFieldScene::m_bPK && pNode->m_cSummons == 1 && (g_pObjectManager->m_usWarGuild != pNode->m_usGuild && pNode->m_usGuild)
                             || !pNode->m_usGuild)
                         {
@@ -309,16 +340,13 @@ void TMHuman::MoveAttack(TMHuman* pTarget)
 
             if (!SendOneMessage((char*)&stAttack, nSize))
                 return;
+            TMFieldScene::m_usProgress = nextProgress;
 
             MSG_Attack stAttackLocal{};
             memcpy((char*)&stAttackLocal, (char*)&stAttack, nSize);
             stAttackLocal.Header.ID = m_dwID;
-            stAttackLocal.FlagLocal = 1;
-            if (nSpecForce)
-                stAttackLocal.DoubleCritical |= 4;
-
-            stAttackLocal.Progress = stAttack.Progress;
-            pScene->OnPacketEvent(stAttack.Header.Type, (char*)&stAttackLocal);
+            CompleteLocalPhysicalPrediction(stAttackLocal, nSpecForce != 0, neutralTarget);
+            pScene->OnPacketEvent(stAttackLocal.Header.Type, (char*)&stAttackLocal);
             pScene->m_dwOldAttackTime = dwServerTime;
             return;
         }
@@ -574,7 +602,6 @@ void TMHuman::Punched(int nDamage, TMVector2 vecFrom, short sSkillIndex)
 
     if (m_eMotion != ECHAR_MOTION::ECMOTION_STRIKE)
     {
-        int nBlood = GetBloodColor();
         if (m_eMotion != ECHAR_MOTION::ECMOTION_DIE)
         {
             float Tvalue = 0.2f;
@@ -608,24 +635,19 @@ void TMHuman::Punched(int nDamage, TMVector2 vecFrom, short sSkillIndex)
             }
             if (fDam > 0.1f)
             {
-                float fSize = (float)(TMHuman::m_vecPickSize[m_nSkinMeshType].y * m_fScale) + 1.01f;
-
-                int nDamageTexture = (sSkillIndex >= 0 && sSkillIndex < 248) ? 120 : 119;
+                const float size = human_combat::HitFlashSize(m_vecPickSize[m_nSkinMeshType].y * m_fScale);
+                const int nDamageTexture = (sSkillIndex >= 0 && sSkillIndex < 248) ? 120 : 119;
                 auto pDamageEffect = new TMEffectBillBoard(nDamageTexture,
-                    500,
-                    1.5f * fSize,
-                    1.5f * fSize,
-                    1.5f * fSize,
-                    0.002f,
+                    human_combat::kHitFlashLifetimeMs,
+                    size,
+                    size,
+                    size,
+                    0.0f,
                     1,
                     80);
 
                 pDamageEffect->m_vecPosition = TMVector3(m_vecPosition.x, m_fHeight + 1.0f, m_vecPosition.y);
-
-                if (g_pDevice->m_bSavage == 1 || g_pDevice->m_bIntel == 1)
-                    pDamageEffect->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
-                if (nBlood == 56)
-                    pDamageEffect->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
+                pDamageEffect->SetColor(human_combat::kHitFlashColor);
 
                 g_pCurrentScene->AddChild(pDamageEffect);
             }
@@ -787,6 +809,11 @@ void TMHuman::Die()
     if (m_cDie == 1)
         return;
 
+    auto* localHuman = g_pCurrentScene->m_pMyHuman;
+    if (g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_FIELD &&
+        localHuman && localHuman != this && localHuman->m_moveSkillTargetID == m_dwID)
+        localHuman->ClearSkillApproach();
+
     // A late emote response is ignored while dead. Clear the outstanding
     // request now so revival cannot inherit a permanently blocked input.
     m_SendeMotion = ECHAR_MOTION::ECMOTION_NONE;
@@ -804,7 +831,7 @@ void TMHuman::Die()
     m_vecStartPos.x = static_cast<int>(m_vecPosition.x);
     m_vecStartPos.y = static_cast<int>(m_vecPosition.y);
     m_pMoveTargetHuman = nullptr;
-    m_pMoveSkillTargetHuman = nullptr;
+    ClearSkillApproach();
     m_dwStartMoveTime = g_pTimerManager->GetServerTime();
 
     SetAnimation(ECHAR_MOTION::ECMOTION_DIE, 0);
@@ -860,6 +887,9 @@ void TMHuman::Die()
     {
         auto pFScene = static_cast<TMFieldScene*>(g_pCurrentScene);
         pFScene->m_dwLastDeadTime = g_pTimerManager->GetServerTime();
+        pFScene->CloseInteractionsOnDeath();
+        // A warp can clear the death motion before the revival vitals arrive.
+        m_bRevivalShadePending = true;
     }
 
     m_cSummons = 0;
@@ -1102,19 +1132,21 @@ int TMHuman::MAutoAttack(TMHuman* pTarget, int mode)
 
     auto pScene = static_cast<TMFieldScene*>(g_pCurrentScene);
     unsigned int dwServerTime = g_pTimerManager->GetServerTime();
-    auto pMobData = &g_pObjectManager->m_stMobData;
-    int nSpecForce = 0;
-    if (pMobData && pMobData->LearnedSkill[0] & 0x20000000)
-        nSpecForce = 1;
-    // At least 1000 ms since the last attack (inclusive, as before).
-    if (!human_timer::Elapsed(dwServerTime, pScene->m_dwOldAttackTime, 999))
-        return 0;
-
     int nSX = (int)m_vecPosition.x;
     int nSY = (int)m_vecPosition.y;
     int nTX = (int)pTarget->m_vecPosition.x;
     int nTY = (int)pTarget->m_vecPosition.y;
-    int nDistance = BASE_GetDistance(nSX, nSY, nTX, nTY);
+    const int nDistance = BASE_GetDistance(nSX, nSY, nTX, nTY);
+    const bool inPursuitRange = nDistance >= 0 && nDistance <= 15;
+    // Keep the target while the attack interval runs. A usable attack still
+    // requires the normal range and hit-position checks at the next attempt.
+    if (!human_timer::Elapsed(dwServerTime, pScene->m_dwOldAttackTime, 999))
+        return inPursuitRange ? cc_mode::AttackWaiting : cc_mode::AttackRejected;
+
+    auto pMobData = &g_pObjectManager->m_stMobData;
+    int nSpecForce = 0;
+    if (pMobData && pMobData->LearnedSkill[0] & 0x20000000)
+        nSpecForce = 1;
     int nMobAttackRange = nSpecForce + BASE_GetMobAbility(&g_pObjectManager->m_stMobData, 27);
     BASE_GetHitPosition(nSX, nSY, &nTX, &nTY, (char*)pScene->m_HeightMapData, 8);
     m_cMount;
@@ -1123,7 +1155,7 @@ int TMHuman::MAutoAttack(TMHuman* pTarget, int mode)
     ++nMotionIndex;
     nMotionIndex %= 3;
 
-    if (nDistance < 0 || nDistance > 15)
+    if (!inPursuitRange)
         return 0;
     if (!nTX || !nTY)
         return 0;
@@ -1218,14 +1250,15 @@ int TMHuman::MAutoAttack(TMHuman* pTarget, int mode)
         if (!pTargetHuman)
             return 0;
 
-        int nCritical = (unsigned char)g_pObjectManager->m_stMobData.CurrentScore.Critical;
         stAttack.Dam[0].Damage = -2;
         stAttack.Progress = TMFieldScene::m_usProgress;
-        BASE_GetDoubleCritical(&g_pObjectManager->m_stMobData, 0, &TMFieldScene::m_usProgress, &stAttack.DoubleCritical);
+        auto nextProgress = stAttack.Progress;
+        BASE_GetDoubleCritical(pMobData, nullptr, &nextProgress, &stAttack.DoubleCritical);
         stAttack.TargetX = (int)pTargetHuman->m_vecPosition.x;
         stAttack.TargetY = (int)pTargetHuman->m_vecPosition.y;
 
         int nSize = sizeof(MSG_AttackOne);
+        unsigned short neutralTarget = 0;
         if (pMobData->Class == 3 && pMobData->LearnedSkill[0] & 0x200000)
         {
             stAttack.Header.Type = MSG_Attack_Two_Opcode;
@@ -1249,9 +1282,10 @@ int TMHuman::MAutoAttack(TMHuman* pTarget, int mode)
             int TY = nDY + (int)pTargetHuman->m_vecPosition.y;
             auto pNode = (TMHuman*)pScene->m_pHumanContainer->m_pDown;
 
-            while (pNode->m_pNextLink)
+            while (pNode)
             {
-                if (pNode == pScene->m_pMyHuman || pNode == pTargetHuman || (int)pNode->m_vecPosition.x != TX || (int)pNode->m_vecPosition.y != TY)
+                if (pNode == pScene->m_pMyHuman || pNode == pTargetHuman || !human_combat::IsLivingActor(*pNode) ||
+                    (int)pNode->m_vecPosition.x != TX || (int)pNode->m_vecPosition.y != TY)
                 {
                     pNode = (TMHuman*)pNode->m_pNextLink;
                     continue;
@@ -1298,6 +1332,8 @@ int TMHuman::MAutoAttack(TMHuman* pTarget, int mode)
                 }
                 else
                 {
+                    if (!neutralTarget && IsNeutralPierceTarget(*pNode))
+                        neutralTarget = static_cast<unsigned short>(pNode->m_dwID);
                     if (!TMFieldScene::m_bPK && pNode->m_cSummons == 1 && (g_pObjectManager->m_usWarGuild != pNode->m_usGuild && pNode->m_usGuild) || !pNode->m_usGuild)
                     {
                         pNode = (TMHuman*)pNode->m_pNextLink;
@@ -1324,16 +1360,15 @@ int TMHuman::MAutoAttack(TMHuman* pTarget, int mode)
 
         if (!SendOneMessage((char*)&stAttack, nSize))
             return 0;
+        TMFieldScene::m_usProgress = nextProgress;
 
         MSG_Attack stAttackLocal{};
         memcpy((char*)&stAttackLocal, (char*)&stAttack, nSize);
         stAttackLocal.Header.ID = pScene->m_dwID;
-        stAttackLocal.FlagLocal = 1;
-        if (pMobData->LearnedSkill[0] & 0x20000000)
-            stAttackLocal.DoubleCritical |= 4;
-        pScene->OnPacketEvent(MSG_Attack_One_Opcode, (char*)&stAttackLocal);
+        CompleteLocalPhysicalPrediction(stAttackLocal, nSpecForce != 0, neutralTarget);
+        pScene->OnPacketEvent(stAttackLocal.Header.Type, (char*)&stAttackLocal);
         pScene->m_dwOldAttackTime = dwServerTime;
-        return 1;
+        return cc_mode::AttackSent;
     }
 
     if (!mode)
@@ -1369,5 +1404,5 @@ int TMHuman::MAutoAttack(TMHuman* pTarget, int mode)
     pScene->m_vecMyNext.x = nMoveSX;
     pScene->m_vecMyNext.y = nMoveSY;
     GetRoute(pScene->m_vecMyNext, 0, 0);
-    return 2;
+    return cc_mode::AttackPursuit;
 }

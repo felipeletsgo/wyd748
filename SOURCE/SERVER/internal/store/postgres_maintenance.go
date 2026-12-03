@@ -36,23 +36,6 @@ CREATE TABLE IF NOT EXISTS game_maintenance_operations (
     PRIMARY KEY (actor, operation_id)
 );`
 
-// EnsureMaintenanceSchema adds tables used only by standalone channel servers.
-// The tables are additive so the previous server binary can still open the database.
-func (s *PostgresStore) EnsureMaintenanceSchema(ctx context.Context) error {
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback(context.Background()) }()
-	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, postgresSchemaAdvisoryLock); err != nil {
-		return err
-	}
-	if _, err := tx.Exec(ctx, postgresMaintenanceSchema); err != nil {
-		return err
-	}
-	return tx.Commit(ctx)
-}
-
 type MaintenancePlan struct {
 	Revision, ID        int64
 	Phase, Mode         string

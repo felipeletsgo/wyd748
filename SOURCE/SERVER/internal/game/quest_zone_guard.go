@@ -34,7 +34,7 @@ func (w *World) questZoneAt(x, y uint16) *model.QuestZone {
 // player in. It is the native QuestFlag: runtime only, never persisted, so a
 // relogin inside the area has no entry and is returned to town.
 func (w *World) grantQuestZoneEntry(p *Player, x, y uint16) {
-	if p == nil || w.gameplaySpaceForPlayer(p) != "" {
+	if p == nil || p.questZoneResetArea != nil || w.gameplaySpaceForPlayer(p) != "" {
 		return
 	}
 	if zone := w.questZoneAt(x, y); zone != nil {
@@ -119,6 +119,24 @@ func (w *World) hideQuestZoneTimer(p *Player) {
 	}
 }
 
+func (w *World) clearQuestZoneRecallOnExit(p *Player) {
+	area := p.questZoneResetArea
+	if area == nil || (area.Contains(p.X, p.Y) && w.gameplaySpaceForPlayer(p) == "") {
+		return
+	}
+	p.questZoneResetArea, p.questZoneRecallAfter = nil, time.Time{}
+	w.hideQuestZoneTimer(p)
+}
+
+func (w *World) tryQuestZoneResetRecall(p *Player, now time.Time) {
+	if now.Before(p.questZoneRecallAfter) || w.criticalPlayerReserved(p) ||
+		(p.Session != nil && p.Session.IsClosed()) {
+		return
+	}
+	p.questZoneRecallAfter = now.Add(questZoneGuardInterval)
+	w.recallPlayer(p, "reset "+p.questZoneResetArea.Name)
+}
+
 // questZoneQuest returns the entry quest whose NPC owns the zone.
 func (w *World) questZoneQuest(zone *model.QuestZone) *model.QuestDef {
 	if zone == nil || len(w.questsByNPC) == 0 {
@@ -158,9 +176,14 @@ func (w *World) tickQuestZoneGuard(now time.Time) {
 		if p == nil || !p.InWorld || p.Char == nil || w.criticalPlayerReserved(p) {
 			continue
 		}
+		w.clearQuestZoneRecallOnExit(p)
 		if w.gameplaySpaceForPlayer(p) != "" {
 			p.QuestZoneEntry = ""
 			w.hideQuestZoneTimer(p)
+			continue
+		}
+		if p.questZoneResetArea != nil {
+			w.tryQuestZoneResetRecall(p, now)
 			continue
 		}
 		w.syncAreaTimer(p, now)

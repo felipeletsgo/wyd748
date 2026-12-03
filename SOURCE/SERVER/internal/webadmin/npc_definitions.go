@@ -36,7 +36,7 @@ func (h *Handler) npcDefinitionStaff(w http.ResponseWriter, r *http.Request) (se
 		writeError(w, 429, "rate_limited")
 		return session{}, nil, false
 	}
-	if r.Method == http.MethodGet {
+	if isReadMethod(r.Method) {
 		return s, nil, true
 	}
 	key, csrfSession, ok := h.csrf(w, r)
@@ -52,19 +52,7 @@ func (h *Handler) npcDefinitionStaff(w http.ResponseWriter, r *http.Request) (se
 		writeError(w, 415, "invalid_content_type")
 		return session{}, nil, false
 	}
-	authorize := func() bool {
-		currentStaff, err := h.cfg.Staff()
-		entry, exists := currentStaff[s.Actor]
-		if err != nil || !exists || entry.fingerprint() != s.StaffFingerprint || !entry.permits(control.NPCDefinitionCapability) {
-			return false
-		}
-		h.mu.Lock()
-		defer h.mu.Unlock()
-		current, exists := h.sessions[key]
-		now := h.now()
-		return exists && current.Actor == s.Actor && current.CSRF == s.CSRF && current.Peer == s.Peer &&
-			current.StaffFingerprint == s.StaffFingerprint && now.Before(current.Expires) && now.Sub(current.LastSeen) < 15*time.Minute
-	}
+	authorize := h.recheck(key, s, h.peer(r), control.NPCDefinitionCapability)
 	return s, authorize, true
 }
 
@@ -84,7 +72,7 @@ func (h *Handler) npcDefinitions(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
-	if r.Method == http.MethodGet {
+	if isReadMethod(r.Method) {
 		channel, valid := staffNPCChannel(r)
 		if !valid {
 			writeError(w, 400, "invalid_channel")

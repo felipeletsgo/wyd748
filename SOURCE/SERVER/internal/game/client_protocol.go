@@ -32,6 +32,11 @@ func playerScorePacket(p *Player) []byte {
 	if p == nil || p.Session == nil || p.Char == nil {
 		return nil
 	}
+	if p.expiredMountScore != nil {
+		projected := *p.Char
+		projected.RuntimeScore = p.expiredMountScore
+		return playerScorePacketForChar(p, &projected)
+	}
 	return playerScorePacketForChar(p, p.Char)
 }
 
@@ -57,19 +62,10 @@ func observedPlayerScorePacket(observer, subject *Player) []byte {
 }
 
 // selectionUpdatePacket rebuilds the four-character selection aggregate after
-// create/delete/evolution using the ABI negotiated by the login packet.
+// manual creation or deletion.
 func selectionUpdatePacket(s *gameNet.Session, opcode, id uint16, p *Player) []byte {
 	if s == nil || p == nil || p.Account == nil {
 		return nil
 	}
 	return wire.CharacterSelectionUpdate(opcode, id, p.Account.Chars)
-}
-
-// characterListPacket is used when a feature returns to character selection;
-// login and re-entry must advertise an identical aggregate layout.
-func characterListPacket(s *gameNet.Session, p *Player) []byte {
-	if s == nil || p == nil || p.Account == nil {
-		return nil
-	}
-	return wire.CharList(p.Account.Name, p.Account.Chars, p.Account.Cargo[:], p.Account.CargoGold)
 }

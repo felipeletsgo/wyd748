@@ -31,9 +31,10 @@ func crystalTestWorld(t *testing.T) (*World, *fakeClock, *Mob) {
 		t.Fatal(err)
 	}
 	WithCorruptedCrystal(config)(w)
-	if err := w.initCorruptedCrystal(clock.Now()); err != nil {
+	if err := w.prepareCorruptedCrystal(); err != nil {
 		t.Fatal(err)
 	}
+	w.tickCorruptedCrystal(clock.Now())
 	if len(w.corruptedCrystal.live) != 1 {
 		t.Fatal("the configured origin did not spawn a crystal")
 	}

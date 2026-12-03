@@ -27,8 +27,50 @@ func TestEnterWorldFailsClosedWhenCharStateLoadFails(t *testing.T) {
 	if p.InWorld || p.Char != nil || p.CharSlot != -1 || p.ID != 0 {
 		t.Fatalf("character entered without authoritative state: %+v", p)
 	}
-	if s.QueuedPacketsForTest() != 1 {
-		t.Fatalf("failure should send only the notice, packets=%d", s.QueuedPacketsForTest())
+	assertCharacterEntryRejection(t, w, p, "_WG_Character_State_Could_Not_Loaded_Try")
+}
+
+func TestEnterWorldPublishesAllShortcutsInBothSnapshots(t *testing.T) {
+	w, p, s := newEnterWorldPlayer(t, 742, 1000)
+	ch := &p.Account.Chars[0]
+	ch.LearnedSkill = (1 << 20) - 1
+	var want [20]byte
+	for i := range want {
+		want[i] = byte(i)
+	}
+	ch.ShortSkill = want
+	w.handle(command{s: s, pkt: enterWorldPacket(0)})
+
+	confirmed := false
+	for {
+		packet, ok := s.DequeuePacketForTest()
+		if !ok {
+			t.Fatal("entry did not send both shortcut snapshots")
+		}
+		if !wire.Decrypt(packet) {
+			t.Fatal("entry sent an invalid packet")
+		}
+		switch wire.ParseHeader(packet).Type {
+		case wire.OpEnterWorld:
+			if len(packet) != 2104 || confirmed {
+				t.Fatalf("unexpected entry confirmation: length=%d repeated=%t", len(packet), confirmed)
+			}
+			var got [20]byte
+			copy(got[:4], packet[1004:1008])
+			copy(got[4:], packet[1246:1262])
+			if got != want {
+				t.Fatalf("entry shortcut slots = %v, want %v", got, want)
+			}
+			confirmed = true
+		case wire.OpSetShortSkill:
+			if !confirmed || len(packet) != 32 {
+				t.Fatalf("unexpected full shortcut update: length=%d after confirmation=%t", len(packet), confirmed)
+			}
+			if got := [20]byte(packet[12:32]); got != want {
+				t.Fatalf("full shortcut slots = %v, want %v", got, want)
+			}
+			return
+		}
 	}
 }
 

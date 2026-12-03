@@ -20,6 +20,7 @@ public:
     
     int Render() override;
     int FrameMove(unsigned int dwServerTime) override;
+    void HideForRender();
     // Atualiza os canais ARGB empregados na renderização.
     void SetColor(unsigned int dwColor);
 

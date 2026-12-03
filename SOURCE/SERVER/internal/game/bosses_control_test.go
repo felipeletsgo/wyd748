@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"wydgo/internal/control"
+	"wydgo/internal/model"
 )
 
 func executeBosses(w *World, c control.BossesCommand, allowed bool) control.BossesResult {
@@ -169,6 +170,43 @@ func TestBossesSpawnFailureKeepsSchedule(t *testing.T) {
 	}
 	if r := executeBosses(w, c, true); r.Code != "spawn_failed" || state.mobID != 0 || !state.respawnAt.Equal(deadline) || state.revision != c.ExpectedRevision {
 		t.Fatal(r)
+	}
+}
+
+func TestBossesRejectOccupiedPlacementAndRetry(t *testing.T) {
+	w, c := bossAdminFixture(t)
+	defeatAdminBoss(w)
+	state := w.bossSpawns[0]
+	c.ExpectedRevision = state.revision
+	deadline := state.respawnAt
+	nextID := w.nextMobID
+	x, y := state.config.Spawn.X, state.config.Spawn.Y
+	blockBossSpawnArea(w, x, y)
+	w.terrain.Height[int(y)*model.TerrainWidth+int(x)] = 0
+	p := addZonePlayer(w, 1, x, y, 100)
+	before := p.Session.QueuedPacketsForTest()
+	if r := executeBosses(w, c, true); r.Code != "spawn_failed" || !state.respawnAt.Equal(deadline) {
+		t.Fatalf("staff summon did not report blocked placement and retain the deadline: %+v", r)
+	}
+	w.tickBossRespawns(deadline)
+	retry := deadline.Add(time.Minute)
+	if state.mobID != 0 || state.revision != c.ExpectedRevision || !state.respawnAt.Equal(retry) ||
+		w.nextMobID != nextID || len(w.mobs) != 0 || p.Session.QueuedPacketsForTest() != before {
+		t.Fatal("blocked respawn allocated or published a boss, or lost its retry schedule")
+	}
+	w.terrain.Height[int(y)*model.TerrainWidth+int(x+1)] = 0
+	if r := executeBosses(w, c, true); !r.Replayed || r.Code != "spawn_failed" {
+		t.Fatalf("replayed staff request changed the failed outcome: %+v", r)
+	}
+	w.tickBossRespawns(retry.Add(-time.Nanosecond))
+	if len(w.mobs) != 0 {
+		t.Fatal("boss respawned before the retry deadline")
+	}
+	w.tickBossRespawns(retry)
+	w.tickBossRespawns(retry.Add(time.Minute))
+	mob := w.mobsByID[state.mobID]
+	if len(w.mobs) != 1 || mob == nil || mob.X != x+1 || mob.Y != y || !state.respawnAt.IsZero() || !p.hasVisible(mob.ID) {
+		t.Fatal("retry did not place and publish one boss on the free cell")
 	}
 }
 

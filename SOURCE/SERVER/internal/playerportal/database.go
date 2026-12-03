@@ -9,6 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"wydgo/internal/account"
 	"wydgo/internal/model"
 	"wydgo/internal/store"
 )
@@ -62,18 +63,37 @@ func registrationPayload(a *model.Account) ([]byte, error) {
 	return json.Marshal(a)
 }
 func (d *Database) CreateAccount(a *model.Account) error {
-	payload, err := registrationPayload(a)
+	if a == nil {
+		return errors.New("portal: missing registration account")
+	}
+	registration := *a
+	if account.ValidStarterCargo(&registration.Cargo) {
+		// The restricted role submits an empty Cargo. PostgreSQL issues its
+		// starter rewards and item identities inside the account INSERT.
+		registration.Cargo = [model.MaxCargo]model.Item{}
+	}
+	payload, err := registrationPayload(&registration)
 	if err != nil {
 		return err
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	_, err = d.pool.Exec(ctx, `INSERT INTO accounts(name_key,payload) VALUES($1,$2::jsonb)`, strings.ToLower(a.Name), string(payload))
+	var cargo []byte
+	err = d.pool.QueryRow(ctx, `INSERT INTO accounts(name_key,payload) VALUES($1,$2::jsonb)
+		RETURNING payload->'cargo'`, strings.ToLower(a.Name), string(payload)).Scan(&cargo)
 	var pgerr *pgconn.PgError
 	if errors.As(err, &pgerr) && pgerr.Code == "23505" {
 		return store.ErrAccountExists
 	}
-	return err
+	if err != nil {
+		return err
+	}
+	var persistedCargo [model.MaxCargo]model.Item
+	if err := json.Unmarshal(cargo, &persistedCargo); err != nil {
+		return err
+	}
+	a.Cargo = persistedCargo
+	return nil
 }
 func (d *Database) Profile(ctx context.Context, name string) (Profile, error) {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)

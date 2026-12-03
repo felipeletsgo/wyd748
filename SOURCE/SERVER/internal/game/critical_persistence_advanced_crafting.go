@@ -272,6 +272,7 @@ func (w *World) queueAdvancedComposition(p *Player, req combineRequest, artisan 
 		positions = append(positions, pos)
 	}
 	slices.Sort(positions)
+	publishScore := len(plan.equip) != 0
 	_, err = w.submitCriticalWriteWithRejection(write, participants, false,
 		func(criticalPersistenceResult) error {
 			ch := p.Char
@@ -290,7 +291,9 @@ func (w *World) queueAdvancedComposition(p *Player, req combineRequest, artisan 
 			for pos := range plan.equip {
 				ch.Equip[pos] = prepared.Equip[pos]
 			}
-			if len(plan.equip) != 0 {
+			publishScore = publishScore ||
+				(old.SoulInfo != prepared.SoulInfo && hasActiveAffectAt(ch, affectSoulLimit, w.now()))
+			if publishScore {
 				w.recalcPlayer(ch)
 			}
 			if plan.sidecar {
@@ -306,8 +309,11 @@ func (w *World) queueAdvancedComposition(p *Player, req combineRequest, artisan 
 					p.Session.Send(wire.SendItem(p.ID, placeEquip, byte(pos), p.Char.Equip[pos]))
 				}
 				p.Session.Send(wire.UpdateEtc(p.ID, *p.Char))
-				if len(plan.equip) != 0 {
+				if publishScore {
 					w.syncPlayerScoreAndVitals(p)
+				}
+				if len(plan.equip) != 0 {
+					w.refreshAppearance(p)
 				}
 				w.sendCombineResultMessage(p, plan.code, plan.message)
 			}

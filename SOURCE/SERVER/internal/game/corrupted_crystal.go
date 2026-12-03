@@ -112,7 +112,7 @@ func WithCorruptedCrystal(config CorruptedCrystalConfig) WorldOption {
 	}
 }
 
-func (w *World) initCorruptedCrystal(now time.Time) error {
+func (w *World) prepareCorruptedCrystal() error {
 	event := w.corruptedCrystal
 	if event == nil {
 		return nil
@@ -150,7 +150,6 @@ func (w *World) initCorruptedCrystal(now time.Time) error {
 		}
 	}
 	event.phase = crystalLarge
-	w.tickCorruptedCrystal(now)
 	return nil
 }
 

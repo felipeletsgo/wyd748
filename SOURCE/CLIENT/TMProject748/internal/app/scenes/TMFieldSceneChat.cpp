@@ -7,6 +7,7 @@
 #include "TMUtil.h"
 #include "../../application/IndexedPartyMessage.h"
 #include "../../application/ChatListRows.h"
+#include "../../wire/PlayerMobName.h"
 
 void TMFieldScene::SetWhisper(char cOn)
 {
@@ -152,7 +153,7 @@ int TMFieldScene::OnPacketMessageWhisper(MSG_MessageWhisper* pMsg)
 	bool bDrawText = true;
 
 	char szMsg[128]{};
-	if (pMsg->String[0] == '-' && pMsg->Color == 3)
+	if (pMsg->String[0] == '-' && pMsg->Color == kWhisperChannelColor)
 	{
 		if (m_pChatGuild && !m_pChatGuild->m_bSelected)
 			bDrawText = false;
@@ -173,7 +174,7 @@ int TMFieldScene::OnPacketMessageWhisper(MSG_MessageWhisper* pMsg)
 		nIndex = 0;
 		sprintf(szMsg, "[%s]> %s", pMsg->MobName, pMsg->String);
 	}
-	else if (pMsg->String[0] == '=')
+	else if (pMsg->String[0] == '=' && pMsg->Color == kWhisperPartyColor)
 	{
 		if (m_pChatParty && !m_pChatParty->m_bSelected)
 			bDrawText = false;
@@ -192,7 +193,7 @@ int TMFieldScene::OnPacketMessageWhisper(MSG_MessageWhisper* pMsg)
 
 		sprintf(szMsg, "[%s]> %s", pMsg->MobName, &pMsg->String[nIndex]);
 	}
-	else if (pMsg->String[0] == '@')
+	else if (pMsg->String[0] == '@' && pMsg->Color == kWhisperChannelColor)
 	{
 		if (pMsg->String[1] == '@')
 		{
@@ -241,7 +242,8 @@ int TMFieldScene::OnPacketMessageWhisper(MSG_MessageWhisper* pMsg)
 	if (!bDrawText)
 		return 1;
 
-	if (strlen(pMsg->MobName) + strlen(pMsg->String) <= 43)
+	const auto messageLength = strlen(pMsg->String);
+	if (messageLength <= 43)
 	{
 		sprintf(szMsg, "[%s]> %s", pMsg->MobName, &pMsg->String[nIndex]);
 
@@ -250,27 +252,17 @@ int TMFieldScene::OnPacketMessageWhisper(MSG_MessageWhisper* pMsg)
 	}
 	else
 	{
-		char szMsg2[128]{};
-		char szMsg3[128]{};
-
-		if (IsClearString(pMsg->String, 42))
-		{
-			strncpy(szMsg3, pMsg->String, 43);
-			sprintf(szMsg2, "%s", &pMsg->String[43]);
-		}
-		else
-		{
-			strncpy(szMsg3, pMsg->String, 42);
-			sprintf(szMsg2, "%s", &pMsg->String[42]);
-		}
+		char szMsg3[44]{};
+		const int split = IsClearString(pMsg->String, 42) ? 43 : 42;
+		memcpy(szMsg3, pMsg->String, split);
 
 		sprintf(szMsg, "[%s]> %s", pMsg->MobName, &szMsg3[nIndex]);
 
 		if(pChatList)
 			pChatList->AddItem(new SListBoxItem(szMsg, dwColor, 0.0f, 0.0f, 280.0f, 16.0f, 0, 0x77777777, 1, 0));
 
-		if (strlen(pMsg->String) > 43 && pChatList)
-			pChatList->AddItem(new SListBoxItem(szMsg2, dwColor, 0.0f, 0.0f, 280.0f, 16.0f, 0, 0x77777777, 1, 0));
+		if (pChatList)
+			pChatList->AddItem(new SListBoxItem(&pMsg->String[split], dwColor, 0.0f, 0.0f, 280.0f, 16.0f, 0, 0x77777777, 1, 0));
 	}
 
 	m_dwChatTime = g_pTimerManager->GetServerTime();
@@ -283,14 +275,12 @@ void TMFieldScene::SysMsgChat(char* str)
 	auto pChatList = m_pChatListnotice;
 
 	pChatList->AddItem(new SListBoxItem(str, 0xFFFFAAAA, 0.0f, 0.0f, 300.0f, 16.0f, 0, 0x77777777, 1, 0));
-	pEdit->SetText((char*)"");
-
-	m_pControlContainer->SetFocusedControl(nullptr);
-	if (g_pObjectManager->m_bTvControl != 1)
-		pEdit->SetText((char*)"");
+	pEdit->SetText(nullptr);
+	if (!g_nKeyType)
+		m_pControlContainer->SetFocusedControl(nullptr);
 }
 
-void TMFieldScene::InsertInChatList(SListBox* pChatList, STRUCT_MOB *pMobData, SEditableText* pEditChat, unsigned int dwColor, int colorId, unsigned int startId)
+bool TMFieldScene::InsertInChatList(SListBox* pChatList, STRUCT_MOB *pMobData, SEditableText* pEditChat, unsigned int dwColor, int colorId, unsigned int startId)
 {
 	MSG_MessageWhisper stMsgWhisper{};
 	stMsgWhisper.Header.ID = g_pObjectManager->m_dwCharID;
@@ -298,34 +288,37 @@ void TMFieldScene::InsertInChatList(SListBox* pChatList, STRUCT_MOB *pMobData, S
 	stMsgWhisper.Color = colorId;
 
 	sprintf(stMsgWhisper.MobName, "");
-	sprintf(stMsgWhisper.String, "%s", pEditChat->GetText());
+	snprintf(stMsgWhisper.String, sizeof(stMsgWhisper.String), "%s", pEditChat->GetText());
 	BASE_TransCurse(stMsgWhisper.String);
 
-	pEditChat->SetText((char*)"");
-
-	SendPacket({reinterpret_cast<MSG_STANDARD*>(&stMsgWhisper)->Type, reinterpret_cast<char*>(&stMsgWhisper), sizeof(stMsgWhisper)});
+	if (!SendPacket({stMsgWhisper.Header.Type, reinterpret_cast<char*>(&stMsgWhisper), sizeof(stMsgWhisper)}))
+		return false;
+	pEditChat->SetText(nullptr);
 
 	// Rows are created only when the list exists and only for rows with text
 	// (the second row of a short message was allocated and never owned).
-	const size_t len = strlen(stMsgWhisper.String) + strlen(pMobData->MobName);
+	char playerName[16]{};
+	player_mob_name::Decode(pMobData->MobName, playerName);
+	const size_t len = strlen(stMsgWhisper.String) + strlen(playerName);
 	const size_t maxLen = 55;
 	char istrText[128]{};
 	const char* tail = "";
 	float rowWidth = 300.0f;
 	if (len <= maxLen)
 	{
-		sprintf(istrText, "[%s]> %s", pMobData->MobName, &stMsgWhisper.String[startId]);
+		sprintf(istrText, "[%s]> %s", playerName, &stMsgWhisper.String[startId]);
 	}
 	else
 	{
 		char head[128]{};
 		tail = chat_rows::Split(stMsgWhisper.String,
 			chat_rows::CutAt(maxLen, IsClearString(stMsgWhisper.String, maxLen - 1) != 0), head);
-		sprintf(istrText, "[%s]> %s", g_pObjectManager->m_stMobData.MobName, &head[startId]);
+		sprintf(istrText, "[%s]> %s", playerName, &head[startId]);
 		rowWidth = 280.0f;
 	}
 
 	chat_rows::Add(pChatList, istrText, tail, [&](const char* row) {
 		return new SListBoxItem(row, dwColor, 0.0f, 0.0f, rowWidth, 16.0f, 0, 0x77777777, 1, 0);
 	});
+	return true;
 }

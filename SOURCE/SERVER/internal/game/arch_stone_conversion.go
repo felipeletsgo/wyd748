@@ -2,6 +2,8 @@ package game
 
 import (
 	"errors"
+	"fmt"
+
 	"wydgo/internal/model"
 )
 
@@ -40,6 +42,8 @@ func (w *World) convertArchMonsterStone(target *model.Item, powderCode int) (per
 	for _, row := range archStoneThresholds {
 		roll.Chance = maxInt(roll.Chance, row[target.Index-1752])
 	}
+	// The cutoff includes roll 1, which the conversion always rejects.
+	roll.Chance = max(0, roll.Chance-1)
 	result := archStoneResult(target.Index, roll.Roll)
 	if result != 0 {
 		if _, exists := w.items[result]; !exists {
@@ -48,4 +52,11 @@ func (w *World) convertArchMonsterStone(target *model.Item, powderCode int) (per
 		target.Index, roll.Success = result, true
 	}
 	return roll, nil
+}
+
+func archStoneRollMessage(roll percentRoll) string {
+	if roll.Success {
+		return fmt.Sprintf("Conversion succeeded. Roll %d. Chance %d%%.", roll.Roll, roll.Chance)
+	}
+	return fmt.Sprintf("Conversion failed. Roll %d. Chance %d%%.", roll.Roll, roll.Chance)
 }

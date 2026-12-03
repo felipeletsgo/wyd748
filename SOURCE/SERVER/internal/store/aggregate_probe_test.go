@@ -14,7 +14,7 @@ import (
 	"wydgo/internal/model"
 )
 
-// P10 measurement probe: size and write duration of the singleton instance
+// P10 measurement probe: size and write duration of the instance
 // aggregate, which holds the instance reservation while it is written. Run
 // with WYD_AGGREGATE_PROBE=1 against the local PostgreSQL test database.
 func TestInstanceAggregateWriteProbe(t *testing.T) {
@@ -33,7 +33,7 @@ func TestInstanceAggregateWriteProbe(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		_, _ = conn.Exec(ctx, `DELETE FROM instance_state WHERE singleton=true`)
+		_, _ = conn.Exec(ctx, `TRUNCATE instance_runtime_state, instance_channel_state`)
 		_ = conn.Close(ctx)
 	})
 	now := time.Now().UTC()

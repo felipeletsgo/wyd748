@@ -11,7 +11,7 @@
 
 constexpr auto MAX_UI_TEXTURE_SET_LIST = 600;
 constexpr auto MAX_UI_TEXTURE = 512;
-constexpr auto MAX_EFFECT_TEXTURE = 512;
+constexpr auto MAX_EFFECT_TEXTURE = 600;
 constexpr auto MAX_DYNAMIC_TEXTURE = 72;
 
 constexpr auto MAX_GUILD_MARK = 64;
@@ -93,11 +93,12 @@ public:
 	unsigned int m_LastLoadTime;
 	ControlTextureSet m_UITextureSetList[600];
 	stTextureListInfo m_stUITextureList[512];
-	stTextureListInfo m_stEffectTextureList[512];
+	stTextureListInfo m_stEffectTextureList[MAX_EFFECT_TEXTURE];
 	stTextureListInfo m_stModelTextureList[MAX_MODEL_TEXTURE];
 	stTextureListInfo m_stEnvTextureList[MAX_ENV_TEXTURE];
 
 private:
+	int m_effectTextureCount = 0;
 	std::unique_ptr<char[]> ReadWrappedTexture(const char* name, bool& isDds, int& size) const;
 	int m_crystalTextureIndices[corrupted_crystal::CriticalCracks + 1]{};
 };

@@ -11,6 +11,7 @@
 #include "../../application/CCModePolicy.h"
 #include "../../application/SceneSafetyPolicy.h"
 #include "../../application/FieldInteractionPolicy.h"
+#include "../../application/SkillRequestPolicy.h"
 #include "FieldActionPolicy.h"
 #include "TMHuman.h"
 #include "TMObjectContainer.h"
@@ -177,11 +178,11 @@ void TMFieldScene::SetAutoSkillNum(int nCount)
 	}
 }
 
-void TMFieldScene::SetAutoTarget()
+void TMFieldScene::SetAutoTarget(bool enabled)
 {
-	m_cAutoAttack = m_cAutoAttack == 0;
+	m_cAutoAttack = enabled;
 
-	auto pBtnAuto = static_cast<SButton*>(m_pControlContainer->FindControl(312u));
+	auto pBtnAuto = static_cast<SButton*>(m_pControlContainer->FindControl(TMB_AUTOTARGETBTN));
 
 	if (m_cAutoAttack == 0)
 		m_pTargetHuman = nullptr;
@@ -278,12 +279,11 @@ void TMFieldScene::GameAuto()
 		if (m_AutoHpMp != 3 && CharMp < CharMaxMp && UseMPotion())
 			return;
 
-		// The reference treats hunger independently of the mount HP setting.
-		if (cc_mode::Hungry(nMountFeed) && FeedMount())
+		if (g_GameAuto_mountValue > 0 && cc_mode::Hungry(nMountFeed) && FeedMount())
 			return;
 	}
 
-	if ((int)m_pMyHuman->m_eMotion > 1)
+	if ((int)m_pMyHuman->m_eMotion > 1 || m_pMyHuman->m_moveSkillTargetID)
 		return;
 
 	if (m_bSkillBeltSwitch && m_bSkillBeltSwitch != 1)
@@ -317,7 +317,7 @@ void TMFieldScene::GameAuto()
 					continue;
 
 				const int remaining = cc_mode::RemainingAffectUnits(m_pMyHuman->m_stAffect[j].Time,
-					dwServerTime, m_dwStartAffectTime[j]);
+					dwServerTime, m_ownerAffectReceivedAt);
 				const int affectSkill = g_AffectSkillType[type];
 				const bool sameBuff = affectSkill == cc_mode::BuffAffectSkill(idxSkill);
 				if (sameBuff && !cc_mode::BuffNeedsRefresh(remaining))
@@ -336,7 +336,9 @@ void TMFieldScene::GameAuto()
 					const unsigned int lastCast = m_dwSkillLastTime[idxSkill];
 					const char selectedSkill = g_pObjectManager->m_cSelectShortSkill;
 					g_pObjectManager->m_cSelectShortSkill = i;
-					SkillUse(nSX, nSY, GroundGetPickPos(), dwServerTime, 1, 0);
+					const bool targetsSelf = g_pSpell[idxSkill].TargetType == 2 || skill_request::IsSelfOnlySkill(idxSkill);
+					SkillUse(nSX, nSY, GroundGetPickPos(), dwServerTime, 0, targetsSelf ? m_pMyHuman : nullptr,
+						skill_request::Invocation::Automatic);
 					restoreManualTarget();
 					// Keep the reference's suffix rotation after a successful cast.
 					// Without rotation (or on rejection), retain the chosen attack.
@@ -356,7 +358,7 @@ void TMFieldScene::GameAuto()
 			const unsigned int lastCast = m_dwSkillLastTime[idxSkill];
 			const char selectedSkill = g_pObjectManager->m_cSelectShortSkill;
 			g_pObjectManager->m_cSelectShortSkill = i;
-			SkillUse(nSX, nSY, GroundGetPickPos(), dwServerTime, 1, 0);
+			SkillUse(nSX, nSY, GroundGetPickPos(), dwServerTime, 0, nullptr, skill_request::Invocation::Automatic);
 			restoreManualTarget();
 			if (m_cAutoAttack != 1 || m_dwSkillLastTime[idxSkill] == lastCast)
 				g_pObjectManager->m_cSelectShortSkill = selectedSkill;
@@ -402,7 +404,7 @@ void TMFieldScene::GameAuto()
 					pTarget = (TMHuman*)pTarget->m_pNextLink;
 				else
 				{
-					if (m_pMyHuman->MAutoAttack(pTarget, 0) == 1)
+					if (m_pMyHuman->MAutoAttack(pTarget, 0) == cc_mode::AttackSent)
 					{
 						m_pAutoTarget = pTarget;
 						return;
@@ -446,15 +448,15 @@ void TMFieldScene::GameAuto()
 					continue;
 				}
 
-				int attack = 0;
+				int attack = cc_mode::AttackRejected;
 				if (pNode)
 					attack = m_pMyHuman->MAutoAttack(pNode, 1);
-				if (attack == 1)
+				if (attack == cc_mode::AttackSent)
 				{
 					m_pAutoTarget = pNode;
 					return;
 				}
-				if (attack == 2)
+				if (attack == cc_mode::AttackPursuit)
 					return;
 
 				pNode = (TMHuman*)pNode->m_pNextLink;

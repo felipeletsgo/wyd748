@@ -62,6 +62,8 @@ type GlobalDropStatus struct {
 	RatePercent int        `json:"ratePercent"`
 	MaxDrops    int        `json:"maxDrops"`
 	Dropped     int        `json:"dropped"`
+	Reserved    int        `json:"reserved"`
+	Unresolved  int        `json:"unresolved"`
 	StartedAt   *time.Time `json:"startedAt"`
 	EndsAt      *time.Time `json:"endsAt"`
 	EndedBy     string     `json:"endedBy"`

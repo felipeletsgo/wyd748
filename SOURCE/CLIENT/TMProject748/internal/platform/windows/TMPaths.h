@@ -1,7 +1,7 @@
 #pragma once
 
 /* Title and Main defines*/
-constexpr const char* GameWindow_Title = "WYD 7.48";
+constexpr const wchar_t* GameWindow_Title = L"WYD 7.48";
 constexpr const char* AccountRegistration_Url = "https://wyd.forjago.com/register/";
 
 /* File related defines */

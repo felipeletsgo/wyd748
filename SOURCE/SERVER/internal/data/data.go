@@ -151,6 +151,9 @@ func validateNPCs(path string, npcs []model.NPCDef) error {
 			return fmt.Errorf("data: %s NPC[%d] %q has resistance outside the byte range",
 				path, i, npc.Name)
 		}
+		if score.MaxHP == 0 && (npc.IsMonster() || npc.IsCityGuard()) {
+			return fmt.Errorf("data: %s NPC[%d] %q requires positive maxHP for combat", path, i, npc.Name)
+		}
 	}
 	return nil
 }

@@ -22,10 +22,9 @@ type criticalInstanceScope struct {
 	globals  bool
 }
 
-// instanceRowChannel is the channel whose rows hold this World's runtimes:
-// a cluster member writes its own channel; a single World is the top level.
+// instanceRowChannel is the channel whose rows hold this World's runtimes.
 func (w *World) instanceRowChannel() byte {
-	if w.cluster == nil || w.channel == 0 {
+	if w.channel == 0 {
 		return 1
 	}
 	return w.channel
@@ -88,10 +87,20 @@ func (plan *criticalInstanceDeparture) computeScope() criticalInstanceScope {
 			scope.runtimes[id] = true
 		}
 	}
+	for id := range mergedKeys(before.waterGroundRewards, proposed.waterGroundRewards) {
+		if before.waterGroundRewards[id] != proposed.waterGroundRewards[id] {
+			scope.runtimes[id] = true
+		}
+	}
 	delete(scope.runtimes, "")
-	scope.globals = !maps.Equal(before.nightmarePartyRuns, proposed.nightmarePartyRuns) ||
-		before.gambleJackpot != proposed.gambleJackpot || before.gamblePool != proposed.gamblePool
+	scope.globals = !equalInstanceGlobals(before, proposed)
 	return scope
+}
+
+func equalInstanceGlobals(a, b *World) bool {
+	return maps.Equal(a.nightmarePartyRuns, b.nightmarePartyRuns) &&
+		slices.Equal(a.hellGateRewards, b.hellGateRewards) &&
+		a.gambleJackpot == b.gambleJackpot && a.gamblePool == b.gamblePool
 }
 
 func mergedKeys[V any](a, b map[string]V) map[string]struct{} {
@@ -135,29 +144,26 @@ func (plan *criticalInstanceDeparture) writeKeys(w *World) []store.InstanceParti
 // checkScoped verifies that the participants of a keyed plan are unchanged.
 func (plan *criticalInstanceDeparture) checkScoped(w *World) error {
 	scope := plan.scope
-	current := cloneCriticalInstanceMembership(w)
 	for id := range scope.runtimes {
 		if w.itemInstances[id] != plan.originals[id] ||
-			!reflect.DeepEqual(current.itemInstances[id], plan.before.itemInstances[id]) ||
-			!maps.Equal(current.pendingInstanceMembers[id], plan.before.pendingInstanceMembers[id]) ||
-			current.pendingInstanceLeaders[id] != plan.before.pendingInstanceLeaders[id] {
+			!reflect.DeepEqual(cloneCriticalItemInstance(w.itemInstances[id]), plan.before.itemInstances[id]) ||
+			!maps.Equal(w.pendingInstanceMembers[id], plan.before.pendingInstanceMembers[id]) ||
+			w.pendingInstanceLeaders[id] != plan.before.pendingInstanceLeaders[id] ||
+			w.waterGroundRewards[id] != plan.before.waterGroundRewards[id] {
 			return errCriticalPersistenceIdentity
 		}
 	}
-	scoped := func(index map[uint16]string) map[uint16]string {
-		out := make(map[uint16]string)
-		for player, runtime := range index {
-			if scope.runtimes[runtime] {
-				out[player] = runtime
-			}
+	for player, runtime := range w.playerInstance {
+		if scope.runtimes[runtime] && plan.before.playerInstance[player] != runtime {
+			return errCriticalPersistenceIdentity
 		}
-		return out
 	}
-	if !maps.Equal(scoped(current.playerInstance), scoped(plan.before.playerInstance)) {
-		return errCriticalPersistenceIdentity
+	for player, runtime := range plan.before.playerInstance {
+		if scope.runtimes[runtime] && w.playerInstance[player] != runtime {
+			return errCriticalPersistenceIdentity
+		}
 	}
-	if scope.globals && (!maps.Equal(current.nightmarePartyRuns, plan.before.nightmarePartyRuns) ||
-		current.gambleJackpot != plan.before.gambleJackpot || current.gamblePool != plan.before.gamblePool) {
+	if scope.globals && !equalInstanceGlobals(w, plan.before) {
 		return errCriticalPersistenceIdentity
 	}
 	return nil
@@ -171,6 +177,11 @@ func (plan *criticalInstanceDeparture) installScoped(w *World) {
 		w.itemInstances = make(map[string]*ItemInstance)
 	}
 	for id := range scope.runtimes {
+		if reward, present := plan.proposed.waterGroundRewards[id]; present {
+			w.setWaterGroundReward(id, reward)
+		} else {
+			delete(w.waterGroundRewards, id)
+		}
 		next := plan.proposed.itemInstances[id]
 		if next == nil {
 			delete(w.itemInstances, id)
@@ -212,6 +223,7 @@ func (plan *criticalInstanceDeparture) installScoped(w *World) {
 	}
 	if scope.globals {
 		w.nightmarePartyRuns = plan.proposed.nightmarePartyRuns
+		w.hellGateRewards = plan.proposed.hellGateRewards
 		w.gambleJackpot, w.gamblePool = plan.proposed.gambleJackpot, plan.proposed.gamblePool
 	}
 	// A new generation tells unkeyed plans that state changed; prior dirt of
@@ -228,6 +240,46 @@ func mergedPlayerKeys(a, b map[uint16]string) map[uint16]struct{} {
 		keys[key] = struct{}{}
 	}
 	return keys
+}
+
+// instanceSnapshotForKeys borrows only the rows consumed by a keyed store
+// or cluster acknowledgement. Missing rows keep their deletion keys.
+func instanceSnapshotForKeys(source *model.InstanceStateSnapshot, keys []store.InstanceParticipant) *model.InstanceStateSnapshot {
+	if len(keys) == 0 {
+		return source
+	}
+	snapshot := &model.InstanceStateSnapshot{Version: source.Version}
+	requested := make(map[byte]map[string]bool)
+	for _, key := range keys {
+		if requested[key.Channel] == nil {
+			requested[key.Channel] = make(map[string]bool)
+		}
+		requested[key.Channel][key.RuntimeID] = true
+	}
+	for channel, runtimes := range requested {
+		from, to := source, snapshot
+		if channel != 1 {
+			from = source.Channels[channel]
+			if from == nil {
+				continue
+			}
+			if snapshot.Channels == nil {
+				snapshot.Channels = make(map[byte]*model.InstanceStateSnapshot)
+			}
+			to = &model.InstanceStateSnapshot{Version: from.Version}
+			snapshot.Channels[channel] = to
+		}
+		if runtimes[""] {
+			to.NightmarePartyRuns, to.HellGateRewards = from.NightmarePartyRuns, from.HellGateRewards
+			to.GambleJackpot, to.GamblePool = from.GambleJackpot, from.GamblePool
+		}
+		for _, runtime := range from.Instances {
+			if runtimes[runtime.RuntimeID] {
+				to.Instances = append(to.Instances, runtime)
+			}
+		}
+	}
+	return snapshot
 }
 
 // mergeCommittedChannelInstances records a keyed commit in the cluster's last
@@ -259,8 +311,10 @@ func (w *World) mergeCommittedChannelInstances(saved *model.InstanceStateSnapsho
 		if key.RuntimeID == "" {
 			if source == nil {
 				target.NightmarePartyRuns, target.GambleJackpot, target.GamblePool = nil, 0, 0
+				target.HellGateRewards = nil
 			} else {
 				target.NightmarePartyRuns = maps.Clone(source.NightmarePartyRuns)
+				target.HellGateRewards = slices.Clone(source.HellGateRewards)
 				target.GambleJackpot, target.GamblePool = source.GambleJackpot, source.GamblePool
 			}
 			continue

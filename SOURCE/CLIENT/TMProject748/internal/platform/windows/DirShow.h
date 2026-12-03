@@ -15,7 +15,7 @@ public:
     char CleanGraph();
     bool HasFilter(IBaseFilter* filter);
     FILTER_STATE GetState();
-    void OnEvent();
+    HRESULT OnEvent(LPARAM notification);
 
     IGraphBuilder* GetGraphBuilder();
     HRESULT GetVolume(long* vol);
@@ -23,6 +23,7 @@ public:
     HRESULT SetBalance(long bal);
 
     HRESULT Run();
+    HRESULT RunLoop(HWND window);
     HRESULT Stop();
     HRESULT Pause();
     HRESULT SetPosition(long long pos);
@@ -40,6 +41,7 @@ protected:
 private:
     // Releases each held interface once and disables the channel.
     void ReleaseInterfaces();
+    LPARAM m_notification = 0;
 };
 
 class DS_SOUND_MANAGER
@@ -61,7 +63,7 @@ public:
     void PlayMusic2(int nIndex);
     void PlayASF(char* szURL);
     void StopASF();
-    void OnEvent();
+    void OnEvent(LPARAM notification);
     HRESULT RunAll();
     HRESULT StopAll();
     HRESULT PauseAll();

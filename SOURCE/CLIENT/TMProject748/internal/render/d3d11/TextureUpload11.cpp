@@ -32,7 +32,11 @@ HRESULT Load(ID3D11Device* device, const void* bytes, UINT size, const Options& 
         format = DXGI_FORMAT_B8G8R8A8_UNORM;
 
     DirectX::ScratchImage texture;
-    result = texture.Initialize2D(format, width, height, 1, options.levels);
+    // A zero request still means the full chain.
+    UINT maxLevels = 1;
+    for (UINT extent = (std::max)(width, height); extent > 1; extent >>= 1)
+        ++maxLevels;
+    result = texture.Initialize2D(format, width, height, 1, (std::min)(options.levels, maxLevels));
     if (FAILED(result)) return result;
     const auto write = [](void* outputImage, UINT level, const DirectX::Image& image) -> HRESULT {
         const auto& target = *static_cast<DirectX::ScratchImage*>(outputImage)->GetImage(level, 0, 0);

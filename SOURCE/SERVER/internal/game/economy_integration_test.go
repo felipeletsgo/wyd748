@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 
+	"wydgo/internal/lang"
 	"wydgo/internal/model"
 	"wydgo/internal/wire"
 )
@@ -85,33 +86,52 @@ func TestGhostShopOpenBrowseBuyAndAutoClose(t *testing.T) {
 	}
 }
 
-func TestGhostShopPurchaseRejectsInsufficientGoldWithNotice(t *testing.T) {
-	seller, _ := networkedTestPlayer(1, "Seller", 2100, 2100)
-	buyer, _ := networkedTestPlayer(2, "Buyer", 2102, 2100)
-	w, st := economyWorld(seller, buyer)
-	item := model.Item{Index: 4013}
-	w.items[item.Index] = model.ItemDef{Index: item.Index}
-	seller.Account.Cargo[10] = item
-	buyer.Char.Gold = 999
-	w.onAutoTrade(seller.Session, autoTradePacket(seller.ID, seller.Account, "Expensive", 10))
-	shop := seller.GhostShop
-	buyer.BrowsingGhostShopID = shop.ID
+func TestGhostShopPurchaseRejectionNotices(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		language lang.Language
+		ownShop  bool
+		message  string
+	}{
+		{"insufficient-gold-EN", lang.English, false, "You do not have enough gold."},
+		{"insufficient-gold-PT", lang.Portuguese, false, portugueseText(t, "Você não tem gold suficiente.")},
+		{"own-shop-EN", lang.English, true, "You cannot buy from your own shop."},
+		{"own-shop-PT", lang.Portuguese, true, portugueseText(t, "Você não pode comprar na sua própria loja.")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			seller, _ := networkedTestPlayer(1, "Seller", 2100, 2100)
+			buyer, _ := networkedTestPlayer(2, "Buyer", 2102, 2100)
+			w, st := economyWorld(seller, buyer)
+			w.language = tc.language
+			if tc.ownShop {
+				seller = buyer
+			}
+			item := model.Item{Index: 4013}
+			w.items[item.Index] = model.ItemDef{Index: item.Index}
+			seller.Account.Cargo[10] = item
+			buyer.Char.Gold = 999
+			w.onAutoTrade(seller.Session, autoTradePacket(seller.ID, seller.Account, "Expensive", 10))
+			shop := seller.GhostShop
+			buyer.BrowsingGhostShopID = shop.ID
+			for buyer.Session.QueuedPacketsForTest() > 0 {
+				buyer.Session.DequeuePacketForTest()
+			}
 
-	before := buyer.Session.QueuedPacketsForTest()
-	w.onReqBuyAutoTrade(buyer.Session, ghostBuyPacket(shop, 0))
+			w.onReqBuyAutoTrade(buyer.Session, ghostBuyPacket(shop, 0))
 
-	if buyer.Char.Inv[0].Index != 0 || buyer.Char.Gold != 999 ||
-		seller.Account.Cargo[10] != item || seller.Account.CargoGold != 0 ||
-		shop.Items[0] != item {
-		t.Fatal("rejeicao por gold insuficiente alterou a compra")
-	}
-	if st.batchSaves != 0 {
-		t.Fatalf("rejeicao por gold insuficiente chegou a persistir: %d", st.batchSaves)
-	}
-	// This rejection exits before any state publication, so the sole new packet
-	// is the localized indexed message explaining that gold is insufficient.
-	if got := buyer.Session.QueuedPacketsForTest(); got != before+1 {
-		t.Fatalf("aviso de gold insuficiente ausente ou duplicado: %d -> %d", before, got)
+			if buyer.Char.Inv[0].Index != 0 || buyer.Char.Gold != 999 ||
+				seller.Account.Cargo[10] != item || seller.Account.CargoGold != 0 ||
+				shop.Items[0] != item || st.batchSaves != 0 {
+				t.Fatal("rejected purchase changed or persisted state")
+			}
+			want := wire.MessagePanel(tc.message)
+			packet, ok := buyer.Session.DequeuePacketForTest()
+			if !ok || !wire.Decrypt(packet) || len(packet) != len(want) ||
+				wire.ParseHeader(packet).Type != wire.OpMessagePanel || wire.ParseHeader(packet).ID != 0 ||
+				string(packet[12:]) != string(want[12:]) || buyer.Session.QueuedPacketsForTest() != 0 {
+				t.Fatal("expected exactly one localized purchase rejection panel")
+			}
+		})
 	}
 }
 

@@ -87,25 +87,16 @@ func (w *World) queueInstanceState() {
 // queueInstanceRows flushes per-runtime dirt as a keyed write (W8). Rows
 // whose runtime has a pending write wait for a later flush.
 func (w *World) queueInstanceRows() {
-	if len(w.instanceDirtyRuntimes) == 0 || w.criticalInstanceWholeReserved() {
-		return
-	}
-	channel := w.instanceRowChannel()
-	captured := make(map[string]uint64, len(w.instanceDirtyRuntimes))
-	keys := make([]store.InstanceParticipant, 0, len(w.instanceDirtyRuntimes))
-	for id, version := range w.instanceDirtyRuntimes {
-		key := store.InstanceParticipant{Channel: channel, RuntimeID: id}
-		name := instanceRowKey(key)
-		if q := w.criticalWrites.queue; q.instanceKeys[name] != 0 || q.failedInstanceKeys[name] != 0 {
-			continue
-		}
-		captured[id] = version
-		keys = append(keys, key)
-	}
+	captured, keys := w.unreservedInstanceDirt()
 	if len(keys) == 0 {
 		return
 	}
-	_, err := w.criticalWrites.submit(criticalWrite{instances: w.instanceStateSnapshot(), instanceKeys: keys},
+	var rows map[string]uint64
+	if _, ok := w.criticalWrites.queue.store.(criticalInstanceRowsStore); ok {
+		rows = captured
+	}
+	snapshot := w.instanceRowsSnapshotAt(w.now(), rows)
+	_, err := w.criticalWrites.submit(criticalWrite{instances: snapshot, instanceKeys: keys},
 		func(result criticalPersistenceResult) error {
 			if result.err != nil {
 				return result.err
@@ -120,6 +111,23 @@ func (w *World) queueInstanceRows() {
 		w.criticalInstanceAdmissionErr = err
 		log.Printf("instance persistence admission failed; retaining dirty state and ownership: %v", err)
 	}
+}
+
+func (w *World) unreservedInstanceDirt() (map[string]uint64, []store.InstanceParticipant) {
+	if len(w.instanceDirtyRuntimes) == 0 || w.criticalInstanceWholeReserved() {
+		return nil, nil
+	}
+	channel := w.instanceRowChannel()
+	captured := make(map[string]uint64, len(w.instanceDirtyRuntimes))
+	keys := make([]store.InstanceParticipant, 0, len(w.instanceDirtyRuntimes))
+	for id, version := range w.instanceDirtyRuntimes {
+		if w.criticalInstanceRuntimeReserved(id) {
+			continue
+		}
+		captured[id] = version
+		keys = append(keys, store.InstanceParticipant{Channel: channel, RuntimeID: id})
+	}
+	return captured, keys
 }
 
 // clearInstanceDirt drops dirt that no later change superseded.

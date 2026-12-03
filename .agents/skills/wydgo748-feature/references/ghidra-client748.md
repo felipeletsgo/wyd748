@@ -1,7 +1,7 @@
 # Ghidra: native WYD 7.48 client
 
 Use this reference for parity claims and affected legacy boundaries in
-`tmproject/`, not as a gate for unrelated internal modernization. Reuse proven
+`SOURCE/CLIENT/`, not as a gate for unrelated internal modernization. Reuse proven
 records; investigate only missing or invalidated evidence.
 
 ## Artifact identity
@@ -10,8 +10,8 @@ records; investigate only missing or invalidated evidence.
 | --- | --- |
 | `references/client748/WYDoriginal.exe` | Immutable historical stock client |
 | `references/client748/WYD.exe` | Historical Ghidra reference |
-| Build output identified by `tmproject/Build-Client.ps1` | Recompiled candidate; build-only uses `-NoDeploy` |
-| `tmproject/client748/WYD.exe` | Normal installed runtime; verify actual launched path/hash |
+| Build output identified by `SOURCE/CLIENT/Build-Client.ps1` | Recompiled native DX11 candidate; `-NoDeploy` is default |
+| `SOURCE/CLIENT/client748/WYD.exe` | Normal installed runtime; verify actual launched path/hash |
 
 The 2026-08-23 historical snapshot recorded:
 
@@ -111,7 +111,7 @@ Historical examples (not current addresses):
 - 2026-08-23: fault `0x009A1F46`, loaded base `0x008B0000`, RVA `0x000F1F46`,
   preferred VA `0x004F1F46`; virtual call with `ecx == 0` at direct
   `pFScene->m_pMHPBar` access during character materialization.
-- 2026-08-26: `tmproject/client748/client-crash-20260826-154302.dmp`,
+- 2026-08-26: historical dump `client-crash-20260826-154302.dmp`,
   `SGridControl::TradeItem`, RVA `0x000718AC`, dereferenced
   `m_pChatSelectPanel`. Native AutoTrade uses panel 626, edit 627, caption 630
   and button 667, without the inherited 7.59 chat selector. Inspect all accesses,

@@ -126,6 +126,7 @@ func (w *World) queueLindyCraft(p *Player, req combineRequest, cape model.Item) 
 				p.Session.Send(wire.UpdateEtc(p.ID, *p.Char))
 				if level == archLockLevel355 {
 					w.syncPlayerScoreAndVitals(p)
+					w.refreshAppearance(p)
 				}
 				w.sendCombineResult(p, 1)
 				p.Session.Send(wire.MessagePanel(w.msgFor(p, "_WG_Level_Limit_Has_Been_Lifted")))

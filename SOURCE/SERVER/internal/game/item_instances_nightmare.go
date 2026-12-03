@@ -99,17 +99,13 @@ func restoreNightmareEntries(charges []nightmareEntryCharge) {
 	}
 }
 
-// nightmarePartyRunKey identifica a janela ativa do tier. O contador nativo
-// PartyPesa reinicia quando a janela muda; usar o inicio da janela no timestamp
-// evita misturar execucoes de horas diferentes e nao exige ticker por sala.
+// The native counter resets at each admission window. Key it by occurrence
+// so that separate windows do not share their party run limits.
 func nightmarePartyRunKey(cfg *model.VolatileInstance, now time.Time) string {
 	if cfg == nil || cfg.PartyRunLimit <= 0 {
 		return ""
 	}
-	base := cfg.ID
-	if strings.TrimSpace(cfg.SharedGroup) != "" {
-		base = strings.TrimSpace(cfg.SharedGroup)
-	}
+	base := nightmarePartyRunBase(cfg)
 	if len(cfg.Schedule) == 0 {
 		return base
 	}
@@ -133,6 +129,13 @@ func nightmarePartyRunKey(cfg *model.VolatileInstance, now time.Time) string {
 		return base + ":" + start.Format(time.RFC3339)
 	}
 	return ""
+}
+
+func nightmarePartyRunBase(cfg *model.VolatileInstance) string {
+	if group := strings.TrimSpace(cfg.SharedGroup); group != "" {
+		return group
+	}
+	return cfg.ID
 }
 
 func (w *World) nightmarePartyRunAllowed(cfg *model.VolatileInstance, partyMode string, now time.Time) (string, bool) {

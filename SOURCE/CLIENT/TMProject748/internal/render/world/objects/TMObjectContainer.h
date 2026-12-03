@@ -40,6 +40,9 @@ public:
     /** Loads region objects from a file and returns the legacy operation status. */
     int Load(const char* szFileName);
 
+    /** Connects floating effects to the scene or detaches them for caching. */
+    void SetFloatEffectContainer(TreeNode* container);
+
     /** Updates children using the authoritative time received from the scene. */
     int FrameMove(unsigned int dwServerTime);
 };

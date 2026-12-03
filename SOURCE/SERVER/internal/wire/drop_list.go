@@ -18,6 +18,7 @@ const (
 	DropListItems       = 1
 	DropListMonster     = 2
 	DropListItem        = 3
+	dropListItemLimit   = 6500
 )
 
 type DropListQuery struct {
@@ -42,7 +43,7 @@ func ParseDropListQuery(pkt []byte) (DropListQuery, bool) {
 	}
 	if q.Mode >= DropListMonster {
 		q.Selection = binary.LittleEndian.Uint64(pkt[24:32])
-		if q.Selection == 0 || (q.Mode == DropListItem && q.Selection >= 6500) ||
+		if q.Selection == 0 || (q.Mode == DropListItem && q.Selection >= dropListItemLimit) ||
 			(q.Mode == DropListMonster && (uint32(q.Selection) == 0 || q.Selection>>32 == 0)) || !dropListZero(pkt[32:]) {
 			return DropListQuery{}, false
 		}
@@ -52,13 +53,20 @@ func ParseDropListQuery(pkt []byte) (DropListQuery, bool) {
 	if end < 0 || !dropListZero(pkt[24+end:88]) {
 		return DropListQuery{}, false
 	}
-	q.Query = string(pkt[24 : 24+end])
-	copy(q.Items[:], pkt[88:])
-	for id := 0; id < 6528; id++ {
-		if q.Items[id/8]&(1<<uint(id%8)) != 0 && (q.Mode == DropListMonsters || id == 0 || id >= 6500) {
+	bitmap := pkt[88:]
+	if q.Mode == DropListMonsters {
+		if !dropListZero(bitmap) {
 			return DropListQuery{}, false
 		}
+	} else {
+		const lastItemByte = dropListItemLimit / 8
+		if bitmap[0]&1 != 0 || bitmap[lastItemByte]>>(dropListItemLimit%8) != 0 ||
+			!dropListZero(bitmap[lastItemByte+1:]) {
+			return DropListQuery{}, false
+		}
+		copy(q.Items[:], bitmap)
 	}
+	q.Query = string(pkt[24 : 24+end])
 	return q, true
 }
 

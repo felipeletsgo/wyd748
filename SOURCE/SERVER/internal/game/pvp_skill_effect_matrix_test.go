@@ -876,20 +876,27 @@ func TestPvPRapidHitAppliesAllSixHitsAgainstEveryClass(t *testing.T) {
 				t.Fatalf("Rapid Hit dealt %d damage, want six hits totaling %d", got, want)
 			}
 			for _, recipient := range []*Player{huntress, target} {
-				var hits int
+				var casts int
 				for _, packet := range readPvPTestPackets(t, recipient) {
-					if len(packet) != 60 || wire.ParseHeader(packet).Type != wire.OpAttackOne {
+					if len(packet) < 26 || binary.LittleEndian.Uint16(packet[24:26]) != 95 ||
+						(wire.ParseHeader(packet).Type != wire.OpAttackMulti &&
+							wire.ParseHeader(packet).Type != wire.OpAttackOne) {
 						continue
 					}
-					if binary.LittleEndian.Uint16(packet[24:26]) != 95 ||
-						binary.LittleEndian.Uint16(packet[44:46]) != target.ID ||
-						binary.LittleEndian.Uint32(packet[56:60]) != want/6 {
+					if len(packet) != 128 || wire.ParseHeader(packet).Type != wire.OpAttackMulti ||
+						binary.LittleEndian.Uint32(packet[100:104]) != 6 {
 						t.Fatalf("unexpected Rapid Hit result packet for player %d: %x", recipient.ID, packet)
 					}
-					hits++
+					for i := range 6 {
+						if binary.LittleEndian.Uint16(packet[44+i*4:]) != target.ID ||
+							binary.LittleEndian.Uint32(packet[104+i*4:]) != want/6 {
+							t.Fatalf("Rapid Hit result %d differs for player %d", i, recipient.ID)
+						}
+					}
+					casts++
 				}
-				if hits != 6 {
-					t.Fatalf("Rapid Hit published %d wide hits to player %d, want 6", hits, recipient.ID)
+				if casts != 1 {
+					t.Fatalf("Rapid Hit published %d casts to player %d, want 1", casts, recipient.ID)
 				}
 			}
 		})
@@ -1319,7 +1326,7 @@ func TestPvPAreaCatalogSkillsHitEnemyPlayersAndSkipPartyMembers(t *testing.T) {
 				caster.Char.Class = byte(casterClass)
 				w := worldWithNetworkedPlayers(caster, primary, secondary, ally)
 				w.clock, w.rng, w.terrain = newFakeClock(time.Unix(pvpTestStartUnix, 0)), fixedRNG{}, fixture.terrain
-				w.items, w.skills, w.store = fixture.catalog.Items, fixture.catalog.Skills, &craftStore{}
+				w.items, w.skills, w.store = fixture.catalog.Items, fixture.catalog.Skills, &guildFlowStore{}
 				w.nextMobID = firstMobID
 				for _, p := range []*Player{caster, primary, secondary, ally} {
 					p.Char.Evolution = "mortal"

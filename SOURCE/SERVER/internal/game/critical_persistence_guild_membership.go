@@ -1,6 +1,7 @@
 package game
 
 import (
+	"errors"
 	"fmt"
 	"log"
 	"reflect"
@@ -8,6 +9,8 @@ import (
 	"wydgo/internal/model"
 	"wydgo/internal/wire"
 )
+
+var errGuildAccountLimit = errors.New("guild transaction exceeds the account limit")
 
 type criticalGuildMemberUpdate struct {
 	player *Player
@@ -18,8 +21,9 @@ type criticalGuildMemberUpdate struct {
 // Extra shared objects are retained by the actor, never sent to the worker.
 // Rejection effects run only after an adapter has certified non-commit.
 type criticalGuildChangeHooks struct {
-	check  func() error
-	reject func()
+	check              func() error
+	reject             func()
+	closeTradeOnCommit string
 }
 
 // Registry changes retain the complete account/trade closure even when an
@@ -62,6 +66,12 @@ func (w *World) queueGuildAccountChange(actor *Player, seeds []*Player, proposed
 	if w.criticalGuildMutationReserved(seeds...) {
 		return errCriticalPersistenceBusy
 	}
+	var closeTradeOnCommit string
+	for _, hook := range hooks {
+		if hook.closeTradeOnCommit != "" {
+			closeTradeOnCommit = hook.closeTradeOnCommit
+		}
+	}
 	type retainedMember struct {
 		player  *Player
 		account *model.Account
@@ -74,14 +84,21 @@ func (w *World) queueGuildAccountChange(actor *Player, seeds []*Player, proposed
 	byPlayer := make(map[*Player]*model.Account)
 	seenKeys := make(map[string]bool)
 	for i := 0; i < len(participants); i++ {
+		if len(participants) > criticalPersistenceMaxAccounts {
+			return errGuildAccountLimit
+		}
 		p := participants[i]
 		if p == nil || p.Account == nil || p.Char == nil || !p.InWorld || p.Session == nil || p.Session.IsClosed() ||
-			!bindCriticalPlayer(p).current(w) || seenKeys[accountSessionKey(p.Account.Name)] || len(participants) > criticalPersistenceMaxAccounts {
+			!bindCriticalPlayer(p).current(w) || seenKeys[accountSessionKey(p.Account.Name)] {
 			return errCriticalPersistenceIdentity
 		}
 		seenKeys[accountSessionKey(p.Account.Name)] = true
 		before := retainedMember{player: p, account: accountStateSnapshot(p.Account), trade: p.Trade}
 		if p.Trade != nil {
+			before.offer = *p.Trade
+		}
+		// A pending invitation has no reciprocal participant to reserve.
+		if p.Trade != nil && !(p == actor && closeTradeOnCommit != "" && p.Trade.invitation.session != nil) {
 			owner := w.playerWorld(p)
 			if owner == nil {
 				return errCriticalPersistenceIdentity
@@ -90,7 +107,6 @@ func (w *World) queueGuildAccountChange(actor *Player, seeds []*Player, proposed
 			if peer == nil || peer == p || peer.Trade == nil || peer.Trade.OpponentID != p.ID {
 				return errCriticalPersistenceIdentity
 			}
-			before.offer = *p.Trade
 			found := false
 			for _, participant := range participants {
 				found = found || participant == peer
@@ -153,6 +169,9 @@ func (w *World) queueGuildAccountChange(actor *Player, seeds []*Player, proposed
 			}
 			return nil
 		}, func(criticalPersistenceResult) error {
+			if closeTradeOnCommit != "" {
+				w.closeTradeContext(actor, closeTradeOnCommit)
+			}
 			if publish != nil {
 				publish()
 			}
@@ -207,6 +226,9 @@ func (w *World) queueGuildDeparture(actor, victim *Player, guild *model.Guild, l
 		failure = "Save failed. You are still in the guild."
 	}
 	return w.queueGuildRegistryChange(actor, seeds, proposed, updates, failure, func() {
+		if dissolved {
+			w.clearGuildInvitations(id)
+		}
 		if leaving {
 			actor.Session.Send(wire.MessagePanel(w.msgFor(actor, "_WG_Left_Guild_S", name)))
 			w.publishGuildIdentity(victim)

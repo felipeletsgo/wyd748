@@ -2,10 +2,9 @@ package game
 
 // Scene publication under output pressure (DOCS/server/server-correction-plan.md,
 // W3/D3). A full view refresh can create hundreds of entities at once. Each
-// optional creation first checks room in the receiver's output queue; when the
-// queue is nearly full, the entity stays unpublished and the next tick tries
-// again. Removals and updates are never deferred. Updates only reach entities
-// already in Visible, so a deferred entity receives nothing until created.
+// optional creation queues its complete sequence on the receiver. When room
+// runs out, the entity stays unpublished and the next tick tries again.
+// Removals and updates use the required packet path.
 
 // sceneQueueReserve keeps a quarter of the queue for control and gameplay
 // packets. The dense-arrival probe showed one tick of ordinary traffic can
@@ -14,20 +13,34 @@ func sceneQueueReserve(capacity int) int {
 	return max(capacity/4, 1)
 }
 
-// sceneRoom reports whether p can take another optional creation now. A
-// refusal marks the scene incomplete; continueIncompleteScenes resumes it.
-func (w *World) sceneRoom(p *Player) bool {
-	if p == nil || p.Session == nil {
+// sceneRoom skips packet construction when the receiver has too few slots.
+// queueSceneCreation checks the final packet count and byte budget together.
+func (w *World) sceneRoom(p *Player, count int) bool {
+	if p == nil || p.Session == nil || p.Session.IsClosed() {
 		return false
 	}
-	if p.Session.QueueFree() > sceneQueueReserve(p.Session.QueueCapacity()) {
+	if p.Session.QueueFree()-sceneQueueReserve(p.Session.QueueCapacity()) >= count {
 		return true
 	}
+	markSceneIncomplete(p)
+	return false
+}
+
+func (w *World) queueSceneCreation(p *Player, packets ...[]byte) bool {
+	if p.Session.TrySendOptional(sceneQueueReserve(p.Session.QueueCapacity()), packets...) {
+		return true
+	}
+	if !p.Session.IsClosed() {
+		markSceneIncomplete(p)
+	}
+	return false
+}
+
+func markSceneIncomplete(p *Player) {
 	if !p.sceneIncomplete {
 		p.sceneIncomplete = true
 		metricSceneDeferred.Add(1)
 	}
-	return false
 }
 
 // continueIncompleteScenes repeats one full view refresh per waiting player.

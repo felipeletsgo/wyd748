@@ -34,6 +34,7 @@ type killRewardPlan struct {
 	mobHPBeforeDeath   uint32
 	lifeDrained        bool
 	diedAt             time.Time
+	runeTrack          runeTrackKill
 }
 
 type clientExperienceState struct {
@@ -118,6 +119,7 @@ func (w *World) planMobKill(p *Player, m *Mob, calculatedDamage, appliedDamage u
 		cytheraChanged:     make(map[*Player]bool, len(shares)),
 	}
 	plan.mobHPBeforeDeath = m.HP
+	plan.runeTrack = w.captureRuneTrackKill(p, m, plan.diedAt)
 	if plan.mobHPBeforeDeath == 0 {
 		// Normal callers reach this function after applying the lethal hit. Keep
 		// the exact amount removed so a failed durable commit can restore the
@@ -257,12 +259,21 @@ func killPlanAccounts(plans []*killRewardPlan, supplied []*model.Account) []*mod
 
 func (w *World) commitKillRewardBatch(p *Player, plans []*killRewardPlan,
 	accounts []*model.Account, operation string) bool {
+	return w.commitCombatKillBatch(p, plans, accounts, operation, nil)
+}
+
+func (w *World) commitCombatKillBatch(p *Player, plans []*killRewardPlan,
+	accounts []*model.Account, operation string, pvp *pvpKillMutation) bool {
 	if len(plans) == 0 {
+		w.commitPvPKillMutation(pvp)
 		return true
+	}
+	if pvp != nil {
+		accounts = append(accounts, pvp.accounts...)
 	}
 	accounts = killPlanAccounts(plans, accounts)
 	if w.criticalWrites != nil {
-		return w.queueCriticalKillRewards(p, plans, accounts, operation)
+		return w.queueCriticalKillRewards(p, plans, accounts, operation, pvp)
 	}
 	// A Kefra kill commits his defeat and the guild fame in the same
 	// transaction as the kill rewards: either all of it is durable or the kill
@@ -286,6 +297,10 @@ func (w *World) commitKillRewardBatch(p *Player, plans []*killRewardPlan,
 			}
 			plans[i].rollback()
 		}
+		if pvp != nil {
+			w.restoreCriticalPreimages(pvp.images)
+			pvp.reject()
+		}
 		for _, plan := range plans {
 			if plan == nil || plan.mob == nil || plan.mob.Def == nil || plan.mob.Def.Score == nil {
 				continue
@@ -301,6 +316,9 @@ func (w *World) commitKillRewardBatch(p *Player, plans []*killRewardPlan,
 		log.Printf("persist %s: %v", operation, err)
 		w.poisonAccountsAfterPersistenceFailure(accounts, operation, err)
 		return false
+	}
+	if pvp != nil {
+		pvp.publish()
 	}
 	for _, plan := range plans {
 		// CNFMobKill/loot remain one packet per mob, but the character state is
@@ -405,7 +423,7 @@ func (w *World) finalizeKillRewardWithState(plan *killRewardPlan, rewardCommitte
 	w.notifyBossAddDied(m.ID)
 	w.finishBossMobKilled(m, rewardCommitted)
 	w.UnregisterBoss(m.ID)
-	w.onRuneTrackKill(p, m, w.now())
+	w.applyRuneTrackKill(plan.runeTrack, m, w.now())
 	w.onItemInstanceMobKilled(m, w.now())
 	w.removeMobInstance(m)
 	w.onCrystalMobKilled(m, rewardCommitted, w.now())

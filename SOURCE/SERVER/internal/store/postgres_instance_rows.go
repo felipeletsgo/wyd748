@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"reflect"
 	"slices"
 	"strings"
 
@@ -19,9 +18,7 @@ import (
 // Each runtime instance is one row keyed by channel and runtime ID; each
 // channel has one row for its globals (Nightmare run counters and the Gamble
 // jackpot and pool). A write commits only the rows it declares, so writes of
-// different runtimes do not share a row. The former singleton row stays
-// current through an export after each commit and is the rollback source for
-// an older binary.
+// different runtimes do not share a row.
 
 const postgresInstanceRowsSchema = `
 CREATE TABLE IF NOT EXISTS instance_runtime_state (
@@ -47,9 +44,10 @@ type InstanceParticipant struct {
 }
 
 type instanceChannelGlobals struct {
-	NightmarePartyRuns map[string]int `json:"nightmarePartyRuns,omitempty"`
-	GambleJackpot      uint32         `json:"gambleJackpot,omitempty"`
-	GamblePool         uint64         `json:"gamblePool,omitempty"`
+	NightmarePartyRuns map[string]int              `json:"nightmarePartyRuns,omitempty"`
+	HellGateRewards    []model.HellGateRewardClaim `json:"hellGateRewards,omitempty"`
+	GambleJackpot      uint32                      `json:"gambleJackpot,omitempty"`
+	GamblePool         uint64                      `json:"gamblePool,omitempty"`
 }
 
 // instanceChannels maps the snapshot root to channels: the top level is
@@ -66,7 +64,8 @@ func instanceChannels(state *model.InstanceStateSnapshot) map[byte]*model.Instan
 }
 
 func channelGlobals(snapshot *model.InstanceStateSnapshot) instanceChannelGlobals {
-	globals := instanceChannelGlobals{GambleJackpot: snapshot.GambleJackpot, GamblePool: snapshot.GamblePool}
+	globals := instanceChannelGlobals{GambleJackpot: snapshot.GambleJackpot, GamblePool: snapshot.GamblePool,
+		HellGateRewards: snapshot.HellGateRewards}
 	if len(snapshot.NightmarePartyRuns) > 0 {
 		globals.NightmarePartyRuns = maps.Clone(snapshot.NightmarePartyRuns)
 	}
@@ -77,15 +76,40 @@ func validInstanceRuntimeID(id string) bool {
 	return id != "" && len(id) <= 160 && strings.TrimSpace(id) == id
 }
 
-// writeInstanceRows commits the declared participants of state. Nil keys
-// write every channel present in state and delete runtimes absent from it.
-func writeInstanceRows(ctx context.Context, tx pgx.Tx, state *model.InstanceStateSnapshot, keys []InstanceParticipant) error {
+// Account-bearing writes already hold the generation lock. An instance-only
+// write also needs it: a replaced process cannot resurrect a paid reward.
+func (s *PostgresStore) writeOwnedInstanceRows(ctx context.Context, tx pgx.Tx,
+	state *model.InstanceStateSnapshot, keys []InstanceParticipant, accountFenceHeld bool) error {
+	if process := s.leaseProcess.Load(); process != nil && !accountFenceHeld {
+		if err := lockLiveGameProcess(ctx, tx, *process); err != nil {
+			return err
+		}
+	}
+	return writeInstanceRows(ctx, tx, state, keys, s.instanceChannel)
+}
+
+// writeInstanceRows commits the declared participants. Nil keys replace the
+// owned channel, or each channel in the snapshot if the store is unscoped.
+func writeInstanceRows(ctx context.Context, tx pgx.Tx, state *model.InstanceStateSnapshot, keys []InstanceParticipant, ownedChannel byte) error {
 	if state == nil || state.Version != model.InstanceStateVersion {
 		return errors.New("store: instance rows need a current snapshot")
 	}
 	channels := instanceChannels(state)
+	if ownedChannel != 0 {
+		if keys == nil && channels[ownedChannel] == nil {
+			return fmt.Errorf("store: instance snapshot missing owned channel %d", ownedChannel)
+		}
+		for _, key := range keys {
+			if key.Channel != ownedChannel {
+				return fmt.Errorf("store: instance channel %d belongs outside owned channel %d", key.Channel, ownedChannel)
+			}
+		}
+	}
 	if keys == nil {
 		for channel, snapshot := range channels {
+			if ownedChannel != 0 && channel != ownedChannel {
+				continue
+			}
 			keys = append(keys, InstanceParticipant{Channel: channel})
 			for _, runtime := range snapshot.Instances {
 				keys = append(keys, InstanceParticipant{Channel: channel, RuntimeID: runtime.RuntimeID})
@@ -166,6 +190,10 @@ type instanceRowQuerier interface {
 
 // loadInstanceRows rebuilds the snapshot root from participant rows.
 func loadInstanceRows(ctx context.Context, q instanceRowQuerier) (*model.InstanceStateSnapshot, error) {
+	return loadInstanceRowsForChannel(ctx, q, 0)
+}
+
+func loadInstanceRowsForChannel(ctx context.Context, q instanceRowQuerier, ownedChannel byte) (*model.InstanceStateSnapshot, error) {
 	root := &model.InstanceStateSnapshot{Version: model.InstanceStateVersion}
 	channel := func(id byte) *model.InstanceStateSnapshot {
 		if id == 1 {
@@ -179,7 +207,8 @@ func loadInstanceRows(ctx context.Context, q instanceRowQuerier) (*model.Instanc
 		}
 		return root.Channels[id]
 	}
-	rows, err := q.Query(ctx, `SELECT channel,payload FROM instance_channel_state ORDER BY channel`)
+	rows, err := q.Query(ctx, `SELECT channel,payload FROM instance_channel_state
+		WHERE ($1::smallint = 0 OR channel = $1) ORDER BY channel`, int16(ownedChannel))
 	if err != nil {
 		return nil, err
 	}
@@ -197,13 +226,15 @@ func loadInstanceRows(ctx context.Context, q instanceRowQuerier) (*model.Instanc
 		}
 		target := channel(byte(id))
 		target.NightmarePartyRuns = globals.NightmarePartyRuns
+		target.HellGateRewards = globals.HellGateRewards
 		target.GambleJackpot, target.GamblePool = globals.GambleJackpot, globals.GamblePool
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	rows, err = q.Query(ctx, `SELECT channel,runtime_id,payload FROM instance_runtime_state ORDER BY channel,runtime_id`)
+	rows, err = q.Query(ctx, `SELECT channel,runtime_id,payload FROM instance_runtime_state
+		WHERE ($1::smallint = 0 OR channel = $1) ORDER BY channel,runtime_id`, int16(ownedChannel))
 	if err != nil {
 		return nil, err
 	}
@@ -226,135 +257,4 @@ func loadInstanceRows(ctx context.Context, q instanceRowQuerier) (*model.Instanc
 		target.Instances = append(target.Instances, runtime)
 	}
 	return root, rows.Err()
-}
-
-// normalizeInstanceState gives equal snapshots one representation: sorted
-// runtimes, nil empty collections and no empty channels.
-func normalizeInstanceState(state *model.InstanceStateSnapshot) *model.InstanceStateSnapshot {
-	if state == nil {
-		return &model.InstanceStateSnapshot{Version: model.InstanceStateVersion}
-	}
-	normalizeOne := func(s *model.InstanceStateSnapshot) *model.InstanceStateSnapshot {
-		out := &model.InstanceStateSnapshot{Version: model.InstanceStateVersion,
-			GambleJackpot: s.GambleJackpot, GamblePool: s.GamblePool}
-		if len(s.NightmarePartyRuns) > 0 {
-			out.NightmarePartyRuns = maps.Clone(s.NightmarePartyRuns)
-		}
-		if len(s.Instances) > 0 {
-			out.Instances = slices.Clone(s.Instances)
-			slices.SortFunc(out.Instances, func(a, b model.InstanceRuntimeState) int {
-				return strings.Compare(a.RuntimeID, b.RuntimeID)
-			})
-		}
-		return out
-	}
-	root := normalizeOne(state)
-	for channel, snapshot := range state.Channels {
-		if channel == 1 || snapshot == nil {
-			continue
-		}
-		one := normalizeOne(snapshot)
-		if one.Instances == nil && one.NightmarePartyRuns == nil && one.GambleJackpot == 0 && one.GamblePool == 0 {
-			continue
-		}
-		if root.Channels == nil {
-			root.Channels = make(map[byte]*model.InstanceStateSnapshot)
-		}
-		root.Channels[channel] = one
-	}
-	return root
-}
-
-// equalInstanceStates compares through JSON so time values compare by the
-// instant they persist, not by monotonic readings or location pointers.
-func equalInstanceStates(a, b *model.InstanceStateSnapshot) bool {
-	left, errA := json.Marshal(normalizeInstanceState(a))
-	right, errB := json.Marshal(normalizeInstanceState(b))
-	if errA != nil || errB != nil {
-		return false
-	}
-	var x, y any
-	return json.Unmarshal(left, &x) == nil && json.Unmarshal(right, &y) == nil && reflect.DeepEqual(x, y)
-}
-
-// migrateInstanceRows splits the singleton payload into participant rows in
-// one transaction and requires the rebuilt aggregate to equal the original.
-// The singleton row is kept unchanged as the rollback source.
-func migrateInstanceRows(ctx context.Context, tx pgx.Tx) error {
-	if _, err := tx.Exec(ctx, postgresInstanceRowsSchema); err != nil {
-		return err
-	}
-	var existing int
-	if err := tx.QueryRow(ctx, `SELECT (SELECT count(*) FROM instance_runtime_state) +
-		(SELECT count(*) FROM instance_channel_state)`).Scan(&existing); err != nil {
-		return err
-	}
-	var payload []byte
-	err := tx.QueryRow(ctx, `SELECT payload FROM instance_state WHERE singleton=true`).Scan(&payload)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	if existing > 0 {
-		return errors.New("store: instance rows exist before the v15 migration; refusing to merge")
-	}
-	var original model.InstanceStateSnapshot
-	if err := json.Unmarshal(payload, &original); err != nil {
-		return fmt.Errorf("store: corrupt instance state before migration: %w", err)
-	}
-	if original.Version != model.InstanceStateVersion {
-		return fmt.Errorf("store: instance state version %d; expected %d", original.Version, model.InstanceStateVersion)
-	}
-	if err := writeInstanceRows(ctx, tx, &original, nil); err != nil {
-		return err
-	}
-	rebuilt, err := loadInstanceRows(ctx, tx)
-	if err != nil {
-		return err
-	}
-	if !equalInstanceStates(&original, rebuilt) {
-		return errors.New("store: instance rows do not rebuild the singleton state; migration refused")
-	}
-	return nil
-}
-
-// scheduleInstanceExport keeps the singleton row current for rollback. The
-// newest request wins; an export never blocks or fails a gameplay write.
-func (s *PostgresStore) scheduleInstanceExport() {
-	generation := s.instanceExportGen.Add(1)
-	_ = s.enqueue(postgresWriteJob{
-		label: "export instance rollback state",
-		run: func() error {
-			if s.instanceExportGen.Load() != generation {
-				return nil
-			}
-			return s.exportInstanceSingleton()
-		},
-	})
-}
-
-func (s *PostgresStore) exportInstanceSingleton() error {
-	ctx, cancel := s.postgresContext()
-	defer cancel()
-	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead})
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback(context.Background()) }()
-	state, err := loadInstanceRows(ctx, tx)
-	if err != nil {
-		return err
-	}
-	payload, err := json.Marshal(normalizeInstanceState(state))
-	if err != nil {
-		return err
-	}
-	if _, err := tx.Exec(ctx, `INSERT INTO instance_state(singleton,payload) VALUES(true,$1)
-		ON CONFLICT(singleton) DO UPDATE SET payload=EXCLUDED.payload,
-			version=instance_state.version+1,updated_at=now()`, payload); err != nil {
-		return err
-	}
-	return tx.Commit(ctx)
 }

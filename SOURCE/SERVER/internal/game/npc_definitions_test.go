@@ -18,6 +18,97 @@ import (
 	"wydgo/internal/wire"
 )
 
+func loadTestNPCDefinitions(t *testing.T, w *World, generators []model.NPCGener) {
+	t.Helper()
+	seeds, err := w.prepareNPCDefinitions(generators)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := w.loadStoredNPCDefinitions(seeds); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestNPCDefinitionRejectsZeroMaxHPBeforeSaveOrLiveApply(t *testing.T) {
+	for _, tc := range []struct {
+		name, kind, role string
+		editCode         string
+		alwaysAwake      bool
+	}{
+		{"guard", model.TipoNPC, "city_guard", "invalid_definition", true},
+		{"monster", model.TipoMonstro, "", "not_editable", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			checkZeroHPDefinitionRejection(t, tc.kind, tc.role, tc.editCode, tc.alwaysAwake)
+		})
+	}
+}
+
+func checkZeroHPDefinitionRejection(t *testing.T, kind, role, editCode string, alwaysAwake bool) {
+	t.Helper()
+	w := newZoneTestWorld()
+	w.channel = 1
+	def := model.NPCDef{Name: "CombatFixture", Tipo: kind, CombatRole: role,
+		Score: &model.Score{Version: model.ScoreVersion, MaxHP: 100, CurHP: 100}}
+	w.npcs = []model.NPCDef{def}
+	source, err := json.Marshal(def)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.npcDefinitionState = &npcDefinitionRuntime{source: map[string]json.RawMessage{def.Name: source},
+		active: map[string]bool{def.Name: true}, versions: map[string]uint32{def.Name: 1}}
+	g := &generState{def: model.NPCGener{Enabled: true, MaxNumMob: 3,
+		Segments: [model.MaxGenerSegments]model.GenerSegment{{X: 2100, Y: 2100}}}}
+	active := w.spawnGeneratorMob(g, &w.npcs[0], 0)
+	other := w.spawnGeneratorMob(g, &w.npcs[0], 0)
+	if active == nil || other == nil {
+		t.Fatal("could not spawn both combat fixtures")
+	}
+	active.Awake, active.HP = true, 60
+	w.activeMobs[active.ID] = active
+
+	def.Score = &model.Score{Version: model.ScoreVersion}
+	edit, err := json.Marshal(def)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := control.NPCDefinitionCommand{Name: def.Name, Definition: edit}
+	if _, code, err := w.validateNPCDefinition(cmd, 1, source); err != nil || code != editCode {
+		t.Errorf("edit validation code=%q, error=%v, want %q", code, err, editCode)
+	}
+	entry := store.NPCDefinitionRecord{Channel: 1, Name: def.Name, Version: 2, ChangeID: 1, Definition: edit}
+	w.handleNPCDefinitionEvent(&npcDefinitionEvent{entries: []store.NPCDefinitionRecord{entry}, poll: true})
+	if w.npcDefinitionState.versions[def.Name] != 1 || active.HP != 60 || !active.Awake || active.Dead ||
+		other.HP != 100 || other.Awake != alwaysAwake || other.Dead {
+		t.Error("rejected edit changed the revision or existing actor state")
+	}
+	spawned := w.spawnGeneratorMob(g, &w.npcs[0], 0)
+	if spawned == nil || spawned.HP != 100 || spawned.Dead {
+		t.Fatal("new actor did not spawn with the previous definition's HP")
+	}
+}
+
+func TestNPCDefinitionIndexKeepsFirstNormalizedMatch(t *testing.T) {
+	npcs := []model.NPCDef{{Name: "Room_Mob"}, {Name: "Room Mob"}}
+	prepared, err := PrepareWorld(npcs, nil, model.Catalog{}, [model.MaxCarry]int{}, model.VolatileCatalog{},
+		model.CharacterTemplateFile{}, model.TerrainMap{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := prepared.world
+	if w.npcDefsByName["Room Mob"] != &w.npcs[0] {
+		t.Fatal("prepared world did not index the first normalized template")
+	}
+	for _, name := range []string{"Room_Mob", "Room Mob"} {
+		if got := w.npcDefByName(name); got != &w.npcs[0] {
+			t.Fatalf("%q resolved to %p, want %p", name, got, &w.npcs[0])
+		}
+	}
+	if w.npcDefByName("room_mob") != nil {
+		t.Fatal("template lookup lost case sensitivity")
+	}
+}
+
 func TestNPCDefinitionUpdateIsolatesChannelsWithEqualEntityIDs(t *testing.T) {
 	source, err := data.LoadNPCs("../../data/npcs/Aylin.json")
 	if err != nil {
@@ -39,6 +130,7 @@ func TestNPCDefinitionUpdateIsolatesChannelsWithEqualEntityIDs(t *testing.T) {
 				versions: map[string]uint32{"Aylin": 1},
 			},
 		}
+		w.npcDefsByName = indexNPCDefinitionsByName(w.npcs)
 		w.dropListIndex = newDropListData([]dropListRelation{{monster: "cached"}})
 		w.mobsByID = map[uint16]*Mob{1300: {ID: 1300, Def: &w.npcs[0], X: 2468, Y: 1996, HP: w.npcs[0].Score.MaxHP, InstanceID: "local-instance"}}
 		worlds[i] = w
@@ -56,6 +148,9 @@ func TestNPCDefinitionUpdateIsolatesChannelsWithEqualEntityIDs(t *testing.T) {
 		w.installNPCDefinitionChanges([]store.NPCDefinitionRecord{entry})
 	}
 	first, second := worlds[0].mobsByID[1300], worlds[1].mobsByID[1300]
+	if worlds[0].npcDefByName("Aylin") != first.Def || worlds[1].npcDefByName("Aylin") != second.Def {
+		t.Fatal("indexed lookup missed the channel-local definition")
+	}
 	if worlds[0].dropListIndex != nil || worlds[1].dropListIndex == nil || len(worlds[1].dropListIndex.relations) != 1 {
 		t.Fatal("drop cache invalidation crossed a channel or retained stale data")
 	}
@@ -85,7 +180,7 @@ func TestDropSpawnIndexIgnoresDisabledColosseum(t *testing.T) {
 			generator := model.NPCGener{Index: 0, Label: 1, Enabled: true, Leader: "ArenaMob", Follower: "ArenaMob"}
 			w := &World{npcs: []model.NPCDef{{Name: "ArenaMob"}}, colosseum: &colosseumRuntime{config: model.ColosseumConfig{Enabled: enabled}}}
 			w.colosseum.generators[model.ColosseumTierN] = map[int]*generState{1: {def: generator}}
-			if err := w.loadNPCDefinitionsAtBoot(nil); err != nil {
+			if _, err := w.prepareNPCDefinitions(nil); err != nil {
 				t.Fatal(err)
 			}
 			if got := w.npcDefinitionState.spawned["ArenaMob"]; got != enabled {
@@ -290,9 +385,7 @@ func TestNPCBootReadsCheckpointBeforeSnapshot(t *testing.T) {
 	w.npcs, w.items, w.channel = defs, catalog.Items, 1
 	raw, _ := json.Marshal(defs[0])
 	w.store = &npcBootTestStore{craftStore: base, record: store.NPCDefinitionRecord{Channel: 1, Name: "Aki", Version: 2, ChangeID: 4, Definition: raw}}
-	if err := w.loadNPCDefinitionsAtBoot([]model.NPCGener{{Enabled: true, Leader: "Aki"}}); err != nil {
-		t.Fatal(err)
-	}
+	loadTestNPCDefinitions(t, w, []model.NPCGener{{Enabled: true, Leader: "Aki"}})
 	if w.npcDefinitionState.lastChange != 3 || w.npcDefinitionState.versions["Aki"] != 2 {
 		t.Fatal("concurrent snapshot revision was not replayable")
 	}

@@ -2,6 +2,7 @@ package game
 
 import (
 	"encoding/binary"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -10,8 +11,89 @@ import (
 	"testing"
 	"time"
 
+	"wydgo/internal/data"
 	"wydgo/internal/model"
 )
+
+func TestCriticalWarriorSealScoreSurvivesDisconnect(t *testing.T) {
+	catalog, err := data.LoadCatalog("../../data/catalog/itemlist.csv", "../../data/catalog/Itemname.csv", "../../data/catalog/SkillData.csv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, full := range []bool{true, false} {
+		t.Run(fmt.Sprintf("full-%t", full), func(t *testing.T) {
+			w, p, _, _, backend, queue, release := criticalTreasuryFixture(t, 100)
+			_, request := configureCriticalConsumableSettlement(w, p, "warrior-seal-blue")
+			w.items = catalog.Items
+			p.Char.Equip[model.CapeSlot].Eff = [6]byte{}
+			p.Char.GuildID, p.Char.GuildRank = 0, 0
+			p.Char.CapeEmblem = 1
+			w.recalcPlayer(p.Char)
+			oldCap := playerMaxHP(p.Char)
+			wantHP := oldCap + 100 // Elite blue cape adds 200 HP in place of 100.
+			if !full {
+				wantHP = p.Char.Score.MaxHP / 2
+				setPlayerCurHP(p.Char, wantHP)
+			}
+			mp := playerCurMP(p.Char)
+			ch, score, session := p.Char, p.Char.Score, p.Session
+			before := cloneCharacterState(ch)
+			w.onUseItem(session, request)
+			proposed := awaitCriticalWrite(t, backend.entered)
+			w.handle(command{s: session})
+			w.resumeCriticalDisconnects(1)
+			if !session.IsClosed() || w.players[session] != p || len(backend.entered) != 0 ||
+				!reflect.DeepEqual(*ch, before) || session.QueuedPacketsForTest() != 0 {
+				t.Fatal("held use must retain ownership without changing or publishing the score")
+			}
+			release()
+			awaitReadyCriticalResults(t, queue, 1)
+			w.processCriticalCompletions(1)
+			if got := playerMaxHP(ch); got != oldCap+100 {
+				t.Errorf("retained character max HP = %d, want %d", got, oldCap+100)
+			}
+			if p.Char != ch || ch.Score != score || playerCurHP(ch) != wantHP || playerCurMP(ch) != mp ||
+				ch.Equip[model.CapeSlot].Index != 3191 || counterBalance(p, fameCounter) != 10 {
+				t.Errorf("acknowledgement left HP/MP %d/%d, want %d/%d, with the same character and its earned cape",
+					playerCurHP(ch), playerCurMP(ch), wantHP, mp)
+			}
+			prepared := &proposed.accounts[0].Chars[0]
+			if playerMaxHP(prepared) != oldCap+100 || playerCurHP(prepared) != wantHP ||
+				*prepared.Score != *ch.Score || session.QueuedPacketsForTest() != 0 {
+				t.Error("prepared score differed from the accepted transition or sent to a closed session")
+			}
+			w.resumeCriticalDisconnects(1)
+			final := awaitCriticalWrite(t, backend.entered)
+			awaitReadyCriticalResults(t, queue, 1)
+			w.processCriticalCompletions(1)
+			w.resumeCriticalDisconnects(1)
+			if w.players[session] != nil || len(queue.pending) != 0 {
+				t.Fatal("final save did not release the old connection")
+			}
+
+			// Round-trip the durable account format, which omits RuntimeScore,
+			// then select the character through the ordinary world entry path.
+			payload, err := json.Marshal(final.accounts[0])
+			if err != nil {
+				t.Fatal(err)
+			}
+			nextWorld, next, nextSession := newEnterWorldPlayer(t, 1, 1)
+			var saved model.Account
+			if err := json.Unmarshal(payload, &saved); err != nil {
+				t.Fatal(err)
+			}
+			next.Account = &saved
+			nextWorld.items = catalog.Items
+			nextWorld.store = &charStateMemoryStore{state: final.character.state}
+			nextWorld.onEnterWorld(nextSession, enterWorldPacket(0))
+			if !next.InWorld || playerCurHP(next.Char) != wantHP || playerMaxHP(next.Char) != oldCap+100 ||
+				playerCurMP(next.Char) != mp || counterBalance(next, fameCounter) != 10 {
+				t.Fatalf("reloaded HP %d/%d and MP %d, want %d/%d and %d with the committed fame",
+					playerCurHP(next.Char), playerMaxHP(next.Char), playerCurMP(next.Char), wantHP, oldCap+100, mp)
+			}
+		})
+	}
+}
 
 var criticalConsumableSettlementActions = []string{
 	"firework", "chaos_remission", "magical_pill", "learn_special_skill", "restore", "gold", "save_position", "disabled",
@@ -219,6 +301,36 @@ func TestCriticalRestoreCancellation(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestCriticalRestoreFullResourcesAndCooldownResync(t *testing.T) {
+	w, p, _, _, base, q, release := criticalTreasuryFixture(t, 0)
+	_, packet := configureCriticalConsumableSettlement(w, p, "restore")
+	setPlayerCurHP(p.Char, playerMaxHP(p.Char))
+	setPlayerCurMP(p.Char, playerMaxMP(p.Char))
+	for _, reason := range []string{"full", "cooldown"} {
+		if reason == "cooldown" {
+			setPlayerCurHP(p.Char, playerMaxHP(p.Char)/2)
+			p.LastPotion = w.now().Add(-potionCooldown + time.Millisecond)
+		}
+		before, cooldown := accountStateSnapshot(p.Account), p.LastPotion
+		packets := p.Session.QueuedPacketsForTest()
+		w.onUseItem(p.Session, packet)
+		if len(q.pending) != 0 || p.LastPotion != cooldown ||
+			p.Session.QueuedPacketsForTest() != packets+1 ||
+			!reflect.DeepEqual(accountStateSnapshot(p.Account), before) {
+			t.Fatalf("%s refusal submitted, mutated or failed to resync the slot", reason)
+		}
+	}
+	p.LastPotion = w.now().Add(-potionCooldown)
+	w.onUseItem(p.Session, packet)
+	_ = awaitCriticalWrite(t, base.entered)
+	release()
+	awaitReadyCriticalResults(t, q, 1)
+	w.processCriticalCompletions(1)
+	if p.LastPotion != w.now() || p.Char.Inv[0].Index != 0 {
+		t.Fatal("potion at the exact cooldown limit did not settle")
 	}
 }
 

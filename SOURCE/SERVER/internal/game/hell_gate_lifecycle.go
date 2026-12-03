@@ -1,12 +1,21 @@
 package game
 
 import (
+	"errors"
 	"log"
 	"math/bits"
 	"time"
 
 	"wydgo/internal/model"
 )
+
+const hellGateRewardPending = "reward_pending"
+
+func hellGateRewardSnapshotEligible(inst *ItemInstance, now time.Time) bool {
+	return hellGateVersion2(inst) && (inst.State == hellGateRewardPending ||
+		inst.State == "protection" && inst.RewardGranted) &&
+		(!inst.RewardGranted || now.Before(inst.ExitAt))
+}
 
 // Versions 2 and 3 use timed protection. Version 3 restores the 7.59 random
 // Lich pair, selected portal and optional generator populations. Duration,
@@ -45,6 +54,26 @@ func (w *World) tickHellGate(inst *ItemInstance, now time.Time) bool {
 	if !inst.ExitAt.IsZero() {
 		return now.Before(inst.ExitAt)
 	}
+	if inst.State == hellGateRewardPending {
+		if inst.RewardGranted {
+			return false
+		}
+		if w.criticalWrites != nil {
+			// Seal the deadline observation and recipients before saving EXP.
+			var err error
+			if version, dirty := w.instanceDirtyRuntimes[inst.RuntimeID]; dirty {
+				err = w.queueHellGateRewardCheckpoint(inst.RuntimeID, version)
+			} else {
+				err = w.queueCriticalInstanceReward(inst, now)
+			}
+			if err != nil && !errors.Is(err, errCriticalPersistenceBusy) && !errors.Is(err, errCriticalPersistenceFull) {
+				log.Printf("INSTANCE %q: Hell Gate reward pending: %v", inst.RuntimeID, err)
+			}
+		} else {
+			w.grantHellGateExperience(inst, now)
+		}
+		return true
+	}
 	if len(inst.MemberIDs) == 0 && len(w.pendingInstanceMembers[inst.RuntimeID]) == 0 {
 		w.failHellGate(inst, now)
 		return false
@@ -54,14 +83,9 @@ func (w *World) tickHellGate(inst *ItemInstance, now time.Time) bool {
 			w.failHellGate(inst, now)
 			return false
 		}
-		if w.criticalWrites != nil {
-			if err := w.queueCriticalInstanceReward(inst, now); err != nil {
-				log.Printf("INSTANCE %q: Hell Gate reward pending: %v", inst.RuntimeID, err)
-			}
-		} else {
-			w.grantHellGateExperience(inst, now)
-		}
-		return true
+		w.freezeHellGateRewards(inst)
+		w.markInstanceRuntimeDirty(inst.RuntimeID)
+		return w.tickHellGate(inst, now)
 	}
 	if inst.State == "preparing" && !now.Before(inst.ScheduleEnd) {
 		inst.State = "entry"
@@ -202,6 +226,9 @@ func (w *World) hellGateProtectorKilled(inst *ItemInstance, mob *Mob) bool {
 		return false
 	}
 	delete(inst.NPCIDs, mob.ID)
+	if inst.State == hellGateRewardPending {
+		return true
+	}
 	inst.HellGateDionysHP = 0
 	w.failHellGate(inst, w.now())
 	return true
@@ -213,6 +240,9 @@ func (w *World) restoreHellGateVersion2(inst *ItemInstance, saved model.Instance
 		return false
 	}
 	switch saved.State {
+	case hellGateRewardPending:
+		inst.Remaining = 0
+		return true
 	case "preparing":
 		inst.Remaining = 0
 		return true

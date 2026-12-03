@@ -395,12 +395,16 @@ void VisualTests(const std::function<void(bool, const char*)>& check)
     for (int skin = 0; skin < afterimage_clip::kAnimationTypes; ++skin) {
         const int column = 2;
         const auto value = static_cast<int>(table[skin].dwAniTable[column]);
-        // SetAnimation: skins 0..5 except 3 through the human array, others direct.
-        const int expected = skin < 6 && skin != 3 ? 1000 + skin * 100 + value : value;
+        // Unmounted skins 0..5 use their weapon bank.
+        const int expected = skin < 6 ? 1000 + skin * 100 + value : value;
         matchesSetAnimation = matchesSetAnimation &&
             afterimage_clip::Body(table, humanArray, skin, 4, column) == expected;
     }
     check(matchesSetAnimation, "A15-07 every skin 0..59 selects the SetAnimation clip");
+    humanArray[3][1][table[3].dwAniTable[2]] = 19;
+    check(afterimage_clip::Body(table, humanArray, 3, 1, 2) == 19 &&
+        afterimage_clip::Body(table, humanArray, 3, 1, 30) == static_cast<int>(table[3].dwAniTable[30]),
+        "wolf and bear keep the unmounted weapon bank and mounted absolute cut");
     check(afterimage_clip::Body(table, humanArray, 8, 4, 2) == static_cast<int>(table[8].dwAniTable[2]),
         "A15-07 skin 8 (Astaroth) no longer indexes past the 6-row human array");
     check(afterimage_clip::Body(table, humanArray, 60, 4, 2) == 0 && afterimage_clip::Body(table, humanArray, 0, 4, 56) == 0 &&
@@ -410,6 +414,18 @@ void VisualTests(const std::function<void(bool, const char*)>& check)
     check(afterimage_clip::Body(table, humanArray, 1, 0, 5) == 0, "A15-07 a table value outside the human array yields clip 0");
     check(afterimage_clip::Mount(table, 20, 3) == static_cast<int>(table[20].dwAniTable[3]) &&
         afterimage_clip::Mount(table, 60, 3) == 0, "A16-13 mount after-images use the mount table value");
+    const auto event = source_contract::Method(effects,
+        "void TMHuman::PlayEffectEvent(unsigned int& dwServerTime, TMFieldScene*& pScene)");
+    const auto skill88 = event.find("sEffectIndex == 88 && m_pSkinMesh");
+    const auto skill89 = event.find("sEffectIndex == 89 && m_pSkinMesh", skill88);
+    const auto snick = skill88 != std::string::npos && skill89 != std::string::npos
+        ? event.substr(skill88, skill89 - skill88) : std::string{};
+    check(Contains(snick, "m_cMount > 0 ? m_pMount : nullptr") && Contains(snick, "if (mount)") &&
+        Contains(snick, "m_nSkinMeshType = m_nMountSkinMeshType;") &&
+        Contains(snick, "mount ? mount->m_nAniIndex : afterimage_clip::Body(") &&
+        Contains(snick, "mount ? mount->m_dwFPS : m_pSkinMesh->m_dwFPS") &&
+        Contains(snick, "m_pSkinMesh->SetAnimation(clip);") && Contains(snick, "m_pSkinMesh->m_dwFPS = frameInterval;"),
+        "effect 88 uses the mount's selected animation and frame interval only with the mount mesh");
     const auto packets = ReadClientSource("internal/game/entities/TMHumanPackets.cpp");
     check(!effects.empty() && !packets.empty() &&
         source_contract::MaskCpp(effects).find("m_sAnimationArray[") == std::string::npos &&

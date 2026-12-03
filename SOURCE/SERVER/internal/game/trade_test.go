@@ -3,10 +3,70 @@ package game
 import (
 	"encoding/binary"
 	"testing"
+	"time"
 
 	"wydgo/internal/model"
 	"wydgo/internal/wire"
 )
+
+func TestTradeInvitationRequiresCurrentRecipientBeforeDeadline(t *testing.T) {
+	_, recipient := makeTradePlayers(t)
+	recipient.Char.UID = "invited-character"
+	deadline := time.Unix(2_000_000_000, 0)
+	trade := TradeState{OpponentID: recipient.ID, ExpiresAt: deadline,
+		invitation: tradeInviteRecipient{session: recipient.Session, character: recipient.Char, characterUID: recipient.Char.UID}}
+	if !trade.acceptsInvitation(recipient, deadline.Add(-time.Nanosecond)) || trade.acceptsInvitation(recipient, deadline) {
+		t.Fatal("invitation must accept the recipient only before its deadline")
+	}
+	other, _ := makeTradePlayers(t)
+	changedSession := Player{ID: recipient.ID, Session: other.Session, Char: recipient.Char}
+	changedCharacter := Player{ID: recipient.ID, Session: recipient.Session, Char: other.Char}
+	for _, changed := range []*Player{&changedSession, &changedCharacter} {
+		if trade.acceptsInvitation(changed, deadline.Add(-time.Second)) {
+			t.Fatal("invitation matched a different session or character")
+		}
+	}
+}
+
+func TestTradeInvitationAdmissionAndExpiry(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		wait time.Duration
+		want bool
+	}{
+		{name: "live", wait: tradeInviteTTL - time.Nanosecond, want: true},
+		{name: "deadline", wait: tradeInviteTTL},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			inviter, recipient := makeTradePlayers(t)
+			w, _ := economyWorld(inviter, recipient)
+			clock := newFakeClock(time.Unix(2_000_000_000, 0))
+			w.clock = clock
+			w.onTrade(inviter.Session, tradePacket(recipient.ID, inviter.Char))
+			if inviter.Trade == nil || recipient.Trade != nil || inviter.Trade.ExpiresAt != clock.Now().Add(tradeInviteTTL) {
+				t.Fatal("opening a trade did not create one pending invitation")
+			}
+			if _, ok := recipient.Session.DequeuePacketForTest(); !ok {
+				t.Fatal("recipient did not receive the invitation")
+			}
+			clock.Advance(tc.wait)
+			w.onTrade(recipient.Session, tradePacket(inviter.ID, recipient.Char))
+			if tc.want {
+				if inviter.Trade == nil || recipient.Trade == nil || inviter.Trade.invitation.session != nil ||
+					inviter.Trade.ExpiresAt != clock.Now().Add(tradeActiveTTL) || inviter.Trade.ExpiresAt != recipient.Trade.ExpiresAt {
+					t.Fatal("acceptance did not create an active pair with one deadline")
+				}
+			} else if inviter.Trade != nil || recipient.Trade != nil {
+				t.Fatal("expired invitation left an open trade")
+			} else {
+				packet, ok := recipient.Session.DequeuePacketForTest()
+				if !ok || !wire.Decrypt(packet) || wire.ParseHeader(packet).Type != wire.OpCloseTrade {
+					t.Fatal("expired acceptance did not clear the recipient's trade panel")
+				}
+			}
+		})
+	}
+}
 
 func tradePacket(opponent uint16, ch *model.Char, slots ...int) []byte {
 	var items [maxTradeItems]model.Item

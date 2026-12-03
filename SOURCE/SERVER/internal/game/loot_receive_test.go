@@ -1,6 +1,7 @@
 package game
 
 import (
+	"strings"
 	"testing"
 
 	"wydgo/internal/model"
@@ -51,6 +52,18 @@ func TestGoldFairyGroupsSinglePowdersWithoutAmountEffect(t *testing.T) {
 			itemStackAmount(ch.Inv[0]) != 2 || ch.Inv[1].Index != 0 {
 			t.Fatal("single powders were not grouped")
 		}
+	}
+}
+
+func TestGoldFairyRequiresStackableItemType(t *testing.T) {
+	w := fairyTestWorld()
+	ch := &model.Char{}
+	ch.Equip[fairySlot] = model.Item{Index: goldFairyIndex}
+	target := model.Item{Index: 100, UID: "target", Eff: [6]byte{effectAmount, 1}}
+	origin := model.Item{Index: 100, UID: "origin", Eff: [6]byte{effectAmount, 2}}
+	ch.Inv[0] = target
+	if _, ok := w.receiveLoot(ch, origin, 1); !ok || ch.Inv[0] != target || ch.Inv[1] != origin {
+		t.Fatal("Gold Fairy grouped a type outside the list")
 	}
 }
 
@@ -107,5 +120,26 @@ func TestMobCoinDropConvertsWithoutInventorySpace(t *testing.T) {
 		} else if p.Char.Gold != gold || len(drops) != 1 || drops[0].inventoryPos != -1 {
 			t.Fatal("gold cap destroyed value instead of preserving the coin on the ground")
 		}
+	}
+}
+
+func TestMobCoinAtGoldCapLogsGroundWithFreeInventory(t *testing.T) {
+	w, p, mob, _ := killRewardTestWorld(t, nil)
+	w.items[500] = model.ItemDef{Index: 500, Price: 4}
+	w.volatiles = model.VolatileCatalog{
+		Items:     map[uint16]model.VolatileRule{500: {Action: "ground_gold", ValueSource: "price"}},
+		ItemCodes: map[uint16]int{500: 2},
+	}
+	w.gameplayLogMode = gameplayLogVerbose
+	sink := &slowLogSink{}
+	captureLog(t, sink)
+	p.Char.Gold = maxCharacterGold
+	w.publishPlannedDrops(w.planMobDrops(p, mob))
+	if p.Char.Inv[0].Index != 0 || p.Char.Gold != maxCharacterGold || len(w.groundItems) != 1 {
+		t.Fatal("coin did not go to the ground with the inventory available")
+	}
+	line := sink.buf.String()
+	if !strings.Contains(line, "-> GROUND") || strings.Contains(line, "inventory full") {
+		t.Fatalf("ground fallback log reports the wrong outcome or reason: %q", line)
 	}
 }

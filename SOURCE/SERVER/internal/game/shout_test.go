@@ -3,11 +3,42 @@ package game
 import (
 	"bytes"
 	"errors"
+	"strings"
 	"testing"
+	"time"
 
 	"wydgo/internal/model"
 	"wydgo/internal/wire"
 )
+
+func TestShoutMuteKeepsItemAndBlocksPublicationUntilExpiry(t *testing.T) {
+	sender, _ := networkedTestPlayer(1, "Sender", 2100, 2100)
+	recipient, _ := networkedTestPlayer(2, "Recipient", 1000, 1000)
+	w := worldWithNetworkedPlayers(sender, recipient)
+	now := time.Date(2026, 11, 30, 18, 0, 0, 0, time.UTC)
+	clock := newFakeClock(now)
+	w.clock = clock
+	st := &craftStore{}
+	w.store = st
+	item := model.Item{Index: magicTrumpet}
+	sender.Char.Inv[0] = item
+	w.staffOps.mutes = map[string]time.Time{accountSessionKey(sender.Account.Name): now.Add(time.Minute)}
+
+	if !w.dispatchChatCommand(sender.Session, sender, "spk", "announcement") {
+		t.Fatal("the command was not handled")
+	}
+	if sender.Char.Inv[0] != item || st.saves != 0 || recipient.Session.QueuedPacketsForTest() != 0 {
+		t.Fatal("the mute did not block payment and publication")
+	}
+	if notice := panelText(t, sender); !strings.HasPrefix(notice, "You are muted until") {
+		t.Fatalf("unexpected mute notice: %q", notice)
+	}
+	clock.Advance(time.Minute)
+	w.dispatchChatCommand(sender.Session, sender, "spk", "announcement")
+	if sender.Char.Inv[0].Index != 0 || st.saves != 1 || recipient.Session.QueuedPacketsForTest() != 1 {
+		t.Fatal("expiry did not restore payment and publication to the existing audience")
+	}
+}
 
 func TestShoutPublishesNativeNamedChatOnlyAfterPayment(t *testing.T) {
 	for _, scenario := range []string{"success", "save failure", "missing item", "empty message"} {

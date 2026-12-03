@@ -1,12 +1,14 @@
 package game
 
 import (
+	"bytes"
 	"encoding/binary"
 	"fmt"
 	"reflect"
 	"testing"
 
 	"wydgo/internal/data"
+	"wydgo/internal/lang"
 	"wydgo/internal/model"
 	"wydgo/internal/wire"
 )
@@ -21,6 +23,8 @@ func TestArchStonesConvertInsteadOfRefining(t *testing.T) {
 						w, p, _, fallback, base, q, release := criticalTreasuryFixture(t, 0)
 						if !coordinated {
 							w.criticalWrites = nil
+						} else {
+							w.language = lang.Portuguese
 						}
 						w.items, w.skills, w.volatiles = catalog.Items, catalog.Skills, volatiles
 						w.rng = fixedRNG{value: 29}
@@ -52,6 +56,28 @@ func TestArchStonesConvertInsteadOfRefining(t *testing.T) {
 						if p.Char.Equip[11] != want || itemStackAmount(p.Char.Inv[0]) != 1 || p.Char.Inv[0].UID != "stone-powder" {
 							t.Fatalf("conversion changed refinement or consumed the wrong unit: target=%+v powder=%+v", p.Char.Equip[11], p.Char.Inv[0])
 						}
+						chance := []int{94, 89, 84, 79, 69, 64, 61, 59}[source-1752]
+						notice := fmt.Sprintf("Conversion succeeded. Roll 30. Chance %d%%.", chance)
+						if failRoll {
+							notice = fmt.Sprintf("Conversion failed. Roll 100. Chance %d%%.", chance)
+						}
+						if coordinated {
+							notice = lang.Encode(fmt.Sprintf("Conversão concluída. Sorteio 30. Chance %d%%.", chance))
+							if failRoll {
+								notice = lang.Encode(fmt.Sprintf("Conversão falhou. Sorteio 100. Chance %d%%.", chance))
+							}
+						}
+						found := false
+						for packet, ok := p.Session.DequeuePacketForTest(); ok; packet, ok = p.Session.DequeuePacketForTest() {
+							if wire.Decrypt(packet) && wire.ParseHeader(packet).Type == wire.OpMessagePanel &&
+								bytes.Contains(packet[wire.HeaderSize:], []byte(notice)) {
+								found = true
+								break
+							}
+						}
+						if !found {
+							t.Fatalf("conversion result did not report %q", notice)
+						}
 					})
 				}
 			}
@@ -63,6 +89,31 @@ func TestArchStonesConvertInsteadOfRefining(t *testing.T) {
 	}{{1, 0}, {2, 1748}, {3, 1749}, {8, 1749}, {9, 1750}, {58, 1750}, {59, 1751}, {62, 1751}, {63, 0}, {100, 0}} {
 		if got := archStoneResult(1758, tc.roll); got != tc.want {
 			t.Fatalf("Lugefer roll %d: %d, want %d", tc.roll, got, tc.want)
+		}
+	}
+}
+
+func TestArchStoneConversionProbabilityAcrossEveryRoll(t *testing.T) {
+	w := &World{items: make(map[uint16]model.ItemDef)}
+	for result := uint16(1744); result <= 1751; result++ {
+		w.items[result] = model.ItemDef{}
+	}
+	for i, want := range []int{94, 89, 84, 79, 69, 64, 61, 59} {
+		source := uint16(1752 + i)
+		successes := 0
+		for raw := 1; raw <= 100; raw++ {
+			w.rng = fixedRNG{value: raw - 1}
+			item := model.Item{Index: source}
+			roll, err := w.convertArchMonsterStone(&item, 4)
+			if err != nil || roll.Chance != want || roll.Roll != raw || roll.Success != (raw > 1 && raw <= want+1) {
+				t.Fatalf("source %d on raw roll %d: %+v, %v", source, raw, roll, err)
+			}
+			if roll.Success {
+				successes++
+			}
+		}
+		if successes != want {
+			t.Fatalf("source %d converted on %d rolls, want %d", source, successes, want)
 		}
 	}
 }

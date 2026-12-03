@@ -59,6 +59,18 @@ func parseWhisperText(pkt []byte) (string, bool) {
 	return strings.TrimSpace(string(body)), true
 }
 
+type chatCommandInput struct {
+	receivedAt        time.Time
+	channelTransferID uint32
+}
+
+func newChatCommandInput(receivedAt []time.Time) chatCommandInput {
+	if len(receivedAt) == 0 {
+		return chatCommandInput{}
+	}
+	return chatCommandInput{receivedAt: receivedAt[0]}
+}
+
 // Version 7.48 has two paths for the same visual command. Depending on chat
 // input focus, /nick text can arrive as a separate p334 or as the p333 String.
 // The native /"nick" text syntax is also accepted.
@@ -153,7 +165,7 @@ func (w *World) executeClearInventory(s *net.Session, p *Player) {
 	publish()
 }
 
-func (w *World) onMessageChat(s *net.Session, pkt []byte) {
+func (w *World) onMessageChat(s *net.Session, pkt []byte, receivedAt ...time.Time) {
 	p := w.players[s]
 	if p == nil || p.Char == nil || !p.InWorld {
 		return
@@ -169,7 +181,7 @@ func (w *World) onMessageChat(s *net.Session, pkt []byte) {
 	// Dispatch commands first: depending on chat input focus, the SAME command
 	// arrives as 0x333 (here) or 0x334. Both paths use the dispatcher.
 	if name, arg, ok := parseSlashCommand(message); ok {
-		if w.dispatchChatCommand(s, p, name, arg) {
+		if w.dispatchChatCommand(s, p, name, arg, newChatCommandInput(receivedAt)) {
 			return
 		}
 	}
@@ -204,7 +216,7 @@ func (w *World) onMessageChat(s *net.Session, pkt []byte) {
 	log.Printf("[#%d] local CHAT %q (%d observer(s))", s.ID, p.Char.Name, observers)
 }
 
-func (w *World) onMessageWhisper(s *net.Session, pkt []byte) {
+func (w *World) onMessageWhisper(s *net.Session, pkt []byte, receivedAt ...time.Time) {
 	p := w.players[s]
 	if p == nil || p.Char == nil || !p.InWorld {
 		return
@@ -217,7 +229,9 @@ func (w *World) onMessageWhisper(s *net.Session, pkt []byte) {
 	// The command comes in MobName ("/criar Alfa" arrives as target="criar",
 	// message="Alfa"). It must run BEFORE rejecting empty messages: commands
 	// such as /aceitar and /sair arrive without a body.
-	if w.dispatchChatCommand(s, p, target, message) {
+	input := newChatCommandInput(receivedAt)
+	input.channelTransferID = wire.ChannelTransferRequestID(pkt)
+	if w.dispatchChatCommand(s, p, target, message, input) {
 		return
 	}
 	// "/nick" without a message: the client sends MobName and an empty String
@@ -225,6 +239,10 @@ func (w *World) onMessageWhisper(s *net.Session, pkt []byte) {
 	// Treat this as a character-information lookup.
 	if message == "" {
 		w.sendCharacterInfo(s, p, target)
+		return
+	}
+	if target != "" {
+		w.deliverWhisper(s, p, target, message)
 		return
 	}
 	// Prefixes confirmed in TMFieldScene 7.48. The initial character belongs
@@ -279,8 +297,6 @@ func (w *World) onMessageWhisper(s *net.Session, pkt []byte) {
 			return
 		}
 		w.sendGuildChat(p, message)
-	default:
-		w.deliverWhisper(s, p, target, message)
 	}
 }
 
@@ -353,7 +369,7 @@ var chatCommandAliases = map[string]string{
 	"dispensar": "dismiss-summons", "unsummon": "dismiss-summons",
 }
 
-func (w *World) dispatchChatCommand(s *net.Session, p *Player, name, arg string) bool {
+func (w *World) dispatchChatCommand(s *net.Session, p *Player, name, arg string, input ...chatCommandInput) bool {
 	key := strings.ToLower(strings.TrimSpace(name))
 	if w.rejectUnavailableClientCommand(s, p, key) {
 		return true
@@ -383,7 +399,7 @@ func (w *World) dispatchChatCommand(s *net.Session, p *Player, name, arg string)
 		// m_nYear/m_nDays, which determine calendar-affect duration.
 		s.Send(wire.DaySync())
 	case "srv":
-		w.requestChannelTransfer(p, arg)
+		w.requestChannelTransfer(p, arg, input...)
 	case "time":
 		// Manual command: display host date/time in the upper panel.
 		s.Send(wire.MessagePanel(w.tr(w.now().Format("15:04:05 | 02-01-2006"))))
@@ -634,6 +650,9 @@ func (w *World) sendPartyChat(sender *Player, message string) {
 func (w *World) executeShout(s *net.Session, p *Player, message string) {
 	if message == "" {
 		s.Send(wire.MessagePanel(w.msg("_WG_Usage_Spk_Message")))
+		return
+	}
+	if w.muteBlocks(p, w.now()) {
 		return
 	}
 	if len(message) > 120 {

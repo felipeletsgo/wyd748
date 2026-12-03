@@ -182,6 +182,9 @@ func TestAccountSnapshotLeaseCannotSurviveProcessTakeover(t *testing.T) {
 	if err := child.Wait(); err != nil {
 		t.Fatalf("child shutdown: %v %s", err, &stderr)
 	}
+	if err := st.HeartbeatGameProcess(ctx, process); err != nil {
+		t.Fatalf("the expired but registered process could not renew: %v", err)
+	}
 	checkFenced()
 	if owner, err := st.ClaimAccountLease(key, process, 1, 3); err != nil || owner != "" {
 		t.Fatalf("new session owner=%q err=%v", owner, err)

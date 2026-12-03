@@ -1,14 +1,48 @@
 package game
 
 import (
+	"bytes"
 	"encoding/binary"
 	"fmt"
 	"testing"
 	"time"
 
+	"wydgo/internal/lang"
 	"wydgo/internal/model"
 	"wydgo/internal/wire"
 )
+
+func TestCitizenshipRejectionShowsConfiguredCost(t *testing.T) {
+	for _, test := range []struct {
+		language lang.Language
+		citizen  byte
+		message  string
+	}{
+		{lang.English, 0, "You need 420000 gold to become a citizen."},
+		{lang.Portuguese, 0, portugueseText(t, "Você precisa de 420000 de gold para se tornar cidadão.")},
+		{lang.English, 2, "You already have citizenship."},
+	} {
+		w := newZoneTestWorld()
+		w.language = test.language
+		p := addZonePlayer(w, 1, 2100, 2100, 500)
+		p.Char.Citizenship, p.Char.Gold = test.citizen, 419999
+		quest := model.QuestDef{ID: 89, NPC: "Kibita", Repeatable: true,
+			Requires: model.QuestRequirements{Gold: 420000},
+			Messages: model.QuestMessages{Denied: "Kibita: you cannot become a citizen right now."}}
+		quest.Rewards.Citizenship = true
+
+		w.executeQuest(p.Session, p, &Mob{}, &quest)
+
+		packets := readPvPTestPackets(t, p)
+		if len(packets) != 1 || wire.ParseHeader(packets[0]).Type != wire.OpMessagePanel ||
+			!bytes.Equal(packets[0][12:], wire.MessagePanel(test.message)[12:]) {
+			t.Fatalf("expected %q, got %q", test.message, packets)
+		}
+		if p.Char.Gold != 419999 || p.Char.Citizenship != test.citizen {
+			t.Fatal("rejection changed gold or citizenship")
+		}
+	}
+}
 
 func TestCitizenshipPublishesOnlyAfterCriticalCommit(t *testing.T) {
 	for _, emblem := range []byte{0, 7} {

@@ -8,6 +8,7 @@
 #include "../internal/application/PremiumMountMagic.h"
 #include "../internal/application/SkillDamagePreview.h"
 #include "../internal/application/CannonTargeting.h"
+#include "../internal/wire/PlayerMobName.h"
 #include <cstdio>
 #include <cstring>
 #include <initializer_list>
@@ -56,11 +57,16 @@ int RunNativeScoreHudTests(int& checks)
     check(source_contract::Lacks(reportedSkillSource, "cSkillIndex == 6 && pOver->m_nClass == 66"),
         "Pursuit does not reject all player targets before PvP checks");
     const auto reportedVisuals = ReadNameColorSource("internal/app/scenes/TMFieldSceneCombatPackets.cpp");
-    const auto resurrection = reportedVisuals.find("if (pAttack->SkillIndex == 99) // Resurrection in 7.48.");
-    check(resurrection != std::string::npos &&
-        reportedVisuals.find("new TMEffectLevelUp",resurrection) != std::string::npos &&
-        reportedVisuals.find("pTarget->m_vecPosition.y), 1)",resurrection) != std::string::npos,
-        "Resurrection uses its 7.48 ID and the yellow effect palette");
+    const auto resurrection = source_contract::From(reportedVisuals,
+        "else if (pAttack->SkillIndex == 99 && pTarget && m_pEffectContainer)");
+    check(source_contract::Before(resurrection, "new TMEffectSkinMesh(", "new TMEffectMesh(506,") &&
+        source_contract::Before(resurrection, "new TMEffectMesh(506,", "new TMShade(4, 118,") &&
+        source_contract::Before(resurrection, "new TMShade(4, 118,", "else if (pAttack->SkillIndex == 106"),
+        "Resurrection owns the native character, light and shade effects");
+    check(source_contract::Before(reportedVisuals, "if (pAttack->SkillIndex == 97 || pAttack->SkillIndex == 98)",
+        "fAngle = atan2f((float)pAttack->TargetX") &&
+        source_contract::Lacks(reportedVisuals, "pAttack->SkillIndex == 98 || pAttack->SkillIndex == 99"),
+        "Thorn Wall faces the cast tile and uses its own visual path");
     constexpr float pi = 3.14159265358979323846f;
     check(cannon_targeting::InFiringArc(0.0f, -0.1f) &&
         cannon_targeting::InFiringArc(2 * pi - 0.1f, 0.1f) &&
@@ -427,8 +433,10 @@ int RunNativeScoreHudTests(int& checks)
             refresh.find("InitObject") == std::string::npos && refresh.find("UpdateScore") == std::string::npos,
             "CP refresh consumes the wire byte without rebuilding skins or resetting movement");
     }
-    check(createMob.find("pCreateMob->MobID < 1000 ? 12 : 15") != std::string::npos,
-        "player CP metadata is excluded from the displayed name");
+    check(source_contract::Before(createMob, "if (pCreateMob->MobID < 1000)",
+        "player_mob_name::Decode(pCreateMob->MobName, pHuman->m_szName)") &&
+        createMob.find("strncpy_s(pHuman->m_szName, pCreateMob->MobName, 15)") != std::string::npos,
+        "player name decoding excludes CP while NPC names retain 15 bytes");
     const auto score = source_contract::Method(ReadNameColorSource(
         "internal/game/entities/TMHuman.cpp"), "void TMHuman::UpdateScore(int nGuildLevel)");
     check(score.find("if (m_dwID >= 1000)\n                UpdateNameColor748();") != std::string::npos,
@@ -483,6 +491,26 @@ int RunNativeScoreHudTests(int& checks)
     check(std::strcmp(text, "[FelipeTr]") == 0, "name is bracketed");
     FormatCharacterName(text, sizeof(text), "ABCDEFGHIJKLMNOPQRS");
     check(std::strcmp(text, "[ABCDEFGHIJKLMNO]") == 0, "name is limited to 15 characters");
+    char wireName[16] = "TwelveLetter";
+    char decodedName[16]{};
+    wireName[12] = 75;
+    wireName[13] = static_cast<char>('A' | 0x80);
+    wireName[14] = 0x12;
+    wireName[15] = 0x34;
+    player_mob_name::Decode(wireName, decodedName);
+    check(std::strcmp(decodedName, "TwelveLetterA") == 0 && wireName[12] == 75 &&
+        wireName[14] == 0x12 && wireName[15] == 0x34, "HS-001 owner name excludes CP and PvP data");
+    wireName[12] = 0;
+    wireName[13] = static_cast<char>('b' | 0x80);
+    player_mob_name::Decode(wireName, decodedName);
+    check(std::strcmp(decodedName, "TwelveLetterb") == 0, "HS-001 a second character with the same prefix remains distinct");
+    wireName[13] = 'a';
+    player_mob_name::Decode(wireName, decodedName);
+    check(std::strcmp(decodedName, "TwelveLetter") == 0, "HS-001 an untagged packet retains its legacy prefix");
+    wireName[5] = 0;
+    wireName[13] = static_cast<char>('X' | 0x80);
+    player_mob_name::Decode(wireName, decodedName);
+    check(std::strcmp(decodedName, "Twelv") == 0, "HS-001 a suffix cannot extend a terminated short name");
 
     // Hold-to-repeat timing from FUN_004776c3.
     ButtonRepeat repeat;

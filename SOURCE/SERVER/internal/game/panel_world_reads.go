@@ -29,8 +29,10 @@ func (w *World) MapSnapshot(ctx context.Context, x, y uint16, radius int) (contr
 		return control.MapSnapshot{}, control.ErrBusy
 	}
 	var snapshot control.MapSnapshot
-	err := w.worldRead(ctx, "control.map", func() { snapshot = w.mapSnapshot(x, y, radius) })
-	return snapshot, err
+	if err := w.worldRead(ctx, "control.map", func() { snapshot = w.mapSnapshot(x, y, radius) }); err != nil {
+		return control.MapSnapshot{}, err
+	}
+	return snapshot, nil
 }
 
 func (w *World) mapSnapshot(x, y uint16, radius int) control.MapSnapshot {
@@ -77,8 +79,10 @@ func (w *World) mapSnapshot(x, y uint16, radius int) control.MapSnapshot {
 
 func (w *World) Instances(ctx context.Context) (control.InstancesView, error) {
 	var view control.InstancesView
-	err := w.worldRead(ctx, "control.instances", func() { view = w.instancesView() })
-	return view, err
+	if err := w.worldRead(ctx, "control.instances", func() { view = w.instancesView() }); err != nil {
+		return control.InstancesView{}, err
+	}
+	return view, nil
 }
 
 func optionalTime(t time.Time) *time.Time {

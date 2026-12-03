@@ -27,13 +27,18 @@ func (w *World) dropRateForSlot(slot int, mobLevel int) (rate int, guaranteed bo
 	return model.DropRateForSlot(w.dropRates, slot, mobLevel)
 }
 
-// dropBonusFor combines citizenship and equipped gem drop bonuses.
+// dropBonusFor returns the current total, including timed fairy effects.
 func (w *World) dropBonusFor(p *Player) int {
 	if p == nil || p.Char == nil {
 		return 0
 	}
+	return w.baseDropBonusFor(p) + w.activeFairyBonus(p.Char).dropPercent
+}
+
+// baseDropBonusFor reads the bonus sources that stay fixed during a kill.
+func (w *World) baseDropBonusFor(p *Player) int {
 	bonus := model.CitizenDropBonus(p.Char.Citizenship, w.channel, p.Char.Exp) +
-		w.equipmentGemBonuses(p.Char).dropPercent
+		w.gemBonusesWithoutFairy(p.Char).dropPercent
 	if p.Char.Class == 3 && learnedLocal(p.Char, 91-72) {
 		bonus += 10 + int(playerMastery(p.Char, 3))/10
 	}
@@ -66,6 +71,7 @@ func (w *World) planMobDrops(p *Player, m *Mob) []plannedDrop {
 	}
 	planned := make([]plannedDrop, 0, len(m.Def.Carry))
 	lvl := int(m.Def.Score.Level)
+	baseBonus, bonusReady := 0, false
 	for i, item := range m.Def.Carry {
 		if i >= len(w.dropRates) {
 			break
@@ -73,13 +79,18 @@ func (w *World) planMobDrops(p *Player, m *Mob) []plannedDrop {
 		if item.Index == 0 {
 			continue
 		}
+		if !bonusReady {
+			baseBonus = w.baseDropBonusFor(p)
+			bonusReady = true
+		}
 		rate, guaranteed := w.dropRateForSlot(i, lvl)
-		rate = applyDropBonus(rate, w.dropBonusFor(p))
+		// A fairy can expire between rolls while the equipment bonus stays fixed.
+		rate = applyDropBonus(rate, baseBonus+w.activeFairyBonus(p.Char).dropPercent)
 		if !guaranteed && rate > 0 && w.intn(rate) != 0 {
 			continue // Drop when rand()%rate == 0.
 		}
 		// MobKilled runs SetItemBonus on each carry drop before PutItem.
-		item = w.applyDropItemBonus(item, lvl, w.dropBonusFor(p))
+		item = w.applyDropItemBonus(item, lvl, baseBonus+w.activeFairyBonus(p.Char).dropPercent)
 		if def, exists := w.items[item.Index]; exists {
 			if rule, _, ok := w.volatiles.Rule(item.Index); ok && rule.Action == "ground_gold" {
 				value := volatileGoldValue(rule, item, def)
@@ -126,10 +137,21 @@ func (w *World) publishPlannedDrops(drops []plannedDrop) {
 				drop.inventoryPos, drop.source)
 			continue
 		}
-		created := w.createGroundDropCell(drop.x, drop.y, drop.item, true, drop.instanceID, ownerOf(drop.player))
+		owner := ownerOf(drop.player)
+		if drop.globalDrop != nil {
+			if drop.globalDrop.settled {
+				continue
+			}
+			owner = drop.globalDrop.owner
+		}
+		created := w.createGroundDropCell(drop.x, drop.y, drop.item, false, drop.instanceID, owner)
 		w.settleGlobalDrop(drop.globalDrop, created != nil)
-		w.gameplayLogf("drop", "[#%d] DROP slot=%d item=%d -> GROUND (inventory full)",
-			drop.player.Session.ID, drop.sourceSlot, drop.item.Index)
+		if created == nil {
+			continue
+		}
+		w.publishItemSpawn(created)
+		w.gameplayLogf("drop", "[#%d] DROP slot=%d item=%d -> GROUND (%q)",
+			drop.player.Session.ID, drop.sourceSlot, drop.item.Index, drop.source)
 	}
 }
 

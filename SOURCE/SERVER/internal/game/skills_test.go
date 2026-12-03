@@ -665,7 +665,7 @@ func TestSoulLimitUsesW2PPCooldownAndAffectDuration(t *testing.T) {
 	}
 }
 
-func TestSoulLimitUsesFixedSlot15AndOverwritesIt(t *testing.T) {
+func TestSoulLimitRefreshesExistingSlotWithoutEviction(t *testing.T) {
 	now := time.Date(2026, 9, 15, 12, 0, 0, 0, time.UTC)
 	clock := newFakeClock(now)
 	ch := &model.Char{
@@ -674,7 +674,8 @@ func TestSoulLimitUsesFixedSlot15AndOverwritesIt(t *testing.T) {
 		Score:     testScore(model.Score{Level: 100, Str: 100, MaxHP: 100, CurHP: 100}),
 	}
 	ch.Affects[0] = model.Affect{Type: 29, ClientType: 29, Value: 77, Level: 777, ExpiresAt: now.Add(time.Hour)}
-	ch.Affects[15] = model.Affect{Type: 18, ClientType: 18, Value: 99, Level: 999, ExpiresAt: now.Add(time.Hour)}
+	unrelated := model.Affect{Type: 18, ClientType: 18, Value: 99, Level: 999, ExpiresAt: now.Add(time.Hour)}
+	ch.Affects[15] = unrelated
 	p := &Player{ID: 7, Char: ch, Session: &net.Session{ID: 7}}
 	w := &World{clock: clock}
 	skill := model.SkillDef{Index: 102, AffectType: 29, AffectValue: 0, AffectTime: 0, MaxTarget: 1}
@@ -683,9 +684,9 @@ func TestSoulLimitUsesFixedSlot15AndOverwritesIt(t *testing.T) {
 	if len(results) != 1 || results[0].player != p {
 		t.Fatalf("Limite da Alma nao aplicou no caster: %+v", results)
 	}
-	got := ch.Affects[15]
+	got := ch.Affects[0]
 	if got.Type != 29 || got.ClientType != 29 || got.Value != 0 || got.Level != 25 {
-		t.Fatalf("slot 15 incorreto: %+v", got)
+		t.Fatalf("Soul Limit affect = %+v", got)
 	}
 	if want := now.Add(75 * 8 * time.Second); !got.ExpiresAt.Equal(want) { // Celestial 100: 10 minutes
 		t.Fatalf("expiracao=%s, quer %s", got.ExpiresAt, want)
@@ -693,8 +694,8 @@ func TestSoulLimitUsesFixedSlot15AndOverwritesIt(t *testing.T) {
 	if want := now.Add(8 * time.Second); !got.NextTick.Equal(want) {
 		t.Fatalf("next tick=%s, quer %s", got.NextTick, want)
 	}
-	if got0 := ch.Affects[0]; got0.Value != 77 || got0.Level != 777 {
-		t.Fatalf("slot generico existente foi alterado: %+v", got0)
+	if got15 := ch.Affects[15]; got15 != unrelated {
+		t.Fatalf("unrelated affect changed: %+v", got15)
 	}
 }
 

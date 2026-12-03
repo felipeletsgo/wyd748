@@ -7,6 +7,10 @@ type API = <T>(path: string, method?: string, body?: unknown) => Promise<T>;
 export function setupGlobalDrop(api: API, explain: (error: unknown) => string) {
   const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
   const text = (id: string, value: string) => { el(id).textContent = value; };
+  const portuguese = [document.documentElement?.lang, globalThis.navigator?.language].some(lang => lang?.toLowerCase().startsWith('pt'));
+  const formatCount = new Intl.NumberFormat(portuguese ? 'pt-BR' : 'en-US');
+  const unresolvedLabel = portuguese ? 'sem confirmação' : 'unresolved';
+  text('event-reserved-label', portuguese ? 'Vagas reservadas' : 'Reserved slots');
   let status: Status | undefined;
   let pending: Command | undefined;
   let busy = false;
@@ -39,6 +43,9 @@ export function setupGlobalDrop(api: API, explain: (error: unknown) => string) {
     text('event-state', value.active ? 'Active' : value.eventId ? `Ended · ${ended[value.endedBy] ?? value.endedBy}` : 'No event started');
     text('event-item', value.itemId ? `${value.itemId} · ${value.itemName} · ${value.ratePercent}%` : '—');
     text('event-count', `${value.dropped.toLocaleString('en-US')} / ${value.maxDrops ? value.maxDrops.toLocaleString('en-US') : 'no quantity limit'}`);
+    const reserved = formatCount.format(value.reserved ?? 0);
+    const unresolved = value.unresolved ?? 0;
+    text('event-reserved', unresolved ? `${reserved} (${formatCount.format(unresolved)} ${unresolvedLabel})` : reserved);
     text('event-end', value.endsAt ? new Date(value.endsAt).toLocaleString('en-US') : 'No time limit');
     text('event-asof', `Snapshot from ${new Date(value.asOf).toLocaleString('en-US')}${value.actor ? ` · started by ${value.actor}` : ''}. Use Check event to refresh.`);
     buttons();

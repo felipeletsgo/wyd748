@@ -12,6 +12,11 @@ import (
 	"wydgo/internal/wire"
 )
 
+const (
+	runeTrackDuration        = 15 * time.Minute
+	runeTrackFreyjaGenerator = 5775
+)
+
 // The 7.59 server is the historical algorithm source, not evidence of native
 // 7.48 parity. Each room is a shared gameplay space; parties compete inside
 // that space, never in separate copies of the same objective.
@@ -35,18 +40,22 @@ type runeTrackParty struct {
 }
 
 type runeTrackRuntime struct {
-	Start           time.Time
-	NextTick        time.Time
-	Parties         []runeTrackParty
-	Generators      map[uint16]int
-	NextGenerate    map[int]time.Time
-	Targets         [3]int
-	Collected       [3]int
-	HiddenGenerator int
-	DangerPaused    bool
-	ObjectiveWon    bool
-	Settled         bool
-	Ticks           int
+	Start              time.Time
+	NextTick           time.Time
+	Parties            []runeTrackParty
+	Generators         map[uint16]int
+	NextGenerate       map[int]time.Time
+	Targets            [3]int
+	Collected          [3]int
+	HiddenGenerator    int
+	LichSpawnRetry     [2]bool
+	ShadowSpawnParty   int // One-based index of the party that found the route.
+	NextParty          int
+	PopulationDeferred bool
+	DangerPaused       bool
+	ObjectiveWon       bool
+	Settled            bool
+	Ticks              int
 }
 
 func cloneRuneTrack(rt *runeTrackRuntime) *runeTrackRuntime {
@@ -184,7 +193,7 @@ func (w *World) registerRuneTrack(s *net.Session, p *Player) {
 			return
 		}
 		for _, current := range w.itemInstances {
-			if current.RuneTrack == nil {
+			if current.RuneTrack == nil || current.RuneTrack.Settled {
 				continue
 			}
 			for _, group := range current.RuneTrack.Parties {
@@ -213,13 +222,19 @@ func (w *World) registerRuneTrack(s *net.Session, p *Player) {
 		message("That Rune Track refinement is invalid.")
 		return
 	}
+	start, allowed := instanceScheduleEnd(w.uxmal, now)
+	if !allowed {
+		return
+	}
 	key := fmt.Sprintf("uxmal:%d", room)
+	cycleKey := fmt.Sprintf("%s:%d", key, start.Unix())
+	// An older room can retain a member who is waiting for a durable exit.
+	if previous := w.itemInstances[key]; w.itemInstances[cycleKey] != nil ||
+		previous != nil && previous.RuneTrack != nil && previous.RuneTrack.Settled {
+		key = cycleKey
+	}
 	inst := w.itemInstances[key]
 	if inst == nil {
-		start, allowed := instanceScheduleEnd(w.uxmal, now)
-		if !allowed {
-			return
-		}
 		cfg := cfgCopy(*w.uxmal)
 		cfg.ID = fmt.Sprintf("uxmal-room-%d", room)
 		cfg.Stages = []model.VolatileInstanceStage{cfg.Stages[room]}
@@ -335,8 +350,8 @@ func (w *World) beginRuneTrack(inst *ItemInstance) bool {
 	}, func() {
 		// Make the existing 7.48 merchant-9 gold prompt accessible during
 		// preparation; no new packet, client menu or client-owned gold state.
-		if inst.UxmalRoom == 6 {
-			w.spawnRuneGenerator(inst, 5775)
+		if inst.UxmalRoom == 6 && w.now().Before(inst.RuneTrack.Start.Add(runeTrackDuration)) {
+			w.spawnRuneGenerator(inst, runeTrackFreyjaGenerator)
 		}
 	})
 }
@@ -349,32 +364,32 @@ func (w *World) tickRuneTrack(inst *ItemInstance, now time.Time) bool {
 	if rt.Settled {
 		return false
 	}
+	cycleExpired := !now.Before(rt.Start.Add(runeTrackDuration))
 	if inst.State == "entry" {
-		if !now.Before(rt.Start) && !w.beginRuneTrack(inst) && !now.Before(rt.Start.Add(15*time.Minute)) {
+		if cycleExpired {
 			rt.Settled = true
 			inst.State = "settled"
 			inst.HardDeadline = now
 			return false
+		}
+		if !now.Before(rt.Start) {
+			w.beginRuneTrack(inst)
 		}
 		return true
 	}
 	if now.Before(rt.Start.Add(31 * time.Second)) {
 		return true
 	}
-	if inst.State == "preparation" {
+	if inst.State == "preparation" && !cycleExpired {
 		if !w.initializeRuneTrack(inst, now) {
-			if !now.Before(rt.Start.Add(15 * time.Minute)) {
-				rt.Settled = true
-				inst.HardDeadline = now
-				return false
-			}
 			return true
 		}
 		inst.State = "combat"
 	}
-	if !now.Before(rt.Start.Add(15*time.Minute)) && inst.State != "settling" {
+	if cycleExpired {
+		combatStarted := inst.State == "combat"
 		inst.State = "settling"
-		if inst.UxmalRoom == 1 {
+		if combatStarted && inst.UxmalRoom == 1 {
 			for i := range rt.Parties {
 				g := &rt.Parties[i]
 				leader := w.runeTrackPlayer(g.Leader)
@@ -383,7 +398,7 @@ func (w *World) tickRuneTrack(inst *ItemInstance, now time.Time) bool {
 				}
 			}
 		}
-		if inst.UxmalRoom == 3 {
+		if combatStarted && inst.UxmalRoom == 3 {
 			best, score := -1, 0
 			for i, g := range rt.Parties {
 				if g.Score > score {
@@ -394,46 +409,72 @@ func (w *World) tickRuneTrack(inst *ItemInstance, now time.Time) bool {
 				rt.Parties[best].PendingReward = true
 			}
 		}
-	}
-	for i := range rt.Parties {
-		group := &rt.Parties[i]
-		if group.PendingReward && !group.Rewarded {
-			members := w.runeTrackMembers(inst, group)
-			leader := w.runeTrackPlayer(group.Leader)
-			if leader == nil || !slices.Contains(members, leader) {
-				group.PendingReward = false
-				continue
+		for i := range rt.Parties {
+			group := &inst.RuneTrack.Parties[i]
+			group.Destination = [2]uint16{}
+			if group.PendingReward && !group.Rewarded {
+				if w.criticalWrites != nil || !w.grantRuneTrackParty(inst, i, now) {
+					w.retainRuneTrackRewards(inst, &inst.RuneTrack.Parties[i])
+				}
 			}
-			ids := make([]uint16, 0, len(members))
-			for _, p := range members {
-				ids = append(ids, p.ID)
-			}
-			// Every member draws independently from the complete room pool.
-			// Party registration slots and member order never restrict eligibility.
-			runes := w.uxmal.Uxmal.Runes[inst.UxmalRoom]
-			w.grantRuneRewards(inst, now, ids, leader.ID, runes, group.Gold, func() {
-				inst.RuneTrack.Parties[i].Rewarded = true
-				inst.RuneTrack.Parties[i].PendingReward = false
-			})
-			return true
 		}
-		if group.Destination != [2]uint16{} {
-			w.moveRuneParty(inst, i, group.Destination, -1)
-			return true
-		}
-	}
-	if inst.State == "settling" {
-		rt.Settled = true
+		inst.RuneTrack.Settled = true
 		inst.HardDeadline = now
+		// A queued kill owns the room key and must resolve before this tick.
+		// The encounter ends here even if an account still needs a durable exit.
+		w.retireItemInstanceEntities(inst)
+		clear(inst.RuneTrack.Generators)
+		clear(inst.MobIDs)
+		clear(inst.NPCIDs)
+		inst.Remaining = 0
 		return false
 	}
-	if now.Before(rt.NextTick) {
-		return true
+	populationDue := !now.Before(rt.NextTick)
+	if !populationDue || !rt.PopulationDeferred {
+		// Intents come from previous ticks. Population can request a move for
+		// the next pass. If a write delays this update, give it the next turn.
+		rt.PopulationDeferred = populationDue
+		start, count := rt.NextParty, len(rt.Parties)
+		for offset := 0; offset < count; offset++ {
+			i := (start + offset) % count
+			// A failed or detached mutation can replace the runtime's state.
+			group := &inst.RuneTrack.Parties[i]
+			inst.RuneTrack.NextParty = (i + 1) % count
+			if group.PendingReward && !group.Rewarded {
+				w.grantRuneTrackParty(inst, i, now)
+			} else if group.Destination != [2]uint16{} {
+				w.moveRuneParty(inst, i, group.Destination, -1)
+			}
+			if w.criticalInstanceRuntimeReserved(inst.RuntimeID) {
+				return true
+			}
+		}
 	}
-	rt.NextTick = now.Add(time.Second)
-	rt.Ticks++
-	w.tickRunePopulation(inst, now)
+	if populationDue {
+		rt = inst.RuneTrack
+		rt.PopulationDeferred = false
+		rt.NextTick = now.Add(time.Second)
+		rt.Ticks++
+		w.tickRunePopulation(inst, now)
+	}
 	return true
+}
+
+func (w *World) grantRuneTrackParty(inst *ItemInstance, index int, now time.Time) bool {
+	group := &inst.RuneTrack.Parties[index]
+	members := w.runeTrackMembers(inst, group)
+	leader := w.runeTrackPlayer(group.Leader)
+	if leader == nil || !slices.Contains(members, leader) {
+		return false
+	}
+	ids := make([]uint16, 0, len(members))
+	for _, p := range members {
+		ids = append(ids, p.ID)
+	}
+	return w.grantRuneRewards(inst, now, ids, leader.ID, w.uxmal.Uxmal.Runes[inst.UxmalRoom], group.Gold, func() {
+		inst.RuneTrack.Parties[index].Rewarded = true
+		inst.RuneTrack.Parties[index].PendingReward = false
+	})
 }
 
 func (w *World) moveRuneParty(inst *ItemInstance, index int, dest [2]uint16, powder int) bool {
@@ -471,6 +512,12 @@ func (w *World) moveRuneParty(inst *ItemInstance, index int, dest [2]uint16, pow
 	})
 }
 
+func (w *World) isRuneTrackDonationNPC(m *Mob) bool {
+	inst := w.instanceForMob(m)
+	return inst != nil && inst.UxmalRoom == 6 && inst.RuneTrack != nil &&
+		inst.RuneTrack.Generators[m.ID] == runeTrackFreyjaGenerator
+}
+
 func (w *World) donateRuneTrackGold(p *Player, pkt []byte) bool {
 	inst := w.itemInstanceForPlayer(p.ID)
 	if inst == nil || inst.RuneTrack == nil || inst.UxmalRoom != 6 {
@@ -489,7 +536,7 @@ func (w *World) donateRuneTrackGold(p *Player, pkt []byte) bool {
 	near := false
 	for id, g := range inst.RuneTrack.Generators {
 		m := w.mobsByID[id]
-		if g == 5775 && m != nil && !m.Dead && chebyshev(p.X, p.Y, m.X, m.Y) <= mobActivationRange {
+		if g == runeTrackFreyjaGenerator && m != nil && !m.Dead && chebyshev(p.X, p.Y, m.X, m.Y) <= mobActivationRange {
 			near = true
 		}
 	}

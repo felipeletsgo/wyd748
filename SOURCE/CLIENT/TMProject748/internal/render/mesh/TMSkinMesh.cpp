@@ -304,6 +304,7 @@ HRESULT TMSkinMesh::RestoreDeviceObjects()
 			sprintf(szTexture, "mesh\\ch020117.wyt");
 		}
 
+		const bool handEquipment = m_nBoneAniIndex < 19 && (i == 6 || i == 7);
 		const costume748::Part* costumePart = nullptr;
 		const auto costumeAction = costume748::ResolvePart(costumeRenderer, i, costumePart);
 		if (costumeAction == costume748::PartAction::Skip)
@@ -313,7 +314,7 @@ HRESULT TMSkinMesh::RestoreDeviceObjects()
 			strcpy_s(szTexture, costumePart->texture);
 			strcpy_s(szName, costumePart->mesh);
 		}
-		else if (!costumeRenderer && m_nCosType != 0 && m_nCosType != 100)
+		else if (!handEquipment && !costumeRenderer && m_nCosType != 0 && m_nCosType != 100)
 			SetCostume(m_nCosType, szTexture, szName);
 
 
@@ -407,7 +408,7 @@ HRESULT TMSkinMesh::RestoreDeviceObjects()
 				break;
 			}
 
-			if (m_nBoneAniIndex < 19 && (i == 6 || i == 7))
+			if (handEquipment)
 			{
 				if (i == 6)
 				{
@@ -421,7 +422,7 @@ HRESULT TMSkinMesh::RestoreDeviceObjects()
 				CFrame* parent = m_pRoot->FindFrame(tmpMesh->m_dwID);
 				if (parent != nullptr)
 				{
-					parent->m_pMesh = tmpMesh;
+					parent->AttachMesh(tmpMesh);
 					tmpMesh->InitEffect();
 				}
 				else
@@ -435,7 +436,7 @@ HRESULT TMSkinMesh::RestoreDeviceObjects()
 				CFrame* parent = m_pRoot->FindFrame(tmpMesh->m_dwID);
 
 				if (parent)
-					parent->m_pMesh = tmpMesh;
+					parent->AttachMesh(tmpMesh);
 				else
 				{
 					LOG_WRITELOG("Can't Find Parent Node in ID : %d, MshName : %s\r\n", tmpMesh->m_dwID, szName);
@@ -794,59 +795,54 @@ void TMSkinMesh::SetAngle(float fYaw, float fPitch, float fRoll)
 
 void TMSkinMesh::SetSwingMatrix()
 {
-	TMEffectSWSwing* pSW[2];
+	constexpr unsigned int cutCapacity = std::size(stBoneAni{}.numAniCut);
+	if ((!m_pSwingEffect[0] && !m_pSwingEffect[1]) || m_nBoneAniIndex < 0 ||
+		m_nBoneAniIndex >= 19 || m_nAniBaseIndex < 0)
+		return;
 
-	pSW[0] = m_pSwingEffect[0];
-	pSW[1] = m_pSwingEffect[1];
+	const auto& animation = MeshManager::m_BoneAnimationList[m_nBoneAniIndex];
+	const auto bones = animation.numAniFrame;
+	if (!animation.matAnimation || bones == 0 || bones > MAX_FRAME_TO_ANIMATE ||
+		!skin_animation::ValidCut(m_nAniIndex, animation.numAniTypeCount, cutCapacity))
+		return;
 
-	DWORD dwNumBones = MeshManager::m_BoneAnimationList[m_nBoneAniIndex].numAniFrame;
-	DWORD addr = dwNumBones * m_nAniBaseIndex;
-	DWORD dwNumTick = MeshManager::m_BoneAnimationList[m_nBoneAniIndex].numAniCut[m_nAniIndex];
+	const auto loadedTicks = g_nMaxSizeOffset[m_nBoneAniIndex] / sizeof(WydMATRIX) / bones;
+	const auto baseTick = static_cast<std::size_t>(m_nAniBaseIndex);
+	if (baseTick >= loadedTicks)
+		return;
+	const auto* matrices = animation.matAnimation + bones * baseTick;
 
-	DWORD dwHandIndex[2];
-
-	dwHandIndex[0] = g_dwHandIndex[m_nBoneAniIndex][0];
-	dwHandIndex[1] = g_dwHandIndex[m_nBoneAniIndex][1];
-
-	WydMATRIX matTrans{};
-	WydMatrixIdentity(&matTrans);
-
-	LPWydMATRIX pmatStart = &MeshManager::m_BoneAnimationList[m_nBoneAniIndex].matAnimation[addr];
-	if (pSW[0])
+	for (int hand = 0; hand < 2; ++hand)
 	{
-		for (size_t i = 0; i < 48; ++i)
-			WydMatrixIdentity(&pSW[0]->m_matRot[i]);
+		auto* swing = m_pSwingEffect[hand];
+		if (!swing)
+			continue;
 
-		for (size_t i = 0; i < dwNumTick && i <= 47; ++i)
+		swing->m_nNumTicks = 0;
+		for (auto& rotation : swing->m_matRot)
+			WydMatrixIdentity(&rotation);
+
+		const auto handBone = g_dwHandIndex[m_nBoneAniIndex][hand];
+		if (handBone >= bones || swing->m_dwNumIndex > std::size(swing->m_dwIndices))
+			continue;
+
+		// The last parent entry is the chain terminator.
+		const auto parents = swing->m_dwNumIndex ? swing->m_dwNumIndex - 1 : 0;
+		if (std::any_of(swing->m_dwIndices, swing->m_dwIndices + parents,
+			[bones](unsigned int bone) { return bone >= bones; }))
+			continue;
+
+		const auto ticks = (std::min)({ static_cast<std::size_t>(animation.numAniCut[m_nAniIndex]),
+			loadedTicks - baseTick, std::size(swing->m_matRot) });
+		for (std::size_t tick = 0; tick < ticks; ++tick)
 		{
-			matTrans = pmatStart[dwHandIndex[0] + dwNumBones * i];
-
-			for (size_t j = 0; j < pSW[0]->m_dwNumIndex - 1; ++j)
-			{
-				matTrans = matTrans * pmatStart[pSW[0]->m_dwIndices[j] + dwNumBones * i];
-			}
-
-			pSW[0]->m_matRot[i] = matTrans;
+			const auto* pose = matrices + bones * tick;
+			auto rotation = pose[handBone];
+			for (unsigned int parent = 0; parent < parents; ++parent)
+				rotation = rotation * pose[swing->m_dwIndices[parent]];
+			swing->m_matRot[tick] = rotation;
 		}
-		pSW[0]->m_nNumTicks = dwNumTick;
-	}
-
-	if (pSW[1])
-	{
-		for (size_t i = 0; i < 48; ++i)
-			WydMatrixIdentity(&pSW[1]->m_matRot[i]);
-		for (size_t i = 0; i < dwNumTick && i <= 47; ++i)
-		{
-			matTrans = pmatStart[dwHandIndex[1] + dwNumBones * i];
-
-			for (size_t j = 0; j < pSW[1]->m_dwNumIndex - 1; ++j)
-			{
-				matTrans = matTrans * pmatStart[pSW[1]->m_dwIndices[j] + dwNumBones * i];
-			}
-
-			pSW[1]->m_matRot[i] = matTrans;
-		}
-		pSW[1]->m_nNumTicks = dwNumTick;
+		swing->m_nNumTicks = static_cast<int>(ticks);
 	}
 }
 

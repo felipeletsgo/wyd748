@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Installs a release built by Build-VpsRelease.ps1 over an existing deployment.
-# Account data and /var/lib/wyd-go state are never reset. Schema migration
-# belongs to the authoritative writer; additions include security counters
-# and narrow, read-only character progression and public guild views.
+# Activate against a compatible PostgreSQL database. Backup and rollback
+# preserve account data, the schema version and /var/lib/wyd-go state.
 # PIN migration requires an explicit --migrate-admin-pin flag and a backup. A
 # service restarts only when its files or configuration changed. A failed
 # Caddy validation or readiness check restores the previous release.
@@ -25,7 +24,6 @@ flock -x -w 30 8
 test -L /srv/wyd-go/current
 test -f /etc/wyd-go/game.env
 test -f /etc/wyd-go/player.env
-previous_schema=$(runuser -u postgres -- psql -X -p 5433 -d wydgo -Atc 'SELECT max(version) FROM schema_migrations')
 # Channel-process mode (W9): the game runs as wyd-game@1 and wyd-game@2 with
 # configurations derived from server.txt by channel-configs.py.
 channel_processes=false
@@ -141,30 +139,6 @@ rollback() {
     echo "Restoring release $previous" >&2
     if [ "$game_touched" = true ]; then systemctl stop $(game_units) || true; fi
     if [ "$player_touched" = true ]; then systemctl stop wyd-player || true; fi
-    # Versions 6-11 add counter/staff tables and read-only views, not account
-    # transformations. Keep these additions, but restore the expected marker
-    # before starting an older binary. Never rewind an unknown migration.
-    # Versions 15-16 add instance and guild participant rows; the exported singleton rows
-    # stay current and are what a v14 binary reads (W8). Versions 17-20 add
-    # lease, ticket and message tables and a guild name index that an older
-    # binary ignores (W9).
-    for version in 20 19 18 17 16 15 11 10 9; do
-        if [ "$game_touched" = true ] && [ -n "$previous_schema" ] && [ "$previous_schema" -ge 8 ] && [ "$previous_schema" -lt "$version" ]; then
-            runuser -u postgres -- psql -X -p 5433 -d wydgo -v ON_ERROR_STOP=1 -c                 "DELETE FROM schema_migrations WHERE version=$version AND (SELECT max(version) FROM schema_migrations)=$version" || true
-        fi
-    done
-    if [ "$game_touched" = true ] && { [ "$previous_schema" = 5 ] || [ "$previous_schema" = 6 ] || [ "$previous_schema" = 7 ]; }; then
-        runuser -u postgres -- psql -X -p 5433 -d wydgo -v ON_ERROR_STOP=1 -c \
-            'DELETE FROM schema_migrations WHERE version=8 AND (SELECT max(version) FROM schema_migrations)=8' || true
-    fi
-    if [ "$game_touched" = true ] && { [ "$previous_schema" = 5 ] || [ "$previous_schema" = 6 ]; }; then
-        runuser -u postgres -- psql -X -p 5433 -d wydgo -v ON_ERROR_STOP=1 -c \
-            'DELETE FROM schema_migrations WHERE version=7 AND (SELECT max(version) FROM schema_migrations)=7' || true
-        if [ "$previous_schema" = 5 ]; then
-            runuser -u postgres -- psql -X -p 5433 -d wydgo -v ON_ERROR_STOP=1 -c \
-                'DELETE FROM schema_migrations WHERE version=6 AND (SELECT max(version) FROM schema_migrations)=6' || true
-        fi
-    fi
     switch_to "$previous"
     cp -p "/etc/wyd-go/server.txt.pre-$stamp" /etc/wyd-go/server.txt
     for channel in 1 2; do

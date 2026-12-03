@@ -137,10 +137,6 @@ func TestPostgresStoreReadAndWriteAdmissionValidation(t *testing.T) {
 	if _, err := closed.ReadAccountDirectory(context.Background(), "valid", "", 20); err == nil || !strings.Contains(err.Error(), "closed") {
 		t.Fatalf("closed account-directory store error=%v", err)
 	}
-	if validDirectoryKey("", false) || !validDirectoryKey("", true) || validDirectoryKey("a_b", true) {
-		t.Fatal("directory key validation accepted an invalid value")
-	}
-
 	readOnly := &PostgresStore{readOnly: true}
 	for name, err := range map[string]error{
 		"save account":          readOnly.SaveAccount(postgresTestAccount("user", "User", model.Item{})),

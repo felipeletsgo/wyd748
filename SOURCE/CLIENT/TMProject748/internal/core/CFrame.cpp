@@ -57,6 +57,8 @@ HRESULT CFrame::InvalidateDeviceObjects()
 		m_pMesh = nullptr;
 	}
 
+	m_extraMeshes.reset();
+
 	if (m_pFirstChild != nullptr)
 		m_pFirstChild->InvalidateDeviceObjects();
 	if (m_pSibling != nullptr)
@@ -65,8 +67,23 @@ HRESULT CFrame::InvalidateDeviceObjects()
 	return S_OK;
 }
 
+void CFrame::AttachMesh(CMesh* mesh)
+{
+	if (m_pMesh)
+	{
+		if (!m_extraMeshes)
+			m_extraMeshes = std::make_unique<std::vector<std::unique_ptr<CMesh>>>();
+		m_extraMeshes->emplace_back(m_pMesh);
+	}
+	m_pMesh = mesh;
+}
+
 int CFrame::Render(bool modulateTextureAlpha)
 {
+	if (m_extraMeshes)
+		for (auto& mesh : *m_extraMeshes)
+			mesh->Render(m_matCombined, false, modulateTextureAlpha);
+
 	if (m_pMesh != nullptr)
 	{
 		WydMATRIX matrixComb = m_matCombined;
@@ -208,16 +225,19 @@ void CFrame::AddFrame(CFrame* pframe)
 
 void CFrame::LinkBones(CFrame* root)
 {
-	if (m_pMesh != nullptr)
+	const auto link = [root](CMesh& mesh)
 	{
-		int num = m_pMesh->m_numPalette;
-		for (int i = 0; i < num; ++i)
+		for (DWORD i = 0; i < mesh.m_numPalette; ++i)
 		{
-			CFrame *pFrame = root->FindFrame(m_pMesh->m_dwNames[i]);
-			if (pFrame)
-				m_pMesh->m_pBoneOffset[i] = &pFrame->m_matCombined;
+			if (auto* frame = root->FindFrame(mesh.m_dwNames[i]))
+				mesh.m_pBoneOffset[i] = &frame->m_matCombined;
 		}
-	}
+	};
+	if (m_pMesh)
+		link(*m_pMesh);
+	if (m_extraMeshes)
+		for (auto& mesh : *m_extraMeshes)
+			link(*mesh);
 
 	if (m_pFirstChild != nullptr)
 		m_pFirstChild->LinkBones(root);
@@ -449,9 +469,7 @@ void CFrame::UpdateFrames(WydMATRIX* matCur)
 				m_pParentSkin->m_pOwner->m_vecTempPos[9].y = vecOut2.y;
 				m_pParentSkin->m_pOwner->m_vecTempPos[9].z = vecOut2.z;
 
-				m_pParentSkin->m_pOwner->m_AlphaColor = vecOut3.x;
-				m_pParentSkin->m_pOwner->m_nAlpha = (int)vecOut3.x;
-				m_pParentSkin->m_pOwner->m_bAlphaObj = static_cast<int>(vecOut3.z);
+				m_pParentSkin->m_pOwner->m_vecTempPos[10] = { vecOut3.x, vecOut3.y, vecOut3.z };
 
 				vecInFinal = { 0.40000001f, 0.2f, 0.0f };
 

@@ -50,6 +50,10 @@ func (w *World) notifyMobDamaged(m *Mob, oldHP uint32, sourceID uint16, damage u
 	if m.crystalRole == crystalLarge {
 		w.recordCrystalAttack(m, w.playerByID(sourceID), damage)
 	}
+	// A lethal hit enters kill settlement. Live reactions would escape a rejection.
+	if m.HP == 0 {
+		return
+	}
 	boss := w.bossFor(m.ID)
 	if boss == nil {
 		return
@@ -85,6 +89,11 @@ func hpPercentOf(hp, maxHP uint32) int {
 	return int(uint64(hp) * 100 / uint64(maxHP))
 }
 
+func bossGuardShieldActive(boss *BossRuntime, mob *Mob, now time.Time) bool {
+	return boss.Profile.Phases[boss.Phase].shieldUntilAddsDead &&
+		activeMobAffectAt(mob, bossShieldAffect, now) != nil
+}
+
 // emitCrossedThresholds dispara UM evento por limiar atravessado, do maior para
 // o menor. Um golpe grande (80% -> 20%) atravessa varios de uma vez e todos
 // precisam ser emitidos, senao uma mecanica de fase seria pulada.
@@ -96,6 +105,7 @@ func (w *World) emitCrossedThresholds(boss *BossRuntime, sourceID uint16, oldPer
 		return // cura ou sem mudanca: nada a atravessar
 	}
 	// HealthThresholds ja esta em ordem descendente (Compile).
+	mob := w.mobsByID[boss.MobID]
 	for _, threshold := range boss.Profile.HealthThresholds {
 		if oldPercent <= threshold || newPercent > threshold {
 			continue // nao atravessou este limiar agora
@@ -106,6 +116,10 @@ func (w *World) emitCrossedThresholds(boss *BossRuntime, sourceID uint16, oldPer
 		event := BossEvent{
 			Type: BossEventHealthThresholdCrossed, At: now, SourceID: sourceID,
 			OldHPPercent: oldPercent, NewHPPercent: newPercent, Threshold: threshold,
+		}
+		if bossGuardShieldActive(boss, mob, now) {
+			boss.pendingThresholds[threshold] = event
+			continue
 		}
 		matched, accepted := w.handleBossEvent(boss, event, 0)
 		if !matched || accepted {
@@ -128,10 +142,9 @@ func (w *World) notifyBossAddDied(addID uint16) {
 		return
 	}
 	for _, boss := range w.bosses {
-		if _, mine := boss.Adds[addID]; !mine {
+		if !boss.forgetAdd(addID) {
 			continue
 		}
-		delete(boss.Adds, addID)
 		w.handleBossEvent(boss, BossEvent{
 			Type: BossEventAddDied, At: w.now(), AddID: addID,
 		}, 0)
@@ -179,6 +192,10 @@ func (w *World) retryBossThresholds(boss *BossRuntime, now time.Time) {
 	if boss == nil || len(boss.pendingThresholds) == 0 || boss.Pending != nil {
 		return
 	}
+	mob := w.mobsByID[boss.MobID]
+	if mob == nil || mob.Dead || bossGuardShieldActive(boss, mob, now) {
+		return
+	}
 	thresholds := make([]int, 0, len(boss.pendingThresholds))
 	for threshold := range boss.pendingThresholds {
 		thresholds = append(thresholds, threshold)
@@ -192,7 +209,7 @@ func (w *World) retryBossThresholds(boss *BossRuntime, now time.Time) {
 			boss.crossedThresholds[threshold] = struct{}{}
 			delete(boss.pendingThresholds, threshold)
 		}
-		if boss.Pending != nil {
+		if boss.Pending != nil || bossGuardShieldActive(boss, mob, now) {
 			break
 		}
 	}
@@ -318,12 +335,15 @@ func (w *World) tickBossActions(now time.Time) {
 		}
 		mob := w.mobsByID[boss.MobID]
 		// REVALIDACAO no vencimento: o mundo mudou desde a aceitacao.
-		if mob == nil || mob.Dead || !boss.Profile.actionEnabled(boss.Phase, pending.ActionID) {
+		action, ok := boss.Profile.Actions[pending.ActionID]
+		if mob == nil || !ok || !boss.Profile.actionEnabled(boss.Phase, pending.ActionID) {
 			boss.Pending = nil
 			continue
 		}
-		action, ok := boss.Profile.Actions[pending.ActionID]
-		if !ok {
+		if mob.Dead {
+			if boss.pendingKill {
+				continue
+			}
 			boss.Pending = nil
 			continue
 		}

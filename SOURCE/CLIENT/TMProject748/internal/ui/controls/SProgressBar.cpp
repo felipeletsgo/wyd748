@@ -4,6 +4,7 @@
 #include "SControl.h"
 #include "TMGlobal.h"
 #include "SControlContainer.h"
+#include "../ResourceBarProjection.h"
 
 SProgressBar::SProgressBar(int inTextureSetIndex, int inCurrent, int inMax, float inX, float inY, float inWidth, float inHeight, unsigned int idwProgressColor, unsigned int idwColor, unsigned int dwStyle)
 	: SPanel(inTextureSetIndex, inX, inY, inWidth, inHeight, idwColor, RENDERCTRLTYPE::RENDER_IMAGE_STRETCH)
@@ -101,9 +102,13 @@ void SProgressBar::Update()
 	if (m_nMax <= 0)
 		m_nMax = 1;
 
-	if (m_dwStyle == 1)
-		m_nProgressWidth = (float)((float)m_nCurrent * m_nWidth) / (float)m_nMax;
-	else if (m_dwStyle == 2)
+	if (m_dwStyle == TMPROGRESS_STYLE_INSET_H)
+	{
+		m_nProgressWidth = resource_ui::InsetHorizontalFillWidth(m_nWidth, m_nCurrent, m_nMax);
+		// Overhead layout runs after the draw list has stored this control's address.
+		m_GCProgress.nWidth = m_nProgressWidth;
+	}
+	else if (m_dwStyle == TMPROGRESS_STYLE_H || m_dwStyle == TMPROGRESS_STYLE_VH)
 		m_nProgressWidth = (float)((float)m_nCurrent * m_nWidth) / (float)m_nMax;
 	else
 		m_nProgressHeight = (float)((float)m_nCurrent * m_nHeight) / (float)m_nMax;
@@ -113,16 +118,16 @@ void SProgressBar::FrameMove2(stGeomList* pDrawList, TMVector2 ivParentPos, int 
 {
 	SPanel::FrameMove2(pDrawList, ivParentPos, inParentLayer, nFlag);
 
-	if (m_dwStyle == 1)
+	if (m_dwStyle == TMPROGRESS_STYLE_H || m_dwStyle == TMPROGRESS_STYLE_INSET_H)
 	{
 		m_GCProgress.bClip = 0;
-		m_GCProgress.nPosX = (float)(ivParentPos.x + m_nPosX) + 2.0f;
+		m_GCProgress.nPosX = (float)(ivParentPos.x + m_nPosX) + resource_ui::HorizontalFillInset;
 		m_GCProgress.nPosY = (float)(ivParentPos.y + m_nPosY) + 2.0f;
 		m_GCProgress.nWidth = m_nProgressWidth;
 		m_GCProgress.nHeight = m_nHeight - 4.0f;
 		m_GCProgress.nLayer = inParentLayer;
 	}
-	else if (m_dwStyle == 2)
+	else if (m_dwStyle == TMPROGRESS_STYLE_VH)
 	{
 		float fProgress = m_nWidth > 0.0f ? m_nProgressWidth / m_nWidth : 0.0f;
 		if (fProgress < 0.0f)

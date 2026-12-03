@@ -63,7 +63,7 @@ func TestLateLoginResultAfterDisconnectSendsNothing(t *testing.T) {
 // player. The new login waits for it, bounded, and then claims the account;
 // an open previous session still reports a duplicate login at once.
 func TestLoginWaitsForSettlingPreviousSession(t *testing.T) {
-	for _, tc := range []string{"open", "released", "timeout"} {
+	for _, tc := range []string{"open", "released", "timeout", "disconnected"} {
 		t.Run(tc, func(t *testing.T) {
 			s := newLoginTestSession(2, 8)
 			defer s.Close()
@@ -84,6 +84,17 @@ func TestLoginWaitsForSettlingPreviousSession(t *testing.T) {
 			}
 			if s.QueuedPacketsForTest() != 0 || w.waitingLogins["felipe"] == nil || w.accountSessions["felipe"] != previous {
 				t.Fatal("login did not wait behind the settling previous session")
+			}
+			if phase := w.phaseFor(s); phase != phaseAuthenticating {
+				t.Fatalf("waiting login has phase %d, want authentication", phase)
+			}
+			if tc == "disconnected" {
+				s.Close()
+				w.onDisconnect(s)
+				if len(w.waitingLogins) != 0 || w.accountSessions["felipe"] != previous {
+					t.Fatal("disconnect did not discard only the waiting admission")
+				}
+				return
 			}
 			w.resumeWaitingLogins(w.now())
 			if w.waitingLogins["felipe"] == nil || s.QueuedPacketsForTest() != 0 {

@@ -134,26 +134,40 @@ const postgresReconcileBudget = 3 * time.Second
 // not wrapped, because a wrapped unknown error would dominate the rejection.
 func (s *PostgresStore) reconcileUnknownCommit(xid string, unknown error, budget time.Duration) error {
 	deadline := time.Now().Add(budget)
+	ctx, cancel := context.WithDeadline(context.Background(), deadline)
+	defer cancel()
+
+	var status string
+	var readErr error
 	delay := 50 * time.Millisecond
-	for {
-		status, err := s.transactionStatus(xid)
+	for ctx.Err() == nil {
+		status, readErr = s.transactionStatus(ctx, xid)
 		switch {
-		case err == nil && status == "committed":
+		case readErr == nil && status == "committed":
 			metricPostgresCommitReconciled.Add("committed", 1)
 			log.Printf("store: unknown COMMIT of transaction %s reconciled as committed (%v)", xid, unknown)
 			return nil
-		case err == nil && status == "aborted":
+		case readErr == nil && status == "aborted":
 			metricPostgresCommitReconciled.Add("aborted", 1)
 			return rejectWrite(fmt.Errorf("store: unknown COMMIT of transaction %s reconciled as aborted: %v", xid, unknown))
 		}
-		if !time.Now().Add(delay).Before(deadline) {
-			metricPostgresCommitReconciled.Add("unresolved", 1)
-			return indeterminateWrite(&UnresolvedCommitError{XID: xid,
-				Cause: fmt.Errorf("store: transaction %s unresolved (status %q, read error %v): %w", xid, status, err, unknown)})
+		if time.Until(deadline) <= delay {
+			break
 		}
-		time.Sleep(delay)
+		timer := time.NewTimer(delay)
+		select {
+		case <-timer.C:
+		case <-ctx.Done():
+			timer.Stop()
+		}
 		delay = min(2*delay, 400*time.Millisecond)
 	}
+	if readErr == nil {
+		readErr = ctx.Err()
+	}
+	metricPostgresCommitReconciled.Add("unresolved", 1)
+	return indeterminateWrite(&UnresolvedCommitError{XID: xid,
+		Cause: fmt.Errorf("store: transaction %s unresolved (status %q, read error %v): %w", xid, status, readErr, unknown)})
 }
 
 // UnresolvedCommitError names the exact transaction of an unknown COMMIT, so
@@ -169,11 +183,11 @@ func (e *UnresolvedCommitError) Unwrap() error { return e.Cause }
 // TransactionStatus returns PostgreSQL's status of one top-level transaction:
 // "committed", "aborted", "in progress" or "" when it is unknown.
 func (s *PostgresStore) TransactionStatus(xid string) (string, error) {
-	return s.transactionStatus(xid)
+	return s.transactionStatus(context.Background(), xid)
 }
 
-func (s *PostgresStore) transactionStatus(xid string) (string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+func (s *PostgresStore) transactionStatus(parent context.Context, xid string) (string, error) {
+	ctx, cancel := context.WithTimeout(parent, time.Second)
 	defer cancel()
 	var status *string
 	if err := s.pool.QueryRow(ctx, `SELECT pg_xact_status($1::text::xid8)`, xid).Scan(&status); err != nil {

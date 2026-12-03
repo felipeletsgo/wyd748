@@ -57,6 +57,10 @@ try {
 See [server operations](server/operations.md) for database, configuration,
 accounts, ports, shutdown, and backups.
 
+The server reads the file selected by the last parsed `-config` flag. Flags
+end at `--` or the first positional argument. An explicitly supplied path or
+address flag overrides the corresponding value from the selected file.
+
 The deployed player API is separate from the game process and normally listens
 on loopback port `8083`. `cmd/account-api` remains a legacy registration utility,
 not the current public deployment entry point. The staff listener on `8082`
@@ -146,13 +150,16 @@ The pinned WebView2 SDK is kept under `SOURCE/CLIENT/TMProject748/Dependencies/W
 restored by its bootstrap when absent.
 
 ```powershell
-pwsh -NoProfile -File SOURCE/CLIENT/Build-Client.ps1 -Configuration Release -NoDeploy
+pwsh -NoProfile -File SOURCE/CLIENT/Build-Client.ps1 -Configuration Release
 ```
 
 The default script builds and validates the native DX11 candidate in
 `build/temporary/client-build/TMProject748/Release/WYD.exe`. It runs architecture, socket,
 crash-capture and DX11 graphics gates. The build output stays under
-`build/temporary/`. Use the packaging procedure to prepare a release archive.
+`build/temporary/`. After the gates pass, the script installs `WYD.exe` and
+`WydCrashReporter.dll` in `SOURCE/CLIENT/client748/` and verifies their SHA-256.
+If the game has locked an updated file, close it and rerun the build.
+Use the packaging procedure to prepare a release archive.
 
 The adapted native launcher remains separate from the game solution. Validate
 its language extension with `Build-NativeLauncherLanguage.ps1 -NoDeploy`.
@@ -161,10 +168,10 @@ Use the [native packaging route](client/launcher.md#native-full-client-packaging
 for a full installation with the native launcher and signed runtime installer.
 Keep the resulting full-client ZIP on the owner's external file host, not the VPS.
 
-The script reports the local artifact and its SHA-256 with or without
-`-NoDeploy`. Record client execution separately as `CLIENT-TESTED`.
+Use `-NoDeploy` for CI or build-only checks. The script reports artifact paths
+and SHA-256 in both modes. Record client execution separately as `CLIENT-TESTED`.
 
-Run the native Direct3D 11 gate with `-NoDeploy`. The script
+The native Direct3D 11 gate runs in both modes. The script
 checks and hashes the executable and crash reporter in the same native
 output directory. The crash-capture suite uses that native reporter.
 The gate runs `D3D11RenderTests.exe` and `D3D11FieldSceneTests.exe` on WARP.

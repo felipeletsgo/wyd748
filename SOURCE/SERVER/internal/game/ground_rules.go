@@ -36,6 +36,10 @@ func ownerOf(p *Player) groundOwner {
 	return groundOwner{uid: p.Char.UID, party: p.Party}
 }
 
+func (item *GroundItem) occupiesGroundSpace(instanceID string) bool {
+	return item.Permanent || strings.TrimSpace(item.InstanceID) == instanceID
+}
+
 // groundCellOccupied reports an item already on the exact cell in the same
 // gameplay space. Permanent fixtures occupy their cell for every space.
 func (w *World) groundCellOccupied(x, y uint16, instanceID string) bool {
@@ -43,7 +47,7 @@ func (w *World) groundCellOccupied(x, y uint16, instanceID string) bool {
 		if item.X != x || item.Y != y {
 			continue
 		}
-		if item.Permanent || strings.TrimSpace(item.InstanceID) == instanceID {
+		if item.occupiesGroundSpace(instanceID) {
 			return true
 		}
 	}

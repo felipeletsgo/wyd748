@@ -19,6 +19,14 @@ type equipmentGemBonus struct {
 // o nome historico da funcao e mantido porque os call sites de EXP/drop ja
 // passam por esta fronteira derivada.
 func (w *World) equipmentGemBonuses(ch *model.Char) equipmentGemBonus {
+	bonus := w.gemBonusesWithoutFairy(ch)
+	fairy := w.activeFairyBonus(ch)
+	bonus.expPercent += fairy.expPercent
+	bonus.dropPercent += fairy.dropPercent
+	return bonus
+}
+
+func (w *World) gemBonusesWithoutFairy(ch *model.Char) equipmentGemBonus {
 	var bonus equipmentGemBonus
 	if ch == nil {
 		return bonus
@@ -63,9 +71,6 @@ func (w *World) equipmentGemBonuses(ch *model.Char) equipmentGemBonus {
 			bonus.absorbDamage += 40 * scale
 		}
 	}
-	fairy := w.activeFairyBonus(ch)
-	bonus.expPercent += fairy.expPercent
-	bonus.dropPercent += fairy.dropPercent
 	return bonus
 }
 

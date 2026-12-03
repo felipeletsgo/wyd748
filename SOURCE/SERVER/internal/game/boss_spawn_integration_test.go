@@ -12,6 +12,17 @@ import (
 	"wydgo/internal/wire"
 )
 
+func (w *World) spawnConfiguredBosses() error {
+	states, err := w.prepareBosses()
+	if err != nil {
+		return err
+	}
+	if err := w.bindBossTemplates(states); err != nil {
+		return err
+	}
+	return w.spawnPreparedBosses(states)
+}
+
 func uint32Ptr(v uint32) *uint32 { return &v }
 
 func TestConfiguredBossDatasetPreservesFaces(t *testing.T) {
@@ -165,6 +176,35 @@ func TestConfiguredBossSpawnDeathAndRespawnLifecycle(t *testing.T) {
 	}
 }
 
+func blockBossSpawnArea(w *World, x, y uint16) {
+	w.terrain = model.TerrainMap{Height: make([]byte, model.TerrainCells), Attribute: make([]byte, model.AttributeCells)}
+	for row := int(y) - 7; row <= int(y)+7; row++ {
+		for column := int(x) - 7; column <= int(x)+7; column++ {
+			w.terrain.Height[row*model.TerrainWidth+column] = model.TerrainBlockedByte
+		}
+	}
+}
+
+func TestConfiguredBossRejectsBlockedStartupPlacement(t *testing.T) {
+	w, _ := bossSpawnTestWorld()
+	spawn := w.bossCatalog.Bosses[0].Spawn
+	blockBossSpawnArea(w, spawn.X, spawn.Y)
+	nextID := w.nextMobID
+	if err := w.spawnConfiguredBosses(); err == nil {
+		t.Fatal("startup placed a boss on blocked terrain")
+	}
+	if len(w.mobs) != 0 || len(w.mobsByID) != 0 || w.nextMobID != nextID {
+		t.Fatal("failed placement allocated or registered a boss")
+	}
+	w.terrain.Height[int(spawn.Y)*model.TerrainWidth+int(spawn.X+1)] = 0
+	if err := w.spawnConfiguredBosses(); err != nil {
+		t.Fatal(err)
+	}
+	if len(w.mobs) != 1 || w.mobs[0].X != spawn.X+1 || w.mobs[0].Y != spawn.Y {
+		t.Fatal("startup did not use the only free cell")
+	}
+}
+
 func TestConfiguredBossRejectsMissingOrLegacyBase(t *testing.T) {
 	w, _ := bossSpawnTestWorld()
 	w.bossCatalog.Bosses[0].NPC = "Missing"
@@ -208,6 +248,64 @@ func TestConfiguredBossRejectsUnknownRuntimeReferencesBeforeMutation(t *testing.
 			if len(w.bossSpawns) != 0 || len(w.mobs) != 0 {
 				t.Fatalf("invalid %s reference partially mutated the world: states=%d mobs=%d",
 					tc.name, len(w.bossSpawns), len(w.mobs))
+			}
+		})
+	}
+}
+
+func TestConfiguredBossValidatesEffectiveCombatTemplates(t *testing.T) {
+	t.Run("inherited-zero-HP", func(t *testing.T) {
+		w, _ := bossSpawnTestWorld()
+		second := w.bossCatalog.Bosses[0]
+		second.ID = "inherits-hp"
+		second.Stats.MaxHP = nil
+		second.Spawn.X += 10
+		w.bossCatalog.Bosses = append(w.bossCatalog.Bosses, second)
+		states, err := w.prepareBosses()
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Stored definition overrides can take effect after world preparation.
+		w.npcs[0].Score.MaxHP = 0
+		if err := w.bindBossTemplates(states); err == nil || !strings.Contains(err.Error(), "max_hp") {
+			t.Fatalf("inherited zero HP was accepted: %v", err)
+		}
+		if len(w.bossSpawns) != 0 || len(w.mobs) != 0 {
+			t.Fatal("an earlier valid boss entered the world before template validation finished")
+		}
+		if err := w.bindBossTemplates(states[:1]); err != nil {
+			t.Fatal(err)
+		}
+		if err := w.spawnPreparedBosses(states[:1]); err != nil || len(w.mobs) != 1 || w.mobs[0].HP != 50000 {
+			t.Fatalf("a positive override did not replace inherited zero HP: %v", err)
+		}
+	})
+
+	for _, tc := range []struct {
+		name   string
+		change func(*model.NPCDef)
+	}{
+		{"friendly", func(n *model.NPCDef) { n.Tipo = model.TipoNPC }},
+		{"merchant", func(n *model.NPCDef) { n.Score.Merchant = 1 }},
+		{"zero-HP", func(n *model.NPCDef) { n.Score.MaxHP = 0 }},
+		{"missing-score", func(n *model.NPCDef) { n.Score = nil }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w, _ := bossSpawnTestWorld()
+			w.npcs = append(w.npcs, *bossTestNPC("Guard", 100))
+			config := &w.bossCatalog.Bosses[0]
+			config.Summons = []model.BossSummon{{NPC: "Guard", Count: 1, CooldownSeconds: 1}}
+			states, err := w.prepareBosses()
+			if err != nil {
+				t.Fatal(err)
+			}
+			tc.change(&w.npcs[1])
+			err = w.bindBossTemplates(states)
+			if err == nil || !strings.Contains(err.Error(), "summon[0]") || !strings.Contains(err.Error(), "Guard") {
+				t.Fatalf("invalid summon template was accepted: %v", err)
+			}
+			if len(w.bossSpawns) != 0 || len(w.mobs) != 0 {
+				t.Fatal("an invalid summon template partially activated the encounter")
 			}
 		})
 	}

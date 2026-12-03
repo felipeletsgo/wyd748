@@ -11,6 +11,7 @@ import (
 
 	"wydgo/internal/model"
 	gameNet "wydgo/internal/net"
+	"wydgo/internal/wire"
 )
 
 func TestPreviouslyUncoveredAuthoritativeEntryPoints(t *testing.T) {
@@ -240,6 +241,8 @@ func worldWithNetworkedPlayers(players ...*Player) *World {
 func TestPartyInviteAcceptAndLeaveLifecycle(t *testing.T) {
 	leader, leaderSession := networkedTestPlayer(1, "Leader", 2100, 2100)
 	member, memberSession := networkedTestPlayer(2, "Member", 2101, 2100)
+	score := effectiveScore(leader.Char)
+	score.MaxHP, score.CurHP = model.MaxScoreValue, model.MaxScoreValue/2
 	w := worldWithNetworkedPlayers(leader, member)
 
 	request := make([]byte, 44)
@@ -250,6 +253,11 @@ func TestPartyInviteAcceptAndLeaveLifecycle(t *testing.T) {
 	}
 	if memberSession.QueuedPacketsForTest() != 2 {
 		t.Fatalf("invite sent %d packets", memberSession.QueuedPacketsForTest())
+	}
+	invite, ok := memberSession.DequeuePacketForTest()
+	if !ok || len(invite) != 44 || !wire.Decrypt(invite) || wire.ParseHeader(invite).Type != wire.OpPartyRequest ||
+		binary.LittleEndian.Uint16(invite[16:18]) != 32767 || binary.LittleEndian.Uint16(invite[18:20]) != 16383 {
+		t.Fatal("invite did not project the leader's authoritative HP pair")
 	}
 
 	accept := make([]byte, 30)

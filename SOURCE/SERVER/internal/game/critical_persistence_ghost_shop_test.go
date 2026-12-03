@@ -241,7 +241,7 @@ func TestCriticalGhostShopRejectionsNeverMutateOrSaveInline(t *testing.T) {
 				t.Fatal("rejected shop purchase changed state, queued or synchronously saved")
 			}
 			if reason == "buyer-gold" {
-				assertCriticalGhostPackets(t, buyer, wire.MessageIndexed(-845))
+				assertCriticalGhostPackets(t, buyer, wire.MessagePanel("You do not have enough gold."))
 			}
 			for packet, ok := buyer.Session.DequeuePacketForTest(); ok; packet, ok = buyer.Session.DequeuePacketForTest() {
 				if !wire.Decrypt(packet) || wire.ParseHeader(packet).Type != wire.OpMessagePanel {

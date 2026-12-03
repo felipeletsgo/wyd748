@@ -268,13 +268,19 @@ int RunInventoryCellSlotChecks(int& checks)
         CarrySlot(true, -1, 0) == -1 && CarrySlot(true, 0, -1) == -1,
         "cells outside the 9x7 Carry surface have no slot");
     check(CargoSlot(true, 0, 0) == 0 && CargoSlot(true, 8, 12) == 116 &&
-        CargoSlot(true, 2, 13) == 119,
-        "Cargo cells map row-major to the 120 usable slots");
-    check(CargoSlot(true, 3, 13) == -1 && CargoSlot(true, 0, 14) == -1 &&
+        CargoSlot(true, 3, 13) == 120 && CargoSlot(true, 8, 13) == 125,
+        "Cargo cells map row-major through the full last row");
+    check(CargoSlot(true, 0, 14) == -1 &&
         CargoSlot(true, 9, 0) == -1 && CargoSlot(true, -1, 0) == -1,
         "cells past the usable Cargo surface have no slot");
     check(CargoSlot(false, 0, 0) == -1,
         "a non-Cargo grid cell has no Cargo slot (mix staging from Cargo, A04-04)");
+    int cargoSlots = 0;
+    for (int y = 0; y < kCargoRows; ++y)
+        for (int x = 0; x < kColumns; ++x)
+            cargoSlots += CargoSlot(true, x, y) == x + kColumns * y ? 1 : 0;
+    check(cargoSlots == 126 && kCargoRows == 14,
+        "BUG-040 all 126 cells of the native Cargo grid have slots");
     int mapped = 0;
     for (int y = 0; y < kCarryRows; ++y)
         for (int x = 0; x < kColumns; ++x)

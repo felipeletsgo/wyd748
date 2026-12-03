@@ -85,14 +85,6 @@ func (w *World) queuePlayerTeleportSnapshot(p *Player, proposed *model.Account, 
 	// Entry or movement within a private room requires a separate proposal.
 	tile, admitted := criticalTile(x, y, ""), false
 	deadAt := p.DeadAt
-	var corpseObservers []*Player
-	if revive {
-		for _, observer := range w.nearbyWorldPlayers(oldX, oldY, viewHalfX) {
-			if observer != p && observer.Session != nil && observer.hasVisible(p.ID) {
-				corpseObservers = append(corpseObservers, observer)
-			}
-		}
-	}
 	hooks := criticalAccountMutationHooks{
 		check: func() error {
 			owner := w.criticalTeleportTiles[tile]
@@ -108,21 +100,23 @@ func (w *World) queuePlayerTeleportSnapshot(p *Player, proposed *model.Account, 
 			if reject != nil {
 				reject()
 			}
-			if !p.Session.IsClosed() {
+			// An arena corpse never moved locally. ActionStop would play a warp
+			// and clear the client's death flag even though revival was rejected.
+			if !revive && !p.Session.IsClosed() {
 				p.Session.Send(wire.ActionStop(p.ID, p.X, p.Y))
 			}
 		},
 		afterAck: func() {
 			delete(w.criticalTeleportTiles, tile)
-			for _, observer := range corpseObservers {
-				// Only retire a corpse still present in the observer's view.
-				if w.players[observer.Session] == observer && observer.InWorld && observer.hasVisible(p.ID) {
-					observer.Session.Send(wire.RemoveMob(p.ID, 3))
-					observer.hide(p.ID)
-				}
+			if revive {
+				// Include observers that entered the source view during the write.
+				w.retireArenaCorpse(p, w.nearbyWorldPlayers(oldX, oldY, viewHalfX))
 			}
 			// Maintain indexes even if the socket closed during the write.
 			w.publishPlayerTeleport(p)
+			if revive {
+				sendArenaRevivalVitals(p)
+			}
 			if departure != nil {
 				clearItemInstanceHUD(p)
 			}

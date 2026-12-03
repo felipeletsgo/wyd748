@@ -4,6 +4,7 @@
 #include "TMGlobal.h"
 #include "TMSkinMesh.h"
 #include "TMScene.h"
+#include "RenderStateScope.h"
 
 TMFloat::TMFloat(int nType)
 	: TMObject()
@@ -45,18 +46,30 @@ int TMFloat::InitObject()
         if (!m_pBillBoard)
             return 1;
         m_pBillBoard->m_efAlphaType = EEFFECT_ALPHATYPE::EF_DEFAULT;
-        g_pCurrentScene->m_pEffectContainer->AddChild(m_pBillBoard);
     }
     for (int i = 0; i < 1; ++i)
     {
         m_pWaterEffect[i] = new TMEffectBillBoard2(10, 0, 0.5f, 0.5f, 0.5f, 0.001f, 0);;
-        m_pWaterEffect[i]->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
         if (!m_pWaterEffect[i])
             return 1;
-        g_pCurrentScene->m_pEffectContainer->AddChild(m_pWaterEffect[i]);
+        m_pWaterEffect[i]->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
     }
 
+    SetEffectContainer(g_pCurrentScene->m_pEffectContainer);
     return 1;
+}
+
+void TMFloat::SetEffectContainer(TreeNode* container)
+{
+    for (auto* effect : {m_pBillBoard, m_pWaterEffect[0]})
+    {
+        if (!effect)
+            continue;
+        if (container)
+            container->AddChild(effect);
+        else
+            effect->Unlink();
+    }
 }
 
 int TMFloat::Render()
@@ -68,6 +81,7 @@ int TMFloat::Render()
 
     if (m_pSkinMesh && m_bVisible == 1)
     {
+        const ScopedSkinRenderState drawState(g_pDevice->m_dwRenderStateList);
         if (g_pDevice->m_iVGAID == 1)
         {
             if (g_pDevice->m_dwBitCount == 32)
@@ -89,9 +103,6 @@ int TMFloat::Render()
         g_pDevice->SetRenderState(D3DRS_FOGVERTEXMODE, 3u);
         g_pDevice->SetRenderState(D3DRS_FOGENABLE, g_pDevice->m_bFog);
         m_pSkinMesh->Render(0.0f, 1.0f, 0.0f);
-        g_pDevice->SetRenderState(D3DRS_ALPHAFUNC, 7u);
-        g_pDevice->SetRenderState(D3DRS_ALPHATESTENABLE, 1u);
-        g_pDevice->SetRenderState(D3DRS_ZWRITEENABLE, 1u);
     }
     return 1;
 }

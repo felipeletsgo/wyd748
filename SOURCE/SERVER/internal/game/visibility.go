@@ -39,13 +39,14 @@ func (p *Player) hide(id uint16) {
 
 func (w *World) showMob(p *Player, m *Mob) {
 	if p == nil || !p.InWorld || m == nil || m.Dead ||
-		!w.mobVisibleToPlayer(p, m) || p.hasVisible(m.ID) {
+		!w.mobVisibleToPlayer(p, m) || p.hasVisible(m.ID) || !w.sceneRoom(p, 1) {
 		return
 	}
 	anct := m.Def.Equip.AncientCodes()
-	p.Session.Send(wire.CreateMobVisual(m.ID, w.crystalMobName(m), m.X, m.Y,
-		m.Def.Mesh(), anct[:], mobPublicExtendedAt(m, w.now()), m.Affects[:], 0))
-	p.show(m.ID)
+	if w.queueSceneCreation(p, wire.CreateMobVisual(m.ID, w.crystalMobName(m), m.X, m.Y,
+		m.Def.Mesh(), anct[:], mobPublicExtendedAt(m, w.now()), m.Affects[:], 0)) {
+		p.show(m.ID)
+	}
 }
 
 // mobVisibleToPlayer is the visibility boundary for private instance mobs.
@@ -164,12 +165,29 @@ func (w *World) hideMob(p *Player, m *Mob, removeType uint32) {
 }
 
 func (w *World) showGhostShop(p *Player, shop *GhostShop) {
-	if p == nil || !p.InWorld || !w.ghostShopVisibleToPlayer(p, shop) || p.hasVisible(shop.ID) {
+	w.publishGhostShop(p, shop, false)
+}
+
+func (w *World) publishGhostShop(p *Player, shop *GhostShop, repair bool) {
+	if p == nil || !p.InWorld || p.Session == nil || !w.ghostShopVisibleToPlayer(p, shop) {
 		return
 	}
-	p.Session.Send(wire.CreateMobTrade(shop.ID, shop.Name, shop.X, shop.Y,
-		shop.Mesh[:], &shop.Score, shop.Title))
-	p.show(shop.ID)
+	visible := p.hasVisible(shop.ID)
+	if visible && !repair {
+		return
+	}
+	if !visible && !w.sceneRoom(p, 1) {
+		return
+	}
+	packet := wire.CreateMobTrade(shop.ID, shop.Name, shop.X, shop.Y,
+		shop.Mesh[:], &shop.Score, shop.Title)
+	if visible {
+		p.Session.Send(packet)
+		return
+	}
+	if w.queueSceneCreation(p, packet) {
+		p.show(shop.ID)
+	}
 }
 
 func (w *World) hideGhostShop(p *Player, shop *GhostShop) {
@@ -183,8 +201,13 @@ func (w *World) hideGhostShop(p *Player, shop *GhostShop) {
 // playerCreatePacket includes session labels in every player snapshot.
 func playerCreatePacket(subject *Player) []byte {
 	clientChar := clientGuildProjection(subject, *subject.Char)
+	mesh, ancient := playerVisualEquipment(subject)
+	score := subject.expiredMountScore
+	if score == nil {
+		score = wireScoreState(subject.Char)
+	}
 	packet := wire.CreateMobWithGuildRank(subject.ID, subject.Char.Name, subject.X, subject.Y,
-		bodyMesh(subject.Char), bodyAncient(subject.Char), wireScoreState(subject.Char),
+		mesh, ancient, score,
 		subject.Char.Affects[:], 2, clientChar.GuildID, clientChar.GuildRank, subject.Char.CP, model.AppearanceCapeEmblem(*subject.Char))
 	wire.PutCreateMobTab(packet, subject.TabText, subject.TabColor)
 	return packet
@@ -197,11 +220,9 @@ func playerEnterViewPackets(subject *Player) [][]byte {
 	if subject == nil || subject.Char == nil {
 		return nil
 	}
-	return [][]byte{
-		playerCreatePacket(subject),
-		wire.HpMp(subject.ID, wireScoreState(subject.Char)),
-		wire.ActionStop(subject.ID, subject.X, subject.Y),
-	}
+	packets := make([][]byte, 0, 4)
+	return append(packets, playerCreatePacket(subject), wire.HpMp(subject.ID, wireScoreState(subject.Char)),
+		wire.ActionStop(subject.ID, subject.X, subject.Y))
 }
 
 func sendPlayerEnterView(observer, subject *Player) {
@@ -241,7 +262,16 @@ func playerAppearancePacket(subject *Player) []byte {
 	if subject == nil || subject.Char == nil {
 		return nil
 	}
-	return wire.VisualEquip(subject.ID, bodyMesh(subject.Char), bodyAncient(subject.Char))
+	mesh, ancient := playerVisualEquipment(subject)
+	return wire.VisualEquip(subject.ID, mesh, ancient)
+}
+
+func playerVisualEquipment(subject *Player) ([]uint16, []byte) {
+	mesh, ancient := bodyMesh(subject.Char), bodyAncient(subject.Char)
+	if subject.expiredMountDeadline != 0 && subject.expiredMountDeadline == timedMountDeadline(subject.Char) {
+		mesh[mountSlot], ancient[mountSlot] = 0, 0
+	}
+	return mesh, ancient
 }
 
 func (w *World) showPlayerPair(a, b *Player) {
@@ -254,12 +284,16 @@ func (w *World) showPlayerPair(a, b *Player) {
 func (w *World) showPlayerTo(observer, subject *Player) {
 	if observer == nil || subject == nil || observer == subject || !observer.InWorld || !subject.InWorld ||
 		observer.Char == nil || subject.Char == nil || !w.playersVisibleTogether(observer, subject) ||
-		observer.hasVisible(subject.ID) {
+		observer.hasVisible(subject.ID) || !w.sceneRoom(observer, 3) {
 		return
 	}
-	sendPlayerEnterView(observer, subject)
-	observer.show(subject.ID)
-	w.sendRemainingPlayerMove(observer, subject)
+	packets := playerEnterViewPackets(subject)
+	if movement := remainingPlayerMovePacket(observer, subject); movement != nil {
+		packets = append(packets, movement)
+	}
+	if w.queueSceneCreation(observer, packets...) {
+		observer.show(subject.ID)
+	}
 }
 
 func (w *World) hidePlayerPair(a, b *Player) {
@@ -306,6 +340,7 @@ func (w *World) refreshPlayerVisibility(p *Player) {
 	if p == nil || !p.InWorld {
 		return
 	}
+	w.removeStalePlayerObservers(p)
 	w.updatePlayerSpatial(p)
 	nearMobs := w.nearbyMobs(p.X, p.Y, viewHalfX)
 	nearMobIDs := make(map[uint16]struct{}, len(nearMobs))
@@ -314,9 +349,7 @@ func (w *World) refreshPlayerVisibility(p *Player) {
 			continue
 		}
 		nearMobIDs[m.ID] = struct{}{}
-		if !p.hasVisible(m.ID) && w.sceneRoom(p) {
-			w.showMob(p, m)
-		}
+		w.showMob(p, m)
 	}
 	// Visible contains multiple entity types. Remove only IDs confirmed by the
 	// canonical index to be mobs that left the spatial window.
@@ -336,9 +369,7 @@ func (w *World) refreshPlayerVisibility(p *Player) {
 			continue
 		}
 		nearShopIDs[shop.ID] = struct{}{}
-		if !p.hasVisible(shop.ID) && w.sceneRoom(p) {
-			w.showGhostShop(p, shop)
-		}
+		w.showGhostShop(p, shop)
 	}
 	for id := range p.Visible {
 		shop := w.ghostShops[id]
@@ -356,11 +387,8 @@ func (w *World) refreshPlayerVisibility(p *Player) {
 			continue
 		}
 		nearPlayerIDs[other.ID] = struct{}{}
-		// The other player always learns about p; p's own view may wait.
 		w.showPlayerTo(other, p)
-		if p.hasVisible(other.ID) || w.sceneRoom(p) {
-			w.showPlayerTo(p, other)
-		}
+		w.showPlayerTo(p, other)
 	}
 	for id := range p.Visible {
 		other := w.playersByID[id]
@@ -378,10 +406,7 @@ func (w *World) refreshPlayerVisibility(p *Player) {
 			continue
 		}
 		nearGroundIDs[g.ID] = struct{}{}
-		if !p.hasVisible(g.ID) && w.sceneRoom(p) {
-			p.Session.Send(w.groundItemCreatePacketFor(p, g))
-			p.show(g.ID)
-		}
+		w.showGroundItem(p, g, false)
 	}
 	for id := range p.Visible {
 		g := w.groundItems[id]
@@ -527,15 +552,15 @@ func (w *World) publishPlayerMove(player *Player, fromX, fromY, targetX, targetY
 	}
 }
 
-func (w *World) sendRemainingPlayerMove(observer, subject *Player) {
+func remainingPlayerMovePacket(observer, subject *Player) []byte {
 	if observer == nil || subject == nil || observer == subject || !subject.MovePublished ||
 		subject.MoveAuthorityStep >= len(subject.MoveAuthorityRoute) {
-		return
+		return nil
 	}
 	route := subject.MoveAuthorityRoute[subject.MoveAuthorityStep:]
-	observer.Session.Send(wire.PlayerMove(subject.ID, subject.X, subject.Y,
+	return wire.PlayerMove(subject.ID, subject.X, subject.Y,
 		subject.MovePublishedTargetX, subject.MovePublishedTargetY,
-		uint32(playerAttackRun(subject.Char)&0x0F), route))
+		uint32(playerAttackRun(subject.Char)&0x0F), route)
 }
 
 // publishPlayerStop ends a route without ActionStop/Effect=1. That effect is
@@ -693,11 +718,10 @@ func (w *World) sendToPlayerView(subject *Player, build func() []byte) {
 	if subject == nil || !subject.InWorld {
 		return
 	}
+	subjectSpace := w.gameplaySpaceForPlayer(subject)
 	for _, p := range w.nearbyWorldPlayers(subject.X, subject.Y, viewHalfX) {
-		if !w.playersVisibleTogether(p, subject) {
-			continue
-		}
-		if p == subject || p.hasVisible(subject.ID) {
+		if p == subject || p.hasVisible(subject.ID) &&
+			w.gameplaySpaceForPlayer(p) == subjectSpace {
 			p.Session.Send(build())
 		}
 	}
@@ -709,11 +733,10 @@ func (w *World) sendToPlayerViewProtocol(subject *Player, build func(*Player) []
 	if subject == nil || !subject.InWorld {
 		return
 	}
+	subjectSpace := w.gameplaySpaceForPlayer(subject)
 	for _, observer := range w.nearbyWorldPlayers(subject.X, subject.Y, viewHalfX) {
-		if !w.playersVisibleTogether(observer, subject) {
-			continue
-		}
-		if observer == subject || observer.hasVisible(subject.ID) {
+		if observer == subject || observer.hasVisible(subject.ID) &&
+			w.gameplaySpaceForPlayer(observer) == subjectSpace {
 			observer.Session.Send(build(observer))
 		}
 	}
@@ -804,14 +827,20 @@ func (w *World) publishItemAppearance(g *GroundItem, playDropSound bool) {
 		return
 	}
 	for _, p := range w.nearbyWorldPlayers(g.X, g.Y, viewHalfX) {
-		if w.groundItemVisibleToPlayer(p, g) && !p.hasVisible(g.ID) {
-			packet := w.groundItemCreatePacketFor(p, g)
-			if playDropSound && !g.Permanent {
-				packet[wire.GroundItemCreateFlagOffset] = 1
-			}
-			p.Session.Send(packet)
-			p.show(g.ID)
-		}
+		w.showGroundItem(p, g, playDropSound)
+	}
+}
+
+func (w *World) showGroundItem(p *Player, g *GroundItem, playDropSound bool) {
+	if !w.groundItemVisibleToPlayer(p, g) || p.hasVisible(g.ID) || !w.sceneRoom(p, 1) {
+		return
+	}
+	packet := w.groundItemCreatePacketFor(p, g)
+	if playDropSound && !g.Permanent {
+		packet[wire.GroundItemCreateFlagOffset] = 1
+	}
+	if w.queueSceneCreation(p, packet) {
+		p.show(g.ID)
 	}
 }
 

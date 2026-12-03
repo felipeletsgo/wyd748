@@ -190,8 +190,11 @@ The settings loader reads complete lines. It ignores records longer than
   objects, detached from the scene tree with `TreeNode::Unlink`) into an LRU
   of `FieldCache` entries (`FieldCachePolicy.h`); `GroundNewAttach` and the
   warp path reuse a cached field instead of reading and rebuilding it, and
-  restore the `RenderDevice::m_bDungeon` value that `LoadTileMap` sets. The
-  scene destructor frees the cache. `TreeNode::SetNextNode` now updates the
+  restore the `RenderDevice::m_bDungeon` value that `LoadTileMap` sets.
+  Floating objects keep their billboards while cached. Release detaches them
+  from the scene effect list. Neighbor and warp restores attach them to the
+  same list in load order. The scene destructor frees the cache.
+  `TreeNode::SetNextNode` now updates the
   old next sibling's back link and `SetPrevNode` accepts a first child.
 - Cold object builds measured 43-84 ms (`#load` lines). Revisit timings and
   the working-set cost per cached field are still to be measured in play.
@@ -349,6 +352,15 @@ in tile order to warm the cache. Special dungeon tiles keep their effect path.
   5,058,980 to 1,004,864 in that fixture.
 - CLIENT-TESTED pending for a foreground A/B run in combat and during map
   crossings. The isolated counts measure submitted work and trace equality.
+
+### 10. External client comparison — 2026-12-01
+
+Eternal patch 7817 exposes a local switch that avoids creating some skill effects.
+WYD-Go already exposes `effects`. Measure any remaining optional allocations in
+that mode before adding a new setting. Use identical combat replays with one and
+five clients. Record p95 and p99 frame times, phase times, and effect counts.
+Check essential effects with the reduced mode enabled. See the
+[Eternal comparison evidence](../../.agents/research/client748-eternal-patch-7817-comparison.md).
 
 ## Direct3D 11 migration
 
@@ -754,6 +766,9 @@ server selection fog. See [local checks and pending client scenarios](../bug-reg
   passed. Logs are in `build/temporary/client-build/dx11/mesh-effects-*.log`.
 - See [mounted shield and rotating effects](#native-device-state-cleanup-and-mounted-effects)
   for the overlapping Magic Shield layers and the rotating Soul effect.
+- Rotating meshes check lifetime and update the orbit before view culling.
+  Keep attached billboards at the current position and apply the same effect
+  options. Pause emissions while hidden. See [M12](../bug-register.md#m12-culling-stops-the-orbital-effect-lifecycle).
 
 | Executable | SHA-256 |
 | --- | --- |
@@ -2023,3 +2038,9 @@ The 400,718,333 logical bytes listed above remain on disk.
 `SOURCE/CLIENT/client748/` also contains the owner's installed game and
 crash reporter. Keep this candidate in beta until the final cleanup and
 loaded-module check pass.
+
+### Client resource cleanup intervals
+
+Check the elapsed unsigned `timeGetTime()` value before a sweep. Wait 900 ms
+for texture sweeps and 1,200 ms for common mesh sweeps. Compute each entry's
+age from its last use. Keep entries whose age equals their lifetime.

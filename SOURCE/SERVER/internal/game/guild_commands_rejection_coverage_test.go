@@ -154,7 +154,9 @@ func TestGuildAcceptRejectsInvalidInvitationAndRollsBackPersistenceFailure(t *te
 				})
 				member.Char.GuildID, member.Char.GuildRank = 2, model.GuildRankMember
 			}
-			if tc.inviteFrom != 0 {
+			if guild := w.guilds.FindByID(tc.inviteFrom); guild != nil {
+				member.setGuildInvitation(guild, now.Add(tc.inviteAge))
+			} else if tc.inviteFrom != 0 {
 				member.GuildInviteFrom = tc.inviteFrom
 				member.GuildInviteUntil = now.Add(tc.inviteAge)
 			}

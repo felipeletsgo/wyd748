@@ -9,9 +9,8 @@ import (
 )
 
 // Durable channel tickets (DOCS/server/server-correction-plan.md, W9 phase 2).
-// When channels run in separate processes, the source channel stores a
-// single-use transfer ticket before the player's final write and reveals the
-// token only after that write commits. The target channel consumes the ticket
+// The source reserves a ticket before the final write and activates it after
+// the write commits. The target channel consumes the active ticket
 // in the same transaction that claims the account lease. Only a hash of the
 // token is stored. A pending ticket blocks other logins of the account until
 // it is consumed or expires.
@@ -24,10 +23,22 @@ CREATE TABLE IF NOT EXISTS channel_tickets (
     slot             smallint NOT NULL CHECK (slot BETWEEN 0 AND 3),
     expires_at       timestamptz NOT NULL,
     consumed_by      text,
-    consumed_session bigint
+    consumed_session bigint,
+    reserved_by text,
+    reserved_session bigint
 );
 CREATE UNIQUE INDEX IF NOT EXISTS channel_tickets_pending_idx
     ON channel_tickets(account_key) WHERE consumed_by IS NULL;`
+
+// ChannelTicketReservation binds a ticket to the source account lease.
+type ChannelTicketReservation struct {
+	Hash          []byte
+	Account       string
+	Channel       byte
+	Slot          int
+	SourceProcess string
+	SourceSession int64
+}
 
 var (
 	// ErrChannelTransferPending refuses a second transfer or a plain login
@@ -38,34 +49,84 @@ var (
 	ErrChannelTicketInvalid = errors.New("store: channel ticket is not valid")
 )
 
-// IssueChannelTicket stores a ticket for the account. Expired and consumed
-// tickets of the account are removed first.
-func (s *PostgresStore) IssueChannelTicket(tokenHash []byte, account string, channel byte, slot int, ttl time.Duration) error {
-	key, err := postgresAccountKey(account)
+// ReserveChannelTicket prevents another transfer while the final write runs.
+// The destination cannot consume a reservation.
+func (s *PostgresStore) ReserveChannelTicket(parent context.Context, ticket ChannelTicketReservation, ttl time.Duration) error {
+	key, err := postgresAccountKey(ticket.Account)
 	if err != nil {
 		return err
 	}
-	ctx, cancel := s.postgresContext()
+	ctx, cancel := s.postgresOperationContext(parent)
 	defer cancel()
 	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback(context.Background()) }()
-	if _, err := tx.Exec(ctx, `DELETE FROM channel_tickets WHERE account_key=$1
-		AND (consumed_by IS NOT NULL OR expires_at <= now())`, key); err != nil {
+	if err := lockLiveGameProcess(ctx, tx, ticket.SourceProcess); err != nil {
 		return err
 	}
-	_, err = tx.Exec(ctx, `INSERT INTO channel_tickets(token_hash,account_key,channel,slot,expires_at)
-		VALUES($1,$2,$3,$4,now() + make_interval(secs => $5))`,
-		tokenHash, key, int16(channel), int16(slot), ttl.Seconds())
+	if _, err := tx.Exec(ctx, `DELETE FROM channel_tickets WHERE account_key=$1
+		AND (consumed_by IS NOT NULL OR expires_at <= clock_timestamp())`, key); err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `INSERT INTO channel_tickets(token_hash,account_key,channel,slot,expires_at,reserved_by,reserved_session)
+		VALUES($1,$2,$3,$4,clock_timestamp() + make_interval(secs => $5),$6,$7)`,
+		ticket.Hash, key, int16(ticket.Channel), int16(ticket.Slot), ttl.Seconds(), ticket.SourceProcess, ticket.SourceSession)
 	if isUniqueViolation(err) {
 		return ErrChannelTransferPending
 	}
 	if err != nil {
 		return err
 	}
+	if err := lockChannelTicketSourceLease(ctx, tx, key, ticket); err != nil {
+		return err
+	}
 	return tx.Commit(ctx)
+}
+
+// ActivateChannelTicket starts the destination lifetime after the final save.
+// An aged reservation can activate if it still exists and the source owns it.
+func (s *PostgresStore) ActivateChannelTicket(parent context.Context, ticket ChannelTicketReservation, ttl time.Duration) error {
+	key, err := postgresAccountKey(ticket.Account)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := s.postgresOperationContext(parent)
+	defer cancel()
+	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	if err := lockLiveGameProcess(ctx, tx, ticket.SourceProcess); err != nil {
+		return err
+	}
+	tag, err := tx.Exec(ctx, `UPDATE channel_tickets SET reserved_by=NULL, reserved_session=NULL,
+		expires_at=clock_timestamp() + make_interval(secs => $5)
+		WHERE token_hash=$1 AND account_key=$2 AND reserved_by=$3 AND reserved_session=$4 AND consumed_by IS NULL`,
+		ticket.Hash, key, ticket.SourceProcess, ticket.SourceSession, ttl.Seconds())
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrChannelTicketInvalid
+	}
+	if err := lockChannelTicketSourceLease(ctx, tx, key, ticket); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+// Lock the lease after the ticket row, as in destination consumption.
+func lockChannelTicketSourceLease(ctx context.Context, tx pgx.Tx, key string, ticket ChannelTicketReservation) error {
+	var owned bool
+	err := tx.QueryRow(ctx, `SELECT true FROM account_leases
+		WHERE account_key=$1 AND process=$2 AND session=$3 FOR SHARE`, key, ticket.SourceProcess, ticket.SourceSession).Scan(&owned)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrAccountLeaseFenced
+	}
+	return err
 }
 
 // ChannelTicketValid reports whether the ticket can admit the account on the
@@ -79,7 +140,7 @@ func (s *PostgresStore) ChannelTicketValid(tokenHash []byte, account string, cha
 	defer cancel()
 	var valid bool
 	err = s.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM channel_tickets WHERE token_hash=$1
-		AND account_key=$2 AND channel=$3 AND consumed_by IS NULL AND expires_at > now())`,
+		AND account_key=$2 AND channel=$3 AND reserved_by IS NULL AND consumed_by IS NULL AND expires_at > clock_timestamp())`,
 		tokenHash, key, int16(channel)).Scan(&valid)
 	return valid, err
 }
@@ -99,9 +160,12 @@ func (s *PostgresStore) ClaimAccountLeaseWithTicket(account, process string, cha
 		return 0, err
 	}
 	defer func() { _ = tx.Rollback(context.Background()) }()
+	if err := lockLiveGameProcess(ctx, tx, process); err != nil {
+		return 0, err
+	}
 	var slot int16
 	err = tx.QueryRow(ctx, `UPDATE channel_tickets SET consumed_by=$4, consumed_session=$5
-		WHERE token_hash=$1 AND account_key=$2 AND channel=$3 AND consumed_by IS NULL AND expires_at > now()
+		WHERE token_hash=$1 AND account_key=$2 AND channel=$3 AND reserved_by IS NULL AND consumed_by IS NULL AND expires_at > clock_timestamp()
 		RETURNING slot`, tokenHash, key, int16(channel), process, session).Scan(&slot)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, ErrChannelTicketInvalid

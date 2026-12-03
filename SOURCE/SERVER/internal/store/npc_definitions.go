@@ -88,6 +88,7 @@ func (s *PostgresStore) SyncNPCDefinitions(ctx context.Context, channel uint8, s
 		Overridden bool            `json:"overridden"`
 	}
 	rows := make([]row, 0, len(seeds))
+	names := make([]string, 0, len(seeds))
 	seen := make(map[string]bool, len(seeds))
 	for _, seed := range seeds {
 		name := strings.TrimSpace(seed.Definition.Name)
@@ -96,6 +97,7 @@ func (s *PostgresStore) SyncNPCDefinitions(ctx context.Context, channel uint8, s
 			return fmt.Errorf("store: invalid or duplicate NPC definition %q", name)
 		}
 		seen[key] = true
+		names = append(names, name)
 		raw, err := json.Marshal(seed.Definition)
 		if err != nil {
 			return fmt.Errorf("store: encode NPC definition %q: %w", name, err)
@@ -174,7 +176,10 @@ func (s *PostgresStore) SyncNPCDefinitions(ctx context.Context, channel uint8, s
 	if err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `UPDATE npc_definitions SET active=false WHERE channel_id=$1`, int16(channel)); err != nil {
+	if _, err := tx.Exec(ctx, `UPDATE npc_definitions d SET active=false
+		WHERE d.channel_id=$1 AND d.active AND NOT EXISTS (
+			SELECT 1 FROM unnest($2::text[]) AS seed(name) WHERE seed.name=d.npc_key
+		)`, int16(channel), names); err != nil {
 		return err
 	}
 	_, err = tx.Exec(ctx, `
@@ -196,7 +201,11 @@ func (s *PostgresStore) SyncNPCDefinitions(ctx context.Context, channel uint8, s
 			updated_at=CASE WHEN npc_definitions.definition_json<>EXCLUDED.definition_json
 				THEN now() ELSE npc_definitions.updated_at END,
 			reason=CASE WHEN npc_definitions.definition_json<>EXCLUDED.definition_json
-				THEN 'Source definition changed' ELSE npc_definitions.reason END`, int16(channel), payload)
+				THEN 'Source definition changed' ELSE npc_definitions.reason END
+		WHERE (npc_definitions.npc_name, npc_definitions.source_json, npc_definitions.source_hash,
+			npc_definitions.definition_json, npc_definitions.active) IS DISTINCT FROM
+			(EXCLUDED.npc_name, EXCLUDED.source_json, EXCLUDED.source_hash,
+				EXCLUDED.definition_json, EXCLUDED.active)`, int16(channel), payload)
 	if err != nil {
 		return err
 	}

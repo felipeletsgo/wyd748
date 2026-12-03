@@ -12,7 +12,7 @@ const kefraEntriesRequired = "You have no Kefra entries left. Bring a Locked Sea
 // The hall entrance is distinct from the boss-controlled passage to Uxmal.
 // Match the complete native 4x4 portal block, not only its configured tile.
 func isKefraHallEntrance(portal model.Teleport) bool {
-	return samePortalAttributeBlock(portal.SourceX, portal.SourceY, 2366, 3893)
+	return model.SamePortalAttributeBlock(portal.SourceX, portal.SourceY, 2366, 3893)
 }
 
 // Survivor alone exchanges Locked Seals. Stepping on the hall portal spends an

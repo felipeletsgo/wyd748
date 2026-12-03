@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"wydgo/internal/model"
+	"wydgo/internal/store"
 	"wydgo/internal/wire"
 )
 
@@ -101,6 +102,10 @@ func TestOXCriticalRoundAtomicRewardsAndDepartures(t *testing.T) {
 			}
 			winner := players[0]
 			placeOXTest(w, winner, 1366, 1500)
+			deadLoser := players[1]
+			setPlayerCurHP(deadLoser.Char, 0)
+			deadLoser.DeadAt = clock.Now()
+			exitViewer := addPvPTestPlayer(w, 4, "ExitViewer", oxExitX+2, oxExitY)
 			clock.Advance(time.Minute)
 			w.tickOXEvent(clock.Now())
 			before := make(map[*Player]*model.Account)
@@ -162,6 +167,16 @@ func TestOXCriticalRoundAtomicRewardsAndDepartures(t *testing.T) {
 				if players[1].X == players[2].X && players[1].Y == players[2].Y {
 					t.Fatal("committed loser exits stacked players")
 				}
+				requireArenaOwnerRevival(t, deadLoser)
+				vitals := 0
+				for _, packet := range arenaSubjectPackets(t, exitViewer, deadLoser) {
+					if wire.ParseHeader(packet).Type == wire.OpSetHpMp {
+						vitals++
+					}
+				}
+				if vitals != 1 {
+					t.Fatalf("exit viewer received %d vitals snapshots for the revived loser", vitals)
+				}
 			case "rejection":
 				for _, p := range players {
 					if !reflect.DeepEqual(before[p], accountStateSnapshot(p.Account)) || !w.isOXMember(p) || w.criticalPlayerReserved(p) {
@@ -177,5 +192,103 @@ func TestOXCriticalRoundAtomicRewardsAndDepartures(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestOXAnswerRemainsAtCutoffDuringDelayedSettlement(t *testing.T) {
+	w, clock := colosseumWorld(t, time.Unix(1_800_000_000, 0))
+	runOXEvent(w, "start", true)
+	winner := oxTestPlayer(w, 1, 1340, 1460)
+	caster := oxTestPlayer(w, 2, 1338, 1460)
+	enterOXTest(t, w, winner)
+	enterOXTest(t, w, caster)
+	placeOXTest(w, winner, 1344, 1500)
+	placeOXTest(w, caster, 1338, 1500)
+	party := &Party{Members: []*Player{caster, winner}}
+	caster.Party, winner.Party = party, party
+	clock.Advance(oxEnrollmentDuration)
+	w.tickOXEvent(clock.Now())
+
+	base, queue, release := oxCriticalStore(t, w, "commit")
+	if _, err := w.criticalWrites.submit(criticalWrite{instances: w.instanceStateSnapshot()},
+		func(result criticalPersistenceResult) error { return result.err }); err != nil {
+		t.Fatal(err)
+	}
+	awaitCriticalWrite(t, base.entered)
+	clock.Advance(instanceQuestionDuration)
+	w.tickOXEvent(clock.Now())
+	if w.ox.settling || winner.Char.Exp != 0 || !w.criticalInstanceReserved() {
+		t.Fatal("the unrelated instance write did not delay settlement")
+	}
+
+	w.beginPlayerMovement(winner, 1344, 1500, 1343, 1500,
+		[]byte("4"), []byte("4"), 0, clock.Now())
+	clock.Advance(movementStepInterval(winner))
+	w.advancePlayerMovement(winner, clock.Now())
+	if winner.X != 1344 || winner.Y != 1500 {
+		t.Fatal("a late walking route changed the answer")
+	}
+	summon := model.SkillDef{Index: 42, Range: 6}
+	w.applySupportSkill(caster, skillCastRequest{TargetID: winner.ID}, summon, 0)
+	if winner.X != 1344 || winner.Y != 1500 {
+		t.Fatalf("a late Party Summon changed the answer to (%d,%d)", winner.X, winner.Y)
+	}
+	release()
+	w.applyCriticalCompletion(awaitCriticalResult(t, queue))
+
+	base, queue, release = oxCriticalStore(t, w, "rejection")
+	w.tickOXEvent(clock.Now())
+	awaitCriticalWrite(t, base.entered)
+	release()
+	rejected := awaitCriticalResult(t, queue)
+	if !store.IsWriteRejected(rejected.err) {
+		t.Fatalf("expected certified rejection, got %v", rejected.err)
+	}
+	w.applyCriticalCompletion(rejected)
+	if winner.Char.Exp != 0 || w.ox.settling || w.ox.round != 0 {
+		t.Fatal("rejected settlement published the reward or advanced the question")
+	}
+	w.applySupportSkill(caster, skillCastRequest{TargetID: winner.ID}, summon, 0)
+	if winner.X != 1344 || winner.Y != 1500 {
+		t.Fatal("a certified rejection reopened the answer window")
+	}
+
+	base, queue, release = oxCriticalStore(t, w, "commit")
+	w.tickOXEvent(clock.Now())
+	awaitCriticalWrite(t, base.entered)
+	release()
+	w.applyCriticalCompletion(awaitCriticalResult(t, queue))
+	if winner.Char.Exp != 8000 || !w.isOXMember(winner) || w.isOXMember(caster) || w.ox.round != 1 {
+		t.Fatal("retry did not settle the original answer exactly once")
+	}
+}
+
+func TestOXAnswerCapturedBeforeTeleportAcknowledgement(t *testing.T) {
+	w, clock := colosseumWorld(t, time.Unix(1_800_000_000, 0))
+	runOXEvent(w, "start", true)
+	player := oxTestPlayer(w, 1, 1340, 1460)
+	enterOXTest(t, w, player)
+	placeOXTest(w, player, 1366, 1500)
+	clock.Advance(oxEnrollmentDuration)
+	w.tickOXEvent(clock.Now())
+
+	base, queue, release := oxCriticalStore(t, w, "commit")
+	if err := w.queuePlayerTeleportSnapshot(player, accountStateSnapshot(player.Account),
+		1316, 1500, "OX cutoff test", nil, nil, nil, false, nil, true, nil); err != nil {
+		t.Fatal(err)
+	}
+	awaitCriticalWrite(t, base.entered)
+	clock.Advance(instanceQuestionDuration)
+	release()
+	w.applyCriticalCompletion(awaitCriticalResult(t, queue))
+	if player.X != 1316 || player.Char.Exp != 0 || !w.isOXMember(player) {
+		t.Fatal("the pre-cutoff teleport did not complete independently of the question")
+	}
+
+	w.tickOXEvent(clock.Now())
+	awaitCriticalWrite(t, base.entered)
+	w.applyCriticalCompletion(awaitCriticalResult(t, queue))
+	if player.Char.Exp != 8000 || !w.isOXMember(player) || w.ox.round != 1 {
+		t.Fatal("settlement graded the position from the late teleport acknowledgement")
 	}
 }

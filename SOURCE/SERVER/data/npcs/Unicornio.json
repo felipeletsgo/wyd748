@@ -1,0 +1,16 @@
+{
+  "name": "Unicornio",
+  "tipo": "npc",
+  "equip": {
+    "rosto": { "index": 336 }
+  },
+  "score": {
+    "version": 2,
+    "level": 35,
+    "maxHP": 19000,
+    "curHP": 19000,
+    "mastery": [0, 0, 0, 0],
+    "merchant": 43
+  },
+  "skillBar": [255, 255, 255, 255]
+}

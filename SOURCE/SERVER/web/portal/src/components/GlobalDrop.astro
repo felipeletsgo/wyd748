@@ -2,7 +2,13 @@
   <div class="panel-heading"><div><span class="eyebrow">SERVER OPERATIONS</span><h2 id="global-drop-title">Global drop event</h2></div><button id="event-refresh" class="button subtle" type="button">Refresh event</button></div>
   <div class="event-body">
     <p class="muted">One extra roll per monster killed by a player, including bosses and instances. Normal loot is unaffected. Items go to the inventory, or to the ground when it is full.</p>
-    <dl class="event-status"><div><dt>Status</dt><dd id="event-state">Waiting for a query</dd></div><div><dt>Item / chance</dt><dd id="event-item">—</dd></div><div><dt>Items delivered / limit</dt><dd id="event-count">—</dd></div><div><dt>End time</dt><dd id="event-end">—</dd></div></dl>
+    <dl class="event-status">
+      <div><dt>Status</dt><dd id="event-state">Waiting for a query</dd></div>
+      <div><dt>Item / chance</dt><dd id="event-item">—</dd></div>
+      <div><dt>Items delivered / limit</dt><dd id="event-count">—</dd></div>
+      <div><dt id="event-reserved-label">Reserved slots</dt><dd id="event-reserved">—</dd></div>
+      <div><dt>End time</dt><dd id="event-end">—</dd></div>
+    </dl>
     <p id="event-asof" class="muted">No automatic refresh.</p>
     <form id="event-form">
       <fieldset id="event-settings" disabled>

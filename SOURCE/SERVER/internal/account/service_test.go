@@ -49,7 +49,7 @@ func TestAuthenticateUsesPasswordHash(t *testing.T) {
 	}
 }
 
-func TestCreateAccountIsEmptyHashedAndUnique(t *testing.T) {
+func TestCreateAccountGrantsStarterCargoOnce(t *testing.T) {
 	st := store.NewJSONStore(t.TempDir())
 	acc, err := Create(st, "NewUser", "Pass123!", "Pass123!")
 	if err != nil {
@@ -58,8 +58,25 @@ func TestCreateAccountIsEmptyHashedAndUnique(t *testing.T) {
 	if acc.PasswordHash == "" || len(acc.Chars) != 0 {
 		t.Fatalf("account created incorrectly: %+v", acc)
 	}
+	if acc.Cargo[0].Index != 3980 || acc.Cargo[1].Index != 3314 ||
+		acc.Cargo[1].Eff != [6]byte{61, 5, 111, 1} || acc.Cargo[2].Index != 3915 ||
+		acc.Cargo[2].Eff != [6]byte{111, 1, 106, 1} || !ValidStarterCargo(&acc.Cargo) {
+		t.Fatal("new account lacks its bound starter cargo")
+	}
+	reloaded, err := st.LoadAccount(acc.Name)
+	if err != nil || reloaded.Cargo != acc.Cargo {
+		t.Fatalf("could not read the original package: %v", err)
+	}
+	reloaded.Cargo[0] = model.Item{}
+	if err := st.SaveAccount(reloaded); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := Create(st, "newuser", "Pass123!", "Pass123!"); !errors.Is(err, ErrUsernameUnavailable) {
 		t.Fatalf("case-insensitive duplicate accepted: %v", err)
+	}
+	restored, err := Authenticate(st, acc.Name, "Pass123!")
+	if err != nil || restored.Cargo != reloaded.Cargo {
+		t.Fatalf("registration retry or login replaced starter cargo: %v", err)
 	}
 }
 

@@ -1,6 +1,23 @@
 # Login and character-selection dispatch
 
+## Client build admission for 7.48.2
+
+Classification `EXTENSAO_COORDENADA`. The 7.48.2 full client starts at
+revision zero with identity `0x07480000`. Game protocol `748`, the 116-byte
+login packet, and both field offsets stay the same. The server checks the new
+prefix `0x0748` before authentication. Builds from prefixes `0x02EC` and
+`0x5747` receive the existing update message.
+
+The launcher counter starts at `48200`. Each mandatory patch raises the
+client revision and the server minimum together. Revision N maps to counter
+`48200 + N` within the launcher range. Activate the new minimum after the
+full client is available and the reset feed is verified. See the
+[7.48.2 full-client reset](client/launcher.md#7482-full-client-reset) and
+[current deployment state](current-state.md).
+
 ## Client build admission — contract v2, release line 7.48, 2026-10-23
+
+The 7.48.2 full client supersedes this contract's release prefix.
 
 Classification: `EXTENSAO_COORDENADA`. The owner reset the client version for a
 new full client (the multilingual client). Contract v2 keeps the v1 envelope,
@@ -24,7 +41,7 @@ November 1 and 2 delivery sequence.
 Every retired v1 identity (`0x5747xxxx`, last published
 revision 3 with patch 10045) fails the prefix check and receives the update
 message, so the reset admits no older executable: it is a new lineage, not a
-lowered gate. Tests reject `0x57470001`, `0x57470003`, `0x5747FFFF` and the
+lowered gate. Tests for that release rejected `0x57470001`, `0x57470003`, `0x5747FFFF` and the
 neighbouring lines `0x02EB`/`0x02ED`, cover all 65,536 revisions of the line and
 cross-check both constants files.
 
@@ -39,10 +56,50 @@ send zeroes in the reserved bytes 100 through 115. The packet keeps its
 116-byte size and the transfer ticket remains at bytes 48 through 99.
 The Go server accepts old and new clients with the same admission rules.
 
+### In-world channel transfer
+
 The field client opens a 15-second transfer window after the request enters
-the send queue. The window uses elapsed monotonic time across timer wrap.
+the send queue. The channel selector and `/srv <channel>` use the same
+request path. A second request cannot replace an outstanding request. The
+window uses elapsed monotonic time across timer wrap.
+
+The client shows a localized notice for a second request while it waits.
+An eligible `/srv` request opts into a source refusal receipt by writing
+`0x53` and a nonzero 24-bit sequence in the `0x334` Color field at byte 124.
+The server keeps the 108-byte `0x101` and header ID zero. It terminates the
+visible text at or before byte 99, writes `WYC1` at byte 100 and echoes the
+four-byte request ID in little-endian order at byte 104. The field accepts
+this receipt only for the outstanding source request before it saves a ticket.
+A matching refusal releases the wait and shows the text. A duplicate or old
+receipt leaves the current request in place. A plain notice keeps the wait
+active. Requests without the tag receive the plain notice. The 15-second wait
+remains available when the server does not return a receipt.
+
 The first on-time ticket for the requested channel is retained. Socket close
-consumes the ticket once within the window. See the [transfer evidence](bug-register.md#device-recovery-and-scene-lifecycle-evidence).
+consumes the ticket once within the window. The field validates the saved
+ticket and resolves a bounded endpoint after the source connection closes.
+It opens the destination and checks that the 116-byte `0x20D` enters the
+send queue. An invalid route, connect failure or send failure closes the
+candidate and returns to server selection with a localized notice.
+
+The destination login has its own 30-second monotonic deadline. Only the
+current scene and connection generation can settle it. The login `0x10A`
+uses header ID `0x7532` and installs the destination's selection and Cargo
+snapshot once. A `0x10A` character-selection return has a different ID.
+The server starts the automatic entry after it queues the destination
+snapshot. If a name exchange reserves the account, the snapshot and entry
+wait for its commit or certified rejection. An indeterminate write follows
+the existing quarantine and disconnect path.
+
+An ordinary `0x101` displays a notice while the transfer remains pending.
+A refused destination account can close after its final notice. A
+disconnect, `0x11C` before the account is confirmed, or a timeout ends
+the attempt and returns to server selection. A known character refusal
+after `0x10A` sends `0x119` before the localized `0x101`. The client has now
+admitted the account on the destination. It opens character selection using
+that channel and the same authenticated socket. A matching `0x114` enters
+the world directly. Both outcomes publish the destination channel and endpoint.
+See [G02 evidence](bug-register.md#g02-destination-admission-keeps-the-old-field-active).
 
 ## Client build admission — contract v1 (retired), 2026-10-22
 
@@ -148,12 +205,41 @@ duplicating parsing or changing callback order.
 
 `SelCharScene2.bin` contains modal panel 626 and password edit control 627.
 After confirming deletion button 4615, control 1024 sends `0x211/44` with
-slot, name, and password; control 921 cancels without sending. These IDs come
+slot, name, and password. Escape and control 921 cancel the password prompt
+without sending. Both clear the password and release focus. These IDs come
 from the native 7.48 client, not TMProject 7.69. The server remains
 authoritative: it validates the slot, name, and account password before
 persistence and responds with `0x112/1288`. The rebuilt candidate binds these
 controls and clears the password edit on confirmation or cancellation. The
 complete flow still needs a manual client test.
+
+Deletion uses the same bounded password workers and hash slots as login.
+The world verifies the session, account, password hash, slot, and character
+identity again before it deletes the character. Character entry invalidates
+an outstanding deletion. A completed deletion updates the list after commit.
+
+For `0x215/12`, a certified save rejection leaves the player in the field
+and sends the retry notice. An indeterminate result enters maintenance
+without publishing a selection response. Once the save commits, the server
+ends the character's quest-zone authorization and returns the account
+snapshot. The account session remains active.
+
+## Return after a committed character change
+
+After a committed logout, Celestial seal, extraction, or Arch or Celestial
+evolution, the server sends the complete account snapshot in `0x10A/2360`.
+Its header ID identifies the departing player. An ordinary account login uses
+ID `0x7532`.
+The field client applies the four slots, cargo, and cargo gold before it opens
+character selection. It preserves the active socket and its counters.
+After that transition, the retired field cannot update the selection cache.
+The following `0x116/12` lets older clients return to selection. A client
+that receives `0x116` alone still copies score, equipment, and EXP from the
+active field into the selected slot before it opens selection. The existing
+manual creation and deletion flows retain `0x110/1288` and `0x112/1288`.
+
+The selection screen reads the bound city from bits 7 and 6 of each slot's
+`Score.Merchant`. Entry and recall continue to use their own position rules.
 
 ## Extracted contract
 
@@ -210,6 +296,41 @@ Assertions preserve sizes, offsets, and underlying WORD/BYTE/DWORD types;
 tests compare all 36 bytes before transport for all four slots. The standalone
 header still requires the Windows integer model (32-bit `long`); this is not
 a platform migration.
+
+## Character entry confirmation
+
+The selector holds one queued `0x213` request and its slot. It blocks slot
+changes and other selection commands until the result. A refused entry on a
+healthy session sends exactly 12 bytes in `0x119`, with header ID 0. The server
+queues the localized `0x101` notice after it. The selector releases a pending
+request on `0x119`. The ordinary button cooldown still applies. The notice
+uses the standard message panel and can also arrive independently.
+
+The server accepts one entry at a time per selection session, including when
+it reads character state or waits for a critical write. It ignores duplicate
+requests during those operations and drops results from replaced reads.
+A certified refusal keeps the session available for another request. An
+indeterminate write follows persistence containment. After 30 seconds
+without a definitive reply, the selector closes the socket and returns to
+server selection. The rejection has no slot or request identifier. The
+protocol uses the ordered session and its single pending request.
+
+A committed deletion publishes its selection snapshot before deferred entry
+replays. If the requested slot is empty, the server sends `0x119` and the
+localized unavailable-character notice. The selector waits for the entry
+reply after the deletion snapshot. Entry that starts before deletion is
+verified keeps the existing precedence.
+
+`0x114` carries the confirmed slot as an unsigned 16-bit field at byte 1240.
+The selector checks that the slot is occupied and matches any queued request.
+The server can enter the character automatically after a channel transfer.
+Before field creation, the selector installs the confirmed slot and the
+guild ID from its MOB at byte 34. An invalid confirmation returns to server
+selection for a fresh snapshot.
+
+The Go entry test holds persistence while another valid slot is requested.
+The confirmation publishes the original slot and its guild. The client
+architecture gate checks the request lock and confirmation order.
 
 ## Pending manual validation
 

@@ -8,7 +8,82 @@ import (
 
 	"wydgo/internal/data"
 	"wydgo/internal/model"
+	"wydgo/internal/wire"
 )
+
+func TestRegionalMerchantStockOpensAndBuys(t *testing.T) {
+	npcs, generators := officialNPCDataset(t)
+	catalog, err := data.LoadCatalog("../../data/catalog/itemlist.csv", "../../data/catalog/Itemname.csv", "../../data/catalog/SkillData.csv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, scenario := range []struct {
+		npc   string
+		items []uint16
+	}{
+		{"Martine", []uint16{3322, 3323, 411, 498, 700, 412, 3445, 3446, goldFlashIndex}},
+		{"Farche", []uint16{silverFlashIndex}},
+		{"Martin", []uint16{411}},
+	} {
+		t.Run(scenario.npc, func(t *testing.T) {
+			w, p, st := handlerTestWorld(t)
+			w.items = catalog.Items
+			def := npcs[scenario.npc]
+			if def == nil {
+				t.Fatal("missing NPC definition")
+			}
+			w.npcs = []model.NPCDef{*def}
+			if err := w.initShopItemDefaults(); err != nil {
+				t.Fatal(err)
+			}
+			var mob *Mob
+			for _, g := range generators {
+				if g.Enabled && g.Leader == scenario.npc {
+					origin := g.Segments[0]
+					mob = &Mob{ID: 1100, X: origin.X, Y: origin.Y, Def: &w.npcs[0]}
+					break
+				}
+			}
+			if mob == nil {
+				t.Fatal("missing enabled merchant")
+			}
+			p.X, p.Y = mob.X, mob.Y
+			w.updatePlayerSpatial(p)
+			w.registerMobSpatial(mob)
+			p.show(mob.ID)
+
+			w.onUseNPC(p.Session, useNPCPacket(mob.ID))
+			packets := readPvPTestPackets(t, p)
+			if p.ShopNPC != mob.ID || len(packets) != 1 || wire.ParseHeader(packets[0]).Type != wire.OpShopList {
+				t.Fatal("NPC did not open the ordinary shop")
+			}
+			stock := make(map[uint16]int, clientShopSlots)
+			for i := range clientShopSlots {
+				index := binary.LittleEndian.Uint16(packets[0][16+i*8:])
+				stock[index] = i
+			}
+			for _, item := range scenario.items {
+				slot, ok := stock[item]
+				if !ok {
+					t.Fatalf("item %d is missing from the client list", item)
+				}
+				price := uint32(catalog.Items[item].Price)
+				before := p.Char.Gold
+				p.Char.Gold = before + price
+				buy := make([]byte, 24)
+				binary.LittleEndian.PutUint16(buy[12:], mob.ID)
+				binary.LittleEndian.PutUint16(buy[14:], uint16(slot%9+27*(slot/9)))
+				w.onBuyItem(p.Session, buy)
+				if p.Char.Gold != before || countInventoryItem(p.Char, item) == 0 {
+					t.Fatalf("item %d was not purchased at catalog price %d", item, price)
+				}
+			}
+			if st.saves != len(scenario.items) {
+				t.Fatalf("purchase saves = %d, want %d", st.saves, len(scenario.items))
+			}
+		})
+	}
+}
 
 func amountItemDef(index uint16, amount int) model.ItemDef {
 	return model.ItemDef{

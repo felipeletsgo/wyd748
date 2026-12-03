@@ -58,18 +58,7 @@ func (h *Handler) kick(w http.ResponseWriter, r *http.Request) {
 	}
 	// Recheck at execution, not just admission: queued commands cannot outlive
 	// logout, expiry, peer binding, or revoked/modified staff permissions.
-	authorize := func() bool {
-		entries, err := h.cfg.Staff()
-		entry, exists := entries[s.Actor]
-		if err != nil || !exists || entry.fingerprint() != s.StaffFingerprint || !entry.permits(control.KickCapability) {
-			return false
-		}
-		h.mu.Lock()
-		defer h.mu.Unlock()
-		current, exists := h.sessions[key]
-		now := h.now()
-		return exists && current.Actor == s.Actor && current.CSRF == s.CSRF && current.Peer == s.Peer && current.StaffFingerprint == s.StaffFingerprint && now.Before(current.Expires) && now.Sub(current.LastSeen) < 15*time.Minute
-	}
+	authorize := h.recheck(key, s, h.peer(r), control.KickCapability)
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 	defer cancel()
 	h.audit(r, "player.kick", s.Actor, "requested", "operation_id", cmd.OperationID, "reason", cmd.Reason, "uid", cmd.UID, "account", cmd.Account, "session_id", cmd.ExpectedSessionID)

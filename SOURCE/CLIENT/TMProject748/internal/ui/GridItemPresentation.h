@@ -11,8 +11,8 @@ constexpr bool IsNativeMixReceptacle(int gridType)
 }
 
 // FUN_0040d13e adjusts the texture offsets for mesh-27 capes in the grid.
-// Elite and Master share the approved gold-trimmed icons. Commander uses
-// its equipped artwork because the native grid does not resolve both variants.
+// Elite and Hero share the approved gold-trimmed icons. Master keeps its
+// catalog mesh and textures. Commander uses its equipped artwork.
 constexpr int IconTexture(int itemIndex, int catalogTexture)
 {
     switch (itemIndex) {
@@ -29,14 +29,11 @@ constexpr int IconTexture(int itemIndex, int catalogTexture)
     case 4008: return 19; // Commander: mt010122.wys.
     case 4009: return 20; // Commander: mt010123.wys.
     case 3191:
-    case 3194:
-    case 3197: return 25; // Hekalotia, blue.
+    case 3194: return 25; // Hekalotia, blue.
     case 3192:
-    case 3195:
-    case 3198: return 26; // Akelonia, red.
+    case 3195: return 26; // Akelonia, red.
     case 3193:
-    case 3196:
-    case 3199: return 27; // Adventurer, white.
+    case 3196: return 27; // Adventurer, white.
     case 4015: return 0; // Bersec uses the first material of dmantua.msa.
     case 4148: return 8; // Mysterious Stone reuses Lactolerium 100% (3022).
     default: return catalogTexture;
@@ -49,7 +46,7 @@ constexpr int IconMesh(int itemIndex, int catalogMesh)
         return 2830; // Bersec Cape: dmantua.msa uses mt010124.wys.
     if (itemIndex == 4148)
         return 2874; // Lactolerium 100%: secretst.msa, not idealst.msa.
-    return itemIndex >= 3197 && itemIndex <= 3199 ? 27 : catalogMesh;
+    return catalogMesh;
 }
 
 // FUN_0040E6AA/FUN_0040E817 apply the same fit at insertion, including

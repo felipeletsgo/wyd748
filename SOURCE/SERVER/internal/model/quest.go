@@ -12,8 +12,10 @@ const QuestFileVersion = 1
 // QuestItem e uma referencia a item com quantidade, usada tanto em requisito
 // quanto em consumo e recompensa.
 type QuestItem struct {
-	Index  uint16 `json:"index"`
-	Amount uint32 `json:"amount,omitempty"` // 0 e tratado como 1
+	Index        uint16 `json:"index"`
+	Amount       uint32 `json:"amount,omitempty"` // 0 e tratado como 1
+	AccountBound bool   `json:"accountBound,omitempty"`
+	FairyDays    byte   `json:"fairyDays,omitempty"` // First equip lifetime, in days.
 }
 
 func (q QuestItem) Quantity() uint32 {
@@ -61,7 +63,8 @@ type QuestRewards struct {
 	Citizenship bool `json:"citizenship,omitempty"`
 	// Refine refina o equipamento VESTIDO. E a recompensa dos guardas do
 	// Training Camp: o nativo grava EF_SANC direto no Equip do jogador.
-	Refine *QuestRefine `json:"refine,omitempty"`
+	Refine         *QuestRefine      `json:"refine,omitempty"`
+	WeaponExchange map[uint16]uint16 `json:"weaponExchange,omitempty"`
 	// Counters credita contadores nomeados ao personagem.
 	Counters map[string]uint32 `json:"counters,omitempty"`
 }
@@ -76,8 +79,10 @@ type QuestRecharge struct {
 // QuestRefine e a recompensa em refinacao. Slot negativo refina TODAS as pecas
 // vestidas; caso contrario refina so aquele slot (6 = arma).
 type QuestRefine struct {
-	Slot int `json:"slot"`
-	Sanc int `json:"sanc"`
+	Slot      int  `json:"slot"`
+	Sanc      int  `json:"sanc"`
+	MagicAdd  byte `json:"magicAdd,omitempty"`
+	DamageAdd byte `json:"damageAdd,omitempty"`
 }
 
 // QuestMessages sao os textos exibidos no painel.
@@ -99,6 +104,9 @@ const MaxEquipSlots = 16
 // numero solto no JSON viraria saldo praticamente infinito -- o nativo concede
 // 100 entradas de Kefra por vez, entao esta folga e larga o bastante.
 const MaxQuestCounter = 1_000_000
+
+// MaxQuestRewardStack is the largest quantity represented by one EF_AMOUNT byte.
+const MaxQuestRewardStack = 255
 
 // QuestDef e uma quest. A correspondencia com o NPC e EXPLICITA pelo nome: o
 // roteamento por allowlist so aciona quest para NPC configurado aqui, nunca
@@ -165,6 +173,26 @@ func (q *QuestDef) Validate() error {
 			}
 		}
 	}
+	for _, item := range q.Rewards.Items {
+		if item.Quantity() > MaxQuestRewardStack {
+			return fmt.Errorf("quest %d reward item %d amount %d exceeds the stack limit %d",
+				q.ID, item.Index, item.Quantity(), MaxQuestRewardStack)
+		}
+		if item.FairyDays != 0 && (!item.AccountBound || item.Quantity() != 1 ||
+			item.Index < 3900 || item.Index >= 3980) {
+			return fmt.Errorf("quest %d item %d: fairyDays requires one account-bound fairy", q.ID, item.Index)
+		}
+		if item.AccountBound && item.Index >= 2330 && item.Index < 2390 {
+			return fmt.Errorf("quest %d item %d: mount effects are reserved for mount stats", q.ID, item.Index)
+		}
+	}
+	for _, list := range [][]QuestItem{q.Requires.Items, q.Consumes} {
+		for _, item := range list {
+			if item.AccountBound || item.FairyDays != 0 {
+				return fmt.Errorf("quest %d item %d: accountBound and fairyDays apply only to rewards", q.ID, item.Index)
+			}
+		}
+	}
 	if t := q.Rewards.Teleport; t != nil && (t.X == 0 || t.Y == 0) {
 		return fmt.Errorf("quest %d com teleporte invalido", q.ID)
 	}
@@ -209,6 +237,15 @@ func (q *QuestDef) Validate() error {
 			return fmt.Errorf("quest %d refina o slot %d, fora de 0..%d",
 				q.ID, r.Slot, MaxEquipSlots-1)
 		}
+		if (r.MagicAdd != 0 || r.DamageAdd != 0) &&
+			(r.Slot != 6 || r.MagicAdd == 0 || r.DamageAdd == 0) {
+			return fmt.Errorf("quest %d weapon refinement requires both bonus values and slot 6", q.ID)
+		}
+	}
+	for source, target := range q.Rewards.WeaponExchange {
+		if source == 0 || target == 0 || source == target || q.Rewards.WeaponExchange[target] != 0 {
+			return fmt.Errorf("quest %d has invalid weapon exchange %d -> %d", q.ID, source, target)
+		}
 	}
 	// Fala longa demais nao da erro no wire: ela chega ao jogador CORTADA no
 	// meio. Recusar no boot e melhor que descobrir isso lendo o chat.
@@ -236,7 +273,7 @@ func (f *QuestFile) Validate() error {
 	if f.Version != QuestFileVersion {
 		return fmt.Errorf("arquivo de quests versao %d; esperado %d", f.Version, QuestFileVersion)
 	}
-	ids := make(map[int]struct{}, len(f.Quests))
+	ids := make(map[int]*QuestDef, len(f.Quests))
 	npcs := make(map[string]struct{}, len(f.Quests))
 	for i := range f.Quests {
 		quest := &f.Quests[i]
@@ -246,7 +283,7 @@ func (f *QuestFile) Validate() error {
 		if _, duplicate := ids[quest.ID]; duplicate {
 			return fmt.Errorf("quest id %d duplicado", quest.ID)
 		}
-		ids[quest.ID] = struct{}{}
+		ids[quest.ID] = quest
 		// Um NPC so pode oferecer uma quest: com duas, o clique seria ambiguo.
 		key := NormalizeQuestNPC(quest.NPC)
 		if _, duplicate := npcs[key]; duplicate {
@@ -260,9 +297,27 @@ func (f *QuestFile) Validate() error {
 		if after == 0 {
 			continue
 		}
-		if _, exists := ids[after]; !exists {
+		prerequisite := ids[after]
+		if prerequisite == nil {
 			return fmt.Errorf("quest %d exige a quest %d, que nao existe",
 				f.Quests[i].ID, after)
+		}
+		if prerequisite.Repeatable {
+			return fmt.Errorf("quest %d requires repeatable quest %d, which has no completion marker", f.Quests[i].ID, after)
+		}
+	}
+	visitedFrom := make(map[int]int, len(ids))
+	for i := range f.Quests {
+		start := &f.Quests[i]
+		for quest := start; quest != nil; quest = ids[quest.Requires.AfterQuest] {
+			if root, visited := visitedFrom[quest.ID]; visited {
+				if root == start.ID {
+					return fmt.Errorf("quest %d reaches a prerequisite cycle at quest %d", start.ID, quest.ID)
+				}
+				// An earlier walk already checked the rest of this chain.
+				break
+			}
+			visitedFrom[quest.ID] = start.ID
 		}
 	}
 	return nil

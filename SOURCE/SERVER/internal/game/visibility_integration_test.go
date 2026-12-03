@@ -1,9 +1,11 @@
 package game
 
 import (
+	"encoding/binary"
 	"testing"
 
 	"wydgo/internal/model"
+	"wydgo/internal/wire"
 )
 
 func TestVisibilityShowHidePlayerAndGhostShopPairs(t *testing.T) {
@@ -36,6 +38,38 @@ func TestVisibilityShowHidePlayerAndGhostShopPairs(t *testing.T) {
 	w.hideGhostShop(a, shop)
 	if a.hasVisible(shop.ID) {
 		t.Fatal("loja fantasma nao foi removida")
+	}
+}
+
+func TestGhostShopRecoveryUsesGameplaySpace(t *testing.T) {
+	p, session := networkedTestPlayer(1, "Observer", 2100, 2100)
+	w := worldWithNetworkedPlayers(p)
+	shop := &GhostShop{ID: 25001, Name: "PublicShop", X: p.X, Y: p.Y}
+	w.ghostShops = map[uint16]*GhostShop{shop.ID: shop}
+	request := wire.Build(wire.OpREQMobByID, p.ID, 16)
+	binary.LittleEndian.PutUint16(request[12:], shop.ID)
+
+	w.onREQMobByID(p.Session, request)
+	if !p.hasVisible(shop.ID) || session.QueuedPacketsForTest() != 1 {
+		t.Fatal("first recovery did not publish the public shop")
+	}
+	w.showGhostShop(p, shop)
+	if session.QueuedPacketsForTest() != 1 {
+		t.Fatal("normal visibility published a duplicate")
+	}
+	w.onREQMobByID(p.Session, request)
+	if !p.hasVisible(shop.ID) || session.QueuedPacketsForTest() != 2 {
+		t.Fatal("public recovery did not resend the tracked shop")
+	}
+
+	w.itemInstances = map[string]*ItemInstance{
+		"private": {RuntimeID: "private", MemberIDs: []uint16{p.ID}},
+	}
+	w.setPlayerInstanceIndex(p.ID, "private")
+	// Retain an old visibility mark to exercise the repair publication guard.
+	w.publishGhostShop(p, shop, true)
+	if session.QueuedPacketsForTest() != 2 {
+		t.Fatal("shop publication ignored the observer's private space")
 	}
 }
 

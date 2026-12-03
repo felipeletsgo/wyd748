@@ -16,17 +16,9 @@ type channelOutboxLifecycleStore struct {
 
 	publish func([]store.ChannelMessage) error
 	start   func() (time.Time, error)
-	read    func(string, byte, int64, time.Time, int) ([]store.ChannelMessage, error)
+	read    func(context.Context, store.ChannelMessageRead) ([]store.ChannelMessage, int64, error)
 	cleanup func() error
 	listen  func(context.Context, func())
-}
-
-type channelOutboxReadCall struct {
-	self    string
-	channel byte
-	lastID  int64
-	since   time.Time
-	limit   int
 }
 
 func (s *channelOutboxLifecycleStore) PublishChannelMessages(messages []store.ChannelMessage) error {
@@ -36,21 +28,21 @@ func (s *channelOutboxLifecycleStore) PublishChannelMessages(messages []store.Ch
 	return nil
 }
 
-func (s *channelOutboxLifecycleStore) ChannelMessageStart() (time.Time, error) {
+func (s *channelOutboxLifecycleStore) ChannelMessageStart(context.Context) (time.Time, error) {
 	if s.start != nil {
 		return s.start()
 	}
 	return time.Unix(1, 0), nil
 }
 
-func (s *channelOutboxLifecycleStore) ReadChannelMessages(self string, channel byte, lastID int64, since time.Time, limit int) ([]store.ChannelMessage, error) {
+func (s *channelOutboxLifecycleStore) ReadChannelMessagePage(ctx context.Context, q store.ChannelMessageRead) ([]store.ChannelMessage, int64, error) {
 	if s.read != nil {
-		return s.read(self, channel, lastID, since, limit)
+		return s.read(ctx, q)
 	}
-	return nil, nil
+	return nil, q.AfterID, nil
 }
 
-func (s *channelOutboxLifecycleStore) CleanupChannelMessages() error {
+func (s *channelOutboxLifecycleStore) CleanupChannelMessages(context.Context) error {
 	if s.cleanup != nil {
 		return s.cleanup()
 	}
@@ -60,6 +52,44 @@ func (s *channelOutboxLifecycleStore) CleanupChannelMessages() error {
 func (s *channelOutboxLifecycleStore) ListenChannelMessages(ctx context.Context, wake func()) {
 	if s.listen != nil {
 		s.listen(ctx, wake)
+	}
+}
+
+func TestChannelOutboxCancelsDeliveryWithoutDrainingFullQueue(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	backend := &channelOutboxLifecycleStore{
+		read: func(context.Context, store.ChannelMessageRead) ([]store.ChannelMessage, int64, error) {
+			return []store.ChannelMessage{{ID: 1}, {ID: 2}}, 2, nil
+		},
+	}
+	w := &World{commands: make(chan command, 1)}
+	outbox := &ChannelOutbox{store: backend, process: "local", channel: 1}
+	wake := make(chan struct{}, 1)
+	wake <- struct{}{}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		outbox.readChannelMessageStream(ctx, w, time.Unix(1, 0), wake, false)
+	}()
+	deadline := time.After(time.Second)
+	poll := time.NewTicker(time.Millisecond)
+	defer poll.Stop()
+	for len(w.commands) == 0 {
+		select {
+		case <-poll.C:
+		case <-deadline:
+			t.Fatal("command reader did not fill the actor queue")
+		}
+	}
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("command reader did not stop while the actor queue was full")
+	}
+	if first := <-w.commands; first.channelMessage == nil || first.channelMessage.ID != 1 || len(w.commands) != 0 {
+		t.Fatal("cancellation changed the actor queue")
 	}
 }
 
@@ -261,29 +291,35 @@ func TestChannelOutboxPublisherBatchesAndContinuesAfterStoreFailure(t *testing.T
 func TestChannelOutboxRunReadsDeduplicatesAndRoutesReplies(t *testing.T) {
 	start := time.Unix(123, 0)
 	wakeCallbacks := make(chan func(), 1)
-	readCalls := make(chan channelOutboxReadCall, 4)
-	responses := []struct {
-		messages []store.ChannelMessage
-		err      error
-	}{
-		{err: errors.New("temporary read failure")},
-		{messages: []store.ChannelMessage{
-			{ID: 10, Kind: outboxGlobalChat, Payload: []byte(`{"sender":"remote","message":"hello"}`)},
-			{ID: 10, Kind: outboxStaffNotice, Payload: []byte(`{"message":"duplicate"}`)},
-			{ID: 11, Kind: outboxReply, Payload: []byte(`{"request":"pending","message":"answer"}`)},
-		}},
-		{messages: []store.ChannelMessage{{ID: 10, Kind: outboxStaffNotice, Payload: []byte(`{"message":"repeat"}`)}}},
-		{messages: nil},
-	}
-	responseIndex := 0
+	readCalls := make(chan store.ChannelMessageRead, 8)
+	forwardReads := 0
 	backend := &channelOutboxLifecycleStore{
 		start:  func() (time.Time, error) { return start, nil },
 		listen: func(_ context.Context, wake func()) { wakeCallbacks <- wake },
-		read: func(self string, channel byte, lastID int64, since time.Time, limit int) ([]store.ChannelMessage, error) {
-			readCalls <- channelOutboxReadCall{self: self, channel: channel, lastID: lastID, since: since, limit: limit}
-			response := responses[responseIndex]
-			responseIndex++
-			return response.messages, response.err
+		read: func(ctx context.Context, q store.ChannelMessageRead) ([]store.ChannelMessage, int64, error) {
+			if q.Replies {
+				if q.AfterID == 0 {
+					return []store.ChannelMessage{{ID: 11, Kind: outboxReply, Payload: []byte(`{"request":"pending","message":"answer"}`)}}, 11, nil
+				}
+				return nil, q.AfterID, nil
+			}
+			if q.RecentThrough != 0 {
+				return []store.ChannelMessage{{ID: 9, Kind: outboxStaffNotice}, {ID: 10, Kind: outboxGlobalChat}}, q.RecentThrough, nil
+			}
+			select {
+			case readCalls <- q:
+			case <-ctx.Done():
+				return nil, q.AfterID, ctx.Err()
+			}
+			forwardReads++
+			switch forwardReads {
+			case 1:
+				return nil, q.AfterID, errors.New("temporary read failure")
+			case 2:
+				return []store.ChannelMessage{{ID: 10, Kind: outboxGlobalChat}}, 10, nil
+			default:
+				return nil, q.AfterID, nil
+			}
 		},
 	}
 	outbox := &ChannelOutbox{store: backend, process: "reader", channel: 2, queue: make(chan store.ChannelMessage, 1),
@@ -302,13 +338,13 @@ func TestChannelOutboxRunReadsDeduplicatesAndRoutesReplies(t *testing.T) {
 	}
 	wake()
 	first, ok := receiveChannelOutboxRead(t, readCalls)
-	if !ok || first.self != "reader" || first.channel != 2 || first.lastID != 0 || !first.since.Equal(start) || first.limit != 500 {
+	if !ok || first.Self != "reader" || first.Channel != 2 || first.AfterID != 0 || !first.Since.Equal(start) || first.Limit != channelOutboxReadLimit {
 		t.Fatalf("reader used the wrong initial cursor: %+v", first)
 	}
 
 	wake()
 	second, ok := receiveChannelOutboxRead(t, readCalls)
-	if !ok || second.lastID != 0 {
+	if !ok || second.AfterID != 0 {
 		t.Fatalf("reader cursor changed after a failed read: %+v", second)
 	}
 	var message command
@@ -331,12 +367,19 @@ func TestChannelOutboxRunReadsDeduplicatesAndRoutesReplies(t *testing.T) {
 
 	wake()
 	third, ok := receiveChannelOutboxRead(t, readCalls)
-	if !ok || third.lastID != 11 {
+	if !ok || third.AfterID != 10 {
 		t.Fatalf("reader did not advance its cursor after messages: %+v", third)
 	}
-	wake()
-	if fourth, received := receiveChannelOutboxRead(t, readCalls); !received || fourth.lastID != 11 {
-		t.Fatalf("reader did not finish processing a repeated message: %+v", fourth)
+	select {
+	case late := <-w.commands:
+		if late.channelMessage == nil || late.channelMessage.ID != 9 {
+			t.Fatalf("reader did not deliver the late arrival: %+v", late)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("reader did not scan for late arrivals")
+	}
+	if fourth, received := receiveChannelOutboxRead(t, readCalls); !received || fourth.AfterID != 10 {
+		t.Fatalf("reader lost its forward cursor after a late arrival: %+v", fourth)
 	}
 	select {
 	case duplicate := <-w.commands:
@@ -403,12 +446,12 @@ func TestChannelOutboxReaderRetriesStartTimeAfterStoreFailure(t *testing.T) {
 	}
 }
 
-func receiveChannelOutboxRead(t *testing.T, reads <-chan channelOutboxReadCall) (channelOutboxReadCall, bool) {
+func receiveChannelOutboxRead(t *testing.T, reads <-chan store.ChannelMessageRead) (store.ChannelMessageRead, bool) {
 	t.Helper()
 	select {
 	case call := <-reads:
 		return call, true
 	case <-time.After(time.Second):
-		return channelOutboxReadCall{}, false
+		return store.ChannelMessageRead{}, false
 	}
 }

@@ -412,7 +412,7 @@ int SGridControl::MouseOver(int nCellX, int nCellY, int bPtInRect)
 	if (BASE_CanEquip(pItem->m_pItem, &pMobData->CurrentScore, -1, pMobData->Equip[0].sIndex, pMobData->Equip,
 		g_pObjectManager->SelectedCharFaceIndex(), pMobData->HasSoulSkill()))
 	{
-		dwColor = 0x0FFFFFFF;
+		dwColor = 0xFFFFFFFF;
 	}
 	else
 		dwColor = 0xFFFF0000;
@@ -770,7 +770,7 @@ int SGridControl::MouseOverWithoutHandCursor(const ECursorStyle& eCursorStyle, i
 				m_vecPickupedSize.y -= vecGrid.y - m_nRowGridCount;
 		}
 
-		if (CanChangeItem(g_pCursor->m_pAttachedItem, nCellX, nCellY, 1))
+		if (CanChangeItem(g_pCursor->m_pAttachedItem))
 			m_dwEnableColor = 0x330000FF;
 		else if (m_eGridType == TMEGRIDTYPE::GRID_SHOP)
 			m_dwEnableColor = 0x330000FF;
@@ -1131,6 +1131,15 @@ void SGridControl::DescribeItemName(SGridControlItem*& pItem, SText*& pDescNameT
 	char szText[128]{};
 	unsigned int nItemPos = BASE_GetItemAbility(pItem->m_pItem, 17);
 
+	const auto itemIndex = pItem->m_pItem->sIndex;
+	if (itemIndex >= 2360 && itemIndex <= 2389)
+	{
+		// Live mounts store HP, level, longevity and food in these bytes.
+		pDescNameText->SetText(g_pItemList[itemIndex].Name, 0);
+		pDescNameText->SetTextColor(BASE_GetItemColor(pItem->m_pItem));
+		return;
+	}
+
 	if (pItem->m_pItem->sIndex == 411 ||
 		pItem->m_pItem->sIndex >= 400 && pItem->m_pItem->sIndex <= 409 ||
 		pItem->m_pItem->sIndex >= 428 && pItem->m_pItem->sIndex <= 435 ||
@@ -1211,8 +1220,6 @@ void SGridControl::DescribeItemName(SGridControlItem*& pItem, SText*& pDescNameT
 		int nRefLevel = BASE_GetItemAbility(pItem->m_pItem, 87) + 64;
 		if (nRefLevel >= 65)
 			sprintf(szText, "%s [%c]", g_pItemList[pItem->m_pItem->sIndex].Name, nRefLevel);
-		else if (pItem->m_pItem->sIndex >= 2360 && pItem->m_pItem->sIndex <= 2389 && (pItem->m_pItem->stEffect[2].cValue >= 10))
-			sprintf(szText, g_pMessageStringTable[483], g_pItemList[pItem->m_pItem->sIndex].Name, g_pItemList[pItem->m_pItem->stEffect[2].cValue + 4179].Name);
 		else
 			sprintf(szText, "%s", g_pItemList[pItem->m_pItem->sIndex].Name);
 
@@ -1528,6 +1535,7 @@ void SGridControl::DescribeGeneralItem(SGridControlItem*& pItem, TMFieldScene*& 
 		pMobData->Equip,
 		g_pObjectManager->SelectedCharFaceIndex());
 
+	const bool isEgg = pItem->m_pItem->sIndex >= 2300 && pItem->m_pItem->sIndex < 2330;
 	for (int l = 0; l < 49 && nLineId < lineLimit; ++l)
 	{
 		// Mounted speed is fixed by the mount, not a bonus. Imported KR mounts
@@ -1535,6 +1543,17 @@ void SGridControl::DescribeGeneralItem(SGridControlItem*& pItem, TMFieldScene*& 
 		// this generic path would mislabel as a clamped "speed increase".
 		if (dwEFParam[l] == EF_RUNSPEED && (g_pItemList[pItem->m_pItem->sIndex].nPos & 0x4000))
 			continue;
+
+		if (dwEFParam[l] == EF_INCUDELAY && isEgg)
+		{
+			const int hours = BASE_GetEffectValue(pItem->m_pItem, EF_INCUDELAY);
+			if (hours > 0)
+				sprintf(szDesc, "%s : %d", SGridControl::m_szParamString[l], hours);
+			else
+				sprintf(szDesc, "%s", g_pMessageStringTable[170]);
+			SetTooltipRow(pFScene, nLineId++, szDesc, 0xFFFFFFFF);
+			continue;
+		}
 
 		int add = BASE_GetStaticItemAbility(pItem->m_pItem, dwEFParam[l]);
 		if (dwEFParam[l] == 80 && add <= 0 && pItem->m_pItem->sIndex >= 2330 && pItem->m_pItem->sIndex <= 2389)
@@ -1572,31 +1591,19 @@ void SGridControl::DescribeGeneralItem(SGridControlItem*& pItem, TMFieldScene*& 
 					++nLineId;
 				}
 			}
-			else if (l == 1)
+			else if (l <= 5)
 			{
-				if (nItemPos != 192 || l < 1 || l > 5 || nWeaponType % 10 <= 1)
+				sprintf(szDesc, "%s : %d", SGridControl::m_szParamString[l], add);
+				if (nItemPos == 192 && nWeaponType % 10 > 1)
 				{
-					sprintf(szDesc, "%s : %d", SGridControl::m_szParamString[l], add);
-				}
-				else
-				{
-					int someWeaponAdd = 100;
-					if (!(nWeaponType / 10))
-					{
-						someWeaponAdd = 130;
-					}
-					else if ((nWeaponType / 10) == 6)
-					{
-						someWeaponAdd = 150;
-					}
-
 					char szText[128]{};
-					sprintf(szDesc, "%s : %d ", SGridControl::m_szParamString[l], add);
-					sprintf(szText, g_pMessageStringTable[56], someWeaponAdd * add / 100 + 1);
+					sprintf(szText, g_pMessageStringTable[56], BASE_GetOffhandRequirement(add, nWeaponType));
+					strcat(szDesc, " ");
 					strcat(szDesc, szText);
 				}
 
-				SetTooltipRow(pFScene, nLineId, szDesc, req.Level ? 0xFFFFFFFF : 0xFFFF0000);
+				const bool requirementsMet[] = { req.Level, req.Str, req.Int, req.Dex, req.Con };
+				SetTooltipRow(pFScene, nLineId, szDesc, requirementsMet[l - 1] ? 0xFFFFFFFF : 0xFFFF0000);
 				++nLineId;
 			}
 			else if (dwEFParam[l] == 2 && BASE_GetItemAbility(pItem->m_pItem, 17) != 32)
@@ -1700,56 +1707,10 @@ void SGridControl::DescribeGeneralItem(SGridControlItem*& pItem, TMFieldScene*& 
 					SetTooltipRow(pFScene, nLineId, szDesc, dwColor);
 					++nLineId;
 				}
-				else if (dwEFParam[l] == 84 && pItem->m_pItem->sIndex >= 2300 && pItem->m_pItem->sIndex < 2330 && add <= 0)
-				{
-					sprintf(szDesc, "%s", g_pMessageStringTable[170]);
-					SetTooltipRow(pFScene, nLineId, szDesc, 0xFFFFFFFF);
-					++nLineId;
-				}
 				else if (add)
 				{
-					if (nItemPos != 192 || l < 1 || l > 5 || nWeaponType % 10 <= 1)
-					{
-						sprintf(szDesc, "%s : %d", SGridControl::m_szParamString[l], add);
-					}
-					else
-					{
-						int someWeaponAdd = 100;
-						if (!(nWeaponType / 10))
-						{
-							someWeaponAdd = 130;
-						}
-						else if ((nWeaponType / 10) == 6)
-						{
-							someWeaponAdd = 150;
-						}
-
-						char szText[128]{};
-						sprintf(szDesc, "%s : %d ", SGridControl::m_szParamString[l], add);
-						sprintf(szText, g_pMessageStringTable[56], someWeaponAdd * add / 100 + 1);
-						strcat(szDesc, szText);
-					}
-
-					unsigned int dwRowColor = 0xFFFFFFFF;
-					switch (l)
-					{
-					case 2:
-						dwRowColor = req.Str ? 0xFFFFFFFF : 0xFFFF0000;
-						break;
-					case 3:
-						dwRowColor = req.Int ? 0xFFFFFFFF : 0xFFFF0000;
-						break;
-					case 4:
-						dwRowColor = req.Dex ? 0xFFFFFFFF : 0xFFFF0000;
-						break;
-					case 5:
-						dwRowColor = req.Con ? 0xFFFFFFFF : 0xFFFF0000;
-						break;
-					default:
-						break;
-					}
-					SetTooltipRow(pFScene, nLineId, szDesc, dwRowColor);
-
+					sprintf(szDesc, "%s : %d", SGridControl::m_szParamString[l], add);
+					SetTooltipRow(pFScene, nLineId, szDesc, 0xFFFFFFFF);
 					++nLineId;
 				}
 			}
@@ -1757,7 +1718,7 @@ void SGridControl::DescribeGeneralItem(SGridControlItem*& pItem, TMFieldScene*& 
 	}
 
 	item_bonus_text::ForEach(pItem->m_pItem, [&](unsigned int position, int effect, int value, char* text) {
-		if (nLineId >= lineLimit) return;
+		if (nLineId >= lineLimit || (isEgg && effect == EF_INCUDELAY)) return;
 		SetTooltipRow(pFScene, nLineId, text, BASE_GetOptionColor(position, effect, value));
 		++nLineId;
 	});

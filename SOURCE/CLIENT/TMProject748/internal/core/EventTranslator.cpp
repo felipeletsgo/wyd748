@@ -281,6 +281,16 @@ void EventTranslator::SetVisibleCandidateList(int lParam, int bVisible)
     pCandidateText->SetVisible(1);
 }
 
+void EventTranslator::ResetInputState()
+{
+    m_hasMouseSample = false;
+    dx = dy = wheel = viewchange = 0;
+    memset(m_bKey, 0, sizeof(m_bKey));
+    memset(button, 0, sizeof(button));
+    m_bRBtn = m_bAlt = m_bCtrl = m_bShift = 0;
+    m_wParam = 0;
+}
+
 int EventTranslator::ReadInputEventData(bool captured)
 {
     dx = dy = wheel = viewchange = 0;
@@ -289,13 +299,8 @@ int EventTranslator::ReadInputEventData(bool captured)
     const unsigned int pressed = dims2.rgbButtons[0] | dims2.rgbButtons[1] | dims2.rgbButtons[2];
     if (m_modalInput.Discard(captured, m_hasMouseSample, pressed & 0x80))
     {
-        m_hasMouseSample = false;
         for (unsigned int key = 0; key < 256; ++key) OnKeyUp(key);
-        memset(m_bKey, 0, sizeof(m_bKey));
-        memset(button, 0, sizeof(button));
-        memset(lastButtonState, 0, sizeof(lastButtonState));
-        m_bRBtn = m_bAlt = m_bCtrl = m_bShift = 0;
-        m_wParam = 0;
+        ResetInputState();
         return 0;
     }
     if (!m_hasMouseSample)
@@ -322,7 +327,7 @@ int EventTranslator::ReadInputEventData(bool captured)
         OnLMousePressed();
     if (button[1])
         OnRMousePressed();
-    if (!button[1] && lastButtonState[1])
+    else
         OnRMouseReleased();
     if (m_bAlt == 1 && !button[1])
     {
@@ -330,7 +335,6 @@ int EventTranslator::ReadInputEventData(bool captured)
         viewchange = 3 * dy;
     }
 
-    memcpy(lastButtonState, button, sizeof(button));
     return 1;
 }
 

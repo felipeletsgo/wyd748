@@ -15,7 +15,7 @@ type generatorRespawn struct {
 // Schedule only finalized deaths. Rejected and unsettled kills cannot respawn.
 func (w *World) scheduleGeneratorRespawn(g *generState, m *Mob, diedAt time.Time) {
 	if g == nil || m == nil || !m.Dead || g.def.RespawnSeconds <= 0 || g.def.MinuteGenerate <= 0 ||
-		!g.def.Enabled || m.InstanceID != "" || !w.hostileMob(m) || w.generatorReservedForGuildWar(g.def) {
+		!g.def.Enabled || m.InstanceID != "" || m.colosseumRetiring || !w.hostileMob(m) || w.generatorReservedForGuildWar(g.def) {
 		return
 	}
 	g.respawns = append(g.respawns, generatorRespawn{mob: m,

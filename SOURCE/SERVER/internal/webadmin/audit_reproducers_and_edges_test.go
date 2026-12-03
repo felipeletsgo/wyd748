@@ -166,7 +166,7 @@ func TestAuditReproducerReadOnlyGETForbiddenPollWritesPersistentStaffAudit(t *te
 	store := &testAuditStore{}
 	h.cfg.AuditStore = store
 	h.cfg.OXEvent = &testOXEvent{}
-	h.startAuditWriter()
+	h.startAuditWriter(auditPruneFirst)
 	t.Cleanup(h.Close)
 
 	entries["operator"] = Staff{Capabilities: []string{

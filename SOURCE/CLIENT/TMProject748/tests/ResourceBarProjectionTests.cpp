@@ -35,6 +35,18 @@ int RunResourceBarProjectionTests(int& checks)
         ++checks;
         if (!condition) { ++failures; std::printf("FAIL resource UI: %s\n", name); }
     };
+    for (float width : {72.0f, 75.0f, 115.2f}) {
+        const float interior = width - 2.0f * resource_ui::HorizontalFillInset;
+        check(resource_ui::InsetHorizontalFillWidth(width, 0, 919) == 0.0f, "empty bar has no fill");
+        check(resource_ui::InsetHorizontalFillWidth(width, -1, 919) == 0.0f, "negative resource has no fill");
+        const float lastPoint = resource_ui::InsetHorizontalFillWidth(width, 1, 919);
+        check(lastPoint > 0.0f && lastPoint < 1.0f, "the last point uses a positive fractional width");
+        check(resource_ui::InsetHorizontalFillWidth(width, 50, 100) == interior / 2.0f, "half bar fills half the interior");
+        check(resource_ui::InsetHorizontalFillWidth(width, 100, 100) == interior, "full bar stays inside its border");
+        check(resource_ui::InsetHorizontalFillWidth(width, 101, 100) == interior, "overfull bar stays inside its border");
+    }
+    check(resource_ui::InsetHorizontalFillWidth(72.0f, 1, 0) == 0.0f, "invalid maximum has no fill");
+    check(resource_ui::InsetHorizontalFillWidth(3.0f, 1, 1) == 0.0f, "panel smaller than its border has no fill");
     for (const auto& viewport : { std::pair<float, float>{800.0f, 600.0f}, {1024.0f, 768.0f}, {1280.0f, 960.0f}, {1920.0f, 1080.0f} }) {
         for (bool ui2 : {false, true}) {
             const auto compact = mini_map_layout::Next(false, 1.5f, ui2, viewport.first, viewport.second);

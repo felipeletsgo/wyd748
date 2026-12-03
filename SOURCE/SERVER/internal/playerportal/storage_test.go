@@ -62,8 +62,8 @@ func TestStorageOwnershipPrivacyAndReadOnly(t *testing.T) {
 	a.Chars[0].Inv[0] = model.Item{Index: 412, UID: "inventory-secret", Eff: [6]byte{61, 255}, ExpiresUnix: 999999}
 	a.Chars[0].Inv[62] = model.Item{Index: 2330, Eff: [6]byte{61, 200}}
 	a.Chars[0].Inv[63] = model.Item{Index: 999}
-	a.Cargo[119] = model.Item{Index: 413, UID: "cargo-secret", Eff: [6]byte{43, 9, 61, 10}}
-	a.Cargo[120] = model.Item{Index: 999}
+	a.Cargo[125] = model.Item{Index: 413, UID: "cargo-secret", Eff: [6]byte{43, 9, 61, 10}}
+	a.Cargo[126] = model.Item{Index: 999}
 	b.accounts["player1"] = a
 	h.cfg.ItemNames = map[uint16]string{412: "Stack_Item"}
 	before, _ := json.Marshal(a)
@@ -95,7 +95,7 @@ func TestStorageOwnershipPrivacyAndReadOnly(t *testing.T) {
 			}
 		}
 		if path == "/cargo" {
-			if body.Storage.Capacity != 120 || body.Storage.CharacterSlot != nil || body.Storage.Gold == nil || *body.Storage.Gold != 4000000000 || len(body.Storage.Items) != 1 || body.Storage.Items[0].Quantity != 10 || body.Storage.Items[0].Slot != 119 {
+			if body.Storage.Capacity != 126 || body.Storage.CharacterSlot != nil || body.Storage.Gold == nil || *body.Storage.Gold != 4000000000 || len(body.Storage.Items) != 1 || body.Storage.Items[0].Quantity != 10 || body.Storage.Items[0].Slot != 125 {
 				t.Fatal("invalid Cargo projection")
 			}
 		} else if body.Storage.Capacity != 63 || body.Storage.Gold != nil || body.Storage.CharacterSlot == nil || *body.Storage.CharacterSlot != 0 || len(body.Storage.Items) != 2 || body.Storage.Items[0].Quantity != 255 || body.Storage.Items[0].Name != "Stack Item" || body.Storage.Items[1].Quantity != 1 {

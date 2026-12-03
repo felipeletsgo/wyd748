@@ -1,6 +1,7 @@
 package game
 
 import (
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -86,10 +87,16 @@ func TestAsyncLoginReloadKeepsActorFreeAndAdmitsFreshAccount(t *testing.T) {
 	if w.players[s] != nil || w.accountSessions["felipe"] != s || w.loginReloads[s] == nil || s.QueuedPacketsForTest() != 0 {
 		t.Fatal("pending reload admitted the stale snapshot or lost the account claim")
 	}
+	if phase := w.phaseFor(s); phase != phaseAuthenticating {
+		t.Fatalf("authoritative reload has phase %d, want authentication", phase)
+	}
 	close(st.gate)
 	w.safeHandle(awaitEntryCommand(t, w))
 	if p := w.players[s]; p == nil || p.Account.Chars[0].Gold != 99 || w.loginReloads[s] != nil || w.accountSessions["felipe"] != s {
 		t.Fatal("completed reload did not admit the fresh stored account")
+	}
+	if phase := w.phaseFor(s); phase != phaseCharacterSelect {
+		t.Fatalf("admitted login has phase %d, want character selection", phase)
 	}
 	if latencyObservationCount(&loginLatency.accountReload) != read+1 ||
 		latencyObservationCount(&loginLatency.reloadToWorld) != actorQueue+1 {
@@ -190,11 +197,43 @@ func TestAsyncCharacterEntryDropsStaleSelection(t *testing.T) {
 				t.Fatal("a stale sidecar result entered the world")
 			}
 			if mode == "replaced-character" {
-				pkt, ok := p.Session.DequeuePacketForTest()
-				if !ok || !wire.Decrypt(pkt) || wire.ParseHeader(pkt).Type != wire.OpMessagePanel {
-					t.Fatal("stale entry did not tell the player to select again")
-				}
+				assertCharacterEntryRejection(t, w, p, "_WG_Character_Could_Not_Prepared_Try_Again")
+			} else if p.Session.QueuedPacketsForTest() != 0 {
+				t.Fatal("an abandoned read published a rejection")
 			}
 		})
 	}
+}
+
+func TestAsyncCharacterEntryRejectsOnceThenRetriesOnSameSession(t *testing.T) {
+	w, p, st := asyncEntryFixture(t)
+	st.loadErr = errors.New("sidecar unavailable")
+	p.Account.Chars = append(p.Account.Chars, model.Char{Name: "OtherSlot", UID: "other-slot"})
+	ownerSession := gameNet.NewTestSession(999, 8)
+	owner := &Player{ID: 2, InWorld: true, Session: ownerSession, Char: &p.Account.Chars[1]}
+	w.playersByID[owner.ID] = owner
+
+	s := p.Session
+	w.onEnterWorld(s, enterWorldPacket(0))
+	awaitSignal(t, st.entered, "sidecar read")
+	w.onEnterWorld(s, enterWorldPacket(1))
+	if s.QueuedPacketsForTest() != 0 {
+		t.Fatal("a duplicate request published a separate terminal result")
+	}
+	delete(w.playersByID, owner.ID)
+	close(st.gate)
+	w.handle(awaitEntryCommand(t, w))
+	assertCharacterEntryRejection(t, w, p, "_WG_Character_Could_Not_Prepared_Try_Again")
+	if p.entryRead != nil || p.Char != nil || p.InWorld {
+		t.Fatal("the failed read left an entry pending")
+	}
+
+	st.loadErr = nil
+	w.onEnterWorld(s, enterWorldPacket(0))
+	awaitSignal(t, st.entered, "retried sidecar read")
+	w.handle(awaitEntryCommand(t, w))
+	if !p.InWorld || p.CharSlot != 0 || p.Session != s {
+		t.Fatal("a fresh request did not enter on the original session")
+	}
+	assertCriticalEntryPackets(t, p)
 }

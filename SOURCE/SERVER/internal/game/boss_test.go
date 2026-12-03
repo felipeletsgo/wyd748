@@ -542,7 +542,7 @@ func TestUnregisterBossRemovesLivingAddsFromWorldAndView(t *testing.T) {
 	viewer.show(add.ID)
 	profile := testBossProfile(t)
 	runtime := newBossRuntime(1100, profile)
-	runtime.Adds[add.ID] = struct{}{}
+	runtime.trackAdd(add.ID, 0)
 	w.bosses = map[uint16]*BossRuntime{1100: runtime}
 
 	w.UnregisterBoss(1100)

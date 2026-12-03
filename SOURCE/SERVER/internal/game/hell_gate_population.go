@@ -51,7 +51,7 @@ func hellGateFinalSpawns(inst *ItemInstance) []model.VolatileInstanceSpawn {
 }
 
 func (w *World) spawnHellGateDefenseGroup(inst *ItemInstance, spawn model.VolatileInstanceSpawn) bool {
-	created, ok := w.spawnHellGateWave(inst, []model.VolatileInstanceSpawn{spawn}, 0, true)
+	created, ok := w.spawnHellGateWave(inst, []model.VolatileInstanceSpawn{spawn}, 0, false)
 	if !ok {
 		return false
 	}
@@ -69,6 +69,10 @@ func (w *World) spawnHellGateDefenseGroup(inst *ItemInstance, spawn model.Volati
 		member.Count, member.Formation759 = 1, 0
 		inst.MobIDs[mob.ID] = struct{}{}
 		inst.HellGateDefenseSpawns[mob.ID] = member
+	}
+	for _, mob := range created {
+		w.recomputeMobActive(mob)
+		w.publishRegisteredMobSpawn(mob)
 	}
 	return true
 }

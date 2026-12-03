@@ -48,7 +48,8 @@ func mountStageThreshold(sIndex uint16) int {
 // a speed floor. HP must be > 0; magic is not a flat damage addition.
 func (w *World) mountBonus(ch *model.Char) (attack, magic, evasion, resist, runSpeedFloor int) {
 	mount, _ := equippedMount(ch)
-	if mount == nil || !model.IsMountAdult(mount.Index) || mount.MountHP() <= 0 {
+	if mount == nil || !model.IsMountAdult(mount.Index) || mount.MountHP() <= 0 ||
+		mount.ExpiresUnix > 0 && mount.PausedUnix == 0 && mount.ExpiresUnix <= w.now().Unix() {
 		return 0, 0, 0, 0, 0
 	}
 	stats, ok := w.mounts.Stats(model.MountType(mount.Index))
@@ -790,17 +791,21 @@ func (w *World) absorbMountDamage(target *Player, incoming int) int {
 
 // mountRiderDied charges 0..3 mount longevity points when the rider dies.
 func (w *World) mountRiderDied(target *Player) {
+	if slot := w.stageMountRiderDeath(target); slot >= 0 && target.Session != nil {
+		target.Session.Send(wire.SendItem(target.ID, placeEquip, byte(slot), target.Char.Equip[slot]))
+	}
+}
+
+func (w *World) stageMountRiderDeath(target *Player) int {
 	if target == nil || target.Char == nil || w.criticalPlayerReserved(target) {
-		return
+		return -1
 	}
 	mount, mslot := equippedMount(target.Char)
 	if mount == nil || !model.IsMountAdult(mount.Index) {
-		return
+		return -1
 	}
 	loseMountLongevity(mount, w.intn)
-	if target.Session != nil {
-		target.Session.Send(wire.SendItem(target.ID, placeEquip, byte(mslot), *mount))
-	}
+	return mslot
 }
 
 // mountGrowthRate uses g_pSancRate[2], indexed by level/10: 100% at 0-9,

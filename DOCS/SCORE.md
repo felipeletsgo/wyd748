@@ -13,14 +13,21 @@ Order: `Version`, `Level`, `Attack`, `MagicAttack`, `Defense`, `MaxHP`, `MaxMP`,
 `RegenMP`, `StatusPts`, `MasterPts`, `SkillPts`, four `Mastery` fields,
 `AttackRun`, and `Merchant`.
 
-Persisted values remain capped at 2,000,000,000 so intermediate calculations
-and older renderer paths stay within the signed range.
+Persisted values remain capped at 2,000,000,000 to fit signed renderer
+fields. Magic attack and skill scaling use wide products and preserve each
+integer division. Skill damage retains headroom for defense and the damage
+roll before the final damage cap.
 
 ## Authority
 
 - `World` mutates `Score`; the client never sends an authoritative score.
 - `RuntimeScore` is only a computed copy of the same `Score` type with buffs
   and debuffs; it is neither another format nor a persistent source.
+- Warrior's Seal recalculates the Elite cape's score before saving the equip
+  change and again when the actor applies the staged result. This keeps the
+  retained character's score current if its connection closes before
+  acknowledgement. Full HP follows the new cap. Partial HP follows the
+  existing effective and persisted base limits.
 - PostgreSQL persists `Score` directly in account state. There is no migration
   for old JSON containing `score`: accounts predating this contract must be
   recreated.

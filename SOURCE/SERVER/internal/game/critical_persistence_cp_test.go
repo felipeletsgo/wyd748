@@ -89,12 +89,45 @@ func TestCriticalChaosRecoveryRejectionDoesNotMutateOrFallback(t *testing.T) {
 				delete(w.accountSessions, accountSessionKey(p.Account.Name))
 			}
 			before, deadline, pending := cloneCharacterState(p.Char), p.NextCPRecovery, len(queue.pending)
-			w.tickChaosRecovery(w.now())
+			now := w.now()
+			w.tickChaosRecovery(now)
+			w.tickChaosRecovery(now.Add(time.Millisecond))
 			if !reflect.DeepEqual(*p.Char, before) || !p.NextCPRecovery.Equal(deadline) ||
-				p.Session.QueuedPacketsForTest() != 0 || len(queue.pending) != pending || p.criticalLifecycle != nil {
-				t.Fatal("admission rejection mutated, published or submitted a synchronous fallback")
+				p.Session.QueuedPacketsForTest() != 0 || len(queue.pending) != pending || p.criticalLifecycle != nil ||
+				!p.persistenceRetryAt.Equal(now.Add(backgroundPersistenceRetryDelay)) {
+				t.Fatal("admission rejection mutated, published or ignored the retry delay")
 			}
 		})
+	}
+}
+
+func TestCriticalChaosRecoveryAdmissionFailureLetsNextPlayerRecover(t *testing.T) {
+	w, first, next, backend, queue, release := criticalRecoveryFixture(t, nil)
+	now := w.now()
+	next.Char.CP, next.NextCPRecovery = -3, now
+	if !w.claimAccountSession(next.Session, next.Account.Name) {
+		t.Fatal("could not admit the second account")
+	}
+	delete(w.accountSessions, accountSessionKey(first.Account.Name))
+	w.tickChaosRecovery(now)
+	w.tickChaosRecovery(now.Add(time.Millisecond))
+	proposal := awaitCriticalWrite(t, backend.entered)
+	if proposal.accounts[0].Name != next.Account.Name {
+		t.Fatalf("expected proposal for the next player, got %q", proposal.accounts[0].Name)
+	}
+	release()
+	w.applyCriticalCompletion(awaitCriticalResult(t, queue))
+	if !w.claimAccountSession(first.Session, first.Account.Name) {
+		t.Fatal("could not restore the first account's identity")
+	}
+	w.tickChaosRecovery(now.Add(backgroundPersistenceRetryDelay))
+	proposal = awaitCriticalWrite(t, backend.entered)
+	if proposal.accounts[0].Name != first.Account.Name {
+		t.Fatalf("expected the first player to retry, got %q", proposal.accounts[0].Name)
+	}
+	w.applyCriticalCompletion(awaitCriticalResult(t, queue))
+	if first.Char.CP != -1 || next.Char.CP != -2 {
+		t.Fatal("recovery did not commit once per player")
 	}
 }
 

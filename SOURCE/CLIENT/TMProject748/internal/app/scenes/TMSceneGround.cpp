@@ -222,6 +222,8 @@ int TMScene::GroundNewAttach(EDirection eDir)
 			m_pObjectContainerList[m_nCurrentGroundIndex]->SetPrevNode(m_pObjectContainerList[gId]);
 		else
 			m_pObjectContainerList[m_nCurrentGroundIndex]->SetNextNode(m_pObjectContainerList[gId]);
+		if (fromCache)
+			cachedObjects->SetFloatEffectContainer(m_pEffectContainer);
 	}
 
 	g_pTextureManager->ReleaseNotUsingTexture();
@@ -840,6 +842,8 @@ void TMScene::Warp2(int nZoneX, int nZoneY)
 		m_pGround->SetMiniMapData();
 		m_pGroundObjectContainer->AddChild(m_pObjectContainerList[0]);
 		m_pGroundObjectContainer->AddChild(m_pGroundList[0]);
+		if (fromCache)
+			cachedObjects->SetFloatEffectContainer(m_pEffectContainer);
 
 		BASE_ApplyAttribute((char*)m_HeightMapData, 256);
 
@@ -969,6 +973,7 @@ void TMScene::ReleaseFieldSlot(int slot)
 	}
 
 	// Detached nodes are neither updated nor rendered while cached.
+	objects->SetFloatEffectContainer(nullptr);
 	objects->Unlink();
 	ground->Unlink();
 	ground->m_pLeftGround = nullptr;

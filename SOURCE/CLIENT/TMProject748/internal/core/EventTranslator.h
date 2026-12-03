@@ -34,6 +34,7 @@ public:
 
 	int ReadInputEventData(bool captured = false);
 	int CameraEventData();
+	void ResetInputState();
 
 	void OnKeyDown(unsigned int iKeyCode);
 	void OnKeyUp(unsigned int iKeyCode);
@@ -58,7 +59,6 @@ public:
 	int wheel = 0;
 	int viewchange = 0;
 	int button[3]{};
-	int lastButtonState[3]{};
 	int m_bKey[256];
 	int m_bAlt;
 	int m_bCtrl = 0;

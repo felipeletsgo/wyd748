@@ -165,7 +165,7 @@
 165	Cargo
 166	Combine
 167	Combine
-168	Cost_50,000,000
+168	50,000,000
 169	Combine
 170	Auto_Trade
 171	Start_Merchant
@@ -199,7 +199,7 @@
 199	Cost_100000000
 200	Restore_System
 201	Restore
-202	Union_dues_0
+202	0
 203	Channel_Select
 204	Server_Select
 205	[NONE,NONE]_Teleport_Location
@@ -341,3 +341,6 @@
 342	Channel status is unavailable. Try again.
 343	Kingdom War Field
 344	Result pending. Reconnect if it does not arrive.
+345	Cost
+346	A channel transfer is already in progress.
+347	Enter the gold amount to donate.

@@ -34,8 +34,8 @@ type criticalWrite struct {
 	accounts  []*model.Account
 	character *criticalCharacterState
 	instances *model.InstanceStateSnapshot
-	// instanceKeys declares the instance participants this write changes
-	// (W8). Nil reserves and writes the whole instance aggregate.
+	// instanceKeys reserves specific runtimes (W8). With a snapshot these
+	// are also the rows to write. A snapshot with nil keys is aggregate-wide.
 	instanceKeys []store.InstanceParticipant
 	guilds       *model.GuildRegistry
 	// guildKeys declares the guild participants this write changes (W8);
@@ -47,16 +47,19 @@ type criticalWrite struct {
 	// donate marks a premium balance write: one account, the credits it
 	// applies and its ledger rows, committed in the same transaction.
 	donate *criticalDonateWrite
+	// Activate the reserved ticket off the actor, after the final save commits.
+	channelTicket *channelTicketActivation
 }
 
 type criticalDonateWrite struct {
-	credits []int64
-	ledger  []store.DonateLedgerEntry
+	credits        []int64
+	ledger         []store.DonateLedgerEntry
+	catalogVersion uint32
 }
 
 // criticalDonateStore is the certified premium balance adapter (PostgreSQL).
 type criticalDonateStore interface {
-	SaveDonateAccount(*model.Account, []int64, []store.DonateLedgerEntry) error
+	SaveDonateAccount(*model.Account, []int64, []store.DonateLedgerEntry, uint32) error
 }
 
 type criticalCharacterState struct {
@@ -65,10 +68,11 @@ type criticalCharacterState struct {
 }
 
 type criticalPersistenceResult struct {
-	id         uint64
-	err        error
-	finishedAt time.Time
-	class      persistenceClass
+	id               uint64
+	err              error
+	channelTicketErr error
+	finishedAt       time.Time
+	class            persistenceClass
 }
 
 type criticalPersistenceJob struct {
@@ -305,10 +309,12 @@ func (q *criticalPersistence) submitOrdered(write criticalWrite, background bool
 		if !keyed {
 			write.instanceKeys = nil // an adapter without rows writes the whole aggregate
 		}
+	}
+	if write.instances != nil || len(write.instanceKeys) > 0 {
 		if q.instances != 0 || q.failedInstances != 0 {
 			return 0, errCriticalPersistenceBusy
 		}
-		if !keyed && (len(q.instanceKeys) > 0 || len(q.failedInstanceKeys) > 0) {
+		if write.instanceKeys == nil && (len(q.instanceKeys) > 0 || len(q.failedInstanceKeys) > 0) {
 			return 0, errCriticalPersistenceBusy
 		}
 		for _, key := range write.instanceKeys {
@@ -317,6 +323,8 @@ func (q *criticalPersistence) submitOrdered(write criticalWrite, background bool
 				return 0, errCriticalPersistenceBusy
 			}
 		}
+	}
+	if write.instances != nil {
 		if combined {
 			// The combined adapter covers the instance aggregate too.
 		} else if _, certified := q.store.(criticalInstanceStore); certified {
@@ -374,13 +382,13 @@ func (q *criticalPersistence) submitOrdered(write criticalWrite, background bool
 	// sidecar UID. Standalone sidecar saves must not bypass an account fence.
 	uids := make(map[string]string)
 	for _, account := range write.accounts {
-		for _, character := range account.Chars {
-			if character.UID != "" {
-				key := accountSessionKey(account.Name)
-				if previous, exists := uids[character.UID]; exists && previous != key {
+		key := accountSessionKey(account.Name)
+		for i := range account.Chars {
+			if uid := account.Chars[i].UID; uid != "" {
+				if previous, exists := uids[uid]; exists && previous != key {
 					return 0, errors.New("critical persistence: character UID shared by distinct accounts")
 				}
-				uids[character.UID] = key
+				uids[uid] = key
 			}
 		}
 	}
@@ -400,10 +408,11 @@ func (q *criticalPersistence) submitOrdered(write criticalWrite, background bool
 	}
 	sort.Strings(characterKeys)
 	// Cloning happens on the actor before publishing the job to any worker.
-	snapshot := criticalWrite{accounts: accountPersistenceSnapshots(write.accounts...)}
+	snapshot := criticalWrite{accounts: accountPersistenceSnapshots(write.accounts...), channelTicket: write.channelTicket}
 	if write.donate != nil {
 		snapshot.donate = &criticalDonateWrite{
 			credits: slices.Clone(write.donate.credits), ledger: slices.Clone(write.donate.ledger),
+			catalogVersion: write.donate.catalogVersion,
 		}
 	}
 	if write.guilds != nil {
@@ -412,7 +421,7 @@ func (q *criticalPersistence) submitOrdered(write criticalWrite, background bool
 		snapshot.guildVersionKeys = slices.Clone(write.guildVersionKeys)
 	}
 	if write.instances != nil {
-		snapshot.instances = write.instances.Clone()
+		snapshot.instances = instanceSnapshotForKeys(write.instances, write.instanceKeys).Clone()
 		snapshot.instanceKeys = slices.Clone(write.instanceKeys)
 	}
 	if write.character != nil {
@@ -432,7 +441,7 @@ func (q *criticalPersistence) submitOrdered(write criticalWrite, background bool
 	pending := &criticalPersistencePending{
 		keys:        keys,
 		uids:        characterKeys,
-		instances:   write.instances != nil && (write.instanceKeys == nil || len(write.instanceKeys) > 0),
+		instances:   len(write.instanceKeys) > 0 || write.instances != nil && write.instanceKeys == nil,
 		guilds:      write.guilds != nil && (write.guildKeys == nil || len(write.guildKeys) > 0),
 		submittedAt: job.submittedAt,
 		background:  background,
@@ -661,7 +670,7 @@ func (q *criticalPersistence) execute(job criticalPersistenceJob) (result critic
 	write := job.write
 	if write.donate != nil {
 		result.err = q.store.(criticalDonateStore).SaveDonateAccount(write.accounts[0],
-			write.donate.credits, write.donate.ledger)
+			write.donate.credits, write.donate.ledger, write.donate.catalogVersion)
 	} else if write.guilds != nil || write.instances != nil && write.character != nil {
 		var uid string
 		var state *model.CharState
@@ -706,6 +715,9 @@ func (q *criticalPersistence) execute(job criticalPersistenceJob) (result critic
 		result.err = q.store.(tradeBatchStore).SaveAccounts(write.accounts...)
 	} else {
 		result.err = q.store.SaveAccount(write.accounts[0])
+	}
+	if write.channelTicket != nil && result.err == nil {
+		result.channelTicketErr = write.channelTicket.activate()
 	}
 	return result
 }

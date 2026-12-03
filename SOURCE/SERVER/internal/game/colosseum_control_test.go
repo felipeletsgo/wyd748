@@ -3,6 +3,7 @@ package game
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -118,6 +119,52 @@ func TestColosseumCommandCancellationAfterAuthorization(t *testing.T) {
 	w.handleColosseum(req)
 	if w.colosseum.stage != 0 || len(req.reply) != 0 {
 		t.Fatal("canceled command mutated the event")
+	}
+}
+
+func TestColosseumReceiptsExpireWithoutReplayingAnOldStart(t *testing.T) {
+	w, clock := colosseumWorld(t, time.Date(2026, 10, 21, 12, 0, 0, 0, time.UTC))
+	old := colosseumStartCommand(w, "N")
+	if result := runColosseumCommand(w, old, true); result.Code != "ok" {
+		t.Fatalf("first event did not start: %+v", result)
+	}
+	c := w.colosseum
+	stale := old
+	stale.OperationID = "stale-operation-001"
+	if result := runColosseumCommand(w, stale, true); result.Code != "stale_event" || len(c.receipts) != 1 {
+		t.Fatalf("stale request occupied a receipt: %+v", result)
+	}
+	active := colosseumStartCommand(w, "M")
+	for i := 1; i < colosseumReceiptLimit; i++ {
+		active.OperationID = fmt.Sprintf("operation-capacity-%04d", i)
+		c.receipts["operator:"+active.OperationID] = colosseumReceipt{
+			command: active, result: control.ColosseumResult{Code: "event_active", OperationID: active.OperationID}, at: clock.Now(),
+		}
+	}
+	if result := runColosseumCommand(w, old, true); !result.Replayed || result.Code != "ok" {
+		t.Fatalf("full cache denied an existing receipt: %+v", result)
+	}
+	if result := runColosseumCommand(w, active, true); !result.Replayed || result.Code != "event_active" {
+		t.Fatalf("current denial was not replayed: %+v", result)
+	}
+	clock.Advance(12 * time.Minute)
+	w.tickColosseum(clock.Now())
+	current := colosseumStartCommand(w, "N")
+	current.OperationID = "next-day-operation-001"
+	if result := runColosseumCommand(w, current, true); result.Code != "operation_capacity" {
+		t.Fatalf("the live cache exceeded its limit: %+v", result)
+	}
+	clock.Advance(staffReceiptTTL - 12*time.Minute)
+	if result := runColosseumCommand(w, old, true); result.Replayed || result.Code != "stale_event" || result.Status.Active {
+		t.Fatalf("expired start was replayed or executed: %+v", result)
+	}
+	// Preserve a full map with a distinct expired receipt after looking up old.
+	c.receipts["operator:older-operation"] = colosseumReceipt{at: clock.Now().Add(-staffReceiptTTL)}
+	if result := runColosseumCommand(w, current, true); result.Code != "ok" || !result.Status.Active || len(c.receipts) != 1 {
+		t.Fatalf("expired receipts blocked the next valid start: %+v", result)
+	}
+	if result := runColosseumCommand(w, current, true); !result.Replayed || result.Code != "ok" {
+		t.Fatalf("the new start did not retain its receipt: %+v", result)
 	}
 }
 

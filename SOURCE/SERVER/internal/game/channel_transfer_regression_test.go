@@ -1,6 +1,8 @@
 package game
 
 import (
+	"encoding/binary"
+	"errors"
 	"fmt"
 	"testing"
 	"time"
@@ -8,8 +10,80 @@ import (
 	"wydgo/internal/control"
 	"wydgo/internal/model"
 	gameNet "wydgo/internal/net"
+	"wydgo/internal/store"
 	"wydgo/internal/wire"
 )
+
+func channelTransferRequestPacket(destination string, id uint32) []byte {
+	packet := whisperPacket("srv", destination)
+	binary.LittleEndian.PutUint32(packet[124:128], id)
+	return packet
+}
+
+func assertChannelTransferReceipt(t *testing.T, p *Player, id uint32) {
+	t.Helper()
+	packet := nextPacket(t, p)
+	header := wire.ParseHeader(packet)
+	if len(packet) != 108 || header.Type != wire.OpMessagePanel || header.ID != 0 || packet[99] != 0 ||
+		string(packet[100:104]) != "WYC1" || binary.LittleEndian.Uint32(packet[104:108]) != id {
+		t.Fatalf("expected channel transfer refusal for request %#x (header %+v)", id, header)
+	}
+}
+
+func TestChannelTransferReceiptRejectsTheRequestedAttempt(t *testing.T) {
+	cluster, source, target, players := channelIsolationFixture(t)
+	cluster.enter(source)
+	player := players[0]
+	target.staffOps.shutdown = &shutdownPlan{requested: true}
+	destination := fmt.Sprint(target.channel)
+	const firstID, secondID = 0x53000001, 0x53000002
+	for _, request := range []struct {
+		id    uint32
+		plain bool
+	}{{firstID, false}, {7, true}, {secondID, false}} {
+		source.onMessageWhisper(player.Session, channelTransferRequestPacket(destination, request.id))
+		if request.plain {
+			packet := nextPacket(t, player)
+			if wire.ParseHeader(packet).Type != wire.OpMessagePanel || string(packet[100:104]) == "WYC1" {
+				t.Fatal("legacy color value unexpectedly opted into a receipt")
+			}
+		} else {
+			assertChannelTransferReceipt(t, player, request.id)
+		}
+	}
+	if len(cluster.tickets) != 0 || len(cluster.transfers) != 0 || source.players[player.Session] != player ||
+		!player.InWorld || player.Session.IsClosed() {
+		t.Fatal("pre-ticket refusal changed source ownership")
+	}
+}
+
+func TestChannelTransferReceiptReportsReservationAndActivationFailures(t *testing.T) {
+	for _, cause := range []string{"reserve", "activate"} {
+		t.Run(cause, func(t *testing.T) {
+			w, p, s, tickets, saved := remoteTransferWorld(t, nil)
+			if cause == "reserve" {
+				tickets.reserveErr = store.ErrChannelTransferPending
+			} else {
+				tickets.activateErr = errors.New("injected activation failure")
+				w.criticalWrites = newCriticalPersistenceOwner(newCriticalTestQueue(t, w.store, 1, 2))
+			}
+			const requestID = 0x53000003
+			w.onMessageWhisper(s, channelTransferRequestPacket("2", requestID))
+			reserved := awaitTicket(t, tickets.reserved, "reserved")
+			cmd := <-w.commands
+			w.onChannelTicketReserved(cmd.s, cmd.channelTicket)
+			if cause == "activate" {
+				awaitCriticalWrite(t, saved.entered)
+				w.applyCriticalCompletion(awaitCriticalResult(t, w.criticalWrites.queue))
+				if string(awaitTicket(t, tickets.cancelled, "cancelled")) != string(reserved) {
+					t.Fatal("activation failure cancelled a different reservation")
+				}
+			}
+			assertChannelTransferReceipt(t, p, requestID)
+			checkRemoteTransferSourceRetained(t, w, p, s)
+		})
+	}
+}
 
 func TestChannelTransferRejectsUnsafeEntryWithoutSaving(t *testing.T) {
 	for _, channel := range []byte{1, 2} {

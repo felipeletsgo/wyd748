@@ -71,6 +71,14 @@ func CharList(accName string, chars []model.Char, cargo []model.Item, cargoGold 
 	return b
 }
 
+// CharacterSelectionReturn uses the account list layout with the departing
+// character ID. The field can install the snapshot before opening selection.
+func CharacterSelectionReturn(id uint16, acc *model.Account) []byte {
+	b := CharList(acc.Name, acc.Chars, acc.Cargo[:], acc.CargoGold)
+	putU16(b, 6, id)
+	return b
+}
+
 // putSourceAffects stores the Type/Level/Value/Time representation consumed by
 // the 16-slot WYD 7.48 affect ABI. The destination bound also protects packet
 // builders with a shorter payload from writing beyond their proven layout.
@@ -117,8 +125,7 @@ func EnterWorld(id, slot uint16, ch model.Char) []byte {
 	putU16(b, 12, ch.X)
 	putU16(b, 14, ch.Y)
 	const mob = 16
-	copy(b[mob:mob+16], ch.Name)
-	b[mob+12] = CPNameByte(ch.CP)
+	putPlayerMobName(b[mob:mob+16], ch.Name, ch.CP)
 	putU16(b, mob+18, GuildWireID(ch.GuildID))
 	b[mob+20] = ch.Class
 	putU32(b, mob+24, ch.Gold)
@@ -147,7 +154,7 @@ func EnterWorld(id, slot uint16, ch model.Char) []byte {
 	// have selected slot two even when the account selected another character.
 	putU16(b, 1240, slot)
 	putU16(b, 1242, id)
-	copy(b[sourceShortSkillOffset:sourceShortSkillOffset+16], ch.ShortSkill[:16])
+	copy(b[sourceShortSkillOffset:sourceShortSkillOffset+16], ch.ShortSkill[4:])
 	putU32(b, sourceExt1Offset, ch.Hold)
 	// The first affect is Ext1.Affect[0] at 1296: Ext1.Data is eight DWORDs; the two bytes before Ext1 are MSVC alignment padding.
 	putSourceAffects(b, sourceExt1AffectOffset, ch.Affects[:], time.Now())
@@ -208,9 +215,10 @@ func createMob(id uint16, name string, x, y uint16, mesh []uint16, anct []byte, 
 	putU16(b, 12, x)
 	putU16(b, 14, y)
 	putU16(b, 16, id)
-	copy(b[18:34], name)
 	if cp != nil {
-		b[30] = CPNameByte(*cp)
+		putPlayerMobName(b[18:34], name, *cp)
+	} else {
+		copy(b[18:34], name)
 	}
 	for i, value := range mesh {
 		if i >= 18 {
@@ -226,6 +234,20 @@ func createMob(id uint16, name string, x, y uint16, mesh []uint16, anct []byte, 
 	putU16(b, 280, spawn)
 	copy(b[282:300], anct)
 	return b
+}
+
+// putPlayerMobName keeps CP at byte 12 and tags an optional thirteenth
+// name letter in byte 13. The remaining MOB metadata keeps its offsets.
+func putPlayerMobName(dst []byte, name string, cp int16) {
+	copy(dst, name)
+	dst[12] = CPNameByte(cp)
+	dst[13] = 0
+	if len(name) == 13 {
+		last := name[12]
+		if last >= 'A' && last <= 'Z' || last >= 'a' && last <= 'z' {
+			dst[13] = last | 0x80
+		}
+	}
 }
 
 // CharacterSelectionUpdate rebuilds the canonical four-character selection

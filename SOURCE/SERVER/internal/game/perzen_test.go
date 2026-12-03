@@ -8,9 +8,40 @@ import (
 	"time"
 
 	"wydgo/internal/data"
+	"wydgo/internal/lang"
 	"wydgo/internal/model"
 	"wydgo/internal/wire"
 )
+
+func TestPerzenMissingSphereUsesChannelLanguage(t *testing.T) {
+	for _, test := range []struct {
+		name, english, portuguese string
+	}{
+		{"Perzen_Normal", "Bring Perzen one Game Room Bead (Normal).", "Traga uma Esfera da Sorte (N) ao Perzen."},
+		{"Perzen_Myst", "Bring Perzen one Game Room Bead (Mystic).", "Traga uma Esfera da Sorte (M) ao Perzen."},
+		{"Perzen_Arc", "Bring Perzen one Game Room Bead (Arcane).", "Traga uma Esfera da Sorte (A) ao Perzen."},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			w, p, store, request := perzenFixture(t, test.name)
+			for _, language := range []lang.Language{lang.English, lang.Portuguese} {
+				w.language = language
+				want := test.english
+				if language == lang.Portuguese {
+					want = test.portuguese
+				}
+				w.onUseNPC(p.Session, request)
+				packets := readPvPTestPackets(t, p)
+				if len(packets) != 1 || wire.ParseHeader(packets[0]).Type != wire.OpMessagePanel ||
+					!bytes.Equal(packets[0][12:], wire.MessagePanel(want)[12:]) {
+					t.Fatalf("expected %q, got %q", want, packets)
+				}
+			}
+			if store.saves != 0 {
+				t.Fatal("missing sphere saved a mutation")
+			}
+		})
+	}
+}
 
 func perzenFixture(t *testing.T, name string) (*World, *Player, *craftStore, []byte) {
 	t.Helper()

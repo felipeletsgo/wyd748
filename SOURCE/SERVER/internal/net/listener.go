@@ -15,6 +15,9 @@ var connSeq atomic.Int64
 
 const defaultOutputQueueSize = 256
 
+// A moving player needs four scene packets. Keep one slot for control traffic.
+const minOutputQueueSize = 5
+
 // ListenerConfig holds only operational transport protections. Gameplay and
 // authentication rules stay in the World.
 type ListenerConfig struct {
@@ -105,9 +108,6 @@ func OriginLimitKey(ip string) (string, bool) {
 // limit starts only after the handshake and, on its own, does not protect
 // against Slowloris or descriptor exhaustion.
 func ListenWithConfig(addr string, cfg ListenerConfig, onConn func(*Session)) error {
-	if cfg.OutputQueueSize < 1 {
-		cfg.OutputQueueSize = defaultOutputQueueSize
-	}
 	ln, err := stdnet.Listen("tcp", addr)
 	if err != nil {
 		return err
@@ -122,6 +122,7 @@ func ServeListenerWithConfig(ln stdnet.Listener, cfg ListenerConfig, onConn func
 	if cfg.OutputQueueSize < 1 {
 		cfg.OutputQueueSize = defaultOutputQueueSize
 	}
+	cfg.OutputQueueSize = max(cfg.OutputQueueSize, minOutputQueueSize)
 	log.Printf("WYD-Go TMSrv listening on %s", ln.Addr())
 	limiter := newConnectionLimiter(cfg.MaxConnections, cfg.MaxConnectionsPerIP)
 	var acceptDelay time.Duration

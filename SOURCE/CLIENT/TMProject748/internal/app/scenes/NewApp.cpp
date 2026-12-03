@@ -29,7 +29,7 @@
 #include "../../ui/RenderControlList.h"
 #include <fstream>
 
-const char ClassName[4] = "WYD";
+const wchar_t ClassName[] = L"WYD";
 
 NewApp::NewApp()
 {
@@ -45,7 +45,6 @@ NewApp::NewApp()
 	m_pObjectManager = 0;
 	m_pSocketManager = 0;
 	g_pApp = this;
-	BASE_InitModuleDir();
 	BASE_InitializeHitRate();
 	BASE_ReadMessageBin();
 	LOG_INITIALIZELOG(LogFile_Path);
@@ -53,7 +52,6 @@ NewApp::NewApp()
 	// legacy UI/control path leaves a reproducible dump instead of only a
 	// generic Windows event entry.
 	WYD748_InstallDiagnostics();
-	sprintf(m_strWindowTitle, GameWindow_Title);
 	m_Winstate = 1;
 	china_bWrite = 0;
 	china_Playtime = -1;
@@ -257,7 +255,7 @@ HRESULT NewApp::Initialize(HINSTANCE hInstance, int nFull)
 
 	if (m_hWnd == nullptr)
 	{
-		WNDCLASS wndClass;
+		WNDCLASSW wndClass;
 		wndClass.style = 8;
 		wndClass.lpfnWndProc = WndProc;
 		wndClass.cbClsExtra = 0;
@@ -269,7 +267,7 @@ HRESULT NewApp::Initialize(HINSTANCE hInstance, int nFull)
 		wndClass.lpszMenuName = 0;
 		wndClass.lpszClassName = ClassName;
 
-		RegisterClass(&wndClass);
+		RegisterClassW(&wndClass);
 
 		const bool startFullscreen = m_bwFullScreen != 0;
 		m_bwFullScreen = 0;
@@ -281,10 +279,10 @@ HRESULT NewApp::Initialize(HINSTANCE hInstance, int nFull)
 		SetRect(&rc, 0, 0, m_dwScreenWidth, m_dwScreenHeight);
 		AdjustWindowRect(&rc, m_dwWindowStyle, 0);
 
-		m_hWnd = CreateWindowEx(
+		m_hWnd = CreateWindowExW(
 			0,
 			ClassName,
-			m_strWindowTitle,
+			GameWindow_Title,
 			m_dwWindowStyle,
 			0,
 			0,
@@ -399,7 +397,6 @@ HRESULT NewApp::InitDevice()
 	{
 		InitMusicList();
 		m_pBGMManager = new DS_SOUND_MANAGER(1, 30 * m_nMusic - 3000);
-		g_pApp->m_pBGMManager->SetVolume(0, g_pApp->m_pBGMManager->m_lBGMVolume);
 	}
 
 	m_pEventTranslator = new EventTranslator();
@@ -529,14 +526,14 @@ DWORD NewApp::Run()
 	double lastFrameStartMs = -1.0;
 
 	MSG msg = {};
-	PeekMessage(&msg, 0, 0, 0, 0);
+	PeekMessageW(&msg, 0, 0, 0, 0);
 	while (msg.message != WM_QUIT)
 	{
 		int bGotMsg = 0;
 		if (!m_bActive)
-			bGotMsg = GetMessage(&msg, 0, 0, 0);
+			bGotMsg = GetMessageW(&msg, 0, 0, 0);
 		else
-			bGotMsg = PeekMessage(&msg, 0, 0, 0, PM_REMOVE);
+			bGotMsg = PeekMessageW(&msg, 0, 0, 0, PM_REMOVE);
 
 		if (bGotMsg < 0)
 		{
@@ -550,10 +547,10 @@ DWORD NewApp::Run()
 			// still need Ctrl+C/V/X in either mode.
 			const bool useAccelerators = !premium_nell::Window::BlocksGameInput(m_hWnd) &&
 				(g_nKeyType == 1 || GetFocus() != m_hWnd);
-			if (!useAccelerators || !hAccel || !m_hWnd || TranslateAccelerator(m_hWnd, hAccel, &msg) == 0)
+			if (!useAccelerators || !hAccel || !m_hWnd || TranslateAcceleratorW(m_hWnd, hAccel, &msg) == 0)
 			{
 				TranslateMessage(&msg);
-				DispatchMessage(&msg);
+				DispatchMessageW(&msg);
 			}
 		}
 		else
@@ -767,6 +764,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
 	else
 		sprintf(g_szOS, "NT");
 
+	BASE_InitModuleDir();
 	g_ClientSettings = LoadClientSettings(ClientSettings_Path);
 	g_LightingProfile = LoadLightingProfile(LightingProfile_Path);
 	NewApp app;

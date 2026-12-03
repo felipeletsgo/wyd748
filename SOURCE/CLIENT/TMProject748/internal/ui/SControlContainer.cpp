@@ -46,12 +46,37 @@ void SControlContainer::DiscardFrameReferences()
 		render_control_list::Discard(list);
 }
 
-SControl* SControlContainer::MouseEventRoot() const
+SControl* SControlContainer::ActiveModalControl() const
 {
 	for (auto* control : m_pModalControl)
-		if (control && control->m_bVisible == 1 && control->m_bModal == 1)
+		if (control && !control->m_cDeleted && control->m_bVisible == 1 && control->m_bModal == 1)
 			return control;
+	return nullptr;
+}
+
+SControl* SControlContainer::MouseEventRoot() const
+{
+	if (auto* modal = ActiveModalControl())
+		return modal;
 	return m_pControlRoot;
+}
+
+SControl* SControlContainer::ActiveMessageBox() const
+{
+	auto* modal = ActiveModalControl();
+	return modal && modal->m_eCtrlType == CONTROL_TYPE::CTRL_TYPE_MESSAGEBOX ? modal : nullptr;
+}
+
+SControl* SControlContainer::InputFocusControl() const
+{
+	for (auto* control = m_pFocusControl; control; control = static_cast<SControl*>(control->m_pTop))
+	{
+		if (control->m_cDeleted || !control->m_bVisible)
+			break;
+		if (control == m_pControlRoot)
+			return m_pFocusControl;
+	}
+	return nullptr;
 }
 
 int SControlContainer::OnMouseEvent(unsigned int dwFlags, unsigned int wParam, int nX, int nY)
@@ -125,6 +150,9 @@ int SControlContainer::OnMouseEvent(unsigned int dwFlags, unsigned int wParam, i
 
 int SControlContainer::OnKeyDownEvent(unsigned int iKeyCode)
 {
+	if (ActiveMessageBox())
+		return 1;
+
 	auto pCurrentControl = m_pControlRoot;
 	auto pRootControl = m_pControlRoot;
 
@@ -163,6 +191,9 @@ int SControlContainer::OnKeyDownEvent(unsigned int iKeyCode)
 
 int SControlContainer::OnKeyUpEvent(unsigned int iKeyCode)
 {
+	if (ActiveMessageBox())
+		return 1;
+
 	// Mirror the depth-first traversal used by OnKeyDownEvent.  The imported
 	// source had both predicates inverted: it dispatched only deleted controls
 	// and then descended through this container's child instead of the current
@@ -204,24 +235,40 @@ int SControlContainer::OnKeyUpEvent(unsigned int iKeyCode)
 	return 0;
 }
 
+int SControlContainer::OnModalCharEvent(char iCharCode, int lParam)
+{
+	auto* modal = ActiveMessageBox();
+	if (!modal)
+		return 0;
+	modal->OnCharEvent(iCharCode, lParam);
+	return 1;
+}
+
 int SControlContainer::OnCharEvent(char iCharCode, int lParam)
 {
-	return m_pFocusControl == nullptr ? 0 : m_pFocusControl->OnCharEvent(iCharCode, lParam);
+	if (OnModalCharEvent(iCharCode, lParam))
+		return 1;
+	auto* focus = InputFocusControl();
+	return focus ? focus->OnCharEvent(iCharCode, lParam) : 0;
 }
 
 int SControlContainer::OnChangeIME()
 {
-	return m_pFocusControl == nullptr ? 0 : m_pFocusControl->OnChangeIME();
+	auto* focus = ActiveMessageBox() ? nullptr : InputFocusControl();
+	return focus ? focus->OnChangeIME() : 0;
 }
 
 int SControlContainer::OnIMEEvent(char* ipComposeString)
 {
-	return m_pFocusControl == nullptr ? 0 : m_pFocusControl->OnIMEEvent(ipComposeString);
+	if (ActiveMessageBox())
+		return 1;
+	auto* focus = InputFocusControl();
+	return focus ? focus->OnIMEEvent(ipComposeString) : 0;
 }
 
 void SControlContainer::SetFocusedControl(SControl* pControl)
 {
-	if (g_nKeyType != 1 || pControl && pControl->m_eCtrlType == CONTROL_TYPE::CTRL_TYPE_EDITABLETEXT)
+	if (!pControl || g_nKeyType != 1 || pControl->m_eCtrlType == CONTROL_TYPE::CTRL_TYPE_EDITABLETEXT)
 		ApplyFocus(pControl);
 }
 

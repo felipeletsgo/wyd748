@@ -3,10 +3,12 @@
 #include "../../application/AssetLoadValidation.h"
 #include "WeatherPacket.h"
 #include "WeatherPresentation.h"
+#include "../../wire/PlayerMobName.h"
 #include "TMFieldScene.h"
 #include "FieldSceneWorldSupport.h"
 #include "SGrid.h"
 #include "SControlContainer.h"
+#include "../../ui/controls/SMessageBox.h"
 #include "TMGlobal.h"
 #include "TMGround.h"
 #include "TMObjectContainer.h"
@@ -147,6 +149,8 @@ void TMFieldScene::SetVisiblePotal(int bShow, int nPos)
 	if (m_pPotalText3)
 		m_pPotalText3->SetText(strTmp3, 0);
 
+	if (bShow && m_pMyHuman)
+		m_pMyHuman->ClearSkillApproach();
 	pPotalPanel->SetVisible(bShow);
 	char szPotalPos[64]{};
 	sprintf(szPotalPos, "UI\\PotalPos.txt");
@@ -205,6 +209,14 @@ void TMFieldScene::SetVisiblePotal(int bShow, int nPos)
 	{
 		memset(&m_stPotalItem, 0, sizeof(m_stPotalItem));
 	}
+}
+
+void TMFieldScene::CancelPortalSelection()
+{
+	// The list owns only an unconfirmed scroll. The countdown owns a confirmed one.
+	if (m_stPotalItem.Header.ID)
+		m_pendingPortalItem.Cancel();
+	SetVisiblePotal(0, 0);
 }
 
 void TMFieldScene::SetVisibleMiniMap()
@@ -436,6 +448,28 @@ void TMFieldScene::SetWeather(int nWeather)
 	UpdateWeatherEffects();
 }
 
+void TMFieldScene::UpdateBerialAura(unsigned int now)
+{
+	m_berielAura.Release(now);
+	if (m_pMyHuman && m_pHumanContainer)
+	{
+		const auto& playerPos = m_pMyHuman->m_vecPosition;
+		for (auto node = m_pHumanContainer->m_pDown; node; node = node->m_pNextLink)
+		{
+			const auto* human = static_cast<const TMHuman*>(node);
+			if (human->m_nClass == beriel_aura::kGuardClass && !human->m_dwDelayDel && !human->m_cDie &&
+				beriel_aura::InRange(human->m_vecPosition.x - playerPos.x, human->m_vecPosition.y - playerPos.y))
+			{
+				m_berielAura.Refresh(now);
+				break;
+			}
+		}
+	}
+	g_nWeather = m_berielAura.Effective();
+	if (m_pGround)
+		RenderDevice::m_bDungeon = m_berielAura.DungeonClass(m_pGround->m_bDungeon);
+}
+
 void TMFieldScene::UpdateWeatherEffects()
 {
 	const int weather = m_pMyHuman ? weather_presentation::Resolve(m_berielAura.server,
@@ -510,10 +544,11 @@ int TMFieldScene::OnPacketCreateMobCompat(MSG_STANDARD* pStd)
 	pHuman->m_nTotalKill = 0;
 	pHuman->m_ucChaosLevel = pCreateMob->MobID < 1000
 		? static_cast<unsigned char>(pCreateMob->MobName[12]) : 75;
-	pCreateMob->MobName[15] = 0;
 	pCreateMob->Nick[25] = 0;
-	// Byte 12 carries player CP, not a name character. NPC names retain 15 bytes.
-	strncpy_s(pHuman->m_szName, pCreateMob->MobName, pCreateMob->MobID < 1000 ? 12 : 15);
+	if (pCreateMob->MobID < 1000)
+		player_mob_name::Decode(pCreateMob->MobName, pHuman->m_szName);
+	else
+		strncpy_s(pHuman->m_szName, pCreateMob->MobName, 15);
 	pHuman->SetTabLabel(pCreateMob->Nick, tabColor);
 
 	// Equipment and affects are copied before InitObject because the skin
@@ -615,7 +650,20 @@ int TMFieldScene::OnPacketWeather(MSG_STANDARDPARM* pStd)
 
 int TMFieldScene::OnPacketKefraPortalState(const kefra_portal::State* packet)
 {
-	return m_kefraPortal.Apply(packet, sizeof(kefra_portal::State)) ? 1 : 0;
+	if (!m_kefraPortal.Apply(packet, sizeof(kefra_portal::State)))
+		return 0;
+	if (!m_kefraPortal.IsOpen() && m_pMessageBox && m_pMessageBox->IsVisible() &&
+		m_pMessageBox->m_dwMessage == 16 && m_nLastPotal >= 0 &&
+		m_nLastPotal < static_cast<int>(_countof(g_TeleportTable)))
+	{
+		const auto& portal = g_TeleportTable[m_nLastPotal];
+		if (kefra_portal::IsPassagePromptCell(portal.nX, portal.nY))
+		{
+			CancelFieldConfirmation();
+			m_bTeleportMsg = 0;
+		}
+	}
+	return 1;
 }
 
 int TMFieldScene::OnPacketCreateItem(MSG_CreateItem* pMsg)

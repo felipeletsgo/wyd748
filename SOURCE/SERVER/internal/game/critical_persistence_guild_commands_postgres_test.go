@@ -76,7 +76,7 @@ func criticalGuildCommandPostgres(t *testing.T, operation string) {
 				target, _ = networkedTestPlayer(2, "JoinPG", p.X, p.Y)
 				w.players[target.Session], w.playersByID[target.ID] = target, target
 				w.updatePlayerSpatial(target)
-				target.GuildInviteFrom, target.GuildInviteUntil = 1, w.now().Add(guildInviteTTL)
+				target.setGuildInvitation(w.guilds.FindByID(1), w.now().Add(guildInviteTTL))
 			}
 			suffix := time.Now().UTC().Format("150405.000000000")
 			p.Account.Name, p.Char.Name = "guildcreatepg"+suffix, "CreatePG"

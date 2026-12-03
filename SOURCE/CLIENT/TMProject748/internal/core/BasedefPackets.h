@@ -731,12 +731,6 @@ static_assert(sizeof(MSG_RemoveMob) == kWorldStateParameterPacketSize,
 static_assert(offsetof(MSG_RemoveMob, RemoveType) == kWorldStateParameterValueOffset,
 	"WYD 7.48 RemoveMob value offset changed");
 
-struct MSG_SetHpMode
-{
-	MSG_STANDARD Header;
-	int Hp;
-	short Mode;
-};
 struct PacketRevDonate2 {
 	MSG_STANDARD Header;
 
@@ -907,14 +901,6 @@ struct MSG_RandomQuiz
 	MSG_STANDARD Header;
 	char Question[128];
 	char Answer[4][32];
-};
-
-struct MSG_LongMessagePanel
-{
-	MSG_STANDARD Header;
-	short Parm1;
-	short Parm2;
-	char Line[4][128];
 };
 
 constexpr auto MSG_DropItem_Opcode = 0x272;

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -33,11 +34,11 @@ func TestApplyPostgresSchemaFreshAndCurrentVersion(t *testing.T) {
 	defer admin.Close(context.Background())
 	identifier := pgx.Identifier{schema}.Sanitize()
 	if _, err := admin.Exec(ctx, "CREATE SCHEMA "+identifier); err != nil {
-		t.Fatalf("create isolated migration schema: %v", err)
+		t.Fatalf("create isolated schema: %v", err)
 	}
-	t.Cleanup(func() {
+	defer func() {
 		_, _ = admin.Exec(context.Background(), "DROP SCHEMA "+identifier+" CASCADE")
-	})
+	}()
 
 	poolConfig, err := pgxpool.ParseConfig(url)
 	if err != nil {
@@ -50,15 +51,22 @@ func TestApplyPostgresSchemaFreshAndCurrentVersion(t *testing.T) {
 		t.Fatal("could not open isolated schema pool")
 	}
 	defer pool.Close()
-	if err := applyPostgresSchema(ctx, pool); err != nil {
-		t.Fatalf("apply fresh schema migrations: %v", err)
+	ready := make(chan error, 2)
+	for range 2 {
+		go func() { ready <- applyPostgresSchema(ctx, pool) }()
+	}
+	for range 2 {
+		if err := <-ready; err != nil {
+			t.Fatalf("initialize fresh schema concurrently: %v", err)
+		}
 	}
 	var version int
-	if err := pool.QueryRow(ctx, "SELECT COALESCE(MAX(version),0) FROM schema_migrations").Scan(&version); err != nil {
+	var markers int
+	if err := pool.QueryRow(ctx, "SELECT COALESCE(MAX(version),0), count(*) FROM schema_migrations").Scan(&version, &markers); err != nil {
 		t.Fatal(err)
 	}
-	if version != postgresSchemaVersion {
-		t.Fatalf("schema version=%d, want %d", version, postgresSchemaVersion)
+	if version != postgresSchemaVersion || markers != 1 {
+		t.Fatalf("schema version=%d and markers=%d, want %d and one marker", version, markers, postgresSchemaVersion)
 	}
 	st := newPostgresStore(pool, PostgresConfig{})
 	state := &model.InstanceStateSnapshot{Version: model.InstanceStateVersion,
@@ -82,6 +90,29 @@ func TestApplyPostgresSchemaFreshAndCurrentVersion(t *testing.T) {
 	}
 	if err := applyPostgresSchema(ctx, pool); err == nil {
 		t.Fatal("newer schema version was accepted")
+	}
+}
+
+func TestApplyPostgresSchemaRejectsOldVersionWithoutChangingData(t *testing.T) {
+	pool, ctx := newSchemaBootstrapPool(t)
+	if _, err := pool.Exec(ctx, `CREATE TABLE schema_migrations(version int PRIMARY KEY);
+		INSERT INTO schema_migrations VALUES (21);
+		CREATE TABLE accounts(name_key text PRIMARY KEY);
+		INSERT INTO accounts VALUES ('old-account');`); err != nil {
+		t.Fatal(err)
+	}
+	if err := applyPostgresSchema(ctx, pool); err == nil || !strings.Contains(err.Error(), "schema v21") {
+		t.Fatalf("old schema returned %v", err)
+	}
+	var version, accounts int
+	var created bool
+	if err := pool.QueryRow(ctx, `SELECT MAX(version),
+		(SELECT count(*) FROM accounts WHERE name_key = 'old-account'),
+		to_regclass('channel_tickets') IS NOT NULL FROM schema_migrations`).Scan(&version, &accounts, &created); err != nil {
+		t.Fatal(err)
+	}
+	if version != 21 || accounts != 1 || created {
+		t.Fatalf("old database changed: version=%d accounts=%d ticket table=%t", version, accounts, created)
 	}
 }
 

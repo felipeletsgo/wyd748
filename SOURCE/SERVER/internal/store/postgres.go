@@ -22,6 +22,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"wydgo/internal/control"
 	"wydgo/internal/model"
 )
 
@@ -46,11 +47,8 @@ var postgresAccountNotesSchema string
 //go:embed postgres_npc_definitions.sql
 var postgresNPCDefinitionsSchema string
 
-//go:embed postgres_npc_exact_names.sql
-var postgresNPCExactNamesSchema string
-
 const postgresWriteQueueSize = 2048
-const postgresSchemaVersion = 20
+const postgresSchemaVersion = 22
 const postgresOperationTimeout = 10 * time.Second
 const postgresStartupTimeout = 30 * time.Second
 const postgresAutosaveBatchSize = 64
@@ -96,6 +94,9 @@ type PostgresConfig struct {
 	// each channel runs in its own process (W9 phase 5). 0 fences every game
 	// process.
 	FenceChannel byte
+	// InstanceChannel scopes instance reads and writes for a single-channel
+	// game process. Zero allows the full aggregate.
+	InstanceChannel byte
 }
 
 type postgresItem struct {
@@ -141,11 +142,16 @@ type postgresWriteJob struct {
 	seq uint64
 	// account marks an account autosave and lets the worker merge several
 	// snapshots into one transaction. run is for charstate and other jobs.
-	account   *accountSnapshot
-	charState *postgresCharStateSnapshot
-	run       func() error
-	done      chan struct{}
-	retry     uint8
+	account          *accountSnapshot
+	charState        *postgresCharStateSnapshot
+	run              func() error
+	done             chan struct{}
+	retry            uint8
+	latestDerivedSeq *atomic.Uint64
+}
+
+func (job postgresWriteJob) supersededDerived() bool {
+	return job.latestDerivedSeq != nil && job.latestDerivedSeq.Load() != job.seq
 }
 
 // PostgresStore is the authoritative production persistence. The account lives
@@ -167,20 +173,20 @@ type PostgresStore struct {
 	latestStateSeq   map[string]uint64
 	writeSeq         atomic.Uint64
 	coalesced        atomic.Uint64
-	guildExportGen   atomic.Uint64
+	guildExportSeq   atomic.Uint64
 
 	// Shared exports reread committed guild rows after local or peer writes.
 	sharedGuildExportWake chan struct{}
-	// instanceExportGen coalesces rollback exports of the instance rows (W8).
-	instanceExportGen atomic.Uint64
-	// guildStateExportGen coalesces exports of the guild rows (W8).
-	guildStateExportGen atomic.Uint64
+
+	// guildStateExportSeq coalesces exports of the guild rows (W8).
+	guildStateExportSeq atomic.Uint64
 	// gameInstance names this process for instance fencing and account
 	// leases (W9). It is empty for tools and panels. leaseProcess is set once
 	// the process registers for leases; account writes are then fenced.
 	gameInstance     string
 	leaseProcess     atomic.Pointer[string]
 	fenceChannel     byte
+	instanceChannel  byte
 	guildSync        atomic.Bool
 	closeOnce        sync.Once
 	closed           bool
@@ -267,17 +273,17 @@ func NewPostgresStore(ctx context.Context, cfg PostgresConfig) (*PostgresStore, 
 	if err != nil {
 		return nil, err
 	}
-	if instance != "" {
-		if _, err := fencePreviousGameInstances(ctx, pool, instance, cfg.FenceChannel); err != nil {
-			pool.Close()
-			return nil, err
-		}
-	}
 	startupContext, cancelStartup := context.WithTimeout(ctx, postgresStartupTimeout)
 	defer cancelStartup()
 	if err := applyPostgresSchema(startupContext, pool); err != nil {
 		pool.Close()
 		return nil, fmt.Errorf("store: apply PostgreSQL schema: %w", err)
+	}
+	if instance != "" {
+		if _, err := fencePreviousGameInstances(ctx, pool, instance, cfg.FenceChannel); err != nil {
+			pool.Close()
+			return nil, err
+		}
 	}
 	s := newPostgresStore(pool, cfg)
 	s.gameInstance, s.fenceChannel = instance, cfg.FenceChannel
@@ -287,7 +293,7 @@ func NewPostgresStore(ctx context.Context, cfg PostgresConfig) (*PostgresStore, 
 }
 
 // NewPostgresReadOnlyStore opens only the read path used to import a template
-// account from another database. It applies no migrations, starts no
+// account from another database. It installs no schema, starts no
 // persistence worker and cannot lock or change the source database.
 func NewPostgresReadOnlyStore(ctx context.Context, cfg PostgresConfig) (*PostgresStore, error) {
 	pool, err := openPostgresPool(ctx, cfg)
@@ -343,6 +349,7 @@ func newPostgresStore(pool *pgxpool.Pool, cfg PostgresConfig) *PostgresStore {
 		overflowRuns:     make(map[string]postgresWriteJob),
 		operationTimeout: operationTimeout(cfg),
 		readTimeout:      readTimeout(cfg),
+		instanceChannel:  cfg.InstanceChannel,
 	}
 }
 
@@ -361,145 +368,55 @@ func readTimeout(cfg PostgresConfig) time.Duration {
 }
 
 func applyPostgresSchema(ctx context.Context, pool *pgxpool.Pool) error {
-	conn, err := pool.Acquire(ctx)
+	tx, err := pool.Begin(ctx)
 	if err != nil {
 		return err
 	}
-	defer conn.Release()
-	if _, err := conn.Exec(ctx, `SELECT pg_advisory_lock($1)`, postgresSchemaAdvisoryLock); err != nil {
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, postgresSchemaAdvisoryLock); err != nil {
 		return err
 	}
-	defer func() {
-		_, _ = conn.Exec(context.Background(),
-			`SELECT pg_advisory_unlock($1)`, postgresSchemaAdvisoryLock)
-	}()
-	// The embedded schema includes the initial migration of the JSON payloads.
-	// Once done, running it again on every boot only rescans every account and
-	// can delay the server by tens of seconds on a load-test database. Check the
-	// version under the same advisory lock and run the full DDL only when the
-	// table is missing or outdated.
-	var currentVersion int
-	if err := conn.QueryRow(ctx,
-		`SELECT COALESCE(MAX(version),0) FROM schema_migrations`).Scan(&currentVersion); err == nil {
-		if currentVersion == postgresSchemaVersion {
-			return nil
-		}
-		if currentVersion > postgresSchemaVersion {
-			return fmt.Errorf("schema v%d; this binary requires v%d", currentVersion, postgresSchemaVersion)
-		}
-	}
-	// Upgrading v6+ adds read views, staff tables and their markers. Do not replay the
-	// historical account migration or rewrite any live character snapshot.
-	if currentVersion < 6 {
-		if _, err := conn.Exec(ctx, postgresSchema); err != nil {
-			return err
-		}
-	}
-	if currentVersion < 7 {
-		if _, err := conn.Exec(ctx, postgresProgressionSchema); err != nil {
-			return err
-		}
-	}
-	if _, err := conn.Exec(ctx, postgresGuildPublicSchema); err != nil {
+
+	var installed bool
+	if err := tx.QueryRow(ctx, `SELECT to_regclass(format('%I.schema_migrations', current_schema())) IS NOT NULL`).Scan(&installed); err != nil {
 		return err
 	}
-	if currentVersion < 9 {
-		if _, err := conn.Exec(ctx, postgresStaffOpsSchema); err != nil {
+	if installed {
+		var version int
+		if err := tx.QueryRow(ctx, `SELECT COALESCE(MAX(version),0) FROM schema_migrations`).Scan(&version); err != nil {
 			return err
 		}
+		if version != postgresSchemaVersion {
+			return fmt.Errorf("schema v%d; this binary requires v%d in a new database", version, postgresSchemaVersion)
+		}
+		return tx.Commit(ctx)
 	}
-	if currentVersion < 10 {
-		if _, err := conn.Exec(ctx, postgresAccountHistorySchema); err != nil {
-			return err
-		}
-	}
-	if currentVersion < 11 {
-		if _, err := conn.Exec(ctx, postgresAccountNotesSchema); err != nil {
-			return err
-		}
-	}
-	if currentVersion < 13 {
-		if _, err := conn.Exec(ctx, postgresNPCDefinitionsSchema); err != nil {
-			return err
-		}
-	}
-	if currentVersion < 14 {
-		if _, err := conn.Exec(ctx, postgresNPCExactNamesSchema); err != nil {
-			return err
-		}
-	}
-	if currentVersion < 15 {
-		// W8: split the instance aggregate into participant rows atomically.
-		tx, err := conn.Begin(ctx)
-		if err != nil {
-			return err
-		}
-		if err := migrateInstanceRows(ctx, tx); err != nil {
-			_ = tx.Rollback(context.Background())
-			return err
-		}
-		if _, err := tx.Exec(ctx, `INSERT INTO schema_migrations(version) VALUES (15) ON CONFLICT (version) DO NOTHING`); err != nil {
-			_ = tx.Rollback(context.Background())
-			return err
-		}
-		if err := tx.Commit(ctx); err != nil {
-			return err
-		}
-	}
-	if currentVersion < 16 {
-		// W8: split the guild registry into participant rows atomically.
-		tx, err := conn.Begin(ctx)
-		if err != nil {
-			return err
-		}
-		if err := migrateGuildRows(ctx, tx); err != nil {
-			_ = tx.Rollback(context.Background())
-			return err
-		}
-		if _, err := tx.Exec(ctx, `INSERT INTO schema_migrations(version) VALUES (16) ON CONFLICT (version) DO NOTHING`); err != nil {
-			_ = tx.Rollback(context.Background())
-			return err
-		}
-		if err := tx.Commit(ctx); err != nil {
-			return err
-		}
-	}
-	if currentVersion < 17 {
-		// W9 phase 1: account ownership leases shared by game processes.
-		if _, err := conn.Exec(ctx, postgresAccountLeasesSchema+`
-			INSERT INTO schema_migrations(version) VALUES (17) ON CONFLICT (version) DO NOTHING;`); err != nil {
-			return err
-		}
-	}
-	if currentVersion < 18 {
-		// W9 phase 2: durable channel transfer tickets.
-		if _, err := conn.Exec(ctx, postgresChannelTicketsSchema+`
-			INSERT INTO schema_migrations(version) VALUES (18) ON CONFLICT (version) DO NOTHING;`); err != nil {
-			return err
-		}
-	}
-	if currentVersion < 19 {
-		// W9 phase 4: cross-process channel messages.
-		if _, err := conn.Exec(ctx, postgresChannelMessagesSchema+`
-			INSERT INTO schema_migrations(version) VALUES (19) ON CONFLICT (version) DO NOTHING;`); err != nil {
-			return err
-		}
-	}
-	if currentVersion < 20 {
-		// W9 phase 5: guild names stay unique across game processes.
-		if _, err := conn.Exec(ctx, postgresGuildNamesSchema+`
-			INSERT INTO schema_migrations(version) VALUES (20) ON CONFLICT (version) DO NOTHING;`); err != nil {
-			return err
-		}
-	}
-	var version int
-	if err := conn.QueryRow(ctx, `SELECT COALESCE(MAX(version),0) FROM schema_migrations`).Scan(&version); err != nil {
+
+	var occupied bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (
+		SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+		WHERE n.nspname = current_schema() AND c.relkind IN ('r','p','v','m','f','S')
+	)`).Scan(&occupied); err != nil {
 		return err
 	}
-	if version != postgresSchemaVersion {
-		return fmt.Errorf("schema v%d; this binary requires v%d", version, postgresSchemaVersion)
+	if occupied {
+		return errors.New("store: PostgreSQL schema is not empty and has no version")
 	}
-	return nil
+	for _, ddl := range []string{
+		postgresSchema, postgresProgressionSchema, postgresGuildPublicSchema,
+		postgresStaffOpsSchema, postgresAccountHistorySchema, postgresAccountNotesSchema,
+		postgresNPCDefinitionsSchema, postgresInstanceRowsSchema, postgresGuildRowsSchema,
+		postgresAccountLeasesSchema, postgresChannelTicketsSchema, postgresChannelMessagesSchema,
+		postgresMaintenanceSchema,
+	} {
+		if _, err := tx.Exec(ctx, ddl); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO schema_migrations(version) VALUES ($1)`, postgresSchemaVersion); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }
 
 func (s *PostgresStore) persistLoop() {
@@ -636,7 +553,7 @@ func (s *PostgresStore) persistLoop() {
 			}
 			continue
 		}
-		if job.run != nil {
+		if job.run != nil && !job.supersededDerived() {
 			if err := job.run(); err != nil {
 				metricPostgresFailures.Add(1)
 				log.Printf("store PostgreSQL: %s: %v", job.label, err)
@@ -654,6 +571,9 @@ func (s *PostgresStore) enqueue(job postgresWriteJob) error {
 		return errors.New("store: PostgreSQL closed")
 	}
 	job = s.stampWriteJob(job)
+	if job.supersededDerived() {
+		return nil
+	}
 	select {
 	case s.writeQueue <- job:
 		s.updateAsyncMetrics()
@@ -677,7 +597,9 @@ func (s *PostgresStore) enqueue(job postgresWriteJob) error {
 		}
 		s.overflowState[job.charState.uid] = job
 	case job.run != nil:
-		s.overflowRuns[job.label] = job
+		if pending := s.overflowRuns[job.label]; job.seq > pending.seq {
+			s.overflowRuns[job.label] = job
+		}
 	default:
 		s.overflowMu.Unlock()
 		return errors.New("store: queue full for a persistence barrier")
@@ -688,11 +610,14 @@ func (s *PostgresStore) enqueue(job postgresWriteJob) error {
 }
 
 func (s *PostgresStore) stampWriteJob(job postgresWriteJob) postgresWriteJob {
-	if job.seq == 0 {
-		job.seq = s.writeSeq.Add(1)
-	}
 	s.orderMu.Lock()
 	defer s.orderMu.Unlock()
+	if job.seq == 0 {
+		job.seq = s.writeSeq.Add(1)
+		if job.latestDerivedSeq != nil {
+			job.latestDerivedSeq.Store(job.seq)
+		}
+	}
 	if job.account != nil {
 		if s.latestAccountSeq == nil {
 			s.latestAccountSeq = make(map[string]uint64)
@@ -788,7 +713,7 @@ func (s *PostgresStore) updateAsyncMetrics() {
 }
 
 func (s *PostgresStore) retryDerived(job postgresWriteJob) {
-	if job.run == nil {
+	if job.run == nil || job.supersededDerived() {
 		return
 	}
 	if job.retry < 6 {
@@ -817,13 +742,10 @@ func (s *PostgresStore) scheduleGuildExport(guilds *model.GuildRegistry) {
 	}
 	path := s.guildsTxtPath
 	payload := append([]byte(nil), guilds.GuildsTxt(0, 0)...)
-	generation := s.guildExportGen.Add(1)
 	_ = s.enqueue(postgresWriteJob{
-		label: "export Guilds.txt",
+		label:            "export Guilds.txt",
+		latestDerivedSeq: &s.guildExportSeq,
 		run: func() error {
-			if s.guildExportGen.Load() != generation {
-				return nil // a newer state already replaced this artifact.
-			}
 			if err := writeFileAtomic(path, payload); err != nil {
 				return fmt.Errorf("store: exportar Guilds.txt: %w", err)
 			}
@@ -1033,16 +955,24 @@ func isUniqueViolation(err error) bool {
 }
 
 func (s *PostgresStore) postgresContext() (context.Context, context.CancelFunc) {
+	return s.postgresOperationContext(context.Background())
+}
+
+func (s *PostgresStore) postgresOperationContext(parent context.Context) (context.Context, context.CancelFunc) {
 	timeout := s.operationTimeout
 	if timeout <= 0 {
 		timeout = postgresOperationTimeout
 	}
-	return context.WithTimeout(context.Background(), timeout)
+	return context.WithTimeout(parent, timeout)
 }
 
 // postgresReadContext bounds a read, including pool acquisition, with the read
 // budget. A slow read must not inherit the shorter critical write deadline.
 func (s *PostgresStore) postgresReadContext() (context.Context, context.CancelFunc) {
+	return s.postgresReadOperationContext(context.Background())
+}
+
+func (s *PostgresStore) postgresReadOperationContext(parent context.Context) (context.Context, context.CancelFunc) {
 	timeout := s.readTimeout
 	if timeout <= 0 {
 		timeout = s.operationTimeout
@@ -1050,7 +980,7 @@ func (s *PostgresStore) postgresReadContext() (context.Context, context.CancelFu
 	if timeout <= 0 {
 		timeout = postgresOperationTimeout
 	}
-	return context.WithTimeout(context.Background(), timeout)
+	return context.WithTimeout(parent, timeout)
 }
 
 // observePostgresRead counts read timeouts apart from other read failures.
@@ -1528,7 +1458,7 @@ func (s *PostgresStore) ReadAccountDirectory(ctx context.Context, search, cursor
 	}
 	search = strings.ToLower(strings.TrimSpace(search))
 	cursor = strings.ToLower(strings.TrimSpace(cursor))
-	if !validDirectoryKey(search, true) || !validDirectoryKey(cursor, true) || limit < 1 || limit > 50 {
+	if !ValidAccountDirectoryQuery(search, cursor, limit) {
 		return AccountDirectoryPageSnapshot{}, errors.New("store: invalid account query")
 	}
 	if s == nil || s.pool == nil {
@@ -1588,21 +1518,16 @@ func (s *PostgresStore) ReadAccountDirectory(ctx context.Context, search, cursor
 	return page, nil
 }
 
-func validDirectoryKey(value string, allowEmpty bool) bool {
-	if value == "" {
-		return allowEmpty
-	}
-	if len(value) > 12 {
+// ValidAccountDirectoryQuery checks normalized search and cursor values.
+// Search can contain a full character name. The cursor is an account key.
+func ValidAccountDirectoryQuery(search, cursor string, limit int) bool {
+	if len(search) > model.CharacterNameMaxLength || (cursor != "" && !control.ValidAccountKey(cursor)) ||
+		limit < 1 || limit > 50 {
 		return false
 	}
-	for i := 0; i < len(value); i++ {
-		if value[i] < 'a' || value[i] > 'z' {
-			if value[i] < '0' || value[i] > '9' {
-				return false
-			}
-		}
-	}
-	return true
+	return strings.IndexFunc(search, func(r rune) bool {
+		return !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9')
+	}) < 0
 }
 
 func (s *PostgresStore) saveSnapshots(snapshots []*accountSnapshot) error {
@@ -1744,8 +1669,18 @@ func (s *PostgresStore) LoadGuilds() (*model.GuildRegistry, error) {
 func (s *PostgresStore) LoadInstanceState() (*model.InstanceStateSnapshot, error) {
 	ctx, cancel := s.postgresReadContext()
 	defer cancel()
-	// Participant rows are authoritative since schema v15 (W8).
-	return loadInstanceRows(ctx, s.pool)
+	// A settlement can move a reward from a runtime row to a channel row.
+	// Read both sets of participant rows from the same snapshot.
+	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	state, err := loadInstanceRowsForChannel(ctx, tx, s.instanceChannel)
+	if err != nil {
+		return nil, err
+	}
+	return state, tx.Commit(ctx)
 }
 
 func (s *PostgresStore) SaveInstanceState(state *model.InstanceStateSnapshot) error {
@@ -1765,11 +1700,10 @@ func (s *PostgresStore) SaveInstanceState(state *model.InstanceStateSnapshot) er
 	}
 	defer release()
 	if err := s.withSerializableTx(func(ctx context.Context, tx pgx.Tx) error {
-		return writeInstanceRows(ctx, tx, state, nil)
+		return s.writeOwnedInstanceRows(ctx, tx, state, nil, false)
 	}); err != nil {
 		return err
 	}
-	s.scheduleInstanceExport()
 	return nil
 }
 
@@ -1822,15 +1756,12 @@ func (s *PostgresStore) saveGameStateWithInstanceState(state *model.InstanceStat
 			}
 		}
 		if state != nil {
-			return writeInstanceRows(ctx, tx, state, nil)
+			return s.writeOwnedInstanceRows(ctx, tx, state, nil, len(snapshots) != 0)
 		}
 		return nil
 	})
 	if err != nil {
 		return err
-	}
-	if state != nil {
-		s.scheduleInstanceExport()
 	}
 	if guilds != nil && (s.guildsTxtPath != "" || s.sharedGuildExportWake != nil) {
 		// Guilds.txt is a derived artifact: the PostgreSQL commit above is the

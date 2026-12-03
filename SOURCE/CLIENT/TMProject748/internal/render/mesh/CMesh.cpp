@@ -109,7 +109,7 @@ int CMesh::Render(const WydMATRIX& world, bool bright, bool modulateTextureAlpha
     if (const auto hand = HandAttachment(*this))
     {
         const int part = *hand;
-        if ((part >= 13 && part < 1000) || (part > 2700 && part <= 3000))
+        if ((part >= 13 && part < 1000) || (part > 2700 && part < MAX_COMMON_MESH))
         {
             if (auto* equipment = g_pMeshManager->GetCommonMeshData(part, 0, 20_min))
                 renderer->DrawEquipment(*this, *equipment, part, world, cAlpha, bright, *g_pDevice, *g_pTextureManager);

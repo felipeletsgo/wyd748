@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "FrameRenderer11.h"
 
+#include "LegacyDrawState11.h"
 #include "TextureUpload11.h"
 #include "RenderDevice.h"
 #include "Structures.h"
@@ -91,19 +92,6 @@ textured_draw11::TerrainFog SurfaceFog(const DirectX::XMFLOAT4X4& worldView, con
 {
     const auto& fog = reference.SceneFog();
     return {Rgb(fog.color), {worldView._13, worldView._23, worldView._33, worldView._43}, fog.start, fog.end};
-}
-
-Blend SkinBlend(const RenderDevice& reference, bool forceBlend = false)
-{
-    const auto& state = reference.m_dwRenderStateList;
-    if (!forceBlend && state[D3DRS_ALPHABLENDENABLE] != TRUE) return Blend::Opaque;
-    const bool sourceAlpha = state[D3DRS_SRCBLEND] == D3DBLEND_SRCALPHA;
-    if (state[D3DRS_DESTBLEND] == D3DBLEND_DESTCOLOR) {
-        if (sourceAlpha) return Blend::SourceAlphaDestinationColor;
-        return state[D3DRS_SRCBLEND] == D3DBLEND_SRCCOLOR ? Blend::SquareColors : Blend::DestinationColor;
-    }
-    if (state[D3DRS_DESTBLEND] == D3DBLEND_ONE) return sourceAlpha ? Blend::Additive : Blend::AdditiveOne;
-    return sourceAlpha ? Blend::Alpha : Blend::Premultiplied;
 }
 
 textured_draw11::Depth WorldDepth(const RenderDevice& reference, bool allowWrite)
@@ -394,10 +382,7 @@ void FrameRenderer11::DrawGround(const WydMATRIX& worldView, const WydMaterial& 
         else if (state[D3DRS_SRCBLEND] == D3DBLEND_SRCALPHA)
             style.blend = textured_draw11::Blend::Alpha;
     }
-    if (state[D3DRS_CULLMODE] == D3DCULL_CCW)
-        style.cull = textured_draw11::Cull::CounterClockwise;
-    else if (state[D3DRS_CULLMODE] == D3DCULL_CW)
-        style.cull = textured_draw11::Cull::Clockwise;
+    style.cull = legacy_draw_state11::CullMode(state[D3DRS_CULLMODE]);
     if (state[D3DRS_FOGENABLE] == TRUE) {
         DirectX::XMFLOAT4X4 view;
         DirectX::XMStoreFloat4x4(&view, Matrix(worldView));
@@ -566,7 +551,7 @@ void FrameRenderer11::DrawEffectMesh(TMMesh& mesh, const WydMATRIX& world, const
         }
         if (texture || !effectTextures)
             DrawIfFrameReady11(drawResult_, [&] {
-                return pipeline_.DrawWorldMesh(Context(), *geometry, 3 * range.FaceStart, 3 * range.FaceCount,
+                return pipeline_.DrawWorldMesh(Context(), *geometry, range.FirstIndex(), 3 * range.FaceCount,
                     texture, transform, viewport.Width, viewport.Height, pass, style);
             });
     }
@@ -599,7 +584,7 @@ void FrameRenderer11::DrawLitEffectMesh(TMMesh& mesh, const WydMATRIX& world, bo
     EffectStyle style;
     style.blend = translucent ? Blend::Premultiplied : Blend::Opaque;
     const auto cull = translucent ? D3DCULL_CCW : state[D3DRS_CULLMODE];
-    style.cull = cull == D3DCULL_CCW ? Cull::CounterClockwise : cull == D3DCULL_CW ? Cull::Clockwise : Cull::None;
+    style.cull = legacy_draw_state11::CullMode(cull);
     style.textureAlphaOnly = true;
     style.fog = state[D3DRS_FOGENABLE] == TRUE;
     style.retention = 180000;
@@ -615,9 +600,8 @@ FrameRenderer11::EffectStyle FrameRenderer11::InheritEffectStyle(const RenderDev
     using namespace textured_draw11;
     const auto& state = reference.m_dwRenderStateList;
     EffectStyle style;
-    style.blend = SkinBlend(reference, forceBlend);
-    style.cull = state[D3DRS_CULLMODE] == D3DCULL_CCW ? Cull::CounterClockwise :
-        state[D3DRS_CULLMODE] == D3DCULL_CW ? Cull::Clockwise : Cull::None;
+    style.blend = legacy_draw_state11::SkinBlend(state, forceBlend);
+    style.cull = legacy_draw_state11::CullMode(state[D3DRS_CULLMODE]);
     style.textureAlphaOnly = true;
     style.fog = state[D3DRS_FOGENABLE] == TRUE;
     style.retention = 180000;
@@ -721,7 +705,7 @@ void FrameRenderer11::DrawSky(TMMesh& mesh, const WydMATRIX& world, int transiti
         if (!range.FaceCount) continue;
         auto* texture = MeshTexture(mesh.m_nTextureIndex[i], true, mesh.m_dwShowTime, textures);
         if (texture)
-            drawResult_ = pipeline_.DrawWorldMesh(Context(), *geometry, 3 * range.FaceStart, 3 * range.FaceCount,
+            drawResult_ = pipeline_.DrawWorldMesh(Context(), *geometry, range.FirstIndex(), 3 * range.FaceCount,
                 texture, transform, viewport.Width, viewport.Height, pass, style);
     }
 }
@@ -777,10 +761,7 @@ void FrameRenderer11::DrawStaticObject(TMMesh& mesh, float x, float y, float z, 
         style.surface.fog = SurfaceFog(style.objectToView, reference);
     style.surface.anisotropy = reference.m_worldAnisotropy;
     const DWORD cull = reverseCull ? D3DCULL_CCW : reference.m_dwRenderStateList[D3DRS_CULLMODE];
-    if (cull == D3DCULL_CCW)
-        style.surface.cull = Cull::CounterClockwise;
-    else if (cull == D3DCULL_CW)
-        style.surface.cull = Cull::Clockwise;
+    style.surface.cull = legacy_draw_state11::CullMode(cull);
     style.textureAlphaOnly = !fade;
     PassState pass;
     pass.blend = fade || cutout ? Blend::Alpha : Blend::Opaque;
@@ -795,7 +776,7 @@ void FrameRenderer11::DrawStaticObject(TMMesh& mesh, float x, float y, float z, 
         style.minAlpha = StaticObjectMinAlpha(alpha, cutout, fade, reference.m_iVGAID, reference.m_dwBitCount);
         auto* texture = MeshTexture(textureIndex, false, (std::max)(mesh.m_dwShowTime, 10000u), textures);
         if (SUCCEEDED(drawResult_))
-            drawResult_ = pipeline_.DrawWorldMesh(Context(), *geometry, 3 * range.FaceStart, 3 * range.FaceCount,
+            drawResult_ = pipeline_.DrawWorldMesh(Context(), *geometry, range.FirstIndex(), 3 * range.FaceCount,
                 texture, transform, width_, height_, pass, style);
     }
     if (SUCCEEDED(drawResult_)) ++drawnObjects_;
@@ -875,7 +856,7 @@ void FrameRenderer11::DrawEquipment(const CMesh& attachment, TMMesh& mesh, int p
         style.overlayScroll = static_cast<float>(g_pTimerManager->GetServerTime() % scrollPeriod) / scrollPeriod;
     style.scrollOverlayFromBase = !hasSecondUv || special || attachment.m_sMultiType > 0;
     PassState pass;
-    pass.blend = SkinBlend(reference);
+    pass.blend = legacy_draw_state11::SkinBlend(state);
     if (bright && skin.m_cDefaultAlpha == 1 && pass.blend != Blend::Opaque)
         pass.blend = Blend::SquareColors;
     pass.depth = state[D3DRS_ZENABLE] == D3DZB_FALSE ? Depth::Disabled :
@@ -889,7 +870,7 @@ void FrameRenderer11::DrawEquipment(const CMesh& attachment, TMMesh& mesh, int p
         if (!range.FaceCount) continue;
         auto* texture = MeshTexture(mesh.m_nTextureIndex[i], false, showTime, textures);
         if (SUCCEEDED(drawResult_))
-            drawResult_ = pipeline_.DrawWorldMesh(Context(), *geometry, special ? range.FaceStart : 3 * range.FaceStart,
+            drawResult_ = pipeline_.DrawWorldMesh(Context(), *geometry, range.FirstIndex(),
                 3 * range.FaceCount, texture, transform, viewport.Width, viewport.Height, pass, style);
     }
     if (SUCCEEDED(drawResult_)) ++drawnSkinParts_;
@@ -981,7 +962,7 @@ void FrameRenderer11::DrawInventory(TMMesh& mesh, const WydMATRIX& world, const 
         const int index = ankh && i == 0 ? 204 : mesh.m_nTextureIndex[i];
         auto* texture = MeshTexture(textureOffset + index, ankh, retention, textures);
         if (SUCCEEDED(drawResult_))
-            drawResult_ = pipeline_.DrawWorldMesh(Context(), *geometry, 3 * range.FaceStart, 3 * range.FaceCount,
+            drawResult_ = pipeline_.DrawWorldMesh(Context(), *geometry, range.FirstIndex(), 3 * range.FaceCount,
                 texture, transform, viewport.Width, viewport.Height, pass, style);
     }
 }
@@ -1052,7 +1033,7 @@ void FrameRenderer11::DrawSkin(const CMesh& mesh, int textureIndex, char alpha, 
     auto* texture = MeshTexture(textureIndex, false, 10000, textures);
     PassState pass;
     pass.skin = &palette;
-    pass.blend = SkinBlend(reference);
+    pass.blend = legacy_draw_state11::SkinBlend(state);
     pass.depth = state[D3DRS_ZENABLE] == D3DZB_FALSE ? Depth::Disabled :
         state[D3DRS_ZWRITEENABLE] == TRUE ? Depth::Write : Depth::Read;
     pass.overlay = MeshTexture(overlay.texture, true, 10000, textures);

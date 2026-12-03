@@ -61,9 +61,12 @@ also returns that lock error after COMMIT was sent, so it is reconciled by XID (
 error stays unknown and keeps its precedence over nested rejections. Earlier
 records below that call a failed rollback unknown describe the previous policy.
 W4 then resolves an unknown COMMIT on the worker with `pg_xact_status` for the
-attempt's own `pg_current_xact_id()`. Only `committed` and `aborted` settle it;
-anything else keeps the unknown-outcome containment. Durable intent records
-for a process crash during that window are not implemented.
+attempt's own `pg_current_xact_id()`. Only `committed` and `aborted` settle it.
+Other results keep the unknown-outcome containment. Pool acquisition, each
+status query, and polling delays share the three-second reconciliation
+deadline. A status query also has a one-second cap within that deadline.
+Durable intent records for a process crash during that window are not
+implemented.
 
 ### W4 durable-record decision (2026-11-01)
 
@@ -416,6 +419,9 @@ state may continue changing while a flush is pending and is coalesced into a
 later snapshot. This does not migrate instance economy/reward proposals or
 establish complete shared-resource gameplay reservations.
 
+The [W8 instance contract](server-correction-plan.md#w8--p10-finer-instance-and-guild-ownership)
+scopes disconnect acknowledgement and terminal persistence by channel and runtime.
+
 Current bounded reservation batch: reject reserved participants before PvP
 authorization and direct skill mutation; pause a mob's retained target before
 chase/attack deadlines, and protect the common mob/boss damage boundary. Freeze
@@ -440,7 +446,9 @@ skills and periodic effects now use the same reward-participant preflight.
 Mount consumers retain item/character state, clocks and followers until owner
 acknowledgement. The detached CP and egg-hour producers are covered with held,
 completed-but-unacknowledged, rejected and unknown saves. CP retains the
-450-second interval and packet order. Egg hours retain slot 14, effect 84,
+450-second interval and packet order. Admission rejection defers only the
+affected account for the background retry interval and preserves its deadline.
+Egg hours retain slot 14, effect 84,
 whole-hour charging and fractional progress; admission rejection does not
 consume progress or fall back to an inline save. Egg completion clears its clock
 inside the identity-checked continuation rather than using a helper that rejects
@@ -544,7 +552,9 @@ recipient, opcode and response-order checks. Database/race gates remain pending.
 Implemented under the injected owner: storage/inventory and storage/storage swaps, separately from timed
 equipment swaps. The existing boundary rejects direct Cargo/equipment moves.
 Validate slot ranges, Auto Trade locks, the visible nearby banker target and
-reserved trade counterpart before cancelling a trade or planning the swap.
+reserved trade counterpart before planning the swap. Reserve both participants
+in an active trade. Close the trade after commit, before cursor confirmation.
+Admission and certified write rejection preserve both offers.
 Submit a detached account with only the two item slots exchanged; apply those
 two item values and the existing single `0x376` cursor-completion response only
 after successful identity-bound delivery. Preserve item UIDs, lifetime metadata,
@@ -589,14 +599,24 @@ mount planning. The nil-owner production path remains unchanged until S2 closes.
 
 ## Implemented expiry and entry-preparation migrations
 
-The injected owner now plans expired equipment, Carry, inactive-character and
-Cargo locations on one detached account. It applies the committed removals
+The sweep finds expired equipment, Carry, inactive-character and Cargo slots
+before copying the account. Apply that removal list to the detached proposal.
+The injected owner applies the committed removals
 before post-acknowledgement score, mount and client effects. Rejected admission
 does not remove live items; a later sweep can submit a new intention. Unknown
 commit retains ownership and enters maintenance, without an old-state save.
 Tests cover all locations and selected-character slots, admission retry, held
 writes, lifecycle snapshots and actual World-loop progress/failure. The nil-owner
 production path remains synchronous.
+
+An equipped timed mount stops contributing bonuses at its deadline. The
+world applies movement steps due through that deadline and ends the boosted
+route. It publishes the new score and mount appearance before durable cleanup.
+While an account write holds the player, the world publishes a detached score
+and keeps the live account stable. It applies the new score before replaying
+commands after acknowledgement. Existing and newly created views omit the
+expired mount. The equipment slot stays occupied until cleanup commits, and
+item moves involving that slot are rejected during the wait.
 
 Character entry also prepares unsupported/timed equipment changes on a detached
 account. Selection and entry publication wait for each required preparation
@@ -629,9 +649,10 @@ Native DeleteItem (`0x2E4`, 20 bytes) and SplitItem (`0x2E5`, 24 bytes) now
 prepare one/two visible inventory slots on a detached account. A split creates
 one UID before admission and preserves effects, quantity and lifetime metadata;
 delivery uses those same values. All changed slots are installed before the
-existing `0x182` snapshots are sent. A reserved reciprocal trade partner is
-checked before cancellation. Queue rejection leaves inventory intact and may
-send only corrective old-state snapshots; it never saves inline.
+existing `0x182` snapshots are sent. Reserve both participants in an active trade.
+Close the trade after commit, before the slot confirmations. Admission and
+certified write rejection preserve both offers and refresh the affected cells.
+A pending invitation remains private to the inviter during settlement.
 
 `critical_persistence_inventory_test.go` covers source slots 0/5/62, all three
 amount-effect positions, both selected-character slots, full-account proposal
@@ -649,6 +670,72 @@ with `WYD_TEST_POSTGRES_URL` removed from the test process. Fixture-dependent
 PostgreSQL tests therefore remain skipped, not transaction approval. A supported
 CGO/race toolchain is still absent. None of these staged migrations enables
 `NewWorld`, proves client execution or closes S2.
+
+## Coin Armor persistence
+
+Skill 86 selects one recipient under the 7.48 catalog. The recipient can be
+the caster or an eligible party member. Validate the affect against that
+recipient before charging the caster. Stage gold, MP and the recipient's
+affect in one proposal. PostgreSQL saves the recipient's sidecar and the
+affected accounts in one transaction.
+
+Install the committed result on the actor before releasing either participant.
+A disconnect keeps the accepted cast and its absolute affect expiry. Send
+updates after acknowledgement and start the cooldown at that point. A
+certified rejection leaves gold, MP, the affect and the cooldown unchanged.
+
+## Area pulse settlement
+
+Lightning Storm and Elemental Stream share one target limit per pulse.
+Resolve eligible PvP targets before admitting a lethal mob reward.
+When both sides produce durable changes, commit the mob rewards and PvP
+deaths in one account transaction. A certified rejection reverses the
+pending mob death and clears the pending PvP death. Mob hits already sent
+retain their normal rollback rules.
+
+## PvP lethal settlement
+
+For ordinary PvP, commit lethal HP, mount longevity loss, CP and experience
+debt in one account transaction. Keep the participants reserved until the
+actor acknowledges the result. Publish lethal damage before zero HP and
+the death confirmation. Start the death timer upon publication.
+
+Keep the prior HP after a refused or certified rejected write. Earlier
+nonlethal hits, attack costs and damage absorption still apply. Discard
+restart and self-resurrection requests sent by living players during a
+reservation. Keep the existing CP and experience exemptions for war and
+challenge deaths. When Iron Spear also kills a monster that grants rewards,
+settle that reward with the PvP death.
+
+## Seven-crystal weapon exchange
+
+Check the 160-second Magic Weapon grant against a copy of the affect bar.
+Keep the current effects and items if the grant fails. Preserve the existing
+potency and duration rules for replacing Magic Weapon.
+
+Commit the new weapon, consumed crystals and character sidecar together.
+Store the new absolute expiry and the removal of the prior aura. Send the
+private affect timer after acknowledgement.
+
+## Periodic mob kill settlement
+
+Settle poison and bleeding rewards for each party and runtime in one write.
+Use one write per solo player and runtime. This bounds account participants by
+party size and isolates unrelated reward groups. Keep each lethal tick eligible
+while its death is pending. A rejected write revives its mobs with their due
+ticks, including the final tick at expiration. Wait until the next poison
+interval before trying that death again. A committed death removes the mob.
+
+## Quest area reset recall
+
+At the shared reset deadline, expire quest entries and mark the occupants
+of each public quest or clear area. The area guard retries recalls after
+the account write releases its reservation. A certified rejection keeps
+the recall due. Retry at most once per guard interval.
+
+Keep the expired countdown until the player leaves that public area or
+ends the character session. A committed recall clears it after the actor
+applies the position. Later entrants use the new deadline.
 
 ## Implemented staged multi-account trade migration
 
@@ -719,6 +806,8 @@ outcomes retain ownership and enter maintenance, without a stale terminal save.
 
 Keep the existing bucket cadence. Busy/full admission skips that account until
 its next eligible slice; no rejected snapshot is replayed or saved inline.
+Check the bucket and retry deadline before inspecting reservations. Read
+character UIDs by index during reservation checks and queue admission.
 `critical_persistence_autosave_test.go` covers all four selected-character slots,
 detached nested account and sidecar contents, synchronous/asynchronous
 sidecar-only capability rejection, account-only adapters, saturation without
@@ -874,8 +963,10 @@ handler. The 370 trade case requires an atomic multi-account/sidecar adapter;
 missing capability rejects before live mutation, without sequential saves.
 Validate retained ingredients, flags, cape, currencies and trade before applying
 the committed delta. Recalculate equipment-derived runtime state on World only.
-Publish slot snapshots, UpdateEtc, the existing score synchronization, composition
-result and unlock message only after acknowledgement. Disconnect and shutdown
+Publish slot snapshots, UpdateEtc, score, composition result, and the unlock
+message only after acknowledgement. After Lindy replaces the cape or Odin
+refines it, send `UpdateEquip` to the owner and visible observers.
+Disconnect and shutdown
 must retain the committed flags, cape and Fame. Unknown outcomes retain ownership.
 
 Implemented under the injected coordinator in `critical_persistence_lindy.go`.

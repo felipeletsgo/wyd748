@@ -1,5 +1,8 @@
 #pragma once
 
+#include <memory>
+#include <vector>
+
 class TMSkinMesh;
 class CMesh;
 
@@ -18,6 +21,7 @@ public:
 	HRESULT InvalidateDeviceObjects();
 	int Render(bool modulateTextureAlpha);
 	void AddFrame(CFrame* pframe);
+	void AttachMesh(CMesh* mesh);
 	void LinkBones(CFrame* root);
 	void UpdateFrames(WydMATRIX* matCur);
 
@@ -38,4 +42,7 @@ public:
 
 	// Referencia nao proprietaria ao skin que recebe bones e pontos de encaixe.
 	TMSkinMesh* m_pParentSkin;
+
+private:
+	std::unique_ptr<std::vector<std::unique_ptr<CMesh>>> m_extraMeshes;
 };

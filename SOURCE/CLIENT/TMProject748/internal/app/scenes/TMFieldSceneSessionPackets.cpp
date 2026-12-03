@@ -3,6 +3,7 @@
 #include "ServerEndpoint.h"
 #include "../../application/FieldInteractionPolicy.h"
 #include "../../application/CatalogItemSlots.h"
+#include "../../application/SceneSafetyPolicy.h"
 #include "../../game/entities/HumanPacketPolicy.h"
 #include "SGrid.h"
 #include "SControlContainer.h"
@@ -12,6 +13,9 @@
 
 int TMFieldScene::OnPacketCNFCharacterLogout(MSG_STANDARD* pStd)
 {
+	if (!pStd || !g_pObjectManager || g_pCurrentScene != this || m_channelTransferTarget)
+		return 1;
+
 	if (pStd->ID == g_pObjectManager->m_dwCharID)
 	{
 		if (g_pDevice)
@@ -27,6 +31,9 @@ int TMFieldScene::OnPacketCNFCharacterLogout(MSG_STANDARD* pStd)
 		{
 			memcpy(&pSelChar->Score[nSlot], &m_pMyHuman->m_stScore, sizeof(m_pMyHuman->m_stScore));
 			memcpy(pSelChar->Equip[nSlot], g_pObjectManager->m_stMobData.Equip, sizeof(g_pObjectManager->m_stMobData.Equip));
+			// Use the current slot. A completed structural change applies its own
+			// four-slot snapshot before retiring this field scene.
+			pSelChar->Exp[nSlot] = g_pObjectManager->m_stMobData.Exp;
 		}
 
 		g_pObjectManager->SetCurrentState(ObjectManager::TM_GAME_STATE::TM_SELECTCHAR_STATE);
@@ -35,68 +42,67 @@ int TMFieldScene::OnPacketCNFCharacterLogout(MSG_STANDARD* pStd)
 	return 1;
 }
 
-int TMFieldScene::OnPacketCNFRemoveServer(MSG_CNFRemoveServer* pStd)
+bool TMFieldScene::RequestChannelTransfer(MSG_MessageWhisper& request)
 {
-	// A migration response belongs only to the active character; accepting a
-	// stale response can reconnect this scene with another session's ticket.
-	if (pStd->Header.ID != g_pObjectManager->m_dwCharID)
-		return 1;
-
-	if (!g_pSocketManager->Sock)
+	if (m_channelTransferTarget || ChannelTransferPending(timeGetTime()))
 	{
-		// Validate before publishing the destination or indexing the local table.
-		int nServer = 0;
-		const int group = g_pObjectManager->m_nServerGroupIndex;
-		if (group < 0 || group >= MAX_SERVERGROUP ||
-			!ParseMigrationServer(pStd->TID, MAX_SERVERNUMBER, nServer))
-			return 1;
-		const auto& address = g_pServerList[group][nServer];
-		// The loader decodes the entire entry and does not guarantee NUL.
-		// Do not read the next entry or connect with a truncated address.
-		if (!CopyServerEndpoint(g_pApp->m_szServerIP, address))
-			return 1;
-		if (m_pMessagePanel) {
-			m_pMessagePanel->SetMessage(g_pMessageStringTable[7], 0);
-			m_pMessagePanel->SetVisible(1, 0);
-		}
-
-		g_bMoveServer = 0;
-		g_pObjectManager->m_nServerIndex = nServer;
-		CheckPKNonePK(g_pObjectManager->m_nServerIndex);
-
-		char gameHost[128]{};
-		int gamePort = TM_CONNECTION_PORT;
-		if (ResolveGameEndpoint(g_pApp->m_szServerIP, gameHost, gamePort) &&
-			g_pSocketManager->ConnectServer(gameHost, gamePort, 0, 1124))
+		if (m_pMessagePanel)
 		{
-
-			MSG_AccountLogin stAccountLogin{};
-			stAccountLogin.Header.ID = 0;
-			stAccountLogin.Header.Type = MSG_AccountLogin_Opcode;
-			// Migration must advertise the same compiled identity as initial login.
-			client_build::IdentifyLogin(stAccountLogin);
-			stAccountLogin.Header.Size = sizeof(MSG_AccountLogin);
-
-			strncpy(stAccountLogin.AccountName, pStd->AccountName, sizeof(pStd->AccountName));
-			strncpy(stAccountLogin.Zero, pStd->TID, sizeof(pStd->TID));
-			sprintf(stAccountLogin.AccountPassword, "");
-			SendPacket({reinterpret_cast<MSG_STANDARD*>(&stAccountLogin)->Type, reinterpret_cast<char*>(&stAccountLogin), sizeof(stAccountLogin)});
-
-			return 1;
+			m_pMessagePanel->SetMessage(ui_text::RowOr(g_UIString, ui_text::kChannelTransferPending,
+				"A channel transfer is already in progress."), 3000);
+			m_pMessagePanel->SetVisible(1, 1);
 		}
+		return false;
+	}
 
-		if (m_pMessagePanel) {
+	m_pendingChannelTransfer.reset();
+	m_bMsgRemoveServer = 0;
+	m_stRemoveServer = {};
+	const int destination = ParseChannelTransferDestination(request.String, MAX_SERVERNUMBER);
+	unsigned int requestID = 0;
+	if (destination && destination != g_pObjectManager->m_nServerIndex)
+	{
+		// Keep the sequence across scene changes on the same connection.
+		static unsigned int sequence = 0;
+		if (++sequence > channel_transfer_notice::SequenceMask)
+			sequence = 1;
+		requestID = channel_transfer_notice::RequestPrefix | sequence;
+		request.Color = static_cast<int>(requestID);
+	}
+	if (!SendOneMessage(reinterpret_cast<char*>(&request), sizeof(request)))
+	{
+		if (m_pMessagePanel)
+		{
 			m_pMessagePanel->SetMessage(g_pMessageStringTable[8], 4000);
 			m_pMessagePanel->SetVisible(1, 1);
 		}
-
-		if (m_eSceneType != ESCENE_TYPE::ESCENE_LOGIN)
-		{
-			g_pObjectManager->SetCurrentState(ObjectManager::TM_GAME_STATE::TM_SELECTSERVER_STATE);
-		}
-
-		return 1;
+		return false;
 	}
+
+	if (requestID != 0)
+		m_pendingChannelTransfer = PendingChannelTransfer{timeGetTime(), destination, requestID};
+	return true;
+}
+
+bool TMFieldScene::HandleChannelTransferRefusal(const MSG_MessagePanel& packet)
+{
+	const auto requestID = channel_transfer_notice::ReadRefusedRequest(packet);
+	if (requestID == 0)
+		return false;
+	if (m_channelTransferTarget || m_bMsgRemoveServer || !ChannelTransferPending(timeGetTime()) ||
+		m_pendingChannelTransfer->requestID != requestID)
+		return true;
+
+	m_pendingChannelTransfer.reset();
+	// Let the normal message panel display the localized reason.
+	return false;
+}
+
+int TMFieldScene::OnPacketCNFRemoveServer(MSG_CNFRemoveServer* pStd)
+{
+	// Only the origin connection can supply a ticket for the pending request.
+	if (!g_pSocketManager->Sock || pStd->Header.ID != g_pObjectManager->m_dwCharID)
+		return 1;
 
 	// Native 7.48 defers an already-connected migration packet until the
 	// disconnect callback, preserving the complete 0x50-byte wire image.
@@ -111,25 +117,179 @@ int TMFieldScene::OnPacketCNFRemoveServer(MSG_CNFRemoveServer* pStd)
 	return 1;
 }
 
+bool TMFieldScene::OnChannelTransferDisconnect()
+{
+	if (m_channelTransferTarget)
+	{
+		// CPSock reports disconnects after closing their stream. Keep the
+		// destination if an old notification arrives while its socket is live.
+		if (!g_pSocketManager->Sock)
+		{
+			const bool keepNotice = m_channelTransferTarget->receivedNotice &&
+				m_pMessagePanel && m_pMessagePanel->IsVisible();
+			FailChannelTransfer(keepNotice ? nullptr : g_pMessageStringTable[8]);
+		}
+		return true;
+	}
+
+	const bool transferReady = ChannelTransferPending(timeGetTime()) && m_bMsgRemoveServer == 1;
+	const int requestedChannel = transferReady ? m_pendingChannelTransfer->destination : 0;
+	const auto ticket = m_stRemoveServer;
+	m_pendingChannelTransfer.reset();
+	m_bMsgRemoveServer = 0;
+	m_stRemoveServer = {};
+	if (!transferReady)
+		return false;
+
+	if (!ConnectChannelTransfer(ticket, requestedChannel))
+		FailChannelTransfer(g_pMessageStringTable[8]);
+	return true;
+}
+
+bool TMFieldScene::ConnectChannelTransfer(const MSG_CNFRemoveServer& ticket, int requestedChannel)
+{
+	ChannelTransferTarget target{};
+	target.slot = g_pObjectManager->m_cCharacterSlot;
+	char gameHost[128]{};
+	int gamePort = TM_CONNECTION_PORT;
+	if (!selection_slot::IsValid(target.slot) || ticket.Header.ID != g_pObjectManager->m_dwCharID ||
+		!ParseMigrationServer(ticket.TID, MAX_SERVERNUMBER, target.channel) ||
+		target.channel != requestedChannel ||
+		!CopyServerEndpointAt(target.endpoint, g_pServerList, g_pObjectManager->m_nServerGroupIndex, target.channel) ||
+		!ResolveGameEndpoint(target.endpoint, gameHost, gamePort))
+		return false;
+
+	if (m_pMessagePanel)
+	{
+		m_pMessagePanel->SetMessage(g_pMessageStringTable[7], 0);
+		m_pMessagePanel->SetVisible(1, 0);
+	}
+
+	if (!g_pSocketManager->ConnectServer(gameHost, gamePort, 0, 1124))
+		return false;
+
+	MSG_AccountLogin stAccountLogin{};
+	stAccountLogin.Header.Type = MSG_AccountLogin_Opcode;
+	stAccountLogin.Header.Size = sizeof(stAccountLogin);
+	client_build::IdentifyLogin(stAccountLogin);
+	std::memcpy(stAccountLogin.AccountName, ticket.AccountName, sizeof(ticket.AccountName));
+	std::memcpy(stAccountLogin.Zero, ticket.TID, sizeof(ticket.TID));
+	if (!g_pSocketManager->SendPacket({MSG_AccountLogin_Opcode,
+		reinterpret_cast<char*>(&stAccountLogin), sizeof(stAccountLogin)}))
+		return false;
+
+	g_bMoveServer = 0;
+	target.generation = g_pSocketManager->ConnectionGeneration();
+	target.startedAt = GetTickCount64();
+	m_channelTransferTarget = target;
+	return true;
+}
+
+bool TMFieldScene::ExpireChannelTransfer()
+{
+	constexpr unsigned long long admissionTimeoutMs = 30000;
+	if (!m_channelTransferTarget ||
+		m_channelTransferTarget->generation != g_pSocketManager->ConnectionGeneration() ||
+		GetTickCount64() - m_channelTransferTarget->startedAt < admissionTimeoutMs)
+		return false;
+
+	FailChannelTransfer(ui_text::RowOr(g_UIString, ui_text::kLoginTimedOut,
+		"The login request timed out. Try again."));
+	return true;
+}
+
+bool TMFieldScene::HandleChannelTransferNotice(const MSG_STANDARD& packet)
+{
+	if (packet.ID != 0)
+		return false;
+	if (packet.Type == MSG_MessagePanel_Opcode)
+	{
+		m_channelTransferTarget->receivedNotice = true;
+		return false;
+	}
+	if (packet.Type == MSG_AlreadyPlaying_Opcode && !m_channelTransferTarget->accountReady)
+	{
+		FailChannelTransfer(g_pMessageStringTable[12]);
+		return true;
+	}
+	if (packet.Type != MSG_CNFCharacterLoginFail_Opcode)
+		return false;
+	if (m_channelTransferTarget->accountReady)
+	{
+		PublishChannelTransfer();
+		if (m_pMessagePanel)
+		{
+			m_pMessagePanel->SetMessage(g_pMessageStringTable[21], 2000);
+			m_pMessagePanel->SetVisible(1, 1);
+		}
+		if (g_pDevice)
+			g_pDevice->m_nWidthShift = 0;
+		// The next localized notice enters the new selector on this socket.
+		g_pObjectManager->SetCurrentState(ObjectManager::TM_GAME_STATE::TM_SELECTCHAR_STATE);
+	}
+	return true;
+}
+
+void TMFieldScene::PublishChannelTransfer()
+{
+	g_pObjectManager->m_nServerIndex = m_channelTransferTarget->channel;
+	std::memcpy(g_pApp->m_szServerIP, m_channelTransferTarget->endpoint, sizeof(g_pApp->m_szServerIP));
+	CheckPKNonePK(g_pObjectManager->m_nServerIndex);
+	m_channelTransferTarget.reset();
+}
+
+void TMFieldScene::FailChannelTransfer(const char* message)
+{
+	m_channelTransferTarget.reset();
+	g_bMoveServer = 0;
+	g_pSocketManager->CloseSocket();
+	if (message && m_pMessagePanel)
+	{
+		m_pMessagePanel->SetMessage(message, 4000);
+		m_pMessagePanel->SetVisible(1, 1);
+	}
+	// The scene transition carries the panel message to the server selector.
+	g_pObjectManager->SetCurrentState(ObjectManager::TM_GAME_STATE::TM_SELECTSERVER_STATE);
+}
+
 int TMFieldScene::OnPacketCNFAccountLogin(MSG_CNFAccountLogin* pStd)
 {
-	// Read every selection field through MSG_CNFAccountLogin so the SecretCode
-	// prefix and compiler alignment remain identical to WYD-Go's 1992-byte ABI.
+	const auto id = pStd->Header.ID;
+	if (m_channelTransferTarget)
+	{
+		if (id != kAccountLoginSceneId || m_channelTransferTarget->accountReady)
+			return 1;
+	}
+	else if (!IsCharacterSelectionReturn(id, g_pObjectManager->m_dwCharID))
+		return 1;
+
 	memcpy(&g_pObjectManager->m_stSelCharData, &pStd->SelChar, sizeof(pStd->SelChar));
 	memcpy(g_pObjectManager->m_stItemCargo, pStd->Cargo, sizeof(pStd->Cargo));
 	g_pObjectManager->m_nCargoCoin = pStd->Coin;
 	memset(g_pObjectManager->m_stMemo, 0, sizeof(g_pObjectManager->m_stMemo));
 
-	/*for (int i = 0; i < 16; ++i)
-		g_pSocketManager->SendQueue[i] = *((unsigned char*)&pStd->Tick + i + 4);*/
+	if (!m_channelTransferTarget)
+	{
+		if (g_pDevice)
+			g_pDevice->m_nWidthShift = 0;
+		g_pObjectManager->SetCurrentState(ObjectManager::TM_GAME_STATE::TM_SELECTCHAR_STATE);
+		return 1;
+	}
 
 	g_pSocketManager->SendCount = 0;
 	g_pSocketManager->RecvCount = 0;
+	m_channelTransferTarget->accountReady = true;
 	return 1;
 }
 
 int TMFieldScene::OnPacketCNFCharacterLogin(MSG_CNFCharacterLogin* pStd)
 {
+	if (!m_channelTransferTarget || !m_channelTransferTarget->accountReady ||
+		pStd->Slot != m_channelTransferTarget->slot ||
+		!g_pObjectManager->m_stSelCharData.MobName[pStd->Slot][0])
+		return 1;
+	PublishChannelTransfer();
+
 	// The compact 7.48 field resource may not provide the inherited message
 	// panel.  Character materialization must not depend on that optional HUD
 	// element, otherwise the valid 0x114 confirmation can crash before the

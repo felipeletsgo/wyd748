@@ -144,6 +144,9 @@ Button release consumes the press before the click interval check.
 The scrollbar uses the last viewport position, including an attached editor.
 Resizing chat with Plus recalculates this position.
 
+Enter in the numeric editor and a click on OK can submit the active prompt.
+Navigation and editing events in the editor do not submit it.
+
 The buff tooltip retains its text mask during steady hover. Stat buttons use
 elapsed time for the existing 1,500 ms hold delay and 100 ms repeat interval.
 See the [input and HUD evidence](../bug-register.md#input-controls-and-field-hud-evidence).

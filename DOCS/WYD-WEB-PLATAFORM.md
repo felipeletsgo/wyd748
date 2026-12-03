@@ -2130,7 +2130,8 @@ read-only.
 
 Não mostrar UID interno ao jogador.
 
-O inventário estrutural é 64/63 jogável e o Cargo 128/120 visível.
+Inventory has 64 stored slots and 63 usable slots. Cargo has 128 stored slots
+and 126 visible, usable slots.
 
 ---
 

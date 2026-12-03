@@ -176,7 +176,19 @@ the corresponding historical recommendations.
 | Present in source | Rapid Hit (95) | The native attack branch offsets damage feedback per target. The adapted attack uses per-target delay, and `PlayEffectEvent` creates the projectiles and billboards. |
 | Present in source | Soul of Limits (102) | The native and adapted clients call class-specific avatar effect routines. The scan cannot attribute their allocations to the selector. |
 | Present in source | Throwing Knife (94) | Current attack dispatch has a dedicated renderer and selects a valid target for facing when the primary target is absent. The historical missing-branch finding is obsolete. |
-| Pending visual comparison | Other allocation deltas | Compare skills 39, 52, 98, 99, 108, 111 and deferred events 38, 48, 49, 95, 104, 105. A difference in allocation counts alone cannot establish a missing effect. |
+| Corrected in source | Thorn Wall (98) | Face the cast tile and render the server-spawned vine. The obsolete shared branch was already present in the adapted DX9 client. Resurrection (99) owns the fading character, three `Dlight.msa` meshes, shade 118, and sound 1. |
+| Corrected in source | Melee impact | Both hands emit mesh 531 (`kalef1.msa`). Restore the native shared 100 ms timer and update it after each eligible frame. A `MISS` can still show the attacker's swing. |
+| Corrected in source | Buff and heal cast gestures | Support casts and ordinary affect expiry sent `0x36B` with the status updates. `OnPacketUpdateEquip` rebuilt the actor and reset its pose to idle. Keep `0x181`, `0x336`, and the owner's `0x3B9`. Send `0x36B` for visual equipment changes on cast and when a form expires. |
+| Pending visual comparison | Other allocation deltas | Compare skills 39, 52, 108, 111 and deferred events 38, 48, 49, 95, 104, 105. A difference in allocation counts alone cannot establish a missing effect. |
+
+The December 1, 2026 static check used `WYDoriginal.exe` with SHA-256
+`B545EA104DE50641E820F00B6BC54E4B2B14583ED75C7DCEC06F50BA5042619C`.
+The Thorn Wall direction branch is at `0x0048A160`. The Resurrection branch
+starts at `0x0048CDCF` and calls the mesh 506 constructor at `0x0048D16E`.
+The melee timer reads the same actor field at `0x0051843A` and `0x00519457`.
+The clip deadline in `FUN_00512922` matches the adapted client. The reported
+session used native DX11. The [bug register](../bug-register.md#combat-visuals--2026-12-01)
+tracks automated evidence and gameplay acceptance.
 
 See the [Growth and Cancellation trace](../../.agents/research/client748/flows/combat/skill-visual-dispatch.md#growth-and-cancellation-cast-effects-2026-11-09).
 

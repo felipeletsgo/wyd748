@@ -86,6 +86,15 @@ publish the result without adding a forced logout. The existing skill cast
 duration remains 38 eight-second units for Mortals, independently of the
 one-hour Lac effect.
 
+Soul Limit refreshes its existing effect. Character restore keeps the valid
+Soul Limit record with the latest expiration. Each form applies the bonus once.
+A new cast needs a free or expired affect slot. If every slot holds an active
+effect, the cast spends no MP and starts no cooldown.
+
+After Ehre commits a new Soul configuration, recalculate and publish the
+score for an active Soul Limit. Keep the effect's original expiration. If
+the write is rejected, keep the prior configuration and score.
+
 ## Learned Mortal Soul attributes
 
 The official learned-Mortal branch uses the current attributes, including

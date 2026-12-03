@@ -426,7 +426,9 @@
       "rewards": {
         "refine": {
           "slot": 6,
-          "sanc": 7
+          "sanc": 6,
+          "magicAdd": 24,
+          "damageAdd": 54
         }
       },
       "messages": {
@@ -499,12 +501,15 @@
         }
       ],
       "rewards": {
-        "exp": 45000,
-        "gold": 20000
+        "items": [
+          {
+            "index": 1738
+          }
+        ]
       },
       "messages": {
         "offer": "Bring me the Orc Emblem from beyond the final gate.",
-        "success": "You cleared the camp. Armia has one more defender.",
+        "success": "You received the Lovers' Amulet.",
         "denied": "Clear the three gates, take the Orc Emblem from their chief, then return."
       },
       "dialogue": [
@@ -644,6 +649,38 @@
       "dialogue": [
         "I can take you to the Casino.",
         "The ride to the Casino is free."
+      ]
+    },
+    {
+      "id": 24,
+      "npc": "Unicornio",
+      "repeatable": true,
+      "rewards": {
+        "weaponExchange": {
+          "801": 938,
+          "802": 938,
+          "816": 943,
+          "817": 943,
+          "831": 921,
+          "832": 921,
+          "846": 920,
+          "847": 920,
+          "861": 939,
+          "862": 939,
+          "876": 942,
+          "877": 942,
+          "891": 940,
+          "892": 940,
+          "923": 943
+        }
+      },
+      "messages": {
+        "offer": "Equip a supported +6 starter weapon to exchange it.",
+        "success": "Your Sephira weapon is in your inventory."
+      },
+      "dialogue": [
+        "Equip your +6 starter weapon and leave one inventory slot free.",
+        "Your Sephira weapon will keep your refinement and bonuses."
       ]
     }
   ]

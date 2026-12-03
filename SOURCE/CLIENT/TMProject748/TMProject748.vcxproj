@@ -209,6 +209,7 @@
     <ClInclude Include="internal\wire\CharacterLogoutConfirmPacket.h" />
     <ClInclude Include="internal\wire\CharacterLogoutRequestPacket.h" />
     <ClInclude Include="internal\wire\CharacterLoginConfirmContract.h" />
+    <ClInclude Include="internal\wire\PlayerMobName.h" />
     <ClInclude Include="internal\wire\ClientIntegrityArrayContract.h" />
     <ClInclude Include="internal\wire\TotoPurchasePacket.h" />
     <ClInclude Include="internal\wire\ApplyBonusPacket.h" />
@@ -373,12 +374,14 @@
     <ClInclude Include="internal\platform\windows\ScreenshotJpeg.h" />
     <ClInclude Include="internal\platform\windows\DeviceFrame.h" />
     <ClInclude Include="internal\platform\windows\RenderMath.h" />
+    <ClInclude Include="internal\platform\windows\RenderStateScope.h" />
     <ClInclude Include="internal\render\SpriteQuad.h" />
     <ClInclude Include="internal\render\ScreenQuads.h" />
     <ClInclude Include="internal\render\FontMask.h" />
     <ClInclude Include="internal\platform\windows\WindowDevice11.h" />
     <ClInclude Include="internal\render\d3d11\DeviceResources11.h" />
     <ClInclude Include="internal\render\d3d11\FrameRenderer11.h" />
+    <ClInclude Include="internal\render\d3d11\LegacyDrawState11.h" />
     <ClInclude Include="internal\render\d3d11\ViewportLayout11.h" />
     <ClInclude Include="internal\render\d3d11\TexturedDraw11.h" />
     <ClInclude Include="internal\render\d3d11\TextureUpload11.h" />
@@ -663,7 +666,7 @@
     <None Include="Resources\PremiumNell\*.gif" />
   </ItemGroup>
   <Target Name="InitializeWebView2" BeforeTargets="ClCompile" Condition="!Exists('$(WebView2SdkRoot)\build\native\include\WebView2.h') Or !Exists('$(WebView2SdkRoot)\build\native\x86\WebView2LoaderStatic.lib')">
-    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(ProjectDir)..\..\tools\client-assets\Initialize-WebView2.ps1&quot;" />
+    <Exec Command="pwsh -NoProfile -File &quot;$(ProjectDir)..\..\..\tools\client-assets\Initialize-WebView2.ps1&quot;" />
   </Target>
   <ItemGroup>
     <ProjectReference Include="WerCrashReporter.vcxproj"><Project>{840446DA-A762-4AF8-9B9A-219F3414BE36}</Project><LinkLibraryDependencies>false</LinkLibraryDependencies></ProjectReference>
@@ -708,6 +711,7 @@
     <ClInclude Include="internal\platform\windows\WaveFormatChunk.h" />
     <ClInclude Include="internal\render\effects\core\EffectGuards.h" />
     <ClInclude Include="internal\render\effects\core\EffectTiming.h" />
+    <ClInclude Include="internal\render\effects\core\EffectVisibility.h" />
     <ClInclude Include="internal\render\mesh\MsaLoad.h" />
     <ClInclude Include="internal\render\mesh\ScopeRestore.h" />
     <ClInclude Include="internal\render\mesh\SkinAnimationIndex.h" />

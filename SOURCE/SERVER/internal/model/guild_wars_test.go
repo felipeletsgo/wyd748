@@ -45,6 +45,19 @@ func TestCityRegistrationFameBidReplayAndRejections(t *testing.T) {
 	}
 }
 
+func TestCityRegistrationRestoresSavedVacancyBeforeLowerBid(t *testing.T) {
+	s := CityWarState{Phase: "registration", FameBids: true, Entries: []CityWarEntry{
+		{Guild: 7, City: 0, Bid: 25}, {Guild: 9, City: 0, Bid: 50}, {Guild: 2, City: 0, Bid: 50},
+	}}
+	newBidder := Guild{ID: 8, Fame: 50}
+	if err := s.Register(&newBidder, 0, 30); err != nil {
+		t.Fatal(err)
+	}
+	if s.Territories[0].Challenger != 9 || s.Territories[0].Bid != 50 || newBidder.Fame != 20 {
+		t.Fatal("a lower bid occupied a vacancy ahead of higher paid applications")
+	}
+}
+
 func TestCityBidIncreasesReplayMultipleCitiesAndZeroBalance(t *testing.T) {
 	s := CityWarState{Phase: "registration"}
 	g := Guild{ID: 1, Fame: 75}
@@ -91,6 +104,26 @@ func TestWeeklyGuildFameResetPreservesBidsAndDoesNotReplay(t *testing.T) {
 	}
 	if err := r.CancelCityBids(); err != nil || r.Guilds[0].Fame != 10 {
 		t.Fatal("cancel carried previous week's bid across reset", err)
+	}
+}
+
+func TestWeeklyGuildFameUpdateDetectsMarkerSyncAndRegistrationClose(t *testing.T) {
+	now := time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC)
+	const sunday, previous = "2026-11-29", "2026-11-22"
+	r := GuildRegistry{FameResetDay: sunday, Guilds: []Guild{{ID: 1, Fame: 80}}}
+	r.Wars.FameResetDay = previous
+	r.Wars.Cities = CityWarState{Phase: "registration", Day: "2026-12-05"}
+	if !r.WeeklyGuildFameUpdateDue(now) || r.ResetWeeklyGuildFame(now) ||
+		r.Wars.FameResetDay != sunday || r.Wars.Cities.Phase != "registration" || r.Guilds[0].Fame != 80 {
+		t.Fatal("legacy marker synchronization must preserve the balance and future registration")
+	}
+	if r.WeeklyGuildFameUpdateDue(now) {
+		t.Fatal("the synchronized week has no pending update")
+	}
+	r.Wars.Cities.Day = sunday
+	if !r.WeeklyGuildFameUpdateDue(now) || r.ResetWeeklyGuildFame(now) ||
+		r.Wars.Cities.Phase != "waiting" || r.Guilds[0].Fame != 80 {
+		t.Fatal("closing a due registration must preserve the already reset balance")
 	}
 }
 

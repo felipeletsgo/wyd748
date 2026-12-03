@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "QuestSubjectLevel.h"
 #include "FieldHelpControls.h"
 #include "UiLayout.h"
 #include "WeatherPacket.h"
@@ -15,6 +16,7 @@
 #include "../../ui/ObservedAffectProjection.h"
 #include "../../ui/ResourceBarProjection.h"
 #include "../../ui/NativeScoreHud.h"
+#include "../../wire/PlayerMobName.h"
 #include "../../ui/GuildNameDirectory.h"
 #include "../../ui/CapePresentation748.h"
 #include "../../application/NativeSpecialSkills.h"
@@ -326,7 +328,9 @@ void TMFieldScene::UpdateCompatScoreUI()
 	if (auto pName = static_cast<SText*>(m_pControlContainer->FindControl(TMT_CI_NAME)))
 	{
 		char nameText[64]{};
-		native_score_hud::FormatCharacterName(nameText, sizeof(nameText), pMobData->MobName);
+		char playerName[16]{};
+		player_mob_name::Decode(pMobData->MobName, playerName);
+		native_score_hud::FormatCharacterName(nameText, sizeof(nameText), playerName);
 		pName->SetText(nameText, 1);
 	}
 	// Guild 5752: the slot's guild name in grey, or an empty white text.
@@ -847,11 +851,8 @@ int TMFieldScene::InitializeCompatFieldScene()
 		if (m_pQuestBtn)
 			m_pQuestBtn->SetSelected(0);
 		memset(m_pLevelQuest, 0, sizeof(m_pLevelQuest));
-		LoadMsgLevel(m_pLevelQuest, sizeof(m_pLevelQuest), "UI\\QuestSubjects.txt", 97);
-		LoadMsgLevel(m_pLevelQuest, sizeof(m_pLevelQuest), "UI\\QuestSubjects2.txt", 98);
-		LoadMsgLevel(m_pLevelQuest, sizeof(m_pLevelQuest), "UI\\QuestSubjects3.txt", 99);
-		LoadMsgLevel(m_pLevelQuest, sizeof(m_pLevelQuest), "UI\\QuestSubjects4.txt", 101);
-		LoadMsgLevel(m_pLevelQuest, sizeof(m_pLevelQuest), "UI\\QuestMessage.txt", 100);
+		for (const auto& resource : quest_subject::kResources)
+			LoadMsgLevel(m_pLevelQuest, sizeof(m_pLevelQuest), resource.path, resource.type);
 		m_pNativeCCPhysicalBtn = static_cast<SButton*>(m_pControlContainer->FindControl(318));
 		m_pNativeCCMagicBtn = static_cast<SButton*>(m_pControlContainer->FindControl(319));
 		if (m_pNativeCCPhysicalBtn)
@@ -1269,6 +1270,15 @@ int TMFieldScene::InitializeCompatFieldScene()
 		m_pItemMixPanel4 = static_cast<SPanel*>(m_pControlContainer->FindControl(TMP_ITEMMIX4_PANEL));
 		m_pItemMixPanel5 = static_cast<SPanel*>(m_pControlContainer->FindControl(TMP_ITEMMIX5_PANEL));
 		m_pItemMixPanel6 = static_cast<SPanel*>(m_pControlContainer->FindControl(TMP_ITEMMIX6_PANEL));
+		const auto loadMixDescription = [this](int id, const char* path)
+		{
+			auto* control = m_pControlContainer->FindControl(id);
+			if (control && control->GetControlType() == CONTROL_TYPE::CTRL_TYPE_LISTBOX)
+				LoadMsgText(static_cast<SListBox*>(control), path);
+		};
+		loadMixDescription(TML_ITEMMIX3_DESC, "UI\\mix3desc.txt");
+		loadMixDescription(TML_ITEMMIX4_DESC, "UI\\mix4desc.txt");
+		loadMixDescription(TML_ITEMMIX6_DESC, "UI\\mix6desc.txt");
 		PositionCompatNativeMixPanels();
 		for (int slot = 0; slot < 8; ++slot)
 		{
@@ -1462,13 +1472,7 @@ int TMFieldScene::InitializeCompatFieldScene()
 		+ static_cast<unsigned char>(pMobData->MobName[14]);
 	m_pMyHuman->m_nCurrentKill = m_pMyHuman->m_nTotalKill;
 	m_pMyHuman->m_ucChaosLevel = static_cast<unsigned char>(pMobData->MobName[12]);
-	char szName[sizeof(pMobData->MobName)]{};
-	memcpy(szName, pMobData->MobName, sizeof(szName));
-	szName[sizeof(szName) - 1] = 0;
-	szName[12] = 0;
-	szName[14] = 0;
-	szName[15] = 0;
-	sprintf_s(m_pMyHuman->m_szName, "%s", szName);
+	player_mob_name::Decode(pMobData->MobName, m_pMyHuman->m_szName);
 	m_pMyHuman->m_sGuildLevel = static_cast<unsigned char>(pMobData->GuildLevel);
 	// m_cCharacterSlot is -1 without a selected character (A16-10).
 	const int selectedSlot = g_pObjectManager->m_cCharacterSlot;
@@ -2035,7 +2039,7 @@ void TMFieldScene::UpdateScoreButtonRepeat(unsigned int dwServerTime)
 		OnControlEvent(heldButton, 0);
 }
 
-int TMFieldScene::LoadMsgText(SListBox* pListBox, char* szFileName)
+int TMFieldScene::LoadMsgText(SListBox* pListBox, const char* szFileName)
 {
 	if (!pListBox)
 		return 0;
@@ -2224,7 +2228,7 @@ int TMFieldScene::Affect_Main(unsigned int dwServerTime)
 		}
 
 		const int secondsLeft = isGuard ? guardSeconds : nativeTime * 8
-			- static_cast<int>((dwServerTime - m_dwStartAffectTime[affectIndex]) / 1000);
+			- static_cast<int>((dwServerTime - m_ownerAffectReceivedAt) / 1000);
 		pIcon->m_GCPanel.nTextureIndex = isGuard ? (guardIndex == 0 ? 3 : 27) : g_AffectSkillType[affectType];
 		pIcon->m_GCPanel.nLayer = 29;
 		pIcon->SetPos(pNativeAffectAnchor->m_nPosX + pNativeAffectAnchor->m_nWidth

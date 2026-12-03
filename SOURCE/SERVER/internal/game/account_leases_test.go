@@ -1,6 +1,7 @@
 package game
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"sync"
@@ -30,9 +31,9 @@ func newFakeLeaseStore() *fakeLeaseStore {
 	return &fakeLeaseStore{released: make(chan leaseCall, 8)}
 }
 
-func (f *fakeLeaseStore) RegisterGameProcess() (string, error) { return "p1", nil }
-func (f *fakeLeaseStore) HeartbeatGameProcess(string) error    { return nil }
-func (f *fakeLeaseStore) ReleaseProcessLeases(string) error    { return nil }
+func (f *fakeLeaseStore) RegisterGameProcess() (string, error)               { return "p1", nil }
+func (f *fakeLeaseStore) HeartbeatGameProcess(context.Context, string) error { return nil }
+func (f *fakeLeaseStore) ReleaseProcessLeases(string) error                  { return nil }
 
 func (f *fakeLeaseStore) ClaimAccountLease(account, _ string, _ byte, session int64) (string, error) {
 	f.mu.Lock()

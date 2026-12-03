@@ -87,6 +87,15 @@ func hellStorePool(items map[uint16]model.ItemDef, category int) []uint16 {
 	return pool
 }
 
+// compileHellStorePools produces immutable ordered pools for the public merchant.
+func compileHellStorePools(items map[uint16]model.ItemDef) [hellStoreAmulet + 1][]uint16 {
+	var pools [hellStoreAmulet + 1][]uint16
+	for category := hellStoreWeapon; category <= hellStoreAmulet; category++ {
+		pools[category] = hellStorePool(items, category)
+	}
+	return pools
+}
+
 func hellStoreCategoryAccepts(def model.ItemDef, category int) bool {
 	baseLine := def.Extra != 0 && staticAbility(def, "EF_ITEMLEVEL") == 4
 	switch category {
@@ -196,7 +205,14 @@ func (w *World) rollHellStoreItem(option int) (model.Item, bool) {
 	if option == hellStoreRandom {
 		category = hellStoreWeapon + w.intn(3)
 	}
-	pool := hellStorePool(w.items, category)
+	if category < hellStoreWeapon || category > hellStoreAmulet {
+		return model.Item{}, false
+	}
+	pool := w.hellStorePools[category]
+	if pool == nil {
+		// Bare worlds can supply a catalog without the boot preparation path.
+		pool = hellStorePool(w.items, category)
+	}
 	if len(pool) == 0 {
 		return model.Item{}, false
 	}
@@ -219,7 +235,6 @@ func (w *World) onHellStoreBuy(s *net.Session, pkt []byte) {
 	if p.Trade != nil && w.criticalPlayerReserved(w.playerByID(p.Trade.OpponentID)) {
 		return
 	}
-	w.cancelTrade(p, "Hell Gate store purchase")
 	targetID := binary.LittleEndian.Uint16(pkt[12:14])
 	option := int(int16(binary.LittleEndian.Uint16(pkt[14:16])))
 	dst := int(int16(binary.LittleEndian.Uint16(pkt[16:18])))
@@ -274,6 +289,7 @@ func (w *World) onHellStoreBuy(s *net.Session, pkt []byte) {
 		s.Send(wire.MessagePanel(w.msg("_WG_Purchase_Could_Not_Completed")))
 		return
 	}
+	w.cancelTrade(p, "Hell Gate store purchase")
 	publishHellStorePurchase(p, option, item, price, dst)
 }
 

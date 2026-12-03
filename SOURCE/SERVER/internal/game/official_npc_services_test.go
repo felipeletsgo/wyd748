@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"wydgo/internal/lang"
 	"wydgo/internal/model"
 	"wydgo/internal/wire"
 )
@@ -57,6 +58,46 @@ func officialCrystalServiceFixture(t *testing.T, name string) (*World, *Player, 
 		w.mobsByID[1100].Def = npcs[name]
 	}
 	return w, p, st, packet
+}
+
+func TestOfficialCrystalRejectsBlockedMagicWeapon(t *testing.T) {
+	for _, scenario := range []struct {
+		name     string
+		language lang.Language
+		fill     func(*Player, time.Time)
+	}{
+		{"full bar", lang.English, func(p *Player, now time.Time) {
+			for i := range p.Char.Affects {
+				p.Char.Affects[i] = model.Affect{Type: byte(30 + i), ExpiresAt: now.Add(time.Minute)}
+			}
+		}},
+		{"stronger buff", lang.Portuguese, func(p *Player, now time.Time) {
+			setAffectAt(p.Char, 9, 1, 201, 3, now)
+			setAffectAt(p.Char, 23, 10, 1, 30, now)
+		}},
+	} {
+		t.Run(scenario.name, func(t *testing.T) {
+			w, p, st, packet := officialCrystalServiceFixture(t, "Gold_Dragon")
+			w.language = scenario.language
+			w.clock = newFakeClock(time.Date(2026, 10, 29, 20, 0, 0, 0, time.UTC))
+			officialCrystalIngredients(p)
+			p.Char.Equip[6] = officialCrystalWeapon(t, w, false)
+			scenario.fill(p, w.now())
+			before := accountStateSnapshot(p.Account)
+
+			w.onUseNPC(p.Session, packet)
+
+			if st.saves != 0 || !reflect.DeepEqual(before, accountStateSnapshot(p.Account)) {
+				t.Fatal("blocked Magic Weapon changed inventory, weapon or affects")
+			}
+			packets := readPvPTestPackets(t, p)
+			want := w.msgFor(p, "_WG_Crystal_Weapon_Buff_Rejected")
+			if len(packets) != 1 || wire.ParseHeader(packets[0]).Type != wire.OpMessagePanel ||
+				strings.TrimRight(string(packets[0][12:107]), "\x00") != want || strings.HasPrefix(want, "_WG_") {
+				t.Fatalf("missing localized buff refusal (%q)", want)
+			}
+		})
+	}
 }
 
 func TestOfficialNPCServicesRouteAndPersist(t *testing.T) {

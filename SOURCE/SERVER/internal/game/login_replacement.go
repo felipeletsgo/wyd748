@@ -29,6 +29,15 @@ type waitingLogin struct {
 	deadline time.Time
 }
 
+func (w *World) waitingLoginKey(s *net.Session) (string, bool) {
+	for key, waiting := range w.waitingLogins {
+		if waiting.session == s {
+			return key, true
+		}
+	}
+	return "", false
+}
+
 // accountSettling reports an owner whose transport closed, or that already
 // left, while accepted writes of the account have not finished.
 func (w *World) accountSettling(key string) bool {
@@ -71,7 +80,7 @@ func (w *World) resumeWaitingLogins(now time.Time) {
 			metricLoginReplacement.Add("abandoned", 1)
 			continue
 		}
-		if w.shuttingDown {
+		if w.shuttingDown || w.shutdownLoginsBlocked(now) {
 			delete(w.waitingLogins, key)
 			s.Send(wire.MessagePanel(w.msg("_NN_ServerReboot_Cant_Connect")))
 			time.AfterFunc(300*time.Millisecond, s.Close)

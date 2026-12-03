@@ -104,8 +104,13 @@ void TMHuman::SetAnimation(ECHAR_MOTION eMotion, int nLoop)
         if (m_nSkinMeshType == 0 || m_nSkinMeshType == 1 || m_nSkinMeshType == 2 || m_nSkinMeshType == 3
          || m_nSkinMeshType == 4 || m_nSkinMeshType == 5)
         {
+            // A costume can use a different visual rig. Resolve clips from
+            // that rig and keep the character class and motion unchanged.
+            const int renderSkeleton = m_pSkinMesh->m_nBoneAniIndex;
+            const int animationSkin = m_nSkinMeshType <= 1 && (renderSkeleton == 0 || renderSkeleton == 1)
+                ? renderSkeleton : m_nSkinMeshType;
             // Extended class tables exist only for skins 0 and 1.
-            const int nExtClass = human_animation::ExtendedClass(m_sHeadIndex, m_nSkinMeshType);
+            const int nExtClass = human_animation::ExtendedClass(m_sHeadIndex, animationSkin);
             if (m_cMount == 1)
             {
                 if (m_pMount && bMountTable)
@@ -119,14 +124,15 @@ void TMHuman::SetAnimation(ECHAR_MOTION eMotion, int nLoop)
                 }
                 if (nExtClass >= 0)
                 {
-                    m_pSkinMesh->SetAnimation(human_animation::HumanClip(MeshManager::m_sAnimationArray, m_nSkinMeshType, m_nWeaponTypeIndex,
-                        g_MobAniTableEx[nExtClass][m_nSkinMeshType].dwAniTable[(int)eMotion + 28]));
+                    m_pSkinMesh->SetAnimation(human_animation::HumanClip(MeshManager::m_sAnimationArray, animationSkin, m_nWeaponTypeIndex,
+                        g_MobAniTableEx[nExtClass][animationSkin].dwAniTable[(int)eMotion + 28]));
                 }
-                else if (m_nSkinMeshType == 3)
-                    m_pSkinMesh->SetAnimation(g_MobAniTable[m_nSkinMeshType].dwAniTable[(int)eMotion + 28]);
+                // Mounted wolf and bear use absolute cuts.
+                else if (animationSkin == 3)
+                    m_pSkinMesh->SetAnimation(g_MobAniTable[animationSkin].dwAniTable[(int)eMotion + 28]);
                 else
-                    m_pSkinMesh->SetAnimation(human_animation::HumanClip(MeshManager::m_sAnimationArray, m_nSkinMeshType, m_nWeaponTypeIndex,
-                        g_MobAniTable[m_nSkinMeshType].dwAniTable[(int)eMotion + 28]));
+                    m_pSkinMesh->SetAnimation(human_animation::HumanClip(MeshManager::m_sAnimationArray, animationSkin, m_nWeaponTypeIndex,
+                        g_MobAniTable[animationSkin].dwAniTable[(int)eMotion + 28]));
             }
             else
             {
@@ -134,31 +140,17 @@ void TMHuman::SetAnimation(ECHAR_MOTION eMotion, int nLoop)
                 if (nExtClass >= 0)
                 {
                     const int nClass = nExtClass;
-                    if (!m_pSkinMesh->SetAnimation(human_animation::HumanClip(MeshManager::m_sAnimationArray, m_nSkinMeshType, m_nWeaponTypeIndex,
-                            g_MobAniTableEx[nClass][m_nSkinMeshType].dwAniTable[(int)eMotion]))
-                        && !g_MobAniTableEx[nClass][m_nSkinMeshType].dwAniTable[(int)eMotion])
+                    if (!m_pSkinMesh->SetAnimation(human_animation::HumanClip(MeshManager::m_sAnimationArray, animationSkin, m_nWeaponTypeIndex,
+                            g_MobAniTableEx[nClass][animationSkin].dwAniTable[(int)eMotion]))
+                        && !g_MobAniTableEx[nClass][animationSkin].dwAniTable[(int)eMotion])
                     {
                         m_eMotion = eMotion;
                         return;
                     }
                 }
-                // The wolf/bear skeleton (wb01, BM Wolf and Bear forms) never fills
-                // m_sAnimationArray[3]; its AniSound4 rows already hold file
-                // indices, exactly as the mounted branch above reads them.
-                // Through the empty array every motion resolved to frame 0, so
-                // the form slid without walking or attacking.
-                else if (m_nSkinMeshType == 3)
-                {
-                    if (!m_pSkinMesh->SetAnimation(g_MobAniTable[m_nSkinMeshType].dwAniTable[(int)eMotion])
-                        && !g_MobAniTable[m_nSkinMeshType].dwAniTable[(int)eMotion])
-                    {
-                        m_eMotion = eMotion;
-                        return;
-                    }
-                }
-                else if (!m_pSkinMesh->SetAnimation(human_animation::HumanClip(MeshManager::m_sAnimationArray, m_nSkinMeshType, m_nWeaponTypeIndex,
-                        g_MobAniTable[m_nSkinMeshType].dwAniTable[(int)eMotion]))
-                    && !g_MobAniTable[m_nSkinMeshType].dwAniTable[(int)eMotion])
+                else if (!m_pSkinMesh->SetAnimation(human_animation::HumanClip(MeshManager::m_sAnimationArray, animationSkin, m_nWeaponTypeIndex,
+                        g_MobAniTable[animationSkin].dwAniTable[(int)eMotion]))
+                    && !g_MobAniTable[animationSkin].dwAniTable[(int)eMotion])
                 {
                     m_eMotion = eMotion;
                     return;
@@ -259,9 +251,9 @@ void TMHuman::SetAnimation(ECHAR_MOTION eMotion, int nLoop)
 
                 unsigned int dwSpeedTemp = 0;
                 if (nExtClass < 0)
-                    dwSpeedTemp = g_MobAniTable[m_nSkinMeshType].dwSpeed[(int)eMotion];
+                    dwSpeedTemp = g_MobAniTable[animationSkin].dwSpeed[(int)eMotion];
                 else
-                    dwSpeedTemp = g_MobAniTableEx[nExtClass][m_nSkinMeshType].dwSpeed[(int)eMotion];
+                    dwSpeedTemp = g_MobAniTableEx[nExtClass][animationSkin].dwSpeed[(int)eMotion];
 
                 m_pSkinMesh->m_dwFPS = (unsigned int)((float)dwSpeedTemp * 1.0f);
                 if (m_cMount == 1 && m_pMount && bMountTable)
@@ -276,9 +268,9 @@ void TMHuman::SetAnimation(ECHAR_MOTION eMotion, int nLoop)
 
                 unsigned int dwSpeedTemp = 0;
                 if (nExtClass < 0)
-                    dwSpeedTemp = g_MobAniTable[m_nSkinMeshType].dwSpeed[(int)eMotion];
+                    dwSpeedTemp = g_MobAniTable[animationSkin].dwSpeed[(int)eMotion];
                 else
-                    dwSpeedTemp = g_MobAniTableEx[nExtClass][m_nSkinMeshType].dwSpeed[(int)eMotion];
+                    dwSpeedTemp = g_MobAniTableEx[nExtClass][animationSkin].dwSpeed[(int)eMotion];
 
                 m_pSkinMesh->m_dwFPS = (unsigned int)(float)((float)dwSpeedTemp * 1.0f);
                 if (m_bSwordShadow[0] == 1)
@@ -781,10 +773,6 @@ void TMHuman::PlayAttackFrame()
 {
     const auto now = g_pTimerManager->GetServerTime();
     const auto animationEmissions = m_animationEmission.Steps(now, m_bVisible == 1);
-    const auto emitAttackEffect = [now](TreeNode* effect, std::optional<unsigned int>& lastEmission) {
-        g_pCurrentScene->m_pEffectContainer->AddChild(effect);
-        lastEmission = now;
-    };
         if (m_pSkinMesh->m_dwOffset >= 6 && m_pSkinMesh->m_dwOffset < 8)
         {
             if (m_nSkinMeshType == 4 || m_nSkinMeshType == 2)
@@ -888,7 +876,8 @@ void TMHuman::PlayAttackFrame()
                         fLevel = 1.0f;
                     TMVector3 vec{ m_vecAttTargetPos.x, (m_fHeight + 0.89999998f) + (0.30000001f * fLevel), m_vecAttTargetPos.y };
 
-                    if (!m_leftAttackEffectTime || human_timer::Elapsed(now, *m_leftAttackEffectTime, 100))
+                    // Both hands share the timestamp of the last eligible frame.
+                    if (m_dwAttackEffectTime && human_timer::Elapsed(now, m_dwAttackEffectTime, 100))
                     {
                         WydVECTOR3 vecAxis{ 0.0f, 0.0f, -1.0f };
                         WydVECTOR3 vecMyToTarget{ m_vecAttTargetPos.x - m_vecPosition.x, 0.0f, m_vecAttTargetPos.y - m_vecPosition.y };
@@ -954,7 +943,7 @@ void TMHuman::PlayAttackFrame()
                             pMeshEffect->m_vecPosition = vec;
                             pMeshEffect->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
                             pMeshEffect->m_cShine = 0;
-                            emitAttackEffect(pMeshEffect, m_leftAttackEffectTime);
+                            g_pCurrentScene->m_pEffectContainer->AddChild(pMeshEffect);
                         }
 
                         if (m_fTargetHeight <= 1.5f || m_nClass != 56)
@@ -970,7 +959,7 @@ void TMHuman::PlayAttackFrame()
                                 pLightMap->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
                                 pLightMap->SetPosition(TMVector2{ (vecMyToTarget.x * 0.5f) + vec.x, (vecMyToTarget.z * 0.5f) + vec.z });
                                 pLightMap->m_dwLifeTime = 250;
-                                emitAttackEffect(pLightMap, m_leftAttackEffectTime);
+                                g_pCurrentScene->m_pEffectContainer->AddChild(pLightMap);
                             }
                         }
 
@@ -1002,7 +991,7 @@ void TMHuman::PlayAttackFrame()
                                 }
 
                                 if (pParticle)
-                                    emitAttackEffect(pParticle, m_leftAttackEffectTime);
+                                    g_pCurrentScene->m_pEffectContainer->AddChild(pParticle);
                             }
 
                             if (m_bCritical)
@@ -1048,7 +1037,7 @@ void TMHuman::PlayAttackFrame()
                                     pBill1->m_fScaleVelY = 0.003f;
                                     pBill1->m_fScaleVelZ = 0.003f;
                                     pBill1->SetColor(0x883333);
-                                    emitAttackEffect(pBill1, m_leftAttackEffectTime);
+                                    g_pCurrentScene->m_pEffectContainer->AddChild(pBill1);
                                 }
 
                                 TMEffectBillBoard* pBill2{};
@@ -1090,11 +1079,12 @@ void TMHuman::PlayAttackFrame()
                                     pBill2->m_fScaleVelY = 0.0049999999f;
                                     pBill2->m_fScaleVelZ = 0.0049999999f;
                                     pBill2->SetColor(0x883333);
-                                    emitAttackEffect(pBill2, m_leftAttackEffectTime);
+                                    g_pCurrentScene->m_pEffectContainer->AddChild(pBill2);
                                 }
                             }
                         }
                     }
+                    m_dwAttackEffectTime = now;
                 }
             }
         }
@@ -1148,7 +1138,7 @@ void TMHuman::PlayAttackFrame()
 
                 TMVector3 other{ m_vecAttTargetPos.x, (m_fHeight + 0.89999998f) + (0.30000001f * fLevel), m_vecAttTargetPos.y };
 
-                if (!m_rightAttackEffectTime || human_timer::Elapsed(now, *m_rightAttackEffectTime, 100))
+                if (m_dwAttackEffectTime && human_timer::Elapsed(now, m_dwAttackEffectTime, 100))
                 {
                     WydVECTOR3 pV1{ 0.0f, 0.0f, -1.0f };
                     WydVECTOR3 pV2{
@@ -1171,7 +1161,7 @@ void TMHuman::PlayAttackFrame()
                         pChild->m_fScaleV = 1.3f * m_fTargetHeight;
                         pChild->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
                         pChild->m_cShine = 0;
-                        emitAttackEffect(pChild, m_rightAttackEffectTime);
+                        g_pCurrentScene->m_pEffectContainer->AddChild(pChild);
 
                         auto pShade = new TMShade(7, 118, 1.0f);
                         if (pShade)
@@ -1184,7 +1174,7 @@ void TMHuman::PlayAttackFrame()
                             pShade->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
                             pShade->SetPosition(TMVector2{ (pV2.x * 0.5f) + other.x, (pV2.z * 0.5f) + other.z });
                             pShade->m_dwLifeTime = 500;
-                            emitAttackEffect(pShade, m_rightAttackEffectTime);
+                            g_pCurrentScene->m_pEffectContainer->AddChild(pShade);
                         }
                     }
 
@@ -1204,7 +1194,7 @@ void TMHuman::PlayAttackFrame()
                         }
 
                         if (pParticle)
-                            emitAttackEffect(pParticle, m_rightAttackEffectTime);
+                            g_pCurrentScene->m_pEffectContainer->AddChild(pParticle);
 
                         auto pBill1 = new TMEffectBillBoard(
                             230,
@@ -1232,7 +1222,7 @@ void TMHuman::PlayAttackFrame()
                                 pBill1->SetColor(0x883333);
                             else
                                 pBill1->SetColor(dwLightColor);
-                            emitAttackEffect(pBill1, m_rightAttackEffectTime);
+                            g_pCurrentScene->m_pEffectContainer->AddChild(pBill1);
                         }
 
                         auto pBill2 = new TMEffectBillBoard(
@@ -1261,11 +1251,11 @@ void TMHuman::PlayAttackFrame()
                                 pBill2->SetColor(0x883333);
                             else
                                 pBill2->SetColor(dwLightColor);
-                            emitAttackEffect(pBill2, m_rightAttackEffectTime);
+                            g_pCurrentScene->m_pEffectContainer->AddChild(pBill2);
                         }
                     }
                 }
-
+                m_dwAttackEffectTime = now;
             }
         }
 

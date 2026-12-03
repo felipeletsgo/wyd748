@@ -20,6 +20,11 @@ type oxMember struct {
 	slot    int
 }
 
+type oxRoundAnswer struct {
+	x, y  uint16
+	alive bool
+}
+
 // OX membership is session/character-bound and intentionally not resumable.
 // A restart is inactive; relogging never restores a paid place implicitly.
 type oxRuntime struct {
@@ -32,6 +37,7 @@ type oxRuntime struct {
 	settling        bool
 	results         map[string]string
 	correctOverride *bool
+	answers         map[*Player]oxRoundAnswer
 }
 
 func (w *World) startOXEvent() string {
@@ -66,6 +72,7 @@ func (w *World) stopOXEvent() {
 	w.setOXDoors(true)
 	if w.ox != nil {
 		w.ox.phase, w.ox.deadline = "inactive", time.Time{}
+		w.ox.answers = nil
 		for p := range w.ox.members {
 			clearOXHUD(p)
 			delete(w.ox.members, p)
@@ -139,7 +146,7 @@ func (w *World) oxDestinationAllowed(p *Player, x, y uint16) bool {
 	if !w.oxQuizMode || !w.isOXMember(p) {
 		return false
 	}
-	if w.ox.settling || w.ox.phase == "question" && !w.now().Before(w.ox.deadline) {
+	if w.oxMovementFrozenAt(p, w.now()) {
 		return x == p.X && y == p.Y
 	}
 	return true
@@ -148,6 +155,28 @@ func (w *World) oxDestinationAllowed(p *Player, x, y uint16) bool {
 // Private instances use their own admission and geometry, not the public OX.
 func (w *World) oxStepAllowed(p *Player, x, y uint16) bool {
 	return w.playerRuntimeInstanceID(p.ID) != "" || !oxArena.contains(x, y) || w.oxQuizMode && w.isOXMember(p)
+}
+
+func (w *World) oxMovementFrozenAt(p *Player, now time.Time) bool {
+	o := w.ox
+	return o != nil && (o.settling || o.phase == "question" && !now.Before(o.deadline)) && w.isOXMember(p)
+}
+
+func (w *World) captureOXAnswers(now time.Time) {
+	o := w.ox
+	if o == nil || !w.oxQuizMode || w.shuttingDown || o.phase != "question" ||
+		o.answers != nil || now.Before(o.deadline) {
+		return
+	}
+	o.answers = make(map[*Player]oxRoundAnswer, len(o.members))
+	for p := range o.members {
+		if !w.isOXMember(p) {
+			continue
+		}
+		w.applyDuePlayerMovement(p, o.deadline)
+		w.publishPlayerStop(p)
+		o.answers[p] = oxRoundAnswer{p.X, p.Y, playerCurHP(p.Char) > 0}
+	}
 }
 
 // A crowded lobby must never move an eliminated player back into the arena.
@@ -198,6 +227,7 @@ func (w *World) tickOXEvent(now time.Time) {
 	if w.shuttingDown {
 		return
 	}
+	w.captureOXAnswers(now)
 	w.guardOXArena()
 	o := w.ox
 	if !w.oxQuizMode || o == nil || o.settling || len(o.admitting) != 0 {
@@ -217,7 +247,7 @@ func (w *World) tickOXEvent(now time.Time) {
 			return
 		}
 		w.setOXDoors(false)
-		o.correctOverride = nil
+		o.correctOverride, o.answers = nil, nil
 		o.phase, o.deadline = "question", now.Add(instanceQuestionDuration)
 		for p := range o.members {
 			p.Session.Send(wire.StandardParm(wire.OpInstanceTime, instanceSignalID, 10))
@@ -269,13 +299,12 @@ func (w *World) settleOXRound(correctO bool) bool {
 	}
 	w.setOXDoors(true)
 	type outcome struct {
-		p               *Player
-		before          model.Char
-		x, y            uint16
-		won             bool
-		levels          int
-		exp             uint32
-		corpseObservers []*Player
+		p      *Player
+		before model.Char
+		x, y   uint16
+		won    bool
+		levels int
+		exp    uint32
 	}
 	var outcomes []outcome
 	var accounts []*model.Account
@@ -301,16 +330,9 @@ func (w *World) settleOXRound(correctO bool) bool {
 		if !w.isOXMember(p) || !oxArena.contains(p.X, p.Y) {
 			continue
 		}
-		w.advancePlayerMovement(p, minTime(w.now(), o.deadline))
-		w.publishPlayerStop(p)
-		r := outcome{p: p, before: cloneCharacterState(p.Char), x: p.X, y: p.Y, won: correct.contains(p.X, p.Y) && playerCurHP(p.Char) > 0}
-		if playerCurHP(p.Char) == 0 {
-			for _, observer := range w.nearbyWorldPlayers(p.X, p.Y, viewHalfX) {
-				if observer != p && observer.Session != nil && observer.hasVisible(p.ID) {
-					r.corpseObservers = append(r.corpseObservers, observer)
-				}
-			}
-		}
+		answer := o.answers[p]
+		r := outcome{p: p, before: cloneCharacterState(p.Char), x: p.X, y: p.Y,
+			won: answer.alive && correct.contains(answer.x, answer.y)}
 		if r.won {
 			hp, mp := playerCurHP(p.Char), playerCurMP(p.Char)
 			r.levels, r.exp = grantExp(p.Char, o.questions[o.round].RewardExp)
@@ -369,14 +391,16 @@ func (w *World) settleOXRound(correctO bool) bool {
 			if !r.won {
 				delete(o.members, p)
 				p.DeadAt = time.Time{}
-				for _, observer := range r.corpseObservers {
-					if w.players[observer.Session] == observer && observer.InWorld && observer.hasVisible(p.ID) {
-						observer.Session.Send(wire.RemoveMob(p.ID, 3))
-						observer.hide(p.ID)
-					}
+				revived := playerCurHP(&r.before) == 0
+				if revived {
+					w.retireArenaCorpse(p, w.nearbyWorldPlayers(r.x, r.y, viewHalfX))
 				}
 				w.publishPlayerTeleport(p)
-				w.syncPlayerVitals(p)
+				if revived {
+					sendArenaRevivalVitals(p)
+				} else {
+					w.syncPlayerVitals(p)
+				}
 				clearOXHUD(p)
 				p.Session.Send(w.projectMessage(msgOXWrong))
 			} else {
@@ -391,6 +415,7 @@ func (w *World) settleOXRound(correctO bool) bool {
 			}
 		}
 		o.round++
+		o.answers = nil
 		if len(o.members) == 0 || o.round >= len(o.questions) {
 			w.stopOXEvent()
 			return

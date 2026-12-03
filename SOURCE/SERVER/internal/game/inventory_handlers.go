@@ -46,7 +46,6 @@ func (w *World) onDeleteItem(s *net.Session, pkt []byte) {
 		return
 	}
 
-	w.cancelTrade(p, "inventory changed")
 	if w.criticalWrites != nil {
 		if err := w.queueInventorySlotChanges(p, "delete", criticalInventorySlotChange{slot, model.Item{}}); err != nil {
 			s.Send(wire.SendItem(p.ID, placeInv, byte(slot), current))
@@ -61,6 +60,7 @@ func (w *World) onDeleteItem(s *net.Session, pkt []byte) {
 		log.Printf("[#%d] delete item slot=%d uid=%q: %v", s.ID, slot, current.UID, err)
 		return
 	}
+	w.cancelTrade(p, "inventory changed")
 	s.Send(wire.SendItem(p.ID, placeInv, byte(slot), model.Item{}))
 	log.Printf("[#%d] deleted item=%d slot=%d uid=%q", s.ID, current.Index, slot, current.UID)
 }
@@ -141,7 +141,6 @@ func (w *World) onSplitItem(s *net.Session, pkt []byte) {
 		return
 	}
 
-	w.cancelTrade(p, "inventory changed")
 	oldSource, oldDest := p.Char.Inv[sourceSlot], p.Char.Inv[destSlot]
 	if w.criticalWrites != nil {
 		if err := w.queueInventorySlotChanges(p, "split", criticalInventorySlotChange{sourceSlot, source},
@@ -160,6 +159,7 @@ func (w *World) onSplitItem(s *net.Session, pkt []byte) {
 		log.Printf("[#%d] split item=%d slot=%d: %v", s.ID, source.Index, sourceSlot, err)
 		return
 	}
+	w.cancelTrade(p, "inventory changed")
 	s.Send(wire.SendItem(p.ID, placeInv, byte(sourceSlot), source))
 	s.Send(wire.SendItem(p.ID, placeInv, byte(destSlot), split))
 	log.Printf("[#%d] split item=%d %d+%d slots=%d/%d",

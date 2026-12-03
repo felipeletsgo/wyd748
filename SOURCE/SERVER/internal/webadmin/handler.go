@@ -24,6 +24,7 @@ import (
 	"wydgo/internal/authlimit"
 	"wydgo/internal/control"
 	"wydgo/internal/staffcontent"
+	"wydgo/internal/store"
 )
 
 type Control interface {
@@ -114,11 +115,14 @@ type Handler struct {
 	auditMu        sync.Mutex
 	auditQueue     chan control.AuditEntry
 	auditDone      chan struct{}
+	auditCancel    context.CancelFunc
 	auditClosed    bool
+	pruneCancel    context.CancelFunc
+	pruneDone      chan struct{}
 	sampler        *metricsSampler
 	samplerStop    chan struct{}
 	samplerDone    chan struct{}
-	samplerOnce    sync.Once
+	closeOnce      sync.Once
 }
 
 func New(cfg Config) (*Handler, error) {
@@ -211,7 +215,7 @@ func New(cfg Config) (*Handler, error) {
 		}
 		writeJSON(w, 200, map[string]string{"status": "ready"})
 	})
-	h.startAuditWriter()
+	h.startAuditWriter(auditPruneFirst)
 	h.startMetricsSampler()
 	return h, nil
 }
@@ -241,13 +245,17 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 403, "invalid_host")
 		return
 	}
-	if r.Method != "GET" && r.Method != "HEAD" {
+	if !isReadMethod(r.Method) {
 		if r.Header.Get("Origin") != h.cfg.Origin {
 			writeError(w, 403, "invalid_origin")
 			return
 		}
 	}
 	h.mux.ServeHTTP(w, r)
+}
+
+func isReadMethod(method string) bool {
+	return method == http.MethodGet || method == http.MethodHead
 }
 
 func writeJSON(w http.ResponseWriter, status int, value any) {
@@ -380,37 +388,63 @@ func (h *Handler) peerRateKey(r *http.Request) string {
 	return rateNetworkKey(h.peer(r))
 }
 
-func (h *Handler) readSession(r *http.Request) ([32]byte, session, bool) {
+var (
+	errSessionMissing = errors.New("session missing or expired")
+	errSessionPeer    = errors.New("staff session peer changed")
+)
+
+func sessionActive(s session, now time.Time) bool {
+	return now.Before(s.Expires) && now.Sub(s.LastSeen) < 15*time.Minute
+}
+
+func (h *Handler) readSession(r *http.Request) ([32]byte, session, error) {
 	c, err := r.Cookie(h.cookie)
 	if err != nil || len(c.Value) != 43 {
-		return [32]byte{}, session{}, false
+		return [32]byte{}, session{}, errSessionMissing
 	}
 	key := sha256.Sum256([]byte(c.Value))
+	peer := h.peer(r)
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	s, ok := h.sessions[key]
 	now := h.now()
-	if !ok || !now.Before(s.Expires) || now.Sub(s.LastSeen) >= 15*time.Minute {
+	if !ok || !sessionActive(s, now) {
 		delete(h.sessions, key)
-		return key, session{}, false
+		return key, session{}, errSessionMissing
+	}
+	if s.Actor != "" && s.Peer != peer {
+		// A different peer cannot extend or replace the existing session.
+		return [32]byte{}, session{}, errSessionPeer
 	}
 	s.LastSeen = now
 	h.sessions[key] = s
-	return key, s, true
+	return key, s, nil
 }
-func (h *Handler) issue(w http.ResponseWriter, r *http.Request, old [32]byte, s session) bool {
+func (h *Handler) issue(w http.ResponseWriter, r *http.Request, old [32]byte, s session, caps ...string) bool {
+	if s.Peer == "" {
+		s.Peer = h.peer(r)
+	}
+	raw := token()
+	s.CSRF = token()
+	stored, ok := h.storeSession(old, sha256.Sum256([]byte(raw)), s)
+	if !ok {
+		return false
+	}
+	h.setCookie(w, raw, int(stored.Expires.Sub(stored.LastSeen).Seconds()))
+	writeJSON(w, 200, sessionDTO(stored, caps))
+	return true
+}
+
+func (h *Handler) storeSession(old, key [32]byte, s session) (session, bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	now := h.now()
 	for k, v := range h.sessions {
-		if !now.Before(v.Expires) || now.Sub(v.LastSeen) >= 15*time.Minute {
+		if !sessionActive(v, now) {
 			delete(h.sessions, k)
 		}
 	}
 	delete(h.sessions, old)
-	if s.Peer == "" {
-		s.Peer = h.peer(r)
-	}
 	if s.Actor != "" {
 		for k, v := range h.sessions {
 			if v.Actor == s.Actor {
@@ -463,33 +497,18 @@ func (h *Handler) issue(w http.ResponseWriter, r *http.Request, old [32]byte, s 
 	for len(h.sessions) >= maxSessions {
 		k, ok := oldestAnonymous("")
 		if !ok {
-			return false
+			return session{}, false
 		}
 		delete(h.sessions, k)
 	}
-	if len(h.sessions) >= maxSessions {
-		return false
-	}
-	raw := token()
-	s.CSRF = token()
 	s.LastSeen = now
 	if s.Actor == "" {
 		s.Expires = now.Add(5 * time.Minute)
 	} else {
 		s.Expires = now.Add(time.Hour)
 	}
-	h.sessions[sha256.Sum256([]byte(raw))] = s
-	h.setCookie(w, raw, int(s.Expires.Sub(now).Seconds()))
-	var caps []string
-	if s.Actor != "" && h.cfg.Staff != nil {
-		if entries, err := h.cfg.Staff(); err == nil {
-			if staff, exists := entries[s.Actor]; exists {
-				caps = append([]string(nil), staff.Capabilities...)
-			}
-		}
-	}
-	writeJSON(w, 200, sessionDTO(s, caps))
-	return true
+	h.sessions[key] = s
+	return s, true
 }
 func (h *Handler) setCookie(w http.ResponseWriter, value string, age int) {
 	http.SetCookie(w, &http.Cookie{Name: h.cookie, Value: value, Path: "/", HttpOnly: true, Secure: !h.cfg.DevHTTP, SameSite: http.SameSiteLaxMode, MaxAge: age})
@@ -505,8 +524,12 @@ func sessionDTO(s session, capabilities []string) any {
 }
 
 func (h *Handler) authorized(w http.ResponseWriter, r *http.Request) (session, bool) {
-	key, s, ok := h.readSession(r)
-	if !ok || s.Actor == "" {
+	key, s, lookupErr := h.readSession(r)
+	if lookupErr == errSessionPeer {
+		writeError(w, 403, "staff_revoked")
+		return session{}, false
+	}
+	if lookupErr != nil || s.Actor == "" {
 		writeError(w, 401, "authentication_required")
 		return session{}, false
 	}
@@ -526,8 +549,8 @@ func (h *Handler) authorized(w http.ResponseWriter, r *http.Request) (session, b
 	return s, true
 }
 func (h *Handler) csrf(w http.ResponseWriter, r *http.Request) ([32]byte, session, bool) {
-	key, s, ok := h.readSession(r)
-	if !ok || subtle.ConstantTimeCompare([]byte(s.CSRF), []byte(r.Header.Get("X-CSRF-Token"))) != 1 {
+	key, s, err := h.readSession(r)
+	if err != nil || subtle.ConstantTimeCompare([]byte(s.CSRF), []byte(r.Header.Get("X-CSRF-Token"))) != 1 {
 		writeError(w, 403, "invalid_csrf")
 		return key, s, false
 	}
@@ -540,11 +563,11 @@ func (h *Handler) sessionInfo(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 429, "rate_limited")
 		return
 	}
-	key, s, ok := h.readSession(r)
-	if ok {
+	key, s, err := h.readSession(r)
+	if err == nil {
 		var caps []string
 		if s.Actor != "" {
-			if _, ok = h.authorized(w, r); !ok {
+			if _, ok := h.authorized(w, r); !ok {
 				return
 			}
 			if entries, err := h.cfg.Staff(); err == nil {
@@ -650,7 +673,7 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 401, "invalid_credentials")
 		return
 	}
-	if !h.issue(w, r, old, session{Actor: name, StaffFingerprint: staff.fingerprint()}) {
+	if !h.issue(w, r, old, session{Actor: name, StaffFingerprint: staff.fingerprint()}, staff.Capabilities...) {
 		writeError(w, 503, "session_capacity")
 		return
 	}
@@ -714,7 +737,7 @@ func (h *Handler) overview(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 503, "server_unavailable")
 		return
 	}
-	h.audit(r, "overview", s.Actor, "succeeded")
+	h.audit(r, "overview", s.Actor, "succeeded", "partial", result.Partial)
 	writeJSON(w, 200, result)
 }
 
@@ -802,7 +825,7 @@ func (h *Handler) accountDirectory(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if !validAccountDirectoryKey(search) || !validAccountDirectoryKey(cursor) || limit < 1 || limit > 50 {
+	if !store.ValidAccountDirectoryQuery(search, cursor, limit) {
 		writeError(w, 400, "invalid_query")
 		return
 	}
@@ -832,7 +855,9 @@ func (h *Handler) accountDirectory(w http.ResponseWriter, r *http.Request) {
 		if presenceErr == nil {
 			result.PresenceAvailable = true
 			for i := range result.Accounts {
-				result.Accounts[i].Online = presence[strings.ToLower(result.Accounts[i].Username)]
+				online, known := presence[strings.ToLower(result.Accounts[i].Username)]
+				result.Accounts[i].Online = online
+				result.PresenceAvailable = result.PresenceAvailable && known
 			}
 		}
 	}

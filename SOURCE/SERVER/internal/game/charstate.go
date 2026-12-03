@@ -68,6 +68,7 @@ func (w *World) applyCharState(p *Player, state *model.CharState, now time.Time)
 		return
 	}
 	slot := 0
+	soulSlot := -1
 	for _, pa := range state.Affects {
 		if pa.Type == 0 || pa.ExpiresUnix <= now.Unix() {
 			continue
@@ -80,11 +81,21 @@ func (w *World) applyCharState(p *Player, state *model.CharState, now time.Time)
 		if pa.OwnerID != 0 && pa.OwnerCharacterUID == "" {
 			continue
 		}
-		for slot < len(p.Char.Affects) && p.Char.Affects[slot].Type != 0 {
+		destination := soulSlot
+		if pa.Type != affectSoulLimit || soulSlot < 0 {
+			for slot < len(p.Char.Affects) && p.Char.Affects[slot].Type != 0 {
+				slot++
+			}
+			if slot >= len(p.Char.Affects) {
+				continue
+			}
+			destination = slot
 			slot++
-		}
-		if slot >= len(p.Char.Affects) {
-			break
+			if pa.Type == affectSoulLimit {
+				soulSlot = destination
+			}
+		} else if p.Char.Affects[destination].ExpiresAt.Unix() > pa.ExpiresUnix {
+			continue
 		}
 		// Older sidecars may contain raw Critical Armor type 50. Restore its
 		// semantics and visual together: score type 31 and native visual slot 24.
@@ -104,7 +115,7 @@ func (w *World) applyCharState(p *Player, state *model.CharState, now time.Time)
 		if pa.Type == affectFaceTransform {
 			clientType = affectFaceTransformClientType
 		}
-		p.Char.Affects[slot] = model.Affect{
+		p.Char.Affects[destination] = model.Affect{
 			Type: pa.Type, ClientType: clientType, Value: pa.Value, Level: pa.Level,
 			OwnerID: pa.OwnerID, OwnerCharacterUID: pa.OwnerCharacterUID,
 			// Reconnect preserves the economic origin; optional empty fields
@@ -114,10 +125,9 @@ func (w *World) applyCharState(p *Player, state *model.CharState, now time.Time)
 			NextTick:  now.Add(8 * time.Second),
 		}
 		if pa.Type == 20 && pa.FinalTickAtExpiry && pa.NextTickUnix > 0 && pa.NextTickUnix <= pa.ExpiresUnix {
-			p.Char.Affects[slot].FinalTickAtExpiry = true
-			p.Char.Affects[slot].NextTick = time.Unix(pa.NextTickUnix, 0)
+			p.Char.Affects[destination].FinalTickAtExpiry = true
+			p.Char.Affects[destination].NextTick = time.Unix(pa.NextTickUnix, 0)
 		}
-		slot++
 	}
 	// Replace, never merge: selection reuses Player. Merging could duplicate
 	// the previous character's currencies into the next character's autosave.

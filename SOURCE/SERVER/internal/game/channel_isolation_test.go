@@ -145,6 +145,50 @@ func TestChannelIsolationWhisperNeverUsesRemoteEntityID(t *testing.T) {
 	}
 }
 
+func TestWhisperPrefixesStayPrivate(t *testing.T) {
+	for _, target := range []int{1, 2} {
+		for _, prefix := range []string{"=", "-", "--", "@", "@@"} {
+			t.Run(fmt.Sprintf("target-%d/%s", target, prefix), func(t *testing.T) {
+				_, world, _, players := channelIsolationFixture(t)
+				sender, recipient, bystander := players[0], players[target], players[1]
+				if target == 1 {
+					bystander = players[2]
+				}
+				sender.Party = &Party{Members: []*Player{sender, bystander}}
+				bystander.Party = sender.Party
+				guild := model.Guild{ID: 7, Name: "SharedGuild"}
+				for _, p := range players {
+					p.Char.Citizenship = 1
+					p.Char.GuildID = guild.ID
+					guild.Members = append(guild.Members, model.GuildMember{Character: p.Char.Name, Account: p.Account.Name})
+				}
+				world.guilds.Guilds = []model.Guild{guild}
+
+				message := prefix + "private"
+				world.onMessageWhisper(sender.Session, whisperPacket(recipient.Char.Name, message))
+				for _, p := range players {
+					packets := channelIsolationPackets(t, p)
+					if p != recipient {
+						if len(packets) != 0 {
+							t.Errorf("private message reached %s", p.Char.Name)
+						}
+						continue
+					}
+					if len(packets) != 1 {
+						t.Errorf("recipient got %d packets, want 1", len(packets))
+						continue
+					}
+					packet := packets[0]
+					if wire.ParseHeader(packet).Type != wire.OpMessageWhisper ||
+						cstr(packet[28:124]) != message || binary.LittleEndian.Uint32(packet[124:128]) != 0 {
+						t.Error("recipient did not get the literal private message")
+					}
+				}
+			})
+		}
+	}
+}
+
 func TestChannelIsolationInstanceTeardownWithReusedIDs(t *testing.T) {
 	for _, channel := range []byte{1, 2} {
 		t.Run(fmt.Sprintf("channel-%d", channel), func(t *testing.T) {

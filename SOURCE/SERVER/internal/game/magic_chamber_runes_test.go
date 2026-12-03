@@ -296,6 +296,62 @@ func TestMagicChamberWithoutTheThreeRunesFinishesAfterTheBoss(t *testing.T) {
 	}
 }
 
+func TestMagicChamberEarnedBonusWaitsForPlacementUntilDeadline(t *testing.T) {
+	for _, scenario := range []string{"retry", "deadline"} {
+		t.Run(scenario, func(t *testing.T) {
+			w, inst, kill, only := runeBonusChamber(t, [4]byte{3, 1, 4, 2})
+			clock := w.clock.(*fakeClock)
+			deadline := instanceCombatDeadline(inst)
+			key := itemInstanceKey(inst)
+			stage := inst.Config.Stages[inst.CurrentStage]
+			w.terrain = loadedFlatTerrain()
+			for y := int(stage.SpawnY) - stage.AreaRadius; y <= int(stage.SpawnY)+stage.AreaRadius; y++ {
+				for x := int(stage.SpawnX) - stage.AreaRadius; x <= int(stage.SpawnX)+stage.AreaRadius; x++ {
+					w.terrain.Height[y*model.TerrainWidth+x] = model.TerrainBlockedByte
+				}
+			}
+			kill(only())
+			if !inst.ExitAt.IsZero() || inst.RewardGranted || only() != nil || instanceCombatDeadline(inst) != deadline {
+				t.Fatal("blocked bonus settled the room or changed its deadline")
+			}
+			if scenario == "deadline" {
+				clock.Advance(deadline.Sub(clock.Now()))
+				// Even newly available placement cannot revive an expired room.
+				clear(w.terrain.Height)
+				w.tickItemInstances(clock.Now())
+				if w.itemInstances[key] != nil || inst.RewardGranted || only() != nil || w.magicChamberRunes[key].BonusSpawned {
+					t.Fatal("expired pending bonus spawned, rewarded, or retained the room")
+				}
+				return
+			}
+			clock.Advance(time.Second)
+			w.tickItemInstances(clock.Now())
+			if !inst.ExitAt.IsZero() || inst.RewardGranted || only() != nil {
+				t.Fatal("a second failed placement completed an earned encounter")
+			}
+			clear(w.terrain.Height)
+			w.tickItemInstances(clock.Now())
+			if only() != nil {
+				t.Fatal("bonus retried twice at the same tick time")
+			}
+			clock.Advance(time.Second)
+			w.tickItemInstances(clock.Now())
+			bonus := only()
+			if bonus == nil || bonus.Def.Name != "RuneGuardian" || inst.Remaining != 1 || !inst.ExitAt.IsZero() {
+				t.Fatal("available placement did not restore the earned encounter")
+			}
+			w.tickItemInstances(clock.Now())
+			if only() != bonus || inst.Remaining != 1 {
+				t.Fatal("the settled retry spawned another guardian")
+			}
+			kill(bonus)
+			if inst.ExitAt.IsZero() || only() != nil {
+				t.Fatal("the guardian's death did not complete the room")
+			}
+		})
+	}
+}
+
 // 7.59 roll: Voucher_Courage limits colors to 1..3; without it the Arcane
 // chamber always rolls 4 and the others roll 1..4.
 func TestMagicChamberRuneRollRules(t *testing.T) {

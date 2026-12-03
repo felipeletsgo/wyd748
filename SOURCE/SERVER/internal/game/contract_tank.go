@@ -51,7 +51,8 @@ func (w *World) guardCanDrawMonsters(owner *Player, guard *Mob) bool {
 func (w *World) tauntForContractGuard(owner *Player, guard *Mob) *Mob {
 	var nearest *Mob
 	bestDistance := mobAggroRange + 1
-	for _, mob := range w.nearbyMobs(guard.X, guard.Y, mobAggroRange) {
+	var nearby [64]*Mob
+	for _, mob := range w.appendNearbyMobs(nearby[:0], guard.X, guard.Y, mobAggroRange) {
 		if !w.hostileMob(mob) || mob.Dead || mob.HP == 0 ||
 			mob.Def.IsCityGuard() || mob.GuildWarTower || mob.crystalRole != crystalNone ||
 			(mob.TargetID != 0 && mob.TargetID != owner.ID && mob.TargetID != guard.ID) ||

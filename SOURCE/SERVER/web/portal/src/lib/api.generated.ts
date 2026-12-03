@@ -55,7 +55,7 @@ export interface paths {
         };
         /**
          * Read saved Cargo belonging to the signed-in website account
-         * @description Only nonempty visible slots 0-119 and stored gold. Owner comes exclusively from the authenticated session. No account selector or economy mutation is available.
+         * @description Only nonempty visible slots 0-125 and stored gold. Owner comes exclusively from the authenticated session. No account selector or economy mutation is available.
          */
         get: {
             parameters: {
@@ -66,7 +66,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description No-store versioned Cargo with gold and capacity 120; no characterSlot field */
+                /** @description No-store versioned Cargo with gold and capacity 126; no characterSlot field */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -1368,7 +1368,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Keyset-paginated persistent accounts; online is meaningful only when presenceAvailable is true */
+                /** @description Keyset-paginated accounts. An online flag of true confirms presence. A false flag confirms absence only when presenceAvailable is true. */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -2689,7 +2689,7 @@ export interface components {
                 /** Format: date-time */
                 asOf: string;
                 /** @enum {integer} */
-                capacity: 63 | 120;
+                capacity: 63 | 126;
                 /** @description Inventory only */
                 characterSlot?: number;
                 /** @description Cargo only */
@@ -2824,7 +2824,7 @@ export interface components {
              * @description Timestamp of the PostgreSQL read
              */
             asOf: string;
-            /** @description Whether online flags were resolved by the authoritative World loop */
+            /** @description Whether presence is known for every account on the page */
             presenceAvailable: boolean;
             accounts: components["schemas"]["AccountSummary"][];
             nextCursor: string;
@@ -2916,6 +2916,10 @@ export interface components {
             ratePercent: number;
             maxDrops: number;
             dropped: number;
+            /** @description Slots held for pending delivery */
+            reserved: number;
+            /** @description Reserved slots held for inventory grants with an unknown transaction outcome */
+            unresolved: number;
             /** Format: date-time */
             startedAt: string | null;
             /** Format: date-time */
@@ -3206,7 +3210,7 @@ export interface components {
             accounts: string[];
             /** @description Ground objects */
             shared: boolean;
-            /** @description The exact transaction is known; a final status releases the accounts */
+            /** @description The exact transaction can be checked. Only account-only fences can release on a final status. */
             checkable: boolean;
             /** @enum {string} */
             lastStatus?: "committed" | "aborted" | "in progress" | "unknown" | "read_error";
@@ -3385,6 +3389,8 @@ export interface components {
             asOf: string;
             /** @enum {string} */
             state: "running" | "maintenance";
+            /** @description True when at least one configured channel did not return a usable snapshot */
+            partial?: boolean;
             uptimeSeconds: number;
             online: number;
             authenticated: number;

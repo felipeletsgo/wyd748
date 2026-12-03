@@ -198,7 +198,6 @@ func (w *World) useOreUpgrade(s *net.Session, p *Player, source *model.Item,
 		return
 	}
 
-	snapshot := cloneCharacterState(p.Char)
 	oldSource, oldTarget := *source, *target
 	roll := w.rollPercent(rule.SuccessPercent)
 	success := roll.Success
@@ -229,6 +228,7 @@ func (w *World) useOreUpgrade(s *net.Session, p *Player, source *model.Item,
 		}
 		return
 	}
+	snapshot := cloneCharacterState(p.Char)
 	consumeOne(source)
 	if success {
 		target.Index = uint16(def.Extra) // Preserve UID, refinement and additional effects.

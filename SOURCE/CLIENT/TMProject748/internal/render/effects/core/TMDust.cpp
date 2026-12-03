@@ -4,6 +4,7 @@
 #include "TMEffectParticle.h"
 #include "TMCamera.h"
 #include "TMGlobal.h"
+#include "EffectVisibility.h"
 
 TMDust::TMDust(float fScale, int nType) 
 	: TMObject()
@@ -26,11 +27,12 @@ int TMDust::Render()
 int TMDust::FrameMove(unsigned int dwServerTime)
 {
     const auto* camera = g_pObjectManager->m_pCamera;
-    // Use the same fog distance as world objects, with room for the spawned particles.
+    // Preserve nearby emission and keep distant particles whose area enters the view.
     constexpr float particlePadding = 4.0f;
     if (camera && g_pDevice->m_fFogEnd > 0.0f &&
         m_vecPosition.DistanceFrom({camera->m_cameraPos.x, camera->m_cameraPos.z}) >
-            g_pDevice->m_fFogEnd + particlePadding)
+            g_pDevice->m_fFogEnd + particlePadding &&
+        !effect_visibility::InFieldView({m_vecPosition.x, m_fHeight, m_vecPosition.y}, particlePadding))
         return 1;
 
     unsigned int dwTerm = 10000;

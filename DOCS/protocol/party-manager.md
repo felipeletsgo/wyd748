@@ -26,6 +26,8 @@ member count and access mode. Leader actions follow the selected member.
 Transfer and removal require confirmation with the member's name.
 Create with password, locked join, and set password open a masked input. Cancel or Escape
 closes the prompt. Changes to the selected group's revision cancel its prompt.
+The background refresh leaves the password editable. Confirmation resumes
+after the pending request settles.
 
 ## Server ownership
 

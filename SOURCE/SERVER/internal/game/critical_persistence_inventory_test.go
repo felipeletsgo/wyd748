@@ -290,6 +290,7 @@ func TestCriticalInventoryReservedTradeCounterpartRetainsContext(t *testing.T) {
 	for _, kind := range []string{"delete", "split"} {
 		t.Run(kind, func(t *testing.T) {
 			w, p, fallback, backend, queue, release := criticalInventoryFixture(t, 5, 0)
+			queue.store = &criticalBatchTestStore{backend}
 			opponent, _ := networkedTestPlayer(2, "InventoryTradePeer", 2101, 2100)
 			w.players[opponent.Session], w.playersByID[opponent.ID] = opponent, opponent
 			w.indexPlayerCharacter(opponent)
@@ -318,22 +319,90 @@ func TestCriticalInventoryReservedTradeCounterpartRetainsContext(t *testing.T) {
 			w.processCriticalCompletions(1)
 			callCriticalInventory(w, p, kind, request)
 			proposal := awaitCriticalWrite(t, backend.entered)
-			if p.Trade != nil || opponent.Trade != nil {
-				t.Fatal("eligible inventory operation did not cancel the reciprocal trade")
-			}
-			for _, player := range []*Player{p, opponent} {
-				packet, ok := player.Session.DequeuePacketForTest()
-				if !ok || !wire.Decrypt(packet) || wire.ParseHeader(packet).Type != wire.OpCloseTrade || player.Session.QueuedPacketsForTest() != 0 {
-					t.Fatal("trade cancellation must precede inventory confirmation")
-				}
+			if p.Trade != trade || opponent.Trade != peerTrade || !w.criticalPlayerReserved(opponent) {
+				t.Fatal("inventory write did not retain and reserve the trade")
 			}
 			want, slots := criticalInventoryExpected(t, kind, 5, before, p.CharSlot, proposal)
 			awaitReadyCriticalResults(t, queue, 1)
 			w.processCriticalCompletions(1)
+			if p.Trade != nil || opponent.Trade != nil {
+				t.Fatal("eligible inventory operation did not cancel the reciprocal trade")
+			}
+			for _, player := range []*Player{p, opponent} {
+				assertCriticalPickupPacket(t, player, wire.CloseTrade(player.ID))
+			}
 			if !reflect.DeepEqual(accountStateSnapshot(p.Account), want) || fallback.saves != 0 {
 				t.Fatal("eligible operation lost its proposal or wrote inline")
 			}
 			assertCriticalInventoryPublication(t, p, slots)
+		})
+	}
+}
+
+func TestCriticalInventoryCertifiedRejectionRetainsTrade(t *testing.T) {
+	for _, kind := range []string{"delete", "split", "cargo", "pending invitation"} {
+		t.Run(kind, func(t *testing.T) {
+			var w *World
+			var p *Player
+			var fallback *craftStore
+			var backend *criticalTestStore
+			var queue *criticalPersistence
+			var release func()
+			var request []byte
+			if kind == "cargo" {
+				var cargoFallback *cargoGoldContractStore
+				w, p, cargoFallback, backend, queue, release = criticalCargoFixture(t)
+				fallback = &cargoFallback.craftStore
+				seedCriticalCargoItems(p)
+				request = criticalCargoSwapRequest(p, placeInv, 3, placeStorage, 7)
+			} else {
+				w, p, fallback, backend, queue, release = criticalInventoryFixture(t, 5, 0)
+				request = criticalInventoryRequest(kind, p.ID, 5)
+			}
+			queue.store = &criticalBatchTestStore{backend}
+			peer := criticalTinyTradePeer(t, w, p)
+			p.Trade.Gold, peer.Trade.Gold = 10, 20
+			if kind == "pending invitation" {
+				p.Trade, peer.Trade = nil, nil
+				w.onTrade(p.Session, criticalTradeRequest(p, peer, 0, false))
+				if p.Trade == nil || peer.Trade != nil {
+					t.Fatal("could not open a pending invitation")
+				}
+				drainPlayerPackets(peer)
+			}
+			trade, peerTrade := p.Trade, peer.Trade
+			offer := *trade
+			var peerOffer TradeState
+			if peerTrade != nil {
+				peerOffer = *peerTrade
+			}
+			before := accountStateSnapshot(p.Account)
+			backend.failure = criticalCertifiedRejection(t)
+			w.handle(command{s: p.Session, pkt: request})
+			awaitCriticalWrite(t, backend.entered)
+			release()
+			awaitReadyCriticalResults(t, queue, 1)
+			w.processCriticalCompletions(1)
+			if p.Trade != trade || *p.Trade != offer || peer.Trade != peerTrade || peerTrade != nil && *peerTrade != peerOffer ||
+				!reflect.DeepEqual(accountStateSnapshot(p.Account), before) || fallback.saves != 0 ||
+				peer.Session.QueuedPacketsForTest() != 0 || w.criticalPlayerReserved(p) || w.criticalPlayerReserved(peer) {
+				t.Fatal("certified rejection changed the trade or inventory")
+			}
+			drainPlayerPackets(p)
+			backend.failure = nil
+			w.handle(command{s: p.Session, pkt: request})
+			awaitCriticalWrite(t, backend.entered)
+			awaitReadyCriticalResults(t, queue, 1)
+			w.processCriticalCompletions(1)
+			if p.Trade != nil || peer.Trade != nil || reflect.DeepEqual(accountStateSnapshot(p.Account), before) {
+				t.Fatal("successful retry did not install inventory and close trade")
+			}
+			assertCriticalPickupPacket(t, p, wire.CloseTrade(p.ID))
+			if peerTrade != nil {
+				assertCriticalPickupPacket(t, peer, wire.CloseTrade(peer.ID))
+			} else if peer.Session.QueuedPacketsForTest() != 0 {
+				t.Fatal("canceling a pending invite changed the recipient's state")
+			}
 		})
 	}
 }

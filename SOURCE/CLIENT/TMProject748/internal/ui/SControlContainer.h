@@ -17,6 +17,9 @@ public:
     void DiscardFrameReferences();
     int OnMouseEvent(unsigned int dwFlags, unsigned int wParam, int nX, int nY) override;
     SControl* MouseEventRoot() const;
+    SControl* ActiveMessageBox() const;
+    SControl* InputFocusControl() const;
+    int OnModalCharEvent(char iCharCode, int lParam);
     int OnKeyDownEvent(unsigned int iKeyCode) override;
     int OnKeyUpEvent(unsigned int iKeyCode) override;
     int OnCharEvent(char iCharCode, int lParam) override;
@@ -30,6 +33,7 @@ public:
     virtual SControl* FindControl(unsigned int dwID);
 
 private:
+    SControl* ActiveModalControl() const;
     void ApplyFocus(SControl* control);
 
 public:

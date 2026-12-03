@@ -632,12 +632,138 @@ func TestSupportBuffManualRecastIsNotBlockedByAutomaticWindow(t *testing.T) {
 
 }
 
+func TestSupportCastPreservesAppearanceDuringVitalsAndBuffUpdates(t *testing.T) {
+	recovery := model.SkillDef{Index: 29, InstanceValue: 150, ManaSpent: 30, Range: 6, MaxTarget: 1}
+	aura := model.SkillDef{Index: 5, ManaSpent: 10, TickType: 17, TickValue: 75, MaxTarget: 1}
+	wolf := model.SkillDef{Index: 64, ManaSpent: 20, AffectType: affectBMTransform, AffectValue: 1, MaxTarget: 1}
+	for _, tc := range []struct {
+		name           string
+		class          byte
+		skill          model.SkillDef
+		partyTarget    bool
+		refresh        bool
+		wantAppearance bool
+	}{
+		{name: "Recovery on self", class: 1, skill: recovery},
+		{name: "Recovery on ally", class: 1, skill: recovery, partyTarget: true},
+		{name: "apply aura", skill: aura},
+		{name: "refresh aura", skill: aura, refresh: true},
+		{name: "apply form", class: 2, skill: wolf, wantAppearance: true},
+		{name: "refresh same form", class: 2, skill: wolf, refresh: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			caster, _ := networkedTestPlayer(1, "Caster", 2100, 2100)
+			observer, _ := networkedTestPlayer(2, "Observer", 2101, 2100)
+			target := caster
+			players := []*Player{caster, observer}
+			if tc.partyTarget {
+				target, _ = networkedTestPlayer(3, "Ally", 2102, 2100)
+				party := &Party{Members: []*Player{caster, target}}
+				caster.Party, target.Party = party, party
+				target.show(caster.ID)
+				players = append(players, target)
+			}
+			observer.show(caster.ID)
+			observer.show(target.ID)
+			w := worldWithNetworkedPlayers(players...)
+			w.skills = map[int]model.SkillDef{tc.skill.Index: tc.skill}
+			caster.Char.Class = tc.class
+			caster.Char.LearnedSkill = 1 << (tc.skill.Index - int(tc.class)*24)
+			setPlayerCurHP(target.Char, 100)
+			affectType, affectValue, hasAffect := skillAffect(tc.skill)
+			var oldExpiry time.Time
+			if tc.refresh {
+				oldExpiry = w.now().Add(time.Minute)
+				target.Char.Affects[0] = model.Affect{Type: affectType, Value: affectValue, ExpiresAt: oldExpiry}
+			}
+
+			w.onSkillAttack(caster, skillCastRequest{Skill: tc.skill.Index, TargetID: target.ID})
+
+			if tc.skill.Index == recovery.Index && playerCurHP(target.Char) <= 100 {
+				t.Fatal("Recovery did not restore HP")
+			}
+			if hasAffect {
+				applied := false
+				for _, affect := range target.Char.Affects {
+					applied = applied || affect.Type == affectType && affect.ExpiresAt.After(oldExpiry)
+				}
+				if !applied {
+					t.Fatal("cast did not apply or refresh the affect")
+				}
+			}
+			checkSupportVisualPackets(t, target, observer, tc.skill.Index, tc.wantAppearance)
+		})
+	}
+}
+
+func TestSupportAffectExpiryBroadcastsAppearanceOnlyForForms(t *testing.T) {
+	for _, affectType := range []byte{17, affectBMTransform, affectFaceTransform} {
+		target, _ := networkedTestPlayer(1, "Target", 2100, 2100)
+		observer, _ := networkedTestPlayer(2, "Observer", 2101, 2100)
+		observer.show(target.ID)
+		w := worldWithNetworkedPlayers(target, observer)
+		now := w.now()
+		target.Char.Affects[0] = model.Affect{Type: affectType, Value: 1, ExpiresAt: now}
+
+		w.tickPlayerAffects(now)
+
+		if target.Char.Affects[0].Type != 0 {
+			t.Fatalf("affect %d did not expire", affectType)
+		}
+		checkSupportVisualPackets(t, target, observer, -1, affectType != 17)
+	}
+}
+
+func checkSupportVisualPackets(t *testing.T, target, observer *Player, skillIndex int, wantAppearance bool) {
+	t.Helper()
+	wantAttack, wantEquip := 0, 0
+	if skillIndex >= 0 {
+		wantAttack = 1
+	}
+	if wantAppearance {
+		wantEquip = 1
+	}
+	for _, recipient := range []*Player{target, observer} {
+		wantAffects := 0
+		if recipient == target {
+			wantAffects = 1
+		}
+		var attack, score, vitals, affects, appearance int
+		for _, pkt := range readPvPTestPackets(t, recipient) {
+			hdr := wire.ParseHeader(pkt)
+			if hdr.Type == wire.OpAttackOne {
+				attack++
+				if len(pkt) < 26 || int(binary.LittleEndian.Uint16(pkt[24:26])) != skillIndex {
+					t.Errorf("%s: unexpected attack packet for skill %d", recipient.Char.Name, skillIndex)
+				}
+			}
+			if hdr.ID != target.ID {
+				continue
+			}
+			switch hdr.Type {
+			case wire.OpUpdateScore:
+				score++
+			case wire.OpSetHpMp:
+				vitals++
+			case wire.OpUpdateAffect:
+				affects++
+			case wire.OpUpdateEquip:
+				appearance++
+			}
+		}
+		if attack != wantAttack || score == 0 || vitals == 0 || affects != wantAffects || appearance != wantEquip {
+			t.Errorf("%s: packets attack=%d/%d score=%d vitals=%d affects=%d/%d appearance=%d/%d",
+				recipient.Char.Name, attack, wantAttack, score, vitals, affects, wantAffects, appearance, wantEquip)
+		}
+	}
+}
+
 func TestSkillAttackPvPBreaksHideAndPreservesOverkillState(t *testing.T) {
 	caster, _ := networkedTestPlayer(1, "Caster", 2100, 2100)
 	target, _ := networkedTestPlayer(2, "Target", 2101, 2100)
 	w := worldWithNetworkedPlayers(caster, target)
 	w.rng = fixedRNG{value: 0}
-	w.store = &craftStore{}
+	w.store = &guildFlowStore{}
 	w.items = make(map[uint16]model.ItemDef)
 	w.ghostShops = make(map[uint16]*GhostShop)
 	caster.Char.Class = 0

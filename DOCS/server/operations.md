@@ -236,8 +236,10 @@ The server has these systems. The server has authority on each system.
   configure the experience floor and rate. The server does the level-up. It
   controls the statistic, mastery, and skill-point budgets. It applies the
   equipment requirements and the item bonuses. The class baseline migration
-  preserves allocated points. If the allocation exceeds the new budget, the
-  server removes the excess starting with the largest allocation.
+  preserves allocated stat points. If the stat allocation exceeds the new
+  budget, the server removes the excess starting with the largest allocation.
+  When imported mastery allocations exceed the mastery budget, recalculation
+  sets the available balance to zero and preserves the stored allocations.
 - **Skills** — The server has code paths for the 104-skill catalog. The four
   classes are TK, Foema, BeastMaster, and Huntress. The catalog includes
   multi-target magic, healing, buffs, transformations, BeastMaster summons, and
@@ -266,7 +268,7 @@ The server has these systems. The server has authority on each system.
   Hero, and Master cape steps. The realm war is a later phase.
 - **NPCs and economy** — The server reads NPCGener. It controls regional
   visibility, shops, skill masters, server-side prices, and drops. Each player
-  has 63 usable inventory slots and 120 Cargo slots. The server does player
+  has 63 usable inventory slots and 126 usable Cargo slots. The server does player
   trade and prevents item duplication in the data storage. A sale to a normal
   merchant is final. The server does not maintain or send a repurchase list,
   and the shop continues to show the configured NPC stock after a sale.
@@ -277,8 +279,14 @@ The server has these systems. The server has authority on each system.
   Alquimista Odin. The Compositor needs four materials of set D or E, each
   refined +7 to +9. Its success chance comes from `data/config/server.txt`: a base
   value plus a bonus for each material, selected by the refine level.
+  Arch stone conversion reports the actual chance separately from the raw roll.
 - **Quests** — The server reads the quest requirements and gives atomic rewards
-  from data files. The quest areas are repeatable. Only the entry NPC grants a
+  from data files. Quest rewards can use slots freed by spent items. A reward
+  that cannot fit rolls back the quest. Each item reward fits one stack, and
+  gold rewards respect the character limit. Quest prerequisites must link to
+  non-repeatable quests without cycles. After persistence, the server sends
+  refined slots to the owner and refreshes equipment visuals for observers.
+  The quest areas are repeatable. Only the entry NPC grants a
   stay: every second the server returns to town anyone inside an area without
   that entry or outside its level range, so wall jumps, warps and characters
   past the cap (above displayed level 116 at the Gravedigger) cannot stay. The
@@ -321,6 +329,16 @@ The server has these systems. The server has authority on each system.
   waves with an absolute deadline and transactional party entry/exit. Water,
   Cube, Big Cube, Nightmare, Hell Gate and Uxmal isolate their participants,
   deadlines and rewards by runtime instance.
+  Nightmare keeps scheduled party counters through admission and the 15-minute
+  combat recovery period. The actor prunes expired counters in its periodic
+  flush and saves the channel's globals row. Untimed and unrecognized keys
+  stay in storage.
+  Hell Gate adds each replacement to the defense roster before publishing it.
+  Distant replacements can target Dionys immediately, even without nearby players.
+  Hell Gate records the online recipients when Dionys survives the deadline.
+  Recovery settles a saved defense without spawning combat actors. The origin
+  channel keeps unpaid EXP for eligible characters who return to that channel.
+  The account update and removal of the corresponding claim commit together.
   Dead mounts remain equipped for revival but are projected as visually
   unequipped to their owner and nearby players until their HP is restored.
   Diamond, Emerald, Coral and Garnet now apply their native equipment variants
@@ -414,7 +432,9 @@ The server has these systems. The server has authority on each system.
   grows into an adult and follows its owner outside the party. A mounted
   character absorbs some damage. The server calculates hunger and longevity.
 - **Player shops** — A Ghost Shop sells Cargo items in Armia. A stationary clone
-  does the sale. The owner stays free to move and to play.
+  does the sale. The owner stays free to move and to play. Each listing earns
+  one honor point per ten minutes from its own opening time. Closing a listing
+  ends its schedule. The letter is sent after the honor point is saved.
 - **Ascension (Arch)** — A Mortal of level 371 or higher can become an Arch.
   The chain has three steps: the class skill master makes the Sefirot from
   eight Sephira stones, the Black Oracle forges the Eternal Stone, and the king
@@ -557,8 +577,18 @@ CREATE DATABASE wydgo OWNER wydgo;
 \q
 ```
 
-Keep PostgreSQL on the local interface. Do not publish port 5432. At boot, the
-game server installs or migrates and validates its declared schema version.
+Keep PostgreSQL on the local interface. Do not publish port 5432. At boot,
+the game server installs schema v22 in an empty schema in one transaction.
+An advisory lock serializes startup of the two standalone channels. The server
+opens an installed v22 schema without changing its data. Other versions and
+unversioned schemas with tables are rejected.
+
+For the beta reset, provision a separate empty database owned by `wyd_game`.
+Install the new schema before granting the player API its existing privileges.
+Point both channels and the player API at the same database at cutover. Keep
+the previous database and release together for rollback. Truncating the old
+tables does not install v22.
+This database baseline change is `EXTENSAO_COORDENADA`.
 See the [schema version in source](../../SOURCE/SERVER/internal/store/postgres.go)
 and the [Windows prerequisites](../../README.md#1-prerequisites).
 
@@ -622,7 +652,10 @@ capability checks. Its current gameplay controls are:
   read-only;
 
 - global drop: item ID, 1–100% rate, optional maximum drop count, and optional
-  duration;
+  duration. The panel shows delivered items and reserved slots. Reservations
+  count toward the limit. Unresolved slots are inventory grants awaiting a
+  verified transaction outcome. A commit counts the grant, and a rollback
+  frees the slot;
 - quiz: one four-choice math question per minute, 10-second answer window,
   configurable event duration, reward item ID, and reward quantity;
 - boss summon: inspect configured bosses and summon a boss that is currently
@@ -685,6 +718,8 @@ use the gameplay summary below; verbose mode still writes each line.
 and loot counters once per minute instead of synchronously writing one line per
 hit. Use `gameplay_log=verbose` only for a short reproduction; `quiet` disables
 those hot-path diagnostics while preserving errors and security events.
+The drop counter records successful deliveries. The verbose ground-delivery
+line identifies the loot source after placement succeeds.
 
 To monitor the server, set `debug_address` in `data/config/server.txt`. The server
 then gives metrics at `/debug/vars` and profiles at `/debug/pprof`. The host
@@ -1121,7 +1156,8 @@ load test targets mobs. Use a separate workload for PvP skills and player
 effects.
 
 For a grouped combat run, set `loadtest_spawn_group_size=10` on the isolated
-server and use `-location-size 10` on the generator. With `-bots 900` and two
+server and use `-location-size 10` on the generator. Every enabled game listener
+must use loopback in the file and after applying an `-addr` override. With `-bots 900` and two
 listeners, each channel gets 45 locations of ten characters. Set the isolated
 connection limit above 450 per listener. The generator records entry coordinates
 and checks the size and spread of each group. Grouped bots keep their targets
@@ -1222,15 +1258,18 @@ Later failures caused by that closure never replace the cause.
 | `admission`, `server` | Admission rejection, or an explicit server, staff or security decision |
 | `persistence`, `shutdown`, `panic` | Persistence containment, maintenance or shutdown, or handler panic containment |
 
-Output queues hold at most `session_queue_capacity` packets (default 256)
-and 512 KiB. The writer joins queued packets into one socket write. A crowded
-arrival creates entities only while a quarter of the queue is free and
-completes the view on later ticks (`world_scene_deferred_total`).
+Output queues hold at most `session_queue_capacity` packets (default 256,
+effective minimum 5) and 512 KiB. The writer joins queued packets into one
+socket write. Optional scene creation fits the whole sequence in the
+receiver's packet and byte budgets and leaves a quarter in reserve. If the
+receiver is busy, later ticks rebuild the current view (`world_scene_deferred_total`).
 
 Game sockets probe an idle peer after 15 seconds, every five seconds, four
 times, and on Linux close after 30 seconds of unacknowledged data
 (`tcp_keepalive_*`, `tcp_user_timeout_seconds`). A dead transport therefore
 ends with `read_error`, `read_timeout` or `write_error` within about a minute.
+If an option cannot be set, the listener keeps the socket open. It logs one
+warning per failing option per process.
 
 `/readyz` on port 8082 checks the panel database and each configured channel actor.
 A missing peer, a stalled actor or a channel that refuses logins returns 503.

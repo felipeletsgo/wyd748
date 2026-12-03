@@ -61,6 +61,7 @@ func TestClientReceiveBuilderFixtures(t *testing.T) {
 		{"character_created", CharacterSelectionUpdate(OpCNFNewCharacter, 123, []model.Char{ch})},
 		{"character_deleted", CharacterSelectionUpdate(OpCNFDeleteCharacter, 123, []model.Char{ch})},
 		{"character_failed", NewCharacterFail()},
+		{"character_entry_failed", CharacterLoginFail()},
 		{"character_logout", CNFCharacterLogout(123)},
 		{"already_playing", AlreadyPlaying()},
 		{"weather", Weather(123, 2)},

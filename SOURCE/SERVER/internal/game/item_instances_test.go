@@ -424,7 +424,7 @@ func TestInstanceMobTargetsOnlyMembersAndStaysInsideRoom(t *testing.T) {
 	if mob.TargetID != member.ID {
 		t.Fatalf("mob de instancia adquiriu alvo externo: target=%d want=%d", mob.TargetID, member.ID)
 	}
-	if w.instanceMobTargetAllowed(mob, outsider) {
+	if w.mobCanTargetPlayer(mob, outsider) {
 		t.Fatal("jogador externo foi aceito como alvo da instancia")
 	}
 	w.publishMobSpawn(mob)
@@ -445,6 +445,42 @@ func TestInstanceMobTargetsOnlyMembersAndStaysInsideRoom(t *testing.T) {
 	}
 	if w.instanceMobStepAllowed(mob, 2209, 2200) {
 		t.Fatal("passo para fora da area privada foi permitido")
+	}
+}
+
+func TestInstancePerceptionRespectsStageAndMemberOrder(t *testing.T) {
+	first, _ := networkedTestPlayer(2, "First", 2202, 2200)
+	second, _ := networkedTestPlayer(1, "Second", 2198, 2200)
+	outsideStage, _ := networkedTestPlayer(3, "OutsideStage", 2210, 2200)
+	visitor, _ := networkedTestPlayer(4, "Visitor", 2200, 2200)
+	w := worldWithNetworkedPlayers(first, second, outsideStage, visitor)
+	clock := newFakeClock(time.Unix(1_700_000_000, 0))
+	w.clock = clock
+	first.Char.Affects[0] = model.Affect{Type: 28, ExpiresAt: clock.Now().Add(time.Second)}
+	inst := &ItemInstance{
+		Config: model.VolatileInstance{Stages: []model.VolatileInstanceStage{
+			{X: 2100, Y: 2100, AreaX: 2200, AreaY: 2200, AreaRadius: 8},
+		}},
+		MemberIDs: []uint16{outsideStage.ID, 5, first.ID, second.ID},
+	}
+	w.itemInstances = map[string]*ItemInstance{"room": inst}
+	mob := &Mob{InstanceID: "room", X: 2200, Y: 2200}
+	if w.nearestInstanceMember(mob) != second || w.instanceMobHasNearbyMember(mob, 1) ||
+		!w.instanceMobHasNearbyMember(mob, 2) {
+		t.Fatal("targeting did not respect Hide, the stage center or the distance boundary")
+	}
+	clock.Advance(time.Second)
+	if w.nearestInstanceMember(mob) != first {
+		t.Fatal("equal distances must keep member order after Hide expires")
+	}
+	setPlayerCurHP(first.Char, 0)
+	setPlayerCurHP(second.Char, 0)
+	if w.nearestInstanceMember(mob) != nil || w.instanceMobHasNearbyMember(mob, 32) {
+		t.Fatal("targeting accepted a dead member, out-of-stage member or visitor")
+	}
+	inst.CurrentStage = 1
+	if w.nearestInstanceMember(mob) != nil || w.instanceMobHasNearbyMember(mob, 32) {
+		t.Fatal("targeting accepted an invalid stage")
 	}
 }
 

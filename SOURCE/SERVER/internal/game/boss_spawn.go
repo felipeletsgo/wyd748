@@ -38,51 +38,74 @@ func WithBossCatalog(catalog model.BossCatalog) WorldOption {
 	return func(w *World) { w.bossCatalog = catalog }
 }
 
-// spawnConfiguredBosses builds each boss's NPCDef and materializes it. It runs
-// at the end of the boot, after the NPCGener.
-//
-// An error here STOPS THE BOOT on purpose: a boss referencing a missing NPC is
-// a content error, and failing early is better than finding out in production
-// that the server boss never spawned.
-func (w *World) spawnConfiguredBosses() error {
+// prepareBosses validates the catalog and compiles profiles before storage opens.
+func (w *World) prepareBosses() ([]*bossSpawnState, error) {
 	if len(w.bossCatalog.Bosses) == 0 {
-		return nil
+		return nil, nil
 	}
 	if err := w.bossCatalog.Validate(); err != nil {
-		return fmt.Errorf("boss catalog: %w", err)
+		return nil, fmt.Errorf("boss catalog: %w", err)
 	}
-	// Validate every cross-catalog reference before mutating the world. A
-	// malformed later entry must not leave an earlier boss registered in a
-	// partially initialized World.
+	states := make([]*bossSpawnState, 0, len(w.bossCatalog.Bosses))
 	for _, config := range w.bossCatalog.Bosses {
 		if err := w.validateBossReferences(config); err != nil {
-			return err
+			return nil, err
 		}
-	}
-	w.bossSpawns = make([]*bossSpawnState, 0, len(w.bossCatalog.Bosses))
-	for _, config := range w.bossCatalog.Bosses {
-		base := w.npcDefByName(config.NPC)
-		if base == nil {
-			return fmt.Errorf("boss %q (%s): NPC base %q does not exist in data/npcs",
-				config.ID, config.SourceFile, config.NPC)
-		}
-		// The NPC loader already rejects a missing score; this guard makes a
-		// hand-built catalog (test, tool) return a clear error instead of
-		// panicking on the dereference just below.
-		if base.Score == nil {
-			return fmt.Errorf("boss %q (%s): base NPC %q has no score",
-				config.ID, config.SourceFile, config.NPC)
+		if _, err := w.bossBaseNPC(config); err != nil {
+			return nil, err
 		}
 		profile, err := compileBossProfile(config)
 		if err != nil {
+			return nil, err
+		}
+		states = append(states, &bossSpawnState{config: config, profile: profile})
+	}
+	return states, nil
+}
+
+func (w *World) bossBaseNPC(config model.BossConfig) (*model.NPCDef, error) {
+	base := w.npcDefByName(config.NPC)
+	if base == nil {
+		return nil, fmt.Errorf("boss %q (%s): NPC base %q does not exist in data/npcs",
+			config.ID, config.SourceFile, config.NPC)
+	}
+	if base.Score == nil {
+		return nil, fmt.Errorf("boss %q (%s): base NPC %q has no score",
+			config.ID, config.SourceFile, config.NPC)
+	}
+	return base, nil
+}
+
+// bindBossTemplates checks the effective NPCs after stored definition overrides.
+func (w *World) bindBossTemplates(states []*bossSpawnState) error {
+	for _, state := range states {
+		config := state.config
+		base, err := w.bossBaseNPC(config)
+		if err != nil {
 			return err
 		}
-		state := &bossSpawnState{
-			config:  config,
-			profile: profile,
-			def:     bossDefFrom(base, config),
+		def := bossDefFrom(base, config)
+		if def.Score.MaxHP == 0 {
+			return fmt.Errorf("boss %q (%s): effective max_hp must be positive", config.ID, config.SourceFile)
 		}
-		w.bossSpawns = append(w.bossSpawns, state)
+		for i, summon := range config.Summons {
+			if !bossSummonTemplateUsable(w.npcDefByName(summon.NPC)) {
+				return fmt.Errorf("boss %q (%s): summon[%d] NPC %q must be hostile with positive max_hp",
+					config.ID, config.SourceFile, i, summon.NPC)
+			}
+		}
+		state.def = def
+	}
+	return nil
+}
+
+// spawnPreparedBosses places validated bosses after ordinary generators spawn.
+func (w *World) spawnPreparedBosses(states []*bossSpawnState) error {
+	if len(states) == 0 {
+		return nil
+	}
+	w.bossSpawns = states
+	for _, state := range states {
 		if err := w.spawnBoss(state); err != nil {
 			return err
 		}
@@ -176,7 +199,11 @@ func bossDefFrom(base *model.NPCDef, config model.BossConfig) *model.NPCDef {
 
 // spawnBoss creates the instance and registers its runtime.
 func (w *World) spawnBoss(state *bossSpawnState) error {
-	x, y := w.findFreePosition(state.config.Spawn.X, state.config.Spawn.Y, 3)
+	spawn := state.config.Spawn
+	x, y := w.findFreePosition(spawn.X, spawn.Y, 3)
+	if w.positionOccupiedExcept(x, y, nil, nil) {
+		return fmt.Errorf("boss %q: no free spawn cell near (%d,%d)", state.config.ID, spawn.X, spawn.Y)
+	}
 	mobID := w.allocMobID()
 	if mobID == 0 {
 		return fmt.Errorf("boss %q: mob ID range exhausted", state.config.ID)
@@ -186,7 +213,7 @@ func (w *World) spawnBoss(state *bossSpawnState) error {
 		HP: state.def.Score.MaxHP, GenerIndex: -1,
 	}
 	// Segments[0] is the "home" used by the ordinary AI leash.
-	mob.Segments[0].X, mob.Segments[0].Y = state.config.Spawn.X, state.config.Spawn.Y
+	mob.Segments[0].X, mob.Segments[0].Y = spawn.X, spawn.Y
 	w.appendMobInstance(mob)
 	w.registerMobSpatial(mob)
 	if err := w.RegisterBoss(mob.ID, state.profile); err != nil {
@@ -236,7 +263,9 @@ func (w *World) spawnBossAreaReward(m *Mob, reward model.BossAreaReward) {
 	}
 	occupied := make(map[uint32]bool, reward.Amount)
 	for _, g := range w.nearbyGroundItems(m.X, m.Y, bossAnnounceRadius) {
-		occupied[uint32(g.X)<<16|uint32(g.Y)] = true
+		if g.occupiesGroundSpace("") {
+			occupied[uint32(g.X)<<16|uint32(g.Y)] = true
+		}
 	}
 	placed := 0
 	for radius := 1; radius <= bossAnnounceRadius && placed < reward.Amount; radius++ {
@@ -251,7 +280,7 @@ func (w *World) spawnBossAreaReward(m *Mob, reward model.BossAreaReward) {
 					continue
 				}
 				key := uint32(x)<<16 | uint32(y)
-				if occupied[key] {
+				if occupied[key] || !w.terrain.Walkable(uint16(x), uint16(y)) {
 					continue
 				}
 				if w.spawnGroundReward(uint16(x), uint16(y), reward.Item) {

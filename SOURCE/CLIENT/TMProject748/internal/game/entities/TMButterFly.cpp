@@ -1,9 +1,12 @@
 #include "pch.h"
 #include "ClientSettings.h"
+#include "HumanVisualPolicy.h"
 #include "TMButterFly.h"
+#include "TMHuman.h"
 #include "TMSkinMesh.h"
 #include "TMGlobal.h"
 #include "TMCamera.h"
+#include "RenderStateScope.h"
 
 TMButterFly::TMButterFly(int nType, int nBD, TMObject* pOwner)
 {
@@ -124,8 +127,11 @@ int TMButterFly::Render()
 	{
 		return 0;
 	}
-	if (m_pSkinMesh && m_bVisible == 1)
+	if (m_pSkinMesh && m_bVisible == 1 &&
+		!(m_pOwner && m_pOwner->m_dwObjType == 3 &&
+			effect_visibility::HidesAttachment(*static_cast<const TMHuman*>(m_pOwner), true)))
 	{
+		const ScopedSkinRenderState drawState(g_pDevice->m_dwRenderStateList);
 		g_pDevice->SetRenderState(D3DRS_ALPHABLENDENABLE, 1u);
 		if (m_nBD > 0)
 		{
@@ -143,15 +149,6 @@ int TMButterFly::Render()
 			g_pDevice->SetRenderState(D3DRS_ALPHAREF, 0xFFu);
 
 		m_pSkinMesh->Render(0.0f, 1.0f, 0.0f);
-		if (m_nBD == 1)
-		{
-			g_pDevice->SetRenderState(D3DRS_SRCBLEND, 2u);
-			g_pDevice->SetRenderState(D3DRS_ALPHAFUNC, 7u);
-			g_pDevice->SetRenderState(D3DRS_ALPHATESTENABLE, 1u);
-			g_pDevice->SetRenderState(D3DRS_ZWRITEENABLE, 1u);
-		}
-		if (m_nBD == 2)
-			g_pDevice->SetRenderState(D3DRS_ZWRITEENABLE, 0);
 	}
 
 	return 1;

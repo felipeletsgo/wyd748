@@ -179,3 +179,38 @@ func TestQuestFileValidationAndCrossReferences(t *testing.T) {
 		t.Fatalf("NormalizeQuestNPC = %q, want %q", got, "kibita")
 	}
 }
+
+func TestQuestPrerequisitesNeedCompletionMarkersAndAcyclicChains(t *testing.T) {
+	first := validQuestForValidation()
+	second, third, branch := first, first, first
+	second.ID, second.NPC, second.Requires.AfterQuest = 2, "Second", 1
+	third.ID, third.NPC, third.Requires.AfterQuest = 3, "Third", 2
+	branch.ID, branch.NPC, branch.Requires.AfterQuest = 4, "Branch", 2
+	branch.Repeatable = true
+	file := &QuestFile{Version: QuestFileVersion, Quests: []QuestDef{third, first, second, branch}}
+	if err := file.Validate(); err != nil {
+		t.Fatalf("valid unordered prerequisite chains rejected: %v", err)
+	}
+	file.Quests[1].Repeatable = true
+	if err := file.Validate(); err == nil || !strings.Contains(err.Error(), "completion marker") {
+		t.Fatalf("repeatable prerequisite returned %v", err)
+	}
+	file.Quests[1].Repeatable = false
+	file.Quests[1].Requires.AfterQuest = third.ID
+	if err := file.Validate(); err == nil || !strings.Contains(err.Error(), "prerequisite cycle") {
+		t.Fatalf("indirect prerequisite cycle returned %v", err)
+	}
+}
+
+func TestQuestRewardStackLimit(t *testing.T) {
+	quest := validQuestForValidation()
+	quest.Consumes = []QuestItem{{Index: 700, Amount: MaxQuestRewardStack + 1}}
+	quest.Rewards.Items = []QuestItem{{Index: 701, Amount: MaxQuestRewardStack}}
+	if err := quest.Validate(); err != nil {
+		t.Fatalf("valid stack and multi-stack cost rejected: %v", err)
+	}
+	quest.Rewards.Items[0].Amount++
+	if err := quest.Validate(); err == nil || !strings.Contains(err.Error(), "stack limit") {
+		t.Fatalf("oversized reward stack returned %v", err)
+	}
+}

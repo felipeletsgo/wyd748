@@ -505,11 +505,8 @@ func LoadServerConfig(path string) (ServerConfig, error) {
 		(cfg.LoadtestSpawnGroupSize > 0 && cfg.LoadtestAccountPrefix == "") {
 		return ServerConfig{}, fmt.Errorf("%s: loadtest_spawn_group_size requires a bot prefix and a value up to 16", path)
 	}
-	if cfg.LoadtestSpawnGroupSize > 0 {
-		if ValidateDebugAddress(cfg.ListenAddress) != nil ||
-			(cfg.Channel2Enabled && ValidateDebugAddress(cfg.Channel2Address) != nil) {
-			return ServerConfig{}, fmt.Errorf("%s: grouped load-test spawns require loopback game listeners", path)
-		}
+	if err := cfg.ValidateGroupedLoadtestListeners(); err != nil {
+		return ServerConfig{}, fmt.Errorf("%s: %w", path, err)
 	}
 	if cfg.LoadtestAccountPrefix != "" {
 		if cfg.LoadtestSpawn.X == 0 || cfg.LoadtestSpawn.Y == 0 {
@@ -607,6 +604,28 @@ func ValidateDebugAddress(address string) error {
 	}
 	if !ip.IsLoopback() {
 		return fmt.Errorf("host %q is not loopback; diagnostics may only listen on 127.0.0.1 (use an SSH tunnel)", host)
+	}
+	return nil
+}
+
+// GameListenAddresses returns enabled listeners in world order.
+func (cfg ServerConfig) GameListenAddresses() []string {
+	addresses := []string{cfg.ListenAddress}
+	if cfg.Channel2Enabled {
+		addresses = append(addresses, cfg.Channel2Address)
+	}
+	return addresses
+}
+
+// ValidateGroupedLoadtestListeners restricts grouped spawns to local staging.
+func (cfg ServerConfig) ValidateGroupedLoadtestListeners() error {
+	if cfg.LoadtestSpawnGroupSize == 0 {
+		return nil
+	}
+	for _, address := range cfg.GameListenAddresses() {
+		if ValidateDebugAddress(address) != nil {
+			return fmt.Errorf("grouped load-test spawns require loopback game listeners")
+		}
 	}
 	return nil
 }

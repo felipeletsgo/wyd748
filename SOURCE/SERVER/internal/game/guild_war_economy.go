@@ -9,9 +9,13 @@ import (
 // Guild-fame bidding is a project economy on the existing 7.48 command and
 // persistence contracts (MODERNIZACAO_COMPATIVEL), not a native fee rule.
 func (w *World) tickGuildWarEconomy(local time.Time) (bool, error) {
+	live := &w.guilds.Wars.Cities
+	migrated := !live.FameBids && len(live.Entries) != 0
+	if !migrated && !w.guilds.WeeklyGuildFameUpdateDue(local) {
+		return false, nil
+	}
 	proposed := w.criticalGuildSnapshot()
 	c := &proposed.Wars.Cities
-	migrated := !c.FameBids && len(c.Entries) != 0
 	if migrated {
 		phase := c.Phase
 		if err := proposed.CancelCityBids(); err != nil {

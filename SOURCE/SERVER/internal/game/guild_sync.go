@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log"
 	"slices"
-	"strings"
 	"time"
 
 	"wydgo/internal/model"
@@ -119,7 +118,13 @@ func (w *World) versionedGuildKeys(write criticalWrite) []store.GuildParticipant
 
 // advanceGuildVersions records the versions that a committed write made.
 func (w *World) advanceGuildVersions(write criticalWrite) {
+	if w.guildRefreshInFlight && len(write.guildVersionKeys) != 0 && w.guildRefreshCommitted == nil {
+		w.guildRefreshCommitted = make(map[uint16]bool)
+	}
 	for _, key := range write.guildVersionKeys {
+		if w.guildRefreshCommitted != nil {
+			w.guildRefreshCommitted[key.GuildID] = true
+		}
 		if key.GuildID != 0 {
 			if _, present := guildByID(write.guilds, key.GuildID); !present {
 				delete(w.guildVersions, key.GuildID)
@@ -191,6 +196,8 @@ func (w *World) onGuildSync(event *guildSyncEvent) {
 		return
 	}
 	w.guildRefreshInFlight = false
+	committed := w.guildRefreshCommitted
+	w.guildRefreshCommitted = nil
 	if event.err != nil {
 		log.Printf("guild sync: reload failed: %v", event.err)
 		w.requestGuildRefreshLater(event.ids, event.all)
@@ -198,16 +205,18 @@ func (w *World) onGuildSync(event *guildSyncEvent) {
 	}
 	seen := make(map[uint16]bool, len(event.states))
 	var deferred []uint16
+	// A read that overlaps an acknowledged local write can return an old
+	// row or an old absence. Row versions alone cannot order either case.
 	for _, state := range event.states {
 		seen[state.GuildID] = true
-		if !w.installGuildRow(state) {
+		if committed[state.GuildID] || !w.installGuildRow(state) {
 			deferred = append(deferred, state.GuildID)
 		}
 	}
 	if event.all {
 		// A whole reload also removes guilds that no longer have a row.
 		for _, guild := range slices.Clone(w.guilds.Guilds) {
-			if !seen[guild.ID] && !w.installGuildRow(store.GuildRowState{GuildID: guild.ID}) {
+			if !seen[guild.ID] && (committed[guild.ID] || !w.installGuildRow(store.GuildRowState{GuildID: guild.ID})) {
 				deferred = append(deferred, guild.ID)
 			}
 		}
@@ -268,13 +277,14 @@ func (w *World) installGuildRow(state store.GuildRowState) bool {
 		if index < 0 {
 			recreated = true
 		} else {
-			existing := w.guilds.Guilds[index]
-			recreated = !strings.EqualFold(existing.Name, state.Guild.Name) ||
-				(!state.Guild.CreatedAt.IsZero() && state.Guild.CreatedAt.After(existing.CreatedAt))
+			recreated = incarnationOf(&w.guilds.Guilds[index]) != incarnationOf(&state.Guild)
 		}
 	}
 	switch {
 	case state.Present && (state.Version > local || recreated):
+		if recreated && index >= 0 {
+			w.clearGuildInvitations(state.GuildID)
+		}
 		if index >= 0 {
 			w.guilds.Guilds[index] = state.Guild
 		} else {
@@ -286,6 +296,7 @@ func (w *World) installGuildRow(state store.GuildRowState) bool {
 		w.guildVersions[state.GuildID] = state.Version
 		metricGuildSync.Add("installed", 1)
 	case !state.Present && (known || index >= 0):
+		w.clearGuildInvitations(state.GuildID)
 		if index >= 0 {
 			w.guilds.Guilds = slices.Delete(w.guilds.Guilds, index, index+1)
 		}

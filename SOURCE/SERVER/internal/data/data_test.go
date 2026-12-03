@@ -1,10 +1,35 @@
 package data
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
+
+func TestLoadNPCsRequiresPositiveMaxHPForCombatActors(t *testing.T) {
+	for _, tc := range []struct {
+		name, kind, role string
+		combat           bool
+	}{
+		{"monster", "monstro", "", true},
+		{"guard", "npc", "city_guard", true},
+		{"noncombat NPC", "npc", "", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "npc.json")
+			body := fmt.Sprintf(`{"name":"Fixture","tipo":%q,"combatRole":%q,"score":{"version":2,"maxHP":0}}`, tc.kind, tc.role)
+			if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			_, err := LoadNPCs(path)
+			if (err != nil) != tc.combat || err != nil && !strings.Contains(err.Error(), "positive maxHP") {
+				t.Fatalf("load error=%v, combat=%t", err, tc.combat)
+			}
+		})
+	}
+}
 
 func TestLoadNPCsRejectsFlatObsoleteScore(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "old.json")

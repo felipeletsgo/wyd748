@@ -111,7 +111,7 @@ func (w *World) queueEquipmentConsumable(p *Player, slot byte, req useItemReques
 				if err != nil {
 					return reject("")
 				}
-				message = roll.message()
+				message = archStoneRollMessage(roll)
 				break
 			}
 			level := itemSanc(*target)

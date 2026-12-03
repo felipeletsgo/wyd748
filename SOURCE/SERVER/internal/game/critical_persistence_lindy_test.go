@@ -102,6 +102,7 @@ func assertCriticalLindyPublication(t *testing.T, p *Player, positions []int, le
 	assertCriticalPickupPacket(t, p, wire.UpdateEtc(p.ID, *p.Char))
 	if level == archLockLevel355 {
 		assertCriticalPickupPacket(t, p, observedPlayerScorePacket(p, p))
+		assertCriticalPickupPacket(t, p, playerAppearancePacket(p))
 	}
 	assertCriticalPickupPacket(t, p, wire.MessagePanel("Processing complete."))
 	assertCriticalPickupPacket(t, p, wire.StandardParm(wire.OpCombineComplete, wire.SceneField, 1))

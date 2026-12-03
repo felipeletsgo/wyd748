@@ -146,7 +146,7 @@
 
 // Inventory limits and tables shared by the client and server.
 #define MAX_EQUIPITEM 18
-constexpr int MAX_CARGO = 128;
+constexpr int MAX_CARGO = kCargoWireSlotCount;
 constexpr auto MAX_CARRY = 64;
 // WYD 7.48 Ghidra FUN_0052a737 addresses Carry as a 9x7 grid and therefore
 // exposes slots 0..62; only structural slot 63 stays outside the legacy UI.
@@ -156,8 +156,6 @@ static_assert(MAX_VISIBLE_CARRY == kPickupVisibleCarrySlotCount,
 	"pickup confirmation must use the visible 7.48 Carry capacity");
 static_assert(MAX_VISIBLE_CARRY == kDropVisibleCarrySlotCount,
 	"drop confirmation must use the visible 7.48 Carry capacity");
-static_assert(kDropUsableCargoSlotCount == 120,
-	"drop confirmation must preserve the usable 7.48 Cargo capacity");
 constexpr int MAX_STRING = 2000;
 constexpr int MAX_STRING_LENGTH = 128;
 

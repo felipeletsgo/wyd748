@@ -210,6 +210,7 @@ func TestLoadVolatileDataClonesAndValidatesUxmalTables(t *testing.T) {
 	base := makeUxmal("uxmal-base", "")
 	variant := makeUxmal("uxmal-variant", "base")
 	variant.Name = "Variant Rune Track"
+	variant.StateMachine = " UXMal "
 	file := volatileDataFile{
 		Default:   model.VolatileRule{Action: "none"},
 		Instances: map[string]model.VolatileInstance{"base": base, "variant": variant},
@@ -220,7 +221,8 @@ func TestLoadVolatileDataClonesAndValidatesUxmalTables(t *testing.T) {
 		t.Fatalf("load valid Uxmal tables: %v", err)
 	}
 	got := catalog.Instances["variant"]
-	if got.ID != variant.ID || got.Name != variant.Name || got.Uxmal == nil || len(got.Uxmal.RoomPositions) != 7 ||
+	if got.ID != variant.ID || got.Name != variant.Name || got.StateMachine != "uxmal" ||
+		got.Uxmal == nil || len(got.Uxmal.RoomPositions) != 7 ||
 		len(got.Uxmal.MaxParties) != 7 || len(got.Uxmal.Runes) != 7 || len(got.Uxmal.TicketNextSanc) != 7 {
 		t.Fatalf("inherited Uxmal tables are incomplete: %+v", got)
 	}

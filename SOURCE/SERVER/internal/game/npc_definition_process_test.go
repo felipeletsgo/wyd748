@@ -62,9 +62,7 @@ func TestNPCDefinitionProcessWorker(t *testing.T) {
 		t.Fatal(err)
 	}
 	w.items = catalog.Items
-	if err := w.loadNPCDefinitionsAtBoot([]model.NPCGener{{Enabled: true, Leader: "Aki"}}); err != nil {
-		t.Fatal(err)
-	}
+	loadTestNPCDefinitions(t, w, []model.NPCGener{{Enabled: true, Leader: "Aki"}})
 	WithRemoteChannels(3 - channel)(w)
 	w.outbox = NewChannelOutbox(pg, fmt.Sprintf("npc-test/%d/%d", channel, os.Getpid()), channel)
 	go w.outbox.Run(ctx, w)
@@ -196,7 +194,7 @@ func isolatedAuditProcessSchema(t *testing.T, ctx context.Context, fixtures stri
 	if dsn == "" {
 		t.Skip("WYD_TEST_POSTGRES_URL requires an isolated database")
 	}
-	// Prepare the test database through the normal migration path. All worker
+	// Prepare the test database through the normal bootstrap. All worker
 	// reads, writes and generated IDs below then use a dedicated schema.
 	pg, err := store.NewPostgresStore(ctx, store.PostgresConfig{URL: dsn, MaxConns: 2})
 	if err != nil {
@@ -207,7 +205,8 @@ func isolatedAuditProcessSchema(t *testing.T, ctx context.Context, fixtures stri
 	if err != nil {
 		t.Fatal(err)
 	}
-	schema := pgx.Identifier{fmt.Sprintf("channel_process_%d_%d", os.Getpid(), time.Now().UnixNano())}.Sanitize()
+	schemaName := fmt.Sprintf("channel_process_%d_%d", os.Getpid(), time.Now().UnixNano())
+	schema := pgx.Identifier{schemaName}.Sanitize()
 	if _, err := conn.Exec(ctx, "CREATE SCHEMA "+schema); err != nil {
 		_ = conn.Close(ctx)
 		t.Fatal(err)
@@ -218,9 +217,7 @@ func isolatedAuditProcessSchema(t *testing.T, ctx context.Context, fixtures stri
 		}
 		_ = conn.Close(context.Background())
 	})
-	_, err = conn.Exec(ctx, "SET search_path TO "+schema+`;
-		CREATE TABLE schema_migrations AS TABLE public.schema_migrations;`+fixtures)
-	if err != nil {
+	if _, err := conn.Exec(ctx, "SET search_path TO "+schema); err != nil {
 		t.Fatal(err)
 	}
 	isolated, err := url.Parse(dsn)
@@ -228,8 +225,17 @@ func isolatedAuditProcessSchema(t *testing.T, ctx context.Context, fixtures stri
 		t.Fatal(err)
 	}
 	query := isolated.Query()
-	query.Set("search_path", schema)
+	query.Set("search_path", schemaName)
 	isolated.RawQuery = query.Encode()
+	if fixtures == "" {
+		pg, err := store.NewPostgresStore(ctx, store.PostgresConfig{URL: isolated.String(), MaxConns: 2})
+		if err != nil {
+			t.Fatal(err)
+		}
+		pg.Close()
+	} else if _, err := conn.Exec(ctx, `CREATE TABLE schema_migrations AS TABLE public.schema_migrations;`+fixtures); err != nil {
+		t.Fatal(err)
+	}
 	return conn, isolated.String()
 }
 

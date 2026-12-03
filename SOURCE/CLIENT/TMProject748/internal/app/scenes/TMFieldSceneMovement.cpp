@@ -61,7 +61,7 @@ void TMFieldScene::UpdateGroundClickMarker(unsigned int now)
 	const bool show = m_pMyHuman && m_pMyHuman->HasGroundMoveTarget() && !m_pMyHuman->m_cDie &&
 		(m_pMyHuman->m_eMotion == ECHAR_MOTION::ECMOTION_WALK ||
 		 m_pMyHuman->m_eMotion == ECHAR_MOTION::ECMOTION_RUN) &&
-		!m_bAutoRun && !m_pMyHuman->m_pMoveTargetHuman && !m_pMyHuman->m_pMoveSkillTargetHuman && !m_pTargetItem;
+		!m_bAutoRun && !m_pMyHuman->m_pMoveTargetHuman && !m_pMyHuman->m_moveSkillTargetID && !m_pTargetItem;
 	m_pTarget1->m_bShow = show;
 	m_pTarget2->m_bShow = show;
 	m_pTargetBill->m_bShow = show;
@@ -99,10 +99,10 @@ void TMFieldScene::UpdateAutoRun()
 	m_vecMyNext = {target.x, target.y};
 	// Reuse normal route validation, transition gates and packet throttling.
 	// The same movement intent remains subject to server validation.
+	m_pMyHuman->ClearSkillApproach();
 	m_pMyHuman->GetRoute(m_vecMyNext, 0, 0);
 	m_pTargetHuman = nullptr;
 	m_pMyHuman->m_pMoveTargetHuman = nullptr;
-	m_pMyHuman->m_pMoveSkillTargetHuman = nullptr;
 	m_pTargetItem = nullptr;
 	m_bMoveing = 1;
 }
@@ -205,10 +205,7 @@ int TMFieldScene::UpdateTeleportPrompt()
 						if (m_bAirMove == 1)
 							return 1;
 
-						if (m_pMyHuman->m_vecPosition.x > 1366.5f &&
-							m_pMyHuman->m_vecPosition.x < 3366.5f &&
-							m_pMyHuman->m_vecPosition.y > 2926.5f &&
-							m_pMyHuman->m_vecPosition.y < 4926.5f && m_dwKhepraID)
+						if (kefra_portal::IsPassagePromptCell(x, y) && !m_kefraPortal.IsOpen())
 							return 1;
 
 						m_nLastPotal = nPosIndex;
@@ -265,6 +262,7 @@ int TMFieldScene::UpdateTeleportPrompt()
 						}
 						if (pPrompt)
 						{
+							m_pMyHuman->ClearSkillApproach();
 							m_pMessageBox->SetVisible(1);
 							m_bTeleportMsg = 1;
 							WYD748_DiagnosticsLog("teleport prompt x=%d y=%d attr=0x%02X motion=%d index=%d visible=%d\r\n",
@@ -756,6 +754,8 @@ int TMFieldScene::AirMove_ShowUI(bool bShow)
 			return 0;
 		}
 
+		if (m_pMyHuman)
+			m_pMyHuman->ClearSkillApproach();
 		pPotalPanel->SetVisible(1);
 		if (m_pSkillPanel && m_pSkillPanel->m_bVisible == 1)
 			SetVisibleSkill();

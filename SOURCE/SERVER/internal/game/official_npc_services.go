@@ -223,17 +223,21 @@ func (w *World) useOfficialCrystalService(p *Player) {
 		w.circleServiceMessage(p, nativeServicePendingMessage)
 		return
 	}
+	// Check the fixed 160-second grant before changing the weapon or inventory.
+	proposal := model.Char{Affects: p.Char.Affects}
+	removePlayerAffectTypes(&proposal, 23)
+	if !setAffectAt(&proposal, byte(skill.AffectType), skill.AffectValue, 200, crystalWeaponBuffUnits, w.now()) {
+		p.Session.Send(wire.MessagePanel(w.msgFor(p, "_WG_Crystal_Weapon_Buff_Rejected")))
+		return
+	}
 	images := criticalPreimages(p)
+	p.Char.Affects = proposal.Affects
 	p.Char.Equip[6] = w.rollOfficialCrystalWeapon(weapon, def)
 	for slot, item := range p.Char.Inv[:circleCarrySlots] {
 		if item.Index >= 421 && item.Index <= 427 {
 			p.Char.Inv[slot] = model.Item{}
 		}
 	}
-	removePlayerAffectTypes(p.Char, 23)
-	// MODERNIZACAO_COMPATIVEL: the owner requires a fixed 160-second crystal buff.
-	// Keep its power and recast guard independent of ordinary skill duration.
-	setAffectAt(p.Char, byte(skill.AffectType), skill.AffectValue, 200, crystalWeaponBuffUnits, w.now())
 	w.recalcPlayer(p.Char)
 	w.commitOfficialNPCService(p, images, "Native crystal weapon conversion", true, crystalSuccessMessage)
 }
@@ -294,6 +298,7 @@ func (w *World) commitOfficialNPCService(p *Player, images []criticalPreimage, o
 			if weapon {
 				p.Session.Send(wire.SendItem(p.ID, placeEquip, 6, p.Char.Equip[6]))
 				p.Session.Send(playerScorePacket(p))
+				p.Session.Send(playerAffectsPacketAt(p, w.now()))
 			}
 			if message > 0 {
 				w.circleServiceMessage(p, message)
@@ -307,13 +312,19 @@ func (w *World) commitOfficialNPCService(p *Player, images []criticalPreimage, o
 	}
 	if w.criticalWrites != nil {
 		if err := w.queueCriticalLiveMutation(operation, images, publish,
-			criticalLiveMutationOptions{reject: rejected}); err != nil {
+			criticalLiveMutationOptions{sidecar: weapon, reject: rejected}); err != nil {
 			log.Printf("[#%d] %s admission: %v", p.ID, operation, err)
 			rejected()
 		}
 		return
 	}
-	if err := w.saveAccount(p.Account); err != nil {
+	var err error
+	if weapon {
+		err = w.saveAccountAndCharStateResult(p)
+	} else {
+		err = w.saveAccount(p.Account)
+	}
+	if err != nil {
 		w.restoreCriticalPreimages(images)
 		log.Printf("[#%d] %s save: %v", p.ID, operation, err)
 		rejected()

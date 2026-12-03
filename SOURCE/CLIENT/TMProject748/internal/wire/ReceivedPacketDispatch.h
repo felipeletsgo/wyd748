@@ -32,6 +32,7 @@
 #include "PremiumFireworkPacket.h"
 #include "GamblePacket.h"
 #include "MessagePanelPacket.h"
+#include "FieldNoticeContract.h"
 #include "ShoutMessagePacket.h"
 #include "ServerMigrationPacket.h"
 #include "ChatMessagePacket.h"
@@ -159,14 +160,12 @@ namespace received_packet
         switch (opcode)
         {
         // These named consumers read only the header. No exact legacy size is proven.
-        case 0x119: case 0x11B: case 0x11D: case 0x196:
+        case 0x11B: case 0x11D: case 0x196:
         case 0x19C: case 0x301: case 0x3B3: case 0x7A9:
             return header;
         case 0xFBC: case 0x13BD: case 0x7BE: return header;           // opaque encode no-ops
-        case 0x7B1: return header + 2 * sizeof(short) + 4 * 128;     // long message panel: Parm1, Parm2, Line[4][128]
         case 0x3B2: return header + sizeof(int) + 16;                // summon request: Result, Name[16]
         case 0x1D0: return kShopListPacketSize;                      // alternate shop list uses MSG_ShopList
-        case 0x292: return header + sizeof(int) + sizeof(short);     // HP mode: Hp, Mode
         case 0x3A2: return header + 6 * sizeof(short);               // environment effect rectangle and effect
         case 0x2132: return header + 5 * sizeof(int);                // play information bonuses and cash
         case 0x457: return header + 5 * 16 + 5 * sizeof(int);        // tower war names and points
@@ -237,6 +236,10 @@ namespace received_packet
             return packet.opcode == header.Type && header.Size == packet.size &&
                 ReadGuardTimers(packet.data, packet.size, timers);
         }
+
+        if (field_notice::IsOpcode(header.Type) || field_notice::IsOpcode(packet.opcode))
+            return packet.opcode == header.Type && header.Size == packet.size &&
+                field_notice::Accepts(header.Type, packet.size);
 
         const auto expected = ExpectedSize(header.Type);
         if (expected != 0 || ExpectedSize(packet.opcode) != 0)

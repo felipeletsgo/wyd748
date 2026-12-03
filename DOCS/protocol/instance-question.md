@@ -92,9 +92,12 @@ The server never infers the player's language.
    identity and slot, and cannot survive character replacement or relogin.
 4. Evaluate authoritative position at the ten-second deadline. O is west,
    X1296..1340; X is east, X1342..1387; both use Y1481..1518. Column X1341
-   wins neither answer. Dead players lose. Walking is capped at the deadline;
-   late teleports and skill jumps cannot change the answer. Staff `result_o`
-   and `result_x` select the losing side but never resolve before ten seconds.
+   wins neither answer. Dead players lose. Apply walking steps due at the
+   deadline, then retain the answer through admission delays and rejected
+   writes. Late routes and skill displacement cannot move a participant.
+   A teleport already accepted can complete without changing the captured
+   answer. Staff `result_o` and `result_x` select the losing side and keep
+   the full ten-second window.
 5. Atomically persist configured EXP for correct players and departures for
    wrong players. Winners remain; losers receive no question reward and leave
    near (1341,1465), with dead losers revived to 1 HP. Reserve unique free exit
@@ -136,7 +139,10 @@ seconds; the previous shared notice and fourteen-second answer window are
 replaced. EXP messages, actions and ordinary notices do not own this panel
 and cannot reset or hide its question.
 
-At the deadline, the existing atomic answer transaction persists the correct
+At the deadline, the server applies movement steps due by that time and records
+each participant's choice. Cube and Big Cube reuse those choices when a write
+waits for admission or retries after rejection. Later movement leaves the
+recorded choices intact. The atomic answer transaction persists the correct
 players' EXP, wrong-answer departures and next-room state. Only after commit
 does the server close every participant's question, before publishing any
 party updates, EXP or departure packets. A failed commit restores the quiz
@@ -144,6 +150,10 @@ and publishes neither a question close nor speculative results. The local
 display still expires at ten seconds rather than extending answer time while
 persistence is unavailable. Answers, rewards and room progression otherwise
 retain their existing authoritative rules.
+
+When a cleared final room has no combat deadline, the server retries
+completion after queue saturation or a certified write rejection. An active
+combat, room, or schedule deadline still takes precedence once it expires.
 
 Transport latency is not a client-side extension of the authoritative answer
 deadline. Client and server must be delivered together: old clients do not

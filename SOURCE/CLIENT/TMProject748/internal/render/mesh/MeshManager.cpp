@@ -174,8 +174,7 @@ int MeshManager::InitBoneAnimation()
 			if (handle >= 0)
 			{
 				std::size_t bytes = 0;
-				// Alternate resources remain loadable even when their legacy character alias is invalid.
-				const bool valid = (nCount == 3 || nCount == 5 || asset_load::AnimationMapping(nCount, m_stValidAniList[nCount][nFI].nI)) &&
+				const bool valid = asset_load::AnimationMapping(nCount, m_stValidAniList[nCount][nFI].nI) &&
 					_read(handle, &ticks[nFI], 4) == 4 && _read(handle, &frames[nFI], 4) == 4 &&
 					asset_load::AnimationBytes(ticks[nFI], frames[nFI], MeshManager::m_BoneAnimationList[nCount].numAniFrame, bytes) &&
 					_filelength(handle) >= 8 && static_cast<std::size_t>(_filelength(handle) - 8) == bytes &&
@@ -326,33 +325,12 @@ int MeshManager::InitBoneAnimation()
 					}
 				}
 			}
-			else if (nCount == 5)
+			else if (nCount == 3 || nCount == 5)
 			{
-				int nArrayIndex = m_stValidAniList[5][nFI].nI + 1;
-				if (asset_load::AnimationMapping(nCount, m_stValidAniList[nCount][nFI].nI))
-					MeshManager::m_sAnimationArray[4][nArrayIndex / 100 + 59][nArrayIndex % 100 - 1] = dwFileIndex;
-				if (nArrayIndex == 111)
-				{
-					for (int nAniTypeNum = 1; nAniTypeNum < MAX_ANI_TYPE; ++nAniTypeNum)
-					{
-						for (int nAniMotionNum = 0; nAniMotionNum < MAX_ANI_MOTION; ++nAniMotionNum)
-							MeshManager::m_sAnimationArray[nCount][nAniTypeNum][nAniMotionNum] = MeshManager::m_sAnimationArray[nCount][0][nAniMotionNum];
-					}
-				}
-			}
-			else if (nCount == 3)
-			{
-				int nArrayIndex = m_stValidAniList[3][nFI].nI + 1;
-				if (asset_load::AnimationMapping(nCount, m_stValidAniList[nCount][nFI].nI))
-					MeshManager::m_sAnimationArray[2][nArrayIndex / 100 + 59][nArrayIndex % 100 - 1] = dwFileIndex;
-				if (nArrayIndex == 108)
-				{
-					for (int nAniTypeNum = 1; nAniTypeNum < MAX_ANI_TYPE; ++nAniTypeNum)
-					{
-						for (int nAniMotionNum = 0; nAniMotionNum < MAX_ANI_MOTION; ++nAniMotionNum)
-							MeshManager::m_sAnimationArray[nCount][nAniTypeNum][nAniMotionNum] = MeshManager::m_sAnimationArray[nCount][0][nAniMotionNum];
-					}
-				}
+				const int number = m_stValidAniList[nCount][nFI].nI + 1;
+				const int weapon = number / 100 - 1;
+				const int motion = number % 100 - 1;
+				m_sAnimationArray[nCount][weapon][motion] = dwFileIndex;
 			}
 			else if (nCount == 4)
 			{
@@ -383,6 +361,13 @@ int MeshManager::InitBoneAnimation()
 				g_nMaxSizeOffset[nCount] = nOffset * sizeof(WydMATRIX);
 				break;
 			}
+		}
+		if (nCount == 3 || nCount == 5)
+		{
+			// The two explicit banks belong to this skeleton. Other weapon
+			// stances use the default bank.
+			for (int weapon = 2; weapon < MAX_ANI_TYPE; ++weapon)
+				std::copy_n(m_sAnimationArray[nCount][0], MAX_ANI_MOTION, m_sAnimationArray[nCount][weapon]);
 		}
 		g_nMaxSizeOffset[nCount] = static_cast<int>(allocationBytes);
 	}
@@ -425,7 +410,7 @@ void MeshManager::ReleaseMesh()
 void MeshManager::ReleaseNotUsingMesh()
 {
 	unsigned int dwCurrentTime = timeGetTime();
-	if (m_LastLoadTime + 1200 <= dwCurrentTime)
+	if (dwCurrentTime - m_LastLoadTime >= 1200u)
 	{
 		m_LastLoadTime = dwCurrentTime;
 

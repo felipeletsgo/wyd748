@@ -3,6 +3,8 @@
 #include "TMEffect.h"
 #include "Structures.h"
 
+class TMHuman;
+
 // Faixa billboard entre dois pontos, usada por feixes e rastros. A instância
 // possui seus vértices e não assume ownership de recursos globais de textura.
 class TMEffectBillBoard3 : public TMEffect
@@ -22,6 +24,7 @@ public:
     void SetPosition(TMVector3 vecStart, TMVector3 vecEnd);
     // Ativa a janela curta de exibição pelo intervalo informado.
     void SetShort(unsigned int dwTime);
+    void BindVisibilityTo(TMHuman* owner);
 
 public:
     unsigned int m_dwCreateTime;
@@ -39,4 +42,7 @@ public:
     TMVector3 m_vecEndPos;
     int m_nFade;
     unsigned int m_dwShortTime;
+
+private:
+    bool m_visibilityFollowsOwner = false;
 };

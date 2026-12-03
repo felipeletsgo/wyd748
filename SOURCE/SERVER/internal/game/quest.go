@@ -12,7 +12,11 @@ import (
 // cargoMerchantType is the low Merchant nibble of warehouse NPCs.
 const cargoMerchantType = 2
 
-const questMissingItemsReason = "You do not have the required items."
+const (
+	questMissingItemsReason = "You do not have the required items."
+	questInsufficientGold   = "Not enough gold."
+	questAlreadyCitizen     = "You already have citizenship."
+)
 
 // DESIGN NOTE: why there is no server-side "PendingQuest" here.
 //
@@ -150,6 +154,9 @@ func questBlockedMessage(quest *model.QuestDef, reason string) string {
 	if reason == questMissingItemsReason && quest.Messages.MissingItems != "" {
 		return quest.Messages.MissingItems
 	}
+	if quest.Rewards.Citizenship && reason == questAlreadyCitizen {
+		return reason
+	}
 	if quest.Messages.Denied != "" {
 		return quest.Messages.Denied
 	}
@@ -177,13 +184,13 @@ func (w *World) questRequirementsMet(p *Player, quest *model.QuestDef) (string, 
 	if req.AfterQuest != 0 && !questCompleted(ch, req.AfterQuest) {
 		return "You cannot take this quest yet.", false
 	}
-	if req.Gold != 0 && ch.Gold < req.Gold {
-		return "Not enough gold.", false
-	}
 	// Native Kibita requires Citizen == 0: citizenship cannot be bought twice,
 	// nor swapped from another channel to this one.
 	if quest.Rewards.Citizenship && ch.Citizenship != 0 {
-		return "You already have citizenship.", false
+		return questAlreadyCitizen, false
+	}
+	if req.Gold != 0 && ch.Gold < req.Gold {
+		return questInsufficientGold, false
 	}
 	for _, item := range req.Items {
 		if countInventoryItem(ch, item.Index) < item.Quantity() {
@@ -206,9 +213,6 @@ func (w *World) questRequirementsMet(p *Player, quest *model.QuestDef) (string, 
 		if !rechargeCovers(p, ch, quest, name) {
 			return counterDeniedMessage(name), false
 		}
-	}
-	if free := freeInventorySlots(ch); free < len(quest.Rewards.Items) {
-		return "Your inventory is full.", false
 	}
 	return "", true
 }
@@ -281,7 +285,7 @@ func (w *World) executeQuest(s *net.Session, p *Player, m *Mob, quest *model.Que
 	// confirmation arriving and then silence, and "already completed" cannot be
 	// told apart from a real failure.
 	if !quest.Repeatable && questCompleted(p.Char, quest.ID) {
-		s.Send(wire.MessagePanel(w.msg("_WG_Have_Already_Completed_Quest")))
+		s.Send(wire.MessagePanel(w.msgFor(p, "_WG_Have_Already_Completed_Quest")))
 		log.Printf("[#%d] QUEST %d rejected: already completed", s.ID, quest.ID)
 		return
 	}
@@ -289,7 +293,11 @@ func (w *World) executeQuest(s *net.Session, p *Player, m *Mob, quest *model.Que
 	// rewards, only the NPC ID. Range and visibility were already validated in
 	// resolveNPCInteraction before this point.
 	if reason, ok := w.questRequirementsMet(p, quest); !ok {
-		s.Send(wire.MessagePanel(w.tr(questBlockedMessage(quest, reason))))
+		message := w.trFor(p, questBlockedMessage(quest, reason))
+		if quest.Rewards.Citizenship && reason == questInsufficientGold {
+			message = w.msgFor(p, "_WG_Citizenship_Requires_Gold", quest.Requires.Gold)
+		}
+		s.Send(wire.MessagePanel(message))
 		log.Printf("[#%d] QUEST %d rejected: %s", s.ID, quest.ID, reason)
 		return
 	}
@@ -337,8 +345,10 @@ func (w *World) executeQuest(s *net.Session, p *Player, m *Mob, quest *model.Que
 	if quest.Requires.Gold != 0 {
 		p.Char.Gold -= quest.Requires.Gold
 	}
+	// Place rewards after spending items and recharging counters. An input
+	// can release a slot. The rollback restores every change if a grant fails.
 	for _, item := range quest.Rewards.Items {
-		if !grantInventoryItem(p.Char, item) {
+		if !grantInventoryItem(p.Char, item, w.items[item.Index]) {
 			rollback()
 			s.Send(wire.MessagePanel(w.msg("_WG_Inventory_Full_3")))
 			log.Printf("[#%d] QUEST %d rejected: no room for item %d",
@@ -347,21 +357,30 @@ func (w *World) executeQuest(s *net.Session, p *Player, m *Mob, quest *model.Que
 		}
 	}
 	if r := quest.Rewards.Refine; r != nil {
-		if !refineQuestReward(p.Char, r) {
+		var failure string
+		if r.MagicAdd != 0 {
+			failure = refineQuestWeapon(&p.Char.Equip[6], w.items[p.Char.Equip[6].Index], r)
+		} else if !refineQuestReward(p.Char, r) {
+			failure = "_WG_Have_Nothing_Equipped_Improve"
+		}
+		if failure != "" {
 			rollback()
-			s.Send(wire.MessagePanel(w.msg("_WG_Have_Nothing_Equipped_Improve")))
-			log.Printf("[#%d] QUEST %d rejected: nothing to refine in slot %d",
-				s.ID, quest.ID, r.Slot)
+			s.Send(wire.MessagePanel(w.msgFor(p, failure)))
+			log.Printf("[#%d] QUEST %d rejected at equipment slot %d: %s",
+				s.ID, quest.ID, r.Slot, failure)
+			return
+		}
+	}
+	if exchange := quest.Rewards.WeaponExchange; len(exchange) > 0 {
+		if failure := exchangeQuestWeapon(p.Char, exchange); failure != "" {
+			rollback()
+			s.Send(wire.MessagePanel(w.msgFor(p, failure)))
 			return
 		}
 	}
 	if quest.Rewards.Gold != 0 {
-		// Same cap as gold bars: a reward cannot exceed the limit.
-		if p.Char.Gold > maxCharacterGold-quest.Rewards.Gold {
-			p.Char.Gold = maxCharacterGold
-		} else {
-			p.Char.Gold += quest.Rewards.Gold
-		}
+		total := uint64(p.Char.Gold) + uint64(quest.Rewards.Gold)
+		p.Char.Gold = uint32(min(total, uint64(maxCharacterGold)))
 	}
 	cytheraChanged := false
 	leveledUp := false
@@ -376,6 +395,8 @@ func (w *World) executeQuest(s *net.Session, p *Player, m *Mob, quest *model.Que
 		p.Char.Citizenship = w.channel
 		// This transaction changes only the buyer, not the guild's members.
 	}
+	equipmentChanged := p.Char.Equip != previousChar.Equip
+	faceChanged := quest.Rewards.Citizenship || p.Char.Equip[0] != previousChar.Equip[0]
 	if !quest.Repeatable {
 		markQuestCompleted(p.Char, quest.ID)
 	}
@@ -404,17 +425,22 @@ func (w *World) executeQuest(s *net.Session, p *Player, m *Mob, quest *model.Que
 			s.Send(wire.UpdateCarry(p.ID, p.Char.Inv[:], p.Char.Gold))
 			s.Send(wire.UpdateEtc(p.ID, *p.Char))
 			s.Send(playerScorePacket(p))
-			if cytheraChanged {
-				s.Send(wire.SendItem(p.ID, placeEquip, 1, p.Char.Equip[1]))
+			if equipmentChanged || cytheraChanged {
+				for slot := 1; slot < len(p.Char.Equip); slot++ {
+					item := p.Char.Equip[slot]
+					if item != previousChar.Equip[slot] || (cytheraChanged && slot == 1) {
+						s.Send(wire.SendItem(p.ID, placeEquip, byte(slot), item))
+					}
+				}
 			}
-			if quest.Rewards.Citizenship {
+			if faceChanged {
 				s.Send(wire.SendItem(p.ID, placeEquip, 0, wire.CharacterFaceItem(*p.Char)))
 			}
 		}
 		if quest.Rewards.Citizenship && !s.IsClosed() {
 			w.restoreTransformationView(p)
 		}
-		if cytheraChanged {
+		if equipmentChanged || cytheraChanged {
 			w.refreshAppearance(p)
 		}
 		if leveledUp || quest.Rewards.Citizenship {
@@ -424,7 +450,7 @@ func (w *World) executeQuest(s *net.Session, p *Player, m *Mob, quest *model.Que
 			w.publishPlayerTeleport(p)
 		}
 		if !s.IsClosed() {
-			s.Send(wire.MessagePanel(w.tr(quest.Messages.Success)))
+			s.Send(wire.MessagePanel(w.trFor(p, quest.Messages.Success)))
 		}
 		log.Printf("[#%d] QUEST %d completed by %q", s.ID, quest.ID, p.Char.Name)
 	}
@@ -487,10 +513,7 @@ func setItemStackAmount(item *model.Item, amount uint32) {
 	}
 }
 
-// grantInventoryItem places the item in the first free visible slot.
-// refineQuestReward refines EQUIPPED gear, like the native Training Camp
-// guards (_MSG_Quest.cpp: Trainer 2 writes EF_SANC 7 on the weapon, Trainer 3
-// writes 6 on every piece).
+// refineQuestReward refines equipped gear.
 //
 // A negative slot refines everything. It returns false when nothing was
 // refined: rewarding someone without equipment would spend the one-time quest
@@ -517,14 +540,24 @@ func refineQuestReward(ch *model.Char, r *model.QuestRefine) bool {
 	return algum
 }
 
-func grantInventoryItem(ch *model.Char, reward model.QuestItem) bool {
+func grantInventoryItem(ch *model.Char, reward model.QuestItem, def model.ItemDef) bool {
+	amount := reward.Quantity()
+	if amount > model.MaxQuestRewardStack {
+		return false
+	}
 	item := model.Item{Index: reward.Index}
-	if amount := reward.Quantity(); amount > 1 {
+	pair := 0
+	if amount > 1 {
 		item.Eff[0] = effectAmount
-		if amount > 255 {
-			amount = 255
-		}
 		item.Eff[1] = byte(amount)
+		pair = 2
+	}
+	if reward.AccountBound && !hasNativeHorseBinding(def) {
+		item.Eff[pair], item.Eff[pair+1] = model.EffectNoTrade, 1
+		pair += 2
+	}
+	if reward.FairyDays > 0 {
+		item.Eff[pair], item.Eff[pair+1] = model.EffectWDay, reward.FairyDays
 	}
 	var err error
 	item, err = materializeItem(item)

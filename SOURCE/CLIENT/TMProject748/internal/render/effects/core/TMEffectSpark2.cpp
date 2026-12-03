@@ -1,12 +1,12 @@
 #include "pch.h"
-#include "TMObject.h"
+#include "TMHuman.h"
 #include "TMEffectBillBoard3.h"
 #include "TMEffectSpark2.h"
 #include "TMSkinMesh.h"
 #include "TMGlobal.h"
 #include "CFrame.h"
 
-TMEffectSpark2::TMEffectSpark2(TMObject* pTarget, unsigned int dwID, float fEffectStart, float fEffectLength, unsigned int dwColor, unsigned int dwColor2, float fWidth)
+TMEffectSpark2::TMEffectSpark2(TMHuman* pTarget, unsigned int dwID, float fEffectStart, float fEffectLength, unsigned int dwColor, unsigned int dwColor2, float fWidth)
 {
 	m_dwCreateTime = g_pTimerManager->GetServerTime();
 	m_pOwner = pTarget;
@@ -36,6 +36,7 @@ TMEffectSpark2::TMEffectSpark2(TMObject* pTarget, unsigned int dwID, float fEffe
         {
             m_pSpark[i]->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
             m_pSpark[i]->m_nFade = 1;
+            m_pSpark[i]->BindVisibilityTo(pTarget);
             
             g_pCurrentScene->m_pEffectContainer->AddChild(m_pSpark[i]);
         }

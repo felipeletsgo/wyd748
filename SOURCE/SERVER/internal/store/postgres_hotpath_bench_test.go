@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -66,13 +67,14 @@ func BenchmarkUnchangedBatchLoadedAccounts(b *testing.B) {
 	}
 }
 
-func BenchmarkWriteAccountSnapshotsPostgres(b *testing.B) {
+func openHotpathBenchmarkPool(b *testing.B, tracer pgx.QueryTracer) (context.Context, *pgxpool.Pool) {
+	b.Helper()
 	url := os.Getenv("WYD_TEST_POSTGRES_URL")
 	if url == "" {
 		b.Skip("WYD_TEST_POSTGRES_URL requires an isolated test database")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
-	defer cancel()
+	b.Cleanup(cancel)
 
 	schema := fmt.Sprintf("wyd_bench_%x", time.Now().UnixNano())
 	adminCfg, err := pgx.ParseConfig(url)
@@ -83,14 +85,16 @@ func BenchmarkWriteAccountSnapshotsPostgres(b *testing.B) {
 	if err != nil {
 		b.Fatal("connect test database")
 	}
-	defer admin.Close(context.Background())
+	b.Cleanup(func() { _ = admin.Close(context.Background()) })
 
 	ident := pgx.Identifier{schema}.Sanitize()
 	if _, err := admin.Exec(ctx, "CREATE SCHEMA "+ident); err != nil {
 		b.Fatalf("create isolated schema: %v", err)
 	}
 	b.Cleanup(func() {
-		_, _ = admin.Exec(context.Background(), "DROP SCHEMA "+ident+" CASCADE")
+		if _, err := admin.Exec(context.Background(), "DROP SCHEMA "+ident+" CASCADE"); err != nil {
+			b.Error(err)
+		}
 	})
 
 	poolCfg, err := pgxpool.ParseConfig(url)
@@ -98,16 +102,22 @@ func BenchmarkWriteAccountSnapshotsPostgres(b *testing.B) {
 		b.Fatal("parse pool configuration")
 	}
 	poolCfg.ConnConfig.RuntimeParams["search_path"] = schema
+	poolCfg.ConnConfig.Tracer = tracer
 	poolCfg.MaxConns = 2
 	pool, err := pgxpool.NewWithConfig(ctx, poolCfg)
 	if err != nil {
 		b.Fatal("open pool")
 	}
-	defer pool.Close()
+	b.Cleanup(pool.Close)
 
 	if err := applyPostgresSchema(ctx, pool); err != nil {
 		b.Fatalf("apply schema: %v", err)
 	}
+	return ctx, pool
+}
+
+func BenchmarkWriteAccountSnapshotsPostgres(b *testing.B) {
+	ctx, pool := openHotpathBenchmarkPool(b, nil)
 
 	accounts := make([]*model.Account, 8)
 	initial := make([]*accountSnapshot, 8)
@@ -170,5 +180,117 @@ func BenchmarkWriteAccountSnapshotsPostgres(b *testing.B) {
 		if err := tx.Commit(ctx); err != nil {
 			b.Fatal(err)
 		}
+	}
+}
+
+type hotpathQueryTrace struct {
+	active bool
+	stages map[string]struct {
+		calls   int
+		elapsed time.Duration
+	}
+	stage   string
+	started time.Time
+}
+
+func (t *hotpathQueryTrace) TraceQueryStart(ctx context.Context, _ *pgx.Conn, data pgx.TraceQueryStartData) context.Context {
+	if !t.active {
+		return ctx
+	}
+	sql := strings.TrimSpace(data.SQL)
+	switch {
+	case strings.Contains(sql, "character_states"):
+		t.stage = "sidecar"
+	case strings.Contains(sql, "character_names"), strings.Contains(sql, "INTO characters"),
+		strings.Contains(sql, "FROM characters"), strings.Contains(sql, "UPDATE characters"):
+		t.stage = "names-and-characters"
+	case strings.Contains(sql, "item_instances"):
+		t.stage = "ledger-read"
+		if !strings.HasPrefix(sql, "SELECT") {
+			t.stage = "ledger-write"
+		}
+	case strings.Contains(sql, "account_leases"), strings.Contains(sql, "game_processes"):
+		t.stage = "lease"
+	case strings.HasPrefix(sql, "commit"):
+		t.stage = "commit"
+	default:
+		t.stage = "other"
+	}
+	t.started = time.Now()
+	return ctx
+}
+
+func (t *hotpathQueryTrace) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {
+	if t.active {
+		measurement := t.stages[t.stage]
+		measurement.calls++
+		measurement.elapsed += time.Since(t.started)
+		t.stages[t.stage] = measurement
+	}
+}
+
+func BenchmarkNormalPlayerStatePostgres(b *testing.B) {
+	for _, scenario := range []string{"idle", "active-stable-items", "item-move"} {
+		b.Run(scenario, func(b *testing.B) {
+			trace := &hotpathQueryTrace{}
+			_, pool := openHotpathBenchmarkPool(b, trace)
+			st := newPostgresStore(pool, PostgresConfig{})
+			acc := buildLoadedBenchmarkAccount("bench", 1)
+			if err := st.SaveAccount(acc); err != nil {
+				b.Fatal(err)
+			}
+			process, err := st.RegisterGameProcess()
+			if err != nil {
+				b.Fatal(err)
+			}
+			if owner, err := st.ClaimAccountLease(acc.Name, process, 1, 1); err != nil || owner != "" {
+				b.Fatalf("claim benchmark account: owner=%q err=%v", owner, err)
+			}
+			acc.PersistenceLeaseSession = 1
+			ch := &acc.Chars[0]
+			state := &model.CharState{Version: model.CharStateVersion, SpecialCoins: map[string]uint32{"fame": 1}}
+			if err := st.SavePlayerStateBatch(nil, ch.UID, state, acc); err != nil {
+				b.Fatal(err)
+			}
+			trace.stages = make(map[string]struct {
+				calls   int
+				elapsed time.Duration
+			})
+			trace.active = true
+			b.ReportAllocs()
+			b.ResetTimer()
+			for i := range b.N {
+				if scenario != "idle" {
+					ch.Exp = uint32(i + 1)
+				}
+				if scenario == "item-move" {
+					ch.Inv[0], ch.Inv[1] = ch.Inv[1], ch.Inv[0]
+				}
+				if err := st.SavePlayerStateBatch(nil, ch.UID, state, acc); err != nil {
+					b.Fatal(err)
+				}
+			}
+			b.StopTimer()
+			trace.active = false
+			commits := trace.stages["commit"].calls
+			if scenario != "idle" && commits != b.N {
+				b.Fatalf("committed %d active saves, want %d", commits, b.N)
+			}
+			if scenario != "item-move" && trace.stages["ledger-write"].calls != 0 ||
+				scenario == "item-move" && trace.stages["ledger-write"].calls == 0 {
+				b.Fatal("unexpected item ledger activity")
+			}
+			b.ReportMetric(float64(b.N-commits)/float64(b.N), "skips/op")
+			var calls int
+			var elapsed time.Duration
+			for stage, m := range trace.stages {
+				calls += m.calls
+				elapsed += m.elapsed
+				b.ReportMetric(float64(m.calls)/float64(b.N), stage+"-sql/op")
+				b.ReportMetric(float64(m.elapsed.Microseconds())/float64(b.N), stage+"-us/op")
+			}
+			b.ReportMetric(float64(calls)/float64(b.N), "sql/op")
+			b.ReportMetric(float64(elapsed.Microseconds())/float64(b.N), "traced-us/op")
+		})
 	}
 }

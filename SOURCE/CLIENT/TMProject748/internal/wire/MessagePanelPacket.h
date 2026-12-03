@@ -2,6 +2,7 @@
 
 #include "MessageHeader.h"
 #include <cstddef>
+#include <cstdint>
 
 // Base-scene S->C notice. Accept only ID zero and terminate the 96-byte body
 // before interpreting text prefixes.
@@ -27,5 +28,25 @@ namespace field_action_notice
 			return Rejection::None;
 		const auto action = static_cast<Rejection>(text[93]);
 		return action == Rejection::Composition || action == Rejection::Gamble ? action : Rejection::None;
+	}
+}
+
+namespace channel_transfer_notice
+{
+	constexpr std::uint32_t RequestPrefix = 0x53000000;
+	constexpr std::uint32_t SequenceMask = 0x00FFFFFF;
+
+	inline std::uint32_t ReadRefusedRequest(const MSG_MessagePanel& packet)
+	{
+		const auto& text = packet.String;
+		if (packet.Header.Size != sizeof(packet) || packet.Header.Type != MSG_MessagePanel_Opcode ||
+			packet.Header.ID != 0 || text[87] != 0 || text[88] != 'W' || text[89] != 'Y' ||
+			text[90] != 'C' || text[91] != '1')
+			return 0;
+		const auto id = std::uint32_t(static_cast<unsigned char>(text[92])) |
+			(std::uint32_t(static_cast<unsigned char>(text[93])) << 8) |
+			(std::uint32_t(static_cast<unsigned char>(text[94])) << 16) |
+			(std::uint32_t(static_cast<unsigned char>(text[95])) << 24);
+		return (id & ~SequenceMask) == RequestPrefix && (id & SequenceMask) != 0 ? id : 0;
 	}
 }

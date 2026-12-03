@@ -122,7 +122,7 @@ func TestPostgresPremiumCatalogAndDonateCredits(t *testing.T) {
 
 	owner.Donate = 700
 	ledger := []DonateLedgerEntry{{Account: owner.Name, Delta: 700, BalanceAfter: 700, Kind: DonateKindCredit, CreditID: credit.ID}}
-	if err := st.SaveDonateAccount(owner, []int64{credit.ID}, ledger); err != nil {
+	if err := st.SaveDonateAccount(owner, []int64{credit.ID}, ledger, 0); err != nil {
 		t.Fatal(err)
 	}
 	loadedAccount, err := st.LoadAccount(owner.Name)
@@ -130,7 +130,7 @@ func TestPostgresPremiumCatalogAndDonateCredits(t *testing.T) {
 		t.Fatalf("balance not persisted: %v %+v", err, loadedAccount)
 	}
 	owner.Donate = 1400
-	err = st.SaveDonateAccount(owner, []int64{credit.ID}, ledger)
+	err = st.SaveDonateAccount(owner, []int64{credit.ID}, ledger, 0)
 	if !errors.Is(err, ErrDonateCreditApplied) || !IsWriteRejected(err) {
 		t.Fatalf("a credit must apply once: %v", err)
 	}
@@ -143,7 +143,197 @@ func TestPostgresPremiumCatalogAndDonateCredits(t *testing.T) {
 		summary.Ledger[0].CreditID != credit.ID || summary.Ledger[0].Kind != DonateKindCredit {
 		t.Fatalf("summary: %+v %v", summary, err)
 	}
-	if err := st.SaveDonateAccount(owner, nil, []DonateLedgerEntry{{Account: "other", Delta: 1, Kind: DonateKindCredit}}); err == nil {
+	if err := st.SaveDonateAccount(owner, nil, []DonateLedgerEntry{{Account: "other", Delta: 1, Kind: DonateKindCredit}}, 0); err == nil {
 		t.Fatal("ledger for another account accepted")
+	}
+}
+
+func TestPostgresDonateSummaryUsesOneSnapshot(t *testing.T) {
+	st, fixtureCtx := newIsolatedPostgresStoreForCoverage(t)
+	ctx, cancel := context.WithTimeout(fixtureCtx, 10*time.Second)
+	defer cancel()
+	owner := postgresTestAccount("prauditsum", "PrAuditSum", model.Item{Index: 4011})
+	owner.Donate = 10
+	if err := st.CreateAccount(owner); err != nil {
+		t.Fatal(err)
+	}
+	credit, _, err := st.AddDonateCredit(ctx, DonateCredit{Account: owner.Name, Amount: 5, Reason: "summary race", Source: DonateSourceStaff, Actor: "fixture"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx, err := st.pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	if _, err := tx.Exec(ctx, "LOCK TABLE donate_credits IN ACCESS EXCLUSIVE MODE"); err != nil {
+		t.Fatal(err)
+	}
+	type result struct {
+		view DonateSummary
+		err  error
+	}
+	done := make(chan result, 1)
+	go func() {
+		view, err := st.DonateSummary(ctx, owner.Name, 3)
+		done <- result{view: view, err: err}
+	}()
+	for {
+		var waiting bool
+		err := tx.QueryRow(ctx, "SELECT EXISTS (SELECT FROM pg_locks WHERE relation='donate_credits'::regclass AND mode='AccessShareLock' AND NOT granted)").Scan(&waiting)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if waiting {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if _, err := tx.Exec(ctx, "UPDATE accounts SET payload=jsonb_set(payload, '{donate}', '15') WHERE name_key=$1", owner.Name); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(ctx, "UPDATE donate_credits SET applied_at=now() WHERE id=$1", credit.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(ctx, "INSERT INTO donate_ledger(account_key, delta, balance_after, kind, credit_id) VALUES ($1, 5, 15, 'credit', $2)", owner.Name, credit.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case got := <-done:
+		if got.err != nil {
+			t.Fatal(got.err)
+		}
+		old := got.view.Balance == 10 && len(got.view.Pending) == 1 && got.view.Pending[0].ID == credit.ID && len(got.view.Ledger) == 0
+		current := got.view.Balance == 15 && len(got.view.Pending) == 0 && len(got.view.Ledger) == 1 && got.view.Ledger[0].CreditID == credit.ID
+		if !old && !current {
+			t.Fatalf("summary mixed snapshots: balance=%d pending=%d ledger=%d", got.view.Balance, len(got.view.Pending), len(got.view.Ledger))
+		}
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+}
+
+func TestPostgresDonatePollWrapsWithoutFollowingNewCredits(t *testing.T) {
+	st, ctx := newIsolatedPostgresStoreForCoverage(t)
+	owner := postgresTestAccount("prcursor", "PrCursor", model.Item{Index: 4011})
+	if err := st.CreateAccount(owner); err != nil {
+		t.Fatal(err)
+	}
+	add := func() DonateCredit {
+		t.Helper()
+		credit, _, err := st.AddDonateCredit(ctx, DonateCredit{Account: owner.Name, Amount: 1, Reason: "cursor pass", Source: DonateSourceStaff})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return credit
+	}
+	first, second, third, fourth := add(), add(), add(), add()
+	var cursor DonateCreditCursor
+	poll := func(a, b DonateCredit) {
+		t.Helper()
+		credits, next, err := st.PollDonateCredits(ctx, []string{owner.Name}, 2, cursor)
+		if err != nil || len(credits) != 2 || credits[0].ID != a.ID || credits[1].ID != b.ID {
+			t.Fatalf("cursor %+v returned %+v, want [%d %d]: %v", cursor, credits, a.ID, b.ID, err)
+		}
+		cursor = next
+	}
+	poll(first, second)
+	if cursor.ThroughID != fourth.ID {
+		t.Fatalf("first page did not set the end of the pass: %+v", cursor)
+	}
+	add()
+	poll(third, fourth)
+	if cursor != (DonateCreditCursor{}) {
+		t.Fatalf("new credits kept the old pass open: %+v", cursor)
+	}
+	poll(first, second)
+}
+
+func TestPostgresPremiumPurchaseWaitsForConcurrentCatalogEdit(t *testing.T) {
+	st, ctx := newIsolatedPostgresStoreForCoverage(t)
+	owner := postgresTestAccount("prbuyer", "PrBuyer", model.Item{Index: 4011})
+	owner.Donate = 100
+	if err := st.CreateAccount(owner); err != nil {
+		t.Fatal(err)
+	}
+	const itemID = 412
+	entries := []PremiumCatalogEntry{{Slot: 0, Item: model.Item{Index: itemID}, Price: 10}}
+	catalog, err := st.SavePremiumCatalog(ctx, 0, entries, "first-editor")
+	if err != nil || catalog.Version != 1 {
+		t.Fatalf("create catalog: %+v %v", catalog, err)
+	}
+	editor, err := st.pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = editor.Rollback(context.Background()) }()
+	if _, err := editor.Exec(ctx, `UPDATE premium_shop SET version=2, entries=jsonb_set(entries,'{0,price}','20') WHERE singleton`); err != nil {
+		t.Fatal(err)
+	}
+	uid, err := model.NewItemUID()
+	if err != nil {
+		t.Fatal(err)
+	}
+	next := *owner
+	next.Chars = append([]model.Char(nil), owner.Chars...)
+	next.Donate = 90
+	next.Chars[0].Inv[1] = model.Item{Index: itemID, UID: uid}
+	ledger := []DonateLedgerEntry{{Account: owner.Name, Delta: -10, BalanceAfter: 90,
+		Kind: DonateKindPurchase, ItemIndex: itemID, ItemUID: uid, Character: owner.Chars[0].Name}}
+	settled := make(chan error, 1)
+	go func() { settled <- st.SaveDonateAccount(&next, nil, ledger, catalog.Version) }()
+	for {
+		var waiting bool
+		if err := editor.QueryRow(ctx, `SELECT EXISTS (SELECT FROM pg_locks WHERE NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid)))`).Scan(&waiting); err != nil {
+			t.Fatal(err)
+		}
+		if waiting {
+			break
+		}
+		select {
+		case err := <-settled:
+			t.Fatalf("purchase settled before the edit committed: %v", err)
+		case <-ctx.Done():
+			t.Fatal(ctx.Err())
+		case <-time.After(5 * time.Millisecond):
+		}
+	}
+	if err := editor.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case err := <-settled:
+		if !IsWriteRejected(err) || !errors.Is(err, ErrPremiumCatalogStale) {
+			t.Fatalf("stale purchase should roll back with a certified rejection: %v", err)
+		}
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	account, err := st.LoadAccount(owner.Name)
+	if err != nil || account.Donate != 100 || account.Chars[0].Inv[1].Index != 0 {
+		t.Fatalf("stale purchase changed balance or inventory: %+v %v", account, err)
+	}
+	summary, err := st.DonateSummary(ctx, owner.Name, 10)
+	if err != nil || len(summary.Ledger) != 0 {
+		t.Fatalf("stale purchase wrote a ledger row: %+v %v", summary, err)
+	}
+	current, err := st.LoadPremiumCatalog(ctx)
+	if err != nil || current.Version != 2 || len(current.Entries) != 1 || current.Entries[0].Price != 20 {
+		t.Fatalf("edited catalog: %+v %v", current, err)
+	}
+	next.Donate, ledger[0].Delta, ledger[0].BalanceAfter = 80, -20, 80
+	if err := st.SaveDonateAccount(&next, nil, ledger, current.Version); err != nil {
+		t.Fatal(err)
+	}
+	account, err = st.LoadAccount(owner.Name)
+	if err != nil || account.Donate != 80 || account.Chars[0].Inv[1].UID != uid {
+		t.Fatalf("current purchase did not grant the item at the edited price: %+v %v", account, err)
+	}
+	summary, err = st.DonateSummary(ctx, owner.Name, 10)
+	if err != nil || len(summary.Ledger) != 1 || summary.Ledger[0].Delta != -20 || summary.Ledger[0].ItemUID != uid {
+		t.Fatalf("purchase ledger should contain only the current-price settlement: %+v %v", summary, err)
 	}
 }

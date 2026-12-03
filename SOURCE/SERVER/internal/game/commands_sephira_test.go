@@ -231,9 +231,11 @@ func TestSephiraCannonAndThornWallLifecycle(t *testing.T) {
 	if !w.canCastThornWall(p, req, skill) {
 		t.Fatal("free position within range was rejected")
 	}
-	if !w.castThornWall(p, req, skill, 40, 1) {
+	preparedWall := w.prepareThornWall(p, req, skill)
+	if preparedWall == nil {
 		t.Fatal("Thorn Wall vine was not summoned")
 	}
+	w.publishThornWall(p, preparedWall, skill, 40, 1)
 	if len(w.sephiraObjects) != 1 || len(w.mobsByID) != 1 {
 		t.Fatalf("Thorn Wall vine was not registered: sephira=%d mobs=%d", len(w.sephiraObjects), len(w.mobsByID))
 	}
@@ -264,7 +266,7 @@ func TestThornWallRejectsInvalidConfiguration(t *testing.T) {
 	if w.canCastThornWall(p, skillCastRequest{TargetX: 2110, TargetY: 2100}, skill) {
 		t.Fatal("out-of-range Thorn Wall vine was accepted")
 	}
-	if w.castThornWall(p, skillCastRequest{TargetX: 2101, TargetY: 2100}, skill, 0, 0) {
+	if w.prepareThornWall(p, skillCastRequest{TargetX: 2101, TargetY: 2100}, skill) != nil {
 		t.Fatal("Thorn Wall vine was created without a template")
 	}
 }
@@ -281,9 +283,11 @@ func thornWallTestWorld(t *testing.T) (*World, *Player, *Mob) {
 	}}
 	w.nextMobID = firstMobID
 	skill := model.SkillDef{Index: 98, Range: 6}
-	if !w.castThornWall(p, skillCastRequest{TargetX: 2102, TargetY: 2100}, skill, 40, 1) {
+	wall := w.prepareThornWall(p, skillCastRequest{TargetX: 2102, TargetY: 2100}, skill)
+	if wall == nil {
 		t.Fatal("Thorn Wall vine was not summoned")
 	}
+	w.publishThornWall(p, wall, skill, 40, 1)
 	for _, mob := range w.sephiraObjects {
 		return w, p, mob
 	}

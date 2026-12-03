@@ -129,7 +129,7 @@ func TestConfirmedEconomicPacketsRejectAppendedPayload(t *testing.T) {
 
 func TestRemovedRebuyOpcodeIsRejected(t *testing.T) {
 	const removedRebuyOpcode = 0x3E8
-	if knownInboundOpcode(removedRebuyOpcode) {
+	if _, known := exactInboundPacketSize(removedRebuyOpcode); known {
 		t.Fatal("the removed buy-back opcode is still in the C->S allowlist")
 	}
 	p, _ := networkedTestPlayer(1, "NoRebuy", 2100, 2100)

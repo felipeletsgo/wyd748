@@ -203,6 +203,14 @@ int RunReceivedPacketDispatchMessagesAndServerListTests(int& checks)
     parseTicket("*", false, 0);
     parseTicket("2", false, 0);
     parseTicket("*999999999999999999999999999999", false, 0);
+    check(ParseChannelTransferDestination(" \t002\v", 7) == 2 &&
+          ParseChannelTransferDestination("6", 7) == 6,
+        "chat and panel parse decimal channel numbers within the local table");
+    for (const auto* invalid : {"", " ", "0", "7", "-2", "+2", "2x", "2 3", "999999999999999999999999"})
+        check(ParseChannelTransferDestination(invalid, 7) == 0,
+            "invalid channel arguments cannot arm a transfer");
+    check(ParseChannelTransferDestination("256", 300) == 0,
+        "channel intent stays inside the server's uint8 contract");
     char fullTicket[52];
     std::memset(fullTicket, 'x', sizeof(fullTicket));
     fullTicket[0] = '*'; fullTicket[1] = '3';

@@ -1,6 +1,6 @@
 ---
 name: wydgo748-feature
-description: Implement or review WYD-Go 7.48 server behavior and integrated TMProject client contracts; skip for documentation or organization without functional changes.
+description: Implement or review WYD-Go 7.48 server behavior and integrated native DX11 client contracts; skip for documentation or organization without functional changes.
 ---
 
 # WYD-Go 7.48 feature (Claude Code entry)

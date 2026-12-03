@@ -188,3 +188,102 @@ func TestChannelMigrationWireMatchesNativeTicketFields(t *testing.T) {
 		t.Fatalf("migration packet does not match the native 0x52A layout: %v", packet)
 	}
 }
+
+func TestChannelDestinationRejectsMissingCharacterAfterSnapshot(t *testing.T) {
+	w, p, _, _, _, _ := criticalEntryFixture(t)
+	w.completeLogin(p.Session, &loginResult{durableTicket: []byte{1}, durableSlot: 2}, p.Account)
+	selection := w.players[p.Session]
+	if got := wire.ParseHeader(nextPacket(t, selection)).Type; got != wire.OpCharList {
+		t.Fatalf("first packet = %#x, want account snapshot", got)
+	}
+	assertCharacterEntryRejection(t, w, selection, "_WG_Character_Not_Available")
+	if w.phaseFor(p.Session) != phaseCharacterSelect || w.accountSessions[accountSessionKey(p.Account.Name)] != p.Session {
+		t.Fatal("recoverable refusal lost the destination's account claim")
+	}
+	w.onEnterWorld(p.Session, enterWorldPacket(0))
+	if !selection.InWorld || selection.CharSlot != 0 {
+		t.Fatal("a different character could not enter from the destination selection")
+	}
+}
+
+func TestChannelDestinationPreauthRefusalSettlesTicketOnly(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		message string
+		setup   func(*World, *gameNet.Session)
+	}{
+		{"maintenance", "_NN_ServerReboot_Cant_Connect", func(w *World, _ *gameNet.Session) {
+			w.staffOps.shutdown = &shutdownPlan{at: w.now()}
+		}},
+		{"rate limited", "_WG_Too_Many_Login_Attempts_Try_Again", func(w *World, s *gameNet.Session) {
+			w.operational.AuthAttemptsPerMinuteIP = 1
+			w.allowLoginAttempt(s.RemoteIP(), "Felipe", w.now())
+		}},
+		{"auth workers busy", "_WG_Login_Server_Busy_Try_Again", func(w *World, _ *gameNet.Session) {
+			w.authSlots = make(chan struct{}, 1)
+			w.authSlots <- struct{}{}
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			for _, transfer := range []bool{false, true} {
+				session := newLoginTestSession(1, 16)
+				t.Cleanup(session.Close)
+				w := loginResultWorld(&loginReloadStore{account: loginTestAccount()}, session)
+				delete(w.authPending, session)
+				tc.setup(w, session)
+				request := clientBuildLoginPacket(748, wire.CurrentClientBuild)
+				if transfer {
+					copy(request[48:100], "*2.fixture")
+				}
+				w.onLogin(session, request)
+				if session.AdmissionRejected() != transfer || session.IsAuthenticated() || w.authPending[session] {
+					t.Fatalf("unexpected admission state for transfer=%v", transfer)
+				}
+				packet := nextPacket(t, &Player{Session: session})
+				if wire.ParseHeader(packet).Type != wire.OpMessagePanel ||
+					!strings.Contains(string(packet[12:]), w.msg(tc.message)) {
+					t.Fatalf("expected refusal notice %q for transfer=%v", tc.message, transfer)
+				}
+			}
+		})
+	}
+}
+
+func TestChannelDestinationWaitsForNameExchangeSnapshot(t *testing.T) {
+	for _, certifiedRejection := range []bool{false, true} {
+		t.Run(map[bool]string{false: "committed", true: "certified-rejection"}[certifiedRejection], func(t *testing.T) {
+			w, p, _, backend, queue, release := criticalEntryFixture(t)
+			p.Account.Chars[0].Equip[switchStoneSlot] = model.Item{Index: masterSwitchStone}
+			other := cloneCharacterState(&p.Account.Chars[0])
+			other.Name, other.UID = "OtherCharacter", "other-character"
+			p.Account.Chars = append(p.Account.Chars, other)
+			p.Account.Chars[1].Equip[switchStoneSlot] = model.Item{Index: slaveSwitchStone}
+			if certifiedRejection {
+				backend.failure = criticalCertifiedRejection(t)
+			}
+			w.completeLogin(p.Session, &loginResult{durableTicket: []byte{1}, durableSlot: 0}, p.Account)
+			awaitCriticalWrite(t, backend.entered)
+			selection := w.players[p.Session]
+			if selection.InWorld || p.Session.QueuedPacketsForTest() != 0 {
+				t.Fatal("destination published while the exchange was still pending")
+			}
+			release()
+			w.applyCriticalCompletion(awaitCriticalResult(t, queue))
+			if !selection.InWorld || selection.CharSlot != 0 {
+				t.Fatal("destination lost the automatic entry behind the exchange reservation")
+			}
+			for _, want := range []uint16{wire.OpCharList, wire.OpMessagePanel, wire.OpEnterWorld} {
+				if got := wire.ParseHeader(nextPacket(t, selection)).Type; got != want {
+					t.Fatalf("packet = %#x, want %#x", got, want)
+				}
+			}
+			wantName := "OtherCharacter"
+			if certifiedRejection {
+				wantName = "EntryCharacter"
+			}
+			if selection.Char.Name != wantName {
+				t.Fatalf("entered name = %q, want %q", selection.Char.Name, wantName)
+			}
+		})
+	}
+}

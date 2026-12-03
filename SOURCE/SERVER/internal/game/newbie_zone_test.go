@@ -1,10 +1,13 @@
 package game
 
 import (
+	"encoding/binary"
 	"testing"
 	"time"
 
+	"wydgo/internal/data"
 	"wydgo/internal/model"
+	"wydgo/internal/wire"
 )
 
 // trainingFieldTerrain marks the native training field (attribute 0x80) on a
@@ -66,6 +69,60 @@ func TestTrainingFieldReturnsAndBlocksLevel35(t *testing.T) {
 	}
 	if !w.newbieZoneDestinationAllowed(p, 2100, 2100) {
 		t.Fatal("the city outside the field was blocked")
+	}
+}
+
+func TestTrainingFieldRouteCorrectsOwnerAtMapBoundary(t *testing.T) {
+	terrain, err := data.LoadTerrain("../../data/world/maps/HeightMap.dat", "../../data/world/maps/AttributeMap.dat")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const x, outsideY, insideY = 2112, 2052, 2051
+	if terrain.NewbieZone(x, outsideY) || !terrain.NewbieZone(x, insideY) ||
+		!terrain.RouteStepAllowed(x, outsideY, x, insideY) {
+		t.Fatal("the training-field boundary fixture changed")
+	}
+	for _, tc := range []struct {
+		name  string
+		level uint32
+	}{
+		{"level34", 34},
+		{"level35", 35},
+		{"level36", 36},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w, p, _ := handlerTestWorld(t)
+			w.terrain = terrain
+			p.Char.Score.Level = tc.level - 1
+			p.X, p.Y, p.Char.X, p.Char.Y = x, outsideY, x, outsideY
+			w.updatePlayerSpatial(p)
+
+			w.onMove(p.Session, movementRequestForTest(x, outsideY, x, insideY, "2"))
+			if !p.MovePublished || p.Session.QueuedPacketsForTest() != 0 {
+				t.Fatal("the route must reach the execution-time admission check")
+			}
+			w.advancePlayerMovement(p, w.now().Add(time.Second))
+			if tc.level < 35 {
+				if p.Y != insideY || p.Session.QueuedPacketsForTest() != 0 {
+					t.Fatalf("eligible character could not enter: position=(%d,%d)", p.X, p.Y)
+				}
+				return
+			}
+			if p.X != x || p.Y != outsideY || p.Char.Y != outsideY || p.MovePublished || len(p.MoveAuthorityRoute) != 0 {
+				t.Fatalf("ineligible character crossed the boundary or kept a route: position=(%d,%d)", p.X, p.Y)
+			}
+			packet, ok := p.Session.DequeuePacketForTest()
+			if !ok || !wire.Decrypt(packet) || len(packet) != 52 ||
+				wire.ParseHeader(packet).Type != wire.OpAction || wire.ParseHeader(packet).ID != p.ID ||
+				binary.LittleEndian.Uint32(packet[20:24]) != 8 ||
+				binary.LittleEndian.Uint16(packet[24:26]) != x ||
+				binary.LittleEndian.Uint16(packet[26:28]) != outsideY {
+				t.Fatal("the owner did not receive a route correction to the last legal cell")
+			}
+			if p.Session.QueuedPacketsForTest() != 1 {
+				t.Fatal("expected one notice after correcting the owner route")
+			}
+		})
 	}
 }
 

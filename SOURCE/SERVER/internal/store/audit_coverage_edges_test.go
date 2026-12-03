@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -364,78 +363,6 @@ func TestPostgresHelpersFencesAndAggregateNormalizers(t *testing.T) {
 		}
 	})
 
-	t.Run("equalGuildRegistries and normalizeInstanceState / equalInstanceStates", func(t *testing.T) {
-		regA := &model.GuildRegistry{
-			Version: model.GuildRegistryVersion,
-			Guilds: []model.Guild{
-				{ID: 2, Name: "Two"},
-				{ID: 1, Name: "One"},
-			},
-		}
-		regB := &model.GuildRegistry{
-			Version: model.GuildRegistryVersion,
-			Guilds: []model.Guild{
-				{ID: 1, Name: "One"},
-				{ID: 2, Name: "Two"},
-			},
-		}
-		if !equalGuildRegistries(regA, regB) {
-			t.Fatal("expected guild registries with reordered IDs to compare equal")
-		}
-		if !equalGuildRegistries(&model.GuildRegistry{Version: model.GuildRegistryVersion}, &model.GuildRegistry{Version: model.GuildRegistryVersion, Guilds: []model.Guild{}}) {
-			t.Fatal("expected nil and empty Guilds slices to compare equal")
-		}
-
-		nilNorm := normalizeInstanceState(nil)
-		if nilNorm == nil || nilNorm.Version != model.InstanceStateVersion {
-			t.Fatalf("normalizeInstanceState(nil) = %+v", nilNorm)
-		}
-
-		t1 := time.Now().UTC().Truncate(time.Second)
-		t2 := time.Unix(t1.Unix(), 0).UTC()
-		stateA := &model.InstanceStateSnapshot{
-			Version:            model.InstanceStateVersion,
-			NightmarePartyRuns: map[string]int{"p1": 2},
-			Instances: []model.InstanceRuntimeState{
-				{RuntimeID: "b", HardDeadline: t1},
-				{RuntimeID: "a", HardDeadline: t1},
-			},
-			Channels: map[byte]*model.InstanceStateSnapshot{
-				1: {Version: model.InstanceStateVersion, GamblePool: 999}, // channel 1 ignored in Channels map
-				2: nil,                                                    // nil ignored
-				3: {Version: model.InstanceStateVersion},                  // empty ignored
-				4: {
-					Version:    model.InstanceStateVersion,
-					GamblePool: 50,
-					Instances: []model.InstanceRuntimeState{
-						{RuntimeID: "z"},
-						{RuntimeID: "m"},
-					},
-				},
-			},
-		}
-		stateB := &model.InstanceStateSnapshot{
-			Version:            model.InstanceStateVersion,
-			NightmarePartyRuns: map[string]int{"p1": 2},
-			Instances: []model.InstanceRuntimeState{
-				{RuntimeID: "a", HardDeadline: t2},
-				{RuntimeID: "b", HardDeadline: t2},
-			},
-			Channels: map[byte]*model.InstanceStateSnapshot{
-				4: {
-					Version:    model.InstanceStateVersion,
-					GamblePool: 50,
-					Instances: []model.InstanceRuntimeState{
-						{RuntimeID: "m"},
-						{RuntimeID: "z"},
-					},
-				},
-			},
-		}
-		if !equalInstanceStates(stateA, stateB) {
-			t.Fatal("expected equivalent multi-channel instance snapshots to compare equal")
-		}
-	})
 }
 
 type leaseFenceRowsStub struct {
@@ -468,6 +395,13 @@ func (r *leaseFenceRowsStub) Scan(dest ...any) error {
 	return nil
 }
 
+type gameProcessLiveRow bool
+
+func (r gameProcessLiveRow) Scan(dest ...any) error {
+	*dest[0].(*bool) = bool(r)
+	return nil
+}
+
 func TestPersistAccountSnapshotsDonateAndNPCDefinitionValidationEdges(t *testing.T) {
 	t.Run("persistAccountSnapshots lease fence errors and fencing", func(t *testing.T) {
 		acc := postgresTestAccount("fencedacc", "FencedHero", model.Item{Index: 412})
@@ -478,9 +412,11 @@ func TestPersistAccountSnapshotsDonateAndNPCDefinitionValidationEdges(t *testing
 		st := &PostgresStore{}
 		proc := "game/p1"
 		st.leaseProcess.Store(&proc)
+		liveProcess := func(string, ...any) pgx.Row { return gameProcessLiveRow(true) }
 
 		// 1. Query error.
 		txQueryErr := &accountSnapshotWriterTx{
+			queryRowFunc: liveProcess,
 			queryFunc: func(string, ...any) (pgx.Rows, error) {
 				return nil, errors.New("lease share query failed")
 			},
@@ -491,6 +427,7 @@ func TestPersistAccountSnapshotsDonateAndNPCDefinitionValidationEdges(t *testing
 
 		// 2. Scan error.
 		txScanErr := &accountSnapshotWriterTx{
+			queryRowFunc: liveProcess,
 			queryFunc: func(string, ...any) (pgx.Rows, error) {
 				return &leaseFenceRowsStub{
 					entries: []struct {
@@ -507,6 +444,7 @@ func TestPersistAccountSnapshotsDonateAndNPCDefinitionValidationEdges(t *testing
 
 		// 3. Rows.Err() failure.
 		txRowsErr := &accountSnapshotWriterTx{
+			queryRowFunc: liveProcess,
 			queryFunc: func(string, ...any) (pgx.Rows, error) {
 				return &leaseFenceRowsStub{rowsErr: errors.New("lease rows iteration failed")}, nil
 			},
@@ -517,6 +455,7 @@ func TestPersistAccountSnapshotsDonateAndNPCDefinitionValidationEdges(t *testing
 
 		// 4. Live foreign owner fences the write with ErrAccountLeaseFenced.
 		txFenced := &accountSnapshotWriterTx{
+			queryRowFunc: liveProcess,
 			queryFunc: func(string, ...any) (pgx.Rows, error) {
 				return &leaseFenceRowsStub{
 					entries: []struct {
@@ -544,10 +483,10 @@ func TestPersistAccountSnapshotsDonateAndNPCDefinitionValidationEdges(t *testing
 		}
 
 		ro := &PostgresStore{readOnly: true}
-		if err := ro.SaveDonateAccount(&model.Account{Name: "acc", PasswordHash: "h"}, nil, nil); err == nil || !IsWriteRejected(err) {
+		if err := ro.SaveDonateAccount(&model.Account{Name: "acc", PasswordHash: "h"}, nil, nil, 0); err == nil || !IsWriteRejected(err) {
 			t.Fatalf("expected certified read-only rejection from SaveDonateAccount, got %v", err)
 		}
-		if err := closed.SaveDonateAccount(nil, nil, nil); err == nil || !IsWriteRejected(err) {
+		if err := closed.SaveDonateAccount(nil, nil, nil, 0); err == nil || !IsWriteRejected(err) {
 			t.Fatalf("expected certified nil-account rejection from SaveDonateAccount, got %v", err)
 		}
 

@@ -104,7 +104,7 @@ func TestGuildKingdomRecruitmentRequiresCanonicalRealm(t *testing.T) {
 				case "invite":
 					w.guildCommandInvite(leader.Session, leader, target.Char.Name)
 				case "accept":
-					target.GuildInviteFrom, target.GuildInviteUntil = 1, w.now().Add(time.Minute)
+					target.setGuildInvitation(w.guilds.FindByID(1), w.now().Add(time.Minute))
 					w.guildCommandAccept(target.Session, target, "")
 				}
 				if len(w.guilds.Guilds[0].Members) != 1 || target.Char.GuildID != 0 || target.GuildInviteFrom != 0 || st.gameSaves != 0 || leader.Char.Gold != guildInviteCost {
@@ -204,5 +204,31 @@ func TestCriticalGuildKingdomAtomicPropagation(t *testing.T) {
 				t.Fatal("critical kingdom change fell back to synchronous persistence")
 			}
 		})
+	}
+}
+
+func TestGuildKingdomPromotionKeepsScopeOnLeadersAccount(t *testing.T) {
+	w, leader, _, _, backend, queue, release := criticalTreasuryFixture(t, 100)
+	follower := criticalGuildJoinRegister(t, w, 2, "Follower", leader)
+	configureGuildKingdom(w, leader, follower)
+	basic, _ := model.KingdomCapeAtTier(model.CapeTierBasic, model.KingdomAkelonia)
+	knight, _ := model.KingdomCapeAtTier(model.CapeTierKnight, model.KingdomAkelonia)
+	leader.Char.Equip[model.CapeSlot].Index = basic
+	for i := 3; i <= criticalPersistenceMaxAccounts+1; i++ {
+		p := criticalGuildJoinRegister(t, w, uint16(i), fmt.Sprintf("Member%02d", i), leader)
+		guild := w.guilds.FindByID(1)
+		guild.Members = append(guild.Members, member(p.Char.Name, p.Account.Name, model.GuildRankMember))
+	}
+	w.joinKingdom(leader.Session, leader, model.KingdomAkelonia)
+	proposal := awaitCriticalWrite(t, backend.entered)
+	if len(proposal.accounts) != 1 || proposal.accounts[0].Name != leader.Account.Name || w.criticalPlayerReserved(follower) {
+		t.Fatal("the leader's cape promotion reserved other guild accounts")
+	}
+	release()
+	result := awaitCriticalResult(t, queue)
+	w.applyCriticalCompletion(result)
+	if result.err != nil || leader.Char.Equip[model.CapeSlot].Index != knight ||
+		w.guilds.FindByID(1).Kingdom != model.KingdomAkelonia || follower.Char.Equip[model.CapeSlot].Index != 3192 {
+		t.Fatalf("local promotion did not settle independently: %v", result.err)
 	}
 }

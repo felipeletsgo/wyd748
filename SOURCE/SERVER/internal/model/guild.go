@@ -71,6 +71,8 @@ type Guild struct {
 	// declaracao pode ser unilateral ate a outra guild declarar de volta.
 	WarTarget uint16    `json:"warTarget,omitempty"`
 	CreatedAt time.Time `json:"createdAt"`
+	// Incarnation identifies a guild across reloads and changes when its ID is reused.
+	Incarnation string `json:"incarnation,omitempty"`
 }
 
 // GuildRegistry e o conteudo do guilds.json.

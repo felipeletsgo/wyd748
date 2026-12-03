@@ -43,6 +43,151 @@ func accountStateSnapshotsForTest(accounts []*model.Account) []*model.Account {
 	return snapshots
 }
 
+func TestCriticalCharacterDeletePostgres(t *testing.T) {
+	url := os.Getenv("WYD_TEST_POSTGRES_URL")
+	if url == "" {
+		t.Skip("WYD_TEST_POSTGRES_URL is not configured for an isolated database")
+	}
+	ctx := context.Background()
+	st, err := store.NewPostgresStore(ctx, store.PostgresConfig{URL: url, MaxConns: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(st.Close)
+	conn, err := pgx.Connect(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = conn.Close(ctx) })
+	uid, err := model.NewCharacterUID()
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := "Delete" + uid[:7]
+	w, p, session := newDeleteWorld(t, model.Char{
+		Name: name, UID: uid, Score: &model.Score{Version: model.ScoreVersion, MaxHP: 1, CurHP: 1},
+	})
+	key := "delpg" + uid[:7]
+	delete(w.accountSessions, accountSessionKey(p.Account.Name))
+	p.Account.Name = key
+	w.accountSessions[key] = session
+	t.Cleanup(func() { _, _ = conn.Exec(ctx, `DELETE FROM accounts WHERE name_key=$1`, key) })
+	if err := st.CreateAccount(p.Account); err != nil {
+		t.Fatal(err)
+	}
+	state := &model.CharState{SpecialCoins: map[string]uint32{fameCounter: 1}}
+	if err := st.SaveCharState(uid, state); err != nil {
+		t.Fatal(err)
+	}
+	queue := newCriticalTestQueue(t, st, 1, 2)
+	w.store, w.criticalWrites = st, newCriticalPersistenceOwner(queue)
+	handleDeleteRequest(t, w, session, deleteCharacterPacket(0, name, deleteTestPassword))
+	w.handle(command{s: session, pkt: enterWorldPacket(0)})
+	if w.criticalDeferredCount != 1 {
+		t.Fatal("entry should wait for the deletion acknowledgment")
+	}
+	result := awaitCriticalResult(t, queue)
+	if result.err != nil {
+		t.Fatal(result.err)
+	}
+	if p.Account.Chars[0].Name != name || !nameIsTaken(w, name) || session.QueuedPacketsForTest() != 0 {
+		t.Fatal("deletion published before the actor acknowledged the commit")
+	}
+	account, err := st.LoadAccount(key)
+	if err != nil || account == nil || account.Chars[0].Name != "" {
+		t.Fatalf("PostgreSQL retained the deleted slot: %v", err)
+	}
+	if saved, err := st.LoadCharState(uid); err != nil || saved != nil {
+		t.Fatalf("PostgreSQL retained the deleted sidecar: %v", err)
+	}
+	w.applyCriticalCompletion(result)
+	reply, ok := session.DequeuePacketForTest()
+	if p.Account.Chars[0].Name != "" || nameIsTaken(w, name) ||
+		!ok || !wire.Decrypt(reply) || wire.ParseHeader(reply).Type != wire.OpCNFDeleteCharacter {
+		t.Fatal("actor did not publish the committed deletion")
+	}
+	w.resumeCriticalDeferredCommands(1)
+	assertCharacterEntryRejection(t, w, p, "_WG_Character_Not_Available")
+	if p.InWorld || p.CharSlot != -1 {
+		t.Fatal("deferred entry admitted the deleted character")
+	}
+}
+
+func TestCriticalCelestialSealingCommitsWithPostgres(t *testing.T) {
+	url := os.Getenv("WYD_TEST_POSTGRES_URL")
+	if url == "" {
+		t.Skip("WYD_TEST_POSTGRES_URL is not configured for an isolated database")
+	}
+	ctx := context.Background()
+	st, err := store.NewPostgresStore(ctx, store.PostgresConfig{URL: url, MaxConns: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(st.Close)
+	conn, err := pgx.Connect(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = conn.Close(ctx) })
+
+	w, p, _ := newCelestialWorld(t, 90)
+	delete(w.playersByCharacterUID, p.Char.UID)
+	uid, err := model.NewCharacterUID()
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.Account.Name, p.Char.Name, p.Char.UID = "seal"+uid[:8], "Seal"+uid[:8], uid
+	p.Char.Evolution = "celestial"
+	p.Char.Inv[0] = model.Item{Index: model.CelestialSealItem}
+	p.SpecialCoins = map[string]uint32{fameCounter: 1}
+	w.items = map[uint16]model.ItemDef{model.CelestialSealItem: {Index: model.CelestialSealItem}}
+	w.volatiles = model.VolatileCatalog{
+		Items:     map[uint16]model.VolatileRule{model.CelestialSealItem: {Action: "celestial_capsule", Consume: true}},
+		ItemCodes: map[uint16]int{model.CelestialSealItem: 206},
+	}
+	t.Cleanup(func() {
+		_, _ = conn.Exec(ctx, `DELETE FROM accounts WHERE name_key=$1`, p.Account.Name)
+	})
+	if err := st.CreateAccount(p.Account); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SaveCharState(uid, buildCharState(p, w.now())); err != nil {
+		t.Fatal(err)
+	}
+	if state, err := st.LoadCharState(uid); err != nil || state == nil {
+		t.Fatalf("sidecar fixture was not saved: %v", err)
+	}
+	claimCriticalTestPlayers(t, w, p)
+	w.store = st
+	queue := newCriticalTestQueue(t, st, 1, 2)
+	w.criticalWrites = newCriticalPersistenceOwner(queue)
+	request := inboundPacket(wire.OpUseItem, 36)
+	copy(request[wire.HeaderSize:], useItemPacket(0, 0)[wire.HeaderSize:])
+	charID := p.ID
+	w.handle(command{s: p.Session, pkt: request})
+	result := awaitCriticalResult(t, queue)
+	if result.err != nil {
+		t.Fatal(result.err)
+	}
+	loaded, err := st.LoadAccount(p.Account.Name)
+	if err != nil || loaded == nil || len(loaded.Chars) == 0 || !reflect.DeepEqual(loaded.Chars[0], model.Char{}) || len(loaded.CelestialCapsules) != 1 ||
+		loaded.CelestialCapsules[0].SourceUID != uid || loaded.Cargo[0].Index != model.CelestialSealItem {
+		t.Fatalf("database did not save the cleared slot and filled seal: %v", err)
+	}
+	if state, err := st.LoadCharState(uid); err != nil || state != nil {
+		t.Fatalf("database did not remove the sidecar with the sealed character: %v", err)
+	}
+	if !p.InWorld || p.Char.UID != uid || !w.criticalPlayerReserved(p) {
+		t.Fatal("database completion released the selected character before actor acknowledgement")
+	}
+	w.applyCriticalCompletion(result)
+	if p.InWorld || p.Char != nil || p.Session.IsClosed() || p.PersistencePoisoned || w.shuttingDown ||
+		len(p.Account.CelestialCapsules) != 1 || w.playersByCharacterUID[uid] != nil {
+		t.Fatal("actor did not reconcile the committed seal and clear world ownership")
+	}
+	requireCommittedSelectionReturn(t, p, charID)
+}
+
 func TestCriticalNativeConsumablePostgresCommitAndRejection(t *testing.T) {
 	url := os.Getenv("WYD_TEST_POSTGRES_URL")
 	if url == "" {

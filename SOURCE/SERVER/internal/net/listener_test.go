@@ -7,6 +7,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"wydgo/internal/wire"
 )
 
 func TestConnectionLimiterEnforcesGlobalAndPerIPLimits(t *testing.T) {
@@ -179,6 +181,30 @@ func TestServeListenerWithConfigLimitsOriginsAndClosesRejectedSockets(t *testing
 	case <-callbackDone:
 	case <-time.After(time.Second):
 		t.Fatal("session callback did not release its connection")
+	}
+}
+
+func TestListenerQueueFitsMovingPlayerCreationAndControl(t *testing.T) {
+	conn := &scriptedConn{remote: testAddr("192.0.2.44:8281")}
+	listener := &scriptedListener{conns: []stdnet.Conn{conn}}
+	accepted := make(chan *Session, 1)
+	if err := ServeListenerWithConfig(listener, ListenerConfig{OutputQueueSize: 1}, func(s *Session) {
+		accepted <- s
+	}); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case s := <-accepted:
+		defer s.Close()
+		packets := make([][]byte, 4)
+		for i := range packets {
+			packets[i] = wire.Build(wire.OpPing, 0, wire.HeaderSize)
+		}
+		if !s.TrySendOptional(1, packets...) || !s.TrySend(wire.Build(wire.OpPing, 0, wire.HeaderSize)) {
+			t.Fatal("configured queue could not admit four scene packets and one control packet")
+		}
+	case <-time.After(time.Second):
+		t.Fatal("listener did not admit the test session")
 	}
 }
 

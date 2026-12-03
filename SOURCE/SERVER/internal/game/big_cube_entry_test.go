@@ -74,7 +74,7 @@ func TestBigCubeLobbyPortalReturnsToNoatumWithoutUsingTicket(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	portal, ok := teleportAt(routes, 1342, 1466)
+	portal, ok := model.TeleportAt(routes, 1342, 1466)
 	if !ok || portal.DestX != 1058 || portal.DestY != 1725 || portal.Price != 700 {
 		t.Fatalf("Big Cube lobby portal does not reverse the existing Noatum route: %+v", portal)
 	}

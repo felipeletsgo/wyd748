@@ -41,7 +41,7 @@ func (h *Handler) premiumStaff(w http.ResponseWriter, r *http.Request, capabilit
 		writeError(w, 429, "rate_limited")
 		return session{}, nil, false
 	}
-	if r.Method == http.MethodGet {
+	if isReadMethod(r.Method) {
 		return s, nil, true
 	}
 	key, csrfSession, ok := h.csrf(w, r)
@@ -57,19 +57,7 @@ func (h *Handler) premiumStaff(w http.ResponseWriter, r *http.Request, capabilit
 		writeError(w, 415, "invalid_content_type")
 		return session{}, nil, false
 	}
-	authorize := func() bool {
-		entries, err := h.cfg.Staff()
-		entry, exists := entries[s.Actor]
-		if err != nil || !exists || entry.fingerprint() != s.StaffFingerprint || !entry.permits(capability) {
-			return false
-		}
-		h.mu.Lock()
-		defer h.mu.Unlock()
-		current, exists := h.sessions[key]
-		now := h.now()
-		return exists && current.Actor == s.Actor && current.CSRF == s.CSRF && current.Peer == s.Peer &&
-			current.StaffFingerprint == s.StaffFingerprint && now.Before(current.Expires) && now.Sub(current.LastSeen) < 15*time.Minute
-	}
+	authorize := h.recheck(key, s, h.peer(r), capability)
 	return s, authorize, true
 }
 
@@ -105,7 +93,7 @@ func (h *Handler) premiumShop(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 	defer cancel()
-	if r.Method == http.MethodGet {
+	if isReadMethod(r.Method) {
 		view, err := h.cfg.Premium.PremiumCatalog(ctx)
 		if err != nil {
 			premiumTransportError(w, err)
@@ -148,7 +136,7 @@ func (h *Handler) donateAccount(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 	defer cancel()
-	if r.Method == http.MethodGet {
+	if isReadMethod(r.Method) {
 		view, err := h.cfg.Premium.DonateAccount(ctx, account)
 		if err != nil {
 			premiumTransportError(w, err)

@@ -461,7 +461,8 @@ packages an explicit static-data allowlist and the public website, and emits
 a SHA-256 checksum into the ignored root `build/deploy/` directory. It does
 not include local account state, development `server.txt`, staff identities,
 native client executables or the staff HTML entry point. It refuses an existing
-staging directory; the server's embedded schema is the only game migration path.
+staging directory. The server installs its embedded schema in an empty database.
+For the v22 beta cutover, follow [database setup](operations.md#prepare-postgresql).
 
 Upload the archive, checksum, test executable and `config/` to a uniquely named
 `/tmp/wyd-deploy-*` directory. Review `first-install.sh` before invoking it with

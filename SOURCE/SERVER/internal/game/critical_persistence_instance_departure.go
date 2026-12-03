@@ -33,23 +33,12 @@ func cloneCriticalInstanceMembership(w *World) *World {
 		pendingInstanceMembers: make(map[string]map[string]struct{}, len(w.pendingInstanceMembers)),
 		pendingInstanceLeaders: maps.Clone(w.pendingInstanceLeaders),
 		nightmarePartyRuns:     maps.Clone(w.nightmarePartyRuns),
+		hellGateRewards:        slices.Clone(w.hellGateRewards),
+		waterGroundRewards:     maps.Clone(w.waterGroundRewards),
 		gambleJackpot:          w.gambleJackpot, gamblePool: w.gamblePool,
 	}
 	for id, inst := range w.itemInstances {
-		if inst == nil {
-			copy.itemInstances[id] = nil
-			continue
-		}
-		clone := *inst
-		clone.RuneTrack = cloneRuneTrack(inst.RuneTrack)
-		clone.Config = cfgCopy(inst.Config)
-		clone.MemberIDs = slices.Clone(inst.MemberIDs)
-		clone.MemberCharacterUIDs = slices.Clone(inst.MemberCharacterUIDs)
-		clone.MobIDs, clone.NPCIDs = maps.Clone(inst.MobIDs), maps.Clone(inst.NPCIDs)
-		clone.NightmareProtectors = maps.Clone(inst.NightmareProtectors)
-		clone.NightmareSpawns = maps.Clone(inst.NightmareSpawns)
-		clone.MobQuadrants, clone.HellGateLichIDs = maps.Clone(inst.MobQuadrants), maps.Clone(inst.HellGateLichIDs)
-		copy.itemInstances[id] = &clone
+		copy.itemInstances[id] = cloneCriticalItemInstance(inst)
 	}
 	for id, members := range w.pendingInstanceMembers {
 		copy.pendingInstanceMembers[id] = maps.Clone(members)
@@ -57,10 +46,27 @@ func cloneCriticalInstanceMembership(w *World) *World {
 	return copy
 }
 
+func cloneCriticalItemInstance(inst *ItemInstance) *ItemInstance {
+	if inst == nil {
+		return nil
+	}
+	clone := *inst
+	clone.RuneTrack = cloneRuneTrack(inst.RuneTrack)
+	clone.Config = cfgCopy(inst.Config)
+	clone.MemberIDs = slices.Clone(inst.MemberIDs)
+	clone.MemberCharacterUIDs = slices.Clone(inst.MemberCharacterUIDs)
+	clone.HellGatePendingRewards = slices.Clone(inst.HellGatePendingRewards)
+	clone.MobIDs, clone.NPCIDs = maps.Clone(inst.MobIDs), maps.Clone(inst.NPCIDs)
+	clone.NightmareProtectors = maps.Clone(inst.NightmareProtectors)
+	clone.NightmareSpawns = maps.Clone(inst.NightmareSpawns)
+	clone.MobQuadrants, clone.HellGateLichIDs = maps.Clone(inst.MobQuadrants), maps.Clone(inst.HellGateLichIDs)
+	return &clone
+}
+
 func (w *World) prepareCriticalInstanceDeparture(p *Player) (*criticalInstanceDeparture, error) {
 	member := false
 	for _, inst := range w.itemInstances {
-		if inst != nil && itemInstanceHasMember(inst, p.ID) {
+		if itemInstanceHasMember(inst, p.ID) {
 			member = true
 			break
 		}
@@ -77,13 +83,17 @@ func (w *World) prepareCriticalInstanceDeparture(p *Player) (*criticalInstanceDe
 	if w.criticalInstanceWholeReserved() {
 		return nil, errCriticalPersistenceBusy
 	}
+	return w.planCriticalInstanceDeparture(p.ID, false), nil
+}
+
+func (w *World) planCriticalInstanceDeparture(playerID uint16, preservePrivateWater bool) *criticalInstanceDeparture {
 	plan := &criticalInstanceDeparture{
 		at: w.now(), generation: w.criticalInstanceGeneration,
 		before: cloneCriticalInstanceMembership(w), proposed: cloneCriticalInstanceMembership(w),
 		originals: maps.Clone(w.itemInstances),
 	}
-	plan.proposed.detachPlayerFromItemInstancesMode(p.ID, plan.at, false)
-	return plan, nil
+	plan.proposed.detachPlayerFromItemInstancesMode(playerID, plan.at, preservePrivateWater)
+	return plan
 }
 
 func (plan *criticalInstanceDeparture) check(w *World) error {
@@ -143,6 +153,8 @@ func (plan *criticalInstanceDeparture) install(w *World) {
 	w.pendingInstanceMembers = plan.proposed.pendingInstanceMembers
 	w.pendingInstanceLeaders = plan.proposed.pendingInstanceLeaders
 	w.nightmarePartyRuns = plan.proposed.nightmarePartyRuns
+	w.hellGateRewards = plan.proposed.hellGateRewards
+	w.waterGroundRewards = plan.proposed.waterGroundRewards
 	w.markInstanceStateDirty()
 	// This write covers the complete retained aggregate, including prior dirt.
 	w.instanceStateDirty = false

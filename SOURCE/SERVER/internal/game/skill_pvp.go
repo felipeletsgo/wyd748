@@ -62,30 +62,34 @@ func (w *World) skillPlayerTargets(caster *Player, req skillCastRequest, skill m
 		centerX, centerY = caster.X, caster.Y
 	}
 	candidates := w.nearbyWorldPlayers(centerX, centerY, area)
-	sort.Slice(candidates, func(i, j int) bool {
-		di := chebyshev(centerX, centerY, candidates[i].X, candidates[i].Y)
-		dj := chebyshev(centerX, centerY, candidates[j].X, candidates[j].Y)
-		if di != dj {
-			return di < dj
-		}
-		return candidates[i].ID < candidates[j].ID
-	})
+	eligible := candidates[:0]
 	for _, candidate := range candidates {
+		if candidate == caster || candidate == primary || !candidate.InWorld || candidate.Char == nil ||
+			playerCurHP(candidate.Char) == 0 || sameSupportGroup(caster, candidate) {
+			continue
+		}
+		if skill.TargetType == 5 &&
+			!skillAreaContains(caster.X, caster.Y, primary.X, primary.Y, candidate.X, candidate.Y, skill, area) {
+			continue
+		}
+		eligible = append(eligible, candidate)
+	}
+	slices.SortFunc(eligible, func(a, b *Player) int {
+		distance := chebyshev(centerX, centerY, a.X, a.Y) - chebyshev(centerX, centerY, b.X, b.Y)
+		if distance != 0 {
+			return distance
+		}
+		return int(a.ID) - int(b.ID)
+	})
+	for _, candidate := range eligible {
 		if len(targets) >= limit {
 			break
 		}
-		if candidate == caster || candidate == primary || !candidate.InWorld || candidate.Char == nil ||
-			!w.canInitiatePvP(caster, candidate) ||
-			playerCurHP(candidate.Char) == 0 || sameSupportGroup(caster, candidate) ||
-			!w.playersShareGameplaySpace(caster, candidate) {
+		if !w.canInitiatePvP(caster, candidate) || !w.playersShareGameplaySpace(caster, candidate) {
 			continue
 		}
-		losX, losY := primary.X, primary.Y
-		if skill.TargetType == 5 {
-			losX, losY = caster.X, caster.Y
-		}
-		if skillAreaContains(caster.X, caster.Y, primary.X, primary.Y, candidate.X, candidate.Y, skill, area) &&
-			w.combatLineOfSight(losX, losY, candidate.X, candidate.Y) {
+		// Area damage propagates from the cone origin or the primary impact.
+		if w.combatLineOfSight(centerX, centerY, candidate.X, candidate.Y) {
 			targets = append(targets, candidate)
 		}
 	}
@@ -182,9 +186,13 @@ func (w *World) breakHideOnAttack(p *Player) {
 }
 
 func (w *World) tickPlayerAreaSkill(caster *Player, aura, limit int) {
+	w.commitPvPKillMutation(w.planPlayerAreaSkill(caster, aura, limit))
+}
+
+func (w *World) planPlayerAreaSkill(caster *Player, aura, limit int) *pvpKillMutation {
 	if limit <= 0 || playerCurHP(caster.Char) == 0 || w.criticalPlayerReserved(caster) ||
 		!w.terrain.PvPZone(caster.X, caster.Y) {
-		return
+		return nil
 	}
 	// TMSRVIN sub_55F990 emits Thunderbolt for affect 22 and Anger of Gnom
 	// for affect 23. The PvP pulse uses their damage and the current PK rules.
@@ -194,7 +202,7 @@ func (w *World) tickPlayerAreaSkill(caster *Player, aura, limit int) {
 	}
 	skill, ok := w.skills[skillIndex]
 	if !ok {
-		return
+		return nil
 	}
 	guildID, allyID := caster.Char.GuildID, uint16(0)
 	if w.guilds != nil {
@@ -212,7 +220,7 @@ func (w *World) tickPlayerAreaSkill(caster *Player, aura, limit int) {
 			!w.combatLineOfSight(caster.X, caster.Y, target.X, target.Y)
 	})
 	if len(targets) == 0 {
-		return
+		return nil
 	}
 	sort.Slice(targets, func(i, j int) bool {
 		di := chebyshev(caster.X, caster.Y, targets[i].X, targets[i].Y)
@@ -224,7 +232,7 @@ func (w *World) tickPlayerAreaSkill(caster *Player, aura, limit int) {
 	})
 	w.breakHideOnAttack(caster)
 	mastery := int(playerMastery(caster.Char, skillIndex%24/8+1))
-	w.executePlayerSkill(caster, targets[:min(limit, len(targets))], skill, mastery, 254)
+	return w.planPlayerSkill(caster, targets[:min(limit, len(targets))], skill, mastery, 254)
 }
 
 func (w *World) applyEnchantFrostPvP(caster, target *Player, now time.Time) bool {
@@ -248,13 +256,18 @@ func (w *World) applyEnchantFrostPvP(caster, target *Player, now time.Time) bool
 }
 
 func (w *World) executePlayerSkill(caster *Player, targets []*Player, skill model.SkillDef, mastery int, motion byte) {
+	w.commitPvPKillMutation(w.planPlayerSkill(caster, targets, skill, mastery, motion))
+}
+
+func (w *World) planPlayerSkill(caster *Player, targets []*Player, skill model.SkillDef, mastery int,
+	motion byte) *pvpKillMutation {
 	if caster == nil || caster.Char == nil || len(targets) == 0 || w.criticalPlayerReserved(caster) {
-		return
+		return nil
 	}
 	// Preflight every target before caster costs, movement or any target effect.
 	for _, target := range targets {
 		if target == nil || target.Char == nil || w.criticalPlayerReserved(target) {
-			return
+			return nil
 		}
 	}
 	now := w.now()
@@ -267,8 +280,7 @@ func (w *World) executePlayerSkill(caster *Player, targets []*Player, skill mode
 		baseDamage = explosionBashBaseDamage(baseDamage, playerInt(caster.Char), int(curMP))
 		setPlayerCurMP(caster.Char, explosionBashRetainedMP(caster.Char, curMP))
 		if !immobileStructureFace(targets[0].Char.Equip[0].Index, true) {
-			nx, ny := w.findFreeGameplayPosition(caster, caster, targets[0].X, targets[0].Y, 2)
-			if w.forcedPlayerStepAllowed(caster, nx, ny, now) {
+			if nx, ny, ok := w.findForcedPlayerPosition(caster, targets[0].X, targets[0].Y, 2, now); ok {
 				clearPublishedPlayerMove(caster)
 				caster.X, caster.Y = nx, ny
 				caster.Char.X, caster.Char.Y = caster.X, caster.Y
@@ -282,11 +294,13 @@ func (w *World) executePlayerSkill(caster *Player, targets []*Player, skill mode
 	type wideHit struct {
 		target *Player
 		damage uint32
+		lethal bool
 	}
 	wideHits := make([]wideHit, 0, len(targets)*skillHitCount(skill))
 	killedPlayers := make([]*Player, 0, len(targets))
 	hitCount := skillHitCount(skill)
 	for _, target := range targets {
+		lethal := false
 		if !combatRollHits(offensiveSkillPvPAccuracy(caster.Char, target.Char, skill.Index), w.intn) {
 			wireTargets = append(wireTargets, wire.SkillTarget{ID: target.ID, Miss: true,
 				MaxHP: playerMaxHP(target.Char)})
@@ -306,22 +320,19 @@ func (w *World) executePlayerSkill(caster *Player, targets []*Player, skill mode
 			beforeHP := playerCurHP(target.Char)
 			for hit := 0; hit < hitCount && playerCurHP(target.Char) > 0; hit++ {
 				riderHit := w.resolvePlayerPvPDamage(caster, target, perHit, now)
-				applied := riderHit
-				if applied > playerCurHP(target.Char) {
-					applied = playerCurHP(target.Char)
+				hp := playerCurHP(target.Char)
+				lethal = riderHit >= hp
+				wideHits = append(wideHits, wideHit{target: target, damage: riderHit, lethal: lethal})
+				if lethal {
+					killedPlayers = append(killedPlayers, target)
+					break
 				}
-				setPlayerCurHP(target.Char, playerCurHP(target.Char)-applied)
-				wideHits = append(wideHits, wideHit{target: target, damage: riderHit})
+				setPlayerCurHP(target.Char, hp-riderHit)
 			}
 			// The compact packet starts the effect; the extended 0x39D below
 			// carries calculated damage, including overkill beyond remaining HP.
 			wireTargets = append(wireTargets, wire.SkillTarget{ID: target.ID})
-			if playerCurHP(target.Char) == 0 {
-				w.mountRiderDied(target)
-				target.DeadAt = now
-				w.receiveDeathLetter(target, caster.Char.Name, "player")
-				killedPlayers = append(killedPlayers, target)
-			} else if playerCurHP(target.Char) < beforeHP {
+			if !lethal && playerCurHP(target.Char) < beforeHP {
 				w.applyEnchantFrostPvP(caster, target, now)
 			}
 		} else {
@@ -343,9 +354,8 @@ func (w *World) executePlayerSkill(caster *Player, targets []*Player, skill mode
 		if skill.Index == 49 { // Ethereal Flames: W2PP alternates mana burn and dispel.
 			applyEtherealFlamesPlayer(target.Char, caster.Char, w.intn)
 		}
-		if skill.Index == 6 && playerCurHP(target.Char) > 0 && !immobileStructureFace(target.Char.Equip[0].Index, false) { // Divine Fury pulls the player.
-			nx, ny := w.findFreeGameplayPosition(caster, target, caster.X, caster.Y, 2)
-			if w.forcedPlayerStepAllowed(target, nx, ny, now) {
+		if skill.Index == 6 && !lethal && playerCurHP(target.Char) > 0 && !immobileStructureFace(target.Char.Equip[0].Index, false) { // Divine Fury pulls the player.
+			if nx, ny, ok := w.findForcedPlayerPosition(target, caster.X, caster.Y, 2, now); ok {
 				clearPublishedPlayerMove(target)
 				target.X, target.Y = nx, ny
 				target.Char.X, target.Char.Y = target.X, target.Y
@@ -354,15 +364,32 @@ func (w *World) executePlayerSkill(caster *Player, targets []*Player, skill mode
 			}
 		}
 	}
-	w.applyPvPKills(caster, killedPlayers...)
 	primary := targets[0]
-	w.sendToPlayerView(primary, func() []byte {
-		return playerAttackPacket(caster.Char, wire.SkillHits(caster.ID, caster.X, caster.Y, primary.X, primary.Y,
-			caster.Char.Exp, playerCombatMP(caster.Char), int16(skill.Index), motion,
-			skillVisualLevel(mastery), offensiveSkillWireMaxTargets(caster.Char, skill), wireTargets))
-	})
-	for _, hit := range wideHits {
-		hit := hit
+	groupHits := skill.Index == 95 && len(wideHits) != 0
+	publishAttack := func(hits []wire.SkillTarget) {
+		w.sendToPlayerView(primary, func() []byte {
+			return playerAttackPacket(caster.Char, wire.SkillHits(caster.ID, caster.X, caster.Y, primary.X, primary.Y,
+				caster.Char.Exp, playerCombatMP(caster.Char), int16(skill.Index), motion,
+				skillVisualLevel(mastery), offensiveSkillWireMaxTargets(caster.Char, skill), hits))
+		})
+	}
+	publishRapidHits := func(includeLethal bool) {
+		hits := make([]wire.SkillTarget, 0, len(wideHits))
+		for _, hit := range wideHits {
+			if !hit.lethal || includeLethal {
+				hits = append(hits, wire.SkillTarget{ID: hit.target.ID, Damage: hit.damage, MaxHP: playerMaxHP(hit.target.Char)})
+			}
+		}
+		if len(hits) != 0 {
+			publishAttack(hits)
+		}
+	}
+	if !groupHits {
+		publishAttack(wireTargets)
+	} else if len(killedPlayers) == 0 {
+		publishRapidHits(false)
+	}
+	sendHit := func(hit wideHit) {
 		w.sendToPlayerView(hit.target, func() []byte {
 			return playerAttackPacket(caster.Char, wire.SkillHitExtended(caster.ID, hit.target.ID, caster.X, caster.Y, hit.target.X, hit.target.Y,
 				hit.damage, playerMaxHP(hit.target.Char), caster.Char.Exp, playerCombatMP(caster.Char), int16(skill.Index), motion, skillVisualLevel(mastery)))
@@ -371,24 +398,42 @@ func (w *World) executePlayerSkill(caster *Player, targets []*Player, skill mode
 	// Attack packets precede SetHpMp/CNFMobKill. Publishing HP=0 first makes
 	// 7.48 treat the target as dead and discard the floating damage number,
 	// particularly for overkill.
-	for _, target := range targets {
-		dead := playerCurHP(target.Char) == 0
-		w.recalcPlayer(target.Char)
-		if dead {
-			setPlayerCurHP(target.Char, 0)
-		}
+	publishTarget := func(target *Player) {
 		w.syncPlayerVitals(target)
 		w.updatePartyMember(target)
 		w.publishPlayerAffects(target)
 		w.sendToPlayerView(target, func() []byte { return playerAppearancePacket(target) })
 	}
-	w.syncPlayerScoreAndVitals(caster)
-	for _, target := range targets {
-		if playerCurHP(target.Char) == 0 {
-			w.publishPlayerDeath(target, caster.ID)
+	for _, hit := range wideHits {
+		if !groupHits && !hit.lethal {
+			sendHit(hit)
 		}
 	}
+	for _, target := range targets {
+		w.recalcPlayer(target.Char)
+		if !slices.Contains(killedPlayers, target) {
+			publishTarget(target)
+		}
+	}
+	w.syncPlayerScoreAndVitals(caster)
 	w.gameplayLogf("pvp", "[#%d] executed PvP skill=%d %q targets=%d", caster.Session.ID, skill.Index, skill.Name, len(targets))
+	if len(killedPlayers) == 0 {
+		return nil
+	}
+	return w.preparePvPKillMutation(caster, caster.ID, func(committed bool) {
+		if groupHits {
+			publishRapidHits(committed)
+		} else if committed {
+			for _, hit := range wideHits {
+				if hit.lethal {
+					sendHit(hit)
+				}
+			}
+		}
+		for _, target := range killedPlayers {
+			publishTarget(target)
+		}
+	}, killedPlayers...)
 }
 
 func applyHostilePlayerSkillAffects(caster, target *Player, skill model.SkillDef, mastery int, now time.Time) {

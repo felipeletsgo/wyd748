@@ -9,7 +9,6 @@
 #include "../../application/EffectEmissionClock.h"
 #include <mmsystem.h>
 #include <dsound.h> 
-#include <optional>
 
 
 class SText;
@@ -137,6 +136,7 @@ public:
     void PlayPunchedSound(int nType, int nLR);
     void SetMotion(ECHAR_MOTION eMotion, float fAngle);
     bool GetRoute(IVector2 vecTarget, int nCount, int bStop, bool groundMove = false);
+    void ClearSkillApproach();
     void SetGroundMoveTarget(IVector2 target);
     void ClearGroundMoveTarget();
     void UpdateGroundMove(unsigned int now);
@@ -175,6 +175,7 @@ public:
     // Imported KR mounts use full item IDs that cannot be represented by the
     // legacy one-byte costume selector; true means the ID was fully handled.
     bool SetImportedMountCostume(unsigned int itemIndex);
+    bool IsHiddenFromObserver() const;
 
 private:
 	friend class CFrame;
@@ -196,11 +197,12 @@ private:
 	void UpdateEarthQuake(unsigned int& dwServerTime, TMScene*& pScene);
 	ExtractedFlow UpdateMoveTargetsOnArrival(unsigned int& dwServerTime, int& nRouteIndex, TMScene*& pScene, int& extractedResult);
 	void UpdateShadeVisibility(unsigned int& dwServerTime, int& nWalkSndIndex);
+    void ClearMouseOver();
 	void FrameMoveSkinMesh(unsigned int& dwServerTime, int& nWalkSndIndex);
 	// Helpers extracted from TMHuman::InitObject.
 	void InitSkinLookInfo();
 	void InitEyeFireEffects();
-	void InitShadeEffects();
+	void InitShadeEffects(TMVector2 position);
 	// Creates m_pMantua when the cape state and costume selector allow a cape.
 	void CreateMantua(int nCos);
     bool _locationCheck(TMVector2 vec2, int mapX, int mapY);
@@ -267,6 +269,7 @@ public:
     int m_bMoveing;
     char m_cClone;
     char m_cDie;
+    bool m_bRevivalShadePending{};
     int m_nCrystalCrackStage{};
     char m_cOnlyMove;
     char m_cLastMoveStop;
@@ -393,7 +396,8 @@ public:
     int m_bSkill;
     int m_bDoubleAttack;
     TMHuman* m_pMoveTargetHuman;
-    TMHuman* m_pMoveSkillTargetHuman;
+    unsigned int m_moveSkillTargetID{};
+    int m_moveSkillIndex{};
     int m_nDoubleCount;
     char m_cSameHeight;
     int m_nHandEffect;
@@ -470,8 +474,7 @@ public:
 
     TMScene* m_pParentScene;
     unsigned int m_dwLastPlayPunchedTime;
-    std::optional<unsigned int> m_leftAttackEffectTime{};
-    std::optional<unsigned int> m_rightAttackEffectTime{};
+    unsigned int m_dwAttackEffectTime{};
     float m_fTargetHeight = 0.5f;
     bool m_bPunchEffect;
     unsigned int m_dwPunchEffectTime;

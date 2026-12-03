@@ -162,7 +162,7 @@ func (h *Handler) accountNotes(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 	defer cancel()
-	if r.Method == http.MethodGet {
+	if isReadMethod(r.Method) {
 		notes, asOf, err := h.cfg.Notes.ListAccountNotes(ctx, account, 50)
 		if err != nil {
 			historyError(w, err)

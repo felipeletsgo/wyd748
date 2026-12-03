@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// EXTENSAO_COORDENADA v1, C->S only. Legacy 0x37A replies remain 20 bytes.
+// EXTENSAO_COORDENADA v1, C->S only. TargetID 0 selects Huntress Bargain.
 constexpr unsigned short MSG_QuotedSale_Opcode = 0x7F40;
 struct MSG_QuotedSale {
     MSG_STANDARD Header;

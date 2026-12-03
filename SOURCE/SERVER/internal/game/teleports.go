@@ -11,40 +11,6 @@ import (
 	"wydgo/internal/wire"
 )
 
-// The 7.48 client sends 0x290 when it steps on a Teleport cell (0x10) of the
-// AttributeMap. Each cell stands for a 4x4 block of the world; teleports.ini
-// keeps a coordinate inside that block, not an isolated activation point.
-const portalAttributeBlockSize = 4
-
-// Project choice (MODERNIZACAO_COMPATIVEL): accept one extra world tile on
-// each side of the existing block, using the server position only. The native
-// request, destination rules and fees are unchanged.
-const portalActivationMargin = 1
-
-func samePortalAttributeBlock(x, y, sourceX, sourceY uint16) bool {
-	const blockMask = ^uint16(portalAttributeBlockSize - 1)
-	return x&blockMask == sourceX&blockMask && y&blockMask == sourceY&blockMask
-}
-
-func teleportAt(teleports []model.Teleport, x, y uint16) (model.Teleport, bool) {
-	// An exact block always wins over a neighboring portal's margin.
-	for _, portal := range teleports {
-		if samePortalAttributeBlock(x, y, portal.SourceX, portal.SourceY) {
-			return portal, true
-		}
-	}
-	for _, portal := range teleports {
-		// Use signed bounds so coordinates near zero or 65535 cannot wrap.
-		minX := int(portal.SourceX) / portalAttributeBlockSize * portalAttributeBlockSize
-		minY := int(portal.SourceY) / portalAttributeBlockSize * portalAttributeBlockSize
-		if int(x) >= minX-portalActivationMargin && int(x) <= minX+portalAttributeBlockSize-1+portalActivationMargin &&
-			int(y) >= minY-portalActivationMargin && int(y) <= minY+portalAttributeBlockSize-1+portalActivationMargin {
-			return portal, true
-		}
-	}
-	return model.Teleport{}, false
-}
-
 // teleportPlayer is the single path for server-side teleports. It persists
 // before confirming, recomputes visibility in both regions and sends the final
 // coordinate to the client itself and to the observers still in range.
@@ -138,7 +104,7 @@ func (w *World) onReqTeleport(s *net.Session, pkt []byte) {
 	if w.handleHellGatePortal(p) {
 		return
 	}
-	portal, ok := teleportAt(w.teleports, p.X, p.Y)
+	portal, ok := model.TeleportAt(w.teleports, p.X, p.Y)
 	if !ok {
 		s.Send(wire.MessagePanel(w.msg("_WG_Teleport_Unavailable_From_Position")))
 		log.Printf("[#%d] teleport without a route @(%d,%d)", s.ID, p.X, p.Y)

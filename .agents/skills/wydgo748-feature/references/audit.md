@@ -51,22 +51,34 @@ must converge in `World`.
 
 ## 4. Follow the entire transition
 
-For every input, verify identity, state, distance, ownership, and limits;
-mutation in a copy or transactional state; persistence and failure handling;
-publication to the owner and observers; temporary/modal cleanup; and the
-result after relogin or packet repetition. Look for early returns between
-mutation, persistence, and publication.
+For every input, check applicable identity, state, distance, channel ownership,
+`RuntimeID`, limits, and temporary state cleanup. Check the result after packet
+repetition and relogin where applicable.
+
+For critical persistence, follow reservation, preimage, derived state, and save.
+Check acknowledgement, certified rejection, and quarantine on an indeterminate
+outcome. Verify that durable changes publish to owners and observers after
+acknowledgement. Look for early returns that bypass cleanup.
 
 ## 5. Look for bypasses
 
 - An old handler remains registered.
-- An alternative opcode or size is accepted.
+- An alternative opcode or size is accepted outside `exactInboundPacketSize` /
+  `inboundAlternateSize`.
 - An exported function bypasses the new flow.
 - A mock avoids the faulty parser, store, or World boundary.
+- A confirmation packet publishes before durable acknowledgement, or an
+  indeterminate persistence error triggers a blind rollback instead of
+  quarantine.
+- A standalone channel defaults to channel 1 or diverges from clustered
+  citizenship, restore, or `RuntimeID` namespace rules.
+- A native Direct3D 11 draw leaks state across draw passes, changes the SDK
+  values used by the legacy translator, or uses a face offset as an index offset.
 - A modern control hides a missing 7.48 resource.
 - A later-version branch remains reachable.
-- A global scan substitutes for a local lookup.
-- Failure leaves partial item, currency, modal, or observer state.
+- A global scan substitutes for a local lookup, or a cache lacks invalidation
+  on mutation, rollback, device loss, timed expiry, or relogin.
+- Failure leaves partial item, currency, modal, render, or observer state.
 
 ## 6. Review tests and evidence
 

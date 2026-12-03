@@ -8,10 +8,7 @@ class TMEffectBillBoard2;
 // Representa objetos visuais que flutuam ou acompanham a superficie da agua.
 //
 // Conforme o tipo do mapa, a instancia usa uma skin mesh ou billboards e
-// atualiza sua altura pela cena. O contrato legado registra os billboards no
-// container global, mas conserva e libera seus ponteiros no destrutor; essa
-// relacao de lifecycle foi preservada e deve ser considerada antes de qualquer
-// alteracao de ownership.
+// atualiza sua altura pela cena.
 class TMFloat : public TMObject
 {
 public:
@@ -20,6 +17,9 @@ public:
 
     // Materializa a skin mesh ou os billboards correspondentes ao tipo.
     int InitObject() override;
+
+    // Keep ownership here while the active scene draws the billboards.
+    void SetEffectContainer(TreeNode* container);
 
     // Desenha a skin mesh quando a variante a utiliza.
     int Render() override;

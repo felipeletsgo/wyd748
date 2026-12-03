@@ -30,6 +30,7 @@ Do not invoke gameplay, asset, research, or release skills for organization-only
 - Put detailed schemas, procedures, and examples in named references.
 - Preserve frontmatter, IDs, evidence, and existing pointer names.
 - Keep matching .claude/skills/<name>/SKILL.md pointers and agents/openai.yaml metadata synchronized.
+- Keep skill scripts, references, and layout validators aligned with `SOURCE/CLIENT/` and `SOURCE/SERVER/` paths.
 - Use skill-creator guidance and its validator when changing a skill.
 - Keep automatic invocation enabled unless the user explicitly requests another mode.
 
@@ -38,6 +39,7 @@ Do not invoke gameplay, asset, research, or release skills for organization-only
 - Update the DOCS/README.md routes when their starting documents change.
 - Regenerate DOCS/documentation-map.md only when the inventory changes.
 - Run tools/repository/Test-RepositoryLayout.ps1 once for the changed batch.
+- Run tools/repository/Test-DocumentationOrganization.ps1 and affected skill script tests when changing validators or helper scripts.
 - Validate each changed skill entrypoint, scoped links, and git diff --check.
 - Do not run product builds, Ghidra, or runtime checks for documentation-only work.
 - Report skipped checks and unrelated dirty files without modifying them.

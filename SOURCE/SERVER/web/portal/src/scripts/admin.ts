@@ -38,6 +38,20 @@ const el = <T extends HTMLElement = HTMLElement>(id: string) => {
 };
 const text = (id: string, value: string | number) => { el(id).textContent = String(value); };
 const date = (value: string) => new Date(value).toLocaleString('en-US', { dateStyle: 'short', timeStyle: 'medium' });
+const portuguese = document.documentElement.lang.toLowerCase().startsWith('pt') || navigator.language.toLowerCase().startsWith('pt');
+const channelCopy = portuguese ? {
+  partial: 'Consulta parcial',
+  partialDetail: 'Alguns canais não responderam. A lista e os totais incluem os canais que responderam.',
+  partialEmpty: 'Nenhum jogador nesta página dos canais que responderam.',
+  presence: { online: 'Online', offline: 'Offline', unknown: 'Desconhecida' },
+  incompletePresence: 'A presença de algumas contas ficou sem confirmação.',
+} : {
+  partial: 'Partial snapshot',
+  partialDetail: 'Some channels did not respond. The list and totals cover the channels that responded.',
+  partialEmpty: 'No players on this page from the channels that responded.',
+  presence: { online: 'Online', offline: 'Offline', unknown: 'Unknown' },
+  incompletePresence: 'Presence could not be confirmed for every account.',
+};
 let session: Session | undefined;
 let loginSubmitting = false;
 const loginChallenge = new RegistrationChallenge(el('staff-challenge'), error => {
@@ -294,7 +308,9 @@ function render(data: Overview) {
   text('world-tick',`${(data.tickMicros / 1000).toFixed(2)} ms`); text('world-lag',`${(data.lagMicros / 1000).toFixed(2)} ms`);
   text('diagnostics-asof',date(data.diagnostics.asOf)); text('postgres-queue',data.diagnostics.postgresQueueDepth);
   text('persistence-failures',data.diagnostics.persistenceFailures); text('world-panics',data.diagnostics.panics);
-  text('snapshot-state','Query complete'); text('snapshot-detail','Snapshot data. Refresh to get a new reading.'); text('snapshot-time',date(data.asOf));
+  text('snapshot-state',data.partial ? channelCopy.partial : 'Query complete');
+  text('snapshot-detail',data.partial ? channelCopy.partialDetail : 'Snapshot data. Refresh to get a new reading.');
+  text('snapshot-time',date(data.asOf));
   el('snapshot-banner').classList.remove('error'); text('player-count',data.matched);
   const rows = data.players.map(player => {
     const row = document.createElement('tr');
@@ -320,6 +336,7 @@ function render(data: Overview) {
     return row;
   });
   if (rows.length) el('player-rows').replaceChildren(...rows);
+  else if (data.partial) emptyRows(channelCopy.partialEmpty);
   else emptyRows(data.matched ? 'This page is empty. Restart the search from the first page.' : 'No online players found for this search.');
   if (inspectedUID) {
     const current = data.players.find(player => player.uid === inspectedUID);
@@ -377,8 +394,9 @@ function renderDirectory(data: AccountDirectory) {
     const created = document.createElement('small'); created.textContent = `Created ${date(account.createdAt)}`; username.append(created);
     const presence = document.createElement('td');
     const badge = document.createElement('span');
-    badge.className = `presence-badge ${data.presenceAvailable ? (account.online ? 'online' : 'offline') : 'unknown'}`;
-    badge.textContent = data.presenceAvailable ? (account.online ? 'Online' : 'Offline') : 'Unavailable'; presence.append(badge);
+    const status = account.online ? 'online' : data.presenceAvailable ? 'offline' : 'unknown';
+    badge.className = `presence-badge ${status}`;
+    badge.textContent = channelCopy.presence[status]; presence.append(badge);
     const updated = document.createElement('td'); updated.textContent = date(account.updatedAt);
     const actions = document.createElement('td');
     const sanctions = document.createElement('button'); sanctions.type = 'button'; sanctions.className = 'button subtle'; sanctions.textContent = 'Open account';
@@ -390,7 +408,7 @@ function renderDirectory(data: AccountDirectory) {
   else emptyDirectory('No accounts found for this search.');
   text('account-directory-status', data.presenceAvailable
     ? `Persistent snapshot from ${date(data.asOf)}. Presence was confirmed by the server.`
-    : `Persistent snapshot from ${date(data.asOf)}. Online presence could not be confirmed.`);
+    : `${date(data.asOf)}. ${channelCopy.incompletePresence}`);
   text('account-directory-page', `${data.accounts.length} account${data.accounts.length === 1 ? '' : 's'} on this page · Cursor pagination`);
   updateDirectoryPagination();
 }

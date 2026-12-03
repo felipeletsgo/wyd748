@@ -51,7 +51,7 @@ N/A: this transition does not exit the process and uses manager teardown.
 N/A: this flow ends before login; the boundary excludes relogin.
 """
     real_client = (
-        "executed in tmproject/client748/project.exe with a recorded artifact hash"
+        "executed in SOURCE/CLIENT/client748/WYD.exe with a recorded artifact hash"
         if status == "CLIENT_TESTED"
         else "not run"
     )
@@ -208,7 +208,7 @@ class ValidateResearchTests(unittest.TestCase):
 
     def test_pending_real_client_cannot_be_promoted(self) -> None:
         text = research_record("CLIENT_TESTED").replace(
-            "Real client: executed in tmproject/client748/project.exe with a recorded artifact hash",
+            "Real client: executed in SOURCE/CLIENT/client748/WYD.exe with a recorded artifact hash",
             "Real client: not run",
         )
         self.assertTrue(any("real-client" in error for error in self.validate_text(text)))

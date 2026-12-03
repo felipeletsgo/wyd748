@@ -3,6 +3,16 @@
 // Compatible CC extension: only schedules existing 7.48 item/attack intentions.
 namespace cc_mode
 {
+    // A retained physical target survives pursuit and the attack interval.
+    // Acquisition adopts a target only when an attack was sent.
+    enum PhysicalAttackResult
+    {
+        AttackRejected = 0,
+        AttackSent = 1,
+        AttackPursuit = 2,
+        AttackWaiting = 3,
+    };
+
     // Resolve membership before reading a retained target. A missing target
     // can name retired storage; an unrelated earlier node must not clear it.
     template<class Actor, class Usable, class Attack>

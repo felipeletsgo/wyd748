@@ -5,6 +5,8 @@
 // Bidirectional whisper/channel/mail envelope with handler-defined prefixes.
 // Inline name and text arrive in borrowed writable storage.
 constexpr auto MSG_MessageWhisper_Opcode = 0x334;
+constexpr int kWhisperPartyColor = 1;
+constexpr int kWhisperChannelColor = 3;
 struct MSG_MessageWhisper
 {
 	MSG_STANDARD Header;

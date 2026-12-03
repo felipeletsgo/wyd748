@@ -32,62 +32,102 @@ func (w *World) instanceStateSnapshot() *model.InstanceStateSnapshot {
 // Retained operation checks use the admission time, so the passage of a hard
 // deadline alone cannot masquerade as an actor mutation while a write is held.
 func (w *World) instanceStateSnapshotAt(now time.Time) *model.InstanceStateSnapshot {
-	snapshot := &model.InstanceStateSnapshot{
-		Version:            model.InstanceStateVersion,
-		NightmarePartyRuns: make(map[string]int, len(w.nightmarePartyRuns)),
-		GambleJackpot:      w.gambleJackpot,
-		GamblePool:         w.gamblePool,
+	return w.instanceRowsSnapshotAt(now, nil)
+}
+
+// instanceRowsSnapshotAt includes only the specified runtime and globals
+// rows when keys is nonnil. A missing runtime is still a valid deletion.
+func (w *World) instanceRowsSnapshotAt(now time.Time, keys map[string]uint64) *model.InstanceStateSnapshot {
+	snapshot := &model.InstanceStateSnapshot{Version: model.InstanceStateVersion}
+	if _, saveGlobals := keys[""]; keys == nil || saveGlobals {
+		snapshot.NightmarePartyRuns = make(map[string]int, len(w.nightmarePartyRuns))
+		for key, count := range w.nightmarePartyRuns {
+			if count > 0 {
+				snapshot.NightmarePartyRuns[key] = count
+			}
+		}
+		snapshot.HellGateRewards = append([]model.HellGateRewardClaim(nil), w.hellGateRewards...)
+		snapshot.GambleJackpot, snapshot.GamblePool = w.gambleJackpot, w.gamblePool
 	}
-	for key, count := range w.nightmarePartyRuns {
-		if count > 0 {
-			snapshot.NightmarePartyRuns[key] = count
+	appendRuntime := func(runtimeID string, inst *ItemInstance) {
+		reward, hasReward := w.waterGroundRewards[runtimeID]
+		saved, exists := w.instanceRuntimeSnapshotAt(runtimeID, inst, now)
+		if !exists {
+			if !hasReward {
+				return
+			}
+			saved = model.InstanceRuntimeState{
+				RuntimeID: runtimeID, ConfigID: reward.configID, State: waterGroundRewardOnly,
+			}
 		}
-	}
-	for runtimeID, inst := range w.itemInstances {
-		if inst == nil || !resumableInstance(inst) {
-			continue
+		if hasReward {
+			saved.WaterGroundReward = &reward.WaterGroundReward
 		}
-		if !inst.HardDeadline.IsZero() && !now.Before(inst.HardDeadline) &&
-			!(hellGateVersion2(inst) && inst.State == "protection" &&
-				(!inst.RewardGranted || now.Before(inst.ExitAt))) {
-			continue
-		}
-		saved := model.InstanceRuntimeState{
-			RuntimeID: runtimeID, ConfigID: inst.Config.ID,
-			SharedGroup: inst.Config.SharedGroup, State: inst.State,
-			CurrentStage: inst.CurrentStage, ScheduleEnd: inst.ScheduleEnd,
-			HardDeadline: inst.HardDeadline, CombatDeadline: instanceCombatDeadline(inst),
-			TransitionAt: inst.TransitionAt, QuizAt: inst.QuizAt, ExitAt: inst.ExitAt,
-			RewardGranted:         inst.RewardGranted,
-			NightmareLostMask:     inst.NightmareLostMask,
-			NightmareBossSpawned:  inst.NightmareBossSpawned,
-			NightmareBossKilled:   inst.NightmareBossKilled,
-			HellGateVariant:       inst.HellGateVariant,
-			HellGateClearedMask:   inst.HellGateClearedMask,
-			HellGateLichSpawned:   inst.HellGateLichSpawnedMask,
-			HellGateValidLichMask: inst.HellGateValidLichMask,
-			HellGateWrongLich:     inst.HellGateWrongLich,
-			HellGateDionysHP:      inst.HellGateDionysHP,
-		}
-		if gate, ok := hellGateInstance(inst); ok {
-			saved.HellGateVersion = gate.Version
-		}
-		memberUIDs, leaderUID := w.instanceCharacterUIDs(runtimeID, inst)
-		// A resumable event without a stable owner cannot be reattached after
-		// a restart; keeping it would create an unreachable, resource-consuming
-		// instance. Legacy fixtures without CharacterUID therefore remain
-		// process-local and are cleaned by the normal runtime path.
-		if len(memberUIDs) == 0 && !sharedTimedInstance(inst.Config) {
-			continue
-		}
-		saved.MemberCharacterUIDs = memberUIDs
-		saved.LeaderCharacterUID = leaderUID
 		snapshot.Instances = append(snapshot.Instances, saved)
+	}
+	if keys == nil {
+		for runtimeID, inst := range w.itemInstances {
+			appendRuntime(runtimeID, inst)
+		}
+		for runtimeID := range w.waterGroundRewards {
+			if _, visited := w.itemInstances[runtimeID]; !visited {
+				appendRuntime(runtimeID, nil)
+			}
+		}
+	} else {
+		for runtimeID := range keys {
+			if runtimeID != "" {
+				appendRuntime(runtimeID, w.itemInstances[runtimeID])
+			}
+		}
 	}
 	sort.Slice(snapshot.Instances, func(i, j int) bool {
 		return snapshot.Instances[i].RuntimeID < snapshot.Instances[j].RuntimeID
 	})
 	return snapshot
+}
+
+func (w *World) instanceRuntimeSnapshotAt(runtimeID string, inst *ItemInstance, now time.Time) (model.InstanceRuntimeState, bool) {
+	if inst == nil || !resumableInstance(inst) {
+		return model.InstanceRuntimeState{}, false
+	}
+	if !inst.HardDeadline.IsZero() && !now.Before(inst.HardDeadline) &&
+		!hellGateRewardSnapshotEligible(inst, now) {
+		return model.InstanceRuntimeState{}, false
+	}
+	saved := model.InstanceRuntimeState{
+		RuntimeID: runtimeID, ConfigID: inst.Config.ID,
+		SharedGroup: inst.Config.SharedGroup, State: inst.State,
+		CurrentStage: inst.CurrentStage, ScheduleEnd: inst.ScheduleEnd,
+		HardDeadline: inst.HardDeadline, CombatDeadline: instanceCombatDeadline(inst),
+		TransitionAt: inst.TransitionAt, QuizAt: inst.QuizAt, ExitAt: inst.ExitAt,
+		RewardGranted:         inst.RewardGranted,
+		NightmareLostMask:     inst.NightmareLostMask,
+		NightmareBossSpawned:  inst.NightmareBossSpawned,
+		NightmareBossKilled:   inst.NightmareBossKilled,
+		HellGateVariant:       inst.HellGateVariant,
+		HellGateClearedMask:   inst.HellGateClearedMask,
+		HellGateLichSpawned:   inst.HellGateLichSpawnedMask,
+		HellGateValidLichMask: inst.HellGateValidLichMask,
+		HellGateWrongLich:     inst.HellGateWrongLich,
+		HellGateDionysHP:      inst.HellGateDionysHP,
+	}
+	if gate, ok := hellGateInstance(inst); ok {
+		saved.HellGateVersion = gate.Version
+		saved.HellGatePendingRewards = append([]model.HellGateRewardClaim(nil), inst.HellGatePendingRewards...)
+	}
+	memberUIDs, leaderUID := w.instanceCharacterUIDs(runtimeID, inst)
+	// A resumable event without a stable owner cannot be reattached after
+	// a restart; keeping it would create an unreachable, resource-consuming
+	// instance. Legacy fixtures without CharacterUID therefore remain
+	// process-local and are cleaned by the normal runtime path.
+	if len(memberUIDs) == 0 && !sharedTimedInstance(inst.Config) &&
+		!(hellGateVersion2(inst) && inst.State == hellGateRewardPending) {
+		return model.InstanceRuntimeState{}, false
+	}
+	saved.MemberCharacterUIDs = memberUIDs
+	saved.LeaderCharacterUID = leaderUID
+	return saved, true
 }
 
 // resumableInstance identifies event aggregates whose state and stable member
@@ -215,7 +255,8 @@ func (w *World) attachRestoredInstanceMember(p *Player) {
 			continue
 		}
 		inst := w.itemInstances[runtimeID]
-		if inst == nil || (!inst.HardDeadline.IsZero() && !now.Before(inst.HardDeadline)) ||
+		if inst == nil || inst.State == hellGateRewardPending ||
+			(!inst.HardDeadline.IsZero() && !now.Before(inst.HardDeadline)) ||
 			(!inst.ExitAt.IsZero() && !now.Before(inst.ExitAt)) {
 			continue
 		}
@@ -364,14 +405,33 @@ func (w *World) restoreInstanceState() error {
 	w.gambleJackpot = min(snapshot.GambleJackpot, gambleJackpotMax)
 	w.gamblePool = min(snapshot.GamblePool, gamblePoolMax)
 	now := w.now()
+	w.hellGateRewards = append([]model.HellGateRewardClaim(nil), snapshot.HellGateRewards...)
 	for _, saved := range snapshot.Instances {
-		if saved.RuntimeID == "" || saved.ConfigID == "" ||
-			(!saved.HardDeadline.IsZero() && !now.Before(saved.HardDeadline) &&
-				(!saved.RewardGranted || !now.Before(saved.ExitAt))) {
+		if saved.RuntimeID == "" || saved.ConfigID == "" {
+			continue
+		}
+		w.loadWaterGroundReward(saved)
+		if saved.State == waterGroundRewardOnly {
+			continue
+		}
+		hellGatePending := saved.State == hellGateRewardPending && !saved.RewardGranted &&
+			(saved.HellGateVersion == 2 || saved.HellGateVersion == 3) &&
+			!saved.HardDeadline.IsZero() &&
+			saved.HellGateDionysHP > 0 && saved.ExitAt.IsZero()
+		if saved.State == hellGateRewardPending && !saved.RewardGranted && !hellGatePending {
+			continue
+		}
+		if !hellGatePending && !saved.HardDeadline.IsZero() && !now.Before(saved.HardDeadline) &&
+			(!saved.RewardGranted || !now.Before(saved.ExitAt)) {
 			continue
 		}
 		cfg, found := w.instanceConfigByID(saved.ConfigID, saved.RuntimeID)
-		if !found || !resumableConfigOrWater(cfg) {
+		if hellGatePending && (!found || !resumableConfigOrWater(cfg) ||
+			cfg.HellGate == nil || cfg.HellGate.Version != saved.HellGateVersion) {
+			// Keep the proven reward in its runtime row until atomic settlement.
+			cfg = model.VolatileInstance{ID: saved.ConfigID, StateMachine: "hell_gate",
+				HellGate: &model.VolatileHellGate{Version: saved.HellGateVersion}}
+		} else if !found || !resumableConfigOrWater(cfg) {
 			continue
 		}
 		pending := make(map[string]struct{}, len(saved.MemberCharacterUIDs))
@@ -381,7 +441,7 @@ func (w *World) restoreInstanceState() error {
 			}
 		}
 		// A private room needs at least one character who can rejoin it.
-		if len(pending) == 0 && !sharedTimedInstance(cfg) {
+		if len(pending) == 0 && !sharedTimedInstance(cfg) && !hellGatePending {
 			continue
 		}
 		inst := &ItemInstance{
@@ -400,6 +460,7 @@ func (w *World) restoreInstanceState() error {
 			HellGateValidLichMask:   saved.HellGateValidLichMask,
 			HellGateWrongLich:       saved.HellGateWrongLich,
 			HellGateDionysHP:        saved.HellGateDionysHP,
+			HellGatePendingRewards:  append([]model.HellGateRewardClaim(nil), saved.HellGatePendingRewards...),
 			NightmareLostMask:       saved.NightmareLostMask,
 			NightmareBossSpawned:    saved.NightmareBossSpawned,
 			NightmareBossKilled:     saved.NightmareBossKilled,
@@ -475,6 +536,7 @@ func (w *World) restoreInstanceState() error {
 		log.Printf("INSTANCE %q restored after restart", saved.RuntimeID)
 	}
 	w.rebuildPlayerInstanceIndex()
+	w.restoreWaterGroundItems(now)
 	return nil
 }
 
@@ -580,49 +642,49 @@ func (w *World) restoreHellGateRuntime(inst *ItemInstance,
 }
 
 func (w *World) instanceConfigByID(configID, runtimeID string) (model.VolatileInstance, bool) {
-	// ConfigID is the persisted identity. Search it in a separate pass: several
-	// tickets can share a runtime (SharedGroup), and randomized map iteration
-	// previously selected another alias before reaching the exact template.
-	for _, instance := range w.volatiles.Instances {
-		if instance.ID == configID {
-			return cfgCopy(instance), true
+	configs := w.volatiles.InstanceConfigs
+	if configs == nil {
+		// Direct World callers may supply a catalog without the loader's index.
+		configs = make(map[string]model.VolatileInstance)
+		addRule := func(rule model.VolatileRule) {
+			if rule.Instance != nil && rule.Instance.ID != "" {
+				configs[rule.Instance.ID] = *rule.Instance
+			}
+		}
+		addRule(w.volatiles.Default)
+		for _, rule := range w.volatiles.Rules {
+			addRule(rule)
+		}
+		for _, rule := range w.volatiles.Items {
+			addRule(rule)
+		}
+		for _, instance := range w.volatiles.Instances {
+			if instance.ID != "" {
+				configs[instance.ID] = instance
+			}
 		}
 	}
-	for _, rule := range w.volatiles.Items {
-		if rule.Instance == nil {
-			continue
-		}
-		if rule.Instance.ID == configID {
-			return cfgCopy(*rule.Instance), true
-		}
-	}
-	for _, rule := range w.volatiles.Rules {
-		if rule.Instance == nil {
-			continue
-		}
-		if rule.Instance.ID == configID {
-			return cfgCopy(*rule.Instance), true
-		}
+	if cfg, found := configs[configID]; found {
+		return cfgCopy(cfg), true
 	}
 	if runtimeID == "" {
 		return model.VolatileInstance{}, false
 	}
-	for _, instance := range w.volatiles.Instances {
-		if instanceRuntimeKey(&instance) == runtimeID {
-			return cfgCopy(instance), true
+	// A legacy runtime key can identify a layout only when it has one match.
+	var match model.VolatileInstance
+	for _, cfg := range configs {
+		if instanceRuntimeKey(&cfg) != runtimeID {
+			continue
 		}
-	}
-	for _, rule := range w.volatiles.Items {
-		if rule.Instance != nil && instanceRuntimeKey(rule.Instance) == runtimeID {
-			return cfgCopy(*rule.Instance), true
+		if match.ID != "" {
+			return model.VolatileInstance{}, false
 		}
+		match = cfg
 	}
-	for _, rule := range w.volatiles.Rules {
-		if rule.Instance != nil && instanceRuntimeKey(rule.Instance) == runtimeID {
-			return cfgCopy(*rule.Instance), true
-		}
+	if match.ID == "" {
+		return model.VolatileInstance{}, false
 	}
-	return model.VolatileInstance{}, false
+	return cfgCopy(match), true
 }
 
 func (w *World) markInstanceStateDirty() {

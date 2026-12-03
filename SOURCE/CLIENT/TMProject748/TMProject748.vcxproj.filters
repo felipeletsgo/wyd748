@@ -301,6 +301,9 @@
     <ClInclude Include="internal\wire\CharacterLoginConfirmContract.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="internal\wire\PlayerMobName.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="internal\wire\ClientIntegrityArrayContract.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -802,6 +805,9 @@
     <ClInclude Include="internal\platform\windows\RenderMath.h">
       <Filter>Header Files\Engine\Core</Filter>
     </ClInclude>
+    <ClInclude Include="internal\platform\windows\RenderStateScope.h">
+      <Filter>Header Files\Engine\Core</Filter>
+    </ClInclude>
     <ClInclude Include="internal\render\SpriteQuad.h">
       <Filter>Header Files\Internal\Render</Filter>
     </ClInclude>
@@ -818,6 +824,9 @@
       <Filter>Header Files\Internal\Render</Filter>
     </ClInclude>
     <ClInclude Include="internal\render\d3d11\FrameRenderer11.h">
+      <Filter>Header Files\Internal\Render</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\render\d3d11\LegacyDrawState11.h">
       <Filter>Header Files\Internal\Render</Filter>
     </ClInclude>
     <ClInclude Include="internal\render\d3d11\ViewportLayout11.h">
@@ -1591,6 +1600,7 @@
     <ClInclude Include="internal\platform\windows\WaveFormatChunk.h"><Filter>Header Files\Internal\Platform</Filter></ClInclude>
     <ClInclude Include="internal\render\effects\core\EffectGuards.h"><Filter>Header Files\Internal\Render</Filter></ClInclude>
     <ClInclude Include="internal\render\effects\core\EffectTiming.h"><Filter>Header Files\Internal\Render</Filter></ClInclude>
+    <ClInclude Include="internal\render\effects\core\EffectVisibility.h"><Filter>Header Files\Internal\Render</Filter></ClInclude>
     <ClInclude Include="internal\render\mesh\MsaLoad.h"><Filter>Header Files\Internal\Render</Filter></ClInclude>
     <ClInclude Include="internal\render\mesh\ScopeRestore.h"><Filter>Header Files\Internal\Render</Filter></ClInclude>
     <ClInclude Include="internal\render\mesh\SkinAnimationIndex.h"><Filter>Header Files\Internal\Render</Filter></ClInclude>

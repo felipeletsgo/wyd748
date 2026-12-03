@@ -90,7 +90,7 @@ inline bool AnimationMapping(int category, int index)
     if (category > 5) return true; // No character mapping for these resources.
     const int number = index + 1;
     const int motion = number % 100 - 1;
-    const int type = (category == 3 || category == 5) ? number / 100 + 59 : number / 100 - 1;
+    const int type = number / 100 - 1;
     return type >= 0 && type < 60 && motion >= 0 && motion < 56;
 }
 

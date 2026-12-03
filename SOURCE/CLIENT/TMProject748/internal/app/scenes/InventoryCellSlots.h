@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../../wire/CargoSlotLimits.h"
+
 // Projection from a grid cell to a 7.48 wire slot.
 //
 // Only the Carry grid maps to Carry slots and only the Cargo grid maps to
@@ -12,7 +14,9 @@ namespace inventory_cell_slots
 constexpr int kColumns = 9;
 constexpr int kCarryRows = 7;
 constexpr int kVisibleCarrySlots = kColumns * kCarryRows;
-constexpr int kUsableCargoSlots = 120;
+constexpr int kUsableCargoSlots = kPlayerCargoSlotCount;
+constexpr int kCargoRows = 14;
+static_assert(kUsableCargoSlots == kColumns * kCargoRows);
 
 inline int CarrySlot(bool isCarryGrid, int cellX, int cellY)
 {
@@ -23,11 +27,8 @@ inline int CarrySlot(bool isCarryGrid, int cellX, int cellY)
 
 inline int CargoSlot(bool isCargoGrid, int cellX, int cellY)
 {
-    if (!isCargoGrid || cellX < 0 || cellX >= kColumns || cellY < 0)
+    if (!isCargoGrid || cellX < 0 || cellX >= kColumns || cellY < 0 || cellY >= kCargoRows)
         return -1;
-    if (cellY >= (kUsableCargoSlots + kColumns - 1) / kColumns)
-        return -1;
-    const int slot = cellX + kColumns * cellY;
-    return slot < kUsableCargoSlots ? slot : -1;
+    return cellX + kColumns * cellY;
 }
 }

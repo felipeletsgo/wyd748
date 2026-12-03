@@ -79,6 +79,23 @@ func TestExecuteQuestMutationFailuresRollBackAllState(t *testing.T) {
 			},
 		},
 		{
+			name: "second reward cannot use the same released slot",
+			setup: func(p *Player, quest *model.QuestDef) {
+				for i := range model.PlayerCarrySlots {
+					p.Char.Inv[i] = model.Item{Index: 1}
+				}
+				p.Char.Inv[0] = model.Item{Index: 700}
+				quest.Consumes = []model.QuestItem{{Index: 700}}
+				quest.Rewards.Items = []model.QuestItem{{Index: 701}, {Index: 702}}
+			},
+		},
+		{
+			name: "oversized second reward cannot be truncated",
+			setup: func(_ *Player, quest *model.QuestDef) {
+				quest.Rewards.Items = []model.QuestItem{{Index: 701}, {Index: 702, Amount: model.MaxQuestRewardStack + 1}}
+			},
+		},
+		{
 			name: "refine reward has no equipped item",
 			setup: func(_ *Player, quest *model.QuestDef) {
 				quest.Rewards.Refine = &model.QuestRefine{Slot: 6, Sanc: 7}
@@ -112,6 +129,28 @@ func TestExecuteQuestMutationFailuresRollBackAllState(t *testing.T) {
 				t.Fatal("failed quest did not explain its rejection")
 			}
 		})
+	}
+}
+
+func TestExecuteQuestCapsOversizedGoldAndKeepsFullStack(t *testing.T) {
+	w := newZoneTestWorld()
+	st := &atomicCharStateMemoryStore{}
+	w.store = st
+	p := addZonePlayer(w, 1, 2100, 2100, 500)
+	p.Char.UID, p.Char.Gold = "quest-limits", 100
+	quest := simpleQuest(904, "Keeper")
+	quest.Rewards.Gold = ^uint32(0)
+	quest.Rewards.Items = []model.QuestItem{{Index: 701, Amount: model.MaxQuestRewardStack}}
+
+	w.executeQuest(p.Session, p, &Mob{}, &quest)
+
+	if st.atomicSaves != 1 {
+		t.Fatalf("save count = %d, want 1", st.atomicSaves)
+	}
+	for _, ch := range []*model.Char{p.Char, &st.accountSnapshot.Chars[0]} {
+		if ch.Gold != maxCharacterGold || ch.Inv[0].Index != 701 || itemStackAmount(ch.Inv[0]) != model.MaxQuestRewardStack {
+			t.Fatalf("invalid reward: gold=%d item=%+v", ch.Gold, ch.Inv[0])
+		}
 	}
 }
 

@@ -16,11 +16,20 @@ import (
 
 var errTCPUserTimeoutUnsupported = errors.New("TCP_USER_TIMEOUT is not supported on this platform")
 
-var tcpOptionWarning sync.Once
+type tcpOptionWarnings struct {
+	keepalive   sync.Once
+	userTimeout sync.Once
+}
+
+var tcpWarnings tcpOptionWarnings
 
 // configureTCP applies the listener's keepalive and user timeout to one
-// accepted socket. A failed option is logged once and never refuses the peer.
+// accepted socket. Log each failing option once per process.
 func configureTCP(conn stdnet.Conn, cfg ListenerConfig) {
+	tcpWarnings.configure(conn, cfg)
+}
+
+func (warnings *tcpOptionWarnings) configure(conn stdnet.Conn, cfg ListenerConfig) {
 	tcp, ok := conn.(*stdnet.TCPConn)
 	if !ok {
 		return
@@ -30,18 +39,18 @@ func configureTCP(conn stdnet.Conn, cfg ListenerConfig) {
 			Enable: true, Idle: cfg.KeepAliveIdle, Interval: cfg.KeepAliveInterval, Count: cfg.KeepAliveCount,
 		})
 		if err != nil {
-			warnTCPOption("keepalive", err)
+			warnTCPOption(&warnings.keepalive, "keepalive", err)
 		}
 	}
 	if cfg.TCPUserTimeout > 0 {
 		if err := setTCPUserTimeout(tcp, cfg.TCPUserTimeout); err != nil {
-			warnTCPOption("user timeout", err)
+			warnTCPOption(&warnings.userTimeout, "user timeout", err)
 		}
 	}
 }
 
-func warnTCPOption(option string, err error) {
-	tcpOptionWarning.Do(func() { log.Printf("TCP %s option not applied: %v", option, err) })
+func warnTCPOption(warning *sync.Once, option string, err error) {
+	warning.Do(func() { log.Printf("TCP %s option not applied: %v", option, err) })
 }
 
 // userTimeoutMillis converts the configured bound for setsockopt.

@@ -84,6 +84,8 @@ int TMEffectSWSwing::Render()
         return 0;
     if (!m_pParentSkin->m_pOwner->m_bVisible)
         return 0;
+    if (const auto* owner = m_pParentSkin->HumanOwner(); owner && owner->IsHiddenFromObserver())
+        return 0;
 
     m_fRadius = 1.0f + fabsf(m_fEffectLength) * (m_cSForce ? 8.5f : 2.0f);
     if (m_pParentSkin)
@@ -235,6 +237,16 @@ int TMEffectSWSwing::FrameMove(unsigned int dwServerTime)
         return 0;
     if (!m_pParentSkin->m_pOwner)
         return 0;
+    if (const auto* owner = m_pParentSkin->HumanOwner(); owner && owner->IsHiddenFromObserver())
+    {
+        m_emissionClock.Steps(dwServerTime, false);
+        if (m_pEnchant)
+        {
+            m_pEnchant->m_bVisible = 0;
+            RemoveEnchant();
+        }
+        return 0;
+    }
     if (!m_pParentSkin->m_pOwner->m_bVisible)
         return 0;
 
@@ -545,6 +557,7 @@ int TMEffectSWSwing::FrameMove(unsigned int dwServerTime)
         {
             pChild->m_vecPosition = TMVector3(((float)(rand() % 10 - 5) * 0.02f) + vecStartOut.x, vecStartOut.y,
                 (float)((float)(rand() % 10 - 5) * 0.02f) + vecStartOut.z);
+            pChild->m_vecStartPos = pChild->m_vecPosition;
 
             pChild->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
             pChild->m_bStickGround = 0;

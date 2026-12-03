@@ -46,10 +46,13 @@ foreach ($retired in @(
         $issues.Add("Legacy graphics input belongs under references/: $retired")
     }
 }
+if (Test-Path -LiteralPath (Join-Path $repoRoot 'SOURCE/CLIENT/WYDLauncher')) {
+    $issues.Add('Retired launcher directory present: SOURCE/CLIENT/WYDLauncher. Use SOURCE/CLIENT/NativeLauncher/.')
+}
 $graphicsInputs = @(Get-ChildItem -LiteralPath $clientRoot, $clientProject -File)
 $graphicsRoots = @(Get-ChildItem -LiteralPath $clientProject -Directory |
     Where-Object Name -ne 'Dependencies' | Select-Object -ExpandProperty FullName)
-$graphicsRoots += @('SOURCE/CLIENT/NativeLauncher', 'SOURCE/CLIENT/WYDLauncher', 'tools/client-assets',
+$graphicsRoots += @('SOURCE/CLIENT/NativeLauncher', 'tools/client-assets',
     'tools/deployment', '.github/workflows' | ForEach-Object { Join-Path $repoRoot $_ })
 $graphicsInputs += @(Get-ChildItem -LiteralPath $graphicsRoots -File -Recurse)
 $legacyGraphicsPath = '(?i)\b(?:Direct3DCreate9(?:Ex)?|IDirect3D\w+9|WYD_NATIVE_DX11(?:_TERRAIN)?|WydNativeDx11|WydDx11Compatibility|Dx9Reference' +
@@ -107,7 +110,10 @@ function Get-SkillFrontmatter([string]$path) {
     }
     return $fields
 }
-$canonicalSkills = @(Get-ChildItem -LiteralPath (Join-Path $repoRoot '.agents/skills') -Directory | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'SKILL.md') })
+$canonicalSkills = @(Get-ChildItem -LiteralPath (Join-Path $repoRoot '.agents/skills') -Directory -Force | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'SKILL.md') })
+if ($canonicalSkills.Count -eq 0) {
+    $issues.Add('No canonical skills found in .agents/skills.')
+}
 $pointerRoot = Join-Path $repoRoot '.claude/skills'
 foreach ($skill in $canonicalSkills) {
     $canonical = Get-SkillFrontmatter (Join-Path $skill.FullName 'SKILL.md')
@@ -147,7 +153,7 @@ foreach ($skill in $canonicalSkills) {
     }
 }
 if (Test-Path -LiteralPath $pointerRoot) {
-    foreach ($pointer in Get-ChildItem -LiteralPath $pointerRoot -Directory) {
+    foreach ($pointer in Get-ChildItem -LiteralPath $pointerRoot -Directory -Force) {
         if (-not (Test-Path -LiteralPath (Join-Path $repoRoot ".agents/skills/$($pointer.Name)/SKILL.md"))) {
             $issues.Add("Claude Code skill pointer without a canonical skill: .claude/skills/$($pointer.Name)")
         }
@@ -240,10 +246,29 @@ function Get-MarkdownAnchors([string]$path) {
     return ,$anchors
 }
 
+$activeInstructionObsoletePath = '(?i)\b(?:tmproject|wydgo748)[/\\]'
+$activeSkillScriptObsoleteRoot = '(?i)([''"])(?:tmproject|wydgo748)\1'
+foreach ($skill in $canonicalSkills) {
+    $scriptDirectory = Join-Path $skill.FullName 'scripts'
+    if (-not (Test-Path -LiteralPath $scriptDirectory -PathType Container)) { continue }
+    foreach ($script in (Get-ChildItem -LiteralPath $scriptDirectory -File -Recurse -Force)) {
+        if ($script.Extension -notin @('.py', '.java', '.ps1', '.psm1', '.sh', '.cmd', '.bat', '.js', '.mjs', '.ts')) { continue }
+        $scriptBody = [IO.File]::ReadAllText($script.FullName)
+        if ($scriptBody -match $activeInstructionObsoletePath -or $scriptBody -match $activeSkillScriptObsoleteRoot) {
+            $relativeScript = [IO.Path]::GetRelativePath($repoRoot, $script.FullName).Replace('\', '/')
+            $issues.Add("Active skill script references a retired source root: $relativeScript")
+        }
+    }
+}
 foreach ($file in $documents) {
     $body = [IO.File]::ReadAllText($file.FullName)
     if ($body -match $obsoletePath) {
         $issues.Add("Reference to an obsolete project/path: $($file.FullName)")
+    }
+    $relativeDoc = [IO.Path]::GetRelativePath($repoRoot, $file.FullName).Replace('\', '/')
+    if (($relativeDoc -eq 'AGENTS.md' -or $relativeDoc -like '.agents/skills/*' -or $relativeDoc -like '.claude/skills/*') -and
+        $body -match $activeInstructionObsoletePath) {
+        $issues.Add("Active rule or skill references retired root tmproject/ or wydgo748/: $relativeDoc")
     }
     $body = [regex]::Replace($body, $fencePattern, '')
     foreach ($match in [regex]::Matches($body, '\[[^\]\r\n]+\]\((?<target><[^>]+>|[^\s)]+)\)')) {

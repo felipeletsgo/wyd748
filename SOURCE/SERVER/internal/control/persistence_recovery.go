@@ -10,8 +10,8 @@ import (
 )
 
 // PersistenceRecoveryCapability lets staff read quarantined critical writes and
-// request an immediate exact-outcome check (W4). The check releases a fence
-// only when PostgreSQL reports a final status; staff never unlock directly.
+// request an immediate exact-outcome check (W4). Only account-only fences can
+// release on a final PostgreSQL status. Staff never unlock directly.
 const PersistenceRecoveryCapability = "game.persistence.recovery"
 
 // QuarantinedOperation is one isolated critical write. Accounts are the
@@ -25,8 +25,8 @@ type QuarantinedOperation struct {
 	// Shared marks ground objects, mobs, guilds or instances. These stay
 	// fenced until a restart reloads them from the database.
 	Shared bool `json:"shared"`
-	// Checkable means the exact transaction is known: a final status from
-	// PostgreSQL releases the accounts without a restart.
+	// Checkable means the exact transaction can be queried. For shared writes
+	// the result can reconcile a drop reservation while the fences stay held.
 	Checkable  bool   `json:"checkable"`
 	LastStatus string `json:"lastStatus,omitempty"`
 }

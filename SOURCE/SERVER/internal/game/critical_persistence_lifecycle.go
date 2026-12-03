@@ -194,12 +194,13 @@ func (binding criticalPlayerBinding) currentIdentity(w *World, allowPoisoned boo
 }
 
 type criticalDisconnect struct {
-	player            *Player
-	saved             bool
-	committedRecovery bool
-	instancesDetached bool
-	instancesSaved    bool
-	admissionErr      error
+	player              *Player
+	saved               bool
+	committedRecovery   bool
+	instancesDetached   bool
+	instancesSaved      bool
+	instanceRowsPending bool
+	admissionErr        error
 }
 
 // Transport/authentication accounting can be released immediately; account,
@@ -219,10 +220,8 @@ func (w *World) deferCriticalDisconnect(s *net.Session) bool {
 	return true
 }
 
-// The final account/sidecar save is asynchronous under the staged coordinator.
-// Membership detachment runs once on World; final index/ownership cleanup waits
-// for a serialized instance snapshot including that detachment. Shared gameplay
-// operation migration must still finish before production activation.
+// Account ownership survives the final save and any membership write of this
+// session. Release it only after the actor acknowledges both writes.
 func (w *World) resumeCriticalDisconnects(limit int) {
 	if w.shuttingDown {
 		return
@@ -247,25 +246,11 @@ func (w *World) resumeCriticalDisconnects(limit int) {
 		}
 		limit--
 		if retained.saved {
-			if !retained.instancesDetached {
-				if w.criticalInstanceReserved() {
-					// A committed account does not grant permission to change
-					// membership retained by another in-flight aggregate.
+			if !retained.instancesSaved {
+				w.resumeCriticalDisconnectInstances(retained)
+				if !retained.instancesSaved {
 					continue
 				}
-				w.detachPlayerFromItemInstances(player.ID, w.now())
-				retained.instancesDetached = true
-				if !w.instanceStateDirtyAny() && !w.criticalInstanceReserved() {
-					retained.instancesSaved = true
-				} else {
-					// Even a no-op detachment arriving behind an older snapshot
-					// needs its own covering acknowledgement before readmission.
-					w.markInstanceStateDirty()
-				}
-			}
-			if !retained.instancesSaved {
-				w.flushInstanceStateIfDirty()
-				continue
 			}
 			if player.Trade != nil {
 				opponent := w.playerByID(player.Trade.OpponentID)
@@ -307,4 +292,89 @@ func (w *World) resumeCriticalDisconnects(limit int) {
 			log.Printf("[#%d] final disconnect admission failed; retaining ownership: %v", session.ID, err)
 		}
 	}
+}
+
+func (w *World) resumeCriticalDisconnectInstances(retained *criticalDisconnect) {
+	p := retained.player
+	if retained.instanceRowsPending {
+		return
+	}
+	if retained.instancesDetached {
+		w.flushInstanceStateIfDirty()
+		return
+	}
+	member := false
+	if p.ID != 0 {
+		for id, inst := range w.itemInstances {
+			if itemInstanceHasMember(inst, p.ID) {
+				if w.criticalInstanceRuntimeReserved(id) {
+					return
+				}
+				member = true
+			}
+		}
+	}
+	if !member {
+		delete(w.playerInstance, p.ID)
+		retained.instancesSaved = true
+		return
+	}
+	if _, keyed := w.criticalWrites.queue.store.(criticalInstanceRowsStore); keyed {
+		if err := w.queueDisconnectInstanceRows(retained); err != nil &&
+			!errors.Is(err, errCriticalPersistenceFull) && !errors.Is(err, errCriticalPersistenceBusy) {
+			retained.admissionErr = err
+			log.Printf("[#%d] disconnect membership admission failed; retaining ownership: %v", p.Session.ID, err)
+		}
+		return
+	}
+	if w.criticalInstanceReserved() {
+		return
+	}
+	w.detachPlayerFromItemInstances(p.ID, w.now())
+	retained.instancesDetached = true
+	w.flushInstanceStateIfDirty()
+}
+
+func (w *World) queueDisconnectInstanceRows(retained *criticalDisconnect) error {
+	p, session := retained.player, retained.player.Session
+	plan := w.planCriticalInstanceDeparture(p.ID, true)
+	keys := plan.keyed(w)
+	if len(keys) == 0 {
+		return errCriticalPersistenceIdentity
+	}
+	captured := make(map[string]uint64, len(keys))
+	for _, key := range keys {
+		if version, dirty := w.instanceDirtyRuntimes[key.RuntimeID]; dirty {
+			captured[key.RuntimeID] = version
+		}
+	}
+	binding := bindCriticalPlayer(p)
+	_, err := w.criticalWrites.submitWithRejection(
+		criticalWrite{instances: plan.snapshot(), instanceKeys: keys},
+		func(result criticalPersistenceResult) error {
+			if result.err != nil {
+				return result.err
+			}
+			if w.shutdownErr != nil || w.criticalDisconnects[session] != retained ||
+				!binding.currentIdentity(w, retained.committedRecovery) {
+				return errCriticalPersistenceIdentity
+			}
+			if err := plan.check(w); err != nil {
+				return err
+			}
+			plan.install(w)
+			w.clearInstanceDirt(captured)
+			retained.instanceRowsPending = false
+			retained.instancesSaved = true
+			return nil
+		}, nil, func(result criticalPersistenceResult) error {
+			// A certified abort leaves membership untouched and allows other
+			// writers to use the row. Retain this session for shutdown.
+			retained.instanceRowsPending = false
+			retained.admissionErr = result.err
+			log.Printf("[#%d] disconnect membership write rejected; retaining ownership: %v", session.ID, result.err)
+			return nil
+		})
+	retained.instanceRowsPending = err == nil
+	return err
 }

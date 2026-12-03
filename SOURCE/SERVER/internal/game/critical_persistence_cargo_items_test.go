@@ -236,6 +236,7 @@ func TestCriticalCargoItemSwapRejectsWithoutMutationOrInlineFallback(t *testing.
 
 func TestCriticalCargoItemSwapReservedTradeCounterpartRetainsContext(t *testing.T) {
 	w, p, fallback, backend, queue, release := criticalCargoFixture(t)
+	queue.store = &criticalBatchTestStore{backend}
 	seedCriticalCargoItems(p)
 	opponent, _ := networkedTestPlayer(2, "TradePeer", 2101, 2100)
 	w.players[opponent.Session], w.playersByID[opponent.ID] = opponent, opponent
@@ -269,18 +270,17 @@ func TestCriticalCargoItemSwapReservedTradeCounterpartRetainsContext(t *testing.
 	w.processCriticalCompletions(1)
 	w.onSwapItem(p.Session, request)
 	awaitCriticalWrite(t, backend.entered)
+	if p.Trade != trade || opponent.Trade != peerTrade || !w.criticalPlayerReserved(opponent) {
+		t.Fatal("swap did not retain and reserve the trade")
+	}
+	awaitReadyCriticalResults(t, queue, 1)
+	w.processCriticalCompletions(1)
 	if p.Trade != nil || opponent.Trade != nil || p.CargoNPC != 1102 {
 		t.Fatal("eligible swap did not preserve banker binding and original trade cancellation")
 	}
 	for _, player := range []*Player{p, opponent} {
-		packet, ok := player.Session.DequeuePacketForTest()
-		if !ok || !wire.Decrypt(packet) || wire.ParseHeader(packet).Type != wire.OpCloseTrade ||
-			player.Session.QueuedPacketsForTest() != 0 {
-			t.Fatal("eligible trade cancellation must precede swap confirmation")
-		}
+		assertCriticalPickupPacket(t, player, wire.CloseTrade(player.ID))
 	}
-	awaitReadyCriticalResults(t, queue, 1)
-	w.processCriticalCompletions(1)
 	assertCriticalCargoSwapPublication(t, p, request)
 }
 

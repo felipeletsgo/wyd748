@@ -2,12 +2,15 @@ package store
 
 import "testing"
 
-func TestValidDirectoryKeyEnforcesMaximumLength(t *testing.T) {
-	if !validDirectoryKey("abcdefghijkl", false) {
-		t.Fatal("valid 12-character directory key was rejected")
+func TestValidAccountDirectoryQueryEnforcesSearchAndCursorLengths(t *testing.T) {
+	if !ValidAccountDirectoryQuery("", "", 20) ||
+		!ValidAccountDirectoryQuery("abcdefghijklm", "abcdefghijkl", 20) {
+		t.Fatal("valid directory search or cursor was rejected")
 	}
-	if validDirectoryKey("abcdefghijklm", false) {
-		t.Fatal("13-character directory key was accepted")
+	if ValidAccountDirectoryQuery("abcdefghijklmn", "", 20) ||
+		ValidAccountDirectoryQuery("", "abcdefghijklm", 20) ||
+		ValidAccountDirectoryQuery("a_b", "", 20) {
+		t.Fatal("invalid directory search or cursor was accepted")
 	}
 }
 

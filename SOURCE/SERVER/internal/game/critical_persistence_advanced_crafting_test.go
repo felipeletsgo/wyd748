@@ -145,6 +145,111 @@ func criticalAdvancedRequest(p *Player, req combineRequest, artisan string) []by
 	return packet
 }
 
+func TestEhrePublishesNewSoulScoreOnlyAfterCommit(t *testing.T) {
+	for _, scenario := range []struct {
+		name           string
+		critical, fail bool
+	}{
+		{"synchronous commit", false, false},
+		{"synchronous rejection", false, true},
+		{"critical commit", true, false},
+		{"certified critical rejection", true, true},
+	} {
+		t.Run(scenario.name, func(t *testing.T) {
+			var w *World
+			var p *Player
+			var apply func()
+			var settle func()
+			if scenario.critical {
+				tc := advancedCraftCase{name: "soul-1", artisan: "Ehre", items: soulRecipes[0][:], soul: 1}
+				world, player, _, backend, queue, req, _, release := criticalAdvancedFixture(t, tc)
+				w, p = world, player
+				if scenario.fail {
+					backend.failure = criticalCertifiedRejection(t)
+				}
+				apply = func() {
+					w.handle(command{s: p.Session, pkt: criticalAdvancedRequest(p, req, "Ehre")})
+					write := awaitCriticalWrite(t, backend.entered)
+					if write.accounts[0].Chars[p.CharSlot].SoulInfo != 1 {
+						t.Fatal("database proposal omitted the new Soul configuration")
+					}
+				}
+				settle = func() {
+					release()
+					awaitReadyCriticalResults(t, queue, 1)
+					w.processCriticalCompletions(1)
+				}
+			} else {
+				world, player, session, backend := newCraftWorld(t, "Ehre", nil, 0)
+				w, p = world, player
+				if scenario.fail {
+					backend.err = errors.New("injected save failure")
+				}
+				var items [combineSlots]model.Item
+				var positions [combineSlots]int8
+				for i, index := range soulRecipes[0] {
+					items[i], positions[i] = model.Item{Index: index}, int8(i)
+				}
+				placeItems(p.Char, items, positions)
+				apply = func() { w.onCombineEhre(session, buildCombinePacket(items, positions)) }
+			}
+			w.updatePlayerSpatial(p)
+			observer, observerSession := networkedTestPlayer(99, "Observer", p.X+1, p.Y)
+			w.updatePlayerSpatial(observer)
+			observer.show(p.ID)
+			ch := p.Char
+			ch.Evolution, ch.SoulInfo = "celestial", 2
+			ch.Score = testScore(model.Score{Level: 39, Str: 100, Int: 100, CurHP: 60, MaxHP: 100})
+			affect := model.Affect{Type: affectSoulLimit, ExpiresAt: w.now().Add(time.Hour)}
+			ch.Affects[0] = affect
+			w.recalcPlayer(ch)
+			str, intelligence, hp := playerStr(ch), playerInt(ch), playerCurHP(ch)
+			apply()
+			if settle != nil {
+				if ch.SoulInfo != 2 || playerStr(ch) != str || playerInt(ch) != intelligence ||
+					p.Session.QueuedPacketsForTest() != 0 || observerSession.QueuedPacketsForTest() != 0 {
+					t.Fatal("pending Ehre write changed the score or published packets")
+				}
+				settle()
+			}
+
+			wantSoul, wantSTR, wantINT, wantPackets := uint8(1), str+120, intelligence-120, 1
+			if scenario.fail {
+				wantSoul, wantSTR, wantINT, wantPackets = 2, str, intelligence, 0
+			}
+			if ch.SoulInfo != wantSoul || playerStr(ch) != wantSTR || playerInt(ch) != wantINT ||
+				playerCurHP(ch) != hp || ch.Affects[0] != affect {
+				t.Fatalf("Soul/STR/INT/HP = %d/%d/%d/%d, want %d/%d/%d/%d with the same affect",
+					ch.SoulInfo, playerStr(ch), playerInt(ch), playerCurHP(ch), wantSoul, wantSTR, wantINT, hp)
+			}
+			for _, session := range []*gameNet.Session{p.Session, observerSession} {
+				count := 0
+				for frame, ok := session.DequeuePacketForTest(); ok; frame, ok = session.DequeuePacketForTest() {
+					if !wire.Decrypt(frame) {
+						t.Fatal("invalid outbound packet checksum")
+					}
+					if header := wire.ParseHeader(frame); header.Type == wire.OpUpdateScore && header.ID == p.ID {
+						if want := wire.UpdateScore(p.ID, *ch); len(frame) != len(want) || !slices.Equal(frame[12:152], want[12:152]) {
+							t.Fatal("score packet did not contain the settled score")
+						}
+						count++
+					}
+				}
+				if count != wantPackets {
+					t.Fatalf("session %d got %d score packets, want %d", session.ID, count, wantPackets)
+				}
+			}
+			if !scenario.fail {
+				setPlayerCurHP(ch, hp-1)
+				w.recalcPlayer(ch)
+				if playerStr(ch) != wantSTR || playerInt(ch) != wantINT || playerCurHP(ch) != hp-1 {
+					t.Fatal("later score recalculation changed the settled Soul configuration or restored damage")
+				}
+			}
+		})
+	}
+}
+
 // Only a newly generated UID is taken from the proposal. Recipe effects,
 // consumption, currency, flags and probability expectations are independent.
 func criticalAdvancedExpected(t *testing.T, w *World, p *Player, req combineRequest, tc advancedCraftCase, proposal *model.Account) (*model.Account, map[string]uint32, []int, uint32, string) {
@@ -228,11 +333,73 @@ func assertCriticalAdvancedPublication(t *testing.T, p *Player, tc advancedCraft
 	assertCriticalPickupPacket(t, p, wire.UpdateEtc(p.ID, *p.Char))
 	if tc.name == "cape" {
 		assertCriticalPickupPacket(t, p, observedPlayerScorePacket(p, p))
+		assertCriticalPickupPacket(t, p, playerAppearancePacket(p))
 	}
 	assertCriticalPickupPacket(t, p, wire.MessagePanel(message))
 	assertCriticalPickupPacket(t, p, wire.StandardParm(wire.OpCombineComplete, wire.SceneField, code))
 	if p.Session.QueuedPacketsForTest() != 0 {
 		t.Fatal("advanced composition published extra packets")
+	}
+}
+
+func TestCriticalCapeCraftPublishesAppearanceWithoutInterruptingMovement(t *testing.T) {
+	for _, artisan := range []string{"Lindy", "Odin"} {
+		t.Run(artisan, func(t *testing.T) {
+			var w *World
+			var p *Player
+			var backend *criticalTestStore
+			var queue *criticalPersistence
+			var release func()
+			var request []byte
+			if artisan == "Lindy" {
+				var req combineRequest
+				w, p, _, backend, queue, req, _, release = criticalLindyFixture(t, archLockLevel355)
+				request = criticalLindyRequest(p, req)
+			} else {
+				tc := advancedCraftCase{name: "cape", artisan: artisan, items: []uint16{4127, 4127, 5135, 413, 413, 413, 413}}
+				var req combineRequest
+				w, p, _, backend, queue, req, _, release = criticalAdvancedFixture(t, tc)
+				request = criticalAdvancedRequest(p, req, artisan)
+			}
+			observer, _ := networkedTestPlayer(2, "Observer", p.X, p.Y+2)
+			w.updatePlayerSpatial(observer)
+			w.showPlayerTo(observer, p)
+			drainPlayerPackets(observer)
+			p.MovePublished = true
+			p.MovePublishedStartX, p.MovePublishedStartY = p.X, p.Y
+			p.MovePublishedTargetX, p.MovePublishedTargetY = p.X+3, p.Y
+			copy(p.MovePublishedRoute[:], "666")
+			const equipCapeOffset, createCapeOffset = 12 + 15*2, 34 + 15*2
+			before := binary.LittleEndian.Uint16(playerAppearancePacket(p)[equipCapeOffset:])
+
+			w.handle(command{s: p.Session, pkt: request})
+			awaitCriticalWrite(t, backend.entered)
+			if observer.Session.QueuedPacketsForTest() != 0 || p.Session.QueuedPacketsForTest() != 0 {
+				t.Fatal("cape change published before commitment")
+			}
+			release()
+			awaitReadyCriticalResults(t, queue, 1)
+			w.processCriticalCompletions(1)
+			appearance := playerAppearancePacket(p)
+			cape := binary.LittleEndian.Uint16(appearance[equipCapeOffset:])
+			if cape == before || !p.MovePublished || p.MovePublishedTargetX != p.X+3 {
+				t.Fatal("cape did not change or publication interrupted movement")
+			}
+			assertCriticalPickupPacket(t, observer, observedPlayerScorePacket(observer, p))
+			assertCriticalPickupPacket(t, observer, appearance)
+			if observer.Session.QueuedPacketsForTest() != 0 {
+				t.Fatal("existing observer received extra packets during movement")
+			}
+
+			w.hidePlayerPair(observer, p)
+			assertCriticalPickupPacket(t, observer, wire.RemoveMob(p.ID, 0))
+			w.showPlayerTo(observer, p)
+			packet, ok := observer.Session.DequeuePacketForTest()
+			if !ok || !wire.Decrypt(packet) || len(packet) != 328 || wire.ParseHeader(packet).Type != wire.OpCreateMob ||
+				binary.LittleEndian.Uint16(packet[createCapeOffset:]) != cape {
+				t.Fatal("re-entry did not show the committed cape")
+			}
+		})
 	}
 }
 

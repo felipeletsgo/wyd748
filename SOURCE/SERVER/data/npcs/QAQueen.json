@@ -1,0 +1,9 @@
+{
+  "name": "QAQueen",
+  "tipo": "monstro",
+  "equip": { "rosto": { "index": 395 } },
+  "score": {
+    "version": 2, "level": 60, "attack": 55, "defense": 30,
+    "maxHP": 15000, "curHP": 15000, "dex": 45, "attackRun": 4
+  }
+}

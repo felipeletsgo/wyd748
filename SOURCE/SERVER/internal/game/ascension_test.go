@@ -276,7 +276,7 @@ func TestArchCreatedKeepsMortalAndName(t *testing.T) {
 	prepareArchCandidate(p, 1) // Foema
 	mortalName := p.Char.Name
 	mortalUID := p.Char.UID
-	packetsBefore := p.Session.QueuedPacketsForTest()
+	charID := p.ID
 
 	if !w.createArch(p.Session, p) {
 		t.Fatal("a ascensao deveria ser tratada")
@@ -311,11 +311,7 @@ func TestArchCreatedKeepsMortalAndName(t *testing.T) {
 	if p.InWorld || p.Char != nil || p.ID != 0 {
 		t.Fatal("criacao do Arch deve devolver obrigatoriamente a selecao")
 	}
-	// Aviso + itens consumidos + 0x116 + 0x110. A contagem exata dos pacotes
-	// anteriores nao importa; os dois ultimos formam a transicao e o refresh.
-	if got := p.Session.QueuedPacketsForTest(); got < packetsBefore+2 {
-		t.Fatalf("selecao nao recebeu os pacotes de transicao: %d -> %d", packetsBefore, got)
-	}
+	requireCommittedSelectionReturn(t, p, charID)
 }
 
 func TestArchSeparatesMortalBodyFromSephirothClass(t *testing.T) {

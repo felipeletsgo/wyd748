@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "FieldHelpControls.h"
+#include "../../wire/FieldNoticeContract.h"
 #include "WeatherPacket.h"
 #include "TMFieldScene.h"
 #include "SGrid.h"
@@ -45,7 +46,9 @@
 #include "TMSkillTownPortal.h"
 #include "TMEffectLevelUp.h"
 #include "../../application/ChatListRows.h"
+#include "../../wire/PlayerMobName.h"
 #include "../../application/SceneSafetyPolicy.h"
+#include <string_view>
 
 // TMFieldScene remains the orchestration boundary for the live field scene.
 // Domain members can use private state from independent translation units
@@ -173,7 +176,6 @@ TMFieldScene::TMFieldScene()
 	m_dwLastWhisper = 0;
 
 	memset(&m_stLastWhisper, 0, sizeof(m_stLastWhisper));
-	memset(m_dwStartAffectTime, 0, sizeof(m_dwStartAffectTime));
 	memset(&m_stAutoTrade, 0, sizeof(m_stAutoTrade));
 	memset(&m_stUseItem, 0, sizeof(m_stUseItem));
 	memset(&m_stCapsuleItem, 0, sizeof(m_stCapsuleItem));
@@ -235,14 +237,13 @@ TMFieldScene::TMFieldScene()
 	m_pGridNewSlot1 = nullptr;
 	m_pGridNewSlot2 = nullptr;
 	m_dwLastAutoAttackTime = 0;
-	m_nCoinMsgType = 0;
+	m_nCoinMsgType = -1;
 	m_dwOpID = 0;
 	m_dwChatTime = 0;
 	m_fFlashTerm = 2000.0f;
 	m_dwLastCheckAutoMouse = 0;
 	m_bLastMyAttr = 0;
 	m_nLastPotal = -1;
-	m_dwTID = 0;
 	m_bWarning = 0;
 	m_bQuater = 1;
 	m_cWarClan = -1;
@@ -578,7 +579,6 @@ TMFieldScene::TMFieldScene()
 	strcpy(m_cChatSelect, "");
 	strcpy(m_cWhisperName, "");
 
-	m_bShowBoss = 0;
 	m_berielAura = {};
 	m_berielAura.SetServer(g_nWeather);
 	m_Coin = 0;
@@ -628,18 +628,6 @@ TMFieldScene::~TMFieldScene()
 	{
 		g_pApp->m_pBGMManager->StopBGM();
 	}
-
-	if (m_pMyHuman && g_pObjectManager)
-	{
-		for (int j = 0; j < 4; ++j)
-		{
-			if (!strcmp(m_pMyHuman->m_szName, g_pObjectManager->m_stSelCharData.MobName[j]))
-			{
-				g_pObjectManager->m_stSelCharData.Exp[j] = g_pObjectManager->m_stMobData.Exp;
-				break;
-			}
-		}
-	}
 }
 
 int TMFieldScene::InitializeScene()
@@ -662,8 +650,37 @@ int TMFieldScene::InitializeScene()
 	return result;
 }
 
+void TMFieldScene::CancelFieldConfirmation()
+{
+	if (!m_pMessageBox)
+		return;
+	const auto message = m_pMessageBox->m_dwMessage;
+	if (message == 84)
+		m_pendingBargain.Cancel();
+	if (message == 38 || message == 883)
+		m_pendingItemConfirmation.Cancel();
+	if (message == 740 || message == 890)
+		SGridControl::m_pSellItem = nullptr;
+	m_nEntranceTicketSlot = -1;
+	m_pMessageBox->m_dwMessage = 0;
+	m_pMessageBox->m_dwArg = 0;
+	m_pMessageBox->m_npcTarget = 0;
+	if (m_pMessageBox->IsVisible())
+		m_pMessageBox->SetVisible(0);
+}
+
 int TMFieldScene::OnControlEvent(unsigned int idwControlID, unsigned int idwEvent)
 {
+	if (idwControlID == 4617 && idwEvent == SMessageBox::TMC_MESSAGE_CANCEL)
+	{
+		CancelFieldConfirmation();
+		return 0;
+	}
+	if (idwControlID == TMB_IG_CANCEL || idwControlID == B_IG_CANCEL)
+	{
+		SetInVisibleInputCoin();
+		return 0;
+	}
     if (idwControlID == field_help::PartyTabButton || idwControlID == field_help::DropTabButton)
     {
         if (idwEvent == 0 && m_pHelpPanel && m_pHelpPanel->IsVisible() && !m_bAirMove)
@@ -686,6 +703,17 @@ int TMFieldScene::OnControlEvent(unsigned int idwControlID, unsigned int idwEven
 			return 1;
 	}
 	const bool isChatEdit = idwControlID == TME_CHAT;
+	if (const int mixIndex = NativeMixIndexForControl(idwControlID))
+	{
+		auto panel = GetNativeMixPanel(mixIndex);
+		if (idwEvent == 0 && panel && panel->IsVisible() && m_pMessageBox &&
+			!m_pMessageBox->IsVisible() && m_compositionRequestPanel == 0)
+		{
+			m_pMessageBox->SetMessage(g_pMessageStringTable[319], idwControlID, nullptr);
+			m_pMessageBox->SetVisible(1);
+		}
+		return 1;
+	}
 
 	int extractedResult{};
 	const ExtractedFlow extractedFlow = OnCompatFieldControl(dwServerTime, idwControlID, extractedResult);
@@ -713,10 +741,13 @@ int TMFieldScene::OnControlEvent(unsigned int idwControlID, unsigned int idwEven
 
 	if (idwControlID == TMB_HELLSTORE_OK)
 	{
-		if (!m_pMessageBox->IsVisible())
+		if (m_pHellgateStore && m_pHellgateStore->IsVisible() && m_dwHellStoreID != 0 &&
+			m_nHellStoreValue >= TMB_HELLSTORE_SELECT_1 && m_nHellStoreValue <= TMB_HELLSTORE_SELECT_4 &&
+			m_pMessageBox && !m_pMessageBox->IsVisible())
 		{
 			m_pMessageBox->SetMessage(g_pMessageStringTable[144], m_nHellStoreValue, 0);
 			m_pMessageBox->m_dwArg = m_dwHellStoreID;
+			m_pMessageBox->m_npcTarget = m_dwHellStoreID;
 			m_pMessageBox->SetVisible(1);
 		}
 		return 1;
@@ -785,8 +816,6 @@ int TMFieldScene::OnControlEvent(unsigned int idwControlID, unsigned int idwEven
 		idwControlID = B_CARGO_MONEY;
 	else if (idwControlID == TMB_IG_OK)
 		idwControlID = B_IG_OK;
-	else if (idwControlID == TMB_IG_CANCEL)
-		idwControlID = B_IG_CANCEL;
 	else if (idwControlID == TME_INPUT_GOLD)
 		idwControlID = E_INPUT_GOLD;
 	if (idwControlID == B_MONEY)
@@ -827,6 +856,23 @@ int TMFieldScene::OnControlEvent(unsigned int idwControlID, unsigned int idwEven
 	{
 		if (m_nCoinMsgType < 0 || !m_pInputGoldPanel || !m_pInputGoldPanel->IsVisible())
 			return 1;
+		if (m_nCoinMsgType == coin_input::kRuneDonationMode &&
+			!IsNpcInInteractionRange(m_donationNpcTarget, RuneDonationRange))
+		{
+			SetInVisibleInputCoin();
+			return 1;
+		}
+
+		SGridControlItem* pCargoItem = nullptr;
+		if (m_nCoinMsgType == 4)
+		{
+			pCargoItem = GetAutoTradePriceItem();
+			if (!pCargoItem || !pCargoItem->m_pItem)
+			{
+				SetInVisibleInputCoin();
+				return 1;
+			}
+		}
 
 		auto pInputText = static_cast<SEditableText*>(m_pControlContainer->FindControl(
 			TME_INPUT_GOLD));
@@ -841,11 +887,7 @@ int TMFieldScene::OnControlEvent(unsigned int idwControlID, unsigned int idwEven
 		if (m_nCoinMsgType == 6)
 		{
 			if (SendCapsuleItem())
-			{
-				m_pInputGoldPanel->SetVisible(0);
-				pInputText->SetText((char*)"");
-				m_pControlContainer->SetFocusedControl(g_nKeyType == 1 ? m_pEditChat : nullptr);
-			}
+				SetInVisibleInputCoin();
 			return 1;
 		}
 
@@ -995,9 +1037,6 @@ int TMFieldScene::OnControlEvent(unsigned int idwControlID, unsigned int idwEven
 
 				sprintf_s(m_stAutoTrade.Desc, "%s", pInputText->GetText());
 
-				if (m_pInputBG2)
-					m_pInputBG2->SetVisible(0);
-
 				pInputText->m_nMaxStringLen = 10;
 
 				// MSG_AutoTrade and native FUN_004656af both carry twelve 7.48
@@ -1051,21 +1090,9 @@ int TMFieldScene::OnControlEvent(unsigned int idwControlID, unsigned int idwEven
 							continue;
 						SGridControlItem* pAutoTradeItem = pParent->GetAtItem(0, 0);
 
-						// Resolve the selected cargo slot through the active ABI instead of
-						// hard-coding the newer 40-slot page transform.
-						int cargoX = 0;
-						int cargoY = 0;
-						GetCargoCellForSlot(m_nLastAutoTradePos, cargoX, cargoY);
-						SGridControl* pCargoGrid = GetCargoGridForSlot(m_nLastAutoTradePos);
-						SGridControlItem* pCargoItem = pCargoGrid ? pCargoGrid->GetAtItem(cargoX, cargoY) : nullptr;
-
 						if (!pAutoTradeItem)
 						{
-							if (!pCargoItem || !pCargoItem->m_pItem)
-								return 1;
-
-							STRUCT_ITEM selectedItem{};
-							memcpy(&selectedItem, pCargoItem->m_pItem, sizeof(STRUCT_ITEM));
+							const STRUCT_ITEM selectedItem = *pCargoItem->m_pItem;
 							auto pItem = new STRUCT_ITEM;
 							if (!pItem)
 								continue;
@@ -1093,6 +1120,7 @@ int TMFieldScene::OnControlEvent(unsigned int idwControlID, unsigned int idwEven
 							memcpy(&m_stAutoTrade.Item[j], &selectedItem, sizeof(STRUCT_ITEM));
 
 							pParent->m_nTradeMoney = static_cast<int>(nInputValue);
+							m_nLastAutoTradePos = -1;
 							break;
 						}
 
@@ -1100,16 +1128,12 @@ int TMFieldScene::OnControlEvent(unsigned int idwControlID, unsigned int idwEven
 						{
 							m_pMessagePanel->SetMessage(g_pMessageStringTable[1], 2000);
 							m_pMessagePanel->SetVisible(1, 1);
-
-							if (pCargoItem)
-								pCargoItem->m_GCObj.dwColor = 0xFFFFFFFF;
 						}
 					}
-					m_nLastAutoTradePos = -1;
 				}
 			}
 			break;
-			case 7:
+			case coin_input::kRuneDonationMode:
 			{
 				MSG_STANDARDPARM stPacket{};
 
@@ -1133,10 +1157,7 @@ int TMFieldScene::OnControlEvent(unsigned int idwControlID, unsigned int idwEven
 				{
 					m_pMessagePanel->SetMessage(g_pMessageStringTable[370], 2000);
 					m_pMessagePanel->SetVisible(1, 1);
-					if (m_pInputGoldPanel)
-						m_pInputGoldPanel->SetVisible(0);
-					pInputText->SetText((char*)"");
-					m_pControlContainer->SetFocusedControl(nullptr);
+					SetInVisibleInputCoin();
 					return 1;
 				}
 
@@ -1187,6 +1208,12 @@ int TMFieldScene::OnControlEvent(unsigned int idwControlID, unsigned int idwEven
 					SetInVisibleInputCoin();
 					return 0;
 				}
+				const int slot = GetCarrySplitSlot(pSplitItem);
+				if (slot < 0)
+				{
+					SetInVisibleInputCoin();
+					return 0;
+				}
 				int nItemAmount = BASE_GetItemAmount(pSplitItem->m_pItem);
 
 				if (!field_interaction::IsValidStackSplitQuantity(nInputValue, nItemAmount))
@@ -1200,23 +1227,11 @@ int TMFieldScene::OnControlEvent(unsigned int idwControlID, unsigned int idwEven
 					return 1;
 				}
 
-				if (m_pGridInv->CheckType(
-					pSplitItem->m_pGridControl->m_eItemType,
-					pSplitItem->m_pGridControl->m_eGridType) != 1)
-				{
-					SetInVisibleInputCoin();
-					return 0;
-				}
-
-				// WYD 7.48 keeps all 63 Carry slots in one 9x7 grid. Splitting an item
-				// therefore sends the native row-major slot with no synthetic page.
-				int pos = pSplitItem->m_nCellIndexX + 9 * pSplitItem->m_nCellIndexY;
-
 				MSG_STANDARDPARM3 stPacket{};
 
 				stPacket.Header.Type = MSG_SplitItem_Opcode;
 				stPacket.Header.ID = m_pMyHuman->m_dwID;
-				stPacket.Parm1 = pos;
+				stPacket.Parm1 = slot;
 				stPacket.Parm2 = pSplitItem->m_pItem->sIndex;
 				stPacket.Parm3 = static_cast<int>(nInputValue);
 				SendPacket({reinterpret_cast<MSG_STANDARD*>(&stPacket)->Type, reinterpret_cast<char*>(&stPacket), sizeof(stPacket)});
@@ -1226,13 +1241,7 @@ int TMFieldScene::OnControlEvent(unsigned int idwControlID, unsigned int idwEven
 			break;
 			}
 
-			m_pControlContainer->SetFocusedControl(0);
-			m_pInputGoldPanel->SetVisible(0);
-
-			pInputText->SetText((char*)"");
-
-			if (g_nKeyType == 1)
-				m_pControlContainer->SetFocusedControl(m_pEditChat);
+			SetInVisibleInputCoin();
 		}
 		else
 		{
@@ -1255,16 +1264,11 @@ int TMFieldScene::OnControlEvent(unsigned int idwControlID, unsigned int idwEven
 	}
 	if (idwControlID == E_INPUT_GOLD)
 	{
-		if (m_pMyHuman->m_cDie == 1 || m_nCoinMsgType == 5)
+		if (idwEvent != 0 || m_pMyHuman->m_cDie == 1 || m_nCoinMsgType == 5)
 			return 1;
 
 		OnControlEvent(B_IG_OK, 0);
 		return 1;
-	}
-	if (idwControlID == B_IG_CANCEL)
-	{
-		SetInVisibleInputCoin();
-		return 0;
 	}
 	if (idwControlID == B_INV_CLOSE)
 	{
@@ -1471,7 +1475,7 @@ int TMFieldScene::OnControlEvent(unsigned int idwControlID, unsigned int idwEven
 	}
 	if (idwControlID == TMB_AUTOTARGETBTN)
 	{
-		SetAutoTarget();
+		SetAutoTarget(!m_cAutoAttack);
 		return 1;
 	}
 	if (idwControlID == TMB_HPOTION)
@@ -1618,26 +1622,6 @@ int TMFieldScene::OnControlEvent(unsigned int idwControlID, unsigned int idwEven
 		SetQuestPanelVisible(false);
 		return 0;
 	}
-	if (idwControlID == B_ITEMMIX_RUN)
-	{
-		m_pMessageBox->SetMessage(g_pMessageStringTable[319], B_ITEMMIX_RUN, 0);
-		m_pMessageBox->SetVisible(1);
-		return 1;
-	}
-	if (idwControlID == TMB_ITEMMIX4_RUN)
-	{
-		m_pMessageBox->SetMessage(g_pMessageStringTable[319], TMB_ITEMMIX4_RUN, 0);
-		m_pMessageBox->SetVisible(1);
-		return 1;
-	}
-	if (idwControlID == B_HELP)
-	{
-		m_pControlContainer->SetFocusedControl(0);
-		OnKeyHelp(104, 0);
-
-		return 0;
-	}
-
 	if (idwControlID == B_QUESTLOG || idwControlID == TMB_QUESTLOG)
 	{
 		if (m_pQuestPanel)
@@ -1752,7 +1736,12 @@ int TMFieldScene::OnControlEvent(unsigned int idwControlID, unsigned int idwEven
 		UpdateFireWorkButton(idwControlID - 8706);
 		return 1;
 	}
-	if (idwControlID == 8810)
+	if (idwControlID >= TMB_FIREWORK_CUSTOM1 && idwControlID <= TMB_FIREWORK_CUSTOM5)
+	{
+		ApplyFireWorkPreset(idwControlID - TMB_FIREWORK_CUSTOM1);
+		return 1;
+	}
+	if (idwControlID == TMB_FIREWORK_CLEAR)
 	{
 		ClearFireWork();
 		return 1;
@@ -1833,7 +1822,7 @@ int TMFieldScene::OnControlEvent(unsigned int idwControlID, unsigned int idwEven
 	}
 	if (idwControlID == 12549)
 	{
-			SetVisiblePotal(0, 0);
+		CancelPortalSelection();
 		return 1;
 	}
 	if (idwControlID == 12545)
@@ -2059,12 +2048,6 @@ int TMFieldScene::OnControlEvent(unsigned int idwControlID, unsigned int idwEven
 	{
 		if (!idwEvent)
 			return TMFieldScene::OnMsgBoxEvent(4617, 0, dwServerTime);
-		if (m_pMessageBox && m_pMessageBox->m_dwMessage == 84)
-			m_pendingExtraction.Cancel();
-		m_nEntranceTicketSlot = -1;
-
-		if (g_nKeyType == 1)
-			m_pControlContainer->SetFocusedControl(m_pEditChat);
 		return 0;
 	}
 	if (idwControlID == 65716)
@@ -2191,11 +2174,7 @@ int TMFieldScene::OnControlEvent(unsigned int idwControlID, unsigned int idwEven
 	}
 	else if (idwControlID == 12547)
 	{
-		if (m_bAirmove_ShowUI == 1)
-			AirMove_ShowUI(0);
-
-		memset(&m_stPotalItem, 0, sizeof(m_stPotalItem));
-		SetVisiblePotal(0, 0);
+		CancelPortalSelection();
 		return 1;
 	}
 
@@ -2247,27 +2226,7 @@ ExtractedFlow TMFieldScene::OnCompatFieldControl(unsigned int& dwServerTime, uns
 		{ extractedResult = ToggleNativeCCMode(1); return ExtractedFlow::Return; }
 	case 319: // native magic C.C selector
 		{ extractedResult = ToggleNativeCCMode(2); return ExtractedFlow::Return; }
-	case 1375: // ItemMix1 run (Compositor)
-		DoCombine();
-		{ extractedResult = 1; return ExtractedFlow::Return; }
-	case 1376: // ItemMix1 close
-		SetVisibleMixItem(0);
-		{ extractedResult = 1; return ExtractedFlow::Return; }
-	case 6111: // ItemMix2 run (Aylin)
-		DoCombine2();
-		{ extractedResult = 1; return ExtractedFlow::Return; }
-	case 6146: // ItemMix3 run (Agatha)
-		DoCombine3();
-		{ extractedResult = 1; return ExtractedFlow::Return; }
-	case 6434: // ItemMix4 run (Tiny)
-		DoCombine4();
-		{ extractedResult = 1; return ExtractedFlow::Return; }
-	case 6482: // ItemMix5 run (Lindy/Odin)
-		DoCombine5();
-		{ extractedResult = 1; return ExtractedFlow::Return; }
-	case 6514: // ItemMix6 run (Ehre)
-		DoCombine6();
-		{ extractedResult = 1; return ExtractedFlow::Return; }
+
 	case 5744: // native main-menu button toggles flyout panel 292
 		if (auto panel = m_pControlContainer->FindControl(292))
 		{
@@ -2406,9 +2365,12 @@ ExtractedFlow TMFieldScene::OnCompatFieldControl(unsigned int& dwServerTime, uns
 		if (m_pQuestPanel)
 			SetQuestPanelVisible(m_pQuestPanel->IsVisible() == 0);
 		{ extractedResult = 0; return ExtractedFlow::Return; }
-	case 65795: // helper
-		if (auto panel = m_pControlContainer->FindControl(864))
-			panel->SetVisible(panel->IsVisible() == 0);
+	case B_HELP:
+		if (m_pHelpPanel)
+		{
+			m_pControlContainer->SetFocusedControl(0);
+			OnKeyHelp('h', 0);
+		}
 		{ extractedResult = 0; return ExtractedFlow::Return; }
 	case 65796: // system
 		if (m_pSystemPanel)
@@ -2511,18 +2473,15 @@ ExtractedFlow TMFieldScene::OnGambleButton(unsigned int& idwControlID, int& extr
 
 }
 
-// Extracted from TMFieldScene::OnControlEvent; behavior is unchanged.
 ExtractedFlow TMFieldScene::OnChatEditSubmit(unsigned int& dwServerTime, STRUCT_MOB*& pMobData, int& extractedResult)
 {
 	auto pEditChat = m_pEditChat;
-	if (!strlen(pEditChat->GetText()))
+	if (pEditChat->m_strComposeText[0])
+		{ extractedResult = 1; return ExtractedFlow::Return; }
+
+	if (!pEditChat->GetText()[0])
 	{
-		if (!g_nKeyType)
-		{
-			m_pEditChatPanel->SetVisible(0);
-			m_pChatPanel->SetVisible(1);
-			m_pControlContainer->SetFocusedControl(0);
-		}
+		CloseShortcutChatEditor();
 		{ extractedResult = 1; return ExtractedFlow::Return; }
 	}
 
@@ -2534,11 +2493,11 @@ ExtractedFlow TMFieldScene::OnChatEditSubmit(unsigned int& dwServerTime, STRUCT_
 	{
 		m_pMessagePanel->SetMessage(g_pMessageStringTable[33], 2000);
 		m_pMessagePanel->SetVisible(1, 1);
-		pEditChat->SetText((char*)"");
-		m_pControlContainer->SetFocusedControl(0);
 		{ extractedResult = 1; return ExtractedFlow::Return; }
 	}
 
+	char playerName[16]{};
+	player_mob_name::Decode(pMobData->MobName, playerName);
 	chat_submit::Remember(m_szLastChatList, pEditChat->GetText());
 
 	m_sChatIndex = 0;
@@ -2548,7 +2507,8 @@ ExtractedFlow TMFieldScene::OnChatEditSubmit(unsigned int& dwServerTime, STRUCT_
 	case chat_submit::LocalCommand::Clear:
 	{
 		pEditChat->SetText((char*)"");
-		m_pControlContainer->SetFocusedControl(0);
+		if (!g_nKeyType)
+			m_pControlContainer->SetFocusedControl(0);
 		{ extractedResult = 1; return ExtractedFlow::Return; }
 	}
 	case chat_submit::LocalCommand::Help:
@@ -2573,14 +2533,16 @@ ExtractedFlow TMFieldScene::OnChatEditSubmit(unsigned int& dwServerTime, STRUCT_
 		}
 
 		pEditChat->SetText((char*)"");
-		m_pControlContainer->SetFocusedControl(0);
+		if (!g_nKeyType)
+			m_pControlContainer->SetFocusedControl(0);
 		{ extractedResult = 1; return ExtractedFlow::Return; }
 	}
 	case chat_submit::LocalCommand::Fps:
 	{
 		g_pDevice->m_bDrawFPS = g_pDevice->m_bDrawFPS == 0;
 		pEditChat->SetText((char*)"");
-		m_pControlContainer->SetFocusedControl(0);
+		if (!g_nKeyType)
+			m_pControlContainer->SetFocusedControl(0);
 		UpdateScoreUI(0);
 		{ extractedResult = 1; return ExtractedFlow::Return; }
 	}
@@ -2588,14 +2550,16 @@ ExtractedFlow TMFieldScene::OnChatEditSubmit(unsigned int& dwServerTime, STRUCT_
 	{
 		g_pDevice->m_bShowEffects = !g_pDevice->m_bShowEffects;
 		pEditChat->SetText((char*)"");
-		m_pControlContainer->SetFocusedControl(0);
+		if (!g_nKeyType)
+			m_pControlContainer->SetFocusedControl(0);
 		{ extractedResult = 1; return ExtractedFlow::Return; }
 	}
 	case chat_submit::LocalCommand::EffectOld:
 	{
 		g_bHideSkillBuffEffect = !g_bHideSkillBuffEffect;
 		pEditChat->SetText((char*)"");
-		m_pControlContainer->SetFocusedControl(0);
+		if (!g_nKeyType)
+			m_pControlContainer->SetFocusedControl(0);
 		{ extractedResult = 1; return ExtractedFlow::Return; }
 	}
 	case chat_submit::LocalCommand::Exp:
@@ -2610,7 +2574,6 @@ ExtractedFlow TMFieldScene::OnChatEditSubmit(unsigned int& dwServerTime, STRUCT_
 			: ui_text::RowOr(g_UIString, ui_text::kShowExpOn, "Show Exp : ON"));
 
 		SysMsgChat(str);
-		pEditChat->SetText((char*)"");
 		{ extractedResult = 1; return ExtractedFlow::Return; }
 	}
 	case chat_submit::LocalCommand::None:
@@ -2619,10 +2582,10 @@ ExtractedFlow TMFieldScene::OnChatEditSubmit(unsigned int& dwServerTime, STRUCT_
 
 	unsigned int idwFontColor = chat_submit::kPlainColor;
 
-	char Chat[128]{};
+	char Chat[sizeof pEditChat->m_strText]{};
 	sprintf(Chat, "%s", pEditChat->GetText());
 	if (!BASE_CheckChatValid(Chat))
-		pEditChat->SetText(g_pMessageStringTable[1521]);
+		{ extractedResult = 1; return ExtractedFlow::Return; }
 
 	auto pPartyList = m_pPartyList;
 	auto pChatList = m_pChatList;
@@ -2632,10 +2595,7 @@ ExtractedFlow TMFieldScene::OnChatEditSubmit(unsigned int& dwServerTime, STRUCT_
 	{
 	case chat_submit::Prefix::Party:
 		if (pPartyList->m_nNumItem <= 0)
-		{
-			pEditChat->SetText((char*)"");
-			{ extractedResult = 0; return ExtractedFlow::Return; }
-		}
+			{ extractedResult = 1; return ExtractedFlow::Return; }
 		[[fallthrough]];
 	case chat_submit::Prefix::Dash:
 	case chat_submit::Prefix::DoubleDash:
@@ -2643,29 +2603,42 @@ ExtractedFlow TMFieldScene::OnChatEditSubmit(unsigned int& dwServerTime, STRUCT_
 	case chat_submit::Prefix::DoubleAt:
 		idwFontColor = route.color;
 		idx = route.idx;
-		InsertInChatList(pChatList, pMobData, pEditChat, idwFontColor, route.colorId, route.startIndex);
+		if (!InsertInChatList(pChatList, pMobData, pEditChat, idwFontColor, route.colorId, route.startIndex))
+			{ extractedResult = 1; return ExtractedFlow::Return; }
 		break;
 	case chat_submit::Prefix::Slash:
 	{
 		idx = route.idx;
+		constexpr std::string_view separators = " \t\r\n\v\f";
+		const std::string_view input = Chat + 1;
+		const auto nameStart = input.find_first_not_of(separators);
+		if (nameStart == std::string_view::npos)
+			{ extractedResult = 1; return ExtractedFlow::Return; }
+		const auto fields = input.substr(nameStart);
+		const auto nameEnd = fields.find_first_of(separators);
+		const auto name = fields.substr(0, nameEnd);
+		// Consume the field separator and keep the remaining message bytes.
+		const auto body = nameEnd == std::string_view::npos ? std::string_view{} : fields.substr(nameEnd + 1);
 		char str1[128]{};
-		sscanf(Chat, "/%127s", str1);
+		if (name.size() >= sizeof(str1))
+			{ extractedResult = 1; return ExtractedFlow::Return; }
+		bounded_text::Copy(str1, name.data(), name.size());
 
 		if (chat_submit::IsRelocate(str1, g_pMessageStringTable[234]))
 		{
-			if (!m_pAutoTrade->IsVisible())
-			{
-				sscanf(Chat, "/%127s %255s", str1, m_szSummoner2);
+			const auto targetStart = body.find_first_not_of(separators);
+			if (targetStart == std::string_view::npos || (m_pAutoTrade && m_pAutoTrade->IsVisible()))
+				{ extractedResult = 1; return ExtractedFlow::Return; }
+			const auto argument = body.substr(targetStart);
+			const auto target = argument.substr(0, argument.find_first_of(separators));
+			if (target.size() >= sizeof(MSG_MessageWhisper::MobName) ||
+				argument.find_first_not_of(separators, target.size()) != std::string_view::npos)
+				{ extractedResult = 1; return ExtractedFlow::Return; }
 
-				m_cLastRelo = 2;
-				m_dwLastRelo = g_pTimerManager->GetServerTime();
-
-				pEditChat->SetText((char*)"");
-
-				m_pControlContainer->SetFocusedControl(0);
-				m_pEditChatPanel->SetVisible(0);
-				m_pChatPanel->SetVisible(0);
-			}
+			bounded_text::Copy(m_szSummoner2, target.data(), target.size());
+			m_cLastRelo = 2;
+			m_dwLastRelo = g_pTimerManager->GetServerTime();
+			m_pendingReloDraft = pEditChat->GetText();
 			{ extractedResult = 1; return ExtractedFlow::Return; }
 		}
 
@@ -2704,12 +2677,7 @@ ExtractedFlow TMFieldScene::OnChatEditSubmit(unsigned int& dwServerTime, STRUCT_
 		chat_submit::Remember(m_szWhisperList, str1);
 
 		m_sWhisperIndex = 0;
-		auto pChatText = pEditChat->GetText();
-		char* str = &pChatText[strlen(str1) + 1];
-		if (str[0])
-		{
-			snprintf(stMsgWhisper.String, sizeof(stMsgWhisper.String), "%s", &pChatText[strlen(str1) + 2]);
-		}
+		bounded_text::Copy(stMsgWhisper.String, body.data(), body.size());
 
 		BASE_TransCurse(stMsgWhisper.String);
 
@@ -2724,8 +2692,6 @@ ExtractedFlow TMFieldScene::OnChatEditSubmit(unsigned int& dwServerTime, STRUCT_
 		{
 			if (chat_submit::IsBlockedByProgress(m_pMyHuman->m_fProgressRate))
 				{ extractedResult = 1; return ExtractedFlow::Return; }
-
-			SendPacket({reinterpret_cast<MSG_STANDARD*>(&stMsgWhisper)->Type, reinterpret_cast<char*>(&stMsgWhisper), sizeof(stMsgWhisper)});
 		}
 		break;
 		case chat_submit::Command::Kingdom:
@@ -2736,13 +2702,7 @@ ExtractedFlow TMFieldScene::OnChatEditSubmit(unsigned int& dwServerTime, STRUCT_
 			m_stLastWhisper = stMsgWhisper;
 			m_cLastWhisper = 1;
 			m_dwLastWhisper = g_pTimerManager->GetServerTime();
-		}
-		break;
-		case chat_submit::Command::Speaker:
-		{
-			sprintf(stMsgWhisper.MobName, "%s", chat_submit::ServerKeyword(command));
-			strcpy(m_cWhisperName, g_pMessageStringTable[389]);
-			SendPacket({reinterpret_cast<MSG_STANDARD*>(&stMsgWhisper)->Type, reinterpret_cast<char*>(&stMsgWhisper), sizeof(stMsgWhisper)});
+			m_pendingWhisperDraft = pEditChat->GetText();
 		}
 		break;
 		case chat_submit::Command::GuildCreate:
@@ -2759,8 +2719,6 @@ ExtractedFlow TMFieldScene::OnChatEditSubmit(unsigned int& dwServerTime, STRUCT_
 				m_pMessagePanel->SetVisible(1, 1);
 				{ extractedResult = 1; return ExtractedFlow::Return; }
 			}
-			sprintf(stMsgWhisper.MobName, "%s", chat_submit::ServerKeyword(command));
-			SendPacket({reinterpret_cast<MSG_STANDARD*>(&stMsgWhisper)->Type, reinterpret_cast<char*>(&stMsgWhisper), sizeof(stMsgWhisper)});
 		}
 		break;
 		case chat_submit::Command::GuildHandover:
@@ -2771,23 +2729,8 @@ ExtractedFlow TMFieldScene::OnChatEditSubmit(unsigned int& dwServerTime, STRUCT_
 				m_pMessagePanel->SetVisible(1, 1);
 				{ extractedResult = 1; return ExtractedFlow::Return; }
 			}
-			sprintf(stMsgWhisper.MobName, "%s", chat_submit::ServerKeyword(command));
-			SendPacket({reinterpret_cast<MSG_STANDARD*>(&stMsgWhisper)->Type, reinterpret_cast<char*>(&stMsgWhisper), sizeof(stMsgWhisper)});
 		}
 		break;
-		case chat_submit::Command::CitizenshipLeave:
-		case chat_submit::Command::GuildWar:
-		case chat_submit::Command::ItemLock:
-		case chat_submit::Command::ItemUnlock:
-		{
-			sprintf(stMsgWhisper.MobName, "%s", chat_submit::ServerKeyword(command));
-			SendPacket({reinterpret_cast<MSG_STANDARD*>(&stMsgWhisper)->Type, reinterpret_cast<char*>(&stMsgWhisper), sizeof(stMsgWhisper)});
-		}
-		break;
-		case chat_submit::Command::ServerQuery:
-			// /srv <channel> belongs to the server's channel-transfer handler.
-			SendPacket({reinterpret_cast<MSG_STANDARD*>(&stMsgWhisper)->Type, reinterpret_cast<char*>(&stMsgWhisper), sizeof(stMsgWhisper)});
-			break;
 		case chat_submit::Command::Nickname:
 		{
 			if (chat_submit::IsBlockedByProgress(m_pMyHuman->m_fProgressRate))
@@ -2796,30 +2739,37 @@ ExtractedFlow TMFieldScene::OnChatEditSubmit(unsigned int& dwServerTime, STRUCT_
 			// The server also bounds direct requests. Do not suppress identical
 			// text: /tab2..9 may change only its color, or clear an empty label.
 			stMsgWhisper.String[25] = 0;
-			tab_label::CopyText(g_TempNick, stMsgWhisper.String);
-
-			SendPacket({reinterpret_cast<MSG_STANDARD*>(&stMsgWhisper)->Type, reinterpret_cast<char*>(&stMsgWhisper), sizeof(stMsgWhisper)});
 		}
 		break;
-		case chat_submit::Command::Whisper:
-			SendPacket({reinterpret_cast<MSG_STANDARD*>(&stMsgWhisper)->Type, reinterpret_cast<char*>(&stMsgWhisper), sizeof(stMsgWhisper)});
+		default:
 			break;
 		}
 
-		const bool isReply = chat_submit::IsReplyAlias(str1);
-		if (isReply)
-			snprintf(str1, sizeof(str1), "%s", g_pMessageStringTable[61]); // a resource row is text, not a format
+		if (command != chat_submit::Command::Kingdom)
+		{
+			if (const char* keyword = chat_submit::ServerKeyword(command))
+				sprintf(stMsgWhisper.MobName, "%s", keyword);
+
+			const bool accepted = command == chat_submit::Command::ServerQuery
+				? RequestChannelTransfer(stMsgWhisper)
+				: SendPacket({stMsgWhisper.Header.Type, reinterpret_cast<char*>(&stMsgWhisper), sizeof(stMsgWhisper)});
+			if (!accepted)
+				{ extractedResult = 1; return ExtractedFlow::Return; }
+			if (command == chat_submit::Command::Nickname)
+				tab_label::CopyText(g_TempNick, stMsgWhisper.String);
+			if (command == chat_submit::Command::Speaker)
+				strcpy(m_cWhisperName, g_pMessageStringTable[389]);
+			pEditChat->SetText(nullptr);
+		}
+
 		const auto formatWhisperRow = [&](const char* body) {
-			if (isReply)
-				sprintf(istrText, "[%s] [%s]> %s", g_pObjectManager->m_stMobData.MobName, str1, body);
-			else
-				sprintf(istrText, "[%s] : %s> %s", g_pObjectManager->m_stMobData.MobName, str1, body);
+			bounded_text::Format(istrText, "[%s] : %s> %s", playerName, str1, body);
 		};
 		formatWhisperRow(stMsgWhisper.String);
 
 		// The first row shows the head of the message and the second row only
 		// the rest, each as one owned item (no unowned or repeated row).
-		const size_t len = strlen(istrText) + strlen(pMobData->MobName);
+		const size_t len = strlen(istrText) + strlen(playerName);
 		const size_t maxLen = 55;
 		const char* tail = "";
 		char head[128]{};
@@ -2846,26 +2796,26 @@ ExtractedFlow TMFieldScene::OnChatEditSubmit(unsigned int& dwServerTime, STRUCT_
 
 		BASE_TransCurse(stMsgChat.String);
 
-		pEditChat->SetText((char*)"");
-
-		SendPacket({reinterpret_cast<MSG_STANDARD*>(&stMsgChat)->Type, reinterpret_cast<char*>(&stMsgChat), sizeof(stMsgChat)});
+		if (!SendPacket({stMsgChat.Header.Type, reinterpret_cast<char*>(&stMsgChat), sizeof(stMsgChat)}))
+			{ extractedResult = 1; return ExtractedFlow::Return; }
+		pEditChat->SetText(nullptr);
 
 		// A long line is a head row and a tail row. The second row was built
 		// from the tail but the head item was added again: the list rejected
 		// the duplicate and the tail item (with its font texture) leaked.
-		const size_t len = strlen(stMsgChat.String) + strlen(pMobData->MobName);
+		const size_t len = strlen(stMsgChat.String) + strlen(playerName);
 		const size_t maxLen = 40;
 		const char* tail = "";
 		if (len <= maxLen)
 		{
-			sprintf(istrText, "[%s]> %s", pMobData->MobName, stMsgChat.String);
+			sprintf(istrText, "[%s]> %s", playerName, stMsgChat.String);
 		}
 		else
 		{
 			char head[128]{};
 			tail = chat_rows::Split(stMsgChat.String,
 				chat_rows::CutAt(maxLen, IsClearString(stMsgChat.String, maxLen - 1) != 0), head);
-			sprintf(istrText, "[%s]> %s", g_pObjectManager->m_stMobData.MobName, head);
+			sprintf(istrText, "[%s]> %s", playerName, head);
 		}
 		const float rowWidth = len <= maxLen ? 300.0f : 280.0f;
 		chat_rows::Add(pChatList, istrText, tail, [&](const char* row) {
@@ -2891,6 +2841,29 @@ ExtractedFlow TMFieldScene::OnChatEditSubmit(unsigned int& dwServerTime, STRUCT_
 		m_pMyHuman->SetChatMessage(istrText);
 	{ extractedResult = 0; return ExtractedFlow::Return; }
 
+}
+
+void TMFieldScene::CloseShortcutChatEditor()
+{
+	if (g_nKeyType || !m_pEditChat || !m_pControlContainer ||
+		m_pControlContainer->m_pFocusControl != m_pEditChat || m_pControlContainer->ActiveMessageBox())
+		return;
+
+	m_pControlContainer->SetFocusedControl(nullptr);
+	m_pEditChat->SetVisible(0);
+	// The 7.48 resource shares this panel with the chat bar and history.
+	if (m_pEditChatPanel && m_pEditChatPanel != m_pChatPanel)
+		m_pEditChatPanel->SetVisible(0);
+}
+
+bool TMFieldScene::FinishDelayedChatSubmit(bool accepted, std::string& pendingDraft)
+{
+	const bool clearDraft = accepted && !pendingDraft.empty() && m_pEditChat &&
+		!m_pEditChat->m_strComposeText[0] && pendingDraft == m_pEditChat->GetText();
+	if (clearDraft)
+		m_pEditChat->SetText(nullptr);
+	pendingDraft.clear();
+	return clearDraft;
 }
 
 // Extracted from TMFieldScene::OnControlEvent; behavior is unchanged.
@@ -2936,10 +2909,8 @@ ExtractedFlow TMFieldScene::OnMoneyButton(int& extractedResult)
 		m_pControlContainer->SetFocusedControl(pEdit);
 		m_pInputGoldPanel->SetVisible(1);
 	}
-	else
-	{
-		m_pInputGoldPanel->SetVisible(0);
-	}
+	else if (m_pInputGoldPanel->IsVisible())
+		SetInVisibleInputCoin();
 
 	if (m_pChatSelectPanel)
 		m_pChatSelectPanel->SetVisible(0);
@@ -3659,8 +3630,14 @@ ExtractedFlow TMFieldScene::OnAutoTradeRun(int& extractedResult)
 // Extracted from TMFieldScene::OnControlEvent; behavior is unchanged.
 ExtractedFlow TMFieldScene::OnPortalButton(int& extractedResult)
 {
-	if (!m_pPotalList || !m_pMyHuman)
+	if (!m_pPotalPanel || !m_pPotalPanel->IsVisible() || !m_pPotalList || !m_pMyHuman)
 		{ extractedResult = 1; return ExtractedFlow::Return; }
+	if (m_pMyHuman->m_cDie || m_pMyHuman->m_stScore.CurHP <= 0)
+	{
+		CancelPortalSelection();
+		extractedResult = 1;
+		return ExtractedFlow::Return;
+	}
 	if (m_bAirmove_ShowUI == 1)
 	{
 		if (AirMove_Start(m_pPotalList->GetSelectedIndex()))
@@ -3739,17 +3716,20 @@ int TMFieldScene::OnCharEvent(char iCharCode, int lParam)
 	// FieldScene2 does not create the full message-box graph used by the
 	// newer source tree.  Keyboard input must remain safe while compatibility
 	// mode is active instead of dereferencing an absent optional control.
-	if (m_pMessageBox && m_pMessageBox->IsVisible() == 1
+	if (m_pMessageBox && m_pControlContainer->ActiveMessageBox() == m_pMessageBox
 		&& (m_pMessageBox->m_dwMessage == 601 || m_pMessageBox->m_dwMessage == MSG_PlayerChallenge_Opcode)
-		&& iCharCode == 13)
+		&& iCharCode == VK_RETURN)
 	{
 		return 1;
 	}
+	if (m_pControlContainer->OnModalCharEvent(iCharCode, lParam))
+		return 1;
 
 	// ESC belongs to the scene's window lifecycle, even while chat has focus.
 	if (iCharCode == 27)
 	{
-		OnESC();
+		if (!(lParam & (1L << 30)))
+			OnESC();
 		return 1;
 	}
 	if (TMScene::OnCharEvent(iCharCode, lParam) == 1)
@@ -3864,6 +3844,19 @@ int TMFieldScene::OnMouseEvent(unsigned int dwFlags, unsigned int wParam, int nX
 
 int TMFieldScene::OnPacketEvent(unsigned int dwCode, char* buf)
 {
+	if (g_pCurrentScene != this)
+		return 0;
+	if (buf && dwCode == MSG_MessagePanel_Opcode &&
+		HandleChannelTransferRefusal(*reinterpret_cast<const MSG_MessagePanel*>(buf)))
+		return 1;
+	if (buf && m_channelTransferTarget)
+	{
+		if (m_channelTransferTarget->generation != g_pSocketManager->ConnectionGeneration() ||
+			ExpireChannelTransfer() ||
+			HandleChannelTransferNotice(*reinterpret_cast<const MSG_STANDARD*>(buf)))
+			return 1;
+	}
+
 	// The 7.48 compatibility layer changes resource bindings, not gameplay
 	// protocol.  Dispatch every proven opcode through the normal handler table;
 	// dropping the default cases here disabled inventory, stats, shops and NPCs.
@@ -3904,8 +3897,8 @@ int TMFieldScene::OnPacketEvent(unsigned int dwCode, char* buf)
 		return OnPacketMessageWhisper(reinterpret_cast<MSG_MessageWhisper*>(pStd));
 	case 0x301:
 		return OnPacketNewBuyCash(pStd);
-	case 0x7B1:
-		return OnPacketLongMessagePanel(reinterpret_cast<MSG_LongMessagePanel*>(pStd));
+	case field_notice::LongPanelOpcode:
+		return OnPacketLongMessagePanel(pStd);
 	case 0x3B2:
 		return OnPacketReqSummon(reinterpret_cast<MSG_ReqSummon*>(pStd));
 	case 0x3B3:
@@ -3916,11 +3909,9 @@ int TMFieldScene::OnPacketEvent(unsigned int dwCode, char* buf)
 		return OnPacketCNFCharacterLogout(pStd);
 	case MSG_CNFRemoveServer_Opcode:
 		return OnPacketCNFRemoveServer(reinterpret_cast<MSG_CNFRemoveServer*>(pStd));
-	case 0x10A:
-		// Opcode 0x10A is the normal account-login confirmation here. Casting it
-		// as the channel-migration aggregate shifts SelChar by sixteen bytes.
+	case MSG_CNFAccountLogin_Opcode:
 		return OnPacketCNFAccountLogin(reinterpret_cast<MSG_CNFAccountLogin*>(pStd));
-	case 0x114:
+	case MSG_CNFCharacterLogin_Opcode:
 		return OnPacketCNFCharacterLogin(reinterpret_cast<MSG_CNFCharacterLogin*>(pStd));
 	case MSG_ItemSold_Opcode:
 		return OnPacketItemSold(reinterpret_cast<MSG_STANDARDPARM2*>(pStd));
@@ -3959,8 +3950,8 @@ int TMFieldScene::OnPacketEvent(unsigned int dwCode, char* buf)
 	case MSG_RemoveParty_Opcode:
 		return OnPacketRemoveParty(reinterpret_cast<MSG_RemoveParty*>(pStd));
 		break;
-	case 0x292:
-		return OnPacketSetHpMode(reinterpret_cast<MSG_SetHpMode*>(pStd));
+	case field_notice::HpModeOpcode:
+		return OnPacketSetHpMode(pStd);
 		break;
 	case 0x18D:
 		return OnPacketReqChallange(pStd);
@@ -4068,7 +4059,11 @@ int TMFieldScene::OnPacketEvent(unsigned int dwCode, char* buf)
 
 int TMFieldScene::FrameMove(unsigned int dwServerTime)
 {
+	if (ExpireChannelTransfer())
+		return 1;
+
 	TickPremiumNell();
+	TickNpcInteractions();
 	if (g_pObjectManager && g_pObjectManager->m_stMobData.CurrentScore.CurHP > 0)
 		m_bRespawnPromptOffered = false;
 	auto recallDeadPlayer = [&](unsigned int now)
@@ -4104,18 +4099,6 @@ int TMFieldScene::FrameMove(unsigned int dwServerTime)
 	dwServerTime = g_pTimerManager->GetServerTime();
 	if (g_pSoundManager && dwServerTime - TMHouse::m_dwVisibleWaterFall >= 2 * TMHouse::WaterfallRefreshMs)
 		g_pSoundManager->StopSound(TMHouse::WaterfallSound);
-	// A nearby BerialGuard refreshes its aura every rendered frame. Once none
-	// does, return to the ground's own light state and reapply the weather the
-	// server sent last (also while the aura was active).
-	if (m_berielAura.Release(dwServerTime))
-	{
-		if (m_pGround)
-			RenderDevice::m_bDungeon = m_pGround->m_bDungeon;
-		if (m_pMyHuman)
-			SetWeather(m_berielAura.server);
-		else
-			g_nWeather = m_berielAura.Effective();
-	}
 	// Consume the last completed entity hover pass before the base scene
 	// clears m_pMouseOverHuman and submits controls for this frame.
 	UpdateCompatObservedAffects();
@@ -4158,6 +4141,7 @@ int TMFieldScene::FrameMove(unsigned int dwServerTime)
 	UpdateMainMenuSelector();
 	SGridControl::RefreshDynamicTooltip(*this, timeGetTime());
 	TMScene::FrameMove(dwServerTime);
+	UpdateBerialAura(dwServerTime);
 	UpdateWeatherEffects();
 	UpdateZoneMusic();
 	UpdateKefraDeathEffects(dwServerTime);
@@ -4411,19 +4395,7 @@ int TMFieldScene::TimeDelay(unsigned int dwServerTime)
 				stWhisper.Header.Type = MSG_MessageWhisper_Opcode;
 				sprintf(stWhisper.MobName, "srv");
 				sprintf(stWhisper.String, "%d", m_nServerMove);
-				if (!ChannelTransferPending(timeGetTime()))
-				{
-					m_pendingChannelTransfer.reset();
-					m_bMsgRemoveServer = 0;
-					m_stRemoveServer = {};
-					if (SendOneMessage((char*)&stWhisper, sizeof(stWhisper)))
-						m_pendingChannelTransfer = PendingChannelTransfer{timeGetTime(), m_nServerMove};
-					else
-					{
-						m_pMessagePanel->SetMessage(g_pMessageStringTable[8], 4000);
-						m_pMessagePanel->SetVisible(1, 1);
-					}
-				}
+				RequestChannelTransfer(stWhisper);
 				m_nServerMove = 0;
 			}
 			else
@@ -4480,8 +4452,10 @@ int TMFieldScene::TimeDelay(unsigned int dwServerTime)
 			stMsgImp.Header.ID = g_pObjectManager->m_dwCharID;
 			stMsgImp.Header.Type = MSG_MessageWhisper_Opcode;
 			sprintf(stMsgImp.MobName, "relo");
-			sprintf(stMsgImp.String, "%s", m_szSummoner2);
-			SendPacket({reinterpret_cast<MSG_STANDARD*>(&stMsgImp)->Type, reinterpret_cast<char*>(&stMsgImp), sizeof(stMsgImp)});
+			bounded_text::Copy(stMsgImp.String, m_szSummoner2, sizeof(m_szSummoner2));
+			const bool accepted = SendPacket({stMsgImp.Header.Type, reinterpret_cast<char*>(&stMsgImp), sizeof(stMsgImp)});
+			if (FinishDelayedChatSubmit(accepted, m_pendingReloDraft))
+				CloseShortcutChatEditor();
 			m_cLastRelo = 0;
 		}
 		else
@@ -4510,8 +4484,10 @@ int TMFieldScene::TimeDelay(unsigned int dwServerTime)
 		}
 		if (scene_countdown::IsPast(dwServerTime, m_dwLastWhisper, 5000) && m_cLastWhisper == 1)
 		{
-			SendOneMessage((char*)&m_stLastWhisper, sizeof(m_stLastWhisper));
+			const bool accepted = SendOneMessage(reinterpret_cast<char*>(&m_stLastWhisper), sizeof(m_stLastWhisper));
+			FinishDelayedChatSubmit(accepted, m_pendingWhisperDraft);
 			memset((char*)&m_stLastWhisper, 0, sizeof(m_stLastWhisper));
+			m_cLastWhisper = 0;
 			m_dwLastWhisper = 0;
 			return 1;
 		}
@@ -4539,6 +4515,22 @@ int TMFieldScene::OnMsgBoxEvent(unsigned int idwControlID, unsigned int idwEvent
 {
 	if (!m_pMessageBox || !m_pMyHuman || !m_pControlContainer || !g_pObjectManager)
 		return 1;
+
+	const auto message = m_pMessageBox->m_dwMessage;
+	if ((m_pMyHuman->m_cDie == 1 && (m_pMessageBox->m_npcTarget ||
+		(message != 11 && message != death_motion::ResurrectionSkill))) ||
+		(m_pMessageBox->m_npcTarget && !IsNpcInInteractionRange(m_pMessageBox->m_npcTarget)))
+	{
+		CancelFieldConfirmation();
+		return 1;
+	}
+
+	if (const int mixIndex = NativeMixIndexForControl(m_pMessageBox->m_dwMessage))
+	{
+		m_pMessageBox->m_dwMessage = 0;
+		DoNativeMix(mixIndex);
+		return 1;
+	}
 
 	switch (m_pMessageBox->m_dwMessage)
 	{
@@ -4610,85 +4602,42 @@ int TMFieldScene::OnMsgBoxEvent(unsigned int idwControlID, unsigned int idwEvent
 		stApplyBonus.Header.ID = m_pMyHuman->m_dwID;
 		stApplyBonus.Header.Type = MSG_ApplyBonus_Opcode;
 		stApplyBonus.BonusType = 2;
-		stApplyBonus.Detail = m_pMessageBox->m_dwArg >> 16;
-		stApplyBonus.TargetID = m_pMessageBox->m_dwArg;
+		stApplyBonus.Detail = static_cast<short>(m_pMessageBox->m_dwArg);
+		stApplyBonus.TargetID = static_cast<unsigned short>(m_pMessageBox->m_npcTarget);
 		SendPacket({reinterpret_cast<MSG_STANDARD*>(&stApplyBonus)->Type, reinterpret_cast<char*>(&stApplyBonus), sizeof(stApplyBonus)});
 	}
 	break;
-	case 6193:
-	case 6194:
-	case 6195:
-	case 6196:
+	case TMB_HELLSTORE_SELECT_1:
+	case TMB_HELLSTORE_SELECT_2:
+	case TMB_HELLSTORE_SELECT_3:
+	case TMB_HELLSTORE_SELECT_4:
 	{
-		char Value = 0;
-		int GridX = 0;
-		int GridY = 0;
-		if (m_pMessageBox->m_dwMessage == 6193 || m_pMessageBox->m_dwMessage == 6196)
+		if (!g_pObjectManager || !m_pMyHuman || !m_pGridInv || !m_pHellgateStore ||
+			!m_pHellgateStore->IsVisible() || !m_dwHellStoreID || m_pMessageBox->m_dwArg != m_dwHellStoreID)
+			break;
+
+		// The server places each purchase in one logical Carry slot. The item
+		// icon size and the wire-only final slot do not affect placement.
+		const auto& carry = g_pObjectManager->m_stMobData.Carry;
+		for (int slot = 0; slot < MAX_VISIBLE_CARRY; ++slot)
 		{
-			GridX = 2;
-			GridY = 4;
-			if (m_pMessageBox->m_dwMessage == 6193)
-				Value = 1;
-			else
-				Value = 4;
-		}
-		else if (m_pMessageBox->m_dwMessage == 6194)
-		{
-			GridX = 2;
-			GridY = 3;
-			Value = 2;
-		}
-		if (m_pMessageBox->m_dwMessage == 6195)
-		{
-			GridX = 1;
-			GridY = 1;
-			Value = 3;
+			if (carry[slot].sIndex != 0)
+				continue;
+
+			MSG_HellBuy stHellBuy{};
+			stHellBuy.Header.ID = m_pMyHuman->m_dwID;
+			stHellBuy.Header.Type = 701;
+			stHellBuy.TargetID = m_pMessageBox->m_dwArg;
+			stHellBuy.TargetCarryPos = static_cast<short>(m_pMessageBox->m_dwMessage - TMB_HELLSTORE_SELECT_1 + 1);
+			stHellBuy.MyCarryPos = static_cast<short>(slot);
+			SendPacket({stHellBuy.Header.Type, reinterpret_cast<char*>(&stHellBuy), sizeof(stHellBuy)});
+			GetSoundAndPlay(336, 0, 0);
+			return 1;
 		}
 
-		// The 7.48 recipient slot comes from its single 9x7 Carry grid.  Keep the
-		// paged search only for TMProject's newer UI resources.
-		const int carryPages = 1;
-		for (int i = 0; i < carryPages; ++i)
-		{
-			SGridControl* pMyGrid = m_pGridInv;
-
-			IVector2 vecGrid = pMyGrid->CanAddItemInEmpty(GridX, GridY);
-
-			if (vecGrid.x > -1 && vecGrid.y > -1)
-			{
-				MSG_HellBuy stHellBuy{};
-
-				stHellBuy.Header.ID = m_pMyHuman->m_dwID;
-				stHellBuy.Header.Type = 701;
-				stHellBuy.TargetID = m_pMessageBox->m_dwArg;
-				stHellBuy.TargetCarryPos = static_cast<unsigned char>(Value);
-				stHellBuy.MyCarryPos = vecGrid.x + 9 * vecGrid.y;
-
-				SendPacket({reinterpret_cast<MSG_STANDARD*>(&stHellBuy)->Type, reinterpret_cast<char*>(&stHellBuy), sizeof(stHellBuy)});
-
-				if (g_pSoundManager)
-				{
-					auto pSoundData = g_pSoundManager->GetSoundData(336);
-
-					if (pSoundData)
-						pSoundData->Play(0, 0);
-				}
-				return 1;
-			}
-		}
-
-		auto pItem = new SListBoxItem(g_pMessageStringTable[1], 0xFFFFAAAA, 0.0f, 0.0f, 300.0f, 16.0f, 0, 0x77777777u, 1u, 0);
-
-		if (pItem)
-			m_pChatList->AddItem(pItem);
-
-		if (g_pSoundManager)
-		{
-			auto pSoundData = g_pSoundManager->GetSoundData(33);
-
-			if (pSoundData)
-				pSoundData->Play(0, 0);
-		}
+		if (m_pChatList)
+			m_pChatList->AddItem(new SListBoxItem(g_pMessageStringTable[1], 0xFFFFAAAA, 0.0f, 0.0f, 300.0f, 16.0f, 0, 0x77777777u, 1u, 0));
+		GetSoundAndPlay(33, 0, 0);
 	}
 	break;
 	case 816:
@@ -4747,9 +4696,6 @@ int TMFieldScene::OnMsgBoxEvent(unsigned int idwControlID, unsigned int idwEvent
 			m_pMessagePanel->SetMessage(g_pMessageStringTable[38], 2000);
 			m_pMessagePanel->SetVisible(1, 1);
 		}
-
-		if (g_nKeyType == 1)
-			m_pControlContainer->SetFocusedControl(m_pEditChat);
 
 		m_pMessageBox->SetVisible(0);
 		return 1;
@@ -4859,17 +4805,11 @@ int TMFieldScene::OnMsgBoxEvent(unsigned int idwControlID, unsigned int idwEvent
 
 		stParam.Header.ID = g_pObjectManager->m_dwCharID;
 		stParam.Header.Type = MSG_ChallengeConfirm_Opcode;
-		stParam.Parm1 = m_dwTID;
+		stParam.Parm1 = m_pMessageBox->m_npcTarget;
 		stParam.Parm2 = 0;
 		SendPacket({reinterpret_cast<MSG_STANDARD*>(&stParam)->Type, reinterpret_cast<char*>(&stParam), sizeof(stParam)});
 	}
 	break;
-	case 65859:
-		DoCombine();
-		break;
-	case 6434:
-		DoCombine4();
-		break;
 	case 51:
 	{
 		MSG_UseNPC stQuest{};
@@ -4921,7 +4861,7 @@ int TMFieldScene::OnMsgBoxEvent(unsigned int idwControlID, unsigned int idwEvent
 	{
 		auto saleGrid = m_pHellgateStore && m_pHellgateStore->IsVisible()
 			? m_pGridHellStore : m_pGridShop;
-		if (m_pGridInv == nullptr || saleGrid == nullptr || m_pMyHuman == nullptr)
+		if (m_pGridInv == nullptr || saleGrid == nullptr || !saleGrid->m_dwMerchantID || m_pMyHuman == nullptr)
 		{
 			SGridControl::m_pSellItem = nullptr;
 			return 1;
@@ -4958,7 +4898,7 @@ int TMFieldScene::OnMsgBoxEvent(unsigned int idwControlID, unsigned int idwEvent
 				DestPage = 0;
 
 			MSG_QuotedSale stSell{};
-			if (!WYD748_BuildQuotedSale(this, SGridControl::m_pSellItem,
+			if (!WYD748_BuildQuotedSale(this, *pSellItem->m_pItem,
 				saleGrid->m_dwMerchantID, sDestType, DestPage + sDestPos, stSell))
 			{
 				SGridControl::m_pSellItem = nullptr;
@@ -4987,70 +4927,12 @@ int TMFieldScene::OnMsgBoxEvent(unsigned int idwControlID, unsigned int idwEvent
 		const auto slot = m_pMessageBox->m_dwArg;
 		const STRUCT_ITEM* live = slot < MAX_VISIBLE_CARRY
 			? &g_pObjectManager->m_stMobData.Carry[slot] : nullptr;
-		if (!m_pendingExtraction.Take(static_cast<int>(slot), live))
+		if (!m_pendingBargain.Take(static_cast<int>(slot), live))
 			return 1;
 
-		unsigned int dwServerTime = g_pTimerManager->GetServerTime();
-		if ((dwServerTime - m_dwOldAttackTime) < 1000)
-			return 1;
-
-		// Skill 83 has a Mastery[] slot only for its own class; other classes
-		// use zero instead of reading past Mastery[4].
-		const int masterySlot = mastery_index::ForSkill(83, g_pObjectManager->m_stMobData.Class);
-		const int nMastery = masterySlot >= 0
-			? g_pObjectManager->m_stMobData.CurrentScore.Mastery[masterySlot] : 0;
-
-		if (BASE_GetManaSpent(
-			83,
-			(unsigned char)g_pObjectManager->m_stMobData.CurrentScore.SaveMana,
-			nMastery) <= static_cast<long long>(g_pObjectManager->m_stMobData.CurrentScore.CurMP))
-		{
-			MSG_AttackOne stAttack{};
-
-			stAttack.Header.Type = MSG_Attack_One_Opcode;
-			stAttack.Header.ID = m_pMyHuman->m_dwID;
-			stAttack.AttackerID = m_pMyHuman->m_dwID;
-			stAttack.PosX = m_stMoveStop.NextX;
-			stAttack.TargetX = stAttack.PosX;
-			stAttack.PosY = m_stMoveStop.NextY;
-			stAttack.TargetY = stAttack.PosY;
-			stAttack.CurrentMp = -1;
-			stAttack.SkillIndex = 83;
-			stAttack.SkillParm = 0;
-			stAttack.Motion = -1;
-			if (!SendOneMessage(reinterpret_cast<char*>(&stAttack), sizeof(stAttack)))
-				return 1;
-			m_dwOldAttackTime = dwServerTime;
-			m_dwSkillLastTime[83] = dwServerTime;
-
-			MSG_Sell stSell{};
-
-			stSell.Header.ID = m_pMyHuman->m_dwID;
-			stSell.Header.Type = 724;
-			stSell.MyType = 1;
-			stSell.MyPos = static_cast<short>(slot);
-
-			if (!SendOneMessage(reinterpret_cast<char*>(&stSell), sizeof(stSell)))
-				return 1;
-
-			if (auto* skin = m_pMyHuman->m_pSkinMesh)
-				for (auto* swing : skin->m_pSwingEffect)
-					if (swing)
-						swing->m_cGoldPiece = 1;
-			break;
-		}
-
-		auto pItem = new SListBoxItem(g_pMessageStringTable[30], 0xFFFFAAAA, 0.0f, 0.0f, 300.0f, 16.0f, 0, 0x77777777u, 1u, 0);
-
-		if (pItem)
-			m_pChatList->AddItem(pItem);
-
-		if (g_pSoundManager)
-		{
-			auto pSoundData = g_pSoundManager->GetSoundData(33);
-			if (pSoundData)
-				pSoundData->Play(0, 0);
-		}
+		MSG_QuotedSale sale{};
+		if (WYD748_BuildQuotedSale(this, *live, 0, 1, slot, sale))
+			SendOneMessage(reinterpret_cast<char*>(&sale), sizeof(sale));
 	}
 	break;
 	default:

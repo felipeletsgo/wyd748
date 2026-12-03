@@ -13,7 +13,7 @@ CREATE TABLE IF NOT EXISTS npc_definitions (
     updated_at      timestamptz NOT NULL DEFAULT now(),
     reason          text NOT NULL DEFAULT '',
     PRIMARY KEY (channel_id, npc_key),
-    CHECK (npc_key = lower(npc_name)),
+    CONSTRAINT npc_definitions_exact_name_check CHECK (npc_key = npc_name),
     CHECK (overridden OR definition_json = source_json)
 );
 
@@ -31,11 +31,8 @@ CREATE TABLE IF NOT EXISTS npc_definition_revisions (
     reason          text NOT NULL CHECK (reason <> ''),
     restored_source boolean NOT NULL DEFAULT false,
     created_at      timestamptz NOT NULL DEFAULT now(),
-    CHECK (npc_key = lower(npc_name))
+    CONSTRAINT npc_definition_revisions_exact_name_check CHECK (npc_key = npc_name)
 );
 
 CREATE INDEX IF NOT EXISTS npc_definition_revisions_channel_id_idx
     ON npc_definition_revisions(channel_id, id);
-
-INSERT INTO schema_migrations(version) VALUES (13)
-ON CONFLICT (version) DO NOTHING;

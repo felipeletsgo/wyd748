@@ -236,7 +236,7 @@ void TMHuman::CheckWeapon(short sIndexL, short sIndexR)
                 return;
             }
 
-            if (!m_nSkinMeshType)
+            if (m_pSkinMesh->m_nBoneAniIndex == 0)
             {
                 if (!m_cMount)
                 {

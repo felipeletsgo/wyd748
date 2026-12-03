@@ -39,5 +39,5 @@ func TestClientEquipProjectionReturnsEmptyEquipmentForNilCharacter(t *testing.T)
 }
 
 func TestFinalizeIronSpearSecondaryIgnoresMissingPlayerTarget(t *testing.T) {
-	(&World{}).finalizeIronSpearSecondary(nil, ironSpearSecondaryResult{ok: true})
+	(&World{}).publishIronSpearSecondary(ironSpearSecondaryResult{ok: true})
 }

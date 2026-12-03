@@ -153,6 +153,13 @@ void TMHuman::ClearGroundMoveTarget()
     m_groundMovePending = false;
 }
 
+void TMHuman::ClearSkillApproach()
+{
+    if (m_moveSkillTargetID)
+        m_pendingMoveTarget.Clear();
+    m_moveSkillTargetID = 0;
+}
+
 void TMHuman::UpdateGroundMove(unsigned int now)
 {
     if (!m_groundMovePending)
@@ -160,7 +167,7 @@ void TMHuman::UpdateGroundMove(unsigned int now)
 
     const auto* scene = static_cast<TMFieldScene*>(g_pCurrentScene);
     if (m_cDie || m_cCantMove || m_cSameHeight ||
-        m_pMoveTargetHuman || m_pMoveSkillTargetHuman || scene->m_pTargetItem ||
+        m_pMoveTargetHuman || m_moveSkillTargetID || scene->m_pTargetItem ||
         scene->m_bAutoRun || scene->m_stAutoTrade.TargetID == m_dwID ||
         field_action::AirMoveBlocksAutoRun(scene->m_bAirMove != 0, scene->m_nAirMove_State))
     {
@@ -349,12 +356,15 @@ bool TMHuman::GetRoute(IVector2 vecTarget, int nCount, int bStop, bool groundMov
                             for (nRouteIndex = nRouteLen; nRouteIndex > 0; --nRouteIndex)
                             {
                                 bFind = false;
-                                for (TMHuman* pNode = (TMHuman*)pScene->m_pHumanContainer->m_pDown; pNode && pNode->m_pNextLink; pNode = (TMHuman*)pNode->m_pNextLink)
+                                for (TMHuman* pNode = (TMHuman*)pScene->m_pHumanContainer->m_pDown; pNode; pNode = (TMHuman*)pNode->m_pNextLink)
                                 {
+                                    if (pNode == this || !human_combat::IsActiveActor(*pNode))
+                                        continue;
+
                                     int nX = (int)pNode->m_vecRouteBuffer[47].x;
                                     int nY = (int)pNode->m_vecRouteBuffer[47].y;
 
-                                    if ((int)vecRouteTable[nRouteIndex].x == nX && (int)vecRouteTable[nRouteIndex].y == nY && !pNode->m_cDie)
+                                    if ((int)vecRouteTable[nRouteIndex].x == nX && (int)vecRouteTable[nRouteIndex].y == nY)
                                     {
                                         bFind = true;
                                         break;

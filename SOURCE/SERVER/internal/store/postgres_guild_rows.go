@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"reflect"
 	"slices"
 
 	"github.com/jackc/pgx/v5"
@@ -17,16 +16,17 @@ import (
 // Guild participant rows (DOCS/server/server-correction-plan.md, W8). Each
 // guild is one row; the registry row holds the war state of every channel,
 // the Fame reset day and the format versions. A write commits only the rows
-// it declares. The former singleton row stays current through an export and
-// feeds the public guild view and an older binary.
+// it declares. The export feeds the public guild view.
 
 const postgresGuildRowsSchema = `
 CREATE TABLE IF NOT EXISTS guild_rows (
     guild_id    integer PRIMARY KEY CHECK (guild_id BETWEEN 1 AND 65535),
     payload     jsonb NOT NULL,
+    name_key    text GENERATED ALWAYS AS (lower(btrim(payload->>'name'))) STORED,
     version     bigint NOT NULL DEFAULT 1,
     updated_at  timestamptz NOT NULL DEFAULT now()
 );
+CREATE UNIQUE INDEX IF NOT EXISTS guild_rows_name_key_idx ON guild_rows(name_key);
 CREATE TABLE IF NOT EXISTS guild_registry_state (
     singleton   boolean PRIMARY KEY DEFAULT true CHECK (singleton),
     payload     jsonb NOT NULL,
@@ -138,8 +138,11 @@ func writeGuildRows(ctx context.Context, tx pgx.Tx, registry *model.GuildRegistr
 		}
 		switch {
 		case key.Version > 0:
+			// A recreated guild can have the same row version as the deleted guild.
 			tag, err := tx.Exec(ctx, `UPDATE guild_rows SET payload=$2,version=version+1,updated_at=now()
-				WHERE guild_id=$1 AND version=$3`, int32(key.GuildID), payload, key.Version)
+				WHERE guild_id=$1 AND version=$3
+				AND (guild_rows.payload->>'incarnation') IS NOT DISTINCT FROM ($2::jsonb->>'incarnation')`,
+				int32(key.GuildID), payload, key.Version)
 			if err := changed(tag, err, key); err != nil {
 				return err
 			}
@@ -211,82 +214,16 @@ func loadGuildRows(ctx context.Context, q instanceRowQuerier) (*model.GuildRegis
 	return &registry, true, nil
 }
 
-// equalGuildRegistries compares persisted forms with guilds in ID order.
-func equalGuildRegistries(a, b *model.GuildRegistry) bool {
-	normal := func(r *model.GuildRegistry) any {
-		copy := *r
-		copy.Guilds = slices.Clone(r.Guilds)
-		slices.SortFunc(copy.Guilds, func(x, y model.Guild) int { return int(x.ID) - int(y.ID) })
-		if copy.Guilds == nil {
-			copy.Guilds = []model.Guild{}
-		}
-		payload, err := json.Marshal(copy)
-		if err != nil {
-			return err
-		}
-		var out any
-		if err := json.Unmarshal(payload, &out); err != nil {
-			return err
-		}
-		return out
-	}
-	return reflect.DeepEqual(normal(a), normal(b))
-}
-
-// migrateGuildRows splits the singleton registry into participant rows and
-// requires the rebuilt registry to equal the original.
-func migrateGuildRows(ctx context.Context, tx pgx.Tx) error {
-	if _, err := tx.Exec(ctx, postgresGuildRowsSchema); err != nil {
-		return err
-	}
-	var existing int
-	if err := tx.QueryRow(ctx, `SELECT (SELECT count(*) FROM guild_rows) +
-		(SELECT count(*) FROM guild_registry_state)`).Scan(&existing); err != nil {
-		return err
-	}
-	var payload []byte
-	err := tx.QueryRow(ctx, `SELECT payload FROM guild_state WHERE singleton=true`).Scan(&payload)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	if existing > 0 {
-		return errors.New("store: guild rows exist before the v15 migration; refusing to merge")
-	}
-	var original model.GuildRegistry
-	if err := json.Unmarshal(payload, &original); err != nil {
-		return fmt.Errorf("store: corrupt guild state before migration: %w", err)
-	}
-	if err := writeGuildRows(ctx, tx, &original, nil); err != nil {
-		return err
-	}
-	rebuilt, _, err := loadGuildRows(ctx, tx)
-	if err != nil {
-		return err
-	}
-	if rebuilt == nil || !equalGuildRegistries(&original, rebuilt) {
-		return errors.New("store: guild rows do not rebuild the singleton registry; migration refused")
-	}
-	return nil
-}
-
 // scheduleGuildStateExport keeps the singleton guild_state row current for
-// the public view and for rollback. The newest request wins.
+// the public view. The newest request wins.
 func (s *PostgresStore) scheduleGuildStateExport() {
 	if s.sharedGuildExportWake != nil {
 		return
 	}
-	generation := s.guildStateExportGen.Add(1)
 	_ = s.enqueue(postgresWriteJob{
-		label: "export guild rollback state",
-		run: func() error {
-			if s.guildStateExportGen.Load() != generation {
-				return nil
-			}
-			return s.exportGuildSingleton()
-		},
+		label:            "export public guild state",
+		latestDerivedSeq: &s.guildStateExportSeq,
+		run:              s.exportGuildSingleton,
 	})
 }
 

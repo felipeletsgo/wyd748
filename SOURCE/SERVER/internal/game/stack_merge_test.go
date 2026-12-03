@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"testing"
 
+	"wydgo/internal/data"
 	"wydgo/internal/model"
 	"wydgo/internal/wire"
 )
@@ -86,11 +87,105 @@ func TestStackMergeRejectsIncompatibleInstances(t *testing.T) {
 	}
 }
 
+func TestStackMergeAcceptsUnmarkedSingletons(t *testing.T) {
+	const root = "../../data/"
+	catalog, err := data.LoadCatalog(root+"catalog/itemlist.csv", root+"catalog/Itemname.csv", root+"catalog/ItemEffect.h", root+"catalog/SkillData.csv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := &World{items: catalog.Items}
+	for _, id := range []uint16{411, 412, 413, 419, 2390, 2441, 3322, 3323, 4016, 4017, 4018, 4019, 4020, 4024, 4117} {
+		target := model.Item{Index: id, UID: "target"}
+		origin := model.Item{Index: id, UID: "origin"}
+		want := target
+		want.Eff = [6]byte{effectAmount, 2}
+		if merged, rest, ok := w.mergeInventoryStackItems(target, origin); !ok || merged != want || rest != (model.Item{}) {
+			t.Fatalf("item %d: unmarked pair did not become two units: %+v, %+v", id, merged, rest)
+		}
+	}
+	pack := model.Item{Index: 4016, UID: "pack", Eff: [6]byte{effectAmount, 59, 111, 1}}
+	unit := model.Item{Index: 4016, UID: "unit", Eff: [6]byte{111, 1}}
+	for _, pair := range [][2]model.Item{{pack, unit}, {unit, pack}} {
+		merged, rest, ok := w.mergeInventoryStackItems(pair[0], pair[1])
+		if !ok || merged.UID != pair[0].UID || itemStackAmount(merged) != 60 || !merged.HasNoTradeEffect() || rest != (model.Item{}) {
+			t.Fatalf("59 + 1 lost quantity, binding, or target identity: %+v, %+v", merged, rest)
+		}
+	}
+	pack.Eff[1] = 255
+	if target, origin, ok := w.mergeInventoryStackItems(pack, unit); !ok || target != pack || origin != unit {
+		t.Fatal("full target changed the unmarked origin")
+	}
+}
+
+func TestStackMergeRejectsIneligibleSingletons(t *testing.T) {
+	w := &World{}
+	unit := model.Item{Index: 4017, UID: "target"}
+	other := model.Item{Index: 4017, UID: "origin"}
+	equipment := model.Item{Index: 100}
+	mount := model.Item{Index: 2330}
+	filled := [6]byte{41, 2, 42, 3, 43, 4}
+	for _, tc := range []struct {
+		name           string
+		target, origin model.Item
+	}{
+		{"equipment", equipment, equipment},
+		{"mount HP", mount, model.Item{Index: 2330, Eff: [6]byte{effectAmount, 2}}},
+		{"different grade", unit, model.Item{Index: 4016}},
+		{"binding", unit, model.Item{Index: 4017, Eff: [6]byte{111, 1}}},
+		{"duplicate UID", unit, unit},
+		{"zero quantity", unit, model.Item{Index: 4017, Eff: [6]byte{effectAmount, 0}}},
+		{"no free effect slot", model.Item{Index: 4017, Eff: filled}, model.Item{Index: 4017, Eff: filled}},
+		{"malformed effect", unit, model.Item{Index: 4017, Eff: [6]byte{0, 1}}},
+		{"expiry", model.Item{Index: 4017, ExpiresUnix: 200}, other},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if target, origin, ok := w.mergeInventoryStackItems(tc.target, tc.origin); ok || target != tc.target || origin != tc.origin {
+				t.Fatal("incompatible merge changed either cell")
+			}
+		})
+	}
+}
+
+func TestStackMergeOutsideListMovesItemsWithoutMerging(t *testing.T) {
+	for _, index := range []uint16{100, 400, 4021, 4022, 4023, 4025, 4116, 5752, 6000, 6015} {
+		w := &World{}
+		for _, amounts := range [][2]byte{{0, 0}, {1, 0}, {0, 2}, {1, 2}} {
+			target := model.Item{Index: index, UID: "target"}
+			origin := model.Item{Index: index, UID: "origin"}
+			if amounts[0] != 0 {
+				target.Eff = [6]byte{effectAmount, amounts[0]}
+			}
+			if amounts[1] != 0 {
+				origin.Eff = [6]byte{effectAmount, amounts[1]}
+			}
+			if gotTarget, gotOrigin, merged := w.mergeInventoryStackItems(target, origin); merged || gotTarget != target || gotOrigin != origin {
+				t.Fatalf("item %d gained stack permission from amounts %v", index, amounts)
+			}
+		}
+	}
+
+	w, p, _, backend, queue, release := criticalCargoFixture(t)
+	target := model.Item{Index: 100, UID: "target", Eff: [6]byte{effectAmount, 1}}
+	origin := model.Item{Index: 100, UID: "origin", Eff: [6]byte{effectAmount, 2}}
+	p.Char.Inv[3], p.Account.Cargo[7] = target, origin
+	w.onSwapItem(p.Session, criticalCargoSwapRequest(p, placeInv, 3, placeStorage, 7))
+	write := awaitCriticalWrite(t, backend.entered)
+	if write.accounts[0].Chars[p.CharSlot].Inv[3] != origin || write.accounts[0].Cargo[7] != target {
+		t.Fatal("storage move combined equipment instead of swapping the two instances")
+	}
+	release()
+	awaitReadyCriticalResults(t, queue, 1)
+	w.processCriticalCompletions(1)
+	if p.Char.Inv[3] != origin || p.Account.Cargo[7] != target {
+		t.Fatal("storage move lost an instance after commit")
+	}
+}
+
 func TestStackMergeCriticalLifecycleAndNativePublication(t *testing.T) {
 	for _, places := range [][2]byte{{placeInv, placeInv}, {placeInv, placeStorage}, {placeStorage, placeInv}, {placeStorage, placeStorage}} {
-		for _, partial := range []bool{false, true} {
+		for _, mode := range []string{"whole", "partial", "unmarked"} {
 			for _, outcome := range []string{"commit", "rejected", "unknown"} {
-				t.Run(fmt.Sprintf("%d-%d/partial=%t/%s", places[0], places[1], partial, outcome), func(t *testing.T) {
+				t.Run(fmt.Sprintf("%d-%d/%s/%s", places[0], places[1], mode, outcome), func(t *testing.T) {
 					w, p, fallback, backend, queue, release := criticalCargoFixture(t)
 					if outcome == "rejected" {
 						backend.failure = criticalCertifiedRejection(t)
@@ -101,10 +196,16 @@ func TestStackMergeCriticalLifecycleAndNativePublication(t *testing.T) {
 					st, dt := places[0], places[1]
 					target, origin := playerSlotOf(p, st, 3), playerSlotOf(p, dt, 7)
 					*target, *origin = testMergeStack("target", 20), testMergeStack("origin", 30)
-					if partial {
+					if mode == "partial" {
 						target.Eff[1] = 250
 					}
 					wantTarget, wantOrigin, _ := mergeStackItems(*target, *origin)
+					if mode == "unmarked" {
+						*target = model.Item{Index: 4017, UID: "target"}
+						*origin = model.Item{Index: 4017, UID: "origin"}
+						wantTarget, wantOrigin = *target, model.Item{}
+						wantTarget.Eff = [6]byte{effectAmount, 2}
+					}
 					before := accountStateSnapshot(p.Account)
 					request := criticalCargoSwapRequest(p, st, 3, dt, 7)
 					w.onSwapItem(p.Session, request)

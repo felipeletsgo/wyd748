@@ -21,7 +21,7 @@ PROJECT_TEMPLATE = """<?xml version="1.0" encoding="utf-8"?>
 class SourceInventoryTests(unittest.TestCase):
     def create_repo(self, base: Path) -> Path:
         repo = base / "repo"
-        source = repo / "tmproject" / "TMProject748"
+        source = repo / "SOURCE" / "CLIENT" / "TMProject748"
         (source / "tests").mkdir(parents=True)
         (source / "Dependencies" / "Vendor").mkdir(parents=True)
         (source / "internal").mkdir()
@@ -83,7 +83,7 @@ class SourceInventoryTests(unittest.TestCase):
     def test_inventory_is_deterministic_and_covers_lines_and_roles(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             repo = self.create_repo(Path(temporary))
-            source = repo / "tmproject" / "TMProject748"
+            source = repo / "SOURCE" / "CLIENT" / "TMProject748"
             inputs = (source, source / "TMProject748.vcxproj", source / "tests" / "ArchitectureTests.vcxproj")
             first = source_inventory.build_inventory(*inputs)
             second = source_inventory.build_inventory(*inputs)
@@ -130,7 +130,7 @@ class SourceInventoryTests(unittest.TestCase):
     def test_strict_mode_rejects_unrecognized_parse_error(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             repo = self.create_repo(Path(temporary))
-            source = repo / "tmproject" / "TMProject748"
+            source = repo / "SOURCE" / "CLIENT" / "TMProject748"
             (source / "internal" / "sample.cpp").write_text("int broken( {\n", encoding="utf-8")
             self.assertEqual(source_inventory.main(["--repo", str(repo), "--fail-on-parse-errors"]), 1)
 

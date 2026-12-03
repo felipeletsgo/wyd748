@@ -32,15 +32,18 @@ func (w *World) guildKingdomChangeAllowed(ch *model.Char, kingdom byte) bool {
 // character belongs to another guild. Offline/selection accounts reconcile at
 // entry from the durable registry, without loading or overwriting offline data.
 func (w *World) guildKingdomAccounts(actor *Player, proposedActor *model.Account,
-	guildID uint16, kingdom byte) ([]*Player, map[*Player]*model.Account) {
+	guildID uint16, kingdom byte) ([]*Player, map[*Player]*model.Account, error) {
 	seeds := []*Player{actor}
 	changes := map[*Player]*model.Account{actor: proposedActor}
-	for _, p := range w.players {
-		if p == actor || !p.InWorld || p.Account == nil || p.Char == nil || p.Session == nil || p.Session.IsClosed() {
+	for _, p := range w.globalPlayers() {
+		if p == actor || p.Account == nil {
 			continue
 		}
 		for i := range p.Account.Chars {
 			if guild, _ := w.guildOf(&p.Account.Chars[i]); guild != nil && guild.ID == guildID {
+				if w.criticalWrites != nil && len(seeds) == criticalPersistenceMaxAccounts {
+					return nil, nil, errGuildAccountLimit
+				}
 				seeds = append(seeds, p)
 				changes[p] = accountStateSnapshot(p.Account)
 				break
@@ -55,7 +58,7 @@ func (w *World) guildKingdomAccounts(actor *Player, proposedActor *model.Account
 			}
 		}
 	}
-	return seeds, changes
+	return seeds, changes, nil
 }
 
 func installKingdomAccounts(changes map[*Player]*model.Account) {
@@ -73,6 +76,30 @@ func installKingdomAccounts(changes map[*Player]*model.Account) {
 
 func (w *World) publishGuildKingdomAccounts(changes map[*Player]*model.Account) {
 	for p := range changes {
-		w.syncKingdomChange(p)
+		owner := w.playerWorld(p)
+		if owner == nil {
+			continue
+		}
+		if owner == w {
+			w.syncKingdomChange(p)
+		} else {
+			w.cluster.inWorld(owner, func() { owner.syncKingdomChange(p) })
+		}
 	}
+}
+
+// A member who enters after admission would miss the transaction's account set.
+// Wait for the guild row to settle before publishing that character's cape.
+func (w *World) guildKingdomEntryPending(ch *model.Char) bool {
+	for _, channel := range w.channelWorlds() {
+		if len(channel.pendingGuildKingdomChanges) == 0 {
+			continue
+		}
+		if guild, _ := w.guildOf(ch); guild != nil {
+			if _, pending := channel.pendingGuildKingdomChanges[guild.ID]; pending {
+				return true
+			}
+		}
+	}
+	return false
 }

@@ -87,6 +87,35 @@ func TestPremiacaoDeAreaEspalhaNoChao(t *testing.T) {
 	}
 }
 
+func TestBossAreaRewardUsesPublicWalkableTiles(t *testing.T) {
+	w, boss := bossAreaWorld(t)
+	w.terrain = model.TerrainMap{Height: make([]byte, model.TerrainCells), Attribute: make([]byte, model.AttributeCells)}
+	w.terrain.Height[int(boss.Y-1)*model.TerrainWidth+int(boss.X)] = model.TerrainBlockedByte
+	private := &GroundItem{ID: 11001, X: boss.X - 1, Y: boss.Y - 1, InstanceID: "private-room"}
+	fixture := &GroundItem{ID: 11002, X: boss.X - 1, Y: boss.Y, InstanceID: "private-room", Permanent: true}
+	public := &GroundItem{ID: 11003, X: boss.X - 1, Y: boss.Y + 1}
+	for _, item := range []*GroundItem{private, fixture, public} {
+		w.registerGroundItem(item)
+	}
+
+	w.spawnBossAreaReward(boss, model.BossAreaReward{Item: 420, Amount: 2})
+	want := map[[2]uint16]bool{{private.X, private.Y}: true, {boss.X, boss.Y + 1}: true}
+	for id, item := range w.groundItems {
+		if item == private || item == fixture || item == public {
+			continue
+		}
+		tile := [2]uint16{item.X, item.Y}
+		if !want[tile] || item.InstanceID != "" {
+			t.Fatalf("public reward %d used an invalid or occupied tile %v", id, tile)
+		}
+		delete(want, tile)
+	}
+	if len(want) != 0 || w.groundItems[private.ID] != private || w.groundItems[fixture.ID] != fixture ||
+		w.groundItems[public.ID] != public {
+		t.Fatal("rewards did not occupy both available public tiles and preserve existing items")
+	}
+}
+
 func TestPremiacaoDesligadaNaoDropaNada(t *testing.T) {
 	w, m := bossAreaWorld(t)
 	w.spawnBossAreaReward(m, model.BossAreaReward{})

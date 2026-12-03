@@ -17,6 +17,7 @@
 #include "TMObjectContainer.h"
 #include "TMLight.h"
 #include "ItemEffect.h"
+#include "RenderStateScope.h"
 #include "../../render/d3d11/FrameRenderer11.h"
 
 int TMHuman::Render()
@@ -43,7 +44,7 @@ int TMHuman::Render()
         for (int i = 0; i < 7; ++i)
         {
             if (m_pRotateBone[i])
-                m_pRotateBone[i]->m_bVisible = 0;
+                m_pRotateBone[i]->HideForRender();
         }
         for (int i = 0; i < 7; ++i)
         {
@@ -58,10 +59,7 @@ int TMHuman::Render()
         for (int i = 0; i < 2; ++i)
         {
             if (m_pSoul[i])
-            {
-                m_pSoul[i]->m_bVisible = 0;
-                m_pSoul[i]->m_pBillBoard->m_bShow = 0;
-            }
+                m_pSoul[i]->HideForRender();
         }
 
         HideLabel();
@@ -78,11 +76,7 @@ int TMHuman::Render()
 
     if (!pMesh)
     {
-        for (int j = 0; j < 7; ++j)
-        {
-            if (m_pRotateBone[j])
-                m_pRotateBone[j]->m_bVisible = 1;
-        }
+        const ScopedSkinRenderState drawState(g_pDevice->m_dwRenderStateList);
         for (int j = 0; j < 7; ++j)
         {
             if (m_pEyeFire[j])
@@ -92,11 +86,6 @@ int TMHuman::Render()
         {
             if (m_pFly[j])
                 m_pFly[j]->m_bVisible = 1;
-        }
-        for (int j = 0; j < 2; ++j)
-        {
-            if (m_pSoul[j])
-                m_pSoul[j]->m_bVisible = 1;
         }
 
         if (g_pDevice->m_dwBitCount == 32)
@@ -113,7 +102,7 @@ int TMHuman::Render()
         if (m_cHide == 1 || m_cShadow == 1 && g_pCurrentScene->m_pMyHuman != this)
         {
             g_pDevice->SetRenderState(D3DRS_ALPHABLENDENABLE, 1u);
-            g_pDevice->SetRenderState(D3DRS_DESTBLEND, 9u);
+            g_pDevice->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_DESTCOLOR);
             m_pSkinMesh->m_cDefaultAlpha = 0;
         }
         else if (g_bHideSkillBuffEffect == 1 && m_cCoinArmor == 1)
@@ -139,18 +128,14 @@ int TMHuman::Render()
             m_pSkinMesh->m_cDefaultAlpha = 1;
         }
 
-        if (m_nClass == 32 && m_stLookInfo.FaceSkin == 2)
+        const bool golemFace = m_nClass == 32 && m_stLookInfo.FaceSkin == 2;
+        const bool additiveBody = !golemFace && (m_nClass == 59 || m_cShadow == 1);
+        if (golemFace)
         {
             g_pDevice->SetRenderState(D3DRS_ALPHABLENDENABLE, 1u);
             g_pDevice->SetRenderState(D3DRS_ALPHAFUNC, 8u);
         }
-        else if (m_nClass == 59 || m_cShadow == 1)
-        {
-            g_pDevice->SetRenderState(D3DRS_ALPHABLENDENABLE, 1u);
-            g_pDevice->SetRenderState(D3DRS_ALPHATESTENABLE, 0);
-            g_pDevice->SetRenderState(D3DRS_DESTBLEND, 2u);
-        }
-        else
+        else if (!additiveBody)
         {
             g_pDevice->SetRenderState(D3DRS_ALPHAFUNC, 7u);
         }
@@ -162,33 +147,43 @@ int TMHuman::Render()
             m_pSkinMesh->m_materials.Emissive.b = 0.89f;
         }
 
-        if (!m_cMount || !m_pMount)
         {
-            m_pSkinMesh->Render(0.0f, 1.0f, 0.0f);
-            m_vecSkinPos = TMVector3(m_pSkinMesh->m_vPosition.x, m_pSkinMesh->m_vPosition.y, m_pSkinMesh->m_vPosition.z);
-        }
-        else
-        {
-            m_pMount->Render(0.0f, 1.0f, 0.0f);
-            m_pSkinMesh->m_BaseMatrix = m_pMount->m_OutMatrix;
+            const ScopedRenderState<D3DRS_ALPHABLENDENABLE, D3DRS_ALPHATESTENABLE,
+                D3DRS_DESTBLEND> bodyState(g_pDevice->m_dwRenderStateList);
+            if (additiveBody)
+            {
+                g_pDevice->SetRenderState(D3DRS_ALPHABLENDENABLE, 1u);
+                g_pDevice->SetRenderState(D3DRS_ALPHATESTENABLE, 0);
+                g_pDevice->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_ONE);
+            }
 
-            // Native 7.48 and KR rider offsets; see MountRiderOffset.h.
-            const float mountScale = MountVisualScale();
-            const auto rider = mount_rider::Compute(m_nMountSkinMeshType,
-                m_pMount->m_Look.Mesh0, m_stMountLook.Mesh0, m_stMountLook.Mesh1,
-                m_nClass, mountScale, m_fScale, !m_bImportedMountVisual);
-            TMVector3 vecPosScale = TMVector3(rider.x, rider.y, rider.z);
-            m_pSkinMesh->Render(vecPosScale.x, vecPosScale.y, vecPosScale.z);
-            WydVECTOR4 vecOut;
-            WydVECTOR3 vecIn = WydVECTOR3(vecPosScale.z / mountScale,
-                vecPosScale.x / mountScale,
-                0.0f);
+            if (!m_cMount || !m_pMount)
+            {
+                m_pSkinMesh->Render(0.0f, 1.0f, 0.0f);
+                m_vecSkinPos = TMVector3(m_pSkinMesh->m_vPosition.x, m_pSkinMesh->m_vPosition.y, m_pSkinMesh->m_vPosition.z);
+            }
+            else
+            {
+                m_pMount->Render(0.0f, 1.0f, 0.0f);
+                m_pSkinMesh->m_BaseMatrix = m_pMount->m_OutMatrix;
 
-            WydVec3Transform(&vecOut, &vecIn, &m_pSkinMesh->m_BaseMatrix);
-            m_vecSkinPos.x = vecOut.x;
-            m_vecSkinPos.y = vecOut.y - (float)(0.40000001 * m_fScale);
-            m_vecSkinPos.z = vecOut.z;
+                // Native 7.48 and KR rider offsets; see MountRiderOffset.h.
+                const float mountScale = MountVisualScale();
+                const auto rider = mount_rider::Compute(m_nMountSkinMeshType,
+                    m_pMount->m_Look.Mesh0, m_stMountLook.Mesh0, m_stMountLook.Mesh1,
+                    m_nClass, mountScale, m_fScale, !m_bImportedMountVisual);
+                TMVector3 vecPosScale = TMVector3(rider.x, rider.y, rider.z);
+                m_pSkinMesh->Render(vecPosScale.x, vecPosScale.y, vecPosScale.z);
+                WydVECTOR4 vecOut;
+                WydVECTOR3 vecIn = WydVECTOR3(vecPosScale.z / mountScale,
+                    vecPosScale.x / mountScale,
+                    0.0f);
 
+                WydVec3Transform(&vecOut, &vecIn, &m_pSkinMesh->m_BaseMatrix);
+                m_vecSkinPos.x = vecOut.x;
+                m_vecSkinPos.y = vecOut.y - (float)(0.40000001 * m_fScale);
+                m_vecSkinPos.z = vecOut.z;
+            }
         }
 
         if (m_cHide == 1

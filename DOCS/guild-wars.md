@@ -20,11 +20,19 @@ requires the recruit's cape kingdom to match the guild, including neutral
 guilds. Ordinary members and subleaders cannot change kingdom through the
 kingdom NPCs, including conversion to a white cape at Kingdom Broker.
 
-A leader may change kingdom using the existing NPC payment rules. The guild
-kingdom and affected characters on connected in-world accounts are saved as
-one transaction before confirmation and appearance publication. This includes
-inactive characters on those accounts. Existing cape family, refinement,
-effects and UID are preserved; empty slots are not granted free capes.
+A leader may change kingdom using the existing NPC payment rules. One
+transaction saves the guild and affected in-world accounts across channels in
+the same process. It includes inactive characters on those accounts. Existing
+cape family, refinement, effects and UID are preserved during recoloring.
+The change grants no capes to empty slots. Each channel publishes to its own
+players after the commit.
+
+The critical transaction admits up to 64 distinct accounts, including the
+leader and each affected account's reciprocal trade partner. Above this limit,
+the leader sees the admission limit before any payment or state change. Cape
+promotion within the current kingdom changes only the leader's account.
+Members selecting a character during an in-flight kingdom change can retry
+after the outcome. Entry uses the guild kingdom then in effect.
 Offline and character-selection accounts reconcile their existing cape from
 the durable guild registry on character entry, before appearance publication.
 
@@ -129,6 +137,9 @@ Economic results do not depend on this queue.
 
 - `/tower` admits a living kingdom 7/8 guild member in Erion's public space during
   combat. Entry is at `(2450,1855)`.
+- In both multi-channel topologies, tower entry, combat and medals require the
+  character and guild to hold the war channel's citizenship. The legacy
+  single-channel mode keeps its existing rules.
 - The reward/combat arena spans reference bounds `(2476,1852)..(2545,1918)`, with the dedicated tower near
   `(2507,1873)`, the Tower of Thor anchor in the user-supplied DestinyServer
   TMSRV/run generator reference. The correction stays within the installed
@@ -163,9 +174,15 @@ Economic results do not depend on this queue.
   in one account/guild transaction. Offline players, full inventories and
   active trades leave the claim pending; failed saves neither consume the
   claim nor reroll its color. Critical writes publish only after acknowledgement.
+- Each active channel periodically checks pending recipients against the
+  PostgreSQL character index. It removes claims for permanently deleted UIDs
+  through the guild registry transaction. A failed check preserves the claims.
 - Restart recovery restores the owner and schedule. It recreates a still-active
   tower at full HP or completes an expired round once. Rounds saved before the
   schedule change keep their original one-hour combat window.
+- A committed start permits placement retries while the combat window is open.
+  Publish the start after the tower appears. Keep the original end time if a
+  cell or mob ID is temporarily unavailable.
 
 The ordinary generator loader and respawner reserve the Noatum towers and
 the daily Thor tower. Reservation recognizes the imported names and the
@@ -193,6 +210,13 @@ the same total is free and decreasing it is rejected. Losing bids are spent.
 A guild may divide its available fame among multiple cities, including when
 it already owns another city; it cannot challenge its own city.
 
+If the challenger dissolves before summoning, the highest surviving bid
+takes its place. Equal replacement bids use the order of the original
+applications. This transaction preserves paid bids and fame balances.
+Summoning locks the lineup. A challenger that dissolves after this point
+leaves the city without an attacker. The owner and ordinary defense result
+rules apply. Normal settlement clears the bids without a refund.
+
 At Sunday 00:00 in the configured timezone, unspent guild fame resets once.
 Accepted bids and challengers remain for Sunday's battle. Earned fame after
 the reset belongs to the new week. Downtime is caught up at the next tick.
@@ -200,6 +224,8 @@ The first upgrade tick records the current Sunday as a baseline without
 retroactively erasing an existing balance. Legacy fixed-fee applications are
 cancelled and their 100-fame fees refunded before migration/reset; no legacy
 treasury is converted into fame.
+The war economy clones the registry only when the calendar, marker sync or
+legacy bid migration requires a change.
 
 The native collector flow is `0x28E` (client to server, 16 bytes) -> `0x18D`
 (server to client, exact 12-byte `MSG_STANDARD`) -> `0x28F` (client to server,
@@ -277,9 +303,9 @@ these arenas, so no visual object was invented.
   spent fame cannot reappear in the next week's balance. Failure to summon
   before combat also cancels the round; it does not
   start a smaller round with whichever players reconnect first.
-- Guild dissolution removes its tower, castle, city, and registration
-  references in the existing transaction so a reused guild ID cannot inherit
-  ownership.
+- Guild dissolution removes incoming alliances and war declarations in the
+  same transaction as the departing member. The transaction also clears tower,
+  castle, city, and registration references before the ID can be reused.
 - Use the existing single guild record. Running independent `World` instances
   against it is unsupported; multi-server coordination was not added.
 
@@ -622,9 +648,9 @@ current city owners. Pending bids, challenger status, kingdom membership and
 client-supplied ranks do not authorize capture. Each invalid observation
 clears progress; round, guild or character changes start a new count.
 Progress is intentionally not persisted or restored on relogin/restart.
-The future server-owned sampler must validate position, life, public runtime
-and the reference status exclusion before every observation and revalidate
-the live capture context before submission and acknowledgement.
+The staged plan proposed checking live eligibility again at acknowledgement.
+The shipped [sampler contract](#noatum-and-player-challenge-runtime) defines
+eligibility at the final observation that submits the capture.
 
 Guild fame, castle ownership, victory count and the completion marker share
 one registry proposal. Overflow fails before mutation. Persisted completion
@@ -706,18 +732,30 @@ settlement (`0x55EAB0`). The local 7.48 content supplies the fixture positions.
   gone for the round, including after a restart. Configure the NPC template
   keys and tower positions in
   [npc-roles.json](../SOURCE/SERVER/data/content/npc-roles.json).
+- Assault and completion record the public occupants eligible for eviction.
+  A busy or rejected recall retries while the occupant remains eligible.
+  A confirmed exit, character departure, disconnect, or new phase clears
+  the pending eviction. Later arrivals do not join the previous sweep.
 - A living, visible guild leader from a city-owning guild must hold
   `(1046,1690)` for 23 eight-second observations during the seal or closing
   phase. Leaving the tile at an observation or using Hide clears progress.
-  A successful capture commits ownership and both fame adjustments before
-  publishing the result. The end of the round removes its actors and opens
-  the gates.
+  The final eligible observation submits the capture. The database commits
+  ownership and both fame adjustments before the world publishes the result.
+  Movement, death, or disconnect after submission cannot revoke that capture.
+  A rejected write leaves ownership and fame as they were. A retry requires
+  another eligible observation. The round ends by clearing actors and opening gates.
 - Ctrl + right-click uses the existing 7.48 `0x39F` invitation and
   acceptance. Modes are duel, up to 5v5, up to 10v10, and parties or guilds.
   Channel-local matches use a private arena, team combat, timed floor
   hazards and survivor scores. The 7.59 bodies are `0x5745D0` and
   `0x573A30`. The server uses the reference duel timeout for team modes,
   restores public return positions, and leaves CP and held EXP unchanged.
+- Modes 5v5 and 10v10 compare the highest rating among admitted supporting
+  players. The two challenge principals do not contribute. An ordinary
+  supporting player contributes their level. An advanced face contributes
+  the integer result of level divided by 100, plus 5. Cap each team's
+  highest rating at 2. A side without support has rating 0. Different
+  levels can produce the same rating.
 - Static client checks cover the invite, timer, floor effect, castle state
   and seal effect handlers (`0x39F`, `0x3A1`, `0x3A2`, `0x3AC`, `0x3AD`).
   Automated tests exercise the menu packet, teams, arena isolation, castle

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cstddef>
 #include <type_traits>
 
@@ -133,6 +134,27 @@ namespace human_equipment
 
 namespace human_combat
 {
+    template <class Actor>
+    constexpr bool IsActiveActor(const Actor& actor)
+    {
+        return !actor.m_cDeleted && !actor.m_sDelayDel && !actor.m_dwDelayDel && !actor.m_cDie;
+    }
+
+    template <class Actor>
+    constexpr bool IsLivingActor(const Actor& actor)
+    {
+        return IsActiveActor(actor) && actor.m_stScore.CurHP > 0;
+    }
+
+    // A received-hit flash must fit on the actor and leave the scene visible.
+    constexpr unsigned int kHitFlashLifetimeMs = 240;
+    constexpr unsigned int kHitFlashColor = 0x60FFFFFF;
+
+    constexpr float HitFlashSize(float actorHeight)
+    {
+        return std::clamp(actorHeight, 0.45f, 1.25f);
+    }
+
     // GetKeyState sets the sign bit while a key is down. Shifting the signed
     // SHORT keeps the sign, so "> 0" never matched and "<= 0" always matched.
     constexpr bool IsKeyDown(short keyState)

@@ -20,6 +20,7 @@ The current summaries, contracts and dated evidence have different owners. Start
 | Check the remaining launch gates | [Launch readiness](current-state.md#launch-readiness) |
 | Track current player-reported gameplay defects and acceptance checks | [Gameplay bug register](bug-register.md) |
 | Review reliability design and acceptance gates | [Server correction plan](server/server-correction-plan.md#validation-and-delivery-gates) |
+| Choose and validate optimizations from the server source audit | [Server optimization plan](server/server-correction-plan.md#server-source-audit-optimization-plan) |
 | Check implemented website features and remaining product-plan gaps | [Website feature status](server/website-feature-status.md) |
 | Operate or extend the staff panel | [Staff operations and implementation plan](server/staff-operations.md) |
 | Edit active NPC JSON definitions in PostgreSQL and apply them live | [Live NPC definition management](protocol/npc-definitions.md) |

@@ -2,11 +2,13 @@
 #include "TMEffectSkinMesh.h"
 #include "D3DDevice.h"
 #include "TMHuman.h"
+#include "HumanVisualPolicy.h"
 #include "TMGlobal.h"
 #include "TMEffectBillBoard.h"
 #include "TMSkillFire.h"
 #include "TMSkillPoison.h"
 #include "EffectTiming.h"
+#include "RenderStateScope.h"
 
 TMEffectSkinMesh::TMEffectSkinMesh(int nSkinMeshType, TMVector3 vecStart, TMVector3 vecTarget, int nLevel, TMObject* pOwner)
 	: TMObject()
@@ -171,12 +173,23 @@ int TMEffectSkinMesh::InitObject(int bExpand)
 	return 1;
 }
 
+bool TMEffectSkinMesh::HidesForOwner() const
+{
+	if (!m_pOwner || m_pOwner->m_dwObjType != 3)
+		return false;
+
+	const auto& owner = *static_cast<const TMHuman*>(m_pOwner);
+	if (owner.m_pProtector == this)
+		return effect_visibility::HidesAttachment(owner, true);
+	return owner.m_pFamiliar == this && effect_visibility::HidesAttachment(owner, false);
+}
+
 int TMEffectSkinMesh::IsVisible()
 {
 	// Skin effects use their own loaded skeleton. The legacy object type 331
 	// has no common-mesh entry, so TMObject::IsVisible would hide every fairy
 	// and other owner-bound skin effect before the native renderer can draw it.
-	if (m_pOwner && m_pOwner->m_dwObjType == 3 && !m_pOwner->IsVisible())
+	if (HidesForOwner() || (m_pOwner && m_pOwner->m_dwObjType == 3 && !m_pOwner->IsVisible()))
 		return m_bVisible = 0;
 
 	return m_bVisible = 1;
@@ -189,6 +202,7 @@ int TMEffectSkinMesh::Render()
 
 	if (m_pSkinMesh && IsVisible() == 1)
 	{
+		const ScopedSkinRenderState drawState(g_pDevice->m_dwRenderStateList);
 		m_pSkinMesh->m_materials.Diffuse.r = m_color.r;
 		m_pSkinMesh->m_materials.Diffuse.g = m_color.g;
 		m_pSkinMesh->m_materials.Diffuse.b = m_color.b;
@@ -231,7 +245,7 @@ int TMEffectSkinMesh::Render()
 			}
 			else
 			{
-				g_pDevice->SetRenderState(D3DRS_DESTBLEND, 9u);
+				g_pDevice->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_DESTCOLOR);
 				g_pDevice->SetRenderState(D3DRS_ZWRITEENABLE, 0);
 			}
 
@@ -250,11 +264,6 @@ int TMEffectSkinMesh::Render()
 			m_pSkinMesh2->m_BaseMatrix = m_pSkinMesh->m_OutMatrix;
 			m_pSkinMesh2->Render(vecPosScale.x, vecPosScale.y, vecPosScale.z);
 		}
-
-		g_pDevice->SetRenderState(D3DRS_SRCBLEND, 2u);
-		g_pDevice->SetRenderState(D3DRS_ALPHAFUNC, 7u);
-		g_pDevice->SetRenderState(D3DRS_ALPHATESTENABLE, 1u);
-		g_pDevice->SetRenderState(D3DRS_ZWRITEENABLE, 1u);
 	}
 
 	return 1;
@@ -281,7 +290,8 @@ int TMEffectSkinMesh::FrameMove(unsigned int dwServerTime)
 		return 1;
 	}
 
-	const auto emissions = m_emissionClock.Steps(dwServerTime, !g_bHideEffect && (!m_pOwner || m_pOwner->m_bVisible == 1));
+	const auto emissions = m_emissionClock.Steps(dwServerTime,
+		!g_bHideEffect && (!m_pOwner || m_pOwner->m_bVisible == 1) && !HidesForOwner());
 	const static unsigned int dwCol[3]{ 0xFFFFAA00, 0xFFFF0000, 0xFFFFAAFF };
 	float fProgress = 0.0f;
 

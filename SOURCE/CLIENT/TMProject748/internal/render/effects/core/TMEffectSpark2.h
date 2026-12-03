@@ -3,7 +3,7 @@
 #include "TMEffect.h"
 #include "Structures.h"
 
-class TMObject;
+class TMHuman;
 class TMEffectBillBoard3;
 
 // Variante de faísca identificada por ID, animada ao longo de um trecho de
@@ -13,7 +13,7 @@ class TMEffectSpark2 : public TMEffect
 public:
     // pTarget é referência não proprietária. Os demais argumentos são copiados
     // e delimitam início, extensão, cores e largura da animação.
-    TMEffectSpark2(TMObject* pTarget, unsigned int dwID, float fEffectStart, float fEffectLength, unsigned int dwColor, unsigned int dwColor2, float fWidth);
+    TMEffectSpark2(TMHuman* pTarget, unsigned int dwID, float fEffectStart, float fEffectLength, unsigned int dwColor, unsigned int dwColor2, float fWidth);
     ~TMEffectSpark2();
     
     int FrameMove(unsigned int dwServerTime) override;

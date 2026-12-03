@@ -71,7 +71,7 @@ public:
     int AddSkillItem(SGridControlItem* ipNewItem, int inCellIndexX, int inCellIndexY);
     IVector2 AddItemInEmpty(SGridControlItem* ipNewItem);
     IVector2 CanAddItemInEmpty(int nWidth, int nHeight);
-    int CanChangeItem(SGridControlItem* ipNewItem, int inCellIndexX, int inCellIndexY, int bOnlyCheck);
+    int CanChangeItem(SGridControlItem* item);
     SGridControlItem* PickupItem(int inCellIndexX, int inCellIndexY);
     SGridControlItem* PickupAtItem(int inCellIndexX, int inCellIndexY);
     SGridControlItem* SelectItem(int inCellIndexX, int inCellIndexY);
@@ -126,6 +126,7 @@ public:
     static char* m_szParamString[49];
 
 private:
+	short GetEquipmentDropSlot(SGridControlItem& item);
 	// Helpers extracted from SGridControl::RButton.
 	ExtractedFlow RButtonUseItemType11Or13(int& nCellX, int& nCellY, int& nType, const short& nativeCarryPos, TMFieldScene*& pFScene, SGridControlItem*& pItem, TMHuman*& pMyHuman);
 	// Helpers extracted from SGridControl::MouseOver.

@@ -67,27 +67,30 @@ func (w *World) canCastThornWall(p *Player, req skillCastRequest, skill model.Sk
 		w.combatLineOfSight(p.X, p.Y, req.TargetX, req.TargetY)
 }
 
-func (w *World) castThornWall(p *Player, req skillCastRequest, skill model.SkillDef, mastery int, motion byte) bool {
+func (w *World) prepareThornWall(p *Player, req skillCastRequest, skill model.SkillDef) *Mob {
 	if !w.canCastThornWall(p, req, skill) {
-		return false
+		return nil
 	}
 	source := w.npcTemplate(w.npcRoles.ThornWall)
 	if source == nil || source.Score == nil {
-		return false
+		return nil
+	}
+	mobID := w.allocMobID()
+	if mobID == 0 {
+		return nil
 	}
 	def := *source
 	ext := *source.Score
 	def.Score = &ext
 	def.Score.CurHP = def.Score.MaxHP
-	mobID := w.allocMobID()
-	if mobID == 0 {
-		return false
-	}
-	m := &Mob{ID: mobID, Def: &def, X: req.TargetX, Y: req.TargetY,
+	return &Mob{ID: mobID, Def: &def, X: req.TargetX, Y: req.TargetY,
 		InstanceID: w.playerRuntimeInstanceID(p.ID),
 		HP:         def.Score.MaxHP, GenerIndex: -1, SummonerID: p.ID,
 		SummonKind: summonKindThornWall, ExpiresAt: w.now().Add(thornWallLifetime),
 		wallHP: def.Score.MaxHP}
+}
+
+func (w *World) publishThornWall(p *Player, m *Mob, skill model.SkillDef, mastery int, motion byte) {
 	w.appendMobInstance(m)
 	w.publishMobSpawn(m)
 	w.sendToPlayerView(p, func() []byte {
@@ -95,7 +98,6 @@ func (w *World) castThornWall(p *Player, req skillCastRequest, skill model.Skill
 			int16(skill.Index), motion, skillVisualLevel(mastery), 1,
 			[]wire.SkillTarget{{ID: m.ID}}))
 	})
-	return true
 }
 
 func (w *World) tickSephiraObjects(now time.Time) {

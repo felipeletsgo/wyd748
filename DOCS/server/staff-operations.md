@@ -11,6 +11,22 @@ mutations, and re-check the staff file and session immediately before
 execution. The standalone Web API cannot use them. The contract is in
 `SOURCE/SERVER/api/openapi.yaml`.
 
+HEAD uses the same authorization and read path as GET. The response has no
+body. Mutations require their registered HTTP method.
+
+## Staff sessions
+
+Sign-in binds the staff session to the normalized request IP address.
+A reconnect from the same address can use a different source port.
+Only a configured trusted proxy can provide the forwarded address chain.
+Protected requests from another address cannot use or extend the session.
+Sign in again after changing addresses. Queued mutations check the admitted
+address, session expiry and current staff permission before execution.
+
+Session issuance releases its state lock before writing response headers or
+body. The sign-in response uses the capabilities from its verified staff
+record. Queued actions still verify the current staff record at execution.
+
 ## Capabilities
 
 Add these to the staff file (`web_admin_staff`, `/etc/wyd-go/staff.json` on
@@ -44,9 +60,9 @@ maintainer accounts. Add it only to other authorized accounts. The installed
     disconnect/persistence path and blocks login until expiry or revocation;
   - a mute blocks player-authored text visible to others: local, whisper and
     letters, party, guild, kingdom (`@@`), channel (`@`), global, and setting
-    a new tab or status label. Clearing a label (empty `/tab` or `/snd`) stays
-    allowed, so an offensive label can always be removed. Balance/medal
-    queries stay available.
+    a new tab or status label. A muted Shout keeps the item and sends no
+    announcement. Players can clear labels with empty `/tab` or `/snd`
+    commands. Balance and medal queries stay available.
   - each live refresh reserves a generation on the World loop before reading
     storage, scoped to the normalized account. A superseded result is discarded,
     including when a revocation removed every active sanction. It cannot
@@ -115,17 +131,22 @@ maintainer accounts. Add it only to other authorized accounts. The installed
   may be read-only: every mutation, denial and failure, logins and the boot
   receipt. Successful read-only requests (`GET`/`HEAD` with result
   `succeeded`, such as overview refreshes) stay in stderr only, so polling
-  never turns into database writes. A full queue or write failure logs a
-  warning; the stderr record remains authoritative.
+  never turns into database writes. A full queue logs a warning and increments
+  `web_admin_audit_overflow_total`. Write failures also log a warning. The
+  stderr record remains authoritative.
 - Entries hold actor, action, result, request ID, client IP, method, path and
   up to 32 detail attributes (512 bytes each). Passwords, PINs and tokens are
   never passed to the audit call.
 - `GET /api/v1/staff/audit` pages newest first by id (`before` keyset), with
   optional exact `actor` and `action` filters.
-- Retention is 365 days. The audit writer deletes older rows itself, oldest
-  first, in at most 20 batches of 500 per run: first run 10 minutes after
-  start, then every 24 hours, or every hour while a backlog remains. A failed
-  run waits for the next daily run.
+- A separate worker deletes audit rows older than 365 days. Each run deletes
+  at most 20 batches of 500, oldest first. It starts 10 minutes after boot.
+  It runs daily, or hourly while a backlog remains. A failed run waits for
+  the next daily run.
+- Panel shutdown cancels retention and gives the audit writer five seconds
+  to drain. On timeout the panel logs the queue backlog and cancels writes.
+  The writer logs the number dropped and adds it to
+  `web_admin_audit_shutdown_dropped_total`.
 
 ## Load history and protection
 
@@ -170,19 +191,32 @@ maintainer accounts. Add it only to other authorized accounts. The installed
   same World pass as the search; `online` stays the unfiltered count. Invalid
   values or partial areas return `400 invalid_query`. The standalone Control
   API accepts the same parameters but its client does not forward them.
+- When a configured channel fails to return a usable overview, `partial` is
+  true. The list and aggregate counters include the responding channels.
+  The panel labels the result as partial and keeps those rows available.
 - Boss status includes `phase`: the live behaviour phase of an alive boss
   (1 = initial), 0 when dead. The Bosses panel shows it next to the mob ID.
 
 ## Account page and saved items
 
+- The persistent account directory accepts an account or character-name prefix
+  up to 13 letters or digits. Pagination uses the returned account cursor up
+  to 12 letters or digits.
+- A channel can confirm that an account is online. Confirm that an account is
+  offline only after every configured channel reports its absence. The panel
+  shows unknown presence for unconfirmed accounts and keeps confirmed online
+  accounts visible. `presenceAvailable` means every row has a known status.
 - `moderation.account.ip` reveals IP addresses in login history;
   `operations.logs.read` reads server logs and backup receipts. The tracked
   staff files grant both to the maintainer account.
 - Schema v10 adds `account_logins`: one row per admitted game login (account,
   client IP, channel, time). The World only enqueues the record (256 slots,
   never blocking; overflow counts in `world_login_history_dropped_total`) and
-  one goroutine writes it. Rows older than 90 days are deleted by the panel's
-  audit writer in the same bounded batches as the audit retention.
+  one worker writes it. Normal shutdown closes the queue and gives each World
+  up to two seconds to finish accepted writes. It cancels any remaining
+  writes, logs the count, and adds it to `world_login_history_shutdown_dropped_total`.
+  This count does not include queue overflow. The panel's retention worker
+  deletes rows older than 90 days in bounded batches.
 - The account page opens from the directory ("Open account") or the online
   list ("Account"): characters from the directory row, the last 50 logins
   (`GET /api/v1/staff/accounts/{account}/logins`, `moderation.player.search`;
@@ -213,7 +247,10 @@ maintainer accounts. Add it only to other authorized accounts. The installed
   escaping, and a page that reaches the limit ends early with a cursor right
   after the last line sent. The helper reads each request before answering,
   including refusals. Windows are up to 7 days, pages up to 500 lines with an
-  opaque cursor; a rotated cursor returns `410 cursor_expired`.
+  opaque cursor. The helper enforces the requested window when resuming at
+  a cursor. A cursor that no longer resolves returns `410 cursor_expired`.
+  A journal read timeout or process failure returns `503 logs_unavailable`.
+  When a panel request ends early, the panel closes its helper connection.
 - Release: every log reader step in `update-release.sh` (user, receipt
   directory, units, socket start, restart) only prints a warning on failure;
   it never rolls back the game release.
@@ -253,8 +290,10 @@ maintainer accounts. Add it only to other authorized accounts. The installed
 - **Cell rules** `GET /api/v1/staff/world/zone?x=&y=` (`server.status`) from
   static data only: height, raw attribute byte with the three bits the server
   relies on named (0x02 blocked, 0x10 client teleport activation, 0x80 newbie
-  field), portals whose 4×4 source square contains the cell, quest zones and
-  clear areas, instance areas.
+  field), quest zones, clear areas, and instance areas. Show the configured
+  portal selected for the cell. Use the same rule as the server: prefer an
+  exact 4×4 attribute block, then check the one-tile margin. The terrain bit
+  shows where the client can prompt. The displayed route uses static data.
 - **Terrain image** `GET /api/v1/staff/world/terrain`: the attribute map as a
   1024×1024 PNG (about 48 KiB), rendered on first request and cached.
 - **Live map** `GET /api/v1/staff/world/map?x=&y=&radius=`
@@ -390,6 +429,11 @@ Cost classes used in the decision table:
 | C | Bounded World read through the single admission gate | Yes, cached 5–15 s, refused when busy |
 | D | World mutation + critical persistence | Yes, rare, typed, idempotent, audited |
 | E | Separate process (helper service) or local tools | Helper only; tools run locally |
+
+<a id="world-queue-cancellation"></a>
+For queued World operations, a canceled request returns an error with an
+empty result. The World can finish an operation it already started. Use the
+same operation ID when retrying such a mutation.
 
 Rules carried from the research cost audit and kept as non-negotiable:
 

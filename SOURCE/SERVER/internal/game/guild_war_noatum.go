@@ -82,12 +82,13 @@ func (w *World) sendNoatumPhase(p *Player) {
 
 func (w *World) publishNoatumPhase() {
 	s := w.guilds.Wars.Castle
+	w.noatumEvictions = nil
 	switch s.Phase {
 	case model.CastlePreparing:
 		w.warNotice(w.msg("_WG_Noatum_Preparing"))
 	case model.CastleAssault:
 		w.warNotice(w.msg("_WG_Noatum_Assault"))
-		w.noatumEvict = true
+		w.collectNoatumEvictions(s.Owner)
 	case model.CastleSeal:
 		w.warNotice(w.msg("_WG_Noatum_Seal"))
 	case model.CastleClosing:
@@ -96,7 +97,7 @@ func (w *World) publishNoatumPhase() {
 		w.warNotice(w.msg("_WG_Noatum_Cancelled"))
 	case model.CastleFinished:
 		w.warNotice(w.msg("_WG_Noatum_Finished", w.warGuildName(s.Owner)))
-		w.noatumEvict = true
+		w.collectNoatumEvictions(s.Owner)
 	}
 	for _, p := range w.playersByID {
 		w.sendNoatumPhase(p)
@@ -108,7 +109,7 @@ func (w *World) syncNoatumActors(now time.Time) {
 	active := w.noatumBattleActive(now)
 	mask := w.guilds.Wars.Castle.Breaches
 	var live uint8
-	w.evictNoatumOpponents()
+	w.evictNoatumOpponents(now)
 	for i, m := range w.noatumActors {
 		if m == nil {
 			continue
@@ -181,24 +182,44 @@ func (w *World) spawnNoatumActor(template string, x, y uint16, role uint8) {
 	w.publishRegisteredMobSpawn(m)
 }
 
-func (w *World) evictNoatumOpponents() {
-	if !w.noatumEvict {
-		return
-	}
-	w.noatumEvict = false
-	owner := w.guilds.Wars.Castle.Owner
+func (w *World) collectNoatumEvictions(owner uint16) {
 	for _, p := range w.playersByID {
-		if p == nil || !p.InWorld || p.Char == nil || p.Session == nil || p.Session.IsClosed() ||
-			w.gameplaySpaceForPlayer(p) != "" || !noatumArena.contains(p.X, p.Y) {
+		if !w.isNoatumEvictionOpponent(p, owner) {
 			continue
 		}
-		g, _ := w.guildOf(p.Char)
-		if (g == nil && owner == 0) || (g != nil && g.ID == owner) {
+		if w.noatumEvictions == nil {
+			w.noatumEvictions = make(map[*Player]time.Time)
+		}
+		w.noatumEvictions[p] = time.Time{}
+	}
+}
+
+func (w *World) isNoatumEvictionOpponent(p *Player, owner uint16) bool {
+	if p == nil || !p.InWorld || p.Char == nil || p.Account == nil || p.Session == nil || p.Session.IsClosed() ||
+		w.playersByID[p.ID] != p || !noatumArena.contains(p.X, p.Y) || w.gameplaySpaceForPlayer(p) != "" {
+		return false
+	}
+	guild, _ := w.guildOf(p.Char)
+	if guild == nil {
+		return owner != 0
+	}
+	return guild.ID != owner
+}
+
+func (w *World) evictNoatumOpponents(now time.Time) {
+	owner := w.guilds.Wars.Castle.Owner
+	for p, retryAt := range w.noatumEvictions {
+		if !w.isNoatumEvictionOpponent(p, owner) {
+			delete(w.noatumEvictions, p)
 			continue
 		}
-		if !w.recallPlayer(p, "Noatum war transition") {
-			w.noatumEvict = true
+		if now.Before(retryAt) || w.criticalPlayerReserved(p) {
+			continue
 		}
+		// Queue admission leaves the position inside until acknowledgement.
+		// Spatial publication retires the eviction when the player leaves.
+		w.noatumEvictions[p] = now.Add(time.Second)
+		w.recallPlayer(p, "Noatum war transition")
 	}
 }
 
@@ -213,11 +234,11 @@ func (w *World) noatumTargetAllowed(p *Player, m *Mob) bool {
 	if m == nil || m.noatumActor == 0 {
 		return true
 	}
-	if !w.noatumBattleActive(w.now()) || !validPlayerMobParticipant(p) || !w.channelWarEligible(p) ||
+	if !w.noatumBattleActive(w.now()) || !validPlayerMobParticipant(p) ||
 		w.gameplaySpaceForPlayer(p) != "" || !noatumArena.contains(p.X, p.Y) {
 		return false
 	}
-	g, _ := w.guildOf(p.Char)
+	g := w.warGuildOf(p)
 	return g != nil && g.ID != w.guilds.Wars.Castle.Owner
 }
 

@@ -185,24 +185,36 @@ func (w *World) tickCriticalTowerWar(now time.Time) error {
 	if err := w.towerCountdowns(now); err != nil || w.criticalGuildReserved() {
 		return err
 	}
-	if w.towerBattleActive(now) && !s.Started {
+	if !w.towerBattleActive(now) {
+		return nil
+	}
+	if !s.Started {
 		return w.queueScheduledGuildChange(func(guilds *model.GuildRegistry) error {
 			guilds.Wars.Tower.Started = true
 			return nil
 		}, func() {
-			// Spawn failure is a confirmed post-ack failure, never a rollback of
-			// the committed calendar. Contain it through the owner continuation.
-			if w.warTower() == nil {
-				if err := w.spawnWarTower(); err != nil {
-					panic(fmt.Sprintf("committed tower start cannot spawn: %v", err))
-				}
+			// The committed start intent also covers recovery after a restart.
+			// A later tick retries placement within the original battle window.
+			settledAt := w.now()
+			if settledAt.Before(now) {
+				settledAt = now
 			}
-			w.publishTowerStart()
+			if err := w.materializeStartedTower(settledAt); err != nil {
+				log.Printf("tower war: %v", err)
+			}
 		})
 	}
-	if w.towerBattleActive(now) && w.warTower() == nil {
-		return w.spawnWarTower()
+	return w.materializeStartedTower(now)
+}
+
+func (w *World) materializeStartedTower(now time.Time) error {
+	if w.shuttingDown || !w.towerBattleActive(now) || w.warTower() != nil {
+		return nil
 	}
+	if err := w.spawnWarTower(); err != nil {
+		return err
+	}
+	w.publishTowerStart()
 	return nil
 }
 
@@ -289,6 +301,7 @@ func (w *World) tickCriticalCityWar(now time.Time) error {
 			return w.queueCityWarCancel()
 		}
 		return w.queueScheduledGuildChange(func(guilds *model.GuildRegistry) error {
+			guilds.Wars.Cities.FillVacantChallengers()
 			guilds.Wars.Cities.Phase = "preparing"
 			return nil
 		}, func() {

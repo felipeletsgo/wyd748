@@ -274,6 +274,96 @@ func TestRuneTrackEmptyEntryStaysPending(t *testing.T) {
 	}
 }
 
+func TestRuneTrackDoesNotAdmitAtCycleCutoff(t *testing.T) {
+	for _, reason := range []string{"leader away", "write rejected"} {
+		t.Run(reason, func(t *testing.T) {
+			w, leader, member, st, clock := runeTrackTestWorld(t)
+			w.startUxmal(leader.Session, leader)
+			inst := w.itemInstances["uxmal:0"]
+			if inst == nil || len(inst.RuneTrack.Parties) != 1 {
+				t.Fatal("registration did not create the room")
+			}
+			x, y := leader.X, leader.Y
+			if reason == "leader away" {
+				leader.X, leader.Char.X = 3250, 3250
+				w.updatePlayerSpatial(leader)
+			} else {
+				st.err = errors.New("entry rejected")
+			}
+			clock.Advance(inst.RuneTrack.Start.Sub(clock.Now()))
+			w.tickItemInstances(clock.Now())
+			if inst.State != "entry" || len(inst.MemberIDs) != 0 {
+				t.Fatal("blocked entry did not wait for another tick")
+			}
+			leader.X, leader.Char.X = x, x
+			w.updatePlayerSpatial(leader)
+			st.err = nil
+			saves := st.gameSaves
+			clock.Advance(runeTrackDuration)
+			w.tickItemInstances(clock.Now())
+			if w.itemInstances[inst.RuntimeID] != nil || w.itemInstanceForPlayer(leader.ID) != nil ||
+				w.itemInstanceForPlayer(member.ID) != nil || leader.X != x || leader.Y != y || st.gameSaves != saves {
+				t.Fatal("entry started at the cycle cutoff")
+			}
+		})
+	}
+}
+
+func TestRuneTrackLateEntryCommitSkipsPreparationAndExits(t *testing.T) {
+	for _, room := range []int{1, 6} {
+		t.Run(fmt.Sprint(room), func(t *testing.T) {
+			w, leader, member, _, clock := runeTrackTestWorld(t)
+			if !setItemSanc(&leader.Char.Inv[0], room) {
+				t.Fatal("cannot set ticket refinement")
+			}
+			w.startUxmal(leader.Session, leader)
+			inst := w.itemInstances[fmt.Sprintf("uxmal:%d", room)]
+			if inst == nil || len(inst.RuneTrack.Parties) != 1 {
+				t.Fatal("registration did not create the room")
+			}
+			claimCriticalTestPlayers(t, w, leader, member)
+			gate, release := criticalGate(t)
+			base := &criticalTestStore{entered: make(chan criticalWrite, 2), release: gate}
+			backend := &criticalInstanceAtomicTestStore{&criticalInstanceTestStore{base}}
+			q := newCriticalTestQueue(t, backend, 1, 2)
+			t.Cleanup(release)
+			w.store, w.criticalWrites = backend, newCriticalPersistenceOwner(q)
+			clock.Advance(inst.RuneTrack.Start.Sub(clock.Now()))
+			w.tickItemInstances(clock.Now())
+			if write := awaitCriticalWrite(t, base.entered); len(write.accounts) != 2 || write.instances == nil {
+				t.Fatal("entry did not queue both accounts with instance membership")
+			}
+			clock.Advance(runeTrackDuration)
+			w.tickItemInstances(clock.Now())
+			if inst.State != "entry" || len(inst.MemberIDs) != 0 {
+				t.Fatal("entry was published before acknowledgement")
+			}
+			release()
+			result := awaitCriticalResult(t, q)
+			if result.err != nil {
+				t.Fatal(result.err)
+			}
+			w.applyCriticalCompletion(result)
+			if w.itemInstanceForPlayer(leader.ID) != inst || len(inst.NPCIDs) != 0 {
+				t.Fatal("late completion did not preserve membership or spawned a preparation NPC")
+			}
+			w.tickItemInstances(clock.Now())
+			if !inst.RuneTrack.Settled || len(inst.MobIDs) != 0 || len(w.runeTrackRewards) != 0 {
+				t.Fatal("late completion created combat or rewards")
+			}
+			result = awaitCriticalResult(t, q)
+			if result.err != nil {
+				t.Fatal(result.err)
+			}
+			w.applyCriticalCompletion(result)
+			if w.shuttingDown || w.itemInstances[inst.RuntimeID] != nil ||
+				w.itemInstanceForPlayer(leader.ID) != nil || w.itemInstanceForPlayer(member.ID) != nil {
+				t.Fatal("late entry did not complete the durable exit")
+			}
+		})
+	}
+}
+
 func TestRuneTrackSharedArrivalsAndFourPartyCapacity(t *testing.T) {
 	for _, room := range []int{3, 4, 5} {
 		t.Run(fmt.Sprint(room), func(t *testing.T) {
@@ -498,6 +588,74 @@ func TestRuneTrackRewardsUseFullRoomPoolForSmallParties(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestRuneTrackFreyjaOpensOnlyLocalDonationPrompt(t *testing.T) {
+	w, player, partner, st, clock := runeTrackTestWorld(t)
+	inst := enterRuneTrack(t, w, player, clock, 6)
+	freyja := runeMob(t, w, inst, 5775)
+	player.Char.Gold = 60_000_000
+	player.X, player.Y = freyja.X+1, freyja.Y
+	player.show(freyja.ID)
+	for _, member := range []*Player{player, partner} {
+		for member.Session.QueuedPacketsForTest() > 0 {
+			member.Session.DequeuePacketForTest()
+		}
+	}
+	player.Trade = &TradeState{OpponentID: partner.ID}
+	partner.Trade = &TradeState{OpponentID: player.ID}
+	player.ShopNPC, player.CargoNPC = 1001, 1002
+	saves := st.gameSaves
+
+	click := func(confirm uint32) {
+		t.Helper()
+		packet := inboundPacket(wire.OpUseNPC, 20)
+		binary.LittleEndian.PutUint16(packet[6:8], player.ID)
+		binary.LittleEndian.PutUint16(packet[12:14], freyja.ID)
+		binary.LittleEndian.PutUint32(packet[16:20], confirm)
+		if !w.validateInboundCommand(player.Session, packet) {
+			t.Fatal("native NPC click was rejected at ingress")
+		}
+		w.handle(command{s: player.Session, pkt: packet})
+	}
+	assertReply := func(member *Player, opcode uint16) {
+		t.Helper()
+		if packet, ok := member.Session.DequeuePacketForTest(); !ok || !wire.Decrypt(packet) || wire.ParseHeader(packet).Type != opcode {
+			t.Fatalf("player %d did not receive reply 0x%X", member.ID, opcode)
+		}
+	}
+
+	click(0)
+	assertReply(player, wire.OpCloseTrade)
+	assertReply(partner, wire.OpCloseTrade)
+	if player.Trade != nil || partner.Trade != nil || player.ShopNPC != 0 || player.CargoNPC != 0 {
+		t.Fatal("Freyja did not clear prior interaction contexts")
+	}
+	if player.Session.QueuedPacketsForTest() != 0 || partner.Session.QueuedPacketsForTest() != 0 {
+		t.Fatal("Freyja opening sent an extra response over the local prompt")
+	}
+	if player.Char.Gold != 60_000_000 || inst.RuneTrack.Targets[0] != 100 || st.gameSaves != saves {
+		t.Fatal("opening Freyja changed the donation state")
+	}
+	click(0)
+	if player.Session.QueuedPacketsForTest() != 0 {
+		t.Fatal("a repeat click sent an extra response")
+	}
+
+	click(1)
+	assertReply(player, wire.OpMessagePanel)
+	player.X = freyja.X + npcInteractionRange + 1
+	click(0)
+	assertReply(player, wire.OpMessagePanel)
+	player.X = freyja.X + 1
+	originalRuntime := freyja.InstanceID
+	freyja.InstanceID = "other-runtime"
+	click(0)
+	assertReply(player, wire.OpMessagePanel)
+	freyja.InstanceID = ""
+	click(0)
+	assertReply(player, wire.OpMessagePanel)
+	freyja.InstanceID = originalRuntime
 }
 
 func TestRuneTrackFreyjaNativeGoldRequest(t *testing.T) {

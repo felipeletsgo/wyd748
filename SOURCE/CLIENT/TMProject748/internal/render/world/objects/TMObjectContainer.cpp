@@ -1004,6 +1004,17 @@ int TMObjectContainer::Load(const char* szFileName)
 	return 1;
 }
 
+void TMObjectContainer::SetFloatEffectContainer(TreeNode* container)
+{
+	// Follow load order. AddChild inserts at the front of the effect list.
+	for (int i = 0; i < m_nObjectIndex; ++i)
+	{
+		auto* object = m_pObjectList[i];
+		if (object && (object->m_dwObjType == 3 || object->m_dwObjType == 5))
+			static_cast<TMFloat*>(object)->SetEffectContainer(container);
+	}
+}
+
 int TMObjectContainer::FrameMove(unsigned int dwServerTime)
 {
 	for (int i = 0; i < m_nLightIndex; ++i)

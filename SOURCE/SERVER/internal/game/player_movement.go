@@ -66,8 +66,7 @@ func (w *World) beginPlayerMovement(p *Player, fromX, fromY, targetX, targetY ui
 	if p == nil || p.Char == nil || playerCurHP(p.Char) == 0 || len(authorityRoute) == 0 {
 		return
 	}
-	if !w.oxStepAllowed(p, targetX, targetY) ||
-		w.isOXMember(p) && w.ox.phase == "question" && !now.Before(w.ox.deadline) {
+	if !w.oxStepAllowed(p, targetX, targetY) || w.oxMovementFrozenAt(p, now) {
 		w.publishPlayerStop(p)
 		p.Session.Send(wire.ActionRouteCorrection(p.ID, p.X, p.Y))
 		return
@@ -110,6 +109,12 @@ func (w *World) beginPlayerMovement(p *Player, fromX, fromY, targetX, targetY ui
 // authoritative coordinates. The client may repeat or reorder plans, but it
 // never decides how many steps have elapsed.
 func (w *World) advancePlayerMovement(p *Player, now time.Time) {
+	// The command's movement timestamp may cross a cutoff after dispatch.
+	w.captureDueQuizAnswersAt(now)
+	w.applyDuePlayerMovement(p, now)
+}
+
+func (w *World) applyDuePlayerMovement(p *Player, now time.Time) {
 	if p == nil || !p.MovePublished || len(p.MoveAuthorityRoute) == 0 ||
 		p.MoveAuthorityStepInterval <= 0 || w.criticalPlayerReserved(p) {
 		return
@@ -118,8 +123,12 @@ func (w *World) advancePlayerMovement(p *Player, now time.Time) {
 		clearPublishedPlayerMove(p)
 		return
 	}
-	if w.isOXMember(p) && w.ox.phase == "question" && now.After(w.ox.deadline) {
-		now = w.ox.deadline
+	if w.ox != nil && w.ox.phase == "question" && w.isOXMember(p) {
+		now = minTime(now, w.ox.deadline)
+	}
+	if deadline := timedMountDeadline(p.Char); deadline != 0 && now.Unix() >= deadline &&
+		p.expiredMountDeadline != deadline {
+		now = time.Unix(deadline, 0)
 	}
 	// Teleports and recalls change coordinates through another flow. An old
 	// plan must never keep walking from the new map or location.
@@ -164,11 +173,12 @@ func (w *World) advancePlayerMovement(p *Player, now time.Time) {
 			stopReason = "newbie_zone"
 			w.publishPlayerStop(p)
 			if p.Session != nil {
+				p.Session.Send(wire.ActionRouteCorrection(p.ID, p.X, p.Y))
 				p.Session.Send(wire.MessagePanel(w.trFor(p, newbieZoneMessage)))
 			}
 			break
 		}
-		if !w.terrain.RouteHeightCompatible(p.X, p.Y, nextX, nextY) {
+		if !w.terrain.RouteStepAllowed(p.X, p.Y, nextX, nextY) {
 			stopReason = "terrain_changed"
 			w.publishPlayerStop(p)
 			break

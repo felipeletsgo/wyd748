@@ -46,6 +46,14 @@ func TestTerrainRouteStepAllowedWithHeightsAndGroundFixtures(t *testing.T) {
 	if m.RouteStepAllowedWithHeights(10, 10, 11, 10, map[int]byte{10*TerrainWidth + 10: 0, 10*TerrainWidth + 11: 20}) {
 		t.Fatal("steep overridden height delta accepted")
 	}
+	sideHeights := map[int]byte{10*TerrainWidth + 11: 8, 11*TerrainWidth + 10: 248}
+	if m.RouteStepAllowedWithHeights(10, 10, 11, 11, sideHeights) {
+		t.Fatal("two unreachable side heights still allowed a diagonal")
+	}
+	sideHeights[11*TerrainWidth+10] = 249
+	if !m.RouteStepAllowedWithHeights(10, 10, 11, 11, sideHeights) {
+		t.Fatal("an orthogonal step with a signed height delta of seven should open the diagonal")
+	}
 
 	if GroundFixtureMask(0, 0) != 0 || GroundFixtureMask(99, 0) != 0 || GroundFixtureMask(1, 4) != 0 {
 		t.Fatal("invalid fixture mask/rotation returned non-zero mask")

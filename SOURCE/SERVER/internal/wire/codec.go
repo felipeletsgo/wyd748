@@ -2,6 +2,7 @@ package wire
 
 import (
 	"encoding/binary"
+	"math"
 	"time"
 
 	"wydgo/internal/model"
@@ -68,6 +69,31 @@ func FieldActionRejection(message string, action RejectedFieldAction) []byte {
 	b[99] = 0
 	copy(b[100:104], "WYDR")
 	b[104], b[105], b[106] = 1, byte(action), 0
+	return b
+}
+
+// ChannelTransferRequestID reads the optional request tag in the Color field
+// of a 7.48 /srv whisper. Ordinary chat colors do not opt into the receipt.
+func ChannelTransferRequestID(whisper []byte) uint32 {
+	if len(whisper) != 128 {
+		return 0
+	}
+	id := binary.LittleEndian.Uint32(whisper[124:128])
+	if id>>24 != 0x53 || id&0x00ffffff == 0 {
+		return 0
+	}
+	return id
+}
+
+// ChannelTransferRefusal keeps the 0x101 notice legible to old clients. Only
+// a tagged /srv command supplies a nonzero request ID.
+func ChannelTransferRefusal(message string, requestID uint32) []byte {
+	b := MessagePanel(message)
+	if requestID != 0 {
+		b[99] = 0
+		copy(b[100:104], "WYC1")
+		binary.LittleEndian.PutUint32(b[104:108], requestID)
+	}
 	return b
 }
 
@@ -197,16 +223,16 @@ func PartyRemove(memberID uint16) []byte {
 	return b
 }
 
-// The native PARTY HP fields are signed shorts. TMSrv reduces values above
-// 32000 to a percentage/hundreds before building the panel.
+// The native PARTY HP fields are signed shorts. Choose the display scale
+// from maximum HP and apply it to both fields.
 func partyDisplayHP(hp, maxHP uint32) (uint32, uint32) {
-	if hp > 32000 {
-		hp = (hp + 1) / 100
+	hp = min(hp, maxHP)
+	if maxHP <= 32000 {
+		return hp, maxHP
 	}
-	if maxHP > 32000 {
-		maxHP = (maxHP + 1) / 100
-	}
-	return hp, maxHP
+	displayMax := min((uint64(maxHP)+1)/100, math.MaxInt16)
+	displayHP := uint64(hp) * displayMax / uint64(maxHP)
+	return uint32(displayHP), uint32(displayMax)
 }
 
 func putU16(b []byte, off int, v uint16) { binary.LittleEndian.PutUint16(b[off:off+2], v) }
@@ -297,6 +323,8 @@ func CargoGoldTransfer(op uint16, id uint16, amount uint32) []byte {
 	return b
 }
 func NewCharacterFail() []byte { return Build(OpNewCharacterFail, 0, 12) }
+
+func CharacterLoginFail() []byte { return Build(OpCharacterLoginFail, 0, HeaderSize) }
 
 // CNFCharacterLogout is only an MSG_STANDARD. The ID must be the ClientID of
 // the character leaving the world; TMFieldScene switches to SelectChar only
@@ -483,19 +511,19 @@ func ActionRouteCorrection(id, x, y uint16) []byte {
 	return b
 }
 
+// ClampPlayerMoveSpeed matches BASE_GetSpeed and the client Action receiver.
+func ClampPlayerMoveSpeed(speed uint32) uint32 {
+	return min(max(speed, 1), 7)
+}
+
 // PlayerMove produces the 7.48 Action that animates another player. The route
 // may only come after server validation: the remote client uses these steps
 // to reproduce curves and slopes without computing a different path.
 func PlayerMove(id, fromX, fromY, toX, toY uint16, speed uint32, route []byte) []byte {
 	b := Build(OpAction, id, 52)
-	if speed < 1 {
-		speed = 1
-	} else if speed > 6 {
-		speed = 6
-	}
 	putU16(b, 12, fromX)
 	putU16(b, 14, fromY)
-	putU32(b, 16, speed)
+	putU32(b, 16, ClampPlayerMoveSpeed(speed))
 	putU32(b, 20, 0)
 	putU16(b, 24, toX)
 	putU16(b, 26, toY)
@@ -595,7 +623,7 @@ func BuyItem(id, targetID, targetCarryPos, myCarryPos uint16, coin uint32) []byt
 }
 
 // AttackHitWide keeps the 7.48 MSG_AttackOne in the first 48 bytes and appends
-// the REAL damage as uint32 (the DMGX tail, which the rebuilt client reads for
+// the real damage as uint32 (the tail, which the rebuilt client reads for
 // the floating text).
 //
 // The legacy WORD carries the PROJECTED damage in the target's scale, not the
@@ -612,19 +640,15 @@ func AttackHitWide(attackerID, targetID, attackerX, attackerY, targetX, targetY 
 // signed -3 MISS sentinel without trusting any client-provided combat result.
 func AttackHitWideResult(attackerID, targetID, attackerX, attackerY, targetX, targetY uint16,
 	damage, targetMaxHP, currentExp, currentMP uint32, doubleCritical byte, miss bool) []byte {
-	b := AttackHit(attackerID, targetID, attackerX, attackerY, targetX, targetY,
-		damage, targetMaxHP, currentExp, currentMP)
-	b[31] = doubleCritical
-	if miss {
-		putU16(b, 46, 0xFFFD)
-	}
-	extended := make([]byte, 52)
-	copy(extended, b)
-	putU16(extended, 0, uint16(len(extended)))
+	b := buildAttackPacket(OpAttackOne, 52, attackerID, attackerX, attackerY, targetX, targetY,
+		currentExp, currentMP, -1, 5, 0,
+		[]SkillTarget{{ID: targetID, Damage: damage, MaxHP: targetMaxHP, Miss: miss}})
+	b[30], b[31] = 0, doubleCritical
+	putU16(b, 0, uint16(len(b)))
 	if !miss {
-		putU32(extended, 48, damage)
+		putU32(b, 48, damage)
 	}
-	return extended
+	return b
 }
 
 // AttackHitWideFlankResult serializes the native Huntress Air Blade shape:
@@ -637,24 +661,17 @@ func AttackHitWideFlankResult(attackerID, targetID, attackerX, attackerY, target
 		return AttackHitWideResult(attackerID, targetID, attackerX, attackerY, targetX, targetY,
 			damage, targetMaxHP, currentExp, currentMP, doubleCritical&^4, false)
 	}
-	base := AttackHit(attackerID, targetID, attackerX, attackerY, targetX, targetY,
-		damage, targetMaxHP, currentExp, currentMP)
-	native := make([]byte, 52)
-	copy(native, base)
-	putU16(native, 0, uint16(len(native)))
-	putU16(native, 4, OpAttackTwo)
-	native[31] = doubleCritical | 4
-	putU16(native, 48, 0)
-	putU16(native, 50, wireDamage(SkillTarget{Damage: flank}))
-
-	extended := make([]byte, 68)
-	copy(extended, native)
-	putU16(extended, 0, uint16(len(extended)))
-	putU32(extended, 52, 0x58474D44) // "DMGX"
-	putU32(extended, 56, 2)
-	putU32(extended, 60, damage)
-	putU32(extended, 64, flank)
-	return extended
+	b := buildAttackPacket(OpAttackTwo, 68, attackerID, attackerX, attackerY, targetX, targetY,
+		currentExp, currentMP, -1, 5, 0,
+		[]SkillTarget{{ID: targetID, Damage: damage, MaxHP: targetMaxHP}})
+	b[30], b[31] = 0, doubleCritical|4
+	putU16(b, 50, wireDamage(SkillTarget{Damage: flank}))
+	putU16(b, 0, uint16(len(b)))
+	putU32(b, 52, wideDamageMagic)
+	putU32(b, 56, 2)
+	putU32(b, 60, damage)
+	putU32(b, 64, flank)
+	return b
 }
 
 // AttackHitsWideTwoResult serializes a real two-target physical MSG_AttackTwo.
@@ -766,20 +783,10 @@ func wireDamage(t SkillTarget) uint16 {
 	return uint16(v)
 }
 
-// SkillHits uses the compact 7.48 p39D/p39E/p367 family. Opcode and size depend
-// on the skill's MaxTarget, even when only one living target remains.
-func buildSkillHitsPacket(attackerID, attackerX, attackerY, targetX, targetY uint16,
+// buildAttackPacket writes the native prefix into the final packet buffer.
+func buildAttackPacket(opcode uint16, size int, attackerID, attackerX, attackerY, targetX, targetY uint16,
 	currentExp, currentMP uint32, skill int16, motion, mastery byte,
-	maxTargets int, targets []SkillTarget) []byte {
-	opcode, size, capacity := uint16(OpAttackOne), 48, 1
-	if maxTargets == 2 {
-		opcode, size, capacity = OpAttackTwo, 52, 2
-	} else if maxTargets > 2 {
-		opcode, size, capacity = OpAttackMulti, 96, 13
-	}
-	if len(targets) > capacity {
-		targets = targets[:capacity]
-	}
+	targets []SkillTarget) []byte {
 	b := Build(opcode, SceneField, size)
 	putU16(b, 12, attackerID)
 	putU16(b, 14, uint16(len(targets)))
@@ -812,8 +819,8 @@ func buildSkillHitsPacket(attackerID, attackerX, attackerY, targetX, targetY uin
 // SkillHit is the shortcut for single-target skills.
 func SkillHit(attackerID, targetID, attackerX, attackerY, targetX, targetY uint16,
 	damage, targetMaxHP, currentExp, currentMP uint32, skill int16, motion, mastery byte) []byte {
-	return buildSkillHitsPacket(attackerID, attackerX, attackerY, targetX, targetY,
-		currentExp, currentMP, skill, motion, mastery, 1,
+	return buildAttackPacket(OpAttackOne, 48, attackerID, attackerX, attackerY, targetX, targetY,
+		currentExp, currentMP, skill, motion, mastery,
 		[]SkillTarget{{ID: targetID, Damage: damage, MaxHP: targetMaxHP}})
 }
 

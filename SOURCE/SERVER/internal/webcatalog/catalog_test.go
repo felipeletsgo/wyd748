@@ -25,9 +25,13 @@ func TestAuthoritativeExport(t *testing.T) {
 	if err := json.Unmarshal(first, &catalog); err != nil {
 		t.Fatal(err)
 	}
-	if catalog.SchemaVersion != SchemaVersion || len(catalog.Items) < 3000 || len(catalog.Skills) != 103 || len(catalog.Sources) != 6 || len(catalog.Quests) != 23 {
+	if catalog.SchemaVersion != SchemaVersion || len(catalog.Items) < 3000 || len(catalog.Skills) != 103 || len(catalog.Sources) != 6 || len(catalog.Quests) != 24 {
 		t.Fatalf("unexpected catalog: version=%d items=%d skills=%d sources=%d quests=%d",
 			catalog.SchemaVersion, len(catalog.Items), len(catalog.Skills), len(catalog.Sources), len(catalog.Quests))
+	}
+	if quest := catalog.Quests[23]; quest.ID != 24 || quest.Name != "Unicornio" ||
+		!strings.Contains(quest.Objective, "+6 starter weapon") {
+		t.Fatalf("the public quest catalog lost the Unicornio exchange: %+v", quest)
 	}
 	claimed := catalog.ContentHash
 	catalog.ContentHash = ""

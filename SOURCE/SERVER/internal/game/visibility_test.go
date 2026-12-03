@@ -131,6 +131,44 @@ func TestPlayerMovePublishesBeforeNewObserverEntersView(t *testing.T) {
 	}
 }
 
+func TestPlayerMoveKeepsAuthoritySpeedForObservers(t *testing.T) {
+	for _, speed := range []uint32{6, 7} {
+		mover, _ := networkedTestPlayer(1, "Walker", 2100, 2100)
+		observer, _ := networkedTestPlayer(2, "Observer", 2100, 2101)
+		w := worldWithNetworkedPlayers(mover, observer)
+		mover.show(observer.ID)
+		observer.show(mover.ID)
+		mover.Char.Score.AttackRun = speed
+		applyScore(mover.Char)
+		checkSpeed := func(label string, pkt []byte) {
+			t.Helper()
+			if len(pkt) != 52 || wire.ParseHeader(pkt).Type != wire.OpAction ||
+				binary.LittleEndian.Uint32(pkt[16:20]) != speed ||
+				binary.LittleEndian.Uint32(pkt[20:24]) != 0 {
+				t.Errorf("%s did not publish normal movement at speed %d: %x", label, speed, pkt)
+			}
+		}
+		checkQueuedSpeed := func(label string) {
+			t.Helper()
+			pkt, ok := observer.Session.DequeuePacketForTest()
+			if !ok || !wire.Decrypt(pkt) {
+				t.Fatalf("%s did not send a valid observer packet", label)
+			}
+			checkSpeed(label, pkt)
+		}
+		route := []byte("666")
+		w.beginPlayerMovement(mover, 2100, 2100, 2103, 2100, route, route, 0, w.now())
+		if mover.MoveAuthorityStepInterval != time.Second/time.Duration(speed) {
+			t.Fatalf("movement authority uses interval %v at speed %d", mover.MoveAuthorityStepInterval, speed)
+		}
+		checkQueuedSpeed("start")
+		checkSpeed("remaining route", remainingPlayerMovePacket(observer, mover))
+		mover.X, mover.Char.X = 2101, 2101
+		w.publishPlayerStop(mover)
+		checkQueuedSpeed("interrupted route correction")
+	}
+}
+
 func TestPlayerStopUsesSingleSoftAdjustmentOnlyWhenInterrupted(t *testing.T) {
 	makePlayer := func(id, x uint16) *Player {
 		s := net.NewTestSession(int64(id), 8)

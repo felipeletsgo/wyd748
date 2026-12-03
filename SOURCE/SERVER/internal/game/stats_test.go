@@ -184,6 +184,21 @@ func TestMasteryPointsFollowLevelAndSpent(t *testing.T) {
 	}
 }
 
+func TestMasteryPointsRejectOverBudgetStoredAllocations(t *testing.T) {
+	ch := testChar()
+	ch.Score.Level = 50
+	allocated := [4]uint32{model.MaxScoreValue, model.MaxScoreValue, 294_967_301, 0}
+	ch.Score.Mastery = allocated
+	if err := ch.Score.ValidatePlayerState(); err != nil {
+		t.Fatalf("stored score rejected: %v", err)
+	}
+
+	syncMasteryPoints(&ch)
+	if ch.Score.MasterPts != 0 || ch.Score.Mastery != allocated {
+		t.Fatalf("mastery points=%d, allocations=%v, want zero available and %v", ch.Score.MasterPts, ch.Score.Mastery, allocated)
+	}
+}
+
 func TestSkillPointsFollowMortalLevel(t *testing.T) {
 	ch := testChar()
 	ch.Score.Level = 50

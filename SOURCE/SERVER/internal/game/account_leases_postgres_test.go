@@ -38,7 +38,7 @@ func TestAccountLeaseKeepsLoginSingleAcrossProcessesPostgres(t *testing.T) {
 	cleanup()
 	t.Cleanup(func() { cleanup(); _ = conn.Close(ctx) })
 	process := func(name string, id int64) (*World, *gameNet.Session, func()) {
-		if err := st.HeartbeatGameProcess(name); err != nil {
+		if _, err := conn.Exec(ctx, `INSERT INTO game_processes(process) VALUES($1)`, name); err != nil {
 			t.Fatal(err)
 		}
 		s := newLoginTestSession(id, 64)

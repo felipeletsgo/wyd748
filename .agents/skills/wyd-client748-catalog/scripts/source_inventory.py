@@ -497,9 +497,9 @@ def resolve_arg(value: Path | None, default: str, repo: Path) -> Path:
 def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(argv)
     repo = args.repo.resolve()
-    source_root = resolve_arg(args.source_root, "tmproject/TMProject748", repo).resolve()
-    main_project = resolve_arg(args.main_project, "tmproject/TMProject748/TMProject748.vcxproj", repo).resolve()
-    test_project = resolve_arg(args.test_project, "tmproject/TMProject748/tests/ArchitectureTests.vcxproj", repo).resolve()
+    source_root = resolve_arg(args.source_root, "SOURCE/CLIENT/TMProject748", repo).resolve()
+    main_project = resolve_arg(args.main_project, "SOURCE/CLIENT/TMProject748/TMProject748.vcxproj", repo).resolve()
+    test_project = resolve_arg(args.test_project, "SOURCE/CLIENT/TMProject748/tests/ArchitectureTests.vcxproj", repo).resolve()
     files_output = resolve_arg(args.files_output, ".agents/research/client748/inventory/source-files.tsv", repo)
     symbols_output = resolve_arg(args.symbols_output, ".agents/research/client748/inventory/source-symbols.tsv", repo)
     for required in (source_root, main_project, test_project):

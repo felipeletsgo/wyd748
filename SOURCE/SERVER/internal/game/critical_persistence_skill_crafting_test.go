@@ -62,6 +62,15 @@ func criticalSkillCraftRequest(p *Player, req combineRequest, artisan string) []
 	return packet
 }
 
+func invokeCriticalSkillCraft(w *World, p *Player, artisan string, packet []byte) {
+	if artisan == "Extracao" {
+		// Exercise the dormant recipe directly. The 7.48 dispatcher ignores it.
+		w.onCombineExtracao(p.Session, packet)
+		return
+	}
+	w.handle(command{s: p.Session, pkt: packet})
+}
+
 func criticalSkillCraftFixture(t *testing.T, artisan string, roll int) (*World, *Player, *craftStore, *criticalTestStore, *criticalPersistence, combineRequest, *criticalTinyRNG, func()) {
 	t.Helper()
 	w, p, fallback := handlerTestWorld(t)
@@ -143,7 +152,7 @@ func TestCriticalSkillCraftDetachedBoundaryReplayAndTrade(t *testing.T) {
 						account, character, before := p.Account, p.Char, accountStateSnapshot(p.Account)
 						want, positions, result, code := criticalSkillCraftExpected(p, req, artisan, roll)
 						request := criticalSkillCraftRequest(p, req, artisan)
-						w.handle(command{s: p.Session, pkt: request})
+						invokeCriticalSkillCraft(w, p, artisan, request)
 						proposal := awaitCriticalWrite(t, backend.entered)
 						count := 1
 						if trade {
@@ -162,10 +171,10 @@ func TestCriticalSkillCraftDetachedBoundaryReplayAndTrade(t *testing.T) {
 								release()
 								awaitReadyCriticalResults(t, queue, 1)
 							}
-							w.handle(command{s: p.Session, pkt: request})
 							if artisan == "Extracao" {
 								w.onCombineExtracao(p.Session, request)
 							} else {
+								w.handle(command{s: p.Session, pkt: request})
 								w.onCombineAlquimia(p.Session, request)
 							}
 							if peer != nil {
@@ -198,7 +207,7 @@ func TestCriticalSkillCraftDetachedBoundaryReplayAndTrade(t *testing.T) {
 							}
 						}
 						p.LastCraft = time.Time{}
-						w.handle(command{s: p.Session, pkt: request})
+						invokeCriticalSkillCraft(w, p, artisan, request)
 						if rng.calls != 1 || len(queue.pending) != 0 || len(backend.entered) != 0 ||
 							!reflect.DeepEqual(accountStateSnapshot(account), want) {
 							t.Fatal("stale skill request consumed ingredients twice")
@@ -221,7 +230,7 @@ func TestCriticalSkillCraftUnknownAndStaleInputsRetainOwnership(t *testing.T) {
 					backend.failure = errors.New("skill commit acknowledgement lost")
 				}
 				backend.panicAfterWrite = mode == "panic"
-				w.handle(command{s: p.Session, pkt: criticalSkillCraftRequest(p, req, artisan)})
+				invokeCriticalSkillCraft(w, p, artisan, criticalSkillCraftRequest(p, req, artisan))
 				awaitCriticalWrite(t, backend.entered)
 				switch mode {
 				case "mastery":
@@ -254,81 +263,80 @@ func TestCriticalSkillCraftUnknownAndStaleInputsRetainOwnership(t *testing.T) {
 }
 
 func TestCriticalSkillCraftActualDispatcherKeepsWorldResponsive(t *testing.T) {
-	for _, artisan := range []string{"Extracao", "Alquimia"} {
-		for _, outcome := range []string{"success", "failure", "unknown"} {
-			t.Run(artisan+"/"+outcome, func(t *testing.T) {
-				var failure error
-				if outcome == "unknown" {
-					failure = errors.New("skill acknowledgement lost")
-				}
-				roll := 39
-				if outcome == "failure" {
-					roll = 41
-				}
-				var req combineRequest
-				var rng *criticalTinyRNG
-				var before, want *model.Account
-				var positions []int
-				var result percentRoll
-				var code uint32
-				w, p, unrelatedUID, backend, queue, ticks, release, stop := criticalEconomyLoopFixture(t, failure, func(w *World, p *Player) {
-					req, rng = configureCriticalSkillCraft(w, p, artisan, roll)
-					before = accountStateSnapshot(p.Account)
-					want, positions, result, code = criticalSkillCraftExpected(p, req, artisan, roll)
-				})
-				request := criticalSkillCraftRequest(p, req, artisan)
-				deliver := func() {
-					select {
-					case w.commands <- command{s: p.Session, pkt: request}:
-					case <-time.After(time.Second):
-						t.Fatal("actor did not accept the skill intention")
-					}
-				}
-				deliver()
-				proposal := awaitCriticalWrite(t, backend.entered)
-				if !reflect.DeepEqual(proposal.accounts[0], accountPersistenceSnapshot(want)) {
-					t.Fatal("actual skill dispatcher submitted an incorrect proposal")
-				}
-				for range 3 {
-					deliverCriticalLoopPing(t, w, p)
-					deliverCriticalLoopTick(t, ticks)
-					overview := readCriticalLoopOverview(t, w)
-					regenerated := false
-					for _, player := range overview.Players {
-						regenerated = regenerated || player.UID == unrelatedUID && player.HP > 500
-					}
-					if overview.State != "running" || !regenerated || p.Session.QueuedPacketsForTest() != 0 {
-						t.Fatal("held skill transaction blocked unrelated ticks or published early")
-					}
-				}
-				release()
-				deadline := time.Now().Add(2 * time.Second)
-				for {
-					overview := readCriticalLoopOverview(t, w)
-					if outcome == "unknown" && overview.State == "maintenance" ||
-						outcome != "unknown" && p.Session.QueuedPacketsForTest() >= len(positions) {
-						break
-					}
-					if time.Now().After(deadline) {
-						t.Fatal("actor did not deliver the skill outcome")
-					}
-				}
-				stop()
-				if w.mobTickCounter < 3 || rng.calls != 1 || len(backend.entered) != 0 {
-					t.Fatal("skill path rerolled, repeated persistence, or stopped ticks")
-				}
-				if outcome == "unknown" {
-					if !reflect.DeepEqual(accountStateSnapshot(p.Account), before) || len(queue.pending) != 1 || !p.PersistencePoisoned {
-						t.Fatal("unknown actor result changed or released the skill aggregate")
-					}
-				} else {
-					if !reflect.DeepEqual(accountStateSnapshot(p.Account), want) || len(queue.pending) != 0 || w.shuttingDown {
-						t.Fatal("actor failed to settle the skill transaction")
-					}
-					assertCriticalSkillCraftPublication(t, p, artisan, positions, result, code, false)
-				}
+	const artisan = "Alquimia"
+	for _, outcome := range []string{"success", "failure", "unknown"} {
+		t.Run(artisan+"/"+outcome, func(t *testing.T) {
+			var failure error
+			if outcome == "unknown" {
+				failure = errors.New("skill acknowledgement lost")
+			}
+			roll := 39
+			if outcome == "failure" {
+				roll = 41
+			}
+			var req combineRequest
+			var rng *criticalTinyRNG
+			var before, want *model.Account
+			var positions []int
+			var result percentRoll
+			var code uint32
+			w, p, unrelatedUID, backend, queue, ticks, release, stop := criticalEconomyLoopFixture(t, failure, func(w *World, p *Player) {
+				req, rng = configureCriticalSkillCraft(w, p, artisan, roll)
+				before = accountStateSnapshot(p.Account)
+				want, positions, result, code = criticalSkillCraftExpected(p, req, artisan, roll)
 			})
-		}
+			request := criticalSkillCraftRequest(p, req, artisan)
+			deliver := func() {
+				select {
+				case w.commands <- command{s: p.Session, pkt: request}:
+				case <-time.After(time.Second):
+					t.Fatal("actor did not accept the skill intention")
+				}
+			}
+			deliver()
+			proposal := awaitCriticalWrite(t, backend.entered)
+			if !reflect.DeepEqual(proposal.accounts[0], accountPersistenceSnapshot(want)) {
+				t.Fatal("actual skill dispatcher submitted an incorrect proposal")
+			}
+			for range 3 {
+				deliverCriticalLoopPing(t, w, p)
+				deliverCriticalLoopTick(t, ticks)
+				overview := readCriticalLoopOverview(t, w)
+				regenerated := false
+				for _, player := range overview.Players {
+					regenerated = regenerated || player.UID == unrelatedUID && player.HP > 500
+				}
+				if overview.State != "running" || !regenerated || p.Session.QueuedPacketsForTest() != 0 {
+					t.Fatal("held skill transaction blocked unrelated ticks or published early")
+				}
+			}
+			release()
+			deadline := time.Now().Add(2 * time.Second)
+			for {
+				overview := readCriticalLoopOverview(t, w)
+				if outcome == "unknown" && overview.State == "maintenance" ||
+					outcome != "unknown" && p.Session.QueuedPacketsForTest() >= len(positions) {
+					break
+				}
+				if time.Now().After(deadline) {
+					t.Fatal("actor did not deliver the skill outcome")
+				}
+			}
+			stop()
+			if w.mobTickCounter < 3 || rng.calls != 1 || len(backend.entered) != 0 {
+				t.Fatal("skill path rerolled, repeated persistence, or stopped ticks")
+			}
+			if outcome == "unknown" {
+				if !reflect.DeepEqual(accountStateSnapshot(p.Account), before) || len(queue.pending) != 1 || !p.PersistencePoisoned {
+					t.Fatal("unknown actor result changed or released the skill aggregate")
+				}
+			} else {
+				if !reflect.DeepEqual(accountStateSnapshot(p.Account), want) || len(queue.pending) != 0 || w.shuttingDown {
+					t.Fatal("actor failed to settle the skill transaction")
+				}
+				assertCriticalSkillCraftPublication(t, p, artisan, positions, result, code, false)
+			}
+		})
 	}
 }
 
@@ -358,7 +366,7 @@ func TestCriticalSkillCraftAdmissionRejectsWithoutInlineFallback(t *testing.T) {
 					queue.closeAdmission()
 				}
 				before := accountStateSnapshot(p.Account)
-				w.handle(command{s: p.Session, pkt: criticalSkillCraftRequest(p, req, artisan)})
+				invokeCriticalSkillCraft(w, p, artisan, criticalSkillCraftRequest(p, req, artisan))
 				if !reflect.DeepEqual(accountStateSnapshot(p.Account), before) || fallback.saves != 0 ||
 					len(queue.pending) != 0 || len(backend.entered) != 0 || w.criticalPlayerReserved(p) {
 					t.Fatal("rejected skill request changed inventory, saved inline, or retained ownership")
@@ -431,7 +439,7 @@ func TestCriticalSkillCraftDisconnectPersistsCommittedState(t *testing.T) {
 				peer := criticalTinyTradePeer(t, w, p)
 				before := accountStateSnapshot(p.Account)
 				_, positions, roll, code := criticalSkillCraftExpected(p, req, artisan, 39)
-				w.handle(command{s: p.Session, pkt: criticalSkillCraftRequest(p, req, artisan)})
+				invokeCriticalSkillCraft(w, p, artisan, criticalSkillCraftRequest(p, req, artisan))
 				proposal := awaitCriticalWrite(t, backend.entered)
 				closed := []*Player{p}
 				if closing == "peer" {

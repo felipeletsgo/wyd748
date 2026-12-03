@@ -25,7 +25,7 @@ func criticalHellStoreFixture(t *testing.T) (*World, *Player, *craftStore, *Mob,
 	}
 	gate, release := criticalGate(t)
 	backend := &criticalTestStore{entered: make(chan criticalWrite, 4), release: gate}
-	queue := newCriticalTestQueue(t, backend, 1, 2)
+	queue := newCriticalTestQueue(t, &criticalBatchTestStore{backend}, 1, 2)
 	t.Cleanup(release)
 	w.criticalWrites = newCriticalPersistenceOwner(queue)
 	rng := &criticalPurchaseRNG{}
@@ -239,19 +239,111 @@ func TestCriticalHellStoreReservedTradeCounterpartIsNotCancelledOrRerolled(t *te
 	}
 	w.processCriticalCompletions(1)
 	w.onHellStoreBuy(p.Session, request)
-	awaitCriticalWrite(t, backend.entered)
-	if p.Trade != nil || opponent.Trade != nil || p.Char.Inv[7].Index != 0 || p.Char.Gold != 20_000_000 || rng.calls == 0 {
-		t.Fatal("eligible purchase did not preserve the existing trade-cancellation point and detached planning")
-	}
-	for _, player := range []*Player{p, opponent} {
-		packet, ok := player.Session.DequeuePacketForTest()
-		if !ok || !wire.Decrypt(packet) || wire.ParseHeader(packet).Type != wire.OpCloseTrade || player.Session.QueuedPacketsForTest() != 0 {
-			t.Fatal("eligible trade cancellation did not publish only its existing close packet before commit")
-		}
+	proposal := awaitCriticalWrite(t, backend.entered)
+	if len(proposal.accounts) != 2 || p.Trade != trade || opponent.Trade != peerTrade || p.Char.Inv[7].Index != 0 ||
+		p.Char.Gold != 20_000_000 || rng.calls == 0 || p.Session.QueuedPacketsForTest() != 0 || opponent.Session.QueuedPacketsForTest() != 0 {
+		t.Fatal("pending purchase did not retain both trades and the buyer's inventory")
 	}
 	awaitReadyCriticalResults(t, queue, 1)
 	w.processCriticalCompletions(1)
+	if p.Trade != nil || opponent.Trade != nil {
+		t.Fatal("committed purchase kept the open trade")
+	}
+	for _, player := range []*Player{p, opponent} {
+		packet, ok := player.Session.DequeuePacketForTest()
+		if !ok || !wire.Decrypt(packet) || wire.ParseHeader(packet).Type != wire.OpCloseTrade {
+			t.Fatal("committed trade cancellation did not publish its close packet first")
+		}
+	}
 	assertHellStorePublication(t, p)
+}
+
+func TestHellStoreFailedPurchaseRetainsBothTradeOffers(t *testing.T) {
+	for _, coordinated := range []bool{false, true} {
+		t.Run(fmt.Sprintf("coordinated-%t", coordinated), func(t *testing.T) {
+			w, p, fallback, merchant, backend, queue, rng, release := criticalHellStoreFixture(t)
+			peer := criticalTinyTradePeer(t, w, p)
+			trade, other := p.Trade, peer.Trade
+			offer, otherOffer := *trade, *other
+			before := accountStateSnapshot(p.Account)
+			checkOffers := func() {
+				t.Helper()
+				if p.Trade != trade || peer.Trade != other || *trade != offer || *other != otherOffer ||
+					!reflect.DeepEqual(accountStateSnapshot(p.Account), before) || peer.Session.QueuedPacketsForTest() != 0 {
+					t.Fatal("failed purchase changed a trade offer, a balance or inventory")
+				}
+			}
+			if coordinated {
+				backend.failure = criticalCertifiedRejection(t)
+			} else {
+				w.criticalWrites = nil
+				fallback.err = errors.New("write rejected")
+			}
+			w.onHellStoreBuy(p.Session, hellStorePacket(p.ID, merchant.ID+1, hellStoreAmulet, 7))
+			checkOffers()
+			if rng.calls != 0 || len(queue.pending) != 0 || fallback.saves != 0 {
+				t.Fatal("stale merchant rolled an item or started persistence")
+			}
+			w.onHellStoreBuy(p.Session, hellStorePacket(p.ID, merchant.ID, hellStoreAmulet, 7))
+			if coordinated {
+				proposal := awaitCriticalWrite(t, backend.entered)
+				if len(proposal.accounts) != 2 || !w.criticalTradeReserved(peer) {
+					t.Fatal("pending purchase did not reserve both accounts")
+				}
+				release()
+				w.applyCriticalCompletion(awaitCriticalResult(t, queue))
+			} else if fallback.saves != 1 {
+				t.Fatal("purchase did not reach the synchronous store")
+			}
+			checkOffers()
+			for packet, ok := p.Session.DequeuePacketForTest(); ok; packet, ok = p.Session.DequeuePacketForTest() {
+				if !wire.Decrypt(packet) || wire.ParseHeader(packet).Type == wire.OpCloseTrade {
+					t.Fatal("purchase failure closed the buyer's trade")
+				}
+			}
+		})
+	}
+}
+
+func TestHellStorePurchaseWithReciprocalTradePostgres(t *testing.T) {
+	pg := newIsolatedAccountStore(t)
+	w, p, _, merchant := hellStoreWorld(t)
+	peer := criticalTinyTradePeer(t, w, p)
+	for _, participant := range []*Player{p, peer} {
+		w.unindexPlayerCharacter(participant)
+		participant.Char.UID = ""
+		if err := pg.CreateAccount(participant.Account); err != nil {
+			t.Fatal(err)
+		}
+		w.indexPlayerCharacter(participant)
+		if !w.claimAccountSession(participant.Session, participant.Account.Name) {
+			t.Fatal("purchase participant could not claim the account")
+		}
+	}
+	w.store = pg
+	q := newCriticalTestQueue(t, pg, 1, 4)
+	w.criticalWrites = newCriticalPersistenceOwner(q)
+	goldBefore, peerGold, peerInventory := p.Char.Gold, peer.Char.Gold, peer.Char.Inv
+	request := hellStorePacket(p.ID, merchant.ID, hellStoreAmulet, 7)
+	w.handle(command{s: p.Session, pkt: request})
+	result := awaitCriticalResult(t, q)
+	if result.err != nil || p.Trade == nil || peer.Trade == nil || p.Char.Inv[7].Index != 0 || p.Char.Gold != goldBefore {
+		t.Fatalf("purchase committed incomplete data or changed live state before acknowledgement: %v", result.err)
+	}
+	w.applyCriticalCompletion(result)
+	buyer, err := pg.LoadAccount(p.Account.Name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	partner, err := pg.LoadAccount(peer.Account.Name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Trade != nil || peer.Trade != nil || buyer.Chars[0].Gold != goldBefore-uint32(hellStorePrices[hellStoreAmulet]) ||
+		buyer.Chars[0].Inv[7].Index == 0 || buyer.Chars[0].Inv[7] != p.Char.Inv[7] ||
+		partner.Chars[0].Gold != peerGold || partner.Chars[0].Inv != peerInventory {
+		t.Fatal("purchase did not close trade and retain the committed account state")
+	}
 }
 
 func TestCriticalHellStoreUnknownOutcomeRetainsIdentityWithoutFinalOverwrite(t *testing.T) {

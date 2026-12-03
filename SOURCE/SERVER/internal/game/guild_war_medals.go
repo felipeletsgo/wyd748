@@ -2,11 +2,87 @@ package game
 
 import (
 	"fmt"
+	"slices"
 	"time"
 
 	"wydgo/internal/model"
 	"wydgo/internal/wire"
 )
+
+// Check the durable identities in one background read. Offline players and
+// players with full inventories keep their claims as long as the UID exists.
+type warMedalRecipientStore interface {
+	MissingWarMedalRecipients([]string) (map[string]bool, error)
+}
+
+const warMedalSweepInterval = 5 * time.Minute
+
+type warMedalSweep struct {
+	next   time.Time
+	result <-chan warMedalSweepResult
+}
+
+type warMedalSweepResult struct {
+	missing map[string]bool
+	err     error
+}
+
+func (w *World) sweepWarMedals(now time.Time) error {
+	sweep := &w.warMedalSweep
+	if sweep.result != nil {
+		select {
+		case result := <-sweep.result:
+			sweep.result = nil
+			if result.err != nil {
+				return result.err
+			}
+			return w.removeOrphanWarMedals(result.missing)
+		default:
+			return nil
+		}
+	}
+	if now.Before(sweep.next) || len(w.guilds.Wars.Medals) == 0 {
+		return nil
+	}
+	storage, ok := w.store.(warMedalRecipientStore)
+	if !ok {
+		return nil
+	}
+	seen := make(map[string]bool)
+	var uids []string
+	for _, claim := range w.guilds.Wars.Medals {
+		if !seen[claim.CharacterUID] {
+			uids = append(uids, claim.CharacterUID)
+			seen[claim.CharacterUID] = true
+		}
+	}
+	result := make(chan warMedalSweepResult, 1)
+	sweep.next, sweep.result = now.Add(warMedalSweepInterval), result
+	go func() {
+		missing, err := storage.MissingWarMedalRecipients(uids)
+		result <- warMedalSweepResult{missing: missing, err: err}
+	}()
+	return nil
+}
+
+func (w *World) removeOrphanWarMedals(missing map[string]bool) error {
+	isOrphan := func(claim model.WarMedalClaim) bool { return missing[claim.CharacterUID] }
+	if !slices.ContainsFunc(w.guilds.Wars.Medals, isOrphan) {
+		return nil
+	}
+	// Character UIDs are never reused. Recheck the current ledger and persist
+	// the active channel change through the versioned guild header transaction.
+	if w.criticalWrites != nil {
+		return w.queueScheduledGuildChange(func(registry *model.GuildRegistry) error {
+			registry.Wars.Medals = slices.DeleteFunc(registry.Wars.Medals, isOrphan)
+			return nil
+		}, nil)
+	}
+	return w.warCommit(func() error {
+		w.guilds.Wars.Medals = slices.DeleteFunc(w.guilds.Wars.Medals, isOrphan)
+		return nil
+	})
+}
 
 func (w *World) startTowerRound(day string, start time.Time) {
 	startTowerRound(w.guilds, day, start)
@@ -82,8 +158,9 @@ func (w *World) addTowerMedals(registry *model.GuildRegistry, phase string) {
 // Deliver one available claim per tick. The durable claim queue allows any
 // number of recipients without one all-player transaction or inventory loss.
 func (w *World) deliverWarMedal() error {
+	findPlayer := w.playerLookupForBatch(len(w.guilds.Wars.Medals))
 	for i, claim := range w.guilds.Wars.Medals {
-		p := w.playerByCharacterUID(claim.CharacterUID)
+		p := findPlayer(claim.CharacterUID)
 		if p == nil || !p.InWorld || p.Account == nil || p.Char == nil || p.Session == nil || p.Session.IsClosed() ||
 			p.CharSlot < 0 || p.CharSlot >= len(p.Account.Chars) || p.Char != &p.Account.Chars[p.CharSlot] ||
 			accountSessionKey(p.Account.Name) != accountSessionKey(claim.Account) || p.Trade != nil || w.criticalTradeReserved(p) {

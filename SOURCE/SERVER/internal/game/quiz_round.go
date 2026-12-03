@@ -75,6 +75,13 @@ func (w *World) tickQuiz(now time.Time) {
 	e.participants = make(map[*net.Session]*quizParticipant)
 	e.claimed = make(map[string]bool)
 	question, answer := w.quizQuestion()
+	var distractors [6]int32
+	eligible := distractors[:0]
+	for _, delta := range [...]int32{-7, -3, -1, 1, 3, 7} {
+		if answer+delta > 0 {
+			eligible = append(eligible, answer+delta)
+		}
+	}
 	for session, p := range w.players {
 		if p == nil || p.Session != session || session.IsClosed() || !p.InWorld || p.Char == nil || p.Account == nil || p.PersistencePoisoned {
 			continue
@@ -83,13 +90,8 @@ func (w *World) tickQuiz(now time.Time) {
 		if _, err := rand.Read(token[:]); err != nil {
 			continue
 		}
-		alternatives := []int32{}
-		for _, delta := range []int32{-7, -3, -1, 1, 3, 7} {
-			if answer+delta > 0 {
-				alternatives = append(alternatives, answer+delta)
-			}
-		}
-		for i := len(alternatives) - 1; i > 0; i-- {
+		alternatives := distractors
+		for i := len(eligible) - 1; i > 0; i-- {
 			j := w.intn(i + 1)
 			alternatives[i], alternatives[j] = alternatives[j], alternatives[i]
 		}

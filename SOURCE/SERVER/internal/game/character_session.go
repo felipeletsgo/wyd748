@@ -22,6 +22,7 @@ func (w *World) removePlayerFromWorld(p *Player, reason string) {
 	w.detachPlayerFromItemInstances(p.ID, w.now())
 	w.leavePlayerChallenge(p, false)
 	delete(w.noatumSeals, p)
+	delete(w.noatumEvictions, p)
 	// A round invitation belongs to this character lifecycle, not the TCP
 	// connection: relogging into the same slot cannot revive an old token.
 	if w.quiz != nil {
@@ -58,11 +59,8 @@ func (w *World) removePlayerFromWorld(p *Player, reason string) {
 }
 
 // returnToCharacterSelectionAfterCommittedChange ends only the character
-// session after a structural mutation has committed to the store. Arch and
-// Celestial change the body, score, and/or character list; rebuilding these
-// in FieldScene can leave parts of the 7.48 client with stale state. Packet
-// 0x116 makes the native transition, and the following 0x110 replaces all
-// four selection slots with the newly persisted authoritative aggregate.
+// session after a logout save or structural mutation commits. Publish the
+// committed slots and Cargo before the legacy logout confirmation.
 //
 // This function deliberately does not save again: a later failure must not
 // turn a committed evolution into a RAM-only rollback.
@@ -74,9 +72,9 @@ func (w *World) returnToCharacterSelectionAfterCommittedChange(p *Player, reason
 	charID := p.ID
 	w.removePlayerFromWorld(p, reason)
 	w.flushInstanceStateIfDirty()
-	s.Send(wire.CNFCharacterLogout(charID))
-	// Evolution returns through the same negotiated selection ABI as login.
-	s.Send(selectionUpdatePacket(s, wire.OpCNFNewCharacter, uint16(s.ID), p))
+	if s.TrySend(wire.CharacterSelectionReturn(charID, p.Account)) {
+		s.Send(wire.CNFCharacterLogout(charID))
+	}
 }
 
 // resetCharacterRuntime clears all character-owned Player state while keeping
@@ -124,8 +122,7 @@ func resetCharacterRuntime(p *Player) {
 	p.InviteFrom = 0
 	p.InviteUntil = time.Time{}
 	p.clearPlayerChallenge()
-	p.GuildInviteFrom = 0
-	p.GuildInviteUntil = time.Time{}
+	p.clearGuildInvitation()
 	p.NextGuildInvite = time.Time{}
 
 	// Combat.
@@ -155,7 +152,8 @@ func resetCharacterRuntime(p *Player) {
 	p.EggIncubationUID = ""
 	p.NextEggIncubationTick = time.Time{}
 	p.NextKingdomTeleport = time.Time{}
-	p.QuestZoneTimer, p.AreaTimerDeadline = false, time.Time{}
+	p.QuestZoneEntry, p.QuestZoneTimer, p.AreaTimerDeadline = "", false, time.Time{}
+	p.questZoneResetArea, p.questZoneRecallAfter = nil, time.Time{}
 
 	// Movement published to observers.
 	p.MovePublished = false
@@ -177,48 +175,46 @@ func resetCharacterRuntime(p *Player) {
 	p.clientIntegrityPending = nil
 }
 
-// onCharacterLogout handles 0x215. The 7.48 client expects response 0x116
-// to return to TM_SELECTCHAR_STATE.
+// onCharacterLogout handles 0x215. The current client installs 0x10A before
+// returning to selection. Legacy clients can still return on 0x116.
 func (w *World) onCharacterLogout(s *net.Session, pkt []byte) {
 	p := w.players[s]
-	if p == nil || !p.InWorld || p.Char == nil || len(pkt) != 12 || w.remoteTransfers[s] != nil {
+	if p == nil || !p.InWorld || p.Char == nil || p.Account == nil || p.ID == 0 || len(pkt) != 12 || w.remoteTransfers[s] != nil {
 		return
 	}
-	charID, name := p.ID, p.Char.Name
+	name := p.Char.Name
+	notifySaveFailure := func() {
+		if !s.IsClosed() {
+			s.Send(wire.MessagePanel(w.msg("_WG_Character_Could_Not_Saved_Try_Again")))
+		}
+	}
+	finishLogout := func() {
+		if w.players[s] != p || !p.InWorld {
+			return
+		}
+		w.returnToCharacterSelectionAfterCommittedChange(p, "return to character selection")
+		log.Printf("[#%d] CHARACTER-LOGOUT %q -> selection", s.ID, name)
+	}
 	if w.criticalWrites != nil {
 		// The account and character state commit before the session leaves
 		// the world; packets arriving meanwhile wait behind the reservation.
-		err := w.queueCriticalLiveMutation("character logout", criticalPreimages(p), func() {
-			if w.players[s] != p || !p.InWorld {
-				return
-			}
-			w.removePlayerFromWorld(p, "return to character selection")
-			w.flushInstanceStateIfDirty()
-			if !s.IsClosed() {
-				s.Send(wire.CNFCharacterLogout(charID))
-			}
-			log.Printf("[#%d] CHARACTER-LOGOUT %q -> selection", s.ID, name)
-		}, criticalLiveMutationOptions{sidecar: true})
+		err := w.queueCriticalLiveMutation("character logout", criticalPreimages(p), finishLogout,
+			criticalLiveMutationOptions{sidecar: true, reject: notifySaveFailure})
 		if err != nil {
 			log.Printf("[#%d] character logout admission rejected for %q: %v", s.ID, name, err)
-			s.Send(wire.MessagePanel(w.msg("_WG_Character_Could_Not_Saved_Try_Again")))
+			notifySaveFailure()
 		}
 		return
 	}
-	// Publish confirmation 0x116 only after account and charstate commit
+	// Publish selection only after account and charstate commit
 	// together. Continuing after a failed save would lose buffs/counters on
 	// relog and falsely tell the client that the transition completed.
 	if err := w.saveAccountAndCharStateResult(p); err != nil {
 		log.Printf("[#%d] failed to save %q during character logout: %v", s.ID, name, err)
-		s.Send(wire.MessagePanel(w.msg("_WG_Character_Could_Not_Saved_Try_Again")))
+		notifySaveFailure()
 		return
 	}
-	w.removePlayerFromWorld(p, "return to character selection")
-	// Character logout also detaches a private Water member. Persist that UID
-	// association before the session returns to character select.
-	w.flushInstanceStateIfDirty()
-	s.Send(wire.CNFCharacterLogout(charID))
-	log.Printf("[#%d] CHARACTER-LOGOUT %q -> selection", s.ID, name)
+	finishLogout()
 }
 
 // onCharacterTransferUnavailable ends the 7.48 client's wait without changing
@@ -242,22 +238,87 @@ func (w *World) onCharacterTransferUnavailable(s *net.Session, pkt []byte) {
 
 const characterTransferUnavailableMessage = "Character transfer is not available on this server."
 
+type characterDeleteRequest struct {
+	account *model.Account
+	slot    int
+	name    string
+	uid     string
+	hash    string
+}
+
 // onDeleteCharacter revalidates the password because 0x211 is destructive.
 // The client sends Slot@12, MobName@16, and Password@32 (44 bytes).
 func (w *World) onDeleteCharacter(s *net.Session, pkt []byte) {
 	p := w.players[s]
-	if p == nil || p.Account == nil || p.InWorld || len(pkt) != 44 {
+	if p == nil || p.Account == nil || p.InWorld || p.entryRead != nil || s.IsClosed() ||
+		p.PersistencePoisoned || w.shuttingDown || len(pkt) != 44 {
 		return
 	}
 	slot := int(int32(binary.LittleEndian.Uint32(pkt[12:16])))
 	name, password := cstr(pkt[16:32]), cstr(pkt[32:44])
-	if slot < 0 || slot >= len(p.Account.Chars) || p.Account.Chars[slot].Name == "" ||
+	if slot < 0 || slot >= len(p.Account.Chars) || slot >= maxCharactersPerAccount || p.Account.Chars[slot].Name == "" ||
 		!strings.EqualFold(name, p.Account.Chars[slot].Name) || p.Account.PasswordHash == "" {
 		s.Send(wire.MessagePanel(w.msg("_WG_Character_Could_Not_Deleted")))
 		return
 	}
-	ok, err := account.VerifyPassword(p.Account.PasswordHash, password)
-	if err != nil || !ok {
+	if w.accountSessions[accountSessionKey(p.Account.Name)] != s {
+		return
+	}
+	if p.deleteRequest != nil || w.criticalPlayerReserved(p) {
+		s.Send(wire.MessagePanel(w.msg("_WG_Deletion_Could_Not_Saved")))
+		return
+	}
+	slots := w.authSlots
+	select {
+	case slots <- struct{}{}:
+	default:
+		s.Send(wire.MessagePanel(w.msg("_WG_Deletion_Could_Not_Saved")))
+		return
+	}
+	ch := &p.Account.Chars[slot]
+	request := &characterDeleteRequest{
+		account: p.Account, slot: slot, name: ch.Name, uid: ch.UID, hash: p.Account.PasswordHash,
+	}
+	p.deleteRequest = request
+	gate := &authHashGate{slots: w.hashSlots, session: s}
+	go func() {
+		defer func() { <-slots }()
+		if s.IsClosed() {
+			return
+		}
+		busy := !gate.Acquire()
+		verified := false
+		if !busy {
+			ok, err := account.VerifyPassword(request.hash, password)
+			verified = err == nil && ok
+			gate.Release()
+		}
+		result := command{s: s, queuedAt: time.Now(), apply: func() {
+			w.onCharacterDeleteVerified(s, p, request, verified, busy)
+		}}
+		select {
+		case w.commands <- result:
+		case <-s.Done():
+		}
+	}()
+}
+
+func (w *World) onCharacterDeleteVerified(s *net.Session, p *Player, request *characterDeleteRequest, verified, busy bool) {
+	if w.players[s] != p || p.deleteRequest != request {
+		return
+	}
+	p.deleteRequest = nil
+	if s.IsClosed() || p.InWorld || p.entryRead != nil || p.PersistencePoisoned || w.shuttingDown ||
+		p.Account != request.account || w.accountSessions[accountSessionKey(p.Account.Name)] != s {
+		return
+	}
+	slot, name := request.slot, request.name
+	if busy || w.criticalPlayerReserved(p) || p.Account.PasswordHash != request.hash ||
+		slot >= len(p.Account.Chars) || p.Account.Chars[slot].UID != request.uid || p.Account.Chars[slot].Name != name {
+		s.Send(wire.MessagePanel(w.msg("_WG_Deletion_Could_Not_Saved")))
+		return
+	}
+	if !verified {
 		log.Printf("[#%d] deletion denied for %q: invalid password", s.ID, name)
 		s.Send(wire.MessagePanel(w.msg("_NN_Wrong_Password")))
 		return
@@ -365,14 +426,15 @@ func (w *World) onREQMobByID(s *net.Session, pkt []byte) {
 	}
 	if target := w.playerByID(id); target != nil && target.InWorld && target.Char != nil &&
 		w.playersShareGameplaySpace(p, target) && inView(p.X, p.Y, target.X, target.Y) {
-		sendPlayerEnterView(p, target)
-		p.show(id)
+		if p.hasVisible(id) {
+			sendPlayerEnterView(p, target)
+		} else {
+			w.showPlayerTo(p, target)
+		}
 		return
 	}
 	if shop := w.ghostShops[id]; shop != nil && inView(p.X, p.Y, shop.X, shop.Y) {
-		p.Session.Send(wire.CreateMobTrade(shop.ID, shop.Name, shop.X, shop.Y,
-			shop.Mesh[:], &shop.Score, shop.Title))
-		p.show(id)
+		w.publishGhostShop(p, shop, true)
 	}
 }
 

@@ -1,6 +1,7 @@
 // Instrument only the two staged loopback clients.
 #include "TMSelectServerScene.h"
 #include "../../ui/controls/SEditableText.h"
+#include "../../application/SkillRequestPolicy.h"
 #include "ResourceControl.h"
 #include <share.h>
 namespace {
@@ -137,7 +138,8 @@ void RunCombatProbe(TMScene* scene)
         result = field->MobAttack(0, position, serverTime, target) == TMFieldScene::MobAttackResult::Handled;
     } else {
         field->SelectShortSkill(slots[index]);
-        result = field->SkillUse(static_cast<int>(position.x), static_cast<int>(position.z), position, serverTime, 1, target);
+        result = field->SkillUse(static_cast<int>(position.x), static_cast<int>(position.z), position, serverTime, 1, target,
+            skill_request::Invocation::Manual);
     }
     CombatReceipt("action", skill, self->m_dwID, target->m_dwID, result, self->m_cMount);
 }

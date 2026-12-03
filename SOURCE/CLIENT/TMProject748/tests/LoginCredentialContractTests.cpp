@@ -120,7 +120,7 @@ int RunLoginCredentialContractTests(int& checks)
 
     const std::string fieldSource = source_contract::Method(LoadSource(
         "SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneSessionPackets.cpp"),
-        "int TMFieldScene::OnPacketCNFRemoveServer(MSG_CNFRemoveServer* pStd)");
+        "bool TMFieldScene::ConnectChannelTransfer(const MSG_CNFRemoveServer& ticket, int requestedChannel)");
     for (const auto* loginSource : {&handler, &fieldSource}) {
         check(loginSource->find("MSG_AccountLogin stAccountLogin{}") != std::string::npos &&
             loginSource->find(".AdapterName") == std::string::npos,

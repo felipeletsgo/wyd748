@@ -111,6 +111,17 @@ int RunFieldViewContractTests(int& checks)
             "the down arrow preserves the native ten-unit bottom inset at every scale");
         check(scrollbar_layout::DownArrowY(400.0f * scale, scale) > resized,
             "growing the chat moves the down arrow with the content bottom");
+
+        const scrollbar_layout::Track track{17.0f * scale, resized, -5.0f * scale, 10.0f * scale, 17.0f * scale};
+        check(std::abs(track.ThumbPosition(94, 94) + track.thumb - track.end) < 0.001f &&
+            track.ThumbPosition(0, 94) == track.start,
+            "the thumb travels between arrow edges at each scale");
+        check(track.ItemAt(track.start, 94) == 0 && track.ItemAt(track.end - scale, 94) == 94 &&
+            track.ItemAt(track.start, 0) == 0,
+            "drag hits both ends and a list without overflow remains at zero");
+        check(track.Contains(track.start + scale, -scale) &&
+            !track.Contains(track.start + scale, 6.0f * scale) && !track.Contains(track.end, 0.0f),
+            "the track hitbox includes the left inset and excludes the down arrow and field");
     }
 
     // [CAMERAROTATE] 1 inverts the wheel delta but not viewchange; with
@@ -140,11 +151,8 @@ int RunFieldViewContractTests(int& checks)
 
     const auto effects = ReadClientSource("internal/game/entities/TMHumanEffects.cpp");
     const auto keeper = source_contract::Method(effects, "void TMHuman::RenderEffect_LegendBerielKeeper(unsigned int dwServerTime)");
-    const auto inRange = keeper.find("beriel_aura::InRange(");
-    const auto dungeon = keeper.find("RenderDevice::m_bDungeon = 1;");
-    check(inRange != std::string::npos && dungeon != std::string::npos && inRange < dungeon &&
-        keeper.find("m_nWTime = 12") == std::string::npos,
-        "the guard darkens the scene only inside its radius");
+    check(keeper.find("m_berielAura") == std::string::npos && keeper.find("m_bDungeon") == std::string::npos,
+        "particle emission leaves the field aura state alone");
     // Weather sequences through the override (audit A02): the server weather
     // received last is the one that returns, whatever the aura did meanwhile.
     {
@@ -152,10 +160,13 @@ int RunFieldViewContractTests(int& checks)
         weather.SetServer(1);                       // weather A
         weather.Refresh(1000);                      // enter the aura
         check(weather.Effective() == 0, "the aura hides weather A");
+        for (int pass = 0; pass < 3; ++pass)
+            check(weather.Active() && weather.DungeonClass(3) == 1, "every render pass uses the same dark lighting");
         weather.SetServer(2);                       // server sends B during the aura
         check(weather.Effective() == 0, "weather B stays hidden while the aura lasts");
         check(!weather.Release(1500), "the aura holds within kHoldMs");
         check(weather.Release(1501) && weather.Effective() == 2, "A -> aura -> B -> expiry yields B");
+        check(weather.DungeonClass(3) == 3, "leaving the aura restores the current terrain lighting");
         check(!weather.Release(9999), "the release happens once");
     }
     {
@@ -179,11 +190,16 @@ int RunFieldViewContractTests(int& checks)
     }
     const auto scene = ReadClientSource("internal/app/scenes/TMFieldScene.cpp");
     const auto frame = source_contract::Method(scene, "int TMFieldScene::FrameMove(unsigned int dwServerTime)");
-    check(frame.find("m_berielAura.Release(dwServerTime)") != std::string::npos &&
-        frame.find("RenderDevice::m_bDungeon = m_pGround->m_bDungeon;") != std::string::npos &&
-        frame.find("SetWeather(m_berielAura.server);") != std::string::npos,
-        "leaving the aura restores the ground light and reapplies the server weather");
     const auto world = ReadClientSource("internal/app/scenes/TMFieldSceneWorld.cpp");
+    const auto aura = source_contract::Method(world, "void TMFieldScene::UpdateBerialAura(unsigned int now)");
+    const auto lighting = ReadClientSource("internal/platform/windows/RenderDeviceState.cpp");
+    check(aura.find("beriel_aura::InRange(") != std::string::npos &&
+        aura.find("m_berielAura.Release(now)") != std::string::npos &&
+        aura.find("m_berielAura.DungeonClass(m_pGround->m_bDungeon)") != std::string::npos &&
+        lighting.find("->m_berielAura.Active()") != std::string::npos &&
+        source_contract::InOrder(frame.find("TMScene::FrameMove(dwServerTime);"), frame.find("UpdateBerialAura(dwServerTime);")) &&
+        source_contract::InOrder(frame.find("UpdateBerialAura(dwServerTime);"), frame.find("UpdateWeatherEffects();")),
+        "range and terrain changes resolve before the lighting and weather render passes");
     const auto setWeather = source_contract::Method(world, "void TMFieldScene::SetWeather(int nWeather)");
     const auto session = ReadClientSource("internal/app/scenes/TMFieldSceneSessionPackets.cpp");
     check(setWeather.find("m_berielAura.SetServer(nWeather);") != std::string::npos &&
@@ -295,13 +311,19 @@ int RunFieldViewContractTests(int& checks)
         "m_pMyHuman->OnPacketEvent(MSG_Action_Opcode"),
         "Kefra displacement stages its route and publishes only when queued");
     const auto casts = ReadClientSource("internal/app/scenes/TMFieldSceneSkills.cpp");
-    for (const auto* cast : {"SkillUse", "AutoSkillUse"})
+    for (const bool automatic : {false, true})
     {
-        const auto body = source_contract::Method(casts, std::string("int TMFieldScene::") + cast +
-            "(int nX, int nY, WydVECTOR3 vec, unsigned int dwServerTime, int bMoving, TMHuman* pTarget)");
+        const auto body = source_contract::Method(casts,
+            std::string(automatic ? "int TMFieldScene::AutoSkillUse" : "int TMFieldScene::SkillUse") +
+            "(int nX, int nY, WydVECTOR3 vec, unsigned int dwServerTime, int bMoving, TMHuman* pTarget" +
+            (automatic ? ")" : ", skill_request::Invocation invocation)"));
         check(source_contract::Before(body, "if (!QueueClientPacket(reinterpret_cast<char*>(&stAttack), Size))",
             "IncSkillSel();") && source_contract::Before(body, "if (!QueueClientPacket(", "OnPacketEvent("),
             "targeted skills queue before rotation, prediction and cooldown");
+        check(automatic ? body.find("GetItemFromGround(") == std::string::npos :
+            source_contract::Before(body, "invocation == skill_request::Invocation::Manual",
+                "manual && !pTarget ? GetItemFromGround(dwServerTime) : 0"),
+            "failed casts leave ground actions on the manual input path");
     }
     const auto gridCast = ReadClientSource("internal/ui/SGridInput.cpp");
     check(source_contract::Before(gridCast, "if (!QueueClientPacket(reinterpret_cast<char*>(&stAttack), nSize))",
@@ -324,7 +346,7 @@ int RunFieldViewContractTests(int& checks)
     for (const auto signature : {"char TMFieldScene::UseHPotion()", "char TMFieldScene::UseMPotion()",
         "void TMFieldScene::UsePPotion()", "char TMFieldScene::FeedMount()",
         "void TMFieldScene::UseTicket(int nCellX, int nCellY)",
-        "void TMFieldScene::UseItem(SGridControlItem* pItem, int nType, int nItemSIndex, int nCellX, int nCellY)",
+        "bool TMFieldScene::UseItem(SGridControlItem* pItem, int nType, int nItemSIndex, int nCellX, int nCellY)",
         "bool TMFieldScene::SendCapsuleItem()"}) {
         const auto intent = source_contract::Method(inventory, signature);
         check(!intent.empty() && intent.find("BASE_SetItemAmount(") == std::string::npos &&

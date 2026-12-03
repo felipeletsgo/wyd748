@@ -33,12 +33,12 @@ public:
     virtual unsigned int GetMessageA();
     int OnCharEvent(char iCharCode, int lParam) override;
     void FrameMove2(stGeomList* pDrawList, TMVector2 ivParentPos, int inParentLayer, int nFlag) override;
-    void SetVisible(int bVisible) override;
     int OnMouseEvent(unsigned int dwFlags, unsigned int wParam, int nX, int nY) override;
 
 public:
     unsigned int m_dwArg;
     unsigned int m_dwMessage;
+    unsigned int m_npcTarget{};
     char m_byMessageBoxType;
 
 protected:

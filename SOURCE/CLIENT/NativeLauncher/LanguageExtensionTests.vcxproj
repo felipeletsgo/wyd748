@@ -6,8 +6,8 @@
   <PropertyGroup Label="Configuration"><ConfigurationType>Application</ConfigurationType><PlatformToolset>v145</PlatformToolset><UseDebugLibraries>false</UseDebugLibraries></PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
   <PropertyGroup>
-    <OutDir>$(MSBuildThisFileDirectory)..\build\native-launcher\Release\</OutDir>
-    <IntDir>$(MSBuildThisFileDirectory)..\build\obj\native-launcher-language-tests\Release\</IntDir>
+    <OutDir>$(MSBuildThisFileDirectory)..\..\..\build\temporary\client-build\native-launcher\Release\</OutDir>
+    <IntDir>$(MSBuildThisFileDirectory)..\..\..\build\temporary\client-build\obj\native-launcher-language-tests\Release\</IntDir>
     <TargetName>NativeLauncherLanguageTests</TargetName>
   </PropertyGroup>
   <ItemDefinitionGroup>

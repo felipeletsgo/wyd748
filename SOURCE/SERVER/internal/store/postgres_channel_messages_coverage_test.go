@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"testing"
@@ -73,7 +74,7 @@ func TestPostgresChannelMessagesPublishReadCleanupAndListen(t *testing.T) {
 	if err := st.PublishChannelMessages(nil); err != nil {
 		t.Fatalf("publish empty batch: %v", err)
 	}
-	start, err := st.ChannelMessageStart()
+	start, err := st.ChannelMessageStart(ctx)
 	if err != nil || start.IsZero() {
 		t.Fatalf("database message start=%v err=%v", start, err)
 	}
@@ -88,6 +89,7 @@ func TestPostgresChannelMessagesPublishReadCleanupAndListen(t *testing.T) {
 		{Source: remote, Target: 1, Kind: "channel-one", Payload: []byte(`{"id":3}`)},
 		{Source: remote, Target: 2, Kind: "channel-two", Payload: []byte(`{"id":4}`)},
 		{Source: old, Target: 1, Kind: "old", Payload: []byte(`{"id":5}`)},
+		{Source: remote, Target: 1, Kind: "reply", Payload: []byte(`{"id":6}`)},
 	}
 
 	listenerCtx, stopListener := context.WithCancel(ctx)
@@ -146,27 +148,52 @@ func TestPostgresChannelMessagesPublishReadCleanupAndListen(t *testing.T) {
 	if _, err := pool.Exec(ctx, "UPDATE channel_messages SET created_at=now()-interval '2 hours' WHERE id=$1", oldID); err != nil {
 		t.Fatal(err)
 	}
-	selected, err := st.ReadChannelMessages(self, 1, baseline, time.Now().Add(-time.Hour), 10)
+	query := ChannelMessageRead{Self: self, Channel: 1, AfterID: baseline, Since: start, Limit: 10}
+	selected, horizon, err := st.ReadChannelMessagePage(ctx, query)
 	if err != nil || len(selected) != 2 {
 		t.Fatalf("read channel messages=%+v err=%v, want broadcast and channel-one", selected, err)
 	}
 	if selected[0].Kind != "broadcast" || selected[1].Kind != "channel-one" || selected[0].Target != 0 || selected[1].Target != 1 {
 		t.Fatalf("read channel order/filter = %+v", selected)
 	}
-	empty, err := st.ReadChannelMessages(self, 3, baseline, time.Now().Add(-time.Hour), 10)
+	if horizon <= selected[1].ID {
+		t.Fatalf("the short command page did not advance past filtered rows: horizon=%d", horizon)
+	}
+	query.Channel = 3
+	empty, _, err := st.ReadChannelMessagePage(ctx, query)
 	if err != nil || len(empty) != 1 || empty[0].Target != 0 {
 		t.Fatalf("read channel broadcast=%+v err=%v, want only the broadcast", empty, err)
 	}
-	late, err := st.ReadChannelMessages(self, 1, oldID, time.Now().Add(-time.Hour), 1)
+	query.Channel, query.Replies = 1, true
+	replies, _, err := st.ReadChannelMessagePage(ctx, query)
+	if err != nil || len(replies) != 1 || replies[0].Kind != "reply" {
+		t.Fatalf("read replies=%+v err=%v", replies, err)
+	}
+	query.Replies, query.RecentThrough, query.Limit = false, selected[1].ID, 1
+	late, _, err := st.ReadChannelMessagePage(ctx, query)
 	if err != nil || len(late) != 1 || late[0].Kind != "broadcast" {
 		t.Fatalf("late channel-message read=%+v err=%v", late, err)
 	}
-	if err := st.CleanupChannelMessages(); err != nil {
+	if err := st.CleanupChannelMessages(ctx); err != nil {
 		t.Fatalf("clean old channel messages: %v", err)
 	}
 	var remaining int
 	if err := pool.QueryRow(ctx, "SELECT count(*) FROM channel_messages WHERE id=$1", oldID).Scan(&remaining); err != nil || remaining != 0 {
 		t.Fatalf("old channel message remaining=%d err=%v", remaining, err)
+	}
+
+	locked, err := admin.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer locked.Rollback(context.Background())
+	if _, err := locked.Exec(ctx, "LOCK TABLE "+identifier+".channel_messages IN ACCESS EXCLUSIVE MODE"); err != nil {
+		t.Fatal(err)
+	}
+	readCtx, stopRead := context.WithTimeout(ctx, 100*time.Millisecond)
+	defer stopRead()
+	if _, _, err := st.ReadChannelMessagePage(readCtx, query); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("held read did not stop at the parent deadline: %v", err)
 	}
 }
 

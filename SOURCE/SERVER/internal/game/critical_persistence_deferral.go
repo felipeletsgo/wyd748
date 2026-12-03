@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"wydgo/internal/net"
+	"wydgo/internal/wire"
 )
 
 type deferredCommand struct {
@@ -31,8 +32,21 @@ func (w *World) deferCriticalCommand(cmd command) bool {
 		return false
 	}
 	queued := w.criticalDeferred[cmd.s]
-	if len(queued) == 0 && !w.criticalPlayerReserved(w.players[cmd.s]) {
+	player := w.players[cmd.s]
+	if len(queued) == 0 && !w.criticalPlayerReserved(player) {
 		return false
+	}
+	// A player must already be dead to request recovery. An unpublished
+	// PvP death must not make an earlier restart or self-resurrection valid.
+	if player != nil && player.Char != nil && playerCurHP(player.Char) > 0 {
+		switch wire.ParseHeader(cmd.pkt).Type {
+		case wire.OpRestart:
+			return true
+		case wire.OpAttackOne, wire.OpAttackMulti, wire.OpAttackTwo:
+			if specialSkillLearned(player.Char, 99) && parseAttackSkill(cmd.pkt).Skill == 99 {
+				return true
+			}
+		}
 	}
 	if len(queued) >= criticalDeferredCommandLimit {
 		log.Printf("[#%d] persistence backlog exceeded %d packets; closing session",
@@ -45,7 +59,7 @@ func (w *World) deferCriticalCommand(cmd command) bool {
 		w.criticalDeferred = make(map[*net.Session][]deferredCommand)
 	}
 	w.criticalDeferred[cmd.s] = append(queued, deferredCommand{
-		command: cmd, since: time.Now(), blocker: w.retentionBlocker(w.players[cmd.s]),
+		command: cmd, since: time.Now(), blocker: w.retentionBlocker(player),
 	})
 	w.criticalDeferredCount++
 	w.observeDeferredCommands()

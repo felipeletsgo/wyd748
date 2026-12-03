@@ -25,7 +25,7 @@ func TestSendLoginCharacterListHandlesSwitchStoneOutcomes(t *testing.T) {
 	t.Run("no complete pair", func(t *testing.T) {
 		w, p, backend := switchStoneWorld(t)
 		p.Account.Chars[1].Equip[switchStoneSlot] = model.Item{}
-		w.sendLoginCharacterList(p.Session, p)
+		w.sendLoginCharacterList(p.Session, p, nil)
 		if backend.saves != 0 || p.Session.QueuedPacketsForTest() != 1 {
 			t.Fatal("incomplete exchange changed or withheld the character list")
 		}
@@ -37,7 +37,7 @@ func TestSendLoginCharacterListHandlesSwitchStoneOutcomes(t *testing.T) {
 	t.Run("guild restriction", func(t *testing.T) {
 		w, p, backend := switchStoneWorld(t)
 		p.Account.Chars[0].GuildID = 7
-		w.sendLoginCharacterList(p.Session, p)
+		w.sendLoginCharacterList(p.Session, p, nil)
 		if backend.saves != 0 || p.Session.QueuedPacketsForTest() != 2 {
 			t.Fatal("guild restriction did not report the unchanged character list")
 		}
@@ -52,7 +52,7 @@ func TestSendLoginCharacterListHandlesSwitchStoneOutcomes(t *testing.T) {
 	t.Run("duplicate character name", func(t *testing.T) {
 		w, p, _ := switchStoneWorld(t)
 		p.Account.Chars = append(p.Account.Chars, model.Char{Name: "MASTER"})
-		w.sendLoginCharacterList(p.Session, p)
+		w.sendLoginCharacterList(p.Session, p, nil)
 		if p.Session.QueuedPacketsForTest() != 2 {
 			t.Fatal("duplicate name did not receive the reason notice")
 		}
@@ -60,7 +60,7 @@ func TestSendLoginCharacterListHandlesSwitchStoneOutcomes(t *testing.T) {
 
 	t.Run("persist then swap", func(t *testing.T) {
 		w, p, backend := switchStoneWorld(t)
-		w.sendLoginCharacterList(p.Session, p)
+		w.sendLoginCharacterList(p.Session, p, nil)
 		if backend.saves != 1 || p.Account.Chars[0].Name != "Slave" || p.Account.Chars[1].Name != "Master" ||
 			p.Account.Chars[0].Equip[switchStoneSlot].Index != 0 || p.Account.Chars[1].Equip[switchStoneSlot].Index != 0 ||
 			p.Session.QueuedPacketsForTest() != 2 {
@@ -77,7 +77,7 @@ func TestSendLoginCharacterListHandlesSwitchStoneOutcomes(t *testing.T) {
 	t.Run("rollback failed save", func(t *testing.T) {
 		w, p, backend := switchStoneWorld(t)
 		backend.err = errors.New("database unavailable")
-		w.sendLoginCharacterList(p.Session, p)
+		w.sendLoginCharacterList(p.Session, p, nil)
 		if backend.saves != 1 || p.Account.Chars[0].Name != "Master" || p.Account.Chars[1].Name != "Slave" ||
 			p.Account.Chars[0].Equip[switchStoneSlot].Index != masterSwitchStone ||
 			p.Account.Chars[1].Equip[switchStoneSlot].Index != slaveSwitchStone || p.Session.QueuedPacketsForTest() != 2 {

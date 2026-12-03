@@ -179,8 +179,10 @@ completion and change nothing:
 4. Balance >= price ("You do not have enough donate.").
 5. A free Carry cell for the item ("Your inventory is full.").
 6. One critical write saves the account with the item, the debited balance
-   and the ledger entry. An unknown outcome follows the existing critical
-   persistence fencing.
+   and the ledger entry. It locks and checks the stored catalog revision
+   before writing. If a staff edit commits first, return catalog changed and
+   leave the account and ledger intact. An unknown outcome follows the
+   existing critical persistence fencing.
 
 Selling items to the premium NPC is refused. A Wyden coin use is rejected
 when the balance would pass the cap.
@@ -199,10 +201,18 @@ write. It is not a durable receipt across reconnection.
 - Opening another NPC, moving away, logout or a new `0x17C` closes the premium
   context on the server. The client clears its premium state when the shop
   window closes or another `0x17C` arrives.
-- Credits are applied at login and, for online accounts, by a periodic check;
-  the player then receives `0x7F20` kind 0 and a message.
-- Catalog changes take effect for the next opening; an open window with the
-  old version is refused on purchase.
+- The periodic check can apply credits after the player enters the world.
+  The player then receives `0x7F20` kind 0 and a message. The poll checks one
+  page in credit ID order. It bounds each pass and then returns to older
+  pending credits, including credits deferred by the balance cap or an
+  account write.
+- The World only installs a higher catalog revision. A staff notification
+  can update the catalog during a poll. Only the poll result ends that poll.
+  A stale purchase returns the existing catalog-changed result and prompts
+  the World to refresh if its local catalog is stale.
+- The catalog revision stops at the maximum unsigned 32-bit value. Edits
+  at that limit return the existing unavailable result. Reads and purchases
+  at the last valid revision remain available.
 - The embedded page starts hidden and replaces the native panel only after
   its ready handshake. Initialization failure or a 15-second ready timeout
   retains/restores the native panel. The browser host is a child of the
@@ -246,7 +256,7 @@ write. It is not a durable receipt across reconnection.
 - `POST /api/v1/staff/accounts/{name}/donate`: add a credit
   (`amount`, `reason`, optional `requestId`), audited.
 - `GET /api/v1/staff/accounts/{name}/donate`: balance, pending credits and the
-  latest ledger entries.
+  latest ledger entries from one PostgreSQL snapshot.
 
 To add items, use the existing **Premium Shop** editor in the staff panel:
 choose a slot, item, effects and Donate price, then save. The next NPC

@@ -4,7 +4,7 @@ title: Quantity text and CP-driven name presentation
 subsystem: ui
 status: CONTRACT
 native_sha256: 8AA2F918844BCE3AFE21F1204F69757A443E32EB2F2F616936B1D9BFE215F593
-updated: 2026-10-07
+updated: 2026-11-29
 ---
 
 # Quantity text and CP-driven name presentation
@@ -76,6 +76,10 @@ queueing used by `SGridInput.cpp` and both `SGridItem.cpp` draw paths.
 white NPC policy. `TMHuman::UpdateNameColor748` is shared by initial score
 presentation and `TMFieldScene::OnPacketCreateMobCompat` metadata refresh.
 Both label projections restrict the raw-zero red pulse to player IDs.
+
+The active revision 118 pair uses a tagged byte for the thirteenth letter.
+The native trace establishes CP ownership at byte 12. The additional letter
+is a coordinated field between the active Go server and client.
 
 Server rules and persistence/publication are versioned in
 [the integrated contract](../../../../../DOCS/client/inventory-stack-and-cp-contract.md).

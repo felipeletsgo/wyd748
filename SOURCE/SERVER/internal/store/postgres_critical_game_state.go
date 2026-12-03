@@ -134,14 +134,11 @@ func (s *PostgresStore) SaveCriticalGameStateRows(guilds *model.GuildRegistry, g
 			}
 		}
 		if instances != nil {
-			return writeInstanceRows(ctx, tx, instances, instanceKeys)
+			return s.writeOwnedInstanceRows(ctx, tx, instances, instanceKeys, len(snapshots) != 0)
 		}
 		return nil
 	}); err != nil {
 		return err
-	}
-	if instances != nil {
-		s.scheduleInstanceExport()
 	}
 	if guilds != nil {
 		s.scheduleGuildExport(guilds)

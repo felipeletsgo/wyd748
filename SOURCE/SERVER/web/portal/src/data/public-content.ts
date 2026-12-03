@@ -2,25 +2,20 @@
 // Do not fill unknown values with estimates or describe planned systems as live.
 export const clientRelease = {
   version: 2,
-  // Owner-selected full-client baseline; subsequent patches start at 48101.
-  clientVersion: '7.48.117',
-  feedVersion: 48117,
-  publishedAt: '2026-11-21' as string | null,
+  // Full-client baseline. The next patch uses counter 48201.
+  clientVersion: '7.48.2',
+  feedVersion: 48200,
+  publishedAt: '2026-12-01' as string | null,
   launcherVersion: null,
   minimumLauncherVersion: null,
   fullClient: {
-    clientVersion: '7.48.100',
-    url: 'https://drive.google.com/file/d/1Q0tx4tz73Yqp9xbNntZR6jGXoPXiIgvh/view?usp=drive_link' as string | null,
+    clientVersion: '7.48.2',
+    url: 'https://drive.google.com/file/d/1VNzYivklX0UkRxIBRGOOsEmv6jn42k6-/view?usp=drive_link' as string | null,
     // Size and digest identify the current owner-hosted Google Drive archive.
-    sizeBytes: 260877805 as number | null,
-    sha256: '7f5f720a51c6ff592b0c805ad50a5bfa0878393613d6a7b1e6fff18cac509c66' as string | null,
+    sizeBytes: 261362963 as number | null,
+    sha256: '331ccfe480143cfa20921c02007ca0dd50ecb54aa3ba16644c1b8ae2370bc94d' as string | null,
   },
-  patch: {
-    url: '/patch/patch-48117.zip',
-    sizeBytes: 975456,
-    sha256: 'adc5591903e861c9e78c9a8c314223fd5db704ffd4216181850ee0146302e5bb',
-    executableSha256: '59792C439212557FFD6747B163E9A2124AB084E41B8B87A2EB31C1AE779CEE53',
-  },
+  patch: null,
   // This is a website receipt, not a replacement for the legacy launcher feed.
   updateFeed: '/patch/update.htm',
 } as const;
@@ -29,6 +24,14 @@ export const clientRelease = {
 export { news } from './news';
 
 export const changelog = [
+  { date: '2026-12-01', category: 'Client and server', title: 'Client 7.48.2 — New full installation', entries: [
+    'Download and extract the full client to a new folder. Open WYDLauncher.exe to check for updates.',
+    'Baixe e extraia o cliente completo em uma nova pasta. Abra o WYDLauncher.exe para verificar as atualizações.',
+  ] },
+  { date: '2026-12-01', category: 'Client and server', title: 'Client 7.48.118 — Direct3D 11 and instance recovery', entries: [
+    'The client uses Direct3D 11. Each channel restores its own saved instance rooms when it restarts.',
+    'O cliente usa Direct3D 11. Cada canal restaura suas próprias salas de instância salvas ao reiniciar.',
+  ] },
   { date: '2026-11-21', category: 'Client and server', title: 'Client 7.48.117 — Mount descriptions and combat display', entries: [
     'Timed mount tooltips show the activation or expiration status. Combat damage numbers stay separate for each hit.',
     'As descrições das montarias temporárias indicam quando o prazo começa ou termina. Cada acerto continua exibindo seu próprio número de dano.',

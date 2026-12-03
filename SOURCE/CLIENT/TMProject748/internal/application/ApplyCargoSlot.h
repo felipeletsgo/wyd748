@@ -6,7 +6,7 @@
 
 // Locally update a server-confirmed slot without UI or protocol dependencies.
 // The borrowed array determines storage capacity (128 in the client), not the
-// player's usable limit (120). This function neither allocates nor retains references.
+// player's usable limit (126). This function neither allocates nor retains references.
 template <typename Item, std::size_t Capacity>
 bool ApplyCargoSlot(Item (&cargo)[Capacity], int position, const Item& item)
 {

@@ -210,7 +210,7 @@ func carryItemBuffs(target *[16]model.Affect, source [16]model.Affect) {
 		if slot < 0 && target[i].Type == 0 {
 			slot = i
 		}
-		for j := 0; slot < 0 && j < len(target)-1; j++ { // slot 15 is Soul Limit's
+		for j := 0; slot < 0 && j < len(target)-1; j++ { // Prefer to leave slot 15 free for Soul Limit.
 			if target[j].Type == 0 {
 				slot = j
 			}

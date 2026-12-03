@@ -153,7 +153,7 @@ public:
     int m_nCameraLoop{};
     stCameraTick m_stCameraTick[1000]{};
     static constexpr unsigned int ChannelTransferWindowMs = 15000;
-    struct PendingChannelTransfer { unsigned int startedAt; int destination; };
+    struct PendingChannelTransfer { unsigned int startedAt; int destination; unsigned int requestID; };
     std::optional<PendingChannelTransfer> m_pendingChannelTransfer{};
     bool ChannelTransferPending(unsigned int now) const
     {

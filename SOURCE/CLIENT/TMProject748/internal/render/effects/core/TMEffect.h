@@ -28,6 +28,7 @@ public:
 	virtual int IsVisible();
 
 protected:
+	bool ShouldShow() const;
 	bool UpdateVisibility();
 
 public:

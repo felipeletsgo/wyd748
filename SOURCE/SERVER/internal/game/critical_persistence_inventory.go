@@ -3,7 +3,6 @@ package game
 import (
 	"errors"
 	"log"
-	"reflect"
 
 	"wydgo/internal/model"
 	"wydgo/internal/wire"
@@ -12,6 +11,12 @@ import (
 type criticalInventorySlotChange struct {
 	slot int
 	item model.Item
+}
+
+func (w *World) queueCriticalSlotWrite(p *Player, proposed *model.Account, operation string,
+	apply, publish func(), reject func(criticalPersistenceResult) error) error {
+	return w.queueCriticalAccountWrite(p, proposed, criticalWrite{}, operation, "", apply, publish, true,
+		criticalAccountMutationHooks{rejectResult: reject, cancelPendingInvite: true})
 }
 
 // Deletion and splitting change at most two visible inventory slots. The actor
@@ -28,7 +33,6 @@ func (w *World) queueInventorySlotChanges(p *Player, operation string, changes .
 	var committed [2]criticalInventorySlotChange
 	copy(committed[:], changes) // Retain values, not a caller-owned slice.
 	count := len(changes)
-	before := accountStateSnapshot(p.Account)
 	proposed := accountStateSnapshot(p.Account)
 	for i, change := range committed[:count] {
 		if change.slot < 0 || change.slot >= model.PlayerCarrySlots ||
@@ -37,24 +41,19 @@ func (w *World) queueInventorySlotChanges(p *Player, operation string, changes .
 		}
 		proposed.Chars[p.CharSlot].Inv[change.slot] = change.item
 	}
-	_, err := w.submitCriticalWriteWithRejection(criticalWrite{accounts: []*model.Account{proposed}}, []*Player{p}, false,
-		func(criticalPersistenceResult) error {
+	return w.queueCriticalSlotWrite(p, proposed, operation,
+		func() {
 			// Install all economic fields before any client confirmation. Preserve
 			// live account/character identity, score, vitals and unrelated items.
 			for _, change := range committed[:count] {
 				p.Char.Inv[change.slot] = change.item
 			}
-			if !p.Session.IsClosed() {
-				for _, change := range committed[:count] {
-					p.Session.Send(wire.SendItem(p.ID, placeInv, byte(change.slot), change.item))
-				}
+		}, func() {
+			for _, change := range committed[:count] {
+				p.Session.Send(wire.SendItem(p.ID, placeInv, byte(change.slot), change.item))
 			}
 			log.Printf("[#%d] committed inventory %s slots=%d", p.Session.ID, operation, count)
-			return nil
-		}, nil, func(result criticalPersistenceResult) error {
-			if !reflect.DeepEqual(accountStateSnapshot(p.Account), before) {
-				return errCriticalPersistenceIdentity
-			}
+		}, func(result criticalPersistenceResult) error {
 			// The proposal never entered live state. Resend the original slots,
 			// release this rejected operation, and keep the player connected.
 			if !p.Session.IsClosed() {
@@ -66,5 +65,4 @@ func (w *World) queueInventorySlotChanges(p *Player, operation string, changes .
 			log.Printf("[#%d] inventory %s canceled after certified rejection: %v", p.Session.ID, operation, result.err)
 			return nil
 		})
-	return err
 }

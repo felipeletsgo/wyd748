@@ -6,7 +6,9 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
+	"fmt"
 	"log"
 	stdnet "net"
 	stdhttp "net/http"
@@ -52,67 +54,64 @@ func serveDebug(address string) {
 	}
 }
 
-func configPathFromArgs(args []string) string {
-	const defaultPath = "data/config/server.txt"
-	for i, arg := range args {
-		if arg == "-config" || arg == "--config" {
-			if i+1 < len(args) {
-				return args[i+1]
-			}
-			return defaultPath
-		}
-		if value, ok := strings.CutPrefix(arg, "-config="); ok {
-			return value
-		}
-		if value, ok := strings.CutPrefix(arg, "--config="); ok {
-			return value
-		}
-	}
-	return defaultPath
-}
-
 func main() {
-	configPath := configPathFromArgs(os.Args[1:])
-	cfg, err := data.LoadServerConfig(configPath)
-	if err != nil {
-		log.Fatal(err)
+	cfg := data.DefaultServerConfig()
+	// Keep explicit overrides separate until parsing selects the config file.
+	configFields := make(map[string]*string)
+	configFlag := func(name string, field *string, usage string) *string {
+		flag.String(name, *field, usage)
+		configFields[name] = field
+		return field
 	}
-	flag.String("config", configPath, "text configuration file")
-	addr := flag.String("addr", cfg.ListenAddress, "listen address (host:port)")
-	npcPath := flag.String("npcs", cfg.NPCPath, "NPC directory (one .json file per NPC)")
+	configPath := flag.String("config", "data/config/server.txt", "text configuration file")
+	configFlag("addr", &cfg.ListenAddress, "listen address (host:port)")
+	npcPath := configFlag("npcs", &cfg.NPCPath, "NPC directory (one .json file per NPC)")
 	npcRolesPath := flag.String("npc-roles", "data/content/npc-roles.json", "Gameplay NPC role configuration")
-	generPath := flag.String("gener", cfg.GeneratorPath, "default NPCGener.txt spawn file")
+	generPath := configFlag("gener", &cfg.GeneratorPath, "default NPCGener.txt spawn file")
 	generExtraPath := flag.String("gener-extra", defaultGeneratorExtraPath,
 		"additional generator file (e.g. data/spawns/NPCGenerTest.txt); empty disables it")
-	teleportPath := flag.String("teleports", cfg.TeleportPath, "server-side portal file")
-	networkAdmissionPath := flag.String("network-admission", cfg.NetworkAdmissionPath,
+	teleportPath := configFlag("teleports", &cfg.TeleportPath, "server-side portal file")
+	networkAdmissionPath := configFlag("network-admission", &cfg.NetworkAdmissionPath,
 		"server-side VPS/VPN/datacenter network admission policy")
-	clientIntegrityPath := flag.String("client-integrity", cfg.ClientIntegrityPath,
+	clientIntegrityPath := configFlag("client-integrity", &cfg.ClientIntegrityPath,
 		"server-side client integrity probe manifest")
-	guildsTxtPath := flag.String("guilds-txt", cfg.GuildsTxtPath, "Guilds.txt exported for the 7.48 client")
-	questsPath := flag.String("quests", cfg.QuestsPath, "quest definitions (quests.json)")
-	questZonesPath := flag.String("quest_zones", cfg.QuestZonesPath, "area reset zones (quest_zones.json)")
-	initItemsPath := flag.String("init_items", cfg.InitItemsPath, "persistent world objects (init_items.csv)")
-	bossPath := flag.String("boss", cfg.BossPath, "boss directory (data/content/boss/*.lua)")
+	guildsTxtPath := configFlag("guilds-txt", &cfg.GuildsTxtPath, "Guilds.txt exported for the 7.48 client")
+	questsPath := configFlag("quests", &cfg.QuestsPath, "quest definitions (quests.json)")
+	questZonesPath := configFlag("quest_zones", &cfg.QuestZonesPath, "area reset zones (quest_zones.json)")
+	initItemsPath := configFlag("init_items", &cfg.InitItemsPath, "persistent world objects (init_items.csv)")
+	bossPath := configFlag("boss", &cfg.BossPath, "boss directory (data/content/boss/*.lua)")
 	crystalPath := flag.String("corrupted_crystal", "data/content/corrupted_crystal.json", "public crystal encounter configuration (empty disables it)")
-	itemPath := flag.String("items", cfg.ItemPath, "authoritative itemlist.csv")
-	itemNamePath := flag.String("itemnames", cfg.ItemNamePath, "authoritative Itemname.csv")
-	itemEffectPath := flag.String("itemeffects", cfg.ItemEffectPath, "authoritative ItemEffect.h")
-	skillPath := flag.String("skills", cfg.SkillPath, "authoritative SkillData.csv")
-	dropRatePath := flag.String("droprates", cfg.DropRatePath, "per-slot drop-rate table")
-	volatilePath := flag.String("volatiles", cfg.VolatilePath, "server-side volatile item functions")
-	instancesPath := flag.String("instances", cfg.InstancesPath, "server-side instance configuration")
-	instanceGeneratorsPath := flag.String("instance-generators", cfg.InstanceGeneratorsPath,
+	itemPath := configFlag("items", &cfg.ItemPath, "authoritative itemlist.csv")
+	itemNamePath := configFlag("itemnames", &cfg.ItemNamePath, "authoritative Itemname.csv")
+	itemEffectPath := configFlag("itemeffects", &cfg.ItemEffectPath, "authoritative ItemEffect.h")
+	skillPath := configFlag("skills", &cfg.SkillPath, "authoritative SkillData.csv")
+	dropRatePath := configFlag("droprates", &cfg.DropRatePath, "per-slot drop-rate table")
+	volatilePath := configFlag("volatiles", &cfg.VolatilePath, "server-side volatile item functions")
+	instancesPath := configFlag("instances", &cfg.InstancesPath, "server-side instance configuration")
+	instanceGeneratorsPath := configFlag("instance-generators", &cfg.InstanceGeneratorsPath,
 		"instance and event generator directory (data/spawns/instances)")
-	replictionPath := flag.String("repliction", cfg.ReplictionPath, "native Repliction tables")
-	mountPath := flag.String("mounts", cfg.MountPath, "mount attributes by type")
-	characterTemplatePath := flag.String("characters", cfg.CharacterTemplatePath, "server-side character creation templates")
-	heightMapPath := flag.String("heightmap", cfg.HeightMapPath, "native map HeightMap.dat")
-	attributeMapPath := flag.String("attributemap", cfg.AttributeMapPath, "native map AttributeMap.dat")
-	debugAddr := flag.String("debug_address", cfg.DebugAddress,
+	replictionPath := configFlag("repliction", &cfg.ReplictionPath, "native Repliction tables")
+	mountPath := configFlag("mounts", &cfg.MountPath, "mount attributes by type")
+	characterTemplatePath := configFlag("characters", &cfg.CharacterTemplatePath, "server-side character creation templates")
+	heightMapPath := configFlag("heightmap", &cfg.HeightMapPath, "native map HeightMap.dat")
+	attributeMapPath := configFlag("attributemap", &cfg.AttributeMapPath, "native map AttributeMap.dat")
+	debugAddr := configFlag("debug_address", &cfg.DebugAddress,
 		"loopback diagnostics address (expvar/pprof); empty disables it")
 	controlAddr := flag.String("control-address", "", "loopback-only Control API; empty disables it")
 	flag.Parse()
+	loadedConfig, err := data.LoadServerConfig(*configPath)
+	if err != nil {
+		log.Fatal(err)
+	}
+	cfg = loadedConfig
+	flag.Visit(func(option *flag.Flag) {
+		if field := configFields[option.Name]; field != nil {
+			*field = option.Value.String()
+		}
+	})
+	if err := cfg.ValidateGroupedLoadtestListeners(); err != nil {
+		log.Fatalf("%s: %v", *configPath, err)
+	}
 	// Bind before loading the World: a bad private listener must fail at boot.
 	var controlListener stdnet.Listener
 	controlToken := os.Getenv("WYD_CONTROL_TOKEN")
@@ -133,7 +132,7 @@ func main() {
 			log.Fatalf("debug_address: %v", err)
 		}
 	}
-	log.Printf("configuration loaded from %s", configPath)
+	log.Printf("configuration loaded from %s", *configPath)
 	log.Printf("global balance: exp_minimum=%d exp_rate=%d%% party_exp_bonus=%d%%/member",
 		cfg.Gameplay.EXPMinimum, cfg.Gameplay.EXPRatePercent,
 		cfg.Gameplay.PartyEXPBonusPercent)
@@ -290,35 +289,6 @@ func main() {
 		}
 	}
 
-	var st store.Store
-	var postgresStore *store.PostgresStore
-	switch cfg.DatabaseDriver {
-	case "postgres":
-		databaseURL := cfg.DatabaseURL
-		if databaseURL == "" {
-			databaseURL = os.Getenv(cfg.DatabaseURLEnv)
-		}
-		if databaseURL == "" {
-			log.Fatalf("PostgreSQL is configured, but %s is empty", cfg.DatabaseURLEnv)
-		}
-		postgresStore, err = store.NewPostgresStore(context.Background(), store.PostgresConfig{
-			URL: databaseURL, MaxConns: int32(cfg.DatabaseMaxConns), GuildsTxtPath: *guildsTxtPath,
-			OperationTimeout: time.Duration(cfg.CriticalPersistenceTimeoutMS) * time.Millisecond,
-			ReadTimeout:      time.Duration(cfg.DatabaseReadTimeoutMS) * time.Millisecond,
-			// The authoritative server ends a previous instance's backends first.
-			// A process of one channel ends only its channel's previous process.
-			FenceGameInstance: true,
-			FenceChannel:      channelProcess(cfg),
-		})
-		if err != nil {
-			log.Fatalf("open PostgreSQL: %v", err)
-		}
-		defer postgresStore.Close()
-		st = postgresStore
-		log.Printf("authoritative persistence: PostgreSQL (maximum pool size=%d)", cfg.DatabaseMaxConns)
-	default:
-		log.Fatalf("unknown database_driver %q", cfg.DatabaseDriver)
-	}
 	maintenance := make(chan string, 1)
 	distributedMaintenance := make(chan game.MaintenanceRequest, 1)
 	operational := game.OperationalConfig{
@@ -359,8 +329,78 @@ func main() {
 			}
 		}),
 	}
+	if uxmal, ok := volatiles.Instances["uxmal"]; ok && uxmal.Uxmal != nil {
+		worldOptions = append(worldOptions, game.WithUxmal(uxmal))
+		log.Printf("Uxmal loaded: %d rooms, ticket=%d", len(uxmal.Stages), uxmal.Uxmal.TicketItem)
+	}
+	prepared, err := game.PrepareWorld(npcs, geners, catalog, dropRates, volatiles,
+		characterTemplates, terrain, worldOptions...)
+	if err != nil {
+		log.Fatalf("prepare world: %v", err)
+	}
+	preparedWorlds := []*game.PreparedWorld{prepared}
+	if cfg.Channel2Enabled {
+		secondOptions := append([]game.WorldOption(nil), worldOptions...)
+		secondOperational := operational
+		secondOperational.ChannelID = 2
+		secondOptions = append(secondOptions, game.WithOperationalConfig(secondOperational),
+			game.WithLanguage(channel2Language))
+		second, createErr := game.PrepareWorld(npcs, geners, catalog, dropRates, volatiles,
+			characterTemplates, terrain, secondOptions...)
+		if createErr != nil {
+			log.Fatalf("prepare channel 2: %v", createErr)
+		}
+		preparedWorlds = append(preparedWorlds, second)
+		log.Printf("channel 2: %d templates, %d shared source groups", len(npcs), len(geners))
+	}
+	listeners, err := bindGameListeners(cfg)
+	if err != nil {
+		log.Fatal(err)
+	}
+	for _, listener := range listeners {
+		defer listener.Close()
+	}
+
+	// Take ownership only after this candidate has valid content and all game
+	// sockets. Fence before restoring any authoritative state.
+	var st store.Store
+	var postgresStore *store.PostgresStore
+	switch cfg.DatabaseDriver {
+	case "postgres":
+		databaseURL := cfg.DatabaseURL
+		if databaseURL == "" {
+			databaseURL = os.Getenv(cfg.DatabaseURLEnv)
+		}
+		if databaseURL == "" {
+			log.Fatalf("PostgreSQL is configured, but %s is empty", cfg.DatabaseURLEnv)
+		}
+		var instanceChannel byte
+		if !cfg.Channel2Enabled {
+			instanceChannel = byte(cfg.ChannelID)
+		}
+		postgresStore, err = store.NewPostgresStore(context.Background(), store.PostgresConfig{
+			URL: databaseURL, MaxConns: int32(cfg.DatabaseMaxConns), GuildsTxtPath: *guildsTxtPath,
+			OperationTimeout:  time.Duration(cfg.CriticalPersistenceTimeoutMS) * time.Millisecond,
+			ReadTimeout:       time.Duration(cfg.DatabaseReadTimeoutMS) * time.Millisecond,
+			FenceGameInstance: true,
+			FenceChannel:      channelProcess(cfg),
+			InstanceChannel:   instanceChannel,
+		})
+		if err != nil {
+			log.Fatalf("open PostgreSQL: %v", err)
+		}
+		defer postgresStore.Close()
+		st = postgresStore
+		log.Printf("authoritative persistence: PostgreSQL (maximum pool size=%d)", cfg.DatabaseMaxConns)
+	default:
+		log.Fatalf("unknown database_driver %q", cfg.DatabaseDriver)
+	}
+	var storageOptions []game.WorldOption
 	var leases *game.AccountLeases
 	var outbox *game.ChannelOutbox
+	leaseCtx, stopLeaseHeartbeat := context.WithCancel(context.Background())
+	defer stopLeaseHeartbeat()
+	leaseHeartbeatDone := make(chan error, 1)
 	if postgresStore != nil {
 		// W9 phase 1: login claims a process lease in PostgreSQL, so an
 		// account is owned by one game process at a time.
@@ -368,22 +408,16 @@ func main() {
 		if err != nil {
 			log.Fatalf("register game process for account leases: %v", err)
 		}
-		go leases.Run(context.Background())
-		worldOptions = append(worldOptions, game.WithAccountLeases(leases))
+		go func() { leaseHeartbeatDone <- leases.Run(leaseCtx) }()
+		storageOptions = append(storageOptions, game.WithAccountLeases(leases))
 		if len(cfg.ChannelPeers) > 0 {
 			// W9 phase 5: this process serves one channel; the peers serve
 			// the others. Guild rows carry versions, transfers use durable
 			// tickets, and chat and staff messages use the channel outbox.
 			postgresStore.EnableGuildRowSync()
 			postgresStore.EnableSharedGuildExports()
-			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-			err := postgresStore.EnsureMaintenanceSchema(ctx)
-			cancel()
-			if err != nil {
-				log.Fatalf("prepare distributed maintenance: %v", err)
-			}
 			outbox = game.NewChannelOutbox(postgresStore, leases.Process(), byte(cfg.ChannelID))
-			worldOptions = append(worldOptions, game.WithRemoteChannels(cfg.ChannelPeers...),
+			storageOptions = append(storageOptions, game.WithRemoteChannels(cfg.ChannelPeers...),
 				game.WithGuildRowVersions(), game.WithChannelOutbox(outbox),
 				game.WithDistributedMaintenance(func(request game.MaintenanceRequest) { distributedMaintenance <- request }))
 			log.Printf("channel process: channel %d, peers %v", cfg.ChannelID, cfg.ChannelPeers)
@@ -391,14 +425,10 @@ func main() {
 		// Production persistence never blocks the World goroutine: gameplay
 		// writes run on a bounded worker pool, and an unknown account-only
 		// outcome isolates its participants instead of stopping the world.
-		worldOptions = append(worldOptions,
+		storageOptions = append(storageOptions,
 			game.WithCriticalPersistence(int(cfg.CriticalPersistenceWorkers), int(cfg.CriticalPersistenceCapacity)),
 			game.WithCriticalAccountContainment(), game.WithAsyncEntryReads(),
 			game.WithShutdownSaveWorkers(int(cfg.CriticalPersistenceWorkers)), game.WithPanicRestart())
-	}
-	if uxmal, ok := volatiles.Instances["uxmal"]; ok && uxmal.Uxmal != nil {
-		worldOptions = append(worldOptions, game.WithUxmal(uxmal))
-		log.Printf("Uxmal loaded: %d rooms, ticket=%d", len(uxmal.Stages), uxmal.Uxmal.TicketItem)
 	}
 	var cluster *game.ChannelCluster
 	if cfg.Channel2Enabled {
@@ -406,39 +436,17 @@ func main() {
 		if err != nil {
 			log.Fatalf("create channel cluster: %v", err)
 		}
-		worldOptions = append(worldOptions, game.WithChannelCluster(cluster))
+		storageOptions = append(storageOptions, game.WithChannelCluster(cluster))
 	}
-	world, err := game.NewWorld(st, npcs, geners, catalog, dropRates, volatiles,
-		characterTemplates, terrain, worldOptions...)
-	if err != nil {
-		log.Fatalf("create world: %v", err)
-	}
-	worlds := []*game.World{world}
-	addresses := []string{*addr}
-	if cfg.Channel2Enabled {
-		secondOptions := append([]game.WorldOption(nil), worldOptions...)
-		secondOperational := operational
-		secondOperational.ChannelID = 2
-		secondOptions = append(secondOptions, game.WithOperationalConfig(secondOperational),
-			game.WithLanguage(channel2Language))
-		second, createErr := game.NewWorld(st, npcs, geners, catalog, dropRates, volatiles,
-			characterTemplates, terrain, secondOptions...)
-		if createErr != nil {
-			log.Fatalf("create channel 2: %v", createErr)
+	worlds := make([]*game.World, 0, len(preparedWorlds))
+	for i, prepared := range preparedWorlds {
+		channelWorld, openErr := prepared.Open(st, storageOptions...)
+		if openErr != nil {
+			log.Fatalf("restore channel %d: %v", i+1, openErr)
 		}
-		worlds = append(worlds, second)
-		addresses = append(addresses, cfg.Channel2Address)
-		log.Printf("channel 2: %d templates, %d shared source groups", len(npcs), len(geners))
+		worlds = append(worlds, channelWorld)
 	}
-	// Bind every game socket before admitting any account.
-	listeners := make([]stdnet.Listener, len(addresses))
-	for i, address := range addresses {
-		listeners[i], err = stdnet.Listen("tcp", address)
-		if err != nil {
-			log.Fatalf("bind channel %d (%s): %v", i+1, address, err)
-		}
-		defer listeners[i].Close()
-	}
+	world := worlds[0]
 	// The staff content index and zone diagnostics are built once from the
 	// same inputs as the World, plus the generators it reserved at boot, and
 	// never change afterwards.
@@ -500,6 +508,11 @@ func main() {
 		case mode = <-maintenance:
 		case request := <-distributedMaintenance:
 			mode, planID = request.Mode, request.PlanID
+		case err := <-leaseHeartbeatDone:
+			log.Printf("account leases: server stopped after process revocation: %v", err)
+			// The replacement owns this scope. A successful exit avoids a restart
+			// by supervisors configured to restart on failure.
+			os.Exit(0)
 		}
 		if mode != "" {
 			log.Printf("scheduled %s: persisting state before exit", mode)
@@ -512,7 +525,13 @@ func main() {
 		if cluster != nil {
 			shutdown = cluster.Shutdown
 		}
-		if shutdown(shutdownTimeout) {
+		drained := shutdown(shutdownTimeout)
+		stopLeaseHeartbeat()
+		if leases != nil && errors.Is(<-leaseHeartbeatDone, store.ErrGameProcessFenced) {
+			log.Print("account leases: server stopped after process revocation during drain")
+			os.Exit(0)
+		}
+		if drained {
 			// Every account is saved: end this process's leases. After an
 			// incomplete drain they stay until the process is stale.
 			leases.Close()
@@ -562,6 +581,26 @@ func main() {
 	if err := <-listenerErrors; err != nil {
 		log.Fatalf("channel listener: %v", err)
 	}
+}
+
+func bindGameListeners(cfg data.ServerConfig) ([]stdnet.Listener, error) {
+	addresses := cfg.GameListenAddresses()
+	listeners := make([]stdnet.Listener, 0, len(addresses))
+	for i, address := range addresses {
+		listener, err := stdnet.Listen("tcp", address)
+		if err == nil && cfg.LoadtestSpawnGroupSize > 0 && !listener.Addr().(*stdnet.TCPAddr).IP.IsLoopback() {
+			listener.Close()
+			err = fmt.Errorf("grouped load-test spawns require loopback game listeners")
+		}
+		if err != nil {
+			for _, opened := range listeners {
+				opened.Close()
+			}
+			return nil, fmt.Errorf("bind channel %d (%s): %w", i+1, address, err)
+		}
+		listeners = append(listeners, listener)
+	}
+	return listeners, nil
 }
 
 // channelProcess returns the channel that this process serves alone, or 0

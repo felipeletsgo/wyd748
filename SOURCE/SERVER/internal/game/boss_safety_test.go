@@ -2,6 +2,8 @@ package game
 
 import (
 	"testing"
+
+	"wydgo/internal/model"
 )
 
 func TestBossMitigationDoesNotOverflowWideDamage(t *testing.T) {
@@ -43,12 +45,12 @@ func TestBossSummonAddsRejectsMissingTemplatesAndHonorsAliveCap(t *testing.T) {
 		t.Fatal("missing summon template created mobs")
 	}
 
-	boss.Adds[65000] = struct{}{}
+	boss.trackAdd(65000, 0)
 	w.bossSummonAdds(boss, mob, BossActionDef{SummonNPC: "Skeleton", SummonCount: 2, SummonMax: 1})
 	if len(w.mobsByID) != initialMobCount || boss.addsAlive() != 1 {
 		t.Fatal("summon exceeded an already-full alive cap")
 	}
-	delete(boss.Adds, 65000)
+	boss.forgetAdd(65000)
 
 	w.bossSummonAdds(boss, mob, BossActionDef{
 		SummonNPC: "Skeleton", SummonCount: 4, SummonMax: 2, Message: "Adds arrive!",
@@ -71,5 +73,14 @@ func TestBossSummonStopsWhenMobIDRangeIsExhausted(t *testing.T) {
 	w.bossSummonAdds(boss, mob, BossActionDef{SummonNPC: "Skeleton", SummonCount: 1})
 	if len(w.mobsByID) != before || boss.addsAlive() != 0 {
 		t.Fatalf("exhausted summon changed mob state: mobs=%d adds=%d", len(w.mobsByID), boss.addsAlive())
+	}
+}
+
+func TestBossSummonRejectsTemplateChangedAfterStartup(t *testing.T) {
+	w, mob, boss, _ := newBossTestWorld(t, testBossProfile(t), 1000)
+	w.npcs[0].Tipo = model.TipoNPC
+	w.bossSummonAdds(boss, mob, BossActionDef{SummonNPC: "Skeleton", SummonCount: 1})
+	if len(w.mobsByID) != 1 || boss.addsAlive() != 0 {
+		t.Fatal("the edited friendly template entered the boss roster")
 	}
 }

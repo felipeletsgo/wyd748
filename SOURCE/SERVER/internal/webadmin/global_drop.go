@@ -38,7 +38,7 @@ func (h *Handler) globalDrop(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 	defer cancel()
-	if r.Method == http.MethodGet {
+	if isReadMethod(r.Method) {
 		status, err := h.cfg.GlobalDrop.GlobalDropStatus(ctx)
 		if err != nil {
 			globalDropTransportError(w, err)
@@ -71,18 +71,7 @@ func (h *Handler) globalDrop(w http.ResponseWriter, r *http.Request) {
 	}
 	// The World calls this immediately before mutation. Queued requests cannot
 	// outlive logout, expiry, peer binding or a change to staff.json.
-	authorize := func() bool {
-		entries, err := h.cfg.Staff()
-		entry, exists := entries[s.Actor]
-		if err != nil || !exists || entry.fingerprint() != s.StaffFingerprint || !entry.permits(control.GlobalDropCapability) {
-			return false
-		}
-		h.mu.Lock()
-		defer h.mu.Unlock()
-		current, exists := h.sessions[key]
-		now := h.now()
-		return exists && current.Actor == s.Actor && current.CSRF == s.CSRF && current.Peer == s.Peer && current.StaffFingerprint == s.StaffFingerprint && now.Before(current.Expires) && now.Sub(current.LastSeen) < 15*time.Minute
-	}
+	authorize := h.recheck(key, s, h.peer(r), control.GlobalDropCapability)
 	h.audit(r, "global_drop."+cmd.Action, s.Actor, "requested", "operation_id", cmd.OperationID, "reason", cmd.Reason, "item_id", cmd.ItemID, "rate_percent", cmd.RatePercent, "max_drops", cmd.MaxDrops, "duration_seconds", cmd.DurationSeconds)
 	result, err := h.cfg.GlobalDrop.GlobalDropCommand(ctx, s.Actor, cmd, authorize)
 	if err != nil {

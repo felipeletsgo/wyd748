@@ -3,6 +3,7 @@ package game
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"reflect"
 	"time"
 
@@ -113,6 +114,11 @@ func (c *ChannelCluster) Run() {
 // run rotates bounded command batches. No lock is held across blocking I/O or
 // select; one busy channel cannot starve another channel's commands or ticks.
 func (c *ChannelCluster) run(ticks <-chan time.Time, stop <-chan struct{}) {
+	defer func() {
+		for _, w := range c.worlds {
+			w.loginHistory.abort()
+		}
+	}()
 	for {
 		select {
 		case <-stop:
@@ -206,36 +212,60 @@ func (c *ChannelCluster) world(channel byte) *World {
 }
 
 func (w *World) restoredChannelInstances(state *model.InstanceStateSnapshot) *model.InstanceStateSnapshot {
-	if w.cluster == nil || state == nil {
+	if state == nil {
 		return state
 	}
-	if w.channel == 1 {
+	channel := w.instanceRowChannel()
+	if channel == 1 {
+		if w.cluster == nil && len(state.Channels) == 0 {
+			return state
+		}
 		copy := state.Clone()
 		copy.Channels = nil
 		return copy
 	}
-	return state.Channels[w.channel].Clone()
+	return state.Channels[channel].Clone()
 }
 
 func (w *World) persistedChannelInstances(local *model.InstanceStateSnapshot) *model.InstanceStateSnapshot {
-	if w.cluster == nil || local == nil {
+	if local == nil {
 		return local
 	}
-	root := w.cluster.instances.Clone()
-	if root == nil {
-		root = &model.InstanceStateSnapshot{Version: model.InstanceStateVersion}
+	view := w.channelInstanceSnapshotView(local)
+	if w.cluster == nil {
+		return view
 	}
-	channels := root.Channels
+	return view.Clone()
+}
+
+// channelInstanceSnapshotView borrows snapshots on the actor. Callers clone
+// the required rows before passing them to a worker or retaining an ack.
+func (w *World) channelInstanceSnapshotView(local *model.InstanceStateSnapshot) *model.InstanceStateSnapshot {
+	channel := w.instanceRowChannel()
+	if w.cluster == nil {
+		if channel == 1 {
+			return local
+		}
+		return &model.InstanceStateSnapshot{
+			Version:  local.Version,
+			Channels: map[byte]*model.InstanceStateSnapshot{channel: local},
+		}
+	}
+	root := model.InstanceStateSnapshot{Version: model.InstanceStateVersion}
+	if w.cluster.instances != nil {
+		root = *w.cluster.instances
+	}
+	channels := maps.Clone(root.Channels)
 	if channels == nil {
 		channels = make(map[byte]*model.InstanceStateSnapshot)
 	}
-	if w.channel == 1 {
-		root = local.Clone()
+	if channel == 1 {
+		root = *local
 	} else {
-		channels[w.channel] = local.Clone()
+		channels[channel] = local
 	}
 	root.Channels = channels
-	return root
+	return &root
 }
 
 func (w *World) committedChannelInstances(state *model.InstanceStateSnapshot) {

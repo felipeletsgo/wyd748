@@ -10,9 +10,8 @@ import (
 	"wydgo/internal/wire"
 )
 
-// Completion owns a detached grant and exit-grace transition. A ground fallback
-// reserves an invisible runtime allocation; it is never a durable ground-item
-// journal. The aggregate's reward flag prevents replay of a committed grant.
+// Completion owns a detached grant and exit-grace transition. A Water ground
+// reward retains a claim in the same row as the completion.
 func (w *World) queueCriticalInstanceReward(inst *ItemInstance, now time.Time) error {
 	if w.criticalWrites == nil || inst == nil || w.shuttingDown {
 		return errCriticalPersistenceIdentity
@@ -113,6 +112,9 @@ func (w *World) queueCriticalInstanceReward(inst *ItemInstance, now time.Time) e
 		ground = &GroundItem{ID: groundID, Item: reward, X: x, Y: y,
 			Expire: now.Add(groundItemLifetime), InstanceID: id, criticalDrop: 1,
 			OwnerUID: owner.uid, ProtectedUntil: now.Add(groundItemProtection), ownerParty: owner.party}
+		if !plan.proposed.retainWaterGroundReward(inst, id, ground) {
+			return errCriticalPersistenceIdentity
+		}
 		// Registration is solely an invisible reservation. Gameplay, expiry
 		// and spatial replacement already honor criticalReserved().
 		w.registerGroundItem(ground)

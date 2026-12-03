@@ -370,7 +370,13 @@ int RunAuditSafetyTests(int& checks)
     check(!asset_load::AnimationMapping(0, 0), "negative mapped type");
     check(asset_load::AnimationMapping(0, 100), "valid mapping");
     check(!asset_load::AnimationMapping(0, 156), "motion capacity");
-    check(!asset_load::AnimationMapping(3, 100), "alternate type capacity");
+    for (int skeleton : {3, 5})
+    {
+        check(asset_load::AnimationMapping(skeleton, 100), "default animation bank");
+        check(asset_load::AnimationMapping(skeleton, 200), "second animation bank");
+        check(!asset_load::AnimationMapping(skeleton, 199), "index at animation bank boundary");
+        check(!asset_load::AnimationMapping(skeleton, 6100), "animation bank capacity");
+    }
     char source[260]{};
     check(asset_load::BoneSourcePath("mesh\\ed.dat", source, sizeof(source)) && !std::strcmp(source, "mesh\\ed.bon"), "BGM extension replacement");
     check(!asset_load::BoneSourcePath("", source, sizeof(source)), "empty BGM slot");

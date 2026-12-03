@@ -675,8 +675,12 @@ ExtractedFlow TMSelectServerScene::OnLoginOk(int& extractedResult)
 
 int TMSelectServerScene::OnCharEvent(char iCharCode, int lParam)
 {
+	if (m_pControlContainer->OnModalCharEvent(iCharCode, lParam))
+		return 1;
+
 	auto pEditID = m_pEditID;
 	auto pEditPassword = m_pEditPW;
+	const auto* focus = m_pControlContainer->InputFocusControl();
 
 	switch (iCharCode)
 	{
@@ -687,14 +691,14 @@ int TMSelectServerScene::OnCharEvent(char iCharCode, int lParam)
 		//m_pMessagePanel->SetVisible(1, 0);
 
 
-		if (pEditID->IsFocused())
+		if (focus == pEditID)
 			m_pControlContainer->SetFocusedControl(pEditPassword);
-		else if (pEditPassword->IsFocused())
+		else if (focus == pEditPassword)
 			m_pControlContainer->SetFocusedControl(pEditID);
 
 		break;
 	case VK_RETURN:
-		if (pEditPassword->IsFocused() && m_pLoginBtns[0]->m_bEnable == 1)
+		if (focus == pEditPassword && m_pLoginBtns[0]->m_bEnable == 1)
 			OnControlEvent(65873u, 0);
 		break;
 	case VK_ESCAPE:
@@ -731,7 +735,13 @@ int TMSelectServerScene::OnPacketEvent(unsigned int dwCode, char* buf)
 	const int sceneResult = TMScene::OnPacketEvent(dwCode, buf);
 	if (!buf)
 	{
-		m_loginAttempt.Resolve();
+		if (sceneResult == 1 && m_loginAttempt.Resolve())
+		{
+			m_pLoginBtns[0]->SetEnable(1);
+			m_pEditPW->SetEnable(1);
+			m_pMessagePanel->SetMessage(g_pMessageStringTable[8], 4000);
+			m_pMessagePanel->SetVisible(1, 1);
+		}
 		return sceneResult;
 	}
 
@@ -754,6 +764,8 @@ int TMSelectServerScene::OnPacketEvent(unsigned int dwCode, char* buf)
 	}
 	if (packet->Type == MSG_CNFAccountLogin_Opcode)
 	{
+		if (packet->ID != kAccountLoginSceneId)
+			return 1;
 		if (!m_loginAttempt.Resolve())
 			return 1;
 		m_pMessagePanel->SetVisible(0, 1);

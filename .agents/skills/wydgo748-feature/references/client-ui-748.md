@@ -1,6 +1,7 @@
 # WYD 7.48 UI, HUD and grids
 
-Read with [native evidence](ghidra-client748.md). This reference retains proven
+Read with [native evidence](ghidra-client748.md) and
+[native DX11 contracts](client-dx11.md). This reference retains proven
 IDs and historical observations; it does not make every listed scenario
 `CLIENT-TESTED`. Reuse valid flow records and reopen only the affected gap,
 not all callers/callees after every edit.
@@ -12,8 +13,8 @@ then resources actually loaded by 7.48 and comparable original screenshots.
 Candidate runtime logs explain the implementation, not native intent.
 TMProject 7.59 is secondary implementation evidence.
 
-`tmproject/client748/screenshot/Capture0084.jpg` is a historical HUD/inventory
-anchor. `tmproject/client748/client-debug.log` is volatile: link it to the exact
+`SOURCE/CLIENT/client748/screenshot/Capture0084.jpg` is a historical HUD/inventory
+anchor. `SOURCE/CLIENT/client748/client-debug.log` is volatile: link it to the exact
 launched executable path/hash and resources before using values. The normal
 installed runtime is `WYD.exe`; an old `project.exe` is not automatically current.
 

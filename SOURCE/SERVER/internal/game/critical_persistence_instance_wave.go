@@ -22,8 +22,7 @@ func (w *World) planCriticalInstanceFirstWave(inst *ItemInstance, stage model.Vo
 			ignored[member] = struct{}{}
 		}
 	}
-	findFree := func(baseX, baseY uint16) (uint16, uint16, bool) {
-		radius := stage.AreaRadius
+	findFree := func(baseX, baseY uint16, radius int) (uint16, uint16, bool) {
 		if radius < 4 {
 			radius = 4
 		}
@@ -63,7 +62,7 @@ func (w *World) planCriticalInstanceFirstWave(inst *ItemInstance, stage model.Vo
 			if spawn.X != 0 && spawn.Y != 0 {
 				spawnX, spawnY = spawn.X, spawn.Y
 			}
-			x, y, ok := findFree(spawnX, spawnY)
+			x, y, ok := findFree(spawnX, spawnY, instanceSpawnRadius(spawn, stage.AreaRadius))
 			if !ok {
 				return nil, errors.New("The instance monster area is blocked.")
 			}

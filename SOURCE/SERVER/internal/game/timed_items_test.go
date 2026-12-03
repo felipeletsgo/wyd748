@@ -247,6 +247,38 @@ func TestPremiumMountCatalogBonusIsExactAndExpires(t *testing.T) {
 	}
 }
 
+func TestTimedMountLosesBonusesBetweenSweeps(t *testing.T) {
+	w, p, st := handlerTestWorld(t)
+	clock := newFakeClock(time.Unix(1_800_000_000, 0))
+	w.clock = clock
+	w.items[4200] = premiumTestDef(4200, mountSlot)
+	w.nextAutoSave = clock.Now().Add(time.Hour)
+	w.nextTimedItemSweep = clock.Now().Add(timedItemSweepInterval)
+	w.recalcPlayer(p.Char)
+	attack, magic, interval := playerAttack(p.Char), playerMagicAttack(p.Char), movementStepInterval(p)
+	item := model.Item{Index: 4200, UID: "timed-mount", ActivatedUnix: clock.Now().Unix(),
+		ExpiresUnix: clock.Now().Add(time.Second).Unix()}
+	p.Char.Equip[mountSlot] = item
+	w.recalcPlayer(p.Char)
+	if playerAttack(p.Char) <= attack || playerMagicAttack(p.Char) <= magic || movementStepInterval(p) >= interval {
+		t.Fatal("fixture did not grant the mount bonuses")
+	}
+
+	startX := p.X
+	w.beginPlayerMovement(p, p.X, p.Y, p.X+12, p.Y, []byte("666666666666"), []byte("666666666666"), 0, clock.Now())
+	clock.Advance(time.Second)
+	dueAtExpiry := movementStepsDue(p, clock.Now())
+	clock.Advance(time.Second)
+	w.tick()
+	if playerAttack(p.Char) != attack || playerMagicAttack(p.Char) != magic || movementStepInterval(p) != interval {
+		t.Fatalf("expired mount retained cached attack=%d magic=%d movement=%s",
+			playerAttack(p.Char), playerMagicAttack(p.Char), movementStepInterval(p))
+	}
+	if p.X != startX+uint16(dueAtExpiry) || p.MovePublished || p.Char.Equip[mountSlot] != item || st.saves != 0 {
+		t.Fatal("expiry retained the boosted route or removed the item before persistence")
+	}
+}
+
 func TestPremiumMountRecalcAppliesCatalogBonuses(t *testing.T) {
 	now := time.Unix(1_700_000_000, 0).UTC()
 	def := premiumTestDef(4200, mountSlot)

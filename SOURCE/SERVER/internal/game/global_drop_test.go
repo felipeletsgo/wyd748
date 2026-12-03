@@ -120,6 +120,9 @@ func TestGlobalDropChanceBoundariesAndEligibility(t *testing.T) {
 func TestGlobalDropGroundFallbackAndFailedCreation(t *testing.T) {
 	for _, fail := range []bool{false, true} {
 		w, p, m, _ := killRewardTestWorld(t, nil)
+		w.gameplayLogMode = gameplayLogVerbose
+		sink := &slowLogSink{}
+		captureLog(t, sink)
 		for i := 0; i < model.PlayerCarrySlots; i++ {
 			p.Char.Inv[i] = model.Item{Index: 500}
 		}
@@ -144,9 +147,15 @@ func TestGlobalDropGroundFallbackAndFailedCreation(t *testing.T) {
 			if w.globalDrop.status.Dropped != 0 || !w.globalDrop.status.Active {
 				t.Fatal("failed creation counted")
 			}
+			if w.gameplayLog.Drops != 0 || strings.Contains(sink.buf.String(), "-> GROUND") {
+				t.Fatalf("failed creation reported delivery: %q", sink.buf.String())
+			}
 		} else {
 			if w.globalDrop.status.Dropped != 1 || len(w.groundItems) != 1 {
 				t.Fatal("ground reward missing")
+			}
+			if w.gameplayLog.Drops != 1 || !strings.Contains(sink.buf.String(), "-> GROUND") {
+				t.Fatalf("successful creation did not report delivery: %q", sink.buf.String())
 			}
 			for _, item := range w.groundItems {
 				if item.InstanceID != m.InstanceID {

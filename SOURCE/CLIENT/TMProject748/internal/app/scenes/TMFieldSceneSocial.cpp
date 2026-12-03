@@ -401,9 +401,13 @@ int TMFieldScene::OnPacketReqChallange(MSG_STANDARD* pStd)
 	if (pStd == nullptr || m_pMessageBox == nullptr)
 		return 0;
 
-	if (!m_pMessageBox->IsVisible())
+	// The response contains only a header. Bind the dialog to the queued NPC.
+	const auto npcID = m_pendingChallengeNPC;
+	m_pendingChallengeNPC = 0;
+	if (!m_pMessageBox->IsVisible() && IsNpcInInteractionRange(npcID))
 	{
 		m_pMessageBox->SetMessage(g_pMessageStringTable[407], 60, 0);
+		m_pMessageBox->m_npcTarget = npcID;
 		m_pMessageBox->SetVisible(1);
 	}
 

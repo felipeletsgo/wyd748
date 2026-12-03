@@ -316,10 +316,7 @@ TMScene::TMScene() : TreeNode(0)
 	else
 		m_pMessageBox->SetEventListener(nullptr);
 
-	if (m_pControlContainer)
-		m_pMessageBox2->SetEventListener(static_cast<IEventListener*>(m_pControlContainer));
-	else
-		m_pMessageBox2->SetEventListener(nullptr);
+	// The OK-only notice dismisses locally. Control 4617 routes the confirmation.
 
 	m_pMessageBox->m_bModal = 1;
 	m_pMessageBox2->m_bModal = 1;
@@ -428,19 +425,13 @@ int TMScene::OnPacketEvent(unsigned int dwCode, char* pSBuffer)
 
 	if (!pStd)
 	{
-		const bool transferReady = ChannelTransferPending(timeGetTime()) && m_bMsgRemoveServer == 1;
-		m_pendingChannelTransfer.reset();
-		m_bMsgRemoveServer = 0;
+		// The quit countdown belongs to the connection that just closed.
+		g_dwStartQuitGameTime = 0;
 		if (m_eSceneType == ESCENE_TYPE::ESCENE_FIELD)
 		{
 			auto* field = static_cast<TMFieldScene*>(this);
-			MSG_CNFRemoveServer ticket = field->m_stRemoveServer;
-			field->m_stRemoveServer = {};
-			if (transferReady)
-			{
-				field->OnPacketEvent(MSG_CNFRemoveServer_Opcode, reinterpret_cast<char*>(&ticket));
+			if (field->OnChannelTransferDisconnect())
 				return 1;
-			}
 		}
 
 		if (m_pMessagePanel && !m_pMessagePanel->IsVisible())
@@ -448,10 +439,6 @@ int TMScene::OnPacketEvent(unsigned int dwCode, char* pSBuffer)
 			m_pMessagePanel->SetMessage(g_pMessageStringTable[13], 4000u);
 			m_pMessagePanel->SetVisible(1, 1);
 		}
-
-		// A quit countdown ends with its connection. A stale stamp would
-		// close the next field scene or block its input after relogin.
-		g_dwStartQuitGameTime = 0;
 
 		if (m_eSceneType != ESCENE_TYPE::ESCENE_LOGIN)
 			g_pObjectManager->SetCurrentState(ObjectManager::TM_GAME_STATE::TM_SELECTSERVER_STATE);

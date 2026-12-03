@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "../../wire/FieldNoticeContract.h"
 #include "TMFieldScene.h"
 #include "FieldActionPolicy.h"
 #include "DirShow.h"
@@ -17,6 +18,7 @@
 #include "TMObjectContainer.h"
 #include "TMSkinMesh.h"
 #include "../../application/InstanceTimerProjection.h"
+#include "../../application/FieldCoinInputPolicy.h"
 #include "../../application/SceneSafetyPolicy.h"
 #include "../../wire/GamblePacket.h"
 
@@ -116,22 +118,13 @@ void TMFieldScene::SetVisibleGamble(int bShow, char cType)
 			return;
 		if (cType != 1 && cType != 2)
 			return;
-		if (m_pInputGoldPanel && m_pInputGoldPanel->IsVisible() == 1)
-			SetInVisibleInputCoin();
+		CloseInventoryPeers(m_pGambleStore);
 		if (m_pSkillPanel && m_pSkillPanel->m_bVisible == 1)
 			SetVisibleSkill();
 		if (m_pCPanel && m_pCPanel->m_bVisible == 1)
 			SetVisibleCharInfo();
-		if (m_pCargoPanel && m_pCargoPanel->m_bVisible == 1)
-			SetVisibleCargo(0);
-		if (m_pCargoPanel1 && m_pCargoPanel1->m_bVisible == 1)
-			SetVisibleCargo(0);
-		if (m_pAutoTrade && m_pAutoTrade->m_bVisible == 1)
-			SetVisibleAutoTrade(0, 0);
-		if (m_pInvenPanel && m_pInvenPanel->m_bVisible == 1)
-			SetVisibleInventory();
-		if (m_pShopPanel && m_pShopPanel->m_bVisible == 1)
-			SetVisibleShop(0);
+		if (m_pInvenPanel)
+			m_pInvenPanel->SetVisible(0);
 		if (m_cGambleType != cType || !m_pGambleStore->IsVisible())
 		{
 			StopGambleRequestAnimation();
@@ -293,6 +286,30 @@ void TMFieldScene::UpdateFireWorkButton(int nIndex)
 		{
 			m_pFireWorkButton[nIndex]->m_bSelected = m_pFireWorkButton[nIndex]->m_bSelected == 0;
 			m_pFireWorkButton[nIndex]->Update();
+		}
+	}
+}
+
+void TMFieldScene::ApplyFireWorkPreset(int preset)
+{
+	// Smile, heart, star, question mark, and exclamation mark.
+	static constexpr unsigned short rows[][10] = {
+		{ 0x0FC, 0x102, 0x201, 0x285, 0x201, 0x285, 0x279, 0x201, 0x102, 0x0FC },
+		{ 0x000, 0x1CE, 0x3FF, 0x3FF, 0x3FF, 0x1FE, 0x0FC, 0x078, 0x030, 0x000 },
+		{ 0x030, 0x030, 0x078, 0x3FF, 0x1FE, 0x0FC, 0x0FC, 0x0CC, 0x186, 0x000 },
+		{ 0x078, 0x0FC, 0x0CC, 0x0C0, 0x060, 0x030, 0x030, 0x000, 0x030, 0x030 },
+		{ 0x030, 0x030, 0x030, 0x030, 0x030, 0x030, 0x000, 0x000, 0x030, 0x030 },
+	};
+	if (!m_pFireWorkPanel || !m_pFireWorkPanel->IsVisible() ||
+		preset < 0 || preset >= static_cast<int>(std::size(rows)))
+		return;
+
+	for (int cell = 0; cell < 100; ++cell)
+	{
+		if (auto button = m_pFireWorkButton[cell])
+		{
+			button->m_bSelected = (rows[preset][cell / 10] & (1u << (cell % 10))) != 0;
+			button->Update();
 		}
 	}
 }
@@ -464,34 +481,33 @@ void TMFieldScene::SetQuestStatus(bool bStart)
 		m_pQuestRemainTime->SetVisible(bStart);
 }
 
-int TMFieldScene::OnPacketLongMessagePanel(MSG_LongMessagePanel* pMsg)
+int TMFieldScene::OnPacketLongMessagePanel(const MSG_STANDARD* packet)
 {
-	pMsg->Line[0][127] = 0;
-	pMsg->Line[1][127] = 0;
-	pMsg->Line[2][127] = 0;
-	pMsg->Line[3][127] = 0;
+	field_notice::LongPanel panel{};
+	if (!packet || !field_notice::ReadLongPanel(packet, packet->Size, panel))
+		return 0;
 
-	if (pMsg->Parm1 == 10)
+	if (panel.mode == 10)
 	{
 		for (int i = 0; i < 4; ++i)
-			strncpy_s(m_szEventTextTemp[i], pMsg->Line[i], _TRUNCATE);
+			strncpy_s(m_szEventTextTemp[i], panel.lines[i], _TRUNCATE);
 		m_dwEventStartTime = 0;
 
 		return 1;
 	}
 	if (m_pQuizPanel)
 	{
-		if (!pMsg->Parm1 && m_pQuizCaption)
+		if (!panel.mode && m_pQuizCaption)
 			m_pQuizCaption->SetText(g_pMessageStringTable[260], 0);
-		else if (pMsg->Parm1 == 1 && m_pQuizCaption)
+		else if (panel.mode == 1 && m_pQuizCaption)
 			m_pQuizCaption->SetText(g_pMessageStringTable[259], 0);
 
 		for (int j = 0; j < 4; ++j)
 		{
 			if (m_pChatListnotice)
-				m_pChatListnotice->AddItem(new SListBoxItem(pMsg->Line[j], 0xFFCCAAFF, 0.0f, 0.0f, 300.0f, 16.0f, 0, 0x77777777, 1, 0));
+				m_pChatListnotice->AddItem(new SListBoxItem(panel.lines[j], 0xFFCCAAFF, 0.0f, 0.0f, 300.0f, 16.0f, 0, 0x77777777, 1, 0));
 			if (m_pQuizText[j])
-				m_pQuizText[j]->SetText(pMsg->Line[j], 0);
+				m_pQuizText[j]->SetText(panel.lines[j], 0);
 		}
 
 		m_dwQuizStart = g_pTimerManager->GetServerTime();
@@ -947,6 +963,7 @@ int TMFieldScene::MouseClick_QuestNPC(unsigned int dwServerTime, TMHuman* pOver)
 		{
 			m_pMessageBox->SetMessage(g_pMessageStringTable[131], 13, 0);
 			m_pMessageBox->m_dwArg = pOver->m_dwID;
+			m_pMessageBox->m_npcTarget = pOver->m_dwID;
 			m_pMessageBox->SetVisible(1);
 		}
 
@@ -968,6 +985,7 @@ int TMFieldScene::MouseClick_QuestNPC(unsigned int dwServerTime, TMHuman* pOver)
 				{
 					m_pMessageBox->SetMessage(g_pMessageStringTable[233], 233, 0);
 					m_pMessageBox->m_dwArg = pOver->m_dwID;
+					m_pMessageBox->m_npcTarget = pOver->m_dwID;
 					m_pMessageBox->SetVisible(1);
 				}
 				return 1;
@@ -984,6 +1002,7 @@ int TMFieldScene::MouseClick_QuestNPC(unsigned int dwServerTime, TMHuman* pOver)
 				m_pMessageBox->SetMessage(g_pMessageStringTable[152], pOver->m_stScore.Merchant & 0xF, 0);
 
 			m_pMessageBox->m_dwArg = pOver->m_dwID;
+			m_pMessageBox->m_npcTarget = pOver->m_dwID;
 			m_pMessageBox->SetVisible(1);
 		}
 
@@ -995,23 +1014,35 @@ int TMFieldScene::MouseClick_QuestNPC(unsigned int dwServerTime, TMHuman* pOver)
 		{
 			m_pMessageBox->SetMessage(g_pMessageStringTable[348], 271, 0);
 			m_pMessageBox->m_dwArg = pOver->m_dwID;
+			m_pMessageBox->m_npcTarget = pOver->m_dwID;
 			m_pMessageBox->SetVisible(1);
 		}
 		return 1;
 	}
 
-	if (pOver->m_dwID <= 0 || pOver->m_dwID >= 1000 && (pOver->m_stScore.Merchant & 0xF) == 9 && pOver->m_sHeadIndex == 51)
+	if (pOver->m_dwID >= 1000 && (pOver->m_stScore.Merchant & 0xF) == 9 && pOver->m_sHeadIndex == 51)
 	{
-		if (m_pInputGoldPanel)
-			m_pInputGoldPanel->SetVisible(1);
-		auto pText = (SText*)m_pControlContainer->FindControl(65888);
-		if (pText)
-		{
-			m_nCoinMsgType = 7;
-			pText->SetText(g_pMessageStringTable[136], 0);
-			auto pEdit = (SEditableText*)g_pCurrentScene->m_pControlContainer->FindControl(65889);
-			m_pControlContainer->SetFocusedControl((SControl*)pEdit);
-		}
+		if (!m_pInputGoldPanel || m_pInputGoldPanel->IsVisible() || m_pMessageBox->IsVisible() ||
+			!IsNpcInInteractionRange(pOver->m_dwID, RuneDonationRange))
+			return 1;
+
+		auto pText = static_cast<SText*>(m_pControlContainer->FindControl(TMT_INPUT_GOLD));
+		auto pEdit = static_cast<SEditableText*>(m_pControlContainer->FindControl(TME_INPUT_GOLD));
+		if (!pText || !pEdit)
+			return 1;
+
+		pEdit->m_nMaxStringLen = coin_input::kMaxWireAmountDigits;
+		pEdit->m_bPasswd = 0;
+		pEdit->m_bEncrypt = 0;
+		pEdit->m_cTempChar = '\0';
+		pEdit->m_strComposeText[0] = '\0';
+		pEdit->SetText(nullptr);
+		pText->SetText(const_cast<char*>(ui_text::RowOr(g_UIString, ui_text::kRuneDonationCaption,
+			"Enter the gold amount to donate.")), 0);
+		m_nCoinMsgType = coin_input::kRuneDonationMode;
+		m_donationNpcTarget = pOver->m_dwID;
+		m_pInputGoldPanel->SetVisible(1);
+		m_pControlContainer->SetFocusedControl(pEdit);
 	}
 	else if (pOver->m_dwID <= 0 || pOver->m_dwID >= 1000 && pOver->m_sHeadIndex == 58 && (pOver->m_stScore.Merchant & 0xF) == 11)
 	{
@@ -1019,6 +1050,7 @@ int TMFieldScene::MouseClick_QuestNPC(unsigned int dwServerTime, TMHuman* pOver)
 		{
 			m_pMessageBox->SetMessage(g_pMessageStringTable[152], pOver->m_sHeadIndex, 0);
 			m_pMessageBox->m_dwArg = pOver->m_dwID;
+			m_pMessageBox->m_npcTarget = pOver->m_dwID;
 			m_pMessageBox->SetVisible(1);
 		}
 		return 1;
@@ -1029,6 +1061,7 @@ int TMFieldScene::MouseClick_QuestNPC(unsigned int dwServerTime, TMHuman* pOver)
 		{
 			m_pMessageBox->SetMessage(g_pMessageStringTable[152], pOver->m_sHeadIndex, 0);
 			m_pMessageBox->m_dwArg = pOver->m_dwID;
+			m_pMessageBox->m_npcTarget = pOver->m_dwID;
 			m_pMessageBox->SetVisible(1);
 		}
 		return 1;

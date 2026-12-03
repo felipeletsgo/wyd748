@@ -105,23 +105,9 @@ func (h *Handler) characterStorage(w http.ResponseWriter, r *http.Request) {
 }
 
 // pruneLogins mirrors pruneAudit for login history.
-func (h *Handler) pruneLogins() (deleted int64, more bool) {
+func (h *Handler) pruneLogins(ctx context.Context) (deleted int64, more bool) {
 	if h.cfg.AccountHistory == nil {
 		return 0, false
 	}
-	cutoff := h.now().Add(-control.LoginHistoryRetention)
-	for range auditPruneBatches {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		n, err := h.cfg.AccountHistory.PruneAccountLogins(ctx, cutoff, auditPruneBatch)
-		cancel()
-		if err != nil {
-			h.cfg.Audit.Warn("web_admin_login_prune_failed", "deleted", deleted)
-			return deleted, false
-		}
-		deleted += n
-		if n < auditPruneBatch {
-			return deleted, false
-		}
-	}
-	return deleted, true
+	return h.pruneHistory(ctx, h.now().Add(-control.LoginHistoryRetention), h.cfg.AccountHistory.PruneAccountLogins, "web_admin_login_prune_failed")
 }

@@ -4,12 +4,14 @@ import (
 	"log"
 
 	"wydgo/internal/model"
+	"wydgo/internal/wire"
 )
 
 type perzenExchange struct {
 	sphere   uint16
 	reward   uint16
 	maxLevel uint32 // Displayed level; zero means no level condition.
+	required string // Localized prompt naming the sphere in the item catalog.
 }
 
 // MODERNIZACAO_COMPATIVEL: the official 7.59 Quest/08_Perzen_Normal.c
@@ -21,13 +23,13 @@ func perzenExchangeFor(def *model.NPCDef) (perzenExchange, bool) {
 	}
 	switch def.InteractionName() {
 	case "Perzen_Normal":
-		return perzenExchange{sphere: 4128, reward: 3986}, true
+		return perzenExchange{sphere: 4128, reward: 3986, required: "_WG_Perzen_Requires_Normal_Bead"}, true
 	case "Perzen_Myst", "Perzen_Mistico":
-		return perzenExchange{sphere: 4129, reward: 3988, maxLevel: 400}, true
+		return perzenExchange{sphere: 4129, reward: 3988, maxLevel: 400, required: "_WG_Perzen_Requires_Mystic_Bead"}, true
 	case "Perzen_Arc", "Perzen_Arcano":
 		// Project choice confirmed by the owner: Arcane sphere for the
 		// 30-day Thoroughbred. The supplied W2PP has no runtime recipe data.
-		return perzenExchange{sphere: 4130, reward: 3987}, true
+		return perzenExchange{sphere: 4130, reward: 3987, required: "_WG_Perzen_Requires_Arcane_Bead"}, true
 	default:
 		// The plain Perzen template has no verified exchange identity.
 		return perzenExchange{}, false
@@ -36,11 +38,11 @@ func perzenExchangeFor(def *model.NPCDef) (perzenExchange, bool) {
 
 func (w *World) usePerzen(p *Player, exchange perzenExchange) {
 	if exchange.maxLevel != 0 && p.Char.Score.Level >= exchange.maxLevel {
-		w.circleServiceMessage(p, 190)
+		p.Session.Send(wire.MessagePanel(w.msgFor(p, "_WG_Perzen_Maximum_Level", exchange.maxLevel)))
 		return
 	}
 	if _, ok := w.items[exchange.reward]; !ok {
-		w.circleServiceMessage(p, 190)
+		p.Session.Send(wire.MessagePanel(w.msgFor(p, "_WG_Perzen_Exchange_Unavailable")))
 		return
 	}
 	// Keep the recovered sixty-slot search boundary. Consume one sphere,
@@ -55,7 +57,7 @@ func (w *World) usePerzen(p *Player, exchange perzenExchange) {
 		}
 	}
 	if source == -1 {
-		w.circleServiceMessage(p, 303) // Item is not suitable (existing EN/PT text).
+		p.Session.Send(wire.MessagePanel(w.msgFor(p, exchange.required)))
 		return
 	}
 	if amount := itemStackAmount(inventory[source]); amount > 1 {
@@ -71,13 +73,13 @@ func (w *World) usePerzen(p *Player, exchange perzenExchange) {
 		}
 	}
 	if destination == -1 {
-		w.circleServiceMessage(p, 1) // Not enough space for items.
+		p.Session.Send(wire.MessagePanel(w.msgFor(p, "_WG_Inventory_Full_3")))
 		return
 	}
 	reward, err := materializeItem(model.Item{Index: exchange.reward})
 	if err != nil {
 		log.Printf("[#%d] Perzen reward identity: %v", p.ID, err)
-		w.circleServiceMessage(p, 190)
+		p.Session.Send(wire.MessagePanel(w.msgFor(p, "_WG_Perzen_Exchange_Unavailable")))
 		return
 	}
 	// Use the existing premium-mount lifecycle: the 30-day duration starts

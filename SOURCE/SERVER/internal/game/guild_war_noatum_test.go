@@ -7,6 +7,41 @@ import (
 	"wydgo/internal/model"
 )
 
+func TestNoatumEvictionRetiresWithOccupancy(t *testing.T) {
+	for _, reason := range []string{"zone exit", "disconnect", "character exit", "new phase"} {
+		t.Run(reason, func(t *testing.T) {
+			w, p, _ := handlerTestWorld(t)
+			w.guilds = &model.GuildRegistry{Wars: model.GuildWarState{
+				Castle: model.CastleWarState{Owner: 42, Phase: model.CastleAssault},
+			}}
+			p.X, p.Y = 1047, 1691
+			w.updatePlayerSpatial(p)
+			w.collectNoatumEvictions(42)
+			if len(w.noatumEvictions) != 1 {
+				t.Fatal("assault did not record the occupant")
+			}
+			switch reason {
+			case "zone exit":
+				p.X = noatumArena.x1 - 1
+				w.updatePlayerSpatial(p)
+				p.X = 1047
+				w.updatePlayerSpatial(p)
+			case "disconnect":
+				p.Session.Close()
+				w.evictNoatumOpponents(w.now())
+			case "character exit":
+				w.removePlayerFromWorld(p, "character selection")
+			case "new phase":
+				w.guilds.Wars.Castle.Phase = model.CastleSeal
+				w.publishNoatumPhase()
+			}
+			if len(w.noatumEvictions) != 0 {
+				t.Fatal("eviction survived the end of the captured occupancy")
+			}
+		})
+	}
+}
+
 func TestNoatumCalendarAlternatesChannels(t *testing.T) {
 	location, err := time.LoadLocation("America/Sao_Paulo")
 	if err != nil {

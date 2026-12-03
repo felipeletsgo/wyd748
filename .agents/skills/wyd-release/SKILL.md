@@ -51,7 +51,9 @@ Use these checks when a new client patch raises the server minimum.
 - Do not stage or commit silently; follow the commit scope in the AGENTS.md Git rules.
 - Inspect dependency closure: executable, descriptions, tables, meshes, textures, UI, shaders, and loaders.
 - Preserve path casing and launcher names; do not assume an executable-only ZIP includes required assets.
-- Exclude credentials, account state, local settings, unrelated files, launcher self-updates, and update.dat.
+- Exclude credentials, account state, local settings, unrelated files, retired Direct3D 9/D3DX/dgVoodoo DLLs, launcher self-updates, and update.dat.
+- When an explicit full-client or launcher scope includes the launcher, package `WYDLauncher.exe` and `WYDLauncherLanguage.dll` (`NativeLauncher`) together.
+- Use `Build-NativeClientRelease.ps1` for full native DX11 client release assemblies, `Build-ClientPatch.ps1` for incremental patches, and `Build-VpsRelease.ps1` for server releases.
 - Preserve config.txt and ClientSettings.txt; deletions need an explicit migration strategy.
 - Read the live feed before allocating a version; use a new maximum and never overwrite a published ZIP.
 - After an ambiguous timeout, verify the intended version and hash before creating another version.
@@ -67,7 +69,7 @@ Use these checks when a new client patch raises the server minimum.
 2. Publish artifacts before feed, site, or manifest references.
 3. Preserve old feed entries and confirm the advertised ZIP exists.
 4. Verify the patch before server activation when the minimum revision changes.
-5. Activate only the matching server release through authorized restart or reload.
+5. Activate only the matching server release through authorized restart or reload. Verify channel-scoped database/instance ownership before activating multi-process channel releases.
 6. Determine the active version before retry or rollback after failure.
 7. Stop when recovery requires new authority.
 

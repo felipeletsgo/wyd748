@@ -195,6 +195,13 @@ func (w *World) useCelestialCapsule(s *net.Session, p *Player, item *model.Item,
 		s.Send(wire.MessagePanel(w.msg("_WG_Leave_Guild_Before_Sealing")))
 		return
 	}
+	for _, carried := range p.Char.Inv[:model.PlayerCarrySlots] {
+		if _, filled := model.CelestialSealID(carried); filled {
+			resend()
+			s.Send(wire.MessagePanel(w.msg("_WG_Move_Filled_Spirits_Seals_To_Cargo")))
+			return
+		}
+	}
 	for _, capsule := range p.Account.CelestialCapsules {
 		if capsule.SourceUID == p.Char.UID {
 			resend()
@@ -253,10 +260,8 @@ func (w *World) useCelestialCapsule(s *net.Session, p *Player, item *model.Item,
 		// The persisted slot is empty; teardown still needs the old character
 		// to close shop, trade, party and summons with the right identity.
 		p.Char = &oldChar
-		w.removePlayerFromWorld(p, "Celestial sealing")
+		w.returnToCharacterSelectionAfterCommittedChange(p, "Celestial sealing")
 		if !s.IsClosed() {
-			s.Send(selectionUpdatePacket(s, wire.OpCNFDeleteCharacter, uint16(s.ID), p))
-			s.Send(characterListPacket(s, p))
 			s.Send(wire.MessagePanel(w.msg("_WG_Celestial_Character_Sealed_Successfully")))
 		}
 		log.Printf("[#%d] Celestial %q sealed id=%d cargo=%d", s.ID, oldName, id, cargoSlot)
@@ -264,7 +269,8 @@ func (w *World) useCelestialCapsule(s *net.Session, p *Player, item *model.Item,
 	if w.criticalWrites != nil {
 		// The cleared slot and the deleted sidecar commit together.
 		err := w.queueCriticalLiveMutation("Celestial sealing", images, publishSeal, criticalLiveMutationOptions{
-			character: &criticalCharacterState{uid: oldChar.UID},
+			character:             &criticalCharacterState{uid: oldChar.UID},
+			removeActiveCharacter: true,
 			reject: func() {
 				if !s.IsClosed() {
 					resend()
@@ -448,10 +454,8 @@ func (w *World) onPutoutSeal(s *net.Session, pkt []byte) {
 			}
 		}
 		err := w.queueCriticalLiveMutation("Celestial extraction", images, func() {
-			w.removePlayerFromWorld(p, "Celestial extraction")
+			w.returnToCharacterSelectionAfterCommittedChange(p, "Celestial extraction")
 			if !s.IsClosed() {
-				s.Send(selectionUpdatePacket(s, wire.OpCNFNewCharacter, uint16(s.ID), p))
-				s.Send(characterListPacket(s, p))
 				s.Send(wire.MessagePanel(w.msg("_WG_Celestial_Character_Extracted_Successfully")))
 			}
 			log.Printf("[#%d] Celestial capsule id=%d extracted as %q slot=%d", s.ID, id, req.name, newSlot)
@@ -509,10 +513,7 @@ func (w *World) onPutoutSeal(s *net.Session, pkt []byte) {
 	if w.charNames != nil {
 		w.charNames[strings.ToLower(req.name)] = struct{}{}
 	}
-	w.removePlayerFromWorld(p, "Celestial extraction")
-	// Extraction follows the same source/stock selection boundary as creation.
-	s.Send(selectionUpdatePacket(s, wire.OpCNFNewCharacter, uint16(s.ID), p))
-	s.Send(characterListPacket(s, p))
+	w.returnToCharacterSelectionAfterCommittedChange(p, "Celestial extraction")
 	s.Send(wire.MessagePanel(w.msg("_WG_Celestial_Character_Extracted_Successfully")))
 	log.Printf("[#%d] Celestial capsule id=%d extracted as %q slot=%d", s.ID, id, req.name, newSlot)
 }

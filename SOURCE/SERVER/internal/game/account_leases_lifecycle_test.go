@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"wydgo/internal/net"
@@ -47,13 +48,17 @@ func (s *accountLeaseLifecycleStore) RegisterGameProcess() (string, error) {
 	return s.process, s.registerErr
 }
 
-func (s *accountLeaseLifecycleStore) HeartbeatGameProcess(string) error {
+func (s *accountLeaseLifecycleStore) HeartbeatGameProcess(ctx context.Context, _ string) error {
 	if s.heartbeatResults == nil {
 		return nil
 	}
-	err := <-s.heartbeatResults
-	s.heartbeatCalls <- err
-	return err
+	select {
+	case err := <-s.heartbeatResults:
+		s.heartbeatCalls <- err
+		return err
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }
 
 func (s *accountLeaseLifecycleStore) ClaimAccountLease(string, string, byte, int64) (string, error) {
@@ -77,7 +82,11 @@ func (s *accountLeaseLifecycleStore) ReleaseProcessLeases(process string) error 
 	return s.processReleaseErr
 }
 
-func (s *accountLeaseLifecycleStore) IssueChannelTicket([]byte, string, byte, int, time.Duration) error {
+func (s *accountLeaseLifecycleStore) ReserveChannelTicket(context.Context, store.ChannelTicketReservation, time.Duration) error {
+	return nil
+}
+
+func (s *accountLeaseLifecycleStore) ActivateChannelTicket(context.Context, store.ChannelTicketReservation, time.Duration) error {
 	return nil
 }
 
@@ -157,48 +166,76 @@ func TestAccountLeasesLifecycleOptionsAndShutdown(t *testing.T) {
 	(*AccountLeases)(nil).Close()
 }
 
-func TestAccountLeasesRunCountsFailuresAndResetsAfterHeartbeat(t *testing.T) {
-	backend := newAccountLeaseLifecycleStore()
-	backend.heartbeatResults = make(chan error, 2)
-	heartbeatFailure := errors.New("heartbeat unavailable")
-	backend.heartbeatResults <- heartbeatFailure
-	backend.heartbeatResults <- nil
-	backend.heartbeatCalls = make(chan error, 2)
-	leases := &AccountLeases{store: backend, process: backend.process}
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	done := make(chan struct{})
-	go func() {
-		leases.Run(ctx)
-		close(done)
-	}()
+func TestAccountLeasesRunCountsFailuresAndStopsWhenRevoked(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		backend := newAccountLeaseLifecycleStore()
+		backend.heartbeatResults = make(chan error, 3)
+		heartbeatFailure := errors.New("heartbeat unavailable")
+		backend.heartbeatResults <- heartbeatFailure
+		backend.heartbeatResults <- nil
+		backend.heartbeatResults <- store.ErrGameProcessFenced
+		backend.heartbeatCalls = make(chan error, 3)
+		leases := &AccountLeases{store: backend, process: backend.process}
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		done := make(chan error, 1)
+		go func() { done <- leases.Run(ctx) }()
 
-	awaitHeartbeat := func(wantErr error) {
-		t.Helper()
-		select {
-		case got := <-backend.heartbeatCalls:
-			if !errors.Is(got, wantErr) && !(got == nil && wantErr == nil) {
-				t.Fatalf("heartbeat error=%v want %v", got, wantErr)
+		awaitHeartbeat := func(wantErr error) {
+			t.Helper()
+			select {
+			case got := <-backend.heartbeatCalls:
+				if !errors.Is(got, wantErr) {
+					t.Fatalf("heartbeat error=%v want %v", got, wantErr)
+				}
+				synctest.Wait()
+			case <-time.After(accountLeaseHeartbeat + 2*time.Second):
+				t.Fatal("account lease heartbeat was not sent on schedule")
 			}
-		case <-time.After(accountLeaseHeartbeat + 2*time.Second):
-			t.Fatal("account lease heartbeat was not sent on schedule")
 		}
-	}
-	awaitHeartbeat(heartbeatFailure)
-	if got := leases.heartbeatFailures.Load(); got != 1 {
-		t.Fatalf("consecutive heartbeat failures=%d want 1", got)
-	}
-	awaitHeartbeat(nil)
-	if got := leases.heartbeatFailures.Load(); got != 0 {
-		t.Fatalf("successful heartbeat did not reset failure count: %d", got)
-	}
+		awaitHeartbeat(heartbeatFailure)
+		if got := leases.heartbeatFailures.Load(); got != 1 {
+			t.Fatalf("consecutive heartbeat failures=%d want 1", got)
+		}
+		awaitHeartbeat(nil)
+		if got := leases.heartbeatFailures.Load(); got != 0 {
+			t.Fatalf("successful heartbeat did not reset failure count: %d", got)
+		}
 
-	cancel()
-	select {
-	case <-done:
-	case <-time.After(time.Second):
-		t.Fatal("lease heartbeat loop did not stop after cancellation")
-	}
+		awaitHeartbeat(store.ErrGameProcessFenced)
+		select {
+		case err := <-done:
+			if !errors.Is(err, store.ErrGameProcessFenced) {
+				t.Fatalf("heartbeat exit: %v", err)
+			}
+		default:
+			t.Fatal("lease heartbeat loop continued after revocation")
+		}
+	})
+}
+
+func TestAccountLeasesRunCancelsAnInFlightHeartbeat(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		backend := newAccountLeaseLifecycleStore()
+		backend.heartbeatResults = make(chan error)
+		leases := &AccountLeases{store: backend, process: backend.process}
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		done := make(chan error, 1)
+		go func() { done <- leases.Run(ctx) }()
+		time.Sleep(accountLeaseHeartbeat + time.Second)
+		synctest.Wait()
+		cancel()
+		synctest.Wait()
+		select {
+		case err := <-done:
+			if err != nil {
+				t.Fatalf("cancelled heartbeat: %v", err)
+			}
+		default:
+			t.Fatal("cancellation did not stop the in-flight heartbeat")
+		}
+	})
 }
 
 func TestAccountLeaseLifecycleTranslatesClaimAndTicketOutcomes(t *testing.T) {

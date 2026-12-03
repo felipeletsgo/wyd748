@@ -2,6 +2,7 @@
 #include "TMSkillExplosion2.h"
 #include "TMGlobal.h"
 #include "TMShade.h"
+#include "../core/EffectVisibility.h"
 #include "TMUtil.h"
 #include "TMFieldScene.h"
 #include "TMCamera.h"
@@ -65,21 +66,7 @@ int TMSkillExplosion2::FrameMove(unsigned int dwServerTime)
             TMVector3 vec{ ((TMSkillExplosion2::m_fDirX[i] * fProgress) * m_fRange) + m_vecPosition.x, 0.0f, ((TMSkillExplosion2::m_fDirY[i] * fProgress) * m_fRange) + m_vecPosition.z };
             vec.y = (float)pScene->GroundGetMask(TMVector2{ vec.x, vec.z }) * 0.1f;
             
-            bool bVisible = false;
-            int nMarg = 0;
-            auto pCamera = g_pObjectManager->m_pCamera;
-            if (!pCamera->m_nMethod)
-            {
-                if (m_vecPosition.x > (float)(pCamera->m_fX1 - (float)nMarg) && (float)((float)nMarg + pCamera->m_fX2) > m_vecPosition.x && 
-                    m_vecPosition.z > (float)(pCamera->m_fY1 - (float)nMarg) && (float)((float)nMarg + pCamera->m_fY2) > m_vecPosition.z)
-                    bVisible = BASE_IsInView(vec, 1.0f);
-            }
-            else
-            {
-                if ((float)(nMarg + 18) > (float)(fabsf(pCamera->m_fCX - m_vecPosition.x) + fabsf(pCamera->m_fCY - m_vecPosition.z)))
-                    bVisible = BASE_IsInView(vec, 1.0f);
-            }
-            if (bVisible)
+            if (effect_visibility::InFieldView({vec.x, vec.y, vec.z}, 1.0f))
             {
                 TMSkillFire* pFire = nullptr;
                 if (m_nType == 0)

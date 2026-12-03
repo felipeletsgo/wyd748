@@ -6,6 +6,7 @@
 #include "SControlContainer.h"
 #include "TMFieldScene.h"
 #include "EditableTextBounds.h"
+#include "ResourceTextGdi.h"
 
 namespace
 {
@@ -143,46 +144,25 @@ int SEditableText::OnCharEvent(char iCharCode, int lParam)
 				: 0;
 		}
 
-		LPSTR szPrevText = CharPrev(m_strText, &m_strText[nTextLen]);
-
-		int nLen = szPrevText - m_strText;
-		m_strText[nLen] = 0;
+		// The committed Windows-1252 text has one byte per character.
+		m_strText[nTextLen - 1] = 0;
 		Update();
 
 		return 1;
 	}
-	else if (TextLimit(*this) > strlen(m_strText))
+
+	const auto length = strlen(m_strText);
+	if (length >= TextLimit(*this))
 	{
-		if (m_cTempChar)
-			m_cTempChar = 0;
-
-		LPSTR lpCurrent = &m_strText[strlen(m_strText)];
-		lpCurrent[0] = iCharCode;
-		lpCurrent++;
-		lpCurrent[0] = 0;
-		lpCurrent++;
-		Update();
-
-		return 1;
-	}
-	else
-	{
-		int nTextLen = strlen(m_strText);
-		if (nTextLen == 0)
-			return 1;
-
-		if (!IsClearString(m_strText, nTextLen - 1))
-		{
-			m_strText[nTextLen - 1] = 0;
-			m_strComposeText[0] = 0;
-		}
-
-		Update();
 		m_cTempChar = iCharCode;
 		return 1;
 	}
 
-	return 0;
+	m_cTempChar = 0;
+	m_strText[length] = iCharCode;
+	m_strText[length + 1] = 0;
+	Update();
+	return 1;
 }
 
 int SEditableText::OnChangeIME()
@@ -249,6 +229,20 @@ void SEditableText::Update()
 		// stray symbol. The visible mask is the committed text length; it is now
 		// bounded by the display string instead of text plus composition (C-39).
 		editable_text_bounds::WriteMask(m_GCText.strString, nStringLen, '*');
+	}
+
+	if (m_dwControlID == TME_CHAR_NAME && g_pDevice && g_pDevice->m_hDC)
+	{
+		// Leave room for the caret so its blink does not change the text size.
+		const auto textWithCaret = std::string(m_GCText.strString) + '|';
+		SIZE size{};
+		if (resource_text::Measure(g_pDevice->m_hDC, textWithCaret.data(),
+			static_cast<int>(textWithCaret.size()), &size) && size.cx > 0)
+		{
+			// SText adds eight pixels at the left. Leave two at the right.
+			const float width = (std::max)(1.0f, m_nWidth - RenderDevice::UiPx(10.0f));
+			m_Font.m_fSize = (std::min)(1.0f, width / static_cast<float>(size.cx));
+		}
 	}
 
 	m_GCText.pFont->SetText(m_GCText.strString, 0xFFFFFFFF, 0);

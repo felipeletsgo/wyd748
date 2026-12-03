@@ -102,6 +102,7 @@ func TestCriticalCelestialExtractionSettlesOnlyAfterPersistence(t *testing.T) {
 			w.criticalWrites = newCriticalPersistenceOwner(queue)
 			uncommitted := accountStateSnapshot(p.Account)
 			uncommitted.Chars = append(uncommitted.Chars, model.Char{})
+			charID := p.ID
 
 			w.onPutoutSeal(p.Session, putoutSealPacket(placeInv, 0, 2100, 2100, "Restored"))
 
@@ -130,6 +131,7 @@ func TestCriticalCelestialExtractionSettlesOnlyAfterPersistence(t *testing.T) {
 				if _, held := w.charNames["restored"]; !held {
 					t.Fatal("committed character name was not retained")
 				}
+				requireCommittedSelectionReturn(t, p, charID)
 				return
 			}
 
@@ -167,5 +169,66 @@ func TestCriticalCelestialSealingAdmissionFailureRestoresState(t *testing.T) {
 	if !reflect.DeepEqual(accountStateSnapshot(p.Account), before) || !p.InWorld || p.Char == nil ||
 		p.Char.Inv[0].Index != model.CelestialSealItem || p.Session.QueuedPacketsForTest() == 0 || len(queue.pending) != 0 {
 		t.Fatal("rejected critical seal admission did not restore the live character and source item")
+	}
+}
+
+func TestCriticalCelestialSealingSettlesSelectedCharacter(t *testing.T) {
+	for _, outcome := range []string{"commit", "rejection", "disconnect before acknowledgement"} {
+		t.Run(outcome, func(t *testing.T) {
+			w, p, backend, queue, release := criticalCelestialQueueFixture(t, 399)
+			p.Char.Evolution = "celestial"
+			p.Char.Inv[0] = model.Item{Index: model.CelestialSealItem}
+			w.items = map[uint16]model.ItemDef{model.CelestialSealItem: {Index: model.CelestialSealItem, Name: "Spirit's Seal"}}
+			w.volatiles = model.VolatileCatalog{
+				Items:     map[uint16]model.VolatileRule{model.CelestialSealItem: {Action: "celestial_capsule", Consume: true}},
+				ItemCodes: map[uint16]int{model.CelestialSealItem: 206},
+			}
+			if outcome == "rejection" {
+				backend.failure = criticalCertifiedRejection(t)
+			}
+			uid, id, slot, session := p.Char.UID, p.ID, p.CharSlot, p.Session
+			before := accountStateSnapshot(p.Account)
+			w.onUseItem(session, useItemPacket(0, 0))
+			proposal := awaitCriticalWrite(t, backend.entered)
+			if proposal.character == nil || proposal.character.uid != uid || proposal.character.state != nil ||
+				!reflect.DeepEqual(proposal.accounts[0].Chars[slot], model.Char{}) || len(proposal.accounts[0].CelestialCapsules) != 1 {
+				t.Fatal("sealing did not propose the empty slot, filled seal and sidecar deletion together")
+			}
+			if !p.InWorld || w.playersByCharacterUID[uid] != p || !reflect.DeepEqual(accountStateSnapshot(p.Account), before) {
+				t.Fatal("sealing became visible before acknowledgement")
+			}
+			if outcome == "disconnect before acknowledgement" && !w.deferCriticalDisconnect(session) {
+				t.Fatal("disconnect failed to retain the pending character identity")
+			}
+			settleCriticalCelestialWrite(t, w, queue, release)
+			if w.shuttingDown || p.PersistencePoisoned {
+				t.Fatal("sealing outcome poisoned the account or caused maintenance")
+			}
+			if outcome == "rejection" {
+				if !p.InWorld || p.Char.UID != uid || w.playersByID[id] != p || !reflect.DeepEqual(accountStateSnapshot(p.Account), before) {
+					t.Fatal("certified rejection changed the selected character or seal")
+				}
+				return
+			}
+			if p.InWorld || p.Char != nil || w.playersByID[id] != nil || w.playersByCharacterUID[uid] != nil ||
+				!reflect.DeepEqual(p.Account.Chars[slot], model.Char{}) || len(p.Account.CelestialCapsules) != 1 {
+				t.Fatal("committed sealing did not reconcile selection and world ownership")
+			}
+			if outcome == "disconnect before acknowledgement" {
+				if pending := awaitCriticalWrite(t, backend.entered); pending.character != nil || len(pending.accounts[0].CelestialCapsules) != 1 {
+					t.Fatal("disconnect final save recreated the removed character sidecar or lost the capsule")
+				}
+				settleCriticalCelestialWrite(t, w, queue, release)
+				if w.players[session] != nil || w.accountSessions[accountSessionKey(p.Account.Name)] != nil {
+					t.Fatal("disconnect retained ownership after the committed removal and final save")
+				}
+				return
+			}
+			requireCommittedSelectionReturn(t, p, id)
+			w.onUseItem(session, useItemPacket(0, 0))
+			if session.IsClosed() || len(queue.pending) != 0 || len(p.Account.CelestialCapsules) != 1 {
+				t.Fatal("repeated item use disconnected the account or granted another seal")
+			}
+		})
 	}
 }

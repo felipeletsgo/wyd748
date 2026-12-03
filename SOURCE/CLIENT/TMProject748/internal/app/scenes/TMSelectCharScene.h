@@ -39,14 +39,21 @@ public:
 	void LookSampleHuman(int nIndex, int bLook, int bSelect);
 
 private:
-	static constexpr std::uint64_t kCreateTimeoutMs = 30'000;
+	static constexpr std::uint64_t kSelectionRequestTimeoutMs = 30'000;
+	struct PendingLogin
+	{
+		int Slot;
+		std::uint64_t Started;
+	};
 	std::optional<std::uint64_t> m_pendingCreateStarted;
+	std::optional<PendingLogin> m_pendingLogin;
 	void ClearCharacterCreationIntent();
 	bool ResolveCharacterCreation();
-	void ReconnectAfterUncertainCreation();
+	void ReconnectAfterUncertainSelection();
 	// Helpers extracted from TMSelectCharScene::OnMouseEvent.
 	int OnMouseEventWhileSelecting(TMHuman*& pOver);
 	void ReloadCharList(RELOAD_CHARLIST_TYPE type);
+	void UpdateHomeCityLabel(int slot);
 	// Consumes the judgement visual effect without mixing geometry into the dispatcher.
 	bool HandleJudgementEffect(char* buf);
 	// Applies the login response and transitions to the field.

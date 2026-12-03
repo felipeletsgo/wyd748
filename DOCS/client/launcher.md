@@ -393,6 +393,8 @@ that attached to the game for crash monitoring. The in-process crash capture
 remains. Master items 3197, 3198 and 3199 now reuse icon textures 25, 26 and 27,
 matching their Elite kingdom capes. This is `MODERNIZACAO_COMPATIVEL`; item
 identity, world appearance and shared catalogs do not change.
+The later [R09 correction](../bug-register.md#r09-celestial-capes-reuse-the-elite-icons)
+restores the distinct Master icons.
 
 The Release build and client gates passed: 3,176,827 architecture checks,
 281 socket checks, 105 crash-capture checks and 58 launcher checks. The portal
@@ -1290,6 +1292,19 @@ and run `sudo bash reset-patch-feed.sh <uploaded update.htm>`. It moves the
 current list and every `patch-*.zip` to `/srv/wyd-go/patch-archive/<UTC>/`
 (nothing is deleted) and installs the baseline list last. Then activate the
 server release carrying contract v2 and deploy the portal.
+
+## 7.48.2 full-client reset
+
+The full-client package is 7.48.2. The native updater stores `[VERSION] 48200`
+and displays `7.48.200` with its existing three-digit counter format.
+The first successor patch is `48201`. The game protocol stays at `748`.
+See the [admission contract](../login-dispatch.md#client-build-admission-for-7482).
+
+Publish the complete client externally and verify the downloadable files.
+Then use `reset-patch-feed.sh <prepared-update.htm> 48200` to archive the
+previous feed and install the baseline `[WYD]` with `48200 notice.txt`.
+The higher first line asks users with an older counter to download the full
+client. Verify the new feed and activate the matching server on both channels.
 
 ## Player runtime prerequisite
 

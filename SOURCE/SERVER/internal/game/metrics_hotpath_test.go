@@ -13,7 +13,7 @@ func TestInboundCommandMetricLabelsCoverAllowlist(t *testing.T) {
 	for raw := 0; raw <= int(^uint16(0)); raw++ {
 		opcode := uint16(raw)
 		label, labeled := inboundCommandMetricLabel(opcode)
-		known := knownInboundOpcode(opcode)
+		_, known := exactInboundPacketSize(opcode)
 		if known != labeled {
 			t.Fatalf("opcode 0x%X known=%v labeled=%v label=%q", opcode, known, labeled, label)
 		}

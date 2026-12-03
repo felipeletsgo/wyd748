@@ -3,6 +3,7 @@ package game
 import (
 	"errors"
 	"maps"
+	"reflect"
 	"testing"
 
 	"wydgo/internal/model"
@@ -63,14 +64,17 @@ func TestWarriorSealRollsBackFailedSave(t *testing.T) {
 	rule := model.VolatileRule{Action: "grant_counter", Consume: true, Counters: map[string]uint32{fameCounter: 10}}
 	w, p, backend := useItemWorld(rule)
 	w.items[warriorSealItem] = model.ItemDef{Index: warriorSealItem}
+	w.items[544] = model.ItemDef{Index: 544, StaticEffects: []model.StaticEffect{{Name: "EF_HP", Value: 200}}}
 	w.volatiles.Items[warriorSealItem], w.volatiles.ItemCodes[warriorSealItem] = rule, 199
 	p.Char.Score.Level = 354
 	p.Char.Inv[0] = model.Item{Index: warriorSealItem, UID: "seal"}
 	p.Char.Equip[model.CapeSlot] = model.Item{Index: 544, UID: "red-cape", Eff: [6]byte{43, 9}}
-	beforeItem, beforeCape, beforeCounters := p.Char.Inv[0], p.Char.Equip[model.CapeSlot], copyCounters(p)
+	w.recalcPlayer(p.Char)
+	before, beforeCounters := cloneCharacterState(p.Char), copyCounters(p)
+	score := p.Char.Score
 	backend.err = errors.New("save unavailable")
 	w.onUseItem(p.Session, useItemPacket(0, 0))
-	if p.Char.Inv[0] != beforeItem || p.Char.Equip[model.CapeSlot] != beforeCape || !maps.Equal(p.SpecialCoins, beforeCounters) {
-		t.Fatal("failed seal save consumed the seal, granted fame or replaced the cape")
+	if p.Char.Score != score || !reflect.DeepEqual(*p.Char, before) || !maps.Equal(p.SpecialCoins, beforeCounters) {
+		t.Fatal("failed seal save changed the character, score or fame")
 	}
 }

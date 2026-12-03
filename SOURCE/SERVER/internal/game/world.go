@@ -42,7 +42,7 @@ type command struct {
 	login           *loginResult
 	quarantine      []quarantineStatus
 	loginReload     *loginReloadResult
-	channelTicket   *channelTicketIssued
+	channelTicket   *channelTicketReserved
 	guildSync       *guildSyncEvent
 	channelMessage  *store.ChannelMessage
 	// apply runs on the actor; it carries a worker's result back.
@@ -160,8 +160,6 @@ type Player struct {
 	// PersistencePoisoned excludes uncertain or partially mutated RAM from
 	// disconnect/autosave persistence after a handler or transaction failure.
 	PersistencePoisoned bool
-	// goldenShieldPaid marks a cast resumed after its gold charge committed.
-	goldenShieldPaid bool
 	// Actor-only token invalidated by character reset, even when the same
 	// Player, character slot and numeric ID are reused.
 	criticalLifecycle *criticalPlayerLifecycle
@@ -170,8 +168,12 @@ type Player struct {
 	autoSaveRetryAt    time.Time
 	// persistenceRetryAt delays timer-driven writes after a certified rejection.
 	persistenceRetryAt time.Time
+	// Keep the visible expiry separate from a reserved account snapshot.
+	expiredMountDeadline int64
+	expiredMountScore    *model.Score
 	// entryRead is the pending sidecar read of this character selection.
-	entryRead *entryRead
+	entryRead     *entryRead
+	deleteRequest *characterDeleteRequest
 	// sceneIncomplete marks a view whose creations waited for queue room.
 	sceneIncomplete bool
 	X, Y            uint16 // current position tracked from movement packets 0x366
@@ -183,6 +185,9 @@ type Player struct {
 	// it was sent for, so a changed deadline is resent once.
 	QuestZoneTimer    bool
 	AreaTimerDeadline time.Time
+	// A reset recall remains due until the player leaves this public area.
+	questZoneResetArea   *model.QuestZone
+	questZoneRecallAfter time.Time
 	// SentWeather is the weather this client last received (0x114 or 0x18B).
 	SentWeather      int
 	AirMoveActive    bool
@@ -236,10 +241,10 @@ type Player struct {
 	ChallengeSession    *net.Session
 	ChallengeMode       uint32
 	ChallengeUntil      time.Time
-	// Pending guild invitation. Like a party invitation, it stores the inviter
-	// and expiry so an old invitation cannot be accepted.
-	GuildInviteFrom  uint16
-	GuildInviteUntil time.Time
+	// Pending guild invitation. Bind it to the guild incarnation until expiry.
+	GuildInviteFrom     uint16
+	GuildInviteUntil    time.Time
+	guildInviteInstance guildIncarnation
 	// Native recruitment cooldown (0x3D5). It is ephemeral, resets on character
 	// switch, and is never accepted as client-supplied state.
 	NextGuildInvite time.Time
@@ -335,6 +340,8 @@ type Mob struct {
 	Awake            bool
 	InstanceID       string
 
+	periodicKillRetryAt time.Time
+
 	// Thorn wall lifetime pauses while the wall takes damage (native peace-only
 	// countdown). wallHP is the HP seen at the previous Sephira tick.
 	wallHP          uint32
@@ -344,6 +351,10 @@ type Mob struct {
 	// some indexes (3856 is both Kefra and a Grim_Lock group), so the index
 	// alone cannot identify the counter to lower when the mob dies.
 	generator *generState
+	// Keep an unpublished Colosseum death indexed until its reward settles.
+	colosseumRetiring bool
+	// Keep an unpublished add death indexed after its boss encounter ends.
+	bossAddRetiring bool
 }
 
 const (
@@ -378,6 +389,9 @@ type GroundItem struct {
 	// Cleanup may release it to the public world when that run ends, according
 	// to the event's rules.
 	InstanceID string
+	// waterRewardRuntime remains set after the room releases the scroll publicly.
+	waterRewardRuntime  string
+	waterRewardRestored bool
 	// State is 0 for closed or 1 for open. Only doors use it. The native server
 	// changes it with MSG_UpdateItem rather than recreating the object.
 	State byte
@@ -515,7 +529,7 @@ type World struct {
 	kickPending        atomic.Bool
 	kickEpoch          string
 	staffOps           staffOpsState
-	loginHistory       chan loginRecord
+	loginHistory       loginHistoryWorker
 	kickReceipts       map[string]kickReceipt
 	teleportPending    atomic.Bool
 	teleportReceipts   map[string]teleportReceipt
@@ -533,7 +547,7 @@ type World struct {
 	commands           chan command
 	// Dormant S2 owner: enabled only after reservation/lifecycle integration.
 	criticalWrites *criticalPersistenceOwner
-	// Planned contract summons own their entity IDs without becoming visible.
+	// Prepared summons and instance mobs hold IDs before entering live indexes.
 	criticalSummonIDs map[uint16]*Mob
 	// Destination tiles remain unavailable until a teleport settles.
 	criticalTeleportTiles map[criticalTeleportTile]*Player
@@ -598,6 +612,7 @@ type World struct {
 	charNames              map[string]struct{}
 	store                  store.Store
 	npcs                   []model.NPCDef
+	npcDefsByName          map[string]*model.NPCDef
 	npcRoles               NPCRoles
 	validateNPCRolesAtBoot bool
 	mobs                   []*Mob
@@ -617,10 +632,11 @@ type World struct {
 	reservedGenerators     map[int]string
 	nextMobID              uint16
 	items                  map[uint16]model.ItemDef
+	hellStorePools         [hellStoreAmulet + 1][]uint16
 	skills                 map[int]model.SkillDef
 	groundItems            map[uint16]*GroundItem
 	ghostShops             map[uint16]*GhostShop
-	ghostShopHonorAt       map[uint16]time.Time       // next honor point per open shop
+	ghostShopHonorAt       map[*GhostShop]time.Time   // next honor point per listing
 	magicChamberRunes      map[string]magicChamberRun // rune colors and bonus, by run
 	gateRelockAt           map[uint16]time.Time       // key-opened gate -> relock time
 	colosseum              *colosseumRuntime
@@ -639,6 +655,8 @@ type World struct {
 	autoSaveScratch        []*Player
 	activationScratch      activationNeighborhood // one recomputeMobsNearCell pass
 	nextTimedItemSweep     time.Time
+	mountDeadlines         map[*Player]int64
+	nextMountDeadline      int64
 	dropListIndex          *dropListData
 	dropListEventIndex     *dropListData
 	dropListGeneration     uint32
@@ -670,10 +688,11 @@ type World struct {
 	warLocation     *time.Location
 	warNextTick     time.Time
 	warInitialized  bool
+	warMedalSweep   warMedalSweep
 	noatumNextSeal  time.Time
 	noatumSeals     map[*Player]model.CastleSealProgress
 	noatumActors    [7]*Mob
-	noatumEvict     bool
+	noatumEvictions map[*Player]time.Time
 	playerChallenge *playerChallengeMatch
 	cityWarRunning  bool
 	cityFighters    map[*Player]cityFighter
@@ -703,12 +722,13 @@ type World struct {
 	weatherRNG        RNG
 	// Premium shop state (premium_shop.go): the staff catalog, the background
 	// poll of catalog/credits, and credits whose write is still in flight.
-	premiumCatalog     store.PremiumCatalog
-	premiumNextPoll    time.Time
-	premiumPolling     atomic.Bool
-	premiumInFlight    map[int64]bool
-	npcDefinitionState *npcDefinitionRuntime
-	uxmal              *model.VolatileInstance
+	premiumCatalog      store.PremiumCatalog
+	premiumNextPoll     time.Time
+	premiumPolling      atomic.Bool
+	premiumCreditCursor store.DonateCreditCursor
+	premiumInFlight     map[int64]bool
+	npcDefinitionState  *npcDefinitionRuntime
+	uxmal               *model.VolatileInstance
 	// channel is the native ServerIndex+1. Citizenship is per channel; another
 	// channel's citizens receive no bonus here. A single instance uses channel 1.
 	channel byte
@@ -735,12 +755,15 @@ type World struct {
 	// Guild row versions between processes (guild_sync.go, W9 phase 3).
 	// outbox carries messages to channels of other processes
 	// (channel_outbox.go, W9 phase 4).
-	outbox               *ChannelOutbox
-	guildVersioning      bool
-	guildVersions        map[uint16]int64
-	guildRefreshPending  map[uint16]bool
-	guildRefreshAll      bool
-	guildRefreshInFlight bool
+	outbox                *ChannelOutbox
+	guildVersioning       bool
+	guildVersions         map[uint16]int64
+	guildRefreshPending   map[uint16]bool
+	guildRefreshAll       bool
+	guildRefreshInFlight  bool
+	guildRefreshCommitted map[uint16]bool
+	// Only the initiating World owns each pending kingdom change.
+	pendingGuildKingdomChanges map[uint16]struct{}
 	// shutdownSaveWorkers bounds concurrent terminal saves (shutdown.go).
 	shutdownSaveWorkers int
 	// panicRestart requests a supervised restart after a contained panic.
@@ -775,7 +798,12 @@ type World struct {
 	corruptedCrystal *corruptedCrystal
 	// itemInstances are temporary rooms created by consumables. One World map
 	// replaces per-room tickers and goroutines.
-	itemInstances map[string]*ItemInstance
+	itemInstances             map[string]*ItemInstance
+	waterGroundRewards        map[string]waterGroundReward
+	pendingWaterGroundRewards map[string]struct{}
+	nextWaterRewardRestore    time.Time
+	instanceQuizAnswers       map[*ItemInstance]instanceQuizAnswers
+	nextInstanceQuizCutoff    time.Time
 	// playerInstance is the O(1) index of the current private gameplay space.
 	// RuntimeIDs are server-only state and never enter the wire protocol. Lookup
 	// retains a fallback for fixtures that construct instances directly.
@@ -785,7 +813,11 @@ type World struct {
 	pendingInstanceMembers map[string]map[string]struct{}
 	pendingInstanceLeaders map[string]string
 	nightmarePartyRuns     map[string]int
+	nextNightmareRunPrune  time.Time
 	nightmarePartyReturns  map[string]nightmarePartyReturn
+	hellGateRewards        []model.HellGateRewardClaim
+	runeTrackRewards       map[string][]*runeTrackReward
+	nextRuneTrackReward    time.Time
 	// GambleJackpot/Pool are durable global aggregates owned by World so bets,
 	// accounts, and pools share one writer and transaction.
 	gambleJackpot      uint32
@@ -850,6 +882,22 @@ func (w *World) allocMobID() uint16 {
 // NewWorld creates the world and materializes static NPCs as live mobs.
 // NPC ClientIds start at 1000; player IDs start at 1.
 func NewWorld(st store.Store, npcs []model.NPCDef, geners []model.NPCGener, catalog model.Catalog, dropRates [model.MaxCarry]int, volatiles model.VolatileCatalog, characterTemplates model.CharacterTemplateFile, terrain model.TerrainMap, options ...WorldOption) (*World, error) {
+	prepared, err := PrepareWorld(npcs, geners, catalog, dropRates, volatiles, characterTemplates, terrain, options...)
+	if err != nil {
+		return nil, err
+	}
+	return prepared.Open(st)
+}
+
+// PreparedWorld contains validated local content. Only Open uses the store.
+type PreparedWorld struct {
+	world    *World
+	npcSeeds []store.NPCDefinitionSeed
+	bosses   []*bossSpawnState
+}
+
+// PrepareWorld validates local content and builds a world without store I/O.
+func PrepareWorld(npcs []model.NPCDef, geners []model.NPCGener, catalog model.Catalog, dropRates [model.MaxCarry]int, volatiles model.VolatileCatalog, characterTemplates model.CharacterTemplateFile, terrain model.TerrainMap, options ...WorldOption) (*PreparedWorld, error) {
 	npcs = data.CloneNPCs(npcs)
 	w := &World{
 		players:                make(map[*net.Session]*Player),
@@ -865,8 +913,8 @@ func NewWorld(st store.Store, npcs []model.NPCDef, geners []model.NPCGener, cata
 		authRateByAccount:      make(map[string]*fixedWindowRate),
 		chatRateByAccount:      make(map[string]*fixedWindowRate),
 		security:               make(map[*net.Session]*securityState),
-		store:                  st,
 		npcs:                   npcs,
+		npcDefsByName:          indexNPCDefinitionsByName(npcs),
 		mobsByID:               make(map[uint16]*Mob),
 		mobListIndex:           make(map[uint16]int),
 		mobCells:               make(map[uint32]map[uint16]*Mob),
@@ -933,15 +981,6 @@ func NewWorld(st store.Store, npcs []model.NPCDef, geners []model.NPCGener, cata
 	w.authSlots = make(chan struct{}, authInFlightCapacity(w.operational.AuthHashConcurrency))
 	w.hashSlots = make(chan struct{}, w.operational.AuthHashConcurrency)
 	w.channel = w.operational.ChannelID
-	if err := w.loadMaintenanceAtBoot(); err != nil {
-		return nil, fmt.Errorf("load scheduled maintenance: %w", err)
-	}
-	// Initialize deadlines after options so an injected test clock starts them
-	// at the same instant as the world.
-	start := w.now()
-	w.nextAutoSave = start.Add(accountAutoSaveSliceInterval)
-	w.nextQuestZoneReset = start.Add(questZoneResetInterval)
-	w.nextGameplayLog = start.Add(gameplayLogSummaryInterval)
 	if err := w.gameplay.Validate(); err != nil {
 		return nil, fmt.Errorf("global configuration: %w", err)
 	}
@@ -956,58 +995,13 @@ func NewWorld(st store.Store, npcs []model.NPCDef, geners []model.NPCGener, cata
 	if err := w.initShopItemDefaults(); err != nil {
 		return nil, fmt.Errorf("initialize NPC stock: %w", err)
 	}
-	if err := w.loadNPCDefinitionsAtBoot(geners); err != nil {
-		return nil, fmt.Errorf("load PostgreSQL NPC definitions: %w", err)
-	}
-	if w.validateNPCRolesAtBoot {
-		if err := w.validateNPCRoles(); err != nil {
-			return nil, fmt.Errorf("NPC roles: %w", err)
-		}
-	}
-	// Shop mounts start alive (HP, food, lifespan) so they are not sold dead.
-	w.initShopMounts()
-	// A store without guild support (or with no file) yields an empty registry.
-	// The server starts and guild commands reject with a message.
-	w.guilds = &model.GuildRegistry{Version: model.GuildRegistryVersion}
-	if gs, ok := st.(guildStore); ok {
-		registry, err := gs.LoadGuilds()
-		if err != nil {
-			return nil, fmt.Errorf("load guilds: %w", err)
-		}
-		w.guilds = registry
-	}
-	// A cluster shares one registry in one process; versions are for
-	// separate processes.
-	w.guildVersioning = w.guildVersioning && w.cluster == nil
-	if w.guildVersioning {
-		if err := w.loadGuildRowVersions(); err != nil {
-			return nil, fmt.Errorf("load guild row versions: %w", err)
-		}
-	}
-	// In-memory character-name index prevents 0x20F scan amplification. A store
-	// without index support leaves charNames nil and falls back to a disk scan.
-	if namer, ok := st.(interface {
-		CharacterNames() (map[string]struct{}, error)
-	}); ok {
-		names, err := namer.CharacterNames()
-		if err != nil {
-			return nil, fmt.Errorf("index character names: %w", err)
-		}
-		w.charNames = names
-	}
-	if w.cluster != nil {
-		if err := w.cluster.attach(w); err != nil {
-			return nil, err
-		}
-	}
-	// A quest targeting a missing NPC or a type with its own handler fails
-	// startup; such a quest could never trigger, so silent misconfiguration is
-	// worse than a startup failure.
-	questIndex, err := indexQuests(w.questFile, w.npcs)
+	seeds, err := w.prepareNPCDefinitions(geners)
 	if err != nil {
-		return nil, fmt.Errorf("quests: %w", err)
+		return nil, fmt.Errorf("prepare NPC definitions: %w", err)
 	}
-	w.questsByNPC = questIndex
+	if err := w.validateWorldNPCReferences(); err != nil {
+		return nil, err
+	}
 	if err := w.spawnInitItems(); err != nil {
 		return nil, fmt.Errorf("world objects: %w", err)
 	}
@@ -1024,9 +1018,6 @@ func NewWorld(st store.Store, npcs []model.NPCDef, geners []model.NPCGener, cata
 		n := &w.npcs[i]
 		templates[n.Name] = n
 		templates[generName(n.Name)] = n
-	}
-	if err := w.validateItemInstanceTemplates(); err != nil {
-		return nil, err
 	}
 	if err := w.bindColosseumTemplates(templates); err != nil {
 		return nil, err
@@ -1059,6 +1050,117 @@ func NewWorld(st store.Store, npcs []model.NPCDef, geners []model.NPCGener, cata
 		w.generatorByIndex[g.Index] = len(w.generators)
 		w.generators = append(w.generators, generState{def: g, leader: leader, follower: follower})
 	}
+	bosses, err := w.prepareBosses()
+	if err != nil {
+		return nil, err
+	}
+	if err := w.prepareCorruptedCrystal(); err != nil {
+		return nil, err
+	}
+	// Gameplay reads the item catalog and derived pools after preparation.
+	if len(w.items) != 0 {
+		w.hellStorePools = compileHellStorePools(w.items)
+	}
+	return &PreparedWorld{world: w, npcSeeds: seeds, bosses: bosses}, nil
+}
+
+func (w *World) validateWorldNPCReferences() error {
+	if w.validateNPCRolesAtBoot {
+		if err := w.validateNPCRoles(); err != nil {
+			return fmt.Errorf("NPC roles: %w", err)
+		}
+	}
+	questIndex, err := indexQuests(w.questFile, w.npcs)
+	if err != nil {
+		return fmt.Errorf("quests: %w", err)
+	}
+	for _, quest := range w.questFile.Quests {
+		for source, target := range quest.Rewards.WeaponExchange {
+			if !isQuestWeapon(w.items[source]) || !isQuestWeapon(w.items[target]) {
+				return fmt.Errorf("quest %d exchange %d -> %d requires known weapons", quest.ID, source, target)
+			}
+		}
+		for _, reward := range quest.Rewards.Items {
+			if !reward.AccountBound {
+				continue
+			}
+			def, exists := w.items[reward.Index]
+			if !exists {
+				return fmt.Errorf("quest %d references unknown account-bound item %d", quest.ID, reward.Index)
+			}
+			if reward.FairyDays > 0 && timedItemDuration(def, reward.Index, fairySlot) <= 0 {
+				return fmt.Errorf("quest %d item %d has no timed fairy configuration", quest.ID, reward.Index)
+			}
+		}
+	}
+	w.questsByNPC = questIndex
+	return w.validateItemInstanceTemplates()
+}
+
+// Open attaches the prepared world to authoritative storage after fencing.
+// Options passed here configure storage, peers and the shared channel actor.
+func (prepared *PreparedWorld) Open(st store.Store, options ...WorldOption) (*World, error) {
+	w := prepared.world
+	if w == nil {
+		return nil, fmt.Errorf("world preparation already opened")
+	}
+	seeds, bosses := prepared.npcSeeds, prepared.bosses
+	*prepared = PreparedWorld{}
+	w.store = st
+	for _, option := range options {
+		option(w)
+	}
+	if err := w.loadMaintenanceAtBoot(); err != nil {
+		return nil, fmt.Errorf("load scheduled maintenance: %w", err)
+	}
+	start := w.now()
+	w.nextAutoSave = start.Add(accountAutoSaveSliceInterval)
+	w.nextQuestZoneReset = start.Add(questZoneResetInterval)
+	w.nextGameplayLog = start.Add(gameplayLogSummaryInterval)
+	if err := w.loadStoredNPCDefinitions(seeds); err != nil {
+		return nil, fmt.Errorf("load PostgreSQL NPC definitions: %w", err)
+	}
+	if len(w.npcDefinitionState.versions) > 0 {
+		// Installed definitions retain their addresses in all generator bindings.
+		if err := w.validateWorldNPCReferences(); err != nil {
+			return nil, err
+		}
+	}
+	if err := w.bindBossTemplates(bosses); err != nil {
+		return nil, err
+	}
+	// Shop mounts start alive (HP, food, lifespan) so they are not sold dead.
+	w.initShopMounts()
+	w.guilds = &model.GuildRegistry{Version: model.GuildRegistryVersion}
+	if gs, ok := st.(guildStore); ok {
+		registry, err := gs.LoadGuilds()
+		if err != nil {
+			return nil, fmt.Errorf("load guilds: %w", err)
+		}
+		w.guilds = registry
+	}
+	// A cluster shares one registry in one process; versions are for separate processes.
+	w.guildVersioning = w.guildVersioning && w.cluster == nil
+	if w.guildVersioning {
+		if err := w.loadGuildRowVersions(); err != nil {
+			return nil, fmt.Errorf("load guild row versions: %w", err)
+		}
+	}
+	// Without store index support, the name lookup falls back to a store scan.
+	if namer, ok := st.(interface {
+		CharacterNames() (map[string]struct{}, error)
+	}); ok {
+		names, err := namer.CharacterNames()
+		if err != nil {
+			return nil, fmt.Errorf("index character names: %w", err)
+		}
+		w.charNames = names
+	}
+	if w.cluster != nil {
+		if err := w.cluster.attach(w); err != nil {
+			return nil, err
+		}
+	}
 	now := w.now()
 	for i := range w.generators {
 		w.spawnGroup(&w.generators[i]) // first call matches GenerateMob at startup
@@ -1068,12 +1170,10 @@ func NewWorld(st store.Store, npcs []model.NPCDef, geners []model.NPCGener, cata
 	w.flushGameplayLog(now, true)
 	// Bosses do not adopt NPCGener mobs: they spawn from their own catalog
 	// (data/content/boss/*.lua), with separate positions and respawn behavior.
-	if err := w.spawnConfiguredBosses(); err != nil {
+	if err := w.spawnPreparedBosses(bosses); err != nil {
 		return nil, err
 	}
-	if err := w.initCorruptedCrystal(now); err != nil {
-		return nil, err
-	}
+	w.tickCorruptedCrystal(now)
 	if err := w.restoreInstanceState(); err != nil {
 		return nil, fmt.Errorf("restore instance state: %w", err)
 	}
@@ -1696,6 +1796,7 @@ func (w *World) Run() {
 // Run never supplies a stop signal: production shutdown still drains accepted
 // persistence through shutdown commands, not by cancelling this loop.
 func (w *World) run(ticks <-chan time.Time, stop <-chan struct{}) {
+	defer w.loginHistory.abort()
 	for {
 		select {
 		case <-stop:
@@ -1704,6 +1805,7 @@ func (w *World) run(ticks <-chan time.Time, stop <-chan struct{}) {
 		}
 		w.processCriticalCompletions(criticalCompletionBatchLimit)
 		w.resumeCriticalDeferredCommands(criticalDeferredReplayLimit)
+		w.finishShutdownIfReady()
 		cmd, ok := w.popPendingCommand()
 		if !ok {
 			select {
@@ -1711,6 +1813,8 @@ func (w *World) run(ticks <-chan time.Time, stop <-chan struct{}) {
 				return
 			case result := <-w.criticalCompletionChannel():
 				w.applyCriticalCompletion(result)
+				continue
+			case <-w.loginHistory.done:
 				continue
 			case cmd = <-w.commands:
 			case <-ticks:
@@ -2153,6 +2257,8 @@ func (w *World) tick() {
 	if w.shuttingDown {
 		return
 	}
+	w.captureDueQuizAnswers()
+	w.expireTimedMountBonuses(now)
 	w.mobTickCounter++
 	w.reconcileAccountLeases(time.Now())
 	if w.guildVersioning {
@@ -2185,8 +2291,7 @@ func (w *World) tick() {
 	w.tickCorruptedCrystal(now)
 	w.tickSummonCombat(now)
 	w.tickSephiraObjects(now)
-	// Timed equipment expires before affects/recalculation can consume its
-	// bonuses during this logical tick.
+	// Durable cleanup can run on its own interval after score expiry.
 	w.tickTimedItems(now)
 	w.tickPlayerAffects(now)
 	w.tickMobAffects(now, int(w.mobTickCounter%6), 6)
@@ -2196,12 +2301,17 @@ func (w *World) tick() {
 	w.tickGroundItems(now)
 	if !w.criticalInstanceWholeReserved() {
 		w.tickItemInstances(now)
+		if err := w.deliverDeferredHellGateExperience(now); err != nil &&
+			!errors.Is(err, errCriticalPersistenceBusy) && !errors.Is(err, errCriticalPersistenceFull) {
+			log.Printf("deferred Hell Gate EXP: %v", err)
+		}
 		w.tickNightmarePartyReturns()
 	} else {
 		// The ratio to world ticks estimates how often instance operations
 		// meet a reserved aggregate (P10 measurement for W8).
 		metricInstanceTickSkipped.Add(1)
 	}
+	w.deliverRuneTrackRewards(now)
 	w.tickTrades(now)
 	w.tickGhostShopHonor(now)
 	w.tickGateRelock(now)
@@ -2214,16 +2324,16 @@ func (w *World) tick() {
 	w.tickWeather(now)
 	w.tickPremium(now)
 	w.tickNPCDefinitionChanges(now)
+	if !now.Before(w.nextQuestZoneReset) {
+		w.tickQuestZoneReset(now)
+		w.nextQuestZoneReset = now.Add(questZoneResetInterval)
+	}
 	if !now.Before(w.nextQuestZoneGuard) {
 		w.tickQuestZoneGuard(now)
 		w.tickHiddenValleyAccess(now)
 		w.tickNewbieZone(now)
 		w.tickGuildCityAreas(now)
 		w.nextQuestZoneGuard = now.Add(questZoneGuardInterval)
-	}
-	if !now.Before(w.nextQuestZoneReset) {
-		w.tickQuestZoneReset(now)
-		w.nextQuestZoneReset = now.Add(questZoneResetInterval)
 	}
 	if !now.Before(w.nextAutoSave) {
 		w.autoSaveAccounts(now)
@@ -2243,9 +2353,8 @@ func (w *World) tick() {
 	w.flushGameplayLog(now, false)
 }
 
-// tickQuestZoneReset ports WYD 7.48 ClearArea: every ten-minute cycle returns
-// players in quest zones to town. This is one global deadline, not a full
-// ten-minute interval granted separately to each player.
+// tickQuestZoneReset expires entries and marks the public-area occupants
+// that must return to town at the shared deadline.
 func (w *World) tickQuestZoneReset(now time.Time) {
 	if len(w.questZones) == 0 && len(w.clearAreas) == 0 {
 		return
@@ -2254,19 +2363,22 @@ func (w *World) tickQuestZoneReset(now time.Time) {
 		if p == nil || !p.InWorld || p.Char == nil {
 			continue
 		}
+		p.QuestZoneEntry = ""
+		w.clearQuestZoneRecallOnExit(p)
 		if w.gameplaySpaceForPlayer(p) != "" {
-			p.QuestZoneEntry = ""
 			w.hideQuestZoneTimer(p)
 			continue
 		}
-		if zone := w.questZoneAt(p.X, p.Y); zone != nil {
-			w.recallPlayer(p, "reset "+zone.Name)
-		} else if area := w.clearAreaAt(p.X, p.Y); area != nil {
-			w.recallPlayer(p, "reset "+area.Name)
+		area := w.questZoneAt(p.X, p.Y)
+		if area == nil {
+			area = w.clearAreaAt(p.X, p.Y)
 		}
-		// Native ClearAreaQuest cycle: every entry expires with the reset.
-		p.QuestZoneEntry = ""
-		w.hideQuestZoneTimer(p)
+		if area == nil {
+			w.hideQuestZoneTimer(p)
+			continue
+		}
+		p.questZoneResetArea = area
+		w.tryQuestZoneResetRecall(p, now)
 	}
 }
 
@@ -2305,8 +2417,8 @@ func (w *World) autoSaveAccounts(now time.Time) {
 	active := w.autoSaveScratch[:0]
 	for _, p := range w.players {
 		if !p.InWorld || p.Account == nil || p.Char == nil || p.PersistencePoisoned ||
-			w.criticalPlayerReserved(p) || w.criticalPlayerWriteReserved(p) || now.Before(p.autoSaveRetryAt) ||
-			accountAutoSaveBucket(p.Account.Name) != bucket {
+			accountAutoSaveBucket(p.Account.Name) != bucket || now.Before(p.autoSaveRetryAt) ||
+			w.criticalPlayerReserved(p) || w.criticalPlayerWriteReserved(p) {
 			continue
 		}
 		if w.criticalWrites != nil {
@@ -2335,6 +2447,7 @@ func (w *World) autoSaveAccounts(now time.Time) {
 
 	// Global instance state retains its previous three-second cadence.
 	if w.autoSaveBucket == 0 {
+		w.pruneNightmarePartyRuns(now)
 		w.flushInstanceStateIfDirty()
 	}
 }
@@ -2351,6 +2464,10 @@ func (w *World) broadcast(build func() []byte) {
 
 // handle dispatches a command by header Type.
 func (w *World) handle(cmd command) {
+	w.captureDueQuizAnswers()
+	if w.nextMountDeadline != 0 {
+		w.expireTimedMountBonuses(w.now())
+	}
 	if cmd.kick != nil {
 		w.handleKick(cmd.kick)
 		return
@@ -2420,9 +2537,8 @@ func (w *World) handle(cmd command) {
 			if cmd.loginReload != nil {
 				w.cancelLoginReload(cmd.s)
 			} else if cmd.channelTicket != nil {
-				delete(w.remoteTransfers, cmd.s)
-				w.leases.cancelTicket(cmd.channelTicket.transfer.hash)
-			} else if cmd.pkt == nil && cmd.login == nil && cmd.entryRead == nil && !w.shutdownStarted {
+				w.discardChannelTransfer(cmd.s, cmd.channelTicket.transfer)
+			} else if cmd.pkt == nil && cmd.login == nil && cmd.entryRead == nil && cmd.apply == nil && !w.shutdownStarted {
 				w.onDisconnect(cmd.s)
 			} else if cmd.login != nil {
 				delete(w.authPending, cmd.s)
@@ -2443,7 +2559,7 @@ func (w *World) handle(cmd command) {
 		return
 	}
 	if cmd.channelTicket != nil {
-		w.onChannelTicketIssued(cmd.s, cmd.channelTicket)
+		w.onChannelTicketReserved(cmd.s, cmd.channelTicket)
 		return
 	}
 	if cmd.quarantine != nil {
@@ -2605,9 +2721,9 @@ func (w *World) handle(cmd command) {
 	case wire.OpUpdateItem:
 		w.onUpdateGroundItem(cmd.s, cmd.pkt)
 	case wire.OpMessageChat:
-		w.onMessageChat(cmd.s, cmd.pkt)
+		w.onMessageChat(cmd.s, cmd.pkt, cmd.queuedAt)
 	case wire.OpMessageWhisper:
-		w.onMessageWhisper(cmd.s, cmd.pkt)
+		w.onMessageWhisper(cmd.s, cmd.pkt, cmd.queuedAt)
 	case wire.OpSetShortSkill:
 		w.onSetShortSkill(cmd.s, cmd.pkt)
 	case wire.OpChangeCity:
@@ -2669,7 +2785,7 @@ func (w *World) handle(cmd command) {
 	case wire.OpCombineOdin:
 		w.onCombineOdin(cmd.s, cmd.pkt)
 	case wire.OpCombineExtracao:
-		w.onCombineExtracao(cmd.s, cmd.pkt)
+		// This later-version command has no action on 7.48.
 	case wire.OpCombineAlquimia:
 		w.onCombineAlquimia(cmd.s, cmd.pkt)
 	default:
@@ -2850,4 +2966,5 @@ func (w *World) allocGroundItemID(itemIndex uint16) (uint16, bool) {
 
 func (w *World) tickGroundItems(now time.Time) {
 	w.expireGroundItems(now)
+	w.restoreWaterGroundItems(now)
 }

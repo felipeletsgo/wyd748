@@ -25,7 +25,11 @@ type durableLoginTestStore struct {
 	sanctionErr    error
 }
 
-func (s *durableLoginTestStore) IssueChannelTicket([]byte, string, byte, int, time.Duration) error {
+func (s *durableLoginTestStore) ReserveChannelTicket(context.Context, store.ChannelTicketReservation, time.Duration) error {
+	return nil
+}
+
+func (s *durableLoginTestStore) ActivateChannelTicket(context.Context, store.ChannelTicketReservation, time.Duration) error {
 	return nil
 }
 

@@ -341,8 +341,7 @@ func (w *World) onReqBuyAutoTrade(s *net.Session, pkt []byte) {
 		return
 	}
 	seller := w.playerByID(shop.OwnerID)
-	if seller == nil || seller == buyer || seller.Account == nil || seller.Char == nil || seller.GhostShop != shop ||
-		seller.Account == buyer.Account {
+	if seller == nil || seller.Account == nil || seller.Char == nil || seller.GhostShop != shop {
 		return
 	}
 	if w.criticalWrites != nil && (!seller.InWorld || seller.Session == nil || seller.Session.IsClosed() ||
@@ -357,6 +356,10 @@ func (w *World) onReqBuyAutoTrade(s *net.Session, pkt []byte) {
 		log.Printf("[#%d] GHOST SHOP purchase differs from listing owner=%d pos=%d", s.ID, seller.ID, req.Pos)
 		return
 	}
+	if seller == buyer || seller.Account == buyer.Account {
+		s.Send(wire.MessagePanel(w.msgFor(buyer, "_WG_Cannot_Buy_From_Own_Shop")))
+		return
+	}
 	if w.criticalWrites != nil {
 		// Recheck the opening rules at the economic boundary. A stale or
 		// invalid listing cannot bypass tradability or seal ownership.
@@ -369,7 +372,7 @@ func (w *World) onReqBuyAutoTrade(s *net.Session, pkt []byte) {
 		buildGhostShopPurchase(buyer.Char, seller.Account, shop, req.Pos)
 	if err != nil {
 		if err.Error() == "Not enough gold." {
-			s.Send(wire.MessageIndexed(-845))
+			s.Send(wire.MessagePanel(w.msgFor(buyer, "_NN_Not_Enough_Money")))
 		} else {
 			s.Send(wire.MessagePanel(w.tr(err.Error())))
 		}

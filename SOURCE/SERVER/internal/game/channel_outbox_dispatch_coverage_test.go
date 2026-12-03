@@ -137,41 +137,39 @@ func TestOnChannelMessageHandlesStaffAndInvalidPayloads(t *testing.T) {
 
 type mockOutboxReaderStore struct {
 	messages []store.ChannelMessage
-	wakeFn   func()
 }
 
 func (m *mockOutboxReaderStore) PublishChannelMessages([]store.ChannelMessage) error { return nil }
-func (m *mockOutboxReaderStore) ChannelMessageStart() (time.Time, error) {
+func (m *mockOutboxReaderStore) ChannelMessageStart(context.Context) (time.Time, error) {
 	return time.Unix(1_700_000_000, 0), nil
 }
-func (m *mockOutboxReaderStore) CleanupChannelMessages() error { return nil }
+func (m *mockOutboxReaderStore) CleanupChannelMessages(context.Context) error { return nil }
 func (m *mockOutboxReaderStore) ListenChannelMessages(ctx context.Context, wake func()) {
-	m.wakeFn = wake
 	wake()
 	<-ctx.Done()
 }
-func (m *mockOutboxReaderStore) ReadChannelMessages(_ string, _ byte, _ int64, _ time.Time, limit int) ([]store.ChannelMessage, error) {
-	if len(m.messages) <= limit {
-		return append([]store.ChannelMessage(nil), m.messages...), nil
-	}
-	return append([]store.ChannelMessage(nil), m.messages[:limit]...), nil
-}
-func (m *mockOutboxReaderStore) ReadChannelMessagesAfterID(_ string, _ byte, afterID int64, _ time.Time, limit int) ([]store.ChannelMessage, error) {
+func (m *mockOutboxReaderStore) ReadChannelMessagePage(_ context.Context, q store.ChannelMessageRead) ([]store.ChannelMessage, int64, error) {
 	var out []store.ChannelMessage
+	through := q.AfterID
 	for _, msg := range m.messages {
-		if msg.ID > afterID {
+		if q.RecentThrough != 0 && msg.ID > q.RecentThrough {
+			break
+		}
+		through = max(through, msg.ID)
+		if msg.ID > q.AfterID && (msg.Kind == outboxReply) == q.Replies {
 			out = append(out, msg)
-			if len(out) == limit {
+			if len(out) == q.Limit {
 				break
 			}
 		}
 	}
-	return out, nil
+	return out, through, nil
 }
 
 func TestChannelOutboxReaderDeliversRepliesBeforeBlockingCommandsAndPagesBeyondLimit(t *testing.T) {
 	mockStore := &mockOutboxReaderStore{}
-	for i := int64(1); i <= 505; i++ {
+	commandCount := int64(3*channelOutboxReadLimit + 5)
+	for i := int64(1); i <= commandCount; i++ {
 		mockStore.messages = append(mockStore.messages, store.ChannelMessage{
 			ID:      i,
 			Source:  "remote",
@@ -180,12 +178,12 @@ func TestChannelOutboxReaderDeliversRepliesBeforeBlockingCommandsAndPagesBeyondL
 			Payload: []byte(`{"sender":"A","message":"hi"}`),
 		})
 	}
-	replyPayload, err := json.Marshal(outboxPayload{Request: "req-506", Delivered: true})
+	replyPayload, err := json.Marshal(outboxPayload{Request: "request", Delivered: true})
 	if err != nil {
 		t.Fatal(err)
 	}
 	mockStore.messages = append(mockStore.messages, store.ChannelMessage{
-		ID:      506,
+		ID:      commandCount + 1,
 		Source:  "remote",
 		Target:  1,
 		Kind:    outboxReply,
@@ -202,11 +200,15 @@ func TestChannelOutboxReaderDeliversRepliesBeforeBlockingCommandsAndPagesBeyondL
 		process: "local",
 		channel: 1,
 		queue:   make(chan store.ChannelMessage, 4),
-		pending: map[string]chan outboxPayload{"req-506": replyCh},
+		pending: map[string]chan outboxPayload{"request": replyCh},
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
+	defer func() {
+		cancel()
+		<-done
+	}()
 	go func() {
 		defer close(done)
 		outbox.runReader(ctx, w)
@@ -214,15 +216,81 @@ func TestChannelOutboxReaderDeliversRepliesBeforeBlockingCommandsAndPagesBeyondL
 
 	select {
 	case got := <-replyCh:
-		if !got.Delivered || got.Request != "req-506" {
+		if !got.Delivered || got.Request != "request" {
 			t.Fatalf("unexpected reply payload: %+v", got)
 		}
 	case <-time.After(time.Second):
-		cancel()
-		<-done
-		t.Fatal("outboxReply #506 starved or deadlocked behind full w.commands and 500-row window")
+		t.Fatal("reply starved behind full world commands and multiple pages")
 	}
 
-	cancel()
-	<-done
+	<-w.commands // Release the actor with its original queued command.
+	deadline := time.After(2 * time.Second)
+	for id := int64(1); id <= commandCount; id++ {
+		select {
+		case got := <-w.commands:
+			if got.channelMessage == nil || got.channelMessage.ID != id {
+				t.Fatalf("expected command %d, got %+v", id, got.channelMessage)
+			}
+		case <-deadline:
+			t.Fatalf("timed out waiting for command %d", id)
+		}
+	}
+}
+
+type gatedOutboxPageStore struct {
+	mockOutboxReaderStore
+	pageReached chan struct{}
+}
+
+func (s *gatedOutboxPageStore) ReadChannelMessagePage(ctx context.Context, q store.ChannelMessageRead) ([]store.ChannelMessage, int64, error) {
+	if !q.Replies && q.AfterID == int64(q.Limit) && q.RecentThrough == 0 {
+		close(s.pageReached)
+		<-ctx.Done()
+		return nil, q.AfterID, ctx.Err()
+	}
+	return s.mockOutboxReaderStore.ReadChannelMessagePage(ctx, q)
+}
+
+func TestChannelOutboxPublishesFirstPageBeforeNextRead(t *testing.T) {
+	backend := &gatedOutboxPageStore{pageReached: make(chan struct{})}
+	for i := range channelOutboxReadLimit {
+		backend.messages = append(backend.messages, store.ChannelMessage{ID: int64(i + 1), Kind: outboxGlobalChat})
+	}
+	w := &World{commands: make(chan command, channelOutboxReadLimit)}
+	o := &ChannelOutbox{store: backend, process: "local", channel: 1}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { o.runReader(ctx, w); close(done) }()
+	defer func() {
+		cancel()
+		select {
+		case <-done:
+		case <-time.After(time.Second):
+			t.Error("reader did not stop with a read in flight")
+		}
+	}()
+	select {
+	case <-backend.pageReached:
+	case <-time.After(2 * time.Second):
+		t.Fatal("reader did not reach the second page")
+	}
+	const window = 250 * time.Millisecond
+	select {
+	case got := <-w.commands:
+		if got.channelMessage == nil || got.channelMessage.ID != 1 {
+			t.Fatalf("first command was out of order: %+v", got.channelMessage)
+		}
+		delivered := len(w.commands) + 1
+		t.Logf("%d messages delivered while the next read was held", delivered)
+		if delivered != channelOutboxReadLimit {
+			t.Fatalf("first page delivered %d messages", delivered)
+		}
+		for id := int64(2); id <= int64(channelOutboxReadLimit); id++ {
+			if got := <-w.commands; got.channelMessage == nil || got.channelMessage.ID != id {
+				t.Fatalf("expected message %d, got %+v", id, got.channelMessage)
+			}
+		}
+	case <-time.After(window):
+		t.Errorf("first delivery still waiting after %v with the next read held", window)
+	}
 }

@@ -390,6 +390,7 @@ func TestCriticalShopReservedTradeCounterpartRetainsContext(t *testing.T) {
 	for _, kind := range criticalShopKinds {
 		t.Run(kind, func(t *testing.T) {
 			w, p, fallback, shop, backend, queue, release := criticalShopFixture(t, kind)
+			queue.store = &criticalBatchTestStore{backend}
 			opponent, _ := networkedTestPlayer(2, "TradePeer", 2101, 2100)
 			w.players[opponent.Session], w.playersByID[opponent.ID] = opponent, opponent
 			w.indexPlayerCharacter(opponent)
@@ -421,19 +422,101 @@ func TestCriticalShopReservedTradeCounterpartRetainsContext(t *testing.T) {
 			w.processCriticalCompletions(1)
 			callCriticalShop(w, p, kind, request)
 			awaitCriticalWrite(t, backend.entered)
-			if p.Trade != nil || opponent.Trade != nil || !reflect.DeepEqual(accountStateSnapshot(p.Account), before) {
-				t.Fatal("eligible merchant transaction did not preserve trade cancellation and detached planning")
+			if !reflect.DeepEqual(accountStateSnapshot(p.Account), before) {
+				t.Fatal("eligible merchant transaction mutated live inventory before commit")
 			}
-			for _, player := range []*Player{p, opponent} {
-				packet, ok := player.Session.DequeuePacketForTest()
-				if !ok || !wire.Decrypt(packet) || wire.ParseHeader(packet).Type != wire.OpCloseTrade ||
-					player.Session.QueuedPacketsForTest() != 0 {
-					t.Fatal("eligible trade cancellation must publish only the existing close packet before commit")
+			if kind == "sale" {
+				if p.Trade != trade || opponent.Trade != peerTrade || !w.criticalPlayerReserved(opponent) {
+					t.Fatal("merchant sale did not retain both offers until acknowledgement")
+				}
+			} else {
+				for _, player := range []*Player{p, opponent} {
+					assertCriticalPickupPacket(t, player, wire.CloseTrade(player.ID))
+					if player.Session.QueuedPacketsForTest() != 0 {
+						t.Fatal("purchase sent extra packets before acknowledgement")
+					}
 				}
 			}
 			awaitReadyCriticalResults(t, queue, 1)
 			w.processCriticalCompletions(1)
+			if p.Trade != nil || opponent.Trade != nil {
+				t.Fatal("committed merchant transaction left an open trade")
+			}
+			if kind == "sale" {
+				assertCriticalPickupPacket(t, p, wire.CloseTrade(p.ID))
+				assertCriticalPickupPacket(t, opponent, wire.CloseTrade(opponent.ID))
+			}
 			assertCriticalShopPublication(t, p, kind, shop.ID)
+		})
+	}
+}
+
+func TestCriticalTaxedSaleClosesTradeOnlyOnCommit(t *testing.T) {
+	for _, name := range []string{"commit", "rejection", "pending invite"} {
+		t.Run(name, func(t *testing.T) {
+			w, fallback, p, shop := cityEconomyFixture(t, model.ItemDef{Index: 400, Price: 1000})
+			configureCriticalShop(w, p, shop, "sale")
+			peer := w.playerByID(2)
+			for _, player := range []*Player{p, peer} {
+				if !w.claimAccountSession(player.Session, player.Account.Name) {
+					t.Fatal("sale participant could not claim its account")
+				}
+			}
+			if name == "pending invite" {
+				w.onTrade(p.Session, criticalTradeRequest(p, peer, 0, false))
+				if p.Trade == nil || peer.Trade != nil {
+					t.Fatal("could not open a pending invitation")
+				}
+				p.ShopNPC = shop.ID
+				drainPlayerPackets(peer)
+			} else {
+				p.Trade = &TradeState{OpponentID: peer.ID, Gold: 3}
+				peer.Trade = &TradeState{OpponentID: p.ID, Gold: 7}
+			}
+			trade, peerTrade := p.Trade, peer.Trade
+			gate, release := criticalGate(t)
+			backend := &criticalTestStore{entered: make(chan criticalWrite, 1), release: gate}
+			if name == "rejection" {
+				backend.failure = criticalCertifiedRejection(t)
+			}
+			queue := newCriticalTestQueue(t, &criticalGameStateTestStore{backend}, 1, 1)
+			t.Cleanup(release)
+			w.criticalWrites = newCriticalPersistenceOwner(queue)
+			before := accountStateSnapshot(p.Account)
+			w.handle(command{s: p.Session, pkt: criticalShopRequest("sale", p.ID, shop.ID)})
+			proposal := awaitCriticalWrite(t, backend.entered)
+			wantAccounts := 1
+			if peerTrade != nil {
+				wantAccounts = 2
+			}
+			if len(proposal.accounts) != wantAccounts || proposal.guilds == nil || proposal.guilds.Wars.Cities.Territories[0].Treasury != 6 ||
+				p.Trade != trade || peer.Trade != peerTrade || p.Session.QueuedPacketsForTest() != 0 || peer.Session.QueuedPacketsForTest() != 0 {
+				t.Fatal("taxed sale changed or failed to retain the trade and treasury before acknowledgement")
+			}
+			release()
+			awaitReadyCriticalResults(t, queue, 1)
+			w.processCriticalCompletions(1)
+			if fallback.saves != 0 || fallback.gameSaves != 0 {
+				t.Fatal("taxed sale fell back to inline persistence")
+			}
+			if name == "rejection" {
+				if p.Trade != trade || peer.Trade != peerTrade || !reflect.DeepEqual(accountStateSnapshot(p.Account), before) ||
+					w.guilds.Wars.Cities.Territories[0].Treasury != 0 || peer.Session.QueuedPacketsForTest() != 0 {
+					t.Fatal("rejected taxed sale changed the trade, inventory, or treasury")
+				}
+				return
+			}
+			if p.Trade != nil || peer.Trade != nil || p.Char.Inv[5].Index != 0 || p.Char.Gold != 10225 ||
+				w.guilds.Wars.Cities.Territories[0].Treasury != 6 {
+				t.Fatal("committed taxed sale did not close trade and settle gold and treasury together")
+			}
+			assertCriticalPickupPacket(t, p, wire.CloseTrade(p.ID))
+			if peerTrade != nil {
+				assertCriticalPickupPacket(t, peer, wire.CloseTrade(peer.ID))
+			} else if peer.Session.QueuedPacketsForTest() != 0 {
+				t.Fatal("pending invite changed the recipient's view")
+			}
+			assertCriticalShopPublication(t, p, "sale", shop.ID)
 		})
 	}
 }

@@ -12,6 +12,10 @@ import (
 type criticalAccountMutationHooks struct {
 	check  func() error
 	reject func()
+	// Some slot actions restore only the attempted cells after a rejection.
+	rejectResult func(criticalPersistenceResult) error
+	// A pending invite has one owner and requires no peer account write.
+	cancelPendingInvite bool
 	// Lifecycle cleanup must run even when the transport closed while saving.
 	afterAck          func()
 	releaseQuarantine func(status string)
@@ -43,7 +47,11 @@ func (w *World) queueCriticalAccountWrite(p *Player, proposed *model.Account, wr
 	var peerCoins map[string]uint32
 	var peerTrade *TradeState
 	var offer, peerOffer TradeState
+	pendingInvite := trade != nil && trade.invitation.session != nil && hooks.cancelPendingInvite
 	if trade != nil {
+		offer = *trade
+	}
+	if trade != nil && !pendingInvite {
 		peer = w.playerByID(trade.OpponentID)
 		if peer == nil || peer == p || peer.Account == nil || !bindCriticalPlayer(peer).current(w) ||
 			peer.Trade == nil || peer.Trade.OpponentID != p.ID {
@@ -51,13 +59,14 @@ func (w *World) queueCriticalAccountWrite(p *Player, proposed *model.Account, wr
 		}
 		peerBefore, peerTrade = accountStateSnapshot(peer.Account), peer.Trade
 		peerCoins = maps.Clone(peer.SpecialCoins)
-		offer, peerOffer = *trade, *peerTrade
+		peerOffer = *peerTrade
 		participants, accounts = append(participants, peer), append(accounts, peerBefore)
 	}
 	check := func() error {
-		if !reflect.DeepEqual(accountStateSnapshot(p.Account), before) || !maps.Equal(p.SpecialCoins, coinsBefore) || p.Trade != trade ||
-			(trade != nil && (*trade != offer || peer.Trade != peerTrade || *peerTrade != peerOffer ||
-				!reflect.DeepEqual(accountStateSnapshot(peer.Account), peerBefore) || !maps.Equal(peer.SpecialCoins, peerCoins))) {
+		if !reflect.DeepEqual(accountStateSnapshot(p.Account), before) || !maps.Equal(p.SpecialCoins, coinsBefore) ||
+			p.Trade != trade || trade != nil && *trade != offer ||
+			peer != nil && (peer.Trade != peerTrade || *peerTrade != peerOffer ||
+				!reflect.DeepEqual(accountStateSnapshot(peer.Account), peerBefore) || !maps.Equal(peer.SpecialCoins, peerCoins)) {
 			return errCriticalPersistenceIdentity
 		}
 		if hooks.check != nil {
@@ -65,8 +74,11 @@ func (w *World) queueCriticalAccountWrite(p *Player, proposed *model.Account, wr
 		}
 		return nil
 	}
-	if err := check(); err != nil {
-		return err
+	// The captures share this actor turn. Compare them after the worker settles.
+	if hooks.check != nil {
+		if err := hooks.check(); err != nil {
+			return err
+		}
 	}
 	write.accounts = accounts
 	id, err := w.submitCriticalWriteWithRejection(write, participants, false,
@@ -77,7 +89,9 @@ func (w *World) queueCriticalAccountWrite(p *Player, proposed *model.Account, wr
 			apply()
 			return nil
 		}, func(criticalPersistenceResult) error {
-			if cancelTrade && trade != nil {
+			if cancelTrade && pendingInvite {
+				w.closeTradeContext(p, operation)
+			} else if cancelTrade && trade != nil {
 				p.Trade, peer.Trade = nil, nil
 				for _, participant := range participants {
 					if !participant.Session.IsClosed() {
@@ -95,6 +109,9 @@ func (w *World) queueCriticalAccountWrite(p *Player, proposed *model.Account, wr
 		}, func(result criticalPersistenceResult) error {
 			if err := check(); err != nil {
 				return err
+			}
+			if hooks.rejectResult != nil {
+				return hooks.rejectResult(result)
 			}
 			if hooks.reject != nil {
 				hooks.reject()

@@ -3,6 +3,8 @@ package game
 import (
 	"encoding/binary"
 	"log"
+	"math"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -262,9 +264,23 @@ func (w *World) forcedPlayerStepAllowed(p *Player, x, y uint16, now time.Time) b
 		return false
 	}
 	return w.guildCityAreaStepAllowed(p, x, y) && w.challengeStepAllowed(p, x, y) &&
-		w.oxStepAllowed(p, x, y) &&
+		w.oxStepAllowed(p, x, y) && !w.oxMovementFrozenAt(p, now) &&
 		w.newbieZoneDestinationAllowed(p, x, y) &&
 		hiddenValleyDestinationAllowed(p, x, y, now)
+}
+
+func (w *World) forcedPlayerDestinationFree(p *Player, x, y uint16, now time.Time) bool {
+	return w.forcedPlayerStepAllowed(p, x, y, now) &&
+		!w.positionOccupiedInGameplaySpace(x, y, w.gameplaySpaceForPlayer(p), nil, p, nil)
+}
+
+func (w *World) findForcedPlayerPosition(p *Player, x, y, radius uint16, now time.Time) (uint16, uint16, bool) {
+	// The placement search can return its occupied anchor when no tile fits.
+	x, y = w.findFreeGameplayPosition(p, p, x, y, radius)
+	if (x == p.X && y == p.Y) || !w.forcedPlayerDestinationFree(p, x, y, now) {
+		return 0, 0, false
+	}
+	return x, y, true
 }
 
 func skillCooldownDuration(skill model.SkillDef) time.Duration {
@@ -421,26 +437,29 @@ func (w *World) baseSkillDamage(ch *model.Char, skill model.SkillDef) int {
 			damage = 3*weapon + 3*playerStr(ch) + level/2 + special + base
 		}
 	}
-	damage = applyWeatherDamage(damage, skillWeatherAt(w.weather, ch.X, ch.Y), skill)
+	scaledDamage := int64(applyWeatherDamage(damage, skillWeatherAt(w.weather, ch.X, ch.Y), skill))
 	if skill.Index != 97 {
 		if ch.Class != 3 && (ch.Class != 0 || !tkTransformationSkill(serverIndex)) {
-			damage = (4*int(effectiveScore(ch).MagicAmp) + 100) * damage / 100
+			scaledDamage = scaleCombatValue(scaledDamage, 100+4*int64(effectiveScore(ch).MagicAmp), 100)
 		}
-		damage = 5 * damage / 4
+		scaledDamage = scaleCombatValue(scaledDamage, 5, 4)
 		if skillUsesMagic(ch, skill) {
 			// Timed mounts keep their exact percentage contract, also used by
 			// the displayed score. Adult mounts already contribute to MagicAmp.
 			premium := w.premiumMountBonus(ch, w.now())
-			damage = int(int64(damage) * int64(100+premium.magicPercent) / 100)
+			scaledDamage = scaleCombatValue(scaledDamage, 100+int64(premium.magicPercent), 100)
 		}
 	}
 	branch := local / 8
 	finisher := branch*8 + 7
 	if int(ch.Class) < 4 && ch.LearnedSkill&(uint32(1)<<finisher) != 0 {
 		multipliers := [4][3]int{{115, 120, 115}, {110, 115, 115}, {110, 100, 100}, {110, 110, 120}}
-		damage = damage * multipliers[ch.Class][branch] / 100
+		scaledDamage = scaleCombatValue(scaledDamage, int64(multipliers[ch.Class][branch]), 100)
 	}
-	return maxInt(1, damage)
+	// Even after maximum elemental defense and the lowest roll, this base
+	// reaches the final damage cap. Leave headroom for skill-specific additions.
+	const maxSkillBaseDamage = min(4*int64(maxScoreValue), int64(math.MaxInt))
+	return int(max(1, min(scaledDamage, maxSkillBaseDamage)))
 }
 
 func skillUsesMagic(ch *model.Char, skill model.SkillDef) bool {
@@ -479,7 +498,7 @@ func applySkillResistance(damage, instance int, resist model.ElementalResists, t
 }
 
 func skillFinalDamageWithRNG(damage, defense, mastery int, intn func(int) int) int {
-	damage -= defense / 2
+	defended := int64(damage) - int64(defense)/2
 	if mastery > 15 {
 		mastery = 15
 	}
@@ -487,21 +506,15 @@ func skillFinalDamageWithRNG(damage, defense, mastery int, intn func(int) int) i
 	if rangeSize < 1 {
 		rangeSize = 1
 	}
-	damage = damage * (intn(rangeSize) + mastery + 90) / 100
-	if damage < -50 {
-		damage = 0
-	} else if damage < 0 {
-		damage = (damage + 50) / 10
-	} else if damage <= 45 {
-		damage = damage*5/4 + 5
+	result := scaleCombatValue(defended, int64(intn(rangeSize)+mastery+90), 100)
+	if result < -50 {
+		result = 0
+	} else if result < 0 {
+		result = (result + 50) / 10
+	} else if result <= 45 {
+		result = result*5/4 + 5
 	}
-	if damage < 1 {
-		damage = 1
-	}
-	if damage > int(maxScoreValue) {
-		damage = int(maxScoreValue)
-	}
-	return damage
+	return int(max(1, min(result, int64(maxScoreValue))))
 }
 
 func skillFinalDamage(damage, defense, mastery int) int {
@@ -608,33 +621,170 @@ func (w *World) skillMonsterTargets(p *Player, req skillCastRequest, skill model
 		centerX, centerY = p.X, p.Y
 	}
 	candidates := w.nearbyMobs(centerX, centerY, area)
-	sort.Slice(candidates, func(i, j int) bool {
-		di := chebyshev(centerX, centerY, candidates[i].X, candidates[i].Y)
-		dj := chebyshev(centerX, centerY, candidates[j].X, candidates[j].Y)
-		if di != dj {
-			return di < dj
-		}
-		return candidates[i].ID < candidates[j].ID
-	})
+	eligible := candidates[:0]
 	for _, candidate := range candidates {
+		if candidate == primary || candidate.Dead {
+			continue
+		}
+		if skill.TargetType == 5 &&
+			!skillAreaContains(p.X, p.Y, primary.X, primary.Y, candidate.X, candidate.Y, skill, area) {
+			continue
+		}
+		eligible = append(eligible, candidate)
+	}
+	slices.SortFunc(eligible, func(a, b *Mob) int {
+		distance := chebyshev(centerX, centerY, a.X, a.Y) - chebyshev(centerX, centerY, b.X, b.Y)
+		if distance != 0 {
+			return distance
+		}
+		return int(a.ID) - int(b.ID)
+	})
+	for _, candidate := range eligible {
 		if len(targets) >= limit {
 			break
 		}
-		if candidate == primary || candidate.Dead || !w.playerCanInteractWithMob(p, candidate) {
+		if !w.playerCanInteractWithMob(p, candidate) {
 			continue
 		}
-		// Area damage propagates from the primary impact point. A wall between
-		// that point and a secondary target blocks the secondary hit.
-		losX, losY := primary.X, primary.Y
-		if skill.TargetType == 5 {
-			losX, losY = p.X, p.Y
-		}
-		if skillAreaContains(p.X, p.Y, primary.X, primary.Y, candidate.X, candidate.Y, skill, area) &&
-			w.combatLineOfSight(losX, losY, candidate.X, candidate.Y) {
+		// Area damage propagates from the cone origin or the primary impact.
+		if w.combatLineOfSight(centerX, centerY, candidate.X, candidate.Y) {
 			targets = append(targets, candidate)
 		}
 	}
 	return targets
+}
+
+func (p *Player) setSkillReady(index int, readyAt time.Time) {
+	if p.SkillReady == nil {
+		p.SkillReady = make(map[int]time.Time)
+	}
+	p.SkillReady[index] = readyAt
+}
+
+func (w *World) castCoinArmor(caster, target *Player, skill model.SkillDef, mastery, mana int, motion byte, now time.Time) {
+	w.cancelTrade(caster, "used Coin Armor")
+	affectType, value, ok := skillAffect(skill)
+	if !ok || !canSetAffectAt(target.Char, affectType, value, mastery, nativeSkillAffectUnits(skill, mastery), now) {
+		return
+	}
+	// The 7.48 skill cost is 100 gold per Trade mastery point.
+	cost := uint32(100 * mastery)
+	if caster.Char.Gold < cost {
+		caster.Session.Send(wire.MessagePanel(w.msgFor(caster, "_WG_Coin_Armor_Requires_D_Gold", cost)))
+		return
+	}
+
+	// The batch store requires the sidecar owner first. Include the caster's
+	// gold and MP in the same proposal even when the recipient is another account.
+	images := criticalPreimages(target, caster)
+	if !spendPlayerMP(caster.Char, uint32(mana)) {
+		return
+	}
+	caster.Char.Gold -= cost
+	affected := w.applySupportSkillToTargets(caster, []*Player{target}, skill, mastery)
+	if len(affected) == 0 {
+		w.restoreCriticalPreimages(images)
+		return
+	}
+
+	publish := func() {
+		delay := skillCooldownDuration(skill)
+		caster.setSkillReady(skill.Index, w.now().Add(delay))
+		if w.isLoadtestPlayer(caster) {
+			loadtestAdmittedSkills.Add(skill.Name, 1)
+		}
+		if !caster.Session.IsClosed() {
+			caster.Session.Send(wire.UpdateEtc(caster.ID, *caster.Char))
+		}
+		w.publishSupportCast(caster, skill, affected, mastery, mana, motion, delay)
+	}
+	if w.criticalWrites != nil {
+		if err := w.queueCriticalLiveMutation("Coin Armor", images, publish,
+			criticalLiveMutationOptions{sidecar: true}); err != nil {
+			log.Printf("[#%d] Coin Armor admission rejected: %v", caster.Session.ID, err)
+		}
+		return
+	}
+	if err := w.saveCoinArmor(caster, target); err != nil {
+		w.restoreCriticalPreimages(images)
+		log.Printf("[#%d] save Coin Armor: %v", caster.Session.ID, err)
+		return
+	}
+	publish()
+}
+
+func (w *World) saveCoinArmor(caster, target *Player) error {
+	if caster == target {
+		return w.saveAccountAndCharStateResult(caster)
+	}
+	switch backend := w.store.(type) {
+	case playerStateBatchStore:
+		return backend.SavePlayerStateBatch(nil, target.Char.UID, buildCharState(target, w.now()),
+			accountPersistenceSnapshots(target.Account, caster.Account)...)
+	case charStateStore, playerStateStore:
+		return errCriticalPersistenceUnsupported
+	default:
+		return w.saveAccount(caster.Account)
+	}
+}
+
+func (w *World) publishSupportCast(p *Player, skill model.SkillDef, affected []supportSkillResult,
+	mastery, mana int, motion byte, delay time.Duration) {
+	primary := p
+	wireTargets := []wire.SkillTarget{{ID: p.ID}}
+	if len(affected) > 0 {
+		primary = affected[0].player
+		wireTargets = make([]wire.SkillTarget, 0, len(affected))
+		for _, result := range affected {
+			// Healing is negative short Damage; the builder applies the same
+			// scaling as damage before converting.
+			wireTargets = append(wireTargets, wire.SkillTarget{
+				ID: result.player.ID, Heal: result.hpDelta,
+				MaxHP: playerMaxHP(result.player.Char)})
+		}
+	}
+	if !p.Session.IsClosed() {
+		w.sendToPlayerView(p, func() []byte {
+			return playerAttackPacket(p.Char, wire.SkillHits(p.ID, p.X, p.Y, primary.X, primary.Y,
+				p.Char.Exp, playerCombatMP(p.Char), int16(skill.Index), motion, skillVisualLevel(mastery),
+				skill.MaxTarget, wireTargets))
+		})
+	}
+	for _, result := range affected {
+		target := result.player
+		if result.recall {
+			// W2PP DoRecall: the Resurrection caster revives in the bound city.
+			w.recallPlayer(target, "resurrection")
+			continue
+		}
+		if target.Session.IsClosed() {
+			continue
+		}
+		// The owner needs both 0x181 and 0x336 to populate the HUD's wide
+		// sidecar. With only 0x336 the bars used a scaled WORD against wide
+		// MaxHP (29,322 / 1,202,183, about 2.4%). The extra update may flicker
+		// but avoids displaying an almost empty bar for a healthy character.
+		w.publishPlayerAffects(target)
+		w.syncPlayerVitals(target)
+		w.updatePartyMember(target)
+		if result.revived {
+			// Resurrection intentionally removes type 3 then materializes a
+			// new entity: ordinary updates do not revive the client's dead
+			// TMHuman. Normal updates must never use this path.
+			w.rematerializePlayerAfterRevive(target)
+		} else if result.appearanceChanged {
+			// UpdateEquip rebuilds the client mesh and resets the active gesture.
+			w.sendToPlayerView(target, func() []byte { return playerAppearancePacket(target) })
+		}
+	}
+	if !p.Session.IsClosed() {
+		w.syncPlayerScoreAndVitals(p)
+	}
+	if len(affected) > 0 {
+		log.Printf("[#%d] support %q affected=%d mastery=%d", p.Session.ID, skill.Name, len(affected), mastery)
+	}
+	w.gameplayLogf("skill", "[#%d] used skill=%d %q mp=-%d cooldown=%s", p.Session.ID,
+		skill.Index, skill.Name, mana, delay)
 }
 
 func (w *World) onSkillAttack(p *Player, req skillCastRequest) {
@@ -658,8 +808,8 @@ func (w *World) onSkillAttack(p *Player, req skillCastRequest) {
 	if !w.skillWeaponAllowed(p.Char, skillIndex) {
 		return
 	}
-	if skillIndex == backpackSkill {
-		// Backpack has no cast or affect: the client opens Cargo locally.
+	if skillIndex == backpackSkill || skillIndex == bargainSkill {
+		// These skills act through Cargo and the quoted sale, respectively.
 		return
 	}
 	kind := local/8 + 1
@@ -673,41 +823,35 @@ func (w *World) onSkillAttack(p *Player, req skillCastRequest) {
 	var targets []*Mob
 	var playerTargets []*Player
 	var supportTargets []*Player
-	if skill.Aggressive != 0 {
-		if skillIndex == 98 {
-			if !w.canCastThornWall(p, req, skill) {
-				return
+	if skill.Aggressive != 0 && skillIndex != 98 {
+		playerTargets = w.skillPlayerTargets(p, req, skill)
+		if len(playerTargets) == 0 {
+			targets = w.skillMonsterTargets(p, req, skill)
+		} else if skillIndex == 23 {
+			// Freeze Spiral includes enemy summons around a player impact.
+			// Player and mob lookups previously made the cast exclusive.
+			primary := playerTargets[0]
+			area := offensiveSkillAreaRadius(p.Char, skill)
+			centerX, centerY := primary.X, primary.Y
+			if skill.TargetType == 5 {
+				centerX, centerY = p.X, p.Y
 			}
-		} else {
-			playerTargets = w.skillPlayerTargets(p, req, skill)
-			if len(playerTargets) == 0 {
-				targets = w.skillMonsterTargets(p, req, skill)
-			} else if skillIndex == 23 {
-				// Freeze Spiral includes enemy summons around a player impact.
-				// Player and mob lookups previously made the cast exclusive.
-				primary := playerTargets[0]
-				area := offensiveSkillAreaRadius(p.Char, skill)
-				centerX, centerY := primary.X, primary.Y
-				if skill.TargetType == 5 {
-					centerX, centerY = p.X, p.Y
+			candidates := w.nearbyMobs(centerX, centerY, area)
+			sort.Slice(candidates, func(i, j int) bool { return candidates[i].ID < candidates[j].ID })
+			for _, candidate := range candidates {
+				if len(targets)+len(playerTargets) >= offensiveSkillTargetLimit(p.Char, skill) {
+					break
 				}
-				candidates := w.nearbyMobs(centerX, centerY, area)
-				sort.Slice(candidates, func(i, j int) bool { return candidates[i].ID < candidates[j].ID })
-				for _, candidate := range candidates {
-					if len(targets)+len(playerTargets) >= offensiveSkillTargetLimit(p.Char, skill) {
-						break
-					}
-					if isCombatSummon(candidate) && !candidate.Dead && candidate.HP > 0 &&
-						w.playerCanInteractWithMob(p, candidate) &&
-						skillAreaContains(p.X, p.Y, primary.X, primary.Y, candidate.X, candidate.Y, skill, area) &&
-						w.combatLineOfSight(centerX, centerY, candidate.X, candidate.Y) {
-						targets = append(targets, candidate)
-					}
+				if isCombatSummon(candidate) && !candidate.Dead && candidate.HP > 0 &&
+					w.playerCanInteractWithMob(p, candidate) &&
+					skillAreaContains(p.X, p.Y, primary.X, primary.Y, candidate.X, candidate.Y, skill, area) &&
+					w.combatLineOfSight(centerX, centerY, candidate.X, candidate.Y) {
+					targets = append(targets, candidate)
 				}
 			}
-			if len(targets) == 0 && len(playerTargets) == 0 {
-				return
-			}
+		}
+		if len(targets) == 0 && len(playerTargets) == 0 {
+			return
 		}
 	}
 	if skill.Aggressive == 0 {
@@ -716,6 +860,17 @@ func (w *World) onSkillAttack(p *Player, req skillCastRequest) {
 		supportTargets = w.supportTargets(p, req, skill)
 		if len(supportTargets) == 0 {
 			return
+		}
+		if skillIndex == 102 {
+			affectType, _, ok := skillAffect(skill)
+			if !ok {
+				return
+			}
+			for _, target := range supportTargets {
+				if soulLimitAffectSlot(target.Char, affectType, now) < 0 {
+					return
+				}
+			}
 		}
 	}
 	if skillIndex == 97 {
@@ -736,46 +891,21 @@ func (w *World) onSkillAttack(p *Player, req skillCastRequest) {
 	if playerCurMP(p.Char) < uint32(mana) {
 		return
 	}
-	if skillIndex == coinArmorSkill { // Coin Armor (7.48 skill help): costs Trade x 100 gold.
-		w.cancelTrade(p, "used Coin Armor")
-		cost := uint32(100 * mastery)
-		if p.goldenShieldPaid {
-			// The committed charge belongs to exactly this resumed cast.
-			p.goldenShieldPaid = false
-		} else {
-			if affectType, value, ok := skillAffect(skill); ok &&
-				!canSetAffectAt(p.Char, affectType, value, mastery, nativeSkillAffectUnits(skill, mastery), now) {
-				return
-			}
-			if p.Char.Gold < cost {
-				p.Session.Send(wire.MessagePanel(w.msgFor(p, "_WG_Coin_Armor_Requires_D_Gold", cost)))
-				return
-			}
-			if w.criticalWrites != nil {
-				// Commit the native gold charge first, then resume this same cast
-				// on acknowledgement without charging again.
-				images := criticalPreimages(p)
-				p.Char.Gold -= cost
-				if err := w.queueCriticalLiveMutation("Coin Armor cost", images, func() {
-					if !p.Session.IsClosed() {
-						p.Session.Send(wire.UpdateEtc(p.ID, *p.Char))
-					}
-					p.goldenShieldPaid = true
-					w.onSkillAttack(p, req)
-					p.goldenShieldPaid = false
-				}, criticalLiveMutationOptions{}); err != nil {
-					log.Printf("[#%d] Coin Armor cost admission rejected: %v", p.Session.ID, err)
-				}
-				return
-			}
-			oldGold := p.Char.Gold
-			p.Char.Gold -= cost
-			if err := w.saveAccount(p.Account); err != nil {
-				p.Char.Gold = oldGold
-				log.Printf("[#%d] save Coin Armor cost: %v", p.Session.ID, err)
-				return
-			}
-			p.Session.Send(wire.UpdateEtc(p.ID, *p.Char))
+	if motion == 0 {
+		motion = 5
+	}
+	if skillIndex == coinArmorSkill {
+		// The 7.48 catalog selects one recipient: the caster or a party member.
+		if len(supportTargets) == 1 {
+			w.castCoinArmor(p, supportTargets[0], skill, mastery, mana, motion, now)
+		}
+		return
+	}
+	var wall *Mob
+	if skillIndex == 98 {
+		wall = w.prepareThornWall(p, req, skill)
+		if wall == nil {
+			return
 		}
 	}
 	if !spendPlayerMP(p.Char, uint32(mana)) {
@@ -787,22 +917,15 @@ func (w *World) onSkillAttack(p *Player, req skillCastRequest) {
 	// SkillData.Delay is in seconds in both client and TMSrv. Using 250 ms
 	// instead allowed four casts in the intended interval for one.
 	delay := skillCooldownDuration(skill)
-	if p.SkillReady == nil {
-		p.SkillReady = make(map[int]time.Time)
-	}
-	p.SkillReady[skillIndex] = now.Add(delay)
+	p.setSkillReady(skillIndex, now.Add(delay))
 	testCaster := w.isLoadtestPlayer(p)
 	if testCaster {
 		loadtestAdmittedSkills.Add(skill.Name, 1)
 	}
-	if motion == 0 {
-		motion = 5
-	}
-	if skillIndex == 98 {
-		if w.castThornWall(p, req, skill, mastery, motion) {
-			w.syncPlayerScoreAndVitals(p)
-			w.gameplayLogf("skill", "[#%d] created Thorn Wall skill=98 @(%d,%d)", p.Session.ID, req.TargetX, req.TargetY)
-		}
+	if wall != nil {
+		w.publishThornWall(p, wall, skill, mastery, motion)
+		w.syncPlayerScoreAndVitals(p)
+		w.gameplayLogf("skill", "[#%d] created Thorn Wall skill=98 @(%d,%d)", p.Session.ID, req.TargetX, req.TargetY)
 		return
 	}
 
@@ -812,58 +935,17 @@ func (w *World) onSkillAttack(p *Player, req skillCastRequest) {
 			// Restore MP when no learned summon type could be added.
 			restorePlayerMP(p.Char, uint32(mana))
 		}
-		primary := p
-		wireTargets := []wire.SkillTarget{{ID: p.ID}}
-		if len(affected) > 0 {
-			primary = affected[0].player
-			wireTargets = make([]wire.SkillTarget, 0, len(affected))
-			for _, result := range affected {
-				// Healing is negative short Damage; the builder applies the same
-				// scaling as damage before converting.
-				wireTargets = append(wireTargets, wire.SkillTarget{
-					ID: result.player.ID, Heal: result.hpDelta,
-					MaxHP: playerMaxHP(result.player.Char)})
-			}
-		}
-		w.sendToPlayerView(p, func() []byte {
-			return playerAttackPacket(p.Char, wire.SkillHits(p.ID, p.X, p.Y, primary.X, primary.Y,
-				p.Char.Exp, playerCombatMP(p.Char), int16(skillIndex), motion, skillVisualLevel(mastery),
-				skill.MaxTarget, wireTargets))
-		})
-		for _, result := range affected {
-			target := result.player
-			if result.recall {
-				// W2PP DoRecall: the Resurrection caster revives in the bound city.
-				w.recallPlayer(target, "resurrection")
-				continue
-			}
-			// The owner needs both 0x181 and 0x336 to populate the HUD's wide
-			// sidecar. With only 0x336 the bars used a scaled WORD against wide
-			// MaxHP (29,322 / 1,202,183, about 2.4%). The extra update may flicker
-			// but avoids displaying an almost empty bar for a healthy character.
-			w.publishPlayerAffects(target)
-			w.syncPlayerVitals(target)
-			w.updatePartyMember(target)
-			if result.revived {
-				// Resurrection intentionally removes type 3 then materializes a
-				// new entity: ordinary updates do not revive the client's dead
-				// TMHuman. Normal updates must never use this path.
-				w.rematerializePlayerAfterRevive(target)
-			} else {
-				w.sendToPlayerView(target, func() []byte { return playerAppearancePacket(target) })
-			}
-		}
-		w.syncPlayerScoreAndVitals(p)
-		w.gameplayLogf("skill", "[#%d] used skill=%d %q mp=-%d cooldown=%s", p.Session.ID,
-			skillIndex, skill.Name, mana, delay)
+		w.publishSupportCast(p, skill, affected, mastery, mana, motion, delay)
 		return
 	}
+	var pvpKills *pvpKillMutation
 	if len(playerTargets) > 0 {
 		p.CombatTargetID = playerTargets[0].ID
-		w.executePlayerSkill(p, playerTargets, skill, mastery, motion)
-		if len(targets) == 0 || w.criticalPlayerReserved(p) {
+		if len(targets) == 0 {
+			w.executePlayerSkill(p, playerTargets, skill, mastery, motion)
 			return
 		}
+		pvpKills = w.planPlayerSkill(p, playerTargets, skill, mastery, motion)
 	}
 	if len(playerTargets) == 0 {
 		p.CombatTargetID = targets[0].ID
@@ -884,8 +966,7 @@ func (w *World) onSkillAttack(p *Player, req skillCastRequest) {
 		baseDamage = explosionBashBaseDamage(baseDamage, playerInt(p.Char), int(curMP))
 		setPlayerCurMP(p.Char, explosionBashRetainedMP(p.Char, curMP))
 		if len(targets) > 0 && targets[0].Def != nil && !immobileStructureFace(targets[0].Def.Equip.Elmo.Index, true) {
-			nx, ny := w.findFreeGameplayPosition(p, p, targets[0].X, targets[0].Y, 2)
-			if w.forcedPlayerStepAllowed(p, nx, ny, now) {
+			if nx, ny, ok := w.findForcedPlayerPosition(p, targets[0].X, targets[0].Y, 2, now); ok {
 				clearPublishedPlayerMove(p)
 				p.X, p.Y = nx, ny
 				w.syncPublicPosition(p)
@@ -949,8 +1030,10 @@ func (w *World) onSkillAttack(p *Player, req skillCastRequest) {
 		}
 		if skillIndex == 6 && !w.mobImmuneToDivineFuryPull(target) { // Divine Fury pulls eligible targets toward the caster.
 			oldX, oldY := target.X, target.Y
-			nx, ny := w.findFreeMobPosition(mobGameplaySpace(target), p.X, p.Y, 2)
-			if (target.InstanceID == "" || w.instanceMobStepAllowed(target, nx, ny)) && (nx != oldX || ny != oldY) {
+			space := mobGameplaySpace(target)
+			nx, ny := w.findFreeMobPosition(space, p.X, p.Y, 2)
+			if (nx != oldX || ny != oldY) && !w.positionOccupiedInGameplaySpace(nx, ny, space, target, nil, nil) &&
+				(target.InstanceID == "" || w.instanceMobStepAllowed(target, nx, ny)) {
 				target.X, target.Y = nx, ny
 				w.publishMobMove(target, oldX, oldY, uint32(target.Def.Score.AttackRun&0x0f))
 			}
@@ -993,7 +1076,7 @@ func (w *World) onSkillAttack(p *Player, req skillCastRequest) {
 				effectiveScore(p.Char).MagicAmp, mastery, mob.HP, mob.Def.Score.MaxHP, mana)
 		}
 	}
-	w.commitKillRewardBatch(p, batchPlans, batchAccounts, "multi-target kills")
+	w.commitCombatKillBatch(p, batchPlans, batchAccounts, "multi-target kills", pvpKills)
 }
 
 func skillHitCount(skill model.SkillDef) int {
@@ -1003,39 +1086,18 @@ func skillHitCount(skill model.SkillDef) int {
 	return 1
 }
 
-func uniqueShareAccounts(shares []partyExpShare) []*model.Account {
-	accounts := make([]*model.Account, 0, len(shares))
-	seen := make(map[*model.Account]struct{}, len(shares))
-	for _, share := range shares {
-		account := share.player.Account
-		if account == nil {
-			continue
-		}
-		if _, exists := seen[account]; exists {
-			continue
-		}
-		seen[account] = struct{}{}
-		accounts = append(accounts, account)
-	}
-	return accounts
-}
-
-// uniqueKillAccounts always includes the loot owner, even at the level cap.
-// Using only EXP shares omitted the killer's gold/items from the transaction
-// when other members were still eligible for experience.
+// uniqueKillAccounts includes the loot owner even at the level cap, then
+// appends each distinct EXP recipient in share order.
 func uniqueKillAccounts(killer *Player, shares []partyExpShare) []*model.Account {
 	accounts := make([]*model.Account, 0, len(shares)+1)
-	seen := make(map[*model.Account]struct{}, len(shares)+1)
 	if killer != nil && killer.Account != nil {
-		seen[killer.Account] = struct{}{}
 		accounts = append(accounts, killer.Account)
 	}
-	for _, account := range uniqueShareAccounts(shares) {
-		if _, exists := seen[account]; exists {
-			continue
+	for _, share := range shares {
+		account := share.player.Account
+		if account != nil && !slices.Contains(accounts, account) {
+			accounts = append(accounts, account)
 		}
-		seen[account] = struct{}{}
-		accounts = append(accounts, account)
 	}
 	return accounts
 }

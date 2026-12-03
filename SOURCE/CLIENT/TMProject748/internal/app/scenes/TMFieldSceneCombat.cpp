@@ -410,13 +410,12 @@ TMFieldScene::MobAttackResult TMFieldScene::MobAttack(unsigned int wParam, WydVE
 					int TX = nDX + (int)pOver->m_vecPosition.x;
 					int TY = nDY + (int)pOver->m_vecPosition.y;
 
-					// The local human is the oldest child and therefore the last node;
-					// the loop skips it either way.
 					auto pNode = m_pHumanContainer ? (TMHuman*)m_pHumanContainer->m_pDown : nullptr;
 
-					while (pNode && pNode->m_pNextLink != nullptr)
+					while (pNode)
 					{
-						if (pNode == m_pMyHuman || pNode == pOver || (int)pNode->m_vecPosition.x != TX || (int)pNode->m_vecPosition.y != TY)
+						if (pNode == m_pMyHuman || pNode == pOver || !human_combat::IsLivingActor(*pNode) ||
+							(int)pNode->m_vecPosition.x != TX || (int)pNode->m_vecPosition.y != TY)
 						{
 							pNode = (TMHuman*)pNode->m_pNextLink;
 							continue;

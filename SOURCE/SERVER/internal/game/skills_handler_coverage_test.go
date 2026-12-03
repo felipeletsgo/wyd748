@@ -147,7 +147,19 @@ func TestSkillAttackCastsThornWallThroughSpecialSkillPath(t *testing.T) {
 		Index: 98, Name: "Thorn Wall", ManaSpent: 10, Range: 6, Aggressive: 1,
 	}}
 
-	w.onSkillAttack(p, skillCastRequest{Skill: 98, TargetX: 2102, TargetY: 2100})
+	req := skillCastRequest{Skill: 98, TargetX: 2102, TargetY: 2100}
+	packetsBefore := p.Session.QueuedPacketsForTest()
+	for id := int(firstMobID); id <= int(^uint16(0)); id++ {
+		w.mobsByID[uint16(id)] = nil // The allocator only needs the reserved map key.
+	}
+	w.onSkillAttack(p, req)
+	if len(w.sephiraObjects) != 0 || playerCurMP(p.Char) != 1000 || !p.SkillReady[98].IsZero() ||
+		p.Session.QueuedPacketsForTest() != packetsBefore {
+		t.Fatalf("failed wall cast changed state: walls=%d mp=%d cooldown=%v packets=%d",
+			len(w.sephiraObjects), playerCurMP(p.Char), p.SkillReady[98], p.Session.QueuedPacketsForTest())
+	}
+	clear(w.mobsByID)
+	w.onSkillAttack(p, req)
 
 	if len(w.sephiraObjects) != 1 || len(w.mobsByID) != 1 || playerCurMP(p.Char) != 990 ||
 		p.SkillReady[98].IsZero() {
@@ -156,7 +168,7 @@ func TestSkillAttackCastsThornWallThroughSpecialSkillPath(t *testing.T) {
 	}
 }
 
-func TestCriticalCoinArmorChargesBeforeResumingCast(t *testing.T) {
+func TestCriticalCoinArmorPublishesAfterAtomicCommit(t *testing.T) {
 	w, p, _ := handlerTestWorld(t)
 	p.Char.Class = 3
 	p.Char.LearnedSkill = 1 << 14
@@ -169,11 +181,9 @@ func TestCriticalCoinArmorChargesBeforeResumingCast(t *testing.T) {
 	w.skills = map[int]model.SkillDef{86: {
 		Index: 86, Name: "Coin Armor", ManaSpent: 10, Delay: 1, AffectType: 1, AffectValue: 10, AffectTime: 10,
 	}}
-	if !w.claimAccountSession(p.Session, p.Account.Name) {
-		t.Fatal("failed to claim the Coin Armor account session")
-	}
+	claimCriticalTestPlayers(t, w, p)
 	backend := &criticalTestStore{entered: make(chan criticalWrite, 1)}
-	queue := newCriticalTestQueue(t, backend, 1, 2)
+	queue := newCriticalTestQueue(t, &criticalStateTestStore{&criticalBatchTestStore{backend}}, 1, 2)
 	w.criticalWrites = newCriticalPersistenceOwner(queue)
 	beforeMP := playerCurMP(p.Char)
 
@@ -181,14 +191,16 @@ func TestCriticalCoinArmorChargesBeforeResumingCast(t *testing.T) {
 
 	proposal := awaitCriticalWrite(t, backend.entered)
 	if len(proposal.accounts) != 1 || proposal.accounts[0] == p.Account || proposal.accounts[0].Chars[0].Gold != 500 ||
+		proposal.character == nil || proposal.character.uid != p.Char.UID ||
+		len(proposal.character.state.Affects) != 1 || proposal.character.state.Affects[0].Type != 1 ||
 		p.Char.Gold != 1000 || playerCurMP(p.Char) != beforeMP || p.Session.QueuedPacketsForTest() != 0 {
-		t.Fatalf("uncommitted Coin Armor cost changed live state: proposal=%+v gold=%d mp=%d packets=%d",
+		t.Fatalf("Coin Armor did not stage the full cast without publication: proposal=%+v gold=%d mp=%d packets=%d",
 			proposal, p.Char.Gold, playerCurMP(p.Char), p.Session.QueuedPacketsForTest())
 	}
 	w.applyCriticalCompletion(awaitCriticalResult(t, queue))
 	if p.Char.Gold != 500 || playerCurMP(p.Char) != beforeMP-10 ||
-		!hasActiveAffectAt(p.Char, 1, w.now()) || p.goldenShieldPaid {
-		t.Fatalf("committed Coin Armor did not resume once: gold=%d mp=%d affect=%+v pendingCharge=%v",
-			p.Char.Gold, playerCurMP(p.Char), p.Char.Affects[0], p.goldenShieldPaid)
+		!hasActiveAffectAt(p.Char, 1, w.now()) || p.SkillReady[coinArmorSkill].IsZero() {
+		t.Fatalf("committed Coin Armor did not install the cast: gold=%d mp=%d affect=%+v cooldown=%v",
+			p.Char.Gold, playerCurMP(p.Char), p.Char.Affects[0], p.SkillReady[coinArmorSkill])
 	}
 }

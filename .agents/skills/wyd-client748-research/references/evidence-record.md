@@ -44,9 +44,9 @@ Cite evidence with address/symbol and current source file, for example:
 
 ```text
 Native: WYD.exe sha256=... FUN_0055890A @ 0x0055890A
-Source: tmproject/.../CPSock.cpp :: CPSock::ReadMessage
-Server: internal/game/security.go :: inboundPacketSizeAllowed
-Asset: tmproject/client748/UI/FieldScene2.bin :: root 257
+Source: SOURCE/CLIENT/TMProject748/.../CPSock.cpp :: CPSock::ReadMessage
+Server: SOURCE/SERVER/internal/game/security.go :: exactInboundPacketSize
+Asset: SOURCE/CLIENT/client748/UI/FieldScene2.bin :: root 257
 ```
 
 Do not paste extensive pseudocode. Record the interpretation, relevant

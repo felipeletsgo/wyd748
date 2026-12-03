@@ -17,6 +17,7 @@
 #include "../../platform/windows/SocketTransport.h"
 #include "../../application/RequestCharacterLogin.h"
 #include "../../application/SceneSafetyPolicy.h"
+#include "../../game/entities/HumanPacketPolicy.h"
 #include "../../wire/CharacterLoginSender.h"
 #include <memory>
 
@@ -89,15 +90,17 @@ int TMSelectCharScene::InitializeScene()
 		LOG_WRITELOG("Missing or invalid character selection control: %u\r\n", invalid);
 		return 0;
 	}
-	static_cast<SEditableText*>(m_pControlContainer->FindControl(4626u))->m_nMaxStringLen = 13;
+	auto* nameEdit = static_cast<SEditableText*>(m_pControlContainer->FindControl(TME_CHAR_NAME));
+	nameEdit->m_nMaxStringLen = 13;
+	// Match the input box in NewCharacter2.wyt.
+	nameEdit->SetPos(RenderDevice::UiPx(104.0f), RenderDevice::UiPx(331.0f));
+	nameEdit->SetSize(RenderDevice::UiPx(116.0f), RenderDevice::UiPx(15.0f));
 	// Give localized captions a full row above the nickname input.
-	if (auto caption = m_pControlContainer->FindControl(5665u))
+	if (auto caption = m_pControlContainer->FindControl(TMT_CREATE_NAME_C))
 	{
 		caption->SetPos(RenderDevice::UiPx(21.0f), RenderDevice::UiPx(310.0f));
 		caption->SetSize(RenderDevice::UiPx(210.0f), RenderDevice::UiPx(16.0f));
 	}
-	if (auto edit = m_pControlContainer->FindControl(4626u))
-		edit->SetPos(RenderDevice::UiPx(21.0f), RenderDevice::UiPx(330.0f));
 
 	g_pDevice->m_dwClearColor = 0x444433;
 	g_pDevice->m_nHeightShift = 0;
@@ -369,9 +372,7 @@ int TMSelectCharScene::InitializeScene()
 			{
 				SAFE_DELETE(g_pApp->m_pBGMManager);
 
-				g_pApp->m_pBGMManager = new DS_SOUND_MANAGER(1, 30 * g_pApp->m_nMusic - 3000);;
-
-				g_pApp->m_pBGMManager->SetVolume(0, g_pApp->m_pBGMManager->m_lBGMVolume);
+				g_pApp->m_pBGMManager = new DS_SOUND_MANAGER(1, 30 * g_pApp->m_nMusic - 3000);
 				g_pApp->m_pBGMManager->PlayMusic(0);
 			}
 		}
@@ -391,20 +392,23 @@ int TMSelectCharScene::FrameMove(unsigned int dwServerTime)
 	TMScene::FrameMove(dwServerTime);
 
 	dwServerTime = g_pTimerManager->GetServerTime();
-	if (dwServerTime - m_dwLastClickLoginBtnTime > 3000 && m_pBtnLogin && !m_pBtnLogin->m_bEnable)
+	if (!m_pendingLogin && !m_bMovingNow && dwServerTime - m_dwLastClickLoginBtnTime > 3000 &&
+		m_pBtnLogin && !m_pBtnLogin->m_bEnable)
 	{
 		m_pBtnLogin->SetEnable(1);
 		m_pBtnCancel->SetEnable(1);
 		m_pBtnDelete->SetEnable(1);
 	}
 
-	if (m_pendingCreateStarted && GetTickCount64() - *m_pendingCreateStarted >= kCreateTimeoutMs)
+	const auto now = GetTickCount64();
+	if ((m_pendingCreateStarted && now - *m_pendingCreateStarted >= kSelectionRequestTimeoutMs) ||
+		(m_pendingLogin && now - m_pendingLogin->Started >= kSelectionRequestTimeoutMs))
 	{
-		ReconnectAfterUncertainCreation();
+		ReconnectAfterUncertainSelection();
 		return 1;
 	}
 	if (m_pBtnCreate)
-		m_pBtnCreate->SetEnable(!m_pendingCreateStarted && !m_bMovingNow);
+		m_pBtnCreate->SetEnable(!m_pendingCreateStarted && !m_pendingLogin && !m_bMovingNow);
 
 	if (m_bMovingNow == 1)
 	{
@@ -455,7 +459,7 @@ bool TMSelectCharScene::ResolveCharacterCreation()
 	return true;
 }
 
-void TMSelectCharScene::ReconnectAfterUncertainCreation()
+void TMSelectCharScene::ReconnectAfterUncertainSelection()
 {
 	// The outcome may be unknown. Reconnect to obtain a fresh slot snapshot.
 	g_pSocketManager->CloseSocket();
@@ -677,10 +681,25 @@ void TMSelectCharScene::LookSampleHuman(int nIndex, int bLook, int bSelect)
 	m_sPlayDemo = 1;
 }
 
+void TMSelectCharScene::UpdateHomeCityLabel(int slot)
+{
+	if (!g_pObjectManager || !m_pControlContainer || !selection_slot::IsValid(slot))
+		return;
+	auto label = static_cast<SText*>(m_pControlContainer->FindControl(1296u));
+	if (!label)
+		return;
+
+	// The server stores the bound city in Merchant[7:6]. The position in
+	// the account list can be neutral or reflect a temporary gameplay space.
+	constexpr int townMessages[]{125, 126, 173, 321};
+	const auto merchant = g_pObjectManager->m_stSelCharData.Score[slot].Merchant;
+	const auto city = (merchant >> 6) & 3u;
+	label->SetText(g_pMessageStringTable[townMessages[city]], 0);
+}
+
 void TMSelectCharScene::ReloadCharList(RELOAD_CHARLIST_TYPE type)
 {
 	auto pSelChar = &g_pObjectManager->m_stSelCharData;
-	char* szTownName[5]{};
 
 	for (int i = 0; i < 4; ++i)
 	{
@@ -931,32 +950,7 @@ void TMSelectCharScene::ReloadCharList(RELOAD_CHARLIST_TYPE type)
 		m_pHuman[i]->m_usGuild = usGuild;
 		usGuild &= 0x7FFFu;
 
-		szTownName[0] = g_pMessageStringTable[125];
-		szTownName[1] = g_pMessageStringTable[126];
-		szTownName[2] = g_pMessageStringTable[173];
-		szTownName[3] = g_pMessageStringTable[321];
-		szTownName[4] = g_pMessageStringTable[127];
-
-		int nTownIndex = BASE_GetVillage(
-			g_pObjectManager->m_stSelCharData.HomeTownX[i],
-			g_pObjectManager->m_stSelCharData.HomeTownY[i]);
-
-		auto pTextTownName = static_cast<SText*>(m_pControlContainer->FindControl(1296u));
-
-		if (nTownIndex < 5 && nTownIndex >= 0)
-		{
-			pTextTownName->SetText(szTownName[nTownIndex], 0);
-		}
-		else
-		{
-			char szStrPos[128]{};
-
-			sprintf_s(szStrPos, "[%d, %d]",
-				g_pObjectManager->m_stSelCharData.HomeTownX[i],
-				g_pObjectManager->m_stSelCharData.HomeTownY[i]);
-
-			pTextTownName->SetText(szStrPos, 0);
-		}
+		UpdateHomeCityLabel(i);
 		m_pHumanContainer->AddChild(static_cast<TreeNode*>(m_pHuman[i]));
 	}
 

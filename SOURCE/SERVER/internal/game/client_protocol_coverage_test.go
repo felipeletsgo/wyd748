@@ -57,11 +57,4 @@ func TestCharacterSelectionPacketBuildersHandleMissingAccounts(t *testing.T) {
 	if len(selectionUpdatePacket(session, 1, 2, player)) == 0 {
 		t.Fatal("selection update returned no packet for an account")
 	}
-	if characterListPacket(nil, player) != nil || characterListPacket(session, nil) != nil ||
-		characterListPacket(session, &Player{}) != nil {
-		t.Fatal("character list accepted a missing session, player, or account")
-	}
-	if len(characterListPacket(session, player)) == 0 {
-		t.Fatal("character list returned no packet for an account")
-	}
 }

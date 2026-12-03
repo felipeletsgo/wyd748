@@ -82,6 +82,19 @@ WydVECTOR3 TMGround::GetPickPos()
         WydVECTOR3 vTemp;
         WydVECTOR3 vPosTransformed;
 
+        const auto matchesMask = [this](float x, float z, float tileHeight)
+        {
+            // Each two-unit tile contains four one-unit mask cells.
+            // The right and bottom block seams belong to neighbors.
+            const float maskX = x - m_vecOffset.x;
+            const float maskY = z - m_vecOffset.y;
+            if (!(maskX >= 0.0f && maskX < 128.0f && maskY >= 0.0f && maskY < 128.0f))
+                return false;
+
+            const int maskHeight = m_pMaskData[static_cast<int>(maskY)][static_cast<int>(maskX)];
+            return maskHeight != 127 && fabsf(maskHeight * 0.1f - tileHeight) <= 1.0f;
+        };
+
         int nPY = (int)((float)nCamPosY / 2.0f);
         const int pickRadius = 12 + cameraTilePadding;
         int nMinX = (int)((float)nCamPosX / 2.0f) - pickRadius;
@@ -93,10 +106,9 @@ WydVECTOR3 TMGround::GetPickPos()
             nMinX = 0;
         if (nMinY < 0)
             nMinY = 0;
-        if (nMaxX > 64)
-            nMaxX = 63;
-        if (nMaxY > 64)
-            nMaxY = 63;
+        // The loop ends are exclusive. Tile 63 belongs to this block.
+        nMaxX = (std::min)(nMaxX, terrain_tile_samples::kTilesPerSide);
+        nMaxY = (std::min)(nMaxY, terrain_tile_samples::kTilesPerSide);
         nCamPosX /= 2;
         nCamPosY /= 2;
 
@@ -108,30 +120,26 @@ WydVECTOR3 TMGround::GetPickPos()
                 {
                     if (k >= 0 && k <= 64)
                     {
-                        WydVECTOR3 vec[4]{};
                         // The last row and column repeat their own samples instead
                         // of reading the next row or past the tile map (A25-03).
                         terrain_tile_samples::Quad quad{};
-                        if (terrain_tile_samples::Resolve(k, j, 1, 1, quad))
-                        {
-                            vec[0] = WydVECTOR3((float)((float)k * 2.0f) + m_vecOffset.x,
-                                (float)m_TileMapData[quad.i00].cHeight * 0.1f,
-                                (float)((float)j * 2.0f) + m_vecOffset.y);
-                            vec[1] = WydVECTOR3((float)((float)k * 2.0f) + m_vecOffset.x,
-                                (float)m_TileMapData[quad.i01].cHeight * 0.1f,
-                                (float)((float)(j + 1) * 2.0f) + m_vecOffset.y);
-                            vec[2] = WydVECTOR3((float)((float)(k + 1) * 2.0f) + m_vecOffset.x,
-                                (float)m_TileMapData[quad.i10].cHeight * 0.1f,
-                                (float)((float)j * 2.0f) + m_vecOffset.y);
-                            vec[3] = WydVECTOR3((float)((float)(k + 1) * 2.0f) + m_vecOffset.x,
-                                (float)m_TileMapData[quad.i11].cHeight * 0.1f,
-                                (float)((float)(j + 1) * 2.0f) + m_vecOffset.y);
+                        if (!terrain_tile_samples::Resolve(k, j, 1, 1, quad))
+                            continue;
 
-                            if (fabsf((((float)m_pMaskData[j][k] * 0.1f) - ((((vec[0].y + vec[1].y) + vec[2].y) + vec[3].y) / 4.0f))) > 1.0f)
-                                continue;
-                        }
+                        const float x0 = k * 2.0f + m_vecOffset.x;
+                        const float x1 = (k + 1) * 2.0f + m_vecOffset.x;
+                        const float z0 = j * 2.0f + m_vecOffset.y;
+                        const float z1 = (j + 1) * 2.0f + m_vecOffset.y;
+                        const WydVECTOR3 vec[4]{
+                            {x0, m_TileMapData[quad.i00].cHeight * 0.1f, z0},
+                            {x0, m_TileMapData[quad.i01].cHeight * 0.1f, z1},
+                            {x1, m_TileMapData[quad.i10].cHeight * 0.1f, z0},
+                            {x1, m_TileMapData[quad.i11].cHeight * 0.1f, z1},
+                        };
+                        const float tileHeight = (vec[0].y + vec[1].y + vec[2].y + vec[3].y) / 4.0f;
 
-                        if (WydIntersectTri(&vec[0], &vec[1], &vec[2], &vPickRayOrig, &vPickRayDir, &fU, &fV, &fDistance) == 1)
+                        if (WydIntersectTri(&vec[0], &vec[1], &vec[2], &vPickRayOrig, &vPickRayDir, &fU, &fV, &fDistance) == 1 &&
+                            matchesMask(vec[0].x + fV * 2.0f, vec[0].z + fU * 2.0f, tileHeight))
                         {
                             int bVisible = 0;
                             for (int i = 0; i < 3; ++i)
@@ -164,7 +172,8 @@ WydVECTOR3 TMGround::GetPickPos()
                             if (bVisible)
                                 return {vec[0].x + fV * 2.0f, vec[0].y, vec[0].z + fU * 2.0f};
                         }
-                        if (WydIntersectTri(&vec[3], &vec[2], &vec[1], &vPickRayOrig, &vPickRayDir, &fU, &fV, &fDistance) == 1)
+                        if (WydIntersectTri(&vec[3], &vec[2], &vec[1], &vPickRayOrig, &vPickRayDir, &fU, &fV, &fDistance) == 1 &&
+                            matchesMask(vec[3].x - fV * 2.0f, vec[3].z - fU * 2.0f, tileHeight))
                         {
                             int bVisible = 0;
                             for (int l = 1; l < 4; ++l)

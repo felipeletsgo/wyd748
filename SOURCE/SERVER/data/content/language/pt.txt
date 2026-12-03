@@ -68,6 +68,7 @@ _NN_CombineFailed	A composição Arcana falhou.
 
 # celestial_capsule.go
 _WG_Only_Celestial_Can_Use_Empty_Spirits	Somente um Celestial pode usar um Selo do Espírito vazio.
+_WG_Move_Filled_Spirits_Seals_To_Cargo	Mova os Selos do Espírito preenchidos para o Baú antes de selar este personagem.
 _WG_Character_Already_Sealed	Este personagem já está selado.
 _WG_No_Capsule_Identifiers_Available	Não há identificadores de cápsula disponíveis.
 _WG_Cargo_Full	Seu Baú está cheio.
@@ -243,6 +244,7 @@ _WG_Auto_Trade_Can_Only_Opened_Armia	A Loja Automática só pode ser aberta em A
 _WG_There_No_Free_Space_Shop_Area	Não há espaço livre para a loja nesta área.
 _WG_Shop_ID_Already_Use_Try_Again	Esse ID de loja já está em uso. Tente novamente.
 _WG_Auto_Trade_Opened_Armia_Free_Play	Loja Automática aberta em Armia. Você está livre para jogar.
+_WG_Cannot_Buy_From_Own_Shop	Você não pode comprar na sua própria loja.
 _WG_Purchase_Could_Not_Saved_No_Items	Não foi possível salvar a compra. Nenhum item ou gold foi transferido.
 _WG_Save_Failed_Purchase_Was_Not_Applied	Falha ao salvar. A compra não foi aplicada.
 _WG_Item_D_Purchased_D_Gold	Item %d comprado por %d de gold.
@@ -298,6 +300,8 @@ _WG_Cannot_Recruit_Yourself	Você não pode recrutar a si mesmo.
 _WG_Only_Guild_Leader_Or_Sub_Leader	Somente o líder ou um sub-líder da guilda pode recrutar.
 _WG_Only_Guild_Leader_Can_Use_Recruitment	Somente o líder da guilda pode usar este tipo de recrutamento.
 _WG_Guild_Has_Reached_Its_Member_Limit	Sua guilda atingiu o limite de membros.
+_WG_Guild_Kingdom_Account_Limit	Limite de %d contas para mudar de reino. Membros e parceiros de troca contam.
+_WG_Guild_Kingdom_Change_In_Progress	Sua guilda está mudando de reino. Selecione o personagem novamente em instantes.
 _WG_Sub_Leader_Slot_D_Already_Taken	A vaga de sub-líder %d já está ocupada.
 _WG_Guild_Recruitment_Unavailable_Sunday	O recrutamento de guilda não está disponível no domingo.
 _WG_Need_D_Gold_Recruit	Você precisa de %d de gold para recrutar.
@@ -352,6 +356,8 @@ _WG_TOTO_Ticket_Could_Not_Created	Não foi possível criar o bilhete TOTO.
 _WG_TOTO_Purchase_Could_Not_Submitted_Please	Não foi possível enviar a compra do TOTO. Tente novamente.
 _WG_TOTO_Purchase_Could_Not_Completed	Não foi possível concluir a compra do TOTO.
 _WG_Filled_Spirits_Seal_Cannot_Sold	Um Selo do Espírito preenchido não pode ser vendido.
+_WG_Account_Bound_Cannot_Sell	Este item imóvel não pode ser vendido.
+_WG_Account_Bound_Cannot_Drop	Este item imóvel não pode ser largado.
 _NN_Cant_get_more_than_2G	Você não pode carregar mais gold.
 _WG_Sale_Could_Not_Submitted_Please_Try	Não foi possível enviar a venda. Tente novamente.
 _WG_Move_Closer_Warehouse_Drop_Cargo_Items	Aproxime-se do Baú para largar itens do Baú.
@@ -493,6 +499,13 @@ _WG_Quest_Destination_Unavailable	O destino da quest está indisponível.
 _WG_Do_Not_Have_Required_Items	Você não tem os itens necessários.
 _WG_Do_Not_Have_Enough_Entries	Você não tem entradas suficientes.
 _WG_Have_Nothing_Equipped_Improve	Você não tem nada equipado para melhorar.
+_WG_Trainer_Weapon_Above_Limit	O treinador só refina armas até +6.
+_WG_Trainer_Weapon_No_Bonus_Space	Esta arma não tem espaço para o adicional de treino.
+_WG_Unicorn_Requires_Starter_Weapon	Equipe uma arma inicial +6 aceita pelo Unicórnio para fazer a troca.
+_WG_Unicorn_Exchange_Complete	Sua arma Sephira está no inventário.
+_WG_Unicorn_Equip_And_Leave_Space	Equipe sua arma inicial +6 e deixe um espaço livre no inventário.
+_WG_Unicorn_Preserve_Weapon_Bonuses	Sua arma Sephira vai manter a refinação e os adicionais.
+_WG_Orc_Emblem_Reward	Você recebeu o Amuleto dos Amantes.
 _WG_Save_Failed_Quest_Was_Not_Completed	Falha ao salvar. A quest não foi concluída.
 
 # quest_rewards.go
@@ -599,6 +612,7 @@ _WG_Colosseum_Next_Wave	Próxima onda: %d/5. Contagem: %d segundos.
 _WG_Colosseum_Wave_Begun	Coliseu %c: a onda %d/5 começou.
 _WG_Colosseum_Started	O Coliseu %c começou. Os portões de entrada estão fechados.
 _WG_Colosseum_Combat_Begun	Coliseu %c: o combate começou! A onda 1/5 está ativa.
+_WG_Colosseum_Entry_Credit_Saved	Seu crédito de elixir está guardado para sua próxima entrada no Coliseu A.
 _WG_Killer_Mob	monstro
 _WG_Killer_Player	jogador
 _WG_Killed_By	!Você foi morto pelo %s %q.
@@ -838,6 +852,7 @@ _WG_City_War_Request_Expired_Speak_Collector	O pedido de guerra de cidades expir
 _WG_City_War_Target_Changed_Speak_Collector	O alvo da guerra de cidades mudou. Fale de novo com o coletor.
 _WG_Unknown_Item_Cannot_Traded	Um item desconhecido não pode ser trocado.
 _NN_NOT_TRANSITEM	Este item não pode ser trocado.
+_WG_Bound_Spirits_Seal_Cannot_Trade	Um Selo do Espírito com itens imóveis não pode ser trocado.
 _WG_Spirits_Seal_Has_No_Valid_Identity	O Selo do Espírito não tem identidade válida.
 _WG_Same_Spirits_Seal_Was_Offered_More	O mesmo Selo do Espírito foi oferecido mais de uma vez.
 
@@ -849,6 +864,7 @@ _WG_Mystic_Land_Claimed	Você já recebeu sua recompensa da Terra Mística.
 _WG_Mystic_Land_Reward	Você recebeu um amuleto com dois adicionais aleatórios.
 _WG_Crystal_Weapon_Requirements	Traga um cristal de cada um dos sete tipos e equipe uma arma.
 _WG_Crystal_Weapon_Rejected	Esta arma não pode receber adicionais dos cristais.
+_WG_Crystal_Weapon_Buff_Rejected	Os efeitos ativos impedem que Arma Mágica seja aplicada.
 _WG_Crystal_Weapon_Success	Sua arma recebeu novos adicionais aleatórios. Os cristais foram consumidos.
 _WG_Map_Fragments_Converted	Seus fragmentos de mapa do tesouro incompleto foram convertidos.
 _WG_Service_Not_Available_Yet	Este serviço ainda não está disponível. Seus itens foram preservados.
@@ -908,6 +924,12 @@ _WG_Dead_Do_Not_Rest_Here_I	Os mortos não descansam aqui. Abrirei o caminho enq
 _WG_Something_Stirs_Beneath_Graves_Worshipper_Calls	Algo se mexe sob as covas. Um adorador o chama. Depressa.
 _WG_Do_Not_Pity_Spirits_Friend_Pity	Não tenha pena dos espíritos, amigo. Tenha pena de quem os desperta.
 _WG_Kibita_Citizenship_Costs_Gold	Kibita: a cidadania custa 400.000 de gold.
+_WG_Citizenship_Requires_Gold	Você precisa de %d de gold para se tornar cidadão.
+_WG_Perzen_Requires_Normal_Bead	Traga uma Esfera da Sorte (N) ao Perzen.
+_WG_Perzen_Requires_Mystic_Bead	Traga uma Esfera da Sorte (M) ao Perzen.
+_WG_Perzen_Requires_Arcane_Bead	Traga uma Esfera da Sorte (A) ao Perzen.
+_WG_Perzen_Maximum_Level	Esta troca do Perzen está disponível até o nível %d.
+_WG_Perzen_Exchange_Unavailable	Esta troca do Perzen está indisponível.
 _WG_Now_Citizen_Drop_Bonus_Active	Agora você é cidadão. Bônus de drop ativo.
 _WG_Kibita_Cannot_Become_Citizen_Right_Now	Kibita: você não pode se tornar cidadão agora.
 _WG_Citizen_Kingdom_Never_Stranger_Anywhere	Um cidadão deste reino nunca é estranho em parte alguma dele.
@@ -1140,6 +1162,8 @@ _WG_Nightmare_Protected_NPC_ID_Twice	Um ID de NPC protegido do Pesadelo foi aloc
 _WG_City_War_Status	%d %s: dono=%d desafiante=%d lance=%d vitórias=%d
 _WG_Roll_Success	Sucesso: %d/%d
 _WG_Roll_Fail	Falha: %d/%d
+_WG_Arch_Stone_Conversion_Success	Conversão concluída. Sorteio %d. Chance %d%%.
+_WG_Arch_Stone_Conversion_Fail	Conversão falhou. Sorteio %d. Chance %d%%.
 _WG_Roll_Penalty_Success	Penalidade - Sucesso: %d/%d
 _WG_Roll_Penalty_Fail	Penalidade - Falha: %d/%d
 
@@ -1155,3 +1179,4 @@ _WG_Crystal_Event_Victory	Todos os cristais foram destruídos.
 _WG_Remove_Helmet_Before_Celestial	Retire o elmo antes de evoluir para Celestial.
 _WG_Fury_Unlock_Failed	A Pedra da Fúria falhou ao destravar o nível 90.
 _WG_Equip_Arcana_Base_Cythera	Equipe uma Cythera compatível com a composição Arcana.
+_WG_Bargain_Not_Enough_Mana	Você precisa de mais mana para usar Barganhar.

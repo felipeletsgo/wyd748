@@ -4,10 +4,12 @@ import (
 	"encoding/binary"
 	"strings"
 	"testing"
+	"time"
 
 	"wydgo/internal/account"
 	"wydgo/internal/model"
 	"wydgo/internal/net"
+	"wydgo/internal/wire"
 )
 
 // A ascensao e o UNICO caminho que produz homonimos: o Arch herda o nome do
@@ -28,9 +30,13 @@ func newDeleteWorld(t *testing.T, chars ...model.Char) (*World, *Player, *net.Se
 	session := net.NewTestSession(1, 64)
 	p := &Player{Session: session, Account: acc, CharSlot: -1}
 	w := &World{
-		store:     &craftStore{},
-		players:   map[*net.Session]*Player{session: p},
-		charNames: map[string]struct{}{},
+		store:           &craftStore{},
+		players:         map[*net.Session]*Player{session: p},
+		accountSessions: map[string]*net.Session{accountSessionKey(acc.Name): session},
+		charNames:       map[string]struct{}{},
+		commands:        make(chan command, 4),
+		authSlots:       make(chan struct{}, 2),
+		hashSlots:       make(chan struct{}, 1),
 	}
 	for _, ch := range chars {
 		if ch.Name != "" {
@@ -43,11 +49,30 @@ func newDeleteWorld(t *testing.T, chars ...model.Char) (*World, *Player, *net.Se
 // deleteCharacterPacket monta os 44 bytes do 0x211: Slot@12, MobName@16 e
 // Password@32.
 func deleteCharacterPacket(slot int, name, password string) []byte {
-	pkt := make([]byte, 44)
+	pkt := wire.Build(wire.OpDeleteCharacter, 0, 44)
+	binary.LittleEndian.PutUint16(pkt[:2], uint16(len(pkt)))
 	binary.LittleEndian.PutUint32(pkt[12:16], uint32(slot))
 	copy(pkt[16:32], name)
 	copy(pkt[32:44], password)
 	return pkt
+}
+
+func applyDeleteVerification(t *testing.T, w *World) {
+	t.Helper()
+	select {
+	case result := <-w.commands:
+		w.handle(result)
+	case <-time.After(5 * time.Second):
+		t.Fatal("character deletion did not return its verification result")
+	}
+}
+
+func handleDeleteRequest(t *testing.T, w *World, s *net.Session, pkt []byte) {
+	t.Helper()
+	w.handle(command{s: s, pkt: pkt})
+	if p := w.players[s]; p != nil && p.deleteRequest != nil {
+		applyDeleteVerification(t, w)
+	}
 }
 
 func nameIsTaken(w *World, name string) bool {
@@ -74,7 +99,7 @@ func TestDeletingOneTwinKeepsTheNameReserved(t *testing.T) {
 				model.Char{Name: "Felipe"}, // Arch, mesmo nome
 			)
 
-			w.onDeleteCharacter(session, deleteCharacterPacket(tt.slot, "Felipe", deleteTestPassword))
+			handleDeleteRequest(t, w, session, deleteCharacterPacket(tt.slot, "Felipe", deleteTestPassword))
 
 			if p.Account.Chars[tt.slot].Name != "" {
 				t.Fatalf("o slot %d nao foi apagado", tt.slot)
@@ -91,7 +116,7 @@ func TestDeletingOneTwinKeepsTheNameReserved(t *testing.T) {
 func TestDeletingLastCharacterFreesTheName(t *testing.T) {
 	w, _, session := newDeleteWorld(t, model.Char{Name: "Felipe"})
 
-	w.onDeleteCharacter(session, deleteCharacterPacket(0, "Felipe", deleteTestPassword))
+	handleDeleteRequest(t, w, session, deleteCharacterPacket(0, "Felipe", deleteTestPassword))
 
 	if nameIsTaken(w, "Felipe") {
 		t.Error("o nome continuou reservado depois de apagar o unico personagem que o usava")
@@ -106,7 +131,7 @@ func TestDeletingCharacterKeepsOtherNames(t *testing.T) {
 		model.Char{Name: "Outro"},
 	)
 
-	w.onDeleteCharacter(session, deleteCharacterPacket(0, "Felipe", deleteTestPassword))
+	handleDeleteRequest(t, w, session, deleteCharacterPacket(0, "Felipe", deleteTestPassword))
 
 	if nameIsTaken(w, "Felipe") {
 		t.Error("o nome apagado continuou reservado")
@@ -121,7 +146,7 @@ func TestDeletingCharacterKeepsOtherNames(t *testing.T) {
 func TestFailedDeletionKeepsTheNameReserved(t *testing.T) {
 	w, p, session := newDeleteWorld(t, model.Char{Name: "Felipe"})
 
-	w.onDeleteCharacter(session, deleteCharacterPacket(0, "Felipe", "senhaerrada"))
+	handleDeleteRequest(t, w, session, deleteCharacterPacket(0, "Felipe", "senhaerrada"))
 
 	if p.Account.Chars[0].Name != "Felipe" {
 		t.Fatal("o personagem foi apagado com a senha errada")

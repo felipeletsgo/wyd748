@@ -26,7 +26,7 @@ func TestClientBuildRejectsBeforeAuthentication(t *testing.T) {
 	}{
 		{"legacy zero", 748, 0},
 		{"legacy selector", 748, 1},
-		{"old revision", 748, wire.ClientBuildPrefix | (wire.MinimumClientBuildRevision - 1)},
+		{"retired 7.48 line", 748, 0x02EC0076},
 		{"wrong prefix", 748, 0x12340001},
 		{"retired v1 line", 748, 0x57470003},
 		{"wrong protocol", 769, wire.CurrentClientBuild},

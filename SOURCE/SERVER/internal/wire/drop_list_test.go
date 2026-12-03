@@ -52,6 +52,53 @@ func TestDropListResultWireLayout(t *testing.T) {
 	}
 }
 
+func TestDropListQuerySingleBitMasks(t *testing.T) {
+	for _, version := range []byte{DropListLegacy, DropListCatalog} {
+		for _, mode := range []byte{DropListMonsters, DropListItems} {
+			b := validDropQuery()
+			b[12], b[14] = version, mode
+			for id := range (len(b) - 88) * 8 {
+				bit := byte(1 << (id % 8))
+				b[88+id/8] = bit
+				q, ok := ParseDropListQuery(b)
+				want := mode == DropListItems && id > 0 && id < 6500
+				if ok != want || ok && q.Items[id/8] != bit {
+					t.Fatalf("version=%d mode=%d item=%d accepted=%v, want %v", version, mode, id, ok, want)
+				}
+				b[88+id/8] = 0
+			}
+		}
+	}
+}
+
+func BenchmarkOptimizationDropListQuery(b *testing.B) {
+	for _, tc := range []struct {
+		name string
+		mode byte
+		ids  []int
+		want bool
+	}{
+		{name: "monsters", mode: DropListMonsters, want: true},
+		{name: "items", mode: DropListItems, ids: []int{412, 6499}, want: true},
+		{name: "reserved_bit", mode: DropListItems, ids: []int{6527}},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			pkt := validDropQuery()
+			pkt[12], pkt[14] = DropListCatalog, tc.mode
+			for _, id := range tc.ids {
+				pkt[88+id/8] |= 1 << (id % 8)
+			}
+			b.ReportAllocs()
+			b.ResetTimer()
+			for range b.N {
+				if _, ok := ParseDropListQuery(pkt); ok != tc.want {
+					b.Fatalf("accepted=%v, want %v", ok, tc.want)
+				}
+			}
+		})
+	}
+}
+
 func TestDropListCatalogWire(t *testing.T) {
 	for _, scenario := range []struct {
 		mode      byte

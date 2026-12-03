@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "../../wire/FieldNoticeContract.h"
 #include "TMFieldScene.h"
 #include "SkillAttackRequest.h"
 #include "TMCamera.h"
@@ -166,14 +167,18 @@ int TMFieldScene::OnPacketCNFMobKill(MSG_CNFMobKill* pStd)
 	return 1;
 }
 
-int TMFieldScene::OnPacketSetHpMode(MSG_SetHpMode* pStd)
+int TMFieldScene::OnPacketSetHpMode(const MSG_STANDARD* packet)
 {
-	if (pStd->Mode / 10 == 1)
+	short mode{};
+	if (!packet || !field_notice::ReadHpMode(packet, packet->Size, mode))
+		return 0;
+
+	if (mode / 10 == 1)
 	{
 		g_pObjectManager->SetCurrentState(ObjectManager::TM_GAME_STATE::TM_SELECTCHAR_STATE);
 		return 1;
 	}
-	else if (pStd->Mode != 22)
+	else if (mode != 22)
 	{
 		if (m_pMessagePanel && !m_pMessagePanel->m_bVisible)
 		{
@@ -184,7 +189,7 @@ int TMFieldScene::OnPacketSetHpMode(MSG_SetHpMode* pStd)
 		g_pObjectManager->SetCurrentState(ObjectManager::TM_GAME_STATE::TM_SELECTSERVER_STATE);
 		return 1;
 	}
-	else if (pStd->Mode == 22)
+	else if (mode == 22)
 	{
 		if (m_pMyHuman && m_pMyHuman->m_stScore.Level < 1000)
 			m_pMyHuman->Die();
@@ -1480,7 +1485,8 @@ ExtractedFlow TMFieldScene::DispatchAttackSkillVisuals(MSG_Attack*& pAttack, con
 			break;
 		}
 	}
-	if (pAttack->SkillIndex == 97) // Conjure Cannon in 7.48.
+	// Conjure Cannon and Thorn Wall use the cast tile to set direction.
+	if (pAttack->SkillIndex == 97 || pAttack->SkillIndex == 98)
 		fAngle = atan2f((float)pAttack->TargetX - pAttacker->m_vecPosition.x, (float)pAttack->TargetY - pAttacker->m_vecPosition.y) + WydToRadian(90);
 	if (pAttacker->m_nClass != 44)
 		pAttacker->SetWantAngle(fAngle);
@@ -1977,23 +1983,14 @@ ExtractedFlow TMFieldScene::DispatchAttackSkillVisuals(MSG_Attack*& pAttack, con
 			}
 		}
 	}
-	else if (pAttack->SkillIndex == 98 || pAttack->SkillIndex == 99)
+	else if (pAttack->SkillIndex == 99 && pTarget && m_pEffectContainer)
 	{
-		// Native FUN_00489a3e also creates the fading character for Resurrection.
-		if (pTarget)
+		// Native Resurrection creates the fading character, light meshes and shade.
+		if (auto* pEffectSkinMesh = new TMEffectSkinMesh(
+			pTarget->m_nSkinMeshType, TMVector3{}, TMVector3{}, 0, nullptr))
 		{
-			bool bExpand = false;
-			if (pTarget->m_nClass == 4 || pTarget->m_nClass == 8)
-				bExpand = 1;
-
-			auto pEffectSkinMesh = new TMEffectSkinMesh(
-				pTarget->m_nSkinMeshType,
-				TMVector3(0.0f, 0.0f, 0.0f),
-				TMVector3(0.0f, 0.0f, 0.0f),
-				0,
-				nullptr);
-
-			if (pTarget && pTarget->m_cMount > 0 && pTarget->m_pMount)
+			const bool bExpand = pTarget->m_nClass == 4 || pTarget->m_nClass == 8;
+			if (pTarget->m_cMount > 0 && pTarget->m_pMount)
 			{
 				pEffectSkinMesh->m_nSkinMeshType = pTarget->m_nMountSkinMeshType;
 				memcpy(&pEffectSkinMesh->m_stLookInfo, &pTarget->m_stMountLook, sizeof(pTarget->m_stMountLook));
@@ -2032,29 +2029,11 @@ ExtractedFlow TMFieldScene::DispatchAttackSkillVisuals(MSG_Attack*& pAttack, con
 
 			m_pEffectContainer->AddChild(pEffectSkinMesh);
 		}
-		if (pAttack->SkillIndex == 99) // Resurrection in 7.48.
-		{
-			if (pTarget && m_pEffectContainer)
-				m_pEffectContainer->AddChild(new TMEffectLevelUp(TMVector3(
-					pTarget->m_vecPosition.x, pTarget->m_fHeight, pTarget->m_vecPosition.y), 1));
-			GetSoundAndPlay(156, 0, 0);
-			return ExtractedFlow::Next;
-		}
+		constexpr unsigned int dwColor = 0xAAAAAAAA;
+		const auto vecAnchor = pTarget->m_vecPosition;
+		const float fAnchorHeight = pTarget->m_fHeight;
 
-		unsigned int dwColor = 0xAAAAAAAA;
-
-		// An observer can see the caster without the wall: the server sends the
-		// hit to the caster's viewers and the wall spawn to the wall's viewers.
-		// Without a local wall, anchor the visual at the packet target tile.
-		TMVector2 vecAnchor{ (float)pAttack->TargetX + 0.5f, (float)pAttack->TargetY + 0.5f };
-		float fAnchorHeight = (float)GroundGetMask(vecAnchor) * 0.1f;
-		if (pTarget)
-		{
-			vecAnchor = TMVector2(pTarget->m_vecPosition.x, pTarget->m_vecPosition.y);
-			fAnchorHeight = pTarget->m_fHeight;
-		}
-
-		for(int i = -1; i < 2; i++)
+		for (int i = -1; i <= 1; ++i)
 		{
 			auto pEffectMesh = new TMEffectMesh(506, dwColor, 0.0f, 0);
 
@@ -2069,14 +2048,14 @@ ExtractedFlow TMFieldScene::DispatchAttackSkillVisuals(MSG_Attack*& pAttack, con
 			m_pEffectContainer->AddChild(pEffectMesh);
 		}
 
-		auto pShade = new TMShade(4, 118, 1.0f);
-
-		pShade->m_dwLifeTime = 8000;
-		pShade->SetColor(dwColor);
-		pShade->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
-		pShade->SetPosition(vecAnchor);
-
-		m_pEffectContainer->AddChild(pShade);
+		if (auto* pShade = new TMShade(4, 118, 1.0f))
+		{
+			pShade->m_dwLifeTime = 8000;
+			pShade->SetColor(dwColor);
+			pShade->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
+			pShade->SetPosition(vecAnchor);
+			m_pEffectContainer->AddChild(pShade);
+		}
 
 		GetSoundAndPlay(1, 0, 0);
 	}
@@ -2256,6 +2235,7 @@ ExtractedFlow TMFieldScene::DispatchAttackSkillVisuals(MSG_Attack*& pAttack, con
 					if (!QueueClientPacket(reinterpret_cast<char*>(&Msg), sizeof(Msg)))
 						{ extractedResult = 1; return ExtractedFlow::Return; }
 
+					m_pMyHuman->ClearSkillApproach();
 					m_pTargetHuman = nullptr;
 					if (!g_bRunning)
 						SetRunMode();

@@ -13,6 +13,7 @@ func TestSelectionFailureSignalsUseHeaderOnly748Envelope(t *testing.T) {
 	}{
 		{name: "already playing", packet: AlreadyPlaying(), opcode: OpAlreadyPlaying},
 		{name: "new character failed", packet: NewCharacterFail(), opcode: OpNewCharacterFail},
+		{name: "character entry failed", packet: CharacterLoginFail(), opcode: 0x119},
 	}
 
 	for _, tt := range tests {

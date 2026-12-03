@@ -62,6 +62,7 @@ type Overview struct {
 	Version         int         `json:"version"`
 	AsOf            time.Time   `json:"asOf"`
 	State           string      `json:"state"`
+	Partial         bool        `json:"partial,omitempty"`
 	UptimeSeconds   int64       `json:"uptimeSeconds"`
 	Online          int         `json:"online"`
 	Authenticated   int         `json:"authenticated"`
@@ -91,6 +92,7 @@ type Source interface {
 // AccountPresenceSource is an optional embedded-control capability. It checks
 // a bounded set of persisted account names in one World command, avoiding a
 // full or paginated player snapshot for the administrative directory.
+// A missing key means unknown presence. A present false value means offline.
 type AccountPresenceSource interface {
 	AccountPresence(context.Context, []string) (map[string]bool, error)
 }

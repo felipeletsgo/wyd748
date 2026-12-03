@@ -141,13 +141,53 @@ func TestCanonicalHpMpUsesOnlyUint32Resources(t *testing.T) {
 	}
 }
 
+func TestPlayerMobNamePreservesDistinctThirteenthLetters(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		tail byte
+	}{
+		{"TwelveLetterA", 0xC1},
+		{"TwelveLetterb", 0xE2},
+		{"TwelveLetter", 0},
+		{"Short", 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ch := model.Char{Name: tc.name, CP: -75}
+			owner := EnterWorld(9, 1, ch)
+			observer := CreateMobWithGuildRank(9, ch.Name, 20, 21, nil, nil, nil, nil, 2, 0, 0, ch.CP, 0)
+			if len(owner) != 2104 || len(observer) != 328 {
+				t.Fatal("player name changed an envelope size")
+			}
+			var prefix [12]byte
+			copy(prefix[:], tc.name)
+			for _, name := range [][]byte{owner[16:32], observer[18:34]} {
+				if string(name[:12]) != string(prefix[:]) || name[12] != CPNameByte(ch.CP) ||
+					name[13] != tc.tail || name[14] != 0 || name[15] != 0 {
+					t.Fatalf("unexpected name projection: %x", name)
+				}
+			}
+			selection := CharacterSelectionUpdate(OpCNFNewCharacter, 9, []model.Char{ch})
+			if got := string(selection[32 : 32+len(tc.name)]); got != tc.name {
+				t.Fatalf("selection name = %q", got)
+			}
+		})
+	}
+}
+
 func TestCanonicalCharListAndPresentationPackets(t *testing.T) {
 	ch := canonicalWireTestChar()
 	var cargo [model.MaxCargo]model.Item
 	cargo[3] = model.Item{Index: 4011}
+	cargo[125] = model.Item{Index: 4025, Eff: [6]byte{3, 6}}
 	b := CharList("account", []model.Char{ch}, cargo[:], 54321)
 	if len(b) != 2360 || ParseHeader(b).Type != OpCharList || binary.LittleEndian.Uint32(b[120:124]) != ch.Score.Attack {
 		t.Fatalf("CharList ABI: len=%d", len(b))
+	}
+	const lastCargoCell = 1304 + 125*8
+	if binary.LittleEndian.Uint16(b[lastCargoCell:lastCargoCell+2]) != 4025 ||
+		b[lastCargoCell+2] != 3 || b[lastCargoCell+3] != 6 ||
+		binary.LittleEndian.Uint32(b[2328:2332]) != 54321 {
+		t.Fatal("CharList lost the last visible Cargo cell or displaced Cargo gold")
 	}
 	trade := CreateMobTrade(5, "Shop", 102, 103, nil, ch.Score, "Store")
 	if len(trade) != 352 || ParseHeader(trade).Type != OpCreateMobTrade ||

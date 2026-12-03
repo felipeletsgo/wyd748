@@ -140368,3 +140368,22 @@
 	DestY:	1567
 	DestRange:	0
 	DestWait:	0
+
+// Unicornio exchanges starter weapons near the Training Camp entrance.
+# [16234]
+	MinuteGenerate:	0
+	MaxNumMob:	1
+	MinGroup:	0
+	MaxGroup:	0
+	Leader:	Unicornio
+	Follower:	Unicornio
+	RouteType:	0
+	Formation:	0
+	StartX:	2110
+	StartY:	2083
+	StartRange:	0
+	StartWait:	0
+	DestX:	2110
+	DestY:	2083
+	DestRange:	0
+	DestWait:	0

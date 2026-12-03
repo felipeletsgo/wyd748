@@ -12,8 +12,18 @@ func TestChannelMessagesReachOtherProcessesOfTheirChannel(t *testing.T) {
 	cleanup := func() { _, _ = conn.Exec(ctx, `DELETE FROM channel_messages WHERE source LIKE 'w9-test/%'`) }
 	cleanup()
 	t.Cleanup(cleanup)
-	since, err := st.ChannelMessageStart()
+	since, err := st.ChannelMessageStart(ctx)
 	if err != nil {
+		t.Fatal(err)
+	}
+	lateTx, err := conn.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lateTx.Rollback(ctx)
+	var lateID int64
+	if err := lateTx.QueryRow(ctx, `INSERT INTO channel_messages(source, target, kind, payload)
+		VALUES('w9-test/late', 2, 'chat.whisper', '{}') RETURNING id`).Scan(&lateID); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.PublishChannelMessages([]ChannelMessage{
@@ -24,7 +34,8 @@ func TestChannelMessagesReachOtherProcessesOfTheirChannel(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	messages, err := st.ReadChannelMessages("w9-test/b", 2, 0, since, 100)
+	query := ChannelMessageRead{Self: "w9-test/b", Channel: 2, Since: since, Limit: 100}
+	messages, _, err := st.ReadChannelMessagePage(ctx, query)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,25 +49,30 @@ func TestChannelMessagesReachOtherProcessesOfTheirChannel(t *testing.T) {
 	if len(kinds) != 2 || kinds[0] != "chat.global" || kinds[1] != "chat.whisper" {
 		t.Fatalf("channel 2 read %v", kinds)
 	}
-	// A later read past the last ID still returns recent messages, so a late
-	// commit is not lost; the reader skips IDs it delivered.
-	again, err := st.ReadChannelMessages("w9-test/b", 2, messages[1].ID, since, 100)
-	if err != nil || len(again) != 2 {
+	// The lower ID becomes visible only after newer messages reached the cursor.
+	if err := lateTx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	query.RecentThrough = messages[1].ID
+	again, _, err := st.ReadChannelMessagePage(ctx, query)
+	if err != nil || len(again) != 3 || again[0].ID != lateID || again[1].ID != messages[0].ID {
 		t.Fatalf("recent window read %d err=%v", len(again), err)
 	}
+	t.Logf("recent scan recovered committed ID %d below the delivered ID %d", lateID, query.RecentThrough)
 	// A reader that started later does not receive older messages.
-	later, err := st.ChannelMessageStart()
+	later, err := st.ChannelMessageStart(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if old, err := st.ReadChannelMessages("w9-test/b", 2, 0, later, 100); err != nil || len(old) != 0 {
+	query.Since, query.RecentThrough = later, 0
+	if old, _, err := st.ReadChannelMessagePage(ctx, query); err != nil || len(old) != 0 {
 		t.Fatalf("new reader received %d old message(s) err=%v", len(old), err)
 	}
 	if _, err := conn.Exec(ctx, `UPDATE channel_messages SET created_at = now() - interval '11 minutes'
 		WHERE source LIKE 'w9-test/%'`); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.CleanupChannelMessages(); err != nil {
+	if err := st.CleanupChannelMessages(ctx); err != nil {
 		t.Fatal(err)
 	}
 	var left int

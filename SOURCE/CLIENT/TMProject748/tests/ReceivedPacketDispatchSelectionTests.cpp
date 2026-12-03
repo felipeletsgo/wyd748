@@ -18,6 +18,11 @@ int RunReceivedPacketDispatchSelectionTests(int& checks)
           !IsRouteCorrectionAction(MSG_Action_Opcode, 1),
           "route correction cannot alias native stop or teleport effects");
 
+    check(IsCharacterSelectionReturn(23, 23), "the field recognizes its committed selection snapshot");
+    check(!IsCharacterSelectionReturn(23, 24) && !IsCharacterSelectionReturn(23, 0) &&
+          !IsCharacterSelectionReturn(0, 0) && !IsCharacterSelectionReturn(0x7532, 0x7532),
+          "a return snapshot must identify the active character, not a peer or account login");
+
     // Every envelope emitted during login/selection passes through the same
     // global boundary before the scenes' large casts.
     struct SelectionEnvelope { unsigned int opcode; std::size_t size; };
@@ -90,6 +95,7 @@ int RunReceivedPacketDispatchSelectionTests(int& checks)
         {MSG_CNFNewCharacter_Opcode, 1288},
         {MSG_CNFDeleteCharacter_Opcode, 1288},
         {MSG_CNFCharacterLogin_Opcode, 2104},
+        {MSG_CNFCharacterLoginFail_Opcode, 12},
         {MSG_CNFNewCharacterFail_Opcode, 12},
         {MSG_AlreadyPlaying_Opcode, 12},
         {MSG_CNFCharacterLogout_Opcode, 12},
@@ -288,11 +294,14 @@ int RunReceivedPacketDispatchSelectionTests(int& checks)
 
     int otherDelivered = 0;
     bytes[0] = 12;
-    check(received_packet::Dispatch({0x119, bytes, 12}, [&](const PacketView& frame) {
+    check(received_packet::Dispatch({MSG_CNFCharacterLoginFail_Opcode, bytes, 12}, [&](const PacketView& frame) {
         ++otherDelivered;
-        check(frame.data == bytes && frame.size == 12 && frame.opcode == 0x119,
-            "a named legacy consumer preserves its packet view");
-    }) && otherDelivered == 1, "a named header-only consumer requires a coherent frame");
+        check(frame.data == bytes && frame.size == 12 && frame.opcode == MSG_CNFCharacterLoginFail_Opcode,
+            "character entry rejection preserves its packet view");
+    }) && otherDelivered == 1, "character entry rejection delivers a coherent frame");
+    bytes[0] = 13;
+    check(!received_packet::CanDispatch({MSG_CNFCharacterLoginFail_Opcode, bytes, 13}),
+        "character entry rejection requires exactly the header");
 
     // The native city-war prompt is only the MSG_STANDARD (0x18D).
     std::array<char, sizeof(MSG_STANDARD) + 1> challengePrompt{};
@@ -327,7 +336,7 @@ int RunReceivedPacketDispatchSelectionTests(int& checks)
     // Consumer lower bounds protect existing casts without imposing an
     // unproven exact native size or rejecting future trailing fields.
     const SelectionEnvelope consumerMinimums[] = {
-        {0x7B1, 528}, {0x3B2, 32}, {0x1D0, 236}, {0x292, 18},
+        {0x3B2, 32}, {0x1D0, 236},
         {0x3A2, 24}, {0x2132, 32}, {0x457, 112}, {0x755, 24},
         {0x5000, 144}, {0x18A, 18}, {0x1D6, 28},
         {0x3A3, 16}, {0x3AC, 16}, {0x3A4, 16}, {0x3BB, 16}, {0x3CF, 16},
@@ -369,6 +378,54 @@ int RunReceivedPacketDispatchSelectionTests(int& checks)
         const bool hasExactContract = received_packet::ExpectedSize(contract.opcode) != 0;
         check(received_packet::Dispatch({contract.opcode, data, contract.size + 8}, receiveMinimum) == !hasExactContract, "lower bounds preserve extensions while exact contracts stay exact");
         check(packet.front() == static_cast<char>(0xCD) && packet.back() == static_cast<char>(0xCD), "consumer gate preserves adjacent-frame sentinels");
+    }
+
+    using namespace field_notice;
+    for (const auto& contract : {SelectionEnvelope{HpModeOpcode, NativeHpModeSize},
+         SelectionEnvelope{LongPanelOpcode, NativePanelSize}})
+    {
+        const bool hp = contract.opcode == HpModeOpcode;
+        const auto extended = hp ? ExtendedHpModeSize : ExtendedPanelSize;
+        for (std::size_t size = sizeof(MSG_STANDARD); size <= extended + 4; ++size)
+        {
+            const bool expected = size == contract.size || size >= extended;
+            std::vector<char> noticeBytes(size + 2, 'X');
+            auto* data = noticeBytes.data() + 1;
+            MSG_STANDARD header{};
+            header.Type = static_cast<unsigned short>(contract.opcode);
+            header.Size = static_cast<unsigned short>(size);
+            std::memcpy(data, &header, sizeof(header));
+            const short mode = hp ? -22 : 10;
+            if (expected && hp)
+                std::memcpy(data + (size == NativeHpModeSize ? 14 : 16), &mode, sizeof(mode));
+            if (expected && !hp)
+            {
+                std::memcpy(data + sizeof(header), &mode, sizeof(mode));
+                const auto nativeWidth = size == NativePanelSize ? NativeLineWidth : ExtendedLineWidth;
+                for (std::size_t i = 0; i < LineCount; ++i)
+                    data[16 + i * nativeWidth] = static_cast<char>('0' + i);
+            }
+            const auto snapshot = noticeBytes;
+            const PacketView view{contract.opcode, data, size};
+            check(received_packet::CanDispatch(view) == expected, "field notice admits only the two format ranges");
+            check(!received_packet::CanDispatch({0x119, data, size}), "field notice rejects mismatched opcode");
+            if (expected && hp)
+            {
+                short parsedMode{};
+                check(ReadHpMode(data, size, parsedMode) && parsedMode == mode, "signed HP mode uses the correct offset");
+            }
+            if (expected && !hp)
+            {
+                LongPanel panel{};
+                const std::size_t length = (size == NativePanelSize ? NativeLineWidth : ExtendedLineWidth) - 1;
+                bool correct = ReadLongPanel(data, size, panel) && panel.mode == mode;
+                for (std::size_t i = 0; i < LineCount; ++i)
+                    correct = correct && panel.lines[i][0] == static_cast<char>('0' + i) &&
+                        std::strlen(panel.lines[i]) == length;
+                check(correct, "four message lines use the correct stride and terminate inside the output");
+            }
+            check(noticeBytes == snapshot, "decoders preserve the received frame and its sentinels");
+        }
     }
 
     return failures;

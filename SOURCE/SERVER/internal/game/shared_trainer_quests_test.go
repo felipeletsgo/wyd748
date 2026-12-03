@@ -58,7 +58,7 @@ func TestSharedNativeTrainersKeepQuestRouting(t *testing.T) {
 			p.Char.Score.Level = 1
 			p.Char.Evolution = ""
 			p.Char.Inv = [64]model.Item{}
-			p.Char.Equip[6] = model.Item{Index: 701}
+			p.Char.Equip[6] = model.Item{Index: 816}
 			for i, item := range quest.Requires.Items {
 				p.Char.Inv[i] = model.Item{Index: item.Index}
 			}

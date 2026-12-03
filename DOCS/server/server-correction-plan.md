@@ -183,6 +183,11 @@ Affected paths: `internal/game/handlers.go`, `charstate.go`, admission and worke
 5. Release ownership through one cleanup path for failure, disconnect, shutdown and stale completion.
 6. Reject or defer duplicate entry requests without starting duplicate reads or consuming extra slots.
 
+Keep the session in the authentication phase during credential verification,
+previous-owner settlement, and the authoritative account reload. Character
+selection starts after the actor installs the fresh account. Disconnect
+cancels the waiting request or the reload claim owned by that session.
+
 Acceptance: hold reads while commands/ticks and another login progress in both channels.
 Race a successful trade/disconnect against authentication and prove the new session receives the latest durable inventory and gold.
 Cover recycled actor IDs, changed sanctions, late results and shutdown during every entry phase.
@@ -220,8 +225,14 @@ Affected paths: `internal/net/session.go`, listener configuration, visibility an
 Do not block the shared actor on network drain, discard required state or adopt an unbounded overflow buffer.
 Use measured memory to select a queue increase, if needed; capacity alone is not the complete correction.
 
-W3 source status: items 1, 2 and 5–8 are implemented with a recomputed view instead of a stored cursor.
-Item 3 keeps fail-closed enqueue; item 4 uses a free-space check before optional creations.
+W3 source status: the actor recomputes the current view for each deferred receiver.
+Admit each optional creation as one ordered sequence, including ongoing movement.
+Check packet slots and retained bytes under the same enqueue lock as required traffic.
+Open the visibility entry only after the full sequence enters the queue.
+Keep required traffic on the existing fail-closed path.
+Before a full refresh changes the spatial cell, reconcile the old observer
+window against the new position and runtime. Remove published avatars even if
+the reciprocal creation on the moving player's client was deferred.
 
 Acceptance: real TCP arrival at 0/50/100/200 nearby players, dense mobs, repeated teleports, Hell Gate and guild-war traffic.
 Add 300-player sustained traffic, slow reads, network blackholes, partial writes and consecutive scene changes.
@@ -257,14 +268,20 @@ Repeat reconciliation and login concurrently; assert one reward/payment, no stal
 Only affected participants may remain unavailable while the outcome is unresolved.
 
 W4 source status: items 5–8 run on the worker through the exact transaction ID before delivery.
-Startup now ends every backend of a previous game instance and waits for it before admission, so no
-old COMMIT can land after accounts are read. Account-only quarantines are rechecked by exact transaction
+Validate local world content for every enabled channel and reserve every game listener before
+fencing. The fence ends and waits for previous game backends in its ownership scope before
+the new process reads or restores authoritative state. The game listeners start serving
+after restoration. A TCP connection to a reserved socket alone does not confirm admission.
+Account-only quarantines are rechecked by exact transaction
 and released only on a final status. Items 1–4 use the per-attempt XID, PostgreSQL's commit status and the
 startup fence instead of an operation table; the
 [durable-record decision](critical-persistence-plan.md#w4-durable-record-decision-2026-11-01) records why.
-Item 9: a write of a shared object stays fenced until a restart reloads it. Item 10: staff with
-`game.persistence.recovery` list quarantines and request an audited exact-outcome check; no action
-unlocks without a final status.
+Item 9: a write of a shared object stays fenced until a restart reloads it.
+When a shared kill has an unresolved global drop inventory grant, its exact
+transaction status settles the event reservation. Shared objects and related
+accounts stay fenced. Ground drops count when the world registers the item.
+Item 10: staff with `game.persistence.recovery` list quarantines and request
+an audited exact-outcome check. Only account-only fences can release on a final status.
 
 ### D4: detect failed transport and reclaim the exact session
 
@@ -458,14 +475,25 @@ W8 source status (2026-11-01): steps 1 and 2 are implemented.
 - Storage: schema v15 adds `instance_runtime_state` and `instance_channel_state`; schema v16 adds
   `guild_rows` and `guild_registry_state`. Each migration runs in one transaction, rebuilds the
   aggregate from the new rows and refuses to finish unless it equals the original. The old
-  singleton rows stay and are exported after every committed write; the public guild view and
-  an older binary read them. `update-release.sh` removes the v16 and v15 markers before starting a
-  v14 binary.
+  singleton rows stay available for the public guild view and compatible rollback.
+  A committed write requests an export. The local writer keeps the newest request
+  for each artifact in overflow and drops superseded retries. This also covers the
+  single-process `Guilds.txt` export. `update-release.sh` removes the v16 and v15
+  markers before starting a v14 binary.
 - Instances: transitions, departures, rewards and room-exit writes declare the runtimes and
   globals that differ between their detached before and after states. Reservations, retained
   checks and installs cover only that scope. Rooms tick unless their own runtime is reserved;
   dirt is tracked per runtime and flushed as keyed writes. Entry stays whole-aggregate because
   it reads exclusive groups and other rooms; Gamble and Nightmare kill rewards also stay whole.
+  Disconnect releases a session with no room membership after its account save. For a room member,
+  disconnect keeps the account claim until the affected rows commit and the actor applies the
+  departure. A failure retains the session ownership. An unknown outcome also fences those rows.
+  A room move retains the previous stage, clocks, and player positions until acknowledgement.
+  The next wave holds entity IDs outside the live indexes. The move reserves its channel and
+  runtime even when the room has no durable row. A certified rejection releases the IDs and
+  leaves the transition ready to retry. An unknown outcome retains the runtime fence.
+  Shutdown saves eligible dirty rows and reports unresolved rows. A dirty whole aggregate still
+  requires all of its rows to be free before it can be saved.
 - Guilds: calendar changes, membership changes and joins declare their changed guilds and, when
   needed, the registry header. A guild referenced by a changed alliance or war joins the scope.
   Guild creation, treasury collection, kingdom capes and Kefra kills stay whole-registry.
@@ -535,15 +563,19 @@ tables; the rollback script resets the v17 marker.
 - Release: the lease ends with the account claim, but only after the account's critical writes
   settle. A quarantined account keeps its lease until verified recovery. A refused or cancelled
   admission ends the lease that its worker claimed.
-- Liveness: each process renews its heartbeat every 10 s. Each minute the first channel removes
-  this process's leases for accounts that it no longer holds and that are older than 30 s.
-- Restart: a process that fenced the previous game instances (W4) removes every other process and
-  its leases, so reconnecting players are not refused. A complete shutdown releases its leases; an
-  incomplete drain keeps them until they are stale.
-- Write fence: in a registered game process, every account write locks the accounts' lease rows
-  in its transaction. A lease of another live process rejects the write with a certified rejection
-  (W1 then closes the participant). The shared lock makes a takeover wait for the write, so the new
-  owner reads the committed state. Tools, panels and the player API do not register and are not fenced.
+- Liveness: each process updates its registered generation every 10 s. A missing row ends the
+  replaced process without a final save. The exit is successful so an `on-failure` supervisor
+  leaves the replacement running. Each minute the first channel removes this process's leases
+  for accounts that it no longer holds and that are older than 30 s.
+- Restart: exclusive registration revokes the replaced generations and their leases in one
+  transaction. A peer outside the fence scope can renew after a heartbeat outage. During shutdown, keep renewing
+  through the final save, then cancel and join the heartbeat. A complete drain deletes the process
+  and its leases in one transaction. An incomplete drain leaves them to expire.
+- Transaction fence: plain and ticket-based claims, ticket issue by a registered server, and
+  authoritative account writes first lock their live process generation. Account writes also lock
+  the account leases. Replacement waits for these transactions. A lost or expired generation, a
+  lost session lease, or another live owner rejects the write before commit. Unregistered tools,
+  panels and the player API use their separate write contracts.
 - Metrics: `world_account_lease_total` (`claimed`, `claim_refused`, `claim_failed`,
   `release_failed`, `reconcile_failed`, `heartbeat_failed`) and `postgres_account_lease_fenced_total`.
 
@@ -568,15 +600,21 @@ Historical prerequisites before phase 5 (completed by later phases and R5):
 
 #### W9 phase 2 status — durable channel tickets (2026-11-01, source only)
 
-Schema v18 adds `channel_tickets(token_hash, account_key, channel, slot, expires_at, consumed_by,
-consumed_session)` with one pending ticket per account. Only the SHA-256 hash of the token is stored.
+Schema v18 adds `channel_tickets` with one pending ticket per account. PostgreSQL stores the SHA-256
+hash of the token. Schema v21 adds the source process and session to mark an unactivated
+reservation. Existing active tickets retain their state. Rollback to v20 removes reservations
+before it lowers the schema marker.
 The cluster mode keeps its in-memory tickets; durable tickets apply to a World without a cluster that
 names its other channels with `WithRemoteChannels` (phase 5 configuration).
 
-- Source: the actor makes the token; a worker stores the ticket. The actor then rechecks the player
-  and submits the final account and character write. The client receives the token only after that
-  write commits, so the target cannot read the account earlier. A player who leaves during the issue,
-  a rejected final write or a closed source cancels the ticket; an uncancelled ticket expires in 30 s.
+- Source. A worker reserves the ticket against the current process and session lease. The actor
+  rechecks the player and submits the final account and character write. After commit, the worker
+  verifies the lease and activates the ticket for 30 seconds. The destination can consume it only
+  after activation.
+- Publication. The actor has 14 seconds from command ingress to queue the migration packet. This
+  leaves time for delivery and disconnect within the client's 15-second window. A rejected write,
+  failed activation, or late completion cancels the ticket. The actor retains the player on the
+  source if the session is live. A disconnect or a refused send also cancels the ticket.
 - Target: the login worker checks the ticket instead of the password. The lease claim consumes the
   ticket in the same transaction and takes the lease from the source even while the source is alive.
   The player enters the ticket's character slot. A replayed, expired or other-channel ticket is refused
@@ -585,11 +623,16 @@ names its other channels with `WithRemoteChannels` (phase 5 configuration).
   transfer of the player reports "busy".
 - Metrics: `world_account_lease_total` adds `ticket_claimed` and `ticket_refused`.
 
-Validation: store tests on PostgreSQL (lease move with a live source, replay, other account and
-channel, expiry, cancel, one consumer of four) and game tests (cancel when the player leaves or the
-final write fails, busy on a pending ticket). A two-process PostgreSQL test moves a player from
-channel 1 to channel 2 with the committed gold, refuses a plain login during the transfer, refuses
-the replayed token and keeps the target's lease after the source's late release.
+PostgreSQL tests cover v20 upgrade, lease loss, reservation visibility, expiry, cancellation,
+single use, and channel and account binding. Two independently owned channel fixtures hold the
+final PostgreSQL save, then check that the target loads the committed gold. They also verify
+activation after the reservation timestamp has expired, replay rejection, and preservation of the
+target lease during late source cleanup. Actor tests cover an activation error and a completion
+delivered after the client deadline.
+
+A local TCP test on PostgreSQL started two channel processes and held the account row during the
+source save. After commit, the target admitted the character and refused a replay. See
+[CL-002 validation](../bug-register.md#w9-process-replacement).
 
 #### W9 phase 3 status — versioned guild rows (2026-11-01, source only)
 
@@ -604,11 +647,20 @@ in one process and does not use it.
   unchecked when it was never read. A whole-registry write names every known guild. A changed row is
   a certified rejection (`ErrGuildRowConflict`); the producer's rejection path runs as for any other
   rejection. A commit advances the local versions.
+- Invitation: `/invite` binds the pending invitation to the guild's incarnation and expiry.
+  Guild creation stores a fresh incarnation in the existing JSON payload. Older guilds use their
+  name and creation time until dissolution. A committed dissolution invalidates pending invitations
+  in the shared registry. A peer reload also invalidates them when it removes or replaces that guild.
+  A versioned update checks the incarnation in PostgreSQL, including when a new guild reuses a row
+  version. The account and guild changes roll back together on a mismatch.
 - Notification: with `EnableGuildRowSync`, a committed guild write sends `wyd_guild_rows` with the
-  process name and the guild IDs. `ListenGuildRows` ignores its own process and reports the IDs; after
-  a lost connection it reconnects and reloads every row.
+  process name and the guild IDs. `ListenGuildRows` ignores its own process and reports peer IDs.
+  After the first successful `LISTEN` and each successful resubscription, request a full reload.
+  This covers commits between the previous registry read and the subscription.
 - Reload: a notification or a rejected write reads the rows off the actor. A newer row replaces the
-  local guild, a removed row removes it, and a row with a write in flight is reloaded after that write.
+  local guild. A removed row removes it. Defer a row while its write is in flight. If a local write
+  commits during a read, discard that read's result for the changed ID, including an omitted row.
+  Retry the affected IDs and apply unrelated rows from the same read.
 - Export: standalone channels rebuild `guild_state` and their configured `Guilds.txt` from the
   committed rows. A local commit, a peer notification or a periodic check triggers the export.
   PostgreSQL serializes exports. Each file is replaced atomically and an identical payload leaves
@@ -651,6 +703,13 @@ receives no private line.
 Staff overview, presence, kick and teleport, and the whisper offline notice, use requests with replies
 on the same outbox (phase 5 status).
 
+CL-004 updates the receiver. Commands and replies use independent ordered
+readers with one page in flight each. A full World queue can delay commands.
+The reply reader continues while the actor waits. Each forward read and its
+cursor share one database snapshot. The recent-arrival scan runs separately
+with a fixed upper ID and deduplicates delivered IDs. Cancellation reaches
+active database reads and command delivery.
+
 #### W9 phase 5 status — channel processes (2026-11-01, source and local acceptance)
 
 - Configuration: `channel_peers` (for example `2` in the channel 1 file) makes the process serve only
@@ -659,6 +718,8 @@ on the same outbox (phase 5 status).
 - Fence: a channel process is named `wydgo-game/ch<N>/<id>`. Its W4 startup fence and its exclusive
   registration end only the previous process of its channel and a previous whole-server process; a
   whole-server process still ends every game process.
+- Instances: a standalone process reads and writes only its configured channel's instance rows.
+  Confirm legacy row ownership before cutover. See [IN-009](../bug-register.md#in-009--standalone-channels-share-durable-instance-rows).
 - Names: character names were already unique in `character_names`. Schema v20 makes guild names unique
   in `guild_rows` with the same rule as the server (trimmed ASCII, case-insensitive).
 - Service: `tools/deployment/vps/wyd-game@.service` runs channel `%i` from `/etc/wyd-go/server-ch%i.txt`
@@ -679,9 +740,13 @@ process left channel 2 with its 10 sessions, and channel 2 admitted 5 new bots d
 The restarted channel 1 readmitted its bots in 3 s and refused 2 logins of accounts held by channel 2.
 Store tests also show that a restarted channel 1 ends only channel 1's old backends and leases.
 
+The 2026-11-29 overlap test started a second channel 1 process while the first was still serving.
+Channel 2 preserved its session and admitted a new one. The previous channel 1 generation lost its
+lease and exited. See [CL-001 validation](../bug-register.md#w9-process-replacement).
+
 Not done (cutover requirements):
 
-- Publication and cutover are not authorized. The cutover needs a release with schema v15–v20, two
+- Publication and cutover are not authorized. The cutover needs a release with schema v21, two
   configuration files, the unit template, a proxy route from the staff panel to one channel process,
   and an authorized restart that stops `wyd-game.service` first.
 - VPS measurements of two processes (memory, CPU, database connections) are pending.
@@ -739,6 +804,159 @@ report. A new mismatch needs its own reproduction and focused evidence query.
 Client-source corrections require the current client skill, focused tests and an affected-target build with `-NoDeploy`.
 Published client changes require a new mandatory revision, coordinated server minimum and patch verification before server activation.
 Client installation, execution and publication remain separate authorized stages.
+
+## Server source audit optimization plan
+
+Reviewed on 2026-11-30 against `main` at `95276538c` with the local corrections.
+The [audit closeout](../bug-register.md#server-audit-closeout) records the original
+54 opportunities. This plan assigns each one a next decision. It covers local
+implementation and validation when authorized. Classify internal changes as
+`MODERNIZACAO_COMPATIVEL` and use the existing validation gates below.
+
+### Evidence and priorities
+
+- **Persistence needs early measurement.** In the historical Windows loopback
+  run with 900 clients, the autosave worker-wait and execution p99 bucket bounds
+  were 250 ms and 25 ms. Worker wait included parked jobs. PostgreSQL averaged
+  0.75 cores in that run. The separate VPS Go profile reported inclusive CPU
+  in the writer, actor and persistence paths. Use each result only for its
+  workload and build. Per-statement SQL cost remains unmeasured.
+  [Load-test evidence](../../.agents/research/loadtest-900-pprof-20261119.md).
+- **PE-005 has a narrower scope.** The current store skips eligible identical
+  account and sidecar writes before opening a transaction. Count changed writes,
+  skips, actual SQL calls and waits before assigning priority to ledger work.
+  Treat projected queries per player and allocation rates as hypotheses.
+  [Current store path](../../SOURCE/SERVER/internal/store/postgres_player_state_batch.go).
+- **CL-004 and PE-045 reproduced blocking.** The outbox read full pages ahead
+  of delivery. Staff session issuance held its mutex during staff reads and
+  HTTP output. The phase 1 register links the paired evidence for both changes.
+  [Outbox regression](../../SOURCE/SERVER/internal/game/channel_outbox_dispatch_coverage_test.go).
+- **PE-027 has two scopes.** At admission the actor captures the account and
+  trade state and immediately compares fresh snapshots of that state. Keep the
+  producer hook at the same point and remove the repeated admission comparisons.
+  Keep identity, trade and snapshot checks at acknowledgement and rejection.
+  Revisit their cost only after measuring the remaining snapshots.
+  [Account mutation checks](../../SOURCE/SERVER/internal/game/critical_persistence_account_mutation.go).
+- **WF-002 belongs in step 2.** The list query validates its bitmap on the actor
+  before applying the query cooldown. Reduce work in the parser and keep the
+  cooldown in place. Check cost with isolated parser benchmarks and use existing
+  wire tests to verify the accepted bitmap boundaries.
+  [Drop-list parser](../../SOURCE/SERVER/internal/wire/drop_list.go).
+
+### Delivery order
+
+Start the baseline and bounded-delivery work independently. Submit each group
+as small changes with an identifiable result. Review a new profile after step 2
+before admitting the conditional work.
+
+The [phase 1 register](../bug-register.md#server-optimization-phase-1) holds
+the before-and-after measurements, validation and remaining acceptance.
+The [phase 2 register](../bug-register.md#server-optimization-phase-2) holds
+the matched local benchmarks, SQL decision, regression evidence and limits.
+
+| Order | IDs | Change and acceptance |
+| --- | --- | --- |
+| Baseline | All targeted work | Match build, content, topology, PostgreSQL settings and load. Measure by channel. Separate ramp, stable public load and event bursts. Include public activity alongside concurrent private rooms with overlapping coordinates. Measure a guild-war window separately so its work is visible. |
+| 1. Staff session lock | PE-045 | Keep staff reads, cookie headers and response writes outside the session mutex. Use capability data from the staff record validated by `login`. Stall response writes during login and anonymous `GET /api/v1/auth/session` issuance. Verify the actor's recheck progresses and session replacement, logout and revocation still work. |
+| 1. Outbox bounds | CL-004 | Bound page work and retained payloads. Keep reply polling independent of actor-queue backpressure. Preserve message order, bounded late-arrival scans and deduplication. Test sustained full pages, a reply beyond the first page, a full actor queue and cancellation during reads and delivery. Measure reply latency and oldest undelivered age. |
+| 1. Nightmare history | PE-010 | Define expiry from the schedule and the accepted recovery window. Prune only recognized timestamped occurrences via the channel's normal durable write path. Preserve active windows, windows across the hour and untimed keys. Test reload, rejection and bounded history under repeated windows. |
+| 2. Periodic actor work | PE-025, PE-029, PE-033 | Move the autosave bucket filter before reservation lookups. Iterate `account.Chars` by index in the write-fence scan and UID collection. Check for expiry before copying an account. Check guild calendar and migration eligibility before cloning. Measure by autosave slice, minute sweep and idle war heartbeat. Test expiry, retry and weekly reset transitions. |
+| 2. Potion admission | PE-024 | Check Cancellation, cooldown and the pure restore result before copying the account. Reuse the restore rules. Compare accepted and rejected auto-use. Preserve atomic item and HP/MP changes. |
+| 2. Account mutation admission | PE-027 | Run the existing producer hook at admission. Defer the Legendary ore rollback copy to the synchronous path. Compare accepted and rejected operations with and without reciprocal trade. Check hook rejection, delayed acknowledgement, certified refusal and rollback. |
+| 2. Drop-list parser | WF-002 | Validate bitmap rules by mode with byte checks. Preserve accepted versions, modes, item range and detail lookups. Keep the existing cooldown response and order. Compare parser time and allocations with the same fixtures. |
+| 2. Combat packets and loot | WF-001, PE-013 | Serialize widened packets into the final buffer. Compute the stable drop bonus once per kill and check timed fairy expiry at each decision. Measure allocation bytes per attack and work per eligible drop. Compare packet bytes, target order and the full reward sequence with fixed RNG. |
+| SQL decision in parallel | PE-005 | Run the PostgreSQL writer benchmark and measure the normal save path. Separate idle saves, active character changes with stable items and names, and real ledger mutations. Count skipped transactions and actual statements for each group. Group the dominant stage only if statement cost drives worker occupancy. Preserve fencing, versions, UID ownership, unique names, atomic rollback and COMMIT recovery. |
+
+For PE-025, use indexed iteration in `critical_persistence_fences.go` and
+`critical_persistence.go`. Compare CPU and reservations per autosave slice.
+Preserve the same participating UIDs and the same retry eligibility.
+
+Use the existing load-test metrics for paired measurements. Record command and
+tick latency, CPU, allocations and retained heap. Record the populations by
+channel and room so the comparison can reproduce the workload.
+[Load-test procedure](operations.md#run-the-load-test).
+
+For PE-005, exercise movement, HP or EXP changes while holding item and name
+ownership constant. Add per-stage SQL counts where current metrics leave a
+decision unresolved. Separate serialization, queueing, parking, pool wait, SQL
+execution and result application. Use observed statement counts for each group.
+[PostgreSQL benchmarks](../../SOURCE/SERVER/internal/store/postgres_hotpath_bench_test.go).
+
+### Conditional work
+
+The [phase 3 register](../bug-register.md#server-optimization-phase-3)
+holds the paired measurements, local validation and remaining conditions.
+The [phase 4 register](../bug-register.md#server-optimization-phase-4)
+holds the paired inventory measurements and local validation for PE-015
+and PE-023.
+The [phase 5 register](../bug-register.md#server-optimization-phase-5)
+holds the area combat and reward measurements and local validation.
+The [phase 6 register](../bug-register.md#server-optimization-phase-6)
+holds the identity lookup and runtime publication results.
+The [phase 7 register](../bug-register.md#server-optimization-phase-7)
+holds the keyed instance results and the separate standalone namespace finding.
+The [phase 8 register](../bug-register.md#server-optimization-phase-8)
+holds the guild combat, write planning and fixture results.
+The [phase 9 register](../bug-register.md#server-optimization-phase-9)
+holds the packet diagnostics, ingress and rate-limit results.
+The [phase 10 register](../bug-register.md#server-optimization-phase-10)
+holds the Hell Store measurements and PostgreSQL validation.
+The [optimization closeout](../bug-register.md#server-optimization-closeout)
+records the server-side disposition for all 54 entries.
+
+| Workload | IDs | Decision and acceptance |
+| --- | --- | --- |
+| Instance perception and refill | PE-009, PE-012 | Phase 3 covers the measured gains from local lookups and content reuse. |
+| Runtime publication | PE-019 | Implemented the measured gain in player packet fan-out. Resolve subject membership once per publication. Reconsider a persistent index change only if a remaining workload warrants it and every membership transition has coverage. |
+| Online character lookup | PE-011 | Implemented the batch repair lookup for Nightmare returns and war medals. Keep the normal first miss and preserve lookup recovery, retry and channel ownership. |
+| NPC template lookup | PE-016 | Implemented in phase 3. Reuse the boot-built name index for instance spawns and keep live definitions. |
+| Inventory and mutation admission | PE-015, PE-023 | Implemented in phase 4. Reduce copies and reuse volatile rule resolution. Preserve item identity, fallback and rollback. |
+| Area target selection | PE-017 | Implemented. Filter cone candidates before the typed sort. Keep primary target, distance and ID order, visibility, runtime and target limit. |
+| Kill reward accounts | PE-018 | Implemented. Collect distinct account pointers in one pass. Keep the loot owner first and preserve transaction participants. |
+| Character score and PvP target refresh | PE-020 | Implemented the measured score gain. Resolve equipment definitions once per calculation. Preserve publication after misses because timers can still change attributes. |
+| Instance persistence | PE-007 | Implemented keyed projections for dirty-row preparation, queueing and acknowledgement. Limit retained checks to affected runtimes. Full membership preparation remains conditional on a focused profile. See [IN-009](../bug-register.md#in-009--standalone-channels-share-durable-instance-rows) for standalone row ownership. |
+| War combat membership | PE-032 | Implemented. Resolve canonical membership once per player within each affected decision. |
+| Guild write planning | PE-034 | Implemented. Use temporary guild ID indexes for large proposals and preserve all participant keys, versions and retries. |
+| War fixtures | PE-035 | Measured and deferred. Keep the stable scans. The peak median saving was 31 µs per channel per second and added allocations. |
+| Output queue metrics | TR-002 | Measured and deferred. Keep the current histogram lookups at the recorded public packet rate. |
+| Inbound frame validation | TR-003 | Implemented. Resolve the canonical size once and format size descriptions only on rejection. |
+| Chat and login rate keys | PE-043 | Measured and deferred. Keep the current exact and shared key logic at the modeled chat rate. |
+| Hell Store | PE-040 | Implemented. Build ordered public category pools at World preparation. Preserve fixed draws and purchase settlement. |
+
+PE-027 admission is implemented. The [phase 3 settlement measurement](../bug-register.md#server-optimization-phase-3)
+quantified the existing comparator. Keep its normalization and settlement
+checks. Revisit only if a representative workload shows material cost.
+
+### Retained backlog
+
+This table records the phase 10 disposition. The
+[retained optimization review](../bug-register.md#retained-server-optimization-review)
+holds the current decision for each conditional entry.
+
+| IDs | Reconsider when |
+| --- | --- |
+| AU-001, PE-014, PE-042 | Web quota waits, staff file I/O in the actor, or party directory CPU show material cost. Preserve atomic quotas, immediate revocation and runtime visibility. |
+| CL-003, PE-003, PE-006, PE-008 | Ticket or sequence history grows materially, rollback exports dominate disk or database work, or recovery latency needs a bounded batch. Keep live tickets, write ordering and final-status proof. |
+| BO-004, ST-002, PE-044 | Startup or readiness is a measured bottleneck. Compare unchanged and changed content. |
+| ST-001, PE-021, PE-022, PE-026, PE-031, PE-039, PE-046 | Work on the owning feature creates a maintenance benefit, or a focused profile shows a meaningful cost. Preserve JSON recovery and fixture consumers, packet ownership and canonical output. |
+| PE-028, PE-038, PE-041 | Revisit only with a measured benefit and the existing behavior covered. Keep Asder taunt independent of attack cooldown, retain the rune sweep until replacement paths own cleanup, and preserve the two-draw lottery sequence. |
+| MV-003, PE-030, PE-037 | Keep the current partial gains. Schedule residual work only if reachability allocation, shop timer scans, or the inline PvP account list appears in a representative profile. |
+| PE-036 | Closed. The unreachable leader branch is absent. Keep the guild membership check. |
+
+### Acceptance and stop conditions
+
+Use individual, paired before-and-after runs. Record the build and source
+identity, workload, repetitions and variation. Advance a performance entry
+when its target metric improves beyond run variation and its behavior matches.
+For boundedness changes, reproduce backlog or retained-state growth and verify
+the bound under sustained load. Return changes with no measurable benefit to
+the backlog. Set practical thresholds after collecting the baseline.
+
+Keep evidence with each completed entry. Reuse relevant tests for closed bugs.
+Run the final shared gates once per integrated batch. Keep client acceptance
+separate for packet, visibility or displayed-result changes. Use real PostgreSQL
+for ledger, leasing, retention or distributed outbox checks. Record scope and
+pending acceptance in the [bug register](../bug-register.md#server-audit-closeout).
 
 ## Validation and delivery gates
 

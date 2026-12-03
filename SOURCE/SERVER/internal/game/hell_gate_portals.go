@@ -134,7 +134,7 @@ func (w *World) handleHellGatePortal(p *Player) bool {
 	if !inst.HardDeadline.IsZero() && !w.now().Before(inst.HardDeadline) {
 		return true
 	}
-	portal, ok := teleportAt(cfg.Portals, p.X, p.Y)
+	portal, ok := model.TeleportAt(cfg.Portals, p.X, p.Y)
 	if !ok || portal.DestX == 0 || portal.DestY == 0 {
 		return true
 	}

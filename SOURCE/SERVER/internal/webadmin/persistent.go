@@ -144,7 +144,7 @@ func (r *accountPersistentReader) Accounts(ctx context.Context, search, cursor s
 	}
 	search = strings.ToLower(strings.TrimSpace(search))
 	cursor = strings.ToLower(strings.TrimSpace(cursor))
-	if !validAccountDirectoryKey(search) || !validAccountDirectoryKey(cursor) || limit < 1 || limit > 50 {
+	if !store.ValidAccountDirectoryQuery(search, cursor, limit) {
 		return AccountDirectory{}, ErrInvalidAccountDirectory
 	}
 	if err := ctx.Err(); err != nil {
@@ -175,18 +175,4 @@ func (r *accountPersistentReader) Accounts(ctx context.Context, search, cursor s
 		result.Accounts = append(result.Accounts, entry)
 	}
 	return result, nil
-}
-
-func validAccountDirectoryKey(value string) bool {
-	if len(value) > 12 {
-		return false
-	}
-	for i := 0; i < len(value); i++ {
-		if value[i] < 'a' || value[i] > 'z' {
-			if value[i] < '0' || value[i] > '9' {
-				return false
-			}
-		}
-	}
-	return true
 }

@@ -5,6 +5,7 @@
 #include "DirShow.h"
 #include "ObjectManager.h"
 #include "CPSock.h"
+#include "../../application/SceneSafetyPolicy.h"
 #include "../../application/ports/PacketDispatch.h"
 #include "NewApp.h"
 #include "TMGlobal.h"
@@ -61,6 +62,7 @@ bool NewApp::SetNativeFullscreen(bool enabled)
 void NewApp::ForwardNativeMouse(HWND window, DWORD message, DWORD keys, int position)
 {
 	if (!m_pEventTranslator) return;
+	if (message == WM_RBUTTONUP) m_pEventTranslator->OnRMouseReleased();
 	RECT bounds{};
 	if (!GetClientRect(window, &bounds)) return;
 	const auto layout = ViewportLayout11::Fit(m_dwScreenWidth, m_dwScreenHeight, bounds.right, bounds.bottom);
@@ -85,7 +87,7 @@ HRESULT NewApp::MsgProc(HWND hWnd, DWORD uMsg, DWORD wParam, int lParam)
 	switch (uMsg)
 	{
 	case WM_SETCURSOR:
-		if (LOWORD(lParam) != HTCLIENT) return DefWindowProc(hWnd, uMsg, wParam, lParam);
+		if (LOWORD(lParam) != HTCLIENT) return DefWindowProcW(hWnd, uMsg, wParam, lParam);
 			return 0;
 	case WM_MOUSEMOVE:
 	case WM_LBUTTONUP:
@@ -138,7 +140,7 @@ HRESULT NewApp::MsgProc(HWND hWnd, DWORD uMsg, DWORD wParam, int lParam)
 	break;
 	case WM_KEYDOWN:
 	{
-		const ExtractedFlow extractedFlow = OnKeyDownMessage(wParam);
+		const ExtractedFlow extractedFlow = OnKeyDownMessage(wParam, (lParam & (1 << 30)) != 0);
 		if (extractedFlow == ExtractedFlow::Break)
 			break;
 	}
@@ -160,11 +162,20 @@ HRESULT NewApp::MsgProc(HWND hWnd, DWORD uMsg, DWORD wParam, int lParam)
 	}
 	break;
 	case WM_CHAR:
+	case WM_IME_CHAR:
 	{
-		if (m_pEventTranslator != nullptr && !m_pEventTranslator->m_bCtrl)
-			m_pEventTranslator->OnChar(static_cast<char>(wParam), static_cast<int>(lParam));
+		if (m_pEventTranslator != nullptr && !m_pEventTranslator->m_bCtrl && wParam != 0)
+		{
+			// The Unicode window supplies UTF-16. Commit only exact Windows-1252 bytes.
+			const wchar_t character = static_cast<wchar_t>(wParam);
+			char byte = 0;
+			BOOL substituted = FALSE;
+			if (WideCharToMultiByte(1252, WC_NO_BEST_FIT_CHARS, &character, 1,
+				&byte, 1, nullptr, &substituted) == 1 && !substituted)
+				m_pEventTranslator->OnChar(byte, static_cast<int>(lParam));
+		}
+		return 0;
 	}
-	break;
 	case WM_SYSKEYDOWN:
 	{
 		if (wParam == VK_RETURN && (lParam & (1 << 29)))
@@ -178,7 +189,7 @@ HRESULT NewApp::MsgProc(HWND hWnd, DWORD uMsg, DWORD wParam, int lParam)
 			if (!g_nKeyType && m_pEventTranslator != nullptr)
 				m_pEventTranslator->m_bAlt = 1;
 		}
-		else if (wParam == VK_F10 && m_pEventTranslator != nullptr)
+		else if (wParam == VK_F10 && m_pEventTranslator != nullptr && !(lParam & (1 << 30)))
 		{
 			m_pEventTranslator->OnKeyDown(VK_F10);
 		}
@@ -278,7 +289,7 @@ HRESULT NewApp::MsgProc(HWND hWnd, DWORD uMsg, DWORD wParam, int lParam)
 	break;
 	case WM_IME_SETCONTEXT:
 	{
-		return DefWindowProc(hWnd, uMsg, lParam == -1, -2147483634);
+		return DefWindowProcW(hWnd, uMsg, lParam == -1, -2147483634);
 	}
 	break;
 	case WM_LBUTTONDOWN:
@@ -320,7 +331,7 @@ HRESULT NewApp::MsgProc(HWND hWnd, DWORD uMsg, DWORD wParam, int lParam)
 	case WM_USER + 101:
 	{
 		if (m_pBGMManager != nullptr)
-			m_pBGMManager->OnEvent();
+			m_pBGMManager->OnEvent(lParam);
 	}
 	break;
 	case WM_CREATE:
@@ -345,20 +356,19 @@ HRESULT NewApp::MsgProc(HWND hWnd, DWORD uMsg, DWORD wParam, int lParam)
 		// were unreachable duplicates and skipped the native focus transition.
 		if (LOWORD(wParam) != WA_INACTIVE)
 		{
+			g_pApp->m_binactive = 1;
 			if (m_pEventTranslator != nullptr)
 				m_pEventTranslator->m_bAlt = 0;
 			if (m_pBGMManager != nullptr)
 				m_pBGMManager->SetVolume(0, m_pBGMManager->m_lBGMVolume);
-
-			g_pApp->m_binactive = 1;
 		}
 		else
 		{
+			g_pApp->m_binactive = 0;
 			if (m_pEventTranslator)
-				m_pEventTranslator->m_bAlt = 0;
+				m_pEventTranslator->ResetInputState();
 			if (m_pBGMManager)
 				m_pBGMManager->SetVolume(0, -10000);
-			g_pApp->m_binactive = 0;
 		}
 	}
 	break;
@@ -371,7 +381,7 @@ HRESULT NewApp::MsgProc(HWND hWnd, DWORD uMsg, DWORD wParam, int lParam)
 		break;
 	}
 
-	return DefWindowProc(hWnd, uMsg, wParam, lParam);
+	return DefWindowProcW(hWnd, uMsg, wParam, lParam);
 }
 
 // Extracted from NewApp::MsgProc; behavior is unchanged.
@@ -432,8 +442,7 @@ void NewApp::OnInputLanguageChange(HWND& hWnd)
 
 }
 
-// Extracted from NewApp::MsgProc; behavior is unchanged.
-ExtractedFlow NewApp::OnKeyDownMessage(DWORD& wParam)
+ExtractedFlow NewApp::OnKeyDownMessage(DWORD& wParam, bool wasDown)
 {
 	if (m_pEventTranslator == nullptr)
 		return ExtractedFlow::Break;
@@ -473,7 +482,8 @@ ExtractedFlow NewApp::OnKeyDownMessage(DWORD& wParam)
 		}
 	}
 
-	m_pEventTranslator->OnKeyDown(wParam);
+	if (!wasDown)
+		m_pEventTranslator->OnKeyDown(wParam);
 	return ExtractedFlow::Next;
 }
 
@@ -554,8 +564,8 @@ HRESULT NewApp::OnCloseMessage(HWND& hWnd)
 			return 0;
 		}
 
-		if (m_pTimerManager && g_dwStartQuitGameTime != 0
-			&& m_pTimerManager->GetServerTime() < g_dwStartQuitGameTime + 3000)
+		if (m_pTimerManager && scene_countdown::IsGateClosed(
+			m_pTimerManager->GetServerTime(), g_dwStartQuitGameTime, 3000))
 			return 0;
 	}
 

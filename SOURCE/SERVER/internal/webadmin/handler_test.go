@@ -35,20 +35,24 @@ func (s testAccounts) LoadAccount(name string) (*model.Account, error) {
 }
 
 type testControl struct {
-	actor string
-	err   error
+	actor   string
+	err     error
+	partial bool
 }
 
 func (c *testControl) Overview(_ context.Context, actor string, q control.Query) (control.Overview, error) {
 	c.actor = actor
-	return control.Overview{Version: 1, AsOf: time.Now().UTC(), State: "running", Online: 2, Authenticated: 3, Mobs: 128, Players: []control.Player{{UID: "fixture-1", Name: "Sentinela", Account: "fixture", Level: 120, Class: 1, X: 2100, Y: 2100}}, Matched: 1, Offset: q.Offset}, c.err
+	return control.Overview{Version: 1, AsOf: time.Now().UTC(), State: "running", Partial: c.partial, Online: 2, Authenticated: 3, Mobs: 128, Players: []control.Player{{UID: "fixture-1", Name: "Sentinela", Account: "fixture", Level: 120, Class: 1, X: 2100, Y: 2100}}, Matched: 1, Offset: q.Offset}, c.err
 }
 
 func (c *testControl) AccountPresence(_ context.Context, actor string, accounts []string) (map[string]bool, error) {
 	c.actor = actor
 	result := make(map[string]bool, len(accounts))
 	for _, accountName := range accounts {
-		result[strings.ToLower(accountName)] = strings.EqualFold(accountName, "fixture")
+		online := strings.EqualFold(accountName, "fixture")
+		if online || !c.partial {
+			result[strings.ToLower(accountName)] = online
+		}
 	}
 	return result, c.err
 }
@@ -151,8 +155,14 @@ func TestAccountDirectoryEndpoint(t *testing.T) {
 	if strings.Contains(strings.ToLower(w.Body.String()), "password") || !strings.Contains(logs.String(), `"action":"account_directory"`) {
 		t.Fatal("directory exposed credentials or was not audited")
 	}
+	w = request(h, "GET", "/api/v1/staff/accounts?search=DirectoryMaxA", "", cookie, "")
+	if w.Code != 200 || p.search != "directorymaxa" {
+		t.Fatalf("full character name did not reach the persistent reader: %d %q", w.Code, p.search)
+	}
 	for _, path := range []string{
 		"/api/v1/staff/accounts?search=inv%C3%A1lido",
+		"/api/v1/staff/accounts?search=DirectoryMaxAB",
+		"/api/v1/staff/accounts?cursor=directorymaxa",
 		"/api/v1/staff/accounts?limit=51",
 		"/api/v1/staff/accounts?limit=not-a-number",
 		"/api/v1/staff/accounts?limit=0",
@@ -188,6 +198,26 @@ func TestAccountDirectorySurvivesUnavailablePresence(t *testing.T) {
 	}
 	if got.PresenceAvailable || len(got.Accounts) != 1 || got.Accounts[0].Online {
 		t.Fatalf("unexpected directory without presence: %+v", got)
+	}
+}
+
+func TestStaffReadEndpointsFlagPartialResults(t *testing.T) {
+	h, _, controlSource, _ := newTestHandler(t)
+	controlSource.partial = true
+	p := h.cfg.Persistent.(*testPersistent)
+	p.directory.Accounts = append(p.directory.Accounts, AccountSummary{Username: "unconfirmed"})
+	cookie, _, _ := loginTest(t, h)
+
+	w := request(h, "GET", "/api/v1/staff/overview", "", cookie, "")
+	var overview control.Overview
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &overview) != nil || !overview.Partial || len(overview.Players) != 1 {
+		t.Fatalf("partial overview lost its flag or known row: %d %s", w.Code, w.Body.String())
+	}
+	w = request(h, "GET", "/api/v1/staff/accounts", "", cookie, "")
+	var directory AccountDirectory
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &directory) != nil || directory.PresenceAvailable ||
+		len(directory.Accounts) != 2 || !directory.Accounts[0].Online || directory.Accounts[1].Online {
+		t.Fatalf("partial presence did not preserve the online account: %d %s", w.Code, w.Body.String())
 	}
 }
 

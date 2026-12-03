@@ -2,60 +2,58 @@ package game
 
 import "wydgo/internal/model"
 
-func lootStackUnit(item model.Item) model.Item {
-	if itemAmountEffectSlot(item) >= 0 {
-		return item
-	}
-	for pair := 0; pair < 3; pair++ {
-		if item.Eff[pair*2] == 0 && item.Eff[pair*2+1] == 0 {
-			item.Eff[pair*2], item.Eff[pair*2+1] = effectAmount, 1
-			break
-		}
-	}
-	return item
-}
-
-// receiveLoot stages all inventory changes. A residual stack without a free
-// slot leaves the inventory unchanged, so ground fallback cannot duplicate it.
+// receiveLoot stages Gold Fairy merges until the full stack can fit. A
+// rejected placement leaves the inventory unchanged for ground fallback.
 func (w *World) receiveLoot(ch *model.Char, item model.Item, requested int) ([]int, bool) {
-	before := ch.Inv
-	staged := *ch
-	if ch.Equip[fairySlot].Index == goldFairyIndex && w.activeFairyBonus(ch) != (fairyBonus{}) {
-		rule, _, hasRule := w.volatiles.Rule(item.Index)
-		// Quest loot uses singleton drops but its reward handler consumes one unit.
-		singletonStackable := item.Index == 412 || item.Index == 413 || hasRule && rule.Action == "quest_reward" && rule.Consume
-		for i := 0; i < model.PlayerCarrySlots && item.Index != 0; i++ {
-			candidate, incoming := staged.Inv[i], item
-			if candidate.Index != item.Index {
-				continue
-			}
-			// An existing amount also establishes compatibility with quantities.
-			stackable := singletonStackable ||
-				itemAmountEffectSlot(item) >= 0 || itemAmountEffectSlot(candidate) >= 0 ||
-				itemAbility(item, w.items[item.Index], "EF_AMOUNT") > 0
-			if !stackable {
-				continue
-			}
-			candidate, incoming = lootStackUnit(candidate), lootStackUnit(incoming)
-			target, rest, ok := mergeStackItems(candidate, incoming)
-			if ok {
-				staged.Inv[i], item = target, rest
-			}
-		}
+	if item.Index == 0 {
+		return nil, true
 	}
-	if item.Index != 0 {
-		if requested >= 0 && requested < model.PlayerCarrySlots && staged.Inv[requested].Index == 0 {
-			staged.Inv[requested] = item
-		} else if addToInv(&staged, item) < 0 {
+	carry := ch.Inv[:model.PlayerCarrySlots]
+	if ch.Equip[fairySlot].Index != goldFairyIndex || w.activeFairyBonus(ch) == (fairyBonus{}) || !w.isStackableItem(item.Index) {
+		slot := placeReceivedLoot(carry, item, requested)
+		if slot < 0 {
 			return nil, false
 		}
+		return []int{slot}, true
+	}
+
+	var staged [model.PlayerCarrySlots]model.Item
+	copy(staged[:], carry)
+	rule, _, hasRule := w.volatiles.Rule(item.Index)
+	// Only powders, eligible quest loot, and catalog packs group without an existing amount.
+	allowsUnmarked := item.Index == 412 || item.Index == 413 || hasRule && rule.Action == "quest_reward" && rule.Consume ||
+		itemAbility(model.Item{}, w.items[item.Index], "EF_AMOUNT") > 0
+	for i := 0; i < model.PlayerCarrySlots && item.Index != 0; i++ {
+		candidate, incoming := staged[i], item
+		if candidate.Index != item.Index {
+			continue
+		}
+		if !allowsUnmarked && itemAmountEffectSlot(item) < 0 && itemAmountEffectSlot(candidate) < 0 {
+			continue
+		}
+		candidate, incoming = stackUnitWithAmount(candidate), stackUnitWithAmount(incoming)
+		target, rest, ok := mergeStackItems(candidate, incoming)
+		if ok {
+			staged[i], item = target, rest
+		}
+	}
+	if item.Index != 0 && placeReceivedLoot(staged[:], item, requested) < 0 {
+		return nil, false
 	}
 	var changed []int
-	for i := 0; i < model.PlayerCarrySlots; i++ {
-		if before[i] != staged.Inv[i] {
+	for i := range staged {
+		if carry[i] != staged[i] {
 			changed = append(changed, i)
 		}
 	}
-	ch.Inv = staged.Inv
+	copy(carry, staged[:])
 	return changed, true
+}
+
+func placeReceivedLoot(carry []model.Item, item model.Item, requested int) int {
+	if requested >= 0 && requested < len(carry) && carry[requested].Index == 0 {
+		carry[requested] = item
+		return requested
+	}
+	return addToCarry(carry, item)
 }

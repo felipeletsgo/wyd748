@@ -24,6 +24,8 @@ Implementation: `SOURCE/SERVER/internal/game/ground_rules.go`, `world.go`
   all nine cells hold items, the drop is refused ("There is no room to drop
   that item here.") instead of stacking. Cannon 746 keeps its exact cell. An
   item in another gameplay space (instance) does not occupy the cell.
+- **Public boss reward:** spread one unit per walkable cell in rings around
+  the defeated boss. Public items and permanent fixtures occupy their cells.
 - **Lifetime:** 2 minutes, then the item disappears for everyone. Permanent
   map objects never expire.
 - **Protection (owner decision, 2026-10-07):** for 60 seconds only the owner
@@ -34,7 +36,23 @@ Implementation: `SOURCE/SERVER/internal/game/ground_rules.go`, `world.go`
   party loses the right; one who joins it gains it. After 60 seconds the item
   is public until it disappears.
 - **Instances:** items created inside an instance are visible and collectable
-  only inside that instance, as before.
+  only inside that instance. Water releases its uncollected scroll to the
+  public world when the room closes. The original protection and expiry still
+  apply.
+
+## Water scroll recovery
+
+When the leader's Carry is full, the server saves the scroll with the Water
+completion in the channel's runtime row. The row keeps the item UID, cell,
+owner and original timers until pickup or expiry. Room closure keeps the
+claim and frees the room. A new room uses a different runtime ID while the
+claim remains.
+
+After a restart, an open room keeps the scroll private. A closed room's scroll
+appears in the public world. Recovery uses the normal free-cell search and
+retries blocked placement until expiry. During protection, the restored scroll
+accepts the owner and members of the owner's current party when the owner is
+online. Pickup commits the account update and claim removal together.
 
 The client sends `0x270` with slot hint zero for ground currency. The server
 credits the balance without using a Carry slot. For ordinary items, the

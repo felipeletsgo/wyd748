@@ -1,13 +1,50 @@
 package game
 
 import (
+	"bytes"
 	"encoding/binary"
 	"errors"
+	"path/filepath"
 	"testing"
 
+	"wydgo/internal/lang"
 	"wydgo/internal/model"
 	"wydgo/internal/wire"
 )
+
+func requireCommittedSelectionReturn(t *testing.T, p *Player, charID uint16) {
+	t.Helper()
+	expected := wire.CharList(p.Account.Name, p.Account.Chars, p.Account.Cargo[:], p.Account.CargoGold)
+	var gotSnapshot, gotLogout bool
+	for {
+		packet, ok := p.Session.DequeuePacketForTest()
+		if !ok {
+			break
+		}
+		if !wire.Decrypt(packet) {
+			t.Fatal("invalid outbound checksum")
+		}
+		header := wire.ParseHeader(packet)
+		switch header.Type {
+		case wire.OpCharList:
+			if gotSnapshot || gotLogout || header.ID != charID || len(packet) != len(expected) ||
+				!bytes.Equal(packet[wire.HeaderSize:], expected[wire.HeaderSize:]) {
+				t.Fatalf("incorrect committed selection snapshot: %+v", header)
+			}
+			gotSnapshot = true
+		case wire.OpCNFCharacterLogout:
+			if !gotSnapshot || gotLogout || header.ID != charID || len(packet) != wire.HeaderSize {
+				t.Fatalf("incorrect selection logout fallback: %+v", header)
+			}
+			gotLogout = true
+		case wire.OpCNFNewCharacter, wire.OpCNFDeleteCharacter:
+			t.Fatalf("committed return used a manual selection response: %#x", header.Type)
+		}
+	}
+	if !gotSnapshot || !gotLogout {
+		t.Fatalf("missing selection return packets: snapshot=%t logout=%t", gotSnapshot, gotLogout)
+	}
+}
 
 func putoutSealPacket(sourceType, sourcePos uint32, x, y uint16, name string) []byte {
 	pkt := make([]byte, 52)
@@ -41,6 +78,7 @@ func TestCelestialSealRoundTripUsesCargoAndCreatesNewCharacter(t *testing.T) {
 		ItemCodes: map[uint16]int{model.CelestialSealItem: 206},
 	}
 
+	charID := p.ID
 	w.onUseItem(p.Session, useItemPacket(0, 0))
 	if p.InWorld || p.Char != nil || len(p.Account.CelestialCapsules) != 1 ||
 		p.Account.Cargo[0].Index != model.CelestialSealItem ||
@@ -53,6 +91,7 @@ func TestCelestialSealRoundTripUsesCargoAndCreatesNewCharacter(t *testing.T) {
 		t.Fatalf("selo nao referencia a capsula: id=%d ok=%v capsule=%d", capsuleID, ok,
 			p.Account.CelestialCapsules[0].ID)
 	}
+	requireCommittedSelectionReturn(t, p, charID)
 
 	// Um personagem ativo diferente pode extrair o selo. O slot vazio deixado
 	// pelo Celestial é reutilizado pela nova ficha, como no DBSrv nativo.
@@ -75,6 +114,7 @@ func TestCelestialSealRoundTripUsesCargoAndCreatesNewCharacter(t *testing.T) {
 	w.playersByID[p.ID] = p
 	w.charNames = map[string]struct{}{"carrier": {}}
 
+	charID = p.ID
 	w.onPutoutSeal(p.Session, putoutSealPacket(placeInv, 0, 2100, 2100, "Restored"))
 	if p.InWorld || p.Char != nil || len(p.Account.CelestialCapsules) != 0 ||
 		p.Account.Chars[1].Inv[0].Index != 0 || p.Account.Chars[0].Name != "Restored" {
@@ -86,6 +126,7 @@ func TestCelestialSealRoundTripUsesCargoAndCreatesNewCharacter(t *testing.T) {
 		created.Gold != 0 || created.Equip[1].Index != 0 || created.Inv[0].Index != 0 {
 		t.Fatalf("ficha extraida perdeu semantica nativa: %+v", created)
 	}
+	requireCommittedSelectionReturn(t, p, charID)
 }
 
 func TestCelestialCapsuleRejectsNonEmptySealAndBadPutoutName(t *testing.T) {
@@ -131,6 +172,49 @@ func TestCelestialSealRollbackOnPersistenceFailure(t *testing.T) {
 		len(p.Account.CelestialCapsules) != 0 || p.Account.Cargo[0].Index != 0 {
 		t.Fatalf("falha de persistencia nao restaurou o estado: inWorld=%v char=%v inv=%+v capsules=%d cargo=%+v",
 			p.InWorld, p.Char, p.Char.Inv[0], len(p.Account.CelestialCapsules), p.Account.Cargo[0])
+	}
+}
+
+func TestCelestialSealingRejectsFilledSealInCarryBeforePersistence(t *testing.T) {
+	catalog, err := lang.Load(filepath.Join("..", "..", lang.DefaultDir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name      string
+		language  lang.Language
+		fullCargo bool
+		want      string
+	}{
+		{name: "english", language: lang.English, want: "Move filled Spirit's Seals to Cargo before sealing this character."},
+		{name: "portuguese and full cargo", language: lang.Portuguese, fullCargo: true,
+			want: "Mova os Selos do Espírito preenchidos para o Baú antes de selar este personagem."},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w, p, seal := celestialExtractionFixture(t)
+			WithMessages(catalog)(w)
+			WithLanguage(tc.language)(w)
+			p.Char.Evolution = "celestial"
+			p.Char.Inv[1] = model.Item{Index: model.CelestialSealItem}
+			w.items = map[uint16]model.ItemDef{model.CelestialSealItem: {Index: model.CelestialSealItem}}
+			w.volatiles = model.VolatileCatalog{
+				Items:     map[uint16]model.VolatileRule{model.CelestialSealItem: {Action: "celestial_capsule", Consume: true}},
+				ItemCodes: map[uint16]int{model.CelestialSealItem: 206},
+			}
+			if tc.fullCargo {
+				for slot := range model.PlayerCargoSlots {
+					p.Account.Cargo[slot] = model.Item{Index: 100}
+				}
+			}
+			before := p.Account.Cargo
+			w.onUseItem(p.Session, useItemPacket(1, 1))
+			if !p.InWorld || p.Char == nil || p.Char.Inv[0] != seal || p.Char.Inv[1].Index != model.CelestialSealItem ||
+				p.Account.Cargo != before || len(p.Account.CelestialCapsules) != 1 || w.store.(*craftStore).saves != 0 {
+				t.Fatal("filled seal rejection changed state or attempted persistence")
+			}
+			assertCriticalPickupPacket(t, p, wire.SendItem(p.ID, placeInv, 1, p.Char.Inv[1]))
+			assertCriticalPickupPacket(t, p, wire.MessagePanel(portugueseText(t, tc.want)))
+		})
 	}
 }
 

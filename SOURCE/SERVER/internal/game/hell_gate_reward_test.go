@@ -33,6 +33,45 @@ func hellGateRewardTestInstance(w *World, leader, member *Player, now time.Time)
 	return inst
 }
 
+func TestRestoreHellGateKeepsPendingDefenseWithoutRebuildingCombat(t *testing.T) {
+	w, leader, member, backend, clock := instanceTestWorld()
+	claimCriticalTestPlayers(t, w, leader, member)
+	inst := hellGateRewardTestInstance(w, leader, member, clock.Now())
+	w.mobsByID[900] = &Mob{ID: 900, HP: 1, InstanceID: inst.RuntimeID}
+	member.InWorld = false
+	backend.err = errors.New("injected reward write rejection")
+	startExp := leader.Char.Exp
+	if !w.tickHellGate(inst, clock.Now()) || inst.RewardGranted || leader.Char.Exp != startExp {
+		t.Fatal("rejected settlement did not retain the defense for retry")
+	}
+	snapshot := w.instanceStateSnapshot()
+	if len(snapshot.Instances) != 1 || len(snapshot.Instances[0].HellGatePendingRewards) != 1 ||
+		snapshot.Instances[0].HellGatePendingRewards[0].CharacterUID != leader.Char.UID {
+		t.Fatalf("snapshot did not preserve only the online recipient: %+v", snapshot.Instances)
+	}
+	// An ordinary expired protection snapshot cannot prove survival.
+	legacyState := snapshot.Clone()
+	legacyState.Instances[0].State = "protection"
+	legacy, _ := coverageRestoreWorld(legacyState, inst.Config)
+	if err := legacy.restoreInstanceState(); err != nil || len(legacy.itemInstances) != 0 {
+		t.Fatalf("unproven legacy defense restored: %v", err)
+	}
+	// A persisted result survives even when the old room template is absent.
+	restart, _ := coverageRestoreWorld(snapshot)
+	if err := restart.restoreInstanceState(); err != nil {
+		t.Fatal(err)
+	}
+	restored := restart.itemInstances[inst.RuntimeID]
+	if restored == nil || restored.RewardGranted || len(restart.mobsByID) != 0 {
+		t.Fatalf("restart lost the pending defense or respawned combat actors: %+v", restored)
+	}
+	if !restart.tickHellGate(restored, clock.Now()) || !restored.RewardGranted ||
+		len(restored.HellGatePendingRewards) != 0 || len(restart.hellGateRewards) != 1 ||
+		restart.hellGateRewards[0].CharacterUID != leader.Char.UID {
+		t.Fatal("template-free settlement changed the eligible recipient")
+	}
+}
+
 func TestPrepareHellGateExperienceRejectsInvalidIdentityAndZeroReward(t *testing.T) {
 	for _, test := range []struct {
 		name   string

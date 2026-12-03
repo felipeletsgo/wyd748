@@ -91,6 +91,13 @@ func TestSavePremiumCatalogCoversValidationAuthorizationPersistenceAndStaleReloa
 	if _, err := w.SavePremiumCatalog(context.Background(), "operator", command, func() bool { return true }); err == nil {
 		t.Fatal("catalog save error was hidden")
 	}
+	backend.saveErr = store.ErrPremiumCatalogExhausted
+	if result, err := w.SavePremiumCatalog(context.Background(), "operator", command, func() bool { return true }); err != nil || result.Code != "unavailable" {
+		t.Fatalf("exhausted catalog returned result=%+v err=%v", result, err)
+	}
+	if len(w.commands) != 0 {
+		t.Fatal("an unsuccessful edit queued a catalog notification")
+	}
 
 	backend.saveErr = nil
 	backend.saved = store.PremiumCatalog{Version: 4, UpdatedBy: "operator", Entries: backend.entries}

@@ -1,5 +1,8 @@
 #include "pch.h"
 #include "../../application/SceneSafetyPolicy.h"
+#include "../../application/FieldCoinInputPolicy.h"
+#include "../../application/SkillRequestPolicy.h"
+#include "../../game/entities/DeathMotionPolicy.h"
 #include "TMFieldScene.h"
 #include "FieldActionPolicy.h"
 #include "TMGround.h"
@@ -102,34 +105,42 @@ int TMFieldScene::CheckMerchant(TMHuman* pOver)
 
 void TMFieldScene::SetVisibleShop(int bShow, bool showPanels)
 {
-	// Keep the premium context reserved until the server settles the purchase.
-	if (m_premiumNellPending) return;
-	m_premiumNell.Close();
+	// Keep the browser purchase reserved until the server settles it.
+	if (bShow && m_premiumNellPending)
+		return;
+	if (!m_premiumNellPending)
+		m_premiumNell.Close();
 	SGridControl::m_sLastMouseOverIndex = -1;
-	// The 7.48 shop and inventory are one-page legacy panels.  Keep the modern
-	// grid state but avoid four-page inventory and optional store dereferences.
-	if (bShow)
+	const bool panelsVisible = bShow && showPanels && m_pShopPanel;
+	const bool wasVisible = m_pShopPanel && m_pShopPanel->IsVisible();
+	if (panelsVisible)
 	{
-		// Native FUN_004481C5 closes AutoTrade before showing the paired Shop
-		// and Inventory roots. AutoTrade is allowed to keep its own 280/530 layout.
-		if (m_pAutoTrade && m_pAutoTrade->IsVisible() == 1)
-			SetVisibleAutoTrade(0, 0);
+		CloseInventoryPeers(m_pShopPanel);
 		PositionCompatShopPanels();
+		if (m_pCPanel)
+			m_pCPanel->SetVisible(0);
 	}
-	const int panelsVisible = bShow && showPanels;
-	if (m_pGridInv)
-		m_pGridInv->m_eGridType = panelsVisible ? TMEGRIDTYPE::GRID_SELL : TMEGRIDTYPE::GRID_DEFAULT;
-	if (m_pShopPanel)
+	else if (wasVisible)
+	{
+		if (m_nCoinMsgType == 11 || m_nCoinMsgType == 12)
+			SetInVisibleInputCoin();
+		if (m_pMessageBox && m_pMessageBox->IsVisible() && m_pMessageBox->m_dwMessage == 890)
+			CancelFieldConfirmation();
+	}
+	if (panelsVisible || wasVisible)
+	{
+		SetInventoryGridType(panelsVisible ? TMEGRIDTYPE::GRID_SELL : TMEGRIDTYPE::GRID_DEFAULT);
 		m_pShopPanel->SetVisible(panelsVisible);
-	if (m_pInvenPanel)
-		m_pInvenPanel->SetVisible(panelsVisible);
-	if (bShow && m_pCPanel)
-		m_pCPanel->SetVisible(0);
+		if (m_pInvenPanel)
+			m_pInvenPanel->SetVisible(panelsVisible);
+	}
 	if (!bShow)
 	{
-		g_pObjectManager->m_RMBShopOpen = 0;
+		if (g_pObjectManager)
+			g_pObjectManager->m_RMBShopOpen = 0;
 		m_bEventCouponOpen = 0;
-		m_premiumShop.Close();
+		if (!m_premiumNellPending)
+			m_premiumShop.Close();
 	}
 	GetSoundAndPlay(51, 0, 0);
 	return;
@@ -138,24 +149,17 @@ void TMFieldScene::SetVisibleShop(int bShow, bool showPanels)
 void TMFieldScene::SetVisibleHellGateStore(int bShow)
 {
 	// Optional resources may omit the store; the shipped FieldScene2 binds 6185.
-	if (!m_pHellgateStore)
+	if (!m_pHellgateStore || (!bShow && !m_pHellgateStore->IsVisible()))
 		return;
-	if (m_pInputGoldPanel && m_pInputGoldPanel->IsVisible() == 1)
-		SetInVisibleInputCoin();
 	if (bShow == 1 && m_pSkillPanel && m_pSkillPanel->m_bVisible == 1)
 		SetVisibleSkill();
 	if (bShow == 1 && m_pCPanel && m_pCPanel->m_bVisible == 1)
 		SetVisibleCharInfo();
-	if (bShow == 1 && m_pCargoPanel && m_pCargoPanel->m_bVisible == 1)
-		SetVisibleCargo(1);
-	if (bShow == 1 && m_pCargoPanel1 && m_pCargoPanel1->m_bVisible == 1)
-		SetVisibleCargo(1);
-	if (bShow == 1 && m_pAutoTrade && m_pAutoTrade->m_bVisible == 1)
-		SetVisibleAutoTrade(0, 0);
 	if (bShow == 1)
 	{
-		if (m_pInvenPanel && !m_pInvenPanel->m_bVisible)
-			SetVisibleInventory();
+		CloseInventoryPeers(m_pHellgateStore);
+		if (m_pInvenPanel)
+			m_pInvenPanel->SetVisible(1);
 		if (m_pHellStoreDesc)
 			LoadMsgText2(m_pHellStoreDesc, (char*)"UI\\hellStoredesc.txt", 0, 20);
 
@@ -166,18 +170,21 @@ void TMFieldScene::SetVisibleHellGateStore(int bShow)
 	}
 	else
 	{
-		if (m_pInvenPanel && m_pInvenPanel->m_bVisible == 1)
-			SetVisibleInventory();
-
+		if (m_nCoinMsgType == 11 || m_nCoinMsgType == 12)
+			SetInVisibleInputCoin();
 		g_pDevice->m_nWidthShift = 0;
 		m_pHellgateStore->SetVisible(0);
+		if (m_pInvenPanel)
+			m_pInvenPanel->SetVisible(0);
 		m_dwHellStoreID = 0;
 		m_nHellStoreValue = 0;
-		SetInventoryGridType(TMEGRIDTYPE::GRID_DEFAULT);
-		SetEquipGridState(1);
-	}
-	if (!bShow)
-	{
+		SetGridState();
+		if (m_pMessageBox && m_pMessageBox->IsVisible())
+		{
+			const auto message = m_pMessageBox->m_dwMessage;
+			if (message == 890 || (message >= TMB_HELLSTORE_SELECT_1 && message <= TMB_HELLSTORE_SELECT_4))
+				CancelFieldConfirmation();
+		}
 		for (int i = 0; i < 4; ++i)
 		{
 			auto pBtnHellStore = (SButton*)m_pControlContainer->FindControl(i + 6193);
@@ -197,7 +204,7 @@ int TMFieldScene::OnPacketShopList(MSG_STANDARD* pStd)
 	{
 		// A resource failure can leave the merchant grid unbound when the
 		// packet arrives. Do not change coupon or shop state in that case.
-		if (m_premiumNellPending) return 0;
+		if (m_premiumNellPending || !IsNpcInInteractionRange(m_sShopTarget)) return 0;
 		if (!m_pGridShop)
 		{
 			WYD748_DiagnosticsLog("merchant grid missing for ShopList\r\n");
@@ -313,6 +320,8 @@ int TMFieldScene::OnPacketShopList(MSG_STANDARD* pStd)
 	}
 	else if (pShopList->ShopType == 3)
 	{
+		if (!IsNpcInInteractionRange(m_sShopTarget))
+			return 0;
 		// The native 7.48 window is composed of independently bound controls.
 		// Reject a damaged/incomplete resource tree instead of dereferencing the
 		// first missing child and terminating the process inside packet dispatch.
@@ -593,6 +602,8 @@ int TMFieldScene::OnPacketPremiumShopState(MSG_STANDARD* packet)
 	if (!packet || !g_pObjectManager || packet->ID != g_pObjectManager->m_dwCharID ||
 		!premium_shop::Parse(packet, packet->Size, state, categories))
 		return 0;
+	if (state.Kind == premium_shop::KindOpen && !IsNpcInInteractionRange(m_sShopTarget))
+		return 0;
 	m_premiumShop.Apply(state, categories);
 	if (state.Kind == premium_shop::KindOpen && m_premiumShop.Open && !m_premiumNellPending)
 	{
@@ -654,9 +665,6 @@ void TMFieldScene::TickPremiumNell()
 	const auto action = m_premiumNell.Poll();
 	if (action.Kind == premium_nell::ActionKind::Ready)
 	{
-		if (m_pShopPanel) m_pShopPanel->SetVisible(0);
-		if (m_pInvenPanel) m_pInvenPanel->SetVisible(0);
-		if (m_pGridInv) m_pGridInv->m_eGridType = TMEGRIDTYPE::GRID_DEFAULT;
 		RefreshPremiumNell();
 	}
 	else if (action.Kind == premium_nell::ActionKind::Failed)
@@ -679,6 +687,11 @@ void TMFieldScene::TickPremiumNell()
 	}
 	else if (action.Kind == premium_nell::ActionKind::Buy && !m_premiumNellPending)
 	{
+		if (!IsNpcInInteractionRange(m_sShopTarget))
+		{
+			CloseActorInteractions(m_sShopTarget);
+			return;
+		}
 		premium_shop::WebBuy request{};
 		if (!m_premiumShop.MakeBuy(static_cast<unsigned short>(m_pMyHuman->m_dwID), action.Slot, 0, request.Purchase))
 		{
@@ -697,4 +710,89 @@ void TMFieldScene::TickPremiumNell()
 		})) m_premiumNellResult = 9;
 		RefreshPremiumNell();
 	}
+}
+void TMFieldScene::CloseInteractionsOnDeath()
+{
+	m_pendingPortalItem.Cancel();
+	m_pendingChallengeNPC = 0;
+	if (m_pPotalPanel && m_pPotalPanel->IsVisible())
+		CancelPortalSelection();
+	CloseActorInteractions(m_sShopTarget);
+	CloseInventoryPeers(m_pMyHuman && m_stAutoTrade.TargetID == m_pMyHuman->m_dwID ? m_pAutoTrade : nullptr);
+	if (m_pMessageBox && (m_pMessageBox->m_npcTarget ||
+		(m_pMessageBox->m_dwMessage != 11 && m_pMessageBox->m_dwMessage != death_motion::ResurrectionSkill)))
+		CancelFieldConfirmation();
+}
+
+bool TMFieldScene::IsNpcInInteractionRange(unsigned int npcID, int range) const
+{
+	if (!npcID || !m_pMyHuman || m_pMyHuman->m_cDie || !g_pObjectManager)
+		return false;
+	const auto npc = g_pObjectManager->GetHumanByID(npcID);
+	if (!npc || npc->m_cDie || npc->m_dwDelayDel)
+		return false;
+
+	// Match the current server limit for NPC interaction. The server still
+	// validates its own coordinates and visibility when it processes a request.
+	const auto& player = m_pMyHuman->m_vecPosition;
+	const auto& target = npc->m_vecPosition;
+	return std::abs(static_cast<int>(player.x) - static_cast<int>(target.x)) <= range &&
+		std::abs(static_cast<int>(player.y) - static_cast<int>(target.y)) <= range;
+}
+
+void TMFieldScene::TickNpcInteractions()
+{
+	const auto now = timeGetTime();
+	if (now - m_lastNpcInteractionCheck < 200)
+		return;
+	m_lastNpcInteractionCheck = now;
+	const unsigned int owners[]{m_sShopTarget, m_dwHellStoreID, m_mixNpcTarget, m_pendingChallengeNPC,
+		m_pCargoPanel && m_pCargoPanel->IsVisible() ? m_dwCargoID : 0,
+		m_pMessageBox && m_pMessageBox->IsVisible() ? m_pMessageBox->m_npcTarget : 0};
+	for (const auto owner : owners)
+	{
+		if (owner && !IsNpcInInteractionRange(owner))
+			CloseActorInteractions(owner);
+	}
+	if (m_donationNpcTarget && !IsNpcInInteractionRange(m_donationNpcTarget, RuneDonationRange))
+		CloseActorInteractions(m_donationNpcTarget);
+}
+
+void TMFieldScene::CloseActorInteractions(unsigned int actorID)
+{
+	if (!actorID)
+		return;
+	if (m_pendingChallengeNPC == actorID)
+		m_pendingChallengeNPC = 0;
+	if (m_pMessageBox && m_pMessageBox->IsVisible() && m_pMessageBox->m_npcTarget == actorID)
+		CancelFieldConfirmation();
+	if (m_donationNpcTarget == actorID && m_nCoinMsgType == coin_input::kRuneDonationMode)
+		SetInVisibleInputCoin();
+	if (m_mixNpcTarget == actorID)
+		SetVisibleNativeMix(m_mixNpcPanel, 0);
+	if (m_dwCargoID == actorID)
+	{
+		m_dwCargoID = 0;
+		const auto* mob = g_pObjectManager ? &g_pObjectManager->m_stMobData : nullptr;
+		const bool hasBackpack = mob && m_pMyHuman && !m_pMyHuman->m_cDie && mob->Class == 3 &&
+			(mob->LearnedSkill[0] & (1u << (skill_request::BackpackSkill - 72))) != 0;
+		if (!hasBackpack)
+			SetVisibleCargo(0);
+	}
+	if (m_sShopTarget == actorID)
+		m_sShopTarget = 0;
+	if (m_pGridSkillMaster && m_pGridSkillMaster->m_dwMerchantID == actorID && m_pSkillMPanel && m_pSkillMPanel->IsVisible())
+		SetVisibleSkillMaster();
+	if (m_pGridShop && m_pGridShop->m_dwMerchantID == actorID &&
+		((m_pShopPanel && m_pShopPanel->IsVisible()) || m_premiumNell.IsOpen() || m_premiumShop.Open))
+	{
+		if (m_premiumNellPending)
+			m_premiumNell.Close();
+		SetVisibleShop(0);
+	}
+	if (actorID == m_dwHellStoreID)
+		SetVisibleHellGateStore(0);
+	if (actorID == m_stAutoTrade.TargetID &&
+		m_pAutoTrade && m_pAutoTrade->IsVisible())
+		SetVisibleAutoTrade(0, 0);
 }

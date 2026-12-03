@@ -1,10 +1,39 @@
 package game
 
 import (
+	"math"
+	"math/bits"
 	"time"
 
 	"wydgo/internal/model"
 )
+
+// scaleCombatValue keeps integer truncation and saturates only the quotient.
+// The divisor is positive.
+func scaleCombatValue(value, multiplier int64, divisor uint64) int64 {
+	negative := (value < 0) != (multiplier < 0)
+	if value < 0 {
+		value = -value
+	}
+	if multiplier < 0 {
+		multiplier = -multiplier
+	}
+	// The unsigned conversion also represents the magnitude of MinInt64.
+	high, low := bits.Mul64(uint64(value), uint64(multiplier))
+	limit := uint64(math.MaxInt64)
+	if negative {
+		limit++
+	}
+	result := limit
+	if high < divisor {
+		quotient, _ := bits.Div64(high, low, divisor)
+		result = min(quotient, limit)
+	}
+	if negative {
+		return -int64(result)
+	}
+	return int64(result)
+}
 
 const (
 	affectCourage        byte = 30

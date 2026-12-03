@@ -81,23 +81,36 @@ func volatileGoldValue(rule model.VolatileRule, item model.Item, def model.ItemD
 	}
 }
 
-func applyRestore(ch *model.Char, item model.Item, def model.ItemDef, rule model.VolatileRule) (hp, mp uint32) {
-	var requestedHP, requestedMP int
+type potionRestore struct{ hp, mp int }
+
+func potionRestoreFor(item model.Item, def model.ItemDef, rule model.VolatileRule) potionRestore {
 	if rule.ValueSource == "item_effects" {
-		requestedHP = itemAbility(item, def, "EF_HP") + itemAbility(item, def, "EF_HPADD") +
-			itemAbility(item, def, "EF_HPADD2")
-		requestedMP = itemAbility(item, def, "EF_MP") + itemAbility(item, def, "EF_MPADD") +
-			itemAbility(item, def, "EF_MPADD2")
-	} else {
-		requestedHP, requestedMP = rule.HP, rule.MP
+		return potionRestore{
+			hp: itemAbility(item, def, "EF_HP") + itemAbility(item, def, "EF_HPADD") + itemAbility(item, def, "EF_HPADD2"),
+			mp: itemAbility(item, def, "EF_MP") + itemAbility(item, def, "EF_MPADD") + itemAbility(item, def, "EF_MPADD2"),
+		}
 	}
-	if requestedHP > 0 {
-		hp = restorePlayerHP(ch, uint32(requestedHP))
+	return potionRestore{hp: rule.HP, mp: rule.MP}
+}
+
+func (r potionRestore) canRestore(ch *model.Char) bool {
+	score := effectiveScore(ch)
+	return r.hp > 0 && uint32(r.hp) != 0 && score.CurHP < score.MaxHP ||
+		r.mp > 0 && uint32(r.mp) != 0 && score.CurMP < score.MaxMP
+}
+
+func (r potionRestore) apply(ch *model.Char) (hp, mp uint32) {
+	if r.hp > 0 {
+		hp = restorePlayerHP(ch, uint32(r.hp))
 	}
-	if requestedMP > 0 {
-		mp = restorePlayerMP(ch, uint32(requestedMP))
+	if r.mp > 0 {
+		mp = restorePlayerMP(ch, uint32(r.mp))
 	}
 	return hp, mp
+}
+
+func applyRestore(ch *model.Char, item model.Item, def model.ItemDef, rule model.VolatileRule) (hp, mp uint32) {
+	return potionRestoreFor(item, def, rule).apply(ch)
 }
 
 // resyncUsedItem publishes the authoritative result of an item-use intent.
@@ -151,11 +164,14 @@ func (w *World) onUseItem(s *net.Session, pkt []byte) {
 		w.useFairyFlash(p, slot, req)
 		return
 	}
-	if rule, ok := w.oxTicketRule(*item); ok {
-		w.useOXTicket(s, p, item, slot, rule)
+	rule, code, registered := w.volatiles.Rule(item.Index)
+	// Intercept configured OX tickets even when the event is closed.
+	if registered && rule.QuizArena != nil {
+		oxRule := model.VolatileRule{Action: "ox_ticket", Consume: true, X: rule.QuizArena.X, Y: rule.QuizArena.Y}
+		w.useOXTicket(s, p, item, slot, oxRule)
 		return
 	}
-	if rule, _, registered := w.volatiles.Rule(item.Index); registered && isDonateCoinRule(rule) {
+	if registered && isDonateCoinRule(rule) {
 		if _, exists := w.items[item.Index]; exists {
 			w.admitDonateCoin(p, slot, rule)
 		} else {
@@ -165,8 +181,8 @@ func (w *World) onUseItem(s *net.Session, pkt []byte) {
 	}
 	// Migrated native consumables reserve both trade participants and cancel
 	// only after durable acknowledgement. All other paths retain legacy ordering.
-	if w.criticalWrites != nil {
-		if rule, _, registered := w.volatiles.Rule(item.Index); registered && criticalTeleportConsumable(rule.Action) {
+	if w.criticalWrites != nil && registered {
+		if criticalTeleportConsumable(rule.Action) {
 			if _, exists := w.items[item.Index]; exists {
 				w.admitTeleportConsumable(p, slot, rule, req)
 			} else {
@@ -174,8 +190,7 @@ func (w *World) onUseItem(s *net.Session, pkt []byte) {
 			}
 			return
 		}
-		if rule, code, registered := w.volatiles.Rule(item.Index); registered &&
-			(rule.Action == "gate_key" || rule.Action == "summon_contract") {
+		if rule.Action == "gate_key" || rule.Action == "summon_contract" {
 			if _, exists := w.items[item.Index]; !exists {
 				resyncUsedItem(s, p, slot)
 			} else if rule.Action == "gate_key" {
@@ -185,7 +200,7 @@ func (w *World) onUseItem(s *net.Session, pkt []byte) {
 			}
 			return
 		}
-		if rule, _, registered := w.volatiles.Rule(item.Index); registered && criticalCelestialConsumable(rule.Action) {
+		if criticalCelestialConsumable(rule.Action) {
 			if _, exists := w.items[item.Index]; exists {
 				w.admitCelestialConsumable(p, slot, rule.Action)
 			} else {
@@ -193,7 +208,7 @@ func (w *World) onUseItem(s *net.Session, pkt []byte) {
 			}
 			return
 		}
-		if rule, code, registered := w.volatiles.Rule(item.Index); registered && rule.Action == "mount" {
+		if rule.Action == "mount" {
 			if _, exists := w.items[item.Index]; exists {
 				w.applyMountItem(p, s, item, slot, rule, code, req)
 			} else {
@@ -201,7 +216,7 @@ func (w *World) onUseItem(s *net.Session, pkt []byte) {
 			}
 			return
 		}
-		if rule, code, registered := w.volatiles.Rule(item.Index); registered && criticalEquipmentConsumable(rule.Action) {
+		if criticalEquipmentConsumable(rule.Action) {
 			if _, exists := w.items[item.Index]; !exists {
 				resyncUsedItem(s, p, slot)
 			} else if egg, eggType, eggSlot := w.destEggTarget(p, req); rule.Action == "refine" && egg != nil {
@@ -211,7 +226,7 @@ func (w *World) onUseItem(s *net.Session, pkt []byte) {
 			}
 			return
 		}
-		if rule, _, registered := w.volatiles.Rule(item.Index); registered && criticalItemReward(rule.Action) {
+		if criticalItemReward(rule.Action) {
 			if _, exists := w.items[item.Index]; exists {
 				w.admitItemReward(p, slot, rule)
 			} else {
@@ -219,7 +234,7 @@ func (w *World) onUseItem(s *net.Session, pkt []byte) {
 			}
 			return
 		}
-		if rule, _, registered := w.volatiles.Rule(item.Index); registered && criticalSidecarConsumable(rule.Action) {
+		if criticalSidecarConsumable(rule.Action) {
 			if _, exists := w.items[item.Index]; exists {
 				w.admitSidecarConsumable(p, slot, rule)
 			} else {
@@ -227,7 +242,7 @@ func (w *World) onUseItem(s *net.Session, pkt []byte) {
 			}
 			return
 		}
-		if rule, _, registered := w.volatiles.Rule(item.Index); registered && criticalBasicConsumable(rule.Action) {
+		if criticalBasicConsumable(rule.Action) {
 			if def, exists := w.items[item.Index]; exists {
 				w.admitBasicConsumable(p, slot, rule, def)
 			} else {
@@ -235,7 +250,7 @@ func (w *World) onUseItem(s *net.Session, pkt []byte) {
 			}
 			return
 		}
-		if rule, code, registered := w.volatiles.Rule(item.Index); registered && criticalItemExperience(rule.Action) {
+		if criticalItemExperience(rule.Action) {
 			if _, exists := w.items[item.Index]; exists {
 				w.admitItemExperience(p, slot, rule, code)
 			} else {
@@ -243,8 +258,7 @@ func (w *World) onUseItem(s *net.Session, pkt []byte) {
 			}
 			return
 		}
-		if rule, _, registered := w.volatiles.Rule(item.Index); registered &&
-			(rule.Action == "equipment_gem" || rule.Action == "ore_upgrade") {
+		if rule.Action == "equipment_gem" || rule.Action == "ore_upgrade" {
 			if _, exists := w.items[item.Index]; !exists {
 				resyncUsedItem(s, p, slot)
 				return
@@ -256,7 +270,7 @@ func (w *World) onUseItem(s *net.Session, pkt []byte) {
 			}
 			return
 		}
-		if rule, code, registered := w.volatiles.Rule(item.Index); registered && criticalNativeConsumable(rule.Action) {
+		if criticalNativeConsumable(rule.Action) {
 			if _, exists := w.items[item.Index]; exists {
 				w.admitNativeConsumable(p, item, slot, rule, code)
 			} else {
@@ -264,9 +278,7 @@ func (w *World) onUseItem(s *net.Session, pkt []byte) {
 			}
 			return
 		}
-	}
-	if w.criticalWrites != nil {
-		if rule, _, registered := w.volatiles.Rule(item.Index); registered && rule.Action == "instance_ticket" {
+		if rule.Action == "instance_ticket" {
 			w.admitCriticalInstanceTicket(p, slot, rule, "")
 			return
 		}
@@ -282,7 +294,6 @@ func (w *World) onUseItem(s *net.Session, pkt []byte) {
 		resyncUsedItem(s, p, slot)
 		return
 	}
-	rule, code, registered := w.volatiles.Rule(item.Index)
 	if !registered {
 		log.Printf("[#%d] use rejected: item %d has no server-side EF_VOLATILE", s.ID, item.Index)
 		s.Send(wire.SendItem(p.ID, placeInv, slot, *item))
@@ -1332,6 +1343,8 @@ func (w *World) refineItem(p *Player, s *net.Session, powder *model.Item, powder
 	}
 	if !success && breaks {
 		s.Send(wire.MessagePanel(w.msg("_WG_Refinement_Failed_Earring_Broke")))
+	} else if stone {
+		s.Send(wire.MessagePanel(w.trFor(p, archStoneRollMessage(roll))))
 	} else {
 		s.Send(wire.MessagePanel(w.tr(roll.message())))
 	}

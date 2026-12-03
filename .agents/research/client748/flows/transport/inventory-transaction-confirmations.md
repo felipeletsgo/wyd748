@@ -62,10 +62,22 @@ indexava posições sem validar o domínio completo do peer ativo.
 
 ### Saídas e erros
 
-Frames nulos, truncados, excedentes ou com Size/Type divergentes são rejeitados
-antes dos handlers. Swap rejeita tipo desconhecido, Equip fora de `0..15` ou
-slot 9, Carry fora de `0..62` e Cargo fora de `0..119`. Buy rejeita as regiões
-mortas da posição esparsa de loja e Carry fora de `0..62`.
+The dispatcher rejects null, truncated, oversized, or mismatched frames.
+Swap accepts Equip slots `0..15` except slot 9, Carry slots `0..62`, and Cargo
+slots `0..125`. Buy accepts valid shop cells and Carry slots `0..62`.
+
+### Cargo grid capacity
+
+The native Portuguese 7.48 `UI/FieldScene2.bin` has grid record type 16,
+ID 1830, and parent 1825 at byte offset 48496. The record defines 14 rows and
+9 columns. SHA-256 is `3ae1fe910ad5e6ee9d72525af6c665ae98c87fed3ab76e1cbed3935b242f7e87`.
+The native local update uses row-major indexing. See
+[SendItem local update](../ui/send-item-local-update.md).
+
+WYD-Go enables all 126 grid cells and reserves wire indices 126 and 127.
+This coordinated change preserves the 128-entry login snapshot and 20-byte
+swap packet. The grid and packet record establish the client contract.
+See [BUG-040](../../../../../DOCS/bug-register.md#bug-040--final-cargo-cells-reject-item-moves).
 
 ## Estado e lifecycle
 

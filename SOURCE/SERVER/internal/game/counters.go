@@ -106,6 +106,12 @@ func (w *World) useCounterGrant(s *net.Session, p *Player, item *model.Item, slo
 
 	grantCounters(p, rule.Counters)
 	eliteCape := before.Index == warriorSealItem && warriorSealCape(p.Char)
+	var scoreBefore model.Score
+	runtimeBefore, attackSpeedBefore := p.Char.RuntimeScore, p.Char.RuntimeAttackSpeedPercent
+	if eliteCape {
+		scoreBefore = *p.Char.Score
+		w.recalcPlayer(p.Char)
+	}
 	if rule.Consume {
 		consumeOne(item)
 	}
@@ -113,6 +119,10 @@ func (w *World) useCounterGrant(s *net.Session, p *Player, item *model.Item, slo
 		*item = before
 		p.SpecialCoins = countersBefore
 		p.Char.Equip[model.CapeSlot] = capeBefore
+		if eliteCape {
+			*p.Char.Score = scoreBefore
+			p.Char.RuntimeScore, p.Char.RuntimeAttackSpeedPercent = runtimeBefore, attackSpeedBefore
+		}
 		log.Printf("[#%d] save counter for item %d failed: %v", s.ID, before.Index, err)
 		s.Send(wire.SendItem(p.ID, placeInv, slot, *item))
 		return
@@ -211,7 +221,6 @@ func applyQuestRecharge(p *Player, quest *model.QuestDef) bool {
 
 func (w *World) publishWarriorSealCape(p *Player) {
 	p.Session.Send(wire.SendItem(p.ID, placeEquip, model.CapeSlot, p.Char.Equip[model.CapeSlot]))
-	w.recalcPlayer(p.Char)
 	p.Session.Send(playerScorePacket(p))
 	w.refreshAppearance(p)
 	p.Session.Send(wire.MessagePanel(w.msgFor(p, "_WG_Received_Elite_Cape")))

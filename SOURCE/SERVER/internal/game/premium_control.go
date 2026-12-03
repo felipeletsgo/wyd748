@@ -81,6 +81,9 @@ func (w *World) SavePremiumCatalog(ctx context.Context, actor string, cmd contro
 		return control.PremiumCatalogResult{Code: "capability_required"}, nil
 	}
 	catalog, err := backend.SavePremiumCatalog(ctx, cmd.ExpectedCatalogVersion, entries, actor)
+	if errors.Is(err, store.ErrPremiumCatalogExhausted) {
+		return control.PremiumCatalogResult{Code: "unavailable"}, nil
+	}
 	if errors.Is(err, store.ErrPremiumCatalogStale) {
 		current, loadErr := backend.LoadPremiumCatalog(ctx)
 		if loadErr != nil {

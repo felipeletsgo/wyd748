@@ -20,6 +20,7 @@ type journalProcessStub struct {
 	pipeErr  error
 	startErr error
 	waitErr  error
+	onWait   func()
 	started  bool
 	waited   bool
 }
@@ -38,12 +39,16 @@ func (p *journalProcessStub) Start() error {
 
 func (p *journalProcessStub) Wait() error {
 	p.waited = true
+	if p.onWait != nil {
+		p.onWait()
+	}
 	return p.waitErr
 }
 
 func TestJournalctlReadPagesAndDecodesOutput(t *testing.T) {
 	r := validRequest()
 	r.Cursor = "at-cursor"
+	r.Since, r.Until = time.Unix(0, 0), time.Unix(4, 0)
 	output := strings.Join([]string{
 		"not json",
 		`{"__CURSOR":""}`,
@@ -106,12 +111,50 @@ func TestJournalctlReadProcessAndOutputFailures(t *testing.T) {
 			t.Fatalf("err=%v waited=%t", err, process.waited)
 		}
 	})
-	t.Run("cursor expired", func(t *testing.T) {
+	t.Run("cursor no longer resolves", func(t *testing.T) {
 		request := r
 		request.Cursor = "expired"
-		process := &journalProcessStub{waitErr: &exec.ExitError{}}
+		process := &journalProcessStub{output: []byte(`{"__CURSOR":"nearest-older","__REALTIME_TIMESTAMP":"3000000"}`)}
 		_, _, err := (Journalctl{}).read(context.Background(), "unit", request, 1, newStub(process))
 		if !errors.Is(err, ErrCursorExpired) {
+			t.Fatalf("err=%v", err)
+		}
+	})
+	t.Run("cursor is the last entry", func(t *testing.T) {
+		request := r
+		request.Cursor = "last"
+		process := &journalProcessStub{output: []byte(`{"__CURSOR":"last","__REALTIME_TIMESTAMP":"3000000"}`)}
+		entries, more, err := (Journalctl{}).read(context.Background(), "unit", request, 1,
+			func(ctx context.Context, _ string, _ ...string) journalProcess {
+				process.onWait = func() {
+					if ctx.Err() != nil {
+						t.Error("reader stopped the command before its natural exit")
+					}
+				}
+				return process
+			})
+		if err != nil || more || len(entries) != 0 || !process.waited {
+			t.Fatalf("entries=%+v more=%t err=%v waited=%t", entries, more, err, process.waited)
+		}
+	})
+	t.Run("cancelled with a cursor", func(t *testing.T) {
+		request := r
+		request.Cursor = "active"
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		process := &journalProcessStub{waitErr: &exec.ExitError{}, onWait: cancel}
+		_, _, err := (Journalctl{}).read(ctx, "unit", request, 1, newStub(process))
+		if !errors.Is(err, context.Canceled) || !process.waited {
+			t.Fatalf("err=%v waited=%t", err, process.waited)
+		}
+	})
+	t.Run("journal exits unsuccessfully with a cursor", func(t *testing.T) {
+		request := r
+		request.Cursor = "active"
+		want := &exec.ExitError{}
+		process := &journalProcessStub{waitErr: want}
+		_, _, err := (Journalctl{}).read(context.Background(), "unit", request, 1, newStub(process))
+		if !errors.Is(err, want) {
 			t.Fatalf("err=%v", err)
 		}
 	})
@@ -130,6 +173,30 @@ func TestJournalctlReadProcessAndOutputFailures(t *testing.T) {
 			t.Fatal("expected process start failure")
 		}
 	})
+}
+
+func TestJournalctlResumeWindow(t *testing.T) {
+	r := validRequest()
+	r.Cursor = "anchor"
+	r.Since, r.Until = time.Unix(2, 0), time.Unix(4, 0)
+	output := strings.Join([]string{
+		`{"__CURSOR":"anchor","__REALTIME_TIMESTAMP":"5000000"}`,
+		`{"__CURSOR":"too-new","__REALTIME_TIMESTAMP":"4500000"}`,
+		`{"__CURSOR":"in-window","__REALTIME_TIMESTAMP":"3500000"}`,
+		`{"__CURSOR":"since","__REALTIME_TIMESTAMP":"2000000"}`,
+		`{"__CURSOR":"too-old","__REALTIME_TIMESTAMP":"1999999"}`,
+	}, "\n")
+	entries, more, err := (Journalctl{}).read(context.Background(), "unit", r, 2,
+		func(ctx context.Context, _ string, _ ...string) journalProcess {
+			return &journalProcessStub{output: []byte(output), waitErr: &exec.ExitError{}, onWait: func() {
+				if !errors.Is(ctx.Err(), context.Canceled) {
+					t.Error("reader did not stop the command at the lower bound")
+				}
+			}}
+		})
+	if err != nil || more || len(entries) != 2 || entries[0].Cursor != "in-window" || entries[1].Cursor != "since" {
+		t.Fatalf("entries=%+v more=%t err=%v", entries, more, err)
+	}
 }
 
 func TestRequestValidationRejectsUnknownKind(t *testing.T) {
@@ -320,6 +387,85 @@ func TestClientRejectsMissingPathInvalidRequestAndBadResponses(t *testing.T) {
 			t.Fatalf("payload %q err=%v", payload, err)
 		}
 		<-done
+	}
+}
+
+func TestClientCancelsEstablishedUnixConnection(t *testing.T) {
+	path := socketTestPath(t, "cancel.sock")
+	listener, err := net.ListenUnix("unix", &net.UnixAddr{Name: path, Net: "unix"})
+	if err != nil {
+		t.Skip("unix sockets unavailable:", err)
+	}
+	defer listener.Close()
+	client := Client{Path: path}
+	for i := 0; i < 3; i++ {
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		done := make(chan error, 1)
+		go func() {
+			_, err := client.Do(ctx, validRequest())
+			done <- err
+		}()
+		_ = listener.SetDeadline(time.Now().Add(time.Second))
+		peer, err := listener.AcceptUnix()
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer peer.Close()
+		_ = peer.SetDeadline(time.Now().Add(time.Second))
+		if _, err := readRequest(peer); err != nil {
+			t.Fatal(err)
+		}
+		cancel()
+		select {
+		case err := <-done:
+			if !errors.Is(err, ErrUnavailable) {
+				t.Fatalf("cycle %d: err=%v", i, err)
+			}
+		case <-time.After(time.Second):
+			t.Fatalf("cycle %d: response read stayed blocked after cancellation", i)
+		}
+		if _, err := peer.Read(make([]byte, 1)); !errors.Is(err, io.EOF) {
+			t.Fatalf("cycle %d: connection stayed open: %v", i, err)
+		}
+	}
+}
+
+type notifyWriteConn struct {
+	net.Conn
+	started chan struct{}
+}
+
+func (c *notifyWriteConn) Write(p []byte) (int, error) {
+	close(c.started)
+	return c.Conn.Write(p)
+}
+
+func TestClientCancelsBlockedRequestWrite(t *testing.T) {
+	client, peer := net.Pipe()
+	defer client.Close()
+	defer peer.Close()
+	conn := &notifyWriteConn{Conn: client, started: make(chan struct{})}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	done := make(chan error, 1)
+	go func() {
+		_, err := exchangeRequest(ctx, conn, validRequest())
+		done <- err
+	}()
+	select {
+	case <-conn.started:
+	case <-time.After(time.Second):
+		t.Fatal("client did not start sending the request")
+	}
+	cancel()
+	select {
+	case err := <-done:
+		if !errors.Is(err, ErrUnavailable) {
+			t.Fatalf("err=%v", err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("request write stayed blocked after cancellation")
 	}
 }
 

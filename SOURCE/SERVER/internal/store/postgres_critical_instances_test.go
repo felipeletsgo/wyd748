@@ -1,10 +1,8 @@
 package store
 
 import (
-	"context"
 	"testing"
 
-	"github.com/jackc/pgx/v5"
 	"wydgo/internal/model"
 )
 
@@ -27,22 +25,9 @@ func TestPostgresCriticalInstancesRejectsInvalidAdmission(t *testing.T) {
 	}
 }
 
-// Tests sharing the fixture's singleton aggregate must run sequentially across
-// packages (go test -p 1). Restore its previous payload after this focused gate.
+// Run with the other shared database fixtures in sequence (go test -p 1).
 func TestPostgresCriticalInstancesAtomicCommitRepetitionAndRollback(t *testing.T) {
 	st, accounts := criticalAccountsPostgresFixture(t)
-	ctx := context.Background()
-	var previous []byte
-	if err := st.pool.QueryRow(ctx, `SELECT payload FROM instance_state WHERE singleton=true`).Scan(&previous); err != nil && err != pgx.ErrNoRows {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if previous == nil {
-			_, _ = st.pool.Exec(ctx, `DELETE FROM instance_state WHERE singleton=true`)
-		} else {
-			_, _ = st.pool.Exec(ctx, `UPDATE instance_state SET payload=$1 WHERE singleton=true`, previous)
-		}
-	})
 	owner, peer, foreign := accounts[0], accounts[1], accounts[2]
 	state := &model.InstanceStateSnapshot{Version: model.InstanceStateVersion, GambleJackpot: 100, GamblePool: 200,
 		NightmarePartyRuns: map[string]int{"window": 2}}

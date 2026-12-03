@@ -83,7 +83,7 @@ func TestEnsureWithinRejectsEscapingTarget(t *testing.T) {
 	}
 }
 
-func TestPostgresSingletonExportsReportClosedPool(t *testing.T) {
+func TestPostgresGuildExportAndCharStateReadReportClosedPool(t *testing.T) {
 	newClosedPool := func() *pgxpool.Pool {
 		t.Helper()
 		config, err := pgxpool.ParseConfig("postgres://test:test@127.0.0.1:5432/wyd")
@@ -99,9 +99,6 @@ func TestPostgresSingletonExportsReportClosedPool(t *testing.T) {
 	}
 	if err := (&PostgresStore{pool: newClosedPool()}).exportGuildSingleton(); err == nil {
 		t.Fatal("guild singleton export accepted a closed pool")
-	}
-	if err := (&PostgresStore{pool: newClosedPool()}).exportInstanceSingleton(); err == nil {
-		t.Fatal("instance singleton export accepted a closed pool")
 	}
 	store := &PostgresStore{pool: newClosedPool()}
 	if state, err := store.LoadCharState("11111111-1111-4111-8111-111111111111"); err == nil || state != nil {

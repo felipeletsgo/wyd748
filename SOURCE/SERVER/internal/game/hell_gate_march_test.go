@@ -1,6 +1,7 @@
 package game
 
 import (
+	"slices"
 	"testing"
 	"time"
 )
@@ -103,6 +104,51 @@ func TestHellGateHistoricalReplacementPreservesSurvivorsAndDeadline(t *testing.T
 	w.tickHellGate(inst, clock.Now())
 	if inst.Remaining != 251 {
 		t.Fatal("deadline spawned another attacker")
+	}
+}
+
+func TestHellGateReplacementsWakeAtNearAndFarAnchors(t *testing.T) {
+	w, inst, clock, guardian := hellGateDefense759(t)
+	var near, far uint16
+	for _, id := range hellGatePopulationIDs(inst) {
+		mob := w.mobsByID[id]
+		if chebyshev(mob.X, mob.Y, guardian.X, guardian.Y) <= mobActivationRange {
+			near = id
+			continue
+		}
+		nearPlayer := false
+		for _, p := range w.playersByID {
+			nearPlayer = nearPlayer || chebyshev(mob.X, mob.Y, p.X, p.Y) <= mobActivationRange
+		}
+		if !nearPlayer {
+			far = id
+		}
+	}
+	if near == 0 || far == 0 {
+		t.Fatal("defense fixture has no near or far casualty")
+	}
+	anchors := []uint16{near, far}
+	for _, id := range anchors {
+		killHellGateTestMob(t, w, inst, id)
+	}
+	if len(inst.HellGateReplacements) != len(anchors) {
+		t.Fatal("casualties did not queue their replacements")
+	}
+	before := hellGatePopulationIDs(inst)
+	w.tickHellGate(inst, clock.Now())
+	count := 0
+	for _, id := range hellGatePopulationIDs(inst) {
+		if slices.Contains(before, id) {
+			continue
+		}
+		count++
+		mob := w.mobsByID[id]
+		if !mob.Awake || w.activeMobs[id] != mob || w.hellGateMarchTarget(mob) != guardian {
+			t.Errorf("replacement at %d,%d cannot march immediately", mob.X, mob.Y)
+		}
+	}
+	if count != len(anchors) || len(inst.HellGateReplacements) != 0 {
+		t.Fatal("defense tick did not install exactly one replacement per casualty")
 	}
 }
 

@@ -305,7 +305,8 @@ void TMFieldScene::UpdatePartyControls() {
     m_partyMemberHint->SetVisible(leader && state.RosterCount > 1 && !memberSelected && !prompt);
     m_partyPasswordLabel->SetVisible(prompt);
     m_partyPassword->SetVisible(password);
-    m_partyPassword->SetEnable(!m_partyPending);
+    // A directory refresh can block submission while the player keeps typing.
+    m_partyPassword->SetEnable(password);
     button(ConfirmPrompt, prompt, canAct);
     button(CancelPrompt, prompt, true);
 }

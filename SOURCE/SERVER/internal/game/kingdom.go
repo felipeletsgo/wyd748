@@ -246,7 +246,7 @@ func (w *World) joinKingdom(s *net.Session, p *Player, kingdom byte) {
 				w.panel(s, "_WG_Now_Belong_To_Kingdom", w.kingdomName(kingdom))
 			}
 		}); err != nil {
-			s.Send(wire.MessagePanel(w.msg("_WG_Save_Failed_Kingdom_Was_Not_Changed")))
+			w.reportKingdomAdmissionError(s, err, "_WG_Save_Failed_Kingdom_Was_Not_Changed")
 		}
 		return
 	}
@@ -323,7 +323,7 @@ func (w *World) leaveKingdom(s *net.Session, p *Player, now time.Time) {
 	if w.criticalWrites != nil {
 		if err := w.queueKingdomCape(p, model.KingdomNeutral, kingdomCapeChange{Index: neutral, Preserve: true},
 			kingdomLeaveCost, false, func() { w.panel(s, "_NN_Leaving_kingdom", w.kingdomName(kingdom)) }); err != nil {
-			s.Send(wire.MessagePanel(w.msg("_WG_Save_Failed_Still_Kingdom")))
+			w.reportKingdomAdmissionError(s, err, "_WG_Save_Failed_Still_Kingdom")
 		}
 		return
 	}
@@ -351,7 +351,7 @@ func (w *World) leaveKingdom(s *net.Session, p *Player, now time.Time) {
 // transaction. Ordinary members cannot change kingdom independently.
 func (w *World) setLeaderGuildKingdom(ch *model.Char, kingdom byte) bool {
 	guild, member := w.guildOf(ch)
-	if guild == nil || member == nil || member.Rank != model.GuildRankLeader {
+	if guild == nil || member == nil || member.Rank != model.GuildRankLeader || guild.Kingdom == kingdom {
 		return false
 	}
 	guild.Kingdom = kingdom
@@ -368,12 +368,15 @@ func (w *World) commitKingdomChange(p *Player, snapshot model.Char, kingdom byte
 	var err error
 	if w.setLeaderGuildKingdom(p.Char, kingdom) {
 		guild, _ := w.guildOf(p.Char)
-		_, changes := w.guildKingdomAccounts(p, accountStateSnapshot(p.Account), guild.ID, kingdom)
-		accounts := make([]*model.Account, 0, len(changes))
-		for _, account := range changes {
-			accounts = append(accounts, account)
+		_, changes, planErr := w.guildKingdomAccounts(p, accountStateSnapshot(p.Account), guild.ID, kingdom)
+		err = planErr
+		if err == nil {
+			accounts := make([]*model.Account, 0, len(changes))
+			for _, account := range changes {
+				accounts = append(accounts, account)
+			}
+			err = w.saveGuildState(accounts...)
 		}
-		err = w.saveGuildState(accounts...)
 		if err == nil {
 			installKingdomAccounts(changes)
 			// The caller publishes the initiating character after success.
@@ -390,6 +393,14 @@ func (w *World) commitKingdomChange(p *Player, snapshot model.Char, kingdom byte
 		}
 	}
 	return err
+}
+
+func (w *World) reportKingdomAdmissionError(s *net.Session, err error, fallback string) {
+	if errors.Is(err, errGuildAccountLimit) {
+		w.panel(s, "_WG_Guild_Kingdom_Account_Limit", criticalPersistenceMaxAccounts)
+		return
+	}
+	w.panel(s, fallback)
 }
 
 func (w *World) syncKingdomChange(p *Player) {

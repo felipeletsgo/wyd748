@@ -22,6 +22,8 @@ public:
     void InitPosition(float fX, float fY, float fZ) override;
 
 private:
+    bool HidesForOwner() const;
+
     // Natural expiry spawns the follow-up effect. Destruction alone (scene
     // teardown, owner removal) must not spawn effects with a stale owner.
     void SpawnFollowUp();

@@ -2,16 +2,14 @@ package wire
 
 import "encoding/binary"
 
-// Coordinated admission contract v2 (release line 7.48); see
-// DOCS/login-dispatch.md. Keep these values aligned with ClientBuildContract.h.
-// The prefix is the release line (748 << 16) and the revision its patch
-// number, so 0x02EC0001 is 7.48.001. The retired v1 line used 0x5747xxxx and
-// can never match this prefix.
+// Coordinated admission contract for 7.48.2. See DOCS/login-dispatch.md.
+// The prefix identifies the release line independently of the game protocol.
+// Revision zero identifies the full client. Later patches raise the minimum.
 const (
 	AccountLoginSize                  = 116
 	ClientProtocolVersion      uint32 = 748
-	ClientBuildPrefix          uint32 = 0x02EC0000
-	MinimumClientBuildRevision uint32 = 118
+	ClientBuildPrefix          uint32 = 0x07480000
+	MinimumClientBuildRevision uint32 = 2
 	CurrentClientBuild                = ClientBuildPrefix | MinimumClientBuildRevision
 )
 

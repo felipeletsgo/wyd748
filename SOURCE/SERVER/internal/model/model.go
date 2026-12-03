@@ -357,6 +357,9 @@ func (f *CelestialForm) Validate() error {
 	return nil
 }
 
+// CharacterNameMaxLength is the longest name accepted by character creation.
+const CharacterNameMaxLength = 13
+
 // Char is a persisted character (one account slot).
 type Char struct {
 	UID   string `json:"uid"`
@@ -389,6 +392,8 @@ type Char struct {
 	NextExp         uint32 `json:"-"` // derived from the table by level
 	LearnedSkill    uint32 `json:"learnedSkill"`
 	MagicalPillUsed bool   `json:"magicalPillUsed,omitempty"`
+	// ColosseumElixirCredit pays for one Tier A combat opening.
+	ColosseumElixirCredit bool `json:"colosseumElixirCredit,omitempty"`
 	// Recovered server quest flags 0x10/0x20. Only the ordinary circle checks
 	// its used flag; a full circle may be used again with another item.
 	DivineCircleUsed     bool `json:"divineCircleUsed,omitempty"`
@@ -555,7 +560,7 @@ func (c Char) equalsZero() bool {
 		c.Equip == [16]Item{} && c.Inv == [64]Item{} &&
 		c.CP == 0 && c.ChaosVersion == 0 && c.Gold == 0 && c.Exp == 0 && c.Hold == 0 && c.NextExp == 0 &&
 		c.LearnedSkill == 0 && c.SecondaryLearnedSkill == 0 &&
-		!c.MagicalPillUsed && c.SkillPointBonus == 0 &&
+		!c.MagicalPillUsed && !c.ColosseumElixirCredit && c.SkillPointBonus == 0 &&
 		c.Evolution == "" && c.ArchCrystals == 0 && !c.ArchLevel355 &&
 		!c.ArchLevel370 && c.ArchMortalUID == "" && c.ArchMortalLevel == 0 &&
 		c.SoulInfo == 0 && !c.CelestialLevel40Unlocked &&
@@ -696,11 +701,11 @@ func (c *Char) UnmarshalJSON(b []byte) error {
 
 // Account is a persisted account: login, password and up to 4 characters.
 type Account struct {
-	Name         string    `json:"name"`
-	PasswordHash string    `json:"passwordHash"`
-	Chars        []Char    `json:"chars"`
-	Cargo        [128]Item `json:"cargo"`               // storage shared by the four characters
-	CargoGold    uint32    `json:"cargoGold,omitempty"` // stored gold / Phantom Shop sales
+	Name         string         `json:"name"`
+	PasswordHash string         `json:"passwordHash"`
+	Chars        []Char         `json:"chars"`
+	Cargo        [MaxCargo]Item `json:"cargo"`               // storage shared by the four characters
+	CargoGold    uint32         `json:"cargoGold,omitempty"` // stored gold / Phantom Shop sales
 	// CelestialCapsules are persistent seals holding a Celestial character taken
 	// out of the world. Item 3443 in Carry/Cargo references the ID; the complete
 	// snapshot lives here so Postgres/JSON commit item, character and state in a
@@ -713,8 +718,8 @@ type Account struct {
 	PersistenceLeaseSession int64 `json:"-"`
 }
 
-// UnmarshalJSON requires the complete structural cargo. The eight slots without
-// UI stay in the file to preserve the ABI, but Account.Validate requires zeros.
+// UnmarshalJSON requires all structural cargo entries. Account.Validate
+// requires empty entries in the two reserved slots.
 func (a *Account) UnmarshalJSON(b []byte) error {
 	type alias Account
 	aux := struct {
@@ -1175,11 +1180,10 @@ const ItemListSize = 6500
 // representation outside that range.
 const SkillListSize = 104
 
-// MaxCargo is the structural size sent in the 7.48 character list. The client
-// has three pages of 40 cells; the last eight slots exist in the protocol but
-// have no UI and must never receive player moves.
+// MaxCargo is the structural size sent in the 7.48 character list. The Cargo
+// grid has 14 rows of nine cells. The last two packet entries stay reserved.
 const MaxCargo = 128
-const PlayerCargoSlots = 120
+const PlayerCargoSlots = 126
 
 // MaxGenerSegments is the number of route points of the original NPCGener:
 // Start, Segment1, Segment2, Segment3 and Dest.
@@ -1216,8 +1220,7 @@ type NPCGener struct {
 	Segments       [MaxGenerSegments]GenerSegment
 }
 
-// Teleport is one server-side entry of data/world/teleports.ini. The portal fires on
-// 0x290 when the player stands in the 4x4 square whose origin is SourceX/SourceY.
+// Teleport is a configured route. Its source lies inside an attribute block.
 type Teleport struct {
 	SourceX, SourceY uint16
 	DestX, DestY     uint16

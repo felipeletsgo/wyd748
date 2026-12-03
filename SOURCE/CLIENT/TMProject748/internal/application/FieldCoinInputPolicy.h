@@ -4,12 +4,16 @@
 #include "../wire/ServerWarLetterContract.h"
 
 #include <cstddef>
+#include <cstdint>
+#include <limits>
 
 // Local validation of the field-scene numeric/name input prompt (B_IG_OK).
 // The scene keeps control lookup, messages, focus, packets and every mode's
 // action. This decides only which existing rejection, if any, applies.
 namespace coin_input
 {
+constexpr int kRuneDonationMode = 7;
+
 // Reports any byte outside '0'..'9' (plain char comparison, as in the scene),
 // then rewrites '%' to '!' in place. The scan precedes the rewrite.
 inline bool ScanAndSanitize(char* text, int length)
@@ -46,14 +50,15 @@ constexpr bool SkipsAmountCheck(int mode)
 }
 
 // Largest amount that the 32-bit signed Parm/TradeMoney wire fields carry.
-constexpr long long kMaxWireAmount = 2147483647LL;
+constexpr long long kMaxWireAmount = (std::numeric_limits<std::int32_t>::max)();
+constexpr std::size_t kMaxWireAmountDigits = std::numeric_limits<std::int32_t>::digits10 + 1;
 
 // Currency modes whose action narrows the amount to a 32-bit wire field with no
 // later bound: Cargo deposit (0), trade gold (1), Cargo withdraw (2) and store
 // gold (7). Modes 4, 9, 10 and 12 have their own later bounds.
 constexpr bool NarrowsToWireAmount(int mode)
 {
-    return mode == 0 || mode == 1 || mode == 2 || mode == 7;
+    return mode == 0 || mode == 1 || mode == 2 || mode == kRuneDonationMode;
 }
 
 // Checks run in the original order. The carried coin is read only where the
@@ -68,7 +73,8 @@ Rejection Validate(int mode, std::size_t length, bool nonDigit, long long value,
     if (length == 0)
         return Rejection::Empty;
     if (!SkipsAmountCheck(mode) &&
-        (nonDigit || value < 0 || (value > carriedCoin() && !mode) ||
+        (nonDigit || value < 0 || (value > carriedCoin() && (!mode || mode == kRuneDonationMode)) ||
+            (mode == kRuneDonationMode && value == 0) ||
             (NarrowsToWireAmount(mode) && value > kMaxWireAmount)))
         return Rejection::InvalidAmount;
     if (nonDigit && mode == 12)
@@ -86,7 +92,7 @@ enum class AllSource { None, Carried, Cargo };
 // Source for the "all" shortcut, which only fills the prompt.
 constexpr AllSource AllAmountSource(int mode)
 {
-    if (!mode || mode == 1 || mode == 7)
+    if (!mode || mode == 1 || mode == kRuneDonationMode)
         return AllSource::Carried;
     if (mode == 2)
         return AllSource::Cargo;

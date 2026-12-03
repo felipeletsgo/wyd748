@@ -21,7 +21,7 @@ import (
 
 type accountLeaseStore interface {
 	RegisterGameProcess() (string, error)
-	HeartbeatGameProcess(process string) error
+	HeartbeatGameProcess(ctx context.Context, process string) error
 	ClaimAccountLease(account, process string, channel byte, session int64) (string, error)
 	ReleaseAccountLease(account, process string, session int64) error
 	ReconcileAccountLeases(process string, held []string) error
@@ -43,7 +43,8 @@ var (
 
 // channelTicketStore holds durable channel tickets (W9 phase 2).
 type channelTicketStore interface {
-	IssueChannelTicket(tokenHash []byte, account string, channel byte, slot int, ttl time.Duration) error
+	ReserveChannelTicket(context.Context, store.ChannelTicketReservation, time.Duration) error
+	ActivateChannelTicket(context.Context, store.ChannelTicketReservation, time.Duration) error
 	ChannelTicketValid(tokenHash []byte, account string, channel byte) (bool, error)
 	ClaimAccountLeaseWithTicket(account, process string, channel byte, session int64, tokenHash []byte) (int, error)
 	CancelChannelTicket(tokenHash []byte) error
@@ -89,19 +90,25 @@ func WithAccountLeases(leases *AccountLeases) WorldOption {
 	return func(w *World) { w.leases = leases }
 }
 
-// Run renews this process's heartbeat until ctx ends.
-func (l *AccountLeases) Run(ctx context.Context) {
+// Run renews the heartbeat until cancellation or revocation.
+func (l *AccountLeases) Run(ctx context.Context) error {
 	if l == nil {
-		return
+		return nil
 	}
 	ticker := time.NewTicker(accountLeaseHeartbeat)
 	defer ticker.Stop()
 	for {
 		select {
 		case <-ctx.Done():
-			return
+			return nil
 		case <-ticker.C:
-			if err := l.store.HeartbeatGameProcess(l.process); err != nil {
+			if err := l.store.HeartbeatGameProcess(ctx, l.process); err != nil {
+				if errors.Is(err, store.ErrGameProcessFenced) {
+					return err
+				}
+				if ctx.Err() != nil {
+					return nil
+				}
 				failures := l.heartbeatFailures.Add(1)
 				metricAccountLeases.Add("heartbeat_failed", 1)
 				log.Printf("account leases: heartbeat failed (%d consecutive): %v", failures, err)
@@ -112,7 +119,7 @@ func (l *AccountLeases) Run(ctx context.Context) {
 	}
 }
 
-// Close releases every lease of this process. Call it after the final saves.
+// Close releases every lease of this process after final saves and heartbeat exit.
 func (l *AccountLeases) Close() {
 	if l == nil {
 		return

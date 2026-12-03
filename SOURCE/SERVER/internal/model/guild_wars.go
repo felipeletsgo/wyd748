@@ -203,6 +203,9 @@ func (s *CityWarState) Register(g *Guild, city int, bid uint32) error {
 	if index >= 0 && bid == previous {
 		return nil
 	}
+	if t.Challenger == 0 {
+		s.FillVacantChallengers()
+	}
 	g.Fame -= bid - previous
 	s.FameBids = true
 	if t.Challenger == 0 || bid > t.Bid {
@@ -214,6 +217,27 @@ func (s *CityWarState) Register(g *Guild, city int, bid uint32) error {
 		s.Entries = append(s.Entries, CityWarEntry{Guild: g.ID, City: city, Bid: bid})
 	}
 	return nil
+}
+
+// FillVacantChallengers selects from surviving bids before summoning.
+// Keep existing challengers. Break replacement ties by application order.
+func (s *CityWarState) FillVacantChallengers() {
+	if !s.FameBids || s.Phase != "registration" && s.Phase != "waiting" {
+		return
+	}
+	var vacant [4]bool
+	for i, territory := range s.Territories {
+		vacant[i] = territory.Challenger == 0
+	}
+	for _, entry := range s.Entries {
+		if entry.Guild == 0 || entry.City < 0 || entry.City >= len(vacant) || !vacant[entry.City] {
+			continue
+		}
+		t := &s.Territories[entry.City]
+		if entry.Guild != t.Owner && (t.Challenger == 0 || entry.Bid > t.Bid) {
+			t.Challenger, t.Bid = entry.Guild, entry.Bid
+		}
+	}
 }
 
 // CancelCityBids cannot carry last week's spent fame into a new week. Legacy
@@ -241,13 +265,28 @@ func (r *GuildRegistry) CancelCityBids() error {
 	return nil
 }
 
+func weeklyGuildFameDay(local time.Time) string {
+	boundary := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, local.Location()).AddDate(0, 0, -int(local.Weekday()))
+	return boundary.Format("2006-01-02")
+}
+
+func (s *CityWarState) registrationCloses(day string) bool {
+	return s.Phase == "registration" && s.Day <= day
+}
+
+// WeeklyGuildFameUpdateDue includes calendar changes and the legacy marker sync.
+func (r *GuildRegistry) WeeklyGuildFameUpdateDue(local time.Time) bool {
+	day := weeklyGuildFameDay(local)
+	return r.Wars.FameResetDay < day || r.Wars.FameResetDay < r.FameResetDay ||
+		r.Wars.Cities.registrationCloses(day)
+}
+
 // ResetWeeklyGuildFame closes Saturday's bids and resets only unspent guild
 // fame. Challenger selection survives. The first call records an upgrade
 // baseline without retroactively destroying an existing week's balance.
 func (r *GuildRegistry) ResetWeeklyGuildFame(local time.Time) bool {
-	boundary := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, local.Location()).AddDate(0, 0, -int(local.Weekday()))
-	day := boundary.Format("2006-01-02")
-	if c := &r.Wars.Cities; c.Phase == "registration" && c.Day <= day {
+	day := weeklyGuildFameDay(local)
+	if c := &r.Wars.Cities; c.registrationCloses(day) {
 		c.Phase = "waiting"
 	}
 	if r.FameResetDay > r.Wars.FameResetDay {
@@ -263,9 +302,6 @@ func (r *GuildRegistry) ResetWeeklyGuildFame(local time.Time) bool {
 	}
 	r.Wars.FameResetDay = day
 	r.FameResetDay = day
-	if c := &r.Wars.Cities; c.Phase == "registration" && c.Day <= day {
-		c.Phase = "waiting"
-	}
 	return true
 }
 

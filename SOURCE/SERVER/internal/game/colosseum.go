@@ -62,6 +62,8 @@ type colosseumRuntime struct {
 	// unpaid holds Colosseum A players whose charge or recall could not run
 	// yet (pending critical write) or whose elixir write was rejected.
 	unpaid map[*Player]bool
+	// paid binds a durable entry credit to the character waiting in this run.
+	paid map[*Player]*model.Char
 	// exits survives clock resets until every admitted arena exit commits.
 	exits    map[*Player]bool
 	endsAt   time.Time
@@ -193,9 +195,13 @@ func (w *World) tickColosseum(now time.Time) {
 	}
 	switch {
 	case minute >= 6 && c.stage == 1:
+		if tier == model.ColosseumTierA && !w.colosseumPaymentsReady() {
+			return
+		}
 		w.setColosseumFixtures(arenaGateItem, gateOpen)
 		w.spawnColosseumWave(tier, 0)
 		c.stage = 2
+		w.spendColosseumCredits()
 	case minute >= 7 && c.stage == 2:
 		// Preserve the stage numbers exposed by staff status and countdowns.
 		c.stage = 3
@@ -231,7 +237,9 @@ func (w *World) startColosseum(tier int, start time.Time) {
 	case model.ColosseumTierA:
 		c.unpaid = make(map[*Player]bool)
 		for _, p := range w.colosseumPlayers(colosseumElixirArea) {
-			w.chargeColosseumElixir(p)
+			if w.colosseumPayerPresent(p) {
+				w.chargeColosseumElixir(p)
+			}
 		}
 	}
 	log.Printf("colosseum %c: started", "NMA"[tier])
@@ -300,23 +308,22 @@ func (w *World) enforceColosseumClass(tier int, area warRect) {
 	}
 }
 
-// chargeColosseumElixir ports sub_565F50: a player in the arena spends one
-// Elixir_Notice (3170) or is told it is required (_NN_Need_Elixer 347) and
-// recalled. A player whose charge or recall cannot run yet stays unpaid and is
-// retried every tick until Colosseum A ends.
+// A player uses a saved credit or pays one Elixir Notice. Retry a blocked
+// payment or recall until the run ends.
 func (w *World) chargeColosseumElixir(p *Player) {
 	c := w.colosseum
 	c.unpaid[p] = true
 	if w.criticalWrites != nil && w.criticalPlayerReserved(p) {
-		c.unpaid[p] = true
+		return
+	}
+	if p.Char.ColosseumElixirCredit {
+		w.admitColosseumCredit(p)
 		return
 	}
 	slots := min(colosseumElixirSlots, model.PlayerCarrySlots)
 	for i := 0; i < slots; i++ {
 		if p.Char.Inv[i].Index == colosseumElixirItem {
-			if w.consumeColosseumElixir(p, byte(i)) && w.criticalWrites == nil {
-				delete(c.unpaid, p)
-			}
+			w.consumeColosseumElixir(p, byte(i))
 			return
 		}
 	}
@@ -331,7 +338,7 @@ func (w *World) chargeColosseumElixir(p *Player) {
 // retryColosseumElixir charges unpaid players still inside Colosseum A.
 func (w *World) retryColosseumElixir() {
 	for p := range w.colosseum.unpaid {
-		if w.players[p.Session] != p || !p.InWorld || p.Char == nil || !colosseumElixirArea.contains(p.X, p.Y) {
+		if !w.colosseumPayerPresent(p) {
 			delete(w.colosseum.unpaid, p)
 			continue
 		}
@@ -339,40 +346,94 @@ func (w *World) retryColosseumElixir() {
 	}
 }
 
-// consumeColosseumElixir reports whether the charge was taken or durably
-// queued; a rejected critical write marks the player unpaid again.
-func (w *World) consumeColosseumElixir(p *Player, slot byte) bool {
+func (w *World) colosseumPayerPresent(p *Player) bool {
+	return p.Session != nil && !p.Session.IsClosed() && w.players[p.Session] == p && p.InWorld && p.Char != nil &&
+		w.gameplaySpaceForPlayer(p) == "" && colosseumElixirArea.contains(p.X, p.Y)
+}
+
+func (w *World) admitColosseumCredit(p *Player) {
+	c := w.colosseum
+	if c.paid == nil {
+		c.paid = make(map[*Player]*model.Char)
+	}
+	c.paid[p] = p.Char
+	delete(c.unpaid, p)
+}
+
+func (w *World) notifyUnusedColosseumCredit(p *Player) {
+	if p.Session != nil && !p.Session.IsClosed() {
+		p.Session.Send(wire.MessagePanel(w.msgFor(p, "_WG_Colosseum_Entry_Credit_Saved")))
+	}
+}
+
+// Install the debit and credit together. A late acknowledgement can keep
+// the durable credit, but cannot change the admission state of another run.
+func (w *World) consumeColosseumElixir(p *Player, slot byte) {
 	if w.criticalWrites != nil {
+		c := w.colosseum
+		revision := c.revision
 		proposed := accountStateSnapshot(p.Account)
 		ch := &proposed.Chars[p.CharSlot]
 		consumeOne(&ch.Inv[slot])
-		err := w.queueCriticalAccountWrite(p, proposed, criticalWrite{}, "colosseum_elixir",
+		ch.ColosseumElixirCredit = true
+		var admitted bool
+		_ = w.queueCriticalAccountWrite(p, proposed, criticalWrite{}, "colosseum_elixir",
 			"The Colosseum entry could not be saved.", func() {
 				p.Char.Inv[slot] = ch.Inv[slot]
-				delete(w.colosseum.unpaid, p)
+				p.Char.ColosseumElixirCredit = true
+				if w.colosseum == c && c.revision == revision && c.unpaid[p] && w.colosseumPayerPresent(p) &&
+					(c.endsAt.IsZero() || w.now().Before(c.endsAt)) {
+					w.admitColosseumCredit(p)
+					admitted = true
+				}
 			},
 			func() {
-				if p.Session != nil {
-					resyncUsedItem(p.Session, p, slot)
+				resyncUsedItem(p.Session, p, slot)
+				if !admitted {
+					w.notifyUnusedColosseumCredit(p)
 				}
-			}, false, criticalAccountMutationHooks{reject: func() {
-				if c := w.colosseum; c != nil && c.unpaid != nil {
-					c.unpaid[p] = true
-				}
-			}})
-		return err == nil
+			}, false, criticalAccountMutationHooks{})
+		return
 	}
 	before := p.Char.Inv[slot]
 	consumeOne(&p.Char.Inv[slot])
+	p.Char.ColosseumElixirCredit = true
 	if err := w.saveAccount(p.Account); err != nil {
 		p.Char.Inv[slot] = before
+		p.Char.ColosseumElixirCredit = false
 		log.Printf("colosseum elixir save: %v", err)
-		return false
+		return
 	}
+	w.admitColosseumCredit(p)
 	if p.Session != nil {
 		resyncUsedItem(p.Session, p, slot)
 	}
+}
+
+func (w *World) colosseumPaymentsReady() bool {
+	for p, ch := range w.colosseum.paid {
+		if w.colosseumPayerPresent(p) && p.Char == ch && w.criticalPlayerReserved(p) {
+			return false
+		}
+	}
 	return true
+}
+
+func (w *World) spendColosseumCredits() {
+	c := w.colosseum
+	for p, ch := range c.paid {
+		if !w.colosseumPayerPresent(p) || p.Char != ch {
+			w.notifyUnusedColosseumCredit(p)
+			continue
+		}
+		ch.ColosseumElixirCredit = false
+		if w.criticalWrites != nil {
+			w.saveCharStateAsync(p)
+		} else if err := w.saveAccountAsync(p.Account); err != nil {
+			log.Printf("colosseum credit settlement: %v", err)
+		}
+	}
+	c.paid = nil
 }
 
 // finishColosseum ports minute 17: revive and move players out of the arena
@@ -380,6 +441,10 @@ func (w *World) consumeColosseumElixir(p *Player, slot byte) bool {
 // mobs that are still alive (sub_5667F0).
 func (w *World) finishColosseum() {
 	w.colosseum.revision++
+	for p := range w.colosseum.paid {
+		w.notifyUnusedColosseumCredit(p)
+	}
+	w.colosseum.paid = nil
 	w.clearColosseumCountdowns(w.now())
 	if w.colosseum.exits == nil {
 		w.colosseum.exits = make(map[*Player]bool)
@@ -418,6 +483,22 @@ func (w *World) moveOutOfArena(p *Player, x, y uint16) bool {
 	return w.moveOutOfArenaWithAck(p, x, y, nil)
 }
 
+func (w *World) retireArenaCorpse(p *Player, observers []*Player) {
+	for _, observer := range observers {
+		if observer != p && observer.Session != nil && w.players[observer.Session] == observer && observer.hasVisible(p.ID) {
+			observer.Session.Send(wire.RemoveMob(p.ID, 3))
+			observer.hide(p.ID)
+		}
+	}
+}
+
+func sendArenaRevivalVitals(p *Player) {
+	if p.InWorld {
+		// Observers get vitals from the recreated actor's scene snapshot.
+		p.Session.Send(wire.HpMp(p.ID, wireScoreState(p.Char)))
+	}
+}
+
 func (w *World) moveOutOfArenaWithAck(p *Player, x, y uint16, afterAck func()) bool {
 	if p == nil || p.Char == nil || p.Account == nil {
 		return false
@@ -443,12 +524,7 @@ func (w *World) moveOutOfArenaWithAck(p *Player, x, y uint16, afterAck func()) b
 	oldHP := playerCurHP(p.Char)
 	oldDeadAt := p.DeadAt
 	observers := w.nearbyWorldPlayers(p.X, p.Y, viewHalfX)
-	for _, observer := range observers {
-		if observer != p && observer.Session != nil && observer.hasVisible(p.ID) {
-			observer.Session.Send(wire.RemoveMob(p.ID, 3))
-			observer.hide(p.ID)
-		}
-	}
+	w.retireArenaCorpse(p, observers)
 	setPlayerCurHP(p.Char, 1)
 	p.DeadAt = time.Time{}
 	moved := w.teleportPlayer(p, x, y)
@@ -464,12 +540,14 @@ func (w *World) moveOutOfArenaWithAck(p *Player, x, y uint16, afterAck func()) b
 				w.showPlayerPair(observer, p)
 			}
 		}
+		w.syncPlayerVitals(p)
+		return false
 	}
-	w.syncPlayerVitals(p)
-	if moved && afterAck != nil {
+	sendArenaRevivalVitals(p)
+	if afterAck != nil {
 		afterAck()
 	}
-	return moved
+	return true
 }
 
 func (w *World) colosseumGenerator(g *generState) bool {
@@ -487,17 +565,29 @@ func (w *World) colosseumGenerator(g *generState) bool {
 func (w *World) removeColosseumMobs() {
 	var doomed []*Mob
 	for _, m := range w.mobs {
-		if m != nil && w.colosseumGenerator(m.generator) {
-			doomed = append(doomed, m)
+		if m == nil || !w.colosseumGenerator(m.generator) {
+			continue
 		}
+		if m.Dead {
+			// The reward continuation owns this unpublished death. Neither
+			// outcome should put this mob back into the closed arena.
+			m.colosseumRetiring = true
+			continue
+		}
+		doomed = append(doomed, m)
 	}
 	for _, m := range doomed {
-		w.publishMobRemoval(m)
-		w.removeMobInstance(m)
+		w.retireColosseumMob(m)
 	}
 	for _, gens := range w.colosseum.generators {
 		for _, g := range gens {
-			g.current = 0
+			g.respawns = nil
 		}
 	}
+}
+
+func (w *World) retireColosseumMob(m *Mob) {
+	m.generator.current = max(0, m.generator.current-1)
+	w.publishMobRemoval(m)
+	w.removeMobInstance(m)
 }

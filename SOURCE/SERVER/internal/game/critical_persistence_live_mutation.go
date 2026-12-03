@@ -98,6 +98,9 @@ type criticalLiveMutationOptions struct {
 	// character overrides the sidecar with an explicit state; a nil state
 	// deletes that UID's sidecar in the same transaction (character deletion).
 	character *criticalCharacterState
+	// removeActiveCharacter installs an empty selected slot after acknowledgement.
+	// The retained character identity must survive both lifecycle checks.
+	removeActiveCharacter bool
 	// check runs at completion before installation; it validates retained
 	// non-account context such as world objects the producer depends on.
 	check func() error
@@ -161,6 +164,15 @@ func (w *World) queueCriticalLiveMutation(operation string, images []criticalPre
 		sidecar = &criticalCharacterState{uid: owner.Char.UID, state: buildCharState(owner, w.now())}
 	}
 	w.restoreCriticalPreimages(images)
+	if options.removeActiveCharacter {
+		owner := participants[0]
+		slot := owner.CharSlot
+		if len(participants) != 1 || owner.Char == nil || owner.Char.UID == "" ||
+			options.character == nil || options.character.uid != owner.Char.UID || options.character.state != nil ||
+			slot < 0 || slot >= len(proposals[0].Chars) || !reflect.DeepEqual(proposals[0].Chars[slot], model.Char{}) {
+			return errCriticalLiveMutationIdentity
+		}
+	}
 	before := make([]*model.Account, len(images))
 	for i, image := range images {
 		before[i] = accountStateSnapshot(image.player.Account)
@@ -177,20 +189,28 @@ func (w *World) queueCriticalLiveMutation(operation string, images []criticalPre
 		}
 		return nil
 	}
+	install := func() error {
+		for i, image := range images {
+			if !installAccountInPlace(image.player.Account, proposals[i]) {
+				return errCriticalLiveMutationIdentity
+			}
+			image.player.SpecialCoins = maps.Clone(proposedCoins[i])
+		}
+		return nil
+	}
 	write := criticalWrite{accounts: proposals, character: sidecar}
 	_, err := w.submitCriticalWriteWithRejection(write, participants, false,
 		func(criticalPersistenceResult) error {
-			if err := check(); err != nil {
+			if err := check(); err != nil || options.removeActiveCharacter {
 				return err
 			}
-			for i, image := range images {
-				if !installAccountInPlace(image.player.Account, proposals[i]) {
-					return errCriticalLiveMutationIdentity
-				}
-				image.player.SpecialCoins = maps.Clone(proposedCoins[i])
-			}
-			return nil
+			return install()
 		}, func(criticalPersistenceResult) error {
+			if options.removeActiveCharacter {
+				if err := install(); err != nil {
+					return err
+				}
+			}
 			for i, participant := range participants {
 				if cancelParticipantTrade[i] {
 					w.closeTradeContext(participant, operation)

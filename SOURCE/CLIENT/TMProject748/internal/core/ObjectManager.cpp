@@ -375,11 +375,11 @@ void ObjectManager::OnDataEvent(unsigned int wParam, int lParam)
 void ObjectManager::FrameMove(unsigned int dwServerTime)
 {
 	TMLight::BeginFrame();
-	if (g_pCurrentScene != nullptr)
+	TMScene* const pRootNode = g_pCurrentScene;
+	if (pRootNode != nullptr)
 	{
 		g_objectnumber = 0;
-		TreeNode* pCurrentNode = g_pCurrentScene;
-		TreeNode* pRootNode = g_pCurrentScene;
+		TreeNode* pCurrentNode = pRootNode;
 
 		do
 		{
@@ -387,6 +387,10 @@ void ObjectManager::FrameMove(unsigned int dwServerTime)
 			{
 				int res = pCurrentNode->FrameMove(dwServerTime);
 				++g_objectnumber;
+
+				// A callback can retire the tree or leave no active scene.
+				if (g_pCurrentScene != pRootNode)
+					break;
 
 				if (res != 0 && pCurrentNode->m_pDown != nullptr)
 				{
@@ -409,8 +413,8 @@ void ObjectManager::FrameMove(unsigned int dwServerTime)
 			} while (pCurrentNode != pRootNode && pCurrentNode != nullptr);
 		} while (pCurrentNode != pRootNode && pCurrentNode != nullptr);
 
-		if (g_pDevice->m_bShowEffects)
-			EffectFrameMove(g_pCurrentScene->m_pEffectContainer, dwServerTime);
+		if (g_pCurrentScene == pRootNode && g_pDevice->m_bShowEffects)
+			EffectFrameMove(pRootNode->m_pEffectContainer, dwServerTime);
 
 		if (g_nUpdateGuildName >= 0)
 			--g_nUpdateGuildName;

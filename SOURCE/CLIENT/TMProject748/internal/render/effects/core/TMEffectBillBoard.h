@@ -12,6 +12,7 @@ public:
 	~TMEffectBillBoard();
 
     int Render() override;
+    int IsVisible() override;
     virtual void SetColor(unsigned int dwColor);
     int FrameMove(unsigned int dwServerTime) override;
     virtual void SetLifeTime(unsigned int dwLifeTime);

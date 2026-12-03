@@ -78,8 +78,14 @@ func (s *InstanceStateSnapshot) Clone() *InstanceStateSnapshot {
 	}
 	copy := *s
 	copy.Instances = append([]InstanceRuntimeState(nil), s.Instances...)
+	copy.HellGateRewards = append([]HellGateRewardClaim(nil), s.HellGateRewards...)
 	for i := range copy.Instances {
 		copy.Instances[i].MemberCharacterUIDs = append([]string(nil), copy.Instances[i].MemberCharacterUIDs...)
+		copy.Instances[i].HellGatePendingRewards = append([]HellGateRewardClaim(nil), copy.Instances[i].HellGatePendingRewards...)
+		if reward := copy.Instances[i].WaterGroundReward; reward != nil {
+			detached := *reward
+			copy.Instances[i].WaterGroundReward = &detached
+		}
 	}
 	copy.NightmarePartyRuns = make(map[string]int, len(s.NightmarePartyRuns))
 	for key, count := range s.NightmarePartyRuns {

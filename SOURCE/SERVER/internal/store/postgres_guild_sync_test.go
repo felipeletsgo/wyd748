@@ -77,7 +77,7 @@ func TestGuildRowStatesAndNotifications(t *testing.T) {
 	defer stop()
 	notified := make(chan []uint16, 4)
 	go st.ListenGuildRows(listenCtx, "w9-test/guild-reader", func(ids []uint16) { notified <- ids })
-	time.Sleep(200 * time.Millisecond) // let LISTEN start
+	waitForGuildRowSubscription(t, notified)
 	registry, err := st.LoadGuilds()
 	if err != nil {
 		t.Fatal(err)
@@ -118,7 +118,7 @@ func TestGuildRowStatesAndNotifications(t *testing.T) {
 	// The writer ignores its own notifications.
 	selfNotified := make(chan []uint16, 1)
 	go st.ListenGuildRows(listenCtx, name, func(ids []uint16) { selfNotified <- ids })
-	time.Sleep(200 * time.Millisecond)
+	waitForGuildRowSubscription(t, selfNotified)
 	registry.Guilds[len(registry.Guilds)-1].Fame = 6
 	if err := st.SaveCriticalGameStateRows(registry, []GuildParticipant{{GuildID: a, Version: 1}}, nil, nil, "", nil); err != nil {
 		t.Fatalf("second guild write: %v", err)
@@ -149,9 +149,7 @@ func TestGuildRowListenerFiltersMalformedSelfAndOutOfRangeIDs(t *testing.T) {
 		}
 	})
 
-	// LISTEN has no acknowledgement on the writer connection, so give the
-	// dedicated listener connection time to subscribe before its first probe.
-	time.Sleep(200 * time.Millisecond)
+	waitForGuildRowSubscription(t, notifications)
 	if _, err := conn.Exec(context.Background(), `SELECT pg_notify($1,$2)`, guildRowsChannel, "other|*"); err != nil {
 		t.Fatal(err)
 	}
@@ -161,7 +159,7 @@ func TestGuildRowListenerFiltersMalformedSelfAndOutOfRangeIDs(t *testing.T) {
 			t.Fatalf("whole-registry notification IDs=%v, want nil", ids)
 		}
 	case <-time.After(3 * time.Second):
-		t.Fatal("listener did not receive its startup notification")
+		t.Fatal("listener did not receive the whole-registry notification")
 	}
 
 	for _, payload := range []string{"missing-separator", "w9-test/filter-reader|1,2"} {
@@ -208,6 +206,10 @@ func TestGuildRowListenerReconnectRequestsWholeRegistryRefresh(t *testing.T) {
 			if calls == 1 {
 				return errors.New("connection lost")
 			}
+			if len(updates) != 0 {
+				t.Fatalf("reconciliation ran before the subscription succeeded: %v", updates)
+			}
+			handle(nil)
 			cancel()
 			return nil
 		},
@@ -253,5 +255,94 @@ func TestGuildNamesAreUniqueInTheDatabase(t *testing.T) {
 	second := &model.GuildRegistry{Version: model.GuildRegistryVersion, Guilds: []model.Guild{{ID: 4086, Name: "w9same"}}}
 	if err := writeGuildRows(ctx, tx, second, []GuildParticipant{{GuildID: 4086, Version: -1}}); !isUniqueViolation(err) {
 		t.Fatalf("second guild with one name: %v", err)
+	}
+}
+
+func waitForGuildRowSubscription(t *testing.T, notifications <-chan []uint16) {
+	t.Helper()
+	select {
+	case ids := <-notifications:
+		if ids != nil {
+			t.Fatalf("subscription should request every guild row: %v", ids)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("guild listener did not request reconciliation after subscribing")
+	}
+}
+
+func TestGuildRowListenerReconcilesPeerWriteBeforeFirstSubscribePostgres(t *testing.T) {
+	st, conn := instanceRowsStore(t)
+	ctx := context.Background()
+	const id = 4078
+	cleanup := func() { _, _ = conn.Exec(ctx, `DELETE FROM guild_rows WHERE guild_id=$1`, id) }
+	cleanup()
+	t.Cleanup(cleanup)
+	rows, err := st.LoadGuildRowStates([]uint16{id})
+	if err != nil || len(rows) != 1 || rows[0].Present {
+		t.Fatalf("reader did not start before guild creation: %+v err=%v", rows, err)
+	}
+	writer := "w9-test/guild-before-subscribe-writer"
+	st.leaseProcess.Store(&writer)
+	st.EnableGuildRowSync()
+	registry := &model.GuildRegistry{Version: model.GuildRegistryVersion,
+		Guilds: []model.Guild{{ID: id, Name: "BeforeSub", Fame: 23,
+			Members: []model.GuildMember{{Character: "BeforeSubLead", Account: "beforesub", Rank: model.GuildRankLeader}}}}}
+	if err := st.SaveCriticalGameStateRows(registry, []GuildParticipant{{GuildID: id, Version: -1}}, nil, nil, "", nil); err != nil {
+		t.Fatal(err)
+	}
+
+	listenCtx, cancel := context.WithCancel(ctx)
+	updates := make(chan []uint16, 2)
+	finishReconciliation := make(chan struct{})
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		st.ListenGuildRows(listenCtx, "w9-test/guild-before-subscribe-reader", func(ids []uint16) {
+			updates <- ids
+			if ids == nil {
+				select {
+				case <-finishReconciliation:
+				case <-listenCtx.Done():
+				}
+			}
+		})
+	}()
+	t.Cleanup(func() {
+		cancel()
+		select {
+		case <-done:
+		case <-time.After(time.Second):
+			t.Error("guild listener did not stop")
+		}
+	})
+	waitForGuildRowSubscription(t, updates)
+	rows, err = st.LoadGuildRowStates(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, row := range rows {
+		if row.GuildID == id && row.Present && row.Version == 1 && row.Guild.Fame == 23 {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("initial reconciliation missed the committed row")
+	}
+
+	// A commit while the reconciliation callback is still running must
+	// also arrive as a notification on the already-subscribed connection.
+	registry.Guilds[0].Fame = 24
+	if err := st.SaveCriticalGameStateRows(registry, []GuildParticipant{{GuildID: id, Version: 1}}, nil, nil, "", nil); err != nil {
+		t.Fatal(err)
+	}
+	close(finishReconciliation)
+	select {
+	case ids := <-updates:
+		if len(ids) != 1 || ids[0] != id {
+			t.Fatalf("notification after subscription: %v", ids)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("commit during reconciliation did not reach the listener")
 	}
 }

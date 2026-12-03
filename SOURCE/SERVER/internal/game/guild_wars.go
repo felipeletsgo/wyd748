@@ -209,6 +209,12 @@ func (w *World) tickGuildWars(now time.Time) {
 	}
 	w.cleanCityArena()
 	w.syncCityArenaGates(now)
+	if err := w.sweepWarMedals(now); err != nil {
+		log.Printf("war medal cleanup: %v", err)
+	}
+	if w.criticalGuildReserved() {
+		return
+	}
 	if err := w.deliverWarMedal(); err != nil {
 		log.Printf("war medal delivery: %v", err)
 	}
@@ -366,8 +372,8 @@ func (w *World) towerTargetAllowed(p *Player, m *Mob) bool {
 		!w.towerBattleActive(w.now()) || !towerWarArena.contains(p.X, p.Y) {
 		return false
 	}
-	g, _ := w.guildOf(p.Char)
-	return w.channelWarEligible(p) && g != nil && (g.Kingdom == 7 || g.Kingdom == 8) && g.Kingdom != w.guilds.TowerKingdom()
+	g := w.warGuildOf(p)
+	return g != nil && (g.Kingdom == 7 || g.Kingdom == 8) && g.Kingdom != w.guilds.TowerKingdom()
 }
 
 func (w *World) captureWarTower(p *Player, m *Mob, applied uint32) {
@@ -505,7 +511,11 @@ func (w *World) tickCityWar(now time.Time) error {
 		if !now.Before(c.StartsAt.Add(6 * time.Minute)) {
 			return w.cancelCityWar()
 		}
-		if err := w.warCommit(func() error { c.Phase = "preparing"; return nil }); err != nil {
+		if err := w.warCommit(func() error {
+			c.FillVacantChallengers()
+			c.Phase = "preparing"
+			return nil
+		}); err != nil {
 			return err
 		}
 		w.cityWarRunning = true
@@ -584,8 +594,8 @@ func (w *World) cityFighterValid(p *Player, f cityFighter) bool {
 	if !validPlayerMobParticipant(p) || w.players[p.Session] != p || !cityWarZones[f.city].arena.contains(p.X, p.Y) {
 		return false
 	}
-	g, _ := w.guildOf(p.Char)
-	return w.channelWarEligible(p) && g != nil && g.ID == f.guild && w.gameplaySpaceForPlayer(p) == ""
+	g := w.warGuildOf(p)
+	return g != nil && g.ID == f.guild && w.gameplaySpaceForPlayer(p) == ""
 }
 
 func (w *World) finishCityWar() error {
@@ -676,10 +686,11 @@ func (w *World) guildWarPvP(a, b *Player) (allowed, handled bool) {
 		return false, aSpace != bSpace
 	}
 	if len(w.npcRoles.NoatumTowers) != 0 && (noatumArena.contains(a.X, a.Y) || noatumArena.contains(b.X, b.Y)) {
-		ga, _ := w.guildOf(a.Char)
-		gb, _ := w.guildOf(b.Char)
-		return w.noatumBattleActive(w.now()) && noatumArena.contains(a.X, a.Y) && noatumArena.contains(b.X, b.Y) &&
-			w.channelWarEligible(a) && w.channelWarEligible(b) && ga != nil && gb != nil && ga.ID != gb.ID, true
+		if !w.noatumBattleActive(w.now()) || !noatumArena.contains(a.X, a.Y) || !noatumArena.contains(b.X, b.Y) {
+			return false, true
+		}
+		ga, gb := w.warGuildOf(a), w.warGuildOf(b)
+		return ga != nil && gb != nil && ga.ID != gb.ID, true
 	}
 	for i, z := range cityWarZones {
 		if z.arena.contains(a.X, a.Y) || z.arena.contains(b.X, b.Y) {
@@ -692,10 +703,12 @@ func (w *World) guildWarPvP(a, b *Player) (allowed, handled bool) {
 		}
 	}
 	if towerWarArena.contains(a.X, a.Y) || towerWarArena.contains(b.X, b.Y) {
-		ga, _ := w.guildOf(a.Char)
-		gb, _ := w.guildOf(b.Char)
-		return w.channelWarEligible(a) && w.channelWarEligible(b) && w.towerBattleActive(w.now()) && towerWarArena.contains(a.X, a.Y) && towerWarArena.contains(b.X, b.Y) &&
-			ga != nil && gb != nil && (ga.Kingdom == 7 || ga.Kingdom == 8) && (gb.Kingdom == 7 || gb.Kingdom == 8) && ga.Kingdom != gb.Kingdom, true
+		if !w.towerBattleActive(w.now()) || !towerWarArena.contains(a.X, a.Y) || !towerWarArena.contains(b.X, b.Y) {
+			return false, true
+		}
+		ga, gb := w.warGuildOf(a), w.warGuildOf(b)
+		return ga != nil && gb != nil && (ga.Kingdom == 7 || ga.Kingdom == 8) &&
+			(gb.Kingdom == 7 || gb.Kingdom == 8) && ga.Kingdom != gb.Kingdom, true
 	}
 	return false, false
 }
@@ -862,6 +875,7 @@ func (w *World) pruneGuildWarReferences() {
 		}
 	}
 	c.Entries = entries
+	c.FillVacantChallengers()
 	// A deleted guild keeps Kefra defeated; only the credited guild is cleared.
 	if w.guilds.FindByID(w.guilds.Wars.Kefra.Guild) == nil {
 		w.guilds.Wars.Kefra.Guild = 0

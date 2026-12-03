@@ -34,6 +34,15 @@ inline const Renderer* FindRenderer(int taggedType)
     return nullptr;
 }
 
+inline int RenderSkeleton(int body, int itemIndex, int costume)
+{
+    if ((body != 0 && body != 1) || !FindRenderer(costume))
+        return body;
+
+    const auto* item = FindItem(itemIndex);
+    return item && (item->skin == 0 || item->skin == 1) ? item->skin : body;
+}
+
 enum class PartAction { Preserve, Replace, Skip };
 inline PartAction ResolvePart(const Renderer* renderer, unsigned int index, const Part*& part)
 {

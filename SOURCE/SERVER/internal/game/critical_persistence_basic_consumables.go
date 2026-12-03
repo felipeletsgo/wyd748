@@ -26,10 +26,21 @@ func (w *World) queueBasicConsumable(p *Player, slot byte, rule model.VolatileRu
 	if w.criticalTradeReserved(p) {
 		return errCriticalPersistenceBusy
 	}
-	proposed := accountStateSnapshot(p.Account)
-	ch := &proposed.Chars[p.CharSlot]
 	reject := func(message string) error { return &nativeConsumableRejection{message: message} }
 	now, oldPotion := w.now(), p.LastPotion
+	var restore potionRestore
+	if rule.Action == "restore" {
+		if activePlayerAffectAt(p.Char, affectCancellation, now) != nil ||
+			!oldPotion.IsZero() && now.Sub(oldPotion) < potionCooldown {
+			return reject("")
+		}
+		restore = potionRestoreFor(p.Char.Inv[slot], def, rule)
+		if !restore.canRestore(p.Char) {
+			return reject("")
+		}
+	}
+	proposed := accountStateSnapshot(p.Account)
+	ch := &proposed.Chars[p.CharSlot]
 	var motion uint16
 	switch rule.Action {
 	case "firework":
@@ -52,14 +63,7 @@ func (w *World) queueBasicConsumable(p *Player, slot byte, rule model.VolatileRu
 		ch.LearnedSkill |= uint32(1) << bit
 		filterShortSkills(ch)
 	case "restore":
-		// MODERNIZACAO_COMPATIVEL: enforce Cancellation before persistence admission.
-		if activePlayerAffectAt(p.Char, affectCancellation, now) != nil {
-			return reject("")
-		}
-		if !oldPotion.IsZero() && now.Sub(oldPotion) < potionCooldown {
-			return reject("")
-		}
-		if hp, mp := applyRestore(ch, ch.Inv[slot], def, rule); hp == 0 && mp == 0 {
+		if hp, mp := restore.apply(ch); hp == 0 && mp == 0 {
 			return reject("")
 		}
 	case "gold":

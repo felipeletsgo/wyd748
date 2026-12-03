@@ -37,16 +37,17 @@ type premiumStore interface {
 	LoadPremiumCatalog(context.Context) (store.PremiumCatalog, error)
 	SavePremiumCatalog(context.Context, uint32, []store.PremiumCatalogEntry, string) (store.PremiumCatalog, error)
 	AddDonateCredit(context.Context, store.DonateCredit) (store.DonateCredit, bool, error)
-	PendingDonateCredits(context.Context, []string, int) ([]store.DonateCredit, error)
+	PollDonateCredits(context.Context, []string, int, store.DonateCreditCursor) ([]store.DonateCredit, store.DonateCreditCursor, error)
 	DonateSummary(context.Context, string, int) (store.DonateSummary, error)
 	criticalDonateStore
 }
 
-// premiumEvent carries the background poll result into the World goroutine.
+// premiumEvent carries a poll result or staff notification to the World.
 type premiumEvent struct {
-	catalog    *store.PremiumCatalog
-	credits    []store.DonateCredit
-	pollFailed bool
+	catalog      *store.PremiumCatalog
+	credits      []store.DonateCredit
+	poll         bool
+	creditCursor *store.DonateCreditCursor
 }
 
 // premiumBackend reports whether this server can run the premium shop: the
@@ -225,7 +226,7 @@ func (w *World) queuePremiumPurchase(p *Player, entry store.PremiumCatalogEntry,
 		Kind: store.DonateKindPurchase, ItemIndex: bought.Index, ItemUID: bought.UID, Character: ch.Name,
 	}}
 	_, err = w.submitCriticalWriteWithRejection(criticalWrite{
-		accounts: []*model.Account{proposed}, donate: &criticalDonateWrite{ledger: ledger},
+		accounts: []*model.Account{proposed}, donate: &criticalDonateWrite{ledger: ledger, catalogVersion: req.CatalogVersion},
 	}, []*Player{p}, false, func(criticalPersistenceResult) error {
 		p.Char.Inv[dst], p.Account.Donate = bought, balance
 		if !p.Session.IsClosed() {
@@ -241,7 +242,18 @@ func (w *World) queuePremiumPurchase(p *Player, entry store.PremiumCatalogEntry,
 		log.Printf("[#%d] premium purchase item=%d price=%d -> inv[%d] balance=%d",
 			p.Session.ID, bought.Index, entry.Price, dst, balance)
 		return nil
-	}, nil, func(criticalPersistenceResult) error {
+	}, nil, func(result criticalPersistenceResult) error {
+		if errors.Is(result.err, store.ErrPremiumCatalogStale) {
+			if w.premiumCatalog.Version == req.CatalogVersion {
+				w.premiumNextPoll = time.Time{}
+			}
+			if req.Version == wire.PremiumWebVersion {
+				completePremiumPurchase(p, req, wire.PremiumResultCatalogChanged)
+			} else if !p.Session.IsClosed() {
+				p.Session.Send(wire.MessagePanel(w.trFor(p, premiumShopChanged)))
+			}
+			return nil
+		}
 		if req.Version == wire.PremiumWebVersion {
 			completePremiumPurchase(p, req, wire.PremiumResultFailed)
 		} else if !p.Session.IsClosed() {
@@ -329,20 +341,22 @@ func (w *World) tickPremium(now time.Time) {
 			accounts = append(accounts, p.Account.Name)
 		}
 	}
+	cursor := w.premiumCreditCursor
 	w.premiumPolling.Store(true)
 	go func() {
-		event := &premiumEvent{}
+		event := &premiumEvent{poll: true}
 		ctx, cancel := context.WithTimeout(context.Background(), premiumPollTimeout)
 		defer cancel()
 		catalog, err := backend.LoadPremiumCatalog(ctx)
 		if err == nil {
 			event.catalog = &catalog
-			if len(accounts) > 0 {
-				event.credits, err = backend.PendingDonateCredits(ctx, accounts, premiumCreditBatch)
+			var next store.DonateCreditCursor
+			event.credits, next, err = backend.PollDonateCredits(ctx, accounts, premiumCreditBatch, cursor)
+			if err == nil {
+				event.creditCursor = &next
 			}
 		}
 		if err != nil {
-			event.pollFailed = true
 			log.Printf("premium poll failed: %v", err)
 		}
 		select {
@@ -354,10 +368,13 @@ func (w *World) tickPremium(now time.Time) {
 }
 
 func (w *World) handlePremiumEvent(event *premiumEvent) {
-	if event.catalog != nil || event.credits != nil || event.pollFailed {
+	if event.poll {
 		w.premiumPolling.Store(false)
+		if event.creditCursor != nil {
+			w.premiumCreditCursor = *event.creditCursor
+		}
 	}
-	if event.catalog != nil && event.catalog.Version != w.premiumCatalog.Version {
+	if event.catalog != nil && event.catalog.Version > w.premiumCatalog.Version {
 		w.installPremiumCatalog(*event.catalog)
 	}
 	if len(event.credits) > 0 {

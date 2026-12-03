@@ -2,6 +2,7 @@
 // Widget control; split from SControl.h/.cpp. Include "SControl.h" for the whole library.
 #include "SControlBase.h"
 #include "SPanel.h"
+#include "ScrollbarLayout.h"
 
 class SScrollBar : public SControl, public IEventListener
 {
@@ -36,21 +37,19 @@ public:
     int OnControlEvent(DWORD idwControlID, DWORD idwEvent) override;
     void FrameMove2(stGeomList* pDrawList, TMVector2 ivParentPos, int inParentLayer, int nFlag) override;
     int OnMouseEvent(unsigned int dwFlags, unsigned int wParam, int nX, int nY) override;
-
-
-
+    bool HitTest(int x, int y) const;
 
 protected:
     unsigned int m_dwStyle;
     int m_nCurrent;
     int m_nMax;
-    int m_nScrollPos;
-    int m_nScrollLength;
-    float m_nBarSize;
-    float m_nBtnSize;
     SPanel* m_pUpPanel;
     SPanel* m_pDownPanel;
     SPanel* m_pBar;
+
+private:
+    scrollbar_layout::Track TrackLayout() const;
+    bool HitPanel(const SPanel& panel, int x, int y) const;
 
 public:
     SPanel* m_pBackground1;

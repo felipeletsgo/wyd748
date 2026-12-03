@@ -115,6 +115,30 @@ func TestRecordsAndItemListRejectInvalidInputs(t *testing.T) {
 	}
 }
 
+func TestItemListPriceMustFitUint32(t *testing.T) {
+	path := writeCatalogCoverageFile(t, "prices.csv",
+		"1,Free item,1.0,0,0,0,2,0,0\n"+
+			"2,Maximum price,1.0,0,0,+4294967295,2,0,0\n")
+	items, err := loadItemList(path)
+	if err != nil || len(items) != 2 || items[1].Price != 0 || items[2].Price != 4294967295 {
+		t.Fatalf("valid price limits did not load: %v", err)
+	}
+	path = writeCatalogCoverageFile(t, "overflow-price.csv", "1,Overflow price,1.0,0,0,4294967296,2,0,0\n")
+	if _, err := loadItemList(path); err == nil || !strings.Contains(err.Error(), "line 1: invalid price") {
+		t.Fatalf("overflow price was not rejected with its row: %v", err)
+	}
+}
+
+func TestCatalogDiagnosticsUsePhysicalLines(t *testing.T) {
+	path := writeCatalogCoverageFile(t, "multiline.csv",
+		"\r\n# comment\r\n1,\"Multiline\r\nname\",1.0,0,0,5,2,0,0\r\n\r\n"+
+			"1,Duplicate name,1.0,0,0,5,2,0,0\r\n")
+	_, err := loadItemList(path)
+	if err == nil || !strings.Contains(err.Error(), "line 6: itemlist has duplicate index 1") {
+		t.Fatalf("the duplicate should point to physical line 6: %v", err)
+	}
+}
+
 func TestItemNameAndSkillLoadersRejectInvalidRows(t *testing.T) {
 	items := map[uint16]model.ItemDef{1: {Index: 1, Name: "old"}}
 	for _, row := range []string{"1", "bad,name", "0,name"} {

@@ -31,7 +31,7 @@ func criticalGuildJoinFixture(t *testing.T, acceptance bool) criticalGuildJoinFi
 	w.warConfig.Enabled = false
 	actor.Char.Gold = guildSubInviteCost + 100
 	target := criticalPickupCompetitor(t, w, &GroundItem{X: actor.X, Y: actor.Y})
-	target.GuildInviteFrom, target.GuildInviteUntil = 1, w.now().Add(guildInviteTTL)
+	target.setGuildInvitation(w.guilds.FindByID(1), w.now().Add(guildInviteTTL))
 	return criticalGuildJoinFixtureState{w, actor, target, fallback, base, q, release, acceptance, 0}
 }
 
@@ -385,7 +385,7 @@ func TestCriticalGuildJoinActualWorldLoopProgress(t *testing.T) {
 				p.Char.Gold = guildInviteCost + 100
 				target = criticalGuildJoinRegister(t, w, 3, "LoopRecruit", p)
 				target.NextRegen, target.NextCPRecovery = w.now().Add(time.Hour), w.now().Add(time.Hour)
-				target.GuildInviteFrom, target.GuildInviteUntil = 1, w.now().Add(guildInviteTTL)
+				target.setGuildInvitation(w.guilds.FindByID(1), w.now().Add(guildInviteTTL))
 			})
 			packet, session := criticalGuildTestPacket(wire.OpInviteGuild, p.ID, target.ID, 0), p.Session
 			if acceptance {

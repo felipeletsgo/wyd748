@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../wire/CargoSlotLimits.h"
+
 namespace item_shortcuts
 {
 enum class Action { None, ReservePress, Equipment, Warehouse };
@@ -30,7 +32,7 @@ constexpr Action Resolve(unsigned int message, unsigned int keys, bool inside,
 constexpr bool ValidSlot(int type, int slot)
 {
     return slot >= 0 && ((type == 0 && slot > 0 && slot < 16) ||
-        (type == 1 && slot < 63) || (type == 2 && slot < 120));
+        (type == 1 && slot < 63) || (type == 2 && slot < kPlayerCargoSlotCount));
 }
 
 // Container dispatch uses parent-relative coordinates and ignores hidden trees.

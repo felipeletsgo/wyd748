@@ -1,0 +1,37 @@
+// Optional visual acceptance stock. Load only on a test server with -gener-extra.
+#	[5391]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	0
+	MaxGroup:	0
+	Leader:		QAVisual
+	Follower:	QAVisual
+	RouteType:	0
+	Formation:	0
+	StartX:		2092
+	StartY:		2101
+	StartRange:	0
+	StartWait:	0
+	DestX:		2092
+	DestY:		2101
+	DestRange:	0
+	DestWait:	0
+
+// Face 395 selects the Snow Queen skeleton. Keep this target outside Armia.
+#	[5392]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	MinGroup:	0
+	MaxGroup:	0
+	Leader:		QAQueen
+	Follower:	QAQueen
+	RouteType:	0
+	Formation:	0
+	StartX:		2137
+	StartY:		2155
+	StartRange:	0
+	StartWait:	0
+	DestX:		2137
+	DestY:		2155
+	DestRange:	0
+	DestWait:	0

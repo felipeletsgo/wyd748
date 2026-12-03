@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../wire/AttackFrameContract.h"
+#include <optional>
 
 namespace skill_request
 {
@@ -18,6 +19,7 @@ constexpr bool UsesAreaRequest(int targetType)
 // WYD 7.48 Huntress skills by index: Enchant Frost (74), Backpack (85, opens
 // Cargo anywhere) and Coin Armor (86, spends Trade x 100 gold).
 constexpr int EnchantFrostSkill = 74;
+constexpr int BargainSkill = 84;
 constexpr int BackpackSkill = 85;
 constexpr int CoinArmorSkill = 86;
 constexpr int ClawWeaponType = 41;
@@ -71,5 +73,22 @@ constexpr bool AreaTargetLimitReached(int targetType, int count, int maximumTarg
 {
     return (targetType == 3 && count > 7) || maximumTargets <= count ||
         count >= static_cast<int>(kAttackMultiTargetCapacity);
+}
+
+struct ApproachCell { int x, y; };
+
+constexpr std::optional<ApproachCell> ApproachDestination(int x, int y,
+    int targetX, int targetY, int range, int (*distance)(int, int, int, int))
+{
+    if (range < 0 || distance(x, y, targetX, targetY) <= range)
+        return std::nullopt;
+    for (int step = 0; step < 500 && (x != targetX || y != targetY); ++step)
+    {
+        x += (x < targetX) - (x > targetX);
+        y += (y < targetY) - (y > targetY);
+        if (distance(x, y, targetX, targetY) <= range)
+            return ApproachCell{x, y};
+    }
+    return std::nullopt;
 }
 }

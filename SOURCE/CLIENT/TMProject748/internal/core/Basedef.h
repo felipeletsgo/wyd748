@@ -46,6 +46,7 @@ char* BASE_TransCurse(char* sz);
 char BASE_GetAttr(int nX, int nY);
 int BASE_GetStaticItemAbility(STRUCT_ITEM* item, char Type);
 int BASE_GetItemAmount(STRUCT_ITEM* item);
+int BASE_GetOffhandRequirement(int requirement, int weaponType);
 int BASE_CanEquip(STRUCT_ITEM* item, STRUCT_SCORE* score, int Pos, int Class, STRUCT_ITEM* pBaseEquip, int OriginalFace, bool hasSoulLimitSkill);
 unsigned int BASE_GetItemColor(STRUCT_ITEM* item);
 int BASE_GetColorCount(unsigned int dwColor);

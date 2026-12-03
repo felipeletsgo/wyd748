@@ -60,13 +60,7 @@ func (w *World) queueGuildCreate(p *Player, name string) error {
 		offer, peerOffer = *trade, *peerTrade
 		participants, accounts = append(participants, peer), append(accounts, peerBefore)
 	}
-	now := w.now().UTC()
-	proposedGuilds.Guilds = append(proposedGuilds.Guilds, model.Guild{
-		Citizenship: p.Char.Citizenship,
-		ID:          id, Name: name, Kingdom: characterKingdom(p.Char), CreatedAt: now,
-		Members: []model.GuildMember{{Character: p.Char.Name, Account: p.Account.Name,
-			Rank: model.GuildRankLeader, JoinedAt: now}},
-	})
+	proposedGuilds.Guilds = append(proposedGuilds.Guilds, newGuild(id, name, p, w.now().UTC()))
 	proposed.Chars[p.CharSlot].GuildID, proposed.Chars[p.CharSlot].GuildRank = id, model.GuildRankLeader
 	// Pruning is pure registry work; never run it against the retained live state.
 	(&World{guilds: proposedGuilds}).pruneGuildWarReferences()
@@ -194,10 +188,12 @@ func (w *World) queueGuildJoin(actor, target *Player, guild *model.Guild, cost, 
 	accounts[targetIndex].Chars[target.CharSlot].GuildRank = rank
 	(&World{guilds: proposedGuilds}).pruneGuildWarReferences()
 	plan := newCriticalGuildPlan(registry, retained, proposedGuilds, true)
-	inviteFrom, inviteUntil, cooldown := target.GuildInviteFrom, target.GuildInviteUntil, actor.NextGuildInvite
+	inviteFrom, inviteUntil, inviteInstance := target.GuildInviteFrom, target.GuildInviteUntil, target.guildInviteInstance
+	cooldown := actor.NextGuildInvite
 	checkRetained := func() error {
-		if !plan.unchanged(w) ||
-			target.GuildInviteFrom != inviteFrom || target.GuildInviteUntil != inviteUntil || actor.NextGuildInvite != cooldown {
+		if !plan.unchanged(w) || actor.NextGuildInvite != cooldown ||
+			target.GuildInviteFrom != inviteFrom || target.GuildInviteUntil != inviteUntil ||
+			target.guildInviteInstance != inviteInstance {
 			return errCriticalPersistenceIdentity
 		}
 		for _, before := range retainedPlayers {
@@ -219,7 +215,7 @@ func (w *World) queueGuildJoin(actor, target *Player, guild *model.Guild, cost, 
 			actor.Char.Gold -= cost
 			target.Char.GuildID, target.Char.GuildRank = id, rank
 			if acceptance {
-				target.GuildInviteFrom = 0
+				target.clearGuildInvitation()
 			}
 			return nil
 		}, func(criticalPersistenceResult) error {

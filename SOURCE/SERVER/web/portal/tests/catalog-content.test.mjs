@@ -34,7 +34,8 @@ test('public catalog and search index agree, use stable routes and preserve veri
 test('quest pages preserve display levels, rewards, prerequisites and reverse item links', () => {
   const catalog = JSON.parse(file('database/catalog.json'));
   const index = JSON.parse(file('database/index.json'));
-  assert.equal(catalog.quests.length, 23);
+  assert.equal(catalog.quests.length, 24);
+  assert.match(file('database/quests/24/index.html'), /Unicornio/);
   assert.equal(index.quests.length, catalog.quests.length);
   assert.match(file('database/quests/1/index.html'), /40–116/);
   assert.match(file('database/quests/1/index.html'), /not a personal duration/);

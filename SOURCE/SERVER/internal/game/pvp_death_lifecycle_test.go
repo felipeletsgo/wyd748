@@ -52,7 +52,6 @@ func TestPvPLethalAreaSettlesAllVictimsInOneBatch(t *testing.T) {
 					}
 				}
 			}
-			clockStart := w.now()
 			killer.Char.CP, first.Char.CP, second.Char.CP = 20, -10, 0
 			killer.Char.Exp, killer.Char.Gold = 200_000, 600
 			for i, victim := range victims {
@@ -74,8 +73,10 @@ func TestPvPLethalAreaSettlesAllVictimsInOneBatch(t *testing.T) {
 			}
 			before := make(map[string]combatBalance)
 			proposed := make(map[string]combatBalance)
+			beforeHP := make(map[*Player]uint32)
 			for _, p := range fighters {
 				before[p.Account.Name] = balance(p.Char)
+				beforeHP[p] = playerCurHP(p.Char)
 				ch := cloneCharacterState(p.Char)
 				if p == killer {
 					ch.CP -= 6
@@ -118,13 +119,13 @@ func TestPvPLethalAreaSettlesAllVictimsInOneBatch(t *testing.T) {
 				}
 			}
 			for _, victim := range victims {
-				if playerCurHP(victim.Char) != 0 || victim.DeadAt != clockStart ||
+				if playerCurHP(victim.Char) != beforeHP[victim] || !victim.DeadAt.IsZero() ||
 					victim.LastAttackerID != killer.ID {
-					t.Fatalf("death state did not settle for %s", victim.Char.Name)
+					t.Fatalf("lethal state changed before acknowledgement for %s", victim.Char.Name)
 				}
 			}
 			for _, viewer := range viewers {
-				assertPvPOverkillAndDeath(t, viewer, killer, victims, skillID)
+				assertPendingPvPDeathUnpublished(t, viewer)
 			}
 			if private.Session.QueuedPacketsForTest() != 0 {
 				t.Fatal("combat or death leaked to another runtime")
@@ -141,8 +142,13 @@ func TestPvPLethalAreaSettlesAllVictimsInOneBatch(t *testing.T) {
 						t.Fatalf("%s moved a dead fighter", phase)
 					}
 				}
-				if pvpTestCast(t, w, killer, first, skillID) || pvpTestCast(t, w, first, first, 99) {
+				w.onSkillAttack(killer, skillCastRequest{Skill: skillID, TargetID: first.ID})
+				if pvpTestCast(t, w, first, first, 99) {
 					t.Fatalf("%s admitted a replay or revival before settlement", phase)
+				}
+				pvpTestFrame(t, w, first, wire.Build(wire.OpRestart, first.ID, 12))
+				if len(w.criticalDeferred[first.Session]) != 0 {
+					t.Fatalf("%s retained recovery for a player who was still alive", phase)
 				}
 				for _, p := range fighters {
 					if balance(p.Char) != before[p.Account.Name] || !w.criticalPlayerReserved(p) {
@@ -164,9 +170,12 @@ func TestPvPLethalAreaSettlesAllVictimsInOneBatch(t *testing.T) {
 					t.Fatalf("settlement %s produced wrong state or reservation for %s: %v", outcome, p.Char.Name, w.shutdownErr)
 				}
 				if p != killer {
-					revived := p == first && outcome != "indeterminate"
-					if (playerCurHP(p.Char) > 0) != revived || p.DeadAt.IsZero() != revived {
-						t.Fatalf("retained revival had the wrong result for %s after %s", p.Char.Name, outcome)
+					wantHP := beforeHP[p]
+					if outcome == "commit" {
+						wantHP = 0
+					}
+					if playerCurHP(p.Char) != wantHP || p.DeadAt.IsZero() != (outcome != "commit") {
+						t.Fatalf("settlement %s left the wrong health or death timestamp for %s", outcome, p.Char.Name)
 					}
 				}
 			}
@@ -179,17 +188,25 @@ func TestPvPLethalAreaSettlesAllVictimsInOneBatch(t *testing.T) {
 				}
 				return
 			}
+			for _, viewer := range viewers {
+				if outcome == "commit" {
+					assertPvPOverkillAndDeath(t, viewer, killer, victims, skillID)
+				} else {
+					assertPendingPvPDeathUnpublished(t, viewer)
+				}
+			}
+			if outcome == "rejected" {
+				for _, victim := range victims {
+					if len(victim.MoveAuthorityRoute) == 0 {
+						t.Fatal("a rejected death cleared a living fighter's route")
+					}
+				}
+				return
+			}
 			for i, victim := range victims {
 				w.advancePlayerMovement(victim, w.now())
 				if victim.Y != victimY[i] || len(victim.MoveAuthorityRoute) != 0 {
-					t.Fatal("movement tick did not discard the dead fighter's old route")
-				}
-			}
-			for _, p := range fighters {
-				for _, pkt := range readPvPTestPackets(t, p) {
-					if wire.ParseHeader(pkt).Type == wire.OpCNFMobKill {
-						t.Fatal("settlement published a second death")
-					}
+					t.Fatal("committed death left a usable movement route")
 				}
 			}
 			clock.Advance(time.Minute)
@@ -197,6 +214,20 @@ func TestPvPLethalAreaSettlesAllVictimsInOneBatch(t *testing.T) {
 				t.Fatal("attacking the corpse again created a write")
 			}
 		})
+	}
+}
+
+func assertPendingPvPDeathUnpublished(t *testing.T, viewer *Player) {
+	t.Helper()
+	for _, pkt := range readPvPTestPackets(t, viewer) {
+		switch wire.ParseHeader(pkt).Type {
+		case wire.OpMessageWhisper, wire.OpCNFMobKill:
+			t.Fatalf("%s received an uncommitted death packet", viewer.Char.Name)
+		case wire.OpAttackOne:
+			if len(pkt) == 60 && binary.LittleEndian.Uint32(pkt[56:60]) > 12 {
+				t.Fatalf("%s received uncommitted lethal damage", viewer.Char.Name)
+			}
+		}
 	}
 }
 

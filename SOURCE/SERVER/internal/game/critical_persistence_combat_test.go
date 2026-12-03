@@ -413,6 +413,7 @@ func TestCriticalPlayerSkillRejectsInvalidParticipantsBeforeMutation(t *testing.
 
 func TestPlayerSkillDeathNotificationUsesEnglishKillerKind(t *testing.T) {
 	w, caster, target, _ := manaControlCombatFixture(t, false)
+	w.store = &guildFlowStore{}
 	setPlayerCurHP(target.Char, 1)
 	w.executePlayerSkill(caster, []*Player{target}, model.SkillDef{Index: 24, InstanceType: 2, InstanceValue: 100}, 1, 0)
 	if playerCurHP(target.Char) != 0 {

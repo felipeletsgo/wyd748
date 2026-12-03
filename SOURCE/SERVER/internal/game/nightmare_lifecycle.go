@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"wydgo/internal/model"
 	"wydgo/internal/wire"
 )
 
@@ -20,10 +21,14 @@ type nightmareSpawnPoint struct {
 }
 
 func scheduledNightmare(inst *ItemInstance) bool {
-	if inst == nil || !sharedTimedInstance(inst.Config) || len(inst.Config.Schedule) == 0 {
+	return inst != nil && scheduledNightmareConfig(inst.Config)
+}
+
+func scheduledNightmareConfig(cfg model.VolatileInstance) bool {
+	if !sharedTimedInstance(cfg) || len(cfg.Schedule) == 0 {
 		return false
 	}
-	switch strings.ToLower(strings.TrimSpace(inst.Config.NightmareTier)) {
+	switch strings.ToLower(strings.TrimSpace(cfg.NightmareTier)) {
 	case "normal", "mystic", "arcane":
 		return true
 	}

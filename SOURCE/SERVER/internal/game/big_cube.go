@@ -39,8 +39,7 @@ func (w *World) startBigCubeQuestion(inst *ItemInstance, now time.Time) bool {
 	}
 	deadline := now.Add(instanceQuestionDuration)
 	inst.State = "big_cube_quiz"
-	inst.QuizAt = deadline
-	inst.QuizDeadline = deadline
+	w.openInstanceQuiz(inst, deadline)
 	for _, id := range inst.MemberIDs {
 		if member := w.playersByID[id]; member != nil && member.InWorld && member.Session != nil && !member.Session.IsClosed() {
 			member.Session.Send(wire.StandardParm(
@@ -80,13 +79,14 @@ func (w *World) resolveBigCubeQuestion(inst *ItemInstance, now time.Time) bool {
 	results := make([]result, 0, len(inst.MemberIDs))
 	accounts := make([]*model.Account, 0, len(inst.MemberIDs))
 	seenAccounts := make(map[*model.Account]struct{}, len(inst.MemberIDs))
+	answers := w.captureInstanceQuizAnswers(inst, quiz, now)
 	for _, id := range inst.MemberIDs {
 		p := w.playersByID[id]
 		if p == nil || !p.InWorld || p.Char == nil || p.Account == nil {
 			continue
 		}
 		current := result{player: p, char: cloneCharacterState(p.Char), x: p.X, y: p.Y}
-		current.ok = instanceQuizCorrect(p, quiz)
+		current.ok = answers.correct(p)
 		if current.ok && quiz.RewardExp > 0 {
 			oldHP, oldMP := playerCurHP(p.Char), playerCurMP(p.Char)
 			current.levels, current.exp = grantExp(p.Char, quiz.RewardExp)
@@ -107,6 +107,7 @@ func (w *World) resolveBigCubeQuestion(inst *ItemInstance, now time.Time) bool {
 		}
 	}
 	if len(results) == 0 {
+		delete(w.instanceQuizAnswers, inst)
 		inst.MemberIDs = nil
 		inst.QuizAt = time.Time{}
 		inst.QuizDeadline = time.Time{}
@@ -157,6 +158,7 @@ func (w *World) resolveBigCubeQuestion(inst *ItemInstance, now time.Time) bool {
 	}
 	completed := true
 	admitted := w.commitInstanceMutation("Big Cube answer", accounts, restore, func() {
+		delete(w.instanceQuizAnswers, inst)
 		completed = w.publishBigCubeAnswer(inst, published, survivors, lastQuestion, now)
 	}, nil)
 	if !admitted {

@@ -19,6 +19,7 @@
 #include "../../application/RequestCharacterLogin.h"
 #include "../../application/BoundedText.h"
 #include "../../application/CatalogItemSlots.h"
+#include "../../game/entities/HumanPacketPolicy.h"
 #include "../../wire/CharacterLoginSender.h"
 
 bool TMSelectCharScene::HandleJudgementEffect(char* buf)
@@ -49,7 +50,20 @@ bool TMSelectCharScene::HandleJudgementEffect(char* buf)
 
 void TMSelectCharScene::HandleCharacterLogin(char* buf)
 {
+	if (!m_pendingLogin)
+		return;
+
 	MSG_CNFCharacterLogin* login = reinterpret_cast<MSG_CNFCharacterLogin*>(buf);
+	const int slot = login->Slot;
+	if (!selection_slot::IsValid(slot) || !g_pObjectManager->m_stSelCharData.MobName[slot][0] ||
+		m_pendingLogin->Slot != slot)
+	{
+		ReconnectAfterUncertainSelection();
+		return;
+	}
+	m_pendingLogin.reset();
+	g_pObjectManager->m_cCharacterSlot = static_cast<char>(slot);
+	g_pObjectManager->m_stSelCharData.Guild[slot] = login->MOB.Guild;
 	g_pTimerManager->SetServerTime(login->Header.Tick);
 
 	g_pObjectManager->m_dwCharID = login->ClientID;
@@ -139,9 +153,15 @@ int TMSelectCharScene::OnPacketEvent(unsigned int dwCode, char* buf)
 	case MSG_CNFCharacterLogin_Opcode:
 		HandleCharacterLogin(buf);
 	return 1;
-	case 0x119:
-		ShowCharacterOperationMessage(21);
-	return 1;
+	case MSG_CNFCharacterLoginFail_Opcode:
+	{
+		if (m_pendingLogin)
+		{
+			m_pendingLogin.reset();
+			ShowCharacterOperationMessage(21);
+		}
+		return 1;
+	}
 	case 0x7A9:
 		HandleMoveServerNotification();
 	return 1;

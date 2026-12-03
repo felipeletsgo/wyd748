@@ -1,4 +1,4 @@
--- Run as the database owner after the authoritative schema migration.
+-- Run as the database owner after the game installs its schema.
 -- No game-state UPDATE, DELETE, DDL, or unrelated table privileges are granted.
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 GRANT USAGE ON SCHEMA public TO wyd_player;
@@ -29,7 +29,16 @@ BEGIN
        OR NEW.version <> 1 THEN
         RAISE EXCEPTION 'Registration requires an empty account' USING ERRCODE='23514';
     END IF;
+    -- Generate these identities on the database side. The registration role
+    -- cannot choose an item, its quantity, the timer, or an existing UID.
+    NEW.payload := jsonb_set(NEW.payload, '{cargo}', jsonb_build_array(
+        jsonb_build_object('index',3980,'uid',replace(gen_random_uuid()::text,'-','')),
+        jsonb_build_object('index',3314,'uid',replace(gen_random_uuid()::text,'-',''),
+            'eff',jsonb_build_array(61,5,111,1,0,0)),
+        jsonb_build_object('index',3915,'uid',replace(gen_random_uuid()::text,'-',''),
+            'eff',jsonb_build_array(111,1,106,1,0,0))
+    ) || (empty_cargo - 2 - 1 - 0));
     RETURN NEW;
 END $$;
-CREATE TRIGGER wyd_player_registration BEFORE INSERT ON public.accounts
+CREATE OR REPLACE TRIGGER wyd_player_registration BEFORE INSERT ON public.accounts
     FOR EACH ROW EXECUTE FUNCTION public.wyd_check_player_registration();

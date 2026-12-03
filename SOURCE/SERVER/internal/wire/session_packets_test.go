@@ -304,8 +304,8 @@ func TestPlayerMove748ClampsServerSpeed(t *testing.T) {
 	if got := binary.LittleEndian.Uint32(PlayerMove(7, 2100, 2100, 2101, 2100, 0, nil)[16:20]); got != 1 {
 		t.Fatalf("minimum speed=%d, want 1", got)
 	}
-	if got := binary.LittleEndian.Uint32(PlayerMove(7, 2100, 2100, 2101, 2100, 15, nil)[16:20]); got != 6 {
-		t.Fatalf("maximum speed=%d, want 6", got)
+	if got := binary.LittleEndian.Uint32(PlayerMove(7, 2100, 2100, 2101, 2100, 15, nil)[16:20]); got != 7 {
+		t.Fatalf("maximum speed=%d, want 7", got)
 	}
 }
 
@@ -473,6 +473,33 @@ func TestFieldActionRejection748NoticeLayout(t *testing.T) {
 			!bytes.Equal(b[100:], []byte{'W', 'Y', 'D', 'R', 1, test.wireID, 0, 0}) {
 			t.Fatalf("rejection changed the visible text or receipt: % X", b[12:])
 		}
+	}
+}
+
+func TestChannelTransferRefusalKeepsVisibleNotice(t *testing.T) {
+	message := string(bytes.Repeat([]byte{'a'}, 96))
+	if plain := ChannelTransferRefusal(message, 0); !bytes.Equal(plain, MessagePanel(message)) {
+		t.Fatal("legacy request must receive the original notice unchanged")
+	}
+	request := make([]byte, 128)
+	copy(request[124:], []byte{0xA7, 0x3E, 1, 0x53})
+	id := ChannelTransferRequestID(request)
+	if id != 0x53013EA7 {
+		t.Fatalf("got request ID %#x", id)
+	}
+	encoded := ChannelTransferRefusal(message, id)
+	if len(encoded) != 108 || ParseHeader(encoded).Type != OpMessagePanel || ParseHeader(encoded).ID != 0 ||
+		cStringForTest(encoded[12:]) != message[:87] || !bytes.Equal(encoded[100:], []byte{'W', 'Y', 'C', '1', 0xA7, 0x3E, 1, 0x53}) {
+		t.Fatalf("invalid rejection notice: % X", encoded)
+	}
+	for _, invalid := range [][]byte{request[:127], make([]byte, 128)} {
+		if ChannelTransferRequestID(invalid) != 0 {
+			t.Fatal("unexpected capability on an incomplete or ordinary request")
+		}
+	}
+	clear(request[124:127])
+	if ChannelTransferRequestID(request) != 0 {
+		t.Fatal("tag without a sequence is not a request ID")
 	}
 }
 

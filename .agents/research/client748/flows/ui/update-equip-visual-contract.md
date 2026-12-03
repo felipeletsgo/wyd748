@@ -66,7 +66,7 @@ Visibility re-entry or relogin rematerializes appearance from the next snapshot.
 Ordinary same-face/class updates do not request transformation motion, sound
 or effects. Genuine face/class transitions retain the existing effects and
 their hidden-character guard. Both branches still execute the snapshot tail.
-This correction does not suppress packets or skip real equipment updates.
+The tail calls `InitObject`, which rebuilds the mesh and sets the idle or dead pose.
 
 The server keeps slot 9 empty in `bodyMesh`, `bodyAncient` and
 `clientEquipProjection`; slots 16/17 cannot fit in this frame. Unsupported
@@ -91,9 +91,8 @@ declared size and opcode before casting. No UI resource or mesh is added.
 `TMHumanPackets.cpp :: TMHuman::OnPacketUpdateEquip` now encloses the entire
 effect block in the existing face/class condition, rather than guarding only
 the first particle allocation. The following snapshot application is unchanged.
-This removes the unconditional bright shade and animation replacement reported
-during buff use. Existing particle/effect parameters are preserved; this is a
-branch-scope correction, not a redesign of transformation effects.
+The October 15 change stopped the extra bright shade and level-up motion.
+The snapshot tail could still replace the cast gesture with idle during buff use.
 
 On WYD-Go, `SelfEquip` derives the arrays from equipment, and `VisualEquip`
 bounds each block to sixteen entries. `visibility.go :: refreshAppearance`
@@ -122,6 +121,14 @@ Creation, owner/observer updates, visibility re-entry and relogin consume these
 two projections. Scene ownership and effect teardown remain unchanged.
 Automated checks cover 240 dyed projections, mount tables and client policies;
 two-client rendering, transformations and shadow transitions remain pending.
+
+### Buff and heal publication (2026-12-01)
+
+Support casts send `0x36B` when the projected visual equipment changes.
+The expiry path sends it when a player form expires. Status and vital packets
+continue to reach their existing recipients. See the
+[combat visual report](../../../../../DOCS/bug-register.md#combat-visuals--2026-12-01)
+for packet tests and client acceptance.
 
 ## Delta matrix
 

@@ -220,7 +220,7 @@ Before promoting a native record:
 5. Record reproducible tests and the actual validation state.
 
 `CLIENT_TESTED` requires running the affected flow in the identified built
-candidate (normally installed as `tmproject/client748/WYD.exe`), with its path
+candidate (normally installed as `SOURCE/CLIENT/client748/WYD.exe`), with its path
 and SHA-256 recorded. A build, isolated startup, or an older `project.exe` is
 insufficient. Respect blocked visual testing; preserve the pending gate instead
 of silently installing or launching a replacement.

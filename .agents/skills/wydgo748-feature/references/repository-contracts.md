@@ -1,9 +1,10 @@
 # Cross-cutting technical contracts
 
-Working rules and skill routing live only in the root `AGENTS.md`. This
+Working rules and skill routing live only in the root [AGENTS.md](../../../../AGENTS.md). This
 reference records product invariants; it does not claim that every flow has
 passed integrated validation. Package and data paths below are relative to
-`wydgo748/`. For the client, see `client-ui-748.md` and `ghidra-client748.md`;
+`SOURCE/SERVER/`. For the client, see [client-dx11.md](client-dx11.md),
+[client-ui-748.md](client-ui-748.md), and [ghidra-client748.md](ghidra-client748.md);
 for builds and artifacts, see `DOCS/build-and-integration.md`.
 
 ## Architecture
@@ -36,18 +37,31 @@ PostgreSQL is authoritative persistence. The server accepts only
 
 There is no automatic fallback. If PostgreSQL is configured but unavailable,
 the server must fail during startup rather than start with another state.
+During startup, prepare and validate world content and bind game listeners.
+Then fence the incumbent PostgreSQL connections and restore world state.
 
-Every operation that can duplicate state follows this order:
+Production durable mutations use detached critical persistence
+(`criticalPersistenceOwner`) in this order:
 
 ```text
-validate -> snapshot/copy -> mutate -> persist -> publish
+validate and plan -> submit and reserve -> async fenced commit -> settle on actor
 ```
 
-If persistence fails, restore the **entire** snapshot; never perform a partial
-rollback. Check this order especially for crafting, purchases/sales, trades,
-tickets, instances, rewards, ground drops, ascension, counters, guilds,
-inventory, and equipment. Never publish confirmation to the client before
-persistence when that could confirm an uncommitted operation.
+- Capture the required preimage and recalculate affected derived state before submission.
+- Verify retained participant identity and non-maintenance on acknowledgement
+  before installing live state or publishing packets.
+- On certified rejection (`store.IsWriteRejected`), use the operation's explicit
+  failure continuation. Release reservations after it completes successfully.
+- Never blindly roll back or auto-replay an indeterminate write error or panic:
+  retain participant fences in quarantine until reconciliation or containment.
+- Synchronous and test adapters follow `validate -> snapshot/copy -> mutate ->
+  persist -> publish` with full snapshot restoration on error.
+- Never publish confirmation to the client before durable acknowledgement when
+  that could confirm an uncommitted operation.
+
+Check this discipline especially for crafting, purchases/sales, trades,
+premium credits, tickets, instances, rewards, ground drops, ascension,
+counters, guilds, inventory, and equipment.
 
 ## Identities
 
@@ -91,30 +105,37 @@ instances belong to one channel-owned live world. Channel-local IDs may repeat
 in another channel. Route every entity and session lookup with channel ownership
 or a stable session identity; never use a numeric live ID alone.
 
-Account admission and handoff use one shared coordinator with one owner and
-generation across all channels. Characters, inventory, currency, progression,
-and item identities use shared authoritative persistence; only the active owner
-may write them.
+Enforce the same channel ownership, citizenship, restore, keyed-row,
+whole-write, globals, and shutdown namespace rules across **both** supported
+multi-channel topologies: an in-process `cluster` and separate standalone
+channel processes sharing PostgreSQL. Never let a standalone channel world
+default to channel `1` or share a durable `RuntimeID` namespace with another
+channel.
+
+PostgreSQL leases give an account one active owner across all channels.
+Characters, inventory, currency, progression, and item identities use shared
+authoritative persistence. Only the active owner may write them.
 
 Guild identity, membership, leadership, citizenship, kingdom, fame, and
-alliances use one global guild authority. City, challenge, bid, war, tower,
-tax, and event records remain channel-scoped, while a guild remains global.
+alliances use one global, row-versioned guild authority. A stale-version
+rejection requests a reload of the affected rows. Revalidate any later retry
+against the refreshed state. City, challenge, bid, war, tower, tax, and event
+records remain channel-scoped, while a guild remains global.
 Persistence coordination is shared, but each write carries its owning channel,
 identity, and generation before completion publishes to that world.
 
-Tests must use equal channel-local entity and instance IDs in two channels.
-They must prove local movement, visibility, administration, and instance
-snapshots remain isolated while account admission, guild state, and persistence
-coordination retain their documented shared scope.
-Current regression coverage includes `channel_isolation_test.go`,
-`channel_instance_regression_test.go`, `channel_cluster_test.go`, and
-`channel_admission_regression_test.go`. Extend these cases when a new
-channel-owned identifier is added.
+When channel ownership changes, exercise equal local IDs in clustered and
+standalone topologies. Cover the affected operation and verify isolation from
+the peer. Include restart for changes to durable instance state.
+See `channel_isolation_test.go`, `channel_cluster_test.go`, and
+`instance_channel_process_postgres_test.go`.
 
 ## Visibility and updates
 
 Do not use `CreateMob` to update an already visible player. Use the appropriate
 incremental packets for score, affects, equipment, movement, HP, and state.
+Gate `0x36B UpdateEquip` on actual appearance change so ordinary support buffs
+do not rebuild client meshes or reset active gestures.
 `CreateMob` is for initial materialization.
 Do not replay materialization/spawn visuals during ordinary score, equipment
 or affect refreshes. Preserve the native cast animation and effect lifecycle;
@@ -126,11 +147,16 @@ RuntimeID, spatial-index membership, per-observer known state, and create/remove
 ordering. Requiring the player to move is not recovery proof; a remaining-monster
 counter alone does not show that its entities are alive, reachable and visible.
 
-## Spatial index
+## Spatial index and hot-path caches
 
 Use the spatial index for local queries. Do not scan all mobs or players on
 frequent ticks for a spatial query. Explicitly check the complexity of each
 new tick mechanic.
+
+Do not add persistent indexes or caches without paired measurements proving a
+real bottleneck. Every cache or derived index must define invalidation across
+mutations, rejections, rollbacks, disconnects, and relogin, and must not mask
+timed expiry (such as timed mounts or affects).
 
 ## Inventory
 
@@ -160,9 +186,13 @@ values from their files.
 - `wire`: protocol, cryptography, serialization, and builders only; no gameplay
   rules.
 - `net`: connections, sessions, and transport only; no game rules.
-- `store`: persistence.
+- `store`: PostgreSQL authoritative persistence and test JSON adapter.
 - `data`: loaders and validation of authoritative files.
-- `game`: coordination and gameplay rules, split by feature.
+- `game`: actor-owned coordination and gameplay rules, split by feature.
+- `control`, `webadmin`, `playerportal`, `staffcontent`, `account`/`accountapi`,
+  `authlimit`, `networkpolicy`, `lang`, `npccontent`, `webcatalog`,
+  `nativebridge`: operational, portal, localization, and administrative edges
+  that must not hold a second mutable gameplay state.
 
 Handlers decode, validate the basic envelope, and route. Do not put extensive
 feature logic in `world.go` or `handlers.go`; create a feature-specific file

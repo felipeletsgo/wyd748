@@ -54,7 +54,7 @@ int RunFieldSceneChatContractTests(int& checks)
         "int TMFieldScene::OnPacketMessageChat_Index(MSG_MessageChat* pStd)",
         "int TMFieldScene::OnPacketMessageWhisper(MSG_MessageWhisper* pMsg)",
         "void TMFieldScene::SysMsgChat(char* str)",
-        "void TMFieldScene::InsertInChatList(SListBox* pChatList, STRUCT_MOB *pMobData, SEditableText* pEditChat, unsigned int dwColor, int colorId, unsigned int startId)",
+        "bool TMFieldScene::InsertInChatList(SListBox* pChatList, STRUCT_MOB *pMobData, SEditableText* pEditChat, unsigned int dwColor, int colorId, unsigned int startId)",
     };
     for (const auto signature : signatures) {
         check(!source_contract::Method(chat, signature).empty(), "chat definition has exactly one owner");
@@ -119,6 +119,13 @@ int RunFieldSceneChatContractTests(int& checks)
         "Escape closes menus before focused chat can consume it");
     const auto input = ReadFieldUnit("TMFieldSceneInput.cpp");
     const auto closeMenus = source_contract::Method(input, "void TMFieldScene::OnESC()");
+    check(source_contract::InOrder(character.find("OnModalCharEvent(iCharCode, lParam)"), escape) &&
+        source_contract::InOrder(character.find("if (!(lParam & (1L << 30)))", escape), character.find("OnESC()", escape)) &&
+        source_contract::InOrder(closeMenus.find("SetInVisibleInputCoin();"), closeMenus.find("IsHelpExtensionVisible()")) &&
+        source_contract::InOrder(closeMenus.find("SetInVisibleInputCoin();"), closeMenus.find("SetVisibleAutoTrade(0, 0);")) &&
+        closeMenus.find("m_pInputGoldPanel->SetVisible(0)") == std::string::npos &&
+        closeMenus.find("m_pMessageBox->SetVisible(0)") == std::string::npos,
+        "Escape dispatches to the active dialog and consumes a held key without closing the background");
     for (const auto transition : {"m_pPGTOver = nullptr", "m_pPGTPanel->SetVisible(0)",
         "FindControl(292)", "menu->SetVisible(0)", "m_pSystemPanel->SetVisible(0)"})
         check(closeMenus.find(transition) != std::string::npos, "Escape clears transient menus and their target");
@@ -149,7 +156,7 @@ int RunFieldSceneChatContractTests(int& checks)
         "chat_submit::Remember(m_szWhisperList, str1)",
         "BASE_TransCurse(stMsgWhisper.String)",
         "chat_submit::ClassifyCommand(str1, commandNames)",
-        "chat_submit::IsReplyAlias(str1)",
+        "bounded_text::Format(istrText, \"[%s] : %s> %s\", playerName, str1, body)",
         "if (isChatEdit && (idwEvent == 2 || idwEvent == 3))"}) {
         const auto next = ordered ? controls.find(step, cursor) : std::string::npos;
         ordered = next != std::string::npos;

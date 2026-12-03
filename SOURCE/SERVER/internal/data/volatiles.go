@@ -338,6 +338,13 @@ func loadVolatileData(file volatileDataFile, items map[uint16]model.ItemDef,
 			rule.Instance = &instance
 		}
 		if rule.Instance != nil {
+			instance := *rule.Instance
+			instance.Mode = strings.ToLower(strings.TrimSpace(instance.Mode))
+			instance.FinishPolicy = strings.ToLower(strings.TrimSpace(instance.FinishPolicy))
+			instance.StateMachine = strings.ToLower(strings.TrimSpace(instance.StateMachine))
+			instance.SharedGroup = strings.TrimSpace(instance.SharedGroup)
+			instance.ExclusiveGroup = strings.TrimSpace(instance.ExclusiveGroup)
+			rule.Instance = &instance
 			setName := strings.TrimSpace(rule.Instance.EntryAreaSet)
 			if setName != "" {
 				areas, exists := file.EntryAreaSets[setName]
@@ -544,20 +551,20 @@ func loadVolatileData(file volatileDataFile, items map[uint16]model.ItemDef,
 				return rule, fmt.Errorf(
 					"data: %s instance_ticket has partyRunLimit invalid", where)
 			}
-			switch mode := strings.ToLower(strings.TrimSpace(i.Mode)); mode {
+			switch i.Mode {
 			case "", "private_chain", "private_shared_entry", "shared_timed_zone", "state_machine":
 			default:
 				return rule, fmt.Errorf("data: %s has instance mode invalid %q", where, i.Mode)
 			}
-			switch policy := strings.ToLower(strings.TrimSpace(i.FinishPolicy)); policy {
+			switch i.FinishPolicy {
 			case "", "finish_on_clear", "finish_on_timeout", "advance_on_clear", "respawn_until_timeout", "state_machine":
 			default:
 				return rule, fmt.Errorf("data: %s has finishPolicy invalid %q", where, i.FinishPolicy)
 			}
-			if i.Mode == "shared_timed_zone" && strings.TrimSpace(i.SharedGroup) == "" {
+			if i.Mode == "shared_timed_zone" && i.SharedGroup == "" {
 				return rule, fmt.Errorf("data: %s shared_timed_zone requires sharedGroup", where)
 			}
-			switch machine := strings.ToLower(strings.TrimSpace(i.StateMachine)); machine {
+			switch i.StateMachine {
 			case "":
 			case "hell_gate":
 				if i.HellGate == nil || strings.TrimSpace(i.HellGate.ControllerNPC) == "" ||
@@ -659,8 +666,7 @@ func loadVolatileData(file volatileDataFile, items map[uint16]model.ItemDef,
 			default:
 				return rule, fmt.Errorf("data: %s stateMachine invalid %q", where, i.StateMachine)
 			}
-			if i.Mode == "state_machine" && strings.TrimSpace(i.SharedGroup) != "" &&
-				i.ExclusiveGroup == strings.TrimSpace(i.SharedGroup) {
+			if i.Mode == "state_machine" && i.SharedGroup != "" && i.ExclusiveGroup == i.SharedGroup {
 				return rule, fmt.Errorf("data: %s must not reuse sharedGroup as exclusiveGroup", where)
 			}
 			for areaIndex, area := range i.EntryAreas {
@@ -713,7 +719,7 @@ func loadVolatileData(file volatileDataFile, items map[uint16]model.ItemDef,
 						return rule, fmt.Errorf(
 							"data: %s instance_ticket stages[%d] incomplete", where, stageIndex)
 					}
-					if !strings.EqualFold(strings.TrimSpace(i.StateMachine), "big_cube") &&
+					if i.StateMachine != "big_cube" &&
 						!(i.StateMachine == "uxmal" && i.Uxmal != nil && i.Uxmal.Version == 759) {
 						if err := validateSpawns(
 							fmt.Sprintf("instance_ticket stages[%d]", stageIndex), stage.Spawns); err != nil {
@@ -854,23 +860,35 @@ func loadVolatileData(file volatileDataFile, items map[uint16]model.ItemDef,
 		}
 		result.Instances[name] = *normalized.Instance
 	}
-	// Tickets may share a room, but one ID must never identify two layouts:
-	// the runtime map is keyed by this ID.
+	// A durable ConfigID identifies one effective layout across all sources.
 	instanceDefs := make(map[string]model.VolatileInstance)
+	registerInstance := func(where string, definition model.VolatileInstance) error {
+		// The loader already expanded these source references.
+		definition.BaseRef, definition.EntryAreaSet = "", ""
+		if previous, exists := instanceDefs[definition.ID]; exists {
+			if !reflect.DeepEqual(previous, definition) {
+				return fmt.Errorf(
+					"data: instance %q has conflicting configurations (%s)",
+					definition.ID, where)
+			}
+			return nil
+		}
+		instanceDefs[definition.ID] = definition
+		return nil
+	}
+	for name, definition := range result.Instances {
+		if err := registerInstance(fmt.Sprintf("instances[%q]", name), definition); err != nil {
+			return model.VolatileCatalog{}, err
+		}
+	}
 	checkInstance := func(where string, rule model.VolatileRule) error {
 		if rule.Action != "instance_ticket" || rule.Instance == nil {
 			return nil
 		}
-		if previous, exists := instanceDefs[rule.Instance.ID]; exists {
-			if !reflect.DeepEqual(previous, *rule.Instance) {
-				return fmt.Errorf(
-					"data: instance %q has conflicting configurations (%s)",
-					rule.Instance.ID, where)
-			}
-			return nil
-		}
-		instanceDefs[rule.Instance.ID] = *rule.Instance
-		return nil
+		return registerInstance(where, *rule.Instance)
+	}
+	if err := checkInstance("default", result.Default); err != nil {
+		return model.VolatileCatalog{}, err
 	}
 	for code, rule := range result.Rules {
 		if err := checkInstance(fmt.Sprintf("rules[%d]", code), rule); err != nil {
@@ -882,6 +900,7 @@ func loadVolatileData(file volatileDataFile, items map[uint16]model.ItemDef,
 			return model.VolatileCatalog{}, err
 		}
 	}
+	result.InstanceConfigs = instanceDefs
 	// ChainNextItem is a progression edge, not just an item existence check.
 	// Resolve its target through the same catalog that the runtime uses and
 	// reject cross-event/cross-tier edges at load time. This keeps a malformed

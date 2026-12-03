@@ -78,7 +78,7 @@ int TMFieldScene::OnPacketCNFDropItem(MSG_CNFDropItem* pMsg)
 		GetCarryCellForSlot(pMsg->SourPos, cellX, cellY);
 		if (auto pCarryGrid = GetCarryGridForSlot(pMsg->SourPos))
 			pGridItem = pCarryGrid->PickupAtItem(cellX, cellY);
-		m_pendingExtraction.InvalidateSlot(pMsg->SourPos);
+		m_pendingBargain.InvalidateSlot(pMsg->SourPos);
 		memset(&g_pObjectManager->m_stMobData.Carry[pMsg->SourPos], 0, sizeof(STRUCT_ITEM));
 	}
 	else if (pMsg->SourType == 2)
@@ -187,7 +187,7 @@ int TMFieldScene::OnPacketCNFGetItem(MSG_CNFGetItem* pMsg)
 		int cellY = 0;
 		GetCarryCellForSlot(pMsg->DestPos, cellX, cellY);
 		pGrid = GetCarryGridForSlot(pMsg->DestPos);
-		m_pendingExtraction.InvalidateSlot(pMsg->DestPos);
+		m_pendingBargain.InvalidateSlot(pMsg->DestPos);
 		memcpy(&g_pObjectManager->m_stMobData.Carry[pMsg->DestPos], pStructItem, sizeof(STRUCT_ITEM));
 		if (pGrid)
 		{
@@ -284,9 +284,9 @@ int TMFieldScene::OnPacketSwapItem(MSG_STANDARD* pStd)
 	if (sourceModel != destinationModel)
 	{
 		if (pSwapItem->SourType == kSwapPlaceCarry)
-			m_pendingExtraction.InvalidateSlot(pSwapItem->SourPos);
+			m_pendingBargain.InvalidateSlot(pSwapItem->SourPos);
 		if (pSwapItem->DestType == kSwapPlaceCarry)
-			m_pendingExtraction.InvalidateSlot(pSwapItem->DestPos);
+			m_pendingBargain.InvalidateSlot(pSwapItem->DestPos);
 	}
 
 	SGridControl* pSrcGrid = nullptr;

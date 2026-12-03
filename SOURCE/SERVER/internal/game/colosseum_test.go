@@ -292,8 +292,8 @@ func TestColosseumEntryRules(t *testing.T) {
 	w.colosseum.unpaid[retried] = true // a rejected critical write marks the player unpaid
 	clock.Advance(time.Second)
 	w.tickColosseum(clock.Now())
-	if retried.Char.Inv[5].Index != 0 || len(w.colosseum.unpaid) != 0 {
-		t.Fatal("an unpaid player was not charged again")
+	if retried.Char.Inv[5].Index != colosseumElixirItem || !retried.Char.ColosseumElixirCredit || len(w.colosseum.unpaid) != 0 {
+		t.Fatal("an admission retry failed to use the saved credit")
 	}
 
 	w, clock = colosseumWorld(t, time.Date(2026, 10, 21, 19, 4, 59, 0, time.UTC))

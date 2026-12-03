@@ -51,9 +51,6 @@ func TestMaintenanceProcessWorker(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer pg.Close()
-	if err := pg.EnsureMaintenanceSchema(ctx); err != nil {
-		t.Fatal(err)
-	}
 	w := newZoneTestWorld()
 	w.store, w.channel, w.commands = pg, channel, make(chan command, 64)
 	player := addZonePlayer(w, 1, 2100, 2100, 100)

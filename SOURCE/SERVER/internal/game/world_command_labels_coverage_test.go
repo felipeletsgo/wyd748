@@ -26,7 +26,7 @@ func TestCommandLabelCoversActorControlCommands(t *testing.T) {
 		{name: "control read", cmd: command{control: &controlRequest{}}, label: "control.read"},
 		{name: "staff", cmd: command{staff: &staffRequest{label: "staff.test"}}, label: "staff.test"},
 		{name: "login reload", cmd: command{loginReload: &loginReloadResult{}}, label: "login.reload"},
-		{name: "channel ticket", cmd: command{channelTicket: &channelTicketIssued{}}, label: "channel.ticket"},
+		{name: "channel ticket", cmd: command{channelTicket: &channelTicketReserved{}}, label: "channel.ticket"},
 		{name: "guild sync", cmd: command{guildSync: &guildSyncEvent{}}, label: "guild.sync"},
 		{name: "channel message", cmd: command{channelMessage: &store.ChannelMessage{}}, label: "channel.message"},
 		{name: "actor apply", cmd: command{apply: func() {}}, label: "actor.apply"},

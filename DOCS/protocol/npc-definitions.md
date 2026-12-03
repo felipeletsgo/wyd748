@@ -28,13 +28,16 @@ instance or event owner supplies the effective template references.
 `data/npcs/*.json` is the common versioned source for both channels. The former
 channel 2 snapshot supplied 727 templates; its identical unused `Reimers` entry
 was consolidated into `reimers`. Another 304 required templates preserve quests,
-instances, events, and other configured content. The catalog contains 1,030 files.
+instances, events, and other configured content. The consolidation contained 1,030 files.
 The consolidated `channel2_population.json` file and overlay loader were removed.
 
 PostgreSQL keeps a source snapshot and the active definition for each
 channel. Startup refreshes the source snapshot and rebases immutable service
 selectors onto staff overrides. Mutable attributes and stock remain staff-owned.
-An effective change creates an audited version. Restoring source creates a new version; it does not erase history.
+Source synchronization updates changed rows and deactivates active rows absent
+from the new seed set. It skips row updates when the source, effective
+definition, and activation match. An effective change creates an audited version.
+Restoring source creates a new version and preserves history.
 Each World clones mutable source data before loading channel-specific overrides.
 Names match exact runtime identifiers. Source synchronization preserves staff
 overrides independently in each channel.
@@ -59,14 +62,16 @@ and the Thorn Wall template in the same file. Use `-npc-roles` to select a
 different file. Update the Hell Gate encounter references when you replace
 its templates. The server checks role references and the tower anchor at
 startup. Thorn Wall places its template at the validated cast target.
+The server allocates the wall's entity ID before charging mana or starting
+the skill cooldown.
 Live edits still use the active NPC template key.
 
 Both channels load `data/spawns/NPCGener.txt` once and receive the same source groups.
 The former channel 2 population is the baseline. Another 396 groups retain
 missing project, quest, test, and legacy content. The owner's 40 co-located
 replacements keep the former channel 2 templates and spawns. Trainer quests now
-reference `Treinador_I`, `Treinador_II`, and `Treinador_III`; rewards and quest IDs
-remain unchanged. Their server Merchant values remain 36/40/41. The existing
+reference `Treinador_I`, `Treinador_II`, and `Treinador_III` with the same quest
+IDs. Their server Merchant values remain 36/40/41. The existing
 `clientMerchant` projection selects quest type 11 for the supported 7.48 client.
 Server routing compares the full crafting Merchant value, so 40 cannot match 8.
 `NPCGener2.txt` and the `npcgener2` configuration key were removed.
@@ -82,6 +87,8 @@ DeathWorm group 5134 at `(2137,2052)` was removed for incorrect coordinates by o
 
 - The editor accepts only active `tipo: npc` templates.
 - The server strictly decodes the JSON and validates NPC fields and item IDs.
+- Combat monsters and city guards require positive maximum HP at source load,
+  before editor saves, and when the server loads a stored override.
 - Name, type, service identity, combat role, and merchant selectors stay fixed.
 - Service faces stay fixed: Premium Nell (57) and air transport (63, merchant nibble 7).
 - Source synchronization repairs these selectors in older overrides and retains unrelated staff edits.

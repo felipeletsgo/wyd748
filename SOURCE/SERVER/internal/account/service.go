@@ -101,6 +101,9 @@ func Create(st RegistrationStore, username, password, confirmation string) (*mod
 		return nil, err
 	}
 	acc := &model.Account{Name: username, PasswordHash: hash, Chars: []model.Char{}}
+	if err := fillStarterCargo(acc); err != nil {
+		return nil, fmt.Errorf("account: create starter cargo: %w", err)
+	}
 	if err := st.CreateAccount(acc); err != nil {
 		if errors.Is(err, store.ErrAccountExists) {
 			return nil, ErrUsernameUnavailable

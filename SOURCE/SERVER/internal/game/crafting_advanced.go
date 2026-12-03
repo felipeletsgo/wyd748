@@ -141,8 +141,12 @@ func (w *World) onCombineEhre(s *net.Session, pkt []byte) {
 		changed := make(map[int]struct{}, 3)
 		consumeCombineItems(p.Char, req, 0, 2, changed)
 		p.Char.SoulInfo = uint8(index + 1)
-		w.commitCombineWithRollback(p, oldInv, oldEquip, oldGold, changed, nil, 1,
-			func() { p.Char.SoulInfo = oldSoul })
+		if w.commitCombineWithRollback(p, oldInv, oldEquip, oldGold, changed, nil, 1,
+			func() { p.Char.SoulInfo = oldSoul }) && p.Char.SoulInfo != oldSoul &&
+			hasActiveAffectAt(p.Char, affectSoulLimit, w.now()) {
+			w.recalcPlayer(p.Char)
+			w.syncPlayerScoreAndVitals(p)
+		}
 		return
 	}
 

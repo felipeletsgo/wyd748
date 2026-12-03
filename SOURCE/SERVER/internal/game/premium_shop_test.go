@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"wydgo/internal/control"
 	"wydgo/internal/model"
@@ -28,15 +30,15 @@ func (s *premiumTestStore) AddDonateCredit(_ context.Context, c store.DonateCred
 	c.ID = 1
 	return c, false, nil
 }
-func (s *premiumTestStore) PendingDonateCredits(context.Context, []string, int) ([]store.DonateCredit, error) {
-	return nil, nil
+func (s *premiumTestStore) PollDonateCredits(context.Context, []string, int, store.DonateCreditCursor) ([]store.DonateCredit, store.DonateCreditCursor, error) {
+	return nil, store.DonateCreditCursor{}, nil
 }
 func (s *premiumTestStore) DonateSummary(context.Context, string, int) (store.DonateSummary, error) {
 	return store.DonateSummary{}, nil
 }
-func (s *premiumTestStore) SaveDonateAccount(account *model.Account, credits []int64, ledger []store.DonateLedgerEntry) error {
+func (s *premiumTestStore) SaveDonateAccount(account *model.Account, credits []int64, ledger []store.DonateLedgerEntry, catalogVersion uint32) error {
 	return s.record(criticalWrite{accounts: []*model.Account{account},
-		donate: &criticalDonateWrite{credits: credits, ledger: ledger}})
+		donate: &criticalDonateWrite{credits: credits, ledger: ledger, catalogVersion: catalogVersion}})
 }
 
 const premiumTestPrice = 1000
@@ -216,6 +218,43 @@ func TestPremiumWebRejectedWriteDoesNotChargeOrDeliver(t *testing.T) {
 	if p.Account.Donate != 5000 || p.Char.Inv[1].Index != 0 || p.PersistencePoisoned ||
 		p.Session.QueuedPacketsForTest() != 0 {
 		t.Fatal("rejected write must preserve the balance and inventory without publishing success")
+	}
+}
+
+func TestPremiumPurchaseCatalogFenceReturnsReopenResult(t *testing.T) {
+	for _, web := range []bool{false, true} {
+		name := "native"
+		if web {
+			name = "web"
+		}
+		t.Run(name, func(t *testing.T) {
+			w, p, shop, backend, queue, release := premiumFixture(t)
+			openPremiumForTest(t, w, p, shop)
+			w.premiumNextPoll = time.Now().Add(time.Minute)
+			backend.failure = errors.Join(criticalCertifiedRejection(t), store.ErrPremiumCatalogStale)
+			packet := premiumBuy(p, shop.ID, 2, 3, premiumTestPrice)
+			if web {
+				packet = premiumWebBuy(p, shop.ID, 3, premiumTestPrice)
+			}
+			w.handle(command{s: p.Session, pkt: packet})
+			if write := awaitCriticalWrite(t, backend.entered); write.donate.catalogVersion != 3 {
+				t.Fatalf("store received revision %d, want 3", write.donate.catalogVersion)
+			}
+			release()
+			awaitReadyCriticalResults(t, queue, 1)
+			w.processCriticalCompletions(1)
+			if web {
+				expectPremiumResult(t, p, wire.PremiumResultCatalogChanged, 5000)
+				w.handle(command{s: p.Session, pkt: packet})
+				expectPremiumResult(t, p, wire.PremiumResultCatalogChanged, 5000)
+			} else {
+				expectMessage(t, p, premiumShopChanged)
+			}
+			if p.Account.Donate != 5000 || p.Char.Inv[1].Index != 0 || p.PersistencePoisoned ||
+				len(backend.entered) != 0 || p.Session.QueuedPacketsForTest() != 0 || !w.premiumNextPoll.IsZero() {
+				t.Fatal("stale purchase modified state, replayed, or failed to request a refresh")
+			}
+		})
 	}
 }
 

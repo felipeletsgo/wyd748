@@ -29,11 +29,11 @@ const (
 	runeNoBonus     = 4
 )
 
-// magicChamberRun is process-local per-run state: the rune rolled for each
-// room and whether the rune bonus boss has already appeared.
+// magicChamberRun keeps the runes and the bonus encounter state per run.
 type magicChamberRun struct {
 	Runes        [4]byte
 	BonusSpawned bool
+	BonusRetryAt time.Time
 }
 
 // runeSlateBlocks are the north-west cells of each room's block, in room order.
@@ -151,9 +151,9 @@ func runeBonusEarned(runes [4]byte) bool {
 	return seen[1] && seen[2] && seen[3]
 }
 
-// spawnMagicChamberRuneBonus summons the rune bonus boss once, after the last
-// room and its completion boss are cleared. The run finishes when it dies.
-func (w *World) spawnMagicChamberRuneBonus(inst *ItemInstance, stage model.VolatileInstanceStage,
+// advanceMagicChamberRuneBonus reports whether the earned bonus owns completion.
+// Failed placement keeps the encounter pending under the existing room deadline.
+func (w *World) advanceMagicChamberRuneBonus(inst *ItemInstance, stage model.VolatileInstanceStage,
 	now time.Time) bool {
 	if !isMagicChamberInstance(inst) || len(stage.RuneBonusSpawns) == 0 {
 		return false
@@ -166,9 +166,12 @@ func (w *World) spawnMagicChamberRuneBonus(inst *ItemInstance, stage model.Volat
 	bonus := stage
 	bonus.CompletionSpawns = stage.RuneBonusSpawns
 	if !w.spawnItemInstanceCompletionWave(inst, bonus, now) {
-		return false
+		run.BonusRetryAt = now.Add(time.Second)
+		w.magicChamberRunes[key] = run
+		return true
 	}
 	run.BonusSpawned = true
+	run.BonusRetryAt = time.Time{}
 	w.magicChamberRunes[key] = run
 	for _, id := range inst.MemberIDs {
 		if member := w.playersByID[id]; member != nil && member.InWorld && member.Session != nil {
@@ -176,5 +179,22 @@ func (w *World) spawnMagicChamberRuneBonus(inst *ItemInstance, stage model.Volat
 		}
 	}
 	log.Printf("INSTANCE %q rune bonus boss runes=%v", inst.Config.ID, run.Runes)
+	return true
+}
+
+// The caller checks expiry first. A pending encounter suppresses ordinary clear.
+func (w *World) tickMagicChamberRuneBonus(inst *ItemInstance, now time.Time) bool {
+	retryAt := w.magicChamberRunes[itemInstanceKey(inst)].BonusRetryAt
+	if retryAt.IsZero() {
+		return false
+	}
+	if !now.Before(retryAt) {
+		if stage, ok := instanceStageForMob(inst); ok {
+			w.advanceMagicChamberRuneBonus(inst, stage, now)
+			if inst.Remaining != 0 {
+				w.markInstanceRuntimeDirty(inst.RuntimeID)
+			}
+		}
+	}
 	return true
 }

@@ -12,6 +12,7 @@ namespace
 // "%10lld" buffer and terminated the client, and every such amount was
 // truncated by the 32-bit wire cast. The oracle keeps the legacy order and
 // coin reads but rejects amounts above INT32_MAX for the narrowing modes.
+// The donation also requires a positive amount within the current balance.
 coin_input::Rejection LegacyValidate(int mode, std::size_t length, bool bFind,
     long long nInputValue, int coin, int& coinReads)
 {
@@ -19,7 +20,9 @@ coin_input::Rejection LegacyValidate(int mode, std::size_t length, bool bFind,
     if (length <= 0)
         return coin_input::Rejection::Empty;
     if (mode != 12 && mode != 11 && mode != 8 && mode != 3 && mode != 6) {
-        if (bFind == true || nInputValue < 0 || nInputValue > readCoin() && !mode)
+        if (bFind == true || nInputValue < 0 || nInputValue > readCoin() && (!mode || mode == 7))
+            return coin_input::Rejection::InvalidAmount;
+        if (mode == 7 && nInputValue == 0)
             return coin_input::Rejection::InvalidAmount;
         const bool narrowsToWire = mode == 0 || mode == 1 || mode == 2 || mode == 7;
         if (narrowsToWire && nInputValue > 2147483647LL) // A08-01 deviation.
@@ -41,6 +44,7 @@ static_assert(coin_input::AllAmountSource(1) == coin_input::AllSource::Carried, 
 static_assert(coin_input::AllAmountSource(7) == coin_input::AllSource::Carried, "Mode 7 uses carried coin");
 static_assert(coin_input::AllAmountSource(2) == coin_input::AllSource::Cargo, "Mode 2 uses cargo coin");
 static_assert(coin_input::AllAmountSource(4) == coin_input::AllSource::None, "Mode 4 has no all amount");
+static_assert(coin_input::kMaxWireAmountDigits == 10, "The signed wire amount has ten decimal digits");
 }
 
 int RunFieldCoinInputPolicyTests(int& checks)

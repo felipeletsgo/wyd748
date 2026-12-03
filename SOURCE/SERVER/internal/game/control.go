@@ -37,7 +37,7 @@ func (w *World) Overview(ctx context.Context, q control.Query) (control.Overview
 	if !w.controlPending.CompareAndSwap(false, true) {
 		return control.Overview{}, control.ErrBusy
 	}
-	remote := w.remotePeers() > 0
+	remote := len(w.remoteChannels) > 0
 	req := &controlRequest{ctx: ctx, query: q, all: remote, reply: make(chan control.Overview, 1)}
 	select {
 	case w.commands <- command{control: req, queuedAt: time.Now()}:
@@ -100,7 +100,7 @@ func (w *World) AccountPresence(ctx context.Context, accounts []string) (map[str
 	}
 	select {
 	case result := <-req.reply:
-		if w.remotePeers() > 0 {
+		if len(w.remoteChannels) > 0 {
 			w.mergeRemotePresence(ctx, requested, result)
 		}
 		return result, nil

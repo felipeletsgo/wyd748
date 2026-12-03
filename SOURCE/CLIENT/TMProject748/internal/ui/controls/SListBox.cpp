@@ -369,14 +369,20 @@ void SListBox::UpdateScrollRange(bool showEnd)
 
 void SListBox::SetSize(float nWidth, float nHeight)
 {
+	const float widthChange = nWidth - m_nWidth;
 	SControl::SetSize(nWidth, nHeight);
 
 	m_fPickWidth = m_nWidth;
 	m_fPickHeight = m_nHeight;
 
 	UpdateScrollRange();
-	if (m_pScrollBar != nullptr)
-		m_pScrollBar->SetSize(m_nWidth, nHeight - 1.0f);
+	if (m_pScrollBar)
+	{
+		if (m_cScrollBar == 2 && widthChange != 0.0f)
+			m_pScrollBar->SetPos(m_pScrollBar->m_nPosX + widthChange, m_pScrollBar->m_nPosY);
+		m_pScrollBar->SetSize(m_pScrollBar->m_nWidth,
+			(std::max)(0.0f, m_nHeight - RenderDevice::m_fUIScaleY));
+	}
 }
 
 void SListBox::SetEditable()
@@ -490,11 +496,10 @@ int SListBox::OnMouseEvent(unsigned int dwFlags, unsigned int wParam, int nX, in
 	if (m_nVisibleCount <= 0 || (!m_bSelectEnable && !m_cEditable))
 		return 0;
 
-	int bInListBox = 0;
-	if (m_cScrollBar)
-		bInListBox = PointInRect(nX, nY, m_nPosX, m_nPosY, m_fPickWidth - 14.0f, m_fPickHeight);
-	else
-		bInListBox = PointInRect(nX, nY, m_nPosX, m_nPosY, m_fPickWidth, m_fPickHeight);
+	// The container visits this list before its scrollbar child.
+	if (m_pScrollBar && m_pScrollBar->HitTest(nX - static_cast<int>(m_nPosX), nY - static_cast<int>(m_nPosY)))
+		return 0;
+	const int bInListBox = PointInRect(nX, nY, m_nPosX, m_nPosY, m_fPickWidth, m_fPickHeight);
 
 	if (bInListBox == 1 && dwFlags == WM_LBUTTONUP && m_cEditable == 1 && m_pEditLine != nullptr)
 	{

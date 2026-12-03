@@ -38,6 +38,11 @@ namespace kefra_portal
         return objectType == 2035 && x == 2366.5f && y == 3926.5f;
     }
 
+    constexpr bool IsPassagePromptCell(int alignedX, int alignedY)
+    {
+        return alignedX == 2364 && alignedY == 3924;
+    }
+
     class ClientState
     {
     public:

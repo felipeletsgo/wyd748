@@ -15,7 +15,7 @@ import (
 	"wydgo/internal/model"
 )
 
-func TestPostgresNPCDefinitionsMigrationIsolationAndConcurrency(t *testing.T) {
+func TestPostgresNPCDefinitionsExactNameIsolationAndConcurrency(t *testing.T) {
 	url := os.Getenv("WYD_TEST_POSTGRES_URL")
 	if url == "" {
 		t.Skip("WYD_TEST_POSTGRES_URL requires an isolated database")
@@ -35,29 +35,23 @@ func TestPostgresNPCDefinitionsMigrationIsolationAndConcurrency(t *testing.T) {
 	if _, err := conn.Exec(ctx, "SET search_path TO "+schema); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := conn.Exec(ctx, "CREATE TABLE schema_migrations(version integer PRIMARY KEY)"); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := conn.Exec(ctx, postgresNPCDefinitionsSchema); err != nil {
 		t.Fatal(err)
 	}
 	raw := []byte(`{"name":"Shop","gold":1}`)
 	if _, err := conn.Exec(ctx, `INSERT INTO npc_definitions
  (channel_id,npc_key,npc_name,source_json,definition_json,source_hash,version)
- VALUES(1,'shop','Shop',$1::jsonb,$1::jsonb,$2,1)`, raw, npcDefinitionSourceHash(raw)); err != nil {
+ VALUES(1,'Shop','Shop',$1::jsonb,$1::jsonb,$2,1)`, raw, npcDefinitionSourceHash(raw)); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := conn.Exec(ctx, `INSERT INTO npc_definition_revisions
  (channel_id,npc_key,npc_name,version,definition_json,actor,reason)
- VALUES(1,'shop','Shop',2,$1::jsonb,'legacy','Before migration')`, raw); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := conn.Exec(ctx, postgresNPCExactNamesSchema); err != nil {
+ VALUES(1,'Shop','Shop',2,$1::jsonb,'staff','Initial edit')`, raw); err != nil {
 		t.Fatal(err)
 	}
 	var key string
 	if err := conn.QueryRow(ctx, "SELECT npc_key FROM npc_definition_revisions").Scan(&key); err != nil || key != "Shop" {
-		t.Fatalf("migration lost audit identity: %q %v", key, err)
+		t.Fatalf("definition history lost exact name: %q %v", key, err)
 	}
 	cfg, err := pgxpool.ParseConfig(url)
 	if err != nil {

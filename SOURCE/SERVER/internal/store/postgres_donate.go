@@ -5,9 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+
 	"wydgo/internal/model"
 )
 
@@ -25,7 +27,7 @@ func (s *PostgresStore) LoadPremiumCatalog(ctx context.Context) (PremiumCatalog,
 	if err != nil {
 		return PremiumCatalog{}, err
 	}
-	if version <= 0 || version > int64(^uint32(0)) {
+	if version <= 0 || version > math.MaxUint32 {
 		return PremiumCatalog{}, fmt.Errorf("store: premium catalog version %d out of range", version)
 	}
 	catalog.Version = uint32(version)
@@ -40,7 +42,7 @@ func (s *PostgresStore) LoadPremiumCatalog(ctx context.Context) (PremiumCatalog,
 
 // SavePremiumCatalog replaces the catalog when its current version equals
 // expected (0 = none saved yet) and increments the version. A concurrent save
-// returns ErrPremiumCatalogStale.
+// returns ErrPremiumCatalogStale. The wire revision cannot grow past uint32.
 func (s *PostgresStore) SavePremiumCatalog(ctx context.Context, expected uint32, entries []PremiumCatalogEntry, actor string) (PremiumCatalog, error) {
 	if s.readOnly {
 		return PremiumCatalog{}, errors.New("store: PostgreSQL is read-only")
@@ -57,13 +59,20 @@ func (s *PostgresStore) SavePremiumCatalog(ctx context.Context, expected uint32,
 	}
 	catalog := PremiumCatalog{Entries: entries, UpdatedBy: actor}
 	var version int64
-	if expected == 0 {
+	switch expected {
+	case 0:
 		err = s.pool.QueryRow(ctx, `
 			INSERT INTO premium_shop(singleton, version, entries, updated_by, updated_at)
 			VALUES (true, 1, $1, $2, now())
 			ON CONFLICT (singleton) DO NOTHING
 			RETURNING version, updated_at`, raw, actor).Scan(&version, &catalog.UpdatedAt)
-	} else {
+	case math.MaxUint32:
+		err = s.pool.QueryRow(ctx, `SELECT version FROM premium_shop WHERE singleton AND version=$1`,
+			int64(expected)).Scan(&version)
+		if err == nil {
+			return PremiumCatalog{}, ErrPremiumCatalogExhausted
+		}
+	default:
 		err = s.pool.QueryRow(ctx, `
 			UPDATE premium_shop SET version=version+1, entries=$1, updated_by=$2, updated_at=now()
 			WHERE singleton AND version=$3
@@ -74,9 +83,6 @@ func (s *PostgresStore) SavePremiumCatalog(ctx context.Context, expected uint32,
 	}
 	if err != nil {
 		return PremiumCatalog{}, err
-	}
-	if version > int64(^uint32(0)) {
-		return PremiumCatalog{}, errors.New("store: premium catalog version exhausted")
 	}
 	catalog.Version = uint32(version)
 	return catalog, nil
@@ -150,6 +156,40 @@ func (s *PostgresStore) donateCreditByRequest(ctx context.Context, requestID str
 // PendingDonateCredits lists unapplied credits of the given accounts, oldest
 // first.
 func (s *PostgresStore) PendingDonateCredits(ctx context.Context, accounts []string, limit int) ([]DonateCredit, error) {
+	return readPendingDonateCredits(ctx, s.pool, accounts, limit, 0, math.MaxInt64)
+}
+
+// PollDonateCredits advances through a bounded pass. Start a new pass after
+// the last page so earlier deferred credits get another chance.
+func (s *PostgresStore) PollDonateCredits(ctx context.Context, accounts []string, limit int, cursor DonateCreditCursor) ([]DonateCredit, DonateCreditCursor, error) {
+	through := cursor.ThroughID
+	if through == 0 {
+		through = math.MaxInt64
+	}
+	credits, err := readPendingDonateCredits(ctx, s.pool, accounts, limit, cursor.AfterID, through)
+	if err != nil {
+		return nil, cursor, err
+	}
+	if len(credits) == 0 || len(credits) < limit {
+		return credits, DonateCreditCursor{}, nil
+	}
+	cursor.AfterID = credits[len(credits)-1].ID
+	if cursor.ThroughID == 0 {
+		// Bound a full first page so new credits cannot keep the pass open.
+		err := s.pool.QueryRow(ctx, `SELECT COALESCE(max(id), 0) FROM donate_credits`).Scan(&cursor.ThroughID)
+		if err != nil {
+			return nil, DonateCreditCursor{}, err
+		}
+	}
+	if cursor.AfterID >= cursor.ThroughID {
+		return credits, DonateCreditCursor{}, nil
+	}
+	return credits, cursor, nil
+}
+
+func readPendingDonateCredits(ctx context.Context, q interface {
+	Query(context.Context, string, ...any) (pgx.Rows, error)
+}, accounts []string, limit int, after, through int64) ([]DonateCredit, error) {
 	if len(accounts) == 0 || limit < 1 {
 		return nil, nil
 	}
@@ -159,11 +199,11 @@ func (s *PostgresStore) PendingDonateCredits(ctx context.Context, accounts []str
 			keys = append(keys, key)
 		}
 	}
-	rows, err := s.pool.Query(ctx, `
+	rows, err := q.Query(ctx, `
 		SELECT id, account_key, amount, reason, source, actor, COALESCE(request_id, ''), created_at
 		FROM donate_credits
-		WHERE applied_at IS NULL AND account_key = ANY($1)
-		ORDER BY id LIMIT $2`, keys, limit)
+		WHERE applied_at IS NULL AND account_key = ANY($1) AND ($3::bigint = 0 OR id > $3) AND id <= $4
+		ORDER BY id LIMIT $2`, keys, limit, after, through)
 	if err != nil {
 		return nil, err
 	}
@@ -187,7 +227,8 @@ func (s *PostgresStore) PendingDonateCredits(ctx context.Context, accounts []str
 // SaveDonateAccount commits the account, marks the applied credits and writes
 // the ledger in one certified serializable transaction. A credit that is not
 // pending for this account rolls everything back (ErrDonateCreditApplied).
-func (s *PostgresStore) SaveDonateAccount(account *model.Account, credits []int64, ledger []DonateLedgerEntry) (err error) {
+// A purchase also locks its catalog revision until settlement.
+func (s *PostgresStore) SaveDonateAccount(account *model.Account, credits []int64, ledger []DonateLedgerEntry, catalogVersion uint32) (err error) {
 	writeStarted := false
 	defer func() {
 		if err != nil && !writeStarted {
@@ -219,6 +260,16 @@ func (s *PostgresStore) SaveDonateAccount(account *model.Account, credits []int6
 	key := snapshots[0].key
 	writeStarted = true
 	return s.withCertifiedSerializableTx(func(ctx context.Context, tx pgx.Tx) error {
+		if catalogVersion != 0 {
+			var version int64
+			err := tx.QueryRow(ctx, `SELECT version FROM premium_shop WHERE singleton FOR SHARE`).Scan(&version)
+			if errors.Is(err, pgx.ErrNoRows) || err == nil && version != int64(catalogVersion) {
+				return ErrPremiumCatalogStale
+			}
+			if err != nil {
+				return err
+			}
+		}
 		if err := s.persistAccountSnapshots(ctx, tx, snapshots, false); err != nil {
 			return err
 		}
@@ -250,7 +301,7 @@ func (s *PostgresStore) SaveDonateAccount(account *model.Account, credits []int6
 	})
 }
 
-// DonateSummary reads the balance, pending credits and latest ledger rows.
+// DonateSummary reads the balance, pending credits and ledger from one snapshot.
 func (s *PostgresStore) DonateSummary(ctx context.Context, account string, ledgerLimit int) (DonateSummary, error) {
 	key := strings.ToLower(strings.TrimSpace(account))
 	if key == "" || len(key) > 12 {
@@ -260,8 +311,13 @@ func (s *PostgresStore) DonateSummary(ctx context.Context, account string, ledge
 		ledgerLimit = 20
 	}
 	summary := DonateSummary{Account: key, Pending: []DonateCredit{}, Ledger: []DonateLedgerEntry{}}
+	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return DonateSummary{}, err
+	}
+	defer rollbackCertifiedTx(tx)
 	var balance int64
-	err := s.pool.QueryRow(ctx,
+	err = tx.QueryRow(ctx,
 		`SELECT COALESCE((payload->>'donate')::bigint, 0) FROM accounts WHERE name_key=$1`, key).Scan(&balance)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return DonateSummary{}, fmt.Errorf("%w: account %q", errAccountMissing, key)
@@ -273,14 +329,14 @@ func (s *PostgresStore) DonateSummary(ctx context.Context, account string, ledge
 		return DonateSummary{}, fmt.Errorf("store: account %q has invalid donate balance", key)
 	}
 	summary.Balance = uint32(balance)
-	pending, err := s.PendingDonateCredits(ctx, []string{key}, 50)
+	pending, err := readPendingDonateCredits(ctx, tx, []string{key}, 50, 0, math.MaxInt64)
 	if err != nil {
 		return DonateSummary{}, err
 	}
 	if pending != nil {
 		summary.Pending = pending
 	}
-	rows, err := s.pool.Query(ctx, `
+	rows, err := tx.Query(ctx, `
 		SELECT id, delta, balance_after, kind, item_index, item_uid, COALESCE(credit_id, 0), character, created_at
 		FROM donate_ledger WHERE account_key=$1 ORDER BY id DESC LIMIT $2`, key, ledgerLimit)
 	if err != nil {
@@ -298,7 +354,10 @@ func (s *PostgresStore) DonateSummary(ctx context.Context, account string, ledge
 		entry.BalanceAfter, entry.ItemIndex = uint32(balanceAfter), uint16(itemIndex)
 		summary.Ledger = append(summary.Ledger, entry)
 	}
-	return summary, rows.Err()
+	if err := rows.Err(); err != nil {
+		return summary, err
+	}
+	return summary, tx.Commit(ctx)
 }
 
 // IsAccountMissing reports a donate operation on an unknown account.

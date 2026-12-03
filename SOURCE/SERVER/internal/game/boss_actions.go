@@ -129,19 +129,23 @@ func bossSkillDamageWithRNG(m *Mob, target *Player, skill model.SkillDef, intn f
 	return uint32(clampInt(damage, 1, int(maxScoreValue)))
 }
 
+func bossSummonTemplateUsable(npc *model.NPCDef) bool {
+	return npc.IsMonster() && npc.Score != nil && npc.Score.MaxHP > 0
+}
+
 // bossSummonAdds creates ordinary mobs from a catalog NPC. The encounter
 // tracks them only for counting and cleanup; normal AI and death still apply.
 func (w *World) bossSummonAdds(boss *BossRuntime, mob *Mob, action BossActionDef) {
-	spawnGroup := func(npc string, count, maxAlive int, message string) {
+	spawnGroup := func(group int, npc string, count, maxAlive int, message string) {
 		template := w.npcDefByName(npc)
-		if template == nil {
-			log.Printf("BOSS %q: add NPC %q missing from catalog", boss.Profile.ID, npc)
+		if !bossSummonTemplateUsable(template) {
+			log.Printf("BOSS %q: add NPC %q must be hostile with positive max_hp", boss.Profile.ID, npc)
 			return
 		}
 		// max_alive bounds simultaneous adds during long encounters.
 		wanted := count
 		if maxAlive > 0 {
-			if free := maxAlive - boss.addsAlive(); free < wanted {
+			if free := maxAlive - boss.addGroupCounts[group]; free < wanted {
 				wanted = free
 			}
 		}
@@ -165,7 +169,7 @@ func (w *World) bossSummonAdds(boss *BossRuntime, mob *Mob, action BossActionDef
 			}
 			w.appendMobInstance(add)
 			w.publishMobSpawn(add) // Register spatial state and publish to clients.
-			boss.Adds[add.ID] = struct{}{}
+			boss.trackAdd(add.ID, group)
 			created++
 		}
 		if message != "" {
@@ -173,9 +177,12 @@ func (w *World) bossSummonAdds(boss *BossRuntime, mob *Mob, action BossActionDef
 		}
 		log.Printf("BOSS %q: summoned %d adds %q", boss.Profile.ID, created, npc)
 	}
-	spawnGroup(action.SummonNPC, action.SummonCount, action.SummonMax, action.Message)
-	for _, extra := range action.ExtraSummons {
-		spawnGroup(extra.NPC, extra.Count, extra.MaxAlive, extra.Message)
+	spawnGroup(action.summonGroup, action.SummonNPC, action.SummonCount, action.SummonMax, action.Message)
+	for offset, extra := range action.ExtraSummons {
+		spawnGroup(action.summonGroup+offset+1, extra.NPC, extra.Count, extra.MaxAlive, extra.Message)
+	}
+	if action.guardSummon && boss.addsAlive() == 0 {
+		w.bossRemoveEffect(boss, mob, BossActionDef{AffectType: bossShieldAffect})
 	}
 }
 
@@ -222,6 +229,19 @@ func (w *World) bossMitigateDamage(m *Mob, damage uint32) uint32 {
 	return uint32(uint64(damage) * uint64(100-absorbed) / 100)
 }
 
+// applyMobEncounterDamage resolves a summon or periodic hit with the same
+// shield and encounter events as direct player damage.
+func (w *World) applyMobEncounterDamage(m *Mob, sourceID uint16, damage uint32) (calculated, applied uint32) {
+	calculated = w.bossMitigateDamage(m, damage)
+	oldHP := m.HP
+	applied = minU32(calculated, oldHP)
+	m.HP -= applied
+	if applied > 0 {
+		w.notifyMobDamaged(m, oldHP, sourceID, applied)
+	}
+	return calculated, applied
+}
+
 // clearMobAffect reports whether an affect existed, preventing false removal
 // announcements.
 func clearMobAffect(m *Mob, affectType byte) bool {
@@ -246,9 +266,24 @@ func (w *World) announceToMobView(m *Mob, message string) {
 	w.sendToMobView(m, func() []byte { return wire.MessagePanel(w.tr(message)) })
 }
 
+// indexNPCDefinitionsByName keeps the first definition for each normalized name.
+func indexNPCDefinitionsByName(npcs []model.NPCDef) map[string]*model.NPCDef {
+	index := make(map[string]*model.NPCDef, len(npcs))
+	for i := range npcs {
+		name := generName(npcs[i].Name)
+		if _, exists := index[name]; !exists {
+			index[name] = &npcs[i]
+		}
+	}
+	return index
+}
+
 // npcDefByName accepts catalog names and NPCGener underscore names.
 func (w *World) npcDefByName(name string) *model.NPCDef {
 	wanted := generName(name)
+	if w.npcDefsByName != nil {
+		return w.npcDefsByName[wanted]
+	}
 	for i := range w.npcs {
 		if generName(w.npcs[i].Name) == wanted {
 			return &w.npcs[i]

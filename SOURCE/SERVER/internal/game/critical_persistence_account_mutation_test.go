@@ -9,6 +9,46 @@ import (
 	"wydgo/internal/model"
 )
 
+func TestCriticalAccountMutationProducerChecks(t *testing.T) {
+	for _, outcome := range []string{"commit", "rejection"} {
+		t.Run(outcome, func(t *testing.T) {
+			w, p, backend, queue, release := criticalCelestialQueueFixture(t, 399)
+			if outcome == "rejection" {
+				backend.failure = criticalCertifiedRejection(t)
+			}
+			proposed := accountStateSnapshot(p.Account)
+			refuse, applied := true, false
+			checks := 0
+			hooks := criticalAccountMutationHooks{check: func() error {
+				checks++
+				if refuse {
+					return errCriticalPersistenceIdentity
+				}
+				return nil
+			}}
+			admit := func() error {
+				return w.queueCriticalAccountWrite(p, proposed, criticalWrite{}, "test-write", "",
+					func() { applied = true }, nil, false, hooks)
+			}
+			if err := admit(); !errors.Is(err, errCriticalPersistenceIdentity) || len(queue.pending) != 0 || checks != 1 {
+				t.Fatalf("producer refusal: error=%v pending=%d checks=%d", err, len(queue.pending), checks)
+			}
+			refuse = false
+			if err := admit(); err != nil {
+				t.Fatal(err)
+			}
+			awaitCriticalWrite(t, backend.entered)
+			if applied || checks != 2 {
+				t.Fatalf("before settlement: applied=%v checks=%d", applied, checks)
+			}
+			settleCriticalCelestialWrite(t, w, queue, release)
+			if applied != (outcome == "commit") || checks != 3 || len(queue.pending) != 0 {
+				t.Fatalf("after settlement: applied=%v checks=%d pending=%d", applied, checks, len(queue.pending))
+			}
+		})
+	}
+}
+
 func TestCriticalAccountEconomySettlement(t *testing.T) {
 	for _, operation := range []string{"arch-crystal", "reset-premium", "reset-sapphires", "gem", "ore-success", "ore-failure", "premium-firework", "grant-exp", "quest-reward", "grant-next-level"} {
 		for _, outcome := range []string{"commit", "rejection", "unknown", "stale-uid"} {

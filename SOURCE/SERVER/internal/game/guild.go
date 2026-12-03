@@ -1,10 +1,13 @@
 package game
 
 import (
+	"crypto/rand"
 	"encoding/binary"
 	"errors"
 	"fmt"
 	"log"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -36,11 +39,11 @@ func (w *World) saveGuildState(accounts ...*model.Account) error {
 	if !ok {
 		return fmt.Errorf("current store does not support guild persistence")
 	}
-	warsBefore := w.guilds.Wars.Clone()
+	warsBefore, channelsBefore := w.guilds.Wars.Clone(), maps.Clone(w.guilds.ChannelWars)
 	w.pruneGuildWarReferences()
 	err := gs.SaveGameState(w.guilds, accountPersistenceSnapshots(accounts...)...)
 	if err != nil {
-		w.guilds.Wars = warsBefore
+		w.guilds.Wars, w.guilds.ChannelWars = warsBefore, channelsBefore
 	}
 	return err
 }
@@ -227,6 +230,15 @@ func (w *World) sendGuildChat(sender *Player, message string) {
 // Commands
 // ---------------------------------------------------------------------------
 
+func newGuild(id uint16, name string, leader *Player, now time.Time) model.Guild {
+	return model.Guild{
+		ID: id, Name: name, Kingdom: characterKingdom(leader.Char), Citizenship: leader.Char.Citizenship,
+		CreatedAt: now, Incarnation: rand.Text(),
+		Members: []model.GuildMember{{Character: leader.Char.Name, Account: leader.Account.Name,
+			Rank: model.GuildRankLeader, JoinedAt: now}},
+	}
+}
+
 func (w *World) guildCommandCreate(s *net.Session, p *Player, arg string) {
 	if w.criticalGuildMutationReserved(p) {
 		return
@@ -265,19 +277,7 @@ func (w *World) guildCommandCreate(s *net.Session, p *Player, arg string) {
 
 	previousGuilds := w.guilds.Guilds
 	oldID, oldRank := p.Char.GuildID, p.Char.GuildRank
-	w.guilds.Guilds = append(w.guilds.Guilds, model.Guild{
-		Citizenship: p.Char.Citizenship,
-		ID:          id,
-		Name:        name,
-		Kingdom:     characterKingdom(p.Char),
-		CreatedAt:   w.now().UTC(),
-		Members: []model.GuildMember{{
-			Character: p.Char.Name,
-			Account:   p.Account.Name,
-			Rank:      model.GuildRankLeader,
-			JoinedAt:  w.now().UTC(),
-		}},
-	})
+	w.guilds.Guilds = append(w.guilds.Guilds, newGuild(id, name, p, w.now().UTC()))
 	p.Char.GuildID, p.Char.GuildRank = id, model.GuildRankLeader
 
 	if err := w.saveGuildState(p.Account); err != nil {
@@ -328,8 +328,7 @@ func (w *World) guildCommandInvite(s *net.Session, p *Player, arg string) {
 		s.Send(wire.MessagePanel(w.msg("_WG_Player_Belongs_Another_Kingdom")))
 		return
 	}
-	invited.GuildInviteFrom = guild.ID
-	invited.GuildInviteUntil = w.now().Add(guildInviteTTL)
+	invited.setGuildInvitation(guild, w.now().Add(guildInviteTTL))
 	invited.Session.Send(wire.MessagePanel(w.msgFor(invited, "_WG_S_Invited_Guild_S_Type_Accept", p.Char.Name, guild.Name)))
 	s.Send(wire.MessagePanel(w.msg("_WG_Invitation_Sent_S", invited.Char.Name)))
 	log.Printf("[#%d] GUILD invitation %q -> %q (guild %d)", s.ID, p.Char.Name, invited.Char.Name, guild.ID)
@@ -340,23 +339,23 @@ func (w *World) guildCommandAccept(s *net.Session, p *Player, _ string) {
 		return
 	}
 	if p.GuildInviteFrom == 0 || w.now().After(p.GuildInviteUntil) {
-		p.GuildInviteFrom = 0
+		p.clearGuildInvitation()
 		s.Send(wire.MessagePanel(w.msg("_WG_Have_No_Valid_Guild_Invitation")))
 		return
 	}
 	if guild, _ := w.guildOf(p.Char); guild != nil {
-		p.GuildInviteFrom = 0
+		p.clearGuildInvitation()
 		s.Send(wire.MessagePanel(w.msg("_WG_Already_Belong_Guild")))
 		return
 	}
 	guild := w.guilds.FindByID(p.GuildInviteFrom)
-	if guild == nil {
-		p.GuildInviteFrom = 0
+	if guild == nil || incarnationOf(guild) != p.guildInviteInstance {
+		p.clearGuildInvitation()
 		s.Send(wire.MessagePanel(w.msg("_WG_Guild_No_Longer_Exists")))
 		return
 	}
 	if characterKingdom(p.Char) != guild.Kingdom {
-		p.GuildInviteFrom = 0
+		p.clearGuildInvitation()
 		s.Send(wire.MessagePanel(w.msg("_WG_Do_Not_Belong_Guilds_Kingdom")))
 		return
 	}
@@ -385,7 +384,7 @@ func (w *World) guildCommandAccept(s *net.Session, p *Player, _ string) {
 		log.Printf("[#%d] ERROR /accept: %v", s.ID, err)
 		return
 	}
-	p.GuildInviteFrom = 0
+	p.clearGuildInvitation()
 	w.publishGuildIdentity(p)
 	s.Send(wire.MessagePanel(w.msg("_WG_Joined_Guild_S", guild.Name)))
 	w.announceToGuild(guild.ID, fmt.Sprintf("%s joined the guild.", p.Char.Name), p)
@@ -407,10 +406,20 @@ func (w *World) removeGuildMember(guild *model.Guild, character string) (dissolv
 	guild.Members = kept
 	if len(guild.Members) == 0 {
 		// The last member left: dissolve rather than leave an orphan guild.
+		id := guild.ID
 		for i := range w.guilds.Guilds {
-			if w.guilds.Guilds[i].ID == guild.ID {
-				w.guilds.Guilds = append(w.guilds.Guilds[:i], w.guilds.Guilds[i+1:]...)
+			if w.guilds.Guilds[i].ID == id {
+				w.guilds.Guilds = slices.Delete(w.guilds.Guilds, i, i+1)
 				break
+			}
+		}
+		for i := range w.guilds.Guilds {
+			remaining := &w.guilds.Guilds[i]
+			if remaining.Ally == id {
+				remaining.Ally = 0
+			}
+			if remaining.WarTarget == id {
+				remaining.WarTarget = 0
 			}
 		}
 		return true, ""
@@ -474,11 +483,6 @@ func (w *World) guildCommandLeave(s *net.Session, p *Player, _ string) {
 			accounts = append(accounts, promotedPlayer.Account)
 		}
 	}
-	if dissolved {
-		// No remaining online members need synchronization after dissolution.
-		log.Printf("[#%d] GUILD %d %q dissolved (last member left)", s.ID, guildID, guildName)
-	}
-
 	if err := w.saveGuildState(accounts...); err != nil {
 		w.restoreGuilds(snapshot)
 		p.Char.GuildID, p.Char.GuildRank = oldID, oldRank
@@ -488,6 +492,10 @@ func (w *World) guildCommandLeave(s *net.Session, p *Player, _ string) {
 		s.Send(wire.MessagePanel(w.msg("_WG_Save_Failed_Still_Guild")))
 		log.Printf("[#%d] ERROR /leave: %v", s.ID, err)
 		return
+	}
+	if dissolved {
+		w.clearGuildInvitations(guildID)
+		log.Printf("[#%d] GUILD %d %q dissolved (last member left)", s.ID, guildID, guildName)
 	}
 	s.Send(wire.MessagePanel(w.msg("_WG_Left_Guild_S", guildName)))
 	w.publishGuildIdentity(p)
@@ -591,7 +599,7 @@ func (w *World) expelGuildMember(s *net.Session, actor *Player, guild *model.Gui
 	snapshot := w.snapshotGuilds()
 	oldID, oldRank := victim.Char.GuildID, victim.Char.GuildRank
 
-	_, promoted := w.removeGuildMember(guild, victimName)
+	dissolved, promoted := w.removeGuildMember(guild, victimName)
 	victim.Char.GuildID, victim.Char.GuildRank = 0, 0
 	var promotedPlayer *Player
 	if promoted != "" {
@@ -611,6 +619,9 @@ func (w *World) expelGuildMember(s *net.Session, actor *Player, guild *model.Gui
 		s.Send(wire.MessagePanel(w.msg("_WG_Save_Failed_Nobody_Was_Expelled")))
 		log.Printf("[#%d] ERROR expelling %q: %v", s.ID, victimName, err)
 		return
+	}
+	if dissolved {
+		w.clearGuildInvitations(guildID)
 	}
 	s.Send(wire.MessagePanel(w.msg("_WG_S_Was_Expelled_From_Guild", victimName)))
 	victim.Session.Send(wire.MessagePanel(w.msgFor(victim, "_WG_Were_Expelled_From_Guild")))

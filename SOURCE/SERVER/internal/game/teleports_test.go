@@ -12,7 +12,7 @@ func TestTeleportAtAcceptsOneTileAroundAttributeBlock(t *testing.T) {
 	portals := []model.Teleport{{SourceX: 2118, SourceY: 2102, DestX: 1044, DestY: 1724}}
 	for x := 2114; x <= 2121; x++ {
 		for y := 2098; y <= 2105; y++ {
-			got, ok := teleportAt(portals, uint16(x), uint16(y))
+			got, ok := model.TeleportAt(portals, uint16(x), uint16(y))
 			want := x >= 2115 && x <= 2120 && y >= 2099 && y <= 2104
 			if ok != want || (ok && (got.DestX != 1044 || got.DestY != 1724)) {
 				t.Fatalf("tile (%d,%d): want route=%v, got ok=%v portal=%+v",
@@ -20,7 +20,7 @@ func TestTeleportAtAcceptsOneTileAroundAttributeBlock(t *testing.T) {
 			}
 		}
 	}
-	if samePortalAttributeBlock(2120, 2102, 2118, 2102) {
+	if model.SamePortalAttributeBlock(2120, 2102, 2118, 2102) {
 		t.Fatal("activation margin must not change exact portal identity checks")
 	}
 }
@@ -30,7 +30,7 @@ func TestTeleportAtPrefersExactBlockOverNeighborMargin(t *testing.T) {
 		{SourceX: 2118, SourceY: 2102, DestX: 1044},
 		{SourceX: 2122, SourceY: 2102, DestX: 2000},
 	}
-	got, ok := teleportAt(portals, 2120, 2102)
+	got, ok := model.TeleportAt(portals, 2120, 2102)
 	if !ok || got.DestX != 2000 {
 		t.Fatalf("exact route lost to a neighbor margin: ok=%v portal=%+v", ok, got)
 	}
@@ -39,13 +39,13 @@ func TestTeleportAtPrefersExactBlockOverNeighborMargin(t *testing.T) {
 func TestTeleportAtMarginDoesNotWrapCoordinates(t *testing.T) {
 	for _, source := range []uint16{0, 65535} {
 		portals := []model.Teleport{{SourceX: source, SourceY: source}}
-		if _, ok := teleportAt(portals, source, source); !ok {
+		if _, ok := model.TeleportAt(portals, source, source); !ok {
 			t.Fatalf("valid edge source %d rejected", source)
 		}
-		if _, ok := teleportAt(portals, 65535-source, source); ok {
+		if _, ok := model.TeleportAt(portals, 65535-source, source); ok {
 			t.Fatalf("X margin wrapped at source %d", source)
 		}
-		if _, ok := teleportAt(portals, source, 65535-source); ok {
+		if _, ok := model.TeleportAt(portals, source, 65535-source); ok {
 			t.Fatalf("Y margin wrapped at source %d", source)
 		}
 	}

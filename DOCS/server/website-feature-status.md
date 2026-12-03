@@ -51,11 +51,24 @@ scheduled session for the same local day in the current process; day claims
 and operation receipts do not survive a process restart. Active events and
 pending durable player exits block another start. A process epoch, expected
 revision and bounded operation receipts reject stale commands and prevent
-repeated requests from starting another event. The browser disables controls
+repeated requests from starting another event. Receipts expire after 24 hours.
+An expired successful start fails the revision check on retry. Stale commands
+do not occupy receipt space. The browser disables controls
 while waiting and requires a fresh snapshot after an uncertain result.
 An early run spanning another tier's start window can make that scheduled
 session miss its existing minutes-5-through-6 admission window and be skipped;
 the panel warns staff to review all three start times.
+
+At the deadline, close combat and remove living wave mobs. Keep unpublished
+mob deaths until the reward write settles. A committed reward publishes once.
+A certified rejection removes the expired mob and grants no reward.
+
+Tier A saves an entry credit with each successful elixir debit. Spend the
+credit when the first wave opens for the character. Keep it for the next
+eligible Tier A entry if the run ends or the character leaves before combat.
+A late payment keeps the credit and cannot admit the character to the closed
+run. Account saves carry the spent state after combat opens. If a process
+stops before that state is saved, the interrupted entry keeps its credit.
 
 The existing OX section adds "Start OX event" (`action=start`) to
 `POST /api/v1/staff/events/ox`, requiring `game.event.ox`. It opens the six

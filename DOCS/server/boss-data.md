@@ -18,6 +18,7 @@ spawns or is unexpectedly weak because of a typo.
 - **Appearance and base stats come from the NPC** named by `npc` (face,
   equipment, and base attributes come from `data/npcs/<name>.json`). The `stats`
   block overrides selected values; omitted values retain the NPC defaults.
+  The effective `max_hp` must be positive after all overrides.
 - **Prefer an NPC that `NPCGener.txt` does not spawn.** Reusing the appearance
   of an ordinary or quest mob (`Immort_Hydra`, `Aparicao`, `Elf_Servant1`, etc.)
   can confuse players. The catalog contains 491 NPCs, many of which are not
@@ -33,11 +34,31 @@ spawns or is unexpectedly weak because of a typo.
 
   Adds (`summons`) are different: using ordinary mobs is expected because
   the adds are ordinary mobs.
+  Each add template must be a hostile monster with positive maximum HP.
+  The server checks the current template again when the boss summons.
+  The `max_alive` cap applies to each entry in `summons`. Routine casts and
+  shield phases share the cap for that entry, even if several entries use the
+  same NPC. Pending kills occupy their slots until settlement.
+  A guard shield delays lower health thresholds until the guards die.
+  If the required summon leaves no guards, the shield clears after that attempt.
+  When the encounter ends, a pending add kill retains the mob until its
+  write settles. A commit grants its reward. A certified rejection removes
+  the add. An unknown result keeps the kill under persistence containment.
+- **Shields and thresholds apply to indirect damage.** Summon hits, poison,
+  Lightning Storm and Elemental Stream apply the shield once. Nonlethal
+  HP loss advances encounter rules. Lethal hits use the normal reward
+  settlement and retain their source credit.
 - **Bosses do not go through NPCGener.** This file controls spawn position and
   respawn. An ordinary world mob does not become a boss.
+- **Placement requires a free public cell.** If the search fails at startup,
+  the server reports the boss ID and spawn coordinates. A timed respawn
+  retries after one minute. A staff summon returns `spawn_failed` and keeps
+  the current respawn schedule.
 - **HP does not regenerate.** Damage persists: bosses are intended to have
   very high HP and may take hours or multiple sessions to defeat. Only death
   creates a new instance after `respawn_seconds`.
+  Health thresholds and reactions run on nonlethal hits. A pending lethal
+  hit pauses scheduled casts until the kill reward settles.
 - **Pursuit uses the game's standard behavior.** Acquisition, leash, and
   attack ranges are the same as for other mobs and are not configurable here.
   The leash of 16 is intentional; a larger leash would let the boss roam too

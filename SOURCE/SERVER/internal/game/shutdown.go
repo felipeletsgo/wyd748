@@ -73,6 +73,10 @@ func (w *World) runShutdown(done chan error) {
 	}
 	w.shutdownStarted = true
 	w.shuttingDown = true
+	w.loginHistory.startDrain(loginHistoryDrainTimeout)
+	for s := range w.remoteTransfers {
+		w.cancelRemoteChannelTransfer(s)
+	}
 	if w.criticalWrites != nil {
 		w.criticalWrites.queue.closeAdmission()
 	}
@@ -87,7 +91,7 @@ func replyShutdown(done chan error, err error) {
 }
 
 func (w *World) finishShutdownIfReady() {
-	if !w.shutdownStarted || w.shutdownFinished {
+	if !w.shutdownStarted || w.shutdownFinished || !w.loginHistory.drained() {
 		return
 	}
 	var quarantines []error
@@ -203,13 +207,10 @@ func (w *World) persistShutdownState() {
 	log.Printf("shutdown: %d final account write(s) took %s with %d worker(s)",
 		len(saves), time.Since(started).Round(time.Millisecond), max(w.shutdownSaveWorkers, 1))
 	if w.instanceStateDirtyAny() {
-		if err := w.persistInstanceState(); err != nil {
+		if err := w.persistShutdownInstances(); err != nil {
 			failed++
 			failures = append(failures, fmt.Errorf("instance state: %w", err))
 			log.Printf("shutdown: save instance state: %v", err)
-		} else {
-			w.instanceStateDirty = false
-			clear(w.instanceDirtyRuntimes)
 		}
 	}
 
@@ -219,6 +220,32 @@ func (w *World) persistShutdownState() {
 	}
 	log.Printf("shutdown: %d accounts persisted, %d failures", saved, failed)
 	w.shutdownErr = errors.Join(failures...)
+}
+
+func (w *World) persistShutdownInstances() error {
+	rows, keyed := w.store.(criticalInstanceRowsStore)
+	if !keyed || w.instanceStateDirty {
+		if err := w.persistInstanceState(); err != nil {
+			return err
+		}
+		w.instanceStateDirty = false
+		clear(w.instanceDirtyRuntimes)
+		return nil
+	}
+	captured, keys := w.unreservedInstanceDirt()
+	if len(keys) != 0 {
+		snapshot := w.persistedChannelInstances(w.instanceStateSnapshot())
+		if err := rows.SaveCriticalInstanceRows(snapshot, keys); err != nil {
+			return err
+		}
+		w.mergeCommittedChannelInstances(snapshot, keys)
+		w.clearInstanceDirt(captured)
+	}
+	if len(w.instanceDirtyRuntimes) != 0 {
+		return fmt.Errorf("%w: %d channel %d instance participant(s) remain dirty",
+			errCriticalPersistenceBusy, len(w.instanceDirtyRuntimes), w.instanceRowChannel())
+	}
+	return nil
 }
 
 // WithShutdownSaveWorkers bounds concurrent terminal saves (W5/D11). The store

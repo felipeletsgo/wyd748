@@ -88,9 +88,13 @@ preferences, not repository rules. Move a durable repository rule into
   `skill-creator` skill and the layout validator.
 - Research scripts named without a path in the research references live in
   `.agents/skills/wyd-client748-research/scripts/`.
-- `SOURCE/CLIENT/Build-Client.ps1` builds the native DX11 candidate by default at
-  `build/temporary/client-build/TMProject748/Release/WYD.exe`. The release
-  directory receives verified packages from the packaging procedure.
+- `SOURCE/CLIENT/Build-Client.ps1` builds the native DX11 candidate at
+  `build/temporary/client-build/TMProject748/Release/WYD.exe`, after running
+  asset/costume audits, `ArchitectureTests`, `SocketReceiveTests`,
+  `CrashCaptureTests`, and WARP `D3D11RenderTests` / `D3D11FieldSceneTests`.
+  The release directory receives verified packages from the packaging procedure.
+  The active launcher extension lives in `SOURCE/CLIENT/NativeLauncher/`
+  (`SOURCE/CLIENT/WYDLauncher/` is retired).
   The pinned WebView2 SDK is kept under
   `SOURCE/CLIENT/TMProject748/Dependencies/WebView2/` and is
   restored there by the project bootstrap when absent.
@@ -98,7 +102,8 @@ preferences, not repository rules. Move a durable repository rule into
   `SOURCE/CLIENT/TMProject748/Dependencies/DirectXTex/` and are restored there by the project
   bootstrap when absent. Cleaning `build/temporary/client-build/` does not remove either
   dependency.
-  `CLIENT-TESTED` always requires running the built client.
+  WARP checks establish `AUTOMATED TESTED`; `CLIENT-TESTED` always requires
+  running the built client on the target environment.
 
 ## Writing guidance
 
@@ -156,8 +161,8 @@ For a client build without runtime replacement, use PowerShell 7:
 pwsh -NoProfile -File .\SOURCE\CLIENT\Build-Client.ps1 -NoDeploy
 ```
 
-Use `-NoDeploy` to keep the installed runtime unchanged. To install the
-selected target, omit `-NoDeploy` when runtime replacement is authorized.
+`Build-Client.ps1` installs the verified executables in `SOURCE/CLIENT/client748/`
+by default. Use `-NoDeploy` for CI or explicitly requested build-only checks.
 Running the built client is a separate validation step.
 Record its path, SHA-256, dependencies, scenario, and observed result.
 See [build and integration](build-and-integration.md) for additional build details.

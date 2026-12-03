@@ -71,5 +71,16 @@ int RunHellStoreClickContractTests(int& checks)
         "the confirmation sends 0x2BD to the stored target");
     check(scene.find("m_pMessageBox->m_dwArg = m_dwHellStoreID;") != std::string::npos,
         "the confirmation box carries the store target");
+    const auto purchaseStart = scene.find("case TMB_HELLSTORE_SELECT_1:\n\tcase TMB_HELLSTORE_SELECT_2:");
+    const auto purchaseEnd = scene.find("case 816:", purchaseStart);
+    const auto purchase = purchaseStart != std::string::npos && purchaseEnd != std::string::npos
+        ? scene.substr(purchaseStart, purchaseEnd - purchaseStart) : std::string{};
+    const auto send = purchase.find("SendPacket(");
+    check(source_contract::InOrder(purchase.find("m_pMessageBox->m_dwArg != m_dwHellStoreID"), send) &&
+        source_contract::InOrder(purchase.find("slot < MAX_VISIBLE_CARRY"), purchase.find("carry[slot].sIndex != 0")) &&
+        source_contract::InOrder(purchase.find("carry[slot].sIndex != 0"), purchase.find("stHellBuy.MyCarryPos = static_cast<short>(slot);")) &&
+        source_contract::InOrder(purchase.find("stHellBuy.MyCarryPos = static_cast<short>(slot);"), send) &&
+        purchase.find("CanAddItemInEmpty") == std::string::npos,
+        "every Hell Gate category sends an empty logical Carry slot to the current merchant");
     return failures;
 }

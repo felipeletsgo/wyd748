@@ -78,7 +78,7 @@ int TMEffectMeshRotate::Render()
 {
 	if (g_bHideEffect == 1)
 		return 1;
-	if (!m_bVisible)
+	if (!m_bVisible || !ShouldShow())
 		return 0;
 
 	const bool bBright = m_efAlphaType == EEFFECT_ALPHATYPE::EF_BRIGHT;
@@ -126,16 +126,16 @@ int TMEffectMeshRotate::Render()
 	return 1;
 }
 
+void TMEffectMeshRotate::HideForRender()
+{
+	m_bVisible = 0;
+	if (m_pBillBoard)
+		m_pBillBoard->m_bShow = 0;
+}
+
 int TMEffectMeshRotate::FrameMove(unsigned int dwServerTime)
 {
-	if (g_bHideEffect == 1)
-		return 1;
-	if (!m_bVisible)
-		return 0;
-
 	dwServerTime = g_pTimerManager->GetServerTime();
-
-	IsVisible();
 
 	const bool timed = m_nType == 2 || m_nType == 3;
 	const auto age = effect_timing::ClampedAge(dwServerTime, m_dwStartTime);
@@ -190,6 +190,7 @@ int TMEffectMeshRotate::FrameMove(unsigned int dwServerTime)
 
 	if (m_pBillBoard)
 	{
+		m_pBillBoard->m_bShow = m_bShow && g_bHideEffect != 1;
 		m_pBillBoard->m_vecPosition = m_vecPosition;
 
 		if (m_nType != 1)
@@ -198,8 +199,11 @@ int TMEffectMeshRotate::FrameMove(unsigned int dwServerTime)
 	if (m_bScale == 1)
 		m_fScale = (sinf(fAngle) * 0.1f) + 0.69999999f;
 	if (m_nType == 3) m_vecPosition.y -= 0.80000001f;
-	
-    for (unsigned int emission = m_emissionClock.Steps(dwServerTime); emission; --emission)
+
+	// Use this frame's position. A hidden frame must not stop lifetime updates.
+	const bool visible = IsVisible() != 0;
+	const bool canEmit = visible && g_bHideEffect != 1;
+    for (unsigned int emission = m_emissionClock.Steps(dwServerTime, canEmit); emission; --emission)
     {
         switch (m_nType)
         {

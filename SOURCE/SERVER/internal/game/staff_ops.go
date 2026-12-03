@@ -115,7 +115,8 @@ func (w *World) submitStaff(ctx context.Context, label string, fn func()) error 
 	return w.queueStaff(ctx, label, fn, func() { w.staffOps.pending.Add(-1) })
 }
 
-// queueStaff runs fn on the World goroutine; release always runs once.
+// queueStaff runs fn on the World goroutine. Read its outputs only after a
+// nil error. Cancellation can return before fn finishes. Release runs once.
 func (w *World) queueStaff(ctx context.Context, label string, fn, release func()) error {
 	done := make(chan struct{})
 	req := &staffRequest{ctx: ctx, label: label, run: func() { defer close(done); fn() }, release: release}
@@ -469,8 +470,10 @@ func (w *World) noticesView() control.NoticesView {
 
 func (w *World) Notices(ctx context.Context) (control.NoticesView, error) {
 	var view control.NoticesView
-	err := w.submitStaff(ctx, "control.notice", func() { view = w.noticesView() })
-	return view, err
+	if err := w.submitStaff(ctx, "control.notice", func() { view = w.noticesView() }); err != nil {
+		return control.NoticesView{}, err
+	}
+	return view, nil
 }
 
 func (w *World) ScheduleNotice(ctx context.Context, actor string, cmd control.NoticeCommand, authorize func() bool) (control.NoticeResult, error) {
@@ -478,8 +481,10 @@ func (w *World) ScheduleNotice(ctx context.Context, actor string, cmd control.No
 		return control.NoticeResult{}, err
 	}
 	var result control.NoticeResult
-	err := w.submitStaff(ctx, "control.notice", func() { result = w.scheduleNotice(actor, cmd, authorize) })
-	return result, err
+	if err := w.submitStaff(ctx, "control.notice", func() { result = w.scheduleNotice(actor, cmd, authorize) }); err != nil {
+		return control.NoticeResult{}, err
+	}
+	return result, nil
 }
 
 func (w *World) scheduleNotice(actor string, cmd control.NoticeCommand, authorize func() bool) control.NoticeResult {
@@ -534,7 +539,7 @@ func (w *World) CancelNotice(ctx context.Context, actor string, id int64, cmd co
 		return control.NoticeResult{}, errors.New("invalid_command")
 	}
 	var result control.NoticeResult
-	err := w.submitStaff(ctx, "control.notice", func() {
+	if err := w.submitStaff(ctx, "control.notice", func() {
 		result = control.NoticeResult{OperationID: cmd.OperationID}
 		fingerprint := strconv.FormatInt(id, 10)
 		if previous, replayed, conflict := w.staffReceiptFor("notice-cancel", actor, cmd.OperationID, fingerprint); conflict {
@@ -559,8 +564,10 @@ func (w *World) CancelNotice(ctx context.Context, actor string, id int64, cmd co
 			w.rememberStaffReceipt("notice-cancel", actor, cmd.OperationID, fingerprint, result)
 		}
 		result.View = w.noticesView()
-	})
-	return result, err
+	}); err != nil {
+		return control.NoticeResult{}, err
+	}
+	return result, nil
 }
 
 func (w *World) deliverPlayerMessage(actor string, cmd control.PlayerMessageCommand, remote bool, authorize func() bool) control.PlayerMessageResult {
@@ -620,7 +627,7 @@ func (w *World) MessagePlayer(ctx context.Context, actor string, cmd control.Pla
 		needRemote = result.Code == "stale_target" && !result.Replayed && w.remotePeers() > 0
 	})
 	if err != nil {
-		return result, err
+		return control.PlayerMessageResult{}, err
 	}
 	if needRemote {
 		result = w.remoteMessagePlayer(ctx, actor, cmd, result)
@@ -680,8 +687,10 @@ func (w *World) ShutdownStatus(ctx context.Context) (control.ShutdownStatus, err
 		return w.distributedShutdownStatus(plan), err
 	}
 	var status control.ShutdownStatus
-	err := w.submitStaff(ctx, "control.shutdown", func() { status = w.shutdownStatus() })
-	return status, err
+	if err := w.submitStaff(ctx, "control.shutdown", func() { status = w.shutdownStatus() }); err != nil {
+		return control.ShutdownStatus{}, err
+	}
+	return status, nil
 }
 
 func (w *World) ShutdownCommand(ctx context.Context, actor string, cmd control.ShutdownCommand, authorize func() bool) (control.ShutdownResult, error) {
@@ -692,8 +701,10 @@ func (w *World) ShutdownCommand(ctx context.Context, actor string, cmd control.S
 		return w.changeDistributedMaintenance(ctx, actor, cmd, authorize)
 	}
 	var result control.ShutdownResult
-	err := w.submitStaff(ctx, "control.shutdown", func() { result = w.shutdownCommand(actor, cmd, authorize) })
-	return result, err
+	if err := w.submitStaff(ctx, "control.shutdown", func() { result = w.shutdownCommand(actor, cmd, authorize) }); err != nil {
+		return control.ShutdownResult{}, err
+	}
+	return result, nil
 }
 
 func (w *World) shutdownCommand(actor string, cmd control.ShutdownCommand, authorize func() bool) control.ShutdownResult {

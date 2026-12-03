@@ -92,6 +92,7 @@ func (w *World) restoreNightmareParty(p *Player) {
 }
 
 func (w *World) tickNightmarePartyReturns() {
+	findPlayer := w.playerLookupForBatch(len(w.nightmarePartyReturns))
 	for uid, hint := range w.nightmarePartyReturns {
 		if !w.liveNightmare(hint.instance) || hint.party == nil || hint.party.closed {
 			// Do not leave a one-member reconnect shell after its last offline
@@ -114,7 +115,7 @@ func (w *World) tickNightmarePartyReturns() {
 			delete(w.nightmarePartyReturns, uid)
 			continue
 		}
-		if p := w.playerByCharacterUID(uid); p != nil {
+		if p := findPlayer(uid); p != nil {
 			w.restoreNightmareParty(p)
 		}
 	}

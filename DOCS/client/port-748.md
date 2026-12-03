@@ -100,6 +100,20 @@ The field-to-server-selection crash and mount incidents reported later that day
 now have tested source corrections. See BUG-012–BUG-015 in the
 [bug register](../bug-register.md#queue). New gameplay acceptance remains pending.
 Evidence: `build/temporary/client-build/mount-crash-20261102/REPORT.md`.
+
+### Item tooltip state and requirements
+
+Show critical bonus text in opaque white. Read an egg's incubation delay from
+its instance effect. A positive value shows the hours remaining. A missing or
+zero value shows the localized ready message.
+
+Use `BASE_GetOffhandRequirement` for secondary-hand requirements. Eligible
+weapons use 130% of the base value, rounded down. Highlight level and stat
+requirements as met when the evolution rule bypasses them. Keep the class
+check separate.
+
+The hand grids share the [native weapon drop contract](../../.agents/research/client748/flows/ui/secondary-hand-weapon-drop.md).
+
 The owner authorized local installation on November 2; the installed hash matches the validated build.
 Patch 48018 and server release `20261102T233404Z` were published and active at
 that time. The subsequent native-launcher baseline 7.48.100 includes these
@@ -121,6 +135,11 @@ population below 700. The `srv` command retains server authority.
 The login scene closes the connection when authentication has no outcome within
 15 seconds. The scene restores retry controls and shows the localized notice.
 See the [client audit evidence](../bug-register.md#channel-selection-and-authentication-deadline-evidence).
+
+If the active stream closes before the deadline, restore the password field
+and OK in that callback. Show the same failure notice as a synchronous error.
+Socket dispatch filters stale notifications. The login scene resolves the
+attempt only after the current scene accepts the disconnect.
 
 ### Mount and scene-retirement corrections (2026-11-02)
 
@@ -150,6 +169,20 @@ in release `20261102T233404Z`; all installed payload and running process hashes 
 Real-client acceptance requires repeated account/server transitions, C.C. 50%
 under combat, and a timed one-hour food test after server activation.
 
+### Scene replacement during a frame
+
+The frame update captures the active scene before visiting its tree. After each
+node callback, it checks scene identity before reading child or sibling links.
+If the scene changed, stop the traversal and skip the effect count. A valid
+replacement starts its update on the next frame. Scene retirement stays deferred.
+
+### Window close timing in the field
+
+The initial close sends the delayed server notification when the field is ready.
+Later close messages can finalize at 3000 ms of elapsed server time, including
+across timer wrap. An early acknowledgement retains the existing field fallback
+after five seconds. A close during incomplete setup can proceed without a timer.
+
 ### Authoritative item use and merchant display (2026-11-02)
 
 Item-use classification: `MODERNIZACAO_COMPATIVEL`. Existing item-use packets
@@ -176,7 +209,7 @@ defines this integrated tooltip. Ctrl-sale and confirmation send opcode
 | --- | --- | --- |
 | 0 | 12 | Existing message header |
 | 12 | 2 | Version, must be 1 |
-| 14 | 2 | Merchant ID |
+| 14 | 2 | Merchant ID, or 0 for Bargain |
 | 16 | 2 | Source place, must be Carry 1 |
 | 18 | 2 | Source slot, 0..62 |
 | 20 | 4 | Expected net payment |
@@ -189,6 +222,13 @@ notice. Reopen the shop to refresh its quote. Confirmed sales retain the
 existing persisted `SendItem`/`UpdateEtc` publication and replay protection.
 Critical reservations publish only after durable completion; uncertain results
 keep their existing fences. The item UID remains server-owned and off-wire.
+
+The Huntress selects Bargain (84) and right-clicks a Carry item. The client
+captures the slot and item before opening the confirmation. Closing the panel,
+changing the item, or leaving the field invalidates it. The server checks the
+learned skill, mana, cooldown, item and gold cap. It uses the normal sale
+price before town tax and commits the item, gold and mana together. Discount
+(83) stays passive. The later-version Extraction request has no action in 7.48.
 
 Admission revision 18 gates the coordinated client/server candidate. Revision
 17 is the last published revision, so no second revision is allocated here.
@@ -854,6 +894,79 @@ mounted movement, map and dungeon transitions, ground clicks near screen edges,
 terrain seams and fog at supported aspect ratios. Measure frame time with the
 larger view before publication.
 
+## Input on release and deactivation
+
+Only right-click inventory actions set the right-button latch. Clear it on a
+native right-button release or a successful mouse sample with the button up.
+A failed sample preserves the latch. Keyboard and confirmation item actions
+use the existing item timer.
+
+Clear held keys, mouse state, and modifiers when the window deactivates.
+Dispatch only fresh presses to the scene's key-down handler. Keep accelerator
+dispatch and IME composition separate from character input.
+
+The game window receives typed and IME result characters as UTF-16. Convert
+each exact Windows-1252 character before scene dispatch. Ignore characters
+that require a replacement. At the edit limit, preserve the stored text and
+IME draft. Outside composition, Backspace removes one stored byte. Keep the
+existing byte limits and validation for names, passwords, and chat.
+
+## Confirmation keyboard focus
+
+Route keyboard input to the active message box in both keyboard modes.
+Use the same modal priority for mouse and keyboard. Keep the editor focus
+while the box is open. An explicitly cleared or hidden editor receives no input.
+
+Enter and Y confirm. N and Escape cancel boxes that have a Cancel button.
+Ignore held-key repeats in the box. Include the field restrictions for Enter
+on trade and challenge invitations. Escape dismisses an OK-only notice
+locally when the box has no action listener. Keep the previous editor focus.
+
+Cancel the field quantity prompt before closing a background panel. A held
+Escape key must not close the next window. Escape, Cancel, and owner closure
+use the same routine. It clears the edit, its focus, and the prompt selection.
+It restores a live split or price highlight. It keeps the tint of a published
+offer. Restore continuous chat focus only when its editor is visible and no
+other editor has focus.
+
+### Portal selection and item panels
+
+The active gold or price editor owns the mouse for the entire event. Clicks
+outside the editor cannot reach a field target while that editor is open.
+
+Open a competing item panel through its existing owner. Close a visible portal
+selector and discard its unconfirmed scroll or flight selection without sending
+an action. The countdown retains an already confirmed scroll. Handle Escape
+and the close button through the same selection cleanup.
+Close the selection on local death and reject confirmation while dead.
+
+## Field shortcuts and chat submission
+
+Send the Insert time request only in the field. Character selection processes
+the key through its UI handler.
+
+Keep a chat draft while the IME composes text or transport rejects a message.
+Clear committed text after a local command succeeds or transport accepts it.
+Update local chat rows only after acceptance for immediate sends. Keep the
+typed history. Show `r` and `re` as literal names because the server uses
+literal lookup for both. For delayed `king` and `relo` commands,
+keep one draft per command. Clear its text only after transport acceptance,
+with a matching editor and no active IME composition. After `relo`, Chat
+Mode keeps the editor visible. Shortcut Mode closes the editor if it owns
+focus and no confirmation is active. Keep the shared chat bar and history
+visible.
+
+Use the same close behavior for Enter on an empty field chat editor. A held
+Enter does not reopen it. The next press opens the editor in Shortcut Mode.
+Keep Enter with the active confirmation or other text editor.
+
+Find the slash-command name at its actual position in the edit buffer.
+Keep the bytes after the first separator as the message body. A name with
+no body still requests character information. Start the client `/relo`
+countdown only for a single nonempty target of at most 15 bytes. An invalid
+submission keeps the current draft and any earlier countdown. The current
+Go command dispatcher has no relocation handler for `/relo`.
+
 ## Input and layout review, 2026-10-10
 
 This batch reviews the current dirty tree, not only the last published commit.
@@ -1204,6 +1317,16 @@ Changed files under `SOURCE/CLIENT/TMProject748/`: new
 `tests/{SceneDisconnectContractTests.cpp,PacketViewTests.cpp,ArchitectureTests.vcxproj}`
 and `TMProject748.vcxproj`, plus this document. No files were removed; other
 dirty-tree work was preserved.
+
+### Font raster width
+
+Measure each Windows-1252 run before drawing its mask. Keep the shared bitmap
+when the run fits. Use a temporary wider bitmap when it does not fit. Select
+the original bitmap again before releasing the temporary one.
+
+Use the uploaded width for texture coordinates. Keep the existing glyph size,
+line breaks, caption bounds, and sampler. The wider raster adds memory only to
+labels that need it.
 
 ### Font GDI lifecycle follow-up, 2026-10-11
 
@@ -1605,6 +1728,16 @@ review. The installed `client748/project.exe` remains the October 7 candidate.
 
 ## 7.48 asset profile
 
+### Startup configuration root
+
+Resolve the asset root before loading `ClientSettings.txt` and
+`Env/Lighting.txt`. Use `WYD_ASSET_ROOT` when set to a valid directory.
+Without an override, use the executable directory. If a configured path
+cannot be opened, keep the incoming working directory. Each missing settings
+file uses its own defaults.
+
+### Asset loaders
+
 The buildable client can read `SOURCE/CLIENT/client748/` directly through
 `WYD_ASSET_ROOT`. Its loaders explicitly recognize and translate:
 
@@ -1875,6 +2008,27 @@ Validation: `GroundAttachTableTests` and `UiModeContractTests` checks,
 `init_items_748_test.go` initial states, full Go suite and vet,
 `Build-Client.ps1 -NoDeploy` (1,200,855 checks). Pending: `CLIENT-TESTED`.
 
+### Terrain picking mask
+
+The first terrain picking pass uses one-unit mask cells. The fallback compares
+the two-unit terrain tile's mean height with the mask cell at the ray hit.
+The fallback rejects blocked cells and leaves the right and bottom seams to
+the neighboring blocks. It keeps the existing one-unit height tolerance and
+camera and autorun checks.
+The search includes the final tile on both axes with an exclusive bound of 64.
+
+### Music volume and graph notifications
+
+Set the music renderer volume after connecting the track and before running it.
+Use the saved volume when the window is active and mute it when inactive.
+Abort the start if the renderer rejects the volume. Focus changes still
+update the current renderer.
+
+Register each playback cycle with its own window notification value. Ignore
+messages from earlier cycles. Stop invalidates the value, removes the window
+registration, and drains the graph's queued events. A current completion seeks
+to the start and registers the next cycle.
+
 ### UI2 vertical scrollbar (2026-10-13)
 
 `PARIDADE_NATIVA` from the exported native constructor `FUN_0040586f`. In UI
@@ -1898,6 +2052,13 @@ cover initial placement and chat growth; they are not visual gameplay proof.
 crash capture 83, launcher 56 and Release/x86 compilation. No runtime install
 or publication occurred. Open Helper at 800x600, 1024x768 and 1280x960, scroll
 to both ends, and grow/shrink chat to complete the in-game validation.
+
+Follow-up M10. `MODERNIZACAO_COMPATIVEL`. Resize the list and bar separately.
+Keep the bar width and its left or right anchor. Size the chat height and
+bottom gap in UI pixels. Use the arrow edges and thumb size to place the
+thumb and map pointer movement to rows. The list leaves scrollbar clicks to
+its child. The scrollbar consumes left-button input only over its controls.
+The mouse wheel retains its camera zoom path.
 
 Texture-set audit (same date). `UI/UITextureSetList.txt` is unchanged since
 import, defines 446 sets (0..456) and is a superset of the OnGame list (only
@@ -2026,6 +2187,91 @@ visual effect read entries beyond its payload; it does not change the wire
 format or server-calculated damage. This is `MODERNIZACAO_COMPATIVEL`, using
 the recorded native capacities in
 [attack-frame-envelope](../../.agents/research/client748/flows/transport/attack-frame-envelope.md).
+
+### Combat target identity during actor retirement
+
+Manual and automatic skill requests check actor identity before target selection.
+Skip deleted or retiring actors and IDs outside the attack target field range.
+Check the full ID before conversion to the packet's 16-bit field. A registered
+corpse can still be a resurrection target. Ground and self casts keep their
+existing markers. The server still validates the requested target.
+
+### Local physical attack prediction
+
+Commit the critical cursor only after the send accepts the request. Encode
+Spectral Force as bit 3 of the local visual flags, and reserve bit 2 for flank.
+For movement and automatic attacks, the local Iron Spear preview can include
+one eligible neutral monster behind the primary target when its second slot is
+free. All secondary searches skip dead and retiring actors. The neutral
+target fallback remains local. The server selects and validates actual
+targets and calculates damage.
+
+### Silent actor removal and reentry
+
+Removal type 3 retires a remote actor without starting a death or portal effect.
+Clear references and remove its ID from lookup before the next packet. The
+object manager defers deletion of that object. A creation packet can register
+the same ID before cleanup. Repeated creation for a live actor updates its
+metadata. The local actor uses its own death, revival, and relocation messages.
+
+### Ground shade after revival
+
+Death removes the ground shade. A positive HP update that revives the local actor
+restores its shade at the actor position. Creation and revival share the same device,
+effect, skin, and mount rules. The normal frame update applies terrain and actor
+visibility. Observers create the shade with the replacement actor.
+
+The local actor retains its pending shade recovery if a warp clears the death
+motion before vitals arrive. Positive `0x181` vitals consume this recovery once.
+The warp keeps its own animation. A score update can arrive between the warp and
+the vitals without losing the pending recovery.
+
+Colosseum and OX send `0x366/52` before the owner's `0x181/28` with HP 1.
+Durable exits publish both after the world applies the commit. Observers receive
+the living actor and its vitals through normal scene creation. A rejected exit
+keeps the local corpse in place. An indeterminate result keeps the persistence
+quarantine.
+
+### Remote warp height
+
+Remote warp placement converts the destination ground mask to world units
+before positioning the actor or mount. The arrival effect uses the same
+height. Local warps keep their terrain reload and resample the destination
+after the reload. The special Judgement arrival keeps its height offset.
+
+### Extraction particles
+
+After the client queues both extraction requests, the weapon swing emits gold
+particles. Each particle stores its sampled weapon position before the first
+update. It descends from that position during its existing lifetime.
+
+### Dodge afterimages
+
+The moving Dodge buff and effect 89 use the live mount's scale and frame
+interval when they draw the mount. Both use the existing mount clip. On foot,
+they use the rider's scale, frame interval, and body clip.
+
+### Actor attachment visibility
+
+Hide the protector, familiar, and attached butterflies when actor effects are
+hidden. The local Shadow actor keeps its attachments. Reveal glasses can show
+the remote actor's body. Its attachments follow the effect policy. Hide buff
+visuals suppresses the protector and attached butterflies. A suppressed skin
+attachment stops emitting new particles. Ambient butterflies and temporary
+skill meshes follow their existing rules.
+
+### Shadow footprints and hover
+
+New footprints follow the same visibility rule as cursor targeting. The local
+Shadow actor and observers with reveal glasses can see these footprints.
+Observers without detection see no new footprints. Earlier footprints keep
+their original lifetime. General hide takes priority over reveal glasses.
+
+When an affect or detection update hides the hovered actor, clear that actor's
+hover before the next input event. Clear only its own hover state.
+
+Apply the same observer rule to weapon trails and sparks. Skip emissions
+while the actor is hidden. Recheck existing sparks at draw time.
 
 ### Single-slot update destination validation
 
@@ -2326,20 +2572,17 @@ guards; two assertions failed before the fix. ArchitectureTests now passes
 `-NoDeploy` build passed with existing legacy warnings. The installed
 executable was not replaced or run.
 
-The complete Carry snapshot also invalidates trade, as recorded in the
-[native Carry contract](../../.agents/research/client748/flows/ui/carry-snapshot-contract.md).
-`OnPacketCarry` now copies all 64 items and Coin even without an inventory
-grid, clears opponent/check before closure even of hidden Trade, then invokes
-the shared native UI2 inventory toggle. Its closing cascade clears all six
-artisan roots and native peers without importing the later mix topology.
-Normal-trade closure cannot emit an extra cancellation; AutoTrade's separate
-quit behavior is retained. Six source-contract checks failed before this
-cascade adaptation and passed afterward; ArchitectureTests passed 58,680
-checks, SocketReceiveTests passed 221, and the
-incremental Release `-NoDeploy` build passed. No installation or client-runtime
-validation was performed. Native offer-removal, other UI profiles, and runtime
-panel/cursor lifecycle validation remain open; source assertions do not prove
-DirectX/UI execution or complete panel-cascade parity.
+The complete Carry snapshot copies all 64 items and Coin even without an
+inventory grid. It clears the trade flags before closing a visible Trade and
+restores ordinary Carry after Trade closes. The flag order prevents an extra
+cancellation. See the [native Carry contract](../../.agents/research/client748/flows/ui/carry-snapshot-contract.md)
+and the [current inventory ownership contract](#inventory-window-ownership).
+
+The previous UI2 cascade adaptation invoked the inventory toggle and closed
+the other panels. G06 supersedes that behavior. Historical evidence from the
+cascade adaptation includes six focused source assertions, ArchitectureTests,
+SocketReceiveTests, and an incremental Release build. Native offer-removal,
+other UI profiles and runtime window lifecycle remain open.
 
 The outgoing continuation now traces invitation, acceptance, item insertion,
 gold, check, and closure sends. Native insertion searches fifteen local slots,
@@ -2410,6 +2653,42 @@ gameplay-space, and buff consumers remain covered. These are automated server
 checks only: no client was built, installed, or run, and the overall 7.48 port
 and language migration remain incomplete.
 
+### Inventory window ownership
+
+`CloseInventoryPeers` releases visible panels before a new panel sets the
+Carry mode. Each window uses its own close function. The six artisan
+windows clear staged items, previews, and confirmation state on close.
+Artisan staging checks the Carry mode before it attaches an item.
+
+`0x185` rebuilds Carry without running the inventory toggle. The packet keeps
+the current shop, Gamble, AutoTrade, Cargo, or artisan window. It cancels
+confirmations and editors that own a replaced Carry item. Cargo prompts keep
+their own target. After rebuild, an artisan retains a staged slot if the
+eight item bytes still match. A changed slot clears that recipe and preview,
+keeps the window mode, and preserves ownership of any outstanding response.
+This behavior is `MODERNIZACAO_COMPATIVEL`.
+
+Release AutoTrade before changing Carry visibility. Its close uses that
+visibility to distinguish selling from browsing. Seller mode can keep Cargo
+as a paired panel. An inactive stock-shop close leaves the current Carry
+mode and visibility in place. Keep an in-flight Premium Nell browser
+purchase reserved until its response arrives.
+
+Closing a visible merchant or Hell Gate store cancels its own confirmation.
+Cancel an inventory item confirmation when the parent closes. A late close
+for a hidden merchant leaves another window and its confirmation in place.
+
+On local death, dismiss incompatible confirmations and inventory peers.
+Bind skill apprentice purchases and city-war confirmations to their NPC.
+Discard the pending city-war request when its NPC despawns or leaves range.
+Preserve return-to-town and Resurrection prompts. Keep the result of a
+submitted composition, bet, or Premium Nell purchase bound to its request.
+NPC removal closes only the panels and prompts that own that actor ID.
+The client also checks distance every 200 ms while an NPC interaction is
+active. Use eight tiles for regular interactions and sixteen for Freyja's
+donation. A lost banker clears its target. Backpack can keep Cargo open.
+The server still validates distance, visibility, player state, and space.
+
 ### Auto-trade browse target validation
 
 The existing 16-byte `0x39A ReqTradeList` carries a DWORD target at `+12`.
@@ -2449,8 +2728,11 @@ items leave unrelated interaction state unchanged. Snapshot replacement
 releases the old visual before allocating a new one; panel closure retains
 the existing cargo highlighting, twelve-slot cleanup, and state reset.
 Seller preparation restores cargo highlighting before releasing each visual
-through the same helper. Preparing a priced offer also rejects a cargo visual
-without an item payload before copying its data.
+through the same helper. The price prompt owns the marked visual at the
+selected Cargo slot. Confirm the visual and its item payload before reading
+the price. Cancel a stale selection through the coin prompt close path.
+On cancel, restore only the marked visual. A new visual in that slot requires
+a new price selection.
 
 This is `MODERNIZACAO_COMPATIVEL`. Packet layout, server authority, pricing rules,
 and shop snapshots are unchanged. Source-contract checks cover all five
@@ -2492,6 +2774,17 @@ Source-contract checks cover the cancellation and send paths. The incremental
 architecture checks and 221 socket checks. No server contract changed, so
 unchanged server tests were not rerun. `CLIENT_TESTED` remains pending: no
 game was launched, no candidate installed, and no real purchase was made.
+
+### Auto-trade listing presentation and rejection
+
+`MODERNIZACAO_COMPATIVEL`. The server sends the catalog's insufficient-gold
+text in the buyer's channel language through the existing `0x101` panel.
+An attempt to buy an owned listing produces its own localized notice. Both
+rejections occur before an inventory update or a persistence reservation.
+
+The client draws a translucent black overlay under the item in each occupied,
+priced Auto Trade slot. Empty slots use the original panel texture. Removing
+an item from the grid also removes its overlay on the next frame.
 
 ### Auto-trade publication validation
 
@@ -2831,6 +3124,12 @@ suppress the recall packet, death sound, or death-state transition.
 
 The final incremental Release `-NoDeploy` build and 52,018 architecture
 checks passed for this batch. The executable was not installed or run.
+
+### Arrival effect height
+
+Place the remote arrival effect at the signed terrain sample times 0.1.
+Use the resampled height after local Warp. Keep the established Judgement
+offset, actor motion, and packet format.
 
 ### Shared static route maps
 

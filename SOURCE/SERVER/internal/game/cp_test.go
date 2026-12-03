@@ -7,6 +7,10 @@ import (
 	"time"
 )
 
+func (w *World) applyPvPKills(killer *Player, victims ...*Player) {
+	w.commitPvPKillMutation(w.preparePvPKillMutation(killer, killer.ID, func(bool) {}, victims...))
+}
+
 func TestNativeCPKillDeltaAndClamp(t *testing.T) {
 	if got := nativeCPKillDelta(0); got != -3 {
 		t.Fatalf("matar neutro deveria custar 3 CP, veio %d", got)

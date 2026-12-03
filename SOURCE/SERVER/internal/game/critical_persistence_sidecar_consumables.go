@@ -102,7 +102,7 @@ func (w *World) queueSidecarConsumable(p *Player, slot byte, rule model.Volatile
 		grantCounters(detached, rule.Counters)
 	}
 	changesAffects := rule.Action == "buff" || rule.Action == "face_transform" || rule.Action == "face_restore"
-	if changesAffects {
+	if changesAffects || eliteCape {
 		w.recalcPlayer(ch)
 	}
 	write := criticalWrite{character: &criticalCharacterState{uid: ch.UID, state: buildCharState(detached, now)}}
@@ -115,6 +115,8 @@ func (w *World) queueSidecarConsumable(p *Player, slot byte, rule model.Volatile
 			}
 			if changesAffects {
 				p.Char.Affects = ch.Affects
+			}
+			if changesAffects || eliteCape {
 				w.recalcPlayer(p.Char)
 			}
 		}, func() {

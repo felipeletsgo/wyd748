@@ -16,8 +16,10 @@ func TestQuotedSalePostgresCommitAndRejection(t *testing.T) {
 	if url == "" {
 		t.Skip("WYD_TEST_POSTGRES_URL is not configured for an isolated database")
 	}
-	for _, rejected := range []bool{false, true} {
-		t.Run(map[bool]string{false: "commit", true: "ledger-rejection"}[rejected], func(t *testing.T) {
+	for _, name := range []string{"commit", "ledger-rejection", "bargain-commit", "bargain-ledger-rejection"} {
+		t.Run(name, func(t *testing.T) {
+			bargain := name == "bargain-commit" || name == "bargain-ledger-rejection"
+			rejected := name == "ledger-rejection" || name == "bargain-ledger-rejection"
 			st, err := store.NewPostgresStore(context.Background(), store.PostgresConfig{URL: url, MaxConns: 2})
 			if err != nil {
 				t.Fatal(err)
@@ -26,6 +28,14 @@ func TestQuotedSalePostgresCommitAndRejection(t *testing.T) {
 			w, p, fallback := saleIngressWorld(t)
 			shop := w.mobsByID[p.ShopNPC]
 			configureCriticalShop(w, p, shop, "sale")
+			if bargain {
+				p.ShopNPC = 0
+				p.Char.Class = 3
+				p.Char.LearnedSkill = 1 << (bargainSkill - 72)
+				p.Char.Score.MaxMP, effectiveScore(p.Char).MaxMP = 100, 100
+				setPlayerCurMP(p.Char, 100)
+				w.skills = map[int]model.SkillDef{bargainSkill: {Index: bargainSkill, Delay: 1, ManaSpent: 10}}
+			}
 			p.Account.Name = "quotepg" + time.Now().UTC().Format("150405.000000000")
 			nameSuffix := strconv.FormatInt(time.Now().UnixNano(), 36)
 			p.Char.Name = "Q" + nameSuffix
@@ -69,23 +79,32 @@ func TestQuotedSalePostgresCommitAndRejection(t *testing.T) {
 			if rejected != store.IsWriteRejected(result.err) || (!rejected && result.err != nil) {
 				t.Fatalf("unexpected PostgreSQL quote outcome: %v", result.err)
 			}
-			wantInv, wantGold := before.Inv, before.Gold
+			wantInv, wantGold, wantMP := before.Inv, before.Gold, playerCurMP(&before)
 			if !rejected {
 				wantInv[5], wantGold = model.Item{}, before.Gold+250
+				if bargain {
+					wantMP -= 10
+				}
 			}
 			loaded, err := st.LoadAccount(p.Account.Name)
 			if err != nil || loaded == nil || loaded.Chars[0].Inv != wantInv || loaded.Chars[0].Gold != wantGold {
 				t.Fatalf("durable quote item or balance differs: %v", err)
 			}
+			if bargain && playerCurMP(&loaded.Chars[0]) != wantMP {
+				t.Fatal("durable Bargain mana differs")
+			}
 			if p.Char.Inv != before.Inv || p.Char.Gold != before.Gold || p.Session.QueuedPacketsForTest() != 0 {
 				t.Fatal("database completion bypassed actor acknowledgement")
 			}
 			w.applyCriticalCompletion(result)
-			if p.Char.Inv != wantInv || p.Char.Gold != wantGold || w.criticalPlayerReserved(p) || fallback.saves != 0 {
+			if p.Char.Inv != wantInv || p.Char.Gold != wantGold || (bargain && playerCurMP(p.Char) != wantMP) ||
+				w.criticalPlayerReserved(p) || fallback.saves != 0 {
 				t.Fatal("quote acknowledgement did not settle its exact durable result")
 			}
 			if !rejected {
-				assertCriticalShopPublication(t, p, "sale", shop.ID)
+				if !bargain {
+					assertCriticalShopPublication(t, p, "sale", shop.ID)
+				}
 				w.onQuotedSellItem(p.Session, packet)
 				if len(queue.pending) != 0 || len(backend.entered) != 0 || p.Char.Gold != wantGold {
 					t.Fatal("durable quote replay credited twice")

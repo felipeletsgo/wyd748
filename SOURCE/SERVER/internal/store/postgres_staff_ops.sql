@@ -1,4 +1,4 @@
--- v9: staff operations (DOCS/server/staff-operations.md). Sanctions are an
+-- staff operations (DOCS/server/staff-operations.md). Sanctions are an
 -- append-only history: revocation stamps the row and expiry is computed from
 -- expires_at, so the active state is never a separately mutable flag.
 CREATE TABLE IF NOT EXISTS account_sanctions (
@@ -39,5 +39,3 @@ CREATE TABLE IF NOT EXISTS staff_audit (
 
 CREATE INDEX IF NOT EXISTS staff_audit_actor_idx ON staff_audit(actor, id DESC);
 CREATE INDEX IF NOT EXISTS staff_audit_action_idx ON staff_audit(action, id DESC);
-
-INSERT INTO schema_migrations(version) VALUES (9) ON CONFLICT (version) DO NOTHING;

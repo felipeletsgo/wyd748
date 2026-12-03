@@ -143,6 +143,43 @@ func TestGameRoomClearAreaShowsResetCountdownAndRecalls(t *testing.T) {
 	}
 }
 
+func TestGameRoomPendingRecallEndsOnExit(t *testing.T) {
+	w, p, _ := handlerTestWorld(t)
+	clock := newFakeClock(time.Unix(1_800_000_000, 0))
+	w.clock = clock
+	w.clearAreas = []model.QuestZone{{Name: "GameRoom", X1: 3570, Y1: 3446, X2: 3965, Y2: 3711}}
+	w.nextQuestZoneReset = clock.Now().Add(questZoneResetInterval)
+	w.nextAutoSave = clock.Now().Add(time.Hour)
+	p.X, p.Y = 3570, 3639
+	p.Char.X, p.Char.Y = p.X, p.Y
+	w.updatePlayerSpatial(p)
+	w.tickQuestZoneGuard(clock.Now())
+	questTimerPackets(t, p)
+
+	release, queue := holdCriticalCombatParticipant(t, w, p)
+	clock.Advance(questZoneResetInterval)
+	w.tick()
+	if p.questZoneResetArea == nil || !p.QuestZoneTimer || len(questTimerPackets(t, p)) != 0 {
+		t.Fatal("reset did not retain the old stay at the inclusive room edge")
+	}
+	release()
+	w.applyCriticalCompletion(awaitCriticalResult(t, queue))
+
+	p.X--
+	p.Char.X = p.X
+	w.refreshPlayerVisibilityAfterMove(p, p.X+1, p.Y)
+	p.X++
+	p.Char.X = p.X
+	w.refreshPlayerVisibilityAfterMove(p, p.X-1, p.Y)
+	w.tickQuestZoneGuard(clock.Now())
+
+	got := questTimerPackets(t, p)
+	if len(got) != 2 || got[0] != 0 || got[1] != 600 ||
+		p.questZoneResetArea != nil || len(queue.pending) != 0 {
+		t.Fatalf("exit and reentry should start the next stay: timers=%v pending=%d", got, len(queue.pending))
+	}
+}
+
 // Hidden Valley access is timed by its ticket: the countdown shows the access
 // left while inside and clears when the player leaves.
 func TestHiddenValleyShowsAccessCountdown(t *testing.T) {

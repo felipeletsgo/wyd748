@@ -19,20 +19,16 @@ import (
 // When channels run in separate processes, chat, staff notices and sanction
 // changes that address other channels go through the channel_messages table.
 // The actor queues each message without waiting; one worker stores batches,
-// and one reader delivers the messages of other processes to the World.
+// and readers deliver commands and replies from other processes.
 // Chat is best effort: a full queue or a database failure drops the message
 // and counts it.
 
 type channelMessageStore interface {
 	PublishChannelMessages([]store.ChannelMessage) error
-	ChannelMessageStart() (time.Time, error)
-	ReadChannelMessages(self string, channel byte, lastID int64, since time.Time, limit int) ([]store.ChannelMessage, error)
-	CleanupChannelMessages() error
+	ChannelMessageStart(context.Context) (time.Time, error)
+	ReadChannelMessagePage(context.Context, store.ChannelMessageRead) ([]store.ChannelMessage, int64, error)
+	CleanupChannelMessages(context.Context) error
 	ListenChannelMessages(ctx context.Context, wake func())
-}
-
-type channelMessageAfterIDStore interface {
-	ReadChannelMessagesAfterID(self string, channel byte, afterID int64, since time.Time, limit int) ([]store.ChannelMessage, error)
 }
 
 const (
@@ -236,93 +232,134 @@ func (o *ChannelOutbox) runPublisher(ctx context.Context) {
 }
 
 func (o *ChannelOutbox) runReader(ctx context.Context, w *World) {
-	since, err := o.store.ChannelMessageStart()
+	since, err := o.store.ChannelMessageStart(ctx)
 	for err != nil {
+		if ctx.Err() != nil {
+			return
+		}
 		log.Printf("channel outbox: start failed: %v", err)
 		select {
 		case <-ctx.Done():
 			return
 		case <-time.After(2 * time.Second):
 		}
-		since, err = o.store.ChannelMessageStart()
+		since, err = o.store.ChannelMessageStart(ctx)
 	}
-	wake := make(chan struct{}, 1)
-	go o.store.ListenChannelMessages(ctx, func() {
-		select {
-		case wake <- struct{}{}:
-		default:
-		}
+	commands, replies := make(chan struct{}, 1), make(chan struct{}, 1)
+	var readers sync.WaitGroup
+	readers.Go(func() {
+		o.store.ListenChannelMessages(ctx, func() {
+			for _, wake := range []chan struct{}{commands, replies} {
+				select {
+				case wake <- struct{}{}:
+				default:
+				}
+			}
+		})
 	})
+	readers.Go(func() {
+		o.readChannelMessageStream(ctx, w, since, replies, true)
+	})
+	o.readChannelMessageStream(ctx, w, since, commands, false)
+	readers.Wait()
+}
+
+// Each stream keeps at most one page in flight. The actor can wait for a
+// reply while its command queue is full, so replies have a separate reader.
+func (o *ChannelOutbox) readChannelMessageStream(ctx context.Context, w *World, since time.Time, wake <-chan struct{}, replies bool) {
 	poll := time.NewTicker(channelOutboxPoll)
 	defer poll.Stop()
-	cleanup := time.Now().Add(channelOutboxCleanup)
+	now := time.Now()
+	cleanup, nextSweep := now.Add(channelOutboxCleanup), now.Add(channelOutboxPoll)
 	seen := make(map[int64]time.Time)
-	var lastID int64
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-wake:
-		case <-poll.C:
-		}
-		messages, err := o.store.ReadChannelMessages(o.process, o.channel, lastID, since, channelOutboxReadLimit)
+	readPage := func(after, recentThrough int64) (int64, bool, error) {
+		messages, scannedThrough, err := o.store.ReadChannelMessagePage(ctx, store.ChannelMessageRead{
+			Self: o.process, Channel: o.channel, Since: since, AfterID: after,
+			RecentThrough: recentThrough, Replies: replies, Limit: channelOutboxReadLimit,
+		})
 		if err != nil {
-			log.Printf("channel outbox: read failed: %v", err)
-			continue
+			return after, false, err
 		}
-		if len(messages) == channelOutboxReadLimit {
-			if pager, ok := o.store.(channelMessageAfterIDStore); ok {
-				cursor := messages[len(messages)-1].ID
-				for {
-					page, pageErr := pager.ReadChannelMessagesAfterID(o.process, o.channel, cursor, since, channelOutboxReadLimit)
-					if pageErr != nil {
-						log.Printf("channel outbox: page read failed: %v", pageErr)
-						break
-					}
-					messages = append(messages, page...)
-					if len(page) < channelOutboxReadLimit {
-						break
-					}
-					cursor = page[len(page)-1].ID
+		now := time.Now()
+		for _, msg := range messages {
+			if ctx.Err() != nil {
+				return after, false, ctx.Err()
+			}
+			if msg.ID <= after {
+				continue
+			}
+			after = msg.ID
+			if _, done := seen[msg.ID]; done {
+				continue
+			}
+			if replies {
+				o.deliverReply(msg.Payload)
+			} else {
+				select {
+				case w.commands <- command{queuedAt: now, channelMessage: &msg}:
+				case <-ctx.Done():
+					return after, false, ctx.Err()
+				}
+			}
+			seen[msg.ID] = time.Now()
+			metricChannelOutbox.Add("delivered", 1)
+		}
+		return scannedThrough, len(messages) == channelOutboxReadLimit, nil
+	}
+	var lastID, sweepAfter, sweepThrough int64
+	more := false
+	for ctx.Err() == nil {
+		if !more {
+			select {
+			case <-ctx.Done():
+				return
+			case <-wake:
+			case <-poll.C:
+			}
+		}
+		now = time.Now()
+		if now.After(cleanup) {
+			cleanup = now.Add(channelOutboxCleanup)
+			for id, at := range seen {
+				if now.Sub(at) > channelOutboxSeenTTL {
+					delete(seen, id)
+				}
+			}
+			if !replies {
+				if err := o.store.CleanupChannelMessages(ctx); err != nil && ctx.Err() == nil {
+					log.Printf("channel outbox: cleanup failed: %v", err)
 				}
 			}
 		}
-		now := time.Now()
-		var worldDeliveries []store.ChannelMessage
-		for _, message := range messages {
-			if message.ID > lastID {
-				lastID = message.ID
-			}
-			if _, done := seen[message.ID]; done {
+		if sweepThrough == 0 && !now.Before(nextSweep) {
+			// Freeze the upper bound so new traffic cannot extend this sweep.
+			sweepAfter, sweepThrough = 0, lastID
+			nextSweep = now.Add(channelOutboxPoll)
+		}
+		if sweepThrough != 0 {
+			next, full, err := readPage(sweepAfter, sweepThrough)
+			if err != nil {
+				if ctx.Err() == nil {
+					log.Printf("channel outbox: recent read failed: %v", err)
+				}
+				more = false
 				continue
 			}
-			seen[message.ID] = now
-			metricChannelOutbox.Add("delivered", 1)
-			if message.Kind == outboxReply {
-				o.deliverReply(message.Payload)
-				continue
-			}
-			worldDeliveries = append(worldDeliveries, message)
-		}
-		for i := range worldDeliveries {
-			msg := worldDeliveries[i]
-			select {
-			case w.commands <- command{queuedAt: now, channelMessage: &msg}:
-			case <-ctx.Done():
-				return
+			sweepAfter = next
+			if !full || sweepAfter >= sweepThrough {
+				sweepThrough = 0
 			}
 		}
-		for id, at := range seen {
-			if now.Sub(at) > channelOutboxSeenTTL {
-				delete(seen, id)
+		next, full, err := readPage(lastID, 0)
+		if err != nil {
+			if ctx.Err() == nil {
+				log.Printf("channel outbox: read failed: %v", err)
 			}
+			more = false
+			continue
 		}
-		if now.After(cleanup) {
-			cleanup = now.Add(channelOutboxCleanup)
-			if err := o.store.CleanupChannelMessages(); err != nil {
-				log.Printf("channel outbox: cleanup failed: %v", err)
-			}
-		}
+		more = (full && next > lastID) || sweepThrough != 0
+		lastID = next
 	}
 }
 

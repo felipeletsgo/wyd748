@@ -66,10 +66,11 @@ func (w *World) expireGroundItems(now time.Time) {
 			delete(w.groundExpiryByID, due.id)
 			continue
 		}
-		if item.criticalReserved() {
+		if item.criticalReserved() || item.waterRewardRuntime != "" && w.criticalInstanceRuntimeReserved(item.waterRewardRuntime) {
 			held = append(held, due)
 			continue
 		}
+		w.expireWaterGroundReward(item.waterRewardRuntime)
 		w.publishItemRemove(item)
 		w.unregisterGroundItem(item)
 	}

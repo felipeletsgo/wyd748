@@ -192,18 +192,6 @@ func TestQuestRequirementsMet(t *testing.T) {
 			t.Fatal("com o item de consumo deveria passar")
 		}
 	})
-
-	t.Run("inventario cheio recusa recompensa", func(t *testing.T) {
-		quest := simpleQuest(1, "X")
-		quest.Rewards.Items = []model.QuestItem{{Index: 55}}
-		p := questTestPlayer(1, 0)
-		for i := 0; i < model.PlayerCarrySlots; i++ {
-			p.Char.Inv[i] = model.Item{Index: 1}
-		}
-		if _, ok := w.questRequirementsMet(p, &quest); ok {
-			t.Fatal("sem espaco no inventario deveria recusar antes de consumir")
-		}
-	})
 }
 
 func TestQuestBlockedMessagePrefereTextoDoAutor(t *testing.T) {
@@ -405,7 +393,7 @@ func TestConsumoInsuficienteNaoAlteraInventario(t *testing.T) {
 func TestGrantInventoryItemUsaOPrimeiroSlotLivre(t *testing.T) {
 	ch := &model.Char{}
 	ch.Inv[0] = model.Item{Index: 1}
-	if !grantInventoryItem(ch, model.QuestItem{Index: 55, Amount: 4}) {
+	if !grantInventoryItem(ch, model.QuestItem{Index: 55, Amount: 4}, model.ItemDef{}) {
 		t.Fatal("deveria caber")
 	}
 	if ch.Inv[1].Index != 55 || ch.Inv[1].Eff[0] != effectAmount || ch.Inv[1].Eff[1] != 4 {
@@ -418,7 +406,7 @@ func TestGrantInventoryItemFalhaComInventarioCheio(t *testing.T) {
 	for i := 0; i < model.PlayerCarrySlots; i++ {
 		ch.Inv[i] = model.Item{Index: 1}
 	}
-	if grantInventoryItem(ch, model.QuestItem{Index: 55}) {
+	if grantInventoryItem(ch, model.QuestItem{Index: 55}, model.ItemDef{}) {
 		t.Fatal("inventario cheio deveria recusar a recompensa")
 	}
 }

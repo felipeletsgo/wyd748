@@ -41,20 +41,11 @@ int RenderDevice::SetRenderStateBlock(int nIndex)
 			m_light[1].Diffuse = m_colorBackLight;
 			m_light[1].Specular = m_colorBackLight;
 
-			if (g_pCurrentScene != nullptr && g_pCurrentScene->GetSceneType() == ESCENE_TYPE::ESCENE_FIELD)
+			if (g_pCurrentScene && g_pCurrentScene->GetSceneType() == ESCENE_TYPE::ESCENE_FIELD &&
+				static_cast<TMFieldScene*>(g_pCurrentScene)->m_berielAura.Active())
 			{
-				if (static_cast<TMFieldScene*>(g_pCurrentScene)->m_bShowBoss == 1)
-				{
-					m_light[0].Diffuse.a = 0.0;
-					m_light[0].Diffuse.b = 0.0;
-					m_light[0].Diffuse.g = 0.0;
-					m_light[0].Diffuse.r = 0.0;
-					m_light[0].Specular.a = 0.0;
-					m_light[0].Specular.b = 0.0;
-					m_light[0].Specular.g = 0.0;
-					m_light[0].Specular.r = 0.0;
-				}
-				static_cast<TMFieldScene*>(g_pCurrentScene)->m_bShowBoss = 0;
+				m_light[0].Diffuse = {};
+				m_light[0].Specular = {};
 			}
 		}
 		m_light[0].Direction = WydVECTOR3(1.0f, -1.0f, -1.0f);
@@ -92,7 +83,7 @@ int RenderDevice::SetRenderStateBlock(int nIndex)
 		SetRenderState(D3DRS_ZWRITEENABLE, 1);
 		SetRenderState(D3DRS_LIGHTING, 1);
 		SetRenderState(D3DRS_SPECULARENABLE, 0);
-		SetRenderState(D3DRS_CULLMODE, 3);
+		SetRenderState(D3DRS_CULLMODE, D3DCULL_CCW);
 		SetRenderState(D3DRS_SHADEMODE, 2);
 		SetRenderState(D3DRS_COLORVERTEX, 1);
 		SetRenderState(D3DRS_NORMALIZENORMALS, 1);

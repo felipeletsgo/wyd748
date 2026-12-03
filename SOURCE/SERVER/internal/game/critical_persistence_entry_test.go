@@ -2,11 +2,13 @@ package game
 
 import (
 	"bytes"
+	"encoding/binary"
 	"errors"
 	"reflect"
 	"testing"
 	"time"
 
+	"wydgo/internal/account"
 	"wydgo/internal/model"
 	gameNet "wydgo/internal/net"
 	"wydgo/internal/wire"
@@ -63,6 +65,11 @@ func assertCriticalEntryPackets(t *testing.T, p *Player) {
 			!bytes.Equal(got[12:], expected[12:]) {
 			t.Fatalf("entry frame %d differs in opcode, recipient, size or payload", sequence)
 		}
+		if sequence == 0 &&
+			(binary.LittleEndian.Uint16(got[1240:1242]) != uint16(p.CharSlot) ||
+				binary.LittleEndian.Uint16(got[34:36]) != wire.GuildWireID(ch.GuildID)) {
+			t.Fatal("entry confirmation should carry the winning slot and its guild")
+		}
 	}
 	if p.Session.QueuedPacketsForTest() != 0 {
 		t.Fatal("unexpected extra entry publication")
@@ -75,6 +82,7 @@ func TestCriticalEntryDetachedPreparationAndFullPublication(t *testing.T) {
 			w, p, fallback, backend, queue, release := criticalEntryFixture(t)
 			p.Account.Chars = append(p.Account.Chars, cloneCharacterState(&p.Account.Chars[0]))
 			p.Account.Chars[1].Name, p.Account.Chars[1].UID = "SecondCharacter", "entry-second"
+			p.Account.Chars[0].GuildID, p.Account.Chars[1].GuildID = 17, 29
 			selected := &p.Account.Chars[slot]
 			selected.Equip[9] = model.Item{Index: 1234, UID: "unsupported-item"}
 			selected.Equip[fairySlot] = model.Item{Index: 4300, UID: "fresh-fairy"}
@@ -133,13 +141,31 @@ func TestCriticalEntryDetachedPreparationAndFullPublication(t *testing.T) {
 	}
 }
 
+func assertCharacterEntryRejection(t *testing.T, w *World, p *Player, key string) {
+	t.Helper()
+	failure, ok := p.Session.DequeuePacketForTest()
+	if !ok || !wire.Decrypt(failure) {
+		t.Fatal("entry rejection was not queued")
+	}
+	header := wire.ParseHeader(failure)
+	if len(failure) != wire.HeaderSize || header.Size != wire.HeaderSize || header.Type != wire.OpCharacterLoginFail || header.ID != 0 {
+		t.Fatalf("first entry rejection frame = %+v, want header-only 0x119", header)
+	}
+	panel, ok := p.Session.DequeuePacketForTest()
+	if !ok || !wire.Decrypt(panel) || wire.ParseHeader(panel).Type != wire.OpMessagePanel ||
+		!bytes.Equal(panel[wire.HeaderSize:], wire.MessagePanel(w.msgFor(p, key))[wire.HeaderSize:]) ||
+		p.Session.QueuedPacketsForTest() != 0 || p.Session.IsClosed() {
+		t.Fatal("entry rejection did not preserve the session and deliver one specific notice after 0x119")
+	}
+}
+
 func TestCriticalEntryRejectionsLeaveSelectionUntouched(t *testing.T) {
 	for _, scenario := range []string{"missing-item-uid", "invalid-deadline", "sidecar-load", "queue-full", "stopping", "unclaimed", "closed", "invalid-slot", "poisoned"} {
 		t.Run(scenario, func(t *testing.T) {
 			w, p, fallback, backend, queue, _ := criticalEntryFixture(t)
 			p.Account.Chars[0].Equip[fairySlot] = model.Item{Index: 4300, UID: "fresh-fairy"}
 			requestedSlot := 0
-			wantPanel := true
+			wantNotice := "_WG_Character_Could_Not_Prepared_Try_Again"
 			switch scenario {
 			case "missing-item-uid":
 				p.Account.Chars[0].Equip[fairySlot].UID = ""
@@ -160,11 +186,13 @@ func TestCriticalEntryRejectionsLeaveSelectionUntouched(t *testing.T) {
 				delete(w.accountSessions, accountSessionKey(p.Account.Name))
 			case "closed":
 				p.Session.Close()
-				wantPanel = false
+				wantNotice = ""
 			case "invalid-slot":
-				requestedSlot, wantPanel = 4, false
+				requestedSlot = 4
+				wantNotice = "_WG_Character_Not_Available"
 			case "poisoned":
-				p.PersistencePoisoned, wantPanel = true, false
+				p.PersistencePoisoned = true
+				wantNotice = ""
 			}
 			before := accountStateSnapshot(p.Account)
 			pending := len(queue.pending)
@@ -174,12 +202,30 @@ func TestCriticalEntryRejectionsLeaveSelectionUntouched(t *testing.T) {
 				len(queue.pending) != pending || w.criticalAccountReserved(p.Account.Name) {
 				t.Fatal("rejected entry mutated, persisted or installed a lifecycle/reservation")
 			}
-			if wantPanel {
-				assertCargoErrorPanel(t, p)
+			if wantNotice != "" {
+				assertCharacterEntryRejection(t, w, p, wantNotice)
 			} else if p.Session.QueuedPacketsForTest() != 0 {
-				t.Fatal("invalid/closed/poisoned entry published packets")
+				t.Fatal("closed/poisoned entry published packets")
 			}
 		})
+	}
+}
+
+func TestCriticalEntryCertifiedRejectionKeepsSelection(t *testing.T) {
+	w, p, _, backend, queue, release := criticalEntryFixture(t)
+	p.Account.Chars[0].Equip[fairySlot] = model.Item{Index: 4300, UID: "fresh-fairy"}
+	before := accountStateSnapshot(p.Account)
+	backend.failure = criticalCertifiedRejection(t)
+
+	w.onEnterWorld(p.Session, enterWorldPacket(0))
+	awaitCriticalWrite(t, backend.entered)
+	release()
+	w.applyCriticalCompletion(awaitCriticalResult(t, queue))
+	assertCharacterEntryRejection(t, w, p, "_WG_Character_Could_Not_Prepared_Try_Again")
+	if p.InWorld || p.Char != nil || p.CharSlot != -1 || p.ID != 0 ||
+		w.shuttingDown || p.PersistencePoisoned || w.criticalPlayerReserved(p) ||
+		!reflect.DeepEqual(accountStateSnapshot(p.Account), before) {
+		t.Fatal("certified failure changed selection state or kept its reservation")
 	}
 }
 
@@ -506,9 +552,132 @@ func TestCriticalEntryAllocatesIDAndPositionAfterPreparation(t *testing.T) {
 				if p.InWorld || p.Char != nil || p.ID != 0 || p.CharSlot != -1 || w.playersByID[999].Session == p.Session {
 					t.Fatal("delayed entry overwrote an occupied ID when the world filled during preparation")
 				}
-				assertCargoErrorPanel(t, p)
+				assertCharacterEntryRejection(t, w, p, "_WG_World_Full_Please_Try_Again_Later")
 			} else if !p.InWorld || p.ID != 2 || (p.X == x && p.Y == y) || w.playersByID[1].Session == p.Session {
 				t.Fatal("delayed entry used a stale ID or occupied spawn position")
+			}
+		})
+	}
+}
+
+func characterLogoutCommand(p *Player) command {
+	pkt := wire.Build(wire.OpCharacterLogout, p.ID, 12)
+	binary.LittleEndian.PutUint16(pkt[:2], uint16(len(pkt)))
+	return command{s: p.Session, pkt: pkt}
+}
+
+func TestCriticalCharacterLogoutRejectsWithRetryNotice(t *testing.T) {
+	w, p, _, backend, queue, release := criticalEntryFixture(t)
+	w.handle(command{s: p.Session, pkt: enterWorldPacket(0)})
+	release()
+	if !p.InWorld {
+		awaitCriticalWrite(t, backend.entered)
+		w.applyCriticalCompletion(awaitCriticalResult(t, queue))
+	}
+	assertCriticalEntryPackets(t, p)
+	char, id := p.Char, p.ID
+	logout := characterLogoutCommand(p)
+	backend.failure = criticalCertifiedRejection(t)
+	w.handle(logout)
+	awaitCriticalWrite(t, backend.entered)
+	w.applyCriticalCompletion(awaitCriticalResult(t, queue))
+	if !p.InWorld || p.Char != char || p.ID != id || w.playersByID[id] != p || w.criticalPlayerReserved(p) {
+		t.Fatal("rejected logout changed field ownership or prevented retry")
+	}
+	reply, ok := p.Session.DequeuePacketForTest()
+	message := wire.MessagePanel(w.msg("_WG_Character_Could_Not_Saved_Try_Again"))
+	if !ok || !wire.Decrypt(reply) || wire.ParseHeader(reply).Type != wire.OpMessagePanel ||
+		!bytes.Equal(reply[wire.HeaderSize:], message[wire.HeaderSize:]) {
+		t.Error("certified logout rejection omitted its retry notice")
+	}
+
+	backend.failure = nil
+	w.handle(logout)
+	awaitCriticalWrite(t, backend.entered)
+	w.applyCriticalCompletion(awaitCriticalResult(t, queue))
+	expectCharacterSelectionReturn(t, p, id)
+	if p.InWorld || w.playersByID[id] != nil {
+		t.Fatal("logout did not complete on retry")
+	}
+}
+
+func TestCharacterDeleteSupersededByWorldEntry(t *testing.T) {
+	w, p, _, backend, queue, release := criticalEntryFixture(t)
+	hash, err := account.HashPassword(deleteTestPassword)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.Account.PasswordHash = hash
+	w.commands, w.authSlots, w.hashSlots = make(chan command, 1), make(chan struct{}, 1), make(chan struct{}, 1)
+	w.hashSlots <- struct{}{}
+	w.handle(command{s: p.Session, pkt: deleteCharacterPacket(0, p.Account.Chars[0].Name, deleteTestPassword)})
+	if p.deleteRequest == nil {
+		t.Fatal("deletion was not admitted")
+	}
+	w.handle(command{s: p.Session, pkt: enterWorldPacket(0)})
+	release()
+	if !p.InWorld {
+		awaitCriticalWrite(t, backend.entered)
+		w.applyCriticalCompletion(awaitCriticalResult(t, queue))
+	}
+	assertCriticalEntryPackets(t, p)
+	if p.deleteRequest != nil {
+		t.Fatal("entry kept the pending deletion")
+	}
+
+	// The hash result arrives after a full round trip to character selection.
+	id := p.ID
+	w.handle(characterLogoutCommand(p))
+	awaitCriticalWrite(t, backend.entered)
+	w.applyCriticalCompletion(awaitCriticalResult(t, queue))
+	expectCharacterSelectionReturn(t, p, id)
+	<-w.hashSlots
+	applyDeleteVerification(t, w)
+	if p.Account.Chars[0].Name != "EntryCharacter" || p.Session.QueuedPacketsForTest() != 0 {
+		t.Fatal("a previous selection request changed the new selection")
+	}
+}
+
+func TestQuestZoneEntryEndsWithCharacterLogout(t *testing.T) {
+	for _, slot := range []int{0, 1} {
+		t.Run([]string{"same-slot", "other-slot"}[slot], func(t *testing.T) {
+			w, p, _, backend, queue, release := criticalEntryFixture(t)
+			p.Account.Chars = append(p.Account.Chars, cloneCharacterState(&p.Account.Chars[0]))
+			p.Account.Chars[1].Name, p.Account.Chars[1].UID = "SecondCharacter", "entry-second"
+			w.questZones = []model.QuestZone{{Name: "Gravedigger", X1: 2379, Y1: 2076, X2: 2426, Y2: 2133}}
+			w.handle(command{s: p.Session, pkt: enterWorldPacket(0)})
+			release()
+			if !p.InWorld {
+				awaitCriticalWrite(t, backend.entered)
+				w.applyCriticalCompletion(awaitCriticalResult(t, queue))
+			}
+			assertCriticalEntryPackets(t, p)
+			w.grantQuestZoneEntry(p, 2400, 2100)
+			if p.QuestZoneEntry != "Gravedigger" {
+				t.Fatal("quest-entry fixture did not grant a valid stay")
+			}
+			w.handle(characterLogoutCommand(p))
+			awaitCriticalWrite(t, backend.entered)
+			w.applyCriticalCompletion(awaitCriticalResult(t, queue))
+			if p.InWorld {
+				t.Fatal("logout did not reach selection")
+			}
+			if p.QuestZoneEntry != "" || p.QuestZoneTimer {
+				t.Error("selection retained a previous quest zone entry or timer")
+			}
+			for p.Session.QueuedPacketsForTest() != 0 {
+				p.Session.DequeuePacketForTest()
+			}
+			w.handle(command{s: p.Session, pkt: enterWorldPacket(slot)})
+			if !p.InWorld {
+				awaitCriticalWrite(t, backend.entered)
+				w.applyCriticalCompletion(awaitCriticalResult(t, queue))
+			}
+			if !p.InWorld || p.CharSlot != slot {
+				t.Fatal("character did not re-enter the world")
+			}
+			if w.questZoneViolation(p, &w.questZones[0]) != "no entry" {
+				t.Fatal("character inherited quest access after logout")
 			}
 		})
 	}

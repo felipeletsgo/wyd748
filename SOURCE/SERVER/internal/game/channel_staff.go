@@ -54,21 +54,44 @@ func (w *World) remotePeers() int {
 	return len(w.remoteChannels)
 }
 
+// Use one request per channel so replies from one channel cannot fill another
+// channel's place. The requests share the caller's deadline and run in parallel.
+func (w *World) staffReadReplies(ctx context.Context, kind string, body []byte) []outboxPayload {
+	count := len(w.remoteChannels)
+	if w.outbox == nil {
+		return nil
+	}
+	results := make(chan []outboxPayload, count)
+	for channel := range w.remoteChannels {
+		go func() {
+			results <- w.outbox.requestTo(ctx, channel, kind, outboxPayload{Body: body}, 1)
+		}()
+	}
+	replies := make([]outboxPayload, 0, count)
+	for range count {
+		replies = append(replies, (<-results)...)
+	}
+	return replies
+}
+
 // mergeRemoteOverview adds the other processes' players to a complete local
 // overview and applies the page of q.
 func (w *World) mergeRemoteOverview(ctx context.Context, q control.Query, result control.Overview) control.Overview {
 	body, _ := json.Marshal(q)
-	for _, reply := range w.outbox.request(ctx, outboxStaffOverview, outboxPayload{Body: body}, w.remotePeers()) {
+	responded := 0
+	for _, reply := range w.staffReadReplies(ctx, outboxStaffOverview, body) {
 		var part overviewPart
-		if json.Unmarshal(reply.Body, &part) != nil {
+		if json.Unmarshal(reply.Body, &part) != nil || part.Players == nil {
 			continue
 		}
+		responded++
 		result.Online += part.Online
 		result.Authenticated += part.Authenticated
 		result.Mobs += part.Mobs
 		result.QueueDepth += part.QueueDepth
 		result.Players = append(result.Players, part.Players...)
 	}
+	result.Partial = responded < len(w.remoteChannels)
 	sort.Slice(result.Players, func(i, j int) bool { return result.Players[i].UID < result.Players[j].UID })
 	result.Matched = len(result.Players)
 	start := min(q.Offset, result.Matched)
@@ -79,17 +102,32 @@ func (w *World) mergeRemoteOverview(ctx context.Context, q control.Query, result
 	return result
 }
 
-// mergeRemotePresence marks the accounts that another process has in world.
+// A confirmed online account remains online even when another channel is down.
+// Absence can be confirmed only after every channel returns a complete reply.
 func (w *World) mergeRemotePresence(ctx context.Context, accounts []string, result map[string]bool) {
 	body, _ := json.Marshal(accounts)
-	for _, reply := range w.outbox.request(ctx, outboxStaffPresence, outboxPayload{Body: body}, w.remotePeers()) {
+	responded := 0
+	for _, reply := range w.staffReadReplies(ctx, outboxStaffPresence, body) {
 		var present map[string]bool
 		if json.Unmarshal(reply.Body, &present) != nil {
 			continue
 		}
-		for account, online := range present {
-			if _, requested := result[account]; requested && online {
+		complete := true
+		for _, account := range accounts {
+			online, known := present[account]
+			complete = complete && known
+			if online {
 				result[account] = true
+			}
+		}
+		if complete {
+			responded++
+		}
+	}
+	if responded < len(w.remoteChannels) {
+		for account, online := range result {
+			if !online {
+				delete(result, account)
 			}
 		}
 	}

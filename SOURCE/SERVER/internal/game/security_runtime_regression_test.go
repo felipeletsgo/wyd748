@@ -51,6 +51,75 @@ func TestShortTerrainRouteAvoidsBlockedCellsAndHonorsBounds(t *testing.T) {
 	}
 }
 
+func TestPlayerMovementUsesSameDiagonalRuleForEveryRoute(t *testing.T) {
+	const x, y = uint16(2100), uint16(2100)
+	terrain := loadedFlatTerrain()
+	setSides := func(east, south byte) {
+		terrain.Height[int(y)*model.TerrainWidth+int(x+1)] = east
+		terrain.Height[int(y+1)*model.TerrainWidth+int(x)] = south
+	}
+	packet := func(opcode uint16) []byte {
+		pkt := inboundPacket(opcode, 52)
+		binary.LittleEndian.PutUint16(pkt[12:14], x)
+		binary.LittleEndian.PutUint16(pkt[14:16], y)
+		binary.LittleEndian.PutUint16(pkt[24:26], x+1)
+		binary.LittleEndian.PutUint16(pkt[26:28], y+1)
+		return pkt
+	}
+	for _, tc := range []struct {
+		name         string
+		east, south  byte
+		wantMovement bool
+	}{
+		{name: "closed by walls", east: model.TerrainBlockedByte, south: model.TerrainBlockedByte},
+		{name: "closed by slopes", east: 8, south: 248},
+		{name: "one reachable side", east: model.TerrainBlockedByte, south: 249, wantMovement: true},
+		{name: "flat", wantMovement: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w, p, _ := handlerTestWorld(t)
+			w.terrain = terrain
+			setSides(tc.east, tc.south)
+			if route, ok := w.shortTerrainRoute(x, y, x+1, y+1, 1); ok != tc.wantMovement || (ok && string(route) != "9") {
+				t.Errorf("one-step search = %q, %t, want diagonal allowed=%t", route, ok, tc.wantMovement)
+			}
+			move := packet(wire.OpAction)
+			move[28] = '9'
+			w.onMove(p.Session, move)
+			if p.MovePublished != tc.wantMovement {
+				t.Errorf("explicit route published=%t, want %t", p.MovePublished, tc.wantMovement)
+			}
+			clearPublishedPlayerMove(p)
+			w.onActionStop(p.Session, packet(wire.OpActionStop))
+			if p.MovePublished != tc.wantMovement {
+				t.Errorf("reconstructed stop published=%t, want %t", p.MovePublished, tc.wantMovement)
+			}
+		})
+	}
+
+	t.Run("terrain changes after admission", func(t *testing.T) {
+		w, p, _ := handlerTestWorld(t)
+		clock := newFakeClock(time.Unix(100, 0))
+		w.terrain, w.clock = terrain, clock
+		setSides(0, 0)
+		move := packet(wire.OpAction)
+		move[28] = '9'
+		w.onMove(p.Session, move)
+		if !p.MovePublished {
+			t.Fatal("initial diagonal did not queue")
+		}
+		setSides(model.TerrainBlockedByte, model.TerrainBlockedByte)
+		if _, _, _, ok := w.validatedActionStopRoute(p, packet(wire.OpActionStop)); ok {
+			t.Error("stop reused a now-blocked prefix")
+		}
+		clock.Advance(movementStepInterval(p))
+		w.advancePlayerMovement(p, clock.Now())
+		if p.X != x || p.Y != y || p.Char.X != x || p.Char.Y != y || p.MovePublished {
+			t.Fatalf("scheduled diagonal crossed a closed corner: (%d,%d), published=%t", p.X, p.Y, p.MovePublished)
+		}
+	})
+}
+
 func BenchmarkShortTerrainRoute(b *testing.B) {
 	w := &World{terrain: loadedFlatTerrain()}
 	b.ReportAllocs()

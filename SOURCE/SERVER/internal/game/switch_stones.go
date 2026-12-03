@@ -75,14 +75,26 @@ func applySwitchStones(acc *model.Account, master, slave int) {
 
 // sendLoginCharacterList applies a pending name exchange before the account
 // receives its character list.
-func (w *World) sendLoginCharacterList(s *net.Session, p *Player) {
+func (w *World) sendLoginCharacterList(s *net.Session, p *Player, afterSnapshot func()) {
 	acc := p.Account
+	publish := func(notice string) {
+		if !s.TrySend(wire.CharList(acc.Name, acc.Chars, acc.Cargo[:], acc.CargoGold)) {
+			return
+		}
+		log.Printf("[#%d] character list sent (%d characters)", s.ID, characterCount(acc.Chars))
+		if notice != "" {
+			s.Send(wire.MessagePanel(notice))
+		}
+		if afterSnapshot != nil && !s.IsClosed() {
+			afterSnapshot()
+		}
+	}
 	master, slave, reason, ok := planSwitchStones(acc)
 	if !ok {
-		s.Send(wire.CharList(acc.Name, acc.Chars, acc.Cargo[:], acc.CargoGold))
 		if reason != "" {
-			s.Send(wire.MessagePanel(w.tr(reason)))
+			reason = w.tr(reason)
 		}
+		publish(reason)
 		return
 	}
 	oldA, oldB := acc.Chars[master].Name, acc.Chars[slave].Name
@@ -90,15 +102,11 @@ func (w *World) sendLoginCharacterList(s *net.Session, p *Player) {
 		if s.IsClosed() {
 			return
 		}
-		s.Send(wire.CharList(acc.Name, acc.Chars, acc.Cargo[:], acc.CargoGold))
-		w.panel(s, "_WG_Exchange_Stones_Swapped", oldA, oldB)
+		publish(w.msgFor(p, "_WG_Exchange_Stones_Swapped", oldA, oldB))
 		log.Printf("[#%d] EXCHANGE STONES account=%s %q <-> %q", s.ID, acc.Name, oldA, oldB)
 	}
 	failed := func() {
-		if !s.IsClosed() {
-			s.Send(wire.CharList(acc.Name, acc.Chars, acc.Cargo[:], acc.CargoGold))
-			s.Send(wire.MessagePanel(w.msg("_WG_Name_Exchange_Could_Not_Saved")))
-		}
+		publish(w.msg("_WG_Name_Exchange_Could_Not_Saved"))
 	}
 	if w.criticalWrites != nil {
 		images := criticalPreimages(p)

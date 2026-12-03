@@ -89,21 +89,13 @@ void TMFieldScene::SetVisibleTrade(int bShow)
 
 	if (bShow == 1)
 	{
-		if (g_pCursor)
-			g_pCursor->DetachItem();
-		if (m_pGambleStore)
-			SetVisibleGamble(0, 0);
-
-		if (m_pAutoTrade && m_pAutoTrade->IsVisible() == 1)
-			SetVisibleAutoTrade(0, 0);
+		CloseInventoryPeers(m_pTradePanel);
 		PositionCompatTradePanels();
 
 		if (m_pSystemPanel)
 			m_pSystemPanel->SetVisible(0);
 		if (m_pCPanel)
 			m_pCPanel->SetVisible(0);
-		if (m_pCargoPanel)
-			m_pCargoPanel->SetVisible(0);
 		m_pTradePanel->SetVisible(bShow);
 		if (m_pInvenPanel)
 			m_pInvenPanel->SetVisible(bShow);
@@ -111,10 +103,6 @@ void TMFieldScene::SetVisibleTrade(int bShow)
 			m_pSkillPanel->SetVisible(0);
 		if (m_pSkillMPanel)
 			m_pSkillMPanel->SetVisible(0);
-		if (m_pShopPanel)
-			m_pShopPanel->SetVisible(0);
-		if (m_pHellgateStore)
-			m_pHellgateStore->SetVisible(0);
 		if (pBtnInv)
 			pBtnInv->SetSelected(0);
 		if (pBtnChar)
@@ -154,11 +142,7 @@ void TMFieldScene::SetVisibleTrade(int bShow)
 		if (m_pInvenPanel)
 			m_pInvenPanel->SetVisible(0);
 		if (m_nCoinMsgType == 1)
-		{
-			m_nCoinMsgType = -1;
-			if (m_pInputGoldPanel && m_pInputGoldPanel->IsVisible())
-				SetInVisibleInputCoin();
-		}
+			SetInVisibleInputCoin();
 	}
 
 	if (g_pSoundManager)
@@ -234,10 +218,6 @@ void TMFieldScene::SetVisibleTrade(int bShow)
 			pMyCheckButton->m_bSelected = 0;
 
 		m_dwLastCheckTime = g_pApp->m_pTimerManager->GetServerTime();
-
-		if (m_pInvenPanel && m_pInvenPanel->IsVisible() == 1)
-			SetVisibleInventory();
-
 	}
 }
 
@@ -255,13 +235,14 @@ void TMFieldScene::SetVisibleAutoTrade(int bShow, int bCargo)
 
 	SGridControl::m_sLastMouseOverIndex = -1;
 
-	if (m_pInputGoldPanel && m_pInputGoldPanel->IsVisible() == 1)
-		SetInVisibleInputCoin();
-
 	// Native WYD 7.48 FUN_0044ae38 owns panel 646, twelve grids 653..664,
 	// price labels 800..811 and a single inventory/cargo surface.
 	if (!m_pControlContainer || !m_pAutoTrade)
 		return;
+	if (bShow)
+		CloseInventoryPeers(m_pAutoTrade);
+	else if (m_nCoinMsgType == 3 || m_nCoinMsgType == 4)
+		SetInVisibleInputCoin();
 
 	auto pBtnCloseAutoTrade = static_cast<SButton*>(m_pControlContainer->FindControl(TMB_ATRADE_CLOSE));
 	// FieldScene2.bin owns the native bottom-bar IDs; using the 7.59 aliases
@@ -311,19 +292,10 @@ void TMFieldScene::SetVisibleAutoTrade(int bShow, int bCargo)
 
 	if (bShow == 1)
 	{
-		if (g_pCursor)
-			g_pCursor->DetachItem();
 		setPanelVisible(m_pSystemPanel, 0);
 		setPanelVisible(m_pCPanel, 0);
 		setPanelVisible(m_pSkillPanel, 0);
 		setPanelVisible(m_pSkillMPanel, 0);
-		setPanelVisible(m_pShopPanel, 0);
-
-		// FUN_0044ae38 closes normal trade before exposing auto-trade. Keep that
-		// transition on the same cleanup path used by every other trade close so
-		// grids, equipment, offer items, buttons and gold are reset together.
-		if (m_pTradePanel && m_pTradePanel->IsVisible() == 1)
-			SetVisibleTrade(0);
 
 		if (pBtnInv)
 			pBtnInv->SetSelected(0);

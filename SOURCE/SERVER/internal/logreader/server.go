@@ -200,7 +200,13 @@ func (c Client) Do(ctx context.Context, request Request) (Response, error) {
 	if err != nil {
 		return Response{}, ErrUnavailable
 	}
+	return exchangeRequest(ctx, conn, request)
+}
+
+func exchangeRequest(ctx context.Context, conn net.Conn, request Request) (Response, error) {
 	defer conn.Close()
+	stopCancellation := context.AfterFunc(ctx, func() { _ = conn.Close() })
+	defer stopCancellation()
 	deadline, ok := ctx.Deadline()
 	if !ok {
 		deadline = time.Now().Add(5 * time.Second)

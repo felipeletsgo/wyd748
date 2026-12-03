@@ -56,12 +56,14 @@ func journalMessage(raw json.RawMessage) string {
 
 func journalArgs(unit string, r Request) []string {
 	args := []string{"--unit=" + unit, "--output=json", "--no-pager", "--quiet", "--reverse",
-		"--since=@" + strconv.FormatInt(r.Since.Unix(), 10), "--priority=0.." + strconv.Itoa(r.Priority)}
+		"--priority=0.." + strconv.Itoa(r.Priority)}
+	if r.Cursor != "" {
+		// journalctl rejects --since with --cursor. Bound resumed pages while scanning.
+		return append(args, "--cursor="+r.Cursor)
+	}
+	args = append(args, "--since=@"+strconv.FormatInt(r.Since.Unix(), 10))
 	if !r.Until.IsZero() {
 		args = append(args, "--until=@"+strconv.FormatInt(r.Until.Unix(), 10))
-	}
-	if r.Cursor != "" {
-		args = append(args, "--cursor="+r.Cursor)
 	}
 	return args
 }
@@ -74,13 +76,16 @@ func (j Journalctl) Read(ctx context.Context, unit string, r Request, scanLimit 
 
 func (j Journalctl) read(ctx context.Context, unit string, r Request, scanLimit int,
 	newProcess func(context.Context, string, ...string) journalProcess) ([]Entry, bool, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, false, err
+	}
 	path := j.Path
 	if path == "" {
 		path = "journalctl"
 	}
-	ctx, cancel := context.WithCancel(ctx)
+	processCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	cmd := newProcess(ctx, path, journalArgs(unit, r)...)
+	cmd := newProcess(processCtx, path, journalArgs(unit, r)...)
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		return nil, false, err
@@ -91,38 +96,58 @@ func (j Journalctl) read(ctx context.Context, unit string, r Request, scanLimit 
 	scanner := bufio.NewScanner(stdout)
 	scanner.Buffer(make([]byte, 64*1024), 1024*1024)
 	entries := make([]Entry, 0, min(scanLimit, 512))
-	more := false
+	since, until := r.Since.Truncate(time.Second).UnixMicro(), r.Until.Truncate(time.Second).UnixMicro()
+	cursorFound := r.Cursor == ""
+	more, stopped := false, false
 	for scanner.Scan() {
 		var line journalLine
 		if json.Unmarshal(scanner.Bytes(), &line) != nil || line.Cursor == "" {
 			continue
 		}
-		// With --cursor and --reverse journalctl starts at the cursor entry.
+		// The inclusive seek can return a nearby entry if the cursor is gone.
 		if line.Cursor == r.Cursor {
+			cursorFound = true
 			continue
 		}
-		if len(entries) == scanLimit {
-			more = true
+		if !cursorFound {
+			stopped = true
 			break
 		}
-		micros, _ := strconv.ParseInt(line.Realtime, 10, 64)
+		micros, timeErr := strconv.ParseInt(line.Realtime, 10, 64)
+		if r.Cursor != "" && timeErr == nil {
+			if micros < since {
+				stopped = true
+				break
+			}
+			if !r.Until.IsZero() && micros > until {
+				continue
+			}
+		}
+		if len(entries) == scanLimit {
+			more, stopped = true, true
+			break
+		}
 		priority, _ := strconv.Atoi(line.Priority)
 		entries = append(entries, Entry{Cursor: line.Cursor, Time: time.UnixMicro(micros).UTC(), Priority: priority,
 			Message: journalMessage(line.Message)})
 	}
 	scanErr := scanner.Err()
-	cancel()
+	if stopped || scanErr != nil {
+		cancel()
+	}
 	waitErr := cmd.Wait()
+	if err := ctx.Err(); err != nil {
+		return nil, false, err
+	}
 	if scanErr != nil {
 		return nil, false, scanErr
 	}
-	// Cancelling after a full page kills journalctl; that is not a failure.
-	if waitErr != nil && !more {
-		var exitErr *exec.ExitError
-		if r.Cursor != "" && errors.As(waitErr, &exitErr) {
-			return nil, false, ErrCursorExpired
-		}
+	// A deliberate stop closes the process after the reader has its result.
+	if waitErr != nil && !stopped {
 		return nil, false, waitErr
+	}
+	if !cursorFound {
+		return nil, false, ErrCursorExpired
 	}
 	return entries, more, nil
 }

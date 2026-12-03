@@ -160,7 +160,9 @@ func (w *World) containCriticalFailureLocally(id uint64, err error) bool {
 	// so repeated unrelated faults cannot fill the live persistence queue.
 	w.criticalQuarantine[id] = w.now()
 	accountOnly := !continuation.sharedWorld && !pending.instances && !pending.guilds
-	w.noteQuarantineTransaction(id, err, accountOnly)
+	if accountOnly || len(continuation.globalDrops) > 0 {
+		w.noteQuarantineTransaction(id, err)
+	}
 	metricCriticalQuarantined.Add(1)
 	log.Printf("CRITICAL: persistence completion %d failed; isolated %d player(s) of %d account(s); shared=%t instances=%t guilds=%t; admission remains open; verified reconciliation required: %v",
 		id, isolated, len(pending.keys), continuation.sharedWorld, pending.instances, pending.guilds, err)

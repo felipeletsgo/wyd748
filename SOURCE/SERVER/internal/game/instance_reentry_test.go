@@ -35,6 +35,50 @@ func TestCriticalInstanceFirstWaveRespectsExplicitRoomBounds(t *testing.T) {
 	}
 }
 
+func TestCriticalInstanceFirstWaveUsesGeneratorSearchRadius(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		radius    int
+		wantSpawn bool
+	}{
+		{name: "blocked within minimum radius", radius: 3},
+		{name: "free within generator radius", radius: 5, wantSpawn: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w, owner, _, _, clock := instanceTestWorld()
+			const center, roomRadius, freeX = 2200, 8, 2205
+			w.terrain = model.TerrainMap{Height: make([]byte, model.TerrainCells), Attribute: make([]byte, model.AttributeCells)}
+			for y := center - roomRadius; y <= center+roomRadius; y++ {
+				for x := center - roomRadius; x <= center+roomRadius; x++ {
+					w.terrain.Height[y*model.TerrainWidth+x] = model.TerrainBlockedByte
+				}
+			}
+			w.terrain.Height[center*model.TerrainWidth+freeX] = 0
+			stage := model.VolatileInstanceStage{
+				X: center, Y: center, AreaX: center, AreaY: center, AreaRadius: roomRadius,
+				Spawns: []model.VolatileInstanceSpawn{{NPC: "RoomMob", Count: 1, X: center, Y: center, Range: tc.radius}},
+			}
+			cfg := *instanceTestRule().Instance
+			cfg.Stages = []model.VolatileInstanceStage{stage, stage}
+			later := &ItemInstance{Config: cfg, RuntimeID: cfg.ID + "#later", MemberIDs: []uint16{owner.ID}}
+			if ok, retry := w.spawnItemInstanceStage(later, 1, clock.Now(), false, false); ok != tc.wantSpawn || retry {
+				t.Fatalf("later wave: spawn=%t retry=%t, want spawn=%t", ok, retry, tc.wantSpawn)
+			}
+			first := &ItemInstance{Config: cfg, RuntimeID: cfg.ID + "#first", MemberIDs: []uint16{owner.ID}}
+			tiles := make(map[criticalTeleportTile]*Player)
+			mobs, err := w.planCriticalInstanceFirstWave(first, stage, clock.Now(), tiles, owner)
+			if tc.wantSpawn {
+				if err != nil || len(mobs) != 1 || mobs[0].X != freeX || mobs[0].Y != center ||
+					tiles[criticalTile(freeX, center, itemInstanceGameplaySpace(first))] != owner {
+					t.Fatalf("first wave missed the free generator tile: mobs=%+v err=%v", mobs, err)
+				}
+			} else if err == nil || len(mobs) != 0 || len(tiles) != 0 {
+				t.Fatalf("first wave used a tile outside the search radius: mobs=%+v reservations=%d err=%v", mobs, len(tiles), err)
+			}
+		})
+	}
+}
+
 // Crossing a logical room edge changes visibility even when every mob stays
 // inside both 32-tile view windows. No mob movement is needed for recovery.
 func TestInstanceVisibilityReconcilesRoomBoundaryCrossing(t *testing.T) {

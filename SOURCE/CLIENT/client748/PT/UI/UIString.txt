@@ -165,7 +165,7 @@
 165	Baú
 166	Compor
 167	Compor
-168	Custo_50,000,000
+168	50.000.000
 169	Compor
 170	Loja_Automática
 171	Abrir_Loja
@@ -199,7 +199,7 @@
 199	Custo_100000000
 200	Sistema_de_Restauração
 201	Restaurar
-202	Taxa_da_União_0
+202	0
 203	Selecionar_Canal
 204	Selecionar_Servidor
 205	[NONE,NONE]_Local_de_Teleporte
@@ -341,3 +341,6 @@
 342	O status do canal está indisponível. Tente novamente.
 343	Campo da Guerra dos Reinos
 344	Resultado pendente. Reconecte se não chegar.
+345	Custo
+346	Já há uma troca de canal em andamento.
+347	Digite o valor de gold para doar.

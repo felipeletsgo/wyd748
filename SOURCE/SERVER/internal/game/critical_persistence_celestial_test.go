@@ -118,6 +118,7 @@ func TestCriticalSubCelestialCreationCommitsDetachedSnapshot(t *testing.T) {
 func TestCriticalCelestialCreationReturnsToSelectionAfterCommit(t *testing.T) {
 	w, p, backend, queue, release := criticalCelestialQueueFixture(t, 399)
 	charSlot := p.CharSlot
+	charID := p.ID
 	p.Char.Equip[model.CapeSlot] = model.Item{Index: 3191}
 	stone := p.Char.Inv[0]
 	w.items = map[uint16]model.ItemDef{idealStoneItem: {Index: idealStoneItem, Name: "Ideal Stone"}}
@@ -144,6 +145,7 @@ func TestCriticalCelestialCreationReturnsToSelectionAfterCommit(t *testing.T) {
 	if p.InWorld || p.Char != nil || p.ID != 0 {
 		t.Fatal("Celestial conversion did not end at character selection")
 	}
+	requireCommittedSelectionReturn(t, p, charID)
 }
 
 func TestCriticalFuryUnlockRollSettlesOnlyAfterCommit(t *testing.T) {

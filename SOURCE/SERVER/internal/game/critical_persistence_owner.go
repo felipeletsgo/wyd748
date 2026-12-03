@@ -31,6 +31,8 @@ type criticalContinuation struct {
 	// Shared gameplay ownership is independent of the durable aggregate type.
 	// Ground objects and pending mob deaths cannot be discarded per account.
 	sharedWorld bool
+	// Global drop reservations are independent of the fenced kill state.
+	globalDrops []*globalDropReservation
 	// Retain admission ownership independently of callbacks, which are dropped
 	// after failure. Recovery must never evict a replacement session/account.
 	bindings          []criticalPlayerBinding
@@ -75,7 +77,7 @@ func (owner *criticalPersistenceOwner) submitWrite(write criticalWrite, backgrou
 	}
 	w := owner.activeWorld
 	if w != nil && write.instances != nil {
-		write.instances = w.persistedChannelInstances(write.instances)
+		write.instances = w.channelInstanceSnapshotView(write.instances)
 	}
 	if v := owner.versioned; v != nil && write.guilds != nil {
 		write.guildVersionKeys = v.versionedGuildKeys(write)
@@ -91,8 +93,9 @@ func (owner *criticalPersistenceOwner) submitWrite(write criticalWrite, backgrou
 		observeCriticalAdmission(err)
 		return 0, err
 	}
-	if w != nil && write.instances != nil {
-		saved, keys := write.instances.Clone(), slices.Clone(write.instanceKeys)
+	if w != nil && w.cluster != nil && write.instances != nil {
+		keys := slices.Clone(write.instanceKeys)
+		saved := instanceSnapshotForKeys(write.instances, keys).Clone()
 		next := apply
 		apply = func(result criticalPersistenceResult) error {
 			if result.err == nil {
@@ -234,11 +237,29 @@ func (w *World) applyCriticalCompletion(result criticalPersistenceResult) {
 		w.cluster.inWorld(continuation.world, func() { continuation.world.applyCriticalCompletion(result) })
 		return
 	}
+	w.captureDueQuizAnswers()
+	if w.nextMountDeadline != 0 {
+		w.expireTimedMountBonuses(w.now())
+	}
 	if !result.finishedAt.IsZero() {
 		persistenceLatency[result.class].waitForWorld.record(time.Since(result.finishedAt))
 	}
 	firstDelivery := continuation != nil && !continuation.delivered
-	if err := w.criticalWrites.complete(result); err != nil &&
+	err := w.criticalWrites.complete(result)
+	if firstDelivery && err == nil {
+		for _, binding := range continuation.bindings {
+			player := binding.player
+			if player.expiredMountScore != nil {
+				if channel := w.playerWorld(player); channel != nil {
+					channel.finishTimedMountExpiry(player)
+				}
+			}
+		}
+	}
+	if firstDelivery && len(continuation.globalDrops) != 0 {
+		w.completeGlobalDropWrite(continuation, result.err)
+	}
+	if err != nil &&
 		!(firstDelivery && w.recoverCommittedAccountFailure(result, err)) && !w.containCriticalFailureLocally(result.id, err) {
 		// Without account containment, or for shared aggregates and
 		// post-acknowledgement failures, fail the entire World closed. Unknown

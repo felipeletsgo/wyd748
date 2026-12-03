@@ -155,7 +155,30 @@ namespace
         // modern rows because both files are exactly 135168 bytes.
         const bool legacyMode = IsTextureMode(bytes[255]);
         const bool modernMode = bytes.size() > 510 && IsTextureMode(bytes[510]);
-        return legacyMode && !modernMode;
+        if (legacyMode && !modernMode)
+            return true;
+        if (modernMode && !legacyMode)
+            return false;
+        if (bytes.size() % ModernTextureRecordSize != 0)
+            return true;
+
+        // An empty first row is legal. Check the first named row with
+        // an explicit alpha mode in each format before picking a stride.
+        const auto hasNamedRow = [&bytes](std::size_t stride, std::size_t alphaOffset)
+        {
+            for (std::size_t row = 0; row < bytes.size(); row += stride)
+            {
+                const auto* name = reinterpret_cast<const char*>(bytes.data() + row);
+                const auto* end = static_cast<const char*>(std::memchr(name, '\0', 255));
+                if (!end || end - name < 5 || !IsTextureMode(bytes[row + alphaOffset]))
+                    continue;
+                if (!_stricmp(end - 4, ".wys") || !_stricmp(end - 4, ".wyt"))
+                    return true;
+            }
+            return false;
+        };
+        return hasNamedRow(LegacyTextureRecordSize, 255) &&
+            !hasNamedRow(ModernTextureRecordSize, 510);
     }
 
     void ResetTextureRecord(stTextureListInfo& record)
@@ -458,14 +481,36 @@ bool WYD748_LoadSkillData(
 
     memset(destination, 0, sizeof(STRUCT_SPELL) * destinationCount);
 
-    // The 7.48 table has no trailing checksum: 104 records x 96 bytes.
-    if (bytes.size() == WYD748SpellCount * LegacySpellRecordSize)
+    static constexpr auto legacyPayloadSize = WYD748SpellCount * LegacySpellRecordSize;
+    bool legacy = bytes.size() == legacyPayloadSize;
+    if (bytes.size() == legacyPayloadSize + sizeof(std::uint32_t))
+    {
+        // This size also fits 96 modern rows and a stamp. Prefer the legacy
+        // layout only when its two action records have stronger alignment.
+        const auto alignedRows = [&bytes](std::size_t recordSize)
+        {
+            constexpr std::size_t unusedActionOffsets[]{49, 50, 52, 53, 54, 55, 57, 58, 60, 61, 62, 63};
+            std::size_t aligned = 0;
+            for (std::size_t row = 0; row < legacyPayloadSize; row += recordSize)
+            {
+                const auto zero = [&](std::size_t offset) { return bytes[row + offset] == 0x5A; };
+                if (std::all_of(std::begin(unusedActionOffsets), std::end(unusedActionOffsets), zero))
+                    ++aligned;
+            }
+            return aligned;
+        };
+        const auto legacyRows = alignedRows(LegacySpellRecordSize);
+        const auto modernRows = alignedRows(ModernSpellRecordSize);
+        const auto modernRowCount = legacyPayloadSize / ModernSpellRecordSize;
+        legacy = legacyRows * 4 >= WYD748SpellCount * 3 && modernRows * 4 < modernRowCount * 3;
+    }
+    if (legacy)
     {
         if (destinationCount < WYD748SpellCount)
             return false;
 
-        for (unsigned char& value : bytes)
-            value ^= 0x5A;
+        for (std::size_t index = 0; index < legacyPayloadSize; ++index)
+            bytes[index] ^= 0x5A;
 
         for (std::size_t index = 0; index < WYD748SpellCount; ++index)
         {

@@ -21,6 +21,7 @@ const (
 	OpCharacterLogout    = 0x215  // C->S back from the world to character selection
 	OpEnterWorld         = 0x114  // S->C full STRUCT_MOB (2104B)
 	OpCNFCharacterLogout = 0x116  // S->C confirms CharacterLogout (MSG_STANDARD)
+	OpCharacterLoginFail = 0x119  // S->C character entry refused (MSG_STANDARD)
 	OpDeleteCharacter    = 0x211  // C->S deletes a character (slot/name/password)
 	OpCNFDeleteCharacter = 0x112  // S->C updates the selection after a deletion
 	OpCharacterTransfer  = 0xFAA  // C<->S transfer/rename at selection (52B)

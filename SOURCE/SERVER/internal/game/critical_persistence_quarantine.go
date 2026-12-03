@@ -28,11 +28,10 @@ type quarantineStatus struct {
 	err    error
 }
 
-// noteQuarantineTransaction records the exact transaction of an account-only
-// quarantine whose store result named it.
-func (w *World) noteQuarantineTransaction(id uint64, err error, accountOnly bool) {
+// Record the exact transaction for a quarantine with reconcilable effects.
+func (w *World) noteQuarantineTransaction(id uint64, err error) {
 	var unresolved *store.UnresolvedCommitError
-	if !accountOnly || !errors.As(err, &unresolved) || unresolved.XID == "" {
+	if !errors.As(err, &unresolved) || unresolved.XID == "" {
 		return
 	}
 	if w.criticalQuarantineXID == nil {
@@ -84,6 +83,11 @@ func (w *World) onQuarantineStatus(results []quarantineStatus) {
 		}
 		if result.err != nil || (result.status != "committed" && result.status != "aborted") {
 			continue // still unknown: keep every fence
+		}
+		if w.criticalQuarantineXID[result.id] != "" {
+			if c := w.criticalWrites.continuations[result.id]; c != nil && len(c.globalDrops) != 0 {
+				w.reconcileGlobalDropWrite(c, true, result.status == "committed")
+			}
 		}
 		if w.releaseVerifiedQuarantine(result.id, result.status) {
 			released = true

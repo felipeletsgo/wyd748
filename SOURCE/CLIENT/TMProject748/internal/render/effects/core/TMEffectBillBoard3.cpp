@@ -1,7 +1,9 @@
 #include "pch.h"
 #include "TMEffectBillBoard3.h"
 #include "TMGlobal.h"
+#include "TMHuman.h"
 #include "EffectTiming.h"
+#include "EffectVisibility.h"
 #include "../../d3d11/FrameRenderer11.h"
 
 TMEffectBillBoard3::TMEffectBillBoard3(TMVector3 vecStart, TMVector3 vecEnd, int nTextureIndex, unsigned int dwColor, unsigned int dwLifeTime, float fScaleH, float fScaleV) :
@@ -57,6 +59,8 @@ int TMEffectBillBoard3::Render()
 
 	if (!m_bVisible)
 		return 0;
+	if (m_visibilityFollowsOwner && (!m_pOwner || static_cast<const TMHuman*>(m_pOwner)->IsHiddenFromObserver()))
+		return 0;
 
 	using namespace textured_draw11;
 	WydMatrixIdentity(&m_matEffect);
@@ -69,6 +73,12 @@ int TMEffectBillBoard3::Render()
 	}
 
 	return 1;
+}
+
+void TMEffectBillBoard3::BindVisibilityTo(TMHuman* owner)
+{
+	m_pOwner = owner;
+	m_visibilityFollowsOwner = true;
 }
 
 void TMEffectBillBoard3::SetColor(unsigned int dwColor)
@@ -90,7 +100,11 @@ int TMEffectBillBoard3::FrameMove(unsigned int dwServerTime)
 
 	m_vecPosition = m_vertex1[0].position;
 
-	IsVisible();
+	const auto& end = m_vertex1[2].position;
+	const TMVector3 center = (m_vecPosition + end) * 0.5f;
+	const TMVector3 span = m_vecPosition - end;
+	const float radius = 0.5f * (fabsf(span.x) + fabsf(span.y) + fabsf(span.z)) + fabsf(m_fScaleV);
+	m_bVisible = ShouldShow() && effect_visibility::InFieldView({center.x, center.y, center.z}, radius);
 
 	float fProgress = 0.0f;
 

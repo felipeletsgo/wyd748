@@ -133,6 +133,9 @@ type BossActionDef struct {
 	// SummonMax limita o total simultaneo deste grupo. Zero = sem limite.
 	SummonMax    int
 	ExtraSummons []model.BossSummon
+	// Routine and phase actions share the same configured group index.
+	summonGroup int
+	guardSummon bool
 	// ActionApplyEffect/ActionRemoveEffect: affect nativo.
 	AffectType     byte
 	AffectValue    int
@@ -155,6 +158,8 @@ type BossPhase struct {
 	EnabledActions map[BossActionID]struct{}
 	// EnterMessage e anunciada ao entrar na fase, se preenchida.
 	EnterMessage string
+
+	shieldUntilAddsDead bool
 }
 
 // BossRule liga um evento a uma acao, sob condicoes.

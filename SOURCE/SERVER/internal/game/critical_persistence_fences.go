@@ -114,7 +114,13 @@ func (w *World) criticalGuildMutationReserved(players ...*Player) bool {
 		if p != nil && p.Char != nil && p.Char.GuildID != 0 && w.criticalGuildIDReserved(p.Char.GuildID) {
 			return true
 		}
-		if w.criticalTradeReserved(p) {
+		owner := w
+		if w.cluster != nil {
+			if channel := w.playerWorld(p); channel != nil {
+				owner = channel
+			}
+		}
+		if owner.criticalTradeReserved(p) {
 			return true
 		}
 	}
@@ -139,8 +145,8 @@ func (w *World) criticalAccountWriteReserved(account *model.Account) bool {
 	if w.criticalAccountReserved(account.Name) {
 		return true
 	}
-	for _, character := range account.Chars {
-		if w.criticalCharacterReserved(character.UID) {
+	for i := range account.Chars {
+		if w.criticalCharacterReserved(account.Chars[i].UID) {
 			return true
 		}
 	}
@@ -175,6 +181,14 @@ func (w *World) criticalKillParticipantsReserved(killer *Player, targets ...*Mob
 	// shared kills; keyed W8 writes fence only their owning runtime or guild mob.
 	if w.criticalGuildWholeReserved() || w.criticalInstanceWholeReserved() || w.criticalPlayerReserved(killer) {
 		return true
+	}
+	for _, target := range targets {
+		if target != nil && target.InstanceID != "" {
+			if inst := w.instanceForMob(target); inst != nil && inst.RuneTrack != nil &&
+				!w.now().Before(inst.RuneTrack.Start.Add(runeTrackDuration)) {
+				return true
+			}
+		}
 	}
 	if w.criticalWrites == nil {
 		return false

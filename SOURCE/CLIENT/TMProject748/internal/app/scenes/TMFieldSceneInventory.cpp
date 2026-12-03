@@ -13,6 +13,7 @@
 #include "TMSkinMesh.h"
 #include "WYD748Assets.h"
 #include "../../application/FieldInteractionPolicy.h"
+#include "../../application/FieldCoinInputPolicy.h"
 #include "../../game/entities/AppearanceRefinementRefresh.h"
 
 void TMFieldScene::InitializeCompatInventory()
@@ -156,7 +157,7 @@ void TMFieldScene::InitializeCompatInventory()
 	}
 
 	m_pCargoGrid->Empty();
-	for (int slot = 0; slot < 120; ++slot)
+	for (int slot = 0; slot < inventory_cell_slots::kUsableCargoSlots; ++slot)
 		populateGridItem(m_pCargoGrid, g_pObjectManager->m_stItemCargo[slot], slot % 9, slot / 9);
 
 	// Merchant content is populated only after an NPC response; clearing the
@@ -180,7 +181,7 @@ SGridControl* TMFieldScene::GetCargoGridForSlot(int slot) const
 {
 	// WYD 7.48 owns one nine-column Cargo control; no page selector participates
 	// in packet slot translation for this executable.
-	if (slot < 0 || slot >= 120)
+	if (slot < 0 || slot >= inventory_cell_slots::kUsableCargoSlots)
 		return nullptr;
 	return m_pCargoGrid;
 }
@@ -212,6 +213,21 @@ int TMFieldScene::GetCargoSlotForCell(const SGridControl* grid, int cellX, int c
 	// The 7.48 Cargo surface uses the same nine-column linearization. Only the
 	// Cargo control maps to Cargo slots; other grids yield -1.
 	return inventory_cell_slots::CargoSlot(grid && grid == m_pCargoGrid, cellX, cellY);
+}
+
+int TMFieldScene::GetCarrySplitSlot(const SGridControlItem* item)
+{
+	if (!item || !item->m_pItem || !m_pGridInv || item->m_pGridControl != m_pGridInv ||
+		m_pGridInv->m_eGridType != TMEGRIDTYPE::GRID_DEFAULT || m_pGridInv->m_eItemType != TMEITEMTYPE::ITEMTYPE_NONE)
+		return -1;
+
+	const int index = item->m_pItem->sIndex;
+	// Mounts use the amount effect byte for HP.
+	if (index <= 0 || index >= MAX_ITEMLIST || (index >= 2330 && index < 2390))
+		return -1;
+
+	const int slot = GetCarrySlotForCell(m_pGridInv, item->m_nCellIndexX, item->m_nCellIndexY);
+	return slot >= 0 && !IsNativeMixCarryReserved(slot) ? slot : -1;
 }
 
 void TMFieldScene::DropItem(unsigned int dwServerTime)
@@ -292,12 +308,63 @@ int TMFieldScene::GetItem(TMItem* pItem)
 	return 0;
 }
 
-void TMFieldScene::SetVisibleInventory()
+void TMFieldScene::PrepareCarrySnapshot()
+{
+	m_pendingBargain.Cancel();
+	m_pendingItemConfirmation.Cancel();
+	if (m_pMessageBox && m_pMessageBox->IsVisible())
+	{
+		const auto message = m_pMessageBox->m_dwMessage;
+		const bool carrySale = (message == 740 || message == 890) && m_pGridInv &&
+			field_interaction::FindOwnedItem(m_pGridInv->m_pItemList, m_pGridInv->m_nNumItem, SGridControl::m_pSellItem);
+		if (carrySale || message == 38 || message == 84 || message == 883 || message == 1737)
+			CancelFieldConfirmation();
+	}
+	// These editors refer to a Carry item. Gold and Cargo editors own separate state.
+	if (m_nCoinMsgType == 6 || m_nCoinMsgType == 12)
+		SetInVisibleInputCoin();
+}
+
+void TMFieldScene::CloseInventoryPeers(const SPanel* nextPanel)
 {
 	SGridControl::m_sLastMouseOverIndex = -1;
+	if (m_pInputGoldPanel && m_pInputGoldPanel->IsVisible())
+		SetInVisibleInputCoin();
+	if (g_pCursor)
+		g_pCursor->DetachItem();
 
-	// Native FUN_00447691 has a shared UI2 closing cascade. Keep its order and
-	// six artisan roots without importing the later multi-page/mix topology.
+	const auto shouldClose = [nextPanel](SPanel* panel)
+	{
+		return panel && panel != nextPanel && panel->IsVisible();
+	};
+
+	if (nextPanel && shouldClose(m_pPotalPanel))
+		CancelPortalSelection();
+
+	// AutoTrade uses Carry visibility to distinguish a buyer from a seller.
+	// Close it before another panel changes Carry or its paired Cargo panel.
+	if (shouldClose(m_pAutoTrade))
+		SetVisibleAutoTrade(0, 0);
+	if (shouldClose(m_pTradePanel))
+		SetVisibleTrade(0);
+	if (shouldClose(m_pShopPanel))
+		SetVisibleShop(0);
+	if (shouldClose(m_pHellgateStore))
+		SetVisibleHellGateStore(0);
+	const bool keepAutoTradeCargo = nextPanel && nextPanel == m_pAutoTrade && m_pAutoTrade->IsVisible();
+	if (!keepAutoTradeCargo && shouldClose(m_pCargoPanel))
+		SetVisibleCargo(0);
+	if (shouldClose(m_pGambleStore))
+		SetVisibleGamble(0, 0);
+	for (int mixIndex = 1; mixIndex <= 6; ++mixIndex)
+	{
+		if (shouldClose(GetNativeMixPanel(mixIndex)))
+			SetVisibleNativeMix(mixIndex, 0);
+	}
+}
+
+void TMFieldScene::SetVisibleInventory()
+{
 	if (!m_pInvenPanel && m_pControlContainer)
 		m_pInvenPanel = static_cast<SPanel*>(m_pControlContainer->FindControl(TMP_INV_PANEL));
 	if (!m_pInvenPanel)
@@ -306,43 +373,24 @@ void TMFieldScene::SetVisibleInventory()
 		return;
 	}
 
-	if (m_pGambleStore && m_pGambleStore->IsVisible() == 1)
+	const bool gambleVisible = m_pGambleStore && m_pGambleStore->IsVisible();
+	const bool visible = gambleVisible || !m_pInvenPanel->IsVisible();
+	if (!visible && m_pMessageBox && m_pMessageBox->IsVisible())
 	{
-		m_pInvenPanel->m_bVisible = 0;
-		if (m_pCPanel)
-			m_pCPanel->m_bVisible = 0;
-	}
-
-	// Capture the target before closing peers: AutoTrade itself hides Carry.
-	const int visible = m_pInvenPanel->IsVisible() == 0;
-	if (m_pAutoTrade && m_pAutoTrade->IsVisible() == 1)
-		SetVisibleAutoTrade(0, 0);
-	if (m_pGambleStore && m_pGambleStore->IsVisible() == 1)
-		SetVisibleGamble(0, 0);
-
-	m_pInvenPanel->SetVisible(!visible);
-	if (!visible)
-	{
-		for (int mixIndex = 1; mixIndex <= 6; ++mixIndex)
+		switch (m_pMessageBox->m_dwMessage)
 		{
-			ClearNativeMix(mixIndex);
-			if (auto panel = GetNativeMixPanel(mixIndex))
-				panel->SetVisible(0);
+		case 84:   // Bargain sale
+		case 740:  // Delete item
+		case 890:  // Sell item
+		case 1737: // Entrance ticket
+			CancelFieldConfirmation();
+			break;
 		}
-		SPanel* peers[] = {
-			m_pCargoPanel, m_pShopPanel, m_pHellgateStore, m_pInputGoldPanel
-		};
-		for (auto panel : peers)
-		{
-			if (panel)
-				panel->SetVisible(0);
-		}
-		SetGridState();
-		if (m_pTradePanel && m_pTradePanel->IsVisible() == 1)
-			SetVisibleTrade(0);
-		if (g_pCursor)
-			g_pCursor->DetachItem();
 	}
+	CloseInventoryPeers();
+	SetGridState();
+	if (gambleVisible && m_pCPanel)
+		m_pCPanel->SetVisible(0);
 	if (m_pControlContainer)
 	{
 		if (auto skillButton = static_cast<SButton*>(m_pControlContainer->FindControl(TMB_SKILL)))
@@ -360,9 +408,22 @@ void TMFieldScene::SetVisibleInventory()
 
 void TMFieldScene::SetVisibleCargo(int bShow)
 {
+	if (!m_pCargoPanel || (!bShow && !m_pCargoPanel->IsVisible()))
+		return;
+	if (bShow)
+	{
+		CloseInventoryPeers(m_pCargoPanel);
+		SetGridState();
+	}
+	else
+	{
+		m_dwCargoID = 0;
+		if (m_nCoinMsgType == 0 || m_nCoinMsgType == 2)
+			SetInVisibleInputCoin();
+	}
 	// Cargo in FieldScene2.bin is a single 7.48 page.  Do not touch the second
 	// page or gamble controls that exist only in the imported 7.59 resource.
-	if (bShow && m_pCargoPanel && m_pInvenPanel && g_pDevice)
+	if (bShow && m_pInvenPanel && g_pDevice)
 	{
 		// FUN_004484f3 (UI mode 2) moves only Inventory to its native spot
 		// right of the viewport centre; Cargo keeps its current position.
@@ -370,56 +431,77 @@ void TMFieldScene::SetVisibleCargo(int bShow)
 			m_pInvenPanel->m_nWidth * 0.5f + g_pDevice->m_dwScreenWidth * 0.5f + RenderDevice::UiPx(10.0f),
 			g_pDevice->m_dwScreenHeight * 0.5f - m_pInvenPanel->m_nHeight * 0.5f);
 	}
-	if (m_pCargoPanel)
-		m_pCargoPanel->SetVisible(bShow);
+	m_pCargoPanel->SetVisible(bShow);
 	if (m_pInvenPanel)
 		m_pInvenPanel->SetVisible(bShow);
 	GetSoundAndPlay(51, 0, 0);
 	return;
 }
 
+SGridControlItem* TMFieldScene::GetAutoTradePriceItem() const
+{
+	auto pCargoGrid = GetCargoGridForSlot(m_nLastAutoTradePos);
+	if (!pCargoGrid)
+		return nullptr;
+	int cargoX = 0;
+	int cargoY = 0;
+	GetCargoCellForSlot(m_nLastAutoTradePos, cargoX, cargoY);
+	auto pCargoItem = pCargoGrid->GetAtItem(cargoX, cargoY);
+	// A Cargo update can replace the visual at the same slot. Only the
+	// visual marked by this prompt owns the pending price.
+	return pCargoItem && pCargoItem->m_GCObj.dwColor == AutoTradePriceSelectionColor ? pCargoItem : nullptr;
+}
+
 void TMFieldScene::SetInVisibleInputCoin()
 {
+	if (m_nCoinMsgType == -1 && (!m_pInputGoldPanel || !m_pInputGoldPanel->IsVisible()))
+		return;
+
 	if (m_nCoinMsgType == 12)
 	{
 		auto pSplitItem = m_pGridInv ? field_interaction::FindOwnedItem(
 			m_pGridInv->m_pItemList, m_pGridInv->m_nNumItem, SGridControl::m_pSellItem) : nullptr;
 		SGridControl::m_pSellItem = nullptr;
-		m_nCoinMsgType = -1;
-		if (pSplitItem)
-			pSplitItem->m_GCObj.dwColor = 0xFFFFFFFF;
+		if (pSplitItem && pSplitItem->m_GCObj.dwColor == 0xFFFF00FF)
+		{
+			const int slot = GetCarrySlotForCell(m_pGridInv, pSplitItem->m_nCellIndexX, pSplitItem->m_nCellIndexY);
+			pSplitItem->m_GCObj.dwColor = IsNativeMixCarryReserved(slot) ? 0xFFFF0000 : 0xFFFFFFFF;
+		}
 	}
+	else if (m_nCoinMsgType == 6)
+		m_stCapsuleItem.SourPos = -1;
+	else if (m_nCoinMsgType == coin_input::kRuneDonationMode)
+		m_donationNpcTarget = 0;
+	else if (m_nCoinMsgType == 8)
+	{
+		m_dwGuildPromptTargetID = 0;
+		m_szGuildPromptTarget[0] = '\0';
+	}
+	else if (m_nCoinMsgType == 11)
+		m_pitemPassGrid = nullptr;
+	m_nCoinMsgType = -1;
 	// Native FUN_00447594 closes edit 627; the imported scene uses 65889.
 	// Resolve through the active resource ABI and tolerate an absent optional UI.
 	const unsigned int editControlID = TME_INPUT_GOLD;
 	auto pEdit = m_pControlContainer
 		? static_cast<SEditableText*>(m_pControlContainer->FindControl(editControlID))
 		: nullptr;
-	auto pInputGoldPanel = (SControl*)m_pInputGoldPanel;
-
-	if (m_pControlContainer)
-		m_pControlContainer->SetFocusedControl(nullptr);
-
-	if (pInputGoldPanel)
-		pInputGoldPanel->SetVisible(0);
+	if (m_pInputGoldPanel)
+		m_pInputGoldPanel->SetVisible(0);
+	if (m_pInputBG2)
+		m_pInputBG2->SetVisible(0);
 	if (pEdit)
-		pEdit->SetText((char*)"");
-
-	if (m_nLastAutoTradePos >= 0)
 	{
-		// Restore the selected cargo icon through the same version-aware mapping
-		// used when it was inserted into the auto-trade window.
-		int cargoX = 0;
-		int cargoY = 0;
-		GetCargoCellForSlot(m_nLastAutoTradePos, cargoX, cargoY);
-		auto pCargoGrid = GetCargoGridForSlot(m_nLastAutoTradePos);
-		auto pCargoItem = pCargoGrid ? pCargoGrid->GetAtItem(cargoX, cargoY) : nullptr;
-		if (pCargoItem)
-			pCargoItem->m_GCObj.dwColor = 0xFFFFFFFF;
-
-		m_nLastAutoTradePos = -1;
+		m_pControlContainer->ClearFocusedControl(pEdit);
+		pEdit->m_strComposeText[0] = '\0';
+		pEdit->SetText(nullptr);
 	}
-	if (g_nKeyType == 1 && m_pControlContainer && m_pEditChat)
+
+	if (auto pCargoItem = GetAutoTradePriceItem())
+		pCargoItem->m_GCObj.dwColor = 0xFFFFFFFF;
+	m_nLastAutoTradePos = -1;
+	if (g_nKeyType == 1 && m_pControlContainer && !m_pControlContainer->m_pFocusControl &&
+		m_pEditChat && m_pEditChat->IsVisible())
 		m_pControlContainer->SetFocusedControl(m_pEditChat);
 }
 
@@ -902,7 +984,6 @@ void TMFieldScene::UseTicket(int nCellX, int nCellY)
 	SendPacket({reinterpret_cast<MSG_STANDARD*>(&stUseItem)->Type, reinterpret_cast<char*>(&stUseItem), sizeof(stUseItem)});
 
 	m_dwUseItemTime = dwServerTime;
-	g_pEventTranslator->m_bRBtn = 1;
 
 		// Inventory and stack counts change only through server snapshots.
 
@@ -956,10 +1037,10 @@ void TMFieldScene::VisibleInputCharName(SGridControlItem* pItem, int nCellX, int
 	}
 }
 
-void TMFieldScene::UseItem(SGridControlItem* pItem, int nType, int nItemSIndex, int nCellX, int nCellY)
+bool TMFieldScene::UseItem(SGridControlItem* pItem, int nType, int nItemSIndex, int nCellX, int nCellY)
 {
 	if (!pItem || !pItem->m_pItem || !pItem->m_pGridControl || !m_pGridInv || !m_pMyHuman)
-		return;
+		return false;
 
 	unsigned int dwServerTime = g_pTimerManager->GetServerTime();
 
@@ -971,7 +1052,7 @@ void TMFieldScene::UseItem(SGridControlItem* pItem, int nType, int nItemSIndex, 
 			SourPos = pItem->m_nCellIndexX + 9 * pItem->m_nCellIndexY;
 		// FUN_00465f85 sends one row-major Carry index; slot 63 is not exposed.
 		if (SourPos < 0 || SourPos >= MAX_CARRY - 1)
-			return;
+			return false;
 
 		MSG_UseItem stUseItem{};
 
@@ -993,7 +1074,6 @@ void TMFieldScene::UseItem(SGridControlItem* pItem, int nType, int nItemSIndex, 
 		SendPacket({reinterpret_cast<MSG_STANDARD*>(&stUseItem)->Type, reinterpret_cast<char*>(&stUseItem), sizeof(stUseItem)});
 
 		m_dwUseItemTime = dwServerTime;
-		g_pEventTranslator->m_bRBtn = 1;
 
 		// Inventory and stack counts change only through server snapshots.
 
@@ -1011,8 +1091,9 @@ void TMFieldScene::UseItem(SGridControlItem* pItem, int nType, int nItemSIndex, 
 		}
 
 		UpdateScoreUI(0);
-
+		return true;
 	}
+	return false;
 }
 
 bool TMFieldScene::SendCapsuleItem()
@@ -1074,7 +1155,6 @@ bool TMFieldScene::SendCapsuleItem()
 	SendOneMessage((char*)&m_stCapsuleItem, sizeof(m_stCapsuleItem));
 
 	m_dwUseItemTime = dwServerTime;
-	g_pEventTranslator->m_bRBtn = 1;
 
 	// The server publishes the capsule result after validation and persistence.
 

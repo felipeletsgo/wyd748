@@ -1,8 +1,9 @@
 <#
 .SYNOPSIS
-Builds the native Direct3D 11 x86 client and verifies its SHA-256 identity.
+Builds, validates, and installs the native Direct3D 11 x86 client locally.
 .DESCRIPTION
-Builds and tests local artifacts. Use the release tool to package them.
+Copies verified binaries into client748 for local testing. Use the release
+tool to package them.
 .PARAMETER Configuration
 Selects Debug or Release; both use the solution's x86 configuration.
 .PARAMETER Rebuild
@@ -10,7 +11,7 @@ Recompiles all objects instead of using an incremental build.
 .PARAMETER MSBuildPath
 Optional path to MSBuild.exe; defaults to the Visual Studio installation.
 .PARAMETER NoDeploy
-Builds and validates local artifacts. This is also the default.
+Builds and validates artifacts without installing them into client748.
 #>
 [CmdletBinding()]
 param(
@@ -105,11 +106,41 @@ if ($LASTEXITCODE -ne 0) { throw "D3D11FieldSceneTests failed with exit code $LA
 & python -B (Join-Path $PSScriptRoot 'TMProject748/tests/test_mounted_combat_receipts.py')
 if ($LASTEXITCODE -ne 0) { throw 'Mounted combat evidence regression failed.' }
 
-[pscustomobject]@{
+$result = [ordered]@{
     Configuration = $Configuration
     Artifact = $artifact
     SHA256 = (Get-FileHash -LiteralPath $artifact -Algorithm SHA256).Hash
     Reporter = $reporter
     ReporterSHA256 = (Get-FileHash -LiteralPath $reporter -Algorithm SHA256).Hash
-    Validation = 'BUILD_VERIFIED; deployment and in-game testing pending'
+    Validation = 'BUILD_VERIFIED; local installation and in-game testing pending'
 }
+
+if (-not $NoDeploy) {
+    $installedClient = Join-Path $runtime 'WYD.exe'
+    $installedReporter = Join-Path $runtime 'WydCrashReporter.dll'
+    $files = @(
+        @{ Source = $artifact; Destination = $installedClient; SHA256 = $result.SHA256 }
+        @{ Source = $reporter; Destination = $installedReporter; SHA256 = $result.ReporterSHA256 }
+    )
+    $updates = foreach ($file in $files) {
+        if (Test-Path -LiteralPath $file.Destination -PathType Leaf) {
+            if ((Get-FileHash -LiteralPath $file.Destination -Algorithm SHA256).Hash -eq $file.SHA256) {
+                continue
+            }
+            # Detect a locked destination before the first copy.
+            $handle = [IO.File]::Open($file.Destination, 'Open', 'Write', 'None')
+            $handle.Dispose()
+        }
+        $file
+    }
+    foreach ($file in $updates) {
+        Copy-Item -LiteralPath $file.Source -Destination $file.Destination
+        if ((Get-FileHash -LiteralPath $file.Destination -Algorithm SHA256).Hash -ne $file.SHA256) {
+            throw "Installed file differs from the verified build: $($file.Destination)"
+        }
+    }
+    $result.InstalledClient = $installedClient
+    $result.InstalledReporter = $installedReporter
+    $result.Validation = 'BUILD_AND_LOCAL_INSTALL_VERIFIED; in-game testing pending'
+}
+[pscustomobject]$result

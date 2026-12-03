@@ -26,6 +26,14 @@ Shift-click retains the existing split packet contract. The active
 `Enter the quantity to split.` for absent/empty/whitespace-only captions;
 nonempty resource text is preserved. No resource file was overwritten.
 
+G18 keeps the split editor in the ordinary Carry grid. Both Shift-click and
+confirmation resolve the live Carry slot and check the visible artisan's
+staged positions. A reserved slot keeps its recipe and highlight. Cancellation
+only restores a highlight owned by the split editor. The mount HP effect
+does not qualify as a quantity. A valid stack still sends `0x2E5` with its
+slot, item index and requested amount. The server applies the split and
+publishes the updated cells through the existing inventory path.
+
 ## Authoritative stack policy
 
 The existing 20-byte `0x376` intention carries the clicked target in `st/sp`
@@ -33,10 +41,25 @@ and the dragged origin in `dt/dp`; the warehouse target ID retains its native
 offset. Existing player/account fences, slot validation, warehouse visibility,
 range, and trade-participant checks run before merge planning.
 
-Compatible items must have the same nonzero index, positive effect-61 amount,
-equal other effects, and equal activation/expiry timestamps. Effect order does
-not affect compatibility, but duplicate effects and malformed empty pairs are
-rejected. Distinct instances with the same nonempty UID are not merged.
+Compatible items must have the same nonzero index, equal effects other than
+quantity, and equal activation, expiry, and pause timestamps. Effect order
+can differ. Reject duplicate effects, malformed empty pairs, and matching
+nonempty instance UIDs.
+
+Check item eligibility before reading instance quantity. The server uses the
+legacy manual list from W2PP `_MSG_TradingItem.cpp` at `75b2b5cb4`, including
+normal Repliction A–E (`4016`–`4020`). The historical `5752`–`6500` range
+contains unrelated items in 7.48. Keep its explicit `5811`–`5817` entries.
+
+The list also accepts catalog items with a positive static `EF_AMOUNT`,
+shop packs `3322`, `3323`, and `4024`, and Gold Fairy quest items `4117`–`4121`.
+Equipment, mounts, and eggs are ineligible. Manual merges and Gold Fairy
+pickup both enforce the list. The fairy still requires an amount on one item
+except for powders, eligible quest rewards, and catalog packs.
+
+For eligible Carry and Cargo items, a missing effect 61 represents one unit.
+Reject explicit quantity zero. Require a free effect pair on an unmarked item.
+The standalone item can remain without effect 61 until a merge succeeds.
 
 Transfer is `min(255 - targetAmount, originAmount)`. The target retains its UID.
 A residual origin retains its UID; a fully consumed origin is cleared. A full
@@ -64,14 +87,18 @@ merge.
 - Shift + right click: move inventory to warehouse or warehouse to inventory
   while the warehouse is open. Ctrl + left click remains a supported alias.
 - Shift + left click retains stack splitting. Plain right click retains item
-  use. Shift + right click retains fairy selling when the warehouse is closed.
+  use. A sale requires the merchant or HellGate store interface.
 
 Ctrl takes precedence when both modifiers are held. Quick moves require an
 empty cursor and a hit inside the visible relevant grid; hidden/deleted parent
 panels cannot capture the shortcut. Warehouse moves also require an active
 warehouse NPC ID. Destination selection respects item footprint and visible
-Carry slots 0..62 or Cargo slots 0..119. Direct Cargo-to-Equip is not supported:
-move the item into inventory first.
+Carry slots 0..62 or Cargo slots 0..125. For Cargo-to-Equip moves, put the
+item in inventory first.
+
+Cargo has 14 rows of 9 usable cells. Manual moves and automatic placement
+share the same 126-slot limit. The account and login packet reserve the last
+two of their 128 entries.
 
 These gestures send the existing 20-byte `0x376` intention: `st/sp` is the
 destination, `dt/dp` is the origin, and warehouse moves include the NPC target
@@ -79,6 +106,11 @@ ID. No optimistic grid mutation occurs; the existing authoritative server
 checks and acknowledgement flow apply. Full storage or rejected equipment
 does not fall through into a world action. Visible inventory and warehouse
 panels take priority over the Ctrl-right world interaction menu.
+
+Consume the left-button drop source when the swap handler claims it. The
+outer mouse release can revisit the same grid after scene dispatch. That
+visit has no source to send. A new drag can still move an item between the
+same cells. See [R08](../bug-register.md#r08-a-mouse-release-sends-two-inventory-swaps).
 
 Ctrl-right equipment behavior is proven in the native 7.48 binary. The
 Shift-right warehouse alias and input guards are compatible project changes,
@@ -107,6 +139,25 @@ black. The native raw-zero red pulse remains player-only.
 
 NPC IDs at or above 1000 always use white without a CP border, including
 caret-prefixed summon/NPC names. No NPC CP is persisted or awarded.
+
+### Player display names in the field
+
+The coordinated revision 118 pair preserves all thirteen letters of a
+character name. The server projects the first twelve into the legacy name
+prefix. It encodes an optional ASCII letter in byte 13 as the letter OR
+`0x80`. The client appends it only when the prefix fills twelve bytes and
+the tagged value encodes a letter.
+
+| Server message | Length | Name prefix | CP | Tagged letter |
+| --- | ---: | --- | ---: | ---: |
+| `0x114` owner entry | 2,104 | 16–27 | 28 | 29 |
+| `0x364` player creation | 328 | 18–29 | 30 | 31 |
+
+The same decoder supplies the field actor, character panel, and local chat
+echo. The first twelve letters remain visible when a server emits a legacy
+untagged field, and older clients keep their twelve-letter display. NPCs
+and ghost shops use their existing plain names. Selection, stored character
+names, and CP and PvP offsets retain their existing representation.
 
 ## Validation and remaining gates
 

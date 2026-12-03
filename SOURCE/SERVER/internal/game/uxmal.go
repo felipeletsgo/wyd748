@@ -506,15 +506,7 @@ func (w *World) grantRuneRewards(inst *ItemInstance, now time.Time, memberIDs []
 			w.publishItemSpawn(item)
 		}
 		for _, old := range snapshots {
-			if member := old.player; member.InWorld && member.Session != nil && !member.Session.IsClosed() {
-				for slot, item := range member.Char.Inv {
-					if item != old.char.Inv[slot] {
-						member.Session.Send(wire.SendItem(member.ID, placeInv, byte(slot), item))
-					}
-				}
-				member.Session.Send(wire.UpdateEtc(member.ID, *member.Char))
-				member.Session.Send(wire.MessagePanel(w.msgFor(member, "_WG_Rune_Track_Completed_Rune_Received")))
-			}
+			w.publishRuneReward(old.player, &old.char)
 		}
 	}, func() {
 		// Same follow-up as an inline save failure: keep the room open.

@@ -50,7 +50,6 @@ public:
     unsigned int m_dwScreenHeight;
     unsigned int m_dwColorBit;
     int m_bwFullScreen;
-    char m_strWindowTitle[64];
     char m_szServerIP[128];
     char m_szLoginServerIP[128];
     RenderDevice* m_pRenderDevice;
@@ -82,7 +81,7 @@ private:
 	bool SetNativeFullscreen(bool enabled);
 	void ForwardNativeMouse(HWND window, DWORD message, DWORD keys, int position);
 	WINDOWPLACEMENT m_windowedPlacement{sizeof(WINDOWPLACEMENT)};
-	ExtractedFlow OnKeyDownMessage(DWORD& wParam);
+	ExtractedFlow OnKeyDownMessage(DWORD& wParam, bool wasDown);
 	ExtractedFlow OnNetworkMessage(DWORD& wParam, int& lParam);
 	HRESULT OnCloseMessage(HWND& hWnd);
 };

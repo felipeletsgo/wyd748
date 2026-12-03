@@ -951,50 +951,36 @@ unsigned int TMScene::LoadMsgText4(char* pStr, int dwStrSize, const char* szFile
 	if (!fp)
 		return 0;
 
-	int nLvLimit = 300;
-	DWORD dwCol = 0;
-
 	char szTemp[256]{};
-
-	for (int i = 0; i < 100 && fgets(szTemp, 256, fp); ++i)
+	DWORD color{};
+	for (int i = 0; i < 100 && fgets(szTemp, sizeof(szTemp), fp); ++i)
 	{
 		char* body = message_text::LineBody(szTemp, 10);
 		if (!body)
 			continue;
+
 		char szCol[11]{};
-
-		strncpy(szCol, szTemp, 10);
-
-		if (sscanf_s(szCol, "%d %x", &nLvLimit, &dwCol) != 2)
+		memcpy(szCol, szTemp, 10);
+		int rowLevel{};
+		unsigned int rowColor{};
+		if (sscanf_s(szCol, "%d %x", &rowLevel, &rowColor) != 2 || rowLevel != nLv)
 			continue;
 
-		if (nLvLimit == nLv)
-		{
-			if (dwCol == 0xFFAAAA && ntrans >= 6)
-			{
-				dwCol = 0;
-			}
-			else if (nLvLimit <= 350 || ntrans >= 6)
-			{
-				char* szRet = strstr(szTemp, "\n");
-
-				if (szRet)
-					*szRet = 0;
-
-				snprintf(pStr, static_cast<std::size_t>(dwStrSize), "%s", body);
-			}
-			else
-			{
-				dwCol = 0;
-			}
-
+		color = 0xFF000000;
+		if (rowColor == 0 || (rowColor == 0xFFAAAA && ntrans >= 6) ||
+			(rowLevel > quest_subject::kClassLevelBoundary && ntrans < 6))
 			break;
-		}
+
+		if (char* end = strchr(body, '\n'))
+			*end = '\0';
+		if (!*body)
+			continue;
+		snprintf(pStr, static_cast<std::size_t>(dwStrSize), "%s", body);
+		color = rowColor | 0xFF000000;
+		break;
 	}
-
 	fclose(fp);
-
-	return dwCol | 0xFF000000;
+	return color;
 }
 
 int TMScene::LoadMsgLevel(char* LevelQuest, std::size_t capacity, const char* szFileName, char cType)

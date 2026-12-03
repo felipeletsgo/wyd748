@@ -85,11 +85,10 @@ func (z *Zones) At(x, y uint16) ZoneInfo {
 		info.NewbieZone = info.Attribute&0x80 != 0
 	}
 	info.Walkable = z.terrain.Walkable(x, y)
-	for _, t := range z.teleports {
-		// A portal fires in the 4x4 square whose origin is SourceX/SourceY.
-		if x >= t.SourceX && x < t.SourceX+4 && y >= t.SourceY && y < t.SourceY+4 {
-			info.Teleports = append(info.Teleports, ZoneTeleport{Name: t.Name, DestX: t.DestX, DestY: t.DestY, Price: t.Price})
-		}
+	if portal, ok := model.TeleportAt(z.teleports, x, y); ok {
+		info.Teleports = append(info.Teleports, ZoneTeleport{
+			Name: portal.Name, DestX: portal.DestX, DestY: portal.DestY, Price: portal.Price,
+		})
 	}
 	for _, zone := range z.quests {
 		if zone.Contains(x, y) {

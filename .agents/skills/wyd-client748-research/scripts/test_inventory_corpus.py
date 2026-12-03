@@ -31,7 +31,7 @@ class InventoryCorpusTests(unittest.TestCase):
     def test_source_references_are_written_for_matching_entry(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            source = root / "tmproject" / "TMProject748" / "NativeRoute.cpp"
+            source = root / "SOURCE" / "CLIENT" / "TMProject748" / "NativeRoute.cpp"
             source.parent.mkdir(parents=True)
             source.write_text(
                 "void route() { FUN_00401234(); FUN_00401234(); }\n",

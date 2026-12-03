@@ -72,16 +72,6 @@ func (w *World) clearOXSide(side warRect) int {
 	return moved
 }
 
-// Always intercept configured OX tickets, including when inactive. Falling
-// through would consume the ticket for an unrelated private Big Cube instance.
-func (w *World) oxTicketRule(item model.Item) (model.VolatileRule, bool) {
-	rule, _, ok := w.volatiles.Rule(item.Index)
-	if !ok || rule.QuizArena == nil {
-		return model.VolatileRule{}, false
-	}
-	return model.VolatileRule{Action: "ox_ticket", Consume: true, X: rule.QuizArena.X, Y: rule.QuizArena.Y}, true
-}
-
 // useOXTicket consumes the ticket and teleports into the OX arena; critical
 // persistence admits it through admitTeleportConsumable.
 func (w *World) useOXTicket(s *net.Session, p *Player, item *model.Item, slot byte, rule model.VolatileRule) {

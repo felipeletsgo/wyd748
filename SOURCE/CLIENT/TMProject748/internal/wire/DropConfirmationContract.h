@@ -1,5 +1,7 @@
 #pragma once
 
+#include "CargoSlotLimits.h"
+
 #include <cstddef>
 
 // Confirmacao S->C do drop 7.48: origem, rotacao e coordenadas do item no chao.
@@ -11,7 +13,7 @@ constexpr std::size_t kDropConfirmationRotateOffset = 20;
 constexpr std::size_t kDropConfirmationGridXOffset = 24;
 constexpr std::size_t kDropConfirmationGridYOffset = 26;
 constexpr int kDropVisibleCarrySlotCount = 63;
-constexpr int kDropUsableCargoSlotCount = 120;
+constexpr int kDropUsableCargoSlotCount = kPlayerCargoSlotCount;
 
 inline bool IsDropCarrySlot(int slot)
 {

@@ -110,9 +110,7 @@ func (w *World) applyMobVisibilityRegions(p *Player, regions [4]visibilityBounds
 						continue
 					}
 					if entering {
-						if w.mobVisibleToPlayer(p, m) && (p.hasVisible(m.ID) || w.sceneRoom(p)) {
-							w.showMob(p, m)
-						}
+						w.showMob(p, m)
 						continue
 					}
 					if !inView(p.X, p.Y, m.X, m.Y) || !w.mobVisibleToPlayer(p, m) {
@@ -134,9 +132,7 @@ func (w *World) applyGhostShopVisibilityRegions(p *Player, regions [4]visibility
 						continue
 					}
 					if entering {
-						if w.ghostShopVisibleToPlayer(p, shop) && (p.hasVisible(shop.ID) || w.sceneRoom(p)) {
-							w.showGhostShop(p, shop)
-						}
+						w.showGhostShop(p, shop)
 						continue
 					}
 					if !inView(p.X, p.Y, shop.X, shop.Y) || !w.ghostShopVisibleToPlayer(p, shop) {
@@ -159,12 +155,8 @@ func (w *World) applyPlayerVisibilityRegions(p *Player, regions [4]visibilityBou
 					}
 					if entering {
 						if w.playersVisibleTogether(p, other) {
-							if other.Session == nil || other.hasVisible(p.ID) || w.sceneRoom(other) {
-								w.showPlayerTo(other, p)
-							}
-							if p.hasVisible(other.ID) || w.sceneRoom(p) {
-								w.showPlayerTo(p, other)
-							}
+							w.showPlayerTo(other, p)
+							w.showPlayerTo(p, other)
 						}
 						continue
 					}
@@ -177,6 +169,21 @@ func (w *World) applyPlayerVisibilityRegions(p *Player, regions [4]visibilityBou
 	}
 }
 
+// The old cell and its surrounding view cover observers whose creation succeeded
+// while the moving player's reciprocal creation was deferred.
+func (w *World) removeStalePlayerObservers(p *Player) {
+	cell, indexed := w.playerCell[p.ID]
+	if !indexed {
+		return
+	}
+	cellX, cellY := spatialCellXY(cell)
+	x, y := uint16(cellX*spatialCellSize), uint16(cellY*spatialCellSize)
+	area := playerVisibilityBounds(x, y)
+	opposite := playerVisibilityBounds(x+spatialCellSize-1, y+spatialCellSize-1)
+	area.maxX, area.maxY = opposite.maxX, opposite.maxY
+	w.applyPlayerVisibilityRegions(p, [4]visibilityBounds{area}, 1, false)
+}
+
 func (w *World) applyGroundItemVisibilityRegions(p *Player, regions [4]visibilityBounds, count int, entering bool) {
 	for i := 0; i < count; i++ {
 		r := regions[i]
@@ -187,10 +194,7 @@ func (w *World) applyGroundItemVisibilityRegions(p *Player, regions [4]visibilit
 						continue
 					}
 					if entering {
-						if w.groundItemVisibleToPlayer(p, g) && !p.hasVisible(g.ID) && w.sceneRoom(p) {
-							p.Session.Send(w.groundItemCreatePacketFor(p, g))
-							p.show(g.ID)
-						}
+						w.showGroundItem(p, g, false)
 						continue
 					}
 					if (!inView(p.X, p.Y, g.X, g.Y) || !w.groundItemVisibleToPlayer(p, g)) && p.hasVisible(g.ID) {

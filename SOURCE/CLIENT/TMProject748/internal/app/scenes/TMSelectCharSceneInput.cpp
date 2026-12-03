@@ -23,17 +23,22 @@
 
 namespace
 {
+	constexpr unsigned kCancelDeletePassword = 921u;
+
 	void ClearDeletePassword(SEditableText* edit)
 	{
 		if (!edit)
 			return;
-		char empty[] = "";
-		edit->SetText(empty);
+		std::memset(edit->m_strComposeText, 0, sizeof(edit->m_strComposeText));
+		edit->SetText(nullptr);
 	}
 }
 
 int TMSelectCharScene::OnControlEvent(unsigned int idwControlID, unsigned int idwEvent)
 {
+	if (m_pendingLogin)
+		return 1;
+
 	STRUCT_SELCHAR* pSelChar = &g_pObjectManager->m_stSelCharData;
 	unsigned int dwServerTime = g_pTimerManager->GetServerTime();
 
@@ -83,6 +88,7 @@ int TMSelectCharScene::OnControlEvent(unsigned int idwControlID, unsigned int id
 				ShowCharacterOperationMessage(21);
 				return 1;
 			}
+			m_pendingLogin = PendingLogin{nSlot, GetTickCount64()};
 			m_dwLastClickLoginBtnTime = dwServerTime;
 
 			m_pBtnLogin->SetEnable(0);
@@ -160,7 +166,7 @@ int TMSelectCharScene::OnControlEvent(unsigned int idwControlID, unsigned int id
 			if (!g_pSocketManager->SendPacket({stNewCharacter.Header.Type,
 				reinterpret_cast<char*>(&stNewCharacter), sizeof(stNewCharacter)}))
 			{
-				ReconnectAfterUncertainCreation();
+				ReconnectAfterUncertainSelection();
 				return 1;
 			}
 			m_pendingCreateStarted = GetTickCount64();
@@ -329,7 +335,7 @@ int TMSelectCharScene::OnControlEvent(unsigned int idwControlID, unsigned int id
 		m_pControlContainer->SetFocusedControl(nullptr);
 		return 1;
 	}
-	if (idwControlID == 921)
+	if (idwControlID == kCancelDeletePassword)
 	{
 		if (m_pPWEdit)
 			ClearDeletePassword(m_pPWEdit);
@@ -407,11 +413,14 @@ int TMSelectCharScene::OnControlEvent(unsigned int idwControlID, unsigned int id
 
 int TMSelectCharScene::OnCharEvent(char iCharCode, int lParam)
 {
+	if (m_pControlContainer->OnModalCharEvent(iCharCode, lParam))
+		return 1;
+
 	auto pEditChar = m_pControlContainer->FindControl(4626u);
 
 	if (iCharCode == VK_RETURN)
 	{
-		if (pEditChar && m_pControlContainer->m_pFocusControl == pEditChar)
+		if (pEditChar && m_pControlContainer->InputFocusControl() == pEditChar)
 			return OnControlEvent(1545u, 0);
 
 		return TMScene::OnCharEvent(iCharCode, lParam);
@@ -419,6 +428,10 @@ int TMSelectCharScene::OnCharEvent(char iCharCode, int lParam)
 
 	if (iCharCode != VK_ESCAPE)
 		return TMScene::OnCharEvent(iCharCode, lParam);
+	if (lParam & (1L << 30))
+		return 1;
+	if (m_pInputPWPanel && m_pInputPWPanel->IsVisible())
+		return OnControlEvent(kCancelDeletePassword, 0);
 
 	auto pSelChar = m_pControlContainer->FindControl(1282u);
 	if (pSelChar->IsVisible() != 1)
@@ -436,27 +449,16 @@ int TMSelectCharScene::OnCharEvent(char iCharCode, int lParam)
 
 int TMSelectCharScene::OnKeyDownEvent(unsigned int iKeyCode)
 {
-	if (TMScene::OnKeyDownEvent(iKeyCode) == 1)
-		return 1;
-
-	if (iKeyCode == VK_INSERT)
-	{
-		MSG_MessageWhisper stWhisper{};
-		stWhisper.Header.ID = g_pObjectManager->m_dwCharID;
-		stWhisper.Header.Type = MSG_MessageWhisper_Opcode;
-
-		sprintf_s(stWhisper.MobName, "time");
-
-		g_pSocketManager->SendPacket({stWhisper.Header.Type,
-			reinterpret_cast<char*>(&stWhisper), sizeof stWhisper});
-	}
-
+	TMScene::OnKeyDownEvent(iKeyCode);
 	return 1;
 }
 
 int TMSelectCharScene::OnMouseEvent(unsigned int dwFlags, unsigned int wParam, int nX, int nY)
 {
 	if (TMScene::OnMouseEvent(dwFlags, wParam, nX, nY) == 1)
+		return 1;
+
+	if (m_pendingLogin)
 		return 1;
 
 	if (m_pMessageBox2->IsVisible() == 1)
@@ -828,35 +830,7 @@ int TMSelectCharScene::OnMouseEventWhileSelecting(TMHuman*& pOver)
 		pGuild->SetTextColor(name.empty() ? 0xFFFFFFFF : 0xFFAAAAAA);
 	}
 
-	char* szTownName[5]
-	{
-		g_pMessageStringTable[125],
-		g_pMessageStringTable[126],
-		g_pMessageStringTable[173],
-		g_pMessageStringTable[321],
-		g_pMessageStringTable[127]
-	};
-
-	int nTownIndex = BASE_GetVillage(
-		g_pObjectManager->m_stSelCharData.HomeTownX[i],
-		g_pObjectManager->m_stSelCharData.HomeTownY[i]);
-
-	auto pTextTownName = static_cast<SText*>(m_pControlContainer->FindControl(1296u));
-
-	if (nTownIndex >= 0 && nTownIndex < 5)
-	{
-		pTextTownName->SetText(szTownName[nTownIndex], 0);
-	}
-	else
-	{
-		char szStrPos[128]{};
-
-		sprintf_s(szStrPos, "[%d, %d]",
-			g_pObjectManager->m_stSelCharData.HomeTownX[i],
-			g_pObjectManager->m_stSelCharData.HomeTownY[i]);
-
-		pTextTownName->SetText(szStrPos, 0);
-	}
+	UpdateHomeCityLabel(i);
 
 	switch (nClassa)
 	{

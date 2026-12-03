@@ -9,7 +9,7 @@ import (
 )
 
 // Called only by the production-refusing disposable database integration gate.
-func testProgressionSchemaUpgrade(t *testing.T, owner *pgxpool.Pool, ownerURL string) {
+func testProgressionSchemaReopen(t *testing.T, owner *pgxpool.Pool, ownerURL string) {
 	t.Helper()
 	ctx := context.Background()
 	var before, after string
@@ -38,11 +38,11 @@ FOR EACH ROW EXECUTE FUNCTION public.validation_no_account_rewrite();`)
 		var version int
 		var viewExists bool
 		if err := owner.QueryRow(ctx, `SELECT max(version), to_regclass('public.player_character_progression') IS NOT NULL AND to_regclass('public.player_public_guilds') IS NOT NULL FROM schema_migrations`).Scan(&version, &viewExists); err != nil || version != current || !viewExists {
-			t.Fatalf("progression migration not installed: version=%d view=%v error=%v", version, viewExists, err)
+			t.Fatalf("progression views missing after reopening: version=%d view=%v error=%v", version, viewExists, err)
 		}
 	}
 	if err := owner.QueryRow(ctx, snapshotSQL).Scan(&after); err != nil || before != after {
-		t.Fatalf("migration changed account payload, version or timestamps: %v", err)
+		t.Fatalf("reopening changed account payload, version or timestamps: %v", err)
 	}
 	futureVersion := current + 1
 	if _, err := owner.Exec(ctx, `INSERT INTO schema_migrations(version) VALUES($1)`, futureVersion); err != nil {

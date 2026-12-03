@@ -5,6 +5,7 @@ import (
 	"encoding/csv"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -126,18 +127,19 @@ func records(path string, visit func([]string) error) error {
 	r := csv.NewReader(f)
 	r.FieldsPerRecord = -1
 	r.LazyQuotes = true
-	for line := 1; ; line++ {
+	for {
 		row, err := r.Read()
 		if err == io.EOF {
 			return nil
 		}
 		if err != nil {
-			return fmt.Errorf("data: %s line %d: %w", path, line, err)
+			return fmt.Errorf("data: %s: %w", path, err)
 		}
 		if len(row) == 0 || strings.HasPrefix(strings.TrimSpace(row[0]), "#") {
 			continue
 		}
 		if err := visit(row); err != nil {
+			line, _ := r.FieldPos(0)
 			return fmt.Errorf("data: %s line %d: %w", path, line, err)
 		}
 	}
@@ -192,8 +194,8 @@ func loadItemList(path string) (map[uint16]model.ItemDef, error) {
 		if err != nil {
 			return err
 		}
-		price, err := integer(row[5])
-		if err != nil || price < 0 {
+		price, err := strconv.ParseInt(strings.TrimSpace(row[5]), 10, 64)
+		if err != nil || price < 0 || price > math.MaxUint32 {
 			return fmt.Errorf("invalid price %q", row[5])
 		}
 		pos, err := integer(row[6])

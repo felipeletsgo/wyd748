@@ -32,19 +32,34 @@ func (w *World) queueKingdomCape(p *Player, kingdom byte, change kingdomCapeChan
 	}
 	w.ensureCapeEmblem(ch)
 	w.recalcPlayer(ch)
-	if guild, member := w.guildOf(p.Char); guild != nil && member.Rank == model.GuildRankLeader {
+	guild, member := w.guildOf(p.Char)
+	leader := guild != nil && member.Rank == model.GuildRankLeader
+	if leader && guild.Kingdom != kingdom {
+		id := guild.ID
+		seeds, changes, err := w.guildKingdomAccounts(p, proposed, id, kingdom)
+		if err != nil {
+			return err
+		}
 		registry := w.criticalGuildSnapshot()
-		registry.FindByID(guild.ID).Kingdom = kingdom
-		seeds, changes := w.guildKingdomAccounts(p, proposed, guild.ID, kingdom)
-		return w.queueGuildAccountChange(p, seeds, registry, changes,
+		registry.FindByID(id).Kingdom = kingdom
+		clearPending := func() { delete(w.pendingGuildKingdomChanges, id) }
+		err = w.queueGuildAccountChange(p, seeds, registry, changes,
 			"Save failed. The kingdom was not changed.", func() {
 				installKingdomAccounts(changes)
 			}, func() {
+				clearPending()
 				w.publishGuildKingdomAccounts(changes)
 				if publish != nil {
 					publish()
 				}
-			})
+			}, criticalGuildChangeHooks{reject: clearPending})
+		if err == nil {
+			if w.pendingGuildKingdomChanges == nil {
+				w.pendingGuildKingdomChanges = make(map[uint16]struct{})
+			}
+			w.pendingGuildKingdomChanges[id] = struct{}{}
+		}
+		return err
 	}
 	registry := w.guilds
 	write := criticalWrite{}
@@ -52,9 +67,6 @@ func (w *World) queueKingdomCape(p *Player, kingdom byte, change kingdomCapeChan
 	// aggregate so a concurrent membership transaction cannot invalidate it.
 	if registry != nil {
 		write.guilds = w.criticalGuildSnapshot()
-		if guild, member := w.guildOf(p.Char); guild != nil && member != nil && member.Rank == model.GuildRankLeader {
-			write.guilds.FindByID(guild.ID).Kingdom = kingdom
-		}
 	}
 	var retained *model.GuildRegistry
 	if registry != nil {
@@ -87,5 +99,5 @@ func (w *World) queueKingdomCape(p *Player, kingdom byte, change kingdomCapeChan
 		if publish != nil {
 			publish()
 		}
-	}, true, hooks)
+	}, !leader, hooks)
 }

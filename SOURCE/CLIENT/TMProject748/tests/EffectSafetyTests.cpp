@@ -1,5 +1,6 @@
 #include "../internal/render/effects/core/EffectGuards.h"
 #include "../internal/render/effects/core/EffectTiming.h"
+#include "../internal/render/effects/core/EffectVisibility.h"
 #include "SourceMethod.h"
 
 #include <windows.h>
@@ -20,6 +21,47 @@
 
 namespace
 {
+void TestFieldEffectRange(int& checks, int& failures)
+{
+    auto check = [&](bool pass, const char* label) {
+        ++checks;
+        if (!pass) {
+            ++failures;
+            std::fprintf(stderr, "FAIL field effect range: %s\n", label);
+        }
+    };
+    WydMATRIX view{};
+    view._11 = view._22 = view._33 = view._44 = 1.0f;
+    WydMATRIX projection{};
+    projection._11 = 1.5f;
+    projection._22 = 2.0f;
+    const auto depth = effect_visibility::FieldDepth(70.0f, 22.0f);
+    check(effect_visibility::FieldDepth(23.0f, 20.0f) == 45.0f &&
+        effect_visibility::FieldDepth(70.0f, 20.0f) == 75.0f && depth == 77.0f,
+        "the depth follows fog and zoom, with the prior 45-unit reach as a minimum");
+    check(effect_visibility::IntersectsView({0, 0, 63}, 1.0f, view, projection, depth) &&
+        effect_visibility::IntersectsView({24, 0, 39}, 1.0f, view, projection, depth),
+        "a distant projectile and a light at the edge remain visible");
+    check(!effect_visibility::IntersectsView({28, 20, 20}, 1.0f, view, projection, depth) &&
+        !effect_visibility::IntersectsView({0, 0, -10}, 1.0f, view, projection, depth),
+        "effects entirely offscreen or behind the camera are excluded");
+    check(effect_visibility::IntersectsView({28, 0, 38}, 3.0f, view, projection, depth) &&
+        !effect_visibility::IntersectsView({28, 0, 38}, 1.0f, view, projection, depth) &&
+        effect_visibility::IntersectsView({0, 0, 79}, 2.0f, view, projection, depth) &&
+        !effect_visibility::IntersectsView({0, 0, 80}, 2.0f, view, projection, depth),
+        "the effect extent is respected at side and far clipping planes");
+    view._11 = view._33 = 0.0f;
+    view._13 = 1.0f;
+    view._31 = -1.0f;
+    view._41 = 2099.0f;
+    view._43 = -2102.0f;
+    const WydVECTOR3 armiaLight{2120.66f, 2.2f, 2099.26f};
+    const bool from2102 = effect_visibility::IntersectsView(armiaLight, 1.0f, view, projection, depth);
+    view._43 = -2104.0f;
+    check(from2102 && effect_visibility::IntersectsView(armiaLight, 1.0f, view, projection, depth),
+        "Armia's purple light is kept at both positions with a rotated view");
+}
+
 std::filesystem::path ClientRoot()
 {
     const auto marker = std::filesystem::path("internal") / "render" / "effects";
@@ -442,6 +484,13 @@ void TestSourceContracts(int& checks, int& failures)
         "g_pObjectManager->DeleteObject(m_pSwingEffect[i]);"),
         "CS-087 live replacement retires the permanent glow before the trail");
     check(swing.find("m_dwOldTime") == std::string::npos, "no shared emitter timestamp remains");
+    const auto billboards = ReadSource("internal/render/effects/core/TMEffectBillBoard.cpp");
+    const auto billboardVisibility = Squeeze(source_contract::Method(billboards, "int TMEffectBillBoard::IsVisible()"));
+    const auto billboardDraw = Squeeze(source_contract::Method(billboards, "int TMEffectBillBoard::Render()"));
+    check(billboardVisibility.find("InFieldView({world._41,world._42,world._43},radius)") != std::string::npos &&
+        source_contract::InOrder(billboardDraw.find("m_dwKey!=TreeNode::m_VisualKey4"), billboardDraw.find("->DrawEffectQuad(")) &&
+        source_contract::InOrder(billboardDraw.find("if(IsVisible()==1)"), billboardDraw.find("->DrawEffectQuad(")),
+        "billboard draw uses the current view and retains the sector gate");
     const auto updateSkin = Squeeze(source_contract::Method(
         ReadSource("internal/render/effects/core/TMEffectSkinMesh.cpp"),
         "int TMEffectSkinMesh::FrameMove(unsigned int dwServerTime)"));
@@ -470,6 +519,7 @@ void TestSourceContracts(int& checks, int& failures)
 int RunEffectSafetyTests(int& checks)
 {
     int failures = 0;
+    TestFieldEffectRange(checks, failures);
     TestSwingEmitters(checks, failures);
     TestTiming(checks, failures);
     TestBounds(checks, failures);

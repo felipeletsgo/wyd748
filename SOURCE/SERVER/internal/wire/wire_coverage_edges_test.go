@@ -101,11 +101,6 @@ func TestAttackHitWideFlankZeroAndSkillHitsEdgeCases(t *testing.T) {
 		{ID: 1002, Damage: 240},
 		{ID: 1003, Damage: 360},
 	}
-	compactCapped := buildSkillHitsPacket(1, 10, 20, 11, 21, 100, 50, 7, 1, 2, 2, targets)
-	if ParseHeader(compactCapped).Type != OpAttackTwo || binary.LittleEndian.Uint16(compactCapped[14:16]) != 2 {
-		t.Fatalf("buildSkillHitsPacket did not cap targets to capacity 2: count=%d", binary.LittleEndian.Uint16(compactCapped[14:16]))
-	}
-
 	emptyWide := SkillHits(1, 10, 20, 11, 21, 100, 50, 7, 1, 2, 3, nil)
 	if len(emptyWide) != 96 || ParseHeader(emptyWide).Type != OpAttackMulti || binary.LittleEndian.Uint16(emptyWide[14:16]) != 0 {
 		t.Fatalf("SkillHits(empty) = len %d op 0x%x count=%d",
@@ -113,8 +108,10 @@ func TestAttackHitWideFlankZeroAndSkillHitsEdgeCases(t *testing.T) {
 	}
 
 	twoCapped := SkillHits(1, 10, 20, 11, 21, 100, 50, 7, 1, 2, 2, targets)
-	if ParseHeader(twoCapped).Type != OpAttackTwo || binary.LittleEndian.Uint32(twoCapped[56:60]) != 2 {
-		t.Fatalf("SkillHits(maxTargets=2) did not cap wide tail count to 2: %d", binary.LittleEndian.Uint32(twoCapped[56:60]))
+	if ParseHeader(twoCapped).Type != OpAttackTwo || binary.LittleEndian.Uint16(twoCapped[14:16]) != 2 ||
+		binary.LittleEndian.Uint32(twoCapped[56:60]) != 2 {
+		t.Fatalf("SkillHits(maxTargets=2) counts: native=%d wide=%d",
+			binary.LittleEndian.Uint16(twoCapped[14:16]), binary.LittleEndian.Uint32(twoCapped[56:60]))
 	}
 }
 

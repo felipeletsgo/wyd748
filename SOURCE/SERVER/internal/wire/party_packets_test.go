@@ -3,6 +3,8 @@ package wire
 import (
 	"encoding/binary"
 	"testing"
+
+	"wydgo/internal/model"
 )
 
 func TestPartyRequestLayout748(t *testing.T) {
@@ -28,5 +30,42 @@ func TestPartyMemberAndRemoveLayouts748(t *testing.T) {
 	if len(remove) != 16 || binary.LittleEndian.Uint16(remove[4:6]) != OpPartyRemove ||
 		binary.LittleEndian.Uint32(remove[12:16]) != 9 {
 		t.Fatalf("layout de remocao incorreto: %v", remove)
+	}
+}
+
+func TestPartyPacketsUseOneSignedHPScale(t *testing.T) {
+	for _, build := range []struct {
+		name   string
+		packet func(hp, maxHP uint32) []byte
+	}{
+		{name: "invitation", packet: func(hp, maxHP uint32) []byte {
+			return PartyRequest(7, "Leader", 2, 65, hp, maxHP, 8)
+		}},
+		{name: "roster", packet: func(hp, maxHP uint32) []byte {
+			return PartyMember(7, "Leader", 2, 0, 65, hp, maxHP)
+		}},
+	} {
+		t.Run(build.name, func(t *testing.T) {
+			for _, tc := range []struct {
+				name              string
+				hp, maxHP         uint32
+				wantHP, wantMaxHP int16
+			}{
+				{name: "unscaled threshold", hp: 31999, maxHP: 32000, wantHP: 31999, wantMaxHP: 32000},
+				{name: "threshold straddle", hp: 32000, maxHP: 32001, wantHP: 319, wantMaxHP: 320},
+				{name: "half at stat cap", hp: model.MaxScoreValue / 2, maxHP: model.MaxScoreValue, wantHP: 16383, wantMaxHP: 32767},
+				{name: "full at stat cap", hp: model.MaxScoreValue, maxHP: model.MaxScoreValue, wantHP: 32767, wantMaxHP: 32767},
+				{name: "empty HP at stat cap", maxHP: model.MaxScoreValue, wantMaxHP: 32767},
+			} {
+				t.Run(tc.name, func(t *testing.T) {
+					pkt := build.packet(tc.hp, tc.maxHP)
+					hp := int16(binary.LittleEndian.Uint16(pkt[18:20]))
+					maxHP := int16(binary.LittleEndian.Uint16(pkt[16:18]))
+					if hp != tc.wantHP || maxHP != tc.wantMaxHP {
+						t.Errorf("party health = %d/%d, want %d/%d", hp, maxHP, tc.wantHP, tc.wantMaxHP)
+					}
+				})
+			}
+		})
 	}
 }

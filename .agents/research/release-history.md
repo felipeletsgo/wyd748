@@ -3,6 +3,220 @@
 
 This archive preserves dated release and implementation records. Delivery and pending statements apply to each entry's date. Use [current state](../../DOCS/current-state.md) for the latest recorded baseline.
 
+## December 2026 release records
+
+### Patch 48202
+
+On 2026-12-03, the owner authorized publication, PostgreSQL registration update,
+and restart of both game channels and the player API. The patch was published
+and release `20261203T201602Z` activated.
+Both use protocol `748` and build `0x07480002`. The full-client baseline
+stays `48200`. The working-tree build used HEAD
+`95276538c09099b2e734415976987c6c707b4964` and excludes QA NPCs and client settings.
+
+- Client ZIP SHA-256 is `ae723eede94205b0cd81a0a60ae0d866de7ce2fbe17f0f681f0bd9e6191e3939`.
+- Installed `WYD.exe` SHA-256 is `fda91996176cb89f4dce993e21b89748494cca90038667368db6583351989104`.
+- Server archive SHA-256 is `c14e5036f393e601d45a71196091c1c51cc3534be09144ff4b66344c366bbe31`.
+- VPS staging verified all 7,770 archive files and the registration role.
+
+The client architecture, socket and both D3D11 WARP gates passed. The Go suite
+and vet passed. The portal build passed. The catalog test now includes the
+Unicornio exchange. The DA-01 selection harness expects the localized slot refusal.
+Before activation, both live channels accepted revision 2 through credential
+validation. See `admission-before.log`.
+
+Public HTTPS and HTTP feeds retained `48200` and `48201` and advertise `48202`.
+The downloaded HTTPS ZIP and its six entries match the local package.
+Both channels and the player API are active. The backup succeeded. Readiness
+passed and the three running binaries match the expected hashes. Each channel
+has one active game-process database row. The rollback release is
+`20261202T012101Z`. The previous registration function is saved in
+`/var/backups/wyd-go/registration/20261203T201602Z.sql`.
+
+The active PostgreSQL database retained OID `766632`, schema `22`, three accounts,
+and two characters through activation. The pre-reset recovery database remains
+available. The updated registration function retains the existing role permissions.
+The production transaction verified three bound rewards, rejected duplicate
+registration, and rolled back its own test row.
+
+Both public game ports rejected revision 1 with the update notice and took
+revision 2 through credential validation. A disposable account registered
+through the restricted database role authenticated on channel 1. Its initial
+account snapshot contained exactly the three starter Cargo entries. Channel 1
+acknowledged two character creations. Channel 2 returned both characters and
+the same Cargo after relogin. The PostgreSQL Cargo and item UIDs stayed the
+same. The disposable account and its related records were removed.
+
+See `build/client-7482/patch-48202/activation.log`, `postflight.log`,
+`public-verification.log`, `admission-after.log`, `cargo-live-final.log`, and
+`build/deploy/wyd-deploy-patch-48202/release-manifest.json`. Launcher
+extraction and manual gameplay acceptance remain pending.
+
+### Patch 48201
+
+On 2026-12-01, the owner authorized launcher publication and restart of both
+channels. The patch uses protocol 748, build `0x07480001`, and launcher display
+`7.48.201`. Both packages use working-tree inputs at HEAD
+`95276538c09099b2e734415976987c6c707b4964`.
+
+The Windows Release build passed its automated tests and both Direct3D 11
+WARP gates. The Go admission tests passed with matching client and server
+constants. The Linux amd64 game archive passed the VPS checksum and layout
+checks. See `build/client-7482/patch-48201-client-build.log`,
+`patch-48201-stage.log`, and `build/deploy/wyd-deploy-patch-48201/release-manifest.json`.
+
+Public HTTP and HTTPS launcher feeds retained `48200` and advertised `48201`.
+The downloaded ZIP and five entries matched the local package. The ZIP SHA-256 is
+`adf75016ebab8370df45907fb17b1d08e39132c3aa72263358083176f2447765`.
+The `WYD.exe` SHA-256 is
+`cb3f6d8470284dc0db01397cc7d0671ffb4e4ce395d6259887db58bcb173114d`.
+See the per-entry manifest `build/client-7482/patch-48201-client.json`.
+
+After the owner authorized closing the local client, both game ports drained.
+The backup service succeeded and the update activated release `20261202T012101Z`.
+Both channel processes restarted and served the new binary. Channel PIDs are
+`1752031` and `1752032`. The player API kept PID
+`1708012`. The running game SHA-256 is
+`e805805eea369b935abc781927ae27aa8c0d5eda6abf3b43469c209cf918a7b6`.
+Readiness passed and the rollback release remains `20261201T204901Z`.
+
+The PostgreSQL database kept OID `766632`, schema v22, three accounts, and two
+characters. Each channel held one game-process row. The pre-reset recovery
+database remains available. Both public game ports rejected build `0x07480000`
+and let `0x07480001` reach credential validation with synthetic credentials.
+See `build/client-7482/patch-48201-activation.log`, `patch-48201-postflight.log`,
+and `patch-48201-admission.log`. Launcher extraction and gameplay acceptance
+remain pending.
+
+### VPS activation of 7.48.2
+
+On 2026-12-01, the owner authorized publishing the current Drive ZIP and
+restarting both channels with a fresh database. The downloaded ZIP was
+261,362,963 bytes, with SHA-256
+`331ccfe480143cfa20921c02007ca0dd50ecb54aa3ba16644c1b8ae2370bc94d`.
+The public download and manifest served the accepted link. The public HTTP
+and HTTPS feeds matched baseline `48200`. The old feed and patch ZIPs are
+in `/srv/wyd-go/patch-archive/20261201T204916Z`.
+
+Release `20261201T204901Z` is active. Channel PIDs are `1708010` and
+`1708011`. Player API PID is `1708012`. Both public TCP ports are reachable,
+and the public player API returned HTTP 200 for readiness. The running game
+SHA-256 is `35d9f48fa43798c8d2a66722a7371367ec513b162031b498eba12dbf2453224d`.
+Both channels rejected retired build `0x02EC0076` and accepted build
+`0x07480000` through credential validation. These probes used synthetic
+credentials. Launcher extraction, real login, and gameplay remain pending.
+
+Both channels connect to `wydgo` on PostgreSQL 18.6. Schema v22 held zero
+accounts and characters at cutover and at the subsequent check. The original
+database kept its OID and schema v20 under `wydgo_before_7482_20261201`.
+Counts matched before and after the switch at 43 accounts and 57 characters.
+The backup archive `/var/backups/wyd-go/cutover-7482-20261201/pre-reset.dump`
+passed archive listing and full decoding. Its SHA-256 is
+`6063b938467f6cd7593ff43cd9e49e60d599497460836d96efef8b585e441118`.
+
+Recovery requires the preserved v20 database and release `20261121T172301Z`.
+Restore the matching feed from the patch archive. The previous guild export
+is in the protected backup directory. The two old guild marks are in
+`/var/lib/wyd-go-guildmark.pre-7482-20261201`. The daily backup timer is active.
+See `build/client-7482/activation.log`, `cutover-postflight.log`, and
+`live-client-manifest.json` under the same directory.
+
+### Full-client candidate 7.48.2
+
+The [activation record](#vps-activation-of-7482) supersedes the delivery status
+below.
+
+On 2026-12-01, the owner selected 7.48.2 as the next full-client baseline.
+The build uses protocol `748`, new admission identity `0x07480000`, and
+launcher counter `48200`. The native launcher displays `7.48.200`. The
+contract tests matched both source constants and verified that the login gate
+rejects both retired prefixes before authentication. The full Go suite and
+`go vet` passed.
+
+The Windows Release build passed the client gates, including Direct3D 11 WARP.
+The build helper verified all 8,489 files in the archive and staging folder.
+The `WYD.exe` SHA-256 is
+`6ecf054ab4a4c3fc207963d353e5b59e83571ecbdc4b041c3d2d8f11efac2c26`.
+The Linux amd64 executable SHA-256 is
+`8500bd2d89b6a7ee848de96ab4913a9ae32a768278c33fac6607f3d872faa783`.
+Build and file receipts are under `build/client-7482/` at working-tree base
+`95276538c09099b2e734415976987c6c707b4964`.
+
+The external full-client download, live feed reset, and two-channel activation
+remain pending. No live restart or in-game client acceptance was performed.
+
+Authorized cleanup removed 96 retired VPS releases. Free inodes increased from
+3,560 to 2,203,850. Four releases remain: the active release `20261121T172301Z`,
+rollback `20261121T171126Z`, shared database files in `20261113T040547Z`, and
+the running log reader in `20261102T233404Z`. Both channel PIDs stayed the
+same, both readiness endpoints returned HTTP 200, and the feed still ended at
+`48118`. The final snapshot is in `build/client-7482/vps-retention.log`.
+
+### PostgreSQL v22 beta candidate for 7.48.2
+
+The source installs schema v22 in one transaction on an empty database. It
+removes old instance and guild conversions and the instance rollback export.
+The portal still reads the guild projection. Startup rejects an older schema
+before claiming channel ownership.
+
+PostgreSQL 18.6 checks verified empty installation, concurrent startup, DDL
+rollback and retry, and refusal of old and unversioned data. Two standalone
+processes restored their own instance rows after restart. The maintenance and
+portal tests verified shared state, registration, and read permissions.
+The full Go suite with the isolated PostgreSQL database, `go vet`, and the
+focused race checks passed. The portal build, check, and 117 tests passed.
+Evidence is under `build/postgres-beta-baseline/` and `build/client-7482/`.
+
+The Drive response matched all 8,489 expected client files. It also contained
+`client-debug.log` and `clientlogs.log`, which are outside the clean package.
+The owner approved the current archive, including these files. The log scan
+found no credential or account values. The prepared site manifest records
+the downloaded size of 261,362,963 bytes and its SHA-256. See
+`build/client-7482/external-receipt.json`.
+
+The owner approved a fresh v22 database with zero accounts and characters.
+Keep the v20 database for recovery. Await the owner's publication and restart
+signal. The live site manifest and launcher feed remain at their prior releases.
+
+The working-tree VPS package contains 7,767 files with verified hashes.
+Archive SHA-256 is
+`158d39ec1b59093263a5ca287c5b6cd3f7027516f9f99a4b05c0cf73e019d02a`.
+The VPS verified the archive in `/tmp/wyd-deploy-7482-beta-20261201T190659Z`.
+The prepared `48200` feed is staged there. Both game services and the player
+API stayed active on release `20261121T172301Z`. See
+`build/client-7482/vps-stage.log`.
+
+The accepted Drive archive supersedes that candidate's download receipt.
+The portal build and two focused tests passed. The new package changes four
+portal files and preserves the verified game payload. The VPS verified it in
+`/tmp/wyd-deploy-7482-drive-20261201T193125Z` with archive SHA-256
+`7f6dbf7d7ab6b976f986488ea4b12e67ceb95db0e5d862a34cd452278a914c2b`.
+See `build/client-7482/vps-drive-stage.log`. Publication and restart are pending.
+
+### Client 7.48.118 and server candidate
+
+On 2026-12-01, the VPS published patch `48118` from the working tree at
+`95276538c09099b2e734415976987c6c707b4964`. HTTP and HTTPS served the feed
+and the 12-entry ZIP with matching hashes. The ZIP SHA-256 is
+`00de415204c6e27dda4502a230ec33672906cd7b757662666882517e6c8a50f1`.
+The full-client download remains on its existing external host.
+
+The Linux amd64 package passed archive and configuration checks. Its
+SHA-256 is `44b21e6ee1814883308aaca68040a8ffb8a41b11e188bedc36e9c3af772dafdc`.
+Both channels used the same PostgreSQL 18.6 database. Its per-channel global
+rows matched the legacy export, which contained zero rooms. An isolated
+restore of `wydgo-20261201T041949Z.dump` passed the game-role write and reopen
+checks with 41 restored accounts.
+
+The first activation stopped before the symlink switch. The filesystem ran
+out of inodes while extracting the release. Removing the partial extraction
+restored 3,560 free inodes. Release `20261121T172301Z` and schema v20 stayed
+active. The previous rollback remains `20261121T171126Z`. The site manifest
+still reported 7.48.117 after the failed attempt. The verified package is
+staged for the next attempt. Launcher extraction and gameplay are pending.
+
+Local receipts are under `build/wyd-deploy-748118-20261201T180359Z-checks/`.
+
 ## November 2026 release records
 
 The following entries preserve earlier release and acceptance snapshots. Use the

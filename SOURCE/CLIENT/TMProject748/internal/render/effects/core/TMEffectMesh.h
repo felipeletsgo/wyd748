@@ -17,7 +17,6 @@ public:
     // Atualiza a cor ARGB e os canais usados durante Render.
     void SetColor(unsigned int dwColor);
     int IsVisible() override;
-    int IsInView();
 
 public:
     // m_pMesh pode ser nulo se o recurso não carregar; consumidores devem usar

@@ -71,6 +71,7 @@ _NN_CombineFailed	The Arcana composition failed.
 
 # celestial_capsule.go
 _WG_Only_Celestial_Can_Use_Empty_Spirits	Only a Celestial can use an empty Spirit's Seal.
+_WG_Move_Filled_Spirits_Seals_To_Cargo	Move filled Spirit's Seals to Cargo before sealing this character.
 _WG_Character_Already_Sealed	This character is already sealed.
 _WG_No_Capsule_Identifiers_Available	No capsule identifiers are available.
 _WG_Cargo_Full	Your Cargo is full.
@@ -246,6 +247,7 @@ _WG_Auto_Trade_Can_Only_Opened_Armia	Auto Trade can only be opened in Armia.
 _WG_There_No_Free_Space_Shop_Area	There is no free space for the shop in this area.
 _WG_Shop_ID_Already_Use_Try_Again	That shop ID is already in use. Try again.
 _WG_Auto_Trade_Opened_Armia_Free_Play	Auto Trade opened in Armia. You are free to play.
+_WG_Cannot_Buy_From_Own_Shop	You cannot buy from your own shop.
 _WG_Purchase_Could_Not_Saved_No_Items	The purchase could not be saved. No items or gold were transferred.
 _WG_Save_Failed_Purchase_Was_Not_Applied	Save failed. The purchase was not applied.
 _WG_Item_D_Purchased_D_Gold	Item %d purchased for %d gold.
@@ -301,6 +303,8 @@ _WG_Cannot_Recruit_Yourself	You cannot recruit yourself.
 _WG_Only_Guild_Leader_Or_Sub_Leader	Only a guild leader or sub-leader can recruit.
 _WG_Only_Guild_Leader_Can_Use_Recruitment	Only the guild leader can use this recruitment type.
 _WG_Guild_Has_Reached_Its_Member_Limit	Your guild has reached its member limit.
+_WG_Guild_Kingdom_Account_Limit	Kingdom change needs %d accounts or fewer. Members or their trade partners count.
+_WG_Guild_Kingdom_Change_In_Progress	Your guild is changing kingdoms. Select your character again in a moment.
 _WG_Sub_Leader_Slot_D_Already_Taken	Sub-leader slot %d is already taken.
 _WG_Guild_Recruitment_Unavailable_Sunday	Guild recruitment is unavailable on Sunday.
 _WG_Need_D_Gold_Recruit	You need %d gold to recruit.
@@ -355,6 +359,8 @@ _WG_TOTO_Ticket_Could_Not_Created	The TOTO ticket could not be created.
 _WG_TOTO_Purchase_Could_Not_Submitted_Please	The TOTO purchase could not be submitted. Please try again.
 _WG_TOTO_Purchase_Could_Not_Completed	The TOTO purchase could not be completed.
 _WG_Filled_Spirits_Seal_Cannot_Sold	A filled Spirit's Seal cannot be sold.
+_WG_Account_Bound_Cannot_Sell	This account-bound item cannot be sold.
+_WG_Account_Bound_Cannot_Drop	This account-bound item cannot be dropped.
 _NN_Cant_get_more_than_2G	You cannot carry any more gold.
 _WG_Sale_Could_Not_Submitted_Please_Try	The sale could not be submitted. Please try again.
 _WG_Move_Closer_Warehouse_Drop_Cargo_Items	Move closer to the Warehouse to drop Cargo items.
@@ -496,6 +502,13 @@ _WG_Quest_Destination_Unavailable	The quest destination is unavailable.
 _WG_Do_Not_Have_Required_Items	You do not have the required items.
 _WG_Do_Not_Have_Enough_Entries	You do not have enough entries.
 _WG_Have_Nothing_Equipped_Improve	You have nothing equipped to improve.
+_WG_Trainer_Weapon_Above_Limit	The trainer can only refine weapons up to +6.
+_WG_Trainer_Weapon_No_Bonus_Space	This weapon has no room for the training bonus.
+_WG_Unicorn_Requires_Starter_Weapon	Equip a supported +6 starter weapon to exchange it.
+_WG_Unicorn_Exchange_Complete	Your Sephira weapon is in your inventory.
+_WG_Unicorn_Equip_And_Leave_Space	Equip your +6 starter weapon and leave one inventory slot free.
+_WG_Unicorn_Preserve_Weapon_Bonuses	Your Sephira weapon will keep your refinement and bonuses.
+_WG_Orc_Emblem_Reward	You received the Lovers' Amulet.
 _WG_Save_Failed_Quest_Was_Not_Completed	Save failed. The quest was not completed.
 
 # quest_rewards.go
@@ -602,6 +615,7 @@ _WG_Colosseum_Next_Wave	Next wave: %d/5. Countdown: %d seconds.
 _WG_Colosseum_Wave_Begun	Colosseum %c: wave %d/5 has begun.
 _WG_Colosseum_Started	Colosseum %c has started. Entrance gates are now closed.
 _WG_Colosseum_Combat_Begun	Colosseum %c: combat has begun! Wave 1/5 is now active.
+_WG_Colosseum_Entry_Credit_Saved	Your elixir credit is saved for your next Colosseum A entry.
 _WG_Killer_Mob	mob
 _WG_Killer_Player	player
 _WG_Killed_By	!You were killed by %s %q.
@@ -841,6 +855,7 @@ _WG_City_War_Request_Expired_Speak_Collector	The city-war request expired. Speak
 _WG_City_War_Target_Changed_Speak_Collector	The city-war target changed. Speak to the collector again.
 _WG_Unknown_Item_Cannot_Traded	An unknown item cannot be traded.
 _NN_NOT_TRANSITEM	This item cannot be traded.
+_WG_Bound_Spirits_Seal_Cannot_Trade	A Spirit's Seal with account-bound items cannot be traded.
 _WG_Spirits_Seal_Has_No_Valid_Identity	The Spirit's Seal has no valid identity.
 _WG_Same_Spirits_Seal_Was_Offered_More	The same Spirit's Seal was offered more than once.
 
@@ -852,6 +867,7 @@ _WG_Mystic_Land_Claimed	You have already received your Mystic Land reward.
 _WG_Mystic_Land_Reward	You received an amulet with two random bonuses.
 _WG_Crystal_Weapon_Requirements	Bring one crystal of each of the seven types and equip a weapon.
 _WG_Crystal_Weapon_Rejected	This weapon cannot receive crystal bonuses.
+_WG_Crystal_Weapon_Buff_Rejected	Magic Weapon cannot be applied while your current effects are active.
 _WG_Crystal_Weapon_Success	Your weapon received new random bonuses. The crystals were consumed.
 _WG_Map_Fragments_Converted	Your incomplete treasure map fragments were converted.
 _WG_Service_Not_Available_Yet	This service is not available yet. Your items have been preserved.
@@ -911,6 +927,12 @@ _WG_Dead_Do_Not_Rest_Here_I	The dead do not rest here. I will open the way while
 _WG_Something_Stirs_Beneath_Graves_Worshipper_Calls	Something stirs beneath the graves. A worshipper calls to it. Hurry.
 _WG_Do_Not_Pity_Spirits_Friend_Pity	Do not pity the spirits, friend. Pity whoever wakes them.
 _WG_Kibita_Citizenship_Costs_Gold	Kibita: citizenship costs 400,000 gold.
+_WG_Citizenship_Requires_Gold	You need %d gold to become a citizen.
+_WG_Perzen_Requires_Normal_Bead	Bring Perzen one Game Room Bead (Normal).
+_WG_Perzen_Requires_Mystic_Bead	Bring Perzen one Game Room Bead (Mystic).
+_WG_Perzen_Requires_Arcane_Bead	Bring Perzen one Game Room Bead (Arcane).
+_WG_Perzen_Maximum_Level	This Perzen exchange is available through level %d.
+_WG_Perzen_Exchange_Unavailable	This Perzen exchange is unavailable.
 _WG_Now_Citizen_Drop_Bonus_Active	You are now a citizen. Drop bonus active.
 _WG_Kibita_Cannot_Become_Citizen_Right_Now	Kibita: you cannot become a citizen right now.
 _WG_Citizen_Kingdom_Never_Stranger_Anywhere	A citizen of this kingdom is never a stranger anywhere in it.
@@ -1143,6 +1165,8 @@ _WG_Nightmare_Protected_NPC_ID_Twice	A Nightmare protected NPC ID was allocated 
 _WG_City_War_Status	%d %s: owner=%d challenger=%d bid=%d victories=%d
 _WG_Roll_Success	Success: %d/%d
 _WG_Roll_Fail	Fail: %d/%d
+_WG_Arch_Stone_Conversion_Success	Conversion succeeded. Roll %d. Chance %d%%.
+_WG_Arch_Stone_Conversion_Fail	Conversion failed. Roll %d. Chance %d%%.
 _WG_Roll_Penalty_Success	Penalty Success: %d/%d
 _WG_Roll_Penalty_Fail	Penalty Fail: %d/%d
 
@@ -1158,3 +1182,4 @@ _WG_Crystal_Event_Victory	All the crystals have shattered.
 _WG_Remove_Helmet_Before_Celestial	Remove your helmet before becoming Celestial.
 _WG_Fury_Unlock_Failed	The Fury Stone failed to unlock level 90.
 _WG_Equip_Arcana_Base_Cythera	Equip a Cythera eligible for Arcana.
+_WG_Bargain_Not_Enough_Mana	You need more mana to use Bargain.

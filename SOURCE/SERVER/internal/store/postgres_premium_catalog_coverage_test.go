@@ -2,6 +2,8 @@ package store
 
 import (
 	"context"
+	"errors"
+	"math"
 	"strings"
 	"testing"
 
@@ -35,10 +37,21 @@ func TestSavePremiumCatalogReportsClosedPoolAndVersionExhaustion(t *testing.T) {
 
 	st, ctx := newIsolatedPostgresStoreForCoverage(t)
 	if _, err := st.pool.Exec(ctx, `INSERT INTO premium_shop(singleton,version,entries,updated_by)
-		VALUES(true,4294967295,'[]'::jsonb,'coverage')`); err != nil {
+		VALUES(true,$1,'[]'::jsonb,'coverage')`, int64(math.MaxUint32-1)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.SavePremiumCatalog(ctx, ^uint32(0), []PremiumCatalogEntry{}, "staff"); err == nil || !strings.Contains(err.Error(), "version exhausted") {
+	last, err := st.SavePremiumCatalog(ctx, math.MaxUint32-1, nil, "last-editor")
+	if err != nil || last.Version != math.MaxUint32 {
+		t.Fatalf("save at last supported revision returned %+v %v", last, err)
+	}
+	if _, err := st.SavePremiumCatalog(ctx, math.MaxUint32, nil, "staff"); !errors.Is(err, ErrPremiumCatalogExhausted) {
 		t.Fatalf("SavePremiumCatalog() error = %v, want version exhaustion", err)
+	}
+	catalog, err := st.LoadPremiumCatalog(ctx)
+	if err != nil || catalog.Version != math.MaxUint32 || catalog.UpdatedBy != "last-editor" || !catalog.UpdatedAt.Equal(last.UpdatedAt) {
+		t.Fatalf("exhausted edit modified the catalog: %+v %v", catalog, err)
+	}
+	if _, err := st.SavePremiumCatalog(ctx, math.MaxUint32-1, nil, "staff"); !errors.Is(err, ErrPremiumCatalogStale) {
+		t.Fatalf("stale revision at the boundary returned %v", err)
 	}
 }

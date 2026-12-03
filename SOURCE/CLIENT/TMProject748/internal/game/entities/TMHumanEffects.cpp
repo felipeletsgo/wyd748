@@ -12,7 +12,6 @@
 #include "TMEffectMesh.h"
 #include "TMEffectMeshRotate.h"
 #include "TMEffectSkinMesh.h"
-#include "TMButterFly.h"
 #include "TMShade.h"
 #include "TMEffectSWSwing.h"
 #include "ObjectManager.h"
@@ -90,6 +89,13 @@ void RestoreShownEffects(TMHuman& human, bool buffsHidden)
         Show(human.m_pSoul[i]->m_pBillBoard);
     }
 }
+}
+
+bool effect_visibility::HidesAttachment(const TMHuman& owner, bool hideWithBuffs)
+{
+    const bool localActor = g_pCurrentScene && g_pCurrentScene->m_pMyHuman == &owner;
+    return HidesActorEffects(owner.m_cHide, owner.m_cShadow, localActor) ||
+        (hideWithBuffs && HidesBuffEffects(g_bHideSkillBuffEffect, g_bHideSkillBuffEffect2));
 }
 
 void TMHuman::RenderEffect()
@@ -301,7 +307,7 @@ void TMHuman::RenderEffect()
     {
         RenderEffect_LegendBeriel(dwServerTime);
     }
-    else if (m_nClass == 67)
+    else if (m_nClass == beriel_aura::kGuardClass)
     {
         RenderEffect_LegendBerielKeeper(dwServerTime);
     }
@@ -384,17 +390,10 @@ void TMHuman::FrameMoveEffect(unsigned int dwServerTime)
             m_pSkillAmp->m_bShow = 0;
         if (m_pChargeEnergy)
             m_pChargeEnergy->m_bShow = 0;
-        if (m_pProtector)
-            m_pProtector->m_bVisible = 0;
         if (m_pSoul[0])
             m_pSoul[0]->m_bShow = 0;
         if (m_pSoul[1])
             m_pSoul[1]->m_bShow = 0;
-        for (int j = 0; j < 4; ++j)
-        {
-            if (m_pFly[j])
-                m_pFly[j]->m_bVisible = 0;
-        }
         if (m_pSkinMesh->m_pSwingEffect[0])
         {
             m_pSkinMesh->m_pSwingEffect[0]->m_nHandEffect = 0;
@@ -611,18 +610,19 @@ void TMHuman::FrameMoveEffect(unsigned int dwServerTime)
 
     if (!g_bHideSkillBuffEffect && m_cDodge == 1 && (m_eMotion == ECHAR_MOTION::ECMOTION_WALK || m_eMotion == ECHAR_MOTION::ECMOTION_RUN) && dwServerTime - m_dwDodgeTime > 80)
     {
+        const auto* mount = m_cMount > 0 ? m_pMount : nullptr;
         bool bExpand = false;
         if (m_nClass == 4 || m_nClass == 8)
             bExpand = true;
 
         auto pEffect = new TMEffectSkinMesh(m_nSkinMeshType, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, 0, nullptr);
-        if (m_cMount > 0 && m_pMount)
+        if (mount)
         {
             bExpand = false;
             pEffect->m_nSkinMeshType = m_nMountSkinMeshType;
             memcpy(&pEffect->m_stLookInfo, &m_stMountLook, sizeof(pEffect->m_stLookInfo));
-            pEffect->m_fScale = m_fScale;
-            pEffect->InitPosition(m_pMount->m_vPosition.x, m_fHeight + 0.1f, m_pMount->m_vPosition.z);
+            pEffect->m_fScale = mount->m_vScale.x;
+            pEffect->InitPosition(mount->m_vPosition.x, m_fHeight + 0.1f, mount->m_vPosition.z);
         }
         else
         {
@@ -646,12 +646,12 @@ void TMHuman::FrameMoveEffect(unsigned int dwServerTime)
         pEffect->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
         pEffect->m_pSkinMesh->SetAnimation(afterimage_clip::Body(g_MobAniTable, MeshManager::m_sAnimationArray,
             m_nSkinMeshType, m_nWeaponTypeIndex, (int)m_eMotion));
-        if (m_cMount > 0 && m_pMount && pEffect->m_pSkinMesh)
+        if (mount && pEffect->m_pSkinMesh)
         {
             pEffect->m_pSkinMesh->SetAnimation(g_MobAniTable[m_nMountSkinMeshType].dwAniTable[3]);
         }
 
-        pEffect->m_pSkinMesh->m_dwFPS = m_pSkinMesh->m_dwFPS;
+        pEffect->m_pSkinMesh->m_dwFPS = mount ? mount->m_dwFPS : m_pSkinMesh->m_dwFPS;
         pEffect->m_nMotionType = 0;
         g_pCurrentScene->m_pEffectContainer->AddChild(pEffect);
         m_dwDodgeTime = dwServerTime;
@@ -948,6 +948,7 @@ void TMHuman::FrameMoveEffect(unsigned int dwServerTime)
             if (!m_pSoul[i])
             {
                 m_pSoul[i] = new TMEffectMeshRotate({ m_vecPosition.x, (float)(m_fHeight + 0.80000001f) + (float)((float)i * 0.2f), m_vecPosition.y }, 1, this, 1, 0);
+                m_pSoul[i]->m_bShow = !buffsHidden;
 
                 if (m_cMount == 1)
                     m_pSoul[i]->m_vecPosition = { m_vecSkinPos.x, ((TMHuman::m_vecPickSize[m_nSkinMeshType].y * m_fScale) / 2.0f + m_vecSkinPos.y) - 0.30000001f, m_vecSkinPos.z };
@@ -1273,10 +1274,6 @@ ExtractedFlow TMHuman::UpdateHiddenEffects()
             m_pSoul[1]->m_pBillBoard->m_bShow = 0;
             m_pSoul[1]->m_bShow = 0;
         }
-        if (m_pProtector)
-            m_pProtector->m_bVisible = 0;
-        if (m_pFamiliar)
-            m_pFamiliar->m_bVisible = 0;
         for (int i = 0; i < 7; ++i)
         {
             if (m_pEyeFire[i])
@@ -1285,11 +1282,6 @@ ExtractedFlow TMHuman::UpdateHiddenEffects()
                 m_pEyeFire2[i]->m_bShow = 0;
             if (m_pRotateBone[i])
                 m_pRotateBone[i]->m_bShow = 0;
-        }
-        for (int i = 0; i < 4; ++i)
-        {
-            if (m_pFly[i])
-                m_pFly[i]->m_bVisible = 0;
         }
         for (int i = 0; i < 5; ++i)
         {
@@ -2029,6 +2021,11 @@ void TMHuman::PlayEffectEvent(unsigned int& dwServerTime, TMFieldScene*& pScene)
             {
                 if (m_stEffectEvent.pTarget)
                 {
+                    const auto* mount = m_cMount > 0 ? m_pMount : nullptr;
+                    const int clip = mount ? mount->m_nAniIndex : afterimage_clip::Body(
+                        g_MobAniTable, MeshManager::m_sAnimationArray, m_nSkinMeshType, m_nWeaponTypeIndex, (int)m_eMotion);
+                    const auto frameInterval = mount ? mount->m_dwFPS : m_pSkinMesh->m_dwFPS;
+
                     for (int i = 0; i < 5; i++)
                     {
                         bool bExpand = false;
@@ -2040,7 +2037,7 @@ void TMHuman::PlayEffectEvent(unsigned int& dwServerTime, TMFieldScene*& pScene)
                             0, nullptr);
 
                         pEffect->m_fScale = m_fScale;
-                        if (m_cMount > 0 && m_pMount)
+                        if (mount)
                         {
                             bExpand = false;
                             memcpy(&pEffect->m_stLookInfo, &m_stMountLook, sizeof(pEffect->m_stLookInfo));
@@ -2065,8 +2062,8 @@ void TMHuman::PlayEffectEvent(unsigned int& dwServerTime, TMFieldScene*& pScene)
                         pEffect->m_fStartAngle = m_fAngle;
                         pEffect->m_fAngle = pEffect->m_fStartAngle;
                         pEffect->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
-                        pEffect->m_pSkinMesh->SetAnimation(afterimage_clip::Body(g_MobAniTable, MeshManager::m_sAnimationArray, m_nSkinMeshType, m_nWeaponTypeIndex, (int)m_eMotion));
-                        pEffect->m_pSkinMesh->m_dwFPS = m_pSkinMesh->m_dwFPS;
+                        pEffect->m_pSkinMesh->SetAnimation(clip);
+                        pEffect->m_pSkinMesh->m_dwFPS = frameInterval;
                         pEffect->m_nMotionType = 6;
                         g_pCurrentScene->m_pEffectContainer->AddChild(pEffect);
                     }
@@ -2076,6 +2073,7 @@ void TMHuman::PlayEffectEvent(unsigned int& dwServerTime, TMFieldScene*& pScene)
             }
             else if (m_stEffectEvent.sEffectIndex == 89 && m_pSkinMesh)
             {
+                const auto* mount = m_cMount > 0 ? m_pMount : nullptr;
                 for (int i = 0; i < 5; i++)
                 {
                     bool bExpand = false;
@@ -2083,13 +2081,13 @@ void TMHuman::PlayEffectEvent(unsigned int& dwServerTime, TMFieldScene*& pScene)
                         bExpand = true;
 
                     auto pEffect = new TMEffectSkinMesh(m_nSkinMeshType, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, 0, nullptr);
-                    if (m_cMount > 0 && m_pMount)
+                    if (mount)
                     {
                         bExpand = false;
                         pEffect->m_nSkinMeshType = m_nMountSkinMeshType;
                         memcpy(&pEffect->m_stLookInfo, &m_stMountLook, sizeof(pEffect->m_stLookInfo));
-                        pEffect->m_fScale = m_fScale;
-                        pEffect->InitPosition(m_pMount->m_vPosition.x, m_fHeight + 0.1f, m_pMount->m_vPosition.z);
+                        pEffect->m_fScale = mount->m_vScale.x;
+                        pEffect->InitPosition(mount->m_vPosition.x, m_fHeight + 0.1f, mount->m_vPosition.z);
                     }
                     else
                     {
@@ -2112,12 +2110,12 @@ void TMHuman::PlayEffectEvent(unsigned int& dwServerTime, TMFieldScene*& pScene)
                     pEffect->m_fAngle = pEffect->m_fStartAngle;
                     pEffect->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
                     pEffect->m_pSkinMesh->SetAnimation(afterimage_clip::Body(g_MobAniTable, MeshManager::m_sAnimationArray, m_nSkinMeshType, m_nWeaponTypeIndex, (int)m_eMotion));
-                    if (m_cMount > 0 && m_pMount && pEffect->m_pSkinMesh)
+                    if (mount && pEffect->m_pSkinMesh)
                     {
                         pEffect->m_pSkinMesh->SetAnimation(g_MobAniTable[m_nMountSkinMeshType].dwAniTable[3]);
                     }
 
-                    pEffect->m_pSkinMesh->m_dwFPS = m_pSkinMesh->m_dwFPS;
+                    pEffect->m_pSkinMesh->m_dwFPS = mount ? mount->m_dwFPS : m_pSkinMesh->m_dwFPS;
                     pEffect->m_nMotionType = 0;
                     g_pCurrentScene->m_pEffectContainer->AddChild(pEffect);
                 }
@@ -2736,21 +2734,6 @@ void TMHuman::RenderEffect_Khepra(unsigned int dwServerTime)
 void TMHuman::RenderEffect_LegendBerielKeeper(unsigned int dwServerTime)
 {for (unsigned int emission = m_monsterEmission.Steps(dwServerTime, m_bVisible == 1); emission; --emission)
 {
-
-    // The darkness aura (boss light, dungeon light, no weather) only reaches a
-    // local player near this guard; TMFieldScene::FrameMove restores the scene
-    // once no guard refreshes it.
-    TMHuman* pMyHuman = g_pCurrentScene->m_pMyHuman;
-    if (g_pCurrentScene->GetSceneType() == ESCENE_TYPE::ESCENE_FIELD && pMyHuman &&
-        beriel_aura::InRange(m_vecPosition.x - pMyHuman->m_vecPosition.x,
-            m_vecPosition.y - pMyHuman->m_vecPosition.y))
-    {
-        auto pField = static_cast<TMFieldScene*>(g_pCurrentScene);
-        pField->m_berielAura.Refresh(dwServerTime);
-        pField->m_bShowBoss = 1;
-        g_nWeather = pField->m_berielAura.Effective();
-        RenderDevice::m_bDungeon = 1;
-    }
 
     if ((dwServerTime - m_dwGolemDustTime) > 100)
     {

@@ -5,7 +5,7 @@ Canonical topics and historical routes come from the [topic catalog](documentati
 Use canonical documents for current guidance. Historical records link to their current owner.
 Assets and binary dumps are not documents. Optional native evidence in `references/` is local-only and ignored by Git.
 
-Markdown documents: 231.
+Markdown documents: 235.
 
 | Document | Type |
 | --- | --- |
@@ -18,6 +18,8 @@ Markdown documents: 231.
 | [.agents/handoffs/TEMPLATE.md](<../.agents/handoffs/TEMPLATE.md>) | Historical continuity |
 | [.agents/handoffs/tmproject-architecture.md](<../.agents/handoffs/tmproject-architecture.md>) | Historical continuity |
 | [.agents/research/client748-audit-reconciliation-2026-11-26.md](<../.agents/research/client748-audit-reconciliation-2026-11-26.md>) | Research evidence |
+| [.agents/research/client748-dx11-audit-2026-11-30.md](<../.agents/research/client748-dx11-audit-2026-11-30.md>) | Research evidence |
+| [.agents/research/client748-eternal-patch-7817-comparison.md](<../.agents/research/client748-eternal-patch-7817-comparison.md>) | Research evidence |
 | [.agents/research/client748-source-audit-2026-11-27.md](<../.agents/research/client748-source-audit-2026-11-27.md>) | Research evidence |
 | [.agents/research/client748/flows/combat/bm-summon-attacks.md](<../.agents/research/client748/flows/combat/bm-summon-attacks.md>) | Research evidence |
 | [.agents/research/client748/flows/combat/persistent-buff-visuals.md](<../.agents/research/client748/flows/combat/persistent-buff-visuals.md>) | Research evidence |
@@ -123,6 +125,7 @@ Markdown documents: 231.
 | [.agents/research/client748/flows/ui/score-button-hold-repeat.md](<../.agents/research/client748/flows/ui/score-button-hold-repeat.md>) | Research evidence |
 | [.agents/research/client748/flows/ui/score-hud-shortcut-counters-exp.md](<../.agents/research/client748/flows/ui/score-hud-shortcut-counters-exp.md>) | Research evidence |
 | [.agents/research/client748/flows/ui/screenshot-capture.md](<../.agents/research/client748/flows/ui/screenshot-capture.md>) | Research evidence |
+| [.agents/research/client748/flows/ui/secondary-hand-weapon-drop.md](<../.agents/research/client748/flows/ui/secondary-hand-weapon-drop.md>) | Research evidence |
 | [.agents/research/client748/flows/ui/select-character-delete-password.md](<../.agents/research/client748/flows/ui/select-character-delete-password.md>) | Research evidence |
 | [.agents/research/client748/flows/ui/select-character-exp-threshold.md](<../.agents/research/client748/flows/ui/select-character-exp-threshold.md>) | Research evidence |
 | [.agents/research/client748/flows/ui/select-character-layout.md](<../.agents/research/client748/flows/ui/select-character-layout.md>) | Research evidence |
@@ -164,6 +167,7 @@ Markdown documents: 231.
 | [.agents/skills/wyd-client748-research/SKILL.md](<../.agents/skills/wyd-client748-research/SKILL.md>) | Active skill |
 | [.agents/skills/wyd-release/SKILL.md](<../.agents/skills/wyd-release/SKILL.md>) | Active skill |
 | [.agents/skills/wydgo748-feature/references/audit.md](<../.agents/skills/wydgo748-feature/references/audit.md>) | Operational reference |
+| [.agents/skills/wydgo748-feature/references/client-dx11.md](<../.agents/skills/wydgo748-feature/references/client-dx11.md>) | Operational reference |
 | [.agents/skills/wydgo748-feature/references/client-ui-748.md](<../.agents/skills/wydgo748-feature/references/client-ui-748.md>) | Operational reference |
 | [.agents/skills/wydgo748-feature/references/emulator-contracts.md](<../.agents/skills/wydgo748-feature/references/emulator-contracts.md>) | Operational reference |
 | [.agents/skills/wydgo748-feature/references/ghidra-client748.md](<../.agents/skills/wydgo748-feature/references/ghidra-client748.md>) | Operational reference |

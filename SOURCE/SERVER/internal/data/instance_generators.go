@@ -27,7 +27,7 @@ func (c *instanceGeneratorCache) load(file string) ([]model.NPCGener, error) {
 }
 
 // spawns turns generator blocks into instance spawns at their native start
-// point and StartRange. Empty ids select every block of the file.
+// point and StartRange. Empty ids select only enabled blocks.
 func (c *instanceGeneratorCache) spawns(file string, ids []int, mode string) ([]model.VolatileInstanceSpawn, error) {
 	if mode != "" && mode != "initial_group" {
 		return nil, fmt.Errorf("data: generator %s has unsupported mode %q", file, mode)
@@ -53,6 +53,12 @@ func (c *instanceGeneratorCache) spawns(file string, ids []int, mode string) ([]
 	}
 	spawns := make([]model.VolatileInstanceSpawn, 0, len(selected))
 	for _, gener := range selected {
+		if !gener.Enabled {
+			if len(ids) != 0 {
+				return nil, fmt.Errorf("data: generator %s block #[%d] is disabled", file, gener.Label)
+			}
+			continue
+		}
 		start := gener.Segments[0]
 		if gener.Leader == "" || gener.MaxNumMob <= 0 || start.X == 0 || start.Y == 0 {
 			return nil, fmt.Errorf("data: generator %s block #[%d] needs a leader, MaxNumMob and a start point",
@@ -61,8 +67,8 @@ func (c *instanceGeneratorCache) spawns(file string, ids []int, mode string) ([]
 		spawn := model.VolatileInstanceSpawn{NPC: gener.Leader, Count: gener.MaxNumMob,
 			X: start.X, Y: start.Y, Range: int(start.Range)}
 		if mode == "initial_group" {
-			if !gener.Enabled || gener.MinGroup < 0 || gener.MinGroup != gener.MaxGroup {
-				return nil, fmt.Errorf("data: generator %s block #[%d] needs an enabled fixed-size initial group", file, gener.Label)
+			if gener.MinGroup < 0 || gener.MinGroup != gener.MaxGroup {
+				return nil, fmt.Errorf("data: generator %s block #[%d] needs a fixed-size initial group", file, gener.Label)
 			}
 			count := gener.MaxNumMob
 			if gener.MinGroup < count {

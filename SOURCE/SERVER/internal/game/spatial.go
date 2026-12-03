@@ -1,6 +1,9 @@
 package game
 
-import "strings"
+import (
+	"strings"
+	"time"
+)
 
 const spatialCellSize = 16
 
@@ -92,9 +95,12 @@ func (w *World) nearbyMobs(x, y uint16, radius int) []*Mob {
 	if radius < 0 {
 		return nil
 	}
+	return w.appendNearbyMobs(make([]*Mob, 0, 64), x, y, radius)
+}
+
+func (w *World) appendNearbyMobs(result []*Mob, x, y uint16, radius int) []*Mob {
 	cx, cy := int(x)/spatialCellSize, int(y)/spatialCellSize
 	cr := radius/spatialCellSize + 1
-	result := make([]*Mob, 0, 64)
 	for yy := cy - cr; yy <= cy+cr; yy++ {
 		for xx := cx - cr; xx <= cx+cr; xx++ {
 			if xx < 0 || yy < 0 {
@@ -274,6 +280,11 @@ func (w *World) updatePlayerSpatial(p *Player) {
 	if p == nil || !p.InWorld || p.ID == 0 {
 		return
 	}
+	w.clearQuestZoneRecallOnExit(p)
+	if _, pending := w.noatumEvictions[p]; pending &&
+		(!noatumArena.contains(p.X, p.Y) || w.gameplaySpaceForPlayer(p) != "") {
+		delete(w.noatumEvictions, p)
+	}
 	if w.playerCells == nil {
 		w.playerCells = make(map[uint32]map[uint16]*Player)
 	}
@@ -417,6 +428,15 @@ func (w *World) registerGhostShop(shop *GhostShop) {
 	if w.ghostShopCell == nil {
 		w.ghostShopCell = make(map[uint16]uint32)
 	}
+	if previous := w.ghostShops[shop.ID]; previous != nil && previous != shop {
+		delete(w.ghostShopHonorAt, previous)
+	}
+	if w.ghostShopHonorAt == nil {
+		w.ghostShopHonorAt = make(map[*GhostShop]time.Time)
+	}
+	if _, scheduled := w.ghostShopHonorAt[shop]; !scheduled {
+		w.ghostShopHonorAt[shop] = w.now().Add(ghostShopHonorInterval)
+	}
 	key := spatialKey(shop.X, shop.Y)
 	if oldKey, indexed := w.ghostShopCell[shop.ID]; indexed && oldKey != key {
 		delete(w.ghostShopCells[oldKey], shop.ID)
@@ -436,6 +456,7 @@ func (w *World) unregisterGhostShop(shop *GhostShop) {
 	if shop == nil {
 		return
 	}
+	delete(w.ghostShopHonorAt, shop)
 	if current := w.ghostShops[shop.ID]; current != nil && current != shop {
 		return
 	}

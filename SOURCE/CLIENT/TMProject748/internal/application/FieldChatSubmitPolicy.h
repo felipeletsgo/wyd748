@@ -201,8 +201,4 @@ constexpr bool IsBlockedByProgress(float progressRate)
     return progressRate < 0.89999998f && progressRate > 0.0f;
 }
 
-inline bool IsReplyAlias(const char* name)
-{
-    return !std::strcmp(name, "r") || !std::strcmp(name, "re");
-}
 }

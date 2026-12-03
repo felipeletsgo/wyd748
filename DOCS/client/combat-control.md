@@ -19,6 +19,27 @@ remain applicable to those unchanged boundaries.
 
 ## Scheduling
 
+### Auto-attack start state
+
+`MODERNIZACAO_COMPATIVEL`. A new field scene enables T auto-attack after binding
+the red bar. The same setter updates the attack flag and the indicator when
+the player presses T or clicks its button. C.C. retains its separate state.
+
+### C.C. physical attack interval
+
+Keep a live, eligible target within pursuit range while the attack interval
+runs. Wait without sending an attack or issuing a route. When the interval
+ends, use the usual attack and pursuit checks. A dead, removed, or ineligible
+target releases the selection and permits the configured return route.
+During acquisition, adopt a target after a successful attack send.
+
+### C.C. ground interactions
+
+A rejected automatic attack, buff, or summon leaves ground interactions
+idle. The right-click path keeps pickup, ground object interaction, and
+Gamble available while C.C. runs. The movement and confirmation path still
+owns portal travel.
+
 ### Auto-attack MP release fix (2026-10-28)
 
 Classification: `MODERNIZACAO_COMPATIVEL`. Players reported an inverted T bar:
@@ -65,6 +86,30 @@ CLIENT-TESTED remains pending for melee/ranged combat, pursuit, cooldown
 retargeting, manual cancellation, third-party kills, transitions and C.C.
 No runtime installation, client launch, publication or restart was performed.
 
+### Manual skill approach
+
+A manual targeted skill can approach a visible target outside cast range.
+Targeted area skills with a primary range check use the same movement path.
+Use Shift with the cast to stay in place. A blocked line or failed route
+cancels the approach. After each segment, validate the target and skill again
+before casting or sending another segment.
+
+A new movement or skill order cancels the pending approach. Local death,
+target death or removal, and local forced relocation also clear it. Opening
+a portal confirmation or destination list cancels the previous approach.
+An accepted skill 110 push from Kefra clears the approach before local movement.
+A blocked route or failed send preserves the approach.
+Combat Control keeps its own movement scheduler and can use consumables
+during a manual approach.
+The route retains its speed ceiling of 7, packet format, and send cadence.
+The server still checks skill range and line of sight.
+The local route checks the last attached actor and skips the local actor,
+dead actors, and actors pending removal. Active NPCs can occupy a cell.
+
+### Critical hits
+
+Only physical attacks can critically hit in WYD-Go 7.48.
+
 ### Skill-name alignment (2026-10-16)
 
 Skill identity is its numeric ID, not a translated label. The active client
@@ -104,8 +149,9 @@ was performed for this metadata correction.
 
 1. Stop during death, scene teardown and logout/town/teleport transitions.
 2. At the existing consumable scheduling opportunity, try mount HP feed,
-   player HP potion, player MP potion, then hunger feed. Hunger between 1 and
-   5 is independent of the configured mount HP percentage.
+   player HP potion, player MP potion, then hunger feed. A setting of 0%
+   disables both automatic feeding triggers. At other settings, hunger
+   between 1 and 5 can trigger feeding regardless of mount HP.
 3. Scan all ten slots of the inactive skill belt, from left to right, for
    automatic buffs. The selected attack suffix does not limit this scan.
 4. Process summon skills 56..63 using their 80-second repeat interval.
@@ -129,16 +175,27 @@ the previous attack selection is restored.
   an hour. The repeat delay is therefore capped at this server duration minus
   the 24-second refresh lead. Server duration and balance remain unchanged.
 - The client does not decrement stored affect `Time`. Remaining time is
-  derived from the snapshot arrival timestamp instead of treating stale
-  `Time > 3` as permanent protection against recasting.
+  derived from the full owner affect snapshot's arrival time. A compact
+  score update refreshes the visual affect state without changing that clock.
 - A buff with more than three remaining units is skipped. Refresh candidates
   must also pass the mastery delay, cooldown and mana gates.
+- The automatic scan targets the caster for catalog target type 2 and for
+  Samaritan. This keeps the automatic cast independent of the cursor.
+  Manual targeting and area, party, and summon requests use their own rules.
 - `SkillUse` can report handled input without casting. Only a change in its
   cast timestamp ends this frame's buff scan. A failed candidate restores
   selection and allows the next candidate; there is no blanket ten-second
   failed-attempt retry delay.
 - Existing scene dependency checks and insufficient-mana throttling remain.
   Invalid/empty magic selection is rejected before indexing the skill belt.
+
+### Server skill movement
+
+The server checks the final destination in the displaced entity's gameplay
+space. An occupied or unwalkable search fallback cancels displacement.
+The rest of an accepted pull, jump or revival still resolves. Illusion
+requires a valid destination in the caster's space before it spends MP or
+starts the cooldown.
 
 ## Validation and delivery
 

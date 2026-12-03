@@ -167,7 +167,6 @@ TMHuman::TMHuman(TMScene* pParentScene)
     m_pSkinMesh = nullptr;
     m_pShade = nullptr;
     m_pMoveTargetHuman = nullptr;
-    m_pMoveSkillTargetHuman = nullptr;
     m_pNameLabel = nullptr;
     m_pKillLabel = nullptr;
     m_pAutoTradePanel = nullptr;
@@ -300,9 +299,12 @@ TMHuman::TMHuman(TMScene* pParentScene)
         m_pChatMsg = new SText(-2, "", 0xFFFFFFFF, 0.0f, 650.0f, 256.0f, 64.0f, 1, 0x77000000, 1, 0);
         m_pChatMsg->m_Font.m_bMultiLine = 1;
         m_stGuildMark.pGuildMark = new SPanel(-2, 0.0f, 0.0f, 12.0f, 16.0f, 0x77777777u, RENDERCTRLTYPE::RENDER_IMAGE_STRETCH);
-        m_pProgressBar = new SProgressBar(-2, 30, 30, 0.0f, 0.0f, 72.0f, 7.0f, 0xFF9EF048, 0xFF333333, 1u);
-        m_pProgressBar1 = new SProgressBar(-2, 30, 30, 0.0f, 0.0f, 72.0f, 7.0f, 0xFF9EF048, 0xFF333333, 1u);
-        m_pMountHPBar = new SProgressBar(-2, 30, 30, 0.0f, 0.0f, 72.0f, 7.0f, 0xFFFFAA00, 0xFF333333, 1);
+        m_pProgressBar = new SProgressBar(-2, 30, 30, 0.0f, 0.0f, 72.0f, 7.0f, 0xFF9EF048, 0xFF333333,
+            SProgressBar::TMPROGRESS_STYLE_INSET_H);
+        m_pProgressBar1 = new SProgressBar(-2, 30, 30, 0.0f, 0.0f, 72.0f, 7.0f, 0xFF9EF048, 0xFF333333,
+            SProgressBar::TMPROGRESS_STYLE_INSET_H);
+        m_pMountHPBar = new SProgressBar(-2, 30, 30, 0.0f, 0.0f, 72.0f, 7.0f, 0xFFFFAA00, 0xFF333333,
+            SProgressBar::TMPROGRESS_STYLE_INSET_H);
 
         m_pChatMsg->SetVisible(0);
         m_pNameLabel->m_GCBorder.nTextureSetIndex = -12;
@@ -433,8 +435,6 @@ int TMHuman::InitObject()
     int nCos = costume748::Select(m_sCostume, m_nSkinMeshType);
     if (nCos)
     {
-        // Validated collection: preserve the body/skeleton. The renderer replaces
-        // only the six catalogued parts; an empty part 0 keeps the native face.
         memset(&m_stColorInfo.Sanc0, 0, 6);
         memset(&m_stColorInfo.Legend0, 0, 6);
         memset(&m_stSancInfo.Sanc0, 0, 6);
@@ -694,10 +694,9 @@ int TMHuman::InitObject()
         memset(&m_stMountSanc, 0, sizeof(m_stMountSanc));
     }
 
-    if (m_nClass == 26 || m_nClass == 33 || m_nClass == 40 || m_nClass == 63)
-        m_pSkinMesh = new TMSkinMesh((LOOK_INFO*)&m_stLookInfo, &m_stSancInfo, m_nSkinMeshType, bExpand, &m_stColorInfo, 1, nCos, 1);
-    else
-        m_pSkinMesh = new TMSkinMesh((LOOK_INFO*)&m_stLookInfo, &m_stSancInfo, m_nSkinMeshType, bExpand, &m_stColorInfo, 1, nCos, 0);
+    const int renderSkeleton = costume748::RenderSkeleton(m_nSkinMeshType, m_sCostume, nCos);
+    const bool specialSkin = m_nClass == 26 || m_nClass == 33 || m_nClass == 40 || m_nClass == 63;
+    m_pSkinMesh = new TMSkinMesh((LOOK_INFO*)&m_stLookInfo, &m_stSancInfo, renderSkeleton, bExpand, &m_stColorInfo, 1, nCos, specialSkin);
 
     if (m_pSkinMesh != nullptr)
     {
@@ -1063,10 +1062,7 @@ int TMHuman::InitObject()
         m_pShade = 0;
     }
 
-    if (!g_bHideEffect && !g_pDevice->m_bSavage && !g_pDevice->m_bIntel)
-    {
-        InitShadeEffects();
-    }
+    InitShadeEffects(TMVector2(0.0f, 0.0f));
 
     GetLegType();
 
@@ -1398,9 +1394,12 @@ void TMHuman::InitEyeFireEffects()
 
 }
 
-// Extracted from TMHuman::InitObject; behavior is unchanged.
-void TMHuman::InitShadeEffects()
+void TMHuman::InitShadeEffects(TMVector2 position)
 {
+    if (m_pShade || g_bHideEffect || !g_pDevice || g_pDevice->m_bSavage ||
+        g_pDevice->m_bIntel || !g_pCurrentScene || !g_pCurrentScene->m_pShadeContainer)
+        return;
+
         switch (m_nSkinMeshType)
         {
         case 0:
@@ -1476,7 +1475,7 @@ void TMHuman::InitShadeEffects()
 
         if (m_pShade)
         {
-            m_pShade->SetPosition(TMVector2(0.0f, 0.0f));
+            m_pShade->SetPosition(position);
             g_pCurrentScene->m_pShadeContainer->AddChild(m_pShade);
         }
 
@@ -1516,8 +1515,12 @@ int TMHuman::FrameMove(unsigned int dwServerTime)
     if (g_pCurrentScene && this == g_pCurrentScene->m_pMyHuman &&
         g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_FIELD)
     {
-        if (m_cDie || m_cCantMove) m_pendingMoveTarget.Clear();
-        else if (m_pendingMoveTarget.Due(dwServerTime, m_dwOldMovePacketTime))
+        if (m_cDie || m_cCantMove)
+        {
+            ClearSkillApproach();
+            m_pendingMoveTarget.Clear();
+        }
+        else if (!m_moveSkillTargetID && m_pendingMoveTarget.Due(dwServerTime, m_dwOldMovePacketTime))
         {
             const auto target = m_pendingMoveTarget;
             m_pendingMoveTarget.Clear();
@@ -1919,7 +1922,7 @@ int TMHuman::FrameMove(unsigned int dwServerTime)
             }
         }
     }
-    if (m_nClass != 45 && !m_cHide)
+    if (m_nClass != 45)
     {
         UpdateShadeVisibility(dwServerTime, nWalkSndIndex);
     }
@@ -2052,7 +2055,6 @@ void TMHuman::UpdateEarthQuake(unsigned int& dwServerTime, TMScene*& pScene)
 
 }
 
-// Extracted from TMHuman::FrameMove; behavior is unchanged.
 ExtractedFlow TMHuman::UpdateMoveTargetsOnArrival(unsigned int& dwServerTime, int& nRouteIndex, TMScene*& pScene, int& extractedResult)
 {
         if (m_stScore.CurHP > 0 && (m_eMotion == ECHAR_MOTION::ECMOTION_WALK || m_eMotion == ECHAR_MOTION::ECMOTION_RUN))
@@ -2085,16 +2087,6 @@ ExtractedFlow TMHuman::UpdateMoveTargetsOnArrival(unsigned int& dwServerTime, in
                 m_pMoveTargetHuman = 0;
                 { extractedResult = 1; return ExtractedFlow::Return; }
             }
-            if (g_pCurrentScene->m_pMyHuman == this && m_pMoveSkillTargetHuman)
-            {
-                if (g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_FIELD)
-                {
-                    pFScene->SkillUse((int)m_pMoveSkillTargetHuman->m_vecPosition.x, (int)m_pMoveSkillTargetHuman->m_vecPosition.y,
-                        pScene->GroundGetPickPos(), dwServerTime, 1, m_pMoveSkillTargetHuman);
-                }
-                m_pMoveSkillTargetHuman = 0;
-                { extractedResult = 1; return ExtractedFlow::Return; }
-            }
         }
         else if (m_stScore.CurHP <= 0 && m_eMotion != ECHAR_MOTION::ECMOTION_DIE && m_nWillDie == 4)
             SetAnimation(ECHAR_MOTION::ECMOTION_DEAD, 1);
@@ -2116,19 +2108,26 @@ ExtractedFlow TMHuman::UpdateMoveTargetsOnArrival(unsigned int& dwServerTime, in
             }
 
             m_pMoveTargetHuman = 0;
-            m_pMoveSkillTargetHuman = 0;
             if (m_cOnlyMove == 1)
                 SetSpeed(0);
 
             m_cOnlyMove = 0;
             m_bSliding = 0;
         }
+        if (pScene->m_pMyHuman == this && pScene->m_eSceneType == ESCENE_TYPE::ESCENE_FIELD &&
+            m_moveSkillTargetID && m_stScore.CurHP > 0 &&
+            (m_eMotion == ECHAR_MOTION::ECMOTION_STAND01 || m_eMotion == ECHAR_MOTION::ECMOTION_STAND02))
+        {
+            static_cast<TMFieldScene*>(pScene)->ResumeSkillApproach(dwServerTime);
+        }
 	return ExtractedFlow::Next;
 }
 
-// Extracted from TMHuman::FrameMove; behavior is unchanged.
 void TMHuman::UpdateShadeVisibility(unsigned int& dwServerTime, int& nWalkSndIndex)
 {
+    if (IsHiddenFromObserver())
+        return;
+
         unsigned dwFootTerm = (unsigned int)((1000.0f * m_fScale) / m_fMaxSpeed);
         if (dwFootTerm > 230 && dwFootTerm < 350)
             dwFootTerm = 230;
@@ -3046,6 +3045,9 @@ void TMHuman::CheckAffect()
         }
     }
 
+    if (g_pCurrentScene->m_pMouseOverHuman == this && IsHiddenFromObserver())
+        ClearMouseOver();
+
     if (m_pSkinMesh->m_pSwingEffect[0])
         m_pSkinMesh->m_pSwingEffect[0]->m_cArmorClass = m_cArmorClass;
     if (m_pSkinMesh->m_pSwingEffect[1])
@@ -3128,8 +3130,8 @@ void TMHuman::DelayDelete()
         if (pScene->m_pMyHuman && pScene->m_pMyHuman->m_pMoveTargetHuman == this)
             pScene->m_pMyHuman->m_pMoveTargetHuman = nullptr;
 
-        if (pScene->m_pMyHuman && pScene->m_pMyHuman->m_pMoveSkillTargetHuman == this)
-            pScene->m_pMyHuman->m_pMoveSkillTargetHuman = nullptr;
+        if (pScene->m_pMyHuman && pScene->m_pMyHuman->m_moveSkillTargetID == m_dwID)
+            pScene->m_pMyHuman->ClearSkillApproach();
 
         for (int j = 0; j < 13; ++j)
         {

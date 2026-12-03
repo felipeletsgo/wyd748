@@ -355,15 +355,24 @@ func (w *World) recalcExtendedPlayer(ch *model.Char) {
 		base.SkillPts = uint32(skillBudget - skillSpent)
 	}
 
+	type equippedItem struct {
+		item model.Item
+		def  model.ItemDef
+	}
+	var gear [len(ch.Equip)]equippedItem
+	equipped := gear[:0]
+	for slot, item := range ch.Equip {
+		if item.Index == 0 || slot == mountSlot || !clientEquipSlotSupported(byte(slot)) {
+			continue
+		}
+		if def, ok := w.items[item.Index]; ok {
+			equipped = append(equipped, equippedItem{item, def})
+		}
+	}
 	total := func(effect string) int64 {
 		var value int64
-		for slot, item := range ch.Equip {
-			if !clientEquipSlotSupported(byte(slot)) || slot == mountSlot {
-				continue // every canonical mount contributes through the mount bonus boundary
-			}
-			if def, ok := w.items[item.Index]; ok && item.Index != 0 {
-				value += int64(itemAbility(item, def, effect))
-			}
+		for i := range equipped {
+			value += int64(itemAbility(equipped[i].item, equipped[i].def, effect))
 		}
 		return value
 	}
@@ -395,7 +404,8 @@ func (w *World) recalcExtendedPlayer(ch *model.Char) {
 	// TMSRVIN 7.59 score (FUN_004bb4c0, REA map 2026-10-23): player physical
 	// damage adds STR/3 + DEX/8 + first mastery + level; DEX never feeds
 	// defense. Owner-chosen rule (2026-10-23), not 7.48-validated parity.
-	physical := int64(base.Attack) + int64(w.equipmentDamage(ch)) +
+	gearDamage := int64(w.equipmentDamage(ch))
+	physical := int64(base.Attack) + gearDamage +
 		str/3 + dex/8 + special[0] + combatLevel
 	defensePerLevel := int64(1)
 	if isArch(ch) || isCelestialEvolution(ch) {
@@ -448,12 +458,12 @@ func (w *World) recalcExtendedPlayer(ch *model.Char) {
 			magicMastery = special[3]
 		}
 		magicCore = int64(base.MagicAttack) + magicMastery + level/2
-		magicCore += intel/4 + intel/40 + int64(w.equipmentDamage(ch))
+		magicCore += intel/4 + intel/40 + gearDamage
 	default:
 		magicCore = physical
 	}
-	magicAttack := magicCore * (100 + 4*magicAmp) / 100
-	magicAttack = magicAttack * 5 / 4
+	magicAttack := scaleCombatValue(magicCore, 100+4*magicAmp, 100)
+	magicAttack = scaleCombatValue(magicAttack, 5, 4)
 
 	runtime := *base
 	runtime.Attack = extendedValue(physical)
@@ -483,13 +493,8 @@ func (w *World) recalcExtendedPlayer(ch *model.Char) {
 	// BASE_GetMobAbility/BASE_GetMaxAbility use the largest equipped EF_RANGE;
 	// summing accessories and every piece artificially inflated the range.
 	rangeValue := int(base.Range)
-	for slot, item := range ch.Equip {
-		if !clientEquipSlotSupported(byte(slot)) || slot == mountSlot {
-			continue
-		}
-		if def, ok := w.items[item.Index]; ok && item.Index != 0 {
-			rangeValue = maxInt(rangeValue, itemAbility(item, def, "EF_RANGE"))
-		}
+	for i := range equipped {
+		rangeValue = maxInt(rangeValue, itemAbility(equipped[i].item, equipped[i].def, "EF_RANGE"))
 	}
 	runtime.Range = extendedValue(int64(maxInt(1, rangeValue)))
 	runtime.SaveMana = uint32(minInt(99, int(base.SaveMana)+int(total("EF_SAVEMANA"))))
@@ -523,8 +528,8 @@ func (w *World) recalcExtendedPlayer(ch *model.Char) {
 		runtime.Attack = extendedValue(int64(runtime.Attack) + int64(premium.attack))
 	}
 	if premium.magicPercent != 0 {
-		runtime.MagicAttack = extendedValue(int64(runtime.MagicAttack) *
-			int64(100+premium.magicPercent) / 100)
+		runtime.MagicAttack = extendedValue(scaleCombatValue(int64(runtime.MagicAttack),
+			100+int64(premium.magicPercent), 100))
 	}
 	if premium.evasion != 0 {
 		runtime.Evasion = extendedValue(int64(runtime.Evasion) + int64(premium.evasion))
@@ -598,6 +603,10 @@ func (w *World) recalcPlayer(ch *model.Char) {
 		return
 	}
 	w.recalcExtendedPlayer(ch)
+	if p := w.playersByCharacterUID[ch.UID]; p != nil && p.Char == ch {
+		p.expiredMountScore = nil
+		w.trackTimedMount(p)
+	}
 }
 
 func (w *World) canEquip(ch *model.Char, item model.Item, pos byte) bool {

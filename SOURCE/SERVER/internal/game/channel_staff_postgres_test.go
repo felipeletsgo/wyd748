@@ -155,6 +155,69 @@ func TestRemoteStaffRequestHandlesOverviewPresenceKickAndTeleport(t *testing.T) 
 	})
 }
 
+func TestStaffReadsRetainResponsesWhenPeerIsMissing(t *testing.T) {
+	for _, kind := range []string{outboxStaffOverview, outboxStaffPresence} {
+		t.Run(kind, func(t *testing.T) {
+			outbox := &ChannelOutbox{process: "staff-test", channel: 1, queue: make(chan store.ChannelMessage, 2)}
+			w := &World{outbox: outbox, remoteChannels: map[byte]bool{2: true, 3: true}}
+			ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
+			defer cancel()
+			local := control.Overview{Online: 1, Players: []control.Player{{UID: "local-player"}}}
+			var overview control.Overview
+			accounts := []string{"local", "remote", "unconfirmed"}
+			presence := map[string]bool{"local": true, "remote": false, "unconfirmed": false}
+			done := make(chan struct{})
+			go func() {
+				defer close(done)
+				switch kind {
+				case outboxStaffOverview:
+					overview = w.mergeRemoteOverview(ctx, control.Query{}, local)
+				case outboxStaffPresence:
+					w.mergeRemotePresence(ctx, accounts, presence)
+				}
+			}()
+			var lateRequest string
+			for range 2 {
+				select {
+				case message := <-outbox.queue:
+					var request outboxPayload
+					if message.Kind != kind || json.Unmarshal(message.Payload, &request) != nil {
+						t.Fatalf("invalid staff request: %+v", message)
+					}
+					switch message.Target {
+					case 2:
+						body := `{"online":1,"players":[{"uid":"remote-player"}]}`
+						if kind == outboxStaffPresence {
+							body = `{"local":false,"remote":true,"unconfirmed":false}`
+						}
+						raw, _ := json.Marshal(outboxPayload{Request: request.Request, Body: json.RawMessage(body)})
+						outbox.deliverReply(raw)
+					case 3:
+						lateRequest = request.Request
+					default:
+						t.Fatalf("unexpected staff request target %d", message.Target)
+					}
+				case <-ctx.Done():
+					t.Fatal("missing per-channel staff request")
+				}
+			}
+			<-done
+			if kind == outboxStaffOverview {
+				if !overview.Partial || overview.Online != 2 || overview.Matched != 2 || len(overview.Players) != 2 ||
+					overview.Players[0].UID != "local-player" || overview.Players[1].UID != "remote-player" {
+					t.Fatalf("partial overview did not preserve known rows: %+v", overview)
+				}
+				return
+			}
+			raw, _ := json.Marshal(outboxPayload{Request: lateRequest, Body: json.RawMessage(`{"local":false,"remote":false,"unconfirmed":true}`)})
+			outbox.deliverReply(raw)
+			if !presence["local"] || !presence["remote"] || len(presence) != 2 {
+				t.Fatalf("partial presence should retain only confirmed accounts: %v", presence)
+			}
+		})
+	}
+}
+
 // W9 phase 5 on PostgreSQL: the staff panel of channel 1 lists a player of
 // the channel 2 process, sees the account online, and kicks it; a whisper
 // to a character that no process holds reports "not connected".
@@ -216,11 +279,12 @@ func TestStaffOperationsReachOtherChannelProcessesPostgres(t *testing.T) {
 	if len(overview.Players) != 1 || overview.Players[0].UID != "w9-staff-uid" || overview.Players[0].SessionID != target.Session.ID {
 		t.Fatalf("channel 1 overview does not list the channel 2 player: %+v", overview.Players)
 	}
-	if all, err := one.Overview(ctx, control.Query{}); err != nil || all.Online != 2 {
+	if all, err := one.Overview(ctx, control.Query{}); err != nil || all.Online != 2 || all.Partial {
 		t.Fatalf("combined online count %d err=%v", all.Online, err)
 	}
 	presence, err := one.AccountPresence(ctx, []string{"staffacc", "nobody"})
-	if err != nil || !presence["staffacc"] || presence["nobody"] {
+	offline, known := presence["nobody"]
+	if err != nil || !presence["staffacc"] || !known || offline {
 		t.Fatalf("presence %v err=%v", presence, err)
 	}
 

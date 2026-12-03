@@ -99,13 +99,8 @@ func (w *World) playerByCharacterUID(uid string) *Player {
 	if w == nil || uid == "" {
 		return nil
 	}
-	if w.playersByCharacterUID != nil {
-		if p := w.playersByCharacterUID[uid]; p != nil && p.Char != nil &&
-			strings.TrimSpace(p.Char.UID) == uid && p.InWorld &&
-			w.playersByID[p.ID] == p {
-			return p
-		}
-		delete(w.playersByCharacterUID, uid)
+	if p := w.indexedPlayerByCharacterUID(uid); p != nil {
+		return p
 	}
 	for _, p := range w.playersByID {
 		if p != nil && p.InWorld && p.Char != nil && strings.TrimSpace(p.Char.UID) == uid {
@@ -119,10 +114,66 @@ func (w *World) playerByCharacterUID(uid string) *Player {
 	return nil
 }
 
+// indexedPlayerByCharacterUID discards stale entries. The caller supplies a
+// normalized, nonempty UID.
+func (w *World) indexedPlayerByCharacterUID(uid string) *Player {
+	p := w.playersByCharacterUID[uid]
+	if p != nil && p.Char != nil && strings.TrimSpace(p.Char.UID) == uid &&
+		p.InWorld && w.playersByID[p.ID] == p {
+		return p
+	}
+	delete(w.playersByCharacterUID, uid)
+	return nil
+}
+
+// playerLookupForBatch resolves an actor-local batch with stable world
+// membership. Build the repair map if more than one lookup misses the index.
+func (w *World) playerLookupForBatch(count int) func(string) *Player {
+	if count < 4 || len(w.playersByID) < 32 {
+		return w.playerByCharacterUID
+	}
+	var unindexed map[string]*Player
+	firstMiss := true
+	return func(uid string) *Player {
+		uid = strings.TrimSpace(uid)
+		if uid == "" {
+			return nil
+		}
+		if p := w.indexedPlayerByCharacterUID(uid); p != nil {
+			return p
+		}
+		if firstMiss {
+			firstMiss = false
+			return w.playerByCharacterUID(uid)
+		}
+		if unindexed == nil {
+			unindexed = make(map[string]*Player)
+			for _, p := range w.playersByID {
+				if p == nil || !p.InWorld || p.Char == nil {
+					continue
+				}
+				key := strings.TrimSpace(p.Char.UID)
+				if key != "" && w.playersByCharacterUID[key] != p {
+					unindexed[key] = p
+				}
+			}
+		}
+		if p := unindexed[uid]; p != nil {
+			if w.playersByCharacterUID == nil {
+				w.playersByCharacterUID = make(map[string]*Player)
+			}
+			w.playersByCharacterUID[uid] = p
+			return p
+		}
+		return nil
+	}
+}
+
 func (w *World) indexPlayerCharacter(p *Player) {
 	if w == nil || p == nil || p.Char == nil || !p.InWorld {
 		return
 	}
+	w.trackTimedMount(p)
 	uid := strings.TrimSpace(p.Char.UID)
 	if uid == "" {
 		return
@@ -141,6 +192,8 @@ func (w *World) unindexPlayerCharacter(p *Player) {
 	if w == nil || p == nil || p.Char == nil {
 		return
 	}
+	delete(w.mountDeadlines, p)
+	p.expiredMountDeadline, p.expiredMountScore = 0, nil
 	uid := strings.TrimSpace(p.Char.UID)
 	if uid != "" && w.playersByCharacterUID != nil && w.playersByCharacterUID[uid] == p {
 		delete(w.playersByCharacterUID, uid)

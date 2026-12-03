@@ -77,7 +77,7 @@ func TestPhysicalTwoTargetWideResultAndVisualModifiers(t *testing.T) {
 	}
 }
 
-func TestPartyDisplayHPScalesOnlyValuesAboveNativeRange(t *testing.T) {
+func TestPartyDisplayHPChoosesScaleFromMaximum(t *testing.T) {
 	for _, test := range []struct {
 		name              string
 		hp, maxHP         uint32
@@ -85,8 +85,9 @@ func TestPartyDisplayHPScalesOnlyValuesAboveNativeRange(t *testing.T) {
 	}{
 		{name: "below threshold", hp: 31999, maxHP: 32000, wantHP: 31999, wantMaxHP: 32000},
 		{name: "maximum at threshold", hp: 32000, maxHP: 32000, wantHP: 32000, wantMaxHP: 32000},
-		{name: "current HP over threshold", hp: 32001, maxHP: 32000, wantHP: 320, wantMaxHP: 32000},
-		{name: "maximum HP over threshold", hp: 32000, maxHP: 32001, wantHP: 32000, wantMaxHP: 320},
+		{name: "current HP above maximum", hp: 32001, maxHP: 32000, wantHP: 32000, wantMaxHP: 32000},
+		{name: "maximum HP over threshold", hp: 32000, maxHP: 32001, wantHP: 319, wantMaxHP: 320},
+		{name: "zero maximum", hp: 1},
 		{name: "both values over threshold", hp: 65000, maxHP: 100000, wantHP: 650, wantMaxHP: 1000},
 	} {
 		t.Run(test.name, func(t *testing.T) {

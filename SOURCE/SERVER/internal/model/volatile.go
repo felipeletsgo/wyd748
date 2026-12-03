@@ -262,9 +262,28 @@ type InstanceRuntimeState struct {
 	HellGateValidLichMask uint8     `json:"hellGateValidLichMask,omitempty"`
 	HellGateWrongLich     bool      `json:"hellGateWrongLich,omitempty"`
 	HellGateDionysHP      uint32    `json:"hellGateDionysHp,omitempty"`
-	NightmareLostMask     uint8     `json:"nightmareLostMask,omitempty"`
-	NightmareBossSpawned  bool      `json:"nightmareBossSpawned,omitempty"`
-	NightmareBossKilled   bool      `json:"nightmareBossKilled,omitempty"`
+	// Defense completions retain the identities and amount selected at expiry.
+	HellGatePendingRewards []HellGateRewardClaim `json:"hellGatePendingRewards,omitempty"`
+	NightmareLostMask      uint8                 `json:"nightmareLostMask,omitempty"`
+	NightmareBossSpawned   bool                  `json:"nightmareBossSpawned,omitempty"`
+	NightmareBossKilled    bool                  `json:"nightmareBossKilled,omitempty"`
+
+	WaterGroundReward *WaterGroundReward `json:"waterGroundReward,omitempty"`
+}
+
+// WaterGroundReward retains an uncollected scroll and its original timers.
+type WaterGroundReward struct {
+	Item           Item      `json:"item"`
+	X              uint16    `json:"x"`
+	Y              uint16    `json:"y"`
+	OwnerUID       string    `json:"ownerUid"`
+	ProtectedUntil time.Time `json:"protectedUntil"`
+	Expire         time.Time `json:"expire"`
+}
+
+type HellGateRewardClaim struct {
+	CharacterUID string `json:"characterUid"`
+	EXP          uint32 `json:"exp"`
 }
 
 // InstanceStateSnapshot is the single durable aggregate for shared event
@@ -275,6 +294,7 @@ type InstanceStateSnapshot struct {
 	Version            int                             `json:"version"`
 	Instances          []InstanceRuntimeState          `json:"instances,omitempty"`
 	NightmarePartyRuns map[string]int                  `json:"nightmarePartyRuns,omitempty"`
+	HellGateRewards    []HellGateRewardClaim           `json:"hellGateRewards,omitempty"`
 	GambleJackpot      uint32                          `json:"gambleJackpot,omitempty"`
 	GamblePool         uint64                          `json:"gamblePool,omitempty"`
 }
@@ -474,10 +494,12 @@ type VolatileCatalog struct {
 	// Instances preserves named data templates even without a volatile item.
 	// NPC-started events such as Clue of Runes/Uxmal use the same authoritative
 	// catalog as consumable-started instances.
-	Instances  map[string]VolatileInstance
-	ItemCodes  map[uint16]int
-	Codes      map[int]int
-	Repliction ReplictionCatalog
+	Instances map[string]VolatileInstance
+	// InstanceConfigs indexes validated layouts by persisted ConfigID.
+	InstanceConfigs map[string]VolatileInstance
+	ItemCodes       map[uint16]int
+	Codes           map[int]int
+	Repliction      ReplictionCatalog
 }
 
 func (c VolatileCatalog) Rule(itemID uint16) (VolatileRule, int, bool) {

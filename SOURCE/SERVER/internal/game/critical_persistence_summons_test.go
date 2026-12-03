@@ -289,6 +289,7 @@ func TestSummonTemplatesSpawnEnglishNamesWithoutChangingFaces(t *testing.T) {
 
 func TestSummonDeathNotificationUsesEnglishKillerKind(t *testing.T) {
 	w, owner, target, _ := manaControlCombatFixture(t, false)
+	w.store = &guildFlowStore{}
 	criticalSummonFixture(w, owner)
 	owner.CombatTargetID = target.ID
 	setPlayerCurHP(target.Char, 1)

@@ -17,9 +17,9 @@ func TestClientBuildAdmissionContract(t *testing.T) {
 			t.Fatalf("revision=%d accepted=%v want=%v", revision, got, want)
 		}
 	}
-	// The retired v1 line (0x5747xxxx, last published revision 3) stays rejected.
+	// Reject both previous release lines, including their last published builds.
 	for _, build := range []uint32{0, 1, 748, 0xFFFFFFFF, 0x57460001, 0x57480001,
-		0x57470001, 0x57470003, 0x5747FFFF, 0x02ED0001, 0x02EB0001} {
+		0x57470001, 0x57470003, 0x5747FFFF, 0x02EC0000, 0x02EC0076, 0x02ECFFFF, 0x02ED0000, 0x02EB0001} {
 		binary.LittleEndian.PutUint32(pkt[44:48], build)
 		if CompatibleClientLogin(pkt) {
 			t.Fatalf("legacy or unknown identity 0x%X accepted", build)
@@ -44,8 +44,8 @@ func TestClientBuildAdmissionContract(t *testing.T) {
 }
 
 func TestClientBuildReleaseLine(t *testing.T) {
-	if ClientBuildPrefix>>16 != ClientProtocolVersion || CurrentClientBuild != 0x02EC0076 {
-		t.Fatalf("release line identity 0x%08X does not encode 7.48.118", CurrentClientBuild)
+	if ClientProtocolVersion != 748 || CurrentClientBuild != 0x07480002 {
+		t.Fatalf("protocol=%d identity=0x%08X, want protocol 748 and patch 48202", ClientProtocolVersion, CurrentClientBuild)
 	}
 }
 

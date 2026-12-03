@@ -9,6 +9,7 @@ namespace beriel_aura {
 // released when no guard has refreshed it for kHoldMs.
 constexpr float kRadius = 8.0f;
 constexpr unsigned int kHoldMs = 500;
+constexpr int kGuardClass = 67;
 
 inline bool InRange(float dx, float dy)
 {
@@ -32,6 +33,7 @@ struct WeatherOverride
     void Refresh(unsigned int now) { refresh = now ? now : 1; }
     bool Active() const { return refresh != 0; }
     int Effective() const { return Active() ? 0 : server; }
+    int DungeonClass(int groundClass) const { return Active() ? 1 : groundClass; }
     // True once, when the hold time passes without a refresh.
     bool Release(unsigned int now)
     {
