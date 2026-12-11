@@ -85,7 +85,8 @@ jobs:
           cache: true
 
       - name: Test server
-        run: go test -count=1 ./...
+        # The fencing tests share one database and end other game connections.
+        run: go test -p 1 -count=1 ./...
 
       - name: Test store with race detector
         run: go test -race -count=1 ./internal/store

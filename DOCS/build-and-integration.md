@@ -99,13 +99,15 @@ they can create schema and write test data. A green package with skipped tests
 does not prove those paths. Keep fixture URLs in the current shell, not in
 versioned files, and record leaf skips as well as package results.
 
-For an integration batch with supported CGO/C compiler tooling, run from the
-repository root after setting `WYD_TEST_POSTGRES_URL` to the isolated fixture:
+Run integration tests from the repository root with supported CGO tooling.
+Set `WYD_TEST_POSTGRES_URL` to the isolated fixture.
+Run packages serially when they share one database. The game process tests
+end other game connections in that database to verify process replacement.
 
 ```powershell
 $env:CGO_ENABLED = '1'
 Push-Location SOURCE/SERVER
-go test -race -count=1 -timeout=300s ./...
+go test -p 1 -race -count=1 -timeout=300s ./...
 go vet ./...
 Pop-Location
 ```
