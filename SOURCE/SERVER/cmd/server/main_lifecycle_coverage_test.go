@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"net"
 	"net/http"
 	"os"
@@ -23,6 +24,7 @@ func TestServerMainStartsAndStopsGameProcess(t *testing.T) {
 
 func testServerMainStopsGameProcess(t *testing.T, revoke bool) {
 	t.Helper()
+	const controlToken = "0123456789abcdef0123456789abcdef"
 	previous := openIncumbentGameBackend(t)
 
 	repoRoot, err := filepath.Abs(filepath.Join("..", ".."))
@@ -102,7 +104,7 @@ func testServerMainStopsGameProcess(t *testing.T, revoke bool) {
 		"WYD_SERVER_MAIN_HELPER=1",
 		"WYD_SERVER_MAIN_CONFIG="+configPath,
 		"WYD_SERVER_MAIN_ARGS="+strings.Join([]string{"-control-address", controlAddress, "-debug_address", debugAddress}, "\x1f"),
-		"WYD_CONTROL_TOKEN=0123456789abcdef0123456789abcdef",
+		"WYD_CONTROL_TOKEN="+controlToken,
 		"WYD_WEB_DATABASE_URL="+os.Getenv("WYD_TEST_POSTGRES_URL"),
 	)
 	cmd.Stdout, cmd.Stderr = logFile, logFile
@@ -154,61 +156,42 @@ func testServerMainStopsGameProcess(t *testing.T, revoke bool) {
 		t.Fatalf("channel 2 did not accept connections: log=%s", serverMainTestLog(t, logFile, logPath))
 	}
 	adminClient := &http.Client{Timeout: 3 * time.Second}
-	adminDeadline := time.Now().Add(15 * time.Second)
-	var adminStatus string
-	var adminStatusCode int
-	for time.Now().Before(adminDeadline) {
-		select {
-		case err := <-finished:
-			t.Fatalf("server exited before starting admin panel: err=%v log=%s", err, serverMainTestLog(t, logFile, logPath))
-		default:
+	waitForHTTP := func(name, url string, headers http.Header) {
+		t.Helper()
+		request, err := http.NewRequest(http.MethodGet, url, nil)
+		if err != nil {
+			stopServerMainTestProcess(t, cmd, finished)
+			t.Fatal(err)
 		}
-		response, err := adminClient.Get("http://" + adminAddress + "/admin/")
-		if err == nil {
-			response.Body.Close()
-			adminStatus = response.Status
-			adminStatusCode = response.StatusCode
-			if adminStatusCode == http.StatusOK {
-				break
+		request.Header = headers
+		var lastError error
+		for deadline := time.Now().Add(15 * time.Second); time.Now().Before(deadline); {
+			select {
+			case err := <-finished:
+				t.Fatalf("server exited before starting %s: err=%v log=%s", name, err, serverMainTestLog(t, logFile, logPath))
+			default:
 			}
+			response, err := adminClient.Do(request)
+			if err == nil {
+				response.Body.Close()
+				if response.StatusCode == http.StatusOK {
+					return
+				}
+				err = errors.New(response.Status)
+			}
+			lastError = err
+			time.Sleep(150 * time.Millisecond)
 		}
-		time.Sleep(150 * time.Millisecond)
-	}
-	if adminStatus == "" {
 		stopServerMainTestProcess(t, cmd, finished)
-		t.Fatalf("admin panel did not start; log=%s", serverMainTestLog(t, logFile, logPath))
+		t.Fatalf("%s did not become ready: %v; log=%s", name, lastError, serverMainTestLog(t, logFile, logPath))
 	}
-	if adminStatusCode != http.StatusOK {
-		stopServerMainTestProcess(t, cmd, finished)
-		t.Fatalf("admin panel returned %s", adminStatus)
-	}
-	debugResponse, err := adminClient.Get("http://" + debugAddress + "/debug/vars")
-	if err != nil {
-		stopServerMainTestProcess(t, cmd, finished)
-		t.Fatalf("private diagnostics listener did not start: %v", err)
-	}
-	debugResponse.Body.Close()
-	if debugResponse.StatusCode != http.StatusOK {
-		stopServerMainTestProcess(t, cmd, finished)
-		t.Fatalf("private diagnostics returned %s", debugResponse.Status)
-	}
-	controlRequest, err := http.NewRequest(http.MethodGet, "http://"+controlAddress+"/v1/overview", nil)
-	if err != nil {
-		stopServerMainTestProcess(t, cmd, finished)
-		t.Fatal(err)
-	}
-	controlRequest.Header.Set("Authorization", "Bearer 0123456789abcdef0123456789abcdef")
-	controlRequest.Header.Set("X-WYD-Actor", "coverage-test")
-	controlResponse, err := adminClient.Do(controlRequest)
-	if err != nil {
-		stopServerMainTestProcess(t, cmd, finished)
-		t.Fatalf("private Control API did not start: %v", err)
-	}
-	controlResponse.Body.Close()
-	if controlResponse.StatusCode != http.StatusOK {
-		stopServerMainTestProcess(t, cmd, finished)
-		t.Fatalf("private Control API returned %s", controlResponse.Status)
-	}
+	// These listeners start independently after the game channels bind.
+	waitForHTTP("admin panel", "http://"+adminAddress+"/admin/", nil)
+	waitForHTTP("private diagnostics", "http://"+debugAddress+"/debug/vars", nil)
+	waitForHTTP("private Control API", "http://"+controlAddress+"/v1/overview", http.Header{
+		"Authorization": {"Bearer " + controlToken},
+		"X-Wyd-Actor":   {"coverage-test"},
+	})
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	pingErr := previous.Ping(ctx)
 	ctxErr := ctx.Err()
