@@ -156,14 +156,14 @@ func TestGuildKingdomCapacityAndCoHostedChannelsPostgres(t *testing.T) {
 			t.Fatal("cross-channel accounts and reciprocal trade partner were not reserved")
 		}
 		second.onEnterWorld(late.Session, enter)
-		assertNotice(late, []byte(second.msg("_WG_Guild_Kingdom_Change_In_Progress")))
+		assertCharacterEntryRejection(t, second, late, "_WG_Guild_Kingdom_Change_In_Progress")
 		if late.InWorld || remote.Char.Equip[model.CapeSlot].Index != 3192 || remotePeer.Session.QueuedPacketsForTest() != 0 {
 			t.Fatal("pending proposal published new equipment or admitted a late guild member")
 		}
 		// Entry preparation can finish after the first admission check.
 		late.CharSlot, late.Char = 0, &late.Account.Chars[0]
 		second.publishCharacterEntry(late, 0)
-		assertNotice(late, []byte(second.msg("_WG_Guild_Kingdom_Change_In_Progress")))
+		assertCharacterEntryRejection(t, second, late, "_WG_Guild_Kingdom_Change_In_Progress")
 		if late.InWorld || late.Char != nil || late.CharSlot != -1 {
 			t.Fatal("prepared entry bypassed the hold or failed to return to selection")
 		}

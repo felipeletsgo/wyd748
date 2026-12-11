@@ -1,9 +1,9 @@
 """Client/server data consistency: the tables both sides load must agree.
 
 Read-only. Compares, field by field:
-  items   tmproject/client748/ItemList.bin (6500 x 140-byte records, XOR 0x5A,
-          then a 4-byte trailer) with wydgo748/data/catalog/itemlist.csv
-  skills  tmproject/client748/SkillData.csv with wydgo748/data/catalog/SkillData.csv
+  items   SOURCE/CLIENT/client748/ItemList.bin (6500 x 140-byte records, XOR 0x5A,
+          then a 4-byte trailer) with SOURCE/SERVER/data/catalog/itemlist.csv
+  skills  SOURCE/CLIENT/client748/SkillData.bin with SOURCE/SERVER/data/catalog/SkillData.csv
 
 Effect IDs are translated with `#define EF_*` from the client's
 internal/ui/ItemEffect.h. A difference is a lead: the authoritative side and the
@@ -20,12 +20,14 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-CLIENT_ITEMS = ROOT / 'tmproject/client748/ItemList.bin'
-SERVER_ITEMS = ROOT / 'wydgo748/data/catalog/itemlist.csv'
-CLIENT_SKILLS = ROOT / 'tmproject/client748/SkillData.csv'
-SERVER_SKILLS = ROOT / 'wydgo748/data/catalog/SkillData.csv'
-EFFECTS = ROOT / 'tmproject/TMProject748/internal/ui/ItemEffect.h'
-SERVER_EFFECTS = ROOT / 'wydgo748/data/catalog/ItemEffect.h'
+CLIENT_RUNTIME = ROOT / 'SOURCE/CLIENT/client748'
+SERVER_CATALOG = ROOT / 'SOURCE/SERVER/data/catalog'
+CLIENT_ITEMS = CLIENT_RUNTIME / 'ItemList.bin'
+SERVER_ITEMS = SERVER_CATALOG / 'itemlist.csv'
+CLIENT_SKILLS = CLIENT_RUNTIME / 'SkillData.csv'
+SERVER_SKILLS = SERVER_CATALOG / 'SkillData.csv'
+EFFECTS = ROOT / 'SOURCE/CLIENT/TMProject748/internal/ui/ItemEffect.h'
+SERVER_EFFECTS = SERVER_CATALOG / 'ItemEffect.h'
 ITEM_COUNT, RECORD = 6500, 140
 MARKER = '<!-- Decisions below are maintained by hand and kept on regeneration. -->'
 
@@ -108,7 +110,7 @@ def compare_items():
     return rows, fields, len(server), client_only, unknown
 
 
-CLIENT_SKILL_BIN = ROOT / 'tmproject/client748/SkillData.bin'
+CLIENT_SKILL_BIN = CLIENT_RUNTIME / 'SkillData.bin'
 SKILL_FIELDS = ('SkillPoint', 'TargetType', 'ManaSpent', 'Delay', 'Range', 'InstanceType', 'InstanceValue',
                 'TickType', 'TickValue', 'AffectType', 'AffectValue', 'AffectTime')
 SKILL_TAIL = ('InstanceAttribute', 'TickAttribute', 'Aggressive', 'MaxTarget', 'bParty', 'AffectResist',
@@ -153,8 +155,8 @@ def compare_skill_bin():
     return rows
 
 
-CLIENT_NAMES = ROOT / 'tmproject/client748/Itemname.bin'
-SERVER_NAMES = ROOT / 'wydgo748/data/catalog/Itemname.csv'
+CLIENT_NAMES = CLIENT_RUNTIME / 'Itemname.bin'
+SERVER_NAMES = SERVER_CATALOG / 'Itemname.csv'
 
 
 def compare_item_names():

@@ -1003,6 +1003,17 @@ The full Go suite, vet, layout, local links, and `git diff --check` passed.
 See `gu-005-gu-006-{full,vet,layout,diff}.log` in the same directory.
 **CLIENT-TESTED** pending for both IDs.
 
+**CI follow-up, 2026-12-11.** The GU-006 PostgreSQL fixture checks both
+character-entry rejection packets in order. It verifies the failure opcode,
+the localized notice, and the open session for both admission checks.
+**AUTOMATED TESTED.** The focused PostgreSQL fixture passed.
+
+**JSON account directory validation, 2026-12-11.** `MODERNIZACAO_COMPATIVEL`.
+The account-name lookup opens the configured path before reading entries.
+A regular file now returns an error on Windows and Linux. An absent account
+directory still returns an empty result. **AUTOMATED TESTED.** The store
+regression checks the regular-file rejection and malformed account JSON.
+
 Audit batch closed GU-005 and GU-006. Next open item is MC-001.
 
 **MC-001. Corrected locally. `MODERNIZACAO_COMPATIVEL`. STATICALLY VERIFIED.**
@@ -12963,7 +12974,7 @@ visible at depth 82, where the previous outdoor fog hid it.
   for nonzero bone IDs through 1024. Bone zero stopped writing the hand
   attachment on each of the three rigs. The probe ran 3,075 checks.
   [Frame update](../SOURCE/CLIENT/TMProject748/internal/core/CFrame.cpp)
-  [Shipped skeleton table](../SOURCE/CLIENT/client748/Mesh/BoneAni4.txt)
+  [Shipped skeleton table](../SOURCE/CLIENT/client748/mesh/BoneAni4.txt)
 
 ### B07a#09. The client casting gate admits unsupported skill IDs
 

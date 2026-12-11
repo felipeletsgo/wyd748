@@ -55,7 +55,7 @@ func TestCharacterNameReadersRejectDirectoryAndMalformedAccountFiles(t *testing.
 	if _, err := st.CharacterNameExists("name"); err == nil {
 		t.Fatal("CharacterNameExists accepted a file as its directory")
 	}
-	if exists, err := st.AccountNameExists("account"); err != nil || exists {
+	if exists, err := st.AccountNameExists("account"); err == nil || exists {
 		t.Fatalf("account lookup on a non-directory path exists=%v err=%v", exists, err)
 	}
 

@@ -108,11 +108,17 @@ func (s *JSONStore) CharacterNames() (map[string]struct{}, error) {
 }
 
 func (s *JSONStore) AccountNameExists(name string) (bool, error) {
-	entries, err := os.ReadDir(s.dir)
+	directory, err := os.Open(s.dir)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return false, nil
 		}
+		return false, err
+	}
+	defer directory.Close()
+	// Read the opened path so a regular file returns an error on every platform.
+	entries, err := directory.ReadDir(-1)
+	if err != nil {
 		return false, err
 	}
 	for _, entry := range entries {
