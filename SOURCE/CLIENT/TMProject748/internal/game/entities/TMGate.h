@@ -32,9 +32,6 @@ public:
     int IsMouseOver() override;
 
 public:
-    // The special effect belongs to this instance and may be null. Mesh
-    // indices do not take ownership of globally loaded resources.
-    TMEffectBillBoard2* m_pEffectSpecial;
     float m_fOpenAngle;
     EGATE_STATE m_eState;
     unsigned int m_dwLastSetTime;
@@ -53,4 +50,8 @@ public:
     // MSG_UpdateItem); -1 until known. Reapplied whenever the scene rebuilds
     // its height window, so a gate received before a warp keeps blocking.
     int m_nMaskHeight = -1;
+
+private:
+    void RetireGateGlow();
+    TMEffectBillBoard2* m_pGateGlow = nullptr;
 };

@@ -5,10 +5,11 @@ Canonical topics and historical routes come from the [topic catalog](documentati
 Use canonical documents for current guidance. Historical records link to their current owner.
 Assets and binary dumps are not documents. Optional native evidence in `references/` is local-only and ignored by Git.
 
-Markdown documents: 235.
+Markdown documents: 243.
 
 | Document | Type |
 | --- | --- |
+| [.agents/handoffs/client748-audit-correction-plan.md](<../.agents/handoffs/client748-audit-correction-plan.md>) | Historical continuity |
 | [.agents/handoffs/client748-parity.md](<../.agents/handoffs/client748-parity.md>) | Historical continuity |
 | [.agents/handoffs/client748-research-program.md](<../.agents/handoffs/client748-research-program.md>) | Historical continuity |
 | [.agents/handoffs/consumables-buff-persistence.md](<../.agents/handoffs/consumables-buff-persistence.md>) | Historical continuity |
@@ -26,7 +27,9 @@ Markdown documents: 235.
 | [.agents/research/client748/flows/combat/player-reported-skill-effects.md](<../.agents/research/client748/flows/combat/player-reported-skill-effects.md>) | Research evidence |
 | [.agents/research/client748/flows/combat/pvp-death-held-exp-lifecycle.md](<../.agents/research/client748/flows/combat/pvp-death-held-exp-lifecycle.md>) | Research evidence |
 | [.agents/research/client748/flows/combat/sephira-resurrection-prompt.md](<../.agents/research/client748/flows/combat/sephira-resurrection-prompt.md>) | Research evidence |
+| [.agents/research/client748/flows/combat/skill-motion-and-secondary-targets.md](<../.agents/research/client748/flows/combat/skill-motion-and-secondary-targets.md>) | Research evidence |
 | [.agents/research/client748/flows/combat/skill-visual-dispatch.md](<../.agents/research/client748/flows/combat/skill-visual-dispatch.md>) | Research evidence |
+| [.agents/research/client748/flows/combat/sword-force-render.md](<../.agents/research/client748/flows/combat/sword-force-render.md>) | Research evidence |
 | [.agents/research/client748/flows/combat/transknight-native-buffs.md](<../.agents/research/client748/flows/combat/transknight-native-buffs.md>) | Research evidence |
 | [.agents/research/client748/flows/gameplay/citizenship-cape-emblems.md](<../.agents/research/client748/flows/gameplay/citizenship-cape-emblems.md>) | Research evidence |
 | [.agents/research/client748/flows/gameplay/gate-target-distance-closure.md](<../.agents/research/client748/flows/gameplay/gate-target-distance-closure.md>) | Research evidence |
@@ -39,6 +42,7 @@ Markdown documents: 235.
 | [.agents/research/client748/flows/lifecycle/scene-transition.md](<../.agents/research/client748/flows/lifecycle/scene-transition.md>) | Research evidence |
 | [.agents/research/client748/flows/movement/deferred-route-intent.md](<../.agents/research/client748/flows/movement/deferred-route-intent.md>) | Research evidence |
 | [.agents/research/client748/flows/movement/ground-click-marker.md](<../.agents/research/client748/flows/movement/ground-click-marker.md>) | Research evidence |
+| [.agents/research/client748/flows/movement/mounted-walk-frame-interval.md](<../.agents/research/client748/flows/movement/mounted-walk-frame-interval.md>) | Research evidence |
 | [.agents/research/client748/flows/TEMPLATE.md](<../.agents/research/client748/flows/TEMPLATE.md>) | Research evidence |
 | [.agents/research/client748/flows/transport/account-login-credential-bounds.md](<../.agents/research/client748/flows/transport/account-login-credential-bounds.md>) | Research evidence |
 | [.agents/research/client748/flows/transport/action-frame-contract.md](<../.agents/research/client748/flows/transport/action-frame-contract.md>) | Research evidence |
@@ -51,6 +55,7 @@ Markdown documents: 235.
 | [.agents/research/client748/flows/transport/cargo-gold-transfer-confirmations.md](<../.agents/research/client748/flows/transport/cargo-gold-transfer-confirmations.md>) | Research evidence |
 | [.agents/research/client748/flows/transport/challenge-confirm-request.md](<../.agents/research/client748/flows/transport/challenge-confirm-request.md>) | Research evidence |
 | [.agents/research/client748/flows/transport/change-city-request.md](<../.agents/research/client748/flows/transport/change-city-request.md>) | Research evidence |
+| [.agents/research/client748/flows/transport/coin-receive-compatibility.md](<../.agents/research/client748/flows/transport/coin-receive-compatibility.md>) | Research evidence |
 | [.agents/research/client748/flows/transport/create-mob-source-contract.md](<../.agents/research/client748/flows/transport/create-mob-source-contract.md>) | Research evidence |
 | [.agents/research/client748/flows/transport/environment-effect-contract.md](<../.agents/research/client748/flows/transport/environment-effect-contract.md>) | Research evidence |
 | [.agents/research/client748/flows/transport/guild-deprivate-request.md](<../.agents/research/client748/flows/transport/guild-deprivate-request.md>) | Research evidence |
@@ -145,7 +150,10 @@ Markdown documents: 235.
 | [.agents/research/client748/flows/ui/trade-slot-receptacle.md](<../.agents/research/client748/flows/ui/trade-slot-receptacle.md>) | Research evidence |
 | [.agents/research/client748/flows/ui/update-equip-visual-contract.md](<../.agents/research/client748/flows/ui/update-equip-visual-contract.md>) | Research evidence |
 | [.agents/research/client748/flows/ui/volatile-item-use-routing.md](<../.agents/research/client748/flows/ui/volatile-item-use-routing.md>) | Research evidence |
+| [.agents/research/client748/flows/world/camera-earthquake-waveform.md](<../.agents/research/client748/flows/world/camera-earthquake-waveform.md>) | Research evidence |
 | [.agents/research/client748/flows/world/cdata-load-integrity.md](<../.agents/research/client748/flows/world/cdata-load-integrity.md>) | Research evidence |
+| [.agents/research/client748/flows/world/golem-effect-variant.md](<../.agents/research/client748/flows/world/golem-effect-variant.md>) | Research evidence |
+| [.agents/research/client748/flows/world/skin-pulse-root-transform.md](<../.agents/research/client748/flows/world/skin-pulse-root-transform.md>) | Research evidence |
 | [.agents/research/client748/inventory/costume-native-contract.md](<../.agents/research/client748/inventory/costume-native-contract.md>) | Research evidence |
 | [.agents/research/client748/inventory/light-source-batch-01.md](<../.agents/research/client748/inventory/light-source-batch-01.md>) | Research evidence |
 | [.agents/research/client748/inventory/light-source-batch-02.md](<../.agents/research/client748/inventory/light-source-batch-02.md>) | Research evidence |
@@ -247,6 +255,81 @@ Markdown documents: 235.
 
 ## Structured research catalogs
 
+- [.agents/research/client748/exports/auto-skill-belt-controls-flow.tsv](<../.agents/research/client748/exports/auto-skill-belt-controls-flow.tsv>)
+- [.agents/research/client748/exports/cargo-gold-confirmations.tsv](<../.agents/research/client748/exports/cargo-gold-confirmations.tsv>)
+- [.agents/research/client748/exports/carry-panel-cascade.tsv](<../.agents/research/client748/exports/carry-panel-cascade.tsv>)
+- [.agents/research/client748/exports/challenge-confirm-flow.tsv](<../.agents/research/client748/exports/challenge-confirm-flow.tsv>)
+- [.agents/research/client748/exports/change-city-request-flow.tsv](<../.agents/research/client748/exports/change-city-request-flow.tsv>)
+- [.agents/research/client748/exports/city-war-prompt-flow.tsv](<../.agents/research/client748/exports/city-war-prompt-flow.tsv>)
+- [.agents/research/client748/exports/field-scene-rebuild-server-move-focused.tsv](<../.agents/research/client748/exports/field-scene-rebuild-server-move-focused.tsv>)
+- [.agents/research/client748/exports/field-send-item.tsv](<../.agents/research/client748/exports/field-send-item.tsv>)
+- [.agents/research/client748/exports/grid-item-mesh-scale-vtable-callers.tsv](<../.agents/research/client748/exports/grid-item-mesh-scale-vtable-callers.tsv>)
+- [.agents/research/client748/exports/grid-item-mesh-scale-vtable-window.tsv](<../.agents/research/client748/exports/grid-item-mesh-scale-vtable-window.tsv>)
+- [.agents/research/client748/exports/grid-item-mesh-scale-xrefs.tsv](<../.agents/research/client748/exports/grid-item-mesh-scale-xrefs.tsv>)
+- [.agents/research/client748/exports/guild-deprivate-flow.tsv](<../.agents/research/client748/exports/guild-deprivate-flow.tsv>)
+- [.agents/research/client748/exports/guild-relations-flow.tsv](<../.agents/research/client748/exports/guild-relations-flow.tsv>)
+- [.agents/research/client748/exports/keepalive-ping-flow.tsv](<../.agents/research/client748/exports/keepalive-ping-flow.tsv>)
+- [.agents/research/client748/exports/legacy-sale-appearance-angle.tsv](<../.agents/research/client748/exports/legacy-sale-appearance-angle.tsv>)
+- [.agents/research/client748/exports/legacy-sale-appearance-refresh.tsv](<../.agents/research/client748/exports/legacy-sale-appearance-refresh.tsv>)
+- [.agents/research/client748/exports/legacy-sale-base-costume-look.tsv](<../.agents/research/client748/exports/legacy-sale-base-costume-look.tsv>)
+- [.agents/research/client748/exports/legacy-sale-confirmation.tsv](<../.agents/research/client748/exports/legacy-sale-confirmation.tsv>)
+- [.agents/research/client748/exports/legacy-sale-cursor-detachment.tsv](<../.agents/research/client748/exports/legacy-sale-cursor-detachment.tsv>)
+- [.agents/research/client748/exports/legacy-sale-grid-detachment.tsv](<../.agents/research/client748/exports/legacy-sale-grid-detachment.tsv>)
+- [.agents/research/client748/exports/legacy-sale-refinement-fields.tsv](<../.agents/research/client748/exports/legacy-sale-refinement-fields.tsv>)
+- [.agents/research/client748/exports/missing-native-addresses.tsv](<../.agents/research/client748/exports/missing-native-addresses.tsv>)
+- [.agents/research/client748/exports/motion-emote-flow.tsv](<../.agents/research/client748/exports/motion-emote-flow.tsv>)
+- [.agents/research/client748/exports/native-mix-inventory-layout-flow.tsv](<../.agents/research/client748/exports/native-mix-inventory-layout-flow.tsv>)
+- [.agents/research/client748/exports/native-path-strings.tsv](<../.agents/research/client748/exports/native-path-strings.tsv>)
+- [.agents/research/client748/exports/object-manager-init-flow.tsv](<../.agents/research/client748/exports/object-manager-init-flow.tsv>)
+- [.agents/research/client748/exports/object-manager-scene-lifecycle.tsv](<../.agents/research/client748/exports/object-manager-scene-lifecycle.tsv>)
+- [.agents/research/client748/exports/object-manager-vtable.tsv](<../.agents/research/client748/exports/object-manager-vtable.tsv>)
+- [.agents/research/client748/exports/object-manager-vtables.tsv](<../.agents/research/client748/exports/object-manager-vtables.tsv>)
+- [.agents/research/client748/exports/objectmanager-slots-14-20-traversals-focused.tsv](<../.agents/research/client748/exports/objectmanager-slots-14-20-traversals-focused.tsv>)
+- [.agents/research/client748/exports/opcode-census-FUN_00435b13-stores.tsv](<../.agents/research/client748/exports/opcode-census-FUN_00435b13-stores.tsv>)
+- [.agents/research/client748/exports/opcode-census-native.tsv](<../.agents/research/client748/exports/opcode-census-native.tsv>)
+- [.agents/research/client748/exports/opcode-scan-type-field.tsv](<../.agents/research/client748/exports/opcode-scan-type-field.tsv>)
+- [.agents/research/client748/exports/packet-size-gate-bodyrefs.tsv](<../.agents/research/client748/exports/packet-size-gate-bodyrefs.tsv>)
+- [.agents/research/client748/exports/packet-size-gate-flow.tsv](<../.agents/research/client748/exports/packet-size-gate-flow.tsv>)
+- [.agents/research/client748/exports/packet-size-gate-pointer-search.tsv](<../.agents/research/client748/exports/packet-size-gate-pointer-search.tsv>)
+- [.agents/research/client748/exports/party-panel-layout-lifecycle-flow.tsv](<../.agents/research/client748/exports/party-panel-layout-lifecycle-flow.tsv>)
+- [.agents/research/client748/exports/passive-score-flow.tsv](<../.agents/research/client748/exports/passive-score-flow.tsv>)
+- [.agents/research/client748/exports/quiz-choice-boundary.tsv](<../.agents/research/client748/exports/quiz-choice-boundary.tsv>)
+- [.agents/research/client748/exports/req-teleport-flow.tsv](<../.agents/research/client748/exports/req-teleport-flow.tsv>)
+- [.agents/research/client748/exports/request-mob-by-id-flow.tsv](<../.agents/research/client748/exports/request-mob-by-id-flow.tsv>)
+- [.agents/research/client748/exports/restart-recall-flow.tsv](<../.agents/research/client748/exports/restart-recall-flow.tsv>)
+- [.agents/research/client748/exports/scene-lifecycle-helpers.tsv](<../.agents/research/client748/exports/scene-lifecycle-helpers.tsv>)
+- [.agents/research/client748/exports/scene-lifecycle-missing-helpers.tsv](<../.agents/research/client748/exports/scene-lifecycle-missing-helpers.tsv>)
+- [.agents/research/client748/exports/scene-lifecycle-network-focused.tsv](<../.agents/research/client748/exports/scene-lifecycle-network-focused.tsv>)
+- [.agents/research/client748/exports/scene-timed-flow.tsv](<../.agents/research/client748/exports/scene-timed-flow.tsv>)
+- [.agents/research/client748/exports/scene-transition-close.tsv](<../.agents/research/client748/exports/scene-transition-close.tsv>)
+- [.agents/research/client748/exports/scene-transition-flow.tsv](<../.agents/research/client748/exports/scene-transition-flow.tsv>)
+- [.agents/research/client748/exports/scene-transition-focused-next.tsv](<../.agents/research/client748/exports/scene-transition-focused-next.tsv>)
+- [.agents/research/client748/exports/scene-transition-instructions.tsv](<../.agents/research/client748/exports/scene-transition-instructions.tsv>)
+- [.agents/research/client748/exports/scene-transition-vtables.tsv](<../.agents/research/client748/exports/scene-transition-vtables.tsv>)
+- [.agents/research/client748/exports/select-character-cargo-update.tsv](<../.agents/research/client748/exports/select-character-cargo-update.tsv>)
+- [.agents/research/client748/exports/select-character-transfer-bindings.tsv](<../.agents/research/client748/exports/select-character-transfer-bindings.tsv>)
+- [.agents/research/client748/exports/select-character-transfer-focused.tsv](<../.agents/research/client748/exports/select-character-transfer-focused.tsv>)
+- [.agents/research/client748/exports/shop-inventory-layout-flow.tsv](<../.agents/research/client748/exports/shop-inventory-layout-flow.tsv>)
+- [.agents/research/client748/exports/skill-belt-page-flow.tsv](<../.agents/research/client748/exports/skill-belt-page-flow.tsv>)
+- [.agents/research/client748/exports/trade-check-confirmation.tsv](<../.agents/research/client748/exports/trade-check-confirmation.tsv>)
+- [.agents/research/client748/exports/trade-inventory-layout-flow.tsv](<../.agents/research/client748/exports/trade-inventory-layout-flow.tsv>)
+- [.agents/research/client748/exports/trade-session-consumers.tsv](<../.agents/research/client748/exports/trade-session-consumers.tsv>)
+- [.agents/research/client748/exports/trade-session-emitters.tsv](<../.agents/research/client748/exports/trade-session-emitters.tsv>)
+- [.agents/research/client748/exports/trade-session-input-routes.tsv](<../.agents/research/client748/exports/trade-session-input-routes.tsv>)
+- [.agents/research/client748/exports/ui-focus-ime.tsv](<../.agents/research/client748/exports/ui-focus-ime.tsv>)
+- [.agents/research/client748/exports/unresolved-reference-resolution.tsv](<../.agents/research/client748/exports/unresolved-reference-resolution.tsv>)
+- [.agents/research/client748/exports/use-npc-flow.tsv](<../.agents/research/client748/exports/use-npc-flow.tsv>)
+- [.agents/research/client748/inventory/dead-code.tsv](<../.agents/research/client748/inventory/dead-code.tsv>)
+- [.agents/research/client748/inventory/effects-matrix.tsv](<../.agents/research/client748/inventory/effects-matrix.tsv>)
+- [.agents/research/client748/inventory/functions.tsv](<../.agents/research/client748/inventory/functions.tsv>)
+- [.agents/research/client748/inventory/ghidra-functions.tsv](<../.agents/research/client748/inventory/ghidra-functions.tsv>)
+- [.agents/research/client748/inventory/item-data-differences.tsv](<../.agents/research/client748/inventory/item-data-differences.tsv>)
+- [.agents/research/client748/inventory/opcode-matrix.tsv](<../.agents/research/client748/inventory/opcode-matrix.tsv>)
+- [.agents/research/client748/inventory/research-queue.tsv](<../.agents/research/client748/inventory/research-queue.tsv>)
+- [.agents/research/client748/inventory/resource-matrix.tsv](<../.agents/research/client748/inventory/resource-matrix.tsv>)
+- [.agents/research/client748/inventory/source-files.tsv](<../.agents/research/client748/inventory/source-files.tsv>)
+- [.agents/research/client748/inventory/source-symbols.tsv](<../.agents/research/client748/inventory/source-symbols.tsv>)
+- [.agents/research/client748/inventory/ui-matrix.tsv](<../.agents/research/client748/inventory/ui-matrix.tsv>)
 
 ## Local native server research
 

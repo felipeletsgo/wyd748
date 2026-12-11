@@ -21,7 +21,6 @@ SMessagePanel::SMessagePanel(const char* istrMessage, float inX, float inY, floa
 	m_pPanelR = nullptr;
 
 	m_pText = new SText(-2, istrMessage, 0xFFFFFFFF, 30.0f, 1.0f, (float)(inWidth - 2.0f) - 50.0f, inHeight - 2.0f, 1, 0, 1, 1);
-	m_pText2 = new SText(-2, "", 0xFFFFFFFF, 50.0f, 24.0f, (float)(inWidth - 2.0) - 50.0f, 14.0f, 1, 0, 1, 1);
 	m_pPanelL = new SPanel(-259, -11.0f, 0.0f, 11.0f, inHeight, 0xAAFFFFFF, RENDERCTRLTYPE::RENDER_IMAGE_STRETCH);
 	m_pPanelR = new SPanel(-260, inWidth, 0.0f, 11.0f, inHeight, 0xAAFFFFFF, RENDERCTRLTYPE::RENDER_IMAGE_STRETCH);
 
@@ -34,11 +33,6 @@ SMessagePanel::SMessagePanel(const char* istrMessage, float inX, float inY, floa
 
 	m_dwLifeTime = dwTime;
 	m_dwOldServerTime = g_pTimerManager->GetServerTime();
-}
-
-SMessagePanel::~SMessagePanel()
-{
-	SAFE_DELETE(m_pText2);
 }
 
 void SMessagePanel::SetMessage(const char* istrMessage, unsigned int dwTime)

@@ -1,7 +1,6 @@
 #pragma once
 
 #include "../ui/ItemEffect.h"
-#include <limits>
 
 // Presentation of the existing server percentage contract, not a new score
 // source. Ordinary adult mounts already contribute through canonical MagicAmp.
@@ -30,15 +29,6 @@ int Percent(int index, const Definition& definition, int horsePercent)
         return 0;
     const int percent = ability(EF_MAGIC);
     return percent > 0 ? percent : 0;
-}
-
-inline int Apply(int damage, int percent)
-{
-    if (damage <= 0 || percent <= 0)
-        return damage;
-    const auto projected = static_cast<long long>(damage) * (100LL + percent) / 100;
-    return projected > (std::numeric_limits<int>::max)()
-        ? (std::numeric_limits<int>::max)() : static_cast<int>(projected);
 }
 
 }

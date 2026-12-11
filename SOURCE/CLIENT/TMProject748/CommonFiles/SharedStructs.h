@@ -10,25 +10,6 @@ Other headers may be added for constants and related definitions.
 
 #define _SHAREDSTRUCTS_
 
-#define _MSG      	short		  Size;			\
-					char		  KeyWord;		\
-					char		  CheckSum;		\
-					short		  Type;			\
-					short		  ID;			\
-					unsigned int  ClientTick;
-
-struct MSG_HSTANDARD
-{
-	short Size;
-	char KeyWord;
-	char CheckSum;
-	short Type;
-	short ID;
-	int Tick;
-};
-
-#define _PCKHEADER MSG_HSTANDARD Header
-
 #ifdef _WYDCLIENT
 #include "../internal/wire/MessageHeader.h"
 #include <type_traits>
@@ -63,8 +44,4 @@ static_assert(offsetof(MSG_AccountLogin, ClientVersion) == 40, "WYD 7.48 cliver 
 static_assert(offsetof(MSG_AccountLogin, ClientBuild) == 44, "client build offset changed");
 static_assert(offsetof(MSG_AccountLogin, Zero) == 48, "migration ticket offset changed");
 static_assert(offsetof(MSG_AccountLogin, AdapterName) == 100, "adapter identity offset changed");
-#pragma pack(push, 1)
-
-#pragma pack(pop)
-
 #endif

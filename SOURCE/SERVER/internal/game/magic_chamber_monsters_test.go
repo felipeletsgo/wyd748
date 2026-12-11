@@ -42,7 +42,7 @@ func TestMagicChamberRoomsSpawnDedicatedLevelingMonsters(t *testing.T) {
 				inst := &ItemInstance{RuntimeID: cfg.ID + "#2", Config: cfg, MemberIDs: []uint16{player.ID}}
 				w.itemInstances[inst.RuntimeID] = inst
 				w.indexInstanceMembers(inst)
-				want := map[string][2]uint32{"normal": {1000, 200000}, "mystic": {4000, 300000}, "arcane": {10000, 500000}}[tier]
+				want := map[string][2]uint32{"normal": {1000, 2500}, "mystic": {4000, 2500}, "arcane": {10000, 2500}}[tier]
 				population := 0
 				for _, spawn := range stage.Spawns {
 					population += spawn.Count

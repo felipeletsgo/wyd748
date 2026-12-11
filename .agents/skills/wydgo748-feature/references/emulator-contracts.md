@@ -104,8 +104,10 @@ rules live only in the root [AGENTS.md](../../../../AGENTS.md).
 - Attacks through blocked terrain may be rejected using a traversable line as
   emulator hardening; document that this rule is not universal in native
   sources.
-- Mobs outside activation range sleep. Active mobs acquire targets within
-  radius 4, retain them through radius 7, and respect leash 16.
+- Ordinary mobs sleep beyond 20 tiles from the nearest player in their space.
+  Public mobs acquire targets within radius 4, retain them through radius 7,
+  and respect leash 16. Room-wide target selection keeps its 16-tile presence
+  gate.
 - Measure the leash from the nearest point of the generator route.
   It limits mob pursuit only; players can target a public mob anywhere.
 - A generator with `RespawnSeconds` replaces each committed death after that

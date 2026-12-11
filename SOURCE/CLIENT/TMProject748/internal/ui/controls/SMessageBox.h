@@ -13,9 +13,6 @@ public:
     };
     enum {
         TMC_MESSAGEBOX_MESSAGE = 0,
-        TMC_MESSAGEBOX_ASK = 1,
-        TMC_MESSAGEBOX_SLIDE = 2,
-        TMC_MESSAGEBOX_COMPLEX = 3,
         TMC_MESSAGEBOX_OK = 4,
     };
     enum {
@@ -30,7 +27,6 @@ public:
     int OnControlEvent(DWORD idwControlID, DWORD idwEvent) override;
     virtual void SetMessage(char* istrMessage, unsigned int dwMessageValue, char* istrMessage2);
     virtual void SetMessage(unsigned int dwMessageValue);
-    virtual unsigned int GetMessageA();
     int OnCharEvent(char iCharCode, int lParam) override;
     void FrameMove2(stGeomList* pDrawList, TMVector2 ivParentPos, int inParentLayer, int nFlag) override;
     int OnMouseEvent(unsigned int dwFlags, unsigned int wParam, int nX, int nY) override;
@@ -43,7 +39,6 @@ public:
 
 protected:
     SPanel* m_pPanel1;
-    SPanel* m_pPanel2;
     SText* m_pMessage;
     SText* m_pMessage2;
     SText* m_pCaption;

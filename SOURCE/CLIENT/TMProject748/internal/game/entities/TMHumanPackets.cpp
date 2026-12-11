@@ -2,6 +2,7 @@
 #include "QuestSubjectLevel.h"
 #include "../../wire/CorruptedCrystalAppearance.h"
 #include "CameraZoom.h"
+#include "../../render/world/terrain/HeightWindowBounds.h"
 #include "../../application/BoundedText.h"
 #include "../../application/AttackTargetState.h"
 #include "../../application/ChatListRows.h"
@@ -15,7 +16,9 @@
 #include "TMEffectSkinMesh.h"
 #include "TMShade.h"
 #include "DeathMotionPolicy.h"
+#include "EntitySafetyPolicy.h"
 #include "HumanPacketPolicy.h"
+#include "HumanMovementPolicy.h"
 #include "HumanVisualPolicy.h"
 #include "../../ui/ResourceBarProjection.h"
 #include "SControlContainer.h"
@@ -50,11 +53,12 @@ int TMHuman::OnPacketEvent(unsigned int dwCode, char* buf)
 
     if (pStandard->Type == MSG_Action_Opcode || pStandard->Type == MSG_Action_Stop_Opcode || pStandard->Type == MSG_Action2_Opcode)
     {
-        MSG_Action* pAction = (MSG_Action*)buf;
-        if (pAction->TargetX < 0 || pAction->TargetX > 5000 ||
-            pAction->TargetY < 0 || pAction->TargetY > 5000)
+        auto* pAction = reinterpret_cast<MSG_Action*>(buf);
+        constexpr int worldSide = attribute_map::kCellsPerSide * attribute_map::kCellSize;
+        if (pAction->TargetX >= worldSide || pAction->TargetY >= worldSide)
         {
             LOG_WRITELOG("\nError Position [X:%d Y:%d] MSG Type : 0x%X\n", pAction->TargetX, pAction->TargetY, pAction->Header.Type);
+            return 1;
         }
 
         if (IsRouteCorrectionAction(pStandard->Type, pAction->Effect))
@@ -73,64 +77,42 @@ int TMHuman::OnPacketEvent(unsigned int dwCode, char* buf)
     {
     case MSG_PremiumFirework_Opcode:
         return OnPacketPremiumFireWork(reinterpret_cast<MSG_PremiumFirework*>(buf));
-        break;
     case MSG_Motion_Opcode:
         return OnPacketFireWork(reinterpret_cast<MSG_Motion*>(buf));
-        break;
     case MSG_RemoveMob_Opcode:
         return OnPacketRemoveMob((MSG_STANDARD*)buf);
-        break;
     case 0x182:
         return OnPacketSendItem((MSG_STANDARD*)buf);
-        break;
     case MSG_UpdateEquip_Opcode:
         return OnPacketUpdateEquip((MSG_STANDARD*)buf);
-        break;
     case MSG_UpdateScore_Opcode:
         return OnPacketUpdateScore((MSG_STANDARD*)buf);
-        break;
     case MSG_SetHpMp_Opcode:
         return OnPacketSetHpMp(reinterpret_cast<MSG_SetHpMp*>(buf));
-        break;
     case 0x18A:
         return OnPacketSetHpDam((MSG_STANDARD*)buf);
-        break;
     case 0x333:
         return OnPacketMessageChat((MSG_STANDARD*)buf);
-        break;
     case 0x334:
         return OnPacketMessageWhisper(reinterpret_cast<MSG_MessageWhisper*>(buf));
-        break;
     case MSG_UpdateEtc_Opcode:
         return OnPacketUpdateEtc((MSG_STANDARD*)buf);
-        break;
     case 0x3AF:
         return OnPacketUpdateCoin(reinterpret_cast<MSG_STANDARDPARM*>(buf));
-        break;
-    case 0x1CF:
-        return OnPacketUpdateRMB(reinterpret_cast<MSG_STANDARDPARM*>(buf));
-        break;
     case MSG_Trade_Opcode:
         return OnPacketTrade(reinterpret_cast<MSG_Trade*>(buf));
-        break;
     case MSG_CloseTrade_Opcode:
         return OnPacketQuitTrade((MSG_STANDARD*)buf);
-        break;
     case MSG_UpdateCarry_Opcode:
         return OnPacketCarry(reinterpret_cast<MSG_Carry*>(buf));
-        break;
     case MSG_CNFTradeCheck_Opcode:
         return OnPacketCNFCheck((MSG_STANDARD*)buf);
-        break;
     case 0x193:
         return OnPacketSetClan(reinterpret_cast<MSG_STANDARDPARM*>(buf));
-        break;
     case MSG_PlayerChallenge_Opcode:
         return OnPacketReqRanking(reinterpret_cast<MSG_STANDARDPARM2*>(buf));
-        break;
     case 0x3AD:
         return OnPacketVisualEffect((MSG_STANDARD*)buf);
-        break;
     default:
         break;
     }
@@ -146,7 +128,11 @@ int TMHuman::OnPacketMove(MSG_Action* pAction)
     if (m_cDie == 1 || m_dwDelayDel != 0)
         return 1;
 
-    const int routeIndex = m_nLastRouteIndex + (m_fProgressRate > 0.5f ? 1 : 0);
+    // A monster owns the reported destination before its visual route finishes.
+    m_vecReportedMoveTarget = {pAction->TargetX, pAction->TargetY};
+
+    const int routeIndex = m_fProgressRate > 0.5f
+        ? ground_route::NextWaypoint(m_nLastRouteIndex) : m_nLastRouteIndex;
     int startX = static_cast<int>(m_vecRouteBuffer[routeIndex].x);
     int startY = static_cast<int>(m_vecRouteBuffer[routeIndex].y);
     const char onlyMove = pAction->Route[0] ? m_cOnlyMove : 1;
@@ -229,6 +215,7 @@ int TMHuman::OnPacketMove(MSG_Action* pAction)
 
 int TMHuman::OnPacketChaosCube(MSG_Action* pAction)
 {
+    m_vecReportedMoveTarget = {pAction->TargetX, pAction->TargetY};
     m_cSameHeight = 1;
     m_vecStartPos.x = (int)m_vecPosition.x;
     m_vecStartPos.y = (int)m_vecPosition.y;
@@ -263,15 +250,23 @@ int TMHuman::OnPacketChaosCube(MSG_Action* pAction)
 
 int TMHuman::OnPacketIllusion(MSG_STANDARD* pStd)
 {
-    auto pAction = (MSG_Action*)pStd;
-    auto pScene = static_cast<TMFieldScene*>(g_pCurrentScene);
-    if (!m_cHide && pStd->Type == MSG_Action2_Opcode)
+    if (!pStd || !g_pCurrentScene || g_pCurrentScene->GetSceneType() != ESCENE_TYPE::ESCENE_FIELD)
+        return 1;
+
+    const auto* pAction = reinterpret_cast<const MSG_Action*>(pStd);
+    auto* pScene = static_cast<TMFieldScene*>(g_pCurrentScene);
+    const bool isIllusion = pStd->Type == MSG_Action2_Opcode;
+    const bool showIllusion = !m_cHide && isIllusion;
+    if (showIllusion)
     {
         // Observers receive the caster's 0x368 too; only the local caster's
         // visual MP drops, saturating at zero until the server's vitals arrive.
         auto& currentMp = g_pObjectManager->m_stMobData.CurrentScore.CurMP;
         currentMp = illusion_mana::Apply(currentMp, g_pSpell[73].ManaSpent,
-            g_pCurrentScene && g_pCurrentScene->m_pMyHuman == this);
+            pScene->m_pMyHuman == this);
+    }
+    if (showIllusion && pScene->m_pEffectContainer)
+    {
         bool bExpand = false;
         if (m_nClass == 4 || m_nClass == 8)
             bExpand = true;
@@ -322,18 +317,17 @@ int TMHuman::OnPacketIllusion(MSG_STANDARD* pStd)
         pEffect->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
         pEffect->m_nMotionType = 0;
 
-        g_pCurrentScene->m_pEffectContainer->AddChild(pEffect);
+        pScene->m_pEffectContainer->AddChild(pEffect);
     }
-    else if (!m_cHide && pAction->Effect != 5)
+    else if (!m_cHide && !isIllusion && pAction->Effect != 5)
     {
-        int nType = 1;
-        if (pAction->Effect == 6)
-            nType = 2;
-
-        auto pPortal = new TMSkillTownPortal(TMVector3(m_vecPosition.x,
-            m_fHeight + 0.050000001f, m_vecPosition.y), nType);
-
-        g_pCurrentScene->m_pEffectContainer->AddChild(pPortal);
+        if (auto* effects = pScene->m_pEffectContainer)
+        {
+            const int nType = pAction->Effect == 6 ? 2 : 1;
+            auto* pPortal = new TMSkillTownPortal(TMVector3(m_vecPosition.x,
+                m_fHeight + 0.050000001f, m_vecPosition.y), nType);
+            effects->AddChild(pPortal);
+        }
         // MAutoAttack compares this stamp with server time (ENTA-R2, A14-06).
         _dwAttackDelay = g_pTimerManager->GetServerTime();
     }
@@ -372,23 +366,6 @@ int TMHuman::OnPacketIllusion(MSG_STANDARD* pStd)
         }
         if (pScene->m_eSceneType == ESCENE_TYPE::ESCENE_FIELD)
         {
-            int nNowX = (int)m_vecPosition.x;
-            int nNowY = (int)m_vecPosition.y;
-            bool bQuestEnd = false;
-            bool bQuestStart = false;
-
-            bQuestStart = nNowX >> 7 == 25
-                && nNowY >> 7 == 13
-                && (int)pAction->TargetX >> 7 >= 26
-                && (int)pAction->TargetX >> 7 <= 30
-                && (int)pAction->TargetY >> 7 >= 8
-                && (int)pAction->TargetY >> 7 <= 12;
-
-            if (bQuestStart)
-                pScene->SetQuestStatus(1);
-            else if (bQuestEnd == 1)
-                pScene->SetQuestStatus(0);
-
             pScene->m_vecMyNext.x = pAction->TargetX;
             pScene->m_vecMyNext.y = pAction->TargetY;
             pScene->m_stMoveStop.NextX = pAction->TargetX;
@@ -420,23 +397,17 @@ int TMHuman::OnPacketIllusion(MSG_STANDARD* pStd)
     }
 
     m_cDie = 0;
-    if (!m_cHide && pAction->Effect != 5 && pStd->Type != 872)
+    if (!m_cHide && pAction->Effect != 5 && !isIllusion)
     {
-        if (m_nClass != 1 && m_nClass != 2 && m_nClass != 4 && m_nClass != 8 && m_nClass != 26)
+        if (auto* effects = pScene->m_pEffectContainer)
         {
-            auto pEffect = new TMEffectStart(
+            const bool humanClass = m_nClass == 1 || m_nClass == 2 || m_nClass == 4 ||
+                m_nClass == 8 || m_nClass == 26;
+            auto* pEffect = new TMEffectStart(
                 TMVector3((float)pAction->TargetX + 0.5f, ((float)pScene->GroundGetMask(m_vecPosition) * 0.1f) + 0.05f, (float)pAction->TargetY + 0.5f),
-                1, nullptr);
+                humanClass ? 0 : 1, nullptr);
 
-            pScene->m_pEffectContainer->AddChild(pEffect);
-        }
-        else
-        {
-            auto pEffect = new TMEffectStart(
-                TMVector3((float)pAction->TargetX + 0.5f, ((float)pScene->GroundGetMask(m_vecPosition) * 0.1f) + 0.05f, (float)pAction->TargetY + 0.5f),
-                0, nullptr);
-
-            pScene->m_pEffectContainer->AddChild(pEffect);
+            effects->AddChild(pEffect);
         }
 
         if (g_pObjectManager->m_pCamera->m_pFocusedObject == this)
@@ -450,19 +421,20 @@ int TMHuman::OnPacketIllusion(MSG_STANDARD* pStd)
         {
             InitPosition(m_vecPosition.x, ((float)pScene->GroundGetMask(m_vecPosition) * 0.1f) - 2.0f, m_vecPosition.y);
             levelUpHeight = m_fHeight;
-            TMVector3 vecPos{ m_vecPosition.x, ((float)pScene->GroundGetMask(m_vecPosition) * 0.1f) + 0.2f, m_vecPosition.y };
-
-            auto pJudgement = new TMSkillJudgement(vecPos, 4, 0.1f);
-
-            pScene->m_pEffectContainer->AddChild(pJudgement);
+            if (auto* effects = pScene->m_pEffectContainer)
+            {
+                TMVector3 vecPos{ m_vecPosition.x, ((float)pScene->GroundGetMask(m_vecPosition) * 0.1f) + 0.2f, m_vecPosition.y };
+                auto* pJudgement = new TMSkillJudgement(vecPos, 4, 0.1f);
+                effects->AddChild(pJudgement);
+            }
         }
-        else
+        else if (auto* effects = pScene->m_pEffectContainer)
         {
             auto pPartal = new TMSkillTownPortal(
                 TMVector3((float)pAction->TargetX + 0.5f, ((float)pScene->GroundGetMask(m_vecPosition) * 0.1f) + 0.05f, (float)pAction->TargetY + 0.5f),
                 nType);
 
-            pScene->m_pEffectContainer->AddChild(pPartal);
+            effects->AddChild(pPartal);
         }
     }
 
@@ -491,7 +463,7 @@ int TMHuman::OnPacketIllusion(MSG_STANDARD* pStd)
     else
     {
         SetAnimation(ECHAR_MOTION::ECMOTION_LEVELUP, 0);
-        if (!m_cHide)
+        if (!m_cHide && pScene->m_pEffectContainer)
         {
             auto pLevelUp = new TMEffectLevelUp(TMVector3(m_vecPosition.x, levelUpHeight, m_vecPosition.y), 0);
             pScene->m_pEffectContainer->AddChild(pLevelUp);
@@ -508,7 +480,7 @@ int TMHuman::OnPacketIllusion(MSG_STANDARD* pStd)
     }
 
     m_bIgnoreHeight = 0;
-    if (pScene && pScene->m_pMyHuman == this && pScene->m_bAirMove == 1)
+    if (pScene->m_pMyHuman == this && pScene->m_bAirMove == 1)
         pScene->AirMove_End(TMFieldScene::AirMoveEndReason::ExternalTeleport);
 
     return 1;
@@ -540,17 +512,17 @@ int TMHuman::OnPacketFireWork(MSG_Motion* pStd)
 					GetSoundAndPlay(267, 0, 0);
 			}
 
-			SetMotion((ECHAR_MOTION)pStd->Motion, pStd->Direction);
+			SetMotion((ECHAR_MOTION)pStd->Motion);
 			return 1;
 		}
 		if (m_nClass == 56 && !m_stLookInfo.FaceMesh)
 		{
-			SetMotion((ECHAR_MOTION)pStd->Motion, pStd->Direction);
+			SetMotion((ECHAR_MOTION)pStd->Motion);
 			return 1;
 		}
 		if (m_nSkinMeshType == 0 || m_nSkinMeshType == 1 || m_nSkinMeshType == 21 || m_nSkinMeshType == 3)
 		{
-			SetMotion((ECHAR_MOTION)pStd->Motion, pStd->Direction);
+			SetMotion((ECHAR_MOTION)pStd->Motion);
 			if (m_nClass == 4 && m_stLookInfo.FaceMesh == 15 && m_bVisible == 1)
 				GetSoundAndPlay(300, 0, 0);
 
@@ -581,7 +553,7 @@ int TMHuman::OnPacketFireWork(MSG_Motion* pStd)
 			eMotion -= 14;
 		}
 
-		SetMotion((ECHAR_MOTION)eMotion, pStd->Direction);
+		SetMotion((ECHAR_MOTION)eMotion);
 	}
 
 	return 1;
@@ -650,20 +622,15 @@ int TMHuman::OnPacketRemoveMob(MSG_STANDARD* pStd)
         return 1;
     }
 
-    auto pFScene = static_cast<TMFieldScene*>(pScene);
-
-    // Native WYD 7.48 FUN_00529bf8 first proves that both the tracked target
-    // and its panel exist.  Removal packets also arrive for ordinary NPCs,
-    // where these optional UI pointers are null. Field members are read only
-    // after the scene type test.
-    if (pFScene && pFScene->m_eSceneType == ESCENE_TYPE::ESCENE_FIELD &&
-        pFScene->m_pPGTOver && pFScene->m_pPGTPanel &&
-        m_dwID == pFScene->m_pPGTOver->m_dwID &&
-        pFScene->m_pPGTPanel->IsVisible() == 1)
-        pFScene->m_pPGTPanel->SetVisible(0);
-
-    if (pFScene && pFScene->m_eSceneType == ESCENE_TYPE::ESCENE_FIELD)
+    if (pScene->m_eSceneType == ESCENE_TYPE::ESCENE_FIELD)
     {
+        auto* pFScene = static_cast<TMFieldScene*>(pScene);
+        // Native WYD 7.48 FUN_00529bf8 checks the tracked target and its panel.
+        if (pFScene->m_pPGTOver && pFScene->m_pPGTPanel &&
+            m_dwID == pFScene->m_pPGTOver->m_dwID &&
+            pFScene->m_pPGTPanel->IsVisible() == 1)
+            pFScene->m_pPGTPanel->SetVisible(0);
+
         pFScene->CloseActorInteractions(m_dwID);
 
         auto pPartyList = pFScene->m_pPartyList;
@@ -673,7 +640,8 @@ int TMHuman::OnPacketRemoveMob(MSG_STANDARD* pStd)
             m_bParty = 0;
 
             SAFE_DELETE(m_pInMiniMap);
-            pFScene->m_pMyHuman->m_bParty = 0;
+            if (pFScene->m_pMyHuman)
+                pFScene->m_pMyHuman->m_bParty = 0;
         }
         else if (pPartyList)
         {
@@ -747,7 +715,7 @@ int TMHuman::OnPacketRemoveMob(MSG_STANDARD* pStd)
             m_nWillDie = removeType;
 
             TMVector3 vecStart{ m_vecPosition.x, (float)((float)pScene->GroundGetMask(m_vecPosition) * 0.1f) + 0.05f, m_vecPosition.y };
-            if (!m_cHide)
+            if (!m_cHide && pScene->m_pEffectContainer)
             {
                 if (m_nClass == 1 || m_nClass == 2 || m_nClass == 4 || m_nClass == 8 || m_nClass == 26)
                 {
@@ -801,7 +769,7 @@ int TMHuman::OnPacketRemoveMob(MSG_STANDARD* pStd)
 
     if (m_nWillDie == 1)
     {
-        if (m_nWillDie == 1 && !m_dwDeadTime)
+        if (!m_dwDeadTime)
         {
             m_cDie = 0;
             Die();
@@ -911,9 +879,6 @@ int TMHuman::OnPacketSendItem(MSG_STANDARD* pStd)
         return 1;
     }
 
-    if (pFScene)
-        pFScene->Bag_View();
-
     if (pFScene && g_pCurrentScene->m_pMyHuman == this)
     {
         if (pSendItem->DestType == 0)
@@ -953,8 +918,6 @@ int TMHuman::OnPacketSendItem(MSG_STANDARD* pStd)
             pGridEquip[13] = pFScene->m_pGridEvent;
             pGridEquip[14] = pFScene->m_pGridDRing;
             pGridEquip[15] = pFScene->m_pGridMantua;
-            pGridEquip[16] = pFScene->m_pGridNewSlot1;
-            pGridEquip[17] = pFScene->m_pGridNewSlot2;
             if (pSendItem->DestPos > 0 && pSendItem->DestPos < MAX_EQUIPITEM)
             {
                 if (pGridEquip[pSendItem->DestPos] != nullptr)
@@ -992,7 +955,6 @@ int TMHuman::OnPacketSendItem(MSG_STANDARD* pStd)
         {
             pFScene->m_pendingBargain.InvalidateSlot(pSendItem->DestPos);
             memcpy(&pMobData->Carry[pSendItem->DestPos], &pSendItem->Item, sizeof(STRUCT_ITEM));
-            memcpy(g_pObjectManager->m_stMobData.Carry, pMobData->Carry, sizeof(g_pObjectManager->m_stMobData.Carry));
 
             // Project the server's structural Carry slot through the active
             // 7.48/7.59 UI topology instead of assuming 15-slot pages.
@@ -1084,7 +1046,7 @@ int TMHuman::OnPacketSendItem(MSG_STANDARD* pStd)
     updateMountHPBars();
 
     if (pFScene)
-        pFScene->UpdateScoreUI(0);
+        pFScene->UpdateScoreUI();
 
     SGridControl::m_sLastMouseOverIndex = -1;
     return 1;
@@ -1203,7 +1165,7 @@ int TMHuman::OnPacketUpdateEquip(MSG_STANDARD* pStd)
         pScene = static_cast<TMFieldScene*>(g_pCurrentScene);
 
     if (pScene)
-        pScene->UpdateScoreUI(0);
+        pScene->UpdateScoreUI();
 
     SGridControl::m_sLastMouseOverIndex = -1;
 	return 1;
@@ -1215,16 +1177,13 @@ int TMHuman::OnPacketUpdateAffect(MSG_STANDARD* pStd)
 
     TMFieldScene* pFScene{};
 
-    if (g_pCurrentScene->GetSceneType() == ESCENE_TYPE::ESCENE_FIELD)
+    if (g_pCurrentScene && g_pCurrentScene->GetSceneType() == ESCENE_TYPE::ESCENE_FIELD)
         pFScene = static_cast<TMFieldScene*>(g_pCurrentScene);
 
     if (pFScene && g_pCurrentScene->m_pMyHuman == this)
     {
         m_DilpunchJewel = 0;
-        m_MoonlightJewel = 0;
-        m_BloodJewel = 0;
         m_JewelGlasses = 0;
-        m_RedJewel = 0;
 
         unsigned int dwServerTime = g_pTimerManager->GetServerTime();
 
@@ -1241,21 +1200,16 @@ int TMHuman::OnPacketUpdateAffect(MSG_STANDARD* pStd)
             {
                 if (pUpdateAffect->Affect[i].Value & 0x1)
                     m_DilpunchJewel = 1;
-                if (pUpdateAffect->Affect[i].Value & 0x2)
-                    m_MoonlightJewel = 1;
                 if (pUpdateAffect->Affect[i].Value & 0x4)
                     m_JewelGlasses = 1;
-                if (pUpdateAffect->Affect[i].Value & 0x8)
-                    m_BloodJewel = 1;
-                if (pUpdateAffect->Affect[i].Value & 0x10)
-                    m_RedJewel = 1;
             }
         }
 
         if (auto* hovered = pFScene->m_pMouseOverHuman; hovered && hovered->IsHiddenFromObserver())
             hovered->ClearMouseOver();
 
-        if (!pFScene->m_nYear && !pFScene->m_nDays || pFScene->m_dwEventTime && dwServerTime > (pFScene->m_dwEventTime + 3600000))
+        if ((!pFScene->m_nYear && !pFScene->m_nDays) ||
+            (pFScene->m_dwEventTime && human_timer::Elapsed(dwServerTime, *pFScene->m_dwEventTime, 3600000)))
         {
             pFScene->m_dwEventTime = dwServerTime;
             MSG_MessageWhisper stWhisper{};
@@ -1265,8 +1219,7 @@ int TMHuman::OnPacketUpdateAffect(MSG_STANDARD* pStd)
             SendPacket({reinterpret_cast<MSG_STANDARD*>(&stWhisper)->Type, reinterpret_cast<char*>(&stWhisper), sizeof(stWhisper)});
         }
 
-        if (pFScene)
-            pFScene->UpdateScoreUI(1u);
+        pFScene->UpdateScoreUI();
     }
     return 1;
 }
@@ -1274,9 +1227,6 @@ int TMHuman::OnPacketUpdateAffect(MSG_STANDARD* pStd)
 int TMHuman::OnPacketUpdateScore(MSG_STANDARD* pStd)
 {
     auto pUpdateScore = reinterpret_cast<MSG_UpdateScore*>(pStd);
-
-    if (g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_FIELD)
-        static_cast<TMFieldScene*>(g_pCurrentScene)->Bag_View();
 
     m_cHide = m_dwID < 1000 == 1 && pUpdateScore->Score.Merchant & 1;
 
@@ -1371,13 +1321,14 @@ int TMHuman::OnPacketUpdateScore(MSG_STANDARD* pStd)
         m_stGuildMark.nGuildChannel = ((int)usGuild >> 12) & 0xF;
         m_stGuildMark.sGuildIndex = m_sGuildLevel;
 
-        if (pFScene && !m_pAutoTradeDesc->IsVisible())
+        if (pFScene && (!m_pAutoTradeDesc || !m_pAutoTradeDesc->IsVisible()))
             pFScene->Guildmark_Create(&m_stGuildMark);
     }
     else
     {
         m_stGuildMark.bHideGuildmark = 1;
-        m_stGuildMark.pGuildMark->SetVisible(0);//guild
+        if (m_stGuildMark.pGuildMark)
+            m_stGuildMark.pGuildMark->SetVisible(0);
     }
 
     SetCharHeight(static_cast<float>(m_stScore.Con));
@@ -1390,17 +1341,10 @@ int TMHuman::OnPacketUpdateScore(MSG_STANDARD* pStd)
 
     char oldShaow = m_cShadow;
     CheckAffect();
-    UpdateScore(pUpdateScore->GuildLevel);
+    UpdateScore();
 
-    if (this == g_pCurrentScene->m_pMyHuman && pFScene)
-    {
-        if (!m_cOnlyMove)
-            SetSpeed(pFScene->m_bMountDead);
-    }
-    else if (!m_cOnlyMove)
-    {
-        SetSpeed(0);
-    }
+    if (!m_cOnlyMove)
+        SetSpeed();
 
     if (g_pCurrentScene->m_pMyHuman == this)
     {
@@ -1457,7 +1401,7 @@ int TMHuman::OnPacketUpdateScore(MSG_STANDARD* pStd)
         }
 
         if (pFScene)
-            pFScene->UpdateScoreUI(0);
+            pFScene->UpdateScoreUI();
     }
 
     if (m_cMount && oldShaow != m_cShadow)
@@ -1544,6 +1488,7 @@ int TMHuman::OnPacketSetHpMp(MSG_SetHpMp* pStd)
     attack_target::SyncActivePool(m_stScore.CurMP, m_stScore.MaxMP, m_BigMp, m_MaxBigMp);
 
     resource_ui::Project(m_pProgressBar, m_stScore.CurHP, m_stScore.MaxHP);
+    resource_ui::Project(m_pTitleProgressBar, m_stScore.CurHP, m_stScore.MaxHP);
 
     resource_ui::Project(m_pProgressBar1, m_stScore.CurMP, m_stScore.MaxMP);
 
@@ -1671,6 +1616,8 @@ int TMHuman::OnPacketSetHpDam(MSG_STANDARD* pStd)
     m_stScore.CurHP = pSetHpDam->Hp;
     if (m_pProgressBar)
         m_pProgressBar->SetCurrentProgress(pSetHpDam->Hp);
+    if (m_pTitleProgressBar)
+        m_pTitleProgressBar->SetCurrentProgress(pSetHpDam->Hp);
 
     TMFont3* pFont = nullptr;
     unsigned int dwColor = 0xFFFFFF00;
@@ -1775,10 +1722,6 @@ int TMHuman::OnPacketMessageChat(MSG_STANDARD* pStd)
     if (!pScene->m_pChatGeneral->m_bSelected)
         return 1;
 
-    float nStartXPos = 0;
-    if (pStd)
-        nStartXPos = 0;
-
     auto pChatList = pScene->m_pChatList;
     int nIndex = 0;
 
@@ -1812,7 +1755,7 @@ int TMHuman::OnPacketMessageChat(MSG_STANDARD* pStd)
         return new SListBoxItem(row, 0xFFFFFFFF, 0.0f, 0.0f, 280.0f, 16.0f, 0, 0x77777777u, 1u, 0);
     });
 
-    pScene->m_dwChatTime = g_pTimerManager->GetServerTime();
+    g_pTimerManager->GetServerTime();
 
     if (pMsgChat->String[0] != '=' && pMsgChat->String[0] != '-' && pMsgChat->String[0] != '@')
         SetChatMessage(&pMsgChat->String[nIndex]);
@@ -1926,39 +1869,16 @@ int TMHuman::OnPacketMessageWhisper(MSG_MessageWhisper* pMsg)
         bounded_text::Format(szMsg, "[%s]> %s", pMsg->MobName, pMsg->String);
     }
 
-    if (!bDrawText)
+    if (!bDrawText || !pChatList)
         return 1;
 
-    if (strlen(pMsg->MobName) + strlen(szMsg) <= 55)
-    {
-        if (pChatList)
-            pChatList->AddItem(new SListBoxItem(szMsg, dwColor, 0.0f, 0.0f, 280.0f, 16.0f, 0, 0x77777777u, 1u, 0));
-    }
-    else
-    {
-        char szMsg2[128]{};
-        char szMsg3[128]{};
-
-        if (IsClearString(szMsg, 54))
-        {
-            strncpy(szMsg3, szMsg, 55);
-            sprintf(szMsg2, "%s", &szMsg[55]);
-        }
-        else
-        {
-            strncpy(szMsg3, szMsg, 54);
-            sprintf(szMsg2, "%s", &szMsg[54]);
-        }
-
-        if (pChatList)
-            pChatList->AddItem(new SListBoxItem(szMsg3, dwColor, 0.0f, 0.0f, 280.0f, 16.0f, 0, 0x77777777u, 1u, 0));
-
-        if (strlen(szMsg) > 55)
-        {
-            if (pChatList)
-                pChatList->AddItem(new SListBoxItem(szMsg2, dwColor, 0.0f, 0.0f, 280.0f, 16.0f, 0, 0x77777777u, 1u, 0));
-        }
-    }
+    constexpr int rowBytes = 55;
+    char head[rowBytes + 1]{};
+    const auto* tail = chat_rows::Split(szMsg,
+        chat_rows::CutAt(rowBytes, IsClearString(szMsg, rowBytes - 1) != 0), head);
+    chat_rows::Add(pChatList, head, tail, [dwColor](const char* row) {
+        return new SListBoxItem(row, dwColor, 0.0f, 0.0f, 280.0f, 16.0f, 0, 0x77777777u, 1u, 0);
+    });
     return 1;
 }
 
@@ -2007,31 +1927,20 @@ int TMHuman::OnPacketUpdateEtc(MSG_STANDARD* pStd)
             g_pObjectManager->m_stSelCharData.Coin[g_pObjectManager->m_cCharacterSlot] = pUpdateEtc->Coin;
 
         if (g_pCurrentScene->GetSceneType() == ESCENE_TYPE::ESCENE_FIELD)
-            static_cast<TMFieldScene*>(g_pCurrentScene)->UpdateScoreUI(0);
+            static_cast<TMFieldScene*>(g_pCurrentScene)->UpdateScoreUI();
     }
     return 1;
 }
 
 int TMHuman::OnPacketUpdateCoin(MSG_STANDARDPARM* pStd)
 {
-    if (g_pCurrentScene->m_pMyHuman == this)
-    {
-        g_pObjectManager->m_stMobData.Coin = pStd->Parm;
-        if (g_pCurrentScene->GetSceneType() == ESCENE_TYPE::ESCENE_FIELD)
-            static_cast<TMFieldScene*>(g_pCurrentScene)->UpdateScoreUI(0);
-    }
+    auto* scene = g_pCurrentScene;
+    if (!pStd || !g_pObjectManager || !scene || scene->m_pMyHuman != this)
+        return 1;
 
-    return 1;
-}
-
-int TMHuman::OnPacketUpdateRMB(MSG_STANDARDPARM* pStd)
-{
-    if (g_pCurrentScene->m_pMyHuman == this)
-    {
-        g_pObjectManager->m_RMBCount = pStd->Parm;
-        if (g_pCurrentScene->GetSceneType() == ESCENE_TYPE::ESCENE_FIELD)
-            static_cast<TMFieldScene*>(g_pCurrentScene)->UpdateScoreUI(0);
-    }
+    g_pObjectManager->m_stMobData.Coin = pStd->Parm;
+    if (scene->GetSceneType() == ESCENE_TYPE::ESCENE_FIELD)
+        static_cast<TMFieldScene*>(scene)->UpdateScoreUI();
 
     return 1;
 }
@@ -2213,7 +2122,7 @@ int TMHuman::OnPacketCarry(MSG_Carry* pStd)
 			if (pScene->m_pInvenPanel)
 				pScene->m_pInvenPanel->SetVisible(1);
 		}
-		pScene->UpdateScoreUI(0);
+		pScene->UpdateScoreUI();
 	}
 
 	// Missing presentation must not discard items, Coin, or trade invalidation.
@@ -2281,13 +2190,16 @@ int TMHuman::OnPacketSetClan(MSG_STANDARDPARM* pStd)
 {
     if (pStd->Parm == 4)
     {
-        m_pNameLabel->m_GCBorder.dwColor = 0x5500AA00;
-        m_pNameLabel->m_cBorder = 1;
+        if (m_pNameLabel)
+        {
+            m_pNameLabel->m_GCBorder.dwColor = 0x5500AA00;
+            m_pNameLabel->m_cBorder = 1;
+        }
         m_cSummons = 1;
     }
     else
     {
-       m_cSummons = 0;
+        m_cSummons = 0;
     }
 
     return 1;
@@ -2321,10 +2233,16 @@ int TMHuman::OnPacketReqRanking(MSG_STANDARDPARM2* pStd)
 
 int TMHuman::OnPacketVisualEffect(MSG_STANDARD* pStd)
 {
+    if (!pStd || !g_pCurrentScene || g_pCurrentScene->GetSceneType() != ESCENE_TYPE::ESCENE_FIELD)
+        return 1;
+
     auto pParam = reinterpret_cast<MSG_STANDARDPARM*>(pStd);
     if (pParam->Parm == 1)
     {
         auto pScene = static_cast<TMFieldScene*>(g_pCurrentScene);
+        if (!pScene->m_pEffectContainer)
+            return 1;
+
         unsigned dwLightColor = 0xFFFFFFFF;
         for (int i = -1; i < 2; ++i)
         {

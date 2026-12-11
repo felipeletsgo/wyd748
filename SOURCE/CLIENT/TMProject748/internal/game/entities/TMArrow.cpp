@@ -14,6 +14,7 @@
 #include "TMHuman.h"
 #include "TMEffectParticle.h"
 #include "EntitySafetyPolicy.h"
+#include "EffectTiming.h"
 #include "../../render/d3d11/FrameRenderer11.h"
 
 // The scene owns the beam and lets it fade after the arrow retires.
@@ -21,7 +22,7 @@ class TMArrow::Beam final : public TMEffectBillBoard3
 {
 public:
     Beam(TMArrow& arrow, TMVector3 start, unsigned int color, float scale)
-        : TMEffectBillBoard3(start, {start.x, start.y - 0.1f, start.z}, 410, color, 1000, scale, scale),
+        : TMEffectBillBoard3(start, {start.x, start.y - 0.1f, start.z}, 410, color, 1000, scale),
           m_arrow(&arrow)
     {
     }
@@ -257,7 +258,6 @@ int TMArrow::Render()
     case 7: colorOverlay = 246 + 10; break;
     case 8: colorOverlay = 260 + 10; break;
     }
-    const bool compatibility = g_pDevice->m_bIntel || g_pDevice->m_bG400;
     using MeshStyle = textured_draw11::WorldMeshStyle;
     auto* renderer = g_pDevice->NativeFrame();
     if (!renderer)
@@ -274,7 +274,7 @@ int TMArrow::Render()
     else if (m_nColor)
     {
         style.baseColor = MeshStyle::BaseColor::Modulate;
-        style.overlay = compatibility ? MeshStyle::Overlay::Add : MeshStyle::Overlay::SmoothAdd;
+        style.overlay = MeshStyle::Overlay::SmoothAdd;
         style.overlayTexture = colorOverlay;
     }
 
@@ -408,9 +408,8 @@ int TMArrow::FrameMove(unsigned int dwServerTime)
 {
     dwServerTime = g_pTimerManager->GetServerTime();
     auto pMesh = g_pMeshManager->GetCommonMeshData(m_nMeshIndex, m_nType == 10001, 180000u);
-    const float fProgress = m_dwStartTime <= dwServerTime
-        ? static_cast<float>(dwServerTime - m_dwStartTime) / static_cast<float>(m_dwLifeTime)
-        : 0.0f;
+    const auto age = effect_timing::ClampedAge(dwServerTime, m_dwStartTime);
+    const float fProgress = static_cast<float>(age) / static_cast<float>(m_dwLifeTime);
     const bool spinning = m_nType == 10002 || m_nType == 10003;
     const bool hasVisual = pMesh || m_nType == 10000;
     if (fProgress > 1.0f || (!spinning && fProgress >= 1.0f))
@@ -418,7 +417,7 @@ int TMArrow::FrameMove(unsigned int dwServerTime)
         if (hasVisual)
         {
             m_vecCurrentPos = m_vecTargetPos;
-            ReleaseEffect();
+            ReleaseEffect(dwServerTime);
         }
         g_pObjectManager->DeleteObject(this);
         return hasVisual && !spinning;
@@ -517,10 +516,8 @@ int TMArrow::FrameMove(unsigned int dwServerTime)
         g_pCurrentScene->m_pEffectContainer->AddChild(pFire);
 
     }
-    if (m_pBeam && !m_pBeam->m_cDeleted && fProgress > 0.2f && m_dwStartTime + m_dwLifeTime + 2000 > dwServerTime)
+    if (m_pBeam && !m_pBeam->m_cDeleted && fProgress > 0.2f && age < m_dwLifeTime + 2000u)
     {
-        WydVECTOR3 vecMyToTarget{ m_vecStartPos.x - m_vecTargetPos.x, m_vecStartPos.y - m_vecTargetPos.y, m_vecStartPos.z - m_vecTargetPos.z };
-        WydVec3Normalize(&vecMyToTarget, &vecMyToTarget);
         
         auto vecMyVec = ((m_vecStartPos * 2.0f) + m_vecTargetPos) / 3.0f;
         if (m_nType == 10001)
@@ -532,18 +529,15 @@ int TMArrow::FrameMove(unsigned int dwServerTime)
     return 1;
 }
 
-void TMArrow::ReleaseEffect()
+void TMArrow::ReleaseEffect(unsigned int dwServerTime)
 {
     SAFE_DELETE(m_pEffectMesh);
-    
-    if (m_pBeam && !m_pBeam->m_cDeleted)
+
+    if (m_pBeam && !m_pBeam->m_cDeleted &&
+        effect_timing::ClampedAge(dwServerTime, m_dwStartTime) < m_dwLifeTime + 2000u)
     {
-        unsigned int dwShortTime = g_pTimerManager->GetServerTime();
-        if (m_dwStartTime + m_dwLifeTime + 2000 > dwShortTime)
-        {
-            m_pBeam->m_dwLifeTime = dwShortTime - m_pBeam->m_dwCreateTime + 100;
-            m_pBeam->SetShort(dwShortTime);
-        }
+        m_pBeam->m_dwLifeTime = effect_timing::ClampedAge(dwServerTime, m_pBeam->m_dwCreateTime) + 100u;
+        m_pBeam->SetShort(dwServerTime);
     }
 
     if (m_nType == 10000 || m_nType == 10002)
@@ -613,37 +607,30 @@ void TMArrow::ReleaseEffect()
 
     GetSoundAndPlay(24, 0, 0);
 
-    float fWeaponLen = 1.0f;
-    float fLevel = 0.5f;
     TMVector3 vec{ m_vecCurrentPos.x, m_vecCurrentPos.y, m_vecCurrentPos.z };
     
-    WydVECTOR3 vecMyToTarget{ m_vecTargetPos.x - m_vecCurrentPos.x, 0.0f, m_vecTargetPos.z - m_vecCurrentPos.z };
+    WydVECTOR3 vecMyToTarget{ m_vecTargetPos.x - m_vecStartPos.x, 0.0f, m_vecTargetPos.z - m_vecStartPos.z };
     WydVec3Normalize(&vecMyToTarget, &vecMyToTarget);
     
     unsigned int dwCenterColor = 0x80FFFFFF;
-    unsigned int dwOtherColor = 0x0052A9E5;
     unsigned int dwLightColor = 0x00334388;
 
     switch (m_nColor)
     {
     case 8:
         dwCenterColor = 0x80FFCCCC;
-        dwOtherColor = 0x00E57777;
         dwLightColor = 0x00883333;
         break;
     case 7:
         dwCenterColor = 0x80FFCCFF;
-        dwOtherColor = 0x00CC88CC;
         dwLightColor = 0x00884388;
         break;
     case 6:
         dwCenterColor = 0x80CCFFCC;
-        dwOtherColor = 0x0088E588;
         dwLightColor = 0x00338843;
         break;
     case 5:
         dwCenterColor = 0x80CCCCFF;
-        dwOtherColor = 0x005253E5;
         dwLightColor = 0x00222288;
         break;
     }
@@ -656,7 +643,6 @@ void TMArrow::ReleaseEffect()
     if (m_cAvatar == 1)
     {
         dwCenterColor = 0xFFFFFFFF;
-        dwOtherColor = 0xFFFFFFFF;
         dwLightColor = 0xFFFFFFFF;
     }
 
@@ -705,20 +691,10 @@ void TMArrow::ReleaseEffect()
         pBill1->m_fAxisAngle = (m_fAngle + WydToRadian(90)) + 0.05f;
         pBill1->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
         pBill1->m_nParticleType = 14;
-        pBill1->m_fScaleVelX = 0.001f;
-        pBill1->m_fScaleVelY = 0.001f;
-        pBill1->m_fScaleVelZ = 0.001f;
-        if (m_critical)
-        {
-            pBill1->m_fScaleVelX = 0.002f;
-            pBill1->m_fScaleVelY = 0.002f;
-            pBill1->m_fScaleVelZ = 0.002f;
-            pBill1->SetColor(0x00883333);
-        }
-        else
-        {
-            pBill1->SetColor(dwOtherColor);
-        }
+        pBill1->m_fScaleVelX = 0.002f;
+        pBill1->m_fScaleVelY = 0.002f;
+        pBill1->m_fScaleVelZ = 0.002f;
+        pBill1->SetColor(0x00883333);
         g_pCurrentScene->m_pEffectContainer->AddChild(pBill1);
 
         auto pBill2 = new TMEffectBillBoard(230, 600, 3.0f, 3.0f, 3.0f, 0.0005f, 1, 80);
@@ -727,20 +703,10 @@ void TMArrow::ReleaseEffect()
         pBill2->m_fAxisAngle = (m_fAngle + WydToRadian(90)) - 0.05f;
         pBill2->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
         pBill2->m_nParticleType = 15;
-        pBill2->m_fScaleVelX = 0.001f;
-        pBill2->m_fScaleVelY = 0.001f;
-        pBill2->m_fScaleVelZ = 0.001f;
-        if (m_critical)
-        {
-            pBill2->m_fScaleVelX = 0.002f;
-            pBill2->m_fScaleVelY = 0.002f;
-            pBill2->m_fScaleVelZ = 0.002f;
-            pBill2->SetColor(0x00883333);
-        }
-        else
-        {
-            pBill2->SetColor(dwOtherColor);
-        }
+        pBill2->m_fScaleVelX = 0.002f;
+        pBill2->m_fScaleVelY = 0.002f;
+        pBill2->m_fScaleVelZ = 0.002f;
+        pBill2->SetColor(0x00883333);
         g_pCurrentScene->m_pEffectContainer->AddChild(pBill2);
     }
 }

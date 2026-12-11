@@ -4,6 +4,7 @@
 #include "../internal/ui/HuntressMerchantQuote.h"
 #include "../internal/ui/ServerSaleQuote.h"
 #include "../internal/wire/QuotedSalePacket.h"
+#include "../internal/wire/CapsuleInfoContract.h"
 #include "../internal/core/NativeSalePrice.h"
 #include <array>
 #include <climits>
@@ -47,6 +48,26 @@ int RunGridInsertionTests(int& checks)
     };
     const auto source = ReadGridSource();
     const auto itemSource = ReadGridSource("SGridItem.cpp");
+    const auto copyVisual = source_contract::Method(itemSource,
+        "std::unique_ptr<SGridControlItem> WYD748_CopyGridItem(const STRUCT_ITEM& item, float x, float y)");
+    check(source_contract::Before(copyVisual, "std::make_unique<STRUCT_ITEM>(item)",
+            "std::make_unique<SGridControlItem>(nullptr, copy.get(), x, y)") &&
+        source_contract::Before(copyVisual, "std::make_unique<SGridControlItem>", "copy.release()"),
+        "a copied item stays owned during visual construction");
+    const auto commerce = ReadGridSource("SGridCommerce.cpp");
+    const auto trade = source_contract::Method(commerce,
+        "int SGridControl::TradeItemOnTradeInv(int& nCellX, int& nCellY, TMFieldScene*& pFScene)");
+    const auto compose = source_contract::Method(commerce,
+        "int SGridControl::TradeItemOnTradeInv6(int& nCellX, int& nCellY, TMFieldScene*& pFScene)");
+    const auto belt = source_contract::Method(commerce,
+        "ExtractedFlow SGridControl::SellItemOnSkillBelt(int& nCellX, int& nCellY, TMFieldScene*& pScene, int& extractedResult)");
+    check(source_contract::Before(trade, "AddItem(newItem.get(), 0, 0)", "newItem.release()") &&
+        source_contract::Before(trade, "newItem.release()", "m_stTrade.Item[i]") &&
+        source_contract::Before(compose, "AddItem(newItem.get(), 0, 0)", "newItem.release()") &&
+        source_contract::Before(compose, "newItem.release()", "m_stCombineItem4.Item[i]") &&
+        source_contract::Before(belt, "WYD748_ReplaceGridVisual(this, replacement.get()", "replacement.release()") &&
+        source_contract::Before(belt, "replacement.release()", "g_pCursor->DetachItem();"),
+        "trade, composition and the skill belt transfer ownership before publishing UI state");
     MSG_QuotedSale quote{};
     quote.Version = 1; quote.TargetID = 1100; quote.MyType = 1; quote.MyPos = 5;
     quote.ExpectedPrice = 250; quote.ExpectedItem[0] = 0x90; quote.ExpectedItem[1] = 1;
@@ -102,6 +123,27 @@ int RunGridInsertionTests(int& checks)
     check(frame.find("WYD748_IsCenteredSingleCellGrid(m_eGridType)") != std::string::npos &&
         frame.find("m_pItemList[0]->FrameMoveAtCenter748(pDrawList, vecCenter, inParentLayer)") != std::string::npos,
         "mix slots use the shared centered sprite, mesh and label path");
+    for (const char* method : {"SelectItem", "GetItem", "GetAtItem"}) {
+        const auto lookup = source_contract::Method(source, std::string("SGridControlItem* SGridControl::") +
+            method + "(int inCellIndexX, int inCellIndexY)");
+        check(lookup.find("!WYD748_IsCenteredSingleCellGrid(m_eGridType)") != std::string::npos &&
+            source_contract::Before(lookup, "if (!pItem)", "if (pItem->Pt"),
+            "B17#06 grid lookup follows centered drawing and skips vacant entries");
+    }
+    check(frame.find("m_GCEnable.nWidth = cellWidth * pGridCurrent->m_nCellWidth;") != std::string::npos &&
+        frame.find("m_GCEnable.nHeight = cellHeight * pGridCurrent->m_nCellHeight;") != std::string::npos &&
+        frame.find("m_GCEnable.nPosY = vecPos.y;") != std::string::npos,
+        "B17#04 blocked and cooldown overlays use the item cell geometry");
+    check(DecodeCapsuleQuest(0) == 0 && DecodeCapsuleQuest(0x2222) == 0 &&
+        DecodeCapsuleQuest(0x1) == 1 && DecodeCapsuleQuest(0x10) == 2 && DecodeCapsuleQuest(0x11) == 2 &&
+        DecodeCapsuleQuest(0x100) == 3 && DecodeCapsuleQuest(0x111) == 3 &&
+        DecodeCapsuleQuest(0x1000) == 4 && DecodeCapsuleQuest(0x1111) == 4,
+        "B17#03 capsule tooltip decodes the highest set quest flag");
+    const auto sell = source_contract::Method(ReadGridSource("SGridCommerce.cpp"),
+        "ExtractedFlow SGridControl::SellItemOnShop(TMFieldScene*& pScene, int& extractedResult)");
+    check(sell.find("m_dwMerchantID, sSellType, sSellPos, stSell") != std::string::npos &&
+        source_contract::Before(sell, "if (!queued)", "g_pCursor->DetachItem();"),
+        "B17#08 quick-sale keeps the attached item when the request cannot queue");
     constexpr struct {
         int item, catalogMesh, catalogTexture, iconMesh, iconTexture;
     } capes[] = {

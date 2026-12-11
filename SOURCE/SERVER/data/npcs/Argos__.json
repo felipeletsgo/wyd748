@@ -1,5 +1,6 @@
 {
   "name": "Argos__",
+  "displayName": "Argos",
   "tipo": "monstro",
   "equip": {
     "rosto": {
@@ -337,7 +338,7 @@
       "index": 0
     },
     {
-      "index": 412
+      "index": 419
     }
   ],
   "gold": 500,

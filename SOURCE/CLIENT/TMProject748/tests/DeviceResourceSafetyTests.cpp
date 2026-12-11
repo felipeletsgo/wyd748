@@ -9,6 +9,7 @@
 #include "../internal/render/mesh/SkinAnimationIndex.h"
 #include "../internal/render/mesh/FallbackCostumeTable.h"
 #include "../internal/render/mesh/ScopeRestore.h"
+#include "SourceMethod.h"
 #include <dsound.h>
 #include <cstdio>
 #include <cstring>
@@ -84,12 +85,20 @@ bool ShippedMsaPasses(const std::vector<char>& data)
     offset += header[2] * msa_load::TextureFieldBytes;
     std::uint32_t indexBytes = 0;
     if (!ReadAt(data, offset, indexBytes) || !msa_load::ValidIndexBytes(indexBytes, data.size() - offset)) return false;
+    std::vector<std::uint16_t> indices(indexBytes / sizeof(std::uint16_t));
+    std::memcpy(indices.data(), data.data() + offset, indexBytes);
     offset += indexBytes;
     std::uint32_t vertexBytes = 0;
     msa_load::VertexPlan plan;
     if (!ReadAt(data, offset, vertexBytes) ||
-        !msa_load::PlanVertices(header[0], header[1], vertexBytes, data.size() - offset, plan)) return false;
-    return msa_load::RangesFit(ranges, header[2], plan.vertices, indexBytes / 2);
+        !msa_load::PlanVertices(header[0], header[1], vertexBytes, data.size() - offset, plan) ||
+        !msa_load::RangesFit(ranges, header[2], plan.vertices, indexBytes / sizeof(std::uint16_t))) return false;
+    const auto storedFloats = header[1] / sizeof(float);
+    std::vector<float> vertices(plan.vertices * storedFloats);
+    std::memcpy(vertices.data(), data.data() + offset, vertices.size() * sizeof(float));
+    msa_load::Bounds bounds;
+    return msa_load::CalculateBounds(vertices.data(), storedFloats, plan.vertices, indices, bounds) ==
+        msa_load::GeometryError::None;
 }
 }
 
@@ -130,7 +139,7 @@ int RunDeviceResourceSafetyTests(int& checks)
         float fps = -1.0f;
         DWORD now = 0xFFFFF000;
         check(!sampler.Frame(now, fps), "first frame starts the interval");
-        for (int i = 0; i < 58; ++i) check(!sampler.Frame(now += 30, fps) || false, "no sample inside the interval");
+        for (int i = 0; i < 58; ++i) check(!sampler.Frame(now += 30, fps), "no sample inside the interval");
         now += 2000; // crosses zero
         check(sampler.Frame(now, fps) && fps > 0.0f && fps < 60.0f, "sample published after the wrap");
         check(!sampler.Frame(now + 1000, fps), "next interval restarts after the wrap");
@@ -240,6 +249,18 @@ int RunDeviceResourceSafetyTests(int& checks)
         check(!msa_load::RangesFit(&wrap, 1, 4, 9), "range arithmetic cannot wrap");
         check(!msa_load::RangesFit(ranges, 33, 4, 9) && !msa_load::RangesFit(nullptr, 1, 4, 9),
             "range table bounded");
+        const float nan = (std::numeric_limits<float>::quiet_NaN)();
+        const float inf = (std::numeric_limits<float>::infinity)();
+        const float positions[]{nan, nan, nan, 0, -9, -2, -8, nan, -3, -5, -4, inf, 1, inf, 2, 0};
+        msa_load::Bounds bounds;
+        check(msa_load::CalculateBounds(positions, 4, 4, {1, 2, 1}, bounds) == msa_load::GeometryError::None &&
+            bounds.minimum == std::array<float, 3>{-9, -5, -8} && bounds.maximum == std::array<float, 3>{-3, -2, -4},
+            "unused non-finite positions do not affect bounds");
+        check(msa_load::CalculateBounds(positions, 4, 4, {1, 2, 4}, bounds) == msa_load::GeometryError::Index,
+            "an index at vertex count is rejected");
+        check(msa_load::CalculateBounds(positions, 4, 4, {0, 1, 2}, bounds) == msa_load::GeometryError::Position &&
+            msa_load::CalculateBounds(positions, 4, 4, {1, 2, 3}, bounds) == msa_load::GeometryError::Position,
+            "referenced NaN and infinity are rejected");
         char stem[8]{};
         check(msa_load::CopyStem(stem, sizeof(stem), "abc.wyt", 8) && std::strcmp(stem, "abc") == 0, "stem stops at dot");
         check(!msa_load::CopyStem(stem, sizeof(stem), "abcdefghij", 11) && stem[0] == 0, "long stem rejected");
@@ -328,6 +349,48 @@ int RunDeviceResourceSafetyTests(int& checks)
         const auto runtime = FindRuntime();
         check(!runtime.empty(), "shipped client runtime located");
         if (!runtime.empty()) {
+            const auto platform = runtime.parent_path() / "TMProject748/internal/platform/windows";
+            const auto directShowBytes = ReadAll(platform / "DirShow.cpp");
+            const std::string directShow(directShowBytes.begin(), directShowBytes.end());
+            const auto music = source_contract::Method(directShow,
+                "int DS_SOUND_MANAGER::PlaySoundA(const char* path, const bool BGM_flag)");
+            check(source_contract::Before(music, "if (!MultiByteToWideChar(", "if (!playback.CleanGraph())") &&
+                source_contract::Before(music, "dirshow_graph::ReleaseAll(pPin, temp_filter)", "playback.RunLoop(") &&
+                source_contract::Before(music, "playback.RunLoop(", "playback.CleanGraph();"),
+                "music validates the path before teardown and cleans a failed start");
+
+            const auto directSoundBytes = ReadAll(platform / "dsutil.cpp");
+            const std::string directSound(directSoundBytes.begin(), directSoundBytes.end());
+            const auto initialize = source_contract::Method(directSound,
+                "HRESULT CSoundManager::Initialize(HWND hWnd, DWORD dwCoopLevel, DWORD dwPrimaryChannels, DWORD dwPrimaryFreq, DWORD dwPrimaryBitRate)");
+            const auto setup = source_contract::From(initialize, "GetAllParameters(");
+            check(source_contract::Before(setup, "SAFE_RELEASE(m_pDSListener)", "g_pSoundManager = this") &&
+                source_contract::Before(setup, "SAFE_RELEASE(m_pDS)", "g_pSoundManager = this"),
+                "DirectSound releases a partial device and publishes after listener setup");
+            const auto stop = source_contract::Method(directSound, "HRESULT CSound::Stop()");
+            const auto reset = source_contract::Method(directSound, "HRESULT CSound::Reset()");
+            constexpr char firstError[] = "if (SUCCEEDED(hr) && FAILED(result)) hr = result";
+            check(source_contract::Before(stop, "buffer->Stop()", firstError) &&
+                source_contract::Before(reset, "buffer->SetCurrentPosition(0)", firstError),
+                "stop and reset preserve the first failing HRESULT across buffers");
+
+            const auto meshManagerBytes = ReadAll(runtime.parent_path() /
+                "TMProject748/internal/render/mesh/MeshManager.cpp");
+            const std::string meshManager(meshManagerBytes.begin(), meshManagerBytes.end());
+            const auto masks = source_contract::Method(meshManager, "int MeshManager::ReadObjectMask()");
+            const auto publishMasks = "std::memcpy(m_aObjectMask, masks.get(), sizeof(m_aObjectMask))";
+            check(source_contract::Before(masks, "fread(masks.get(), sizeof(m_aObjectMask), 1, input.get()) != 1", publishMasks) &&
+                source_contract::Before(masks, "fread(&fileChecksum, sizeof(fileChecksum), 1, input.get()) != 1", publishMasks) &&
+                source_contract::Before(masks, "if (checksum != fileChecksum)", publishMasks),
+                "B13#10 only a complete, verified object mask replaces the active table");
+            const auto animation = source_contract::Method(meshManager, "int MeshManager::InitBoneAnimation()");
+            check(source_contract::Before(animation, "if (!fpValidAni)", "fread(m_stValidAniList") &&
+                source_contract::Before(animation, "if (!complete)", "m_stValidAniList[nCount][nFI]"),
+                "B13#10 the animation table must open and read completely before selecting clips");
+            const auto commonMesh = source_contract::Method(meshManager, "int MeshManager::LoadCommonMesh(int nIndex, int bEffect)");
+            check(source_contract::Before(commonMesh, "if (nIndex < 0 || nIndex >= MAX_COMMON_MESH)", "m_stCommonMesh[nIndex]"),
+                "B13#10 direct common mesh loading checks both index bounds before slot access");
+
             std::ifstream list(runtime / "Mesh" / "MeshList.txt");
             std::string line;
             int checked = 0;

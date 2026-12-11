@@ -6,12 +6,9 @@
 #include "EffectVisibility.h"
 #include "../../d3d11/FrameRenderer11.h"
 
-TMEffectBillBoard3::TMEffectBillBoard3(TMVector3 vecStart, TMVector3 vecEnd, int nTextureIndex, unsigned int dwColor, unsigned int dwLifeTime, float fScaleH, float fScaleV) :
-	m_vecStartPos{},
-	m_vecEndPos{}
+TMEffectBillBoard3::TMEffectBillBoard3(TMVector3 vecStart, TMVector3 vecEnd, int nTextureIndex, unsigned int dwColor, unsigned int dwLifeTime, float fScale)
 {
-	m_fScaleH = fScaleH;
-	m_fScaleV = fScaleV;
+	m_fScaleV = fScale;
 	m_nTextureIndex = nTextureIndex;
 	m_dwLifeTime = dwLifeTime;
 	m_nFade = 0;
@@ -44,7 +41,6 @@ TMEffectBillBoard3::TMEffectBillBoard3(TMVector3 vecStart, TMVector3 vecEnd, int
 	m_vertex2[3].tu = 0.02f;
 	m_vertex2[3].tv = 0.02f;
 	SetColor(dwColor);
-	m_dwShortTime = 0;
 	m_dwCreateTime = g_pTimerManager->GetServerTime();
 }
 
@@ -97,6 +93,13 @@ void TMEffectBillBoard3::SetColor(unsigned int dwColor)
 int TMEffectBillBoard3::FrameMove(unsigned int dwServerTime)
 {
 	dwServerTime = g_pTimerManager->GetServerTime();
+	const auto age = effect_timing::ClampedAge(dwServerTime, m_dwCreateTime);
+	if (m_dwLifeTime && age > m_dwLifeTime)
+	{
+		m_bVisible = 0;
+		g_pObjectManager->DeleteObject(this);
+		return 1;
+	}
 
 	m_vecPosition = m_vertex1[0].position;
 
@@ -109,15 +112,9 @@ int TMEffectBillBoard3::FrameMove(unsigned int dwServerTime)
 	float fProgress = 0.0f;
 
 	if (m_dwLifeTime)
-		fProgress = (float)(dwServerTime - m_dwCreateTime) / (float)m_dwLifeTime;
+		fProgress = static_cast<float>(age) / static_cast<float>(m_dwLifeTime);
 	else
 		fProgress = (float)(dwServerTime % 1000) / 1000.0f;
-	
-	if (m_dwLifeTime && (dwServerTime - m_dwCreateTime) > m_dwLifeTime)
-	{
-		m_bVisible = 0;
-		g_pObjectManager->DeleteObject(this);
-	}
 
 	if (m_nFade == 1 && fProgress < 1.0f)
 	{
@@ -134,11 +131,11 @@ int TMEffectBillBoard3::FrameMove(unsigned int dwServerTime)
 		}
 	}
 
-	if (m_dwShortTime)
+	if (m_shortTime)
 	{
 		// A short time at or after the expiry gives a complete window instead
 		// of a division by zero or a wrapped denominator.
-		float fShort = effect_timing::ShortWindowProgress(dwServerTime, m_dwShortTime, m_dwCreateTime, m_dwLifeTime);
+		float fShort = effect_timing::ShortWindowProgress(dwServerTime, *m_shortTime, m_dwCreateTime, m_dwLifeTime);
 		
 		TMVector3 vecStartPos{ m_vecPosition.x, m_vecPosition.y + m_fScaleV, m_vecPosition.z };
 		TMVector3 vecEndPos
@@ -166,5 +163,5 @@ void TMEffectBillBoard3::SetPosition(TMVector3 vecStart, TMVector3 vecEnd)
 
 void TMEffectBillBoard3::SetShort(unsigned int dwTime)
 {
-	m_dwShortTime = dwTime;
+	m_shortTime = dwTime;
 }

@@ -2,6 +2,7 @@
 
 class TMMesh;
 class TMSkinMesh;
+namespace textured_draw11 { struct SkinPassState; }
 
 // Renderable skin part with material, bone palette and equipment markers.
 // Preserve the public layout for compatibility.
@@ -13,7 +14,8 @@ public:
 	~CMesh();
 
 	// Render with the requested brightness mode and return an integer status.
-	virtual int Render(const WydMATRIX& world, bool bright, bool modulateTextureAlpha = false);
+	virtual int Render(const WydMATRIX& world, bool bright, bool modulateTextureAlpha = false,
+		const textured_draw11::SkinPassState* skinPass = nullptr);
 
 	// Load the named mesh without modifying or owning the caller's path buffer.
 	int LoadMesh(char* file);

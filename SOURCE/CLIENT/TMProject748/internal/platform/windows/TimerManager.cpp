@@ -5,10 +5,9 @@
 
 TimerManager::TimerManager()
 {
-    m_dwLastSetServerTime = 0;
-    m_dwRealTime = 0;
     m_dwDelayTime = 0;
     m_dwLastMin = 0;
+    SetServerTime(0);
     g_pTimerManager = this;
 }
 
@@ -21,7 +20,6 @@ TimerManager::~TimerManager()
 void TimerManager::SetServerTime(DWORD dwServerTime)
 {
     m_dwServerTime = dwServerTime;
-    m_dwLastSetServerTime = dwServerTime;
     m_dwBaseTime = timeGetTime();
 
     time(&m_time);
@@ -51,14 +49,4 @@ DWORD TimerManager::GetServerTime()
     }
 
     return m_dwDelayTime + CurrentTime;
-}
-
-void TimerManager::SetRealTime(DWORD dwTime)
-{
-    m_dwRealTime = dwTime;
-}
-
-DWORD TimerManager::GetRealTime()
-{
-    return m_dwRealTime;
 }

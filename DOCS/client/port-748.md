@@ -64,6 +64,18 @@ for the artifact and comparison results. The
 [Direct3D 11 migration history](performance-and-visuals-plan.md#direct3d-11-migration)
 records its replacement.
 
+### Character selection equipment preview (2026-12-10)
+
+Selection uses the field legend rule for helmet, armor, and both hands.
+Read the variant from the raw refinement effect. Apply it to grades zero
+through four at +10 or higher. Keep the base grade for ordinary refinement.
+Read the preview costume and its diagnostic value from the same equipment
+slot. The character constructor initializes sample armor and weapon colors.
+Draw the samples through the active scene container. Character creation uses
+UI mode 2 and keeps sample picking, statistics, and selection on that path.
+See the [selection regression](../bug-register.md#b0102-character-selection-applies-different-legend-grades-by-slot)
+and [field appearance contract](../../.agents/research/client748/flows/ui/update-equip-visual-contract.md).
+
 ### Eight native-source corrections (2026-11-02)
 
 Classification: `MODERNIZACAO_COMPATIVEL`. Packet layouts remain unchanged.
@@ -111,6 +123,8 @@ Use `BASE_GetOffhandRequirement` for secondary-hand requirements. Eligible
 weapons use 130% of the base value, rounded down. Highlight level and stat
 requirements as met when the evolution rule bypasses them. Keep the class
 check separate.
+Use the same transformation check for the class line and the equip action.
+An item with `EF_TRANS=3` requires advanced evolution and learned Soul Limit.
 
 The hand grids share the [native weapon drop contract](../../.agents/research/client748/flows/ui/secondary-hand-weapon-drop.md).
 
@@ -131,6 +145,10 @@ slots represented in the feed. Preserve the existing two calendar fields.
 Unreported populations remain unknown. Login uses the selected endpoint.
 The field requests only a different channel in the connected group with a known
 population below 700. The `srv` command retains server authority.
+
+The in-field selector can populate the current group with optional controls absent.
+The immediate quit fallback requires the local actor, socket, and timer.
+[Channel panel checks](../bug-register.md#npc-and-panel-routing-follow-up-2026-12-09)
 
 The login scene closes the connection when authentication has no outcome within
 15 seconds. The scene restores retry controls and shows the localized notice.
@@ -175,6 +193,16 @@ The frame update captures the active scene before visiting its tree. After each
 node callback, it checks scene identity before reading child or sibling links.
 If the scene changed, stop the traversal and skip the effect count. A valid
 replacement starts its update on the next frame. Scene retirement stays deferred.
+
+Object lookups start at the active scene or at its actor or item root. Return
+no match during scene teardown or when the requested root is absent. Skip
+deleted branches and stop at the starting root. The generic lookup returns
+the matching tree node for the shared deletion path.
+
+Copy the outgoing notice only when both scenes provide a panel and its text
+control. Retain the text, visibility, start tick, and existing six-second
+duration extension. Schedule the outgoing scene for cleanup even if the
+notice cannot transfer.
 
 ### Window close timing in the field
 
@@ -374,6 +402,11 @@ interval could hold the next intent until well after the route ended.
 The field still plans near a step boundary. It retains the latest target
 and applies the route after the socket queue accepts it. Repeated samples
 of the same tile do not request a fresh replan.
+
+Only the local field actor can continue a pending ground route. Clear the
+target when scene ownership ends. Calculate each actor's speed independently.
+Update the shared local speed only when the scene owns that actor.
+[Scene-transition checks](../bug-register.md#b0923-ground-movement-assumes-the-current-scene-is-the-field)
 
 This is a compatible modernization of the existing 52-byte `0x366`
 contract. The server validates the route and advances authoritative
@@ -894,6 +927,53 @@ mounted movement, map and dungeon transitions, ground clicks near screen edges,
 terrain seams and fog at supported aspect ratios. Measure frame time with the
 larger view before publication.
 
+Ordinary camera shake applies the same damped sine offset to both base
+angles. Sample effect age with signed tick differences so a clock
+correction retains the effect and a natural wrap preserves elapsed time.
+The entry transition reaches its preset at three seconds. It retires
+after five seconds. Ordinary shake retires after one second.
+[Original waveform evidence](../../.agents/research/client748/flows/world/camera-earthquake-waveform.md)
+
+### Terrain coverage at extended zoom, 2026-12-09
+
+The field draws a wider terrain window above camera distance 20. At the
+default zoom, neighbor preload starts within 30 units of a sector edge.
+At maximum zoom, it starts within 36 units. Ground picking and sector
+switches keep their existing distances. The two active slots retain the
+current sector and one neighbor. Corner selection keeps the loaded neighbor
+until the other edge is clearly closer.
+
+Unlisted neighbors need both their terrain (`.trn`) and object (`.dat`)
+files. The explicit map links still use their existing flags. For actual
+map boundaries, terrain ends at the last available sector.
+[Validation and visual check](../bug-register.md#distant-field-terrain-and-monster-wake-range-2026-12-09)
+
+### Outdoor draw distance, 2026-12-10
+
+`MODERNIZACAO_COMPATIVEL`. In ordinary outdoor gameplay, fog starts 24 world
+units beyond the legacy profile and ends 32 units beyond it. The far clip is 115.
+The terrain window uses a minimum radius of 38 tiles and starts looking for a
+neighbor within 64 world units of each sector edge. Dungeon and underwater
+views keep their existing bounds. Camera zoom and ground picking keep their
+existing distances. The outdoor settings affect terrain and scenery; actor
+publication still uses the channel's existing visibility range.
+
+The repeated Armia capture identified a separate depth limit. The sky dome
+extends about 50 world units from the camera at its outdoor scale. Its DX11
+pass inherited depth writes and could hide ground behind that radius. Project
+the dome onto the far plane and test depth without writing it. This keeps the
+sky behind terrain and scenery in either draw order.
+
+### Field scenery visibility, 2026-12-10
+
+`MODERNIZACAO_COMPATIVEL`. Test a static field mesh against the view frustum
+with the same translation, rotation, and scale used for its DX11 draw.
+Reject a mesh when all its bounds are outside one clip plane or beyond
+the end of active fog. Keep the cell's objects as independent siblings so
+one skipped draw cannot hide a wall or fountain in the same cell.
+Keep camera keys for legacy updates and specialized effects that use them.
+[Regression and in-game check](../bug-register.md#field-scenery-disappears-when-the-camera-turns-2026-12-10)
+
 ## Input on release and deactivation
 
 Only right-click inventory actions set the right-button latch. Clear it on a
@@ -904,6 +984,7 @@ use the existing item timer.
 Clear held keys, mouse state, and modifiers when the window deactivates.
 Dispatch only fresh presses to the scene's key-down handler. Keep accelerator
 dispatch and IME composition separate from character input.
+Reject key indices outside the virtual key table before reading press state.
 
 The game window receives typed and IME result characters as UTF-16. Convert
 each exact Windows-1252 character before scene dispatch. Ignore characters
@@ -931,6 +1012,10 @@ other editor has focus.
 
 ### Portal selection and item panels
 
+Opening the portal list hides the skill panel when present. The portal list
+remains available with the skill panel absent. Read one ten-row page from
+the localized portal table each time the selection opens.
+
 The active gold or price editor owns the mouse for the entire event. Clicks
 outside the editor cannot reach a field target while that editor is open.
 
@@ -940,10 +1025,27 @@ an action. The countdown retains an already confirmed scroll. Handle Escape
 and the close button through the same selection cleanup.
 Close the selection on local death and reject confirmation while dead.
 
+## Server clock corrections
+
+`TimerManager` seeds the estimated server clock before publishing its shared
+pointer. Login and field packets synchronize that estimate.
+
+Instance countdown, skill cooldowns, automatic buffs, and send cadence share
+the elapsed-time calculation in `SceneCountdown.h`. Queued movement and
+physical attack retry use the same calculation. It preserves positive
+elapsed time through wrap and treats a backward correction under 6,000 ms
+as zero elapsed time.
+[Timer checks](../bug-register.md#server-clock-correction-follow-up-2026-12-09)
+
 ## Field shortcuts and chat submission
 
 Send the Insert time request only in the field. Character selection processes
 the key through its UI handler.
+
+Route chat edit events only when the field editor is bound. For party chat,
+require a party list with at least one entry. Alternate inventory and character
+close events update their toggle only when both controls exist. Keep the
+current focus if the message-list panel is absent.
 
 Keep a chat draft while the IME composes text or transport rejects a message.
 Clear committed text after a local command succeeds or transport accepts it.
@@ -956,6 +1058,10 @@ Mode keeps the editor visible. Shortcut Mode closes the editor if it owns
 focus and no confirmation is active. Keep the shared chat bar and history
 visible.
 
+Count the sender and recipient prefix once against the 55-byte first row
+of an outgoing whisper. Put the remaining body on a second row. Keep a
+double-byte pair together at the split.
+
 Use the same close behavior for Enter on an empty field chat editor. A held
 Enter does not reopen it. The next press opens the editor in Shortcut Mode.
 Keep Enter with the active confirmation or other text editor.
@@ -966,6 +1072,15 @@ no body still requests character information. Start the client `/relo`
 countdown only for a single nonempty target of at most 15 bytes. An invalid
 submission keeps the current draft and any earlier countdown. The current
 Go command dispatcher has no relocation handler for `/relo`.
+
+### Guild declaration menu
+
+Control 817 appears in the guild submenu for a leader targeting a different
+valid guild. Recheck eligibility before opening and confirming the prompt.
+The confirmation uses the selected guild ID and the existing `0xE0E` packet.
+The server verifies leadership and persists a successful declaration.
+A declaration prompt requires a nonzero target because `0` requests cancellation.
+The invite submenu hides the declaration control before showing rank choices.
 
 ## Input and layout review, 2026-10-10
 
@@ -1734,7 +1849,8 @@ Resolve the asset root before loading `ClientSettings.txt` and
 `Env/Lighting.txt`. Use `WYD_ASSET_ROOT` when set to a valid directory.
 Without an override, use the executable directory. If a configured path
 cannot be opened, keep the incoming working directory. Each missing settings
-file uses its own defaults.
+file uses its own defaults. Keep the incoming directory if the executable
+path lookup fails or returns a truncated path.
 
 ### Asset loaders
 
@@ -1752,7 +1868,10 @@ The buildable client can read `SOURCE/CLIENT/client748/` directly through
   at the same TMProject commit;
 - the 7.48-only server selection screen in `SelServerScene2.bin`, including
   runtime composition of the six `NewUI_ServerList_*` and
-  `NewUI_ChannelList_*` panels absent from the RC file;
+  `NewUI_ChannelList_*` panels absent from the RC file. Initialize controls before
+  loading assets. Load `Env/Field1616.trn` and its object data, attach the east
+  sector, and run `UI/DemoCamAction4.bin` for the background camera.
+  Terrain failures stop scene creation before the mask is read;
 - the optional parser for old RC records with inline captions, retained for
   legacy resources without replacing the main 7.48 screen;
 - `sn.bin` as a fixed binary table of 11 names and 11 group orders, instead
@@ -1769,12 +1888,22 @@ The buildable client can read `SOURCE/CLIENT/client748/` directly through
 - the same compacted visible row for each server group's background, label,
   and click target. This keeps groups aligned when there are gaps and retains
   the positions of the dense 7.48 configuration without changing the wire;
-- the final color on every group background after the selection transition,
-  rather than only the first two. Duration, logos, and server contract remain
-  unchanged;
+- adjacent logo halves at 1600 pixels, using the scaled panel width and
+  the existing vertical position;
+- the final color on the selection root, every group background, both logo
+  halves, and the login artwork after their transition. The two login caption
+  controls use a translucent background over the baked button frames;
 - `config.txt` as the named 7.48 configuration, preserving resolution,
   window mode, UI variant, camera, cursor, audio, and animation without
   overrides.
+
+Validate skill and resource records and compact texture table capacity
+before changing the destination table. On rejection, retain its prior data.
+
+Load the scene controls from their numeric IDs in the binary UI layouts.
+The `UI/RC.bin` name table serves the 52-byte format regression and the
+shipped asset corpus. Scene startup uses the binary layouts directly.
+[Scene loader evidence](../bug-register.md#b0117-unused-scene-methods-and-resource-name-lookup)
 
 `ItemList.bin`, `ValidIndex.bin`, `object.bin`, `serverlist.bin`, and
 `AttributeMap.dat` match the sizes consumed by the code or have only an
@@ -1921,6 +2050,9 @@ Classification: `EXTENSAO_COORDENADA`. Contracts live in
   from item help. The protocol carries no time of day for mounts. Mount help
   follows computed stats and reserves the last row for the price. The
   Thoroughbred descriptions cover the 3-, 15-, and 30-day variants in EN/PT.
+  First equip sends the date in the slot snapshot after the server confirms
+  the durable move. The fairy tooltip uses the projected hours and minutes
+  of equipped time, including for bound fairies.
 - `EXTENSAO_COORDENADA`. Use Silver Flash (3451) on an equipped, active Red
   Fairy. Use Gold Flash (3452) on an equipped, active Silver Fairy (3914).
   The normal right-click item packet uses an empty target. The World saves
@@ -2024,6 +2156,12 @@ Use the saved volume when the window is active and mute it when inactive.
 Abort the start if the renderer rejects the volume. Focus changes still
 update the current renderer.
 
+Validate the path conversion before clearing the current graph. Clear the
+candidate graph if connecting the filters, setting volume, or running fails.
+Publish the DirectSound effects manager after device and listener setup.
+Release partial interfaces on failure. During buffer operations, skip empty
+slots and keep the first failing HRESULT from stop or reset.
+
 Register each playback cycle with its own window notification value. Ignore
 messages from earlier cycles. Stop invalidates the value, removes the window
 registration, and drains the graph's queued events. A current completion seeks
@@ -2070,8 +2208,8 @@ are referenced by no RC, source or exported native call; 427 (chat filter
 indicators) has zero-size rects, which the stretch renderer draws as one
 texel colour, so it is native data, not a defect. Source literals absent from
 7.48 are reserved or unreachable: 550..559 are registered in
-`TextureManager::InitUITextureSetList` for C.C., 527/528/548/549 belong to the
-guarded Japanese bag pages, 553 to the disabled age-rating panel, 510 only to
+`TextureManager::InitUITextureSetList` for C.C., 527/528/548/549 belonged to the
+removed Japanese bag pages, 553 to the disabled age-rating panel, 510 only to
 the classic scrollbar branch and -489 to grid cells that are never drawn
 (`m_bDrawGrid` is always 0). Sets used with a 7.69 meaning were only the
 scrollbar's 174..176/510, now replaced; 199/200, 375, 350..356, 423..426, 446
@@ -2169,15 +2307,12 @@ Failure to read an RC file aborts initialization of a 7.48 scene. The
 that lacks modern control `66817`; an invalid resource must not be treated as
 a legitimate layout variant.
 
-The missing-attacker recovery path in `TMFieldScene::OnPacketAttack` now reads
-damage target IDs without modifying the received frame and retains the
-attacker coordinates from that frame for effect fallback. This is
-`MODERNIZACAO_COMPATIVEL`: the existing `0x369/16` request and the server's
-visibility and gameplay-space checks are unchanged. The native request
-envelope is recorded in
-[missing-entity-request](../../.agents/research/client748/flows/transport/missing-entity-request.md);
-the exact target-selection predicate is not claimed as native parity. A
-client-side attack/recovery run remains pending.
+The missing-attacker path retains the frame's attacker coordinates for
+effect fallback. It asks for the actor if the receiving player is a
+target or the dispatched skill index exceeds 63. The request uses the
+existing `0x369/16` contract and server visibility and gameplay-space
+checks. Client-side recovery remains pending.
+[Native request and selector](../../.agents/research/client748/flows/transport/missing-entity-request.md#attack-recovery-selector-2026-12-09)
 
 Attack rendering also bounds every damage-entry loop by the target capacity
 of its opcode: one for `0x39D`, two for `0x39E`, and thirteen for `0x36C`.
@@ -2188,6 +2323,28 @@ format or server-calculated damage. This is `MODERNIZACAO_COMPATIVEL`, using
 the recorded native capacities in
 [attack-frame-envelope](../../.agents/research/client748/flows/transport/attack-frame-envelope.md).
 
+### Targeted attack effect placement
+
+Magic critical numbers use the critical attack flag to select their
+duration. Schedule the Kefra-target midpoint on the target's own pending
+effect. Check elapsed server time before rolling the Kefra displacement.
+
+Cache the most recent resolved target position within each Kefra attack
+packet. A later unresolved slot can use it for an ambient spark. Skill 114
+centers Judgement and Freeze Blade on each resolved target independently.
+[Kefra spark evidence](../../.agents/research/client748/flows/combat/skill-visual-dispatch.md#kefra-spark-destination-lifetime-2026-12-09)
+
+### Skill shortcut, swing, and cast checks
+
+Check the local actor, object manager, and cursor before replacing a shortcut.
+The server filters shortcut bytes against learned class and special skills.
+Keep the full attack skill ID through the swing texture lookup. Use the
+default player texture for the physical attack sentinel and invalid IDs.
+
+Reject automatic Heal for an out-of-range or obstructed target, or when
+its target cell blocks the cast. Report success after the send accepts it.
+Illusion Move waits until more than 1,000 ms elapse on the server clock.
+
 ### Combat target identity during actor retirement
 
 Manual and automatic skill requests check actor identity before target selection.
@@ -2196,6 +2353,16 @@ Check the full ID before conversion to the packet's 16-bit field. A registered
 corpse can still be a resurrection target. Ground and self casts keep their
 existing markers. The server still validates the requested target.
 
+### Skill movement and explicit secondary targets
+
+While the actor walks or runs, skip skill requests and keep the manual pickup
+fallback. Use the resolved primary-target coordinates for automatic area aim.
+For skills 12, 16, and 28, share the adjacent secondary scan. Offer a player
+in a PK cell outside the caster's party when PK mode is on or the player
+belongs to the enemy guild announced for the city battle. The server still
+checks both targets, range, line of sight, and battle participation.
+[Motion and targeting evidence](../../.agents/research/client748/flows/combat/skill-motion-and-secondary-targets.md)
+
 ### Local physical attack prediction
 
 Commit the critical cursor only after the send accepts the request. Encode
@@ -2203,8 +2370,9 @@ Spectral Force as bit 3 of the local visual flags, and reserve bit 2 for flank.
 For movement and automatic attacks, the local Iron Spear preview can include
 one eligible neutral monster behind the primary target when its second slot is
 free. All secondary searches skip dead and retiring actors. The neutral
-target fallback remains local. The server selects and validates actual
-targets and calculates damage.
+target fallback remains local. For a secondary player target, both players
+must stand in PK cells and belong to different parties or have no party.
+The server selects and validates actual targets and calculates damage.
 
 ### Silent actor removal and reentry
 
@@ -2283,6 +2451,12 @@ The shared predicate now validates both the type and signed position against
 the actual destination array capacity. It preserves all existing valid slots,
 including additional equipment, reserved Carry, and Cargo storage positions.
 
+The equipment array has 18 entries. SendItem can store positions 16 and 17
+without a visual grid. Item transactions use their own slot checks. The
+field scene disables alternate controls 1048976 and 1048977 when present.
+The native Necklace view remains bound to control 354.
+[Equipment-slot evidence](../../.agents/research/client748/flows/ui/equipment-slot-compatibility.md)
+
 This is `MODERNIZACAO_COMPATIVEL`, reusing the unchanged 24-byte `0x182`
 envelope in
 [SendItem local update](../../.agents/research/client748/flows/ui/send-item-local-update.md).
@@ -2306,6 +2480,11 @@ DirectX execution and native indirect-call ownership remain pending in the
 same research record; no runtime executable was installed.
 
 ### Confirmed item-drop lifecycle
+
+The drop press suppresses polled left-button repeats through release.
+UI controls still receive that release before the field consumes it.
+A new press can pick up the item immediately.
+[Visual follow-up](../bug-register.md#local-visual-audit-follow-up-2026-12-09)
 
 The `0x175/28` handler commits the confirmed Equip, Carry, or Cargo removal
 even when the corresponding visual grid is missing. It now tolerates a
@@ -2530,6 +2709,11 @@ or run; no assets or authoritative server behavior changed.
 
 ### First trade-check acknowledgement
 
+The local confirm button opens after 2,000 elapsed milliseconds. The party
+skill click uses the exclusive 1,000 ms attack interval. Both comparisons
+handle tick wrap and small backward corrections.
+[Field input checks](../bug-register.md#field-input-and-cooldown-follow-up-2026-12-09)
+
 The [native acknowledgement contract](../../.agents/research/client748/flows/transport/trade-check-confirmation-contract.md)
 now resolves `0x386` to human receiver `FUN_0052EAA9`, its concrete vtable
 binding, and consumer `FUN_0052E684`. The consumer looks up control 617
@@ -2654,6 +2838,10 @@ checks only: no client was built, installed, or run, and the overall 7.48 port
 and language migration remain incomplete.
 
 ### Inventory window ownership
+
+Keep local grid item copies owned while their visual controls are constructed.
+Transfer the visual only after Carry or Cargo, trade, composition, or a
+skill shortcut accepts it. A rejected insertion preserves the existing slots.
 
 `CloseInventoryPeers` releases visible panels before a new panel sets the
 Carry mode. Each window uses its own close function. The six artisan
@@ -3125,6 +3313,13 @@ suppress the recall packet, death sound, or death-state transition.
 The final incremental Release `-NoDeploy` build and 52,018 architecture
 checks passed for this batch. The executable was not installed or run.
 
+### Air-travel landing
+
+The client descends toward the current terrain height during the landing
+phase. Each frame scales the descent by elapsed time and floors it at the
+terrain height. Completion keeps the existing phase timing and sends the
+existing flight-end request. The server still authorizes the destination.
+
 ### Arrival effect height
 
 Place the remote arrival effect at the signed terrain sample times 0.1.
@@ -3156,9 +3351,11 @@ source. The client has only 96 terrain tiles, so reconstructing a global map
 from those tiles would erase or block regions that still exist on the server.
 An exact copy is packaged at `SOURCE/CLIENT/client748/Env/HeightMap.dat`. Client
 startup rejects a missing or malformed copy. `BASE_ApplyAttribute` projects
-the shared global heights into each route window before applying the shared
-attribute mask, including initial load and neighbor transitions. The terrain
-tile and object masks still provide rendering geometry; dynamic collision
+the shared global heights into each route window at initial load and during
+neighbor transitions. Attribute bit 2 blocks in-world cells. The projection
+marks cells beyond the 4096-tile world boundary as blocked before consulting
+the attribute map. It requires a destination and a size within the row stride.
+The terrain tile and object masks provide rendering geometry. Dynamic collision
 changes are separate. The shared height payload SHA-256 is
 `B83A9DE78A32A79FC2647699EB44BE1561BED62FBC48EAA7165BA26C1297C640`.
 
@@ -3374,10 +3571,13 @@ Dragon_Red drew a tiger and Iceland Wolf used the tiger skeleton instead of
 the wolf (`wf01`, type 28). Those rows and 4233/4234 (Barbarian Horse/Boar)
 now use the KR data; every model, texture and texture registration exists.
 6003 (Immortal Courser) was wrongly marked as missing assets and is now
-available, for 99 KR mounts in total. Remaining known gaps: 4220 (Carnival
-Mount) points to `hs010120.msh`, absent from both the client and the KR
-reference, so it renders without a body; 4225 keeps the KR executable's 0.9
-scale against the data's 1.0. Bone lists for every mount type match KR.
+available, for 99 KR mounts in total. The authentic Carnival Mount (4220)
+meshes `hs010120.msh` and `hs010220.msh` are absent from the supplied assets.
+The full item ID and legacy selector 41 use the base `hs01` horse with +13 glow.
+The legacy table keeps the existing visuals for the other 81 selectors.
+Item 4225 keeps the KR executable's 0.9 scale. Its data lists 1.0.
+Bone lists for every mount type match KR.
+[Fallback verification](../bug-register.md#b0922-legacy-carnival-mount-selects-missing-meshes)
 
 ### Equipped mount effects (2026-11-09)
 

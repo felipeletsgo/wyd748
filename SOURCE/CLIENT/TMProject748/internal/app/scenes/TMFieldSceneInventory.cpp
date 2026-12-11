@@ -29,7 +29,6 @@ void TMFieldScene::InitializeCompatInventory()
 		return static_cast<SGridControl*>(m_pControlContainer->FindControl(controlID));
 	};
 	m_pGridInv = findGrid(TMG_INV_GRID);
-	m_pGridInvList[0] = m_pGridInv;
 	m_pGridHelm = findGrid(TMG_HELMET_GRID);
 	m_pGridRight = findGrid(TMG_RIGHT_GRID);
 	m_pGridLeft = findGrid(TMG_LEFT_GRID);
@@ -47,30 +46,19 @@ void TMFieldScene::InitializeCompatInventory()
 	m_pGridMantua = findGrid(TMG_MANTUA_GRID);
 	// Native FUN_00435b13 binds necklace control 354 and populates Equip[9].
 	// Only later-version NewSlot entries are absent from the 7.48 contract.
-	auto disableUnsupportedEquipGrid = [this](unsigned int controlID,
-		SGridControl*& member)
+	auto disableUnsupportedEquipGrid = [&findGrid](unsigned int controlID)
 	{
-		auto existing = member;
-		if (existing)
-		{
-			existing->Empty();
-			existing->m_bSelectEnable = 0;
-			existing->SetVisible(0);
-		}
-		auto grid = static_cast<SGridControl*>(m_pControlContainer->FindControl(controlID));
-		if (grid && grid != existing)
+		if (auto grid = findGrid(controlID))
 		{
 			grid->Empty();
 			grid->m_bSelectEnable = 0;
 			grid->SetVisible(0);
 		}
-		member = nullptr;
 	};
-	disableUnsupportedEquipGrid(1048976u, m_pGridNewSlot1);
-	disableUnsupportedEquipGrid(1048977u, m_pGridNewSlot2);
+	disableUnsupportedEquipGrid(1048976u);
+	disableUnsupportedEquipGrid(1048977u);
 	m_pGridShop = findGrid(TMG_SHOP_GRID);
 	m_pCargoGrid = findGrid(TMG_CARGO_GRID);
-	m_pCargoGridList[0] = m_pCargoGrid;
 	m_pGridSkillMaster = findGrid(TMG_SKILLM_GRID);
 	int autoTradeGridCount = 0;
 	for (int slot = 0; slot < 12; ++slot)
@@ -238,8 +226,7 @@ void TMFieldScene::DropItem(unsigned int dwServerTime)
 	if (!pAttachItem || !pAttachItem->m_pGridControl)
 		return;
 
-	static int dwLastDropTime = 0;
-	if (dwServerTime - dwLastDropTime <= 1000)
+	if (m_lastDropTime && field_time::NotAfter(dwServerTime, *m_lastDropTime, 1000))
 		return;
 
 	int nAX = pAttachItem->m_nCellIndexX;
@@ -274,30 +261,23 @@ void TMFieldScene::DropItem(unsigned int dwServerTime)
 		stDrop.GridX = (int)m_pMyHuman->m_vecPosition.x;
 		stDrop.GridY = (int)m_pMyHuman->m_vecPosition.y;
 		SendOneMessage((char*)&stDrop, sizeof(stDrop));
-		dwLastDropTime = dwServerTime;
+		m_lastDropTime = dwServerTime;
 	}
 }
 
 int TMFieldScene::GetItem(TMItem* pItem)
 {
-	IVector2 vecGrid{};
-	// Native 7.48 exposes one 9x7 Carry grid. This source no longer queries the
-	// four page controls imported from TMProject 7.59.
-	const int carryPages = 1;
-	for (int i = 0; i < carryPages; ++i)
+	auto pGrid = m_pGridInv;
+	if (!pGrid || !pItem || !m_pMyHuman)
+		return 0;
+	// A04-09: EF_GRID outside the eight footprints is footprint 0, as in
+	// SGridControlItem; the table has exactly eight rows.
+	const int nGridIndex = field_action::ItemGridShape(BASE_GetItemAbility(&pItem->m_stItem, 33));
+	const auto vecGrid = pGrid->CanAddItemInEmpty(g_pItemGridXY[nGridIndex][0], g_pItemGridXY[nGridIndex][1]);
+	if ((vecGrid.x > -1 && vecGrid.y > -1) || BASE_GetItemAbility(&pItem->m_stItem, 38) == 2)
 	{
-		auto pGrid = m_pGridInv;
-		if (!pGrid || !pItem || !m_pMyHuman)
-			return 0;
-		// A04-09: EF_GRID outside the eight footprints is footprint 0, as in
-		// SGridControlItem; the table has exactly eight rows.
-		const int nGridIndex = field_action::ItemGridShape(BASE_GetItemAbility(&pItem->m_stItem, 33));
-		vecGrid = pGrid->CanAddItemInEmpty(g_pItemGridXY[nGridIndex][0], g_pItemGridXY[nGridIndex][1]);
-		if (vecGrid.x > -1 && vecGrid.y > -1 || BASE_GetItemAbility(&pItem->m_stItem, 38) == 2)
-		{
-			m_pMyHuman->MoveGet(pItem);
-			return 1;
-		}
+		m_pMyHuman->MoveGet(pItem);
+		return 1;
 	}
 
 	if (auto pListBox = m_pChatList)
@@ -477,8 +457,6 @@ void TMFieldScene::SetInVisibleInputCoin()
 		m_dwGuildPromptTargetID = 0;
 		m_szGuildPromptTarget[0] = '\0';
 	}
-	else if (m_nCoinMsgType == 11)
-		m_pitemPassGrid = nullptr;
 	m_nCoinMsgType = -1;
 	// Native FUN_00447594 closes edit 627; the imported scene uses 65889.
 	// Resolve through the active resource ABI and tolerate an absent optional UI.
@@ -507,13 +485,8 @@ void TMFieldScene::SetInVisibleInputCoin()
 
 void TMFieldScene::SetInventoryGridType(TMEGRIDTYPE gridType)
 {
-	// The 7.48 resource materializes only list[0]. Null-aware iteration keeps
-	// newer source-only pages from becoming a dereference or a second slot ABI.
-	for (auto* pGridInv : m_pGridInvList)
-	{
-		if (pGridInv)
-			pGridInv->m_eGridType = gridType;
-	}
+	if (m_pGridInv)
+		m_pGridInv->m_eGridType = gridType;
 }
 
 void TMFieldScene::SetGridState()
@@ -529,11 +502,8 @@ void TMFieldScene::SetEquipGridState(int bDefault)
 	SGridControl* equipGrids[] = {
 		m_pGridHelm, m_pGridCoat, m_pGridPants, m_pGridGloves, m_pGridBoots,
 		m_pGridRight, m_pGridLeft, m_pGridGuild, m_pGridEvent, m_pGridRing,
-		m_pGridNecklace, m_pGridOrb, m_pGridCabuncle, m_pGridDRing,
-		m_pGridNewSlot1, m_pGridNewSlot2
+		m_pGridNecklace, m_pGridOrb, m_pGridCabuncle, m_pGridDRing
 	};
-	// FieldScene2.bin 7.48 does not materialize the newer NewSlot controls.
-	// Mutating only bound grids matches the native optional-control lifecycle.
 	for (auto* grid : equipGrids)
 	{
 		if (grid)
@@ -636,7 +606,7 @@ char TMFieldScene::UseHPotion()
 {
 	SGridControl* pGridInv = m_pGridInv;
 	SGridControlItem* pItem = nullptr;
-	if (!pGridInv)
+	if (!pGridInv || !m_pMyHuman || !g_pObjectManager || !g_pTimerManager)
 		return 0;
 
 	bool bFind = false;
@@ -647,7 +617,7 @@ char TMFieldScene::UseHPotion()
 		for (int k = 8; k >= 0; --k)
 		{
 			pItem = pGridInv->GetItem(k, j);
-			if (pItem &&
+			if (pItem && pItem->m_pItem && pItem->m_pGridControl &&
 				(pItem->m_pItem->sIndex == 4097
 					|| pItem->m_pItem->sIndex == 3431
 					|| pItem->m_pItem->sIndex == 3322
@@ -667,45 +637,42 @@ char TMFieldScene::UseHPotion()
 	if (bFind != 1 || !pItem)
 		return 0;
 
-	if (BASE_GetItemAbility(pItem->m_pItem, 38) == 1)
-	{
-		if (!m_pMyHuman || m_pMyHuman->m_cCancel == 1)
-			return 0;
+	if (BASE_GetItemAbility(pItem->m_pItem, EF_VOLATILE) != 1)
+		return 0;
 
-		unsigned int dwServerTime = g_pTimerManager->GetServerTime();
+	if (m_pMyHuman->m_cCancel == 1)
+		return 0;
 
-		if (m_dwUseItemTime && dwServerTime - m_dwUseItemTime < 200)
-			return 0;
+	unsigned int dwServerTime = g_pTimerManager->GetServerTime();
 
-		pGridInv->CheckType(pItem->m_pGridControl->m_eItemType,
-			pItem->m_pGridControl->m_eGridType);
+	if (m_dwUseItemTime && dwServerTime - m_dwUseItemTime < 200)
+		return 0;
 
-		int SourPos = pGridInv->CheckPos(pItem->m_pGridControl->m_eItemType);
-		if (SourPos == -1)
-			SourPos = pItem->m_nCellIndexX + 9 * pItem->m_nCellIndexY;
-		// Slot 63 exists only as structure padding; the 7.48 Carry exposes 0..62.
-		if (SourPos < 0 || SourPos >= MAX_CARRY - 1)
-			return 0;
+	int SourPos = pGridInv->CheckPos(pItem->m_pGridControl->m_eItemType);
+	if (SourPos == -1)
+		SourPos = pItem->m_nCellIndexX + 9 * pItem->m_nCellIndexY;
+	// Slot 63 exists only as structure padding; the 7.48 Carry exposes 0..62.
+	if (SourPos < 0 || SourPos >= MAX_CARRY - 1)
+		return 0;
 
-		auto vec = m_pMyHuman->m_vecPosition;
+	auto vec = m_pMyHuman->m_vecPosition;
 
-		MSG_UseItem stUseItem{};
-		stUseItem.Header.ID = g_pObjectManager->m_dwCharID;
-		stUseItem.Header.Type = MSG_UseItem_Opcode;
-		stUseItem.SourType = 1;
-		stUseItem.SourPos = SourPos;
-		stUseItem.ItemID = 0;
-		stUseItem.GridX = (int)vec.x;
-		stUseItem.GridY = (int)vec.y;
-		SendPacket({reinterpret_cast<MSG_STANDARD*>(&stUseItem)->Type, reinterpret_cast<char*>(&stUseItem), sizeof(stUseItem)});
-		m_dwUseItemTime = dwServerTime;
+	MSG_UseItem stUseItem{};
+	stUseItem.Header.ID = g_pObjectManager->m_dwCharID;
+	stUseItem.Header.Type = MSG_UseItem_Opcode;
+	stUseItem.SourType = 1;
+	stUseItem.SourPos = SourPos;
+	stUseItem.ItemID = 0;
+	stUseItem.GridX = (int)vec.x;
+	stUseItem.GridY = (int)vec.y;
+	SendPacket({reinterpret_cast<MSG_STANDARD*>(&stUseItem)->Type, reinterpret_cast<char*>(&stUseItem), sizeof(stUseItem)});
+	m_dwUseItemTime = dwServerTime;
 
-		// Inventory and stack counts change only through server snapshots.
+	// Inventory and stack counts change only through server snapshots.
 
-		GetSoundAndPlay(41, 0, 0);
-	}
+	GetSoundAndPlay(41, 0, 0);
 
-	UpdateScoreUI(16);
+	UpdateScoreUI();
 	return 1;
 }
 
@@ -713,7 +680,7 @@ char TMFieldScene::UseMPotion()
 {
 	SGridControl* pGridInv = m_pGridInv;
 	SGridControlItem* pItem = nullptr;
-	if (!pGridInv)
+	if (!pGridInv || !m_pMyHuman || !g_pObjectManager || !g_pTimerManager)
 		return 0;
 
 	bool bFind = false;
@@ -723,7 +690,8 @@ char TMFieldScene::UseMPotion()
 		for (int k = 8; k >= 0; --k)
 		{
 			pItem = pGridInv->GetItem(k, j);
-			if (pItem && (pItem->m_pItem->sIndex == 3323
+			if (pItem && pItem->m_pItem && pItem->m_pGridControl &&
+				(pItem->m_pItem->sIndex == 3323
 				|| pItem->m_pItem->sIndex == 3472
 				|| pItem->m_pItem->sIndex >= 405 && pItem->m_pItem->sIndex <= 409
 				|| pItem->m_pItem->sIndex >= 432 && pItem->m_pItem->sIndex <= 435
@@ -740,44 +708,41 @@ char TMFieldScene::UseMPotion()
 	if (bFind != 1 || !pItem)
 		return 0;
 
-	if (BASE_GetItemAbility(pItem->m_pItem, 38) == 1)
-	{
-		if (!m_pMyHuman || m_pMyHuman->m_cCancel == 1)
-			return 0;
+	if (BASE_GetItemAbility(pItem->m_pItem, EF_VOLATILE) != 1)
+		return 0;
 
-		unsigned int dwServerTime = g_pTimerManager->GetServerTime();
+	if (m_pMyHuman->m_cCancel == 1)
+		return 0;
 
-		if (m_dwUseItemTime && dwServerTime - m_dwUseItemTime < 200)
-			return 0;
+	unsigned int dwServerTime = g_pTimerManager->GetServerTime();
 
-		pGridInv->CheckType(pItem->m_pGridControl->m_eItemType,
-			pItem->m_pGridControl->m_eGridType);
+	if (m_dwUseItemTime && dwServerTime - m_dwUseItemTime < 200)
+		return 0;
 
-		int SourPos = pGridInv->CheckPos(pItem->m_pGridControl->m_eItemType);
-		if (SourPos == -1)
-			SourPos = pItem->m_nCellIndexX + 9 * pItem->m_nCellIndexY;
-		if (SourPos < 0 || SourPos >= MAX_CARRY - 1)
-			return 0;
+	int SourPos = pGridInv->CheckPos(pItem->m_pGridControl->m_eItemType);
+	if (SourPos == -1)
+		SourPos = pItem->m_nCellIndexX + 9 * pItem->m_nCellIndexY;
+	if (SourPos < 0 || SourPos >= MAX_CARRY - 1)
+		return 0;
 
-		auto vec = m_pMyHuman->m_vecPosition;
+	auto vec = m_pMyHuman->m_vecPosition;
 
-		MSG_UseItem stUseItem{};
-		stUseItem.Header.ID = g_pObjectManager->m_dwCharID;
-		stUseItem.Header.Type = MSG_UseItem_Opcode;
-		stUseItem.SourType = 1;
-		stUseItem.SourPos = SourPos;
-		stUseItem.ItemID = 0;
-		stUseItem.GridX = (int)vec.x;
-		stUseItem.GridY = (int)vec.y;
-		SendPacket({reinterpret_cast<MSG_STANDARD*>(&stUseItem)->Type, reinterpret_cast<char*>(&stUseItem), sizeof(stUseItem)});
-		m_dwUseItemTime = dwServerTime;
+	MSG_UseItem stUseItem{};
+	stUseItem.Header.ID = g_pObjectManager->m_dwCharID;
+	stUseItem.Header.Type = MSG_UseItem_Opcode;
+	stUseItem.SourType = 1;
+	stUseItem.SourPos = SourPos;
+	stUseItem.ItemID = 0;
+	stUseItem.GridX = (int)vec.x;
+	stUseItem.GridY = (int)vec.y;
+	SendPacket({reinterpret_cast<MSG_STANDARD*>(&stUseItem)->Type, reinterpret_cast<char*>(&stUseItem), sizeof(stUseItem)});
+	m_dwUseItemTime = dwServerTime;
 
-		// Inventory and stack counts change only through server snapshots.
+	// Inventory and stack counts change only through server snapshots.
 
-		GetSoundAndPlay(41, 0, 0);
-	}
+	GetSoundAndPlay(41, 0, 0);
 
-	UpdateScoreUI(16);
+	UpdateScoreUI();
 	return 1;
 }
 
@@ -810,9 +775,6 @@ void TMFieldScene::UsePPotion()
 	if (m_dwUseItemTime && dwServerTime - m_dwUseItemTime < 200)
 		return;
 
-	m_pGridInv->CheckType(pItem->m_pGridControl->m_eItemType,
-		pItem->m_pGridControl->m_eGridType);
-
 	int SourPos = m_pGridInv->CheckPos(pItem->m_pGridControl->m_eItemType);
 	if (SourPos == -1)
 		SourPos = pItem->m_nCellIndexX + 9 * pItem->m_nCellIndexY;
@@ -835,7 +797,7 @@ void TMFieldScene::UsePPotion()
 		// Inventory and stack counts change only through server snapshots.
 
 	GetSoundAndPlay(41, 0, 0);
-	UpdateScoreUI(16);
+	UpdateScoreUI();
 }
 
 int TMFieldScene::IsFeedPotion(short sMountIndex, short sItemIndex)
@@ -884,7 +846,7 @@ char TMFieldScene::FeedMount()
 {
 	SGridControl* pGridInv = m_pGridInv;
 	SGridControlItem* pItem = nullptr;
-	if (!pGridInv)
+	if (!pGridInv || !m_pMyHuman || !g_pObjectManager || !g_pTimerManager)
 		return 0;
 
 	bool bFind = false;
@@ -894,8 +856,8 @@ char TMFieldScene::FeedMount()
 		for (int k = 8; k >= 0; --k)
 		{
 			pItem = pGridInv->GetItem(k, j);
-			if (pItem && IsFeedPotion(g_pObjectManager->m_stMobData.Equip[14].sIndex,
-				pItem->m_pItem->sIndex))
+			if (pItem && pItem->m_pItem && pItem->m_pGridControl &&
+				IsFeedPotion(g_pObjectManager->m_stMobData.Equip[14].sIndex, pItem->m_pItem->sIndex))
 			{
 				bFind = true;
 				break;
@@ -908,44 +870,37 @@ char TMFieldScene::FeedMount()
 	if (bFind != 1 || !pItem)
 		return 0;
 
-	if (BASE_GetItemAbility(pItem->m_pItem, EF_VOLATILE) == 15)
-	{
-		unsigned int dwServerTime = g_pTimerManager->GetServerTime();
+	if (BASE_GetItemAbility(pItem->m_pItem, EF_VOLATILE) != 15)
+		return 0;
 
-		if (m_dwUseItemTime && dwServerTime - m_dwUseItemTime < 200)
-			return 0;
-		if (!m_pMyHuman)
-			return 0;
+	unsigned int dwServerTime = g_pTimerManager->GetServerTime();
 
-		pGridInv->CheckType(pItem->m_pGridControl->m_eItemType,
-			pItem->m_pGridControl->m_eGridType);
+	if (m_dwUseItemTime && dwServerTime - m_dwUseItemTime < 200)
+		return 0;
+	int SourPos = pGridInv->CheckPos(pItem->m_pGridControl->m_eItemType);
+	if (SourPos == -1)
+		SourPos = pItem->m_nCellIndexX + 9 * pItem->m_nCellIndexY;
+	if (SourPos < 0 || SourPos >= MAX_CARRY - 1)
+		return 0;
 
-		int SourPos = pGridInv->CheckPos(pItem->m_pGridControl->m_eItemType);
-		if (SourPos == -1)
-			SourPos = pItem->m_nCellIndexX + 9 * pItem->m_nCellIndexY;
-		if (SourPos < 0 || SourPos >= MAX_CARRY - 1)
-			return 0;
+	auto vec = m_pMyHuman->m_vecPosition;
 
-		auto vec = m_pMyHuman->m_vecPosition;
+	MSG_UseItem stUseItem{};
+	stUseItem.Header.ID = g_pObjectManager->m_dwCharID;
+	stUseItem.Header.Type = MSG_UseItem_Opcode;
+	stUseItem.DestType = 0;
+	stUseItem.DestPos = 14;
+	stUseItem.SourType = 1;
+	stUseItem.SourPos = SourPos;
+	stUseItem.ItemID = 0;
+	stUseItem.GridX = (int)vec.x;
+	stUseItem.GridY = (int)vec.y;
+	SendPacket({reinterpret_cast<MSG_STANDARD*>(&stUseItem)->Type, reinterpret_cast<char*>(&stUseItem), sizeof(stUseItem)});
+	m_dwUseItemTime = dwServerTime;
 
-		MSG_UseItem stUseItem{};
-		stUseItem.Header.ID = g_pObjectManager->m_dwCharID;
-		stUseItem.Header.Type = MSG_UseItem_Opcode;
-		stUseItem.DestType = 0;
-		stUseItem.DestPos = 14;
-		stUseItem.SourType = 1;
-		stUseItem.SourPos = SourPos;
-		stUseItem.ItemID = 0;
-		stUseItem.GridX = (int)vec.x;
-		stUseItem.GridY = (int)vec.y;
-		SendPacket({reinterpret_cast<MSG_STANDARD*>(&stUseItem)->Type, reinterpret_cast<char*>(&stUseItem), sizeof(stUseItem)});
-		m_dwUseItemTime = dwServerTime;
+	// Inventory and stack counts change only through server snapshots.
 
-		// Inventory and stack counts change only through server snapshots.
-
-	}
-
-	UpdateScoreUI(0);
+	UpdateScoreUI();
 	return 1;
 }
 
@@ -954,10 +909,10 @@ void TMFieldScene::UseTicket(int nCellX, int nCellY)
 	// FUN_0045061f resolves EF_VOLATILE 14 directly against FieldScene2 Carry;
 	// control 65554 and page arithmetic belong to a later client resource.
 	auto pGrid = m_pGridInv;
-	if (!pGrid || !m_pMyHuman)
+	if (!pGrid || !m_pMyHuman || !g_pObjectManager || !g_pTimerManager)
 		return;
 	auto pItem = pGrid->GetItem(nCellX, nCellY);
-	if (!pItem)
+	if (!pItem || !pItem->m_pItem || !pItem->m_pGridControl)
 		return;
 
 	if (BASE_GetItemAbility(pItem->m_pItem, 38) != 14)
@@ -989,12 +944,13 @@ void TMFieldScene::UseTicket(int nCellX, int nCellY)
 
 	GetSoundAndPlay(47, 0, 0);
 
-	UpdateScoreUI(0);
+	UpdateScoreUI();
 }
 
 void TMFieldScene::VisibleInputCharName(SGridControlItem* pItem, int nCellX, int nCellY)
 {
-	if (!pItem || !pItem->m_pItem || !pItem->m_pGridControl || !m_pGridInv || !m_pInputGoldPanel)
+	if (!pItem || !pItem->m_pItem || !pItem->m_pGridControl || !m_pGridInv ||
+		!m_pInputGoldPanel || !m_pControlContainer || !g_pObjectManager || !g_pTimerManager)
 		return;
 
 	unsigned int dwServerTime = g_pTimerManager->GetServerTime();
@@ -1039,7 +995,8 @@ void TMFieldScene::VisibleInputCharName(SGridControlItem* pItem, int nCellX, int
 
 bool TMFieldScene::UseItem(SGridControlItem* pItem, int nType, int nItemSIndex, int nCellX, int nCellY)
 {
-	if (!pItem || !pItem->m_pItem || !pItem->m_pGridControl || !m_pGridInv || !m_pMyHuman)
+	if (!pItem || !pItem->m_pItem || !pItem->m_pGridControl || !m_pGridInv ||
+		!m_pMyHuman || !g_pObjectManager || !g_pTimerManager)
 		return false;
 
 	unsigned int dwServerTime = g_pTimerManager->GetServerTime();
@@ -1090,7 +1047,7 @@ bool TMFieldScene::UseItem(SGridControlItem* pItem, int nType, int nItemSIndex, 
 				pSoundData->Play(0, 0);
 		}
 
-		UpdateScoreUI(0);
+		UpdateScoreUI();
 		return true;
 	}
 	return false;
@@ -1098,7 +1055,7 @@ bool TMFieldScene::UseItem(SGridControlItem* pItem, int nType, int nItemSIndex, 
 
 bool TMFieldScene::SendCapsuleItem()
 {
-	if (!m_pControlContainer || !m_pGridInv || !m_pMyHuman || !m_pInputGoldPanel)
+	if (!m_pControlContainer || !m_pGridInv || !m_pMyHuman || !m_pInputGoldPanel || !g_pTimerManager)
 		return false;
 	unsigned int dwServerTime = g_pTimerManager->GetServerTime();
 	if (m_dwUseItemTime && dwServerTime - m_dwUseItemTime < 200)
@@ -1112,46 +1069,36 @@ bool TMFieldScene::SendCapsuleItem()
 		pItem->m_nCellIndexX + 9 * pItem->m_nCellIndexY != m_stCapsuleItem.SourPos)
 		return false;
 
-	int len = strlen(pEditID->GetText());
+	const auto rejectName = [this](int messageIndex)
+	{
+		if (m_pMessagePanel)
+		{
+			m_pMessagePanel->SetMessage(g_pMessageStringTable[messageIndex], 2000);
+			m_pMessagePanel->SetVisible(1, 1);
+		}
+		return false;
+	};
+	char* name = pEditID->GetText();
+	const int len = static_cast<int>(strlen(name));
 	if (len < 4)
-	{
-		m_pMessagePanel->SetMessage(g_pMessageStringTable[15], 2000);
-		m_pMessagePanel->SetVisible(1, 1);
-		return false;
-	}
+		return rejectName(15);
 	if (len > 12)
-	{
-		m_pMessagePanel->SetMessage(g_pMessageStringTable[16], 2000);
-		m_pMessagePanel->SetVisible(1, 1);
-		return false;
-	}
-	if (!BASE_CheckValidString(pEditID->GetText()))
-	{
-		m_pMessagePanel->SetMessage(g_pMessageStringTable[17], 2000);
-		m_pMessagePanel->SetVisible(1, 1);
-		return false;
-	}
-
-	char* szName = BASE_TransCurse(pEditID->GetText());
+		return rejectName(16);
+	if (!BASE_CheckValidString(name))
+		return rejectName(17);
 
 	for (int i = 0; i < len - 1; ++i)
 	{
-		if (szName[i] == -95 && szName[i + 1] == -95)
-		{
-			m_pMessagePanel->SetMessage(g_pMessageStringTable[17], 2000);
-			m_pMessagePanel->SetVisible(1, 1);
-			return false;
-		}
+		if (name[i] == -95 && name[i + 1] == -95)
+			return rejectName(17);
 	}
 
-	int nCellX = m_stCapsuleItem.GridX;
-	int nCellY = m_stCapsuleItem.GridY;
 	auto vec = m_pMyHuman->m_vecPosition;
 
 	m_stCapsuleItem.GridX = (int)vec.x;
 	m_stCapsuleItem.GridY = (int)vec.y;
 
-	sprintf_s(m_stCapsuleItem.NewMobname, "%s", pEditID->GetText());
+	sprintf_s(m_stCapsuleItem.NewMobname, "%s", name);
 	SendOneMessage((char*)&m_stCapsuleItem, sizeof(m_stCapsuleItem));
 
 	m_dwUseItemTime = dwServerTime;
@@ -1160,118 +1107,4 @@ bool TMFieldScene::SendCapsuleItem()
 
 	m_stCapsuleItem.SourPos = -1;
 	return true;
-}
-
-void TMFieldScene::Bag_View()
-{
-	// WYD 7.48 has one 63-slot inventory and does not define the four Japanese
-	// bag-page controls added by the 7.59 UI.  CreateMob still calls Bag_View for
-	// the local player, so skip only that unavailable extension in compatibility
-	// mode instead of dereferencing its null buttons during world entry.
-	if ((!m_pInvPageBtn3 || !m_pInvPageBtn4
-		|| !m_pJPNBag_Day1 || !m_pJPNBag_Day2))
-		return;
-
-	char str[128]{};
-	if (g_pObjectManager->m_stMobData.Carry[60].sIndex == 3467)
-	{
-		if (m_bJPNBag[2])
-			m_pInvPageBtn3->SetTextureSetIndex(527);
-		else
-			m_pInvPageBtn3->SetTextureSetIndex(528);
-
-		auto pEffect = g_pObjectManager->m_stMobData.Carry[60].stEffect;
-
-		char szStrDay[128]{};
-		char szStrMonth[128]{};
-
-		int nMonth = 0;
-		int nDate = 0;
-		for (int i = 0; i < 3; ++i)
-		{
-			if (pEffect[i].cEffect == EF_DATE)
-			{
-				nDate = (unsigned char)pEffect[i].cValue;
-			}
-			else if (pEffect[i].cEffect == 110)
-			{
-				nMonth = (unsigned char)pEffect[i].cValue;
-			}
-		}
-
-		if (nDate)
-			sprintf(szStrDay, g_pMessageStringTable[291], nDate);
-		else
-			sprintf(szStrDay, (char*)"");
-		if (nMonth)
-			sprintf(szStrMonth, g_pMessageStringTable[296], nMonth);
-		else
-			sprintf(szStrMonth, (char*)"");
-		if (nDate)
-			sprintf(str, "%s%s", szStrMonth, szStrDay);
-		else
-			sprintf(str, (char*)"");
-
-		m_pJPNBag_Day1->SetText(str, 0);
-		m_pJPNBag_Day1->SetTextColor(0xFFFFFF00);
-	}
-	else if (m_bJPNBag[2])
-	{
-		m_pInvPageBtn3->SetTextureSetIndex(548);
-	}
-	else
-	{
-		m_pInvPageBtn3->SetTextureSetIndex(549);
-	}
-
-	if (g_pObjectManager->m_stMobData.Carry[61].sIndex == 3467)
-	{
-		if (m_bJPNBag[3])
-			m_pInvPageBtn3->SetTextureSetIndex(527);
-		else
-			m_pInvPageBtn3->SetTextureSetIndex(528);
-
-		auto pEffect = g_pObjectManager->m_stMobData.Carry[61].stEffect;
-
-		char szStrDay[128]{};
-		char szStrMonth[128]{};
-
-		int nMonth = 0;
-		int nDate = 0;
-		for (int i = 0; i < 3; ++i)
-		{
-			if (pEffect[i].cEffect == EF_DATE)
-			{
-				nDate = (unsigned char)pEffect[i].cValue;
-			}
-			else if (pEffect[i].cEffect == 110)
-			{
-				nMonth = (unsigned char)pEffect[i].cValue;
-			}
-		}
-
-		if (nDate)
-			sprintf(szStrDay, g_pMessageStringTable[291], nDate);
-		else
-			sprintf(szStrDay, (char*)"");
-		if (nMonth)
-			sprintf(szStrMonth, g_pMessageStringTable[296], nMonth);
-		else
-			sprintf(szStrMonth, (char*)"");
-		if (nDate)
-			sprintf(str, "%s%s", szStrMonth, szStrDay);
-		else
-			sprintf(str, (char*)"");
-
-		m_pJPNBag_Day2->SetText(str, 0);
-		m_pJPNBag_Day2->SetTextColor(0xFFFFFF00);
-	}
-	else if (m_bJPNBag[3])
-	{
-		m_pInvPageBtn4->SetTextureSetIndex(548);
-	}
-	else
-	{
-		m_pInvPageBtn4->SetTextureSetIndex(549);
-	}
 }

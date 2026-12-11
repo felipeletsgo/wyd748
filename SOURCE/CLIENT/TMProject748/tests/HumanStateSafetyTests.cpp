@@ -2,6 +2,8 @@
 #include "../internal/game/entities/HumanMovementPolicy.h"
 #include "../internal/game/entities/HumanPacketPolicy.h"
 #include "../internal/game/entities/HumanVisualPolicy.h"
+#include "../internal/game/entities/EntitySafetyPolicy.h"
+#include "../internal/render/effects/core/EffectTiming.h"
 #include "SourceMethod.h"
 #include <algorithm>
 #include <cctype>
@@ -48,51 +50,20 @@ bool Contains(const std::string& text, const char* fragment)
 
 // ---- ground items ---------------------------------------------------------
 
-struct FakeVertex
-{
-    unsigned int diffuse;
-    float pad[3];
-};
-
-struct FakeVertexBuffer
-{
-    long lockResult = 0;
-    bool returnNull = false;
-    FakeVertex* storage = nullptr;
-    int locks = 0;
-    int unlocks = 0;
-
-    long Lock(unsigned int, unsigned int, void** data, unsigned long)
-    {
-        ++locks;
-        if (lockResult >= 0 && !returnNull)
-            *data = storage;
-        return lockResult;
-    }
-
-    long Unlock()
-    {
-        ++unlocks;
-        return 0;
-    }
-};
-
 void GroundItemTests(const std::function<void(bool, const char*)>& check)
 {
     using namespace ground_item_view;
-    const auto plain = Refinement(0, 0, false, false);
-    const auto crystal = Refinement(0, 4, false, false);
-    const auto emerald = Refinement(7, 10, true, true);
-    const auto signedDye = Refinement(2, 119, false, false);
-    const auto compatibilityDye = Refinement(2, 119, false, true);
+    const auto plain = Refinement(0, 0);
+    const auto crystal = Refinement(0, 4);
+    const auto emerald = Refinement(7, 10);
+    const auto signedDye = Refinement(2, 119);
     check(plain.texture == -1 && crystal.texture == 179 && crystal.selectSecondUv &&
         crystal.base == ColorOp::Modulate2x && crystal.overlay == ColorOp::Modulate,
         "Ground items retain the unrefined and grade-zero legend passes");
-    check(emerald.texture == 173 && emerald.base == ColorOp::Modulate && emerald.overlay == ColorOp::Add,
-        "Ground refinement uses the compatibility blend and the matching legend texture");
-    check(signedDye.texture == 315 && signedDye.base == ColorOp::DotProduct && signedDye.overlay == ColorOp::AddSigned &&
-        compatibilityDye.texture == signedDye.texture && compatibilityDye.base == ColorOp::Modulate &&
-        compatibilityDye.overlay == ColorOp::Add, "Ground dyes retain their palette and separate hardware blend");
+    check(emerald.texture == 173 && emerald.base == ColorOp::Modulate2x && emerald.overlay == ColorOp::SmoothAdd,
+        "Ground refinement uses the DX11 blend and the matching legend texture");
+    check(signedDye.texture == 315 && signedDye.base == ColorOp::DotProduct && signedDye.overlay == ColorOp::AddSigned,
+        "Ground dyes retain their palette and signed overlay");
 
     // A16-01: the hover range keeps the former 18-cell boundary semantics.
     check(!IsOutsideTargetHoverRange(100, 100, 82.0f, 100.0f), "A16-01 hover range includes x = target - 18");
@@ -125,44 +96,25 @@ void GroundItemTests(const std::function<void(bool, const char*)>& check)
     const auto panelCreate = initItem.find("new SPanel(");
     check(panelRelease != std::string::npos && panelCreate != std::string::npos && panelRelease < panelCreate,
         "A16-07 InitItem releases the previous guild panel before creating one");
-    check(Contains(initItem, "m_stItem.sIndex < MAX_ITEMLIST") && initItem.find("<= 6500") == std::string::npos,
-        "A16-07 InitItem bounds the item index by the item-list size");
+    check(source_contract::Before(initItem, "if (!IsGroundItemDefinitionIndex(stItem.sIndex))", "m_stItem = stItem"),
+        "B10#07 InitItem rejects a bad catalog index before replacing the item");
+    check(source_contract::Before(initObject, "if (!IsGroundItemDefinitionIndex(m_stItem.sIndex))", "BASE_GetItemAbility(") &&
+        source_contract::Before(initObject, "if (!IsGroundItemDefinitionIndex(m_stItem.sIndex))", "g_pItemList[m_stItem.sIndex]"),
+        "B10#07 InitObject checks the catalog index before reading abilities or labels");
+    check(source_contract::Before(initObject, "char label[sizeof(name) + 1]{}", "memcpy(label, name, sizeof(name))") &&
+        source_contract::Before(initObject, "memcpy(label, name, sizeof(name))", "SetText(label, 0)") &&
+        Contains(initObject, "std::snprintf(szValue, sizeof(szValue), g_pMessageStringTable[65], coin)"),
+        "B10#07 item and coin labels use bounded, terminated buffers");
     const auto ctorStart = item.find("TMItem::TMItem()");
     const auto ctorEnd = item.find("TMItem::~TMItem()");
     check(ctorStart != std::string::npos && ctorEnd != std::string::npos &&
         item.substr(ctorStart, ctorEnd - ctorStart).find("m_Materials = {};") != std::string::npos,
         "A16-07 the constructor value-initializes the material");
 
-    // A16-08 / C-41 (TMItem site): checked lock helper.
-    FakeVertex vertices[4]{};
-    for (auto& vertex : vertices)
-        vertex.diffuse = 0x11111111u;
-    int writes = 0;
-    const auto tint = [&](FakeVertex* data, int count) {
-        ++writes;
-        for (int i = 0; i < count; ++i)
-            data[i].diffuse = 0xFF00FF00u;
-    };
-    FakeVertexBuffer failed;
-    failed.lockResult = -2147467259L; // E_FAIL
-    failed.storage = vertices;
-    check(!WithLockedVertices<FakeVertex>(&failed, sizeof(vertices), tint) && writes == 0 &&
-        failed.unlocks == 0 && vertices[0].diffuse == 0x11111111u,
-        "C-41 a failed Lock leaves the vertices untouched and does not unlock");
-    FakeVertexBuffer nullData;
-    nullData.returnNull = true;
-    check(!WithLockedVertices<FakeVertex>(&nullData, sizeof(vertices), tint) && writes == 0 && nullData.unlocks == 1,
-        "C-41 a null locked pointer is not written and the lock is released");
-    check(!WithLockedVertices<FakeVertex>(static_cast<FakeVertexBuffer*>(nullptr), sizeof(vertices), tint) && writes == 0,
-        "C-41 a missing vertex buffer is skipped");
-    FakeVertexBuffer valid;
-    valid.storage = vertices;
-    check(WithLockedVertices<FakeVertex>(&valid, sizeof(vertices), tint) && writes == 1 && valid.unlocks == 1 &&
-        vertices[0].diffuse == 0xFF00FF00u && vertices[3].diffuse == 0xFF00FF00u,
-        "C-41 a successful Lock writes every vertex once and unlocks");
     const auto render = source_contract::Method(item, "int TMItem::Render()");
-    check(Contains(render, "DrawEffectMesh(*pMesh, world, style, *g_pDevice, dwColor[nMeshIndex - 737],") &&
-        !Contains(render, "WithLockedVertices"),
+    check(source_contract::Before(render, "!IsGroundItemDefinitionIndex(m_stItem.sIndex)", "g_pItemList[m_stItem.sIndex]"),
+        "B10#07 Render checks the catalog index before reading the mesh definition");
+    check(Contains(render, "DrawEffectMesh(*pMesh, world, style, *g_pDevice, dwColor[nMeshIndex - 737],"),
         "A16-08 ground ankhs supply the native color as a draw parameter");
 
     // A16-05 (ground item): show the mark only for the owning guild slot.
@@ -243,8 +195,30 @@ void MovementTests(const std::function<void(bool, const char*)>& check)
         "A15-06 invalid bridge or join indices are rejected");
     Cell longBridge[route_bridge::kRouteCells]{};
     const int longMax = BuildTable(0, 0, 1, 1, 46, longBridge);
-    check(route_bridge::Compose(longBridge, longMax, route, 40, 47, out) == route_bridge::kRouteCells - 1,
+    const int last = route_bridge::Compose(longBridge, longMax, route, 40, 47, out);
+    check(last == route_bridge::kRouteCells - 1,
         "A15-06 the joined max index is clamped to the table");
+    check(ground_route::NextWaypoint(0) == 1 &&
+        SameCell(route[ground_route::NextWaypoint(routeMax - 2)], route[routeMax - 2]),
+        "a short route advances to its next step and holds its padded endpoint");
+    if (last == route_bridge::kRouteCells - 1) {
+        const int arrival = ground_route::NextWaypoint(last);
+        check(ground_route::NextWaypoint(last - 1) == last && arrival == last &&
+            SameCell(out[arrival], out[last]) && !SameCell(out[arrival], out[0]),
+            "a full route holds its endpoint instead of using the guard or route origin");
+    }
+    const auto frameMove = source_contract::Method(ReadClientSource("internal/game/entities/TMHuman.cpp"),
+        "int TMHuman::FrameMove(unsigned int dwServerTime)");
+    const auto onPacketMove = source_contract::Method(ReadClientSource("internal/game/entities/TMHumanPackets.cpp"),
+        "int TMHuman::OnPacketMove(MSG_Action* pAction)");
+    check(Contains(frameMove, "ground_route::NextWaypoint(nRouteIndex)") &&
+        Contains(frameMove, "MoveTo(m_vecRouteBuffer[nextRouteIndex]);") &&
+        Contains(frameMove, "m_vecRouteBuffer[nextRouteIndex] * fProgressRate") &&
+        Contains(frameMove, "GroundGetMask(m_vecRouteBuffer[nextRouteIndex])") &&
+        Contains(frameMove, "vecNext = m_vecRouteBuffer[nextRouteIndex];") &&
+        Contains(getRoute, "ground_route::NextWaypoint(m_nLastRouteIndex)") &&
+        Contains(onPacketMove, "ground_route::NextWaypoint(m_nLastRouteIndex)"),
+        "frame, terrain height, facing, arrival and replanning share the bounded successor");
     const auto change = source_contract::MaskCpp(source_contract::Method(movement,
         "int TMHuman::ChangeRouteBuffer(int nSX, int nSY, TMVector2* pRouteTable, int* pMaxRouteIndex)"));
     check(Contains(change, "GenerateRouteTable(nSX, nSY, szBridge, vecBridge, &nBridgeMaxIndex);") &&
@@ -291,38 +265,6 @@ std::set<std::string> HiddenMembers(const std::string& body)
     return names;
 }
 
-// Parses SetMountCostume's switch: a label is mapped when its body assigns.
-std::set<unsigned int> MappedMountSelectors(const std::string& method)
-{
-    std::set<unsigned int> mapped;
-    const auto code = source_contract::MaskCpp(method);
-    const auto start = code.find("switch (curIndex)");
-    const auto end = code.find("default:", start);
-    if (start == std::string::npos || end == std::string::npos)
-        return mapped;
-    std::set<unsigned int> pending;
-    std::size_t at = start;
-    while (true) {
-        const auto label = code.find("case ", at);
-        if (label == std::string::npos || label > end)
-            break;
-        const auto colon = code.find(':', label);
-        const auto value = static_cast<unsigned int>(std::stoul(code.substr(label + 5, colon - label - 5)));
-        auto next = code.find("case ", colon);
-        if (next == std::string::npos || next > end)
-            next = end;
-        const auto body = code.substr(colon + 1, next - colon - 1);
-        pending.insert(value);
-        if (body.find_first_not_of(" \t\n") != std::string::npos) {
-            if (body.find('=') != std::string::npos)
-                mapped.insert(pending.begin(), pending.end());
-            pending.clear();
-        }
-        at = next;
-    }
-    return mapped;
-}
-
 void VisualTests(const std::function<void(bool, const char*)>& check)
 {
     using namespace effect_visibility;
@@ -346,8 +288,44 @@ void VisualTests(const std::function<void(bool, const char*)>& check)
         source_contract::Method(effects, "ExtractedFlow TMHuman::UpdateHiddenEffects()"));
     const auto frame = source_contract::MaskCpp(
         source_contract::Method(effects, "void TMHuman::FrameMoveEffect(unsigned int dwServerTime)"));
+    const auto avatarBM = source_contract::MaskCpp(
+        source_contract::Method(effects, "void TMHuman::FrameMoveEffect_AvatarBMaster()"));
+    check(Contains(avatarBM, "afterimage_clip::FrameInterval(") &&
+        !Contains(avatarBM, "m_dwFPS - 4 * i"), "B09#06 BM afterimages use a positive frame interval");
+    bool positiveIntervals = true;
+    for (unsigned int source = 0; source <= 256; ++source)
+        for (unsigned int layer = 0; layer < 6; ++layer)
+        {
+            const auto expected = (std::max)(1, static_cast<int>(source) - 4 * static_cast<int>(layer));
+            positiveIntervals &= afterimage_clip::FrameInterval(source, 4 * layer) == static_cast<unsigned int>(expected);
+        }
+    check(positiveIntervals, "B09#06 all six BM layers retain positive frame intervals and valid cadence");
+    check(Contains(frame, "effect_timing::DeadlinePassed(dwServerTime, m_stEffectEvent.deadline)") &&
+        Contains(frame, "human_timer::Elapsed(dwServerTime, m_dwAvatarEffTime, 1250)"),
+        "B09#07 delayed casts and avatar visuals use wrap-aware intervals");
+    using effect_timing::DeadlinePassed;
+    std::optional<unsigned int> deadline = 0xFFFFFF38u + 200u;
+    check(!DeadlinePassed(1u, std::nullopt) && !DeadlinePassed(0xFFFFFFFFu, deadline) &&
+        !DeadlinePassed(0u, deadline) && DeadlinePassed(1u, deadline),
+        "B09#07 a real tick zero deadline waits through the exact boundary");
+    *deadline += 120u;
+    check(!DeadlinePassed(119u, deadline) && !DeadlinePassed(120u, deadline) && DeadlinePassed(121u, deadline) &&
+        DeadlinePassed(1u, 0xFFFFFFFFu), "B09#07 follow-up delays and pre-wrap deadlines remain ordered");
+    check(!human_timer::Elapsed(0xFFFFFFFFu, 0xFFFFFFF0u, 1250) &&
+        !human_timer::Elapsed(1234u, 0xFFFFFFF0u, 1250) && human_timer::Elapsed(1235u, 0xFFFFFFF0u, 1250),
+        "B09#07 avatar completion waits the full 1250 milliseconds across a wrap");
+    check(Contains(hidden, "if (m_pSoul[i]->m_pBillBoard)") &&
+        Contains(hidden, "if (m_pSkinMesh && m_pSkinMesh->m_pSwingEffect[0])") &&
+        Contains(hidden, "if (m_pSkinMesh && m_pSkinMesh->m_pSwingEffect[1])"),
+        "B09#08 actor hide tolerates missing soul billboards and body skins");
+    const auto skinFrame = source_contract::Method(ReadClientSource("internal/render/effects/core/TMEffectSkinMesh.cpp"),
+        "int TMEffectSkinMesh::FrameMove(unsigned int dwServerTime)");
+    check(source_contract::Before(skinFrame, "if (!m_pSkinMesh)", "m_pSkinMesh->m_dwFPS = interval") &&
+        source_contract::Before(skinFrame, "if (!m_pSkinMesh)", "m_pSkinMesh->SetAnimation(g_MobAniTable") &&
+        Contains(skinFrame, "SpawnFollowUp();") && Contains(skinFrame, "setActorAnimation(2, 5);"),
+        "B09#08 a meshless skin effect skips animation and keeps its follow-up path");
     const auto buffBlockStart = frame.find("if (buffsHidden)");
-    const auto buffBlockEnd = frame.find("if (m_stEffectEvent.dwTime", buffBlockStart);
+    const auto buffBlockEnd = frame.find("if (effect_timing::DeadlinePassed(", buffBlockStart);
     check(!restore.empty() && !hidden.empty() && buffBlockStart != std::string::npos &&
         buffBlockEnd != std::string::npos, "A15-04 hide and restore paths located");
     const auto restoreBuffGate = restore.find("if (buffsHidden)");
@@ -372,14 +350,15 @@ void VisualTests(const std::function<void(bool, const char*)>& check)
         }
     }
     check(buffBlockStart != std::string::npos && buffBlockEnd != std::string::npos &&
-        HiddenMembers(frame.substr(buffBlockStart, buffBlockEnd - buffBlockStart)).size() >= 9,
+        HiddenMembers(frame.substr(buffBlockStart, buffBlockEnd - buffBlockStart)).size() >= 8,
         "A15-04 the Effects-toggle census finds the hidden members");
     check(everyBuffRestored, "A15-04 every member the Effects toggle hides is restored only while buffs show");
     const auto actorGate = frame.find("effect_visibility::HidesActorEffects(m_cHide, m_cShadow, g_pCurrentScene->m_pMyHuman == this)");
     const auto restoreCall = frame.find("RestoreShownEffects(*this, buffsHidden);");
     const auto shadowPlane = frame.find("if (m_cShadow == 1 && g_pCurrentScene->m_pMyHuman == this)");
-    check(actorGate != std::string::npos && restoreCall > actorGate && buffBlockStart > restoreCall &&
-        shadowPlane > buffBlockStart, "A15-04/A15-05 gate, restore, buff hide and local Shadow plane are ordered");
+    check(source_contract::InOrder(actorGate, restoreCall) && source_contract::InOrder(restoreCall, buffBlockStart) &&
+        source_contract::InOrder(buffBlockStart, shadowPlane),
+        "A15-04/A15-05 gate, restore, buff hide and local Shadow plane are ordered");
 
     // A15-07 / A16-13: after-image clips follow SetAnimation.
     static FakeAniRow table[afterimage_clip::kAnimationTypes]{};
@@ -434,19 +413,36 @@ void VisualTests(const std::function<void(bool, const char*)>& check)
 
     // A15-10: unmapped selectors leave the mount unchanged.
     const auto mounts = ReadClientSource("internal/game/entities/TMHumanMounts.cpp");
-    const auto costume = source_contract::Method(mounts, "void  TMHuman::SetMountCostume(unsigned int  index)");
-    const auto mapped = MappedMountSelectors(costume);
-    bool agrees = mapped.size() > 50;
+    const auto costume = source_contract::Method(mounts, "void TMHuman::SetMountCostume(unsigned int index)");
+    bool agrees = true;
+    unsigned int matched = 0;
     for (unsigned int index = 0; index < 256; ++index)
-        agrees = agrees && mount_costume::HasVisual(index) == (mapped.count(index) == 1);
-    check(agrees, "A15-10 HasVisual agrees with every mapped SetMountCostume case for bytes 0..255");
-    check(!mount_costume::HasVisual(54) && !mount_costume::HasVisual(119) && !mount_costume::HasVisual(150) &&
-        mount_costume::HasVisual(11) && mount_costume::HasVisual(118), "A15-10 empty and default selectors are unmapped");
+    {
+        const bool expected = (index >= 11 && index <= 53) || (index >= 56 && index <= 62) ||
+            (index >= 70 && index <= 73) || (index >= 91 && index <= 118);
+        const auto* visual = mount_costume::FindVisual(index);
+        agrees = agrees && (visual != nullptr) == expected;
+        if (visual)
+            ++matched;
+    }
+    check(agrees && matched == std::size(mount_costume::kVisuals),
+        "A15-10 the legacy byte selector has the original mapping with unique keys");
     const auto costumeCode = source_contract::MaskCpp(costume);
-    const auto early = costumeCode.find("if (!mount_costume::HasVisual(index))");
-    const auto reset = costumeCode.find("m_stMountLook.Mesh2 = 0;");
-    check(early != std::string::npos && reset != std::string::npos && early < reset,
-        "A15-10 SetMountCostume returns before clearing the look for unmapped selectors");
+    check(source_contract::Before(costumeCode, "if (!visual || (m_stScore.Merchant & 2))", "m_bImportedMountVisual = true"),
+        "A15-10 unsupported selectors and merchant bodies keep their current visual");
+    const auto* carnival = mount_costume::FindVisual(41);
+    const std::array<unsigned char, 3> glow{13, 13, 13};
+    check(carnival && carnival->meshType == 31 && carnival->scale == 1.0f &&
+        carnival->meshes == std::array<short, 3>{} && carnival->skins == std::array<short, 3>{} &&
+        carnival->sanc == glow && carnival->previousSanc == glow,
+        "B09#22 legacy Carnival Mount uses the imported item's base horse fallback");
+    const auto* selector21 = mount_costume::FindVisual(21);
+    check(selector21 && selector21->sanc == std::array<unsigned char, 3>{} && selector21->previousSanc == glow,
+        "B09#22 legacy selector 21 retains independent current and previous refinement");
+    const auto* selector44 = mount_costume::FindVisual(44);
+    check(selector44 && selector44->fourthMesh == 1 && carnival && !carnival->fourthMesh &&
+        source_contract::Before(costumeCode, "if (visual->fourthMesh)", "m_stMountLook.Mesh3 = *visual->fourthMesh"),
+        "B09#22 legacy selector 44 retains its fourth mesh and other selectors leave the slot alone");
 
     // A15-13: the field-scene member is read after the scene-type test.
     const auto updateMount = source_contract::MaskCpp(source_contract::Method(mounts, "void TMHuman::UpdateMount()"));
@@ -454,6 +450,9 @@ void VisualTests(const std::function<void(bool, const char*)>& check)
     check(updateMount.find("if (UsesAirMoveMountVisual())") != std::string::npos &&
         source_contract::InOrder(flightMount.find("ESCENE_TYPE::ESCENE_FIELD"), flightMount.find("->m_bAirMove")),
         "A15-13 UpdateMount tests owner and scene type before reading m_bAirMove");
+    check(source_contract::Before(updateMount, "if (m_pSkinMesh)", "m_pSkinMesh->SetVecMantua(") &&
+        source_contract::Before(updateMount, "m_pSkinMesh->SetVecMantua(", "m_pMount->RestoreDeviceObjects()"),
+        "B09#09 mount setup guards the rider cape placement and restores the mount afterward");
 
     // A16-05: guild-mark slot range and ownership.
     FakeGuildSlot slots[guild_mark_label::kSlots]{};
@@ -470,13 +469,56 @@ void VisualTests(const std::function<void(bool, const char*)>& check)
     const auto ui = ReadClientSource("internal/game/entities/TMHumanUI.cpp");
     const auto label = source_contract::Method(ui, "void TMHuman::LabelPosition()");
     const auto label2 = source_contract::Method(ui, "void TMHuman::LabelPosition2()");
+    const auto labelVisibility = source_contract::Method(ui,
+        "void TMHuman::FinishLabelVisibility(TMFieldScene& scene, bool targetMob)");
     const auto social = ReadClientSource("internal/app/scenes/TMFieldSceneSocial.cpp");
     const auto refreshMark = source_contract::Method(social,
         "void TMFieldScene::RefreshGuildMarkLabel(stGuildMarkInfo& mark, bool visible)");
     const auto bindMark = source_contract::Method(social, "int TMFieldScene::Guildmark_Create(stGuildMarkInfo* pMark)");
-    check(Contains(label, "RefreshGuildMarkLabel(") && Contains(label2, "RefreshGuildMarkLabel(") &&
+    check(Contains(label, "FinishLabelVisibility(*pFScene, bTargetMob)") &&
+        Contains(label2, "FinishLabelVisibility(*pFScene, bTargetMob)") &&
+        Contains(labelVisibility, "RefreshGuildMarkLabel(") &&
         Contains(refreshMark, "Guildmark_Create(&mark)") && Contains(bindMark, "guild_mark_label::Shows("),
         "A16-05 both label paths refresh through the bounded owner test");
+    const auto humanFrame = source_contract::MaskCpp(source_contract::Method(
+        ReadClientSource("internal/game/entities/TMHuman.cpp"), "int TMHuman::FrameMove(unsigned int dwServerTime)"));
+    check(source_contract::Before(humanFrame, "if (IsHiddenFromObserver())", "else if (m_dwStartChatMsgTime &&"),
+        "B09#16 hidden actors cannot reopen overhead chat during the frame update");
+    check(Contains(label2, "m_pProgressBar->SetRealPos(barX, hpY)") &&
+        Contains(label2, "m_pProgressBar1->SetRealPos(barX, hpY - mpHeight)"),
+        "B09#16 common mesh HP and MP have separate anchors");
+    const auto chat = source_contract::MaskCpp(source_contract::Method(ui,
+        "void TMHuman::SetChatMessage(const char* szString)"));
+    check(source_contract::Before(chat, "!szString || !m_pChatMsg || !g_pTimerManager", "m_dwStartChatMsgTime =") &&
+        source_contract::Before(chat, "bounded_text::Copy(temp, szString, sizeof(temp) - 1)", "m_pChatMsg->SetText(temp, 0)") &&
+        !Contains(chat, "m_pNameLabel") && !Contains(chat, "sprintf_s"),
+        "B09#17 overhead chat accepts bounded text without the name label");
+    const auto physicalCombat = ReadClientSource("internal/game/entities/TMHumanCombat.cpp");
+    const auto moveAttack = source_contract::Method(physicalCombat, "void TMHuman::MoveAttack(TMHuman* pTarget)");
+    const auto autoAttack = source_contract::Method(physicalCombat, "int TMHuman::MAutoAttack(TMHuman* pTarget, int mode)");
+    check(source_contract::Before(moveAttack, "FindPhysicalApproach(", "if (!approach)") &&
+        source_contract::Before(autoAttack, "FindPhysicalApproach(", "if (!approach)") &&
+        source_contract::Before(moveAttack, "if (!pFocused)", "pFocused->m_cMantua") &&
+        source_contract::Before(autoAttack, "if (!pFocused)", "pFocused->m_cMantua"),
+        "B09#18 both physical attack paths require an owner and reject an invalid approach");
+    const auto score = source_contract::MaskCpp(source_contract::Method(packets,
+        "int TMHuman::OnPacketUpdateScore(MSG_STANDARD* pStd)"));
+    const auto guildName = source_contract::MaskCpp(source_contract::Method(ui,
+        "void TMHuman::UpdateGuildName()"));
+    const auto guardsGuildMark = [](const std::string& method) {
+        return source_contract::Before(method, "if (m_stGuildMark.pGuildMark)",
+            "m_stGuildMark.pGuildMark->SetVisible(0)") &&
+            source_contract::Before(method, "(!m_pAutoTradeDesc || !m_pAutoTradeDesc->IsVisible())",
+                "->Guildmark_Create(&m_stGuildMark)");
+    };
+    check(guardsGuildMark(score) && guardsGuildMark(guildName) &&
+        source_contract::Before(guildName, "ESCENE_TYPE::ESCENE_FIELD", "static_cast<TMFieldScene*>"),
+        "B09#12 guild refreshes retain guild state with absent mark or shop controls");
+    const auto setClan = source_contract::MaskCpp(source_contract::Method(packets,
+        "int TMHuman::OnPacketSetClan(MSG_STANDARDPARM* pStd)"));
+    check(source_contract::Before(setClan, "if (m_pNameLabel)", "m_pNameLabel->m_GCBorder.dwColor") &&
+        Contains(setClan, "m_cSummons = 1;") && Contains(setClan, "m_cSummons = 0;"),
+        "B09#12 summon state updates independently of the optional name label");
 
     // A16-12: localized challenge-mode captions.
     char mode[64]{};
@@ -506,7 +548,7 @@ void VisualTests(const std::function<void(bool, const char*)>& check)
         source_contract::Method(packets, "int TMHuman::OnPacketReqRanking(MSG_STANDARDPARM2* pStd)"));
     check(Contains(ranking, "challenge_label::Format(g_UIString[challenge_label::kFirstUIString + challengeMode]") &&
         ranking.find("\"All : All\"") == std::string::npos, "A16-12 OnPacketReqRanking uses the localized captions");
-    check(ranking.find("GetSceneType() != ESCENE_TYPE::ESCENE_FIELD") < ranking.find("static_cast<TMFieldScene*>"),
+    check(source_contract::Before(ranking, "GetSceneType() != ESCENE_TYPE::ESCENE_FIELD", "static_cast<TMFieldScene*>"),
         "A16-09 OnPacketReqRanking tests the scene type before the cast");
 
     // A15-12: remote visuals use the actor's own state.
@@ -542,6 +584,30 @@ void PacketTests(const std::function<void(bool, const char*)>& check)
         source_contract::Method(packets, "int TMHuman::OnPacketIllusion(MSG_STANDARD* pStd)"));
     check(Contains(illusion, "illusion_mana::Apply(") && illusion.find("CurMP -=") == std::string::npos,
         "A16-02 OnPacketIllusion uses the owner-checked mana rule");
+    const auto action = source_contract::MaskCpp(source_contract::Method(packets,
+        "int TMHuman::OnPacketEvent(unsigned int dwCode, char* buf)"));
+    const auto rejectedAction = action.find("return 1;", action.find("pAction->TargetX >= worldSide"));
+    check(source_contract::InOrder(rejectedAction, action.find("IsRouteCorrectionAction(")),
+        "B09#13 an action destination outside the world is consumed before dispatch");
+    check(source_contract::Before(illusion, "GetSceneType() != ESCENE_TYPE::ESCENE_FIELD", "static_cast<TMFieldScene*>") &&
+        source_contract::Before(illusion, "if (showIllusion)", "illusion_mana::Apply(") &&
+        source_contract::Before(illusion, "if (showIllusion && pScene->m_pEffectContainer)", "new TMEffectSkinMesh") &&
+        Contains(illusion, "pScene->Warp();"), "B09#13 scene and effect availability gate Illusion presentation only");
+    const auto affect = source_contract::MaskCpp(source_contract::Method(packets,
+        "int TMHuman::OnPacketUpdateAffect(MSG_STANDARD* pStd)"));
+    check(Contains(affect, "human_timer::Elapsed(dwServerTime, *pFScene->m_dwEventTime, 3600000)") &&
+        !Contains(affect, "pFScene->m_dwEventTime + 3600000"),
+        "B09#13 the event date refresh uses elapsed time and can retain tick zero");
+    const auto visualEffect = source_contract::MaskCpp(source_contract::Method(packets,
+        "int TMHuman::OnPacketVisualEffect(MSG_STANDARD* pStd)"));
+    check(source_contract::Before(visualEffect, "GetSceneType() != ESCENE_TYPE::ESCENE_FIELD", "static_cast<TMFieldScene*>") &&
+        source_contract::Before(visualEffect, "if (!pScene->m_pEffectContainer)", "new TMEffectMesh"),
+        "B09#13 standalone field visuals require a field scene and effect container");
+    const auto whisper = source_contract::MaskCpp(source_contract::Method(packets,
+        "int TMHuman::OnPacketMessageWhisper(MSG_MessageWhisper* pMsg)"));
+    check(!Contains(whisper, "strlen(pMsg->MobName) +") &&
+        source_contract::Before(whisper, "chat_rows::CutAt(", "chat_rows::Add(pChatList, head, tail,"),
+        "B09#14 formatted whispers split once and publish a nonempty tail");
 
     // A16-10: selection-cache writes are bounded.
     check(!selection_slot::IsValid(-1) && selection_slot::IsValid(0) && selection_slot::IsValid(3) &&
@@ -573,10 +639,19 @@ void PacketTests(const std::function<void(bool, const char*)>& check)
     // A16-09: field members are read after the scene type test.
     const auto remove = source_contract::MaskCpp(
         source_contract::Method(packets, "int TMHuman::OnPacketRemoveMob(MSG_STANDARD* pStd)"));
-    check(remove.find("ESCENE_TYPE::ESCENE_FIELD") < remove.find("m_pPGTOver"),
+    check(source_contract::Before(remove, "ESCENE_TYPE::ESCENE_FIELD", "m_pPGTOver"),
         "A16-09 OnPacketRemoveMob tests the field scene before its members");
+    check(source_contract::Before(remove, "ESCENE_TYPE::ESCENE_FIELD", "static_cast<TMFieldScene*>") &&
+        source_contract::Before(remove, "if (pFScene->m_pMyHuman)", "pFScene->m_pMyHuman->m_bParty = 0;"),
+        "B09#13 party removal still clears the list before the local actor exists");
     const auto render = ReadClientSource("internal/game/entities/TMHumanRender.cpp");
     const auto ui = ReadClientSource("internal/game/entities/TMHumanUI.cpp");
+    const auto hover = source_contract::MaskCpp(source_contract::Method(ui, "int TMHuman::IsMouseOver()"));
+    check(source_contract::Before(hover, "const bool wasMouseOver", "m_bMouseOver = 1;") &&
+        Contains(hover, "!wasMouseOver && bMouseOver && g_pCurrentScene->m_pMouseOverHuman == this") &&
+        Contains(hover, "pSoundData && !pSoundData->IsSoundPlaying()") &&
+        Contains(hover, "pOldOverHuman->m_dwID >= 1000"),
+        "B09#15 hover picks the entry sound once and includes the first summon ID");
     check(!render.empty() && !ui.empty() &&
         source_contract::MaskCpp(render).find("&& !g_pCurrentScene->m_pMyHuman->m_JewelGlasses") == std::string::npos &&
         source_contract::MaskCpp(ui).find("&& !g_pCurrentScene->m_pMyHuman->m_JewelGlasses") == std::string::npos &&

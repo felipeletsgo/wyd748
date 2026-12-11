@@ -1,5 +1,6 @@
 {
   "name": "PerGorgon_",
+  "displayName": "PerGorgon",
   "tipo": "monstro",
   "equip": {
     "rosto": {
@@ -383,7 +384,7 @@
       ]
     },
     {
-      "index": 412
+      "index": 419
     },
     {
       "index": 0
@@ -441,7 +442,7 @@
       "index": 0
     },
     {
-      "index": 412
+      "index": 419
     }
   ],
   "gold": 7000,

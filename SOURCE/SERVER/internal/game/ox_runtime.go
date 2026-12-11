@@ -385,6 +385,7 @@ func (w *World) settleOXRound(correctO bool) bool {
 	accepted := w.commitInstanceMutation("OX round", accounts, restore, func() {
 		o.settling = false
 		releaseTiles()
+		var departing []*Player
 		for _, r := range outcomes {
 			p := r.p
 			p.Session.Send(wire.InstanceQuestion(p.ID, "", 0))
@@ -395,7 +396,15 @@ func (w *World) settleOXRound(correctO bool) bool {
 				if revived {
 					w.retireArenaCorpse(p, w.nearbyWorldPlayers(r.x, r.y, viewHalfX))
 				}
-				w.publishPlayerTeleport(p)
+				w.preparePlayerTeleport(p)
+				departing = append(departing, p)
+			}
+		}
+		w.publishPlayerWarps(departing)
+		for _, r := range outcomes {
+			p := r.p
+			if !r.won {
+				revived := playerCurHP(&r.before) == 0
 				if revived {
 					sendArenaRevivalVitals(p)
 				} else {

@@ -152,7 +152,7 @@ namespace
         {
             char line[512]{};
 			auto parent = control->m_pTop ? dynamic_cast<SControl*>(control->m_pTop) : nullptr;
-            sprintf_s(line,
+            _snprintf_s(line, _TRUNCATE,
                 "UI depth=%d id=%u type=%s(%d) visible=%d enabled=%d modal=%d x=%.1f y=%.1f w=%.1f h=%.1f parent=%u\r\n",
                 depth,
                 control->GetControlID(),
@@ -229,13 +229,13 @@ void WYD748_LayoutProbe(SControlContainer* container, unsigned int screenWidth,
 
     // Signature of the visible top-level windows and their rectangles.
     std::string signature;
-    char entry[96]{};
+    char entry[192]{};
     for (TreeNode* node = container->m_pControlRoot->m_pDown; node; node = node->m_pNextLink)
     {
         auto window = dynamic_cast<SControl*>(node);
         if (!window || !window->m_bVisible)
             continue;
-        sprintf_s(entry, "%u:%.1f,%.1f,%.1f,%.1f;", window->GetControlID(), window->m_nPosX,
+        _snprintf_s(entry, _TRUNCATE, "%u:%.1f,%.1f,%.1f,%.1f;", window->GetControlID(), window->m_nPosX,
             window->m_nPosY, window->m_nWidth, window->m_nHeight);
         signature += entry;
     }

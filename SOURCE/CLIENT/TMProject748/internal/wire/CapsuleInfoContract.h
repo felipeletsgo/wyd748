@@ -26,3 +26,12 @@ constexpr int DecodeCapsuleSkill(unsigned short value)
         return 0;
     return value > 0 && value < 110 ? value : -1;
 }
+
+// Quest progress uses one flag per nibble. Accept both single and accumulated flags.
+constexpr int DecodeCapsuleQuest(unsigned short value)
+{
+    for (int quest = 4; quest > 0; --quest)
+        if (value & (1u << (4 * (quest - 1))))
+            return quest;
+    return 0;
+}

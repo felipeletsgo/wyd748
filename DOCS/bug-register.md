@@ -1,13 +1,15 @@
 # Gameplay bug register
 
-Reviewed on 2026-11-26. This register owns the current status of each `BUG` ID.
+Reviewed on 2026-12-04. This register owns the current status of each `BUG` ID.
 Use [current state](current-state.md) for release identity and launch gates.
 
 ## Queue
 
-This queue includes open reports and corrected reports that still need
-acceptance. Use the row to decide the next step. The evidence sections preserve
-the state observed on their dates.
+The owner closed the visual review on 2026-12-04 and confirmed all corrections
+in that round. **CLIENT-TESTED (owner visual acceptance).** The
+[48202 receipt](../.agents/research/release-history.md#patch-48202) records the
+release-level result. The rows track individual reports and remaining technical
+checks. The evidence sections preserve the state observed on their dates.
 
 The [November client audit matrix](../.agents/research/client748-audit-reconciliation-2026-11-26.md)
 tracks engineering findings by their original IDs. The register keeps the
@@ -21,6 +23,9 @@ for dispositions of the November 27 engineering findings and the
 See [server source audit corrections](#server-source-audit-corrections)
 for dispositions from the November 29 emulator audit.
 
+The December 4 follow-up records the [starter items and Sephira exchange](#starter-items-and-sephira-exchange--2026-12-04)
+and the [potion stack counter](#bug-055--potion-bar-counts-basic-stacks-as-one).
+
 Priority is provisional: P1 blocks an encounter or loses essential session
 state; P2 affects feedback, presentation, or behavior requiring diagnosis.
 The rows are grouped by affected flow, not permission to abandon work already
@@ -29,37 +34,37 @@ in progress. No publication or restart is authorized by this register.
 | ID | Priority | Issue | Current status |
 | --- | --- | --- | --- |
 | IN-009 | P1 | Separate channel processes share durable instance rows | Source corrected and verified with two local PostgreSQL-backed channel processes. Both channels restored only their own rooms after restart. Legacy row attribution remains a launch check. [Namespace evidence](#in-009--standalone-channels-share-durable-instance-rows) |
-| BUG-012 | P1 | FelipeTr Unicorn injury while the HUD shows high HP and C.C. is set to 50% | Published in 7.48.018; included in baseline 7.48.100: publish intermediate mount HP to its owner; update C.C., bars and tooltip without rebuilding appearance. Client acceptance pending. Exact death sequence remains unlogged. |
-| BUG-013 | P1 | Crash returning from field to server selection | Published in 7.48.018: detach retired-scene geometry, discard terminal lists without traversal and avoid dereferencing borrowed focus during destruction. Local client installed; repeated-transition acceptance pending. |
-| BUG-014 | P1 | October 30 client stack overflow | Published in 7.48.018: exact patch-48016 image, RTTI and saved stack prove recursive TMScene destruction. No-reentry and bounded collector corrections pass regression checks. Client acceptance pending. |
-| BUG-015 | P2 | Mount food appears to decrease before one equipped hour | Published in 7.48.018; included in baseline 7.48.100: an accepted slot-14 move clears the previous mount's deadline, including moves between ticks. Same-slot and rejected requests preserve the clock. One-hour interval was already correct; timed client acceptance pending. |
-| BUG-016 | P2 | Character creation name and click area sit beside the input box | Source corrected and Release build verified. Align the editable control with the drawn box. EN/PT client acceptance pending. [Alignment evidence](#bug-016--character-creation-name-alignment) |
-| BUG-017 | P2 | Party invite gives no feedback when the target already has a party | Source corrected: remove the silent client party-flag rejection and let the server return its existing localized already-in-party message. Gameplay acceptance pending. |
-| BUG-018 | P2 | Same-party health bar uses dark green like the local player's | Source corrected: restore the confirmed roster flag after observer creation and InitObject. Existing frame rendering resolves the dark green party color. Reciprocal view acceptance pending. |
-| BUG-019 | P2 | Same-party characters are not visible on the minimap | Source corrected: restore the yellow party minimap marker when the visible actor is recreated. No new tracking outside visibility was added. Gameplay acceptance pending. |
-| BUG-020 | P2 | Buying a skill also triggers world movement | Source corrected: capture skill and confirmation hit bounds before dispatch; consume the event even if confirmation hides the panel. Gameplay acceptance pending. |
-| BUG-021 | P2 | Slot machine malfunction | Source corrected: clip reel symbols to the three-row viewport and separate the localized bet label and amount. Existing authoritative five-line payout and failure tests pass. Visual acceptance pending. |
-| BUG-022 | P2 | Level-quest tickets, misleading refusal and early Elf admission | The published payment uses one ticket per entry (4038–4042). Release `20261121T171126Z` reports missing tickets separately and starts Elf admission at displayed level 321. Automated checks passed. Updated gameplay acceptance is pending. |
-| BUG-023 | P2 | Gold Angel leaves quest rewards in separate slots | Release `20261121T171126Z` includes consumable quest rewards 4117–4121 in Gold Angel loot grouping. Tests cover the five boss drops, an expired fairy, and one-unit consumption in the persistence proposal. Updated gameplay acceptance is pending. |
-| BUG-024 | P2 | Gold coin drops do not auto-convert to currency | Shipped in 7.48.101. Direct monster coin drops use the same catalog and instance coin effects as ground pickup. Credit gold inside the kill transaction. Preserve the coin on the ground at the gold cap. Gameplay acceptance pending. |
+| BUG-012 | P1 | FelipeTr Unicorn injury while the HUD shows high HP and C.C. is set to 50% | Published in 7.48.018; included in baseline 7.48.100: publish intermediate mount HP to its owner; update C.C., bars and tooltip without rebuilding appearance. Owner visual acceptance recorded. Exact death sequence remains unlogged. |
+| BUG-013 | P1 | Crash returning from field to server selection | Published in 7.48.018: detach retired-scene geometry, discard terminal lists without traversal and avoid dereferencing borrowed focus during destruction. Local client installed. Owner visual acceptance recorded. |
+| BUG-014 | P1 | October 30 client stack overflow | Published in 7.48.018: exact patch-48016 image, RTTI and saved stack prove recursive TMScene destruction. No-reentry and bounded collector corrections pass regression checks. Owner visual acceptance recorded. |
+| BUG-015 | P2 | Mount food appears to decrease before one equipped hour | Published in 7.48.018; included in baseline 7.48.100: an accepted slot-14 move clears the previous mount's deadline, including moves between ticks. Same-slot and rejected requests preserve the clock. The equipped interval is one hour. Owner visual acceptance recorded. |
+| BUG-016 | P2 | Character creation name and click area sit beside the input box | Source corrected and Release build verified. Align the editable control with the drawn box. Owner visual acceptance recorded. [Alignment evidence](#bug-016--character-creation-name-alignment) |
+| BUG-017 | P2 | Party invite gives no feedback when the target already has a party | Source corrected: remove the silent client party-flag rejection and let the server return its existing localized already-in-party message. Owner visual acceptance recorded. |
+| BUG-018 | P2 | Same-party health bar uses dark green like the local player's | Source corrected: restore the confirmed roster flag after observer creation and InitObject. Existing frame rendering resolves the dark green party color. Owner visual acceptance recorded. |
+| BUG-019 | P2 | Same-party characters are not visible on the minimap | Source corrected: restore the yellow party minimap marker when the visible actor is recreated. No new tracking outside visibility was added. Owner visual acceptance recorded. |
+| BUG-020 | P2 | Buying a skill also triggers world movement | Source corrected: capture skill and confirmation hit bounds before dispatch; consume the event even if confirmation hides the panel. Owner visual acceptance recorded. |
+| BUG-021 | P2 | Slot machine malfunction | Source corrected: clip reel symbols to the three-row viewport and separate the localized bet label and amount. Existing authoritative five-line payout and failure tests pass. Owner visual acceptance recorded. |
+| BUG-022 | P2 | Level-quest tickets, misleading refusal and early Elf admission | The published payment uses one ticket per entry (4038–4042). Release `20261121T171126Z` reports missing tickets separately and starts Elf admission at displayed level 321. Automated checks passed. Owner visual acceptance recorded. |
+| BUG-023 | P2 | Gold Angel leaves quest rewards in separate slots | Release `20261121T171126Z` includes consumable quest rewards 4117–4121 in Gold Angel loot grouping. Tests cover the five boss drops, an expired fairy, and one-unit consumption in the persistence proposal. Owner visual acceptance recorded. |
+| BUG-024 | P2 | Gold coin drops do not auto-convert to currency | Shipped in 7.48.101. Direct monster coin drops use the same catalog and instance coin effects as ground pickup. Credit gold inside the kill transaction. Preserve the coin on the ground at the gold cap. Owner visual acceptance recorded. |
 | BUG-025 | P2 | NPC, player and ground-item labels overlap the drop-list window | Reopened after owner screenshots of 7.48.102. Revision 103 shipped gates for both actor render paths and hides existing labels on first open. Build and automated checks passed. The owner approved the local 103 candidate. Post-activation gameplay is unrecorded. |
-| BUG-026 | P2 | H (Help) table opens off-center | Revision 104 centers the complete resource root like Quest. Build and automated checks passed. Revision 104 is published. Gameplay acceptance remains pending. See the [Help update](client/ui-windows.md#help-commands-and-centering--2026-11-08). |
-| BUG-027 | P2 | Drop-list bonus and search mode are unclear | Published in 7.48.102: label base chance, chance with bonus, and the live personal bonus. Mode-specific prompts, no-result guidance, and disabled page controls clarify search state. Build and EN/PT locale checks passed; visual acceptance pending. |
-| BUG-028 | P2 | Drop list includes NPC files with no active spawn source | The correction shipped in 7.48.102 and carried forward into 7.48.103. Index enabled generators, encounters, instances, and boss-summon sources. Exclude orphan templates from normal and global-event rows. Go tests and vet passed. Gameplay acceptance pending. |
+| BUG-026 | P2 | H (Help) table opens off-center | Revision 104 centers the complete resource root like Quest. Build and automated checks passed. Revision 104 is published. Owner visual acceptance recorded. See the [Help update](client/ui-windows.md#help-commands-and-centering--2026-11-08). |
+| BUG-027 | P2 | Drop-list bonus and search mode are unclear | Published in 7.48.102: label base chance, chance with bonus, and the live personal bonus. Mode-specific prompts, no-result guidance, and disabled page controls clarify search state. Build and EN/PT locale checks passed; owner visual acceptance recorded. |
+| BUG-028 | P2 | Drop list includes NPC files with no active spawn source | The correction shipped in 7.48.102 and carried forward into 7.48.103. Index enabled generators, encounters, instances, and boss-summon sources. Exclude orphan templates from normal and global-event rows. Go tests and vet passed. Owner visual acceptance recorded. |
 | BUG-029 | P2 | Drop-list frame overlaps HUD; footer text and Close leave the artwork | Owner screenshots confirmed the defect in 102. Revision 103 shipped a 620x360 frame, actual HUD bounds, measured text limits, and the existing artwork's Close position. Build and automated checks passed. The owner approved the local 103 candidate. EN/PT and resolution coverage is unrecorded. |
 | BUG-030 | P2 | Drop-list close/reopen can retain hidden focus or accept an old reply | Revision 103 releases focus in both keyboard modes and keeps request IDs across resets. Whitespace normalization agrees between localized item matching and the server. Focused automated checks passed. The owner approved the local 103 candidate. Specific lifecycle coverage is unrecorded. |
 | BUG-031 | P2 | Fire Tiger mount lacks its native flames | Revision 107 shipped the mount effects. Local 7.48.118 captures show animated flames on the rider and observer mounts in both renderers. See the [mounted combat comparison](client/performance-and-visuals-plan.md#mounted-combat-comparison-2026-11-26). |
-| BUG-032 | P2 | An incoming monster hit can display stale player MP | Fixed and tested in client 7.48.114. In-game acceptance is pending. |
-| BUG-033 | P2 | Castle gates and cannons appear translucent from some positions | The render correction shipped in patch 48117. The Direct3D regression passed. Field acceptance is pending. See the [patch receipt](../.agents/research/release-748117-20261121.json). |
-| BUG-034 | P2 | The Character icon is blank in the field menu | Patch 48115 is published. Automated checks passed. Field acceptance is pending. |
-| BUG-035 | P2 | Grade-D weapons are missing in item grids and on equipped characters | Source corrected for revision 118. Release/Win32 build and architecture checks passed. Publication and in-game acceptance are pending. See the [rendering investigation](client/port-748.md#grade-d-weapon-rendering-2026-11-21). |
+| BUG-032 | P2 | An incoming monster hit can display stale player MP | Fixed and tested in client 7.48.114. Owner visual acceptance recorded. |
+| BUG-033 | P2 | Castle gates and cannons appear translucent from some positions | The render correction shipped in patch 48117. The Direct3D regression passed. Owner visual acceptance recorded. See the [patch receipt](../.agents/research/release-748117-20261121.json). |
+| BUG-034 | P2 | The Character icon is blank in the field menu | Patch 48115 is published. Automated checks passed. Owner visual acceptance recorded. |
+| BUG-035 | P2 | Grade-D weapons are missing in item grids and on equipped characters | Source corrected for revision 118. Release/Win32 build and architecture checks passed. Included in the 7.48.2 line. Owner visual acceptance recorded. See the [rendering investigation](client/port-748.md#grade-d-weapon-rendering-2026-11-21). |
 | BUG-036 | P2 | Overhead HP/MP strips show combat texture fragments | The DX9 rectangle draw restores texture state. The native DX11 strips stayed solid in the reviewed mounted EN/PT combat frames. See [native mounted combat](client/performance-and-visuals-plan.md#native-mounted-combat). |
 | BUG-037 | P2 | The expanded minimap is too small and DX11 can retain missing tiles | Restored the native size in both clients. The native renderer retries unreadable tiles. See the [final DX11 audit corrections](client/performance-and-visuals-plan.md#final-dx11-audit-corrections). |
 | BUG-038 | P2 | Fading static objects disappear under the NVIDIA alpha policy | Corrected the native threshold and compared intermediate opacity with DX9. Physical NVIDIA validation is pending. See the [final DX11 audit corrections](client/performance-and-visuals-plan.md#final-dx11-audit-corrections). |
 | BUG-039 | P3 | The native renderer ignores the DXT texture setting | Both clients honor the launcher setting. See [texture validation](client/performance-and-visuals-plan.md#final-dx11-audit-corrections). |
-| BUG-040 | P2 | Items cannot move into the final six visible Cargo cells | Source corrected. Enable all 126 cells. PostgreSQL item moves verified. Client acceptance pending. [Cargo evidence](#bug-040--final-cargo-cells-reject-item-moves) |
-| BUG-041 | P2 | A bright white effect obscures the player after an incoming hit | Source corrected. Limit the size, opacity, and duration of the incoming-hit effect. Client acceptance pending. [Impact evidence](#bug-041--white-flash-on-incoming-hit) |
-| BUG-042 | P2 | Players above level 35 can enter the Training quest area | Source corrected. Restore the player's last allowed position when the server rejects the entry step. Client acceptance pending. [Training evidence](#bug-042--training-quest-area-admits-players-above-level-35) |
+| BUG-040 | P2 | Items cannot move into the final six visible Cargo cells | Source corrected. Enable all 126 cells. PostgreSQL item moves verified. Owner visual acceptance recorded. [Cargo evidence](#bug-040--final-cargo-cells-reject-item-moves) |
+| BUG-041 | P2 | A bright white effect obscures the player after an incoming hit | Source corrected. Limit the size, opacity, and duration of the incoming-hit effect. Owner visual acceptance recorded. [Impact evidence](#bug-041--white-flash-on-incoming-hit) |
+| BUG-042 | P2 | Players above level 35 can enter the Training quest area | Source corrected. Restore the player's last allowed position when the server rejects the entry step. Owner visual acceptance recorded. [Training evidence](#bug-042--training-quest-area-admits-players-above-level-35) |
 | BUG-043 | P2 | The player shop gives no usable insufficient-gold or self-purchase notice | Source corrected. Send the purchase rejection in the buyer's channel language. [Purchase notices](#bug-043--player-shop-insufficient-gold-notice) |
 | BUG-044 | P3 | Occupied player-shop slots have the same background as empty slots | Source corrected. Shade occupied listings under the item icon. [Slot shading](#bug-044--player-shop-occupied-slot-shading) |
 | BUG-045 | P3 | The red auto-attack bar starts off | Source corrected. Enable auto-attack and show its bar on field entry. [Auto-attack default](#bug-045--auto-attack-default) |
@@ -70,8 +75,39 @@ in progress. No publication or restart is authorized by this register.
 | BUG-050 | P2 | Regional merchants lack fairy flashes and alchemy writs | Stock corrected locally. [Merchant evidence](#bug-050--regional-merchant-stock) |
 | BUG-051 | P3 | Ehre and Aylin show displaced costs | Asset and captions corrected. [Artisan costs](#bug-051--artisan-cost-labels) |
 | BUG-052 | P3 | Overhead resource fill extends past its frame | Bound the HP, MP, and mount fill to the panel. [Resource bars](#bug-052--overhead-resource-bar-bounds) |
-| BUG-053 | P2 | Berialguard darkness makes the scene flash | Keep the aura active across render passes. Client acceptance pending. [Berialguard aura](#bug-053--berialguard-aura-flickers) |
+| BUG-053 | P2 | Berialguard darkness makes the scene flash | Keep the aura active across render passes. Owner visual acceptance recorded. [Berialguard aura](#bug-053--berialguard-aura-flickers) |
 | BUG-054 | P2 | Trainer II grants +7 and the Orc Emblem grants gold and EXP | Source corrected with +6 weapon bonuses and the one-time amulet. [Training rewards](#bug-054--training-camp-rewards) |
+| BUG-055 | P3 | The potion bar counts a basic stack as one | Source corrected. Count the units in each HP and MP stack. [Potion counter](#bug-055--potion-bar-counts-basic-stacks-as-one) |
+| BUG-056 | P2 | The Erion war tower appears outside combat | Source corrected. Reserve the legacy tower at the event anchor. [Tower evidence](#bug-056--erion-war-tower-spawns-outside-combat) |
+| BUG-057 | P2 | The Erion tower arena blocks public walking | Source corrected. Allow public movement through the arena. [Movement evidence](#bug-057--erion-tower-arena-blocks-public-walking) |
+| BUG-058 | P3 | Kefra Guard appears at full monster size | Corrected locally. Apply the miniature scale to face 363. [Guard scale](#bug-058--kefra-guard-size) |
+| BUG-059 | P2 | Two Kefra bosses spawn in the public hall | Corrected locally. Keep one generator under the weekly reset. [Spawn evidence](#bug-059--duplicate-public-kefra-spawn) |
+| BUG-060 | P3 | Redundant public Hazling and GargulaFogo groups | Corrected locally. Keep one copy of each identical group. [Regional spawn review](#bug-060--redundant-public-monster-groups) |
+| BUG-061 | P3 | Monster labels expose template markers and conflicting spellings | Corrected locally. Use canonical visible labels and the shared Krill template. [Monster labels](#bug-061--monster-labels-expose-template-markers) |
+| BUG-062 | P2 | Monsters stop patrolling near dead or hidden players | Active on both channels. In-game acceptance pending. [Monster patrol](#bug-062--monsters-stop-patrolling-near-dead-or-hidden-players) |
+| BUG-063 | P2 | Resizing the game can leave a narrow view with empty space | Window creation and fullscreen return use the fixed launcher size. [Window sizing](#bug-063--game-window-size) |
+| BUG-064 | P2 | A dead mortal below level 35 returns to town | Restart uses the Training Camp birth point while the character qualifies. [Training revival](#bug-064--training-camp-revival) |
+
+### BUG-063 — Game window size
+
+`MODERNIZACAO_COMPATIVEL`. The previous frame allowed edge dragging and
+maximization. Create and restore the window with the same fixed frame. Reject
+the Windows Size and Maximize commands. Use the launcher resolution for
+the client area. [Window behavior](client/launcher.md#game-window-size)
+
+**AUTOMATED TESTED.** Release x86 and the window source checks passed.
+In-game drag, minimize, and fullscreen return checks remain pending.
+
+### BUG-064 — Training Camp revival
+
+`MODERNIZACAO_COMPATIVEL`. The login policy already uses the training birth
+point below level 35. Apply that destination to death recall through the
+existing server transition. Level 35 and above use city or guild recall.
+[Training Camp contract](server/data-layout.md#training-camp-and-starter-weapon-exchange)
+
+**AUTOMATED TESTED.** The server suite covers levels 34 and 35, living
+recall, and revival after successful persistence. A rejected or indeterminate
+write leaves the corpse in place. The focused race run passed.
 
 ## Server source audit corrections
 
@@ -3364,7 +3400,7 @@ tree based on `95276538c09099b2e734415976987c6c707b4964`.
 | DX11-001 | P1 | Source corrected (`CM-031` follow-up). | Restore the SDK cull and blend values. Use named constants for the frame cull default and destination-color draws. | **STATICALLY VERIFIED** against the SDK. **AUTOMATED TESTED** on WARP. Client visuals pending. |
 | DX11-002 | P1 | Source corrected. | Resolve DirectXTex and WebView2 bootstrap scripts from the repository root. Route launcher binaries and intermediates under `build/temporary/client-build/`. | **AUTOMATED TESTED.** Both cold bootstrap targets, the clean client build, both clean launcher builds, and launcher language tests passed. |
 | DX11-003 | P2 | Source corrected. | Cache world sampler pairs by anisotropy and front mip setting until the pipeline is released. | **STATICALLY VERIFIED** for cache creation. **AUTOMATED TESTED** on WARP for state selection. Frame-time impact remains unmeasured. |
-| DX11-004 | P2 | Source corrected (`CM-017`). | Restore legacy draw state after butterfly, actor, skin-effect, and floating-object draws. Restore the additive body state before the cape draw. | **AUTOMATED TESTED** for nested state restoration. Client visuals pending. |
+| DX11-004 | P2 | Source corrected (`CM-017`). | Restore legacy draw state after butterfly, actor, skin-effect, floating-object, fish, and ship draws. Restore cape blending after the additive body pass. | **AUTOMATED TESTED** for nested state restoration. Client visuals pending. [Actor and ambient follow-up](#b0805-shadow-body-blending-reaches-the-cape) |
 | DX11-005 | P3 | Latent defect corrected. | Use `Range::FirstIndex()` for special and standard MSA draws. All 29 current special meshes start at face zero and cover 14,330 triangles. | **STATICALLY VERIFIED** against the assets. **AUTOMATED TESTED** on WARP with a nonzero first face. |
 
 ### Historical audit build evidence
@@ -3550,9 +3586,9 @@ tree based on `95276538c09099b2e734415976987c6c707b4964`.
 - Run `python -B build/temporary/client-build/client-audit-fixes/Extract-ChannelLoginProbe.py`
   and `build/temporary/client-build/client-audit-fixes/Build-ChannelLoginProbe.cmd`.
   The adapted audit probe passed 12 production-excerpt checks. See `batch11-probe.log`.
-- Build the Release Win32 `ClientIoProbe.vcxproj` test. Run
-  `python -B build/temporary/client-build/client-audit-fixes/Run-ChannelStatusHttpProbe.py`.
-  WinINet and the real cache passed the four loopback cases. See `batch11-io.log`.
+- WinINet and the real cache passed four loopback cases in `batch11-io.log`.
+  The former runner was `build/temporary/client-build/client-audit-fixes/Run-ChannelStatusHttpProbe.py`.
+  Use the [current build gate](#b1910-the-build-omits-the-client-io-probe) to repeat the checks.
 - From `SOURCE/SERVER/`, run `go test ./internal/game -run 'Test(ChannelTransfer|LoginOnlyAdmittedAccounts)' -count=1`.
   The focused server suite passed.
 - Both Release Win32 `-NoDeploy` gates passed with 3,199,990 architecture
@@ -4950,6 +4986,123 @@ are under `build/temporary/client-build/npc-ui-fixes/`.
 - **CLIENT-TESTED.** Pending for the trainer's item tooltip, the repeated
   amulet claim notice, and the Unicornio exchange near the entrance.
 
+#### Starter items and Sephira exchange — 2026-12-04
+
+- **STATICALLY VERIFIED** (`MODERNIZACAO_COMPATIVEL`). Trainer III applied
+  `EF_SANC` to fairies and premium horses. The invalid effect occupied a
+  wire pair needed by the timer. The live Gold Angel and Shire had valid
+  24-hour and 72-hour deadlines. Trainer III now skips protected gear.
+  Character entry repairs the invalid effect without replacing the item.
+- **STATICALLY VERIFIED** (`MODERNIZACAO_COMPATIVEL`). The committed
+  first-equip response sends the activated mount's date immediately after
+  the swap result. It retains the original packet format.
+- **STATICALLY VERIFIED** (`EXTENSAO_COORDENADA`). The server catalog and all
+  three client catalogs remove the seven exchange outputs' stat requirements.
+- **AUTOMATED TESTED.** Focused tests exercise the installed Trainer III quest,
+  the first-equip packet order, repair rollback and repeated entry. Locale
+  checks compare the gameplay bytes in the client catalogs.
+- **CLIENT-TESTED.** Pending for the corrected timers and weapon requirements.
+
+### BUG-055 — Potion bar counts basic stacks as one
+
+- **STATICALLY VERIFIED** (`MODERNIZACAO_COMPATIVEL`). The HUD receives the
+  quantity from Carry. The basic HP and MP branches now use it and fall back
+  to one for a single unstacked potion.
+- **AUTOMATED TESTED.** A 60-unit HP stack displayed 1 before and 60 after.
+  A seven-unit MP stack plus one loose potion displayed 2 before and 8 after.
+  The HUD tests cover the existing boxed and special potion groups.
+  The Release x86 client and both Direct3D 11 WARP gates passed.
+  See `build/training-starter-timers/client-build-verified.log`.
+- **CLIENT-TESTED.** Pending for the installed HUD.
+
+### BUG-056 — Erion war tower spawns outside combat
+
+- **STATICALLY VERIFIED** (`MODERNIZACAO_COMPATIVEL`). Generator `[1079]`
+  created `EndlessTower` at startup. The existing guild-war reservation now
+  includes that template at `(2507,1873)`. The event placement, schedule,
+  and cleanup remain under the [war controller](guild-wars.md#tower-war).
+- **AUTOMATED TESTED.** The production generator test failed for `EndlessTower`
+  before the fix. It passes for both legacy records after the fix. The
+  scheduled placement and finish checks exercise the event tower.
+- **CLIENT-TESTED.** Pending on the VPS.
+
+### BUG-057 — Erion tower arena blocks public walking
+
+- **STATICALLY VERIFIED** (`MODERNIZACAO_COMPATIVEL`). The arena's citizenship
+  check stopped the server position while the client kept walking. Remove the
+  check from public walking. Keep the [Tower War requirements](guild-wars.md#tower-war)
+  for the event and the existing City War battle room gates.
+- **AUTOMATED TESTED.** On the installed terrain, the speed-3 route from
+  `(2526,1920)` reaches `(2507,1911)` without a guild. A foreign guild member
+  can walk after teleporting inside during combat. Both cases failed before
+  the fix and passed in both channel topologies. City War, Tower War combat,
+  medal eligibility, and command checks passed.
+- **CLIENT-TESTED.** Pending after server activation.
+
+### BUG-058 — Kefra Guard size
+
+- **STATICALLY VERIFIED** (`MODERNIZACAO_COMPATIVEL`). `CepraGuard` and
+  `CepraGuard@` use face 363. The client now applies scale 0.36 to this face
+  at spawn and on score updates. Kefra uses face 362 and keeps its CON scale.
+  Its template uses 2,500 CON for a scale of 2.025, up 50% from 1.35.
+  [Scale policy](../SOURCE/CLIENT/TMProject748/internal/game/entities/MonsterVisualScale.h)
+- **AUTOMATED TESTED.** The architecture check covers faces 362, 363, and 364.
+  The Release x86 build and both WARP gates passed. The installed `WYD.exe`
+  matches SHA-256
+  `84EE9BBEC564919C411B97B4C19FCACEF4DD206856EFD7BB627A00F62D553793`.
+- **CLIENT-TESTED.** Visual comparison in Kefra Hall is pending.
+
+### BUG-059 — Duplicate public Kefra spawn
+
+- **STATICALLY VERIFIED** (`MODERNIZACAO_COMPATIVEL`). Public group 396 at
+  (2366, 3932) created a second Kefra on startup. Remove that group and keep
+  group 3856 at (2372, 3932) under the durable weekly defeat state.
+  [Kefra generator](../SOURCE/SERVER/data/spawns/areas/kefra/NPCGener.txt)
+- **AUTOMATED TESTED.** The hall population check failed with two bosses and
+  passed with one. Both channels booted with the updated files. The world tick
+  kept Kefra absent after defeat and brought one back at the Tuesday reset.
+- **CLIENT-TESTED.** Pending in the active server release.
+
+### BUG-060 — Redundant public monster groups
+
+- **STATICALLY VERIFIED** (`MODERNIZACAO_COMPATIVEL`). Review all 15 regional
+  generators. Remove duplicate groups 4092 (Hazling) and 4657 (GargulaFogo).
+  Keep the eight duplicate pairs that supply quest items. Preserve the groups
+  with different routes or respawn settings, including GargulaFogo 4658 and 4659.
+  [Launch population](server/data-layout.md#launch-population)
+- **AUTOMATED TESTED.** Compare the production parser output for all retained
+  groups before and after compaction. Both channels booted with the updated
+  population. Checks passed for event and instance ownership and Kefra reset.
+- **CLIENT-TESTED.** Pending in the active server release.
+
+### BUG-061 — Monster labels expose template markers
+
+- **STATICALLY VERIFIED** (`MODERNIZACAO_COMPATIVEL`). Set visible labels from
+  the supplied Brazilian NPC catalog. Use `Orc Medico` for the shaman family.
+  Keep distinct combat and drop variants under their original template IDs.
+  Replace 18 public `Crill_` references with `Krill` in the Training Camp.
+  [NPC definitions](protocol/npc-definitions.md)
+- **AUTOMATED TESTED.** The naming regression failed before the correction and
+  passed after it. The packet test checked 5,632 monster references across
+  the 15 regional files. The PostgreSQL test verified source refresh for
+  inherited labels and preserved custom staff labels.
+- **CLIENT-TESTED.** Pending in the active server release.
+
+### BUG-062 — Monsters stop patrolling near dead or hidden players
+
+- **STATICALLY VERIFIED** (`MODERNIZACAO_COMPATIVEL`). The activation scan,
+  movement refresh, and instance member check used the attack target filter.
+  Use player presence for all three. Keep the 16-tile activation radius,
+  instance membership, and combat eligibility checks.
+  [World behavior](server/operations.md#systems)
+- **AUTOMATED TESTED.** All four cases reproduced the stopped patrol before
+  the correction. They now verify movement along the route, no attack, and
+  sleep after the player leaves the gameplay space. The server build, Go
+  suite, and vet passed. The suite skipped PostgreSQL integration tests.
+- **VPS ACTIVE.** Both channels run release `20261205T011444Z`.
+  [Deployment evidence](../.agents/research/release-history.md#regional-spawns-and-monster-patrol--2026-12-04)
+- **CLIENT-TESTED.** Pending in the active server release.
+
 ### Native client audit follow-up — 2026-12-02
 
 | Finding | Disposition and evidence |
@@ -5056,6 +5209,53 @@ Logs are in `build/antigravity-audit/first-fixes/`.
   Logs are in `build/temporary/client-build/audit-a04/`.
 - **CLIENT-TESTED pending.** Check a direct skill and a targeted area skill
   outside range. Repeat with Shift, a blocked path, and a new movement order.
+
+**Follow-up, 2026-12-10.** The owner reports a cooldown without damage after
+approach. The client can reach the final tile before the server. A full area
+target list can also replace the clicked target with a secondary actor.
+**STATICALLY VERIFIED** (`MODERNIZACAO_COMPATIVEL`). The client allows time
+for movement to settle, reserves the primary target, and waits for its
+server result before showing the cast and cooldown.
+[Manual skill approach](client/combat-control.md#manual-skill-approach)
+
+**AUTOMATED TESTED.** The client fixture covers early visual arrival, a full
+secondary list, and cooldown on a confirmed miss. The Go regression confirms
+that an early cast spends no MP and an in-range cast deals damage and sends
+the hit to the owner. Release x86, ArchitectureTests and the three DX11 WARP
+suites passed. **CLIENT-TESTED pending.** Repeat the cast against a live
+monster in the QA build.
+- **Arrival follow-up, 2026-12-10.** The client could discard the cast if
+  a cooldown or attack interval was still active. Keep the selected cast
+  until both permit it. Validate the target and selected skill before retry.
+  **AUTOMATED TESTED.** The field fixture retains the cast at the attack
+  interval boundary and clears it if the target dies. Confirm damage in game.
+- **Poison Mist follow-up, 2026-12-10.** `MODERNIZACAO_COMPATIVEL`.
+  The server uses a moving monster's segment destination before the model
+  reaches that tile on screen. The old client could play the cast against
+  the interpolated position before the server accepted it.
+  **STATICALLY VERIFIED.** Direct manual ranged casts use the reported monster
+  tile and wait for the server result before showing the cast and cooldown.
+  [Manual skill approach](client/combat-control.md#manual-skill-approach)
+  **AUTOMATED TESTED.** The client fixture uses the runtime skill data and
+  covers the movement request, hit result, HP, and cooldown. The Go game
+  suite verifies immediate damage and a poison tick after eight seconds.
+  Release x86, ArchitectureTests, and all three DX11 WARP suites passed.
+  The local QA shortcut points to `WYD-QA-Nevoa.exe`. See the logs under
+  `build/temporary/client-build/poison-mist/`.
+  **CLIENT-TESTED pending.** Repeat with Poison Mist against a moving monster.
+- **Held input follow-up, 2026-12-10.** `MODERNIZACAO_COMPATIVEL`.
+  Repeated right-button samples could cancel the pending cast during travel.
+  A failed attack enqueue at arrival could also discard the selected skill.
+  **STATICALLY VERIFIED.** Preserve the queued cast through held input and
+  retry a rejected enqueue while the selected skill and target remain valid.
+  [Manual skill approach](client/combat-control.md#manual-skill-approach)
+  **AUTOMATED TESTED.** The field fixture reproduces cancellation by held
+  input and verifies recovery from a rejected direct or area attack enqueue.
+  Release x86, ArchitectureTests, the three DX11 WARP suites, and the focused
+  Go skill tests passed. The local QA shortcut now opens `WYD-QA-Cast.exe`.
+  See `build/temporary/client-build/held-skill-approach/` for the logs.
+  **CLIENT-TESTED pending.** Cast Poison Mist from outside its range and hold
+  the right button until the character arrives.
 
 #### M01. A frame keeps updating a replaced scene
 
@@ -7591,5 +7791,5270 @@ matches SHA-256
 The local server executable compiled successfully. Build evidence is in
 `build/gemini-deep-audit-20261203/client-fixes*.log`.
 
-**CLIENT-TESTED pending.** Verify the affected flows in the installed
-client with the matching server build. No server activation is recorded.
+**CLIENT-TESTED (owner visual acceptance, 2026-12-04).** The owner confirmed
+the corrections from this review. The later [48202 receipt](../.agents/research/release-history.md#patch-48202)
+records build provenance, server activation, and the owner decision.
+
+## Client audit follow-up — 2026-12-09
+
+### B08#03. The final ground waypoint exceeds the route bound
+
+- **STATICALLY VERIFIED.** The route table holds 48 waypoints. Its producer
+  repeats the destination in unused entries. At index 47, interpolation and
+  terrain sampling read past the table, and facing could use index zero.
+  The reported gameplay crash remains unconfirmed.
+- **Corrected locally.** `MODERNIZACAO_COMPATIVEL`. At index 47, position,
+  terrain, facing, arrival, and route recalculation reuse the final waypoint.
+  [Movement policy](../SOURCE/CLIENT/TMProject748/internal/game/entities/HumanMovementPolicy.h)
+- **AUTOMATED TESTED.** Release Win32 `ArchitectureTests` passed 3,196,348
+  checks. The route test covers short-route padding and a composed route at
+  capacity. Source checks cover the frame and both recalculation paths.
+  The Release x86 client target compiled and linked.
+- **CLIENT-TESTED pending.** Check final position, facing, and height at the
+  end of short and long ground routes. Check a new move immediately after arrival.
+
+### B13#01. Skeleton initialization leaves undefined state
+
+- **STATICALLY VERIFIED.** Construction cleared 80 of 100 frame aliases.
+  Restore already cleared the full table before loading bones. Mount, cape,
+  and effect readers can see the output matrix when rendering returns early.
+- **Corrected locally.** `MODERNIZACAO_COMPATIVEL`. Initialize all aliases to
+  null and set the attachment output matrix to identity at construction and
+  restore. The frame renderer still writes the resolved attachment transform.
+  [Skeleton initialization](../SOURCE/CLIENT/TMProject748/internal/render/mesh/TMSkinMesh.cpp)
+- **AUTOMATED TESTED.** A constructor probe with prefilled storage failed
+  before the fix and passed after it. The Release x86 target and both WARP
+  suites passed. `ArchitectureTests` passed 3,196,352 checks, including a
+  sparse hierarchy with bone ID 79 and checks for attachment initialization.
+- **CLIENT-TESTED pending.** Inspect mounted actors and capes when they first
+  appear and after a scene transition.
+
+### B01#01. Failed mesh startup enters server selection
+
+- **STATICALLY VERIFIED.** The prior close request was queued. The same frame
+  still entered server selection with a partially initialized mesh manager.
+- **Corrected locally.** `MODERNIZACAO_COMPATIVEL`. Dispatch the existing
+  close handler immediately. Skip scene transition and remaining frame work.
+  [Startup loop](../SOURCE/CLIENT/TMProject748/internal/app/scenes/NewApp.cpp)
+- **AUTOMATED TESTED.** An isolated probe executed the production startup
+  branch with simulated success and failure. Failure requests close once and
+  skips scene and frame work. Success enters server selection once. The
+  Release x86 target compiled and linked. `ArchitectureTests` checks that
+  the failure branch closes and skips server selection.
+- **CLIENT-TESTED pending.** Verify server selection on a normal launch and
+  cleanup after a controlled asset initialization failure in a test copy.
+
+### B18#01. The mix description loader rejects list boxes
+
+- **STATICALLY VERIFIED.** `SListBox` records its type. The base getter
+  returned `NONE` for every control, so the mix loader rejected valid lists.
+- **Corrected locally.** `MODERNIZACAO_COMPATIVEL`. Return the control's
+  recorded type and keep the loader's list-box check.
+  [Control type getter](../SOURCE/CLIENT/TMProject748/internal/ui/controls/SControlBase.cpp)
+- **AUTOMATED TESTED.** A production-excerpt probe loaded five, four, and
+  three description rows in EN and PT. The production resolver selected EN
+  in an isolated fixture without PT files.
+- **CLIENT-TESTED pending.** Open the three artisan panels in EN and PT.
+
+### B18#02. A click outside a checkbox toggles its value
+
+- **Corrected locally.** `MODERNIZACAO_COMPATIVEL`. Require a hit before
+  changing the checked value, focus, or event notification.
+  [Checkbox input](../SOURCE/CLIENT/TMProject748/internal/ui/controls/SCheckBox.cpp)
+- **AUTOMATED TESTED.** The container and checkbox probe covers inside and
+  outside edges, focus, notification count, and disabled controls.
+
+### B18#03. Mouse events pass through an active modal
+
+- **STATICALLY VERIFIED.** The modal root restricted initial dispatch, but
+  traversal could reach a sibling when the root had no children. An
+  unhandled event could still reach field actions, and Ctrl-right could
+  bypass the container.
+- **Corrected locally.** `MODERNIZACAO_COMPATIVEL`. Keep dispatch within
+  the modal subtree. Consume the current event if it dismisses the modal.
+  Route Ctrl-right through the active modal before field actions.
+  [Container input](../SOURCE/CLIENT/TMProject748/internal/ui/SControlContainer.cpp)
+- **AUTOMATED TESTED.** A production-excerpt probe covers sibling isolation,
+  field fallthrough, Ctrl-right, dismissal, and the next click.
+- **CLIENT-TESTED pending.** Close a modal over the field. Verify that world
+  actions resume on the next click and covered controls stay inactive.
+
+### B11#01. Item tooltip height uses an undefined font member
+
+- **Corrected locally.** `MODERNIZACAO_COMPATIVEL`. Use the last row's
+  initialized layout height with the existing padding. Remove the unused
+  font member.
+  [Tooltip height](../SOURCE/CLIENT/TMProject748/internal/ui/SGridTooltip.cpp)
+- **AUTOMATED TESTED.** The sizing probe covers four scale factors from
+  1.0 to 2.0. `ArchitectureTests` passed 3,196,356 checks. Both WARP suites
+  passed. The Release x86 client compiled and linked with all four UI fixes.
+- **CLIENT-TESTED pending.** Inspect item and skill tooltips near the screen
+  edges at supported scales in EN and PT.
+
+### B09#02. Actor labels can overwrite shared mount HUD visibility
+
+- **STATICALLY VERIFIED.** Both label paths could update the field's shared
+  mount controls for any rendered actor. The current compact field layout
+  leaves these controls unbound. The reported flicker remains unconfirmed.
+- **Corrected locally.** `MODERNIZACAO_COMPATIVEL`. Use one visibility rule
+  in both paths. Only the local actor can update the shared controls.
+  [Mount HUD visibility](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanUI.cpp)
+- **AUTOMATED TESTED.** A production-excerpt probe checks an unmounted
+  observer, a partial layout, air movement, and local dismount.
+- **CLIENT-TESTED pending.** Verify mounted and unmounted actors together in
+  a layout that binds the optional HUD controls.
+
+### B08#02. Equipment materialization can write another actor's mount HUD
+
+- **STATICALLY VERIFIED.** The regular mount and dismount branches cast the
+  current scene before checking its type. The imported mount branch checked
+  the scene type. All three paths lacked a shared HUD owner check. Audited
+  live callers materialize the field owner. The selection preview uses a
+  separate path, so its reported type confusion remains unconfirmed.
+- **Corrected locally.** `MODERNIZACAO_COMPATIVEL`. Check field type and
+  local ownership before accessing shared controls. Update each available
+  control. Each actor still updates its own overhead mount bar.
+  [Equipment materialization](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanAppearance.cpp)
+- **AUTOMATED TESTED.** Production excerpts cover regular and imported
+  mounts, local and remote dismount, partial controls, scene reentry, and
+  a selection scene. `ArchitectureTests` passed 3,196,358 checks.
+- **CLIENT-TESTED pending.** Verify local mount, dismount, relogin, and
+  character preview.
+
+### B06#01. Font brightness adjustment forces opacity
+
+- **STATICALLY VERIFIED.** The only caller passes alpha in the high byte.
+  The old packer forced opacity. The caller's top-byte mask excludes the
+  reported blue-channel corruption.
+- **Corrected locally.** `MODERNIZACAO_COMPATIVEL`. Preserve the incoming
+  alpha bits when packing the adjusted RGB channels.
+  [Font color adjustment](../SOURCE/CLIENT/TMProject748/internal/platform/windows/TMFont2.cpp)
+- **AUTOMATED TESTED.** The `StoreText` probe covers transparent, partial,
+  and opaque input at the threshold and above it. Both WARP suites passed.
+  The field suite measured the three alpha cases in the font mask draw.
+  Release x86 compiled with all three color assertions and the mount HUD fixes.
+- **CLIENT-TESTED pending.** Inspect text at default and high brightness.
+
+### B03#01. NPC appearance selects an unsupported price unit
+
+- **Partial.** The merchant click overwrites both inferred currency flags.
+  The suggested branch change would label Gold purchases with another unit.
+  AkeMerchant uses face 59 and helm 1257. MileageTrader uses face 58 and
+  helm 1110. Both select the normal merchant route. The quote and purchase
+  use Gold. Only flag 1 selects alternate tooltip text.
+  [AkeMerchant](../SOURCE/SERVER/data/npcs/AkeMerchant.json)
+  [MileageTrader](../SOURCE/SERVER/data/npcs/MileageTrader.json)
+  [Merchant handler](../SOURCE/SERVER/internal/game/handlers.go)
+- **AUTOMATED TESTED.** The Go merchant tests cover normal Gold settlement,
+  native shop classification, skill-master precedence, and premium routing.
+  Keep the existing price behavior.
+
+### B03#02. Short field text rows reuse a previous description
+
+- **Corrected locally.** `MODERNIZACAO_COMPATIVEL`. The field loader uses
+  the shared line validator and parses each valid row into a fresh color.
+  Preserve the row width, leading space, file selection, and row limit.
+  [Field loader](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneUI.cpp)
+- **AUTOMATED TESTED.** The production-excerpt probe covers valid rows,
+  blank and short records, an invalid color, CRLF, and a final unterminated
+  line. ArchitectureTests and Release x86 passed.
+- **CLIENT-TESTED pending.** Inspect help and mix descriptions in EN and PT.
+
+### B03#03. Party removal leaves stale labels and minimap markers
+
+- **Corrected locally.** `MODERNIZACAO_COMPATIVEL`. A targeted removal
+  clears the matching actor and row. The server sends zero to clear the
+  roster. A managed party or reconnect can retain one member.
+  [Client removal](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneSocial.cpp)
+  [Server roster](../SOURCE/SERVER/internal/game/party.go)
+- **AUTOMATED TESTED.** The production-excerpt probe covers targeted and
+  repeated removals, a retained member, missing actors, and a full clear.
+  A castle team marker regains its team color. Neutral party markers clear.
+  The Go party contract tests and Release x86 passed.
+- **CLIENT-TESTED pending.** Inspect both clients after removal, disband,
+  and reconnect. Check neutral and team markers in the castle.
+
+### B01#06. Shout messages leak when the chat list is absent
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Allocate and
+  insert the shout row only when the chat list exists. Remove the unreachable
+  flow return and the unused local.
+  [Shout handler](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMScene.cpp)
+- **STATICALLY VERIFIED.** The allocation is inside the chat-list guard. The
+  handler returns from each field and non-field branch.
+- **AUTOMATED TESTED.** SceneDisconnectContractTests verifies the allocation
+  order and the absence of the unreachable return. ArchitectureTests passed
+  3,196,439 checks. The Release x86 target compiled and linked.
+- **CLIENT-TESTED pending.** Receive a shout while the chat list is absent,
+  then reopen chat and receive a normal message.
+
+### B17#01. Mix Carry drops enter cube and delete handlers
+
+- **Corrected locally.** `MODERNIZACAO_COMPATIVEL`. Mix 3 and Mix 6 reuse
+  grid values 17 and 23. Use the Carry control identity before either
+  special handler. Keep receptacle staging ahead of the drop dispatch.
+  [Drop routing](../SOURCE/CLIENT/TMProject748/internal/ui/SGridCommerce.cpp)
+- **AUTOMATED TESTED.** The production-excerpt probe covers both Carry
+  routes, staging precedence, the original non-Carry handlers, and a missing
+  cursor. ArchitectureTests and Release x86 passed.
+- **CLIENT-TESTED pending.** Open Mix 3 and Mix 6. Move an item within Carry,
+  then stage and remove it through the mix control.
+
+### B18#13. Conditional draw-list cleanup leaves dangling geometry
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Remove cursor
+  and text geometry whenever its layer is active. Do not depend on the
+  current cursor style or comma mode after the frame list was built.
+  [Cursor cleanup](../SOURCE/CLIENT/TMProject748/internal/ui/controls/SCursor.cpp)
+  [Text cleanup](../SOURCE/CLIENT/TMProject748/internal/ui/controls/SText.cpp)
+- **STATICALLY VERIFIED.** The destructors now inspect each queued geometry's
+  `nLayer` and remove it from the owning scene list. The active state may
+  change before destruction without leaving a list entry.
+- **AUTOMATED TESTED.** UiModeContractTests guards both destructor contracts.
+  ArchitectureTests passed 3,196,438 checks. Release x86 and both WARP gates
+  passed.
+- **CLIENT-TESTED pending.** Change cursor pickup state and comma text mode
+  after a frame update, then close the owning scene.
+
+### B04b#04. Mix item deletion leaves shared UI aliases
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Clear hover,
+  drag, sale and cursor aliases before deleting mix clones. Reset the hover
+  index and detach the cursor when it owns the deleted clone. Check the mix
+  packet before removing a staged item.
+  [Mix cleanup](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneMix.cpp)
+  [Shared cleanup](../SOURCE/CLIENT/TMProject748/internal/app/scenes/FieldActionPolicy.h)
+- **STATICALLY VERIFIED.** `ClearNativeMix`, `RefreshNativeMixPreview` and
+  `TryRemoveNativeMixItem` all use the shared release path. A missing packet
+  now returns before `PickupItem`.
+- **AUTOMATED TESTED.** The production-excerpt probe covers panel clearing,
+  preview refresh, missing packets, original inventory ownership, aliases,
+  cursor detachment and repeated cleanup. FieldActionSafetyTests covers the
+  same alias contract. ArchitectureTests passed 3,196,436 checks. Release
+  x86 and both WARP gates passed.
+- **CLIENT-TESTED pending.** Stage and remove items in every mix panel.
+  Close and reopen a panel while an item is attached to the cursor.
+
+### B09#01. Negative 0x18A display branch allocates an empty number
+
+- **Partial, duplicate of CL-008.** The negative branch builds empty text.
+  The sole server producer sends Aura of Life recovery with a nonnegative
+  display value. The native handler also draws recovery for positive gain.
+  Keep the agreed recovery presentation.
+  [Prior review](../.agents/research/client748-source-audit-2026-11-27.md)
+  [Aura recovery trace](../.agents/research/client748/flows/combat/persistent-buff-visuals.md)
+- **AUTOMATED TESTED.** Go tests passed for the recovery frame, healing at
+  full HP, and rejection for a dead actor.
+
+### B08#01. Both melee effect branches stamp the same timer
+
+- **Duplicate of the December 1 melee report.** The original uses the same
+  actor timer for both hands in `FUN_00517231`. The branches read it at
+  `0x0051843A` and `0x00519457`. Both stamp it on the skip path as well
+  as the emit path at `0x00519159` and `0x00519CA5`.
+  Preserve the shared timing decision for repeated arcs.
+  [Prior decision and client acceptance](#combat-visuals--2026-12-01)
+- **AUTOMATED TESTED.** ArchitectureTests checks the wrap-safe elapsed
+  helper and the shared timer sites. Playback at different frame rates
+  remains a client acceptance check.
+
+### B08#04. Mounted walk scales the rider interval
+
+- **Partial, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Both clients
+  select the animation table interval for monster motion after a successful
+  clip selection. The mounted human walk path differed. Scale the computed
+  mount interval through the existing mount scale helper.
+  [Native interval evidence](../.agents/research/client748/flows/movement/mounted-walk-frame-interval.md)
+- **AUTOMATED TESTED.** The excerpt failed on the baseline and passed after
+  the change. It covers different speed and scale values, a dismount and
+  a missing mount mesh. ArchitectureTests and Release x86 passed.
+- **CLIENT-TESTED pending.** Compare walking, running and transitions on
+  the rider and observer clients.
+
+### B19#01–04. Audit test fixtures and missing assertions
+
+- **Corrected.** The three tracked fixtures match HEAD. Go and C++ loaded
+  them from root `testdata/protocol/` with an initially absent `build/`.
+  [First delivery](../.agents/handoffs/client748-audit-correction-plan.md#first-delivery--recover-the-shared-packet-tests)
+- **Corrected.** The portal assertion extracts the named method. The Hell Gate
+  assertion checks both anchors and their order before taking a substring.
+  [Portal assertion](../SOURCE/CLIENT/TMProject748/tests/FieldSceneSafetyTests.cpp)
+  [Hell Gate assertions](../SOURCE/CLIENT/TMProject748/tests/HellStoreClickContractTests.cpp)
+- **AUTOMATED TESTED.** Removing each anchor in an isolated excerpt reports
+  its named failure. ArchitectureTests passed with both anchors present.
+
+### B17#02. Auto Trade layer assignment during insertion
+
+- **Disproved.** `AddRenderControlItem` records the draw layer after
+  successful insertion. The grid destructor uses that layer to remove
+  the geometry. Removal scans all layers for an existing entry.
+  The Auto Trade call uses this same insertion path.
+  [Grid owner](../SOURCE/CLIENT/TMProject748/internal/ui/SGrid.cpp)
+  [Draw-list API](../SOURCE/CLIENT/TMProject748/internal/ui/controls/SControlBase.cpp)
+- **AUTOMATED TESTED.** ArchitectureTests covers insertion, cross-layer
+  duplicates, removal, and repeated removal.
+
+### B16#01. Selection Judgement keeps a mesh beyond its controller
+
+- **Corrected, MODERNIZACAO_COMPATIVEL.** Type 1 now gives its scene-owned
+  mesh the controller's 300 ms lifetime. Preserve the 3000 ms animation
+  cycle and the independent lifetimes of other types.
+  [Effect implementation](../SOURCE/CLIENT/TMProject748/internal/render/effects/skills/TMSkillJudgement.cpp)
+- **AUTOMATED TESTED.** The lifetime probe failed before the correction.
+  It passed ten selection cycles, a finite combat variant, and scene teardown.
+  EffectSafetyTests, Release x86, and both WARP gates passed.
+- **CLIENT-TESTED pending.** Repeat character selection and compare the
+  selection and combat effects in the game.
+
+### B13#02. Deferred weapon trails retain a skin mesh pointer
+
+- **Corrected, MODERNIZACAO_COMPATIVEL.** Skin destruction and trail
+  replacement clear both links before marking the trail and glow for
+  deletion. Validate the owner and skeleton slot before creating a trail.
+  [Trail owner](../SOURCE/CLIENT/TMProject748/internal/render/mesh/TMSkinMesh.cpp)
+- **AUTOMATED TESTED.** The lifetime probe reproduced the stale pointer.
+  It passed owner destruction, replacement, repeated retirement, and
+  cleanup without a manager. EffectSafetyTests, Release x86, and both
+  WARP gates passed.
+- **CLIENT-TESTED pending.** Check repeated weapon swaps and scene changes
+  with enchanted weapons on both hands.
+
+### B14#04–05. Tree and leaf state persists into later DX11 draws
+
+- **Corrected, MODERNIZACAO_COMPATIVEL.** Scope the tree alpha reference
+  and the leaf draw state. Restore the incoming values after each draw.
+  [Tree draw](../SOURCE/CLIENT/TMProject748/internal/render/world/sky/TMTree.cpp)
+  [Leaf draw](../SOURCE/CLIENT/TMProject748/internal/render/world/terrain/TMLeaf.cpp)
+- **AUTOMATED TESTED.** A production excerpt reproduced altered state
+  in both draw orders. Both orders now restore state. WARP preserved the
+  next object's semitransparent pixels for both tree alpha references.
+  ArchitectureTests, field WARP, and Release x86 passed.
+- On 2026-12-10, the [explicit DX11 skin pass](#b1012-ambient-skins-use-implicit-render-state)
+  superseded the leaf scope. Keep the original fade, blend, depth behavior,
+  and texture-alpha mode. The leaf draw no longer writes shared slots.
+- **CLIENT-TESTED pending.** Compare successive vegetation and effects
+  on a physical GPU.
+
+### B01#03. Packet clock correction is inactive in current scenes
+
+- **Disproved for the current client flow.** The legacy correction uses
+  absolute unsigned comparisons. Its scene gate, `m_nAdjustTime`, defaults
+  to zero and every assignment keeps it at zero. The live login and field
+  synchronization use their own `SetServerTime` calls.
+  [Packet dispatch](../SOURCE/CLIENT/TMProject748/internal/app/scenes/NewAppWindow.cpp)
+  [Scene gate](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMSceneGround.cpp)
+  [Field synchronization](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneSessionPackets.cpp)
+- **STATICALLY VERIFIED.** Preserve the packet path's `GetServerTime` call.
+  It updates the shared clock used to stamp outgoing packets.
+  [Outgoing stamp](../SOURCE/CLIENT/TMProject748/internal/platform/windows/CPSock.cpp)
+
+### B01#04. The logo halves overlap at 1600 pixels
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Place the
+  left half one scaled panel width before the center. Place the right half
+  at the center. Keep the original panel dimensions and vertical offsets.
+  [Scene layout](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMSelectServerScene.cpp)
+- **STATICALLY VERIFIED.** The shipped and reference `logo1.wyt` and
+  `logo2.wyt` match by hash. They have separate 256-pixel quads and zero
+  texture destination offset. The registered native layout uses the
+  special 1600 branch. The separation changes that branch deliberately.
+  [Native layout record](../.agents/research/client748/flows/ui/server-selection-layout-lifecycle.md)
+- **AUTOMATED TESTED.** The source probe reproduced the overlap. It now
+  verifies adjacent halves and matching heights at widths 800, 1024,
+  1280, and 1600. Release x86, ArchitectureTests, socket receive, and all
+  three WARP gates passed. The verified executable is installed for local QA.
+- **CLIENT-TESTED pending.** Compare the logo at 1600 and 1280 on the
+  selection screen. Check the center seam and the complete artwork.
+
+### B01#05. Login and selection fades miss their endpoints
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Apply the
+  final color to the selection root and login artwork after the deadline.
+  The login captions keep their translucent button background so the
+  underlying artwork stays visible. Remove overwritten color writes.
+  [Scene fades](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMSelectServerScene.cpp)
+  [Presentation contract](client/port-748.md#asset-loaders)
+- **STATICALLY VERIFIED.** The login panel uses texture set `-162` and
+  the two caption hit areas use `-2`. The negative set paths read the
+  draw color. Making the captions opaque would cover part of the artwork.
+  [UI quad submission](../SOURCE/CLIENT/TMProject748/internal/platform/windows/RenderDevicePrimitives.cpp)
+- **AUTOMATED TESTED.** The shared probe failed nine baseline checks and
+  passed 53 after both changes. It covers the first frame at the deadline,
+  a late frame, tick wrap, normal interpolation, and return endpoints.
+  [Architecture contracts](../SOURCE/CLIENT/TMProject748/tests/SceneDisconnectContractTests.cpp)
+- **CLIENT-TESTED pending.** Select a channel and verify that the login
+  artwork and captions reach full visibility. Press Escape and check
+  the returned server list.
+
+### B01#07. The character class index stays in range
+
+- **Disproved.** The quotient branch requires a signed remainder of `1`.
+  Negative inputs have a nonpositive remainder and use the fallback. The
+  other branch requires a remainder from `6` to `9` and subtracts `6`.
+  The final upper check keeps the index in the four-entry array.
+  [Character selection](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMSelectCharSceneInput.cpp)
+- **AUTOMATED TESTED.** The production index calculation stayed within
+  bounds for all 65,536 signed item indices.
+
+### B11#02. The 2D refinement overlay has no shipped atlas
+
+- **Disproved for the distributed client.** The nine scale presets limit a
+  legacy 2D draw with an atlas. The shipped texture table leaves slot 338
+  empty. The mesh-backed item renderer has its own refinement draw.
+  [Sprite draw](../SOURCE/CLIENT/TMProject748/internal/platform/windows/RenderDevicePrimitives.cpp)
+  [Item routing](../SOURCE/CLIENT/TMProject748/internal/ui/SGridItem.cpp)
+- **STATICALLY VERIFIED.** The shipped EN and PT tables contain no rows with
+  a sprite, valid texture index, and positive catalog equipment position.
+  Instance effects can also supply the position. No affected stock item
+  was identified in those tables.
+  [Item position](../SOURCE/CLIENT/TMProject748/internal/core/BasedefItems.cpp)
+- **AUTOMATED TESTED.** A production-excerpt probe with an injected atlas
+  reproduced the resolution limit. The production adapter could not load
+  the atlas from the distributed texture table. Asset inspection confirmed
+  the empty slot. Preserve the renderer for this finding.
+
+### B11#03. The timer constructor publishes an uninitialized clock
+
+- **Partial, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Application
+  startup already seeded the clock before creating scene owners. Seed it
+  in the constructor before publishing the shared pointer. Keep packet
+  synchronization and the scene delay on their existing paths.
+  [Clock](../SOURCE/CLIENT/TMProject748/internal/platform/windows/TimerManager.cpp)
+  [Startup](../SOURCE/CLIENT/TMProject748/internal/app/scenes/NewApp.cpp)
+- **AUTOMATED TESTED.** The architecture check verifies constructor and
+  startup ordering. The production fixture reads the clock before its first
+  explicit synchronization and checks the initial timestamp and elapsed time.
+  [Production fixture](../SOURCE/CLIENT/TMProject748/tests/D3D11FrameRendererTests.cpp)
+
+### B11#04. Device defaults and startup activation have different owners
+
+- **Partial, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Initialize
+  the base device dimensions, color depth, and TNT flag. The audit's null
+  application access already had a guard. Remove the unpaired pause counter.
+  `NewApp` owns activation at device startup and finalization.
+  [Device defaults](../SOURCE/CLIENT/TMProject748/internal/platform/windows/D3DDevice.h)
+  [Application startup](../SOURCE/CLIENT/TMProject748/internal/app/scenes/NewApp.cpp)
+- **AUTOMATED TESTED.** The production adapter fixture verified base
+  construction without an application and checked all four defaults.
+
+### B11#05. Animated numbers assume valid text and lifecycle state
+
+- **Partial, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Guard absent text
+  before reading typed glyphs. Initialize the render scale. Hide and retire
+  expired nodes before calculating progress. Limit the alpha conversion to
+  its valid range. Remove the unused speed and delay fields.
+  [Animated font](../SOURCE/CLIENT/TMProject748/internal/platform/windows/TMFont3.cpp)
+- **STATICALLY VERIFIED.** Reviewed callers pass text and a positive lifetime.
+  The normal first frame keeps the node hidden until `FrameMove` sets its
+  scale. The reported first-frame failure remains unproven in that flow.
+- **AUTOMATED TESTED.** The production-excerpt probe failed six cases on the
+  prior code and passed all 15 after correction. It covers start, midlife,
+  skipped expiry, zero lifetime, tick wrap, critical motion, and alpha bounds.
+  The production adapter checked absent text, initial scale, and delayed
+  visibility. Release x86, ArchitectureTests, SocketReceiveTests, and all
+  three WARP gates passed.
+  [Production fixture](../SOURCE/CLIENT/TMProject748/tests/D3D11FrameRendererTests.cpp)
+- **CLIENT-TESTED pending.** Compare ordinary and critical damage numbers
+  and experience text through appearance, motion, fade, and removal.
+
+### B11#06. Failed mesh initialization publishes an incomplete manager
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Keep the
+  allocation local during initialization. Publish the owner and shared
+  pointer together after all assets load. Failed attempts delete the
+  partial data. Finalization clears both pointers and the readiness flag.
+  [Startup and teardown](../SOURCE/CLIENT/TMProject748/internal/platform/windows/RenderDevice.cpp)
+  [Mesh resources](../SOURCE/CLIENT/TMProject748/internal/render/mesh/MeshManager.cpp)
+- **AUTOMATED TESTED.** The fixture checked two failed attempts with missing
+  assets, recovery with the installed assets, reuse, and finalization.
+  [Mesh startup fixture](../SOURCE/CLIENT/TMProject748/tests/D3D11FrameRendererTests.cpp#L121)
+
+### B11#07. Music startup can retain a partial graph
+
+- **Confirmed in part, corrected locally.** `MODERNIZACAO_COMPATIVEL`.
+  Check path conversion before replacing the current graph. Clean the
+  candidate graph after a failed filter, volume, or run operation. Use
+  `CleanGraph` to stop playback with the existing `FAILED` check.
+  [Music startup](../SOURCE/CLIENT/TMProject748/internal/platform/windows/DirShow.cpp)
+- **STATICALLY VERIFIED.** Both application constructors request one
+  channel. Focus events use channel zero. The audit's nonzero channel
+  and invalid count paths need synthetic inputs. Guard construction,
+  stop, and volume indexes. The earlier cleanup removed `GetVolume`.
+  [Earlier retirement](#b1117-unused-directshow-methods-and-state)
+  [Music contract](client/port-748.md#music-volume-and-graph-notifications)
+- **AUTOMATED TESTED.** The production-method probe injected conversion,
+  source filter, pin, render, volume, and playback failures. It verifies
+  cleanup, recovery, the saved focus volume, and acceptance of `S_FALSE`
+  when stopping. Release x86 and ArchitectureTests passed.
+- **CLIENT-TESTED pending.** Switch regions, let a track loop, and switch
+  window focus. Verify the track and configured volume.
+
+### B11#10. DirectSound setup leaves partial state and masks buffer errors
+
+- **Confirmed in part, corrected locally.** `MODERNIZACAO_COMPATIVEL`.
+  Publish the manager after device and listener setup. Release partial
+  interfaces on failure. Discard old cached sounds before device retry.
+  Skip empty buffer slots when applying volume, stopping, or resetting.
+  Stop and reset retain the first failure and visit the remaining buffers.
+  [Device and buffer operations](../SOURCE/CLIENT/TMProject748/internal/platform/windows/dsutil.cpp)
+- **STATICALLY VERIFIED.** Published sounds already require all buffer
+  allocations to succeed. Sparse buffer tests exercise a defensive path.
+  Active `Play` callers pass priority and flags or use the defaults. Keep
+  their volume policy. `SetSoundVolumeByIndex` and `CStreamingSound` were
+  removed in the earlier cleanup.
+  [Audio retirement](#b1118-unused-audio-paths-and-wav-reader-lifecycle)
+- **AUTOMATED TESTED.** The combined audio probe failed 18 of 37 baseline
+  cases. It passes all 44 checks with successful and rejected setup,
+  retry, null buffers, and different HRESULT failures. ArchitectureTests
+  passed 3,201,844 checks and SocketReceiveTests passed 295.
+  [Regression contracts](../SOURCE/CLIENT/TMProject748/tests/DeviceResourceSafetyTests.cpp)
+- **CLIENT-TESTED pending.** Change effects volume, replay overlapping
+  combat sounds, and verify that weather attenuation still applies.
+
+### B11#09. Draw and picking paths accept invalid dependencies
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Skip affected
+  primitive draws when a required renderer, texture, glyph buffer, or control
+  is absent. Reject invalid viewports or camera matrices before returning a
+  ray. Ground picking returns its miss value. Item, gate, and character
+  picking clear their own hover state.
+  [Primitive draws](../SOURCE/CLIENT/TMProject748/internal/platform/windows/RenderDevicePrimitives.cpp)
+  [Camera ray](../SOURCE/CLIENT/TMProject748/internal/platform/windows/RenderDeviceState.cpp)
+- **AUTOMATED TESTED.** The production adapter checked absent draw inputs,
+  centered and offset rays, invalid camera state, ground misses, and recovery.
+  Release x86, ArchitectureTests, SocketReceiveTests, and all three WARP gates
+  passed. The standalone WER gate remains pending.
+  [Camera and primitive fixture](../SOURCE/CLIENT/TMProject748/tests/D3D11FrameRendererTests.cpp#L56)
+- **CLIENT-TESTED pending.** Verify server selection and resume from a
+  minimized window. Check terrain, ground items, gates, and characters after
+  restoring the window and resizing the client.
+
+### B12#03. Startup retains a renderer after pipeline creation fails
+
+- **Partial, corrected, MODERNIZACAO_COMPATIVEL.** Startup now destroys
+  the incomplete renderer before returning failure and logs the original
+  HRESULT. Existing `BeginFrame` recovery already releases resources and
+  tries to open again when its retry budget permits.
+  [Startup owner](../SOURCE/CLIENT/TMProject748/internal/platform/windows/RenderDevice.cpp)
+  [Frame recovery](../SOURCE/CLIENT/TMProject748/internal/render/d3d11/FrameRenderer11.cpp)
+- **AUTOMATED TESTED.** With injected pipeline failures, the production
+  excerpts verified startup cleanup, error propagation, and repeated
+  recovery with backoff. ArchitectureTests and Release x86 passed.
+  The injected failures used stand-in device and pipeline objects.
+
+### B12#04. Font quads retain the earlier top-edge coordinates
+
+- **STATICALLY VERIFIED, partial.** The right top corner samples
+  half a texel below the left. The pre-DX11 `TMFont2::Render` calls
+  `RenderDevice::RenderRectC` with the same four UV coordinates at
+  `48fe8a794`. The review did not establish a visual defect in this
+  sampling. Keep the existing coordinates until a visual comparison
+  establishes the expected change.
+  [Font draw](../SOURCE/CLIENT/TMProject748/internal/platform/windows/TMFont2.cpp#L329)
+  [Quad coordinates](../SOURCE/CLIENT/TMProject748/internal/render/ScreenQuads.h#L26)
+- **AUTOMATED TESTED.** The WARP field suite passed the current EN/PT
+  font draws and reduced-stroke filtering. Coverage checks establish
+  that text renders. They do not compare individual glyph edges.
+
+### B10#13 and B19#08. Ground item lock helper has no production caller
+
+- **Retired.** Removed the unused `WithLockedVertices` template and its
+  mock-only checks. Keep the A16-08 assertion on the native DX11 draw.
+  [Ground item assertions](../SOURCE/CLIENT/TMProject748/tests/HumanStateSafetyTests.cpp)
+- **AUTOMATED TESTED.** ArchitectureTests and Release x86 passed. The
+  field WARP gate passed ground item refinement and both dye modes.
+
+### B12#02. Minimap and guild mark uploads drop device loss
+
+- **Corrected, MODERNIZACAO_COMPATIVEL.** Route both uploads through
+  the renderer's frame result. Treat removal and reset as device loss.
+  Keep the previous minimap view and interval after ordinary upload failures.
+  Retain guild bitmaps so the next device can recreate their views.
+  [Texture uploads](../SOURCE/CLIENT/TMProject748/internal/render/d3d11/TextureUpload11.cpp)
+  [Frame recovery](../SOURCE/CLIENT/TMProject748/internal/render/d3d11/FrameRenderer11.cpp)
+- **AUTOMATED TESTED.** Production upload excerpts with stand-in device
+  calls reproduced the dropped errors. They verified both minimap creation
+  stages, guild upload, retry, preservation of the last view, and cache release.
+  Release x86 and both WARP gates passed. The field gate verified partial
+  minimap pixels, suppression after a recorded loss, and guild view recreation.
+- **CLIENT-TESTED pending.** Verify minimap and guild marks after device
+  loss during gameplay. The injected results do not prove a hardware loss.
+
+### B14#03. Terrain query helpers accept coordinates outside their arrays
+
+- **Partial, corrected, MODERNIZACAO_COMPATIVEL.** The scene already checks
+  which block contains the requested position. The terrain loader already
+  calculates interior normals and copies them to the block borders.
+  Guard direct queries before conversion or array access. Preserve the
+  scene's default tile type and the normal helper's upward fallback.
+  [Terrain queries](../SOURCE/CLIENT/TMProject748/internal/render/world/terrain/TMGroundQueries.cpp)
+  [Normal construction](../SOURCE/CLIENT/TMProject748/internal/render/world/terrain/TMGround.cpp)
+- **AUTOMATED TESTED.** A production excerpt with checked arrays reproduced
+  reads outside the arrays. The corrected probe passed 16,384 surface
+  attributes, 3,844 interior normals, block edges, and nonfinite inputs.
+  ArchitectureTests, both WARP gates, and Release x86 passed.
+- **CLIENT-TESTED pending.** Compare footsteps and terrain lighting at
+  block transitions during gameplay.
+
+### B09#10. Route replanning selects a waypoint after the last slot
+
+- **Duplicate of B08#03.** Both `TMHuman::GetRoute` and `OnPacketMove`
+  use `ground_route::NextWaypoint` after halfway progress. The helper
+  returns slot 47 at the last waypoint.
+  [Movement correction](#b0803-the-final-ground-waypoint-exceeds-the-route-bound)
+  [Local replanning](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanMovement.cpp)
+  [Packet replanning](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanPackets.cpp)
+
+### B16#04. Fire visibility postpones controller expiry
+
+- **Partial, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Advance expiry
+  before visibility. Release both follow aliases after halfway progress.
+  Use the existing clamped age for the controller and shade.
+  [Fire controller](../SOURCE/CLIENT/TMProject748/internal/render/effects/skills/TMSkillFire.cpp)
+  [Shade expiry](../SOURCE/CLIENT/TMProject748/internal/render/effects/core/TMShade.cpp)
+- **STATICALLY VERIFIED.** Ordinary clock progression already cleared the
+  owner before shade expiry. The reported stale shade sequence requires
+  additional conditions. A clock step before the shade's creation tick
+  underflowed its old unsigned age. Hidden controllers could retain their
+  follow aliases and postpone expiry. The scene still owns the shade.
+- **AUTOMATED TESTED.** The production-excerpt probe reproduced early shade
+  retirement before correction. The corrected probe preserved visible
+  emission, exact lifetime boundaries, independent shade fading, and clock
+  wrap. Hidden expiry and halfway detachment passed. Permanent timing and
+  source contracts guard the corrected ordering. ArchitectureTests passed
+  3,196,428 checks. Release x86 and both WARP gates passed.
+- **CLIENT-TESTED pending.** Verify Fire following, fade, repeated casts,
+  owner removal, and scene changes in gameplay. WARP does not execute the
+  production Fire controller.
+
+### B06#07. A child destructor invalidates the saved sibling pointer
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. The parent
+  saved the next child before deletion. A child destructor could destroy
+  that sibling and leave the saved pointer invalid. Read the current first
+  child after each deletion. Preserve child unlinking and subtree ownership.
+  [Tree destructor](../SOURCE/CLIENT/TMProject748/internal/core/TreeNode.cpp)
+- **AUTOMATED TESTED.** The production-excerpt probe failed on the old
+  destructor when one child removed its next sibling. The corrected probe
+  passed. ArchitectureTests now compiles the production TreeNode source.
+  Its regression covers 64 repeated teardown cycles, sibling removal,
+  surviving links, nested descendants, and an unlinked subtree. All checks,
+  the Release x86 build, and both WARP gates passed.
+  [Production node regression](../SOURCE/CLIENT/TMProject748/tests/TreeNodeTests.cpp)
+- **CLIENT-TESTED pending.** Exercise repeated scene changes and exit during
+  active effects. The isolated test proves the destructive sibling case,
+  but does not establish its frequency in gameplay.
+
+### B06#03. DirectInput setup leaks interfaces after a failed step
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Route each
+  DirectInput setup failure through `EventTranslator::Finalize` so every
+  interface created before the failure is released.
+  [Input setup](../SOURCE/CLIENT/TMProject748/internal/core/EventTranslator.cpp)
+- **STATICALLY VERIFIED.** `InitializeInputDevice` releases the existing
+  mouse and DirectInput interfaces after each failed setup call. `Finalize`
+  remains safe before acquisition completes.
+- **AUTOMATED TESTED.** UiModeContractTests guards the cleanup path.
+  ArchitectureTests passed 3,196,440 checks. The Release x86 target compiled
+  and linked.
+- **CLIENT-TESTED pending.** Exercise mouse device creation, data format and
+  cooperative-level failures on a test machine.
+
+### B09#20. Avatar transformation allocates an arrow without a scene container
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Check the
+  current scene and effect container before creating avatar transformation
+  arrows. Remove the redundant post-allocation checks.
+  [Avatar transformation](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanEffects.cpp)
+- **STATICALLY VERIFIED.** The guard runs before the first allocation in the
+  type-one transformation path. A missing scene or container returns without
+  creating an unattached arrow.
+- **AUTOMATED TESTED.** EntitySafetyTests guards the production method order.
+  ArchitectureTests passed 3,196,441 checks. The Release x86 target compiled
+  and linked.
+- **CLIENT-TESTED pending.** Trigger avatar transformation during scene
+  replacement and confirm that the effect appears after the new scene loads.
+
+### B10#11. Item billboards leak without a scene container
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. The item
+  initialization path created the 28 billboard effects for item `1727` even
+  when the field scene or its effect container was absent. Reinitialization
+  also replaced old effect pointers before releasing them. Release attached
+  nodes through the object manager and delete unattached nodes directly. Skip
+  all new effect allocations until a live container exists.
+  [Item effects](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMItem.cpp)
+- **STATICALLY VERIFIED.** `InitObject` releases the special effect and each
+  billboard before reinitialization. Special and item-`1727` billboards are
+  allocated only when the field effect container exists. A missing scene or
+  container leaves no new effect pointer.
+- **AUTOMATED TESTED.** EntitySafetyTests guards the allocation and release
+  ordering. ArchitectureTests passed 3,196,442 checks. Release x86 compiled
+  and linked. D3D11RenderTests and D3D11FieldSceneTests passed under WARP.
+- **CLIENT-TESTED pending.** Exercise item `1727` creation, repeated
+  initialization, scene replacement and field teardown on a physical client.
+
+### B10#02. Arrow impact effects lose the flight direction
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. `TMArrow` moved
+  `m_vecCurrentPos` to the target before calling `ReleaseEffect`. The impact
+  routine then normalized the difference between target and current position,
+  producing a zero vector for the shade offset, critical particle velocity
+  and slash billboard rotation axis. Use the target minus start segment.
+  [Arrow impact](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMArrow.cpp)
+- **STATICALLY VERIFIED.** `ReleaseEffect` now derives both horizontal
+  components from `m_vecStartPos` and keeps the endpoint for the impact
+  position. Zero-length arrows still produce the existing zero direction.
+- **AUTOMATED TESTED.** EntitySafetyTests guards the production expression
+  and rejects the old current-position expression. ArchitectureTests passed
+  3,196,443 checks. Release x86 compiled and linked. D3D11RenderTests and
+  D3D11FieldSceneTests passed under WARP.
+- **CLIENT-TESTED pending.** Exercise normal and critical arrows at multiple
+  ranges and heights, including the first frame at impact and scene changes.
+
+### B10#03. Arrow and beam timing fails at the tick wrap
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Absolute
+  tick comparisons stopped arrow flight and blocked beam updates across
+  the 32-bit wrap. The beam also used zero to mark shortening as inactive.
+  Use elapsed time and retain zero as a valid shortening tick.
+  [Arrow timing](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMArrow.cpp)
+  [Beam timing](../SOURCE/CLIENT/TMProject748/internal/render/effects/core/TMEffectBillBoard3.cpp)
+- **STATICALLY VERIFIED.** Flight and impact use the same frame tick.
+  Ordinary and spinning projectiles retain their respective expiry
+  boundaries. A retired beam stops updating its vertices. This also
+  resolves the `TMEffectBillBoard3` part of B15#06.
+- **AUTOMATED TESTED.** The production-excerpt probe failed 10 of 15
+  checks against HEAD and passed all 15 against the working tree. It
+  covered motion, impact, retraction at tick zero, clock correction,
+  repeat-free expiry, and a projectile without a mesh. ArchitectureTests
+  passed 3,196,447 checks. Release x86 and both WARP gates passed.
+- **CLIENT-TESTED pending.** Verify arrow travel, impact, and beam
+  retraction in a physical client session with controlled ticks.
+
+### B10#06. A gate can retain the glow from its previous mesh
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`.
+  `OnPacketCreateItem` can reinitialize a gate with the same item ID.
+  `InitGate` previously retired the old glow only when the replacement
+  mesh also used a glow. Retire it before switching on the valid mesh.
+  [Field caller](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneWorld.cpp)
+  [Gate effects](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMGate.cpp)
+- **STATICALLY VERIFIED.** The gate owns a distinct glow pointer. A valid
+  replacement or gate destruction detaches and retires that glow. An
+  invalid item keeps the previous glow. Allocation requires a scene effect
+  container. The base item retains its own effect. The server's rune slate
+  refresh removes the old object before sending its replacement. That
+  refresh provides no evidence of an in-place change in gameplay.
+  [Rune slate refresh](../SOURCE/SERVER/internal/game/magic_chamber_runes.go)
+- **AUTOMATED TESTED.** The production-excerpt probe failed three of seven
+  checks against HEAD and passed all eight against the working tree. It
+  covered four glow colors, replacement, removal, repeated initialization,
+  missing container, base item ownership, and destruction. ArchitectureTests
+  passed 3,196,449 checks. Release x86 and both WARP gates passed.
+- **CLIENT-TESTED pending.** Verify gate refresh, transition height, and
+  scene exit. A live gate-to-gate mesh change remains unobserved.
+
+### B15#01. The sword swing draw keeps the earlier transform
+
+- **Confirmed, corrected locally.** `PARIDADE_NATIVA`. The stock
+  client submits the composed Z spin and preserves the first two
+  mesh textures. The DX11 draw now uses the composed matrix, the native
+  force 4 Y angle and length multiplier, and the original texture
+  override of 201 on layer three.
+  [Native evidence](../.agents/research/client748/flows/combat/sword-force-render.md)
+  [Swing force](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneCombatPackets.cpp#L230)
+  [Swing draw](../SOURCE/CLIENT/TMProject748/internal/render/effects/core/TMEffectSWSwing.cpp#L175)
+- **AUTOMATED TESTED.** The prior excerpt failed 51 of 75 matrix
+  comparisons. The corrected excerpt passed all 75 and all 77 draw
+  metadata checks. It covered forces 1 through 5, tick wrap, hidden
+  effects, and unavailable meshes. ArchitectureTests passed
+  3,196,514 checks. Release x86 and both WARP gates passed.
+- **CLIENT-TESTED pending.** Verify local and observed force swings.
+
+### B15#02. Snick Attack uses the captured target position
+
+- **STATICALLY VERIFIED.** The motion 6 owner branch reads the effect's
+  own Z coordinate. Its only producer passes a null owner and supplies
+  the target position. The familiar constructor's sixth level uses
+  motion 5. Preserve the working heading. [Snick Attack](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanEffects.cpp#L2020)
+  [Familiar setup](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanEffects.cpp#L1064)
+  [Direction](../SOURCE/CLIENT/TMProject748/internal/render/effects/core/TMEffectSkinMesh.cpp#L553)
+
+### B15#03. Spirit Change recomputes wing color each frame
+
+- **STATICALLY VERIFIED.** The wing producer sets fade mode 2 for all
+  three wings. FrameMove calculates base color from elapsed progress
+  before applying the motion 10 multiplier. The multiplier uses that
+  frame's base color. [Wing setup](../SOURCE/CLIENT/TMProject748/internal/render/effects/skills/TMSkillSpChange.cpp#L29)
+  [Frame color](../SOURCE/CLIENT/TMProject748/internal/render/effects/core/TMEffectSkinMesh.cpp#L303)
+- **AUTOMATED TESTED.** A production-excerpt probe compared sparse and
+  frequent updates at the same elapsed time. All 90 checks passed
+  across three wing layers and six phases.
+- **STATICALLY VERIFIED.** Combat effects 48 and 49 supply color indices
+  0 and 1. Effect 50 supplies index 2. The named motion paths initialize
+  their skin before scene insertion. Invalidation retains the skin
+  object. No live null-skin or invalid-color path was found.
+  [Combat producers](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanEffects.cpp#L1768)
+  [Skin initialization](../SOURCE/CLIENT/TMProject748/internal/render/effects/core/TMEffectSkinMesh.cpp#L102)
+  [Invalidation](../SOURCE/CLIENT/TMProject748/internal/render/effects/core/TMEffectSkinMesh.cpp#L670)
+
+### B15#04. The water check filters mask 127 on local maps
+
+- **Previous review, local impact unconfirmed.** The type 1
+  map dust can produce a splash. Adding 0.25 before comparison prevents
+  detection of mask 127. The preceding water check requires a water
+  surface above 12.7 for that mask. The review deferred the height correction.
+  [Map emitter](../SOURCE/CLIENT/TMProject748/internal/render/world/objects/TMObjectContainer.cpp#L840)
+  [Splash](../SOURCE/CLIENT/TMProject748/internal/render/effects/core/TMEffectDust.cpp#L135)
+  [Water height check](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMSceneGround.cpp#L652)
+  [Surface test](../SOURCE/CLIENT/TMProject748/internal/render/world/terrain/TMGroundQueries.cpp#L355)
+- **STATICALLY VERIFIED.** A file scan covered 119 local field object
+  files and the character object file. It found 424 dust emitters and
+  138 water records. The highest water record was about 0.8.
+- **Corrected, 2026-12-10.** `MODERNIZACAO_COMPATIVEL`. Check the
+  integer mask before applying the offset. Mask 127 uses splash height
+  0.25. Keep the water query and all other mask heights.
+  [Splash height](../SOURCE/CLIENT/TMProject748/internal/render/effects/core/TMEffectDust.cpp#L155)
+- **AUTOMATED TESTED.** The production calculation matched the former
+  height for 383 other inputs and reached 0.25 for mask 127.
+  ArchitectureTests and all three WARP graphics gates passed in Release x86.
+- **CLIENT-TESTED pending.** Verify the splash on a water surface that
+  reaches the mask 127 path.
+
+### B15#05. A clock correction can retire the charge effect early
+
+- **Partial, corrected locally.** `MODERNIZACAO_COMPATIVEL`. The only live
+  constructor call creates charge type 0. A clock step backward previously
+  retired that effect early. Use elapsed age for progress. The same
+  arithmetic preserves the scheduled tick for the dormant type 2 branch.
+  [Charge timer](../SOURCE/CLIENT/TMProject748/internal/render/effects/core/TMEffectCharge.cpp)
+  [Combat caller](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneCombatPackets.cpp)
+- **AUTOMATED TESTED.** The production-excerpt probe verifies rewind, the
+  exact deadline, retirement, and a future type 2 start.
+- **CLIENT-TESTED pending.** Verify the type 0 charge during combat with
+  a controlled clock adjustment.
+
+### B15#06. A clock correction disrupts core effect timers
+
+- **Confirmed with scope correction, corrected locally.**
+  `MODERNIZACAO_COMPATIVEL`. The general billboard failed on forward wrap.
+  Unsigned elapsed calculations in the other listed effects failed on
+  clock step-back. Shade and beam now stop updating after retirement.
+  [Shade correction](#b1604-fire-visibility-postpones-controller-expiry)
+  [Beam correction](#b1003-arrow-and-beam-timing-fails-at-the-tick-wrap)
+  [Billboard timer](../SOURCE/CLIENT/TMProject748/internal/render/effects/core/TMEffectBillBoard.cpp)
+- **STATICALLY VERIFIED.** General billboard, mesh and start share an
+  elapsed clock for effects that can loop indefinitely. Billboard rotation
+  consumers sample the same age. Dust, firework, level-up, particle, spark
+  and spark 2 preserve their original expiry boundaries. Swing attack
+  state accepts tick zero and clears after its existing 1,500 ms deadline.
+  [Elapsed clock](../SOURCE/CLIENT/TMProject748/internal/render/effects/core/EffectTiming.h)
+  [Swing update](../SOURCE/CLIENT/TMProject748/internal/render/effects/core/TMEffectSWSwing.cpp)
+- **AUTOMATED TESTED.** The combined B15#05–06 production-excerpt probe
+  failed 16 of 27 checks against HEAD and passed all 27 after correction.
+  ArchitectureTests passed 3,196,479 checks, including the attack packet
+  adapter, elapsed-clock recovery, and long-running cycle cases. Release
+  x86 and both WARP gates passed.
+- **CLIENT-TESTED pending.** Verify field effects, combat transitions,
+  and scene exit under a controlled clock adjustment.
+
+### B15#07. Mesh effect sectors skip animation and share scale
+
+- **STATICALLY VERIFIED.** The field loader attaches animated meshes to
+  sector keys. Draws checked nine keys, and frame updates checked four.
+  The draw also wrote instance scale to the mesh cache.
+  [Field effect setup](../SOURCE/CLIENT/TMProject748/internal/render/world/objects/TMObjectContainer.cpp#L805)
+  [Mesh cache](../SOURCE/CLIENT/TMProject748/internal/render/mesh/MeshManager.cpp#L508)
+- **Corrected locally.** `MODERNIZACAO_COMPATIVEL`. Share the nine-key
+  visibility test. Retire finite effects before the sector return. Pass
+  instance scale to the existing transform overload. Preserve the
+  unkeyed path and mesh 506 in character selection.
+  [Mesh effect](../SOURCE/CLIENT/TMProject748/internal/render/effects/core/TMEffectMesh.cpp#L39)
+  [Transform](../SOURCE/CLIENT/TMProject748/internal/render/mesh/TMMesh.cpp#L64)
+- **AUTOMATED TESTED.** The production-excerpt probe passed 37 of 66
+  checks before the correction and all 67 afterward. It covered all
+  sectors, expiry boundaries, re-entry, clock corrections, and scale
+  isolation. The extra check covered a missing scene. ArchitectureTests
+  passed 3,196,512 checks. Release x86 and both WARP gates passed.
+- **CLIENT-TESTED pending.** Verify field effects during sector changes
+  and simultaneous draws of instances with different scales.
+
+### B15#08. Skin effect invalidation retains the live skins
+
+- **STATICALLY VERIFIED.** Invalidation releases frame mesh data.
+  Both skin objects retain their configuration. Restore rebuilds their
+  frame data. The type 0 guard affects an absent secondary object.
+  The live initialization paths create the secondary skin before use.
+  [Effect restore](../SOURCE/CLIENT/TMProject748/internal/render/effects/core/TMEffectSkinMesh.cpp#L654)
+  [Skin invalidation](../SOURCE/CLIENT/TMProject748/internal/render/mesh/TMSkinMesh.cpp#L732)
+  [Frame invalidation](../SOURCE/CLIENT/TMProject748/internal/core/CFrame.cpp#L52)
+- **STATICALLY VERIFIED.** Motion 3 receives its start angle in the
+  follow-up producer. Motion 4 receives it from combat effect 50.
+  Both assignments precede scene insertion. Keep the existing setup.
+  [Follow-up](../SOURCE/CLIENT/TMProject748/internal/render/effects/core/TMEffectSkinMesh.cpp#L74)
+  [Combat effect](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanEffects.cpp#L1810)
+
+### B15#09. The unused billboard light path has two owners
+
+- **STATICALLY VERIFIED.** Only the declaration and definition referred
+  to `SetLightMap`. It attached a shade to the scene tree and kept a raw
+  pointer for direct deletion. Scene destruction can delete an attached
+  shade before the billboard that points to it.
+- **Corrected locally.** `MODERNIZACAO_COMPATIVEL`. Remove the unused
+  virtual method, shade member, and related lifetime code. Independent
+  skill shade producers still attach their effects to the scene.
+  [Billboard](../SOURCE/CLIENT/TMProject748/internal/render/effects/core/TMEffectBillBoard.cpp)
+  [Scene tree](../SOURCE/CLIENT/TMProject748/internal/core/TreeNode.cpp)
+  [Active Fire shade](../SOURCE/CLIENT/TMProject748/internal/render/effects/skills/TMSkillFire.cpp#L25)
+- **AUTOMATED TESTED.** Source scan found no surviving declaration or
+  caller. ArchitectureTests passed 3,196,511 checks. Release x86 and
+  both WARP gates passed.
+
+### B08#05. Shadow body blending reaches the cape
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Keep the
+  Jewel Glasses visibility rule and the additive body and mount pass.
+  Set normal cape blending before drawing the cape and actor effects.
+  Remove the repeated checks after the visibility gate. Initialize the
+  gold armor pass from the scene's default blend factors and reset body
+  alpha on each draw.
+  [Actor render](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanRender.cpp)
+  [Default world state](../SOURCE/CLIENT/TMProject748/internal/platform/windows/RenderDeviceState.cpp)
+  [Prior DX11 state audit](../.agents/research/client748-dx11-audit-2026-11-30.md#dx11-004--shared-render-state-within-a-frame)
+- **AUTOMATED TESTED.** The extracted production draw states reproduced
+  cape carryover and stale gold armor inputs. All 896 scenarios passed
+  after the correction, including the ambient draws below.
+- **CLIENT-TESTED pending.** Compare the remote shadow with and without
+  Jewel Glasses. Check body, mount, cape, and gold armor in both clients.
+
+### B08#06. Character draws use active blend and alpha inputs
+
+- **Partial report, corrected locally.** `MODERNIZACAO_COMPATIVEL`. The
+  native renderer uses the shared values for blend, alpha cutoff, depth,
+  and inherited effects. Keep these inputs and name the blend factors
+  and comparison functions. Every active resolution selects 32 bits.
+  Use the existing 32-bit character threshold `0xAA` directly.
+  [Resolution table](../SOURCE/CLIENT/TMProject748/internal/app/scenes/NewApp.cpp)
+  [DX11 consumer](../SOURCE/CLIENT/TMProject748/internal/render/d3d11/FrameRenderer11.cpp#L976)
+
+### B08#07. Device restoration drops the actor's costume and special skin
+
+- **Confirmed in the restore path, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Missing body
+  meshes use the same costume, expanded class, special skin, and scale rules
+  as initial creation. Invalidate the cape and mount with the body. The traced
+  scene traversal runs during startup, before actors exist. Impact on live
+  device recovery remains unverified.
+  [Actor restoration](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHuman.cpp)
+  [Device contract](client/performance-and-visuals-plan.md#actor-skin-restoration-and-animation-timing)
+- **AUTOMATED TESTED.** Two architecture checks reproduced the mismatched
+  construction and attachment invalidation. The production-excerpt probe
+  verified body recreation, the class 63 flags, and reusable attachments.
+  Release x86, the costume catalog check, and three WARP suites passed.
+- **CLIENT-TESTED pending.** Check initial appearance and run animation with
+  a costume and cape on a mounted actor. Repeat after a graphics recovery.
+
+### B08#08. Motion completion reads the wrong skeleton for costumes
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Read validated
+  cut lengths from the rendered body. Use the mount's cut for visible mounted
+  death. Preserve the existing visible and hidden timing adjustments.
+  [Frame update](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHuman.cpp)
+  [Animation index checks](../SOURCE/CLIENT/TMProject748/internal/render/mesh/SkinAnimationIndex.h)
+- **AUTOMATED TESTED.** Two architecture checks failed before the correction.
+  The shared probe passed 23 cases for B08#07 and B08#08. It covered the
+  imported costume rig, mount cut, loaded count, and fixed table bounds.
+- **CLIENT-TESTED pending.** Check Double Attack and mounted death with a
+  costume that changes the rendered skeleton. Verify one respawn prompt.
+
+### B08#09. Compact Berserk data can set the owner's Dilpunch flag
+
+- **Partial report, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Full owner
+  affect updates already clear Dilpunch on expiry. Remove the compact update's
+  write because its slot order can differ from the full array. Keep the
+  Berserk speed visual. Remove the unused Life Drain flag and repeated reset.
+  [Owner affect consumer](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanPackets.cpp)
+  [Combat contract](client/combat-control.md#compatibility-adjustments)
+- **AUTOMATED TESTED.** The owner-state regression failed on the previous
+  code. The corrected source contract checks both the full and compact paths.
+  ArchitectureTests passed all 3,201,778 checks for this batch.
+- **CLIENT-TESTED pending.** Apply and expire the Dilpunch jewel effect. Check
+  skill selection while compact score updates arrive during both states.
+
+### B08#10. Actor overlays require available controls
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Use the same
+  HP pool for the overhead and target bars. Refresh the target bar on
+  score, vitals, and damage updates. Skip absent controls during actor
+  updates and drawing. Use the existing terrain lighting when the sky
+  is absent. Set the avatar dust color after allocation succeeds.
+  [Overlay contract](client/ui-compatibility-matrix.md#actor-health-overlays)
+- **AUTOMATED TESTED.** New source checks reproduced the resource pool
+  mismatch and missing guards. A production-excerpt probe verified normal
+  and expanded pools, death, missing controls, and visibility cleanup.
+- **CLIENT-TESTED pending.** Target a mob with expanded HP. Deal damage
+  through death. Compare its overhead and target bars.
+
+### B08#11. Legacy costume routes contain unused writes and item cases
+
+- **Partial report, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Remove
+  catalog mesh and skin writes that the legacy selector always overwrites
+  before mesh construction. Keep the imported renderer and native base
+  costume look order.
+  [Native base-costume evidence](../.agents/research/client748/inventory/costume-native-contract.md#base-costume-type-4-texture-selection-2026-12-09)
+- **STATICALLY VERIFIED.** The root, PT, and EN item lists have empty records
+  for 4378, 4382, 4417, 6301, and 6400. The Go catalog has no rows for those
+  IDs. The only legacy selector call excludes 6301 and 6400. Keep the
+  dormant case values and the native base renderer's HelmSkin behavior.
+- **AUTOMATED TESTED.** The ordering contract and published costume table
+  checks passed. The table covers 143 items, 135 renderers, and 187 textures.
+- **CLIENT-TESTED pending.** Equip and remove the Skeleton Set and one
+  imported costume. Compare the actor's appearance and cape.
+
+### B08#12. Travel effects and motion use unchecked intervals
+
+- **Partial report, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Field
+  speed inputs already use 1 through 7, and skin playback handles zero
+  frame intervals. The selection preview reads its speed from a local
+  record. Bound the calculated movement intervals before conversion.
+  Use positive intervals for dust, footprints, and haste.
+  [Animation timing contract](client/performance-and-visuals-plan.md#actor-skin-restoration-and-animation-timing)
+- **AUTOMATED TESTED.** The production-excerpt probe passed 884 combined
+  overlay and timing checks for B08#10 and B08#12. It compared ordinary
+  motion cadence with the legacy calculation and covered zero speed,
+  negative intervals, and a small positive divisor. ArchitectureTests
+  passed 3,201,789 checks. Release x86 and both WARP suites passed.
+- **CLIENT-TESTED pending.** Compare walking, running, and effects on foot
+  and while mounted. Include the character preview in the check.
+
+### B09#03. Iron Spear secondary player filters disagree
+
+- **Partial report, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Click,
+  movement, and automatic attacks share the player filter. Require PK cells
+  outside towns and exclude party members. With PK off, use a valid announced
+  enemy guild. The server resolves and authorizes the actual target.
+  [Combat contract](client/combat-control.md#iron-spear-secondary-player-filter)
+- **STATICALLY VERIFIED.** The old castle filter contains conflicting tests.
+  `g_bCastleWar` has no active producer that enables it, and `IsInCastleZone`
+  returns zero. The live city war uses the announced enemy guild.
+  [City-war evidence](../.agents/research/client748/flows/combat/skill-motion-and-secondary-targets.md#current-mapping)
+- **AUTOMATED TESTED.** Source checks cover all three attack paths. The
+  production-excerpt probe checks both cells, PK mode, party status, and
+  valid versus placeholder guild values. Six focused Go regressions passed.
+- **CLIENT-TESTED pending.** Attack by click, after movement, and through
+  C.C. Check party, town-boundary, and announced enemy-guild targets.
+
+### B09#04. Hit reactions leave HP bars stale or access absent controls
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Project the
+  resolved owner HP into both field bars outside air travel. Project normal
+  or expanded observer HP into the overhead and target bars. Skip missing
+  controls, remove the impossible negative test, and format unsigned vitals.
+  [Overlay contract](client/ui-compatibility-matrix.md#actor-health-overlays)
+- **AUTOMATED TESTED.** Six new source checks for this lot failed before the
+  changes. The corrected ArchitectureTests passed 3,201,792 checks. The
+  production-excerpt probe passed 1,038 combined cases, including missing
+  scenes and controls, air travel, wide HP, zero HP, and recovery. Release
+  x86 and both WARP gates passed. The verified executable is installed locally.
+- **CLIENT-TESTED pending.** Take a hit on foot and while mounted. Check
+  owner and observer bars when a target takes damage and dies.
+
+### B09#05. Golem skin 2 follows the original particle guard
+
+- **Native behavior verified.** The mesh-1 emitter requires skin 0. Both
+  examined 7.48 binaries exit before the internal skin-2 branch. The finding
+  identifies unreachable code in both builds. Preserve the Golem appearance.
+  [Instruction evidence](../.agents/research/client748/flows/world/golem-effect-variant.md)
+
+### B09#06. BM avatar afterimages use an unsigned interval
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. The six
+  layers subtract up to 20 milliseconds from the source interval. An unsigned
+  underflow can freeze a clone. A zero interval previously used the skin
+  animation fallback of 30 milliseconds. Clamp the clone interval to one
+  millisecond and keep all positive differences.
+  [Animation policy](../SOURCE/CLIENT/TMProject748/internal/game/entities/HumanVisualPolicy.h)
+- **AUTOMATED TESTED.** The source check failed before the fix. The new
+  checks cover all six layers and source intervals from 0 to 256 milliseconds.
+  The production excerpt preserves the animation cut, lifetime, scale, and
+  valid cadence. It also covers missing source and clone meshes.
+  [Afterimage regression](../SOURCE/CLIENT/TMProject748/tests/HumanStateSafetyTests.cpp)
+- **CLIENT-TESTED pending.** Trigger the BeastMaster avatar's third variant.
+  Check all six afterimages while standing, moving, and mounted.
+
+### B09#07. Effect deadlines wrap at the server tick boundary
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. A wrapped
+  deadline could play early or disappear at tick zero. Store a pending
+  deadline separately from its tick value. Keep strict playback after the
+  deadline and avatar completion after 1,250 milliseconds. Preserve the
+  local cast timestamp rule and follow-up spacing across the wrap.
+  [Effect clock](../SOURCE/CLIENT/TMProject748/internal/render/effects/core/EffectTiming.h)
+  [Cast scheduling](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneCombatPackets.cpp)
+- **AUTOMATED TESTED.** The source check failed before the fix. The new
+  cases cover a deadline at tick zero, the exact boundary, a double-hit delay,
+  and avatar completion across the wrap. In-game cadence remains pending.
+  [Effect timing regression](../SOURCE/CLIENT/TMProject748/tests/HumanStateSafetyTests.cpp)
+
+### B09#08. Optional effect meshes and billboards need local guards
+
+- **Confirmed in part, corrected locally.** `MODERNIZACAO_COMPATIVEL`.
+  The only `RenderEffect` caller already requires the body skin. Guard
+  the frame and hide paths that can reach optional skin and billboard fields.
+  Apply clone and attachment settings when the skin exists. Keep particle
+  emission and follow-ups active during a partial effect setup.
+  [Render entry](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanRender.cpp)
+  [Effect setup](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanEffects.cpp)
+  [Effect progression](../SOURCE/CLIENT/TMProject748/internal/render/effects/core/TMEffectSkinMesh.cpp)
+- **AUTOMATED TESTED.** The source check failed before the fix. ArchitectureTests
+  passed 3,201,798 checks. The production-excerpt probe passed 47 checks
+  for missing meshes and billboards, weapon resets, and BM afterimages.
+  Both WARP gates and Release x86 passed. The build is installed in the
+  repository client. The standalone WER gate remains pending.
+- **CLIENT-TESTED pending.** Check Soul, familiars, and Protector when
+  buff effects are hidden and enabled again. Repeat after graphics recovery.
+
+### B09#09. Mount setup assumes the rider mesh exists
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Apply the
+  rider's cape position when the body mesh exists. Preserve the mount
+  restore, scale, animation interval, and Fire Tiger flames.
+  [Mount setup](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanMounts.cpp)
+- **AUTOMATED TESTED.** The source check failed on the baseline. The
+  production excerpt covered all three cape positions, an absent rider
+  mesh, and dismount cleanup. Both WARP gates passed.
+  [Mount regression](../SOURCE/CLIENT/TMProject748/tests/HumanStateSafetyTests.cpp)
+- **CLIENT-TESTED pending.** Check the rider and cape for mount skin 20
+  and Fire Tiger. Dismount and repeat after graphics recovery.
+
+### B09#11. The Carry update copies the inventory array onto itself
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`.
+  The destination and source of the full-array copy alias. Remove that
+  copy. Keep the server item snapshot and projection through the active grid.
+  [Carry update](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanPackets.cpp)
+- **AUTOMATED TESTED.** The source check failed on the baseline. The
+  production excerpt set and cleared the first, middle, and final test
+  slots. Every other slot kept its bytes. The receive suite passed 295 checks.
+  [Carry regression](../SOURCE/CLIENT/TMProject748/tests/SceneDisconnectContractTests.cpp)
+- **CLIENT-TESTED pending.** Replace and clear items on different inventory
+  pages. Verify the cells and quantities.
+
+### B09#12. Guild and summon updates assume actor controls exist
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`.
+  Keep guild metadata and summon state when optional controls are absent.
+  Hide an existing badge when guild membership ends. Bind the badge in
+  the field when the shop sign is absent or hidden.
+  [Score and clan packets](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanPackets.cpp)
+  [Guild refresh](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanUI.cpp)
+- **AUTOMATED TESTED.** Two source checks failed on the baseline. The
+  production excerpt covered badge removal, shop visibility, scene types,
+  and summon updates with and without a name label. Release x86 passed and
+  the build is installed in the repository client.
+  [Control regression](../SOURCE/CLIENT/TMProject748/tests/HumanStateSafetyTests.cpp)
+- **CLIENT-TESTED pending.** Check a guild badge before, during, and after
+  a shop session. Verify the green summon border and guild removal.
+
+### B09#13. Actor packets assume field objects and compare a wrapping deadline
+
+- **Confirmed, corrected locally.** Classify as MODERNIZACAO_COMPATIVEL.
+  Reject destinations outside the active 4,096-cell world before an actor
+  applies movement, correction, or warp. Preserve the existing frame size.
+  [Action receiver](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanPackets.cpp)
+  [World dimensions](../SOURCE/SERVER/internal/model/terrain.go)
+- Check the scene type before accessing warp or visual-effect state. Skip
+  unavailable effect publications. Keep relocation, local mana, animation,
+  and air-move cleanup for valid warps. Clear the party list during actor
+  removal even when the local actor is absent.
+- Keep the date request tick separately from the unset state. Compare
+  elapsed server time at the existing one-hour boundary.
+- **AUTOMATED TESTED.** Five checks failed before correction. The excerpt
+  checks cover the world endpoints, affected action routes, and date
+  refresh across wrap, tick zero, and backwards clock adjustment.
+  A separate 130-check warp probe covered owner and observer positions,
+  hidden actors, missing effects, mana, camera, and air-move cleanup.
+  The Go wire suite and five server movement and arrival tests passed.
+  Release x86 passed and the build is installed in the repository client.
+- **CLIENT-TESTED pending.** Verify movement, a built-in portal and Illusion
+  from the owner and observer views. Verify party member removal.
+
+### B09#14. Actor whispers count the sender name twice
+
+- **Confirmed, corrected locally.** Classify as MODERNIZACAO_COMPATIVEL.
+  Apply the 55-byte limit to the formatted row. Preserve all tail bytes
+  when the encoding boundary falls before the row limit. Keep the separate
+  field handler's body limit, channel filters, and colors.
+  [Actor whisper](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanPackets.cpp)
+  [Shared rows](../SOURCE/CLIENT/TMProject748/internal/application/ChatListRows.h)
+- **AUTOMATED TESTED.** The source check failed before correction.
+  Production excerpts preserved text and colors at 54, 55, and 56 bytes
+  with the existing double-byte boundary rule.
+- **CLIENT-TESTED pending.** Send a whisper from a visible character near
+  the row limit. Check both rows and the PT accents.
+
+### B09#15. Character hover evaluates sound after changing hover state
+
+- **Confirmed, corrected locally.** Classify as MODERNIZACAO_COMPATIVEL.
+  Evaluate the entry from the previous hover state. Play sound 52 for the
+  selected actor outside the field when the sound is idle. Clear stale
+  self-hover on exit or close rejection. Include summon ID 1000 in priority.
+  [Actor hover](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanUI.cpp)
+- **AUTOMATED TESTED.** The source check failed before correction. The
+  production excerpt covered entry, steady hover, exit, an active sound,
+  close rejection, and field priority. Both WARP gates passed.
+- **CLIENT-TESTED pending.** Hover over a character preview, move away, and
+  return. Check the selection cue and target switching in the field.
+
+### B09#16. Common mesh label visibility and bar positions diverge
+
+- **Partially confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`.
+  Use separate HP and MP positions for common meshes. Hide both bars for
+  the hovered boss case. Share the final name, shop, mount, and guild rules
+  between both layouts.
+- **STATICALLY VERIFIED.** Both render paths already checked the mandatory
+  controls in `UpdateLabelPosition`. The guild panel stays optional. Limit
+  access to the layout methods to that entry point. Hide the complete label
+  set when an actor is hidden. Apply the same rule during timed chat updates.
+  [Layouts](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanUI.cpp)
+  [Chat visibility](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHuman.cpp)
+- **AUTOMATED TESTED.** ArchitectureTests passed 3,201,813 checks. Production
+  excerpts covered mounted and unmounted bars, shop signs, boss hover,
+  guild marks, and shadow detection. Both WARP gates passed.
+- **CLIENT-TESTED pending.** Test a common mesh on foot and mounted. Toggle
+  names. Check boss hover, a shop sign, and active chat during concealment.
+
+### B09#17. Overhead chat assumes a name label and unbounded text
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Guard the
+  input text, chat control, and timer. Measure the text actually assigned
+  to the chat control. Copy up to 255 bytes and terminate the string.
+  The guild scene guard was corrected in [B09#12](#b0912-guild-and-summon-updates-assume-actor-controls-exist).
+  [Overhead chat](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanUI.cpp)
+- **AUTOMATED TESTED.** The source check failed on the baseline. The
+  production excerpt passed absent input and control checks, the 40/41
+  byte sizing boundary, long input, and PT bytes. All 295 receive checks passed.
+- **CLIENT-TESTED pending.** Send short and long overhead messages in EN
+  and PT. Check the text, size, and display duration.
+
+### B09#18. Automatic physical pursuit lacks a step limit
+
+- **Confirmed bound gap, corrected locally.** `MODERNIZACAO_COMPATIVEL`.
+  Both attack paths use the same approach calculation. Reject negative
+  range and stop after 501 steps, the previous manual limit. Keep the
+  established distance metric and route validation.
+- **STATICALLY VERIFIED.** Current callers already require a local actor.
+  Both methods now guard the scene and that actor at entry.
+  [Physical pursuit](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanCombat.cpp)
+- **AUTOMATED TESTED.** The source checks passed. The production excerpt
+  matched the previous manual approach at 25,350 position and range
+  combinations. It also checked negative range and the 501/502-step boundary.
+- **CLIENT-TESTED pending.** Test click pursuit and C.C. against eligible
+  targets inside and outside attack range. Check Shift, fixed mode, and walls.
+
+### B09#19. Legacy death smoke blending on Intel adapters
+
+- **False positive for modern Intel GPUs.** The DXGI adapter classifier enables
+  the Intel override for named 810 and 82810 devices. Keep the class 44 smoke
+  blend and its named legacy exceptions.
+  [Adapter classifier](../SOURCE/CLIENT/TMProject748/internal/platform/windows/AdapterQuirks.h)
+  [Death effect](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanCombat.cpp)
+- **AUTOMATED TESTED.** The architecture suite distinguishes UHD and Iris Xe
+  from 82810 and checks the Savage4 flag.
+
+### B09#21. Hunter avatar effects lose their initial height offset
+
+- **Confirmed offset loss, corrected locally.** `MODERNIZACAO_COMPATIVEL`.
+  Keep both constructor heights. Use the mounted position on the horizontal
+  axes. Keep the live owner-follow and detached-origin rules.
+  [Hunter effect](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanEffects.cpp)
+  [Rotation update](../SOURCE/CLIENT/TMProject748/internal/render/effects/core/TMEffectMeshRotate.cpp)
+- **STATICALLY VERIFIED.** Heal events 27 and 29 use the same effect. Remove
+  the unused local variant. The effect constructor ignores its variant input.
+  [Heal constructor](../SOURCE/CLIENT/TMProject748/internal/render/effects/skills/TMSkillHeal.cpp)
+- **AUTOMATED TESTED.** The creation probe reproduced the second effect's
+  offset loss on foot and mounted. Both cases now retain the 1.5-unit offset.
+  The architecture suite and both WARP gates passed.
+- **CLIENT-TESTED pending.** Observe variant 1 on foot and mounted. Check the
+  initial emission and the orbit that follows. Check both heal events.
+
+### B09#22. Legacy Carnival Mount selects missing meshes
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Use a visual
+  table for the 82 supported selectors. Retain the full item ID path, the
+  merchant guard, and the existing effective values for the other selectors.
+  Preserve selector 44's fourth mesh and the separate previous refinement.
+  Keep unresolved original values at their current effective values.
+- **STATICALLY VERIFIED.** The owner and observer paths still use the selector.
+  Selector 41 referenced missing meshes `hs010120.msh` and `hs010220.msh`.
+  Use the available base horse with the same +13 glow as item 4220.
+  [Mount selection](client/port-748.md#kr-costume-mount-import-second-batch-2026-10-14)
+  [Legacy visual table](../SOURCE/CLIENT/TMProject748/internal/game/entities/HumanVisualPolicy.h)
+- **AUTOMATED TESTED.** The production excerpt compared 257 selectors and six
+  merchant states. All 1,539 other snapshots matched byte for byte. The three
+  accepted selector 41 cases used the fallback. The probe checked its assets.
+- **CLIENT-TESTED pending.** Use a replay that selects costume 41. Check the
+  horse body and glow on the owner and observer clients. Compare the full item
+  ID path and check selector 44's fourth part.
+
+### B09#23. Ground movement assumes the current scene is the field
+
+- **Confirmed defensive gap, corrected locally.** `MODERNIZACAO_COMPATIVEL`.
+  Clear pending ground input for a missing scene, a non-field scene, or a
+  foreign actor. Validate ownership before the field cast. Calculate speed
+  without a scene. Update the shared speed only for the local actor.
+  Remove the unused mount-death argument from every speed call.
+  [Ground movement](client/port-748.md#continuous-ground-clicks-at-short-range)
+- **STATICALLY VERIFIED.** The live caller already runs in the field.
+  Preserve route cadence, flying guards, skill approach, and score/UI order.
+- **AUTOMATED TESTED.** The production excerpts cover pending movement,
+  scene types, ownership, flying, route failures, and the exact cadence
+  boundary. The architecture suite passes the skill and movement checks.
+- **CLIENT-TESTED pending.** Hold a ground click, switch maps, and relog.
+  Check normal movement and speed on foot and mounted.
+
+### B09#24. RMB, Coin, and unbound equipment slots have distinct contracts
+
+- **RMB and grid cleanup already complete locally.** The receive boundary
+  rejects `0x1CF`. Slots 16 and 17 have no bound grid. Keep both structural
+  positions for authoritative `0x182` snapshots.
+  [RMB retirement](#b0110-regional-and-encode-handlers-have-no-active-flow)
+  [Unbound equipment grids](#b04b10-unbound-equipment-and-inventory-grids-duplicate-state)
+  [Single-slot update](client/port-748.md#single-slot-update-destination-validation)
+- **Coin removal is a false positive.** Stock 7.48 dispatches `0x3AF` to
+  the owner Gold update. Keep the reader and its 16-byte minimum. Validate
+  local ownership and dependencies before writing the balance.
+  `MODERNIZACAO_COMPATIVEL`.
+  [Coin evidence and limits](protocol/opcode-compatibility-matrix.md#native-coin-receive-compatibility)
+- **AUTOMATED TESTED.** The production excerpt checks missing dependencies,
+  preview, field, owner, and observer. The architecture suite keeps the size
+  checks and RMB rejection. The Go wire tests check the Gold snapshot bytes.
+- **CLIENT-TESTED pending.** Replay `0x3AF` on the field owner. Check the
+  balance and redraw. Use a shop or Carry update to check the Go Gold path.
+
+### B10#01. The castle-zone stub adds redundant tests
+
+- **Partially confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`.
+  The virtual helper returned zero for every actor. The current combat and
+  skill paths had 18 calls. Remove the helper and simplify those predicates.
+- **STATICALLY VERIFIED.** The packet `0x3AC` updates `g_bCastleWar2` for
+  Noatum. The audit does not establish broken Noatum combat. Keep the map
+  check in `IsInCastleZone2` and the coordinate and cape checks in
+  `TMHuman::MoveAttack`.
+  [Combat targeting](client/combat-control.md#iron-spear-secondary-player-filter)
+  [Saved native trace](../.agents/research/client748/flows/gameplay/source-todo-native-review.md)
+  [Noatum runtime](guild-wars.md#noatum-and-player-challenge-runtime)
+- **AUTOMATED TESTED.** The excerpt check accounts for all 18 call sites
+  and compares the simplified predicates at five war-state values. The
+  architecture and focused Go war and summon combat tests passed.
+- **CLIENT-TESTED pending.** Check normal PK targeting, announced enemy
+  guild targeting, and the Noatum phase transition in the field.
+
+### B10#05. A visible ship can lack its animated skin
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Advance
+  animation only when the ship is visible and its skin exists. Use the
+  frame tick until the timer manager is available.
+  [Ship frame update](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMShip.cpp#L61)
+- **AUTOMATED TESTED.** The production-method probe passed 72 combinations
+  of sector, visibility, skin, and timer state. The architecture and both
+  WARP gates passed.
+- **CLIENT-TESTED pending.** Check ship animation on entry and after
+  returning to its field.
+
+### B10#07. Ground-item methods can read outside the catalog
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. The packet
+  handler already rejects invalid definition IDs. Apply its `1..6499` rule
+  again at direct initialization, object setup, and rendering. Preserve
+  the previous valid item if a direct update has an invalid ID.
+- **STATICALLY VERIFIED.** Copy at most the fixed catalog name length and
+  terminate the display label. Bound the localized Coin label and keep its
+  existing amount conversion and resource key.
+  [Ground item presentation](client/performance-and-visuals-plan.md#native-ground-item-meshes-2026-11-26)
+  [Entity implementation](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMItem.cpp)
+- **AUTOMATED TESTED.** Production excerpts cover all 65,536 signed index
+  values at the three entry points and seven label cases. The architecture,
+  receive, ground-item packet, and WARP checks passed.
+- **CLIENT-TESTED pending.** Check a normal item name, a guild item name,
+  and a Coin bundle with a value above 255 in the field.
+
+### B10#08. Static field objects skip native fade and cull cases
+
+- **Partially confirmed, corrected locally.** `PARIDADE_NATIVA`. A flagged
+  object can fade in any field sector. Unflagged objects can fade in the
+  native sectors, with reverse culling when the camera check returns 2.
+  Require sector row 28 for both columns 13 and 14.
+- **STATICALLY VERIFIED.** Native dungeon emissive lighting uses the blended
+  red value for all three channels. The reported RGB defect is a false positive.
+  [Native fade and lighting trace](../.agents/research/client748/flows/gameplay/source-todo-native-review.md#static-object-and-ground-entity-follow-up)
+  [Static draw](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMObject.cpp)
+- **AUTOMATED TESTED.** The extracted fade and cull logic matched the native
+  decisions in 42,624 cases. The old predicate differed in 10,332 cases.
+  Release x86, ArchitectureTests, and both WARP gates passed.
+- **CLIENT-TESTED pending.** Rotate the camera around flagged scenery and
+  unflagged scenery in a native fade sector. Check the fade and visible faces.
+
+### B10#09. Overlapping ground-item and gate conditions
+
+- **Confirmed unreachable, corrected locally.** `MODERNIZACAO_COMPATIVEL`.
+  Remove the dead branches. Native grade 4 at refinement +10 uses the dye
+  path. Items 4026–4029 keep the glow for 4012–4050. Items 3447 and 3448
+  keep the placement for 3140–3550. Gate mesh 1749 skips hover geometry.
+  [Native item and gate trace](../.agents/research/client748/flows/gameplay/source-todo-native-review.md#static-object-and-ground-entity-follow-up)
+  [Items](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMItem.cpp)
+  [Gates](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMGate.cpp)
+- **AUTOMATED TESTED.** The old and new placement and refinement excerpts
+  agreed in all 48,210 comparisons. The gate hover contract and both WARP
+  gates passed.
+- **CLIENT-TESTED pending.** Check ground-item placement and glow and hover
+  gates that use meshes 1749 and 2784.
+
+### B10#10. Gate and cannon defaults and ambient mesh restoration
+
+- **Partially confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`.
+  Start gates closed with their normal geometry. Initialize the cannon's
+  direction to its zero-heading values. Apply the original scale and frame
+  period when fish or butterfly restoration creates a skin.
+- **STATICALLY VERIFIED.** The butterfly start vector already initializes
+  all coordinates to zero through `TMVector3`. The skin resource restore
+  preserves the scale and frame period on existing skins.
+  [Fish](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMFish.cpp)
+  [Butterfly](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMButterFly.cpp)
+- **AUTOMATED TESTED.** The production excerpts reproduced seven old
+  first-restore failures. All 18 creation and restore scenarios passed,
+  including repeated restoration of the same skin. ArchitectureTests
+  and both WARP gates passed.
+- **CLIENT-TESTED pending.** Observe fish and butterflies after field graphics
+  recovery. Check a closed gate and the first cannon shot after field entry.
+
+### B10#04. Fish and ship draws change subsequent draws
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Scope the
+  fish alpha reference and ship blend enable. Also restore the fog slot
+  set by the skin render. Draw both skins with their existing local values.
+  [Fish](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMFish.cpp)
+  [Ship](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMShip.cpp)
+  [Skin draw](../SOURCE/CLIENT/TMProject748/internal/render/mesh/TMSkinMesh.cpp)
+- **AUTOMATED TESTED.** The extracted fish and ship draws failed state
+  restoration before the fix. They now preserve the incoming values for
+  successful draws and skipped ambient draws. Both WARP gates passed.
+  ArchitectureTests passed 3,202,316 checks. SocketReceiveTests passed 295.
+  [Render source contracts](../SOURCE/CLIENT/TMProject748/tests/SceneDisconnectContractTests.cpp)
+- **CLIENT-TESTED pending.** Observe fish, ships, and nearby transparent
+  effects in the same field.
+- The [explicit ambient skin pass](#b1012-ambient-skins-use-implicit-render-state)
+  supersedes the scoped slots for these two entities.
+
+### B10#12. Ambient skins use implicit render state
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Pass
+  blend, depth, and alpha cutout to the DX11 skin draw. Keep fish cutout
+  at 0xAA, ship blend opaque, and butterfly type 2 depth writes enabled
+  when depth testing is enabled.
+- **STATICALLY VERIFIED.** Every resolution entry in `NewApp` passes 32
+  bits into the active render device. The skin cutout uses the comparison
+  mode and preserves its texture exceptions. The explicit draws skip the
+  shared fog slot write. Other skins still inherit their established state.
+  [Ambient skin contract](client/performance-and-visuals-plan.md#native-animated-world-objects-2026-11-26)
+  [Skin draw](../SOURCE/CLIENT/TMProject748/internal/render/d3d11/FrameRenderer11.cpp)
+- **AUTOMATED TESTED.** The production WARP adapter rendered identical pixels
+  with equivalent inherited and explicit passes. The next draw used its own
+  state. All incoming slots matched after the draws. The Release x86 build,
+  architecture tests, receive tests, and two WARP gates passed.
+- **CLIENT-TESTED pending.** Observe fish, both butterfly blend modes,
+  ships, and nearby effects in the field.
+
+### B10#14. Legacy adapter branches in world entities
+
+- **Confirmed cleanup, corrected locally.** `MODERNIZACAO_COMPATIVEL`.
+  Use smooth additive color on the projectile, default cannon smoke, and
+  the standard ground-item refinement and dye operations.
+- **STATICALLY VERIFIED.** Device creation requires feature level 11_0.
+  DXGI classifies the actual adapter after device creation. Other renderer
+  consumers still read the adapter flags through their existing contracts.
+  [Device creation](../SOURCE/CLIENT/TMProject748/internal/platform/windows/WindowDevice11.cpp)
+  [Ground-item layers](../SOURCE/CLIENT/TMProject748/internal/game/entities/GroundItemPresentation.h)
+- **AUTOMATED TESTED.** The ground-item policy matched the former standard
+  path in 16,777,216 grade and legend cases. The field fixture passed on
+  WARP and Intel Iris Xe, including projectile and dye draws.
+- **CLIENT-TESTED pending.** Observe a colored projectile, cannon fire,
+  and refined and dyed items on the ground.
+
+### B15#10–11. The DX11 draws translate legacy state values
+
+- **STATICALLY VERIFIED.** The state setter stores values in memory.
+  DrawSkin translates blend, depth, and alpha inputs for DX11. The
+  skin scope restores the modified slots. Fog uses the scene flag.
+  [State setter](../SOURCE/CLIENT/TMProject748/internal/platform/windows/RenderDeviceState.cpp#L13)
+  [Skin draw](../SOURCE/CLIENT/TMProject748/internal/render/d3d11/FrameRenderer11.cpp#L976)
+  [State scope](../SOURCE/CLIENT/TMProject748/internal/platform/windows/RenderStateScope.h#L30)
+  [Fog disposition](#b1305-dx11-consumes-the-shared-fog-render-state)
+- **STATICALLY VERIFIED.** The shade and rotating mesh translate all
+  three winding modes into their DX11 draw styles. The requested
+  argument changes are refactors. No visual defect was established.
+  [Shade](../SOURCE/CLIENT/TMProject748/internal/render/effects/core/TMShade.cpp#L215)
+  [Rotating mesh](../SOURCE/CLIENT/TMProject748/internal/render/effects/core/TMEffectMeshRotate.cpp#L120)
+
+### B15#12. The rotating mesh uses bounded inputs in active paths
+
+- **STATICALLY VERIFIED, partial.** The derived radius shadows the base
+  radius. Both initialize to 1.0 and the derived member has no later
+  writer. The two constructor periods are 1,000 and 2,000 ms.
+  [Base radius](../SOURCE/CLIENT/TMProject748/internal/render/effects/core/TMEffect.cpp#L9)
+  [Rotating mesh](../SOURCE/CLIENT/TMProject748/internal/render/effects/core/TMEffectMeshRotate.cpp#L15)
+- **STATICALLY VERIFIED.** The bone path uses the default alpha mode.
+  Bright type 1 bypasses the sine fade. The bright type 2 producer
+  sets scale 6.5 with mesh index -1. The mesh lookup rejects the
+  index before the fade can run. Preserve these active paths.
+  [Bone](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHuman.cpp#L1334)
+  [Soul](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanEffects.cpp#L950)
+  [Timed effect](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanEffects.cpp#L2535)
+
+### B15#13. Level-up callers use only three effect types
+
+- **STATICALLY VERIFIED, disproved for current callers.** Six creation
+  sites pass constants 0, 1, or 2. The signed remainder retains
+  those values. A negative lookup index requires an unsupported caller.
+  [Constructor](../SOURCE/CLIENT/TMProject748/internal/render/effects/core/TMEffectLevelUp.cpp#L15)
+  [Type 0](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanPackets.cpp#L498)
+  [Type 1](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanEffects.cpp#L2010)
+  [Type 2](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneCombatPackets.cpp#L1752)
+
+### B15#14. The sword swing index fits after unsigned division
+
+- **STATICALLY VERIFIED, disproved.** Dividing the largest unsigned
+  32-bit value by 100 gives 42,949,672 before conversion to int.
+  Active swing age is at most 1,500 ms and the lowest nonzero
+  frame rate is 1. Their scaled term is at most 45,000.
+  The existing limit of 47 protects the matrix lookup.
+  [Attack expiry](../SOURCE/CLIENT/TMProject748/internal/render/effects/core/TMEffectSWSwing.cpp#L212)
+  [Matrix lookup](../SOURCE/CLIENT/TMProject748/internal/render/effects/core/TMEffectSWSwing.cpp#L561)
+
+### B15#15. Hidden rain can create splashes and billboard visibility uses the previous radius
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Rain
+  spawning uses the same visibility condition as its draw and audio.
+  Hidden drops continue to recycle. Existing splashes can finish
+  their 700 ms lifetime. The billboard computes its current radius
+  before it updates visibility.
+  [Rain presentation](../SOURCE/CLIENT/TMProject748/internal/render/effects/core/TMRain.cpp#L67)
+  [Splash gate](../SOURCE/CLIENT/TMProject748/internal/render/effects/core/TMRain.cpp#L134)
+  [Billboard radius](../SOURCE/CLIENT/TMProject748/internal/render/effects/core/TMEffectBillBoard2.cpp#L187)
+- **AUTOMATED TESTED.** The old excerpt spawned a splash in all three
+  hide modes. The corrected excerpt suppressed new splashes in each
+  mode and preserved drop recycling, visible splashes, water height,
+  indoor and area filtering, and inactive timing. ArchitectureTests
+  checks the radius order. Release x86 and both WARP gates passed.
+- **CLIENT-TESTED pending.** Verify rain and audio through idle and
+  background transitions in the field.
+
+### B15#16. The weather presentation header was absent from the project
+
+- **Confirmed, corrected locally.** Added the existing header to the
+  project and its Internal Render filter.
+  [Project](../SOURCE/CLIENT/TMProject748/TMProject748.vcxproj#L266)
+  [Filter](../SOURCE/CLIENT/TMProject748/TMProject748.vcxproj.filters#L547)
+- **AUTOMATED TESTED.** XML checks verified one declaration in each
+  file and confirmed the header exists. Release x86 built successfully.
+
+### B15#17. Type 15 billboards can use an undefined rotation angle
+
+- **Partial, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Human
+  attack effects create type 15 billboards with camera alignment off.
+  The orbit path supplied position and yaw, then read an unset angle
+  for a second rotation. Apply the progress-based spin for type 14.
+  Type 15 keeps its base yaw and orbit. Type 13 keeps its base yaw.
+  [Billboard creation](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanAnimation.cpp#L1030)
+  [Billboard transform](../SOURCE/CLIENT/TMProject748/internal/render/effects/core/TMEffectBillBoard.cpp#L501)
+- **AUTOMATED TESTED.** The prior transform failed with a seeded NaN.
+  The corrected transform keeps the expected matrix for types 13, 14,
+  and 15. The probe also preserves the orbit displacement.
+  ArchitectureTests, Release x86, and both WARP gates passed.
+  [Permanent source check](../SOURCE/CLIENT/TMProject748/tests/EffectSafetyTests.cpp)
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. A timed
+  shade with no creation clock starts on its first update. It uses the
+  supplied frame time when the timer is absent. Tick zero stays valid.
+  Startup creates the timer before the object manager. Teardown retains
+  it until the object manager releases its effects.
+  [Shade update](../SOURCE/CLIENT/TMProject748/internal/render/effects/core/TMShade.cpp#L247)
+  [Timer and object owner](../SOURCE/CLIENT/TMProject748/internal/app/scenes/NewApp.cpp#L415)
+- **AUTOMATED TESTED.** The shade probe covers the active clock,
+  missing clock, zero tick, wrap, exact expiry, and persistent shadows.
+  Remove the billboard camera rotation that the next matrix call replaced.
+- **STATICALLY VERIFIED, cleanup applied.** Keep the particle's random draw.
+  Remove the write-only velocity and slope, unused mesh pointer, and redundant
+  particle render override. Each beam caller supplied equal widths. Pass one
+  width and keep the same geometry for both quads. Retain the level-up variants,
+  dust material output, and shade clock. Remove redundant shade index zeroing.
+  [Particle updates](../SOURCE/CLIENT/TMProject748/internal/render/effects/core/TMEffectParticle.cpp#L55)
+  [Beam quads](../SOURCE/CLIENT/TMProject748/internal/render/effects/core/TMEffectBillBoard3.cpp)
+- **AUTOMATED TESTED.** The comparison matched 60 shade cases and 24 beam
+  cases. ArchitectureTests passed 3,202,314 checks. Release x86 and both WARP
+  gates passed. Verify attack and shade presentation in the game client.
+
+### B15#18. Sword trail scratch values and the skin effect angle
+
+- **STATICALLY VERIFIED, cleanup applied.** Remove the unused color setter,
+  scratch matrices, indices, and interpolation. Keep the live rotations,
+  trail vertices, and timed emissions.
+  [Trail update](../SOURCE/CLIENT/TMProject748/internal/render/effects/core/TMEffectSWSwing.cpp)
+- **Partial, cleanup applied.** The skin effect supplies its own heading and
+  updates the base angle through `SetAngle`. Keep both roles. Keep the random
+  draw that sets the sequence for later particles. Remove unused locals and
+  members.
+  [Skin effect frame](../SOURCE/CLIENT/TMProject748/internal/render/effects/core/TMEffectSkinMesh.cpp#L498)
+  [Base angle setter](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMObject.cpp#L52)
+- **AUTOMATED TESTED.** The source comparison matched the live trail
+  statements and random call order. Release x86, ArchitectureTests, and both
+  WARP gates passed. Observe the trail and skin particles in the game client.
+
+### B07b#07. The crystal appearance header shares packet values
+
+- **STATICALLY VERIFIED, proposed move rejected.** The header holds the three
+  face IDs from CreateMob and the skill and motion values from the Crystal's
+  attack packet. The client uses those values to identify the correct actor
+  and pulse. Keep the header with the wire contracts.
+  [Client packet checks](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneCombatPackets.cpp#L1400)
+  [Server values](../SOURCE/SERVER/internal/game/corrupted_crystal.go#L17)
+- **AUTOMATED TESTED.** The focused Go Crystal suite and the client
+  architecture checks passed. The pulse test checks the encoded skill and
+  motion. Client compile-time checks cover the three face IDs and scales.
+  [Go pulse test](../SOURCE/SERVER/internal/game/corrupted_crystal_test.go#L305)
+  [Client appearance test](../SOURCE/CLIENT/TMProject748/tests/RuntimeAssetLimitsTests.cpp#L37)
+
+### B07b#03. Hometown binding uses confirmed server positions
+
+- **Confirmed, compatibility retained.** The active client uses no sender for
+  `0x291`. Keep its header and layout check for the notification that Go still
+  accepts. Confirmed movement and teleports already bind the hometown.
+  [Wire contract](wire-opcode-catalog.md)
+  [Field history](client/port-748.md#october-7-field-compatibility-follow-up)
+- **AUTOMATED TESTED.** Four Go tests passed. They cover confirmed position,
+  duplicate notifications, reload, recall, teleport settlement, and rollback.
+  [Hometown tests](../SOURCE/SERVER/internal/game/home_city_test.go)
+  [Notification tests](../SOURCE/SERVER/internal/game/handlers_coverage_test.go)
+
+### B07b#04. Migration tickets preserve their existing numeric prefix grammar
+
+- **Compatibility retained.** The client parses a bounded `*%d` prefix
+  and retains the opaque suffix. A regression explicitly accepts a sign and
+  whitespace there. Chat uses a separate strict decimal parser. Keep the
+  positive channel and capacity checks on both paths.
+  [Parser](../SOURCE/CLIENT/TMProject748/internal/wire/ServerMigrationPacket.h)
+  [Regression](../SOURCE/CLIENT/TMProject748/tests/ReceivedPacketDispatchMessagesAndServerListTests.cpp)
+
+### B07b#05. Bet increments use bounded amounts
+
+- **Partial.** The sole live caller starts at 1,000. Its signed steps have
+  a magnitude of at most 100,000. The bet stays within 1,000 through 1,000,000,
+  so the addition fits. If the wallet decreases below the selection, an
+  increase preserves that selection. A decrease still works. Submission
+  checks both the bet range and the current balance before sending.
+  [Adjustment](../SOURCE/CLIENT/TMProject748/internal/wire/GamblePacket.h)
+  [Submission](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneEvents.cpp)
+- **AUTOMATED TESTED.** The probe ran 35,000 input combinations across all
+  selectable bets, actual button steps, and representative balances. It also
+  checked both buttons after a wallet decrease.
+
+### B07b#06. Live packet contracts had unused declarations
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Route the
+  war letters through the shared prompt mapping. Assert the ground-item
+  removal packet size and ID offset against the live packet structure.
+  [War letter routing](../SOURCE/CLIENT/TMProject748/internal/ui/SGridInput.cpp#L777)
+  [Ground item layout](../SOURCE/CLIENT/TMProject748/internal/core/BasedefLimits.h#L122)
+- **AUTOMATED TESTED.** All signed 16-bit item indices preserve prompt
+  selection and the generic item-use result, including an absent owner and
+  a failed use. The server wire suite and focused war letter and ground item
+  tests passed. Client architecture and socket receive checks passed.
+
+### B01#20. Scene locals and redundant resource branches
+
+- **Confirmed in part, corrected locally.** `MODERNIZACAO_COMPATIVEL`.
+  Limit terrain scratch storage to its owner. Keep the height comparison
+  and share the optional minimap tint. Remove unreachable allocation checks
+  and redundant message branches. Keep resource rollback on allocation failure.
+  [Terrain scene](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMSceneGround.cpp)
+  [Resource loading](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMSceneResources.cpp)
+- **STATICALLY VERIFIED.** The discarded timer result still updates the
+  clock and can report drift. Keep the call and the local weather date.
+  Remove unused locals, headers, and the duplicate login opcode check.
+  [Group list](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMSelectServerScene.cpp)
+  [Clock update](../SOURCE/CLIENT/TMProject748/internal/platform/windows/TimerManager.cpp#L27)
+- **AUTOMATED TESTED.** The production excerpt comparison preserves dungeon
+  and world warp effects, optional panels, help colors, and class queries.
+  Release x86 and ArchitectureTests passed after moving the date declaration.
+  SocketReceiveTests and both WARP gates passed.
+
+### B01#19. Unused scene members and live camera triggers
+
+- **Confirmed in part, corrected locally.** `MODERNIZACAO_COMPATIVEL`.
+  Remove state with zero readers and three permanently hidden text controls.
+  Keep the active IME controls, resource captions, and server packet scene ID.
+  [Shared scene](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMScene.cpp)
+  [Character selection](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMSelectCharScene.cpp)
+- **STATICALLY VERIFIED.** The active character panel permits dragging.
+  Closing it can preserve the dragged position. Keep the camera triggers
+  and their clock updates. The probe reaches the lower trigger coordinate
+  at a 900-pixel viewport with UI scale 1.1.
+  [Panel drag](../SOURCE/CLIENT/TMProject748/internal/ui/controls/SPanel.cpp#L46)
+  [Selection input](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMSelectCharSceneInput.cpp#L634)
+- **CLIENT-TESTED pending.** Select a character, drag and close its detail
+  panel, then select another. Verify the camera, IME, and login notices.
+
+### B14#20. Sun update overload and unused visibility field
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Remove the
+  uncalled parameterless overload and unused visibility field. Scene traversal
+  uses the inherited timed update. The sun still renders its flare chain.
+  [Sun scene element](../SOURCE/CLIENT/TMProject748/internal/render/world/sky/TMSun.h)
+- **AUTOMATED TESTED.** Both WARP gates passed. The field suite drew the sun
+  flare at both tested times. Physical client acceptance remains pending.
+
+### B14#22. Terrain and world code retains unused state
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Remove the
+  overwritten render bounds and unused world state. This removes 2 KiB
+  from each ground instance. Use the 97 configured terrain attachment
+  rules directly. Other fields still require both neighbor files per side.
+  [Render bounds](../SOURCE/CLIENT/TMProject748/internal/render/world/terrain/TMGroundRender.cpp)
+  [Terrain attachment](../SOURCE/CLIENT/TMProject748/internal/render/world/terrain/TMGroundAttach.cpp)
+- **AUTOMATED TESTED.** All 623,700 render window comparisons and 256 mask
+  cases matched. The 7,857 configured attachment cases made no file queries.
+  All 405 fallback cases preserved queries and flags. ArchitectureTests and
+  both WARP gates passed. Rollback still checks tiles, normals, links, and
+  candidate disposal.
+  [Scene rollback](../SOURCE/CLIENT/TMProject748/tests/SceneDisconnectContractTests.cpp)
+- **CLIENT-TESTED pending.** Cross a sector border and pan at maximum zoom.
+
+### B14#21. The type 10 house draw has no producer
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Remove the
+  unassigned type 10 render branch and unused ground height. Keep the
+  draw paths for regular buildings and type 11.
+  [Object loader](../SOURCE/CLIENT/TMProject748/internal/render/world/objects/TMObjectContainer.cpp)
+  [House renderer](../SOURCE/CLIENT/TMProject748/internal/render/world/terrain/TMHouse.cpp)
+- **AUTOMATED TESTED.** All 65,536 loader inputs excluded house type 10.
+  Release x86 and both WARP gates passed. Physical client acceptance is pending.
+
+### B17#17. Merchant quotes and immutable item footprints
+
+- **Partial report, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Freeze
+  the eight item footprints and remove unused native sale includes. Keep
+  the native volatile effect assertion and the active server quote preview.
+  [Item grid](../SOURCE/CLIENT/TMProject748/internal/ui/SGrid.h)
+  [Server quote](../SOURCE/CLIENT/TMProject748/internal/ui/ServerSaleQuote.h)
+- **AUTOMATED TESTED.** All eight footprint pairs matched. The grid, quote,
+  and focused Go sale and tax tests passed. Shop acceptance is pending.
+  [Grid tests](../SOURCE/CLIENT/TMProject748/tests/GridInsertionTests.cpp)
+
+### B16#06. Skill visuals can impact early or move backward
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. A server
+  clock step backward could end a visual early, create an early impact,
+  or produce negative flight progress. Use elapsed time in the seventeen
+  named skill effects. The Fire controller already used elapsed time
+  for expiry. Its repeat emissions now use the same clock rules.
+  [Clock helpers](../SOURCE/CLIENT/TMProject748/internal/render/effects/core/EffectTiming.h)
+  [Combat effect callers](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanEffects.cpp)
+- **STATICALLY VERIFIED.** Bash, Double Swing and Ice Spear retain their
+  impact boundaries. Magic Arrow stays at its origin when the clock
+  crosses before launch. Town Portal clamps billboard height before
+  creation. Repeat emissions preserve the initial delay and the exclusive
+  interval after each emission.
+  [Double Swing](../SOURCE/CLIENT/TMProject748/internal/render/effects/skills/TMSkillDoubleSwing.cpp)
+  [Magic Arrow](../SOURCE/CLIENT/TMProject748/internal/render/effects/skills/TMSkillMagicArrow.cpp)
+- **AUTOMATED TESTED.** The probe ran the seventeen production update
+  methods with controlled time and stand-ins for rendering and scene
+  nodes. HEAD failed 23 of 30 checks. All 30 passed after correction.
+  ArchitectureTests passed 3,196,499 checks. Release x86 and both WARP
+  gates passed.
+- **CLIENT-TESTED pending.** Verify impact timing, projectile travel,
+  and portal height during field play with controlled clock corrections.
+
+### B16#07. Skill effect scene references and terrain lookup
+
+- **Partial.** `MODERNIZACAO_COMPATIVEL`. Freeze Blade and Explosion2
+  used unnecessary downcasts for `TMScene::GroundGetMask`. Both call the
+  base method directly. Explosion2 keeps its existing scene check.
+  [Freeze Blade](../SOURCE/CLIENT/TMProject748/internal/render/effects/skills/TMSkillFreezeBlade.cpp)
+  [Explosion2](../SOURCE/CLIENT/TMProject748/internal/render/effects/skills/TMSkillExplosion2.cpp)
+- **STATICALLY VERIFIED.** `TMScene` creates the effect container before
+  the manager publishes the scene. Frame dispatch requires an active
+  scene and stops as soon as a callback replaces it. The teardown call
+  to `EffectFrameMove` counts nodes without calling their update methods.
+  No path with an absent scene or container was found in the named
+  constructors and updates. Keep their current dispatch guards.
+  [Object manager](../SOURCE/CLIENT/TMProject748/internal/core/ObjectManager.cpp)
+  [Scene setup and teardown](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMScene.cpp)
+- **AUTOMATED TESTED.** Release x86 and both WARP gates passed.
+- **CLIENT-TESTED pending.** Verify the two effects on uneven terrain.
+
+### B16#03. Instant Meteor Storm emits a projectile trail
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Levels 9
+  and 10 fell through to the projectile path after impact and deferred
+  removal. The skill 104 bomb creates a level 10 effect. Return after
+  removal so the controller creates no further particles.
+  [Attack dispatch](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneCombatPackets.cpp)
+  [Meteor update](../SOURCE/CLIENT/TMProject748/internal/render/effects/skills/TMSkillMeteorStorm.cpp)
+- **AUTOMATED TESTED.** The probe compiled the production update with
+  the real emission clock and stand-ins for scene, particles, and impact.
+  The previous update failed four of eight cases. The new update passed
+  all eight, including ordinary trails and expiry. ArchitectureTests
+  passed 3,196,500 checks. Release x86 and both WARP gates passed.
+- **CLIENT-TESTED pending.** Verify the skill 104 bomb impact and the
+  ordinary Meteor Storm trail in the field.
+
+### B16#05. Meteor Storm quadrant interval differs from adjacent quadrants
+
+- **Partial.** `MODERNIZACAO_COMPATIVEL`. The 2,120 ms value is an emission
+  interval. Rename the field to state its role and unit. An 800 ms
+  lifetime limits this quadrant to its first emission.
+- **STATICALLY VERIFIED.** Two native 7.48 binaries create the center
+  explosion with a 210 ms interval. Their branches do not create the
+  four quadrant explosions used by the active source. The intended
+  quadrant cadence remains unresolved. Preserve all five intervals.
+  [Native observations](../.agents/research/client748/flows/combat/player-reported-skill-effects.md#level-2-impact-cadence)
+
+### B13#10. Mesh loader failures can change active mask data
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Read the
+  complete mask table and checksum into temporary storage. Verify the
+  wrapping checksum before decoding and replacing the active table.
+  Reject a missing or incomplete animation index before selecting clips.
+  Log the affected file and failure. Startup retains its existing alert.
+  [Mesh loader](../SOURCE/CLIENT/TMProject748/internal/render/mesh/MeshManager.cpp)
+  [Startup handler](../SOURCE/CLIENT/TMProject748/internal/app/scenes/NewApp.cpp)
+- **STATICALLY VERIFIED.** The previous loader changed the active mask
+  table before detecting a checksum mismatch. A zero checksum cannot
+  match the checksum range for a zero-padded 4,096-mask table. The
+  installed animation index points to real clips that the all-zero
+  table skips. The only current `LoadCommonMesh` caller already checked
+  indices. The direct entry now rejects invalid indices before slot access.
+- **AUTOMATED TESTED.** The focused probe compiled the production loader
+  methods and passed 20 cases. The previous methods failed seven of the
+  19 comparable cases. The shipped assets load with identical decoded
+  mask bytes. Tests cover short rows and checksums, missing files,
+  rejection without state changes, recovery, and mesh slot boundaries.
+  ArchitectureTests passed 3,196,503 checks. Release x86 and both WARP
+  gates passed.
+- **CLIENT-TESTED pending.** Verify normal startup and animated actors
+  on the installed candidate.
+
+### B13#03. Skeleton 44 emissive pulse jumps after its first draw
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Use the
+  shared elapsed-age clock for the 3,000 ms pulse. Preserve the emissive
+  range and update the material before the draw.
+  [Skin render](../SOURCE/CLIENT/TMProject748/internal/render/mesh/TMSkinMesh.cpp)
+- **STATICALLY VERIFIED.** Both native 7.48 binaries use a reversed
+  unsigned tick difference. At one millisecond it wraps to phase 2,295.
+  The DX11 draw consumes this material's emissive RGB.
+  [Native evidence](../.agents/research/client748/flows/world/skin-pulse-root-transform.md)
+- **AUTOMATED TESTED.** The render method probe passed 14 phase samples,
+  including tick zero, a full cycle, tick wrap, and a backward clock
+  correction. The previous method diverged in 10 samples.
+  ArchitectureTests passed 3,196,505 checks. Release x86 and both WARP
+  gates passed.
+- **CLIENT-TESTED pending.** Observe `mesh\bl01` from its first draw
+  across one or more complete pulses.
+
+### B13#04. Skeleton 48 scale calculation is discarded
+
+- **Confirmed dead calculation, removed locally.** `MODERNIZACAO_COMPATIVEL`.
+  Keep the translation set before skeleton selection. Use the existing
+  instance scale in the ordinary root transform.
+  [Skin render](../SOURCE/CLIENT/TMProject748/internal/render/mesh/TMSkinMesh.cpp)
+- **STATICALLY VERIFIED.** The following translation and rotation
+  overwrote both matrices that received factor 0.85. Both native
+  7.48 executables use the caller's scale on the ordinary path.
+  [Native evidence](../.agents/research/client748/flows/world/skin-pulse-root-transform.md)
+- **AUTOMATED TESTED.** The previous and current render methods produced
+  identical results in 112 transform comparisons with matrix stand-ins.
+  These cover skeleton 48, the skeleton 47 override, the protected
+  skeleton 45 clips, and the base-matrix path. Release x86,
+  ArchitectureTests, and both WARP gates passed.
+- **CLIENT-TESTED pending.** Check `mesh\CP01` placement and scale
+  through its usual render paths.
+
+### B13#05. DX11 consumes the shared fog render state
+
+- **Partial, retain the write.** The DX11 skin and equipment draws read
+  the device fog flag directly. The render-state write also updates the
+  mirror used by the ground, lit-effect, and inherited-effect draw paths.
+  Confirm draw-order isolation before removing the write.
+  [Skin render](../SOURCE/CLIENT/TMProject748/internal/render/mesh/TMSkinMesh.cpp)
+  [DX11 consumers](../SOURCE/CLIENT/TMProject748/internal/render/d3d11/FrameRenderer11.cpp)
+
+### B13#06–08. Mesh format names and retired device helpers
+
+- **B13#06, corrected locally.** Use `msa_load::NormalUvFvf` for
+  position, normal, and one UV set. The format value stays 274 and the
+  stride check stays eight floats. The focused probe verifies the value.
+  [Mesh format](../SOURCE/CLIENT/TMProject748/internal/render/mesh/MsaLoad.h#L16)
+  [Native geometry](../SOURCE/CLIENT/TMProject748/internal/render/mesh/TMMesh.cpp#L179)
+- **B13#07, corrected locally.** Remove the mesh manager's no-op
+  restore method and its two calls. No subclass overrides it. Startup
+  still checks native device, texture, font, and mesh initialization.
+  [Device startup](../SOURCE/CLIENT/TMProject748/internal/platform/windows/RenderDevice.cpp#L153)
+- **B13#08, cleanup.** The scoped restore, COM buffer loader, and UV
+  buffer predicate have test calls. Native mesh paths use CPU data and
+  DX11 resources. Retire those helpers with their obsolete test fixtures
+  as a separate cleanup change.
+  [COM fixture](../SOURCE/CLIENT/TMProject748/tests/AuditSafetyTests.cpp#L103)
+  [Restore and UV fixtures](../SOURCE/CLIENT/TMProject748/tests/DeviceResourceSafetyTests.cpp#L270)
+
+### B13#09. Three active mesh headers were absent from the project
+
+- **Confirmed, corrected locally.** Register `ApprenticeMantleTint.h`,
+  `NativeMountGlow.h`, and `RefinementGlowTexture.h` in the project and
+  the Internal Render filter.
+  [Project entries](../SOURCE/CLIENT/TMProject748/TMProject748.vcxproj#L720)
+- **AUTOMATED TESTED.** XML checks found each existing header once in
+  both files. Release x86 and both WARP suites passed.
+
+### B13#12. Skin bounds metadata and the swing skeleton guard
+
+- **Partial, keep the current behavior.** B13#02 already checks both
+  skeleton bounds before reading the hand table. The `.msh` loader
+  leaves the positive constructor value on all-negative axes. A scan
+  found 213 X axes, 249 Y axes, and 128 Z axes in the 1,597 shipped
+  skin files. The minimum already supplies the largest magnitude on
+  these axes. The review found no draw or picking consumer of those
+  skin maximums. The common mesh maximums have separate consumers.
+  [Skin loader](../SOURCE/CLIENT/TMProject748/internal/render/mesh/CMesh.cpp)
+  [Swing lifetime correction](#b1302-deferred-weapon-trails-retain-a-skin-mesh-pointer)
+
+### B13#13. Static mesh loads can publish invalid geometry
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Validate
+  indices and referenced positions before moving geometry into the mesh.
+  Exclude unreferenced non-finite positions from bounds. Use the existing
+  load failure path to clear geometry and avoid publishing a cache entry.
+  [Loader](../SOURCE/CLIENT/TMProject748/internal/render/mesh/TMMesh.cpp)
+  [Geometry validation](../SOURCE/CLIENT/TMProject748/internal/render/mesh/MsaLoad.h)
+  [Cache](../SOURCE/CLIENT/TMProject748/internal/render/mesh/MeshManager.cpp)
+- **STATICALLY VERIFIED.** The previous loader validated range spans.
+  DX11 indexes the uploaded vertex buffer directly. `hs1001.msa`
+  and `jwal21.msa` contain one and two unused non-finite vertices,
+  respectively. Rejecting all such vertices would discard both meshes.
+  [DX11 indexed draw](../SOURCE/CLIENT/TMProject748/internal/render/d3d11/TexturedDraw11.cpp)
+- **AUTOMATED TESTED.** The focused fixture covers an index equal to
+  vertex count, referenced NaN and infinity, and unused positions.
+  The production bounds routine accepted 1,871 shipped `.msa` files.
+  Their six bounds match the previous calculation bit for bit.
+  ArchitectureTests passed 3,196,508 checks. Release x86 and both WARP
+  gates passed. The costume table and strict asset reference checks passed.
+  [Regression fixtures](../SOURCE/CLIENT/TMProject748/tests/DeviceResourceSafetyTests.cpp)
+- **CLIENT-TESTED pending.** Check field objects and inventory models
+  during authorized gameplay acceptance.
+
+### B13#11. Costume type 4 repeats a texture prefix
+
+- **Partial, preserve the native mapping.** Both 7.48 executables repeat
+  the `ch0201` test. The first branch consumes that prefix. A replacement
+  with `ch0202` would change the part number in the selected texture.
+  The live item 4155 uses skeleton 0 and the `ch01` prefix.
+  [Native evidence](../.agents/research/client748/inventory/costume-native-contract.md#base-costume-type-4-texture-selection-2026-12-09)
+  [Current mapping](../SOURCE/CLIENT/TMProject748/internal/render/mesh/TMSkinMeshCostumes.cpp)
+- **AUTOMATED TESTED.** The strict asset audit and generated costume
+  table verification passed. The texture route remains statically verified.
+
+### B13#14–17. Mesh cleanup and active fallback paths
+
+- **B13#14, cleaned up.** Give the object-mask key table one owner in
+  `MeshManager.cpp`. Keep its bytes and its reader unchanged.
+  [Object-mask reader](../SOURCE/CLIENT/TMProject748/internal/render/mesh/MeshManager.cpp#L445)
+- **B13#15, partial.** Remove the second `mt010124.wyt` branch and the
+  repeated `God2Exception` condition. Item 4152 still selects type 1 through
+  the older handler. Keep the legacy handlers and mantle calculation.
+  [Texture selection](../SOURCE/CLIENT/TMProject748/internal/render/mesh/TMSkinMesh.cpp)
+  [Costume fallback](../SOURCE/CLIENT/TMProject748/internal/render/mesh/TMSkinMeshCostumes.cpp#L294)
+- **B13#16, partial.** Remove the intermediate frame-table size write.
+  The loader publishes the checked allocation size. `LoadMesh` reads
+  `m_nSkinMeshIndex` to access the live cache. Keep the animation clock
+  source and current field layout.
+  [Frame loader](../SOURCE/CLIENT/TMProject748/internal/render/mesh/MeshManager.cpp)
+  [Skin mesh cache](../SOURCE/CLIENT/TMProject748/internal/render/mesh/CMesh.cpp#L125)
+- **B13#17, cleaned up.** Remove 21 unused includes across `CMesh.cpp`,
+  `TMMesh.cpp`, and `TMSkinMeshCostumes.cpp`. Keep the scene checks in
+  `CMesh::InitEffect`.
+- **AUTOMATED TESTED.** Release x86 built successfully. ArchitectureTests
+  passed 3,196,523 checks, including the 1,597-file skin mesh corpus.
+
+### B12#01. The 3D inventory control bounds the refinement texture grade
+
+- **Disproved for the active producer.** The item label uses the raw
+  refinement. The 3D control clamps the texture grade to 12 before
+  writing `nTextureIndex`. The cursor copies that control value.
+  Both draw routes pass the stored grade through `RenderForUI`.
+  Grades 13 to 15 cannot reach the claimed palette offsets from these routes.
+  [Grid control](../SOURCE/CLIENT/TMProject748/internal/ui/SGridItem.cpp)
+  [Cursor copy](../SOURCE/CLIENT/TMProject748/internal/ui/controls/SCursor.cpp)
+  [3D draw dispatch](../SOURCE/CLIENT/TMProject748/internal/platform/windows/RenderDevicePrimitives.cpp)
+
+### B12#05. Texture release callers supply bounded slots
+
+- **Partial, retain the current API.** Three DX11 release methods and
+  the guild mark release method rely on caller bounds. UI, model, and
+  environment cleanup iterate their matching capacities. Effect cleanup
+  uses a count initialized to its capacity and reduced for empty rows.
+  Guild mark reset and eviction use indices from the 64-slot table.
+  No active invalid index was identified.
+  [Texture management](../SOURCE/CLIENT/TMProject748/internal/render/resources/TextureManager.cpp)
+  [Guild mark eviction](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneSocial.cpp)
+
+### B12#06. Terrain and water producers fit within pipeline limits
+
+- **STATICALLY VERIFIED, disproved for active paths.** Each ground
+  pass clears the tile vector and visits at most 64 by 64 cells.
+  It can submit at most 4,096 tiles, which the pipeline accepts.
+  [Ground traversal](../SOURCE/CLIENT/TMProject748/internal/render/world/terrain/TMGroundRender.cpp#L127)
+  [Ground reset](../SOURCE/CLIENT/TMProject748/internal/render/d3d11/FrameRenderer11.h#L81)
+  [Pipeline limit](../SOURCE/CLIENT/TMProject748/internal/render/d3d11/TexturedDraw11.h#L54)
+- **STATICALLY VERIFIED.** Water validates both grid dimensions as
+  1 through 255 before generating vertices and indices. It submits
+  four through 65,536 vertices and six through 390,150 indices.
+  Both ranges fit the stream limits. The report describes invalid
+  direct inputs outside this producer.
+  [Water grid limits](../SOURCE/CLIENT/TMProject748/internal/render/world/objects/ObjectFileRecordLayout.h#L38)
+  [Water initialization](../SOURCE/CLIENT/TMProject748/internal/render/world/terrain/TMSea.cpp#L92)
+  [Stream validation](../SOURCE/CLIENT/TMProject748/internal/render/d3d11/TexturedDraw11.cpp#L554)
+
+### B12#07. Missing skin dye textures disable the base alpha cutout
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Use
+  the dye shader and its alpha override only when the mask, sheen,
+  and palette all load. Incomplete sets preserve the base alpha
+  reference and use modulation with the available mask. With no
+  mask, the fallback uses the base texture alone. Device loss
+  still aborts the draw through the existing failure check.
+  [Skin texture selection](../SOURCE/CLIENT/TMProject748/internal/render/d3d11/FrameRenderer11.cpp#L1043)
+- **AUTOMATED TESTED.** The compiled production excerpt exercised
+  all eight texture availability combinations and three alpha
+  references, including non-dye controls. The earlier excerpt failed
+  21 of 48 checks. The corrected excerpt passed all 48.
+  ArchitectureTests passed 3,196,515 checks. Release x86 and both
+  WARP gates passed. The render gate verified alpha rejection with
+  and without a fallback mask.
+  [Render regression](../SOURCE/CLIENT/TMProject748/tests/D3D11RenderTests.cpp#L318)
+- **CLIENT-TESTED pending.** Verify skinned dye and cutout edges in
+  the field on a physical GPU.
+
+### B12#08. The camera shifts signed sector coordinates
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Pack all
+  nine keys with unsigned 32-bit arithmetic. Keep the existing add
+  and the published signed bit pattern for the visibility consumers.
+  [Camera producer](../SOURCE/CLIENT/TMProject748/internal/render/camera/TMCamera.cpp)
+  [Object visibility](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMObject.cpp)
+- **STATICALLY VERIFIED.** A reversed sector pair at the origin can
+  produce a negative coordinate. Shifting a negative signed coordinate
+  is undefined in C++17. Clamping the sector would change key matches
+  used by field objects and effects.
+- **AUTOMATED TESTED.** The probe compared 99 keys against the prior
+  compiled code and an independent arithmetic model. It also passed
+  49 full-width input combinations. The C++17 compiler rejected the
+  previous signed shift in a constant expression. ArchitectureTests
+  passed 3,196,509 checks. Release x86 and both WARP gates passed.
+- **CLIENT-TESTED pending.** Check field visibility as the camera
+  crosses sector and map boundaries.
+
+### B12#09. World draws use an initialized pipeline and bind samplers twice
+
+- **STATICALLY VERIFIED, partial.** The low-level mesh draw lacks some
+  argument guards and the stream draw lacks a layout guard. Production
+  calls come from active frames after pipeline creation. Cached mesh
+  geometry is published after buffer creation. The direct invalid-input
+  cases were not established in an active call.
+  [Pipeline creation](../SOURCE/CLIENT/TMProject748/internal/render/d3d11/FrameRenderer11.cpp#L182)
+  [Geometry creation](../SOURCE/CLIENT/TMProject748/internal/render/d3d11/TexturedDraw11.cpp#L309)
+  [Mesh draw](../SOURCE/CLIENT/TMProject748/internal/render/d3d11/TexturedDraw11.cpp#L504)
+  [Stream draw](../SOURCE/CLIENT/TMProject748/internal/render/d3d11/TexturedDraw11.cpp#L554)
+- **Confirmed redundant state bind.** The generic bind sets sampler
+  slots 0 and 1, and the world and terrain passes replace both before
+  drawing. The second bind supplies the correct surface samplers.
+  Treat removal of the first bind as a performance change.
+  [Generic bind](../SOURCE/CLIENT/TMProject748/internal/render/d3d11/TexturedDraw11.cpp#L813)
+  [Terrain bind](../SOURCE/CLIENT/TMProject748/internal/render/d3d11/TexturedDraw11.cpp#L657)
+
+### B12#10. Ground and static objects draw in the full canvas pass
+
+- **STATICALLY VERIFIED, no active subviewport failure.** The main
+  scene sets the full viewport before the traversal that draws ground
+  and static objects. The creation preview uses a smaller viewport
+  after that traversal. Its only target is a sample human and the
+  preview draws that actor directly through its override.
+  [Render order](../SOURCE/CLIENT/TMProject748/internal/app/scenes/NewApp.cpp#L688)
+  [Preview render](../SOURCE/CLIENT/TMProject748/internal/core/ObjectManager.cpp#L708)
+  [Preview target](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMSelectCharSceneInput.cpp#L517)
+  [Human render](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanRender.cpp#L23)
+
+### B12#11. Texture extent rounding can wrap and loop
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. The
+  rounding helper returns zero when the next power of two exceeds the
+  unsigned range. Decoders already cap both dimensions at 4,096, so
+  the defect affects direct unsupported inputs.
+  [Decode and extent](../SOURCE/CLIENT/TMProject748/internal/render/resources/TextureDecode.cpp#L130)
+- **AUTOMATED TESTED.** The prior excerpt exceeded a one-second
+  deadline at `0x80000001`. The corrected excerpt returned zero.
+  The WARP field suite passed edge checks and ordinary rounding.
+  Release x86 built with zero errors and warnings.
+  [Extent checks](../SOURCE/CLIENT/TMProject748/tests/D3D11FieldSceneTests.cpp)
+
+### B12#12. A zero-size minimap request can change the atlas cache
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. The
+  atlas rejects zero dimensions before cache changes and tile copies.
+  A null device was already rejected. The active client uses atlas
+  dimensions of 256 or 512.
+  [Atlas validation](../SOURCE/CLIENT/TMProject748/internal/render/d3d11/TextureUpload11.cpp#L111)
+  [Atlas caller](../SOURCE/CLIENT/TMProject748/internal/render/d3d11/FrameRenderer11.cpp#L265)
+- **STATICALLY VERIFIED.** The production font caller registers its
+  mask in the renderer's device-resource cache. Release of that cache
+  destroys the mask on device teardown. No active path bypasses that
+  ownership to reuse an old font texture.
+  [Font cache](../SOURCE/CLIENT/TMProject748/internal/platform/windows/TMFont2.cpp#L270)
+  [Device cache](../SOURCE/CLIENT/TMProject748/internal/render/d3d11/DeviceResources11.h)
+- **AUTOMATED TESTED.** WARP rejected zero dimensions and a null
+  device. A valid partial atlas kept its pixels and retry deadline.
+  Both 256- and 512-pixel composition tests passed. Release x86 built
+  with zero errors and warnings.
+  [Minimap tests](../SOURCE/CLIENT/TMProject748/tests/D3D11FieldSceneTests.cpp#L248)
+
+### B12#13. Texture cache initialization and retirement assume a loaded renderer
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. All
+  texture rows start initialized and keep the default alpha marker.
+  Retirement resolves the renderer once per scan and handles its absence.
+  UI and effect failures identify the failed list in the log.
+  [Texture initialization and retirement](../SOURCE/CLIENT/TMProject748/internal/render/resources/TextureManager.cpp#L21)
+- **STATICALLY VERIFIED.** Normal startup loads and resets the texture
+  rows before the first scan. A missing device is a lifecycle edge case.
+  Empty slot release is idempotent. The scan keeps the active effect
+  count, unsigned elapsed time, and the strict expiry comparison.
+  [Startup order](../SOURCE/CLIENT/TMProject748/internal/platform/windows/RenderDevice.cpp#L166)
+  [Texture list reset](../SOURCE/CLIENT/TMProject748/internal/core/WYD748Assets.cpp#L184)
+- **AUTOMATED TESTED.** The probe checks defaults, failure logs, the
+  899 ms and 900 ms boundaries, timer wrap, and renderer absence and
+  recovery. The prior scan used extra lookups. ArchitectureTests,
+  Release x86, and both WARP gates passed.
+- **CLIENT-TESTED pending.** Verify texture reuse after an idle interval
+  and a scene change.
+
+### B12#14. Camera startup writes a target field with no readers
+
+- **STATICALLY VERIFIED, no active defect.** `InitCamera` overwrites
+  `m_fWantLength` after `SetViewMode(1)`. The field has no readers.
+  Active zoom uses `m_fSightLength`. Startup creates the render device
+  before the object manager creates the camera. Teardown releases the
+  object manager before the render device.
+  [Camera initialization](../SOURCE/CLIENT/TMProject748/internal/render/camera/TMCamera.cpp#L39)
+  [Device and object lifecycle](../SOURCE/CLIENT/TMProject748/internal/app/scenes/NewApp.cpp#L364)
+  [Camera owner](../SOURCE/CLIENT/TMProject748/internal/core/ObjectManager.cpp#L42)
+
+### B12#15–16. Native draws still consume the shared render state
+
+- **STATICALLY VERIFIED, architecture finding.** The renderer
+  translates the shared state into DX11 blend, cull, and depth
+  values. Equipment and skin use the same depth decision as
+  `WorldDepth(reference, true)`. Effect meshes also allow an
+  explicit depth override and select their own write permission.
+  Keep that behavior during any later consolidation.
+  [State translation](../SOURCE/CLIENT/TMProject748/internal/render/d3d11/LegacyDrawState11.h)
+  [Effect depth selection](../SOURCE/CLIENT/TMProject748/internal/render/d3d11/FrameRenderer11.cpp#L513)
+  [Existing state disposition](#b151011-the-dx11-draws-translate-legacy-state-values)
+- **STATICALLY VERIFIED, retain the fog write.** The camera updates
+  the mirror that the ground and some effect draws read. Skin
+  and equipment read the device flag. Removing the camera write
+  would leave some draws with stale state.
+  [Camera fog write](../SOURCE/CLIENT/TMProject748/internal/render/camera/TMCamera.cpp#L442)
+  [Existing fog disposition](#b1305-dx11-consumes-the-shared-fog-render-state)
+
+### B12#17–20. Render cleanup has active compatibility constraints
+
+- **B12#17, partial.** Startup still reads DXT and mip levels from the
+  client configuration. DX11 opens an adapter and applies detected
+  quirks. Skin invalidation calls `CFrame::InvalidateDeviceObjects`
+  to release CPU meshes. Retain these paths during bug correction.
+  [Settings](../SOURCE/CLIENT/TMProject748/internal/app/scenes/NewApp.cpp#L215)
+  [DX11 adapter](../SOURCE/CLIENT/TMProject748/internal/render/d3d11/FrameRenderer11.cpp#L187)
+  [Mesh cleanup caller](../SOURCE/CLIENT/TMProject748/internal/render/mesh/TMSkinMesh.cpp#L732)
+- **B12#18, cleanup.** `TurnView` has no caller. The listed camera
+  fields have no active value changes. The focus adjustment reads a
+  constant zero. No active camera failure follows from these fields.
+  [Camera fields](../SOURCE/CLIENT/TMProject748/internal/render/camera/TMCamera.h)
+  [Focus adjustment](../SOURCE/CLIENT/TMProject748/internal/render/camera/TMCamera.cpp#L90)
+- **B12#19, cleanup.** Texture decode populates three fields without
+  readers. Any memory reduction must preserve the 264-byte and 528-byte
+  disk records and their decode offsets.
+  [Texture tables](../SOURCE/CLIENT/TMProject748/internal/core/WYD748Assets.cpp#L235)
+- **B12#20, cleanup.** The light radius member and texture-only base
+  color have no active consumers. Shader modes 4 and 5 still use the
+  numeric order of the enum. Retain their values during any removal.
+  [Light fields](../SOURCE/CLIENT/TMProject748/internal/render/lighting/TMLight.h)
+  [Shader mode values](../SOURCE/CLIENT/TMProject748/internal/render/d3d11/TexturedDraw11.cpp#L168)
+
+### B12#21. Four active render headers were absent from the project
+
+- **Confirmed, corrected locally.** Add `DeviceRecovery11.h`,
+  `TerrainTexture11.h`, `ModelTextureDirectory.h`, and `ScreenTexture.h`
+  to the project and the Internal Render filter.
+  [Project](../SOURCE/CLIENT/TMProject748/TMProject748.vcxproj#L380)
+  [Filter](../SOURCE/CLIENT/TMProject748/TMProject748.vcxproj.filters#L817)
+- **AUTOMATED TESTED.** XML checks found one declaration per header
+  in each file and verified all four paths. Release x86 built.
+
+### B14#01. Night sky layers use different update and draw conditions
+
+- **Partial, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Update and
+  draw the 20 stars and two moon layers under one condition for night,
+  night entry, and eligible dawn. Restore opaque moon color when night
+  entry ends. Keep the rain texture and selection scene filters.
+  [Sky layer condition](../SOURCE/CLIENT/TMProject748/internal/render/world/sky/TMSky.cpp#L19)
+- **STATICALLY VERIFIED.** The field weather caller produces transitions
+  10 and 11. Character selection sets state 3 and skips sky rendering.
+  The active field has no producer for the night phases. The historical
+  CS-102 fix counted the moon layers once per draw.
+  [Field weather transition](../SOURCE/CLIENT/TMProject748/internal/render/effects/weather/WeatherPresentation.h#L49)
+  [Character selection](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMSelectCharScene.cpp#L140)
+  [Earlier local checks](#camera-sky-ui-and-diagnostics-evidence)
+- **AUTOMATED TESTED.** The focused probe checks night entry, steady
+  night, opaque completion, dawn, rain, dungeons, and character selection.
+  ArchitectureTests, Release x86, and both WARP suites passed. A field
+  night check needs a scenario that supplies a night phase.
+
+### B14#02. Terrain culling projects Y with the width shift
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Use the
+  viewport height for both Y projection and the vertical bounds. The
+  current client initializes both shifts to zero and only resets them.
+  Unequal shifts exposed both false culling and false inclusion.
+  [Terrain culling](../SOURCE/CLIENT/TMProject748/internal/render/world/terrain/TMGroundRender.cpp#L203)
+- **AUTOMATED TESTED.** The probe covers equal and unequal shifts,
+  depth rejection, and horizontal clipping. The combined world and shade
+  probe found six failures before the changes and passed all 28 checks
+  after them. ArchitectureTests passed 3,196,520 checks. Release x86 and
+  both WARP suites passed. Field acceptance remains pending.
+
+### B14#06. Floating objects lose their water update interval
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Place the
+  water effect on initialization. Sample its position after 500 ms and
+  record each sampling tick. Reuse attached effects on repeated
+  initialization. Set type 3 skin scale, speed, and phase on first creation
+  through either entry point.
+  [Floating objects](../SOURCE/CLIENT/TMProject748/internal/render/world/objects/TMFloat.cpp)
+- **AUTOMATED TESTED.** The probe covers initial placement, cadence, tick wrap,
+  attachment, and restoration. It also checks missing scene and effect
+  handling. Field acceptance remains pending.
+
+### B14#07. Leaf placement needs a scene and full terrain color wraps to zero
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Reject
+  object loading without an active scene. Keep the per-record ground
+  guard. Clamp a full terrain channel to 255 and keep the existing
+  conversion for intermediate byte values.
+  [Object loading and color conversion](../SOURCE/CLIENT/TMProject748/internal/render/world/objects/TMObjectContainer.cpp)
+- **AUTOMATED TESTED.** The probe covers full and intermediate terrain
+  colors and all 256 encoded channel values. ArchitectureTests checks the
+  scene and ground guards. Leaf placement and tint in game remain pending.
+
+### B14#08. Floating object draws still consume shared render state
+
+- **Partial cleanup.** Remove the float draw's alpha reference and
+  vertex fog mode writes. Its alpha comparison always passes. Keep the
+  blend, depth, alpha comparison, and fog enable settings used by DX11.
+  [Floating object draw](../SOURCE/CLIENT/TMProject748/internal/render/world/objects/TMFloat.cpp)
+  [DX11 draw consumers](../SOURCE/CLIENT/TMProject748/internal/render/d3d11/FrameRenderer11.cpp)
+
+### B14#09. Tree emission uses the red input for green and blue
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Use each
+  light channel for its own emissive channel. Preserve skeleton 87's
+  fixed emissive color.
+  [Tree color update](../SOURCE/CLIENT/TMProject748/internal/render/world/sky/TMTree.cpp)
+- **AUTOMATED TESTED.** The combined floating object, terrain color, and
+  tree probe found 11 failures in 22 baseline checks. All 27 checks passed
+  after correction. ArchitectureTests passed 3,196,523 checks. Release x86
+  and both WARP suites passed. Field acceptance remains pending.
+
+### B16#02. Double Swing submits its ground light twice
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Let scene
+  traversal submit the attached shade through `TMShade::Render`. Its
+  background, effect, and visibility guards apply to the single draw.
+  Keep its existing attachment and retirement.
+  [Double Swing](../SOURCE/CLIENT/TMProject748/internal/render/effects/skills/TMSkillDoubleSwing.cpp)
+  [Shade render](../SOURCE/CLIENT/TMProject748/internal/render/effects/core/TMShade.cpp)
+- **AUTOMATED TESTED.** The probe checks one shade draw, both hide flags,
+  culling, and the missing-mesh path. ArchitectureTests checks scene
+  ownership and retirement. Gameplay brightness and expiry remain pending.
+
+### B14#10. The field fog profile starts from the table each frame
+
+- **STATICALLY VERIFIED.** Native frame update at `0x548f27` loads the
+  base fog end before evaluating the angle. The current source selects
+  34 or 32.9 before scene and sight offsets. Preserve these values.
+  A persistent interpolation would change the field's visible range.
+  [Native evidence](../.agents/research/client748/flows/gameplay/source-todo-native-review.md#dungeon-lighting-and-field-fog-follow-up)
+
+### B14#11. Terrain loading can proceed after a rejected startup checksum
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Initialize
+  terrain state during construction. Require a valid first `cdata.bin`
+  read before opening the map. Report through the scene when available.
+  Leave the first-load check active after failure so a later load can retry.
+  [Terrain loader](../SOURCE/CLIENT/TMProject748/internal/render/world/terrain/TMGround.cpp)
+  [Asset checksum contract](../.agents/research/client748/flows/world/cdata-load-integrity.md)
+- **AUTOMATED TESTED.** The probe checks missing, short, and invalid data,
+  successful retry, subsequent loads, and the absent scene path.
+  ArchitectureTests checks that rejection precedes tile loading.
+
+### B14#12. House water setup reads its material before assignment
+
+- **Partial, corrected initialization.** `MODERNIZACAO_COMPATIVEL`.
+  Initialize the auxiliary mesh to the existing default 280. Assign
+  diffuse alpha before copying it to specular alpha. The DX11 surface
+  lighting path consumes diffuse alpha.
+  [House water](../SOURCE/CLIENT/TMProject748/internal/render/world/terrain/TMHouse.cpp)
+  [DX11 material conversion](../SOURCE/CLIENT/TMProject748/internal/render/d3d11/FrameRenderer11.cpp#L43)
+
+### B14#13. Leaf skin restoration can use the default animation rate
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Set 80 FPS
+  when either entry point creates the skin. Prepare material values at
+  draw time. Sample terrain color only inside the existing tinted region.
+  Keep the existing emissive colors and distance fade.
+  [Leaf animation and material](../SOURCE/CLIENT/TMProject748/internal/render/world/terrain/TMLeaf.cpp)
+- **AUTOMATED TESTED.** The probe compares creation and direct restoration
+  and checks repeated restore. The WARP scene gate covers three leaf fade stages.
+  In-game animation and lighting remain pending.
+
+### B14#14. Snow uses a fixed winding in the world pass
+
+- **Partial cleanup.** The world pass sets counterclockwise culling
+  before it traverses scene objects. Pass that winding directly to the
+  snow draw. House roofs still use inherited source blend and their local
+  alpha threshold. Point-light type stays in the shared light record.
+  [Snow draw](../SOURCE/CLIENT/TMProject748/internal/render/world/sky/TMSnow.cpp)
+  [World state](../SOURCE/CLIENT/TMProject748/internal/platform/windows/RenderDeviceState.cpp)
+  [Roof blend](../SOURCE/CLIENT/TMProject748/internal/render/world/terrain/TMHouse.cpp)
+
+### B14#15. Dungeon class 1 ignores the focused character's region
+
+- **Confirmed, corrected locally.** `PARIDADE_NATIVA`. Select the class 1
+  lighting profile from the camera focus. Use cell coordinates on both
+  axes. Keep the default profile when focus is absent.
+  [Native boundary](../.agents/research/client748/flows/gameplay/source-todo-native-review.md#dungeon-lighting-and-field-fog-follow-up)
+  [Sky update](../SOURCE/CLIENT/TMProject748/internal/render/world/sky/TMSky.cpp)
+- **AUTOMATED TESTED.** The probe checks native fog and clear colors at
+  region edges and with no focus. The combined probe found 14 baseline
+  failures in 23 checks. It passed all 24 checks after correction.
+  ArchitectureTests passed 3,196,527 checks. Release x86 and both WARP
+  gates passed. Physical client acceptance remains pending.
+
+### B14#16–17. Terrain checksum storage and project entries
+
+- **B14#16, cleaned up.** Move the checksum table to `TMGround.cpp` with
+  the same 2,048 values. Remove the retired `.trn` checksum comment and
+  `TMGroundData.cpp`. Keep the active `cdata.bin` integrity gate.
+- **B14#17, cleaned up.** Register `TerrainTextureCoordinates.h` in the
+  project and filters. It already serves terrain loading and scene tests.
+  [Client project](../SOURCE/CLIENT/TMProject748/TMProject748.vcxproj)
+- **AUTOMATED TESTED.** Release x86 built without warnings or errors.
+
+### B16#08. Meteor Storm overwrites its first alpha selection
+
+- **Partial cleanup, statically verified.** Remove the first alpha writes.
+  The type branch sets both values before scene insertion. Keep the three
+  later selections. DX11 applies quirks from the DXGI adapter name.
+  [Meteor Storm](../SOURCE/CLIENT/TMProject748/internal/render/effects/skills/TMSkillMeteorStorm.cpp)
+  [Adapter name matching](../SOURCE/CLIENT/TMProject748/internal/platform/windows/AdapterQuirks.h)
+
+### B16#09. Double Swing changes the shared mesh scale
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Pass the
+  per-level scale to the transform. Leave the cached mesh scale intact.
+  Level 2 uses its mesh scale. Level 3 keeps its existing skip.
+  [Double Swing](../SOURCE/CLIENT/TMProject748/internal/render/effects/skills/TMSkillDoubleSwing.cpp)
+- **AUTOMATED TESTED.** The probe checks interleaved draws, unchanged shared
+  scale, local tint, and the no-draw variant. ArchitectureTests verifies
+  the explicit scale transform. Field appearance remains pending.
+
+### B16#10. Cancellation culls before following its owner
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Advance expiry
+  before culling. Test visibility once at the final pose. Bound Cancellation
+  with meshes 501 and 502, their scale, and their offset. Preserve the usual
+  shield radius from mesh 704.
+  [Shield and Cancellation](../SOURCE/CLIENT/TMProject748/internal/render/effects/skills/TMSkillMagicShield.cpp)
+- **AUTOMATED TESTED.** The probe covers a moving owner, mounted pose,
+  normal shield height, and hidden expiry. ArchitectureTests checks the
+  pose and expiry order. Field visibility and appearance remain pending.
+
+### B16#11. Spirit Change uses the native packed particle color
+
+- **Partial cleanup, statically verified.** Remove the unnecessary owner
+  cast and zero green term from the shade tint. The reference executables
+  multiply the packed particle color by progress before conversion. The
+  active type 1 producer and particle constructor pass that word through.
+  [Spirit Change](../SOURCE/CLIENT/TMProject748/internal/render/effects/skills/TMSkillSpChange.cpp)
+  [Native color evidence](../.agents/research/client748/flows/combat/skill-visual-dispatch.md#spirit-change-particle-color-2026-12-09)
+
+### B16#12. Fire overwrites four billboard colors before insertion
+
+- **Cleanup, statically verified.** Remove the four overwritten writes
+  and the unused float conversion. Keep the random draw and final tint.
+  The billboard color setter only writes the vertex colors and channels.
+  [Fire trail](../SOURCE/CLIENT/TMProject748/internal/render/effects/skills/TMSkillFire.cpp)
+  [Billboard color setter](../SOURCE/CLIENT/TMProject748/internal/render/effects/core/TMEffectBillBoard.cpp)
+
+### B16#13. Magic Arrow updates its mesh twice in some frames
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Apply the
+  variant offset and angle before one mesh update. Keep trail emission
+  independent of that update. Remove overwritten start and target writes
+  from Magic Arrow, Meteor Storm, and Slow Slash.
+  [Magic Arrow](../SOURCE/CLIENT/TMProject748/internal/render/effects/skills/TMSkillMagicArrow.cpp)
+- **AUTOMATED TESTED.** The probe checks all six type inputs across emission,
+  movement between emissions, and impact. ArchitectureTests checks the
+  final pose order and update count. Field projectile checks remain pending.
+
+### B16#14. Freeze Blade resolves the same texture name each frame
+
+- **Partial, corrected lookup.** `MODERNIZACAO_COMPATIVEL`. Reuse the
+  per-instance index after a successful lookup. Retry negative results.
+  GPU texture invalidation preserves the model texture directory.
+  [Freeze Blade](../SOURCE/CLIENT/TMProject748/internal/render/effects/skills/TMSkillFreezeBlade.cpp)
+  [Texture manager](../SOURCE/CLIENT/TMProject748/internal/render/resources/TextureManager.cpp)
+- **STATICALLY VERIFIED.** Billboard and shade draws have separate hide
+  rules. Billboard textures 45, 56, and 60 and billboard 2 fade mode 4 have
+  explicit exceptions. Uniform suppression would change active cues and
+  can change emission timing. Keep those rules pending visual evidence.
+  [Billboard rules](../SOURCE/CLIENT/TMProject748/internal/render/effects/core/TMEffectBillBoard.cpp)
+  [Billboard 2 rules](../SOURCE/CLIENT/TMProject748/internal/render/effects/core/TMEffectBillBoard2.cpp)
+- **AUTOMATED TESTED.** The probe checks failed lookup, retry, cached index
+  zero, and the other variant. ArchitectureTests checks the retry guard.
+
+### B16#15–16. Skill effects retain unused state and legacy variants
+
+- **B16#15, cleanup.** Remove 23 write-only members and their assignments.
+  Keep active constructor decisions and input signatures. Slow Slash
+  uses one spread constant with the existing random range.
+- **B16#16, partial cleanup.** Remove repeated or unused `TMShade.h`
+  includes and a base render call that returns success without a draw.
+  The traced producers do not select Judgement 6, Fire 7/8, Magic Arrow
+  3/4, Meteor Storm 5/6/9, or Holy Touch 2. Keep those legacy cases.
+  [Skill effects](../SOURCE/CLIENT/TMProject748/internal/render/effects/skills/)
+
+The skill render probe found 29 baseline failures and passed all 41 checks
+after correction. It runs the production methods against a test renderer and
+scene. ArchitectureTests passed 3,196,531 checks. Release x86 built with zero
+warnings and errors. Both WARP gates passed for the shared render paths.
+Standard WER checks, client installation, and gameplay remain pending.
+
+### B17#03. Capsule tooltip can overstate partial quest progress
+
+- **Partial, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Display the
+  highest set quest flag. The former overlapping masks displayed four for
+  every nonzero progress flag. The active producer sends zero or `0x1000`.
+  Both values keep their current display. The packet layout stays the same.
+  [Client decoding](../SOURCE/CLIENT/TMProject748/internal/wire/CapsuleInfoContract.h)
+  [Server projection](../SOURCE/SERVER/internal/game/celestial_capsule.go)
+- **AUTOMATED TESTED.** The client covers single and cumulative flags and
+  unrelated bits. The Go tests cover the active projection and wire layout.
+
+### B17#04. Blocked grid overlays extend outside the item cells
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Place the
+  overlay at the item origin. Use its current cell footprint on both axes.
+  Use the skill icon's actual position for its cooldown overlay. Remove the
+  unused background cell array and keep zeroed occupancy storage.
+  [Grid draw and lifetime](../SOURCE/CLIENT/TMProject748/internal/ui/SGrid.cpp)
+- **AUTOMATED TESTED.** ArchitectureTests checks the overlay geometry and
+  occupancy ownership. Both WARP gates passed for shared render paths.
+  Physical UI scaling and the skill belt remain pending.
+
+### B17#05. The purchase throttle can intercept Carry stack splitting
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Route the
+  Shift press to the clicked Carry grid before purchase handling. Require
+  an empty hand cursor. Set the shared prompt's signed amount digit limit.
+  Remove the encryption write, which has no reader. Keep quantity and item
+  ownership checks on prompt acceptance and on the server.
+  [Grid input](../SOURCE/CLIENT/TMProject748/internal/ui/SGridInput.cpp)
+  [Prompt acceptance](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldScene.cpp)
+- **AUTOMATED TESTED.** ArchitectureTests checks prompt routing, early
+  rejection and the shared edit limits. The Go split tests cover quantity,
+  slot snapshots, rejection and repeated requests. Game input is pending.
+
+### B17#06. Mix slot lookup and drawing use different grid types
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Use the
+  shared centered-receptacle predicate for selection and both lookups. Skip
+  vacant entries before probing a regular grid. Preserve the distinction
+  between footprint and origin lookup.
+  [Grid lookup](../SOURCE/CLIENT/TMProject748/internal/ui/SGrid.cpp)
+- **AUTOMATED TESTED.** The probe calls all three methods for each native
+  mix type and covers a sparse Carry list and multi-cell lookup.
+
+### B17#07. Grid input compares wrapped deadlines and changes the caster ID
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Apply the
+  elapsed tick check to buy and right-click skill gates. Start purchase
+  cooldowns only on purchase grids. Track the valid purchase tick zero.
+  Use the queued caster ID in the local preview. Skill and attack clocks
+  keep the field scene's shared unset value of zero.
+  [Purchase and skill input](../SOURCE/CLIENT/TMProject748/internal/ui/SGridInput.cpp)
+  [Field time policy](../SOURCE/CLIENT/TMProject748/internal/app/scenes/FieldActionPolicy.h)
+- **AUTOMATED TESTED.** The probe covers startup, exact interval, and both
+  sides of tick wrap. ArchitectureTests checks the right-click call path
+  and caster ID. Skill prediction in game remains pending.
+
+### B17#08. Commerce paths assume a complete grid and prompt
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Guard the
+  catalog index, prompt and chat controls, and dependent mix item. Validate
+  both sides of a generic drop before reading their abilities. Use the
+  resolved endpoint for the quoted sale. Detach after the local send accepts
+  the request. Preserve the drag after local rejection. Authoritative
+  inventory and balance updates remain server-owned.
+  [Commerce routes](../SOURCE/CLIENT/TMProject748/internal/ui/SGridCommerce.cpp)
+  [Send acceptance](../SOURCE/CLIENT/TMProject748/internal/platform/windows/TMUtil.cpp)
+- **AUTOMATED TESTED.** The probe covers the resolved Carry slot, successful
+  queueing, local rejection, absent prompt and normal confirmation. The Go
+  merchant tests cover the standard purchase flow. Shop acceptance remains pending.
+
+### B17#09. Two tooltip routes bypass the row and catalog bounds
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Guard the
+  optional name control. Use bounded rows for mix help and item 3444. Check
+  skill indices and attribute labels before lookup. Share the shop price
+  format so the 3444 listing uses the active premium slot price. Keep the
+  packed item's catalog price for the ordinary 3444 description.
+  [Tooltip paths](../SOURCE/CLIENT/TMProject748/internal/ui/SGridTooltip.cpp)
+- **AUTOMATED TESTED.** The probe covers Gold, the fixed tax group, MP,
+  the unsupported currency fallback, and Donate. Localized UI layout and
+  gameplay prices remain pending.
+
+### B02#01. Field controls have duplicate dispatch branches
+
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. The compatibility
+  dispatcher returns before eleven duplicated branches can run. Remove
+  those branches and keep the existing handlers and event priority.
+- The distributed `FieldScene2.bin` has one record each for close IDs
+  368, 533, 1913, and 668. None of its 711 records uses the three later
+  close aliases. Field events keep their resource IDs, and Escape emits
+  the native IDs. Remove the unused fallback branches.
+- **AUTOMATED TESTED.** The source contract detected all 14 branches in the
+  baseline. The current suite checks the native close guards, button reset,
+  inventory cascade, and chat event order. ArchitectureTests passed 3,201,800 checks.
+- **CLIENT-TESTED pending.** Recheck X and Escape in the three native panels.
+  Open Combat Control, Quest Log, and AutoTrade from the field menu.
+  [Dispatcher](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldScene.cpp)
+  [Event routing](../SOURCE/CLIENT/TMProject748/internal/ui/SControlContainer.cpp)
+  [Native close checks](../SOURCE/CLIENT/TMProject748/tests/UiModeContractTests.cpp)
+
+### B02#07. Field dispatch admits obsolete packets
+
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. The prior batch retired
+  Donate, tower state, play information, and the EXP panel. The active `0x1D0`
+  route forwarded to the shop handler. Its old RMB flag behavior was absent.
+  Retire that alias and `0x755` at the receive boundary. The current Go producer
+  search and saved native receive census contain neither opcode.
+- Remove the commented daily reward dispatch. Remove the `ESCENE_DEMO`
+  exclusion from field teardown. Active scene constructors assign field,
+  server selection, character selection, or none. Keep the live BGM exclusions.
+  [Historical and current packet contracts](protocol/opcode-compatibility-matrix.md#retired-field-routes-2026-12-09)
+  [Receive checks](../SOURCE/CLIENT/TMProject748/tests/ReceivedPacketDispatchSelectionTests.cpp)
+- **B07b#01, partial.** Six of twelve listed receive opcodes now reject
+  before dispatch in this batch. The
+  [regional and encode follow-up](#b0110-regional-and-encode-handlers-have-no-active-flow)
+  completes the other six.
+- **AUTOMATED TESTED.** The former and extended envelopes caused eight
+  failing checks in the baseline. The current suite rejects both sizes and
+  accepts the canonical shop list. SocketReceiveTests passed 295 checks.
+  The Go wire suite and focused Water and shop tests passed. The Release x86
+  client compiled and the installed executable matches the build hash.
+
+### B01#10. Regional and encode handlers have no active flow
+
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. SMS has no caller.
+  Regional playtime only writes unused fields. The rating splash is disabled
+  before its first branch. Keep the logos, camera initialization, billing,
+  timed notices, chat, and live server selection paths.
+- **B07b#01, complete locally.** Remove `0x1CF`, `0x7DB`, `0xBFF`, `0x7BE`,
+  `0xFBC`, and `0x13BD` at the receive boundary. Remove the additional
+  regional `0xADA` handler. The Go server has no producer for these routes.
+  The saved native census records the three encode variants. Their adapted
+  handlers only returned. Native `0xBBF` remains unsupported.
+  [Opcode evidence and sizes](protocol/opcode-compatibility-matrix.md#retired-field-routes-2026-12-09)
+  [Receive checks](../SOURCE/CLIENT/TMProject748/tests/ReceivedPacketDispatchSelectionTests.cpp)
+  [Live scene checks](../SOURCE/CLIENT/TMProject748/tests/FieldSceneSafetyTests.cpp)
+- **AUTOMATED TESTED.** The baseline failed 39 checks. The updated client
+  rejects exact and extended frames without dispatch or mutation. The live
+  scene and notification checks pass. ArchitectureTests passed 3,201,764
+  checks. SocketReceiveTests passed 295 checks. The Go wire, login, channel
+  transfer, and premium shop tests passed. The Release x86 solution built.
+  The installed client matches the executable hash in the audit plan.
+- **CLIENT-TESTED pending.** Check the logos, background camera, channel
+  selection, login, and notices on arrival in the field.
+
+### B05#07. Client structures and Donate state have no consumers
+
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. Remove 28 types with
+  references confined to the same unused declarations. Remove `LojaDonate`
+  and its unused vector. The earlier Donate fix retired the information
+  vector and whisper command. Retain the active premium shop pair.
+- **B06#11.** Remove the remaining two write-only temporary arrays. Earlier
+  batches removed the listed private bonus, cash, Donate, and HUD state.
+  [Struct definitions](../SOURCE/CLIENT/TMProject748/internal/core/BasedefStructs.h)
+  [Premium shop contract](protocol/premium-shop.md#packets)
+
+### B01#09. The demo scene has no transition
+
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. Remove the inert demo
+  scene and its project entries. Keep field entry and reload, server selection,
+  and character selection. The remaining numeric state values are unchanged.
+- **B06#12, B05#14.** Remove unreachable states and unused RMB and playtime
+  fields. Remove the playtime struct and both structs tied to the demo scene.
+  The server selection background keeps its active actor and camera paths.
+  [Scene factory](../SOURCE/CLIENT/TMProject748/internal/core/ObjectManager.cpp)
+- **B10#19, B14#19.** The scene retirement also removed the demo-only object
+  visibility, sky, and terrain branches.
+  [Object visibility](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMObject.cpp)
+  [Sky](../SOURCE/CLIENT/TMProject748/internal/render/world/sky/TMSky.cpp)
+  [Terrain](../SOURCE/CLIENT/TMProject748/internal/render/world/terrain/TMGroundRender.cpp)
+- **AUTOMATED TESTED.** The WARP render and field scene suites passed.
+
+### B02#06. Summon formatting uses unbounded writes
+
+- **Partial impact, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Bound
+  the writes to the 128-byte prompt and 96-byte whisper body. The request
+  handler terminates the 16-byte name at byte 15. In the shipped default, EN,
+  and PT tables, row 228 uses one `%s` and produces at most 46 bytes. The
+  supported payloads already fit both destinations.
+  [Name source](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneMovement.cpp)
+  [Prompt and acceptance](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldScene.cpp)
+  [Whisper layout](../SOURCE/CLIENT/TMProject748/internal/wire/WhisperMessagePacket.h)
+- **AUTOMATED TESTED.** Both source contracts failed before the change and
+  passed after it. The architecture text tests and Go wire suite passed.
+- **CLIENT-TESTED pending.** Check the prompt and acceptance when the runtime
+  provides a summon request. The current Go packet paths have no producer.
+
+### B04a#01. Fixed melee acquisition skips the final actor
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. The actor
+  container uses a null-terminated list. Inspect the last actor even when it
+  is the only node. Keep self and delayed removal exclusions. Fixed mode
+  returns after the in-range scan, before pursuit.
+  [Actor insertion](../SOURCE/CLIENT/TMProject748/internal/core/TreeNode.cpp)
+  [Combat Control contract](client/combat-control.md#cc-physical-attack-interval)
+- **AUTOMATED TESTED.** The extracted production loop missed a singleton and
+  the eligible tail in the baseline. Both cases passed after the fix. The
+  probe also checked self, removal flags, and blocked pursuit.
+- **CLIENT-TESTED pending.** Use physical C.C. in Fixed mode. Check a single
+  enemy within attack range and an enemy beyond it.
+
+### B05#03. Height projection can access a missing destination and wrap world coordinates
+
+- **Partial impact, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Both
+  production callers supply a 256-tile window and startup requires the shared
+  height file. The old copy already blocked outside cells with a loaded map.
+  Reject a missing destination or invalid size. Mark outside cells blocked
+  directly and apply bit 2 only within the world bounds.
+  [Height projection](../SOURCE/CLIENT/TMProject748/internal/core/Basedef.cpp)
+  [Shared height contract](client/port-748.md#shared-static-route-maps)
+- **AUTOMATED TESTED.** The probe reproduced the outside-cell issue with the
+  shared payload absent. The corrected probe checked all four edges, masks,
+  stride, invalid dimensions, an extreme origin, and null input. Both WARP
+  suites passed.
+- **CLIENT-TESTED pending.** Cross a terrain seam near a world edge with
+  route prediction enabled.
+
+### B05#01. An unused damage query skips the equipped main hand
+
+- **Confirmed, dormant.** `BASE_GetMobAbility` skips slot 6 for type 2 and
+  skips slot 7 when empty. The live callers request only 3, 26, 27, and 53.
+  Keep this dormant defect open for any future type 2 consumer. The server
+  owns combat damage.
+  [Client ability query](../SOURCE/CLIENT/TMProject748/internal/core/BasedefCombat.cpp)
+  [Authoritative equipment score](../SOURCE/SERVER/internal/game/equipment.go)
+
+### B05#02. Legacy premium mount preview range differs in two queries
+
+- **Partial, no active item affected.** The static and unrefined queries stop
+  at 3994. The legacy server loader accepts definitions through 3999. The
+  live mount catalog configures legacy IDs 3980 through 3989. All client rows
+  from 3993 through 3999 decode to zero, and the server item catalog has no
+  rows for them. The active KR mounts use their imported IDs.
+  [Ability queries](../SOURCE/CLIENT/TMProject748/internal/core/BasedefItems.cpp)
+  [Active mount catalog](../SOURCE/SERVER/data/content/mounts.json)
+  [KR migration](#native-client-compatibility-follow-up--2026-12-02)
+
+### B05#04. Tooltip requirement color omits the Soul Limit check
+
+- **Partial impact, corrected locally.** `MODERNIZACAO_COMPATIVEL`. The class
+  line and equip action share the transformation check and the learned Soul
+  Limit flag. Remove one duplicate item comparison and an unused grade.
+  The compact client catalog, wide overrides, and server catalog have no
+  `EF_TRANS=3` definition. The Go equip handler uses the current catalog's
+  position, class, and stat rules.
+  [Tooltip contract](client/port-748.md#item-tooltip-state-and-requirements)
+  [Go equip check](../SOURCE/SERVER/internal/game/equipment.go#L612)
+- **AUTOMATED TESTED.** The production-branch probe checked 20 combinations
+  of transformation requirement, progression, and learned skill. Go equipment
+  and offhand tests passed. Database-dependent cases require an isolated database.
+- **CLIENT-TESTED pending.** Compare the EN/PT requirement color with the equip
+  result using a fixture that supplies an `EF_TRANS=3` item.
+
+### B06#08. Weapon trail setup assumes a complete frame hierarchy
+
+- **Partial impact, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Initialize
+  root ancestry to the existing zero terminator. Check the rig range before
+  hand lookup and require a root before configuring either trail. Remove the
+  extra affine translation. The trail overwrites its interpolated translation
+  with the hand anchor before producing vertices.
+  [Frame renderer](../SOURCE/CLIENT/TMProject748/internal/core/CFrame.cpp)
+  [Trail interpolation](../SOURCE/CLIENT/TMProject748/internal/render/effects/core/TMEffectSWSwing.cpp)
+- **AUTOMATED TESTED.** A probe linked the production matrix code and exercised
+  both hand branches against a mesh stub. Ten cases passed, covering missing
+  parents, missing roots, invalid rigs, single transforms, and preserved ribbon
+  coordinates. Both WARP suites passed.
+- **CLIENT-TESTED pending.** Observe both hands with visible weapon trails
+  through an attack and equipment swap on a physical GPU.
+
+### B06#09. Camera shake amplifies vertical motion and retires on clock rewind
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. The original
+  x86 code feeds identical arguments into both sine calls. Match that waveform.
+  Clamp the elapsed time for rendering and retirement. Keep the field-entry
+  camera endpoints and exact expiry boundaries.
+  [Original waveform evidence](../.agents/research/client748/flows/world/camera-earthquake-waveform.md)
+  [Camera contract](client/port-748.md#field-camera-distance-2026-11-08)
+- **AUTOMATED TESTED.** The probe checked seven ordinary samples, clock rewind,
+  unsigned wrap, entry zoom, and both retirement boundaries. ArchitectureTests
+  failed five new combined checks before the batch and passed all 3,201,773
+  afterward. Both WARP suites passed.
+- **CLIENT-TESTED pending.** Trigger a camera shake and cross a field transition.
+
+### B06#10. The Water macro has no producer
+
+- **STATICALLY VERIFIED.** The private `0x755` envelope was the only callback
+  into the client macro. Remove the callback, strategies, factory and singleton.
+  The Go server continues Water through the active scroll and reward flow.
+  [Server recovery](server/ground-items.md#water-scroll-recovery)
+- **B04a#02, B05#05.** The Water handler and `stWaterScrollMacro` are gone.
+  The prior field route retirement removed the other three packet structs.
+
+### B05#06. Unused packet declarations remain in Basedef
+
+- **STATICALLY VERIFIED.** The current source and tools contain no consumers
+  of the eight listed structs or the `MSG_CombineItemLindyAlt_Opcode` constant.
+  Remove the nine declarations with the commented `0x671` branch.
+  [Packet definitions](../SOURCE/CLIENT/TMProject748/internal/core/BasedefPackets.h)
+
+### B17#10. The HUD compatibility header includes itself
+
+- **Superseded partial cleanup.** The earlier pass removed the self-include.
+  The tower handler and Water macro still named the global at that time.
+- **STATICALLY VERIFIED.** The tower handler was removed in the earlier
+  route retirement. The Water macro was the last reader. Retire the header,
+  global and project entries with the macro.
+  [Water macro disposition](#b0610-the-water-macro-has-no-producer)
+
+### B17#11. Unsupported item uses can show a green drop preview
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Use the
+  same unsupported-item predicate in the item-use preview and drop.
+  Remove the three later-client green highlight branches. The direct
+  shop and item placement previews keep their existing routes.
+  [Item-use preview](../SOURCE/CLIENT/TMProject748/internal/ui/SGridTooltip.cpp)
+  [Shared rejection policy](../SOURCE/CLIENT/TMProject748/internal/ui/UnsupportedItemFeatures.h)
+- **STATICALLY VERIFIED.** The shared check precedes all green item-use
+  paths. Drag preview acceptance with real items remains pending.
+
+The grid commerce probe found ten failures in 17 baseline checks and passed
+all 25 current checks. ArchitectureTests passed 3,196,539 checks. The Go
+capsule, split, and purchase tests passed. Release x86 built with zero
+warnings and errors. Both WARP gates passed. The standard WER gate,
+installation and gameplay acceptance remain pending.
+
+### B18#04. Constructors write through caller-owned text
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Copy and
+  bound both captions before replacing underscores. Preserve the single
+  blank placeholder and leave the caller's buffer intact.
+  [Button](../SOURCE/CLIENT/TMProject748/internal/ui/controls/SButton.cpp)
+  [Editable text](../SOURCE/CLIENT/TMProject748/internal/ui/controls/SEditableText.cpp)
+
+### B18#05. Buttons hide permanent captions after pointer exit
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Draw the
+  permanent caption on the first visible frame. Keep it visible across
+  pointer exit. Ordinary captions still follow hover.
+  [Button input and draw](../SOURCE/CLIENT/TMProject748/internal/ui/controls/SButton.cpp)
+
+### B18#06. Control input assumes a scene and capture owner
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Check the
+  optional container before mouse capture, release, or focus changes.
+  Preserve another control's capture or focus. Modal release uses the
+  guarded panel route.
+  [Panel](../SOURCE/CLIENT/TMProject748/internal/ui/controls/SPanel.cpp)
+  [Focus](../SOURCE/CLIENT/TMProject748/internal/ui/controls/SEditableText.cpp)
+  [Modal input](../SOURCE/CLIENT/TMProject748/internal/ui/controls/SMessageBox.cpp)
+
+### B18#07. List input reaches absent or off-screen rows
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Guard
+  Page Up and Page Down when the list has no scrollbar. Give the scrollbar
+  first access. Select only populated rows inside the visible range.
+  Discard the unused hover row.
+  [List input](../SOURCE/CLIENT/TMProject748/internal/ui/controls/SListBox.cpp)
+
+### B18#08. Centered amounts measure the padded color layers
+
+- **Partial, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Center the
+  complete amount and compensate for proportional padding at each color
+  boundary. If measurement fails, use the control center as a shared origin.
+  `resource_text::Measure` already cleared the output size on entry.
+  [Text layout](../SOURCE/CLIENT/TMProject748/internal/ui/controls/SText.cpp)
+  [Text measurement](../SOURCE/CLIENT/TMProject748/internal/platform/windows/ResourceTextGdi.h)
+
+### B18#09. Layered amounts rasterize the base text twice
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Complete
+  the four groups before the raster calls. Preserve group colors and delimiter
+  placement. Each layer receives one call per update.
+  [Text update](../SOURCE/CLIENT/TMProject748/internal/ui/controls/SText.cpp)
+
+### B18#10. Progress controls can project a negative fill
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Initialize
+  both dimensions and permit missing atlas metadata. Show an empty fill for
+  a nonpositive maximum. Bound valid values before projecting the fill.
+  [Progress bar](../SOURCE/CLIENT/TMProject748/internal/ui/controls/SProgressBar.cpp)
+
+### B18#11. Editable text refresh can override its assigned color
+
+- **Partial, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Use the
+  assigned color for both text refresh and caret draws. The editor saves a
+  blocked character without issuing event 8. Keep the current character
+  limit and review the dormant event path with its callers.
+  [Edit control](../SOURCE/CLIENT/TMProject748/internal/ui/controls/SEditableText.cpp)
+  [List editor](../SOURCE/CLIENT/TMProject748/internal/ui/controls/SListBox.cpp)
+
+### B18#12. Dialog text and panel visibility have incomplete default paths
+
+- **Partial, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Accept an
+  absent first message and preserve wrapping for supplied text. Expose both
+  visibility overloads on the message panel. The application starts the
+  timer before scene construction and destroys scene owners before the timer.
+  [Message box](../SOURCE/CLIENT/TMProject748/internal/ui/controls/SMessageBox.cpp)
+  [Message panel](../SOURCE/CLIENT/TMProject748/internal/ui/controls/SMessagePanel.h)
+  [Application lifecycle](../SOURCE/CLIENT/TMProject748/internal/app/scenes/NewApp.cpp)
+
+### B18#14. Three widgets allocate controls outside their display paths
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Remove
+  the detached party panel and the unused second notification text. Carry
+  the visible notification text and timing across scene changes.
+- Remove the always-hidden reel layer. Preserve the nine result cells and
+  the order of the visible siblings.
+  [Party rows](../SOURCE/CLIENT/TMProject748/internal/ui/controls/SListBox.cpp)
+  [Scene notifications](../SOURCE/CLIENT/TMProject748/internal/core/ObjectManager.cpp)
+  [Reel composition](../SOURCE/CLIENT/TMProject748/internal/ui/controls/SReelPanel.cpp)
+
+### B18#15. The scrollbar layout header was absent from the project
+
+- **Confirmed, corrected locally.** Register the existing header in the client
+  project and the UI controls filter.
+  [Client project](../SOURCE/CLIENT/TMProject748/TMProject748.vcxproj)
+  [Client filters](../SOURCE/CLIENT/TMProject748/TMProject748.vcxproj.filters)
+
+### B18#16. Two controls retain inactive layout branches
+
+- **Confirmed, corrected locally.** Startup and global initialization select
+  UI mode 2. Remove the inactive dialog and vertical scrollbar branches.
+  Preserve the active textures, hit geometry, child order, and horizontal
+  scrollbar layout.
+- Delete the commented grid insertion example. The live grid method remains
+  the caller's entry point.
+  [Startup mode](../SOURCE/CLIENT/TMProject748/internal/app/scenes/NewApp.cpp)
+  [Dialogs](../SOURCE/CLIENT/TMProject748/internal/ui/controls/SMessageBox.cpp)
+  [Scrollbars](../SOURCE/CLIENT/TMProject748/internal/ui/controls/SScrollBar.cpp)
+  [Grid insertion](../SOURCE/CLIENT/TMProject748/internal/ui/SGrid.cpp)
+
+### B18#17. Control update and draw paths contain unused work
+
+- **Confirmed cleanup.** Remove the unused row scan and editor self-assignment.
+  Check each row pointer before drawing. Remove the no-op progress reset and
+  discard the scrollbar's unused listener interface and empty draw override.
+- Keep the scrollbar's outgoing change events. Let text input use the
+  identical base mouse and IME hooks.
+  [List drawing](../SOURCE/CLIENT/TMProject748/internal/ui/controls/SListBox.cpp)
+  [Scroll events](../SOURCE/CLIENT/TMProject748/internal/ui/controls/SScrollBar.cpp)
+  [Base input hooks](../SOURCE/CLIENT/TMProject748/internal/ui/controls/SControlBase.cpp)
+
+### B18#18. Control classes retain unused members and accessors
+
+- **Partial cleanup.** Remove the unused accessors and state from the
+  controls. The discarded unique ID counter had no reader. The discarded
+  reel result, prize, and bet fields had only writes. The handler still
+  applies stop positions and winning lines.
+- Keep the real-position and real-size setters for their active callers.
+  Reuse the existing event 8 constant in the list handler. Retain the
+  remaining named image and layout values.
+  [Control interfaces](../SOURCE/CLIENT/TMProject748/internal/ui/controls/SControlBase.h)
+  [Reel state](../SOURCE/CLIENT/TMProject748/internal/ui/controls/SReelPanel.h)
+  [Reel result handler](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneEvents.cpp)
+
+### UI control correction validation
+
+- **STATICALLY VERIFIED.** Traced the input owners and retained the active
+  selection, color, and progress paths. The project and filter reference the
+  same existing header.
+- **AUTOMATED TESTED.** A C++ probe compiled production excerpts. The
+  baseline failed eight of 30 checks. The current code passed all 36 checks,
+  including six optional-owner and invalid-geometry cases. ArchitectureTests
+  passed 3,196,548 checks. Release x86 built with zero warnings and errors.
+  Both WARP gates passed.
+  [Architecture contracts](../SOURCE/CLIENT/TMProject748/tests/UiModeContractTests.cpp)
+- **CLIENT-TESTED pending.** Check dialog input, caption display, editable
+  colors, page keys, and monetary text in gameplay. The standard WER gate
+  and installation remain pending.
+
+### UI control cleanup validation
+
+- **STATICALLY VERIFIED.** All remaining references to the removed control
+  state were writes or wrappers with no callers. The message panel still
+  transfers its visible text on scene change.
+- **AUTOMATED TESTED.** The production-excerpt probe produced 175 matching
+  records for dialog children, scrollbar geometry and callbacks, notification
+  composition, and reel visibility. Each reel used nine fewer allocations.
+  Each notification panel used one fewer. ArchitectureTests passed
+  3,196,551 checks. Release x86 built with zero warnings and errors.
+  Both WARP suites passed.
+  [Architecture contracts](../SOURCE/CLIENT/TMProject748/tests/UiModeContractTests.cpp)
+- **CLIENT-TESTED pending.** Check the party row, notification transfer,
+  dialog clicks, chat resizing, and reels in gameplay.
+
+### B19#05. WARP tests omit the production frame adapter
+
+- **Confirmed, corrected locally.** Build the production renderer with a
+  console test entry point and select WARP. Keep hardware as the game
+  default. Permit the isolated renderer to run without gameplay owners.
+  Skip the skin outline when its scene or object manager is absent.
+  `MODERNIZACAO_COMPATIVEL`.
+- **AUTOMATED TESTED.** Read back HUD, font mask, and rotated minimap
+  pixels. Check inventory tint and verify pixels from static, equipment,
+  and skinned meshes. Inject a failed draw result and verify that the
+  reopened device redraws retained geometry and recreates the atlas.
+- Release x86, the existing WARP suites, and the adapter WARP suite
+  passed. Physical GPU and gameplay acceptance remain pending.
+  [Adapter test](../SOURCE/CLIENT/TMProject748/tests/D3D11FrameRendererTests.cpp)
+  [Build gate](build-and-integration.md#client)
+
+- **Automated recheck, 2026-12-10.** The Release x86 solution and all three
+  WARP test targets built. All three tests passed in the interactive session.
+  The standard build script stopped earlier at the crash capture gate.
+  Windows Error Reporting was disabled by policy. The fast-fail and heap
+  corruption cases each lacked a crash record and minidump.
+
+### B19#06. The opt-in audit gate includes obsolete checks
+
+- **Confirmed, corrected locally.** Remove the environment switch and the
+  retired Direct3D 9 assertion. Run the equipment slot, memo bounds, and
+  promotion target checks on every architecture run.
+- At this stage, the SMS memo path stopped after one bounded three-row write.
+  The [regional follow-up](#b0110-regional-and-encode-handlers-have-no-active-flow)
+  removed the uncalled helper.
+  Check the current WebView local origin and action parsing order. The
+  existing stack split test covers AUDIT-CPP-06.
+- **AUTOMATED TESTED.** ArchitectureTests passed 3,196,555 checks with
+  and without the former opt-in variable.
+  [Assertions](../SOURCE/CLIENT/TMProject748/tests/FieldSceneSafetyTests.cpp)
+  [Stack split](#b1705-the-purchase-throttle-can-intercept-carry-stack-splitting)
+
+### B04b#01. The legacy donate shop has no server route
+
+- **Confirmed, corrected locally.** Retire `0x301` on the wire and in
+  the field dispatcher. Remove its unused selection state and whisper sender.
+  The coordinated Premium Nell request, purchase, and result packets own
+  the active shop flow. `MODERNIZACAO_COMPATIVEL`.
+- **STATICALLY VERIFIED.** The Go source and saved native opcode census
+  have no producer or native site for the retired opcode.
+  [Protocol retirement](protocol/opcode-compatibility-matrix.md#retired-field-routes-2026-12-09)
+  [Premium contract](protocol/premium-shop.md#packets)
+
+### B04b#02. The legacy experience notice clears the chat editor
+
+- **Confirmed, corrected locally.** The initial review found that
+  `0x5000` cleared the chat editor and focus. Retire this route with
+  `0x457` and `0x2132`. The latter two wrote data without readers.
+  Remove the unused packet types and client state.
+  `MODERNIZACAO_COMPATIVEL`.
+- **STATICALLY VERIFIED.** Go uses `0x337` and `0x338` for experience.
+  Tower War publishes its announcements through the regular message contracts.
+  The prior receive gate already required each retired route's minimum length.
+  [Tower War contract](guild-wars.md#tower-war)
+  [Receive boundary](../SOURCE/CLIENT/TMProject748/internal/wire/ReceivedPacketDispatch.h)
+
+### Validation for the four retired field routes
+
+- **AUTOMATED TESTED.** The receive test had 16 failures on the prior
+  gate. It checks both the former minimum and an extended frame for each
+  retired opcode. The revised gate rejects the frames without delivery or
+  mutation. ArchitectureTests passed 3,195,990 checks. The Go wire suite
+  and focused Premium Nell, Tower War, and experience tests passed.
+  The affected client target compiled in Release x86.
+- **CLIENT-TESTED pending.** Gameplay acceptance requires an authorized
+  client run.
+  [Dispatch regression](../SOURCE/CLIENT/TMProject748/tests/ReceivedPacketDispatchSelectionTests.cpp)
+
+### B04b#03. Trade finds the native character and inventory buttons
+
+- **False positive, statically verified.** The shipped `FieldScene2.bin`
+  has buttons `293` and `294` under parent `292`. The control lookup
+  resolves `B_CHAR` and `B_EQUIP`
+  to those buttons through the shared aliases. Trade opening deselects
+  both controls when present.
+- **AUTOMATED TESTED.** An isolated test compiled the two production lookup
+  functions. Both native IDs and both aliases returned their controls.
+  An exact live ID took precedence. A deleted control allowed fallback.
+  [Control census](../.agents/research/client748/inventory/ui-matrix.tsv)
+  [Trade open](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneTrade.cpp#L64)
+  [Lookup](../SOURCE/CLIENT/TMProject748/internal/ui/SControlContainer.cpp#L389)
+
+### B04b#05. The drop cooldown is shared across field scenes
+
+- **Confirmed, corrected locally.** Give each field scene its own unsigned
+  timestamp. Track a drop attempt at tick zero and allow the first valid
+  attempt immediately. Preserve the inclusive 1,000 ms interval and the
+  existing Carry and Cargo position fields. `MODERNIZACAO_COMPATIVEL`.
+- **STATICALLY VERIFIED.** Relogin and channel transfer construct a fresh
+  field scene. The prior subtraction already used unsigned arithmetic.
+  Use the shared elapsed-time policy for wrap and small backward corrections.
+  [Field transition](../SOURCE/CLIENT/TMProject748/internal/core/ObjectManager.cpp#L741)
+  [Drop timing](server/ground-items.md#rules)
+- **AUTOMATED TESTED.** The isolated production drop method failed four
+  baseline checks and passed all 13 current checks. These cover two scene
+  instances, tick zero, clock wrap, a backward step and packet fields.
+  Four Go ground-drop tests passed, including source preservation on rejection
+  and disconnect during persistence.
+
+### B04b#06. Merchant classification repeats a type-15 outcome
+
+- **Partially confirmed, corrected locally.** `m_dwID` is unsigned. The
+  mouse caller already requires the player and ground. Centralize the
+  classification and guard the player and ground lookups where needed.
+  Remove the type-15 town and equipment reads. They did not change the
+  classification. `MODERNIZACAO_COMPATIVEL`.
+- **STATICALLY VERIFIED.** Preserve auto-trade popup priority, trade
+  descriptions, face and sector exceptions, and merchant values 8 through
+  15 for IDs below 1000. The removed town lookup could also set a
+  terrain diagnostic during hit-testing.
+  [Merchant lookup](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneMerchant.cpp#L25)
+- **AUTOMATED TESTED.** Compare the prior and revised classifiers across
+  73,728 initialized cases. All results match. Focused checks also cover
+  a missing player or ground, missing hover and popup priority.
+
+### B04b#07. Automatic consumables report success without a send attempt
+
+- **Confirmed, corrected locally.** Reject a wrong `EF_VOLATILE` value
+  before sending or refreshing the HUD. The automatic cycle can proceed to
+  its next task. Guard missing owners and incomplete inventory entries.
+  Keep capsule name validation active when the notice panel is absent.
+  `MODERNIZACAO_COMPATIVEL`.
+- **STATICALLY VERIFIED.** Keep the valid Carry search order, item positions
+  and shared 200 ms cooldown. After a send attempt, keep the cooldown because
+  a socket flush can fail after enqueue. Inventory changes on server
+  snapshots. [Inventory paths](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneInventory.cpp#L635)
+  [UseItem contract](wire-opcode-catalog.md#current-dispatch)
+- **AUTOMATED TESTED.** The probe found three false success returns on the
+  baseline. The combined merchant and item-use probe passed all 24 checks.
+  Eight focused Go tests passed for item-use rejection and resync, mount
+  feed, tickets and capsules.
+
+### Validation for drop timing, merchant classification and item use
+
+- **AUTOMATED TESTED.** The field contract tests cover the per-scene drop
+  clock and reject ineligible consumables before a packet or HUD refresh.
+  ArchitectureTests passed 3,195,994 checks. The affected client target
+  compiled in Release x86.
+  [Field regressions](../SOURCE/CLIENT/TMProject748/tests/FieldViewContractTests.cpp)
+- **CLIENT-TESTED pending.** Confirm drop after login and channel transfer,
+  merchant interactions and automatic item order in an authorized client run.
+
+### B03#04. The skill-master click repeats an unreachable shop branch
+
+- **Confirmed, removed locally.** The first type-3 branch calls the skill
+  master handler and returns. Remove the repeated type-3 shop request.
+  The focused probe confirms one skill-master call and a separate shop
+  request for ordinary merchants.
+  [NPC click routing](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneInput.cpp#L456)
+
+### B03#05. Player IDs can reach the merchant quest route
+
+- **Confirmed, corrected locally.** Require an NPC ID before the quest
+  and fallback challenge routes. Preserve player-shop handling.
+  `MODERNIZACAO_COMPATIVEL`.
+- **STATICALLY VERIFIED.** Keep type 8 on the existing quest route.
+  Its later challenge branch was unreachable. The current server admits
+  city-war collectors with exact merchant type 6. Balmus, Kara, and
+  Empis all use that type. The native wire record covers the challenge
+  handshake. [Collector check](../SOURCE/SERVER/internal/game/guild_economy.go#L32)
+  [Native challenge contract](../.agents/research/client748/flows/transport/challenge-confirm-request.md)
+
+### B04b#08. The quest prompt accepts ID zero
+
+- **Confirmed, corrected locally.** Reject IDs below 1000 and a missing
+  object manager at the quest handler. The two head-58 rules share the
+  same prompt and target fields. Keep both merchant conditions.
+  `MODERNIZACAO_COMPATIVEL`.
+- **STATICALLY VERIFIED.** The old dispatcher could pass ID zero when
+  the target's merchant nibble was 8 through 15. The audit's unconditional
+  prompt claim applies only after the earlier quest rules fall through.
+  [Quest click](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneEvents.cpp#L891)
+
+### B04b#09. The later-client bag pages never bind
+
+- **Confirmed, removed locally.** Retire the Japanese bag-page method,
+  its two calls, and five fields. The active 7.48 scene has one 63-slot
+  Carry grid. The old second-page texture branch could never run.
+  [Field resource census](../.agents/research/client748/inventory/ui-matrix.tsv)
+- **STATICALLY VERIFIED.** The live bodies of both item and score handlers
+  match after removing the inert calls. The mount HP fast path and item
+  guards now use live source anchors.
+  [Item update checks](../SOURCE/CLIENT/TMProject748/tests/SceneDisconnectContractTests.cpp#L883)
+
+### Validation for NPC click routing and inventory page cleanup
+
+- **AUTOMATED TESTED.** The production-method probe reports 26 baseline
+  failures and passes all 40 checks after correction. It covers player
+  and zero IDs, absent scene ownership, dialogs, air travel, player shops,
+  rune donation, and both request layouts. ArchitectureTests passed
+  3,195,996 checks. Release x86 compiled. Eight Go NPC and challenge tests
+  and the SendItem fixture test passed.
+- **CLIENT-TESTED pending.** Confirm quest, skill-master, and city collector
+  clicks and inventory updates during an authorized client run.
+
+### B04b#10. Unbound equipment and inventory grids duplicate state
+
+- **Confirmed, removed locally.** Remove the two unbound equipment pointers
+  and the redundant Carry and Cargo arrays. Use the bound Carry grid for
+  pickup notices, grid mode updates, and trade highlight restoration.
+  `MODERNIZACAO_COMPATIVEL`.
+- **STATICALLY VERIFIED.** Necklace still binds to control 354. Alternate
+  controls 1048976 and 1048977 remain empty, nonselectable, and hidden when
+  present. The audit's slot-rejection claim applies to transactions. The
+  `0x182` update can still store authoritative items in positions 16 and 17
+  without binding a visual grid.
+  [Grid binding](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneInventory.cpp#L49)
+  [Equipment evidence](../.agents/research/client748/flows/ui/equipment-slot-compatibility.md)
+  [Single-slot update](client/port-748.md#single-slot-update-destination-validation)
+
+### B03#06 and B02#02. The item-sale password prompt has no caller
+
+- **Duplicate findings, removed locally.** Remove `VisibleInputPass`, its
+  mode 11 submit branch, the unbound sell grid pointer, and the inert
+  `SellItem2` method. The old submit branch dereferenced the pointer, but
+  the only method that selected mode 11 had no callers.
+- **STATICALLY VERIFIED.** Shop pricing, guild naming, and stack splitting
+  keep their active input modes and shared controls. Character deletion
+  keeps its separate password flow.
+  [Field input dispatch](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldScene.cpp)
+  [Merchant panels](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneMerchant.cpp)
+
+### B17#12. Grid controls retain unused modes and fields
+
+- **Partially confirmed, cleaned up locally.** Remove five unused fields
+  and four grid modes with no producer. The native mix receptacle modes and
+  their presentation remain active. `SellItem2` shares the password cleanup.
+- **STATICALLY VERIFIED.** The resource reader interprets `BinGrid.nType`
+  as an item type. Keep the resource mappings to equipment positions 16 and
+  17 for alternate layouts and leave the corresponding controls disabled.
+  [Resource reader](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMSceneResources.cpp)
+  [Grid control](../SOURCE/CLIENT/TMProject748/internal/ui/SGrid.cpp)
+
+### Validation for inventory grid and password cleanup
+
+- **AUTOMATED TESTED.** The before-and-after probe matched all 1,305 cases
+  for pickup, grid modes, equipment controls, and trade highlighting. All
+  four packet-handler comparisons differ only in the removal of redundant
+  null assignments. ArchitectureTests passed 3,195,997 checks. The Release
+  x86 client and both WARP suites passed.
+- **AUTOMATED TESTED.** Sixteen focused Go tests passed. They cover sale
+  acknowledgement and rollback, drop and swap admission, legacy equipment
+  migration, Necklace, and the two wire layouts.
+- **CLIENT-TESTED pending.** Verify pickup, trade close, merchant prompts,
+  and equipment refresh in an authorized client run. The solution build and
+  standalone test executables required no game launch.
+
+### B03#07. The experience notice assumes all chat controls exist
+
+- **Confirmed, corrected locally.** The local experience display command
+  can run with no notice list. Allocate a notice row only when the list
+  exists. Clear the editor and restore focus independently when available.
+  Keep the existing key mode rule for focus. `MODERNIZACAO_COMPATIVEL`.
+- **STATICALLY VERIFIED.** The command reaches this method through the chat
+  editor. A missing editor is therefore a defensive check in this method.
+  The notice text, color, and experience toggle retain their previous values.
+  [System notice](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneChat.cpp#L272)
+
+### B03#08. The guild prompt assumes the input panel exists
+
+- **Confirmed, corrected locally.** Check the control container, panel,
+  caption, and edit before recording the promotion target or changing modes.
+  Keep the dimming background optional. `MODERNIZACAO_COMPATIVEL`.
+- **STATICALLY VERIFIED.** Use native caption 630 and edit 627. The lookup
+  already translated the later IDs to those controls on the shipped layout.
+  The mode-8 submit path keeps its identity check and existing packet.
+  [Guild prompt](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneSocial.cpp#L181)
+  [Control aliases](../SOURCE/CLIENT/TMProject748/internal/core/WYD748Assets.cpp#L1091)
+
+### Validation for optional chat and guild controls
+
+- **AUTOMATED TESTED.** The focused field contract suite reported four
+  baseline failures, then passed all 52 checks. A probe of the production
+  methods passed 48 combinations of missing controls and key modes.
+  Three Go tests passed for channel ownership, promotion rejection and
+  rollback, and recipient language.
+  [Field tests](../SOURCE/CLIENT/TMProject748/tests/FieldSceneChatContractTests.cpp#L63)
+- **CLIENT-TESTED pending.** Verify experience notices and the guild
+  promotion editor in an authorized client run.
+
+### Local visual audit follow-up, 2026-12-09
+
+- **Ground drop. Confirmed, corrected locally.** The owner observed pickup
+  during the drop press. The channel 1 log recorded drop and pickup of item
+  410 in the same second for objects 10074, 10076, and 10077. Each pair
+  contains two committed operations. The client suppresses repeats and the
+  field release for the press that started the drop.
+  [Drop lifecycle](client/port-748.md#confirmed-item-drop-lifecycle)
+- **Warehouse. Confirmed, corrected locally.** The client log records clicks
+  on the type 2 NPC 1015. The owner saw the warehouse open and close without
+  an approach notice. The client now checks range before opening and shows
+  the localized notice on rejection. The range check also closes an open
+  warehouse when the player leaves.
+  [UI contract](client/ui-windows.md#input-and-hud-behavior)
+- **Guild menu. Confirmed, corrected locally.** The screenshot shows
+  `Líder` on all three promotion buttons. The server log records
+  `QaMembro` reaching sub-leader rank 6 at 19:00:36. The three buttons
+  now use the localized sub-leader caption. The existing controls and
+  promotion contract retain their IDs.
+  [UI contract](client/ui-windows.md#input-and-hud-behavior)
+- **STATICALLY VERIFIED.** The three changes are
+  `MODERNIZACAO_COMPATIVEL`. They use the existing drop, NPC range, and
+  guild promotion contracts.
+- **AUTOMATED TESTED.** The input and warehouse probe passed all 10 cases.
+  The baseline failed eight. Release x86 compiled. ArchitectureTests
+  passed 3,196,012 checks, and SocketReceiveTests passed 295 checks.
+  The 50 selected Go regressions passed for loot, Cargo, NPC range, and
+  guild promotion.
+- **CLIENT-TESTED.** The owner approved the other checks performed in the
+  first session. The three corrected paths await a new client run. The
+  verified build was installed after the open clients released `WYD.exe`.
+  [Visual acceptance plan](../.agents/handoffs/client748-audit-correction-plan.md#local-visual-session)
+
+### NPC and panel routing follow-up, 2026-12-09
+
+- **B04b#11, confirmed and corrected.** Shany has head 67 and merchant
+  value 101 at (3655, 3117). That click opened shared mix panel 5 in
+  mode 1. Every submission in that mode failed before enqueue. The
+  alternate route and its merchant hit test are removed. Lindy, Odin,
+  and the six-slot Compositor retain their inputs and packet routes.
+  Both shipped field resources use button 1375 and omit the later 65859
+  alias. The active button dispatch now follows those resources.
+  [Wire contract](wire-opcode-catalog.md#retired-and-incomplete-legacy-paths)
+- **B03#09, confirmed and corrected.** The channel panel tolerates
+  missing optional controls. It hides the active message and opens the
+  list for the current group. The fallback requires a player, socket,
+  and timer before starting the existing quit request.
+  [Channel selection](client/port-748.md#channel-selection-and-login-timeout-2026-11-28)
+- **B04b#13, confirmed cleanup.** The player interaction menu retains its
+  blank caption. Remove the discarded formatted title and rectangle check.
+- **STATICALLY VERIFIED.** The lot is `MODERNIZACAO_COMPATIVEL`. The
+  current spawn data, native resource IDs, and server dispatch define
+  the active routes. The native alternate packet remains documented.
+- **AUTOMATED TESTED.** Four new architecture checks failed on the baseline.
+  All 3,196,016 checks passed after the correction. The production-method
+  probe passed 29 cases for mix and channel UI, including absent controls.
+  Both field resources parsed. Focused Go data and game contracts passed.
+  Release x86 compiled and the local install matched the built executable.
+- **CLIENT-TESTED pending.** Click Shany and the supported artisans.
+  Open the channel panel from the field and confirm the configured rows.
+  Verify the interaction menu still opens for a second player.
+  [Visual acceptance plan](../.agents/handoffs/client748-audit-correction-plan.md#remaining-visual-acceptance)
+
+### Field input and cooldown follow-up, 2026-12-09
+
+- **B02#04, confirmed and corrected.** Party skill selection uses the
+  elapsed attack interval for both branches. Trade confirmation uses
+  one sampled tick and opens at 2,000 ms. Valid wrap and small backward
+  corrections preserve both cooldown boundaries.
+  [Trade contract](client/port-748.md#first-trade-check-acknowledgement)
+- **B04a#29, confirmed and corrected.** Open the portal list with an
+  optional skill panel. Close the skill panel when present.
+  [Portal window contract](client/port-748.md#portal-selection-and-item-panels)
+- **B06#02, confirmed and corrected.** The translator checks the virtual
+  key table index before reading state in each key handler.
+  [Input lifecycle](client/port-748.md#input-on-release-and-deactivation)
+- **STATICALLY VERIFIED.** The three changes are
+  `MODERNIZACAO_COMPATIVEL`. The server still validates trade and skill
+  requests through their existing contracts.
+- **AUTOMATED TESTED.** Five new architecture checks failed on the baseline.
+  All 3,196,023 checks passed after the changes. Focused Go trade and skill
+  consumer tests passed. Release x86 compiled and matched the local install.
+- **CLIENT-TESTED pending.** Check movement and hotkeys, portal selection
+  with Skill open, party skill selection, and repeated trade confirmation.
+
+### Server clock correction follow-up, 2026-12-09
+
+- **B07a#02, confirmed and corrected.** A backward step after the instance
+  timer starts preserves its duration. The HUD still expires at the
+  configured number of seconds.
+- **B07a#03, partial and corrected.** A backward step preserves the skill
+  gate and overlay. The helper now rejects nonpositive durations.
+  Its live catalog path already clamps delay to a positive value.
+- **B07a#04, confirmed and corrected.** Automatic buffs retain their
+  affect units and recast delay during a backward step.
+- **B07a#05, confirmed and corrected.** Send cadence, queued movement, and
+  physical attack retry preserve the wait during a backward step.
+- **STATICALLY VERIFIED.** The lot is `MODERNIZACAO_COMPATIVEL`. These
+  paths use the existing scene countdown tolerance for small backward
+  steps. Each path keeps its duration, comparison boundary, and clock source.
+  [Elapsed time contract](client/port-748.md#server-clock-corrections)
+- **AUTOMATED TESTED.** The baseline failed all eight new timing checks.
+  ArchitectureTests passed 3,196,031 checks after the changes.
+  SocketReceiveTests passed all 295 checks. The focused Go run passed
+  104 tests and subtests for trade, instance entry, skill, and movement.
+  Release x86 compiled and matched the local install.
+- **CLIENT-TESTED pending.** Check instance countdown, skill overlays,
+  automatic buffs, and movement during ordinary local play. Clock
+  correction and natural wrap have automated boundary cases.
+
+### Scene lookup and notice transfer follow-up, 2026-12-09
+
+- **B06#04, confirmed and corrected.** Actor and item lookups return no
+  match without an active scene. An empty type root cannot reach a sibling
+  with a matching ID from another control or entity tree.
+- **B06#05, partial and corrected.** Both panels and both text controls
+  gate notice transfer. Ordinary scene creation supplies them. B18#14
+  already removed the second text field. Missing notice controls leave
+  the outgoing scene eligible for cleanup.
+- **B06#06, confirmed and corrected.** The generic ID lookup traverses
+  and returns `TreeNode*`. The retained ID deletion overload delegates
+  to the shared pointer path. Source review found no live caller of that
+  overload.
+- **STATICALLY VERIFIED.** The lot is `MODERNIZACAO_COMPATIVEL`. Live
+  matches keep preorder and deleted subtrees remain excluded. Notice
+  transfer keeps its existing timing. [Scene contract](client/port-748.md#scene-replacement-during-a-frame)
+- **AUTOMATED TESTED.** Four new source-contract checks failed against
+  the baseline. ArchitectureTests passed 3,196,035 checks after the fix.
+  An isolated probe of the production methods passed 57 checks, including
+  missing roots, nested live nodes, deleted subtrees, optional notices,
+  and a second replacement before deferred cleanup. SocketReceiveTests
+  passed 295 checks. The Release x86 build matched the local installation.
+- **CLIENT-TESTED pending.** Enter the field, return to character or
+  channel selection, and enter again. Confirm normal actor and ground
+  item selection and check whether a current notice survives the change.
+
+### Field control and guild menu follow-up, 2026-12-09
+
+- **B02#03, confirmed and corrected.** The historical Portuguese client
+  shows control 817 in the guild submenu. The active client immediately
+  hid it. Show it for a leader targeting another valid guild. The prompt
+  and confirmation repeat the same check. The common invite now sets its
+  final visibility directly. Both shipped resources define it as a
+  button, whose input handler does not acquire panel drag capture.
+- **B02#05, partial and corrected.** Guard alternate close controls,
+  the optional message-list panel, the chat editor, and the party list.
+  The active field binds the message-list panel by ID `669`. `TMScene`
+  constructs the separate timed-notice panel before field layout loads.
+  This construction covers the reported timed-notice accesses. Both
+  field resources omit RPS controls `1616` through `1619`.
+- The later control pass retired the unused alternate close branches.
+  [Native close disposition](#b0201-field-controls-have-duplicate-dispatch-branches)
+- **B02#08, RPS group only.** Remove four unbound RPS members with their
+  three unusable whisper handlers.
+  [Later field-state review](#b0208-unread-field-scene-state)
+- **STATICALLY VERIFIED.** The lot is `MODERNIZACAO_COMPATIVEL`. The
+  declaration uses existing 20-byte `0xE0E` and the captured nonzero guild
+  ID. The server retains admission and persistence. [Native visibility evidence](../.agents/research/client748/flows/ui/player-interaction-menu-lifecycle.md#guild-submenu-visibility)
+  [Current declaration contract](client/port-748.md#guild-declaration-menu)
+- **AUTOMATED TESTED.** Six initial regression checks failed on the
+  baseline. The final run passed 3,196,042 architecture checks and 295
+  socket checks. The production-method probe passed 51 checks for menu,
+  prompt, confirmation, rejection, and loss of rank. Focused Go game and
+  wire tests passed. Release x86 compiled and matched the local install.
+- **CLIENT-TESTED pending.** Confirm that an eligible leader sees the
+  declaration button with another guild and that it opens the existing
+  prompt. Check cancel, an ineligible leader or member, invitation
+  captions, and party chat in the local client.
+
+### Party preview and field UI follow-up, 2026-12-09
+
+- **B02#09, confirmed and corrected.** Keep the caster ID in the local
+  copy of the party-skill packet. Packet handling already used
+  `AttackerID`, so the scene ID did not redirect the effect. Reject
+  nonpositive tiles before tracing. Use the shared attribute lookup for
+  both valid tiles after line-of-sight and range checks. Preserve the
+  existing restriction on casting into an area with attribute `0x40`.
+- **B02#10, whisper and fireworks corrected.** Count the full whisper
+  prefix once against the first row and keep character pairs intact.
+  IDs 8706 through 8805 map to 100 firework cells. ID 8806 was consumed
+  by the dispatcher, but the existing index guard prevented an array
+  access. Creation, dispatch, and update now use the array size.
+- **B02#10, affect tooltip corrected.** Format the captured duration
+  with a bounded buffer. The sole caller already checked the player and
+  affect slot. The encoded duration cannot yield a zero prefix. Compute
+  seconds without signed overflow and skip blink arithmetic for long
+  effects. Keep existing duration codes and localized templates.
+- **B02#10, Cargo cleanup.** Remove the obsolete second-panel branch
+  from the money button. No active layout binds that panel. The
+  reported prompt closure was unreachable. Cargo and trade retain
+  their original actions and precedence.
+- **STATICALLY VERIFIED.** The lot is `MODERNIZACAO_COMPATIVEL`. Existing
+  packet layouts, localization resource IDs, and server authority apply.
+  [Whisper contract](client/port-748.md#field-shortcuts-and-chat-submission)
+- **AUTOMATED TESTED.** The previous whisper code failed the row width
+  check. The final production-excerpt probe passed 79,006 checks with
+  undefined-behavior checks enabled. It used EN and PT format fixtures.
+  ArchitectureTests passed 3,196,049 checks and SocketReceiveTests
+  passed 295. Eight focused Go game and wire tests passed. Release x86
+  compiled and matched the local install.
+- **CLIENT-TESTED pending.** Check party casting and blocked paths,
+  whisper rendering, short and encoded affect durations, first and
+  last firework cells, and the Cargo and trade gold prompts.
+
+### Combat shortcuts, secondary targets, and experience, 2026-12-09
+
+- **B04a#03, confirmed and corrected.** Magic C.C. now uses the same
+  belt slot check and byte decoder as `AutoSkillUse`. The old
+  conversion could wrap reserved bytes into valid skill IDs before
+  the target scan. Extended valid skill IDs still decode directly.
+  [Combat scheduling](client/combat-control.md#compatibility-adjustments)
+- **B04a#06, unreachable branch removed.** The outer test already
+  established the inner guild mismatch. Keep the same exit for that
+  state. The current client only initializes `g_bCastleWar` to zero.
+  The cannon state uses the separate `g_bCastleWar2` flag. The saved
+  native evidence describes movement attack; it does not establish the
+  proposed click-attack rule. A future client Castle War state needs
+  its own contract before the dormant filters can change.
+  [Native movement record](../.agents/research/client748/flows/gameplay/source-todo-native-review.md)
+  [Server summon admission](../SOURCE/SERVER/internal/game/gameplay_space.go#L272)
+- **B04a#07, active part corrected.** The click and movement paths
+  could predict a secondary player hit in a safe cell or on a party
+  member. Require both players in PK cells and skip party members.
+  The alleged inverted Castle War zone branch has no active flag
+  producer. The server selects the actual secondary target and applies
+  its own party, cell, gameplay-space, and line-of-sight rules.
+  [Prediction contract](client/port-748.md#local-physical-attack-prediction)
+  [Server target selection](../SOURCE/SERVER/internal/game/handlers.go#L2612)
+- **B04a#08, confirmed and corrected.** Show EXP gain only when EXP
+  increases. An update that only changes CP still updates score and
+  displays any CP loss.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. Existing target,
+  attack packet, localization, and server contracts apply.
+- **AUTOMATED TESTED.** The production-excerpt comparison covered
+  65,581 cases. It reproduced 2,040 shortcut mismatches, ten secondary
+  target mismatches, and one EXP mismatch on the baseline. All passed
+  after correction. The 24 summon cases matched both versions.
+  ArchitectureTests passed 3,196,053 checks, SocketReceiveTests passed
+  295, and nine focused Go combat tests passed. Release x86 matched the
+  local install.
+- **CLIENT-TESTED pending.** Verify Magic C.C. with populated and empty
+  slots. Compare Iron Spear previews against a party member, a player in
+  a safe cell, and a valid target. Check that a CP-only update omits
+  `Exp +0`.
+
+### Attack recovery and effect placement, 2026-12-09
+
+- **B04a#10, proposed fix rejected.** The Portuguese 7.48 executable
+  uses the same local-target test and requires both `> 55` and `> 63`
+  otherwise. Remove the redundant comparison. The client and server
+  retain recovery, hit processing, request layout, and visibility rules.
+  [Native selector](../.agents/research/client748/flows/transport/missing-entity-request.md#attack-recovery-selector-2026-12-09)
+- **B04a#11, confirmed and corrected.** The magic critical caption
+  lasts 2,100 ms for the first value and 3,100 ms for the second.
+  Use the attack's critical flag to calculate the duration.
+- **B04a#12–13, confirmed and corrected.** Write the existing
+  Kefra midpoint into the target's pending effect. The displacement
+  gate uses elapsed time across server tick wrap and short backward
+  resync. Route acceptance still precedes the local movement update.
+- **B04a#14, confirmed and corrected.** The native spark fallback
+  reads the last resolved target position from the same packet.
+  Retain that state across slots. Skip effects if the scene has no
+  effect container. [Native spark branch](../.agents/research/client748/flows/combat/skill-visual-dispatch.md#kefra-spark-destination-lifetime-2026-12-09)
+- **B04a#15, confirmed and corrected.** Give each resolved target
+  its own Judgement center and four Freeze Blade offsets. Keep the
+  existing vertical offsets and arrow path.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. The client changes
+  visual timing, placement, and an elapsed-time gate. Packet sizes,
+  resources, and server damage authority remain the same.
+  [Client contract](client/port-748.md#targeted-attack-effect-placement)
+- **AUTOMATED TESTED.** The isolated production-excerpt comparison
+  passed 806 checks. It reproduced 133 failures across the five
+  corrected findings and matched recovery in both runs. Release x86,
+  3,196,059 architecture checks, 295 socket checks, both WARP gates,
+  and seven focused Go tests passed. The local install matched Release.
+- **CLIENT-TESTED pending.** Compare critical numbers across attackers.
+  Observe the Kefra impact and displacement with a local fixture.
+  Use a packet fixture with resolved and absent slots for fallback
+  sparks and two resolved targets for skill 114.
+
+### Combat scene ownership and air-travel landing, 2026-12-09
+
+- **B04a#16, reported field leak rejected.** The base scene constructor
+  allocates and attaches the effect and floating-text containers before
+  packet dispatch. The dispatcher requires the current scene. Scene
+  rotation retires the old scene and tree teardown releases its children.
+  The catalog's null-container path has no producer in this field flow.
+- **B04a#17, cleanup applied.** Remove three impossible negative checks
+  on unsigned HP, an obsolete caption block, and unused effect locals.
+  The HP helpers still saturate at zero. Skill 111 reads its zero direction
+  when initializing the Freeze Blade effect. Keep that initialization.
+- **B04a#18, confirmed and corrected.** Clamp the scaled landing step to
+  the local terrain height. Cover raised, level, and negative terrain.
+  Keep the existing landing and completion timing.
+- **B04a#19, cleanup applied in part.** Name each reachable flight phase.
+  Remove the entry with no writer, the unused landing difference, and the
+  dead list counter. The Quest panel binds and selects all four subject
+  lists. Keep their resource loads.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. Preserve the five
+  route definitions, `0xAD9` modes and layout, and server destination
+  authority. Death and external teleport still cancel a pending arrival.
+  [Client contract](client/port-748.md#air-travel-landing)
+- **AUTOMATED TESTED.** The 630-case landing comparison reproduced 200
+  failures in the previous calculation and zero in the corrected one.
+  ArchitectureTests passed 3,196,062 checks. SocketReceiveTests passed
+  295 checks. Release x86, both WARP gates, and eight focused Go tests
+  passed. The local install matched the Release executable.
+- **CLIENT-TESTED pending.** Watch a full flight on the installed client.
+  Check the last descent, terrain contact, and return to ground controls.
+
+### Skill movement and explicit secondary targets, 2026-12-09
+
+- **B04a#20, confirmed and corrected.** Walking or running skips manual
+  area dispatch. Targeted casts keep the pickup fallback. The automatic cast
+  entry also rejects walking and running. Its existing scan gate remains.
+- **B04a#21, confirmed in part and corrected.** The native PK gate also
+  blocks the later war comparisons. Share the explicit second-target scan.
+  Add the existing city-war enemy snapshot as the only PK-off exception.
+  Retain the party and PK cell exclusions. The active client has no writer
+  that enables the old castle-war flag. Go still validates both targets.
+- **B04a#22, cleanup applied.** Assign primary-target coordinates to the
+  variables that the automatic area geometry and request read. Both active
+  callers supply the selected target position, so the catalog did not
+  demonstrate a visible coordinate mismatch in the current flow.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. Preserve request
+  sizes, wire modes, resources, and server authority.
+  [Client contract](client/port-748.md#skill-movement-and-explicit-secondary-targets)
+  [Native evidence](../.agents/research/client748/flows/combat/skill-motion-and-secondary-targets.md)
+- **AUTOMATED TESTED.** Release x86 and 3,196,068 architecture checks
+  passed. SocketReceiveTests passed 295 checks. The four focused Go tests
+  covered the battle announcement, secondary admission with PK off, and
+  rejected candidates. The local install matched the Release executable.
+- **CLIENT-TESTED pending.** Try an area skill while walking and running,
+  then cast from a stop. Exercise the announced enemy as a second target
+  in a city battle with PK off. Verify that party and safe cells still block it.
+
+### Skill shortcuts, swing effects, and cast results, 2026-12-09
+
+- **B04a#23, confirmed in part and corrected.** Check the actor, object
+  manager, and cursor before replacing a shortcut. The server rejects high
+  shortcut IDs for playable classes. Unsigned class subtraction would turn
+  128 and 133 into valid class-3 shortcuts 92 and 97. Keep the current encoding.
+  [Shortcut wire contract](../.agents/research/client748/flows/transport/short-skill-snapshot-contract.md)
+- **B04a#24, confirmed and corrected.** Preserve the full attack skill ID
+  in the swing table lookup. Local weapon previews emit IDs 151 to 153.
+  The selector still uses the default for physical attacks and invalid IDs.
+- **B04a#25, confirmed and corrected.** Automatic Heal reports failure if
+  range, line of sight, or the cell attribute blocks it. The automatic scan
+  can pass over that target. A queued cast still advances its cooldown.
+- **B04a#26, confirmed in part and corrected.** Check elapsed time before
+  plotting an Illusion Move route. The one-second boundary stays strict.
+  The castle-war branch comparison differs from the physical attack path.
+  Its flag has no enabling writer in the active client. Keep that predicate.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. Packet layouts,
+  learned skill values, and texture IDs keep their existing meanings.
+  [Client contract](client/port-748.md#skill-shortcut-swing-and-cast-checks)
+- **AUTOMATED TESTED.** Four source checks failed against the baseline.
+  Release x86 and 3,196,072 architecture checks passed. SocketReceiveTests passed
+  295 checks. Both WARP gates and 13 swing-selector cases passed.
+  Focused Go tests passed for the shortcut filter and wire snapshot.
+- **CLIENT-TESTED pending.** Install the build after the open client exits.
+  Check the swing on a weapon that emits a local
+  preview ID above 127. Check that automatic Heal skips a blocked target
+  and still casts on an eligible target.
+
+### Ranges of portal, shortcut, and camera controls, 2026-12-09
+
+- **B04a#27 and B03#17, confirmed and corrected.** Remove the unbound second
+  class-skill grid and commented costume restrictions. Keep the bound class
+  and special skill grids. Remove the discarded item-type query and local.
+  F11 scans one 9×7 Carry grid. It checks each item's payload before use.
+- **B04a#28, confirmed cleanup.** Remove the empty skill method, unused
+  values, pure distance call, and unreachable war-guild check.
+- **B04a#30, confirmed and corrected.** The loader empties the list before
+  populating it. Load the selected ten-row portal page once. Keep message
+  rows 310 through 315 and the existing title fallback.
+- **B04a#31, confirmed in part and corrected.** Sky visibility checks allow
+  a missing scene sky. All preset branches set the button state to zero.
+  Replace the unused state member with that value.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. Preserve skill slots,
+  portal row IDs, preset values, and F11 item snapshot and packet fields.
+  [Native skill binding](../.agents/research/client748/flows/ui/skill-belt-page-selection.md)
+  [Portal contract](client/port-748.md#portal-selection-and-item-panels)
+- **AUTOMATED TESTED.** Four source checks failed on the baseline. Release
+  x86, 3,196,076 architecture checks, 295 socket checks, and both WARP gates
+  passed. The game was open during validation. Installation is pending.
+- **CLIENT-TESTED pending.** Open a portal page and switch camera presets
+  on the installed build. Use F11 with two eligible items in Carry.
+
+### B04b#12. Legacy event state and active instance counts
+
+- **Partial, corrected.** Remove the unbound event panel and its write-only
+  state. Remove the empty local quest text and its teleport callback. Keep
+  the quest start counter's `0 / max` display using the packet value.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. Both event notice
+  envelopes still reach the field and are consumed. No Go producer uses
+  `0x7B1`, `0x19C`, `0x1C2`, `0x3BB`, `0x3CF`, or `0x3D0`. Keep the five
+  compatibility handlers that still change UI state. Keep the active timer,
+  objective counter, timed question, and quiz routes.
+  [Protocol](protocol/opcode-compatibility-matrix.md#legacy-event-notices-and-counters-2026-12-09)
+  [Counter evidence](../.agents/research/client748/flows/ui/instance-runtime-counter-controls.md)
+- **AUTOMATED TESTED.** The baseline failed the three new event checks.
+  ArchitectureTests, Release x86, both WARP gates, the wire suite, and the
+  focused game suite passed after the change.
+- **CLIENT-TESTED pending.** Confirm the quest countdown and the instance
+  objective count during arrival, expiry, and departure. Answer a live quiz.
+
+### B04b#14. Field packet and UI owners
+
+- **Partial, corrected.** Cargo money requires a live local owner. Release
+  incomplete swap visuals before the confirmed model update. Rebuild the
+  missing icon from the model. A quit acknowledgment belongs to the field
+  and can close only an existing application window with a pending quit.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. Guard the relevant
+  event, shop, and transfer ingress. Preserve packet sizes, identity and
+  generation checks, and the transfer state machine. Private transfer
+  helpers run under their existing socket and scene owners.
+  [Cargo and swap](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneInventoryPackets.cpp)
+  [Session confirmations](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneSessionPackets.cpp)
+- **AUTOMATED TESTED.** The baseline failed the swap and quit checks. Source
+  comparison confirmed that all three cargo guards were absent. The compiled
+  handler probe passed 15 cases. ArchitectureTests and Release x86 passed.
+- **CLIENT-TESTED pending.** Verify deposit, withdrawal, visual swap, channel
+  transfer, and quit in the local game.
+
+### B04b#15. Trade and shop duplicate state
+
+- **Partial, corrected.** Share the equipment lock for Trade and AutoTrade.
+  Remove the repeated skill-panel hide and the unused shop and coupon flags.
+  Format pickup gold once for all three displays. Remove the repeated castle
+  assignment and six unused includes.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. Keep the merchant packet
+  route and its grid guard. The sound manager still needs `DirShow.h`. Item
+  3442 has catalog type 19. Its instance effects can select other types, so
+  the premium firework keeps its destination and sound handling.
+  [Trade](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneTrade.cpp)
+  [Pickup](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneInventoryPackets.cpp)
+  [Item effect rules](../SOURCE/CLIENT/TMProject748/internal/core/NativeItemVolatile.h)
+- **AUTOMATED TESTED.** The architecture suite checked the trade lock,
+  merchant guards, and firework item types 19, 15, and 13. The receive suite
+  passed 295 checks. Release x86, both WARP gates, and the focused Go tests
+  for trade, pickup, and fireworks passed. The architecture suite passed
+  3,202,316 checks for this lot.
+- **CLIENT-TESTED pending.** Open and close Trade and AutoTrade with a Carry
+  item selected. Check equipment locks, a merchant list, and picked-up gold.
+
+### B03#19. Unused HUD bindings
+
+- **Confirmed, corrected.** Remove unused HUD and Help aliases. Hide and
+  disable controls 318 and 319 during initialization. Remove their later
+  selection branches because both saved pointers were always null.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. All score refreshes call
+  the same score and learned-skill projectors. The Help lists and quest close
+  control still use their resource IDs.
+  [Score and field initialization](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneUI.cpp)
+- **AUTOMATED TESTED.** The architecture suite checked the active score
+  projection, Help bindings, and combat-mode controls.
+- **CLIENT-TESTED pending.** Compare the compact HUD and character score after
+  changing equipment. Open Help, close the quest, and cycle combat modes.
+
+### B07a#11. Obsolete casting warning policy
+
+- **Confirmed, corrected.** Remove the unused warning helper. Use the named
+  movement values in the active C.C. branches. Preserve the live warning
+  intervals and stored values.
+  [C.C. modes](../SOURCE/CLIENT/TMProject748/internal/application/CCModePolicy.h)
+  [Live warning policy](../SOURCE/CLIENT/TMProject748/internal/app/scenes/FieldActionPolicy.h)
+- **AUTOMATED TESTED.** The live warning policy passed first-warning,
+  repeat-interval, and timer-wrap checks.
+
+### B07a#12. Unreachable whisper truncation
+
+- **Confirmed, corrected.** The whisper guard accepts names of one through
+  fifteen bytes. Remove the truncation step for names of sixteen bytes or
+  more. Preserve relocation, packet preparation, and history order.
+  [Whisper policy](../SOURCE/CLIENT/TMProject748/internal/application/FieldChatSubmitPolicy.h)
+- **AUTOMATED TESTED.** Name boundaries and guard order passed.
+
+### B07a#13. Unused mount projection and packet wrapper
+
+- **Confirmed, corrected.** Remove the unused mount multiplier and the
+  uncalled packet dispatch wrapper. Test the live damage projection and
+  packet gate. Preserve borrowed-view delivery in the receive pipeline.
+  [Damage preview](../SOURCE/CLIENT/TMProject748/internal/application/SkillDamagePreview.h)
+  [Receive dispatch](../SOURCE/CLIENT/TMProject748/internal/wire/ReceivedPacketDispatch.h)
+- **AUTOMATED TESTED.** Damage rounding, healing, overflow, and complete,
+  incomplete, and null packet views passed.
+
+### B07a#10. Unused scene helpers
+
+- **Confirmed, corrected.** Remove the uncalled HTTPS helper and the scene
+  span counter. Test the production clipping rule for range, phase, and
+  offscreen spans.
+  [Scene policy](../SOURCE/CLIENT/TMProject748/internal/application/SceneSafetyPolicy.h)
+- **AUTOMATED TESTED.** Clipping bounds, offscreen spans, and phase passed.
+
+### B05#19. Unused Basedef startup and mutation paths
+
+- **Confirmed, corrected.** Remove the unused numeric language index,
+  subeffect table, TOTO count, text filters, and system-key stubs. Remove
+  the uncalled local item-amount and effect writers. Pass only the inputs
+  used by `BASE_UpdateItem2` at its four callers.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. The `EN` and `PT`
+  preference and text fallback remain active. Startup still attempts the
+  server list, skill table, and item catalog in order. Character-name
+  validation and chat packet construction still use the same text. Gate
+  state stays in the actor update, and the collision mask uses the same height.
+  [Basedef contracts](basedef-documentation.md#observed-source-gaps)
+  [Chat](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldScene.cpp)
+  [Gate update](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneInventoryPackets.cpp)
+- **AUTOMATED TESTED.** The before-and-after probe matched the three load
+  calls and their combined status for 125 cases. ArchitectureTests covered
+  server-list precedence, invalid data, locale fallback, chat order, and
+  ground-item collision. SocketReceiveTests passed 295 checks. Release x86
+  and the focused Go wire and game tests passed.
+- **CLIENT-TESTED pending.** Start in EN and PT. Send chat and a whisper,
+  then check an open and a closed gate in the field.
+
+### B05#20. Redundant item color calculations
+
+- **Confirmed, corrected.** Read the item position once. Remove the repeated
+  effect branch and the checks already resolved by an earlier branch.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. After remapping effects
+  45 and 46, all 49 effect IDs are distinct. Preserve scan order, thresholds,
+  and the color of the highest eligible tier.
+  [Item color](../SOURCE/CLIENT/TMProject748/internal/core/BasedefAppearance.cpp)
+- **AUTOMATED TESTED.** The before-and-after probe compared 12,730,368 option
+  inputs and 100,001 item inputs. Outputs matched for all inputs. Both WARP
+  suites passed, including inventory and ground-item rendering.
+- **CLIENT-TESTED pending.** Compare tooltips and ground labels for items
+  with effects below, at, and above a color threshold.
+
+### B05#17. Unused color macros and trade limit
+
+- **Confirmed, corrected.** Remove 48 unused macros and the unused
+  `MAX_TRADE`. Declare the seven colors used by the client as constants
+  with their original ARGB values.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. The active trade sizes
+  use separate limits. The retained colors keep their existing names and values.
+  [Client limits](../SOURCE/CLIENT/TMProject748/internal/core/BasedefLimits.h)
+- **AUTOMATED TESTED.** ArchitectureTests and both WARP suites passed.
+
+### B05#18. Unused tables and duplicated declarations
+
+- **Confirmed, corrected.** Remove the unused item grid and mount HP tables.
+  Give the other eight tables shared definitions across translation units.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. The active Carry
+  footprint and mount health policy retain their own data. Comparison with
+  the baseline found the same eight table dimensions and initializers.
+  [Client tables](../SOURCE/CLIENT/TMProject748/internal/core/BasedefTables.h)
+- **AUTOMATED TESTED.** ArchitectureTests checked Celestial level thresholds,
+  mount HP, and ground-item mask behavior.
+
+### B05#21. Unused structures and Basedef includes
+
+- **Confirmed, corrected.** Remove the retired text-filter structures,
+  unused `stIDDis`, and headers with no consumers in the Basedef units.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. Preserve the server-list
+  reader in its owning unit and the item queries and geometry APIs.
+  [Client structures](../SOURCE/CLIENT/TMProject748/internal/core/Structures.h)
+  [Server-list loader](../SOURCE/CLIENT/TMProject748/internal/core/Basedef.cpp)
+- **AUTOMATED TESTED.** ArchitectureTests passed 3,202,316 checks and its
+  type and wire layout assertions.
+
+### B06#20. Unused IME and camera state
+
+- **Confirmed, corrected.** Remove the unused IME status method and buffers,
+  the unread IME window title, and the duplicate camera checks. Keep the
+  composition result buffer, the IME context lifecycle, and DirectInput release.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. The camera still consumes
+  each valid sample once. The minimum distance retains 1.2 for the ordinary
+  case and 2.5 for the applicable mounted case. The active alphanumeric
+  conversion acquires and releases the same context.
+  [Input translator](../SOURCE/CLIENT/TMProject748/internal/core/EventTranslator.cpp)
+- **AUTOMATED TESTED.** Before-and-after comparisons matched all 512 camera
+  cases, including missing owners and consumed samples. ArchitectureTests
+  covered the context lifecycle and active IME calls. Both WARP gates passed.
+- **CLIENT-TESTED pending.** Compose text, change focus, and verify zoom and
+  middle-button rotation on foot and while mounted.
+
+### B06#21. Object manager effect count and unused state
+
+- **Confirmed, corrected.** Rename `EffectFrameMove` to `CountActiveEffects`.
+  Remove the unused total and the uncalled finalizer. Remove unused fields and
+  the visual-control flag that always enabled rendering.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. The FPS overlay retains
+  the active count. Both existing callers keep their scene and visibility
+  checks. Control rendering retains the active scene and container guards.
+  [Object manager](../SOURCE/CLIENT/TMProject748/internal/core/ObjectManager.cpp)
+  [FPS overlay](../SOURCE/CLIENT/TMProject748/internal/platform/windows/RenderDevice.cpp)
+- **AUTOMATED TESTED.** Before-and-after results matched for 294,912 counts
+  across null roots, subtrees, and deleted nodes. The scene ownership checks
+  and both WARP gates passed.
+- **CLIENT-TESTED pending.** Show the FPS overlay while adding and removing
+  effects. Change scenes and check the count and control display.
+
+### B06#22. Unused globals and shared client tables
+
+- **Partial, corrected.** Remove unread globals, the unopened packet dump,
+  and the retired PK flag writer. Retain the live clock adjustment and packet
+  dispatch. Share the item effect positions, portal table, and hand bone table.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. The `_min` literal still
+  sets mesh cache durations. The camera, trees, event UI, and guild labels
+  still read their flags. The three shared tables retain their entries and
+  the portal names still reference the message table.
+  [Client globals](../SOURCE/CLIENT/TMProject748/internal/core/TMGlobal.h)
+  [Packet dispatch](../SOURCE/CLIENT/TMProject748/internal/app/scenes/NewAppWindow.cpp)
+- **AUTOMATED TESTED.** ArchitectureTests covered the portal table, mesh
+  presentation, and log lifecycle. SocketReceiveTests passed 295 checks.
+
+### B06#23. Frame assignment, locale path, and header cleanup
+
+- **Partial, corrected.** Remove the overwritten matrix assignment. Normalize
+  the locale path once. Remove two unused resource defines, the unused I/O
+  stream include, and the global chrono literal import.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. The path allowlist still
+  uses `<iterator>` for its array bounds. The accelerator table uses the
+  compiled resource IDs. The product still resolves PT, then EN, then the
+  original asset path.
+  [Frame projection](../SOURCE/CLIENT/TMProject748/internal/core/CFrame.cpp)
+  [Locale resolver](../SOURCE/CLIENT/TMProject748/internal/core/ClientLanguage.h)
+- **AUTOMATED TESTED.** ArchitectureTests covered locale selection and fallback.
+  Release x86, native launcher language tests, and both WARP gates passed.
+  The compiled accelerator, application icon, menu, and dialog resources
+  matched the previous executable byte for byte.
+
+### B10#18. Helpers used only by tests
+
+- **Confirmed, corrected.** Remove the unused click wrapper and generic table
+  reader. Test the live respawn policy. Keep the existing mount health tests
+  that call the production contract.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. The field still offers
+  the respawn prompt for the existing click and timer paths.
+  [Respawn policy](../SOURCE/CLIENT/TMProject748/internal/game/entities/DeathMotionPolicy.h)
+  [Mount health](../SOURCE/CLIENT/TMProject748/internal/application/MountHealthContract.h)
+- **AUTOMATED TESTED.** ArchitectureTests passed 3,202,314 checks, including
+  the held-action, dead-player, town, and mount health checks.
+
+### B10#17. Unreachable projectile branches and unused entity calculations
+
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. The critical flag is
+  constant for the projectile. Both critical billboards use the same final
+  color and scale velocity. Projectile direction still feeds the impact effects.
+  Remove unused calculations from item, gate, and object queries.
+  [Projectile source](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMArrow.cpp)
+- **AUTOMATED TESTED.** The before and after impact outputs matched across
+  120 cases. The cases cover critical hits, colors, avatar state, and hit targets.
+
+### B09#25. Unused combat queries and repeated guards
+
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. Remove a read-only
+  attacker lookup with no effect body, an unused item lookup, and redundant
+  guards. Keep the first shadow guard and the separate automatic attack guard.
+  [Combat source](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanCombat.cpp)
+
+### B09#26. Unused values in actor effects
+
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. The only caller of the
+  dark-night effect requires class 25. Allocate each storm billboard once.
+  Keep both random draws whose results are discarded. Each advances the generator.
+  [Actor effects](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanEffects.cpp)
+- **AUTOMATED TESTED.** The before and after outputs matched at the timing
+  boundary and for mounted and unmounted storm effects. The draw count matched.
+
+### B09#27. Unused route calculations and active demo routes
+
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. Remove two unused
+  calculations and a commented log. Keep demo routes because `ObjectManager`
+  creates the demo scene. Keep both clock readings. `GetServerTime` samples
+  time on every call and updates timer state. The readings serve separate gates.
+  [Route logic](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanMovement.cpp)
+  [Clock](../SOURCE/CLIENT/TMProject748/internal/platform/windows/TimerManager.cpp)
+- **Current state, 2026-12-10.** The later scene retirement removed the
+  demo-only route conditions. The clock observations still apply.
+  [Demo scene retirement](#b0109-the-demo-scene-has-no-transition)
+
+### B09#28. Unreachable packet control flow and score update order
+
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. Remove unreachable
+  `break` statements and redundant guards. Use the declared Action2 opcode.
+  The quest-end flag is already absent. `UpdateScore` can write `CurrentScore`
+  between the packet copies. Keep the existing score update order.
+  [Packet handlers](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanPackets.cpp)
+  [Score update](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHuman.cpp)
+- **AUTOMATED TESTED.** Packet dispatch cases and return targets matched.
+  SocketReceiveTests passed all 295 checks.
+
+### B09#29. Unsigned actor IDs and label dimensions
+
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. Simplify unsigned
+  comparisons while keeping the existing thresholds. Keep the active demo path.
+  Use integer calculations for the bounded chat widths.
+  [Label source](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanUI.cpp)
+- **Current state, 2026-12-10.** The later scene retirement removed the
+  demo-only label condition. The existing ID thresholds and bounded chat
+  width calculation remain.
+  [Demo scene retirement](#b0109-the-demo-scene-has-no-transition)
+- **AUTOMATED TESTED.** The before and after widths and heights matched for
+  194 chat inputs, including the 40-to-41 character boundary and deleted actors.
+
+The Release x86 build, 3,202,314 architecture checks, and both WARP gates
+passed for B10#17 and B09#25–29. In-game acceptance remains pending.
+
+### B10#15. Entity methods without callers
+
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. Remove the channel war
+  stub, object serializer, and leaf animation setters for fish and butterflies.
+  The active scene builds these entities without calling those methods.
+  [Entity source](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMObject.cpp)
+- **AUTOMATED TESTED.** The architecture suite checks `RegisterMask` directly.
+  Its bounds assertions no longer depend on the deleted serializer.
+  [Mask regression](../SOURCE/CLIENT/TMProject748/tests/SceneDisconnectContractTests.cpp)
+
+### B10#16. Unread entity fields and the cannon fire flag
+
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. Remove unread fields from
+  ship, item, and fish. The item counter is already absent. The cannon's
+  automatic flag stayed zero. Keep the scene-triggered shot and recoil.
+  [Cannon source](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMCannon.cpp)
+- **AUTOMATED TESTED.** The before and after cannon outputs matched in 504 cases.
+  The cases cover shot flags, castle state, recoil boundaries, and clock wrap.
+
+### B11#19. Unused socket, clock, math, and path code
+
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. Remove unreachable socket
+  code and unread header locals. Keep framing and the rolling key path.
+  Remove unused clock storage, math helpers, and path constants. The active
+  timer and rendering math retain their calculations.
+  [Socket source](../SOURCE/CLIENT/TMProject748/internal/platform/windows/CPSock.cpp)
+  [Timer source](../SOURCE/CLIENT/TMProject748/internal/platform/windows/TimerManager.cpp)
+- **AUTOMATED TESTED.** The rebuilt SocketReceiveTests passed 295 checks.
+  Both WARP gates passed.
+
+### B11#17. Unused DirectShow methods and state
+
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. Remove 16 manager methods
+  and six channel methods with no live callers. Remove the write-only castle
+  track index and unused ASF window field. Keep the active track reset.
+  The before and after bodies of 11 live graph and playback methods matched.
+  [DirectShow source](../SOURCE/CLIENT/TMProject748/internal/platform/windows/DirShow.cpp)
+- **CLIENT-TESTED pending.** Check track changes, looping, and volume in game.
+
+### B11#18. Unused audio paths and WAV reader lifecycle
+
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. Remove the uninstantiated
+  streaming class and unused audio methods. The only WAV open caller reads
+  files. Keep its fallback to embedded `WAVE` and `WAV` resources.
+  [DirectSound source](../SOURCE/CLIENT/TMProject748/internal/platform/windows/dsutil.cpp)
+- **AUTOMATED TESTED.** The extracted production reader ran 59 Windows MMIO
+  checks before and after the cleanup. PCM, extended formats, both resource
+  types, end of file, reset, repeated close, and failure recovery passed.
+- **CLIENT-TESTED pending.** Listen for gameplay sound effects in game.
+
+### Distant field terrain and monster wake range, 2026-12-09
+
+- **Confirmed in part and corrected.** The screenshot shows a sharp edge
+  beyond the terrain. The client has separate limits for tile drawing and
+  neighbor preload. Extended zoom increases both. Derived links skip two
+  reachable neighbors whose terrain files lack object data.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. The Go server wakes
+  ordinary mobs within 20 cells in the same gameplay space. It already
+  publishes actors to radius 32 on each axis. Shared wire, acquisition,
+  attack, leash, scripted protection, and donation rules retain their limits.
+  [Field terrain](client/port-748.md#terrain-coverage-at-extended-zoom-2026-12-09)
+  [World operations](server/operations.md#systems)
+- **AUTOMATED TESTED.** The public movement case failed at 20 tiles before
+  the change. The private room case checks wake at 20, target selection
+  at 16, and exclusion of nonmembers. Release x86, 3,201,839 architecture
+  checks, both WARP gates, the Go suite, and the server build passed.
+- **CLIENT-TESTED pending.** Repeat the reported view at maximum zoom.
+  Walk toward each sector edge, pan across the seam, and check the terrain
+  and scenery. Observe patrol at 20 tiles and sleep at 21 in the same space.
+
+The December 10 QA screenshot still shows an abrupt distant edge outdoors.
+Extend fog, the terrain window and sector preload together. Recheck the Armia
+plaza at the same camera angle, in clear weather and rain, and pan across a
+sector boundary. [Outdoor draw distance](client/port-748.md#outdoor-draw-distance-2026-12-10)
+
+**AUTOMATED TESTED.** Release x86, the terrain bounds checks and all three
+Direct3D 11 WARP suites passed. The owner camera angle remains a game check.
+
+The owner reproduced the edge in Armia after the distance increase. The outdoor
+sky dome wrote depth at its physical radius, masking distant terrain. The DX11
+sky now tests depth at the far plane without writing it. The WARP test reproduced
+the occlusion before the fix and passed with sky before and after distant
+terrain. In-game comparison at the reported camera position remains pending.
+[Outdoor draw distance](client/port-748.md#outdoor-draw-distance-2026-12-10)
+
+The later Armia captures confirm the scenery fix and show heavy fog behind
+the plaza. Move the ordinary outdoor fog band farther out. Extend the far
+clip, terrain radius, and sector prefetch in the same change.
+Release x86 and all three WARP suites passed. The frame fixture makes a mesh
+visible at depth 82, where the previous outdoor fog hid it.
+[Current outdoor distances](client/port-748.md#outdoor-draw-distance-2026-12-10)
+
+### Field scenery disappears when the camera turns, 2026-12-10
+
+- **Confirmed and corrected locally.** Screenshots show missing walls,
+  fountain, and statues while the terrain and nearby actors stay visible.
+  The camera could exclude the entire cell when its first object returned
+  without drawing. The static-object bounds also ignored mesh rotation and scale.
+- **STATICALLY VERIFIED.** The Armia sector contains wall meshes 1516 and
+  1518 and the fountain mesh 1520 in cell (66, 65). Field scenery now uses
+  its DX11 draw transform for visibility. Each object draws independently.
+  [Client contract](client/port-748.md#field-scenery-visibility-2026-12-10)
+- **AUTOMATED TESTED.** Release x86 and all three DX11 WARP suites passed.
+  The frame test covers an excluded cell, a failed first draw, and rotated
+  scaled geometry that still intersects the view. ArchitectureTests passed
+  3,202,830 checks.
+  [Frame regression](../SOURCE/CLIENT/TMProject748/tests/D3D11FrameRendererTests.cpp)
+- **CLIENT-TESTED.** The owner confirmed the scenery correction in Armia
+  with eight captures at different camera angles. The new draw distance
+  still needs a game check at the same position in clear weather and rain.
+
+### Followers after the Gravedigger teleport, 2026-12-09
+
+- **Confirmed and corrected locally.** The quest moves the player from the
+  Gravedigger near `(2375, 2104)` to `(2398, 2105)`. The old server sent a walk
+  to observers who could see both positions. The client could reject that
+  route until a later position update. Instance entry also left the hatchling
+  at its old coordinates after the player's position changed.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. Publish each active
+  follower at the destination with its existing ID and state. Reuse scene
+  removal and creation packets. Respect runtime membership and queue limits.
+  The mounted character updates the adult mount's position with the rider.
+  [Follower contract](server/operations.md#followers-during-teleport)
+  [Relocation](../SOURCE/SERVER/internal/game/skill_summons.go)
+- **AUTOMATED TESTED.** The two reproductions failed before the fix. After
+  the fix, the Gravedigger entry delivers destination snapshots to the owner and
+  arrival viewers. The instance entry moves the hatchling and removes it from
+  the public view during the same transition. The full Go suite, focused race
+  checks, `go vet`, and the server build passed.
+  [Regression tests](../SOURCE/SERVER/internal/game/skill_summons_test.go)
+- **Persistence recheck, 2026-12-10.** The Gravedigger test also covers the
+  critical write path with a test store. Each case covers a BM summon with
+  either an equipped adult mount or a hatchling. The rider and followers
+  stay at the source until acknowledgement. A rejected write preserves the
+  scene and ticket. On success, the destination observer receives the rider
+  and mount in one snapshot. The owner and observer receive the warp before
+  follower creation. Followers keep their IDs and HP.
+- **Local verification, 2026-12-10.** Twelve focused tests passed, including
+  all six Gravedigger cases. The candidate hash matched the audit plan. The
+  local listeners on ports 8281 and 8282 still used the earlier visual QA build.
+- **CLIENT-TESTED pending.** Enter and leave the quest with a BM summon and a
+  hatchling. Repeat while riding an adult mount. Check the first visible
+  frame after the teleport and the view of another character.
+
+### Hatchling during city recall, 2026-12-09
+
+- **Confirmed and corrected locally.** Synchronous city recall sent only the
+  rider's position. Publish the rider and followers through the shared warp
+  path after applying the city position and removing the old membership.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. The acknowledged recall
+  and instance entry already use the shared path. The adult mount moves with
+  the rider's position in the client.
+  [Follower contract](server/operations.md#followers-during-teleport)
+- **AUTOMATED TESTED.** The hatchling stayed in the old runtime before the
+  fix. The test now checks its identity, HP, city position, and visibility
+  for the owner and both viewers. The destination snapshot follows the rider
+  warp. The focused race suite passed three runs. The full Go suite,
+  `go vet`, and server build passed.
+  [Recall regression](../SOURCE/SERVER/internal/game/skill_summons_test.go)
+- **CLIENT-TESTED pending.** Recall to town with a hatchling. Repeat while
+  riding an adult mount. Check the arrival in both clients.
+
+### Follower publication during a warp, 2026-12-09
+
+- **Confirmed and corrected locally.** A scene refresh could create a distant
+  follower at its old position before the owner warp. Uxmal also sent two
+  warps to the same rider during first-room entry.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. Skip follower creation at
+  the old positions during teleport refresh. Publish the follower in the
+  destination after the rider warp. Keep Thorn Wall at its cast position.
+  [Follower contract](server/operations.md#followers-during-teleport)
+- **AUTOMATED TESTED.** Both regressions failed before the fix and passed after
+  it. Recall tests check that the same hatchling keeps its HP and moves only
+  after acknowledgement. Other cases cover Gravedigger entry and room members.
+  The Go suite, focused race checks, `go vet`, and server build passed.
+  [Hatchling regression](../SOURCE/SERVER/internal/game/skill_summons_test.go)
+  [Uxmal regression](../SOURCE/SERVER/internal/game/uxmal_test.go)
+  [Recall settlement](../SOURCE/SERVER/internal/game/critical_persistence_recall_test.go)
+- **CLIENT-TESTED pending.** Enter and leave Gravedigger with a BM summon or
+  hatchling. Repeat while riding. Check the first frame on arrival.
+
+### Mounts during Illusion and Player Challenge, 2026-12-09
+
+- **Confirmed and corrected locally.** Illusion left the hatchling at its
+  old coordinates. Entering or returning from a challenge could remove it.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. Publish Illusion before
+  follower snapshots. Carry the same passive hatchling across the arena
+  boundary. Apply the existing removal policy to the other summons.
+  [Teleport contract](server/operations.md#followers-during-teleport)
+- **AUTOMATED TESTED.** Both regressions reproduced before the fix. Tests
+  cover blocked Illusion, packet order, the hatchling's ID and HP, removal
+  from the public view, and return after the duel. The ordinary warp test
+  checks the adult mount in the destination rider snapshot.
+  The Go suite, three focused race runs, `go vet`, and server build passed.
+  PostgreSQL integration tests that require a configured fixture remain pending.
+  [Illusion](../SOURCE/SERVER/internal/game/forced_skill_movement_test.go)
+  [Duel](../SOURCE/SERVER/internal/game/protocol_misc_test.go)
+  [Ridden mount](../SOURCE/SERVER/internal/game/skill_summons_test.go)
+- **CLIENT-TESTED pending.** Check the owner and observer at arrival, then
+  repeat on return from the arena.
+
+### Hatchling during the Bless Revival warp, 2026-12-09
+
+- **Confirmed and corrected locally.** Bless Revival sent the party member's
+  new position while the hatchling stayed near the death site.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. Use the shared warp when
+  a valid landing tile exists. Publish the member's position first and place
+  the same hatchling beside the member.
+  [Follower contract](server/operations.md#followers-during-teleport)
+  [Bless Revival](../SOURCE/SERVER/internal/game/affects.go)
+- **AUTOMATED TESTED.** The skill test reproduced the stranded hatchling.
+  It now checks identity, HP, destination, and packet order for the revived
+  member and the caster. The full Go suite, three focused race runs,
+  `go vet`, and server build passed. Tests that require an isolated
+  PostgreSQL fixture remain pending.
+  [Regression test](../SOURCE/SERVER/internal/game/skills_handler_coverage_test.go)
+- **CLIENT-TESTED pending.** Use Bless Revival on a party member with a
+  hatchling. Check both clients as the member arrives beside the Foema.
+
+### Hatchling visibility during group teleports, 2026-12-09
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. A member
+  could receive another member's hatchling before receiving their own warp.
+  Send all committed member warps before publishing the followers.
+  [Group warp](../SOURCE/SERVER/internal/game/item_instances.go)
+  [Follower contract](server/operations.md#followers-during-teleport)
+- **AUTOMATED TESTED.** The instance test reproduced the packet ordering
+  failure. It now checks both members for one hatchling snapshot after
+  their own warp. It also checks the destination runtime and public view.
+  Mounted rider, Gravedigger, recall, and Bless Revival regressions passed.
+  The Go suite, three focused race runs, `go vet`, and the server build
+  passed. Tests that need an isolated PostgreSQL fixture remain pending.
+  [Warp regression](../SOURCE/SERVER/internal/game/skill_summons_test.go)
+- **CLIENT-TESTED pending.** Teleport two members together with an equipped
+  hatchling. Check both views on arrival. Repeat with a ridden adult mount.
+
+### Hatchling during the Explosion Bash warp, 2026-12-09
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. The caster's
+  jump left the hatchling behind in PvE and PvP. Use the shared warp after
+  validating and applying the landing position.
+  [Follower contract](server/operations.md#followers-during-teleport)
+  [PvE jump](../SOURCE/SERVER/internal/game/skills.go)
+  [PvP jump](../SOURCE/SERVER/internal/game/skill_pvp.go)
+- **AUTOMATED TESTED.** Both cases reproduced the failure. The tests now verify
+  identity and HP. The caster and an observer receive the destination snapshot
+  after the warp. The Go suite, three focused race runs, `go vet`, and the
+  server build passed. The isolated PostgreSQL fixture was unavailable.
+  [Regression test](../SOURCE/SERVER/internal/game/forced_skill_movement_test.go)
+- **CLIENT-TESTED pending.** Use Explosion Bash with a hatchling against a
+  monster and a player. Check both views on arrival. Repeat while riding.
+
+### Mounts during group exits, 2026-12-09
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Synchronous
+  instance expiry published hatchlings before clearing their room membership.
+  Cube, Big Cube, and OX could publish a hatchling before another member's
+  warp, or omit its snapshot for that member.
+- **STATICALLY VERIFIED.** Use the same warp and follower order for the
+  group. Commit the instance exit and distinct landing tiles together.
+  Release rejected destinations and keep indeterminate writes contained.
+  [Follower contract](server/operations.md#followers-during-teleport)
+  [Group publication](../SOURCE/SERVER/internal/game/teleports.go)
+  [Instance expiry and Cube](../SOURCE/SERVER/internal/game/item_instances.go)
+  [Big Cube](../SOURCE/SERVER/internal/game/big_cube.go)
+  [OX](../SOURCE/SERVER/internal/game/ox_runtime.go)
+- **AUTOMATED TESTED.** All four paths reproduced the failure before the
+  change. The regression checks both clients' destination snapshots, the
+  hatchlings' identities and HP, and retry after a rejected exit. The queued
+  expiry test checks acknowledgement, rejection, and an unknown outcome.
+  The full Go suite, three focused race runs, `go vet`, and the build passed.
+  Five focused integration tests passed on isolated PostgreSQL 16.
+  [Group exit regression](../SOURCE/SERVER/internal/game/skill_summons_test.go)
+  [Queued expiry regression](../SOURCE/SERVER/internal/game/critical_persistence_kill_expiry_test.go)
+- **CLIENT-TESTED pending.** Leave the same instance on two clients with
+  hatchlings. Check each player's view as both hatchlings arrive.
+
+### Hatchling during the Divine Fury warp, 2026-12-10
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. A successful
+  Divine Fury pull moved the player and left its hatchling at the source.
+  Publish the displaced player through the shared warp path after validating
+  the landing tile. Keep the same follower ID and HP.
+  [Follower contract](server/operations.md#followers-during-teleport)
+  [PvP pull](../SOURCE/SERVER/internal/game/skill_pvp.go)
+- **AUTOMATED TESTED.** The open landing case reproduced the stranded
+  hatchling. The regression checks that the target and caster receive its
+  destination snapshot after the warp. An occupied landing leaves both
+  positions in place and sends neither update. The focused race tests passed
+  three runs, including Gravedigger entry, mounted travel, and group exits.
+  The full Go suite, server build, and `go vet` passed.
+  [Regression test](../SOURCE/SERVER/internal/game/forced_skill_movement_test.go)
+- **CLIENT-TESTED pending.** Recheck the Gravedigger warp and the Divine Fury
+  pull on the updated local server. Check the hatchling and repeat while mounted.
+
+### Mounts on crowded teleport arrival, 2026-12-10
+
+- **Confirmed, corrected locally.** A crowded destination could fill the
+  optional scene queue before the server recreated the hatchling.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. Retire stale actors,
+  send the rider warp, and publish relocatable followers ahead of destination
+  mobs, shops, and ground items. In a group, send all member warps first.
+  Runtime membership limits visibility. Keep the control packet reserve.
+  [Follower contract](server/operations.md#followers-during-teleport)
+  [Warp order](../SOURCE/SERVER/internal/game/teleports.go)
+- **AUTOMATED TESTED.** A destination with 120 mobs deferred the hatchling
+  before the correction. The regression checks the same ID and HP, the
+  removal and destination snapshot, and retry of the remaining scene.
+  The full Go suite, three focused race runs, six tests on isolated
+  PostgreSQL 16, `go vet`, and the server build passed. The OX group case
+  passed 30 repetitions.
+  [Crowded-arrival regression](../SOURCE/SERVER/internal/game/scene_test.go)
+- **CLIENT-TESTED pending.** Activate the local candidate. Enter and leave
+  Gravedigger with BM summons and a hatchling. Repeat while riding an adult
+  mount. Check the first visible frame on the owner and observer clients.
+
+### Hatchling arrival among players, 2026-12-10
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Nearby player
+  snapshots could fill the scene queue and defer the hatchling after a warp.
+- **STATICALLY VERIFIED.** Retire stale players and mobs before the warp.
+  Defer incoming player snapshots on the rider's connection until after the
+  followers. Preserve the rider warp before follower updates for observers.
+  Keep the control reserve and runtime visibility checks.
+  [Warp visibility](../SOURCE/SERVER/internal/game/visibility.go)
+  [Follower contract](server/operations.md#followers-during-teleport)
+- **AUTOMATED TESTED.** A destination with 16 players and 120 mobs deferred
+  the hatchling before the correction. The regression checks that its ID and
+  HP persist, its old view clears, and both clients receive it after the
+  rider warp. All deferred actors then appear. Three focused race runs cover
+  the mounted rider, Gravedigger, recall, group exits, Illusion, Bless Revival,
+  and combat warps. The full Go suite, six tests on isolated PostgreSQL 16,
+  `go vet`, and the server build passed.
+  [Crowded scene regression](../SOURCE/SERVER/internal/game/scene_test.go)
+- **CLIENT-TESTED pending.** Enter and leave Gravedigger with a hatchling
+  and BM summons. Repeat with an adult mount and a second client observing.
+
+### Hatchlings during crowded group arrival, 2026-12-10
+
+- **Confirmed, corrected locally.** Group travelers could fill each other's
+  scene queues with player snapshots before the server published a hatchling.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. Send all member warps
+  before recreating followers. Load newly visible group members afterward on
+  each arriving connection. Observers already at the destination keep the
+  rider snapshot and warp before follower updates.
+  [Follower contract](server/operations.md#followers-during-teleport)
+  [Group publication](../SOURCE/SERVER/internal/game/teleports.go)
+- **AUTOMATED TESTED.** A warp with 16 travelers reproduced the deferred
+  hatchling. The regression checks the same ID, HP, and destination. It checks
+  packet order on the rider and observer connections, then retries the scene.
+  The full Go suite, three focused race runs, six isolated PostgreSQL 16 tests,
+  `go vet`, and the server build passed.
+  [Regression](../SOURCE/SERVER/internal/game/scene_test.go)
+- **CLIENT-TESTED pending.** Enter and leave Gravedigger with a BM summon and
+  hatchling. Repeat while riding an adult mount and during a group teleport.
+
+### Owned followers during teleport scene retry, 2026-12-10
+
+- **Confirmed, corrected locally.** A full optional queue deferred the
+  hatchling and BM summon. As slots opened, the scene retry filled them with
+  nearby monsters before it could publish the followers.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. Prioritize the owner's
+  nearby followers during a scene retry. Use existing visibility checks,
+  optional queue limits, and control reserve. Apply the same runtime boundary.
+  [Scene order](../SOURCE/SERVER/internal/game/visibility.go)
+  [Follower contract](server/operations.md#followers-during-teleport)
+- **AUTOMATED TESTED.** The regression reproduced the delay with two free
+  scene slots after a disjoint warp. Both followers now use those slots.
+  The test verifies their destination after the warp, the hatchling's HP,
+  and publication of the remaining scene. The full Go suite, three focused
+  race runs, `go vet`, and the Windows server build passed.
+  [Regression](../SOURCE/SERVER/internal/game/scene_test.go)
+- **Acceptance recheck, 2026-12-10.** Nine focused tests passed. They cover
+  the mounted rider snapshot, Gravedigger, city recall, private rooms, group
+  travel, and scene retry. A local rebuild matched the candidate SHA-256.
+  [Mounted rider and Gravedigger](../SOURCE/SERVER/internal/game/skill_summons_test.go)
+- **CLIENT-TESTED pending.** Activate the local candidate, then enter and
+  leave Gravedigger with a BM summon and hatchling. Repeat while riding.
+  Check the arrival on the player's client and on a second client.
+
+### B19#09. Missing source anchors can pass ordering checks
+
+- **Confirmed, partially corrected locally.** Require both source anchors before
+  comparing their positions. Apply the shared checks to the inventory
+  tint, field entry, actor cleanup, and login contracts.
+- The stricter check exposed an obsolete portal assertion. Check snapshot
+  validation before queueing. Check that the delayed request avoids a
+  local inventory decrement.
+  [Ordering helpers](../SOURCE/CLIENT/TMProject748/tests/SourceMethod.h)
+  [Field source contracts](../SOURCE/CLIENT/TMProject748/tests/FieldSceneSafetyTests.cpp)
+
+- **Review recheck, 2026-12-10.** `A07-05` still compares two raw search
+  results in the character deletion contract. It passes if only the control
+  reload anchor goes missing. Require both anchors within the deletion handler.
+- **Corrected, 2026-12-10.** Scope `A07-05` to `HandleCharacterDeleted`.
+  Require selection reset, control refresh, and model reload in order.
+  [Character deletion check](../SOURCE/CLIENT/TMProject748/tests/FieldSceneSafetyTests.cpp#L326)
+- **AUTOMATED TESTED.** The intact handler passed, and removal of each
+  statement caused the focused check to fail. Release x86 ArchitectureTests
+  passed 3,202,827 checks.
+
+### B19#10. The build omits the client I/O probe
+
+- **Confirmed, corrected locally.** Build the existing diagnostic project in
+  Debug and Release with warnings as errors. Use each configuration's CRT.
+  Run the loopback HTTP and asset cache checks before the crash gate.
+- **AUTOMATED TESTED.** Seven cases passed in each Win32 configuration.
+  Check the maximum accepted body, oversized and embedded-null responses,
+  asynchronous feed acceptance and rejection, and the asset retry at expiry.
+  [Test runner](../SOURCE/CLIENT/TMProject748/tests/test_client_io_probe.py)
+  [Build gate](build-and-integration.md#client)
+
+### B19#11. Standalone test build settings differ
+
+- **Confirmed, corrected locally.** Build and run the WARP pipeline and
+  field scene tests in the selected Win32 configuration. Enable level four
+  and warnings as errors for the socket test code.
+- **STATICALLY VERIFIED.** Keep the production warning policy for the
+  separate legacy socket translation unit. The two Winsock deprecation
+  warnings remain visible.
+- **AUTOMATED TESTED.** The two WARP suites and all 295 socket checks
+  passed in Debug and Release. Physical GPU acceptance remains pending.
+  [Socket project](../SOURCE/CLIENT/TMProject748/tests/SocketReceiveTests.vcxproj)
+  [Build gate](build-and-integration.md#client)
+
+### B19#12. Test data lookup depends on the working directory
+
+- **Confirmed, corrected locally.** Look for the locale resources and
+  Go packet fixture from both the working directory and test executable.
+  Share the executable-relative lookup with the wire fixture tests.
+- **AUTOMATED TESTED.** Running outside the repository reproduced three
+  locale failures and two fixture failures. The revised architecture runner
+  passed all 3,196,551 checks from both the repository and the system
+  temporary directory.
+  [Fixture lookup](../SOURCE/CLIENT/TMProject748/tests/TestFixturePath.h)
+  [Locale coverage](../SOURCE/CLIENT/TMProject748/tests/CriticalFlowTests.cpp)
+  [Go packet corpus](../SOURCE/CLIENT/TMProject748/tests/RemediationImprovementsTests.cpp)
+
+### B19#13. The manual combat probe keeps its receipt open
+
+- **Partial report, corrected locally.** The probe has a dedicated build
+  and reads disposable credentials from the environment. Keep the fixed
+  loopback arena. Close the receipt on normal shutdown and preserve
+  exclusive creation, writer exclusion, and per-record flush.
+- Repair the stale source anchor and keep instrumented output under the
+  repository's disposable build directory.
+- **AUTOMATED TESTED.** The prior receipt failed the teardown check.
+  The updated function passed creation, writer exclusion, teardown,
+  existing-file preservation, and missing-session checks. The three
+  receipt matcher tests passed. The isolated Release Win32 probe compiled.
+  **CLIENT-TESTED pending.** The instrumented executable requires launch
+  approval for an isolated arena run.
+  [Probe source](../SOURCE/CLIENT/TMProject748/tests/MountedCombatProbe.inl)
+  [Probe build](../SOURCE/CLIENT/TMProject748/tests/Build-MountedCombatProbe.ps1)
+
+### B19#14. The terrain oracle omits shipped fallback fields
+
+- **Confirmed coverage gap.** Keep the branch-chain comparison for the
+  table refactor. Check the 26 shipped 7.48 fields that use the neighbor
+  fallback against fixed flags and their terrain files.
+- **AUTOMATED TESTED.** All 26 asset cases passed. The architecture suite
+  passed 3,196,580 checks. Native collision and field traversal remain
+  outside the file-presence test.
+  [Terrain test](../SOURCE/CLIENT/TMProject748/tests/GroundAttachTableTests.cpp)
+  [Terrain rule provenance](client/port-748.md#terrain-borders-and-map-objects-2026-10-14)
+
+### B19#15–17. The architecture suite retains duplicate and stale test text
+
+- **Confirmed cleanup.** Test the item-list path once per ancestor. Remove
+  the redundant sampling operand and moved trade comment. Describe the
+  native configuration fixture and use English dispatch diagnostics.
+- **AUTOMATED TESTED.** ArchitectureTests passed 3,196,555 checks after
+  the cleanup.
+  [Item-list lookup](../SOURCE/CLIENT/TMProject748/tests/LegacyDWeaponVisualTests.cpp)
+  [Frame sampling](../SOURCE/CLIENT/TMProject748/tests/DeviceResourceSafetyTests.cpp)
+  [Configuration fixture](../SOURCE/CLIENT/TMProject748/tests/ClientConfigAssetTests.cpp)
+  [Dispatch assertions](../SOURCE/CLIENT/TMProject748/tests/ReceivedPacketDispatchActionsAndInventoryTests.cpp)
+
+### Cleanup claims with active consumers
+
+- **B11#13, partial.** `D3DDevice::Initialize` calls `DisplayErrorMsg`
+  when its setup fails. Preserve that startup diagnostic.
+  [Startup error path](../SOURCE/CLIENT/TMProject748/internal/platform/windows/D3DDevice.cpp)
+- **B07a#01 and B19#07, corrected locally.** Retire the Direct3D 9 adapters
+  that only the mock tests called. Preserve the CPU minimap copy and mesh
+  validation. [Validation](#retired-direct3d-9-test-adapters)
+
+### Retired Direct3D 9 test adapters
+
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. The active minimap
+  upload uses `Build` and `Copy`. The active mesh loader uses `ReadExact`
+  and the existing payload checks. Remove the obsolete format, lock, and
+  buffer ownership helpers. Keep the test of a short file read at the
+  production `ReadExact` entry point.
+  [Minimap upload](../SOURCE/CLIENT/TMProject748/internal/render/d3d11/TextureUpload11.cpp)
+  [Mesh loader](../SOURCE/CLIENT/TMProject748/internal/render/mesh/CMesh.cpp)
+  [Regression checks](../SOURCE/CLIENT/TMProject748/tests/AuditSafetyTests.cpp)
+- **AUTOMATED TESTED.** Release x86, 3,202,826 architecture checks, and 295
+  receive checks passed. The architecture suite checked 1,597 mesh files.
+  Three WARP gates passed, including 256- and 512-pixel minimaps, partial
+  atlas retry, minimap rotation, and skinned mesh submission. The installed
+  client keeps the DLL imports and has SHA-256
+  `C46CCDE4FBCECA50EE5EF531186BA212D8AFFFC94609E12BC0263981966ECD6C`.
+- **CLIENT-TESTED pending.** The existing terrain and rendering batch covers
+  minimap orientation and landmark alignment.
+
+### B01#02. Character selection applies different legend grades by slot
+
+- **Confirmed and corrected locally.** The seven grade-four fallback branches
+  were unreachable. Selection kept grade zero for six slots even when the
+  same item had a high-refinement variant in the field.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. Use the field legend
+  rule for helmet, armor, and both hands. Preserve a valid variant on a
+  grade-zero weapon. The raw +10 and higher encodings carry a variant.
+  [Appearance contract](client/port-748.md#character-selection-equipment-preview-2026-12-10)
+  [Selection source](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMSelectCharScene.cpp)
+- **AUTOMATED TESTED.** The baseline failed at raw refinement 230 and grade
+  zero. The production-excerpt probe passed 200,704 checks across seven
+  slots, grades 0–7, all raw refinement bytes, and plain and dyed effects.
+  ArchitectureTests and the render, field, and production frame WARP gates
+  passed.
+- **CLIENT-TESTED pending.** Compare the same refined equipment in selection
+  and in the field. Check both hands and grade-four and grade-zero equipment.
+
+### B01#08. The Visual Studio project repeats paths and omits headers
+
+- **Confirmed project metadata drift.** Reduce the shared compile include
+  list from 88 entries to 40. Register 50 omitted headers and add 72 missing
+  filter entries. Move header groups before `Microsoft.Cpp.targets`.
+- **STATICALLY VERIFIED.** Keep one Direct3D 11 and OLE dependency in the
+  evaluated chain. Remove the unused Debug ODBC libraries. Keep both socket
+  libraries. The installed client imports `recv` from `WSOCK32.dll` and
+  `WSAIoctl` from `WS2_32.dll`. Keep the Debug target name, C standard and SDK
+  paths. Preserve include search order and compiler settings for all
+  172 translation units.
+  [Client project](../SOURCE/CLIENT/TMProject748/TMProject748.vcxproj)
+  [Visual Studio filters](../SOURCE/CLIENT/TMProject748/TMProject748.vcxproj.filters)
+- **AUTOMATED TESTED.** Compare evaluated compile metadata and target
+  properties in Debug and Release. Both x86 solution builds passed. All
+  428 internal headers have a project entry and an IDE filter. The installed
+  Release build retains the verified DLL import set.
+
+### Header registration findings from six audit sections
+
+- **Confirmed metadata gaps.** B06#19, B07a#14, B07b#02, B11#21 and B17#16
+  are covered by the full header registration check in B01#08. Register
+  `WerCrashCapture.h` in the standalone reporter project as well.
+  [Visual Studio filters](../SOURCE/CLIENT/TMProject748/TMProject748.vcxproj.filters)
+  [Standalone reporter](../SOURCE/CLIENT/TMProject748/WerCrashReporter.vcxproj)
+- **B10#20, partial.** Register the four entity headers. The project
+  compiles `TMDrop.cpp` from the entity folder and resolves the weather
+  header through the existing include path. Defer relocation to a source
+  organization change.
+  [Header and build evidence](#b0108-the-visual-studio-project-repeats-paths-and-omits-headers)
+
+### B11#08. Repeated process and thread IDs can discard crash dumps
+
+- **Confirmed and corrected locally.** The old reporter reused one name per
+  process and thread pair. A previous dump with that name prevented publishing
+  a new capture with the same IDs.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. Try the original name
+  and numbered alternatives. Reserve temporary files exclusively and publish
+  the completed dump without replacing an existing file. Retry name collisions
+  within 32 attempts and log other failures.
+  [Reporter source](../SOURCE/CLIENT/TMProject748/internal/platform/diagnostics/WerCrashModule.cpp)
+  [Reporter operation](client/launcher.md#crash-reporter-registration-maintenance)
+- **AUTOMATED TESTED.** The old production method lost the second capture.
+  The new method preserves repeated captures and a held temporary file. It
+  reports simulated write failure and name exhaustion. The probe uses the
+  Windows file APIs and a mock dump writer. The x86 reporter builds and
+  exports the three existing callbacks.
+- **CLIENT-TESTED pending.** Out-of-process WER invocation and real dump
+  capture remain pending.
+
+
+### B07a#06. Empty chat history counts as submitted messages
+
+- **Confirmed and corrected locally.** Empty timestamps rejected the first four
+  submissions when server time started within the four-second flood window.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. Count real submissions,
+  including timestamp zero. Keep the fourth-previous comparison, unsigned
+  clock wrap, and the existing history update for blocked submissions.
+  [Submission policy](../SOURCE/CLIENT/TMProject748/internal/application/FieldChatSubmitPolicy.h)
+- **AUTOMATED TESTED.** The old policy rejected all four startup cases.
+  The regression covers the fifth attempt, the exact window boundary, recorded
+  zero, wrap, and the same results as the old policy after the history fills.
+  [Chat regression](../SOURCE/CLIENT/TMProject748/tests/FieldChatSubmitPolicyTests.cpp)
+- **CLIENT-TESTED pending.** Check chat admission and recall after login.
+
+### B07a#08. A standalone mix-help header increments the loaded count
+
+- **Confirmed and corrected locally.** The reader counted a header-only record
+  without storing it. Commit the header once when the first body row arrives.
+  Keep valid body lines from a file truncated after the first body row.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. Preserve icon, title, row
+  color, and localized rendering.
+  [Mix-help reader](../SOURCE/CLIENT/TMProject748/internal/application/MixHelpRecord.h)
+- **AUTOMATED TESTED.** The header-only case failed on the baseline. Complete,
+  header-only, and partial-body cases passed after the correction.
+  [Parser regression](../SOURCE/CLIENT/TMProject748/tests/PlatformSafetyTests.cpp)
+
+### B03#10 and B03#11. HUD fallback and Jackpot layout
+
+- **Confirmed and corrected locally.** An empty hold-point locale row displayed
+  a blank value. Use the existing English fallback and bounded formatting.
+  Scale the Jackpot offset from ten logical pixels. Guard the optional
+  control container.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. Keep the locale row and
+  placeholders. Keep the bet amount and caption in separate bounds.
+  [Field UI](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneUI.cpp)
+  [Jackpot layout](client/ui-windows.md#jackpot)
+- **AUTOMATED TESTED.** The production excerpts reproduced the blank fallback
+  and position mismatch at three non-unit scales. The corrected checks cover
+  four scales, absent controls, a localized row, and a terminated long row.
+- **CLIENT-TESTED pending.** Check the hold-point value and Jackpot alignment
+  with the EN and PT packs at two UI scales.
+
+### B03#12. Guild mark eviction uses the wrong empty-slot sentinel
+
+- **Partially confirmed and corrected locally.** Live callers filter zero
+  packed guild values before lookup. A direct cache test shows that an empty
+  slot could be selected and an idle zero-key slot skipped. The only caller
+  previously reset the slot again when allocating a mark.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. Use the negative sentinel.
+  Clear timers, pending identity, and queued work when a slot is evicted.
+  The active worker retains its request until completion. Completion verifies
+  the current slot and request before it publishes a mark.
+  [Guild mark cache](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneSocial.cpp)
+- **AUTOMATED TESTED.** The production excerpt keeps the recent mark and its
+  queue entry. It evicts the idle mark, clears only its state, and leaves
+  completion ownership with the worker.
+- **CLIENT-TESTED pending.** Observe guild marks during scene reentry.
+
+### B03#13. Localized party and drop captions can exceed 64 bytes
+
+- **Confirmed and corrected locally.** The maximum locale row and its
+  suffix require more than 64 bytes. Use 96-byte buffers and bounded
+  formatting for leader, roster, and drop bonus labels.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. Retain the language
+  rows, English fallback, member name, party count, and signed bonus.
+  [Party captions](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldScenePartyManager.cpp)
+  [Drop caption](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneDropList.cpp)
+- **AUTOMATED TESTED.** A length check confirms the old buffer limit.
+  The corrected paths keep the full 63-byte locale rows, 16-byte name,
+  maximum roster count, and both signed bonus limits. The probe did not
+  invoke the previous formatter with oversize input.
+- **CLIENT-TESTED pending.** Read the leader, roster, and signed drop bonus
+  captions in both languages.
+
+### B02#11 and B05#08. Retired download and formatting code
+
+- **B02#11 confirmed cleanup.** Remove the commented download method and
+  the two unused scene fields. The active WinINet worker and completion
+  queue remain in the guild mark implementation.
+- **B05#08 no live defect found.** Remove the declaration and definition
+  of `strfmt`. The active client source and tests had no caller.
+- **STATICALLY VERIFIED.** Source search and the affected build cover
+  the removed code.
+  [Field scene](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldScene.cpp)
+  [Core text](../SOURCE/CLIENT/TMProject748/internal/core/BasedefText.cpp)
+
+### B07a#07. Large-pool healing can exceed the supplied maximum
+
+- **No live defect found.** The helper accepts healing above the synthetic
+  large pool maximum. The client activates this pool only for a mob that
+  receives `ReqHp == 1` in `0x336`. Both current server producers send zero
+  in that field. Normal wide HP uses the authoritative score.
+- **STATICALLY VERIFIED.** The server allocates a zero-filled packet.
+  `UpdateScore` writes zero explicitly and `MobScore` keeps the zero field.
+  The client initializes the large pool to zero and only refreshes it when
+  already active. Preserve the existing projection while this path is inactive.
+  [Server producers](../SOURCE/SERVER/internal/wire/source_client.go)
+  [Client score handler](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanPackets.cpp)
+- **AUTOMATED TESTED.** A standalone probe reproduced the overshoot with
+  an injected large pool. Three wire tests passed for the pending HP field
+  and the canonical player and mob scores.
+  [Player field regression](../SOURCE/SERVER/internal/wire/session_packets_test.go)
+  [Canonical score checks](../SOURCE/SERVER/internal/wire/source_client_test.go)
+
+
+### B06#15. IME startup and conversion use incomplete input state
+
+- **Partially confirmed and corrected locally.** Initialize the stored window
+  and use it for both IME binding and notification. A failed conversion query
+  previously passed an undefined sentence mode to the setter. Skip the write
+  when the query fails and release the acquired context.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. The normal caller binds
+  the game window before IME startup. All current viewport-shift assignments
+  write zero. Preserve the existing right-button bounds.
+  [Input implementation](../SOURCE/CLIENT/TMProject748/internal/core/EventTranslator.cpp)
+  [Input contract](client/ui-windows.md#input-and-hud-behavior)
+- **AUTOMATED TESTED.** The production-method probe reproduced three IME
+  failures. It checks window identity, failed conversion, context release,
+  missing context, and sentence mode on success.
+- **CLIENT-TESTED pending.** Check login and character naming with IME.
+
+### B06#16. Client startup publishes partial resource rows
+
+- **Partially confirmed and corrected locally.** Initialize character ID,
+  Cargo gold, trade and composition requests, guild IDs, and account and
+  memo storage. Guild names already had initial values. The reported RMB
+  and error-message members have been retired.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. Read complete 52-byte
+  resource rows before publishing them. Reject incomplete rows, excessive
+  rows, and names without a terminator. Preserve the previous table on failure.
+  Startup logs the failure and retains an empty table. The legacy name
+  lookup has no active caller.
+  [Startup implementation](../SOURCE/CLIENT/TMProject748/internal/core/ObjectManager.cpp)
+  [Asset contract](client/port-748.md#asset-loaders)
+- **AUTOMATED TESTED.** The previous method accepted a partially written
+  row. The new loader preserves all 2,048 distributed rows byte for byte
+  and clears the unused destination rows. Tests also cover malformed
+  and oversized input, retained state, and compact success.
+  [Runtime asset checks](../SOURCE/CLIENT/TMProject748/tests/RuntimeAssetLimitsTests.cpp)
+
+### B06#17. Asset loads can change state after rejecting input
+
+- **Partially confirmed and corrected locally.** A compact texture table
+  with too many rows and two rejected skill loads changed their destination.
+  Validate format and capacity before clearing or writing it. Reject a
+  truncated executable path before using it as the asset directory.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. Preserve aligned legacy
+  and modern records, trailer detection, file-name fallback, and IDs.
+  The checksum narrowing claim has no live failure path. On the Windows
+  target, the successful file reader obtains a nonnegative 32-bit `long` from
+  `ftell`. The checksum payload is smaller than that length.
+  [Asset readers](../SOURCE/CLIENT/TMProject748/internal/core/WYD748Assets.cpp)
+- **AUTOMATED TESTED.** Three table cases failed on the baseline. The startup
+  probe reproduced truncated-path acceptance. The corrected cases passed.
+  ArchitectureTests passed 3,202,888 checks. The WARP render and field gates,
+  costume check, and x86 Release build passed.
+- **Asset audit.** Refresh three fingerprints after rechecking the two
+  texture remaps, the conditional mantle, and the active costume selection.
+  The audit found no missing required files or unclassified references.
+  [Source classifications](../tools/client-assets/inputs/SourceReferenceClassifications.json)
+- **CLIENT-TESTED pending.** Check startup and open the field on the new
+  local build with the distributed assets.
+
+### B01#11. The preview log labels the familiar as a costume
+
+- **Partially confirmed and corrected locally.** Log the same costume slot
+  used by the preview. Remove the unused local guild mask. Keep the guild
+  value from character selection.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. The sample constructor
+  calls `TMHuman::Init`, which clears its color table. Remove the redundant
+  fill that used the cleared `Sanc4` as its byte value.
+  [Selection implementation](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMSelectCharScene.cpp)
+  [Appearance contract](client/port-748.md#character-selection-equipment-preview-2026-12-10)
+- **AUTOMATED TESTED.** The preview diagnostic check failed with a familiar
+  slot read and passed with the costume slot read. The existing equipment
+  lookup and refinement checks passed.
+- **CLIENT-TESTED pending.** Inspect a selected character with different
+  costume and familiar items. Open character creation and compare the samples.
+
+### B01#12. Server selection retains unbound controls and a field log call
+
+- **Partially confirmed and corrected locally.** Initialize control pointers
+  and startup state. Use the empty aggregate group sentinel until group
+  construction succeeds. Remove the console print of the selected endpoint.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. The inverted packet
+  log guard has no observable effect in server selection. The packet logger
+  needs a local player. The terrain loader already logs its failure. Remove
+  the redundant call and keep critical failure and early return.
+  [Server selection](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMSelectServerScene.cpp)
+  [Terrain loader](../SOURCE/CLIENT/TMProject748/internal/render/world/terrain/TMGround.cpp)
+- **AUTOMATED TESTED.** The architecture checks cover early resource
+  rejection, initialization defaults, and mask publication order.
+- **CLIENT-TESTED pending.** Open login, select a channel, and return to the
+  server list.
+
+### B01#15. Server selection walks an inactive demo actor list
+
+- **Confirmed, removed locally.** The actor file opens were commented out.
+  Their file pointer stayed null. The active initializer always selected
+  `Field1616` and its east neighbor. Remove the empty actor pipeline and
+  retain the active terrain, camera path, and sound cleanup.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. `DemoCamAction4.bin`
+  remains the camera input. No callers outside the selector use its demo
+  actor methods.
+  [Selection assets](client/port-748.md#asset-loaders)
+- **AUTOMATED TESTED.** The scene checks passed with the active terrain
+  attach and camera start in order. The render and field WARP gates passed.
+- **CLIENT-TESTED pending.** Check the moving background, login controls,
+  and server selection after returning from character selection.
+
+### B05#09. Name separator offsets come from the input string
+
+- **Disproved for current callers.** All three callers find the separator
+  with `strchr` and subtract the start of the same string after checking the
+  result. The helper receives an offset within the input string.
+- **STATICALLY VERIFIED.** Preserve the two-byte character check. The audit
+  describes a hypothetical caller that passes an independent offset.
+  [String helper](../SOURCE/CLIENT/TMProject748/internal/core/BasedefText.cpp)
+  [Party list caller](../SOURCE/CLIENT/TMProject748/internal/ui/controls/SListBox.cpp)
+
+### B05#11. Local attack prediction supplies a double-critical output
+
+- **Disproved for current callers.** Every call passes the address of the
+  `DoubleCritical` field in its attack packet. The earlier progress pointer
+  is optional. Callers supply the required output.
+- **STATICALLY VERIFIED.** The helper initializes that output before computing
+  the local prediction. Keep its call contract.
+  [Prediction](../SOURCE/CLIENT/TMProject748/internal/core/BasedefCombat.cpp)
+  [Attack callers](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanCombat.cpp)
+  [Field caller](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneCombat.cpp)
+
+### B08#17. Periodic clock adjustments are inactive for human effects
+
+- **Disproved for the reported cause.** All scene assignments keep
+  `m_nAdjustTime` zero. The reported backward 85 ms adjustment cannot
+  occur through the current packet route.
+- **STATICALLY VERIFIED.** Accepted login and channel transfer packets set
+  the time base before replacing the scene. A natural tick wrap retains the
+  modulo elapsed time for the listed short visual intervals. Preserve their
+  thresholds on the active route.
+  [Clock evidence](#b0103-packet-clock-correction-is-inactive-in-current-scenes)
+  [Field transfer](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneSessionPackets.cpp)
+
+### B05#10. Raw monster HP item values can produce a gem variant
+
+- **Partially confirmed and corrected locally.** The three monster HP item
+  IDs keep their raw values. Values below 230 can enter the color decoder and
+  return a false variant. Require an encoded value before calculating color.
+  A missing item returns no variant. Current callers supply an item address.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. A missing variant keeps
+  the base grade in selection, the field, ground items, and grids. Preserve
+  all four encoded variants and explicit refinement precedence. The server
+  still uses the raw value for those HP items.
+  [Color decoder](../SOURCE/CLIENT/TMProject748/internal/core/BasedefAppearance.cpp)
+  [Server refinement](../SOURCE/SERVER/internal/game/equipment.go)
+- **AUTOMATED TESTED.** A probe of the product routines checked 10,752
+  combinations. It found 3,960 baseline mismatches and none after correction.
+  It checks both effect families, all effect slots, missing input, and raw
+  refinement preservation.
+- **CLIENT-TESTED pending.** Compare normal and dyed +10 variants in the
+  inventory, on the ground, in selection, and in the field.
+
+### B08#13. Human material copies repeat after buff tinting
+
+- **Partially confirmed and corrected locally.** Remove four repeated mount
+  material copies and three unused local color assignments. Keep the shared
+  cape and mount updates and the early class 56 return.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. Native field emission
+  uses the red contribution for all channels. The current character preview
+  uses alpha from the texture for its body, mount, and cape.
+  [Native material trace](../.agents/research/client748/flows/combat/persistent-buff-visuals.md#human-material-assignment-2026-12-10)
+  [Material and preview calls](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanRender.cpp)
+  [DX11 alpha selection](../SOURCE/CLIENT/TMProject748/internal/render/d3d11/FrameRenderer11.cpp)
+- **AUTOMATED TESTED.** The render, field, and production frame WARP tests
+  passed. The production gate checks the skin pass and following draw.
+- **CLIENT-TESTED pending.** Compare the preview and mounted buff tints.
+
+### B17#15. Failed grid visual construction can leave an item copy allocated
+
+- **Confirmed and corrected locally.** Hold each copied item while the visual
+  is created. After construction, the visual owns the item. After insertion,
+  the destination grid owns the visual.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. Apply the ownership
+  transfer to the reported grid, trade, composition, and skill shortcut
+  paths. Publish the local offer or shortcut after successful insertion.
+  [Grid ownership](client/port-748.md#inventory-window-ownership)
+  [Trade and shortcut flows](../SOURCE/CLIENT/TMProject748/internal/ui/SGridCommerce.cpp)
+- **AUTOMATED TESTED.** An injected throwing allocation or constructor
+  left the previous item copy allocated. The corrected route releases both
+  failures. The probe also covers null input, rejected insertion, and
+  accepted insertion with all item bytes preserved.
+- **CLIENT-TESTED pending.** Move items through Carry and Cargo, stage a
+  trade and composition item, and replace a skill shortcut.
+
+### B03#20. Field startup records contain literal newline escapes
+
+- **Confirmed and corrected locally.** Write a CRLF at the end of each of
+  the four startup records. The logger writes the format result as supplied.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. Preserve the log fields
+  and the return path for successful, missing, and malformed startup data.
+  [Field startup](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneUI.cpp)
+  [Logger](../SOURCE/CLIENT/TMProject748/internal/platform/windows/TMLog.cpp)
+- **AUTOMATED TESTED.** Verify the four formatted line endings and compare
+  the preceding text with the baseline.
+- **CLIENT-TESTED pending.** Verify the field startup line in the game log.
+
+### B01#14 and B06#14. Scene restore traversal starts with an empty scene
+
+- **Confirmed, corrected locally.** Startup created the object manager and
+  called two scene traversals. Its constructor had already cleared the scene.
+  Remove both calls and the unreferenced traversals.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. The native renderer
+  handles device loss. Ground and skin meshes still initialize through
+  concrete scene and entity calls.
+  [Startup](../SOURCE/CLIENT/TMProject748/internal/app/scenes/NewApp.cpp)
+  [DX11 contract](client/performance-and-visuals-plan.md#active-dx11-startup-and-render-state-2026-12-10)
+
+### B05#15 and B11#11. Transformed UI vertex arrays have no draw callers
+
+- **Confirmed, corrected locally.** Remove five write-only arrays and the
+  dual-UV vertex type. Remove reciprocal W from the remaining sun flare
+  vertex. The flare renderer uses position, UV, and color.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. The flare still
+  supplies its position, UV, color, and winding in the same order. The UI
+  builds its quads per draw. The removed arrays have no readers or disk layout.
+  [Flare submission](../SOURCE/CLIENT/TMProject748/internal/render/d3d11/FrameRenderer11.cpp)
+
+### B11#12. The world block writes unused fixed-function state
+
+- **Confirmed, corrected locally.** Remove unreachable inventory branches,
+  write-only states, and unused constants. The inventory lighting helpers
+  still serve the native inventory pass.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. Preserve active state
+  IDs, fog distances, field aura, and anisotropy. The vendor alpha-reference
+  branch is read by the renderer and remains active.
+  [World block](../SOURCE/CLIENT/TMProject748/internal/platform/windows/RenderDeviceState.cpp)
+- **AUTOMATED TESTED.** The production-excerpt probe matched active state,
+  lights, fog, filtering, and return values in 1,536 cases. It confirmed
+  the removal of 3,072 unused writes across those cases.
+
+### B11#14. UI crop endpoints lose texture precision on NVIDIA
+
+- **Confirmed, corrected locally.** The adapter classifier put NVIDIA
+  devices on the quantized path. Divide the crop endpoints by the texture
+  dimensions for every adapter. Preserve the half-texel inset and rotations.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. The draw still uses
+  the atlas and tint alpha with its existing blend and sampler.
+  [UI crop](../SOURCE/CLIENT/TMProject748/internal/platform/windows/RenderDevicePrimitives.cpp)
+- **AUTOMATED TESTED.** The probe reproduced UV differences in 486 prior
+  NVIDIA cases. All 1,944 current quad and style comparisons matched the
+  previous general adapter path. Both missing-input guards passed.
+- **Physical GPU recheck, 2026-12-10.** DXGI selected the NVIDIA GeForce
+  RTX 3050 Laptop GPU at feature level 11_0. The production Direct3D 11
+  pipeline rendered the former and current crop methods against an exact
+  half-texel reference. The test cropped a 7 × 9 region from an 8192 × 16
+  atlas. The former method differed at 32,404 pixels. The current method
+  matched all 49,152 frame pixels. The one-off probe and log are in
+  `build/temporary/client-build/audit-nvidia-crop/`.
+- **CLIENT-TESTED pending.** Check the login and field UI with the installed
+  client on NVIDIA during the graphics startup batch.
+
+### B11#15 and B11#16. Retired display operations and duplicate device fields
+
+- **Confirmed, corrected locally.** Remove four unused display methods,
+  their desktop state, and the write-only render fields. Update the
+  inherited FPS field from the existing sampler. Remove the uninitialized
+  `fps` flag write and retain the plain command's local input handling.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. The DXGI window path
+  applies the configured display settings. Diagnostics, effect density, animation, and
+  the `/fps` overlay read the same sampled FPS value.
+  [Window setup](../SOURCE/CLIENT/TMProject748/internal/app/scenes/NewAppWindow.cpp)
+  [Frame diagnostics](../SOURCE/CLIENT/TMProject748/internal/platform/windows/RenderDevice.cpp)
+
+### B14#18. Sky restore is empty and leaf skips target retired adapters
+
+- **Confirmed, corrected locally.** Remove the empty sky override and leaf
+  checks for GeForce2 MX, GeForce4 MX, and Intel 810. The DX11 window requires
+  feature level 11_0. The leaf draw keeps its scene, key, and distance checks.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. These flags come from
+  the named adapter descriptions. Hardware and WARP use the same leaf path.
+  [Adapter classifier](../SOURCE/CLIENT/TMProject748/internal/platform/windows/AdapterQuirks.h)
+  [Leaf draw](../SOURCE/CLIENT/TMProject748/internal/render/world/terrain/TMLeaf.cpp)
+
+### DX11 startup and render state validation
+
+- **AUTOMATED TESTED.** Release x86 and 3,202,892 architecture checks passed.
+  The three WARP tests passed. They cover device recovery, the minimap atlas,
+  fonts, preview lighting, and field materials. All 58 required assets resolved.
+  Layout and local links passed with the existing local settings warning.
+- **Local installation.** The verified x86 executable has the same DLL imports
+  as its predecessor. Its installed SHA-256 is
+  `13ACFA91458BEF125C25296ADA78B2E5310F1C66BDB172EDBD106C501CC200BB`.
+- **CLIENT-TESTED pending.** Open selection and enter the field. Resize and
+  restore the window. On NVIDIA, inspect atlas edges, the minimap, vegetation,
+  and sun flare. Toggle `/fps`. The separate WER gate remains pending.
+
+### B01#13. Retired Win32 template and locale-bound cursors
+
+- **Partially confirmed, corrected locally.** The menu, About dialog,
+  template strings, small icon, and two About accelerators have no consumers.
+  Remove the generic bitmap draw and create handlers. Resource 171 is absent.
+  Keep the game accelerator table and the owner message handler for Premium Nell.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. The application
+  icon and game accelerator table keep IDs 107 and 109. Move cursor IDs 129
+  and 130 to the neutral resource group. Keep their paths and file bytes.
+  [Executable resources](../SOURCE/CLIENT/TMProject748/TMProject.rc)
+
+### B01#16. The legacy preview viewport is unreachable
+
+- **Confirmed, corrected locally.** UI mode stays at 2. Remove the alternate
+  viewport and its focus-height field and writer. Keep the active preview's
+  sample selection, stat display, and draw order.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. The main frame still
+  draws the scene and then UI controls in the same viewport order.
+  [Frame draw](../SOURCE/CLIENT/TMProject748/internal/app/scenes/NewApp.cpp)
+  [Character selection contract](client/port-748.md#character-selection-equipment-preview-2026-12-10)
+
+### B01#17. Unused scene methods and resource name lookup
+
+- **Confirmed, corrected locally.** Remove five unreferenced methods and the
+  two calls to the empty `SaveHeightMap`. The PK stub was already absent.
+  Retire the startup read of the name table after removing its sole reader.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. Scene controls still
+  load from binary layouts with numeric IDs. The shipped `UI/RC.bin` and
+  its format checks remain available. Both terrain rebuilds still refresh
+  ground actors after the attribute and gate maps are prepared.
+  [Binary scene loader](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMSceneResources.cpp)
+  [Terrain rebuild regression](../SOURCE/CLIENT/TMProject748/tests/UiModeContractTests.cpp)
+
+### B01#18. Unused window setup and write-only fields
+
+- **Partially confirmed, corrected locally.** Remove the empty `NewClientB.h`
+  placeholder and both project entries. Remove the unused display query,
+  old command case, unused locals, and write-only fields.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. The IME byte comparison
+  is live. It selects values sent to `WM_IME_SETCONTEXT` during activation and
+  language changes. Preserve both choices pending native IME evidence.
+  [Window event handler](../SOURCE/CLIENT/TMProject748/internal/app/scenes/NewAppWindow.cpp)
+
+### B06#18. Three TreeNode stubs have no callers
+
+- **Confirmed, corrected locally.** Remove `OnCommand`, `SetupGeomInformation`,
+  and `InitTexture`. There are no overrides or callers.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. Active packet, input,
+  frame, and draw dispatch still uses the existing tree methods.
+  [Tree node interface](../SOURCE/CLIENT/TMProject748/internal/core/TreeNode.h)
+
+### B05#16. An unused header type duplicates the packet header
+
+- **Confirmed, corrected locally.** Remove the unused `_MSG`, `MSG_HSTANDARD`,
+  `_PCKHEADER`, and the empty packing pair.
+- **STATICALLY VERIFIED.** `MODERNIZACAO_COMPATIVEL`. Live packets keep
+  `MSG_STANDARD`, their field types and offsets, and the active size checks.
+  [Shared header](../SOURCE/CLIENT/TMProject748/CommonFiles/SharedStructs.h)
+
+### Character and window startup validation
+
+- **AUTOMATED TESTED.** Map both executables as data for comparison.
+  All 53 game accelerators match. Win32 loads both neutral cursor resources
+  with their original images and hotspots. The application icon and ten
+  Premium Nell resources match byte for byte.
+- **AUTOMATED TESTED.** The frame source comparison matched the active UI
+  path, both terrain rebuilds, and activation and IME messages. The ground
+  contract checks each live gate-map copy before the actor refresh.
+  Release x86, 3,202,892 architecture checks, 295 receive checks, all three
+  WARP gates, and the Go wire package passed. All 58 required assets
+  resolved. The costume table, layout, and local links passed.
+- **Local installation.** `WYD.exe` is x86 and its DLL imports match the
+  preceding build. The installed SHA-256 is
+  `42B60554ADF45556D82B65FA3EB94F3BEAA1ABC0AFC0B68B34FF0EEDAEF77B8A`.
+- **CLIENT-TESTED pending.** Open character creation and hover each sample.
+  Check both cursors, an active shortcut, and a gate after a terrain reload.
+  Repeat the cursor check in EN and PT. The separate WER gate remains pending.
+
+### B02#12 and B02#13. Field scene storage and unreachable statements
+
+- **Partially confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`.
+  Remove the uncalled grid helper, unused warning rectangles, constant
+  inventory predicate, and unreachable stops in packet dispatch. The three
+  legacy globals and their writes were already absent.
+- **STATICALLY VERIFIED.** Delete and sale requests keep the same Carry and
+  Cargo slot values. Share the castle bounds. Keep the music bounds and all
+  five flight destinations in their owning source files. Clear the same
+  36 bytes of the portal request with its type size.
+  [Field scene](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldScene.cpp)
+  [Flight destinations](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneMovement.cpp)
+
+### B03#14. Toto shortcuts target unbound controls
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Remove both
+  keyboard handlers and the unused button pointers. Field initialization keeps
+  panel 8961 hidden. Retain the existing event and commerce handlers.
+- **STATICALLY VERIFIED.** The original keyboard guards always returned zero.
+  The active character-input handlers keep their order.
+  [Field input](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldScene.cpp)
+  [Shortcut reference](client/ui-windows.md)
+
+### B03#15 and B03#16. Chat has unused controls and transient state
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Remove the
+  kingdom toggle's unbound controls and five overwritten whisper formats.
+  Keep the active whisper, party, and guild button states and mail formatting.
+- **STATICALLY VERIFIED.** Remove the unread channel flags and chat timestamp.
+  Keep every clock read that refreshes `CurrentTime` for outgoing packets.
+  [Chat](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneChat.cpp)
+  [Clock](../SOURCE/CLIENT/TMProject748/internal/platform/windows/TimerManager.cpp)
+
+### B03#18. Guild mark downloads repeat BMP validation
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Remove the
+  unread counter and format the same name in the fixed 128-byte array.
+  Use the bitmap reader's validated length before texture creation.
+- **STATICALLY VERIFIED.** The worker rejects incomplete, oversized, and
+  malformed bodies. The render-thread pump still checks request identity,
+  slot ownership, and texture creation before clearing the retry state.
+  [Guild mark pump](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneSocial.cpp)
+  [Bitmap reader](../SOURCE/CLIENT/TMProject748/internal/ui/GuildMarkDownload.h)
+
+### B04a#04 and B04a#05. Combat Control retains unused widget paths
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Remove the
+  fallback widgets and unbound skill-panel children. Keep all thresholds,
+  target resets, cyclic positions, locale labels, and skill-bar sizing.
+- **STATICALLY VERIFIED.** The live C.C. initializer creates the only widget
+  set. Mount health still uses the equipped index. Remove the unused attack
+  range calculation. Retain the hit-position check.
+  [Combat Control](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneAutomation.cpp)
+
+### B04a#09. Mounted speed refresh calls an empty routine
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Remove the
+  empty `SetPosPKRun` and keep `SetSpeed` in the same owner branch. Keep the
+  initial attack prohibition and compute the distance to the target once.
+  [Mount update](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanMounts.cpp)
+  [Physical attack](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneCombat.cpp)
+
+### Field controls and chat validation
+
+- **AUTOMATED TESTED.** Compiled production excerpts matched 6,272 chat
+  cases, 5,760 Combat Control states, and 343 guild mark names. The chat
+  probe compared rows, colors, memo visibility, and clock updates.
+  ArchitectureTests passed 3,202,890 checks. SocketReceiveTests passed 295.
+  Release x86 and all three WARP gates passed.
+- **Local installation.** The x86 executable keeps the same DLL imports.
+  The installed SHA-256 is
+  `8539A4D7B80F84A0F8082C7E1C5D7125F429024D1FD971BE03DF33E4E35030FC`.
+- **CLIENT-TESTED pending.** Cycle chat channels, use a whisper and the
+  camera shortcut, and observe a guild mark. Change the C.C. movement mode
+  and thresholds. Check an ordinary physical attack and mounted speed.
+
+### B05#12. Null vector addition dereferences the operand
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. A null
+  pointer operand leaves the destination unchanged. Vector addition and
+  multiplication assignments return the destination reference.
+- **AUTOMATED TESTED.** The regression covers a null operand, pointer and
+  value additions, and chained multiplication. Release x86 verifies the
+  active callers with the revised return types.
+  [Vector types](../SOURCE/CLIENT/TMProject748/internal/core/Structures.h)
+  [Regression](../SOURCE/CLIENT/TMProject748/tests/CoreDataSafetyTests.cpp)
+
+### B05#13. Numeric control IDs are reused across scene resources
+
+- **Partially confirmed.** Fifteen numbers have multiple symbolic names.
+  The census found 1,897 names without a C, C++, or RC reference among
+  2,200 declarations. Leave the aliases in the resource namespace.
+- **STATICALLY VERIFIED.** The scene loader uses each scene's own control
+  container. The server-selection logo IDs 311 and 312 have no field
+  records in the shipped Scene2 layout. Field ID 313 is a button. Field ID
+  1376 is text. No other shared number produced a record in the three
+  loaded Scene2 fixtures. The collision claim concerns symbolic names.
+- **AUTOMATED TESTED.** The production binary size parser walked all 818
+  records from Field, Select Character, and Select Server. The normal
+  architecture gate checked the shipped locale captions and loaders.
+  [Control IDs](../SOURCE/CLIENT/TMProject748/internal/core/ResourceControl.h)
+  [Per-scene loader](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMSceneResources.cpp)
+
+### B08#14. Two actor visual methods have no callers
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Remove
+  `GetBloodColor` and `UnSetCitizenMantle`. The active visual setup still
+  uses its existing entry points.
+  [Actor appearance](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanAppearance.cpp)
+
+### B08#15. The actor stores unused visual and movement state
+
+- **Partially confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`.
+  Remove unread fields, the unused DirectSound descriptor, and the forced
+  rotation branch. Its state was only assigned zero. The retained branch
+  applies the same angle interpolation before setting the actor angle.
+- **STATICALLY VERIFIED.** The native score handler still reads `m_usHP`
+  under its request condition. Preserve this member pending separate score
+  contract evidence. The owner-affect packet keeps Dilpunch and Jewel
+  Glasses. Its removed jewel flags had no readers.
+  [Actor](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHuman.cpp)
+  [Score and owner affects](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanPackets.cpp)
+
+### B08#18. The first monster ID misses the corpse height offset
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Include ID
+  1000 in the offset range. Keep the delayed-deletion marker's previous
+  behavior. Remove tautological comparisons and use one map-sector helper.
+- **AUTOMATED TESTED.** Extract the production conditions and compare
+  every 16-bit ID and the delayed-deletion marker. Only ID 1000 changes.
+  [Actor movement and corpse height](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHuman.cpp)
+
+### B11#20. Invalid diagnostic inputs can interrupt the client
+
+- **Partially confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`.
+  Accept a null I/O category as an ordinary asset record. Bound both UI
+  diagnostic formats. Allow all finite float coordinates in the window
+  signature buffer. Use the established up vector for an invalid normal.
+- **STATICALLY VERIFIED.** The terrain caller forms nondegenerate triangles.
+  Startup sets font size. The renderer reads face and weight when the GDI
+  resources need creation. Windows CRT shutdown closes the trace streams.
+  Samples also flush both streams during execution.
+- **AUTOMATED TESTED.** The production calculation matched 65,536 valid
+  terrain triangles and returned a finite up vector for degenerate and
+  overflow cases. The layout probe fitted four maximum-magnitude floats.
+  The trace emitted the expected asset and channel rows plus the frame CSV.
+  [Trace](../SOURCE/CLIENT/TMProject748/internal/platform/diagnostics/PerfTrace.cpp)
+  [Layout probe](../SOURCE/CLIENT/TMProject748/internal/platform/diagnostics/ClientDiagnostics.cpp)
+  [Font setup](../SOURCE/CLIENT/TMProject748/internal/platform/windows/RenderDevice.cpp)
+
+### B17#13. The effect header retains unreferenced costume macros
+
+- **Confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`. Remove six
+  unused costume aliases and correct the guard comment. Keep equipment
+  effect IDs 91 and 92 because the server equipment catalog recognizes them.
+  [Client constants](../SOURCE/CLIENT/TMProject748/internal/ui/ItemEffect.h)
+  [Server catalog consumer](../SOURCE/SERVER/internal/game/equipment.go)
+
+### Actor and diagnostics validation
+
+- **AUTOMATED TESTED.** Release x86, 3,202,893 architecture checks, 295
+  receive checks, and all three WARP gates passed. All 58 required assets
+  resolved. The costume table and the three loaded Scene2 layouts passed.
+- **Local installation.** The executable keeps the previous DLL imports.
+  Its installed SHA-256 is
+  `5D0C30B0255A6F0ECB2EA5B785994C95E718DAEC80AC060CE8DC1E3D3A486A7B`.
+- **CLIENT-TESTED pending.** Observe movement, costume and mantle display,
+  and the corpse height of mob ID 1000. Use local actors and an observer.
+
+### B06#13. An absent hand bone matches the skeleton root
+
+- **Partially confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`.
+  Ignore empty hand entries for skeletons 54, 56, and 57. Remove the
+  duplicate bone 5 check and unused vectors for skeletons 45 and 46.
+- **STATICALLY VERIFIED.** The shipped bone animation table lists all
+  eleven reported skeleton IDs, including 54, 56, and 57. Keep their
+  animation and attachment paths. The table alone cannot establish
+  where each model appears during gameplay.
+- **AUTOMATED TESTED.** The production branch matched the previous result
+  for nonzero bone IDs through 1024. Bone zero stopped writing the hand
+  attachment on each of the three rigs. The probe ran 3,075 checks.
+  [Frame update](../SOURCE/CLIENT/TMProject748/internal/core/CFrame.cpp)
+  [Shipped skeleton table](../SOURCE/CLIENT/client748/Mesh/BoneAni4.txt)
+
+### B07a#09. The client casting gate admits unsupported skill IDs
+
+- **Partially confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`.
+  Limit player casting and shortcut binding to IDs 0 through 103. Preserve
+  the existing class and learned-bit checks in that range. Keep the wider
+  spell table for its other consumers.
+- **STATICALLY VERIFIED.** The Go catalog uses 104 rows. The server stores
+  and sends the secondary learned mask and uses it for mastery limits.
+  Keep the client mastery reads and the snapshot fields.
+- **AUTOMATED TESTED.** The client decision table covers ordinary,
+  special, and out-of-range skills. The mastery checks cover IDs 200,
+  204, and 208. Six focused Go catalog, wire, and game tests passed.
+  [Client policy](../SOURCE/CLIENT/TMProject748/internal/application/SkillValidityPolicy.h)
+  [Server catalog size](../SOURCE/SERVER/internal/model/model.go)
+  [Snapshot](../SOURCE/SERVER/internal/wire/source_client.go)
+  [Mastery limits](../SOURCE/SERVER/internal/game/stats.go)
+
+### B08#16. Actor animation, appearance, and score retain unused state
+
+- **Partially confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`.
+  Remove duplicate attack timing writes, unreachable visual branches,
+  and unused values in animation, mount appearance, and score display.
+  Remove unused arguments from the internal motion and score methods.
+- **STATICALLY VERIFIED.** Attack motions already set the same base rider
+  timing before the swing effects. Footstep playback keeps the sound
+  selected before the removed writes. Keep the active terrain sound
+  mapping and dust texture selection. The height-2 guard was already gone.
+  [Actor animation](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanAnimation.cpp)
+  [Actor appearance](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanAppearance.cpp)
+  [Actor and score](../SOURCE/CLIENT/TMProject748/internal/game/entities/TMHuman.cpp)
+
+### B17#14. Item-grid methods and controls retain unused state
+
+- **Partially confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`.
+  Remove the unread selection flag and container marker. Keep item hit
+  tests, slot rules, and the last matching item. Remove dead tooltip and
+  composition code. Keep the Cargo block before the equipment shortcut.
+  Use one removal branch for both skill belt icon types.
+- **STATICALLY VERIFIED.** Tooltip admission covers catalog IDs below 6500
+  and mix-help IDs 10000 through 11499. The mix-help branch returns before
+  the redundant range check. Only the field Cargo control uses the Cargo
+  role. The item button temporaries had already been removed.
+- **AUTOMATED TESTED.** The compiled before-and-after grid lookups gave
+  identical results across 12,276 comparisons. These cover empty slots,
+  overlapping items, equipment, and centered composition slots.
+  [Item lookup](../SOURCE/CLIENT/TMProject748/internal/ui/SGrid.cpp)
+  [Mouse and skill shortcuts](../SOURCE/CLIENT/TMProject748/internal/ui/SGridInput.cpp)
+  [Tooltip](../SOURCE/CLIENT/TMProject748/internal/ui/SGridTooltip.cpp)
+  [Composition](../SOURCE/CLIENT/TMProject748/internal/ui/SGridCommerce.cpp)
+
+### Final P3 audit validation
+
+- **AUTOMATED TESTED.** The Release x86 solution built. ArchitectureTests
+  passed 3,202,896 checks and SocketReceiveTests passed 295. All three WARP
+  gates passed. All 58 required assets resolved, and the costume and
+  repository layout checks passed. The three packet fixtures match HEAD.
+- **Hardware recheck, 2026-12-10.** `D3D11RenderTests` and
+  `D3D11FieldSceneTests` returned zero on Intel Iris Xe at feature level
+  11_0. The field harness verified terrain, water, the minimap, item
+  materials, and combat overlays. The generated frames and metrics are in
+  `build/temporary/client-build/p3-audit-close/field-hardware-evidence/`.
+  [Render tests](../SOURCE/CLIENT/TMProject748/tests/D3D11RenderTests.cpp)
+  [Field scene tests](../SOURCE/CLIENT/TMProject748/tests/D3D11FieldSceneTests.cpp)
+- **Local installation.** Installed `WYD.exe` in the repository client.
+  Its DLL imports match the previous build. SHA-256 is
+  `E23F2BBDB837CAD162AA63D47DA43E3738B46824D926A19B00268D4385B72705`.
+- **CLIENT-TESTED pending.** Recheck mounted attacks, footsteps, item
+  selection and tooltips, and skill shortcuts in game. Check the NVIDIA UI
+  in game after the [physical crop recheck](#b1114-ui-crop-endpoints-lose-texture-precision-on-nvidia).
+- **Standalone WER pending.** The machine and user Windows policies both
+  report `Disabled=1`. The crash capture gate needs a WER-enabled environment.
+
+### B02#08. Unread field scene state
+
+- **Partially confirmed, corrected locally.** `MODERNIZACAO_COMPATIVEL`.
+  Remove 149 unreferenced fields and 57 fields written only by the constructor.
+  Retire the unused second Cargo panel and its three guarded reads. The
+  current client opens, closes, and updates Cargo through one panel.
+- **STATICALLY VERIFIED.** Review the current declarations and all source
+  and test references. The removed constructor stores only initialize
+  constants or zero memory. The TOTO panel has no active binding. Keep its
+  buy path because the server supports the corresponding 7.48 request.
+  [Field scene](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldScene.h)
+  [Field initialization](../SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldScene.cpp)
+  [TOTO server handler](../SOURCE/SERVER/internal/game/handlers.go)
+- **AUTOMATED TESTED.** Release x86, 3,202,896 architecture checks and 295
+  receive checks passed. The render, field scene, and frame renderer WARP
+  gates passed. All 58 required assets resolved. Two Go tests verified TOTO
+  purchase persistence and rollback. The installed client keeps the DLL
+  imports and has SHA-256
+  `74B2E10504811363F9A3FDBC5EAAB4D304E01D937A509D088C793B03FD6A39EC`.
+- **CLIENT-TESTED pending.** Open Cargo nearby, then move out of range.
+  Verify that the panel closes and that it can reopen after returning.

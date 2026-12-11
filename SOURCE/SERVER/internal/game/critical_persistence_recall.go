@@ -22,7 +22,7 @@ func (w *World) queueCriticalRecall(p *Player, reason string) bool {
 		}
 		setPlayerCurHP(ch, hp)
 	}
-	city, x, y := w.recallSpawn(ch)
+	city, x, y := w.playerRecallSpawn(ch, dead)
 	x, y = w.findFreePlayerPosition(x, y, 3, p)
 	err := w.queuePlayerTeleportSnapshot(p, proposed, x, y, "recall "+reason, func() {
 		p.Session.Send(playerScorePacket(p))

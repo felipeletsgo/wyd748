@@ -1,0 +1,5967 @@
+
+// Tauron | (1157, 1721) -> (1157, 1721) | no3541 (Tauron) - Field 0913 start
+#	[4696]
+	MinuteGenerate:	2
+	MaxNumMob:	2
+	Leader:	Tauron
+	RouteType:	2
+	StartX:	1157
+	StartY:	1721
+	StartWait:	9
+	Segment1X:	1157
+	Segment1Y:	1721
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1157
+	Segment2Y:	1721
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1157
+	DestY:	1721
+	DestRange:	4
+	DestWait:	6
+
+// Tauron_Pesado + Tauron | (1164, 1689) -> (1164, 1686) | no3542 (Heavy Tauron) - 0913
+#	[4697]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Tauron_Pesado
+	Follower:	Tauron
+	RouteType:	2
+	StartX:	1164
+	StartY:	1689
+	StartWait:	6
+	Segment1X:	1164
+	Segment1Y:	1689
+	Segment1Range:	5
+	Segment1Wait:	6
+	Segment2X:	1164
+	Segment2Y:	1689
+	Segment2Range:	5
+	Segment2Wait:	9
+	DestX:	1164
+	DestY:	1686
+	DestRange:	5
+	DestWait:	9
+
+// Tauron_Pesado + Tauron | (1194, 1712) -> (1194, 1712) | no3543 (Tauron) - 0913
+#	[4698]
+	MinuteGenerate:	2
+	MaxNumMob:	2
+	Leader:	Tauron_Pesado
+	Follower:	Tauron
+	RouteType:	2
+	StartX:	1194
+	StartY:	1712
+	StartWait:	9
+	Segment1X:	1196
+	Segment1Y:	1712
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1196
+	Segment2Y:	1712
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1194
+	DestY:	1712
+	DestRange:	4
+	DestWait:	6
+
+// Tauron_Pesado + Tauron | (1188, 1698) -> (1188, 1698) | no3544 (Tauron) - 0913
+#	[4699]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	2
+	Leader:	Tauron_Pesado
+	Follower:	Tauron
+	RouteType:	2
+	StartX:	1188
+	StartY:	1698
+	StartWait:	9
+	Segment1X:	1178
+	Segment1Y:	1700
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1178
+	Segment2Y:	1700
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1188
+	DestY:	1698
+	DestRange:	4
+	DestWait:	6
+
+// Tauron_Pesado + Tauron | (1191, 1687) -> (1191, 1687) | no3545 (Tauron) - 0913
+#	[4700]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	2
+	Leader:	Tauron_Pesado
+	Follower:	Tauron
+	RouteType:	2
+	StartX:	1191
+	StartY:	1687
+	StartWait:	9
+	Segment1X:	1191
+	Segment1Y:	1687
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1191
+	Segment2Y:	1687
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1191
+	DestY:	1687
+	DestRange:	3
+	DestWait:	6
+
+// Tauron_Pesado + Tauron | (1204, 1688) -> (1204, 1688) | no3546 (Tauron) - 0913
+#	[4701]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	3
+	Leader:	Tauron_Pesado
+	Follower:	Tauron
+	RouteType:	2
+	StartX:	1204
+	StartY:	1688
+	StartWait:	9
+	Segment1X:	1204
+	Segment1Y:	1688
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1204
+	Segment2Y:	1688
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1204
+	DestY:	1688
+	DestRange:	3
+	DestWait:	6
+
+// Tauron_Pesado + Tauron | (1206, 1700) -> (1206, 1700) | no3547 (Tauron) - 0913
+#	[4702]
+	MinuteGenerate:	3
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Tauron_Pesado
+	Follower:	Tauron
+	RouteType:	2
+	StartX:	1206
+	StartY:	1700
+	StartWait:	9
+	Segment1X:	1206
+	Segment1Y:	1700
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1206
+	Segment2Y:	1700
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1206
+	DestY:	1700
+	DestRange:	3
+	DestWait:	6
+
+// Tauron_Pesado + Tauron | (1163, 1701) -> (1163, 1701) | no3548 (Heavy Tauron)
+#	[4703]
+	MinuteGenerate:	3
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	3
+	Leader:	Tauron_Pesado
+	Follower:	Tauron
+	RouteType:	2
+	StartX:	1163
+	StartY:	1701
+	StartWait:	9
+	Segment1X:	1163
+	Segment1Y:	1701
+	Segment1Range:	3
+	Segment1Wait:	9
+	Segment2X:	1163
+	Segment2Y:	1701
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1163
+	DestY:	1701
+	DestRange:	3
+	DestWait:	9
+
+// Tauron_Pesado + Tauron | (1169, 1746) -> (1169, 1740) | no3549 (Tauron) - 0913
+#	[4704]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	3
+	Leader:	Tauron_Pesado
+	Follower:	Tauron
+	RouteType:	2
+	StartX:	1169
+	StartY:	1746
+	StartWait:	6
+	Segment1X:	1169
+	Segment1Y:	1740
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1169
+	Segment2Y:	1740
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1169
+	DestY:	1740
+	DestRange:	3
+	DestWait:	6
+
+// Tauron_Pesado + Tauron | (1162, 1727) -> (1162, 1727) | no3550 (Tauron) - 0913
+#	[4705]
+	MinuteGenerate:	2
+	MaxNumMob:	2
+	Leader:	Tauron_Pesado
+	Follower:	Tauron
+	RouteType:	2
+	StartX:	1162
+	StartY:	1727
+	StartWait:	6
+	Segment1X:	1162
+	Segment1Y:	1727
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1162
+	Segment2Y:	1727
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1162
+	DestY:	1727
+	DestRange:	4
+	DestWait:	6
+
+// Tauron_Pesado + Tauron | (1166, 1760) -> (1164, 1760) | no3551 (Tauron) - 0913
+#	[4706]
+	MinuteGenerate:	3
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Tauron_Pesado
+	Follower:	Tauron
+	RouteType:	2
+	StartX:	1166
+	StartY:	1760
+	StartWait:	9
+	Segment1X:	1166
+	Segment1Y:	1760
+	Segment1Range:	3
+	Segment1Wait:	9
+	Segment2X:	1164
+	Segment2Y:	1760
+	Segment2Range:	3
+	Segment2Wait:	9
+	DestX:	1164
+	DestY:	1760
+	DestRange:	3
+	DestWait:	9
+
+// Tauron | (1164, 1734) -> (1164, 1734) | no3552 (Tauron) - 0913 /Free Tauron slot
+#	[4707]
+	MinuteGenerate:	-1
+	MaxNumMob:	2
+	Leader:	Tauron
+	RouteType:	2
+	StartX:	1164
+	StartY:	1734
+	StartWait:	9
+	Segment1X:	1164
+	Segment1Y:	1734
+	Segment1Range:	4
+	Segment1Wait:	9
+	Segment2X:	1164
+	Segment2Y:	1734
+	Segment2Range:	4
+	Segment2Wait:	9
+	DestX:	1164
+	DestY:	1734
+	DestRange:	4
+	DestWait:	9
+
+// Tauron_Pesado + Tauron | (1164, 1736) -> (1164, 1736) | no3553 (Tauron) - 0913
+#	[4708]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Tauron_Pesado
+	Follower:	Tauron
+	RouteType:	2
+	StartX:	1164
+	StartY:	1736
+	StartWait:	9
+	Segment1X:	1164
+	Segment1Y:	1736
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1164
+	Segment2Y:	1736
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1164
+	DestY:	1736
+	DestRange:	4
+	DestWait:	6
+
+// Tauron_Pesado + Tauron | (1193, 1746) -> (1193, 1746) | no3637 (Tauron) - 0913
+#	[4709]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	3
+	Leader:	Tauron_Pesado
+	Follower:	Tauron
+	RouteType:	2
+	StartX:	1193
+	StartY:	1746
+	StartWait:	6
+	Segment1X:	1193
+	Segment1Y:	1746
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1193
+	Segment2Y:	1746
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1193
+	DestY:	1746
+	DestRange:	3
+	DestWait:	6
+
+// Tauron_Pesado + Tauron | (1180, 1713) -> (1184, 1714) | no3638 (Tauron) - 0913
+#	[4710]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	3
+	Leader:	Tauron_Pesado
+	Follower:	Tauron
+	RouteType:	2
+	StartX:	1180
+	StartY:	1713
+	StartWait:	9
+	Segment1X:	1184
+	Segment1Y:	1716
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1184
+	Segment2Y:	1716
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1184
+	DestY:	1714
+	DestRange:	3
+	DestWait:	6
+
+// Tauron | (1156, 1735) -> (1156, 1735) | no3554 (Tauron) - 0913
+#	[4711]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	3
+	Leader:	Tauron
+	Follower:	Tauron
+	RouteType:	2
+	StartX:	1156
+	StartY:	1735
+	StartWait:	9
+	Segment1X:	1156
+	Segment1Y:	1735
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1156
+	Segment2Y:	1735
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1156
+	DestY:	1735
+	DestRange:	3
+	DestWait:	6
+
+// Tauron_Pesado + Tauron | (1166, 1698) -> (1166, 1698) | no3555 (Heavy Tauron) - 0913
+#	[4712]
+	MinuteGenerate:	3
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Tauron_Pesado
+	Follower:	Tauron
+	RouteType:	2
+	StartX:	1166
+	StartY:	1698
+	StartWait:	9
+	Segment1X:	1166
+	Segment1Y:	1698
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1166
+	Segment2Y:	1698
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1166
+	DestY:	1698
+	DestRange:	3
+	DestWait:	6
+
+// Tauron | (1180, 1750) -> (1180, 1750) | no3556 (Tauron) - 0913
+#	[4713]
+	MinuteGenerate:	3
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	3
+	Leader:	Tauron
+	Follower:	Tauron
+	RouteType:	2
+	StartX:	1180
+	StartY:	1750
+	StartWait:	9
+	Segment1X:	1180
+	Segment1Y:	1750
+	Segment1Range:	3
+	Segment1Wait:	9
+	Segment2X:	1180
+	Segment2Y:	1750
+	Segment2Range:	3
+	Segment2Wait:	9
+	DestX:	1180
+	DestY:	1750
+	DestRange:	3
+	DestWait:	9
+
+// Tauron_Pesado + Tauron | (1182, 1764) -> (1182, 1764) | no3557 (Tauron) - 0913
+#	[4714]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Tauron_Pesado
+	Follower:	Tauron
+	RouteType:	2
+	StartX:	1182
+	StartY:	1764
+	StartWait:	9
+	Segment1X:	1182
+	Segment1Y:	1764
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1182
+	Segment2Y:	1764
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1182
+	DestY:	1764
+	DestRange:	3
+	DestWait:	6
+
+// Tauron | (1180, 1758) -> (1180, 1758) | no3558 (Tauron) - 0913 Free Tauron slot
+#	[4715]
+	MinuteGenerate:	-1
+	MaxNumMob:	2
+	Leader:	Tauron
+	RouteType:	2
+	StartX:	1180
+	StartY:	1758
+	StartWait:	9
+	Segment1X:	1178
+	Segment1Y:	1758
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1178
+	Segment2Y:	1758
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1180
+	DestY:	1758
+	DestRange:	3
+	DestWait:	6
+
+// Tauron | (1180, 1760) -> (1180, 1760) | no3559 (Tauron) - 0913
+#	[4716]
+	MinuteGenerate:	2
+	MaxNumMob:	2
+	Leader:	Tauron
+	RouteType:	2
+	StartX:	1180
+	StartY:	1760
+	StartWait:	9
+	Segment1X:	1180
+	Segment1Y:	1760
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1180
+	Segment2Y:	1760
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1180
+	DestY:	1760
+	DestRange:	3
+	DestWait:	6
+
+// Tauron | (1192, 1752) -> (1192, 1752) | no3560 (Tauron) - 0913
+#	[4717]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	Leader:	Tauron
+	RouteType:	2
+	StartX:	1192
+	StartY:	1752
+	StartWait:	9
+	Segment1X:	1192
+	Segment1Y:	1752
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1192
+	Segment2Y:	1752
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1192
+	DestY:	1752
+	DestRange:	3
+	DestWait:	6
+
+// Tauron_Pesado + Tauron | (1192, 1764) -> (1192, 1764) | no3561 (Tauron) - 0913
+#	[4718]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Tauron_Pesado
+	Follower:	Tauron
+	RouteType:	2
+	StartX:	1192
+	StartY:	1764
+	StartWait:	9
+	Segment1X:	1192
+	Segment1Y:	1764
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1192
+	Segment2Y:	1764
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1192
+	DestY:	1764
+	DestRange:	3
+	DestWait:	6
+
+// Tauron | (1180, 1730) -> (1180, 1730) | no3562 (Tauron) - 0913 Free Tauron slot
+#	[4719]
+	MinuteGenerate:	-1
+	MaxNumMob:	2
+	Leader:	Tauron
+	RouteType:	2
+	StartX:	1180
+	StartY:	1730
+	StartWait:	9
+	Segment1X:	1178
+	Segment1Y:	1732
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1178
+	Segment2Y:	1732
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1180
+	DestY:	1730
+	DestRange:	4
+	DestWait:	6
+
+// Tauron_Pesado + Tauron | (1178, 1728) -> (1178, 1728) | no3563 (Heavy Tauron) - 0913
+#	[4720]
+	MinuteGenerate:	2
+	MaxNumMob:	4
+	MinGroup:	2
+	MaxGroup:	2
+	Leader:	Tauron_Pesado
+	Follower:	Tauron
+	RouteType:	2
+	StartX:	1178
+	StartY:	1728
+	StartWait:	9
+	Segment1X:	1178
+	Segment1Y:	1724
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1178
+	Segment2Y:	1724
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1178
+	DestY:	1728
+	DestRange:	4
+	DestWait:	6
+
+// Tauron | (1184, 1716) -> (1184, 1716) | no3564 (Tauron) - 0913 Free Tauron slot
+#	[4721]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Tauron
+	Follower:	Tauron
+	RouteType:	2
+	StartX:	1184
+	StartY:	1716
+	StartWait:	9
+	Segment1X:	1180
+	Segment1Y:	1712
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1180
+	Segment2Y:	1712
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1184
+	DestY:	1716
+	DestRange:	3
+	DestWait:	6
+
+// Tauron_Pesado + Tauron | (1196, 1714) -> (1196, 1714) | no3565 (Heavy Tauron) - 0913
+#	[4722]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Tauron_Pesado
+	Follower:	Tauron
+	RouteType:	2
+	StartX:	1196
+	StartY:	1714
+	StartWait:	6
+	Segment1X:	1196
+	Segment1Y:	1714
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1196
+	Segment2Y:	1714
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1196
+	DestY:	1714
+	DestRange:	4
+	DestWait:	6
+
+// Tauron_Pesado + Tauron | (1196, 1728) -> (1196, 1728) | no3566 (Tauron) - 0913
+#	[4723]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	3
+	Leader:	Tauron_Pesado
+	Follower:	Tauron
+	RouteType:	2
+	StartX:	1196
+	StartY:	1728
+	StartWait:	9
+	Segment1X:	1194
+	Segment1Y:	1724
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1194
+	Segment2Y:	1724
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1196
+	DestY:	1728
+	DestRange:	3
+	DestWait:	6
+
+// Tauron | (1196, 1730) -> (1196, 1730) | no3567 (Tauron) - 0913
+#	[4724]
+	MinuteGenerate:	-1
+	MaxNumMob:	2
+	Leader:	Tauron
+	RouteType:	2
+	StartX:	1196
+	StartY:	1730
+	StartWait:	6
+	Segment1X:	1196
+	Segment1Y:	1730
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1196
+	Segment2Y:	1730
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1196
+	DestY:	1730
+	DestRange:	4
+	DestWait:	6
+
+// Aranha_Inferno | (1212, 1726) -> (1212, 1726) | no3568 (Hell Spider) - 0913
+#	[4725]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Aranha_Inferno
+	Follower:	Aranha_Inferno
+	RouteType:	2
+	StartX:	1212
+	StartY:	1726
+	StartWait:	9
+	Segment1X:	1208
+	Segment1Y:	1740
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1208
+	Segment2Y:	1740
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1212
+	DestY:	1726
+	DestRange:	3
+	DestWait:	6
+
+// Aranha_Inferno | (1226, 1718) -> (1226, 1718) | no3569 (Hell Spider) - 0913
+#	[4726]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	Leader:	Aranha_Inferno
+	RouteType:	2
+	StartX:	1226
+	StartY:	1718
+	StartWait:	9
+	Segment1X:	1212
+	Segment1Y:	1718
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1212
+	Segment2Y:	1718
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1226
+	DestY:	1718
+	DestRange:	3
+	DestWait:	6
+
+// Aranha_Inferno | (1212, 1724) -> (1212, 1724) | no3570 (Hell Spider) - 0913
+#	[4727]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	Leader:	Aranha_Inferno
+	RouteType:	2
+	StartX:	1212
+	StartY:	1724
+	StartWait:	9
+	Segment1X:	1212
+	Segment1Y:	1724
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1212
+	Segment2Y:	1724
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1212
+	DestY:	1724
+	DestRange:	3
+	DestWait:	6
+
+// Aranha_Inferno | (1202, 1764) -> (1202, 1764) | no3571 (Hell Spider) - 0913
+#	[4728]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	Leader:	Aranha_Inferno
+	RouteType:	2
+	StartX:	1202
+	StartY:	1764
+	StartWait:	9
+	Segment1X:	1202
+	Segment1Y:	1764
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1202
+	Segment2Y:	1764
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1202
+	DestY:	1764
+	DestRange:	3
+	DestWait:	6
+
+// Aranha_Inferno | (1220, 1742) -> (1220, 1742) | no3572 (Hell Spider) - 0913
+#	[4729]
+	MinuteGenerate:	1
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Aranha_Inferno
+	Follower:	Aranha_Inferno
+	RouteType:	2
+	StartX:	1220
+	StartY:	1742
+	StartWait:	9
+	Segment1X:	1218
+	Segment1Y:	1738
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1218
+	Segment2Y:	1738
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1220
+	DestY:	1742
+	DestRange:	4
+	DestWait:	6
+
+// Aranha_Inferno | (1222, 1740) -> (1222, 1740) | no3573 (Hell Spider) - 0913
+#	[4730]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	Leader:	Aranha_Inferno
+	RouteType:	2
+	StartX:	1222
+	StartY:	1740
+	StartWait:	9
+	Segment1X:	1218
+	Segment1Y:	1746
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1218
+	Segment2Y:	1746
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1222
+	DestY:	1740
+	DestRange:	3
+	DestWait:	6
+
+// Aranha_Inferno | (1222, 1764) -> (1222, 1764) | no3574 (Hell Spider) - 0913
+#	[4731]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	Leader:	Aranha_Inferno
+	RouteType:	2
+	StartX:	1222
+	StartY:	1764
+	StartWait:	9
+	Segment1X:	1222
+	Segment1Y:	1764
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1222
+	Segment2Y:	1764
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1222
+	DestY:	1764
+	DestRange:	3
+	DestWait:	6
+
+// Aranha_Inferno | (1222, 1762) -> (1222, 1762) | no3575 (Hell Spider) - 0913
+#	[4732]
+	MinuteGenerate:	2
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Aranha_Inferno
+	Follower:	Aranha_Inferno
+	RouteType:	2
+	StartX:	1222
+	StartY:	1762
+	StartWait:	9
+	Segment1X:	1222
+	Segment1Y:	1762
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1222
+	Segment2Y:	1762
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1222
+	DestY:	1762
+	DestRange:	3
+	DestWait:	6
+
+// Aranha_Inferno | (1240, 1766) -> (1240, 1766) | no3576 (Hell Spider) - 0913
+#	[4733]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Aranha_Inferno
+	RouteType:	2
+	StartX:	1240
+	StartY:	1766
+	StartWait:	6
+	Segment1X:	1240
+	Segment1Y:	1766
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1240
+	Segment2Y:	1766
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1240
+	DestY:	1766
+	DestRange:	3
+	DestWait:	6
+
+// Aranha_Inferno | (1226, 1692) -> (1226, 1692) | no3577 (Hell Spider) - 0913
+#	[4734]
+	MinuteGenerate:	2
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Aranha_Inferno
+	Follower:	Aranha_Inferno
+	RouteType:	2
+	StartX:	1226
+	StartY:	1692
+	StartWait:	9
+	Segment1X:	1224
+	Segment1Y:	1690
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1224
+	Segment2Y:	1690
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1226
+	DestY:	1692
+	DestRange:	4
+	DestWait:	6
+
+// Aranha_Inferno | (1228, 1694) -> (1228, 1694) | no3578 (Hell Spider) - 0913
+#	[4735]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Aranha_Inferno
+	Follower:	Aranha_Inferno
+	RouteType:	2
+	StartX:	1228
+	StartY:	1694
+	StartWait:	9
+	Segment1X:	1224
+	Segment1Y:	1704
+	Segment1Range:	3
+	Segment1Wait:	9
+	Segment2X:	1224
+	Segment2Y:	1704
+	Segment2Range:	3
+	Segment2Wait:	9
+	DestX:	1228
+	DestY:	1694
+	DestRange:	3
+	DestWait:	9
+
+// Aranha_Inferno | (1228, 1716) -> (1228, 1716) | no3579 (Hell Spider) - 0913
+#	[4736]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Aranha_Inferno
+	RouteType:	2
+	StartX:	1228
+	StartY:	1716
+	StartWait:	9
+	Segment1X:	1226
+	Segment1Y:	1716
+	Segment1Range:	4
+	Segment1Wait:	9
+	Segment2X:	1226
+	Segment2Y:	1716
+	Segment2Range:	4
+	Segment2Wait:	9
+	DestX:	1228
+	DestY:	1716
+	DestRange:	4
+	DestWait:	9
+
+// Aranha_Inferno | (1228, 1690) -> (1228, 1690) | no3580 (Hell Spider) - 0913
+#	[4737]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	Leader:	Aranha_Inferno
+	RouteType:	2
+	StartX:	1228
+	StartY:	1690
+	StartWait:	9
+	Segment1X:	1236
+	Segment1Y:	1690
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1236
+	Segment2Y:	1690
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1228
+	DestY:	1690
+	DestRange:	3
+	DestWait:	6
+
+// Aranha_Inferno | (1254, 1704) -> (1254, 1704) | no3581 (Hell Spider) - 0913
+#	[4738]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Aranha_Inferno
+	Follower:	Aranha_Inferno
+	RouteType:	2
+	StartX:	1254
+	StartY:	1704
+	StartWait:	9
+	Segment1X:	1252
+	Segment1Y:	1702
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1252
+	Segment2Y:	1702
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1254
+	DestY:	1704
+	DestRange:	4
+	DestWait:	6
+
+// Aranha_Inferno | (1254, 1706) -> (1254, 1706) | no3582 (Hell Spider) - 0913
+#	[4739]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Aranha_Inferno
+	RouteType:	2
+	StartX:	1254
+	StartY:	1706
+	StartWait:	9
+	Segment1X:	1252
+	Segment1Y:	1710
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1252
+	Segment2Y:	1710
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1254
+	DestY:	1706
+	DestRange:	4
+	DestWait:	6
+
+// Aranha_Inferno | (1242, 1730) -> (1242, 1730) | no3583 (Hell Spider) - 0913
+#	[4740]
+	MinuteGenerate:	1
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Aranha_Inferno
+	Follower:	Aranha_Inferno
+	RouteType:	2
+	StartX:	1242
+	StartY:	1730
+	StartWait:	9
+	Segment1X:	1242
+	Segment1Y:	1730
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1242
+	Segment2Y:	1730
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1242
+	DestY:	1730
+	DestRange:	3
+	DestWait:	6
+
+// Aranha_Inferno | (1242, 1732) -> (1242, 1732) | no3584 (Hell Spider) - 0913
+#	[4741]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Aranha_Inferno
+	RouteType:	2
+	StartX:	1242
+	StartY:	1732
+	StartWait:	9
+	Segment1X:	1242
+	Segment1Y:	1732
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1242
+	Segment2Y:	1732
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1242
+	DestY:	1732
+	DestRange:	4
+	DestWait:	6
+
+// Aranha_Inferno | (1240, 1764) -> (1240, 1764) | no3585 (Hell Spider) - 0913
+#	[4742]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Aranha_Inferno
+	Follower:	Aranha_Inferno
+	RouteType:	2
+	StartX:	1240
+	StartY:	1764
+	StartWait:	9
+	Segment1X:	1240
+	Segment1Y:	1764
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1240
+	Segment2Y:	1764
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1240
+	DestY:	1764
+	DestRange:	3
+	DestWait:	6
+
+// Aranha_Inferno | (1252, 1754) -> (1252, 1754) | no3586 (Hell Spider) - 0913
+#	[4743]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Aranha_Inferno
+	RouteType:	2
+	StartX:	1252
+	StartY:	1754
+	StartWait:	9
+	Segment1X:	1254
+	Segment1Y:	1748
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1254
+	Segment2Y:	1748
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1252
+	DestY:	1754
+	DestRange:	4
+	DestWait:	6
+
+// Ladrao_Tauron | (1254, 1690) -> (1254, 1690) | no3587 (Bandit Tauron) - 0913
+#	[4744]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Ladrao_Tauron
+	RouteType:	2
+	StartX:	1254
+	StartY:	1690
+	StartWait:	9
+	Segment1X:	1250
+	Segment1Y:	1688
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1250
+	Segment2Y:	1688
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1254
+	DestY:	1690
+	DestRange:	4
+	DestWait:	6
+
+// Ladrao_Tauron | (1256, 1690) -> (1256, 1690) | no3588 (Bandit Tauron) - 0913
+#	[4745]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Ladrao_Tauron
+	RouteType:	2
+	StartX:	1256
+	StartY:	1690
+	StartWait:	9
+	Segment1X:	1258
+	Segment1Y:	1686
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1258
+	Segment2Y:	1686
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1256
+	DestY:	1690
+	DestRange:	4
+	DestWait:	6
+
+// Ladrao_Tauron | (1266, 1720) -> (1266, 1720) | no3589 (Bandit Tauron) - 0913
+#	[4746]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Ladrao_Tauron
+	RouteType:	2
+	StartX:	1266
+	StartY:	1720
+	StartWait:	6
+	Segment1X:	1266
+	Segment1Y:	1720
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1266
+	Segment2Y:	1720
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1266
+	DestY:	1720
+	DestRange:	4
+	DestWait:	6
+
+// Ladrao_Tauron | (1266, 1738) -> (1266, 1738) | no3590 (Bandit Tauron) - 0913
+#	[4747]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Ladrao_Tauron
+	RouteType:	2
+	StartX:	1266
+	StartY:	1738
+	StartWait:	9
+	Segment1X:	1266
+	Segment1Y:	1738
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1266
+	Segment2Y:	1738
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1266
+	DestY:	1738
+	DestRange:	4
+	DestWait:	6
+
+// Ladrao_Tauron | (1268, 1740) -> (1268, 1740) | no3591 (Bandit Tauron) - 0913
+#	[4748]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Ladrao_Tauron
+	RouteType:	2
+	StartX:	1268
+	StartY:	1740
+	StartWait:	9
+	Segment1X:	1268
+	Segment1Y:	1740
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1268
+	Segment2Y:	1740
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1268
+	DestY:	1740
+	DestRange:	4
+	DestWait:	6
+
+// Ladrao_Tauron | (1266, 1722) -> (1266, 1722) | no3592 (Bandit Tauron) - 0913
+#	[4749]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	Ladrao_Tauron
+	RouteType:	2
+	StartX:	1266
+	StartY:	1722
+	StartWait:	9
+	Segment1X:	1266
+	Segment1Y:	1722
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1266
+	Segment2Y:	1722
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1266
+	DestY:	1722
+	DestRange:	3
+	DestWait:	6
+
+// Ladrao_Tauron | (1266, 1718) -> (1266, 1718) | no3593 (Bandit Tauron) - 0913
+#	[4750]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Ladrao_Tauron
+	RouteType:	2
+	StartX:	1266
+	StartY:	1718
+	StartWait:	9
+	Segment1X:	1266
+	Segment1Y:	1718
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1266
+	Segment2Y:	1718
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1266
+	DestY:	1718
+	DestRange:	3
+	DestWait:	6
+
+// Ladrao_Tauron | (1244, 1716) -> (1244, 1716) | no3594 (Bandit Tauron) - 0913
+#	[4751]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Ladrao_Tauron
+	RouteType:	2
+	StartX:	1244
+	StartY:	1716
+	StartWait:	9
+	Segment1X:	1244
+	Segment1Y:	1716
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1244
+	Segment2Y:	1716
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1244
+	DestY:	1716
+	DestRange:	3
+	DestWait:	6
+
+// Treant | (1254, 1692) -> (1254, 1692) | no3595 (Treant) - 0913
+#	[4752]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Treant
+	RouteType:	2
+	StartX:	1254
+	StartY:	1692
+	StartWait:	9
+	Segment1X:	1254
+	Segment1Y:	1692
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1254
+	Segment2Y:	1692
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1254
+	DestY:	1692
+	DestRange:	4
+	DestWait:	6
+
+// Treant | (1252, 1756) -> (1252, 1756) | no3596 (Treant) - 0913
+#	[4753]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Treant
+	RouteType:	2
+	StartX:	1252
+	StartY:	1756
+	StartWait:	9
+	Segment1X:	1252
+	Segment1Y:	1756
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1252
+	Segment2Y:	1756
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1252
+	DestY:	1756
+	DestRange:	4
+	DestWait:	6
+
+// Treant | (1224, 1744) -> (1224, 1744) | no3597 (Treant) - 0913
+#	[4754]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Treant
+	RouteType:	2
+	StartX:	1224
+	StartY:	1744
+	StartWait:	9
+	Segment1X:	1226
+	Segment1Y:	1754
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1226
+	Segment2Y:	1754
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1224
+	DestY:	1744
+	DestRange:	3
+	DestWait:	6
+
+// Treant | (1244, 1714) -> (1244, 1714) | no3598 (Treant) - 0913
+#	[4755]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Treant
+	RouteType:	2
+	StartX:	1244
+	StartY:	1714
+	StartWait:	9
+	Segment1X:	1244
+	Segment1Y:	1714
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1244
+	Segment2Y:	1714
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1244
+	DestY:	1714
+	DestRange:	4
+	DestWait:	6
+
+// Treant | (1268, 1738) -> (1268, 1738) | no3800 (0913)
+#	[4756]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Treant
+	RouteType:	2
+	StartX:	1268
+	StartY:	1738
+	StartWait:	6
+	Segment1X:	1268
+	Segment1Y:	1738
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1268
+	Segment2Y:	1738
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1268
+	DestY:	1738
+	DestRange:	4
+	DestWait:	6
+
+// Treant | (1256, 1706) -> (1256, 1706) | no3801 (0913)
+#	[4757]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	Leader:	Treant
+	RouteType:	2
+	StartX:	1256
+	StartY:	1706
+	StartWait:	6
+	Segment1X:	1270
+	Segment1Y:	1702
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1270
+	Segment2Y:	1702
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1256
+	DestY:	1706
+	DestRange:	3
+	DestWait:	6
+
+// Manticora | (1382, 1684) -> (1382, 1684) | no3732 (1013)
+#	[4758]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Manticora
+	RouteType:	2
+	StartX:	1382
+	StartY:	1684
+	StartWait:	9
+	Segment1X:	1372
+	Segment1Y:	1678
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1372
+	Segment2Y:	1678
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1382
+	DestY:	1684
+	DestRange:	4
+	DestWait:	6
+
+// Manticora | (1384, 1688) -> (1384, 1688) | no3731 (1013)
+#	[4759]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Manticora
+	RouteType:	2
+	StartX:	1384
+	StartY:	1688
+	StartWait:	9
+	Segment1X:	1382
+	Segment1Y:	1684
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1382
+	Segment2Y:	1684
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1384
+	DestY:	1688
+	DestRange:	4
+	DestWait:	6
+
+// Manticora | (1352, 1686) -> (1352, 1686) | no3733 (1013)
+#	[4760]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Manticora
+	RouteType:	2
+	StartX:	1352
+	StartY:	1686
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1342
+	Segment1Y:	1680
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1342
+	Segment2Y:	1680
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1352
+	DestY:	1686
+	DestRange:	4
+	DestWait:	6
+
+// Manticora | (1362, 1700) -> (1362, 1700) | no3734 (1013)
+#	[4761]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Manticora
+	RouteType:	2
+	StartX:	1362
+	StartY:	1700
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1352
+	Segment1Y:	1696
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1352
+	Segment2Y:	1696
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1362
+	DestY:	1700
+	DestRange:	4
+	DestWait:	6
+
+// Manticora | (1370, 1704) -> (1370, 1704) | no3735 (1013)
+#	[4762]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Manticora
+	RouteType:	2
+	StartX:	1370
+	StartY:	1704
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1370
+	Segment1Y:	1704
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1370
+	Segment2Y:	1704
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1370
+	DestY:	1704
+	DestRange:	4
+	DestWait:	6
+
+// Manticora | (1346, 1722) -> (1346, 1722) | no3736 (1013)
+#	[4763]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Manticora
+	RouteType:	2
+	StartX:	1346
+	StartY:	1722
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1342
+	Segment1Y:	1724
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1342
+	Segment2Y:	1724
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1346
+	DestY:	1722
+	DestRange:	4
+	DestWait:	6
+
+// Manticora | (1346, 1742) -> (1346, 1742) | no3737 (1013)
+#	[4764]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Manticora
+	RouteType:	2
+	StartX:	1346
+	StartY:	1742
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1348
+	Segment1Y:	1740
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1348
+	Segment2Y:	1740
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1346
+	DestY:	1742
+	DestRange:	4
+	DestWait:	6
+
+// Manticora | (1386, 1746) -> (1386, 1746) | no3738 (1013)
+#	[4765]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Manticora
+	RouteType:	2
+	StartX:	1386
+	StartY:	1746
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1370
+	Segment1Y:	1748
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1370
+	Segment2Y:	1748
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1386
+	DestY:	1746
+	DestRange:	4
+	DestWait:	6
+
+// Manticora | (1380, 1768) -> (1380, 1768) | no3739 (1013)
+#	[4766]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Manticora
+	RouteType:	2
+	StartX:	1380
+	StartY:	1768
+	StartRange:	5
+	StartWait:	9
+	Segment1X:	1378
+	Segment1Y:	1770
+	Segment1Range:	5
+	Segment1Wait:	6
+	Segment2X:	1378
+	Segment2Y:	1770
+	Segment2Range:	5
+	Segment2Wait:	6
+	DestX:	1380
+	DestY:	1768
+	DestRange:	5
+	DestWait:	6
+
+// Manticora | (1374, 1776) -> (1374, 1776) | no3740 (1013)
+#	[4767]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Manticora
+	RouteType:	2
+	StartX:	1374
+	StartY:	1776
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1372
+	Segment1Y:	1778
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1372
+	Segment2Y:	1778
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1374
+	DestY:	1776
+	DestRange:	4
+	DestWait:	6
+
+// Manticora | (1306, 1778) -> (1306, 1778) | no3741 (1013)
+#	[4768]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Manticora
+	RouteType:	2
+	StartX:	1306
+	StartY:	1778
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	1302
+	Segment1Y:	1780
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1302
+	Segment2Y:	1780
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1306
+	DestY:	1778
+	DestRange:	3
+	DestWait:	6
+
+// Manticora | (1298, 1766) -> (1298, 1766) | no3742 (1013)
+#	[4769]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	Manticora
+	RouteType:	2
+	StartX:	1298
+	StartY:	1766
+	StartWait:	9
+	Segment1X:	1290
+	Segment1Y:	1772
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1290
+	Segment2Y:	1772
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1298
+	DestY:	1766
+	DestRange:	4
+	DestWait:	6
+
+// Manticora | (1324, 1720) -> (1324, 1720) | no3743 (1013)
+#	[4770]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Manticora
+	RouteType:	2
+	StartX:	1324
+	StartY:	1720
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1326
+	Segment1Y:	1722
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1326
+	Segment2Y:	1722
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1324
+	DestY:	1720
+	DestRange:	4
+	DestWait:	6
+
+// Verme | (1382, 1718) -> (1382, 1718) | no3744 (1013)
+#	[4771]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Verme
+	RouteType:	2
+	StartX:	1382
+	StartY:	1718
+	StartWait:	9
+	Segment1X:	1390
+	Segment1Y:	1698
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1390
+	Segment2Y:	1698
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1382
+	DestY:	1718
+	DestRange:	4
+	DestWait:	6
+
+// Verme | (1380, 1720) -> (1380, 1720) | no3745 (1013)
+#	[4772]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	Verme
+	RouteType:	2
+	StartX:	1380
+	StartY:	1720
+	StartWait:	9
+	Segment1X:	1386
+	Segment1Y:	1708
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1386
+	Segment2Y:	1708
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1380
+	DestY:	1720
+	DestRange:	3
+	DestWait:	6
+
+// Verme | (1386, 1732) -> (1386, 1732) | no3746 (1013)
+#	[4773]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Verme
+	RouteType:	2
+	StartX:	1386
+	StartY:	1732
+	StartRange:	3
+	StartWait:	9
+	Segment1X:	1384
+	Segment1Y:	1734
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1384
+	Segment2Y:	1734
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1386
+	DestY:	1732
+	DestRange:	3
+	DestWait:	6
+
+// Verme | (1366, 1730) -> (1366, 1730) | no3747 (1013)
+#	[4774]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Verme
+	RouteType:	2
+	StartX:	1366
+	StartY:	1730
+	StartRange:	3
+	StartWait:	9
+	Segment1X:	1374
+	Segment1Y:	1726
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1374
+	Segment2Y:	1726
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1366
+	DestY:	1730
+	DestRange:	3
+	DestWait:	6
+
+// Verme | (1364, 1710) -> (1364, 1710) | no3748 (1013)
+#	[4775]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Verme
+	RouteType:	2
+	StartX:	1364
+	StartY:	1710
+	StartRange:	3
+	StartWait:	9
+	Segment1X:	1358
+	Segment1Y:	1714
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1358
+	Segment2Y:	1714
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1364
+	DestY:	1710
+	DestRange:	3
+	DestWait:	6
+
+// Verme | (1344, 1706) -> (1344, 1706) | no3749 (1013)
+#	[4776]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Verme
+	RouteType:	2
+	StartX:	1344
+	StartY:	1706
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1348
+	Segment1Y:	1708
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1348
+	Segment2Y:	1708
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1344
+	DestY:	1706
+	DestRange:	4
+	DestWait:	6
+
+// Verme | (1324, 1706) -> (1324, 1706) | no3750 (1013)
+#	[4777]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Verme
+	RouteType:	2
+	StartX:	1324
+	StartY:	1706
+	StartWait:	9
+	Segment1X:	1324
+	Segment1Y:	1698
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1324
+	Segment2Y:	1698
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1324
+	DestY:	1706
+	DestRange:	4
+	DestWait:	6
+
+// Verme | (1322, 1704) -> (1322, 1704) | no3751 (1013)
+#	[4778]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	Verme
+	RouteType:	2
+	StartX:	1322
+	StartY:	1704
+	StartWait:	9
+	Segment1X:	1324
+	Segment1Y:	1694
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1324
+	Segment2Y:	1694
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1322
+	DestY:	1704
+	DestRange:	4
+	DestWait:	6
+
+// Verme | (1296, 1706) -> (1296, 1706) | no3752 (1013)
+#	[4779]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Verme
+	RouteType:	2
+	StartX:	1296
+	StartY:	1706
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1304
+	Segment1Y:	1710
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1304
+	Segment2Y:	1710
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1296
+	DestY:	1706
+	DestRange:	4
+	DestWait:	6
+
+// Verme | (1294, 1700) -> (1294, 1700) | no3753 (1013)
+#	[4780]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Verme
+	RouteType:	2
+	StartX:	1294
+	StartY:	1700
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1296
+	Segment1Y:	1702
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1296
+	Segment2Y:	1702
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1294
+	DestY:	1700
+	DestRange:	4
+	DestWait:	6
+
+// IronTauron | (1344, 1688) -> (1344, 1688) | no3754 (1013)
+#	[4781]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	IronTauron
+	RouteType:	2
+	StartX:	1344
+	StartY:	1688
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1342
+	Segment1Y:	1696
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1342
+	Segment2Y:	1696
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1344
+	DestY:	1688
+	DestRange:	4
+	DestWait:	6
+
+// IronTauron | (1338, 1708) -> (1338, 1708) | no3755 (1013)
+#	[4782]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	IronTauron
+	RouteType:	2
+	StartX:	1338
+	StartY:	1708
+	StartRange:	3
+	StartWait:	9
+	Segment1X:	1336
+	Segment1Y:	1704
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1336
+	Segment2Y:	1704
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1338
+	DestY:	1708
+	DestRange:	3
+	DestWait:	6
+
+// IronTauron | (1290, 1688) -> (1290, 1688) | no3756 (1013)
+#	[4783]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	IronTauron
+	RouteType:	2
+	StartX:	1290
+	StartY:	1688
+	StartRange:	3
+	StartWait:	9
+	Segment1X:	1290
+	Segment1Y:	1688
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1290
+	Segment2Y:	1688
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1290
+	DestY:	1688
+	DestRange:	3
+	DestWait:	6
+
+// IronTauron | (1290, 1720) -> (1290, 1720) | no3757 (1013)
+#	[4784]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	IronTauron
+	RouteType:	2
+	StartX:	1290
+	StartY:	1720
+	StartWait:	9
+	Segment1X:	1286
+	Segment1Y:	1718
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1286
+	Segment2Y:	1718
+	Segment2Range:	3
+	Segment2Wait:	9
+	DestX:	1290
+	DestY:	1720
+	DestRange:	3
+	DestWait:	6
+
+// IronTauron | (1294, 1720) -> (1294, 1720) | no3758 (1013)
+#	[4785]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	IronTauron
+	RouteType:	2
+	StartX:	1294
+	StartY:	1720
+	StartWait:	9
+	Segment1X:	1294
+	Segment1Y:	1720
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1294
+	Segment2Y:	1720
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1294
+	DestY:	1720
+	DestRange:	3
+	DestWait:	6
+
+// IronTauron | (1308, 1726) -> (1308, 1726) | no3759 (1013)
+#	[4786]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	IronTauron
+	Follower:	IronTauron
+	RouteType:	2
+	StartX:	1308
+	StartY:	1726
+	StartRange:	3
+	StartWait:	9
+	Segment1X:	1308
+	Segment1Y:	1726
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1308
+	Segment2Y:	1726
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1308
+	DestY:	1726
+	DestRange:	3
+	DestWait:	6
+
+// IronTauron | (1312, 1744) -> (1312, 1744) | no3760 (1013)
+#	[4787]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	IronTauron
+	RouteType:	2
+	StartX:	1312
+	StartY:	1744
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1300
+	Segment1Y:	1742
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1300
+	Segment2Y:	1742
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1312
+	DestY:	1744
+	DestRange:	4
+	DestWait:	6
+
+// IronTauron | (1310, 1766) -> (1310, 1766) | no3761 (1013)
+#	[4788]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	IronTauron
+	RouteType:	2
+	StartX:	1310
+	StartY:	1766
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1306
+	Segment1Y:	1760
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1306
+	Segment2Y:	1760
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1310
+	DestY:	1766
+	DestRange:	4
+	DestWait:	6
+
+// IronTauron | (1324, 1754) -> (1324, 1754) | no3762 (1013)
+#	[4789]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	IronTauron
+	RouteType:	2
+	StartX:	1324
+	StartY:	1754
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1320
+	Segment1Y:	1752
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1320
+	Segment2Y:	1752
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1324
+	DestY:	1754
+	DestRange:	4
+	DestWait:	6
+
+// IronTauron | (1296, 1768) -> (1296, 1768) | no3763 (1013)
+#	[4790]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	IronTauron
+	RouteType:	2
+	StartX:	1296
+	StartY:	1768
+	StartWait:	9
+	Segment1X:	1294
+	Segment1Y:	1776
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1294
+	Segment2Y:	1776
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1296
+	DestY:	1768
+	DestRange:	4
+	DestWait:	6
+
+// IronTauron | (1342, 1758) -> (1342, 1758) | no3764 (1013)
+#	[4791]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	IronTauron
+	RouteType:	2
+	StartX:	1342
+	StartY:	1758
+	StartRange:	3
+	StartWait:	9
+	Segment1X:	1344
+	Segment1Y:	1764
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1344
+	Segment2Y:	1764
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1342
+	DestY:	1758
+	DestRange:	3
+	DestWait:	6
+
+// IronTauron | (1356, 1762) -> (1356, 1762) | no3765 (1013)
+#	[4792]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	IronTauron
+	RouteType:	2
+	StartX:	1356
+	StartY:	1762
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1356
+	Segment1Y:	1772
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1356
+	Segment2Y:	1772
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1356
+	DestY:	1762
+	DestRange:	4
+	DestWait:	6
+
+// IronTauron | (1348, 1788) -> (1348, 1788) | no3766 (1013)
+#	[4793]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	IronTauron
+	RouteType:	2
+	StartX:	1348
+	StartY:	1788
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1346
+	Segment1Y:	1786
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1346
+	Segment2Y:	1786
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1348
+	DestY:	1788
+	DestRange:	4
+	DestWait:	6
+
+// Treant | (1364, 1744) -> (1364, 1744) | no3767 (1013)
+#	[4794]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Treant
+	RouteType:	2
+	StartX:	1364
+	StartY:	1744
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1362
+	Segment1Y:	1750
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1362
+	Segment2Y:	1750
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1364
+	DestY:	1744
+	DestRange:	4
+	DestWait:	6
+
+// Treant | (1356, 1748) -> (1356, 1748) | no3768 (1013)
+#	[4795]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	Treant
+	RouteType:	2
+	StartX:	1356
+	StartY:	1748
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1358
+	Segment1Y:	1752
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1358
+	Segment2Y:	1752
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1356
+	DestY:	1748
+	DestRange:	4
+	DestWait:	6
+
+// Treant | (1346, 1772) -> (1346, 1772) | no3769 (1013)
+#	[4796]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Treant
+	RouteType:	2
+	StartX:	1346
+	StartY:	1772
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1344
+	Segment1Y:	1774
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1344
+	Segment2Y:	1774
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1346
+	DestY:	1772
+	DestRange:	4
+	DestWait:	6
+
+// Treant | (1326, 1742) -> (1326, 1742) | no3770 (1013)
+#	[4797]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Treant
+	RouteType:	2
+	StartX:	1326
+	StartY:	1742
+	StartRange:	3
+	StartWait:	9
+	Segment1X:	1324
+	Segment1Y:	1740
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1324
+	Segment2Y:	1740
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1326
+	DestY:	1742
+	DestRange:	3
+	DestWait:	6
+
+// Treant | (1322, 1768) -> (1322, 1768) | no3771 (1013)
+#	[4798]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Treant
+	RouteType:	2
+	StartX:	1322
+	StartY:	1768
+	StartRange:	5
+	StartWait:	9
+	Segment1X:	1320
+	Segment1Y:	1766
+	Segment1Range:	5
+	Segment1Wait:	6
+	Segment2X:	1320
+	Segment2Y:	1766
+	Segment2Range:	5
+	Segment2Wait:	6
+	DestX:	1322
+	DestY:	1768
+	DestRange:	5
+	DestWait:	6
+
+// Treant | (1322, 1782) -> (1322, 1782) | no3772 (1013)
+#	[4799]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Treant
+	RouteType:	2
+	StartX:	1322
+	StartY:	1782
+	StartRange:	3
+	StartWait:	9
+	Segment1X:	1320
+	Segment1Y:	1782
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1320
+	Segment2Y:	1782
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1322
+	DestY:	1782
+	DestRange:	3
+	DestWait:	6
+
+// Treant | (1292, 1756) -> (1292, 1756) | no3773 (1013)
+#	[4800]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Treant
+	RouteType:	2
+	StartX:	1292
+	StartY:	1756
+	StartRange:	3
+	StartWait:	9
+	Segment1X:	1292
+	Segment1Y:	1758
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1292
+	Segment2Y:	1758
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1292
+	DestY:	1756
+	DestRange:	3
+	DestWait:	6
+
+// Treant | (1300, 1748) -> (1300, 1748) | no3774 (1013)
+#	[4801]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Treant
+	RouteType:	2
+	StartX:	1300
+	StartY:	1748
+	StartRange:	3
+	StartWait:	9
+	Segment1X:	1294
+	Segment1Y:	1744
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1294
+	Segment2Y:	1744
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1300
+	DestY:	1748
+	DestRange:	3
+	DestWait:	6
+
+// Treant | (1290, 1744) -> (1290, 1744) | no3775 (1013)
+#	[4802]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Treant
+	RouteType:	2
+	StartX:	1290
+	StartY:	1744
+	StartRange:	3
+	StartWait:	9
+	Segment1X:	1286
+	Segment1Y:	1742
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1286
+	Segment2Y:	1742
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1290
+	DestY:	1744
+	DestRange:	3
+	DestWait:	6
+
+// Treant | (1302, 1682) -> (1302, 1682) | no3776 (1013)
+#	[4803]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Treant
+	RouteType:	2
+	StartX:	1302
+	StartY:	1682
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1300
+	Segment1Y:	1680
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1300
+	Segment2Y:	1680
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1302
+	DestY:	1682
+	DestRange:	4
+	DestWait:	6
+
+// Treant | (1312, 1692) -> (1312, 1692) | no3777 (1013)
+#	[4804]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Treant
+	RouteType:	2
+	StartX:	1312
+	StartY:	1692
+	StartRange:	5
+	StartWait:	9
+	Segment1X:	1312
+	Segment1Y:	1688
+	Segment1Range:	5
+	Segment1Wait:	6
+	Segment2X:	1312
+	Segment2Y:	1688
+	Segment2Range:	5
+	Segment2Wait:	6
+	DestX:	1312
+	DestY:	1692
+	DestRange:	5
+	DestWait:	6
+
+// Treant | (1324, 1684) -> (1324, 1684) | no3778 (1013)
+#	[4805]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Treant
+	RouteType:	2
+	StartX:	1324
+	StartY:	1684
+	StartRange:	5
+	StartWait:	9
+	Segment1X:	1322
+	Segment1Y:	1680
+	Segment1Range:	5
+	Segment1Wait:	6
+	Segment2X:	1322
+	Segment2Y:	1680
+	Segment2Range:	5
+	Segment2Wait:	6
+	DestX:	1324
+	DestY:	1684
+	DestRange:	5
+	DestWait:	6
+
+// Manticora | (1372, 1768) -> (1372, 1768) | no (1013)
+#	[4806]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Manticora
+	RouteType:	2
+	StartX:	1372
+	StartY:	1768
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	1372
+	Segment1Y:	1768
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1372
+	Segment2Y:	1768
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1372
+	DestY:	1768
+	DestRange:	4
+	DestWait:	6
+
+// AdamantTauron | (1300, 1802) -> (1300, 1802) | no3599 (Adamant Tauron) -1014
+#	[4807]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	Leader:	AdamantTauron
+	RouteType:	2
+	StartX:	1300
+	StartY:	1802
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1300
+	Segment1Y:	1800
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1300
+	Segment2Y:	1800
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1300
+	DestY:	1802
+	DestRange:	4
+	DestWait:	6
+
+// AdamantTauron | (1316, 1800) -> (1316, 1800) | no3600 (Adamant Tauron) -1014
+#	[4808]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	Leader:	AdamantTauron
+	RouteType:	2
+	StartX:	1316
+	StartY:	1800
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1314
+	Segment1Y:	1802
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1314
+	Segment2Y:	1802
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1316
+	DestY:	1800
+	DestRange:	4
+	DestWait:	6
+
+// AdamantTauron | (1324, 1802) -> (1324, 1802) | no3601 (Adamant Tauron) -1014
+#	[4809]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	Leader:	AdamantTauron
+	RouteType:	2
+	StartX:	1324
+	StartY:	1802
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1328
+	Segment1Y:	1796
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1328
+	Segment2Y:	1796
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1324
+	DestY:	1802
+	DestRange:	4
+	DestWait:	6
+
+// AdamantTauron | (1328, 1812) -> (1328, 1812) | no3602 (Adamant Tauron) -1014
+#	[4810]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	AdamantTauron
+	Follower:	AdamantTauron
+	RouteType:	2
+	StartX:	1328
+	StartY:	1812
+	StartRange:	3
+	StartWait:	9
+	Segment1X:	1326
+	Segment1Y:	1812
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1326
+	Segment2Y:	1812
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1328
+	DestY:	1812
+	DestRange:	3
+	DestWait:	6
+
+// AdamantTauron | (1346, 1796) -> (1346, 1796) | no3603 (Adamant Tauron) -1014
+#	[4811]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	Leader:	AdamantTauron
+	RouteType:	2
+	StartX:	1346
+	StartY:	1796
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1342
+	Segment1Y:	1800
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1342
+	Segment2Y:	1800
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1346
+	DestY:	1796
+	DestRange:	4
+	DestWait:	6
+
+// AdamantTauron | (1358, 1798) -> (1358, 1798) | no3604 (Adamant Tauron) -1014
+#	[4812]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	Leader:	AdamantTauron
+	RouteType:	2
+	StartX:	1358
+	StartY:	1798
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1358
+	Segment1Y:	1798
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1358
+	Segment2Y:	1798
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1358
+	DestY:	1798
+	DestRange:	4
+	DestWait:	6
+
+// AdamantTauron | (1374, 1802) -> (1374, 1802) | no3605 (Adamant Tauron) -1014
+#	[4813]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	Leader:	AdamantTauron
+	RouteType:	2
+	StartX:	1374
+	StartY:	1802
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1374
+	Segment1Y:	1802
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1374
+	Segment2Y:	1802
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1374
+	DestY:	1802
+	DestRange:	4
+	DestWait:	6
+
+// AdamantTauron | (1386, 1796) -> (1386, 1796) | no3606 (Adamant Tauron) -1014
+#	[4814]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	Leader:	AdamantTauron
+	RouteType:	2
+	StartX:	1386
+	StartY:	1796
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1386
+	Segment1Y:	1796
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1386
+	Segment2Y:	1796
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1386
+	DestY:	1796
+	DestRange:	4
+	DestWait:	6
+
+// AdamantTauron | (1382, 1814) -> (1382, 1814) | no3607 (Adamant Tauron) -1014
+#	[4815]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	Leader:	AdamantTauron
+	RouteType:	2
+	StartX:	1382
+	StartY:	1814
+	StartRange:	5
+	StartWait:	9
+	Segment1X:	1382
+	Segment1Y:	1814
+	Segment1Range:	5
+	Segment1Wait:	6
+	Segment2X:	1382
+	Segment2Y:	1814
+	Segment2Range:	5
+	Segment2Wait:	6
+	DestX:	1382
+	DestY:	1814
+	DestRange:	5
+	DestWait:	6
+
+// AdamantTauron | (1306, 1898) -> (1306, 1898) | no3608 (Adamant Tauron) -1014
+#	[4816]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	Leader:	AdamantTauron
+	RouteType:	2
+	StartX:	1306
+	StartY:	1898
+	StartRange:	3
+	StartWait:	9
+	Segment1X:	1378
+	Segment1Y:	1832
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1378
+	Segment2Y:	1832
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1306
+	DestY:	1898
+	DestRange:	3
+	DestWait:	6
+
+// AdamantTauron | (1342, 1812) -> (1342, 1812) | no3609 (Adamant Tauron) -1014
+#	[4817]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	Leader:	AdamantTauron
+	RouteType:	2
+	StartX:	1342
+	StartY:	1812
+	StartRange:	3
+	StartWait:	9
+	Segment1X:	1386
+	Segment1Y:	1842
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1386
+	Segment2Y:	1842
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1342
+	DestY:	1812
+	DestRange:	3
+	DestWait:	6
+
+// AdamantTauron | (1314, 1822) -> (1314, 1822) | no3610 (Adamant Tauron) -1014
+#	[4818]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	Leader:	AdamantTauron
+	RouteType:	2
+	StartX:	1314
+	StartY:	1822
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1314
+	Segment1Y:	1822
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1314
+	Segment2Y:	1822
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1314
+	DestY:	1822
+	DestRange:	4
+	DestWait:	6
+
+// Lugefer | (1346, 1816) -> (1346, 1816) | no3611 (Lugefer) -1014
+#	[4819]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	Leader:	Lugefer
+	RouteType:	2
+	StartX:	1346
+	StartY:	1816
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1350
+	Segment1Y:	1814
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1350
+	Segment2Y:	1814
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1346
+	DestY:	1816
+	DestRange:	4
+	DestWait:	6
+
+// Lugefer | (1306, 1892) -> (1306, 1892) | no3612 (Lugefer) -1014
+#	[4820]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	Leader:	Lugefer
+	RouteType:	2
+	StartX:	1306
+	StartY:	1892
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1364
+	Segment1Y:	1832
+	Segment1Range:	4
+	Segment1Wait:	9
+	Segment2X:	1364
+	Segment2Y:	1832
+	Segment2Range:	4
+	Segment2Wait:	9
+	DestX:	1306
+	DestY:	1892
+	DestRange:	4
+	DestWait:	9
+
+// Lugefer | (1304, 1886) -> (1304, 1886) | no3613 (Lugefer) -1014
+#	[4821]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	Leader:	Lugefer
+	RouteType:	2
+	StartX:	1304
+	StartY:	1886
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1310
+	Segment1Y:	1894
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1310
+	Segment2Y:	1894
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1304
+	DestY:	1886
+	DestRange:	4
+	DestWait:	6
+
+// Lugefer | (1350, 1844) -> (1350, 1844) | no3614 (Lugefer) -1014
+#	[4822]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	Leader:	Lugefer
+	RouteType:	2
+	StartX:	1350
+	StartY:	1844
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1348
+	Segment1Y:	1844
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1348
+	Segment2Y:	1844
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1350
+	DestY:	1844
+	DestRange:	4
+	DestWait:	6
+
+// Lugefer | (1330, 1846) -> (1330, 1846) | no3615 (Lugefer) -1014
+#	[4823]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	Leader:	Lugefer
+	RouteType:	2
+	StartX:	1330
+	StartY:	1846
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1334
+	Segment1Y:	1846
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1334
+	Segment2Y:	1846
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1330
+	DestY:	1846
+	DestRange:	4
+	DestWait:	6
+
+// Lugefer | (1326, 1842) -> (1326, 1842) | no3616 (Lugefer) -1014
+#	[4824]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	Leader:	Lugefer
+	RouteType:	2
+	StartX:	1326
+	StartY:	1842
+	StartRange:	5
+	StartWait:	9
+	Segment1X:	1326
+	Segment1Y:	1836
+	Segment1Range:	5
+	Segment1Wait:	6
+	Segment2X:	1326
+	Segment2Y:	1836
+	Segment2Range:	5
+	Segment2Wait:	6
+	DestX:	1326
+	DestY:	1842
+	DestRange:	5
+	DestWait:	6
+
+// Lugefer | (1300, 1824) -> (1300, 1824) | no3617 (Lugefer) -1014
+#	[4825]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	Leader:	Lugefer
+	RouteType:	2
+	StartX:	1300
+	StartY:	1824
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1300
+	Segment1Y:	1822
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1300
+	Segment2Y:	1822
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1300
+	DestY:	1824
+	DestRange:	4
+	DestWait:	6
+
+// Lugefer | (1300, 1838) -> (1300, 1838) | no3618 (Lugefer) -1014
+#	[4826]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	Leader:	Lugefer
+	RouteType:	2
+	StartX:	1300
+	StartY:	1838
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	1300
+	Segment1Y:	1838
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1300
+	Segment2Y:	1838
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1300
+	DestY:	1838
+	DestRange:	4
+	DestWait:	6
+
+// Lugefer | (1308, 1838) -> (1308, 1838) | no3619 (Lugefer) -1014
+#	[4827]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	Leader:	Lugefer
+	RouteType:	2
+	StartX:	1308
+	StartY:	1838
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1308
+	Segment1Y:	1838
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1308
+	Segment2Y:	1838
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1308
+	DestY:	1838
+	DestRange:	4
+	DestWait:	6
+
+// Lugefer | (1302, 1852) -> (1302, 1852) | no3620 (Lugefer) -1014
+#	[4828]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	Leader:	Lugefer
+	RouteType:	2
+	StartX:	1302
+	StartY:	1852
+	StartRange:	3
+	StartWait:	9
+	Segment1X:	1302
+	Segment1Y:	1852
+	Segment1Range:	3
+	Segment1Wait:	9
+	Segment2X:	1302
+	Segment2Y:	1852
+	Segment2Range:	3
+	Segment2Wait:	9
+	DestX:	1302
+	DestY:	1852
+	DestRange:	3
+	DestWait:	9
+
+// Lugefer | (1310, 1864) -> (1310, 1864) | no3621 (Lugefer) -1014
+#	[4829]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	Leader:	Lugefer
+	RouteType:	2
+	StartX:	1310
+	StartY:	1864
+	StartRange:	3
+	StartWait:	9
+	Segment1X:	1310
+	Segment1Y:	1864
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1310
+	Segment2Y:	1864
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1310
+	DestY:	1864
+	DestRange:	3
+	DestWait:	9
+
+// Cav_Lugefer + Lugefer | (1304, 1868) -> (1304, 1868) | no3622 (Lugefer Broken) -1014
+#	[4830]
+	MinuteGenerate:	30
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Cav_Lugefer
+	Follower:	Lugefer
+	RouteType:	2
+	StartX:	1304
+	StartY:	1868
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1302
+	Segment1Y:	1872
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1302
+	Segment2Y:	1872
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1304
+	DestY:	1868
+	DestRange:	4
+	DestWait:	6
+
+// Lugefer | (1328, 1860) -> (1328, 1860) | no3623 (Lugefer) -1014
+#	[4831]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	Leader:	Lugefer
+	RouteType:	2
+	StartX:	1328
+	StartY:	1860
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1328
+	Segment1Y:	1860
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1328
+	Segment2Y:	1860
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1328
+	DestY:	1860
+	DestRange:	4
+	DestWait:	9
+
+// Lugefer | (1348, 1862) -> (1348, 1862) | no3624 (Lugefer) -1014
+#	[4832]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	Leader:	Lugefer
+	RouteType:	2
+	StartX:	1348
+	StartY:	1862
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1346
+	Segment1Y:	1858
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1346
+	Segment2Y:	1858
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1348
+	DestY:	1862
+	DestRange:	4
+	DestWait:	6
+
+// Cav_Lugefer | (1326, 1888) -> (1326, 1888) | no3625 (1014)
+#	[4833]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	Leader:	Cav_Lugefer
+	RouteType:	2
+	StartX:	1326
+	StartY:	1888
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1322
+	Segment1Y:	1888
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1322
+	Segment2Y:	1888
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1326
+	DestY:	1888
+	DestRange:	4
+	DestWait:	6
+
+// Cav_Lugefer | (1326, 1896) -> (1326, 1896) | no3626 (1014)
+#	[4834]
+	MinuteGenerate:	30
+	MaxNumMob:	1
+	Leader:	Cav_Lugefer
+	RouteType:	2
+	StartX:	1326
+	StartY:	1896
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	1326
+	Segment1Y:	1896
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1326
+	Segment2Y:	1896
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1326
+	DestY:	1896
+	DestRange:	4
+	DestWait:	6
+
+// Cav_Lugefer | (1382, 1840) -> (1382, 1840) | no3627 (Lugefer Broken) -1014
+#	[4835]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	Leader:	Cav_Lugefer
+	RouteType:	2
+	StartX:	1382
+	StartY:	1840
+	StartRange:	5
+	StartWait:	9
+	Segment1X:	1300
+	Segment1Y:	1898
+	Segment1Range:	5
+	Segment1Wait:	6
+	Segment2X:	1300
+	Segment2Y:	1898
+	Segment2Range:	5
+	Segment2Wait:	6
+	DestX:	1382
+	DestY:	1840
+	DestRange:	5
+	DestWait:	6
+
+// Cav_Lugefer | (1370, 1842) -> (1370, 1842) | no3628 (Lugefer Broken) -1014
+#	[4836]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	Leader:	Cav_Lugefer
+	RouteType:	2
+	StartX:	1370
+	StartY:	1842
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1304
+	Segment1Y:	1888
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1304
+	Segment2Y:	1888
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1370
+	DestY:	1842
+	DestRange:	4
+	DestWait:	6
+
+// Cav_Lugefer | (1328, 1874) -> (1328, 1874) | no3629 (Lugefer Broken) -1014
+#	[4837]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	Leader:	Cav_Lugefer
+	RouteType:	2
+	StartX:	1328
+	StartY:	1874
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1328
+	Segment1Y:	1874
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1328
+	Segment2Y:	1874
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1328
+	DestY:	1874
+	DestRange:	4
+	DestWait:	6
+
+// AdamantTauron + IronTauron | (1350, 1892) -> (1350, 1892) | no3630 (Lugefer Broken) -1014
+#	[4838]
+	MinuteGenerate:	4
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	AdamantTauron
+	Follower:	IronTauron
+	RouteType:	2
+	StartX:	1350
+	StartY:	1892
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1348
+	Segment1Y:	1890
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1348
+	Segment2Y:	1890
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1350
+	DestY:	1892
+	DestRange:	4
+	DestWait:	6
+
+// Cav_Lugefer + IronTauron | (1364, 1892) -> (1364, 1892) | no3631 (Lugefer Broken)
+#	[4839]
+	MinuteGenerate:	30
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Cav_Lugefer
+	Follower:	IronTauron
+	RouteType:	2
+	StartX:	1364
+	StartY:	1892
+	StartRange:	5
+	StartWait:	9
+	Segment1X:	1364
+	Segment1Y:	1892
+	Segment1Range:	5
+	Segment1Wait:	6
+	Segment2X:	1364
+	Segment2Y:	1892
+	Segment2Range:	5
+	Segment2Wait:	6
+	DestX:	1364
+	DestY:	1892
+	DestRange:	5
+	DestWait:	6
+
+// Cav_Lugefer + IronTauron | (1364, 1876) -> (1364, 1876) | no3632 (Lugefer Broken) -1014
+#	[4840]
+	MinuteGenerate:	-1
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Cav_Lugefer
+	Follower:	IronTauron
+	RouteType:	2
+	StartX:	1364
+	StartY:	1876
+	StartRange:	5
+	StartWait:	9
+	Segment1X:	1362
+	Segment1Y:	1876
+	Segment1Range:	5
+	Segment1Wait:	6
+	Segment2X:	1362
+	Segment2Y:	1876
+	Segment2Range:	5
+	Segment2Wait:	6
+	DestX:	1364
+	DestY:	1876
+	DestRange:	5
+	DestWait:	6
+
+// Cav_Lugefer + IronTauron | (1382, 1876) -> (1382, 1876) | no3633 (Lugefer Broken) -1014
+#	[4841]
+	MinuteGenerate:	30
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Cav_Lugefer
+	Follower:	IronTauron
+	RouteType:	2
+	StartX:	1382
+	StartY:	1876
+	StartRange:	5
+	StartWait:	9
+	Segment1X:	1384
+	Segment1Y:	1876
+	Segment1Range:	5
+	Segment1Wait:	6
+	Segment2X:	1384
+	Segment2Y:	1876
+	Segment2Range:	5
+	Segment2Wait:	6
+	DestX:	1382
+	DestY:	1876
+	DestRange:	5
+	DestWait:	9
+
+// Cav_Lugefer + IronTauron | (1380, 1892) -> (1380, 1892) | no3634 (Lugefer Broken) -1014
+#	[4842]
+	MinuteGenerate:	-1
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Cav_Lugefer
+	Follower:	IronTauron
+	RouteType:	2
+	StartX:	1380
+	StartY:	1892
+	StartRange:	5
+	StartWait:	9
+	Segment1X:	1380
+	Segment1Y:	1892
+	Segment1Range:	5
+	Segment1Wait:	6
+	Segment2X:	1380
+	Segment2Y:	1892
+	Segment2Range:	5
+	Segment2Wait:	6
+	DestX:	1380
+	DestY:	1892
+	DestRange:	5
+	DestWait:	6
+
+// Cav_Lugefer + IronTauron | (1382, 1862) -> (1382, 1862) | no3635 (Lugefer Broken) -1014
+#	[4843]
+	MinuteGenerate:	30
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Cav_Lugefer
+	Follower:	IronTauron
+	RouteType:	2
+	StartX:	1382
+	StartY:	1862
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1382
+	Segment1Y:	1862
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1382
+	Segment2Y:	1862
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1382
+	DestY:	1862
+	DestRange:	4
+	DestWait:	6
+
+// IronTauron | (1364, 1862) -> (1364, 1862) | no3636 (Lugefer Broken) -1014
+#	[4844]
+	MinuteGenerate:	4
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	IronTauron
+	Follower:	IronTauron
+	RouteType:	2
+	StartX:	1364
+	StartY:	1862
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1364
+	Segment1Y:	1860
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1364
+	Segment2Y:	1860
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1364
+	DestY:	1862
+	DestRange:	4
+	DestWait:	6
+
+// Lugefer | (1324, 1850) -> (1324, 1850) | no3795 (1014)
+#	[4845]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Lugefer
+	RouteType:	2
+	StartX:	1324
+	StartY:	1850
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	1372
+	Segment1Y:	1892
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1372
+	Segment2Y:	1892
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1324
+	DestY:	1850
+	DestRange:	3
+	DestWait:	6
+
+// AdamantTauron | (1344, 1836) -> (1344, 1836) | no3796 (1014)
+#	[4846]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	AdamantTauron
+	RouteType:	2
+	StartX:	1344
+	StartY:	1836
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	1344
+	Segment1Y:	1836
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1344
+	Segment2Y:	1836
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1344
+	DestY:	1836
+	DestRange:	4
+	DestWait:	6
+
+// Lugefer | (1352, 1814) -> (1352, 1814) | no3797 (1014)
+#	[4847]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Lugefer
+	RouteType:	2
+	StartX:	1352
+	StartY:	1814
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	1352
+	Segment1Y:	1814
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1352
+	Segment2Y:	1814
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1352
+	DestY:	1814
+	DestRange:	3
+	DestWait:	6
+
+// Lugefer | (1374, 1810) -> (1374, 1810) | no3798 (1014)
+#	[4848]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Lugefer
+	RouteType:	2
+	StartX:	1374
+	StartY:	1810
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	1374
+	Segment1Y:	1810
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1374
+	Segment2Y:	1810
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1374
+	DestY:	1810
+	DestRange:	3
+	DestWait:	6
+
+// Lugefer | (1348, 1886) -> (1348, 1886) | no3799 (1014)
+#	[4849]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Lugefer
+	RouteType:	2
+	StartX:	1348
+	StartY:	1886
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	1346
+	Segment1Y:	1882
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1346
+	Segment2Y:	1882
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1348
+	DestY:	1886
+	DestRange:	3
+	DestWait:	6
+
+// Cav_Lugefer | (1380, 1834) -> (1380, 1834) | no3802 (1014)
+#	[4850]
+	MinuteGenerate:	30
+	MaxNumMob:	1
+	Leader:	Cav_Lugefer
+	RouteType:	2
+	StartX:	1380
+	StartY:	1834
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	1380
+	Segment1Y:	1834
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1380
+	Segment2Y:	1834
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1380
+	DestY:	1834
+	DestRange:	4
+	DestWait:	6
+
+// Lugefer | (1372, 1836) -> (1372, 1836) | no (1014)
+#	[4851]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Lugefer
+	RouteType:	2
+	StartX:	1372
+	StartY:	1836
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	1372
+	Segment1Y:	1836
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1372
+	Segment2Y:	1836
+	DestX:	1372
+	DestY:	1836
+	DestRange:	4
+	DestWait:	6
+
+// Verme | (1512, 1690) -> (1512, 1690) | no3639 (Purple Worm) -Field 1113 start (left)
+#	[4852]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Verme
+	RouteType:	2
+	StartX:	1512
+	StartY:	1690
+	StartWait:	9
+	Segment1X:	1514
+	Segment1Y:	1686
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1514
+	Segment2Y:	1686
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1512
+	DestY:	1690
+	DestRange:	3
+	DestWait:	6
+
+// Verme | (1512, 1736) -> (1512, 1736) | no3640 (Purple Worm) - 1113
+#	[4853]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Verme
+	RouteType:	2
+	StartX:	1512
+	StartY:	1736
+	StartWait:	9
+	Segment1X:	1512
+	Segment1Y:	1738
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1512
+	Segment2Y:	1738
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1512
+	DestY:	1736
+	DestRange:	3
+	DestWait:	6
+
+// Verme | (1454, 1748) -> (1454, 1748) | no3641 (Purple Worm) - 1113
+#	[4854]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Verme
+	RouteType:	2
+	StartX:	1454
+	StartY:	1748
+	StartWait:	9
+	Segment1X:	1460
+	Segment1Y:	1750
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1460
+	Segment2Y:	1750
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1454
+	DestY:	1748
+	DestRange:	3
+	DestWait:	6
+
+// Verme | (1466, 1710) -> (1466, 1710) | no3642 (Purple Worm) - 1113
+#	[4855]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Verme
+	RouteType:	2
+	StartX:	1466
+	StartY:	1710
+	StartWait:	6
+	Segment1X:	1464
+	Segment1Y:	1702
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1464
+	Segment2Y:	1702
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1466
+	DestY:	1710
+	DestRange:	3
+	DestWait:	6
+
+// Verme | (1454, 1690) -> (1454, 1690) | no3643 (Purple Worm) - 1113
+#	[4856]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Verme
+	RouteType:	2
+	StartX:	1454
+	StartY:	1690
+	StartWait:	9
+	Segment1X:	1446
+	Segment1Y:	1698
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1446
+	Segment2Y:	1698
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1454
+	DestY:	1690
+	DestRange:	3
+	DestWait:	6
+
+// Verme | (1426, 1686) -> (1426, 1686) | no3644 (Purple Worm) -1113
+#	[4857]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Verme
+	RouteType:	2
+	StartX:	1426
+	StartY:	1686
+	StartWait:	9
+	Segment1X:	1430
+	Segment1Y:	1686
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1430
+	Segment2Y:	1686
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1426
+	DestY:	1686
+	DestRange:	3
+	DestWait:	6
+
+// Verme | (1432, 1738) -> (1432, 1738) | no3645 (Purple Worm) - 1113
+#	[4858]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Verme
+	RouteType:	2
+	StartX:	1432
+	StartY:	1738
+	StartWait:	9
+	Segment1X:	1432
+	Segment1Y:	1742
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1432
+	Segment2Y:	1742
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1432
+	DestY:	1738
+	DestRange:	3
+	DestWait:	6
+
+// Verme | (1410, 1746) -> (1410, 1746) | no3646 (Purple Worm)-Field 1113 end (right)
+#	[4859]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Verme
+	RouteType:	2
+	StartX:	1410
+	StartY:	1746
+	StartWait:	9
+	Segment1X:	1414
+	Segment1Y:	1746
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1414
+	Segment2Y:	1746
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1410
+	DestY:	1746
+	DestRange:	4
+	DestWait:	6
+
+// Verme | (1414, 1684) -> (1414, 1684) | no3647 (Purple Worm)-Field 1113 end (left)
+#	[4860]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Verme
+	RouteType:	2
+	StartX:	1414
+	StartY:	1684
+	StartWait:	9
+	Segment1X:	1412
+	Segment1Y:	1686
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1412
+	Segment2Y:	1686
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1414
+	DestY:	1684
+	DestRange:	3
+	DestWait:	6
+
+// Arqueiro_Tauron | (1514, 1702) -> (1514, 1702) | no3648 (Tauron Archer)-Field 1113 start (left)
+#	[4861]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	Arqueiro_Tauron
+	RouteType:	2
+	StartX:	1514
+	StartY:	1702
+	StartWait:	9
+	Segment1X:	1514
+	Segment1Y:	1700
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1514
+	Segment2Y:	1700
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1514
+	DestY:	1702
+	DestRange:	3
+	DestWait:	6
+
+// Arqueiro_Tauron | (1512, 1702) -> (1512, 1702) | no3649 (Tauron Archer) - 1113
+#	[4862]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	Arqueiro_Tauron
+	RouteType:	2
+	StartX:	1512
+	StartY:	1702
+	StartWait:	9
+	Segment1X:	1516
+	Segment1Y:	1710
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1516
+	Segment2Y:	1710
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1512
+	DestY:	1702
+	DestRange:	3
+	DestWait:	6
+
+// Arqueiro_Tauron | (1492, 1688) -> (1492, 1688) | no3650 (Tauron Archer) - 1113
+#	[4863]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	Arqueiro_Tauron
+	RouteType:	2
+	StartX:	1492
+	StartY:	1688
+	StartWait:	9
+	Segment1X:	1490
+	Segment1Y:	1686
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1490
+	Segment2Y:	1686
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1492
+	DestY:	1688
+	DestRange:	3
+	DestWait:	6
+
+// Arqueiro_Tauron | (1494, 1690) -> (1494, 1690) | no3651 (Tauron Archer) - 1113
+#	[4864]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	Arqueiro_Tauron
+	RouteType:	2
+	StartX:	1494
+	StartY:	1690
+	StartWait:	9
+	Segment1X:	1488
+	Segment1Y:	1696
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1488
+	Segment2Y:	1696
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1494
+	DestY:	1690
+	DestRange:	3
+	DestWait:	9
+
+// Arqueiro_Tauron | (1468, 1712) -> (1468, 1712) | no3652 (Tauron Archer) - 1113
+#	[4865]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	Arqueiro_Tauron
+	RouteType:	2
+	StartX:	1468
+	StartY:	1712
+	StartWait:	9
+	Segment1X:	1464
+	Segment1Y:	1718
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1464
+	Segment2Y:	1718
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1468
+	DestY:	1712
+	DestRange:	3
+	DestWait:	6
+
+// Arqueiro_Tauron | (1454, 1688) -> (1454, 1688) | no3653 (Tauron Archer) - 1113
+#	[4866]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	Arqueiro_Tauron
+	RouteType:	2
+	StartX:	1454
+	StartY:	1688
+	StartWait:	9
+	Segment1X:	1452
+	Segment1Y:	1684
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1452
+	Segment2Y:	1684
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1454
+	DestY:	1688
+	DestRange:	3
+	DestWait:	6
+
+// Arqueiro_Tauron | (1508, 1764) -> (1508, 1764) | no3654 (Tauron Archer) - 1113
+#	[4867]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	Arqueiro_Tauron
+	RouteType:	2
+	StartX:	1508
+	StartY:	1764
+	StartWait:	9
+	Segment1X:	1516
+	Segment1Y:	1760
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1516
+	Segment2Y:	1760
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1508
+	DestY:	1764
+	DestRange:	3
+	DestWait:	6
+
+// Arqueiro_Tauron | (1506, 1766) -> (1506, 1766) | no3655 (Tauron Archer) - 1113
+#	[4868]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Arqueiro_Tauron
+	RouteType:	2
+	StartX:	1506
+	StartY:	1766
+	StartWait:	9
+	Segment1X:	1516
+	Segment1Y:	1770
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1516
+	Segment2Y:	1770
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1506
+	DestY:	1766
+	DestRange:	3
+	DestWait:	9
+
+// Arqueiro_Tauron | (1506, 1748) -> (1506, 1748) | no3656 (Tauron Archer) - 1113
+#	[4869]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Arqueiro_Tauron
+	RouteType:	2
+	StartX:	1506
+	StartY:	1748
+	StartWait:	9
+	Segment1X:	1496
+	Segment1Y:	1766
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1496
+	Segment2Y:	1766
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1506
+	DestY:	1748
+	DestRange:	3
+	DestWait:	6
+
+// Arqueiro_Tauron | (1508, 1750) -> (1508, 1750) | no3657 (Tauron Archer) - 1113
+#	[4870]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	Arqueiro_Tauron
+	RouteType:	2
+	StartX:	1508
+	StartY:	1750
+	StartWait:	9
+	Segment1X:	1496
+	Segment1Y:	1748
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1496
+	Segment2Y:	1748
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1508
+	DestY:	1750
+	DestRange:	3
+	DestWait:	6
+
+// Arqueiro_Tauron | (1468, 1766) -> (1468, 1766) | no3658 (Tauron Archer) - 1113
+#	[4871]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Arqueiro_Tauron
+	RouteType:	2
+	StartX:	1468
+	StartY:	1766
+	StartWait:	9
+	Segment1X:	1472
+	Segment1Y:	1768
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1472
+	Segment2Y:	1768
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1468
+	DestY:	1766
+	DestRange:	3
+	DestWait:	6
+
+// Arqueiro_Tauron | (1484, 1746) -> (1484, 1746) | no3659 (Tauron Archer) - 1113
+#	[4872]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	Arqueiro_Tauron
+	RouteType:	2
+	StartX:	1484
+	StartY:	1746
+	StartWait:	9
+	Segment1X:	1464
+	Segment1Y:	1768
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1464
+	Segment2Y:	1768
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1484
+	DestY:	1746
+	DestRange:	3
+	DestWait:	6
+
+// Taron_Assassino | (1494, 1718) -> (1494, 1718) | no3660 (Tauron Assassin) - 1113
+#	[4873]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Taron_Assassino
+	RouteType:	2
+	StartX:	1494
+	StartY:	1718
+	StartWait:	9
+	Segment1X:	1492
+	Segment1Y:	1716
+	Segment1Range:	3
+	Segment1Wait:	9
+	Segment2X:	1492
+	Segment2Y:	1716
+	Segment2Range:	3
+	Segment2Wait:	9
+	DestX:	1494
+	DestY:	1718
+	DestRange:	3
+	DestWait:	9
+
+// Taron_Assassino | (1494, 1720) -> (1494, 1720) | no3661 (Tauron Assassin) - 1113
+#	[4874]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Taron_Assassino
+	RouteType:	2
+	StartX:	1494
+	StartY:	1720
+	StartWait:	9
+	Segment1X:	1496
+	Segment1Y:	1722
+	Segment1Range:	3
+	Segment1Wait:	9
+	Segment2X:	1496
+	Segment2Y:	1722
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1494
+	DestY:	1720
+	DestRange:	3
+	DestWait:	6
+
+// Taron_Assassino | (1474, 1724) -> (1474, 1724) | no3662 (Tauron Assassin) - 1113
+#	[4875]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Taron_Assassino
+	RouteType:	2
+	StartX:	1474
+	StartY:	1724
+	StartWait:	9
+	Segment1X:	1476
+	Segment1Y:	1726
+	Segment1Range:	3
+	Segment1Wait:	9
+	Segment2X:	1476
+	Segment2Y:	1726
+	Segment2Range:	3
+	Segment2Wait:	9
+	DestX:	1474
+	DestY:	1724
+	DestRange:	3
+	DestWait:	9
+
+// Taron_Assassino | (1476, 1726) -> (1476, 1726) | no3663 (Tauron Assassin) - 1113
+#	[4876]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	Taron_Assassino
+	RouteType:	2
+	StartX:	1476
+	StartY:	1726
+	StartWait:	6
+	Segment1X:	1478
+	Segment1Y:	1732
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1478
+	Segment2Y:	1732
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1476
+	DestY:	1726
+	DestRange:	3
+	DestWait:	6
+
+// Taron_Assassino | (1482, 1746) -> (1482, 1746) | no3664 (Tauron Assassin) - 1113
+#	[4877]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Taron_Assassino
+	RouteType:	2
+	StartX:	1482
+	StartY:	1746
+	StartWait:	9
+	Segment1X:	1476
+	Segment1Y:	1754
+	Segment1Range:	4
+	Segment1Wait:	9
+	Segment2X:	1476
+	Segment2Y:	1754
+	Segment2Range:	4
+	Segment2Wait:	9
+	DestX:	1482
+	DestY:	1746
+	DestRange:	4
+	DestWait:	9
+
+// Taron_Assassino | (1466, 1686) -> (1466, 1686) | no3665 (Tauron Assassin) - 1113
+#	[4878]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Taron_Assassino
+	RouteType:	2
+	StartX:	1466
+	StartY:	1686
+	StartWait:	9
+	Segment1X:	1466
+	Segment1Y:	1684
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1466
+	Segment2Y:	1684
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1466
+	DestY:	1686
+	DestRange:	3
+	DestWait:	6
+
+// Taron_Assassino | (1468, 1688) -> (1468, 1688) | no3666 (Tauron Assassin) - 1113
+#	[4879]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Taron_Assassino
+	RouteType:	2
+	StartX:	1468
+	StartY:	1688
+	StartWait:	9
+	Segment1X:	1464
+	Segment1Y:	1690
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1464
+	Segment2Y:	1690
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1468
+	DestY:	1688
+	DestRange:	3
+	DestWait:	6
+
+// Taron_Assassino | (1438, 1714) -> (1438, 1714) | no3667 (Tauron Assassin) - 1113
+#	[4880]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Taron_Assassino
+	RouteType:	2
+	StartX:	1438
+	StartY:	1714
+	StartWait:	9
+	Segment1X:	1438
+	Segment1Y:	1716
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1438
+	Segment2Y:	1716
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1438
+	DestY:	1714
+	DestRange:	3
+	DestWait:	6
+
+// Taron_Assassino | (1436, 1716) -> (1436, 1716) | no3668 (Tauron Assassin) - 1113
+#	[4881]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Taron_Assassino
+	RouteType:	2
+	StartX:	1436
+	StartY:	1716
+	StartWait:	9
+	Segment1X:	1438
+	Segment1Y:	1724
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1438
+	Segment2Y:	1724
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1436
+	DestY:	1716
+	DestRange:	3
+	DestWait:	6
+
+// Taron_Assassino | (1438, 1764) -> (1438, 1764) | no3669 (Tauron Assassin) - 1113
+#	[4882]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	Taron_Assassino
+	RouteType:	2
+	StartX:	1438
+	StartY:	1764
+	StartWait:	9
+	Segment1X:	1440
+	Segment1Y:	1758
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1440
+	Segment2Y:	1758
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1438
+	DestY:	1764
+	DestRange:	3
+	DestWait:	6
+
+// Taron_Assassino | (1440, 1766) -> (1440, 1766) | no3670 (Tauron Assassin) - 1113
+#	[4883]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Taron_Assassino
+	RouteType:	2
+	StartX:	1440
+	StartY:	1766
+	StartWait:	6
+	Segment1X:	1440
+	Segment1Y:	1766
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1440
+	Segment2Y:	1766
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1440
+	DestY:	1766
+	DestRange:	3
+	DestWait:	6
+
+// Taron_Assassino | (1416, 1768) -> (1416, 1768) | no3671 (Tauron Assassin) - 1113
+#	[4884]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	Taron_Assassino
+	RouteType:	2
+	StartX:	1416
+	StartY:	1768
+	StartWait:	9
+	Segment1X:	1422
+	Segment1Y:	1770
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1422
+	Segment2Y:	1770
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1416
+	DestY:	1768
+	DestRange:	3
+	DestWait:	6
+
+// Taron_Assassino | (1414, 1764) -> (1414, 1764) | no3672 (Tauron Assassin) - Field 1113 end (right?)
+#	[4885]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	Taron_Assassino
+	RouteType:	2
+	StartX:	1414
+	StartY:	1764
+	StartWait:	9
+	Segment1X:	1412
+	Segment1Y:	1768
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1412
+	Segment2Y:	1768
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1414
+	DestY:	1764
+	DestRange:	4
+	DestWait:	6
+
+// Taron_Assassino | (1432, 1734) -> (1432, 1734) | no3673 (Tauron Assassin) - 1113
+#	[4886]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Taron_Assassino
+	RouteType:	2
+	StartX:	1432
+	StartY:	1734
+	StartWait:	9
+	Segment1X:	1430
+	Segment1Y:	1732
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1430
+	Segment2Y:	1732
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1432
+	DestY:	1734
+	DestRange:	3
+	DestWait:	6
+
+// Taron_Assassino | (1412, 1708) -> (1412, 1708) | no3674 (Tauron Assassin) - 1113
+#	[4887]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	Taron_Assassino
+	RouteType:	2
+	StartX:	1412
+	StartY:	1708
+	StartWait:	9
+	Segment1X:	1416
+	Segment1Y:	1712
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1416
+	Segment2Y:	1712
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1412
+	DestY:	1708
+	DestRange:	4
+	DestWait:	6
+
+// Verme | (1412, 1686) -> (1412, 1686) | no3782 (1113) - field end
+#	[4888]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Verme
+	RouteType:	2
+	StartX:	1412
+	StartY:	1686
+	StartWait:	6
+	Segment1X:	1412
+	Segment1Y:	1688
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1412
+	Segment2Y:	1688
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1412
+	DestY:	1686
+	DestRange:	3
+	DestWait:	6
+
+// Verme | (1428, 1684) -> (1428, 1684) | no3783 (1113)
+#	[4889]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Verme
+	RouteType:	2
+	StartX:	1428
+	StartY:	1684
+	StartWait:	6
+	Segment1X:	1428
+	Segment1Y:	1684
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1428
+	Segment2Y:	1684
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1428
+	DestY:	1684
+	DestRange:	3
+	DestWait:	6
+
+// Verme | (1414, 1710) -> (1414, 1710) | no3784 (1113)
+#	[4890]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Verme
+	RouteType:	2
+	StartX:	1414
+	StartY:	1710
+	StartWait:	6
+	Segment1X:	1414
+	Segment1Y:	1708
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1414
+	Segment2Y:	1708
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1414
+	DestY:	1710
+	DestRange:	3
+	DestWait:	6
+
+// Verme | (1412, 1744) -> (1412, 1744) | no3785 (1113)
+#	[4891]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Verme
+	RouteType:	2
+	StartX:	1412
+	StartY:	1744
+	StartWait:	6
+	Segment1X:	1414
+	Segment1Y:	1746
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1414
+	Segment2Y:	1746
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1412
+	DestY:	1744
+	DestRange:	3
+	DestWait:	6
+
+// Taron_Assassino | (1452, 1748) -> (1452, 1748) | no3786 (1113)
+#	[4892]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Taron_Assassino
+	RouteType:	2
+	StartX:	1452
+	StartY:	1748
+	StartWait:	6
+	Segment1X:	1452
+	Segment1Y:	1748
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1452
+	Segment2Y:	1748
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1452
+	DestY:	1748
+	DestRange:	3
+	DestWait:	6
+
+// Taron_Assassino | (1510, 1724) -> (1510, 1724) | no3787 (1113)
+#	[4893]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Taron_Assassino
+	RouteType:	2
+	StartX:	1510
+	StartY:	1724
+	StartWait:	6
+	Segment1X:	1510
+	Segment1Y:	1724
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1510
+	Segment2Y:	1724
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1510
+	DestY:	1724
+	DestRange:	3
+	DestWait:	6
+
+// Taron_Assassino | (1512, 1722) -> (1512, 1722) | no3788 (1113)
+#	[4894]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Taron_Assassino
+	RouteType:	2
+	StartX:	1512
+	StartY:	1722
+	StartWait:	6
+	Segment1X:	1512
+	Segment1Y:	1722
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1512
+	Segment2Y:	1722
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1512
+	DestY:	1722
+	DestRange:	3
+	DestWait:	6
+
+// Verme | (1512, 1688) -> (1512, 1688) | no3789 (1113)
+#	[4895]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Verme
+	RouteType:	2
+	StartX:	1512
+	StartY:	1688
+	StartWait:	6
+	Segment1X:	1510
+	Segment1Y:	1688
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1510
+	Segment2Y:	1688
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1512
+	DestY:	1688
+	DestRange:	3
+	DestWait:	6
+
+// Arqueiro_Tauron | (1510, 1738) -> (1510, 1738) | no3790 (1113)
+#	[4896]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Arqueiro_Tauron
+	RouteType:	2
+	StartX:	1510
+	StartY:	1738
+	StartWait:	6
+	Segment1X:	1508
+	Segment1Y:	1740
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1508
+	Segment2Y:	1740
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1510
+	DestY:	1738
+	DestRange:	3
+	DestWait:	6
+
+// Aranha_Inferno | (1542, 1706) -> (1542, 1706) | no3675 (1213)
+#	[4897]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	Aranha_Inferno
+	RouteType:	2
+	StartX:	1542
+	StartY:	1706
+	StartWait:	9
+	Segment1X:	1646
+	Segment1Y:	1682
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1646
+	Segment2Y:	1682
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1542
+	DestY:	1706
+	DestWait:	6
+
+// Aranha_Inferno | (1650, 1686) -> (1650, 1686) | no3676 (1213)
+#	[4898]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	Aranha_Inferno
+	RouteType:	2
+	StartX:	1650
+	StartY:	1686
+	StartWait:	9
+	Segment1X:	1652
+	Segment1Y:	1686
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1652
+	Segment2Y:	1686
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1650
+	DestY:	1686
+	DestRange:	3
+	DestWait:	6
+
+// Aranha_Inferno | (1634, 1724) -> (1634, 1724) | no3677 (1213) field start
+#	[4899]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	2
+	Leader:	Aranha_Inferno
+	Follower:	Aranha_Inferno
+	RouteType:	2
+	StartX:	1634
+	StartY:	1724
+	StartWait:	9
+	Segment1X:	1634
+	Segment1Y:	1720
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1634
+	Segment2Y:	1720
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1634
+	DestY:	1724
+	DestRange:	3
+	DestWait:	6
+
+// Aranha_Inferno | (1632, 1726) -> (1632, 1726) | no3678 (1213) field start
+#	[4900]
+	MinuteGenerate:	2
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Aranha_Inferno
+	Follower:	Aranha_Inferno
+	RouteType:	2
+	StartX:	1632
+	StartY:	1726
+	StartWait:	9
+	Segment1X:	1634
+	Segment1Y:	1730
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1634
+	Segment2Y:	1730
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1632
+	DestY:	1726
+	DestRange:	3
+	DestWait:	6
+
+// Aranha_Inferno | (1606, 1714) -> (1606, 1714) | no3679 (1213)
+#	[4901]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Aranha_Inferno
+	RouteType:	2
+	StartX:	1606
+	StartY:	1714
+	StartWait:	9
+	Segment1X:	1608
+	Segment1Y:	1708
+	Segment1Range:	3
+	Segment1Wait:	9
+	Segment2X:	1608
+	Segment2Y:	1708
+	Segment2Range:	3
+	Segment2Wait:	9
+	DestX:	1606
+	DestY:	1714
+	DestRange:	3
+	DestWait:	9
+
+// Aranha_Inferno | (1608, 1712) -> (1608, 1712) | no3680 (1213)
+#	[4902]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	Aranha_Inferno
+	RouteType:	2
+	StartX:	1608
+	StartY:	1712
+	StartWait:	9
+	Segment1X:	1608
+	Segment1Y:	1714
+	Segment1Range:	3
+	Segment1Wait:	9
+	Segment2X:	1608
+	Segment2Y:	1714
+	Segment2Range:	3
+	Segment2Wait:	9
+	DestX:	1608
+	DestY:	1712
+	DestRange:	3
+	DestWait:	9
+
+// Aranha_Inferno | (1594, 1710) -> (1594, 1710) | no3681 (1213)
+#	[4903]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Aranha_Inferno
+	RouteType:	2
+	StartX:	1594
+	StartY:	1710
+	StartWait:	9
+	Segment1X:	1594
+	Segment1Y:	1714
+	Segment1Range:	3
+	Segment1Wait:	9
+	Segment2X:	1594
+	Segment2Y:	1714
+	Segment2Range:	3
+	Segment2Wait:	9
+	DestX:	1594
+	DestY:	1710
+	DestRange:	3
+	DestWait:	9
+
+// Aranha_Inferno | (1596, 1744) -> (1596, 1744) | no3682 (1213)
+#	[4904]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	Aranha_Inferno
+	RouteType:	2
+	StartX:	1596
+	StartY:	1744
+	StartWait:	9
+	Segment1X:	1598
+	Segment1Y:	1746
+	Segment1Range:	4
+	Segment1Wait:	9
+	Segment2X:	1598
+	Segment2Y:	1746
+	Segment2Range:	4
+	Segment2Wait:	9
+	DestX:	1596
+	DestY:	1744
+	DestRange:	4
+	DestWait:	9
+
+// Aranha_Inferno | (1594, 1758) -> (1594, 1758) | no3683 (1213)
+#	[4905]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Aranha_Inferno
+	RouteType:	2
+	StartX:	1594
+	StartY:	1758
+	StartWait:	9
+	Segment1X:	1594
+	Segment1Y:	1758
+	Segment1Range:	3
+	Segment1Wait:	9
+	Segment2X:	1594
+	Segment2Y:	1758
+	Segment2Range:	3
+	Segment2Wait:	9
+	DestX:	1594
+	DestY:	1758
+	DestRange:	3
+	DestWait:	9
+
+// Aranha_Inferno | (1562, 1768) -> (1562, 1768) | no3684 (1213)
+#	[4906]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Aranha_Inferno
+	RouteType:	2
+	StartX:	1562
+	StartY:	1768
+	StartWait:	9
+	Segment1X:	1562
+	Segment1Y:	1768
+	Segment1Range:	3
+	Segment1Wait:	9
+	Segment2X:	1562
+	Segment2Y:	1768
+	Segment2Range:	3
+	Segment2Wait:	9
+	DestX:	1562
+	DestY:	1768
+	DestRange:	3
+	DestWait:	9
+
+// Aranha_Inferno | (1560, 1768) -> (1560, 1768) | no3685 (1213)
+#	[4907]
+	MinuteGenerate:	2
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Aranha_Inferno
+	Follower:	Aranha_Inferno
+	RouteType:	2
+	StartX:	1560
+	StartY:	1768
+	StartWait:	9
+	Segment1X:	1560
+	Segment1Y:	1768
+	Segment1Range:	3
+	Segment1Wait:	9
+	Segment2X:	1560
+	Segment2Y:	1768
+	Segment2Range:	3
+	Segment2Wait:	9
+	DestX:	1560
+	DestY:	1768
+	DestRange:	3
+	DestWait:	9
+
+// Aranha_Inferno | (1560, 1712) -> (1560, 1712) | no3686 (1213)
+#	[4908]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Aranha_Inferno
+	RouteType:	2
+	StartX:	1560
+	StartY:	1712
+	StartWait:	9
+	Segment1X:	1558
+	Segment1Y:	1714
+	Segment1Range:	3
+	Segment1Wait:	9
+	Segment2X:	1558
+	Segment2Y:	1714
+	Segment2Range:	3
+	Segment2Wait:	9
+	DestX:	1560
+	DestY:	1712
+	DestRange:	3
+	DestWait:	9
+
+// Tauron | (1632, 1744) -> (1632, 1744) | no3687 (1213)
+#	[4909]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Tauron
+	Follower:	Tauron
+	RouteType:	2
+	StartX:	1632
+	StartY:	1744
+	StartWait:	9
+	Segment1X:	1632
+	Segment1Y:	1744
+	Segment1Range:	3
+	Segment1Wait:	9
+	Segment2X:	1632
+	Segment2Y:	1744
+	Segment2Range:	3
+	Segment2Wait:	9
+	DestX:	1632
+	DestY:	1744
+	DestRange:	3
+	DestWait:	9
+
+// Tauron | (1632, 1746) -> (1632, 1746) | no3688 (1213)
+#	[4910]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Tauron
+	RouteType:	2
+	StartX:	1632
+	StartY:	1746
+	StartWait:	9
+	Segment1X:	1632
+	Segment1Y:	1750
+	Segment1Range:	3
+	Segment1Wait:	9
+	Segment2X:	1632
+	Segment2Y:	1750
+	Segment2Range:	3
+	Segment2Wait:	9
+	DestX:	1632
+	DestY:	1746
+	DestRange:	3
+	DestWait:	9
+
+// Tauron | (1632, 1742) -> (1632, 1742) | no3689 (1213)
+#	[4911]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	Tauron
+	RouteType:	2
+	StartX:	1632
+	StartY:	1742
+	StartWait:	9
+	Segment1X:	1632
+	Segment1Y:	1742
+	Segment1Range:	3
+	Segment1Wait:	9
+	Segment2X:	1632
+	Segment2Y:	1742
+	Segment2Range:	3
+	Segment2Wait:	9
+	DestX:	1632
+	DestY:	1742
+	DestRange:	3
+	DestWait:	9
+
+// Tauron | (1606, 1732) -> (1606, 1732) | no3690 (1213)
+#	[4912]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Tauron
+	RouteType:	2
+	StartX:	1606
+	StartY:	1732
+	StartWait:	9
+	Segment1X:	1612
+	Segment1Y:	1730
+	Segment1Range:	3
+	Segment1Wait:	9
+	Segment2X:	1612
+	Segment2Y:	1730
+	Segment2Range:	3
+	Segment2Wait:	9
+	DestX:	1606
+	DestY:	1732
+	DestRange:	3
+	DestWait:	9
+
+// Tauron | (1604, 1734) -> (1604, 1734) | no3691 (1213)
+#	[4913]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	2
+	Leader:	Tauron
+	Follower:	Tauron
+	RouteType:	2
+	StartX:	1604
+	StartY:	1734
+	StartWait:	9
+	Segment1X:	1604
+	Segment1Y:	1730
+	Segment1Range:	3
+	Segment1Wait:	9
+	Segment2X:	1604
+	Segment2Y:	1730
+	Segment2Range:	3
+	Segment2Wait:	9
+	DestX:	1604
+	DestY:	1734
+	DestRange:	3
+	DestWait:	9
+
+// Tauron | (1598, 1744) -> (1598, 1744) | no3692 (1213)
+#	[4914]
+	MinuteGenerate:	2
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Tauron
+	Follower:	Tauron
+	RouteType:	2
+	StartX:	1598
+	StartY:	1744
+	StartWait:	9
+	Segment1X:	1608
+	Segment1Y:	1736
+	Segment1Range:	3
+	Segment1Wait:	9
+	Segment2X:	1608
+	Segment2Y:	1736
+	Segment2Range:	3
+	Segment2Wait:	9
+	DestX:	1598
+	DestY:	1744
+	DestRange:	3
+	DestWait:	9
+
+// Tauron | (1578, 1758) -> (1578, 1758) | no3693 (1213)
+#	[4915]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Tauron
+	RouteType:	2
+	StartX:	1578
+	StartY:	1758
+	StartWait:	9
+	Segment1X:	1582
+	Segment1Y:	1770
+	Segment1Range:	3
+	Segment1Wait:	9
+	Segment2X:	1582
+	Segment2Y:	1770
+	Segment2Range:	3
+	Segment2Wait:	9
+	DestX:	1578
+	DestY:	1758
+	DestRange:	3
+	DestWait:	9
+
+// Tauron_Pesado + Tauron | (1594, 1760) -> (1594, 1760) | no3694 (1213)
+#	[4916]
+	MinuteGenerate:	1
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Tauron_Pesado
+	Follower:	Tauron
+	RouteType:	2
+	StartX:	1594
+	StartY:	1760
+	StartWait:	9
+	Segment1X:	1594
+	Segment1Y:	1760
+	Segment1Range:	3
+	Segment1Wait:	9
+	Segment2X:	1594
+	Segment2Y:	1760
+	Segment2Range:	3
+	Segment2Wait:	9
+	DestX:	1594
+	DestY:	1760
+	DestRange:	3
+	DestWait:	9
+
+// Tauron | (1578, 1756) -> (1578, 1756) | no3695 (1213)
+#	[4917]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	2
+	Leader:	Tauron
+	Follower:	Tauron
+	RouteType:	2
+	StartX:	1578
+	StartY:	1756
+	StartWait:	9
+	Segment1X:	1582
+	Segment1Y:	1760
+	Segment1Range:	3
+	Segment1Wait:	9
+	Segment2X:	1582
+	Segment2Y:	1760
+	Segment2Range:	3
+	Segment2Wait:	9
+	DestX:	1578
+	DestY:	1756
+	DestRange:	3
+	DestWait:	9
+
+// Tauron | (1592, 1758) -> (1592, 1758) | no3696 (1213)
+#	[4918]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Tauron
+	RouteType:	2
+	StartX:	1592
+	StartY:	1758
+	StartWait:	9
+	Segment1X:	1592
+	Segment1Y:	1758
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1592
+	Segment2Y:	1758
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1592
+	DestY:	1758
+	DestRange:	3
+	DestWait:	6
+
+// Tauron | (1540, 1742) -> (1540, 1742) | no3697 (1213)
+#	[4919]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Tauron
+	RouteType:	2
+	StartX:	1540
+	StartY:	1742
+	StartWait:	9
+	Segment1X:	1572
+	Segment1Y:	1730
+	Segment1Range:	3
+	Segment1Wait:	9
+	Segment2X:	1572
+	Segment2Y:	1730
+	Segment2Range:	3
+	Segment2Wait:	9
+	DestX:	1540
+	DestY:	1742
+	DestRange:	3
+	DestWait:	9
+
+// Tauron | (1576, 1718) -> (1576, 1718) | no3698 (1213)
+#	[4920]
+	MinuteGenerate:	1
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Tauron
+	Follower:	Tauron
+	RouteType:	2
+	StartX:	1576
+	StartY:	1718
+	StartWait:	9
+	Segment1X:	1576
+	Segment1Y:	1718
+	Segment1Range:	3
+	Segment1Wait:	9
+	Segment2X:	1576
+	Segment2Y:	1718
+	Segment2Range:	3
+	Segment2Wait:	9
+	DestX:	1576
+	DestY:	1718
+	DestRange:	3
+	DestWait:	9
+
+// Tauron | (1572, 1746) -> (1572, 1746) | no3699 (1213)
+#	[4921]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	Tauron
+	RouteType:	2
+	StartX:	1572
+	StartY:	1746
+	StartWait:	9
+	Segment1X:	1572
+	Segment1Y:	1746
+	Segment1Range:	3
+	Segment1Wait:	9
+	Segment2X:	1572
+	Segment2Y:	1746
+	Segment2Range:	3
+	Segment2Wait:	9
+	DestX:	1572
+	DestY:	1746
+	DestRange:	3
+	DestWait:	9
+
+// Tauron | (1574, 1744) -> (1574, 1744) | no3700 (1213)
+#	[4922]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	Tauron
+	RouteType:	2
+	StartX:	1574
+	StartY:	1744
+	StartWait:	9
+	Segment1X:	1582
+	Segment1Y:	1742
+	Segment1Range:	3
+	Segment1Wait:	9
+	Segment2X:	1582
+	Segment2Y:	1742
+	Segment2Range:	3
+	Segment2Wait:	9
+	DestX:	1574
+	DestY:	1744
+	DestRange:	3
+	DestWait:	9
+
+// Tauron | (1576, 1716) -> (1576, 1716) | no3701 (1213)
+#	[4923]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Tauron
+	RouteType:	2
+	StartX:	1576
+	StartY:	1716
+	StartWait:	9
+	Segment1X:	1572
+	Segment1Y:	1710
+	Segment1Range:	3
+	Segment1Wait:	9
+	Segment2X:	1572
+	Segment2Y:	1710
+	Segment2Range:	3
+	Segment2Wait:	9
+	DestX:	1576
+	DestY:	1716
+	DestRange:	3
+	DestWait:	9
+
+// Tauron | (1578, 1718) -> (1578, 1718) | no3702 (1213)
+#	[4924]
+	MinuteGenerate:	2
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Tauron
+	Follower:	Tauron
+	RouteType:	2
+	StartX:	1578
+	StartY:	1718
+	StartWait:	9
+	Segment1X:	1574
+	Segment1Y:	1718
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1574
+	Segment2Y:	1718
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1578
+	DestY:	1718
+	DestRange:	3
+	DestWait:	6
+
+// Tauron | (1594, 1712) -> (1594, 1712) | no3703 (1213)
+#	[4925]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	Tauron
+	RouteType:	2
+	StartX:	1594
+	StartY:	1712
+	StartWait:	9
+	Segment1X:	1592
+	Segment1Y:	1710
+	Segment1Range:	3
+	Segment1Wait:	9
+	Segment2X:	1592
+	Segment2Y:	1710
+	Segment2Range:	3
+	Segment2Wait:	9
+	DestX:	1594
+	DestY:	1712
+	DestRange:	3
+	DestWait:	9
+
+// Tauron | (1546, 1722) -> (1546, 1722) | no3704 (1213)
+#	[4926]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Tauron
+	RouteType:	2
+	StartX:	1546
+	StartY:	1722
+	StartWait:	9
+	Segment1X:	1534
+	Segment1Y:	1726
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1534
+	Segment2Y:	1726
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1546
+	DestY:	1722
+	DestRange:	3
+	DestWait:	9
+
+// Tauron | (1540, 1740) -> (1540, 1740) | no3705 (1213)
+#	[4927]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Tauron
+	RouteType:	2
+	StartX:	1540
+	StartY:	1740
+	StartWait:	9
+	Segment1X:	1540
+	Segment1Y:	1740
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1540
+	Segment2Y:	1740
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1540
+	DestY:	1740
+	DestRange:	3
+	DestWait:	6
+
+// Tauron | (1544, 1724) -> (1544, 1724) | no3706 (1213)
+#	[4928]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Tauron
+	RouteType:	2
+	StartX:	1544
+	StartY:	1724
+	StartWait:	9
+	Segment1X:	1542
+	Segment1Y:	1718
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1542
+	Segment2Y:	1718
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1544
+	DestY:	1724
+	DestRange:	3
+	DestWait:	9
+
+// Tauron | (1540, 1704) -> (1540, 1704) | no3707 (1213)
+#	[4929]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Tauron
+	RouteType:	2
+	StartX:	1540
+	StartY:	1704
+	StartWait:	9
+	Segment1X:	1534
+	Segment1Y:	1704
+	Segment1Range:	4
+	Segment1Wait:	9
+	Segment2X:	1534
+	Segment2Y:	1704
+	Segment2Range:	4
+	Segment2Wait:	9
+	DestX:	1540
+	DestY:	1704
+	DestRange:	4
+	DestWait:	9
+
+// Tauron | (1558, 1710) -> (1558, 1710) | no3708 (1213)
+#	[4930]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Tauron
+	RouteType:	2
+	StartX:	1558
+	StartY:	1710
+	StartWait:	9
+	Segment1X:	1544
+	Segment1Y:	1704
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1544
+	Segment2Y:	1704
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1558
+	DestY:	1710
+	DestRange:	3
+	DestWait:	6
+
+// Tauron | (1554, 1686) -> (1554, 1686) | no3709 (1213) field end -left
+#	[4931]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Tauron
+	RouteType:	2
+	StartX:	1554
+	StartY:	1686
+	StartWait:	9
+	Segment1X:	1556
+	Segment1Y:	1684
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1556
+	Segment2Y:	1684
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1554
+	DestY:	1686
+	DestRange:	3
+	DestWait:	9
+
+// Tauron | (1540, 1690) -> (1540, 1690) | no3710 (1213)
+#	[4932]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	Tauron
+	RouteType:	2
+	StartX:	1540
+	StartY:	1690
+	StartWait:	9
+	Segment1X:	1534
+	Segment1Y:	1690
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1534
+	Segment2Y:	1690
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1540
+	DestY:	1690
+	DestRange:	3
+	DestWait:	6
+
+// Tauron | (1556, 1688) -> (1556, 1688) | no3711 (1213)
+#	[4933]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Tauron
+	RouteType:	2
+	StartX:	1556
+	StartY:	1688
+	StartWait:	9
+	Segment1X:	1556
+	Segment1Y:	1686
+	Segment1Range:	3
+	Segment1Wait:	9
+	Segment2X:	1556
+	Segment2Y:	1686
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1556
+	DestY:	1688
+	DestRange:	3
+	DestWait:	9
+
+// Tauron | (1544, 1762) -> (1544, 1762) | no3712 (1213)
+#	[4934]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	Leader:	Tauron
+	RouteType:	2
+	StartX:	1544
+	StartY:	1762
+	StartWait:	9
+	Segment1X:	1544
+	Segment1Y:	1756
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1544
+	Segment2Y:	1756
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1544
+	DestY:	1762
+	DestRange:	3
+	DestWait:	6
+
+// Tauron | (1544, 1764) -> (1544, 1764) | no3713 (1213)
+#	[4935]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	Leader:	Tauron
+	RouteType:	2
+	StartX:	1544
+	StartY:	1764
+	StartWait:	9
+	Segment1X:	1544
+	Segment1Y:	1766
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1544
+	Segment2Y:	1766
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1544
+	DestY:	1764
+	DestRange:	3
+	DestWait:	6
+
+// Tauron | (1540, 1754) -> (1540, 1754) | no3714 (1213)- field end -right
+#	[4936]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	Tauron
+	RouteType:	2
+	StartX:	1540
+	StartY:	1754
+	StartWait:	9
+	Segment1X:	1534
+	Segment1Y:	1766
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1534
+	Segment2Y:	1766
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1540
+	DestY:	1754
+	DestRange:	3
+	DestWait:	6
+
+// Aranha_Inferno | (1614, 1686) -> (1614, 1686) | no3715 (1213)
+#	[4937]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Aranha_Inferno
+	RouteType:	2
+	StartX:	1614
+	StartY:	1686
+	StartWait:	9
+	Segment1X:	1614
+	Segment1Y:	1686
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1614
+	Segment2Y:	1686
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1614
+	DestY:	1686
+	DestRange:	3
+	DestWait:	9
+
+// Aranha_Inferno | (1616, 1688) -> (1616, 1688) | no3716 (1213)
+#	[4938]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	Aranha_Inferno
+	RouteType:	2
+	StartX:	1616
+	StartY:	1688
+	StartWait:	9
+	Segment1X:	1622
+	Segment1Y:	1686
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1622
+	Segment2Y:	1686
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1616
+	DestY:	1688
+	DestRange:	3
+	DestWait:	6
+
+// Aranha_Inferno | (1626, 1700) -> (1626, 1700) | no3717 (1213)
+#	[4939]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	Aranha_Inferno
+	RouteType:	2
+	StartX:	1626
+	StartY:	1700
+	StartWait:	9
+	Segment1X:	1622
+	Segment1Y:	1694
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1622
+	Segment2Y:	1694
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1626
+	DestY:	1700
+	DestRange:	3
+	DestWait:	6
+
+// Aranha_Inferno | (1584, 1694) -> (1584, 1694) | no3718 (1213)
+#	[4940]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	Aranha_Inferno
+	RouteType:	2
+	StartX:	1584
+	StartY:	1694
+	StartWait:	9
+	Segment1X:	1582
+	Segment1Y:	1686
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1582
+	Segment2Y:	1686
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1584
+	DestY:	1694
+	DestRange:	3
+	DestWait:	6
+
+// Aranha_Inferno | (1602, 1688) -> (1602, 1688) | no3719 (1213)
+#	[4941]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Aranha_Inferno
+	RouteType:	2
+	StartX:	1602
+	StartY:	1688
+	StartWait:	9
+	Segment1X:	1590
+	Segment1Y:	1686
+	Segment1Range:	3
+	Segment1Wait:	9
+	Segment2X:	1590
+	Segment2Y:	1686
+	Segment2Range:	3
+	Segment2Wait:	9
+	DestX:	1602
+	DestY:	1688
+	DestRange:	3
+	DestWait:	9
+
+// Aranha_Inferno | (1584, 1696) -> (1584, 1696) | no3720 (1213)
+#	[4942]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Aranha_Inferno
+	RouteType:	2
+	StartX:	1584
+	StartY:	1696
+	StartWait:	9
+	Segment1X:	1584
+	Segment1Y:	1698
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	1584
+	Segment2Y:	1698
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	1584
+	DestY:	1696
+	DestRange:	4
+	DestWait:	6
+
+// Taron_Assassino | (1638, 1690) -> (1638, 1690) | no3721 (1213)
+#	[4943]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Taron_Assassino
+	RouteType:	2
+	StartX:	1638
+	StartY:	1690
+	StartWait:	9
+	Segment1X:	1642
+	Segment1Y:	1692
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1642
+	Segment2Y:	1692
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1638
+	DestY:	1690
+	DestRange:	3
+	DestWait:	6
+
+// Taron_Assassino | (1636, 1688) -> (1636, 1688) | no3722 (1213)
+#	[4944]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Taron_Assassino
+	RouteType:	2
+	StartX:	1636
+	StartY:	1688
+	StartWait:	9
+	Segment1X:	1634
+	Segment1Y:	1686
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1634
+	Segment2Y:	1686
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1636
+	DestY:	1688
+	DestRange:	3
+	DestWait:	6
+
+// Taron_Assassino | (1622, 1720) -> (1622, 1720) | no3723 (1213)
+#	[4945]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	Taron_Assassino
+	RouteType:	2
+	StartX:	1622
+	StartY:	1720
+	StartWait:	9
+	Segment1X:	1634
+	Segment1Y:	1692
+	Segment1Range:	3
+	Segment1Wait:	9
+	Segment2X:	1634
+	Segment2Y:	1692
+	Segment2Range:	3
+	Segment2Wait:	9
+	DestX:	1622
+	DestY:	1720
+	DestRange:	3
+	DestWait:	9
+
+// Taron_Assassino | (1624, 1702) -> (1624, 1702) | no3724 (1213)
+#	[4946]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Taron_Assassino
+	RouteType:	2
+	StartX:	1624
+	StartY:	1702
+	StartWait:	9
+	Segment1X:	1622
+	Segment1Y:	1706
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1622
+	Segment2Y:	1706
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1624
+	DestY:	1702
+	DestRange:	3
+	DestWait:	9
+
+// Taron_Assassino | (1620, 1722) -> (1620, 1722) | no3725 (1213)
+#	[4947]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	Taron_Assassino
+	RouteType:	2
+	StartX:	1620
+	StartY:	1722
+	StartWait:	9
+	Segment1X:	1622
+	Segment1Y:	1718
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1622
+	Segment2Y:	1718
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1620
+	DestY:	1722
+	DestRange:	3
+	DestWait:	6
+
+// Taron_Assassino | (1614, 1764) -> (1614, 1764) | no3726 (1213)
+#	[4948]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Taron_Assassino
+	RouteType:	2
+	StartX:	1614
+	StartY:	1764
+	StartWait:	9
+	Segment1X:	1614
+	Segment1Y:	1764
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1614
+	Segment2Y:	1764
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1614
+	DestY:	1764
+	DestRange:	3
+	DestWait:	6
+
+// Taron_Assassino | (1616, 1766) -> (1616, 1766) | no3727 (1213)
+#	[4949]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	Taron_Assassino
+	RouteType:	2
+	StartX:	1616
+	StartY:	1766
+	StartWait:	9
+	Segment1X:	1616
+	Segment1Y:	1766
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1616
+	Segment2Y:	1766
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1616
+	DestY:	1766
+	DestRange:	3
+	DestWait:	6
+
+// Taron_Assassino | (1594, 1722) -> (1594, 1722) | no3728 (1213)
+#	[4950]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Taron_Assassino
+	RouteType:	2
+	StartX:	1594
+	StartY:	1722
+	StartWait:	9
+	Segment1X:	1590
+	Segment1Y:	1726
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1590
+	Segment2Y:	1726
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1594
+	DestY:	1722
+	DestRange:	3
+	DestWait:	9
+
+// Taron_Assassino | (1596, 1724) -> (1596, 1724) | no3729 (1213)
+#	[4951]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	Taron_Assassino
+	RouteType:	2
+	StartX:	1596
+	StartY:	1724
+	StartWait:	9
+	Segment1X:	1592
+	Segment1Y:	1732
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1592
+	Segment2Y:	1732
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1596
+	DestY:	1724
+	DestRange:	3
+	DestWait:	9
+
+// Taron_Assassino | (1604, 1686) -> (1604, 1686) | no3730 (1213)
+#	[4952]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Taron_Assassino
+	RouteType:	2
+	StartX:	1604
+	StartY:	1686
+	StartWait:	9
+	Segment1X:	1602
+	Segment1Y:	1686
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1602
+	Segment2Y:	1686
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1604
+	DestY:	1686
+	DestRange:	3
+	DestWait:	6
+
+// Tauron | (1538, 1688) -> (1538, 1688) | no3791 (1213)
+#	[4953]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Tauron
+	RouteType:	2
+	StartX:	1538
+	StartY:	1688
+	StartWait:	6
+	Segment1X:	1534
+	Segment1Y:	1688
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1534
+	Segment2Y:	1688
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1538
+	DestY:	1688
+	DestRange:	3
+	DestWait:	6
+
+// Tauron | (1538, 1740) -> (1538, 1740) | no3792 (1213)
+#	[4954]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Tauron
+	RouteType:	2
+	StartX:	1538
+	StartY:	1740
+	StartWait:	6
+	Segment1X:	1534
+	Segment1Y:	1740
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1534
+	Segment2Y:	1740
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1538
+	DestY:	1740
+	DestRange:	3
+	DestWait:	6
+
+// Tauron | (1538, 1754) -> (1538, 1754) | no3793 (1213)
+#	[4955]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Tauron
+	RouteType:	2
+	StartX:	1538
+	StartY:	1754
+	StartWait:	6
+	Segment1X:	1532
+	Segment1Y:	1762
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1532
+	Segment2Y:	1762
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1538
+	DestY:	1754
+	DestRange:	3
+	DestWait:	6
+
+// Aranha_Inferno | (1648, 1684) -> (1648, 1684) | no3794 (1213)
+#	[4956]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	Leader:	Aranha_Inferno
+	RouteType:	2
+	StartX:	1648
+	StartY:	1684
+	StartWait:	6
+	Segment1X:	1646
+	Segment1Y:	1684
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	1646
+	Segment2Y:	1684
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	1648
+	DestY:	1684
+	DestRange:	3
+	DestWait:	6

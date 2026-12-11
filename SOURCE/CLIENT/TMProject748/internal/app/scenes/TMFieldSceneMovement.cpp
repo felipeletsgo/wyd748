@@ -21,6 +21,18 @@
 #include "TMSkinMesh.h"
 #include "TMEffectParticle.h"
 
+namespace
+{
+	constexpr STRUCT_AIRMOVELIST AirMoveDestinations[5] =
+	{
+	  { 2112, 2051 },
+	  { 2372, 2099 },
+	  { 2220, 1714 },
+	  { 2365, 2279 },
+	  { 1826, 1771 }
+	};
+}
+
 void TMFieldScene::InitializeGroundClickMarker()
 {
 	if (!m_pEffectContainer)
@@ -82,12 +94,12 @@ void TMFieldScene::UpdateAutoRun()
 	if (!field_interaction::CanAutoRun(m_bAutoRun != 0,
 		g_pObjectManager->m_stMobData.CurrentScore.CurHP > 0 && !m_pMyHuman->m_cDie,
 		// A05-04: a completed flight leaves state -1, which is not a transition.
-		field_action::AirMoveBlocksAutoRun(m_bAirMove != 0, m_nAirMove_State), m_pMyHuman->m_cCantMove != 0,
+		field_action::AirMoveBlocksAutoRun(m_bAirMove != 0, m_airMovePhase), m_pMyHuman->m_cCantMove != 0,
 		m_stAutoTrade.TargetID == m_pMyHuman->m_dwID ||
 			(m_pMessageBox && m_pMessageBox->IsVisible()), m_pMyHuman->m_fProgressRate))
 		return;
 
-	m_pMyHuman->SetSpeed(m_bMountDead);
+	m_pMyHuman->SetSpeed();
 	const auto direction = g_pObjectManager->m_pCamera->GetCameraLookatDir();
 	const auto target = field_interaction::AutoRunDestination(m_pMyHuman->m_vecPosition.x,
 		m_pMyHuman->m_vecPosition.y, direction.x, direction.z,
@@ -297,7 +309,7 @@ bool TMFieldScene::OfferRespawnPrompt(bool playerAction)
 		static_cast<LONG>(m_pMyHuman->m_vecPosition.y)};
 	if (!death_motion::CanOfferRespawnPrompt(g_pObjectManager->m_stMobData.CurrentScore.CurHP,
 		m_pMyHuman->m_cDie == 1, m_pMyHuman->m_sFamCount != 0,
-		m_pMyHuman->IsInTown() != 0, PtInRect(&rectTownInCastle, position) == 1,
+		m_pMyHuman->IsInTown() != 0, PtInRect(&CastleTownBounds, position) == 1,
 		m_pMessageBox->IsVisible() != 0))
 		return false;
 	m_bRespawnPromptOffered = true;
@@ -332,7 +344,7 @@ void TMFieldScene::SetRunMode()
 		 m_pMyHuman->m_stMountLook.Mesh0 != 7 || m_pMyHuman->m_nMountSkinMeshType == 39))
 	{
 		g_bRunning = g_bRunning == 0;
-		UpdateScoreUI(0);
+		UpdateScoreUI();
 	}
 }
 
@@ -470,8 +482,8 @@ bool QueueAirMove(unsigned int characterId, int route, int mode)
 
 void TMFieldScene::AirMove_Main(unsigned int dwServerTime)
 {
-	// TODO: change the state to enum
-	if (m_nAirMove_State && m_pMyHuman)
+	using air_move_motion::Phase;
+	if (m_airMovePhase != Phase::Idle && m_pMyHuman)
 	{
 		const float frameScale = air_move_motion::FrameScale(dwServerTime, m_dwAirMove_FrameTickTime);
 		m_dwAirMove_FrameTickTime = dwServerTime;
@@ -480,25 +492,23 @@ void TMFieldScene::AirMove_Main(unsigned int dwServerTime)
 			if (m_bAirMove)
 				AirMove_End(AirMoveEndReason::Death);
 			else
-				m_nAirMove_State = 0;
+				m_airMovePhase = Phase::Idle;
 			return;
 		}
 		if (m_bAirMove)
 			m_pMyHuman->m_cHide = 0;
 
-		switch (m_nAirMove_State)
+		switch (m_airMovePhase)
 		{
-		case 1:
-		{
-			AirMove_Start(0);
-		}
-		break;
-		case 2:
+		case Phase::Idle:
+		case Phase::Arrived:
+			break;
+		case Phase::TakingOff:
 		{
 			// A03-04 family: wrap-safe phase timers.
 			if (field_time::After(dwServerTime, m_dwAirMove_TickTime, 2800))
 			{
-				m_nAirMove_State = 3;
+				m_airMovePhase = Phase::Cruising;
 				m_dwAirMove_TickTime = dwServerTime;
 				return;
 			}
@@ -514,7 +524,7 @@ void TMFieldScene::AirMove_Main(unsigned int dwServerTime)
 			m_pMyHuman->m_fHeight = m_pMyHuman->m_fHeight + air_move_motion::ScaleStep(fVal, frameScale);
 		}
 		break;
-		case 3:
+		case Phase::Cruising:
 		{
 			if (frameScale == 0.0f)
 				return;
@@ -573,19 +583,18 @@ void TMFieldScene::AirMove_Main(unsigned int dwServerTime)
 			}
 			else
 			{
-				m_nAirMove_State = 4;
+				m_airMovePhase = Phase::Landing;
 				m_dwAirMove_TickTime = dwServerTime;
 			}
 		}
 		break;
-		case 4:
+		case Phase::Landing:
 		{
-			float fHeight = m_pMyHuman->m_fWantHeight;
-			float fDiff = m_pMyHuman->m_fHeight - fHeight;
+			const float terrainHeight = m_pMyHuman->m_fWantHeight;
 			if (field_time::After(dwServerTime, m_dwAirMove_TickTime, 2800))
 			{
-				m_pMyHuman->m_fHeight = fHeight;
-				m_nAirMove_State = 5;
+				m_pMyHuman->m_fHeight = terrainHeight;
+				m_airMovePhase = Phase::Finishing;
 				m_dwAirMove_TickTime = dwServerTime;
 				return;
 			}
@@ -593,11 +602,11 @@ void TMFieldScene::AirMove_Main(unsigned int dwServerTime)
 			float fVal = sinf((WydToRadian(180) * ((float)(dwServerTime - m_dwAirMove_TickTime) / 15000.0f)) / 6.0f);
 			if (m_pMyHuman->m_pMount)
 				m_pMyHuman->m_pMount->m_dwFPS = 15;
-			if ((float)(m_pMyHuman->m_fHeight - fVal) > 0.0f)
-				m_pMyHuman->m_fHeight = m_pMyHuman->m_fHeight - air_move_motion::ScaleStep(fVal, frameScale);
+			m_pMyHuman->m_fHeight = air_move_motion::LandingHeight(
+				m_pMyHuman->m_fHeight, terrainHeight, fVal, frameScale);
 		}
 		break;
-		case 5:
+		case Phase::Finishing:
 		{
 			AirMove_End();
 		}
@@ -617,7 +626,7 @@ bool TMFieldScene::AirMove_Start(int nIndex)
 	m_vecAirMove_Origin = m_pMyHuman->m_vecPosition;
 	if (IsHelpExtensionVisible())
 		SetHelpPanelVisible(false);
-	m_nAirMove_State = 2;
+	m_airMovePhase = air_move_motion::Phase::TakingOff;
 	m_bAirMove = 1;
 	m_eOldMotion = m_pMyHuman->m_eMotion;
 	m_nOldMountSkinMeshType = m_pMyHuman->m_nMountSkinMeshType;
@@ -655,7 +664,7 @@ void TMFieldScene::AirMove_End(AirMoveEndReason reason)
 		const bool interruptedByDeath = !externalTeleport &&
 			(reason == AirMoveEndReason::Death || m_pMyHuman->m_cDie == 1 ||
 				m_pMyHuman->m_stScore.CurHP <= 0);
-		// Keep phase 5 active until the queue owns the completion. The server
+		// Keep completion pending until the queue accepts it. The server
 		// publishes the authoritative position after it handles the request.
 		if (!interruptedByDeath && !externalTeleport &&
 			!QueueAirMove(m_pMyHuman->m_dwID, m_nAirMove_Index, kAirMoveEndMode))
@@ -668,7 +677,8 @@ void TMFieldScene::AirMove_End(AirMoveEndReason reason)
 			DiscardAirMoveDelta(m_pMyHuman->m_vecAirMove);
 		else
 			ConsumeAirMoveDelta(m_pMyHuman->m_vecPosition, m_pMyHuman->m_vecAirMove);
-		m_nAirMove_State = interruptedByDeath || externalTeleport ? 0 : -1;
+		m_airMovePhase = interruptedByDeath || externalTeleport
+			? air_move_motion::Phase::Idle : air_move_motion::Phase::Arrived;
 		m_bAirMove = 0;
 
 		if (m_nOldMountSkinMeshType <= 0)
@@ -763,8 +773,6 @@ int TMFieldScene::AirMove_ShowUI(bool bShow)
 			SetVisibleCharInfo();
 		if (m_pCargoPanel && m_pCargoPanel->m_bVisible == 1)
 			SetVisibleCargo(0);
-		if (m_pCargoPanel1 && m_pCargoPanel1->m_bVisible == 1)
-			SetVisibleCargo(0);
 		if (m_pAutoTrade && m_pAutoTrade->m_bVisible == 1)
 			SetVisibleAutoTrade(0, 0);
 		if (m_pInvenPanel && m_pInvenPanel->m_bVisible == 1)
@@ -783,7 +791,6 @@ int TMFieldScene::AirMove_ShowUI(bool bShow)
 
 		char strAirMoveList[10][256]{};
 
-		int i = 0;
 		char strAirMovePlaceName[10][64]{};
 		sprintf_s(strAirMovePlaceName[0], "%.18s", place0 + 1);
 		sprintf_s(strAirMovePlaceName[1], "%.18s", place1 + 1);
@@ -802,10 +809,9 @@ int TMFieldScene::AirMove_ShowUI(bool bShow)
 			}
 		}
 
-		for (i = 0; i < 5; ++i)
-			sprintf(strAirMoveList[i], "FFFFFF    %04d %04d  %s               %d", g_pAirMoveList[i].nX, g_pAirMoveList[i].nY, strAirMovePlaceName[i], 0);
+		for (int i = 0; i < 5; ++i)
+			sprintf(strAirMoveList[i], "FFFFFF    %04d %04d  %s               %d", AirMoveDestinations[i].nX, AirMoveDestinations[i].nY, strAirMovePlaceName[i], 0);
 
-		int nCount = 0;
 		m_pPotalList->Empty();
 		for (int j = 0; j < 5; ++j)
 		{
@@ -838,8 +844,6 @@ int TMFieldScene::AirMove_ShowUI(bool bShow)
 				0);
 
 			m_pPotalList->AddItem(pItem);
-			if (++nCount > 100)
-				break;
 		}
 
 		if (m_pPotalList->m_pScrollBar)

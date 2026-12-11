@@ -2,6 +2,7 @@
 #include "TMScene.h"
 #include "TMEffectBillBoard.h"
 #include "TMSkillDoubleSwing.h"
+#include "EffectTiming.h"
 #include "TMUtil.h"
 #include "TMShade.h"
 #include "TMGlobal.h"
@@ -16,7 +17,6 @@ TMSkillDoubleSwing::TMSkillDoubleSwing(TMVector3 vecStart, TMVector3 vecTarget, 
     m_fAngle = 0.0;
     m_fAngle2 = 0.0;
     m_fProgress = 0.0;
-    m_dwOldTime = 0;
     m_nMeshIndex = 702;
 
     m_vecPosition = m_vecStartPos = vecStart;
@@ -133,21 +133,22 @@ int TMSkillDoubleSwing::Render()
     if (!pMesh)
         return 0;
 
-
+    float scaleH = pMesh->m_fScaleH;
+    float scaleV = pMesh->m_fScaleV;
     if (!m_nLevel)
     {
-        pMesh->m_fScaleH = 1.5f;
-        pMesh->m_fScaleV = 1.5f;
+        scaleH = 1.5f;
+        scaleV = 1.5f;
     }
     else if (m_nLevel == 1)
     {
-        pMesh->m_fScaleH = 5.0f;
-        pMesh->m_fScaleV = 2.0f;
+        scaleH = 5.0f;
+        scaleV = 2.0f;
     }
     else if (m_nLevel == 4)
     {
-        pMesh->m_fScaleH = 5.8f;
-        pMesh->m_fScaleV = 3.0f;
+        scaleH = 5.8f;
+        scaleV = 3.0f;
     }
 
     if (m_nLevel != 3)
@@ -159,14 +160,12 @@ int TMSkillDoubleSwing::Render()
             dwCol = 0xFFDD4400;
         using namespace textured_draw11;
         const auto world = pMesh->WorldTransform(m_vecPosition.x, m_vecPosition.y, m_vecPosition.z,
-            m_fAngle, m_fAngle2, WydToRadian(90));
+            m_fAngle, m_fAngle2, WydToRadian(90), scaleH, scaleV);
         if (auto* renderer = g_pDevice->NativeFrame())
             renderer->DrawEffectMesh(*pMesh, world, {Blend::Additive, Cull::None, true, true, 180000},
                 *g_pDevice, dwCol, 91);
     }
 
-    if (m_pLightMap)
-        m_pLightMap->RenderUnder();
     return 1;
 }
 
@@ -186,7 +185,8 @@ int TMSkillDoubleSwing::FrameMove(unsigned int dwServerTime)
     dwServerTime = g_pTimerManager->GetServerTime();
 
     // Lifetime must advance even when the mesh failed to load or is offscreen.
-    m_fProgress = (float)(dwServerTime - m_dwStartTime) / (float)m_dwLifeTime;
+    m_fProgress = static_cast<float>(effect_timing::ClampedAge(dwServerTime, m_dwStartTime)) /
+        static_cast<float>(m_dwLifeTime);
     if (m_fProgress >= 1.0f || (m_nLevel == 4 && m_fProgress > 0.5f))
     {
         // Spawn the follow-up only on natural expiry, never during scene teardown.
@@ -233,7 +233,7 @@ int TMSkillDoubleSwing::FrameMove(unsigned int dwServerTime)
 
     if (m_pLightMap)
         m_pLightMap->SetPosition({ m_vecPosition.x, m_vecPosition.z });
-    if (m_nLevel != 3 && dwServerTime - m_dwOldTime > 100)
+    if (m_nLevel != 3 && effect_timing::EmissionDue(dwServerTime, m_dwStartTime, m_lastEmission, 100))
     {
         int nRand = rand() % 5;
         auto pBill = new TMEffectBillBoard(
@@ -254,7 +254,7 @@ int TMSkillDoubleSwing::FrameMove(unsigned int dwServerTime)
             pBill->SetColor(0xFFFF9999);
         g_pCurrentScene->m_pEffectContainer->AddChild(pBill);
 
-        m_dwOldTime = dwServerTime;
+        m_lastEmission = dwServerTime;
     }
 
     return 1;

@@ -1,5 +1,6 @@
 {
   "name": "Meio_Orc@",
+  "displayName": "Meio Orc",
   "tipo": "monstro",
   "equip": {
     "rosto": {
@@ -52,7 +53,7 @@
     }
   },
   "classInfo": 1,
-  "expReward": 40000,
+  "expReward": 2500,
   "score": {
     "version": 2,
     "level": 280,

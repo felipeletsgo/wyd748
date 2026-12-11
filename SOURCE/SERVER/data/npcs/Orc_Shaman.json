@@ -1,5 +1,6 @@
 {
   "name": "Orc_Shaman",
+  "displayName": "Orc Medico",
   "tipo": "monstro",
   "equip": {
     "rosto": {
@@ -192,13 +193,13 @@
       "index": 0
     },
     {
-      "index": 412
+      "index": 419
     },
     {
-      "index": 412
+      "index": 419
     },
     {
-      "index": 413
+      "index": 420
     },
     {
       "index": 0

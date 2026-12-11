@@ -2,7 +2,7 @@
 // Constant game tables (distances, mounts, experience, grids, masks). Split from Basedef.h in original order; include "Basedef.h" for the whole set.
 #include "BasedefPackets.h"
 
-const static int g_pDistanceTable[7][7] =
+inline constexpr int g_pDistanceTable[7][7] =
 {
   { 0, 1, 2, 3, 4, 5, 6 },
   { 1, 1, 2, 3, 4, 5, 6 },
@@ -16,7 +16,7 @@ const static int g_pDistanceTable[7][7] =
 // Mount type stats (sIndex - 2360): attack, magic, evasion, resist, speed,
 // rider damage %. Mirrors SOURCE/SERVER/data/content/mounts.json, the authoritative table
 // (a missing rider damage there means the server default of 75).
-const static int g_pMountBonus[30][6] =
+inline constexpr int g_pMountBonus[30][6] =
 {
   { 10, 1, 0, 0, 4, 75 }, // Pig
   { 10, 1, 0, 0, 4, 75 }, // Boar
@@ -50,7 +50,7 @@ const static int g_pMountBonus[30][6] =
   { 150, 25, 0, 20, 5, 75 }, // Black Panther
 };
 
-const static int g_pMountBonus2[20][6] =
+inline constexpr int g_pMountBonus2[20][6] =
 {
   { 35, 7, 0, 0, 6, 75 },
   { 350, 55, 10, 28, 6, 74 },
@@ -74,41 +74,9 @@ const static int g_pMountBonus2[20][6] =
   { 0, 0, 0, 0, 0, 0 }
 };
 
-const static int g_nMountHPTable[28] =
-{
-  7000,
-  8000,
-  8000,
-  7500,
-  9000,
-  9000,
-  10000,
-  10000,
-  11000,
-  11000,
-  12000,
-  10000,
-  10000,
-  11000,
-  11000,
-  12000,
-  12000,
-  15000,
-  12000,
-  23000,
-  15000,
-  25000,
-  10000,
-  15000,
-  20000,
-  20000,
-  20000,
-  0
-};
+inline constexpr int g_pSuccessRate[10] = { 5, 5, 5, 5, 4, 4, 3, 3, 2, 1 };
 
-const static int g_pSuccessRate[10] = { 5, 5, 5, 5, 4, 4, 3, 3, 2, 1 };
-
-const static unsigned int dwEFParam[49] =
+inline constexpr unsigned int dwEFParam[49] =
 {
   18u,
   1u,
@@ -162,7 +130,7 @@ const static unsigned int dwEFParam[49] =
 };
 
 // Celestial EXP thresholds match progression.go, including the cap.
-const static long long g_pNextLevel_G2[201] =
+inline constexpr long long g_pNextLevel_G2[201] =
 {
   0,
   20000000,
@@ -367,7 +335,7 @@ const static long long g_pNextLevel_G2[201] =
   4020000000
 };
 
-const static long long g_pNextLevel[403] =
+inline constexpr long long g_pNextLevel[403] =
 {
   0,
   500,
@@ -774,60 +742,7 @@ const static long long g_pNextLevel[403] =
   4290000000
 };
 
-const static char g_pItemGrid[8][4][2] =
-{
-	{
-		{01, 00},
-		{00, 00},
-		{00, 00},
-		{00, 00}
-	},
-	{
-		{01, 00},
-		{01, 00},
-		{00, 00},
-		{00, 00}
-
-	},
-	{
-		{01, 00},
-		{01, 00},
-		{01, 00},
-		{00, 00}
-	},
-	{
-		{01, 00},
-		{01, 00},
-		{01, 00},
-		{01, 00}
-	},
-	{
-		{01, 01},
-		{00, 00},
-		{00, 00},
-		{00, 00}
-	},
-	{
-		{01, 01},
-		{01, 01},
-		{00, 00},
-		{00, 00}
-	},
-	{
-		{01, 01},
-		{01, 01},
-		{01, 01},
-		{00, 00}
-	},
-	{
-		{01, 01},
-		{01, 01},
-		{01, 01},
-		{01, 01}
-	}
-};
-
-const static int g_pGroundMask[10][4][6][6] =
+inline constexpr int g_pGroundMask[10][4][6][6] =
 {
   {
 	{

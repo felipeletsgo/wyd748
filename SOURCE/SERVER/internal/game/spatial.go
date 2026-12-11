@@ -129,9 +129,12 @@ func (w *World) nearbyPlayersInGameplaySpace(x, y uint16, radius int, space stri
 	return result
 }
 
-// hasNearbyPlayerInGameplaySpace answers the activation question without
-// building the temporary []Player used by target-selection callers. Filters
-// and exact Chebyshev radius intentionally match nearbyPlayersInGameplaySpace.
+func playerPresentInWorld(p *Player) bool {
+	return p != nil && p.InWorld && p.Char != nil
+}
+
+// hasNearbyPlayerInGameplaySpace checks presence for mob activation without
+// building a player slice. Dead and hidden players still count as present.
 func (w *World) hasNearbyPlayerInGameplaySpace(x, y uint16, radius int, space string) bool {
 	if radius < 0 {
 		return false
@@ -139,7 +142,6 @@ func (w *World) hasNearbyPlayerInGameplaySpace(x, y uint16, radius int, space st
 	space = strings.TrimSpace(space)
 	cx, cy := int(x)/spatialCellSize, int(y)/spatialCellSize
 	cr := radius/spatialCellSize + 1
-	now := w.now()
 	for yy := cy - cr; yy <= cy+cr; yy++ {
 		for xx := cx - cr; xx <= cx+cr; xx++ {
 			if xx < 0 || yy < 0 {
@@ -149,7 +151,7 @@ func (w *World) hasNearbyPlayerInGameplaySpace(x, y uint16, radius int, space st
 				// Reject by exact distance first (W6/P7). The runtime lookup can
 				// scan every item instance; its index repair is only a cache.
 				if p != nil && chebyshev(x, y, p.X, p.Y) <= radius &&
-					validMobTargetAt(p, now) && w.gameplaySpaceForPlayer(p) == space {
+					playerPresentInWorld(p) && w.gameplaySpaceForPlayer(p) == space {
 					return true
 				}
 			}
@@ -203,7 +205,7 @@ func (w *World) recomputeMobActiveIn(m *Mob, neighborhood *activationNeighborhoo
 		// Instance content never acquires outside players. Check membership
 		// and the room area, not just spatial proximity.
 		awake = w.instanceMobHasNearbyMember(m, mobActivationRange) ||
-			w.nightmareProtectorTarget(m, mobActivationRange) != nil || w.hellGateMarchTarget(m) != nil
+			w.nightmareProtectorTarget(m, mobInstanceCombatRange) != nil || w.hellGateMarchTarget(m) != nil
 	} else if !awake && neighborhood != nil {
 		awake = w.hasNearbyPublicPlayer(neighborhood, m.X, m.Y, mobActivationRange)
 	} else if !awake {
@@ -230,7 +232,7 @@ func (w *World) recomputeMobsNearCell(key uint32, radius int) {
 	cr := radius/spatialCellSize + 1
 	// One window covers every activation scan of a mob in these cells.
 	neighborhood := &w.activationScratch
-	neighborhood.reset(cx, cy, cr+mobActivationRange/spatialCellSize+1, w.now())
+	neighborhood.reset(cx, cy, cr+mobActivationRange/spatialCellSize+1)
 	for yy := cy - cr; yy <= cy+cr; yy++ {
 		for xx := cx - cr; xx <= cx+cr; xx++ {
 			if xx < 0 || yy < 0 {

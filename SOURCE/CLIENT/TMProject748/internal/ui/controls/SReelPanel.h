@@ -16,7 +16,7 @@ public:
 
 public:
     SPanel* m_pGamBleReel[3][22];
-    SPanel* m_pGamBleBox[2][9];
+    SPanel* m_pGamBleBox[9];
     SPanel* m_pJACKPOTCOUNT[10];
     SPanel* m_pJACKPOTBG;
     bool m_bGamBleBox[9];
@@ -25,11 +25,6 @@ public:
     int m_StopPos[3];
     unsigned int m_dwOldServerTime;
     unsigned int m_dwStopTime;
-    int m_bResult;
-    unsigned int m_dwAutoTime;
-    unsigned int m_dwBoxAniTime;
-    int m_nPresent;
     TMVector2 m_vSize;
     int m_nPitch;
-    unsigned int m_dwBatCoin;
 };

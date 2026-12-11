@@ -19,7 +19,7 @@ TMEffectStart::TMEffectStart(TMVector3 vecPosition, int nType, TMHuman* pOwner) 
     if (m_nType == 4)
         m_dwLifeTime = 0;
 
-    m_dwStartTime = g_pTimerManager->GetServerTime();
+    m_ageClock.Start(g_pTimerManager->GetServerTime());
     m_pOwner = pOwner;
 
     if (!m_nType)
@@ -81,10 +81,11 @@ int TMEffectStart::FrameMove(unsigned int dwServerTime)
 {
     dwServerTime = g_pTimerManager->GetServerTime();
     IsVisible();
+    const auto age = m_ageClock.Advance(dwServerTime);
     if (m_dwLifeTime)
-        m_fProgress = (float)(dwServerTime - m_dwStartTime) / (float)m_dwLifeTime;
+        m_fProgress = static_cast<float>(age) / static_cast<float>(m_dwLifeTime);
     else
-        m_fProgress = (float)((dwServerTime - m_dwStartTime) % 2000) / 2000.0f;
+        m_fProgress = effect_timing::CycleProgress(static_cast<unsigned int>(age), 2000);
 
     if (m_fProgress <= 1.0f)
     {

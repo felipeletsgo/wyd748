@@ -47,7 +47,7 @@ passwords and chat are never written by this diagnostic.
 | 6481 | Combine | Advanced composition variant. |
 | 6512 | Restore System | Item restoration panel. |
 | 8705 | Emotes | Smile/heart/star selector. |
-| 8961 | Toto/game time | Game-number and timed purchase panel. |
+| 8961 | Toto/game time | Kept hidden by field initialization. |
 | 12288 | Server/channel selection | Must not remain open after entering the world. |
 | 12544 | Coordinate teleport | Internal coordinate teleport dialog. |
 
@@ -76,6 +76,8 @@ The Jackpot window accepts bets from 1,000 to 1,000,000 gold in steps of
 10% of the wager to the jackpot after the server commits the result.
 The window displays the last jackpot total received from the server.
 The reel symbols and line highlights scale with the frame.
+The frame sits ten logical pixels right of center. The bet caption and
+amount keep separate bounds when the UI scale changes.
 
 See the [Jackpot contract](../../.agents/research/client748/flows/ui/gamble-jackpot.md).
 
@@ -140,16 +142,35 @@ scrolling, close/reopen, EN/PT readability, changed resolutions and `/srv`.
 ## Input and HUD behavior
 
 Changing the focused edit or ending IME composition clears pending composition.
+Use the bound window to acquire the IME context and send its startup notification.
+Preserve sentence mode on a successful conversion query. Release the context
+after either result.
 Button release consumes the press before the click interval check.
 The scrollbar uses the last viewport position, including an attached editor.
 Resizing chat with Plus recalculates this position.
+The chat flood check compares an attempt with the fourth previous submission
+when the history has four entries. An attempt within four seconds is blocked.
 
 Enter in the numeric editor and a click on OK can submit the active prompt.
 Navigation and editing events in the editor do not submit it.
 
+The guild promotion prompt requires the container, shared panel, caption,
+and editor before it captures the target. Its dimming background is optional.
+The three promotion buttons use the sub-leader caption in the active locale.
+Local experience notices use the chat list when present. Editor reset and
+focus cleanup still work when that list is absent.
+[Optional control checks](../bug-register.md#validation-for-optional-chat-and-guild-controls)
+
+The warehouse checks NPC range before opening. A distant click shows the
+localized approach notice. Leaving range closes the open warehouse.
+[Visual follow-up](../bug-register.md#local-visual-audit-follow-up-2026-12-09)
+
 The buff tooltip retains its text mask during steady hover. Stat buttons use
 elapsed time for the existing 1,500 ms hold delay and 100 ms repeat interval.
 See the [input and HUD evidence](../bug-register.md#input-controls-and-field-hud-evidence).
+
+The hold-point field uses the English number format when its locale row is
+empty. Party and drop captions reserve space for the locale row and values.
 
 ## Verification rule
 
@@ -181,7 +202,7 @@ C.C./consumable ownership.
 | Q/W/E; V; F11 | Potion, mount feed and recall-item handlers are bound. F11 searches the native 9x7 Carry grid for volatile effect 11. Actual inventory/server results are unverified. |
 | C/I/S; P; M | Character, inventory, skills, party and minimap handlers are present. |
 | A / D | Release 7.48.101 keeps A for C.C. and assigns D to the owner-requested [drop search](../protocol/drop-list.md). C.C. controls remain available in their panel. |
-| R; T; N; Tab | Run, autoattack, names and camera handlers are present; Toto focus can consume Tab first. |
+| R, T, N, Tab | Run, autoattack, name display, and camera handlers are present. |
 | Grave | No grave-character PK binding found; `OnKeyPK` currently accepts K/k. |
 | Plus | `OnKeyPlus` resizes chat. Its down-arrow scale correction is described in the [UI2 scrollbar record](port-748.md#ui2-vertical-scrollbar-2026-10-13). |
 | PageUp/PageDown | Corrected from native `FUN_00454763` and visibility getter `FUN_0040c0f0`: scroll the message list when its panel is visible, otherwise chat; scroll only a visible list with a scrollbar. Focused editable controls keep priority. Real-client execution pending. |

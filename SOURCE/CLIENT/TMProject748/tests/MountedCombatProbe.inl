@@ -3,6 +3,7 @@
 #include "../../ui/controls/SEditableText.h"
 #include "../../application/SkillRequestPolicy.h"
 #include "ResourceControl.h"
+#include <memory>
 #include <share.h>
 namespace {
 void RunLocalGameplayProbe(TMScene* scene)
@@ -63,7 +64,8 @@ bool IsCombatProbe()
 
 void CombatReceipt(const char* action, int skill, unsigned actor, unsigned target, int value, int mount)
 {
-    static FILE* file = []() -> FILE* {
+    using ReceiptFile = std::unique_ptr<FILE, decltype(&std::fclose)>;
+    static const ReceiptFile file([]() -> FILE* {
         const wchar_t* path = _wgetenv(L"WYD_QA_RENDER_RECEIPT");
         const char* session = getenv("WYD_QA_RENDER_SESSION");
         if (!path || !session) return nullptr;
@@ -71,10 +73,10 @@ void CombatReceipt(const char* action, int skill, unsigned actor, unsigned targe
         if (!stream) return nullptr;
         fprintf(stream, "session\t%s\n", session);
         return stream;
-    }();
+    }(), &std::fclose);
     if (!file) return;
-    fprintf(file, "%llu\t%s\t%d\t%u\t%u\t%d\t%d\n", GetTickCount64(), action, skill, actor, target, value, mount);
-    fflush(file);
+    std::fprintf(file.get(), "%llu\t%s\t%d\t%u\t%u\t%d\t%d\n", GetTickCount64(), action, skill, actor, target, value, mount);
+    std::fflush(file.get());
 }
 
 void RunCombatProbe(TMScene* scene)

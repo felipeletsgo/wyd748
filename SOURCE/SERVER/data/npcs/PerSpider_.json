@@ -1,5 +1,6 @@
 {
   "name": "PerSpider_",
+  "displayName": "PerSpider",
   "tipo": "monstro",
   "equip": {
     "rosto": {
@@ -151,7 +152,7 @@
       ]
     },
     {
-      "index": 412
+      "index": 419
     },
     {
       "index": 697
@@ -407,7 +408,7 @@
       "index": 0
     },
     {
-      "index": 413
+      "index": 420
     },
     {
       "index": 0

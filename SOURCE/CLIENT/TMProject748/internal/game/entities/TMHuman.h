@@ -7,8 +7,8 @@
 #include "Enums.h"
 #include "../../application/PendingMoveTarget.h"
 #include "../../application/EffectEmissionClock.h"
+#include <optional>
 #include <mmsystem.h>
-#include <dsound.h> 
 
 
 class SText;
@@ -51,7 +51,7 @@ struct stPunchEvent
 class TMHuman;
 struct stEffectEvent
 {
-    unsigned int dwTime;
+    std::optional<unsigned int> deadline;
     TMVector3 vecTo;
     TMHuman* pTarget;
     short sEffectIndex;
@@ -95,7 +95,6 @@ public:
     int OnPacketMessageWhisper(MSG_MessageWhisper* pMsg);
     int OnPacketUpdateEtc(MSG_STANDARD* pStd);
     int OnPacketUpdateCoin(MSG_STANDARDPARM* pStd);
-    int OnPacketUpdateRMB(MSG_STANDARDPARM* pStd);
     int OnPacketTrade(MSG_Trade* pStd);
     int OnPacketQuitTrade(MSG_STANDARD* pStd);
     int OnPacketCarry(MSG_Carry* pStd);
@@ -106,12 +105,10 @@ public:
     int IsMerchant();
     void Init();
     void SetRace(short sIndex);
-    void UpdateScore(int nGuildLevel);
+    void UpdateScore();
     void SetAnimation(ECHAR_MOTION eMotion, int nLoop);
     void SetColorMaterial();
     void AnimationFrame(int nWalkSndIndex);
-    void LabelPosition();
-    void LabelPosition2();
     void UpdateLabelPosition(bool commonMesh);
     void HideLabel();
     void RenderEffect();
@@ -123,6 +120,7 @@ public:
     void FrameMoveEffect_AvatarHunter();
     void MoveTo(TMVector2 vecPos);
     void MoveAttack(TMHuman* pTarget);
+    bool CanOfferIronSpearSecondaryPlayer(TMHuman& target);
     void MoveGet(TMItem* pTarget);
     void Attack(ECHAR_MOTION eMotion, TMVector2 vecTarget, short sSkillIndex);
     void Attack(ECHAR_MOTION eMotion, TMHuman* pTarget, short cSkillIndex);
@@ -134,7 +132,7 @@ public:
     void CheckWeapon(short sIndexL, short sIndexR);
     void PlayAttackSound(ECHAR_MOTION eMotion, int nLR);
     void PlayPunchedSound(int nType, int nLR);
-    void SetMotion(ECHAR_MOTION eMotion, float fAngle);
+    void SetMotion(ECHAR_MOTION eMotion);
     bool GetRoute(IVector2 vecTarget, int nCount, int bStop, bool groundMove = false);
     void ClearSkillApproach();
     void SetGroundMoveTarget(IVector2 target);
@@ -151,10 +149,9 @@ public:
     void SetPacketEquipItem(unsigned short* sEquip);
     void SetColorItem(char* sEquip2);
     void SetInMiniMap(unsigned int dwCol);
-    void SetSpeed(int bMountDead);
+    void SetSpeed();
     void UpdateGuildName();
     void GetLegType();
-    int GetBloodColor();
     void DelayDelete();
     void SetCharHeight(float fCon);
     int StartKhepraDieEffect();
@@ -169,7 +166,6 @@ public:
     // selected by the last InitObject (citizenship metadata refresh).
     void RefreshMantua();
     int SetCitizenMantle(int BaseSkin);
-    int UnSetCitizenMantle(int BaseSkin);
     int MAutoAttack(TMHuman* pTarget, int mode);
     void SetMountCostume(unsigned int index);
     // Imported KR mounts use full item IDs that cannot be represented by the
@@ -180,6 +176,9 @@ public:
 private:
 	friend class CFrame;
 	friend class TMSkinMesh;
+    void LabelPosition();
+    void LabelPosition2();
+    void FinishLabelVisibility(TMFieldScene& scene, bool targetMob);
 	bool UsesAirMoveMountVisual() const;
 	float MountVisualScale() const;
 	void ClearMountFlames();
@@ -199,13 +198,13 @@ private:
 	void UpdateShadeVisibility(unsigned int& dwServerTime, int& nWalkSndIndex);
     void ClearMouseOver();
 	void FrameMoveSkinMesh(unsigned int& dwServerTime, int& nWalkSndIndex);
+	void RestoreBodySkin(int nCos);
 	// Helpers extracted from TMHuman::InitObject.
 	void InitSkinLookInfo();
 	void InitEyeFireEffects();
 	void InitShadeEffects(TMVector2 position);
 	// Creates m_pMantua when the cape state and costume selector allow a cape.
 	void CreateMantua(int nCos);
-    bool _locationCheck(TMVector2 vec2, int mapX, int mapY);
     int SetHumanCostume();
     void RenderEffect_RudolphCostume(unsigned int dwServerTime);
     void RenderEffect_Khepra(unsigned int dwServerTime);
@@ -252,14 +251,8 @@ public:
     // UpdateScore and the vitals sync read the MP pool before any packet.
     unsigned int m_BigMp = 0;
     unsigned int m_MaxBigMp = 0;
-    unsigned int m_usMP = 0;
     float m_fMaxSpeed;
     float m_fMoveToAngle;
-    float m_fCurrAng;
-    unsigned int m_dwForcedRotMaxTime;
-    unsigned int m_dwForcedRotCurTime;
-    int m_bForcedRotation;
-    char m_cMotionLoopCnt;
     float m_fWantHeight;
     float m_fWantAngle;
     float m_fProgressRate;
@@ -278,7 +271,6 @@ public:
     int m_nClass;
     short m_sHeadIndex;
     short m_sHelmIndex;
-    int m_bCNFMobKill;
     int m_nWillDie;
     int m_nLegType;
     int m_nWeaponTypeIndex;
@@ -286,7 +278,6 @@ public:
     TMVector2 m_vecRouteBuffer[48];
     int m_nMaxRouteIndex;
     int m_nLastRouteIndex;
-    STRUCT_ITEM TempCarry[64]{};
     SText* m_pNameLabel;
     SText* m_pKillLabel;
     SPanel* m_pAutoTradePanel;
@@ -298,13 +289,13 @@ public:
     SProgressBar* m_pProgressBar1;
     SProgressBar* m_pMountHPBar;
     SProgressBar* m_pTitleProgressBar;
-    SProgressBar* m_pTitleProgressBar1;
     SText* m_pTitleNameLabel;
     STRUCT_SCORE m_stScore;
     TMVector3 m_vecOldFire;
     TMVector2 m_vecMoveToPos;
     IVector2 m_vecStartPos;
     IVector2 m_vecTargetPos;
+    IVector2 m_vecReportedMoveTarget{-1, -1};
     IVector2 m_LastSendTargetPos;
     TMVector2 m_vecFromPos;
     TMVector2 m_vecDPosition;
@@ -312,7 +303,6 @@ public:
     TMVector2 m_vecFireTargetPos;
     stPunchEvent m_stPunchEvent;
     stEffectEvent m_stEffectEvent;
-    DS3DBUFFER m_dsBufferParams;
     TMSkillMagicShield* m_pEleStream;
     TMSkillMagicShield* m_pEleStream2;
     TMSkillMagicShield* m_pRescue;
@@ -320,7 +310,6 @@ public:
     TMSkillMagicShield* m_pCancelation;
     TMEffectBillBoard* m_pLightenStorm[2];
     TMShade* m_pShade;
-    TMShade* m_pBlood;
     TMEffectBillBoard2* m_pAurora;
     TMEffectBillBoard2* m_pSkillAmp;
     TMEffectBillBoard2* m_pShadow;
@@ -329,13 +318,10 @@ public:
     TMEffectBillBoard* m_pBraveOverExp;
     TMEffectBillBoard2* m_pbomb;
     TMEffectCharge* m_pLifeDrain;
-    TMEffectCharge* m_pChargeEnergy;
     TMEffectMesh* m_pCriticalArmor;
     TMEffectMeshRotate* m_pSoul[2];
     TMEffectSkinMesh* m_pProtector;
     TMEffectSkinMesh* m_pFamiliar;
-    unsigned int m_dwBreathStartTime;
-    unsigned int m_dwBreathLifeTime;
     TMEffectBillBoard* m_pEyeFire[7];
     TMEffectBillBoard* m_pEyeFire2[7];
     TMEffectMeshRotate* m_pRotateBone[7];
@@ -352,19 +338,15 @@ public:
     unsigned int m_dwMoveToTime;
     unsigned int m_dwStartMoveTime;
     unsigned int m_dwDeadTime;
-    unsigned int m_dwStartDie;
     unsigned int m_dwStartAnimationTime;
     unsigned int m_dwWaterTime;
     unsigned int m_dwStartChatMsgTime;
     unsigned int m_dwLastMagicShield;
     unsigned int m_dwLastCancelTime;
-    unsigned int m_dwLastSpeedUp;
     unsigned int m_dwLastLighten = 0;
     unsigned int m_dwChatDelayTime;
     unsigned int m_dwLastDummyTime;
     unsigned int m_dwLastWaste;
-    unsigned int m_dwLastbomb;
-    unsigned int m_dwLastbombCheck;
     unsigned int m_dwLastDFire;
     unsigned int m_dwLastHaste;
     unsigned int m_dwLastDustTime;
@@ -407,7 +389,6 @@ public:
     char m_cFreeze;
     char m_cPunish;
     char m_cSlowSlash;
-    char m_cPowerUp;
     char m_cSpeedUp;
     char m_cSpeedDown;
     char m_cShield;
@@ -420,7 +401,6 @@ public:
     char m_cProtector;
     char m_cShadow;
     char m_cDodge;
-    char m_cLifeDrain;
     char m_cEnchant;
     char m_cHuntersVision;
     char m_cOverExp;
@@ -431,11 +411,7 @@ public:
     char m_cCantAttk = 0;
     int m_bSkillBlack;
     char m_DilpunchJewel;
-    char m_MoonlightJewel;
     char m_JewelGlasses;
-    char m_BloodJewel;
-    char m_RedJewel;
-    char m_cGodCos;
     char m_cImmunity;
     char m_cManaControl;
     char m_cArmorClass;
@@ -483,7 +459,6 @@ public:
     int m_bStartAvatarEffect;
     char m_c8thSkill;
     stGuildMarkInfo m_stGuildMark{};
-    int m_bUsed;
     int m_bIgnoreHeight;
     TMVector2 m_vecAirMove;
     // Server time of the last portal; zero means no C.C. pause.

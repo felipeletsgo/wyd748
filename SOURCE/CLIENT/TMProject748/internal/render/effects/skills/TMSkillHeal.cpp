@@ -1,18 +1,17 @@
 #include "pch.h"
 #include "TMSkillHeal.h"
+#include "EffectTiming.h"
 #include "TMObject.h"
 #include "TMGlobal.h"
 #include "TMEffectParticle.h"
 #include "TMShade.h"
 
-TMSkillHeal::TMSkillHeal(TMVector3 vecPosition, int nType, TMObject* pOwner) :
+TMSkillHeal::TMSkillHeal(TMVector3 vecPosition, int, TMObject* pOwner) :
 	TMEffect()
 {
-	m_nType = nType;
 	m_vecPosition = vecPosition;
 	m_dwStartTime = g_pTimerManager->GetServerTime();
 	m_dwLifeTime = 2000;
-	m_dwLastTime = 0;
 	m_pOwner = pOwner;
 
 	int nCount = 12;
@@ -63,7 +62,7 @@ int TMSkillHeal::FrameMove(unsigned int dwServerTime)
 	if (!UpdateVisibility())
 		return 0;
 
-	if (static_cast<float>(dwServerTime - m_dwStartTime) / static_cast<float>(m_dwLifeTime) > 1.0f)
+	if (effect_timing::LifetimeExceeded(dwServerTime, m_dwStartTime, m_dwLifeTime))
 		g_pObjectManager->DeleteObject(this);
 
 	return 1;

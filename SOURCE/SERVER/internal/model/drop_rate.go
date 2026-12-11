@@ -1,5 +1,39 @@
 package model
 
+import "strings"
+
+// LaunchCarryDropIndex projects ordinary carry drops. Boss and event reward
+// tables use their own paths. Resolve mount level from the adult item.
+func LaunchCarryDropIndex(npc *NPCDef, items map[uint16]ItemDef, index uint16) uint16 {
+	switch index {
+	case 412, 413, 4141:
+		runeTrack := strings.HasPrefix(npc.Name, "RT_") || npc.Name == "HellAmonChief"
+		colosseum := strings.HasPrefix(npc.Name, "COL_")
+		if npc.Name == "HG_Lich" || npc.CombatRole == "boss" && !runeTrack && !colosseum {
+			return index
+		}
+		if index == 412 {
+			return 419
+		}
+		return 420
+	}
+
+	const mountEssenceBase = 2390
+	var mountType int
+	switch {
+	case IsMountEgg(index):
+		mountType = MountType(index)
+	case index >= mountEssenceBase && index < mountEssenceBase+MountTypeCount:
+		mountType = int(index - mountEssenceBase)
+	default:
+		return index
+	}
+	if items[MountAdultBase+uint16(mountType)].ReqLevel > 200 {
+		return 0
+	}
+	return index
+}
+
 // DropRateForSlot applies the historical MobKilled.cpp level-band adjustments
 // (MobKilled.cpp:2359+) to a monster carry slot's base rate. A kill drops the
 // slot when guaranteed is true, when rate is zero, or when rand()%rate == 0;

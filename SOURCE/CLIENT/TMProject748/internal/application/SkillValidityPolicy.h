@@ -20,19 +20,15 @@ constexpr bool IsSpecialSkillLearned(int index, unsigned int learned0)
     return index >= 96 && index < 104 && HasBit(learned0, index - 72);
 }
 
-// A09-05: the former gate accepted every index outside 0..95, including
-// unlearned special skills and indexes beyond g_pSpell. Class skills 0..95
-// still require the class tree and its learned bit. Indexes 104..247 keep the
-// inherited newer-base acceptance; the server rejects what it does not own.
+// The server catalog admits class and special skills from 0 through 103.
+// The client spell table also holds rows used outside player casting.
 constexpr bool IsValidClassSkill(int index, int mobClass, unsigned int learned0)
 {
-    if (index < 0 || index >= kSpellTableSize)
+    if (index < 0)
         return false;
     if (index < 96)
         return index / 24 == mobClass && HasBit(learned0, index % 24);
-    if (index < 104)
-        return IsSpecialSkillLearned(index, learned0);
-    return true;
+    return IsSpecialSkillLearned(index, learned0);
 }
 
 // Unchanged decision of IsValidSkill with bounded shifts. Indexes 232..246 had

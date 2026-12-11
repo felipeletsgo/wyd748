@@ -1,8 +1,7 @@
 #pragma once
 
 #include "TMEffect.h"
-
-class TMMesh;
+#include "EffectTiming.h"
 
 // Efeito baseado em mesh com cor, escala e rotação próprias. A malha apontada
 // é obtida do sistema de recursos; a instância não é sua proprietária.
@@ -19,9 +18,6 @@ public:
     int IsVisible() override;
 
 public:
-    // m_pMesh pode ser nulo se o recurso não carregar; consumidores devem usar
-    // IsVisible/Render em vez de assumir que a malha está disponível.
-    TMMesh* m_pMesh;
     int m_nMeshIndex;
     unsigned int m_dwColor;
     float m_fAngle;
@@ -35,10 +31,13 @@ public:
     char m_cShine;
     char m_cUScroll;
     unsigned int m_dwLifeTime;
-    unsigned int m_dwCreateTime;
     unsigned int m_dwCycleTime;
     unsigned int m_dwA;
     unsigned int m_dwR;
     unsigned int m_dwG;
     unsigned int m_dwB;
+
+private:
+    bool IsInVisibleSector() const;
+    effect_timing::AgeClock m_ageClock;
 };

@@ -1,0 +1,3575 @@
+
+// Lich_Crunt | (2372, 3924) -> (2372, 3924) | Imported former channel 1 group: source label 5152, template Lich_Crunt.
+# [5152]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	Leader:		Lich_Crunt
+	StartX:		2372
+	StartY:		3924
+	StartWait:	10
+	DestX:		2372
+	DestY:		3924
+	DestWait:	10
+
+// Lich_Vatama | (2378, 3928) -> (2378, 3928) | Imported former channel 1 group: source label 5153, template Lich_Vatama.
+# [5153]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	Leader:		Lich_Vatama
+	StartX:		2378
+	StartY:		3928
+	StartWait:	10
+	DestX:		2378
+	DestY:		3928
+	DestWait:	10
+
+// Lich_Crunt | (2372, 3940) -> (2372, 3940) | Imported former channel 1 group: source label 5154, template Lich_Crunt.
+# [5154]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	Leader:		Lich_Crunt
+	StartX:		2372
+	StartY:		3940
+	StartWait:	10
+	DestX:		2372
+	DestY:		3940
+	DestWait:	10
+
+// Lich_Vatama | (2378, 3936) -> (2378, 3936) | Imported former channel 1 group: source label 5155, template Lich_Vatama.
+# [5155]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	Leader:		Lich_Vatama
+	StartX:		2378
+	StartY:		3936
+	StartWait:	10
+	DestX:		2378
+	DestY:		3936
+	DestWait:	10
+
+
+// Kefra (2372, 3932). The weekly defeat state gates this generator.
+# [3856]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	Leader:		Kefra
+	RouteType:	2
+	StartX:		2372
+	StartY:		3932
+	DestX:		2372
+	DestY:		3932
+	DestRange:	2
+	DestWait:	10
+
+// Kefra dungeon (Kefra hall) | Template: CepraGuard@
+#	[ 397]
+	MinuteGenerate:	-1
+	MaxNumMob:	4
+	Leader:	CepraGuard@
+	Follower:	CepraGuard
+	RouteType:	2
+	StartX:	2368
+	StartY:	3940
+	Segment1X:	2373
+	Segment1Y:	3945
+	Segment2X:	2367
+	Segment2Y:	3949
+	Segment3X:	2362
+	Segment3Y:	3944
+	DestX:	2368
+	DestY:	3940
+
+
+// Kefra dungeon (Kefra hall) | Template: CepraGuard@
+#	[ 398]
+	MinuteGenerate:	-1
+	MaxNumMob:	4
+	Leader:	CepraGuard@
+	Follower:	CepraGuard
+	RouteType:	2
+	StartX:	2356
+	StartY:	3930
+	Segment1X:	2352
+	Segment1Y:	3933
+	Segment2X:	2348
+	Segment2Y:	3927
+	Segment3X:	2352
+	Segment3Y:	3924
+	DestX:	2356
+	DestY:	3940
+
+
+// Kefra dungeon (Kefra hall) | Template: CepraGuard@
+#	[ 399]
+	MinuteGenerate:	-1
+	MaxNumMob:	4
+	Leader:	CepraGuard@
+	Follower:	CepraGuard
+	RouteType:	2
+	StartX:	2361
+	StartY:	3916
+	StartRange:	2
+	StartWait:	2
+	Segment1X:	2364
+	Segment1Y:	3911
+	Segment1Range:	2
+	Segment1Wait:	2
+	Segment2X:	2357
+	Segment2Y:	3908
+	Segment2Range:	2
+	Segment2Wait:	2
+	Segment3X:	2351
+	Segment3Y:	3913
+	Segment3Range:	2
+	DestX:	2361
+	DestY:	3916
+	DestRange:	2
+	DestWait:	2
+
+
+// Kefra dungeon (Kefra hall) | Template: CepraGuard@
+#	[ 400]
+	MinuteGenerate:	-1
+	MaxNumMob:	4
+	Leader:	CepraGuard@
+	Follower:	CepraGuard
+	RouteType:	2
+	StartX:	2376
+	StartY:	3920
+	Segment1X:	2382
+	Segment1Y:	3920
+	Segment2X:	2383
+	Segment2Y:	3914
+	Segment3X:	2376
+	Segment3Y:	3915
+	DestX:	2376
+	DestY:	3920
+
+
+// Kefra dungeon (Kefra hall) | Template: CepraGuard@
+#	[ 401]
+	MinuteGenerate:	-1
+	MaxNumMob:	4
+	Leader:	CepraGuard@
+	Follower:	CepraGuard
+	RouteType:	2
+	StartX:	2356
+	StartY:	3940
+	Segment1X:	2351
+	Segment1Y:	3940
+	Segment2X:	2351
+	Segment2Y:	3950
+	Segment3X:	2358
+	Segment3Y:	3945
+	DestX:	2356
+	DestY:	3940
+
+
+// Kefra dungeon (Kefra hall) | Template: CepraGuard@
+#	[ 402]
+	MinuteGenerate:	-1
+	MaxNumMob:	4
+	Leader:	CepraGuard@
+	Follower:	CepraGuard
+	RouteType:	2
+	StartX:	2372
+	StartY:	3944
+	StartRange:	2
+	StartWait:	2
+	Segment1X:	2367
+	Segment1Y:	3947
+	Segment1Range:	2
+	Segment1Wait:	2
+	Segment2X:	2377
+	Segment2Y:	3950
+	Segment2Range:	2
+	Segment2Wait:	2
+	Segment3X:	2379
+	Segment3Y:	3945
+	Segment3Range:	2
+	DestX:	2372
+	DestY:	3944
+	DestRange:	2
+	DestWait:	2
+
+
+// Kefra dungeon (Kefra hall) | Template: CepraGuard@
+#	[ 403]
+	MinuteGenerate:	-1
+	MaxNumMob:	4
+	Leader:	CepraGuard@
+	Follower:	CepraGuard
+	RouteType:	2
+	StartX:	2381
+	StartY:	3935
+	StartRange:	2
+	StartWait:	2
+	Segment1X:	2387
+	Segment1Y:	3940
+	Segment2X:	2381
+	Segment2Y:	3947
+	Segment3X:	2375
+	Segment3Y:	3941
+	DestX:	2381
+	DestY:	3935
+
+
+// Kefra dungeon (Kefra hall) | Template: CepraGuard@
+#	[ 404]
+	MinuteGenerate:	-1
+	MaxNumMob:	4
+	Leader:	CepraGuard@
+	Follower:	CepraGuard
+	RouteType:	2
+	StartX:	2376
+	StartY:	3930
+	Segment1X:	2381
+	Segment1Y:	3932
+	Segment2X:	2381
+	Segment2Y:	3942
+	Segment3X:	2373
+	Segment3Y:	3940
+	DestX:	2376
+	DestY:	3920
+
+
+// Kefra dungeon (Kefra hall) | Template: CepraGuard@
+#	[ 405]
+	MinuteGenerate:	-1
+	MaxNumMob:	4
+	Leader:	CepraGuard@
+	Follower:	CepraGuard
+	RouteType:	2
+	StartX:	2366
+	StartY:	3920
+	Segment1X:	2377
+	Segment1Y:	3917
+	Segment2X:	2370
+	Segment2Y:	3908
+	Segment3X:	2360
+	Segment3Y:	3918
+	DestX:	2366
+	DestY:	3920
+
+
+// Kefra dungeon (Kefra hall) | Template: CepraGuard@
+#	[ 406]
+	MinuteGenerate:	-1
+	MaxNumMob:	4
+	Leader:	CepraGuard@
+	Follower:	CepraGuard
+	RouteType:	2
+	StartX:	2360
+	StartY:	3944
+	StartRange:	2
+	StartWait:	2
+	Segment1X:	2355
+	Segment1Y:	3948
+	Segment2X:	2347
+	Segment2Y:	3945
+	Segment3X:	2355
+	Segment3Y:	3945
+	DestX:	2360
+	DestY:	3944
+
+
+// Kefra dungeon (Kefra hall) | Template: CepraGuard@
+#	[ 407]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	Leader:	CepraGuard@
+	Follower:	CepraGuard
+	RouteType:	2
+	StartX:	2351
+	StartY:	3935
+	StartRange:	2
+	StartWait:	2
+	Segment1X:	2344
+	Segment1Y:	3939
+	Segment1Range:	2
+	Segment1Wait:	2
+	Segment2X:	2352
+	Segment2Y:	3947
+	Segment2Range:	2
+	Segment2Wait:	2
+	Segment3X:	2358
+	Segment3Y:	3946
+	Segment3Range:	2
+	DestX:	2351
+	DestY:	3935
+	DestRange:	2
+	DestWait:	2
+
+
+// Kefra dungeon (Kefra hall) | Template: CepraGuard@
+#	[ 408]
+	MinuteGenerate:	-1
+	MaxNumMob:	4
+	Leader:	CepraGuard@
+	Follower:	CepraGuard
+	RouteType:	2
+	StartX:	2381
+	StartY:	3925
+	StartRange:	2
+	StartWait:	2
+	Segment1X:	2385
+	Segment1Y:	3933
+	Segment2X:	2389
+	Segment2Y:	3925
+	Segment3X:	2383
+	Segment3Y:	3920
+	DestX:	2381
+	DestY:	3925
+
+
+// Kefra dungeon (Kefra hall) | Template: CepraGuard@
+#	[ 409]
+	MinuteGenerate:	-1
+	MaxNumMob:	4
+	Leader:	CepraGuard@
+	Follower:	CepraGuard
+	RouteType:	2
+	StartX:	2364
+	StartY:	3940
+	Segment1X:	2356
+	Segment1Y:	3940
+	Segment2X:	2356
+	Segment2Y:	3920
+	Segment3X:	2376
+	Segment3Y:	3920
+	DestX:	2376
+	DestY:	3940
+
+
+// Kefra dungeon (Kefra hall) | Template: CepraGuard@
+#	[ 410]
+	MinuteGenerate:	-1
+	MaxNumMob:	4
+	Leader:	CepraGuard@
+	Follower:	CepraGuard
+	RouteType:	2
+	StartX:	2376
+	StartY:	3940
+	Segment1X:	2356
+	Segment1Y:	3940
+	Segment2X:	2356
+	Segment2Y:	3920
+	Segment3X:	2376
+	Segment3Y:	3920
+	DestX:	2376
+	DestY:	3940
+
+
+// Kefra dungeon (Kefra hall) | Template: CepraGuard@
+#	[ 411]
+	MinuteGenerate:	-1
+	MaxNumMob:	4
+	Leader:	CepraGuard@
+	Follower:	CepraGuard
+	RouteType:	2
+	StartX:	2371
+	StartY:	3916
+	StartRange:	2
+	StartWait:	2
+	Segment1X:	2351
+	Segment1Y:	3916
+	Segment2X:	2351
+	Segment2Y:	3944
+	Segment3X:	2381
+	Segment3Y:	3944
+	DestX:	2381
+	DestY:	3916
+
+
+// Kefra dungeon (Kefra hall) | Template: CepraGuard@
+#	[ 412]
+	MinuteGenerate:	-1
+	MaxNumMob:	4
+	Leader:	CepraGuard@
+	Follower:	CepraGuard
+	RouteType:	2
+	StartX:	2351
+	StartY:	3925
+	StartRange:	2
+	StartWait:	2
+	Segment1X:	2347
+	Segment1Y:	3932
+	Segment2X:	2344
+	Segment2Y:	3924
+	Segment3X:	2351
+	Segment3Y:	3917
+	DestX:	2351
+	DestY:	3916
+
+
+// Kefra dungeon (Kefra hall) | Template: CepraGuard@
+#	[ 413]
+	MinuteGenerate:	-1
+	MaxNumMob:	4
+	Leader:	CepraGuard@
+	Follower:	CepraGuard
+	RouteType:	2
+	StartX:	2356
+	StartY:	3920
+	Segment1X:	2355
+	Segment1Y:	3912
+	Segment2X:	2348
+	Segment2Y:	3911
+	Segment3X:	2356
+	Segment3Y:	3940
+	DestX:	2351
+	DestY:	3923
+
+
+
+// FunerSeamer | (2286, 4064) -> (2286, 4064) | Kefra dungeon (left entrance) | Template: FunerSeamer
+#	[4976]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerSeamer
+	Follower:	FunerSeamer
+	RouteType:	2
+	StartX:	2286
+	StartY:	4064
+	StartRange:	3
+	StartWait:	9
+	DestX:	2286
+	DestY:	4064
+
+// FunerSeamer | (2270, 4066) -> (2270, 4066) | Kefra dungeon (left entrance) | Template: FunerSeamer
+#	[4977]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerSeamer
+	Follower:	FunerSeamer
+	RouteType:	2
+	StartX:	2270
+	StartY:	4066
+	StartRange:	3
+	StartWait:	9
+	DestX:	2270
+	DestY:	4066
+
+// FunerSeamer | (2258, 4068) -> (2258, 4068) | Kefra dungeon (left entrance) | Template: FunerSeamer
+#	[4978]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerSeamer
+	Follower:	FunerSeamer
+	RouteType:	2
+	StartX:	2258
+	StartY:	4068
+	StartRange:	3
+	StartWait:	9
+	DestX:	2258
+	DestY:	4068
+
+// FunerSeamer@ | (2246, 4062) -> (2246, 4062) | Kefra dungeon (left entrance) | Template: FunerSeamer@
+#	[4979]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerSeamer@
+	Follower:	FunerSeamer@
+	RouteType:	2
+	StartX:	2246
+	StartY:	4062
+	StartRange:	3
+	StartWait:	9
+	DestX:	2246
+	DestY:	4062
+
+// FunerMomenter | (2228, 4068) -> (2228, 4068) | Kefra dungeon (left entrance) | Template: FunerMomenter
+#	[4980]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerMomenter
+	Follower:	FunerMomenter
+	RouteType:	2
+	StartX:	2228
+	StartY:	4068
+	StartRange:	3
+	StartWait:	9
+	DestX:	2228
+	DestY:	4068
+
+// FunerSeamer | (2236, 4064) -> (2236, 4064) | Kefra dungeon (left entrance) | Template: FunerSeamer
+#	[4981]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerSeamer
+	Follower:	FunerSeamer
+	RouteType:	2
+	StartX:	2236
+	StartY:	4064
+	StartRange:	3
+	StartWait:	9
+	DestX:	2236
+	DestY:	4064
+
+// GrubSwarm | (2216, 4046) -> (2216, 4046) | Kefra dungeon (left entrance) | Template: GrubSwarm
+#	[4982]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	3
+	Leader:	GrubSwarm
+	Follower:	GrubSwarm
+	RouteType:	2
+	StartX:	2216
+	StartY:	4046
+	StartRange:	3
+	StartWait:	9
+	DestX:	2216
+	DestY:	4046
+
+// GrubSwarm | (2202, 4046) -> (2202, 4046) | Kefra dungeon (left entrance) | Template: GrubSwarm
+#	[4983]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	3
+	Leader:	GrubSwarm
+	Follower:	GrubSwarm
+	RouteType:	2
+	StartX:	2202
+	StartY:	4046
+	StartRange:	3
+	StartWait:	9
+	DestX:	2202
+	DestY:	4046
+
+// GrubSwarm | (2218, 4036) -> (2218, 4036) | Kefra dungeon (left entrance) | Template: GrubSwarm
+#	[4984]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	3
+	Leader:	GrubSwarm
+	Follower:	GrubSwarm
+	RouteType:	2
+	StartX:	2218
+	StartY:	4036
+	StartRange:	3
+	StartWait:	9
+	DestX:	2218
+	DestY:	4036
+
+// GrubSwarm | (2204, 4036) -> (2204, 4036) | Kefra dungeon (left entrance) | Template: GrubSwarm
+#	[4985]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	3
+	Leader:	GrubSwarm
+	Follower:	GrubSwarm
+	RouteType:	2
+	StartX:	2204
+	StartY:	4036
+	StartRange:	3
+	StartWait:	9
+	DestX:	2204
+	DestY:	4036
+
+// FunerSeamer | (2276, 4048) -> (2276, 4048) | Kefra dungeon (left entrance) | Template: FunerSeamer
+#	[4986]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerSeamer
+	Follower:	FunerSeamer
+	RouteType:	2
+	StartX:	2276
+	StartY:	4048
+	StartRange:	3
+	StartWait:	9
+	DestX:	2276
+	DestY:	4048
+
+// FunerSeamer | (2276, 4036) -> (2276, 4036) | Kefra dungeon (left entrance) | Template: FunerSeamer
+#	[4987]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerSeamer
+	Follower:	FunerSeamer
+	RouteType:	2
+	StartX:	2276
+	StartY:	4036
+	StartRange:	3
+	StartWait:	9
+	DestX:	2276
+	DestY:	4036
+
+// FunerSeamer | (2256, 4046) -> (2256, 4046) | Kefra dungeon (left entrance) | Template: FunerSeamer
+#	[4988]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerSeamer
+	Follower:	FunerSeamer
+	RouteType:	2
+	StartX:	2256
+	StartY:	4046
+	StartRange:	3
+	StartWait:	9
+	DestX:	2256
+	DestY:	4046
+
+// FunerSeamer | (2260, 4036) -> (2260, 4036) | Kefra dungeon (left entrance) | Template: FunerSeamer
+#	[4989]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerSeamer
+	Follower:	FunerSeamer
+	RouteType:	2
+	StartX:	2260
+	StartY:	4036
+	StartRange:	3
+	StartWait:	9
+	DestX:	2260
+	DestY:	4036
+
+// FunerMomenter | (2200, 4022) -> (2200, 4022) | Kefra dungeon (left entrance) | Template: FunerMomenter
+#	[4990]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerMomenter
+	Follower:	FunerMomenter
+	RouteType:	2
+	StartX:	2200
+	StartY:	4022
+	StartRange:	3
+	StartWait:	9
+	DestX:	2200
+	DestY:	4022
+
+// FunerSeamer@ | (2202, 4010) -> (2202, 4010) | Kefra dungeon (left entrance) | Template: FunerSeamer@
+#	[4991]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerSeamer@
+	Follower:	FunerSeamer@
+	RouteType:	2
+	StartX:	2202
+	StartY:	4010
+	StartRange:	3
+	StartWait:	9
+	DestX:	2202
+	DestY:	4010
+
+// FunerSeamer | (2218, 4022) -> (2218, 4022) | Kefra dungeon (left entrance) | Template: FunerSeamer
+#	[4992]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerSeamer
+	Follower:	FunerSeamer
+	RouteType:	2
+	StartX:	2218
+	StartY:	4022
+	StartRange:	3
+	StartWait:	9
+	DestX:	2218
+	DestY:	4022
+
+// FunerMomenter | (2216, 4010) -> (2216, 4010) | Kefra dungeon (left entrance) | Template: FunerMomenter
+#	[4993]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerMomenter
+	Follower:	FunerMomenter
+	RouteType:	2
+	StartX:	2216
+	StartY:	4010
+	StartRange:	3
+	StartWait:	9
+	DestX:	2216
+	DestY:	4010
+
+// FunerSeamer | (2272, 4020) -> (2272, 4020) | Kefra dungeon (left entrance) | Template: FunerSeamer
+#	[4994]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerSeamer
+	Follower:	FunerSeamer
+	RouteType:	2
+	StartX:	2272
+	StartY:	4020
+	StartRange:	3
+	StartWait:	9
+	DestX:	2272
+	DestY:	4020
+
+// FunerMomenter | (2276, 4010) -> (2276, 4010) | Kefra dungeon (left entrance) | Template: FunerMomenter
+#	[4995]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerMomenter
+	Follower:	FunerMomenter
+	RouteType:	2
+	StartX:	2276
+	StartY:	4010
+	StartRange:	3
+	StartWait:	9
+	DestX:	2276
+	DestY:	4010
+
+// FunerMomenter | (2254, 4020) -> (2254, 4020) | Kefra dungeon (left entrance) | Template: FunerMomenter
+#	[4996]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerMomenter
+	Follower:	FunerMomenter
+	RouteType:	2
+	StartX:	2254
+	StartY:	4020
+	StartRange:	3
+	StartWait:	9
+	DestX:	2254
+	DestY:	4020
+
+// FunerSeamer | (2260, 4010) -> (2260, 4010) | Kefra dungeon (left entrance) | Template: FunerSeamer
+#	[4997]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerSeamer
+	Follower:	FunerSeamer
+	RouteType:	2
+	StartX:	2260
+	StartY:	4010
+	StartRange:	3
+	StartWait:	9
+	DestX:	2260
+	DestY:	4010
+
+// WriggleSwarm@ | (2274, 3992) -> (2274, 3992) | Kefra dungeon (left entrance) | Template: WriggleSwarm@
+#	[4998]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	3
+	Leader:	WriggleSwarm@
+	Follower:	WriggleSwarm@
+	RouteType:	2
+	StartX:	2274
+	StartY:	3992
+	StartRange:	3
+	StartWait:	9
+	DestX:	2274
+	DestY:	3992
+
+// FunerMomenter | (2258, 3994) -> (2258, 3994) | Kefra dungeon (left entrance) | Template: FunerMomenter
+#	[4999]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerMomenter
+	Follower:	FunerMomenter
+	RouteType:	2
+	StartX:	2258
+	StartY:	3994
+	StartRange:	3
+	StartWait:	9
+	DestX:	2258
+	DestY:	3994
+
+// FunerMomenter + FunerSeamer | (2260, 3982) -> (2260, 3982) | Kefra dungeon (left entrance) | Template: FunerMomenter
+#	[5000]
+	MinuteGenerate:	2
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	FunerMomenter
+	Follower:	FunerSeamer
+	RouteType:	2
+	StartX:	2260
+	StartY:	3982
+	StartRange:	3
+	StartWait:	9
+	DestX:	2260
+	DestY:	3982
+
+// HorizonCropper | (2200, 3994) -> (2200, 3994) | Kefra dungeon (left entrance) | Template: HorizonCropper
+#	[5001]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	HorizonCropper
+	Follower:	HorizonCropper
+	RouteType:	2
+	StartX:	2200
+	StartY:	3994
+	StartRange:	3
+	StartWait:	9
+	DestX:	2200
+	DestY:	3994
+
+// HorizonCropper | (2218, 3994) -> (2218, 3994) | Kefra dungeon (left entrance) | Template: HorizonCropper
+#	[5002]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	HorizonCropper
+	Follower:	HorizonCropper
+	RouteType:	2
+	StartX:	2218
+	StartY:	3994
+	StartRange:	3
+	StartWait:	9
+	DestX:	2218
+	DestY:	3994
+
+// HorizonCropper | (2208, 3982) -> (2208, 3982) | Kefra dungeon (left entrance) | Template: HorizonCropper
+#	[5003]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	HorizonCropper
+	Follower:	HorizonCropper
+	RouteType:	2
+	StartX:	2208
+	StartY:	3982
+	StartRange:	3
+	StartWait:	9
+	DestX:	2208
+	DestY:	3982
+
+// HorizonCropper | (2218, 3984) -> (2218, 3984) | Kefra dungeon (left entrance) | Template: HorizonCropper
+#	[5004]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	HorizonCropper
+	Follower:	HorizonCropper
+	RouteType:	2
+	StartX:	2218
+	StartY:	3984
+	StartRange:	3
+	StartWait:	9
+	DestX:	2218
+	DestY:	3984
+
+// HorizonCropper | (2236, 4046) -> (2236, 4046) | Kefra dungeon (left entrance) | Template: HorizonCropper
+#	[5005]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	HorizonCropper
+	Follower:	HorizonCropper
+	RouteType:	2
+	StartX:	2236
+	StartY:	4046
+	StartRange:	3
+	StartWait:	9
+	DestX:	2236
+	DestY:	4046
+
+// HorizonCropper | (2236, 4022) -> (2236, 4022) | Kefra dungeon (left entrance) | Template: HorizonCropper
+#	[5006]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	HorizonCropper
+	Follower:	HorizonCropper
+	RouteType:	2
+	StartX:	2236
+	StartY:	4022
+	StartRange:	3
+	StartWait:	9
+	DestX:	2236
+	DestY:	4022
+
+// HorizonCropper | (2234, 3996) -> (2234, 3996) | Kefra dungeon (left entrance) | Template: HorizonCropper
+#	[5007]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	HorizonCropper
+	Follower:	HorizonCropper
+	RouteType:	2
+	StartX:	2234
+	StartY:	3996
+	StartRange:	3
+	StartWait:	9
+	DestX:	2234
+	DestY:	3996
+
+// WriggleSwarm | (2236, 4032) -> (2236, 4032) | Kefra dungeon (left entrance) | Template: WriggleSwarm
+#	[5008]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	3
+	Leader:	WriggleSwarm
+	Follower:	WriggleSwarm
+	RouteType:	2
+	StartX:	2236
+	StartY:	4032
+	StartRange:	3
+	StartWait:	9
+	DestX:	2236
+	DestY:	4032
+
+// GrubSwarm | (2236, 4008) -> (2236, 4008) | Kefra dungeon (left entrance) | Template: GrubSwarm
+#	[5009]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	3
+	Leader:	GrubSwarm
+	Follower:	GrubSwarm
+	RouteType:	2
+	StartX:	2236
+	StartY:	4008
+	StartRange:	3
+	StartWait:	9
+	DestX:	2236
+	DestY:	4008
+
+// WriggleSwarm | (2236, 3982) -> (2236, 3982) | Kefra dungeon (left entrance) | Template: WriggleSwarm
+#	[5010]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	3
+	Leader:	WriggleSwarm
+	Follower:	WriggleSwarm
+	RouteType:	2
+	StartX:	2236
+	StartY:	3982
+	StartRange:	3
+	StartWait:	9
+	DestX:	2236
+	DestY:	3982
+
+// HorizonCropper | (2236, 3960) -> (2236, 3960) | Kefra dungeon (left entrance) | Template: HorizonCropper
+#	[5011]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	HorizonCropper
+	Follower:	HorizonCropper
+	RouteType:	2
+	StartX:	2236
+	StartY:	3960
+	StartRange:	3
+	StartWait:	9
+	DestX:	2236
+	DestY:	3960
+
+// HorizonCropper | (2252, 3960) -> (2252, 3960) | Kefra dungeon (left entrance) | Template: HorizonCropper
+#	[5012]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	HorizonCropper
+	Follower:	HorizonCropper
+	RouteType:	2
+	StartX:	2252
+	StartY:	3960
+	StartRange:	3
+	StartWait:	9
+	DestX:	2252
+	DestY:	3960
+
+// HorizonCropper | (2200, 3966) -> (2200, 3966) | Kefra dungeon (left entrance) | Template: HorizonCropper
+#	[5013]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	HorizonCropper
+	Follower:	HorizonCropper
+	RouteType:	2
+	StartX:	2200
+	StartY:	3966
+	StartRange:	3
+	StartWait:	9
+	DestX:	2200
+	DestY:	3966
+
+// FunerSeamer | (2210, 3956) -> (2210, 3956) | Kefra dungeon (left entrance) | Template: FunerSeamer
+#	[5014]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerSeamer
+	Follower:	FunerSeamer
+	RouteType:	2
+	StartX:	2210
+	StartY:	3956
+	StartRange:	3
+	StartWait:	9
+	DestX:	2210
+	DestY:	3956
+
+// FunerMomenter | (2222, 3966) -> (2222, 3966) | Kefra dungeon (left entrance) | Template: FunerMomenter
+#	[5015]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerMomenter
+	Follower:	FunerMomenter
+	RouteType:	2
+	StartX:	2222
+	StartY:	3966
+	StartRange:	3
+	StartWait:	9
+	DestX:	2222
+	DestY:	3966
+
+// FunerSeamer | (2262, 3966) -> (2262, 3966) | Kefra dungeon (left entrance) | Template: FunerSeamer
+#	[5016]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerSeamer
+	Follower:	FunerSeamer
+	RouteType:	2
+	StartX:	2262
+	StartY:	3966
+	StartRange:	3
+	StartWait:	9
+	DestX:	2262
+	DestY:	3966
+
+// FunerSickler | (2252, 3940) -> (2252, 3940) | Kefra dungeon (left entrance) | Template: FunerSickler
+#	[5017]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerSickler
+	Follower:	FunerSickler
+	RouteType:	2
+	StartX:	2252
+	StartY:	3940
+	StartRange:	3
+	StartWait:	9
+	DestX:	2252
+	DestY:	3940
+
+// FunerSeamer | (2228, 3940) -> (2228, 3940) | Kefra dungeon (left entrance) | Template: FunerSeamer
+#	[5018]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerSeamer
+	Follower:	FunerSeamer
+	RouteType:	2
+	StartX:	2228
+	StartY:	3940
+	StartRange:	3
+	StartWait:	9
+	DestX:	2228
+	DestY:	3940
+
+// FunerSickler | (2246, 3926) -> (2246, 3926) | Kefra dungeon (left entrance) | Template: FunerSickler
+#	[5019]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerSickler
+	Follower:	FunerSickler
+	RouteType:	2
+	StartX:	2246
+	StartY:	3926
+	StartRange:	3
+	StartWait:	9
+	DestX:	2246
+	DestY:	3926
+
+// FunerSickler | (2230, 3924) -> (2230, 3924) | Kefra dungeon (left entrance) | Template: FunerSickler
+#	[5020]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerSickler
+	Follower:	FunerSickler
+	RouteType:	2
+	StartX:	2230
+	StartY:	3924
+	StartRange:	3
+	StartWait:	9
+	DestX:	2230
+	DestY:	3924
+
+// FunerScyther | (2268, 3940) -> (2268, 3940) | Kefra dungeon (left entrance) | Template: FunerScyther
+#	[5021]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerScyther
+	Follower:	FunerScyther
+	RouteType:	2
+	StartX:	2268
+	StartY:	3940
+	StartRange:	3
+	StartWait:	9
+	DestX:	2268
+	DestY:	3940
+
+// FunerScyther | (2276, 3924) -> (2276, 3924) | Kefra dungeon (left entrance) | Template: FunerScyther
+#	[5022]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerScyther
+	Follower:	FunerScyther
+	RouteType:	2
+	StartX:	2276
+	StartY:	3924
+	StartRange:	3
+	StartWait:	9
+	DestX:	2276
+	DestY:	3924
+
+// FunerScyther | (2208, 3940) -> (2208, 3940) | Kefra dungeon (left entrance) | Template: FunerScyther
+#	[5023]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerScyther
+	Follower:	FunerScyther
+	RouteType:	2
+	StartX:	2208
+	StartY:	3940
+	DestX:	2208
+	DestY:	3940
+
+// FunerScyther | (2200, 3924) -> (2200, 3924) | Kefra dungeon (left entrance) | Template: FunerScyther
+#	[5024]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerScyther
+	Follower:	FunerScyther
+	RouteType:	2
+	StartX:	2200
+	StartY:	3924
+	StartRange:	3
+	StartWait:	9
+	DestX:	2200
+	DestY:	3924
+
+// FunerSickler | (2214, 3932) -> (2214, 3932) | Kefra dungeon (left entrance) | Template: FunerSickler
+#	[5025]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerSickler
+	Follower:	FunerSickler
+	RouteType:	2
+	StartX:	2214
+	StartY:	3932
+	StartRange:	3
+	StartWait:	9
+	DestX:	2214
+	DestY:	3932
+
+// Lich_Batama | (2200, 3906) -> (2200, 3906) | Kefra dungeon (left entrance) | Template: Lich_Batama
+#	[5026]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Lich_Batama
+	Follower:	Lich_Batama
+	RouteType:	2
+	StartX:	2200
+	StartY:	3906
+	StartRange:	3
+	StartWait:	9
+	DestX:	2200
+	DestY:	3906
+
+// FunerSeamer@ | (2212, 3906) -> (2212, 3906) | Kefra dungeon (left entrance) | Template: FunerSeamer@
+#	[5027]
+	MinuteGenerate:	5
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerSeamer@
+	Follower:	FunerSeamer@
+	RouteType:	2
+	StartX:	2212
+	StartY:	3906
+	StartRange:	3
+	StartWait:	9
+	DestX:	2212
+	DestY:	3906
+
+// Lich_Batama | (2276, 3906) -> (2276, 3906) | Kefra dungeon (left entrance) | Template: Lich_Batama
+#	[5028]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Lich_Batama
+	Follower:	Lich_Batama
+	RouteType:	2
+	StartX:	2276
+	StartY:	3906
+	StartRange:	3
+	StartWait:	9
+	DestX:	2276
+	DestY:	3906
+
+// FunerScyther | (2266, 3910) -> (2266, 3910) | Kefra dungeon (left entrance) | Template: FunerScyther
+#	[5029]
+	MinuteGenerate:	5
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerScyther
+	Follower:	FunerScyther
+	RouteType:	2
+	StartX:	2266
+	StartY:	3910
+	StartRange:	3
+	StartWait:	9
+	DestX:	2266
+	DestY:	3910
+
+// FunerSickler | (2226, 3906) -> (2226, 3906) | Kefra dungeon (left entrance) | Template: FunerSickler
+#	[5030]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerSickler
+	Follower:	FunerSickler
+	RouteType:	2
+	StartX:	2226
+	StartY:	3906
+	StartRange:	3
+	StartWait:	9
+	DestX:	2226
+	DestY:	3906
+
+// FunerSickler | (2252, 3904) -> (2252, 3904) | Kefra dungeon (left entrance) | Template: FunerSickler
+#	[5031]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerSickler
+	Follower:	FunerSickler
+	RouteType:	2
+	StartX:	2252
+	StartY:	3904
+	StartRange:	3
+	StartWait:	9
+	DestX:	2252
+	DestY:	3904
+
+// FunerScyther | (2240, 3906) -> (2240, 3906) | Kefra dungeon (left entrance) | Template: FunerScyther
+#	[5032]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerScyther
+	Follower:	FunerScyther
+	RouteType:	2
+	StartX:	2240
+	StartY:	3906
+	StartRange:	3
+	StartWait:	9
+	DestX:	2240
+	DestY:	3906
+
+// Lich_Crunt | (2202, 3866) -> (2202, 3866) | Kefra dungeon (left entrance) | Template: Lich_Crunt
+#	[5033]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Lich_Crunt
+	Follower:	Lich_Crunt
+	RouteType:	2
+	StartX:	2202
+	StartY:	3866
+	StartRange:	3
+	StartWait:	9
+	DestX:	2202
+	DestY:	3866
+
+// FunerSickler | (2202, 3886) -> (2202, 3886) | Kefra dungeon (left entrance) | Template: FunerSickler
+#	[5034]
+	MinuteGenerate:	2
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	FunerSickler
+	Follower:	FunerSickler
+	RouteType:	2
+	StartX:	2202
+	StartY:	3886
+	StartRange:	3
+	StartWait:	9
+	DestX:	2202
+	DestY:	3886
+
+// FunerSickler | (2222, 3886) -> (2222, 3886) | Kefra dungeon (left entrance) | Template: FunerSickler
+#	[5035]
+	MinuteGenerate:	2
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	FunerSickler
+	Follower:	FunerSickler
+	RouteType:	2
+	StartX:	2222
+	StartY:	3886
+	StartRange:	3
+	StartWait:	9
+	DestX:	2222
+	DestY:	3886
+
+// FunerScyther | (2222, 3866) -> (2222, 3866) | Kefra dungeon (left entrance) | Template: FunerScyther
+#	[5036]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerScyther
+	Follower:	FunerScyther
+	RouteType:	2
+	StartX:	2222
+	StartY:	3866
+	StartRange:	3
+	StartWait:	9
+	DestX:	2222
+	DestY:	3866
+
+// Lich_Crunt | (2286, 3866) -> (2286, 3866) | Kefra dungeon (left entrance) | Template: Lich_Crunt
+#	[5037]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Lich_Crunt
+	Follower:	Lich_Crunt
+	RouteType:	2
+	StartX:	2286
+	StartY:	3866
+	StartRange:	3
+	StartWait:	9
+	DestX:	2286
+	DestY:	3866
+
+// FunerScyther | (2276, 3890) -> (2276, 3890) | Kefra dungeon (left entrance) | Template: FunerScyther
+#	[5038]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerScyther
+	Follower:	FunerScyther
+	RouteType:	2
+	StartX:	2276
+	StartY:	3890
+	StartRange:	3
+	StartWait:	9
+	DestX:	2276
+	DestY:	3890
+
+// FunerScyther | (2254, 3888) -> (2254, 3888) | Kefra dungeon (left entrance) | Template: FunerScyther
+#	[5039]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerScyther
+	Follower:	FunerScyther
+	RouteType:	2
+	StartX:	2254
+	StartY:	3888
+	StartRange:	3
+	StartWait:	9
+	DestX:	2254
+	DestY:	3888
+
+// FunerSeamer@ | (2242, 3886) -> (2242, 3886) | Kefra dungeon (left entrance) | Template: FunerSeamer@
+#	[5040]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerSeamer@
+	Follower:	FunerSeamer@
+	RouteType:	2
+	StartX:	2242
+	StartY:	3886
+	StartRange:	3
+	StartWait:	9
+	DestX:	2242
+	DestY:	3886
+
+// FunerSeamer@ | (2266, 3884) -> (2266, 3884) | Kefra dungeon (left entrance) | Template: FunerSeamer@
+#	[5041]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerSeamer@
+	Follower:	FunerSeamer@
+	RouteType:	2
+	StartX:	2266
+	StartY:	3884
+	StartRange:	3
+	StartWait:	9
+	DestX:	2266
+	DestY:	3884
+
+// FunerScyther | (2268, 3868) -> (2268, 3868) | Kefra dungeon (left entrance) | Template: FunerScyther
+#	[5042]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerScyther
+	Follower:	FunerScyther
+	RouteType:	2
+	StartX:	2268
+	StartY:	3868
+	StartRange:	3
+	StartWait:	9
+	DestX:	2268
+	DestY:	3868
+
+// FunerMomenter | (2256, 3866) -> (2256, 3866) | Kefra dungeon (left entrance) | Template: FunerMomenter
+#	[5043]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerMomenter
+	Follower:	FunerMomenter
+	RouteType:	2
+	StartX:	2256
+	StartY:	3866
+	StartRange:	3
+	StartWait:	9
+	DestX:	2256
+	DestY:	3866
+
+// FunerScyther | (2242, 3866) -> (2242, 3866) | Kefra dungeon (left entrance) | Template: FunerScyther
+#	[5044]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerScyther
+	Follower:	FunerScyther
+	RouteType:	2
+	StartX:	2242
+	StartY:	3866
+	StartRange:	3
+	StartWait:	9
+	DestX:	2242
+	DestY:	3866
+
+// HorizonCropper | (2448, 4066) -> (2448, 4066) | Kefra dungeon (right entrance) | Template: HorizonCropper
+#	[5045]
+	MinuteGenerate:	2
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	HorizonCropper
+	Follower:	HorizonCropper
+	RouteType:	2
+	StartX:	2448
+	StartY:	4066
+	StartRange:	3
+	StartWait:	9
+	DestX:	2448
+	DestY:	4066
+
+// XenoCropper | (2464, 4066) -> (2464, 4066) | Kefra dungeon (right entrance) | Template: XenoCropper
+#	[5046]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	XenoCropper
+	Follower:	XenoCropper
+	RouteType:	2
+	StartX:	2464
+	StartY:	4066
+	StartRange:	3
+	StartWait:	9
+	DestX:	2464
+	DestY:	4066
+
+// Simio | (2528, 4068) -> (2528, 4068) | Kefra dungeon (right entrance) | Template: Simio
+#	[5047]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio
+	Follower:	Simio
+	RouteType:	2
+	StartX:	2528
+	StartY:	4068
+	StartRange:	3
+	StartWait:	9
+	DestX:	2528
+	DestY:	4068
+
+// Simio | (2508, 4068) -> (2508, 4068) | Kefra dungeon (right entrance) | Template: Simio
+#	[5048]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio
+	Follower:	Simio
+	RouteType:	2
+	StartX:	2508
+	StartY:	4068
+	StartRange:	3
+	StartWait:	9
+	DestX:	2508
+	DestY:	4068
+
+// Simio@ | (2528, 4046) -> (2528, 4046) | Kefra dungeon (right entrance) | Template: Simio@
+#	[5049]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio@
+	Follower:	Simio@
+	RouteType:	2
+	StartX:	2528
+	StartY:	4046
+	StartRange:	3
+	StartWait:	9
+	DestX:	2528
+	DestY:	4046
+
+// Simio | (2508, 4046) -> (2508, 4046) | Kefra dungeon (right entrance) | Template: Simio
+#	[5050]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio
+	Follower:	Simio
+	RouteType:	2
+	StartX:	2508
+	StartY:	4046
+	StartRange:	3
+	StartWait:	9
+	DestX:	2508
+	DestY:	4046
+
+// HorizonCropper | (2468, 4042) -> (2468, 4042) | Kefra dungeon (right entrance) | Template: HorizonCropper
+#	[5051]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	HorizonCropper
+	Follower:	HorizonCropper
+	RouteType:	2
+	StartX:	2468
+	StartY:	4042
+	StartRange:	3
+	StartWait:	9
+	DestX:	2468
+	DestY:	4042
+
+// XenoCropper | (2454, 4046) -> (2454, 4046) | Kefra dungeon (right entrance) | Template: XenoCropper
+#	[5052]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	XenoCropper
+	Follower:	XenoCropper
+	RouteType:	2
+	StartX:	2454
+	StartY:	4046
+	StartRange:	3
+	StartWait:	9
+	DestX:	2454
+	DestY:	4046
+
+// Simio | (2450, 4020) -> (2450, 4020) | Kefra dungeon (right entrance) | Template: Simio
+#	[5053]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio
+	Follower:	Simio
+	RouteType:	2
+	StartX:	2450
+	StartY:	4020
+	StartRange:	3
+	StartWait:	9
+	DestX:	2450
+	DestY:	4020
+
+// Simio | (2468, 4020) -> (2468, 4020) | Kefra dungeon (right entrance) | Template: Simio
+#	[5054]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio
+	Follower:	Simio
+	RouteType:	2
+	StartX:	2468
+	StartY:	4020
+	StartRange:	3
+	StartWait:	9
+	DestX:	2468
+	DestY:	4020
+
+// FunerMomenter | (2486, 4064) -> (2486, 4064) | Kefra dungeon (right entrance) | Template: FunerMomenter
+#	[5055]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerMomenter
+	Follower:	FunerMomenter
+	RouteType:	2
+	StartX:	2486
+	StartY:	4064
+	StartRange:	3
+	StartWait:	9
+	DestX:	2486
+	DestY:	4064
+
+// HorizonCropper | (2488, 4048) -> (2488, 4048) | Kefra dungeon (right entrance) | Template: HorizonCropper
+#	[5056]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	HorizonCropper
+	Follower:	HorizonCropper
+	RouteType:	2
+	StartX:	2488
+	StartY:	4048
+	StartRange:	3
+	StartWait:	9
+	DestX:	2488
+	DestY:	4048
+
+// Simio_Bleg | (2518, 4056) -> (2518, 4056) | Kefra dungeon (right entrance) | Template: Simio_Bleg
+#	[5057]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio_Bleg
+	Follower:	Simio_Bleg
+	RouteType:	2
+	StartX:	2518
+	StartY:	4056
+	StartRange:	3
+	StartWait:	9
+	DestX:	2518
+	DestY:	4056
+
+// XenoCropper | (2488, 4032) -> (2488, 4032) | Kefra dungeon (right entrance) | Template: XenoCropper
+#	[5058]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	XenoCropper
+	Follower:	XenoCropper
+	RouteType:	2
+	StartX:	2488
+	StartY:	4032
+	StartRange:	3
+	StartWait:	9
+	DestX:	2488
+	DestY:	4032
+
+// FunerMomenter | (2504, 4028) -> (2504, 4028) | Kefra dungeon (right entrance) | Template: FunerMomenter
+#	[5059]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerMomenter
+	Follower:	FunerMomenter
+	RouteType:	2
+	StartX:	2504
+	StartY:	4028
+	StartRange:	3
+	StartWait:	9
+	DestX:	2504
+	DestY:	4028
+
+// Simio@ | (2454, 4004) -> (2454, 4004) | Kefra dungeon (right entrance) | Template: Simio@
+#	[5060]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio@
+	Follower:	Simio@
+	RouteType:	2
+	StartX:	2454
+	StartY:	4004
+	StartRange:	3
+	StartWait:	9
+	DestX:	2454
+	DestY:	4004
+
+// Simio_Bleg | (2470, 3996) -> (2470, 3996) | Kefra dungeon (right entrance) | Template: Simio_Bleg
+#	[5061]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio_Bleg
+	Follower:	Simio_Bleg
+	RouteType:	2
+	StartX:	2470
+	StartY:	3996
+	StartRange:	3
+	StartWait:	9
+	DestX:	2470
+	DestY:	3996
+
+// XenoCropper | (2520, 4026) -> (2520, 4026) | Kefra dungeon (right entrance) | Template: XenoCropper
+#	[5062]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	XenoCropper
+	Follower:	XenoCropper
+	RouteType:	2
+	StartX:	2520
+	StartY:	4026
+	StartRange:	3
+	StartWait:	9
+	DestX:	2520
+	DestY:	4026
+
+// Simio | (2484, 4010) -> (2484, 4010) | Kefra dungeon (right entrance) | Template: Simio
+#	[5063]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio
+	Follower:	Simio
+	RouteType:	2
+	StartX:	2484
+	StartY:	4010
+	StartRange:	3
+	StartWait:	9
+	DestX:	2484
+	DestY:	4010
+
+// Simio | (2500, 4010) -> (2500, 4010) | Kefra dungeon (right entrance) | Template: Simio
+#	[5064]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio
+	Follower:	Simio
+	RouteType:	2
+	StartX:	2500
+	StartY:	4010
+	StartRange:	3
+	StartWait:	9
+	DestX:	2500
+	DestY:	4010
+
+// Simio_Bleg | (2494, 3996) -> (2494, 3996) | Kefra dungeon (right entrance) | Template: Simio_Bleg
+#	[5065]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio_Bleg
+	Follower:	Simio_Bleg
+	RouteType:	2
+	StartX:	2494
+	StartY:	3996
+	StartRange:	3
+	StartWait:	9
+	DestX:	2494
+	DestY:	3996
+
+// Simio | (2530, 4008) -> (2530, 4008) | Kefra dungeon (right entrance) | Template: Simio
+#	[5066]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio
+	Follower:	Simio
+	RouteType:	2
+	StartX:	2530
+	StartY:	4008
+	StartRange:	3
+	StartWait:	9
+	DestX:	2530
+	DestY:	4008
+
+// Simio_Bleg + Simio | (2516, 3998) -> (2516, 3998) | Kefra dungeon (right entrance) | Template: Simio_Bleg
+#	[5067]
+	MinuteGenerate:	2
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Simio_Bleg
+	Follower:	Simio
+	RouteType:	2
+	StartX:	2516
+	StartY:	3998
+	StartRange:	3
+	StartWait:	9
+	DestX:	2516
+	DestY:	3998
+
+// Lich_Crunt | (2488, 3872) -> (2488, 3872) | Kefra dungeon (right entrance) | Template: Lich_Crunt
+#	[5068]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Lich_Crunt
+	Follower:	Lich_Crunt
+	RouteType:	2
+	StartX:	2488
+	StartY:	3872
+	StartRange:	3
+	StartWait:	9
+	DestX:	2488
+	DestY:	3872
+
+// Lich_Crunt | (2448, 3866) -> (2448, 3866) | Kefra dungeon (right entrance) | Template: Lich_Crunt
+#	[5069]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Lich_Crunt
+	Follower:	Lich_Crunt
+	RouteType:	2
+	StartX:	2448
+	StartY:	3866
+	StartRange:	3
+	StartWait:	9
+	DestX:	2448
+	DestY:	3866
+
+// Lich_Batama | (2524, 3870) -> (2524, 3870) | Kefra dungeon (right entrance) | Template: Lich_Batama
+#	[5070]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Lich_Batama
+	Follower:	Lich_Batama
+	RouteType:	2
+	StartX:	2524
+	StartY:	3870
+	StartRange:	3
+	StartWait:	9
+	DestX:	2524
+	DestY:	3870
+
+// Lich_Batama | (2464, 3930) -> (2464, 3930) | Kefra dungeon (right entrance) | Template: Lich_Batama
+#	[5071]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Lich_Batama
+	Follower:	Lich_Batama
+	RouteType:	2
+	StartX:	2464
+	StartY:	3930
+	StartRange:	3
+	StartWait:	9
+	DestX:	2464
+	DestY:	3930
+
+// HorizonCropper | (2288, 3866) -> (2288, 3866) | Kefra dungeon (left entrance) | Template: HorizonCropper
+#	[5072]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	HorizonCropper
+	Follower:	HorizonCropper
+	RouteType:	2
+	StartX:	2288
+	StartY:	3866
+	StartRange:	3
+	StartWait:	9
+	DestX:	2288
+	DestY:	3866
+
+// HorizonCropper | (2204, 3866) -> (2204, 3866) | Kefra dungeon (left entrance) | Template: HorizonCropper
+#	[5073]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	HorizonCropper
+	Follower:	HorizonCropper
+	RouteType:	2
+	StartX:	2204
+	StartY:	3866
+	StartRange:	3
+	StartWait:	9
+	DestX:	2204
+	DestY:	3866
+
+// HorizonCropper | (2202, 3906) -> (2202, 3906) | Kefra dungeon (left entrance) | Template: HorizonCropper
+#	[5074]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	HorizonCropper
+	Follower:	HorizonCropper
+	RouteType:	2
+	StartX:	2202
+	StartY:	3906
+	StartRange:	3
+	StartWait:	9
+	DestX:	2202
+	DestY:	3906
+
+// HorizonCropper | (2276, 3904) -> (2276, 3904) | Kefra dungeon (left entrance) | Template: HorizonCropper
+#	[5075]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	HorizonCropper
+	Follower:	HorizonCropper
+	RouteType:	2
+	StartX:	2276
+	StartY:	3904
+	StartRange:	3
+	StartWait:	9
+	DestX:	2276
+	DestY:	3904
+
+// XenoCropper | (2526, 3870) -> (2526, 3870) | Kefra dungeon (right entrance) | Template: XenoCropper
+#	[5076]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	XenoCropper
+	Follower:	XenoCropper
+	RouteType:	2
+	StartX:	2526
+	StartY:	3870
+	StartRange:	3
+	StartWait:	9
+	DestX:	2526
+	DestY:	3870
+
+// XenoCropper | (2490, 3874) -> (2490, 3874) | Kefra dungeon (right entrance) | Template: XenoCropper
+#	[5077]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	XenoCropper
+	Follower:	XenoCropper
+	RouteType:	2
+	StartX:	2490
+	StartY:	3874
+	StartRange:	3
+	StartWait:	9
+	DestX:	2490
+	DestY:	3874
+
+// XenoCropper | (2448, 3868) -> (2448, 3868) | Kefra dungeon (right entrance) | Template: XenoCropper
+#	[5078]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	XenoCropper
+	Follower:	XenoCropper
+	RouteType:	2
+	StartX:	2448
+	StartY:	3868
+	StartRange:	3
+	StartWait:	9
+	DestX:	2448
+	DestY:	3868
+
+// XenoCropper | (2466, 3932) -> (2466, 3932) | Kefra dungeon (right entrance) | Template: XenoCropper
+#	[5079]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	XenoCropper
+	Follower:	XenoCropper
+	RouteType:	2
+	StartX:	2466
+	StartY:	3932
+	StartRange:	3
+	StartWait:	9
+	DestX:	2466
+	DestY:	3932
+
+// Simio@ | (2466, 3980) -> (2466, 3980) | Kefra dungeon (right entrance) | Template: Simio@
+#	[5080]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio@
+	Follower:	Simio@
+	RouteType:	2
+	StartX:	2466
+	StartY:	3980
+	StartRange:	3
+	StartWait:	9
+	DestX:	2466
+	DestY:	3980
+
+// Simio_Bleg | (2488, 3978) -> (2488, 3978) | Kefra dungeon (right entrance) | Template: Simio_Bleg
+#	[5081]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio_Bleg
+	Follower:	Simio_Bleg
+	RouteType:	2
+	StartX:	2488
+	StartY:	3978
+	StartRange:	3
+	StartWait:	9
+	DestX:	2488
+	DestY:	3978
+
+// Simio_Bleg | (2468, 3960) -> (2468, 3960) | Kefra dungeon (right entrance) | Template: Simio_Bleg
+#	[5082]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio_Bleg
+	Follower:	Simio_Bleg
+	RouteType:	2
+	StartX:	2468
+	StartY:	3960
+	StartRange:	3
+	StartWait:	9
+	DestX:	2468
+	DestY:	3960
+
+// Simio_Bleg | (2488, 3958) -> (2488, 3958) | Kefra dungeon (right entrance) | Template: Simio_Bleg
+#	[5083]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio_Bleg
+	Follower:	Simio_Bleg
+	RouteType:	2
+	StartX:	2488
+	StartY:	3958
+	StartRange:	3
+	StartWait:	9
+	DestX:	2488
+	DestY:	3958
+
+// Simio@ | (2528, 3978) -> (2528, 3978) | Kefra dungeon (right entrance) | Template: Simio@
+#	[5084]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio@
+	Follower:	Simio@
+	RouteType:	2
+	StartX:	2528
+	StartY:	3978
+	StartRange:	3
+	StartWait:	9
+	DestX:	2528
+	DestY:	3978
+
+// Simio_Bleg | (2508, 3980) -> (2508, 3980) | Kefra dungeon (right entrance) | Template: Simio_Bleg
+#	[5085]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio_Bleg
+	Follower:	Simio_Bleg
+	RouteType:	2
+	StartX:	2508
+	StartY:	3980
+	StartRange:	3
+	StartWait:	9
+	DestX:	2508
+	DestY:	3980
+
+// Simio_Bleg | (2526, 3958) -> (2526, 3958) | Kefra dungeon (right entrance) | Template: Simio_Bleg
+#	[5086]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio_Bleg
+	Follower:	Simio_Bleg
+	RouteType:	2
+	StartX:	2526
+	StartY:	3958
+	StartRange:	3
+	StartWait:	9
+	DestX:	2526
+	DestY:	3958
+
+// Simio_Bleg | (2510, 3960) -> (2510, 3960) | Kefra dungeon (right entrance) | Template: Simio_Bleg
+#	[5087]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio_Bleg
+	Follower:	Simio_Bleg
+	RouteType:	2
+	StartX:	2510
+	StartY:	3960
+	StartRange:	3
+	StartWait:	9
+	DestX:	2510
+	DestY:	3960
+
+// Simio@ | (2534, 3926) -> (2534, 3926) | Kefra dungeon (right entrance) | Template: Simio@
+#	[5088]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio@
+	Follower:	Simio@
+	RouteType:	2
+	StartX:	2534
+	StartY:	3926
+	StartRange:	3
+	StartWait:	9
+	DestX:	2534
+	DestY:	3926
+
+// Simio_Bleg | (2528, 3940) -> (2528, 3940) | Kefra dungeon (right entrance) | Template: Simio_Bleg
+#	[5089]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio_Bleg
+	Follower:	Simio_Bleg
+	RouteType:	2
+	StartX:	2528
+	StartY:	3940
+	StartRange:	3
+	StartWait:	9
+	DestX:	2528
+	DestY:	3940
+
+// Simio@ | (2534, 3910) -> (2534, 3910) | Kefra dungeon (right entrance) | Template: Simio@
+#	[5090]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio@
+	Follower:	Simio@
+	RouteType:	2
+	StartX:	2534
+	StartY:	3910
+	StartRange:	3
+	StartWait:	9
+	DestX:	2534
+	DestY:	3910
+
+// Simio_Bleg | (2526, 3896) -> (2526, 3896) | Kefra dungeon (right entrance) | Template: Simio_Bleg
+#	[5091]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio_Bleg
+	Follower:	Simio_Bleg
+	RouteType:	2
+	StartX:	2526
+	StartY:	3896
+	StartRange:	3
+	StartWait:	9
+	DestX:	2526
+	DestY:	3896
+
+// XenoCropper | (2454, 3940) -> (2454, 3940) | Kefra dungeon (right entrance) | Template: XenoCropper
+#	[5092]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	XenoCropper
+	Follower:	XenoCropper
+	RouteType:	2
+	StartX:	2454
+	StartY:	3940
+	StartRange:	3
+	StartWait:	9
+	DestX:	2454
+	DestY:	3940
+
+// Batorero@ | (2490, 3940) -> (2490, 3940) | Kefra dungeon (right entrance) | Template: Batorero@
+#	[5093]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Batorero@
+	Follower:	Batorero@
+	RouteType:	2
+	StartX:	2490
+	StartY:	3940
+	StartRange:	3
+	StartWait:	9
+	DestX:	2490
+	DestY:	3940
+
+// Batorero | (2456, 3906) -> (2456, 3906) | Kefra dungeon (right entrance) | Template: Batorero
+#	[5094]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Batorero
+	Follower:	Batorero
+	RouteType:	2
+	StartX:	2456
+	StartY:	3906
+	StartRange:	3
+	StartWait:	9
+	DestX:	2456
+	DestY:	3906
+
+// Batorero@ | (2474, 3898) -> (2474, 3898) | Kefra dungeon (right entrance) | Template: Batorero@
+#	[5095]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Batorero@
+	Follower:	Batorero@
+	RouteType:	2
+	StartX:	2474
+	StartY:	3898
+	StartRange:	3
+	StartWait:	9
+	DestX:	2474
+	DestY:	3898
+
+// Batorero | (2492, 3896) -> (2492, 3896) | Kefra dungeon (right entrance) | Template: Batorero
+#	[5096]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Batorero
+	Follower:	Batorero
+	RouteType:	2
+	StartX:	2492
+	StartY:	3896
+	StartRange:	3
+	StartWait:	9
+	DestX:	2492
+	DestY:	3896
+
+// Batorero | (2510, 3938) -> (2510, 3938) | Kefra dungeon (right entrance) | Template: Batorero
+#	[5097]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Batorero
+	Follower:	Batorero
+	RouteType:	2
+	StartX:	2510
+	StartY:	3938
+	StartRange:	3
+	StartWait:	9
+	DestX:	2510
+	DestY:	3938
+
+// Batorero | (2516, 3922) -> (2516, 3922) | Kefra dungeon (right entrance) | Template: Batorero
+#	[5098]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Batorero
+	Follower:	Batorero
+	RouteType:	2
+	StartX:	2516
+	StartY:	3922
+	StartRange:	3
+	StartWait:	9
+	DestX:	2516
+	DestY:	3922
+
+// Batorero@ | (2510, 3898) -> (2510, 3898) | Kefra dungeon (right entrance) | Template: Batorero@
+#	[5099]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Batorero@
+	Follower:	Batorero@
+	RouteType:	2
+	StartX:	2510
+	StartY:	3898
+	StartRange:	3
+	StartWait:	9
+	DestX:	2510
+	DestY:	3898
+
+// Batorero@ | (2536, 3880) -> (2536, 3880) | Kefra dungeon (right entrance) | Template: Batorero@
+#	[5100]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Batorero@
+	Follower:	Batorero@
+	RouteType:	2
+	StartX:	2536
+	StartY:	3880
+	StartRange:	3
+	StartWait:	9
+	DestX:	2536
+	DestY:	3880
+
+// Batorero | (2512, 3880) -> (2512, 3880) | Kefra dungeon (right entrance) | Template: Batorero
+#	[5101]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Batorero
+	Follower:	Batorero
+	RouteType:	2
+	StartX:	2512
+	StartY:	3880
+	StartRange:	3
+	StartWait:	9
+	DestX:	2512
+	DestY:	3880
+
+// Batorero | (2512, 3862) -> (2512, 3862) | Kefra dungeon (right entrance) | Template: Batorero
+#	[5102]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Batorero
+	Follower:	Batorero
+	RouteType:	2
+	StartX:	2512
+	StartY:	3862
+	StartRange:	3
+	StartWait:	9
+	DestX:	2512
+	DestY:	3862
+
+// Batorero@ | (2536, 3862) -> (2536, 3862) | Kefra dungeon (right entrance) | Template: Batorero@
+#	[5103]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Batorero@
+	Follower:	Batorero@
+	RouteType:	2
+	StartX:	2536
+	StartY:	3862
+	StartRange:	3
+	StartWait:	9
+	DestX:	2536
+	DestY:	3862
+
+// XenoCropper | (2488, 3866) -> (2488, 3866) | Kefra dungeon (right entrance) | Template: XenoCropper
+#	[5104]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	XenoCropper
+	Follower:	XenoCropper
+	RouteType:	2
+	StartX:	2488
+	StartY:	3866
+	StartRange:	3
+	StartWait:	9
+	DestX:	2488
+	DestY:	3866
+
+// Batorero | (2466, 3878) -> (2466, 3878) | Kefra dungeon (right entrance) | Template: Batorero
+#	[5105]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Batorero
+	Follower:	Batorero
+	RouteType:	2
+	StartX:	2466
+	StartY:	3878
+	StartRange:	3
+	StartWait:	9
+	DestX:	2466
+	DestY:	3878
+
+// Simio_Bleg | (2466, 3862) -> (2466, 3862) | Kefra dungeon (right entrance) | Template: Simio_Bleg
+#	[5106]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio_Bleg
+	Follower:	Simio_Bleg
+	RouteType:	2
+	StartX:	2466
+	StartY:	3862
+	StartRange:	3
+	StartWait:	9
+	DestX:	2466
+	DestY:	3862
+
+// Simio_Bleg | (2488, 3916) -> (2488, 3916) | Kefra dungeon (right entrance) | Template: Simio_Bleg
+#	[5107]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio_Bleg
+	Follower:	Simio_Bleg
+	RouteType:	2
+	StartX:	2488
+	StartY:	3916
+	StartRange:	3
+	StartWait:	9
+	DestX:	2488
+	DestY:	3916
+
+// Aranha_Dourada@ | (2366, 4028) -> (2366, 4028) | Kefra dungeon (entrance) | Template: Aranha_Dourada@
+#	[5108]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Aranha_Dourada@
+	Follower:	Aranha_Dourada@
+	RouteType:	2
+	StartX:	2366
+	StartY:	4028
+	StartRange:	3
+	StartWait:	9
+	DestX:	2366
+	DestY:	4028
+
+// WriggleSwarm | (2352, 4008) -> (2352, 4008) | Kefra dungeon (entrance) | Template: WriggleSwarm
+#	[5109]
+	MinuteGenerate:	3
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	3
+	Leader:	WriggleSwarm
+	Follower:	WriggleSwarm
+	RouteType:	2
+	StartX:	2352
+	StartY:	4008
+	StartRange:	3
+	StartWait:	9
+	DestX:	2352
+	DestY:	4008
+
+// GrubSwarm | (2378, 4008) -> (2378, 4008) | Kefra dungeon (entrance) | Template: GrubSwarm
+#	[5110]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	3
+	Leader:	GrubSwarm
+	Follower:	GrubSwarm
+	RouteType:	2
+	StartX:	2378
+	StartY:	4008
+	StartRange:	3
+	StartWait:	9
+	DestX:	2378
+	DestY:	4008
+
+// Aranha_Rubra + Aranha_Dourada | (2354, 3994) -> (2354, 3994) | Kefra dungeon (entrance) | Template: Aranha_Rubra
+#	[5111]
+	MinuteGenerate:	2
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Aranha_Rubra
+	Follower:	Aranha_Dourada
+	RouteType:	2
+	StartX:	2354
+	StartY:	3994
+	StartRange:	3
+	StartWait:	9
+	DestX:	2354
+	DestY:	3994
+
+// Aranha_Rubra + Aranha_Dourada | (2378, 3994) -> (2378, 3994) | Kefra dungeon (entrance) | Template: Aranha_Rubra
+#	[5112]
+	MinuteGenerate:	2
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Aranha_Rubra
+	Follower:	Aranha_Dourada
+	RouteType:	2
+	StartX:	2378
+	StartY:	3994
+	StartRange:	3
+	StartWait:	9
+	DestX:	2378
+	DestY:	3994
+
+// Aranha_Rubra + Aranha_Dourada | (2382, 4036) -> (2382, 4036) | Kefra dungeon (entrance) | Template: Aranha_Rubra
+#	[5113]
+	MinuteGenerate:	2
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Aranha_Rubra
+	Follower:	Aranha_Dourada
+	RouteType:	2
+	StartX:	2382
+	StartY:	4036
+	StartRange:	3
+	StartWait:	9
+	DestX:	2382
+	DestY:	4036
+
+// Aranha_Rubra + Aranha_Dourada | (2350, 4034) -> (2350, 4034) | Kefra dungeon (entrance) | Template: Aranha_Rubra
+#	[5114]
+	MinuteGenerate:	2
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Aranha_Rubra
+	Follower:	Aranha_Dourada
+	RouteType:	2
+	StartX:	2350
+	StartY:	4034
+	StartRange:	3
+	StartWait:	9
+	DestX:	2350
+	DestY:	4034
+
+// WriggleSwarm | (2332, 3994) -> (2332, 3994) | Kefra dungeon (entrance) | Template: WriggleSwarm
+#	[5115]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	3
+	Leader:	WriggleSwarm
+	Follower:	WriggleSwarm
+	RouteType:	2
+	StartX:	2332
+	StartY:	3994
+	StartRange:	3
+	StartWait:	9
+	DestX:	2332
+	DestY:	3994
+
+// GrubSwarm | (2398, 3994) -> (2398, 3994) | Kefra dungeon (entrance) | Template: GrubSwarm
+#	[5116]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	3
+	Leader:	GrubSwarm
+	Follower:	GrubSwarm
+	RouteType:	2
+	StartX:	2398
+	StartY:	3994
+	StartRange:	3
+	StartWait:	9
+	DestX:	2398
+	DestY:	3994
+
+// Aranha_Rubra + Aranha_Dourada | (2330, 4026) -> (2330, 4026) | Kefra dungeon (entrance) | Template: Aranha_Rubra
+#	[5117]
+	MinuteGenerate:	2
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Aranha_Rubra
+	Follower:	Aranha_Dourada
+	RouteType:	2
+	StartX:	2330
+	StartY:	4026
+	StartRange:	3
+	StartWait:	9
+	DestX:	2330
+	DestY:	4026
+
+// Aranha_Rubra | (2332, 4008) -> (2332, 4008) | Kefra dungeon (entrance) | Template: Aranha_Rubra
+#	[5118]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Aranha_Rubra
+	Follower:	Aranha_Rubra
+	RouteType:	2
+	StartX:	2332
+	StartY:	4008
+	StartRange:	3
+	StartWait:	9
+	DestX:	2332
+	DestY:	4008
+
+// Aranha_Dourada@ | (2400, 4008) -> (2400, 4008) | Kefra dungeon (entrance) | Template: Aranha_Dourada@
+#	[5119]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Aranha_Dourada@
+	Follower:	Aranha_Dourada@
+	RouteType:	2
+	StartX:	2400
+	StartY:	4008
+	StartRange:	3
+	StartWait:	9
+	DestX:	2400
+	DestY:	4008
+
+// Aranha_Rubra@ + Aranha_Dourada | (2394, 4024) -> (2394, 4024) | Kefra dungeon (entrance) | Template: Aranha_Rubra@
+#	[5120]
+	MinuteGenerate:	2
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Aranha_Rubra@
+	Follower:	Aranha_Dourada
+	RouteType:	2
+	StartX:	2394
+	StartY:	4024
+	StartRange:	3
+	StartWait:	9
+	DestX:	2394
+	DestY:	4024
+
+// Aranha_Rubra | (2398, 4042) -> (2398, 4042) | Kefra dungeon (entrance) | Template: Aranha_Rubra
+#	[5121]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Aranha_Rubra
+	Follower:	Aranha_Rubra
+	RouteType:	2
+	StartX:	2398
+	StartY:	4042
+	StartRange:	3
+	StartWait:	9
+	DestX:	2398
+	DestY:	4042
+
+// Aranha_Rubra@ | (2340, 4050) -> (2340, 4050) | Kefra dungeon (entrance) | Template: Aranha_Rubra@
+#	[5122]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Aranha_Rubra@
+	Follower:	Aranha_Rubra@
+	RouteType:	2
+	StartX:	2340
+	StartY:	4050
+	StartRange:	3
+	StartWait:	9
+	DestX:	2340
+	DestY:	4050
+
+// Aranha_Dourada | (2386, 4052) -> (2386, 4052) | Kefra dungeon (entrance) | Template: Aranha_Dourada
+#	[5123]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Aranha_Dourada
+	Follower:	Aranha_Dourada
+	RouteType:	2
+	StartX:	2386
+	StartY:	4052
+	StartRange:	3
+	StartWait:	9
+	DestX:	2386
+	DestY:	4052
+
+// FunerSeamer | (2244, 4042) -> (2244, 4042) | Kefra dungeon (left entrance) | Template: FunerSeamer
+#	[5124]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerSeamer
+	Follower:	FunerSeamer
+	RouteType:	2
+	StartX:	2244
+	StartY:	4042
+	StartRange:	3
+	StartWait:	9
+	DestX:	2244
+	DestY:	4042
+
+// FunerMomenter | (2226, 4042) -> (2226, 4042) | Kefra dungeon (left entrance) | Template: FunerMomenter
+#	[5125]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerMomenter
+	Follower:	FunerMomenter
+	RouteType:	2
+	StartX:	2226
+	StartY:	4042
+	StartRange:	3
+	StartWait:	9
+	DestX:	2226
+	DestY:	4042
+
+// FunerMomenter | (2208, 4016) -> (2208, 4016) | Kefra dungeon (left entrance) | Template: FunerMomenter
+#	[5126]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerMomenter
+	Follower:	FunerMomenter
+	RouteType:	2
+	StartX:	2208
+	StartY:	4016
+	StartRange:	3
+	StartWait:	9
+	DestX:	2208
+	DestY:	4016
+
+// WriggleSwarm@ + WriggleSwarm | (2268, 3996) -> (2268, 3996) | Kefra dungeon (left entrance) | Template: WriggleSwarm@
+#	[5127]
+	MinuteGenerate:	3
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	3
+	Leader:	WriggleSwarm@
+	Follower:	WriggleSwarm
+	RouteType:	2
+	StartX:	2268
+	StartY:	3996
+	StartRange:	3
+	StartWait:	9
+	DestX:	2268
+	DestY:	3996
+
+// FunerMomenter | (2262, 3954) -> (2262, 3954) | Kefra dungeon (left entrance) | Template: FunerMomenter
+#	[5128]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerMomenter
+	Follower:	FunerMomenter
+	RouteType:	2
+	StartX:	2262
+	StartY:	3954
+	StartRange:	3
+	StartWait:	9
+	DestX:	2262
+	DestY:	3954
+
+// FunerSickler | (2200, 3940) -> (2200, 3940) | Kefra dungeon (left entrance) | Template: FunerSickler
+#	[5129]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerSickler
+	Follower:	FunerSickler
+	RouteType:	2
+	StartX:	2200
+	StartY:	3940
+	StartRange:	3
+	StartWait:	9
+	DestX:	2200
+	DestY:	3940
+
+// WriggleSwarm@ | (2208, 4042) -> (2208, 4042) | Kefra dungeon (left entrance) | Template: WriggleSwarm@
+#	[5130]
+	MinuteGenerate:	3
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	3
+	Leader:	WriggleSwarm@
+	Follower:	WriggleSwarm@
+	RouteType:	2
+	StartX:	2208
+	StartY:	4042
+	StartRange:	3
+	StartWait:	9
+	DestX:	2208
+	DestY:	4042
+
+// FunerMomenter | (2262, 4024) -> (2262, 4024) | Kefra dungeon (left entrance) | Template: FunerMomenter
+#	[5131]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerMomenter
+	Follower:	FunerMomenter
+	RouteType:	2
+	StartX:	2262
+	StartY:	4024
+	StartRange:	3
+	StartWait:	9
+	DestX:	2262
+	DestY:	4024
+
+// WriggleSwarm@ | (2240, 4028) -> (2240, 4028) | Kefra dungeon (left entrance) | Template: WriggleSwarm@
+#	[5132]
+	MinuteGenerate:	3
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	3
+	Leader:	WriggleSwarm@
+	Follower:	WriggleSwarm@
+	RouteType:	2
+	StartX:	2240
+	StartY:	4028
+	StartRange:	3
+	StartWait:	9
+	DestX:	2240
+	DestY:	4028
+
+// WriggleSwarm | (2238, 4002) -> (2238, 4002) | Kefra dungeon (left entrance) | Template: WriggleSwarm
+#	[5133]
+	MinuteGenerate:	3
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	3
+	Leader:	WriggleSwarm
+	Follower:	WriggleSwarm
+	RouteType:	2
+	StartX:	2238
+	StartY:	4002
+	StartRange:	3
+	StartWait:	9
+	DestX:	2238
+	DestY:	4002
+
+// WriggleSwarm@ | (2238, 3974) -> (2238, 3974) | Kefra dungeon (left entrance) | Template: WriggleSwarm@
+#	[5134]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	3
+	Leader:	WriggleSwarm@
+	Follower:	WriggleSwarm@
+	RouteType:	2
+	StartX:	2238
+	StartY:	3974
+	StartRange:	3
+	StartWait:	9
+	DestX:	2238
+	DestY:	3974
+
+// FunerSeamer@ | (2256, 3930) -> (2256, 3930) | Kefra dungeon (left entrance) | Template: FunerSeamer@
+#	[5135]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerSeamer@
+	Follower:	FunerSeamer@
+	RouteType:	2
+	StartX:	2256
+	StartY:	3930
+	StartRange:	3
+	StartWait:	9
+	DestX:	2256
+	DestY:	3930
+
+// HorizonCropper | (2206, 3910) -> (2206, 3910) | Kefra dungeon (left entrance) | Template: HorizonCropper
+#	[5136]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	HorizonCropper
+	Follower:	HorizonCropper
+	RouteType:	2
+	StartX:	2206
+	StartY:	3910
+	StartRange:	3
+	StartWait:	9
+	DestX:	2206
+	DestY:	3910
+
+// HorizonCropper | (2208, 3894) -> (2208, 3894) | Kefra dungeon (left entrance) | Template: HorizonCropper
+#	[5137]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	HorizonCropper
+	Follower:	HorizonCropper
+	RouteType:	2
+	StartX:	2208
+	StartY:	3894
+	StartRange:	3
+	StartWait:	9
+	DestX:	2208
+	DestY:	3894
+
+// HorizonCropper | (2198, 3874) -> (2198, 3874) | Kefra dungeon (left entrance) | Template: HorizonCropper
+#	[5138]
+	MinuteGenerate:	5
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	HorizonCropper
+	Follower:	HorizonCropper
+	RouteType:	2
+	StartX:	2198
+	StartY:	3874
+	StartRange:	3
+	StartWait:	9
+	DestX:	2198
+	DestY:	3874
+
+// HorizonCropper | (2212, 3862) -> (2212, 3862) | Kefra dungeon (left entrance) | Template: HorizonCropper
+#	[5139]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	HorizonCropper
+	Follower:	HorizonCropper
+	RouteType:	2
+	StartX:	2212
+	StartY:	3862
+	StartRange:	3
+	StartWait:	9
+	DestX:	2212
+	DestY:	3862
+
+// HorizonCropper | (2230, 3866) -> (2230, 3866) | Kefra dungeon (left entrance) | Template: HorizonCropper
+#	[5140]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	HorizonCropper
+	Follower:	HorizonCropper
+	RouteType:	2
+	StartX:	2230
+	StartY:	3866
+	StartRange:	3
+	StartWait:	9
+	DestX:	2230
+	DestY:	3866
+
+// HorizonCropper | (2278, 3910) -> (2278, 3910) | Kefra dungeon (left entrance) | Template: HorizonCropper
+#	[5141]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	HorizonCropper
+	Follower:	HorizonCropper
+	RouteType:	2
+	StartX:	2278
+	StartY:	3910
+	StartRange:	3
+	StartWait:	9
+	DestX:	2278
+	DestY:	3910
+
+// FunerSeamer | (2268, 3864) -> (2268, 3864) | Kefra dungeon (left entrance) | Template: FunerSeamer
+#	[5142]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerSeamer
+	Follower:	FunerSeamer
+	RouteType:	2
+	StartX:	2268
+	StartY:	3864
+	StartRange:	3
+	StartWait:	9
+	DestX:	2268
+	DestY:	3864
+
+// FunerMomenter | (2250, 3914) -> (2250, 3914) | Kefra dungeon (left entrance) | Template: FunerMomenter
+#	[5143]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerMomenter
+	Follower:	FunerMomenter
+	RouteType:	2
+	StartX:	2250
+	StartY:	3914
+	StartRange:	3
+	StartWait:	9
+	DestX:	2250
+	DestY:	3914
+
+// FunerMomenter | (2272, 3932) -> (2272, 3932) | Kefra dungeon (left entrance) | Template: FunerMomenter
+#	[5144]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerMomenter
+	Follower:	FunerMomenter
+	RouteType:	2
+	StartX:	2272
+	StartY:	3932
+	StartRange:	3
+	StartWait:	9
+	DestX:	2272
+	DestY:	3932
+
+// FunerMomenter | (2212, 3968) -> (2212, 3968) | Kefra dungeon (left entrance) | Template: FunerMomenter
+#	[5145]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerMomenter
+	Follower:	FunerMomenter
+	RouteType:	2
+	StartX:	2212
+	StartY:	3968
+	StartRange:	3
+	StartWait:	9
+	DestX:	2212
+	DestY:	3968
+
+// FunerMomenter | (2232, 3932) -> (2232, 3932) | Kefra dungeon (left entrance) | Template: FunerMomenter
+#	[5146]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerMomenter
+	Follower:	FunerMomenter
+	RouteType:	2
+	StartX:	2232
+	StartY:	3932
+	StartRange:	3
+	StartWait:	9
+	DestX:	2232
+	DestY:	3932
+
+// GrubSwarm | (2358, 4016) -> (2358, 4016) | Kefra dungeon (entrance) | Template: GrubSwarm
+#	[5147]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	3
+	Leader:	GrubSwarm
+	Follower:	GrubSwarm
+	RouteType:	2
+	StartX:	2358
+	StartY:	4016
+	StartRange:	3
+	StartWait:	9
+	DestX:	2358
+	DestY:	4016
+
+// WriggleSwarm | (2370, 4016) -> (2370, 4016) | Kefra dungeon (entrance) | Template: WriggleSwarm
+#	[5148]
+	MinuteGenerate:	3
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	3
+	Leader:	WriggleSwarm
+	Follower:	WriggleSwarm
+	RouteType:	2
+	StartX:	2370
+	StartY:	4016
+	StartRange:	3
+	StartWait:	9
+	DestX:	2370
+	DestY:	4016
+
+// Aranha_Dourada@ | (2330, 4040) -> (2330, 4040) | Kefra dungeon (entrance) | Template: Aranha_Dourada@
+#	[5149]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Aranha_Dourada@
+	Follower:	Aranha_Dourada@
+	RouteType:	2
+	StartX:	2330
+	StartY:	4040
+	StartRange:	3
+	StartWait:	9
+	DestX:	2330
+	DestY:	4040
+
+// Aranha_Rubra + Aranha_Dourada | (2388, 4072) -> (2388, 4072) | Kefra dungeon (entrance) | Template: Aranha_Rubra
+#	[5150]
+	MinuteGenerate:	2
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Aranha_Rubra
+	Follower:	Aranha_Dourada
+	RouteType:	2
+	StartX:	2388
+	StartY:	4072
+	StartRange:	3
+	StartWait:	9
+	DestX:	2388
+	DestY:	4072
+
+// Aranha_Rubra + Aranha_Dourada | (2346, 4072) -> (2346, 4072) | Kefra dungeon (entrance) | Template: Aranha_Rubra
+#	[5151]
+	MinuteGenerate:	2
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Aranha_Rubra
+	Follower:	Aranha_Dourada
+	RouteType:	2
+	StartX:	2346
+	StartY:	4072
+	StartRange:	3
+	StartWait:	9
+	DestX:	2346
+	DestY:	4072
+
+// WriggleSwarm@ | (2404, 3998) -> (2404, 3998) | Kefra dungeon (entrance) | Template: WriggleSwarm@
+#	[5152]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	WriggleSwarm@
+	Follower:	WriggleSwarm@
+	RouteType:	2
+	StartX:	2404
+	StartY:	3998
+	StartRange:	3
+	StartWait:	9
+	DestX:	2404
+	DestY:	3998
+
+// GrubSwarm@ | (2338, 3998) -> (2338, 3998) | Kefra dungeon (entrance) | Template: GrubSwarm@
+#	[5153]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	GrubSwarm@
+	Follower:	GrubSwarm@
+	RouteType:	2
+	StartX:	2338
+	StartY:	3998
+	StartRange:	3
+	StartWait:	9
+	DestX:	2338
+	DestY:	3998
+
+// GrubSwarm | (2280, 4066) -> (2280, 4066) | Kefra dungeon (left entrance) | Template: GrubSwarm
+#	[5154]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	3
+	Leader:	GrubSwarm
+	Follower:	GrubSwarm
+	RouteType:	2
+	StartX:	2280
+	StartY:	4066
+	StartRange:	3
+	StartWait:	9
+	DestX:	2280
+	DestY:	4066
+
+// FunerScyther | (2290, 3872) -> (2290, 3872) | Kefra dungeon (left entrance) | Template: FunerScyther
+#	[5155]
+	MinuteGenerate:	6
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerScyther
+	Follower:	FunerScyther
+	RouteType:	2
+	StartX:	2290
+	StartY:	3872
+	StartRange:	2
+	StartWait:	9
+	DestX:	2290
+	DestY:	3872
+
+// FunerScyther | (2496, 4056) -> (2496, 4056) | Kefra dungeon (right entrance) | Template: FunerScyther
+#	[5156]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerScyther
+	Follower:	FunerScyther
+	RouteType:	2
+	StartX:	2496
+	StartY:	4056
+	StartRange:	3
+	StartWait:	9
+	DestX:	2496
+	DestY:	4056
+
+// XenoCropper | (2456, 4032) -> (2456, 4032) | Kefra dungeon (right entrance) | Template: XenoCropper
+#	[5157]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	XenoCropper
+	Follower:	XenoCropper
+	RouteType:	2
+	StartX:	2456
+	StartY:	4032
+	StartRange:	3
+	StartWait:	9
+	DestX:	2456
+	DestY:	4032
+
+// Simio_Bleg | (2532, 4054) -> (2532, 4054) | Kefra dungeon (right entrance) | Template: Simio_Bleg
+#	[5158]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio_Bleg
+	Follower:	Simio_Bleg
+	RouteType:	2
+	StartX:	2532
+	StartY:	4054
+	StartRange:	3
+	StartWait:	9
+	DestX:	2532
+	DestY:	4054
+
+// FunerScyther | (2496, 4030) -> (2496, 4030) | Kefra dungeon (right entrance) | Template: FunerScyther
+#	[5159]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerScyther
+	Follower:	FunerScyther
+	RouteType:	2
+	StartX:	2496
+	StartY:	4030
+	StartRange:	3
+	StartWait:	9
+	DestX:	2496
+	DestY:	4030
+
+// FunerScyther | (2532, 4026) -> (2532, 4026) | Kefra dungeon (right entrance) | Template: FunerScyther
+#	[5160]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerScyther
+	Follower:	FunerScyther
+	RouteType:	2
+	StartX:	2532
+	StartY:	4026
+	StartRange:	3
+	StartWait:	9
+	DestX:	2532
+	DestY:	4026
+
+// Simio_Bleg | (2532, 3994) -> (2532, 3994) | Kefra dungeon (right entrance) | Template: Simio_Bleg
+#	[5161]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio_Bleg
+	Follower:	Simio_Bleg
+	RouteType:	2
+	StartX:	2532
+	StartY:	3994
+	StartRange:	3
+	StartWait:	9
+	DestX:	2532
+	DestY:	3994
+
+// Batorero | (2476, 3968) -> (2476, 3968) | Kefra dungeon (right entrance) | Template: Batorero
+#	[5162]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Batorero
+	Follower:	Batorero
+	RouteType:	2
+	StartX:	2476
+	StartY:	3968
+	StartRange:	3
+	StartWait:	9
+	DestX:	2476
+	DestY:	3968
+
+// Batorero | (2516, 3966) -> (2516, 3966) | Kefra dungeon (right entrance) | Template: Batorero
+#	[5163]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Batorero
+	Follower:	Batorero
+	RouteType:	2
+	StartX:	2516
+	StartY:	3966
+	StartRange:	3
+	StartWait:	9
+	DestX:	2516
+	DestY:	3966
+
+// HorizonCropper | (2476, 3924) -> (2476, 3924) | Kefra dungeon (right entrance) | Template: HorizonCropper
+#	[5164]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	HorizonCropper
+	Follower:	HorizonCropper
+	RouteType:	2
+	StartX:	2476
+	StartY:	3924
+	StartRange:	3
+	StartWait:	9
+	DestX:	2476
+	DestY:	3924
+
+// Simio_Bleg | (2468, 3910) -> (2468, 3910) | Kefra dungeon (right entrance) | Template: Simio_Bleg
+#	[5165]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio_Bleg
+	Follower:	Simio_Bleg
+	RouteType:	2
+	StartX:	2468
+	StartY:	3910
+	StartRange:	3
+	StartWait:	9
+	DestX:	2468
+	DestY:	3910
+
+// Simio | (2498, 3880) -> (2498, 3880) | Kefra dungeon (right entrance) | Template: Simio
+#	[5166]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio
+	Follower:	Simio
+	RouteType:	2
+	StartX:	2498
+	StartY:	3880
+	StartRange:	3
+	StartWait:	9
+	DestX:	2498
+	DestY:	3880
+
+// Simio | (2480, 3880) -> (2480, 3880) | Kefra dungeon (right entrance) | Template: Simio
+#	[5167]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio
+	Follower:	Simio
+	RouteType:	2
+	StartX:	2480
+	StartY:	3880
+	StartRange:	3
+	StartWait:	9
+	DestX:	2480
+	DestY:	3880
+
+// HorizonCropper | (2522, 3878) -> (2522, 3878) | Kefra dungeon (right entrance) | Template: HorizonCropper
+#	[5168]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	HorizonCropper
+	Follower:	HorizonCropper
+	RouteType:	2
+	StartX:	2522
+	StartY:	3878
+	StartRange:	3
+	StartWait:	9
+	DestX:	2522
+	DestY:	3878
+
+// HorizonCropper | (2442, 3862) -> (2442, 3862) | Kefra dungeon (right entrance) | Template: HorizonCropper
+#	[5169]
+	MinuteGenerate:	5
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	HorizonCropper
+	Follower:	HorizonCropper
+	RouteType:	2
+	StartX:	2442
+	StartY:	3862
+	StartRange:	3
+	StartWait:	9
+	DestX:	2442
+	DestY:	3862
+
+// Theron | (2366, 4060) -> (2366, 4060) | Kefra dungeon (entrance) | Template: Theron
+#	[5170]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Theron
+	Follower:	Theron
+	RouteType:	2
+	StartX:	2366
+	StartY:	4060
+	StartRange:	2
+	StartWait:	9
+	DestX:	2366
+	DestY:	4060
+	DestRange:	3
+	DestWait:	8
+
+
+// DarkMage | (2379, 3923) -> (2379, 3923) | Kefra hall (mid-boss) | Template: DarkMage
+#	[5217]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	DarkMage
+	Follower:	DarkMage
+	RouteType:	2
+	StartX:	2379
+	StartY:	3923
+	StartRange:	2
+	StartWait:	5
+	Segment1X:	2366
+	Segment1Y:	3900
+	Segment1Range:	2
+	Segment1Wait:	5
+	Segment2X:	2366
+	Segment2Y:	3915
+	Segment2Range:	2
+	Segment2Wait:	5
+	DestX:	2379
+	DestY:	3923
+	DestRange:	2
+	DestWait:	5
+
+// DarkMage | (2381, 3916) -> (2381, 3916) | Kefra hall (mid-boss) | Template: DarkMage
+#	[5218]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	DarkMage
+	Follower:	DarkMage
+	RouteType:	2
+	StartX:	2381
+	StartY:	3916
+	StartRange:	2
+	StartWait:	5
+	Segment1X:	2381
+	Segment1Y:	3944
+	Segment1Range:	3
+	Segment1Wait:	5
+	Segment2X:	2352
+	Segment2Y:	3944
+	Segment2Range:	3
+	Segment2Wait:	5
+	Segment3X:	2352
+	Segment3Y:	3916
+	Segment3Range:	3
+	DestX:	2381
+	DestY:	3916
+	DestRange:	3
+	DestWait:	5
+
+// DarkMage | (2381, 3944) -> (2380, 3944) | Kefra hall (mid-boss) | Template: DarkMage
+#	[5219]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	DarkMage
+	Follower:	DarkMage
+	RouteType:	2
+	StartX:	2381
+	StartY:	3944
+	StartRange:	2
+	StartWait:	5
+	Segment1X:	2380
+	Segment1Y:	3916
+	Segment1Range:	3
+	Segment1Wait:	5
+	Segment2X:	2351
+	Segment2Y:	3916
+	Segment2Range:	3
+	Segment2Wait:	5
+	Segment3X:	2351
+	Segment3Y:	3944
+	Segment3Range:	3
+	DestX:	2380
+	DestY:	3944
+	DestRange:	3
+	DestWait:	5
+
+// DarkMage | (2351, 3944) -> (2352, 3944) | Kefra hall (mid-boss) | Template: DarkMage
+#	[5220]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	DarkMage
+	Follower:	DarkMage
+	RouteType:	2
+	StartX:	2351
+	StartY:	3944
+	StartRange:	2
+	StartWait:	5
+	Segment1X:	2380
+	Segment1Y:	3944
+	Segment1Range:	3
+	Segment1Wait:	5
+	Segment2X:	2380
+	Segment2Y:	3916
+	Segment2Range:	3
+	Segment2Wait:	5
+	Segment3X:	2351
+	Segment3Y:	3916
+	Segment3Range:	3
+	DestX:	2352
+	DestY:	3944
+	DestRange:	3
+	DestWait:	5
+
+// DarkMage | (2351, 3916) -> (2351, 3916) | Kefra hall (mid-boss) | Template: DarkMage
+#	[5221]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	DarkMage
+	Follower:	DarkMage
+	RouteType:	2
+	StartX:	2351
+	StartY:	3916
+	StartRange:	2
+	StartWait:	5
+	Segment1X:	2381
+	Segment1Y:	3916
+	Segment1Range:	3
+	Segment1Wait:	5
+	Segment2X:	2381
+	Segment2Y:	3944
+	Segment2Range:	3
+	Segment2Wait:	5
+	Segment3X:	2352
+	Segment3Y:	3944
+	Segment3Range:	3
+	DestX:	2351
+	DestY:	3916
+	DestRange:	3
+	DestWait:	5
+
+
+// FunerSickler__ | (2205, 4017) -> (2200, 4015) | no1731 // // //Kefra dungeon (Quest) | Template: FunerSickler__
+#	[5222]
+	MinuteGenerate:	50
+	MaxNumMob:	1
+	Leader:	FunerSickler__
+	RouteType:	2
+	StartX:	2205
+	StartY:	4017
+	StartWait:	9
+	DestX:	2200
+	DestY:	4015
+
+// FunerSeamer__ | (2528, 4002) -> (2521, 4002) | no1931 // // //Kefra dungeon (Quest) | Template: FunerSeamer__
+#	[5223]
+	MinuteGenerate:	50
+	MaxNumMob:	1
+	Leader:	FunerSeamer__
+	RouteType:	2
+	StartX:	2528
+	StartY:	4002
+	StartWait:	9
+	DestX:	2521
+	DestY:	4002
+
+// Simio__ | (2250, 3887) -> (2251, 3884) | no1730 // // //Kefra dungeon (Quest) | Template: Simio__
+#	[5224]
+	MinuteGenerate:	50
+	MaxNumMob:	1
+	Leader:	Simio__
+	RouteType:	2
+	StartX:	2250
+	StartY:	3887
+	StartWait:	9
+	DestX:	2251
+	DestY:	3884
+
+// Batorero__ | (2501, 3910) -> (2501, 3907) | no1930 // // //Kefra dungeon (Quest) | Template: Batorero__
+#	[5225]
+	MinuteGenerate:	50
+	MaxNumMob:	1
+	Leader:	Batorero__
+	RouteType:	2
+	StartX:	2501
+	StartY:	3910
+	StartWait:	9
+	DestX:	2501
+	DestY:	3907

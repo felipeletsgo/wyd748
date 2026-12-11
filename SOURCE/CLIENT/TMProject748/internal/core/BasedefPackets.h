@@ -60,30 +60,6 @@ struct stDropList
 };
 
 
-struct MSG_DropList
-{
-	MSG_STANDARD Header;
-
-	int amount;
-
-	struct _Drop
-	{
-		char name[16];
-
-		short X;
-
-		short Y;
-
-		int exp;
-
-		int gold;
-
-		STRUCT_ITEM carry[64];
-
-	}Drop[10];
-
-};
-
 
 struct MSG_CAPSULEINFO
 {
@@ -120,20 +96,11 @@ constexpr auto MSG_CombineItemTiny_Opcode = 0x3C0;
 // WYD 7.48 FUN_00463aa8 sends the native seven-slot Lindy panel as the
 // standard 84-byte combine packet with opcode 0x2C3.
 constexpr auto MSG_CombineItemLindy_Opcode = 0x2C3;
-constexpr auto MSG_CombineItemLindyAlt_Opcode = 0x2C4;
 constexpr auto MSG_CombineItemOdin_Opcode = 0x2D2;
 constexpr auto MSG_CombineItemEhre_Opcode = 0x2D3;
 struct MSG_CombineItem
 {
 	MSG_STANDARD Header;
-	STRUCT_ITEM Item[8];
-	char CarryPos[8];
-};
-
-struct MSG_Mission
-{
-	MSG_STANDARD Header;
-	int MissionNo;
 	STRUCT_ITEM Item[8];
 	char CarryPos[8];
 };
@@ -239,13 +206,6 @@ constexpr auto MSG_AccountLogin_Opcode = 0x20D;
 
 
 
-constexpr auto MSG_Encode_Opcode = 0xBFF;
-struct MSG_Encode
-{
-	MSG_STANDARD Header;
-	int Parm[42];
-};
-
 
 
 
@@ -278,10 +238,6 @@ static_assert(offsetof(MSG_UpdateScore, ReqMp) == kUpdateScoreReqMpOffset,
 	"UpdateScore pending MP cost offset changed");
 static_assert(offsetof(MSG_UpdateScore, LearnedSkill) == kUpdateScoreLearnedSkillOffset,
 	"UpdateScore avatar skill selector offset changed");
-
-// Server-to-client playtime notification. Its payload is the canonical
-// MSG_STANDARDPARM::Parm value expressed in seconds.
-constexpr auto MSG_ChinaPlaytime_Opcode = 0x7DB;
 
 constexpr auto MSG_NewCharacter_Opcode = 0x20F;
 struct MSG_NewCharacter
@@ -594,10 +550,6 @@ static_assert(offsetof(MSG_CAPSULEINFO, Quest) == kCapsuleInfoQuestOffset, "WYD 
 static_assert(sizeof(MSG_MOVESTOP) == 36, "WYD 7.48 MSG_MOVESTOP must be 36 bytes");
 static_assert(sizeof(MSG_SendItem) == 24, "WYD 7.48 MSG_SendItem must be 24 bytes");
 static_assert(sizeof(MSG_UpdateEquip) == 60, "WYD 7.48 MSG_UpdateEquip must be 60 bytes");
-static_assert(sizeof(MSG_Encode) == 180, "WYD 7.48 MSG_Encode must be 180 bytes");
-static_assert(offsetof(MSG_Encode, Parm) == 12, "WYD 7.48 encode parameters offset changed");
-static_assert(offsetof(MSG_Encode, Parm) + 40 * sizeof(int) == 172, "WYD 7.48 encode byte 40 offset changed");
-static_assert(offsetof(MSG_Encode, Parm) + 41 * sizeof(int) == 176, "WYD 7.48 encode byte 41 offset changed");
 // The stock 7.48 dispatcher rejects 0x337 unless it is exactly 36 bytes.  Full
 // score state belongs to 0x336; this packet only projects the incremental WORDs.
 static_assert(sizeof(MSG_UpdateEtc) == 36, "WYD 7.48 MSG_UpdateEtc must be 36 bytes");
@@ -731,58 +683,6 @@ static_assert(sizeof(MSG_RemoveMob) == kWorldStateParameterPacketSize,
 static_assert(offsetof(MSG_RemoveMob, RemoveType) == kWorldStateParameterValueOffset,
 	"WYD 7.48 RemoveMob value offset changed");
 
-struct PacketRevDonate2 {
-	MSG_STANDARD Header;
-
-	int quantidade;
-
-	struct
-	{
-		int type;
-
-		int page;
-
-		STRUCT_ITEM item;
-
-		int price;
-
-		int stuck;
-
-		int slot;
-	}Produts[231];
-
-};
-
-struct PacketRevDonate {
-	MSG_STANDARD Header;
-
-	int type;
-
-	int page;
-
-	STRUCT_ITEM item;
-
-	int price;
-
-	int stuck;
-
-	int slot;
-};
-
-struct MSG_DAILYREWARDINFO
-{
-	MSG_STANDARD Header;
-
-	// All rewards.
-	STRUCT_ITEM Item[7][4];
-
-	// Days already claimed.
-	bool Received[7];
-
-	// Current day.
-	int Day;
-};
-
 struct MSG_SetHpMp
 {
 	MSG_STANDARD Header;
@@ -864,27 +764,6 @@ struct MSG_ReqSummon
 	char Name[16];
 };
 
-struct MSG_CNFRemoveServerLogin
-{
-	MSG_STANDARD Header;
-	STRUCT_SELCHAR SelChar;
-	char AccountName[16];
-	STRUCT_ITEM Cargo[128];
-	int Coin;
-	char SecretCode[16];
-	int SSN1;
-	int SSN2;
-	short PosX;
-	short PosY;
-	STRUCT_MOB MOB;
-	unsigned short Slot;
-	unsigned short ClientID;
-	unsigned short Weather;
-	char ShortSkill[16];
-	STRUCT_EXT1 Ext1;
-	STRUCT_EXT2 Ext2;
-};
-
 struct MSG_EnvEffect
 {
 	MSG_STANDARD Header;
@@ -894,13 +773,6 @@ struct MSG_EnvEffect
 	short y2;
 	short Effect;
 	short EffectParm;
-};
-
-struct MSG_RandomQuiz
-{
-	MSG_STANDARD Header;
-	char Question[128];
-	char Answer[4][32];
 };
 
 constexpr auto MSG_DropItem_Opcode = 0x272;
@@ -989,14 +861,6 @@ static_assert(offsetof(MSG_CNFGetItem, DestPos) == kPickupConfirmationDestPosOff
 	"WYD 7.48 pickup destination slot offset changed");
 static_assert(offsetof(MSG_CNFGetItem, Item) == kPickupConfirmationItemOffset,
 	"WYD 7.48 pickup item offset changed");
-
-struct MSG_RMBShopList
-{
-	MSG_STANDARD Header;
-	int ShopType;
-	STRUCT_ITEM List[39];
-	int Tax;
-};
 
 constexpr auto MSG_GetItem_Opcode = 0x270;
 struct MSG_GetItem

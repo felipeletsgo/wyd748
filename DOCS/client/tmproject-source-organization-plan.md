@@ -160,6 +160,9 @@ Helpers marked * use flow mode.
 Contract tests that read an extracted body now read the helper with
 `source_contract::Method`, including the flow-mode early-return form.
 
+The 2026-12-09 follow-up removed the uncalled `ShowSmsMessage` helper.
+[Current scene disposition](../bug-register.md#b0110-regional-and-encode-handlers-have-no-active-flow)
+
 ## Tests
 
 `tests/ReceivedPacketDispatchTests.cpp` (3,000 lines in one function) is an

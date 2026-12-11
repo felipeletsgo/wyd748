@@ -29,14 +29,10 @@ public:
     // Projeta a direcao do sol e desenha a cadeia de flares na tela.
     int Render() override;
 
-    // Preserva o ponto virtual de atualizacao; atualmente nao altera estado.
-    virtual int FrameMove();
-
 public:
     stFlare m_stFlareArray[12];   // Configuracao fixa da cadeia de flares.
     WydVECTOR3 m_vFlareDirection; // Direcao do sol relativa a camera.
     RDTLVERTEX m_vecTLVertex[4];  // Quad temporario reutilizado por flare.
-    int bInViewPort;              // Estado historico de visibilidade em tela.
     int m_bHide;                  // Diferente de zero oculta a renderizacao.
     float m_fDefSize;             // Multiplicador global do tamanho dos flares.
 };

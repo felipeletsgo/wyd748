@@ -87,18 +87,27 @@ int TMObject::Render()
 {
 	if (g_bHideBackground == 1)
 		return 0;
-	if (!isVisualKey())
+	const auto scene = g_pCurrentScene->GetSceneType();
+	const bool fieldScene = scene == ESCENE_TYPE::ESCENE_FIELD;
+	if (!fieldScene && !isVisualKey())
 	{
 		if (m_dwObjType != 1562)
 			return 0;
-		if (g_pCurrentScene->m_eSceneType != ESCENE_TYPE::ESCENE_SELCHAR)
+		if (scene != ESCENE_TYPE::ESCENE_SELCHAR)
 			return 0;
 	}
 	if (m_dwObjType == -1)
 		return 1;
 	if (m_bNullObj == 1)
 		return 1;
-	if (!IsVisible())
+	if (!fieldScene && !IsVisible())
+		return 1;
+
+	auto* mesh = g_pMeshManager->GetCommonMeshData(m_dwObjType, 0, 3_min);
+	if (!mesh)
+		return 0;
+	if (fieldScene && !FrameRenderer11::IsStaticObjectInView(*mesh,
+		m_vecPosition.x, m_fHeight, m_vecPosition.y, m_fAngle, *g_pDevice))
 		return 1;
 
 	WydMaterial materials{};
@@ -139,6 +148,7 @@ int TMObject::Render()
 		materials.Specular.r = 1.0f;
 		materials.Specular.g = 1.0f;
 		materials.Specular.b = 1.0f;
+		// The native material uses the blended red intensity in all emissive channels.
 		materials.Emissive.r = (float)(g_pDevice->m_colorBackLight.r * 0.3f) + (float)(result.r * 0.4f);
 		materials.Emissive.g = (float)(g_pDevice->m_colorBackLight.g * 0.3f) + (float)(result.r * 0.4f);
 		materials.Emissive.b = (float)(g_pDevice->m_colorBackLight.b * 0.3f) + (float)(result.r * 0.4f);
@@ -146,18 +156,17 @@ int TMObject::Render()
 
 
 	int nAlpha = 0;
-	if (g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_FIELD)
+	if (fieldScene)
 	{
-		if (m_bAlphaObj == 1)
+		const int sectorX = static_cast<int>(m_vecPosition.x) >> 7;
+		const int sectorY = static_cast<int>(m_vecPosition.y) >> 7;
+		if (m_bAlphaObj == 1 || (sectorX == 31 && sectorY == 31) ||
+			(sectorX >= 17 && sectorX <= 19 && sectorY >= 30) ||
+			((sectorX == 13 || sectorX == 14) && sectorY == 28))
 		{
-			if (((int)m_vecPosition.x >> 7 == 31 && (int)m_vecPosition.y >> 7 == 31) ||
-				((int)m_vecPosition.x >> 7 > 16 && (int)m_vecPosition.x >> 7 < 20 && (int)m_vecPosition.y >> 7 > 29) ||
-				((int)m_vecPosition.x >> 7 == 13 || (int)m_vecPosition.x >> 7 == 14 && (int)m_vecPosition.y >> 7 == 28))
-			{
-				nAlpha = isCamPos();
-				if (nAlpha)
-					m_nAlpha = nAlpha;
-			}
+			nAlpha = isCamPos();
+			if (nAlpha)
+				m_nAlpha = nAlpha;
 		}
 	}
 
@@ -193,9 +202,6 @@ int TMObject::Render()
 		m_AlphaColor = 1.0f;
 	}
 
-	auto* mesh = g_pMeshManager->GetCommonMeshData(m_dwObjType, 0, 3_min);
-	if (!mesh)
-		return 0;
 	const int texture = mesh->FirstModelTexture();
 	const bool cutout = (texture >= 0 && g_pTextureManager->m_stModelTextureList[texture].cAlpha != 'N') ||
 		(m_dwObjType >= 156 && m_dwObjType <= 185);
@@ -228,12 +234,6 @@ int TMObject::IsVisible()
 			m_bVisible = 1;
 			return 1;
 		}
-	}
-
-	if (g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_DEMO && !g_pCursor->m_bVisible && m_dwObjType == 3)
-	{
-		m_bVisible = 1;
-		return 1;
 	}
 
 	TMMesh * pMesh = g_pMeshManager->GetCommonMeshData(m_dwObjType, 0, 3_min);
@@ -269,8 +269,6 @@ int TMObject::IsInTown()
 {
 	int nX4 = (int)m_vecPosition.x / 4;
 	int nY4 = (int)m_vecPosition.y / 4;
-	int nX128 = (int)m_vecPosition.x / 128;
-	int nY128 = (int)m_vecPosition.y / 128; 
 	
 	if (nY4 < 1024 && nX4 < 1024 && nY4 >= 0 && nX4 >= 0)
 		return (g_pAttribute[nY4][nX4] & 1) != 0;
@@ -320,11 +318,6 @@ int TMObject::IsInPKZone()
 	return 0;
 }
 
-int TMObject::IsInCastleZone()
-{
-	return 0;
-}
-
 int TMObject::IsInCastleZone2()
 {
 	int nX = (int)m_vecPosition.x;
@@ -337,11 +330,6 @@ int TMObject::IsInCastleZone2()
 		nX >> 7 == 9 && nY >> 7 == 16)
 		return 1;
 
-	return 0;
-}
-
-int TMObject::IsChannelWarZone(int nPositionX, int nPositionY)
-{
 	return 0;
 }
 
@@ -560,16 +548,6 @@ int TMObject::RegisterMask(TMGround* pGround, float fX, float fY)
 	return 1;
 }
 
-void TMObject::Save(FILE* fp)
-{
-	fwrite(&m_dwObjType, 4u, 1u, fp);
-	fwrite(&m_vecPosition, 8u, 1u, fp);
-	fwrite(&m_fHeight, 4u, 1u, fp);
-	fwrite(&m_fAngle, 4u, 1u, fp);
-	fwrite(&m_nTextureSetIndex, 4u, 1u, fp);
-	fwrite(&m_nMaskIndex, 4u, 1u, fp);
-}
-
 int TMObject::IsMouseOver()
 {
 	return 0;
@@ -603,7 +581,6 @@ int TMObject::isCamPos()
 	if (pCamera == nullptr || pCamera->m_pFocusedObject == nullptr)
 		return 0;
 
-	WydVECTOR3 VecCam = WydVECTOR3(pCamera->m_cameraPos.x, pCamera->m_cameraPos.z, pCamera->m_cameraPos.y);
 	WydVECTOR3 VecCenter = WydVECTOR3(pCamera->m_pFocusedObject->m_vecPosition.x, pCamera->m_pFocusedObject->m_vecPosition.y, pCamera->m_pFocusedObject->m_fHeight);
 	WydVECTOR3 Vec = WydVECTOR3(m_vecPosition.x, m_vecPosition.y, m_fHeight) - VecCenter;
 
@@ -666,8 +643,6 @@ int TMObject::isCamPos()
 	else if(WydIntersectTri(&vecPos[5], &vecPos[7], &vecPos[3], &CamPos, &CamDir, 0, 0, 0) == 1)
 		nAlpha = 1;
 
-	float fRadius = 1.0f;
-	fRadius = pMesh->m_fRadius;
 	if (nAlpha == 1)
 	{
 		TMVector2 Position(CamPos.x, CamPos.z);

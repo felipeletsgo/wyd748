@@ -7,20 +7,35 @@
 
 int main(int argc, char** argv)
 {
-    if ((argc == 3 || argc == 4) && std::strcmp(argv[1], "--async") == 0) {
+    if (argc == 4 && std::strcmp(argv[1], "--http") == 0) {
+        char body[1024]{};
+        const bool expectedSuccess = std::strcmp(argv[3], "-") != 0;
+        const bool success = channel_status::Fetch(argv[2], body, sizeof body) != 0;
+        if (success != expectedSuccess || std::strcmp(body, success ? argv[3] : "") != 0) return 1;
+        struct Buffer { char text[4]; char canary; } bounded{{1, 1, 1, 1}, 'Z'};
+        channel_status::Fetch(argv[2], bounded.text, sizeof bounded.text);
+        if (bounded.canary != 'Z' || !std::memchr(bounded.text, 0, sizeof bounded.text)) return 1;
+        return 0;
+    }
+    const bool checkAsync = argc == 4 && std::strcmp(argv[1], "--async-check") == 0;
+    if (checkAsync || ((argc == 3 || argc == 4) && std::strcmp(argv[1], "--async") == 0)) {
         char body[1024]{};
         auto& cache = channel_status::StatusCache();
         const auto start = std::chrono::steady_clock::now();
         double maximum = 0;
-        for (int i = 0; i < 10000; ++i) {
-            const auto before = std::chrono::steady_clock::now();
-            cache.Read(argv[2], body, sizeof body);
-            const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - before).count();
-            if (ms > maximum) maximum = ms;
+        if (checkAsync) {
+            if (cache.Read(argv[2], body, sizeof body) != 0 || body[0]) return 1;
+        } else {
+            for (int i = 0; i < 10000; ++i) {
+                const auto before = std::chrono::steady_clock::now();
+                cache.Read(argv[2], body, sizeof body);
+                const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - before).count();
+                if (ms > maximum) maximum = ms;
+            }
+            std::printf("async-read,10000,max_ms=%.3f,total_ms=%.3f\n", maximum,
+                std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
+            if (maximum > 100) return 1;
         }
-        std::printf("async-read,10000,max_ms=%.3f,total_ms=%.3f\n", maximum,
-            std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
-        if (maximum > 100) return 1;
         unsigned int completions = 0;
         bool success = false;
         while (std::chrono::steady_clock::now() - start < std::chrono::seconds(15)) {
@@ -36,7 +51,7 @@ int main(int argc, char** argv)
                 if (bounded.canary != 'Z' || !std::memchr(bounded.text, 0, sizeof bounded.text)) return 1;
                 std::printf("async-cached,%s\n", body);
                 if (argc == 4 && (success != (std::strcmp(argv[3], "-") != 0) ||
-                    (success && std::strcmp(body, argv[3]) != 0))) return 1;
+                    std::strcmp(body, success ? argv[3] : "") != 0)) return 1;
                 return completions == 1 ? 0 : 1;
             }
             Sleep(10);

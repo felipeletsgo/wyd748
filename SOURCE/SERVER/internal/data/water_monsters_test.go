@@ -62,7 +62,7 @@ func TestWaterDedicatedMonsterDefinitions(t *testing.T) {
 			if monster == source || monster.Score == source.Score || !monster.IsMonster() || len(monster.VisibleName()) > model.MaxNPCDisplayNameBytes {
 				t.Fatal("Water definition is shared, non-hostile or exceeds the wire name limit")
 			}
-			want := map[string][2]uint32{"normal": {1000, 200000}, "mystic": {4000, 300000}, "arcane": {10000, 500000}}[tc.tier]
+			want := map[string][2]uint32{"normal": {1000, 2500}, "mystic": {4000, 2500}, "arcane": {10000, 2500}}[tc.tier]
 			expected, score := *source, *source.Score
 			expected.Name, expected.ExpReward = tc.name, want[1]
 			expected.Carry, expected.Gold = nil, 0

@@ -131,6 +131,21 @@ int RunSkillAttackRequestTests(int& checks)
     check(skill_request::IsSelfOnlySkill(3) && !skill_request::IsSelfOnlySkill(4) &&
         !skill_request::IsSelfOnlySkill(31),
         "Samaritan is cast only on the caster");
+    check(!skill_request::CanCastAtMotion(ECHAR_MOTION::ECMOTION_WALK) &&
+        !skill_request::CanCastAtMotion(ECHAR_MOTION::ECMOTION_RUN) &&
+        skill_request::CanCastAtMotion(ECHAR_MOTION::ECMOTION_STAND01) &&
+        skill_request::CanCastAtMotion(ECHAR_MOTION::ECMOTION_ATTACK01),
+        "locomotion blocks skill requests without adding an attack-motion gate");
+    check(skill_request::CanOfferSecondaryPlayer(true, false, false, 32, 32) &&
+        skill_request::CanOfferSecondaryPlayer(true, false, true, 32, 17) &&
+        !skill_request::CanOfferSecondaryPlayer(true, false, false, 32, 17) &&
+        !skill_request::CanOfferSecondaryPlayer(true, false, false, 0, 0) &&
+        !skill_request::CanOfferSecondaryPlayer(true, false, false, 0xFFFF, 0xFFFF) &&
+        !skill_request::CanOfferSecondaryPlayer(false, false, false, 32, 32) &&
+        !skill_request::CanOfferSecondaryPlayer(true, true, false, 32, 32) &&
+        !skill_request::CanOfferSecondaryPlayer(false, false, true, 32, 32) &&
+        !skill_request::CanOfferSecondaryPlayer(true, true, true, 32, 32),
+        "secondary player offers require a PK cell and a non-party PK or announced war enemy");
     for (int targetType = -256; targetType <= 256; ++targetType) {
         const bool expected = targetType == 0 || targetType == 3 ||
             targetType == 4 || targetType == 5 || targetType == 6;
@@ -158,9 +173,16 @@ int RunSkillAttackRequestTests(int& checks)
             skill_request::Invocation::Manual) == manualRange,
             "manual range checks Rapid Hit 95 and skill 97");
         check(skill_request::ChecksPrimaryTargetRange(skill,
+            skill_request::Invocation::Approach) == manualRange,
+            "resuming an approach retains the manual range checks");
+        check(skill_request::ChecksPrimaryTargetRange(skill,
             skill_request::Invocation::Automatic) == automaticRange,
             "automatic range checks Rapid Hit 95 but not manual-only 97");
     }
+    check(skill_request::ApproachSettleTime(0, 7) == 0 &&
+        skill_request::ApproachSettleTime(5, 7) == 858 &&
+        skill_request::ApproachSettleTime(2, 3) == 1000,
+        "skill approach allows one full authority step beyond integer animation time");
     const int positions[][4]{{0, 0, 0, 0}, {1, 0, 0, 0}, {0, 1, 0, 0},
         {1, 1, 0, 0}, {-1, -2, -1, -2},
         {(std::numeric_limits<int>::min)(), (std::numeric_limits<int>::max)(),

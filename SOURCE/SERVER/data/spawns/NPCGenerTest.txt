@@ -125,3 +125,1106 @@
 	DestY:		2106
 	DestRange:	0
 	DestWait:	0
+
+// Optional Armia QA shops and service NPCs.
+// Spawn [5000]: ShopTest | Follower: ShopTest | Marker: #
+// Location: sector (16, 16) | Start: (2103, 2100), radius 0 | Destination: (2103, 2100), radius 0
+
+// Imported former channel 1 group: source label 5000, template ShopTest.
+# [5000]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	0
+	MaxGroup:	0
+	Leader:		ShopTest
+	Follower:	ShopTest
+	RouteType:	0
+	Formation:	0
+	StartX:		2103
+	StartY:		2100
+	StartRange:	0
+	StartWait:	0
+	DestX:		2103
+	DestY:		2100
+	DestRange:	0
+	DestWait:	0
+
+// Spawn [5001]: ShopTest2 | Follower: ShopTest2 | Marker: #
+// Location: sector (16, 16) | Start: (2097, 2100), radius 0 | Destination: (2097, 2100), radius 0
+
+// Imported former channel 1 group: source label 5001, template ShopTest2.
+# [5001]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	0
+	MaxGroup:	0
+	Leader:		ShopTest2
+	Follower:	ShopTest2
+	RouteType:	0
+	Formation:	0
+	StartX:		2097
+	StartY:		2100
+	StartRange:	0
+	StartWait:	0
+	DestX:		2097
+	DestY:		2100
+	DestRange:	0
+	DestWait:	0
+
+// Spawn [5002]: ShopMount1 | Follower: ShopMount1 | Marker: #
+// Location: sector (16, 16) | Start: (2105, 2100), radius 0 | Destination: (2105, 2100), radius 0
+
+// Imported former channel 1 group: source label 5002, template ShopMount1.
+# [5002]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	0
+	MaxGroup:	0
+	Leader:		ShopMount1
+	Follower:	ShopMount1
+	RouteType:	0
+	Formation:	0
+	StartX:		2105
+	StartY:		2100
+	StartRange:	0
+	StartWait:	0
+	DestX:		2105
+	DestY:		2100
+	DestRange:	0
+	DestWait:	0
+
+// Spawn [5003]: ShopMount2 | Follower: ShopMount2 | Marker: #
+// Location: sector (16, 16) | Start: (2107, 2100), radius 0 | Destination: (2107, 2100), radius 0
+
+// Imported former channel 1 group: source label 5003, template ShopMount2.
+# [5003]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	0
+	MaxGroup:	0
+	Leader:		ShopMount2
+	Follower:	ShopMount2
+	RouteType:	0
+	Formation:	0
+	StartX:		2107
+	StartY:		2100
+	StartRange:	0
+	StartWait:	0
+	DestX:		2107
+	DestY:		2100
+	DestRange:	0
+	DestWait:	0
+
+// Spawn [5004]: ShopVolatile | Follower: ShopVolatile | Marker: #
+// Location: sector (16, 16) | Start: (2109, 2100), radius 0 | Destination: (2109, 2100), radius 0
+
+// Imported former channel 1 group: source label 5004, template ShopVolatile.
+# [5004]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	0
+	MaxGroup:	0
+	Leader:		ShopVolatile
+	Follower:	ShopVolatile
+	RouteType:	0
+	Formation:	0
+	StartX:		2109
+	StartY:		2100
+	StartRange:	0
+	StartWait:	0
+	DestX:		2109
+	DestY:		2100
+	DestRange:	0
+	DestWait:	0
+
+// Spawn [5005]: ShopPhaseD | Follower: ShopPhaseD | Marker: #
+// Location: sector (16, 16) | Start: (2111, 2100), radius 0 | Destination: (2111, 2100), radius 0
+
+// Imported former channel 1 group: source label 5005, template ShopPhaseD.
+# [5005]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	0
+	MaxGroup:	0
+	Leader:		ShopPhaseD
+	Follower:	ShopPhaseD
+	RouteType:	0
+	Formation:	0
+	StartX:		2111
+	StartY:		2100
+	StartRange:	0
+	StartWait:	0
+	DestX:		2111
+	DestY:		2100
+	DestRange:	0
+	DestWait:	0
+
+// Spawn [5101]: TestTiny | Follower: TestTiny | Marker: #
+// Location: sector (28, 24) | Start: (3648, 3115), radius 0 | Destination: (3648, 3115), radius 0
+
+// Imported former channel 1 group: source label 5101, template TestTiny.
+# [5101]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	0
+	MaxGroup:	0
+	Leader:		TestTiny
+	Follower:	TestTiny
+	RouteType:	0
+	Formation:	0
+	StartX:		3648
+	StartY:		3115
+	StartRange:	0
+	StartWait:	0
+	DestX:		3648
+	DestY:		3115
+	DestRange:	0
+	DestWait:	0
+
+// Spawn [5103]: TestLindy | Follower: TestLindy | Marker: #
+// Location: sector (13, 13) | Start: (1708, 1727), radius 0 | Destination: (1708, 1727), radius 0
+
+// Imported former channel 1 group: source label 5103, template TestLindy.
+# [5103]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	0
+	MaxGroup:	0
+	Leader:		TestLindy
+	Follower:	TestLindy
+	RouteType:	0
+	Formation:	0
+	StartX:		1708
+	StartY:		1727
+	StartRange:	0
+	StartWait:	0
+	DestX:		1708
+	DestY:		1727
+	DestRange:	0
+	DestWait:	0
+
+// Spawn [5105]: TestCompositor | Follower: TestCompositor | Marker: #
+// Location: sector (19, 13) | Start: (2527, 1734), radius 0 | Destination: (2527, 1734), radius 0
+
+// Imported former channel 1 group: source label 5105, template TestCompositor.
+# [5105]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	0
+	MaxGroup:	0
+	Leader:		TestCompositor
+	Follower:	TestCompositor
+	RouteType:	0
+	Formation:	0
+	StartX:		2527
+	StartY:		1734
+	StartRange:	0
+	StartWait:	0
+	DestX:		2527
+	DestY:		1734
+	DestRange:	0
+	DestWait:	0
+
+// Spawn [5107]: TestAgatha | Follower: TestAgatha | Marker: #
+// Location: sector (19, 13) | Start: (2538, 1734), radius 0 | Destination: (2538, 1734), radius 0
+
+// Imported former channel 1 group: source label 5107, template TestAgatha.
+# [5107]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	0
+	MaxGroup:	0
+	Leader:		TestAgatha
+	Follower:	TestAgatha
+	RouteType:	0
+	Formation:	0
+	StartX:		2538
+	StartY:		1734
+	StartRange:	0
+	StartWait:	0
+	DestX:		2538
+	DestY:		1734
+	DestRange:	0
+	DestWait:	0
+
+// Spawn [5109]: TestAylin | Follower: TestAylin | Marker: #
+// Location: sector (19, 13) | Start: (2528, 1734), radius 0 | Destination: (2528, 1734), radius 0
+
+// Imported former channel 1 group: source label 5109, template TestAylin.
+# [5109]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	0
+	MaxGroup:	0
+	Leader:		TestAylin
+	Follower:	TestAylin
+	RouteType:	0
+	Formation:	0
+	StartX:		2528
+	StartY:		1734
+	StartRange:	0
+	StartWait:	0
+	DestX:		2528
+	DestY:		1734
+	DestRange:	0
+	DestWait:	0
+
+// Spawn [5111]: TestEhre | Follower: TestEhre | Marker: #
+// Location: sector (19, 15) | Start: (2456, 2000), radius 0 | Destination: (2456, 2000), radius 0
+
+// Imported former channel 1 group: source label 5111, template TestEhre.
+# [5111]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	0
+	MaxGroup:	0
+	Leader:		TestEhre
+	Follower:	TestEhre
+	RouteType:	0
+	Formation:	0
+	StartX:		2456
+	StartY:		2000
+	StartRange:	0
+	StartWait:	0
+	DestX:		2456
+	DestY:		2000
+	DestRange:	0
+	DestWait:	0
+
+// Spawn [5113]: TestOdin | Follower: TestOdin | Marker: #
+// Location: sector (25, 13) | Start: (3239, 1691), radius 0 | Destination: (3239, 1691), radius 0
+
+// Imported former channel 1 group: source label 5113, template TestOdin.
+# [5113]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	0
+	MaxGroup:	0
+	Leader:		TestOdin
+	Follower:	TestOdin
+	RouteType:	0
+	Formation:	0
+	StartX:		3239
+	StartY:		1691
+	StartRange:	0
+	StartWait:	0
+	DestX:		3239
+	DestY:		1691
+	DestRange:	0
+	DestWait:	0
+
+// Spawn [5114]: TestOdinExtra | Follower: TestOdinExtra | Marker: #
+// Location: sector (25, 13) | Start: (3241, 1691), radius 0 | Destination: (3241, 1691), radius 0
+
+// Imported former channel 1 group: source label 5114, template TestOdinExtra.
+# [5114]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	0
+	MaxGroup:	0
+	Leader:		TestOdinExtra
+	Follower:	TestOdinExtra
+	RouteType:	0
+	Formation:	0
+	StartX:		3241
+	StartY:		1691
+	StartRange:	0
+	StartWait:	0
+	DestX:		3241
+	DestY:		1691
+	DestRange:	0
+	DestWait:	0
+
+// Spawn [5115]: ShopVolImpl | Follower: ShopVolImpl | Marker: #
+// Location: sector (16, 16) | Start: (2103, 2102), radius 0 | Destination: (2103, 2102), radius 0
+
+// Imported former channel 1 group: source label 5115, template ShopVolImpl.
+# [5115]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	0
+	MaxGroup:	0
+	Leader:		ShopVolImpl
+	Follower:	ShopVolImpl
+	RouteType:	0
+	Formation:	0
+	StartX:		2103
+	StartY:		2102
+	StartRange:	0
+	StartWait:	0
+	DestX:		2103
+	DestY:		2102
+	DestRange:	0
+	DestWait:	0
+
+// Spawn [5115]: ShopVolGen1 | Follower: ShopVolGen1 | Marker: #
+// Location: sector (16, 16) | Start: (2104, 2102), radius 0 | Destination: (2104, 2102), radius 0
+
+// Imported former channel 1 group: source label 5115, template ShopVolGen1.
+# [5115]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	0
+	MaxGroup:	0
+	Leader:		ShopVolGen1
+	Follower:	ShopVolGen1
+	RouteType:	0
+	Formation:	0
+	StartX:		2104
+	StartY:		2102
+	StartRange:	0
+	StartWait:	0
+	DestX:		2104
+	DestY:		2102
+	DestRange:	0
+	DestWait:	0
+
+// Spawn [5115]: ShopVolGen2 | Follower: ShopVolGen2 | Marker: #
+// Location: sector (16, 16) | Start: (2105, 2102), radius 0 | Destination: (2105, 2102), radius 0
+
+// Imported former channel 1 group: source label 5115, template ShopVolGen2.
+# [5115]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	0
+	MaxGroup:	0
+	Leader:		ShopVolGen2
+	Follower:	ShopVolGen2
+	RouteType:	0
+	Formation:	0
+	StartX:		2105
+	StartY:		2102
+	StartRange:	0
+	StartWait:	0
+	DestX:		2105
+	DestY:		2102
+	DestRange:	0
+	DestWait:	0
+
+// Spawn [5115]: ShopUse20A | Follower: ShopUse20A | Marker: #
+// Location: sector (16, 16) | Start: (2106, 2102), radius 0 | Destination: (2106, 2102), radius 0
+
+// Imported former channel 1 group: source label 5115, template ShopUse20A.
+# [5115]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	0
+	MaxGroup:	0
+	Leader:		ShopUse20A
+	Follower:	ShopUse20A
+	RouteType:	0
+	Formation:	0
+	StartX:		2106
+	StartY:		2102
+	StartRange:	0
+	StartWait:	0
+	DestX:		2106
+	DestY:		2102
+	DestRange:	0
+	DestWait:	0
+
+// Spawn [5115]: ShopUse20B | Follower: ShopUse20B | Marker: #
+// Location: sector (16, 16) | Start: (2107, 2102), radius 0 | Destination: (2107, 2102), radius 0
+
+// Imported former channel 1 group: source label 5115, template ShopUse20B.
+# [5115]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	0
+	MaxGroup:	0
+	Leader:		ShopUse20B
+	Follower:	ShopUse20B
+	RouteType:	0
+	Formation:	0
+	StartX:		2107
+	StartY:		2102
+	StartRange:	0
+	StartWait:	0
+	DestX:		2107
+	DestY:		2102
+	DestRange:	0
+	DestWait:	0
+
+// Spawn [5115]: ShopVolGems | Follower: ShopVolGems | Marker: #
+// Location: sector (16, 16) | Start: (2108, 2102), radius 0 | Destination: (2108, 2102), radius 0
+
+// Imported former channel 1 group: source label 5115, template ShopVolGems.
+# [5115]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	0
+	MaxGroup:	0
+	Leader:		ShopVolGems
+	Follower:	ShopVolGems
+	RouteType:	0
+	Formation:	0
+	StartX:		2108
+	StartY:		2102
+	StartRange:	0
+	StartWait:	0
+	DestX:		2108
+	DestY:		2102
+	DestRange:	0
+	DestWait:	0
+
+// Spawn [5115]: ShopFairy | Follower: ShopFairy | Marker: #
+// Location: sector (16, 16) | Start: (2109, 2102), radius 0 | Destination: (2109, 2102), radius 0
+
+// Imported former channel 1 group: source label 5115, template ShopFairy.
+# [5115]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	0
+	MaxGroup:	0
+	Leader:		ShopFairy
+	Follower:	ShopFairy
+	RouteType:	0
+	Formation:	0
+	StartX:		2109
+	StartY:		2102
+	StartRange:	0
+	StartWait:	0
+	DestX:		2109
+	DestY:		2102
+	DestRange:	0
+	DestWait:	0
+
+// Spawn [5201]: ShopVolTest1 | Follower: ShopVolTest1 | Marker: #
+// Location: sector (16, 16) | Start: (2112, 2102), radius 0 | Destination: (2112, 2102), radius 0
+
+// Imported former channel 1 group: source label 5201, template ShopVolTest1.
+# [5201]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	0
+	MaxGroup:	0
+	Leader:		ShopVolTest1
+	Follower:	ShopVolTest1
+	RouteType:	0
+	Formation:	0
+	StartX:		2112
+	StartY:		2102
+	StartRange:	0
+	StartWait:	0
+	DestX:		2112
+	DestY:		2102
+	DestRange:	0
+	DestWait:	0
+
+// Spawn [5202]: ShopVolTest2 | Follower: ShopVolTest2 | Marker: #
+// Location: sector (16, 16) | Start: (2113, 2102), radius 0 | Destination: (2113, 2102), radius 0
+
+// Imported former channel 1 group: source label 5202, template ShopVolTest2.
+# [5202]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	0
+	MaxGroup:	0
+	Leader:		ShopVolTest2
+	Follower:	ShopVolTest2
+	RouteType:	0
+	Formation:	0
+	StartX:		2113
+	StartY:		2102
+	StartRange:	0
+	StartWait:	0
+	DestX:		2113
+	DestY:		2102
+	DestRange:	0
+	DestWait:	0
+
+// Spawn [5203]: ShopVolTest3 | Follower: ShopVolTest3 | Marker: #
+// Location: sector (16, 16) | Start: (2114, 2102), radius 0 | Destination: (2114, 2102), radius 0
+
+// Imported former channel 1 group: source label 5203, template ShopVolTest3.
+# [5203]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	0
+	MaxGroup:	0
+	Leader:		ShopVolTest3
+	Follower:	ShopVolTest3
+	RouteType:	0
+	Formation:	0
+	StartX:		2114
+	StartY:		2102
+	StartRange:	0
+	StartWait:	0
+	DestX:		2114
+	DestY:		2102
+	DestRange:	0
+	DestWait:	0
+
+// Spawn [5204]: ShopVolTest4 | Follower: ShopVolTest4 | Marker: #
+// Location: sector (16, 16) | Start: (2115, 2102), radius 0 | Destination: (2115, 2102), radius 0
+
+// Imported former channel 1 group: source label 5204, template ShopVolTest4.
+# [5204]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	0
+	MaxGroup:	0
+	Leader:		ShopVolTest4
+	Follower:	ShopVolTest4
+	RouteType:	0
+	Formation:	0
+	StartX:		2115
+	StartY:		2102
+	StartRange:	0
+	StartWait:	0
+	DestX:		2115
+	DestY:		2102
+	DestRange:	0
+	DestWait:	0
+
+// Spawn [5205]: ShopVolTest5 | Follower: ShopVolTest5 | Marker: #
+// Location: sector (16, 16) | Start: (2116, 2102), radius 0 | Destination: (2116, 2102), radius 0
+
+// Imported former channel 1 group: source label 5205, template ShopVolTest5.
+# [5205]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	0
+	MaxGroup:	0
+	Leader:		ShopVolTest5
+	Follower:	ShopVolTest5
+	RouteType:	0
+	Formation:	0
+	StartX:		2116
+	StartY:		2102
+	StartRange:	0
+	StartWait:	0
+	DestX:		2116
+	DestY:		2102
+	DestRange:	0
+	DestWait:	0
+
+// Spawn [5206]: ShopVolTest6 | Follower: ShopVolTest6 | Marker: #
+// Location: sector (16, 16) | Start: (2117, 2102), radius 0 | Destination: (2117, 2102), radius 0
+
+// Imported former channel 1 group: source label 5206, template ShopVolTest6.
+# [5206]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	0
+	MaxGroup:	0
+	Leader:		ShopVolTest6
+	Follower:	ShopVolTest6
+	RouteType:	0
+	Formation:	0
+	StartX:		2117
+	StartY:		2102
+	StartRange:	0
+	StartWait:	0
+	DestX:		2117
+	DestY:		2102
+	DestRange:	0
+	DestWait:	0
+
+// Spawn [5207]: ShopVolTest7 | Follower: ShopVolTest7 | Marker: #
+// Location: sector (16, 16) | Start: (2118, 2102), radius 0 | Destination: (2118, 2102), radius 0
+
+// Imported former channel 1 group: source label 5207, template ShopVolTest7.
+# [5207]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	0
+	MaxGroup:	0
+	Leader:		ShopVolTest7
+	Follower:	ShopVolTest7
+	RouteType:	0
+	Formation:	0
+	StartX:		2118
+	StartY:		2102
+	StartRange:	0
+	StartWait:	0
+	DestX:		2118
+	DestY:		2102
+	DestRange:	0
+	DestWait:	0
+
+// Spawn [5210]: ShopMtEgg1 | Follower: ShopMtEgg1 | Marker: #
+// Location: sector (16, 16) | Start: (2100, 2104), radius 0 | Destination: (2100, 2104), radius 0
+
+// Imported former channel 1 group: source label 5210, template ShopMtEgg1.
+# [5210]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	0
+	MaxGroup:	0
+	Leader:		ShopMtEgg1
+	Follower:	ShopMtEgg1
+	RouteType:	0
+	Formation:	0
+	StartX:		2100
+	StartY:		2104
+	StartRange:	0
+	StartWait:	0
+	DestX:		2100
+	DestY:		2104
+	DestRange:	0
+	DestWait:	0
+
+// Spawn [5211]: ShopMtEgg2 | Follower: ShopMtEgg2 | Marker: #
+// Location: sector (16, 16) | Start: (2101, 2104), radius 0 | Destination: (2101, 2104), radius 0
+
+// Imported former channel 1 group: source label 5211, template ShopMtEgg2.
+# [5211]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	0
+	MaxGroup:	0
+	Leader:		ShopMtEgg2
+	Follower:	ShopMtEgg2
+	RouteType:	0
+	Formation:	0
+	StartX:		2101
+	StartY:		2104
+	StartRange:	0
+	StartWait:	0
+	DestX:		2101
+	DestY:		2104
+	DestRange:	0
+	DestWait:	0
+
+// Spawn [5212]: ShopMtBaby1 | Follower: ShopMtBaby1 | Marker: #
+// Location: sector (16, 16) | Start: (2102, 2104), radius 0 | Destination: (2102, 2104), radius 0
+
+// Imported former channel 1 group: source label 5212, template ShopMtBaby1.
+# [5212]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	0
+	MaxGroup:	0
+	Leader:		ShopMtBaby1
+	Follower:	ShopMtBaby1
+	RouteType:	0
+	Formation:	0
+	StartX:		2102
+	StartY:		2104
+	StartRange:	0
+	StartWait:	0
+	DestX:		2102
+	DestY:		2104
+	DestRange:	0
+	DestWait:	0
+
+// Spawn [5213]: ShopMtBaby2 | Follower: ShopMtBaby2 | Marker: #
+// Location: sector (16, 16) | Start: (2103, 2104), radius 0 | Destination: (2103, 2104), radius 0
+
+// Imported former channel 1 group: source label 5213, template ShopMtBaby2.
+# [5213]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	0
+	MaxGroup:	0
+	Leader:		ShopMtBaby2
+	Follower:	ShopMtBaby2
+	RouteType:	0
+	Formation:	0
+	StartX:		2103
+	StartY:		2104
+	StartRange:	0
+	StartWait:	0
+	DestX:		2103
+	DestY:		2104
+	DestRange:	0
+	DestWait:	0
+
+// Spawn [5214]: ShopMtAdult1 | Follower: ShopMtAdult1 | Marker: #
+// Location: sector (16, 16) | Start: (2104, 2104), radius 0 | Destination: (2104, 2104), radius 0
+
+// Imported former channel 1 group: source label 5214, template ShopMtAdult1.
+# [5214]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	0
+	MaxGroup:	0
+	Leader:		ShopMtAdult1
+	Follower:	ShopMtAdult1
+	RouteType:	0
+	Formation:	0
+	StartX:		2104
+	StartY:		2104
+	StartRange:	0
+	StartWait:	0
+	DestX:		2104
+	DestY:		2104
+	DestRange:	0
+	DestWait:	0
+
+// Spawn [5215]: ShopMtAdult2 | Follower: ShopMtAdult2 | Marker: #
+// Location: sector (16, 16) | Start: (2105, 2104), radius 0 | Destination: (2105, 2104), radius 0
+
+// Imported former channel 1 group: source label 5215, template ShopMtAdult2.
+# [5215]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	0
+	MaxGroup:	0
+	Leader:		ShopMtAdult2
+	Follower:		ShopMtAdult2
+	RouteType:	0
+	Formation:	0
+	StartX:		2105
+	StartY:		2104
+	StartRange:	0
+	StartWait:	0
+	DestX:		2105
+	DestY:		2104
+	DestRange:	0
+	DestWait:	0
+
+// Spawn [5216]: ShopMtTime | Follower: ShopMtTime | Marker: #
+// Location: sector (16, 16) | Start: (2106, 2104), radius 0 | Destination: (2106, 2104), radius 0
+
+// Imported former channel 1 group: source label 5216, template ShopMtTime.
+# [5216]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	0
+	MaxGroup:	0
+	Leader:		ShopMtTime
+	Follower:		ShopMtTime
+	RouteType:	0
+	Formation:	0
+	StartX:		2106
+	StartY:		2104
+	StartRange:	0
+	StartWait:	0
+	DestX:		2106
+	DestY:		2104
+	DestRange:	0
+	DestWait:	0
+
+// Spawn [5217]: ShopCostume | Follower: ShopCostume | Marker: #
+// Location: sector (16, 16) | Start: (2107, 2104), radius 0 | Destination: (2107, 2104), radius 0
+
+// Imported former channel 1 group: source label 5217, template ShopCostume.
+# [5217]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	0
+	MaxGroup:	0
+	Leader:		ShopCostume
+	Follower:	ShopCostume
+	RouteType:	0
+	Formation:	0
+	StartX:		2107
+	StartY:		2104
+	StartRange:	0
+	StartWait:	0
+	DestX:		2107
+	DestY:		2104
+	DestRange:	0
+	DestWait:	0
+
+// Spawn [5219]: ShopCostum02 | Follower: ShopCostum02 | Marker: #
+// Location: sector (16, 16) | Start: (2109, 2104), radius 0 | Destination: (2109, 2104), radius 0
+
+// Imported former channel 1 group: source label 5219, template ShopCostum02.
+# [5219]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	0
+	MaxGroup:	0
+	Leader:		ShopCostum02
+	Follower:	ShopCostum02
+	RouteType:	0
+	Formation:	0
+	StartX:		2109
+	StartY:		2104
+	StartRange:	0
+	StartWait:	0
+	DestX:		2109
+	DestY:		2104
+	DestRange:	0
+	DestWait:	0
+
+// Spawn [5220]: ShopCostum03 | Follower: ShopCostum03 | Marker: #
+// Location: sector (16, 16) | Start: (2110, 2104), radius 0 | Destination: (2110, 2104), radius 0
+
+// Imported former channel 1 group: source label 5220, template ShopCostum03.
+# [5220]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	0
+	MaxGroup:	0
+	Leader:		ShopCostum03
+	Follower:	ShopCostum03
+	RouteType:	0
+	Formation:	0
+	StartX:		2110
+	StartY:		2104
+	StartRange:	0
+	StartWait:	0
+	DestX:		2110
+	DestY:		2104
+	DestRange:	0
+	DestWait:	0
+
+// Spawn [5221]: ShopCostum04 | Follower: ShopCostum04 | Marker: #
+// Location: sector (16, 16) | Start: (2111, 2104), radius 0 | Destination: (2111, 2104), radius 0
+
+// Imported former channel 1 group: source label 5221, template ShopCostum04.
+# [5221]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	0
+	MaxGroup:	0
+	Leader:		ShopCostum04
+	Follower:	ShopCostum04
+	RouteType:	0
+	Formation:	0
+	StartX:		2111
+	StartY:		2104
+	StartRange:	0
+	StartWait:	0
+	DestX:		2111
+	DestY:		2104
+	DestRange:	0
+	DestWait:	0
+
+// Spawn [5222]: ShopCostum05 | Follower: ShopCostum05 | Marker: #
+// Location: sector (16, 16) | Start: (2112, 2104), radius 0 | Destination: (2112, 2104), radius 0
+
+// Imported former channel 1 group: source label 5222, template ShopCostum05.
+# [5222]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	0
+	MaxGroup:	0
+	Leader:		ShopCostum05
+	Follower:	ShopCostum05
+	RouteType:	0
+	Formation:	0
+	StartX:		2112
+	StartY:		2104
+	StartRange:	0
+	StartWait:	0
+	DestX:		2112
+	DestY:		2104
+	DestRange:	0
+	DestWait:	0
+
+// Spawn [5227]: ShopCostum06 | Follower: ShopCostum06 | Marker: #
+// Location: sector (16, 16) | Start: (2117, 2104), radius 0 | Destination: (2117, 2104), radius 0
+
+// Imported former channel 1 group: source label 5227, template ShopCostum06.
+# [5227]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	0
+	MaxGroup:	0
+	Leader:		ShopCostum06
+	Follower:	ShopCostum06
+	RouteType:	0
+	Formation:	0
+	StartX:		2117
+	StartY:		2104
+	StartRange:	0
+	StartWait:	0
+	DestX:		2117
+	DestY:		2104
+	DestRange:	0
+	DestWait:	0
+
+// Spawn [5223]: ShopKRMt01 | Follower: ShopKRMt01 | Marker: #
+// Location: sector (16, 16) | Start: (2113, 2104), radius 0 | Destination: (2113, 2104), radius 0
+
+// Imported former channel 1 group: source label 5223, template ShopKRMt01.
+# [5223]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	0
+	MaxGroup:	0
+	Leader:		ShopKRMt01
+	Follower:	ShopKRMt01
+	RouteType:	0
+	Formation:	0
+	StartX:		2113
+	StartY:		2104
+	StartRange:	0
+	StartWait:	0
+	DestX:		2113
+	DestY:		2104
+	DestRange:	0
+	DestWait:	0
+
+// Spawn [5224]: ShopKRMt02 | Follower: ShopKRMt02 | Marker: #
+// Location: sector (16, 16) | Start: (2114, 2104), radius 0 | Destination: (2114, 2104), radius 0
+
+// Imported former channel 1 group: source label 5224, template ShopKRMt02.
+# [5224]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	0
+	MaxGroup:	0
+	Leader:		ShopKRMt02
+	Follower:	ShopKRMt02
+	RouteType:	0
+	Formation:	0
+	StartX:		2114
+	StartY:		2104
+	StartRange:	0
+	StartWait:	0
+	DestX:		2114
+	DestY:		2104
+	DestRange:	0
+	DestWait:	0
+
+// Spawn [5225]: ShopKRMt03 | Follower: ShopKRMt03 | Marker: #
+// Location: sector (16, 16) | Start: (2115, 2104), radius 0 | Destination: (2115, 2104), radius 0
+
+// Imported former channel 1 group: source label 5225, template ShopKRMt03.
+# [5225]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	0
+	MaxGroup:	0
+	Leader:		ShopKRMt03
+	Follower:	ShopKRMt03
+	RouteType:	0
+	Formation:	0
+	StartX:		2115
+	StartY:		2104
+	StartRange:	0
+	StartWait:	0
+	DestX:		2115
+	DestY:		2104
+	DestRange:	0
+	DestWait:	0
+
+// Spawn [5226]: ShopKRMt04 | Follower: ShopKRMt04 | Marker: #
+// Location: sector (16, 16) | Start: (2116, 2104), radius 0 | Destination: (2116, 2104), radius 0
+
+// Imported former channel 1 group: source label 5226, template ShopKRMt04.
+# [5226]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	0
+	MaxGroup:	0
+	Leader:		ShopKRMt04
+	Follower:	ShopKRMt04
+	RouteType:	0
+	Formation:	0
+	StartX:		2116
+	StartY:		2104
+	StartRange:	0
+	StartWait:	0
+	DestX:		2116
+	DestY:		2104
+	DestRange:	0
+	DestWait:	0
+
+// Spawn [5218]: ShopFiral | Follower: ShopFiral | Marker: #
+// Location: sector (16, 16) | Start: (2108, 2104), radius 0 | Destination: (2108, 2104), radius 0
+
+// Imported former channel 1 group: source label 5218, template ShopFiral.
+# [5218]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	0
+	MaxGroup:	0
+	Leader:		ShopFiral
+	Follower:		ShopFiral
+	RouteType:	0
+	Formation:	0
+	StartX:		2108
+	StartY:		2104
+	StartRange:	0
+	StartWait:	0
+	DestX:		2108
+	DestY:		2104
+	DestRange:	0
+	DestWait:	0
+
+// Spawn [5132]: ShopUxmal | Follower: ShopUxmal | Marker: #
+// Location: sector (16, 16) | Start: (2110, 2102), radius 0 | Destination: (2110, 2102), radius 0
+
+// Imported former channel 1 group: source label 5132, template ShopUxmal.
+# [5132]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	0
+	MaxGroup:	0
+	Leader:		ShopUxmal
+	Follower:	ShopUxmal
+	RouteType:	0
+	Formation:	0
+	StartX:		2110
+	StartY:		2102
+	StartRange:	0
+	StartWait:	0
+	DestX:		2110
+	DestY:		2102
+	DestRange:	0
+	DestWait:	0
+
+// Spawn [5130]: ShopUseItem | Follower: ShopUseItem | Marker: #
+// Location: sector (16, 16) | Start: (2106, 2102), radius 0 | Destination: (2106, 2102), radius 0
+
+// Imported former channel 1 group: source label 5130, template ShopUseItem.
+# [5130]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	0
+	MaxGroup:	0
+	Leader:		ShopUseItem
+	Follower:	ShopUseItem
+	RouteType:	0
+	Formation:	0
+	StartX:		2106
+	StartY:		2102
+	StartRange:	0
+	StartWait:	0
+	DestX:		2106
+	DestY:		2102
+	DestRange:	0
+	DestWait:	0
+
+// Spawn [5131]: ShopWater | Follower: ShopWater | Marker: #
+// Location: sector (16, 16) | Start: (2108, 2102), radius 0 | Destination: (2108, 2102), radius 0
+
+// Imported former channel 1 group: source label 5131, template ShopWater.
+# [5131]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	0
+	MaxGroup:	0
+	Leader:		ShopWater
+	Follower:	ShopWater
+	RouteType:	0
+	Formation:	0
+	StartX:		2108
+	StartY:		2102
+	StartRange:	0
+	StartWait:	0
+	DestX:		2108
+	DestY:		2102
+	DestRange:	0
+	DestWait:	0
+
+// Spawn [5230]: ShopAmulet | Follower: ShopAmulet | Marker: #
+// Location: sector (16, 16) | Start: (2097, 2102), radius 0 | Destination: (2097, 2102), radius 0
+
+// Imported former channel 1 group: source label 5230, template ShopAmulet.
+# [5230]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MinGroup:	0
+	MaxGroup:	0
+	Leader:		ShopAmulet
+	Follower:	ShopAmulet
+	RouteType:	0
+	Formation:	0
+	StartX:		2097
+	StartY:		2102
+	StartRange:	0
+	StartWait:	0
+	DestX:		2097
+	DestY:		2102
+	DestRange:	0
+	DestWait:	0
+
+// Mapped official services using existing client and server contracts.

@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"wydgo/internal/data"
 	"wydgo/internal/model"
 )
 
@@ -29,21 +30,38 @@ func TestNoatumTowersCannotSpawnThroughOrdinaryGenerators(t *testing.T) {
 	}
 }
 
-func TestImportedDailyThorTowerIsReserved(t *testing.T) {
-	w := newZoneTestWorld()
-	g := &generState{def: model.NPCGener{
-		Leader: "Torre_de_Thor", MinuteGenerate: -1, MaxNumMob: 1,
-		Segments: [model.MaxGenerSegments]model.GenerSegment{{X: 2507, Y: 1873}},
-	}}
-	w.spawnGroup(g)
-	if !generatorReservedForGuildWar(g.def) || len(w.mobs) != 0 {
-		t.Fatal("the imported daily war tower can spawn outside its event")
+func TestImportedDailyWarTowersAreReserved(t *testing.T) {
+	generators, err := data.LoadChannelNPCGener("../../data/spawns/NPCGener.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"EndlessTower", "Torre_de_Thor"} {
+		t.Run(name, func(t *testing.T) {
+			for _, def := range generators {
+				if !def.Enabled || def.Leader != name ||
+					def.Segments[0].X != towerWarSpawnX || def.Segments[0].Y != towerWarSpawnY {
+					continue
+				}
+				w := newZoneTestWorld()
+				if owner := w.npcGeneratorReservation(def); owner != "guild_war" {
+					t.Fatalf("boot reservation = %q, want guild_war", owner)
+				}
+				g := &generState{def: def}
+				w.spawnGroup(g)
+				if g.current != 0 || len(w.mobs) != 0 {
+					t.Fatal("legacy generator spawned a tower outside the war controller")
+				}
+				return
+			}
+			t.Fatal("imported tower generator is missing at the event anchor")
+		})
 	}
 }
 
 func TestGuildWarReservationPreservesOtherGenerators(t *testing.T) {
 	for _, def := range []model.NPCGener{
 		{Leader: "Tower_of_Thor", Segments: [model.MaxGenerSegments]model.GenerSegment{{X: 2507, Y: 1873}}},
+		{Leader: "EndlessTower", Segments: [model.MaxGenerSegments]model.GenerSegment{{X: 2508, Y: 1873}}},
 		{Leader: "Merchant", MinuteGenerate: -1, MaxNumMob: 1, Segments: [model.MaxGenerSegments]model.GenerSegment{{X: 1051, Y: 1690}}},
 	} {
 		if generatorReservedForGuildWar(def) {

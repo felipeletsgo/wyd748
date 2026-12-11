@@ -129,9 +129,13 @@ func TestHellGateDedicatedGeneratorDefinitions(t *testing.T) {
 		byName[npc.Name] = npc
 	}
 	// Historical donors are test fixtures; only dedicated variants remain in the runtime catalog.
- donors, err := LoadNPCs(filepath.Join("testdata", "hell_gate_donors"))
- if err != nil { t.Fatal(err) }
- for _, donor := range donors { byName[donor.Name] = donor }
+	donors, err := LoadNPCs(filepath.Join("testdata", "hell_gate_donors"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, donor := range donors {
+		byName[donor.Name] = donor
+	}
 	if got, want := byName["HG_Lich"].Equip.Rosto, byName["Sand_Lich"].Equip.Rosto; got != want || got.Index != 4088 {
 		t.Fatalf("Hell Gate Lich face = %+v, want the existing KR Sand Lich face %+v", got, want)
 	}
@@ -151,7 +155,7 @@ func TestHellGateDedicatedGeneratorDefinitions(t *testing.T) {
 			calibrated.CurHP = got.Score.CurHP
 			want.Score = &calibrated
 		}
-		if !reflect.DeepEqual(got, want) {
+		if !reflect.DeepEqual(got, launchBalancedFixture(want, items.Items)) {
 			t.Errorf("%s changed existing balance, visuals or loot while separating templates", dedicated)
 		}
 	}

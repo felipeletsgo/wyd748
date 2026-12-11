@@ -32,7 +32,7 @@ func TestHellGate759InfantryUsesDedicatedHistoricalData(t *testing.T) {
 			t.Fatalf("missing infantry %s", tc.name)
 		}
 		s := n.Score
-		if s.Level != tc.level || s.MaxHP != tc.hp || s.CurHP != tc.hp || s.Attack != tc.attack || s.Defense != tc.defense || n.ExpReward != tc.exp || n.Gold != tc.gold {
+		if s.Level != tc.level || s.MaxHP != tc.hp || s.CurHP != tc.hp || s.Attack != tc.attack || s.Defense != tc.defense || n.ExpReward != min(tc.exp, model.MaxNPCBaseEXPReward) || n.Gold != tc.gold {
 			t.Fatalf("%s does not match the imported historical score/EXP/gold", tc.name)
 		}
 		if s == byName["Skeleton"].Score || s == byName["HG_Skeleton"].Score {
@@ -46,10 +46,10 @@ func TestHellGate759InfantryUsesDedicatedHistoricalData(t *testing.T) {
 		t.Fatalf("historical mage bar = %v", got)
 	}
 	carry := byName["Guer_Caveira"].Carry
-	if len(carry) != 64 || carry[6].Index != 4040 || carry[7].Index != 4039 || carry[33] != (model.Item{Index: 1176, Eff: [6]byte{103, 0, 0, 0, 0, 0}}) || carry[63].Index != 412 {
+	if len(carry) != 64 || carry[6].Index != 4040 || carry[7].Index != 4039 || carry[33] != (model.Item{Index: 1176, Eff: [6]byte{103, 0, 0, 0, 0, 0}}) || carry[63].Index != 419 {
 		t.Fatal("historical drop positions/options were not retained")
 	}
-	if n := byName["HG_Skeleton"]; n.ExpReward != 17000 || n.Score.MaxHP != 3300 || n.SkillBar != [4]byte{255, 255, 255, 255} {
+	if n := byName["HG_Skeleton"]; n.ExpReward != 2500 || n.Score.MaxHP != 3300 || n.SkillBar != [4]byte{255, 255, 255, 255} {
 		t.Fatal("restored version-2 template changed")
 	}
 }

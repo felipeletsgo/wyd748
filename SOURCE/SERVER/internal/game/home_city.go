@@ -21,6 +21,13 @@ var homeCityZones = [...]struct {
 	{warRect{1036, 1700, 1075, 1775}, 1050, 1706, 1066, 1760},
 }
 
+func (w *World) playerRecallSpawn(ch *model.Char, reviving bool) (int, uint16, uint16) {
+	if reviving && newbieZoneEligible(ch) {
+		return playerHomeCity(ch), mortalBeginnerSpawnX, mortalBeginnerSpawnY
+	}
+	return w.recallSpawn(ch)
+}
+
 // recallSpawn follows DoRecall (0x572AE0): randomize the bound city's return
 // within 15x15 tiles, then prefer the first territory owned by the player's
 // guild. Noatum can override a return but cannot fit in the two hometown bits.

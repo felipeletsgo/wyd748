@@ -2,6 +2,7 @@
 #include "TMFieldScene.h"
 #include "FieldHelpControls.h"
 #include "TMUtil.h"
+#include "../../application/BoundedText.h"
 #include "../../ui/FieldCaptionLayout.h"
 
 using namespace field_help;
@@ -420,8 +421,8 @@ int TMFieldScene::OnPartyManagerState(const void* bytes, unsigned int size) {
         m_partyRoster->SetSelectedIndex(-1);
         for (unsigned int i = 0; i < state.RosterCount; ++i) {
             const auto& row = state.Roster[i];
-            char text[64]{};
-            if (i == 0) sprintf_s(text, "%s  (%s)", row.Name, Text(296, "Leader"));
+            char text[96]{};
+            if (i == 0) bounded_text::Format(text, "%s  (%s)", row.Name, Text(296, "Leader"));
             else strcpy_s(text, row.Name);
             m_partyRoster->AddItem(new PartyListRow(text, i == 0 ? Gold : TextWhite, RosterWidth, RosterRowHeight));
             if (row.ID == selectedMember) m_partyRoster->SetSelectedIndex(i);
@@ -443,9 +444,9 @@ int TMFieldScene::OnPartyManagerState(const void* bytes, unsigned int size) {
     char page[24]{};
     if (state.Total) sprintf_s(page, "%u/%u", state.Offset / PageSize + 1, (state.Total - 1) / PageSize + 1);
     m_partyPage->SetText(page, 0);
-    char title[64]{};
+    char title[96]{};
     if (state.Group)
-        sprintf_s(title, "%s (%u/%u)", Text(295, "My party"), static_cast<unsigned int>(state.RosterCount), Capacity);
+        bounded_text::Format(title, "%s (%u/%u)", Text(295, "My party"), static_cast<unsigned int>(state.RosterCount), Capacity);
     else strcpy_s(title, Text(295, "My party"));
     m_partyRosterTitle->SetText(title, 0);
     const char* modes[] = {"Unlisted party", "Open party", "Locked party"};

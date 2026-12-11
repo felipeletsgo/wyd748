@@ -4,7 +4,7 @@ title: Resolve suspicious source TODOs against the native client
 subsystem: gameplay
 status: LOCATED
 native_sha256: 8AA2F918844BCE3AFE21F1204F69757A443E32EB2F2F616936B1D9BFE215F593
-updated: 2026-10-07
+updated: 2026-12-09
 ---
 
 # Resolve suspicious source TODOs against the native client
@@ -171,3 +171,51 @@ Not involved; the server remains authoritative for attacks.
   meshes 737..739, capes on coat meshes 40+ and on the Titan and Beast
   Master face 26 transformations, and attacking an enemy-guild
   summon outside the castle.
+
+### Dungeon lighting and field fog follow-up
+
+2026-12-09. Inspected `references/client748/WYDoriginal.exe`, SHA-256
+`B545EA104DE50641E820F00B6BC54E4B2B14583ED75C7DCEC06F50BA5042619C`.
+This executable provides the evidence for this follow-up. The earlier
+claims above retain their original evidence.
+
+- At `0x548606`, dungeon class 1 selects a branch that reads the camera
+  focus coordinates at `0x548613–0x54862b`. Convert both coordinates to
+  cells by truncation and shift by seven.
+- At `0x54862e–0x54876d`, X cells 17–19 and Y cells 30 and higher select
+  the red profile. Cell (18,30) uses fog 25–34. The other cells use 14–34.
+- At `0x548772–0x54884d`, cell (31,31) uses fog 55–70. At
+  `0x548852–0x548890`, X cells 28–30 and Y cells 27–28 select fog 25–34.
+  The fallback uses fog 14–23. The native fog table starts at `0x5be078`.
+- At `0x548f27–0x548f43`, open-field fog end loads 34 from the table
+  before the camera angle branch. Preserve the current client profile.
+  Accumulating fog across frames would change that profile.
+- **Validation.** The class 1 probe uses native cell boundaries and checks
+  the fallback without a camera focus. It passed after adaptation.
+  In-game region transitions remain pending.
+
+### Static object and ground entity follow-up
+
+2026-12-10. Traced `references/client748/WYDoriginal.exe`, SHA-256
+`B545EA104DE50641E820F00B6BC54E4B2B14583ED75C7DCEC06F50BA5042619C`.
+
+- Static draw `0x0053fa66` calls the visual-key receiver and excludes mesh
+  1562. The field branch at `0x0053fcec` accepts flag 1 or the sector tests
+  at `0x0053fcfc–0x0053fe5a`. Columns 13 and 14 share the row 28 check at
+  `0x0053fddb`. The camera receiver at vtable offset `0x74` returns the
+  mode. At `0x00540023–0x00540047`, mode 2 and flag 0 select CCW culling.
+- Dungeon material calculation at `0x0053fb4f–0x0053fc4c` blends ground and
+  light colors. All three emissive sums read the same red value at
+  `0x0053fc02`, `0x0053fc22`, and `0x0053fc41`. Each sum reads a different
+  backlight channel.
+- Item refinement at `0x004f40c4–0x004f414e` uses the dye value plus 4 for
+  eligible grades through 4. The 4012–4050 glow selection at
+  `0x004f4c66–0x004f4cf4` makes the later 4026–4029 branch unreachable.
+- The zero-axis branch at `0x004f6079–0x004f6099` handles the broad item
+  range and bypasses the later 3447 and 3448 height branch. Gate mesh 1749
+  clears hover and returns at `0x004f30de–0x004f30fc`, before the later
+  height override. These traces support removing dead cases.
+- **Validation.** The production fade and cull extract checks 42,624 field
+  and preview combinations. The ground-item extract compares 48,210
+  placement and refinement cases. Native traces establish branch order.
+  Actual gameplay presentation remains pending.

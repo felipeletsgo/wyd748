@@ -113,13 +113,15 @@ func (s *PostgresStore) SyncNPCDefinitions(ctx context.Context, channel uint8, s
 		return err
 	}
 	type previousDefinition struct {
-		definition model.NPCDef
-		overridden bool
-		document   any
-		raw        json.RawMessage
+		definition        model.NPCDef
+		sourceDisplayName string
+		overridden        bool
+		document          any
+		raw               json.RawMessage
 	}
 	previous := make(map[string]previousDefinition)
-	stored, err := tx.Query(ctx, `SELECT npc_name, definition_json, overridden FROM npc_definitions WHERE channel_id=$1 FOR UPDATE`, int16(channel))
+	stored, err := tx.Query(ctx, `SELECT npc_name, definition_json, overridden, COALESCE(source_json->>'displayName', '')
+		FROM npc_definitions WHERE channel_id=$1 FOR UPDATE`, int16(channel))
 	if err != nil {
 		return err
 	}
@@ -127,7 +129,7 @@ func (s *PostgresStore) SyncNPCDefinitions(ctx context.Context, channel uint8, s
 		var name string
 		var raw []byte
 		var entry previousDefinition
-		if err := stored.Scan(&name, &raw, &entry.overridden); err != nil {
+		if err := stored.Scan(&name, &raw, &entry.overridden, &entry.sourceDisplayName); err != nil {
 			stored.Close()
 			return err
 		}
@@ -148,11 +150,15 @@ func (s *PostgresStore) SyncNPCDefinitions(ctx context.Context, channel uint8, s
 		return err
 	}
 	for i := range rows {
-		effective := seeds[i].Definition
+		source := seeds[i].Definition
+		effective := source
 		if old, exists := previous[rows[i].Name]; exists {
 			rows[i].Overridden = old.overridden
 			if old.overridden {
-				effective = old.definition.WithSourceSelectors(effective)
+				effective = old.definition.WithSourceSelectors(source)
+				if old.definition.DisplayName == old.sourceDisplayName {
+					effective.DisplayName = source.DisplayName
+				}
 			}
 		}
 		rows[i].Effective, err = json.Marshal(effective)

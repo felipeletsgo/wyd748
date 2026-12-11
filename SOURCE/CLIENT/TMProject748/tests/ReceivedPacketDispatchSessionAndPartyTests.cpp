@@ -71,7 +71,7 @@ int RunReceivedPacketDispatchSessionAndPartyTests(int& checks)
     std::memcpy(&decodedWhisper, whisper.data(), 128);
     check(std::strcmp(decodedWhisper.MobName, "Remetente") == 0 &&
         std::strcmp(decodedWhisper.String, "--Canal") == 0 && decodedWhisper.Color == 3,
-        "fixture whisper confirma offsets nome texto e cor");
+        "The whisper fixture preserves the name, text, and color offsets");
     check(whisper == whisperBefore, "whisper preserves bytes before the handler");
     std::array<char, 13> logout{};
     logout[0] = 12;

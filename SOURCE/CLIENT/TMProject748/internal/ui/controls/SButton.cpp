@@ -5,9 +5,10 @@
 #include "TMGlobal.h"
 #include "SControlContainer.h"
 #include "TMFieldScene.h"
+#include "../../application/BoundedText.h"
 #include <memory>
 
-SButton::SButton(int inTextureSetIndex, float inX, float inY, float inWidth, float inHeight, unsigned int idwColor, int bSound, char* istrText)
+SButton::SButton(int inTextureSetIndex, float inX, float inY, float inWidth, float inHeight, unsigned int idwColor, int bSound, const char* istrText)
 	: SPanel(inTextureSetIndex, inX, inY, inWidth, inHeight, idwColor, RENDERCTRLTYPE::RENDER_IMAGE_STRETCH)
 {
 	m_bMouseOver = 0;
@@ -15,8 +16,6 @@ SButton::SButton(int inTextureSetIndex, float inX, float inY, float inWidth, flo
 	m_cAlwaysAlt = 0;
 	m_cBlink = 0;
 	// A release without a press on this button must not fire it (A28-01).
-	m_cBlink1 = 0;
-	m_cBlink2 = 0;
 	m_bPressed = 0;
 	m_pAltText = 0;
 	m_dwColor = idwColor;
@@ -26,14 +25,10 @@ SButton::SButton(int inTextureSetIndex, float inX, float inY, float inWidth, flo
 	std::unique_ptr<TMFont2> fontOwner;
 	std::unique_ptr<SText> altTextOwner;
 
-	if (istrText != nullptr)
-	{
-		BASE_UnderBarToSpace(istrText);
-		if (!strcmp(istrText, " "))
-			istrText = nullptr;
-	}
-
-	if (istrText != nullptr)
+	char caption[sizeof(m_GCPanel.strString)]{};
+	bounded_text::Copy(caption, istrText, sizeof(caption) - 1);
+	BASE_UnderBarToSpace(caption);
+	if (istrText && strcmp(caption, " ") != 0)
 	{
 		if (inTextureSetIndex >= -2 && inTextureSetIndex < 0)
 		{
@@ -42,7 +37,7 @@ SButton::SButton(int inTextureSetIndex, float inX, float inY, float inWidth, flo
 			m_GCPanel.pFont = fontOwner.get();
 
 			// Captions are bounded by the display string (C-39).
-			snprintf(m_GCPanel.strString, sizeof(m_GCPanel.strString), "%s", istrText);
+			bounded_text::Copy(m_GCPanel.strString, caption, sizeof(caption));
 
 			if (m_GCPanel.pFont != nullptr)
 				m_GCPanel.pFont->SetText(m_GCPanel.strString, 0xFFFFFFFF, 0);
@@ -50,7 +45,7 @@ SButton::SButton(int inTextureSetIndex, float inX, float inY, float inWidth, flo
 
 		// The SText constructor applies the UI scale; pass the 800x600 font height.
 		const float layoutFontSize = (float)RenderDevice::m_nFontSize / RenderDevice::m_fUIScaleY;
-		altTextOwner.reset(new SText(-1, istrText, 0xFFFFFFFF, inWidth - 10.0f, 0.0f, (float)strlen(istrText) * 8.0f, layoutFontSize,
+		altTextOwner.reset(new SText(-1, caption, 0xFFFFFFFF, inWidth - 10.0f, 0.0f, (float)strlen(caption) * 8.0f, layoutFontSize,
 			0, 0xFF333333, 1u, 0));
 		m_pAltText = altTextOwner.get();
 		m_pAltText->SetVisible(0);
@@ -60,12 +55,11 @@ SButton::SButton(int inTextureSetIndex, float inX, float inY, float inWidth, flo
 		{
 			// Font-size compensation measured at the 800x600 layout, then scaled.
 			m_nPosX = m_nPosX
-				- RenderDevice::UiPx((layoutFontSize - 12.0f) * ((float)strlen(istrText) * 0.3f));
+				- RenderDevice::UiPx((layoutFontSize - 12.0f) * ((float)strlen(caption) * 0.3f));
 			m_nPosY = m_nPosY - RenderDevice::UiPx((layoutFontSize - 12.0f) * 0.6f);
 		}
 	}
 
-	m_GrayType = 0;
 	Update();
 	fontOwner.release();
 	altTextOwner.release();
@@ -95,10 +89,9 @@ int SButton::OnMouseEvent(unsigned int dwFlags, unsigned int wParam, int nX, int
 	m_bOver = PointInRect(nX, nY, m_nPosX, m_nPosY, m_nWidth, m_nHeight);
 	if (m_pAltText != nullptr)
 	{
+		m_pAltText->SetVisible(m_bOver || m_cAlwaysAlt != 0);
 		if (m_bOver == 1)
 		{
-			if (!m_pAltText->IsVisible())
-				m_pAltText->SetVisible(1);
 			if (m_GCPanel.nTextureSetIndex > -3 && m_GCPanel.nTextureSetIndex < 3)
 			{
 				m_GCPanel.eRenderType = RENDERCTRLTYPE::RENDER_TEXT_FOCUS;
@@ -108,7 +101,6 @@ int SButton::OnMouseEvent(unsigned int dwFlags, unsigned int wParam, int nX, int
 		}
 		else
 		{
-			m_pAltText->SetVisible(0);
 			m_GCPanel.eRenderType = RENDERCTRLTYPE::RENDER_IMAGE_STRETCH;
 			if (m_GCPanel.pFont != nullptr)
 				m_GCPanel.pFont->m_dwShadeColor = 0xFF000000;
@@ -163,9 +155,6 @@ int SButton::OnMouseEvent(unsigned int dwFlags, unsigned int wParam, int nX, int
 		return 0;
 	}
 
-	if (m_cAlwaysAlt != 0 && m_pAltText && m_pAltText->IsVisible())
-		m_pAltText->SetVisible(1);
-
 	Update();
 	return 0;
 }
@@ -194,12 +183,12 @@ void SButton::FrameMove2(stGeomList* pDrawList, TMVector2 ivParentPos, int inPar
 
 	SPanel::FrameMove2(pDrawList, ivParentPos, inParentLayer, nFlag);
 	if (m_pAltText != nullptr &&
-		m_pAltText->IsVisible()	&&
+		m_bVisible && (m_cAlwaysAlt != 0 || m_pAltText->IsVisible()) &&
 		(m_GCPanel.nTextureSetIndex > 0 || m_GCPanel.nTextureSetIndex < -3))
 	{
 		ivParentPos = ivParentPos + TMVector2(m_nPosX, m_nPosY);
 
-		if (((ivParentPos.x + m_pAltText->m_nPosX) + m_pAltText->m_nWidth) > (float)g_pDevice->m_dwScreenWidth)
+		if (g_pDevice && ivParentPos.x + m_pAltText->m_nPosX + m_pAltText->m_nWidth > (float)g_pDevice->m_dwScreenWidth)
 			ivParentPos.x = ((float)g_pDevice->m_dwScreenWidth - (m_pAltText->m_nPosX * 2.0f)) - m_pAltText->m_nWidth;
 
 		m_pAltText->FrameMove2(pDrawList, ivParentPos, 28, nFlag);
@@ -211,8 +200,6 @@ void SButton::Update()
 	if (m_bEnable == 0)
 	{
 		m_GCPanel.nTextureIndex = 4;
-		if (m_GrayType != 0)
-			m_GCPanel.dwColor = 0xFF7F7F7F;
 	}
 	else if (m_bSelected == 1)
 	{

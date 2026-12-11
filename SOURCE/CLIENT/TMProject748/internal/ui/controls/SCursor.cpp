@@ -26,13 +26,12 @@ SCursor::~SCursor()
 	if (g_pCursor == this)
 		g_pCursor = nullptr;
 
-	if (m_eStyle == ECursorStyle::TMC_CURSOR_PICKUP)
+	if (m_GeomItem.nLayer >= 0)
 	{
 		SControlContainer* pControlContainer = g_pCurrentScene ? g_pCurrentScene->m_pControlContainer : nullptr;
 		if (pControlContainer != nullptr)
 		{
-			if(m_GeomItem.nLayer >= 0)
-				RemoveRenderControlItem(pControlContainer->m_pDrawControl, &m_GeomItem, m_GeomItem.nLayer);
+			RemoveRenderControlItem(pControlContainer->m_pDrawControl, &m_GeomItem, m_GeomItem.nLayer);
 		}
 	}
 }
@@ -140,26 +139,6 @@ int SCursor::AttachItem(SGridControlItem* pItem)
 	m_fAttachedMeshScale = WYD748_GetCursorMeshScale(pItem);
 	return 1;
 }
-
-//int SGridControl::SetItemOnGrid(STRUCT_ITEM* item, int CellIndexX, int CellIndexY)//adicionado
-//{
-//	auto setItem = new STRUCT_ITEM();
-//
-//	if (setItem)
-//	{
-//		memcpy(setItem, item, sizeof(STRUCT_ITEM));
-//
-//		auto pItem = new SGridControlItem(0, setItem, 0.0f, 0.0f);
-//
-//		if (pItem)
-//		{
-//			AddItem(pItem, CellIndexX, CellIndexY);
-//			return true;
-//		}
-//	}
-//
-//	return false;
-//}
 
 SGridControlItem* SCursor::DetachItem()
 {

@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "CameraZoom.h"
 #include "LightingProfile.h"
 #include "TMMesh.h"
 #include "TMSky.h"
@@ -16,18 +17,16 @@ TMMesh* LoadSkyMesh(unsigned int index)
 {
     return g_pMeshManager->GetCommonMeshData(index, 1, 3_min);
 }
+
+bool ShowsStarsAndMoon(int state, int baseTexture, int nextTexture)
+{
+    if (baseTexture == 68 || nextTexture == 68)
+        return false;
+    return state == 3 || state == 13 || (state == 10 && nextTexture == 67);
+}
 }
 
-// NOTE: this is cleary not float values.
-WydColorValue TMSky::m_LightVal[4] =
-{
-  {  0.69999999f,  0.69999999f,  0.69999999f,  0.1f },
-  {  0.30000001f,  0.30000001f,  0.30000001f,  1.0f },
-  {  0.5f,  0.40000001f,  0.2f,  1.0f },
-  {  0.25999999f,  0.34f,  0.34f,  1.0f }
-};
-
-float TMSky::FogList[16][2] =
+const float TMSky::FogList[12][2] =
 {
   {  14.0,  34.0 },
   {  25.0,  34.0 },
@@ -40,16 +39,11 @@ float TMSky::FogList[16][2] =
   {  39.0,  70.0 },
   {  19.0,  30.0 },
   {  19.0,  30.0 },
-  {  19.0,  70.0 },
-  {  29.0,  40.0 },
-  {  0.0,  0.0 },
-  {  0.0,  0.0 },
-  {  0.0,  0.0 }
+  {  19.0,  70.0 }
 };
 
 TMSky::TMSky()
 {
-    n_pMeshMilkyway = 0;
     m_dwObjType = 1;
     m_fHeight = -5.0f;
     m_nTextureIndex = 0;
@@ -58,13 +52,6 @@ TMSky::TMSky()
     m_dwStartTime = 0;
     m_nState = 0;
     m_dwChangeTime = 2000;
-
-    if (g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_DEMO)
-    {
-        g_pDevice->m_fFogStart = 19.0f;
-        g_pDevice->m_fFogEnd = 30.0f;
-        m_fAngle = WydToRadian(90);
-    }
 
     // Sky and fog colors per sky state come from Env/Lighting.txt.
     for (int state = 0; state < 4; ++state)
@@ -154,16 +141,12 @@ int TMSky::Render()
        if (auto* renderer = g_pDevice->NativeFrame())
            renderer->DrawSky(*pMesh, mat, m_nState / 10 ? m_nTextureIndex : -1, skyTint_, *g_pDevice);
 
-       if (m_nTextureIndex != 68 && pMesh->m_nTextureIndex[0] != 68)
+       if (ShowsStarsAndMoon(m_nState, pMesh->m_nTextureIndex[0], m_nTextureIndex))
        {
-           if ((m_nState == 3 || m_nState == 13 ||m_nState == 10) && m_nTextureIndex == 67)
-           {
-               for (int i = 0; i < 20; ++i)
-                   m_ebStars[i].Render();
-               m_ebMoon[0].Render();
-               m_ebMoon[1].Render();
-           }
-           return 1;
+           for (int i = 0; i < 20; ++i)
+               m_ebStars[i].Render();
+           m_ebMoon[0].Render();
+           m_ebMoon[1].Render();
        }
     }
     else
@@ -201,15 +184,17 @@ int TMSky::FrameMove(unsigned int dwServerTime)
 
     if (RenderDevice::m_bDungeon == 1)
     {
-        TMVector2 vec(0.0f, 0.0f);
+        const auto* focus = g_pObjectManager->m_pCamera->m_pFocusedObject;
+        const TMVector2 position = focus ? focus->m_vecPosition : TMVector2(0.0f, 0.0f);
+        const int cellX = static_cast<int>(position.x) >> 7;
+        const int cellY = static_cast<int>(position.y) >> 7;
 
-        // NOTE: this code is never reached, they are made and removed for some reason
-        if ((int)vec.x >> 7 > 16 && (int)vec.x >> 7 < 20 && (int)vec.y >> 7 > 29)
+        if (cellX >= 17 && cellX <= 19 && cellY >= 30)
         {
             g_pDevice->m_colorLight.r = 1.0f;
             g_pDevice->m_colorLight.g = 0.8f;
             g_pDevice->m_colorLight.b = 0.8f;
-            if ((int)vec.x >> 7 != 18 || (int)vec.y >> 7 != 30)
+            if (cellX != 18 || cellY != 30)
             {
                 g_pDevice->m_fFogStart = TMSky::FogList[0][0];
                 g_pDevice->m_fFogEnd = TMSky::FogList[0][1];
@@ -225,7 +210,7 @@ int TMSky::FrameMove(unsigned int dwServerTime)
             g_pDevice->m_colorLight.a = 1.0f;
             g_pDevice->m_dwClearColor = 0x160000;
         }
-        else if ((int)vec.x >> 7 == 31 && (int)vec.y >> 7 == 31)
+        else if (cellX == 31 && cellY == 31)
         {
             g_pDevice->m_colorLight.r = 1.0f;
             g_pDevice->m_colorLight.g = 1.0f;
@@ -237,8 +222,7 @@ int TMSky::FrameMove(unsigned int dwServerTime)
             g_pDevice->m_colorBackLight.b = 0.6f;
             g_pDevice->m_colorLight.a = 1.0f;
         }
-        else if ((int)vec.x >> 7 >= 28 && (int)vec.x >> 7 <= 30 && 
-                 (int)vec.y >> 7 >= 27 && vec.y <= 28)
+        else if (cellX >= 28 && cellX <= 30 && cellY >= 27 && cellY <= 28)
         {
             g_pDevice->m_colorLight.r = 0.89f;
             g_pDevice->m_colorLight.g = 0.89f;
@@ -328,11 +312,6 @@ int TMSky::FrameMove(unsigned int dwServerTime)
             g_pDevice->m_fFogStart = TMSky::FogList[9][0];
             g_pDevice->m_fFogEnd = TMSky::FogList[9][1];
         }
-        else if (g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_DEMO)
-        {
-            g_pDevice->m_fFogStart = TMSky::FogList[10][0];
-            g_pDevice->m_fFogEnd = TMSky::FogList[10][1];
-        }
         else if (g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_SELCHAR)
         {
             g_pDevice->m_fFogStart = TMSky::FogList[11][0];
@@ -387,6 +366,14 @@ int TMSky::FrameMove(unsigned int dwServerTime)
                 else
                 {
                     g_pDevice->m_fFogEnd = 34.0f - ((34.0f - g_pDevice->m_fFogEnd) * 0.89f);
+                }
+
+                if (!RenderDevice::m_bDungeon && g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_FIELD &&
+                    !g_pObjectManager->m_pCamera->m_bInWater)
+                {
+                    g_pDevice->m_fFogStart += camera_zoom::OutdoorFogStartExtension;
+                    g_pDevice->m_fFogEnd += camera_zoom::OutdoorFogEndExtension;
+                    g_ClipFar = camera_zoom::OutdoorFarClip;
                 }
             }
         }
@@ -497,8 +484,7 @@ int TMSky::FrameMove(unsigned int dwServerTime)
 
     skyTint_ = dwAlpha;
 
-    // NOTE: m_nTextIndex maybe [0]?
-    if (m_nState == 3 ||m_nState == 13 || m_nState == 10 && pMesh->m_nTextureIndex[1] != 0)
+    if (ShowsStarsAndMoon(m_nState, pMesh->m_nTextureIndex[0], m_nTextureIndex))
     {
         TMVector3 vecTemp; 
         TMVector3 vecCam = g_pObjectManager->m_pCamera->GetCameraPos();
@@ -535,18 +521,13 @@ int TMSky::FrameMove(unsigned int dwServerTime)
     return 1;
 }
 
-void TMSky::RestoreDeviceObjects()
-{
-    ;
-}
-
 WydColorValue TMSky::SunLight(int state)
 {
-    // The color comes from Env/Lighting.txt; the alpha keeps m_LightVal.
+    constexpr float sunAlpha[]{0.1f, 1.0f, 1.0f, 1.0f};
     if (state < 0 || state >= 4)
         state = 0;
     const LightingColor& sun = g_LightingProfile.sun[state];
-    return { sun.r, sun.g, sun.b, m_LightVal[state].a };
+    return { sun.r, sun.g, sun.b, sunAlpha[state] };
 }
 
 void TMSky::SetWeatherState(int nState)
@@ -556,6 +537,8 @@ void TMSky::SetWeatherState(int nState)
     {
         if (!(nState / 10))
         {
+            if (nState == 3 && m_nState != 3)
+                m_ebMoon[0].SetColor(0xFFFFFFFF);
             //This code is extrem confuse, the compiler did some optimization that make the code weird
             pMesh->m_nTextureIndex[0] = nState + 67;
             const int state = SkyStateIndex(pMesh->m_nTextureIndex[0]);

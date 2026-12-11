@@ -94,8 +94,7 @@ void TMHuman::SetAnimation(ECHAR_MOTION eMotion, int nLoop)
 
         if (m_nSkinMeshType == 20 && m_stLookInfo.FaceMesh == 4 && eMotion == ECHAR_MOTION::ECMOTION_WALK)
         {
-            m_pSkinMesh->m_dwFPS = (int)(float)(34.0f - m_fMaxSpeed) / 2;
-            m_pSkinMesh->m_dwFPS = (unsigned int)(float)((float)m_pSkinMesh->m_dwFPS * m_fScale);
+            m_pSkinMesh->m_dwFPS = human_animation::MovementQuarterMs(34.0f, m_fMaxSpeed, m_fScale);
         }
         if (m_nSkinMeshType == 20 && (eMotion == ECHAR_MOTION::ECMOTION_WALK || eMotion == ECHAR_MOTION::ECMOTION_RUN)
             && m_stLookInfo.FaceMesh == 7)
@@ -136,7 +135,6 @@ void TMHuman::SetAnimation(ECHAR_MOTION eMotion, int nLoop)
             }
             else
             {
-                int bExt = 0;
                 if (nExtClass >= 0)
                 {
                     const int nClass = nExtClass;
@@ -161,8 +159,7 @@ void TMHuman::SetAnimation(ECHAR_MOTION eMotion, int nLoop)
 
             if (eMotion == ECHAR_MOTION::ECMOTION_RUN)
             {
-                m_pSkinMesh->m_dwFPS = (int)(27.0f - m_fMaxSpeed) / 2;
-                m_pSkinMesh->m_dwFPS = (unsigned int)((float)m_pSkinMesh->m_dwFPS * m_fScale);
+                m_pSkinMesh->m_dwFPS = human_animation::MovementQuarterMs(27.0f, m_fMaxSpeed, m_fScale);
                 if (m_cMantua > 0 && m_pMantua)
                 {
                     if (m_cMount <= 0)
@@ -174,7 +171,7 @@ void TMHuman::SetAnimation(ECHAR_MOTION eMotion, int nLoop)
                 if (m_cMount == 1 && m_pMount)
                 {
                     if (m_nMountSkinMeshType != 40)
-                        m_pMount->m_dwFPS = (int)(float)(27.0f - m_fMaxSpeed) / 2;
+                        m_pMount->m_dwFPS = human_animation::MovementQuarterMs(27.0f, m_fMaxSpeed);
 
                     switch (m_nMountSkinMeshType)
                     {
@@ -218,17 +215,12 @@ void TMHuman::SetAnimation(ECHAR_MOTION eMotion, int nLoop)
                         m_pMantua->SetAnimation(3);
                 }
 
-                if (m_nSkinMeshType == 2)
-                    m_pSkinMesh->m_dwFPS = (signed int)(float)(40.0f - (float)(m_fMaxSpeed * 3.0f)) / 2;
-                else
-                    m_pSkinMesh->m_dwFPS = (signed int)(float)(36.0f - (float)(m_fMaxSpeed * 3.0f)) / 2;
-
-                m_pSkinMesh->m_dwFPS = (unsigned int)(float)((float)m_pSkinMesh->m_dwFPS * m_fScale);
+                const float walkBase = m_nSkinMeshType == 2 ? 40.0f : 36.0f;
+                m_pSkinMesh->m_dwFPS = human_animation::MovementQuarterMs(walkBase, m_fMaxSpeed, m_fScale, 3.0f);
 
                 if (m_cMount == 1 && m_pMount)
                 {
-                    m_pMount->m_dwFPS = (signed int)(float)(32.0f - (float)(m_fMaxSpeed * 3.0f)) / 2;
-                    m_pMount->m_dwFPS = static_cast<unsigned int>(m_pSkinMesh->m_dwFPS * MountVisualScale());
+                    m_pMount->m_dwFPS = human_animation::MovementQuarterMs(32.0f, m_fMaxSpeed, MountVisualScale(), 3.0f);
                 }
                 if (m_pSkinMesh->m_pSwingEffect[0])
                     m_pSkinMesh->m_pSwingEffect[0]->m_cFireEffect = 0;
@@ -266,13 +258,6 @@ void TMHuman::SetAnimation(ECHAR_MOTION eMotion, int nLoop)
                 if (m_cMount == 1)
                     fEffectLen = 1.2f;
 
-                unsigned int dwSpeedTemp = 0;
-                if (nExtClass < 0)
-                    dwSpeedTemp = g_MobAniTable[animationSkin].dwSpeed[(int)eMotion];
-                else
-                    dwSpeedTemp = g_MobAniTableEx[nExtClass][animationSkin].dwSpeed[(int)eMotion];
-
-                m_pSkinMesh->m_dwFPS = (unsigned int)(float)((float)dwSpeedTemp * 1.0f);
                 if (m_bSwordShadow[0] == 1)
                 {
                     if (m_pSkinMesh->m_pSwingEffect[0])
@@ -283,14 +268,14 @@ void TMHuman::SetAnimation(ECHAR_MOTION eMotion, int nLoop)
                             m_pSkinMesh->m_pSwingEffect[0]->m_fEffectLength = m_fSowrdLength[0] * fEffectLen;
                     }
                     if (m_pSkinMesh->m_pSwingEffect[0])
-                        m_pSkinMesh->m_pSwingEffect[0]->m_dwStartTime = g_pTimerManager->GetServerTime();
+                        m_pSkinMesh->m_pSwingEffect[0]->StartAttack(g_pTimerManager->GetServerTime());
                 }
                 if (m_bSwordShadow[1] == 1)
                 {
                     if (m_pSkinMesh->m_pSwingEffect[1])
                         m_pSkinMesh->m_pSwingEffect[1]->m_fEffectLength = m_fSowrdLength[1] * fEffectLen;
                     if (m_pSkinMesh->m_pSwingEffect[1])
-                        m_pSkinMesh->m_pSwingEffect[1]->m_dwStartTime = g_pTimerManager->GetServerTime();
+                        m_pSkinMesh->m_pSwingEffect[1]->StartAttack(g_pTimerManager->GetServerTime());
                 }
 
                 m_pSkinMesh->m_dwFPS = attack_visual::AttackFrameStep(
@@ -353,8 +338,6 @@ void TMHuman::SetAnimation(ECHAR_MOTION eMotion, int nLoop)
                 nBaseValue = 34;
             else if (m_nSkinMeshType == 28)
                 nBaseValue = 31;
-            else if (m_nSkinMeshType == 2)
-                nBaseValue = 26;
             else if (m_nSkinMeshType == 11)
                 nBaseValue = 50;
             else if (m_nSkinMeshType == 35)
@@ -374,14 +357,14 @@ void TMHuman::SetAnimation(ECHAR_MOTION eMotion, int nLoop)
                             m_pSkinMesh->m_pSwingEffect[0]->m_fEffectLength = m_fSowrdLength[0] * 1.0f;
                     }
                     if (m_pSkinMesh->m_pSwingEffect[0])
-                        m_pSkinMesh->m_pSwingEffect[0]->m_dwStartTime = g_pTimerManager->GetServerTime();
+                        m_pSkinMesh->m_pSwingEffect[0]->StartAttack(g_pTimerManager->GetServerTime());
                 }
                 if (m_bSwordShadow[1] == 1)
                 {
                     if (m_pSkinMesh->m_pSwingEffect[1])
                         m_pSkinMesh->m_pSwingEffect[1]->m_fEffectLength = m_fSowrdLength[1] * 1.0f;
                     if (m_pSkinMesh->m_pSwingEffect[1])
-                        m_pSkinMesh->m_pSwingEffect[1]->m_dwStartTime = g_pTimerManager->GetServerTime();
+                        m_pSkinMesh->m_pSwingEffect[1]->StartAttack(g_pTimerManager->GetServerTime());
                 }
             }
             if (m_nSkinMeshType == 37 && eMotion == ECHAR_MOTION::ECMOTION_LEVELUP && g_pSoundManager && g_pSoundManager->GetSoundData(294))
@@ -389,15 +372,11 @@ void TMHuman::SetAnimation(ECHAR_MOTION eMotion, int nLoop)
 
             if (eMotion == ECHAR_MOTION::ECMOTION_RUN || eMotion == ECHAR_MOTION::ECMOTION_WALK)
             {
-                m_pSkinMesh->m_dwFPS = (int)((float)nBaseValue - (float)(m_fMaxSpeed * 3.0f)) / 2;
-                if (m_nSkinMeshType == 40)
-                    m_pSkinMesh->m_dwFPS = 20;
-                if (m_nSkinMeshType == 20 && eMotion == ECHAR_MOTION::ECMOTION_RUN)
-                    m_pSkinMesh->m_dwFPS = 20;
-                if (m_nSkinMeshType == 39 && eMotion == ECHAR_MOTION::ECMOTION_RUN)
-                    m_pSkinMesh->m_dwFPS = 20;
-
-                m_pSkinMesh->m_dwFPS = (unsigned int)(float)((float)m_pSkinMesh->m_dwFPS * m_fScale);
+                if (m_nSkinMeshType == 40 ||
+                    ((m_nSkinMeshType == 20 || m_nSkinMeshType == 39) && eMotion == ECHAR_MOTION::ECMOTION_RUN))
+                    m_pSkinMesh->m_dwFPS = human_motion::PositiveMilliseconds(20.0f * m_fScale);
+                else
+                    m_pSkinMesh->m_dwFPS = human_animation::MovementQuarterMs(static_cast<float>(nBaseValue), m_fMaxSpeed, m_fScale, 3.0f);
             }
             if (m_cMount == 1)
             {
@@ -555,9 +534,6 @@ ExtractedFlow TMHuman::PlayWalkFrame(int& nWalkSndIndex)
                             }
                             else if (this == static_cast<TMHuman*>(g_pObjectManager->m_pCamera->m_pFocusedObject))
                             {
-                                if (nWalkSndIndex == 9)
-                                    nWalkSndIndex = 8;
-
                                 pSoundData->Play(0, 0);
                             }
                         }
@@ -590,9 +566,6 @@ ExtractedFlow TMHuman::PlayWalkFrame(int& nWalkSndIndex)
                         }
                         else if (this == static_cast<TMHuman*>(g_pObjectManager->m_pCamera->m_pFocusedObject))
                         {
-                            if (nWalkSndIndex == 9)
-                                nWalkSndIndex = 8;
-
                             pSoundData->Play(0, 0);
                         }
                     }
@@ -853,9 +826,6 @@ void TMHuman::PlayAttackFrame()
 
         if (m_nClass == 2 || (int)m_eMotion < 7)
         {
-            STRUCT_ITEM itemL{};
-            itemL.sIndex = m_sLeftIndex;
-
             int nWeaponTypeL = m_nWeaponTypeL;
             if (nWeaponTypeL == 1 && g_pItemList[m_sLeftIndex].nReqLvl > 90)
                 nWeaponTypeL = 2;
@@ -870,7 +840,6 @@ void TMHuman::PlayAttackFrame()
             {
                 if (nWeaponTypeL != 101 && nWeaponTypeL != 102 && nWeaponTypeL != 103)
                 {
-                    float fWeaponLen = 1.0f;
                     float fLevel = (float)m_stScore.Level / 300.0f;
                     if (fLevel > 1.0f)
                         fLevel = 1.0f;
@@ -892,29 +861,24 @@ void TMHuman::PlayAttackFrame()
                             fAngle = -fAngle;
 
                         unsigned int dwCenterColor = 0x80FFFFFF;
-                        unsigned int dwOtherColor = 0x52A9E5;
                         unsigned int dwLightColor = 0x334388;
 
                         switch (m_stSancInfo.Legend7)
                         {
                         case 8:
                             dwCenterColor = 0x80FFCCCC;
-                            dwOtherColor = 0xE57777;
                             dwLightColor = 0x883333;
                             break;
                         case 7:
                             dwCenterColor = 0x80FFCCFF;
-                            dwOtherColor = 0xCC88CC;
                             dwLightColor = 0x884388;
                             break;
                         case 6:
                             dwCenterColor = 0x80CCFFCC;
-                            dwOtherColor = 0x88E588;
                             dwLightColor = 0x338843;
                             break;
                         case 5:
                             dwCenterColor = 0x80CCCCFF;
-                            dwOtherColor = 0x5253E5;
                             dwLightColor = 0x222288;
                             break;
                         }
@@ -1110,28 +1074,23 @@ void TMHuman::PlayAttackFrame()
                     fLevel = 1.0f;
 
                 unsigned int dwColor = 0x80FFFFFF;
-                unsigned int dwOtherColor = 0x52A9E5;
                 unsigned int dwLightColor = 0x334388;
                 switch (m_stSancInfo.Legend7)
                 {
                 case 8:
                     dwColor = 0x80FFCCCC;
-                    dwOtherColor = 0xE57777;
                     dwLightColor = 0x883333;
                     break;
                 case 7:
                     dwColor = 0x80FFCCFF;
-                    dwOtherColor = 0xCC88CC;
                     dwLightColor = 0x884388;
                     break;
                 case 6:
                     dwColor = 0x80CCFFCC;
-                    dwOtherColor = 0x88E588;
                     dwLightColor = 0x338843;
                     break;
                 case 5:
                     dwColor = 0x80CCCCFF;
-                    dwOtherColor = 0x5253E5;
                     dwLightColor = 0x222288;
                     break;
                 }
@@ -1140,15 +1099,12 @@ void TMHuman::PlayAttackFrame()
 
                 if (m_dwAttackEffectTime && human_timer::Elapsed(now, m_dwAttackEffectTime, 100))
                 {
-                    WydVECTOR3 pV1{ 0.0f, 0.0f, -1.0f };
                     WydVECTOR3 pV2{
                         m_vecAttTargetPos.x - m_vecPosition.x,
                         0.0f,
                         m_vecAttTargetPos.y - m_vecPosition.y };
 
                     WydVec3Normalize(&pV2, &pV2);
-                    WydVECTOR3 pOut;
-                    WydVec3Cross(&pOut, &pV1, &pV2);
 
                     auto pChild = new TMEffectMesh(531, dwColor, m_fAngle, 4);
                     if (pChild)
@@ -1277,7 +1233,7 @@ void TMHuman::PlayAttackFrame()
 }
 
 
-void TMHuman::SetMotion(ECHAR_MOTION eMotion, float fAngle)
+void TMHuman::SetMotion(ECHAR_MOTION eMotion)
 {
     if (m_dwDelayDel)
         return;

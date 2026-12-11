@@ -73,11 +73,6 @@ catch (const std::bad_alloc&)
 	return 0;
 }
 
-int TMScene::ParseRC(FILE* fp, FILE* fpBinary, char* szControlType)
-{
-	return 0;
-}
-
 int TMScene::ReadRCBin(char* szBinFileName) try
 {
 	if (!szBinFileName || !m_pControlContainer)
@@ -234,12 +229,6 @@ ExtractedFlow TMScene::ReadRCPanel(FILE*& fpBinary, const CONTROL_TYPE& nControl
 		static_cast<RENDERCTRLTYPE>(binPanelData.nFillType)));
 	auto pPanel = controlOwner.get();
 
-	if (!pPanel)
-	{
-		LOG_WRITELOG("Can't Create [%d] in Scene [%d]\r\n", binPanelData.nID, GetSceneType());
-		{ extractedResult = 0; return ExtractedFlow::Return; }
-	}
-
 	pPanel->SetControlID(binPanelData.nID);
 	pPanel->SetCenterPos(binPanelData.nID,
 		(float)binPanelData.nStartX,
@@ -278,12 +267,6 @@ ExtractedFlow TMScene::ReadRCGrid(FILE*& fpBinary, const CONTROL_TYPE& nControlT
 		static_cast<TMEITEMTYPE>(binGridData.nType)));
 	auto pGrid = controlOwner.get();
 
-	if (!pGrid)
-	{
-		LOG_WRITELOG("Can't Create [%d] in Scene [%d]\r\n", binGridData.nID, GetSceneType());
-		{ extractedResult = 0; return ExtractedFlow::Return; }
-	}
-
 	pGrid->SetControlID(binGridData.nID);
 
 	pGrid->SetCenterPos(binGridData.nID,
@@ -292,10 +275,7 @@ ExtractedFlow TMScene::ReadRCGrid(FILE*& fpBinary, const CONTROL_TYPE& nControlT
 		(float)binGridData.nWidth,
 		(float)binGridData.nHeight);
 
-	if (m_pControlContainer)
-		pGrid->SetEventListener(static_cast<IEventListener*>(m_pControlContainer));
-	else
-		pGrid->SetEventListener(nullptr);
+	pGrid->SetEventListener(static_cast<IEventListener*>(m_pControlContainer));
 
 	if (!AttachRCControl(m_pControlContainer, pGrid, binGridData.nParentID))
 		{ extractedResult = 0; return ExtractedFlow::Return; }
@@ -321,12 +301,6 @@ ExtractedFlow TMScene::ReadRC3DObj(FILE*& fpBinary, const CONTROL_TYPE& nControl
 		(float)bin3DObjData.nWidth,
 		(float)bin3DObjData.nHeight));
 	auto p3DObj = controlOwner.get();
-
-	if (!p3DObj)
-	{
-		LOG_WRITELOG("Can't Create [%d] in Scene [%d]\r\n", bin3DObjData.nID, GetSceneType());
-		{ extractedResult = 0; return ExtractedFlow::Return; }
-	}
 
 	p3DObj->SetControlID(bin3DObjData.nID);
 	p3DObj->SetCenterPos(bin3DObjData.nID,
@@ -397,12 +371,6 @@ ExtractedFlow TMScene::ReadRCButton(FILE*& fpBinary, const CONTROL_TYPE& nContro
 		strbuf));
 	auto pButton = controlOwner.get();
 
-	if (!pButton)
-	{
-		LOG_WRITELOG("Can't Create [%d] in Scene [%d]\r\n", binButtonData.nID, GetSceneType());
-		{ extractedResult = 0; return ExtractedFlow::Return; }
-	}
-
 	if (!pButton->IsCaptionReady())
 	{
 		LOG_WRITELOG("Cannot rasterize RC button caption [%d] in [%s]\r\n", binButtonData.nID, szBinFileName);
@@ -420,10 +388,7 @@ ExtractedFlow TMScene::ReadRCButton(FILE*& fpBinary, const CONTROL_TYPE& nContro
 		{ extractedResult = 0; return ExtractedFlow::Return; }
 	controlOwner.release();
 
-	if (m_pControlContainer)
-		pButton->SetEventListener(static_cast<IEventListener*>(m_pControlContainer));
-	else
-		pButton->SetEventListener(nullptr);
+	pButton->SetEventListener(static_cast<IEventListener*>(m_pControlContainer));
 	return ExtractedFlow::Next;
 }
 
@@ -489,12 +454,6 @@ ExtractedFlow TMScene::ReadRCText(FILE*& fpBinary, const CONTROL_TYPE& nControlT
 		binTextData.nAlignType));
 	auto pText = controlOwner.get();
 
-	if (!pText)
-	{
-		LOG_WRITELOG("Can't Create [%d] in Scene [%d]\r\n", binTextData.nID, GetSceneType());
-		{ extractedResult = 0; return ExtractedFlow::Return; }
-	}
-
 	if (!pText->IsCaptionReady())
 	{
 		LOG_WRITELOG("Cannot rasterize RC text caption [%d] in [%s]\r\n", binTextData.nID, szBinFileName);
@@ -542,12 +501,6 @@ ExtractedFlow TMScene::ReadRCEditableText(FILE*& fpBinary, const CONTROL_TYPE& n
 		binEditData.nAlignType));
 	auto pEdit = controlOwner.get();
 
-	if (!pEdit)
-	{
-		LOG_WRITELOG("Can't Create [%d] in Scene [%d]\r\n", binEditData.nID, GetSceneType());
-		{ extractedResult = 0; return ExtractedFlow::Return; }
-	}
-
 	pEdit->SetControlID(binEditData.nID);
 
 	pEdit->SetCenterPos(binEditData.nID,
@@ -560,10 +513,7 @@ ExtractedFlow TMScene::ReadRCEditableText(FILE*& fpBinary, const CONTROL_TYPE& n
 		{ extractedResult = 0; return ExtractedFlow::Return; }
 	controlOwner.release();
 
-	if (m_pControlContainer)
-		pEdit->SetEventListener(static_cast<IEventListener*>(m_pControlContainer));
-	else
-		pEdit->SetEventListener(nullptr);
+	pEdit->SetEventListener(static_cast<IEventListener*>(m_pControlContainer));
 	return ExtractedFlow::Next;
 }
 
@@ -592,12 +542,6 @@ ExtractedFlow TMScene::ReadRCProgressBar(FILE*& fpBinary, const CONTROL_TYPE& nC
 		binProgressData.nStyle));
 	auto pProgress = controlOwner.get();
 
-	if (!pProgress)
-	{
-		LOG_WRITELOG("Can't Create [%d] in Scene [%d]\r\n", binProgressData.nID, GetSceneType());
-		{ extractedResult = 0; return ExtractedFlow::Return; }
-	}
-
 	pProgress->SetControlID(binProgressData.nID);
 
 	pProgress->SetCenterPos(binProgressData.nID,
@@ -610,10 +554,7 @@ ExtractedFlow TMScene::ReadRCProgressBar(FILE*& fpBinary, const CONTROL_TYPE& nC
 		{ extractedResult = 0; return ExtractedFlow::Return; }
 	controlOwner.release();
 
-	if (m_pControlContainer)
-		pProgress->SetEventListener(static_cast<IEventListener*>(m_pControlContainer));
-	else
-		pProgress->SetEventListener(nullptr);
+	pProgress->SetEventListener(static_cast<IEventListener*>(m_pControlContainer));
 	return ExtractedFlow::Next;
 }
 
@@ -638,12 +579,6 @@ ExtractedFlow TMScene::ReadRCCheckBox(FILE*& fpBinary, const CONTROL_TYPE& nCont
 		binCheckBoxData.nColor));
 	auto pCheckBox = controlOwner.get();
 
-	if (!pCheckBox)
-	{
-		LOG_WRITELOG("Can't Create [%d] in Scene [%d]\r\n", binCheckBoxData.nID, GetSceneType());
-		{ extractedResult = 0; return ExtractedFlow::Return; }
-	}
-
 	pCheckBox->SetControlID(binCheckBoxData.nID);
 
 	pCheckBox->SetCenterPos(binCheckBoxData.nID,
@@ -656,10 +591,7 @@ ExtractedFlow TMScene::ReadRCCheckBox(FILE*& fpBinary, const CONTROL_TYPE& nCont
 		{ extractedResult = 0; return ExtractedFlow::Return; }
 	controlOwner.release();
 
-	if (m_pControlContainer)
-		pCheckBox->SetEventListener(static_cast<IEventListener*>(m_pControlContainer));
-	else
-		pCheckBox->SetEventListener(nullptr);
+	pCheckBox->SetEventListener(static_cast<IEventListener*>(m_pControlContainer));
 	return ExtractedFlow::Next;
 }
 
@@ -690,12 +622,6 @@ ExtractedFlow TMScene::ReadRCListBox(FILE*& fpBinary, const CONTROL_TYPE& nContr
 		0));
 	auto pListBox = controlOwner.get();
 
-	if (!pListBox)
-	{
-		LOG_WRITELOG("Can't Create [%d] in Scene [%d]\r\n", binListBoxData.nID, GetSceneType());
-		{ extractedResult = 0; return ExtractedFlow::Return; }
-	}
-
 	pListBox->SetControlID(binListBoxData.nID);
 
 	pListBox->SetCenterPos(binListBoxData.nID,
@@ -708,37 +634,10 @@ ExtractedFlow TMScene::ReadRCListBox(FILE*& fpBinary, const CONTROL_TYPE& nContr
 		{ extractedResult = 0; return ExtractedFlow::Return; }
 	controlOwner.release();
 
-	if (m_pControlContainer)
-		pListBox->SetEventListener(static_cast<IEventListener*>(m_pControlContainer));
-	else
-		pListBox->SetEventListener(nullptr);
+	pListBox->SetEventListener(static_cast<IEventListener*>(m_pControlContainer));
 	return ExtractedFlow::Next;
 }
 
-
-int TMScene::FindID(char* szID)
-{
-	int nID = 0;
-	int bFindID = 0;
-
-	if (!strcmp(szID, "NONE"))
-		return 0;
-
-	for (int i = 0; i < 2560; ++i)
-	{
-		if (!strcmp(szID, g_pObjectManager->m_ResourceList[i].szString))
-		{
-			nID = g_pObjectManager->m_ResourceList[i].nNumber;
-			bFindID = 1;
-			break;
-		}
-	}
-
-	if (!bFindID)
-		LOG_WRITELOG("Cannot Match Resource ID [%s] in [%s].\r\n", szID, "UI\\TMResource.h");
-
-	return nID;
-}
 
 int TMScene::LoadMsgText(SListBox* pListBox, const char* szFileName)
 {
@@ -774,22 +673,19 @@ int TMScene::LoadMsgText(SListBox* pListBox, const char* szFileName)
 		if (szRet)
 			*szRet = 0;
 
-		if (body)
-		{
-			sprintf_s(szText, "%s", body);
+		sprintf_s(szText, "%s", body);
 
-			pListBox->AddItem(new SListBoxItem(
-				szText,
-				dwCol | 0xFF000000,
-				0.0f,
-				0.0f,
-				pListBox->m_nWidth,
-				16.0f,
-				0,
-				0x77777777u,
-				1u,
-				0));
-		}
+		pListBox->AddItem(new SListBoxItem(
+			szText,
+			dwCol | 0xFF000000,
+			0.0f,
+			0.0f,
+			pListBox->m_nWidth,
+			16.0f,
+			0,
+			0x77777777u,
+			1u,
+			0));
 	}
 
 	if (pListBox->m_pScrollBar)
@@ -899,36 +795,27 @@ int TMScene::LoadMsgText3(SListBox* pListBox, const char* szFileName, int nLv, i
 		if (nLvLimit > 350 && ntrans < 6)
 			dwCol = 0xFF777777;
 
-		if (m_pMyHuman)
-		{
-			if (m_pMyHuman->Is2stClass() == 2)
-				dwCol = 0xFF777777;
-
-			else if (nLvLimit > nLv)
-				dwCol = 0xFF777777;
-		}
+		if (m_pMyHuman && m_pMyHuman->Is2stClass() == 2)
+			dwCol = 0xFF777777;
 
 		char* szRet = strstr(szTemp, "\n");
 
 		if (szRet)
 			*szRet = 0;
 
-		if (body)
-		{
-			sprintf_s(szText, "%s", body);
+		sprintf_s(szText, "%s", body);
 
-			pListBox->AddItem(new SListBoxItem(
-				szText,
-				dwCol | 0xFF000000,
-				0.0f,
-				0.0f,
-				pListBox->m_nWidth,
-				16.0f,
-				0,
-				0x77777777u,
-				1u,
-				0));
-		}
+		pListBox->AddItem(new SListBoxItem(
+			szText,
+			dwCol | 0xFF000000,
+			0.0f,
+			0.0f,
+			pListBox->m_nWidth,
+			16.0f,
+			0,
+			0x77777777u,
+			1u,
+			0));
 	}
 
 	if (pListBox->m_pScrollBar)

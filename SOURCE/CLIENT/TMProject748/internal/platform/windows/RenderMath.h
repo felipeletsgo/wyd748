@@ -18,37 +18,18 @@ using WydPackedColor = std::uint32_t;
 // Local render-state and mesh-layout identifiers retain their original values.
 enum D3DRENDERSTATETYPE : unsigned {
     D3DRS_ZENABLE = 7,
-    D3DRS_SHADEMODE = 9,
     D3DRS_ZWRITEENABLE = 14,
     D3DRS_ALPHATESTENABLE = 15,
     D3DRS_SRCBLEND = 19,
     D3DRS_DESTBLEND = 20,
     D3DRS_CULLMODE = 22,
-    D3DRS_ZFUNC = 23,
     D3DRS_ALPHAREF = 24,
     D3DRS_ALPHAFUNC = 25,
-    D3DRS_DITHERENABLE = 26,
     D3DRS_ALPHABLENDENABLE = 27,
     D3DRS_FOGENABLE = 28,
-    D3DRS_SPECULARENABLE = 29,
-    D3DRS_FOGCOLOR = 34,
-    D3DRS_FOGSTART = 36,
-    D3DRS_FOGEND = 37,
-    D3DRS_RANGEFOGENABLE = 48,
     D3DRS_LIGHTING = 137,
     D3DRS_AMBIENT = 139,
-    D3DRS_FOGVERTEXMODE = 140,
-    D3DRS_COLORVERTEX = 141,
-    D3DRS_NORMALIZENORMALS = 143,
     D3DRS_DIFFUSEMATERIALSOURCE = 145,
-    D3DRS_SPECULARMATERIALSOURCE = 146,
-    D3DRS_ANTIALIASEDLINEENABLE = 176,
-    D3DRS_MULTISAMPLEANTIALIAS = 161,
-    D3DRS_STENCILENABLE = 52,
-    D3DRS_FILLMODE = 8,
-    D3DRS_CLIPPING = 136,
-    D3DRS_VERTEXBLEND = 151,
-    D3DRS_INDEXEDVERTEXBLENDENABLE = 167
 };
 
 enum D3DBLEND : unsigned {
@@ -67,10 +48,8 @@ constexpr unsigned D3DZB_FALSE = 0;
 constexpr unsigned D3DFVF_XYZ = 0x002;
 constexpr unsigned D3DFVF_NORMAL = 0x010;
 constexpr unsigned D3DFVF_TEX1 = 0x100;
-enum D3DMATERIALCOLORSOURCE : unsigned { D3DMCS_MATERIAL = 0, D3DMCS_COLOR1 = 1 };
+enum D3DMATERIALCOLORSOURCE : unsigned { D3DMCS_COLOR1 = 1 };
 enum D3DLIGHTTYPE : unsigned { D3DLIGHT_POINT = 1, D3DLIGHT_DIRECTIONAL = 3 };
-enum D3DTEXTURESTAGESTATETYPE : unsigned { D3DTSS_ALPHAOP = 4 };
-enum D3DTEXTUREOP : unsigned { D3DTOP_SELECTARG1 = 2 };
 
 struct WydViewport {
     std::uint32_t X = 0;
@@ -166,14 +145,12 @@ struct WydLight {
     float Phi = 0.0f;
 };
 
-struct alignas(16) WydMATRIXA16 : WydMATRIX {};
 using LPWydMATRIX = WydMATRIX*;
 using LPWydQUATERNION = WydQUATERNION*;
 
 static_assert(sizeof(WydVECTOR2) == 8 && sizeof(WydVECTOR3) == 12 && sizeof(WydVECTOR4) == 16);
 static_assert(sizeof(WydQUATERNION) == 16 && sizeof(WydCOLOR) == 16);
 static_assert(sizeof(WydMATRIX) == 64 && alignof(WydMATRIX) == alignof(float));
-static_assert(sizeof(WydMATRIXA16) == 64 && alignof(WydMATRIXA16) == 16);
 static_assert(std::is_trivially_copyable_v<WydMATRIX> && std::is_trivially_copyable_v<WydQUATERNION>);
 
 constexpr float WydToRadian(float degrees) { return degrees * (3.141592654f / 180.0f); }
@@ -182,7 +159,6 @@ WydMATRIX* WydMatrixIdentity(WydMATRIX* out);
 WydMATRIX* WydMatrixInverse(WydMATRIX* out, float* determinant, const WydMATRIX* matrix);
 WydMATRIX* WydMatrixLookAtLH(WydMATRIX* out, const WydVECTOR3* eye, const WydVECTOR3* target, const WydVECTOR3* up);
 WydMATRIX* WydMatrixMultiply(WydMATRIX* out, const WydMATRIX* lhs, const WydMATRIX* rhs);
-WydMATRIX* WydMatrixMultiplyTranspose(WydMATRIX* out, const WydMATRIX* lhs, const WydMATRIX* rhs);
 WydMATRIX* WydMatrixPerspectiveFovLH(WydMATRIX* out, float fov, float aspect, float nearZ, float farZ);
 WydMATRIX* WydMatrixRotationAxis(WydMATRIX* out, const WydVECTOR3* axis, float angle);
 WydMATRIX* WydMatrixRotationQuaternion(WydMATRIX* out, const WydQUATERNION* rotation);
@@ -192,7 +168,6 @@ WydMATRIX* WydMatrixRotationZ(WydMATRIX* out, float angle);
 WydMATRIX* WydMatrixRotationYawPitchRoll(WydMATRIX* out, float yaw, float pitch, float roll);
 WydMATRIX* WydMatrixScaling(WydMATRIX* out, float x, float y, float z);
 WydMATRIX* WydMatrixTranslation(WydMATRIX* out, float x, float y, float z);
-WydMATRIX* WydMatrixTranspose(WydMATRIX* out, const WydMATRIX* matrix);
 WydQUATERNION* WydQuaternionIdentity(WydQUATERNION* out);
 WydQUATERNION* WydQuaternionRotationMatrix(WydQUATERNION* out, const WydMATRIX* matrix);
 WydQUATERNION* WydQuaternionSlerp(WydQUATERNION* out, const WydQUATERNION* from, const WydQUATERNION* to, float amount);
@@ -205,7 +180,5 @@ WydVECTOR3* WydVec3Project(WydVECTOR3* out, const WydVECTOR3* vector, const WydV
     const WydMATRIX* projection, const WydMATRIX* view, const WydMATRIX* world);
 WydVECTOR4* WydVec3Transform(WydVECTOR4* out, const WydVECTOR3* vector, const WydMATRIX* matrix);
 WydVECTOR3* WydVec3TransformCoord(WydVECTOR3* out, const WydVECTOR3* vector, const WydMATRIX* matrix);
-WydCOLOR* WydColorLerp(WydCOLOR* out, const WydCOLOR* from, const WydCOLOR* to, float amount);
-WydCOLOR* WydColorModulate(WydCOLOR* out, const WydCOLOR* lhs, const WydCOLOR* rhs);
 BOOL WydIntersectTri(const WydVECTOR3* a, const WydVECTOR3* b, const WydVECTOR3* c,
     const WydVECTOR3* origin, const WydVECTOR3* direction, float* u, float* v, float* distance);

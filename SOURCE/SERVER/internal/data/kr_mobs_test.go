@@ -76,7 +76,7 @@ func TestKRMobsCloneAgmoKrillAndHaveCatalogFaces(t *testing.T) {
 				// Preserve native gameplay data with the restored 7.48 appearance.
 				expected.Equip.Rosto = model.Item{Index: 73, Eff: [6]byte{43, 7}}
 			}
-			if !reflect.DeepEqual(got, expected) {
+			if !reflect.DeepEqual(got, launchBalancedFixture(expected, catalog.Items)) {
 				t.Errorf("%s differs from its approved native definition", want.name)
 			}
 			continue
@@ -90,29 +90,19 @@ func TestKRMobsCloneAgmoKrillAndHaveCatalogFaces(t *testing.T) {
 	}
 }
 
-func TestKRMobPreviewGroupsMaterializeOneMob(t *testing.T) {
+func TestArmiaPvPExcludesKRMobPreviewGroups(t *testing.T) {
 	gens, err := LoadChannelNPCGener(filepath.Join("..", "..", "data", "spawns", "NPCGener.txt"))
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	for _, want := range krMobFaces {
-		matches := 0
-		for i := range gens {
-			g := gens[i]
-			if g.Leader != want.name || g.Follower != want.name {
-				continue
+		for _, gen := range gens {
+			origin := gen.Segments[0]
+			if origin.X >= 2126 && origin.X <= 2143 && origin.Y >= 2140 && origin.Y <= 2152 &&
+				(gen.Leader == want.name || gen.Follower == want.name) {
+				t.Errorf("Armia PvP retains preview %s at label %d", want.name, gen.Label)
 			}
-			if g.MaxNumMob == 1 && g.MinGroup == 1 && g.MaxGroup == 1 {
-				matches++
-			}
-		}
-		expected := 1
-		if want.name == "DeathWorm" {
-			expected = 0 // Owner removed preview 5134 because its coordinates were invalid.
-		}
-		if matches != expected {
-			t.Errorf("%s has %d KR preview groups; expected %d", want.name, matches, expected)
 		}
 	}
 }

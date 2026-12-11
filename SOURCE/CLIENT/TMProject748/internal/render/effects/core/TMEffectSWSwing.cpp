@@ -6,9 +6,7 @@
 #include "TMGlobal.h"
 #include "TMCamera.h"
 #include "TMMesh.h"
-#include "TMEffectBillBoard.h"
 #include "TMEffectSpark2.h"
-#include "EffectGuards.h"
 #include "EffectVisualMath.h"
 #include "../../d3d11/FrameRenderer11.h"
 
@@ -16,10 +14,8 @@ TMEffectSWSwing::TMEffectSWSwing()
     : TMEffect()
 {
     m_dwOldMixTime = 0;
-    m_dwStartTime = 0;
     m_pParentSkin = 0;
     m_pEnchant = 0;
-    m_nOldIndex = 0;
     m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
     m_fEffectLength = 0.0;
     m_fWeaponLength = 0.0;
@@ -32,9 +28,6 @@ TMEffectSWSwing::TMEffectSWSwing()
     m_cSForce = 0;
     m_cMixEffect = 0;
     m_nHandEffect = 0;
-    m_dwR = 255;
-    m_dwG = 255;
-    m_dwB = 255;
 
     for (int i = 0; i < 32; i += 2)
     {
@@ -50,11 +43,9 @@ TMEffectSWSwing::TMEffectSWSwing()
     for (int i = 0; i < 48; ++i)
     {
         WydMatrixIdentity(&m_matCombine[i]);
-        WydMatrixIdentity(&m_matTemp[i]);
         WydMatrixIdentity(&m_matRot[i]);
     }
     m_nNumTicks = 15;
-    m_nCurrIndex = 0;
     m_dwSwingID = 0;
     m_dwSWTextureIndex = 221;
     m_bHide = 0;
@@ -69,14 +60,17 @@ void TMEffectSWSwing::RemoveEnchant()
 {
     if (m_pEnchant)
     {
-        g_pObjectManager->DeleteObject(m_pEnchant);
+        if (g_pObjectManager)
+            g_pObjectManager->DeleteObject(m_pEnchant);
+        else
+            m_pEnchant->m_cDeleted = 1;
         m_pEnchant = nullptr;
     }
 }
 
 int TMEffectSWSwing::Render()
 {
-    if (!m_dwStartTime && !m_cSForce)
+    if (!m_attackStart && !m_cSForce)
         return 1;
     if (!m_pParentSkin)
         return 0;
@@ -106,20 +100,15 @@ int TMEffectSWSwing::Render()
                 WydMATRIX matEffect;
                 WydMATRIX matScale;
                 WydMATRIX matRot;
-                unsigned int dwServerTime = g_pTimerManager->GetServerTime();
-
-                float fStartTime = 0.0f;
-                if (m_cSForce == 2)
-                    fStartTime = (float)(dwServerTime - m_dwStartTime) / 5000.0f;                  
-                else
-                    fStartTime = (float)(dwServerTime - m_dwStartTime) / 3000.0f;
+                const auto now = g_pTimerManager->GetServerTime();
+                const auto age = m_attackStart ? effect_timing::ClampedAge(now, *m_attackStart) : now;
+                const float fStartTime = static_cast<float>(age) / (m_cSForce == 2 ? 5000.0f : 3000.0f);
 
                 float fTerm = 1.0f - fStartTime;
                 if (fTerm < 0.0f)
                     fTerm = 0.0f;
 
                 int nMeshIndex[3];
-                int nTexIndex[3];
                 unsigned int dwColorR[3];
                 unsigned int dwColorG[3];
                 unsigned int dwColorB[3];
@@ -129,9 +118,6 @@ int TMEffectSWSwing::Render()
                 nMeshIndex[0] = 10;
                 nMeshIndex[1] = 19;
                 nMeshIndex[2] = 20;
-                nTexIndex[0] = 55;
-                nTexIndex[1] = 201;
-                nTexIndex[2] = 201;
                 dwColorR[0] = 51;
                 dwColorR[1] = 51;
                 dwColorR[2] = 0;
@@ -163,7 +149,7 @@ int TMEffectSWSwing::Render()
                         WydMatrixScaling(&matScale, fScale[i], fScale[i], m_fEffectLength * 8.5f);
                         break;
                     case 4:
-                        WydMatrixScaling(&matScale, fScale[i], fScale[i], m_fEffectLength * 1.5f);
+                        WydMatrixScaling(&matScale, fScale[i], fScale[i], m_fEffectLength * 2.5f);
                         break;
                     case 5:
                         WydMatrixScaling(&matScale, fScale[i], fScale[i], 0.5f);
@@ -177,26 +163,20 @@ int TMEffectSWSwing::Render()
                         break;
                     }
 
-                    WydMatrixIdentity(&matEffect);
-                    WydMatrixRotationZ(&matEffect, (float)(g_pTimerManager->GetServerTime() % 6280) / fTime[i]);
+                    WydMatrixRotationZ(&matEffect, static_cast<float>(now % 6280u) / fTime[i]);
 
                     if (m_cSForce == 2 || m_cSForce == 3 || m_cSForce == 5)
                     {
-                        WydMatrixRotationY(&matRot, 4.712389f);
+                        WydMatrixRotationY(&matRot, -1.5707964f);
                         WydMatrixMultiply(&matScale, &matScale, &matRot);
-                        WydMatrixMultiply(&matScale, &matScale, &m_matEffect);
-                        WydMatrixMultiply(&matEffect, &matEffect, &matScale);
                     }
-                    else
+                    else if (m_cSForce == 4)
                     {
-                        if (m_cSForce == 4)
-                        {
-                            WydMatrixRotationY(&matRot, (float)(g_pTimerManager->GetServerTime() % 6280) / fTime[2]);
-                            WydMatrixMultiply(&matScale, &matScale, &matRot);
-                        }
-                        WydMatrixMultiply(&matScale, &matScale, &m_matEffect);
-                        WydMatrixMultiply(&matEffect, &matEffect, &matScale);
+                        WydMatrixRotationY(&matRot, static_cast<float>((now * 5u) % 6280u) / fTime[2]);
+                        WydMatrixMultiply(&matScale, &matScale, &matRot);
                     }
+                    WydMatrixMultiply(&matScale, &matScale, &m_matEffect);
+                    WydMatrixMultiply(&matEffect, &matEffect, &matScale);
 
                     TMMesh* pMesh = g_pMeshManager->GetCommonMeshData(nMeshIndex[i], 1, 3_min);
 
@@ -209,8 +189,8 @@ int TMEffectSWSwing::Render()
                         const auto tint = dwB | (dwG << 8) | (dwR << 16);
                         auto forceStyle = style;
                         forceStyle.retention = 3_min;
-                        renderer->DrawEffectMesh(*pMesh, matScale, forceStyle, *g_pDevice, tint,
-                            i > 1 ? std::optional<int>{nTexIndex[i]} : std::nullopt);
+                        renderer->DrawEffectMesh(*pMesh, matEffect, forceStyle, *g_pDevice, tint,
+                            i == 2 ? std::optional<int>{201} : std::nullopt);
                     }
                 }               
             }
@@ -225,9 +205,10 @@ int TMEffectSWSwing::FrameMove(unsigned int dwServerTime)
 {
     dwServerTime = g_pTimerManager->GetServerTime();
     m_bDraw = 0;
-    if (m_dwStartTime && dwServerTime - m_dwStartTime > 1500)
+    const auto attackAge = m_attackStart ? effect_timing::ClampedAge(dwServerTime, *m_attackStart) : 0u;
+    if (attackAge > 1500)
     {
-        m_dwStartTime = 0;
+        m_attackStart.reset();
         if (m_nHandEffect == 4)
             m_nHandEffect = 0;
         m_cSForce = 0;
@@ -569,12 +550,10 @@ int TMEffectSWSwing::FrameMove(unsigned int dwServerTime)
 
     }
 
-    if (m_dwStartTime)
+    if (m_attackStart)
     {
         if (m_bHide)
             return 1;
-
-        unsigned int dwTerm = dwServerTime - m_dwStartTime;
 
         unsigned int dwFPS = 0;
         if (m_pParentSkin->m_dwFPS)
@@ -582,9 +561,8 @@ int TMEffectSWSwing::FrameMove(unsigned int dwServerTime)
         else
             dwFPS = 30;
 
-        dwTerm = (unsigned int)((float)dwTerm * (30.0f / (float)dwFPS));
+        const auto dwTerm = static_cast<unsigned int>(static_cast<float>(attackAge) * (30.0f / (float)dwFPS));
 
-        int nUnitTerm = 100;
         int nIndex = dwTerm / 100;
         int nMaxFrame = m_nNumTicks - 6;
 
@@ -593,7 +571,6 @@ int TMEffectSWSwing::FrameMove(unsigned int dwServerTime)
             m_matCombine[nIndex] = m_matEffectCombine;
 
             WydQUATERNION q[5]{};
-            WydVECTOR3 vec[4]{};
 
             if (nIndex > 3 && nIndex < 24)
             {
@@ -629,7 +606,6 @@ int TMEffectSWSwing::FrameMove(unsigned int dwServerTime)
                 WydVECTOR3 vecE{ 0.0f, 0.0f, m_fEffectLength * fScale };
                 WydQUATERNION qTrans;
                 WydMATRIX matTrans;
-                WydVECTOR3 vecTrans{ 0.0f, 0.0f, 0.0f };
                 WydVECTOR3 vecTemp{ 0.0f, 0.0f, 0.0f };
                 WydQuaternionIdentity(&qTrans);
                 WydMatrixIdentity(&matTrans);
@@ -645,7 +621,6 @@ int TMEffectSWSwing::FrameMove(unsigned int dwServerTime)
                             t = (float)(dwStart - dwT[0]) / (float)(dwT[1] - dwT[0]);
 
                         WydQuaternionSlerp(&qTrans, &q[0], &q[1], t);
-                        WydVec3Lerp(&vecTrans, &vec[0], &vec[1], t);
                         WydMatrixRotationQuaternion(&matTrans, &qTrans);
 
                         matTrans = ((m_matEffectMat * matTrans) * m_matCombine[nIndex]);
@@ -666,7 +641,6 @@ int TMEffectSWSwing::FrameMove(unsigned int dwServerTime)
                         }
 
                         WydQuaternionSlerp(&qTrans, &q[1], &q[2], t);
-                        WydVec3Lerp(&vecTrans, &vec[1], &vec[2], t);
                         WydMatrixRotationQuaternion(&matTrans, &qTrans);
 
                         matTrans = ((m_matEffectMat * matTrans) * m_matCombine[nIndex]);
@@ -686,7 +660,6 @@ int TMEffectSWSwing::FrameMove(unsigned int dwServerTime)
                             t = (float)(dwStart - dwT[2]) / (float)(dwT[3] - dwT[2]);
                         }
                         WydQuaternionSlerp(&qTrans, &q[2], &q[3], t);
-                        WydVec3Lerp(&vecTrans, &vec[2], &vec[3], t);
                         WydMatrixRotationQuaternion(&matTrans, &qTrans);
 
                         matTrans = ((m_matEffectMat * matTrans) * m_matCombine[nIndex]);
@@ -782,7 +755,6 @@ int TMEffectSWSwing::FrameMove(unsigned int dwServerTime)
             for (int i = 0; i < 48; ++i)
             {
                 WydMatrixIdentity(&m_matCombine[i]);
-                WydMatrixIdentity(&m_matTemp[i]);
                 WydMatrixIdentity(&m_matRot[i]);
             }
         }
@@ -794,13 +766,4 @@ int TMEffectSWSwing::FrameMove(unsigned int dwServerTime)
             m_nHandEffect = 0;
         return 1;
     }
-
-	return 0;
-}
-
-void TMEffectSWSwing::SetColor(unsigned int dwColor)
-{
-    m_dwR = ((unsigned int)0x0FF0000 & dwColor) >> 16;
-    m_dwG = (dwColor & 0xFF00) >> 8;
-    m_dwB = (unsigned char)dwColor;
 }

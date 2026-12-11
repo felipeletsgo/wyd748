@@ -8,15 +8,11 @@
 #include "TMSkillExplosion2.h"
 #include "TMMesh.h"
 #include "TMGlobal.h"
-#include "TMShade.h"
 #include "../../d3d11/FrameRenderer11.h"
 
 TMSkillMeteorStorm::TMSkillMeteorStorm(TMVector3 vecStart, TMVector3 vecTarget, int nLevel, TMObject* pOwner)
 	: TMEffect()
 {
-	m_vecStartPos = TMVector3{};
-	m_vecTargetPos = TMVector3{};
-
 	m_fAngle = 0.0f;
 	m_fProgress = 0.0f;
 	m_bPlaySound = 0;
@@ -336,7 +332,7 @@ void TMSkillMeteorStorm::SpawnImpact()
 		struct Quadrant
 		{
 			float x, z;
-			unsigned int explosionLifetime;
+			unsigned int explosionIntervalMs;
 		};
 		constexpr Quadrant quadrants[] = {
 			{-3.0f, -3.0f, 2120u}, {-3.0f, 3.0f, 210u},
@@ -349,7 +345,7 @@ void TMSkillMeteorStorm::SpawnImpact()
 			if (pParticle)
 				g_pCurrentScene->m_pEffectContainer->AddChild(pParticle);
 
-			auto pExplosion = new TMSkillExplosion2(center, 0, 3.0f, quadrant.explosionLifetime, dwColor);
+			auto pExplosion = new TMSkillExplosion2(center, 0, 3.0f, quadrant.explosionIntervalMs, dwColor);
 			if (pExplosion)
 				g_pCurrentScene->m_pEffectContainer->AddChild(pExplosion);
 
@@ -378,8 +374,6 @@ int TMSkillMeteorStorm::Render()
 {
 	if (!m_bVisible || m_fProgress < 0.05f)
 		return 1;
-
-	TMEffect::Render();
 
 	auto* renderer = g_pDevice->NativeFrame();
 	if (!renderer)
@@ -459,6 +453,7 @@ int TMSkillMeteorStorm::FrameMove(unsigned int dwServerTime)
 		if (!m_cDeleted)
 			SpawnImpact();
 		g_pObjectManager->DeleteObject(this);
+		return 1;
 	}
 
 	if (m_pOwner)
@@ -610,11 +605,6 @@ int TMSkillMeteorStorm::FrameMove(unsigned int dwServerTime)
 					if (pChild)
 					{
 						pChild->m_vecPosition = { m_vecPosition.x - 0.0099999998f, m_vecPosition.y - 0.5f, m_vecPosition.z - 0.0099999998f };
-						pChild->m_efAlphaType = EEFFECT_ALPHATYPE::EF_DEFAULT;
-
-						if (g_pDevice->m_bSavage == 1 || g_pDevice->m_bIntel == 1)
-							pChild->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
-
 						pChild->m_bStickGround = 1;
 
 						if (j % 4 == 3)

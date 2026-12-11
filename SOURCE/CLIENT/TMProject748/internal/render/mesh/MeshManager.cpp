@@ -7,7 +7,25 @@
 #include "../../application/AssetLoadValidation.h"
 #include <climits>
 #include <memory>
+#include <new>
 static_assert(sizeof(WydMATRIX) == 64, "Animation extents require 64-byte matrices");
+
+namespace {
+constexpr unsigned char ObjectMaskEncKeys[172] =
+{
+   0xB1, 0xDD, 0xB0, 0xAD, 0xBB, 0xEA, 0xC3, 0xA3, 0xBE, 0xC6, 0xB0, 0xA1, 0xC0, 0xDA, 0xC0, 0xCF, 0xB8,
+   0xB8, 0xC0, 0xCC, 0xC3, 0xB5, 0xBA, 0xC0, 0xBA, 0xBC, 0xBC, 0xF6, 0xB7, 0xCF, 0xBE, 0xC6, 0xB8, 0xA7,
+   0xB4, 0xE4, 0xB0, 0xED, 0xBD, 0xC5, 0xBA, 0xF1, 0xC7, 0xCF, 0xB1, 0xB8, 0xB3, 0xAA, 0xBF, 0xEC, 0xB8,
+   0xAE, 0xB3, 0xAA, 0xB6, 0xF3, 0xC1, 0xC1, 0xC0, 0xBA, 0xB3, 0xAA, 0xB6, 0xF3, 0xBB, 0xF5, 0xB3, 0xAA,
+   0xB6, 0xF3, 0xC0, 0xC7, 0xBE, 0xEE, 0xB8, 0xB0, 0xC0, 0xCC, 0xB4, 0xC2, 0xC0, 0xCF, 0xC2, 0xEF, 0xC0,
+   0xCF, 0xBE, 0xEE, 0xB3, 0xB3, 0xB4, 0xCF, 0xB4, 0xD9, 0xC0, 0xE1, 0xB2, 0xD9, 0xB7, 0xAF, 0xB1, 0xE2,
+   0xBE, 0xF8, 0xB4, 0xC2, 0xB3, 0xAA, 0xB6, 0xF3, 0xBF, 0xEC, 0xB8, 0xAE, 0xB3, 0xAA, 0xB6, 0xF3, 0xC1,
+   0xC1, 0xC0, 0xBA, 0xB3, 0xAA, 0xB6, 0xF3, 0xB9, 0xAB, 0xB1, 0xC3, 0xC8, 0xAD, 0xB9, 0xAB, 0xB1, 0xC3,
+   0xC8, 0xAD, 0xBF, 0xEC, 0xB8, 0xAE, 0xB3, 0xAA, 0xB6, 0xF3, 0xB2, 0xC9, 0xBB, 0xEF, 0xC3, 0xB5, 0xB8,
+   0xAE, 0xB0, 0xAD, 0xBB, 0xEA, 0xBF, 0xA1, 0xBF, 0xEC, 0xB8, 0xAE, 0xB3, 0xAA, 0xB6, 0xF3, 0xB2, 0xC9,
+   0x00, 0x00
+};
+}
 
 // Frees every bone animation buffer once and clears the pointers, so calling
 // it again (application shutdown after the mesh manager) is a no-op.
@@ -52,7 +70,6 @@ MeshManager::MeshManager()
 		}
 	}
 
-	g_pMeshManager = this;
 	m_LastLoadTime = 0;
 }
 
@@ -60,7 +77,8 @@ MeshManager::~MeshManager()
 {
 	ReleaseMesh();
 	ReleaseBoneAnimations();
-	g_pMeshManager = nullptr;
+	if (g_pMeshManager == this)
+		g_pMeshManager = nullptr;
 }
 
 int MeshManager::InitMeshManager()
@@ -113,12 +131,17 @@ int MeshManager::InitBoneAnimation()
 
 	FILE* fpValidAni = nullptr;
 	fopen_s(&fpValidAni, ValidIndex_Path, "rb");
-
-	if (fpValidAni != nullptr)
+	if (!fpValidAni)
 	{
-		const bool complete = fread(m_stValidAniList, sizeof(m_stValidAniList), 1, fpValidAni) == 1;
-		fclose(fpValidAni);
-		if (!complete) return fail();
+		LOG_WRITELOG("Cannot open animation index %s\r\n", ValidIndex_Path);
+		return fail();
+	}
+	const bool complete = fread(m_stValidAniList, sizeof(m_stValidAniList), 1, fpValidAni) == 1;
+	fclose(fpValidAni);
+	if (!complete)
+	{
+		LOG_WRITELOG("Incomplete animation index %s\r\n", ValidIndex_Path);
+		return fail();
 	}
 
 	int nCount = 0;
@@ -357,10 +380,7 @@ int MeshManager::InitBoneAnimation()
 			// Their former alias branch indexed outside m_sAnimationArray.
 
 			if (++dwFileIndex >= MeshManager::m_BoneAnimationList[nCount].numAniTypeCount)
-			{
-				g_nMaxSizeOffset[nCount] = nOffset * sizeof(WydMATRIX);
 				break;
-			}
 		}
 		if (nCount == 3 || nCount == 5)
 		{
@@ -374,11 +394,6 @@ int MeshManager::InitBoneAnimation()
 
 	fclose(fpList);
 	return 1;
-}
-
-HRESULT MeshManager::RestoreDeviceObjects()
-{
-	return S_OK;
 }
 
 void MeshManager::ReleaseMesh()
@@ -429,51 +444,57 @@ void MeshManager::ReleaseNotUsingMesh()
 
 int MeshManager::ReadObjectMask()
 {
-	int nCheckSum = 0;
-
 	FILE* fp = nullptr;
 	fopen_s(&fp, ObjectMask_Path, "rb");
-
-	if (fp == nullptr)
+	std::unique_ptr<FILE, decltype(&fclose)> input(fp, &fclose);
+	if (!input)
 	{
-		MessageBox(0, "Can't read object.bin", "ERROR", MB_OK);
+		LOG_WRITELOG("Cannot open object mask %s\r\n", ObjectMask_Path);
 		return 0;
 	}
 
-	for (int MaskNum = 0; MaskNum < MAX_OBJECT_MASK; ++MaskNum)
+	std::unique_ptr<signed char[][MAX_MASK_Y][MAX_MASK_X]> masks(
+		new (std::nothrow) signed char[MAX_OBJECT_MASK][MAX_MASK_Y][MAX_MASK_X]);
+	if (!masks)
 	{
-		for (int MaskY = 0; MaskY < 16; ++MaskY)
-		{
-			fread(MeshManager::m_aObjectMask[MaskNum][MaskY], 16, 1, fp);
-
-			for (int i = 0; i < 16; ++i)
-			{
-				nCheckSum += MeshManager::m_aObjectMask[MaskNum][MaskY][i] % 4 + 2 * MaskY + 5 * MaskNum;
-			}
-		}
-	}
-
-	char* pTemp = (char*)MeshManager::m_aObjectMask;
-
-	int nLen = strlen((char*)ObjectMaskEncKeys);
-	for (int j = 0; j < sizeof(MeshManager::m_aObjectMask); ++j)
-		pTemp[j] = pTemp[j] - ObjectMaskEncKeys[j % nLen] - j;
-
-	int nRCheckSum = 0;
-	fread(&nRCheckSum, 4u, 1u, fp);
-	fclose(fp);
-
-	if (nCheckSum != nRCheckSum)
-	{
-		MessageBoxA(0, "Object.bin File Crashed", "CheckSum Error", MB_OK);
+		LOG_WRITELOG("Cannot allocate object mask %s\r\n", ObjectMask_Path);
 		return 0;
 	}
 
+	std::uint32_t fileChecksum = 0;
+	if (fread(masks.get(), sizeof(m_aObjectMask), 1, input.get()) != 1 ||
+		fread(&fileChecksum, sizeof(fileChecksum), 1, input.get()) != 1)
+	{
+		LOG_WRITELOG("Incomplete object mask %s\r\n", ObjectMask_Path);
+		return 0;
+	}
+
+	// The file checksum uses signed byte remainders and wraps at 32 bits.
+	std::uint32_t checksum = 0;
+	for (int mask = 0; mask < MAX_OBJECT_MASK; ++mask)
+		for (int row = 0; row < MAX_MASK_Y; ++row)
+			for (const auto value : masks[mask][row])
+				checksum += static_cast<std::uint32_t>(value % 4 + 2 * row + 5 * mask);
+
+	if (checksum != fileChecksum)
+	{
+		LOG_WRITELOG("Object mask checksum mismatch in %s\r\n", ObjectMask_Path);
+		return 0;
+	}
+
+	auto* bytes = reinterpret_cast<unsigned char*>(masks.get());
+	const auto keyLength = std::strlen(reinterpret_cast<const char*>(ObjectMaskEncKeys));
+	for (std::size_t i = 0; i < sizeof(m_aObjectMask); ++i)
+		bytes[i] = static_cast<unsigned char>(bytes[i] - ObjectMaskEncKeys[i % keyLength] - i);
+	std::memcpy(m_aObjectMask, masks.get(), sizeof(m_aObjectMask));
 	return 1;
 }
 
 int MeshManager::LoadCommonMesh(int nIndex, int bEffect)
 {
+	if (nIndex < 0 || nIndex >= MAX_COMMON_MESH)
+		return 0;
+
 	auto& slot = m_stCommonMesh[nIndex];
 	if (slot.pMesh || !slot.szFileName[0] || GetTickCount64() < slot.retryLoadAt)
 		return 0;

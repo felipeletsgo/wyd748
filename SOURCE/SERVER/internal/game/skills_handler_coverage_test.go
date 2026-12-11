@@ -1,11 +1,69 @@
 package game
 
 import (
+	"encoding/binary"
 	"testing"
 	"time"
 
 	"wydgo/internal/model"
+	"wydgo/internal/wire"
 )
+
+func TestSkillAttackAfterApproachUsesReachedPosition(t *testing.T) {
+	w, caster, _ := handlerTestWorld(t)
+	clock := newFakeClock(time.Unix(1000, 0))
+	WithClock(clock)(w)
+	w.rng = fixedRNG{}
+	effectiveScore(caster.Char).AttackRun = 7
+	const skill = 16
+	caster.Char.LearnedSkill = 1 << skill
+	w.skills = map[int]model.SkillDef{skill: {
+		Index: skill, Name: "Double_Swing", Aggressive: 1, Range: 4, TargetType: 3,
+		MaxTarget: 2, InstanceType: 1, InstanceValue: 13, ManaSpent: 10, Delay: 3,
+	}}
+	primary := &Mob{ID: 1000, X: 2109, Y: 2100, HP: 10_000,
+		Def: testNPCDef(model.Score{MaxHP: 10_000, CurHP: 10_000})}
+	w.mobs = append(w.mobs, primary)
+	w.registerMobSpatial(primary)
+	caster.show(primary.ID)
+	w.onMove(caster.Session, movementRequestForTest(2100, 2100, 2105, 2100, "66666"))
+	if !caster.MovePublished {
+		t.Fatal("expected a validated approach route")
+	}
+	attack := func(tick uint32) {
+		pkt := physicalAttackTwoPacket(tick, primary.ID, primary.X, primary.Y, 0)
+		binary.LittleEndian.PutUint16(pkt[6:8], caster.ID)
+		binary.LittleEndian.PutUint16(pkt[24:26], skill)
+		w.handle(command{s: caster.Session, pkt: pkt})
+	}
+	beforeMP := playerCurMP(caster.Char)
+	clock.Advance(710 * time.Millisecond) // Five visual steps at 142 ms each.
+	attack(7000)
+	if caster.X != 2104 || primary.HP != 10_000 || playerCurMP(caster.Char) != beforeMP || !caster.SkillReady[skill].IsZero() {
+		t.Fatal("the early cast must not use a future route tile, spend MP, or start cooldown")
+	}
+	clock.Advance(250 * time.Millisecond)
+	attack(7250)
+	if caster.X != 2105 || primary.HP >= 10_000 || playerCurMP(caster.Char) >= beforeMP || caster.SkillReady[skill].IsZero() {
+		t.Fatalf("cast after arrival did not settle the hit: x=%d HP=%d MP=%d ready=%v",
+			caster.X, primary.HP, playerCurMP(caster.Char), caster.SkillReady[skill])
+	}
+	for {
+		pkt, ok := caster.Session.DequeuePacketForTest()
+		if !ok {
+			t.Fatal("the caster did not receive the authoritative skill hit")
+		}
+		if !wire.Decrypt(pkt) {
+			t.Fatal("invalid result checksum")
+		}
+		if wire.ParseHeader(pkt).Type == wire.OpAttackMulti && len(pkt) >= 96 {
+			if req := parseAttackSkill(pkt); req.Skill != skill || req.TargetID != primary.ID || pkt[30] != 0 {
+				t.Fatalf("unexpected authoritative skill result: %+v flag=%d", req, pkt[30])
+			}
+			break
+		}
+	}
+}
 
 func TestOnSkillAttackRejectsInvalidCastsBeforeResources(t *testing.T) {
 	for _, tc := range []struct {
@@ -93,7 +151,7 @@ func TestCoinArmorRejectsInsufficientGoldBeforeChargingSkill(t *testing.T) {
 
 func TestSkillAttackBlessRevivalRematerializesDeadPartyMember(t *testing.T) {
 	caster, _ := networkedTestPlayer(1, "Foema", 2100, 2100)
-	target, _ := networkedTestPlayer(2, "Target", 2101, 2100)
+	target, _ := networkedTestPlayer(2, "Target", 2105, 2100)
 	target.Char.UID = "revival-target-uid"
 	party := &Party{Members: []*Player{caster, target}}
 	caster.Party, target.Party = party, party
@@ -106,6 +164,16 @@ func TestSkillAttackBlessRevivalRematerializesDeadPartyMember(t *testing.T) {
 	applyScore(caster.Char)
 	target.Char.Score.MaxHP, target.Char.Score.CurHP = 1000, 1000
 	applyScore(target.Char)
+	target.Char.Equip[mountSlot] = model.Item{Index: model.MountBabyBase}
+	target.Char.Equip[mountSlot].SetMountHP(81)
+	w.syncCriaPet(target)
+	hatchling := w.findCriaPet(target.ID)
+	if hatchling == nil || !target.hasVisible(hatchling.ID) || !caster.hasVisible(hatchling.ID) {
+		t.Fatal("fixture did not publish the target's hatchling")
+	}
+	oldX, oldY := target.X, target.Y
+	drainPlayerPackets(target)
+	drainPlayerPackets(caster)
 	setPlayerCurHP(target.Char, 0)
 	w.indexPlayerCharacter(target)
 	target.DeadAt = w.now()
@@ -129,6 +197,34 @@ func TestSkillAttackBlessRevivalRematerializesDeadPartyMember(t *testing.T) {
 	if playerCurMP(caster.Char) != wantMP || caster.SkillReady[31].IsZero() {
 		t.Fatalf("successful revival did not charge and start cooldown: mp=%d want=%d skillCost=%d reviveCost=%d ready=%v",
 			playerCurMP(caster.Char), wantMP, skillCost, beforeMaxMP/10, caster.SkillReady[31])
+	}
+	if (target.X == oldX && target.Y == oldY) ||
+		chebyshev(target.X, target.Y, caster.X, caster.Y) > 3 {
+		t.Fatalf("revived member did not warp to the caster: (%d,%d)", target.X, target.Y)
+	}
+	if w.findCriaPet(target.ID) != hatchling || hatchling.HP != 81 ||
+		chebyshev(target.X, target.Y, hatchling.X, hatchling.Y) > summonFollowDistance {
+		t.Fatal("revival warp left the hatchling behind or changed its state")
+	}
+	for _, viewer := range []*Player{target, caster} {
+		warped, created := false, false
+		for _, packet := range readPvPTestPackets(t, viewer) {
+			header := wire.ParseHeader(packet)
+			if header.Type == wire.OpAction && header.ID == target.ID &&
+				binary.LittleEndian.Uint32(packet[20:24]) == 1 {
+				warped = true
+			}
+			if header.Type == wire.OpCreateMob && binary.LittleEndian.Uint16(packet[16:18]) == hatchling.ID {
+				if !warped || created || binary.LittleEndian.Uint16(packet[12:14]) != hatchling.X ||
+					binary.LittleEndian.Uint16(packet[14:16]) != hatchling.Y {
+					t.Fatalf("%s received an early, duplicate or stale hatchling", viewer.Char.Name)
+				}
+				created = true
+			}
+		}
+		if !created || !viewer.hasVisible(hatchling.ID) {
+			t.Fatalf("%s did not receive the hatchling after the revival warp", viewer.Char.Name)
+		}
 	}
 }
 

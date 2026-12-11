@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstring>
 #include "TabLabel.h"
@@ -16,16 +17,24 @@ inline bool FitsWhisperName(const char* name)
 }
 constexpr unsigned int kFloodWindow = 4000;
 
-// Rotates the four-submission history before the check, as the scene did.
-inline bool RecordSubmission(unsigned int (&times)[4], unsigned int now)
+// Record every attempt and compare against the fourth previous submission.
+class FloodHistory
 {
-    const unsigned int oldest = times[3];
-    times[3] = times[2];
-    times[2] = times[1];
-    times[1] = times[0];
-    times[0] = now;
-    return now - oldest < kFloodWindow;
-}
+public:
+    bool Record(unsigned int now)
+    {
+        const bool flooded = m_full && now - m_times[m_next] < kFloodWindow;
+        m_times[m_next] = now;
+        m_next = (m_next + 1) % m_times.size();
+        m_full = m_full || m_next == 0;
+        return flooded;
+    }
+
+private:
+    std::array<unsigned int, 4> m_times{};
+    std::size_t m_next{};
+    bool m_full{};
+};
 
 // Recent-entry recall list. Fills every row on first use; otherwise shifts
 // complete rows down and stores the entry only when it differs from row zero.
@@ -120,20 +129,11 @@ constexpr Route ClassifyPrefix(const char* chat)
     }
 }
 
-// Evaluated on the untruncated command name, before whisper preparation.
+// Check relocation aliases before preparing a whisper.
 inline bool IsRelocate(const char* name, const char* localizedRelocate)
 {
     return !std::strcmp(name, "relo") || !std::strcmp(name, localizedRelocate) ||
         !std::strcmp(name, "Relocate") || !std::strcmp(name, "relocate");
-}
-
-// Names of sixteen or more bytes are cut to fourteen, matching the scene.
-inline void TruncateCommandName(char* name)
-{
-    if (std::strlen(name) >= 16) {
-        name[15] = 0;
-        name[14] = 0;
-    }
 }
 
 enum class Command

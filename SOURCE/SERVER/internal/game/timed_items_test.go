@@ -1,12 +1,14 @@
 package game
 
 import (
+	"bytes"
 	"errors"
 	"testing"
 	"time"
 
 	"wydgo/internal/model"
 	"wydgo/internal/net"
+	"wydgo/internal/wire"
 )
 
 func premiumTestDef(index uint16, slot byte) model.ItemDef {
@@ -141,6 +143,102 @@ func TestPremiumHorseUsesCatalogSpeedBonusAndLifetime(t *testing.T) {
 	w.recalcPlayer(p.Char)
 	if p.Char.RuntimeScore.Attack != before.Attack {
 		t.Fatal("expired horse kept its bonus")
+	}
+}
+
+func TestCriticalShireFirstEquipPublishesExpiry(t *testing.T) {
+	w, p, _, backend, queue, release := criticalCargoFixture(t)
+	seedCriticalEquipment(w, p)
+	w.items[3980] = model.ItemDef{Index: 3980, Pos: 1 << mountSlot,
+		StaticEffects: []model.StaticEffect{{Name: "EF_CLASS", Value: 255}, {Name: premiumTimedMarker, Value: 1}}}
+	w.mounts = model.MountCatalog{Premium: map[uint16]model.PremiumMountStats{
+		3980: {Speed: 6, DurationDays: 3},
+	}}
+	p.Char.Inv[8] = model.Item{Index: 3980, UID: "55555555555555558555555555555555"}
+
+	w.onSwapItem(p.Session, criticalCargoSwapRequest(p, placeInv, 8, placeEquip, mountSlot))
+	write := awaitCriticalWrite(t, backend.entered)
+	horse := write.accounts[0].Chars[p.CharSlot].Equip[mountSlot]
+	if horse.ExpiresUnix-horse.ActivatedUnix != 3*24*60*60 || p.Session.QueuedPacketsForTest() != 0 {
+		t.Fatal("expected an unpublished three-day deadline in the write")
+	}
+	release()
+	awaitReadyCriticalResults(t, queue, 1)
+	w.processCriticalCompletions(1)
+	swap, ok := p.Session.DequeuePacketForTest()
+	if !ok || !wire.Decrypt(swap) || wire.ParseHeader(swap).Type != wire.OpSwapItem {
+		t.Fatal("expected the committed slot move before the item snapshot")
+	}
+	update, ok := p.Session.DequeuePacketForTest()
+	want := wire.SendItem(p.ID, placeEquip, mountSlot, horse)
+	if !ok || !wire.Decrypt(update) || wire.ParseHeader(update).Type != wire.OpSendItem ||
+		!bytes.Equal(update[12:], want[12:]) {
+		t.Fatal("expected the newly activated horse with a full expiry date")
+	}
+}
+
+func TestTimedEquipmentEntryRepairsInvalidRefinement(t *testing.T) {
+	w, p, st, _ := newTimedSwapWorld(t, nil)
+	now := w.now()
+	w.items[3980] = model.ItemDef{Index: 3980, Pos: 1 << mountSlot,
+		StaticEffects: []model.StaticEffect{{Name: premiumTimedMarker, Value: 1}}}
+	fairy := model.Item{Index: 3915, UID: "33333333333343338333333333333333",
+		Eff:           [6]byte{model.EffectNoTrade, 1, 43, 6},
+		ActivatedUnix: now.Add(-time.Hour).Unix(), ExpiresUnix: now.Add(23*time.Hour + 13*time.Minute).Unix(),
+		PausedUnix: now.Unix()}
+	horse := model.Item{Index: 3980, UID: "55555555555555558555555555555555",
+		Eff: [6]byte{43, 6}, ActivatedUnix: now.Add(-time.Hour).Unix(), ExpiresUnix: now.Add(71 * time.Hour).Unix()}
+	p.Char.Inv[0] = fairy
+	p.Account.Cargo[3] = horse
+	st.err = errors.New("write rejected")
+	if err := w.prepareTimedEquipmentForEnter(p, now); err == nil ||
+		p.Char.Inv[0] != fairy || p.Account.Cargo[3] != horse {
+		t.Fatal("entry published a repair without a committed save")
+	}
+	st.err = nil
+	fairy.Eff[2], fairy.Eff[3] = 0, 0
+	horse.Eff = [6]byte{}
+	if err := w.prepareTimedEquipmentForEnter(p, now); err != nil ||
+		p.Char.Inv[0] != fairy || p.Account.Cargo[3] != horse {
+		t.Fatal("entry did not preserve timers, item UIDs and binding while repairing refinement")
+	}
+	if effects := model.ExpiryDisplayEffects(fairy, now); effects != [6]byte{111, 1, 107, 23, 108, 13} {
+		t.Fatalf("the repaired fairy must show both hours and minutes: %v", effects)
+	}
+	if err := w.prepareTimedEquipmentForEnter(p, now); err != nil || st.saves != 2 {
+		t.Fatal("the repair is not idempotent")
+	}
+}
+
+func TestTimedEquipmentEntryPersistsRepairPostgres(t *testing.T) {
+	pg := newIsolatedAccountStore(t)
+	w, p, _, _ := newTimedSwapWorld(t, nil)
+	p.Account.PasswordHash = "fixture"
+	w.store = pg
+	w.items[3980] = model.ItemDef{Index: 3980, Pos: 1 << mountSlot,
+		StaticEffects: []model.StaticEffect{{Name: premiumTimedMarker, Value: 1}}}
+	now := w.now()
+	horse := model.Item{Index: 3980, UID: "55555555555555558555555555555555",
+		Eff: [6]byte{43, 6}, ActivatedUnix: now.Add(-time.Hour).Unix(), ExpiresUnix: now.Add(71 * time.Hour).Unix()}
+	p.Char.Inv[0] = horse
+	if err := pg.CreateAccount(p.Account); err != nil {
+		t.Fatal(err)
+	}
+	account, err := pg.LoadAccount(p.Account.Name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.Account, p.Char = account, &account.Chars[0]
+	if err := w.prepareTimedEquipmentForEnter(p, now); err != nil {
+		t.Fatal(err)
+	}
+	account, err = pg.LoadAccount(p.Account.Name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	horse.Eff = [6]byte{}
+	if got := account.Chars[0].Inv[0]; got != horse {
+		t.Fatalf("unexpected durable horse after repair: %+v", got)
 	}
 }
 

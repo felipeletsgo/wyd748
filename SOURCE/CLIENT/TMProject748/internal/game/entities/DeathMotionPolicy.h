@@ -42,15 +42,6 @@ constexpr bool CanOfferRespawnPrompt(int currentHp, bool dead, bool hasFamiliar,
         (!inTown || inCastleTown) && !promptVisible;
 }
 
-// The compact field input path must preserve the native dead-player click
-// fallback even though it rejects ordinary world actions at zero HP.
-constexpr bool ShouldOpenRespawnPrompt(int currentHp, bool dead, bool leftButtonDown,
-    bool hasFamiliar, bool inTown, bool inCastleTown, bool promptVisible)
-{
-    return leftButtonDown && CanOfferRespawnPrompt(currentHp, dead, hasFamiliar,
-        inTown, inCastleTown, promptVisible);
-}
-
 // If a mesh never completes its death animation, offer the same prompt after
 // a bounded delay instead of leaving the player waiting for a click forever.
 constexpr bool ShouldOfferTimedRespawnPrompt(unsigned int deathTime, unsigned int now,

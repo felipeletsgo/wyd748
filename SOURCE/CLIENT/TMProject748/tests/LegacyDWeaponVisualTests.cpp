@@ -34,10 +34,6 @@ namespace
             if (std::filesystem::is_regular_file(direct))
                 return direct;
 
-            const auto nested = directory / L"SOURCE/CLIENT/client748" / L"ItemList.bin";
-            if (std::filesystem::is_regular_file(nested))
-                return nested;
-
             directory = directory.parent_path();
         }
         return {};

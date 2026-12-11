@@ -1,20 +1,8 @@
 #include "pch.h"
 // NewApp split by responsibility; application lifecycle stays in NewApp.cpp.
-#include "DirShow.h"
-#include "ObjectManager.h"
-#include "../../application/ports/PacketDispatch.h"
 #include "NewApp.h"
 #include "TMGlobal.h"
-#include "TMLog.h"
-#include "TMCamera.h"
-#include <WinInet.h>
-#include "TMSkinMesh.h"
-#include "resource.h"
-#include "TMFieldScene.h"
-#include "TMSelectCharScene.h"
-#include "SControlContainer.h"
 #include "WYD748Assets.h"
-#include "ClientDiagnostics.h"
 #include "../../application/MixHelpRecord.h"
 #include <string>
 

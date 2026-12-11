@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "TMSkillFire.h"
+#include "EffectTiming.h"
 #include "TMEffectBillBoard.h"
 #include "TMObject.h"
 #include "TMShade.h"
@@ -12,12 +13,10 @@ TMSkillFire::TMSkillFire(TMVector3 vecPosition, int nType, TMObject* pOwner, uns
 	m_vecPosition = vecPosition;
 	m_dwStartTime = g_pTimerManager->GetServerTime();
 	m_dwLifeTime = 2400;
-	m_dwLastTime = 0;
 	m_pOwner = pOwner;
 	m_dwColor = dwColor;
 	m_dwColor2 = dwColor2;
 	
-	m_fAngle = 0.0f;
 
 	if (m_nType == 2 || m_nType == 3 || m_nType == 5 || m_nType == 6)
 	{
@@ -63,18 +62,25 @@ int TMSkillFire::FrameMove(unsigned int dwServerTime)
 {
 	dwServerTime = g_pTimerManager->GetServerTime();
 
-	if (!UpdateVisibility())
-		return 0;
-
-	float fProgress = static_cast<float>(dwServerTime - m_dwStartTime) / static_cast<float>(m_dwLifeTime);
-	if (fProgress < 0.0099999998f)
-		return 1;
-
-	if (fProgress > 0.5f && m_pOwner)
-		m_pOwner = nullptr;
-
-	if (fProgress <= 1.0f)
+	const auto age = effect_timing::ClampedAge(dwServerTime, m_dwStartTime);
+	if (age > m_dwLifeTime)
 	{
+		g_pObjectManager->DeleteObject(this);
+		return 1;
+	}
+
+	if (age > m_dwLifeTime / 2)
+	{
+		m_pOwner = nullptr;
+		m_pLightMap = nullptr;
+	}
+
+	if (UpdateVisibility())
+	{
+		const float fProgress = static_cast<float>(age) / static_cast<float>(m_dwLifeTime);
+		if (fProgress < 0.0099999998f)
+			return 1;
+
 		unsigned int dwTime = 100;
 		if (m_nType == 1)
 			dwTime = 300;
@@ -94,7 +100,7 @@ int TMSkillFire::FrameMove(unsigned int dwServerTime)
 		else if (g_pDevice->m_fFPS < 30.0)
 			dwTime *= 3;
 
-		if (dwServerTime - m_dwLastTime > dwTime)
+		if (effect_timing::EmissionDue(dwServerTime, m_dwStartTime, m_lastEmission, dwTime))
 		{
 			if (m_pOwner)
 			{
@@ -109,7 +115,6 @@ int TMSkillFire::FrameMove(unsigned int dwServerTime)
 			if (!g_bHideEffect)
 			{
 				int nRand = rand();
-				float fRand = static_cast<float>(nRand);
 				TMEffectBillBoard* pEffect = nullptr;
 
 				if (m_nType)
@@ -168,19 +173,15 @@ int TMSkillFire::FrameMove(unsigned int dwServerTime)
 						break;
 					case 4:
 						pEffect->m_fParticleV = 1.7f;
-						pEffect->SetColor(0x3366u);
 						break;
 					case 5:
 						pEffect->m_fParticleV = 4.0f;
-						pEffect->SetColor(0x6688u);
 						break;
 					case 6:
 						pEffect->m_fParticleV = 1.7f;
-						pEffect->SetColor(0x3366u);
 						break;
 					case 7:
 						pEffect->m_fParticleV = 1.7f;
-						pEffect->SetColor(0xFFFFFFFF);
 						break;
 					}
 				}
@@ -191,11 +192,10 @@ int TMSkillFire::FrameMove(unsigned int dwServerTime)
 				g_pCurrentScene->m_pEffectContainer->AddChild(pEffect);
 			}
 
-			m_dwLastTime = dwServerTime;
+			m_lastEmission = dwServerTime;
 		}
+		return 1;
 	}
-	else
-		g_pObjectManager->DeleteObject(this);
 
-	return 1;
+	return 0;
 }

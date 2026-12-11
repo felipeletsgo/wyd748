@@ -28,13 +28,14 @@ public:
 	void SetIMENative();
 	void SetIMEAlphaNumeric();
 
-	int IsIMEOpenStatus();
 	void SetVisibleCandidateList(int lParam, int bVisible);
 
 
 	int ReadInputEventData(bool captured = false);
 	int CameraEventData();
 	void ResetInputState();
+	void SuppressHeldLeftMouse() { m_suppressHeldLeftMouse = true; }
+	bool IsHeldLeftMouseSuppressed() const { return m_suppressHeldLeftMouse; }
 
 	void OnKeyDown(unsigned int iKeyCode);
 	void OnKeyUp(unsigned int iKeyCode);
@@ -51,6 +52,7 @@ private:
 	IDirectInput8* m_pDI;
 	IDirectInputDevice8* m_pMouseDevice;
 	bool m_hasMouseSample = false;
+	bool m_suppressHeldLeftMouse = false;
 	ModalInputPolicy m_modalInput;
 
 public:
@@ -65,13 +67,9 @@ public:
 	int m_bRBtn;
 	int m_bShift;
 	HWND m_hWnd;
-	int m_bLock;
 	unsigned int m_wParam;
 	// The created IME context and the one it replaced (C-26).
 	ime_context::Binding<HWND, HIMC> m_imeBinding;
-	char m_strComp[512];
 	char m_szResultStr[512];
-	char m_bCompAttr[512];
-	unsigned int m_dwCompAttrLen;
 	LPCANDIDATELIST m_lpCandList;
 };

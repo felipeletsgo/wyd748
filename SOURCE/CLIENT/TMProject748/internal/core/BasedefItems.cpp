@@ -4,7 +4,6 @@
 #include "TMGlobal.h"
 #include "ItemEffect.h"
 #include "NativeItemVolatile.h"
-#include "ServerListAsset.h"
 
 // Item, equipment, and effect rules.
 int BASE_GetItemSanc(STRUCT_ITEM* item)
@@ -476,6 +475,20 @@ int BASE_GetOffhandRequirement(int requirement, int weaponType)
     return weaponType % 10 > 1 ? requirement * 130 / 100 : requirement;
 }
 
+namespace
+{
+bool MeetsItemTransformation(int requirement, int progression, bool hasSoulLimitSkill)
+{
+    switch (requirement)
+    {
+    case 1: return progression >= 6;
+    case 2: return progression < 6;
+    case 3: return progression >= 6 && hasSoulLimitSkill;
+    default: return true;
+    }
+}
+}
+
 int BASE_CanEquip(STRUCT_ITEM* item, STRUCT_SCORE* score, int Pos, int Class, STRUCT_ITEM* pBaseEquip, int OriginalFace, bool hasSoulLimitSkill)
 {
     int idx = item->sIndex;
@@ -534,30 +547,13 @@ int BASE_CanEquip(STRUCT_ITEM* item, STRUCT_SCORE* score, int Pos, int Class, ST
         && item->sIndex != 3507
         && item->sIndex != 3501
         && item->sIndex != 3502
-        && item->sIndex != 3303
-        && item->sIndex != 3507)
+        && item->sIndex != 3303)
     {
         return FALSE;
     }
 
-    int transitem = BASE_GetItemAbility(item, EF_TRANS);
-    switch (transitem)
-    {
-    case 1:
-        if (trans < 6)
-            return FALSE;
-        break;
-    case 2:
-        if (trans >= 6)
-            return FALSE;
-        break;
-    case 3:
-        if (trans < 6)
-            return FALSE;
-        if (!hasSoulLimitSkill)
-            return FALSE;
-        break;
-    }
+    if (!MeetsItemTransformation(BASE_GetItemAbility(item, EF_TRANS), trans, hasSoulLimitSkill))
+        return FALSE;
 
     if (!((BASE_GetItemAbility(item, EF_CLASS) >> Class / 10) & 1))
     {
@@ -604,7 +600,7 @@ int BASE_CanEquip(STRUCT_ITEM* item, STRUCT_SCORE* score, int Pos, int Class, ST
     return TRUE;
 }
 
-int BASE_CanEquip_RecvRes(STRUCT_REQ* req, STRUCT_ITEM* item, STRUCT_SCORE* score, int Pos, int Class, STRUCT_ITEM* pBaseEquip, int OriginalFace)
+int BASE_CanEquip_RecvRes(STRUCT_REQ* req, STRUCT_ITEM* item, STRUCT_SCORE* score, int Pos, int Class, STRUCT_ITEM* pBaseEquip, int OriginalFace, bool hasSoulLimitSkill)
 {
     if (!req)
         return 0;
@@ -621,8 +617,6 @@ int BASE_CanEquip_RecvRes(STRUCT_REQ* req, STRUCT_ITEM* item, STRUCT_SCORE* scor
     int nUnique = g_pItemList[idx].nUnique;
     if (Pos == 15)
         return 0;
-    int grade = g_pItemList[idx].nGrade;
-
     if (Pos != -1)
     {
         int nPos = BASE_GetItemAbility(item, 17);
@@ -668,17 +662,8 @@ int BASE_CanEquip_RecvRes(STRUCT_REQ* req, STRUCT_ITEM* item, STRUCT_SCORE* scor
     if ((mount == 19 || mount == 20) && trans <= 5)
         return 0;
     req->Class = 1;
-    int transitem = BASE_GetItemAbility(item, 112);
-
-    if (transitem == 1)
-    {
-        if (trans < 6)
-            req->Class = 0;
-    }
-    else if (transitem == 2 && trans >= 6)
-    {
+    if (!MeetsItemTransformation(BASE_GetItemAbility(item, EF_TRANS), trans, hasSoulLimitSkill))
         req->Class = 0;
-    }
 
     int cls = (BASE_GetItemAbility(item, 18) >> Class / 10) & 1;
     int tpos = BASE_GetItemAbility(item, 17);
@@ -999,17 +984,6 @@ int BASE_GetItemAbilityNosanc(STRUCT_ITEM* item, char type)
     return value;
 }
 
-void BASE_SetItemAmount(STRUCT_ITEM* item, int amount)
-{
-    if (item->sIndex == 419 || item->sIndex == 420 || item->sIndex == 412 || item->sIndex == 413 ||
-        item->sIndex >= 2390 && item->sIndex <= 2418)
-    {
-        BASE_RemoveEffect(item, EF_UNIQUE);
-    }
-
-    BASE_ChangeOrAddEffectValue(item, EF_AMOUNT, amount);
-}
-
 /**
  * Checks whether an effect slot is empty or contains replaceable refinement/color.
  * item is borrowed, required, and read-only. Returns false when all slots
@@ -1089,51 +1063,4 @@ int BASE_GetEffectValue(STRUCT_ITEM* item, int effect)
     }
 
     return 0;
-}
-
-/**
- * Updates the first occurrence of effect or uses the first empty slot.
- * item is borrowed, required, and changed in place. With no free slot this
- * does nothing and reports no failure. effect/value are cast to bytes without
- * range checks. The change is neither persisted nor published.
- */
-void BASE_ChangeOrAddEffectValue(STRUCT_ITEM* item, int effect, int value)
-{
-    for (auto& i : item->stEffect)
-    {
-        if (i.cEffect == effect)
-        {
-            i.cValue = static_cast<unsigned char>(value);
-            return;
-        }
-    }
-
-    // Search every slot first: an earlier empty slot must not duplicate an
-    // effect already present in a later slot.
-    for (auto& i : item->stEffect)
-    {
-        if (i.cEffect == 0)
-        {
-            i.cEffect = static_cast<unsigned char>(effect);
-            i.cValue = static_cast<unsigned char>(value);
-            return;
-        }
-    }
-}
-
-/**
- * Clears the code and value of every occurrence of effect without compacting.
- * item is borrowed, required, and changed in place. Absence is a no-op;
- * this function neither persists the item nor sends an update to the server.
- */
-void BASE_RemoveEffect(STRUCT_ITEM* item, int effect)
-{
-    for (auto& i : item->stEffect)
-    {
-        if (i.cEffect == effect)
-        {
-            i.cEffect = 0;
-            i.cValue = 0;
-        }
-    }
 }

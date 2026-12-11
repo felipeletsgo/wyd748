@@ -31,6 +31,39 @@ Release `20261108T172846Z` introduced the change on both channels. Readiness and
 executable hashes passed verification. Actual game acceptance remains pending.
 See the [activation receipt](../../.agents/research/release-bm-summoner-20261108.json).
 
+### Followers during teleport
+
+Move the equipped adult mount with the rider. Include its visual slot in
+the rider snapshot sent to observers at the destination.
+Place active summons and hatchlings beside the owner in the same teleport
+update, including city recall. Apply the destination runtime before publishing
+their new positions. Recreate their visible actors with the same IDs and HP.
+Retire stale actors before the scene changes. Introduce the rider to new
+observers before sending the warp and follower updates. On the rider's
+connection, publish the warp and followers before loading other players, mobs,
+shops, and ground items. This order gives followers priority in the scene queue.
+For group teleports, send every member's warp before publishing followers.
+Send position updates for group members already visible to each other.
+Load newly visible group members after the followers on each arriving connection.
+Use the same order for instance expiry and departures from Cube, Big Cube,
+and OX quizzes. At instance expiry, reserve a separate landing tile for each
+departing member. Commit the member positions and room change together.
+Apply the new membership before publishing the warps and followers.
+Remove old actors from viewers who lose access. Keep the control packet reserve.
+Retry optional creations when the destination scene queue fills. On the
+traveler's connection, retry their nearby followers before other scene actors.
+Uxmal uses the group warp for its first room.
+Illusion publishes its own movement packet before the follower snapshots.
+Explosion Bash uses the shared warp when the caster jumps to a target.
+Divine Fury uses the shared warp when it pulls a player to a valid landing tile.
+Bless Revival uses the shared warp when it moves the revived party member.
+Player Challenge carries the passive hatchling on entry and return. Each
+transition dismisses the owner's other summons.
+
+The ridden mount moves with the rider's client actor. The hatchling has its
+own actor and uses the same relocation path as a BM summon. Thorn Wall
+stays at the position where the player cast it.
+
 ### BM attack profiles (2026-11-09, local)
 
 The BM attack profile uses each summon face's 7.48 catalog range.
@@ -199,9 +232,15 @@ The server has these systems. The server has authority on each system.
   client/server contract carries 35 uint32 fields (140 bytes) directly in
   `STRUCT_SCORE`, with no legacy sidecar. See [Score](../SCORE.md).
 - **World** — The server uses the native height map and attribute map for
-  collision. Mob AI sleeps by area. Mobs patrol routes and follow a target. The
-  view window is 65 by 65 tiles. The server creates a pet, a summon, or a mob
-  only at spawn or at view entry. Player movement preserves the validated
+  collision. A player within 20 tiles in the same gameplay space keeps
+  ordinary monsters active, including while dead or hidden. Monsters patrol
+  their configured routes when they have no eligible target. Ordinary
+  monsters sleep when all players leave range. The view window is 65 by 65
+  tiles. The wake range leaves acquisition at 4, retention at 7, and the
+  pursuit leash at 16. Room-wide target selection still requires presence
+  within 16 tiles. Protection events and donation prompts keep their own
+  distances. The server publishes an actor at spawn, view entry, or a follower
+  teleport. Player movement preserves the validated
   7.48 route for observers, so remote clients interpolate the same path instead
   of receiving repeated position corrections. The World advances authoritative
   coordinates over time, so a future route destination cannot be used early for
@@ -233,7 +272,8 @@ The server has these systems. The server has authority on each system.
   ice skills by 20%. Heavy snow counts as snow, and fields 27–30 × 21–24 always
   count as snow.
 - **Progression** — The server uses the native Mortal experience table. You can
-  configure the experience floor and rate. The server does the level-up. It
+  configure the experience floor and rate. See [launch experience balance](#launch-experience-balance).
+  The server does the level-up. It
   controls the statistic, mastery, and skill-point budgets. It applies the
   equipment requirements and the item bonuses. The class baseline migration
   preserves allocated stat points. If the stat allocation exceeds the new
@@ -408,17 +448,12 @@ The server has these systems. The server has authority on each system.
   Failed or pending death saves do not activate it; failed reset saves keep it
   active. The Kefra kill's own reward is calculated before activating the bonus.
   Code: `internal/game/kefra.go` and `internal/game/experience.go`.
-  **Temporary QA profile (2026-10-14):** `data/npcs/Kefra.json` sets both
-  `score.maxHP` and `score.curHP` to **1**. Restore **both to 28000** after
-  testing, then reload the server through the normal deployment/restart flow.
-  Defense, skills, rewards and the weekly schedule are unchanged, so an evaded
-  attack still does not kill him. Existing serialized JSON keys and the
-  `monstro` type value are retained as loader-contract identifiers, not new
-  player-facing text. This setting does not clear an already persisted defeat
-  or force another spawn. Release `20261014T184657Z` deployed the QA profile
-  and EXP bonus; PostgreSQL retained the existing defeat from `18:30:36 UTC`,
-  guild 1, across its `18:47:00 UTC` restart. Actual in-game EXP and next-spawn
-  HP acceptance remain pending; see the [deployment receipt](public-launch.md#kefra-passage-and-exp-follow-up--2026-10-14).
+  **Launch balance** (`MODERNIZACAO_COMPATIVEL`). The versioned
+  [`Kefra.json`](../../SOURCE/SERVER/data/npcs/Kefra.json) sets current and
+  maximum HP to 1,000,000. Kefra's attacks animate and deal zero damage to
+  players and their mounts. His guards keep their own combat rules. Check
+  stored NPC overrides in both channels for the effective spawn HP.
+  The 1 HP profile was for QA. See the [historical deployment receipt](public-launch.md#kefra-passage-and-exp-follow-up--2026-10-14).
   The coordinated [portal visibility v1 contract](../protocol/kefra-portal.md)
   also hides the hall mirror and its two effects while Kefra lives. It sends
   the durable flag at character entry and after acknowledged defeat/reset;
@@ -474,6 +509,8 @@ The server has these systems. The server has authority on each system.
   `data/content/boss/`. The file sets the assets, the statistics, the position, the
   respawn time, the skills, the adds, the HP phases, and the drops. The Lua
   file selects a behavior; it cannot make a new rule.
+  The launch profile leaves `boss` unset on both channels. Set
+  `boss=data/content/boss` to enable the catalog for a refinement session.
 - **Corrupted Crystal** (`EXTENSAO_COORDENADA`) — Each channel runs one public
   encounter at `(1104, 1711)`. The large, medium, and small crystals have
   100,000,000, 10,000,000, and 1,000,000 HP, respectively. Each stays in place,
@@ -486,9 +523,13 @@ The server has these systems. The server has authority on each system.
   Large, medium, and small crystals drop 20, four, and one Laktorerium Powder
   units, respectively. The 60 units appear as separate ground items. Blocked
   drops retry until nearby tiles and ground item IDs become available.
-  Each wave has a ten-minute deadline. A new large crystal can spawn 30 minutes
-  after completion or expiry, once its tile is clear and pending drops land.
-  Live encounter state belongs to the channel and resets on server restart. Edit
+  The large crystal spawns once per channel on Monday at 22:00 São Paulo time.
+  The channel has until 22:01 to place it. A blocked origin can retry within that
+  minute. The medium and small waves have ten-minute deadlines, bounded by the
+  next weekly start. At that start, any surviving crystal expires.
+  PostgreSQL claims the weekly start before the channel announces the spawn.
+  A server restart clears the live waves and keeps the claim. Missed weeks and
+  unconfirmed claims do not spawn a replacement. Edit
   [`corrupted_crystal.json`](../../SOURCE/SERVER/data/content/corrupted_crystal.json)
   to tune the encounter. Pass `-corrupted_crystal=` to disable it.
 - **Communication** — The protocol carries local, party, guild, and global chat.
@@ -512,6 +553,27 @@ The server has these systems. The server has authority on each system.
   server confirms it to the client. A failed commit restores the previous game
   state. Critical transactions share one configurable total deadline across all
   retries. JSON is an explicit development adapter, not an automatic fallback.
+
+## Launch experience balance
+
+`MODERNIZACAO_COMPATIVEL`. The local and VPS templates set `exp_minimum=500`,
+`exp_rate=100`, and `party_exp_bonus=2`. Combat bounds the base NPC kill reward
+from 500 to 2,500 EXP with these settings. The ceiling applies to stored
+channel overrides and scripted boss stats. Rates, party, equipment, and Kefra
+bonuses apply afterwards. Quest and consumable rewards use their existing paths.
+
+The first drop pass keeps the native chance of each carry slot. Replace ordinary
+Oriharukon Powder (412) with its scrap (419). Replace Laktorerium Powder (413 or
+4141) with its scrap (420). Keep the existing amounts. Apply the same conversion
+to the Rune Track and Colosseum carry slots. Hell Gate's Lich, eligible global
+events, and the Corrupted Crystal keep their powder rewards. The four scripted
+world bosses stay disabled pending a balance review. The weekly crystal
+schedule and the launch loot rules are `MODERNIZACAO_COMPATIVEL`.
+
+Use the adult mount's required character level to classify its eggs and
+essences. Clear carry slots for levels above 200. Keep the existing positions
+of all other drops and the eggs and essences for level 200 mounts. The game and
+the drop list apply the rule to older NPC overrides. [Launch population](data-layout.md#launch-population)
 
 ## Language
 
@@ -909,6 +971,11 @@ both units; a game-only release restarts both units. Each command refuses while 
 A failure or restart of one channel process keeps the other channel's sessions and admission. The
 staff panel of channel 1 lists the players of both channels and routes kick and teleport to the
 process that holds the session.
+
+Each channel loads its character-name index from PostgreSQL at startup.
+Direct database changes leave that index stale. Include both channels in
+the authorized maintenance window when clearing player data. Reopen the
+channels with fresh indexes before testing name reuse.
 
 ### Release retention
 

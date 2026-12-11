@@ -2,8 +2,7 @@
 
 #include "TMGlobal.h"
 
-// Opens/recreates the log file and publishes its descriptor in g_hLogFile
-// (-1 while closed). szLogFile must point to a zero-terminated string.
+// Recreates the log file. szLogFile must point to a zero-terminated string.
 // Returns 1 when the file opens and 0 on failure.
 char LOG_INITIALIZELOG(const char* szLogFile);
 

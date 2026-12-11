@@ -81,11 +81,6 @@ WydMATRIX* WydMatrixMultiply(WydMATRIX* out, const WydMATRIX* lhs, const WydMATR
     return Store(out, XMMatrixMultiply(Load(*lhs), Load(*rhs)));
 }
 
-WydMATRIX* WydMatrixMultiplyTranspose(WydMATRIX* out, const WydMATRIX* lhs, const WydMATRIX* rhs)
-{
-    return Store(out, XMMatrixMultiplyTranspose(Load(*lhs), Load(*rhs)));
-}
-
 WydMATRIX* WydMatrixPerspectiveFovLH(WydMATRIX* out, float fov, float aspect, float nearZ, float farZ)
 {
     return Store(out, XMMatrixPerspectiveFovLH(fov, aspect, nearZ, farZ));
@@ -112,7 +107,6 @@ WydMATRIX* WydMatrixRotationYawPitchRoll(WydMATRIX* out, float yaw, float pitch,
 
 WydMATRIX* WydMatrixScaling(WydMATRIX* out, float x, float y, float z) { return Store(out, XMMatrixScaling(x, y, z)); }
 WydMATRIX* WydMatrixTranslation(WydMATRIX* out, float x, float y, float z) { return Store(out, XMMatrixTranslation(x, y, z)); }
-WydMATRIX* WydMatrixTranspose(WydMATRIX* out, const WydMATRIX* matrix) { return Store(out, XMMatrixTranspose(Load(*matrix))); }
 
 WydQUATERNION* WydQuaternionIdentity(WydQUATERNION* out) { return Store(out, XMQuaternionIdentity()); }
 
@@ -180,16 +174,6 @@ WydVECTOR4* WydVec3Transform(WydVECTOR4* out, const WydVECTOR3* vector, const Wy
 WydVECTOR3* WydVec3TransformCoord(WydVECTOR3* out, const WydVECTOR3* vector, const WydMATRIX* matrix)
 {
     return Store(out, XMVector3TransformCoord(Load(*vector), Load(*matrix)));
-}
-
-WydCOLOR* WydColorLerp(WydCOLOR* out, const WydCOLOR* from, const WydCOLOR* to, float amount)
-{
-    return Store(out, XMVectorLerp(Load(*from), Load(*to), amount));
-}
-
-WydCOLOR* WydColorModulate(WydCOLOR* out, const WydCOLOR* lhs, const WydCOLOR* rhs)
-{
-    return Store(out, XMColorModulate(Load(*lhs), Load(*rhs)));
 }
 
 BOOL WydIntersectTri(const WydVECTOR3* a, const WydVECTOR3* b, const WydVECTOR3* c,

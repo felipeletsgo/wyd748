@@ -1,5 +1,7 @@
 #pragma once
 
+#include "SceneCountdown.h"
+
 namespace skill_cooldown
 {
     // WYD-Go validates catalog seconds without the newer client's equipment reductions.
@@ -14,14 +16,14 @@ namespace skill_cooldown
 
     inline bool Active(unsigned int now, unsigned int last, int seconds)
     {
-        return last != 0 && static_cast<unsigned long long>(now - last) <
+        return last != 0 && seconds > 0 && scene_countdown::Elapsed(now, last) <
             static_cast<unsigned long long>(seconds) * 1000;
     }
 
     inline float Progress(unsigned int now, unsigned int last, int seconds)
     {
         if (!Active(now, last, seconds)) return 1.0f;
-        const unsigned int elapsed = now - last;
+        const unsigned int elapsed = scene_countdown::Elapsed(now, last);
         // SGrid reserves zero for no overlay; show the first frame of a cast too.
         return static_cast<float>(elapsed ? elapsed : 1) / (seconds * 1000.0f);
     }

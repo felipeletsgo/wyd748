@@ -1,0 +1,16 @@
+# Public generator order after the base file.
+armia
+erion
+azran
+noatum
+nippleheim
+training-camp
+imperial-castle
+orc-castle
+dungeon
+hidden-ruins
+kefra
+lan-house
+quests
+kingdom
+underworld

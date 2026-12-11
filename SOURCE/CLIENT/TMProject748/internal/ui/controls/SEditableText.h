@@ -27,23 +27,19 @@ public:
     char* GetText() override;
     int OnMouseEvent(unsigned int dwFlags, unsigned int wParam, int nX, int nY) override;
     int OnCharEvent(char iCharCode, int lParam) override;
-    int OnChangeIME() override;
     int OnIMEEvent(char* ipComposeString) override;
     int OnKeyDownEvent(unsigned int iKeyCode) override;
     int OnKeyUpEvent(unsigned int iKeyCode) override;
     void Update() override;
     void FrameMove2(stGeomList* pDrawList, TMVector2 ivParentPos, int inParentLayer, int nFlag) override;
     void SetFocused(int bFocused) override;
-    int IsIMENative() override;
 
 public:
     char m_strText[256];
     char m_strComposeText[256];
     char m_cTempChar;
-    char m_cReserved;
     size_t m_nMaxStringLen;
     int m_nCursorVisible;
     int m_bPasswd;
     int m_bEncrypt;
-    int m_bKorean;
 };

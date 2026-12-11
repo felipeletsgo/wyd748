@@ -5,7 +5,6 @@
 
 namespace native_inventory_lighting {
 // Native 7.48 block 3 is mapped to 4 because this port already uses 3 for 2D setup.
-constexpr int RenderBlock = 4;
 constexpr DWORD Ambient = 0xFFFFFFFF;
 
 inline void Prepare(WydLight (&lights)[2])

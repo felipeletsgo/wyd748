@@ -11,6 +11,10 @@
 
 namespace {
 
+static_assert(WYD_RGBA(0xb8u, 0x88u, 0x4cu, 0u) == 0x00b8884cu);
+static_assert(WYD_RGBA(0xb8u, 0x88u, 0x4cu, 0x80000000u) == 0x80b8884cu);
+static_assert(WYD_RGBA(0xb8u, 0x88u, 0x4cu, 0xff000000u) == 0xffb8884cu);
+
 // Keep the selected font and GDI state when a wide run needs a larger bitmap.
 class ScopedFontBitmap
 {
@@ -103,7 +107,7 @@ int TMFont2::StoreText(const char* szString, unsigned int dwColor, int bCheckZer
 	if (RenderDevice::m_nBright > 58)
 	{
 		int nValue = RenderDevice::m_nBright - 40;
-		int dwA = dwColor & 0xFF000000;
+		const auto alphaBits = WYDCOLOR_ALPHA(dwColor);
 
 		int nR = WYDCOLOR_RED(dwColor) - nValue;
 		int nG = WYDCOLOR_GREEN(dwColor) - nValue;
@@ -116,7 +120,7 @@ int TMFont2::StoreText(const char* szString, unsigned int dwColor, int bCheckZer
 		if (nB < 0)
 			nB = 0;
 
-		dwColor = WYD_RGBA(nR, nG, nB, dwA);
+		dwColor = WYD_RGBA(nR, nG, nB, alphaBits);
 	}
 
 	m_dwColor = dwColor;

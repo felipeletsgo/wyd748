@@ -1,5 +1,6 @@
 {
   "name": "DemonLord",
+  "displayName": "Demon Lord",
   "tipo": "monstro",
   "equip": {
     "rosto": {
@@ -116,7 +117,7 @@
     }
   },
   "classInfo": 1,
-  "expReward": 5500,
+  "expReward": 2500,
   "score": {
     "version": 2,
     "level": 399,
@@ -340,7 +341,7 @@
       "index": 0
     },
     {
-      "index": 413
+      "index": 420
     },
     {
       "index": 0
@@ -364,7 +365,7 @@
       "index": 419
     },
     {
-      "index": 412
+      "index": 419
     }
   ],
   "gold": 500,

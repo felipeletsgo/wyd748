@@ -1,0 +1,814 @@
+
+// no0000 (Two Castle boss)
+#	[   4]
+	MinuteGenerate:	4
+	MaxNumMob:	2
+	Leader:	ZakumLord
+	RouteType:	2
+	StartX:	2239
+	StartY:	1186
+	StartRange:	12
+	StartWait:	9
+	DestX:	2239
+	DestY:	1186
+	DestWait:	10
+
+
+// no5 (Two Castle)
+#	[2956]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Zakum
+	Follower:	Zakum
+	RouteType:	2
+	StartX:	2254
+	StartY:	1264
+	StartWait:	9
+	Segment1X:	2254
+	Segment1Y:	1256
+	Segment1Wait:	5
+	Segment2X:	2248
+	Segment2Y:	1266
+	Segment2Wait:	5
+	DestX:	2254
+	DestY:	1264
+	DestWait:	10
+
+
+// no6 (Two Castle)
+#	[2957]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Zakum
+	Follower:	Zakum
+	RouteType:	2
+	StartX:	2254
+	StartY:	1250
+	StartWait:	9
+	Segment1X:	2248
+	Segment1Y:	1250
+	Segment1Wait:	5
+	Segment2X:	2252
+	Segment2Y:	1256
+	Segment2Wait:	5
+	DestX:	2254
+	DestY:	1250
+	DestWait:	10
+
+
+// no7 (Two Castle)
+#	[2958]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Zakum
+	Follower:	ZakumArcher
+	RouteType:	2
+	StartX:	2246
+	StartY:	1266
+	StartWait:	9
+	DestX:	2246
+	DestY:	1256
+	DestWait:	10
+
+
+// no8 (Two Castle)
+#	[2959]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Zakum
+	Follower:	ZakumArcher
+	RouteType:	2
+	StartX:	2234
+	StartY:	1266
+	StartWait:	9
+	DestX:	2234
+	DestY:	1256
+	DestWait:	10
+
+
+// no9 (Two Castle)
+#	[2960]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Zakum
+	Follower:	Zakum
+	RouteType:	2
+	StartX:	2226
+	StartY:	1266
+	StartWait:	9
+	Segment1X:	2228
+	Segment1Y:	1258
+	Segment1Wait:	5
+	Segment2X:	2232
+	Segment2Y:	1266
+	Segment2Wait:	5
+	DestX:	2226
+	DestY:	1266
+	DestWait:	10
+
+
+// no10 (Two Castle)
+#	[2961]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Zakum
+	Follower:	ZakumArcher
+	RouteType:	2
+	StartX:	2226
+	StartY:	1252
+	StartWait:	9
+	Segment1X:	2226
+	Segment1Y:	1256
+	Segment1Wait:	5
+	Segment2X:	2232
+	Segment2Y:	1256
+	Segment2Wait:	5
+	DestX:	2226
+	DestY:	1252
+	DestWait:	10
+
+
+// no11 (Two Castle)
+#	[2962]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Zakum
+	Follower:	Zakum
+	RouteType:	2
+	StartX:	2238
+	StartY:	1260
+	StartWait:	9
+	Segment1X:	2242
+	Segment1Y:	1260
+	Segment1Wait:	5
+	Segment2X:	2240
+	Segment2Y:	1266
+	Segment2Wait:	5
+	DestX:	2238
+	DestY:	1260
+	DestWait:	10
+
+
+// no12 (Two Castle)
+#	[2963]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Zakum
+	Follower:	ZakumArcher
+	RouteType:	2
+	StartX:	2228
+	StartY:	1260
+	StartWait:	9
+	Segment1X:	2236
+	Segment1Y:	1260
+	Segment1Wait:	10
+	Segment2X:	2232
+	Segment2Y:	1266
+	Segment2Wait:	10
+	DestX:	2228
+	DestY:	1260
+	DestWait:	15
+
+
+// no13 (Two Castle)
+#	[2964]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	2
+	Leader:	ZakumGuard
+	Follower:	ZakumArcher
+	RouteType:	2
+	StartX:	2228
+	StartY:	1252
+	StartWait:	9
+	Segment1X:	2232
+	Segment1Y:	1256
+	Segment1Wait:	10
+	Segment2X:	2236
+	Segment2Y:	1252
+	Segment2Wait:	10
+	DestX:	2228
+	DestY:	1252
+	DestWait:	15
+
+
+// no16 (Two Castle)
+#	[2965]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	2
+	Leader:	ZakumGuard
+	Follower:	ZakumArcher
+	RouteType:	2
+	StartX:	2240
+	StartY:	1252
+	StartWait:	9
+	Segment1X:	2244
+	Segment1Y:	1258
+	Segment1Wait:	10
+	Segment2X:	2236
+	Segment2Y:	1258
+	Segment2Wait:	10
+	DestX:	2240
+	DestY:	1252
+	DestWait:	15
+
+
+// no17 (Two Castle)
+#	[2966]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	ZakumWarlok
+	RouteType:	2
+	StartX:	2248
+	StartY:	1224
+	StartWait:	9
+	DestX:	2256
+	DestY:	1224
+	DestWait:	15
+
+
+// no17 (Two Castle)
+#	[2967]
+	MinuteGenerate:	2
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	ZakumArcher
+	Follower:	ZakumArcher
+	RouteType:	2
+	StartX:	2248
+	StartY:	1224
+	StartWait:	9
+	DestX:	2256
+	DestY:	1224
+	DestWait:	15
+
+
+// no18 (Two Castle)
+#	[2968]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	ZakumWarlok
+	RouteType:	2
+	StartX:	2252
+	StartY:	1216
+	StartWait:	9
+	DestX:	2256
+	DestY:	1228
+	DestWait:	15
+
+
+// no18 (Two Castle)
+#	[2969]
+	MinuteGenerate:	2
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	ZakumArcher
+	Follower:	ZakumArcher
+	RouteType:	2
+	StartX:	2252
+	StartY:	1216
+	StartWait:	9
+	DestX:	2256
+	DestY:	1228
+	DestWait:	15
+
+
+// no19 (Two Castle)
+#	[2970]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	ZakumArcher_
+	RouteType:	2
+	StartX:	2248
+	StartY:	1220
+	StartWait:	9
+	DestX:	2248
+	DestY:	1220
+	DestWait:	15
+
+
+// no20 (Two Castle)
+#	[2971]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	ZakumArcher_
+	RouteType:	2
+	StartX:	2256
+	StartY:	1216
+	StartWait:	9
+	DestX:	2256
+	DestY:	1216
+	DestWait:	15
+
+
+// no21 (Two Castle)
+#	[2972]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	ZakumWarlok
+	RouteType:	2
+	StartX:	2220
+	StartY:	1224
+	StartWait:	9
+	DestX:	2232
+	DestY:	1224
+	DestWait:	15
+
+
+// no21 (Two Castle)
+#	[2973]
+	MinuteGenerate:	2
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	ZakumArcher
+	Follower:	ZakumArcher
+	RouteType:	2
+	StartX:	2220
+	StartY:	1224
+	StartWait:	9
+	DestX:	2232
+	DestY:	1224
+	DestWait:	15
+
+
+// no22 (Two Castle)
+#	[2974]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	ZakumWarlok
+	RouteType:	2
+	StartX:	2228
+	StartY:	1216
+	StartWait:	9
+	DestX:	2228
+	DestY:	1228
+	DestWait:	15
+
+
+// no22 (Two Castle)
+#	[2975]
+	MinuteGenerate:	2
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	ZakumArcher
+	Follower:	ZakumArcher
+	RouteType:	2
+	StartX:	2228
+	StartY:	1216
+	StartWait:	9
+	DestX:	2228
+	DestY:	1228
+	DestWait:	15
+
+
+// no23 (Two Castle)
+#	[2976]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	ZakumArcher_
+	RouteType:	2
+	StartX:	2232
+	StartY:	1220
+	StartWait:	9
+	DestX:	2232
+	DestY:	1220
+	DestWait:	15
+
+
+// no24 (Two Castle)
+#	[2977]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	ZakumArcher_
+	RouteType:	2
+	StartX:	2222
+	StartY:	1216
+	StartWait:	9
+	DestX:	2222
+	DestY:	1216
+	DestWait:	15
+
+
+// no25 (Two Castle)
+#	[2978]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	2
+	Leader:	ZakumChief
+	Follower:	ZakumArcher
+	RouteType:	2
+	StartX:	2280
+	StartY:	1218
+	StartWait:	9
+	Segment1X:	2288
+	Segment1Y:	1218
+	Segment1Wait:	10
+	Segment2X:	2284
+	Segment2Y:	1228
+	Segment2Wait:	10
+	DestX:	2280
+	DestY:	1218
+	DestWait:	15
+
+
+// no26 (Two Castle)
+#	[2979]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	2
+	Leader:	ZakumChief
+	Follower:	ZakumArcher
+	RouteType:	2
+	StartX:	2286
+	StartY:	1226
+	StartWait:	9
+	Segment1X:	2280
+	Segment1Y:	1226
+	Segment1Wait:	10
+	Segment2X:	2284
+	Segment2Y:	1220
+	Segment2Wait:	10
+	DestX:	2286
+	DestY:	1226
+	DestWait:	15
+
+
+// no27 (Two Castle)
+#	[2980]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	ZakumArcher_
+	RouteType:	2
+	StartX:	2278
+	StartY:	1214
+	StartWait:	9
+	DestX:	2278
+	DestY:	1214
+	DestWait:	15
+
+
+// no28 (Two Castle)
+#	[2981]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	ZakumArcher_
+	RouteType:	2
+	StartX:	2282
+	StartY:	1214
+	StartWait:	9
+	DestX:	2282
+	DestY:	1214
+	DestWait:	15
+
+
+// no29 (Two Castle)
+#	[2982]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	ZakumArcher_
+	RouteType:	2
+	StartX:	2286
+	StartY:	1214
+	StartWait:	9
+	DestX:	2286
+	DestY:	1214
+	DestWait:	15
+
+
+// no30 (Two Castle)
+#	[2983]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	2
+	Leader:	ZakumChief
+	Follower:	ZakumArcher
+	RouteType:	2
+	StartX:	2192
+	StartY:	1218
+	StartWait:	9
+	Segment1X:	2196
+	Segment1Y:	1228
+	Segment1Wait:	10
+	Segment2X:	2192
+	Segment2Y:	1218
+	Segment2Wait:	10
+	DestX:	2196
+	DestY:	1228
+	DestWait:	15
+
+
+// no31 (Two Castle)
+#	[2984]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	2
+	Leader:	ZakumChief
+	Follower:	ZakumArcher
+	RouteType:	2
+	StartX:	2200
+	StartY:	1228
+	StartWait:	9
+	Segment1X:	2188
+	Segment1Y:	1228
+	Segment1Wait:	10
+	Segment2X:	2194
+	Segment2Y:	1220
+	Segment2Wait:	10
+	DestX:	2200
+	DestY:	1228
+	DestWait:	15
+
+
+// no32 (Two Castle)
+#	[2985]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	ZakumArcher_
+	RouteType:	2
+	StartX:	2220
+	StartY:	1214
+	StartWait:	9
+	DestX:	2220
+	DestY:	1214
+	DestWait:	15
+
+
+// no33 (Two Castle)
+#	[2986]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	ZakumArcher_
+	RouteType:	2
+	StartX:	2196
+	StartY:	1214
+	StartWait:	9
+	DestX:	2196
+	DestY:	1214
+	DestWait:	15
+
+
+// no34 (Two Castle)
+#	[2987]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	ZakumArcher_
+	RouteType:	2
+	StartX:	2190
+	StartY:	1216
+	StartWait:	9
+	DestX:	2190
+	DestY:	1216
+	DestWait:	15
+
+
+// no35 (Two Castle)
+#	[2988]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	2
+	Leader:	ZakumChief_
+	Follower:	ZakumArcher
+	RouteType:	2
+	StartX:	2272
+	StartY:	1180
+	StartWait:	9
+	DestX:	2280
+	DestY:	1184
+	DestWait:	15
+
+
+// no36 (Two Castle)
+#	[2989]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	ZakumWarlok_
+	RouteType:	2
+	StartX:	2284
+	StartY:	1176
+	StartWait:	9
+	DestX:	2272
+	DestY:	1176
+	DestWait:	15
+
+
+// no36 (Two Castle)
+#	[2990]
+	MinuteGenerate:	2
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	ZakumArcher
+	Follower:	ZakumArcher
+	RouteType:	2
+	StartX:	2284
+	StartY:	1176
+	StartWait:	9
+	DestX:	2272
+	DestY:	1176
+	DestWait:	15
+
+
+// no37 (Two Castle)
+#	[2991]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	ZakumArcher_
+	RouteType:	2
+	StartX:	2270
+	StartY:	1188
+	StartWait:	9
+	DestX:	2270
+	DestY:	1188
+	DestWait:	15
+
+
+// no38 (Two Castle)
+#	[2992]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	ZakumArcher_
+	RouteType:	2
+	StartX:	2285
+	StartY:	1188
+	StartWait:	9
+	DestX:	2285
+	DestY:	1188
+	DestWait:	15
+
+
+// no39 (Two Castle)
+#	[2993]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	ZakumArcher_
+	RouteType:	2
+	StartX:	2285
+	StartY:	1174
+	StartWait:	9
+	DestX:	2285
+	DestY:	1174
+	DestWait:	15
+
+
+// no40 (Two Castle)
+#	[2994]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	ZakumArcher_
+	RouteType:	2
+	StartX:	2272
+	StartY:	1174
+	StartWait:	9
+	DestX:	2272
+	DestY:	1174
+	DestWait:	15
+
+
+// no41 (Two Castle)
+#	[2995]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	2
+	Leader:	ZakumChief_
+	Follower:	ZakumArcher
+	RouteType:	2
+	StartX:	2208
+	StartY:	1180
+	StartWait:	9
+	DestX:	2196
+	DestY:	1180
+	DestWait:	15
+
+
+// no42 (Two Castle)
+#	[2996]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	ZakumWarlok_
+	RouteType:	2
+	StartX:	2196
+	StartY:	1176
+	StartWait:	9
+	DestX:	2208
+	DestY:	1176
+	DestWait:	15
+
+
+// no42 (Two Castle)
+#	[2997]
+	MinuteGenerate:	2
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	ZakumArcher
+	Follower:	ZakumArcher
+	RouteType:	2
+	StartX:	2196
+	StartY:	1176
+	StartWait:	9
+	DestX:	2208
+	DestY:	1176
+	DestWait:	15
+
+
+// no43 (Two Castle)
+#	[2998]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	ZakumArcher_
+	RouteType:	2
+	StartX:	2194
+	StartY:	1188
+	StartWait:	9
+	DestX:	2194
+	DestY:	1188
+	DestWait:	15
+
+
+// no38 (Two Castle)
+#	[2999]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	ZakumArcher_
+	RouteType:	2
+	StartX:	2209
+	StartY:	1188
+	StartWait:	9
+	DestX:	2209
+	DestY:	1188
+	DestWait:	15
+
+
+// no39 (Two Castle)
+#	[3000]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	ZakumArcher_
+	RouteType:	2
+	StartX:	2209
+	StartY:	1174
+	StartWait:	9
+	DestX:	2209
+	DestY:	1174
+	DestWait:	15
+
+
+// no40 (Two Castle)
+#	[3001]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	ZakumArcher_
+	RouteType:	2
+	StartX:	2196
+	StartY:	1174
+	StartWait:	9
+	DestX:	2196
+	DestY:	1174
+	DestWait:	15
+
+
+// no41 (Two Castle)
+#	[3002]
+	MinuteGenerate:	2
+	MaxNumMob:	13
+	MinGroup:	13
+	MaxGroup:	13
+	Leader:	ZakumImp
+	Follower:	ZakumImp
+	RouteType:	2
+	StartX:	2239
+	StartY:	1186
+	StartRange:	12
+	StartWait:	9
+	DestX:	2239
+	DestY:	1186
+	DestWait:	10

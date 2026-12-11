@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "../../application/EquipmentAppearanceContract.h"
 #include "../../application/NativeCostumeSlot.h"
 #include "TMSelectCharScene.h"
 #include "TMCamera.h"
@@ -27,10 +28,6 @@ TMSelectCharScene::TMSelectCharScene() :
 	m_vecCrePos{}
 {
 	g_ClipFar = 70.0f;
-	m_dwStartRise = 0;
-	m_dwStartSet = 0;
-	m_dwCStartRise = 0;
-	m_dwCStartSet = 0;
 	m_dwLastMoveTime = 0;
 	m_bMovingNow = 0;
 	m_pBtnLogin = nullptr;
@@ -43,14 +40,11 @@ TMSelectCharScene::TMSelectCharScene() :
 	m_pInputPWPanel = nullptr;
 	m_bShowNameLabel = 0;
 	m_dwLastClickLoginBtnTime = 0;
-	m_fFocusHeight = 1.0f;
-	m_bAni = 0;
 	m_vecSelPos = TMVector2{ 2052.0f, 2052.0f };
 	m_vecCrePos = TMVector2{ 2080.0f, 2080.0f };
 	g_pObjectManager->m_cCharacterSlot = -1;
 	g_pObjectManager->m_usWarGuild = -1;
 	g_pObjectManager->m_usAllyGuild = -1;
-	m_pFocused = nullptr;
 
 	for (int i = 0; i < 4; ++i)
 	{
@@ -62,11 +56,7 @@ TMSelectCharScene::TMSelectCharScene() :
 	m_bSelect = 1;
 }
 
-TMSelectCharScene::~TMSelectCharScene()
-{
-	if (m_pFocused)
-		SAFE_DELETE(m_pFocused);
-}
+TMSelectCharScene::~TMSelectCharScene() = default;
 
 int TMSelectCharScene::InitializeScene()
 {
@@ -143,8 +133,6 @@ int TMSelectCharScene::InitializeScene()
 
 		m_pSky->SetWeatherState(3);
 
-		m_pRain = 0;
-		m_pSnow = 0;
 
 		auto pSelBG1 = m_pControlContainer->FindControl(1283u);
 
@@ -170,24 +158,6 @@ int TMSelectCharScene::InitializeScene()
 
 		if (m_pSelCharTitle)
 			m_pSelCharTitle->m_nPosY += 5.0f;
-
-		m_pNameCaption = static_cast<SText*>(m_pControlContainer->FindControl(5639u));
-
-		m_pClassCaption = static_cast<SText*>(m_pControlContainer->FindControl(5640u));
-
-		m_pLevelCaption = static_cast<SText*>(m_pControlContainer->FindControl(5641u));
-
-		m_pCoinCaption = static_cast<SText*>(m_pControlContainer->FindControl(5642u));
-
-		m_pExpCaption = static_cast<SText*>(m_pControlContainer->FindControl(5643u));
-
-		m_pStrCaption = static_cast<SText*>(m_pControlContainer->FindControl(5644u));
-
-		m_pIntCaption = static_cast<SText*>(m_pControlContainer->FindControl(5645u));
-
-		m_pDexCaption = static_cast<SText*>(m_pControlContainer->FindControl(5646u));
-
-		m_pConCaption = static_cast<SText*>(m_pControlContainer->FindControl(5647u));
 
 		m_pSp1Caption = static_cast<SText*>(m_pControlContainer->FindControl(5648u));
 
@@ -336,8 +306,6 @@ int TMSelectCharScene::InitializeScene()
 				sprintf_s(m_pSampleHuman[i]->m_szName, "%s", szClass[i]);
 				memcpy(&m_pSampleHuman[i]->m_stLookInfo, &stHumanLook, sizeof(stHumanLook));
 				memcpy(&m_pSampleHuman[i]->m_stSancInfo, &stSancInfo, sizeof(stSancInfo));
-				
-				memset(&m_pSampleHuman[i]->m_stColorInfo, m_pSampleHuman[i]->m_stColorInfo.Sanc4, sizeof(m_pSampleHuman[i]->m_stColorInfo));
 
 				if (Mantua > 0)
 				{
@@ -787,7 +755,7 @@ void TMSelectCharScene::ReloadCharList(RELOAD_CHARLIST_TYPE type)
 			pSelChar->Equip[i][2].sIndex, pSelChar->Equip[i][3].sIndex,
 			pSelChar->Equip[i][4].sIndex, pSelChar->Equip[i][5].sIndex,
 			pSelChar->Equip[i][6].sIndex, pSelChar->Equip[i][7].sIndex,
-			pSelChar->Equip[i][13].sIndex, pSelChar->Equip[i][14].sIndex,
+			pSelChar->Equip[i][costume_slot::CostumeSlot].sIndex, pSelChar->Equip[i][14].sIndex,
 			pSelChar->Equip[i][15].sIndex,
 			m_pHuman[i]->m_stLookInfo.FaceMesh, m_pHuman[i]->m_stLookInfo.FaceSkin,
 			m_pHuman[i]->m_stLookInfo.CoatMesh, m_pHuman[i]->m_stLookInfo.CoatSkin,
@@ -813,17 +781,25 @@ void TMSelectCharScene::ReloadCharList(RELOAD_CHARLIST_TYPE type)
 		m_pHuman[i]->m_stSancInfo.Sanc3 = BASE_GetItemSanc(&pSelChar->Equip[i][3]);
 		m_pHuman[i]->m_stSancInfo.Sanc4 = BASE_GetItemSanc(&pSelChar->Equip[i][4]);
 		m_pHuman[i]->m_stSancInfo.Sanc5 = BASE_GetItemSanc(&pSelChar->Equip[i][5]);
-		m_pHuman[i]->m_stSancInfo.Sanc7 = BASE_GetItemSanc(&pSelChar->Equip[i][6]);//??
-		m_pHuman[i]->m_stSancInfo.Sanc6 = BASE_GetItemSanc(&pSelChar->Equip[i][7]);//??
+		m_pHuman[i]->m_stSancInfo.Sanc7 = BASE_GetItemSanc(&pSelChar->Equip[i][6]);
+		m_pHuman[i]->m_stSancInfo.Sanc6 = BASE_GetItemSanc(&pSelChar->Equip[i][7]);
 		m_pHuman[i]->m_ucMantuaSanc = BASE_GetItemSanc(&pSelChar->Equip[i][15]);
-		m_pHuman[i]->m_stSancInfo.Legend0 = static_cast<unsigned char>(g_pItemList[itemListIndices[0]].nGrade);
-		m_pHuman[i]->m_stSancInfo.Legend1 = static_cast<unsigned char>(g_pItemList[itemListIndices[1]].nGrade);
-		m_pHuman[i]->m_stSancInfo.Legend2 = static_cast<unsigned char>(g_pItemList[itemListIndices[2]].nGrade);
-		m_pHuman[i]->m_stSancInfo.Legend3 = static_cast<unsigned char>(g_pItemList[itemListIndices[3]].nGrade);
-		m_pHuman[i]->m_stSancInfo.Legend4 = static_cast<unsigned char>(g_pItemList[itemListIndices[4]].nGrade);
-		m_pHuman[i]->m_stSancInfo.Legend5 = static_cast<unsigned char>(g_pItemList[itemListIndices[5]].nGrade);
-		m_pHuman[i]->m_stSancInfo.Legend7 = static_cast<unsigned char>(g_pItemList[itemListIndices[6]].nGrade);
-		m_pHuman[i]->m_stSancInfo.Legend6 = static_cast<unsigned char>(g_pItemList[itemListIndices[7]].nGrade);
+		const auto equipmentLegend = [&](int slot, unsigned char refinement) {
+			const auto grade = static_cast<unsigned char>(g_pItemList[itemListIndices[slot]].nGrade);
+			if (refinement <= 9)
+				return grade;
+			const auto gem = equipment_appearance::EncodeGemVariant(BASE_GetItemTenColor(&pSelChar->Equip[i][slot]));
+			return equipment_appearance::Legend(grade, refinement, gem);
+		};
+		auto& appearance = m_pHuman[i]->m_stSancInfo;
+		appearance.Legend0 = static_cast<unsigned char>(g_pItemList[itemListIndices[0]].nGrade);
+		appearance.Legend1 = equipmentLegend(1, appearance.Sanc1);
+		appearance.Legend2 = equipmentLegend(2, appearance.Sanc2);
+		appearance.Legend3 = equipmentLegend(3, appearance.Sanc3);
+		appearance.Legend4 = equipmentLegend(4, appearance.Sanc4);
+		appearance.Legend5 = equipmentLegend(5, appearance.Sanc5);
+		appearance.Legend7 = equipmentLegend(6, appearance.Sanc7);
+		appearance.Legend6 = equipmentLegend(7, appearance.Sanc6);
 		m_pHuman[i]->m_ucMantuaLegend = static_cast<char>(g_pItemList[itemListIndices[15]].nGrade);
 
 		m_pHuman[i]->m_stColorInfo.Sanc0 = BASE_GetItemColorEffect(pSelChar->Equip[i]);
@@ -834,81 +810,6 @@ void TMSelectCharScene::ReloadCharList(RELOAD_CHARLIST_TYPE type)
 		m_pHuman[i]->m_stColorInfo.Sanc5 = BASE_GetItemColorEffect(&pSelChar->Equip[i][5]);
 		m_pHuman[i]->m_stColorInfo.Sanc7 = BASE_GetItemColorEffect(&pSelChar->Equip[i][6]);
 		m_pHuman[i]->m_stColorInfo.Sanc6 = BASE_GetItemColorEffect(&pSelChar->Equip[i][7]);
-
-		if (m_pHuman[i]->m_stSancInfo.Legend1 &&
-			m_pHuman[i]->m_stSancInfo.Legend1 <= 4 &&
-			m_pHuman[i]->m_stSancInfo.Sanc1 > 9)
-		{
-			m_pHuman[i]->m_stSancInfo.Legend1 = BASE_GetItemTenColor(&pSelChar->Equip[i][1]) + 4;
-		}
-		else if (m_pHuman[i]->m_stSancInfo.Legend1 == 4 && m_pHuman[i]->m_stSancInfo.Sanc1 > 9)
-		{
-			m_pHuman[i]->m_stSancInfo.Legend1 = BASE_GetItemTenColor(&pSelChar->Equip[i][1]);
-		}
-
-		if (m_pHuman[i]->m_stSancInfo.Legend2 &&
-			m_pHuman[i]->m_stSancInfo.Legend2 <= 4 &&
-			m_pHuman[i]->m_stSancInfo.Sanc2 > 9)
-		{
-			m_pHuman[i]->m_stSancInfo.Legend2 = BASE_GetItemTenColor(&pSelChar->Equip[i][2]) + 4;
-		}
-		else if (m_pHuman[i]->m_stSancInfo.Legend2 == 4 && m_pHuman[i]->m_stSancInfo.Sanc2 > 9)
-		{
-			m_pHuman[i]->m_stSancInfo.Legend2 = BASE_GetItemTenColor(&pSelChar->Equip[i][2]);
-		}
-
-		if (m_pHuman[i]->m_stSancInfo.Legend3 &&
-			m_pHuman[i]->m_stSancInfo.Legend3 <= 4 &&
-			m_pHuman[i]->m_stSancInfo.Sanc3 > 9)
-		{
-			m_pHuman[i]->m_stSancInfo.Legend3 = BASE_GetItemTenColor(&pSelChar->Equip[i][3]) + 4;
-		}
-		else if (m_pHuman[i]->m_stSancInfo.Legend3 == 4 && m_pHuman[i]->m_stSancInfo.Sanc3 > 9)
-		{
-			m_pHuman[i]->m_stSancInfo.Legend3 = BASE_GetItemTenColor(&pSelChar->Equip[i][3]);
-		}
-
-		if (m_pHuman[i]->m_stSancInfo.Legend4 &&
-			m_pHuman[i]->m_stSancInfo.Legend4 <= 4 &&
-			m_pHuman[i]->m_stSancInfo.Sanc4 > 9)
-		{
-			m_pHuman[i]->m_stSancInfo.Legend4 = BASE_GetItemTenColor(&pSelChar->Equip[i][4]) + 4;
-		}
-		else if (m_pHuman[i]->m_stSancInfo.Legend4 == 4 && m_pHuman[i]->m_stSancInfo.Sanc4 > 9)
-		{
-			m_pHuman[i]->m_stSancInfo.Legend4 = BASE_GetItemTenColor(&pSelChar->Equip[i][4]);
-		}
-
-		if (m_pHuman[i]->m_stSancInfo.Legend5 &&
-			m_pHuman[i]->m_stSancInfo.Legend5 <= 4 &&
-			m_pHuman[i]->m_stSancInfo.Sanc5 > 9)
-		{
-			m_pHuman[i]->m_stSancInfo.Legend5 = BASE_GetItemTenColor(&pSelChar->Equip[i][5]) + 4;
-		}
-		else if (m_pHuman[i]->m_stSancInfo.Legend5 == 4 && m_pHuman[i]->m_stSancInfo.Sanc5 > 9)
-		{
-			m_pHuman[i]->m_stSancInfo.Legend5 = BASE_GetItemTenColor(&pSelChar->Equip[i][5]);
-		}
-
-		if (m_pHuman[i]->m_stSancInfo.Legend7 &&
-			m_pHuman[i]->m_stSancInfo.Legend7 <= 4 &&
-			m_pHuman[i]->m_stSancInfo.Sanc7 > 9)
-		{
-			m_pHuman[i]->m_stSancInfo.Legend7 = BASE_GetItemTenColor(&pSelChar->Equip[i][6]) + 4;
-		}
-		else if (m_pHuman[i]->m_stSancInfo.Legend7 == 4 && m_pHuman[i]->m_stSancInfo.Sanc7 > 9)
-		{
-			m_pHuman[i]->m_stSancInfo.Legend7 = BASE_GetItemTenColor(&pSelChar->Equip[i][6]);
-		}
-
-		if (m_pHuman[i]->m_stSancInfo.Legend6 <= 4 && m_pHuman[i]->m_stSancInfo.Sanc6 > 9)
-		{
-			m_pHuman[i]->m_stSancInfo.Legend6 = BASE_GetItemTenColor(&pSelChar->Equip[i][7]) + 4;
-		}
-		else if (m_pHuman[i]->m_stSancInfo.Legend6 == 4 && m_pHuman[i]->m_stSancInfo.Sanc6 > 9)
-		{
-			m_pHuman[i]->m_stSancInfo.Legend6 = BASE_GetItemTenColor(&pSelChar->Equip[i][7]);
-		}
 
 		m_pHuman[i]->m_cMantua = pSelChar->Equip[i][15].sIndex > 0;
 		m_pHuman[i]->m_sMantuaIndex = pSelChar->Equip[i][15].sIndex;
@@ -945,10 +846,7 @@ void TMSelectCharScene::ReloadCharList(RELOAD_CHARLIST_TYPE type)
 		m_pHuman[i]->InitPosition(vecPos.x, vecPos.y, vecPos.z);
 
 
-		unsigned short usGuild = g_pObjectManager->m_stSelCharData.Guild[i];
-
-		m_pHuman[i]->m_usGuild = usGuild;
-		usGuild &= 0x7FFFu;
+		m_pHuman[i]->m_usGuild = g_pObjectManager->m_stSelCharData.Guild[i];
 
 		UpdateHomeCityLabel(i);
 		m_pHumanContainer->AddChild(static_cast<TreeNode*>(m_pHuman[i]));

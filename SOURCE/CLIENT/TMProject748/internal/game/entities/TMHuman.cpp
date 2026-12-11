@@ -18,8 +18,10 @@
 #include "AirMoveMotion.h"
 #include "DeathMotionPolicy.h"
 #include "EntitySafetyPolicy.h"
+#include "HumanMovementPolicy.h"
 #include "BaseCostumeLook.h"
 #include "../../render/mesh/CostumeSelection.h"
+#include "../../render/mesh/SkinAnimationIndex.h"
 #include "../../ui/ResourceBarProjection.h"
 #include "../../ui/ObservedAffectProjection.h"
 #include "../../ui/NameColorPolicy748.h"
@@ -160,7 +162,6 @@ DWORD TMHuman::m_dwNameColor[9] =
 TMHuman::TMHuman(TMScene* pParentScene)
 {
 	m_pParentScene = pParentScene;
-	++g_nMobCount;
     m_vecStartPos.x = 0;
     m_vecStartPos.y = 0;
     m_sFamCount = 0;
@@ -175,7 +176,6 @@ TMHuman::TMHuman(TMScene* pParentScene)
     m_pProgressBar = nullptr;
     m_pProgressBar1 = nullptr;
     m_pInMiniMap = nullptr;
-    m_pBlood = nullptr;
     m_pAurora = nullptr;
     m_pSkillAmp = nullptr;
     m_pbomb = nullptr;
@@ -193,7 +193,6 @@ TMHuman::TMHuman(TMScene* pParentScene)
     m_pRescue = nullptr;
     m_pMagicShield = nullptr;
     m_pCancelation = nullptr;
-    m_pChargeEnergy = nullptr;
     m_sDelayDel = 0;
     m_cHide = 0;
     m_usGuild = 0;
@@ -202,7 +201,6 @@ TMHuman::TMHuman(TMScene* pParentScene)
     m_sHeadIndex = 0;
     m_sHelmIndex = 0;
     m_cMantua = 0;
-    m_cPowerUp = 0;
     m_sMountIndex = -1;
     m_sGuildLevel = 0;
     m_nLegType = 1;
@@ -235,8 +233,6 @@ TMHuman::TMHuman(TMScene* pParentScene)
     m_bSliding = 0;
     m_wAttackerID = 0;
     m_dwEarthQuakeTime = 0;
-    m_dwBreathStartTime = 0;
-    m_dwBreathLifeTime = 0;
     m_dwLiquidTime = 0;
     m_dwPunishedTime = 0;
     m_cDamageRate = 1;
@@ -245,11 +241,6 @@ TMHuman::TMHuman(TMScene* pParentScene)
     memset(&m_usTargetID, 0, sizeof(m_usTargetID));
     memset(&m_TradeDesc, 0, sizeof(m_TradeDesc));
 
-    m_fCurrAng = 0.0f;
-    m_dwForcedRotMaxTime = 0;
-    m_dwForcedRotCurTime = 0;
-    m_cMotionLoopCnt = 0;
-    m_bForcedRotation = 0;
     m_bCritical = 0;
     m_pCriticalArmor = nullptr;
 
@@ -285,7 +276,6 @@ TMHuman::TMHuman(TMScene* pParentScene)
     m_pProgressBar1 = nullptr;
     m_pMountHPBar = nullptr;
     m_pNickNameLabel = nullptr;
-    m_stGuildMark.pGuildMark = 0;
     m_pTitleProgressBar = nullptr;
     m_pTitleNameLabel = nullptr;
 
@@ -374,7 +364,6 @@ TMHuman::TMHuman(TMScene* pParentScene)
     memset(&m_stGuildMark.strMarkFileName, 0, sizeof(m_stGuildMark.strMarkFileName));
     m_stGuildMark.nMarkIndex = 0;
     m_stGuildMark.bHideGuildmark = 0;
-    m_bUsed = 0;
     m_bIgnoreHeight = 0;
     m_vecAirMove.x = 0.0f;
     m_vecAirMove.y = 0.0f;
@@ -382,11 +371,6 @@ TMHuman::TMHuman(TMScene* pParentScene)
 
 TMHuman::~TMHuman()
 {
-    TMScene* pScene = m_pParentScene;
-    --g_nMobCount;
-    if (m_sDelayDel == 0)
-        ++g_nUnDelMobCount;
-
     SAFE_DELETE(m_pChatMsg);
     SAFE_DELETE(m_pNameLabel);
     SAFE_DELETE(m_stGuildMark.pGuildMark);
@@ -406,7 +390,7 @@ TMHuman::~TMHuman()
 
 int TMHuman::InitObject()
 {
-    UpdateScore(0);
+    UpdateScore();
 
     if (m_pSkinMesh != nullptr)
     {
@@ -442,14 +426,6 @@ int TMHuman::InitObject()
     }
     else if (m_sCostume >= 4150 && m_sCostume < 4200 || m_sCostume >= 4300 && m_sCostume <= 4420 && m_nClass != 29)
     {
-        m_stLookInfo.CoatMesh = g_pItemList[m_sCostume].nIndexMesh;
-        m_stLookInfo.PantsMesh = m_stLookInfo.CoatMesh;
-        m_stLookInfo.GlovesMesh = m_stLookInfo.PantsMesh;
-        m_stLookInfo.BootsMesh = m_stLookInfo.GlovesMesh;
-        m_stLookInfo.CoatSkin = g_pItemList[m_sCostume].nIndexTexture;
-        m_stLookInfo.PantsSkin = m_stLookInfo.CoatSkin;
-        m_stLookInfo.GlovesSkin = m_stLookInfo.PantsSkin;
-        m_stLookInfo.BootsSkin = m_stLookInfo.GlovesSkin;
         nCos = SetHumanCostume();
         base_costume748::ApplyLook(m_sCostume, m_stLookInfo, m_stSancInfo);
     }
@@ -639,86 +615,13 @@ int TMHuman::InitObject()
         m_stSancInfo.Sanc1 = 4;
     }
 
-    int bExpand = 0;
-    if (m_nClass == 4
-        || m_nClass == 8
-        || m_nClass == 36
-        || m_nClass == 39
-        || m_nClass == 40
-        || m_nClass == 60
-        || m_nClass == 63)
-    {
-        bExpand = 1;
-    }
-
-    if (m_stLookInfo.FaceMesh == 40)
-    {
-        if (!m_stLookInfo.CoatMesh)
-            m_stLookInfo.CoatMesh = 40;
-        if (!m_stLookInfo.PantsMesh)
-            m_stLookInfo.PantsMesh = 40;
-        if (!m_stLookInfo.GlovesMesh)
-            m_stLookInfo.GlovesMesh = 40;
-        if (!m_stLookInfo.BootsMesh)
-            m_stLookInfo.BootsMesh = 40;
-        m_stLookInfo.HelmMesh = 40;
-    }
-    else if (m_stLookInfo.FaceMesh == 80 || m_stLookInfo.FaceMesh == 64)
-    {
-        if (!m_stLookInfo.CoatMesh)
-            m_stLookInfo.CoatMesh = 40;
-        if (!m_stLookInfo.PantsMesh)
-            m_stLookInfo.PantsMesh = 40;
-        if (!m_stLookInfo.GlovesMesh)
-            m_stLookInfo.GlovesMesh = 40;
-        if (!m_stLookInfo.BootsMesh)
-            m_stLookInfo.BootsMesh = 40;
-        m_stLookInfo.HelmMesh = m_stLookInfo.FaceMesh;
-    }
-
-    if (m_nClass != 1
-        && m_nClass != 2
-        && m_nClass != 4
-        && m_nClass != 8
-        && nCos
-        && !costume748::FindRenderer(nCos)
-        && nCos != 100)
-    {
-        bExpand = 1;
-        m_nSkinMeshType = 0;
-    }
-
     if (m_cShadow == 1)
     {
         memset(&m_stSancInfo, 0, sizeof(m_stSancInfo));
         memset(&m_stMountSanc, 0, sizeof(m_stMountSanc));
     }
 
-    const int renderSkeleton = costume748::RenderSkeleton(m_nSkinMeshType, m_sCostume, nCos);
-    const bool specialSkin = m_nClass == 26 || m_nClass == 33 || m_nClass == 40 || m_nClass == 63;
-    m_pSkinMesh = new TMSkinMesh((LOOK_INFO*)&m_stLookInfo, &m_stSancInfo, renderSkeleton, bExpand, &m_stColorInfo, 1, nCos, specialSkin);
-
-    if (m_pSkinMesh != nullptr)
-    {
-        m_pSkinMesh->m_pOwner = this;
-        m_pSkinMesh->RestoreDeviceObjects();
-
-        m_pSkinMesh->m_dwFPS = 40;
-
-        if (m_nSkinMeshType == 31 && m_fScale < 1.0)
-        {
-            float fGrade = 2.0f - m_fScale;
-            m_pSkinMesh->m_vScale.x = m_fScale;
-            m_pSkinMesh->m_vScale.y = m_fScale / fGrade;
-            m_pSkinMesh->m_vScale.z = m_fScale;
-        }
-        else
-        {
-            m_pSkinMesh->m_vScale.x = m_fScale;
-            m_pSkinMesh->m_vScale.y = m_fScale;
-            m_pSkinMesh->m_vScale.z = m_fScale;
-        }
-    }
+    RestoreBodySkin(nCos);
 
     SetHandEffect(m_nHandEffect);
     SAFE_DELETE(m_pMantua);
@@ -1030,8 +933,6 @@ int TMHuman::InitObject()
     }
     if (m_nClass == 33 && m_stLookInfo.FaceMesh == 1 && RenderDevice::m_bDungeon == 2 && !m_pEyeFire[0])
     {
-        unsigned int dwColor = 0xFF005588;
-
         for (int i = 0; i < 7; ++i)
         {
             m_pEyeFire[i] = new TMEffectBillBoard(
@@ -1495,8 +1396,6 @@ int TMHuman::FrameMove(unsigned int dwServerTime)
     if (m_pAutoTradePanel)
         m_pAutoTradePanel->SetVisible(bShowAutoTradeSign ? 1 : 0);
 
-    int a = 10;
-
     if (m_dwDelayDel && m_cDeleted != 1)
     {
         if (human_timer::Elapsed(g_pTimerManager->GetServerTime(), m_dwDelayDel, 10000))
@@ -1507,7 +1406,7 @@ int TMHuman::FrameMove(unsigned int dwServerTime)
         return 1;
     }
 
-    if (m_cDeleted == 1)
+    if (m_cDeleted == 1 || !g_pCurrentScene)
         return 1;
 
     dwServerTime = g_pTimerManager->GetServerTime();
@@ -1533,16 +1432,14 @@ int TMHuman::FrameMove(unsigned int dwServerTime)
     if (m_bVisible == 1)
     {
         IsMouseOver();
-        if (m_dwStartChatMsgTime)
+        if (IsHiddenFromObserver())
+            HideLabel();
+        else if (m_dwStartChatMsgTime && dwServerTime - m_dwStartChatMsgTime < m_dwChatDelayTime)
         {
-            if (dwServerTime - m_dwStartChatMsgTime < m_dwChatDelayTime)
-            {
-                if (!m_pChatMsg->m_bVisible)
-                    m_pChatMsg->SetVisible(1);
-                if (!m_pNameLabel->m_bVisible)
-                    m_pNameLabel->SetVisible(1);
-
-            }
+            if (m_pChatMsg && !m_pChatMsg->m_bVisible)
+                m_pChatMsg->SetVisible(1);
+            if (m_pNameLabel && !m_pNameLabel->m_bVisible)
+                m_pNameLabel->SetVisible(1);
         }
     }
     if (m_pInMiniMap)
@@ -1568,14 +1465,7 @@ int TMHuman::FrameMove(unsigned int dwServerTime)
 
     if (!m_bVisible)
     {
-        m_pNameLabel->SetVisible(0);
-        m_pProgressBar->SetVisible(0);
-        m_pProgressBar1->SetVisible(0);
-        if (m_stGuildMark.pGuildMark)
-            m_stGuildMark.pGuildMark->SetVisible(0);
-        m_pKillLabel->SetVisible(0);
-        m_pChatMsg->SetVisible(0);
-        m_pNickNameLabel->SetVisible(0);
+        HideLabel();
         if (!m_nWillDie)
         {
             DelayDelete();
@@ -1585,7 +1475,8 @@ int TMHuman::FrameMove(unsigned int dwServerTime)
 
     if (m_dwStartChatMsgTime && dwServerTime - m_dwStartChatMsgTime > m_dwChatDelayTime)
     {
-        m_pChatMsg->SetVisible(0);
+        if (m_pChatMsg)
+            m_pChatMsg->SetVisible(0);
         m_dwStartChatMsgTime = 0;
         m_dwChatDelayTime = 3000;
     }
@@ -1664,69 +1555,35 @@ int TMHuman::FrameMove(unsigned int dwServerTime)
         m_bMoveing = 0;
     }
 
-    if (m_nMaxRouteIndex + 1 < 48 &&
+    if (m_nMaxRouteIndex + 1 < ground_route::kWaypointCount &&
         (m_vecRouteBuffer[m_nMaxRouteIndex].x != m_vecRouteBuffer[m_nMaxRouteIndex + 1].x ||
          m_vecRouteBuffer[m_nMaxRouteIndex].y != m_vecRouteBuffer[m_nMaxRouteIndex + 1].y))
     {
         ++m_nMaxRouteIndex;
     }
+    const int nextRouteIndex = ground_route::NextWaypoint(nRouteIndex);
     if (nRouteIndex != m_nLastRouteIndex)
     {
-        MoveTo(m_vecRouteBuffer[(nRouteIndex + 1) % 48]);
-        m_nLastRouteIndex = nRouteIndex % 48;
+        MoveTo(m_vecRouteBuffer[nextRouteIndex]);
+        m_nLastRouteIndex = nRouteIndex;
     }
 
     float fElapsedAngleToTime = (float)(dwServerTime - m_dwMoveToTime) * 0.0049999999f;
     if (fElapsedAngleToTime > 1.0f)
         fElapsedAngleToTime = 1.0f;
 
-    float fDAngle = 0.0f;
-    if (!m_bForcedRotation)
-    {
-        fDAngle = m_fWantAngle - m_fMoveToAngle;
-    }
-    else
-    {
-        m_fWantAngle = m_fCurrAng;
-        m_fCurrAng = m_fCurrAng + 0.15000001f;
-        if (m_fCurrAng > 360.0f)
-            m_fCurrAng = 0.0f;
-
-        fDAngle = m_fWantAngle - m_fMoveToAngle;
-        if (m_dwForcedRotCurTime >= m_dwForcedRotMaxTime)
-        {
-            m_bForcedRotation = 0;
-            m_fCurrAng = 0.0f;
-            m_cMotionLoopCnt = 0;
-            SetAnimation(ECHAR_MOTION::ECMOTION_STAND01, 0);
-        }
-        else
-        {
-            m_dwForcedRotCurTime = g_pTimerManager->GetServerTime();
-
-            if (!m_cMotionLoopCnt && m_dwForcedRotMaxTime - m_dwForcedRotCurTime < 6000
-              || m_cMotionLoopCnt == 1 && m_dwForcedRotMaxTime - m_dwForcedRotCurTime < 4000
-              || m_cMotionLoopCnt == 2 && m_dwForcedRotMaxTime - m_dwForcedRotCurTime < 2000)
-            {
-                ++m_cMotionLoopCnt;
-                SetAnimation(m_eMotion, 10);
-            }
-            m_fWantAngle = m_fCurrAng;
-        }
-    }
+    const float fDAngle = m_fWantAngle - m_fMoveToAngle;
 
     if (fabsf(m_fAngle - m_fWantAngle) > 0.017453292f)
     {
-        if (m_bForcedRotation)
-            m_fAngle = fElapsedAngleToTime * fDAngle;
-        else
-            m_fAngle = (fElapsedAngleToTime * fDAngle) + m_fMoveToAngle;
+        m_fAngle = (fElapsedAngleToTime * fDAngle) + m_fMoveToAngle;
 
         SetAngle(0.0f, m_fAngle, 0.0f);
     }
 
     m_fProgressRate = fProgressRate;
-    TMVector2 vecCurrent = (m_vecRouteBuffer[nRouteIndex] * (1.0f - fProgressRate)) + (m_vecRouteBuffer[nRouteIndex + 1] * fProgressRate);
+    TMVector2 vecCurrent = (m_vecRouteBuffer[nRouteIndex] * (1.0f - fProgressRate)) +
+        (m_vecRouteBuffer[nextRouteIndex] * fProgressRate);
 
     if (m_cSameHeight == 1)
     {
@@ -1749,7 +1606,7 @@ int TMHuman::FrameMove(unsigned int dwServerTime)
     if (pScene && pScene->m_pGround)
     {
         float fCurrent = (float)pScene->GroundGetMask(m_vecRouteBuffer[nRouteIndex]) * 0.1f;
-        float fNext = (float)pScene->GroundGetMask(m_vecRouteBuffer[nRouteIndex + 1]) * 0.1f;
+        float fNext = (float)pScene->GroundGetMask(m_vecRouteBuffer[nextRouteIndex]) * 0.1f;
         if (m_cSameHeight == 1)
         {
             fCurrent = (float)pScene->GroundGetMask(m_vecStartPos) * 0.1f;
@@ -1765,7 +1622,8 @@ int TMHuman::FrameMove(unsigned int dwServerTime)
                 m_fWantHeight = 0.1f;
         }
 
-        if (m_dwID < 0 || m_dwID > 1000)
+        // The delayed-deletion marker retains the corpse offset until teardown.
+        if (m_dwID >= 1000)
             m_fWantHeight = m_fWantHeight + fDieHeight;
 
         if (m_nSkinMeshType == 20)
@@ -1797,16 +1655,8 @@ int TMHuman::FrameMove(unsigned int dwServerTime)
     // The inherited party-distance scan computed an unused vector and read a
     // null local actor before field initialization; it had no effect.
 
-    TMVector2 vecNow = TMVector2(m_vecRouteBuffer[nRouteIndex].x, m_vecRouteBuffer[nRouteIndex].y);
-    TMVector2 vecNext = TMVector2(m_vecRouteBuffer[nRouteIndex + 1].x, m_vecRouteBuffer[nRouteIndex + 1].y);
-
-    if (m_cSameHeight != 2)
-    {
-        vecNow.x = m_vecRouteBuffer[nRouteIndex].x;
-        vecNow.y = m_vecRouteBuffer[nRouteIndex].y;
-        vecNext.x = m_vecRouteBuffer[nRouteIndex + 1].x;
-        vecNext.y = m_vecRouteBuffer[nRouteIndex + 1].y;
-    }
+    const auto& vecNow = m_vecRouteBuffer[nRouteIndex];
+    const auto& vecNext = m_vecRouteBuffer[nextRouteIndex];
 
     if (vecNow.x == vecNext.x && vecNow.y == vecNext.y)
     {
@@ -1837,7 +1687,7 @@ int TMHuman::FrameMove(unsigned int dwServerTime)
     }
 
     int nWalkSndIndex = g_pCurrentScene->GroundGetTileType(m_vecPosition);
-    if (pScene && pScene->m_eSceneType == ESCENE_TYPE::ESCENE_FIELD)
+    if (pScene->m_eSceneType == ESCENE_TYPE::ESCENE_FIELD && pScene->m_pGround)
     {
         if (nWalkSndIndex == 8)
             nWalkSndIndex = 8;
@@ -1852,7 +1702,7 @@ int TMHuman::FrameMove(unsigned int dwServerTime)
     if (nWalkSndIndex == 11)
         nWalkSndIndex = 1;
 
-    if ((m_nClass != 45 || !m_cHide) && !m_cShadow)
+    if (pScene->m_pEffectContainer && (m_nClass != 45 || !m_cHide) && !m_cShadow)
     {
         int nDust = 1;
         if (pScene && pScene->m_eSceneType == ESCENE_TYPE::ESCENE_FIELD)
@@ -1868,10 +1718,6 @@ int TMHuman::FrameMove(unsigned int dwServerTime)
         {
             for (unsigned int emission = avatarEmissions; emission; --emission)
             {
-                int nTextureIndex = 0;
-                if (nWalkSndIndex == 8)
-                    nTextureIndex = 193;
-
                 float fSpeed = 0.0392f;
                 fSpeed = (float)(m_fScale * TMHuman::m_vecPickSize[m_nSkinMeshType].x) * 0.0392f;
                 if (!m_cMount && m_nSkinMeshType != 40 || m_cMount && m_nMountSkinMeshType != 40)
@@ -1883,21 +1729,20 @@ int TMHuman::FrameMove(unsigned int dwServerTime)
                     {
                         pChild->m_bStickGround = 1;
                         pChild->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
+                        pChild->SetColor(0x30101010);
                         pChild->m_vecPosition = TMVector3(m_vecPosition.x,
                             m_fHeight - 0.89999998f,
                             m_vecPosition.y);
 
-                        g_pCurrentScene->m_pEffectContainer->AddChild(pChild);
+                        pScene->m_pEffectContainer->AddChild(pChild);
                         m_dwLastDustTime = dwServerTime;
                     }
-
-                    pChild->SetColor(0x30101010);
                 }
             }
         }
         else if (nDust && (!g_pDevice->m_bSavage && !g_pDevice->m_bIntel && m_eMotion == ECHAR_MOTION::ECMOTION_RUN && !m_cHide
                 || (m_nClass == 22 || m_nClass == 20) && m_eMotion == ECHAR_MOTION::ECMOTION_WALK) &&
-            dwServerTime - m_dwLastDustTime > (unsigned int)(1000.0f / m_fMaxSpeed))
+            dwServerTime - m_dwLastDustTime > human_motion::UnitTime(m_fMaxSpeed))
         {
             int nTextureIndex = 0;
             if (nWalkSndIndex == 8)
@@ -1916,7 +1761,7 @@ int TMHuman::FrameMove(unsigned int dwServerTime)
                     pChild->SetColor(0x0FFFFFFFF);
                     pChild->m_vecPosition = TMVector3(m_vecPosition.x, m_fHeight, m_vecPosition.y);
 
-                    g_pCurrentScene->m_pEffectContainer->AddChild(pChild);
+                    pScene->m_pEffectContainer->AddChild(pChild);
                     m_dwLastDustTime = dwServerTime;
                 }
             }
@@ -2073,7 +1918,7 @@ ExtractedFlow TMHuman::UpdateMoveTargetsOnArrival(unsigned int& dwServerTime, in
             }
 
             m_cOnlyMove = 0;
-            SetSpeed(0);
+            SetSpeed();
 
             TMFieldScene* pFScene = (TMFieldScene*)g_pCurrentScene;
             if (g_pCurrentScene->m_pMyHuman == this && m_pMoveTargetHuman)
@@ -2109,7 +1954,7 @@ ExtractedFlow TMHuman::UpdateMoveTargetsOnArrival(unsigned int& dwServerTime, in
 
             m_pMoveTargetHuman = 0;
             if (m_cOnlyMove == 1)
-                SetSpeed(0);
+                SetSpeed();
 
             m_cOnlyMove = 0;
             m_bSliding = 0;
@@ -2125,10 +1970,10 @@ ExtractedFlow TMHuman::UpdateMoveTargetsOnArrival(unsigned int& dwServerTime, in
 
 void TMHuman::UpdateShadeVisibility(unsigned int& dwServerTime, int& nWalkSndIndex)
 {
-    if (IsHiddenFromObserver())
+    if (!g_pCurrentScene || !g_pCurrentScene->m_pShadeContainer || IsHiddenFromObserver())
         return;
 
-        unsigned dwFootTerm = (unsigned int)((1000.0f * m_fScale) / m_fMaxSpeed);
+        unsigned dwFootTerm = human_motion::TravelInterval(m_fMaxSpeed, 1000.0f * m_fScale);
         if (dwFootTerm > 230 && dwFootTerm < 350)
             dwFootTerm = 230;
         if (dwFootTerm > 340)
@@ -2202,14 +2047,28 @@ void TMHuman::UpdateShadeVisibility(unsigned int& dwServerTime, int& nWalkSndInd
 }
 
 // Extracted from TMHuman::FrameMove; behavior is unchanged.
+namespace
+{
+unsigned int AnimationCutTicks(const TMSkinMesh& skin)
+{
+    if (!skin_animation::ValidSkeleton(skin.m_nBoneAniIndex, MAX_BONE_ANIMATION_LIST))
+        return 0;
+
+    constexpr unsigned int cutCapacity = sizeof(stBoneAni::numAniCut) / sizeof(stBoneAni::numAniCut[0]);
+    const auto& animation = MeshManager::m_BoneAnimationList[skin.m_nBoneAniIndex];
+    if (!skin_animation::ValidCut(skin.m_nAniIndex, animation.numAniTypeCount, cutCapacity))
+        return 0;
+
+    return animation.numAniCut[skin.m_nAniIndex];
+}
+}
+
 void TMHuman::FrameMoveSkinMesh(unsigned int& dwServerTime, int& nWalkSndIndex)
 {
         if (!m_bVisible && m_bDoubleAttack == 1)
         {
             unsigned int dwFPS = m_pSkinMesh->m_dwFPS;
-            int nSkinMeshType = m_nSkinMeshType;
-            int nAniIndex = m_pSkinMesh->m_nAniIndex;
-            unsigned int dwMod = MeshManager::m_BoneAnimationList[nSkinMeshType].numAniCut[nAniIndex];
+            const unsigned int dwMod = AnimationCutTicks(*m_pSkinMesh);
 
             if (human_timer::Elapsed(dwServerTime, m_dwStartAnimationTime, 4 * dwMod * dwFPS))
             {
@@ -2234,20 +2093,15 @@ void TMHuman::FrameMoveSkinMesh(unsigned int& dwServerTime, int& nWalkSndIndex)
         {
             SetColorMaterial();
             unsigned int dwFPS = m_pSkinMesh->m_dwFPS;
-            int nSkinMeshType = m_nSkinMeshType;
-            int nAniIndex = m_pSkinMesh->m_nAniIndex;
+            unsigned int dwMod = AnimationCutTicks(*m_pSkinMesh);
 
-            if (m_cMount)
+            if (m_cMount && m_pMount)
             {
-                if (m_pMount)
+                m_pMount->FrameMove(dwServerTime);
+                if (m_eMotion == ECHAR_MOTION::ECMOTION_DIE)
                 {
-                    m_pMount->FrameMove(dwServerTime);
-                    if (m_eMotion == ECHAR_MOTION::ECMOTION_DIE)
-                    {
-                        nSkinMeshType = m_nMountSkinMeshType;
-                        dwFPS = m_pMount->m_dwFPS;
-                        nAniIndex = m_pMount->m_nAniIndex;
-                    }
+                    dwFPS = m_pMount->m_dwFPS;
+                    dwMod = AnimationCutTicks(*m_pMount);
                 }
             }
 
@@ -2255,7 +2109,6 @@ void TMHuman::FrameMoveSkinMesh(unsigned int& dwServerTime, int& nWalkSndIndex)
             if (m_cMantua > 0 && m_pMantua)
                 m_pMantua->FrameMove(dwServerTime);
 
-            unsigned int dwMod = MeshManager::m_BoneAnimationList[nSkinMeshType].numAniCut[nAniIndex];
             if (dwMod > 2)
                 dwMod -= 2;
 
@@ -2289,7 +2142,7 @@ void TMHuman::FrameMoveSkinMesh(unsigned int& dwServerTime, int& nWalkSndIndex)
                         }
                         else
                         {
-                            if (m_dwID >= 0 && m_dwID < 1000)
+                            if (m_dwID < 1000)
                             {
                                 if (!m_dwDeadTime)
                                     m_dwDeadTime = dwServerTime;
@@ -2342,12 +2195,12 @@ void TMHuman::FrameMoveSkinMesh(unsigned int& dwServerTime, int& nWalkSndIndex)
                                 else
                                     m_pSkinMesh->m_pSwingEffect[0]->m_fEffectLength = m_fSowrdLength[0] * fEffectLen;
 
-                                m_pSkinMesh->m_pSwingEffect[0]->m_dwStartTime = dwServerTime;
+                                m_pSkinMesh->m_pSwingEffect[0]->StartAttack(dwServerTime);
                             }
                             if (m_bSwordShadow[1] == 1 && m_pSkinMesh->m_pSwingEffect[1])
                             {
                                 m_pSkinMesh->m_pSwingEffect[1]->m_fEffectLength = m_fSowrdLength[1] * fEffectLen;
-                                m_pSkinMesh->m_pSwingEffect[1]->m_dwStartTime = dwServerTime;
+                                m_pSkinMesh->m_pSwingEffect[1]->StartAttack(dwServerTime);
                             }
                         }
                         m_cPunish = 0;
@@ -2387,12 +2240,12 @@ void TMHuman::FrameMoveSkinMesh(unsigned int& dwServerTime, int& nWalkSndIndex)
                                 m_pSkinMesh->m_pSwingEffect[0]->m_fEffectLength = m_fSowrdLength[1] * fEffectLen;
                             else
                                 m_pSkinMesh->m_pSwingEffect[0]->m_fEffectLength = m_fSowrdLength[0] * fEffectLen;
-                            m_pSkinMesh->m_pSwingEffect[0]->m_dwStartTime = dwServerTime;
+                            m_pSkinMesh->m_pSwingEffect[0]->StartAttack(dwServerTime);
                         }
                         if (m_bSwordShadow[1] == 1 && m_pSkinMesh->m_pSwingEffect[1])
                         {
                             m_pSkinMesh->m_pSwingEffect[1]->m_fEffectLength = m_fSowrdLength[1] * fEffectLen;
-                            m_pSkinMesh->m_pSwingEffect[1]->m_dwStartTime = dwServerTime;
+                            m_pSkinMesh->m_pSwingEffect[1]->StartAttack(dwServerTime);
                         }
                         if (!g_pEventTranslator->button[0] && human_timer::Elapsed(dwServerTime, m_dwStartAnimationTime, 4 * dwMod * m_pSkinMesh->m_dwFPS))
                         {
@@ -2415,14 +2268,14 @@ void TMHuman::FrameMoveSkinMesh(unsigned int& dwServerTime, int& nWalkSndIndex)
                                     m_pSkinMesh->m_pSwingEffect[0]->m_fEffectLength = m_fSowrdLength[0] * fEffectLen;
                             }
                             if (m_pSkinMesh->m_pSwingEffect[0])
-                                m_pSkinMesh->m_pSwingEffect[0]->m_dwStartTime = dwServerTime;
+                                m_pSkinMesh->m_pSwingEffect[0]->StartAttack(dwServerTime);
                         }
                         if (m_bSwordShadow[1] == 1)
                         {
                             if (m_pSkinMesh->m_pSwingEffect[1])
                                 m_pSkinMesh->m_pSwingEffect[1]->m_fEffectLength = m_fSowrdLength[1] * fEffectLen;
                             if (m_pSkinMesh->m_pSwingEffect[1])
-                                m_pSkinMesh->m_pSwingEffect[1]->m_dwStartTime = dwServerTime;
+                                m_pSkinMesh->m_pSwingEffect[1]->StartAttack(dwServerTime);
                         }
                         if (!g_pEventTranslator->button[1] && human_timer::Elapsed(dwServerTime, m_dwStartAnimationTime, 4 * dwMod * m_pSkinMesh->m_dwFPS))
                         {
@@ -2450,25 +2303,9 @@ void TMHuman::FrameMoveSkinMesh(unsigned int& dwServerTime, int& nWalkSndIndex)
 }
 
 
-void TMHuman::RestoreDeviceObjects()
+void TMHuman::RestoreBodySkin(int nCos)
 {
-    if (m_dwDelayDel)
-        return;
-
-    if (m_stLookInfo.FaceMesh == 40)
-    {
-        if (!m_stLookInfo.CoatMesh)
-            m_stLookInfo.CoatMesh = 40;
-        if (!m_stLookInfo.PantsMesh)
-            m_stLookInfo.PantsMesh = 40;
-        if (!m_stLookInfo.GlovesMesh)
-            m_stLookInfo.GlovesMesh = 40;
-        if (!m_stLookInfo.BootsMesh)
-            m_stLookInfo.BootsMesh = 40;
-
-        m_stLookInfo.HelmMesh = 40;
-    }
-    else if (m_stLookInfo.FaceMesh == 80 || m_stLookInfo.FaceMesh == 64)
+    if (m_stLookInfo.FaceMesh == 40 || m_stLookInfo.FaceMesh == 80 || m_stLookInfo.FaceMesh == 64)
     {
         if (!m_stLookInfo.CoatMesh)
             m_stLookInfo.CoatMesh = 40;
@@ -2483,56 +2320,39 @@ void TMHuman::RestoreDeviceObjects()
     }
     if (!m_pSkinMesh)
     {
-        bool bExpand = false;
-        if (m_nClass == 4 || m_nClass == 8 || m_nClass == 36 || m_nClass == 39 || m_nClass == 40 || m_nClass == 60)
-            bExpand = true;
-
-        m_pSkinMesh = new TMSkinMesh((LOOK_INFO*)&m_stLookInfo,
-            &m_stSancInfo,
-            m_nSkinMeshType,
-            bExpand,
-            &m_stColorInfo,
-            1,
-            0,
-            0);
-
-        if (!m_pSkinMesh)
-            return;
-    }
-    if (m_pSkinMesh)
-    {
-        m_pSkinMesh->m_pOwner = this;
-        m_pSkinMesh->RestoreDeviceObjects();
-        m_pSkinMesh->m_dwFPS = 40;
-
-        if (m_nSkinMeshType == 31 && m_fScale < 1.0f)
+        bool expand = m_nClass == 4 || m_nClass == 8 || m_nClass == 36 || m_nClass == 39 ||
+            m_nClass == 40 || m_nClass == 60 || m_nClass == 63;
+        if (m_nClass != 1 && m_nClass != 2 && m_nClass != 4 && m_nClass != 8 &&
+            nCos && !costume748::FindRenderer(nCos) && nCos != 100)
         {
-            float fGrade = 2.0f - m_fScale;
-            m_pSkinMesh->m_vScale.x = m_fScale;
-            m_pSkinMesh->m_vScale.y = m_fScale / fGrade;
-            m_pSkinMesh->m_vScale.z = m_fScale;
+            expand = true;
+            m_nSkinMeshType = 0;
         }
-        else
-        {
-            m_pSkinMesh->m_vScale.x = m_fScale;
-            m_pSkinMesh->m_vScale.y = m_fScale;
-            m_pSkinMesh->m_vScale.z = m_fScale;
-        }
+
+        const int renderSkeleton = costume748::RenderSkeleton(m_nSkinMeshType, m_sCostume, nCos);
+        const bool specialSkin = m_nClass == 26 || m_nClass == 33 || m_nClass == 40 || m_nClass == 63;
+        m_pSkinMesh = new TMSkinMesh((LOOK_INFO*)&m_stLookInfo, &m_stSancInfo, renderSkeleton, expand,
+            &m_stColorInfo, 1, nCos, specialSkin);
     }
 
-    if (m_nSkinMeshType == 31 && m_fScale < 1.0f)
-    {
-        float fGrade = 2.0f - m_fScale;
-        m_pSkinMesh->m_vScale.x = m_fScale;
-        m_pSkinMesh->m_vScale.y = m_fScale / fGrade;
-        m_pSkinMesh->m_vScale.z = m_fScale;
-    }
-    else
-    {
-        m_pSkinMesh->m_vScale.x = m_fScale;
-        m_pSkinMesh->m_vScale.y = m_fScale;
-        m_pSkinMesh->m_vScale.z = m_fScale;
-    }
+    if (!m_pSkinMesh)
+        return;
+
+    m_pSkinMesh->m_pOwner = this;
+    m_pSkinMesh->RestoreDeviceObjects();
+    m_pSkinMesh->m_dwFPS = 40;
+    const float scaleY = m_nSkinMeshType == 31 && m_fScale < 1.0f ? m_fScale / (2.0f - m_fScale) : m_fScale;
+    m_pSkinMesh->m_vScale = {m_fScale, scaleY, m_fScale};
+}
+
+void TMHuman::RestoreDeviceObjects()
+{
+    if (m_dwDelayDel)
+        return;
+
+    RestoreBodySkin(m_nCapeCostume);
+    if (!m_pSkinMesh)
+        return;
 
     // The legacy predicate lacked parentheses and built an empty cape for every
     // skin 1/2/3/8 actor; InitObject's rule also excludes costume renderers.
@@ -2554,6 +2374,10 @@ void TMHuman::InvalidateDeviceObjects()
 
     if (m_pSkinMesh)
         m_pSkinMesh->InvalidateDeviceObjects();
+    if (m_pMantua)
+        m_pMantua->InvalidateDeviceObjects();
+    if (m_pMount)
+        m_pMount->InvalidateDeviceObjects();
 }
 
 int TMHuman::IsMerchant()
@@ -2572,7 +2396,6 @@ void TMHuman::Init()
     SAFE_DELETE(m_pInMiniMap);
 
     m_nWillDie = -1;
-    m_bCNFMobKill = 0;
     m_cDie = 0;
     m_bMouseOver = 0;
     m_bParty = 0;
@@ -2603,12 +2426,7 @@ void TMHuman::Init()
     m_bSkillBlack = 0;
     m_cOverExp = 0;
     m_DilpunchJewel = 0;
-    m_MoonlightJewel = 0;
     m_JewelGlasses = 0;
-    m_BloodJewel = 0;
-    m_RedJewel = 0;
-    m_cGodCos = 0;
-    m_cLifeDrain = 0;
     m_cEnchant = 0;
     m_cManaControl = 0;
     m_cArmorClass = 0;
@@ -2637,17 +2455,14 @@ void TMHuman::Init()
     m_bSelected = 0;
     m_vecTargetPos.x = -1;
     m_vecTargetPos.y = -1;
+    m_vecReportedMoveTarget = {-1, -1};
     m_dwOldMovePacketTime = 0;
     m_dwLastMagicShield = 0;
     m_dwLastCancelTime = 0;
-    m_dwLastSpeedUp = 0;
     m_dwMoveToTime = 0;
     m_dwStartMoveTime = 0;
     m_dwDeadTime = 0;
-    m_dwStartDie = 0;
     m_dwLastWaste = 0;
-    m_dwLastbomb = 0;
-    m_dwLastbombCheck = 0;
     m_dwLastDFire = 0;
     m_dwLastDustTime = 0;
     m_dwFootMastTime = 0;
@@ -2686,70 +2501,34 @@ void TMHuman::Init()
     m_tabColor = 0;
     memset(&m_stScore, 0, sizeof(m_stScore));
     memset(&m_stPunchEvent, 0, sizeof(m_stPunchEvent));
-    memset(&m_stEffectEvent, 0, sizeof(m_stEffectEvent));
-    memset(&m_dsBufferParams, 0, sizeof(m_dsBufferParams));
-
-    m_dsBufferParams.dwSize = 64;
-    m_dsBufferParams.flMinDistance = 0.05f;
-    m_dsBufferParams.flMaxDistance = 14.0f;
-    m_dsBufferParams.vConeOrientation.x = 1.0f;
-    m_dsBufferParams.vConeOrientation.z = 1.0f;
+    m_stEffectEvent = {};
 
     if (m_pChatMsg)
         m_pChatMsg->SetVisible(0);
 }
 
-void TMHuman::UpdateScore(int nGuildLevel)
+void TMHuman::UpdateScore()
 {
     if (!m_dwDelayDel)
     {
-        if (!m_MaxBigHp)
+        const auto hp = m_MaxBigHp ? m_BigHp : m_stScore.CurHP;
+        const auto maxHp = m_MaxBigHp ? m_MaxBigHp : m_stScore.MaxHP;
+        resource_ui::Project(m_pProgressBar, hp, maxHp);
+        resource_ui::Project(m_pTitleProgressBar, hp, maxHp);
+        resource_ui::Project(m_pProgressBar1,
+            m_MaxBigMp ? m_BigMp : m_stScore.CurMP, m_MaxBigMp ? m_MaxBigMp : m_stScore.MaxMP);
+
+        auto* scene = g_pCurrentScene;
+        const bool inField = scene && scene->GetSceneType() == ESCENE_TYPE::ESCENE_FIELD;
+        if (inField && scene->m_pMyHuman == this)
         {
-            if (m_pProgressBar)
-            {
-                m_pProgressBar->SetMaxProgress(m_stScore.MaxHP);
-                m_pProgressBar->SetCurrentProgress(m_stScore.CurHP);
-                m_pTitleProgressBar->SetMaxProgress(m_stScore.MaxHP);
-                m_pTitleProgressBar->SetCurrentProgress(m_stScore.CurHP);
-            }
-
-        }
-        else
-        {
-            m_pProgressBar->SetMaxProgress(m_MaxBigHp);
-            m_pProgressBar->SetCurrentProgress(m_BigHp);
-
-        }
-        if (!m_MaxBigMp)
-        {
-            if (m_pProgressBar1)
-            {
-                m_pProgressBar1->SetMaxProgress(m_stScore.MaxMP);
-                m_pProgressBar1->SetCurrentProgress(m_stScore.CurMP);
-            }
-
-        }
-        else
-        {
-            m_pProgressBar1->SetMaxProgress(m_MaxBigMp);
-            m_pProgressBar1->SetCurrentProgress(m_BigMp);
-
-        }
-
-
-        TMFieldScene* pScene = static_cast<TMFieldScene*>(g_pCurrentScene);
-
-
-        if (g_pCurrentScene->GetSceneType() == ESCENE_TYPE::ESCENE_FIELD && pScene->m_pMyHuman == this)
-        {
+            auto* pScene = static_cast<TMFieldScene*>(scene);
             auto pHPBar = pScene->m_pHPBar;
             auto pMPBar = pScene->m_pMPBar;
             auto pCurrentHPText = pScene->m_pCurrentHPText;
             auto pMaxHPText = pScene->m_pMaxHPText;
             auto pCurrentMPText = pScene->m_pCurrentMPText;
             auto pMaxMPText = pScene->m_pMaxMPText;
-            auto pCurrentMHPText = pScene->m_pCurrentMHPText;
-            auto pMaxMHPText = pScene->m_pMaxMHPText;
 
             memcpy(&g_pObjectManager->m_stMobData.CurrentScore, &m_stScore, sizeof m_stScore);
             if (pCurrentHPText)
@@ -2810,14 +2589,14 @@ void TMHuman::UpdateScore(int nGuildLevel)
                 SetTabLabel(m_szNickName, m_tabColor);
             }
 
-            if (pScene->GetSceneType() == ESCENE_TYPE::ESCENE_FIELD)
+            if (inField)
             {
-                if ((m_dwID >= 0 && m_dwID < 1000) && (m_nCurrentKill || m_nTotalKill > 0))
+                if (m_dwID < 1000 && (m_nCurrentKill || m_nTotalKill > 0))
                 {
                     bool isInPos = (int)m_vecPosition.x >> 7 <= 16 || (int)m_vecPosition.x >> 7 >= 20 ||
                         (int)m_vecPosition.y >> 7 <= 29 ? 0 : 1;
 
-                    if (isInPos == 1 ? pScene->m_pMyHuman == this : 1)
+                    if (isInPos == 1 ? scene->m_pMyHuman == this : 1)
                     {
                         char szTemp[128] = { 0 };
                         // UIString row 240 holds the localized label; it is text, never a format.
@@ -2832,10 +2611,12 @@ void TMHuman::UpdateScore(int nGuildLevel)
 
             UpdateNameColor748();
 
-            m_pNameLabel->SetSize(strlen(m_szName) * 6.0f + 18.0f, 16.0f);
-
-            if (m_pNameLabel && m_pNameLabel->m_cBorder)
-                m_cSummons = 0;
+            if (m_pNameLabel)
+            {
+                m_pNameLabel->SetSize(strlen(m_szName) * 6.0f + 18.0f, 16.0f);
+                if (m_pNameLabel->m_cBorder)
+                    m_cSummons = 0;
+            }
         }
         else
         {
@@ -2843,12 +2624,15 @@ void TMHuman::UpdateScore(int nGuildLevel)
             memcpy(szMyMob, m_szName, pDest - m_szName);
 
             m_cSummons = 1;
-            m_pNameLabel->SetText(szMyMob, 0);
+            if (m_pNameLabel)
+            {
+                m_pNameLabel->SetText(szMyMob, 0);
+                m_pNameLabel->SetSize(strlen(szMyMob) * 6.0f + 18.0f, 16.0f);
+            }
 
             if (m_pTitleNameLabel)
                 m_pTitleNameLabel->SetText(szMyMob, 0);
 
-            m_pNameLabel->SetSize(strlen(szMyMob) * 6.0f + 18.0f, 16.0f);
             if (m_dwID >= 1000)
                 UpdateNameColor748();
         }
@@ -2884,7 +2668,6 @@ void TMHuman::CheckAffect()
     m_cAssert = 0;
     m_cFreeze = 0;
     m_cSlowSlash = 0;
-    m_cPowerUp = 0;
     m_cSpeedUp = 0;
     m_cSpeedDown = 0;
     m_cShield = 0;
@@ -2897,12 +2680,10 @@ void TMHuman::CheckAffect()
     m_cProtector = 0;
     m_cEnchant = 0;
     m_cShadow = 0;
-    m_cLifeDrain = 0;
     if (m_nClass != 34 && (m_nClass != 21 || m_stLookInfo.FaceMesh != 10))
         m_cDodge = 0;
     m_cHuntersVision = 0;
     m_cOverExp = 0;
-    m_cGodCos = 0;
     m_cManaControl = 0;
     m_cImmunity = 0;
     m_cArmorClass = 0;
@@ -2912,7 +2693,6 @@ void TMHuman::CheckAffect()
     m_cCriticalArmor = 0;
     m_cSoul = 0;
     m_bSkillBlack = 0;
-    m_cCantMove = 0;
     m_cCantAttk = 0;
     m_bShield2 = 0;
     SetAvatar(0);
@@ -2930,9 +2710,6 @@ void TMHuman::CheckAffect()
         case 3:
             m_cSlowSlash = 1;
             break;
-        case 4:
-            m_cPowerUp = 1;
-            break;
         case 5:
             m_bSkillBlack = 1;
             break;
@@ -2946,8 +2723,6 @@ void TMHuman::CheckAffect()
             // Native FUN_0052433D: Berserk (visual 8) lights the weapon
             // hand effect unless visual 7 (Speed Down) is also active.
             m_cSpeedUp = 1;
-            if (m_stAffect[i].Value & 1)
-                m_DilpunchJewel = 1;
             break;
         case 9:
             m_cWeapon = 1;
@@ -3098,15 +2873,9 @@ void TMHuman::CheckAffect()
         pFScene = static_cast<TMFieldScene*>(g_pCurrentScene);
 
     if (g_pCurrentScene->m_pMyHuman == this && pFScene)
-    {
-        pFScene->UpdateScoreUI(0);
-        if (!m_cOnlyMove)
-            SetSpeed(pFScene->m_bMountDead);
-    }
-    else if (!m_cOnlyMove)
-    {
-        SetSpeed(0);
-    }
+        pFScene->UpdateScoreUI();
+    if (!m_cOnlyMove)
+        SetSpeed();
 }
 
 void TMHuman::DelayDelete()
@@ -3326,7 +3095,6 @@ void TMHuman::DelayDelete()
     if (m_pChatMsg)
         m_pChatMsg->SetVisible(0);
 
-    int result = 0;
     if (m_pNameLabel)
         m_pNameLabel->SetVisible(0);
     if (m_pKillLabel)
@@ -3358,8 +3126,6 @@ void TMHuman::DelayDelete()
 
 int TMHuman::Is2stClass()
 {
-    int mantua = g_pObjectManager->m_stMobData.Equip[15].sIndex;
-
     if (!g_pObjectManager->m_stMobData.Equip[0].stEffect[1].cValue)
         return 0;
 

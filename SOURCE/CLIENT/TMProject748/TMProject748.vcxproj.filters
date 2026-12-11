@@ -544,6 +544,9 @@
     <ClInclude Include="internal\render\effects\weather\TMRain.h">
       <Filter>Header Files\Internal\Render</Filter>
     </ClInclude>
+    <ClInclude Include="internal\render\effects\weather\WeatherPresentation.h">
+      <Filter>Header Files\Internal\Render</Filter>
+    </ClInclude>
     <ClInclude Include="internal\game\entities\TMObject.h">
       <Filter>Header Files\Engine</Filter>
     </ClInclude>
@@ -697,9 +700,6 @@
     <ClInclude Include="internal\render\effects\environment\TMDust.h">
       <Filter>Header Files\Internal\Render</Filter>
     </ClInclude>
-    <ClInclude Include="scenes\demo\TMDemoScene.h">
-      <Filter>Header Files\Engine\Scenes</Filter>
-    </ClInclude>
     <ClInclude Include="internal\game\entities\TMCannon.h">
       <Filter>Header Files\Internal\Game</Filter>
     </ClInclude>
@@ -787,6 +787,9 @@
     <ClInclude Include="internal\ui\controls\SScrollBar.h">
       <Filter>Header Files\Engine\UI</Filter>
     </ClInclude>
+    <ClInclude Include="internal\ui\controls\ScrollbarLayout.h">
+      <Filter>Header Files\Engine\UI</Filter>
+    </ClInclude>
     <ClInclude Include="internal\ui\controls\SListBox.h">
       <Filter>Header Files\Engine\UI</Filter>
     </ClInclude>
@@ -814,11 +817,17 @@
     <ClInclude Include="internal\render\ScreenQuads.h">
       <Filter>Header Files\Internal\Render</Filter>
     </ClInclude>
+    <ClInclude Include="internal\render\ScreenTexture.h">
+      <Filter>Header Files\Internal\Render</Filter>
+    </ClInclude>
     <ClInclude Include="internal\render\FontMask.h">
       <Filter>Header Files\Internal\Render</Filter>
     </ClInclude>
     <ClInclude Include="internal\platform\windows\WindowDevice11.h">
       <Filter>Header Files\Engine\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\render\d3d11\DeviceRecovery11.h">
+      <Filter>Header Files\Internal\Render</Filter>
     </ClInclude>
     <ClInclude Include="internal\render\d3d11\DeviceResources11.h">
       <Filter>Header Files\Internal\Render</Filter>
@@ -838,11 +847,14 @@
     <ClInclude Include="internal\render\d3d11\TextureUpload11.h">
       <Filter>Header Files\Internal\Render</Filter>
     </ClInclude>
+    <ClInclude Include="internal\render\d3d11\TerrainTexture11.h">
+      <Filter>Header Files\Internal\Render</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\render\resources\ModelTextureDirectory.h">
+      <Filter>Header Files\Internal\Render</Filter>
+    </ClInclude>
     <ClInclude Include="internal\core\ObjectManager.h">
       <Filter>Header Files\Engine</Filter>
-    </ClInclude>
-    <ClInclude Include="internal\app\compat\NewClientB.h">
-      <Filter>Header Files\Internal\App</Filter>
     </ClInclude>
     <ClInclude Include="internal\app\scenes\NewApp.h">
       <Filter>Header Files</Filter>
@@ -909,21 +921,6 @@
     </ClInclude>
     <ClInclude Include="CommonFiles\SharedStructs.h">
       <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="internal\ui\HudController.h">
-      <Filter>Source Files</Filter>
-    </ClInclude>
-    <ClInclude Include="features\macro\MacroFactory.h">
-      <Filter>Header Files\Features\Macro</Filter>
-    </ClInclude>
-    <ClInclude Include="internal\core\MacroLevel.h">
-      <Filter>Header Files\Features\Macro</Filter>
-    </ClInclude>
-    <ClInclude Include="features\macro\MacroMsg.h">
-      <Filter>Header Files\Features\Macro</Filter>
-    </ClInclude>
-    <ClInclude Include="internal\core\singleton.h">
-      <Filter>Header Files\Features\Macro</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -1116,9 +1113,6 @@
     <ClCompile Include="internal\render\world\terrain\TMGround.cpp">
       <Filter>Source Files\Engine</Filter>
     </ClCompile>
-    <ClCompile Include="internal\render\world\terrain\TMGroundData.cpp">
-      <Filter>Source Files\Engine</Filter>
-    </ClCompile>
     <ClCompile Include="internal\render\world\terrain\TMGroundRender.cpp">
       <Filter>Source Files\Engine</Filter>
     </ClCompile>
@@ -1308,9 +1302,6 @@
     <ClCompile Include="internal\app\scenes\TMSelectServerScene.cpp">
       <Filter>Source Files\Engine\Scenes</Filter>
     </ClCompile>
-    <ClCompile Include="scenes\demo\TMDemoScene.cpp">
-      <Filter>Source Files\Engine\Scenes</Filter>
-    </ClCompile>
     <ClCompile Include="internal\app\scenes\TMFieldScene.cpp">
       <Filter>Source Files\Engine\Scenes</Filter>
     </ClCompile>
@@ -1440,15 +1431,6 @@
     <ClCompile Include="internal\game\entities\TMDrop.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="features\macro\MacroFactory.cpp">
-      <Filter>Source Files\Features\Macro</Filter>
-    </ClCompile>
-    <ClCompile Include="internal\core\MacroLevel.cpp">
-      <Filter>Source Files\Features\Macro</Filter>
-    </ClCompile>
-    <ClCompile Include="features\macro\MacroMsg.cpp">
-      <Filter>Source Files\Features\Macro</Filter>
-    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="internal\application\CCModePolicy.h">
@@ -1500,6 +1482,9 @@
       <Filter>Header Files\Internal\Render</Filter>
     </ClInclude>
     <ClInclude Include="internal\render\world\objects\ObjectFileRecordLayout.h">
+      <Filter>Header Files\Internal\Render</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\render\world\terrain\TerrainTextureCoordinates.h">
       <Filter>Header Files\Internal\Render</Filter>
     </ClInclude>
     <ClInclude Include="internal\render\world\terrain\TerrainTileMapReader.h">
@@ -1577,6 +1562,7 @@
     <ClInclude Include="internal\application\MixHelpRecord.h"><Filter>Header Files\Internal\App</Filter></ClInclude>
     <ClInclude Include="internal\application\RetiredScenes.h"><Filter>Header Files\Internal\App</Filter></ClInclude>
     <ClInclude Include="internal\application\SceneSafetyPolicy.h"><Filter>Header Files\Internal\App</Filter></ClInclude>
+    <ClInclude Include="internal\application\SceneCountdown.h"><Filter>Header Files\Internal\App</Filter></ClInclude>
     <ClInclude Include="internal\application\FieldActionPending.h"><Filter>Header Files\Internal\App</Filter></ClInclude>
     <ClInclude Include="internal\application\SkillDamagePreview.h"><Filter>Header Files\Internal\App</Filter></ClInclude>
     <ClInclude Include="internal\application\SkillValidityPolicy.h"><Filter>Header Files\Internal\App</Filter></ClInclude>
@@ -1601,7 +1587,10 @@
     <ClInclude Include="internal\render\effects\core\EffectGuards.h"><Filter>Header Files\Internal\Render</Filter></ClInclude>
     <ClInclude Include="internal\render\effects\core\EffectTiming.h"><Filter>Header Files\Internal\Render</Filter></ClInclude>
     <ClInclude Include="internal\render\effects\core\EffectVisibility.h"><Filter>Header Files\Internal\Render</Filter></ClInclude>
+    <ClInclude Include="internal\render\mesh\ApprenticeMantleTint.h"><Filter>Header Files\Internal\Render</Filter></ClInclude>
     <ClInclude Include="internal\render\mesh\MsaLoad.h"><Filter>Header Files\Internal\Render</Filter></ClInclude>
+    <ClInclude Include="internal\render\mesh\NativeMountGlow.h"><Filter>Header Files\Internal\Render</Filter></ClInclude>
+    <ClInclude Include="internal\render\mesh\RefinementGlowTexture.h"><Filter>Header Files\Internal\Render</Filter></ClInclude>
     <ClInclude Include="internal\render\mesh\ScopeRestore.h"><Filter>Header Files\Internal\Render</Filter></ClInclude>
     <ClInclude Include="internal\render\mesh\SkinAnimationIndex.h"><Filter>Header Files\Internal\Render</Filter></ClInclude>
     <ClInclude Include="internal\render\world\objects\HallPortalLinks.h"><Filter>Header Files\Internal\Render</Filter></ClInclude>
@@ -1616,5 +1605,223 @@
     <ClInclude Include="internal\core\TreeCleanup.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="internal\render\effects\core\EffectVisualMath.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="internal\ui\UnsupportedItemFeatures.h"><Filter>Header Files</Filter></ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="internal\app\scenes\FieldCachePolicy.h">
+      <Filter>Header Files\Internal\App</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\app\scenes\GroundNeighborPolicy.h">
+      <Filter>Header Files\Internal\App</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\application\ActorLifetime.h">
+      <Filter>Header Files\Internal\App</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\application\AttackSpeedPolicy.h">
+      <Filter>Header Files\Internal\App</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\application\AttackVisualTiming.h">
+      <Filter>Header Files\Internal\App</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\application\BoundedText.h">
+      <Filter>Header Files\Internal\App</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\application\CannonTargeting.h">
+      <Filter>Header Files\Internal\App</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\application\CDataIntegrity.h">
+      <Filter>Header Files\Internal\App</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\application\EffectEmissionClock.h">
+      <Filter>Header Files\Internal\App</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\application\EquipmentAppearanceContract.h">
+      <Filter>Header Files\Internal\App</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\application\ItemShortcutPolicy.h">
+      <Filter>Header Files\Internal\App</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\application\MissingAssetCache.h">
+      <Filter>Header Files\Internal\App</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\application\ModalInputPolicy.h">
+      <Filter>Header Files\Internal\App</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\application\MountHealthContract.h">
+      <Filter>Header Files\Internal\App</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\application\PendingMoveTarget.h">
+      <Filter>Header Files\Internal\App</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\application\PremiumMountMagic.h">
+      <Filter>Header Files\Internal\App</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\application\ScopedReentry.h">
+      <Filter>Header Files\Internal\App</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\application\SkinFrameValidation.h">
+      <Filter>Header Files\Internal\App</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\application\TabLabel.h">
+      <Filter>Header Files\Internal\App</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\application\TextureRegionCopy.h">
+      <Filter>Header Files\Internal\App</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\core\CameraInput.h">
+      <Filter>Header Files\Engine\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\core\ClientLanguage.h">
+      <Filter>Header Files\Engine\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\core\GroundItemCollision.h">
+      <Filter>Header Files\Engine\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\core\LegacyDWeaponVisuals.h">
+      <Filter>Header Files\Engine\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\core\QuestSubjectLevel.h">
+      <Filter>Header Files\Engine\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\core\TreeAttachment.h">
+      <Filter>Header Files\Engine\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\game\entities\AirMoveRoutes.h">
+      <Filter>Header Files\Internal\Game</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\game\entities\EntityReentryPolicy.h">
+      <Filter>Header Files\Internal\Game</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\game\entities\MantuaLength.h">
+      <Filter>Header Files\Internal\Game</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\game\entities\MonsterVisualScale.h">
+      <Filter>Header Files\Internal\Game</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\game\entities\WeaponPoseRefresh.h">
+      <Filter>Header Files\Internal\Game</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\platform\diagnostics\WerCrashCapture.h">
+      <Filter>Header Files\Internal\Platform</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\platform\windows\AssetFileOpen.h">
+      <Filter>Header Files\Internal\Platform</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\platform\windows\ChannelStatusCache.h">
+      <Filter>Header Files\Internal\Platform</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\platform\windows\ChannelStatusRequest.h">
+      <Filter>Header Files\Internal\Platform</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\platform\windows\DeviceFrame.h">
+      <Filter>Header Files\Internal\Platform</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\platform\windows\FontGdiResources.h">
+      <Filter>Header Files\Internal\Platform</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\platform\windows\NativeInventoryLighting.h">
+      <Filter>Header Files\Internal\Platform</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\platform\windows\PremiumNellWindow.h">
+      <Filter>Header Files\Internal\Platform</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\platform\windows\ResourceTextGdi.h">
+      <Filter>Header Files\Internal\Platform</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\platform\windows\ScreenshotJpeg.h">
+      <Filter>Header Files\Internal\Platform</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\platform\windows\ScreenshotPixels.h">
+      <Filter>Header Files\Internal\Platform</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\platform\windows\SingleLineTextLayout.h">
+      <Filter>Header Files\Internal\Platform</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\render\effects\weather\WeatherParticles.h">
+      <Filter>Header Files\Internal\Render</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\render\resources\UITextureSetList.h">
+      <Filter>Header Files\Internal\Render</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\render\world\objects\KefraPortalVisual.h">
+      <Filter>Header Files\Internal\Render</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\render\world\sky\LightingProfile.h">
+      <Filter>Header Files\Internal\Render</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\ui\AffectSkillIcons.h">
+      <Filter>Header Files\Engine\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\ui\CapePresentation748.h">
+      <Filter>Header Files\Engine\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\ui\FieldCaptionLayout.h">
+      <Filter>Header Files\Engine\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\ui\GuildMarkDownload.h">
+      <Filter>Header Files\Engine\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\ui\GuildNameDirectory.h">
+      <Filter>Header Files\Engine\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\ui\HuntressMerchantQuote.h">
+      <Filter>Header Files\Engine\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\ui\ItemBonusText.h">
+      <Filter>Header Files\Engine\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\ui\ItemHelpText.h">
+      <Filter>Header Files\Engine\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\ui\NativeAylinPreview.h">
+      <Filter>Header Files\Engine\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\ui\NativeInventoryGlow.h">
+      <Filter>Header Files\Engine\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\ui\OdinComposition.h">
+      <Filter>Header Files\Engine\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\ui\RCControlTransaction.h">
+      <Filter>Header Files\Engine\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\ui\RenderControlList.h">
+      <Filter>Header Files\Engine\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\ui\ServerSaleQuote.h">
+      <Filter>Header Files\Engine\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\ui\SkillRequirementPresentation.h">
+      <Filter>Header Files\Engine\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\wire\CargoSlotLimits.h">
+      <Filter>Header Files\Internal\Wire</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\wire\ClientBuildContract.h">
+      <Filter>Header Files\Internal\Wire</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\wire\CorruptedCrystalAppearance.h">
+      <Filter>Header Files\Internal\Wire</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\wire\FieldNoticeContract.h">
+      <Filter>Header Files\Internal\Wire</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\wire\InstanceQuestionPacket.h">
+      <Filter>Header Files\Internal\Wire</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\wire\KefraPortalPacket.h">
+      <Filter>Header Files\Internal\Wire</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\wire\PremiumShopPacket.h">
+      <Filter>Header Files\Internal\Wire</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\wire\QuotedSalePacket.h">
+      <Filter>Header Files\Internal\Wire</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\wire\ShoutMessagePacket.h">
+      <Filter>Header Files\Internal\Wire</Filter>
+    </ClInclude>
+    <ClInclude Include="internal\wire\WeatherPacket.h">
+      <Filter>Header Files\Internal\Wire</Filter>
+    </ClInclude>
   </ItemGroup>
 </Project>

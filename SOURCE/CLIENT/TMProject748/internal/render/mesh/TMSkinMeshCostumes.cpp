@@ -1,17 +1,9 @@
 #include "pch.h"
 // TMSkinMesh costume and mantle selection; mesh lifecycle and rendering stay in TMSkinMesh.cpp.
-#include "CFrame.h"
-#include "TMObject.h"
-#include "TMEffectSWSwing.h"
 #include "TMSkinMesh.h"
 #include "FallbackCostumeTable.h"
 #include "SkinAnimationIndex.h"
-#include "CostumeSelection.h"
 #include "TMGlobal.h"
-#include "TMEffectBillBoard.h"
-#include "TMHuman.h"
-#include "CMesh.h"
-#include "TMLog.h"
 
 void TMSkinMesh::SetHardcoreMantle(char* szTexture, char* szName)
 {
@@ -387,8 +379,6 @@ BOOL TMSkinMesh::God2Exception(int i)
 		&& MeshManager::m_BoneAnimationList[m_nBoneAniIndex].szAniName[6] == 'b'
 		|| MeshManager::m_BoneAnimationList[m_nBoneAniIndex].szAniName[5] == 'w'
 		&& MeshManager::m_BoneAnimationList[m_nBoneAniIndex].szAniName[6] == 'f'
-		|| MeshManager::m_BoneAnimationList[m_nBoneAniIndex].szAniName[5] == 'b'
-		&& MeshManager::m_BoneAnimationList[m_nBoneAniIndex].szAniName[6] == 'e'
 		|| MeshManager::m_BoneAnimationList[m_nBoneAniIndex].szAniName[5] == 'c'
 		&& MeshManager::m_BoneAnimationList[m_nBoneAniIndex].szAniName[6] == 'b'
 		|| MeshManager::m_BoneAnimationList[m_nBoneAniIndex].szAniName[5] == 'm'

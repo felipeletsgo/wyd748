@@ -1,7 +1,5 @@
 package game
 
-import "time"
-
 // activationNeighborhood serves one recomputeMobsNearCell pass (W6 item 5).
 // The pass used to scan the player cell maps once per nearby mob. It now reads
 // each cell map once into a window and memoizes player eligibility. Each mob
@@ -12,13 +10,12 @@ type activationNeighborhood struct {
 	built                  bool
 	cells                  [][]*Player
 	eligible               map[*Player]bool
-	now                    time.Time
 }
 
 // reset prepares the World's scratch window around one cell. The window is
 // filled on first use, so a pass without public-world mobs reads no players.
-func (n *activationNeighborhood) reset(cx, cy, reach int, now time.Time) {
-	n.originX, n.originY, n.side, n.built, n.now = cx-reach, cy-reach, 2*reach+1, false, now
+func (n *activationNeighborhood) reset(cx, cy, reach int) {
+	n.originX, n.originY, n.side, n.built = cx-reach, cy-reach, 2*reach+1, false
 	if cells := n.side * n.side; cap(n.cells) < cells {
 		n.cells = make([][]*Player, cells)
 	} else {
@@ -82,7 +79,7 @@ func (w *World) hasNearbyPublicPlayer(n *activationNeighborhood, x, y uint16, ra
 				}
 				eligible, known := n.eligible[p]
 				if !known {
-					eligible = validMobTargetAt(p, n.now) && w.gameplaySpaceForPlayer(p) == ""
+					eligible = playerPresentInWorld(p) && w.gameplaySpaceForPlayer(p) == ""
 					n.eligible[p] = eligible
 				}
 				if eligible {

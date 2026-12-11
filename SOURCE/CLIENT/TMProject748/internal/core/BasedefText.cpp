@@ -2,21 +2,6 @@
 // BASE_* functions split by domain; declarations stay in Basedef.h, global tables and loaders in Basedef.cpp.
 #include "Basedef.h"
 #include "TMGlobal.h"
-#include "ServerListAsset.h"
-
-/** Formats str and its arguments into a static 512-byte buffer via vsprintf_s.
- * Arguments must match the format. The borrowed result must not be freed;
- * the next call overwrites it. This is not reentrant or thread-safe; format
- * and capacity errors follow CRT handling rather than a dedicated status. */
-char* strfmt(const char* str, ...)
-{
-    static char buffer[512] = { 0, };
-    va_list va;
-    va_start(va, str);
-    vsprintf_s(buffer, str, va);
-    va_end(va);
-    return buffer;
-}
 
 void BASE_UnderBarToSpace(char* szStr)
 {
@@ -89,19 +74,6 @@ char BASE_CheckValidString(char* name)
             return 0;
     }
 
-    return 1;
-}
-
-char* BASE_TransCurse(char* sz)
-{
-    if (sz == nullptr)
-        return 0;
-
-    return sz;
-}
-
-char BASE_CheckChatValid(const char* Chat)
-{
     return 1;
 }
 

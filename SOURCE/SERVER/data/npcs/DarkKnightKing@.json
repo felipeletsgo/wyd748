@@ -1,5 +1,6 @@
 {
   "name": "DarkKnightKing@",
+  "displayName": "Rei Cav. Mortal",
   "tipo": "monstro",
   "equip": {
     "rosto": {
@@ -68,7 +69,7 @@
     }
   },
   "classInfo": 1,
-  "expReward": 3000,
+  "expReward": 2500,
   "score": {
     "version": 2,
     "level": 225,
@@ -345,7 +346,7 @@
       "index": 0
     },
     {
-      "index": 413
+      "index": 420
     }
   ],
   "gold": 500,

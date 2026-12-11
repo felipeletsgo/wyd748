@@ -14,6 +14,7 @@
 #include "../internal/render/mesh/SkinMeshLoad.h"
 #include <climits>
 #include <filesystem>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -72,48 +73,21 @@ int RunAuditSafetyTests(int& checks)
         check(!skin_mesh_load::ReadExact(nullptr, nullptr, 0) &&
             !skin_mesh_load::ReadExact(stdin, nullptr, 1), "missing file or allocated destination rejected");
 
-        struct Buffer
+        FILE* meshFixture = nullptr;
+        if (tmpfile_s(&meshFixture) == 0)
         {
-            int* released;
-            unsigned char data[16]{};
-            int locks = 0, unlocks = 0;
-            bool lockFails = false, nullData = false, unlockFails = false;
-            long Lock(unsigned, unsigned, void** out, unsigned) { ++locks; *out = nullData ? nullptr : data; return lockFails ? -1L : 0L; }
-            long Unlock() { ++unlocks; return unlockFails ? -1L : 0L; }
-            void Release() { ++*released; }
-        };
-        for (int failure = 0; failure < 8; ++failure)
-        {
-            FILE* file = nullptr;
-            if (tmpfile_s(&file) != 0) { check(false, "mesh upload fixture creation"); continue; }
-            unsigned char source[16]{};
-            std::fwrite(source, 1, failure == 6 ? 15 : 16, file);
-            std::rewind(file);
-            int released = 0;
-            Buffer buffer{&released};
-            buffer.lockFails = failure == 3;
-            buffer.nullData = failure == 4;
-            buffer.unlockFails = failure == 5;
-            Buffer* outputBuffer = nullptr;
-            const auto create = [&](Buffer** out) {
-                if (failure != 1) *out = &buffer;
-                return failure == 2 ? -1L : 0L;
-            };
-            int validations = 0;
-            const bool success = skin_mesh_load::ReadBuffer(file, 16, outputBuffer, create,
-                [&](void*) { ++validations; return failure != 7; });
-            check(success == (failure == 0) && (outputBuffer != nullptr) == success,
-                "creation, null pointer, lock, short read, validation and unlock failures never publish a buffer");
-            check(buffer.locks == (failure == 1 || failure == 2 ? 0 : 1) &&
-                buffer.unlocks == (failure >= 4 || failure == 0 ? 1 : 0),
-                "only successful locks are balanced, including a null lock destination");
-            check(released == (failure == 0 || failure == 1 ? 0 : 1), "failed temporary COM resource released exactly once");
-            check(validations == (failure == 0 || failure == 5 || failure == 7 ? 1 : 0),
-                "validation never reads failed locks or truncated payloads");
-            if (outputBuffer) outputBuffer->Release();
-            check(released == (failure == 1 ? 0 : 1), "published COM reference remains caller-owned");
-            std::fclose(file);
+            const unsigned char source[]{1, 2, 3};
+            unsigned char output[sizeof(source) + 1]{};
+            check(std::fwrite(source, 1, sizeof(source), meshFixture) == sizeof(source), "mesh fixture write");
+            std::rewind(meshFixture);
+            check(skin_mesh_load::ReadExact(meshFixture, output, sizeof(source)) &&
+                std::memcmp(output, source, sizeof(source)) == 0, "complete mesh read preserves payload bytes");
+            std::rewind(meshFixture);
+            check(!skin_mesh_load::ReadExact(meshFixture, output, sizeof(output)), "short mesh read rejected");
+            std::fclose(meshFixture);
         }
+        else
+            check(false, "mesh read fixture creation");
         const auto meshDirectory = std::filesystem::path(__FILE__).parent_path().parent_path().parent_path() / "client748" / "mesh";
         std::size_t meshCount = 0;
         check(std::filesystem::is_directory(meshDirectory), "runtime mesh corpus exists for the compatibility gate");
@@ -201,7 +175,6 @@ int RunAuditSafetyTests(int& checks)
             const auto plan = texture_region_copy::Build(resolution, resolution, srcWidth, srcHeight,
                 resolution - 8, resolution - 6, 3, 2, INT_MAX, INT_MAX, scale);
             check(plan.valid && plan.width == 8 && plan.height == 6, "copy rectangle clips to actual destination dimensions");
-            check(texture_region_copy::PitchesCover(bpp, srcWidth, srcPitch, resolution, destPitch), "padded pitches accepted");
             texture_region_copy::Copy(plan, bpp, src.data(), srcPitch, dest.data() + 1, destPitch);
             for (int row = 0; row < resolution; ++row)
                 for (int column = 0; column < destPitch; ++column)
@@ -218,41 +191,12 @@ int RunAuditSafetyTests(int& checks)
                     check(dest[1 + static_cast<std::size_t>(row) * destPitch + column] == expected, "copy preserves every pixel and row-padding sentinel");
                 }
             check(dest.front() == 0xCD && dest.back() == 0xCD && src == srcBefore, "surface guard bytes and source remain unchanged");
-            check(!texture_region_copy::PitchesCover(bpp, srcWidth, srcWidth * bpp - 1, resolution, destPitch), "short pitch rejected");
         }
-    check(!texture_region_copy::DestinationCompatible(21, 128, 128, 21, 256, 256), "disk minimap cannot alias a dynamic destination");
-    check(!texture_region_copy::DestinationCompatible(21, 256, 256, 23, 256, 256), "format change requires destination replacement");
-    check(texture_region_copy::DestinationCompatible(23, 256, 256, 23, 256, 256), "matching dynamic texture is reusable");
-    check(texture_region_copy::BytesPerPixel(0) == 0 && texture_region_copy::BytesPerPixel(0x31545844) == 0, "unknown and compressed formats rejected");
     for (const int coord : {-1, 128, INT_MAX})
         check(!texture_region_copy::Build(128, 128, 512, 512, coord, 0, 0, 0, 16, 16, 1).valid, "destination coordinate outside actual surface rejected");
     check(!texture_region_copy::Build(256, 256, 512, 512, 0, 0, 0, INT_MAX, 16, 16, 2).valid, "scaled source coordinate cannot overflow");
     const auto edge = texture_region_copy::Build(256, 256, 512, 512, 0, 0, 511, 255, 20, 20, 2);
     check(edge.valid && edge.width == 1 && edge.height == 1, "half-resolution sampling clips to source edges");
-    struct Rect { int Pitch = 0; void* pBits = nullptr; };
-    struct Surface
-    {
-        Rect rect;
-        bool failLock = false, failUnlock = false;
-        int locks = 0, unlocks = 0;
-        long LockRect(Rect* out, const void*, unsigned long) { ++locks; *out = rect; return failLock ? -1L : 0L; }
-        long UnlockRect() { ++unlocks; return failUnlock ? -1L : 0L; }
-    };
-    unsigned char pixels[16]{};
-    const auto unitPlan = texture_region_copy::Build(1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 1);
-    for (int failure = 0; failure < 7; ++failure)
-    {
-        Surface src{{4, pixels}}, dest{{4, pixels + 8}};
-        if (failure == 1) src.failLock = true;
-        if (failure == 2) src.rect.pBits = nullptr;
-        if (failure == 3) dest.failLock = true;
-        if (failure == 4) dest.rect.pBits = nullptr;
-        if (failure == 5) dest.rect.Pitch = 1;
-        if (failure == 6) dest.failUnlock = true;
-        check(texture_region_copy::CopyLocked<Rect>(src, dest, unitPlan, 4, 1, 1, 0) == (failure == 0), "copy reports injected lock/pointer/pitch/unlock failures");
-        check(src.unlocks == (failure == 1 ? 0 : 1), "every successful source lock is balanced");
-        check(dest.unlocks == (failure == 1 || failure == 2 || failure == 3 ? 0 : 1), "every successful destination lock is balanced");
-    }
     struct Geometry { Geometry* m_pNextGeom = nullptr; };
     struct List { Geometry* pHeadGeom = nullptr; Geometry* pTailGeom = nullptr; };
     List list;
@@ -336,6 +280,9 @@ int RunAuditSafetyTests(int& checks)
     check(!skin_frames::Valid(bones, sizeof(bones), 4, 9, "mesh\\ch01", 10), "look part overflow rejected");
     const std::uint32_t outside[] = {0, 80};
     const std::uint32_t forward[] = {2, 1, 1, 2};
+    const std::uint32_t sparse[] = {UINT32_MAX, 79, 79, 32};
+    check(skin_frames::Valid(sparse, sizeof(sparse), 2, 0, "mesh", 5),
+        "sparse hierarchy accepts the last valid bone ID without attachments");
     check(!skin_frames::Valid(outside, sizeof(outside), 1, 1, "mesh", 5), "frame lookup overwrite rejected");
     check(!skin_frames::Valid(forward, sizeof(forward), 2, 1, "mesh", 5), "unreachable parent rejected");
     check(!skin_frames::Valid(bones, sizeof(bones), 4, 8, "unterminated", 4), "unterminated mesh prefix rejected");

@@ -19,12 +19,10 @@
 #include "../platform/windows/RenderMath.h"
 #include <Dshow.h>
 
-#include <iostream>
 #include <fileapi.h>
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <chrono>
-using namespace std::chrono_literals;
 
 #pragma comment(lib, "Strmiids.lib")
 

@@ -19,8 +19,12 @@
 #include "ItemEffect.h"
 #include "EntitySafetyPolicy.h"
 #include "../../application/CCModePolicy.h"
+#include "../../application/SkillRequestPolicy.h"
+#include "../../ui/ResourceBarProjection.h"
+#include "SControlContainer.h"
 
 #include <limits>
+#include <optional>
 
 namespace
 {
@@ -44,6 +48,33 @@ void CompleteLocalPhysicalPrediction(MSG_Attack& attack, bool spectralForce, uns
         attack.Dam[1].Damage = -2;
     }
 }
+
+std::optional<IVector2> FindPhysicalApproach(IVector2 start, IVector2 target, int range)
+{
+    if (range < 0)
+        return std::nullopt;
+
+    constexpr int maxSteps = 501;
+    int steps = 0;
+    while (BASE_GetDistance(start.x, start.y, target.x, target.y) > range)
+    {
+        if (steps == maxSteps || (start.x == target.x && start.y == target.y))
+            return std::nullopt;
+        if (start.x != target.x)
+            start.x += start.x < target.x ? 1 : -1;
+        if (start.y != target.y)
+            start.y += start.y < target.y ? 1 : -1;
+        ++steps;
+    }
+    return start;
+}
+}
+
+bool TMHuman::CanOfferIronSpearSecondaryPlayer(TMHuman& target)
+{
+    return IsInPKZone() && !IsInTown() &&
+        skill_request::CanOfferSecondaryPlayer(target.IsInPKZone() && !target.IsInTown(),
+            target.m_bParty == 1, TMFieldScene::m_bPK != 0, g_pObjectManager->m_usWarGuild, target.m_usGuild);
 }
 
 void TMHuman::MoveAttack(TMHuman* pTarget)
@@ -54,26 +85,28 @@ void TMHuman::MoveAttack(TMHuman* pTarget)
     if (!pTarget)
         return;
 
-    if ((pTarget->m_dwID < 0 || pTarget->m_dwID >= 1000) && pTarget->IsMerchant())
+    if (pTarget->m_dwID >= 1000 && pTarget->IsMerchant())
         return;
 
-    auto pFocused = g_pCurrentScene->m_pMyHuman;
+    if (!g_pCurrentScene || g_pCurrentScene->m_eSceneType != ESCENE_TYPE::ESCENE_FIELD)
+        return;
+    auto* pFocused = g_pCurrentScene->m_pMyHuman;
+    if (!pFocused)
+        return;
+
     if ((m_stScore.Merchant & 0xF) == 15 && m_cMantua > 0 && pFocused->m_cMantua > 0 && m_cMantua == pFocused->m_cMantua)
         return;
 
     if (m_cCantAttk)
         return;
 
-    if (pTarget->m_nClass == 66 && pTarget->m_cShadow == 1 && !g_pCurrentScene->m_pMyHuman->m_JewelGlasses)
+    if (pTarget->m_nClass == 66 && pTarget->m_cShadow == 1 && !pFocused->m_JewelGlasses)
         return;
 
     if (IsInTown() == 1 || pTarget->IsInTown() == 1)
         return;
 
     if ((int)m_vecPosition.x >= 2362 && (int)m_vecPosition.x <= 2370 && (int)m_vecPosition.y >= 3927 && (int)m_vecPosition.y <= 3935)
-        return;
-
-    if (g_pCurrentScene->m_eSceneType != ESCENE_TYPE::ESCENE_FIELD)
         return;
 
     auto pScene = static_cast<TMFieldScene*>(g_pCurrentScene);
@@ -146,9 +179,6 @@ void TMHuman::MoveAttack(TMHuman* pTarget)
     static int nMotionIndex = 0;
     ++nMotionIndex;
     nMotionIndex %= 3;
-
-    if (pTarget->m_cShadow == 1 && pTarget->m_nClass == 66 && !g_pCurrentScene->m_pMyHuman->m_JewelGlasses)
-        return;
 
     if (nDistance <= nMobAttackRange && nTX == (int)pTarget->m_vecPosition.x && nTY == (int)pTarget->m_vecPosition.y)
     {
@@ -282,28 +312,7 @@ void TMHuman::MoveAttack(TMHuman* pTarget)
 
                     if (pNode->m_dwID > 0 && pNode->m_dwID < 1000)
                     {
-                        if (!pNode->IsInPKZone() && pNode->m_bParty == 1)
-                        {
-                            pNode = (TMHuman*)pNode->m_pNextLink;
-                            continue;
-                        }
-                        if (!TMFieldScene::m_bPK && g_pObjectManager->m_usWarGuild != pNode->m_usGuild && !g_bCastleWar)
-                        {
-                            pNode = (TMHuman*)pNode->m_pNextLink;
-                            continue;
-                        }
-                        if (!TMFieldScene::m_bPK && pScene->m_pMyHuman->m_cMantua > 0 && pScene->m_pMyHuman->m_cMantua == pNode->m_cMantua && g_bCastleWar > 0)
-                        {
-                            pNode = (TMHuman*)pNode->m_pNextLink;
-                            continue;
-                        }
-                        if (!TMFieldScene::m_bPK && g_bCastleWar > 0 && pScene->m_pMyHuman->m_cMantua == 3
-                            && ((pNode->m_dwID > 0 && pNode->m_dwID < 1000) || pNode->m_cMantua > 0 && pNode->m_cMantua != 4))
-                        {
-                            pNode = (TMHuman*)pNode->m_pNextLink;
-                            continue;
-                        }
-                        if (!TMFieldScene::m_bPK && g_bCastleWar > 0 && pNode->IsInCastleZone())
+                        if (!pScene->m_pMyHuman->CanOfferIronSpearSecondaryPlayer(*pNode))
                         {
                             pNode = (TMHuman*)pNode->m_pNextLink;
                             continue;
@@ -355,38 +364,11 @@ void TMHuman::MoveAttack(TMHuman* pTarget)
         (m_eMotion == ECHAR_MOTION::ECMOTION_STAND01 || m_eMotion == ECHAR_MOTION::ECMOTION_STAND02) && !m_cCantMove &&
         !human_combat::IsKeyDown(GetKeyState(VK_SHIFT)))
     {
-        int nMoveSX = (int)m_vecPosition.x;
-        int nMoveSY = (int)m_vecPosition.y;
-
-        nTX = (int)pTarget->m_vecPosition.x;
-        nTY = (int)pTarget->m_vecPosition.y;
-
-        int nMoveDistance2 = BASE_GetDistance(nMoveSX, nMoveSY, nTX, nTY);
-        int PlusX = 1;
-        int PlusY = 1;
-        if (nMoveSX > nTX)
-            PlusX = -1;
-        if (nMoveSY > nTY)
-            PlusY = -1;
-
-        int nBreak = 0;
-        while (nMoveDistance2 > nMobAttackRange)
-        {
-            if (nBreak > 500)
-                return;
-
-            if (nMoveSX != nTX)
-                nMoveSX += PlusX;
-
-            if (nMoveSY != nTY)
-                nMoveSY += PlusY;
-
-            nMoveDistance2 = BASE_GetDistance(nMoveSX, nMoveSY, nTX, nTY);
-            ++nBreak;
-        }
-
-        pScene->m_vecMyNext.x = nMoveSX;
-        pScene->m_vecMyNext.y = nMoveSY;
+        const auto approach = FindPhysicalApproach({nSX, nSY},
+            {static_cast<int>(pTarget->m_vecPosition.x), static_cast<int>(pTarget->m_vecPosition.y)}, nMobAttackRange);
+        if (!approach)
+            return;
+        pScene->m_vecMyNext = *approach;
         GetRoute(pScene->m_vecMyNext, 0, 0);
     }
 }
@@ -597,7 +579,8 @@ void TMHuman::Attack(ECHAR_MOTION eMotion, TMHuman* pTarget, short cSkillIndex)
 
 void TMHuman::Punched(int nDamage, TMVector2 vecFrom, short sSkillIndex)
 {
-    if (m_dwDelayDel)
+    auto* scene = g_pCurrentScene;
+    if (m_dwDelayDel || !scene)
         return;
 
     if (m_eMotion != ECHAR_MOTION::ECMOTION_STRIKE)
@@ -620,7 +603,7 @@ void TMHuman::Punched(int nDamage, TMVector2 vecFrom, short sSkillIndex)
 
             if ((fDam > Tvalue || !(rand() % Trand) && (int)fDam > 0) && m_stScore.CurHP > 0)
             {
-                if (g_pCurrentScene->m_pMyHuman == this)
+                if (scene->m_pMyHuman == this)
                 {
                     unsigned int dwTime = g_pTimerManager->GetServerTime();
                     if (((int)m_eMotion < 4 || (int)m_eMotion > 9 || !(rand() % 5)) && dwTime - m_dwStartAnimationTime > 0x258)
@@ -649,24 +632,23 @@ void TMHuman::Punched(int nDamage, TMVector2 vecFrom, short sSkillIndex)
                 pDamageEffect->m_vecPosition = TMVector3(m_vecPosition.x, m_fHeight + 1.0f, m_vecPosition.y);
                 pDamageEffect->SetColor(human_combat::kHitFlashColor);
 
-                g_pCurrentScene->AddChild(pDamageEffect);
+                scene->AddChild(pDamageEffect);
             }
         }
     }
 
-    if (m_stScore.CurHP < 0)
-        m_stScore.CurHP = 0;
-    if (g_pCurrentScene->m_pMyHuman == this)
+    const bool inField = scene->GetSceneType() == ESCENE_TYPE::ESCENE_FIELD;
+    if (scene->m_pMyHuman == this)
     {
-        auto pFScene = static_cast<TMFieldScene*>(g_pCurrentScene);
-        if (pFScene->GetSceneType() == ESCENE_TYPE::ESCENE_FIELD)
+        if (inField)
         {
+            auto* pFScene = static_cast<TMFieldScene*>(scene);
             if (pFScene->m_pMainCharName)
                 pFScene->m_pMainCharName->SetText(m_szName, 0);
             if (pFScene->m_pCurrentHPText)
             {
                 char szHP[32]{};
-                sprintf(szHP, "%d", m_stScore.CurHP);
+                sprintf(szHP, "%u", m_stScore.CurHP);
                 pFScene->m_pCurrentHPText->SetText(szHP, 0);
             }
             if (pFScene->m_pMaxHPText)
@@ -680,7 +662,7 @@ void TMHuman::Punched(int nDamage, TMVector2 vecFrom, short sSkillIndex)
             if (pFScene->m_pCurrentMPText)
             {
                 char szMP[32]{};
-                sprintf(szMP, "%d", m_stScore.CurMP);
+                sprintf(szMP, "%u", m_stScore.CurMP);
                 pFScene->m_pCurrentMPText->SetText(szMP, 0);
             }
             if (pFScene->m_pMaxMPText)
@@ -709,8 +691,14 @@ void TMHuman::Punched(int nDamage, TMVector2 vecFrom, short sSkillIndex)
                 sprintf(szMHP, "%d", nMaxHP);
                 pFScene->m_pMaxMHPText->SetText(szMHP, 0);
             }
-            if (pFScene->m_pHPBar)
-                pFScene->m_pHPBar->SetMaxProgress(m_stScore.MaxHP);
+            if (!pFScene->m_bAirMove)
+            {
+                resource_ui::ProjectNativeHpVisual(pFScene->m_pHPBar, m_stScore.CurHP, m_stScore.MaxHP);
+                if (pFScene->m_pControlContainer)
+                    resource_ui::ProjectNativeHpVisual(
+                        static_cast<SProgressBar*>(pFScene->m_pControlContainer->FindControl(TMP_HP_PROGRESS_TR)),
+                        m_stScore.CurHP, m_stScore.MaxHP);
+            }
             if (pFScene->m_pMPBar)
             {
                 pFScene->m_pMPBar->SetMaxProgress(m_stScore.MaxMP);
@@ -725,19 +713,16 @@ void TMHuman::Punched(int nDamage, TMVector2 vecFrom, short sSkillIndex)
         return;
     }
 
-    if (m_MaxBigHp)
-        m_pProgressBar->SetCurrentProgress(m_BigHp);
-    else
-        m_pProgressBar->SetCurrentProgress(m_stScore.CurHP);
+    const auto hp = m_MaxBigHp ? m_BigHp : m_stScore.CurHP;
+    const auto maxHp = m_MaxBigHp ? m_MaxBigHp : m_stScore.MaxHP;
+    resource_ui::Project(m_pProgressBar, hp, maxHp);
+    resource_ui::Project(m_pTitleProgressBar, hp, maxHp);
+    resource_ui::Project(m_pProgressBar1,
+        m_MaxBigMp ? m_BigMp : m_stScore.CurMP, m_MaxBigMp ? m_MaxBigMp : m_stScore.MaxMP);
 
-    if (m_MaxBigMp)
-        m_pProgressBar1->SetCurrentProgress(m_BigMp);
-    else
-        m_pProgressBar1->SetCurrentProgress(m_stScore.CurMP);
-
-    auto pFScene = static_cast<TMFieldScene*>(g_pCurrentScene);
-    if (pFScene->GetSceneType() == ESCENE_TYPE::ESCENE_FIELD)
+    if (inField)
     {
+        auto* pFScene = static_cast<TMFieldScene*>(scene);
         if (pFScene->m_pInfoText)
             pFScene->m_pInfoText->SetText(m_szName, 1);
     }
@@ -761,8 +746,6 @@ void TMHuman::Fire(TMObject* pTarget, int nSkill)
         {
             auto pBreathFire = new TMFireEffect(m_vecTempPos[0], pTarget, 42);
 
-            m_dwBreathStartTime = pBreathFire->m_dwCreateTime;
-            m_dwBreathLifeTime = pBreathFire->m_dwLifeTime;
 
             g_pCurrentScene->AddChild(pBreathFire);
         }
@@ -788,22 +771,6 @@ void TMHuman::Die()
         // Discard the visual flight before freezing the death position.
         if (pScene->m_bAirMove)
             pScene->AirMove_End(TMFieldScene::AirMoveEndReason::Death);
-    }
-
-    if ((int)m_wAttackerID > 0)
-    {
-        auto pAttacker = g_pObjectManager->GetHumanByID(m_wAttackerID);
-        if (pAttacker)
-        {
-            if (pAttacker->m_cLifeDrain == 1)
-            {
-                // Dead code aparently
-                /*
-                 TMVector3 vecStart{ m_vecPosition.x, m_fHeight + 1.0f, m_vecPosition.y };
-                 TMEffectBillBoard* pFire = nullptr;
-                 */
-            }
-        }
     }
 
     if (m_cDie == 1)
@@ -910,14 +877,10 @@ void TMHuman::PlayAttackSound(ECHAR_MOTION eMotion, int nLR)
     if (m_dwDelayDel)
         return;
 
-    STRUCT_ITEM itemL{};
     STRUCT_ITEM itemR{};
-
-    itemL.sIndex = m_sLeftIndex;
     itemR.sIndex = m_sRightIndex;
-    BASE_GetItemAbility(&itemL, 17);
 
-	unsigned int nWeaponPosR = BASE_GetItemAbility(&itemR, 17);
+    unsigned int nWeaponPosR = BASE_GetItemAbility(&itemR, 17);
     int nSoundIndex = 121;
 
     if (m_nSkinMeshType == 3 || m_nClass == 40)
@@ -1091,6 +1054,9 @@ void TMHuman::PlayPunchedSound(int nType, int nLR)
 
 int TMHuman::MAutoAttack(TMHuman* pTarget, int mode)
 {
+    if (!g_pTimerManager)
+        return cc_mode::AttackRejected;
+
     // _dwAttackDelay holds the server time of the last portal (zero: none).
     if (_dwAttackDelay)
     {
@@ -1104,20 +1070,22 @@ int TMHuman::MAutoAttack(TMHuman* pTarget, int mode)
         return 0;
     if (m_cMantua && pTarget->m_cMantua == m_cMantua)
         return 0;
-    if (g_pCurrentScene->m_eSceneType != ESCENE_TYPE::ESCENE_FIELD)
+    if (!g_pCurrentScene || g_pCurrentScene->m_eSceneType != ESCENE_TYPE::ESCENE_FIELD)
     {
         g_GameAuto = 0;
         return 0;
     }
+    auto* pFocused = g_pCurrentScene->m_pMyHuman;
+    if (!pFocused)
+        return cc_mode::AttackRejected;
+
     if (pTarget->m_cDie == 1)
         return 0;
     if (pTarget->m_cHide == 1)
         return 0;
     if (m_dwDelayDel)
         return 0;
-    if (!pTarget)
-        return 0;
-    if (pTarget->m_dwID > 0 && pTarget->m_dwID < 1000 == 1)
+    if (pTarget->m_dwID > 0 && pTarget->m_dwID < 1000)
         return 0;
     if (pTarget->IsMerchant())
         return 0;
@@ -1125,7 +1093,6 @@ int TMHuman::MAutoAttack(TMHuman* pTarget, int mode)
         return 0;
     if ((m_stScore.Merchant & 0xF) == 15)
     {
-        auto pFocused = g_pCurrentScene->m_pMyHuman;
         if (m_cMantua > 0 && pFocused->m_cMantua > 0 && m_cMantua == pFocused->m_cMantua)
             return 0;
     }
@@ -1145,11 +1112,10 @@ int TMHuman::MAutoAttack(TMHuman* pTarget, int mode)
 
     auto pMobData = &g_pObjectManager->m_stMobData;
     int nSpecForce = 0;
-    if (pMobData && pMobData->LearnedSkill[0] & 0x20000000)
+    if (pMobData->LearnedSkill[0] & 0x20000000)
         nSpecForce = 1;
     int nMobAttackRange = nSpecForce + BASE_GetMobAbility(&g_pObjectManager->m_stMobData, 27);
     BASE_GetHitPosition(nSX, nSY, &nTX, &nTY, (char*)pScene->m_HeightMapData, 8);
-    m_cMount;
 
     static int nMotionIndex = 0;
     ++nMotionIndex;
@@ -1164,7 +1130,7 @@ int TMHuman::MAutoAttack(TMHuman* pTarget, int mode)
         nTX == (int)pTarget->m_vecPosition.x && nTY == (int)pTarget->m_vecPosition.y &&
         m_LastSendTargetPos.x == (int)m_vecPosition.x && m_LastSendTargetPos.y == (int)m_vecPosition.y)
     {
-        if (pTarget->m_cShadow == 1 && pTarget->m_nClass == 66 && !g_pCurrentScene->m_pMyHuman->m_JewelGlasses)
+        if (pTarget->m_cShadow == 1 && pTarget->m_nClass == 66 && !pFocused->m_JewelGlasses)
             return 0;
 
         MSG_Attack stAttack{};
@@ -1293,41 +1259,10 @@ int TMHuman::MAutoAttack(TMHuman* pTarget, int mode)
 
                 if (pNode->m_dwID > 0 && pNode->m_dwID < 1000)
                 {
-                    if (!pNode->IsInPKZone() || pNode->m_bParty == 1)
+                    if (!CanOfferIronSpearSecondaryPlayer(*pNode))
                     {
                         pNode = (TMHuman*)pNode->m_pNextLink;
                         continue;
-                    }
-
-                    if (!TMFieldScene::m_bPK)
-                    {
-                        if (!g_bCastleWar)
-                        {
-                            if (g_pObjectManager->m_usWarGuild != pNode->m_usGuild)
-                            {
-                                pNode = (TMHuman*)pNode->m_pNextLink;
-                                continue;
-                            }
-                        }
-                        else
-                        {
-                            if (m_cMantua > 0 && m_cMantua == pNode->m_cMantua)
-                            {
-                                pNode = (TMHuman*)pNode->m_pNextLink;
-                                continue;
-                            }
-                            if (m_cMantua == 3 && (pNode->m_dwID > 0 && pNode->m_dwID < 1000) || pNode->m_cMantua > 0 && pNode->m_cMantua != 4)
-                            {
-                                pNode = (TMHuman*)pNode->m_pNextLink;
-                                continue;
-                            }
-
-                            if (!pNode->IsInCastleZone())
-                            {
-                                pNode = (TMHuman*)pNode->m_pNextLink;
-                                continue;
-                            }
-                        }
                     }
                 }
                 else
@@ -1377,32 +1312,11 @@ int TMHuman::MAutoAttack(TMHuman* pTarget, int mode)
     if (human_combat::IsKeyDown(GetKeyState(VK_SHIFT)))
         return 0;
 
-    int nMoveSX = (int)m_vecPosition.x;
-    int nMoveSY = (int)m_vecPosition.y;
-
-    nTX = (int)pTarget->m_vecPosition.x;
-    nTY = (int)pTarget->m_vecPosition.y;
-
-    int nMoveDistance2 = BASE_GetDistance(nMoveSX, nMoveSY, nTX, nTY);
-
-    int PlusX = 1;
-    int PlusY = 1;
-    if (nSX > nTX)
-        PlusX = -1;
-    if (nSY > nTY)
-        PlusY = -1;
-
-    while (nMoveDistance2 > nMobAttackRange)
-    {
-        if (nMoveSX != nTX)
-            nMoveSX += PlusX;
-        if (nMoveSY != nTY)
-            nMoveSY += PlusY;
-        nMoveDistance2 = BASE_GetDistance(nMoveSX, nMoveSY, nTX, nTY);
-    }
-
-    pScene->m_vecMyNext.x = nMoveSX;
-    pScene->m_vecMyNext.y = nMoveSY;
+    const auto approach = FindPhysicalApproach({nSX, nSY},
+        {static_cast<int>(pTarget->m_vecPosition.x), static_cast<int>(pTarget->m_vecPosition.y)}, nMobAttackRange);
+    if (!approach)
+        return cc_mode::AttackRejected;
+    pScene->m_vecMyNext = *approach;
     GetRoute(pScene->m_vecMyNext, 0, 0);
     return cc_mode::AttackPursuit;
 }

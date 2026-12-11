@@ -101,7 +101,8 @@ bool TMFieldScene::HandleChannelTransferRefusal(const MSG_MessagePanel& packet)
 int TMFieldScene::OnPacketCNFRemoveServer(MSG_CNFRemoveServer* pStd)
 {
 	// Only the origin connection can supply a ticket for the pending request.
-	if (!g_pSocketManager->Sock || pStd->Header.ID != g_pObjectManager->m_dwCharID)
+	if (!pStd || !g_pObjectManager || !g_pSocketManager || !g_pSocketManager->Sock ||
+		pStd->Header.ID != g_pObjectManager->m_dwCharID)
 		return 1;
 
 	// Native 7.48 defers an already-connected migration packet until the
@@ -119,6 +120,8 @@ int TMFieldScene::OnPacketCNFRemoveServer(MSG_CNFRemoveServer* pStd)
 
 bool TMFieldScene::OnChannelTransferDisconnect()
 {
+	if (!g_pSocketManager)
+		return false;
 	if (m_channelTransferTarget)
 	{
 		// CPSock reports disconnects after closing their stream. Keep the
@@ -188,7 +191,7 @@ bool TMFieldScene::ConnectChannelTransfer(const MSG_CNFRemoveServer& ticket, int
 bool TMFieldScene::ExpireChannelTransfer()
 {
 	constexpr unsigned long long admissionTimeoutMs = 30000;
-	if (!m_channelTransferTarget ||
+	if (!m_channelTransferTarget || !g_pSocketManager ||
 		m_channelTransferTarget->generation != g_pSocketManager->ConnectionGeneration() ||
 		GetTickCount64() - m_channelTransferTarget->startedAt < admissionTimeoutMs)
 		return false;
@@ -234,7 +237,6 @@ void TMFieldScene::PublishChannelTransfer()
 {
 	g_pObjectManager->m_nServerIndex = m_channelTransferTarget->channel;
 	std::memcpy(g_pApp->m_szServerIP, m_channelTransferTarget->endpoint, sizeof(g_pApp->m_szServerIP));
-	CheckPKNonePK(g_pObjectManager->m_nServerIndex);
 	m_channelTransferTarget.reset();
 }
 
@@ -254,6 +256,8 @@ void TMFieldScene::FailChannelTransfer(const char* message)
 
 int TMFieldScene::OnPacketCNFAccountLogin(MSG_CNFAccountLogin* pStd)
 {
+	if (!pStd || !g_pObjectManager || !g_pSocketManager)
+		return 1;
 	const auto id = pStd->Header.ID;
 	if (m_channelTransferTarget)
 	{
@@ -284,7 +288,8 @@ int TMFieldScene::OnPacketCNFAccountLogin(MSG_CNFAccountLogin* pStd)
 
 int TMFieldScene::OnPacketCNFCharacterLogin(MSG_CNFCharacterLogin* pStd)
 {
-	if (!m_channelTransferTarget || !m_channelTransferTarget->accountReady ||
+	if (!pStd || !g_pObjectManager || !g_pApp || !g_pTimerManager ||
+		!m_channelTransferTarget || !m_channelTransferTarget->accountReady ||
 		pStd->Slot != m_channelTransferTarget->slot ||
 		!g_pObjectManager->m_stSelCharData.MobName[pStd->Slot][0])
 		return 1;
@@ -319,25 +324,15 @@ int TMFieldScene::OnPacketCNFCharacterLogin(MSG_CNFCharacterLogin* pStd)
 	m_berielAura.SetServer(pStd->Weather);
 	g_nWeather = m_berielAura.Effective();
 
-	// The original 7.48 FieldScene2 resource has no modern HP/MP controls.
-	// The compatibility scene materializes the player without those optional
-	// widgets, so the login confirmation must not dereference absent bars.
-	if (m_pHPBar)
-		m_pHPBar->ResetBar();
-	if (m_pMPBar)
-		m_pMPBar->ResetBar();
-	if (m_pMHPBar)
-		m_pMHPBar->ResetBar();
-	if (m_pMHPBarT)
-		m_pMHPBarT->ResetBar();
-
 	g_pObjectManager->SetCurrentState(ObjectManager::TM_GAME_STATE::TM_FIELD2_STATE);
 	return 1;
 }
 
 int TMFieldScene::OnPacketDelayQuit(MSG_SysQuit* pStd)
 {
-	if (pStd && field_interaction::ShouldCloseOnDelayAck(g_dwStartQuitGameTime))
+	if (!pStd)
+		return 0;
+	if (g_pApp && g_pApp->m_hWnd && field_interaction::ShouldCloseOnDelayAck(g_dwStartQuitGameTime))
 		PostMessage(g_pApp->m_hWnd, WM_CLOSE, 0, 0);
-	return 0;
+	return 1;
 }

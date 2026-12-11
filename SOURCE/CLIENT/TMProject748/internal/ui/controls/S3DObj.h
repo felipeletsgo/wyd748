@@ -7,7 +7,6 @@ class S3DObj : public SControl
 public:
     S3DObj(int nObjIndex, float inX, float inY, float inWidth, float inHeight);
     ~S3DObj();
-    virtual void SetObjIndex(int nObjIndex);
     virtual GeomControl* GetGeomControl();
 
     int OnMouseEvent(unsigned int dwFlags, unsigned int wParam, int nX, int nY) override;

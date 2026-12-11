@@ -34,11 +34,13 @@ int TMGround::Render()
     nativeFrame->BeginGround();
 
     m_lavaSteps = m_lavaEmission.Steps(g_pTimerManager->GetServerTime(), !g_bHideEffect);
-    int nXList[3]{};
-    int nYList[3]{};
 
     WydVECTOR3 vTemp;
     WydVECTOR3 vPosTransformed;
+    const float viewportWidth = static_cast<float>(g_pDevice->m_dwScreenWidth - g_pDevice->m_nWidthShift);
+    const float viewportHeight = static_cast<float>(g_pDevice->m_dwScreenHeight - g_pDevice->m_nHeightShift);
+    const float horizontalMargin = 50.0f * RenderDevice::m_fWidthRatio;
+    const float verticalMargin = 50.0f * RenderDevice::m_fHeightRatio;
     WydMATRIX matScale;
     WydMATRIX matPos;
 
@@ -54,77 +56,58 @@ int TMGround::Render()
     int nCamPosY = ((int)(vecCam.z - m_vecOffset.y) / 2);
 
 
-    const int cameraTilePadding = g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_FIELD
-        ? camera_zoom::GroundTilePadding(pCamera->m_fSightLength) : 0;
-    int nClipIndex = 15 + cameraTilePadding;
-    if (g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_DEMO)
-        nClipIndex = 18;
+    const bool fieldScene = g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_FIELD;
+    const int cameraTilePadding = fieldScene
+        ? camera_zoom::GroundRenderPadding(pCamera->m_fSightLength) : 0;
+    int nLen = (int)(pCamera->m_fSightLength + 1.0f) + cameraTilePadding / 2;
 
-    int nMinClipIndex = 0;
-
-    if (fabsf(g_pObjectManager->m_pCamera->m_fVerticalAngle) > 1.0f)
-        nClipIndex = (int)((pCamera->m_fSightLength * 1.5f) + 8.0f);
-
-    nMinClipIndex = nClipIndex / 3;
-
-    int nMinX = nCamPosX - nMinClipIndex;
-    int nMinY = nCamPosY - nMinClipIndex;
-    int nMaxX = nClipIndex + nCamPosX;
-    int nMaxY = nClipIndex + nCamPosY;
-
-    if (RenderDevice::m_bDungeon >= 0 || g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_SELECT_SERVER || g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_DEMO)
+    if ((RenderDevice::m_bDungeon == 2
+        || RenderDevice::m_bDungeon == 3
+        || RenderDevice::m_bDungeon == 4
+        || !RenderDevice::m_bDungeon)
+        && g_pObjectManager->m_pCamera->m_fVerticalAngle > -0.69999999f)
     {
-        int nLen = (int)(pCamera->m_fSightLength + 1.0f);
-
-        if ((RenderDevice::m_bDungeon == 2
-            || RenderDevice::m_bDungeon == 3
-            || RenderDevice::m_bDungeon == 4
-            || !RenderDevice::m_bDungeon
-            || RenderDevice::m_bDungeon == 4)
-            && g_pObjectManager->m_pCamera->m_fVerticalAngle > -0.69999999f)
-        {
-            nLen = 13 + cameraTilePadding;
-        }
-
-        if (nLen < 6)
-            nLen = 6;
-
-        nLen += 2; //??? pqp
-
-        if ((int)vecCam.x >> 7 > 26
-            && (int)vecCam.x >> 7 < 31
-            && (int)vecCam.z >> 7 > 20
-            && (int)vecCam.z >> 7 < 25)
-        {
-            if (g_pObjectManager->m_pCamera->m_fVerticalAngle > -0.60000002f)
-            {
-                nLen += 10;
-            }
-            else if (g_pObjectManager->m_pCamera->m_fVerticalAngle > -0.66000003f)
-            {
-                nLen += 4;
-            }
-            else if (g_pObjectManager->m_pCamera->m_fVerticalAngle > -0.68000001f)
-            {
-                nLen += 3;
-            }
-        }
-        else if (g_pObjectManager->m_pCamera->m_fVerticalAngle > -0.60000002f)
-            nLen += 3;
-
-        float fcos = cosf(pCamera->m_fHorizonAngle);
-        float fsin = sinf(pCamera->m_fHorizonAngle);
-        nXList[0] = nCamPosX;
-        nYList[0] = nCamPosY;
-        nXList[1] = nCamPosX + (int)(nLen * fcos);
-        nYList[1] = nCamPosY + (int)(nLen * fsin);
-        nXList[2] = (nXList[1] + nCamPosX) / 2;
-        nYList[2] = (nYList[1] + nCamPosY) / 2;
-        nMinX = nXList[2] - nLen;
-        nMinY = nYList[2] - nLen;
-        nMaxX = nLen + nXList[2];
-        nMaxY = nLen + nYList[2];
+        nLen = 13 + cameraTilePadding;
     }
+
+    if (nLen < 6)
+        nLen = 6;
+
+    nLen += 2;
+
+    if ((int)vecCam.x >> 7 > 26
+        && (int)vecCam.x >> 7 < 31
+        && (int)vecCam.z >> 7 > 20
+        && (int)vecCam.z >> 7 < 25)
+    {
+        if (g_pObjectManager->m_pCamera->m_fVerticalAngle > -0.60000002f)
+        {
+            nLen += 10;
+        }
+        else if (g_pObjectManager->m_pCamera->m_fVerticalAngle > -0.66000003f)
+        {
+            nLen += 4;
+        }
+        else if (g_pObjectManager->m_pCamera->m_fVerticalAngle > -0.68000001f)
+        {
+            nLen += 3;
+        }
+    }
+    else if (g_pObjectManager->m_pCamera->m_fVerticalAngle > -0.60000002f)
+        nLen += 3;
+
+    // Draw through the outdoor fog before the edge of the tile window.
+    if (fieldScene && !RenderDevice::m_bDungeon && !pCamera->m_bInWater)
+        nLen = (std::max)(nLen, camera_zoom::OutdoorGroundRadius);
+
+    const int forwardX = nCamPosX + static_cast<int>(nLen * cosf(pCamera->m_fHorizonAngle));
+    const int forwardY = nCamPosY + static_cast<int>(nLen * sinf(pCamera->m_fHorizonAngle));
+    const int centerX = (forwardX + nCamPosX) / 2;
+    const int centerY = (forwardY + nCamPosY) / 2;
+    const int nMinX = centerX - nLen;
+    const int nMinY = centerY - nLen;
+    const int nMaxX = nLen + centerX;
+    const int nMaxY = nLen + centerY;
 
     const int firstX = (std::max)(nMinX, 0);
     const int lastX = (std::min)(nMaxX, terrain_tile_samples::kTilesPerSide);
@@ -201,15 +184,11 @@ int TMGround::Render()
 
                     if (vPosTransformed.z >= 0.0f && vPosTransformed.z < 1.0f)
                     {
-                        int vPosInX = (int)((((vPosTransformed.x + 1.0f) * (float)(g_pDevice->m_dwScreenWidth - g_pDevice->m_nWidthShift)) / 2.0f));
-                        int vPosInY = (int)((((-vPosTransformed.y + 1.0f) * (float)(g_pDevice->m_dwScreenHeight - g_pDevice->m_nWidthShift)) / 2.0f));
+                        const int vPosInX = static_cast<int>((vPosTransformed.x + 1.0f) * viewportWidth / 2.0f);
+                        const int vPosInY = static_cast<int>((1.0f - vPosTransformed.y) * viewportHeight / 2.0f);
 
-                        if ((float)vPosInX > (float)(-50.0f * RenderDevice::m_fWidthRatio)
-                            && ((float)(g_pDevice->m_dwScreenWidth - g_pDevice->m_nWidthShift)
-                                + (50.0f * RenderDevice::m_fWidthRatio)) > (float)vPosInX
-                            && (float)vPosInY > (float)(-50.0f * RenderDevice::m_fHeightRatio)
-                            && ((float)(g_pDevice->m_dwScreenHeight - g_pDevice->m_nHeightShift)
-                                + (50.0f * RenderDevice::m_fHeightRatio)) > (float)vPosInY)
+                        if (vPosInX > -horizontalMargin && vPosInX < viewportWidth + horizontalMargin
+                            && vPosInY > -verticalMargin && vPosInY < viewportHeight + verticalMargin)
                         {
                             bVisible = 1;
                             break;

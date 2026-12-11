@@ -26,6 +26,7 @@ struct FakeGrid
     static FakeItem* m_pLastMouseOverItem;
     static FakeItem* m_pLastAttachedItem;
     static FakeItem* m_pSellItem;
+    inline static short m_sLastMouseOverIndex = -1;
 };
 
 FakeItem* FakeGrid::m_pLastMouseOverItem = nullptr;
@@ -35,6 +36,9 @@ FakeItem* FakeGrid::m_pSellItem = nullptr;
 struct FakeCursor
 {
     FakeItem* m_pAttachedItem = nullptr;
+    bool pickup = true;
+    int detachCount = 0;
+    void DetachItem() { m_pAttachedItem = nullptr; pickup = false; ++detachCount; }
 };
 
 struct FakeOffer
@@ -95,9 +99,23 @@ int RunFieldActionSafetyTests(int& checks)
         field_time::After(0x00000020u, 0xFFFFFFF0u, 40u) &&
         !field_time::NotAfter(0x00000020u, 0xFFFFF000u, 1000u),
         "A03-04 attack gate uses elapsed ticks across wrap");
+    constexpr unsigned int previousAction = 0xFFFFFFF0u;
+    check(!field_time::After(previousAction + 1000u, previousAction, 1000) &&
+        field_time::After(previousAction + 1001u, previousAction, 1000) &&
+        !field_time::After(previousAction - 1u, previousAction, 1000),
+        "party casting waits beyond one second across wrap and backward resync");
+    check(field_time::Before(previousAction + 1999u, previousAction, 2000) &&
+        !field_time::Before(previousAction + 2000u, previousAction, 2000) &&
+        field_time::Before(previousAction - 1u, previousAction, 2000),
+        "trade confirmation opens at two seconds across wrap and waits through backward resync");
     check(field_interaction::PhysicalAttackTick(true, true, false, false, false,
         0x00000020u, 0xFFFFFFF0u) == field_interaction::PhysicalAttackAction::Wait,
         "A03-04 retained target waits only through its short retry interval");
+    check(field_interaction::PhysicalAttackTick(true, true, false, false, false, 9915, 10000) ==
+        field_interaction::PhysicalAttackAction::Wait &&
+        field_interaction::PhysicalAttackTick(true, true, false, false, false, 10201, 10000) ==
+        field_interaction::PhysicalAttackAction::Retry,
+        "a backward clock correction keeps a retained attack inside its retry interval");
 
     // A03-06: every untrusted Motion byte maps to an in-table reaction slot.
     bool allMotionIndicesInRange = true;
@@ -152,6 +170,38 @@ int RunFieldActionSafetyTests(int& checks)
     }
 
     // A04-05/A04-09: catalog and footprint inputs stay inside native arrays.
+    {
+        auto* item = new FakeItem{};
+        FakeCursor cursor{item};
+        FakeGrid::m_pLastMouseOverItem = FakeGrid::m_pLastAttachedItem = FakeGrid::m_pSellItem = item;
+        FakeGrid::m_sLastMouseOverIndex = 5;
+        const int before = FakeItem::destroyed;
+        grid_item_release::ReleaseAndDetach<FakeGrid>(item, &cursor);
+        check(!item && !FakeGrid::m_pLastMouseOverItem && !FakeGrid::m_pLastAttachedItem &&
+            !FakeGrid::m_pSellItem && FakeGrid::m_sLastMouseOverIndex == -1 &&
+            !cursor.m_pAttachedItem && !cursor.pickup && cursor.detachCount == 1 && FakeItem::destroyed == before + 1,
+            "B04b-04 deleting a mix clone clears its aliases, hover index and pickup cursor");
+        grid_item_release::ReleaseAndDetach<FakeGrid>(item, &cursor);
+        check(cursor.detachCount == 1 && FakeItem::destroyed == before + 1,
+            "B04b-04 repeated release of an empty slot has no interaction side effects");
+
+        auto* unrelated = new FakeItem{};
+        item = new FakeItem{};
+        cursor = FakeCursor{unrelated};
+        FakeGrid::m_pLastMouseOverItem = FakeGrid::m_pLastAttachedItem = FakeGrid::m_pSellItem = unrelated;
+        FakeGrid::m_sLastMouseOverIndex = 7;
+        grid_item_release::ReleaseAndDetach<FakeGrid>(item, &cursor);
+        check(!item && cursor.m_pAttachedItem == unrelated && cursor.pickup && cursor.detachCount == 0 &&
+            FakeGrid::m_pLastMouseOverItem == unrelated && FakeGrid::m_pLastAttachedItem == unrelated &&
+            FakeGrid::m_pSellItem == unrelated && FakeGrid::m_sLastMouseOverIndex == 7,
+            "B04b-04 mix cleanup preserves another item's hover, sale and cursor state");
+        grid_item_release::ReleaseAndDetach<FakeGrid>(unrelated, static_cast<FakeCursor*>(nullptr));
+        check(!unrelated && !FakeGrid::m_pLastMouseOverItem && !FakeGrid::m_pLastAttachedItem &&
+            !FakeGrid::m_pSellItem && FakeGrid::m_sLastMouseOverIndex == -1,
+            "B04b-04 clone cleanup also works without a cursor");
+    }
+
+    // A04-05/A04-09: catalog and footprint inputs stay inside native arrays.
     check(field_action::IsCatalogItem(1, 6500) &&
         field_action::IsCatalogItem(6499, 6500) &&
         !field_action::IsCatalogItem(0, 6500) &&
@@ -188,19 +238,28 @@ int RunFieldActionSafetyTests(int& checks)
         "A05-03 support targeting accepts players, party members and summons only");
 
     // A05-04: a completed route (-1) no longer blocks the auto-run toggle.
-    check(!field_action::AirMoveBlocksAutoRun(false, -1) &&
-        !field_action::AirMoveBlocksAutoRun(false, 0) &&
-        field_action::AirMoveBlocksAutoRun(true, -1) &&
-        field_action::AirMoveBlocksAutoRun(false, 1),
+    using air_move_motion::Phase;
+    check(!field_action::AirMoveBlocksAutoRun(false, Phase::Arrived) &&
+        !field_action::AirMoveBlocksAutoRun(false, Phase::Idle) &&
+        field_action::AirMoveBlocksAutoRun(true, Phase::Arrived) &&
+        field_action::AirMoveBlocksAutoRun(true, Phase::Idle) &&
+        field_action::AirMoveBlocksAutoRun(false, Phase::TakingOff) &&
+        field_action::AirMoveBlocksAutoRun(false, Phase::Cruising) &&
+        field_action::AirMoveBlocksAutoRun(false, Phase::Landing) &&
+        field_action::AirMoveBlocksAutoRun(false, Phase::Finishing),
         "A05-04 only active AirMove state blocks auto-run");
 
     // A05-07: manual reports are throttled; the longer automatic cadence remains.
     check(field_action::ShouldReportCastFailure(false, false, 500, 0) &&
         !field_action::ShouldReportCastFailure(false, true, 1499, 500) &&
         field_action::ShouldReportCastFailure(false, true, 1500, 500) &&
+        field_action::ShouldReportCastFailure(true, false, 500, 0) &&
         !field_action::ShouldReportCastFailure(true, true, 3499, 500) &&
         field_action::ShouldReportCastFailure(true, true, 3500, 500),
         "A05-07 repeated cast failures obey manual and automatic limits");
+    check(field_action::ShouldReportCastFailure(true, true, 1000, 0xFFFFF000u) &&
+        !field_action::ShouldReportCastFailure(true, true, 500, 0xFFFFFF00u),
+        "automatic cast failure cadence survives tick wraparound");
 
     // Guild mark transport must reject truncation, excess bytes and failed reads.
     {
@@ -280,6 +339,13 @@ int RunFieldActionSafetyTests(int& checks)
         false, false, true, true) &&
         !client_send_cadence::Allows(2004, 1005, false, false, true, true),
         "A03-08 tick wrap permits an attack, while send-time jitter can still reject it");
+    check(!client_send_cadence::Allows(9915, 10000, false, false, true, true) &&
+        !client_send_cadence::Allows(9915, 10000, true, true, false, false,
+            client_send_cadence::GroundActionInterval) &&
+        client_send_cadence::Allows(10101, 10000, true, true, false, false,
+            client_send_cadence::GroundActionInterval) &&
+        client_send_cadence::Allows(9915, 10000, false, false, false, false),
+        "send cadence survives a backward clock correction and keeps unrelated packets eligible");
 
     struct ValueItem { short index; unsigned char effects[6]; };
     SlotItemConfirmation<ValueItem> prompt;

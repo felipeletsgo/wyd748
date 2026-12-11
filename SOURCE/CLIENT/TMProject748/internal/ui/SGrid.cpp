@@ -15,7 +15,6 @@
 #include "ServerSaleQuote.h"
 #include "TMHuman.h"
 #include "../app/scenes/InventoryCellSlots.h"
-#include <memory>
 
 
 static_assert(EF_VOLATILE == native_sale_quote::VolatileEffect,
@@ -142,11 +141,7 @@ bool WYD748_IsCenteredSingleCellGrid(const TMEGRIDTYPE gridType)
 		|| gridType == TMEGRIDTYPE::GRID_TRADEMY2
 		|| gridType == TMEGRIDTYPE::GRID_ITEMMIX
 		|| gridType == TMEGRIDTYPE::GRID_ITEMMIX4
-		|| gridType == TMEGRIDTYPE::GRID_ITEMMIXRESULT
-		|| gridType == TMEGRIDTYPE::GRID_ITEMMIXNEED
-		|| gridType == TMEGRIDTYPE::GRID_MISSION_RESULT
-		|| gridType == TMEGRIDTYPE::GRID_MISSION_NEED
-		|| gridType == TMEGRIDTYPE::GRID_MISSION_NEEDLIST;
+		|| gridType == TMEGRIDTYPE::GRID_ITEMMIXRESULT;
 }
 
 static float WYD748_GetGridMeshScale(const SGridControlItem* item, const SGridControl* grid)
@@ -262,42 +257,18 @@ SGridControl::SGridControl(unsigned int inTextureSetIndex, int inRowGridCount, i
 	m_eItemType = type;
 	m_nRowGridCount = inRowGridCount;
 	m_nColumnGridCount = inColumnGridCount;
-	m_bDrawGrid = 0;
 	m_nNumItem = 0;
 	m_eGridType = TMEGRIDTYPE::GRID_DEFAULT;
 	m_dwMerchantID = 0;
-	m_dwLastBuyTime = 0;
 	m_GCEnable = GeomControl(RENDERCTRLTYPE::RENDER_IMAGE_STRETCH, -2, 0.0f, 0.0f, inWidth, inHeight, 0, 0xFFFF0000);
 	m_dwEnableColor = 0;
 
 	m_vecPickupedPos = IVector2(0, 0);
 	m_vecPickupedSize = IVector2(0, 0);
 
-	// Retain both array owners until allocation and initialization succeed.
-	std::unique_ptr<int[]> filled(new int[m_nColumnGridCount * m_nRowGridCount]);
-	std::unique_ptr<GeomControl[]> cells(new GeomControl[inColumnGridCount * inRowGridCount]);
-	m_pbFilled = filled.get();
-	m_GCGrid = cells.get();
-
-	if (m_GCGrid)
-	{
-		for (int i = 0; i < inColumnGridCount * inRowGridCount; ++i)
-		{
-			m_GCGrid[i].nTextureSetIndex = -489;
-			m_GCGrid[i].nTextureIndex = i;
-			m_GCGrid[i].nWidth = inWidth / (float)m_nColumnGridCount;
-			m_GCGrid[i].nHeight = inHeight / (float)m_nRowGridCount;
-			m_GCGrid[i].dwColor = -1;
-			m_GCGrid[i].eRenderType = RENDERCTRLTYPE::RENDER_IMAGE_STRETCH;
-		}
-	}
-
-	memset(m_pbFilled, 0, m_nColumnGridCount * sizeof(int) * m_nRowGridCount);
+	m_pbFilled = new int[m_nColumnGridCount * m_nRowGridCount]{};
 	memset(m_pItemList, 0, sizeof(m_pItemList));
 	m_nTradeMoney = 0;
-	m_dwLastSortTime = 0;
-	filled.release();
-	cells.release();
 }
 
 SGridControl::~SGridControl()
@@ -310,31 +281,10 @@ SGridControl::~SGridControl()
 	// release render nodes only while the owning 7.48 container still exists.
 	auto pControlContainer =
 		g_pCurrentScene != nullptr ? g_pCurrentScene->m_pControlContainer : nullptr;
-	if (pControlContainer)
-	{
-		if (m_bDrawGrid == 1)
-		{
-			for (int nY = 0; nY < m_nRowGridCount; ++nY)
-			{
-				for (int nX = 0; nX < m_nColumnGridCount; ++nX)
-				{
-					if (!m_pbFilled[nX + m_nColumnGridCount * nY]
-						&& m_GCGrid[nX + m_nColumnGridCount * nY].nLayer >= 0)
-					{
-						RemoveRenderControlItem(
-							pControlContainer->m_pDrawControl,
-							&m_GCGrid[nX + m_nColumnGridCount * nY],
-							m_GCGrid[nX + m_nColumnGridCount * nY].nLayer);
-					}
-				}
-			}
-		}
-		if (m_GCEnable.nLayer >= 0)
-			RemoveRenderControlItem(pControlContainer->m_pDrawControl, &m_GCEnable, m_GCEnable.nLayer);
-	}
+	if (pControlContainer && m_GCEnable.nLayer >= 0)
+		RemoveRenderControlItem(pControlContainer->m_pDrawControl, &m_GCEnable, m_GCEnable.nLayer);
 
 	SAFE_DELETE_ARRAY(m_pbFilled);
-	SAFE_DELETE_ARRAY(m_GCGrid);
 }
 
 void SGridControl::FrameMove2(stGeomList* pDrawList, TMVector2 ivParentPos, int inParentLayer, int nFlag)
@@ -344,26 +294,6 @@ void SGridControl::FrameMove2(stGeomList* pDrawList, TMVector2 ivParentPos, int 
 	if (m_GCPanel.nTextureSetIndex >= 0)
 		SPanel::FrameMove2(pDrawList, ivParentPos, inParentLayer, nFlag);
 
-	if (m_bDrawGrid == 1)
-	{
-		for (int nY = 0; nY < m_nRowGridCount; ++nY)
-		{
-			for (int nX = 0; nX < m_nColumnGridCount; ++nX)
-			{
-				if (m_pbFilled[nX + m_nColumnGridCount * nY])
-					continue;
-
-				m_GCGrid[nX + m_nColumnGridCount * nY].nPosX = (float)(ivParentPos.x + m_nPosX)
-					+ (float)((float)nX
-						* m_GCGrid[nX + m_nColumnGridCount * nY].nWidth);
-				m_GCGrid[nX + m_nColumnGridCount * nY].nPosY = (float)(ivParentPos.y + m_nPosY)
-					+ (float)((float)nY
-						* m_GCGrid[nX + m_nColumnGridCount * nY].nHeight);
-				m_GCGrid[nX + m_nColumnGridCount * nY].nLayer = inParentLayer;
-				AddRenderControlItem(pDrawList, &m_GCGrid[nX + m_nColumnGridCount * nY], inParentLayer);
-			}
-		}
-	}
 	if (m_eGridType == TMEGRIDTYPE::GRID_SKILLB)
 	{
 		for (int i = 0; i < m_nNumItem; ++i)
@@ -380,8 +310,8 @@ void SGridControl::FrameMove2(stGeomList* pDrawList, TMVector2 ivParentPos, int 
 			if (pGridCurrent->m_fTimer <= 0.0f || pGridCurrent->m_fTimer >= 1.0f)
 				continue;
 
-			pGridCurrent->m_GCEnable.nPosX = ivParentPos.x + m_nPosX + (float)((float)pGridCurrent->m_nCellIndexX * BASE_ScreenResize(m_GCGrid->nWidth));
-			pGridCurrent->m_GCEnable.nPosY = ivParentPos.y + m_nPosY + (float)((float)pGridCurrent->m_nCellIndexY * BASE_ScreenResize(m_GCGrid->nHeight));
+			pGridCurrent->m_GCEnable.nPosX = vecPos.x;
+			pGridCurrent->m_GCEnable.nPosY = vecPos.y;
 			pGridCurrent->m_GCEnable.nWidth = (float)((float)(24 * pGridCurrent->m_nCellWidth)
 				* RenderDevice::m_fUIScaleX)
 				* (float)(1.0f - pGridCurrent->m_fTimer);
@@ -477,23 +407,10 @@ void SGridControl::FrameMove2(stGeomList* pDrawList, TMVector2 ivParentPos, int 
 		if (pGridCurrent->m_GCObj.dwColor != 0xFFFF0000)
 			continue;
 
-		pGridCurrent->m_GCEnable.nPosX = (ivParentPos.x + m_nPosX)
-			+ (pGridCurrent->m_nCellIndexX * cellWidth);
-		pGridCurrent->m_GCEnable.nPosY = (ivParentPos.y + m_nPosY)
-			+ (pGridCurrent->m_nCellIndexY * cellHeight);
-
-		if (m_bDrawGrid)
-		{
-			// The blocked-item overlay must match the same one-cell rectangle used by
-			// rendering and hit-testing, not the unrelated legacy 35-pixel constant.
-			pGridCurrent->m_GCEnable.nWidth = cellWidth * pGridCurrent->m_nCellWidth;
-			pGridCurrent->m_GCEnable.nHeight = cellHeight * pGridCurrent->m_nCellHeight;
-		}
-		else
-		{
-			pGridCurrent->m_GCEnable.nWidth = (float)(SControl::m_nGridCellSize * pGridCurrent->m_nCellWidth);
-			pGridCurrent->m_GCEnable.nHeight = (float)(SControl::m_nGridCellSize * pGridCurrent->m_nCellHeight);
-		}
+		pGridCurrent->m_GCEnable.nPosX = vecItemOrigin.x;
+		pGridCurrent->m_GCEnable.nPosY = vecItemOrigin.y;
+		pGridCurrent->m_GCEnable.nWidth = cellWidth * pGridCurrent->m_nCellWidth;
+		pGridCurrent->m_GCEnable.nHeight = cellHeight * pGridCurrent->m_nCellHeight;
 
 		pGridCurrent->m_GCEnable.nLayer = inParentLayer;
 		pGridCurrent->m_GCEnable.dwColor = 0x33FF0000;
@@ -743,35 +660,19 @@ SGridControlItem* SGridControl::SelectItem(int inCellIndexX, int inCellIndexY)
 {
 	SGridControlItem* pItemReturn = nullptr;
 	if (m_eItemType == TMEITEMTYPE::ITEMTYPE_NONE
-		&& m_eGridType != TMEGRIDTYPE::GRID_TRADENONE
-		&& m_eGridType != TMEGRIDTYPE::GRID_TRADEOP
-		&& m_eGridType != TMEGRIDTYPE::GRID_TRADEMY
-		&& m_eGridType != TMEGRIDTYPE::GRID_TRADEMY2
-		&& m_eGridType != TMEGRIDTYPE::GRID_ITEMMIX
-		&& m_eGridType != TMEGRIDTYPE::GRID_ITEMMIX4
-		&& m_eGridType != TMEGRIDTYPE::GRID_ITEMMIXRESULT
-		&& m_eGridType != TMEGRIDTYPE::GRID_ITEMMIXNEED
-		&& m_eGridType != TMEGRIDTYPE::GRID_MISSION_RESULT
-		&& m_eGridType != TMEGRIDTYPE::GRID_MISSION_NEED
-		&& m_eGridType != TMEGRIDTYPE::GRID_MISSION_NEEDLIST)
+		&& !WYD748_IsCenteredSingleCellGrid(m_eGridType))
 	{
 		for (int i = 0; i < m_nNumItem; ++i)
 		{
 			auto pItem = m_pItemList[i];
-			if (m_pItemList[i]->PtInItem(inCellIndexX, inCellIndexY) == 1)
-			{
-				pItem->SelectThis(1);
+			if (!pItem)
+				continue;
+			if (pItem->PtInItem(inCellIndexX, inCellIndexY) == 1)
 				pItemReturn = pItem;
-			}
-			else
-				pItem->SelectThis(0);
 		}
 	}
-	else if (m_pItemList[0])
-	{
-		m_pItemList[0]->SelectThis(1);
+	else
 		pItemReturn = m_pItemList[0];
-	}
 
 	return pItemReturn;
 }
@@ -780,22 +681,14 @@ SGridControlItem* SGridControl::GetItem(int inCellIndexX, int inCellIndexY)
 {
 	SGridControlItem* pItemReturn = nullptr;
 	if (m_eItemType == TMEITEMTYPE::ITEMTYPE_NONE
-		&& m_eGridType != TMEGRIDTYPE::GRID_TRADENONE
-		&& m_eGridType != TMEGRIDTYPE::GRID_TRADEOP
-		&& m_eGridType != TMEGRIDTYPE::GRID_TRADEMY
-		&& m_eGridType != TMEGRIDTYPE::GRID_TRADEMY2
-		&& m_eGridType != TMEGRIDTYPE::GRID_ITEMMIX
-		&& m_eGridType != TMEGRIDTYPE::GRID_ITEMMIX4
-		&& m_eGridType != TMEGRIDTYPE::GRID_ITEMMIXRESULT
-		&& m_eGridType != TMEGRIDTYPE::GRID_ITEMMIXNEED
-		&& m_eGridType != TMEGRIDTYPE::GRID_MISSION_RESULT
-		&& m_eGridType != TMEGRIDTYPE::GRID_MISSION_NEED
-		&& m_eGridType != TMEGRIDTYPE::GRID_MISSION_NEEDLIST)
+		&& !WYD748_IsCenteredSingleCellGrid(m_eGridType))
 	{
 		for (int i = 0; i < m_nNumItem; ++i)
 		{
 			auto pItem = m_pItemList[i];
-			if (m_pItemList[i]->PtInItem(inCellIndexX, inCellIndexY) == 1)
+			if (!pItem)
+				continue;
+			if (pItem->PtInItem(inCellIndexX, inCellIndexY) == 1)
 			{
 				pItem->m_bOver = 1;
 				pItemReturn = pItem;
@@ -817,22 +710,14 @@ SGridControlItem* SGridControl::GetAtItem(int inCellIndexX, int inCellIndexY)
 {
 	SGridControlItem* pItemReturn = nullptr;
 	if (m_eItemType == TMEITEMTYPE::ITEMTYPE_NONE
-		&& m_eGridType != TMEGRIDTYPE::GRID_TRADENONE
-		&& m_eGridType != TMEGRIDTYPE::GRID_TRADEOP
-		&& m_eGridType != TMEGRIDTYPE::GRID_TRADEMY
-		&& m_eGridType != TMEGRIDTYPE::GRID_TRADEMY2
-		&& m_eGridType != TMEGRIDTYPE::GRID_ITEMMIX
-		&& m_eGridType != TMEGRIDTYPE::GRID_ITEMMIX4
-		&& m_eGridType != TMEGRIDTYPE::GRID_ITEMMIXRESULT
-		&& m_eGridType != TMEGRIDTYPE::GRID_ITEMMIXNEED
-		&& m_eGridType != TMEGRIDTYPE::GRID_MISSION_RESULT
-		&& m_eGridType != TMEGRIDTYPE::GRID_MISSION_NEED
-		&& m_eGridType != TMEGRIDTYPE::GRID_MISSION_NEEDLIST)
+		&& !WYD748_IsCenteredSingleCellGrid(m_eGridType))
 	{
 		for (int i = 0; i < m_nNumItem; ++i)
 		{
 			auto pItem = m_pItemList[i];
-			if (m_pItemList[i]->PtAtItem(inCellIndexX, inCellIndexY) == 1)
+			if (!pItem)
+				continue;
+			if (pItem->PtAtItem(inCellIndexX, inCellIndexY) == 1)
 			{
 				pItem->m_bOver = 1;
 				pItemReturn = pItem;
@@ -897,26 +782,11 @@ int SGridControl::SetItemOnGrid(STRUCT_ITEM* item, int CellIndexX, int CellIndex
 	if (item == nullptr)
 		return false;
 
-	auto setItem = new STRUCT_ITEM();
-
-	if (setItem)
-	{
-		memcpy(setItem, item, sizeof(STRUCT_ITEM));
-
-		auto pItem = new SGridControlItem(0, setItem, 0.0f, 0.0f);
-
-		if (pItem)
-		{
-			if (AddItem(pItem, CellIndexX, CellIndexY))
-				return true;
-			SAFE_DELETE(pItem);
-			return false;
-		}
-		SAFE_DELETE(setItem);
-	}
-
-	return false;
-
+	auto visual = WYD748_CopyGridItem(*item, 0.0f, 0.0f);
+	if (!AddItem(visual.get(), CellIndexX, CellIndexY))
+		return false;
+	visual.release();
+	return true;
 }
 
 short SGridControl::CheckPos(TMEITEMTYPE eType)
@@ -957,7 +827,6 @@ short SGridControl::CheckPos(TMEITEMTYPE eType)
 		return 16;
 	case TMEITEMTYPE::ITEMTYPE_NEWSLOT2:
 		return 17;
-		break;
 	}
 
 	return -1;

@@ -6,7 +6,6 @@
 #include "TMLog.h"
 #include "ObjectFileRecordLayout.h"
 #include <cmath>
-#include <memory>
 
 namespace {
 bool IsFogWater(const TMVector2& position)
@@ -27,8 +26,6 @@ TMSea::TMSea()
     : TMObject()
 {
 	m_dwObjType = 2;
-	m_nPickX = -1;
-	m_nPickY = -1;
 	m_fAngle = 0.0f;
 	m_bAlpha = 1;
 }

@@ -75,6 +75,17 @@ int RunFieldShortcutContractTests(int& checks)
             "potion accelerator retains the native alive gate");
     check(source_contract::InOrder(accel.find("OnKeyAuto('f', 0)"), accel.find("CurrentScore.CurHP > 0")),
         "F consumable retains its original dispatch position");
+    const auto keyDown = source_contract::Method(input, "int TMFieldScene::OnKeyDownEvent(unsigned int iKeyCode)");
+    const auto f11 = source_contract::From(keyDown, "if (iKeyCode == VK_F11)");
+    check(source_contract::Before(f11, "if (!item || !item->m_pItem || BASE_GetItemAbility(item->m_pItem, EF_VOLATILE) != 11)",
+            "m_stUseItem.SourPos = x + 9 * y;") &&
+        source_contract::Before(f11, "m_stUseItem.SourPos = x + 9 * y;", "m_pendingPortalItem.Capture(m_stUseItem.SourPos, item->m_pItem);") &&
+        source_contract::Lacks(f11, "carryPages"),
+        "F11 checks the item payload and captures the position on the single Carry grid");
+    const auto assignSkill = source_contract::Method(input, "int TMFieldScene::OnKeySkill(char iCharCode, int lParam)");
+    check(source_contract::Before(assignSkill, "m_pSkillSecGrid[i]", "if (m_pGridSkillBelt && PointInRect(") &&
+        source_contract::Lacks(assignSkill, "m_pSkillSecGrid2"),
+        "key assignment checks the bound class and special skill grids");
     const auto core = read("TMFieldScene.cpp");
     const auto frame = source_contract::Method(core, "int TMFieldScene::FrameMove(unsigned int dwServerTime)");
     check(!frame.empty() && frame.find("UpdateAutoRun();") != std::string::npos,

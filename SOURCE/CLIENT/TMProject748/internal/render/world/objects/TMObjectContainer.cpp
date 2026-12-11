@@ -30,9 +30,18 @@
 #include <cstddef>
 #include <memory>
 #include <type_traits>
+#include <unordered_map>
 
 namespace
 {
+	unsigned int GroundColorByte(float channel)
+	{
+		if (!(channel > 0.0f))
+			return 0;
+		// GetColor decodes terrain channels with a divisor of 256.
+		return channel >= 1.0f ? 255u : static_cast<unsigned int>(channel * 256.0f);
+	}
+
 	bool IsKefraPortalOpen()
 	{
 		return g_pCurrentScene && g_pCurrentScene->GetSceneType() == ESCENE_TYPE::ESCENE_FIELD &&
@@ -83,8 +92,38 @@ TMObjectContainer::~TMObjectContainer()
 
 int TMObjectContainer::Load(const char* szFileName)
 {
+	if (!g_pCurrentScene)
+		return 0;
+
+	const bool fieldScene = g_pCurrentScene->GetSceneType() == ESCENE_TYPE::ESCENE_FIELD;
+	std::unordered_map<unsigned int, TreeNode*> cells;
+	const auto addRegionObject = [this, fieldScene, &cells](TreeNode* object, unsigned int key)
+	{
+		if (!fieldScene)
+		{
+			AddChildWithKey(object, key);
+			return;
+		}
+
+		// A scenery object can skip its own draw without hiding its cell.
+		auto [entry, newCell] = cells.try_emplace(key, nullptr);
+		if (newCell)
+		{
+			auto* cell = new TreeNode(0);
+			entry->second = cell;
+			AddChild(cell, 0, key);
+			cell->AddChild(object, 0, key);
+		}
+		else
+		{
+			// Preserve draw order within the cell.
+			entry->second->m_pDown->SetNextNode(object);
+			object->m_dwID = 0;
+			object->m_dwKey = key;
+		}
+	};
+
 	perf_trace::ScopedLoad perfLoad(perf_trace::LoadKind::Objects, szFileName);
-	TMVector2 vecPosition;
 	float m_fOffsetX = 0.0f;
 	float m_fOffsetY = 0.0f;
 	int pos = 0;
@@ -194,7 +233,7 @@ int TMObjectContainer::Load(const char* szFileName)
 						((rand() % 10) * 0.2f) + fHeight,
 						m_fOffsetY + vecPosition.y + (((float)(rand() % 5)) * 0.1f));
 
-					AddChildWithKey(pFly[nFly], Key);
+					addRegionObject(pFly[nFly], Key);
 				}
 			}
 			continue;
@@ -216,7 +255,7 @@ int TMObjectContainer::Load(const char* szFileName)
 						((rand() % 10) * 0.2f) + fHeight,
 						m_fOffsetY + vecPosition.y + (((float)(rand() % 5)) * 0.1f));
 
-					AddChildWithKey(pFly[nFly], Key);
+					addRegionObject(pFly[nFly], Key);
 				}
 			}
 			continue;
@@ -242,7 +281,7 @@ int TMObjectContainer::Load(const char* szFileName)
 					pFly[nFly]->m_fParticleV = pFly[nFly]->m_fParticleV * 0.5f;
 					pFly[nFly]->m_fCircleSpeed = nFly + 8.0f;
 
-					AddChildWithKey(pFly[nFly], Key);
+					addRegionObject(pFly[nFly], Key);
 				}
 			}
 			continue;
@@ -269,7 +308,7 @@ int TMObjectContainer::Load(const char* szFileName)
 					pFly[nFly]->m_fParticleV = 5.0f;
 					pFly[nFly]->m_fCircleSpeed = nFly + 8.0f;
 
-					AddChildWithKey(pFly[nFly], Key);
+					addRegionObject(pFly[nFly], Key);
 				}
 			}
 			continue;
@@ -289,7 +328,7 @@ int TMObjectContainer::Load(const char* szFileName)
 						((float)(rand() % 10) * 0.02f) + fHeight,
 						m_fOffsetY + vecPosition.y + ((float)(rand() % 5) * 0.05f));
 
-					AddChildWithKey(pFish[nFish], Key);
+					addRegionObject(pFish[nFish], Key);
 				}
 			}
 			continue;
@@ -309,13 +348,16 @@ int TMObjectContainer::Load(const char* szFileName)
 						((float)(rand() % 10) * 0.02f) + fHeight,
 						m_fOffsetY + vecPosition.y + ((float)(rand() % 5) * 0.05f));
 
-					AddChildWithKey(pFish[nFish], Key);
+					addRegionObject(pFish[nFish], Key);
 				}
 			}
 			continue;
 		}
 		else if (dwObjType >= 311 && dwObjType <= 322)
 		{
+			if (!m_pGround)
+				continue;
+
 			TMLeaf* pLeaf = new TMLeaf(dwObjType);
 
 			if (pLeaf != nullptr)
@@ -564,10 +606,10 @@ int TMObjectContainer::Load(const char* szFileName)
 
 				WydColorValue GCol = g_pCurrentScene->GroundGetColor(TMVector2(m_fOffsetX + vecPosition.x, m_fOffsetY + vecPosition.y));
 
-				unsigned int dwGA = (unsigned int)(GCol.a * 256.0f) & 0xFF;
-				unsigned int dwGR = (unsigned int)(GCol.r * 256.0f) & 0xFF;
-				unsigned int dwGG = (unsigned int)(GCol.g * 256.0f) & 0xFF;
-				unsigned int dwGB = (unsigned int)(GCol.b * 256.0f) & 0xFF;
+				unsigned int dwGA = GroundColorByte(GCol.a);
+				unsigned int dwGR = GroundColorByte(GCol.r);
+				unsigned int dwGG = GroundColorByte(GCol.g);
+				unsigned int dwGB = GroundColorByte(GCol.b);
 				unsigned int dwCA = (col[nTexIndex][0] & 0xFF000000) >> 24;
 				unsigned int dwCR = ((unsigned int)0xFF0000 & col[nTexIndex][0]) >> 16;
 				unsigned int dwCG = (col[nTexIndex][0] & 0xFF00) >> 8;
@@ -849,8 +891,6 @@ int TMObjectContainer::Load(const char* szFileName)
 		{
 			if (g_pCurrentScene != nullptr)
 			{
-				float fGroundHeight = static_cast<float>(g_pCurrentScene->GroundGetMask(TMVector2(m_fOffsetX + vecPosition.x, m_fOffsetY + vecPosition.y)));
-
 				TMEffectMesh* pChild = new TMEffectMesh(dwObjType, 0xAAAAAAAA, fAngle - 1.5707964f, 0);
 				if (pChild)
 				{
@@ -998,7 +1038,7 @@ int TMObjectContainer::Load(const char* szFileName)
 
 		m_pObjectList[m_nObjectIndex]->RegisterMask(m_pGround, vecPosition.x, vecPosition.y);
 
-		AddChildWithKey(m_pObjectList[m_nObjectIndex], Key);
+		addRegionObject(m_pObjectList[m_nObjectIndex], Key);
 	}
 
 	return 1;

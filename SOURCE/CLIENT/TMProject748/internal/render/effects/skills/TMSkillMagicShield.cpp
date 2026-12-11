@@ -4,6 +4,7 @@
 #include "TMHuman.h"
 #include "TMGlobal.h"
 #include "TMMesh.h"
+#include <algorithm>
 #include <optional>
 #include "../../d3d11/FrameRenderer11.h"
 
@@ -103,12 +104,26 @@ int TMSkillMagicShield::Render()
 
 int TMSkillMagicShield::IsVisible()
 {
-	auto pMesh = g_pMeshManager->GetCommonMeshData(704, 1, 180000u);
-
-	if (pMesh)
-		m_fRadius = pMesh->m_fRadius;
-	else
-		m_fRadius = 1.0f;
+	m_fRadius = 1.0f;
+	if (m_nType == 4)
+	{
+		const bool mounted = m_pOwner && m_pOwner->m_dwObjType == 3 &&
+			static_cast<TMHuman*>(m_pOwner)->m_cMount == 1;
+		const float scale = mounted ? 1.0f : m_fCancelScale;
+		const float drawOffset = fabsf((m_fVectorH + 0.6f) * scale) + 0.5f;
+		for (const int meshIndex : {501, 502})
+		{
+			if (const auto* mesh = g_pMeshManager->GetCommonMeshData(meshIndex, 1, 180000u))
+			{
+				const float meshScale = (std::max)(fabsf(1.3f * scale), fabsf(mesh->m_fScaleV));
+				// Bound the rotated mesh and its offset from the effect origin.
+				const float radius = sqrtf(3.0f) * mesh->m_fRadius * meshScale + drawOffset;
+				m_fRadius = (std::max)(m_fRadius, radius);
+			}
+		}
+	}
+	else if (const auto* mesh = g_pMeshManager->GetCommonMeshData(704, 1, 180000u))
+		m_fRadius = mesh->m_fRadius;
 
 	return TMEffect::IsVisible();
 }
@@ -125,9 +140,6 @@ int TMSkillMagicShield::FrameMove(unsigned int dwServerTime)
 {
 	if (!m_bView)
 		return 1;
-
-	if (!UpdateVisibility())
-		return 0;
 
 	m_fProgress = static_cast<float>(static_cast<int>(g_pTimerManager->GetServerTime() - m_dwStartTime)) / static_cast<float>(m_dwVisibleTime);
 
@@ -153,43 +165,27 @@ int TMSkillMagicShield::FrameMove(unsigned int dwServerTime)
 			m_vecPosition = { m_pOwner->m_vecPosition.x, m_pOwner->m_fHeight, m_pOwner->m_vecPosition.y };
 	}
 
-	IsVisible();
+	float fDif = fabsf(sinf(m_fProgress * WydToRadian(180)));
+	if (m_nType == 2)
+		m_vecPosition.y = m_vecPosition.y - 0.30000001f;
 
-	if (m_fProgress <= 1.0f)
-	{
-		float fDif = fabsf(sinf(m_fProgress * WydToRadian(180)));
+	if (m_nType == 3)
+		m_vecPosition.y = m_vecPosition.y + fDif;
 
-		if (m_nType == 2)
-			m_vecPosition.y = m_vecPosition.y - 0.30000001f;
+	if (!UpdateVisibility())
+		return 0;
 
-		if (m_nType == 3)
-			m_vecPosition.y = m_vecPosition.y + fDif;
+	const bool cancellation = m_nType == 4;
+	if (cancellation)
+		fDif *= 0.5f;
 
-		if (m_nType == 4)
-			fDif *= 0.5f;
-
-		// Both meshes are shared with other shields and TMEffectCharge, so
-		// Render applies this instance's color just before its own draws.
-		if (m_nType == 4)
-		{
-			auto dwA = static_cast<unsigned int>(static_cast<float>(m_dwA) * fDif) << 24;
-			auto dwR = static_cast<unsigned int>(static_cast<float>(m_dwR) * fDif) << 16;
-			auto dwG = static_cast<unsigned int>(static_cast<float>(m_dwG) * fDif) << 8;
-			auto dwB = static_cast<unsigned int>(static_cast<float>(m_dwB) * fDif);
-
-			m_dwMeshColor = dwB | dwG | dwR | dwA;
-		}
-		else
-		{
-			auto dwR = static_cast<unsigned int>(static_cast<float>(m_dwR) * fDif) << 16;
-			auto dwG = static_cast<unsigned int>(static_cast<float>(m_dwG) * fDif) << 8;
-			auto dwB = static_cast<unsigned int>(static_cast<float>(m_dwB) * fDif);
-
-			m_dwMeshColor = dwB | dwG | dwR;
-		}
-
-		m_fAngle = (float)(m_fProgress * WydToRadian(180)) * 2.0f;
-	}
+	// Render applies the instance color without changing the cached meshes.
+	const auto dwA = cancellation ? static_cast<unsigned int>(static_cast<float>(m_dwA) * fDif) << 24 : 0u;
+	const auto dwR = static_cast<unsigned int>(static_cast<float>(m_dwR) * fDif) << 16;
+	const auto dwG = static_cast<unsigned int>(static_cast<float>(m_dwG) * fDif) << 8;
+	const auto dwB = static_cast<unsigned int>(static_cast<float>(m_dwB) * fDif);
+	m_dwMeshColor = dwB | dwG | dwR | dwA;
+	m_fAngle = (float)(m_fProgress * WydToRadian(180)) * 2.0f;
 
 	return 1;
 }

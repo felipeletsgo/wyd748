@@ -10,6 +10,7 @@
 #include "TMHuman.h"
 #include "ClientDiagnostics.h"
 #include "ItemEffect.h"
+#include "FieldActionPolicy.h"
 #include "../../wire/CombineCompleteContract.h"
 #include "../../ui/NativeAylinPreview.h"
 #include "../../ui/OdinComposition.h"
@@ -138,9 +139,7 @@ void TMFieldScene::ClearNativeMix(int mixIndex, bool keepPanelState)
 
 		auto mixGrid = GetNativeMixGrid(mixIndex, slot);
 		auto stagedItem = mixGrid ? mixGrid->PickupItem(0, 0) : nullptr;
-		if (g_pCursor && g_pCursor->m_pAttachedItem == stagedItem)
-			g_pCursor->m_pAttachedItem = nullptr;
-		SAFE_DELETE(stagedItem);
+		grid_item_release::ReleaseAndDetach<SGridControl>(stagedItem, g_pCursor);
 	}
 
 	ResetNativeMixPacket(mixIndex);
@@ -212,9 +211,7 @@ void TMFieldScene::RefreshNativeMixPreview()
 		if (!grid)
 			continue;
 		auto preview = grid->PickupItem(0, 0);
-		if (g_pCursor && g_pCursor->m_pAttachedItem == preview)
-			g_pCursor->m_pAttachedItem = nullptr;
-		SAFE_DELETE(preview);
+		grid_item_release::ReleaseAndDetach<SGridControl>(preview, g_pCursor);
 	}
 
 	auto panel = GetNativeMixPanel(2);
@@ -497,8 +494,10 @@ int TMFieldScene::TryRemoveNativeMixItem(SGridControl* mixGrid)
 				return 1;
 
 			auto packet = GetNativeMixPacket(mixIndex);
+			if (!packet)
+				return 1;
 			auto stagedItem = mixGrid->PickupItem(0, 0);
-			if (!stagedItem || !packet)
+			if (!stagedItem)
 				return 1;
 
 			const int carrySlot = packet->CarryPos[slot];
@@ -514,9 +513,7 @@ int TMFieldScene::TryRemoveNativeMixItem(SGridControl* mixGrid)
 			}
 			memset(&packet->Item[slot], 0, sizeof(packet->Item[slot]));
 			packet->CarryPos[slot] = -1;
-			if (g_pCursor && g_pCursor->m_pAttachedItem == stagedItem)
-				g_pCursor->m_pAttachedItem = nullptr;
-			SAFE_DELETE(stagedItem);
+			grid_item_release::ReleaseAndDetach<SGridControl>(stagedItem, g_pCursor);
 			if (mixIndex == 2)
 				RefreshNativeMixPreview();
 			return 1;
@@ -530,7 +527,6 @@ int TMFieldScene::NativeMixIndexForControl(unsigned int controlID)
 {
 	switch (controlID)
 	{
-	case B_ITEMMIX_RUN:
 	case TMB_ITEMMIX_RUN: return 1;
 	case TMB_ITEMMIX2_RUN: return 2;
 	case TMB_ITEMMIX3_RUN: return 3;
@@ -615,18 +611,12 @@ int TMFieldScene::MouseClick_MixNPC(TMHuman* pOver)
 		return true;
 	};
 
-	// FUN_0045ee28 (native NPC click router) checks these routes in this exact
-	// order, reading the chunk from m_pGround->m_vecOffsetIndex. Head alone is not
-	// sufficient because 7.48 deliberately reuses Lindy/Odin and Tiny/Ehre skins.
+	// Keep the supported FUN_0045ee28 routes in native order. The chunk
+	// distinguishes artisans that share a head, such as Lindy and Odin.
 	if (pOver->m_sHeadIndex == 67 && chunkX == 13 && chunkY == 13)
 	{
 		g_nCombineMode = 0;
 		return toggleMix(5) ? 1 : 0; // Lindy
-	}
-	if (pOver->m_sHeadIndex == 67 && chunkX == 28 && chunkY == 24 && pOver->m_dwID != 1033)
-	{
-		g_nCombineMode = 1;
-		return toggleMix(5) ? 1 : 0; // dormant stock 0x2C4 mode
 	}
 	if (pOver->m_sHeadIndex == 54 && chunkX == 19 && chunkY == 13)
 	{

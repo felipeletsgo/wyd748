@@ -29,7 +29,6 @@ public:
     int m_nTextureIndex;
     float m_fAxisAngle;
     int m_nFade;
-    int m_bSlope;
     float m_fLocalHeight;
     float m_fProgress;
     unsigned int m_dwA;

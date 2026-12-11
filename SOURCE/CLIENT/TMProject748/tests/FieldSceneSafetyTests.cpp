@@ -51,7 +51,7 @@ int RunSceneFrameTransitionTests(int& checks)
         source_contract::InOrder(replaced, stop) && source_contract::InOrder(stop, child);
     const bool skipsReplacementEffects = source_contract::Before(frame,
         "if (g_pCurrentScene == pRootNode && g_pDevice->m_bShowEffects)",
-        "EffectFrameMove(pRootNode->m_pEffectContainer, dwServerTime);");
+        "CountActiveEffects(pRootNode->m_pEffectContainer);");
 
     checks += 2;
     if (!stopsRetiredTraversal)
@@ -77,6 +77,24 @@ int RunFieldSceneSafetyTests(int& checks)
         humanUiSource.find("if (MountIndex >= 3980 && MountIndex <= 3999)") == std::string::npos &&
         humanUiSource.find("m_pMountHPBar->SetVisible(1);") != std::string::npos,
         "premium no-life mounts keep the mount HUD bar visible for the full projection");
+    const auto mountHud = source_contract::Method(humanUiSource,
+        "static void UpdateMountHudVisibility(const TMHuman& human, TMFieldScene& scene)");
+    const auto nameLabel = source_contract::Method(humanUiSource, "void TMHuman::LabelPosition()");
+    const auto commonLabel = source_contract::Method(humanUiSource, "void TMHuman::LabelPosition2()");
+    const char* updateMountHud = "UpdateMountHudVisibility(*this, *pFScene);";
+    check(source_contract::Before(mountHud, "if (scene.m_pMyHuman != &human)", "scene.m_pMHPBar->SetVisible(visible);") &&
+        source_contract::Before(mountHud, "if (scene.m_pMyHuman != &human)", "scene.m_pMHPBarT->SetVisible(visible);") &&
+        nameLabel.find(updateMountHud) != std::string::npos && commonLabel.find(updateMountHud) != std::string::npos,
+        "B09#02 both label paths use the owner gate before changing optional mount HUD visibility");
+    const auto materialize = source_contract::Method(Source(
+        "SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanAppearance.cpp"),
+        "void TMHuman::SetPacketMOBItem(STRUCT_MOB* pMobData)");
+    check(source_contract::Before(materialize, "GetSceneType() == ESCENE_TYPE::ESCENE_FIELD",
+        "g_pCurrentScene->m_pMyHuman == this)") &&
+        source_contract::Before(materialize, "g_pCurrentScene->m_pMyHuman == this)",
+            "pFScene = static_cast<TMFieldScene*>(g_pCurrentScene);") &&
+        source_contract::Lacks(materialize, "(TMFieldScene*)g_pCurrentScene"),
+        "B08#02 equipment materialization accesses field mount HUD only for its owner");
     const auto humanAppearanceSource = Source(
         "SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanAppearance.cpp");
     check(!humanAppearanceSource.empty() &&
@@ -158,10 +176,11 @@ int RunFieldSceneSafetyTests(int& checks)
 
     // A06-08: an oversized rectangle is clipped while preserving grid phase.
     const auto span = env_effect_area::Clip(-1000, INT_MAX, 4, 1920, 2176);
-    check(span.first >= 1920 && span.end == 2176 && (span.first + 1000) % 4 == 0 &&
-        env_effect_area::Count(span, 4) <= 64 &&
-        env_effect_area::Count(env_effect_area::Clip(2200, 3000, 4, 1920, 2176), 4) == 0,
-        "A06-08 allocation counts stay bounded by the visible height window");
+    const auto offscreen = env_effect_area::Clip(2200, 3000, 4, 1920, 2176);
+    const auto offset = env_effect_area::Clip(-999, INT_MAX, 4, 1920, 2176);
+    check(span.first == 1920 && span.end == 2176 && offscreen.first == offscreen.end &&
+        offset.first == 1921 && offset.end == 2176,
+        "A06-08 effect spans preserve phase, skip offscreen areas, and stay in the height window");
 
     // A07-07: a short line must not expose bytes from a previous long line.
     char line[64] = "FFFFFF example\n";
@@ -283,7 +302,8 @@ int RunFieldSceneSafetyTests(int& checks)
     const auto equipment = packets.find("ClearOutOfCatalog(g_pObjectManager->m_stMobData.Equip", snapshot);
     const auto carry = packets.find("ClearOutOfCatalog(g_pObjectManager->m_stMobData.Carry", snapshot);
     const auto transition = packets.find("TM_FIELD_STATE", snapshot);
-    check(snapshot != std::string::npos && equipment < transition && carry < transition,
+    check(source_contract::InOrder(snapshot, equipment) && source_contract::InOrder(snapshot, carry) &&
+        source_contract::InOrder(equipment, transition) && source_contract::InOrder(carry, transition),
         "A09-10 login clears invalid catalog indices before entering the field");
     const auto confirm = source_contract::Method(packets, "void TMSelectCharScene::HandleCharacterLogin(char* buf)");
     const auto input = source_contract::Method(selectionInput,
@@ -303,10 +323,10 @@ int RunFieldSceneSafetyTests(int& checks)
     check(source_contract::Before(rejected, "if (m_pendingLogin)", "m_pendingLogin.reset();") &&
         source_contract::Before(rejected, "m_pendingLogin.reset();", "ShowCharacterOperationMessage(21);"),
         "G01 a character entry rejection settles only a pending selection");
-    const auto deleted = packets.find("void TMSelectCharScene::HandleCharacterDeleted");
-    check(packets.find("m_cCharacterSlot = -1", deleted) < packets.find("OnControlEvent(4616", deleted),
-        "A07-05 deletion clears selection before the controls and models reload");
     const auto deleteReply = source_contract::Method(packets, "void TMSelectCharScene::HandleCharacterDeleted(char* buf)");
+    check(source_contract::Before(deleteReply, "m_cCharacterSlot = -1;", "OnControlEvent(4616, 0);") &&
+        source_contract::Before(deleteReply, "OnControlEvent(4616, 0);", "ReloadCharList(RELOAD_CHARLIST_TYPE::DELETE_CHARACTER);"),
+        "A07-05 deletion clears selection before the controls and models reload");
     check(!deleteReply.empty() && deleteReply.find("m_pendingLogin") == std::string::npos,
         "DA-01 a deletion reply leaves entry pending until its own result arrives");
     const auto scene = Source("SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldScene.cpp");
@@ -315,6 +335,10 @@ int RunFieldSceneSafetyTests(int& checks)
     const auto goldEdit = source_contract::From(fieldControl, "if (idwControlID == E_INPUT_GOLD)");
     check(source_contract::Before(goldEdit, "if (idwEvent != 0", "OnControlEvent(B_IG_OK, 0)"),
         "G08 only the Enter event from the gold editor can confirm");
+    const auto summonPrompt = source_contract::From(fieldControl, "if (idwControlID == TMB_HELP_SUMMON)");
+    check(source_contract::Before(summonPrompt, "bounded_text::Format(szStr, g_pMessageStringTable[228], m_szSummoner)",
+        "m_pMessageBox->SetMessage(szStr, 228u, g_pMessageStringTable[229])"),
+        "B02#06 the summon prompt formats the name within its destination");
 
     const auto fieldChat = Source("SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneChat.cpp");
     const auto humanPackets = Source("SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanPackets.cpp");
@@ -431,7 +455,7 @@ int RunFieldSceneSafetyTests(int& checks)
         "int bMoving, TMHuman* pTarget, skill_request::Invocation invocation)");
     const auto cannonCase = cannonSkill.find("case 97:");
     const auto cannonBlockEnd = cannonCase != std::string::npos
-        ? cannonSkill.find("if (m_pMyHuman->m_eMotion", cannonCase) : std::string::npos;
+        ? cannonSkill.find("if ((unsigned char)cSkillIndex >= 248)", cannonCase) : std::string::npos;
     const auto cannonBlock = cannonCase != std::string::npos && cannonBlockEnd != std::string::npos
         ? cannonSkill.substr(cannonCase, cannonBlockEnd - cannonCase) : std::string{};
     check(!cannonBlock.empty() && cannonBlock.find("if (!bFind)") != std::string::npos &&
@@ -452,62 +476,100 @@ int RunFieldSceneSafetyTests(int& checks)
         missingMeshBody.find("return;") == std::string::npos,
         "weapon posture remains catalog-driven when the empty-hand mesh is unavailable");
 
-    const auto portal = scene.find("ExtractedFlow TMFieldScene::OnPortalButton");
-    const auto nextMethod = scene.find("int TMFieldScene::OnCharEvent", portal);
-    const auto portalBody = scene.substr(portal, nextMethod - portal);
-    check(portal != std::string::npos && nextMethod != std::string::npos &&
-        portalBody.find("PickupItem") == std::string::npos &&
-        portalBody.find("BASE_SetItemAmount") == std::string::npos,
+    const auto portalBody = source_contract::Method(scene,
+        "ExtractedFlow TMFieldScene::OnPortalButton(int& extractedResult)");
+    check(source_contract::Lacks(portalBody, "PickupItem") &&
+        source_contract::Lacks(portalBody, "BASE_SetItemAmount"),
         "A02-08 opening a portal countdown cannot consume an inventory item");
-    const auto delayedUse = scene.find("m_pendingPortalItem.Take(slot,");
-    check(delayedUse != std::string::npos &&
-        scene.find("SendOneMessage((char*)&m_stUseItem", delayedUse) <
-        scene.find("BASE_SetItemAmount", delayedUse),
-        "A02-08 delayed consumption follows snapshot validation and queue acceptance");
+    const auto world = Source("SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneWorld.cpp");
+    const auto portalList = source_contract::Method(world, "void TMFieldScene::SetVisiblePotal(int bShow, int nPos)");
+    const auto listLoad = portalList.find("LoadMsgText2(");
+    check(listLoad != std::string::npos && portalList.find("LoadMsgText2(", listLoad + 1) == std::string::npos &&
+        source_contract::Before(portalList, "if (bShow)", "LoadMsgText2(m_pPotalList, \"UI\\\\PotalPos.txt\", 10 * nPos, 10 * (nPos + 1) - 1);") &&
+        source_contract::Before(portalList, "nPos >= 0 && nPos <= 5 ? 310 + nPos : 310", "g_pMessageStringTable[titleRow]"),
+        "portal selection loads one ten-row page and keeps the caption fallback");
+    const auto delayedUse = source_contract::Method(scene, "int TMFieldScene::TimeDelay(unsigned int dwServerTime)");
+    const auto acceptedSummon = source_contract::From(delayedUse, "m_cLastRelo == 1)");
+    check(source_contract::Before(acceptedSummon, "bounded_text::Copy(stMsgImp.String, m_szSummoner, sizeof(m_szSummoner))",
+        "SendPacket(") && source_contract::Lacks(acceptedSummon, "sprintf(stMsgImp.String,"),
+        "B02#06 summon acceptance bounds the name before sending the whisper");
+    const auto portalUse = source_contract::From(delayedUse, "const int slot = m_stUseItem.SourPos;");
+    const auto snapshotCheck = portalUse.find("m_pendingPortalItem.Take(slot,");
+    const auto queueUse = portalUse.find("SendOneMessage((char*)&m_stUseItem, sizeof(m_stUseItem))");
+    check(source_contract::InOrder(snapshotCheck, queueUse) &&
+        source_contract::InOrder(queueUse, portalUse.find("m_dwUseItemTime = dwServerTime;")) &&
+        source_contract::Lacks(portalUse, "BASE_SetItemAmount("),
+        "A02-08 delayed portal use validates the snapshot and queues the request without a local decrement");
 
-    // Audit reproducer source gates (opt-in enforcement via WYD_ASSERT_PENDING_FIXES=1;
-    // verified against Native 7.48 WYD.exe decompilation before applying production fixes).
     const auto sgrid = Source("SOURCE/CLIENT/TMProject748/internal/ui/SGrid.cpp");
     const auto sgridInput = Source("SOURCE/CLIENT/TMProject748/internal/ui/SGridInput.cpp");
     const auto sgridTooltip = Source("SOURCE/CLIENT/TMProject748/internal/ui/SGridTooltip.cpp");
+    const auto equipQueries = Source("SOURCE/CLIENT/TMProject748/internal/core/BasedefItems.cpp");
+    const auto equipAllowed = source_contract::Method(equipQueries,
+        "int BASE_CanEquip(STRUCT_ITEM* item, STRUCT_SCORE* score, int Pos, int Class, STRUCT_ITEM* pBaseEquip, int OriginalFace, bool hasSoulLimitSkill)");
+    const auto equipReq = source_contract::Method(equipQueries,
+        "int BASE_CanEquip_RecvRes(STRUCT_REQ* req, STRUCT_ITEM* item, STRUCT_SCORE* score, int Pos, int Class, STRUCT_ITEM* pBaseEquip, int OriginalFace, bool hasSoulLimitSkill)");
+    const auto tooltipReq = source_contract::From(sgridTooltip, "BASE_CanEquip_RecvRes(");
+    const char* transCheck = "MeetsItemTransformation(BASE_GetItemAbility(item, EF_TRANS), trans, hasSoulLimitSkill)";
+    check(source_contract::Before(equipAllowed, transCheck, "BASE_GetItemAbility(item, EF_CLASS)") &&
+        source_contract::Before(source_contract::From(equipReq, "req->Class = 1;"), transCheck, "req->Class = 0;") &&
+        source_contract::Before(tooltipReq, "pMobData->HasSoulSkill());", "req.Class ?"),
+        "B05#04 the tooltip and equip action share the transformation and Soul Limit checks");
     const auto sgridCommerce = Source("SOURCE/CLIENT/TMProject748/internal/ui/SGridCommerce.cpp");
     const auto baseScene = Source("SOURCE/CLIENT/TMProject748/internal/app/scenes/TMScene.cpp");
-    const auto eventsScene = Source("SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneEvents.cpp");
     const auto nellWindow = Source("SOURCE/CLIENT/TMProject748/internal/platform/windows/PremiumNellWindow.cpp");
-    const auto renderDevice = Source("SOURCE/CLIENT/TMProject748/internal/platform/windows/RenderDevice.cpp");
-    check(!sgrid.empty() && !sgridInput.empty() && !sgridTooltip.empty() && !sgridCommerce.empty() &&
-        !baseScene.empty() && !eventsScene.empty() && !nellWindow.empty() && !renderDevice.empty(),
-        "audit reproducer source targets exist in TMProject748");
-    char* pendingFixesEnv = nullptr;
-    std::size_t pendingFixesLen = 0;
-    const bool assertPendingFixes = _dupenv_s(&pendingFixesEnv, &pendingFixesLen, "WYD_ASSERT_PENDING_FIXES") == 0 &&
-        pendingFixesEnv != nullptr && std::strcmp(pendingFixesEnv, "1") == 0;
-    std::free(pendingFixesEnv);
-    if (assertPendingFixes) {
-        const std::string unguardedSlot = "Equip[g_pObjectManager->m_cCharacterSlot][0]";
-        check(source_contract::Lacks(sgrid, unguardedSlot) &&
-            source_contract::Lacks(sgridInput, unguardedSlot) &&
-            source_contract::Lacks(sgridTooltip, unguardedSlot),
-            "AUDIT-CPP-01 SGrid never indexes m_stSelCharData.Equip[m_cCharacterSlot] without selection_slot::IsValid");
-        const auto smsBody = source_contract::Method(baseScene, "void TMScene::ShowSmsMessage(MSG_MessagePanel*& pMsgPanel)");
-        check(!smsBody.empty() && smsBody.find("break;") != std::string::npos,
-            "AUDIT-CPP-02 TMScene::ShowSmsMessage breaks after writing one m_stMemo slot (native FUN_0049889a:352)");
-        const auto dtorBody = source_contract::Method(scene, "TMFieldScene::~TMFieldScene()");
-        check(dtorBody.find("i < 100") != std::string::npos || dtorBody.find("std::size(g_pObjectManager->m_stMemo)") != std::string::npos,
-            "AUDIT-CPP-03 ~TMFieldScene bounds m_stMemo copy to 100 entries");
-        check(source_contract::Lacks(scene, "text[strlen(str2) + 1]"),
-            "AUDIT-CPP-04 subcreate (m_nCoinMsgType==8) does not overwrite stMessageWhisper.String with whisper-history slicing");
-        const auto expMsgBody = source_contract::Method(eventsScene, "int TMFieldScene::OnPacketSendExpMsg(MSG_Exp_MsgPanel* pStd)");
-        check(source_contract::Lacks(expMsgBody, "pEdit->SetText"),
-            "AUDIT-CPP-05 OnPacketSendExpMsg (0x5000) does not wipe active chat input or focus");
-        check(source_contract::Lacks(sgridInput, "m_bEncrypt = 1") &&
-            source_contract::From(sgridCommerce, "m_nCoinMsgType = 4").find("m_nMaxStringLen = 10") != std::string::npos,
-            "AUDIT-CPP-06 TME_INPUT_GOLD resets m_nMaxStringLen for AutoTrade pricing and avoids sticky m_bEncrypt");
-        const auto webMsgBody = source_contract::From(nellWindow, "add_WebMessageReceived");
-        check(webMsgBody.find("L\"data:text/html") != std::string::npos,
-            "AUDIT-CPP-07 PremiumNellWindow WebMessage origin check permits local data: navigation");
-        check(source_contract::Lacks(renderDevice, "//InitPixelShader();"),
-            "AUDIT-CPP-08 RenderDevice restores pixel shaders after Direct3D9 device reset");
-    }
+    const auto split = source_contract::Method(sgridInput,
+        "ExtractedFlow SGridControl::OnShiftLeftButtonDown(int& bPtInRect, int& nCellX, int& nCellY, TMFieldScene*& pFScene, int& extractedResult)");
+    check(split.find("coin_input::kMaxWireAmountDigits") != std::string::npos &&
+        source_contract::Lacks(split, "m_bEncrypt") &&
+        source_contract::From(sgridCommerce, "m_nCoinMsgType = 4").find("m_nMaxStringLen = 10") != std::string::npos,
+        "B17#05 Carry split and Auto Trade set the shared numeric prompt size");
+    const auto gridRightClick = source_contract::Method(sgridInput,
+        "void SGridControl::RButton(int nCellX, int nCellY, int bPtInRect)");
+    check(gridRightClick.find("field_time::Before(dwServerTime, lastSkill, 1000)") != std::string::npos &&
+        gridRightClick.find("field_time::Before(dwServerTime, lastAttack, 1000)") != std::string::npos &&
+        source_contract::Lacks(gridRightClick, "stAttackLocal.Header.ID ="),
+        "B17#07 right click uses elapsed time and retains the queued caster ID");
+    const std::string unguardedSlot = "Equip[g_pObjectManager->m_cCharacterSlot][0]";
+    check(source_contract::Lacks(sgrid, unguardedSlot) &&
+        source_contract::Lacks(sgridInput, unguardedSlot) &&
+        source_contract::Lacks(sgridTooltip, unguardedSlot),
+        "AUDIT-CPP-01 grid paths avoid the unchecked selected equipment slot");
+    const auto baseIngress = source_contract::Method(baseScene, "int TMScene::OnPacketEvent(unsigned int dwCode, char* pSBuffer)");
+    check(source_contract::Lacks(baseScene, "ShowSmsMessage(") &&
+        source_contract::Before(baseIngress, "MSG_BillingNotice_Opcode", "return OnMessagePanelPacket(pStd);") &&
+        source_contract::Before(baseIngress, "return OnMessagePanelPacket(pStd);", "OnShoutMessage(pStd, extractedResult)"),
+        "retired SMS leaves billing, timed notices and shout dispatch in order");
+    const auto serverSelection = Source("SOURCE/CLIENT/TMProject748/internal/app/scenes/TMSelectServerScene.cpp");
+    const auto selectionInit = source_contract::Method(serverSelection, "int TMSelectServerScene::InitializeScene()");
+    check(source_contract::Lacks(serverSelection, "Game_grade") &&
+        source_contract::Before(selectionInit, "m_pLogoPanels[0]->SetVisible(1);", "m_pLogoPanels[1]->SetVisible(1);") &&
+        source_contract::Lacks(serverSelection, "ResetDemoPlayer(") &&
+        source_contract::Before(selectionInit, "GroundNewAttach(EDirection::EDIR_RIGHT);",
+            "ReadCameraPos(\"UI\\\\DemoCamAction4\");") &&
+        source_contract::Before(selectionInit, "ReadCameraPos(\"UI\\\\DemoCamAction4\");",
+            "m_dwStartCamTime = g_pTimerManager->GetServerTime();"),
+        "server selection shows its logos and starts the live camera without the unused rating splash");
+    const auto objectManager = Source("SOURCE/CLIENT/TMProject748/internal/core/ObjectManager.cpp");
+    const auto sceneSwitch = source_contract::Method(objectManager, "void ObjectManager::SetCurrentState(TM_GAME_STATE ieNewState)");
+    check(source_contract::Lacks(sceneSwitch, "TM_DEMO_STATE") &&
+        source_contract::Before(sceneSwitch, "new TMFieldScene()", "pScene->InitializeScene()") &&
+        source_contract::Before(sceneSwitch, "new TMSelectCharScene()", "pScene->InitializeScene()") &&
+        source_contract::Before(sceneSwitch, "new TMSelectServerScene()", "pScene->InitializeScene()"),
+        "scene switching keeps the three supported factories and their initialization");
+    const auto dtorBody = source_contract::Method(scene, "TMFieldScene::~TMFieldScene()");
+    check(source_contract::Before(dtorBody, "i < static_cast<int>(std::size(g_pObjectManager->m_stMemo))",
+        "auto& memo = g_pObjectManager->m_stMemo[i]"),
+        "AUDIT-CPP-03 field teardown bounds the memo copy to the destination extent");
+    const auto promotion = source_contract::From(scene, "MSG_MessageWhisper stMessageWhisper{};");
+    check(source_contract::Before(promotion, "guild_prompt::CopyPromotionTarget(stMessageWhisper.String, targetName, inputText)",
+        "SendOneMessage((char*)&stMessageWhisper, sizeof(stMessageWhisper))") &&
+        source_contract::Lacks(scene, "text[strlen(str2) + 1]"),
+        "AUDIT-CPP-04 subcreate sends the validated promotion target");
+    const auto webMessage = source_contract::From(nellWindow, "add_WebMessageReceived");
+    check(source_contract::Before(webMessage, "wcscmp(source, L\"about:blank\")", "if (!trusted ||") &&
+        source_contract::Before(webMessage, "if (!trusted ||", "const Action action = ParseAction(message);") &&
+        source_contract::Before(webMessage, "const Action action = ParseAction(message);", "NavigateToString(html.c_str())"),
+        "AUDIT-CPP-07 the local WebView document origin is checked before action parsing");
     return failures;
 }

@@ -19,6 +19,10 @@ Implementation: `SOURCE/SERVER/internal/game/ground_rules.go`, `world.go`
 - **Player drop:** the item lands on the cell the client reports when that
   cell is walkable and within 2 cells of the server position (the server
   position trails the visual route); otherwise on the server position.
+- **Client drop timing.** The first valid request can send at any tick.
+  The field scene waits more than 1,000 ms after each send attempt.
+  A fresh field scene starts without a recorded attempt. The elapsed-time
+  check handles tick wrap and small backward clock corrections.
 - **Placement:** every ground item (player drop, monster loot with a full
   inventory, instance and Uxmal rewards) uses the free-cell search above. When
   all nine cells hold items, the drop is refused ("There is no room to drop

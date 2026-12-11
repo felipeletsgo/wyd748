@@ -10,6 +10,15 @@ rewritten by the tool, this introduction is kept.
 2026-11-01 update: improvement C-06 removed eight unused placeholder headers
 and their project entries. The inventory below remains the earlier audit snapshot.
 
+2026-12-09 update: the Water macro and its HUD dependency were retired.
+[Current disposition](../bug-register.md#b0610-the-water-macro-has-no-producer)
+
+2026-12-09 update: the unused demo scene and its project entries were removed.
+[Current scene disposition](../bug-register.md#b0109-the-demo-scene-has-no-transition)
+
+2026-12-10 update: the unused `NewClientB.h` placeholder and its project
+entries were removed. [Current window disposition](../bug-register.md#b0118-unused-window-setup-and-write-only-fields)
+
 ## Method
 
 1. **Linker reachability (authoritative for out-of-line code).** A Debug build
@@ -58,6 +67,8 @@ python .agents/research/dead-code-map.py --build --tsv .agents/research/client74
   `HudController::Object_World.inventarioGrid`. The last one is read by the
   water-scroll macro (`MacroLevel.cpp`) and fed by opcode 0x755, which the
   server never sends: the whole macro path is dead.
+- **RPS follow-up, 2026-12-09.** The RPS members and whisper callbacks
+  were removed after checking both shipped field layouts. [Bug record](../bug-register.md#field-control-and-guild-menu-follow-up-2026-12-09)
 - **Receive handlers for opcodes nobody sends** (10): 0x1CF/0x1D0/0x301 (RMB
   cash and shop), 0x457 (tower war), 0x755 (water macro), 0x2132 (play info),
   0x5000 (EXP message panel), 0x7DB (China playtime), 0xBFF (encode) and
@@ -309,8 +320,8 @@ A member never named outside its declaration, or a pointer the product reads but
 | `SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldScene.h` | `TMFieldScene` | `m_pBtnBoardModify` | never used |
 | `SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldScene.h` | `TMFieldScene` | `m_pBtnBoardSaveGM` | never used |
 | `SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldScene.h` | `TMFieldScene` | `m_pBtnWrite` | never used |
-| `SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldScene.h` | `TMFieldScene` | `m_pRPSGamePanel` | pointer never assigned |
-| `SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldScene.h` | `TMFieldScene` | `m_pRPSGamePaper` | never used |
+| `SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldScene.h` | `TMFieldScene` | `m_pRPSGamePanel` | removed 2026-12-09 |
+| `SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldScene.h` | `TMFieldScene` | `m_pRPSGamePaper` | removed 2026-12-09 |
 | `SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldScene.h` | `TMFieldScene` | `m_pAffect_Btn` | never used |
 | `SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldScene.h` | `TMFieldScene` | `m_pAffectL` | never used |
 | `SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldScene.h` | `TMFieldScene` | `m_pBTNgoldINVENT` | never used |

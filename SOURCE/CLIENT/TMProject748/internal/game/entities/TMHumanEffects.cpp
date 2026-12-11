@@ -44,9 +44,17 @@
 #include "TMSkillThunderBolt.h"
 #include "TMEffectDust.h"
 #include "HumanVisualPolicy.h"
+#include "EntitySafetyPolicy.h"
+#include "../../render/effects/core/EffectTiming.h"
 
 namespace
 {
+void SetEffectSkinScale(TMEffectSkinMesh& effect, float scale)
+{
+    if (effect.m_pSkinMesh)
+        effect.m_pSkinMesh->m_vScale = {scale, scale, scale};
+}
+
 // UpdateHiddenEffects and the chat Effects toggles only clear m_bShow. Restore
 // it when their condition ends; persistent members are not recreated.
 void RestoreShownEffects(TMHuman& human, bool buffsHidden)
@@ -79,7 +87,6 @@ void RestoreShownEffects(TMHuman& human, bool buffsHidden)
     Show(human.m_pLightenStorm[1]);
     Show(human.m_pAurora);
     Show(human.m_pSkillAmp);
-    Show(human.m_pChargeEnergy);
     Show(human.m_pCriticalArmor);
     for (int i = 0; i < 2; ++i)
     {
@@ -388,20 +395,18 @@ void TMHuman::FrameMoveEffect(unsigned int dwServerTime)
             m_pLightenStorm[1]->m_bShow = 0;
         if (m_pSkillAmp)
             m_pSkillAmp->m_bShow = 0;
-        if (m_pChargeEnergy)
-            m_pChargeEnergy->m_bShow = 0;
         if (m_pSoul[0])
             m_pSoul[0]->m_bShow = 0;
         if (m_pSoul[1])
             m_pSoul[1]->m_bShow = 0;
-        if (m_pSkinMesh->m_pSwingEffect[0])
+        if (m_pSkinMesh && m_pSkinMesh->m_pSwingEffect[0])
         {
             m_pSkinMesh->m_pSwingEffect[0]->m_nHandEffect = 0;
             m_pSkinMesh->m_pSwingEffect[0]->m_cArmorClass = 0;
             m_pSkinMesh->m_pSwingEffect[0]->m_bEnchant = 0;
             m_pSkinMesh->m_pSwingEffect[0]->m_cGoldPiece = 0;
         }
-        if (m_pSkinMesh->m_pSwingEffect[1])
+        if (m_pSkinMesh && m_pSkinMesh->m_pSwingEffect[1])
         {
             m_pSkinMesh->m_pSwingEffect[1]->m_nHandEffect = 0;
             m_pSkinMesh->m_pSwingEffect[1]->m_cArmorClass = 0;
@@ -410,7 +415,7 @@ void TMHuman::FrameMoveEffect(unsigned int dwServerTime)
         }
     }
 
-    if (m_stEffectEvent.dwTime && dwServerTime > m_stEffectEvent.dwTime)
+    if (effect_timing::DeadlinePassed(dwServerTime, m_stEffectEvent.deadline))
     {
         PlayEffectEvent(dwServerTime, pScene);
     }
@@ -454,7 +459,7 @@ void TMHuman::FrameMoveEffect(unsigned int dwServerTime)
                 }
                 if (m_pLightenStorm[i])
                 {
-                    m_pLightenStorm[i]->m_fAxisAngle = (((float)((dwServerTime - m_pLightenStorm[i]->m_dwCreateTime) % 1000) * WydToRadian(360)) / 1000.0f) + (float)i;
+                    m_pLightenStorm[i]->m_fAxisAngle = (((float)(m_pLightenStorm[i]->AnimationAgeAt(dwServerTime) % 1000) * WydToRadian(360)) / 1000.0f) + (float)i;
                     m_pLightenStorm[i]->m_vecPosition = { m_vecPosition.x + 0.5f, m_fHeight + 1.8f, m_vecPosition.y + 0.5f };
                 }
             }
@@ -644,14 +649,16 @@ void TMHuman::FrameMoveEffect(unsigned int dwServerTime)
         pEffect->m_fStartAngle = m_fAngle;
         pEffect->m_fAngle = pEffect->m_fStartAngle;
         pEffect->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
-        pEffect->m_pSkinMesh->SetAnimation(afterimage_clip::Body(g_MobAniTable, MeshManager::m_sAnimationArray,
-            m_nSkinMeshType, m_nWeaponTypeIndex, (int)m_eMotion));
-        if (mount && pEffect->m_pSkinMesh)
+        if (auto* skin = pEffect->m_pSkinMesh)
         {
-            pEffect->m_pSkinMesh->SetAnimation(g_MobAniTable[m_nMountSkinMeshType].dwAniTable[3]);
+            skin->SetAnimation(afterimage_clip::Body(g_MobAniTable, MeshManager::m_sAnimationArray,
+                m_nSkinMeshType, m_nWeaponTypeIndex, (int)m_eMotion));
+            if (mount)
+                skin->SetAnimation(g_MobAniTable[m_nMountSkinMeshType].dwAniTable[3]);
+            if (const auto* source = mount ? mount : m_pSkinMesh)
+                skin->m_dwFPS = source->m_dwFPS;
         }
 
-        pEffect->m_pSkinMesh->m_dwFPS = mount ? mount->m_dwFPS : m_pSkinMesh->m_dwFPS;
         pEffect->m_nMotionType = 0;
         g_pCurrentScene->m_pEffectContainer->AddChild(pEffect);
         m_dwDodgeTime = dwServerTime;
@@ -709,7 +716,7 @@ void TMHuman::FrameMoveEffect(unsigned int dwServerTime)
         m_pShadow = nullptr;
     }
 
-    if ((m_nClass != 8 || m_cCoinArmor != 1) && m_nClass == 8 && m_pEyeFire[0])
+    if (m_nClass == 8 && m_cCoinArmor != 1 && m_pEyeFire[0])
     {
         for (int i = 0; i < 7; ++i)
         {
@@ -868,9 +875,7 @@ void TMHuman::FrameMoveEffect(unsigned int dwServerTime)
         m_pProtector->m_stLookInfo.Skin0 = 0;
         m_pProtector->InitObject(0);
         m_pProtector->m_dwLifeTime = 0;
-        m_pProtector->m_pSkinMesh->m_vScale.x = 0.5f;
-        m_pProtector->m_pSkinMesh->m_vScale.y = 0.5f;
-        m_pProtector->m_pSkinMesh->m_vScale.z = 0.5f;
+        SetEffectSkinScale(*m_pProtector, 0.5f);
         m_pProtector->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
         m_pProtector->m_StartColor.r = 1.0f;
         m_pProtector->m_StartColor.g = 1.0f;
@@ -992,9 +997,7 @@ void TMHuman::FrameMoveEffect(unsigned int dwServerTime)
             m_pFamiliar->m_stLookInfo.Skin0 = 0;
             m_pFamiliar->InitObject(0);
             m_pFamiliar->m_dwLifeTime = 0;
-            m_pFamiliar->m_pSkinMesh->m_vScale.x = 0.090000004f;
-            m_pFamiliar->m_pSkinMesh->m_vScale.y = 0.090000004f;
-            m_pFamiliar->m_pSkinMesh->m_vScale.z = 0.090000004f;
+            SetEffectSkinScale(*m_pFamiliar, 0.090000004f);
             m_pFamiliar->m_efAlphaType = EEFFECT_ALPHATYPE::EF_DEFAULT;
             m_pFamiliar->m_StartColor.r = 1.0f;
             m_pFamiliar->m_StartColor.g = 1.0f;
@@ -1020,9 +1023,7 @@ void TMHuman::FrameMoveEffect(unsigned int dwServerTime)
             m_pFamiliar->m_stLookInfo.Skin0 = 0;
             m_pFamiliar->InitObject(0);
             m_pFamiliar->m_dwLifeTime = 0;
-            m_pFamiliar->m_pSkinMesh->m_vScale.x = 1.2f;
-            m_pFamiliar->m_pSkinMesh->m_vScale.y = 1.2f;
-            m_pFamiliar->m_pSkinMesh->m_vScale.z = 1.2f;
+            SetEffectSkinScale(*m_pFamiliar, 1.2f);
             m_pFamiliar->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
             m_pFamiliar->m_StartColor.r = 1.0f;
             m_pFamiliar->m_StartColor.g = 1.0f;
@@ -1048,9 +1049,7 @@ void TMHuman::FrameMoveEffect(unsigned int dwServerTime)
             m_pFamiliar->m_stLookInfo.Skin0 = 0;
             m_pFamiliar->InitObject(0);
             m_pFamiliar->m_dwLifeTime = 0;
-            m_pFamiliar->m_pSkinMesh->m_vScale.x = 1.0f;
-            m_pFamiliar->m_pSkinMesh->m_vScale.y = 1.0f;
-            m_pFamiliar->m_pSkinMesh->m_vScale.z = 1.0f;
+            SetEffectSkinScale(*m_pFamiliar, 1.0f);
             m_pFamiliar->m_efAlphaType = EEFFECT_ALPHATYPE::EF_DEFAULT;
             m_pFamiliar->m_StartColor.r = 1.0f;
             m_pFamiliar->m_StartColor.g = 1.0f;
@@ -1104,9 +1103,7 @@ void TMHuman::FrameMoveEffect(unsigned int dwServerTime)
             }
             m_pFamiliar->InitObject(0);
             m_pFamiliar->m_dwLifeTime = 0;
-            m_pFamiliar->m_pSkinMesh->m_vScale.x = 1.0f;
-            m_pFamiliar->m_pSkinMesh->m_vScale.y = 1.0f;
-            m_pFamiliar->m_pSkinMesh->m_vScale.z = 1.0f;
+            SetEffectSkinScale(*m_pFamiliar, 1.0f);
             m_pFamiliar->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
             m_pFamiliar->m_StartColor.r = 1.0f;
             m_pFamiliar->m_StartColor.g = 1.0f;
@@ -1175,7 +1172,7 @@ void TMHuman::FrameMoveEffect(unsigned int dwServerTime)
                 pEffect->m_pSkinMesh->SetAnimation(afterimage_clip::Body(g_MobAniTable, MeshManager::m_sAnimationArray,
                     m_nSkinMeshType, m_nWeaponTypeIndex, (int)m_eMotion));
         }
-        if (pEffect->m_pSkinMesh)
+        if (pEffect->m_pSkinMesh && m_pSkinMesh)
             pEffect->m_pSkinMesh->m_dwFPS = m_pSkinMesh->m_dwFPS;
         pEffect->m_nMotionType = 0;
 
@@ -1201,10 +1198,9 @@ void TMHuman::FrameMoveEffect(unsigned int dwServerTime)
         m_dwAvatarEffTime = g_pTimerManager->GetServerTime();
     }
 
-    if (m_bStartAvatarEffect == 1 && m_cAvatar == 1 && dwServerTime > m_dwAvatarEffTime + 1250)
+    if (m_bStartAvatarEffect == 1 && m_cAvatar == 1 && human_timer::Elapsed(dwServerTime, m_dwAvatarEffTime, 1250))
     {
         TMVector3 vPos{ m_vecPosition.x, m_fHeight + 2.0f, m_vecPosition.y };
-        int nCls = m_sHeadIndex / 10;
         for (int i = 0; i < 3; ++i)
         {
             auto pEffect1 = new TMEffectBillBoard(
@@ -1260,19 +1256,15 @@ ExtractedFlow TMHuman::UpdateHiddenEffects()
             m_pbomb->m_bShow = 0;
         if (m_pLifeDrain)
             m_pLifeDrain->m_bShow = 0;
-        if (m_pChargeEnergy)
-            m_pChargeEnergy->m_bShow = 0;
         if (m_pCriticalArmor)
             m_pCriticalArmor->m_bShow = 0;
-        if (m_pSoul[0])
+        for (int i = 0; i < 2; ++i)
         {
-            m_pSoul[0]->m_pBillBoard->m_bShow = 0;
-            m_pSoul[0]->m_bShow = 0;
-        }
-        if (m_pSoul[1])
-        {
-            m_pSoul[1]->m_pBillBoard->m_bShow = 0;
-            m_pSoul[1]->m_bShow = 0;
+            if (!m_pSoul[i])
+                continue;
+            if (m_pSoul[i]->m_pBillBoard)
+                m_pSoul[i]->m_pBillBoard->m_bShow = 0;
+            m_pSoul[i]->m_bShow = 0;
         }
         for (int i = 0; i < 7; ++i)
         {
@@ -1288,7 +1280,7 @@ ExtractedFlow TMHuman::UpdateHiddenEffects()
             if (m_pImmunity[i])
                 m_pImmunity[i]->m_bShow = 0;
         }
-        if (m_pSkinMesh->m_pSwingEffect[0])
+        if (m_pSkinMesh && m_pSkinMesh->m_pSwingEffect[0])
         {
             m_pSkinMesh->m_pSwingEffect[0]->m_nHandEffect = 0;
             m_pSkinMesh->m_pSwingEffect[0]->m_cFireEffect = 0;
@@ -1298,7 +1290,7 @@ ExtractedFlow TMHuman::UpdateHiddenEffects()
             m_pSkinMesh->m_pSwingEffect[0]->m_bEnchant = 0;
             m_pSkinMesh->m_pSwingEffect[0]->m_cGoldPiece = 0;
         }
-        if (m_pSkinMesh->m_pSwingEffect[1])
+        if (m_pSkinMesh && m_pSkinMesh->m_pSwingEffect[1])
         {
             m_pSkinMesh->m_pSwingEffect[1]->m_nHandEffect = 0;
             m_pSkinMesh->m_pSwingEffect[1]->m_cFireEffect = 0;
@@ -1316,17 +1308,17 @@ ExtractedFlow TMHuman::UpdateHiddenEffects()
 // Extracted from TMHuman::FrameMoveEffect; behavior is unchanged.
 void TMHuman::PlayEffectEvent(unsigned int& dwServerTime, TMFieldScene*& pScene)
 {
-        float fWantAngle = atan2f(m_stEffectEvent.vecTo.x - m_vecPosition.x, m_stEffectEvent.vecTo.z - m_vecPosition.y) + WydToRadian(90);
         // Native 7.48 also dispatches ground casts (pTarget == nullptr).
         // Keep their skill ID: vecTo carries the destination without an actor.
 
         // Remote actors' effects must not change the local player's skill timers.
         if (this == pScene->m_pMyHuman && m_stEffectEvent.sEffectIndex >= 0 && m_stEffectEvent.sEffectIndex < 248)
         {
-            if (!pScene->m_dwSkillLastTime[m_stEffectEvent.sEffectIndex] || pScene->m_dwSkillLastTime[m_stEffectEvent.sEffectIndex] >= m_stEffectEvent.dwTime)
-                pScene->m_dwSkillLastTime[m_stEffectEvent.sEffectIndex] = dwServerTime;
+            auto& lastCast = pScene->m_dwSkillLastTime[m_stEffectEvent.sEffectIndex];
+            if (!lastCast || effect_timing::HasStarted(lastCast, *m_stEffectEvent.deadline))
+                lastCast = dwServerTime;
             else
-                m_stEffectEvent.dwTime = pScene->m_dwSkillLastTime[m_stEffectEvent.sEffectIndex];
+                m_stEffectEvent.deadline = lastCast;
         }
         if (m_stEffectEvent.sEffectIndex >= 0 && m_stEffectEvent.sEffectIndex < 96 ||
             m_stEffectEvent.sEffectIndex >= 151 && m_stEffectEvent.sEffectIndex <= 153 ||
@@ -1379,7 +1371,6 @@ void TMHuman::PlayEffectEvent(unsigned int& dwServerTime, TMFieldScene*& pScene)
             }
             else if (m_stEffectEvent.sEffectIndex == 9)
             {
-                auto vecPos = vecStart;
                 auto pSpeedUp = new TMSkillSpeedUp(vecStart, 0);
                 g_pCurrentScene->m_pEffectContainer->AddChild(pSpeedUp);
             }
@@ -1484,7 +1475,7 @@ void TMHuman::PlayEffectEvent(unsigned int& dwServerTime, TMFieldScene*& pScene)
                         if (pEffect->m_pSkinMesh2)
                             pEffect->m_pSkinMesh2->SetAnimation(g_MobAniTable[pEffect->m_nSkinMeshType2].dwAniTable[24]);
                     }
-                    else
+                    else if (pEffect->m_pSkinMesh)
                         pEffect->m_pSkinMesh->SetAnimation(g_MobAniTable[pEffect->m_nSkinMeshType].dwAniTable[0]);
 
                     pEffect->m_fStartAngle = m_stEffectEvent.pTarget->m_fAngle;
@@ -1522,13 +1513,7 @@ void TMHuman::PlayEffectEvent(unsigned int& dwServerTime, TMFieldScene*& pScene)
             }
             else if (m_stEffectEvent.sEffectIndex == 27 || m_stEffectEvent.sEffectIndex == 29)
             {
-                int Type = 0;
-                if (m_stEffectEvent.sEffectIndex == 27)
-                    Type = 3;
-                if (m_stEffectEvent.sEffectIndex == 29)
-                    Type = 4;
-
-                auto pHeal = new TMSkillHeal(vecDest, 0, 0);
+                auto pHeal = new TMSkillHeal(vecDest, 0, nullptr);
                 g_pCurrentScene->m_pEffectContainer->AddChild(pHeal);
             }
             else if (m_stEffectEvent.sEffectIndex == 31)
@@ -1583,7 +1568,7 @@ void TMHuman::PlayEffectEvent(unsigned int& dwServerTime, TMFieldScene*& pScene)
                         if (pEffect->m_pSkinMesh2)
                             pEffect->m_pSkinMesh2->SetAnimation(g_MobAniTable[pEffect->m_nSkinMeshType2].dwAniTable[24]);
                     }
-                    else
+                    else if (pEffect->m_pSkinMesh)
                         pEffect->m_pSkinMesh->SetAnimation(g_MobAniTable[pEffect->m_nSkinMeshType].dwAniTable[0]);
 
                     pEffect->m_fStartAngle = m_stEffectEvent.pTarget->m_fAngle;
@@ -1605,8 +1590,6 @@ void TMHuman::PlayEffectEvent(unsigned int& dwServerTime, TMFieldScene*& pScene)
             }
             else if (m_stEffectEvent.sEffectIndex == 37)
             {
-                TMEffectBillBoard* pLightenStorm[2]{};
-
                 float fScale = 1.0f;
                 if (m_cMount == 1)
                     fScale = 1.3f;
@@ -1614,29 +1597,15 @@ void TMHuman::PlayEffectEvent(unsigned int& dwServerTime, TMFieldScene*& pScene)
                 for (int i = 0; i < 2; i++)
                 {
                     float fRand = (float)(rand() % 5);
-                    if (!pLightenStorm[i])
-                    {
-                        pLightenStorm[i] = new TMEffectBillBoard(109,
-                            0,
-                            (((0.2f * fRand) + 1.0f) * fScale) - ((float)i * 0.4f),
-                            (((0.2f * fRand) + 1.0f) * fScale) - ((float)i * 0.4f),
-                            (((0.2f * fRand) + 1.0f) * fScale) - ((float)i * 0.4f),
-                            0.0f,
-                            8,
-                            80);
-
-                        pLightenStorm[i]->SetColor(0xFFFFDD00);
-                        pLightenStorm[i]->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
-                        pLightenStorm[i]->m_nFade = 0;
-                        pLightenStorm[i]->m_dwLifeTime = 2000;
-                        g_pCurrentScene->m_pEffectContainer->AddChild(pLightenStorm[i]);
-                    }
-
-                    if (pLightenStorm[i])
-                    {
-                        pLightenStorm[i]->m_fAxisAngle = (((float)((dwServerTime - pLightenStorm[i]->m_dwCreateTime) % 1000) * WydToRadian(360)) / 1000.0f) + (float)i;
-                        pLightenStorm[i]->m_vecPosition = { m_vecPosition.x + 0.5f, m_fHeight + 1.8f, m_vecPosition.y + 0.5f };
-                    }
+                    const float stormScale = (((0.2f * fRand) + 1.0f) * fScale) - ((float)i * 0.4f);
+                    auto* storm = new TMEffectBillBoard(109, 0, stormScale, stormScale, stormScale, 0.0f, 8, 80);
+                    storm->SetColor(0xFFFFDD00);
+                    storm->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
+                    storm->m_nFade = 0;
+                    storm->m_dwLifeTime = 2000;
+                    g_pCurrentScene->m_pEffectContainer->AddChild(storm);
+                    storm->m_fAxisAngle = (((float)(storm->AnimationAgeAt(dwServerTime) % 1000) * WydToRadian(360)) / 1000.0f) + (float)i;
+                    storm->m_vecPosition = { m_vecPosition.x + 0.5f, m_fHeight + 1.8f, m_vecPosition.y + 0.5f };
 
                     auto pEffect = new TMEffectBillBoard(109,
                         500,
@@ -1650,7 +1619,7 @@ void TMHuman::PlayEffectEvent(unsigned int& dwServerTime, TMFieldScene*& pScene)
                     pEffect->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
                     pEffect->m_nFade = 1;
                     pEffect->m_dwLifeTime = 2000;
-                    pEffect->m_fAxisAngle = (((float)((dwServerTime - pEffect->m_dwCreateTime) % 1000) * WydToRadian(360)) / 1000.0f);
+                    pEffect->m_fAxisAngle = (((float)(pEffect->AnimationAgeAt(dwServerTime) % 1000) * WydToRadian(360)) / 1000.0f);
                     pEffect->m_vecPosition = { m_vecPosition.x + 0.5f, m_fHeight + 1.8f, m_vecPosition.y + 0.5f };
                     pEffect->m_pOwner = this;
                     g_pCurrentScene->m_pEffectContainer->AddChild(pEffect);
@@ -1781,9 +1750,7 @@ void TMHuman::PlayEffectEvent(unsigned int& dwServerTime, TMFieldScene*& pScene)
                     pEffect->m_stLookInfo.Skin1 = 1;
                     pEffect->m_stLookInfo.Skin0 = 1;
                     pEffect->InitObject(0);
-                    pEffect->m_pSkinMesh->m_vScale.x = 0.4f;
-                    pEffect->m_pSkinMesh->m_vScale.y = 0.4f;
-                    pEffect->m_pSkinMesh->m_vScale.z = 0.4f;
+                    SetEffectSkinScale(*pEffect, 0.4f);
                     pEffect->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
                 }
                 else if (m_stEffectEvent.sEffectIndex == 49)
@@ -1793,9 +1760,7 @@ void TMHuman::PlayEffectEvent(unsigned int& dwServerTime, TMFieldScene*& pScene)
                     pEffect->m_stLookInfo.Skin1 = 0;
                     pEffect->m_stLookInfo.Skin0 = 0;
                     pEffect->InitObject(0);
-                    pEffect->m_pSkinMesh->m_vScale.x = 0.2f;
-                    pEffect->m_pSkinMesh->m_vScale.y = 0.2f;
-                    pEffect->m_pSkinMesh->m_vScale.z = 0.2f;
+                    SetEffectSkinScale(*pEffect, 0.2f);
                     pEffect->m_efAlphaType = EEFFECT_ALPHATYPE::EF_DEFAULT;
                 }
 
@@ -1824,9 +1789,7 @@ void TMHuman::PlayEffectEvent(unsigned int& dwServerTime, TMFieldScene*& pScene)
                     pEffect->m_stLookInfo.Skin1 = 0;
                     pEffect->m_stLookInfo.Skin0 = 0;
                     pEffect->InitObject(0);
-                    pEffect->m_pSkinMesh->m_vScale.x = 2.0f;
-                    pEffect->m_pSkinMesh->m_vScale.y = 2.0f;
-                    pEffect->m_pSkinMesh->m_vScale.z = 2.0f;
+                    SetEffectSkinScale(*pEffect, 2.0f);
                     pEffect->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
                     pEffect->m_StartColor.r = 1.0f;
                     pEffect->m_StartColor.g = 1.0f;
@@ -2062,8 +2025,11 @@ void TMHuman::PlayEffectEvent(unsigned int& dwServerTime, TMFieldScene*& pScene)
                         pEffect->m_fStartAngle = m_fAngle;
                         pEffect->m_fAngle = pEffect->m_fStartAngle;
                         pEffect->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
-                        pEffect->m_pSkinMesh->SetAnimation(clip);
-                        pEffect->m_pSkinMesh->m_dwFPS = frameInterval;
+                        if (pEffect->m_pSkinMesh)
+                        {
+                            pEffect->m_pSkinMesh->SetAnimation(clip);
+                            pEffect->m_pSkinMesh->m_dwFPS = frameInterval;
+                        }
                         pEffect->m_nMotionType = 6;
                         g_pCurrentScene->m_pEffectContainer->AddChild(pEffect);
                     }
@@ -2109,13 +2075,15 @@ void TMHuman::PlayEffectEvent(unsigned int& dwServerTime, TMFieldScene*& pScene)
                     pEffect->m_fStartAngle = m_fAngle;
                     pEffect->m_fAngle = pEffect->m_fStartAngle;
                     pEffect->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
-                    pEffect->m_pSkinMesh->SetAnimation(afterimage_clip::Body(g_MobAniTable, MeshManager::m_sAnimationArray, m_nSkinMeshType, m_nWeaponTypeIndex, (int)m_eMotion));
-                    if (mount && pEffect->m_pSkinMesh)
+                    if (auto* skin = pEffect->m_pSkinMesh)
                     {
-                        pEffect->m_pSkinMesh->SetAnimation(g_MobAniTable[m_nMountSkinMeshType].dwAniTable[3]);
+                        skin->SetAnimation(afterimage_clip::Body(g_MobAniTable, MeshManager::m_sAnimationArray,
+                            m_nSkinMeshType, m_nWeaponTypeIndex, (int)m_eMotion));
+                        if (mount)
+                            skin->SetAnimation(g_MobAniTable[m_nMountSkinMeshType].dwAniTable[3]);
+                        skin->m_dwFPS = mount ? mount->m_dwFPS : m_pSkinMesh->m_dwFPS;
                     }
 
-                    pEffect->m_pSkinMesh->m_dwFPS = mount ? mount->m_dwFPS : m_pSkinMesh->m_dwFPS;
                     pEffect->m_nMotionType = 0;
                     g_pCurrentScene->m_pEffectContainer->AddChild(pEffect);
                 }
@@ -2148,7 +2116,8 @@ void TMHuman::PlayEffectEvent(unsigned int& dwServerTime, TMFieldScene*& pScene)
 
                 for (int i = 0; i < nCount; i++)
                 {
-                    int nRand = rand() % 1000;
+                    // Preserve the random sequence for subsequent effects.
+                    (void)rand();
                     if (i > 1)
                         nColor = i + 3;
 
@@ -2222,7 +2191,7 @@ void TMHuman::PlayEffectEvent(unsigned int& dwServerTime, TMFieldScene*& pScene)
                 {
                     auto pSwing = new TMSkillDoubleSwing(vecStart, vecTempDest, 3, m_stEffectEvent.pTarget);
                     g_pCurrentScene->m_pEffectContainer->AddChild(pSwing);
-                    m_stEffectEvent.dwTime += m_bDoubleAttack == 1 ?
+                    *m_stEffectEvent.deadline += m_bDoubleAttack == 1 ?
                         attack_visual::DoubleHitGapMs : 700;
                 }
                 else
@@ -2237,7 +2206,7 @@ void TMHuman::PlayEffectEvent(unsigned int& dwServerTime, TMFieldScene*& pScene)
                     auto pArrow = new TMArrow(vecStart, vecTempDest, nArrowLevel, m_stEffectEvent.sEffectIndex,
                         m_cAvatar, m_stSancInfo.Legend7, m_nAttackDestID, m_stEffectEvent.critical);
                     g_pCurrentScene->m_pEffectContainer->AddChild(pArrow);
-                    m_stEffectEvent.dwTime += m_bDoubleAttack == 1 ?
+                    *m_stEffectEvent.deadline += m_bDoubleAttack == 1 ?
                         attack_visual::DoubleHitGapMs : 500;
                 }
             }
@@ -2246,7 +2215,7 @@ void TMHuman::PlayEffectEvent(unsigned int& dwServerTime, TMFieldScene*& pScene)
             m_stEffectEvent.sEffectIndex != 104 && m_stEffectEvent.sEffectIndex != 105 ||
             !m_bDoubleAttack || m_nDoubleCount >= 2)
         {
-            memset(&m_stEffectEvent, 0, sizeof(m_stEffectEvent));
+            m_stEffectEvent = {};
             m_nDoubleCount = 0;
         }
 
@@ -2257,6 +2226,9 @@ void TMHuman::FrameMoveEffect_AvatarTrans()
 {
     if (m_c8thSkill == 1)
     {
+        if (!g_pCurrentScene || !g_pCurrentScene->m_pEffectContainer)
+            return;
+
         for (int i = 0; i < 4; ++i)
         {
             TMVector3 vecPos{ m_vecPosition.x, ((float)i * 0.5f) + m_fHeight, m_vecPosition.y };
@@ -2267,11 +2239,7 @@ void TMHuman::FrameMoveEffect_AvatarTrans()
 
             pAvaTrans1->m_dwStartTime += 150 * i;
 
-            if (g_pCurrentScene != nullptr)
-            {
-                if (pAvaTrans1)
-                    g_pCurrentScene->m_pEffectContainer->AddChild(pAvaTrans1);
-            }
+            g_pCurrentScene->m_pEffectContainer->AddChild(pAvaTrans1);
         }
     }
     else if (m_c8thSkill == 2)
@@ -2347,12 +2315,14 @@ void TMHuman::FrameMoveEffect_AvatarFoema()
                 fHeight += 0.5f;
 
             pEffect->InitPosition(m_vecPosition.x, fHeight, m_vecPosition.y);
-            pEffect->m_pSkinMesh->m_vScale.x = 2.0f;
-            pEffect->m_pSkinMesh->m_vScale.y = 2.0f;
-            pEffect->m_pSkinMesh->m_vScale.z = 2.0f;
+            SetEffectSkinScale(*pEffect, 2.0f);
             pEffect->m_fAngle = m_fAngle;
-            pEffect->m_pSkinMesh->m_dwFPS = m_pSkinMesh->m_dwFPS;
-            pEffect->m_pSkinMesh->SetAnimation(g_MobAniTable[m_nSkinMeshType].dwAniTable[static_cast<int>(eMotion)]);
+            if (auto* skin = pEffect->m_pSkinMesh)
+            {
+                if (m_pSkinMesh)
+                    skin->m_dwFPS = m_pSkinMesh->m_dwFPS;
+                skin->SetAnimation(g_MobAniTable[m_nSkinMeshType].dwAniTable[static_cast<int>(eMotion)]);
+            }
             pEffect->m_fStartAngle = 1.0f;
             pEffect->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
             g_pCurrentScene->m_pEffectContainer->AddChild(pEffect);
@@ -2484,7 +2454,7 @@ void TMHuman::FrameMoveEffect_AvatarBMaster()
             g_pCurrentScene->m_pEffectContainer->AddChild(pEffect);
         }
     }
-    else if (m_c8thSkill == 3)
+    else if (m_c8thSkill == 3 && m_pSkinMesh)
     {
         for (int i = 0; i < 6; ++i)
         {
@@ -2513,13 +2483,14 @@ void TMHuman::FrameMoveEffect_AvatarBMaster()
                 fHeight += 0.5f;
 
             pEffect->InitPosition(m_vecPosition.x, fHeight, m_vecPosition.y);
-            pEffect->m_pSkinMesh->m_vScale.x = 1.9f;
-            pEffect->m_pSkinMesh->m_vScale.y = 1.9f;
-            pEffect->m_pSkinMesh->m_vScale.z = 1.9f;
+            SetEffectSkinScale(*pEffect, 1.9f);
             pEffect->m_nMotionType = 12;
             pEffect->m_fAngle = ((float)i * 1.5f) + m_fAngle;
-            pEffect->m_pSkinMesh->m_dwFPS = m_pSkinMesh->m_dwFPS - 4 * i;
-            pEffect->m_pSkinMesh->SetAnimation(g_MobAniTable[m_nSkinMeshType].dwAniTable[static_cast<int>(eMotion)]);
+            if (auto* skin = pEffect->m_pSkinMesh)
+            {
+                skin->m_dwFPS = afterimage_clip::FrameInterval(m_pSkinMesh->m_dwFPS, 4u * i);
+                skin->SetAnimation(g_MobAniTable[m_nSkinMeshType].dwAniTable[static_cast<int>(eMotion)]);
+            }
             pEffect->m_fStartAngle = 1.0f;
             pEffect->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
             g_pCurrentScene->m_pEffectContainer->AddChild(pEffect);
@@ -2533,14 +2504,16 @@ void TMHuman::FrameMoveEffect_AvatarHunter()
     {
         for (int i = 0; i < 2; ++i)
         {
-            auto pSoul = new TMEffectMeshRotate({ m_vecPosition.x, (m_fHeight - 3.0f) - ((float)i * 1.5f), m_vecPosition.y }, 2, this, 1, 0);
+            const float height = m_fHeight - 3.0f - static_cast<float>(i) * 1.5f;
+            auto pSoul = new TMEffectMeshRotate({ m_vecPosition.x, height, m_vecPosition.y }, 2, this, 1, 0);
             if (!pSoul)
                 break;
 
             if (m_cMount == 1)
-                pSoul->m_vecPosition = { m_vecSkinPos.x, m_fHeight - 3.0f, m_vecSkinPos.z };
-            else
-                pSoul->m_vecPosition = { m_vecPosition.x, m_fHeight - 3.0f, m_vecPosition.y };
+            {
+                pSoul->m_vecPosition.x = m_vecSkinPos.x;
+                pSoul->m_vecPosition.z = m_vecSkinPos.z;
+            }
 
             pSoul->m_dwLifeTime = 1000 - 100 * i;
             pSoul->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
@@ -2645,7 +2618,7 @@ int TMHuman::StartKhepraDieEffect()
     auto pThunder1 = new TMSkillThunderBolt({ MyX, MyY, MyZ }, 5);
     pScene->m_pEffectContainer->AddChild(pThunder1);
 
-    auto pDust1 = new TMEffectDust({ MyX, MyY, MyZ }, 50.0f, 0);;
+    auto pDust1 = new TMEffectDust({ MyX, MyY, MyZ }, 50.0f, 0);
     pScene->m_pEffectContainer->AddChild(pDust1);
 
     auto pDust2 = new TMEffectDust({ MyX - 0.3f, MyY, MyZ - 0.3f }, 50.0f, 0);
@@ -2843,7 +2816,8 @@ void TMHuman::RenderEffect_LegendBeriel(unsigned int dwServerTime)
         g_pCurrentScene->m_pEffectContainer->AddChild(mpBill2);
     }
 
-    nRand = rand() % 2;
+    // Preserve the random sequence for subsequent effects.
+    (void)rand();
     fSize = 1.5f;
 
     auto mpBill3 = new TMEffectBillBoard(0, 500, fSize, fSize, 0.30000001f * fSize, 0.000099999997f, 1, 80);
@@ -3015,30 +2989,16 @@ void TMHuman::RenderEffect_Hydra(unsigned int dwServerTime)
 
 void TMHuman::RenderEffect_DarkNightZombieTroll(unsigned int dwServerTime)
 {
-    unsigned int dwTerm = 400;
-
-    if (m_nClass == 25)
-        dwTerm = 1000;
-
-    if ((dwServerTime - m_dwLiquidTime) > dwTerm)
+    if ((dwServerTime - m_dwLiquidTime) > 1000)
     {
-        int nCount = 3;
-        float fHeight = 1.0f;
-        int nTexIndex = 119;
+        constexpr int textureIndex = 89;
 
-        if (m_nClass == 25)
-        {
-            nCount = 2;
-            nTexIndex = 89;
-            fHeight = 1.6f;
-        }
-
-        for (int i = 0; i < nCount; ++i)
+        for (int i = 0; i < 2; ++i)
         {
             int nRand = rand() % 3;
 
             auto pEffect = new TMEffectBillBoard(
-                nTexIndex,
+                textureIndex,
                 600 * i + 2400,
                 ((float)nRand * 0.1f) + (1.2f * m_fScale),
                 (1.0f * m_fScale) + 0.30000001f,
@@ -3051,7 +3011,7 @@ void TMHuman::RenderEffect_DarkNightZombieTroll(unsigned int dwServerTime)
             {
                 pEffect->m_vecPosition = TMVector3{
                     (((float)i * 0.30000001f) * (float)nRand) + m_vecPosition.x,
-                    ((fHeight * m_fScale) + m_fHeight) - (((float)i * 0.30000001f) * (float)nRand),
+                    ((1.6f * m_fScale) + m_fHeight) - (((float)i * 0.30000001f) * (float)nRand),
                     (((float)i * 0.30000001f) * (float)nRand) + m_vecPosition.y };
 
                 pEffect->m_vecStartPos = pEffect->m_vecPosition;
@@ -3061,28 +3021,23 @@ void TMHuman::RenderEffect_DarkNightZombieTroll(unsigned int dwServerTime)
             }
         }
 
-        if (m_nClass == 25)
+        int nRand = rand() % 3;
+        auto pCrater = new TMShade(2, textureIndex, 1.0f);
+        if (pCrater != nullptr)
         {
-            int nRand = rand() % 3;
+            pCrater->m_bFI = 0;
+            pCrater->m_dwLifeTime = 3000;
+            pCrater->m_fAngle = ((float)nRand * 3.1415927f) / 6.0f;
+            pCrater->SetColor(0xCCCCCCCC);
 
-            auto pCrater = new TMShade(2, nTexIndex, 1.0f);
-
-            if (pCrater != nullptr)
+            TMVector2 vec
             {
-                pCrater->m_bFI = 0;
-                pCrater->m_dwLifeTime = 3000;
-                pCrater->m_fAngle = ((float)nRand * 3.1415927f) / 6.0f;
-                pCrater->SetColor(0xCCCCCCCC);
+                ((cosf(m_fAngle - 3.1415927f) * 0.5f) + m_vecPosition.x) + ((float)nRand * 0.2f),
+                (m_vecPosition.y - (sinf(m_fAngle - 3.1415927f) * 0.5f)) + ((float)nRand * 0.2f)
+            };
 
-                TMVector2 vec
-                {
-                    ((cosf(m_fAngle - 3.1415927f) * 0.5f) + m_vecPosition.x) + ((float)nRand * 0.2f),
-                    (m_vecPosition.y - (sinf(m_fAngle - 3.1415927f) * 0.5f)) + ((float)nRand * 0.2f)
-                };
-
-                pCrater->SetPosition(vec);
-                g_pCurrentScene->m_pShadeContainer->AddChild(pCrater);
-            }
+            pCrater->SetPosition(vec);
+            g_pCurrentScene->m_pShadeContainer->AddChild(pCrater);
         }
         m_dwLiquidTime = dwServerTime;
     }

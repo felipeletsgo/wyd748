@@ -62,7 +62,7 @@ gameplay_log=summary
 
 # Boss directory (one .lua per encounter). Bosses do not use NPCGener:
 # each file defines its own position and respawn. See DOCS/server/operations.md.
-boss=data/content/boss
+# boss=data/content/boss
 
 # Diagnostics: metrics at /debug/vars and profiling at /debug/pprof.
 # Commented out means disabled (default). The host must be loopback: these
@@ -73,10 +73,10 @@ boss=data/content/boss
 
 # Global balancing.
 # exp_rate is a percentage: 100=normal, 200=double, 50=half.
-# Apply the floor first, then the rate and party bonus.
+# Apply the monster EXP bounds before the rate and party bonus.
 # exp_rate=0 disables EXP gain.
 exp_rate=100
-exp_minimum=10000
+exp_minimum=500
 party_exp_bonus=2
 
 # Compositor (Anct). Composition requires exactly four materials, all from

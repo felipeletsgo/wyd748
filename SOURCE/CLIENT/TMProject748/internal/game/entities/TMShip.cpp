@@ -2,15 +2,12 @@
 #include "TMShip.h"
 #include "TMSkinMesh.h"
 #include "TMGlobal.h"
+#include "../../render/d3d11/TexturedDraw11.h"
 
-TMShip::TMShip(int nType) :
-    TMObject(),
-	m_vecMoveToPos{}
+TMShip::TMShip(int nType) : TMObject()
 {
 	m_dwObjType = nType;
 	m_pSkinMesh = 0;
-	m_fMaxSpeed = 1.0f;
-	m_fMaxAngleSpeed = 1.0f;
 	m_nSkinMeshType = 60;
 	memset(&m_stLookInfo, 0, sizeof(m_stLookInfo));
 	memset(&m_stSancInfo, 0, sizeof(m_stSancInfo));
@@ -53,9 +50,9 @@ int TMShip::Render()
     {
         if (m_bVisible == 1)
         {
-            g_pDevice->SetRenderState(D3DRS_ALPHABLENDENABLE, 0);
-            m_pSkinMesh->Render(0.0f, 1.0f, 0.0f);
-            g_pDevice->SetRenderState(D3DRS_ALPHABLENDENABLE, 1u);
+            auto skinPass = g_pDevice->InheritSkinPass();
+            skinPass.blend = textured_draw11::Blend::Opaque;
+            m_pSkinMesh->Render(0.0f, 1.0f, 0.0f, false, &skinPass);
         }
     }
     return 1;
@@ -72,10 +69,10 @@ int TMShip::FrameMove(unsigned int dwServerTime)
         return 0;
     }
 
-    dwServerTime = g_pTimerManager->GetServerTime();
-
-    if (IsVisible() == 1)
+    if (m_pSkinMesh && IsVisible() == 1)
     {
+        if (g_pTimerManager)
+            dwServerTime = g_pTimerManager->GetServerTime();
         memset(&m_pSkinMesh->m_materials, 0, sizeof(m_pSkinMesh->m_materials));
 
         m_pSkinMesh->m_materials.Emissive.r = 0.30000001f;
@@ -98,8 +95,6 @@ int TMShip::FrameMove(unsigned int dwServerTime)
 void TMShip::InitPosition(float fX, float fY, float fZ)
 {
     TMObject::SetPosition(fX, fY, fZ);
-
-    m_vecMoveToPos = m_vecPosition;
 }
 
 void TMShip::InitAngle(float fYaw, float fPitch, float fRoll)
@@ -108,8 +103,6 @@ void TMShip::InitAngle(float fYaw, float fPitch, float fRoll)
 
     if (m_pSkinMesh)
         m_pSkinMesh->SetAngle(fYaw, fPitch + 1.5707964f, fRoll);
-
-    m_fMoveToAngle = m_fAngle;
 }
 
 void TMShip::RestoreDeviceObjects()

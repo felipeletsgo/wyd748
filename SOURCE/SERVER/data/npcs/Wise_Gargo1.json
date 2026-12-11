@@ -1,5 +1,6 @@
 {
   "name": "Wise_Gargo1",
+  "displayName": "Gargula Sabio",
   "tipo": "monstro",
   "equip": {
     "rosto": {
@@ -60,7 +61,7 @@
     }
   },
   "classInfo": 1,
-  "expReward": 100000,
+  "expReward": 2500,
   "score": {
     "version": 2,
     "level": 232,
@@ -203,28 +204,28 @@
       "index": 0
     },
     {
-      "index": 413
+      "index": 420
     },
     {
-      "index": 413
+      "index": 420
     },
     {
-      "index": 413
+      "index": 420
     },
     {
-      "index": 413
+      "index": 420
     },
     {
-      "index": 412
+      "index": 419
     },
     {
-      "index": 412
+      "index": 419
     },
     {
-      "index": 412
+      "index": 419
     },
     {
-      "index": 412
+      "index": 419
     },
     {
       "index": 0

@@ -7,6 +7,7 @@
 #include "TMEffectBillBoard.h"
 #include "TMShade.h"
 #include "EffectTiming.h"
+#include "../../../platform/windows/RenderStateScope.h"
 
 TMTree::TMTree(int nType) 
 	: TMObject()
@@ -39,13 +40,13 @@ int TMTree::Render()
     if (!m_pSkinMesh || !m_bVisible)
         return 1;
 
+    const ScopedRenderState<D3DRS_ALPHAREF> drawState(g_pDevice->m_dwRenderStateList);
     if (g_pDevice->m_dwBitCount == 32)
         g_pDevice->SetRenderState(D3DRS_ALPHAREF, 0xAAu);
     else
         g_pDevice->SetRenderState(D3DRS_ALPHAREF, 0xFFu);
 
     auto pScene = static_cast<TMFieldScene*>(g_pCurrentScene);
-    auto pFocused = g_pObjectManager->m_pCamera->GetFocusedObject();
     if (pScene->m_eSceneType == ESCENE_TYPE::ESCENE_FIELD && (m_dwObjType == 354 || m_dwObjType == 377 || m_dwObjType == 378))
     {
         if (pScene->m_cWarClan == 7 && m_dwObjType != 378)
@@ -105,8 +106,8 @@ int TMTree::FrameMove(unsigned int dwServerTime)
     m_pSkinMesh->m_materials.Specular.b = 1.0f;
 
     m_pSkinMesh->m_materials.Emissive.r = (g_pDevice->m_colorBackLight.r * 0.4f) + (color.r * 0.4f);
-    m_pSkinMesh->m_materials.Emissive.g = (g_pDevice->m_colorBackLight.g * 0.4f) + (color.r * 0.4f);
-    m_pSkinMesh->m_materials.Emissive.b = (g_pDevice->m_colorBackLight.b * 0.4f) + (color.r * 0.4f);
+    m_pSkinMesh->m_materials.Emissive.g = (g_pDevice->m_colorBackLight.g * 0.4f) + (color.g * 0.4f);
+    m_pSkinMesh->m_materials.Emissive.b = (g_pDevice->m_colorBackLight.b * 0.4f) + (color.b * 0.4f);
 
     if (m_nSkinMeshType == 87)
     {
@@ -167,12 +168,6 @@ void TMTree::InitPosition(float fX, float fY, float fZ)
     g_pCurrentScene->GroundSetColor({ fX + 2.0f, fZ - 2.0f }, 0);
 }
 
-void TMTree::SetAnimation(int nAniIndex)
-{
-    if (m_pSkinMesh)
-        m_pSkinMesh->SetAnimation(nAniIndex);
-}
-
 void TMTree::InitLook(int nType)
 {
     m_dwObjType = nType;
@@ -186,7 +181,7 @@ void TMTree::InitLook(int nType)
 
     m_stLookInfo = {};
     m_stSancInfo = {};
-    if (g_nSpringTree == 1 && m_dwObjType != 359 && m_dwObjType != 81 && m_dwObjType != 371 && m_dwObjType != 369 && m_dwObjType != 354 && m_dwObjType != 377 && m_dwObjType != 378)
+    if (g_nSpringTree == 1 && m_dwObjType != 359 && m_dwObjType != 371 && m_dwObjType != 369 && m_dwObjType != 354 && m_dwObjType != 377 && m_dwObjType != 378)
     {
         m_nSkinMeshType = 87;
         return;

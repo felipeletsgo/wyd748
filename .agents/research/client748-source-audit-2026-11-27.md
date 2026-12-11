@@ -2679,9 +2679,10 @@ uses that destination verbatim inside the selected language's text.
   The object manager handles that failure by closing the client. Keep
   unsupported states out of the active selector or implement the state
   after establishing its 7.48 contract.
-  [TMDemoScene.cpp:4–19](../../SOURCE/CLIENT/TMProject748/scenes/demo/TMDemoScene.cpp#L4)
-  [TMDemoScene.h:29–44](../../SOURCE/CLIENT/TMProject748/scenes/demo/TMDemoScene.h#L29)
-  [ObjectManager.cpp:810–829](../../SOURCE/CLIENT/TMProject748/internal/core/ObjectManager.cpp#L810)
+  Historical source spans are `TMDemoScene.cpp:4–19`, `TMDemoScene.h:29–44`,
+  and `ObjectManager.cpp:810–829`. The 2026-12-09 correction removed the
+  factory arm and demo files.
+  [Current disposition](../../DOCS/bug-register.md#b0109-the-demo-scene-has-no-transition)
 
 ### CM-048 — Assert the shared attack prefix on each packet variant
 

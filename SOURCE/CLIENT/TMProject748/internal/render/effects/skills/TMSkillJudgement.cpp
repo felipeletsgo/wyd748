@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "TMSkillJudgement.h"
+#include "EffectTiming.h"
 #include "TMEffectBillBoard2.h"
 #include "TMEffectMesh.h"
 #include "TMGlobal.h"
@@ -222,7 +223,8 @@ TMSkillJudgement::TMSkillJudgement(TMVector3 vecPosition, int nType, float fSetS
             pMeshEffect->m_fScaleH = fScale * 4.0f;
             pMeshEffect->m_fScaleV = (fScale * 4.0f) + (float)m_nType;
             pMeshEffect->m_vecPosition = m_vecPosition;
-            pMeshEffect->m_dwLifeTime = dwTime1;
+            // The selection mesh expires with the controller and keeps its animation cycle.
+            pMeshEffect->m_dwLifeTime = m_nType == 1 ? m_dwLifeTime : dwTime1;
             pMeshEffect->m_dwCycleTime = 3000;
             g_pCurrentScene->m_pEffectContainer->AddChild(pMeshEffect);
         }
@@ -254,7 +256,7 @@ int TMSkillJudgement::FrameMove(unsigned int dwServerTime)
 {
     dwServerTime = g_pTimerManager->GetServerTime();
 
-    if (dwServerTime - m_dwStartTime > m_dwLifeTime)
+    if (effect_timing::LifetimeExceeded(dwServerTime, m_dwStartTime, m_dwLifeTime))
         g_pObjectManager->DeleteObject(this);
 
     return 1;

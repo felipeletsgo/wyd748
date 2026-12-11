@@ -22,7 +22,7 @@ return {
     max_hp     = 20000000 * 12,
     attack     = 900,
     defense    = 500,
-    exp_reward = 800000,
+    exp_reward = 2500,
     gold       = 35000,
   },
 

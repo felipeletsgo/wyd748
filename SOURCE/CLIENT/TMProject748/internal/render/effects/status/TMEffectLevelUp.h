@@ -18,6 +18,4 @@ public:
 public:
     unsigned int m_dwStartTime; // Inicio do efeito.
     unsigned int m_dwLifeTime;  // Duracao da instancia principal.
-    float m_fAngle;             // Campo visual preservado no layout historico.
-    int m_nType;                // Variante visual de level up.
 };

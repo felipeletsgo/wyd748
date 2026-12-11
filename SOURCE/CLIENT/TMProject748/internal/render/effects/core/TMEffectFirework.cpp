@@ -4,6 +4,7 @@
 #include "TMCamera.h"
 #include "TMGlobal.h"
 #include "TMUtil.h"
+#include "EffectTiming.h"
 
 namespace
 {
@@ -72,7 +73,7 @@ TMEffectFireWork::~TMEffectFireWork()
 int TMEffectFireWork::FrameMove(unsigned int dwServerTime)
 {
 	dwServerTime = g_pTimerManager->GetServerTime();
-	const unsigned int elapsed = dwServerTime - m_dwStartTime;
+	const unsigned int elapsed = effect_timing::ClampedAge(dwServerTime, m_dwStartTime);
 	if (elapsed > FIREWORK_LIFETIME_MS)
 	{
 		g_pObjectManager->DeleteObject(this);

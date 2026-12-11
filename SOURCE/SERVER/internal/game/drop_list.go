@@ -103,7 +103,7 @@ func (w *World) buildDropListIndex() []dropListRelation {
 			if slot >= model.MaxCarry {
 				break
 			}
-			r := get(item.Index)
+			r := get(model.LaunchCarryDropIndex(def, w.items, item.Index))
 			if r == nil {
 				continue
 			}

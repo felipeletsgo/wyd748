@@ -68,7 +68,7 @@
     }
   },
   "classInfo": 1,
-  "expReward": 40000,
+  "expReward": 2500,
   "score": {
     "version": 2,
     "level": 360,
@@ -145,10 +145,10 @@
       "index": 3140
     },
     {
-      "index": 413
+      "index": 420
     },
     {
-      "index": 412
+      "index": 419
     },
     {
       "index": 420
@@ -175,31 +175,28 @@
       "index": 0
     },
     {
-      "index": 413
+      "index": 420
     },
     {
-      "index": 413
+      "index": 420
     },
     {
-      "index": 413
+      "index": 420
     },
     {
-      "index": 413
+      "index": 420
     },
     {
-      "index": 413
+      "index": 420
     },
     {
-      "index": 413
+      "index": 420
     },
     {
-      "index": 413
+      "index": 420
     },
     {
-      "index": 413
-    },
-    {
-      "index": 0
+      "index": 420
     },
     {
       "index": 0
@@ -217,7 +214,10 @@
       "index": 0
     },
     {
-      "index": 412
+      "index": 0
+    },
+    {
+      "index": 419
     },
     {
       "index": 4127

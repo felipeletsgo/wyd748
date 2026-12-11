@@ -1,5 +1,6 @@
 {
   "name": "Troll_Caido@",
+  "displayName": "Troll Caido",
   "tipo": "monstro",
   "equip": {
     "rosto": {
@@ -313,10 +314,10 @@
       "index": 0
     },
     {
-      "index": 412
+      "index": 419
     },
     {
-      "index": 413
+      "index": 420
     }
   ],
   "gold": 500,

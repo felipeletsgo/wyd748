@@ -12,7 +12,6 @@
 #include "ItemEffect.h"
 #include "ClientDiagnostics.h"
 #include "SellConfirmationText.h"
-#include "NativeSaleQuote.h"
 #include "SGridSupport.h"
 #include "../application/ScopedReentry.h"
 #include "../wire/InventoryTransactionContract.h"
@@ -23,10 +22,12 @@ namespace { thread_local bool commerceMouseDispatch = false; }
 void SGridControl::BuyItem(int nCellX, int nCellY)
 {
 	auto pScene = static_cast<TMFieldScene*>(g_pCurrentScene);
+	if (!pScene || !pScene->m_pMyHuman)
+		return;
 	if (m_eGridType == TMEGRIDTYPE::GRID_SHOP)
 	{
 		auto pItem = GetItem(nCellX, nCellY);
-		if (pItem)
+		if (pItem && pItem->m_pItem && WYD748_IsValidItemIndex(pItem->m_pItem->sIndex))
 		{
 
 			// WYD748: the shop packet addresses the native 27-slot, 9-column
@@ -98,8 +99,8 @@ void SGridControl::BuyItem(int nCellX, int nCellY)
 			}
 			else
 			{
-				auto pListBox = pScene->m_pChatList;
-				auto ipNewItem = new SListBoxItem(g_pMessageStringTable[1],
+				if (auto* pListBox = pScene->m_pChatList)
+					pListBox->AddItem(new SListBoxItem(g_pMessageStringTable[1],
 					0xFFFFAAAA,
 					0.0f,
 					0.0f,
@@ -108,10 +109,7 @@ void SGridControl::BuyItem(int nCellX, int nCellY)
 					0,
 					0x77777777,
 					1u,
-					0);
-
-				if (ipNewItem)
-					pListBox->AddItem(ipNewItem);
+					0));
 
 				auto pSoundManager = g_pSoundManager;
 				if (pSoundManager && pSoundManager->GetSoundData(33))
@@ -124,7 +122,8 @@ void SGridControl::BuyItem(int nCellX, int nCellY)
 	else if (m_eGridType == TMEGRIDTYPE::GRID_SKILLM)
 	{
 		auto pItem = GetItem(nCellX, nCellY);
-		if (pItem && m_dwMerchantID)
+		if (pItem && pItem->m_pItem && WYD748_IsValidItemIndex(pItem->m_pItem->sIndex) &&
+			m_dwMerchantID && pScene->m_pMessageBox)
 		{
 			char szMsg[128]{};
 			sprintf(szMsg, g_pMessageStringTable[47], g_pItemList[pItem->m_pItem->sIndex].Name);
@@ -180,9 +179,7 @@ int SGridControl::TradeItem(int nCellX, int nCellY)
 		return TradeItemOnTradeMy2(nCellX, nCellY, pFScene);
 	}
 	if (m_eGridType == TMEGRIDTYPE::GRID_SHOP || m_eGridType == TMEGRIDTYPE::GRID_SKILLM ||
-		m_eGridType == TMEGRIDTYPE::GRID_ITEMMIXRESULT || m_eGridType == TMEGRIDTYPE::GRID_ITEMMIXNEED ||
-		m_eGridType == TMEGRIDTYPE::GRID_MISSION_RESULT || m_eGridType == TMEGRIDTYPE::GRID_MISSION_NEED ||
-		m_eGridType == TMEGRIDTYPE::GRID_MISSION_NEEDLIST)
+		m_eGridType == TMEGRIDTYPE::GRID_ITEMMIXRESULT)
 	{
 		return 2;
 	}
@@ -257,23 +254,11 @@ int SGridControl::TradeItemOnTradeInv(int& nCellX, int& nCellY, TMFieldScene*& p
 		{
 			if (pGridMyItem[i] && !pGridMyItem[i]->GetItem(0, 0))
 			{
-				auto pstItem = new STRUCT_ITEM;
-				if (!pstItem)
-					return 0;
-				memcpy(pstItem, &sourceItem, sizeof(STRUCT_ITEM));
-
-				auto newItem = new SGridControlItem(nullptr, pstItem, 0.0f, 0.0f);
-				if (!newItem)
-				{
-					delete pstItem;
-					return 0;
-				}
+				auto newItem = WYD748_CopyGridItem(sourceItem, 0.0f, 0.0f);
 				// Without an accepted visual, do not publish an offer or mark Carry used.
-				if (!pGridMyItem[i]->AddItem(newItem, 0, 0))
-				{
-					delete newItem;
+				if (!pGridMyItem[i]->AddItem(newItem.get(), 0, 0))
 					return 0;
-				}
+				newItem.release();
 
 				memcpy(&g_pObjectManager->m_stTrade.Item[i], &sourceItem, sizeof(STRUCT_ITEM));
 
@@ -389,7 +374,8 @@ int SGridControl::TradeItemOnTradeInv6(int& nCellX, int& nCellY, TMFieldScene*& 
 {
 	auto pItem = GetItem(nCellX, nCellY);
 
-	if (!pItem || pItem->m_GCObj.dwColor != 0xFFFFFFFF)
+	if (!pItem || !pItem->m_pItem || !WYD748_IsValidItemIndex(pItem->m_pItem->sIndex) ||
+		pItem->m_GCObj.dwColor != 0xFFFFFFFF || !pFScene->m_pMessagePanel)
 		return 2;
 
 	int SourPos = pFScene->GetCarrySlotForCell(this,
@@ -413,9 +399,7 @@ int SGridControl::TradeItemOnTradeInv6(int& nCellX, int& nCellY, TMFieldScene*& 
 		{
 			int target1trans = BASE_GetItemAbility(pItem->m_pItem, 112);
 			int target1pos = g_pItemList[pItem->m_pItem->sIndex].nPos;
-			int target1look = BASE_GetItemAbility(pItem->m_pItem, 18);
 			int target1Level = BASE_GetItemAbility(pItem->m_pItem, 87);
-			int target1Unique = g_pItemList[pItem->m_pItem->sIndex].nUnique;
 
 			bool bOK = true;
 
@@ -446,10 +430,8 @@ int SGridControl::TradeItemOnTradeInv6(int& nCellX, int& nCellY, TMFieldScene*& 
 		}
 		if (i == 1)
 		{
-			int target2trans = BASE_GetItemAbility(pItem->m_pItem, 112);
 			int target2grade = g_pItemList[pItem->m_pItem->sIndex].nUnique / 10;
 			int target2pos = g_pItemList[pItem->m_pItem->sIndex].nPos;
-			int target2look = BASE_GetItemAbility(pItem->m_pItem, 18);
 			int target2Unique = g_pItemList[pItem->m_pItem->sIndex].nUnique;
 			int target2Level = BASE_GetItemAbility(pItem->m_pItem, 87);
 
@@ -473,10 +455,10 @@ int SGridControl::TradeItemOnTradeInv6(int& nCellX, int& nCellY, TMFieldScene*& 
 				return 1;
 			}
 
-			auto pItem1 = pGridMyItem[0]->GetItem(0, 0);
-			int target1grade = g_pItemList[pItem1->m_pItem->sIndex].nUnique % 10;
+			auto pItem1 = pGridMyItem[0] ? pGridMyItem[0]->GetItem(0, 0) : nullptr;
+			if (!pItem1 || !pItem1->m_pItem || !WYD748_IsValidItemIndex(pItem1->m_pItem->sIndex))
+				return 1;
 			int nPos = g_pItemList[pItem1->m_pItem->sIndex].nPos;
-			int nClass = BASE_GetItemAbility(pItem1->m_pItem, 18);
 			int nUnique = g_pItemList[pItem1->m_pItem->sIndex].nUnique;
 
 			if (nUnique != target2Unique)
@@ -497,34 +479,19 @@ int SGridControl::TradeItemOnTradeInv6(int& nCellX, int& nCellY, TMFieldScene*& 
 			nY = 28.0f;
 		}
 
-		if (i == 0 || i == 1 || i == 2)
+		int nItemSanc = BASE_GetItemSanc(pItem->m_pItem);
+		if (nItemSanc < 9 || !g_pItemList[pItem->m_pItem->sIndex].nPos)
 		{
-			int nItemSanc = BASE_GetItemSanc(pItem->m_pItem);
-			if (nItemSanc < 9 || !g_pItemList[pItem->m_pItem->sIndex].nPos)
-			{
-				pFScene->m_pMessagePanel->SetMessage(g_pMessageStringTable[192], 2000);
-				pFScene->m_pMessagePanel->SetVisible(1, 1);
-				return 1;
-			}
+			pFScene->m_pMessagePanel->SetMessage(g_pMessageStringTable[192], 2000);
+			pFScene->m_pMessagePanel->SetVisible(1, 1);
+			return 1;
 		}
 
-		auto dst = new STRUCT_ITEM;
-		if (!dst)
-			return 0;
-		memcpy(dst, pItem->m_pItem, sizeof(STRUCT_ITEM));
-
-		auto newItem = new SGridControlItem(nullptr, dst, nX, nY);
-		if (!newItem)
-		{
-			delete dst;
-			return 0;
-		}
+		auto newItem = WYD748_CopyGridItem(*pItem->m_pItem, nX, nY);
 		// Composition claims the slot only after transferring the visual.
-		if (!pGridMyItem[i]->AddItem(newItem, 0, 0))
-		{
-			delete newItem;
+		if (!pGridMyItem[i]->AddItem(newItem.get(), 0, 0))
 			return 0;
-		}
+		newItem.release();
 
 		memcpy(&g_pObjectManager->m_stCombineItem4.Item[i], pItem->m_pItem, sizeof(STRUCT_ITEM));
 		g_pObjectManager->m_stCombineItem4.CarryPos[i] = SourPos;
@@ -691,7 +658,7 @@ int SGridControl::TradeItemOnItemMix4(int& nCellX, int& nCellY, TMFieldScene*& p
 int SGridControl::TradeItemOnTradeMy2(int& nCellX, int& nCellY, TMFieldScene*& pFScene)
 {
 	auto pItem = GetItem(nCellX, nCellY);
-	if (!pItem)
+	if (!pItem || !pItem->m_pItem || !WYD748_IsValidItemIndex(pItem->m_pItem->sIndex))
 		return 1;
 
 	auto pGrid = pFScene->m_pGridInv;
@@ -708,7 +675,7 @@ int SGridControl::TradeItemOnTradeMy2(int& nCellX, int& nCellY, TMFieldScene*& p
 	// four 7.59 pages could approve a return into storage that 7.48 cannot show.
 	if ((vecGrid.x > -1 && vecGrid.y > -1) || BASE_GetItemAbility(pItem->m_pItem, 38) == 2)
 	{
-		if (pFScene->m_eSceneType == ESCENE_TYPE::ESCENE_FIELD)
+		if (pFScene->m_eSceneType == ESCENE_TYPE::ESCENE_FIELD && pFScene->m_pMessageBox)
 		{
 			// The native 7.48 flow confirms control 646 before sending MSG_ReqBuy.
 			// The server remains authoritative and revalidates every purchase field.
@@ -719,12 +686,9 @@ int SGridControl::TradeItemOnTradeMy2(int& nCellX, int& nCellY, TMFieldScene*& p
 		return 1;
 	}
 
-	auto pListBox = pFScene->m_pChatList;
-
-	auto pItem2 = new SListBoxItem(g_pMessageStringTable[1], 0xFFFFAAAA, 0.0f, 0.0f, 300.0f, 16.0f, 0,
-		0x77777777, 1, 0);
-	if (pItem2)
-		pListBox->AddItem(pItem2);
+	if (auto* pListBox = pFScene->m_pChatList)
+		pListBox->AddItem(new SListBoxItem(g_pMessageStringTable[1], 0xFFFFAAAA, 0.0f, 0.0f, 300.0f, 16.0f, 0,
+			0x77777777, 1, 0));
 
 	auto pSoundManager = g_pSoundManager;
 	if (pSoundManager)
@@ -741,6 +705,8 @@ int SGridControl::TradeItemOnTradeMy2(int& nCellX, int& nCellY, TMFieldScene*& p
 int SGridControl::SellItem(int nCellX, int nCellY, unsigned int dwFlags, unsigned int wParam)
 {
 	auto pScene = static_cast<TMFieldScene*>(g_pCurrentScene);
+	if (!pScene)
+		return 1;
 	// A drop onto a native mix slot is staged first: the native mix grids use
 	// raw grid types 12..22, which overlap other enumerators.
 	if (g_pCursor && g_pCursor->m_pAttachedItem)
@@ -759,9 +725,10 @@ int SGridControl::SellItem(int nCellX, int nCellY, unsigned int dwFlags, unsigne
 		if (extractedFlow == ExtractedFlow::Return)
 			return extractedResult;
 	}
-	else if (m_eGridType == TMEGRIDTYPE::GRID_DELETE)
+	// Native mix modes reuse these enum values on the actual Carry control.
+	else if (this != pScene->m_pGridInv && m_eGridType == TMEGRIDTYPE::GRID_DELETE)
 	{
-		SGridControl::m_pSellItem = g_pCursor->m_pAttachedItem;
+		SGridControl::m_pSellItem = g_pCursor ? g_pCursor->m_pAttachedItem : nullptr;
 		if (!SGridControl::m_pSellItem || !SGridControl::m_pSellItem->m_pItem ||
 			!WYD748_IsValidItemIndex(SGridControl::m_pSellItem->m_pItem->sIndex))
 		{
@@ -786,7 +753,7 @@ int SGridControl::SellItem(int nCellX, int nCellY, unsigned int dwFlags, unsigne
 		if (extractedFlow == ExtractedFlow::Return)
 			return extractedResult;
 	}
-	else if (m_eGridType == TMEGRIDTYPE::GRID_CUBEBOX)
+	else if (this != pScene->m_pGridInv && m_eGridType == TMEGRIDTYPE::GRID_CUBEBOX)
 	{
 		if (!g_pCursor || !g_pCursor->m_pAttachedItem ||
 			!g_pCursor->m_pAttachedItem->m_pItem)
@@ -808,7 +775,7 @@ int SGridControl::SellItem(int nCellX, int nCellY, unsigned int dwFlags, unsigne
 			SAFE_DELETE(pItem);
 		}
 
-		pScene->UpdateScoreUI(0);
+		pScene->UpdateScoreUI();
 		pScene->UpdateSkillBelt();
 	}
 	else
@@ -840,33 +807,26 @@ ExtractedFlow SGridControl::SellItemOnShop(TMFieldScene*& pScene, int& extracted
 		{ extractedResult = 1; return ExtractedFlow::Return; }
 	}
 
-	if (g_pEventTranslator->m_bCtrl)
+	if (g_pEventTranslator && g_pEventTranslator->m_bCtrl)
 	{
-		short sDestType = CheckType(SGridControl::m_pSellItem->m_pGridControl->m_eItemType,
-			SGridControl::m_pSellItem->m_pGridControl->m_eGridType);
-
-		short sDestPos = CheckPos(SGridControl::m_pSellItem->m_pGridControl->m_eItemType);
-		if (sDestPos == -1)
-			sDestPos = WYD748_ResolveWireSlot(pScene,
-				SGridControl::m_pSellItem->m_pGridControl, sDestType,
-				SGridControl::m_pSellItem->m_nCellIndexX,
-				SGridControl::m_pSellItem->m_nCellIndexY);
-
 		MSG_QuotedSale stSell{};
 		if (!m_dwMerchantID || !WYD748_BuildQuotedSale(pScene, *SGridControl::m_pSellItem->m_pItem,
-			m_dwMerchantID, sDestType, sDestPos, stSell))
+			m_dwMerchantID, sSellType, sSellPos, stSell))
 		{
 			SGridControl::m_pSellItem = nullptr;
 			extractedResult = 1;
 			return ExtractedFlow::Return;
 		}
-		SendPacket({reinterpret_cast<MSG_STANDARD*>(&stSell)->Type, reinterpret_cast<char*>(&stSell), sizeof(stSell)});
-		SGridControl::m_pSellItem = 0;
+		const bool queued = SendPacket({stSell.Header.Type, reinterpret_cast<char*>(&stSell), sizeof(stSell)});
+		SGridControl::m_pSellItem = nullptr;
+		if (!queued)
+			{ extractedResult = 1; return ExtractedFlow::Return; }
+		g_pCursor->DetachItem();
 	}
 	else
 	{
 		char szMessage[128]{};
-		if (!WYD748_FormatSellConfirmation(szMessage, SGridControl::m_pSellItem))
+		if (!pScene->m_pMessageBox || !WYD748_FormatSellConfirmation(szMessage, SGridControl::m_pSellItem))
 		{
 			SGridControl::m_pSellItem = nullptr;
 			{ extractedResult = 1; return ExtractedFlow::Return; }
@@ -874,7 +834,7 @@ ExtractedFlow SGridControl::SellItemOnShop(TMFieldScene*& pScene, int& extracted
 		pScene->m_pMessageBox->SetMessage(szMessage, 890, g_pMessageStringTable[343]);
 		pScene->m_pMessageBox->m_npcTarget = m_dwMerchantID;
 		pScene->m_pMessageBox->SetVisible(1);
-		g_pCursor->m_pAttachedItem = 0;
+		g_pCursor->DetachItem();
 	}
 
 	m_dwEnableColor = 0;
@@ -895,16 +855,10 @@ ExtractedFlow SGridControl::SellItemOnSkillBelt(int& nCellX, int& nCellY, TMFiel
 	const int nSeg = this == pScene->m_pGridSkillBelt3 ? 10 : 0;
 
 	SGridControlItem* pItem = nullptr;
-	auto pNewItem = new STRUCT_ITEM;
-
-	memcpy(pNewItem, g_pCursor->m_pAttachedItem->m_pItem, sizeof(STRUCT_ITEM));
-
-	auto pNewControlItem = new SGridControlItem(0, pNewItem, 0.0f, 0.0f);
-	if (!WYD748_ReplaceGridVisual(this, pNewControlItem, nCellX, nCellY, pItem))
-	{
-		SAFE_DELETE(pNewControlItem);
+	auto replacement = WYD748_CopyGridItem(*g_pCursor->m_pAttachedItem->m_pItem, 0.0f, 0.0f);
+	if (!WYD748_ReplaceGridVisual(this, replacement.get(), nCellX, nCellY, pItem))
 		{ extractedResult = 1; return ExtractedFlow::Return; }
-	}
+	auto pNewControlItem = replacement.release();
 
 	if (g_pObjectManager->m_cSelectShortSkill - nSeg == nCellX)
 		pNewControlItem->m_GCObj.nTextureSetIndex = 200;
@@ -913,7 +867,8 @@ ExtractedFlow SGridControl::SellItemOnSkillBelt(int& nCellX, int& nCellY, TMFiel
 
 	SAFE_DELETE(pItem);
 
-	g_pObjectManager->m_cShortSkill[nSeg + nCellX] = static_cast<char>(g_pItemList[pNewItem->sIndex].nIndexTexture);
+	g_pObjectManager->m_cShortSkill[nSeg + nCellX] =
+		static_cast<char>(g_pItemList[pNewControlItem->m_pItem->sIndex].nIndexTexture);
 
 	MSG_SetShortSkill stSetShortSkill{};
 	stSetShortSkill.Header.ID = g_pCurrentScene->m_pMyHuman->m_dwID;
@@ -943,7 +898,7 @@ ExtractedFlow SGridControl::SellItemOnSkillBelt(int& nCellX, int& nCellY, TMFiel
 			pSoundData->Play();
 	}
 
-	pScene->UpdateScoreUI(0);
+	pScene->UpdateScoreUI();
 	pScene->UpdateSkillBelt();
 	return ExtractedFlow::Next;
 }
@@ -951,18 +906,24 @@ ExtractedFlow SGridControl::SellItemOnSkillBelt(int& nCellX, int& nCellY, TMFiel
 // Extracted from SGridControl::SellItem; behavior is unchanged.
 ExtractedFlow SGridControl::SellItemOnOtherGrid(int& nCellX, int& nCellY, unsigned int& dwFlags, unsigned int& wParam, TMFieldScene*& pScene, int& extractedResult)
 {
+	const auto* attached = g_pCursor ? g_pCursor->m_pAttachedItem : nullptr;
+	if (!attached || !attached->m_pItem || !attached->m_pGridControl ||
+		!WYD748_IsValidItemIndex(attached->m_pItem->sIndex))
+		{ extractedResult = 1; return ExtractedFlow::Return; }
 	auto pItem = GetItem(nCellX, nCellY);
-	int nVolatile = BASE_GetItemAbility(g_pCursor->m_pAttachedItem->m_pItem, 38);
-	if (unsupported_item_features::Reject(g_pCursor->m_pAttachedItem->m_pItem->sIndex, nVolatile))
+	int nVolatile = BASE_GetItemAbility(attached->m_pItem, EF_VOLATILE);
+	if (unsupported_item_features::Reject(attached->m_pItem->sIndex, nVolatile))
 		{ extractedResult = 1; return ExtractedFlow::Return; }
 	int nDestVolatile = -1;
 	short sDestType = CheckType(m_eItemType, m_eGridType);
 	short sDestPos = CheckPos(m_eItemType);
 	if (pItem)
 	{
-	nDestVolatile = BASE_GetItemAbility(pItem->m_pItem, 38);
-	if (unsupported_item_features::Reject(pItem->m_pItem->sIndex, nDestVolatile))
-		{ extractedResult = 1; return ExtractedFlow::Return; }
+		if (!pItem->m_pItem || !WYD748_IsValidItemIndex(pItem->m_pItem->sIndex))
+			{ extractedResult = 1; return ExtractedFlow::Return; }
+		nDestVolatile = BASE_GetItemAbility(pItem->m_pItem, EF_VOLATILE);
+		if (unsupported_item_features::Reject(pItem->m_pItem->sIndex, nDestVolatile))
+			{ extractedResult = 1; return ExtractedFlow::Return; }
 	}
 
 	if ((((nVolatile >= 4 && nVolatile <= 6 || nVolatile == 9 || nVolatile == 15 || nVolatile == 16 || nVolatile >= 180 && nVolatile <= 183 ||
@@ -1037,13 +998,6 @@ ExtractedFlow SGridControl::SellItemOnOtherGrid(int& nCellX, int& nCellY, unsign
 }
 
 
-int SGridControl::SellItem2()
-{
-    // The later-client password transaction has no server contract.
-    // A stale callback must neither consume an item nor send a deletion.
-    return 0;
-}
-
 void SGridControl::SwapItem(int nCellX, int nCellY, int nCellVWidth, int nCellVHeight, STRUCT_ITEM* pItem)
 {
 	auto* const attached = m_pLastAttachedItem;
@@ -1057,8 +1011,6 @@ void SGridControl::SwapItem(int nCellX, int nCellY, int nCellVWidth, int nCellVH
 	auto pGeom = attached->GetGeomControl();
 	if (!pGeom)
 		return;
-	auto nWidth = (int)(pGeom->nWidth / (float)nCellVWidth);
-	auto nHeight = (int)(pGeom->nHeight / (float)nCellVHeight);
 	memcpy(pItem, attached->m_pItem, sizeof(STRUCT_ITEM));
 
 	auto pFScene = static_cast<TMFieldScene*>(g_pCurrentScene);

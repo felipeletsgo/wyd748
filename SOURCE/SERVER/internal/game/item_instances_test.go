@@ -475,12 +475,17 @@ func TestInstancePerceptionRespectsStageAndMemberOrder(t *testing.T) {
 	}
 	setPlayerCurHP(first.Char, 0)
 	setPlayerCurHP(second.Char, 0)
-	if w.nearestInstanceMember(mob) != nil || w.instanceMobHasNearbyMember(mob, 32) {
-		t.Fatal("targeting accepted a dead member, out-of-stage member or visitor")
+	if w.nearestInstanceMember(mob) != nil || !w.instanceMobHasNearbyMember(mob, 32) {
+		t.Fatal("dead members must keep a patrol active without becoming targets")
 	}
 	inst.CurrentStage = 1
 	if w.nearestInstanceMember(mob) != nil || w.instanceMobHasNearbyMember(mob, 32) {
-		t.Fatal("targeting accepted an invalid stage")
+		t.Fatal("perception accepted an invalid stage")
+	}
+	inst.CurrentStage = 0
+	inst.MemberIDs = inst.MemberIDs[:2]
+	if w.nearestInstanceMember(mob) != nil || w.instanceMobHasNearbyMember(mob, 32) {
+		t.Fatal("perception accepted an out-of-stage member or visitor")
 	}
 }
 

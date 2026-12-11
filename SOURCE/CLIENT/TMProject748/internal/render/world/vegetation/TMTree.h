@@ -34,9 +34,6 @@ public:
     // Encaminha a posicao para o lifecycle comum de TMObject.
     void InitPosition(float fX, float fY, float fZ) override;
 
-    // Seleciona uma animacao da skin mesh, quando materializada.
-    virtual void SetAnimation(int nAniIndex);
-
     // Converte o tipo do mapa em look, sanc e indice de skin mesh.
     void InitLook(int nType);
 

@@ -9,9 +9,10 @@ import (
 	"wydgo/internal/wire"
 )
 
-func crystalTestWorld(t *testing.T) (*World, *fakeClock, *Mob) {
+func newCrystalTestWorld(t *testing.T) (*World, *fakeClock) {
 	t.Helper()
 	w, clock := bossSpawnTestWorld()
+	clock.current = time.Date(2026, 7, 28, 0, 59, 59, 0, time.UTC)
 	config, err := ReadCorruptedCrystal("../../data/content/corrupted_crystal.json")
 	if err != nil {
 		t.Fatal(err)
@@ -34,6 +35,13 @@ func crystalTestWorld(t *testing.T) (*World, *fakeClock, *Mob) {
 	if err := w.prepareCorruptedCrystal(); err != nil {
 		t.Fatal(err)
 	}
+	return w, clock
+}
+
+func crystalTestWorld(t *testing.T) (*World, *fakeClock, *Mob) {
+	t.Helper()
+	w, clock := newCrystalTestWorld(t)
+	clock.Advance(time.Second)
 	w.tickCorruptedCrystal(clock.Now())
 	if len(w.corruptedCrystal.live) != 1 {
 		t.Fatal("the configured origin did not spawn a crystal")
@@ -192,7 +200,12 @@ func TestCorruptedCrystalEncounter(t *testing.T) {
 	if len(w.groundItems) != 60 || event.phase != crystalLarge || len(event.live) != 0 || len(event.drops) != 0 {
 		t.Fatal("the complete encounter must drop 60 single units and schedule a new large crystal")
 	}
-	clock.Advance(time.Duration(event.config.RespawnSeconds) * time.Second)
+	clock.Advance(30 * time.Minute)
+	w.tickCorruptedCrystal(clock.Now())
+	if len(event.live) != 0 {
+		t.Fatal("completed crystal respawned under the old 30-minute timer")
+	}
+	clock.Advance(event.nextStart.Sub(clock.Now()))
 	occupant := addZonePlayer(w, 3, crystal.X, crystal.Y, 1000)
 	w.tickCorruptedCrystal(clock.Now())
 	if len(event.live) != 0 {
@@ -209,6 +222,36 @@ func TestCorruptedCrystalEncounter(t *testing.T) {
 		if fresh.X != crystal.X || fresh.Y != crystal.Y || fresh.HP != crystalHP {
 			t.Fatal("the crystal did not respawn on its exact tile at full health")
 		}
+	}
+}
+
+func TestCorruptedCrystalWeeklyStart(t *testing.T) {
+	w, clock := newCrystalTestWorld(t)
+	event := w.corruptedCrystal
+	w.tickCorruptedCrystal(clock.Now())
+	if len(event.live) != 0 {
+		t.Fatal("crystal spawned before Monday 22:00 in São Paulo")
+	}
+	clock.Advance(time.Second)
+	start := time.Date(2026, 7, 28, 1, 0, 0, 0, time.UTC)
+	if !event.nextStart.Equal(start) {
+		t.Fatalf("weekly start = %v, want %v", event.nextStart, start)
+	}
+	completion := make(chan crystalClaimResult, 1)
+	event.claim = completion
+	w.tickCorruptedCrystal(clock.Now())
+	if len(event.live) != 0 {
+		t.Fatal("crystal spawned without a completed claim")
+	}
+	completion <- crystalClaimResult{claimed: false}
+	w.tickCorruptedCrystal(clock.Now())
+	if len(event.live) != 0 || !event.nextStart.Equal(start.AddDate(0, 0, 7)) {
+		t.Fatal("duplicate claim did not defer to the next Monday")
+	}
+	clock.Advance(7*24*time.Hour + time.Minute)
+	w.tickCorruptedCrystal(clock.Now())
+	if len(event.live) != 0 || !event.nextStart.Equal(start.AddDate(0, 0, 14)) {
+		t.Fatal("missed window spawned a makeup event")
 	}
 }
 

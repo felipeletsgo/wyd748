@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"wydgo/internal/model"
+	"wydgo/internal/wire"
 )
 
 func uxmalTestConfig() model.VolatileInstance {
@@ -125,6 +126,14 @@ func TestValidateUxmalConfigRejectsBrokenReferences(t *testing.T) {
 
 func TestUxmalStartsPartySpawnsAndChainsClue(t *testing.T) {
 	w, leader, member, store, _ := uxmalTestWorld()
+	member.Char.Equip[mountSlot] = model.Item{Index: 2330}
+	member.Char.Equip[mountSlot].SetMountHP(81)
+	w.syncCriaPet(member)
+	hatchling := w.findCriaPet(member.ID)
+	if hatchling == nil {
+		t.Fatal("fixture did not spawn the hatchling")
+	}
+	drainPlayerPackets(member)
 	w.startUxmal(leader.Session, leader)
 	inst := w.itemInstances["uxmal:0:0"]
 	if inst == nil || len(inst.MemberIDs) != 2 || len(inst.MobIDs) != 1 || inst.Remaining != 1 {
@@ -137,6 +146,20 @@ func TestUxmalStartsPartySpawnsAndChainsClue(t *testing.T) {
 	}
 	if store.gameSaves != 1 {
 		t.Fatalf("abertura deveria ser um commit, saves=%d", store.gameSaves)
+	}
+	if hatchling.InstanceID != inst.RuntimeID || hatchling.HP != 81 ||
+		chebyshev(member.X, member.Y, hatchling.X, hatchling.Y) > summonFollowDistance ||
+		!member.hasVisible(hatchling.ID) || !leader.hasVisible(hatchling.ID) {
+		t.Fatal("the hatchling did not arrive in the party's room")
+	}
+	warps := 0
+	for _, packet := range readPvPTestPackets(t, member) {
+		if header := wire.ParseHeader(packet); header.Type == wire.OpAction && header.ID == member.ID {
+			warps++
+		}
+	}
+	if warps != 1 {
+		t.Fatalf("member received %d warps for one room entry", warps)
 	}
 	for mobID := range inst.MobIDs {
 		w.onItemInstanceMobKilled(w.mobsByID[mobID], w.now())

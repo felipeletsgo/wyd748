@@ -195,8 +195,8 @@ void CheckLegacyDrawState()
 {
     using namespace textured_draw11;
     static_assert(D3DCULL_NONE == 1 && D3DCULL_CW == 2 && D3DCULL_CCW == 3);
-    static_assert(D3DBLEND_DESTCOLOR == 9 && D3DRS_INDEXEDVERTEXBLENDENABLE == 167 &&
-        D3DRS_ANTIALIASEDLINEENABLE == 176);
+    static_assert(D3DBLEND_DESTCOLOR == 9 && D3DRS_ALPHABLENDENABLE == 27 &&
+        D3DRS_DIFFUSEMATERIALSOURCE == 145);
     static_assert(legacy_draw_state11::CullMode(1) == Cull::None &&
         legacy_draw_state11::CullMode(2) == Cull::Clockwise &&
         legacy_draw_state11::CullMode(3) == Cull::CounterClockwise);
@@ -315,6 +315,53 @@ void CheckAlphaAndDepth(Offscreen& screen, textured_draw11::Pipeline& pipeline)
     Check(world[Side * 176 + 80] == 0xFF00FF00 && world[Side * 80 + 176] == Background,
         "World draw ignored its index range, cull direction, or alpha reference");
     std::puts("World attribute ranges, cull and alpha reference PASS");
+
+    constexpr auto translucentPixel = Side * 80 + 176;
+    for (auto* mask : {static_cast<ID3D11ShaderResourceView*>(nullptr), green.Get()}) {
+        auto fallback = pass;
+        fallback.overlay = mask;
+        auto fallbackStyle = style;
+        const auto sample = [&](std::uint8_t alphaReference) {
+            fallbackStyle.minAlpha = alphaReference;
+            screen.Begin(ClearColor);
+            Require(pipeline.DrawWorldMesh(screen.context.Get(), geometry, 0, 6, decal.Get(), front,
+                Side, Side, fallback, fallbackStyle), "Draw incomplete skin dye fallback");
+            return screen.Read()[translucentPixel];
+        };
+        Check(sample(0) != Background && sample(style.minAlpha) == Background,
+            "The fallback must preserve alpha rejection with and without a dye mask");
+    }
+    std::puts("Incomplete skin dye fallback alpha reference PASS");
+
+    XMFLOAT4X4 treeTransform, nextTransform;
+    XMStoreFloat4x4(&treeTransform, XMMatrixTranslation(-0.5f, 0, 0.5f));
+    XMStoreFloat4x4(&nextTransform, XMMatrixTranslation(0.5f, 0, 0.5f));
+    unsigned int state[256]{};
+    state[D3DRS_ALPHAREF] = 37;
+    const auto draw = [&](const XMFLOAT4X4& transform, ID3D11ShaderResourceView* texture) {
+        style.minAlpha = static_cast<std::uint8_t>(state[D3DRS_ALPHAREF]);
+        Require(pipeline.DrawWorldMesh(screen.context.Get(), geometry, 0, 6, texture, transform,
+            Side, Side, pass, style), "Draw adjacent world objects");
+    };
+    const auto drawTree = [&](unsigned int alphaRef) {
+        const ScopedRenderState<D3DRS_ALPHAREF> drawState(state);
+        state[D3DRS_ALPHAREF] = alphaRef;
+        draw(treeTransform, green.Get());
+    };
+    for (const unsigned int treeAlpha : {170u, 255u}) {
+        screen.Begin(ClearColor);
+        drawTree(treeAlpha);
+        draw(nextTransform, decal.Get());
+        const auto treeFirst = screen.Read();
+        screen.Begin(ClearColor);
+        draw(nextTransform, decal.Get());
+        drawTree(treeAlpha);
+        const auto treeLast = screen.Read();
+        constexpr auto nextPixel = Side * 128 + 224;
+        Check(treeFirst[nextPixel] != Background && treeFirst[nextPixel] == treeLast[nextPixel],
+            "A prior tree draw clipped another object's semitransparent texture");
+    }
+    std::puts("Tree alpha reference is local to its draw PASS");
 
     for (const auto anisotropy : {8u, 1u, 8u}) {
         for (const bool mipmapped : {true, false, true}) {

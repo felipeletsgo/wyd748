@@ -38,7 +38,6 @@ public:
 	char m_cOpenHouse;              // Indica se a construcao deve aparecer aberta.
 	char m_cHouseType;              // Seleciona o comportamento visual da variante.
 	short m_sWaterIndex;            // Indice da malha auxiliar de agua.
-	float m_fGroundHeight;          // Altura do terreno amostrada para os efeitos.
 	float m_fWindMillAngle;         // Angulo corrente das partes rotativas.
 	unsigned int m_dwLastParticle; // Instante do ultimo emissor temporario.
 	TMVector2 m_vecPos1;            // Deslocamento local da primeira pa/parte.

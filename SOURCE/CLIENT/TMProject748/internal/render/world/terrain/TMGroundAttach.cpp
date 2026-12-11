@@ -34,8 +34,6 @@ int TMGround::Attach(TMGround* pGround)
             pGround->m_TileNormalVector[64 * i] = m_TileNormalVector[64 * i + 63];
         }
 
-        m_nMiniMapPos = 0;
-        m_pRightGround->m_nMiniMapPos = 1;
         return 1;
     }
     if (deltaX == -1)
@@ -51,8 +49,6 @@ int TMGround::Attach(TMGround* pGround)
            m_TileNormalVector[64 * i] = pGround->m_TileNormalVector[64 * i + 63];
         }
 
-        m_nMiniMapPos = 1;
-        m_pLeftGround->m_nMiniMapPos = 0;
         return 1;
     }
     if (deltaY == 1)
@@ -68,8 +64,6 @@ int TMGround::Attach(TMGround* pGround)
             pGround->m_TileNormalVector[i] = m_TileNormalVector[i + 4032];
         }
 
-        m_nMiniMapPos = 0;
-        m_pDownGround->m_nMiniMapPos = 2;
         return 1;
     }
     if (deltaY == -1)
@@ -85,8 +79,6 @@ int TMGround::Attach(TMGround* pGround)
             m_TileNormalVector[i] = pGround->m_TileNormalVector[i + 4032];
         }
 
-        m_nMiniMapPos = 2;
-        m_pUpGround->m_nMiniMapPos = 0;
         return 1;
     }
 
@@ -96,21 +88,23 @@ int TMGround::Attach(TMGround* pGround)
 void TMGround::SetAttatchEnable(int nX, int nY)
 {
     // Cell flags are data in TMGroundAttachTable.h. Cells outside the table
-    // derive each side from the field files shipped for their neighbours.
+	// derive each side from the complete terrain and object file pair.
     const auto hasField = [](int x, int y)
     {
         if (x < 0 || y < 0 || x > 99 || y > 99)
             return false;
         char path[32]{};
         sprintf_s(path, "Env\\Field%02d%02d.trn", x, y);
+        if (GetFileAttributesA(path) == INVALID_FILE_ATTRIBUTES)
+            return false;
+        sprintf_s(path, "Env\\Field%02d%02d.dat", x, y);
         return GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES;
     };
     const auto* tableRule = ground_attach::Find(nX, nY);
-    const auto derived = ground_attach::FromNeighbours(nX, nY, hasField(nX - 1, nY),
-        hasField(nX + 1, nY), hasField(nX, nY - 1), hasField(nX, nY + 1));
-    const auto* rule = tableRule ? tableRule : &derived;
-    m_cLeftEnable = rule->left;
-    m_cRightEnable = rule->right;
-    m_cUpEnable = rule->up;
-    m_cDownEnable = rule->down;
+    const auto rule = tableRule ? *tableRule : ground_attach::FromNeighbours(nX, nY,
+        hasField(nX - 1, nY), hasField(nX + 1, nY), hasField(nX, nY - 1), hasField(nX, nY + 1));
+    m_cLeftEnable = rule.left;
+    m_cRightEnable = rule.right;
+    m_cUpEnable = rule.up;
+    m_cDownEnable = rule.down;
 }

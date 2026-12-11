@@ -22,6 +22,7 @@ static_assert(std::extent_v<std::remove_reference_t<decltype(TMGround::BackTileC
     "back tile coordinate rows must match the .trn validation");
 
 int TMGround::m_bFirst = 1;
+int TMGround::m_nCheckSum[64][32] = {{-1}};
 float TMGround::m_fMiniMapScale = 0.60f;
 
 TMGround::TMGround()
@@ -37,7 +38,6 @@ TMGround::TMGround()
     m_nSeaIndex = 0;
     m_bVisible = 1;
     m_bDungeon = 0;
-    m_bWire = 0;
     m_dwLastEffectTime = 0;
     m_dwServertime = 0;
     m_cLeftEnable = 0;
@@ -62,42 +62,6 @@ TMGround::TMGround()
 
     for (int i = 0; i < 10; ++i)
         m_pSeaList[i] = 0;
-
-    if (TMGround::m_bFirst == 1)
-    {
-        FILE* pFile = nullptr;
-        fopen_s(&pFile, "cdata.bin", "rb");
-
-        if (pFile)
-        {
-            const bool complete = fread(&TMGround::m_nCheckSum, sizeof m_nCheckSum, 1u, pFile) == 1;
-            // Validate at first load, including selection scenes. The shipped
-            // 8192-byte file matches the native 7.48 checksum exactly.
-            if (!complete || cdata_integrity::Checksum(m_nCheckSum) != cdata_integrity::Expected)
-            {
-                fclose(pFile);
-                if (!g_pCurrentScene->m_bCriticalError)
-                    g_pCurrentScene->LogMsgCriticalError(4, 0, 0, 0, 0);
-                g_pCurrentScene->m_bCriticalError = 1;
-                return;
-            }
-            fclose(pFile);
-            m_bFirst = 0;
-        }
-        else
-        {
-            LOG_WRITELOG("DataFile NotFound");
-
-            if (!g_pCurrentScene->m_bCriticalError)
-                g_pCurrentScene->LogMsgCriticalError(4, 0, 0, 0, 0);
-
-            g_pCurrentScene->m_bCriticalError = 1;
-            return;
-        }
-    }
-
-    SetPos(0, 0);
-    return;
 }
 
 TMGround::~TMGround()
@@ -124,6 +88,29 @@ void TMGround::SetPos(int nX, int nY)
 int TMGround::LoadTileMap(const char* szFileName)
 {
     perf_trace::ScopedLoad perfLoad(perf_trace::LoadKind::Terrain, szFileName);
+    if (m_bFirst == 1)
+    {
+        FILE* data = nullptr;
+        fopen_s(&data, "cdata.bin", "rb");
+        const bool valid = data && fread(&m_nCheckSum, sizeof m_nCheckSum, 1u, data) == 1 &&
+            cdata_integrity::Checksum(m_nCheckSum) == cdata_integrity::Expected;
+        if (data)
+            fclose(data);
+
+        if (!valid)
+        {
+            LOG_WRITELOG("cdata.bin missing or invalid");
+            if (auto* scene = g_pCurrentScene)
+            {
+                if (!scene->m_bCriticalError)
+                    scene->LogMsgCriticalError(4, 0, 0, 0, 0);
+                scene->m_bCriticalError = 1;
+            }
+            return 0;
+        }
+        m_bFirst = 0;
+    }
+
     FILE* fp = nullptr;
     fopen_s(&fp, szFileName, "rb");
 
@@ -144,31 +131,6 @@ int TMGround::LoadTileMap(const char* szFileName)
 
         SetPos(bPosX, bPosY);
         SetAttatchEnable(bPosX, bPosY);
-
-        // .trn checksum
-        /*
-        if (g_pCurrentScene->GetSceneType() == ESCENE_TYPE::ESCENE_FIELD)
-        {
-            int nCheckSum = 0;
-            int nCheckSize = 49152;
-            auto pCheck = (char*)m_TileMapData;
-
-            for (int i = 0; i < nCheckSize; nCheckSum += pCheck[i++])
-                ;
-
-            if (m_nCheckSum[bPosY][bPosX] != nCheckSum + bPosX * bPosY)
-            {
-                LOG_WRITELOG("Contact Support MAPERROR: %d,%d m_nCheckSum=%d nCheckSum= %d\r\n",
-                    bPosX, bPosY, m_nCheckSum[bPosY][bPosX], nCheckSum + bPosX * bPosY);
-
-                if (!g_pCurrentScene->m_bCriticalError)
-                    g_pCurrentScene->LogMsgCriticalError(5, 0, 0, 0, 0);
-
-                g_pCurrentScene->m_bCriticalError = 1;
-                return 0;
-            }
-        }
-        */
 
         for (int nY = 1; nY < 63; ++nY)
         {

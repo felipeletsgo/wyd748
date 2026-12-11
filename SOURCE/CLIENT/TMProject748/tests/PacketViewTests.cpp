@@ -99,6 +99,7 @@ int RunEntitySafetyTests(int& checks);
 int RunEffectSafetyTests(int& checks);
 int RunDeviceResourceSafetyTests(int& checks);
 int RunRemediationImprovementsTests(int& checks);
+int RunTreeNodeTests(int& checks);
 int RunCoreDataSafetyTests(int& checks);
 int RunHumanStateSafetyTests(int& checks);
 int RunPlatformSafetyTests(int& checks);
@@ -223,6 +224,16 @@ static int RunArchitectureTests()
     for (int route = -1; route <= kAirMoveRouteCount; ++route)
         check(IsValidAirMoveRouteIndex(route) == (route >= 0 && route < 5),
             "AirMove accepts only five native routes");
+    const float landingFrameScale = air_move_motion::FrameScale(100, 0);
+    check(air_move_motion::LandingHeight(5.5f, 5.0f, 0.25f, landingFrameScale) == 5.0f,
+        "AirMove landing cannot descend below high terrain during a long frame");
+    check(air_move_motion::LandingHeight(0.25f, -2.0f, 0.5f, 1.0f) == -0.25f &&
+        air_move_motion::LandingHeight(-1.75f, -2.0f, 0.5f, 1.0f) == -2.0f,
+        "AirMove landing descends below world zero and stops at the terrain");
+    check(air_move_motion::LandingHeight(1.5f, 0.0f, 0.25f, landingFrameScale) == 0.75f &&
+        air_move_motion::LandingHeight(1.5f, 0.0f, 0.25f, 0.0f) == 1.5f &&
+        air_move_motion::LandingHeight(4.75f, 5.0f, 0.25f, 1.0f) == 5.0f,
+        "AirMove landing scales descent and respects changes in terrain elevation");
     struct AirMovePoint { float x; float y; };
     AirMovePoint airPosition{100.0f, 200.0f};
     AirMovePoint airDelta{0.25f, -0.5f};
@@ -597,20 +608,8 @@ static int RunArchitectureTests()
     PacketView dispatchable{1, "1234", 4};
     check(packet_dispatch::CanDispatch(dispatchable, 4), "dispatch accepts complete view");
     check(!packet_dispatch::CanDispatch(dispatchable, 5), "dispatch rejects short view");
-    // The policy delivers the same borrowed view once; rejected frames
-    // do not reach the receiver. The callback can observe all metadata.
-    int dispatchCalls = 0;
-    auto receiver = [&](const PacketView& frame) {
-        ++dispatchCalls;
-        check(frame.data == dispatchable.data && frame.size == dispatchable.size &&
-            frame.opcode == dispatchable.opcode, "dispatch preserves borrowed view and metadata");
-    };
-    check(packet_dispatch::Dispatch(dispatchable, 4, receiver), "dispatch delivers complete frame");
-    check(dispatchCalls == 1, "dispatch does not repeat callback");
-    check(!packet_dispatch::Dispatch(dispatchable, 5, receiver), "dispatch does not deliver short frame");
-    check(!packet_dispatch::Dispatch({1, nullptr, 4}, 4, receiver), "dispatch does not deliver null");
-    check(!packet_dispatch::Dispatch({}, 4, receiver), "dispatch does not confuse local event with frame");
-    check(dispatchCalls == 1, "rejections do not call receiver");
+    check(!packet_dispatch::CanDispatch({1, nullptr, 4}, 4), "dispatch rejects missing storage");
+    check(!packet_dispatch::CanDispatch({}, 4), "dispatch distinguishes local events from frames");
     check(receive_buffer::HasValidWindow(0, 0, 131072), "receive accepts empty window");
     check(!receive_buffer::HasValidWindow(4, 3, 131072), "receive rejects reversed cursor");
     check(!receive_buffer::HasValidWindow(0, 0, 0), "receive rejects zero capacity");
@@ -731,6 +730,7 @@ static int RunArchitectureTests()
     failures += RunSuite("EffectSafetyTests", RunEffectSafetyTests, checks);
     failures += RunSuite("DeviceResourceSafetyTests", RunDeviceResourceSafetyTests, checks);
     failures += RunSuite("RemediationImprovementsTests", RunRemediationImprovementsTests, checks);
+    failures += RunSuite("TreeNodeTests", RunTreeNodeTests, checks);
     failures += RunSuite("CoreDataSafetyTests", RunCoreDataSafetyTests, checks);
     failures += RunSuite("HumanStateSafetyTests", RunHumanStateSafetyTests, checks);
     failures += RunSuite("PlatformSafetyTests", RunPlatformSafetyTests, checks);

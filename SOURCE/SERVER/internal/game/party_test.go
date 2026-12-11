@@ -215,12 +215,12 @@ func TestPartyExpUsesConfiguredBonus(t *testing.T) {
 	}
 }
 
-func TestDefaultGlobalExperienceProducesTenThousandTwoHundredSolo(t *testing.T) {
+func TestDefaultGlobalExperienceProducesFiveHundredTenSolo(t *testing.T) {
 	config := model.DefaultGameplayConfig()
 	player := partyTestPlayer(1, 2200, 2100)
 	base := scaledMobExperience(1, config)
 	shares := partyExpShares(player, base, config.PartyEXPBonusPercent)
-	if len(shares) != 1 || shares[0].reward != 10_200 {
+	if base != 500 || len(shares) != 1 || shares[0].reward != 510 {
 		t.Fatalf("incorrect default solo reward: base=%d shares=%+v", base, shares)
 	}
 }

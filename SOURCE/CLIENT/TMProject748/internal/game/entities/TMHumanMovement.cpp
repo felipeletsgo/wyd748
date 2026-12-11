@@ -26,6 +26,7 @@ void TMHuman::InitPosition(float fX, float fY, float fZ)
 
     m_vecTargetPos.x = (int)m_vecPosition.x;
     m_vecTargetPos.y = (int)m_vecPosition.y;
+    m_vecReportedMoveTarget = m_vecTargetPos;
 
     m_vecDPosition = TMVector2(0.0f, 0.0f);
 
@@ -122,7 +123,6 @@ void TMHuman::MoveTo(TMVector2 vecPos)
 
         m_vecFromPos = m_vecPosition;
         m_vecDPosition = m_vecMoveToPos - m_vecPosition;
-        float fDistance = m_vecDPosition.DistanceFrom(TMVector2(0.0f, 0.0f));
         m_dwMoveToTime = g_pTimerManager->GetServerTime();
     }
 }
@@ -165,11 +165,18 @@ void TMHuman::UpdateGroundMove(unsigned int now)
     if (!m_groundMovePending)
         return;
 
-    const auto* scene = static_cast<TMFieldScene*>(g_pCurrentScene);
+    const auto* currentScene = g_pCurrentScene;
+    if (!currentScene || currentScene->m_eSceneType != ESCENE_TYPE::ESCENE_FIELD || currentScene->m_pMyHuman != this)
+    {
+        ClearGroundMoveTarget();
+        return;
+    }
+
+    const auto* scene = static_cast<const TMFieldScene*>(currentScene);
     if (m_cDie || m_cCantMove || m_cSameHeight ||
         m_pMoveTargetHuman || m_moveSkillTargetID || scene->m_pTargetItem ||
         scene->m_bAutoRun || scene->m_stAutoTrade.TargetID == m_dwID ||
-        field_action::AirMoveBlocksAutoRun(scene->m_bAirMove != 0, scene->m_nAirMove_State))
+        field_action::AirMoveBlocksAutoRun(scene->m_bAirMove != 0, scene->m_airMovePhase))
     {
         ClearGroundMoveTarget();
         return;
@@ -211,9 +218,8 @@ bool TMHuman::GetRoute(IVector2 vecTarget, int nCount, int bStop, bool groundMov
         m_pendingMoveTarget.Clear();
     if (!m_dwDelayDel && (vecTarget.x != m_LastSendTargetPos.x || vecTarget.y != m_LastSendTargetPos.y))
     {
-        int nStartRouteIndex = m_nLastRouteIndex;
-        if (m_fProgressRate > 0.5f)
-            nStartRouteIndex = m_nLastRouteIndex + 1;
+        const int nStartRouteIndex = m_fProgressRate > 0.5f
+            ? ground_route::NextWaypoint(m_nLastRouteIndex) : m_nLastRouteIndex;
         int nSX = (int)m_vecRouteBuffer[nStartRouteIndex].x;
         int nSY = (int)m_vecRouteBuffer[nStartRouteIndex].y;
         const unsigned int actionInterval = groundMove ? client_send_cadence::GroundActionInterval :
@@ -260,11 +266,7 @@ bool TMHuman::GetRoute(IVector2 vecTarget, int nCount, int bStop, bool groundMov
                 char cRouteBuffer[48]{};
 
                 TMScene* pScene = g_pCurrentScene;
-                float fHeight = (float)pScene->GroundGetMask(m_vecPosition);
-                int nMaxRoute = 12;
-
-                if (pScene->m_eSceneType == ESCENE_TYPE::ESCENE_DEMO)
-                    nMaxRoute = 16;
+                constexpr int nMaxRoute = 12;
 
                 BASE_GetRoute(nSX, nSY, &vecTarget.x, &vecTarget.y, cRouteBuffer, nMaxRoute, pHeightMapData, 8);
 
@@ -301,8 +303,7 @@ bool TMHuman::GetRoute(IVector2 vecTarget, int nCount, int bStop, bool groundMov
                             TMHuman* pObj = g_pCurrentScene->m_pMyHuman;
 
                             if (pObj == this
-                                && g_pCurrentScene->m_eSceneType != ESCENE_TYPE::ESCENE_SELECT_SERVER
-                                && g_pCurrentScene->m_eSceneType != ESCENE_TYPE::ESCENE_DEMO)
+                                && g_pCurrentScene->m_eSceneType != ESCENE_TYPE::ESCENE_SELECT_SERVER)
                             {
                                 MSG_Action dst{};
 
@@ -351,29 +352,26 @@ bool TMHuman::GetRoute(IVector2 vecTarget, int nCount, int bStop, bool groundMov
 
                         bool bFind = false;
                         int nRouteIndex = nRouteLen;
-                        if (g_pCurrentScene->m_eSceneType != ESCENE_TYPE::ESCENE_DEMO)
+                        for (nRouteIndex = nRouteLen; nRouteIndex > 0; --nRouteIndex)
                         {
-                            for (nRouteIndex = nRouteLen; nRouteIndex > 0; --nRouteIndex)
+                            bFind = false;
+                            for (TMHuman* pNode = (TMHuman*)pScene->m_pHumanContainer->m_pDown; pNode; pNode = (TMHuman*)pNode->m_pNextLink)
                             {
-                                bFind = false;
-                                for (TMHuman* pNode = (TMHuman*)pScene->m_pHumanContainer->m_pDown; pNode; pNode = (TMHuman*)pNode->m_pNextLink)
+                                if (pNode == this || !human_combat::IsActiveActor(*pNode))
+                                    continue;
+
+                                int nX = (int)pNode->m_vecRouteBuffer[47].x;
+                                int nY = (int)pNode->m_vecRouteBuffer[47].y;
+
+                                if ((int)vecRouteTable[nRouteIndex].x == nX && (int)vecRouteTable[nRouteIndex].y == nY)
                                 {
-                                    if (pNode == this || !human_combat::IsActiveActor(*pNode))
-                                        continue;
-
-                                    int nX = (int)pNode->m_vecRouteBuffer[47].x;
-                                    int nY = (int)pNode->m_vecRouteBuffer[47].y;
-
-                                    if ((int)vecRouteTable[nRouteIndex].x == nX && (int)vecRouteTable[nRouteIndex].y == nY)
-                                    {
-                                        bFind = true;
-                                        break;
-                                    }
-                                }
-
-                                if (!bFind)
+                                    bFind = true;
                                     break;
+                                }
                             }
+
+                            if (!bFind)
+                                break;
                         }
 
                         vecTarget.x = (int)vecRouteTable[nRouteIndex].x;
@@ -419,7 +417,6 @@ bool TMHuman::GetRoute(IVector2 vecTarget, int nCount, int bStop, bool groundMov
                             {
                                 if (g_pCurrentScene->m_pMyHuman == this
                                     && g_pCurrentScene->m_eSceneType != ESCENE_TYPE::ESCENE_SELECT_SERVER
-                                    && g_pCurrentScene->m_eSceneType != ESCENE_TYPE::ESCENE_DEMO
                                     && (localField || dwServerTime - m_dwOldMovePacketTime > actionInterval)
                                     && bStop != 2)
                                 {
@@ -513,7 +510,6 @@ void TMHuman::GenerateRouteTable(int nSX, int nSY, char* pRouteBuffer, TMVector2
         vecCurrent = pRouteTable[i];
     }
 
-    //std::cout << "Current " << vecCurrent.x << " " << vecCurrent.y << '\n';
 }
 
 int TMHuman::ChangeRouteBuffer(int nSX, int nSY, TMVector2* pRouteTable, int* pMaxRouteIndex)
@@ -566,9 +562,9 @@ int TMHuman::ChangeRouteBuffer(int nSX, int nSY, TMVector2* pRouteTable, int* pM
     return 1;
 }
 
-void TMHuman::SetSpeed(int bMountDead)
+void TMHuman::SetSpeed()
 {
     m_fMaxSpeed = (float)BASE_GetSpeed(&m_stScore);
-    if (g_pCurrentScene->m_pMyHuman == this)
+    if (g_pCurrentScene && g_pCurrentScene->m_pMyHuman == this)
         g_nMyHumanSpeed = (int)m_fMaxSpeed;
 }

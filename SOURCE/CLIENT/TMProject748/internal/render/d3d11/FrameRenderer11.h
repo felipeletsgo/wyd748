@@ -54,7 +54,8 @@ public:
         std::optional<UINT> anisotropy{};
     };
     enum class WaterSurface { Open, Dungeon, Fog };
-    FrameRenderer11(RenderDevice& owner, UINT width, UINT height) : owner_(owner), width_(width), height_(height) {}
+    FrameRenderer11(RenderDevice& owner, UINT width, UINT height, D3D_DRIVER_TYPE driver = D3D_DRIVER_TYPE_HARDWARE)
+        : owner_(owner), width_(width), height_(height), driver_(driver) {}
     HRESULT Open(HWND window);
     HRESULT BeginFrame(HWND window, std::uint32_t clearColor);
     HRESULT Present();
@@ -73,6 +74,8 @@ public:
     void DrawSprite(const ScreenTexture11& texture, const sprite_quad::Source& source,
         const sprite_quad::Placement& placement);
     ScreenTexture11* UITexture(int index, const TextureManager& textures);
+    ScreenTexture11* GuildMark(CachedDeviceResource11<ScreenTexture11>& cache,
+        const std::array<char, 632>& bitmap, UINT width, UINT height);
     void ReleaseUITexture(int index);
     void ReleaseEnvTexture(int index);
     void SetMinimapTiles(const std::array<int, 9>& tiles);
@@ -80,12 +83,15 @@ public:
     void AddTile(const RDLNVERTEX2 (&vertices)[4], int front, int back,
         textured_draw11::TerrainOverlay overlay, TextureManager& textures);
     void DrawGround(const WydMATRIX& worldView, const WydMaterial& material, const RenderDevice& reference);
+    static bool IsStaticObjectInView(const TMMesh& mesh, float x, float y, float z, float yaw,
+        const RenderDevice& reference);
     void DrawStaticObject(TMMesh& mesh, float x, float y, float z, float yaw, const WydMaterial& material,
         bool fade, bool cutout, bool reverseCull, int reflection, const RenderDevice& reference,
         TextureManager& textures);
     void ReleaseMeshTexture(int index, bool effect);
     void DrawSkin(const CMesh& mesh, int textureIndex, char alpha, bool bright, bool modulateTextureAlpha,
-        const RenderDevice& reference, TextureManager& textures);
+        const RenderDevice& reference, TextureManager& textures,
+        const textured_draw11::SkinPassState* skinPass = nullptr);
     void DrawEquipment(const CMesh& attachment, TMMesh& mesh, int part, const WydMATRIX& world,
         char alpha, bool bright, const RenderDevice& reference, TextureManager& textures);
     void SetInventoryCamera(const WydMATRIX& view, const WydMATRIX& projection);
@@ -117,6 +123,7 @@ public:
     void CancelFrame() { active_ = false; device_.CancelFrame(); }
 
 private:
+    friend struct FrameRenderer11TestAccess;
     void ReleaseDeviceResources();
     HRESULT HandleDeviceLoss(HRESULT result, bool reopening = false);
     ID3D11ShaderResourceView* EnvTexture(int index, TextureManager& textures);
@@ -128,6 +135,7 @@ private:
     DeviceResources11 cachedResources_;
     const UINT width_;
     const UINT height_;
+    const D3D_DRIVER_TYPE driver_;
     ViewportLayout11 layout_{};
     DirectX::XMFLOAT4X4 inventoryView_{};
     DirectX::XMFLOAT4X4 inventoryProjection_{};

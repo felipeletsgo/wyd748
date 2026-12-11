@@ -231,6 +231,45 @@ func TestPostgresNPCDefinitionsExactNameIsolationAndConcurrency(t *testing.T) {
 			t.Fatalf("repair was not idempotent: %+v %v", changes, err)
 		}
 	})
+	t.Run("source sync updates inherited labels and preserves custom labels", func(t *testing.T) {
+		const channel = 9
+		seeds := []NPCDefinitionSeed{
+			{Definition: model.NPCDef{Name: "OrcShaman@", DisplayName: "OrcShaman@", Gold: 10}, Active: true},
+			{Definition: model.NPCDef{Name: "Krill@", Gold: 10}, Active: true},
+		}
+		if err := st.SyncNPCDefinitions(ctx, channel, seeds); err != nil {
+			t.Fatal(err)
+		}
+		for i, seed := range seeds {
+			override := seed.Definition
+			override.Gold = 20
+			if i == 1 {
+				override.DisplayName = "Staff label"
+			}
+			raw, err := json.Marshal(override)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := st.SaveNPCDefinition(ctx, channel, override.Name, 1, raw, false, "editor", "Monster edit"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		seeds[0].Definition.DisplayName = "Orc Medico"
+		seeds[1].Definition.DisplayName = "Krill"
+		if err := st.SyncNPCDefinitions(ctx, channel, seeds); err != nil {
+			t.Fatal(err)
+		}
+		for name, want := range map[string]string{"OrcShaman@": "Orc Medico", "Krill@": "Staff label"} {
+			entry := read(channel, name, 20)
+			var got model.NPCDef
+			if err := json.Unmarshal(entry.Definition, &got); err != nil {
+				t.Fatal(err)
+			}
+			if got.DisplayName != want {
+				t.Errorf("%q has label %q, want %q", name, got.DisplayName, want)
+			}
+		}
+	})
 	t.Run("writers commit in feed order per channel", func(t *testing.T) {
 		// Hold the first NPC row so its writer owns the channel lock while
 		// waiting. A different NPC writer must wait before allocating an ID.

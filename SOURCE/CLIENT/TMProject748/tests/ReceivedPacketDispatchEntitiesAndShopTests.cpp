@@ -267,8 +267,5 @@ int RunReceivedPacketDispatchEntitiesAndShopTests(int& checks)
     check(combineComplete == combineCompleteBefore,
         "gate preserves every CombineComplete byte");
 
-    // MSG_Trade carries the complete snapshot of the remote offer. The handler reads the
-    // fifteen items and positions, money, check and OpponentID, so no
-    // partial prefix may reach the legacy cast.
     return failures;
 }

@@ -72,7 +72,7 @@ int RunLoginCredentialContractTests(int& checks)
         "retry receives its own response window");
     const auto response = source_contract::Method(source,
         "int TMSelectServerScene::OnPacketEvent(unsigned int dwCode, char* buf)");
-    check(response.find("if (!m_loginAttempt.Resolve())") < response.find("TM_SELECTCHAR_STATE"),
+    check(source_contract::Before(response, "if (!m_loginAttempt.Resolve())", "TM_SELECTCHAR_STATE"),
         "A07-03 a login response needs a pending attempt before entering character selection");
     const auto expiry = source_contract::Method(source, "bool TMSelectServerScene::ExpireLoginAttempt()");
     const auto frame = source_contract::Method(source, "int TMSelectServerScene::FrameMove(unsigned int dwServerTime)");

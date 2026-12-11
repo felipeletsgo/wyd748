@@ -11,6 +11,7 @@
 #include "TMMesh.h"
 #include "TMFieldScene.h"
 #include "TMObjectContainer.h"
+#include "../../application/BoundedText.h"
 #include "../../application/TabLabel.h"
 #include "HumanVisualPolicy.h"
 
@@ -36,7 +37,7 @@ bool TMHuman::IsHiddenFromObserver() const
 void TMHuman::ClearMouseOver()
 {
     m_bMouseOver = 0;
-    if (g_pCurrentScene->m_pMouseOverHuman == this)
+    if (g_pCurrentScene && g_pCurrentScene->m_pMouseOverHuman == this)
         g_pCurrentScene->m_pMouseOverHuman = nullptr;
 }
 
@@ -45,12 +46,13 @@ int TMHuman::IsMouseOver()
     if (m_dwDelayDel)
         return 0;
 
-    if (g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_SELECT_SERVER)
+    if (!g_pCurrentScene)
     {
-        m_bMouseOver = 0;
+        ClearMouseOver();
         return 0;
     }
-    if (g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_DEMO)
+
+    if (g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_SELECT_SERVER)
     {
         m_bMouseOver = 0;
         return 0;
@@ -86,13 +88,18 @@ int TMHuman::IsMouseOver()
 
     WydVECTOR3 vPickRayDir{};
     WydVECTOR3 vPickRayOrig{};
-    g_pDevice->GetPickRayVector(&vPickRayOrig, &vPickRayDir);
+    if (!g_pDevice || !g_pDevice->GetPickRayVector(vPickRayOrig, vPickRayDir))
+    {
+        ClearMouseOver();
+        return 0;
+    }
 
     TMVector3 vecCam = g_pObjectManager->m_pCamera->m_cameraPos;
 
     TMHuman* pOldOverHuman = g_pCurrentScene->m_pMouseOverHuman;
     TMHuman* pFocusedObject = g_pCurrentScene->m_pMyHuman;
 
+    const bool wasMouseOver = m_bMouseOver != 0;
     bool bMouseOver = 0;
 
     int nMeshType = m_nSkinMeshType;
@@ -343,8 +350,7 @@ int TMHuman::IsMouseOver()
         }
         else if (g_pCurrentScene->m_pMouseOverHuman == this)
         {
-            g_pCurrentScene->m_pMouseOverHuman = 0;
-            m_bMouseOver = 1;
+            ClearMouseOver();
         }
     }
     if (bMouseOver == 1)
@@ -355,15 +361,15 @@ int TMHuman::IsMouseOver()
         {
             bMouseOver = 0;
             m_bMouseOver = 0;
-            g_pCurrentScene->m_pMouseOverHuman = pOldOverHuman;
+            g_pCurrentScene->m_pMouseOverHuman = pOldOverHuman == this ? nullptr : pOldOverHuman;
         }
         else if (pOldOverHuman)
         {
             if (pFocusedObject != this)
             {
-                if (m_dwID >= 0 && m_dwID < 1000)
+                if (m_dwID < 1000)
                 {
-                    if ((pOldOverHuman->m_dwID < 0 || pOldOverHuman->m_dwID > 1000) && pOldOverHuman->m_cSummons == 1)
+                    if (pOldOverHuman->m_dwID >= 1000 && pOldOverHuman->m_cSummons == 1)
                     {
                         if (g_pCurrentScene->m_pMouseOverHuman)
                             g_pCurrentScene->m_pMouseOverHuman->m_bMouseOver = 0;
@@ -375,21 +381,12 @@ int TMHuman::IsMouseOver()
             }
         }
     }
-    if (!m_bMouseOver && bMouseOver == 1)
+    if (!wasMouseOver && bMouseOver && g_pCurrentScene->m_pMouseOverHuman == this &&
+        g_pCurrentScene->GetSceneType() != ESCENE_TYPE::ESCENE_FIELD && g_pSoundManager)
     {
-        TMScene* pScene = g_pCurrentScene;
-        if (pScene->GetSceneType() != ESCENE_TYPE::ESCENE_FIELD)
-        {
-            auto pSoundManager = g_pSoundManager;
-            if (pSoundManager)
-            {
-                auto pSoundData = pSoundManager->GetSoundData(52);
-                if (pSoundData && pSoundData->IsSoundPlaying())
-                {
-                    pSoundData->Play();
-                }
-            }
-        }
+        auto* pSoundData = g_pSoundManager->GetSoundData(52);
+        if (pSoundData && !pSoundData->IsSoundPlaying())
+            pSoundData->Play();
     }
 
     m_bMouseOver = bMouseOver;
@@ -407,61 +404,50 @@ int TMHuman::OnCharEvent(char iCharCode, int lParam)
 void TMHuman::UpdateLabelPosition(bool commonMesh)
 {
     // Both animated humans/NPCs and common meshes use this visibility gate.
-    if (g_pCurrentScene && g_pCurrentScene->GetSceneType() == ESCENE_TYPE::ESCENE_FIELD &&
+    if (!g_pCurrentScene || g_pCurrentScene->GetSceneType() != ESCENE_TYPE::ESCENE_FIELD ||
+        IsHiddenFromObserver() ||
         static_cast<TMFieldScene*>(g_pCurrentScene)->IsHelpExtensionVisible())
     {
         HideLabel();
         return;
     }
+
+    // Layout uses the controls created together by the scene-bound actor.
+    if (!m_pNameLabel || !m_pProgressBar || !m_pProgressBar1 || !m_pMountHPBar ||
+        !m_pTitleProgressBar || !m_pTitleNameLabel || !m_pKillLabel || !m_pNickNameLabel ||
+        !m_pChatMsg || !m_pAutoTradeDesc || !m_pAutoTradePanel)
+    {
+        HideLabel();
+        return;
+    }
+
     if (commonMesh)
         LabelPosition2();
     else
         LabelPosition();
 }
 
+static void UpdateMountHudVisibility(const TMHuman& human, TMFieldScene& scene)
+{
+    if (scene.m_pMyHuman != &human)
+        return;
+
+    const bool visible = human.m_cMount == 1 &&
+        (human.m_sMountIndex < 27 || human.m_sMountIndex > 30) && !scene.m_bAirMove;
+    if (scene.m_pMHPBar)
+        scene.m_pMHPBar->SetVisible(visible);
+    if (scene.m_pMHPBarT)
+        scene.m_pMHPBarT->SetVisible(visible);
+}
+
 void TMHuman::LabelPosition()
 {
     auto pFScene = static_cast<TMFieldScene*>(g_pCurrentScene);
 
-    if (!pFScene || g_pCurrentScene->GetSceneType() != ESCENE_TYPE::ESCENE_FIELD)
-        return;
-
     if (m_dwDelayDel)
         return;
 
-    if (m_cHide == 1 || m_cShadow == 1 && pFScene->m_pMyHuman != this &&
-        (!pFScene->m_pMyHuman || !pFScene->m_pMyHuman->m_JewelGlasses))
-    {
-        m_pNameLabel->SetVisible(0);
-        m_pProgressBar->SetVisible(0);
-        m_pProgressBar1->SetVisible(0);
-        m_pMountHPBar->SetVisible(0);
-
-        if (m_stGuildMark.pGuildMark)
-            m_stGuildMark.pGuildMark->SetVisible( 0);
-
-        m_pAutoTradeDesc->SetVisible(0);
-        m_pAutoTradePanel->SetVisible(0);
-        m_pKillLabel->SetVisible(0);
-        m_pTitleProgressBar->SetVisible(0);
-        m_pTitleNameLabel->SetVisible(0);
-        return;
-    }
-
-    if (pFScene->m_pMHPBar && pFScene->m_pMHPBarT)
-    {
-        if (m_cMount == 1 && m_sMountIndex != 27 && m_sMountIndex != 28 &&
-            m_sMountIndex != 29 && m_sMountIndex != 30 && !pFScene->m_bAirMove)
-        {
-            pFScene->m_pMHPBar->SetVisible(1);
-            pFScene->m_pMHPBarT->SetVisible(1);
-        }
-        else
-        {
-            pFScene->m_pMHPBar->SetVisible(0);
-            pFScene->m_pMHPBarT->SetVisible(0);
-        }
-    }
+    UpdateMountHudVisibility(*this, *pFScene);
 
     m_pTitleNameLabel->SetVisible(0);
     m_pTitleProgressBar->SetVisible(0);
@@ -491,7 +477,7 @@ void TMHuman::LabelPosition()
 
     if (g_nUpdateGuildName > 0)
     {
-        if (m_dwID >= 0 && m_dwID < 1000 && (int)m_usGuild > 0)
+        if (m_dwID < 1000 && (int)m_usGuild > 0)
             UpdateGuildName();
     }
 
@@ -505,11 +491,11 @@ void TMHuman::LabelPosition()
         if (pFScene->m_pMouseOverHuman != this && !m_TradeDesc[0]
             && (m_nClass != 1 && m_nClass != 2 && m_nClass != 4 && m_nClass != 8 && m_nClass != 26 &&
                 (m_nClass != 33 || m_stLookInfo.FaceMesh) ||
-                (m_dwID < 0 || m_dwID >= 1000)) &&
+                m_dwID >= 1000) &&
             !IsMerchant() &&
             m_bParty != 1 &&
             (int)m_usGuild <= 0 &&
-            (m_dwID < 0 || m_dwID >= 1000) &&
+            m_dwID >= 1000 &&
             (m_sHeadIndex != 271 || !(m_stScore.Merchant & 0xF)) &&
             bTargetMob != 1)
         {
@@ -616,7 +602,7 @@ void TMHuman::LabelPosition()
                             sLevel += 400;
 
                         if (sLevel - 40 >= static_cast<long long>(m_stScore.Level) &&
-                            m_sHeadIndex > 40 && m_stScore.Level < 350 && m_sHeadIndex > 40)
+                            m_sHeadIndex > 40 && m_stScore.Level < 350)
                         {
                             m_pTitleProgressBar->m_GCProgress.dwColor = 0xFF737373;
                         }
@@ -634,7 +620,7 @@ void TMHuman::LabelPosition()
                     if (m_cDie == 1)
                         m_pNameLabel->SetVisible(0);
 
-                    if (m_dwID >= 0 && m_dwID < 1000 && (m_nCurrentKill > 0 || (int)m_nTotalKill > 0))
+                    if (m_dwID < 1000 && (m_nCurrentKill > 0 || (int)m_nTotalKill > 0))
                     {
                         m_pKillLabel->SetVisible(1);
                         if ((int)m_vecPosition.x >> 7 > 16 && (int)m_vecPosition.x >> 7 < 20 && (int)m_vecPosition.y >> 7 > 29 &&
@@ -732,7 +718,6 @@ void TMHuman::LabelPosition()
                     }
 
                     int nLen2 = strlen(m_pNameLabel->GetText());
-                    int nLen3 = strlen(m_TradeDesc);
                     int nLen4 = strlen(m_pNickNameLabel->GetText());
 
                     if (m_cMount)
@@ -818,7 +803,6 @@ void TMHuman::LabelPosition()
                             m_pMountHPBar->SetVisible(0);
 
                         int blueblue = SlateBlue;
-;
                         m_pProgressBar->m_GCProgress.dwColor = 0xFFFF0000;
                         m_pProgressBar1->m_GCProgress.dwColor = blueblue;
 
@@ -830,7 +814,7 @@ void TMHuman::LabelPosition()
                         }
                         else if (pFocused->m_cMantua > 0 && m_cMantua > 0 && pFocused->m_cMantua == m_cMantua)
                         {
-                            if (m_dwID < 0 || m_dwID >= 1000 && !TMFieldScene::m_bPK)
+                            if (m_dwID >= 1000 && !TMFieldScene::m_bPK)
                                 m_pProgressBar->m_GCProgress.dwColor = 0xFF1E821E;
                             m_pProgressBar1->m_GCProgress.dwColor = blueblue;
                         }
@@ -858,6 +842,11 @@ void TMHuman::LabelPosition()
             }
         }
     }
+    FinishLabelVisibility(*pFScene, bTargetMob);
+}
+
+void TMHuman::FinishLabelVisibility(TMFieldScene& scene, bool targetMob)
+{
     if (IsInTown() == 1 && m_nClass == 16)
         m_pProgressBar->SetVisible(0);
 
@@ -870,9 +859,7 @@ void TMHuman::LabelPosition()
     if (m_bIgnoreHeight == 1)
         m_pMountHPBar->SetVisible(0);
 
-
-
-    if (!pFScene->m_bShowNameLabel && pFScene->m_pMouseOverHuman != this && !bTargetMob)
+    if (!scene.m_bShowNameLabel && scene.m_pMouseOverHuman != this && !targetMob)
     {
         m_pNameLabel->SetVisible(0);
         m_pProgressBar->SetVisible(0);
@@ -890,7 +877,7 @@ void TMHuman::LabelPosition()
         m_pKillLabel->SetVisible(0);
         m_pNickNameLabel->SetVisible(0);
     }
-    pFScene->RefreshGuildMarkLabel(m_stGuildMark,
+    scene.RefreshGuildMarkLabel(m_stGuildMark,
         m_pNameLabel->IsVisible() && !m_TradeDesc[0] && !m_pAutoTradeDesc->IsVisible());
 }
 
@@ -898,45 +885,10 @@ void TMHuman::LabelPosition2()
 {
     auto pFScene = static_cast<TMFieldScene*>(g_pCurrentScene);
 
-    if (!pFScene || g_pCurrentScene->GetSceneType() != ESCENE_TYPE::ESCENE_FIELD)
-        return;
-
     if (m_dwDelayDel)
         return;
 
-    if (m_cHide == 1 || m_cShadow == 1 && pFScene->m_pMyHuman != this &&
-        (!pFScene->m_pMyHuman || !pFScene->m_pMyHuman->m_JewelGlasses))
-    {
-        m_pNameLabel->SetVisible(0);
-        m_pProgressBar->SetVisible(0);
-        m_pProgressBar1->SetVisible(0);
-        m_pMountHPBar->SetVisible(0);
-
-        if (m_stGuildMark.pGuildMark)
-            m_stGuildMark.pGuildMark->SetVisible(0);
-
-        m_pAutoTradeDesc->SetVisible(0);
-        m_pAutoTradePanel->SetVisible(0);
-        m_pKillLabel->SetVisible(0);
-        m_pTitleProgressBar->SetVisible(0);
-        m_pTitleNameLabel->SetVisible(0);
-        return;
-    }
-
-    if (pFScene->m_pMHPBar && pFScene->m_pMHPBarT)
-    {
-        if (m_cMount == 1 && m_sMountIndex != 27 && m_sMountIndex != 28 &&
-            m_sMountIndex != 29 && m_sMountIndex != 30 && !pFScene->m_bAirMove)
-        {
-            pFScene->m_pMHPBar->SetVisible(1);
-            pFScene->m_pMHPBarT->SetVisible(1);
-        }
-        else
-        {
-            pFScene->m_pMHPBar->SetVisible(0);
-            pFScene->m_pMHPBarT->SetVisible(0);
-        }
-    }
+    UpdateMountHudVisibility(*this, *pFScene);
 
     m_pTitleNameLabel->SetVisible(0);
     m_pTitleProgressBar->SetVisible(0);
@@ -968,7 +920,7 @@ void TMHuman::LabelPosition2()
 
     if (g_nUpdateGuildName > 0)
     {
-        if (m_dwID >= 0 && m_dwID < 1000 && (int)m_usGuild > 0)
+        if (m_dwID < 1000 && (int)m_usGuild > 0)
             UpdateGuildName();
     }
 
@@ -982,11 +934,11 @@ void TMHuman::LabelPosition2()
         if (pFScene->m_pMouseOverHuman != this && !m_TradeDesc[0]
             && (m_nClass != 1 && m_nClass != 2 && m_nClass != 4 && m_nClass != 8 && m_nClass != 26 &&
                 (m_nClass != 33 || m_stLookInfo.FaceMesh) ||
-                (m_dwID < 0 || m_dwID >= 1000)) &&
+                m_dwID >= 1000) &&
             !IsMerchant() &&
             m_bParty != 1 &&
             (int)m_usGuild <= 0 &&
-            (m_dwID < 0 || m_dwID >= 1000) &&
+            m_dwID >= 1000 &&
             (m_sHeadIndex != 271 || !(m_stScore.Merchant & 0xF)) &&
             bTargetMob != 1)
         {
@@ -1093,7 +1045,7 @@ void TMHuman::LabelPosition2()
                             sLevel += 400;
 
                         if (sLevel - 40 >= static_cast<long long>(m_stScore.Level) &&
-                            m_sHeadIndex > 40 && m_stScore.Level < 350 && m_sHeadIndex > 40)
+                            m_sHeadIndex > 40 && m_stScore.Level < 350)
                         {
                             m_pTitleProgressBar->m_GCProgress.dwColor = 0xFF737373;
                         }
@@ -1111,7 +1063,7 @@ void TMHuman::LabelPosition2()
                     if (m_cDie == 1)
                         m_pNameLabel->SetVisible(0);
 
-                    if (m_dwID >= 0 && m_dwID < 1000 && (m_nCurrentKill > 0 || (int)m_nTotalKill > 0))
+                    if (m_dwID < 1000 && (m_nCurrentKill > 0 || (int)m_nTotalKill > 0))
                     {
                         m_pKillLabel->SetVisible(1);
                         if ((int)m_vecPosition.x >> 7 > 16 && (int)m_vecPosition.x >> 7 < 20 && (int)m_vecPosition.y >> 7 > 29 &&
@@ -1178,25 +1130,15 @@ void TMHuman::LabelPosition2()
                     }
                     else
                     {
-                        if (m_cMount)
-                            m_pProgressBar->SetRealPos((float)vPosInX - 34.0f,
-                                ((float)vPosInY - 10.0f) + 5.0f);
-                        else
-                            m_pProgressBar->SetRealPos((float)vPosInX - 34.0f,
-                                (float)vPosInY - 25.0f);
-
-                        if (m_cMount)
-                            m_pProgressBar1->SetRealPos((float)vPosInX - 34.0f,
-                                ((float)vPosInY - 10.0f) + 5.0f);
-                        else
-                            m_pProgressBar1->SetRealPos((float)vPosInX - 34.0f,
-                                (float)vPosInY - 25.0f);
-
-                        m_pMountHPBar->SetRealPos((float)vPosInX - 34.0f,
-                            ((float)vPosInY - 30.0f));
+                        const float barX = static_cast<float>(vPosInX) - 34.0f;
+                        const float hpY = static_cast<float>(vPosInY) - (m_cMount ? 5.0f : 25.0f);
+                        constexpr float mpHeight = 8.0f;
+                        m_pProgressBar->SetRealPos(barX, hpY);
+                        m_pProgressBar1->SetRealPos(barX, hpY - mpHeight);
+                        m_pMountHPBar->SetRealPos(barX, static_cast<float>(vPosInY) - 30.0f);
 
                         m_pProgressBar->SetSize(72.0f, 7.0f);
-                        m_pProgressBar1->SetSize(75.0f, 8.0f);
+                        m_pProgressBar1->SetSize(75.0f, mpHeight);
                         m_pMountHPBar->SetSize(72.0f, 7.0f);
 
                         m_pMountHPBar->Update();
@@ -1210,7 +1152,6 @@ void TMHuman::LabelPosition2()
                     }
 
                     int nLen2 = strlen(m_pNameLabel->GetText());
-                    int nLen3 = strlen(m_TradeDesc);
                     int nLen4 = strlen(m_pNickNameLabel->GetText());
 
                     m_pChatMsg->SetRealPos((float)vPosInX - (float)(m_pChatMsg->m_nWidth / 2.0f), (float)vPosInY - 120.0f);
@@ -1277,8 +1218,10 @@ void TMHuman::LabelPosition2()
                             if (g_pCurrentScene->m_pMyHuman != this && g_pCurrentScene->m_pMouseOverHuman == this)
                             {
                                 if (m_nClass == 56 && !m_stLookInfo.FaceMesh)
+                                {
                                     m_pProgressBar->SetVisible(0);
-                                m_pProgressBar1->SetVisible(0);
+                                    m_pProgressBar1->SetVisible(0);
+                                }
 
                                 m_pTitleNameLabel->SetVisible(1);
                                 m_pTitleProgressBar->SetVisible(1);
@@ -1301,7 +1244,7 @@ void TMHuman::LabelPosition2()
                         }
                         else if (pFocused->m_cMantua > 0 && m_cMantua > 0 && pFocused->m_cMantua == m_cMantua)
                         {
-                            if (m_dwID < 0 || m_dwID >= 1000 && !TMFieldScene::m_bPK)
+                            if (m_dwID >= 1000 && !TMFieldScene::m_bPK)
                                 m_pProgressBar->m_GCProgress.dwColor = 0xFF1E821E;
                             m_pProgressBar1->m_GCProgress.dwColor = Blue;
                         }
@@ -1329,51 +1272,36 @@ void TMHuman::LabelPosition2()
             }
         }
     }
-    if (m_pAutoTradeDesc->IsVisible() == 1)
-        m_pKillLabel->SetVisible(0);
-    if (m_bIgnoreHeight == 1)
-        m_pMountHPBar->SetVisible(0);
-
-    pFScene->RefreshGuildMarkLabel(m_stGuildMark,
-        m_pNameLabel->IsVisible() && !m_TradeDesc[0] && !m_pAutoTradeDesc->IsVisible());
+    FinishLabelVisibility(*pFScene, bTargetMob);
 }
 
 void TMHuman::HideLabel()
 {
-    m_pProgressBar->SetVisible(0);
-    m_pProgressBar1->SetVisible(0);
-    m_pMountHPBar->SetVisible(0);
-    m_pNameLabel->SetVisible(0);
-    if (m_stGuildMark.pGuildMark)
-        m_stGuildMark.pGuildMark->SetVisible(0);
-
-    m_pNickNameLabel->SetVisible(0);
-    m_pAutoTradeDesc->SetVisible(0);
-    m_pAutoTradePanel->SetVisible(0);
-    m_pKillLabel->SetVisible(0);
-    m_pChatMsg->SetVisible(0);
-    m_pTitleProgressBar->SetVisible(0);
-    m_pTitleNameLabel->SetVisible(0);
+    SControl* const labels[] = {
+        m_pProgressBar, m_pProgressBar1, m_pMountHPBar, m_pNameLabel, m_stGuildMark.pGuildMark,
+        m_pNickNameLabel, m_pAutoTradeDesc, m_pAutoTradePanel, m_pKillLabel, m_pChatMsg,
+        m_pTitleProgressBar, m_pTitleNameLabel
+    };
+    for (auto* label : labels)
+    {
+        if (label)
+            label->SetVisible(0);
+    }
 }
 
 void TMHuman::SetChatMessage(const char* szString)
 {
-    if (!m_dwDelayDel)
-    {
-        int nHeight = 35;
-        m_dwStartChatMsgTime = g_pTimerManager->GetServerTime();
+    if (m_dwDelayDel || !szString || !m_pChatMsg || !g_pTimerManager)
+        return;
 
-        char temp[256]{ 0 };
-        sprintf_s(temp, "%s", m_pNameLabel->GetText());
+    char temp[256]{};
+    bounded_text::Copy(temp, szString, sizeof(temp) - 1);
+    m_dwStartChatMsgTime = g_pTimerManager->GetServerTime();
+    m_pChatMsg->SetText(temp, 0);
 
-        GetChatLen(temp, &nHeight);
-        sprintf_s(temp, "%s", szString);
-
-        m_pChatMsg->SetText(temp, 0);
-
-        float width = (float)GetChatLen(temp, &nHeight) * RenderDevice::m_fUIScaleX;
-        m_pChatMsg->SetSize(width, (float)nHeight * RenderDevice::m_fUIScaleY);
-    }
+    int height = 0;
+    const float width = static_cast<float>(GetChatLen(temp, &height)) * RenderDevice::m_fUIScaleX;
+    m_pChatMsg->SetSize(width, static_cast<float>(height) * RenderDevice::m_fUIScaleY);
 }
 
 int TMHuman::GetChatLen(const char* szString, int* pHeight)
@@ -1381,25 +1309,15 @@ int TMHuman::GetChatLen(const char* szString, int* pHeight)
     if (m_dwDelayDel)
         return 0;
 
-    int len = strlen(szString);
-    int nLen = 0;
-    if (len >= 41)
-        nLen = 256;
-    else
-        nLen = 6 * len;
-
-    if (len >= 41)
+    const auto length = strlen(szString);
+    if (length >= 41)
     {
-        nLen = (int)((float)nLen * 1.0f);
         *pHeight = 50;
-    }
-    else
-    {
-        nLen = (int)((float)nLen * 1.0f) + 20;
-        *pHeight = 40;
+        return 256;
     }
 
-	return nLen;
+    *pHeight = 40;
+    return 6 * static_cast<int>(length) + 20;
 }
 
 void TMHuman::SetInMiniMap(unsigned int dwCol)
@@ -1434,7 +1352,8 @@ void TMHuman::UpdateGuildName()
         if (!m_usGuild)
         {
             m_stGuildMark.bHideGuildmark = 1;
-            m_stGuildMark.pGuildMark->SetVisible(0);
+            if (m_stGuildMark.pGuildMark)
+                m_stGuildMark.pGuildMark->SetVisible(0);
         }
         else
         {
@@ -1443,18 +1362,12 @@ void TMHuman::UpdateGuildName()
             m_stGuildMark.nGuildChannel = (m_usGuild >> 12) & 0xF;
             m_stGuildMark.sGuildIndex = m_sGuildLevel;
 
-            TMFieldScene* pFScene = static_cast<TMFieldScene*>(g_pCurrentScene);
-            if (g_pCurrentScene)
+            if (g_pCurrentScene && g_pCurrentScene->GetSceneType() == ESCENE_TYPE::ESCENE_FIELD &&
+                (!m_pAutoTradeDesc || !m_pAutoTradeDesc->IsVisible()))
             {
-                if (!m_pAutoTradeDesc->IsVisible())
-                    pFScene->Guildmark_Create(&m_stGuildMark);
+                auto* pFScene = static_cast<TMFieldScene*>(g_pCurrentScene);
+                pFScene->Guildmark_Create(&m_stGuildMark);
             }
-
         }
     }
-}
-
-bool TMHuman::_locationCheck(TMVector2 vec2, int mapX, int mapY)
-{
-    return mapY == (int)(vec2.y * 0.0078125f) && mapX == (int)(vec2.x * 0.0078125f);
 }

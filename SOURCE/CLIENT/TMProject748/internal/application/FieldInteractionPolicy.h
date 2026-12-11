@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include "SceneCountdown.h"
 
 namespace field_interaction
 {
@@ -36,7 +37,7 @@ constexpr PhysicalAttackAction PhysicalAttackTick(bool alive, bool targetAlive,
 {
     return !alive || !targetAlive || transitioning || combatControl
         ? PhysicalAttackAction::Cancel
-        : busy || now - lastRetry <= 200u
+        : busy || !scene_countdown::IsPast(now, lastRetry, 200u)
             ? PhysicalAttackAction::Wait : PhysicalAttackAction::Retry;
 }
 

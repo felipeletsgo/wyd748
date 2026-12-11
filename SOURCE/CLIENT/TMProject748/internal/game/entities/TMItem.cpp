@@ -12,7 +12,28 @@
 #include "TMMesh.h"
 #include "Structures.h"
 #include "GroundItemPresentation.h"
+#include "../../wire/GroundItemCreateContract.h"
 #include "../../render/d3d11/FrameRenderer11.h"
+#include <cstdio>
+
+namespace
+{
+static_assert(kGroundItemDefinitionCount == MAX_ITEMLIST);
+
+template <typename T>
+void ReleaseItemEffect(T*& effect)
+{
+	if (!effect)
+		return;
+
+	if (effect->m_pTop && g_pObjectManager && g_pCurrentScene)
+		g_pObjectManager->DeleteObject(effect);
+	else
+		SAFE_DELETE(effect);
+
+	effect = nullptr;
+}
+}
 
 TMItem::TMItem()
 	: TMObject()
@@ -22,12 +43,10 @@ TMItem::TMItem()
 	m_stItem = {};
 	// Render can run before the first visible FrameMove computes the material.
 	m_Materials = {};
-	m_bCannot = 0;
 	m_bMouseOver = 0;
 	m_nItemType = 0;
 	m_sMultiTexture = 0;
 	m_sLegendType = 0;
-	m_bHPotion = 0;
 	m_bBonusEffect = 0;
 	memset(m_pEffectBill, 0, sizeof(m_pEffectBill));
 	m_stGuildMark.pGuildMark = 0;
@@ -38,7 +57,6 @@ TMItem::TMItem()
 	m_stGuildMark.nMarkIndex = 0;
 	m_stGuildMark.bHideGuildmark = 0;
 	m_dwNameColor = 0;
-	++g_nItemCount;
 }
 
 TMItem::~TMItem()
@@ -65,114 +83,111 @@ TMItem::~TMItem()
 		}
 	}
 
-	--g_nItemCount;
 }
 
 void TMItem::InitItem(STRUCT_ITEM stItem)
 {
+    if (!IsGroundItemDefinitionIndex(stItem.sIndex))
+        return;
+
     m_dwID = -1;
     m_sMultiTexture = 0;
     m_sLegendType = 0;
     m_bMouseOver = 0;
-    m_bHPotion = 0;
     m_nItemType = 0;
     m_stItem = stItem;
 
-    if (m_stItem.sIndex >= 0 && m_stItem.sIndex < MAX_ITEMLIST)
+    m_dwObjType = BASE_GetMeshIndex(this->m_stItem.sIndex);
+    m_sMultiTexture = BASE_GetItemSanc(&stItem);
+    if (m_sMultiTexture > 12)
+        m_sMultiTexture = 12;
+
+    m_sLegendType = g_pItemList[m_stItem.sIndex].nGrade;
+
+    g_pObjectManager->DeleteObject(m_pNameLabel);
+    m_pNameLabel = nullptr;
+
+    m_pNameLabel = new SText(-1, "NoName", 0xFFAAAAFF, 0.0f, 0.0f, 128.0f, 16.0f, 0, 0, 1, 1);
+    m_pNameLabel->SetVisible(0);
+
+    g_pCurrentScene->m_pControlContainer->AddItem(m_pNameLabel);
+    if (m_pEffectSpecial)
+        g_pObjectManager->DeleteObject(m_pEffectSpecial);
+
+    m_pEffectSpecial = 0;
+    m_bBonusEffect = 0;
+
+    if (m_stItem.sIndex == 412 || m_stItem.sIndex == 413 || m_stItem.sIndex == 4141 || m_stItem.sIndex == 419 || m_stItem.sIndex == 420 ||
+        m_stItem.sIndex == 753 || m_stItem.sIndex == 769 || m_stItem.sIndex == 1726 || m_stItem.sIndex >= 5110 && m_stItem.sIndex <= 5133)
     {
-        m_dwObjType = BASE_GetMeshIndex(this->m_stItem.sIndex);
-        m_sMultiTexture = BASE_GetItemSanc(&stItem);
-        if (m_sMultiTexture > 12)
-            m_sMultiTexture = 12;
-
-        m_sLegendType = g_pItemList[m_stItem.sIndex].nGrade;
-
-        g_pObjectManager->DeleteObject(m_pNameLabel);
-        m_pNameLabel = nullptr;
-
-        m_pNameLabel = new SText(-1, "NoName", 0xFFAAAAFF, 0.0f, 0.0f, 128.0f, 16.0f, 0, 0, 1, 1);
-        m_pNameLabel->SetVisible(0);
-
-        g_pCurrentScene->m_pControlContainer->AddItem(m_pNameLabel);
-        if (m_pEffectSpecial)
-            g_pObjectManager->DeleteObject(m_pEffectSpecial);
-
-        m_pEffectSpecial = 0;
-        m_bBonusEffect = 0;
-
-        if (m_stItem.sIndex == 412 || m_stItem.sIndex == 413 || m_stItem.sIndex == 4141 || m_stItem.sIndex == 419 || m_stItem.sIndex == 420 || 
-            m_stItem.sIndex == 753 || m_stItem.sIndex == 769 || m_stItem.sIndex == 1726 || m_stItem.sIndex >= 5110 && m_stItem.sIndex <= 5133)
-        {
-            m_bBonusEffect = 1;
-        }
-
-        switch (BASE_GetItemColorEffect(&stItem))
-        {
-        case 116:
-            m_sLegendType = 116;
-            break;
-        case 117:
-            m_sLegendType = 117;
-            break;
-        case 118:
-            m_sLegendType = 118;
-            break;
-        case 119:
-            m_sLegendType = 119;
-            break;
-        case 120:
-            m_sLegendType = 120;
-            break;
-        case 121:
-            m_sLegendType = 121;
-            break;
-        case 122:
-            m_sLegendType = 122;
-            break;
-        case 123:
-            m_sLegendType = 123;
-            break;
-        case 124:
-            m_sLegendType = 124;
-            break;
-        case 125:
-            m_sLegendType = 125;
-            break;
-        }
-        if ((g_pItemList[m_stItem.sIndex].nUnique == 51 || m_sLegendType) && m_sLegendType <= 4 && m_sMultiTexture > 9)
-        {
-            m_sLegendType = (unsigned char)BASE_GetItemTenColor(&stItem) + 4;
-        }
-        else if (m_sLegendType == 4 && m_sMultiTexture > 9)
-        {
-            m_sLegendType = (unsigned char)BASE_GetItemTenColor(&stItem);
-        }
-
-        // A repeated create for the same object replaces its panel; the old
-        // panel is released exactly as the destructor releases it.
-        SAFE_DELETE(m_stGuildMark.pGuildMark);
-        if (g_pCurrentScene && g_pCurrentScene->m_pControlContainer)
-        {
-            m_stGuildMark.pGuildMark = new SPanel(-2, 0.0, 0.0, 10.0, 10.0, 0x77777777u, RENDERCTRLTYPE::RENDER_IMAGE_STRETCH);
-            if (m_stGuildMark.pGuildMark)
-                g_pCurrentScene->m_pControlContainer->AddItem(m_stGuildMark.pGuildMark);
-        }
-
-        m_pEffectSpecial = nullptr;
+        m_bBonusEffect = 1;
     }
+
+    switch (BASE_GetItemColorEffect(&stItem))
+    {
+    case 116:
+        m_sLegendType = 116;
+        break;
+    case 117:
+        m_sLegendType = 117;
+        break;
+    case 118:
+        m_sLegendType = 118;
+        break;
+    case 119:
+        m_sLegendType = 119;
+        break;
+    case 120:
+        m_sLegendType = 120;
+        break;
+    case 121:
+        m_sLegendType = 121;
+        break;
+    case 122:
+        m_sLegendType = 122;
+        break;
+    case 123:
+        m_sLegendType = 123;
+        break;
+    case 124:
+        m_sLegendType = 124;
+        break;
+    case 125:
+        m_sLegendType = 125;
+        break;
+    }
+    if ((g_pItemList[m_stItem.sIndex].nUnique == 51 || m_sLegendType) && m_sLegendType <= 4 && m_sMultiTexture > 9)
+    {
+        if (const auto color = BASE_GetItemTenColor(&stItem))
+            m_sLegendType = static_cast<unsigned char>(color + 4);
+    }
+    // A repeated create for the same object replaces its panel; the old
+    // panel is released exactly as the destructor releases it.
+    SAFE_DELETE(m_stGuildMark.pGuildMark);
+    if (g_pCurrentScene && g_pCurrentScene->m_pControlContainer)
+    {
+        m_stGuildMark.pGuildMark = new SPanel(-2, 0.0, 0.0, 10.0, 10.0, 0x77777777u, RENDERCTRLTYPE::RENDER_IMAGE_STRETCH);
+        if (m_stGuildMark.pGuildMark)
+            g_pCurrentScene->m_pControlContainer->AddItem(m_stGuildMark.pGuildMark);
+    }
+
+    m_pEffectSpecial = nullptr;
 }
 
 int TMItem::InitObject()
 {
+    if (!IsGroundItemDefinitionIndex(m_stItem.sIndex))
+        return 0;
+
     m_nItemType = BASE_GetItemAbility(&m_stItem, 38);
-    int nSanc = BASE_GetItemSanc(&m_stItem);
     unsigned int dwTextColor = BASE_GetItemColor(&m_stItem);
     if (m_nItemType == 10)
         m_bBonusEffect = 1;
     if (dwTextColor != 0xFFAAAAFF)
         m_bBonusEffect = 1;
 
-    auto pFScene = static_cast<TMFieldScene*>(g_pCurrentScene);
+    auto* pFScene = g_pCurrentScene && g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_FIELD
+        ? static_cast<TMFieldScene*>(g_pCurrentScene) : nullptr;
     int usGuild = BASE_GetItemAbility(&m_stItem, 57) | BASE_GetItemAbility(&m_stItem, 56) << 8;
     if (m_nItemType == 2)
     {
@@ -182,47 +197,43 @@ int TMItem::InitObject()
             BASE_GetItemAbility(&m_stItem, 37));
 
         char szValue[64]{};
-        sprintf(szValue, g_pMessageStringTable[65], coin);
+        std::snprintf(szValue, sizeof(szValue), g_pMessageStringTable[65], coin);
         if (m_pNameLabel)
             m_pNameLabel->SetText(szValue, 0);
-    }
-    else if (!usGuild)
-    {
-        char szStrName[128]{};
-        if (m_stItem.sIndex >= 0)
-            sprintf(szStrName, "%s", g_pItemList[m_stItem.sIndex].Name);
-        if (m_pNameLabel)
-        {
-            m_pNameLabel->SetText(szStrName, 0);
-            m_pNameLabel->SetTextColor(0xFFAAAAFF);
-        }
     }
     else
     {
-        m_stGuildMark.nGuild = usGuild & 0xFFF;
-        m_stGuildMark.nSubGuild = 0;
-        m_stGuildMark.nGuildChannel = ((int)usGuild >> 12) & 0xF;
-        m_stGuildMark.sGuildIndex = 1;
-        if (pFScene)
-            pFScene->Guildmark_Create(&m_stGuildMark);
-        
-        char szValue[64]{};
-        strcat(szValue, g_pItemList[m_stItem.sIndex].Name);
+        if (usGuild)
+        {
+            m_stGuildMark.nGuild = usGuild & 0xFFF;
+            m_stGuildMark.nSubGuild = 0;
+            m_stGuildMark.nGuildChannel = (usGuild >> 12) & 0xF;
+            m_stGuildMark.sGuildIndex = 1;
+            if (pFScene)
+                pFScene->Guildmark_Create(&m_stGuildMark);
+        }
         if (m_pNameLabel)
         {
-            m_pNameLabel->SetText(szValue, 0);
-            if (m_stItem.sIndex >= 3145 && m_stItem.sIndex <= 3149)
+            const auto& name = g_pItemList[m_stItem.sIndex].Name;
+            char label[sizeof(name) + 1]{};
+            memcpy(label, name, sizeof(name));
+            m_pNameLabel->SetText(label, 0);
+            if (!usGuild)
+                m_pNameLabel->SetTextColor(0xFFAAAAFF);
+            else if (m_stItem.sIndex >= 3145 && m_stItem.sIndex <= 3149)
                 m_pNameLabel->SetTextColor(0xFFFFFFAA);
             else
                 m_pNameLabel->SetTextColor(0xFFAAAAAA);
         }
     }
 
-    m_pEffectSpecial = new TMEffectBillBoard2(2, 0, 0.8f, 0.8f, 0.8f, 0.0f, 0);
-    if (m_pEffectSpecial && pFScene != nullptr)
+    ReleaseItemEffect(m_pEffectSpecial);
+    const bool canAttachEffects = pFScene && pFScene->m_pEffectContainer;
+    if (canAttachEffects)
+        m_pEffectSpecial = new TMEffectBillBoard2(2, 0, 0.8f, 0.8f, 0.8f, 0.0f, 0);
+    if (m_pEffectSpecial && canAttachEffects)
     {
         m_pEffectSpecial->m_pOwner = this;
-        m_pEffectSpecial->m_bSlope = 1;
         m_pEffectSpecial->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
         m_pEffectSpecial->m_nFade = 2;
         m_pEffectSpecial->m_fLocalHeight = 0.1f;
@@ -236,7 +247,6 @@ int TMItem::InitObject()
                     m_pEffectSpecial->SetColor(0xFF000066);
                 else
                 {
-                    m_bHPotion = 1;
                     if (m_stItem.sIndex == 1739)
                         m_pEffectSpecial->SetColor(0xFFAA8888);
                     else
@@ -327,7 +337,7 @@ int TMItem::InitObject()
                 if (m_pNameLabel)
                     m_pNameLabel->SetTextColor(0xFFFFFFAA);
             }
-            else if (m_stItem.sIndex >= 4010 && m_stItem.sIndex <= 4011 || m_stItem.sIndex >= 4026 && m_stItem.sIndex <= 4029)
+            else if (m_stItem.sIndex >= 4010 && m_stItem.sIndex <= 4011)
             {
                 m_pEffectSpecial->SetColor(0xFF666666);
                 pFScene->m_pEffectContainer->AddChild(m_pEffectSpecial);
@@ -442,13 +452,12 @@ int TMItem::InitObject()
     {
         for (int i = 0; i < 28; ++i)
         {
-            if (m_pEffectBill[i])
+            ReleaseItemEffect(m_pEffectBill[i]);
+            if (canAttachEffects)
             {
-                g_pObjectManager->DeleteObject(m_pEffectBill[i]);
-                m_pEffectBill[i] = nullptr;
+                m_pEffectBill[i] = new TMEffectBillBoard(56, 0, 1.5f, 1.5f, 1.5f, 0.0f, 1, 80);
             }
-            m_pEffectBill[i] = new TMEffectBillBoard(56, 0, 1.5f, 1.5f, 1.5f, 0.0f, 1, 80);
-            if (m_pEffectBill[i])
+            if (m_pEffectBill[i] && canAttachEffects)
             {
                 m_pEffectBill[i]->m_nFade = 2;
                 if (i < 14)
@@ -460,8 +469,7 @@ int TMItem::InitObject()
 
                 m_pEffectBill[i]->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
 
-                if(pFScene)
-                    pFScene->m_pEffectContainer->AddChild(m_pEffectBill[i]);
+				pFScene->m_pEffectContainer->AddChild(m_pEffectBill[i]);
             }
         }
     }
@@ -491,9 +499,7 @@ void TMItem::InitPosition(float fX, float fY, float fZ)
 
 int TMItem::Render()
 {
-    if (m_dwObjType == -1)
-        return 1;
-    if (!m_stItem.sIndex)
+    if (m_dwObjType == -1 || !IsGroundItemDefinitionIndex(m_stItem.sIndex))
         return 1;
 
     if (IsVisible() != 1)
@@ -502,7 +508,8 @@ int TMItem::Render()
     auto* renderer = g_pDevice->NativeFrame();
     if (!renderer)
         return 1;
-    int nMeshIndex = g_pItemList[m_stItem.sIndex].nIndexMesh;
+    const auto& definition = g_pItemList[m_stItem.sIndex];
+    const int nMeshIndex = definition.nIndexMesh;
     if (nMeshIndex < 737 || nMeshIndex > 739)
     {
         if (m_sMultiTexture > 0)
@@ -523,7 +530,7 @@ int TMItem::Render()
                 fAxisAngle = 0.0f;
             if (BASE_GetItemAbility(&m_stItem, 38) == 2 || BASE_GetItemAbility(&m_stItem, 38) == 1)
                 fAxisAngle = 0.0f;
-            if (g_pItemList[m_stItem.sIndex].nIndexMesh == 45)
+            if (nMeshIndex == 45)
                 fAxisAngle = 0.0f;
             else if (m_stItem.sIndex == 419 || m_stItem.sIndex == 420)
                 fAxisAngle = 0.0f;
@@ -571,8 +578,6 @@ int TMItem::Render()
                 fAxisAngle = 0.0f;
             else if (m_stItem.sIndex >= 3140 && m_stItem.sIndex <= 3550)
                 fAxisAngle = 0.0f;
-            else if (m_stItem.sIndex >= 3145 && m_stItem.sIndex <= 3149)
-                fAxisAngle = 0.0f;
             else if (m_stItem.sIndex >= 3980 && m_stItem.sIndex <= 3999)
                 fAxisAngle = 0.0f;
             else if (m_stItem.sIndex == 4013)
@@ -589,29 +594,25 @@ int TMItem::Render()
                 fAxisAngle = 0.0f;
                 fHeight = -0.1f;
             }
-            else if (m_stItem.sIndex == 3447 || m_stItem.sIndex == 3448)
-                fHeight = -0.1f;
             else if (m_stItem.sIndex == 5137)
                 fAxisAngle = -WydToRadian(90);
             if (m_dwObjType == 405 || m_dwObjType == 1607)
                 fAxisAngle = 0.0f;
 
-            int nIndexTexture = g_pItemList[m_stItem.sIndex].nIndexTexture;
+            int nIndexTexture = definition.nIndexTexture;
             if (nMeshIndex == 27)
             {
-                if (g_pItemList[m_stItem.sIndex].nIndexTexture >= 6 && g_pItemList[m_stItem.sIndex].nIndexTexture <= 9)
-                    nIndexTexture = g_pItemList[m_stItem.sIndex].nIndexTexture - 1;
-                else if (g_pItemList[m_stItem.sIndex].nIndexTexture >= 11 && g_pItemList[m_stItem.sIndex].nIndexTexture <= 17)
-                    nIndexTexture = g_pItemList[m_stItem.sIndex].nIndexTexture - 2;
-                else if (g_pItemList[m_stItem.sIndex].nIndexTexture == 19)
-                    nIndexTexture = g_pItemList[m_stItem.sIndex].nIndexTexture - 3;
-                else if (g_pItemList[m_stItem.sIndex].nIndexTexture == 21 || g_pItemList[m_stItem.sIndex].nIndexTexture == 22)
-                    nIndexTexture = g_pItemList[m_stItem.sIndex].nIndexTexture - 4;
+                if (definition.nIndexTexture >= 6 && definition.nIndexTexture <= 9)
+                    nIndexTexture = definition.nIndexTexture - 1;
+                else if (definition.nIndexTexture >= 11 && definition.nIndexTexture <= 17)
+                    nIndexTexture = definition.nIndexTexture - 2;
+                else if (definition.nIndexTexture == 19)
+                    nIndexTexture = definition.nIndexTexture - 3;
+                else if (definition.nIndexTexture == 21 || definition.nIndexTexture == 22)
+                    nIndexTexture = definition.nIndexTexture - 4;
             }
             using Op = ground_item_view::ColorOp;
-            const bool basicBlend = g_pDevice->m_bIntel || g_pDevice->m_bG400;
-            const auto layer = ground_item_view::Refinement(m_sMultiTexture, m_sLegendType,
-                basicBlend, basicBlend || g_pDevice->m_bTNT);
+            const auto layer = ground_item_view::Refinement(m_sMultiTexture, m_sLegendType);
             const bool refined = layer.texture >= 0;
             const int textureOffset = !refined && m_stItem.sIndex == 169 ? -4 : nIndexTexture;
             using MeshStyle = textured_draw11::WorldMeshStyle;
@@ -629,7 +630,6 @@ int TMItem::Render()
                     layer.base == Op::Modulate2x ? MeshStyle::BaseColor::Modulate2x : MeshStyle::BaseColor::Modulate;
                 switch (layer.overlay)
                 {
-                case Op::Add: style.overlay = MeshStyle::Overlay::Add; break;
                 case Op::SmoothAdd: style.overlay = MeshStyle::Overlay::SmoothAdd; break;
                 case Op::AddSigned: style.overlay = MeshStyle::Overlay::AddSigned; break;
                 case Op::Modulate4x: style.overlay = MeshStyle::Overlay::Modulate4x; break;
@@ -658,6 +658,13 @@ int TMItem::Render()
     return 1;
 }
 
+void TMItem::ClearMouseOver()
+{
+    m_bMouseOver = 0;
+    if (g_pCurrentScene && g_pCurrentScene->m_pMouseOverItem == this)
+        g_pCurrentScene->m_pMouseOverItem = nullptr;
+}
+
 int TMItem::IsMouseOver()
 {
     if (!m_stItem.sIndex)
@@ -673,9 +680,12 @@ int TMItem::IsMouseOver()
 
     WydVECTOR3 vPickRayDir;
     WydVECTOR3 vPickRayOrig;
-    g_pDevice->GetPickRayVector(&vPickRayOrig, &vPickRayDir);
+    if (!g_pCurrentScene || !g_pDevice || !g_pDevice->GetPickRayVector(vPickRayOrig, vPickRayDir))
+    {
+        ClearMouseOver();
+        return 0;
+    }
 
-    auto vecCam = g_pObjectManager->m_pCamera->m_cameraPos;
     auto pOldOverItem = g_pCurrentScene->m_pMouseOverItem;
     auto pFocusedObject = (TMObject*)g_pCurrentScene->m_pMyHuman;
 

@@ -1,3 +1,5 @@
+#include "SourceMethod.h"
+
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -47,9 +49,9 @@ int RunAnkhInventoryTintTests(int& checks)
     const auto inventory = pipeline.find("void FrameRenderer11::DrawInventory(");
     const auto color = pipeline.find("const auto tint = Rgb(ankhTint);", inventory);
     const auto meshDraw = pipeline.find("pipeline_.DrawWorldMesh(", inventory);
-    check(color < meshDraw &&
-        pipeline.find("style.replaceVertexColor = true;", color) < meshDraw &&
-        pipeline.find("style.vertexColor = {tint.x, tint.y, tint.z, 1.0f};", color) < meshDraw,
+    check(source_contract::InOrder(color, meshDraw) &&
+        source_contract::InOrder(pipeline.find("style.replaceVertexColor = true;", color), meshDraw) &&
+        source_contract::InOrder(pipeline.find("style.vertexColor = {tint.x, tint.y, tint.z, 1.0f};", color), meshDraw),
         "the inventory mesh draw uses the icon tint in its local material");
     check(ground.find("DrawEffectMesh(*pMesh, world, style, *g_pDevice, dwColor[nMeshIndex - 737],") != std::string::npos,
         "ground ankhs pass the same native tint to effect rendering");

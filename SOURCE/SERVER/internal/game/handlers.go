@@ -911,6 +911,7 @@ func (w *World) onSwapItem(s *net.Session, pkt []byte) {
 	// A first equip starts the server-owned deadline. The activation and the
 	// slot move are committed together before either is confirmed to the client.
 	timedActivated := false
+	horseActivated := false
 	activationNow := w.now()
 	for _, target := range []struct {
 		typ, pos byte
@@ -934,6 +935,7 @@ func (w *World) onSwapItem(s *net.Session, pkt []byte) {
 			return
 		}
 		timedActivated = timedActivated || activated
+		horseActivated = horseActivated || activated && target.pos == mountSlot && hasNativeHorseBinding(w.items[target.item.Index])
 	}
 	if st == placeStorage || dt == placeStorage || timedActivated || promoted {
 		if err := w.saveAccount(p.Account); err != nil {
@@ -952,12 +954,12 @@ func (w *World) onSwapItem(s *net.Session, pkt []byte) {
 	// Two 0x182 snapshots update cells but do not finish cursor state.
 	targetID := binary.LittleEndian.Uint16(pkt[16:18])
 	s.Send(wire.SwapItem(p.ID, st, sp, dt, dp, targetID))
-	// Refresh the remaining-time projection after freezing or resuming a fairy.
+	// Publish the deadline after first equip and refresh a fairy after pausing.
 	for _, target := range []struct {
 		typ, pos byte
 		item     model.Item
 	}{{st, sp, *src}, {dt, dp, *dst}} {
-		if isFairyIndex(target.item.Index) {
+		if isFairyIndex(target.item.Index) || horseActivated && target.typ == placeEquip && target.pos == mountSlot {
 			s.Send(wire.SendItem(p.ID, target.typ, target.pos, target.item))
 		}
 	}
@@ -1735,11 +1737,13 @@ func (w *World) onIllusionMove(p *Player, pkt []byte) {
 	clearPublishedPlayerMove(p)
 	p.X, p.Y = targetX, targetY
 	w.syncPublicPosition(p)
-	w.refreshPlayerVisibility(p)
+	w.refreshPlayerWarpVisibility(p)
 	speed := uint32(playerAttackRun(p.Char) & 0x0f)
 	w.sendToPlayerView(p, func() []byte {
 		return wire.IllusionMove(p.ID, fromX, fromY, targetX, targetY, speed)
 	})
+	w.relocateOwnerSummons(p)
+	w.refreshPlayerWarpObjects(p)
 	w.syncPlayerVitals(p)
 	w.gameplayLogf("skill", "[#%d] used Illusion @(%d,%d)->(%d,%d) mp=-%d", p.Session.ID,
 		fromX, fromY, targetX, targetY, mana)
@@ -1808,8 +1812,7 @@ func playerHomeCity(ch *model.Char) int {
 
 func playerHomeCitySpawn(ch *model.Char) (int, uint16, uint16) {
 	city := playerHomeCity(ch)
-	// Keep the project's beginner login policy separate from native DoRecall.
-	// The beginner field overrides the login destination, not the bound city.
+	// Training-field entry preserves the bound city for later use.
 	if newbieZoneEligible(ch) {
 		return city, mortalBeginnerSpawnX, mortalBeginnerSpawnY
 	}
@@ -1979,7 +1982,7 @@ func (w *World) recallPlayer(p *Player, reason string) bool {
 		setPlayerCurHP(p.Char, hp)
 		p.DeadAt = time.Time{}
 	}
-	city, spawnX, spawnY := w.recallSpawn(p.Char)
+	city, spawnX, spawnY := w.playerRecallSpawn(p.Char, dead)
 	p.X, p.Y = w.findFreePlayerPosition(spawnX, spawnY, 3, p)
 	p.Char.X, p.Char.Y = p.X, p.Y
 	clearPublishedPlayerMove(p)
@@ -1995,9 +1998,9 @@ func (w *World) recallPlayer(p *Player, reason string) bool {
 		p.Session.Send(playerScorePacket(p))
 		p.Session.Send(wire.UpdateEtc(p.ID, *p.Char))
 	}
-	w.refreshPlayerVisibility(p)
+	w.refreshPlayerWarpVisibility(p)
 	w.syncPlayerVitals(p)
-	w.sendToPlayerView(p, func() []byte { return wire.ActionStop(p.ID, p.X, p.Y) })
+	w.publishPlayerWarp(p)
 	w.updatePartyMember(p)
 	log.Printf("[#%d] recall (%s) -> (%d,%d), bound city %s[%d], revived=%v",
 		p.ID, reason, p.X, p.Y, cityWarZones[city].name, city, dead)

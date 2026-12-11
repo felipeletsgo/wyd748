@@ -5,6 +5,7 @@ import "fmt"
 const (
 	MaxEXPRatePercent       uint32 = 100_000
 	MaxPartyEXPBonusPercent uint32 = 100
+	MaxNPCBaseEXPReward     uint32 = 2_500
 
 	// CompositorRefineLevels sao os tres refinos que o Compositor aceita no
 	// material: +7, +8 e +9. O indice do bonus e refino - CompositorMinRefine.
@@ -28,7 +29,7 @@ type GameplayConfig struct {
 
 func DefaultGameplayConfig() GameplayConfig {
 	return GameplayConfig{
-		EXPMinimum:             10_000,
+		EXPMinimum:             500,
 		EXPRatePercent:         100,
 		PartyEXPBonusPercent:   2,
 		CompositorBaseChance:   10,

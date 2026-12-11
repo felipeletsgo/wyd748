@@ -171,12 +171,20 @@ Keep the resulting full-client ZIP on the owner's external file host, not the VP
 Use `-NoDeploy` for CI or build-only checks. The script reports artifact paths
 and SHA-256 in both modes. Record client execution separately as `CLIENT-TESTED`.
 
+The socket suite and the [client I/O test](../SOURCE/CLIENT/TMProject748/tests/test_client_io_probe.py)
+run before the crash-capture gate. The I/O test uses Python, a loopback HTTP
+server on an ephemeral port, and a temporary asset file. It checks WinINet
+body bounds, asynchronous cache results, and missing-asset recovery.
+
 The native Direct3D 11 gate runs in both modes. The script
 checks and hashes the executable and crash reporter in the same native
 output directory. The crash-capture suite uses that native reporter.
-The gate runs `D3D11RenderTests.exe` and `D3D11FieldSceneTests.exe` on WARP.
+The gate runs the pipeline and field scene tests on WARP in the selected
+configuration. It runs the frame adapter test in Release.
+`D3D11FrameRendererTests.exe` links the client renderer with a console
+test entry point. It exercises frame submission, readback, and recovery.
 Find the field scene metrics and captures in
-`build/temporary/client-build/dx11/native-field-gate/`.
+`build/temporary/client-build/dx11/<configuration>/native-field-gate/`.
 
 ## Boundary between projects
 

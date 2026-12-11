@@ -1,12 +1,116 @@
 package game
 
 import (
+	"encoding/binary"
+	"errors"
 	"fmt"
 	"testing"
 	"time"
 
 	"wydgo/internal/model"
+	"wydgo/internal/wire"
 )
+
+func TestGroupExitPublishesHatchlingsAfterPlayerWarps(t *testing.T) {
+	for _, route := range []string{"instance expiry", "Big Cube", "Cube quiz", "OX"} {
+		t.Run(route, func(t *testing.T) {
+			w, first, second, st, clock := instanceTestWorld()
+			members := []*Player{first, second}
+			inst := privateTestInstance("mount-exit", first.ID)
+			inst.MemberIDs = []uint16{first.ID, second.ID}
+			inst.Config = bigCubeTestConfig()
+			inst.HardDeadline = clock.Now()
+			for i, p := range members {
+				placeOXTest(w, p, 1366+uint16(i), 1500)
+			}
+			if route == "OX" {
+				w.ox = &oxRuntime{phase: "question", deadline: clock.Now(),
+					questions: []model.VolatileInstanceQuiz{{Answer: true}}, members: make(map[*Player]oxMember)}
+				w.oxQuizMode = true
+				for _, p := range members {
+					w.ox.members[p] = oxMember{session: p.Session, char: p.Char, uid: p.Char.UID, slot: p.CharSlot}
+				}
+			} else {
+				w.itemInstances[inst.RuntimeID] = inst
+				w.rebuildPlayerInstanceIndex()
+			}
+			hatchlings := make(map[uint16]*Mob)
+			for _, p := range members {
+				p.Char.Equip[mountSlot] = model.Item{Index: 2330}
+				p.Char.Equip[mountSlot].SetMountHP(81)
+				w.syncCriaPet(p)
+				hatchling := w.findCriaPet(p.ID)
+				if hatchling == nil {
+					t.Fatal("fixture did not spawn the hatchling")
+				}
+				hatchlings[hatchling.ID] = hatchling
+			}
+			for _, p := range members {
+				drainPlayerPackets(p)
+			}
+			switch route {
+			case "instance expiry":
+				st.err = errors.New("database unavailable")
+				w.tickItemInstances(clock.Now())
+				for _, p := range members {
+					if p.Y != 1500 || w.findCriaPet(p.ID).InstanceID != inst.RuntimeID || p.Session.QueuedPacketsForTest() != 0 {
+						t.Fatal("rejected exit moved a member or published a follower")
+					}
+				}
+				if len(w.criticalTeleportTiles) != 0 {
+					t.Fatal("rejected exit retained destination reservations")
+				}
+				st.err = nil
+				w.tickItemInstances(clock.Now())
+				if len(w.criticalTeleportTiles) != 0 || (first.X == second.X && first.Y == second.Y) {
+					t.Fatal("committed exit must use distinct destinations and release the reservations")
+				}
+			case "Big Cube", "Cube quiz":
+				inst.QuizAt = clock.Now().Add(-instanceQuestionDuration)
+				inst.QuizDeadline = clock.Now()
+				if route == "Big Cube" {
+					if !w.resolveBigCubeQuestion(inst, clock.Now()) {
+						t.Fatal("failed to resolve Big Cube question")
+					}
+				} else if !w.resolveItemInstanceQuiz(inst, clock.Now()) {
+					t.Fatal("failed to resolve Cube quiz")
+				}
+			case "OX":
+				if !w.settleOXRound(true) {
+					t.Fatal("failed to resolve OX question")
+				}
+			}
+			for _, p := range members {
+				hatchling := w.findCriaPet(p.ID)
+				if p.Y == 1500 || hatchling == nil || hatchlings[hatchling.ID] != hatchling || hatchling.HP != 81 ||
+					hatchling.InstanceID != "" || chebyshev(p.X, p.Y, hatchling.X, hatchling.Y) > summonFollowDistance {
+					t.Fatalf("%s did not bring the same hatchling to the public destination", p.Char.Name)
+				}
+				warped, created := false, make(map[uint16]bool)
+				for _, packet := range readPvPTestPackets(t, p) {
+					header := wire.ParseHeader(packet)
+					if header.Type == wire.OpAction && header.ID == p.ID {
+						warped = true
+					}
+					if header.Type != wire.OpCreateMob {
+						continue
+					}
+					id := binary.LittleEndian.Uint16(packet[16:18])
+					if follower := hatchlings[id]; follower != nil {
+						if !warped || created[id] || binary.LittleEndian.Uint16(packet[12:14]) != follower.X ||
+							binary.LittleEndian.Uint16(packet[14:16]) != follower.Y {
+							t.Fatalf("%s received an early, duplicate, or stale hatchling snapshot for %d", p.Char.Name, id)
+						}
+						created[id] = true
+					}
+				}
+				if len(created) != len(hatchlings) {
+					t.Fatalf("%s received %d of %d hatchlings", p.Char.Name, len(created), len(hatchlings))
+				}
+			}
+		})
+	}
+}
 
 func TestRemoveContractSummonsPreservesOtherSummonKindsAndOwners(t *testing.T) {
 	owner, _ := networkedTestPlayer(1, "ContractOwner", 100, 100)
@@ -220,5 +324,354 @@ func TestTeleportBringsSummonsBesideOwner(t *testing.T) {
 	}
 	if chebyshev(summon.X, summon.Y, owner.X, owner.Y) > summonFollowDistance {
 		t.Fatalf("summon left behind at (%d,%d), owner at (%d,%d)", summon.X, summon.Y, owner.X, owner.Y)
+	}
+}
+
+func TestTeleportPublishesMountedRiderAtDestination(t *testing.T) {
+	const originX, originY, destX = 2000, 2000, 2100
+	rider, _ := networkedTestPlayer(1, "Rider", originX, originY)
+	viewer, _ := networkedTestPlayer(2, "Viewer", destX+1, originY)
+	w, _ := guildFlowWorld(rider, viewer)
+	mount := model.Item{Index: model.MountAdultBase}
+	mount.SetMountHP(81)
+	rider.Char.Equip[mountSlot] = mount
+	if viewer.hasVisible(rider.ID) || !w.teleportPlayer(rider, destX, originY) {
+		t.Fatal("fixture must teleport a mounted rider into the viewer's range")
+	}
+	if rider.Char.Equip[mountSlot] != mount || len(w.summons) != 0 {
+		t.Fatal("teleport changed the equipped mount or spawned a separate actor")
+	}
+	for _, packet := range readPvPTestPackets(t, viewer) {
+		if wire.ParseHeader(packet).Type != wire.OpCreateMob || binary.LittleEndian.Uint16(packet[16:18]) != rider.ID {
+			continue
+		}
+		const mountOffset = 34 + 2*mountSlot
+		if binary.LittleEndian.Uint16(packet[12:14]) != destX || binary.LittleEndian.Uint16(packet[14:16]) != originY ||
+			binary.LittleEndian.Uint16(packet[mountOffset:mountOffset+2]) != model.VisualItemCode(mount, true) {
+			t.Fatal("the destination snapshot did not carry the mount on the rider")
+		}
+		return
+	}
+	t.Fatal("the viewer did not receive the mounted rider at the destination")
+}
+
+func TestGravediggerTeleportPublishesFollowersAtDestination(t *testing.T) {
+	for _, equipment := range []struct {
+		name      string
+		index     uint16
+		followers int
+	}{
+		{"hatchling", model.MountBabyBase, 2},
+		{"ridden_mount", model.MountAdultBase, 1},
+	} {
+		t.Run(equipment.name, func(t *testing.T) {
+			for _, settlement := range []string{"synchronous", "committed", "rejected"} {
+				t.Run(settlement, func(t *testing.T) {
+					testGravediggerTeleportFollowers(t, settlement, equipment.index, equipment.followers)
+				})
+			}
+		})
+	}
+}
+
+func testGravediggerTeleportFollowers(t *testing.T, settlement string, mountIndex uint16, followerCount int) {
+	t.Helper()
+	const originX, originY, destX, destY = 2375, 2104, 2398, 2105
+	owner, _ := networkedTestPlayer(1, "BM", originX, originY)
+	oldViewer, _ := networkedTestPlayer(2, "OldView", originX-20, originY)
+	newViewer, _ := networkedTestPlayer(3, "NewView", destX+20, destY)
+	w := worldWithNetworkedPlayers(owner, oldViewer, newViewer)
+	w.store = &craftStore{}
+	w.questZones = newZoneTestWorld().questZones
+	owner.Char.Class, owner.Char.Score.Level = 2, 53
+	owner.Char.LearnedSkill = 1 << 8
+	owner.Char.Inv[0] = model.Item{Index: 4038}
+	if !w.castSummon(owner, model.SkillDef{Index: 56, InstanceValue: 1}, 100) {
+		t.Fatal("could not summon the condor")
+	}
+	mount := model.Item{Index: mountIndex}
+	mount.SetMountHP(81)
+	owner.Char.Equip[mountSlot] = mount
+	w.syncCriaPet(owner)
+	if len(w.summons) != followerCount {
+		t.Fatalf("got %d follower actors, want %d", len(w.summons), followerCount)
+	}
+	w.showPlayerTo(oldViewer, owner)
+	type followerState struct {
+		actor *Mob
+		x, y  uint16
+		hp    uint32
+	}
+	followers := make(map[uint16]followerState, len(w.summons))
+	for _, follower := range w.summons {
+		if !owner.hasVisible(follower.ID) || !oldViewer.hasVisible(follower.ID) || newViewer.hasVisible(follower.ID) {
+			t.Fatal("fixture did not establish the overlapping view")
+		}
+		followers[follower.ID] = followerState{follower, follower.X, follower.Y, follower.HP}
+	}
+	for _, viewer := range []*Player{owner, oldViewer, newViewer} {
+		drainPlayerPackets(viewer)
+	}
+
+	quest := simpleQuest(1, "Gravedigger")
+	quest.Repeatable = true
+	quest.Consumes = []model.QuestItem{{Index: 4038, Amount: 1}}
+	quest.Rewards.Teleport = &model.QuestTeleport{X: destX, Y: destY}
+	if settlement == "synchronous" {
+		w.executeQuest(owner.Session, owner, &Mob{}, &quest)
+	} else {
+		if !w.claimAccountSession(owner.Session, owner.Account.Name) {
+			t.Fatal("could not admit the quest owner")
+		}
+		gate, release := criticalGate(t)
+		backend := &criticalTestStore{entered: make(chan criticalWrite, 1), release: gate}
+		if settlement == "rejected" {
+			backend.failure = criticalCertifiedRejection(t)
+		}
+		store := &criticalPlayerBatchTestStore{&criticalStateTestStore{&criticalBatchTestStore{backend}}}
+		queue := newCriticalTestQueue(t, store, 1, 2)
+		t.Cleanup(release)
+		w.criticalWrites = newCriticalPersistenceOwner(queue)
+		assertOrigin := func() {
+			t.Helper()
+			if owner.X != originX || owner.Y != originY || owner.QuestZoneEntry != "" || owner.Char.Inv[0].Index != 4038 ||
+				owner.Char.Equip[mountSlot] != mount || !oldViewer.hasVisible(owner.ID) || newViewer.hasVisible(owner.ID) {
+				t.Fatal("quest changed the owner before commit")
+			}
+			for id, before := range followers {
+				follower := w.summons[id]
+				if follower != before.actor || follower.X != before.x || follower.Y != before.y || follower.HP != before.hp ||
+					!owner.hasVisible(id) || !oldViewer.hasVisible(id) || newViewer.hasVisible(id) {
+					t.Fatalf("quest changed follower %d before commit", id)
+				}
+			}
+		}
+		w.executeQuest(owner.Session, owner, &Mob{}, &quest)
+		proposal := awaitCriticalWrite(t, backend.entered)
+		prepared := proposal.accounts[0].Chars[owner.CharSlot]
+		if prepared.Inv[0].Index != 0 || prepared.Equip[mountSlot] != mount || proposal.character == nil || proposal.character.uid != owner.Char.UID {
+			t.Fatal("quest did not persist the consumed ticket and unchanged equipment with the player state")
+		}
+		assertOrigin()
+		if owner.Session.QueuedPacketsForTest() != 0 || oldViewer.Session.QueuedPacketsForTest() != 0 || newViewer.Session.QueuedPacketsForTest() != 0 {
+			t.Fatal("quest published state before the persistence acknowledgement")
+		}
+		release()
+		result := awaitCriticalResult(t, queue)
+		assertOrigin()
+		w.applyCriticalCompletion(result)
+		if w.shuttingDown || w.criticalPlayerReserved(owner) {
+			t.Fatal("quest did not settle the persistence reservation")
+		}
+		if settlement == "rejected" {
+			assertOrigin()
+			for _, viewer := range []*Player{owner, oldViewer, newViewer} {
+				for _, packet := range readPvPTestPackets(t, viewer) {
+					switch wire.ParseHeader(packet).Type {
+					case wire.OpAction, wire.OpCreateMob, wire.OpRemoveMob:
+						t.Fatalf("rejected quest sent a scene update to %s", viewer.Char.Name)
+					}
+				}
+			}
+			return
+		}
+	}
+	if owner.X != destX || owner.Y != destY || owner.QuestZoneEntry != "Gravedigger" || owner.Char.Inv[0].Index != 0 {
+		t.Fatal("quest entry failed")
+	}
+	if owner.Char.Equip[mountSlot] != mount || len(w.summons) != followerCount || oldViewer.hasVisible(owner.ID) || !newViewer.hasVisible(owner.ID) {
+		t.Fatal("quest entry changed the mount or left the rider in the wrong view")
+	}
+	for id, before := range followers {
+		follower := w.summons[id]
+		if follower != before.actor || follower.Dead || follower.HP != before.hp ||
+			chebyshev(owner.X, owner.Y, follower.X, follower.Y) > summonFollowDistance ||
+			oldViewer.hasVisible(follower.ID) || !owner.hasVisible(follower.ID) || !newViewer.hasVisible(follower.ID) {
+			t.Fatalf("wrong follower state after entry: id=%d", id)
+		}
+	}
+	for _, viewer := range []*Player{owner, oldViewer, newViewer} {
+		removed, created := make(map[uint16]bool), make(map[uint16]bool)
+		warped, sawRider := false, false
+		for _, packet := range readPvPTestPackets(t, viewer) {
+			header := wire.ParseHeader(packet)
+			switch header.Type {
+			case wire.OpRemoveMob:
+				if w.summons[header.ID] != nil {
+					if viewer == newViewer || removed[header.ID] || created[header.ID] {
+						t.Fatalf("unexpected follower removal for %s", viewer.Char.Name)
+					}
+					removed[header.ID] = true
+				}
+			case wire.OpCreateMob:
+				id := binary.LittleEndian.Uint16(packet[16:18])
+				if id == owner.ID {
+					const mountOffset = 34 + 2*mountSlot
+					if viewer != newViewer || sawRider || warped ||
+						binary.LittleEndian.Uint16(packet[12:14]) != destX || binary.LittleEndian.Uint16(packet[14:16]) != destY ||
+						binary.LittleEndian.Uint16(packet[mountOffset:mountOffset+2]) != model.VisualItemCode(mount, true) {
+						t.Fatalf("unexpected rider snapshot for %s", viewer.Char.Name)
+					}
+					sawRider = true
+				}
+				if follower := w.summons[id]; follower != nil {
+					if viewer == oldViewer || !warped || created[id] || (viewer == owner && !removed[id]) ||
+						follower.X != binary.LittleEndian.Uint16(packet[12:14]) || follower.Y != binary.LittleEndian.Uint16(packet[14:16]) {
+						t.Fatalf("unexpected follower creation for %s", viewer.Char.Name)
+					}
+					created[id] = true
+				}
+			case wire.OpAction:
+				if header.ID == owner.ID && len(packet) == 52 && binary.LittleEndian.Uint16(packet[12:14]) == destX &&
+					binary.LittleEndian.Uint16(packet[14:16]) == destY && binary.LittleEndian.Uint32(packet[16:20]) == 2 {
+					warped = true
+				}
+				if w.summons[header.ID] != nil {
+					t.Fatalf("viewer %s received a walking route for teleported follower %d", viewer.Char.Name, header.ID)
+				}
+			}
+		}
+		if sawRider != (viewer == newViewer) {
+			t.Fatalf("wrong rider projection for %s: created=%t", viewer.Char.Name, sawRider)
+		}
+		for id := range w.summons {
+			if removed[id] != (viewer != newViewer) || created[id] != (viewer != oldViewer) {
+				t.Fatalf("wrong follower projection for %s: id=%d removed=%t created=%t", viewer.Char.Name, id, removed[id], created[id])
+			}
+		}
+	}
+}
+
+func TestInstanceTeleportBringsHatchlingIntoMemberView(t *testing.T) {
+	owner, _ := networkedTestPlayer(1, "Owner", 2177, 2200)
+	member, _ := networkedTestPlayer(2, "Member", 2178, 2200)
+	outsider, _ := networkedTestPlayer(3, "Outsider", 2202, 2200)
+	w := worldWithNetworkedPlayers(owner, member, outsider)
+	owner.Char.Equip[mountSlot] = model.Item{Index: 2330}
+	owner.Char.Equip[mountSlot].SetMountHP(100)
+	w.syncCriaPet(owner)
+	hatchling := w.findCriaPet(owner.ID)
+	if hatchling == nil || !outsider.hasVisible(hatchling.ID) {
+		t.Fatal("fixture did not publish the hatchling in the public world")
+	}
+	inst := privateTestInstance("mount-transfer", owner.ID)
+	inst.MemberIDs = append(inst.MemberIDs, member.ID)
+	w.itemInstances = map[string]*ItemInstance{inst.RuntimeID: inst}
+	w.rebuildPlayerInstanceIndex()
+	owner.X, owner.Char.X = 2200, 2200
+	member.X, member.Char.X = 2201, 2201
+	drainPlayerPackets(owner)
+	drainPlayerPackets(member)
+	w.publishInstanceMemberRelocation([]*Player{owner, member})
+	if hatchling.InstanceID != inst.RuntimeID || chebyshev(hatchling.X, hatchling.Y, owner.X, owner.Y) > summonFollowDistance ||
+		!owner.hasVisible(hatchling.ID) || !member.hasVisible(hatchling.ID) || outsider.hasVisible(hatchling.ID) {
+		t.Fatalf("hatchling did not transfer to the instance immediately: runtime=%q position=(%d,%d)",
+			hatchling.InstanceID, hatchling.X, hatchling.Y)
+	}
+	for _, viewer := range []*Player{owner, member} {
+		warped, created := false, false
+		for _, packet := range readPvPTestPackets(t, viewer) {
+			header := wire.ParseHeader(packet)
+			if header.Type == wire.OpAction && header.ID == viewer.ID {
+				warped = true
+			}
+			if header.Type == wire.OpCreateMob && binary.LittleEndian.Uint16(packet[16:18]) == hatchling.ID {
+				if !warped || created {
+					t.Fatalf("%s must receive one hatchling snapshot after their own warp", viewer.Char.Name)
+				}
+				created = true
+			}
+		}
+		if !created {
+			t.Fatalf("%s did not receive a hatchling snapshot", viewer.Char.Name)
+		}
+	}
+}
+
+func TestTeleportPublishesDistantHatchlingOnlyAtDestination(t *testing.T) {
+	owner, _ := networkedTestPlayer(1, "Owner", 2000, 2000)
+	w, _ := guildFlowWorld(owner)
+	owner.Char.Equip[mountSlot] = model.Item{Index: 2330}
+	owner.Char.Equip[mountSlot].SetMountHP(81)
+	w.syncCriaPet(owner)
+	hatchling := w.findCriaPet(owner.ID)
+	if hatchling == nil {
+		t.Fatal("fixture did not spawn the hatchling")
+	}
+	oldX, oldY := hatchling.X, hatchling.Y
+	hatchling.X, hatchling.Y = 2040, 2000
+	w.publishMobMove(hatchling, oldX, oldY, 4)
+	if owner.hasVisible(hatchling.ID) {
+		t.Fatal("fixture left the distant hatchling in the owner's view")
+	}
+	drainPlayerPackets(owner)
+
+	if !w.teleportPlayer(owner, 2050, 2000) {
+		t.Fatal("teleport failed")
+	}
+	warpSent, hatchlingCreated := false, false
+	for _, packet := range readPvPTestPackets(t, owner) {
+		header := wire.ParseHeader(packet)
+		if header.Type == wire.OpAction && header.ID == owner.ID {
+			warpSent = true
+		}
+		if header.Type == wire.OpCreateMob && binary.LittleEndian.Uint16(packet[16:18]) == hatchling.ID {
+			if !warpSent || hatchlingCreated || binary.LittleEndian.Uint16(packet[12:14]) != hatchling.X ||
+				binary.LittleEndian.Uint16(packet[14:16]) != hatchling.Y {
+				t.Fatal("hatchling must be created once, at the destination after the owner warp")
+			}
+			hatchlingCreated = true
+		}
+	}
+	if !hatchlingCreated || hatchling.HP != 81 ||
+		chebyshev(owner.X, owner.Y, hatchling.X, hatchling.Y) > summonFollowDistance {
+		t.Fatal("hatchling did not arrive beside the owner with its original state")
+	}
+}
+
+func TestRecallMovesHatchlingWithOwnerOutOfPrivateRoom(t *testing.T) {
+	owner, _ := networkedTestPlayer(1, "Owner", 2200, 2200)
+	roomViewer, _ := networkedTestPlayer(2, "RoomViewer", 2201, 2200)
+	cityViewer, _ := networkedTestPlayer(3, "CityViewer", 2093, 2100)
+	w, _ := guildFlowWorld(owner, roomViewer, cityViewer)
+	inst := privateTestInstance("mount-recall", owner.ID)
+	inst.MemberIDs = append(inst.MemberIDs, roomViewer.ID)
+	w.itemInstances = map[string]*ItemInstance{inst.RuntimeID: inst}
+	w.rebuildPlayerInstanceIndex()
+	owner.Char.Equip[mountSlot] = model.Item{Index: 2330}
+	owner.Char.Equip[mountSlot].SetMountHP(81)
+	w.syncCriaPet(owner)
+	hatchling := w.findCriaPet(owner.ID)
+	if hatchling == nil || hatchling.InstanceID != inst.RuntimeID ||
+		!roomViewer.hasVisible(hatchling.ID) || cityViewer.hasVisible(hatchling.ID) {
+		t.Fatal("fixture did not publish the hatchling inside the room")
+	}
+	drainPlayerPackets(owner)
+	if !w.recallPlayer(owner, "test recall") || !recallArea(0).contains(owner.X, owner.Y) {
+		t.Fatal("owner did not return to the bound city")
+	}
+	if w.findCriaPet(owner.ID) != hatchling || hatchling.HP != 81 || hatchling.InstanceID != "" ||
+		chebyshev(hatchling.X, hatchling.Y, owner.X, owner.Y) > summonFollowDistance ||
+		roomViewer.hasVisible(hatchling.ID) || !owner.hasVisible(hatchling.ID) || !cityViewer.hasVisible(hatchling.ID) {
+		t.Fatalf("recall did not move the hatchling into the city view: runtime=%q position=(%d,%d)",
+			hatchling.InstanceID, hatchling.X, hatchling.Y)
+	}
+	warped, created := false, false
+	for _, packet := range readPvPTestPackets(t, owner) {
+		header := wire.ParseHeader(packet)
+		if header.Type == wire.OpAction && header.ID == owner.ID {
+			warped = binary.LittleEndian.Uint16(packet[24:26]) == owner.X &&
+				binary.LittleEndian.Uint16(packet[26:28]) == owner.Y
+		}
+		if header.Type == wire.OpCreateMob && binary.LittleEndian.Uint16(packet[16:18]) == hatchling.ID {
+			if !warped || created || binary.LittleEndian.Uint16(packet[12:14]) != hatchling.X ||
+				binary.LittleEndian.Uint16(packet[14:16]) != hatchling.Y {
+				t.Fatal("hatchling must be created once at the destination after the owner warp")
+			}
+			created = true
+		}
+	}
+	if !created {
+		t.Fatal("owner did not receive the hatchling at the destination")
 	}
 }

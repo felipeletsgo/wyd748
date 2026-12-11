@@ -5,6 +5,8 @@ namespace monster_visual_scale
     constexpr float Base = 0.89999998f;
     constexpr float MaxCon = 5000.0f;
     constexpr float Maximum = (MaxCon / 2000.0f + 1.0f) * Base;
+    constexpr short KefraGuardFace = 363;
+    constexpr float KefraGuardScale = Base * 0.4f;
 
     inline float Limit(float scale)
     {
@@ -31,5 +33,10 @@ namespace monster_visual_scale
     {
         // The field packets carry the canonical unsigned score.
         return Limit((con / 2000.0f + 1.0f) * Base);
+    }
+
+    inline float ForMonster(short face, float con)
+    {
+        return face == KefraGuardFace ? KefraGuardScale : FromCon(con);
     }
 }

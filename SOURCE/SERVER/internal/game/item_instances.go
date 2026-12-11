@@ -971,7 +971,7 @@ func (w *World) instanceMobHasNearbyMember(m *Mob, radius int) bool {
 	areaX, areaY := instanceStageAreaCenter(stage)
 	for _, id := range inst.MemberIDs {
 		p := w.playersByID[id]
-		if validMobTargetAt(p, w.now()) && chebyshev(p.X, p.Y, areaX, areaY) <= stage.AreaRadius &&
+		if playerPresentInWorld(p) && chebyshev(p.X, p.Y, areaX, areaY) <= stage.AreaRadius &&
 			chebyshev(m.X, m.Y, p.X, p.Y) <= radius {
 			return true
 		}
@@ -1256,8 +1256,8 @@ func (w *World) joinSharedItemInstance(s *net.Session, p *Player, item *model.It
 		return
 	}
 	w.markInstanceStateDirty()
-	w.refreshPlayerVisibility(p)
-	w.sendToPlayerView(p, func() []byte { return wire.ActionStop(p.ID, p.X, p.Y) })
+	w.refreshPlayerWarpVisibility(p)
+	w.publishPlayerWarp(p)
 	p.Session.Send(wire.StandardParm(wire.OpInstanceTime, instanceSignalID,
 		uint32(remainingInstanceSeconds(instanceCombatDeadline(inst), now))))
 	p.Session.Send(wire.StandardParm(wire.OpInstanceMobs, instanceSignalID,
@@ -1906,18 +1906,10 @@ func (w *World) publishInstanceMemberRelocation(members []*Player) {
 	for _, member := range members {
 		clearAirMove(member)
 		clearPublishedPlayerMove(member)
-		w.updatePlayerSpatial(member)
 	}
-	for _, member := range members {
-		if member.Session != nil && !member.Session.IsClosed() {
-			w.refreshPlayerVisibility(member)
-		}
-	}
+	w.publishPlayerWarps(members)
 	parties := make(map[*Party]struct{})
 	for _, member := range members {
-		if member.Session != nil && !member.Session.IsClosed() {
-			w.sendToPlayerView(member, func() []byte { return wire.ActionStop(member.ID, member.X, member.Y) })
-		}
 		if member.Party != nil {
 			parties[member.Party] = struct{}{}
 		}
@@ -2656,16 +2648,17 @@ func (w *World) resolveItemInstanceQuiz(inst *ItemInstance, now time.Time) bool 
 		delete(w.instanceQuizAnswers, inst)
 		// Close every member's question before result publication can send
 		// party updates or EXP packets to another member.
+		var departing []*Player
 		for _, result := range states {
 			result.player.Session.Send(wire.InstanceQuestion(result.player.ID, "", 0))
+			if !result.ok {
+				departing = append(departing, result.player)
+			}
 		}
+		w.publishPlayerWarps(departing)
 		for _, result := range states {
 			p := result.player
 			if !result.ok {
-				w.refreshPlayerVisibility(p)
-				w.sendToPlayerView(p, func() []byte {
-					return wire.ActionStop(p.ID, p.X, p.Y)
-				})
 				p.Session.Send(wire.StandardParm(
 					wire.OpInstanceTime, instanceSignalID, 0))
 				p.Session.Send(wire.StandardParm(
@@ -2830,40 +2823,11 @@ func (w *World) tickItemInstances(now time.Time) {
 		if !expired && !completed {
 			continue
 		}
-		if w.criticalWrites != nil {
-			// All members leave in one durable transition; the room closes
-			// only after that commit. Do not retire its entities before admission:
-			// a pending kill still owns its unpublished mob until acknowledgement.
-			// A rejected or busy exit retries next tick without changing the room.
-			w.queueCriticalInstanceExit(id, inst)
-			if w.criticalInstanceWholeReserved() {
-				return
-			}
-			continue
+		// Keep the room and its entities until the member exits are durable.
+		w.commitInstanceExit(id, inst)
+		if w.criticalInstanceWholeReserved() {
+			return
 		}
-		w.retireItemInstanceEntities(inst)
-		allExited := true
-		for _, playerID := range inst.MemberIDs {
-			if member := w.playersByID[playerID]; member != nil && member.InWorld {
-				// Defense in depth for worlds upgraded from the old code: if a
-				// duplicate membership was already created, never let an older
-				// room's expiry teleport the character out of the newer room.
-				if w.playerInOtherItemInstance(playerID, inst) {
-					continue
-				}
-				if !w.teleportPlayer(member, inst.Config.ExitX, inst.Config.ExitY) {
-					allExited = false
-					continue
-				}
-				member.Session.Send(wire.StandardParm(wire.OpInstanceTime, instanceSignalID, 0))
-				member.Session.Send(wire.StandardParm(wire.OpInstanceMobs, instanceSignalID, 0))
-			}
-		}
-		if !allExited {
-			continue
-		}
-		w.closeItemInstance(id)
-		w.tryWaterAutoRestart(inst, now)
 	}
 }
 
@@ -2924,9 +2888,9 @@ func (w *World) closeItemInstance(id string) {
 	log.Printf("INSTANCE %q closed", id)
 }
 
-// queueCriticalInstanceExit moves remaining members in one account/instance
+// commitInstanceExit moves remaining members in one account/instance
 // transaction. Settled Rune Track rooms can leave busy members for later.
-func (w *World) queueCriticalInstanceExit(id string, inst *ItemInstance) {
+func (w *World) commitInstanceExit(id string, inst *ItemInstance) {
 	type moved struct {
 		player *Player
 		x, y   uint16
@@ -2935,6 +2899,14 @@ func (w *World) queueCriticalInstanceExit(id string, inst *ItemInstance) {
 	var players []moved
 	var accounts []*model.Account
 	seen := make(map[*model.Account]bool)
+	tiles := make(map[criticalTeleportTile]*Player)
+	releaseTiles := func() {
+		for tile, member := range tiles {
+			if w.criticalTeleportTiles[tile] == member {
+				delete(w.criticalTeleportTiles, tile)
+			}
+		}
+	}
 	partial := inst.RuneTrack != nil && inst.RuneTrack.Settled
 	var waitingIDs []uint16
 	var waitingUIDs []string
@@ -2979,15 +2951,21 @@ func (w *World) queueCriticalInstanceExit(id string, inst *ItemInstance) {
 			continue
 		}
 		x, y, ok := w.resolvePlayerTeleportDestination(member, inst.Config.ExitX, inst.Config.ExitY)
-		if !ok || w.criticalPlayerReserved(member) {
+		if !ok || w.criticalPlayerReserved(member) || w.positionOccupiedExcept(x, y, nil, member) {
 			if partial {
 				waitingIDs = append(waitingIDs, playerID)
 				waitingUIDs = append(waitingUIDs, member.Char.UID)
 				continue
 			}
 			restore()
+			releaseTiles()
 			return
 		}
+		tile := criticalTile(x, y, "")
+		if w.criticalTeleportTiles == nil {
+			w.criticalTeleportTiles = make(map[criticalTeleportTile]*Player)
+		}
+		tiles[tile], w.criticalTeleportTiles[tile] = member, member
 		players = append(players, moved{player: member, x: member.X, y: member.Y, image: criticalPreimages(member)})
 		member.X, member.Y = x, y
 		member.Char.X, member.Char.Y = x, y
@@ -3006,20 +2984,31 @@ func (w *World) queueCriticalInstanceExit(id string, inst *ItemInstance) {
 		if !itemInstanceHasMember(inst, leaderID) {
 			inst.LeaderID, inst.LeaderCharacterUID = waitingIDs[0], waitingUIDs[0]
 		}
+	} else if len(players) == 0 && w.criticalWrites == nil {
+		w.retireItemInstanceEntities(inst)
+		w.closeItemInstance(id)
+		w.tryWaterAutoRestart(inst, w.now())
+		return
 	} else if hadInst {
 		delete(w.itemInstances, id)
 		delete(w.pendingInstanceMembers, id)
 		delete(w.pendingInstanceLeaders, id)
 	}
-	w.commitInstanceMutation("instance exit", accounts, restore, func() {
+	if !w.commitInstanceMutation("instance exit", accounts, restore, func() {
+		releaseTiles()
 		if closing {
 			w.retireItemInstanceEntities(inst)
 		}
+		departing := make([]*Player, 0, len(players))
 		for _, m := range players {
 			p := m.player
 			clearAirMove(p)
 			clearPublishedPlayerMove(p)
-			w.publishPlayerTeleport(p)
+			w.preparePlayerTeleport(p)
+			departing = append(departing, p)
+		}
+		w.publishPlayerWarps(departing)
+		for _, p := range departing {
 			if !p.Session.IsClosed() {
 				p.Session.Send(wire.StandardParm(wire.OpInstanceTime, instanceSignalID, 0))
 				p.Session.Send(wire.StandardParm(wire.OpInstanceMobs, instanceSignalID, 0))
@@ -3032,5 +3021,15 @@ func (w *World) queueCriticalInstanceExit(id string, inst *ItemInstance) {
 			}
 			w.tryWaterAutoRestart(inst, w.now())
 		}
-	}, nil)
+	}, releaseTiles, func() error {
+		for tile, member := range tiles {
+			x, y := tile.xy()
+			if w.criticalTeleportTiles[tile] != member || w.positionOccupiedExcept(x, y, nil, member) {
+				return errCriticalPersistenceIdentity
+			}
+		}
+		return nil
+	}) {
+		releaseTiles()
+	}
 }

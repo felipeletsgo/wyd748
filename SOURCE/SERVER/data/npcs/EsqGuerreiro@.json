@@ -1,5 +1,6 @@
 {
   "name": "EsqGuerreiro@",
+  "displayName": "EsqGuerreiro",
   "tipo": "monstro",
   "equip": {
     "rosto": {
@@ -526,7 +527,7 @@
       "index": 0
     },
     {
-      "index": 413
+      "index": 420
     },
     {
       "index": 0
@@ -558,7 +559,7 @@
       "index": 419
     },
     {
-      "index": 412
+      "index": 419
     }
   ],
   "gold": 130,

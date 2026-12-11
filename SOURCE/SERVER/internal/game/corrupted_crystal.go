@@ -3,6 +3,7 @@ package game
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"math"
 	"os"
 	"time"
@@ -28,6 +29,8 @@ const (
 	crystalMediumCount   = 5
 	crystalSmallCount    = 4
 	crystalPowderItem    = 413
+	crystalStartHour     = 22
+	crystalStartWindow   = time.Minute
 	defaultMediumHP      = 10_000_000
 	defaultSmallHP       = 1_000_000
 )
@@ -38,7 +41,6 @@ type CorruptedCrystalConfig struct {
 	MediumHP        uint32
 	SmallHP         uint32
 	PulsePower      uint32
-	RespawnSeconds  int
 	DeadlineSeconds int
 }
 
@@ -69,7 +71,6 @@ func (c CorruptedCrystalConfig) valid() bool {
 		c.MediumHP > 0 && c.MediumHP <= math.MaxInt32 &&
 		c.SmallHP > 0 && c.SmallHP <= math.MaxInt32 &&
 		c.PulsePower > 0 && c.PulsePower <= 100000 &&
-		c.RespawnSeconds >= 60 && c.RespawnSeconds <= 86400 &&
 		c.DeadlineSeconds >= 10 && c.DeadlineSeconds <= 3600
 }
 
@@ -89,7 +90,16 @@ type crystalDrop struct {
 	remaining int
 }
 
-// Only the channel World owns this state. No timers or mob IDs survive restart.
+type crystalOccurrenceStore interface {
+	ClaimCorruptedCrystal(channel byte, startsAt time.Time) (bool, error)
+}
+
+type crystalClaimResult struct {
+	claimed bool
+	err     error
+}
+
+// The World owns the waves. Only the weekly start claim survives restart.
 type corruptedCrystal struct {
 	config        CorruptedCrystalConfig
 	defs          [crystalSmall + 1]*model.NPCDef
@@ -97,6 +107,9 @@ type corruptedCrystal struct {
 	live          map[uint16]*Mob
 	mediumOrigins []crystalTile
 	due           time.Time
+	nextStart     time.Time
+	claim         <-chan crystalClaimResult
+	startClaimed  bool
 	deadline      time.Time
 	nextPulse     time.Time
 	attackers     map[*Player]*model.Char
@@ -120,6 +133,10 @@ func (w *World) prepareCorruptedCrystal() error {
 	c := event.config
 	if !c.valid() {
 		return fmt.Errorf("invalid corrupted crystal configuration")
+	}
+	location, err := time.LoadLocation("America/Sao_Paulo")
+	if err != nil {
+		return fmt.Errorf("load corrupted crystal time zone: %w", err)
 	}
 	if _, exists := w.items[crystalPowderItem]; !exists {
 		return fmt.Errorf("corrupted crystal reward %d is missing", crystalPowderItem)
@@ -150,7 +167,67 @@ func (w *World) prepareCorruptedCrystal() error {
 		}
 	}
 	event.phase = crystalLarge
+	event.nextStart = corruptedCrystalStart(w.now().In(location))
 	return nil
+}
+
+func corruptedCrystalStart(local time.Time) time.Time {
+	year, month, day := local.Date()
+	daysUntilMonday := (7 + int(time.Monday) - int(local.Weekday())) % 7
+	start := time.Date(year, month, day+daysUntilMonday, crystalStartHour, 0, 0, 0, local.Location())
+	if !local.Before(start.Add(crystalStartWindow)) {
+		start = start.AddDate(0, 0, 7)
+	}
+	return start
+}
+
+func (w *World) readyCorruptedCrystalStart(event *corruptedCrystal, now time.Time) bool {
+	if now.Before(event.nextStart) {
+		return false
+	}
+	if !now.Before(event.nextStart.Add(crystalStartWindow)) {
+		event.nextStart = corruptedCrystalStart(now.In(event.nextStart.Location()))
+		event.claim = nil
+		event.startClaimed = false
+		if now.Before(event.nextStart) {
+			return false
+		}
+	}
+	if event.startClaimed {
+		return true
+	}
+	if event.claim != nil {
+		select {
+		case result := <-event.claim:
+			event.claim = nil
+			if result.err != nil {
+				log.Printf("corrupted crystal channel %d: weekly start unconfirmed: %v", w.channel, result.err)
+			}
+			if !result.claimed || result.err != nil {
+				event.nextStart = event.nextStart.AddDate(0, 0, 7)
+				return false
+			}
+			event.startClaimed = true
+			return true
+		default:
+			return false
+		}
+	}
+	if w.positionOccupiedExcept(event.config.X, event.config.Y, nil, nil) {
+		event.due = now.Add(crystalRetryDelay)
+		return false
+	}
+	store, durable := w.store.(crystalOccurrenceStore)
+	if !durable {
+		return true // Lightweight worlds without persistent event state.
+	}
+	result := make(chan crystalClaimResult, 1)
+	event.claim = result
+	go func(channel byte, startsAt time.Time) {
+		claimed, err := store.ClaimCorruptedCrystal(channel, startsAt)
+		result <- crystalClaimResult{claimed, err}
+	}(w.channel, event.nextStart)
+	return false
 }
 
 func (w *World) crystalTerrain(x, y uint16) bool {
@@ -159,7 +236,7 @@ func (w *World) crystalTerrain(x, y uint16) bool {
 
 func (w *World) tickCorruptedCrystal(now time.Time) {
 	event := w.corruptedCrystal
-	if event == nil || event.phase == crystalNone {
+	if event == nil || event.phase == crystalNone || w.shuttingDown {
 		return
 	}
 	if len(event.drops) > 0 && !now.Before(event.dropRetry) {
@@ -184,7 +261,7 @@ func (w *World) tickCorruptedCrystal(now time.Time) {
 			}
 			w.removeMobInstance(mob)
 		}
-		w.resetCorruptedCrystal(now)
+		w.resetCorruptedCrystal()
 		return
 	}
 	if event.phase == crystalLarge && !now.Before(event.nextPulse) {
@@ -195,8 +272,8 @@ func (w *World) tickCorruptedCrystal(now time.Time) {
 	if len(event.live) > 0 || now.Before(event.due) {
 		return
 	}
-	// Drain the previous cycle before starting another so pending drops stay bounded.
-	if event.phase == crystalLarge && len(event.drops) > 0 {
+	// Drain rewards from the previous cycle before starting another.
+	if event.phase == crystalLarge && (len(event.drops) > 0 || !w.readyCorruptedCrystalStart(event, now)) {
 		return
 	}
 	if !w.spawnCrystalPhase(event) {
@@ -205,6 +282,9 @@ func (w *World) tickCorruptedCrystal(now time.Time) {
 	}
 	switch event.phase {
 	case crystalLarge:
+		event.nextStart = event.nextStart.AddDate(0, 0, 7)
+		event.startClaimed = false
+		event.deadline = event.nextStart
 		event.nextPulse = now.Add(crystalPulseInterval)
 		event.attackers = make(map[*Player]*model.Char)
 		w.announceCrystal(event, "_WG_Crystal_Event_Appeared")
@@ -333,20 +413,23 @@ func (w *World) onCrystalMobKilled(mob *Mob, rewardCommitted bool, now time.Time
 		event.phase = crystalSmall
 	case crystalSmall:
 		w.announceCrystal(event, "_WG_Crystal_Event_Victory")
-		w.resetCorruptedCrystal(now)
+		w.resetCorruptedCrystal()
 		return
 	}
 	event.deadline = now.Add(time.Duration(event.config.DeadlineSeconds) * time.Second)
+	if event.nextStart.Before(event.deadline) {
+		event.deadline = event.nextStart
+	}
 	event.due = now.Add(crystalShatterDelay)
 }
 
-func (w *World) resetCorruptedCrystal(now time.Time) {
+func (w *World) resetCorruptedCrystal() {
 	event := w.corruptedCrystal
 	event.live = nil
 	event.attackers = nil
 	event.mediumOrigins = nil
 	event.phase = crystalLarge
-	event.due = now.Add(time.Duration(event.config.RespawnSeconds) * time.Second)
+	event.due = time.Time{}
 	event.deadline = time.Time{}
 }
 

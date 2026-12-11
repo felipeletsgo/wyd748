@@ -9,12 +9,12 @@ change logic, signatures, layouts, or ownership.
 
 ## Confirmed coverage
 
-Twenty-three functions received individual comments describing their purpose,
-inputs, outputs, side effects, and relevant preconditions:
+The initial batch documented function inputs, outputs, side effects, and
+preconditions:
 
 - Near the start of the file: `BASE_ScreenResize` through
   `BASE_InitializeBaseDef`, including `strfmt`, loaders, and legacy sums.
-- Near the end of the file: `BASE_CanRefine` through `BASE_RemoveEffect`.
+- Item refinement and effect queries now in `BasedefItems.cpp`.
 
 The remaining functions have not been documented individually. Generic section
 headings do not count as API coverage. The header has not been fully split;
@@ -72,10 +72,19 @@ headings do not count as API coverage. The header has not been fully split;
 - `BASE_InitializeAttribute` now rejects a truncated `AttributeMap.dat` without
   publishing a partial grid. It accepts the shipped 7.48 map and leaves its
   four-byte trailer outside the 1,024 x 1,024 runtime grid.
-- `BASE_InitEffectString` now reads the effect and optional subeffect assets
-  through a bounded, atomic loader. It preserves native 7.48 effect indexes
-  and leaves a table untouched when its asset is missing or malformed. The
-  shipped 7.48 runtime has `EffectString.txt` but no `EffectSubString.txt`.
+- `BASE_InitEffectString` reads `EffectString.txt` through a bounded, atomic
+  loader. It preserves effect indexes and leaves the table untouched when
+  the asset is missing or malformed. The former subeffect table had no
+  readers. The game selects the text locale through `WYD748_TextPath` and
+  the `EN` or `PT` preference in `lang.txt`.
+  [Language contract](client/multilingual-client.md#preference-and-resource-contract)
+- Startup attempts the server list, skill table, and item catalog in order.
+  It combines their statuses without skipping later loads. The server list
+  still checks the local override first and validates the selected file
+  before decoding it.
+- `BASE_UpdateItem2` writes the selected ground mask to the current height
+  window. Callers supply coordinates, rotation, and height. Gate packets
+  apply the state to the gate actor separately.
 - The source-only `ReadItemicon` startup read and its unused `g_itemicon` table
   were removed as `MODERNIZACAO_COMPATIVEL`: the 7.48 runtime has no
   `itemicon.bin`, and no active source consumer reads the table. `ReadItemName`
@@ -96,14 +105,12 @@ validation.
 
 The remaining functions were reviewed and grouped by contract:
 
-- Loading/configuration: `BASE_ReadItemPrice`, `BASE_ReadTOTOList`, `BASE_InitializeServerList`, `BASE_GetLanguage`, `ReadItemName`, `ReadUIString`, `ReadNameFiltraDataBase`, `ReadChatFiltraDataBase`, `EnableSysKey`, `DisableSysKey`, `CheckOS`.
-- Text/validation: `BASE_UnderBarToSpace`, `BASE_GetHttpRequest`, `BASE_CheckValidString`, `BASE_CheckChatValid`, `CheckGuildName`, `IsClearString`, `IsClearString2`.
+- Loading/configuration: `BASE_ReadItemPrice`, `BASE_ReadTOTOList`, `BASE_InitializeServerList`, `ReadItemName`, `ReadUIString`.
+- Text/validation: `BASE_UnderBarToSpace`, `BASE_GetHttpRequest`, `BASE_CheckValidString`, `CheckGuildName`, `IsClearString`, `IsClearString2`.
 - Tables/localization: `BASE_GetWeekNumber`, `BASE_GetVillage`, `BASE_GetSubGuild`, `BASE_GetAttribute`, `BASE_GetAttr`, `BASE_IsInLowZone`, `BASE_GetColorCount`.
-- Items/equipment: `BASE_GetItemSanc`, `BASE_GetItemAbility`, `BASE_GetStaticItemAbility`, `BASE_GetBonusItemAbilityNosanc`, `BASE_GetBonusItemAbility`, `BASE_GetItemAbilityNosanc`, `BASE_GetItemAmount`, `BASE_SetItemAmount`, `BASE_CanCarry`, `BASE_CanTrade`, `BASE_ClearItem`, `BASE_SortTradeItem`, `BASE_CanCargo`, `BASE_CanEquip`, `BASE_CanEquip_RecvRes`, `BASE_GetItemColorEffect`, `BASE_GetMeshIndex`.
+- Items/equipment: `BASE_GetItemSanc`, `BASE_GetItemAbility`, `BASE_GetStaticItemAbility`, `BASE_GetBonusItemAbilityNosanc`, `BASE_GetBonusItemAbility`, `BASE_GetItemAbilityNosanc`, `BASE_GetItemAmount`, `BASE_CanCarry`, `BASE_CanTrade`, `BASE_ClearItem`, `BASE_SortTradeItem`, `BASE_CanCargo`, `BASE_CanEquip`, `BASE_CanEquip_RecvRes`, `BASE_GetItemColorEffect`, `BASE_GetMeshIndex`.
 - Combat: `BASE_GetSpeed`, `BASE_GetManaSpent`, `BASE_GetSkillDamage`, `BASE_GetMobAbility`, `BASE_GetMaxAbility`, `BASE_DefineSkinMeshType`, `BASE_GetMountScale`, `IsSkill`, `GetSkillIndex`, `IsValidSkill`, `IsValidClassSkill`.
 - Navigation/geometry: `BASE_GetRoute`, `BASE_GetDistance`, `BASE_GetHitPosition`, `BASE_GetHitPosition2`, `BASE_Get3DTo2DPos`, `BASE_SetBit`, `BASE_UpdateItem2`.
-- Effects: `BASE_CanRefine`, `IsPassiveSkill`, `BASE_HasSancAdd`, `BASE_GetSancEffValue`, `BASE_GetItemSancSuccess`, `BASE_GetEffectValue`, `BASE_ChangeOrAddEffectValue`, `BASE_RemoveEffect`.
+- Effects: `BASE_CanRefine`, `IsPassiveSkill`, `BASE_HasSancAdd`, `BASE_GetSancEffValue`, `BASE_GetItemSancSuccess`, `BASE_GetEffectValue`.
 
-Historical signatures, borrowed buffers, global tables, and return values were
-preserved. Functions without individual comments still require documentation;
-they are not reinterpreted here as native 7.48 contracts.
+Functions without individual comments still require documentation.

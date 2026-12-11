@@ -50,9 +50,9 @@ int RunHellStoreClickContractTests(int& checks)
     check(!click.empty(), "MouseClick_NPC is defined");
     const auto store = click.find("pOver->m_sHeadIndex == 51 &&");
     const auto shop = click.find("(pOver->m_stScore.Merchant & 0xF) == 1");
-    check(store != std::string::npos && shop != std::string::npos && store < shop,
-        "the store check precedes the merchant branches");
-    const auto branch = click.substr(store, shop == std::string::npos ? std::string::npos : shop - store);
+    const bool storeBeforeShop = source_contract::InOrder(store, shop);
+    check(storeBeforeShop, "the store check precedes the merchant branches");
+    const auto branch = storeBeforeShop ? click.substr(store, shop - store) : std::string{};
     check(branch.find(">> 7 == 13") != std::string::npos && branch.find(">> 7 == 14") != std::string::npos &&
         branch.find(">> 7 == 28") != std::string::npos, "the native region gates the store");
     check(branch.find("m_dwHellStoreID = pOver->m_dwID;") != std::string::npos,

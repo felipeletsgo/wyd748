@@ -60,6 +60,10 @@ The initial `ClientIoProbe` executed the synchronous WinINet helper,
 against an isolated loopback server. It also repeats 10,000 `fopen` calls for
 the absent `mesh/newmt.msh`. The probe does not launch the game or exercise D3D.
 
+The [current build gate](../build-and-integration.md#client) runs the maintained
+loopback I/O test in Debug and Release. It checks results and buffer bounds.
+The probe retains its separate timing mode for manual measurements.
+
 | Isolated response delay | Request wall time | 10,000 missing opens |
 | --- | --- | --- |
 | 0 ms | 19.998 ms | 127.611 ms |
@@ -825,6 +829,12 @@ passed focused probes and both build gates. See the
   through DX11, including refinement, dyes, the opaque cannon, and tinted
   ankhs. Both builds use the same refinement selection and placement.
   Native draws omit DX9 calls and shared vertex-buffer writes.
+- Require catalog IDs from 1 through 6499 for ground-item initialization and
+  rendering. Reject invalid updates before replacing an existing item. Bound
+  the item name and localized Coin label before they reach the UI.
+- Use the native glow range for items 4012–4050 and the native placement
+  range for items 3140–3550. Earlier item exceptions still apply. Grade 4
+  items at refinement +10 use the same dye selection as lower grades.
 - **AUTOMATED TESTED**. The build gates and both incremental builds passed.
   Six material comparisons per adapter covered refinement and two dye
   operations at two animation positions. Maximum mean RGB error was
@@ -841,6 +851,22 @@ passed focused probes and both build gates. See the
 
 ### Native animated world objects (2026-11-26)
 
+- Advance ship animation when the ship is visible and its skin is available.
+  Use the frame tick when the timer manager is unavailable.
+- Allow camera fading for flagged static objects in any field sector. Also
+  allow it at (31,31), columns 17–19 from row 30, and columns 13–14 on row 28.
+  Reverse culling for an unflagged object when the camera check returns 2.
+  Use blended red intensity in each dungeon emissive channel.
+- Configure newly created fish and butterfly skins with their normal scale
+  and frame period. Preserve those values when restoring an existing skin.
+- Submit leaf, fish, butterfly, and ship skins with a per-draw DX11 pass.
+  Keep the leaf fade's texture-alpha mode, fish cutout at 0xAA, and ship
+  blend opaque. The base butterfly enables its inherited blend factors.
+  Other butterfly variants use standard alpha blend. Of these, variant 2
+  writes depth when the inherited depth test is enabled. Keep inherited
+  state for other skin draws and use scene fog.
+- Start gates closed. Gate mesh 1749 skips hover geometry. Mesh 2784 keeps
+  its hover offset. Initialize a cannon's direction to its zero heading.
 - **STATICALLY VERIFIED** (`MODERNIZACAO_COMPATIVEL`). Doors, mills,
   moving scenery, waterfalls, roof fades, and local rain draw through DX11.
   Both builds use the same transforms and retain the original texture periods.
@@ -894,6 +920,10 @@ passed focused probes and both build gates. See the
   canvas for drawing, input, and camera picking. Fit it to the DXGI output.
   Use Alt+Enter to switch between a resizable window and borderless fullscreen.
   Restore the saved window placement when leaving fullscreen.
+- On 2026-12-10, the picking path gained an explicit failure result. Reject
+  invalid viewports and camera matrices. Return the ground miss value and
+  clear the affected entity hover until a valid ray is available.
+  [Picking correction](../bug-register.md#b1109-draw-and-picking-paths-accept-invalid-dependencies)
 - **AUTOMATED TESTED**. The native `-NoDeploy` gates and DX9 reference build
   passed. The field comparison passed 96 cases per adapter on Iris Xe and WARP.
   The layout regression checks scaled input and rejects clicks in the margins.
@@ -1060,6 +1090,22 @@ passed focused probes and both build gates. See the
 | --- | --- |
 | Native DX11 candidate | `bccd7ab5d5f2c4c5a60c9d2dc82d2271632381e55990fbccc60a733d88f37a7f` |
 | DX9 reference | `b1e811d069d2f4265b45869aea8a7d176704c6e0e896258a170192df704aecae` |
+
+### Active DX11 startup and render state, 2026-12-10
+
+Start with an empty scene. Handle device loss through `FrameRenderer11`.
+Construct ground and skin meshes at their scene and entity entry points.
+Read the window settings and apply the configured size through the DXGI
+window path. Load the application icon and game accelerator table from the
+executable. Load cursors 129 and 130 from neutral Windows resources.
+
+Use one FPS sample for diagnostics, animation, and effects. Set world
+lighting and fog in the world block. Apply preview lighting in the native
+inventory pass. Compute UI crop coordinates from the texture dimensions
+and half-texel inset on every adapter. Draw leaves using their scene and
+distance checks. Feature level 11_0 is required before drawing.
+
+[Audit evidence](../bug-register.md#b0114-and-b0614-scene-restore-traversal-starts-with-an-empty-scene)
 
 ### Native localized interaction
 
@@ -1280,6 +1326,10 @@ passed focused probes and both build gates. See the
 
 ### Native device state cleanup and mounted effects
 
+Draw a hand trail only with a valid rig and a root transform. The weapon
+and trail share one attachment transform. The trail then anchors its
+translation to the combined hand position.
+
 - **STATICALLY VERIFIED** (`MODERNIZACAO_COMPATIVEL`). Keep DX9 window
   restoration state, device object flags, multisampling, and DXT selection
   in the reference build. Remove unused device statistics and the unused
@@ -1303,6 +1353,54 @@ passed focused probes and both build gates. See the
 | DX9 reference | `7233827b32dfda51f32bcde47547d92494269dd66d0c5864f01113cf16ceb84b` |
 | Crash reporter | `129584024d866d380547feb5c2e57334e8ecc6e0cf030e02da38c63ab2e3ecb9` |
 | Local scenery fixture | `183d814aa3b6506e6fb5fe9cb1d71db75250362a890ea109bd8e34ae0b9a98ea` |
+
+#### Actor skin restoration and animation timing
+
+Initial creation and device restoration use the same body mesh constructor.
+Restore an absent mesh with the retained costume selector and render skeleton.
+Invalidate the body, cape, and mount together. Restore attachments through
+their existing cape and mount paths. Apply the mount-specific cape position
+when the rider mesh exists. Restore the mount independently of the rider mesh.
+[Mount setup evidence](../bug-register.md#b0909-mount-setup-assumes-the-rider-mesh-exists)
+
+Keep both initial Hunter avatar effect heights. Use the mounted actor position
+for the horizontal axes. The rotation update still follows the carrier.
+[Hunter effect evidence](../bug-register.md#b0921-hunter-avatar-effects-lose-their-initial-height-offset)
+
+Read animation durations from the rendered body's skeleton and active cut.
+Use the mount's skeleton and cut for a visible mounted death. Validate both
+indices. Treat an unavailable cut as zero duration so death can finish.
+See the [regression evidence](../bug-register.md#b0807-device-restoration-drops-the-actors-costume-and-special-skin).
+
+Calculate movement cadence in signed floating-point form before converting
+to an unsigned interval. Keep the integer half-step before applying actor
+or mount scale. Use a positive travel interval for dust, footprints, and
+haste. See the [boundary cases](../bug-register.md#b0812-travel-effects-and-motion-use-unchecked-intervals).
+
+Keep the six BeastMaster avatar afterimage intervals above zero. Retain the
+four-millisecond step where it remains positive. Distinguish a scheduled
+effect at tick zero from an empty queue. Compare wrapped tick deltas for
+cast playback and avatar completion. Update an effect's skin or attached
+billboard when that resource exists. Keep independent particles and follow-ups
+active when the skin is absent.
+[Effect timing and resource evidence](../bug-register.md#b0906-bm-avatar-afterimages-use-an-unsigned-interval)
+
+Keep actor guild and summon state when their labels are absent. Bind the
+guild badge in the field when no shop sign is visible. Hide an existing
+badge when the actor leaves the guild.
+[Optional label evidence](../bug-register.md#b0912-guild-and-summon-updates-assume-actor-controls-exist)
+
+Apply the field and control checks before either actor label layout.
+Hide the full label set for a concealed actor, including timed chat.
+Keep separate HP and MP positions on common meshes. Apply the same name
+setting and shop rules to both layouts. Bound overhead chat text before
+measuring the label.
+[Actor label evidence](../bug-register.md#b0916-common-mesh-label-visibility-and-bar-positions-diverge)
+
+Publish warp effects only when the field effect container exists. Keep
+relocation and owner state independent of effect publication. Play the
+character preview hover cue on entry when the sound is idle.
+[Warp and hover evidence](../bug-register.md#b0913-actor-packets-assume-field-objects-and-compare-a-wrapping-deadline)
 
 ### Native Ice Spear pass state
 
@@ -1557,6 +1655,9 @@ The historical mounted combat run built one probe per renderer. Its matcher is
 in [the local archive](../../references/client748/dx9-retired/final-test-and-asset-retirement.zip).
 The active [probe build](../../SOURCE/CLIENT/TMProject748/tests/Build-MountedCombatProbe.ps1)
 and [runner](../../SOURCE/CLIENT/TMProject748/tests/Invoke-MountedCombatProbe.ps1) exercise native DX11.
+Build the probe under `build/temporary/client-build/mounted-probes/native/`.
+Supply disposable account credentials at runtime for the local arena.
+The instrumented executable requires separate launch approval.
 
 **CLIENT-TESTED.** On Iris Xe, the PT recovery probe received two consecutive `DXGI_ERROR_DEVICE_REMOVED` results before its next successful present.
 It presented again at 1024×768 in the same window. It accepted inventory input and captured the field afterwards. The server recorded one login, one field entry and no disconnect during recovery.
@@ -1784,6 +1885,7 @@ This checklist predates the [native build gates](#native-build-and-package-verif
   terrain, sky, water, static objects, skins, equipment and effects in
   focused batches. Remove the native `SetRenderState` branch and
   `m_dwRenderStateList` after the last consumer moves.
+  Leaf, fish, butterfly, and ship skins now pass explicit DX11 state.
 - Replace native uses of DX9 material, light, viewport and FVF definitions.
   Preserve vertex layouts, asset formats and the DX9 comparison build.
 - Verify static-object fade on physical NVIDIA hardware and partial sun

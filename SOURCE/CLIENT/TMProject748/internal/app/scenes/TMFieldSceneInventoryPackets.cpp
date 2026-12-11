@@ -1,7 +1,6 @@
 #include "pch.h"
 #include "../../application/NativeCostumeSlot.h"
 #include "TMFieldScene.h"
-#include "TMEffectSkinMesh.h"
 #include "TMGate.h"
 #include "SGrid.h"
 #include "SControlContainer.h"
@@ -22,8 +21,10 @@
 
 int TMFieldScene::OnPacketUpdateCargoCoin(MSG_STANDARDPARM* pStd)
 {
+	if (!pStd || !g_pObjectManager)
+		return 0;
 	g_pObjectManager->m_nCargoCoin = pStd->Parm;
-	UpdateScoreUI(0);
+	UpdateScoreUI();
 	return 1;
 }
 
@@ -62,8 +63,6 @@ int TMFieldScene::OnPacketCNFDropItem(MSG_CNFDropItem* pMsg)
 		pGridList[13] = m_pGridEvent;
 		pGridList[14] = m_pGridDRing;
 		pGridList[15] = m_pGridMantua;
-		pGridList[16] = m_pGridNewSlot1;
-		pGridList[17] = m_pGridNewSlot2;
 		if (pGridList[pMsg->SourPos])
 			pGridItem = pGridList[pMsg->SourPos]->PickupItem(0, 0);
 
@@ -116,7 +115,7 @@ int TMFieldScene::OnPacketCNFDropItem(MSG_CNFDropItem* pMsg)
 		return 1;
 
 	GetSoundAndPlay(45, 0, 0);
-	UpdateScoreUI(0);
+	UpdateScoreUI();
 	// Carry/cargo changes do not invalidate the equipped mesh or its effects.
 	if (pMsg->SourType == 0)
 	{
@@ -137,10 +136,9 @@ int TMFieldScene::OnPacketCNFGetItem(MSG_CNFGetItem* pMsg)
 		if (!IsPickupCarrySlot(pMsg->DestPos))
 			return 0;
 		GetSoundAndPlay(45, 0, 0);
-		UpdateScoreUI(0);
+		UpdateScoreUI();
 		return 1;
 	}
-	auto pGrid = m_pGridInv;
 	auto pStructItem = new STRUCT_ITEM;
 	if (!pStructItem)
 		return 0;
@@ -154,7 +152,7 @@ int TMFieldScene::OnPacketCNFGetItem(MSG_CNFGetItem* pMsg)
 		g_pObjectManager->m_stMobData.Coin += coin + tempb;
 
 		char szMoney[64]{};
-		sprintf(szMoney, "%10d", g_pObjectManager->m_stMobData.Coin);
+		sprintf_s(szMoney, "%10d", g_pObjectManager->m_stMobData.Coin);
 		if (m_pMoney1)
 		{
 			m_pMoney1->m_cComma = 2;
@@ -166,7 +164,6 @@ int TMFieldScene::OnPacketCNFGetItem(MSG_CNFGetItem* pMsg)
 			m_pMoney2->SetText(szMoney, 0);
 		}
 
-		sprintf(szMoney, "%10d", g_pObjectManager->m_stMobData.Coin);
 		if (m_pMoney3)
 		{
 			m_pMoney3->m_cComma = 2;
@@ -186,7 +183,7 @@ int TMFieldScene::OnPacketCNFGetItem(MSG_CNFGetItem* pMsg)
 		int cellX = 0;
 		int cellY = 0;
 		GetCarryCellForSlot(pMsg->DestPos, cellX, cellY);
-		pGrid = GetCarryGridForSlot(pMsg->DestPos);
+		auto pGrid = GetCarryGridForSlot(pMsg->DestPos);
 		m_pendingBargain.InvalidateSlot(pMsg->DestPos);
 		memcpy(&g_pObjectManager->m_stMobData.Carry[pMsg->DestPos], pStructItem, sizeof(STRUCT_ITEM));
 		if (pGrid)
@@ -205,7 +202,7 @@ int TMFieldScene::OnPacketCNFGetItem(MSG_CNFGetItem* pMsg)
 	}
 
 	GetSoundAndPlay(45, 0, 0);
-	UpdateScoreUI(0);
+	UpdateScoreUI();
 	return 1;
 }
 
@@ -220,19 +217,15 @@ int TMFieldScene::OnPacketUpdateItem(MSG_UpdateItem* pMsg)
 		stItem.sIndex = pItem->m_stItem.sIndex;
 
 		int nMaskIndex = BASE_GetItemAbility(&stItem, 34);
-		int nState = static_cast<int>(pItem->m_eState);
-		if (nState > static_cast<int>(EGATE_STATE::EGATE_LOCKED))
-			nState -= static_cast<int>(EGATE_STATE::EGATE_LOCKED);
-
 		pItem->m_sAuth = 1;
-		BASE_UpdateItem2(nMaskIndex, nState, pMsg->State, (int)pItem->m_vecPosition.x, (int)pItem->m_vecPosition.y,	(char*)m_HeightMapData,
+		BASE_UpdateItem2(nMaskIndex, (int)pItem->m_vecPosition.x, (int)pItem->m_vecPosition.y, (char*)m_HeightMapData,
 			(int)(pItem->m_fAngle / WydToRadian(90)), pMsg->Height, (const char*)m_GateMapData);
 
 		pItem->m_nMaskHeight = static_cast<unsigned char>(pMsg->Height);
 		pItem->SetState((EGATE_STATE)(pMsg->State + static_cast<int>(EGATE_STATE::EGATE_LOCKED)));
 	}
 
-	UpdateScoreUI(0);
+	UpdateScoreUI();
 	return 1;
 }
 
@@ -331,8 +324,6 @@ int TMFieldScene::OnPacketSwapItem(MSG_STANDARD* pStd)
 		pGridSrc[13] = m_pGridEvent;
 		pGridSrc[14] = m_pGridDRing;
 		pGridSrc[15] = m_pGridMantua;
-		pGridSrc[16] = m_pGridNewSlot1;
-		pGridSrc[17] = m_pGridNewSlot2;
 		pSrcGrid = pGridSrc[pSwapItem->SourPos];
 		if (pSrcGrid)
 			pSrcItem = pSrcGrid->PickupItem(0, 0);
@@ -378,8 +369,6 @@ int TMFieldScene::OnPacketSwapItem(MSG_STANDARD* pStd)
 		pGridDest[13] = m_pGridEvent;
 		pGridDest[14] = m_pGridDRing;
 		pGridDest[15] = m_pGridMantua;
-		pGridDest[16] = m_pGridNewSlot1;
-		pGridDest[17] = m_pGridNewSlot2;
 		pDestGrid = pGridDest[pSwapItem->DestPos];
 		if (pDestGrid)
 			pDestItem = pDestGrid->PickupItem(0, 0);
@@ -402,6 +391,13 @@ int TMFieldScene::OnPacketSwapItem(MSG_STANDARD* pStd)
 		if (pDestGrid)
 			pDestItem = pDestGrid->PickupAtItem(cellX, cellY);
 	}
+
+	// Drop detached icons without an item. Restore their visuals from the
+	// confirmed model after the swap commits.
+	if (pSrcItem && !pSrcItem->m_pItem)
+		releaseRejectedVisual(pSrcItem);
+	if (pDestItem && !pDestItem->m_pItem)
+		releaseRejectedVisual(pDestItem);
 
 	if (pDestItem)
 	{
@@ -544,28 +540,32 @@ int TMFieldScene::OnPacketSwapItem(MSG_STANDARD* pStd)
 
 	g_pCursor->DetachItem();
 	SGridControl::m_pLastAttachedItem = 0;
-	UpdateScoreUI(0);
+	UpdateScoreUI();
 	UpdateMyHuman();
 	return 1;
 }
 
 int TMFieldScene::OnPacketDeposit(MSG_STANDARD* pStd)
 {
+	if (!pStd || !g_pObjectManager)
+		return 0;
 	auto pDeposit = reinterpret_cast<MSG_STANDARDPARM*>(pStd);
 
 	g_pObjectManager->m_nCargoCoin += pDeposit->Parm;
 	g_pObjectManager->m_stMobData.Coin -= pDeposit->Parm;
-	UpdateScoreUI(0);
+	UpdateScoreUI();
 	return 1;
 }
 
 int TMFieldScene::OnPacketWithdraw(MSG_STANDARD* pStd)
 {
+	if (!pStd || !g_pObjectManager)
+		return 0;
 	auto pWithdraw = reinterpret_cast<MSG_STANDARDPARM*>(pStd);
 
 	g_pObjectManager->m_nCargoCoin -= pWithdraw->Parm;
 	g_pObjectManager->m_stMobData.Coin += pWithdraw->Parm;
-	UpdateScoreUI(0);
+	UpdateScoreUI();
 	return 1;
 }
 

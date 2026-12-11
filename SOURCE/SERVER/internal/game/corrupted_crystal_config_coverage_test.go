@@ -35,7 +35,7 @@ func TestReadCorruptedCrystalHandlesEmptyMissingMalformedAndInvalidConfig(t *tes
 	})
 
 	valid := filepath.Join(dir, "valid.json")
-	if err := os.WriteFile(valid, []byte(`{"X":100,"Y":100,"CrystalHP":50000,"PulsePower":10,"RespawnSeconds":60,"DeadlineSeconds":10}`), 0o600); err != nil {
+	if err := os.WriteFile(valid, []byte(`{"X":100,"Y":100,"CrystalHP":50000,"PulsePower":10,"DeadlineSeconds":10}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	t.Run("valid config keeps optional defaults", func(t *testing.T) {
@@ -47,7 +47,7 @@ func TestReadCorruptedCrystalHandlesEmptyMissingMalformedAndInvalidConfig(t *tes
 	})
 
 	invalid := filepath.Join(dir, "invalid.json")
-	if err := os.WriteFile(invalid, []byte(`{"X":10,"Y":200,"CrystalHP":0,"PulsePower":1,"RespawnSeconds":60,"DeadlineSeconds":10}`), 0o600); err != nil {
+	if err := os.WriteFile(invalid, []byte(`{"X":10,"Y":200,"CrystalHP":0,"PulsePower":1,"DeadlineSeconds":10}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	t.Run("invalid bounds", func(t *testing.T) {

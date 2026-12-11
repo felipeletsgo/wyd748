@@ -288,6 +288,8 @@ func TestResurrectionFollowsW2PPRule(t *testing.T) {
 // W2PP rev >= 40: the dead caster is recalled to the bound city alive.
 func TestResurrectionRecallBranchRevivesInBoundCity(t *testing.T) {
 	w, p, _ := handlerTestWorld(t)
+	p.Char.Score.Level = mortalBeginnerLevelLimit - 1
+	p.Char.RuntimeScore.Level = p.Char.Score.Level
 	w.rng = fixedRNG{value: 99}
 	bit, ok := specialSkillBit(99)
 	if !ok {
@@ -304,7 +306,7 @@ func TestResurrectionRecallBranchRevivesInBoundCity(t *testing.T) {
 	if playerCurHP(p.Char) == 0 || !p.DeadAt.IsZero() {
 		t.Fatalf("Resurrection recall left the caster dead: hp=%d", playerCurHP(p.Char))
 	}
-	if p.X == 1058 && p.Y == 1725 {
+	if !recallArea(playerHomeCity(p.Char)).contains(p.X, p.Y) {
 		t.Fatal("Resurrection recall branch did not move the caster to town")
 	}
 }

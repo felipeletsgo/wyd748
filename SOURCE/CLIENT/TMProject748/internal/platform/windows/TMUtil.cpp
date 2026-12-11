@@ -5,6 +5,7 @@
 #include "TMGlobal.h"
 #include "TMCamera.h"
 #include <climits>
+#include <cmath>
 
 TMVector3 ComputeNormalVector(TMVector3 v1, TMVector3 v2, TMVector3 v3)
 {
@@ -12,10 +13,10 @@ TMVector3 ComputeNormalVector(TMVector3 v1, TMVector3 v2, TMVector3 v3)
     TMVector3 vec2 = v3 - v1;
     TMVector3 vResult = TMVector3Cross(&vec1, &vec2);
 
-    float value = vResult.Length();
-
-    vResult = vResult / value;
-    return vResult;
+    const float length = vResult.Length();
+    if (length <= 0.0f || !std::isfinite(length))
+        return {0.0f, 1.0f, 0.0f};
+    return vResult / length;
 }
 
 TMVector3 TMVector3Cross(const TMVector3* pV1, const TMVector3* pV2)

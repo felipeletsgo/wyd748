@@ -190,8 +190,6 @@ unsigned int CPSock::ConnectServer(char* HostAddr, int Port, int ip, int WSA)
 		closesocket(tSock);
 		return 0;
 	}
-
-	return 1;
 }
 
 bool CPSock::SendHandshake()
@@ -304,8 +302,6 @@ char* CPSock::ReadMessage(int* ErrorCode, int* ErrorType)
 	unsigned char iKeyWord = pRecvBuffer[nProcPosition + 2];
 	unsigned char KeyWord = pKeyWord[iKeyWord * 2];
 	unsigned char CheckSum = pRecvBuffer[nProcPosition + 3];
-	unsigned int SockType = *(unsigned short*)&pRecvBuffer[nProcPosition + 4];
-	unsigned int SockID = *(unsigned short*)&pRecvBuffer[nProcPosition + 6];
 
 	if (RecvQueue[0] != 0)
 	{

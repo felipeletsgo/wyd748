@@ -39,7 +39,8 @@ HRESULT Load(ID3D11Device* device, const void* bytes, UINT size, const Options& 
     ID3D11ShaderResourceView** output, UINT* widthOut = nullptr, UINT* heightOut = nullptr);
 
 ScreenTexture11* GuildMark(ID3D11Device* device, DeviceResources11& resources,
-    CachedDeviceResource11<ScreenTexture11>& cache, const std::array<char, 632>& bitmap, UINT width, UINT height);
+    CachedDeviceResource11<ScreenTexture11>& cache, HRESULT& frameResult,
+    const std::array<char, 632>& bitmap, UINT width, UINT height);
 
 bool CopyMinimapTile(const void* bytes, UINT size, std::uint32_t* atlas, int width, int height, int column, int row);
 
@@ -48,7 +49,7 @@ public:
     static constexpr int Slot = 4;
     using CopyTile = std::function<bool(int, std::uint32_t*, int, int)>;
     ScreenTexture11* Get(ID3D11Device* device, UINT width, UINT height, ULONGLONG now,
-        const std::array<int, 9>& tiles, const CopyTile& copy);
+        HRESULT& frameResult, const std::array<int, 9>& tiles, const CopyTile& copy);
 
 private:
     ScreenTexture11 atlas_;

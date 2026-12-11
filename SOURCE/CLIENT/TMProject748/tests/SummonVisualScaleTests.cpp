@@ -45,8 +45,8 @@ int RunSummonVisualScaleTests(int& checks)
     const auto body = source_contract::Method(ReadAppearanceSource(), "void TMHuman::SetCharHeight(float fCon)");
     const auto summon = body.find("monster_visual_scale::IsSummonName(m_szName)");
     const auto base = body.find("m_fScale = monster_visual_scale::Base;", summon);
-    const auto fromCon = body.find("m_fScale = monster_visual_scale::FromCon(fCon);");
-    check(source_contract::InOrder(summon, base) && source_contract::InOrder(base, fromCon),
+    const auto monsterScale = body.find("m_fScale = monster_visual_scale::ForMonster(m_sHeadIndex, fCon);");
+    check(source_contract::InOrder(summon, base) && source_contract::InOrder(base, monsterScale),
         "SetCharHeight keeps summons at the base scale before applying CON");
     check(monster_visual_scale::Base < monster_visual_scale::FromCon(5000.0f),
         "the base scale is smaller than a high-CON monster");

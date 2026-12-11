@@ -23,7 +23,6 @@
 #include "TMRain.h"
 #include "WYD748Assets.h"
 
-char heightMapData[128][128]{};
 int TMScene::GroundNewAttach(EDirection eDir)
 {
 	if (m_bCriticalError == 1 || !m_pGround)
@@ -75,6 +74,7 @@ int TMScene::GroundNewAttach(EDirection eDir)
 
 	// Clear the scratch height map only for an attach that can proceed; a
 	// present or disabled neighbor returns above without the 16 KB clear.
+	static char heightMapData[128][128]{};
 	memset(heightMapData, 0, sizeof(heightMapData));
 
 	char fileNameTrn[128]{};
@@ -156,7 +156,6 @@ int TMScene::GroundNewAttach(EDirection eDir)
 	// GroundGetColor/GroundSetColor through the scene's neighbor links.
 	FileTileInfo previousBorder[64]{};
 	TMVector3 previousNormals[64]{};
-	const int previousMiniMapPos = m_pGround->m_nMiniMapPos;
 	const bool changesCurrentBorder =
 		eDir == EDirection::EDIR_LEFT || eDir == EDirection::EDIR_UP;
 	if (changesCurrentBorder)
@@ -203,7 +202,6 @@ int TMScene::GroundNewAttach(EDirection eDir)
 				m_pGround->m_TileNormalVector[index] = previousNormals[i];
 			}
 		}
-		m_pGround->m_nMiniMapPos = previousMiniMapPos;
 
 		SAFE_DELETE(m_pGroundList[gId]);
 
@@ -275,7 +273,6 @@ int TMScene::GroundNewAttach(EDirection eDir)
 	memcpy(m_GateMapData, m_HeightMapData, sizeof(m_HeightMapData));
 	RefreshGroundObjects();
 
-	SaveHeightMap(fileNameTrn);
 
 	m_pGround->SetMiniMapData();
 
@@ -289,35 +286,26 @@ WydVECTOR3 TMScene::GroundGetPickPos()
 {
 	WydVECTOR3 vPickPos{ 0.0f, -10000.0f, 0.0f };
 	WydVECTOR3 vPickTempPos{ 0.0f, -10000.0f, 0.0f };
-	WydVECTOR3 vFocusePos{ 0.0f, -9000.0f, 0.0f };
-
-	auto pFocusedObject = static_cast<TMObject*>(m_pMyHuman);
-
-	if (pFocusedObject)
-	{
-		vFocusePos.x = pFocusedObject->m_vecPosition.x;
-		vFocusePos.y = pFocusedObject->m_fHeight;
-		vFocusePos.z = pFocusedObject->m_vecPosition.x;
-	}
+	const float focusHeight = m_pMyHuman ? m_pMyHuman->m_fHeight : -9000.0f;
 
 	if (!m_pGround)
 		return vPickPos;
 
 	vPickTempPos = m_pGround->GetPickPos();
 
-	if (vPickTempPos.y > -5000.0f && fabsf(vFocusePos.y - vPickTempPos.y) < 4.0f)
+	if (vPickTempPos.y > -5000.0f && fabsf(focusHeight - vPickTempPos.y) < 4.0f)
 		vPickPos = vPickTempPos;
 
-	if (vPickPos.y >= -5000.0f && fabsf(vFocusePos.y - vPickPos.y) < 2.0f)
+	if (vPickPos.y >= -5000.0f && fabsf(focusHeight - vPickPos.y) < 2.0f)
 		return vPickPos;
 
 	if (m_pGround->m_pLeftGround)
 	{
 		vPickTempPos = m_pGround->m_pLeftGround->GetPickPos();
 
-		const float heightDifference = fabsf(vFocusePos.y - vPickTempPos.y);
+		const float heightDifference = fabsf(focusHeight - vPickTempPos.y);
 		if (vPickTempPos.y > -5000.0f &&
-			(heightDifference < fabsf(vFocusePos.y - vPickPos.y) || heightDifference < 4.0f))
+			(heightDifference < fabsf(focusHeight - vPickPos.y) || heightDifference < 4.0f))
 		{
 			vPickPos = vPickTempPos;
 
@@ -330,8 +318,8 @@ WydVECTOR3 TMScene::GroundGetPickPos()
 	{
 		vPickTempPos = m_pGround->m_pRightGround->GetPickPos();
 
-		const float heightDifference = fabsf(vFocusePos.y - vPickTempPos.y);
-		if (vPickTempPos.y > -5000.0f && heightDifference < fabsf(vFocusePos.y - vPickPos.y))
+		const float heightDifference = fabsf(focusHeight - vPickTempPos.y);
+		if (vPickTempPos.y > -5000.0f && heightDifference < fabsf(focusHeight - vPickPos.y))
 		{
 			vPickPos = vPickTempPos;
 
@@ -344,8 +332,8 @@ WydVECTOR3 TMScene::GroundGetPickPos()
 	{
 		vPickTempPos = m_pGround->m_pUpGround->GetPickPos();
 
-		const float heightDifference = fabsf(vFocusePos.y - vPickTempPos.y);
-		if (vPickTempPos.y > -5000.0f && heightDifference < fabsf(vFocusePos.y - vPickPos.y))
+		const float heightDifference = fabsf(focusHeight - vPickTempPos.y);
+		if (vPickTempPos.y > -5000.0f && heightDifference < fabsf(focusHeight - vPickPos.y))
 		{
 			vPickPos = vPickTempPos;
 
@@ -358,8 +346,8 @@ WydVECTOR3 TMScene::GroundGetPickPos()
 	{
 		vPickTempPos = m_pGround->m_pDownGround->GetPickPos();
 
-		const float heightDifference = fabsf(vFocusePos.y - vPickTempPos.y);
-		if (vPickTempPos.y > -5000.0f && heightDifference < fabsf(vFocusePos.y - vPickPos.y))
+		const float heightDifference = fabsf(focusHeight - vPickTempPos.y);
+		if (vPickTempPos.y > -5000.0f && heightDifference < fabsf(focusHeight - vPickPos.y))
 		{
 			vPickPos = vPickTempPos;
 
@@ -439,7 +427,6 @@ int TMScene::GroundGetMask(TMVector2 vecPosition)
 	if (nYIndex >= 256)
 		nYIndex = 255;
 
-	int value = m_HeightMapData[nYIndex][nXIndex];
 	return m_HeightMapData[nYIndex][nXIndex];
 }
 
@@ -805,7 +792,6 @@ void TMScene::Warp2(int nZoneX, int nZoneY)
 			return;
 		}
 
-		TMGround* pOldGround = m_pGround;
 		m_pGround = pGround;
 
 		for (int i = 0; i < 2; ++i)
@@ -850,7 +836,6 @@ void TMScene::Warp2(int nZoneX, int nZoneY)
 		memcpy(m_GateMapData, m_HeightMapData, sizeof(m_GateMapData));
 		RefreshGroundObjects();
 
-		SaveHeightMap(szMapPath);
 		m_nAdjustTime = 0;
 		m_dwInitTime = g_pTimerManager->GetServerTime();
 	}
@@ -867,25 +852,13 @@ void TMScene::Warp2(int nZoneX, int nZoneY)
 		if (g_pSoundManager)
 			g_pSoundManager->StopSound(TMHouse::WaterfallSound);
 		if (RenderDevice::m_bDungeon && RenderDevice::m_bDungeon != 3 && RenderDevice::m_bDungeon != 4)
-		{
-			pFieldScene->m_bQuater = 1;
-			pFieldScene->UpdateScoreUI(0);
+			pFieldScene->UpdateScoreUI();
+		else if (g_pObjectManager && g_pObjectManager->m_pCamera)
+			g_pObjectManager->m_pCamera->m_fHorizonAngle = 0.78539819f;
 
-			// WYD-Go 7.48 compatibility: terrain warps are gameplay state, while the
-			// 7.59 minimap panel is optional and absent from the compact 7.48 UI.
-			if (pFieldScene->m_pMiniMapPanel)
-				pFieldScene->m_pMiniMapPanel->m_GCPanel.dwColor = 0x80FFFFFF;
-		}
-		else
-		{
-			if (g_pObjectManager && g_pObjectManager->m_pCamera)
-				g_pObjectManager->m_pCamera->m_fHorizonAngle = 0.78539819f;
-
-			// WYD-Go 7.48 compatibility: do not make a successful world warp depend
-			// on a presentation-only control that does not exist in Interface 7.48.
-			if (pFieldScene->m_pMiniMapPanel)
-				pFieldScene->m_pMiniMapPanel->m_GCPanel.dwColor = 0x80FFFFFF;
-		}
+		// The compact 7.48 interface can omit the minimap panel.
+		if (pFieldScene->m_pMiniMapPanel)
+			pFieldScene->m_pMiniMapPanel->m_GCPanel.dwColor = 0x80FFFFFF;
 		// A terrain override changes presentation, never the last server value.
 		pFieldScene->UpdateWeatherEffects();
 	}
@@ -926,17 +899,12 @@ void TMScene::RefreshGroundObjects()
 			stItem.sIndex = gate->m_stItem.sIndex;
 			const int mask = BASE_GetItemAbility(&stItem, 34);
 			if (mask > 0 && gate->m_nMaskHeight >= 0)
-				BASE_UpdateItem2(mask, 0, 0, x, y, (char*)m_HeightMapData,
+				BASE_UpdateItem2(mask, x, y, (char*)m_HeightMapData,
 					(int)(gate->m_fAngle / WydToRadian(90)), gate->m_nMaskHeight, (const char*)m_GateMapData);
 			continue;
 		}
 		item->InitPosition(position.x, GroundGetMask(position) * 0.1f + 0.1f, position.y);
 	}
-}
-
-void TMScene::SaveHeightMap(char* szFileName)
-{
-	;
 }
 
 void TMScene::ReleaseFieldSlot(int slot)

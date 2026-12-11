@@ -1,5 +1,8 @@
 #pragma once
 
+#include <cstdint>
+#include <optional>
+
 // Tick arithmetic for client effects. Server ticks are unsigned milliseconds
 // that wrap at 2^32 (about 49.7 days of uptime) and can step back after a
 // time synchronization. Compare tick differences, never absolute ticks, and
@@ -13,11 +16,50 @@ inline int Elapsed(unsigned int now, unsigned int start)
     return static_cast<int>(now - start);
 }
 
+// An engaged deadline can wrap to tick zero. Playback starts on the next tick.
+inline bool DeadlinePassed(unsigned int now, std::optional<unsigned int> deadline)
+{
+    return deadline && Elapsed(now, *deadline) > 0;
+}
+
 inline unsigned int ClampedAge(unsigned int now, unsigned int start)
 {
     const int age = Elapsed(now, start);
     return age > 0 ? static_cast<unsigned int>(age) : 0u;
 }
+
+// Long-lived effects can outlast the signed range of a single tick difference.
+// Accumulate signed frame deltas. Clamp the reported age, not the stored debt.
+class AgeClock
+{
+public:
+    void Start(unsigned int now)
+    {
+        m_previous = now;
+        m_elapsed = 0;
+    }
+
+    std::uint64_t Advance(unsigned int now)
+    {
+        if (m_previous)
+            m_elapsed += Elapsed(now, *m_previous);
+        m_previous = now;
+        return m_elapsed > 0 ? static_cast<std::uint64_t>(m_elapsed) : 0;
+    }
+
+    std::optional<std::uint64_t> AgeAt(unsigned int now) const
+    {
+        if (!m_previous)
+            return std::nullopt;
+
+        const auto elapsed = m_elapsed + Elapsed(now, *m_previous);
+        return elapsed > 0 ? static_cast<std::uint64_t>(elapsed) : 0;
+    }
+
+private:
+    std::optional<unsigned int> m_previous;
+    std::int64_t m_elapsed = 0;
+};
 
 // True once now reached start.
 inline bool HasStarted(unsigned int now, unsigned int start)
@@ -39,18 +81,20 @@ inline bool IntervalElapsed(unsigned int now, unsigned int last, unsigned int in
     return now - last > interval;
 }
 
-// Elapsed milliseconds as float without the rounding of absolute ticks.
-inline float ElapsedFloat(unsigned int now, unsigned int start)
+// Preserve the initial interval from tick zero. Later emissions use actual ticks.
+inline bool EmissionDue(unsigned int now, unsigned int start,
+    std::optional<unsigned int> last, unsigned int interval)
 {
-    return static_cast<float>(now - start);
+    return HasStarted(now, start) &&
+        (last ? ClampedAge(now, *last) > interval : IntervalElapsed(now, 0u, interval));
 }
 
 // Phase in [0, 1) of a repeating cycle. A zero cycle gives 0.
-inline float CycleProgress(unsigned int now, unsigned int start, unsigned int cycle)
+inline float CycleProgress(unsigned int elapsed, unsigned int cycle)
 {
     if (cycle == 0)
         return 0.0f;
-    return static_cast<float>((now - start) % cycle) / static_cast<float>(cycle);
+    return static_cast<float>(elapsed % cycle) / static_cast<float>(cycle);
 }
 
 // (start - now) modulo period. Equal to the unsigned expression while start
@@ -72,7 +116,7 @@ inline float ShortWindowProgress(unsigned int now, unsigned int shortTime,
     const int window = static_cast<int>(createTime + lifetime - shortTime);
     if (window <= 0)
         return 1.0f;
-    return static_cast<float>(now - shortTime) / static_cast<float>(window);
+    return static_cast<float>(ClampedAge(now, shortTime)) / static_cast<float>(window);
 }
 }
 

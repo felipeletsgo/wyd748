@@ -109,6 +109,19 @@ func TestCriticalInstanceExpiryRetiresEntitiesOnlyAfterAcknowledgement(t *testin
 				member.show(entity.ID)
 			}
 			w.rebuildPlayerInstanceIndex()
+			hatchlings := make(map[*Player]*Mob)
+			for _, p := range []*Player{leader, member} {
+				p.Char.Equip[mountSlot] = model.Item{Index: 2330}
+				p.Char.Equip[mountSlot].SetMountHP(81)
+				w.syncCriaPet(p)
+				hatchlings[p] = w.findCriaPet(p.ID)
+				if hatchlings[p] == nil {
+					t.Fatal("fixture did not spawn a hatchling for each member")
+				}
+			}
+			for _, p := range []*Player{leader, member} {
+				drainPlayerPackets(p)
+			}
 			before := []*model.Account{accountStateSnapshot(leader.Account), accountStateSnapshot(member.Account)}
 			positions := [][2]uint16{{leader.X, leader.Y}, {member.X, member.Y}}
 			gate, release := criticalGate(t)
@@ -132,12 +145,20 @@ func TestCriticalInstanceExpiryRetiresEntitiesOnlyAfterAcknowledgement(t *testin
 						[2]uint16{p.X, p.Y} != positions[i] || p.Session.QueuedPacketsForTest() != 0 {
 						t.Fatal("unconfirmed exit changed a member or published teardown to an observer")
 					}
+					if hatchlings[p].InstanceID != inst.RuntimeID || chebyshev(p.X, p.Y, hatchlings[p].X, hatchlings[p].Y) > summonFollowDistance {
+						t.Fatal("unconfirmed exit moved a hatchling")
+					}
 				}
 			}
 			w.tickItemInstances(inst.HardDeadline)
 			proposal := awaitCriticalWrite(t, backend.entered)
-			if len(proposal.accounts) != 2 || proposal.instances == nil {
+			if len(proposal.accounts) != 2 || proposal.instances == nil || len(w.criticalTeleportTiles) != 2 {
 				t.Fatal("exit did not persist the entire group and instance together")
+			}
+			destinations := make(map[*Player][2]uint16)
+			for tile, p := range w.criticalTeleportTiles {
+				x, y := tile.xy()
+				destinations[p] = [2]uint16{x, y}
 			}
 			assertUnpublished()
 			w.tickItemInstances(inst.HardDeadline.Add(time.Second))
@@ -154,19 +175,29 @@ func TestCriticalInstanceExpiryRetiresEntitiesOnlyAfterAcknowledgement(t *testin
 					if !w.shuttingDown || !w.criticalInstanceReserved() || len(queue.pending) != 1 {
 						t.Fatal("unknown exit escaped fail-closed containment")
 					}
-				} else if w.shuttingDown || w.criticalInstanceReserved() || len(queue.pending) != 0 {
+				} else if w.shuttingDown || w.criticalInstanceReserved() || len(queue.pending) != 0 || len(w.criticalTeleportTiles) != 0 {
 					t.Fatal("certified exit rejection prevented safe retry")
 				}
 				return
 			}
 			if w.itemInstances[inst.RuntimeID] != nil || w.mobsByID[mob.ID] != nil ||
-				w.mobsByID[npc.ID] != nil || w.shuttingDown || len(queue.pending) != 0 {
+				w.mobsByID[npc.ID] != nil || w.shuttingDown || len(queue.pending) != 0 || len(w.criticalTeleportTiles) != 0 {
 				t.Fatal("committed exit did not retire its entities and release reservations")
 			}
+			if leader.X == member.X && leader.Y == member.Y {
+				t.Fatal("committed exit put both members on the same tile")
+			}
 			for _, p := range []*Player{leader, member} {
-				if p.X != 2050 || p.Y != 2050 || p.Char.X != p.X || p.Char.Y != p.Y ||
+				if [2]uint16{p.X, p.Y} != destinations[p] || p.Char.X != p.X || p.Char.Y != p.Y ||
+					chebyshev(p.X, p.Y, 2050, 2050) > 3 ||
 					p.Session.QueuedPacketsForTest() == 0 || w.criticalPlayerReserved(p) {
 					t.Fatal("committed group exit did not publish its durable destination")
+				}
+				follower := hatchlings[p]
+				if w.findCriaPet(p.ID) != follower || follower.HP != 81 || follower.InstanceID != "" ||
+					chebyshev(p.X, p.Y, follower.X, follower.Y) > summonFollowDistance ||
+					!leader.hasVisible(follower.ID) || !member.hasVisible(follower.ID) {
+					t.Fatal("committed group exit did not bring the same hatchling into both members' view")
 				}
 			}
 		})

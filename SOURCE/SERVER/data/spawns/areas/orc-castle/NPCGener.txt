@@ -1,0 +1,402 @@
+
+// no519 (1916)(Map 3 Orc castle inside south gate)
+#	[1570]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Meio_Orc
+	Follower:	Orc_Guerreiro_
+	RouteType:	2
+	StartX:	2499
+	StartY:	2114
+	StartWait:	9
+	DestX:	2495
+	DestY:	2123
+	DestRange:	2
+	DestWait:	15
+
+
+// no520 (1916)(Map 3 Orc castle inside south gate)
+#	[1571]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Guerreiro_
+	Follower:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2493
+	StartY:	2116
+	StartWait:	9
+	DestX:	2493
+	DestY:	2129
+	DestRange:	2
+	DestWait:	10
+
+
+// no521 (1916)(Map 3 Orc castle inside south gate)
+#	[1572]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Meio_Orc
+	Follower:	Orc_Arqueiro_
+	RouteType:	2
+	StartX:	2499
+	StartY:	2130
+	StartWait:	9
+	DestX:	2498
+	DestY:	2139
+	DestRange:	2
+	DestWait:	15
+
+
+// no522 (1916)(Map 3 Orc castle inside south gate)
+#	[1573]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Meio_Orc
+	Follower:	Orc_Arqueiro_
+	RouteType:	2
+	StartX:	2492
+	StartY:	2134
+	StartWait:	9
+	DestX:	2499
+	DestY:	2137
+	DestRange:	2
+	DestWait:	8
+
+
+// no523 (1916)(Map 3 Orc castle south gate boss)
+#	[1574]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	OrcGuard_
+	RouteType:	2
+	StartX:	2499
+	StartY:	2118
+	StartWait:	9
+	DestX:	2493
+	DestY:	2117
+	DestRange:	2
+	DestWait:	5
+
+
+// no524 (1916)(Map 3 Orc castle inside east gate)
+#	[1575]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Guerreiro_
+	Follower:	Orc_Arqueiro_
+	RouteType:	2
+	StartX:	2538
+	StartY:	2123
+	StartWait:	9
+	DestX:	2534
+	DestY:	2122
+	DestRange:	2
+	DestWait:	7
+
+
+// no525 (1916)(Map 3 Orc castle inside east gate)
+#	[1576]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Guerreiro_
+	Follower:	Orc_Arqueiro_
+	RouteType:	2
+	StartX:	2539
+	StartY:	2117
+	StartWait:	9
+	DestX:	2533
+	DestY:	2119
+	DestRange:	2
+	DestWait:	7
+
+
+// no526 (1916)(Map 3 Orc castle east gate boss)
+#	[1577]
+	MinuteGenerate:	20
+	MaxNumMob:	1
+	Leader:	OrcLord
+	RouteType:	2
+	StartX:	2533
+	StartY:	2120
+	StartWait:	9
+	DestX:	2535
+	DestY:	2120
+	DestRange:	2
+	DestWait:	7
+
+
+// no527 (1916)(Map 3 Orc castle inside east gate)
+#	[1578]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Guerreiro_
+	Follower:	Orc_Arqueiro_
+	RouteType:	2
+	StartX:	2523
+	StartY:	2112
+	StartWait:	9
+	DestX:	2516
+	DestY:	2112
+	DestRange:	2
+	DestWait:	7
+
+
+// no528 (1916)(Map 3 Orc castle inside east gate)
+#	[1579]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Meio_Orc
+	Follower:	Orc_Arqueiro_
+	RouteType:	2
+	StartX:	2512
+	StartY:	2124
+	StartWait:	9
+	DestX:	2520
+	DestY:	2115
+	DestRange:	2
+	DestWait:	7
+
+
+// no529 (1916)(Map 3 Orc castle inside east gate)
+#	[1580]
+	MinuteGenerate:	10
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Guerreiro_
+	Follower:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2513
+	StartY:	2127
+	StartWait:	9
+	DestX:	2520
+	DestY:	2126
+	DestRange:	2
+	DestWait:	7
+
+
+// no530 (1916)(Map 3 Orc castle inside east gate)
+#	[1581]
+	MinuteGenerate:	10
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Meio_Orc
+	Follower:	Orc_Guerreiro_
+	RouteType:	2
+	StartX:	2531
+	StartY:	2130
+	StartWait:	9
+	DestX:	2520
+	DestY:	2129
+	DestRange:	2
+	DestWait:	7
+
+
+// no531 (1916)(Map 3 Orc castle inside east gate)
+#	[1582]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Guerreiro_
+	Follower:	Orc_Arqueiro_
+	RouteType:	2
+	StartX:	2526
+	StartY:	2121
+	StartWait:	9
+	DestX:	2519
+	DestY:	2119
+	DestRange:	2
+	DestWait:	7
+
+
+// no532 (1916)(Map 3 Orc castle inside east gate)
+#	[1583]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Meio_Orc
+	Follower:	Orc_Arqueiro_
+	RouteType:	2
+	StartX:	2531
+	StartY:	2112
+	StartWait:	9
+	DestX:	2524
+	DestY:	2113
+	DestRange:	2
+	DestWait:	7
+
+
+// no533 (1916)(Map 3 Orc castle outside south gate, boss)
+#	[1584]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	OrcKeeper_
+	RouteType:	2
+	StartX:	2470
+	StartY:	2133
+	StartRange:	2
+	StartWait:	9
+	DestX:	2469
+	DestY:	2126
+	DestRange:	2
+	DestWait:	7
+
+
+// no534 (1916)(Map 3 Orc castle interior)
+#	[1585]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Meio_Orc
+	Follower:	Orc_Arqueiro_
+	RouteType:	2
+	StartX:	2509
+	StartY:	2143
+	StartRange:	2
+	StartWait:	9
+	DestX:	2511
+	DestY:	2147
+	DestRange:	2
+	DestWait:	7
+
+
+// no535 (1916)(Map 3 Orc castle interior)
+#	[1586]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Guerreiro_
+	Follower:	Orc_Arqueiro_
+	RouteType:	2
+	StartX:	2514
+	StartY:	2141
+	StartRange:	2
+	StartWait:	9
+	DestX:	2520
+	DestY:	2143
+	DestRange:	2
+	DestWait:	7
+
+
+// no536 (1916)(Map 3 Orc castle interior)
+#	[1587]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Meio_Orc
+	Follower:	Orc_Arqueiro_
+	RouteType:	2
+	StartX:	2522
+	StartY:	2153
+	StartWait:	9
+	DestX:	2530
+	DestY:	2147
+	DestRange:	2
+	DestWait:	7
+
+
+// no537 (1916)(Map 3 Orc castle interior)
+#	[1588]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Guerreiro_
+	Follower:	Orc_Arqueiro_
+	RouteType:	2
+	StartX:	2536
+	StartY:	2143
+	StartWait:	9
+	DestX:	2530
+	DestY:	2150
+	DestRange:	2
+	DestWait:	7
+
+
+// no538 (1916)(Map 3 Orc castle interior)
+#	[1589]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Meio_Orc
+	Follower:	Orc_Arqueiro_
+	RouteType:	2
+	StartX:	2524
+	StartY:	2140
+	StartWait:	9
+	DestX:	2530
+	DestY:	2140
+	DestRange:	2
+	DestWait:	7
+
+
+// no539 (1916)(Map 3 Orc castle interior)
+#	[1590]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Meio_Orc
+	Follower:	Orc_Arqueiro_
+	RouteType:	2
+	StartX:	2524
+	StartY:	2157
+	StartWait:	9
+	DestX:	2529
+	DestY:	2150
+	DestRange:	2
+	DestWait:	7
+
+
+// no540 (1916)(Map 3 Orc castle interior, final gate boss)
+#	[1591]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	CheifOrc_
+	RouteType:	2
+	StartX:	2533
+	StartY:	2157
+	StartRange:	2
+	StartWait:	9
+	DestX:	2533
+	DestY:	2147
+	DestRange:	2
+	DestWait:	8
+
+
+// Orc_Lord | (2533, 2120) -> (2535, 2120) | Spawn [ 541]: Orc_Lord | Follower: Orc_Lord | Marker: # | Imported former channel 1 group: source label 541, template Orc_Lord.
+# [541]
+	MinuteGenerate:	20
+	MaxNumMob:	1
+	Leader:		Orc_Lord
+	RouteType:	2
+	StartX:		2533
+	StartY:		2120
+	StartWait:	9
+	DestX:		2535
+	DestY:		2120
+	DestRange:	2
+	DestWait:	7

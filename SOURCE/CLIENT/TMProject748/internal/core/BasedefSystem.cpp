@@ -2,16 +2,11 @@
 // BASE_* functions split by domain; declarations stay in Basedef.h, global tables and loaders in Basedef.cpp.
 #include "Basedef.h"
 #include "TMGlobal.h"
-#include "TMLog.h"
-#include "ItemEffect.h"
-#include "NativeItemVolatile.h"
-#include "WYD748Assets.h"
-#include "ServerListAsset.h"
 #include "../platform/windows/ChannelStatusCache.h"
 #include "../platform/diagnostics/PerfTrace.h"
 
 // Initialization, data loading, and resource normalization.
-/** Converts logical width to pixels using the width of g_pDevice.
+/** Converts logical width to pixels using the current UI scale.
  * Requires a valid device; does not use height, allocate, or change state. */
 float BASE_ScreenResize(float size)
 {
@@ -38,17 +33,4 @@ int BASE_GetWeekNumber()
 
 	unsigned int week = 86400;
 	return (int)(now / week - 3);
-}
-
-void EnableSysKey()
-{
-}
-
-bool CheckOS()
-{
-	return false;
-}
-
-void DisableSysKey()
-{
 }

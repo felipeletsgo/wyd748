@@ -80,6 +80,12 @@ func (w *World) publishPlayerTeleport(p *Player) {
 	if p == nil || p.Char == nil || !p.InWorld {
 		return
 	}
+	w.preparePlayerTeleport(p)
+	w.refreshPlayerWarpVisibility(p)
+	w.publishPlayerWarp(p)
+}
+
+func (w *World) preparePlayerTeleport(p *Player) {
 	w.leavePlayerChallenge(p, false)
 	// A teleport forfeits this session's place; summon enrolls only after its
 	// own successful teleport. Returning by another route cannot restore it.
@@ -87,11 +93,46 @@ func (w *World) publishPlayerTeleport(p *Player) {
 		delete(w.cityFighters, p)
 		p.Session.Send(wire.WarInfo())
 	}
-	w.refreshPlayerVisibility(p)
+}
+
+// publishPlayerWarp sends the committed position before recreating followers.
+func (w *World) publishPlayerWarp(p *Player) {
+	w.sendPlayerWarp(p)
+	w.relocateOwnerSummons(p)
+	w.refreshPlayerWarpObjects(p)
+}
+
+func (w *World) sendPlayerWarp(p *Player) {
 	w.sendToPlayerView(p, func() []byte {
 		return wire.ActionStop(p.ID, p.X, p.Y)
 	})
-	w.relocateOwnerSummons(p)
+}
+
+// publishPlayerWarps indexes every destination before refreshing views. Send
+// every player's warp before publishing any follower in the destination.
+func (w *World) publishPlayerWarps(players []*Player) {
+	connected := make([]*Player, 0, len(players))
+	arriving := make(map[*Player]struct{}, len(players))
+	for _, p := range players {
+		w.updatePlayerSpatial(p)
+		if p.InWorld && p.Session != nil && !p.Session.IsClosed() {
+			connected = append(connected, p)
+			arriving[p] = struct{}{}
+		}
+	}
+	for _, p := range connected {
+		w.removeStalePlayerObservers(p)
+		w.refreshWarpActors(p, arriving)
+	}
+	for _, p := range connected {
+		w.sendPlayerWarp(p)
+	}
+	for _, p := range connected {
+		w.relocateOwnerSummons(p)
+	}
+	for _, p := range connected {
+		w.refreshPlayerWarpObjects(p)
+	}
 }
 
 // onReqTeleport handles the native MSG_ReqTeleport 0x290. The packet carries no

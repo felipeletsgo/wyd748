@@ -212,6 +212,13 @@ int TMFieldScene::OnPacketAttack(MSG_STANDARD* pStd)
 
 	auto pAttacker = (TMHuman*)g_pObjectManager->GetHumanByID(pAttack->AttackerID);
 	auto pTarget = (TMHuman*)g_pObjectManager->GetHumanByID(pAttack->Dam[0].TargetID);
+	const bool confirmedCast = pAttacker == m_pMyHuman && pAttack->FlagLocal == 0 && m_pendingCastTarget &&
+		pAttack->SkillIndex == m_pendingCastSkill && pAttack->Dam[0].TargetID == m_pendingCastTarget;
+	if (confirmedCast)
+	{
+		m_pendingCastTarget = 0;
+		m_dwSkillLastTime[pAttack->SkillIndex] = g_pTimerManager->GetServerTime();
+	}
 
 	bool bomb = false;
 	if (pAttack->SkillIndex == 104)
@@ -247,7 +254,7 @@ int TMFieldScene::OnPacketAttack(MSG_STANDARD* pStd)
 			pAttacker->m_usTargetID[i] = pAttack->Dam[i].TargetID;
 		}
 
-		SetSkillColor(pAttacker, static_cast<char>(pAttack->SkillIndex));
+		SetSkillColor(pAttacker, pAttack->SkillIndex);
 
 		vecAttackerPos = pAttacker->m_vecPosition;
 		if (pAttacker->m_nSkinMeshType == 20 && pAttacker->m_stLookInfo.HelmMesh == 0)
@@ -256,7 +263,7 @@ int TMFieldScene::OnPacketAttack(MSG_STANDARD* pStd)
 		attack_attacker::ApplyMana(pAttacker == m_pMyHuman,
 			pAttack->SkillIndex, pAttack->CurrentMp, pAttacker->m_stScore.CurMP);
 		// Legacy skill labels may not match the catalog.
-		if (attack_attacker::ShouldDispatchVisuals(pAttacker == m_pMyHuman,
+		if (confirmedCast || attack_attacker::ShouldDispatchVisuals(pAttacker == m_pMyHuman,
 			pAttack->FlagLocal, (unsigned char)pAttack->Motion))
 		{
 			int extractedResult{};
@@ -285,7 +292,8 @@ int TMFieldScene::OnPacketAttack(MSG_STANDARD* pStd)
 			}
 		}
 
-		if (bFind || pAttack->SkillIndex > 55 && pAttack->SkillIndex > 63)
+		// The 7.48 recovery rule uses a local target or a skill above 63.
+		if (bFind || pAttack->SkillIndex > 63)
 		{
 			MSG_REQMobByID stReqMobById{};
 			stReqMobById.Header.ID = g_pObjectManager->m_dwCharID;
@@ -337,7 +345,7 @@ int TMFieldScene::OnPacketAttack(MSG_STANDARD* pStd)
 				m_nReqHP = static_cast<unsigned int>(m_pMyHuman->m_stScore.MaxHP);
 			if (m_nReqMP > static_cast<unsigned int>(m_pMyHuman->m_stScore.MaxMP))
 				m_nReqMP = static_cast<unsigned int>(m_pMyHuman->m_stScore.MaxMP);
-			UpdateScoreUI(0);
+			UpdateScoreUI();
 		}
 		else if (pTarget == m_pMyHuman)
 		{
@@ -349,7 +357,7 @@ int TMFieldScene::OnPacketAttack(MSG_STANDARD* pStd)
 				m_nReqHP = static_cast<unsigned int>(m_pMyHuman->m_stScore.MaxHP);
 			if (m_nReqMP > static_cast<unsigned int>(m_pMyHuman->m_stScore.MaxMP))
 				m_nReqMP = static_cast<unsigned int>(m_pMyHuman->m_stScore.MaxMP);
-			UpdateScoreUI(16);
+			UpdateScoreUI();
 		}
 	}
 
@@ -483,8 +491,6 @@ ExtractedFlow TMFieldScene::ApplyTargetedAttackHits(MSG_Attack*& pAttack, const 
 						int nValue = attack_target::Damage(pTargetHuman->m_stScore.CurHP,
 							pTargetHuman->m_BigHp, pTargetHuman->m_MaxBigHp != 0,
 							stateDamage, nDamageRate);
-						if (pTargetHuman->m_stScore.CurHP < 0)
-							pTargetHuman->m_stScore.CurHP = 0;
 						if (pTargetHuman == m_pMyHuman)
 						{
 							attack_target::SubtractPendingHP(m_nReqHP, nValue);
@@ -670,18 +676,6 @@ ExtractedFlow TMFieldScene::ApplyTargetedAttackHits(MSG_Attack*& pAttack, const 
 
 												if (pAttack->SkillIndex < 0 || pAttack->SkillIndex > 150) // physical attack
 												{
-													//pFont = new TMFont3(szStr, nTX,
-													//	(int)(RenderDevice::m_fUIScaleY * 80.0f) +
-													//	(int)(((float)nTY - (float)(20.0f * RenderDevice::m_fUIScaleY)) -
-													//		((float)(-50 * bViewHalf) * RenderDevice::m_fUIScaleY)),
-													//	dwColor,
-													//	fSize,
-													//	dwDelay,
-													//	9,
-													//	550 * (pAttack->DoubleCritical & 2) + 1000 * bViewHalf + 1000,
-													//	bViewHalf,
-													//	5); //Physical critical hit
-
 													pFont = new TMFont3(szStr, nTX,
 														(int)(RenderDevice::m_fUIScaleY * 120.0f) +
 														(int)(((float)nTY - (float)(10.0f * RenderDevice::m_fUIScaleY)) -
@@ -705,7 +699,7 @@ ExtractedFlow TMFieldScene::ApplyTargetedAttackHits(MSG_Attack*& pAttack, const 
 														fSize,
 														dwDelay,
 														9,
-														550 * (pAttack->AttackerID & 2) + 1000 * bViewHalf + 1000,
+												550 * (pAttack->DoubleCritical & 2) + 1000 * bViewHalf + 1000,
 														bViewHalf,
 														8); //Magic critical hit
 												}
@@ -823,17 +817,12 @@ ExtractedFlow TMFieldScene::ApplyTargetedAttackHits(MSG_Attack*& pAttack, const 
 					}
 				}
 
-				if (pTargetHuman->m_stScore.CurHP < 0 && !pAttack->FlagLocal)
-				{
-					pTargetHuman->m_stScore.CurHP = 0;
-					m_nReqHP = 0;
-				}
 				if (pTargetHuman->m_stScore.CurHP > pTargetHuman->m_stScore.MaxHP && !pAttack->FlagLocal)
 					pTargetHuman->m_stScore.CurHP = pTargetHuman->m_stScore.MaxHP;
 				if (pTargetHuman == m_pMyHuman && !pAttack->FlagLocal)
 					g_pObjectManager->m_stMobData.CurrentScore.CurHP = pTargetHuman->m_stScore.CurHP;
 
-				pTargetHuman->UpdateScore(0);
+				pTargetHuman->UpdateScore();
 
 				auto pPartyList = m_pPartyList;
 				if (pPartyList)
@@ -1220,14 +1209,6 @@ ExtractedFlow TMFieldScene::ApplyGroundAttackHits(MSG_Attack*& pAttack, const in
 						}
 					}
 				}
-				if (pTargetHuman->m_stScore.CurHP < 0 && !pAttack->FlagLocal)
-				{
-					pTargetHuman->m_stScore.CurHP = 0;
-					if (pTargetHuman == m_pMyHuman)
-						memcpy(&g_pObjectManager->m_stMobData.CurrentScore, &pTargetHuman->m_stScore, sizeof(pTargetHuman->m_stScore));
-
-					m_nReqHP = 0;
-				}
 				if (pTargetHuman->m_stScore.CurHP > pTargetHuman->m_stScore.MaxHP && !pAttack->FlagLocal)
 				{
 					pTargetHuman->m_stScore.CurHP = pTargetHuman->m_stScore.MaxHP;
@@ -1240,7 +1221,7 @@ ExtractedFlow TMFieldScene::ApplyGroundAttackHits(MSG_Attack*& pAttack, const in
 					if (pTargetHuman == m_pMyHuman)
 						memcpy(&g_pObjectManager->m_stMobData.CurrentScore, &pTargetHuman->m_stScore, sizeof(pTargetHuman->m_stScore));
 				}
-				pTargetHuman->UpdateScore(0);
+				pTargetHuman->UpdateScore();
 			}
 		}
 	}
@@ -1532,11 +1513,11 @@ ExtractedFlow TMFieldScene::DispatchAttackSkillVisuals(MSG_Attack*& pAttack, con
 		if (pAttack->SkillIndex >= 151 && pAttack->SkillIndex <= 153 ||
 			pAttack->SkillIndex == 104 || pAttack->SkillIndex == 105)
 		{
-			pAttacker->m_stEffectEvent.dwTime = g_pTimerManager->GetServerTime() + 200;
+			pAttacker->m_stEffectEvent.deadline = g_pTimerManager->GetServerTime() + 200;
 		}
 		else
 		{
-			pAttacker->m_stEffectEvent.dwTime = g_pTimerManager->GetServerTime() + 500;
+			pAttacker->m_stEffectEvent.deadline = g_pTimerManager->GetServerTime() + 500;
 		}
 	}
 	if (pAttacker->m_nClass == 62 && pAttacker->m_stLookInfo.FaceMesh == 2 && pAttack->SkillIndex == 108 && pTarget &&
@@ -1715,12 +1696,12 @@ ExtractedFlow TMFieldScene::DispatchAttackSkillVisuals(MSG_Attack*& pAttack, con
 					pTargetHuman->m_stEffectEvent.sEffectLevel = (unsigned char)pAttack->SkillParm;
 					pTargetHuman->m_stEffectEvent.pTarget = pTargetHuman;
 
-					if (pTargetHuman && pAttacker && pTargetHuman->m_nClass == 56 && !pTargetHuman->m_stLookInfo.FaceMesh)
+					if (pAttacker && pTargetHuman->m_nClass == 56 && !pTargetHuman->m_stLookInfo.FaceMesh)
 					{
 						TMVector3 Len{ pTargetHuman->m_vecPosition.x - pAttacker->m_vecPosition.x, pTargetHuman->m_fHeight,
 							pTargetHuman->m_vecPosition.y - pAttacker->m_vecPosition.y };
 
-						pAttacker->m_stEffectEvent.vecTo = TMVector3((float)(Len.x / 2.0) + pAttacker->m_vecPosition.x,
+						pTargetHuman->m_stEffectEvent.vecTo = TMVector3((float)(Len.x / 2.0) + pAttacker->m_vecPosition.x,
 							pTargetHuman->m_fHeight,
 							(float)(Len.z / 2.0) + pAttacker->m_vecPosition.y);
 					}
@@ -1729,7 +1710,7 @@ ExtractedFlow TMFieldScene::DispatchAttackSkillVisuals(MSG_Attack*& pAttack, con
 						pTargetHuman->m_stEffectEvent.vecTo = TMVector3(pTargetHuman->m_vecPosition.x, pTargetHuman->m_fHeight, pTargetHuman->m_vecPosition.y);
 					}
 
-					pTargetHuman->m_stEffectEvent.dwTime = g_pTimerManager->GetServerTime() + 500;
+					pTargetHuman->m_stEffectEvent.deadline = g_pTimerManager->GetServerTime() + 500;
 				}
 			}
 		}
@@ -2182,7 +2163,7 @@ ExtractedFlow TMFieldScene::DispatchAttackSkillVisuals(MSG_Attack*& pAttack, con
 			dwKhepraDelay = 1000;
 		if (nDistance < 18)
 		{
-			if (dwKhepraDelay + m_pMyHuman->m_dwOldMovePacketTime < Now && !m_pMyHuman->m_cDie &&
+			if (field_time::After(Now, m_pMyHuman->m_dwOldMovePacketTime, dwKhepraDelay) && !m_pMyHuman->m_cDie &&
 				m_pMyHuman->m_eMotion != ECHAR_MOTION::ECMOTION_DEAD &&
 				m_pMyHuman->m_eMotion != ECHAR_MOTION::ECMOTION_DIE)
 			{
@@ -2253,8 +2234,6 @@ ExtractedFlow TMFieldScene::DispatchAttackSkillVisuals(MSG_Attack*& pAttack, con
 	}
 	else if (pAttack->SkillIndex == 111)
 	{
-		TMVector3 vecPos{ pAttacker->m_vecPosition.x, pAttacker->m_fHeight + 1.0f, pAttacker->m_vecPosition.y };
-
 		auto pShade = new TMShade(70, 118, 1.0f);
 
 		pShade->SetColor(0xAA660000);
@@ -2266,8 +2245,6 @@ ExtractedFlow TMFieldScene::DispatchAttackSkillVisuals(MSG_Attack*& pAttack, con
 		TMVector3 vecTarget{};
 		TMVector3 vecTarget2{};
 		TMVector3 vecD{};
-		TMVector3 vecPos2{};
-		WydVECTOR3 vecDNormal{};
 
 		for (int i = 0; i < targetCount; i++)
 		{
@@ -2303,11 +2280,8 @@ ExtractedFlow TMFieldScene::DispatchAttackSkillVisuals(MSG_Attack*& pAttack, con
 	}
 	else if (pAttacker->m_nClass == 56 && !pAttacker->m_stLookInfo.FaceMesh)
 	{
-		TMVector3 vecSpTarget = pAttacker->m_vecTempPos[2];
-		TMVector3 vecSpStart = pAttacker->m_vecTempPos[1];
-		TMVector3 vecStart{};
-		TMVector3 vecTarget{};
-		for (int i = 0; i < targetCount; i++)
+		TMVector3 lastTargetPosition{};
+		for (int i = 0; m_pEffectContainer && i < targetCount; i++)
 		{
 			if (pAttack->Header.Type == MSG_Attack_One_Opcode && i >= 1)
 				break;
@@ -2319,10 +2293,10 @@ ExtractedFlow TMFieldScene::DispatchAttackSkillVisuals(MSG_Attack*& pAttack, con
 			int rndy = rand() % 18;
 
 			auto pMultiTarget = g_pObjectManager->GetHumanByID(pAttack->Dam[i].TargetID);
+			const auto& vecStart = pAttacker->m_vecTempPos[i % 2 + 1];
 			if (pMultiTarget)
 			{
-				TMVector3 vecStart = pAttacker->m_vecTempPos[i % 2 + 1];
-				TMVector3 vecTarget = TMVector3(pMultiTarget->m_vecPosition.x,
+				lastTargetPosition = TMVector3(pMultiTarget->m_vecPosition.x,
 					pMultiTarget->m_fHeight + 1.0f,
 					pMultiTarget->m_vecPosition.y);
 
@@ -2339,15 +2313,13 @@ ExtractedFlow TMFieldScene::DispatchAttackSkillVisuals(MSG_Attack*& pAttack, con
 				pEffectSpark->m_fRange = 0.2f;
 				m_pEffectContainer->AddChild(pEffectSpark);
 			}
-			else if (vecTarget.x != 0.0f && vecTarget.y != 0.0f && vecTarget.z != 0.0f)
+			else if (lastTargetPosition.x != 0.0f && lastTargetPosition.y != 0.0f && lastTargetPosition.z != 0.0f)
 			{
-				vecStart = pAttacker->m_vecTempPos[i % 2 + 1];
-
 				auto pEffectSpark = new TMEffectSpark(vecStart,
 					nullptr,
-					TMVector3(((float)rndx + vecTarget.x) - 9.0f,
-						vecTarget.y,
-						(float)((float)rndy + vecTarget.z) - 9.0f),
+					TMVector3(lastTargetPosition.x + static_cast<float>(rndx) - 9.0f,
+						lastTargetPosition.y,
+						lastTargetPosition.z + static_cast<float>(rndy) - 9.0f),
 					0xFFFF0000,
 					0xFF222299,
 					1000,
@@ -2365,8 +2337,6 @@ ExtractedFlow TMFieldScene::DispatchAttackSkillVisuals(MSG_Attack*& pAttack, con
 		pAttacker->SetAnimation(ECHAR_MOTION::ECMOTION_ATTACK04, 0);
 		unsigned int dwColor = 0xFF33FF66;
 
-		TMVector3 vecPos{ pAttacker->m_vecPosition.x, pAttacker->m_fHeight + 1.0f, pAttacker->m_vecPosition.y };
-
 		auto pShade = new TMShade(70, 118, 1.0f);
 		pShade->SetColor(0xAA660000);
 		pShade->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
@@ -2375,9 +2345,6 @@ ExtractedFlow TMFieldScene::DispatchAttackSkillVisuals(MSG_Attack*& pAttack, con
 		m_pEffectContainer->AddChild(pShade);
 
 		TMVector3 vecTarget{};
-		TMVector3 vecD{};
-		TMVector3 vecPos2{};
-		WydVECTOR3 vecDNormal{};
 
 		for (int i = 0; i < targetCount; i++)
 		{
@@ -2398,24 +2365,19 @@ ExtractedFlow TMFieldScene::DispatchAttackSkillVisuals(MSG_Attack*& pAttack, con
 	}
 	else if (pAttack->SkillIndex == 114)
 	{
-		TMVector3 vecTarget{};
-		TMVector3 vecStart{};
-
-		bool bMyAttack = false;
 		pAttacker->SetAnimation(ECHAR_MOTION::ECMOTION_ATTACK04, 0);
 
-		for (int i = 0; i < targetCount; i++)
+		for (int i = 0; m_pEffectContainer && i < targetCount; i++)
 		{
 			auto pMultiTarget = g_pObjectManager->GetHumanByID(pAttack->Dam[i].TargetID);
 			if (pMultiTarget)
 			{
-				vecTarget = TMVector3(pMultiTarget->m_vecPosition.x,
+				const TMVector3 vecTarget(pMultiTarget->m_vecPosition.x,
 					pMultiTarget->m_fHeight - 5.0f,
 					pMultiTarget->m_vecPosition.y);
-				vecTarget = vecStart;
-				vecStart.y = 1.0f;
+				const TMVector3 judgementStart(vecTarget.x, 1.0f, vecTarget.z);
 
-				auto pJudgement = new TMSkillJudgement(vecStart, 2, 0.1f);
+				auto pJudgement = new TMSkillJudgement(judgementStart, 2, 0.1f);
 
 				m_pEffectContainer->AddChild(pJudgement);
 
@@ -2437,7 +2399,7 @@ ExtractedFlow TMFieldScene::DispatchAttackSkillVisuals(MSG_Attack*& pAttack, con
 						  pMultiTarget->m_fHeight + 0.5f,
 						  pMultiTarget->m_vecPosition.y };
 
-				vecStart = TMVector3(vecDest.x + 3.0f, vecDest.y + 5.0f, vecDest.z - 3.0f);
+				const TMVector3 vecStart(vecDest.x + 3.0f, vecDest.y + 5.0f, vecDest.z - 3.0f);
 
 				auto pArrow = new TMArrow(vecStart, vecDest, 0, 10001, 0, 0, 0, (pAttack->DoubleCritical & 2) != 0);
 				pArrow->m_nColor = 0xFFFFFF00;

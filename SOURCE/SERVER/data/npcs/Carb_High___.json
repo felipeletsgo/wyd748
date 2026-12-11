@@ -1,5 +1,6 @@
 {
   "name": "Carb_High___",
+  "displayName": "Carb High",
   "tipo": "monstro",
   "equip": {
     "rosto": {
@@ -68,7 +69,7 @@
     }
   },
   "classInfo": 1,
-  "expReward": 3500,
+  "expReward": 2500,
   "score": {
     "version": 2,
     "level": 261,
@@ -345,7 +346,7 @@
       "index": 0
     },
     {
-      "index": 412
+      "index": 419
     }
   ],
   "gold": 500,

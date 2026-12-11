@@ -1,5 +1,6 @@
 {
   "name": "GuardTower_",
+  "displayName": "GuardTower",
   "tipo": "monstro",
   "equip": {
     "rosto": {
@@ -60,7 +61,7 @@
     }
   },
   "classInfo": 1,
-  "expReward": 7000,
+  "expReward": 2500,
   "score": {
     "version": 2,
     "level": 500,

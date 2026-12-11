@@ -1,5 +1,6 @@
 {
   "name": "OrcLord",
+  "displayName": "Orc Lord",
   "tipo": "monstro",
   "equip": {
     "rosto": {

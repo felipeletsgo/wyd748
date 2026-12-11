@@ -3,13 +3,7 @@
 #include "Basedef.h"
 #include "GroundItemCollision.h"
 #include "TMGlobal.h"
-#include "TMLog.h"
-#include "ItemEffect.h"
-#include "NativeItemVolatile.h"
-#include "WYD748Assets.h"
-#include "ServerListAsset.h"
 #include "../../render/world/terrain/HeightWindowBounds.h"
-#include <WinInet.h>
 #include <cstdlib>
 
 // Navigation, terrain, and coordinate projection.
@@ -395,7 +389,7 @@ void BASE_SetBit(char* byte, int pos)
     byte[pos / 8] |= 1 << pos % 8;
 }
 
-int BASE_UpdateItem2(int maskidx, int CurrentState, int NextState, int xx, int yy, char* pHeight, int rotate, int height,
+int BASE_UpdateItem2(int maskidx, int xx, int yy, char* pHeight, int rotate, int height,
     const char* pBaseHeight)
 {
     constexpr int maskCount = static_cast<int>(sizeof(g_pGroundMask) / sizeof(g_pGroundMask[0]));

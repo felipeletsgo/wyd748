@@ -5,10 +5,12 @@
 #include "../internal/platform/windows/FontGdiResources.h"
 #include "../internal/platform/windows/NativeInventoryLighting.h"
 #include "../internal/platform/windows/WindowDevice11.h"
+#include "../internal/render/d3d11/DeviceRecovery11.h"
 #include "../internal/render/d3d11/DeviceResources11.h"
 #include "../internal/render/d3d11/TextureUpload11.h"
 #include "../internal/render/d3d11/ViewportLayout11.h"
 #include "../internal/render/mesh/MsaLoad.h"
+#include "../internal/render/resources/TextureDecode.h"
 #include "../internal/render/world/terrain/LeafFade.h"
 #include "../internal/render/world/terrain/TerrainQueryPolicy.h"
 #include "../internal/ui/ResourceBarProjection.h"
@@ -176,9 +178,13 @@ void ValidateWindowLifecycle(WindowDevice11& candidate, const Window& window, D3
     bitmap.fill(0x4e);
     std::memcpy(bitmap.data(), &file, sizeof(file));
     std::memcpy(bitmap.data() + sizeof(file), &info, sizeof(info));
+    HRESULT uploadResult = S_OK;
+    std::array<char, 632> invalidBitmap{'B'};
+    Check(!texture_upload11::GuildMark(candidate.Device(), resources, guildMark, uploadResult, invalidBitmap, 16, 12) &&
+        uploadResult == S_OK && !guildMark.Get(), "An invalid guild mark changed the frame or cache");
     const auto upload = [&] {
-        auto* mark = texture_upload11::GuildMark(candidate.Device(), resources, guildMark, bitmap, 16, 12);
-        Check(mark && mark->width == 16 && mark->height == 12, "Restore guild bitmap");
+        auto* mark = texture_upload11::GuildMark(candidate.Device(), resources, guildMark, uploadResult, bitmap, 16, 12);
+        Check(mark && mark->width == 16 && mark->height == 12 && uploadResult == S_OK, "Restore guild bitmap");
         ComPtr<ID3D11Device> owner;
         mark->view->GetDevice(owner.GetAddressOf());
         Check(owner.Get() == candidate.Device(), "Guild view belongs to a previous device");
@@ -191,6 +197,10 @@ void ValidateWindowLifecycle(WindowDevice11& candidate, const Window& window, D3
         mesh.Store(resources, std::move(geometry));
     };
     upload();
+    RecordUploadResult11(DXGI_ERROR_DEVICE_REMOVED, uploadResult);
+    Check(!texture_upload11::GuildMark(candidate.Device(), resources, guildMark, uploadResult, bitmap, 16, 12) &&
+        uploadResult == DXGI_ERROR_DEVICE_REMOVED && guildMark.Get(), "A failed frame returned a cached guild mark");
+    uploadResult = S_OK;
     {
         CachedDeviceResource11<unsigned> retired;
         retired.Store(resources, std::make_unique<unsigned>(1));
@@ -277,13 +287,14 @@ void ValidateMinimapTile(const fs::path& root, WindowDevice11& candidate)
     std::array<int, 9> tiles{1, 2, 4, 4, 4, 4, 4, 4, 4};
     int reads = 0;
     bool repaired = false;
+    HRESULT uploadResult = S_OK;
     const auto copy = [&](int id, std::uint32_t* pixels, int col, int row) {
         ++reads;
         return (id == 1 || repaired) && texture_upload11::CopyMinimapTile(bytes.get(), length, pixels, 512, 512, col, row);
     };
     const auto verify = [&](ULONGLONG tick, int expectedReads, bool complete) {
-        auto* entry = cache.Get(candidate.Device(), 512, 512, tick, tiles, copy);
-        Check(entry && reads == expectedReads, "Unexpected minimap retry or missing partial atlas");
+        auto* entry = cache.Get(candidate.Device(), 512, 512, tick, uploadResult, tiles, copy);
+        Check(entry && reads == expectedReads && uploadResult == S_OK, "Unexpected minimap retry or missing partial atlas");
         ComPtr<ID3D11Resource> resource;
         entry->view->GetResource(resource.GetAddressOf());
         DirectX::ScratchImage snapshot;
@@ -300,7 +311,20 @@ void ValidateMinimapTile(const fs::path& root, WindowDevice11& candidate)
         }
     };
     verify(0, 2, false);
+    int invalidReads = 0;
+    const auto invalidCopy = [&](int, std::uint32_t*, int, int) {
+        ++invalidReads;
+        return false;
+    };
+    Check(!cache.Get(nullptr, 512, 512, 500, uploadResult, tiles, invalidCopy) &&
+        !cache.Get(candidate.Device(), 0, 512, 500, uploadResult, tiles, invalidCopy) &&
+        !cache.Get(candidate.Device(), 512, 0, 500, uploadResult, tiles, invalidCopy) &&
+        invalidReads == 0 && uploadResult == S_OK, "Invalid minimap arguments changed the atlas");
     repaired = true;
+    RecordUploadResult11(DXGI_ERROR_DEVICE_RESET, uploadResult);
+    Check(!cache.Get(candidate.Device(), 512, 512, 1000, uploadResult, tiles, copy) && reads == 2 &&
+        uploadResult == DXGI_ERROR_DEVICE_RESET, "An abandoned frame retried a minimap upload");
+    uploadResult = S_OK;
     verify(999, 2, false);
     verify(1000, 3, true);
     verify(3000, 3, true);
@@ -650,7 +674,7 @@ void CompareSkyAndWater(const fs::path& root, const fs::path& folder,
     using BaseColor = WorldMeshStyle::BaseColor;
     const MaterialCase cases[] = {
         {"sky transition", sky, &sunset, BaseColor::AddSigned,
-            Blend::Premultiplied, Depth::Write, Overlay::BlendDiffuseAlpha, false, 0, 0},
+            Blend::Premultiplied, Depth::Read, Overlay::BlendDiffuseAlpha, false, 0, 0},
         {"open water", water, &ripples, BaseColor::Modulate,
             Blend::SourceColorDestinationAlpha, Depth::Write, Overlay::Modulate2x, true, .5f, .1f},
         {"dungeon water", dungeon, nullptr, BaseColor::Modulate,
@@ -1056,14 +1080,28 @@ void CheckReducedFontStroke(WindowDevice11& candidate, Pipeline& pipeline)
         BeginFrame(candidate);
         context->RSSetViewports(1, &viewport);
         Require(pipeline.DrawScreenQuads(context, font.View(), &quad, 1, Width, Height, style), "Draw reduced font stroke");
-        const auto red = (ReadFrame(candidate)[49 * Width + 50] >> 16) & 0xffu;
+        const auto pixel = ReadFrame(candidate)[49 * Width + 50];
         PresentFrame(candidate);
-        return red;
+        return pixel;
     };
-    const auto point = sample(FontMaskStyle(Ink, 1.0f));
-    const auto filtered = sample(FontMaskStyle(Ink, Scale));
+    const auto point = (sample(FontMaskStyle(Ink, 1.0f)) >> 16) & 0xffu;
+    const auto filtered = (sample(FontMaskStyle(Ink, Scale)) >> 16) & 0xffu;
     std::printf("Reduced font stroke red channel: point=%u linear=%u\n", point, filtered);
     Check(point == 255 && filtered >= 160 && filtered <= 190, "Reduced text lost fractional stroke coverage");
+
+    constexpr std::uint32_t tint = 0x00b8884cu;
+    const auto transparent = sample(FontMaskStyle(tint, 1.0f));
+    const auto partial = sample(FontMaskStyle(tint | 0x80000000u, 1.0f));
+    const auto opaque = sample(FontMaskStyle(tint | 0xff000000u, 1.0f));
+    Check((opaque & 0x00ffffffu) == tint && transparent == Background,
+        "Font tint must preserve RGB at full opacity and leave the background at zero opacity");
+    for (const unsigned shift : {0u, 8u, 16u}) {
+        const int source = (tint >> shift) & 0xffu;
+        const int background = (Background >> shift) & 0xffu;
+        const int blended = (partial >> shift) & 0xffu;
+        const int expected = (source * 128 + background * 127 + 127) / 255;
+        Check(std::abs(blended - expected) <= 1, "A partly transparent font must blend each channel");
+    }
 }
 
 void CompareStaticObjectMaterials(const fs::path& root, const fs::path& folder,
@@ -1194,6 +1232,12 @@ int wmain(int argc, wchar_t** argv)
         CheckFrameBrightness(candidate, pipeline);
         const auto device11 = candidate.Device();
         const auto context = candidate.Context();
+        Check(texture_decode::DefaultExtent(0) == 1 && texture_decode::DefaultExtent(257) == 512 &&
+            texture_decode::DefaultExtent(4096) == 4096 &&
+            texture_decode::DefaultExtent(0x7fffffffu) == 0x80000000u &&
+            texture_decode::DefaultExtent(0x80000000u) == 0x80000000u &&
+            texture_decode::DefaultExtent(0x80000001u) == 0 &&
+            texture_decode::DefaultExtent(0xffffffffu) == 0, "Texture extent rounding or overflow");
         ValidateMinimapTile(root, candidate);
         std::map<fs::path, FieldTexture> textures;
         const auto load = [&](const fs::path& path) -> const FieldTexture& {

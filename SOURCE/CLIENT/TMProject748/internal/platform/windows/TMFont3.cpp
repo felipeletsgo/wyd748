@@ -30,7 +30,6 @@ TMFont3::TMFont3(char* szText, int nStartX, int nStartY, unsigned int dwColor, f
 	else
 		m_Font2.SetText(szText, dwColor, 0);
 	m_Font2.m_fSize = fSize;
-	m_dwDelay = dwDelay;
 	m_bVisible = 0;
 
 	switch (m_nType)
@@ -57,8 +56,9 @@ TMFont3::TMFont3(char* szText, int nStartX, int nStartY, unsigned int dwColor, f
 		break;
 	}
 
-	auto pUISet = g_pTextureManager->GetUITextureSet(m_nTextureSetIndex);
-	if (m_nType > 0 && pUISet)
+	const auto* pUISet = m_nType > 0 && szText && g_pTextureManager
+		? g_pTextureManager->GetUITextureSet(m_nTextureSetIndex) : nullptr;
+	if (pUISet)
 	{
 		memset(m_stNum, 0, sizeof(m_stNum));
 		for (auto& glyph : m_stNum)
@@ -212,7 +212,8 @@ int TMFont3::Render()
 		if (pUISet && pUISet->pTextureCoord)
 		{
 
-			const unsigned int alpha = (unsigned int)((1.0f - m_fVisualProgress) * 255.0f) << 24;
+			const float opacity = 1.0f - std::clamp(m_fVisualProgress, 0.0f, 1.0f);
+			const auto alpha = static_cast<unsigned int>(opacity * 255.0f) << 24;
 			const float scale = RenderDevice::m_fUIScaleX * m_fCurrScale;
 			static_assert(sizeof(m_stNum) / sizeof(m_stNum[0]) == RenderDevice::MaxDamageGlyphs);
 			RenderDevice::DamageGlyph glyphs[RenderDevice::MaxDamageGlyphs];
@@ -285,8 +286,12 @@ int TMFont3::FrameMove(unsigned int dwServerTime)
 		return 1;
 	}
 
-	if (!m_dwLifeTime)
+	if (elapsed >= m_dwLifeTime)
+	{
+		m_bVisible = 0;
+		g_pObjectManager->DeleteObject(this);
 		return 1;
+	}
 
 	float fProgress = (float)elapsed / (float)m_dwLifeTime;
 
@@ -325,12 +330,6 @@ int TMFont3::FrameMove(unsigned int dwServerTime)
 		else
 			m_fScale = ((float)(0.25f - m_fVisualProgress) * 2.0f) + 0.60000002f;
 	}
-	if (fProgress >= 1.0)
-	{
-		g_pObjectManager->DeleteObject(this);
-		return 1;
-	}
-
 	if (m_nType == 5 || m_nType == 6)
 	{
 		m_vecPosition.y = (signed int)(float)((float)m_vecStartPosition.y

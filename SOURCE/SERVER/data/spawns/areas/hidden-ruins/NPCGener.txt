@@ -1,0 +1,676 @@
+
+// Theron | (2286, 3691) -> (2286, 3691) | Kefra dungeon (hidden ruins) | Template: Theron
+#	[5171]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Theron
+	Follower:	Theron
+	RouteType:	2
+	StartX:	2286
+	StartY:	3691
+	StartRange:	3
+	StartWait:	9
+	DestX:	2286
+	DestY:	3691
+
+// Conjurer_Ehre | (2453, 2002) -> (2453, 2002) | Erion town reduction alchemist
+#	[5172]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	Leader:	Conjurer_Ehre
+	RouteType:	2
+	StartX:	2453
+	StartY:	2002
+	StartWait:	9
+	DestX:	2453
+	DestY:	2002
+	DestWait:	8
+
+// FunerSickler_ | (2254, 3690) -> (2254, 3690) | Kefra dungeon (hidden ruins) | Template: FunerSickler_
+#	[5173]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerSickler_
+	Follower:	FunerSickler_
+	RouteType:	2
+	StartX:	2254
+	StartY:	3690
+	StartRange:	1
+	StartWait:	9
+	DestX:	2254
+	DestY:	3690
+
+// FunerSickler_ | (2258, 3686) -> (2258, 3686) | Kefra dungeon (hidden ruins) | Template: FunerSickler_
+#	[5174]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerSickler_
+	Follower:	FunerSickler_
+	RouteType:	2
+	StartX:	2258
+	StartY:	3686
+	StartRange:	1
+	StartWait:	9
+	DestX:	2258
+	DestY:	3686
+
+// FunerSickler_ | (2240, 3692) -> (2240, 3692) | Kefra dungeon (hidden ruins) | Template: FunerSickler_
+#	[5175]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerSickler_
+	Follower:	FunerSickler_
+	RouteType:	2
+	StartX:	2240
+	StartY:	3692
+	StartRange:	1
+	StartWait:	9
+	DestX:	2240
+	DestY:	3692
+
+// Simio_ | (2232, 3688) -> (2232, 3688) | Kefra dungeon (hidden ruins) | Template: Simio_
+#	[5176]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio_
+	Follower:	Simio_
+	RouteType:	2
+	StartX:	2232
+	StartY:	3688
+	StartRange:	1
+	StartWait:	9
+	DestX:	2232
+	DestY:	3688
+
+// Simio_ | (2218, 3692) -> (2218, 3692) | Kefra dungeon (hidden ruins) | Template: Simio_
+#	[5177]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio_
+	Follower:	Simio_
+	RouteType:	2
+	StartX:	2218
+	StartY:	3692
+	StartRange:	1
+	StartWait:	9
+	DestX:	2218
+	DestY:	3692
+
+// Batorero_ | (2214, 3684) -> (2214, 3684) | Kefra dungeon (hidden ruins) | Template: Batorero_
+#	[5178]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Batorero_
+	Follower:	Batorero_
+	RouteType:	2
+	StartX:	2214
+	StartY:	3684
+	StartRange:	1
+	StartWait:	9
+	DestX:	2214
+	DestY:	3684
+
+// Batorero_ | (2196, 3690) -> (2196, 3690) | Kefra dungeon (hidden ruins) | Template: Batorero_
+#	[5179]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Batorero_
+	Follower:	Batorero_
+	RouteType:	2
+	StartX:	2196
+	StartY:	3690
+	StartRange:	1
+	StartWait:	9
+	DestX:	2196
+	DestY:	3690
+
+// WriggleSwarm_ | (2200, 3686) -> (2200, 3686) | Kefra dungeon (hidden ruins) | Template: WriggleSwarm_
+#	[5180]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	3
+	Leader:	WriggleSwarm_
+	Follower:	WriggleSwarm_
+	RouteType:	2
+	StartX:	2200
+	StartY:	3686
+	StartRange:	1
+	StartWait:	9
+	DestX:	2200
+	DestY:	3686
+
+// FunerSeamer_ | (2236, 3670) -> (2236, 3670) | Kefra dungeon (hidden ruins) | Template: FunerSeamer_
+#	[5181]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerSeamer_
+	Follower:	FunerSeamer_
+	RouteType:	2
+	StartX:	2236
+	StartY:	3670
+	StartRange:	1
+	StartWait:	9
+	DestX:	2236
+	DestY:	3670
+
+// FunerSeamer_ | (2236, 3660) -> (2236, 3660) | Kefra dungeon (hidden ruins) | Template: FunerSeamer_
+#	[5182]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerSeamer_
+	Follower:	FunerSeamer_
+	RouteType:	2
+	StartX:	2236
+	StartY:	3660
+	StartRange:	1
+	StartWait:	9
+	DestX:	2236
+	DestY:	3660
+
+// FunerSickler_ | (2214, 3670) -> (2214, 3670) | Kefra dungeon (hidden ruins) | Template: FunerSickler_
+#	[5183]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerSickler_
+	Follower:	FunerSickler_
+	RouteType:	2
+	StartX:	2214
+	StartY:	3670
+	StartRange:	1
+	StartWait:	9
+	DestX:	2214
+	DestY:	3670
+
+// FunerSickler_ | (2214, 3662) -> (2214, 3662) | Kefra dungeon (hidden ruins) | Template: FunerSickler_
+#	[5184]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerSickler_
+	Follower:	FunerSickler_
+	RouteType:	2
+	StartX:	2214
+	StartY:	3662
+	StartRange:	1
+	StartWait:	9
+	DestX:	2214
+	DestY:	3662
+
+// Simio_ | (2198, 3670) -> (2198, 3670) | Kefra dungeon (hidden ruins) | Template: Simio_
+#	[5185]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio_
+	Follower:	Simio_
+	RouteType:	2
+	StartX:	2198
+	StartY:	3670
+	StartRange:	1
+	StartWait:	9
+	DestX:	2198
+	DestY:	3670
+
+// Simio_ | (2198, 3662) -> (2198, 3662) | Kefra dungeon (hidden ruins) | Template: Simio_
+#	[5186]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio_
+	Follower:	Simio_
+	RouteType:	2
+	StartX:	2198
+	StartY:	3662
+	StartRange:	1
+	StartWait:	9
+	DestX:	2198
+	DestY:	3662
+
+// Batorero_ | (2254, 3668) -> (2254, 3668) | Kefra dungeon (hidden ruins) | Template: Batorero_
+#	[5187]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Batorero_
+	Follower:	Batorero_
+	RouteType:	2
+	StartX:	2254
+	StartY:	3668
+	StartRange:	1
+	StartWait:	9
+	DestX:	2254
+	DestY:	3668
+
+// Batorero_ | (2258, 3660) -> (2258, 3660) | Kefra dungeon (hidden ruins) | Template: Batorero_
+#	[5188]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Batorero_
+	Follower:	Batorero_
+	RouteType:	2
+	StartX:	2258
+	StartY:	3660
+	StartRange:	1
+	StartWait:	9
+	DestX:	2258
+	DestY:	3660
+
+// FunerSeamer_ | (2278, 3670) -> (2278, 3670) | Kefra dungeon (hidden ruins) | Template: FunerSeamer_
+#	[5189]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerSeamer_
+	Follower:	FunerSeamer_
+	RouteType:	2
+	StartX:	2278
+	StartY:	3670
+	StartRange:	1
+	StartWait:	9
+	DestX:	2278
+	DestY:	3670
+
+// FunerSeamer_ | (2276, 3658) -> (2276, 3658) | Kefra dungeon (hidden ruins) | Template: FunerSeamer_
+#	[5190]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerSeamer_
+	Follower:	FunerSeamer_
+	RouteType:	2
+	StartX:	2276
+	StartY:	3658
+	StartRange:	1
+	StartWait:	9
+	DestX:	2276
+	DestY:	3658
+
+// FunerSickler_ | (2240, 3644) -> (2240, 3644) | Kefra dungeon (hidden ruins) | Template: FunerSickler_
+#	[5191]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerSickler_
+	Follower:	FunerSickler_
+	RouteType:	2
+	StartX:	2240
+	StartY:	3644
+	StartRange:	1
+	StartWait:	9
+	DestX:	2240
+	DestY:	3644
+
+// FunerSickler_ | (2234, 3634) -> (2234, 3634) | Kefra dungeon (hidden ruins) | Template: FunerSickler_
+#	[5192]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerSickler_
+	Follower:	FunerSickler_
+	RouteType:	2
+	StartX:	2234
+	StartY:	3634
+	StartRange:	1
+	StartWait:	9
+	DestX:	2234
+	DestY:	3634
+
+// Simio_ | (2216, 3642) -> (2216, 3642) | Kefra dungeon (hidden ruins) | Template: Simio_
+#	[5193]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio_
+	Follower:	Simio_
+	RouteType:	2
+	StartX:	2216
+	StartY:	3642
+	StartRange:	1
+	StartWait:	9
+	DestX:	2216
+	DestY:	3642
+
+// Simio_ | (2218, 3634) -> (2218, 3634) | Kefra dungeon (hidden ruins) | Template: Simio_
+#	[5194]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio_
+	Follower:	Simio_
+	RouteType:	2
+	StartX:	2218
+	StartY:	3634
+	StartRange:	1
+	StartWait:	9
+	DestX:	2218
+	DestY:	3634
+
+// Batorero_ | (2198, 3642) -> (2198, 3642) | Kefra dungeon (hidden ruins) | Template: Batorero_
+#	[5195]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Batorero_
+	Follower:	Batorero_
+	RouteType:	2
+	StartX:	2198
+	StartY:	3642
+	StartRange:	1
+	StartWait:	9
+	DestX:	2198
+	DestY:	3642
+
+// Batorero_ | (2200, 3634) -> (2200, 3634) | Kefra dungeon (hidden ruins) | Template: Batorero_
+#	[5196]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Batorero_
+	Follower:	Batorero_
+	RouteType:	2
+	StartX:	2200
+	StartY:	3634
+	StartRange:	1
+	StartWait:	9
+	DestX:	2200
+	DestY:	3634
+
+// FunerSeamer_ | (2254, 3642) -> (2254, 3642) | Kefra dungeon (hidden ruins) | Template: FunerSeamer_
+#	[5197]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerSeamer_
+	Follower:	FunerSeamer_
+	RouteType:	2
+	StartX:	2254
+	StartY:	3642
+	StartRange:	1
+	StartWait:	9
+	DestX:	2254
+	DestY:	3642
+
+// FunerSeamer_ | (2256, 3634) -> (2256, 3634) | Kefra dungeon (hidden ruins) | Template: FunerSeamer_
+#	[5198]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerSeamer_
+	Follower:	FunerSeamer_
+	RouteType:	2
+	StartX:	2256
+	StartY:	3634
+	StartRange:	1
+	StartWait:	9
+	DestX:	2256
+	DestY:	3634
+
+// FunerSickler_ | (2278, 3646) -> (2278, 3646) | Kefra dungeon (hidden ruins) | Template: FunerSickler_
+#	[5199]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerSickler_
+	Follower:	FunerSickler_
+	RouteType:	2
+	StartX:	2278
+	StartY:	3646
+	StartRange:	1
+	StartWait:	9
+	DestX:	2278
+	DestY:	3646
+
+// FunerSickler_ | (2276, 3634) -> (2276, 3634) | Kefra dungeon (hidden ruins) | Template: FunerSickler_
+#	[5200]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerSickler_
+	Follower:	FunerSickler_
+	RouteType:	2
+	StartX:	2276
+	StartY:	3634
+	StartRange:	1
+	StartWait:	9
+	DestX:	2276
+	DestY:	3634
+
+// Simio_ | (2236, 3620) -> (2236, 3620) | Kefra dungeon (hidden ruins) | Template: Simio_
+#	[5201]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio_
+	Follower:	Simio_
+	RouteType:	2
+	StartX:	2236
+	StartY:	3620
+	StartRange:	1
+	StartWait:	9
+	DestX:	2236
+	DestY:	3620
+
+// Simio_ | (2236, 3612) -> (2236, 3612) | Kefra dungeon (hidden ruins) | Template: Simio_
+#	[5202]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio_
+	Follower:	Simio_
+	RouteType:	2
+	StartX:	2236
+	StartY:	3612
+	StartRange:	1
+	StartWait:	9
+	DestX:	2236
+	DestY:	3612
+
+// Batorero_ | (2236, 3604) -> (2236, 3604) | Kefra dungeon (hidden ruins) | Template: Batorero_
+#	[5203]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Batorero_
+	Follower:	Batorero_
+	RouteType:	2
+	StartX:	2236
+	StartY:	3604
+	StartRange:	1
+	StartWait:	9
+	DestX:	2236
+	DestY:	3604
+
+// Batorero_ | (2218, 3618) -> (2218, 3618) | Kefra dungeon (hidden ruins) | Template: Batorero_
+#	[5204]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Batorero_
+	Follower:	Batorero_
+	RouteType:	2
+	StartX:	2218
+	StartY:	3618
+	StartRange:	1
+	StartWait:	9
+	DestX:	2218
+	DestY:	3618
+
+// FunerSeamer_ | (2218, 3604) -> (2218, 3604) | Kefra dungeon (hidden ruins) | Template: FunerSeamer_
+#	[5205]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerSeamer_
+	Follower:	FunerSeamer_
+	RouteType:	2
+	StartX:	2218
+	StartY:	3604
+	StartRange:	1
+	StartWait:	9
+	DestX:	2218
+	DestY:	3604
+
+// WriggleSwarm_ | (2218, 3610) -> (2218, 3610) | Kefra dungeon (hidden ruins) | Template: WriggleSwarm_
+#	[5206]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	3
+	Leader:	WriggleSwarm_
+	Follower:	WriggleSwarm_
+	RouteType:	2
+	StartX:	2218
+	StartY:	3610
+	StartRange:	1
+	StartWait:	9
+	DestX:	2218
+	DestY:	3610
+
+// FunerSickler_ | (2196, 3618) -> (2196, 3618) | Kefra dungeon (hidden ruins) | Template: FunerSickler_
+#	[5207]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerSickler_
+	Follower:	FunerSickler_
+	RouteType:	2
+	StartX:	2196
+	StartY:	3618
+	StartRange:	1
+	StartWait:	9
+	DestX:	2196
+	DestY:	3618
+
+// FunerSickler_ | (2200, 3604) -> (2200, 3604) | Kefra dungeon (hidden ruins) | Template: FunerSickler_
+#	[5208]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerSickler_
+	Follower:	FunerSickler_
+	RouteType:	2
+	StartX:	2200
+	StartY:	3604
+	StartRange:	1
+	StartWait:	9
+	DestX:	2200
+	DestY:	3604
+
+// Simio_ | (2198, 3612) -> (2198, 3612) | Kefra dungeon (hidden ruins) | Template: Simio_
+#	[5209]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio_
+	Follower:	Simio_
+	RouteType:	2
+	StartX:	2198
+	StartY:	3612
+	StartRange:	1
+	StartWait:	9
+	DestX:	2198
+	DestY:	3612
+
+// Simio_ | (2256, 3620) -> (2256, 3620) | Kefra dungeon (hidden ruins) | Template: Simio_
+#	[5210]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio_
+	Follower:	Simio_
+	RouteType:	2
+	StartX:	2256
+	StartY:	3620
+	StartRange:	1
+	StartWait:	9
+	DestX:	2256
+	DestY:	3620
+
+// Batorero_ | (2258, 3612) -> (2258, 3612) | Kefra dungeon (hidden ruins) | Template: Batorero_
+#	[5211]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Batorero_
+	Follower:	Batorero_
+	RouteType:	2
+	StartX:	2258
+	StartY:	3612
+	StartRange:	1
+	StartWait:	9
+	DestX:	2258
+	DestY:	3612
+
+// Batorero_ | (2256, 3604) -> (2256, 3604) | Kefra dungeon (hidden ruins) | Template: Batorero_
+#	[5212]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Batorero_
+	Follower:	Batorero_
+	RouteType:	2
+	StartX:	2256
+	StartY:	3604
+	StartRange:	1
+	StartWait:	9
+	DestX:	2256
+	DestY:	3604
+
+// FunerSeamer_ | (2274, 3618) -> (2274, 3618) | Kefra dungeon (hidden ruins) | Template: FunerSeamer_
+#	[5213]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerSeamer_
+	Follower:	FunerSeamer_
+	RouteType:	2
+	StartX:	2274
+	StartY:	3618
+	StartRange:	1
+	StartWait:	9
+	DestX:	2274
+	DestY:	3618
+
+// WriggleSwarm_ | (2276, 3612) -> (2276, 3612) | Kefra dungeon (hidden ruins) | Template: WriggleSwarm_
+#	[5214]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	3
+	Leader:	WriggleSwarm_
+	Follower:	WriggleSwarm_
+	RouteType:	2
+	StartX:	2276
+	StartY:	3612
+	StartRange:	1
+	StartWait:	9
+	DestX:	2276
+	DestY:	3612
+
+// FunerSickler_ | (2272, 3606) -> (2272, 3606) | Kefra dungeon (hidden ruins) | Template: FunerSickler_
+#	[5215]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	FunerSickler_
+	Follower:	FunerSickler_
+	RouteType:	2
+	StartX:	2272
+	StartY:	3606
+	StartRange:	1
+	StartWait:	9
+	DestX:	2272
+	DestY:	3606

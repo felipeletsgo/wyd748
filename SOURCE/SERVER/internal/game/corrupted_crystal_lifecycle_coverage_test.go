@@ -1,9 +1,6 @@
 package game
 
-import (
-	"testing"
-	"time"
-)
+import "testing"
 
 func TestCorruptedCrystalDeadlineWaitsForPendingDeath(t *testing.T) {
 	w, clock, crystal := crystalTestWorld(t)
@@ -35,7 +32,7 @@ func TestCorruptedCrystalDeadlineHidesAndRemovesLivingMob(t *testing.T) {
 	if _, visible := player.Visible[crystal.ID]; visible {
 		t.Fatal("expired crystal remained visible to a nearby player")
 	}
-	if want := now.Add(time.Duration(event.config.RespawnSeconds) * time.Second); !event.due.Equal(want) {
-		t.Fatalf("next spawn due=%v, want %v", event.due, want)
+	if !event.due.IsZero() || !event.nextStart.Equal(now.AddDate(0, 0, 7)) {
+		t.Fatalf("deadline reset must keep the next weekly start, got %v", event.nextStart)
 	}
 }

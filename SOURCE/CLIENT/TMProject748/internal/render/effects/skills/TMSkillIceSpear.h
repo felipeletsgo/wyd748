@@ -36,7 +36,6 @@ public:
     unsigned int m_dwStartTime; // Inicio da animacao no relogio do servidor.
     TMVector3 m_vecStartPos;    // Origem imutavel da interpolacao.
     TMVector3 m_vecTargetPos;   // Destino atual, atualizado enquanto ha owner.
-    int m_nLevel;               // Variante visual recebida pelo efeito.
     float m_fAngle;             // Orientacao calculada para a malha.
     float m_fProgress;          // Progresso normalizado da trajetoria.
     unsigned int m_dwLifeTime;  // Duracao calculada pela distancia, em ms.

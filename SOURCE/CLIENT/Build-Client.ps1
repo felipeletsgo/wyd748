@@ -79,6 +79,14 @@ if (-not (Test-Path -LiteralPath $socketTestExecutable -PathType Leaf)) { throw 
 & $socketTestExecutable
 if ($LASTEXITCODE -ne 0) { throw 'Socket receive tests failed; candidate not updated.' }
 
+# Check WinINet and the missing-asset cache with loopback and temporary data.
+$ioProbeProject = Join-Path $PSScriptRoot 'TMProject748/tests/ClientIoProbe.vcxproj'
+& $MSBuildPath $ioProbeProject "/t:$buildTarget" "/p:Configuration=$Configuration" '/p:Platform=Win32' /m /nologo /v:minimal @solutionProperties
+if ($LASTEXITCODE -ne 0) { throw 'Client I/O probe failed to build; candidate not updated.' }
+$ioProbeExecutable = Join-Path $temporaryRoot "tests/$Configuration/ClientIoProbe.exe"
+& python -B (Join-Path $PSScriptRoot 'TMProject748/tests/test_client_io_probe.py') $ioProbeExecutable
+if ($LASTEXITCODE -ne 0) { throw 'Client I/O probe failed; candidate not updated.' }
+
 # Crash only isolated console subprocesses; never launch the game for this gate.
 $crashTestProject = Join-Path $PSScriptRoot 'TMProject748\tests\CrashCaptureTests.vcxproj'
 & $MSBuildPath $crashTestProject "/t:$buildTarget" "/p:Configuration=$Configuration" '/p:Platform=Win32' /m /nologo /v:minimal @solutionProperties
@@ -94,15 +102,21 @@ if (-not (Test-Path -LiteralPath $reporter -PathType Leaf)) { throw "Crash repor
 
 foreach ($graphicsTest in 'D3D11RenderTests', 'D3D11FieldSceneTests') {
     $project = Join-Path $PSScriptRoot "TMProject748/tests/$graphicsTest.vcxproj"
-    & $MSBuildPath $project "/t:$buildTarget" '/p:Configuration=Release' '/p:Platform=Win32' /m /nologo /v:minimal @solutionProperties
+    & $MSBuildPath $project "/t:$buildTarget" "/p:Configuration=$Configuration" '/p:Platform=Win32' /m /nologo /v:minimal @solutionProperties
     if ($LASTEXITCODE -ne 0) { throw "$graphicsTest failed to build." }
 }
 $runtime = Join-Path $PSScriptRoot 'client748'
-& (Join-Path $temporaryRoot 'dx11/Release/D3D11RenderTests.exe') $runtime warp
+& (Join-Path $temporaryRoot "dx11/$Configuration/D3D11RenderTests.exe") $runtime warp
 if ($LASTEXITCODE -ne 0) { throw "D3D11RenderTests failed with exit code $LASTEXITCODE." }
-$fieldEvidence = Join-Path $temporaryRoot 'dx11/native-field-gate'
-& (Join-Path $temporaryRoot 'dx11/Release/D3D11FieldSceneTests.exe') $runtime $fieldEvidence warp
+$fieldEvidence = Join-Path $temporaryRoot "dx11/$Configuration/native-field-gate"
+& (Join-Path $temporaryRoot "dx11/$Configuration/D3D11FieldSceneTests.exe") $runtime $fieldEvidence warp
 if ($LASTEXITCODE -ne 0) { throw "D3D11FieldSceneTests failed with exit code $LASTEXITCODE." }
+$adapterProject = Join-Path $PSScriptRoot 'TMProject748/TMProject748.vcxproj'
+& $MSBuildPath $adapterProject "/t:$buildTarget" '/p:Configuration=Release' '/p:Platform=Win32' `
+    '/p:WydFrameRendererTests=true' /m /nologo /v:minimal @solutionProperties
+if ($LASTEXITCODE -ne 0) { throw 'D3D11FrameRendererTests failed to build.' }
+& (Join-Path $temporaryRoot 'dx11/Release/D3D11FrameRendererTests.exe') $runtime
+if ($LASTEXITCODE -ne 0) { throw "D3D11FrameRendererTests failed with exit code $LASTEXITCODE." }
 & python -B (Join-Path $PSScriptRoot 'TMProject748/tests/test_mounted_combat_receipts.py')
 if ($LASTEXITCODE -ne 0) { throw 'Mounted combat evidence regression failed.' }
 

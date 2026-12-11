@@ -62,26 +62,14 @@ SText::~SText()
 			if (m_GCText.nLayer >= 0)
 				RemoveRenderControlItem(pControlContainer->m_pDrawControl, &m_GCText, m_GCText.nLayer);
 
-			if (m_cComma == 2)
+			if (m_GCText2.nLayer >= 0)
 			{
-				if (m_GCText2.nLayer >= 0)
-					RemoveRenderControlItem(
-						pControlContainer->m_pDrawControl,
-						&m_GCText2,
-						m_GCText2.nLayer);
-
-				if (m_GCText3.nLayer >= 0)
-					RemoveRenderControlItem(
-						pControlContainer->m_pDrawControl,
-						&m_GCText3,
-						m_GCText3.nLayer);
-
-				if (m_GCText4.nLayer >= 0)
-					RemoveRenderControlItem(
-						pControlContainer->m_pDrawControl,
-						&m_GCText4,
-						m_GCText4.nLayer);
+				RemoveRenderControlItem(pControlContainer->m_pDrawControl, &m_GCText2, m_GCText2.nLayer);
 			}
+			if (m_GCText3.nLayer >= 0)
+				RemoveRenderControlItem(pControlContainer->m_pDrawControl, &m_GCText3, m_GCText3.nLayer);
+			if (m_GCText4.nLayer >= 0)
+				RemoveRenderControlItem(pControlContainer->m_pDrawControl, &m_GCText4, m_GCText4.nLayer);
 		}
 	}
 }
@@ -96,52 +84,30 @@ void SText::SetText(char* istrText, int bCheckZero)
 	if (!strcmp(m_GCText.strString, szText) && !m_cComma)
 		return;
 
-	strncpy_s(m_GCText.strString, szText, _TRUNCATE);
-	m_Font.SetText(m_GCText.strString, m_GCText.dwColor, bCheckZero);
-
-	if (m_cComma == 2)
+	if (m_cComma != 2)
 	{
-		const int nStartPos = static_cast<int>(strlen(szText));
-		memset(m_GCText.strString, 0, sizeof(m_GCText.strString));
-		memset(m_GCText2.strString, 0, sizeof(m_GCText2.strString));
-		memset(m_GCText3.strString, 0, sizeof(m_GCText3.strString));
-		memset(m_GCText4.strString, 0, sizeof(m_GCText4.strString));
-
-		int i = 0;
-		int nCommaCount = 0;
-		while (i < nStartPos)
-		{
-			if (szText[i] == ',')
-				++nCommaCount;
-
-			if (i >= 255)
-				break;
-
-			if (nCommaCount != 0)
-				m_GCText.strString[i] = ' ';
-			else
-				m_GCText.strString[i] = szText[i];
-			if (nCommaCount == 1)
-				m_GCText2.strString[i] = szText[i];
-			else
-				m_GCText2.strString[i] = ' ';
-			if (nCommaCount == 2)
-				m_GCText3.strString[i] = szText[i];
-			else
-				m_GCText3.strString[i] = ' ';
-			if (nCommaCount <= 2)
-				m_GCText4.strString[i] = ' ';
-			else
-				m_GCText4.strString[i] = szText[i];
-
-			++i;
-		}
-
-		m_Font.SetText(m_GCText.strString, 0xFFDDFFDD, bCheckZero);
-		m_Font2.SetText(m_GCText2.strString, 0xFF88FF88, bCheckZero);
-		m_Font3.SetText(m_GCText3.strString, 0xFFFFFF66, bCheckZero);
-		m_Font4.SetText(m_GCText4.strString, 0xFFFFFFFF, bCheckZero);
+		strncpy_s(m_GCText.strString, szText, _TRUNCATE);
+		m_Font.SetText(m_GCText.strString, m_GCText.dwColor, bCheckZero);
+		return;
 	}
+
+	GeomControl* layers[] = {&m_GCText, &m_GCText2, &m_GCText3, &m_GCText4};
+	const unsigned int colors[] = {0xFFDDFFDD, 0xFF88FF88, 0xFFFFFF66, 0xFFFFFFFF};
+	const auto length = strlen(szText);
+	for (auto* layer : layers)
+	{
+		memset(layer->strString, ' ', length);
+		layer->strString[length] = '\0';
+	}
+	int group = 0;
+	for (std::size_t index = 0; index < length; ++index)
+	{
+		if (szText[index] == ',' && group < 3)
+			++group;
+		layers[group]->strString[index] = szText[index];
+	}
+	for (std::size_t index = 0; index < _countof(layers); ++index)
+		layers[index]->pFont->SetText(layers[index]->strString, colors[index], bCheckZero);
 }
 
 void SText::SetTextColor(unsigned int dwFontColor)
@@ -238,30 +204,42 @@ void SText::FrameMove2(stGeomList* pDrawList, TMVector2 ivParentPos, int inParen
 	}
 	else if (m_dwAlignType == 1)
 	{
-		// This code is from chinese cliente version.
-		//int len = strlen(m_GCText.strString);
-		//m_GCText.nPosX = (float)(ivParentPos.x + m_nPosX)
-		//	+ (float)((float)(m_nWidth - (float)((float)(6 * len) * fHeightRatio)) / 2.0f);
-
-		// This code is from WYD BR version.
-		SIZE size;
-		resource_text::Measure(g_pDevice->m_hDC, m_GCText.strString, strlen(m_GCText.strString), &size);
-		m_GCText.nPosX = (float)(ivParentPos.x + m_nPosX) + ((m_nWidth - (float)size.cx) / 2.0f);
-
+		const auto dc = g_pDevice ? g_pDevice->m_hDC : nullptr;
+		GeomControl* overlays[] = {&m_GCText2, &m_GCText3, &m_GCText4};
+		char display[sizeof(m_GCText.strString)]{};
+		bounded_text::Copy(display, m_GCText.strString, sizeof(display));
+		const auto length = strlen(display);
 		if (m_cComma == 2)
 		{
-			SIZE size2;
-			resource_text::Measure(g_pDevice->m_hDC, m_GCText2.strString, strlen(m_GCText2.strString), &size2);
-			SIZE size3;
-			resource_text::Measure(g_pDevice->m_hDC, m_GCText3.strString, strlen(m_GCText3.strString), &size3);
-			SIZE size4;
-			resource_text::Measure(g_pDevice->m_hDC, m_GCText4.strString, strlen(m_GCText4.strString), &size4);
+			for (const auto* overlay : overlays)
+				for (std::size_t i = 0; i < length && overlay->strString[i]; ++i)
+					if (overlay->strString[i] != ' ')
+						display[i] = overlay->strString[i];
+		}
 
-			auto fullSize = size2.cx + size3.cx + size4.cx;
-			m_GCText.nPosX = (float)(ivParentPos.x + m_nPosX) + ((m_nWidth - (float)fullSize) / 2.0f);
-			m_GCText2.nPosX = (float)(size2.cx / 2) + m_GCText.nPosX;
-			m_GCText3.nPosX = (float)(size3.cx / 2) + m_GCText2.nPosX;
-			m_GCText4.nPosX = (float)(size4.cx / 2) + m_GCText3.nPosX;
+		SIZE extent{};
+		const bool measured = dc && resource_text::Measure(dc, display, static_cast<int>(length), &extent);
+		m_GCText.nPosX = ivParentPos.x + m_nPosX + (m_nWidth - (measured ? extent.cx : 0)) * 0.5f;
+		if (m_cComma == 2)
+		{
+			for (auto* overlay : overlays)
+			{
+				overlay->nPosX = m_GCText.nPosX;
+				if (!measured)
+					continue;
+
+				// Align the first glyph with its position in the complete amount.
+				// In proportional fonts, padding spaces can be narrower than digits.
+				const auto prefix = strspn(overlay->strString, " ");
+				SIZE actual{};
+				SIZE padded{};
+				if (prefix > 0 && prefix < length &&
+					resource_text::Measure(dc, display, static_cast<int>(prefix), &actual) &&
+					resource_text::Measure(dc, overlay->strString, static_cast<int>(prefix), &padded))
+				{
+					overlay->nPosX += static_cast<float>(actual.cx - padded.cx);
+				}
+			}
 		}
 	}
 	else if (m_dwAlignType == 2)
@@ -407,11 +385,4 @@ void SText::FrameMove2(stGeomList* pDrawList, TMVector2 ivParentPos, int inParen
 			AddRenderControlItem(pDrawList, &m_GCText4, inParentLayer);
 		}
 	}
-}
-
-int SText::OnMouseEvent(unsigned int dwFlags, unsigned int wParam, int nX, int nY)
-{
-	m_bOver = PointInRect(nX, nY, m_nPosX, m_nPosY, m_nWidth, m_nHeight);
-	Update();
-	return 0;
 }

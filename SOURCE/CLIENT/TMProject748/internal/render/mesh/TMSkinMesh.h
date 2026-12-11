@@ -1,17 +1,18 @@
 #pragma once
 #include "../../application/EffectEmissionClock.h"
+#include "../effects/core/EffectTiming.h"
 
 #include "Structures.h"
 #include "SkinAnimationIndex.h"
 #include <vector>
 
 class CFrame;
+namespace textured_draw11 { struct SkinPassState; }
 class TMHuman;
 class TMObject;
 class TMEffectSWSwing;
 
 constexpr auto MAX_FRAME_TO_ANIMATE = 100;
-constexpr auto MAX_VALID_FRAME_TO_ANIMATE = MAX_FRAME_TO_ANIMATE - 20;
 
 class TMSkinMesh
 {
@@ -23,7 +24,8 @@ public:
 
 	void FrameMove(unsigned int dwServerTime);
 	void InitMaterial(WydMaterial material);
-	int Render(float fLen, float fScale, float fLen2, bool modulateTextureAlpha = false);
+	int Render(float fLen, float fScale, float fLen2, bool modulateTextureAlpha = false,
+		const textured_draw11::SkinPassState* skinPass = nullptr);
 
 	HRESULT InvalidateDeviceObjects();
 
@@ -36,6 +38,7 @@ public:
 	void SetAngle(float fYaw, float fPitch, float fRoll);
 
 	void SetSwingMatrix();
+	void RetireSwingEffect(int hand);
 	void SetVecMantua(int nType, int nSkinIndex);
 	
 private:
@@ -61,7 +64,7 @@ public:
 	WydMATRIX m_BaseMatrix;
 	WydMATRIX m_OutMatrix;
 	CFrame* m_pRoot;
-	CFrame* m_pframeToAnimate[MAX_FRAME_TO_ANIMATE];
+	CFrame* m_pframeToAnimate[MAX_FRAME_TO_ANIMATE]{};
 	LOOK_INFO m_Look;
 	SANC_INFO m_Sanc;
 	SANC_INFO m_Color;
@@ -87,13 +90,12 @@ public:
 	char m_cEnableMultiTex;
 	char m_cDefaultAlpha;
 	WydMATRIX m_matMantua;
-	unsigned int m_dwTexAni;
-	char m_cTexAni;
 	short m_nMeshType;
 	short m_nCosType;
 	int m_bMount;
 
 private:
+	effect_timing::AgeClock m_emissivePulseClock;
 	skin_animation::PoseSample m_lastPoseSample;
 	skin_animation::PoseSample m_blendSample;
 	bool m_restartAnimation = false;

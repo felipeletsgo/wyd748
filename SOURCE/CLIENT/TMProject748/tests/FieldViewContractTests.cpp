@@ -128,8 +128,68 @@ int RunFieldViewContractTests(int& checks)
     // [CAMERAVIEW] 0 the distance must follow the selected direction or the
     // camera locks at its maximum distance.
     const auto input = ReadClientSource("internal/core/EventTranslator.cpp");
+    for (const auto* signature : {"void EventTranslator::OnKeyDown(unsigned int iKeyCode)",
+            "void EventTranslator::OnKeyUp(unsigned int iKeyCode)"})
+    {
+        const auto handler = source_contract::Method(input, signature);
+        check(source_contract::Before(handler, "if (iKeyCode >= std::size(m_bKey))\n        return;",
+            "m_bKey[iKeyCode]"), "keyboard events reject indices outside the virtual key table");
+    }
+    const auto fieldMouse = source_contract::Method(fieldInput,
+        "int TMFieldScene::OnMouseEventCompat(unsigned int dwFlags, unsigned int wParam, int nX, int nY)");
+    check(source_contract::Before(fieldMouse, "g_pEventTranslator->SuppressHeldLeftMouse();", "DropItem(") &&
+        source_contract::Before(fieldMouse, "TMScene::OnMouseEvent(", "IsHeldLeftMouseSuppressed()") &&
+        source_contract::Before(fieldMouse, "IsHeldLeftMouseSuppressed()", "MouseClick_NPC("),
+        "the drop press consumes its world release while still releasing UI capture");
+    const auto heldLeft = source_contract::Method(input, "void EventTranslator::OnLMousePressed()");
+    check(source_contract::Before(heldLeft, "if (m_suppressHeldLeftMouse)\n        return;",
+        "g_pCurrentScene->OnMouseEvent("), "the held drop press cannot repeat after confirmation");
+    const auto nativeMouse = source_contract::Method(input,
+        "void EventTranslator::OnMouseEvent(unsigned int nFlags, unsigned int wParam, int ix, int iy)");
+    const auto resetInput = source_contract::Method(input, "void EventTranslator::ResetInputState()");
+    check(source_contract::Before(nativeMouse, "nFlags == WM_LBUTTONDOWN || nFlags == WM_LBUTTONDBLCLK",
+            "g_pObjectManager->OnMouseEvent(") &&
+        source_contract::Before(nativeMouse, "g_pObjectManager->OnMouseEvent(",
+            "if (nFlags == WM_LBUTTONUP)\n        m_suppressHeldLeftMouse = false;") &&
+        resetInput.find("m_suppressHeldLeftMouse = false;") != std::string::npos,
+        "a new native press, completed release, or input reset clears drop suppression");
     const auto camera = source_contract::Method(input, "int EventTranslator::CameraEventData()");
+    const auto partyClick = source_contract::Method(fieldScene,
+        "ExtractedFlow TMFieldScene::OnPartyListSelect(int& cktrans, unsigned int& dwServerTime, unsigned int& idwEvent, int& extractedResult)");
+    check(partyClick.find("field_time::After(dwServerTime, m_dwOldAttackTime, 1000)") != std::string::npos &&
+        source_contract::Lacks(partyClick, "m_dwOldAttackTime + 1000"),
+        "party skill branches use the same exclusive elapsed-time gate");
+    check(source_contract::Before(partyClick, "x1 <= 0 || y1 <= 0 || x2 <= 0 || y2 <= 0",
+            "BASE_GetHitPosition(x1, y1") &&
+        source_contract::Before(partyClick, "distance > range || tx != x2 || ty != y2",
+            "!(BASE_GetAttr(x1, y1) & 0x40) && (BASE_GetAttr(x2, y2) & 0x40)") &&
+        source_contract::Lacks(partyClick, "g_pAttribute["),
+        "party skills reject the failed trace sentinel and use the shared zone lookup");
+    check(source_contract::Before(partyClick, "stAttack.Header.ID = m_pMyHuman->m_dwID;",
+            "MSG_Attack localAttack = stAttack;") &&
+        source_contract::Before(partyClick, "localAttack.FlagLocal = 1;",
+            "OnPacketEvent(MSG_Attack_Multi_Opcode") &&
+        source_contract::Lacks(partyClick, "localAttack.Header.ID ="),
+        "party skill preview retains the caster header and the local flag");
+    const auto tradeConfirm = source_contract::Method(fieldScene,
+        "ExtractedFlow TMFieldScene::OnTradeMyCheck(int& extractedResult)");
+    check(source_contract::Before(tradeConfirm, "!field_time::Before(now, m_dwLastCheckTime, 2000)",
+        "WYD748_LogTradeSend(") && source_contract::Lacks(tradeConfirm, "m_dwLastCheckTime + 2000"),
+        "trade confirmation uses the exact two-second elapsed-time gate");
     check(!camera.empty(), "camera input method is available");
+    const auto cameraPosition = source_contract::Method(ReadClientSource("internal/render/camera/TMCamera.cpp"),
+        "TMVector3 TMCamera::UpdateCameraPosition(float sightLength)");
+    check(camera.find("effect_timing::ClampedAge(g_pTimerManager->GetServerTime(), pCamera->m_dwSetTime)") != std::string::npos &&
+        source_contract::Before(cameraPosition, "effect_timing::ClampedAge(g_pTimerManager->GetServerTime(), m_dwSetTime)",
+            "dwElapsedTime > 1000") &&
+        camera.find("(std::min)(quakeAge, 3000u)") != std::string::npos &&
+        camera.find("(std::min)(quakeAge, 1000u)") != std::string::npos,
+        "B06#09 camera sampling and retirement agree across clock corrections and wrap");
+    check(source_contract::Before(camera, "sinf(fProgress * WydToRadian(180) * 12.0f)",
+            "pCamera->m_fVerticalAngle = pCamera->m_fBackVerticalAngle + offset;") &&
+        source_contract::Before(camera, "sinf(fProgress * WydToRadian(180) * 12.0f)",
+            "pCamera->m_fHorizonAngle = pCamera->m_fBackHorizonAngle + offset;"),
+        "B06#09 vertical and horizontal shake use the same native waveform");
     check(camera.find("CameraZoomDistance(pCamera->m_fSightLength,") != std::string::npos &&
         camera.find("g_pApp->m_nCameraView, wheel, viewchange)") != std::string::npos &&
         CameraZoomDistance(10.0f, 1.2f, 10.0f, 0, 120, -120) == 9.5f &&
@@ -227,14 +287,24 @@ int RunFieldViewContractTests(int& checks)
         const auto particles = ReadClientSource(relative);
         check(particles.find("m_bShow = m_bVisible = 0;") != std::string::npos &&
             particles.find("weather_presentation::SetActive(*this, active);") != std::string::npos &&
-            particles.find("if (!m_bShow || !m_bVisible || IdleHidesAmbient()") != std::string::npos &&
             particles.find("weather_presentation::Elapsed(dwServerTime, m_dwOldServerTime)") != std::string::npos,
-            "live particles start disabled, stop hidden audio and consume the tested clock");
+            "live particles start disabled and consume the tested clock");
     }
+    const auto rainSource = ReadClientSource("internal/render/effects/core/TMRain.cpp");
+    const auto rainVisible = source_contract::Method(rainSource, "bool TMRain::ShouldPresentRain() const");
+    const auto rainRender = source_contract::Method(rainSource, "int TMRain::Render()");
+    const auto rainUpdate = source_contract::Method(rainSource, "int TMRain::FrameMove(unsigned int dwServerTime)");
+    check(rainVisible.find("m_bShow && m_bVisible && !IdleHidesAmbient() && g_bHideBackground != 1 && g_bHideEffect != 1")
+            != std::string::npos &&
+        source_contract::Before(rainRender, "if (!ShouldPresentRain())", "StopAmbientSound();") &&
+        rainUpdate.find("const bool showSplashes = ShouldPresentRain();") != std::string::npos &&
+        source_contract::Before(rainUpdate, "if (!(rand() % 5) && showSplashes &&", "new TMEffectBillBoard2"),
+        "B15#15 rain audio and splash emission share the presentation gate");
     const auto snowSource = ReadClientSource("internal/render/world/sky/TMSnow.cpp");
     const auto snowRender = source_contract::Method(snowSource, "int TMSnow::Render()");
     const auto snowStop = source_contract::Method(snowSource, "void TMSnow::StopAmbientSound()");
-    check(snowRender.find("if (weather_presentation::OwnsSnowSound(m_fScale))\n        GetSoundAndPlayIfNot(113") != std::string::npos &&
+    check(snowRender.find("if (!m_bShow || !m_bVisible || IdleHidesAmbient()") != std::string::npos &&
+        snowRender.find("if (weather_presentation::OwnsSnowSound(m_fScale))\n        GetSoundAndPlayIfNot(113") != std::string::npos &&
         snowStop.find("weather_presentation::OwnsSnowSound(m_fScale) && g_pSoundManager") != std::string::npos,
         "the heavy snow layer cannot play or stop the base layer's sound");
     const auto appearance = ReadClientSource("internal/game/entities/TMHumanAppearance.cpp");
@@ -283,6 +353,28 @@ int RunFieldViewContractTests(int& checks)
         ReadClientSource("internal/app/scenes/TMFieldSceneInput.cpp").find(
             "MobAttack(wParam, pick, serverTime) != MobAttackResult::Unhandled || CheckMerchant(") != std::string::npos,
         "local rejection retains a physical target without echoing the attack or falling through to movement");
+    const auto humanCombat = ReadClientSource("internal/game/entities/TMHumanCombat.cpp");
+    const auto movingAttack = source_contract::Method(humanCombat, "void TMHuman::MoveAttack(TMHuman* pTarget)");
+    const auto automaticAttack = source_contract::Method(humanCombat, "int TMHuman::MAutoAttack(TMHuman* pTarget, int mode)");
+    check(source_contract::Before(physicalClick,
+            "if (!m_pMyHuman->CanOfferIronSpearSecondaryPlayer(*pNode))",
+            "stAttack.Dam[1].TargetID = pNode->m_dwID;") &&
+        source_contract::Before(movingAttack,
+            "if (!pScene->m_pMyHuman->CanOfferIronSpearSecondaryPlayer(*pNode))",
+            "stAttack.Dam[1].TargetID = pNode->m_dwID;") &&
+        source_contract::Before(automaticAttack,
+            "if (!CanOfferIronSpearSecondaryPlayer(*pNode))",
+            "stAttack.Dam[1].TargetID = pNode->m_dwID;"),
+        "click, movement and automatic attacks filter secondary players before writing the target slot");
+    check(physicalClick.find("pOver->m_usGuild && g_pObjectManager->m_usWarGuild != pOver->m_usGuild && !g_bCastleWar)\n\t\t\t\treturn MobAttackResult::Unhandled;") != std::string::npos &&
+        source_contract::Before(physicalClick, "if (!pOver->m_usGuild)", "if (SameMantua)"),
+        "click attack retains the reachable guild and guildless summon decisions");
+    const auto experience = source_contract::Method(physicalSource,
+        "void TMFieldScene::SetMyHumanExp(long long unExp, int nFakeExp)");
+    check(source_contract::Before(experience, "g_pObjectManager->m_nFakeExp = nFakeExp;", "UpdateScoreUI();") &&
+        source_contract::Before(experience, "if (nExp > 0 && BASE_Get3DTo2DPos(", "\"Exp +%u\"") &&
+        source_contract::Before(experience, "if (nFExp > 0 && BASE_Get3DTo2DPos(", "\"Cp -%d\""),
+        "CP-only updates refresh the score and display CP without a zero-EXP announcement");
     const auto togglePK = source_contract::Method(physicalSource, "void TMFieldScene::SetPK()");
     check(source_contract::Before(togglePK,
         "if (!QueueClientPacket(reinterpret_cast<char*>(&stParam), sizeof(stParam)))\n\t\treturn;",
@@ -297,6 +389,18 @@ int RunFieldViewContractTests(int& checks)
         targetedHits.find("withinNumberRange && BASE_Get3DTo2DPos(") != std::string::npos &&
         targetedHits.find("nDistance > 20") == std::string::npos,
         "distant targets and unresolved attackers cannot terminate the targeted HP update loop");
+    const auto packetAttack = source_contract::Method(physicalPackets,
+        "int TMFieldScene::OnPacketAttack(MSG_STANDARD* pStd)");
+    check(source_contract::Before(packetAttack, "pAttack->Dam[i].TargetID == m_pMyHuman->m_dwID",
+            "if (bFind || pAttack->SkillIndex > 63)") &&
+        source_contract::Before(packetAttack, "if (bFind || pAttack->SkillIndex > 63)",
+            "stReqMobById.MobID = static_cast<short>(pAttack->AttackerID)"),
+        "missing-attacker recovery retains the local target and above-63 skill selectors");
+    check(source_contract::Before(targetedHits,
+            "550 * (pAttack->DoubleCritical & 2) + 1000 * bViewHalf + 1000,",
+            "8); //Magic critical hit") &&
+        source_contract::Lacks(targetedHits, "pAttack->AttackerID & 2"),
+        "targeted magic critical numbers use the attack flags for their lifetime");
     check(physicalPackets.find("m_pMyHuman->m_bCritical =") == std::string::npos &&
         source_contract::Before(physicalPackets, "pAttacker->m_bCritical = (pAttack->DoubleCritical & 2) != 0;",
             "const ExtractedFlow extractedFlow = DispatchAttackSkillVisuals(") &&
@@ -310,7 +414,43 @@ int RunFieldViewContractTests(int& checks)
         "m_pTargetHuman = nullptr;") && source_contract::Before(kefra, "if (!QueueClientPacket(",
         "m_pMyHuman->OnPacketEvent(MSG_Action_Opcode"),
         "Kefra displacement stages its route and publishes only when queued");
+    check(source_contract::Before(kefra,
+        "field_time::After(Now, m_pMyHuman->m_dwOldMovePacketTime, dwKhepraDelay)", "if (rand() % 10 < nRan)"),
+        "Kefra displacement waits for the required elapsed time before rolling");
+    const auto bossImpact = source_contract::From(physicalPackets, "// Poison Mist, Divine Shock, Fire Attack, Holy Touch");
+    check(source_contract::Before(bossImpact, "pTargetHuman->m_stEffectEvent.pTarget = pTargetHuman;",
+            "pTargetHuman->m_stEffectEvent.vecTo = TMVector3((float)(Len.x / 2.0)") &&
+        source_contract::Before(bossImpact, "pTargetHuman->m_stEffectEvent.vecTo = TMVector3((float)(Len.x / 2.0)",
+            "pTargetHuman->m_stEffectEvent.deadline"),
+        "a Kefra target owns the destination of its own pending effect");
+    const auto sparks = source_contract::From(physicalPackets, "TMVector3 lastTargetPosition{};");
+    check(source_contract::Before(sparks, "lastTargetPosition = TMVector3(pMultiTarget->m_vecPosition.x,",
+            "else if (lastTargetPosition.x != 0.0f") &&
+        source_contract::Before(sparks, "else if (lastTargetPosition.x != 0.0f", "pEffectSpark->m_fRange = 0.4f;"),
+        "Kefra fallback sparks use a target resolved earlier in the same packet");
+    const auto judgement = source_contract::From(physicalPackets, "else if (pAttack->SkillIndex == 114)");
+    check(source_contract::Before(judgement, "const TMVector3 judgementStart(vecTarget.x, 1.0f, vecTarget.z);",
+            "new TMSkillJudgement(judgementStart,") &&
+        source_contract::Before(judgement, "const TMVector3 vecTarget(pMultiTarget->m_vecPosition.x,",
+            "new TMSkillFreezeBlade(") && source_contract::Lacks(judgement, "vecTarget = vecStart;"),
+        "skill 114 centers both ground effects on each resolved target");
     const auto casts = ReadClientSource("internal/app/scenes/TMFieldSceneSkills.cpp");
+    const auto assignShortcut = source_contract::Method(casts,
+        "void TMFieldScene::SetShortSkill(int nIndex, SGridControlItem* pGridItem)");
+    check(source_contract::Before(assignShortcut,
+        "if (!m_pMyHuman || !g_pObjectManager || !g_pCursor)", "pBelt2->PickupItem(nIndex, 0)"),
+        "shortcut assignment checks its owners before replacing the belt item");
+    const auto swing = source_contract::Method(casts,
+        "void TMFieldScene::SetSkillColor(TMHuman* pAttacker, int skillIndex)");
+    check(physicalPackets.find("SetSkillColor(pAttacker, pAttack->SkillIndex);") != std::string::npos &&
+        source_contract::Before(swing, "unsigned int dwIndex = 221;", "dwTextureIndex[skillIndex] + 216;") &&
+        source_contract::Before(swing, "skillIndex >= 0 && skillIndex < MAX_SPELL_LIST",
+            "dwTextureIndex[skillIndex] + 216;"),
+        "swing textures use the full validated skill ID and retain the fallback for physical attacks");
+    const auto illusionMove = source_contract::From(casts, "if (cSkillIndex == 73)");
+    check(source_contract::Before(illusionMove,
+        "field_time::After(dwServerTime, m_pMyHuman->m_dwOldMovePacketTime, 1000)", "BASE_GetRoute("),
+        "Illusion Move checks the elapsed interval before plotting a route");
     for (const bool automatic : {false, true})
     {
         const auto body = source_contract::Method(casts,
@@ -318,13 +458,38 @@ int RunFieldViewContractTests(int& checks)
             "(int nX, int nY, WydVECTOR3 vec, unsigned int dwServerTime, int bMoving, TMHuman* pTarget" +
             (automatic ? ")" : ", skill_request::Invocation invocation)"));
         check(source_contract::Before(body, "if (!QueueClientPacket(reinterpret_cast<char*>(&stAttack), Size))",
-            "IncSkillSel();") && source_contract::Before(body, "if (!QueueClientPacket(", "OnPacketEvent("),
-            "targeted skills queue before rotation, prediction and cooldown");
+            "IncSkillSel();") && source_contract::Before(body, "if (!QueueClientPacket(",
+            automatic ? "OnPacketEvent(" : "CommitManualSkillCast("),
+            "targeted skills queue before rotation and cast effects");
         check(automatic ? body.find("GetItemFromGround(") == std::string::npos :
-            source_contract::Before(body, "invocation == skill_request::Invocation::Manual",
+            source_contract::Before(body, "invocation != skill_request::Invocation::Automatic",
                 "manual && !pTarget ? GetItemFromGround(dwServerTime) : 0"),
             "failed casts leave ground actions on the manual input path");
+        check(source_contract::Before(body, "skill_request::CanCastAtMotion(m_pMyHuman->m_eMotion)",
+            automatic ? "SendAreaAutoSkillRequest(" : "SendAreaSkillRequest(") &&
+            source_contract::Before(body, "AddPartySkillTargets(nTargetIndex, pOver, pTarget, stAttack);",
+                "skill_attack::SelectEnvelope(stAttack,"),
+            "both cast entries gate area requests and use the same explicit secondary selector");
     }
+    const auto secondary = source_contract::Method(casts,
+        "void TMFieldScene::AddPartySkillTargets(int targetIndex, const TMHuman* pOver, const TMHuman* pTarget, MSG_Attack& stAttack)");
+    check(source_contract::Before(secondary, "skill_request::CanOfferSecondaryPlayer(pNode->IsInPKZone(), pNode->m_bParty == 1,",
+        "stAttack.Dam[targetIndex].TargetID = pNode->m_dwID;"),
+        "the secondary player admission check controls the packet target slot");
+    const auto autoArea = source_contract::From(casts, "ExtractedFlow TMFieldScene::SendAreaAutoSkillRequest(");
+    const auto autoHeal = source_contract::From(autoArea, "if (cSkillIndex == 27)");
+    check(source_contract::Before(autoHeal,
+        "if (nDistance > nMobRange || nDX != nTX || nDY != nTY)\n\t\t\t{ extractedResult = 0;",
+        "if (!(bMyValue & 0x40) && bNodeValue & 0x40)\n\t\t\t{ extractedResult = 0;") &&
+        source_contract::Before(autoHeal, "if (!QueueClientPacket(reinterpret_cast<char*>(&Msg), sizeof(Msg)))",
+            "{ extractedResult = 1; return ExtractedFlow::Return; }"),
+        "automatic Heal rejects unreachable targets and reports success after the send");
+    const auto autoAim = source_contract::From(autoArea, "if (skill_request::AimsAtPrimaryTarget(cSkillIndex))");
+    check(source_contract::Before(autoAim, "nSX = (int)pOver->m_vecPosition.x;", "BASE_GetDistance(nSX, nSY, x2, y2);") &&
+        source_contract::Before(autoAim, "nSY = (int)pOver->m_vecPosition.y;", "stAttack.TargetY = nSY;") &&
+        source_contract::Lacks(autoAim, "int nSX = (int)pOver->m_vecPosition.x;") &&
+        source_contract::Lacks(autoAim, "int nSY = (int)pOver->m_vecPosition.y;"),
+        "automatic area targeting writes the aim consumed by geometry and the packet");
     const auto gridCast = ReadClientSource("internal/ui/SGridInput.cpp");
     check(source_contract::Before(gridCast, "if (!QueueClientPacket(reinterpret_cast<char*>(&stAttack), nSize))",
         "stage=prediction_begin") &&
@@ -342,7 +507,72 @@ int RunFieldViewContractTests(int& checks)
     check(physicalPackets.find("SkillIndex == 94) // Ethereal Explosion") != std::string::npos &&
         physicalPackets.find("SkillIndex == 86) // Ethereal Explosion") == std::string::npos,
         "Ethereal Explosion arrows belong to skill 94, not Golden Shield 86");
+    const auto npcClick = source_contract::Method(fieldInput,
+        "int TMFieldScene::MouseClick_NPC(int nX, int nY, WydVECTOR3 vec, unsigned int dwServerTime)");
+    check(source_contract::Before(npcClick, "if (pOver->m_dwID < 1000)\n\t\t\treturn 1;",
+            "MouseClick_QuestNPC(dwServerTime, pOver);") &&
+        source_contract::Before(npcClick, "if (merchantType == 4 || merchantType >= 8)",
+            "if (merchantType == 6 || merchantType == 7)"),
+        "quest routing requires an NPC and keeps type 8 on the quest path");
+    check(source_contract::Before(npcClick, "if (!IsNpcInInteractionRange(pOver->m_dwID))",
+            "ui_text::kMoveCloserToInteract") &&
+        source_contract::Before(npcClick, "ui_text::kMoveCloserToInteract", "SetVisibleCargo(1);") &&
+        source_contract::Before(npcClick, "SetVisibleCargo(1);", "m_dwCargoID = pOver->m_dwID;"),
+        "the warehouse rejects a distant click with the localized notice before opening");
+    const auto mix = ReadClientSource("internal/app/scenes/TMFieldSceneMix.cpp");
+    const auto mixClick = source_contract::Method(mix, "int TMFieldScene::MouseClick_MixNPC(TMHuman* pOver)");
+    const auto merchantCheck = source_contract::Method(
+        ReadClientSource("internal/app/scenes/TMFieldSceneMerchant.cpp"), "int TMFieldScene::CheckMerchant(TMHuman* pOver)");
+    check(source_contract::Lacks(mixClick, "chunkX == 28 && chunkY == 24") &&
+        source_contract::Lacks(merchantCheck, "m_vecOffsetIndex.x == 28") &&
+        mixClick.find("return toggleMix(5) ? 1 : 0; // Lindy") != std::string::npos &&
+        mixClick.find("return toggleMix(5) ? 1 : 0; // Odin") != std::string::npos &&
+        mixClick.find("return toggleMix(1) ? 1 : 0; // Compositor, six-slot mode") != std::string::npos,
+        "Shany does not open the unsupported mix while supported artisans keep their panels");
+    const auto mixControl = source_contract::Method(mix,
+        "int TMFieldScene::NativeMixIndexForControl(unsigned int controlID)");
+    check(source_contract::Lacks(mixControl, "case B_ITEMMIX_RUN:") &&
+        mixControl.find("case TMB_ITEMMIX_RUN: return 1;") != std::string::npos,
+        "the native mix button keeps its slot without the later-client alias");
+    const auto playerMenu = source_contract::Method(ReadClientSource("internal/app/scenes/TMFieldSceneEvents.cpp"),
+        "void TMFieldScene::PGTVisible(unsigned int dwServerTime)");
+    check(source_contract::Lacks(playerMenu, "PtInRect") &&
+        source_contract::Lacks(playerMenu, "sprintf") &&
+        source_contract::Before(playerMenu, "m_pPGTText->SetText((char*)\"\", 0)", "m_pPGTPanel->SetVisible(1)"),
+        "opening the player menu uses its blank caption without unused formatting or hit testing");
+    const auto fieldUI = source_contract::Method(ReadClientSource("internal/app/scenes/TMFieldSceneUI.cpp"),
+        "int TMFieldScene::InitializeCompatFieldScene()");
+    check(source_contract::Before(fieldUI, "FindControl(TMB_PGT_GICHIEF3)", "ui_text::kGuildSubLeader") &&
+        source_contract::Before(fieldUI, "{m_pBtnPGTGIChief1, m_pBtnPGTGIChief2, m_pBtnPGTGIChief3}",
+            "button->SetText(const_cast<char*>(subLeaderCaption))"),
+        "the localized rank caption applies to all three native sub-leader buttons");
+    const auto npcQuest = source_contract::Method(ReadClientSource("internal/app/scenes/TMFieldSceneEvents.cpp"),
+        "int TMFieldScene::MouseClick_QuestNPC(unsigned int dwServerTime, TMHuman* pOver)");
+    check(source_contract::Before(npcQuest, "pOver->m_dwID < 1000 || !m_pMyHuman || !g_pObjectManager",
+            "g_pObjectManager->m_stMobData") &&
+        source_contract::Lacks(npcQuest, "pOver->m_dwID <= 0"),
+        "the quest handler checks NPC identity and object manager before choosing a prompt");
     const auto inventory = ReadClientSource("internal/app/scenes/TMFieldSceneInventory.cpp");
+    const auto bindInventory = source_contract::Method(inventory, "void TMFieldScene::InitializeCompatInventory()");
+    check(source_contract::Before(bindInventory, "m_pGridNecklace = findGrid(TMG_NECKLACE_GRID);",
+            "disableUnsupportedEquipGrid(1048976u);") &&
+        source_contract::Before(bindInventory, "grid->SetVisible(0);", "disableUnsupportedEquipGrid(1048977u);"),
+        "compatibility binds the necklace and disables both later-client equipment controls");
+    const auto drop = source_contract::Method(inventory, "void TMFieldScene::DropItem(unsigned int dwServerTime)");
+    check(source_contract::Before(drop,
+            "m_lastDropTime && field_time::NotAfter(dwServerTime, *m_lastDropTime, 1000)", "SendOneMessage(") &&
+        source_contract::Before(drop, "SendOneMessage(", "m_lastDropTime = dwServerTime;"),
+        "the first drop has no cooldown and subsequent attempts use the scene timestamp");
+    for (const auto signature : {"char TMFieldScene::UseHPotion()", "char TMFieldScene::UseMPotion()",
+        "char TMFieldScene::FeedMount()"}) {
+        const auto intent = source_contract::Method(inventory, signature);
+        const std::string requiredType = std::string(signature).find("FeedMount") == std::string::npos ? "1" : "15";
+        const auto reject = "if (BASE_GetItemAbility(pItem->m_pItem, EF_VOLATILE) != " + requiredType +
+            ")\n\t\treturn 0;";
+        check(source_contract::Before(intent, reject, "SendPacket(") &&
+            source_contract::Before(intent, reject, "UpdateScoreUI("),
+            "an ineligible automatic item reports no action before packet send or score refresh");
+    }
     for (const auto signature : {"char TMFieldScene::UseHPotion()", "char TMFieldScene::UseMPotion()",
         "void TMFieldScene::UsePPotion()", "char TMFieldScene::FeedMount()",
         "void TMFieldScene::UseTicket(int nCellX, int nCellY)",

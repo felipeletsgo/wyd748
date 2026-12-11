@@ -68,7 +68,7 @@
     }
   },
   "classInfo": 1,
-  "expReward": 5500,
+  "expReward": 2500,
   "score": {
     "version": 2,
     "level": 399,
@@ -95,19 +95,19 @@
   },
   "carry": [
     {
-      "index": 413
+      "index": 420
     },
     {
-      "index": 412
+      "index": 419
     },
     {
       "index": 420
     },
     {
-      "index": 412
+      "index": 419
     },
     {
-      "index": 413
+      "index": 420
     },
     {
       "index": 5134
@@ -362,13 +362,13 @@
       "index": 578
     },
     {
-      "index": 2411
+      "index": 0
     },
     {
       "index": 0
     },
     {
-      "index": 2321
+      "index": 0
     },
     {
       "index": 0
@@ -401,10 +401,10 @@
       "index": 670
     },
     {
-      "index": 2412
+      "index": 0
     },
     {
-      "index": 2322
+      "index": 0
     }
   ],
   "gold": 500,

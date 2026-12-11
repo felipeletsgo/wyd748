@@ -410,6 +410,15 @@ body fails the gate). Pending: `CLIENT-TESTED`.
 Left in X (4): 5742 (native, `FUN_00435b13`), 66828/66829 (created by code
 with `SetControlID`) and 65861 (null-safe scan in `TradeItemOnItemMix`).
 
+### Actor health overlays
+
+The overhead and target bars use the same resolved actor HP pool. Score
+updates select expanded HP when available. Vitals, damage, and hit reactions
+refresh the target bar. A hit reaction projects the owner's resolved HP into
+both health bars outside air travel. A scene without actor controls skips
+label placement. Hiding an actor hides the controls that exist.
+[Regression evidence](../bug-register.md#b0810-actor-overlays-require-available-controls)
+
 ### Native gaps closed after batch 4 (2026-10-03)
 
 - 0x450 (`TMT_CI_ATRT`, 1104): native `FUN_004528c5` mirrors the selected

@@ -33,6 +33,8 @@ int RunCCModePolicyTests(int& checks)
     check(cc_mode::RemainingAffectUnits(10, 16000, 0) == 8, "remaining time counts 8-second units");
     check(cc_mode::RemainingAffectUnits(2, 80000, 0) == 0, "an elapsed buff has no time left");
     check(cc_mode::RemainingAffectUnits(5, 7999u, 0xFFFFFFFFu) == 4, "arrival time survives tick wraparound");
+    check(cc_mode::RemainingAffectUnits(5, 9915, 10000) == 5,
+        "a backward clock correction preserves a fresh affect");
     check(!cc_mode::BuffNeedsRefresh(4), "a buff with more than 24 seconds left is kept");
     check(cc_mode::BuffNeedsRefresh(3), "a buff is refreshed before it expires");
     check(cc_mode::BuffNeedsRefresh(0), "a missing buff is cast");
@@ -58,22 +60,12 @@ int RunCCModePolicyTests(int& checks)
     check(!cc_mode::BuffDelayDue(29999, 10000, 20000), "mastery delay blocks an early repeat");
     check(cc_mode::BuffDelayDue(30000, 10000, 20000), "mastery delay opens at its exact boundary");
     check(cc_mode::BuffDelayDue(499, UINT_MAX - 500, 1000), "mastery delay survives timer wraparound");
-    check(cc_mode::ShouldReportInsufficientMana(false, true, 10, 10),
-        "manual casts keep the native per-attempt warning");
-    check(cc_mode::ShouldReportInsufficientMana(true, false, 10, 0),
-        "first automatic warning is shown");
-    check(!cc_mode::ShouldReportInsufficientMana(true, true, 2999, 0),
-        "automatic warnings are throttled inside the interval");
-    check(cc_mode::ShouldReportInsufficientMana(true, true, 3000, 0),
-        "automatic warning repeats at the interval boundary");
-    check(cc_mode::ShouldReportInsufficientMana(true, true, 1000, 0xFFFFF000u),
-        "warning interval survives server tick wraparound");
-    check(!cc_mode::ShouldReportInsufficientMana(true, true, 500, 0xFFFFFF00u),
-        "wrapped interval still throttles");
+    check(!cc_mode::BuffDelayDue(9915, 10000, 80000),
+        "a backward clock correction keeps the previous buff cast on cooldown");
     check(cc_mode::HasMana(10, 10) && !cc_mode::HasMana(11, 10) && cc_mode::HasMana(0, 0),
         "mana gate matches the cast path comparison");
     check(cc_mode::Fixed == 2 && cc_mode::Cyclic == 1 && cc_mode::Free == 0,
-        "movement labels match existing GameAuto branches");
+        "movement selections retain their stored values");
     check(skill_cooldown::DelaySeconds(4, true, 9, true) == 4,
         "748 cooldown keeps catalog seconds despite sanc and jewel");
     check(skill_cooldown::DelaySeconds(4, false, 9, true) == 2,
@@ -93,6 +85,11 @@ int RunCCModePolicyTests(int& checks)
         skill_cooldown::Progress(10000, 10000, 4) < 0.001f, "first cast frame shows overlay");
     check(skill_cooldown::Progress(12000, 10000, 4) == 0.5f, "half cooldown projects half overlay");
     check(skill_cooldown::Progress(14000, 10000, 4) == 1.0f, "ready icon clears overlay");
+    check(!skill_cooldown::Active(10001, 10000, -1) && skill_cooldown::Progress(10001, 10000, -1) == 1.0f,
+        "a negative cooldown duration leaves the skill ready");
+    check(skill_cooldown::Active(9915, 10000, 4) &&
+        skill_cooldown::Progress(9915, 10000, 4) == skill_cooldown::Progress(10000, 10000, 4),
+        "a backward clock correction preserves the cast gate and its initial overlay");
     for (unsigned int now = 10000; now <= 15000; ++now)
         check((skill_cooldown::Progress(now, 10000, 4) < 1.0f) ==
             skill_cooldown::Active(now, 10000, 4), "bar and cast gate agree throughout cooldown");

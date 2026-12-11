@@ -344,3 +344,5 @@
 345	Custo
 346	Já há uma troca de canal em andamento.
 347	Digite o valor de gold para doar.
+348	Aproxime-se para interagir.
+349	Sublíder

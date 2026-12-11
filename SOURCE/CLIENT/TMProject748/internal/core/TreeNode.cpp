@@ -1,6 +1,5 @@
 #include "pch.h"
 #include "TreeNode.h"
-#include "TMObject.h"
 #include "TreeAttachment.h"
 
 int TreeNode::m_VisualKey1 = -1;
@@ -28,15 +27,9 @@ TreeNode::TreeNode(unsigned int id)
 TreeNode::~TreeNode()
 {
 	++s_destructionCount;
-	TreeNode* pNext;
-
-	for (TreeNode* pCurrent = m_pDown; pCurrent; pCurrent = pNext)
-	{
-		pNext = pCurrent->m_pNextLink;
-
-		if (pCurrent)
-			delete pCurrent;
-	}
+	// A child destructor can also remove a sibling. Read the live head again.
+	while (m_pDown)
+		delete m_pDown;
 
 	if (m_pPrevLink)
 		m_pPrevLink->m_pNextLink = m_pNextLink;
@@ -88,11 +81,6 @@ int TreeNode::OnDataEvent(unsigned int wParam, int lParam)
 	return 0;
 }
 
-int TreeNode::OnCommand(unsigned int dwID, int iCommand)
-{
-	return 0;
-}
-
 int TreeNode::FrameMove(unsigned int dwServerTime)
 {
 	return 1;
@@ -108,14 +96,6 @@ void TreeNode::RestoreDeviceObjects()
 }
 
 void TreeNode::InvalidateDeviceObjects()
-{
-}
-
-void TreeNode::SetupGeomInformation(IVector2 ivCenterPos)
-{
-}
-
-void TreeNode::InitTexture()
 {
 }
 

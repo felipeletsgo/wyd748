@@ -19,7 +19,6 @@
 #include "SControlContainer.h"
 #include "WYD748Assets.h"
 #include "ClientDiagnostics.h"
-#include "DisplayModeQuery.h"
 #include "../../render/d3d11/ViewportLayout11.h"
 #include <windowsx.h>
 
@@ -34,8 +33,7 @@ bool NewApp::SetNativeFullscreen(bool enabled)
 		MONITORINFO monitor{sizeof(MONITORINFO)};
 		if (!GetMonitorInfo(MonitorFromWindow(m_hWnd, MONITOR_DEFAULTTONEAREST), &monitor)) return false;
 		const auto& area = monitor.rcMonitor;
-		if (placement.showCmd == SW_SHOWMAXIMIZED) ShowWindow(m_hWnd, SW_RESTORE);
-		SetWindowLongPtr(m_hWnd, GWL_STYLE, (style & ~(WS_OVERLAPPEDWINDOW | WS_MAXIMIZE)) | WS_POPUP);
+		SetWindowLongPtr(m_hWnd, GWL_STYLE, (style & ~WindowedStyle) | WS_POPUP);
 		if (SetWindowPos(m_hWnd, nullptr, area.left, area.top, area.right - area.left, area.bottom - area.top, flags))
 		{
 			m_windowedPlacement = placement;
@@ -45,7 +43,7 @@ bool NewApp::SetNativeFullscreen(bool enabled)
 	}
 	else
 	{
-		SetWindowLongPtr(m_hWnd, GWL_STYLE, (style & ~WS_POPUP) | WS_OVERLAPPEDWINDOW);
+		SetWindowLongPtr(m_hWnd, GWL_STYLE, (style & ~WS_POPUP) | WindowedStyle);
 		if (SetWindowPlacement(m_hWnd, &m_windowedPlacement) &&
 			SetWindowPos(m_hWnd, nullptr, 0, 0, 0, 0, flags | SWP_NOMOVE | SWP_NOSIZE))
 		{
@@ -76,11 +74,6 @@ void NewApp::ForwardNativeMouse(HWND window, DWORD message, DWORD keys, int posi
 	m_pEventTranslator->OnMouseEvent(message, keys, x, y);
 }
 
-void NewApp::OnCreate(HWND hWnd, DWORD wParam, int lParam)
-{
-	m_hBMBtnBG = LoadBitmap(g_hInstance, (LPCSTR)0xAB);
-}
-
 HRESULT NewApp::MsgProc(HWND hWnd, DWORD uMsg, DWORD wParam, int lParam)
 {
 	if (premium_nell::Window::HandleOwnerMessage(hWnd, uMsg, wParam)) return 1;
@@ -106,31 +99,6 @@ HRESULT NewApp::MsgProc(HWND hWnd, DWORD uMsg, DWORD wParam, int lParam)
 		}
 
 		ForwardNativeMouse(hWnd, uMsg, wParam, lParam);
-	}
-	break;
-	case WM_DRAWITEM:
-	{
-		LPDRAWITEMSTRUCT lpdis = (LPDRAWITEMSTRUCT)lParam;
-		HDC hdcMem = CreateCompatibleDC(lpdis->hDC);
-
-		HBITMAP hOldBitMap = nullptr;
-		hOldBitMap = (HBITMAP)SelectObject(hdcMem, m_hBMBtnBG);
-
-		StretchBlt(
-			lpdis->hDC,
-			lpdis->rcItem.left,
-			lpdis->rcItem.top,
-			lpdis->rcItem.right - lpdis->rcItem.left,
-			lpdis->rcItem.bottom - lpdis->rcItem.top,
-			hdcMem,
-			0,
-			0,
-			86,
-			21,
-			0x0CC0020);
-
-		SelectObject(hdcMem, hOldBitMap);
-		DeleteDC(hdcMem);
 	}
 	break;
 	case WM_INPUTLANGCHANGE:
@@ -235,12 +203,6 @@ HRESULT NewApp::MsgProc(HWND hWnd, DWORD uMsg, DWORD wParam, int lParam)
 	break;
 	case WM_COMMAND:
 	{
-		if (wParam == 999)
-		{
-			// Web-browser command of the later client; the 7.48 window ignores it.
-			break;
-		}
-
 		int msg = LOWORD(wParam);
 		HWND hWndFocus = GetFocus();
 
@@ -273,17 +235,15 @@ HRESULT NewApp::MsgProc(HWND hWnd, DWORD uMsg, DWORD wParam, int lParam)
 	break;
 	case WM_SYSCOMMAND:
 	{
+		const DWORD command = wParam & 0xFFF0u;
+		if (command == SC_SIZE || command == SC_MAXIMIZE)
+			return 0;
+
 		switch (wParam)
 		{
 		case 0xF100u:
 			SendMessageA(hWnd, 0x100, 0xA4, 0);
 			return 0;
-		case 0xF020u:
-			g_pApp->m_Winstate = 0;
-			break;
-		case 0xF030u:
-			g_pApp->m_Winstate = 1;
-			break;
 		}
 	}
 	break;
@@ -334,14 +294,6 @@ HRESULT NewApp::MsgProc(HWND hWnd, DWORD uMsg, DWORD wParam, int lParam)
 			m_pBGMManager->OnEvent(lParam);
 	}
 	break;
-	case WM_CREATE:
-	{
-		OnCreate(hWnd, wParam, lParam);
-	}
-	break;
-	case WM_DESTROY:
-	case 4:
-		break;
 	case WM_ACTIVATE:
 	{
 		if (g_pCurrentScene != nullptr && g_pCurrentScene->m_pTextIMEDesc != nullptr)
@@ -499,20 +451,12 @@ ExtractedFlow NewApp::OnNetworkMessage(DWORD& wParam, int& lParam)
 		if (!packet_dispatch::CanDispatch(packet, sizeof(MSG_STANDARD)))
 			return false;
 
-		// The clock and dump only read the envelope. ObjectManager handles
+		// The clock only reads the envelope. ObjectManager handles
 		// mutable callback adaptation after these historical effects.
 		const MSG_STANDARD* pStd = reinterpret_cast<const MSG_STANDARD*>(packet.data);
 
 		unsigned int dwServerTime = m_pTimerManager->GetServerTime();
 		g_dwServerTime = pStd->Tick;
-		g_dwClientTime = dwServerTime / 1000;
-
-		if (g_hPacketDump != nullptr)
-		{
-			unsigned int dwTermTime = dwServerTime - g_dwStartPacketTime;
-			fwrite(&dwTermTime, 4, 1, g_hPacketDump);
-			fwrite(pStd, packet.size, 1, g_hPacketDump);
-		}
 
 		if (dwServerTime > g_pLastFixTime + 10000)
 		{
@@ -570,19 +514,10 @@ HRESULT NewApp::OnCloseMessage(HWND& hWnd)
 	}
 
 	Finalize();
-	g_bEndGame = 1;
-	EnableSysKey();
 	DestroyWindow(hWnd);
 	m_hWnd = nullptr;
 	PostQuitMessage(0);
 	g_dwStartQuitGameTime = 0;
 	return 0;
 
-}
-
-
-bool NewApp::CheckResolution(DWORD x, DWORD y, DWORD bpp)
-{
-	// Each query sets dmSize and clears dmDriverExtra, as the API requires.
-	return display_mode::HasMode<DEVMODEA>(display_mode::EnumeratePrimary, x, y, bpp);
 }

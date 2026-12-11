@@ -1,0 +1,6942 @@
+// Armia field population.
+// Keep this file in the public generator include order.
+// Bracketed labels refer to the imported groups. RespawnSeconds is per mob.
+// MinuteGenerate uses 12-second ticks. -1 creates a startup-only pack.
+
+// Combined source groups: 1088, 1089, 1090, 1092, 1093, 1097.
+#	[1088]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	6
+	MinGroup:	5
+	MaxGroup:	5
+	Leader:	Gremlin
+	Follower:	Gremlin
+	RouteType:	2
+	StartX:	2190
+	StartY:	2128
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	2184
+	Segment1Y:	2129
+	Segment1Range:	2
+	Segment1Wait:	4
+	DestX:	2190
+	DestY:	2128
+	DestRange:	2
+	DestWait:	6
+
+#	[1091]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Gremlin
+	RouteType:	2
+	StartX:	2198
+	StartY:	2118
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2184
+	Segment1Y:	2129
+	Segment1Range:	2
+	Segment1Wait:	4
+	DestX:	2198
+	DestY:	2118
+	DestRange:	2
+	DestWait:	6
+
+// Combined source groups: 1094, 1095, 1100, 1101, 1102.
+#	[1094]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	5
+	MinGroup:	4
+	MaxGroup:	4
+	Leader:	Gremlin
+	Follower:	Gremlin
+	RouteType:	2
+	StartX:	2190
+	StartY:	2102
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2184
+	Segment1Y:	2106
+	Segment1Range:	2
+	Segment1Wait:	4
+	DestX:	2190
+	DestY:	2102
+	DestRange:	1
+	DestWait:	6
+
+// Combined source groups: 1096, 1103.
+#	[1096]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Gremlin
+	Follower:	Gremlin
+	RouteType:	2
+	StartX:	2198
+	StartY:	2074
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2184
+	Segment1Y:	2086
+	Segment1Range:	2
+	Segment1Wait:	4
+	DestX:	2198
+	DestY:	2074
+	DestRange:	1
+	DestWait:	6
+
+// Combined source groups: 1098, 1099, 1106, 1107.
+#	[1098]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	4
+	MinGroup:	3
+	MaxGroup:	3
+	Leader:	Gremlin
+	Follower:	Gremlin
+	RouteType:	2
+	StartX:	2197
+	StartY:	2121
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	2192
+	Segment1Y:	2121
+	Segment1Range:	2
+	Segment1Wait:	4
+	DestX:	2197
+	DestY:	2121
+	DestRange:	2
+	DestWait:	6
+
+// Combined source groups: 1104, 1112, 1120.
+#	[1104]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	2
+	Leader:	Gremlin
+	Follower:	Gremlin
+	RouteType:	2
+	StartX:	2198
+	StartY:	2070
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	2192
+	Segment1Y:	2073
+	Segment1Range:	2
+	Segment1Wait:	4
+	DestX:	2198
+	DestY:	2070
+	DestRange:	2
+	DestWait:	6
+
+// Combined source groups: 1105, 1113, 1114, 1121.
+#	[1105]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	4
+	MinGroup:	3
+	MaxGroup:	3
+	Leader:	Gremlin
+	Follower:	Gremlin
+	RouteType:	2
+	StartX:	2208
+	StartY:	2126
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2200
+	Segment1Y:	2129
+	Segment1Range:	2
+	Segment1Wait:	4
+	DestX:	2208
+	DestY:	2126
+	DestRange:	1
+	DestWait:	6
+
+// Combined source groups: 1108, 1109.
+#	[1108]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Gremlin
+	Follower:	Gremlin
+	RouteType:	2
+	StartX:	2194
+	StartY:	2102
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2200
+	Segment1Y:	2105
+	Segment1Range:	2
+	Segment1Wait:	4
+	DestX:	2194
+	DestY:	2102
+	DestRange:	1
+	DestWait:	6
+
+// Combined source groups: 1110, 1111, 1118, 1119.
+#	[1110]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	4
+	MinGroup:	3
+	MaxGroup:	3
+	Leader:	Gremlin
+	Follower:	Gremlin
+	RouteType:	2
+	StartX:	2206
+	StartY:	2090
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	2200
+	Segment1Y:	2089
+	Segment1Range:	2
+	Segment1Wait:	4
+	DestX:	2206
+	DestY:	2090
+	DestRange:	2
+	DestWait:	6
+
+// Combined source groups: 1115, 1116, 1123.
+#	[1115]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	2
+	Leader:	Gremlin
+	Follower:	Gremlin
+	RouteType:	2
+	StartX:	2210
+	StartY:	2116
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2208
+	Segment1Y:	2113
+	Segment1Range:	2
+	Segment1Wait:	4
+	DestX:	2210
+	DestY:	2116
+	DestRange:	1
+	DestWait:	6
+
+// Combined source groups: 1117, 1124, 1125.
+#	[1117]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	2
+	Leader:	Gremlin
+	Follower:	Gremlin
+	RouteType:	2
+	StartX:	2214
+	StartY:	2098
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	2208
+	Segment1Y:	2097
+	Segment1Range:	2
+	Segment1Wait:	4
+	DestX:	2214
+	DestY:	2098
+	DestRange:	2
+	DestWait:	6
+
+#	[1122]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Krill
+	RouteType:	2
+	StartX:	2213
+	StartY:	2115
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2216
+	Segment1Y:	2121
+	Segment1Range:	2
+	Segment1Wait:	4
+	DestX:	2213
+	DestY:	2115
+	DestRange:	2
+	DestWait:	6
+
+#	[1126]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Gremlin
+	RouteType:	2
+	StartX:	2213
+	StartY:	2101
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2216
+	Segment1Y:	2089
+	Segment1Range:	2
+	Segment1Wait:	4
+	DestX:	2213
+	DestY:	2101
+	DestRange:	2
+	DestWait:	6
+
+#	[1127]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Krill
+	RouteType:	2
+	StartX:	2216
+	StartY:	2074
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2216
+	Segment1Y:	2081
+	Segment1Range:	1
+	Segment1Wait:	4
+	DestX:	2216
+	DestY:	2074
+	DestRange:	1
+	DestWait:	6
+
+// Combined source groups: 1128, 1135, 1136.
+#	[1128]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	2
+	Leader:	Gremlin
+	Follower:	Gremlin
+	RouteType:	2
+	StartX:	2217
+	StartY:	2071
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	2216
+	Segment1Y:	2069
+	Segment1Range:	2
+	Segment1Wait:	4
+	DestX:	2217
+	DestY:	2071
+	DestRange:	2
+	DestWait:	6
+
+#	[1129]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Gremlin
+	RouteType:	2
+	StartX:	2240
+	StartY:	2132
+	StartWait:	9
+	Segment1X:	2224
+	Segment1Y:	2129
+	Segment1Wait:	4
+	DestX:	2240
+	DestY:	2132
+	DestWait:	6
+
+// Combined source groups: 1130, 1131.
+#	[1130]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Gremlin
+	Follower:	Gremlin
+	RouteType:	2
+	StartX:	2228
+	StartY:	2124
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	2224
+	Segment1Y:	2121
+	Segment1Range:	2
+	Segment1Wait:	4
+	DestX:	2228
+	DestY:	2124
+	DestRange:	2
+	DestWait:	6
+
+#	[1132]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Krill
+	RouteType:	2
+	StartX:	2232
+	StartY:	2124
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2224
+	Segment1Y:	2105
+	Segment1Range:	2
+	Segment1Wait:	4
+	DestX:	2232
+	DestY:	2124
+	DestWait:	6
+
+// Combined source groups: 1133, 1134.
+#	[1133]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Gremlin
+	Follower:	Gremlin
+	RouteType:	2
+	StartX:	2230
+	StartY:	2094
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	2224
+	Segment1Y:	2097
+	Segment1Range:	2
+	Segment1Wait:	4
+	DestX:	2230
+	DestY:	2094
+	DestRange:	2
+	DestWait:	6
+
+// Combined source groups: 1137, 1138, 1139, 1140, 1142.
+#	[1137]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	5
+	MinGroup:	4
+	MaxGroup:	4
+	Leader:	Gremlin
+	Follower:	Gremlin
+	RouteType:	2
+	StartX:	2196
+	StartY:	2148
+	StartWait:	9
+	Segment1X:	2190
+	Segment1Y:	2152
+	Segment1Wait:	4
+	DestX:	2196
+	DestY:	2148
+	DestWait:	6
+
+#	[1141]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Krill
+	RouteType:	2
+	StartX:	2200
+	StartY:	2148
+	StartWait:	9
+	Segment1X:	2206
+	Segment1Y:	2152
+	Segment1Wait:	4
+	DestX:	2200
+	DestY:	2148
+	DestWait:	6
+
+// Combined source groups: 1143, 1144, 1145.
+#	[1143]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	2
+	Leader:	Gremlin
+	Follower:	Gremlin
+	RouteType:	2
+	StartX:	2214
+	StartY:	2150
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	2214
+	Segment1Y:	2152
+	Segment1Range:	2
+	Segment1Wait:	4
+	DestX:	2214
+	DestY:	2150
+	DestRange:	2
+	DestWait:	6
+
+#	[1146]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Krill
+	RouteType:	2
+	StartX:	2213
+	StartY:	2147
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2220
+	Segment1Y:	2144
+	Segment1Range:	2
+	Segment1Wait:	4
+	DestX:	2213
+	DestY:	2147
+	DestRange:	2
+	DestWait:	6
+
+#	[1147]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Krill
+	RouteType:	2
+	StartX:	2252
+	StartY:	2152
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2232
+	Segment1Y:	2154
+	Segment1Range:	1
+	Segment1Wait:	4
+	DestX:	2252
+	DestY:	2152
+	DestRange:	2
+	DestWait:	6
+
+// Combined source groups: 1148, 1149, 1153, 1154.
+#	[1148]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	4
+	MinGroup:	3
+	MaxGroup:	3
+	Leader:	Krill
+	Follower:	Krill
+	RouteType:	2
+	StartX:	2238
+	StartY:	2138
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	2232
+	Segment1Y:	2146
+	Segment1Range:	2
+	Segment1Wait:	4
+	DestX:	2238
+	DestY:	2138
+	DestRange:	2
+	DestWait:	6
+
+// Combined source groups: 1150, 1155, 1156.
+#	[1150]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	2
+	Leader:	Krill
+	Follower:	Krill
+	RouteType:	2
+	StartX:	2237
+	StartY:	2131
+	StartWait:	9
+	Segment1X:	2231
+	Segment1Y:	2131
+	Segment1Wait:	4
+	DestX:	2237
+	DestY:	2131
+	DestWait:	6
+
+#	[1151]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Krill
+	RouteType:	2
+	StartX:	2230
+	StartY:	2120
+	StartRange:	1
+	StartWait:	9
+	DestX:	2232
+	DestY:	2122
+	DestWait:	6
+
+#	[1152]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Krill
+	RouteType:	2
+	StartX:	2251
+	StartY:	2155
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2240
+	Segment1Y:	2154
+	Segment1Range:	2
+	Segment1Wait:	4
+	DestX:	2251
+	DestY:	2155
+	DestRange:	2
+	DestWait:	6
+
+#	[1157]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Krill
+	RouteType:	2
+	StartX:	2255
+	StartY:	2151
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2248
+	Segment1Y:	2154
+	Segment1Range:	2
+	Segment1Wait:	4
+	DestX:	2255
+	DestY:	2151
+	DestRange:	2
+	DestWait:	6
+
+// Combined source groups: 1158, 1159, 1180, 1181.
+#	[1158]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	4
+	MinGroup:	3
+	MaxGroup:	3
+	Leader:	Krill
+	Follower:	Krill
+	RouteType:	2
+	StartX:	2254
+	StartY:	2140
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	2248
+	Segment1Y:	2146
+	Segment1Range:	2
+	Segment1Wait:	4
+	DestX:	2254
+	DestY:	2140
+	DestRange:	2
+	DestWait:	6
+
+// Combined source groups: 1160, 1161, 1182.
+#	[1160]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	2
+	Leader:	Krill
+	Follower:	Krill
+	RouteType:	2
+	StartX:	2252
+	StartY:	2124
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	2248
+	Segment1Y:	2130
+	Segment1Range:	2
+	Segment1Wait:	4
+	DestX:	2252
+	DestY:	2124
+	DestRange:	2
+	DestWait:	6
+
+// Combined source groups: 1162, 1163.
+#	[1162]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Krill
+	Follower:	Krill
+	RouteType:	2
+	StartX:	2233
+	StartY:	2093
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	2232
+	Segment1Y:	2098
+	Segment1Range:	2
+	Segment1Wait:	4
+	DestX:	2233
+	DestY:	2093
+	DestRange:	2
+	DestWait:	6
+
+// Combined source groups: 1164, 1166, 1170, 1171, 1174, 1175.
+#	[1164]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	6
+	MinGroup:	5
+	MaxGroup:	5
+	Leader:	Krill
+	Follower:	Krill
+	RouteType:	2
+	StartX:	2238
+	StartY:	2082
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	2232
+	Segment1Y:	2082
+	Segment1Range:	1
+	Segment1Wait:	4
+	DestX:	2238
+	DestY:	2082
+	DestRange:	2
+	DestWait:	6
+
+#	[1165]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Krill
+	RouteType:	2
+	StartX:	2219
+	StartY:	2074
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2232
+	Segment1Y:	2074
+	Segment1Range:	2
+	Segment1Wait:	4
+	DestX:	2219
+	DestY:	2074
+	DestRange:	1
+	DestWait:	6
+
+// Combined source groups: 1167, 1168, 1172, 1173.
+#	[1167]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	4
+	MinGroup:	3
+	MaxGroup:	3
+	Leader:	Krill
+	Follower:	Krill
+	RouteType:	2
+	StartX:	2246
+	StartY:	2098
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	2240
+	Segment1Y:	2098
+	Segment1Range:	2
+	Segment1Wait:	4
+	DestX:	2246
+	DestY:	2098
+	DestRange:	2
+	DestWait:	6
+
+#	[1169]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Krill
+	RouteType:	2
+	StartX:	2241
+	StartY:	2081
+	StartRange:	1
+	StartWait:	9
+	DestX:	2243
+	DestY:	2083
+	DestWait:	6
+
+#	[1176]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Krill
+	RouteType:	2
+	StartX:	2238
+	StartY:	2078
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2248
+	Segment1Y:	2066
+	Segment1Range:	2
+	Segment1Wait:	4
+	DestX:	2238
+	DestY:	2078
+	DestRange:	2
+	DestWait:	6
+
+// Combined source groups: 1177, 1178, 1184, 1185.
+#	[1177]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	4
+	MinGroup:	3
+	MaxGroup:	3
+	Leader:	Krill
+	Follower:	Krill
+	RouteType:	2
+	StartX:	2249
+	StartY:	2107
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	2245
+	Segment1Y:	2114
+	Segment1Range:	2
+	Segment1Wait:	4
+	DestX:	2249
+	DestY:	2107
+	DestRange:	2
+	DestWait:	6
+
+#	[1179]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	Leader:	Krill
+	RouteType:	2
+	StartX:	2254
+	StartY:	2155
+	StartRange:	1
+	StartWait:	9
+	DestX:	2256
+	DestY:	2157
+	DestWait:	6
+
+#	[1183]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	Leader:	Krill
+	RouteType:	2
+	StartX:	2253
+	StartY:	2121
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2254
+	Segment1Y:	2118
+	Segment1Range:	2
+	Segment1Wait:	4
+	DestX:	2253
+	DestY:	2121
+	DestRange:	2
+	DestWait:	6
+
+// Combined source groups: 1186, 1193.
+#	[1186]
+	MinuteGenerate:	-1
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Krill
+	Follower:	Krill
+	RouteType:	2
+	StartX:	2274
+	StartY:	2152
+	StartWait:	9
+	Segment1X:	2262
+	Segment1Y:	2154
+	Segment1Range:	1
+	Segment1Wait:	4
+	DestX:	2274
+	DestY:	2152
+	DestWait:	6
+
+// Combined source groups: 1187, 1188, 1194.
+#	[1187]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	2
+	Leader:	Krill
+	Follower:	Krill
+	RouteType:	2
+	StartX:	2272
+	StartY:	2138
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	2262
+	Segment1Y:	2142
+	Segment1Range:	2
+	Segment1Wait:	4
+	DestX:	2272
+	DestY:	2138
+	DestRange:	2
+	DestWait:	6
+
+// Combined source groups: 1189, 1190, 1196, 1197.
+#	[1189]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	4
+	MinGroup:	3
+	MaxGroup:	3
+	Leader:	Krill
+	Follower:	Krill
+	RouteType:	2
+	StartX:	2268
+	StartY:	2124
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	2262
+	Segment1Y:	2126
+	Segment1Range:	2
+	Segment1Wait:	4
+	DestX:	2268
+	DestY:	2124
+	DestRange:	2
+	DestWait:	6
+
+// Combined source groups: 1191, 1192, 1198, 1199, 1205.
+#	[1191]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	5
+	MinGroup:	4
+	MaxGroup:	4
+	Leader:	Krill
+	Follower:	Krill
+	RouteType:	2
+	StartX:	2268
+	StartY:	2110
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	2262
+	Segment1Y:	2110
+	Segment1Range:	2
+	Segment1Wait:	4
+	DestX:	2268
+	DestY:	2110
+	DestRange:	2
+	DestWait:	6
+
+#	[1195]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Rei_Gremlin
+	RouteType:	2
+	StartX:	2273
+	StartY:	2135
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2270
+	Segment1Y:	2134
+	Segment1Range:	2
+	Segment1Wait:	4
+	DestX:	2273
+	DestY:	2135
+	DestRange:	2
+	DestWait:	6
+
+#	[1200]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	Leader:	Krill
+	RouteType:	2
+	StartX:	2277
+	StartY:	2151
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2278
+	Segment1Y:	2154
+	Segment1Range:	2
+	Segment1Wait:	4
+	DestX:	2277
+	DestY:	2151
+	DestRange:	2
+	DestWait:	6
+
+#	[1201]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	Leader:	Rei_Gremlin
+	RouteType:	2
+	StartX:	2273
+	StartY:	2149
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2277
+	Segment1Y:	2149
+	Segment1Wait:	4
+	DestX:	2273
+	DestY:	2149
+	DestRange:	1
+	DestWait:	6
+
+// Combined source groups: 1202, 1203.
+#	[1202]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Krill
+	Follower:	Krill
+	RouteType:	2
+	StartX:	2276
+	StartY:	2138
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	2278
+	Segment1Y:	2142
+	Segment1Range:	2
+	Segment1Wait:	4
+	DestX:	2276
+	DestY:	2138
+	DestRange:	2
+	DestWait:	6
+
+#	[1204]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Rei_Gremlin
+	RouteType:	2
+	StartX:	2272
+	StartY:	2110
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2278
+	Segment1Y:	2114
+	Segment1Range:	2
+	Segment1Wait:	4
+	DestX:	2272
+	DestY:	2110
+	DestRange:	2
+	DestWait:	6
+
+#	[1206]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Krill
+	Follower:	Gremlin
+	RouteType:	2
+	StartX:	2312
+	StartY:	2046
+	StartRange:	1
+	StartWait:	9
+	DestX:	2314
+	DestY:	2047
+	DestWait:	6
+
+#	[1207]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Rei_Gremlin
+	RouteType:	2
+	StartX:	2315
+	StartY:	2046
+	StartRange:	1
+	StartWait:	9
+	DestX:	2317
+	DestY:	2047
+	DestWait:	6
+
+#	[1208]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Krill
+	Follower:	Gremlin
+	RouteType:	2
+	StartX:	2290
+	StartY:	2122
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2288
+	Segment1Y:	2127
+	Segment1Range:	2
+	Segment1Wait:	4
+	DestX:	2290
+	DestY:	2122
+	DestRange:	2
+	DestWait:	6
+
+#	[1209]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Krill
+	Follower:	Gremlin
+	RouteType:	2
+	StartX:	2287
+	StartY:	2121
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2288
+	Segment1Y:	2116
+	Segment1Range:	2
+	Segment1Wait:	4
+	DestX:	2287
+	DestY:	2121
+	DestRange:	2
+	DestWait:	6
+
+#	[1210]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Rei_Gremlin
+	RouteType:	2
+	StartX:	2290
+	StartY:	2119
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2288
+	Segment1Y:	2105
+	Segment1Wait:	4
+	DestX:	2290
+	DestY:	2119
+	DestRange:	2
+	DestWait:	6
+
+#	[1211]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Krill
+	Follower:	Gremlin
+	RouteType:	2
+	StartX:	2304
+	StartY:	2146
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2296
+	Segment1Y:	2150
+	Segment1Range:	2
+	Segment1Wait:	4
+	DestX:	2304
+	DestY:	2146
+	DestRange:	2
+	DestWait:	6
+
+#	[1212]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Krill
+	Follower:	Gremlin
+	RouteType:	2
+	StartX:	2303
+	StartY:	2143
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2296
+	Segment1Y:	2138
+	Segment1Wait:	4
+	DestX:	2303
+	DestY:	2143
+	DestRange:	2
+	DestWait:	6
+
+#	[1213]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Krill
+	Follower:	Gremlin
+	RouteType:	2
+	StartX:	2288
+	StartY:	2116
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2296
+	Segment1Y:	2127
+	Segment1Range:	2
+	Segment1Wait:	4
+	DestX:	2288
+	DestY:	2116
+	DestRange:	2
+	DestWait:	6
+
+#	[1214]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Krill
+	Follower:	Gremlin
+	RouteType:	2
+	StartX:	2285
+	StartY:	2118
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2296
+	Segment1Y:	2116
+	Segment1Range:	1
+	Segment1Wait:	4
+	DestX:	2285
+	DestY:	2118
+	DestRange:	1
+	DestWait:	6
+
+#	[1215]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Krill
+	Follower:	Gremlin
+	RouteType:	2
+	StartX:	2291
+	StartY:	2115
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2296
+	Segment1Y:	2105
+	Segment1Range:	2
+	Segment1Wait:	4
+	DestX:	2291
+	DestY:	2115
+	DestRange:	2
+	DestWait:	6
+
+#	[1216]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Rei_Gremlin
+	RouteType:	2
+	StartX:	2280
+	StartY:	2086
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2282
+	Segment1Y:	2088
+	Segment1Range:	1
+	Segment1Wait:	4
+	DestX:	2280
+	DestY:	2086
+	DestRange:	2
+	DestWait:	6
+
+#	[1217]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Krill
+	Follower:	Gremlin
+	RouteType:	2
+	StartX:	2277
+	StartY:	2085
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2282
+	Segment1Y:	2080
+	Segment1Range:	2
+	Segment1Wait:	4
+	DestX:	2277
+	DestY:	2085
+	DestRange:	2
+	DestWait:	6
+
+#	[1218]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Rei_Gremlin
+	RouteType:	2
+	StartX:	2274
+	StartY:	2076
+	StartWait:	9
+	Segment1X:	2281
+	Segment1Y:	2071
+	Segment1Wait:	4
+	DestX:	2274
+	DestY:	2076
+	DestWait:	6
+
+#	[1219]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Krill
+	Follower:	Gremlin
+	RouteType:	2
+	StartX:	2273
+	StartY:	2079
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2266
+	Segment1Y:	2088
+	Segment1Range:	2
+	Segment1Wait:	4
+	DestX:	2273
+	DestY:	2079
+	DestRange:	1
+	DestWait:	6
+
+#	[1220]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Krill
+	Follower:	Gremlin
+	RouteType:	2
+	StartX:	2270
+	StartY:	2076
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2266
+	Segment1Y:	2080
+	Segment1Range:	1
+	Segment1Wait:	4
+	DestX:	2270
+	DestY:	2076
+	DestRange:	2
+	DestWait:	6
+
+#	[1221]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Krill
+	Follower:	Gremlin
+	RouteType:	2
+	StartX:	2276
+	StartY:	2082
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2266
+	Segment1Y:	2072
+	Segment1Range:	1
+	Segment1Wait:	4
+	DestX:	2276
+	DestY:	2082
+	DestRange:	2
+	DestWait:	6
+
+#	[1222]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Krill
+	Follower:	Gremlin
+	RouteType:	2
+	StartX:	2280
+	StartY:	2083
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2274
+	Segment1Y:	2088
+	Segment1Range:	2
+	Segment1Wait:	4
+	DestX:	2280
+	DestY:	2083
+	DestRange:	2
+	DestWait:	6
+
+#	[1223]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Krill
+	Follower:	Gremlin
+	RouteType:	2
+	StartX:	2269
+	StartY:	2073
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2274
+	Segment1Y:	2072
+	Segment1Range:	2
+	Segment1Wait:	4
+	DestX:	2269
+	DestY:	2073
+	DestRange:	2
+	DestWait:	6
+
+// Combined source groups: 1224, 1226.
+#	[1224]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Rei_Gremlin
+	Follower:	Rei_Gremlin
+	RouteType:	2
+	StartX:	2307
+	StartY:	2145
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	2306
+	Segment1Y:	2150
+	Segment1Range:	1
+	Segment1Wait:	8
+	DestX:	2307
+	DestY:	2145
+	DestRange:	2
+	DestWait:	5
+
+#	[1225]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Javali
+	RouteType:	2
+	StartX:	2306
+	StartY:	2142
+	StartRange:	1
+	StartWait:	9
+	DestX:	2307
+	DestY:	2144
+	DestWait:	5
+
+// Combined source groups: 1227, 1228, 1240.
+#	[1227]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	2
+	Leader:	Javali
+	Follower:	Javali
+	RouteType:	2
+	StartX:	2314
+	StartY:	2116
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2305
+	Segment1Y:	2125
+	Segment1Wait:	8
+	DestX:	2314
+	DestY:	2116
+	DestRange:	1
+	DestWait:	5
+
+// Combined source groups: 1229, 1239.
+#	[1229]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Rei_Gremlin
+	Follower:	Rei_Gremlin
+	RouteType:	2
+	StartX:	2310
+	StartY:	2116
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	2306
+	Segment1Y:	2110
+	Segment1Range:	2
+	Segment1Wait:	8
+	DestX:	2310
+	DestY:	2116
+	DestRange:	2
+	DestWait:	5
+
+// Combined source groups: 1230, 1242.
+#	[1230]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Javali
+	Follower:	Javali
+	RouteType:	2
+	StartX:	2312
+	StartY:	2102
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	2306
+	Segment1Y:	2102
+	Segment1Range:	1
+	Segment1Wait:	8
+	DestX:	2312
+	DestY:	2102
+	DestRange:	2
+	DestWait:	5
+
+// Combined source groups: 1231, 1241.
+#	[1231]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Rei_Gremlin
+	Follower:	Rei_Gremlin
+	RouteType:	2
+	StartX:	2311
+	StartY:	2099
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	2306
+	Segment1Y:	2094
+	Segment1Range:	2
+	Segment1Wait:	8
+	DestX:	2311
+	DestY:	2099
+	DestRange:	2
+	DestWait:	5
+
+// Combined source groups: 1232, 1244.
+#	[1232]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Javali
+	Follower:	Javali
+	RouteType:	2
+	StartX:	2316
+	StartY:	2082
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	2306
+	Segment1Y:	2086
+	Segment1Range:	2
+	Segment1Wait:	8
+	DestX:	2316
+	DestY:	2082
+	DestRange:	2
+	DestWait:	5
+
+// Combined source groups: 1233, 1243, 1245.
+#	[1233]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	2
+	Leader:	Rei_Gremlin
+	Follower:	Rei_Gremlin
+	RouteType:	2
+	StartX:	2319
+	StartY:	2083
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	2306
+	Segment1Y:	2078
+	Segment1Range:	2
+	Segment1Wait:	8
+	DestX:	2319
+	DestY:	2083
+	DestRange:	2
+	DestWait:	5
+
+#	[1234]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Javali
+	RouteType:	2
+	StartX:	2316
+	StartY:	2085
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2306
+	Segment1Y:	2070
+	Segment1Range:	2
+	Segment1Wait:	8
+	DestX:	2316
+	DestY:	2085
+	DestRange:	2
+	DestWait:	5
+
+#	[1235]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Rei_Gremlin
+	RouteType:	2
+	StartX:	2336
+	StartY:	2122
+	StartWait:	9
+	Segment1X:	2316
+	Segment1Y:	2152
+	Segment1Wait:	8
+	DestX:	2336
+	DestY:	2122
+	DestWait:	5
+
+#	[1236]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Rei_Gremlin
+	RouteType:	2
+	StartX:	2337
+	StartY:	2125
+	StartWait:	9
+	Segment1X:	2312
+	Segment1Y:	2140
+	Segment1Wait:	8
+	DestX:	2337
+	DestY:	2125
+	DestWait:	5
+
+#	[1237]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Javali
+	RouteType:	2
+	StartX:	2311
+	StartY:	2119
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2314
+	Segment1Y:	2134
+	Segment1Range:	2
+	Segment1Wait:	8
+	DestX:	2311
+	DestY:	2119
+	DestRange:	2
+	DestWait:	5
+
+#	[1238]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Rei_Gremlin
+	RouteType:	2
+	StartX:	2309
+	StartY:	2142
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2314
+	Segment1Y:	2126
+	Segment1Range:	2
+	Segment1Wait:	8
+	DestX:	2309
+	DestY:	2142
+	DestRange:	2
+	DestWait:	5
+
+#	[1246]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Rei_Gremlin
+	RouteType:	2
+	StartX:	2344
+	StartY:	2134
+	StartWait:	9
+	Segment1X:	2322
+	Segment1Y:	2150
+	Segment1Wait:	8
+	DestX:	2344
+	DestY:	2134
+	DestWait:	5
+
+#	[1247]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Rei_Gremlin
+	RouteType:	2
+	StartX:	2341
+	StartY:	2133
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2322
+	Segment1Y:	2142
+	Segment1Range:	1
+	Segment1Wait:	8
+	DestX:	2341
+	DestY:	2133
+	DestRange:	1
+	DestWait:	5
+
+#	[1248]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Rei_Gremlin
+	RouteType:	2
+	StartX:	2342
+	StartY:	2108
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2322
+	Segment1Y:	2118
+	Segment1Range:	2
+	Segment1Wait:	8
+	DestX:	2342
+	DestY:	2108
+	DestRange:	2
+	DestWait:	5
+
+#	[1249]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Rei_Gremlin
+	RouteType:	2
+	StartX:	2336
+	StartY:	2108
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2322
+	Segment1Y:	2110
+	Segment1Range:	2
+	Segment1Wait:	8
+	DestX:	2336
+	DestY:	2108
+	DestRange:	1
+	DestWait:	5
+
+#	[1250]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Rei_Gremlin
+	RouteType:	2
+	StartX:	2337
+	StartY:	2105
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2322
+	Segment1Y:	2102
+	Segment1Range:	2
+	Segment1Wait:	8
+	DestX:	2337
+	DestY:	2105
+	DestRange:	2
+	DestWait:	5
+
+// Combined source groups: 1251, 1252, 1257, 1258.
+#	[1251]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	4
+	MinGroup:	3
+	MaxGroup:	3
+	Leader:	Rei_Gremlin
+	Follower:	Rei_Gremlin
+	RouteType:	2
+	StartX:	2326
+	StartY:	2094
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	2322
+	Segment1Y:	2094
+	Segment1Range:	2
+	Segment1Wait:	8
+	DestX:	2326
+	DestY:	2094
+	DestRange:	2
+	DestWait:	5
+
+#	[1253]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Rei_Gremlin
+	RouteType:	2
+	StartX:	2329
+	StartY:	2093
+	StartWait:	9
+	Segment1X:	2322
+	Segment1Y:	2078
+	Segment1Range:	1
+	Segment1Wait:	8
+	DestX:	2329
+	DestY:	2093
+	DestWait:	5
+
+#	[1254]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Rei_Gremlin
+	RouteType:	2
+	StartX:	2342
+	StartY:	2086
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2322
+	Segment1Y:	2070
+	Segment1Range:	2
+	Segment1Wait:	8
+	DestX:	2342
+	DestY:	2086
+	DestRange:	2
+	DestWait:	5
+
+// Combined source groups: 1255, 1256, 1262.
+#	[1255]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	2
+	Leader:	Rei_Gremlin
+	Follower:	Rei_Gremlin
+	RouteType:	2
+	StartX:	2337
+	StartY:	2111
+	StartWait:	9
+	Segment1X:	2331
+	Segment1Y:	2109
+	Segment1Wait:	8
+	DestX:	2337
+	DestY:	2111
+	DestWait:	5
+
+// Combined source groups: 1259, 1260, 1269.
+#	[1259]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	2
+	Leader:	Rei_Gremlin
+	Follower:	Rei_Gremlin
+	RouteType:	2
+	StartX:	2339
+	StartY:	2083
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	2330
+	Segment1Y:	2078
+	Segment1Range:	2
+	Segment1Wait:	8
+	DestX:	2339
+	DestY:	2083
+	DestRange:	2
+	DestWait:	5
+
+#	[1261]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Chefe_Krill
+	RouteType:	2
+	StartX:	2341
+	StartY:	2111
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2338
+	Segment1Y:	2110
+	Segment1Range:	2
+	Segment1Wait:	8
+	DestX:	2341
+	DestY:	2111
+	DestRange:	2
+	DestWait:	5
+
+#	[1263]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Chefe_Krill
+	RouteType:	2
+	StartX:	2341
+	StartY:	2089
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2338
+	Segment1Y:	2094
+	Segment1Range:	1
+	Segment1Wait:	8
+	DestX:	2341
+	DestY:	2089
+	DestRange:	2
+	DestWait:	5
+
+// Combined source groups: 1264, 1265, 1271.
+#	[1264]
+	MinuteGenerate:	1
+	MaxNumMob:	5
+	MinGroup:	2
+	MaxGroup:	2
+	Leader:	Rei_Gremlin
+	Follower:	Rei_Gremlin
+	RouteType:	2
+	StartX:	2338
+	StartY:	2086
+	StartRange:	2
+	StartWait:	9
+	DestX:	2339
+	DestY:	2088
+	DestWait:	5
+
+#	[1266]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Chefe_Krill
+	RouteType:	2
+	StartX:	2338
+	StartY:	2089
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2338
+	Segment1Y:	2070
+	Segment1Range:	2
+	Segment1Wait:	8
+	DestX:	2338
+	DestY:	2089
+	DestRange:	2
+	DestWait:	5
+
+// Combined source groups: 1267, 1268.
+#	[1267]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Rei_Gremlin
+	Follower:	Rei_Gremlin
+	RouteType:	2
+	StartX:	2345
+	StartY:	2107
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	2346
+	Segment1Y:	2110
+	Segment1Range:	2
+	Segment1Wait:	8
+	DestX:	2345
+	DestY:	2107
+	DestRange:	2
+	DestWait:	5
+
+#	[1270]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Rei_Gremlin
+	RouteType:	2
+	StartX:	2344
+	StartY:	2089
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2346
+	Segment1Y:	2086
+	Segment1Range:	2
+	Segment1Wait:	8
+	DestX:	2344
+	DestY:	2089
+	DestRange:	2
+	DestWait:	5
+
+#	[1272]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Rei_Gremlin
+	RouteType:	2
+	StartX:	2354
+	StartY:	2074
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2346
+	Segment1Y:	2070
+	Segment1Range:	2
+	Segment1Wait:	8
+	DestX:	2354
+	DestY:	2074
+	DestRange:	2
+	DestWait:	5
+
+#	[1273]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	Leader:	Rei_Gremlin
+	RouteType:	2
+	StartX:	2338
+	StartY:	2134
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2332
+	Segment1Y:	2136
+	Segment1Range:	2
+	Segment1Wait:	8
+	DestX:	2338
+	DestY:	2134
+	DestRange:	1
+	DestWait:	5
+
+#	[1274]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Rei_Gremlin
+	RouteType:	2
+	StartX:	2341
+	StartY:	2130
+	StartWait:	9
+	Segment1X:	2339
+	Segment1Y:	2135
+	Segment1Wait:	8
+	DestX:	2341
+	DestY:	2130
+	DestRange:	1
+	DestWait:	5
+
+// Combined source groups: 1275, 1276, 1277.
+#	[1275]
+	MinuteGenerate:	1
+	MaxNumMob:	6
+	MinGroup:	2
+	MaxGroup:	2
+	Leader:	Rei_Gremlin
+	Follower:	Rei_Gremlin
+	RouteType:	2
+	StartX:	2340
+	StartY:	2126
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2331
+	Segment1Y:	2123
+	Segment1Wait:	8
+	DestX:	2340
+	DestY:	2126
+	DestWait:	5
+
+#	[1278]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Chefe_Krill
+	RouteType:	2
+	StartX:	2344
+	StartY:	2131
+	StartRange:	1
+	StartWait:	9
+	DestX:	2346
+	DestY:	2133
+	DestWait:	5
+
+#	[1279]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Rei_Gremlin
+	RouteType:	2
+	StartX:	2352
+	StartY:	2140
+	StartRange:	1
+	StartWait:	9
+	DestX:	2354
+	DestY:	2142
+	DestWait:	5
+
+#	[1280]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Rei_Gremlin
+	RouteType:	2
+	StartX:	2366
+	StartY:	2116
+	StartWait:	9
+	Segment1X:	2352
+	Segment1Y:	2120
+	Segment1Wait:	8
+	DestX:	2366
+	DestY:	2116
+	DestWait:	5
+
+// Combined source groups: 1281, 1284.
+#	[1281]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Chefe_Krill
+	Follower:	Chefe_Krill
+	RouteType:	2
+	StartX:	2353
+	StartY:	2071
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	2356
+	Segment1Y:	2070
+	Segment1Range:	2
+	Segment1Wait:	8
+	DestX:	2353
+	DestY:	2071
+	DestRange:	2
+	DestWait:	5
+
+#	[1282]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Rei_Gremlin
+	Follower:	Javali
+	RouteType:	2
+	StartX:	2357
+	StartY:	2073
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2356
+	Segment1Y:	2075
+	Segment1Range:	2
+	Segment1Wait:	8
+	DestX:	2357
+	DestY:	2073
+	DestRange:	2
+	DestWait:	5
+
+#	[1283]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Rei_Gremlin
+	Follower:	Javali
+	RouteType:	2
+	StartX:	2356
+	StartY:	2070
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2366
+	Segment1Y:	2070
+	Segment1Range:	2
+	Segment1Wait:	8
+	DestX:	2356
+	DestY:	2070
+	DestRange:	2
+	DestWait:	5
+
+#	[1285]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Rei_Gremlin
+	Follower:	Javali
+	RouteType:	2
+	StartX:	2368
+	StartY:	2090
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2356
+	Segment1Y:	2094
+	Segment1Range:	2
+	Segment1Wait:	8
+	DestX:	2368
+	DestY:	2090
+	DestRange:	2
+	DestWait:	5
+
+#	[1286]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Rei_Gremlin
+	Follower:	Javali
+	RouteType:	2
+	StartX:	2368
+	StartY:	2096
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2356
+	Segment1Y:	2104
+	Segment1Range:	2
+	Segment1Wait:	8
+	DestX:	2368
+	DestY:	2096
+	DestRange:	2
+	DestWait:	5
+
+#	[1287]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Rei_Gremlin
+	Follower:	Javali
+	RouteType:	2
+	StartX:	2363
+	StartY:	2115
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2356
+	Segment1Y:	2114
+	Segment1Range:	2
+	Segment1Wait:	8
+	DestX:	2363
+	DestY:	2115
+	DestRange:	2
+	DestWait:	5
+
+// Combined source groups: 1288, 1309.
+#	[1288]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Chefe_Krill
+	Follower:	Chefe_Krill
+	RouteType:	2
+	StartX:	2360
+	StartY:	2114
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	2356
+	Segment1Y:	2124
+	Segment1Range:	1
+	Segment1Wait:	8
+	DestX:	2360
+	DestY:	2114
+	DestRange:	2
+	DestWait:	5
+
+#	[1289]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Rei_Gremlin
+	Follower:	Javali
+	RouteType:	2
+	StartX:	2353
+	StartY:	2137
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2356
+	Segment1Y:	2134
+	Segment1Range:	2
+	Segment1Wait:	8
+	DestX:	2353
+	DestY:	2137
+	DestRange:	2
+	DestWait:	5
+
+#	[1290]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Rei_Gremlin
+	Follower:	Javali
+	RouteType:	2
+	StartX:	2355
+	StartY:	2140
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2356
+	Segment1Y:	2142
+	Segment1Range:	2
+	Segment1Wait:	8
+	DestX:	2355
+	DestY:	2140
+	DestRange:	2
+	DestWait:	5
+
+#	[1291]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Chefe_Krill
+	RouteType:	2
+	StartX:	2351
+	StartY:	2143
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2356
+	Segment1Y:	2150
+	Segment1Range:	2
+	Segment1Wait:	8
+	DestX:	2351
+	DestY:	2143
+	DestRange:	1
+	DestWait:	5
+
+#	[1292]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Rei_Gremlin
+	Follower:	Javali
+	RouteType:	2
+	StartX:	2348
+	StartY:	2158
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2346
+	Segment1Y:	2150
+	Segment1Range:	2
+	Segment1Wait:	8
+	DestX:	2348
+	DestY:	2158
+	DestRange:	1
+	DestWait:	5
+
+#	[1293]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Rei_Gremlin
+	Follower:	Javali
+	RouteType:	2
+	StartX:	2334
+	StartY:	2156
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2334
+	Segment1Y:	2150
+	Segment1Range:	2
+	Segment1Wait:	8
+	DestX:	2334
+	DestY:	2156
+	DestRange:	2
+	DestWait:	5
+
+#	[1294]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Chefe_Krill
+	RouteType:	2
+	StartX:	2333
+	StartY:	2153
+	StartRange:	1
+	StartWait:	9
+	DestX:	2335
+	DestY:	2155
+	DestWait:	5
+
+#	[1295]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Rei_Gremlin
+	Follower:	Javali
+	RouteType:	2
+	StartX:	2330
+	StartY:	2152
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2328
+	Segment1Y:	2158
+	Segment1Range:	1
+	Segment1Wait:	8
+	DestX:	2330
+	DestY:	2152
+	DestRange:	2
+	DestWait:	5
+
+#	[1296]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Rei_Gremlin
+	Follower:	Javali
+	RouteType:	2
+	StartX:	2372
+	StartY:	2160
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2366
+	Segment1Y:	2150
+	Segment1Range:	1
+	Segment1Wait:	8
+	DestX:	2372
+	DestY:	2160
+	DestRange:	2
+	DestWait:	5
+
+#	[1297]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Rei_Gremlin
+	Follower:	Javali
+	RouteType:	2
+	StartX:	2366
+	StartY:	2113
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2366
+	Segment1Y:	2139
+	Segment1Range:	2
+	Segment1Wait:	8
+	DestX:	2366
+	DestY:	2113
+	DestRange:	2
+	DestWait:	5
+
+#	[1298]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Rei_Gremlin
+	Follower:	Javali
+	RouteType:	2
+	StartX:	2369
+	StartY:	2115
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2366
+	Segment1Y:	2129
+	Segment1Range:	2
+	Segment1Wait:	8
+	DestX:	2369
+	DestY:	2115
+	DestRange:	2
+	DestWait:	5
+
+#	[1299]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Rei_Gremlin
+	Follower:	Javali
+	RouteType:	2
+	StartX:	2363
+	StartY:	2112
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2366
+	Segment1Y:	2118
+	Segment1Range:	2
+	Segment1Wait:	8
+	DestX:	2363
+	DestY:	2112
+	DestRange:	2
+	DestWait:	5
+
+#	[1300]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Rei_Gremlin
+	Follower:	Javali
+	RouteType:	2
+	StartX:	2365
+	StartY:	2095
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2366
+	Segment1Y:	2108
+	Segment1Range:	2
+	Segment1Wait:	8
+	DestX:	2365
+	DestY:	2095
+	DestRange:	2
+	DestWait:	5
+
+#	[1301]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Rei_Gremlin
+	Follower:	Javali
+	RouteType:	2
+	StartX:	2368
+	StartY:	2093
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2366
+	Segment1Y:	2098
+	Segment1Range:	2
+	Segment1Wait:	8
+	DestX:	2368
+	DestY:	2093
+	DestRange:	2
+	DestWait:	5
+
+#	[1302]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Rei_Gremlin
+	Follower:	Javali
+	RouteType:	2
+	StartX:	2365
+	StartY:	2089
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2366
+	Segment1Y:	2088
+	Segment1Range:	2
+	Segment1Wait:	8
+	DestX:	2365
+	DestY:	2089
+	DestRange:	2
+	DestWait:	5
+
+#	[1303]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Lobo
+	RouteType:	2
+	StartX:	2382
+	StartY:	2072
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2374
+	Segment1Y:	2070
+	Segment1Range:	1
+	Segment1Wait:	8
+	DestX:	2382
+	DestY:	2072
+	DestRange:	2
+	DestWait:	5
+
+#	[1304]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Chefe_Krill
+	RouteType:	2
+	StartX:	2365
+	StartY:	2092
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2374
+	Segment1Y:	2078
+	Segment1Range:	1
+	Segment1Wait:	8
+	DestX:	2365
+	DestY:	2092
+	DestRange:	2
+	DestWait:	5
+
+#	[1305]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Lobo
+	RouteType:	2
+	StartX:	2368
+	StartY:	2087
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2374
+	Segment1Y:	2086
+	Segment1Range:	1
+	Segment1Wait:	8
+	DestX:	2368
+	DestY:	2087
+	DestRange:	2
+	DestWait:	5
+
+// Combined source groups: 1306, 1307.
+#	[1306]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Chefe_Krill
+	Follower:	Chefe_Krill
+	RouteType:	2
+	StartX:	2371
+	StartY:	2091
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	2374
+	Segment1Y:	2094
+	Segment1Range:	1
+	Segment1Wait:	8
+	DestX:	2371
+	DestY:	2091
+	DestRange:	2
+	DestWait:	5
+
+#	[1308]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Lobo
+	RouteType:	2
+	StartX:	2365
+	StartY:	2098
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2374
+	Segment1Y:	2110
+	Segment1Range:	2
+	Segment1Wait:	8
+	DestX:	2365
+	DestY:	2098
+	DestRange:	2
+	DestWait:	5
+
+#	[1310]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	Leader:	Lobo
+	RouteType:	2
+	StartX:	2364
+	StartY:	2119
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2374
+	Segment1Y:	2126
+	Segment1Range:	2
+	Segment1Wait:	8
+	DestX:	2364
+	DestY:	2119
+	DestRange:	1
+	DestWait:	5
+
+#	[1311]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Chefe_Krill
+	RouteType:	2
+	StartX:	2367
+	StartY:	2119
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2374
+	Segment1Y:	2134
+	Segment1Range:	2
+	Segment1Wait:	8
+	DestX:	2367
+	DestY:	2119
+	DestRange:	2
+	DestWait:	5
+
+#	[1312]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Lobo
+	RouteType:	2
+	StartX:	2376
+	StartY:	2150
+	StartWait:	9
+	Segment1X:	2374
+	Segment1Y:	2142
+	Segment1Wait:	8
+	DestX:	2376
+	DestY:	2150
+	DestWait:	5
+
+// Combined source groups: 1313, 1318, 1322.
+#	[1313]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	2
+	Leader:	Chefe_Krill
+	Follower:	Chefe_Krill
+	RouteType:	2
+	StartX:	2373
+	StartY:	2149
+	StartRange:	2
+	StartWait:	9
+	DestX:	2375
+	DestY:	2151
+	DestWait:	5
+
+// Combined source groups: 1314, 1325.
+#	[1314]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Chefe_Krill
+	Follower:	Chefe_Krill
+	RouteType:	2
+	StartX:	2375
+	StartY:	2159
+	StartRange:	2
+	StartWait:	9
+	DestX:	2377
+	DestY:	2161
+	DestWait:	5
+
+// Combined source groups: 1315, 1316.
+#	[1315]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Chefe_Krill
+	Follower:	Chefe_Krill
+	RouteType:	2
+	StartX:	2385
+	StartY:	2070
+	StartRange:	2
+	StartWait:	9
+	DestX:	2387
+	DestY:	2072
+	DestWait:	5
+
+#	[1317]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Chefe_Krill_
+	RouteType:	2
+	StartX:	2388
+	StartY:	2070
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2400
+	Segment1Y:	2071
+	Segment1Range:	2
+	Segment1Wait:	8
+	DestX:	2388
+	DestY:	2070
+	DestRange:	2
+	DestWait:	5
+
+// Combined source groups: 1319, 1324, 1326.
+#	[1319]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	2
+	Leader:	Chefe_Krill_
+	Follower:	Chefe_Krill_
+	RouteType:	2
+	StartX:	2404
+	StartY:	2148
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	2392
+	Segment1Y:	2142
+	Segment1Range:	2
+	Segment1Wait:	8
+	DestX:	2404
+	DestY:	2148
+	DestRange:	2
+	DestWait:	5
+
+// Combined source groups: 1320, 1321, 1323.
+#	[1320]
+	MinuteGenerate:	1
+	MaxNumMob:	5
+	MinGroup:	2
+	MaxGroup:	2
+	Leader:	Chefe_Krill
+	Follower:	Chefe_Krill
+	RouteType:	2
+	StartX:	2400
+	StartY:	2150
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	2400
+	Segment1Y:	2142
+	Segment1Range:	2
+	Segment1Wait:	8
+	DestX:	2400
+	DestY:	2150
+	DestRange:	2
+	DestWait:	5
+
+#	[1327]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Lobo
+	RouteType:	2
+	StartX:	2369
+	StartY:	2157
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2364
+	Segment1Y:	2160
+	Segment1Range:	2
+	Segment1Wait:	8
+	DestX:	2369
+	DestY:	2157
+	DestRange:	2
+	DestWait:	5
+
+// Combined source groups: 1328, 1329.
+#	[1328]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Chefe_Krill
+	Follower:	Chefe_Krill
+	RouteType:	2
+	StartX:	2343
+	StartY:	2161
+	StartWait:	9
+	Segment1X:	2355
+	Segment1Y:	2161
+	Segment1Wait:	8
+	DestX:	2343
+	DestY:	2161
+	DestWait:	5
+
+#	[1330]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Lobo
+	RouteType:	2
+	StartX:	2342
+	StartY:	2158
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2340
+	Segment1Y:	2160
+	Segment1Range:	2
+	Segment1Wait:	8
+	DestX:	2342
+	DestY:	2158
+	DestRange:	1
+	DestWait:	5
+
+#	[1331]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Chefe_Krill_
+	RouteType:	2
+	StartX:	2331
+	StartY:	2156
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2332
+	Segment1Y:	2162
+	Segment1Range:	2
+	Segment1Wait:	8
+	DestX:	2331
+	DestY:	2156
+	DestRange:	2
+	DestWait:	5
+
+#	[1332]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Chefe_Krill
+	Follower:	Lobo
+	RouteType:	2
+	StartX:	2326
+	StartY:	2172
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2326
+	Segment1Y:	2170
+	Segment1Range:	1
+	Segment1Wait:	8
+	DestX:	2326
+	DestY:	2172
+	DestRange:	2
+	DestWait:	5
+
+#	[1333]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Chefe_Krill
+	Follower:	Lobo
+	RouteType:	2
+	StartX:	2330
+	StartY:	2172
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2334
+	Segment1Y:	2170
+	Segment1Range:	2
+	Segment1Wait:	8
+	DestX:	2330
+	DestY:	2172
+	DestRange:	2
+	DestWait:	5
+
+#	[1334]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2346
+	StartY:	2161
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2344
+	Segment1Y:	2170
+	Segment1Range:	2
+	Segment1Wait:	8
+	DestX:	2346
+	DestY:	2161
+	DestRange:	1
+	DestWait:	5
+
+#	[1335]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Chefe_Krill
+	Follower:	Lobo
+	RouteType:	2
+	StartX:	2369
+	StartY:	2160
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2354
+	Segment1Y:	2170
+	Segment1Wait:	8
+	DestX:	2369
+	DestY:	2160
+	DestRange:	2
+	DestWait:	5
+
+#	[1336]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Chefe_Krill
+	Follower:	Lobo
+	RouteType:	2
+	StartX:	2368
+	StartY:	2154
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2363
+	Segment1Y:	2169
+	Segment1Wait:	8
+	DestX:	2368
+	DestY:	2154
+	DestRange:	2
+	DestWait:	5
+
+#	[1337]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2372
+	StartY:	2157
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2374
+	Segment1Y:	2170
+	Segment1Range:	2
+	Segment1Wait:	8
+	DestX:	2372
+	DestY:	2157
+	DestRange:	2
+	DestWait:	5
+
+#	[1338]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Chefe_Krill
+	Follower:	Lobo
+	RouteType:	2
+	StartX:	2398
+	StartY:	2164
+	StartWait:	9
+	Segment1X:	2383
+	Segment1Y:	2169
+	Segment1Wait:	8
+	DestX:	2398
+	DestY:	2164
+	DestWait:	5
+
+#	[1339]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Chefe_Krill
+	Follower:	Lobo
+	RouteType:	2
+	StartX:	2398
+	StartY:	2168
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2394
+	Segment1Y:	2170
+	Segment1Range:	1
+	Segment1Wait:	8
+	DestX:	2398
+	DestY:	2168
+	DestRange:	2
+	DestWait:	5
+
+#	[1340]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Chefe_Krill
+	Follower:	Lobo
+	RouteType:	2
+	StartX:	2401
+	StartY:	2165
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2402
+	Segment1Y:	2170
+	Segment1Range:	2
+	Segment1Wait:	8
+	DestX:	2401
+	DestY:	2165
+	DestRange:	2
+	DestWait:	5
+
+#	[1341]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Chefe_Krill
+	Follower:	Lobo
+	RouteType:	2
+	StartX:	2395
+	StartY:	2163
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2400
+	Segment1Y:	2160
+	Segment1Range:	2
+	Segment1Wait:	8
+	DestX:	2395
+	DestY:	2163
+	DestRange:	2
+	DestWait:	5
+
+#	[1342]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2401
+	StartY:	2168
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2408
+	Segment1Y:	2160
+	Segment1Range:	2
+	Segment1Wait:	8
+	DestX:	2401
+	DestY:	2168
+	DestRange:	2
+	DestWait:	5
+
+#	[1343]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Chefe_Krill
+	Follower:	Lobo
+	RouteType:	2
+	StartX:	2408
+	StartY:	2150
+	StartRange:	1
+	StartWait:	9
+	DestX:	2410
+	DestY:	2152
+	DestWait:	5
+
+#	[1344]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Dragao_Menor
+	RouteType:	2
+	StartX:	2416
+	StartY:	2148
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2416
+	Segment1Y:	2150
+	Segment1Range:	2
+	Segment1Wait:	8
+	DestX:	2416
+	DestY:	2148
+	DestRange:	2
+	DestWait:	5
+
+#	[1345]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Chefe_Krill
+	Follower:	Lobo
+	RouteType:	2
+	StartX:	2422
+	StartY:	2148
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2424
+	Segment1Y:	2150
+	Segment1Range:	1
+	Segment1Wait:	8
+	DestX:	2422
+	DestY:	2148
+	DestRange:	2
+	DestWait:	5
+
+#	[1346]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2419
+	StartY:	2145
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2416
+	Segment1Y:	2142
+	Segment1Range:	2
+	Segment1Wait:	8
+	DestX:	2419
+	DestY:	2145
+	DestRange:	2
+	DestWait:	5
+
+#	[1347]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Chefe_Krill
+	Follower:	Lobo
+	RouteType:	2
+	StartX:	2419
+	StartY:	2148
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2424
+	Segment1Y:	2142
+	Segment1Range:	2
+	Segment1Wait:	8
+	DestX:	2419
+	DestY:	2148
+	DestRange:	2
+	DestWait:	5
+
+#	[1348]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Chefe_Krill
+	Follower:	Lobo
+	RouteType:	2
+	StartX:	2424
+	StartY:	2072
+	StartRange:	1
+	StartWait:	9
+	DestX:	2426
+	DestY:	2074
+	DestWait:	5
+
+#	[1349]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Chefe_Krill
+	Follower:	Lobo
+	RouteType:	2
+	StartX:	2420
+	StartY:	2074
+	StartRange:	1
+	StartWait:	9
+	DestX:	2422
+	DestY:	2075
+	DestWait:	5
+
+#	[1350]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Chefe_Krill
+	Follower:	Lobo
+	RouteType:	2
+	StartX:	2420
+	StartY:	2068
+	StartRange:	1
+	StartWait:	9
+	DestX:	2422
+	DestY:	2070
+	DestWait:	5
+
+#	[1351]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Chefe_Krill
+	Follower:	Lobo
+	RouteType:	2
+	StartX:	2416
+	StartY:	2070
+	StartRange:	1
+	StartWait:	9
+	DestX:	2418
+	DestY:	2072
+	DestWait:	5
+
+#	[1352]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Chefe_Krill
+	Follower:	Lobo
+	RouteType:	2
+	StartX:	2415
+	StartY:	2073
+	StartRange:	1
+	StartWait:	9
+	DestX:	2417
+	DestY:	2075
+	DestWait:	5
+
+#	[1353]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Chefe_Krill
+	Follower:	Lobo
+	RouteType:	2
+	StartX:	2421
+	StartY:	2071
+	StartRange:	1
+	StartWait:	9
+	DestX:	2423
+	DestY:	2073
+	DestWait:	5
+
+#	[1354]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2425
+	StartY:	2069
+	StartRange:	1
+	StartWait:	9
+	DestX:	2427
+	DestY:	2071
+	DestWait:	5
+
+#	[1355]
+	MinuteGenerate:	1
+	MaxNumMob:	2
+	Leader:	Dragao_Menor
+	RouteType:	2
+	StartX:	2415
+	StartY:	2067
+	StartRange:	1
+	StartWait:	9
+	DestX:	2417
+	DestY:	2069
+	DestWait:	5
+
+// Combined source groups: 1364, 1368.
+#	[1364]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Arqueiro
+	Follower:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2428
+	StartY:	2074
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2382
+	Segment1Y:	2076
+	Segment1Wait:	8
+	DestX:	2428
+	DestY:	2074
+	DestRange:	1
+	DestWait:	9
+
+#	[1365]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Chefe_Krill
+	Follower:	Lobo
+	RouteType:	2
+	StartX:	2428
+	StartY:	2071
+	StartRange:	1
+	StartWait:	9
+	DestX:	2430
+	DestY:	2073
+	DestWait:	5
+
+#	[1366]
+	MinuteGenerate:	-1
+	MaxNumMob:	2
+	Leader:	Dragao_Menor
+	RouteType:	2
+	StartX:	2429
+	StartY:	2077
+	StartRange:	1
+	StartWait:	9
+	DestX:	2431
+	DestY:	2079
+	DestWait:	5
+
+#	[1367]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Chefe_Krill
+	Follower:	Lobo
+	RouteType:	2
+	StartX:	2431
+	StartY:	2071
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2427
+	Segment1Y:	2089
+	Segment1Wait:	8
+	DestX:	2431
+	DestY:	2071
+	DestRange:	2
+	DestWait:	5
+
+#	[1369]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Chefe_Krill
+	Follower:	Lobo
+	RouteType:	2
+	StartX:	2431
+	StartY:	2074
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2390
+	Segment1Y:	2076
+	Segment1Wait:	8
+	DestX:	2431
+	DestY:	2074
+	DestRange:	2
+	DestWait:	5
+
+#	[1370]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Chefe_Krill_
+	Follower:	Lobo
+	RouteType:	2
+	StartX:	2432
+	StartY:	2077
+	StartRange:	1
+	StartWait:	9
+	DestX:	2434
+	DestY:	2079
+	DestWait:	5
+
+#	[1371]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Chefe_Krill
+	Follower:	Lobo
+	RouteType:	2
+	StartX:	2428
+	StartY:	2068
+	StartRange:	1
+	StartWait:	9
+	DestX:	2430
+	DestY:	2070
+	DestWait:	5
+
+#	[1372]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2424
+	StartY:	2066
+	StartWait:	9
+	Segment1X:	2410
+	Segment1Y:	2071
+	Segment1Range:	1
+	Segment1Wait:	8
+	DestX:	2424
+	DestY:	2066
+	DestWait:	5
+
+#	[1373]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Chefe_Krill
+	Follower:	Lobo
+	RouteType:	2
+	StartX:	2418
+	StartY:	2065
+	StartRange:	1
+	StartWait:	9
+	DestX:	2420
+	DestY:	2067
+	DestWait:	5
+
+#	[1374]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2325
+	StartY:	2167
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	2326
+	Segment1Y:	2182
+	Segment1Range:	2
+	Segment1Wait:	8
+	DestX:	2325
+	DestY:	2167
+	DestRange:	2
+	DestWait:	5
+
+// Combined source groups: 1375, 1376.
+#	[1375]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Arqueiro
+	Follower:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2327
+	StartY:	2175
+	StartWait:	9
+	Segment1X:	2336
+	Segment1Y:	2182
+	Segment1Wait:	8
+	Segment2X:	2327
+	Segment2Y:	2175
+	Segment2Wait:	9
+	Segment3X:	2346
+	Segment3Y:	2182
+	Segment3Range:	2
+	Segment3Wait:	8
+	DestX:	2327
+	DestY:	2175
+	DestRange:	2
+	DestWait:	9
+
+#	[1377]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2354
+	StartY:	2182
+	StartWait:	9
+	DestX:	2358
+	DestY:	2186
+	DestWait:	5
+
+#	[1378]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2362
+	StartY:	2182
+	StartRange:	4
+	StartWait:	9
+	DestX:	2366
+	DestY:	2186
+	DestWait:	5
+
+#	[1379]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2370
+	StartY:	2182
+	StartRange:	4
+	StartWait:	9
+	DestX:	2374
+	DestY:	2186
+	DestWait:	5
+
+#	[1380]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2378
+	StartY:	2182
+	StartRange:	4
+	StartWait:	9
+	DestX:	2382
+	DestY:	2186
+	DestWait:	5
+
+#	[1381]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2386
+	StartY:	2182
+	StartRange:	1
+	StartWait:	9
+	DestX:	2390
+	DestY:	2186
+	DestWait:	5
+
+#	[1382]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2394
+	StartY:	2182
+	StartRange:	4
+	StartWait:	9
+	DestX:	2398
+	DestY:	2186
+	DestWait:	5
+
+// Combined source groups: 1383, 1384.
+#	[1383]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Arqueiro
+	Follower:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2402
+	StartY:	2182
+	StartRange:	4
+	StartWait:	9
+	DestX:	2406
+	DestY:	2186
+	DestWait:	5
+
+#	[1385]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2323
+	StartY:	2187
+	StartRange:	1
+	StartWait:	9
+	DestX:	2327
+	DestY:	2191
+	DestWait:	5
+
+#	[1386]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2333
+	StartY:	2187
+	StartRange:	4
+	StartWait:	9
+	DestX:	2337
+	DestY:	2191
+	DestWait:	5
+
+// Combined source groups: 1387, 1388.
+#	[1387]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Arqueiro
+	Follower:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2350
+	StartY:	2187
+	StartRange:	4
+	StartWait:	9
+	DestX:	2354
+	DestY:	2191
+	DestWait:	5
+
+#	[1389]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2363
+	StartY:	2187
+	StartRange:	1
+	StartWait:	9
+	DestX:	2367
+	DestY:	2191
+	DestWait:	5
+
+#	[1390]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2371
+	StartY:	2187
+	StartRange:	4
+	StartWait:	9
+	DestX:	2375
+	DestY:	2191
+	DestWait:	5
+
+#	[1391]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2379
+	StartY:	2187
+	StartRange:	4
+	StartWait:	9
+	DestX:	2383
+	DestY:	2191
+	DestWait:	5
+
+#	[1392]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2386
+	StartY:	2187
+	StartRange:	4
+	StartWait:	9
+	DestX:	2390
+	DestY:	2191
+	DestWait:	5
+
+#	[1393]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2400
+	StartY:	2187
+	StartRange:	2
+	StartWait:	9
+	DestX:	2404
+	DestY:	2191
+	DestWait:	5
+
+#	[1394]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2323
+	StartY:	2200
+	StartRange:	2
+	StartWait:	9
+	DestX:	2327
+	DestY:	2204
+	DestWait:	5
+
+#	[1395]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Dragao_Menor
+	RouteType:	2
+	StartX:	2333
+	StartY:	2195
+	StartRange:	1
+	StartWait:	9
+	DestX:	2337
+	DestY:	2199
+	DestWait:	5
+
+#	[1396]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2350
+	StartY:	2199
+	StartRange:	2
+	StartWait:	9
+	DestX:	2354
+	DestY:	2203
+	DestWait:	5
+
+#	[1397]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2355
+	StartY:	2195
+	StartRange:	4
+	StartWait:	9
+	DestX:	2359
+	DestY:	2199
+	DestWait:	5
+
+#	[1398]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Dragao_Menor
+	RouteType:	2
+	StartX:	2363
+	StartY:	2199
+	StartRange:	2
+	StartWait:	9
+	DestX:	2367
+	DestY:	2203
+	DestWait:	5
+
+#	[1399]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2371
+	StartY:	2199
+	StartRange:	2
+	StartWait:	9
+	DestX:	2375
+	DestY:	2203
+	DestWait:	5
+
+#	[1400]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2379
+	StartY:	2197
+	StartRange:	2
+	StartWait:	9
+	DestX:	2383
+	DestY:	2201
+	DestWait:	5
+
+#	[1401]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2386
+	StartY:	2195
+	StartRange:	3
+	StartWait:	9
+	DestX:	2390
+	DestY:	2199
+	DestWait:	5
+
+#	[1402]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2400
+	StartY:	2201
+	StartRange:	2
+	StartWait:	9
+	DestX:	2404
+	DestY:	2205
+	DestWait:	5
+
+#	[1403]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2409
+	StartY:	2198
+	StartRange:	2
+	StartWait:	9
+	DestX:	2413
+	DestY:	2202
+	DestWait:	5
+
+#	[1404]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Arqueiro
+	Follower:	Chefe_Krill
+	RouteType:	2
+	StartX:	2326
+	StartY:	2208
+	StartRange:	4
+	StartWait:	9
+	DestX:	2330
+	DestY:	2212
+	DestWait:	5
+
+#	[1405]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2336
+	StartY:	2208
+	StartRange:	4
+	StartWait:	9
+	DestX:	2340
+	DestY:	2212
+	DestWait:	5
+
+#	[1406]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Arqueiro
+	Follower:	Chefe_Krill
+	RouteType:	2
+	StartX:	2353
+	StartY:	2208
+	StartRange:	2
+	StartWait:	9
+	DestX:	2357
+	DestY:	2212
+	DestWait:	5
+
+#	[1407]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Arqueiro
+	Follower:	Chefe_Krill
+	RouteType:	2
+	StartX:	2363
+	StartY:	2208
+	StartRange:	4
+	StartWait:	9
+	DestX:	2367
+	DestY:	2212
+	DestWait:	5
+
+#	[1408]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2373
+	StartY:	2208
+	StartRange:	4
+	StartWait:	9
+	DestX:	2377
+	DestY:	2212
+	DestWait:	5
+
+#	[1409]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Arqueiro
+	Follower:	Chefe_Krill
+	RouteType:	2
+	StartX:	2389
+	StartY:	2208
+	StartRange:	3
+	StartWait:	9
+	DestX:	2393
+	DestY:	2212
+	DestWait:	5
+
+#	[1410]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2406
+	StartY:	2208
+	StartRange:	4
+	StartWait:	9
+	DestX:	2410
+	DestY:	2212
+	DestWait:	5
+
+#	[1411]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Arqueiro
+	Follower:	Chefe_Krill
+	RouteType:	2
+	StartX:	2410
+	StartY:	2208
+	StartRange:	4
+	StartWait:	9
+	DestX:	2414
+	DestY:	2212
+	DestWait:	5
+
+#	[1412]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Arqueiro
+	Follower:	Chefe_Krill_
+	RouteType:	2
+	StartX:	2329
+	StartY:	2216
+	StartWait:	9
+	DestX:	2333
+	DestY:	2220
+	DestWait:	5
+
+#	[1413]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Arqueiro
+	Follower:	Chefe_Krill
+	RouteType:	2
+	StartX:	2333
+	StartY:	2213
+	StartRange:	2
+	StartWait:	9
+	DestX:	2335
+	DestY:	2217
+	DestWait:	5
+
+#	[1414]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Arqueiro
+	Follower:	Chefe_Krill
+	RouteType:	2
+	StartX:	2353
+	StartY:	2216
+	StartWait:	9
+	DestX:	2357
+	DestY:	2220
+	DestWait:	5
+
+#	[1415]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Arqueiro
+	Follower:	Chefe_Krill_
+	RouteType:	2
+	StartX:	2363
+	StartY:	2216
+	StartRange:	3
+	StartWait:	9
+	DestX:	2367
+	DestY:	2220
+	DestWait:	5
+
+#	[1416]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Arqueiro
+	Follower:	Chefe_Krill
+	RouteType:	2
+	StartX:	2373
+	StartY:	2216
+	StartRange:	4
+	StartWait:	9
+	DestX:	2377
+	DestY:	2220
+	DestWait:	5
+
+#	[1417]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Arqueiro
+	Follower:	Chefe_Krill
+	RouteType:	2
+	StartX:	2389
+	StartY:	2216
+	StartRange:	4
+	StartWait:	9
+	DestX:	2393
+	DestY:	2220
+	DestWait:	5
+
+#	[1418]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Dragao_Menor
+	RouteType:	2
+	StartX:	2406
+	StartY:	2216
+	StartRange:	4
+	StartWait:	9
+	DestX:	2410
+	DestY:	2220
+	DestWait:	5
+
+#	[1419]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Arqueiro
+	Follower:	Chefe_Krill_
+	RouteType:	2
+	StartX:	2410
+	StartY:	2216
+	StartRange:	2
+	StartWait:	9
+	DestX:	2414
+	DestY:	2220
+	DestWait:	5
+
+// Combined source groups: 1420, 1429.
+#	[1420]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Guerreiro
+	Follower:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2322
+	StartY:	2227
+	StartRange:	2
+	StartWait:	9
+	DestX:	2326
+	DestY:	2231
+	DestWait:	5
+
+#	[1421]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Dragao_Menor
+	RouteType:	2
+	StartX:	2329
+	StartY:	2224
+	StartRange:	1
+	StartWait:	9
+	DestX:	2333
+	DestY:	2228
+	DestWait:	5
+
+#	[1422]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2336
+	StartY:	2224
+	StartRange:	3
+	StartWait:	9
+	DestX:	2340
+	DestY:	2228
+	DestWait:	5
+
+#	[1423]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2353
+	StartY:	2224
+	StartRange:	1
+	StartWait:	9
+	DestX:	2357
+	DestY:	2228
+	DestWait:	5
+
+#	[1424]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2363
+	StartY:	2224
+	StartWait:	9
+	DestX:	2367
+	DestY:	2228
+	DestWait:	5
+
+#	[1425]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Dragao_Menor
+	RouteType:	2
+	StartX:	2373
+	StartY:	2224
+	StartWait:	9
+	DestX:	2377
+	DestY:	2228
+	DestWait:	5
+
+#	[1426]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2389
+	StartY:	2224
+	StartWait:	9
+	DestX:	2393
+	DestY:	2228
+	DestWait:	5
+
+// Combined source groups: 1427, 1428.
+#	[1427]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Guerreiro
+	Follower:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2406
+	StartY:	2224
+	StartRange:	3
+	StartWait:	9
+	DestX:	2410
+	DestY:	2228
+	DestWait:	5
+
+#	[1430]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Orc_Guerreiro_
+	RouteType:	2
+	StartX:	2332
+	StartY:	2222
+	StartRange:	4
+	StartWait:	9
+	DestX:	2336
+	DestY:	2226
+	DestWait:	5
+
+#	[1431]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2336
+	StartY:	2232
+	StartWait:	9
+	DestX:	2340
+	DestY:	2236
+	DestWait:	5
+
+#	[1432]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2353
+	StartY:	2232
+	StartRange:	4
+	StartWait:	9
+	DestX:	2357
+	DestY:	2236
+	DestWait:	5
+
+#	[1433]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Orc_Guerreiro_
+	RouteType:	2
+	StartX:	2363
+	StartY:	2232
+	StartRange:	4
+	StartWait:	9
+	DestX:	2367
+	DestY:	2236
+	DestWait:	5
+
+#	[1434]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2373
+	StartY:	2232
+	StartRange:	4
+	StartWait:	9
+	DestX:	2377
+	DestY:	2236
+	DestWait:	5
+
+#	[1435]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Orc_Guerreiro_
+	RouteType:	2
+	StartX:	2381
+	StartY:	2229
+	StartRange:	4
+	StartWait:	9
+	DestX:	2385
+	DestY:	2233
+	DestWait:	5
+
+#	[1436]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2389
+	StartY:	2232
+	StartRange:	2
+	StartWait:	9
+	DestX:	2393
+	DestY:	2236
+	DestWait:	5
+
+#	[1437]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	Leader:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2406
+	StartY:	2232
+	StartRange:	4
+	StartWait:	9
+	DestX:	2410
+	DestY:	2236
+	DestWait:	5
+
+#	[1438]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Orc_Guerreiro_
+	RouteType:	2
+	StartX:	2412
+	StartY:	2232
+	StartRange:	3
+	StartWait:	9
+	DestX:	2415
+	DestY:	2236
+	DestWait:	5
+
+#	[1439]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Guerreiro
+	Follower:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2332
+	StartY:	2240
+	StartRange:	2
+	StartWait:	9
+	DestX:	2336
+	DestY:	2244
+	DestWait:	5
+
+#	[1440]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Guerreiro
+	Follower:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2342
+	StartY:	2240
+	StartWait:	9
+	DestX:	2346
+	DestY:	2244
+	DestWait:	5
+
+#	[1441]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Guerreiro
+	Follower:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2352
+	StartY:	2240
+	StartRange:	1
+	StartWait:	9
+	DestX:	2356
+	DestY:	2244
+	DestWait:	5
+
+#	[1442]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Guerreiro
+	Follower:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2362
+	StartY:	2240
+	StartWait:	9
+	DestX:	2364
+	DestY:	2244
+	DestWait:	5
+
+#	[1443]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Guerreiro
+	Follower:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2369
+	StartY:	2237
+	StartWait:	9
+	DestX:	2372
+	DestY:	2241
+	DestWait:	5
+
+#	[1444]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Meio_Orc
+	RouteType:	2
+	StartX:	2382
+	StartY:	2240
+	StartRange:	3
+	StartWait:	9
+	DestX:	2386
+	DestY:	2244
+	DestWait:	5
+
+#	[1445]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Guerreiro
+	Follower:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2392
+	StartY:	2240
+	StartWait:	9
+	DestX:	2389
+	DestY:	2244
+	DestWait:	5
+
+#	[1446]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Dragao_Menor
+	RouteType:	2
+	StartX:	2402
+	StartY:	2240
+	StartRange:	4
+	StartWait:	9
+	DestX:	2406
+	DestY:	2244
+	DestWait:	5
+
+#	[1447]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Guerreiro
+	Follower:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2408
+	StartY:	2240
+	StartRange:	3
+	StartWait:	9
+	DestX:	2412
+	DestY:	2244
+	DestWait:	5
+
+#	[1448]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Guerreiro_
+	Follower:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2332
+	StartY:	2250
+	StartRange:	4
+	StartWait:	9
+	DestX:	2336
+	DestY:	2254
+	DestWait:	5
+
+#	[1449]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	Leader:	Dragao_Menor
+	RouteType:	2
+	StartX:	2342
+	StartY:	2250
+	StartRange:	3
+	StartWait:	9
+	DestX:	2346
+	DestY:	2254
+	DestWait:	5
+
+#	[1450]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Guerreiro
+	Follower:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2352
+	StartY:	2250
+	StartRange:	4
+	StartWait:	9
+	DestX:	2356
+	DestY:	2254
+	DestWait:	5
+
+#	[1451]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Guerreiro_
+	Follower:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2362
+	StartY:	2250
+	StartRange:	4
+	StartWait:	9
+	DestX:	2366
+	DestY:	2254
+	DestWait:	5
+
+#	[1452]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Meio_Orc
+	RouteType:	2
+	StartX:	2372
+	StartY:	2250
+	StartRange:	4
+	StartWait:	9
+	DestX:	2376
+	DestY:	2254
+	DestWait:	5
+
+#	[1453]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Guerreiro_
+	Follower:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2382
+	StartY:	2250
+	StartRange:	4
+	StartWait:	9
+	DestX:	2386
+	DestY:	2254
+	DestWait:	5
+
+#	[1454]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Guerreiro
+	Follower:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2392
+	StartY:	2250
+	StartRange:	4
+	StartWait:	9
+	DestX:	2396
+	DestY:	2254
+	DestWait:	5
+
+#	[1455]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Guerreiro
+	Follower:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2342
+	StartY:	2260
+	StartRange:	4
+	StartWait:	9
+	DestX:	2346
+	DestY:	2264
+	DestWait:	5
+
+#	[1456]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Guerreiro
+	Follower:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2352
+	StartY:	2258
+	StartWait:	9
+	DestX:	2356
+	DestY:	2262
+	DestWait:	5
+
+#	[1457]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Meio_Orc
+	RouteType:	2
+	StartX:	2362
+	StartY:	2256
+	StartRange:	3
+	StartWait:	9
+	DestX:	2365
+	DestY:	2260
+	DestWait:	5
+
+#	[1458]
+	MinuteGenerate:	1
+	MaxNumMob:	2
+	Leader:	Dragao_Menor
+	RouteType:	2
+	StartX:	2372
+	StartY:	2256
+	StartRange:	3
+	StartWait:	9
+	DestX:	2376
+	DestY:	2260
+	DestWait:	5
+
+#	[1459]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Guerreiro
+	Follower:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2382
+	StartY:	2256
+	StartRange:	4
+	StartWait:	9
+	DestX:	2386
+	DestY:	2260
+	DestWait:	5
+
+#	[1460]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	Leader:	Meio_Orc
+	RouteType:	2
+	StartX:	2392
+	StartY:	2256
+	StartRange:	4
+	StartWait:	9
+	DestX:	2396
+	DestY:	2260
+	DestWait:	5
+
+// Combined source groups: 1461, 1462.
+#	[1461]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Meio_Orc
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2402
+	StartY:	2256
+	StartRange:	4
+	StartWait:	9
+	DestX:	2406
+	DestY:	2260
+	DestWait:	5
+
+// Combined source groups: 1463, 1464.
+#	[1463]
+	MinuteGenerate:	1
+	MaxNumMob:	4
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Meio_Orc
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2400
+	StartY:	2248
+	StartRange:	4
+	StartWait:	9
+	DestX:	2404
+	DestY:	2252
+	DestWait:	5
+
+#	[1465]
+	MinuteGenerate:	1
+	MaxNumMob:	2
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2438
+	StartY:	2150
+	StartRange:	3
+	StartWait:	9
+	DestX:	2442
+	DestY:	2154
+	DestWait:	6
+
+#	[1466]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2438
+	StartY:	2142
+	StartRange:	4
+	StartWait:	9
+	DestX:	2442
+	DestY:	2146
+	DestWait:	6
+
+#	[1467]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2438
+	StartY:	2134
+	StartRange:	3
+	StartWait:	9
+	DestX:	2442
+	DestY:	2138
+	DestWait:	6
+
+#	[1468]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2438
+	StartY:	2126
+	StartRange:	3
+	StartWait:	9
+	DestX:	2442
+	DestY:	2130
+	DestWait:	6
+
+#	[1469]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2438
+	StartY:	2118
+	StartRange:	4
+	StartWait:	9
+	DestX:	2442
+	DestY:	2122
+	DestWait:	6
+
+#	[1470]
+	MinuteGenerate:	2
+	MaxNumMob:	2
+	Leader:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2438
+	StartY:	2110
+	StartRange:	3
+	StartWait:	9
+	DestX:	2442
+	DestY:	2114
+	DestWait:	6
+
+#	[1471]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2438
+	StartY:	2102
+	StartRange:	4
+	StartWait:	9
+	DestX:	2442
+	DestY:	2106
+	DestWait:	6
+
+#	[1472]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2438
+	StartY:	2094
+	StartRange:	4
+	StartWait:	9
+	DestX:	2442
+	DestY:	2098
+	DestWait:	6
+
+#	[1473]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2438
+	StartY:	2086
+	StartRange:	4
+	StartWait:	9
+	DestX:	2442
+	DestY:	2090
+	DestWait:	6
+
+#	[1474]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2438
+	StartY:	2078
+	StartRange:	4
+	StartWait:	9
+	DestX:	2442
+	DestY:	2082
+	DestWait:	6
+
+#	[1475]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2438
+	StartY:	2070
+	StartRange:	4
+	StartWait:	9
+	DestX:	2442
+	DestY:	2074
+	DestWait:	6
+
+#	[1476]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2446
+	StartY:	2150
+	StartRange:	3
+	StartWait:	9
+	DestX:	2450
+	DestY:	2154
+	DestWait:	6
+
+#	[1477]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Dragao_Menor
+	RouteType:	2
+	StartX:	2446
+	StartY:	2142
+	StartRange:	4
+	StartWait:	9
+	DestX:	2450
+	DestY:	2146
+	DestWait:	6
+
+#	[1478]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2446
+	StartY:	2134
+	StartRange:	4
+	StartWait:	9
+	DestX:	2450
+	DestY:	2138
+	DestWait:	6
+
+#	[1479]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	Leader:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2446
+	StartY:	2126
+	StartRange:	1
+	StartWait:	9
+	DestX:	2450
+	DestY:	2130
+	DestWait:	6
+
+#	[1480]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Dragao_Menor
+	RouteType:	2
+	StartX:	2446
+	StartY:	2118
+	StartRange:	4
+	StartWait:	9
+	DestX:	2450
+	DestY:	2122
+	DestWait:	6
+
+#	[1481]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2446
+	StartY:	2110
+	StartRange:	1
+	StartWait:	9
+	DestX:	2450
+	DestY:	2114
+	DestWait:	6
+
+#	[1482]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2446
+	StartY:	2102
+	StartRange:	4
+	StartWait:	9
+	DestX:	2450
+	DestY:	2106
+	DestWait:	6
+
+#	[1483]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Dragao_Menor
+	RouteType:	2
+	StartX:	2446
+	StartY:	2094
+	StartRange:	1
+	StartWait:	9
+	DestX:	2450
+	DestY:	2098
+	DestWait:	6
+
+#	[1484]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2446
+	StartY:	2086
+	StartRange:	1
+	StartWait:	9
+	DestX:	2450
+	DestY:	2090
+	DestWait:	6
+
+#	[1485]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2446
+	StartY:	2078
+	StartRange:	3
+	StartWait:	9
+	DestX:	2450
+	DestY:	2082
+	DestWait:	6
+
+#	[1486]
+	MinuteGenerate:	2
+	MaxNumMob:	2
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2446
+	StartY:	2070
+	StartRange:	3
+	StartWait:	9
+	DestX:	2450
+	DestY:	2074
+	DestWait:	6
+
+#	[1487]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2454
+	StartY:	2150
+	StartRange:	4
+	StartWait:	9
+	DestX:	2458
+	DestY:	2154
+	DestWait:	6
+
+#	[1488]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2454
+	StartY:	2142
+	StartRange:	4
+	StartWait:	9
+	DestX:	2458
+	DestY:	2146
+	DestWait:	6
+
+#	[1489]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2454
+	StartY:	2120
+	StartRange:	3
+	StartWait:	9
+	DestX:	2457
+	DestY:	2124
+	DestWait:	6
+
+#	[1490]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Dragao_Menor
+	RouteType:	2
+	StartX:	2462
+	StartY:	2146
+	StartRange:	4
+	StartWait:	9
+	DestX:	2466
+	DestY:	2150
+	DestWait:	6
+
+// Combined source groups: 1491, 1503.
+#	[1491]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Guerreiro
+	Follower:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2456
+	StartY:	2110
+	StartRange:	3
+	StartWait:	9
+	DestX:	2459
+	DestY:	2114
+	DestWait:	6
+
+#	[1492]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2456
+	StartY:	2102
+	StartRange:	4
+	StartWait:	9
+	DestX:	2460
+	DestY:	2106
+	DestWait:	6
+
+#	[1493]
+	MinuteGenerate:	2
+	MaxNumMob:	2
+	Leader:	Orc_Guerreiro_
+	RouteType:	2
+	StartX:	2456
+	StartY:	2094
+	StartWait:	9
+	DestX:	2458
+	DestY:	2098
+	DestWait:	6
+
+#	[1494]
+	MinuteGenerate:	1
+	MaxNumMob:	2
+	Leader:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2456
+	StartY:	2086
+	StartWait:	9
+	DestX:	2460
+	DestY:	2090
+	DestWait:	6
+
+#	[1495]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Dragao_Menor
+	RouteType:	2
+	StartX:	2456
+	StartY:	2078
+	StartWait:	9
+	DestX:	2460
+	DestY:	2082
+	DestWait:	6
+
+#	[1496]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2456
+	StartY:	2070
+	StartWait:	9
+	DestX:	2460
+	DestY:	2074
+	DestWait:	6
+
+#	[1497]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Orc_Guerreiro_
+	RouteType:	2
+	StartX:	2464
+	StartY:	2073
+	StartRange:	4
+	StartWait:	9
+	DestX:	2468
+	DestY:	2077
+	DestWait:	6
+
+#	[1498]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Meio_Orc
+	RouteType:	2
+	StartX:	2464
+	StartY:	2096
+	StartRange:	4
+	StartWait:	9
+	DestX:	2468
+	DestY:	2100
+	DestWait:	6
+
+#	[1499]
+	MinuteGenerate:	1
+	MaxNumMob:	2
+	Leader:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2474
+	StartY:	2096
+	StartRange:	4
+	StartWait:	9
+	DestX:	2478
+	DestY:	2100
+	DestWait:	6
+
+#	[1500]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2464
+	StartY:	2104
+	StartRange:	4
+	StartWait:	9
+	DestX:	2468
+	DestY:	2108
+	DestWait:	6
+
+#	[1501]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Orc_Guerreiro_
+	RouteType:	2
+	StartX:	2472
+	StartY:	2104
+	StartRange:	4
+	StartWait:	9
+	DestX:	2476
+	DestY:	2108
+	DestWait:	6
+
+#	[1502]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Dragao_Menor
+	RouteType:	2
+	StartX:	2478
+	StartY:	2104
+	StartRange:	4
+	StartWait:	9
+	DestX:	2482
+	DestY:	2108
+	DestWait:	6
+
+#	[1504]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2472
+	StartY:	2112
+	StartRange:	2
+	StartWait:	9
+	DestX:	2476
+	DestY:	2116
+	DestWait:	6
+
+#	[1505]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Orc_Guerreiro_
+	RouteType:	2
+	StartX:	2475
+	StartY:	2109
+	StartWait:	9
+	DestX:	2478
+	DestY:	2113
+	DestWait:	6
+
+#	[1506]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2461
+	StartY:	2120
+	StartRange:	3
+	StartWait:	9
+	DestX:	2465
+	DestY:	2124
+	DestWait:	6
+
+// Combined source groups: 1507, 1508.
+#	[1507]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Guerreiro
+	Follower:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2472
+	StartY:	2120
+	StartRange:	4
+	StartWait:	9
+	DestX:	2476
+	DestY:	2124
+	DestWait:	6
+
+#	[1509]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Dragao_Menor
+	RouteType:	2
+	StartX:	2464
+	StartY:	2128
+	StartRange:	1
+	StartWait:	9
+	DestX:	2468
+	DestY:	2132
+	DestWait:	6
+
+#	[1510]
+	MinuteGenerate:	2
+	MaxNumMob:	2
+	Leader:	Orc_Guerreiro_
+	RouteType:	2
+	StartX:	2472
+	StartY:	2128
+	StartRange:	4
+	StartWait:	9
+	DestX:	2476
+	DestY:	2132
+	DestWait:	6
+
+#	[1511]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2478
+	StartY:	2128
+	StartRange:	4
+	StartWait:	9
+	DestX:	2482
+	DestY:	2132
+	DestWait:	6
+
+#	[1512]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2464
+	StartY:	2136
+	StartRange:	1
+	StartWait:	9
+	DestX:	2468
+	DestY:	2140
+	DestWait:	6
+
+#	[1513]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2472
+	StartY:	2136
+	StartRange:	1
+	StartWait:	9
+	DestX:	2475
+	DestY:	2140
+	DestWait:	6
+
+#	[1514]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Dragao_Menor
+	RouteType:	2
+	StartX:	2478
+	StartY:	2136
+	StartRange:	3
+	StartWait:	9
+	DestX:	2482
+	DestY:	2140
+	DestWait:	6
+
+#	[1515]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	Leader:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2472
+	StartY:	2146
+	StartWait:	9
+	DestX:	2476
+	DestY:	2150
+	DestWait:	6
+
+#	[1516]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Orc_Guerreiro_
+	RouteType:	2
+	StartX:	2478
+	StartY:	2146
+	StartRange:	3
+	StartWait:	9
+	DestX:	2481
+	DestY:	2150
+	DestWait:	6
+
+#	[1517]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Meio_Orc
+	RouteType:	2
+	StartX:	2484
+	StartY:	2096
+	StartRange:	4
+	StartWait:	9
+	DestX:	2488
+	DestY:	2100
+	DestWait:	6
+
+#	[1518]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Guerreiro
+	Follower:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2474
+	StartY:	2086
+	StartRange:	1
+	StartWait:	9
+	DestX:	2478
+	DestY:	2090
+	DestWait:	6
+
+#	[1519]
+	MinuteGenerate:	1
+	MaxNumMob:	2
+	Leader:	Dragao_Menor
+	RouteType:	2
+	StartX:	2484
+	StartY:	2086
+	StartRange:	3
+	StartWait:	9
+	DestX:	2487
+	DestY:	2090
+	DestWait:	6
+
+#	[1520]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Guerreiro_
+	Follower:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2492
+	StartY:	2086
+	StartRange:	3
+	StartWait:	9
+	DestX:	2496
+	DestY:	2090
+	DestWait:	6
+
+#	[1521]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Guerreiro
+	Follower:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2474
+	StartY:	2076
+	StartRange:	4
+	StartWait:	9
+	DestX:	2478
+	DestY:	2080
+	DestWait:	6
+
+#	[1522]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Meio_Orc
+	RouteType:	2
+	StartX:	2484
+	StartY:	2076
+	StartRange:	4
+	StartWait:	9
+	DestX:	2488
+	DestY:	2080
+	DestWait:	6
+
+#	[1523]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Guerreiro
+	Follower:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2492
+	StartY:	2076
+	StartRange:	4
+	StartWait:	9
+	DestX:	2496
+	DestY:	2080
+	DestWait:	6
+
+#	[1524]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Dragao_Menor
+	RouteType:	2
+	StartX:	2474
+	StartY:	2066
+	StartRange:	4
+	StartWait:	9
+	DestX:	2478
+	DestY:	2070
+	DestWait:	6
+
+#	[1525]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Guerreiro
+	Follower:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2484
+	StartY:	2066
+	StartRange:	4
+	StartWait:	9
+	DestX:	2488
+	DestY:	2070
+	DestWait:	6
+
+#	[1526]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Guerreiro_
+	Follower:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2492
+	StartY:	2066
+	StartWait:	9
+	DestX:	2496
+	DestY:	2070
+	DestWait:	6
+
+#	[1527]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Guerreiro
+	Follower:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2454
+	StartY:	2063
+	StartRange:	4
+	StartWait:	9
+	DestX:	2458
+	DestY:	2067
+	DestWait:	6
+
+#	[1528]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Guerreiro_
+	Follower:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2464
+	StartY:	2063
+	StartRange:	4
+	StartWait:	9
+	DestX:	2468
+	DestY:	2067
+	DestWait:	6
+
+
+// Armia field extension. Source groups [1529] through [1569].
+
+#	[1529]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	Leader:	Meio_Orc
+	RouteType:	2
+	StartX:	2454
+	StartY:	2053
+	StartRange:	6
+	StartWait:	9
+	Segment1X:	2454
+	Segment1Y:	2053
+	Segment1Range:	6
+	Segment1Wait:	5
+	Segment2X:	2454
+	Segment2Y:	2053
+	Segment2Range:	6
+	Segment2Wait:	8
+	DestX:	2454
+	DestY:	2053
+	DestRange:	6
+	DestWait:	6
+
+#	[1530]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	Leader:	Dragao_Menor
+	RouteType:	2
+	StartX:	2462
+	StartY:	2053
+	StartRange:	6
+	StartWait:	9
+	Segment1X:	2462
+	Segment1Y:	2053
+	Segment1Range:	6
+	Segment1Wait:	5
+	Segment2X:	2462
+	Segment2Y:	2053
+	Segment2Range:	6
+	Segment2Wait:	8
+	DestX:	2462
+	DestY:	2053
+	DestRange:	6
+	DestWait:	6
+
+#	[1531]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	Leader:	Meio_Orc
+	RouteType:	2
+	StartX:	2470
+	StartY:	2053
+	StartRange:	6
+	StartWait:	9
+	Segment1X:	2470
+	Segment1Y:	2053
+	Segment1Range:	6
+	Segment1Wait:	5
+	Segment2X:	2470
+	Segment2Y:	2053
+	Segment2Range:	6
+	Segment2Wait:	8
+	DestX:	2470
+	DestY:	2053
+	DestRange:	6
+	DestWait:	6
+
+#	[1532]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	Leader:	Meio_Orc
+	RouteType:	2
+	StartX:	2478
+	StartY:	2056
+	StartRange:	6
+	StartWait:	9
+	Segment1X:	2478
+	Segment1Y:	2056
+	Segment1Range:	6
+	Segment1Wait:	5
+	Segment2X:	2478
+	Segment2Y:	2056
+	Segment2Range:	6
+	Segment2Wait:	8
+	DestX:	2478
+	DestY:	2056
+	DestRange:	6
+	DestWait:	6
+
+#	[1533]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	Leader:	Meio_Orc
+	RouteType:	2
+	StartX:	2486
+	StartY:	2056
+	StartRange:	6
+	StartWait:	9
+	Segment1X:	2486
+	Segment1Y:	2056
+	Segment1Range:	6
+	Segment1Wait:	5
+	Segment2X:	2486
+	Segment2Y:	2056
+	Segment2Range:	6
+	Segment2Wait:	8
+	DestX:	2486
+	DestY:	2056
+	DestRange:	6
+	DestWait:	6
+
+#	[1534]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	Leader:	Meio_Orc
+	RouteType:	2
+	StartX:	2494
+	StartY:	2056
+	StartRange:	6
+	StartWait:	9
+	Segment1X:	2494
+	Segment1Y:	2056
+	Segment1Range:	6
+	Segment1Wait:	5
+	Segment2X:	2494
+	Segment2Y:	2056
+	Segment2Range:	6
+	Segment2Wait:	8
+	DestX:	2494
+	DestY:	2056
+	DestRange:	6
+	DestWait:	6
+
+#	[1535]
+	MinuteGenerate:	1
+	MaxNumMob:	2
+	Leader:	Dragao_Menor
+	RouteType:	2
+	StartX:	2504
+	StartY:	2056
+	StartRange:	6
+	StartWait:	9
+	Segment1X:	2504
+	Segment1Y:	2056
+	Segment1Range:	6
+	Segment1Wait:	5
+	Segment2X:	2504
+	Segment2Y:	2056
+	Segment2Range:	6
+	Segment2Wait:	8
+	DestX:	2504
+	DestY:	2056
+	DestRange:	6
+	DestWait:	6
+
+#	[1536]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	Leader:	Meio_Orc
+	RouteType:	2
+	StartX:	2504
+	StartY:	2064
+	StartRange:	6
+	StartWait:	9
+	Segment1X:	2504
+	Segment1Y:	2064
+	Segment1Range:	6
+	Segment1Wait:	5
+	Segment2X:	2504
+	Segment2Y:	2064
+	Segment2Range:	6
+	Segment2Wait:	8
+	DestX:	2504
+	DestY:	2064
+	DestRange:	6
+	DestWait:	6
+
+#	[1537]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	Leader:	Meio_Orc
+	RouteType:	2
+	StartX:	2504
+	StartY:	2072
+	StartRange:	6
+	StartWait:	9
+	Segment1X:	2504
+	Segment1Y:	2072
+	Segment1Range:	6
+	Segment1Wait:	5
+	Segment2X:	2504
+	Segment2Y:	2072
+	Segment2Range:	6
+	Segment2Wait:	8
+	DestX:	2504
+	DestY:	2072
+	DestRange:	6
+	DestWait:	6
+
+#	[1538]
+	MinuteGenerate:	1
+	MaxNumMob:	2
+	Leader:	Dragao_Menor
+	RouteType:	2
+	StartX:	2504
+	StartY:	2080
+	StartRange:	6
+	StartWait:	9
+	Segment1X:	2504
+	Segment1Y:	2080
+	Segment1Range:	6
+	Segment1Wait:	5
+	Segment2X:	2504
+	Segment2Y:	2080
+	Segment2Range:	6
+	Segment2Wait:	8
+	DestX:	2504
+	DestY:	2080
+	DestRange:	6
+	DestWait:	6
+
+#	[1539]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	Leader:	Meio_Orc
+	RouteType:	2
+	StartX:	2504
+	StartY:	2088
+	StartRange:	6
+	StartWait:	9
+	Segment1X:	2504
+	Segment1Y:	2088
+	Segment1Range:	6
+	Segment1Wait:	5
+	Segment2X:	2504
+	Segment2Y:	2088
+	Segment2Range:	6
+	Segment2Wait:	8
+	DestX:	2504
+	DestY:	2088
+	DestRange:	6
+	DestWait:	6
+
+#	[1540]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	Leader:	Meio_Orc
+	RouteType:	2
+	StartX:	2512
+	StartY:	2053
+	StartRange:	6
+	StartWait:	9
+	Segment1X:	2512
+	Segment1Y:	2053
+	Segment1Range:	6
+	Segment1Wait:	5
+	Segment2X:	2512
+	Segment2Y:	2053
+	Segment2Range:	6
+	Segment2Wait:	8
+	DestX:	2512
+	DestY:	2053
+	DestRange:	6
+	DestWait:	6
+
+#	[1541]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	Leader:	Meio_Orc
+	RouteType:	2
+	StartX:	2512
+	StartY:	2061
+	StartRange:	6
+	StartWait:	9
+	Segment1X:	2512
+	Segment1Y:	2061
+	Segment1Range:	6
+	Segment1Wait:	5
+	Segment2X:	2512
+	Segment2Y:	2061
+	Segment2Range:	6
+	Segment2Wait:	8
+	DestX:	2512
+	DestY:	2061
+	DestRange:	6
+	DestWait:	6
+
+#	[1542]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	Meio_Orc
+	RouteType:	2
+	StartX:	2512
+	StartY:	2069
+	StartRange:	6
+	StartWait:	9
+	Segment1X:	2512
+	Segment1Y:	2069
+	Segment1Range:	6
+	Segment1Wait:	5
+	Segment2X:	2512
+	Segment2Y:	2069
+	Segment2Range:	6
+	Segment2Wait:	8
+	DestX:	2512
+	DestY:	2069
+	DestRange:	6
+	DestWait:	6
+
+#	[1543]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	Leader:	Meio_Orc
+	RouteType:	2
+	StartX:	2512
+	StartY:	2077
+	StartRange:	6
+	StartWait:	9
+	Segment1X:	2512
+	Segment1Y:	2077
+	Segment1Range:	6
+	Segment1Wait:	5
+	Segment2X:	2512
+	Segment2Y:	2077
+	Segment2Range:	6
+	Segment2Wait:	8
+	DestX:	2512
+	DestY:	2077
+	DestRange:	6
+	DestWait:	6
+
+#	[1544]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	Leader:	Dragao_Menor
+	RouteType:	2
+	StartX:	2520
+	StartY:	2053
+	StartRange:	6
+	StartWait:	9
+	Segment1X:	2520
+	Segment1Y:	2053
+	Segment1Range:	6
+	Segment1Wait:	5
+	Segment2X:	2520
+	Segment2Y:	2053
+	Segment2Range:	6
+	Segment2Wait:	8
+	DestX:	2520
+	DestY:	2053
+	DestRange:	6
+	DestWait:	6
+
+#	[1545]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	Leader:	Meio_Orc
+	RouteType:	2
+	StartX:	2520
+	StartY:	2061
+	StartRange:	6
+	StartWait:	9
+	Segment1X:	2520
+	Segment1Y:	2061
+	Segment1Range:	6
+	Segment1Wait:	5
+	Segment2X:	2520
+	Segment2Y:	2061
+	Segment2Range:	6
+	Segment2Wait:	8
+	DestX:	2520
+	DestY:	2061
+	DestRange:	6
+	DestWait:	6
+
+#	[1546]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	Leader:	Meio_Orc
+	RouteType:	2
+	StartX:	2520
+	StartY:	2069
+	StartRange:	6
+	StartWait:	9
+	Segment1X:	2520
+	Segment1Y:	2069
+	Segment1Range:	6
+	Segment1Wait:	5
+	Segment2X:	2520
+	Segment2Y:	2069
+	Segment2Range:	6
+	Segment2Wait:	8
+	DestX:	2520
+	DestY:	2069
+	DestRange:	6
+	DestWait:	6
+
+#	[1547]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	Meio_Orc
+	RouteType:	2
+	StartX:	2520
+	StartY:	2077
+	StartRange:	6
+	StartWait:	9
+	Segment1X:	2520
+	Segment1Y:	2077
+	Segment1Range:	6
+	Segment1Wait:	5
+	Segment2X:	2520
+	Segment2Y:	2077
+	Segment2Range:	6
+	Segment2Wait:	8
+	DestX:	2520
+	DestY:	2077
+	DestRange:	6
+	DestWait:	6
+
+#	[1548]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	Leader:	Dragao_Menor
+	RouteType:	2
+	StartX:	2529
+	StartY:	2074
+	StartRange:	6
+	StartWait:	9
+	Segment1X:	2529
+	Segment1Y:	2074
+	Segment1Range:	6
+	Segment1Wait:	5
+	Segment2X:	2529
+	Segment2Y:	2074
+	Segment2Range:	6
+	Segment2Wait:	8
+	DestX:	2529
+	DestY:	2074
+	DestRange:	6
+	DestWait:	6
+
+#	[1549]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	Leader:	Meio_Orc
+	RouteType:	2
+	StartX:	2504
+	StartY:	2096
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	2504
+	Segment1Y:	2096
+	Segment1Range:	4
+	Segment1Wait:	5
+	Segment2X:	2504
+	Segment2Y:	2096
+	Segment2Range:	4
+	Segment2Wait:	8
+	DestX:	2504
+	DestY:	2096
+	DestRange:	4
+	DestWait:	6
+
+#	[1550]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	Leader:	Meio_Orc
+	RouteType:	2
+	StartX:	2504
+	StartY:	2100
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	2504
+	Segment1Y:	2100
+	Segment1Range:	4
+	Segment1Wait:	5
+	Segment2X:	2504
+	Segment2Y:	2100
+	Segment2Range:	4
+	Segment2Wait:	8
+	DestX:	2504
+	DestY:	2100
+	DestRange:	4
+	DestWait:	6
+
+#	[1551]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	Leader:	Meio_Orc
+	RouteType:	2
+	StartX:	2518
+	StartY:	2100
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	2518
+	Segment1Y:	2100
+	Segment1Range:	4
+	Segment1Wait:	5
+	Segment2X:	2518
+	Segment2Y:	2100
+	Segment2Range:	4
+	Segment2Wait:	8
+	DestX:	2518
+	DestY:	2100
+	DestRange:	4
+	DestWait:	6
+
+#	[1552]
+	MinuteGenerate:	1
+	MaxNumMob:	2
+	Leader:	Meio_Orc
+	RouteType:	2
+	StartX:	2524
+	StartY:	2100
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	2524
+	Segment1Y:	2100
+	Segment1Range:	4
+	Segment1Wait:	5
+	Segment2X:	2524
+	Segment2Y:	2100
+	Segment2Range:	4
+	Segment2Wait:	8
+	DestX:	2524
+	DestY:	2100
+	DestRange:	4
+	DestWait:	6
+
+#	[1553]
+	MinuteGenerate:	1
+	MaxNumMob:	2
+	Leader:	Meio_Orc
+	RouteType:	2
+	StartX:	2518
+	StartY:	2092
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	2518
+	Segment1Y:	2092
+	Segment1Range:	4
+	Segment1Wait:	5
+	Segment2X:	2518
+	Segment2Y:	2092
+	Segment2Range:	4
+	Segment2Wait:	8
+	DestX:	2518
+	DestY:	2092
+	DestRange:	4
+	DestWait:	6
+
+#	[1554]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	Meio_Orc
+	RouteType:	2
+	StartX:	2524
+	StartY:	2092
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	2524
+	Segment1Y:	2092
+	Segment1Range:	4
+	Segment1Wait:	5
+	Segment2X:	2524
+	Segment2Y:	2092
+	Segment2Range:	4
+	Segment2Wait:	8
+	DestX:	2524
+	DestY:	2092
+	DestRange:	4
+	DestWait:	6
+
+#	[1555]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Meio_Orc
+	Follower:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2530
+	StartY:	2053
+	StartRange:	6
+	StartWait:	9
+	Segment1X:	2530
+	Segment1Y:	2053
+	Segment1Range:	6
+	Segment1Wait:	5
+	Segment2X:	2530
+	Segment2Y:	2053
+	Segment2Range:	6
+	Segment2Wait:	8
+	DestX:	2530
+	DestY:	2053
+	DestRange:	6
+	DestWait:	6
+
+#	[1556]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Meio_Orc
+	Follower:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2530
+	StartY:	2063
+	StartRange:	6
+	StartWait:	9
+	Segment1X:	2530
+	Segment1Y:	2063
+	Segment1Range:	6
+	Segment1Wait:	5
+	Segment2X:	2530
+	Segment2Y:	2063
+	Segment2Range:	6
+	Segment2Wait:	8
+	DestX:	2530
+	DestY:	2063
+	DestRange:	6
+	DestWait:	6
+
+#	[1557]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Meio_Orc
+	Follower:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2536
+	StartY:	2053
+	StartRange:	6
+	StartWait:	9
+	Segment1X:	2536
+	Segment1Y:	2053
+	Segment1Range:	6
+	Segment1Wait:	5
+	Segment2X:	2536
+	Segment2Y:	2053
+	Segment2Range:	6
+	Segment2Wait:	8
+	DestX:	2536
+	DestY:	2053
+	DestRange:	6
+	DestWait:	6
+
+#	[1558]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	Troll
+	RouteType:	2
+	StartX:	2536
+	StartY:	2063
+	StartRange:	6
+	StartWait:	9
+	Segment1X:	2536
+	Segment1Y:	2063
+	Segment1Range:	6
+	Segment1Wait:	5
+	Segment2X:	2536
+	Segment2Y:	2063
+	Segment2Range:	6
+	Segment2Wait:	8
+	DestX:	2536
+	DestY:	2063
+	DestRange:	6
+	DestWait:	6
+
+#	[1559]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Meio_Orc
+	Follower:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2540
+	StartY:	2074
+	StartRange:	6
+	StartWait:	9
+	Segment1X:	2540
+	Segment1Y:	2074
+	Segment1Range:	6
+	Segment1Wait:	5
+	Segment2X:	2540
+	Segment2Y:	2074
+	Segment2Range:	6
+	Segment2Wait:	8
+	DestX:	2540
+	DestY:	2074
+	DestRange:	6
+	DestWait:	6
+
+#	[1560]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Meio_Orc
+	Follower:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2540
+	StartY:	2084
+	StartRange:	6
+	StartWait:	9
+	Segment1X:	2540
+	Segment1Y:	2084
+	Segment1Range:	6
+	Segment1Wait:	5
+	Segment2X:	2540
+	Segment2Y:	2084
+	Segment2Range:	6
+	Segment2Wait:	8
+	DestX:	2540
+	DestY:	2084
+	DestRange:	6
+	DestWait:	6
+
+#	[1561]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	Troll
+	RouteType:	2
+	StartX:	2540
+	StartY:	2094
+	StartRange:	6
+	StartWait:	9
+	Segment1X:	2540
+	Segment1Y:	2094
+	Segment1Range:	6
+	Segment1Wait:	5
+	Segment2X:	2540
+	Segment2Y:	2094
+	Segment2Range:	6
+	Segment2Wait:	8
+	DestX:	2540
+	DestY:	2094
+	DestRange:	6
+	DestWait:	6
+
+#	[1562]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Meio_Orc
+	Follower:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2550
+	StartY:	2074
+	StartRange:	6
+	StartWait:	9
+	Segment1X:	2550
+	Segment1Y:	2074
+	Segment1Range:	6
+	Segment1Wait:	5
+	Segment2X:	2550
+	Segment2Y:	2074
+	Segment2Range:	6
+	Segment2Wait:	8
+	DestX:	2550
+	DestY:	2074
+	DestRange:	6
+	DestWait:	6
+
+#	[1563]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Meio_Orc
+	Follower:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2550
+	StartY:	2084
+	StartRange:	6
+	StartWait:	9
+	Segment1X:	2550
+	Segment1Y:	2084
+	Segment1Range:	6
+	Segment1Wait:	5
+	Segment2X:	2550
+	Segment2Y:	2084
+	Segment2Range:	6
+	Segment2Wait:	8
+	DestX:	2550
+	DestY:	2084
+	DestRange:	6
+	DestWait:	6
+
+#	[1564]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Meio_Orc
+	Follower:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2550
+	StartY:	2094
+	StartRange:	6
+	StartWait:	9
+	Segment1X:	2550
+	Segment1Y:	2094
+	Segment1Range:	6
+	Segment1Wait:	5
+	Segment2X:	2550
+	Segment2Y:	2094
+	Segment2Range:	6
+	Segment2Wait:	8
+	DestX:	2550
+	DestY:	2094
+	DestRange:	6
+	DestWait:	6
+
+#	[1565]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Meio_Orc
+	Follower:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2553
+	StartY:	2104
+	StartRange:	6
+	StartWait:	9
+	Segment1X:	2553
+	Segment1Y:	2104
+	Segment1Range:	6
+	Segment1Wait:	5
+	Segment2X:	2553
+	Segment2Y:	2104
+	Segment2Range:	6
+	Segment2Wait:	8
+	DestX:	2553
+	DestY:	2104
+	DestRange:	6
+	DestWait:	6
+
+#	[1566]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Meio_Orc
+	Follower:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2553
+	StartY:	2114
+	StartRange:	6
+	StartWait:	9
+	Segment1X:	2553
+	Segment1Y:	2114
+	Segment1Range:	6
+	Segment1Wait:	5
+	Segment2X:	2553
+	Segment2Y:	2114
+	Segment2Range:	6
+	Segment2Wait:	8
+	DestX:	2553
+	DestY:	2114
+	DestRange:	6
+	DestWait:	6
+
+#	[1567]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Meio_Orc
+	Follower:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2553
+	StartY:	2124
+	StartRange:	6
+	StartWait:	9
+	Segment1X:	2553
+	Segment1Y:	2124
+	Segment1Range:	6
+	Segment1Wait:	5
+	Segment2X:	2553
+	Segment2Y:	2124
+	Segment2Range:	6
+	Segment2Wait:	8
+	DestX:	2553
+	DestY:	2124
+	DestRange:	6
+	DestWait:	6
+
+#	[1568]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Meio_Orc
+	Follower:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2553
+	StartY:	2134
+	StartRange:	6
+	StartWait:	9
+	Segment1X:	2553
+	Segment1Y:	2134
+	Segment1Range:	6
+	Segment1Wait:	5
+	Segment2X:	2553
+	Segment2Y:	2134
+	Segment2Range:	6
+	Segment2Wait:	8
+	DestX:	2553
+	DestY:	2134
+	DestRange:	6
+	DestWait:	6
+
+#	[1569]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Meio_Orc
+	Follower:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2553
+	StartY:	2144
+	StartRange:	6
+	StartWait:	9
+	Segment1X:	2553
+	Segment1Y:	2144
+	Segment1Range:	6
+	Segment1Wait:	5
+	Segment2X:	2553
+	Segment2Y:	2144
+	Segment2Range:	6
+	Segment2Wait:	8
+	DestX:	2553
+	DestY:	2144
+	DestRange:	6
+	DestWait:	6
+
+// Lizard population from source groups 4183-4201.
+// Use these groups in place of the corresponding main-file groups when combining the files.
+
+// Lizard | (2326, 2190) | no3016 (Map 4 )
+#	[4183]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	Leader:	Lizard
+	RouteType:	2
+	StartX:	2326
+	StartY:	2190
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2326
+	Segment1Y:	2190
+	Segment1Range:	1
+	Segment1Wait:	8
+	Segment2X:	2326
+	Segment2Y:	2190
+	Segment2Range:	1
+	Segment2Wait:	7
+	DestX:	2326
+	DestY:	2190
+	DestRange:	1
+	DestWait:	5
+
+// Lizard | (2336, 2190) | no3017 (Map 4 )
+#	[4184]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	Leader:	Lizard
+	RouteType:	2
+	StartX:	2336
+	StartY:	2190
+	StartRange:	3
+	StartWait:	9
+	Segment1X:	2336
+	Segment1Y:	2190
+	Segment1Range:	3
+	Segment1Wait:	8
+	Segment2X:	2336
+	Segment2Y:	2190
+	Segment2Range:	3
+	Segment2Wait:	7
+	DestX:	2336
+	DestY:	2190
+	DestRange:	3
+	DestWait:	5
+
+// Lizard | (2353, 2190) | no3018 (Map 4 )
+#	[4185]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	Leader:	Lizard
+	RouteType:	2
+	StartX:	2353
+	StartY:	2190
+	StartRange:	3
+	StartWait:	9
+	Segment1X:	2353
+	Segment1Y:	2190
+	Segment1Range:	3
+	Segment1Wait:	8
+	Segment2X:	2353
+	Segment2Y:	2190
+	Segment2Range:	3
+	Segment2Wait:	7
+	DestX:	2353
+	DestY:	2190
+	DestRange:	3
+	DestWait:	5
+
+// Lizard | (2358, 2190) | no3019 (Map 4 )
+#	[4186]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	Leader:	Lizard
+	RouteType:	2
+	StartX:	2358
+	StartY:	2190
+	StartRange:	3
+	StartWait:	9
+	Segment1X:	2358
+	Segment1Y:	2190
+	Segment1Range:	3
+	Segment1Wait:	8
+	Segment2X:	2358
+	Segment2Y:	2190
+	Segment2Range:	3
+	Segment2Wait:	7
+	DestX:	2358
+	DestY:	2190
+	DestRange:	3
+	DestWait:	5
+
+// Lizard | (2366, 2190) | no3020 (Map 4 )
+#	[4187]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	Leader:	Lizard
+	RouteType:	2
+	StartX:	2366
+	StartY:	2190
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2366
+	Segment1Y:	2190
+	Segment1Range:	1
+	Segment1Wait:	8
+	Segment2X:	2366
+	Segment2Y:	2190
+	Segment2Range:	1
+	Segment2Wait:	7
+	DestX:	2366
+	DestY:	2190
+	DestRange:	1
+	DestWait:	5
+
+// Lizard | (2374, 2190) | no3021 (Map 4 )
+#	[4188]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	Leader:	Lizard
+	RouteType:	2
+	StartX:	2374
+	StartY:	2190
+	StartRange:	3
+	StartWait:	9
+	Segment1X:	2374
+	Segment1Y:	2190
+	Segment1Range:	3
+	Segment1Wait:	8
+	Segment2X:	2374
+	Segment2Y:	2190
+	Segment2Range:	3
+	Segment2Wait:	7
+	DestX:	2374
+	DestY:	2190
+	DestRange:	3
+	DestWait:	5
+
+// Lizard | (2382, 2190) | no3022 (Map 4 )
+#	[4189]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	Leader:	Lizard
+	RouteType:	2
+	StartX:	2382
+	StartY:	2190
+	StartRange:	3
+	StartWait:	9
+	Segment1X:	2382
+	Segment1Y:	2190
+	Segment1Range:	3
+	Segment1Wait:	8
+	Segment2X:	2382
+	Segment2Y:	2190
+	Segment2Range:	3
+	Segment2Wait:	7
+	DestX:	2382
+	DestY:	2190
+	DestRange:	3
+	DestWait:	5
+
+// Lizard | (2389, 2190) | no3023 (Map 4 )
+#	[4190]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	Leader:	Lizard
+	RouteType:	2
+	StartX:	2389
+	StartY:	2190
+	StartRange:	3
+	StartWait:	9
+	Segment1X:	2389
+	Segment1Y:	2190
+	Segment1Range:	3
+	Segment1Wait:	8
+	Segment2X:	2389
+	Segment2Y:	2190
+	Segment2Range:	3
+	Segment2Wait:	7
+	DestX:	2389
+	DestY:	2190
+	DestRange:	3
+	DestWait:	5
+
+// Lizard | (2403, 2190) | no3024 (Map 4 )
+#	[4191]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	Leader:	Lizard
+	RouteType:	2
+	StartX:	2403
+	StartY:	2190
+	StartRange:	3
+	StartWait:	9
+	Segment1X:	2403
+	Segment1Y:	2190
+	Segment1Range:	3
+	Segment1Wait:	8
+	Segment2X:	2403
+	Segment2Y:	2190
+	Segment2Range:	3
+	Segment2Wait:	7
+	DestX:	2403
+	DestY:	2190
+	DestRange:	3
+	DestWait:	5
+
+// Lizard | (2326, 2198) | no3025 (Map 4 )
+#	[4192]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	Leader:	Lizard
+	RouteType:	2
+	StartX:	2326
+	StartY:	2198
+	StartRange:	3
+	StartWait:	9
+	Segment1X:	2326
+	Segment1Y:	2198
+	Segment1Range:	3
+	Segment1Wait:	8
+	Segment2X:	2326
+	Segment2Y:	2198
+	Segment2Range:	3
+	Segment2Wait:	7
+	DestX:	2326
+	DestY:	2198
+	DestRange:	3
+	DestWait:	5
+
+// Lizard | (2336, 2198) | no3026 (Map 4 )
+#	[4193]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	Leader:	Lizard
+	RouteType:	2
+	StartX:	2336
+	StartY:	2198
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2336
+	Segment1Y:	2198
+	Segment1Range:	1
+	Segment1Wait:	8
+	Segment2X:	2336
+	Segment2Y:	2198
+	Segment2Range:	1
+	Segment2Wait:	7
+	DestX:	2336
+	DestY:	2198
+	DestRange:	1
+	DestWait:	5
+
+// Lizard | (2353, 2198) | no3027 (Map 4 )
+#	[4194]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	Leader:	Lizard
+	RouteType:	2
+	StartX:	2353
+	StartY:	2198
+	StartRange:	3
+	StartWait:	9
+	Segment1X:	2353
+	Segment1Y:	2198
+	Segment1Range:	3
+	Segment1Wait:	8
+	Segment2X:	2353
+	Segment2Y:	2198
+	Segment2Range:	3
+	Segment2Wait:	7
+	DestX:	2353
+	DestY:	2198
+	DestRange:	3
+	DestWait:	5
+
+// Lizard | (2358, 2198) | no3028 (Map 4 )
+#	[4195]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	Leader:	Lizard
+	RouteType:	2
+	StartX:	2358
+	StartY:	2198
+	StartRange:	3
+	StartWait:	9
+	Segment1X:	2358
+	Segment1Y:	2198
+	Segment1Range:	3
+	Segment1Wait:	8
+	Segment2X:	2358
+	Segment2Y:	2198
+	Segment2Range:	3
+	Segment2Wait:	7
+	DestX:	2358
+	DestY:	2198
+	DestRange:	3
+	DestWait:	5
+
+// Lizard | (2366, 2198) | no3029 (Map 4 )
+#	[4196]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	Leader:	Lizard
+	RouteType:	2
+	StartX:	2366
+	StartY:	2198
+	StartRange:	3
+	StartWait:	9
+	Segment1X:	2366
+	Segment1Y:	2198
+	Segment1Range:	3
+	Segment1Wait:	8
+	Segment2X:	2366
+	Segment2Y:	2198
+	Segment2Range:	3
+	Segment2Wait:	7
+	DestX:	2366
+	DestY:	2198
+	DestRange:	3
+	DestWait:	5
+
+// Lizard | (2374, 2198) | no3030 (Map 4 )
+#	[4197]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	Leader:	Lizard
+	RouteType:	2
+	StartX:	2374
+	StartY:	2198
+	StartRange:	3
+	StartWait:	9
+	Segment1X:	2374
+	Segment1Y:	2198
+	Segment1Range:	3
+	Segment1Wait:	8
+	Segment2X:	2374
+	Segment2Y:	2198
+	Segment2Range:	3
+	Segment2Wait:	7
+	DestX:	2374
+	DestY:	2198
+	DestRange:	3
+	DestWait:	5
+
+// Lizard | (2382, 2198) | no3031 (Map 4 )
+#	[4198]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	Leader:	Lizard
+	RouteType:	2
+	StartX:	2382
+	StartY:	2198
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	2382
+	Segment1Y:	2198
+	Segment1Range:	2
+	Segment1Wait:	8
+	Segment2X:	2382
+	Segment2Y:	2198
+	Segment2Range:	2
+	Segment2Wait:	7
+	DestX:	2382
+	DestY:	2198
+	DestRange:	2
+	DestWait:	5
+
+// Lizard | (2389, 2198) | no3032 (Map 4 )
+#	[4199]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	Leader:	Lizard
+	RouteType:	2
+	StartX:	2389
+	StartY:	2198
+	StartRange:	3
+	StartWait:	9
+	Segment1X:	2389
+	Segment1Y:	2198
+	Segment1Range:	3
+	Segment1Wait:	8
+	Segment2X:	2389
+	Segment2Y:	2198
+	Segment2Range:	3
+	Segment2Wait:	7
+	DestX:	2389
+	DestY:	2198
+	DestRange:	3
+	DestWait:	5
+
+// Lizard | (2403, 2197) | no3033 (Map 4 )
+#	[4200]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	Leader:	Lizard
+	RouteType:	2
+	StartX:	2403
+	StartY:	2197
+	StartWait:	9
+	Segment1X:	2402
+	Segment1Y:	2197
+	Segment1Wait:	8
+	Segment2X:	2400
+	Segment2Y:	2197
+	Segment2Wait:	7
+	DestX:	2403
+	DestY:	2197
+	DestWait:	5
+
+// Lizard | (2412, 2198) | no3034 (Map 4 )
+#	[4201]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	Leader:	Lizard
+	RouteType:	2
+	StartX:	2412
+	StartY:	2198
+	StartRange:	3
+	StartWait:	9
+	Segment1X:	2412
+	Segment1Y:	2198
+	Segment1Range:	3
+	Segment1Wait:	8
+	Segment2X:	2412
+	Segment2Y:	2198
+	Segment2Range:	3
+	Segment2Wait:	7
+	DestX:	2412
+	DestY:	2198
+	DestRange:	3
+	DestWait:	5

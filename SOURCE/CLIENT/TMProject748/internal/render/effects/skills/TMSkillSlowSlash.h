@@ -1,5 +1,7 @@
 #pragma once
 
+#include <optional>
+
 #include "TMEffect.h"
 
 class TMObject;
@@ -23,7 +25,7 @@ public:
     TMVector3 m_vecTargetPos;
     unsigned int m_dwStartTime;
     unsigned int m_dwLifeTime;
-    unsigned int m_dwLastTime;
+    std::optional<unsigned int> m_lastEmission;
     int m_nType;
     int m_nTextureIndex;
 };

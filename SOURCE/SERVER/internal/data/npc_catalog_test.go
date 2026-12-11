@@ -35,6 +35,45 @@ func TestNPCCatalogResolvesBothChannelGenerators(t *testing.T) {
 	}
 }
 
+func TestPublicMonsterDisplayNames(t *testing.T) {
+	npcs, err := LoadNPCs("../../data/npcs")
+	if err != nil {
+		t.Fatal(err)
+	}
+	byName := make(map[string]model.NPCDef, len(npcs))
+	for _, npc := range npcs {
+		byName[npc.Name] = npc
+	}
+	groups, err := LoadChannelNPCGener("../../data/spawns/NPCGener.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, group := range groups {
+		if !group.Enabled {
+			continue
+		}
+		for _, template := range []string{group.Leader, group.Follower} {
+			npc := byName[template]
+			if !npc.IsMonster() {
+				continue
+			}
+			visible := npc.VisibleName()
+			if strings.ContainsAny(visible, "@0123456789") || strings.HasSuffix(visible, "_") {
+				t.Errorf("group %d monster %q exposes template markers in %q", group.Label, template, visible)
+			}
+			if template == "Crill" || template == "Crill_" || template == "Krill_" {
+				t.Errorf("group %d uses %q instead of the shared Krill template", group.Label, template)
+			}
+		}
+	}
+	for _, template := range []string{"Orc_Medico", "Orc_Medico_", "OrcShaman", "OrcShaman_", "OrcShaman@", "Orc_Medico__"} {
+		npc := byName[template]
+		if npc.VisibleName() != "Orc Medico" {
+			t.Errorf("%q has label %q, want Orc Medico", template, npc.VisibleName())
+		}
+	}
+}
+
 func TestCloneNPCsSeparatesMutableChannelState(t *testing.T) {
 	selector := byte(1)
 	source := []model.NPCDef{{Name: "Shop", Score: &model.Score{MaxHP: 100},

@@ -2,14 +2,16 @@
 
 #include "SGrid.h"
 #include "../wire/QuotedSalePacket.h"
+#include <memory>
 
 class TMFieldScene;
 int WYD748_MerchantSalePrice(TMFieldScene* scene, const STRUCT_ITEM& item, unsigned int merchantID);
 bool WYD748_BuildQuotedSale(TMFieldScene* scene, const STRUCT_ITEM& item,
     unsigned int merchantID, int place, int slot, MSG_QuotedSale& packet);
 
-// Grid helpers shared by the SGrid*.cpp units. Defined in SGrid.cpp; private
-// to the grid control, not a general UI utility.
+// Helpers shared by the grid implementation units.
+std::unique_ptr<SGridControlItem> WYD748_CopyGridItem(
+	const STRUCT_ITEM& item, float x, float y);
 bool WYD748_ReplaceGridVisual(SGridControl* grid, SGridControlItem* replacement,
 	int x, int y, SGridControlItem*& previous);
 bool WYD748_IsValidItemIndex(const short itemIndex);

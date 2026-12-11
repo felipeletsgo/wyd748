@@ -55,9 +55,12 @@ func TestMortalBeginnerSpawnOnLoginAndRestart(t *testing.T) {
 			setPlayerCurHP(player.Char, 0)
 			player.DeadAt = time.Now().Add(-5 * time.Second)
 			world.onRestart(player.Session)
-			// Native DoRecall has no beginner override. Login remains separate.
-			if playerCurHP(player.Char) == 0 || !recallArea(boundCity).contains(player.X, player.Y) || store.saves != 1 {
-				t.Fatalf("restart state: HP=%d position=(%d,%d), saves=%d; expected bound city",
+			inReturnArea := recallArea(boundCity).contains(player.X, player.Y)
+			if tc.beginner {
+				inReturnArea = player.X == wantX && player.Y == wantY
+			}
+			if playerCurHP(player.Char) == 0 || !inReturnArea || store.saves != 1 {
+				t.Fatalf("unexpected restart state: HP=%d position=(%d,%d), saves=%d",
 					playerCurHP(player.Char), player.X, player.Y, store.saves)
 			}
 			if playerHomeCity(player.Char) != boundCity || player.Char.Score.Merchant != merchant ||
@@ -65,5 +68,17 @@ func TestMortalBeginnerSpawnOnLoginAndRestart(t *testing.T) {
 				t.Fatal("restart changed the bound city")
 			}
 		})
+	}
+}
+
+func TestLivingBeginnerRecallUsesBoundCity(t *testing.T) {
+	w, player, _ := handlerTestWorld(t)
+	const boundCity = 2
+	stageHomeCity(player.Char, boundCity)
+	if !newbieZoneEligible(player.Char) || playerCurHP(player.Char) == 0 {
+		t.Fatal("expected a living training-field character")
+	}
+	if !w.recallPlayer(player, "test city recall") || !recallArea(boundCity).contains(player.X, player.Y) {
+		t.Fatalf("living beginner recall moved to (%d,%d), expected bound city", player.X, player.Y)
 	}
 }

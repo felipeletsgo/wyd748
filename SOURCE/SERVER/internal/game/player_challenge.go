@@ -137,7 +137,6 @@ func (w *World) startPlayerChallenge(target, inviter *Player, mode uint32) strin
 	for p := range match.seats {
 		p.clearPlayerChallenge()
 		w.closeTradeContext(p, "player challenge")
-		w.removePlayerSummons(p.ID)
 		w.publishChallengeMove(p)
 		p.Session.Send(wire.MessagePanel(w.msgFor(p, "_WG_Player_Challenge_Accepted")))
 		p.Session.Send(wire.StandardParm(challengeTimerOpcode, 30000, uint32(challengeDuration/time.Second)))
@@ -166,10 +165,12 @@ func (w *World) challengeLanding(side int, used map[[2]uint16]bool) (uint16, uin
 }
 
 func (w *World) publishChallengeMove(p *Player) {
+	// The passive hatchling travels with its owner across the arena boundary.
+	w.removePlayerSummonsExcept(p.ID, w.findCriaPet(p.ID))
 	clearPublishedPlayerMove(p)
 	clearAirMove(p)
-	w.refreshPlayerVisibility(p)
-	w.sendToPlayerView(p, func() []byte { return wire.ActionStop(p.ID, p.X, p.Y) })
+	w.refreshPlayerWarpVisibility(p)
+	w.publishPlayerWarp(p)
 }
 
 func (w *World) challengePvP(a, b *Player) (allowed, handled bool) {
@@ -210,7 +211,6 @@ func (w *World) leavePlayerChallenge(p *Player, returnToOrigin bool) {
 		}
 		p.X, p.Y = x, y
 		w.syncPublicPosition(p)
-		w.removePlayerSummons(p.ID)
 		if playerCurHP(p.Char) == 0 {
 			setPlayerCurHP(p.Char, min(200, playerMaxHP(p.Char)))
 			p.DeadAt = time.Time{}

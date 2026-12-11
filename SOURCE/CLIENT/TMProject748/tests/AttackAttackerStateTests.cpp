@@ -1,13 +1,15 @@
 #include "../internal/application/AttackAttackerState.h"
 
 #include <cstdio>
+#include <initializer_list>
 
 namespace
 {
 struct FakeSwing
 {
     char m_cSForce = -7;
-    unsigned int m_dwStartTime = 0xDEADBEEFu;
+    unsigned int startTime = 0xDEADBEEFu;
+    void StartAttack(unsigned int now) { startTime = now; }
 };
 
 // Independent oracle copied from the original OnPacketAttack branches.
@@ -67,14 +69,16 @@ int RunAttackAttackerStateTests(int& checks)
 
     // Both, either and neither swing effects: each present effect gets the same
     // force and start time; an absent one is not dereferenced.
-    for (int mask = 0; mask < 4; ++mask) {
-        FakeSwing first, second;
-        attack_attacker::ApplySwing(mask & 1 ? &first : nullptr,
-            mask & 2 ? &second : nullptr, 4, 1234u);
-        check((first.m_cSForce == 4) == ((mask & 1) != 0), "first swing force applied only when present");
-        check((first.m_dwStartTime == 1234u) == ((mask & 1) != 0), "first swing time applied only when present");
-        check((second.m_cSForce == 4) == ((mask & 2) != 0), "second swing force applied only when present");
-        check((second.m_dwStartTime == 1234u) == ((mask & 2) != 0), "second swing time applied only when present");
+    for (const auto now : {0u, 1234u}) {
+        for (int mask = 0; mask < 4; ++mask) {
+            FakeSwing first, second;
+            attack_attacker::ApplySwing(mask & 1 ? &first : nullptr,
+                mask & 2 ? &second : nullptr, 4, now);
+            check((first.m_cSForce == 4) == ((mask & 1) != 0), "first swing force applied only when present");
+            check((first.startTime == now) == ((mask & 1) != 0), "first swing time applied only when present");
+            check((second.m_cSForce == 4) == ((mask & 2) != 0), "second swing force applied only when present");
+            check((second.startTime == now) == ((mask & 2) != 0), "second swing time applied only when present");
+        }
     }
 
     const char flags[]{-1, 0, 1, 2};

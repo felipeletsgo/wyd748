@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "TMSkillThunderBolt.h"
+#include "EffectTiming.h"
 #include "TMGlobal.h"
 #include "TMEffectBillBoard.h"
 #include "TMSkillPoison.h"
@@ -64,7 +65,7 @@ int TMSkillThunderBolt::FrameMove(unsigned int dwServerTime)
 	if (!UpdateVisibility())
 		return 0;
 
-	if (((float)(dwServerTime - m_dwStartTime) / (float)m_dwLifeTime) > 1.0f)
+	if (effect_timing::LifetimeExceeded(dwServerTime, m_dwStartTime, m_dwLifeTime))
 		g_pObjectManager->DeleteObject(this);
 
 	return 1;

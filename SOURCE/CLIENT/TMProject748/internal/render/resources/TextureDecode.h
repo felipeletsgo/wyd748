@@ -18,6 +18,7 @@ struct Layout {
     DXGI_FORMAT format;
 };
 
+// Round up to a power of two. Return zero if the result does not fit.
 UINT DefaultExtent(UINT value);
 DXGI_FORMAT DefaultFormat(DXGI_FORMAT source);
 using LevelWriter = HRESULT (*)(void*, UINT, const DirectX::Image&);

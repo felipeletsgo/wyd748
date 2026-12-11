@@ -7,6 +7,16 @@
 
 namespace air_move_motion
 {
+enum class Phase
+{
+    Arrived,
+    Idle,
+    TakingOff,
+    Cruising,
+    Landing,
+    Finishing
+};
+
 constexpr float kReferenceFrameMilliseconds = 1000.0f / 30.0f;
 constexpr unsigned int kMaximumFrameDeltaMilliseconds = 100;
 
@@ -23,6 +33,11 @@ inline float FrameScale(unsigned int now, unsigned int previous)
 inline float ScaleStep(float step, float frameScale)
 {
     return step * frameScale;
+}
+
+inline float LandingHeight(float height, float terrainHeight, float step, float frameScale)
+{
+    return (std::max)(terrainHeight, height - ScaleStep(step, frameScale));
 }
 }
 

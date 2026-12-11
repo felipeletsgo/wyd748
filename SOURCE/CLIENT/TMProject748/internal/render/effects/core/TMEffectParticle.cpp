@@ -2,11 +2,11 @@
 #include "TMEffectParticle.h"
 #include "TMEffectBillBoard.h"
 #include "TMGlobal.h"
+#include "EffectTiming.h"
 
 TMEffectParticle::TMEffectParticle(TMVector3 vecPosition, int nType, int nCount, float fSize, unsigned int dwColor, int bRand, int nTextureIndex, float fRadius, int bBright, TMVector3 vecDir, unsigned int dwLifeTime)
 {
 	m_dwLifeTime = dwLifeTime;
-	m_fAngle = 0.0f;
 	m_vecPosition = vecPosition;
 	m_nType = nType;
 	m_dwStartTime = g_pTimerManager->GetServerTime();
@@ -61,7 +61,8 @@ TMEffectParticle::TMEffectParticle(TMVector3 vecPosition, int nType, int nCount,
 				WydMatrixRotationAxis(&matRot, (WydVECTOR3*)&vecDir, (((float)(rand() % 365) / 365.0f) * 3.1415927f) * 2.0f);
 				WydVec3TransformCoord((WydVECTOR3*)&pParticle->m_vecDir, &vecDir1, &matRot);
 				WydVec3Normalize((WydVECTOR3*)&pParticle->m_vecDir, (WydVECTOR3*)&pParticle->m_vecDir);
-				pParticle->m_fVel = (float)(rand() % 1000) * 0.001f;
+				// Keep the random sequence for the remaining particle properties.
+				(void)rand();
 				pParticle->m_dwLifeTime = dwLifeTime;
 				break;
 			}
@@ -108,11 +109,6 @@ TMEffectParticle::~TMEffectParticle()
 {
 }
 
-int TMEffectParticle::Render()
-{
-	return 1;
-}
-
 int TMEffectParticle::IsVisible()
 {
 	m_fRadius = 5.0f;
@@ -123,10 +119,7 @@ int TMEffectParticle::FrameMove(unsigned int dwServerTime)
 {
 	dwServerTime = g_pTimerManager->GetServerTime();
 	IsVisible();
-	if (m_dwLifeTime)
-	{
-		if ((static_cast<float>(dwServerTime - m_dwStartTime) / static_cast<float>(m_dwLifeTime)) > 1.0f)
-			g_pObjectManager->DeleteObject(this);
-	}
+	if (effect_timing::LifetimeExceeded(dwServerTime, m_dwStartTime, m_dwLifeTime))
+		g_pObjectManager->DeleteObject(this);
 	return 1;
 }

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "SceneCountdown.h"
+
 // Compatible CC extension: only schedules existing 7.48 item/attack intentions.
 namespace cc_mode
 {
@@ -83,19 +85,6 @@ namespace cc_mode
             ? 71 : skill;
     }
 
-    // Automatic casting repeats every frame. Without a mana gate it rebuilt a
-    // chat line and replayed the error sound per frame (and per candidate mob
-    // for area skills), which collapsed the frame rate.
-    constexpr unsigned int ManaWarningIntervalMs = 3000;
-
-    // Manual casts keep the native per-attempt warning; CC reports at most
-    // once per interval. Unsigned subtraction handles server tick wraparound.
-    constexpr bool ShouldReportInsufficientMana(bool automatic, bool reported,
-        unsigned int now, unsigned int last)
-    {
-        return !automatic || !reported || now - last >= ManaWarningIntervalMs;
-    }
-
     constexpr bool HasMana(long long cost, long long current)
     {
         return cost <= current;
@@ -113,7 +102,7 @@ namespace cc_mode
 
     constexpr int RemainingAffectUnits(int units, unsigned int now, unsigned int received)
     {
-        const long long elapsed = static_cast<long long>((now - received) / AffectUnitMs);
+        const long long elapsed = scene_countdown::Elapsed(now, received) / AffectUnitMs;
         return units > elapsed ? static_cast<int>(units - elapsed) : 0;
     }
 
@@ -124,6 +113,6 @@ namespace cc_mode
 
     constexpr bool BuffDelayDue(unsigned int now, unsigned int lastCast, unsigned int delay)
     {
-        return lastCast == 0 || now - lastCast >= delay;
+        return lastCast == 0 || scene_countdown::Elapsed(now, lastCast) >= delay;
     }
 }

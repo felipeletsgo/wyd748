@@ -33,7 +33,6 @@ public:
 	void ApplyAdapterQuirks(const adapter_quirks::Detected& quirks);
 
 	virtual int Initialize(HWND hWnd);			
-	virtual void Pause(bool bPause);
 	virtual ~D3DDevice();
 	
 	HRESULT DisplayErrorMsg(HRESULT hr, unsigned int dwType);
@@ -53,9 +52,9 @@ public:
 	static int m_bDxt;
 	int m_bG400;
 	bool m_bWindowed;
-	unsigned int m_dwScreenWidth;
-	unsigned int m_dwScreenHeight;
-	unsigned int m_dwBitCount;
+	unsigned int m_dwScreenWidth = 0;
+	unsigned int m_dwScreenHeight = 0;
+	unsigned int m_dwBitCount = 32;
 	int m_iVGAID;
 	HWND m_hWnd;
 	float m_fTime;
@@ -64,7 +63,7 @@ public:
 	int m_bSavage;
 	int m_bNVIDIA;
 	int m_bIntel;
-	int m_bTNT;
+	int m_bTNT = 0;
 
 	static int m_nMipMap;
 };

@@ -1,4 +1,5 @@
 #include "TextureUpload11.h"
+#include "DeviceRecovery11.h"
 #include "../FontMask.h"
 #include "../../application/TextureRegionCopy.h"
 
@@ -60,17 +61,19 @@ HRESULT Load(ID3D11Device* device, const void* bytes, UINT size, const Options& 
 }
 
 ScreenTexture11* GuildMark(ID3D11Device* device, DeviceResources11& resources,
-    CachedDeviceResource11<ScreenTexture11>& cache, const std::array<char, 632>& bitmap, UINT width, UINT height)
+    CachedDeviceResource11<ScreenTexture11>& cache, HRESULT& frameResult,
+    const std::array<char, 632>& bitmap, UINT width, UINT height)
 {
-    if (!device || bitmap[0] == 0) return nullptr;
+    if (!device || FAILED(frameResult) || bitmap[0] == 0) return nullptr;
     if (auto* texture = cache.Get()) return texture;
     auto texture = std::make_unique<ScreenTexture11>();
     Options options;
     options.width = width;
     options.height = height;
     options.format = DXGI_FORMAT_B8G8R8X8_UNORM;
-    if (FAILED(Load(device, bitmap.data(), static_cast<UINT>(bitmap.size()), options,
-        texture->view.GetAddressOf(), &texture->width, &texture->height))) return nullptr;
+    const HRESULT result = Load(device, bitmap.data(), static_cast<UINT>(bitmap.size()), options,
+        texture->view.GetAddressOf(), &texture->width, &texture->height);
+    if (FAILED(RecordUploadResult11(result, frameResult))) return nullptr;
     cache.Store(resources, std::move(texture));
     return cache.Get();
 }
@@ -106,8 +109,9 @@ bool CopyMinimapTile(const void* bytes, UINT size, std::uint32_t* atlas, int wid
 }
 
 ScreenTexture11* MinimapAtlas::Get(ID3D11Device* device, UINT width, UINT height, ULONGLONG now,
-    const std::array<int, 9>& tiles, const CopyTile& copy)
+    HRESULT& frameResult, const std::array<int, 9>& tiles, const CopyTile& copy)
 {
+    if (!device || !width || !height || FAILED(frameResult)) return nullptr;
     if (atlas_.width != width || atlas_.height != height) {
         *this = {};
         atlas_.width = width;
@@ -137,8 +141,10 @@ ScreenTexture11* MinimapAtlas::Get(ID3D11Device* device, UINT width, UINT height
             D3D11_SUBRESOURCE_DATA data{pixels_.data(), width * 4, 0};
             Microsoft::WRL::ComPtr<ID3D11Texture2D> texture;
             Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> view;
-            if (SUCCEEDED(device->CreateTexture2D(&desc, &data, texture.GetAddressOf())) &&
-                SUCCEEDED(device->CreateShaderResourceView(texture.Get(), nullptr, view.GetAddressOf()))) {
+            HRESULT result = device->CreateTexture2D(&desc, &data, texture.GetAddressOf());
+            if (SUCCEEDED(result))
+                result = device->CreateShaderResourceView(texture.Get(), nullptr, view.GetAddressOf());
+            if (SUCCEEDED(RecordUploadResult11(result, frameResult))) {
                 atlas_.view = std::move(view);
                 dirty_ = false;
             }
@@ -146,7 +152,7 @@ ScreenTexture11* MinimapAtlas::Get(ID3D11Device* device, UINT width, UINT height
         if (ready_.all() && !dirty_)
             std::vector<std::uint32_t>().swap(pixels_);
     }
-    return atlas_.view ? &atlas_ : nullptr;
+    return SUCCEEDED(frameResult) && atlas_.view ? &atlas_ : nullptr;
 }
 
 HRESULT FontMask::Update(ID3D11DeviceContext* context, const std::uint32_t* bitmap,

@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "TMSkillIceSpear.h"
+#include "EffectTiming.h"
 #include "TMShade.h"
 #include "TMGlobal.h"
 #include "TMUtil.h"
@@ -8,14 +9,13 @@
 #include "TMMesh.h"
 #include "../../d3d11/FrameRenderer11.h"
 
-TMSkillIceSpear::TMSkillIceSpear(TMVector3 vecStart, TMVector3 vecTarget, int nLevel, TMObject* pOwner) : 
+TMSkillIceSpear::TMSkillIceSpear(TMVector3 vecStart, TMVector3 vecTarget, int, TMObject* pOwner) :
 	TMEffect()
 {
     m_fAngle = 0.0f;
     m_fProgress = 0.0f;
     m_vecPosition = m_vecStartPos = vecStart;    
     m_vecTargetPos = vecTarget;
-    m_nLevel = nLevel;
     m_dwStartTime = g_pTimerManager->GetServerTime();
 
     GetSoundAndPlay(154, 0, 0);
@@ -93,7 +93,8 @@ int TMSkillIceSpear::FrameMove(unsigned int dwServerTime)
         return 0;
 
 
-    m_fProgress = (float)(dwServerTime - m_dwStartTime) / (float)m_dwLifeTime;
+    m_fProgress = static_cast<float>(effect_timing::ClampedAge(dwServerTime, m_dwStartTime)) /
+        static_cast<float>(m_dwLifeTime);
     if (m_fProgress > 0.5f && m_pOwner)
         m_pOwner = nullptr;
 

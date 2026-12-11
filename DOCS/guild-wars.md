@@ -135,9 +135,10 @@ Economic results do not depend on this queue.
 
 ## Tower war
 
+- Anyone can walk through the arena before, during, and after combat.
 - `/tower` admits a living kingdom 7/8 guild member in Erion's public space during
-  combat. Entry is at `(2450,1855)`.
-- In both multi-channel topologies, tower entry, combat and medals require the
+  combat. The command teleports to `(2450,1855)`.
+- In both multi-channel topologies, the command, tower combat and medals require the
   character and guild to hold the war channel's citizenship. The legacy
   single-channel mode keeps its existing rules.
 - The reward/combat arena spans reference bounds `(2476,1852)..(2545,1918)`, with the dedicated tower near
@@ -186,8 +187,11 @@ Economic results do not depend on this queue.
 
 The ordinary generator loader and respawner reserve the Noatum towers and
 the daily Thor tower. Reservation recognizes the imported names and the
-configured template at its event anchor. Rune Track's private towers and
-other ordinary actors retain their own population rules.
+configured template at its event anchor. At `(2507,1873)`, this includes
+`EndlessTower` from group `[1079]` and `Torre_de_Thor` from group `[1358]`.
+`MinuteGenerate: -1` permits a startup spawn for ordinary groups without a
+periodic respawn. The war controller alone creates the tower during combat.
+Rune Track's private towers and other actors retain their own population rules.
 
 War movement gates, combat exceptions, tower targeting and arena cleanup apply
 only to the public gameplay space. Private instance participants at the same
@@ -750,6 +754,7 @@ settlement (`0x55EAB0`). The local 7.48 content supplies the fixture positions.
   hazards and survivor scores. The 7.59 bodies are `0x5745D0` and
   `0x573A30`. The server uses the reference duel timeout for team modes,
   restores public return positions, and leaves CP and held EXP unchanged.
+  [Follower transport](server/operations.md#followers-during-teleport)
 - Modes 5v5 and 10v10 compare the highest rating among admitted supporting
   players. The two challenge principals do not contribute. An ordinary
   supporting player contributes their level. An advanced face contributes

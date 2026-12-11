@@ -1,7 +1,9 @@
 #pragma once
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
+#include <limits>
 #include <type_traits>
 
 // Bounds, timers and predicates of TMHuman and the entity helpers.
@@ -26,19 +28,38 @@ namespace human_timer
 
 namespace human_motion
 {
+    inline unsigned int PositiveMilliseconds(float interval)
+    {
+        constexpr auto maximum = (std::numeric_limits<unsigned int>::max)();
+        if (interval >= static_cast<float>(maximum))
+            return maximum;
+        return interval >= 1.0f ? static_cast<unsigned int>(interval) : 1u;
+    }
+
+    inline unsigned int TravelInterval(float maxSpeed, float milliseconds)
+    {
+        const float speed = maxSpeed > 0.0f ? maxSpeed : 1.0f;
+        return PositiveMilliseconds(milliseconds / speed);
+    }
+
     // Milliseconds per route cell. The legacy frame stopped the actor and
     // printed a debug notice when the speed made this zero.
     inline unsigned int UnitTime(float maxSpeed)
     {
-        if (!(maxSpeed > 0.0f))
-            return 1000;
-        const float unitTime = 1000.0f / maxSpeed;
-        return unitTime < 1.0f ? 1u : static_cast<unsigned int>(unitTime);
+        return TravelInterval(maxSpeed, 1000.0f);
     }
 }
 
 namespace human_animation
 {
+    // Keep the integer half-step before applying the visual scale.
+    inline unsigned int MovementQuarterMs(float base, float maxSpeed, float scale = 1.0f, float speedFactor = 1.0f)
+    {
+        const float speed = maxSpeed > 0.0f && std::isfinite(maxSpeed) ? maxSpeed : 1.0f;
+        const float halfStep = std::trunc((base - speed * speedFactor) * 0.5f);
+        return halfStep > 0.0f && scale > 0.0f ? human_motion::PositiveMilliseconds(halfStep * scale) : 1u;
+    }
+
     constexpr int kMotionCount = 28;   // ECMOTION_STAND01..ECMOTION_PUNEND per table half
     constexpr int kTableColumns = 56;  // dwAniTable/dwSpeed width, MAX_ANI_MOTION
     constexpr int kSkinTypes = 60;     // g_MobAniTable rows, MAX_ANI_TYPE
@@ -123,12 +144,6 @@ namespace human_equipment
     constexpr bool IsCirclet(int itemIndex)
     {
         return itemIndex >= 3500 && (itemIndex <= 3502 || itemIndex == 3507);
-    }
-
-    template <class T, std::size_t N>
-    constexpr T TableValue(const T (&table)[N], int index)
-    {
-        return index >= 0 && static_cast<std::size_t>(index) < N ? table[index] : T{};
     }
 }
 

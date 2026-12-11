@@ -1,11 +1,9 @@
 #include "pch.h"
-#include "TMShade.h"
 #include "TMEffectBillBoard.h"
 #include "TMGlobal.h"
 #include "TMObject.h"
 #include "TMHuman.h"
 #include "TMCamera.h"
-#include "EffectTiming.h"
 #include "EffectVisibility.h"
 #include "../../d3d11/FrameRenderer11.h"
 
@@ -18,7 +16,6 @@ TMEffectBillBoard::TMEffectBillBoard(int nTextureIndex, unsigned int dwLifeTime,
 {
 	m_fAxisAngle = 0.0f;
 	m_nParticleType = 0;
-	m_dwCreateTime = 0;
 	m_fProgress = 0.0f;
 	m_bFrameMove = 1;
 	m_dwLifeTime = dwLifeTime;
@@ -36,7 +33,6 @@ TMEffectBillBoard::TMEffectBillBoard(int nTextureIndex, unsigned int dwLifeTime,
 	m_bLookCam = 1;
 	m_bStickGround = 0;
 	m_pOwner = 0;
-	m_pLightMap = 0;
 	m_fParticleH = 1.0f;
 	m_fParticleV = 2.0f;
 	m_fCircleSpeed = 6.0f;
@@ -74,16 +70,6 @@ TMEffectBillBoard::TMEffectBillBoard(int nTextureIndex, unsigned int dwLifeTime,
 
 	m_nAnimationType = 0;
 	m_bIsinit = 0;
-}
-
-TMEffectBillBoard::~TMEffectBillBoard()
-{
-	if (m_pLightMap)
-	{
-		delete m_pLightMap;
-
-		m_pLightMap = nullptr;
-	}
 }
 
 int TMEffectBillBoard::IsVisible()
@@ -161,17 +147,9 @@ int TMEffectBillBoard::FrameMove(unsigned int dwServerTime)
 
 	dwServerTime = g_pTimerManager->GetServerTime();
 
-	if (!m_dwCreateTime)
-		m_dwCreateTime = dwServerTime;
-
-	int timespent = 0;
-
-	if (dwServerTime < m_dwCreateTime)
-		timespent = m_dwLifeTime;
-	else
-		timespent = dwServerTime - m_dwCreateTime;
-
-	if (m_dwLifeTime && static_cast<int>(m_dwLifeTime) <= timespent)
+	const auto age = m_ageClock.Advance(dwServerTime);
+	const auto timespent = static_cast<unsigned int>(age);
+	if (m_dwLifeTime && age >= m_dwLifeTime)
 	{
 		m_bIsinit = 0;
 		m_bVisible = 0;
@@ -372,11 +350,6 @@ int TMEffectBillBoard::FrameMove(unsigned int dwServerTime)
 				m_vecPosition.z = ((1.0f - m_fProgress) * m_vecStartPos.z) + (m_pOwner->m_vecPosition.y * m_fProgress);
 			}
 		}
-
-		if (m_pLightMap)
-		{
-			m_pLightMap->SetPosition(TMVector2{ m_vecPosition.x, m_vecPosition.z });
-		}
 	}
 	break;
 	case 9:
@@ -406,12 +379,6 @@ int TMEffectBillBoard::FrameMove(unsigned int dwServerTime)
 		else
 			m_vecPosition = m_vecStartPos + ((m_vecDir * m_fProgress) * 10.0f);
 		break;
-	case 13:
-		m_fRotAxisAngle = (m_fProgress * 0.1f) * 3.1415927f;
-		break;
-	case 14:
-		m_fRotAxisAngle = (-m_fProgress * 0.1f) * 3.1415927f;
-		break;
 	case 15:
 	{
 		auto fSin = sinf((((float)(timespent % 2000) / 2000.0f) * 3.1415927f) * 2.0f);
@@ -431,6 +398,7 @@ int TMEffectBillBoard::FrameMove(unsigned int dwServerTime)
 	{
 		WydMATRIX matTrans{};
 		WydMATRIX matScale{};
+		const auto fElapsed = static_cast<float>(timespent);
 
 		if (m_bLookCam == 1)
 		{
@@ -441,9 +409,9 @@ int TMEffectBillBoard::FrameMove(unsigned int dwServerTime)
 
 			if (m_dwLifeTime)
 			{
-				vecScale.x = ((float)(dwServerTime - m_dwCreateTime) * m_fScaleVelX) + m_vecScale.x;
-				vecScale.y = ((float)(dwServerTime - m_dwCreateTime) * m_fScaleVelY) + m_vecScale.y;
-				vecScale.z = ((float)(dwServerTime - m_dwCreateTime) * m_fScaleVelZ) + m_vecScale.z;
+				vecScale.x = (fElapsed * m_fScaleVelX) + m_vecScale.x;
+				vecScale.y = (fElapsed * m_fScaleVelY) + m_vecScale.y;
+				vecScale.z = (fElapsed * m_fScaleVelZ) + m_vecScale.z;
 			}
 
 			if (m_nAnimationType == 1)
@@ -501,10 +469,7 @@ int TMEffectBillBoard::FrameMove(unsigned int dwServerTime)
 				WydMatrixTranslation(&matTrans, m_vecPosition.x, m_vecPosition.y, m_vecPosition.z);
 
 			if (!m_nAnimationType)
-			{
-				WydMatrixRotationX(&m_matEffect, fAngle);
 				WydMatrixRotationYawPitchRoll(&m_matEffect, (1.5707964f - fHAngle), fAngle, m_fAxisAngle);
-			}
 
 			WydMatrixMultiply(&m_matEffect, &m_matEffect, &matScale);
 			WydMatrixMultiply(&m_matEffect, &m_matEffect, &matTrans);
@@ -515,9 +480,6 @@ int TMEffectBillBoard::FrameMove(unsigned int dwServerTime)
 
 			if (m_dwLifeTime)
 			{
-				// Subtract the ticks before the float conversion: absolute
-				// ticks lose whole milliseconds after hours of uptime.
-				const float fElapsed = effect_timing::ElapsedFloat(dwServerTime, m_dwCreateTime);
 				vecScale.x = (fElapsed * m_fScaleVelX) + m_vecScale.x;
 				vecScale.y = (fElapsed * m_fScaleVelY) + m_vecScale.y;
 				vecScale.z = (fElapsed * m_fScaleVelZ) + m_vecScale.z;
@@ -533,11 +495,11 @@ int TMEffectBillBoard::FrameMove(unsigned int dwServerTime)
 
 			WydMatrixRotationY(&m_matEffect, m_fAxisAngle);
 
-			if (m_nParticleType == 14 || m_nParticleType == 15)
+			if (m_nParticleType == 14)
 			{
 				WydMATRIX matAxisRot{};
-
-				WydMatrixRotationAxis(&matAxisRot, (WydVECTOR3*)&m_vecRotAxis, m_fRotAxisAngle);
+				const float rotation = (-m_fProgress * 0.1f) * 3.1415927f;
+				WydMatrixRotationAxis(&matAxisRot, (WydVECTOR3*)&m_vecRotAxis, rotation);
 				WydMatrixMultiply(&m_matEffect, &m_matEffect, &matAxisRot);
 			}
 
@@ -552,24 +514,4 @@ int TMEffectBillBoard::FrameMove(unsigned int dwServerTime)
 void TMEffectBillBoard::SetLifeTime(unsigned int dwLifeTime)
 {
 	m_dwLifeTime = dwLifeTime;
-}
-
-void TMEffectBillBoard::SetLightMap(unsigned int dwColor, int nSize)
-{
-	if (m_pLightMap)
-	{
-		delete m_pLightMap;
-
-		m_pLightMap = nullptr;
-	}
-
-	m_pLightMap = new TMShade(nSize, 7, 1.0f);
-
-	if (m_pLightMap)
-	{
-		m_pLightMap->SetColor(dwColor);
-		m_pLightMap->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
-
-		g_pCurrentScene->m_pEffectContainer->AddChild(static_cast<TreeNode*>(m_pLightMap));
-	}
 }

@@ -56,5 +56,4 @@ public:
     int m_nPosX;
     int m_nPosY;
     int m_UsedFont;
-    int m_FontSize;
 };

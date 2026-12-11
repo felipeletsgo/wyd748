@@ -6,6 +6,7 @@
 #include "Structures.h"
 #include "Basedef.h"
 #include "TMFont2.h"
+#include <optional>
 
 enum class TMEGRIDTYPE
 {
@@ -34,13 +35,9 @@ enum class TMEGRIDTYPE
     GRID_QUICKSLOAT5 = 22,
     GRID_DELETE = 23,
     GRID_ITEMMIXRESULT = 24,
-    GRID_ITEMMIXNEED = 25,
-    GRID_MISSION_RESULT = 26,
-    GRID_MISSION_NEED = 27,
-    GRID_MISSION_NEEDLIST = 28,
 };
 
-static int g_pItemGridXY[8][2] =
+inline constexpr int g_pItemGridXY[8][2] =
 {
   { 1, 1 },
   { 1, 2 },
@@ -85,7 +82,6 @@ public:
     void UpdateDescPanelHeight();
     int TradeItem(int nCellX, int nCellY);
     int SellItem(int nCellX, int nCellY, unsigned int dwFlags, unsigned int wParam);
-    int SellItem2();
     void SwapItem(int nCellX, int nCellY, int nCellVWidth, int nCellVHeight, STRUCT_ITEM* pItem);
     int MouseOver(int nCellX, int nCellY, int bPtInRect);
     void RButton(int nCellX, int nCellY, int bPtInRect);
@@ -100,23 +96,15 @@ public:
     int m_nRowGridCount;
     int m_nColumnGridCount;
     int* m_pbFilled;
-    GeomControl* m_GCGrid;
-    int m_bDrawGrid;
     int m_nNumItem;
     SGridControlItem* m_pItemList[128];
     TMEGRIDTYPE m_eGridType;
     unsigned int m_dwMerchantID;
-    unsigned int m_dwLastBuyTime;
     GeomControl m_GCEnable;
     unsigned int m_dwEnableColor;
     IVector2 m_vecPickupedPos;
     IVector2 m_vecPickupedSize;
     int m_nTradeMoney;
-    unsigned int m_dwLastSortTime;
-    int _nCellX;
-    int _nCellY;
-    unsigned int _dwFlags;
-    unsigned int _wParam;
 
 public:
     static inline short m_sLastMouseOverIndex{-1};
@@ -126,6 +114,7 @@ public:
     static char* m_szParamString[49];
 
 private:
+	std::optional<unsigned int> m_lastBuyTime;
 	short GetEquipmentDropSlot(SGridControlItem& item);
 	// Helpers extracted from SGridControl::RButton.
 	ExtractedFlow RButtonUseItemType11Or13(int& nCellX, int& nCellY, int& nType, const short& nativeCarryPos, TMFieldScene*& pFScene, SGridControlItem*& pItem, TMHuman*& pMyHuman);
@@ -144,7 +133,6 @@ private:
 	ExtractedFlow SellItemOnShop(TMFieldScene*& pScene, int& extractedResult);
 	ExtractedFlow SellItemOnSkillBelt(int& nCellX, int& nCellY, TMFieldScene*& pScene, int& extractedResult);
 	ExtractedFlow SellItemOnOtherGrid(int& nCellX, int& nCellY, unsigned int& dwFlags, unsigned int& wParam, TMFieldScene*& pScene, int& extractedResult);
-	// Helpers extracted from SGridControl::RButton.
 	// Helpers extracted from SGridControl::TradeItem.
 	int TradeItemOnTradeInv(int& nCellX, int& nCellY, TMFieldScene*& pFScene);
 	int TradeItemOnTradeInv2(int& nCellX, int& nCellY, TMFieldScene*& pFScene);
@@ -166,9 +154,6 @@ public:
     SGridControlItem(SGridControl* pParent, STRUCT_ITEM* pItem, float inX, float inY);
     ~SGridControlItem();
 
-    virtual void SelectThis(int bSelect);
-    virtual int IsSelect();
-    virtual SGridControl* GetGridControl();
     virtual void SetGridControl(SGridControl* pGridControl);
     virtual STRUCT_ITEM* GetItem();
 
@@ -185,7 +170,6 @@ public:
     int m_nCellIndexY;
     int m_nCellWidth;
     int m_nCellHeight;
-    int m_bSelect;
     SGridControl* m_pGridControl;
     GeomControl m_GCEnable;
     GeomControl m_GCText;

@@ -1,16 +1,16 @@
 #include "pch.h"
 #include <algorithm>
-#include "TMEffectBillBoard3.h"
 #include "TMShade.h"
 #include "TMGlobal.h"
 #include "TMGround.h"
 #include "../../../application/ShadeGrid.h"
 #include "EffectGuards.h"
+#include "EffectTiming.h"
 #include <limits>
 #include <memory>
 #include "../../d3d11/FrameRenderer11.h"
 
-TMShade::TMShade(int nGridNum, int nTextureIndex, float fScale)
+TMShade::TMShade(int nGridNum, int nTextureIndex, float)
 	: TMEffect()
 {
     nGridNum = shade_grid::BoundedSize(nGridNum);
@@ -35,11 +35,7 @@ TMShade::TMShade(int nGridNum, int nTextureIndex, float fScale)
     m_efAlphaType = EEFFECT_ALPHATYPE::EF_DEFAULT;
     m_bFI = 1;
     m_bShow = 1;
-    m_fScale = fScale;
     m_nTextureIndex = nTextureIndex;
-
-    if (m_wpIndex)
-        memset(m_wpIndex, 0, sizeof(unsigned short) * m_nIndexNum);
 
     if (m_wpIndex)
     {
@@ -248,13 +244,20 @@ int TMShade::FrameMove(unsigned int dwServerTime)
     if (!m_pVertex)
         return 0;
 
-    dwServerTime = g_pTimerManager->GetServerTime();
-    if (m_dwLifeTime && m_dwLifeTime < dwServerTime - m_dwCreateTime)
-        g_pObjectManager->DeleteObject(this);
-
     if (m_dwLifeTime)
     {
-        float fProgress = (float)(dwServerTime - m_dwCreateTime) / (float)m_dwLifeTime;
+        if (g_pTimerManager)
+            dwServerTime = g_pTimerManager->GetServerTime();
+        if (!m_dwCreateTime)
+            m_dwCreateTime = dwServerTime;
+        const auto age = effect_timing::ClampedAge(dwServerTime, *m_dwCreateTime);
+        if (age > m_dwLifeTime)
+        {
+            g_pObjectManager->DeleteObject(this);
+            return 1;
+        }
+
+        const float fProgress = static_cast<float>(age) / static_cast<float>(m_dwLifeTime);
         float fAlpha = 0.0f;
         if (m_bFI == 1)
             fAlpha = fabsf(sinf(fProgress * WydToRadian(180)));

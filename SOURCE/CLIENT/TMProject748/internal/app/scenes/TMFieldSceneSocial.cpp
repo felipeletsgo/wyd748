@@ -113,12 +113,9 @@ void TMFieldScene::PumpGuildMarkDownloads()
 		auto& slot = g_pTextureManager->m_stGuildMark[index];
 		if (current && slot.nGuild == request->guildKey && !slot.HasImage())
 		{
-			if (request->size != 0 && Guildmark_IsCorrectBMP(request->data) &&
+			if (request->size != 0 &&
 				g_pTextureManager->LoadGuildTexture(index, request->data) == 1)
-			{
 				g_guildMarkFailedAt[index].reset();
-				++m_nGuildMarkCount;
-			}
 			else
 				g_guildMarkFailedAt[index] = timeGetTime();
 		}
@@ -178,25 +175,28 @@ void TMFieldScene::SetVisibleRefuseServerWar()
 	m_pInputGoldPanel->SetVisible(1);
 }
 
-void TMFieldScene::VisibleInputGuildName()
+void TMFieldScene::VisibleInputGuildName(const TMHuman& target)
 {
-	auto pInputGoldPanel = (SControl*)m_pInputGoldPanel;
-	auto pText = (SText*)m_pControlContainer->FindControl(65888);
-	auto pEdit = (SEditableText*)m_pControlContainer->FindControl(65889);
-	if (pText && pEdit)
-	{
-		m_nCoinMsgType = 8;
-		pText->SetText(g_pMessageStringTable[363], 0);
-		pEdit->m_nMaxStringLen = sizeof(m_szGuildPromptTarget) - 1;
-		pEdit->SetText((char*)"");
-		m_pControlContainer->SetFocusedControl(pEdit);
-		pInputGoldPanel->SetVisible(1);
+	if (!m_pControlContainer || !m_pInputGoldPanel)
+		return;
 
-		auto pInputBG2 = (SPanel*)m_pControlContainer->FindControl(574);
-		if (pInputBG2)
-			pInputBG2->SetVisible(1);
+	auto pText = static_cast<SText*>(m_pControlContainer->FindControl(TMT_INPUT_GOLD));
+	auto pEdit = static_cast<SEditableText*>(m_pControlContainer->FindControl(TME_INPUT_GOLD));
+	if (!pText || !pEdit)
+		return;
 
-	}
+	// B_IG_OK mode 8 resolves this identity again before it sends.
+	m_dwGuildPromptTargetID = target.m_dwID;
+	strncpy_s(m_szGuildPromptTarget, target.m_szName, _TRUNCATE);
+	m_nCoinMsgType = 8;
+	pText->SetText(g_pMessageStringTable[363], 0);
+	pEdit->m_nMaxStringLen = sizeof(m_szGuildPromptTarget) - 1;
+	pEdit->SetText((char*)"");
+	m_pControlContainer->SetFocusedControl(pEdit);
+	m_pInputGoldPanel->SetVisible(1);
+
+	if (auto background = static_cast<SPanel*>(m_pControlContainer->FindControl(TMP_INPUT_BG2)))
+		background->SetVisible(1);
 }
 
 int TMFieldScene::OnPacketREQParty(MSG_REQParty* pStd)
@@ -264,7 +264,7 @@ int TMFieldScene::OnPacketREQParty(MSG_REQParty* pStd)
 		SendPacket({reinterpret_cast<MSG_STANDARD*>(&stCnfParty)->Type, reinterpret_cast<char*>(&stCnfParty), sizeof(stCnfParty)});
 	}
 
-	m_dwChatTime = g_pTimerManager->GetServerTime();
+	g_pTimerManager->GetServerTime();
 
 	GetSoundAndPlay(33, 0, 0);
 
@@ -328,71 +328,51 @@ int TMFieldScene::OnPacketRemoveParty(MSG_RemoveParty* pStd)
 	if (!pStd || !m_pPartyList)
 		return 0;
 
-	auto pPartyList = m_pPartyList;
-
-	if (!pStd->Parm)
+	const auto clearMember = [this](unsigned int memberID)
 	{
-		m_pMyHuman->m_bParty = 0;
+		auto* member = m_pMyHuman;
+		if (!member || member->m_dwID != memberID)
+			member = g_pObjectManager ? g_pObjectManager->GetHumanByID(memberID) : nullptr;
+		if (!member)
+			return;
 
-		for (int i = 0; i < pPartyList->m_nNumItem; ++i)
-		{
-			auto pNode = (TMHuman*)g_pObjectManager->GetHumanByID(static_cast<SListBoxPartyItem*>(pPartyList->m_pItemList[i])->m_dwCharID);
-			if (pNode)
-			{
-				pNode->m_bParty = 0;
-				if (pNode)
-				{
-					if (_locationCheck(pNode->m_vecFromPos, 8, 15) || _locationCheck(pNode->m_vecFromPos, 8, 16) ||
-						_locationCheck(pNode->m_vecFromPos, 9, 15) || _locationCheck(pNode->m_vecFromPos, 9, 16))
-					{
-						if (pNode->m_cMantua == 1)
-							pNode->SetInMiniMap(0xAA0000FF);
-						if (pNode->m_cMantua == 2)
-							pNode->SetInMiniMap(0xAAFF0000);
-					}
-					else if (pNode->m_pInMiniMap)
-						SAFE_DELETE(pNode->m_pInMiniMap);
-				}
-			}
-		}
+		member->m_bParty = 0;
+		const auto& pos = member->m_vecFromPos;
+		const bool castle = _locationCheck(pos, 8, 15) || _locationCheck(pos, 8, 16) ||
+			_locationCheck(pos, 9, 15) || _locationCheck(pos, 9, 16);
+		if (castle && member->m_cMantua == 1)
+			member->SetInMiniMap(0xAA0000FF);
+		else if (castle && member->m_cMantua == 2)
+			member->SetInMiniMap(0xAAFF0000);
+		else
+			SAFE_DELETE(member->m_pInMiniMap);
+	};
 
-		pPartyList->Empty();
-	}
-	else
+	auto* partyList = m_pPartyList;
+	for (int index = 0; index < partyList->m_nNumItem; ++index)
 	{
-		for (int inItemIndex = 0; inItemIndex < pPartyList->m_nNumItem; ++inItemIndex)
-		{
-			auto pPartyItem = (SListBoxPartyItem*)pPartyList->m_pItemList[inItemIndex];
-			if (pPartyItem->m_dwCharID == pStd->Parm)
-			{
-				auto pNode = (TMHuman*)g_pObjectManager->GetHumanByID(pPartyItem->m_dwCharID);
-				if (pNode)
-				{
-					pNode->m_bParty = 0;
-					if (_locationCheck(pNode->m_vecFromPos, 8, 15) || _locationCheck(pNode->m_vecFromPos, 8, 16) ||
-						_locationCheck(pNode->m_vecFromPos, 9, 15) || _locationCheck(pNode->m_vecFromPos, 9, 16))
-					{
-						if (pNode->m_cMantua == 1)
-							pNode->SetInMiniMap(0xAA0000FF);
-						if (pNode->m_cMantua == 2)
-							pNode->SetInMiniMap(0xAAFF0000);
-					}
-					else if (pNode->m_pInMiniMap)
-						SAFE_DELETE(pNode->m_pInMiniMap);
-				}
+		auto* row = static_cast<SListBoxPartyItem*>(partyList->m_pItemList[index]);
+		if (!row)
+			continue;
 
-				pPartyList->DeleteItem(inItemIndex);
-				break;
-			}
+		if (pStd->Parm == 0)
+			clearMember(row->m_dwCharID);
+		else if (row->m_dwCharID == pStd->Parm)
+		{
+			clearMember(row->m_dwCharID);
+			partyList->DeleteItem(index);
+			return 1;
 		}
 	}
 
-	if (pPartyList->m_nNumItem == 1)
+	// The server sends zero to clear the roster. A targeted removal can leave
+	// one member in a managed party or during reconnect.
+	if (pStd->Parm == 0)
 	{
-		pPartyList->Empty();
-		m_pMyHuman->m_bParty = 0;
+		if (m_pMyHuman)
+			m_pMyHuman->m_bParty = 0;
+		partyList->Empty();
 	}
-
 	return 1;
 }
 
@@ -458,7 +438,8 @@ int TMFieldScene::Guildmark_Create(stGuildMarkInfo* pMark)
 	if (!slots[nMarkIndex].HasImage() && !g_guildMarkPending[nMarkIndex] &&
 		(!failedAt || now - *failedAt >= guild_mark_download::RetryMs))
 	{
-		Guildmark_MakeFileName(pMark->strMarkFileName, pMark->nGuild, 0, pMark->nGuildChannel);
+		sprintf_s(pMark->strMarkFileName, "b%02d%02d%04d.bmp",
+			g_pObjectManager->m_nServerGroupIndex, pMark->nGuildChannel, pMark->nGuild);
 		RequestGuildMark(nMarkIndex, guildKey, pMark->strMarkFileName);
 	}
 	return 1;
@@ -472,12 +453,6 @@ void TMFieldScene::RefreshGuildMarkLabel(stGuildMarkInfo& mark, bool visible)
 	const bool bound = visible && !mark.bHideGuildmark && Guildmark_Create(&mark);
 	mark.pGuildMark->SetVisible(bound &&
 		g_pTextureManager->m_stGuildMark[mark.pGuildMark->m_GCPanel.nMarkIndex].HasImage());
-}
-
-void TMFieldScene::Guildmark_MakeFileName(char* szStr, int nGuild, int nChief, int nChannel)
-{
-	if (szStr)
-		sprintf(szStr, "%c%02d%02d%04d.bmp", 'b', g_pObjectManager->m_nServerGroupIndex, nChannel, nGuild);
 }
 
 int TMFieldScene::Guildmark_Find_ArrayIndex(int nGuild)
@@ -509,7 +484,7 @@ int TMFieldScene::Guildmark_DeleteIdleGuildmark(unsigned int now)
 	for (int i = 0; i < 64; ++i)
 	{
 		const auto& slot = g_pTextureManager->m_stGuildMark[i];
-		if (!slot.nGuild)
+		if (slot.nGuild < 0)
 			continue;
 
 		const auto usedAt = g_guildMarkUsedAt[i];
@@ -526,38 +501,15 @@ int TMFieldScene::Guildmark_DeleteIdleGuildmark(unsigned int now)
 	if (oldestIndex != -1)
 	{
 		auto& slot = g_pTextureManager->m_stGuildMark[oldestIndex];
-		if (slot.HasImage())
-			--m_nGuildMarkCount;
 		g_pTextureManager->ReleaseGuildTexture(oldestIndex);
 		slot.nGuild = -1;
 		slot.dwLastRenderTime = 0;
+		g_guildMarkPending[oldestIndex] = nullptr;
+		g_guildMarkRequests.Replace(oldestIndex, nullptr);
+		g_guildMarkFailedAt[oldestIndex].reset();
+		g_guildMarkUsedAt[oldestIndex].reset();
 	}
 	return oldestIndex;
-}
-
-int TMFieldScene::Guildmark_IsCorrectBMP(char* szMarkBuffer)
-{
-	if (!szMarkBuffer)
-		return 0;
-
-	BITMAPFILEHEADER header;
-	memcpy(&header, szMarkBuffer, sizeof(BITMAPFILEHEADER));
-
-	if (header.bfType != 19778)
-		return 0;
-	if (header.bfSize != 630 && header.bfSize != 632)
-		return 0;
-	// The native mark has a 54-byte header; a larger offset would copy past
-	// the info header from a downloaded (untrusted) buffer.
-	if (header.bfOffBits != sizeof(BITMAPFILEHEADER) + sizeof(BITMAPINFOHEADER))
-		return 0;
-
-	BITMAPINFOHEADER info;
-	memcpy(&info, &szMarkBuffer[sizeof(BITMAPFILEHEADER)], sizeof(info));
-	if (info.biWidth == 16 && info.biHeight == 12)
-		return info.biBitCount == 24 && info.biCompression == BI_RGB;
-
-	return 0;
 }
 
 void TMFieldScene::Guildmark_Link(SPanel* pPanel, int nMarkIndex, int nGuildIndex)

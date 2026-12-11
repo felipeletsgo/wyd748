@@ -1,0 +1,6220 @@
+
+// Lobo_Polar | (3636, 3058) -> (3636, 3058) | map 2823 // Niflheim field start
+#	[5230]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Lobo_Polar
+	Follower:	Lobo_Polar
+	RouteType:	2
+	StartX:	3636
+	StartY:	3058
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3636
+	Segment1Y:	3058
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3636
+	Segment2Y:	3058
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3636
+	DestY:	3058
+	DestRange:	3
+	DestWait:	6
+
+// Lobo_Polar | (3640, 3054) -> (3640, 3054) | map 2823 // Niflheim field
+#	[5231]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Lobo_Polar
+	Follower:	Lobo_Polar
+	RouteType:	2
+	StartX:	3640
+	StartY:	3054
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3640
+	Segment1Y:	3054
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3640
+	Segment2Y:	3054
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3640
+	DestY:	3054
+	DestRange:	3
+	DestWait:	6
+
+// Lobo_Polar | (3634, 3054) -> (3634, 3054) | map 2823 // Niflheim field
+#	[5232]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Lobo_Polar
+	Follower:	Lobo_Polar
+	RouteType:	2
+	StartX:	3634
+	StartY:	3054
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3630
+	Segment1Y:	3052
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3630
+	Segment2Y:	3052
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3634
+	DestY:	3054
+	DestRange:	3
+	DestWait:	6
+
+// Lobo_Polar | (3662, 3056) -> (3662, 3056) | map 2823 // Niflheim field
+#	[5233]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Lobo_Polar
+	Follower:	Lobo_Polar
+	RouteType:	2
+	StartX:	3662
+	StartY:	3056
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3662
+	Segment1Y:	3056
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	3662
+	Segment2Y:	3056
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	3662
+	DestY:	3056
+	DestRange:	3
+	DestWait:	6
+
+// Lobo_Polar | (3654, 3056) -> (3654, 3056) | map 2823 // Niflheim field
+#	[5234]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Lobo_Polar
+	Follower:	Lobo_Polar
+	RouteType:	2
+	StartX:	3654
+	StartY:	3056
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3654
+	Segment1Y:	3056
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	3654
+	Segment2Y:	3056
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	3654
+	DestY:	3056
+	DestRange:	3
+	DestWait:	6
+
+// Lobo_Polar | (3658, 3052) -> (3658, 3052) | map 2823 // Niflheim field
+#	[5235]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Lobo_Polar
+	Follower:	Lobo_Polar
+	RouteType:	2
+	StartX:	3658
+	StartY:	3052
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3656
+	Segment1Y:	3048
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	3656
+	Segment2Y:	3048
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	3658
+	DestY:	3052
+	DestRange:	4
+	DestWait:	6
+
+// Lobo_Polar | (3640, 3032) -> (3640, 3032) | map 2823 // Niflheim field
+#	[5236]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Lobo_Polar
+	Follower:	Lobo_Polar
+	RouteType:	2
+	StartX:	3640
+	StartY:	3032
+	StartRange:	5
+	StartWait:	6
+	Segment1X:	3638
+	Segment1Y:	3036
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3638
+	Segment2Y:	3036
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3640
+	DestY:	3032
+	DestRange:	3
+	DestWait:	6
+
+// Lobo_Polar | (3630, 3024) -> (3630, 3024) | map 2823 // Niflheim field
+#	[5237]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Lobo_Polar
+	Follower:	Lobo_Polar
+	RouteType:	2
+	StartX:	3630
+	StartY:	3024
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3630
+	Segment1Y:	3028
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3630
+	Segment2Y:	3028
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3630
+	DestY:	3024
+	DestRange:	3
+	DestWait:	6
+
+// Lobo_Polar | (3644, 3016) -> (3644, 3016) | map 2823 // Niflheim field
+#	[5238]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Lobo_Polar
+	Follower:	Lobo_Polar
+	RouteType:	2
+	StartX:	3644
+	StartY:	3016
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3642
+	Segment1Y:	3028
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3642
+	Segment2Y:	3028
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3644
+	DestY:	3016
+	DestRange:	3
+	DestWait:	6
+
+// Lobo_Polar | (3668, 3038) -> (3668, 3038) | map 2823 // Niflheim field
+#	[5239]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Lobo_Polar
+	Follower:	Lobo_Polar
+	RouteType:	2
+	StartX:	3668
+	StartY:	3038
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3666
+	Segment1Y:	3038
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3666
+	Segment2Y:	3038
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3668
+	DestY:	3038
+	DestRange:	3
+	DestWait:	6
+
+// Lobo_Polar | (3674, 3040) -> (3674, 3040) | map 2823 // Niflheim field
+#	[5240]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Lobo_Polar
+	Follower:	Lobo_Polar
+	RouteType:	2
+	StartX:	3674
+	StartY:	3040
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3672
+	Segment1Y:	3040
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	3672
+	Segment2Y:	3040
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	3674
+	DestY:	3040
+	DestRange:	3
+	DestWait:	6
+
+// Lobo_Polar | (3674, 3034) -> (3674, 3034) | map 2823 // Niflheim field
+#	[5241]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Lobo_Polar
+	Follower:	Lobo_Polar
+	RouteType:	2
+	StartX:	3674
+	StartY:	3034
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3670
+	Segment1Y:	3032
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	3670
+	Segment2Y:	3032
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	3674
+	DestY:	3034
+	DestRange:	4
+	DestWait:	6
+
+// Lobo_Polar | (3656, 3038) -> (3656, 3038) | map 2823 // Niflheim field
+#	[5242]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Lobo_Polar
+	Follower:	Lobo_Polar
+	RouteType:	2
+	StartX:	3656
+	StartY:	3038
+	StartRange:	5
+	StartWait:	6
+	Segment1X:	3652
+	Segment1Y:	3036
+	Segment1Range:	2
+	Segment1Wait:	6
+	Segment2X:	3652
+	Segment2Y:	3036
+	Segment2Range:	2
+	Segment2Wait:	6
+	DestX:	3656
+	DestY:	3038
+	DestRange:	3
+	DestWait:	6
+
+// Lobo_Polar | (3618, 3036) -> (3618, 3036) | map 2823 // Niflheim field
+#	[5243]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Lobo_Polar
+	Follower:	Lobo_Polar
+	RouteType:	2
+	StartX:	3618
+	StartY:	3036
+	StartRange:	5
+	StartWait:	6
+	Segment1X:	3614
+	Segment1Y:	3036
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3614
+	Segment2Y:	3036
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	3618
+	DestY:	3036
+	DestRange:	2
+	DestWait:	6
+
+// Lobo_Polar | (3628, 3044) -> (3628, 3044) | map 2823 // Niflheim field
+#	[5244]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Lobo_Polar
+	Follower:	Lobo_Polar
+	RouteType:	2
+	StartX:	3628
+	StartY:	3044
+	StartRange:	2
+	StartWait:	6
+	Segment1X:	3626
+	Segment1Y:	3044
+	Segment1Range:	2
+	Segment1Wait:	6
+	Segment2X:	3626
+	Segment2Y:	3044
+	Segment2Range:	2
+	Segment2Wait:	6
+	DestX:	3628
+	DestY:	3044
+	DestRange:	2
+	DestWait:	6
+
+// Lobo_Polar | (3672, 3050) -> (3672, 3050) | map 2823 // Niflheim field
+#	[5245]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Lobo_Polar
+	Follower:	Lobo_Polar
+	RouteType:	2
+	StartX:	3672
+	StartY:	3050
+	StartRange:	2
+	StartWait:	6
+	Segment1X:	3668
+	Segment1Y:	3048
+	Segment1Range:	2
+	Segment1Wait:	6
+	Segment2X:	3668
+	Segment2Y:	3048
+	Segment2Range:	2
+	Segment2Wait:	6
+	DestX:	3672
+	DestY:	3050
+	DestRange:	3
+	DestWait:	6
+
+// Urso_Polar | (3660, 3022) -> (3660, 3022) | map 2823 // Niflheim field
+#	[5246]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Urso_Polar
+	Follower:	Urso_Polar
+	RouteType:	2
+	StartX:	3660
+	StartY:	3022
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3658
+	Segment1Y:	3028
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3658
+	Segment2Y:	3028
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	3660
+	DestY:	3022
+	DestRange:	2
+	DestWait:	6
+
+// Urso_Polar | (3666, 3022) -> (3666, 3022) | no
+#	[5247]
+	MinuteGenerate:	6
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Urso_Polar
+	Follower:	Urso_Polar
+	RouteType:	2
+	StartX:	3666
+	StartY:	3022
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3664
+	Segment1Y:	3022
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3664
+	Segment2Y:	3022
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3666
+	DestY:	3022
+	DestRange:	2
+	DestWait:	6
+
+// Urso_Polar | (3680, 3018) -> (3680, 3018) | map 2823 // Niflheim field
+#	[5248]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Urso_Polar
+	Follower:	Urso_Polar
+	RouteType:	2
+	StartX:	3680
+	StartY:	3018
+	StartRange:	2
+	StartWait:	6
+	Segment1X:	3682
+	Segment1Y:	3018
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3682
+	Segment2Y:	3018
+	Segment2Range:	5
+	Segment2Wait:	6
+	DestX:	3680
+	DestY:	3018
+	DestRange:	3
+	DestWait:	6
+
+// Urso_Polar | (3688, 3022) -> (3688, 3022) | map 2823 // Niflheim field
+#	[5249]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Urso_Polar
+	Follower:	Urso_Polar
+	RouteType:	2
+	StartX:	3688
+	StartY:	3022
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3686
+	Segment1Y:	3022
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3686
+	Segment2Y:	3022
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3688
+	DestY:	3022
+	DestRange:	3
+	DestWait:	6
+
+// Urso_Polar | (3688, 3016) -> (3688, 3016) | map 2823 // Niflheim field
+#	[5250]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Urso_Polar
+	Follower:	Urso_Polar
+	RouteType:	2
+	StartX:	3688
+	StartY:	3016
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3686
+	Segment1Y:	3012
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3686
+	Segment2Y:	3012
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3688
+	DestY:	3016
+	DestRange:	3
+	DestWait:	6
+
+// Urso_Polar + Lobo_Polar | (3626, 3008) -> (3626, 3008) | map 2823 // Niflheim field
+#	[5251]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Urso_Polar
+	Follower:	Lobo_Polar
+	RouteType:	2
+	StartX:	3626
+	StartY:	3008
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3626
+	Segment1Y:	3008
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3626
+	Segment2Y:	3008
+	Segment2Range:	2
+	Segment2Wait:	6
+	DestX:	3626
+	DestY:	3008
+	DestRange:	3
+	DestWait:	6
+
+// Lobo_Polar | (3620, 2994) -> (3620, 2994) | map 2823 // Niflheim field
+#	[5252]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Lobo_Polar
+	Follower:	Lobo_Polar
+	RouteType:	2
+	StartX:	3620
+	StartY:	2994
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3618
+	Segment1Y:	2996
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3618
+	Segment2Y:	2996
+	Segment2Range:	2
+	Segment2Wait:	6
+	DestX:	3620
+	DestY:	2994
+	DestRange:	2
+	DestWait:	6
+
+// Lobo_Polar | (3636, 2996) -> (3636, 2996) | map 2823 // Niflheim field
+#	[5253]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Lobo_Polar
+	Follower:	Lobo_Polar
+	RouteType:	2
+	StartX:	3636
+	StartY:	2996
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3632
+	Segment1Y:	2994
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3632
+	Segment2Y:	2994
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3636
+	DestY:	2996
+	DestRange:	3
+	DestWait:	6
+
+// Urso_Polar | (3604, 3014) -> (3604, 3014) | map 2823 // Niflheim field
+#	[5254]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Urso_Polar
+	Follower:	Urso_Polar
+	RouteType:	2
+	StartX:	3604
+	StartY:	3014
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3604
+	Segment1Y:	3014
+	Segment1Range:	2
+	Segment1Wait:	6
+	Segment2X:	3604
+	Segment2Y:	3014
+	Segment2Range:	2
+	Segment2Wait:	6
+	DestX:	3604
+	DestY:	3014
+	DestRange:	2
+	DestWait:	6
+
+// Troll_do_Gelo | (3700, 2992) -> (3700, 2992) | map 2823 // Niflheim field
+#	[5255]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Troll_do_Gelo
+	Follower:	Troll_do_Gelo
+	RouteType:	2
+	StartX:	3700
+	StartY:	2992
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3698
+	Segment1Y:	2992
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	3698
+	Segment2Y:	2992
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	3700
+	DestY:	2992
+	DestRange:	3
+	DestWait:	6
+
+// Troll_do_Gelo | (3686, 2994) -> (3686, 2994) | map 2823 // Niflheim field
+#	[5256]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Troll_do_Gelo
+	Follower:	Troll_do_Gelo
+	RouteType:	2
+	StartX:	3686
+	StartY:	2994
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3688
+	Segment1Y:	2996
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3688
+	Segment2Y:	2996
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3686
+	DestY:	2994
+	DestRange:	3
+	DestWait:	6
+
+// Urso_Polar | (3690, 2982) -> (3690, 2982) | map 2823 // Niflheim field
+#	[5257]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Urso_Polar
+	Follower:	Urso_Polar
+	RouteType:	2
+	StartX:	3690
+	StartY:	2982
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3694
+	Segment1Y:	2986
+	Segment1Range:	2
+	Segment1Wait:	6
+	Segment2X:	3694
+	Segment2Y:	2986
+	Segment2Range:	2
+	Segment2Wait:	6
+	DestX:	3690
+	DestY:	2982
+	DestRange:	2
+	DestWait:	6
+
+// Troll_do_Gelo | (3698, 2968) -> (3698, 2968) | map 2823 // Niflheim field
+#	[5258]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Troll_do_Gelo
+	Follower:	Troll_do_Gelo
+	RouteType:	2
+	StartX:	3698
+	StartY:	2968
+	StartRange:	5
+	StartWait:	6
+	Segment1X:	3696
+	Segment1Y:	2968
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3696
+	Segment2Y:	2968
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3698
+	DestY:	2968
+	DestRange:	3
+	DestWait:	6
+
+// Troll_do_Gelo | (3592, 2980) -> (3592, 2980) | map 2823 // Niflheim field
+#	[5259]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Troll_do_Gelo
+	Follower:	Troll_do_Gelo
+	RouteType:	2
+	StartX:	3592
+	StartY:	2980
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3592
+	Segment1Y:	2980
+	Segment1Range:	2
+	Segment1Wait:	6
+	Segment2X:	3592
+	Segment2Y:	2980
+	Segment2Range:	2
+	Segment2Wait:	6
+	DestX:	3592
+	DestY:	2980
+	DestRange:	2
+	DestWait:	6
+
+// Troll_do_Gelo + Urso_Polar | (3610, 2970) -> (3610, 2970) | map 2823 // Niflheim field
+#	[5260]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Troll_do_Gelo
+	Follower:	Urso_Polar
+	RouteType:	2
+	StartX:	3610
+	StartY:	2970
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3610
+	Segment1Y:	2970
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3610
+	Segment2Y:	2970
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3610
+	DestY:	2970
+	DestRange:	2
+	DestWait:	6
+
+// Urso_Polar | (3612, 2982) -> (3612, 2982) | map 2823 // Niflheim field
+#	[5261]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Urso_Polar
+	Follower:	Urso_Polar
+	RouteType:	2
+	StartX:	3612
+	StartY:	2982
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3614
+	Segment1Y:	2976
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3614
+	Segment2Y:	2976
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3612
+	DestY:	2982
+	DestRange:	3
+	DestWait:	6
+
+// Urso_Polar + Lobo_Polar | (3654, 3006) -> (3654, 3006) | map 2823 // Niflheim field
+#	[5262]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Urso_Polar
+	Follower:	Lobo_Polar
+	RouteType:	2
+	StartX:	3654
+	StartY:	3006
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3652
+	Segment1Y:	3004
+	Segment1Range:	2
+	Segment1Wait:	6
+	Segment2X:	3652
+	Segment2Y:	3004
+	Segment2Range:	2
+	Segment2Wait:	6
+	DestX:	3654
+	DestY:	3006
+	DestRange:	2
+	DestWait:	6
+
+// Lobo_Polar | (3650, 2990) -> (3650, 2990) | map 2823 // Niflheim field
+#	[5263]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Lobo_Polar
+	Follower:	Lobo_Polar
+	RouteType:	2
+	StartX:	3650
+	StartY:	2990
+	StartRange:	5
+	StartWait:	6
+	Segment1X:	3652
+	Segment1Y:	2992
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3652
+	Segment2Y:	2992
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3650
+	DestY:	2990
+	DestRange:	4
+	DestWait:	6
+
+// Lobo_Polar | (3664, 2994) -> (3664, 2994) | map 2823 // Niflheim field
+#	[5264]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Lobo_Polar
+	Follower:	Lobo_Polar
+	RouteType:	2
+	StartX:	3664
+	StartY:	2994
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3664
+	Segment1Y:	2992
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3664
+	Segment2Y:	2992
+	Segment2Range:	2
+	Segment2Wait:	6
+	DestX:	3664
+	DestY:	2994
+	DestRange:	2
+	DestWait:	6
+
+// Troll_do_Gelo | (3632, 2978) -> (3632, 2978) | map 2823 // Niflheim field
+#	[5265]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Troll_do_Gelo
+	Follower:	Troll_do_Gelo
+	RouteType:	2
+	StartX:	3632
+	StartY:	2978
+	StartRange:	5
+	StartWait:	6
+	Segment1X:	3634
+	Segment1Y:	2978
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	3634
+	Segment2Y:	2978
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	3632
+	DestY:	2978
+	DestRange:	3
+	DestWait:	6
+
+// Lobo_Polar | (3594, 3032) -> (3594, 3032) | map 2823 // Niflheim field
+#	[5266]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Lobo_Polar
+	Follower:	Lobo_Polar
+	RouteType:	2
+	StartX:	3594
+	StartY:	3032
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3594
+	Segment1Y:	3032
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3594
+	Segment2Y:	3032
+	Segment2Range:	2
+	Segment2Wait:	6
+	DestX:	3594
+	DestY:	3032
+	DestRange:	2
+	DestWait:	6
+
+// Urso_Polar | (3600, 3028) -> (3600, 3028) | map 2823 // Niflheim field
+#	[5267]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Urso_Polar
+	Follower:	Urso_Polar
+	RouteType:	2
+	StartX:	3600
+	StartY:	3028
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3598
+	Segment1Y:	3026
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3598
+	Segment2Y:	3026
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3600
+	DestY:	3028
+	DestRange:	3
+	DestWait:	6
+
+// Troll_do_Gelo | (3672, 3004) -> (3672, 3004) | map 2823 // Niflheim field
+#	[5268]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Troll_do_Gelo
+	Follower:	Troll_do_Gelo
+	RouteType:	2
+	StartX:	3672
+	StartY:	3004
+	StartRange:	6
+	StartWait:	6
+	Segment1X:	3672
+	Segment1Y:	3004
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	3672
+	Segment2Y:	3004
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	3672
+	DestY:	3004
+	DestRange:	4
+	DestWait:	6
+
+// Troll_do_Gelo | (3662, 2974) -> (3662, 2974) | map 2823 // Niflheim field
+#	[5269]
+	MinuteGenerate:	4
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Troll_do_Gelo
+	Follower:	Troll_do_Gelo
+	RouteType:	2
+	StartX:	3662
+	StartY:	2974
+	StartRange:	5
+	StartWait:	6
+	Segment1X:	3664
+	Segment1Y:	2976
+	Segment1Range:	5
+	Segment1Wait:	6
+	Segment2X:	3664
+	Segment2Y:	2976
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	3662
+	DestY:	2974
+	DestRange:	4
+	DestWait:	6
+
+// Urso_Polar + Lobo_Polar | (3698, 3036) -> (3698, 3036) | map 2823 // Niflheim field
+#	[5270]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Urso_Polar
+	Follower:	Lobo_Polar
+	RouteType:	2
+	StartX:	3698
+	StartY:	3036
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3698
+	Segment1Y:	3040
+	Segment1Range:	2
+	Segment1Wait:	6
+	Segment2X:	3698
+	Segment2Y:	3040
+	Segment2Range:	2
+	Segment2Wait:	6
+	DestX:	3698
+	DestY:	3036
+	DestRange:	3
+	DestWait:	6
+
+// Lobo_Polar + Urso_Polar | (3680, 2970) -> (3680, 2970) | map 2823 // Niflheim field
+#	[5271]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Lobo_Polar
+	Follower:	Urso_Polar
+	RouteType:	2
+	StartX:	3680
+	StartY:	2970
+	StartRange:	5
+	StartWait:	6
+	Segment1X:	3684
+	Segment1Y:	2980
+	Segment1Range:	2
+	Segment1Wait:	6
+	Segment2X:	3684
+	Segment2Y:	2980
+	Segment2Range:	2
+	Segment2Wait:	6
+	DestX:	3680
+	DestY:	2970
+	DestRange:	2
+	DestWait:	6
+
+// Troll_do_Gelo | (3564, 3020) -> (3564, 3020) | map 2723 // Niflheim field
+#	[5272]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Troll_do_Gelo
+	Follower:	Troll_do_Gelo
+	RouteType:	2
+	StartX:	3564
+	StartY:	3020
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3564
+	Segment1Y:	3016
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3564
+	Segment2Y:	3016
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3564
+	DestY:	3020
+	DestRange:	3
+	DestWait:	6
+
+// Troll_do_Gelo | (3576, 3016) -> (3576, 3016) | map 2723 // Niflheim field
+#	[5273]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Troll_do_Gelo
+	Follower:	Troll_do_Gelo
+	RouteType:	2
+	StartX:	3576
+	StartY:	3016
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3576
+	Segment1Y:	3016
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3576
+	Segment2Y:	3016
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3576
+	DestY:	3016
+	DestRange:	3
+	DestWait:	6
+
+// Ent_Anciao | (3496, 3036) -> (3496, 3036) | map 2723 // Niflheim field
+#	[5274]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Ent_Anciao
+	Follower:	Ent_Anciao
+	RouteType:	2
+	StartX:	3496
+	StartY:	3036
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3498
+	Segment1Y:	3038
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3498
+	Segment2Y:	3038
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3496
+	DestY:	3036
+	DestRange:	3
+	DestWait:	6
+
+// Ent_Anciao | (3516, 3036) -> (3516, 3036) | map 2723 // Niflheim field
+#	[5275]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Ent_Anciao
+	Follower:	Ent_Anciao
+	RouteType:	2
+	StartX:	3516
+	StartY:	3036
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3516
+	Segment1Y:	3036
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3516
+	Segment2Y:	3036
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3516
+	DestY:	3036
+	DestRange:	4
+	DestWait:	6
+
+// Ent_Anciao | (3506, 3028) -> (3506, 3028) | map 2723 // Niflheim field
+#	[5276]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Ent_Anciao
+	Follower:	Ent_Anciao
+	RouteType:	2
+	StartX:	3506
+	StartY:	3028
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3506
+	Segment1Y:	3028
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3506
+	Segment2Y:	3028
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3506
+	DestY:	3028
+	DestRange:	4
+	DestWait:	6
+
+// Grande_Lobo | (3530, 3024) -> (3530, 3024) | map 2723 // Niflheim field
+#	[5277]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Grande_Lobo
+	Follower:	Grande_Lobo
+	RouteType:	2
+	StartX:	3530
+	StartY:	3024
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3528
+	Segment1Y:	3024
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	3528
+	Segment2Y:	3024
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	3530
+	DestY:	3024
+	DestRange:	4
+	DestWait:	6
+
+// Grande_Lobo | (3526, 3018) -> (3526, 3018) | map 2723 // Niflheim field
+#	[5278]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Grande_Lobo
+	Follower:	Grande_Lobo
+	RouteType:	2
+	StartX:	3526
+	StartY:	3018
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3524
+	Segment1Y:	3016
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	3524
+	Segment2Y:	3016
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	3526
+	DestY:	3018
+	DestRange:	4
+	DestWait:	6
+
+// Grande_Lobo | (3534, 3018) -> (3534, 3018) | map 2723 // Niflheim field
+#	[5279]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Grande_Lobo
+	Follower:	Grande_Lobo
+	RouteType:	2
+	StartX:	3534
+	StartY:	3018
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3534
+	Segment1Y:	3016
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	3534
+	Segment2Y:	3016
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	3534
+	DestY:	3018
+	DestRange:	4
+	DestWait:	6
+
+// Troll_do_Gelo | (3572, 2998) -> (3572, 2998) | map 2723 // Niflheim field
+#	[5280]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Troll_do_Gelo
+	Follower:	Troll_do_Gelo
+	RouteType:	2
+	StartX:	3572
+	StartY:	2998
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3572
+	Segment1Y:	2998
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	3572
+	Segment2Y:	2998
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	3572
+	DestY:	2998
+	DestRange:	4
+	DestWait:	6
+
+// Troll_do_Gelo | (3586, 3002) -> (3586, 3002) | map 2723 // Niflheim field
+#	[5281]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Troll_do_Gelo
+	Follower:	Troll_do_Gelo
+	RouteType:	2
+	StartX:	3586
+	StartY:	3002
+	StartRange:	5
+	StartWait:	6
+	Segment1X:	3586
+	Segment1Y:	3002
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	3586
+	Segment2Y:	3002
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	3586
+	DestY:	3002
+	DestRange:	4
+	DestWait:	6
+
+// Troll_do_Gelo | (3556, 2992) -> (3556, 2992) | map 2723 // Niflheim field
+#	[5282]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Troll_do_Gelo
+	Follower:	Troll_do_Gelo
+	RouteType:	2
+	StartX:	3556
+	StartY:	2992
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3562
+	Segment1Y:	2994
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3562
+	Segment2Y:	2994
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3556
+	DestY:	2992
+	DestRange:	3
+	DestWait:	6
+
+// Grande_Lobo | (3562, 2980) -> (3562, 2980) | map 2723 // Niflheim field
+#	[5283]
+	MinuteGenerate:	4
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Grande_Lobo
+	Follower:	Grande_Lobo
+	RouteType:	2
+	StartX:	3562
+	StartY:	2980
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3562
+	Segment1Y:	2980
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	3562
+	Segment2Y:	2980
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	3562
+	DestY:	2980
+	DestRange:	4
+	DestWait:	6
+
+// Ent_Anciao | (3544, 3044) -> (3544, 3044) | map 2723 // Niflheim field
+#	[5284]
+	MinuteGenerate:	4
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Ent_Anciao
+	Follower:	Ent_Anciao
+	RouteType:	2
+	StartX:	3544
+	StartY:	3044
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3544
+	Segment1Y:	3044
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3544
+	Segment2Y:	3044
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3544
+	DestY:	3044
+	DestRange:	3
+	DestWait:	6
+
+// Ent_Anciao | (3556, 3034) -> (3556, 3034) | map 2723 // Niflheim field
+#	[5285]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Ent_Anciao
+	Follower:	Ent_Anciao
+	RouteType:	2
+	StartX:	3556
+	StartY:	3034
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3554
+	Segment1Y:	3032
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3554
+	Segment2Y:	3032
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3556
+	DestY:	3034
+	DestRange:	3
+	DestWait:	6
+
+// Ent_Anciao | (3528, 3002) -> (3528, 3002) | map 2723 // Niflheim field
+#	[5286]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Ent_Anciao
+	Follower:	Ent_Anciao
+	RouteType:	2
+	StartX:	3528
+	StartY:	3002
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3530
+	Segment1Y:	3004
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3530
+	Segment2Y:	3004
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3528
+	DestY:	3002
+	DestRange:	3
+	DestWait:	6
+
+// Ent_Anciao + Troll_do_Gelo | (3544, 3002) -> (3544, 3002) | map 2723 // Niflheim field
+#	[5287]
+	MinuteGenerate:	4
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Ent_Anciao
+	Follower:	Troll_do_Gelo
+	RouteType:	2
+	StartX:	3544
+	StartY:	3002
+	StartRange:	4
+	StartWait:	10
+	Segment1X:	3544
+	Segment1Y:	3002
+	Segment1Range:	4
+	Segment1Wait:	10
+	Segment2X:	3544
+	Segment2Y:	3002
+	Segment2Range:	4
+	Segment2Wait:	10
+	DestX:	3544
+	DestY:	3002
+	DestRange:	4
+	DestWait:	10
+
+// Grande_Lobo + Lobo_Polar | (3540, 2982) -> (3540, 2982) | map 2723 // Niflheim field
+#	[5288]
+	MinuteGenerate:	4
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	3
+	Leader:	Grande_Lobo
+	Follower:	Lobo_Polar
+	RouteType:	2
+	StartX:	3540
+	StartY:	2982
+	StartRange:	5
+	StartWait:	6
+	Segment1X:	3540
+	Segment1Y:	2982
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	3540
+	Segment2Y:	2982
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	3540
+	DestY:	2982
+	DestRange:	4
+	DestWait:	6
+
+// Grande_Lobo | (3548, 2970) -> (3548, 2970) | map 2723 // Niflheim field
+#	[5289]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Grande_Lobo
+	Follower:	Grande_Lobo
+	RouteType:	2
+	StartX:	3548
+	StartY:	2970
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3548
+	Segment1Y:	2970
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	3548
+	Segment2Y:	2970
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3548
+	DestY:	2970
+	DestRange:	3
+	DestWait:	6
+
+// Ent_Anciao | (3476, 2986) -> (3476, 2986) | map 2723 // Niflheim field
+#	[5290]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Ent_Anciao
+	Follower:	Ent_Anciao
+	RouteType:	2
+	StartX:	3476
+	StartY:	2986
+	StartRange:	5
+	StartWait:	6
+	Segment1X:	3474
+	Segment1Y:	2986
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3474
+	Segment2Y:	2986
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3476
+	DestY:	2986
+	DestRange:	3
+	DestWait:	6
+
+// Ent_Anciao | (3502, 2982) -> (3502, 2982) | map 2723 // Niflheim field
+#	[5291]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Ent_Anciao
+	Follower:	Ent_Anciao
+	RouteType:	2
+	StartX:	3502
+	StartY:	2982
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3502
+	Segment1Y:	2982
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	3502
+	Segment2Y:	2982
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	3502
+	DestY:	2982
+	DestRange:	4
+	DestWait:	6
+
+// Ent_Anciao | (3510, 2990) -> (3510, 2990) | map 2723 // Niflheim field
+#	[5292]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Ent_Anciao
+	Follower:	Ent_Anciao
+	RouteType:	2
+	StartX:	3510
+	StartY:	2990
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3510
+	Segment1Y:	2990
+	Segment1Range:	2
+	Segment1Wait:	6
+	Segment2X:	3510
+	Segment2Y:	2990
+	Segment2Range:	2
+	Segment2Wait:	6
+	DestX:	3510
+	DestY:	2990
+	DestRange:	2
+	DestWait:	6
+
+// Grande_Lobo | (3498, 3014) -> (3498, 3014) | map 2723 // Niflheim field
+#	[5293]
+	MinuteGenerate:	4
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Grande_Lobo
+	Follower:	Grande_Lobo
+	RouteType:	2
+	StartX:	3498
+	StartY:	3014
+	StartRange:	5
+	StartWait:	6
+	Segment1X:	3498
+	Segment1Y:	3014
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3498
+	Segment2Y:	3014
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3498
+	DestY:	3014
+	DestRange:	3
+	DestWait:	6
+
+// Grande_Lobo | (3520, 3052) -> (3520, 3052) | map 2723 // Niflheim field
+#	[5294]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Grande_Lobo
+	Follower:	Grande_Lobo
+	RouteType:	2
+	StartX:	3520
+	StartY:	3052
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3522
+	Segment1Y:	3052
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3522
+	Segment2Y:	3052
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3520
+	DestY:	3052
+	DestRange:	3
+	DestWait:	6
+
+// Grande_Lobo | (3532, 3054) -> (3532, 3054) | map 2723 // Niflheim field
+#	[5295]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Grande_Lobo
+	Follower:	Grande_Lobo
+	RouteType:	2
+	StartX:	3532
+	StartY:	3054
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3528
+	Segment1Y:	3054
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3528
+	Segment2Y:	3054
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3532
+	DestY:	3054
+	DestRange:	3
+	DestWait:	6
+
+// Grande_Lobo | (3528, 3047) -> (3528, 3047) | map 2723 // Niflheim field
+#	[5296]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Grande_Lobo
+	Follower:	Grande_Lobo
+	RouteType:	2
+	StartX:	3528
+	StartY:	3047
+	StartRange:	5
+	StartWait:	6
+	Segment1X:	3524
+	Segment1Y:	3047
+	Segment1Range:	2
+	Segment1Wait:	6
+	Segment2X:	3524
+	Segment2Y:	3047
+	Segment2Range:	2
+	Segment2Wait:	6
+	DestX:	3528
+	DestY:	3047
+	DestRange:	4
+	DestWait:	6
+
+// Troll_do_Gelo | (3550, 3016) -> (3550, 3016) | map 2723 // Niflheim field
+#	[5297]
+	MinuteGenerate:	4
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Troll_do_Gelo
+	Follower:	Troll_do_Gelo
+	RouteType:	2
+	StartX:	3550
+	StartY:	3016
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3550
+	Segment1Y:	3016
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3550
+	Segment2Y:	3016
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3550
+	DestY:	3016
+	DestRange:	2
+	DestWait:	6
+
+// Urso_Polar | (3562, 3006) -> (3562, 3006) | map 2723 // Niflheim field
+#	[5298]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Urso_Polar
+	Follower:	Urso_Polar
+	RouteType:	2
+	StartX:	3562
+	StartY:	3006
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3562
+	Segment1Y:	3006
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3562
+	Segment2Y:	3006
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3562
+	DestY:	3006
+	DestRange:	2
+	DestWait:	6
+
+// Ent_Anciao | (3474, 3026) -> (3474, 3026) | map 2723 // Niflheim field
+#	[5299]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Ent_Anciao
+	Follower:	Ent_Anciao
+	RouteType:	2
+	StartX:	3474
+	StartY:	3026
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3474
+	Segment1Y:	3026
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	3474
+	Segment2Y:	3026
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	3474
+	DestY:	3026
+	DestRange:	2
+	DestWait:	6
+
+// Ent_Anciao | (3480, 3040) -> (3480, 3040) | map 2723 // Niflheim field
+#	[5300]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Ent_Anciao
+	Follower:	Ent_Anciao
+	RouteType:	2
+	StartX:	3480
+	StartY:	3040
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3482
+	Segment1Y:	3036
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	3482
+	Segment2Y:	3036
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	3480
+	DestY:	3040
+	DestRange:	4
+	DestWait:	6
+
+// Ent_Anciao | (3476, 3044) -> (3476, 3044) | map 2723 // Niflheim field
+#	[5301]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Ent_Anciao
+	Follower:	Ent_Anciao
+	RouteType:	2
+	StartX:	3476
+	StartY:	3044
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3476
+	Segment1Y:	3044
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3476
+	Segment2Y:	3044
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3476
+	DestY:	3044
+	DestRange:	3
+	DestWait:	6
+
+// Grande_Lobo + Lobo_Polar | (3495, 3052) -> (3495, 3052) | map 2723 // Niflheim field
+#	[5302]
+	MinuteGenerate:	3
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	3
+	Leader:	Grande_Lobo
+	Follower:	Lobo_Polar
+	RouteType:	2
+	StartX:	3495
+	StartY:	3052
+	StartRange:	5
+	StartWait:	6
+	Segment1X:	3495
+	Segment1Y:	3052
+	Segment1Range:	2
+	Segment1Wait:	6
+	Segment2X:	3495
+	Segment2Y:	3052
+	Segment2Range:	2
+	Segment2Wait:	6
+	DestX:	3495
+	DestY:	3052
+	DestRange:	2
+	DestWait:	6
+
+// Grande_Lobo | (3506, 3048) -> (3506, 3048) | map 2723 // Niflheim field
+#	[5303]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Grande_Lobo
+	Follower:	Grande_Lobo
+	RouteType:	2
+	StartX:	3506
+	StartY:	3048
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3504
+	Segment1Y:	3052
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	3504
+	Segment2Y:	3052
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	3506
+	DestY:	3048
+	DestRange:	4
+	DestWait:	6
+
+// Lobo_Polar + Urso_Polar | (3578, 3030) -> (3578, 3030) | map 2723 // Niflheim field
+#	[5304]
+	MinuteGenerate:	3
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	3
+	Leader:	Lobo_Polar
+	Follower:	Urso_Polar
+	RouteType:	2
+	StartX:	3578
+	StartY:	3030
+	StartRange:	5
+	StartWait:	6
+	Segment1X:	3574
+	Segment1Y:	3030
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3574
+	Segment2Y:	3030
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3578
+	DestY:	3030
+	DestRange:	3
+	DestWait:	6
+
+// Urso_Polar | (3578, 2980) -> (3578, 2980) | map 2723 // Niflheim field
+#	[5305]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Urso_Polar
+	Follower:	Urso_Polar
+	RouteType:	2
+	StartX:	3578
+	StartY:	2980
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3576
+	Segment1Y:	2978
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	3576
+	Segment2Y:	2978
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	3578
+	DestY:	2980
+	DestRange:	4
+	DestWait:	6
+
+// Ent_Anciao | (3518, 2966) -> (3518, 2966) | map 2723 // Niflheim field
+#	[5306]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Ent_Anciao
+	Follower:	Ent_Anciao
+	RouteType:	2
+	StartX:	3518
+	StartY:	2966
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3518
+	Segment1Y:	2966
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3518
+	Segment2Y:	2966
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3518
+	DestY:	2966
+	DestRange:	3
+	DestWait:	6
+
+// Ent_Anciao | (3498, 2964) -> (3498, 2964) | map 2723 // Niflheim field
+#	[5307]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Ent_Anciao
+	Follower:	Ent_Anciao
+	RouteType:	2
+	StartX:	3498
+	StartY:	2964
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3502
+	Segment1Y:	2962
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3502
+	Segment2Y:	2962
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3498
+	DestY:	2964
+	DestRange:	4
+	DestWait:	6
+
+// Troll_do_Gelo | (3524, 2990) -> (3524, 2990) | map 2723 // Niflheim field
+#	[5308]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Troll_do_Gelo
+	Follower:	Troll_do_Gelo
+	RouteType:	2
+	StartX:	3524
+	StartY:	2990
+	StartRange:	5
+	StartWait:	6
+	Segment1X:	3524
+	Segment1Y:	2990
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3524
+	Segment2Y:	2990
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3524
+	DestY:	2990
+	DestRange:	3
+	DestWait:	6
+
+// Ent_Anciao + Troll_do_Gelo | (3477, 2966) -> (3477, 2966) | map 2723 // Niflheim field
+#	[5309]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Ent_Anciao
+	Follower:	Troll_do_Gelo
+	RouteType:	2
+	StartX:	3477
+	StartY:	2966
+	StartRange:	5
+	StartWait:	6
+	Segment1X:	3477
+	Segment1Y:	2966
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3477
+	Segment2Y:	2966
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3477
+	DestY:	2966
+	DestRange:	3
+	DestWait:	6
+
+// Ent_Anciao | (3480, 2966) -> (3480, 2966) | map 2723 // Niflheim field
+#	[5310]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Ent_Anciao
+	Follower:	Ent_Anciao
+	RouteType:	2
+	StartX:	3480
+	StartY:	2966
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3478
+	Segment1Y:	2964
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	3478
+	Segment2Y:	2964
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3480
+	DestY:	2966
+	DestRange:	3
+	DestWait:	6
+
+// Ent_Anciao | (3490, 2976) -> (3490, 2976) | map 2723 // Niflheim field
+#	[5311]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Ent_Anciao
+	Follower:	Ent_Anciao
+	RouteType:	2
+	StartX:	3490
+	StartY:	2976
+	StartRange:	5
+	StartWait:	12
+	Segment1X:	3490
+	Segment1Y:	2976
+	Segment1Range:	2
+	Segment1Wait:	11
+	Segment2X:	3490
+	Segment2Y:	2976
+	Segment2Range:	4
+	Segment2Wait:	12
+	DestX:	3490
+	DestY:	2976
+	DestRange:	3
+	DestWait:	11
+
+// Ent_Anciao | (3492, 2960) -> (3492, 2960) | map 2723 // Niflheim field
+#	[5312]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Ent_Anciao
+	Follower:	Ent_Anciao
+	RouteType:	2
+	StartX:	3492
+	StartY:	2960
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3490
+	Segment1Y:	2962
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	3490
+	Segment2Y:	2962
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	3492
+	DestY:	2960
+	DestRange:	3
+	DestWait:	6
+
+// Grande_Lobo | (3514, 2978) -> (3514, 2978) | map 2723 // Niflheim field
+#	[5313]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Grande_Lobo
+	Follower:	Grande_Lobo
+	RouteType:	2
+	StartX:	3514
+	StartY:	2978
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3510
+	Segment1Y:	2978
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3510
+	Segment2Y:	2978
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3514
+	DestY:	2978
+	DestRange:	4
+	DestWait:	6
+
+// Troll_do_Gelo | (3472, 3018) -> (3472, 3018) | map 2723 // Niflheim field
+#	[5314]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Troll_do_Gelo
+	Follower:	Troll_do_Gelo
+	RouteType:	2
+	StartX:	3472
+	StartY:	3018
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3472
+	Segment1Y:	3016
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	3472
+	Segment2Y:	3016
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	3472
+	DestY:	3018
+	DestRange:	4
+	DestWait:	6
+
+// Grande_Lobo | (3484, 3022) -> (3484, 3022) | map 2723 // Niflheim field
+#	[5315]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Grande_Lobo
+	Follower:	Grande_Lobo
+	RouteType:	2
+	StartX:	3484
+	StartY:	3022
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3484
+	Segment1Y:	3022
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3484
+	Segment2Y:	3022
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3484
+	DestY:	3022
+	DestRange:	3
+	DestWait:	6
+
+// Grande_Lobo | (3530, 3038) -> (3530, 3038) | map 2723 // Niflheim field
+#	[5316]
+	MinuteGenerate:	4
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Grande_Lobo
+	Follower:	Grande_Lobo
+	RouteType:	2
+	StartX:	3530
+	StartY:	3038
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3530
+	Segment1Y:	3038
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3530
+	Segment2Y:	3038
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3530
+	DestY:	3038
+	DestRange:	3
+	DestWait:	6
+
+// Ent_Anciao | (3514, 3010) -> (3514, 3010) | map 2723 // Niflheim field
+#	[5317]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Ent_Anciao
+	Follower:	Ent_Anciao
+	RouteType:	2
+	StartX:	3514
+	StartY:	3010
+	StartRange:	5
+	StartWait:	6
+	Segment1X:	3512
+	Segment1Y:	3008
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3512
+	Segment2Y:	3008
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3514
+	DestY:	3010
+	DestRange:	2
+	DestWait:	6
+
+// Ent_Anciao | (3476, 3002) -> (3476, 3002) | map 2723 // Niflheim field
+#	[5318]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Ent_Anciao
+	Follower:	Ent_Anciao
+	RouteType:	2
+	StartX:	3476
+	StartY:	3002
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3482
+	Segment1Y:	3004
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3482
+	Segment2Y:	3004
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3476
+	DestY:	3002
+	DestRange:	3
+	DestWait:	6
+
+// Ent_Anciao | (3490, 3002) -> (3490, 3002) | map 2723 // Niflheim field
+#	[5319]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Ent_Anciao
+	Follower:	Ent_Anciao
+	RouteType:	2
+	StartX:	3490
+	StartY:	3002
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3488
+	Segment1Y:	3002
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3488
+	Segment2Y:	3002
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3490
+	DestY:	3002
+	DestRange:	4
+	DestWait:	6
+
+// Ent_Anciao | (3496, 3000) -> (3496, 3000) | map 2723 // Niflheim field
+#	[5320]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Ent_Anciao
+	Follower:	Ent_Anciao
+	RouteType:	2
+	StartX:	3496
+	StartY:	3000
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3496
+	Segment1Y:	3000
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3496
+	Segment2Y:	3000
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3496
+	DestY:	3000
+	DestRange:	3
+	DestWait:	6
+
+// Grande_Lobo | (3542, 3032) -> (3542, 3032) | map 2723 // Niflheim field
+#	[5321]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Grande_Lobo
+	Follower:	Grande_Lobo
+	RouteType:	2
+	StartX:	3542
+	StartY:	3032
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3542
+	Segment1Y:	3032
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3542
+	Segment2Y:	3032
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3542
+	DestY:	3032
+	DestRange:	3
+	DestWait:	6
+
+// Grande_Lobo + Lobo_Polar | (3534, 2962) -> (3534, 2962) | map 2723 // Niflheim field
+#	[5322]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Grande_Lobo
+	Follower:	Lobo_Polar
+	RouteType:	2
+	StartX:	3534
+	StartY:	2962
+	StartRange:	5
+	StartWait:	6
+	Segment1X:	3534
+	Segment1Y:	2962
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3534
+	Segment2Y:	2962
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3534
+	DestY:	2962
+	DestRange:	3
+	DestWait:	6
+
+// Grande_Lobo + Lobo_Polar | (3602, 2996) -> (3602, 2996) | map 2823 // Niflheim field
+#	[5323]
+	MinuteGenerate:	4
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Grande_Lobo
+	Follower:	Lobo_Polar
+	RouteType:	2
+	StartX:	3602
+	StartY:	2996
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3602
+	Segment1Y:	2996
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3602
+	Segment2Y:	2996
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3602
+	DestY:	2996
+	DestRange:	3
+	DestWait:	6
+
+// Troll_do_Gelo + Urso_Polar | (3644, 2968) -> (3644, 2968) | map 2823 // Niflheim field
+#	[5324]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Troll_do_Gelo
+	Follower:	Urso_Polar
+	RouteType:	2
+	StartX:	3644
+	StartY:	2968
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3644
+	Segment1Y:	2968
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3644
+	Segment2Y:	2968
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	3644
+	DestY:	2968
+	DestRange:	2
+	DestWait:	6
+
+// Guerreiro_Amon | (3488, 2886) -> (3488, 2886) | map 2722 // Niflheim field
+#	[5325]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Guerreiro_Amon
+	Follower:	Guerreiro_Amon
+	RouteType:	2
+	StartX:	3488
+	StartY:	2886
+	StartRange:	2
+	StartWait:	6
+	Segment1X:	3486
+	Segment1Y:	2886
+	Segment1Range:	2
+	Segment1Wait:	6
+	Segment2X:	3486
+	Segment2Y:	2886
+	Segment2Range:	2
+	Segment2Wait:	6
+	DestX:	3488
+	DestY:	2886
+	DestRange:	2
+	DestWait:	6
+
+// Guerreiro_Amon | (3484, 2902) -> (3484, 2902) | map 2722 // Niflheim field
+#	[5326]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Guerreiro_Amon
+	Follower:	Guerreiro_Amon
+	RouteType:	2
+	StartX:	3484
+	StartY:	2902
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3486
+	Segment1Y:	2906
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3486
+	Segment2Y:	2906
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3484
+	DestY:	2902
+	DestRange:	3
+	DestWait:	6
+
+// Guerreiro_Amon | (3484, 2854) -> (3484, 2854) | map 2722 // Niflheim field
+#	[5327]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Guerreiro_Amon
+	Follower:	Guerreiro_Amon
+	RouteType:	2
+	StartX:	3484
+	StartY:	2854
+	StartRange:	2
+	StartWait:	6
+	Segment1X:	3484
+	Segment1Y:	2858
+	Segment1Range:	2
+	Segment1Wait:	6
+	Segment2X:	3484
+	Segment2Y:	2858
+	Segment2Range:	2
+	Segment2Wait:	6
+	DestX:	3484
+	DestY:	2854
+	DestRange:	2
+	DestWait:	6
+
+// Soldado_Amon | (3488, 2906) -> (3488, 2906) | map 2722 // Niflheim field
+#	[5328]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Soldado_Amon
+	Follower:	Soldado_Amon
+	RouteType:	2
+	StartX:	3488
+	StartY:	2906
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3490
+	Segment1Y:	2906
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3490
+	Segment2Y:	2906
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3488
+	DestY:	2906
+	DestRange:	3
+	DestWait:	6
+
+// Soldado_Amon | (3484, 2884) -> (3484, 2884) | map 2722 // Niflheim field
+#	[5329]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Soldado_Amon
+	Follower:	Soldado_Amon
+	RouteType:	2
+	StartX:	3484
+	StartY:	2884
+	StartRange:	2
+	StartWait:	6
+	Segment1X:	3482
+	Segment1Y:	2884
+	Segment1Range:	2
+	Segment1Wait:	6
+	Segment2X:	3482
+	Segment2Y:	2884
+	Segment2Range:	2
+	Segment2Wait:	6
+	DestX:	3484
+	DestY:	2884
+	DestRange:	2
+	DestWait:	6
+
+// Soldado_Amon | (3488, 2856) -> (3488, 2856) | map 2722 // Niflheim field
+#	[5330]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Soldado_Amon
+	Follower:	Soldado_Amon
+	RouteType:	2
+	StartX:	3488
+	StartY:	2856
+	StartRange:	2
+	StartWait:	6
+	Segment1X:	3488
+	Segment1Y:	2854
+	Segment1Range:	2
+	Segment1Wait:	6
+	Segment2X:	3488
+	Segment2Y:	2854
+	Segment2Range:	2
+	Segment2Wait:	6
+	DestX:	3488
+	DestY:	2856
+	DestRange:	2
+	DestWait:	6
+
+// Urso_Polar | (3542, 2878) -> (3542, 2878) | map 2722 // Niflheim field
+#	[5331]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Urso_Polar
+	Follower:	Urso_Polar
+	RouteType:	2
+	StartX:	3542
+	StartY:	2878
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3542
+	Segment1Y:	2880
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3542
+	Segment2Y:	2880
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3542
+	DestY:	2878
+	DestRange:	3
+	DestWait:	6
+
+// Urso_Polar | (3542, 2872) -> (3542, 2872) | map 2722 // Niflheim field
+#	[5332]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Urso_Polar
+	Follower:	Urso_Polar
+	RouteType:	2
+	StartX:	3542
+	StartY:	2872
+	StartRange:	5
+	StartWait:	6
+	Segment1X:	3542
+	Segment1Y:	2872
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3542
+	Segment2Y:	2872
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3542
+	DestY:	2872
+	DestRange:	3
+	DestWait:	6
+
+// Ent_Anciao | (3558, 2888) -> (3558, 2888) | map 2722 // Niflheim field
+#	[5333]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Ent_Anciao
+	Follower:	Ent_Anciao
+	RouteType:	2
+	StartX:	3558
+	StartY:	2888
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3558
+	Segment1Y:	2888
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3558
+	Segment2Y:	2888
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3558
+	DestY:	2888
+	DestRange:	3
+	DestWait:	6
+
+// Soldado_Amon | (3500, 2912) -> (3500, 2912) | map 2722 // Niflheim field
+#	[5334]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Soldado_Amon
+	Follower:	Soldado_Amon
+	RouteType:	2
+	StartX:	3500
+	StartY:	2912
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3502
+	Segment1Y:	2910
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3502
+	Segment2Y:	2910
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3500
+	DestY:	2912
+	DestRange:	3
+	DestWait:	6
+
+// Soldado_Amon | (3504, 2914) -> (3504, 2914) | map 2722 // Niflheim field
+#	[5335]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Soldado_Amon
+	Follower:	Soldado_Amon
+	RouteType:	2
+	StartX:	3504
+	StartY:	2914
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3502
+	Segment1Y:	2914
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3502
+	Segment2Y:	2914
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3504
+	DestY:	2914
+	DestRange:	3
+	DestWait:	6
+
+// Soldado_Amon | (3502, 2872) -> (3502, 2872) | map 2722 // Niflheim field
+#	[5336]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Soldado_Amon
+	Follower:	Soldado_Amon
+	RouteType:	2
+	StartX:	3502
+	StartY:	2872
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3500
+	Segment1Y:	2872
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3500
+	Segment2Y:	2872
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3502
+	DestY:	2872
+	DestRange:	3
+	DestWait:	6
+
+// Soldado_Amon | (3498, 2868) -> (3498, 2868) | legacy formation 3 | map 2722 // Niflheim field
+#	[5337]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Soldado_Amon
+	Follower:	Soldado_Amon
+	RouteType:	2
+	StartX:	3498
+	StartY:	2868
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3502
+	Segment1Y:	2866
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3502
+	Segment2Y:	2866
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3498
+	DestY:	2868
+	DestRange:	3
+	DestWait:	6
+
+// Soldado_Amon | (3500, 2848) -> (3500, 2848) | map 2722 // Niflheim field
+#	[5338]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Soldado_Amon
+	Follower:	Soldado_Amon
+	RouteType:	2
+	StartX:	3500
+	StartY:	2848
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3500
+	Segment1Y:	2848
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3500
+	Segment2Y:	2848
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3500
+	DestY:	2848
+	DestRange:	3
+	DestWait:	6
+
+// Soldado_Amon | (3510, 2850) -> (3510, 2850) | map 2722 // Niflheim field
+#	[5339]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Soldado_Amon
+	Follower:	Soldado_Amon
+	RouteType:	2
+	StartX:	3510
+	StartY:	2850
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3512
+	Segment1Y:	2848
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3512
+	Segment2Y:	2848
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3510
+	DestY:	2850
+	DestRange:	3
+	DestWait:	6
+
+// Ent_Anciao | (3560, 2848) -> (3560, 2848) | map 2722 // Niflheim field
+#	[5340]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Ent_Anciao
+	Follower:	Ent_Anciao
+	RouteType:	2
+	StartX:	3560
+	StartY:	2848
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3560
+	Segment1Y:	2848
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3560
+	Segment2Y:	2848
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3560
+	DestY:	2848
+	DestRange:	3
+	DestWait:	6
+
+// Ent_Anciao | (3574, 2856) -> (3574, 2856) | map 2722 // Niflheim field
+#	[5341]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Ent_Anciao
+	Follower:	Ent_Anciao
+	RouteType:	2
+	StartX:	3574
+	StartY:	2856
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3574
+	Segment1Y:	2856
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3574
+	Segment2Y:	2856
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3574
+	DestY:	2856
+	DestRange:	3
+	DestWait:	6
+
+// Soldado_Amon | (3504, 2888) -> (3504, 2888) | map 2722 // Niflheim field
+#	[5342]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Soldado_Amon
+	Follower:	Soldado_Amon
+	RouteType:	2
+	StartX:	3504
+	StartY:	2888
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3510
+	Segment1Y:	2892
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3510
+	Segment2Y:	2892
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3504
+	DestY:	2888
+	DestRange:	3
+	DestWait:	6
+
+// Urso_Polar | (3524, 2884) -> (3524, 2884) | map 2722 // Niflheim field
+#	[5343]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Urso_Polar
+	Follower:	Urso_Polar
+	RouteType:	2
+	StartX:	3524
+	StartY:	2884
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3520
+	Segment1Y:	2884
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3520
+	Segment2Y:	2884
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3524
+	DestY:	2884
+	DestRange:	3
+	DestWait:	6
+
+// Urso_Polar | (3528, 2886) -> (3528, 2886) | map 2722 // Niflheim field
+#	[5344]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Urso_Polar
+	Follower:	Urso_Polar
+	RouteType:	2
+	StartX:	3528
+	StartY:	2886
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3528
+	Segment1Y:	2888
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3528
+	Segment2Y:	2888
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3528
+	DestY:	2886
+	DestRange:	3
+	DestWait:	6
+
+// Troll_do_Gelo | (3534, 2922) -> (3534, 2922) | map 2722 // Niflheim field
+#	[5345]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Troll_do_Gelo
+	Follower:	Troll_do_Gelo
+	RouteType:	2
+	StartX:	3534
+	StartY:	2922
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3534
+	Segment1Y:	2922
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3534
+	Segment2Y:	2922
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3534
+	DestY:	2922
+	DestRange:	3
+	DestWait:	6
+
+// Ent_Anciao | (3554, 2910) -> (3554, 2910) | map 2722 // Niflheim field
+#	[5346]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Ent_Anciao
+	Follower:	Ent_Anciao
+	RouteType:	2
+	StartX:	3554
+	StartY:	2910
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3554
+	Segment1Y:	2910
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3554
+	Segment2Y:	2910
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3554
+	DestY:	2910
+	DestRange:	3
+	DestWait:	6
+
+// Grande_Lobo | (3566, 2904) -> (3566, 2904) | map 2722 // Niflheim field
+#	[5347]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Grande_Lobo
+	Follower:	Grande_Lobo
+	RouteType:	2
+	StartX:	3566
+	StartY:	2904
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3566
+	Segment1Y:	2904
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3566
+	Segment2Y:	2904
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3566
+	DestY:	2904
+	DestRange:	3
+	DestWait:	6
+
+// Grande_Lobo | (3572, 2902) -> (3572, 2902) | map 2722 // Niflheim field
+#	[5348]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Grande_Lobo
+	Follower:	Grande_Lobo
+	RouteType:	2
+	StartX:	3572
+	StartY:	2902
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3572
+	Segment1Y:	2902
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3572
+	Segment2Y:	2902
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3572
+	DestY:	2902
+	DestRange:	3
+	DestWait:	6
+
+// Grande_Lobo | (3574, 2878) -> (3574, 2878) | map 2722 // Niflheim field
+#	[5349]
+	MinuteGenerate:	4
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Grande_Lobo
+	Follower:	Grande_Lobo
+	RouteType:	2
+	StartX:	3574
+	StartY:	2878
+	StartRange:	5
+	StartWait:	6
+	Segment1X:	3572
+	Segment1Y:	2880
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3572
+	Segment2Y:	2880
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3574
+	DestY:	2878
+	DestRange:	3
+	DestWait:	6
+
+// Urso_Polar | (3556, 2864) -> (3556, 2864) | map 2722 // Niflheim field
+#	[5350]
+	MinuteGenerate:	4
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Urso_Polar
+	Follower:	Urso_Polar
+	RouteType:	2
+	StartX:	3556
+	StartY:	2864
+	StartRange:	5
+	StartWait:	6
+	Segment1X:	3554
+	Segment1Y:	2868
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3554
+	Segment2Y:	2868
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3556
+	DestY:	2864
+	DestRange:	3
+	DestWait:	6
+
+// Troll_do_Gelo | (3526, 2848) -> (3526, 2848) | map 2722 // Niflheim field
+#	[5351]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Troll_do_Gelo
+	Follower:	Troll_do_Gelo
+	RouteType:	2
+	StartX:	3526
+	StartY:	2848
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3522
+	Segment1Y:	2858
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3522
+	Segment2Y:	2858
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3526
+	DestY:	2848
+	DestRange:	3
+	DestWait:	6
+
+// Troll_do_Gelo | (3512, 2928) -> (3512, 2928) | map 2722 // Niflheim field
+#	[5352]
+	MinuteGenerate:	4
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Troll_do_Gelo
+	Follower:	Troll_do_Gelo
+	RouteType:	2
+	StartX:	3512
+	StartY:	2928
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3510
+	Segment1Y:	2928
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3510
+	Segment2Y:	2928
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3512
+	DestY:	2928
+	DestRange:	3
+	DestWait:	6
+
+// Troll_do_Gelo | (3532, 2848) -> (3532, 2848) | map 2722 // Niflheim field
+#	[5353]
+	MinuteGenerate:	3
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Troll_do_Gelo
+	Follower:	Troll_do_Gelo
+	RouteType:	2
+	StartX:	3532
+	StartY:	2848
+	StartRange:	5
+	StartWait:	6
+	Segment1X:	3534
+	Segment1Y:	2852
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3534
+	Segment2Y:	2852
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3532
+	DestY:	2848
+	DestRange:	3
+	DestWait:	6
+
+// Soldado_Amon | (3520, 2916) -> (3520, 2916) | map 2722 // Niflheim field
+#	[5354]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Soldado_Amon
+	Follower:	Soldado_Amon
+	RouteType:	2
+	StartX:	3520
+	StartY:	2916
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3516
+	Segment1Y:	2914
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3516
+	Segment2Y:	2914
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3520
+	DestY:	2916
+	DestRange:	3
+	DestWait:	6
+
+// Soldado_Amon | (3524, 2912) -> (3524, 2912) | map 2722 // Niflheim field
+#	[5355]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Soldado_Amon
+	Follower:	Soldado_Amon
+	RouteType:	2
+	StartX:	3524
+	StartY:	2912
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3522
+	Segment1Y:	2910
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3522
+	Segment2Y:	2910
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3524
+	DestY:	2912
+	DestRange:	3
+	DestWait:	6
+
+// Soldado_Amon | (3534, 2902) -> (3534, 2902) | map 2722 // Niflheim field
+#	[5356]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Soldado_Amon
+	Follower:	Soldado_Amon
+	RouteType:	2
+	StartX:	3534
+	StartY:	2902
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3530
+	Segment1Y:	2902
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3530
+	Segment2Y:	2902
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3534
+	DestY:	2902
+	DestRange:	3
+	DestWait:	6
+
+// Grande_Lobo | (3546, 2892) -> (3546, 2892) | map 2722 // Niflheim field
+#	[5357]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Grande_Lobo
+	Follower:	Grande_Lobo
+	RouteType:	2
+	StartX:	3546
+	StartY:	2892
+	StartRange:	2
+	StartWait:	6
+	Segment1X:	3548
+	Segment1Y:	2892
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3548
+	Segment2Y:	2892
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3546
+	DestY:	2892
+	DestRange:	2
+	DestWait:	6
+
+// Grande_Lobo | (3522, 2870) -> (3522, 2870) | map 2722 // Niflheim field
+#	[5358]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Grande_Lobo
+	Follower:	Grande_Lobo
+	RouteType:	2
+	StartX:	3522
+	StartY:	2870
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3522
+	Segment1Y:	2866
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3522
+	Segment2Y:	2866
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3522
+	DestY:	2870
+	DestRange:	3
+	DestWait:	6
+
+// Grande_Lobo | (3522, 2866) -> (3522, 2866) | map 2722 // Niflheim field
+#	[5359]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Grande_Lobo
+	Follower:	Grande_Lobo
+	RouteType:	2
+	StartX:	3522
+	StartY:	2866
+	StartRange:	2
+	StartWait:	6
+	Segment1X:	3518
+	Segment1Y:	2858
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3518
+	Segment2Y:	2858
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3522
+	DestY:	2866
+	DestRange:	3
+	DestWait:	6
+
+// Guerreiro_Amon | (3514, 2900) -> (3514, 2900) | map 2722 // Niflheim field
+#	[5360]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Guerreiro_Amon
+	Follower:	Guerreiro_Amon
+	RouteType:	2
+	StartX:	3514
+	StartY:	2900
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3518
+	Segment1Y:	2896
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3518
+	Segment2Y:	2896
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3514
+	DestY:	2900
+	DestRange:	3
+	DestWait:	6
+
+// Urso_Polar | (3534, 2860) -> (3534, 2860) | map 2722 // Niflheim field
+#	[5361]
+	MinuteGenerate:	4
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Urso_Polar
+	Follower:	Urso_Polar
+	RouteType:	2
+	StartX:	3534
+	StartY:	2860
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3534
+	Segment1Y:	2860
+	Segment1Range:	2
+	Segment1Wait:	6
+	Segment2X:	3534
+	Segment2Y:	2860
+	Segment2Range:	2
+	Segment2Wait:	6
+	DestX:	3534
+	DestY:	2860
+	DestRange:	2
+	DestWait:	6
+
+// Homem_Kalitz | (3642, 2906) -> (3642, 2906) | map 2822 // Niflheim field
+#	[5362]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Homem_Kalitz
+	Follower:	Homem_Kalitz
+	RouteType:	2
+	StartX:	3642
+	StartY:	2906
+	StartRange:	2
+	StartWait:	6
+	Segment1X:	3644
+	Segment1Y:	2910
+	Segment1Range:	2
+	Segment1Wait:	6
+	Segment2X:	3644
+	Segment2Y:	2910
+	Segment2Range:	2
+	Segment2Wait:	6
+	DestX:	3642
+	DestY:	2906
+	DestRange:	2
+	DestWait:	6
+
+// Mulher_Kalitz | (3638, 2906) -> (3638, 2906) | map 2822 // Niflheim field
+#	[5363]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Mulher_Kalitz
+	Follower:	Mulher_Kalitz
+	RouteType:	2
+	StartX:	3638
+	StartY:	2906
+	StartRange:	2
+	StartWait:	6
+	Segment1X:	3636
+	Segment1Y:	2904
+	Segment1Range:	2
+	Segment1Wait:	6
+	Segment2X:	3636
+	Segment2Y:	2904
+	Segment2Range:	2
+	Segment2Wait:	6
+	DestX:	3638
+	DestY:	2906
+	DestRange:	2
+	DestWait:	6
+
+// Homem_Kalitz | (3624, 2908) -> (3624, 2908) | map 2822 // Niflheim field
+#	[5364]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Homem_Kalitz
+	Follower:	Homem_Kalitz
+	RouteType:	2
+	StartX:	3624
+	StartY:	2908
+	StartRange:	2
+	StartWait:	6
+	Segment1X:	3622
+	Segment1Y:	2906
+	Segment1Range:	2
+	Segment1Wait:	6
+	Segment2X:	3622
+	Segment2Y:	2906
+	Segment2Range:	2
+	Segment2Wait:	6
+	DestX:	3624
+	DestY:	2908
+	DestRange:	2
+	DestWait:	6
+
+// Homem_Kalitz | (3624, 2852) -> (3624, 2852) | map 2822 // Niflheim field
+#	[5365]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Homem_Kalitz
+	Follower:	Homem_Kalitz
+	RouteType:	2
+	StartX:	3624
+	StartY:	2852
+	StartRange:	2
+	StartWait:	6
+	Segment1X:	3620
+	Segment1Y:	2850
+	Segment1Range:	2
+	Segment1Wait:	6
+	Segment2X:	3620
+	Segment2Y:	2850
+	Segment2Range:	2
+	Segment2Wait:	6
+	DestX:	3624
+	DestY:	2852
+	DestRange:	2
+	DestWait:	6
+
+// Homem_Kalitz | (3656, 2850) -> (3656, 2850) | map 2822 // Niflheim field
+#	[5366]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Homem_Kalitz
+	Follower:	Homem_Kalitz
+	RouteType:	2
+	StartX:	3656
+	StartY:	2850
+	StartRange:	2
+	StartWait:	6
+	Segment1X:	3656
+	Segment1Y:	2850
+	Segment1Range:	2
+	Segment1Wait:	6
+	Segment2X:	3656
+	Segment2Y:	2850
+	Segment2Range:	2
+	Segment2Wait:	6
+	DestX:	3656
+	DestY:	2850
+	DestRange:	2
+	DestWait:	6
+
+// Homem_Kalitz | (3638, 2882) -> (3638, 2882) | map 2822 // Niflheim field
+#	[5367]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Homem_Kalitz
+	Follower:	Homem_Kalitz
+	RouteType:	2
+	StartX:	3638
+	StartY:	2882
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3636
+	Segment1Y:	2884
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3636
+	Segment2Y:	2884
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3638
+	DestY:	2882
+	DestRange:	3
+	DestWait:	6
+
+// Mulher_Kalitz | (3638, 2876) -> (3638, 2876) | map 2822 // Niflheim field
+#	[5368]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Mulher_Kalitz
+	Follower:	Mulher_Kalitz
+	RouteType:	2
+	StartX:	3638
+	StartY:	2876
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3640
+	Segment1Y:	2876
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3640
+	Segment2Y:	2876
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3638
+	DestY:	2876
+	DestRange:	3
+	DestWait:	6
+
+// Homem_Kalitz | (3644, 2878) -> (3644, 2878) | map 2822 // Niflheim field
+#	[5369]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Homem_Kalitz
+	Follower:	Homem_Kalitz
+	RouteType:	2
+	StartX:	3644
+	StartY:	2878
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3646
+	Segment1Y:	2880
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3646
+	Segment2Y:	2880
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3644
+	DestY:	2878
+	DestRange:	3
+	DestWait:	6
+
+// Mulher_Kalitz | (3662, 2880) -> (3662, 2880) | map 2822 // Niflheim field
+#	[5370]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Mulher_Kalitz
+	Follower:	Mulher_Kalitz
+	RouteType:	2
+	StartX:	3662
+	StartY:	2880
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3664
+	Segment1Y:	2884
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3664
+	Segment2Y:	2884
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3662
+	DestY:	2880
+	DestRange:	3
+	DestWait:	6
+
+// Homem_Kalitz | (3660, 2876) -> (3660, 2876) | map 2822 // Niflheim field
+#	[5371]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Homem_Kalitz
+	Follower:	Homem_Kalitz
+	RouteType:	2
+	StartX:	3660
+	StartY:	2876
+	StartRange:	2
+	StartWait:	6
+	Segment1X:	3656
+	Segment1Y:	2876
+	Segment1Range:	2
+	Segment1Wait:	6
+	Segment2X:	3656
+	Segment2Y:	2876
+	Segment2Range:	2
+	Segment2Wait:	6
+	DestX:	3660
+	DestY:	2876
+	DestRange:	2
+	DestWait:	6
+
+// Homem_Kalitz | (3610, 2880) -> (3610, 2880) | map 2822 // Niflheim field
+#	[5372]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Homem_Kalitz
+	Follower:	Homem_Kalitz
+	RouteType:	2
+	StartX:	3610
+	StartY:	2880
+	StartRange:	2
+	StartWait:	6
+	Segment1X:	3610
+	Segment1Y:	2880
+	Segment1Range:	2
+	Segment1Wait:	6
+	Segment2X:	3610
+	Segment2Y:	2880
+	Segment2Range:	2
+	Segment2Wait:	6
+	DestX:	3610
+	DestY:	2880
+	DestRange:	2
+	DestWait:	6
+
+// Mulher_Kalitz | (3614, 2878) -> (3614, 2878) | map 2822 // Niflheim field
+#	[5373]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Mulher_Kalitz
+	Follower:	Mulher_Kalitz
+	RouteType:	2
+	StartX:	3614
+	StartY:	2878
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3612
+	Segment1Y:	2876
+	Segment1Range:	2
+	Segment1Wait:	6
+	Segment2X:	3612
+	Segment2Y:	2876
+	Segment2Range:	2
+	Segment2Wait:	6
+	DestX:	3614
+	DestY:	2878
+	DestRange:	2
+	DestWait:	6
+
+// Homem_Kalitz | (3638, 2852) -> (3638, 2852) | map 2822 // Niflheim field
+#	[5374]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Homem_Kalitz
+	Follower:	Homem_Kalitz
+	RouteType:	2
+	StartX:	3638
+	StartY:	2852
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3634
+	Segment1Y:	2852
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3634
+	Segment2Y:	2852
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3638
+	DestY:	2852
+	DestRange:	3
+	DestWait:	6
+
+// Mulher_Kalitz | (3642, 2850) -> (3642, 2850) | map 2822 // Niflheim field
+#	[5375]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Mulher_Kalitz
+	Follower:	Mulher_Kalitz
+	RouteType:	2
+	StartX:	3642
+	StartY:	2850
+	StartRange:	2
+	StartWait:	6
+	Segment1X:	3642
+	Segment1Y:	2848
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3642
+	Segment2Y:	2848
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3642
+	DestY:	2850
+	DestRange:	3
+	DestWait:	6
+
+// Grande_Lobo | (3666, 2920) -> (3666, 2920) | map 2822 // Niflheim field
+#	[5376]
+	MinuteGenerate:	4
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Grande_Lobo
+	Follower:	Grande_Lobo
+	RouteType:	2
+	StartX:	3666
+	StartY:	2920
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3668
+	Segment1Y:	2922
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3668
+	Segment2Y:	2922
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3666
+	DestY:	2920
+	DestRange:	3
+	DestWait:	6
+
+// Grande_Lobo | (3674, 2904) -> (3674, 2904) | map 2822 // Niflheim field
+#	[5377]
+	MinuteGenerate:	4
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Grande_Lobo
+	Follower:	Grande_Lobo
+	RouteType:	2
+	StartX:	3674
+	StartY:	2904
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3672
+	Segment1Y:	2908
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3672
+	Segment2Y:	2908
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3674
+	DestY:	2904
+	DestRange:	3
+	DestWait:	6
+
+// Simio_Anciao | (3652, 2892) -> (3652, 2892) | map 2822 // Niflheim field
+#	[5378]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio_Anciao
+	Follower:	Simio_Anciao
+	RouteType:	2
+	StartX:	3652
+	StartY:	2892
+	StartRange:	5
+	StartWait:	6
+	Segment1X:	3650
+	Segment1Y:	2888
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3650
+	Segment2Y:	2888
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3652
+	DestY:	2892
+	DestRange:	3
+	DestWait:	6
+
+// Simio_Anciao | (3626, 2892) -> (3626, 2892) | map 2822 // Niflheim field
+#	[5379]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio_Anciao
+	Follower:	Simio_Anciao
+	RouteType:	2
+	StartX:	3626
+	StartY:	2892
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3626
+	Segment1Y:	2892
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3626
+	Segment2Y:	2892
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3626
+	DestY:	2892
+	DestRange:	3
+	DestWait:	6
+
+// Simio_Anciao | (3652, 2864) -> (3652, 2864) | map 2822 // Niflheim field
+#	[5380]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio_Anciao
+	Follower:	Simio_Anciao
+	RouteType:	2
+	StartX:	3652
+	StartY:	2864
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3650
+	Segment1Y:	2864
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3650
+	Segment2Y:	2864
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3652
+	DestY:	2864
+	DestRange:	3
+	DestWait:	6
+
+// Simio_Anciao | (3624, 2864) -> (3624, 2864) | map 2822 // Niflheim field
+#	[5381]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio_Anciao
+	Follower:	Simio_Anciao
+	RouteType:	2
+	StartX:	3624
+	StartY:	2864
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3620
+	Segment1Y:	2862
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3620
+	Segment2Y:	2862
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3624
+	DestY:	2864
+	DestRange:	3
+	DestWait:	6
+
+// Simio_Anciao | (3628, 2916) -> (3628, 2916) | map 2822 // Niflheim field
+#	[5382]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio_Anciao
+	Follower:	Simio_Anciao
+	RouteType:	2
+	StartX:	3628
+	StartY:	2916
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3628
+	Segment1Y:	2916
+	Segment1Range:	2
+	Segment1Wait:	6
+	Segment2X:	3628
+	Segment2Y:	2916
+	Segment2Range:	2
+	Segment2Wait:	6
+	DestX:	3628
+	DestY:	2916
+	DestRange:	2
+	DestWait:	6
+
+// Simio_Anciao | (3650, 2916) -> (3650, 2916) | map 2822 // Niflheim field
+#	[5383]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio_Anciao
+	Follower:	Simio_Anciao
+	RouteType:	2
+	StartX:	3650
+	StartY:	2916
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3650
+	Segment1Y:	2916
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3650
+	Segment2Y:	2916
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3650
+	DestY:	2916
+	DestRange:	3
+	DestWait:	6
+
+// Simio_Anciao | (3698, 2882) -> (3698, 2882) | map 2822 // Niflheim field
+#	[5384]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio_Anciao
+	Follower:	Simio_Anciao
+	RouteType:	2
+	StartX:	3698
+	StartY:	2882
+	StartRange:	2
+	StartWait:	6
+	Segment1X:	3694
+	Segment1Y:	2884
+	Segment1Range:	2
+	Segment1Wait:	6
+	Segment2X:	3694
+	Segment2Y:	2884
+	Segment2Range:	2
+	Segment2Wait:	6
+	DestX:	3698
+	DestY:	2882
+	DestRange:	2
+	DestWait:	6
+
+// Simio_Anciao | (3698, 2878) -> (3698, 2878) | map 2822 // Niflheim field
+#	[5385]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio_Anciao
+	Follower:	Simio_Anciao
+	RouteType:	2
+	StartX:	3698
+	StartY:	2878
+	StartRange:	2
+	StartWait:	6
+	Segment1X:	3694
+	Segment1Y:	2876
+	Segment1Range:	2
+	Segment1Wait:	6
+	Segment2X:	3694
+	Segment2Y:	2876
+	Segment2Range:	2
+	Segment2Wait:	6
+	DestX:	3698
+	DestY:	2878
+	DestRange:	2
+	DestWait:	6
+
+// Homem_Kalitz | (3657, 2829) -> (3662, 2826) | map 2822 // Niflheim field
+#	[5386]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Homem_Kalitz
+	Follower:	Homem_Kalitz
+	RouteType:	2
+	StartX:	3657
+	StartY:	2829
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3660
+	Segment1Y:	2830
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3660
+	Segment2Y:	2830
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3662
+	DestY:	2826
+	DestRange:	3
+	DestWait:	6
+
+// Mulher_Kalitz | (3650, 2826) -> (3650, 2826) | map 2822 // Niflheim field
+#	[5387]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Mulher_Kalitz
+	Follower:	Mulher_Kalitz
+	RouteType:	2
+	StartX:	3650
+	StartY:	2826
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3648
+	Segment1Y:	2830
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3648
+	Segment2Y:	2830
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3650
+	DestY:	2826
+	DestRange:	3
+	DestWait:	6
+
+// Mulher_Kalitz | (3650, 2840) -> (3650, 2840) | map 2822 // Niflheim field
+#	[5388]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Mulher_Kalitz
+	Follower:	Mulher_Kalitz
+	RouteType:	2
+	StartX:	3650
+	StartY:	2840
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3652
+	Segment1Y:	2838
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3652
+	Segment2Y:	2838
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3650
+	DestY:	2840
+	DestRange:	3
+	DestWait:	6
+
+// Homem_Kalitz | (3630, 2838) -> (3630, 2838) | map 2822 // Niflheim field
+#	[5389]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Homem_Kalitz
+	Follower:	Homem_Kalitz
+	RouteType:	2
+	StartX:	3630
+	StartY:	2838
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3628
+	Segment1Y:	2838
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3628
+	Segment2Y:	2838
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3630
+	DestY:	2838
+	DestRange:	3
+	DestWait:	6
+
+// Mulher_Kalitz | (3632, 2824) -> (3632, 2824) | map 2822 // Niflheim field
+#	[5390]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Mulher_Kalitz
+	Follower:	Mulher_Kalitz
+	RouteType:	2
+	StartX:	3632
+	StartY:	2824
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3624
+	Segment1Y:	2828
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3624
+	Segment2Y:	2828
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3632
+	DestY:	2824
+	DestRange:	3
+	DestWait:	6
+
+// Simio_Anciao | (3682, 2866) -> (3682, 2866) | map 2822 // Niflheim field
+#	[5391]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio_Anciao
+	Follower:	Simio_Anciao
+	RouteType:	2
+	StartX:	3682
+	StartY:	2866
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3674
+	Segment1Y:	2868
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3674
+	Segment2Y:	2868
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3682
+	DestY:	2866
+	DestRange:	3
+	DestWait:	6
+
+// Simio_Anciao | (3684, 2894) -> (3684, 2894) | map 2822 // Niflheim field
+#	[5392]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio_Anciao
+	Follower:	Simio_Anciao
+	RouteType:	2
+	StartX:	3684
+	StartY:	2894
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3680
+	Segment1Y:	2896
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3680
+	Segment2Y:	2896
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3684
+	DestY:	2894
+	DestRange:	3
+	DestWait:	6
+
+// Grande_Lobo + Lobo_Polar | (3656, 2938) -> (3656, 2938) | map 2822 // Niflheim field
+#	[5393]
+	MinuteGenerate:	3
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	3
+	Leader:	Grande_Lobo
+	Follower:	Lobo_Polar
+	RouteType:	2
+	StartX:	3656
+	StartY:	2938
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3660
+	Segment1Y:	2932
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3660
+	Segment2Y:	2932
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3656
+	DestY:	2938
+	DestRange:	3
+	DestWait:	6
+
+// Grande_Lobo + Lobo_Polar | (3626, 2938) -> (3626, 2938) | map 2822 // Niflheim field
+#	[5394]
+	MinuteGenerate:	3
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	3
+	Leader:	Grande_Lobo
+	Follower:	Lobo_Polar
+	RouteType:	2
+	StartX:	3626
+	StartY:	2938
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3624
+	Segment1Y:	2934
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3624
+	Segment2Y:	2934
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3626
+	DestY:	2938
+	DestRange:	3
+	DestWait:	6
+
+// Simio_Anciao | (3598, 2910) -> (3598, 2910) | map 2822 // Niflheim field
+#	[5395]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio_Anciao
+	Follower:	Simio_Anciao
+	RouteType:	2
+	StartX:	3598
+	StartY:	2910
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3596
+	Segment1Y:	2908
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3596
+	Segment2Y:	2908
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3598
+	DestY:	2910
+	DestRange:	3
+	DestWait:	6
+
+// Simio_Anciao | (3592, 2892) -> (3592, 2892) | map 2822 // Niflheim field
+#	[5396]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio_Anciao
+	Follower:	Simio_Anciao
+	RouteType:	2
+	StartX:	3592
+	StartY:	2892
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3602
+	Segment1Y:	2892
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3602
+	Segment2Y:	2892
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3592
+	DestY:	2892
+	DestRange:	3
+	DestWait:	6
+
+// Simio_Anciao | (3614, 2924) -> (3614, 2924) | map 2822 // Niflheim field
+#	[5397]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio_Anciao
+	Follower:	Simio_Anciao
+	RouteType:	2
+	StartX:	3614
+	StartY:	2924
+	StartRange:	2
+	StartWait:	6
+	Segment1X:	3612
+	Segment1Y:	2926
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	3612
+	Segment2Y:	2926
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3614
+	DestY:	2924
+	DestRange:	3
+	DestWait:	6
+
+// Homem_Kalitz | (3602, 2848) -> (3602, 2848) | map 2822 // Niflheim field
+#	[5398]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Homem_Kalitz
+	Follower:	Homem_Kalitz
+	RouteType:	2
+	StartX:	3602
+	StartY:	2848
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3600
+	Segment1Y:	2848
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3600
+	Segment2Y:	2848
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3602
+	DestY:	2848
+	DestRange:	2
+	DestWait:	6
+
+// Homem_Kalitz | (3592, 2858) -> (3592, 2858) | map 2822 // Niflheim field
+#	[5399]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Homem_Kalitz
+	Follower:	Homem_Kalitz
+	RouteType:	2
+	StartX:	3592
+	StartY:	2858
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3592
+	Segment1Y:	2858
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3592
+	Segment2Y:	2858
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3592
+	DestY:	2858
+	DestRange:	3
+	DestWait:	6
+
+// Chefe_Amon | (3744, 3036) -> (3744, 3036) | map 2923 // Niflheim field
+#	[5400]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MaxGroup:	1
+	Leader:	Chefe_Amon
+	Follower:	Chefe_Amon
+	RouteType:	2
+	StartX:	3744
+	StartY:	3036
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3744
+	Segment1Y:	3034
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3744
+	Segment2Y:	3034
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3744
+	DestY:	3036
+	DestRange:	3
+	DestWait:	6
+
+// Guerreiro_Amon | (3744, 3020) -> (3744, 3020) | map 2923 // Niflheim field
+#	[5401]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Guerreiro_Amon
+	Follower:	Guerreiro_Amon
+	RouteType:	2
+	StartX:	3744
+	StartY:	3020
+	StartRange:	3
+	StartWait:	9
+	Segment1X:	3744
+	Segment1Y:	3020
+	Segment1Range:	3
+	Segment1Wait:	9
+	Segment2X:	3744
+	Segment2Y:	3020
+	Segment2Range:	3
+	Segment2Wait:	9
+	DestX:	3744
+	DestY:	3020
+	DestRange:	3
+	DestWait:	9
+
+// Guerreiro_Amon | (3744, 3050) -> (3744, 3050) | map 2923 // Niflheim field
+#	[5402]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Guerreiro_Amon
+	Follower:	Guerreiro_Amon
+	RouteType:	2
+	StartX:	3744
+	StartY:	3050
+	StartRange:	3
+	StartWait:	9
+	Segment1X:	3744
+	Segment1Y:	3050
+	Segment1Range:	3
+	Segment1Wait:	9
+	Segment2X:	3744
+	Segment2Y:	3050
+	Segment2Range:	3
+	Segment2Wait:	9
+	DestX:	3744
+	DestY:	3050
+	DestRange:	3
+	DestWait:	9
+
+// Soldado_Amon | (3730, 3034) -> (3730, 3034) | map 2923 // Niflheim field
+#	[5403]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Soldado_Amon
+	Follower:	Soldado_Amon
+	RouteType:	2
+	StartX:	3730
+	StartY:	3034
+	StartRange:	3
+	StartWait:	9
+	Segment1X:	3730
+	Segment1Y:	3034
+	Segment1Range:	3
+	Segment1Wait:	9
+	Segment2X:	3730
+	Segment2Y:	3034
+	Segment2Range:	3
+	Segment2Wait:	9
+	DestX:	3730
+	DestY:	3034
+	DestRange:	3
+	DestWait:	9
+
+// Soldado_Amon | (3758, 3034) -> (3758, 3034) | map 2923 // Niflheim field
+#	[5404]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Soldado_Amon
+	Follower:	Soldado_Amon
+	RouteType:	2
+	StartX:	3758
+	StartY:	3034
+	StartRange:	3
+	StartWait:	9
+	Segment1X:	3758
+	Segment1Y:	3034
+	Segment1Range:	3
+	Segment1Wait:	9
+	Segment2X:	3758
+	Segment2Y:	3034
+	Segment2Range:	3
+	Segment2Wait:	9
+	DestX:	3758
+	DestY:	3034
+	DestRange:	3
+	DestWait:	9
+
+// Guerreiro_Amon | (3748, 3032) -> (3748, 3032) | map 2923 // Niflheim field
+#	[5405]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Guerreiro_Amon
+	Follower:	Guerreiro_Amon
+	RouteType:	2
+	StartX:	3748
+	StartY:	3032
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3748
+	Segment1Y:	3032
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3748
+	Segment2Y:	3032
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3748
+	DestY:	3032
+	DestRange:	3
+	DestWait:	6
+
+// Guerreiro_Amon | (3786, 3034) -> (3786, 3034) | map 2923 // Niflheim field
+#	[5406]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Guerreiro_Amon
+	Follower:	Guerreiro_Amon
+	RouteType:	2
+	StartX:	3786
+	StartY:	3034
+	StartRange:	3
+	StartWait:	9
+	Segment1X:	3786
+	Segment1Y:	3030
+	Segment1Range:	3
+	Segment1Wait:	9
+	Segment2X:	3786
+	Segment2Y:	3030
+	Segment2Range:	3
+	Segment2Wait:	9
+	DestX:	3786
+	DestY:	3034
+	DestRange:	3
+	DestWait:	9
+
+// Guerreiro_Amon | (3816, 3034) -> (3816, 3034) | map 2923 // Niflheim field
+#	[5407]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Guerreiro_Amon
+	Follower:	Guerreiro_Amon
+	RouteType:	2
+	StartX:	3816
+	StartY:	3034
+	StartRange:	3
+	StartWait:	9
+	Segment1X:	3816
+	Segment1Y:	3034
+	Segment1Range:	3
+	Segment1Wait:	9
+	Segment2X:	3816
+	Segment2Y:	3034
+	Segment2Range:	3
+	Segment2Wait:	9
+	DestX:	3816
+	DestY:	3034
+	DestRange:	3
+	DestWait:	9
+
+// Soldado_Amon | (3800, 3020) -> (3800, 3020) | map 2923 // Niflheim field
+#	[5408]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Soldado_Amon
+	Follower:	Soldado_Amon
+	RouteType:	2
+	StartX:	3800
+	StartY:	3020
+	StartRange:	3
+	StartWait:	9
+	Segment1X:	3800
+	Segment1Y:	3020
+	Segment1Range:	3
+	Segment1Wait:	9
+	Segment2X:	3800
+	Segment2Y:	3020
+	Segment2Range:	3
+	Segment2Wait:	9
+	DestX:	3800
+	DestY:	3020
+	DestRange:	3
+	DestWait:	9
+
+// Soldado_Amon | (3800, 3048) -> (3800, 3048) | map 2923 // Niflheim field
+#	[5409]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Soldado_Amon
+	Follower:	Soldado_Amon
+	RouteType:	2
+	StartX:	3800
+	StartY:	3048
+	StartRange:	3
+	StartWait:	9
+	Segment1X:	3800
+	Segment1Y:	3048
+	Segment1Range:	3
+	Segment1Wait:	9
+	Segment2X:	3800
+	Segment2Y:	3048
+	Segment2Range:	3
+	Segment2Wait:	9
+	DestX:	3800
+	DestY:	3048
+	DestRange:	3
+	DestWait:	9
+
+// Guerreiro_Amon | (3804, 3034) -> (3804, 3034) | map 2923 // Niflheim field
+#	[5410]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Guerreiro_Amon
+	Follower:	Guerreiro_Amon
+	RouteType:	2
+	StartX:	3804
+	StartY:	3034
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3804
+	Segment1Y:	3036
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3804
+	Segment2Y:	3036
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3804
+	DestY:	3034
+	DestRange:	3
+	DestWait:	6
+
+// Chefe_Amon | (3800, 3038) -> (3800, 3038) | map 2923 // Niflheim field
+#	[5411]
+	MinuteGenerate:	4
+	MaxNumMob:	2
+	MaxGroup:	2
+	Leader:	Chefe_Amon
+	Follower:	Chefe_Amon
+	RouteType:	2
+	StartX:	3800
+	StartY:	3038
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3796
+	Segment1Y:	3034
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3796
+	Segment2Y:	3034
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3800
+	DestY:	3038
+	DestRange:	3
+	DestWait:	6
+
+// Guerreiro_Amon | (3800, 2992) -> (3800, 2992) | map 2923 // Niflheim field
+#	[5412]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Guerreiro_Amon
+	Follower:	Guerreiro_Amon
+	RouteType:	2
+	StartX:	3800
+	StartY:	2992
+	StartRange:	3
+	StartWait:	9
+	Segment1X:	3800
+	Segment1Y:	2992
+	Segment1Range:	3
+	Segment1Wait:	9
+	Segment2X:	3800
+	Segment2Y:	2992
+	Segment2Range:	3
+	Segment2Wait:	9
+	DestX:	3800
+	DestY:	2992
+	DestRange:	3
+	DestWait:	9
+
+// Guerreiro_Amon | (3802, 2964) -> (3802, 2964) | map 2923 // Niflheim field
+#	[5413]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Guerreiro_Amon
+	Follower:	Guerreiro_Amon
+	RouteType:	2
+	StartX:	3802
+	StartY:	2964
+	StartRange:	3
+	StartWait:	9
+	Segment1X:	3800
+	Segment1Y:	2962
+	Segment1Range:	3
+	Segment1Wait:	9
+	Segment2X:	3800
+	Segment2Y:	2962
+	Segment2Range:	3
+	Segment2Wait:	9
+	DestX:	3802
+	DestY:	2964
+	DestRange:	3
+	DestWait:	9
+
+// Soldado_Amon | (3816, 2978) -> (3816, 2978) | map 2923 // Niflheim field
+#	[5414]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Soldado_Amon
+	Follower:	Soldado_Amon
+	RouteType:	2
+	StartX:	3816
+	StartY:	2978
+	StartRange:	3
+	StartWait:	9
+	Segment1X:	3816
+	Segment1Y:	2982
+	Segment1Range:	3
+	Segment1Wait:	9
+	Segment2X:	3816
+	Segment2Y:	2982
+	Segment2Range:	3
+	Segment2Wait:	9
+	DestX:	3816
+	DestY:	2978
+	DestRange:	3
+	DestWait:	9
+
+// Soldado_Amon | (3786, 2978) -> (3786, 2978) | map 2923 // Niflheim field
+#	[5415]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Soldado_Amon
+	Follower:	Soldado_Amon
+	RouteType:	2
+	StartX:	3786
+	StartY:	2978
+	StartRange:	3
+	StartWait:	9
+	Segment1X:	3786
+	Segment1Y:	2978
+	Segment1Range:	3
+	Segment1Wait:	9
+	Segment2X:	3786
+	Segment2Y:	2978
+	Segment2Range:	3
+	Segment2Wait:	9
+	DestX:	3786
+	DestY:	2978
+	DestRange:	3
+	DestWait:	9
+
+// Chefe_Amon | (3804, 2976) -> (3804, 2976) | map 2923 // Niflheim field
+#	[5416]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MaxGroup:	2
+	Leader:	Chefe_Amon
+	Follower:	Chefe_Amon
+	RouteType:	2
+	StartX:	3804
+	StartY:	2976
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3802
+	Segment1Y:	2976
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3802
+	Segment2Y:	2976
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3804
+	DestY:	2976
+	DestRange:	3
+	DestWait:	6
+
+// Guerreiro_Amon | (3800, 2980) -> (3800, 2980) | map 2923 // Niflheim field
+#	[5417]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Guerreiro_Amon
+	Follower:	Guerreiro_Amon
+	RouteType:	2
+	StartX:	3800
+	StartY:	2980
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3800
+	Segment1Y:	2982
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3800
+	Segment2Y:	2982
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3800
+	DestY:	2980
+	DestRange:	3
+	DestWait:	6
+
+// Guerreiro_Amon | (3760, 2978) -> (3760, 2978) | map 2923 // Niflheim field
+#	[5418]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Guerreiro_Amon
+	Follower:	Guerreiro_Amon
+	RouteType:	2
+	StartX:	3760
+	StartY:	2978
+	StartRange:	3
+	StartWait:	9
+	Segment1X:	3758
+	Segment1Y:	2976
+	Segment1Range:	3
+	Segment1Wait:	9
+	Segment2X:	3758
+	Segment2Y:	2976
+	Segment2Range:	3
+	Segment2Wait:	9
+	DestX:	3760
+	DestY:	2978
+	DestRange:	3
+	DestWait:	9
+
+// Guerreiro_Amon | (3730, 2978) -> (3730, 2978) | map 2923 // Niflheim field
+#	[5419]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Guerreiro_Amon
+	Follower:	Guerreiro_Amon
+	RouteType:	2
+	StartX:	3730
+	StartY:	2978
+	StartRange:	3
+	StartWait:	9
+	Segment1X:	3730
+	Segment1Y:	2978
+	Segment1Range:	3
+	Segment1Wait:	9
+	Segment2X:	3730
+	Segment2Y:	2978
+	Segment2Range:	3
+	Segment2Wait:	9
+	DestX:	3730
+	DestY:	2978
+	DestRange:	3
+	DestWait:	9
+
+// Soldado_Amon | (3744, 2992) -> (3744, 2992) | map 2923 // Niflheim field
+#	[5420]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Soldado_Amon
+	Follower:	Soldado_Amon
+	RouteType:	2
+	StartX:	3744
+	StartY:	2992
+	StartRange:	3
+	StartWait:	9
+	Segment1X:	3744
+	Segment1Y:	2992
+	Segment1Range:	3
+	Segment1Wait:	9
+	Segment2X:	3744
+	Segment2Y:	2992
+	Segment2Range:	3
+	Segment2Wait:	9
+	DestX:	3744
+	DestY:	2992
+	DestRange:	3
+	DestWait:	9
+
+// Soldado_Amon | (3744, 2964) -> (3744, 2964) | map 2923 // Niflheim field
+#	[5421]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Soldado_Amon
+	Follower:	Soldado_Amon
+	RouteType:	2
+	StartX:	3744
+	StartY:	2964
+	StartRange:	3
+	StartWait:	9
+	Segment1X:	3744
+	Segment1Y:	2964
+	Segment1Range:	3
+	Segment1Wait:	9
+	Segment2X:	3744
+	Segment2Y:	2964
+	Segment2Range:	3
+	Segment2Wait:	9
+	DestX:	3744
+	DestY:	2964
+	DestRange:	3
+	DestWait:	9
+
+// Chefe_Amon | (3748, 2976) -> (3748, 2976) | map 2923 // Niflheim field
+#	[5422]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MaxGroup:	2
+	Leader:	Chefe_Amon
+	Follower:	Chefe_Amon
+	RouteType:	2
+	StartX:	3748
+	StartY:	2976
+	StartRange:	3
+	StartWait:	9
+	Segment1X:	3746
+	Segment1Y:	2976
+	Segment1Range:	3
+	Segment1Wait:	9
+	Segment2X:	3746
+	Segment2Y:	2976
+	Segment2Range:	3
+	Segment2Wait:	9
+	DestX:	3748
+	DestY:	2976
+	DestRange:	3
+	DestWait:	9
+
+// Guerreiro_Amon | (3744, 2980) -> (3744, 2980) | map 2923 // Niflheim field
+#	[5423]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Guerreiro_Amon
+	Follower:	Guerreiro_Amon
+	RouteType:	2
+	StartX:	3744
+	StartY:	2980
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3744
+	Segment1Y:	2982
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3744
+	Segment2Y:	2982
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3744
+	DestY:	2980
+	DestRange:	3
+	DestWait:	6
+
+// GuerTemplario | (3658, 2766) -> (3658, 2766) | map 2821 // Niflheim field
+#	[5424]
+	MinuteGenerate:	6
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	GuerTemplario
+	Follower:	GuerTemplario
+	RouteType:	2
+	StartX:	3658
+	StartY:	2766
+	StartRange:	4
+	StartWait:	6
+	DestX:	3658
+	DestY:	2766
+	DestRange:	4
+	DestWait:	6
+
+// MagoTemplario + GuerTemplario | (3652, 2766) -> (3652, 2766) | map 2821 // Niflheim field
+#	[5425]
+	MinuteGenerate:	6
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	MagoTemplario
+	Follower:	GuerTemplario
+	RouteType:	2
+	StartX:	3652
+	StartY:	2766
+	StartRange:	4
+	StartWait:	6
+	DestX:	3652
+	DestY:	2766
+	DestRange:	4
+	DestWait:	6
+
+// MagoTemplario | (3652, 2774) -> (3652, 2774) | map 2821 // Niflheim field
+#	[5426]
+	MinuteGenerate:	6
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	MagoTemplario
+	Follower:	MagoTemplario
+	RouteType:	2
+	StartX:	3652
+	StartY:	2774
+	StartRange:	4
+	StartWait:	6
+	DestX:	3652
+	DestY:	2774
+	DestRange:	4
+	DestWait:	6
+
+// ArqLendario | (3666, 2770) -> (3666, 2770) | map 2821 // Niflheim field
+#	[5427]
+	MinuteGenerate:	6
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	ArqLendario
+	Follower:	ArqLendario
+	RouteType:	2
+	StartX:	3666
+	StartY:	2770
+	StartRange:	4
+	StartWait:	6
+	DestX:	3666
+	DestY:	2770
+	DestRange:	4
+	DestWait:	6
+
+// MasterLendario | (3662, 2770) -> (3662, 2770) | map 2821 // Niflheim field
+#	[5428]
+	MinuteGenerate:	6
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	MasterLendario
+	Follower:	MasterLendario
+	RouteType:	2
+	StartX:	3662
+	StartY:	2770
+	StartRange:	4
+	StartWait:	6
+	DestX:	3662
+	DestY:	2770
+	DestRange:	4
+	DestWait:	6
+
+// ArqLendario | (3652, 2770) -> (3652, 2770) | map 2821 // Niflheim field
+#	[5429]
+	MinuteGenerate:	6
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	ArqLendario
+	Follower:	ArqLendario
+	RouteType:	2
+	StartX:	3652
+	StartY:	2770
+	StartRange:	4
+	StartWait:	6
+	DestX:	3652
+	DestY:	2770
+	DestRange:	4
+	DestWait:	6
+
+// MasterLendario | (3656, 2770) -> (3656, 2770) | map 2821 // Niflheim field
+#	[5430]
+	MinuteGenerate:	6
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	MasterLendario
+	Follower:	MasterLendario
+	RouteType:	2
+	StartX:	3656
+	StartY:	2770
+	StartRange:	4
+	StartWait:	6
+	DestX:	3656
+	DestY:	2770
+	DestRange:	4
+	DestWait:	6
+
+// GuerTemplario | (3660, 2774) -> (3660, 2774) | map 2821 // Niflheim field
+#	[5431]
+	MinuteGenerate:	6
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	GuerTemplario
+	Follower:	GuerTemplario
+	RouteType:	2
+	StartX:	3660
+	StartY:	2774
+	StartRange:	4
+	StartWait:	6
+	DestX:	3660
+	DestY:	2774
+	DestRange:	4
+	DestWait:	6
+
+// MagoTemplario | (3666, 2766) -> (3666, 2766) | map 2821 // Niflheim field
+#	[5432]
+	MinuteGenerate:	6
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	MagoTemplario
+	Follower:	MagoTemplario
+	RouteType:	2
+	StartX:	3666
+	StartY:	2766
+	StartRange:	4
+	StartWait:	6
+	DestX:	3666
+	DestY:	2766
+	DestRange:	4
+	DestWait:	6
+
+// ArqLendario | (3666, 2774) -> (3666, 2774) | map 2821 // Niflheim field
+#	[5433]
+	MinuteGenerate:	6
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	ArqLendario
+	Follower:	ArqLendario
+	RouteType:	2
+	StartX:	3666
+	StartY:	2774
+	StartRange:	4
+	StartWait:	6
+	DestX:	3666
+	DestY:	2774
+	DestRange:	4
+	DestWait:	6
+
+// Homem_Kalitz | (3662, 2738) -> (3662, 2738) | map 2821 // Niflheim field
+#	[5434]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Homem_Kalitz
+	Follower:	Homem_Kalitz
+	RouteType:	2
+	StartX:	3662
+	StartY:	2738
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3660
+	Segment1Y:	2738
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3660
+	Segment2Y:	2738
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3662
+	DestY:	2738
+	DestRange:	3
+	DestWait:	6
+
+// Mulher_Kalitz | (3676, 2738) -> (3676, 2738) | map 2821 // Niflheim field
+#	[5435]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Mulher_Kalitz
+	Follower:	Mulher_Kalitz
+	RouteType:	2
+	StartX:	3676
+	StartY:	2738
+	StartRange:	3
+	StartWait:	9
+	Segment1X:	3674
+	Segment1Y:	2736
+	Segment1Range:	2
+	Segment1Wait:	9
+	Segment2X:	3674
+	Segment2Y:	2736
+	Segment2Range:	2
+	Segment2Wait:	9
+	DestX:	3676
+	DestY:	2738
+	DestRange:	2
+	DestWait:	9
+
+// Homem_Kalitz | (3676, 2716) -> (3676, 2716) | map 2821 // Niflheim field
+#	[5436]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Homem_Kalitz
+	Follower:	Homem_Kalitz
+	RouteType:	2
+	StartX:	3676
+	StartY:	2716
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3676
+	Segment1Y:	2718
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3676
+	Segment2Y:	2718
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3676
+	DestY:	2716
+	DestRange:	3
+	DestWait:	6
+
+// Homem_Kalitz | (3662, 2716) -> (3662, 2716) | map 2821 // Niflheim field
+#	[5437]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Homem_Kalitz
+	Follower:	Homem_Kalitz
+	RouteType:	2
+	StartX:	3662
+	StartY:	2716
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3660
+	Segment1Y:	2718
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3660
+	Segment2Y:	2718
+	Segment2Range:	3
+	Segment2Wait:	6
+	Segment3Range:	3
+	DestX:	3662
+	DestY:	2716
+	DestRange:	3
+	DestWait:	6
+
+// Simio_Anciao | (3630, 2742) -> (3630, 2742) | map 2821 // Niflheim field
+#	[5438]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio_Anciao
+	Follower:	Simio_Anciao
+	RouteType:	2
+	StartX:	3630
+	StartY:	2742
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3630
+	Segment1Y:	2740
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3630
+	Segment2Y:	2740
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3630
+	DestY:	2742
+	DestRange:	3
+	DestWait:	6
+
+// Simio_Anciao | (3644, 2736) -> (3644, 2736) | map 2821 // Niflheim field
+#	[5439]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio_Anciao
+	Follower:	Simio_Anciao
+	RouteType:	2
+	StartX:	3644
+	StartY:	2736
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3644
+	Segment1Y:	2736
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3644
+	Segment2Y:	2736
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3644
+	DestY:	2736
+	DestRange:	3
+	DestWait:	6
+
+// Homem_Kalitz | (3616, 2724) -> (3616, 2724) | map 2821 // Niflheim field
+#	[5440]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Homem_Kalitz
+	Follower:	Homem_Kalitz
+	RouteType:	2
+	StartX:	3616
+	StartY:	2724
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3616
+	Segment1Y:	2724
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3616
+	Segment2Y:	2724
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3616
+	DestY:	2724
+	DestRange:	3
+	DestWait:	6
+
+// Mulher_Kalitz | (3624, 2718) -> (3624, 2718) | map 2821 // Niflheim field
+#	[5441]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Mulher_Kalitz
+	Follower:	Mulher_Kalitz
+	RouteType:	2
+	StartX:	3624
+	StartY:	2718
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3626
+	Segment1Y:	2718
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3626
+	Segment2Y:	2718
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3624
+	DestY:	2718
+	DestRange:	3
+	DestWait:	6
+
+// Grande_Lobo | (3614, 2746) -> (3614, 2746) | map 2821 // Niflheim field
+#	[5442]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Grande_Lobo
+	Follower:	Grande_Lobo
+	RouteType:	2
+	StartX:	3614
+	StartY:	2746
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3614
+	Segment1Y:	2744
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3614
+	Segment2Y:	2744
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3614
+	DestY:	2746
+	DestRange:	3
+	DestWait:	6
+
+// Grande_Lobo | (3624, 2752) -> (3624, 2752) | map 2821 // Niflheim field
+#	[5443]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Grande_Lobo
+	Follower:	Grande_Lobo
+	RouteType:	2
+	StartX:	3624
+	StartY:	2752
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3620
+	Segment1Y:	2756
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3620
+	Segment2Y:	2756
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3624
+	DestY:	2752
+	DestRange:	3
+	DestWait:	6
+
+// Simio_Anciao | (3632, 2730) -> (3632, 2730) | map 2821 // Niflheim field
+#	[5444]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio_Anciao
+	Follower:	Simio_Anciao
+	RouteType:	2
+	StartX:	3632
+	StartY:	2730
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3622
+	Segment1Y:	2736
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3622
+	Segment2Y:	2736
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3632
+	DestY:	2730
+	DestRange:	3
+	DestWait:	6
+
+// Homem_Kalitz | (3656, 2730) -> (3656, 2730) | map 2821 // Niflheim field
+#	[5445]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Homem_Kalitz
+	Follower:	Homem_Kalitz
+	RouteType:	2
+	StartX:	3656
+	StartY:	2730
+	StartRange:	2
+	StartWait:	6
+	Segment1X:	3654
+	Segment1Y:	2728
+	Segment1Range:	2
+	Segment1Wait:	6
+	Segment2X:	3654
+	Segment2Y:	2728
+	Segment2Range:	2
+	Segment2Wait:	6
+	DestX:	3656
+	DestY:	2730
+	DestRange:	2
+	DestWait:	6
+
+// Homem_Kalitz | (3656, 2724) -> (3656, 2724) | map 2821 // Niflheim field
+#	[5446]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Homem_Kalitz
+	Follower:	Homem_Kalitz
+	RouteType:	2
+	StartX:	3656
+	StartY:	2724
+	StartRange:	2
+	StartWait:	6
+	Segment1X:	3656
+	Segment1Y:	2724
+	Segment1Range:	2
+	Segment1Wait:	6
+	Segment2X:	3656
+	Segment2Y:	2724
+	Segment2Range:	2
+	Segment2Wait:	6
+	DestX:	3656
+	DestY:	2724
+	DestRange:	2
+	DestWait:	6
+
+// Mulher_Kalitz | (3672, 2726) -> (3672, 2726) | map 2821 // Niflheim field
+#	[5447]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Mulher_Kalitz
+	Follower:	Mulher_Kalitz
+	RouteType:	2
+	StartX:	3672
+	StartY:	2726
+	StartRange:	5
+	StartWait:	6
+	Segment1X:	3666
+	Segment1Y:	2726
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3666
+	Segment2Y:	2726
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3672
+	DestY:	2726
+	DestRange:	3
+	DestWait:	6
+
+// Simio_Anciao | (3642, 2720) -> (3642, 2720) | map 2821 // Niflheim field
+#	[5448]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Simio_Anciao
+	Follower:	Simio_Anciao
+	RouteType:	2
+	StartX:	3642
+	StartY:	2720
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3640
+	Segment1Y:	2722
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3640
+	Segment2Y:	2722
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3642
+	DestY:	2720
+	DestRange:	3
+	DestWait:	6
+
+// Grande_Lobo | (3614, 2758) -> (3614, 2758) | map 2821 // Niflheim field
+#	[5449]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Grande_Lobo
+	Follower:	Grande_Lobo
+	RouteType:	2
+	StartX:	3614
+	StartY:	2758
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3610
+	Segment1Y:	2756
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3610
+	Segment2Y:	2756
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3614
+	DestY:	2758
+	DestRange:	3
+	DestWait:	6
+
+// Homem_Kalitz + Mulher_Kalitz | (3644, 2804) -> (3644, 2804) | map 2821 // Niflheim field
+#	[5450]
+	MinuteGenerate:	4
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Homem_Kalitz
+	Follower:	Mulher_Kalitz
+	RouteType:	2
+	StartX:	3644
+	StartY:	2804
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3642
+	Segment1Y:	2804
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3642
+	Segment2Y:	2804
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3644
+	DestY:	2804
+	DestRange:	3
+	DestWait:	6
+
+// Grande_Lobo | (3612, 2784) -> (3612, 2784) | map 2821 // Niflheim field
+#	[5451]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Grande_Lobo
+	Follower:	Grande_Lobo
+	RouteType:	2
+	StartX:	3612
+	StartY:	2784
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3612
+	Segment1Y:	2784
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3612
+	Segment2Y:	2784
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3612
+	DestY:	2784
+	DestRange:	3
+	DestWait:	6
+
+// Grande_Lobo | (3618, 2784) -> (3618, 2784) | map 2821 // Niflheim field
+#	[5452]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	Grande_Lobo
+	Follower:	Grande_Lobo
+	RouteType:	2
+	StartX:	3618
+	StartY:	2784
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3620
+	Segment1Y:	2788
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3620
+	Segment2Y:	2788
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3618
+	DestY:	2784
+	DestRange:	3
+	DestWait:	6
+
+// Mulher_Kalitz | (3626, 2798) -> (3626, 2798) | map 2821 // Niflheim field
+#	[5453]
+	MinuteGenerate:	4
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Mulher_Kalitz
+	Follower:	Mulher_Kalitz
+	RouteType:	2
+	StartX:	3626
+	StartY:	2798
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3632
+	Segment1Y:	2804
+	Segment1Range:	2
+	Segment1Wait:	6
+	Segment2X:	3632
+	Segment2Y:	2804
+	Segment2Range:	2
+	Segment2Wait:	6
+	DestX:	3626
+	DestY:	2798
+	DestRange:	2
+	DestWait:	6
+
+// Berserker_Ref | (3774, 2886) -> (3774, 2886) | map 2922 // Niflheim field
+#	[5454]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Berserker_Ref
+	Follower:	Berserker_Ref
+	RouteType:	2
+	StartX:	3774
+	StartY:	2886
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	3778
+	Segment1Y:	2884
+	Segment1Range:	5
+	Segment1Wait:	9
+	Segment2X:	3778
+	Segment2Y:	2884
+	Segment2Range:	5
+	Segment2Wait:	9
+	DestX:	3774
+	DestY:	2886
+	DestRange:	5
+	DestWait:	9
+
+// Berserker_Titan | (3774, 2874) -> (3774, 2874) | map 2922 // Niflheim field
+#	[5455]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Berserker_Titan
+	Follower:	Berserker_Titan
+	RouteType:	2
+	StartX:	3774
+	StartY:	2874
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	3776
+	Segment1Y:	2878
+	Segment1Range:	5
+	Segment1Wait:	9
+	Segment2X:	3776
+	Segment2Y:	2878
+	Segment2Range:	5
+	Segment2Wait:	9
+	DestX:	3774
+	DestY:	2874
+	DestRange:	5
+	DestWait:	9
+
+// Valkyrie_Rosen | (3796, 2882) -> (3796, 2882) | map 2922 // Niflheim field
+#	[5456]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Valkyrie_Rosen
+	Follower:	Valkyrie_Rosen
+	RouteType:	2
+	StartX:	3796
+	StartY:	2882
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3794
+	Segment1Y:	2882
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3794
+	Segment2Y:	2882
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3796
+	DestY:	2882
+	DestRange:	3
+	DestWait:	6
+
+// Valkyrie_Tina | (3796, 2878) -> (3796, 2878) | map 2922 // Niflheim field
+#	[5457]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Valkyrie_Tina
+	Follower:	Valkyrie_Tina
+	RouteType:	2
+	StartX:	3796
+	StartY:	2878
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3792
+	Segment1Y:	2878
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3792
+	Segment2Y:	2878
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3796
+	DestY:	2878
+	DestRange:	3
+	DestWait:	6
+
+// Valkyrie_Rosen | (3812, 2908) -> (3812, 2908) | map 2922 // Niflheim field
+#	[5458]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Valkyrie_Rosen
+	Follower:	Valkyrie_Rosen
+	RouteType:	2
+	StartX:	3812
+	StartY:	2908
+	StartRange:	5
+	StartWait:	6
+	Segment1X:	3814
+	Segment1Y:	2906
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3814
+	Segment2Y:	2906
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3812
+	DestY:	2908
+	DestRange:	3
+	DestWait:	6
+
+// Valkyrie_Rosen | (3826, 2908) -> (3826, 2908) | map 2922 // Niflheim field
+#	[5459]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Valkyrie_Rosen
+	Follower:	Valkyrie_Rosen
+	RouteType:	2
+	StartX:	3826
+	StartY:	2908
+	StartRange:	5
+	StartWait:	6
+	Segment1X:	3826
+	Segment1Y:	2908
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3826
+	Segment2Y:	2908
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3826
+	DestY:	2908
+	DestRange:	3
+	DestWait:	6
+
+// Berserker_Ref | (3826, 2852) -> (3826, 2852) | map 2922 // Niflheim field
+#	[5460]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Berserker_Ref
+	Follower:	Berserker_Ref
+	RouteType:	2
+	StartX:	3826
+	StartY:	2852
+	StartRange:	5
+	StartWait:	6
+	Segment1X:	3824
+	Segment1Y:	2854
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3824
+	Segment2Y:	2854
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3826
+	DestY:	2852
+	DestRange:	3
+	DestWait:	6
+
+// Berserker_Titan | (3812, 2852) -> (3812, 2852) | map 2922 // Niflheim field
+#	[5461]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Berserker_Titan
+	Follower:	Berserker_Titan
+	RouteType:	2
+	StartX:	3812
+	StartY:	2852
+	StartRange:	5
+	StartWait:	6
+	Segment1X:	3810
+	Segment1Y:	2850
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3808
+	Segment2Y:	2848
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3812
+	DestY:	2852
+	DestRange:	3
+	DestWait:	6
+
+// Berserker_Titan | (3826, 2838) -> (3826, 2838) | map 2922 // Niflheim field
+#	[5462]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Berserker_Titan
+	Follower:	Berserker_Titan
+	RouteType:	2
+	StartX:	3826
+	StartY:	2838
+	StartRange:	5
+	StartWait:	6
+	Segment1X:	3824
+	Segment1Y:	2836
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3822
+	Segment2Y:	2834
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3826
+	DestY:	2838
+	DestRange:	3
+	DestWait:	6
+
+// Berserker_Titan | (3812, 2838) -> (3812, 2838) | map 2922 // Niflheim field
+#	[5463]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Berserker_Titan
+	Follower:	Berserker_Titan
+	RouteType:	2
+	StartX:	3812
+	StartY:	2838
+	StartRange:	5
+	Segment1X:	3814
+	Segment1Y:	2840
+	Segment2X:	3816
+	Segment2Y:	2842
+	DestX:	3812
+	DestY:	2838
+
+// Valkyrie_Tina | (3766, 2924) -> (3766, 2924) | map 2922 // Niflheim field
+#	[5468]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Valkyrie_Tina
+	Follower:	Valkyrie_Tina
+	RouteType:	2
+	StartX:	3766
+	StartY:	2924
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3770
+	Segment1Y:	2922
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3770
+	Segment2Y:	2922
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3766
+	DestY:	2924
+	DestRange:	3
+	DestWait:	6
+
+// Valkyrie_Tina | (3778, 2918) -> (3778, 2918) | map 2922 // Niflheim field
+#	[5469]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Valkyrie_Tina
+	Follower:	Valkyrie_Tina
+	RouteType:	2
+	StartX:	3778
+	StartY:	2918
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3778
+	Segment1Y:	2922
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3778
+	Segment2Y:	2922
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3778
+	DestY:	2918
+	DestRange:	3
+	DestWait:	6
+
+// Valkyrie_Rosen | (3766, 2842) -> (3766, 2842) | map 2922 // Niflheim field
+#	[5470]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Valkyrie_Rosen
+	Follower:	Valkyrie_Rosen
+	RouteType:	2
+	StartX:	3766
+	StartY:	2842
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3766
+	Segment1Y:	2842
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3766
+	Segment2Y:	2842
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3766
+	DestY:	2842
+	DestRange:	3
+	DestWait:	6
+
+// Valkyrie_Tina | (3776, 2836) -> (3776, 2836) | map 2922 // Niflheim field
+#	[5471]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Valkyrie_Tina
+	Follower:	Valkyrie_Tina
+	RouteType:	2
+	StartX:	3776
+	StartY:	2836
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3776
+	Segment1Y:	2836
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3776
+	Segment2Y:	2836
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3776
+	DestY:	2836
+	DestRange:	3
+	DestWait:	6
+
+// Berserker_Ref | (3734, 2842) -> (3734, 2842) | map 2922 // Niflheim field
+#	[5472]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Berserker_Ref
+	Follower:	Berserker_Ref
+	RouteType:	2
+	StartX:	3734
+	StartY:	2842
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3734
+	Segment1Y:	2842
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3734
+	Segment2Y:	2842
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3734
+	DestY:	2842
+	DestRange:	3
+	DestWait:	6
+
+// Berserker_Titan | (3746, 2836) -> (3746, 2836) | map 2922 // Niflheim field
+#	[5473]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Berserker_Titan
+	Follower:	Berserker_Titan
+	RouteType:	2
+	StartX:	3746
+	StartY:	2836
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3742
+	Segment1Y:	2836
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3742
+	Segment2Y:	2836
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3746
+	DestY:	2836
+	DestRange:	3
+	DestWait:	6
+
+// Valkyrie_Rosen | (3748, 2886) -> (3748, 2886) | map 2922 // Niflheim field
+#	[5474]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Valkyrie_Rosen
+	Follower:	Valkyrie_Rosen
+	RouteType:	2
+	StartX:	3748
+	StartY:	2886
+	StartRange:	5
+	StartWait:	6
+	Segment1X:	3748
+	Segment1Y:	2886
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3748
+	Segment2Y:	2886
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3748
+	DestY:	2886
+	DestRange:	3
+	DestWait:	6
+
+// Berserker_Ref | (3748, 2876) -> (3748, 2876) | map 2922 // Niflheim field
+#	[5475]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Berserker_Ref
+	Follower:	Berserker_Ref
+	RouteType:	2
+	StartX:	3748
+	StartY:	2876
+	StartRange:	5
+	StartWait:	6
+	Segment1X:	3746
+	Segment1Y:	2874
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3746
+	Segment2Y:	2874
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3748
+	DestY:	2876
+	DestRange:	3
+	DestWait:	6
+
+// Berserker_Ref | (3794, 2836) -> (3794, 2836) | map 2922 // Niflheim field
+#	[5476]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Berserker_Ref
+	Follower:	Berserker_Ref
+	RouteType:	2
+	StartX:	3794
+	StartY:	2836
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3792
+	Segment1Y:	2836
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3792
+	Segment2Y:	2836
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3794
+	DestY:	2836
+	DestRange:	3
+	DestWait:	6
+
+// Berserker_Titan | (3794, 2844) -> (3794, 2844) | map 2922 // Niflheim field
+#	[5477]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Berserker_Titan
+	Follower:	Berserker_Titan
+	RouteType:	2
+	StartX:	3794
+	StartY:	2844
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3792
+	Segment1Y:	2844
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3792
+	Segment2Y:	2844
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3794
+	DestY:	2844
+	DestRange:	3
+	DestWait:	6
+
+// Berserker_Titan | (3782, 2880) -> (3782, 2880) | map 2922 // Niflheim field
+#	[5478]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Berserker_Titan
+	Follower:	Berserker_Titan
+	RouteType:	2
+	StartX:	3782
+	StartY:	2880
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3780
+	Segment1Y:	2880
+	Segment1Range:	5
+	Segment1Wait:	6
+	Segment2X:	3780
+	Segment2Y:	2880
+	Segment2Range:	5
+	Segment2Wait:	6
+	DestX:	3782
+	DestY:	2880
+	DestRange:	5
+	DestWait:	6
+
+// Berserker_Titan | (3740, 2882) -> (3740, 2882) | map 2922 // Niflheim field
+#	[5479]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Berserker_Titan
+	Follower:	Berserker_Titan
+	RouteType:	2
+	StartX:	3740
+	StartY:	2882
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3742
+	Segment1Y:	2880
+	Segment1Range:	4
+	Segment1Wait:	6
+	Segment2X:	3742
+	Segment2Y:	2880
+	Segment2Range:	4
+	Segment2Wait:	6
+	DestX:	3740
+	DestY:	2882
+	DestRange:	4
+	DestWait:	6
+
+// Valkyrie_Tina | (3756, 2882) -> (3756, 2882) | map 2922 // Niflheim field
+#	[5480]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Valkyrie_Tina
+	Follower:	Valkyrie_Tina
+	RouteType:	2
+	StartX:	3756
+	StartY:	2882
+	StartRange:	4
+	StartWait:	6
+	Segment1X:	3752
+	Segment1Y:	2878
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3752
+	Segment2Y:	2878
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3756
+	DestY:	2882
+	DestRange:	3
+	DestWait:	6
+
+// Valkyrie_Tina | (3750, 2860) -> (3750, 2860) | map 2922 // Niflheim field
+#	[5481]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Valkyrie_Tina
+	Follower:	Valkyrie_Tina
+	RouteType:	2
+	StartX:	3750
+	StartY:	2860
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3740
+	Segment1Y:	2858
+	Segment1Range:	3
+	Segment1Wait:	6
+	Segment2X:	3740
+	Segment2Y:	2858
+	Segment2Range:	3
+	Segment2Wait:	6
+	DestX:	3750
+	DestY:	2860
+	DestRange:	3
+	DestWait:	6
+
+// Berserker_Titan | (3770, 2860) -> (3770, 2860) | map 2922 // Niflheim field end
+#	[5482]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	MaxGroup:	1
+	Leader:	Berserker_Titan
+	Follower:	Berserker_Titan
+	RouteType:	2
+	StartX:	3770
+	StartY:	2860
+	StartRange:	3
+	StartWait:	6
+	Segment1X:	3784
+	Segment1Y:	2858
+	Segment2X:	3784
+	Segment2Y:	2858
+	DestX:	3770
+	DestY:	2860

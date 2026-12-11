@@ -137,7 +137,7 @@ void RecordIO(const char* kind, const char* file, bool success, double ms)
     if (!Enabled()) return;
     auto& state = GetState();
     auto& in = state.interval;
-    if (std::strcmp(kind, "channel-status") == 0) {
+    if (kind && std::strcmp(kind, "channel-status") == 0) {
         ++in.channelQueries;
         in.channelMs += ms;
         if (ms > in.channelMaxMs) in.channelMaxMs = ms;

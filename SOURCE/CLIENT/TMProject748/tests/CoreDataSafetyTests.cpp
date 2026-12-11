@@ -5,6 +5,8 @@
 #pragma warning(pop)
 #include "../internal/core/Structures.h"
 #include "../internal/core/BaseChecksum.h"
+#include "../internal/core/NativeItemVolatile.h"
+#include "../internal/ui/ItemEffect.h"
 #include "../internal/application/CatalogItemSlots.h"
 #include "../internal/application/FieldCoinInputPolicy.h"
 #include "../internal/application/ImeContextBinding.h"
@@ -120,6 +122,20 @@ int RunCoreDataSafetyTests(int& checks)
         base_checksum::Sum(checksumFixture, 0) == 0 &&
         base_checksum::Sum(checksumFixture, -1) == 0,
         "legacy checksum preserves the seven arithmetic branches and empty input");
+
+    STRUCT_ITEMLIST fireworkDefinition{};
+    fireworkDefinition.stEffect[0] = {EF_VOLATILE, 19};
+    STRUCT_ITEM firework{};
+    firework.sIndex = 3442;
+    check(native_item_volatile::GetAbility(firework.sIndex, fireworkDefinition.stEffect, firework.stEffect) == 19,
+        "the standard premium firework reads type 19 from the catalog");
+    firework.stEffect[0].cEffect = EF_VOLATILE;
+    firework.stEffect[0].cValue = 252;
+    check(native_item_volatile::GetAbility(firework.sIndex, fireworkDefinition.stEffect, firework.stEffect) == 15,
+        "an effect on the same firework can select the alternative destination");
+    firework.stEffect[0].cValue = 250;
+    check(native_item_volatile::GetAbility(firework.sIndex, fireworkDefinition.stEffect, firework.stEffect) == 13,
+        "an effect on the same firework can select the alternative sound");
 
     // A08-01: currency prompts bound amounts to the 32-bit wire domain.
     {
@@ -260,7 +276,7 @@ int RunCoreDataSafetyTests(int& checks)
             g_pNextLevel_G2[200] == 4020000000LL, "CS-122: Celestial thresholds at the cap");
     }
 
-    // A09-05: class-skill gate checks the spell table, class tree and learned bits.
+    // The casting gate checks the server catalog range, class tree, and learned bits.
     {
         for (int index = -2; index < 260; ++index)
             for (int mobClass = 0; mobClass < 4; ++mobClass)
@@ -270,17 +286,22 @@ int RunCoreDataSafetyTests(int& checks)
                         expected = index / 24 == mobClass && ((learned >> (index % 24)) & 1u);
                     else if (index >= 96 && index < 104)
                         expected = ((learned >> (index - 72)) & 1u) != 0;
-                    else if (index >= 104 && index < MAX_SPELL_LIST)
-                        expected = true;
                     check(skill_validity::IsValidClassSkill(index, mobClass, learned) == expected,
                         "A09-05: class-skill decision table");
                 }
         check(!skill_validity::IsValidClassSkill(97, 0, 0) &&
             skill_validity::IsValidClassSkill(97, 0, 1u << 25),
             "A09-05: special skill requires its learned bit");
-        check(!skill_validity::IsValidClassSkill(250, 0, 0xFFFFFFFFu) &&
+        check(!skill_validity::IsValidClassSkill(104, 0, 0xFFFFFFFFu) &&
+            !skill_validity::IsValidClassSkill(MAX_SPELL_LIST - 1, 0, 0xFFFFFFFFu) &&
             !skill_validity::IsValidClassSkill(-1, 0, 0xFFFFFFFFu),
-            "A09-05: indexes outside g_pSpell are rejected");
+            "B07a#09: the casting gate rejects IDs outside the server catalog");
+        for (int mastery : {200, 204, 208}) {
+            check(skill_validity::IsValidSkill(mastery, 0, 0x111) &&
+                !skill_validity::IsValidSkill(mastery, 0, 0) &&
+                !skill_validity::IsValidClassSkill(mastery, 0, 0xFFFFFFFFu),
+                "B07a#09: secondary mastery remains readable outside the casting range");
+        }
         // IsValidSkill keeps its decisions for every defined shift.
         for (int index = 200; index < 247; ++index) {
             if (index == 205 || index == 233 || index == 238)
@@ -389,6 +410,20 @@ int RunCoreDataSafetyTests(int& checks)
         check(vector.x == 1.5f && vector.y == 2.5f && grid.x == 7 && grid.y == 8,
             "A11-S1: pointer copy is unchanged");
     }
+    {
+        TMVector2 offset(3.0f, 4.0f);
+        TMVector2& withNull = (offset += static_cast<const TMVector2*>(nullptr));
+        check(&withNull == &offset && offset.x == 3.0f && offset.y == 4.0f,
+            "null vector addition retains the destination");
+        const TMVector2 delta(-1.0f, 2.0f);
+        TMVector2& withDelta = ((offset += &delta) += delta);
+        check(&withDelta == &offset && offset.x == 1.0f && offset.y == 8.0f,
+            "pointer and value additions retain the destination reference");
+        TMVector3 scale(2.0f, -4.0f, 0.5f);
+        TMVector3& scaled = ((scale *= 2.0f) *= -1.0f);
+        check(&scaled == &scale && scale.x == -4.0f && scale.y == 8.0f && scale.z == -1.0f,
+            "vector multiplication supports chaining on the destination");
+    }
 
     // C-13: two transitions before one CleanUp delete both replaced scenes once.
     {
@@ -469,11 +504,20 @@ int RunCoreDataSafetyTests(int& checks)
         check(!target.Due(1100, 100) && target.Due(1101, 100) && target.x == 4 && target.stop == 1,
             "latest move intent waits for native send cadence");
         check(target.Due(1000, 0xfffffff0u), "move queue handles tick wrap");
+        check(!target.Due(9915, 10000) && target.pending && target.x == 4 && target.Due(11001, 10000),
+            "backward clock correction preserves the pending route until it is due");
         target.Clear(); check(!target.Due(9000, 0), "cleared route cannot move after a scene change");
         check(equipment_appearance::Color(10, 0x11) == 116 && equipment_appearance::Legend(4, 10, 0x11) == 9,
             "dyed +10 compact visual matches full-item color and gem");
         check(equipment_appearance::Color(9, 116) == 116 && equipment_appearance::Legend(4, 9, 116) == 4,
             "ordinary dyed refinement preserves native presentation");
+        const auto gemLegend = [](unsigned int color) {
+            return equipment_appearance::Legend(3, 10, equipment_appearance::EncodeGemVariant(color));
+        };
+        check(gemLegend(0) == 3 && gemLegend(2) == 3 && gemLegend(4) == 3 &&
+            gemLegend(5) == 9 && gemLegend(6) == 10 && gemLegend(7) == 11 &&
+            gemLegend(8) == 12 && gemLegend(9) == 3,
+            "only the four encoded gem colors replace the base legend");
         check(mount_health::Maximum(2362) == mount_health::MaximumByType[2] &&
             mount_health::Maximum(3981) == 0 && mount_health::Maximum(2359) == 0,
             "mount maximum follows item identity, not mesh aliases");

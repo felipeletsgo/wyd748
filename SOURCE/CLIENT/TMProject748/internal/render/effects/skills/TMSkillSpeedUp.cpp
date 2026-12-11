@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "TMSkillSpeedUp.h"
+#include "EffectTiming.h"
 #include "TMEffectBillBoard.h"
 #include "TMEffectBillBoard2.h"
 #include "TMShade.h"
@@ -84,7 +85,7 @@ int TMSkillSpeedUp::FrameMove(unsigned int dwServerTime)
     if (!UpdateVisibility())
         return 0;
 
-    if (((float)(dwServerTime - m_dwStartTime) / (float)m_dwLifeTime) > 1.0f)
+    if (effect_timing::LifetimeExceeded(dwServerTime, m_dwStartTime, m_dwLifeTime))
         g_pObjectManager->DeleteObject(this);
 
     return 1;

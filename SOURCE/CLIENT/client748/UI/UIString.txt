@@ -344,3 +344,5 @@
 345	Cost
 346	A channel transfer is already in progress.
 347	Enter the gold amount to donate.
+348	Move closer to interact.
+349	Sub-leader

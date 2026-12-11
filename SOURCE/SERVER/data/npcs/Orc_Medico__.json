@@ -1,5 +1,6 @@
 {
   "name": "Orc_Medico__",
+  "displayName": "Orc Medico",
   "tipo": "monstro",
   "equip": {
     "rosto": {
@@ -60,7 +61,7 @@
     }
   },
   "classInfo": 1,
-  "expReward": 7182,
+  "expReward": 2500,
   "score": {
     "version": 2,
     "level": 359,
@@ -321,10 +322,10 @@
       "index": 0
     },
     {
-      "index": 412
+      "index": 419
     },
     {
-      "index": 413
+      "index": 420
     }
   ],
   "gold": 210,

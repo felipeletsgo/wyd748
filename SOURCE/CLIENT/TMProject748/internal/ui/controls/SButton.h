@@ -16,7 +16,7 @@ public:
 
 public:
     SButton(int inTextureSetIndex, float inX, float inY, float inWidth, float inHeight,
-        unsigned int idwColor, int bSound, char* istrText);
+        unsigned int idwColor, int bSound, const char* istrText);
     ~SButton();
     virtual void SetText(char* istrText);
     bool IsCaptionReady() const {
@@ -34,11 +34,8 @@ public:
     int m_bSelected;
     char m_cAlwaysAlt;
     char m_cBlink;
-    char m_cBlink1;
-    char m_cBlink2;
     SText* m_pAltText;
     int m_bPressed;
-    int m_GrayType;
 
 protected:
     unsigned int m_dwColor;

@@ -31,7 +31,8 @@
   </PropertyGroup>
   <ItemDefinitionGroup>
     <ClCompile>
-      <WarningLevel>Level3</WarningLevel>
+      <WarningLevel>Level4</WarningLevel>
+      <TreatWarningAsError>true</TreatWarningAsError>
       <LanguageStandard>stdcpp17</LanguageStandard>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <PreprocessorDefinitions>WIN32;_WINDOWS;_WYDCLIENT;_CRT_SECURE_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
@@ -44,7 +45,11 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="SocketReceiveTests.cpp" />
-    <ClCompile Include="..\internal\platform\windows\CPSock.cpp" />
+    <ClCompile Include="..\internal\platform\windows\CPSock.cpp">
+      <!-- Use the client warning level for the legacy socket facade. -->
+      <WarningLevel>Level3</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+    </ClCompile>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

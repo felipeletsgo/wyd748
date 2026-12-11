@@ -1,7 +1,12 @@
 #pragma once
 
+#include <algorithm>
+#include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
+#include <vector>
 
 // Structural limits of the static .msa mesh format. The loader checks every
 // count, size and range against them before it creates or locks a buffer.
@@ -9,6 +14,7 @@
 namespace msa_load
 {
 constexpr std::uint32_t MaxAttributes = 32;
+constexpr std::uint32_t NormalUvFvf = 274;     // XYZ | NORMAL | TEX1
 constexpr std::uint32_t ColorFvf = 322;        // XYZ | DIFFUSE | TEX1, loaded as stored
 constexpr std::uint32_t AddedUvFvf = 256;      // other formats gain one UV set
 constexpr std::uint32_t UvAnimatedFvf = 530;   // XYZ | NORMAL | TEX2 after loading
@@ -85,6 +91,47 @@ inline bool RangesFit(const Range* ranges, std::uint32_t count, std::uint32_t ve
         if ((std::uint64_t(range.FaceStart) + range.FaceCount) * 3 > indices) return false;
     }
     return true;
+}
+
+struct Bounds
+{
+    std::array<float, 3> minimum, maximum;
+};
+
+enum class GeometryError { None, Index, Position };
+
+inline GeometryError CalculateBounds(const float* vertices, std::size_t strideFloats,
+    std::size_t vertexCount, const std::vector<std::uint16_t>& indices, Bounds& bounds)
+{
+    if (indices.empty()) return GeometryError::Index;
+    for (const auto index : indices)
+        if (index >= vertexCount) return GeometryError::Index;
+
+    const float limit = (std::numeric_limits<float>::max)();
+    bounds.minimum.fill(limit);
+    bounds.maximum.fill(-limit);
+    std::vector<bool> referenced;
+    for (std::size_t i = 0; i < vertexCount; ++i)
+    {
+        const auto* position = vertices + i * strideFloats;
+        if (!std::isfinite(position[0]) || !std::isfinite(position[1]) || !std::isfinite(position[2]))
+        {
+            // Shipped meshes can contain unused vertices with invalid positions.
+            if (referenced.empty())
+            {
+                referenced.resize(vertexCount);
+                for (const auto index : indices) referenced[index] = true;
+            }
+            if (referenced[i]) return GeometryError::Position;
+            continue;
+        }
+        for (std::size_t axis = 0; axis < bounds.minimum.size(); ++axis)
+        {
+            bounds.minimum[axis] = (std::min)(bounds.minimum[axis], position[axis]);
+            bounds.maximum[axis] = (std::max)(bounds.maximum[axis], position[axis]);
+        }
+    }
+    return GeometryError::None;
 }
 
 // Copies source up to its first '.', or to its end, into a terminated

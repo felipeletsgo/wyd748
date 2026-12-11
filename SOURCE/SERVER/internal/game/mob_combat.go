@@ -10,15 +10,16 @@ import (
 )
 
 // TMSrv uses GetEnemyFromView while a mob is in MOB_PEACE. Normal acquisition
-// uses a 9x9 window (Chebyshev radius 4); activation at radius 16 only wakes
+// uses a 9x9 window (Chebyshev radius 4); activation at radius 20 only wakes
 // the AI and grants neither aggro nor additional attack range.
 const (
-	mobAggroRange      = 4
-	mobAttackRange     = 1
-	mobRetentionRange  = 7
-	mobLeashRange      = 16
-	mobActivationRange = 16
-	mobAttackInterval  = 1500 * time.Millisecond
+	mobAggroRange          = 4
+	mobAttackRange         = 1
+	mobRetentionRange      = 7
+	mobLeashRange          = 16
+	mobActivationRange     = 20
+	mobInstanceCombatRange = 16
+	mobAttackInterval      = 1500 * time.Millisecond
 )
 
 // tickMobCombat follows StandingByProcessor -> SetBattle -> BattleProcessor.
@@ -52,16 +53,16 @@ func (w *World) tickMobCombat(now time.Time, shard, shardCount int, allowMovemen
 			}
 			continue
 		}
-		// Movement, death and disconnect update the grid by event. Also retire
-		// mobs whose last nearby player died without moving.
-		nearbyTarget := false
+		// Recheck presence before target selection. Dead and hidden players
+		// keep patrols active while they remain in the same space.
+		nearbyPlayer := false
 		if m.InstanceID != "" {
-			nearbyTarget = w.instanceMobHasNearbyMember(m, mobActivationRange) ||
-				w.nightmareProtectorTarget(m, mobActivationRange) != nil
+			nearbyPlayer = w.instanceMobHasNearbyMember(m, mobActivationRange) ||
+				w.nightmareProtectorTarget(m, mobInstanceCombatRange) != nil
 		} else {
-			nearbyTarget = w.hasNearbyPlayerInGameplaySpace(m.X, m.Y, mobActivationRange, "")
+			nearbyPlayer = w.hasNearbyPlayerInGameplaySpace(m.X, m.Y, mobActivationRange, "")
 		}
-		if !nearbyTarget && w.retainedContractTank(m, mobRetentionRange) == nil {
+		if !nearbyPlayer && w.retainedContractTank(m, mobRetentionRange) == nil {
 			m.Awake = false
 			m.TargetID = 0
 			delete(w.activeMobs, m.ID)
@@ -114,6 +115,11 @@ func (w *World) tickMobCombat(now time.Time, shard, shardCount int, allowMovemen
 		if !allowedTarget || chebyshev(m.X, m.Y, target.X, target.Y) > mobRetentionRange {
 			m.TargetID = 0
 			if m.InstanceID != "" {
+				// Keep the existing presence gate for room-wide target selection.
+				if !w.instanceMobHasNearbyMember(m, mobInstanceCombatRange) &&
+					w.nightmareProtectorTarget(m, mobInstanceCombatRange) == nil {
+					continue
+				}
 				target = w.nearestInstanceMember(m)
 			} else {
 				target = w.nearestPlayerMatching(m.X, m.Y, mobAggroRange, "",
@@ -266,7 +272,7 @@ func nearestPointOnLeg(x0, y0, x1, y1, x, y uint16) (uint16, uint16) {
 }
 
 func validMobTargetAt(p *Player, now time.Time) bool {
-	return p != nil && p.InWorld && p.Char != nil && playerCurHP(p.Char) > 0 &&
+	return playerPresentInWorld(p) && playerCurHP(p.Char) > 0 &&
 		!hasActiveAffectAt(p.Char, 28, now)
 }
 
@@ -362,6 +368,11 @@ func (w *World) mobAttackPlayer(m *Mob, target *Player, now time.Time) {
 func (w *World) applyMobDamageToPlayer(m *Mob, target *Player, damage uint32,
 	now time.Time, build func(applied uint32) []byte) {
 	if m == nil || m.Def == nil || !m.Def.IsMonster() || target == nil || target.Char == nil || w.criticalPlayerReserved(target) {
+		return
+	}
+	// The launch Kefra animates attacks without damaging players or mounts.
+	if isKefraBoss(m) {
+		w.sendToMobView(m, func() []byte { return build(0) })
 		return
 	}
 	target.LastAttackerID = m.ID

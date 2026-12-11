@@ -1,0 +1,4090 @@
+
+// no0000 (Field 1312 )
+#	[   8]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	Leader:	KingHarabard
+	RouteType:	2
+	StartX:	1748
+	StartY:	1574
+	StartWait:	9
+	Segment1X:	1750
+	Segment1Y:	1574
+	Segment1Wait:	8
+	Segment2X:	1750
+	Segment2Y:	1574
+	Segment2Wait:	8
+	DestX:	1748
+	DestY:	1574
+	DestWait:	10
+
+
+// no0000 (Field 1314 )
+#	[   9]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	Leader:	KingGlantuar
+	RouteType:	2
+	StartX:	1750
+	StartY:	1880
+	StartWait:	9
+	Segment1X:	1750
+	Segment1Y:	1880
+	Segment1Wait:	8
+	Segment2X:	1750
+	Segment2Y:	1880
+	Segment2Wait:	8
+	DestX:	1750
+	DestY:	1880
+	DestWait:	10
+
+
+
+// FieldCombatant_ + Magician_ | (1708, 1766) -> (1708, 1766) | no3041 (Field 1313 )
+#	[4202]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	FieldCombatant_
+	Follower:	Magician_
+	RouteType:	2
+	StartX:	1708
+	StartY:	1766
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	1706
+	Segment1Y:	1766
+	Segment1Range:	2
+	Segment1Wait:	8
+	Segment2X:	1706
+	Segment2Y:	1766
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	1708
+	DestY:	1766
+	DestRange:	2
+	DestWait:	10
+
+// Pikeman_ + Magician_ | (1712, 1766) -> (1712, 1766) | no3042 (Field 1313 )
+#	[4203]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Pikeman_
+	Follower:	Magician_
+	RouteType:	2
+	StartX:	1712
+	StartY:	1766
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	1708
+	Segment1Y:	1766
+	Segment1Range:	1
+	Segment1Wait:	8
+	Segment2X:	1708
+	Segment2Y:	1766
+	Segment2Range:	1
+	Segment2Wait:	8
+	DestX:	1712
+	DestY:	1766
+	DestRange:	1
+	DestWait:	10
+
+// Pikeman_ + Magician_ | (1702, 1766) -> (1702, 1766) | no3043 (Field 1313 )
+#	[4204]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Pikeman_
+	Follower:	Magician_
+	RouteType:	2
+	StartX:	1702
+	StartY:	1766
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	1702
+	Segment1Y:	1766
+	Segment1Range:	1
+	Segment1Wait:	8
+	Segment2X:	1702
+	Segment2Y:	1766
+	Segment2Range:	1
+	Segment2Wait:	8
+	DestX:	1702
+	DestY:	1766
+	DestRange:	1
+	DestWait:	10
+
+// Pikeman_ + Magician_ | (1700, 1766) -> (1700, 1766) | no3044 (Field 1313 )
+#	[4205]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Pikeman_
+	Follower:	Magician_
+	RouteType:	2
+	StartX:	1700
+	StartY:	1766
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	1700
+	Segment1Y:	1766
+	Segment1Range:	1
+	Segment1Wait:	8
+	Segment2X:	1700
+	Segment2Y:	1766
+	Segment2Range:	1
+	Segment2Wait:	8
+	DestX:	1700
+	DestY:	1766
+	DestRange:	1
+	DestWait:	10
+
+// Virago_ | (1702, 1772) -> (1702, 1772) | no3045 (Field 1313 )
+#	[4206]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	Leader:	Virago_
+	RouteType:	2
+	StartX:	1702
+	StartY:	1772
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	1702
+	Segment1Y:	1770
+	Segment1Range:	1
+	Segment1Wait:	8
+	Segment2X:	1702
+	Segment2Y:	1770
+	Segment2Range:	1
+	Segment2Wait:	8
+	DestX:	1702
+	DestY:	1772
+	DestRange:	1
+	DestWait:	10
+
+// Virago_ | (1706, 1774) -> (1706, 1774) | no3046 (Field 1313 )
+#	[4207]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	Leader:	Virago_
+	RouteType:	2
+	StartX:	1706
+	StartY:	1774
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	1706
+	Segment1Y:	1770
+	Segment1Range:	1
+	Segment1Wait:	8
+	Segment2X:	1706
+	Segment2Y:	1770
+	Segment2Range:	1
+	Segment2Wait:	8
+	DestX:	1706
+	DestY:	1774
+	DestRange:	1
+	DestWait:	10
+
+// Virago_ | (1710, 1772) -> (1710, 1772) | no3047 (Field 1313 )
+#	[4208]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	Leader:	Virago_
+	RouteType:	2
+	StartX:	1710
+	StartY:	1772
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	1710
+	Segment1Y:	1770
+	Segment1Range:	1
+	Segment1Wait:	8
+	Segment2X:	1710
+	Segment2Y:	1770
+	Segment2Range:	1
+	Segment2Wait:	8
+	DestX:	1710
+	DestY:	1772
+	DestRange:	1
+	DestWait:	10
+
+// FieldCombatant_ + Magician_ | (1736, 1766) -> (1736, 1766) | no3048 (Field 1313 )
+#	[4209]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	FieldCombatant_
+	Follower:	Magician_
+	RouteType:	2
+	StartX:	1736
+	StartY:	1766
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	1734
+	Segment1Y:	1766
+	Segment1Range:	1
+	Segment1Wait:	8
+	Segment2X:	1734
+	Segment2Y:	1766
+	Segment2Range:	1
+	Segment2Wait:	8
+	DestX:	1736
+	DestY:	1766
+	DestRange:	1
+	DestWait:	10
+
+// Pikeman_ + Magician_ | (1738, 1766) -> (1738, 1766) | no3049 (Field 1313 )
+#	[4210]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Pikeman_
+	Follower:	Magician_
+	RouteType:	2
+	StartX:	1738
+	StartY:	1766
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	1736
+	Segment1Y:	1766
+	Segment1Range:	1
+	Segment1Wait:	8
+	Segment2X:	1736
+	Segment2Y:	1766
+	Segment2Range:	1
+	Segment2Wait:	8
+	DestX:	1738
+	DestY:	1766
+	DestRange:	1
+	DestWait:	10
+
+// Pikeman_ + Magician_ | (1728, 1766) -> (1728, 1766) | no3050 (Field 1313 )
+#	[4211]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Pikeman_
+	Follower:	Magician_
+	RouteType:	2
+	StartX:	1728
+	StartY:	1766
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	1730
+	Segment1Y:	1766
+	Segment1Range:	1
+	Segment1Wait:	8
+	Segment2X:	1730
+	Segment2Y:	1766
+	Segment2Range:	1
+	Segment2Wait:	8
+	DestX:	1728
+	DestY:	1766
+	DestRange:	1
+	DestWait:	10
+
+// Pikeman_ + Magician_ | (1726, 1766) -> (1726, 1766) | no3051 (Field 1313 )
+#	[4212]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Pikeman_
+	Follower:	Magician_
+	RouteType:	2
+	StartX:	1726
+	StartY:	1766
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	1728
+	Segment1Y:	1766
+	Segment1Range:	1
+	Segment1Wait:	8
+	Segment2X:	1728
+	Segment2Y:	1766
+	Segment2Range:	1
+	Segment2Wait:	8
+	DestX:	1726
+	DestY:	1766
+	DestRange:	1
+	DestWait:	10
+
+// Virago_ | (1738, 1770) -> (1738, 1770) | no3052 (Field 1313 )
+#	[4213]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	Leader:	Virago_
+	RouteType:	2
+	StartX:	1738
+	StartY:	1770
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	1738
+	Segment1Y:	1770
+	Segment1Range:	1
+	Segment1Wait:	8
+	Segment2X:	1738
+	Segment2Y:	1770
+	Segment2Range:	1
+	Segment2Wait:	8
+	DestX:	1738
+	DestY:	1770
+	DestRange:	1
+	DestWait:	10
+
+// Virago_ | (1734, 1774) -> (1734, 1774) | no3053 (Field 1313 )
+#	[4214]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	Leader:	Virago_
+	RouteType:	2
+	StartX:	1734
+	StartY:	1774
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	1734
+	Segment1Y:	1770
+	Segment1Range:	1
+	Segment1Wait:	8
+	Segment2X:	1734
+	Segment2Y:	1770
+	Segment2Range:	1
+	Segment2Wait:	8
+	DestX:	1734
+	DestY:	1774
+	DestRange:	1
+	DestWait:	10
+
+// Virago_ | (1730, 1770) -> (1730, 1770) | no3054 (Field 1313 )
+#	[4215]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	Leader:	Virago_
+	RouteType:	2
+	StartX:	1730
+	StartY:	1770
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	1730
+	Segment1Y:	1770
+	Segment1Range:	1
+	Segment1Wait:	8
+	Segment2X:	1730
+	Segment2Y:	1770
+	Segment2Range:	1
+	Segment2Wait:	8
+	DestX:	1730
+	DestY:	1770
+	DestRange:	1
+	DestWait:	10
+
+// FieldCombatant_ + Magician_ | (1764, 1766) -> (1764, 1766) | no3055 (Field 1313 )
+#	[4216]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	FieldCombatant_
+	Follower:	Magician_
+	RouteType:	2
+	StartX:	1764
+	StartY:	1766
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	1762
+	Segment1Y:	1766
+	Segment1Range:	1
+	Segment1Wait:	8
+	Segment2X:	1762
+	Segment2Y:	1766
+	Segment2Range:	1
+	Segment2Wait:	8
+	DestX:	1764
+	DestY:	1766
+	DestRange:	1
+	DestWait:	10
+
+// Pikeman_ + Magician_ | (1766, 1766) -> (1766, 1766) | no3056 (Field 1313 )
+#	[4217]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Pikeman_
+	Follower:	Magician_
+	RouteType:	2
+	StartX:	1766
+	StartY:	1766
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	1764
+	Segment1Y:	1766
+	Segment1Range:	1
+	Segment1Wait:	8
+	Segment2X:	1764
+	Segment2Y:	1766
+	Segment2Range:	1
+	Segment2Wait:	8
+	DestX:	1766
+	DestY:	1766
+	DestRange:	1
+	DestWait:	10
+
+// Pikeman_ + Magician_ | (1756, 1766) -> (1756, 1766) | no3057 (Field 1313 )
+#	[4218]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Pikeman_
+	Follower:	Magician_
+	RouteType:	2
+	StartX:	1756
+	StartY:	1766
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	1758
+	Segment1Y:	1766
+	Segment1Range:	1
+	Segment1Wait:	8
+	Segment2X:	1758
+	Segment2Y:	1766
+	Segment2Range:	1
+	Segment2Wait:	8
+	DestX:	1756
+	DestY:	1766
+	DestRange:	1
+	DestWait:	10
+
+// Pikeman_ + Magician_ | (1754, 1766) -> (1754, 1766) | no3058 (Field 1313 )
+#	[4219]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Pikeman_
+	Follower:	Magician_
+	RouteType:	2
+	StartX:	1754
+	StartY:	1766
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	1756
+	Segment1Y:	1766
+	Segment1Range:	1
+	Segment1Wait:	8
+	Segment2X:	1756
+	Segment2Y:	1766
+	Segment2Range:	1
+	Segment2Wait:	8
+	DestX:	1754
+	DestY:	1766
+	DestRange:	1
+	DestWait:	10
+
+// Virago_ | (1766, 1770) -> (1766, 1770) | no3059 (Field 1313 )
+#	[4220]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	Leader:	Virago_
+	RouteType:	2
+	StartX:	1766
+	StartY:	1770
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	1766
+	Segment1Y:	1770
+	Segment1Range:	1
+	Segment1Wait:	8
+	Segment2X:	1766
+	Segment2Y:	1770
+	Segment2Range:	1
+	Segment2Wait:	8
+	DestX:	1766
+	DestY:	1770
+	DestRange:	1
+	DestWait:	10
+
+// Virago_ | (1762, 1772) -> (1762, 1772) | no3060 (Field 1313 )
+#	[4221]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	Leader:	Virago_
+	RouteType:	2
+	StartX:	1762
+	StartY:	1772
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	1762
+	Segment1Y:	1770
+	Segment1Range:	1
+	Segment1Wait:	8
+	Segment2X:	1762
+	Segment2Y:	1770
+	Segment2Range:	1
+	Segment2Wait:	8
+	DestX:	1762
+	DestY:	1772
+	DestRange:	1
+	DestWait:	10
+
+// Virago_ | (1758, 1770) -> (1758, 1770) | no3061 (Field 1313 )
+#	[4222]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	Leader:	Virago_
+	RouteType:	2
+	StartX:	1758
+	StartY:	1770
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	1758
+	Segment1Y:	1770
+	Segment1Range:	1
+	Segment1Wait:	8
+	Segment2X:	1758
+	Segment2Y:	1770
+	Segment2Range:	1
+	Segment2Wait:	8
+	DestX:	1758
+	DestY:	1770
+	DestRange:	1
+	DestWait:	10
+
+// Pikeman_ + Magician_ | (1692, 1776) -> (1692, 1776) | no3062 (Field 1313 )
+#	[4223]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Pikeman_
+	Follower:	Magician_
+	RouteType:	2
+	StartX:	1692
+	StartY:	1776
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1692
+	Segment1Y:	1776
+	Segment1Range:	4
+	Segment1Wait:	8
+	Segment2X:	1692
+	Segment2Y:	1776
+	Segment2Range:	4
+	Segment2Wait:	8
+	DestX:	1692
+	DestY:	1776
+	DestRange:	4
+	DestWait:	10
+
+// Pikeman_ + Magician_ | (1716, 1772) -> (1716, 1772) | no3063 (Field 1313 )
+#	[4224]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Pikeman_
+	Follower:	Magician_
+	RouteType:	2
+	StartX:	1716
+	StartY:	1772
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1716
+	Segment1Y:	1772
+	Segment1Range:	4
+	Segment1Wait:	8
+	Segment2X:	1716
+	Segment2Y:	1772
+	Segment2Range:	4
+	Segment2Wait:	8
+	DestX:	1716
+	DestY:	1772
+	DestRange:	4
+	DestWait:	10
+
+// Pikeman_ + Magician_ | (1740, 1772) -> (1740, 1772) | no3064 (Field 1313 )
+#	[4225]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Pikeman_
+	Follower:	Magician_
+	RouteType:	2
+	StartX:	1740
+	StartY:	1772
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1740
+	Segment1Y:	1772
+	Segment1Range:	4
+	Segment1Wait:	8
+	Segment2X:	1740
+	Segment2Y:	1772
+	Segment2Range:	4
+	Segment2Wait:	8
+	DestX:	1740
+	DestY:	1772
+	DestRange:	4
+	DestWait:	10
+
+// Pikeman_ + Magician_ | (1764, 1776) -> (1764, 1776) | no3065 (Field 1313 )
+#	[4226]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Pikeman_
+	Follower:	Magician_
+	RouteType:	2
+	StartX:	1764
+	StartY:	1776
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1764
+	Segment1Y:	1776
+	Segment1Range:	4
+	Segment1Wait:	8
+	Segment2X:	1764
+	Segment2Y:	1776
+	Segment2Range:	4
+	Segment2Wait:	8
+	DestX:	1764
+	DestY:	1776
+	DestRange:	4
+	DestWait:	10
+
+// Pikeman_ + Magician_ | (1752, 1788) -> (1752, 1788) | no3066 (Field 1313 )
+#	[4227]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Pikeman_
+	Follower:	Magician_
+	RouteType:	2
+	StartX:	1752
+	StartY:	1788
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1752
+	Segment1Y:	1788
+	Segment1Range:	4
+	Segment1Wait:	8
+	Segment2X:	1752
+	Segment2Y:	1788
+	Segment2Range:	4
+	Segment2Wait:	8
+	DestX:	1752
+	DestY:	1788
+	DestRange:	4
+	DestWait:	10
+
+// FieldCombatant_ + Virago_ | (1744, 1788) -> (1744, 1788) | no3067 (Field 1313 )
+#	[4228]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	FieldCombatant_
+	Follower:	Virago_
+	RouteType:	2
+	StartX:	1744
+	StartY:	1788
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1744
+	Segment1Y:	1788
+	Segment1Range:	4
+	Segment1Wait:	8
+	Segment2X:	1744
+	Segment2Y:	1788
+	Segment2Range:	4
+	Segment2Wait:	8
+	DestX:	1744
+	DestY:	1788
+	DestRange:	4
+	DestWait:	10
+
+// FieldCombatant_ + Magician_ | (1712, 1788) -> (1712, 1788) | no3068 (Field 1313 )
+#	[4229]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	FieldCombatant_
+	Follower:	Magician_
+	RouteType:	2
+	StartX:	1712
+	StartY:	1788
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1712
+	Segment1Y:	1788
+	Segment1Range:	4
+	Segment1Wait:	8
+	Segment2X:	1712
+	Segment2Y:	1788
+	Segment2Range:	4
+	Segment2Wait:	8
+	DestX:	1712
+	DestY:	1788
+	DestRange:	4
+	DestWait:	10
+
+// Pikeman_ + Virago_ | (1704, 1788) -> (1704, 1788) | no3069 (Field 1313 )
+#	[4230]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Pikeman_
+	Follower:	Virago_
+	RouteType:	2
+	StartX:	1704
+	StartY:	1788
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1704
+	Segment1Y:	1788
+	Segment1Range:	4
+	Segment1Wait:	8
+	Segment2X:	1704
+	Segment2Y:	1788
+	Segment2Range:	4
+	Segment2Wait:	8
+	DestX:	1704
+	DestY:	1788
+	DestRange:	4
+	DestWait:	10
+
+// FieldCombatant + Magician | (1708, 1686) -> (1708, 1686) | no3070 (Field 1313 )
+#	[4231]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	FieldCombatant
+	Follower:	Magician
+	RouteType:	2
+	StartX:	1708
+	StartY:	1686
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	1706
+	Segment1Y:	1686
+	Segment1Range:	2
+	Segment1Wait:	8
+	Segment2X:	1706
+	Segment2Y:	1686
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	1708
+	DestY:	1686
+	DestRange:	2
+	DestWait:	10
+
+// Pikeman + Magician | (1712, 1686) -> (1712, 1686) | no3071 (Field 1313 )
+#	[4232]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Pikeman
+	Follower:	Magician
+	RouteType:	2
+	StartX:	1712
+	StartY:	1686
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	1708
+	Segment1Y:	1686
+	Segment1Range:	1
+	Segment1Wait:	8
+	Segment2X:	1708
+	Segment2Y:	1686
+	Segment2Range:	1
+	Segment2Wait:	8
+	DestX:	1712
+	DestY:	1686
+	DestRange:	1
+	DestWait:	10
+
+// Pikeman + Magician | (1702, 1686) -> (1702, 1686) | no3072 (Field 1313 )
+#	[4233]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Pikeman
+	Follower:	Magician
+	RouteType:	2
+	StartX:	1702
+	StartY:	1686
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	1702
+	Segment1Y:	1686
+	Segment1Range:	1
+	Segment1Wait:	8
+	Segment2X:	1702
+	Segment2Y:	1686
+	Segment2Range:	1
+	Segment2Wait:	8
+	DestX:	1702
+	DestY:	1686
+	DestRange:	1
+	DestWait:	10
+
+// Pikeman + Magician | (1700, 1686) -> (1700, 1686) | no3073 (Field 1313 )
+#	[4234]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Pikeman
+	Follower:	Magician
+	RouteType:	2
+	StartX:	1700
+	StartY:	1686
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	1700
+	Segment1Y:	1686
+	Segment1Range:	1
+	Segment1Wait:	8
+	Segment2X:	1700
+	Segment2Y:	1686
+	Segment2Range:	1
+	Segment2Wait:	8
+	DestX:	1700
+	DestY:	1686
+	DestRange:	1
+	DestWait:	10
+
+// Virago | (1702, 1682) -> (1702, 1682) | no3074 (Field 1313 )
+#	[4235]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	Leader:	Virago
+	RouteType:	2
+	StartX:	1702
+	StartY:	1682
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	1702
+	Segment1Y:	1682
+	Segment1Range:	1
+	Segment1Wait:	8
+	Segment2X:	1702
+	Segment2Y:	1682
+	Segment2Range:	1
+	Segment2Wait:	8
+	DestX:	1702
+	DestY:	1682
+	DestRange:	1
+	DestWait:	10
+
+// Virago | (1706, 1680) -> (1706, 1680) | no3075 (Field 1313 )
+#	[4236]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	Leader:	Virago
+	RouteType:	2
+	StartX:	1706
+	StartY:	1680
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	1706
+	Segment1Y:	1682
+	Segment1Range:	1
+	Segment1Wait:	8
+	Segment2X:	1706
+	Segment2Y:	1682
+	Segment2Range:	1
+	Segment2Wait:	8
+	DestX:	1706
+	DestY:	1680
+	DestRange:	1
+	DestWait:	10
+
+// Virago | (1710, 1682) -> (1710, 1682) | no3076 (Field 1313 )
+#	[4237]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	Leader:	Virago
+	RouteType:	2
+	StartX:	1710
+	StartY:	1682
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	1710
+	Segment1Y:	1682
+	Segment1Range:	1
+	Segment1Wait:	8
+	Segment2X:	1710
+	Segment2Y:	1682
+	Segment2Range:	1
+	Segment2Wait:	8
+	DestX:	1710
+	DestY:	1682
+	DestRange:	1
+	DestWait:	10
+
+// FieldCombatant + Magician | (1736, 1686) -> (1736, 1686) | no3077 (Field 1313 )
+#	[4238]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	FieldCombatant
+	Follower:	Magician
+	RouteType:	2
+	StartX:	1736
+	StartY:	1686
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	1734
+	Segment1Y:	1686
+	Segment1Range:	1
+	Segment1Wait:	8
+	Segment2X:	1734
+	Segment2Y:	1686
+	Segment2Range:	1
+	Segment2Wait:	8
+	DestX:	1736
+	DestY:	1686
+	DestRange:	1
+	DestWait:	10
+
+// Pikeman + Magician | (1738, 1686) -> (1738, 1686) | no3078 (Field 1313 )
+#	[4239]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Pikeman
+	Follower:	Magician
+	RouteType:	2
+	StartX:	1738
+	StartY:	1686
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	1736
+	Segment1Y:	1686
+	Segment1Range:	1
+	Segment1Wait:	8
+	Segment2X:	1736
+	Segment2Y:	1686
+	Segment2Range:	1
+	Segment2Wait:	8
+	DestX:	1738
+	DestY:	1686
+	DestRange:	1
+	DestWait:	10
+
+// Pikeman + Magician | (1728, 1686) -> (1728, 1686) | no3079 (Field 1313 )
+#	[4240]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Pikeman
+	Follower:	Magician
+	RouteType:	2
+	StartX:	1728
+	StartY:	1686
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	1730
+	Segment1Y:	1686
+	Segment1Range:	1
+	Segment1Wait:	8
+	Segment2X:	1730
+	Segment2Y:	1686
+	Segment2Range:	1
+	Segment2Wait:	8
+	DestX:	1728
+	DestY:	1686
+	DestRange:	1
+	DestWait:	10
+
+// Pikeman + Magician | (1726, 1686) -> (1726, 1686) | no3080 (Field 1313 )
+#	[4241]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Pikeman
+	Follower:	Magician
+	RouteType:	2
+	StartX:	1726
+	StartY:	1686
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	1728
+	Segment1Y:	1686
+	Segment1Range:	1
+	Segment1Wait:	8
+	Segment2X:	1728
+	Segment2Y:	1686
+	Segment2Range:	1
+	Segment2Wait:	8
+	DestX:	1726
+	DestY:	1686
+	DestRange:	1
+	DestWait:	10
+
+// Virago | (1738, 1682) -> (1738, 1682) | no3081 (Field 1313 )
+#	[4242]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	Leader:	Virago
+	RouteType:	2
+	StartX:	1738
+	StartY:	1682
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	1738
+	Segment1Y:	1682
+	Segment1Range:	1
+	Segment1Wait:	8
+	Segment2X:	1738
+	Segment2Y:	1682
+	Segment2Range:	1
+	Segment2Wait:	8
+	DestX:	1738
+	DestY:	1682
+	DestRange:	1
+	DestWait:	10
+
+// Virago | (1734, 1678) -> (1734, 1678) | no3082 (Field 1313 )
+#	[4243]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	Leader:	Virago
+	RouteType:	2
+	StartX:	1734
+	StartY:	1678
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	1734
+	Segment1Y:	1682
+	Segment1Range:	1
+	Segment1Wait:	8
+	Segment2X:	1734
+	Segment2Y:	1682
+	Segment2Range:	1
+	Segment2Wait:	8
+	DestX:	1734
+	DestY:	1678
+	DestRange:	1
+	DestWait:	10
+
+// Virago | (1730, 1682) -> (1730, 1682) | no3083 (Field 1313 )
+#	[4244]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	Leader:	Virago
+	RouteType:	2
+	StartX:	1730
+	StartY:	1682
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	1730
+	Segment1Y:	1682
+	Segment1Range:	1
+	Segment1Wait:	8
+	Segment2X:	1730
+	Segment2Y:	1682
+	Segment2Range:	1
+	Segment2Wait:	8
+	DestX:	1730
+	DestY:	1682
+	DestRange:	1
+	DestWait:	10
+
+// FieldCombatant + Magician | (1764, 1686) -> (1764, 1686) | no3084 (Field 1313 )
+#	[4245]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	FieldCombatant
+	Follower:	Magician
+	RouteType:	2
+	StartX:	1764
+	StartY:	1686
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	1762
+	Segment1Y:	1686
+	Segment1Range:	1
+	Segment1Wait:	8
+	Segment2X:	1762
+	Segment2Y:	1686
+	Segment2Range:	1
+	Segment2Wait:	8
+	DestX:	1764
+	DestY:	1686
+	DestRange:	1
+	DestWait:	10
+
+// Pikeman + Magician | (1766, 1686) -> (1766, 1686) | no3085 (Field 1313 )
+#	[4246]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Pikeman
+	Follower:	Magician
+	RouteType:	2
+	StartX:	1766
+	StartY:	1686
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	1764
+	Segment1Y:	1686
+	Segment1Range:	1
+	Segment1Wait:	8
+	Segment2X:	1764
+	Segment2Y:	1686
+	Segment2Range:	1
+	Segment2Wait:	8
+	DestX:	1766
+	DestY:	1686
+	DestRange:	1
+	DestWait:	10
+
+// Pikeman + Magician | (1756, 1686) -> (1756, 1686) | no3086 (Field 1313 )
+#	[4247]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Pikeman
+	Follower:	Magician
+	RouteType:	2
+	StartX:	1756
+	StartY:	1686
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	1758
+	Segment1Y:	1686
+	Segment1Range:	1
+	Segment1Wait:	8
+	Segment2X:	1758
+	Segment2Y:	1686
+	Segment2Range:	1
+	Segment2Wait:	8
+	DestX:	1756
+	DestY:	1686
+	DestRange:	1
+	DestWait:	10
+
+// Pikeman + Magician | (1754, 1686) -> (1754, 1686) | no3087 (Field 1313 )
+#	[4248]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Pikeman
+	Follower:	Magician
+	RouteType:	2
+	StartX:	1754
+	StartY:	1686
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	1756
+	Segment1Y:	1686
+	Segment1Range:	1
+	Segment1Wait:	8
+	Segment2X:	1756
+	Segment2Y:	1686
+	Segment2Range:	1
+	Segment2Wait:	8
+	DestX:	1754
+	DestY:	1686
+	DestRange:	1
+	DestWait:	10
+
+// Virago | (1764, 1680) -> (1764, 1680) | no3088 (Field 1313 )
+#	[4249]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	Leader:	Virago
+	RouteType:	2
+	StartX:	1764
+	StartY:	1680
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	1766
+	Segment1Y:	1682
+	Segment1Range:	1
+	Segment1Wait:	8
+	Segment2X:	1766
+	Segment2Y:	1682
+	Segment2Range:	1
+	Segment2Wait:	8
+	DestX:	1764
+	DestY:	1680
+	DestRange:	1
+	DestWait:	10
+
+// Virago | (1760, 1676) -> (1760, 1676) | no3089 (Field 1313 )
+#	[4250]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	Leader:	Virago
+	RouteType:	2
+	StartX:	1760
+	StartY:	1676
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	1762
+	Segment1Y:	1682
+	Segment1Range:	1
+	Segment1Wait:	8
+	Segment2X:	1762
+	Segment2Y:	1682
+	Segment2Range:	1
+	Segment2Wait:	8
+	DestX:	1760
+	DestY:	1676
+	DestRange:	1
+	DestWait:	10
+
+// Virago | (1756, 1680) -> (1756, 1680) | no3090 (Field 1313 )
+#	[4251]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	Leader:	Virago
+	RouteType:	2
+	StartX:	1756
+	StartY:	1680
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	1758
+	Segment1Y:	1682
+	Segment1Range:	1
+	Segment1Wait:	8
+	Segment2X:	1758
+	Segment2Y:	1682
+	Segment2Range:	1
+	Segment2Wait:	8
+	DestX:	1756
+	DestY:	1680
+	DestRange:	1
+	DestWait:	10
+
+// Pikeman + Magician | (1692, 1676) -> (1692, 1676) | no3091 (Field 1313 )
+#	[4252]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Pikeman
+	Follower:	Magician
+	RouteType:	2
+	StartX:	1692
+	StartY:	1676
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1692
+	Segment1Y:	1676
+	Segment1Range:	4
+	Segment1Wait:	8
+	Segment2X:	1692
+	Segment2Y:	1676
+	Segment2Range:	4
+	Segment2Wait:	8
+	DestX:	1692
+	DestY:	1676
+	DestRange:	4
+	DestWait:	10
+
+// Pikeman + Magician | (1716, 1680) -> (1716, 1680) | no3092 (Field 1313 )
+#	[4253]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Pikeman
+	Follower:	Magician
+	RouteType:	2
+	StartX:	1716
+	StartY:	1680
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1716
+	Segment1Y:	1680
+	Segment1Range:	4
+	Segment1Wait:	8
+	Segment2X:	1716
+	Segment2Y:	1680
+	Segment2Range:	4
+	Segment2Wait:	8
+	DestX:	1716
+	DestY:	1680
+	DestRange:	4
+	DestWait:	10
+
+// Pikeman + Magician | (1740, 1680) -> (1740, 1680) | no3093 (Field 1313 )
+#	[4254]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Pikeman
+	Follower:	Magician
+	RouteType:	2
+	StartX:	1740
+	StartY:	1680
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1740
+	Segment1Y:	1680
+	Segment1Range:	4
+	Segment1Wait:	8
+	Segment2X:	1740
+	Segment2Y:	1680
+	Segment2Range:	4
+	Segment2Wait:	8
+	DestX:	1740
+	DestY:	1680
+	DestRange:	4
+	DestWait:	10
+
+// Pikeman + Magician | (1764, 1670) -> (1764, 1670) | no3094 (Field 1313 )
+#	[4255]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Pikeman
+	Follower:	Magician
+	RouteType:	2
+	StartX:	1764
+	StartY:	1670
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1764
+	Segment1Y:	1676
+	Segment1Range:	4
+	Segment1Wait:	8
+	Segment2X:	1764
+	Segment2Y:	1676
+	Segment2Range:	4
+	Segment2Wait:	8
+	DestX:	1764
+	DestY:	1670
+	DestRange:	4
+	DestWait:	10
+
+// Pikeman + Magician | (1752, 1664) -> (1752, 1664) | no3095 (Field 1313 )
+#	[4256]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Pikeman
+	Follower:	Magician
+	RouteType:	2
+	StartX:	1752
+	StartY:	1664
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1752
+	Segment1Y:	1664
+	Segment1Range:	4
+	Segment1Wait:	8
+	Segment2X:	1752
+	Segment2Y:	1664
+	Segment2Range:	4
+	Segment2Wait:	8
+	DestX:	1752
+	DestY:	1664
+	DestRange:	4
+	DestWait:	10
+
+// FieldCombatant + Virago | (1744, 1664) -> (1744, 1664) | no3096 (Field 1313 )
+#	[4257]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	FieldCombatant
+	Follower:	Virago
+	RouteType:	2
+	StartX:	1744
+	StartY:	1664
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1744
+	Segment1Y:	1664
+	Segment1Range:	4
+	Segment1Wait:	8
+	Segment2X:	1744
+	Segment2Y:	1664
+	Segment2Range:	4
+	Segment2Wait:	8
+	DestX:	1744
+	DestY:	1664
+	DestRange:	4
+	DestWait:	10
+
+// FieldCombatant + Magician | (1712, 1664) -> (1712, 1664) | no3097 (Field 1313 )
+#	[4258]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	FieldCombatant
+	Follower:	Magician
+	RouteType:	2
+	StartX:	1712
+	StartY:	1664
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1712
+	Segment1Y:	1664
+	Segment1Range:	4
+	Segment1Wait:	8
+	Segment2X:	1712
+	Segment2Y:	1664
+	Segment2Range:	4
+	Segment2Wait:	8
+	DestX:	1712
+	DestY:	1664
+	DestRange:	4
+	DestWait:	10
+
+// Pikeman + Virago | (1704, 1664) -> (1704, 1664) | no3098 (Field 1313 )
+#	[4259]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Pikeman
+	Follower:	Virago
+	RouteType:	2
+	StartX:	1704
+	StartY:	1664
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1704
+	Segment1Y:	1664
+	Segment1Range:	4
+	Segment1Wait:	8
+	Segment2X:	1704
+	Segment2Y:	1664
+	Segment2Range:	4
+	Segment2Wait:	8
+	DestX:	1704
+	DestY:	1664
+	DestRange:	4
+	DestWait:	10
+
+// Pikeman_ + Virago_ | (1692, 1796) -> (1692, 1796) | no3099 (Field 1314 )
+#	[4260]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Pikeman_
+	Follower:	Virago_
+	RouteType:	2
+	StartX:	1692
+	StartY:	1796
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1692
+	Segment1Y:	1796
+	Segment1Range:	4
+	Segment1Wait:	8
+	Segment2X:	1692
+	Segment2Y:	1796
+	Segment2Range:	4
+	Segment2Wait:	8
+	DestX:	1692
+	DestY:	1796
+	DestRange:	4
+	DestWait:	10
+
+// Pikeman_ + Virago_ | (1724, 1796) -> (1724, 1796) | no3099 (Field 1314 )
+#	[4261]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Pikeman_
+	Follower:	Virago_
+	RouteType:	2
+	StartX:	1724
+	StartY:	1796
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1724
+	Segment1Y:	1796
+	Segment1Range:	4
+	Segment1Wait:	8
+	Segment2X:	1724
+	Segment2Y:	1796
+	Segment2Range:	4
+	Segment2Wait:	8
+	DestX:	1724
+	DestY:	1796
+	DestRange:	4
+	DestWait:	10
+
+// Pikeman_ + Virago_ | (1732, 1796) -> (1732, 1796) | no3100 (Field 1314 )
+#	[4262]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Pikeman_
+	Follower:	Virago_
+	RouteType:	2
+	StartX:	1732
+	StartY:	1796
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1732
+	Segment1Y:	1796
+	Segment1Range:	4
+	Segment1Wait:	8
+	Segment2X:	1732
+	Segment2Y:	1796
+	Segment2Range:	4
+	Segment2Wait:	8
+	DestX:	1732
+	DestY:	1796
+	DestRange:	4
+	DestWait:	10
+
+// Pikeman_ + Virago_ | (1764, 1796) -> (1764, 1796) | no3101 (Field 1314 )
+#	[4263]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Pikeman_
+	Follower:	Virago_
+	RouteType:	2
+	StartX:	1764
+	StartY:	1796
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1764
+	Segment1Y:	1796
+	Segment1Range:	4
+	Segment1Wait:	8
+	Segment2X:	1764
+	Segment2Y:	1796
+	Segment2Range:	4
+	Segment2Wait:	8
+	DestX:	1764
+	DestY:	1796
+	DestRange:	4
+	DestWait:	10
+
+// FieldCombatant_ + Magician_ | (1702, 1808) -> (1702, 1808) | no3102 (Field 1314 )
+#	[4264]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	FieldCombatant_
+	Follower:	Magician_
+	RouteType:	2
+	StartX:	1702
+	StartY:	1808
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	1702
+	Segment1Y:	1808
+	Segment1Range:	2
+	Segment1Wait:	8
+	Segment2X:	1702
+	Segment2Y:	1808
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	1702
+	DestY:	1808
+	DestRange:	2
+	DestWait:	10
+
+// FieldCombatant_ + Magician_ | (1706, 1808) -> (1706, 1808) | no3102 (Field 1314 )
+#	[4265]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	FieldCombatant_
+	Follower:	Magician_
+	RouteType:	2
+	StartX:	1706
+	StartY:	1808
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	1706
+	Segment1Y:	1808
+	Segment1Range:	2
+	Segment1Wait:	8
+	Segment2X:	1706
+	Segment2Y:	1808
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	1706
+	DestY:	1808
+	DestRange:	2
+	DestWait:	10
+
+// FieldCombatant_ + Magician_ | (1710, 1808) -> (1710, 1808) | no3103 (Field 1314 )
+#	[4266]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	FieldCombatant_
+	Follower:	Magician_
+	RouteType:	2
+	StartX:	1710
+	StartY:	1808
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	1710
+	Segment1Y:	1808
+	Segment1Range:	2
+	Segment1Wait:	8
+	Segment2X:	1710
+	Segment2Y:	1808
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	1710
+	DestY:	1808
+	DestRange:	2
+	DestWait:	10
+
+// FieldCombatant_ + Magician_ | (1738, 1808) -> (1738, 1808) | no3104 (Field 1314 )
+#	[4267]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	FieldCombatant_
+	Follower:	Magician_
+	RouteType:	2
+	StartX:	1738
+	StartY:	1808
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	1738
+	Segment1Y:	1808
+	Segment1Range:	2
+	Segment1Wait:	8
+	Segment2X:	1738
+	Segment2Y:	1808
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	1738
+	DestY:	1808
+	DestRange:	2
+	DestWait:	10
+
+// FieldCombatant_ + Magician_ | (1742, 1808) -> (1742, 1808) | no3105 (Field 1314 )
+#	[4268]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	FieldCombatant_
+	Follower:	Magician_
+	RouteType:	2
+	StartX:	1742
+	StartY:	1808
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	1742
+	Segment1Y:	1808
+	Segment1Range:	2
+	Segment1Wait:	8
+	Segment2X:	1742
+	Segment2Y:	1808
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	1742
+	DestY:	1808
+	DestRange:	2
+	DestWait:	10
+
+// FieldCombatant_ + Magician_ | (1746, 1808) -> (1746, 1808) | no3106 (Field 1314 )
+#	[4269]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	FieldCombatant_
+	Follower:	Magician_
+	RouteType:	2
+	StartX:	1746
+	StartY:	1808
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	1746
+	Segment1Y:	1808
+	Segment1Range:	2
+	Segment1Wait:	8
+	Segment2X:	1746
+	Segment2Y:	1808
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	1746
+	DestY:	1808
+	DestRange:	2
+	DestWait:	10
+
+// FieldCombatant_ + Magician_ | (1756, 1804) -> (1756, 1804) | no3107 (Field 1314 )
+#	[4270]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	FieldCombatant_
+	Follower:	Magician_
+	RouteType:	2
+	StartX:	1756
+	StartY:	1804
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1756
+	Segment1Y:	1804
+	Segment1Range:	4
+	Segment1Wait:	8
+	Segment2X:	1756
+	Segment2Y:	1804
+	Segment2Range:	4
+	Segment2Wait:	8
+	DestX:	1756
+	DestY:	1804
+	DestRange:	4
+	DestWait:	10
+
+// King'sGuard_ + Wizard_ | (1702, 1826) -> (1702, 1826) | no3108 (Field 1314 )
+#	[4271]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	King'sGuard_
+	Follower:	Wizard_
+	RouteType:	2
+	StartX:	1702
+	StartY:	1826
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	1702
+	Segment1Y:	1826
+	Segment1Range:	2
+	Segment1Wait:	8
+	Segment2X:	1702
+	Segment2Y:	1826
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	1702
+	DestY:	1826
+	DestRange:	2
+	DestWait:	10
+
+// King'sGuard_ + Wizard_ | (1706, 1826) -> (1706, 1826) | no3109 (Field 1314 )
+#	[4272]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	King'sGuard_
+	Follower:	Wizard_
+	RouteType:	2
+	StartX:	1706
+	StartY:	1826
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	1706
+	Segment1Y:	1826
+	Segment1Range:	2
+	Segment1Wait:	8
+	Segment2X:	1706
+	Segment2Y:	1826
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	1706
+	DestY:	1826
+	DestRange:	2
+	DestWait:	10
+
+// King'sGuard_ + Wizard_ | (1710, 1826) -> (1710, 1826) | no3110 (Field 1314 )
+#	[4273]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	King'sGuard_
+	Follower:	Wizard_
+	RouteType:	2
+	StartX:	1710
+	StartY:	1826
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	1710
+	Segment1Y:	1826
+	Segment1Range:	2
+	Segment1Wait:	8
+	Segment2X:	1710
+	Segment2Y:	1826
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	1710
+	DestY:	1826
+	DestRange:	2
+	DestWait:	10
+
+// Aberest_ | (1690, 1864) -> (1690, 1864) | no3111 (Field 1314 )
+#	[4274]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	Leader:	Aberest_
+	RouteType:	2
+	StartX:	1690
+	StartY:	1864
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	1702
+	Segment1Y:	1828
+	Segment1Range:	2
+	Segment1Wait:	8
+	Segment2X:	1702
+	Segment2Y:	1828
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	1690
+	DestY:	1864
+	DestRange:	2
+	DestWait:	10
+
+// Aberest_ | (1682, 1864) -> (1682, 1864) | no3112 (Field 1314 )
+#	[4275]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	Leader:	Aberest_
+	RouteType:	2
+	StartX:	1682
+	StartY:	1864
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	1706
+	Segment1Y:	1828
+	Segment1Range:	2
+	Segment1Wait:	8
+	Segment2X:	1706
+	Segment2Y:	1828
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	1682
+	DestY:	1864
+	DestRange:	2
+	DestWait:	10
+
+// Aberest_ | (1690, 1868) -> (1690, 1868) | no3113 (Field 1314 )
+#	[4276]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	Leader:	Aberest_
+	RouteType:	2
+	StartX:	1690
+	StartY:	1868
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	1710
+	Segment1Y:	1828
+	Segment1Range:	2
+	Segment1Wait:	8
+	Segment2X:	1710
+	Segment2Y:	1828
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	1690
+	DestY:	1868
+	DestRange:	2
+	DestWait:	10
+
+// Aberest_ + Wizard_ | (1700, 1819) -> (1700, 1819) | no3114 (Field 1314 )
+#	[4277]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Aberest_
+	Follower:	Wizard_
+	RouteType:	2
+	StartX:	1700
+	StartY:	1819
+	StartWait:	9
+	Segment1X:	1700
+	Segment1Y:	1819
+	Segment1Wait:	8
+	Segment2X:	1700
+	Segment2Y:	1819
+	Segment2Wait:	8
+	DestX:	1700
+	DestY:	1819
+	DestWait:	10
+
+// Aberest_ + Wizard_ | (1714, 1819) -> (1714, 1819) | no3115 (Field 1314 )
+#	[4278]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Aberest_
+	Follower:	Wizard_
+	RouteType:	2
+	StartX:	1714
+	StartY:	1819
+	StartWait:	9
+	Segment1X:	1714
+	Segment1Y:	1819
+	Segment1Wait:	8
+	Segment2X:	1714
+	Segment2Y:	1819
+	Segment2Wait:	8
+	DestX:	1714
+	DestY:	1819
+	DestWait:	10
+
+// King'sGuard_ + Wizard_ | (1738, 1826) -> (1738, 1826) | no3116 (Field 1314 )
+#	[4279]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	King'sGuard_
+	Follower:	Wizard_
+	RouteType:	2
+	StartX:	1738
+	StartY:	1826
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	1738
+	Segment1Y:	1826
+	Segment1Range:	2
+	Segment1Wait:	8
+	Segment2X:	1738
+	Segment2Y:	1826
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	1738
+	DestY:	1826
+	DestRange:	2
+	DestWait:	10
+
+// King'sGuard_ + Wizard_ | (1742, 1826) -> (1742, 1826) | no3117 (Field 1314 )
+#	[4280]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	King'sGuard_
+	Follower:	Wizard_
+	RouteType:	2
+	StartX:	1742
+	StartY:	1826
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	1742
+	Segment1Y:	1826
+	Segment1Range:	2
+	Segment1Wait:	8
+	Segment2X:	1742
+	Segment2Y:	1826
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	1742
+	DestY:	1826
+	DestRange:	2
+	DestWait:	10
+
+// King'sGuard_ + Wizard_ | (1746, 1826) -> (1746, 1826) | no3118 (Field 1314 )
+#	[4281]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	King'sGuard_
+	Follower:	Wizard_
+	RouteType:	2
+	StartX:	1746
+	StartY:	1826
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	1746
+	Segment1Y:	1826
+	Segment1Range:	2
+	Segment1Wait:	8
+	Segment2X:	1746
+	Segment2Y:	1826
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	1746
+	DestY:	1826
+	DestRange:	2
+	DestWait:	10
+
+// Aberest_ | (1682, 1868) -> (1682, 1868) | no3119 (Field 1314 )
+#	[4282]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	Leader:	Aberest_
+	RouteType:	2
+	StartX:	1682
+	StartY:	1868
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	1738
+	Segment1Y:	1828
+	Segment1Range:	2
+	Segment1Wait:	8
+	Segment2X:	1738
+	Segment2Y:	1828
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	1682
+	DestY:	1868
+	DestRange:	2
+	DestWait:	10
+
+// Aberest_ | (1690, 1876) -> (1690, 1876) | no3120 (Field 1314 )
+#	[4283]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	Leader:	Aberest_
+	RouteType:	2
+	StartX:	1690
+	StartY:	1876
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	1742
+	Segment1Y:	1828
+	Segment1Range:	2
+	Segment1Wait:	8
+	Segment2X:	1742
+	Segment2Y:	1828
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	1690
+	DestY:	1876
+	DestRange:	2
+	DestWait:	10
+
+// Aberest_ | (1682, 1876) -> (1682, 1876) | no3121 (Field 1314 )
+#	[4284]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	Leader:	Aberest_
+	RouteType:	2
+	StartX:	1682
+	StartY:	1876
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	1746
+	Segment1Y:	1828
+	Segment1Range:	2
+	Segment1Wait:	8
+	Segment2X:	1746
+	Segment2Y:	1828
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	1682
+	DestY:	1876
+	DestRange:	2
+	DestWait:	10
+
+// Aberest_ + Wizard_ | (1734, 1819) -> (1734, 1819) | no3122 (Field 1314 )
+#	[4285]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Aberest_
+	Follower:	Wizard_
+	RouteType:	2
+	StartX:	1734
+	StartY:	1819
+	StartWait:	9
+	Segment1X:	1734
+	Segment1Y:	1819
+	Segment1Wait:	8
+	Segment2X:	1734
+	Segment2Y:	1819
+	Segment2Wait:	8
+	DestX:	1734
+	DestY:	1819
+	DestWait:	10
+
+// Aberest_ + Wizard_ | (1752, 1819) -> (1752, 1819) | no3123 (Field 1314 )
+#	[4286]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Aberest_
+	Follower:	Wizard_
+	RouteType:	2
+	StartX:	1752
+	StartY:	1819
+	StartWait:	9
+	Segment1X:	1752
+	Segment1Y:	1819
+	Segment1Wait:	8
+	Segment2X:	1752
+	Segment2Y:	1819
+	Segment2Wait:	8
+	DestX:	1752
+	DestY:	1819
+	DestWait:	10
+
+// King'sGuard_ + Wizard_ | (1744, 1842) -> (1736, 1842) | no3124 (Field 1314 )
+#	[4287]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	King'sGuard_
+	Follower:	Wizard_
+	RouteType:	2
+	StartX:	1744
+	StartY:	1842
+	StartRange:	3
+	StartWait:	9
+	Segment1X:	1736
+	Segment1Y:	1842
+	Segment1Range:	3
+	Segment1Wait:	8
+	Segment2X:	1744
+	Segment2Y:	1842
+	Segment2Range:	3
+	Segment2Wait:	8
+	DestX:	1736
+	DestY:	1842
+	DestRange:	3
+	DestWait:	10
+
+// King'sGuard_ + Wizard_ | (1734, 1842) -> (1734, 1842) | no3125 (Field 1314 )
+#	[4288]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	King'sGuard_
+	Follower:	Wizard_
+	RouteType:	2
+	StartX:	1734
+	StartY:	1842
+	StartRange:	3
+	StartWait:	9
+	Segment1X:	1716
+	Segment1Y:	1842
+	Segment1Range:	3
+	Segment1Wait:	8
+	Segment2X:	1728
+	Segment2Y:	1842
+	Segment2Range:	3
+	Segment2Wait:	8
+	DestX:	1734
+	DestY:	1842
+	DestRange:	3
+	DestWait:	10
+
+// King'sGuard_ + Wizard_ | (1700, 1844) -> (1700, 1844) | no3126 (Field 1314 )
+#	[4289]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	King'sGuard_
+	Follower:	Wizard_
+	RouteType:	2
+	StartX:	1700
+	StartY:	1844
+	StartRange:	3
+	StartWait:	9
+	Segment1X:	1706
+	Segment1Y:	1834
+	Segment1Range:	3
+	Segment1Wait:	8
+	Segment2X:	1706
+	Segment2Y:	1834
+	Segment2Range:	3
+	Segment2Wait:	8
+	DestX:	1700
+	DestY:	1844
+	DestRange:	3
+	DestWait:	10
+
+// King'sGuard_ + Wizard_ | (1704, 1848) -> (1704, 1848) | no3127 (Field 1314 )
+#	[4290]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	King'sGuard_
+	Follower:	Wizard_
+	RouteType:	2
+	StartX:	1704
+	StartY:	1848
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	1696
+	Segment1Y:	1852
+	Segment1Range:	1
+	Segment1Wait:	8
+	Segment2X:	1696
+	Segment2Y:	1852
+	Segment2Range:	1
+	Segment2Wait:	8
+	DestX:	1704
+	DestY:	1848
+	DestRange:	1
+	DestWait:	10
+
+// King'sGuard_ + Wizard_ | (1700, 1848) -> (1700, 1848) | no3128 (Field 1314 )
+#	[4291]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	King'sGuard_
+	Follower:	Wizard_
+	RouteType:	2
+	StartX:	1700
+	StartY:	1848
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	1704
+	Segment1Y:	1852
+	Segment1Range:	1
+	Segment1Wait:	8
+	Segment2X:	1696
+	Segment2Y:	1852
+	Segment2Range:	1
+	Segment2Wait:	8
+	DestX:	1700
+	DestY:	1848
+	DestRange:	1
+	DestWait:	10
+
+// Aberest_ | (1696, 1848) -> (1696, 1848) | no3129 (Field 1314 )
+#	[4292]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	Leader:	Aberest_
+	RouteType:	2
+	StartX:	1696
+	StartY:	1848
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	1696
+	Segment1Y:	1852
+	Segment1Range:	1
+	Segment1Wait:	8
+	Segment2X:	1696
+	Segment2Y:	1852
+	Segment2Range:	1
+	Segment2Wait:	8
+	DestX:	1696
+	DestY:	1848
+	DestRange:	1
+	DestWait:	10
+
+// Aberest_ | (1704, 1844) -> (1704, 1844) | no3130 (Field 1314 )
+#	[4293]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	Leader:	Aberest_
+	RouteType:	2
+	StartX:	1704
+	StartY:	1844
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	1708
+	Segment1Y:	1860
+	Segment1Range:	1
+	Segment1Wait:	8
+	Segment2X:	1708
+	Segment2Y:	1860
+	Segment2Range:	1
+	Segment2Wait:	8
+	DestX:	1704
+	DestY:	1844
+	DestRange:	1
+	DestWait:	10
+
+// King'sGuard_ + Wizard_ | (1686, 1864) -> (1686, 1864) | no3131 (Field 1314 )
+#	[4294]
+	MinuteGenerate:	10
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	King'sGuard_
+	Follower:	Wizard_
+	RouteType:	2
+	StartX:	1686
+	StartY:	1864
+	StartWait:	9
+	Segment1X:	1686
+	Segment1Y:	1876
+	Segment1Wait:	8
+	Segment2X:	1686
+	Segment2Y:	1866
+	Segment2Wait:	8
+	DestX:	1686
+	DestY:	1864
+	DestWait:	10
+
+// Aberest_ + Wizard_ | (1686, 1876) -> (1686, 1866) | no3132 (Field 1314 )
+#	[4295]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Aberest_
+	Follower:	Wizard_
+	RouteType:	2
+	StartX:	1686
+	StartY:	1876
+	StartWait:	9
+	Segment1X:	1686
+	Segment1Y:	1866
+	Segment1Wait:	8
+	Segment2X:	1686
+	Segment2Y:	1876
+	Segment2Wait:	8
+	DestX:	1686
+	DestY:	1866
+	DestWait:	10
+
+// GuardChief_ + Wizard_ | (1732, 1882) -> (1732, 1882) | legacy formation 4 | no3133 (Field 1314 )
+#	[4296]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	GuardChief_
+	Follower:	Wizard_
+	RouteType:	6
+	StartX:	1732
+	StartY:	1882
+	StartWait:	9
+	Segment1X:	1732
+	Segment1Y:	1882
+	Segment1Wait:	8
+	Segment2X:	1732
+	Segment2Y:	1882
+	Segment2Wait:	8
+	DestX:	1732
+	DestY:	1882
+	DestWait:	10
+
+// GuardChief_ + Wizard_ | (1732, 1877) -> (1732, 1877) | legacy formation 4 | no3134 (Field 1314 )
+#	[4297]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	GuardChief_
+	Follower:	Wizard_
+	RouteType:	6
+	StartX:	1732
+	StartY:	1877
+	StartWait:	9
+	Segment1X:	1732
+	Segment1Y:	1877
+	Segment1Wait:	8
+	Segment2X:	1732
+	Segment2Y:	1877
+	Segment2Wait:	8
+	DestX:	1732
+	DestY:	1877
+	DestWait:	10
+
+// Aberest_ | (1736, 1882) -> (1736, 1882) | no3135 (Field 1314 )
+#	[4298]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	Leader:	Aberest_
+	RouteType:	6
+	StartX:	1736
+	StartY:	1882
+	StartWait:	9
+	Segment1X:	1736
+	Segment1Y:	1882
+	Segment1Wait:	8
+	Segment2X:	1736
+	Segment2Y:	1882
+	Segment2Wait:	8
+	DestX:	1736
+	DestY:	1882
+	DestWait:	10
+
+// Aberest_ | (1736, 1877) -> (1736, 1877) | no3136 (Field 1314 )
+#	[4299]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	Leader:	Aberest_
+	RouteType:	6
+	StartX:	1736
+	StartY:	1877
+	StartWait:	9
+	Segment1X:	1736
+	Segment1Y:	1877
+	Segment1Wait:	8
+	Segment2X:	1736
+	Segment2Y:	1877
+	Segment2Wait:	8
+	DestX:	1736
+	DestY:	1877
+	DestWait:	10
+
+// Aberest_ | (1743, 1882) -> (1743, 1882) | no3137 (Field 1314 )
+#	[4300]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	Leader:	Aberest_
+	RouteType:	6
+	StartX:	1743
+	StartY:	1882
+	StartWait:	9
+	Segment1X:	1743
+	Segment1Y:	1882
+	Segment1Wait:	8
+	Segment2X:	1743
+	Segment2Y:	1882
+	Segment2Wait:	8
+	DestX:	1743
+	DestY:	1882
+	DestWait:	10
+
+// Aberest_ | (1750, 1882) -> (1750, 1882) | no3138 (Field 1314 )
+#	[4301]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	Leader:	Aberest_
+	RouteType:	6
+	StartX:	1750
+	StartY:	1882
+	StartWait:	9
+	Segment1X:	1750
+	Segment1Y:	1882
+	Segment1Wait:	8
+	Segment2X:	1750
+	Segment2Y:	1882
+	Segment2Wait:	8
+	DestX:	1750
+	DestY:	1882
+	DestWait:	10
+
+// Aberest_ | (1755, 1882) -> (1755, 1882) | no3139 (Field 1314 )
+#	[4302]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	Leader:	Aberest_
+	RouteType:	6
+	StartX:	1755
+	StartY:	1882
+	StartWait:	9
+	Segment1X:	1755
+	Segment1Y:	1882
+	Segment1Wait:	8
+	Segment2X:	1755
+	Segment2Y:	1882
+	Segment2Wait:	8
+	DestX:	1755
+	DestY:	1882
+	DestWait:	10
+
+// Aberest_ | (1743, 1877) -> (1743, 1877) | no3140 (Field 1314 )
+#	[4303]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	Leader:	Aberest_
+	RouteType:	6
+	StartX:	1743
+	StartY:	1877
+	StartWait:	9
+	Segment1X:	1743
+	Segment1Y:	1877
+	Segment1Wait:	8
+	Segment2X:	1743
+	Segment2Y:	1877
+	Segment2Wait:	8
+	DestX:	1743
+	DestY:	1877
+	DestWait:	10
+
+// Aberest_ | (1750, 1877) -> (1750, 1877) | no3141 (Field 1314 )
+#	[4304]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	Leader:	Aberest_
+	RouteType:	6
+	StartX:	1750
+	StartY:	1877
+	StartWait:	9
+	Segment1X:	1750
+	Segment1Y:	1877
+	Segment1Wait:	8
+	Segment2X:	1750
+	Segment2Y:	1877
+	Segment2Wait:	8
+	DestX:	1750
+	DestY:	1877
+	DestWait:	10
+
+// Aberest_ | (1755, 1877) -> (1755, 1877) | no3142 (Field 1314 )
+#	[4305]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	Leader:	Aberest_
+	RouteType:	6
+	StartX:	1755
+	StartY:	1877
+	StartWait:	9
+	Segment1X:	1755
+	Segment1Y:	1877
+	Segment1Wait:	8
+	Segment2X:	1755
+	Segment2Y:	1877
+	Segment2Wait:	8
+	DestX:	1755
+	DestY:	1877
+	DestWait:	10
+
+// GuardChief_ + Wizard_ | (1739, 1882) -> (1739, 1882) | legacy formation 4 | no3143 (Field 1314 )
+#	[4306]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	GuardChief_
+	Follower:	Wizard_
+	RouteType:	6
+	StartX:	1739
+	StartY:	1882
+	StartWait:	9
+	Segment1X:	1739
+	Segment1Y:	1882
+	Segment1Wait:	8
+	Segment2X:	1739
+	Segment2Y:	1882
+	Segment2Wait:	8
+	DestX:	1739
+	DestY:	1882
+	DestWait:	10
+
+// GuardChief_ + Wizard_ | (1739, 1877) -> (1739, 1877) | legacy formation 4 | no3144 (Field 1314 )
+#	[4307]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	GuardChief_
+	Follower:	Wizard_
+	RouteType:	6
+	StartX:	1739
+	StartY:	1877
+	StartWait:	9
+	Segment1X:	1739
+	Segment1Y:	1877
+	Segment1Wait:	8
+	Segment2X:	1739
+	Segment2Y:	1877
+	Segment2Wait:	8
+	DestX:	1739
+	DestY:	1877
+	DestWait:	10
+
+// GuardChief_ + Wizard_ | (1746, 1882) -> (1746, 1882) | legacy formation 4 | no3145 (Field 1314 )
+#	[4308]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	GuardChief_
+	Follower:	Wizard_
+	RouteType:	6
+	StartX:	1746
+	StartY:	1882
+	StartWait:	9
+	Segment1X:	1746
+	Segment1Y:	1882
+	Segment1Wait:	8
+	Segment2X:	1746
+	Segment2Y:	1882
+	Segment2Wait:	8
+	DestX:	1746
+	DestY:	1882
+	DestWait:	10
+
+// GuardChief_ + Wizard_ | (1746, 1877) -> (1746, 1877) | legacy formation 4 | no3146 (Field 1314 )
+#	[4309]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	GuardChief_
+	Follower:	Wizard_
+	RouteType:	6
+	StartX:	1746
+	StartY:	1877
+	StartWait:	9
+	Segment1X:	1746
+	Segment1Y:	1877
+	Segment1Wait:	8
+	Segment2X:	1746
+	Segment2Y:	1877
+	Segment2Wait:	8
+	DestX:	1746
+	DestY:	1877
+	DestWait:	10
+
+// GuardChief_ + Wizard_ | (1758, 1892) -> (1758, 1892) | legacy formation 4 | no3147 (Field 1314 )
+#	[4310]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	GuardChief_
+	Follower:	Wizard_
+	RouteType:	6
+	StartX:	1758
+	StartY:	1892
+	StartWait:	9
+	Segment1X:	1738
+	Segment1Y:	1888
+	Segment1Wait:	8
+	Segment2X:	1738
+	Segment2Y:	1888
+	Segment2Wait:	8
+	DestX:	1758
+	DestY:	1892
+	DestWait:	10
+
+// GuardChief_ + Wizard_ | (1752, 1890) -> (1752, 1890) | legacy formation 4 | no3148 (Field 1314 )
+#	[4311]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	GuardChief_
+	Follower:	Wizard_
+	RouteType:	6
+	StartX:	1752
+	StartY:	1890
+	StartWait:	9
+	Segment1X:	1750
+	Segment1Y:	1888
+	Segment1Wait:	8
+	Segment2X:	1750
+	Segment2Y:	1888
+	Segment2Wait:	8
+	DestX:	1752
+	DestY:	1890
+	DestWait:	10
+
+// GuardChief_ + Wizard_ | (1758, 1866) -> (1758, 1866) | legacy formation 4 | no3149 (Field 1314 )
+#	[4312]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	GuardChief_
+	Follower:	Wizard_
+	RouteType:	6
+	StartX:	1758
+	StartY:	1866
+	StartWait:	9
+	Segment1X:	1738
+	Segment1Y:	1870
+	Segment1Wait:	8
+	Segment2X:	1738
+	Segment2Y:	1870
+	Segment2Wait:	8
+	DestX:	1758
+	DestY:	1866
+	DestWait:	10
+
+// GuardChief_ + Wizard_ | (1752, 1870) -> (1752, 1870) | legacy formation 4 | no3150 (Field 1314 )
+#	[4313]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	GuardChief_
+	Follower:	Wizard_
+	RouteType:	6
+	StartX:	1752
+	StartY:	1870
+	StartWait:	9
+	Segment1X:	1750
+	Segment1Y:	1870
+	Segment1Wait:	8
+	Segment2X:	1750
+	Segment2Y:	1870
+	Segment2Wait:	8
+	DestX:	1752
+	DestY:	1870
+	DestWait:	10
+
+// GuardChief_ + Wizard_ | (1752, 1882) -> (1752, 1882) | legacy formation 4 | no3151 (Field 1314 )
+#	[4314]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	GuardChief_
+	Follower:	Wizard_
+	RouteType:	6
+	StartX:	1752
+	StartY:	1882
+	StartWait:	9
+	Segment1X:	1752
+	Segment1Y:	1882
+	Segment1Wait:	8
+	Segment2X:	1752
+	Segment2Y:	1882
+	Segment2Wait:	8
+	DestX:	1752
+	DestY:	1882
+	DestWait:	10
+
+// GuardChief_ + Wizard_ | (1752, 1877) -> (1752, 1877) | legacy formation 4 | no3152 (Field 1314 )
+#	[4315]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	GuardChief_
+	Follower:	Wizard_
+	RouteType:	6
+	StartX:	1752
+	StartY:	1877
+	StartWait:	9
+	Segment1X:	1752
+	Segment1Y:	1877
+	Segment1Wait:	8
+	Segment2X:	1752
+	Segment2Y:	1877
+	Segment2Wait:	8
+	DestX:	1752
+	DestY:	1877
+	DestWait:	10
+
+
+// Pikeman + Virago | (1688, 1660) -> (1688, 1660) | no3157 (Field 1312 )
+#	[4325]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Pikeman
+	Follower:	Virago
+	RouteType:	2
+	StartX:	1688
+	StartY:	1660
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1688
+	Segment1Y:	1660
+	Segment1Range:	4
+	Segment1Wait:	8
+	Segment2X:	1688
+	Segment2Y:	1660
+	Segment2Range:	4
+	Segment2Wait:	8
+	DestX:	1688
+	DestY:	1660
+	DestRange:	4
+	DestWait:	10
+
+// Pikeman + Virago | (1724, 1660) -> (1724, 1660) | no3158 (Field 1312 )
+#	[4326]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Pikeman
+	Follower:	Virago
+	RouteType:	2
+	StartX:	1724
+	StartY:	1660
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1724
+	Segment1Y:	1660
+	Segment1Range:	4
+	Segment1Wait:	8
+	Segment2X:	1724
+	Segment2Y:	1660
+	Segment2Range:	4
+	Segment2Wait:	8
+	DestX:	1724
+	DestY:	1660
+	DestRange:	4
+	DestWait:	10
+
+// Pikeman + Virago | (1732, 1660) -> (1732, 1660) | no3159 (Field 1312 )
+#	[4327]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Pikeman
+	Follower:	Virago
+	RouteType:	2
+	StartX:	1732
+	StartY:	1660
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1732
+	Segment1Y:	1660
+	Segment1Range:	4
+	Segment1Wait:	8
+	Segment2X:	1732
+	Segment2Y:	1660
+	Segment2Range:	4
+	Segment2Wait:	8
+	DestX:	1732
+	DestY:	1660
+	DestRange:	4
+	DestWait:	10
+
+// Pikeman + Virago | (1764, 1660) -> (1764, 1660) | no3160 (Field 1314 )
+#	[4328]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Pikeman
+	Follower:	Virago
+	RouteType:	2
+	StartX:	1764
+	StartY:	1660
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1764
+	Segment1Y:	1660
+	Segment1Range:	4
+	Segment1Wait:	8
+	Segment2X:	1764
+	Segment2Y:	1660
+	Segment2Range:	4
+	Segment2Wait:	8
+	DestX:	1764
+	DestY:	1660
+	DestRange:	4
+	DestWait:	10
+
+// FieldCombatant + Magician | (1702, 1646) -> (1702, 1646) | no3162 (Field 1312 )
+#	[4329]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	FieldCombatant
+	Follower:	Magician
+	RouteType:	2
+	StartX:	1702
+	StartY:	1646
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	1702
+	Segment1Y:	1646
+	Segment1Range:	2
+	Segment1Wait:	8
+	Segment2X:	1702
+	Segment2Y:	1646
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	1702
+	DestY:	1646
+	DestRange:	2
+	DestWait:	10
+
+// FieldCombatant + Magician | (1706, 1652) -> (1706, 1652) | no3163 (Field 1312 )
+#	[4330]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	FieldCombatant
+	Follower:	Magician
+	RouteType:	2
+	StartX:	1706
+	StartY:	1652
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	1706
+	Segment1Y:	1646
+	Segment1Range:	2
+	Segment1Wait:	8
+	Segment2X:	1706
+	Segment2Y:	1646
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	1706
+	DestY:	1652
+	DestRange:	2
+	DestWait:	10
+
+// FieldCombatant + Magician | (1712, 1646) -> (1712, 1646) | no3164 (Field 1312 )
+#	[4331]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	FieldCombatant
+	Follower:	Magician
+	RouteType:	2
+	StartX:	1712
+	StartY:	1646
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	1710
+	Segment1Y:	1646
+	Segment1Range:	2
+	Segment1Wait:	8
+	Segment2X:	1710
+	Segment2Y:	1646
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	1712
+	DestY:	1646
+	DestRange:	2
+	DestWait:	10
+
+// FieldCombatant + Magician | (1738, 1646) -> (1738, 1646) | no3165 (Field 1312 )
+#	[4332]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	FieldCombatant
+	Follower:	Magician
+	RouteType:	2
+	StartX:	1738
+	StartY:	1646
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	1738
+	Segment1Y:	1646
+	Segment1Range:	2
+	Segment1Wait:	8
+	Segment2X:	1738
+	Segment2Y:	1646
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	1738
+	DestY:	1646
+	DestRange:	2
+	DestWait:	10
+
+// FieldCombatant + Magician | (1742, 1654) -> (1742, 1654) | no3166 (Field 1312 )
+#	[4333]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	FieldCombatant
+	Follower:	Magician
+	RouteType:	2
+	StartX:	1742
+	StartY:	1654
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	1742
+	Segment1Y:	1646
+	Segment1Range:	2
+	Segment1Wait:	8
+	Segment2X:	1742
+	Segment2Y:	1646
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	1742
+	DestY:	1654
+	DestRange:	2
+	DestWait:	10
+
+// FieldCombatant + Magician | (1746, 1646) -> (1746, 1646) | no3167 (Field 1312 )
+#	[4334]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	FieldCombatant
+	Follower:	Magician
+	RouteType:	2
+	StartX:	1746
+	StartY:	1646
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	1746
+	Segment1Y:	1646
+	Segment1Range:	2
+	Segment1Wait:	8
+	Segment2X:	1746
+	Segment2Y:	1646
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	1746
+	DestY:	1646
+	DestRange:	2
+	DestWait:	10
+
+// FieldCombatant + Magician | (1756, 1650) -> (1756, 1650) | no3168 (Field 1312 )
+#	[4335]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	FieldCombatant
+	Follower:	Magician
+	RouteType:	2
+	StartX:	1756
+	StartY:	1650
+	StartRange:	4
+	StartWait:	9
+	Segment1X:	1756
+	Segment1Y:	1650
+	Segment1Range:	4
+	Segment1Wait:	8
+	Segment2X:	1756
+	Segment2Y:	1650
+	Segment2Range:	4
+	Segment2Wait:	8
+	DestX:	1756
+	DestY:	1650
+	DestRange:	4
+	DestWait:	10
+
+// King'sGuard + Wizard | (1702, 1630) -> (1702, 1630) | no3169 (Field 1312 )
+#	[4336]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	King'sGuard
+	Follower:	Wizard
+	RouteType:	2
+	StartX:	1702
+	StartY:	1630
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	1702
+	Segment1Y:	1630
+	Segment1Range:	2
+	Segment1Wait:	8
+	Segment2X:	1702
+	Segment2Y:	1630
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	1702
+	DestY:	1630
+	DestRange:	2
+	DestWait:	10
+
+// King'sGuard + Wizard | (1706, 1626) -> (1706, 1626) | no3170 (Field 1312 )
+#	[4337]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	King'sGuard
+	Follower:	Wizard
+	RouteType:	2
+	StartX:	1706
+	StartY:	1626
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	1706
+	Segment1Y:	1630
+	Segment1Range:	2
+	Segment1Wait:	8
+	Segment2X:	1706
+	Segment2Y:	1630
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	1706
+	DestY:	1626
+	DestRange:	2
+	DestWait:	10
+
+// King'sGuard + Wizard | (1710, 1630) -> (1710, 1630) | no3171 (Field 1314 )
+#	[4338]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	King'sGuard
+	Follower:	Wizard
+	RouteType:	2
+	StartX:	1710
+	StartY:	1630
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	1710
+	Segment1Y:	1630
+	Segment1Range:	2
+	Segment1Wait:	8
+	Segment2X:	1710
+	Segment2Y:	1630
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	1710
+	DestY:	1630
+	DestRange:	2
+	DestWait:	10
+
+// Aberes | (1690, 1590) -> (1690, 1590) | no3172 (Field 1312 )
+#	[4339]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	Leader:	Aberes
+	RouteType:	2
+	StartX:	1690
+	StartY:	1590
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	1702
+	Segment1Y:	1628
+	Segment1Range:	2
+	Segment1Wait:	8
+	Segment2X:	1702
+	Segment2Y:	1628
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	1690
+	DestY:	1590
+	DestRange:	2
+	DestWait:	10
+
+// Aberes | (1682, 1590) -> (1682, 1590) | no3173 (Field 1312 )
+#	[4340]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	Leader:	Aberes
+	RouteType:	2
+	StartX:	1682
+	StartY:	1590
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	1706
+	Segment1Y:	1628
+	Segment1Range:	2
+	Segment1Wait:	8
+	Segment2X:	1706
+	Segment2Y:	1628
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	1682
+	DestY:	1590
+	DestRange:	2
+	DestWait:	10
+
+// Aberes | (1690, 1586) -> (1690, 1586) | no3174 (Field 1312 )
+#	[4341]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	Leader:	Aberes
+	RouteType:	2
+	StartX:	1690
+	StartY:	1586
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	1710
+	Segment1Y:	1628
+	Segment1Range:	2
+	Segment1Wait:	8
+	Segment2X:	1710
+	Segment2Y:	1628
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	1690
+	DestY:	1586
+	DestRange:	2
+	DestWait:	10
+
+// Aberes + Wizard | (1700, 1636) -> (1700, 1636) | no3175 (Field 1312 )
+#	[4342]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Aberes
+	Follower:	Wizard
+	RouteType:	2
+	StartX:	1700
+	StartY:	1636
+	StartWait:	9
+	Segment1X:	1700
+	Segment1Y:	1636
+	Segment1Wait:	8
+	Segment2X:	1700
+	Segment2Y:	1636
+	Segment2Wait:	8
+	DestX:	1700
+	DestY:	1636
+	DestWait:	10
+
+// Aberes + Wizard | (1714, 1636) -> (1714, 1636) | no3176 (Field 1312 )
+#	[4343]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Aberes
+	Follower:	Wizard
+	RouteType:	2
+	StartX:	1714
+	StartY:	1636
+	StartWait:	9
+	Segment1X:	1714
+	Segment1Y:	1636
+	Segment1Wait:	8
+	Segment2X:	1714
+	Segment2Y:	1636
+	Segment2Wait:	8
+	DestX:	1714
+	DestY:	1636
+	DestWait:	10
+
+// King'sGuard + Wizard | (1738, 1628) -> (1738, 1628) | no3177 (Field 1312 )
+#	[4344]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	King'sGuard
+	Follower:	Wizard
+	RouteType:	2
+	StartX:	1738
+	StartY:	1628
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	1738
+	Segment1Y:	1630
+	Segment1Range:	2
+	Segment1Wait:	8
+	Segment2X:	1738
+	Segment2Y:	1630
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	1738
+	DestY:	1628
+	DestRange:	2
+	DestWait:	10
+
+// King'sGuard + Wizard | (1742, 1624) -> (1742, 1624) | no3178 (Field 1312 )
+#	[4345]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	King'sGuard
+	Follower:	Wizard
+	RouteType:	2
+	StartX:	1742
+	StartY:	1624
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	1742
+	Segment1Y:	1630
+	Segment1Range:	2
+	Segment1Wait:	8
+	Segment2X:	1742
+	Segment2Y:	1630
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	1742
+	DestY:	1624
+	DestRange:	2
+	DestWait:	10
+
+// King'sGuard + Wizard | (1746, 1628) -> (1746, 1628) | no3179 (Field 1312 )
+#	[4346]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	King'sGuard
+	Follower:	Wizard
+	RouteType:	2
+	StartX:	1746
+	StartY:	1628
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	1746
+	Segment1Y:	1630
+	Segment1Range:	2
+	Segment1Wait:	8
+	Segment2X:	1746
+	Segment2Y:	1630
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	1746
+	DestY:	1628
+	DestRange:	2
+	DestWait:	10
+
+// Aberes | (1682, 1586) -> (1682, 1586) | no3180 (Field 1314 )
+#	[4347]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	Leader:	Aberes
+	RouteType:	2
+	StartX:	1682
+	StartY:	1586
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	1738
+	Segment1Y:	1628
+	Segment1Range:	2
+	Segment1Wait:	8
+	Segment2X:	1738
+	Segment2Y:	1628
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	1682
+	DestY:	1586
+	DestRange:	2
+	DestWait:	10
+
+// Aberes | (1690, 1578) -> (1690, 1578) | no3181 (Field 1312 )
+#	[4348]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	Leader:	Aberes
+	RouteType:	2
+	StartX:	1690
+	StartY:	1578
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	1742
+	Segment1Y:	1628
+	Segment1Range:	2
+	Segment1Wait:	8
+	Segment2X:	1742
+	Segment2Y:	1628
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	1690
+	DestY:	1578
+	DestRange:	2
+	DestWait:	10
+
+
+
+// Aberes | (1682, 1578) -> (1682, 1578) | no3182 (Field 1312 )
+#	[4349]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	Leader:	Aberes
+	RouteType:	2
+	StartX:	1682
+	StartY:	1578
+	StartRange:	2
+	StartWait:	9
+	Segment1X:	1746
+	Segment1Y:	1628
+	Segment1Range:	2
+	Segment1Wait:	8
+	Segment2X:	1746
+	Segment2Y:	1628
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	1682
+	DestY:	1578
+	DestRange:	2
+	DestWait:	10
+
+// Aberes + Wizard | (1734, 1636) -> (1734, 1636) | no3183 (Field 1312 )
+#	[4350]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Aberes
+	Follower:	Wizard
+	RouteType:	2
+	StartX:	1734
+	StartY:	1636
+	StartWait:	9
+	Segment1X:	1734
+	Segment1Y:	1636
+	Segment1Wait:	8
+	Segment2X:	1734
+	Segment2Y:	1636
+	Segment2Wait:	8
+	DestX:	1734
+	DestY:	1636
+	DestWait:	10
+
+// Aberes + Wizard | (1752, 1636) -> (1752, 1636) | no3184 (Field 1312 )
+#	[4351]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Aberes
+	Follower:	Wizard
+	RouteType:	2
+	StartX:	1752
+	StartY:	1636
+	StartWait:	9
+	Segment1X:	1752
+	Segment1Y:	1636
+	Segment1Wait:	8
+	Segment2X:	1752
+	Segment2Y:	1636
+	Segment2Wait:	8
+	DestX:	1752
+	DestY:	1636
+	DestWait:	10
+
+// King'sGuard + Wizard | (1744, 1612) -> (1736, 1612) | no3185 (Field 1312 )
+#	[4352]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	King'sGuard
+	Follower:	Wizard
+	RouteType:	2
+	StartX:	1744
+	StartY:	1612
+	StartRange:	3
+	StartWait:	9
+	Segment1X:	1736
+	Segment1Y:	1612
+	Segment1Range:	3
+	Segment1Wait:	8
+	Segment2X:	1744
+	Segment2Y:	1612
+	Segment2Range:	3
+	Segment2Wait:	8
+	DestX:	1736
+	DestY:	1612
+	DestRange:	3
+	DestWait:	10
+
+// King'sGuard + Wizard | (1718, 1612) -> (1718, 1612) | no3186 (Field 1312 )
+#	[4353]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	King'sGuard
+	Follower:	Wizard
+	RouteType:	2
+	StartX:	1718
+	StartY:	1612
+	StartRange:	3
+	StartWait:	9
+	Segment1X:	1716
+	Segment1Y:	1612
+	Segment1Range:	3
+	Segment1Wait:	8
+	Segment2X:	1728
+	Segment2Y:	1612
+	Segment2Range:	3
+	Segment2Wait:	8
+	DestX:	1718
+	DestY:	1612
+	DestRange:	3
+	DestWait:	10
+
+// King'sGuard + Wizard | (1702, 1610) -> (1702, 1610) | no3187 (Field 1312 )
+#	[4354]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	King'sGuard
+	Follower:	Wizard
+	RouteType:	2
+	StartX:	1702
+	StartY:	1610
+	StartRange:	3
+	StartWait:	9
+	Segment1X:	1706
+	Segment1Y:	1620
+	Segment1Range:	3
+	Segment1Wait:	8
+	Segment2X:	1706
+	Segment2Y:	1620
+	Segment2Range:	3
+	Segment2Wait:	8
+	DestX:	1702
+	DestY:	1610
+	DestRange:	3
+	DestWait:	10
+
+// King'sGuard + Wizard | (1698, 1606) -> (1698, 1606) | no3188 (Field 1312 )
+#	[4355]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	King'sGuard
+	Follower:	Wizard
+	RouteType:	2
+	StartX:	1698
+	StartY:	1606
+	StartWait:	9
+	Segment1X:	1696
+	Segment1Y:	1604
+	Segment1Wait:	8
+	Segment2X:	1696
+	Segment2Y:	1604
+	Segment2Wait:	8
+	DestX:	1698
+	DestY:	1606
+	DestWait:	10
+
+// King'sGuard + Wizard | (1694, 1606) -> (1694, 1606) | no3189 (Field 1312 )
+#	[4356]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	King'sGuard
+	Follower:	Wizard
+	RouteType:	2
+	StartX:	1694
+	StartY:	1606
+	StartWait:	9
+	Segment1X:	1704
+	Segment1Y:	1604
+	Segment1Wait:	8
+	Segment2X:	1696
+	Segment2Y:	1604
+	Segment2Wait:	8
+	DestX:	1694
+	DestY:	1606
+	DestWait:	10
+
+// Aberes | (1698, 1610) -> (1698, 1610) | no3190 (Field 1312 )
+#	[4357]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	Leader:	Aberes
+	RouteType:	2
+	StartX:	1698
+	StartY:	1610
+	StartWait:	9
+	Segment1X:	1696
+	Segment1Y:	1604
+	Segment1Wait:	8
+	Segment2X:	1696
+	Segment2Y:	1604
+	Segment2Wait:	8
+	DestX:	1698
+	DestY:	1610
+	DestWait:	10
+
+// Aberes | (1702, 1606) -> (1702, 1606) | no3191 (Field 1312 )
+#	[4358]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	Leader:	Aberes
+	RouteType:	2
+	StartX:	1702
+	StartY:	1606
+	StartWait:	9
+	Segment1X:	1708
+	Segment1Y:	1594
+	Segment1Wait:	8
+	Segment2X:	1708
+	Segment2Y:	1594
+	Segment2Wait:	8
+	DestX:	1702
+	DestY:	1606
+	DestWait:	10
+
+// King'sGuard + Wizard | (1686, 1590) -> (1686, 1590) | no3192 (Field 1312 )
+#	[4359]
+	MinuteGenerate:	10
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	King'sGuard
+	Follower:	Wizard
+	RouteType:	2
+	StartX:	1686
+	StartY:	1590
+	StartWait:	9
+	Segment1X:	1686
+	Segment1Y:	1578
+	Segment1Wait:	8
+	Segment2X:	1686
+	Segment2Y:	1588
+	Segment2Wait:	8
+	DestX:	1686
+	DestY:	1590
+	DestWait:	10
+
+// Aberes + Wizard | (1686, 1578) -> (1686, 1588) | no3193 (Field 1312 )
+#	[4360]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Aberes
+	Follower:	Wizard
+	RouteType:	2
+	StartX:	1686
+	StartY:	1578
+	StartWait:	9
+	Segment1X:	1686
+	Segment1Y:	1588
+	Segment1Wait:	8
+	Segment2X:	1686
+	Segment2Y:	1578
+	Segment2Wait:	8
+	DestX:	1686
+	DestY:	1588
+	DestWait:	10
+
+// GuardChief + Wizard | (1732, 1576) -> (1732, 1576) | legacy formation 4 | no3194 (Field 1312 )
+#	[4361]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	GuardChief
+	Follower:	Wizard
+	RouteType:	6
+	StartX:	1732
+	StartY:	1576
+	StartWait:	9
+	Segment1X:	1732
+	Segment1Y:	1576
+	Segment1Wait:	8
+	Segment2X:	1732
+	Segment2Y:	1576
+	Segment2Wait:	8
+	DestX:	1732
+	DestY:	1576
+	DestWait:	10
+
+// GuardChief + Wizard | (1732, 1571) -> (1732, 1571) | legacy formation 4 | no3195 (Field 1312 )
+#	[4362]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	GuardChief
+	Follower:	Wizard
+	RouteType:	6
+	StartX:	1732
+	StartY:	1571
+	StartWait:	9
+	Segment1X:	1732
+	Segment1Y:	1571
+	Segment1Wait:	8
+	Segment2X:	1732
+	Segment2Y:	1571
+	Segment2Wait:	8
+	DestX:	1732
+	DestY:	1571
+	DestWait:	10
+
+// Aberes | (1736, 1576) -> (1736, 1576) | no3196 (Field 1312 )
+#	[4363]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	Leader:	Aberes
+	RouteType:	6
+	StartX:	1736
+	StartY:	1576
+	StartWait:	9
+	Segment1X:	1736
+	Segment1Y:	1576
+	Segment1Wait:	8
+	Segment2X:	1736
+	Segment2Y:	1576
+	Segment2Wait:	8
+	DestX:	1736
+	DestY:	1576
+	DestWait:	10
+
+// Aberes | (1736, 1571) -> (1736, 1571) | no3197 (Field 1312 )
+#	[4364]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	Leader:	Aberes
+	RouteType:	6
+	StartX:	1736
+	StartY:	1571
+	StartWait:	9
+	Segment1X:	1736
+	Segment1Y:	1571
+	Segment1Wait:	8
+	Segment2X:	1736
+	Segment2Y:	1571
+	Segment2Wait:	8
+	DestX:	1736
+	DestY:	1571
+	DestWait:	10
+
+// Aberes | (1743, 1571) -> (1743, 1571) | no3198 (Field 1312 )
+#	[4365]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	Leader:	Aberes
+	RouteType:	6
+	StartX:	1743
+	StartY:	1571
+	StartWait:	9
+	Segment1X:	1743
+	Segment1Y:	1571
+	Segment1Wait:	8
+	Segment2X:	1743
+	Segment2Y:	1571
+	Segment2Wait:	8
+	DestX:	1743
+	DestY:	1571
+	DestWait:	10
+
+// Aberes | (1750, 1571) -> (1750, 1571) | no3199 (Field 1312 )
+#	[4366]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	Leader:	Aberes
+	RouteType:	6
+	StartX:	1750
+	StartY:	1571
+	StartWait:	9
+	Segment1X:	1750
+	Segment1Y:	1571
+	Segment1Wait:	8
+	Segment2X:	1750
+	Segment2Y:	1571
+	Segment2Wait:	8
+	DestX:	1750
+	DestY:	1571
+	DestWait:	10
+
+// Aberes | (1755, 1571) -> (1755, 1571) | no3200 (Field 1312 )
+#	[4367]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	Leader:	Aberes
+	RouteType:	6
+	StartX:	1755
+	StartY:	1571
+	StartWait:	9
+	Segment1X:	1755
+	Segment1Y:	1571
+	Segment1Wait:	8
+	Segment2X:	1755
+	Segment2Y:	1571
+	Segment2Wait:	8
+	DestX:	1755
+	DestY:	1571
+	DestWait:	10
+
+// Aberes | (1743, 1576) -> (1743, 1576) | no3201 (Field 1312 )
+#	[4368]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	Leader:	Aberes
+	RouteType:	6
+	StartX:	1743
+	StartY:	1576
+	StartWait:	9
+	Segment1X:	1743
+	Segment1Y:	1576
+	Segment1Wait:	8
+	Segment2X:	1743
+	Segment2Y:	1576
+	Segment2Wait:	8
+	DestX:	1743
+	DestY:	1576
+	DestWait:	10
+
+// Aberes | (1750, 1576) -> (1750, 1576) | no3202 (Field 1312 )
+#	[4369]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	Leader:	Aberes
+	RouteType:	6
+	StartX:	1750
+	StartY:	1576
+	StartWait:	9
+	Segment1X:	1750
+	Segment1Y:	1576
+	Segment1Wait:	8
+	Segment2X:	1750
+	Segment2Y:	1576
+	Segment2Wait:	8
+	DestX:	1750
+	DestY:	1576
+	DestWait:	10
+
+// Aberes | (1755, 1576) -> (1755, 1576) | no3203 (Field 1314 )
+#	[4370]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	Leader:	Aberes
+	RouteType:	6
+	StartX:	1755
+	StartY:	1576
+	StartWait:	9
+	Segment1X:	1755
+	Segment1Y:	1576
+	Segment1Wait:	8
+	Segment2X:	1755
+	Segment2Y:	1576
+	Segment2Wait:	8
+	DestX:	1755
+	DestY:	1576
+	DestWait:	10
+
+// GuardChief + Wizard | (1739, 1576) -> (1739, 1576) | legacy formation 4 | no3204 (Field 1312 )
+#	[4371]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	GuardChief
+	Follower:	Wizard
+	RouteType:	6
+	StartX:	1739
+	StartY:	1576
+	StartWait:	9
+	Segment1X:	1739
+	Segment1Y:	1576
+	Segment1Wait:	8
+	Segment2X:	1739
+	Segment2Y:	1576
+	Segment2Wait:	8
+	DestX:	1739
+	DestY:	1576
+	DestWait:	10
+
+// GuardChief + Wizard | (1739, 1571) -> (1739, 1571) | legacy formation 4 | no3205 (Field 1312 )
+#	[4372]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	GuardChief
+	Follower:	Wizard
+	RouteType:	6
+	StartX:	1739
+	StartY:	1571
+	StartWait:	9
+	Segment1X:	1739
+	Segment1Y:	1571
+	Segment1Wait:	8
+	Segment2X:	1739
+	Segment2Y:	1571
+	Segment2Wait:	8
+	DestX:	1739
+	DestY:	1571
+	DestWait:	10
+
+// GuardChief + Wizard | (1746, 1576) -> (1746, 1576) | legacy formation 4 | no3206 (Field 1312 )
+#	[4373]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	GuardChief
+	Follower:	Wizard
+	RouteType:	6
+	StartX:	1746
+	StartY:	1576
+	StartWait:	9
+	Segment1X:	1746
+	Segment1Y:	1576
+	Segment1Wait:	8
+	Segment2X:	1746
+	Segment2Y:	1576
+	Segment2Wait:	8
+	DestX:	1746
+	DestY:	1576
+	DestWait:	10
+
+// GuardChief + Wizard | (1746, 1571) -> (1746, 1571) | legacy formation 4 | no3207 (Field 1312 )
+#	[4374]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	GuardChief
+	Follower:	Wizard
+	RouteType:	6
+	StartX:	1746
+	StartY:	1571
+	StartWait:	9
+	Segment1X:	1746
+	Segment1Y:	1571
+	Segment1Wait:	8
+	Segment2X:	1746
+	Segment2Y:	1571
+	Segment2Wait:	8
+	DestX:	1746
+	DestY:	1571
+	DestWait:	10
+
+// GuardChief + Wizard | (1760, 1584) -> (1760, 1584) | legacy formation 4 | no3208 (Field 1312 )
+#	[4375]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	GuardChief
+	Follower:	Wizard
+	RouteType:	6
+	StartX:	1760
+	StartY:	1584
+	StartWait:	9
+	Segment1X:	1738
+	Segment1Y:	1582
+	Segment1Wait:	8
+	Segment2X:	1738
+	Segment2Y:	1582
+	Segment2Wait:	8
+	DestX:	1760
+	DestY:	1584
+	DestWait:	10
+
+// GuardChief + Wizard | (1754, 1584) -> (1754, 1584) | legacy formation 4 | no3209 (Field 1312 )
+#	[4376]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	GuardChief
+	Follower:	Wizard
+	RouteType:	6
+	StartX:	1754
+	StartY:	1584
+	StartWait:	9
+	Segment1X:	1750
+	Segment1Y:	1582
+	Segment1Wait:	8
+	Segment2X:	1750
+	Segment2Y:	1582
+	Segment2Wait:	8
+	DestX:	1754
+	DestY:	1584
+	DestWait:	10
+
+// GuardChief + Wizard | (1762, 1566) -> (1762, 1566) | legacy formation 4 | no3210 (Field 1312 )
+#	[4377]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	GuardChief
+	Follower:	Wizard
+	RouteType:	6
+	StartX:	1762
+	StartY:	1566
+	StartWait:	9
+	Segment1X:	1738
+	Segment1Y:	1564
+	Segment1Wait:	8
+	Segment2X:	1738
+	Segment2Y:	1564
+	Segment2Wait:	8
+	DestX:	1762
+	DestY:	1566
+	DestWait:	10
+
+// GuardChief + Wizard | (1760, 1562) -> (1760, 1562) | legacy formation 4 | no3211 (Field 1312 )
+#	[4378]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	GuardChief
+	Follower:	Wizard
+	RouteType:	6
+	StartX:	1760
+	StartY:	1562
+	StartWait:	9
+	Segment1X:	1750
+	Segment1Y:	1564
+	Segment1Wait:	8
+	Segment2X:	1750
+	Segment2Y:	1564
+	Segment2Wait:	8
+	DestX:	1760
+	DestY:	1562
+	DestWait:	10
+
+// GuardChief + Wizard | (1752, 1576) -> (1752, 1576) | legacy formation 4 | no3212 (Field 1312 )
+#	[4379]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	GuardChief
+	Follower:	Wizard
+	RouteType:	6
+	StartX:	1752
+	StartY:	1576
+	StartWait:	9
+	Segment1X:	1752
+	Segment1Y:	1576
+	Segment1Wait:	8
+	Segment2X:	1752
+	Segment2Y:	1576
+	Segment2Wait:	8
+	DestX:	1752
+	DestY:	1576
+	DestWait:	10
+
+// GuardChief + Wizard | (1752, 1571) -> (1752, 1571) | legacy formation 4 | no3213 (Field 1312 )
+#	[4380]
+	MinuteGenerate:	10
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	GuardChief
+	Follower:	Wizard
+	RouteType:	6
+	StartX:	1752
+	StartY:	1571
+	StartWait:	9
+	Segment1X:	1752
+	Segment1Y:	1571
+	Segment1Wait:	8
+	Segment2X:	1752
+	Segment2Y:	1571
+	Segment2Wait:	8
+	DestX:	1752
+	DestY:	1571
+	DestWait:	10

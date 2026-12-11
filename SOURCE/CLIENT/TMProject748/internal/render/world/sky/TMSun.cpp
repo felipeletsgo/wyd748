@@ -83,9 +83,6 @@ int TMSun::InitObject()
 	m_vecTLVertex[3].tu = -1.0f;
 	m_vecTLVertex[3].tv = 0.0f;
 
-	for (int j = 0; j < 4; ++j)
-		m_vecTLVertex[j].rhw = 1.0f;
-
 	return 1;
 }
 
@@ -155,10 +152,5 @@ int TMSun::Render()
 
 		renderer->DrawSunFlare(m_vecTLVertex, m_stFlareArray[i].nTexIndex, *g_pDevice);
 	}
-	return 1;
-}
-
-int TMSun::FrameMove()
-{
 	return 1;
 }

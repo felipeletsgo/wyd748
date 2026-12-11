@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "TMSkillPoison.h"
+#include "EffectTiming.h"
 #include "TMGlobal.h"
 #include "TMEffectBillBoard.h"
 #include "TMUtil.h"
@@ -7,7 +8,6 @@
 TMSkillPoison::TMSkillPoison(TMVector3 vecPosition, unsigned int dwColor, int nCount, int bSound, int nType)
 	: TMEffect()
 {
-	m_nType = 0;
 	m_vecPosition = vecPosition;
 	m_dwStartTime = g_pTimerManager->GetServerTime();
 	m_dwLifeTime = 3000;
@@ -59,7 +59,7 @@ int TMSkillPoison::FrameMove(unsigned int dwServerTime)
 	if (!UpdateVisibility())
 		return 0;
 
-	if (((float)(dwServerTime - m_dwStartTime) / (float)m_dwLifeTime) > 1.0f)
+	if (effect_timing::LifetimeExceeded(dwServerTime, m_dwStartTime, m_dwLifeTime))
 		g_pObjectManager->DeleteObject(this);
 
 	return 1;

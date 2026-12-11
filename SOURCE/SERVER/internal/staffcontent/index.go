@@ -153,6 +153,7 @@ func Build(npcs []model.NPCDef, geners []model.NPCGener, catalog model.Catalog, 
 			mob.Level = npc.Score.Level
 		}
 		for slot, carried := range npc.Carry {
+			carried.Index = model.LaunchCarryDropIndex(&npc, catalog.Items, carried.Index)
 			if carried.Index == 0 || slot >= model.MaxCarry {
 				continue
 			}

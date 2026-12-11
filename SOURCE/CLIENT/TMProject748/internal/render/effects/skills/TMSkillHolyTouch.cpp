@@ -10,10 +10,8 @@
 TMSkillHolyTouch::TMSkillHolyTouch(TMVector3 vecPosition, int nType, float groundHeight)
 	:TMEffect()
 {
-	m_nType = nType;
 	m_vecPosition = vecPosition;
 	m_dwStartTime = g_pTimerManager->GetServerTime();
-	m_fAngle = 0.0f;
 
 	constexpr int nX[4] = { -2, 0, -1, -1 };
 	constexpr int nZ[4] = { 0, -1, 0, -1 };
@@ -51,7 +49,6 @@ TMSkillHolyTouch::TMSkillHolyTouch(TMVector3 vecPosition, int nType, float groun
 	{
 		pEffect20->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
 		pEffect20->m_vecPosition = m_vecPosition;
-		pEffect20->m_bSlope = 1;
 		pEffect20->m_vecPosition.y = groundHeight + ground_buff_visual::Lift;
 
 		g_pCurrentScene->m_pEffectContainer->AddChild(pEffect20);

@@ -1,12 +1,14 @@
 #include "pch.h"
 #include "TreeCleanup.h"
 #include "ObjectManager.h"
+#include "WYD748Assets.h"
 #include "../application/AssetLoadValidation.h"
 #include "../application/ActorLifetime.h"
 #include "../game/entities/HumanPacketPolicy.h"
 #include "../wire/ReceivedPacketDispatch.h"
 #include "../application/ApplyCargoSlot.h"
 #include "../platform/diagnostics/ClientDiagnostics.h"
+#include "TMLog.h"
 #include "TMGlobal.h"
 #include "TMCamera.h"
 #include "TMFieldScene.h"
@@ -19,12 +21,13 @@
 #include "SControl.h"
 #include "TMObject.h"
 #include "TMEffectBillBoard2.h"
-#include "scenes/demo/TMDemoScene.h"
 #include "TMMesh.h"
 #include "TMItem.h"
-#include "../render/d3d11/FrameRenderer11.h"
 
 ObjectManager::ObjectManager()
+	: m_nCargoCoin{}, m_dwCharID{}, m_stTrade{}, m_stCombineItem{}, m_stCombineItem2{},
+	m_stCombineItem3{}, m_stCombineItem4{}, m_stCombineItem5{}, m_stCombineItem6{},
+	m_usWarGuild{}, m_usAllyGuild{}, m_szAccountName{}, m_stMemo{}
 {
 	m_pRoot = nullptr;
 	m_pCamera = nullptr;
@@ -32,7 +35,6 @@ ObjectManager::ObjectManager()
 
 	g_pApp->SetObjectManager(this);
 
-	InitResourceList();
 	InitAniSoundTable();
  
 
@@ -49,7 +51,6 @@ ObjectManager::ObjectManager()
 	m_nServerIndex = -1;
 	m_bBilling = 0;
 	m_nTax = 0;
-	m_nAuto = 0;
 	m_nFakeExp = 0;
 	m_cCharacterSlot = -1;
 	m_cSelectShortSkill = 0;
@@ -68,24 +69,7 @@ ObjectManager::ObjectManager()
 		m_cShortSkill[i] = -1;
 
 	m_bCleanUp = 0;
-	m_bVisualControl = 1;
 	m_bTvControl = 0;
-	for (int ia = 0; ia < 4; ++ia)
-		m_cAvatar[ia] = 0;
-
-	for (int ib = 0; ib < 64; ++ib)
-	{
-		memset(m_stPlayTime[ib].strAccount, 0, sizeof(m_stPlayTime[ib].strAccount));
-		m_stPlayTime[ib].nServer = 0;
-		m_stPlayTime[ib].nYear = 0;
-		m_stPlayTime[ib].nMonth = 0;
-		m_stPlayTime[ib].nDay = 0;
-		m_stPlayTime[ib].nHour = 0;
-		m_stPlayTime[ib].nMinute = 0;
-		m_stPlayTime[ib].nPlayTime = 0;
-	}
-
-	m_bPlayTime = 0;
 }
 
 ObjectManager::~ObjectManager()
@@ -101,11 +85,6 @@ int ObjectManager::SelectedCharFaceIndex() const
 {
 	const int slot = m_cCharacterSlot;
 	return selection_slot::IsValid(slot) ? m_stSelCharData.Equip[slot][0].sIndex : m_stMobData.Equip[0].sIndex;
-}
-
-void ObjectManager::Finalize()
-{
-	;
 }
 
 void ObjectManager::OnPacketView(const PacketView& packet)
@@ -414,17 +393,16 @@ void ObjectManager::FrameMove(unsigned int dwServerTime)
 		} while (pCurrentNode != pRootNode && pCurrentNode != nullptr);
 
 		if (g_pCurrentScene == pRootNode && g_pDevice->m_bShowEffects)
-			EffectFrameMove(pRootNode->m_pEffectContainer, dwServerTime);
+			CountActiveEffects(pRootNode->m_pEffectContainer);
 
 		if (g_nUpdateGuildName >= 0)
 			--g_nUpdateGuildName;
 	}
 }
 
-void ObjectManager::EffectFrameMove(TreeNode* pNode, unsigned int dwServerTime)
+void ObjectManager::CountActiveEffects(TreeNode* pNode)
 {
 	g_effectnumber = 0;
-	g_totaleffect = 0;
 	TreeNode* pCurrentNode = pNode;
 
 	if (pNode != nullptr)
@@ -434,7 +412,6 @@ void ObjectManager::EffectFrameMove(TreeNode* pNode, unsigned int dwServerTime)
 			if (!pCurrentNode->m_cDeleted)
 			{
 				++g_effectnumber;
-				++g_totaleffect;
 
 				if (pCurrentNode->m_pDown != nullptr)
 				{
@@ -442,8 +419,6 @@ void ObjectManager::EffectFrameMove(TreeNode* pNode, unsigned int dwServerTime)
 					continue;
 				}
 			}
-			else
-				++g_totaleffect;
 			
 			do
 			{
@@ -459,190 +434,59 @@ void ObjectManager::EffectFrameMove(TreeNode* pNode, unsigned int dwServerTime)
 	}
 }
 
-TMScene* ObjectManager::GetNodeByID(unsigned int dwID)
+namespace
 {
-	if (dwID == 0)
-		return 0;
-
-	TMScene* pCurrentNode = g_pCurrentScene;
-
-	if (pCurrentNode == nullptr)
-		return nullptr;
-
-	do
+	TreeNode* FindLiveNode(TreeNode* root, unsigned int id)
 	{
-		if (!pCurrentNode->m_cDeleted)
-		{
-			if (pCurrentNode->m_dwID == dwID)
-				return pCurrentNode;
+		if (id == 0)
+			return nullptr;
 
-			if (pCurrentNode->m_pDown != nullptr)
+		TreeNode* node = root;
+		while (node)
+		{
+			if (!node->m_cDeleted)
 			{
-				pCurrentNode = static_cast<TMScene*>(pCurrentNode->m_pDown);
-				continue;
+				if (node->m_dwID == id)
+					return node;
+				if (node->m_pDown)
+				{
+					node = node->m_pDown;
+					continue;
+				}
 			}
-		}
 
-		do
-		{
-			if (pCurrentNode->m_pNextLink != nullptr)
-			{
-				pCurrentNode = static_cast<TMScene*>(pCurrentNode->m_pNextLink);
+			while (node && node != root && !node->m_pNextLink)
+				node = node->m_pTop;
+			if (!node || node == root)
 				break;
-			}
+			node = node->m_pNextLink;
+		}
+		return nullptr;
+	}
+}
 
-			pCurrentNode = static_cast<TMScene*>(pCurrentNode->m_pTop);
-		} while (pCurrentNode != g_pCurrentScene && pCurrentNode != nullptr);
-	} while (pCurrentNode != g_pCurrentScene && pCurrentNode != nullptr);
-
-	return nullptr;
+TreeNode* ObjectManager::GetNodeByID(unsigned int dwID)
+{
+	return FindLiveNode(g_pCurrentScene, dwID);
 }
 
 TMHuman* ObjectManager::GetHumanByID(unsigned int dwID)
 {
-	if (dwID == 0)
-		return 0;
-
-	TreeNode* pCurrentNode = g_pCurrentScene->m_pHumanContainer;
-	TreeNode* pRootNode = pCurrentNode;
-
-	if (pCurrentNode == nullptr)
-		return 0;
-
-	do
-	{
-		if (!pCurrentNode->m_cDeleted)
-		{
-			if (pCurrentNode->m_dwID == dwID)
-				return static_cast<TMHuman*>(pCurrentNode);
-
-			if (pCurrentNode->m_pDown != nullptr)
-			{
-				pCurrentNode = pCurrentNode->m_pDown;
-				continue;
-			}
-		}
-
-		do
-		{
-			if (pCurrentNode->m_pNextLink != nullptr)
-			{
-				pCurrentNode = pCurrentNode->m_pNextLink;
-				break;
-			}
-
-			pCurrentNode = pCurrentNode->m_pTop;
-		} while (pCurrentNode != pRootNode && pCurrentNode != nullptr);
-	} while (pCurrentNode != pRootNode && pCurrentNode != nullptr);
-
-	return nullptr;
+	if (!g_pCurrentScene)
+		return nullptr;
+	return static_cast<TMHuman*>(FindLiveNode(g_pCurrentScene->m_pHumanContainer, dwID));
 }
 
 TMItem* ObjectManager::GetItemByID(unsigned int dwID)
 {
-	if (dwID == 0)
-		return 0;
-
-	TreeNode* pCurrentNode = g_pCurrentScene->m_pItemContainer;
-	TreeNode* pRootNode = pCurrentNode;
-
-	if (pCurrentNode == nullptr)
-		return 0;
-
-	do
-	{
-		if (!pCurrentNode->m_cDeleted)
-		{
-			if (pCurrentNode->m_dwID == dwID)
-				return static_cast<TMItem*>(pCurrentNode);
-
-			if (pCurrentNode->m_pDown != nullptr)
-			{
-				pCurrentNode = pCurrentNode->m_pDown;
-				continue;
-			}
-		}
-
-		do
-		{
-			if (pCurrentNode->m_pNextLink != nullptr)
-			{
-				pCurrentNode = pCurrentNode->m_pNextLink;
-				break;
-			}
-
-			pCurrentNode = pCurrentNode->m_pTop;
-		} while (pCurrentNode != pRootNode && pCurrentNode != nullptr);
-	} while (pCurrentNode != pRootNode && pCurrentNode != nullptr);
-
-	return nullptr;
-}
-
-void ObjectManager::RestoreDeviceObjects()
-{
-	TreeNode* pCurrentNode = g_pCurrentScene;
-	TreeNode* pRootNode = g_pCurrentScene;
-
-	if (g_pCurrentScene != nullptr)
-	{
-		do
-		{
-			pCurrentNode->RestoreDeviceObjects();
-
-			if (pCurrentNode->m_pDown)
-			{
-				pCurrentNode = pCurrentNode->m_pDown;
-				continue;
-			}
-
-			do
-			{
-				if (pCurrentNode->m_pNextLink != nullptr)
-				{
-					pCurrentNode = pCurrentNode->m_pNextLink;
-					break;
-				}
-
-				pCurrentNode = pCurrentNode->m_pTop;
-			} while (pCurrentNode != pRootNode && pCurrentNode != nullptr);
-		} while (pCurrentNode != pRootNode && pCurrentNode != nullptr);
-	}
-}
-
-void ObjectManager::InvalidateDeviceObjects()
-{
-	TreeNode* pCurrentNode = g_pCurrentScene;
-	TreeNode* pRootNode = g_pCurrentScene;
-
-	if (g_pCurrentScene != nullptr)
-	{
-		do
-		{
-			pCurrentNode->InvalidateDeviceObjects();
-
-			if (pCurrentNode->m_pDown)
-			{
-				pCurrentNode = pCurrentNode->m_pDown;
-				continue;
-			}
-
-			do
-			{
-				if (pCurrentNode->m_pNextLink != nullptr)
-				{
-					pCurrentNode = pCurrentNode->m_pNextLink;
-					break;
-				}
-
-				pCurrentNode = pCurrentNode->m_pTop;
-			} while (pCurrentNode != pRootNode && pCurrentNode != nullptr);
-		} while (pCurrentNode != pRootNode && pCurrentNode != nullptr);
-	}
+	if (!g_pCurrentScene)
+		return nullptr;
+	return static_cast<TMItem*>(FindLiveNode(g_pCurrentScene->m_pItemContainer, dwID));
 }
 
 void ObjectManager::RenderControl()
 {
-	if (m_bVisualControl != 0 && g_pCurrentScene != nullptr && g_pCurrentScene->m_pControlContainer != nullptr)
+	if (g_pCurrentScene != nullptr && g_pCurrentScene->m_pControlContainer != nullptr)
 	{
 		g_pDevice->SetMatrixForUI();
 
@@ -705,39 +549,6 @@ void ObjectManager::RenderObject()
 	}	
 }
 
-void ObjectManager::RenderTargetObject(float fHeight)
-{
-	if (m_pTargetObject != nullptr)
-	{
-		auto* native = g_pDevice->NativeFrame();
-		if (native && native->BeginPreview(g_pDevice->m_viewport))
-		{
-			float fAng = 0.0f;
-			if (fHeight < 1.0f)
-				fAng = 1.0f;
-
-			WydVECTOR3 vecLookAt(m_pTargetObject->m_vecPosition.x - 0.1f + (fAng * 0.15f),
-				((m_pTargetObject->m_fHeight + fHeight) + fHeight) + fAng,
-				m_pTargetObject->m_vecPosition.y);
-
-			WydVECTOR3 vecCam(
-				cosf((m_pTargetObject->m_fAngle + WydToRadian(180)) + (((fAng * WydToRadian(180)) * 3.0f) / 4.0f)) * 1.2f,
-				0.2f,
-				sinf((m_pTargetObject->m_fAngle + WydToRadian(180)) + (((fAng * WydToRadian(180)) * 3.0f) / 4.0f)) * 1.2f);
-
-			vecCam = vecCam + vecLookAt;
-
-			WydMATRIX matViewTemp;
-			matViewTemp = g_pDevice->m_matView;
-
-			WydVECTOR3 upVector(0.0f, 1.0f, 0.0f);
-			WydMatrixLookAtLH(&g_pDevice->m_matView, &vecCam, &vecLookAt, &upVector);
-			m_pTargetObject->Render();
-			g_pDevice->m_matView = matViewTemp;
-		}
-	}
-}
-
 void ObjectManager::SetCurrentState(TM_GAME_STATE ieNewState)
 {
 	const TM_GAME_STATE previousState = m_eCurrentState;
@@ -788,9 +599,6 @@ void ObjectManager::SetCurrentState(TM_GAME_STATE ieNewState)
 		}
 	}
 	break;
-	case TM_GAME_STATE::TM_DEMO_STATE:
-		pScene = new TMDemoScene();
-		break;
 	}
 
 	if (pScene != nullptr)
@@ -841,12 +649,15 @@ void ObjectManager::SetCurrentScene(TMScene* pScene)
 	if (m_pPreviousScene != nullptr)
 	{
 		m_pPreviousScene->m_cDeleted = 1;
-		g_pCurrentScene->m_pMessagePanel->m_pText->SetText(m_pPreviousScene->m_pMessagePanel->m_pText->GetText(), 0);
-		g_pCurrentScene->m_pMessagePanel->m_pText2->SetText(m_pPreviousScene->m_pMessagePanel->m_pText2->GetText(), 0);
-
-		g_pCurrentScene->m_pMessagePanel->m_bVisible = m_pPreviousScene->m_pMessagePanel->m_bVisible;
-		g_pCurrentScene->m_pMessagePanel->m_dwOldServerTime = m_pPreviousScene->m_pMessagePanel->m_dwOldServerTime;
-		g_pCurrentScene->m_pMessagePanel->m_dwLifeTime = m_pPreviousScene->m_pMessagePanel->m_dwLifeTime + 6000;
+		auto* previousMessage = m_pPreviousScene->m_pMessagePanel;
+		auto* currentMessage = pScene ? pScene->m_pMessagePanel : nullptr;
+		if (previousMessage && currentMessage && previousMessage->m_pText && currentMessage->m_pText)
+		{
+			currentMessage->m_pText->SetText(previousMessage->m_pText->GetText(), 0);
+			currentMessage->m_bVisible = previousMessage->m_bVisible;
+			currentMessage->m_dwOldServerTime = previousMessage->m_dwOldServerTime;
+			currentMessage->m_dwLifeTime = previousMessage->m_dwLifeTime + 6000;
+		}
 
 		DeleteObject(m_pPreviousScene);
 	}
@@ -923,20 +734,6 @@ void ObjectManager::DisconnectEffectFromMob(TMHuman* pMob)
 			} while (pCurrentNode != pRootNode && pCurrentNode != nullptr);
 		}
 	}
-}
-
-int ObjectManager::InitResourceList()
-{
-	memset(m_ResourceList, 0, sizeof(m_ResourceList));
-	FILE* fpBin = nullptr;
-	fopen_s(&fpBin, "UI\\RC.bin", "rb");
-
-	if (fpBin == nullptr)
-		return 1;
-
-	fread(m_ResourceList, sizeof(m_ResourceList), 1, fpBin);
-	fclose(fpBin);
-	return 0;
 }
 
 void ObjectManager::InitAniSoundTable()

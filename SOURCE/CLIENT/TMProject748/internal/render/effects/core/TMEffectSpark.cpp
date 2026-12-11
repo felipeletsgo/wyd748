@@ -5,6 +5,7 @@
 #include "TMEffectSpark.h"
 #include "TMGlobal.h"
 #include "EffectGuards.h"
+#include "EffectTiming.h"
 
 TMEffectSpark::TMEffectSpark(TMVector3 vecStart, TMObject* pTarget, TMVector3 vecEnd, unsigned int dwColor, unsigned int dwColor2, unsigned int dwLifeTime, float fWidth, int nSparkCount, float fProgress) :
 	TMEffect(),
@@ -41,7 +42,7 @@ TMEffectSpark::TMEffectSpark(TMVector3 vecStart, TMObject* pTarget, TMVector3 ve
 
 	for (int i = 0; i < m_nSparkCount; ++i)
 	{
-		m_pSpark[i] = new TMEffectBillBoard3(vecTemp1, vecTemp2, 128, m_dwColor, dwLifeTime, 0.80000001f * m_fWidth, 0.80000001f * m_fWidth);
+		m_pSpark[i] = new TMEffectBillBoard3(vecTemp1, vecTemp2, 128, m_dwColor, dwLifeTime, 0.80000001f * m_fWidth);
 
 		if (m_pSpark[i])
 		{
@@ -98,7 +99,7 @@ int TMEffectSpark::FrameMove(unsigned int dwServerTime)
 	dwServerTime = g_pTimerManager->GetServerTime();
 	IsVisible();
 
-	if (m_dwLifeTime && (dwServerTime - m_dwCreateTime) > m_dwLifeTime)
+	if (effect_timing::LifetimeExceeded(dwServerTime, m_dwCreateTime, m_dwLifeTime))
 	{
 		m_bVisible = 0;
 		g_pObjectManager->DeleteObject(this);

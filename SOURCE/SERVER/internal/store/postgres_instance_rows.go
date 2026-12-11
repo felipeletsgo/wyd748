@@ -145,7 +145,11 @@ func writeInstanceRows(ctx context.Context, tx pgx.Tx, state *model.InstanceStat
 				return err
 			}
 			if _, err := tx.Exec(ctx, `INSERT INTO instance_channel_state(channel,payload) VALUES($1,$2)
-				ON CONFLICT(channel) DO UPDATE SET payload=EXCLUDED.payload,
+				ON CONFLICT(channel) DO UPDATE SET payload=CASE
+					WHEN instance_channel_state.payload ? 'corruptedCrystalOccurrence'
+					THEN jsonb_set(EXCLUDED.payload, '{corruptedCrystalOccurrence}',
+						instance_channel_state.payload->'corruptedCrystalOccurrence')
+					ELSE EXCLUDED.payload END,
 					version=instance_channel_state.version+1,updated_at=now()`, int16(key.Channel), payload); err != nil {
 				return err
 			}

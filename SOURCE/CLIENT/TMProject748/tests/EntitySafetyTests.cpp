@@ -163,6 +163,22 @@ int RunEntitySafetyTests(int& checks)
         for (int speed = 1; speed <= 5000; ++speed)
             positive = positive && UnitTime(static_cast<float>(speed)) >= 1u;
         check(positive, "unit time is positive for every speed");
+        using human_motion::TravelInterval;
+        check(TravelInterval(0.0f, 600.0f) == 600u && TravelInterval(-1.0f, 850.0f) == 850u &&
+            TravelInterval(7.0f, 600.0f) == 85u, "travel effects preserve their distance formula and safe missing-speed default");
+        check(TravelInterval(0.00000001f, 1000.0f) == (std::numeric_limits<unsigned int>::max)() &&
+            TravelInterval(7.0f, 0.0f) == 1u, "travel intervals bound both unsigned conversions");
+        using human_animation::MovementQuarterMs;
+        check(MovementQuarterMs(20.0f, 7.0f, 0.90f, 3.0f) == 1u &&
+            MovementQuarterMs(20.0f, 8.0f, 0.90f, 3.0f) == 1u &&
+            MovementQuarterMs(27.0f, 3.0f, 0.01f) == 1u, "zero and negative motion intervals stay positive");
+        check(MovementQuarterMs(36.0f, 3.0f, 1.5f, 3.0f) == 19u &&
+            MovementQuarterMs(32.0f, 7.0f, 0.90f, 3.0f) == 4u &&
+            MovementQuarterMs(27.0f, 7.0f, 0.90f) == 9u, "walking, flying and running preserve integer-before-scale cadence");
+        check(MovementQuarterMs(27.0f, -1.0f) == 13u &&
+            MovementQuarterMs(27.0f, std::numeric_limits<float>::quiet_NaN()) == 13u &&
+            MovementQuarterMs(27.0f, 7.0f, std::numeric_limits<float>::quiet_NaN()) == 1u,
+            "invalid preview speed and visual scale have bounded fallbacks");
     }
 
     // ---- A13-02: animation table bounds -------------------------------------
@@ -257,13 +273,6 @@ int RunEntitySafetyTests(int& checks)
         check(circlets, "both equipment projections share the circlet set");
         check(IsCirclet(3500) && IsCirclet(3501) && IsCirclet(3502) && IsCirclet(3507) &&
             !IsCirclet(3503) && !IsCirclet(3506) && !IsCirclet(3508), "Silver/Gold/Mystic/Arcana circlets");
-
-        const int mountTable[28] = {7000, 8000, 8000, 7500, 9000, 9000, 10000, 10000, 11000, 11000, 12000, 10000, 10000,
-            11000, 11000, 12000, 12000, 15000, 12000, 23000, 15000, 25000, 10000, 15000, 20000, 20000, 20000, 0};
-        check(TableValue(mountTable, 21) == 25000 && TableValue(mountTable, 27) == 0, "in-range mount rows");
-        // Catalog horses 3981/3984/3987 map to 28, 3982/3985/3988/2960 to 29, 3989/2961 to 30.
-        check(TableValue(mountTable, 28) == 0 && TableValue(mountTable, 29) == 0 && TableValue(mountTable, 30) == 0 &&
-            TableValue(mountTable, -1) == 0 && TableValue(mountTable, 1638) == 0, "mount rows past the table have no maximum");
     }
 
     // ---- A14-03 / A14-09: combat input and skill range ----------------------
@@ -334,12 +343,12 @@ int RunEntitySafetyTests(int& checks)
             "int TMFieldScene::SkillUse(int nX, int nY, WydVECTOR3 vec, unsigned int dwServerTime, "
             "int bMoving, TMHuman* pTarget, skill_request::Invocation invocation)");
         const auto area = source_contract::Method(skills,
-            "ExtractedFlow TMFieldScene::SendAreaSkillRequest(int& bMoving, char& cSkillIndex, unsigned int& dwServerTime, int& nCannonIndex, int& nSpecForce, STRUCT_MOB*& pMobData, TMHuman*& pOver, WydVECTOR3& vec, int& extractedResult)");
+            "ExtractedFlow TMFieldScene::SendAreaSkillRequest(int& bMoving, char& cSkillIndex, unsigned int& dwServerTime, int& nCannonIndex, int& nSpecForce, STRUCT_MOB*& pMobData, TMHuman*& pOver, WydVECTOR3& vec, int& extractedResult, bool afterApproach)");
         const auto approach = source_contract::Method(skills,
             "int TMFieldScene::MoveIntoSkillRange(TMHuman& target, int skill, int range, unsigned int now)");
         check(source_contract::Before(direct, "bMoving == 1 && nDX == nTX && nDY == nTY", "MoveIntoSkillRange(") &&
             source_contract::Before(area, "bHit && pOver", "MoveIntoSkillRange(") &&
-            source_contract::Before(approach, "SetSpeed(m_bMountDead)", "GetRoute(") &&
+            source_contract::Before(approach, "SetSpeed()", "GetRoute(") &&
             source_contract::Before(approach, "if (!m_pMyHuman->GetRoute(", "m_moveSkillTargetID = target.m_dwID;"),
             "A04 both clear paths use the existing route and keep intent only if the route can advance");
         const auto resume = source_contract::Method(skills, "void TMFieldScene::ResumeSkillApproach(unsigned int now)");
@@ -351,6 +360,14 @@ int RunEntitySafetyTests(int& checks)
             source_contract::Before(resume, "target->m_stScore.CurHP <= 0", "SkillUse(") &&
             source_contract::Before(arrival, "m_eMotion == ECHAR_MOTION::ECMOTION_STAND01", "ResumeSkillApproach("),
             "A04 resumes the same live target and skill only after movement, and leaves a rearmed segment intact");
+        const auto waitForCast = source_contract::From(resume,
+            "if (field_time::NotAfter(now, m_dwOldAttackTime, 1000) || IsSkillCoolingDown(skill, now))");
+        check(source_contract::Before(waitForCast, "return;", "human.ClearSkillApproach()") &&
+            source_contract::Before(waitForCast, "human.ClearSkillApproach()", "SkillUse("),
+            "Approach retains the selected cast during the attack interval and skill cooldown");
+        check(source_contract::Before(area, "int nTargetIndex = primary ? 1 : 0;", "stAttack.Dam[0].TargetID = pNode->m_dwID;") &&
+            source_contract::Before(area, "(!primary || stAttack.Dam[0].TargetID)", "QueueClientPacket("),
+            "Targeted area skills reserve the primary wire target through a full secondary list");
         const auto input = ReadSource("internal/app/scenes/TMFieldSceneInput.cpp");
         const auto movement = ReadSource("internal/game/entities/TMHumanMovement.cpp");
         const auto speed = source_contract::Method(ReadSource("internal/core/BasedefCombat.cpp"),
@@ -382,6 +399,8 @@ int RunEntitySafetyTests(int& checks)
             source_contract::Before(airMove, "m_pMyHuman->ClearSkillApproach();", "pPotalPanel->SetVisible(1);") &&
             source_contract::Before(portalList, "if (bShow && m_pMyHuman)", "m_pMyHuman->ClearSkillApproach();"),
             "G14 portal UI discards the previous approach on open");
+        check(portalList.find("if (m_pSkillPanel)\n\t\t\tm_pSkillPanel->m_bVisible = 0;") != std::string::npos,
+            "opening a portal list tolerates an absent skill panel");
     }
 
     {
@@ -401,6 +420,12 @@ int RunEntitySafetyTests(int& checks)
             source_contract::Before(source_contract::Method(combat, "int TMHuman::MAutoAttack(TMHuman* pTarget, int mode)"),
                 "while (pNode)", "human_combat::IsLivingActor(*pNode)"),
             "G15 all three Iron Spear searches visit living actors through the last node");
+        const auto playerFilter = source_contract::Method(combat,
+            "bool TMHuman::CanOfferIronSpearSecondaryPlayer(TMHuman& target)");
+        check(playerFilter.find("IsInPKZone() && !IsInTown()") != std::string::npos &&
+            playerFilter.find("skill_request::CanOfferSecondaryPlayer(target.IsInPKZone() && !target.IsInTown(),") != std::string::npos &&
+            playerFilter.find("target.m_bParty == 1, TMFieldScene::m_bPK != 0, g_pObjectManager->m_usWarGuild, target.m_usGuild") != std::string::npos,
+            "Iron Spear requires both PK cells and the shared party and war-guild filter");
         const auto route = source_contract::Method(ReadSource("internal/game/entities/TMHumanMovement.cpp"),
             "bool TMHuman::GetRoute(IVector2 vecTarget, int nCount, int bStop, bool groundMove)");
         check(source_contract::Before(route, "pNode == this || !human_combat::IsActiveActor(*pNode)", "pNode->m_vecRouteBuffer[47]"),
@@ -444,13 +469,75 @@ int RunEntitySafetyTests(int& checks)
             "InitObject records the costume used by restore and refresh");
         check(source_contract::Before(refresh, "SAFE_DELETE(m_pMantua);", "CreateMantua(m_nCapeCostume);"),
             "cape refresh rebuilds only the cape mesh");
+
+        const auto body = source_contract::Method(human, "void TMHuman::RestoreBodySkin(int nCos)");
+        const auto invalidate = source_contract::Method(human, "void TMHuman::InvalidateDeviceObjects()");
+        check(initObject.find("RestoreBodySkin(nCos);") != std::string::npos &&
+            restore.find("RestoreBodySkin(m_nCapeCostume);") != std::string::npos &&
+            body.find("costume748::RenderSkeleton(m_nSkinMeshType, m_sCostume, nCos)") != std::string::npos &&
+            body.find("m_nClass == 63") != std::string::npos &&
+            body.find("nCos, specialSkin);") != std::string::npos,
+            "initialization and device restore build the same costume skeleton and special skin");
+        check(invalidate.find("m_pSkinMesh->InvalidateDeviceObjects();") != std::string::npos &&
+            invalidate.find("m_pMantua->InvalidateDeviceObjects();") != std::string::npos &&
+            invalidate.find("m_pMount->InvalidateDeviceObjects();") != std::string::npos,
+            "device invalidation releases the body, cape and mount device objects");
+    }
+    {
+        const auto duration = source_contract::Method(human, "unsigned int AnimationCutTicks(const TMSkinMesh& skin)");
+        const auto frame = source_contract::Method(human,
+            "void TMHuman::FrameMoveSkinMesh(unsigned int& dwServerTime, int& nWalkSndIndex)");
+        check(source_contract::Before(duration, "skin_animation::ValidSkeleton(skin.m_nBoneAniIndex, MAX_BONE_ANIMATION_LIST)",
+            "MeshManager::m_BoneAnimationList[skin.m_nBoneAniIndex]") &&
+            source_contract::Before(duration, "skin_animation::ValidCut(skin.m_nAniIndex, animation.numAniTypeCount, cutCapacity)",
+                "animation.numAniCut[skin.m_nAniIndex]"),
+            "actor animation timing validates the rendered skeleton and cut before each lookup");
+        check(CountOf(frame, "AnimationCutTicks(*m_pSkinMesh)") == 2 &&
+            source_contract::Before(frame, "if (m_eMotion == ECHAR_MOTION::ECMOTION_DIE)", "AnimationCutTicks(*m_pMount)") &&
+            source_contract::Lacks(frame, "m_BoneAnimationList["),
+            "actor animation timing follows the rendered body or the mount during death");
+    }
+    {
+        const auto score = source_contract::Method(human, "void TMHuman::UpdateScore()");
+        const auto frame = source_contract::Method(human, "int TMHuman::FrameMove(unsigned int dwServerTime)");
+        const auto render = ReadSource("internal/game/entities/TMHumanRender.cpp");
+        const auto material = source_contract::Method(render, "void TMHuman::SetColorMaterial()");
+        check(score.find("resource_ui::Project(m_pProgressBar, hp, maxHp);") != std::string::npos &&
+            score.find("resource_ui::Project(m_pTitleProgressBar, hp, maxHp);") != std::string::npos &&
+            score.find("m_MaxBigHp ? m_BigHp : m_stScore.CurHP") != std::string::npos,
+            "overhead and target HP bars use the same resolved pool");
+        const auto packets = ReadSource("internal/game/entities/TMHumanPackets.cpp");
+        const auto hpMp = source_contract::Method(packets, "int TMHuman::OnPacketSetHpMp(MSG_SetHpMp* pStd)");
+        const auto hpDam = source_contract::Method(packets, "int TMHuman::OnPacketSetHpDam(MSG_STANDARD* pStd)");
+        check(hpMp.find("resource_ui::Project(m_pTitleProgressBar, m_stScore.CurHP, m_stScore.MaxHP);") != std::string::npos &&
+            source_contract::Before(hpDam, "if (m_pTitleProgressBar)", "m_pTitleProgressBar->SetCurrentProgress(pSetHpDam->Hp);"),
+            "vitals and damage updates refresh the target HP bar");
+        const auto avatarDust = source_contract::Method(frame, "if (m_cAvatar == 1 && !m_cDie)");
+        const auto dustBillboard = source_contract::Method(avatarDust, "if (pChild)");
+        check(frame.find("if (m_pChatMsg && !m_pChatMsg->m_bVisible)") != std::string::npos &&
+            frame.find("if (m_pNameLabel && !m_pNameLabel->m_bVisible)") != std::string::npos &&
+            dustBillboard.find("pChild->SetColor(0x30101010)") != std::string::npos,
+            "optional chat labels and dust billboards are checked before use");
+        check(source_contract::Before(material, "if (!pScene || !m_pSkinMesh)", "pScene->GetSceneType()") &&
+            material.find("if (pSky && pSky->m_nState") != std::string::npos &&
+            material.find("!m_pProgressBar || m_pProgressBar->m_GCProgress") != std::string::npos &&
+            render.find("m_pTitleProgressBar && m_pTitleProgressBar->IsVisible()") != std::string::npos,
+            "actor material and highlight handle missing scene, sky and resource bars");
+        const auto shade = source_contract::Method(human, "void TMHuman::UpdateShadeVisibility(unsigned int& dwServerTime, int& nWalkSndIndex)");
+        check(frame.find("human_motion::UnitTime(m_fMaxSpeed)") != std::string::npos &&
+            shade.find("human_motion::TravelInterval(m_fMaxSpeed, 1000.0f * m_fScale)") != std::string::npos &&
+            material.find("human_motion::TravelInterval(m_fMaxSpeed, 600.0f)") != std::string::npos,
+            "dust, trail and haste intervals use positive travel timing");
+        check(CountOf(animation, "human_animation::MovementQuarterMs(") == 6 &&
+            source_contract::Lacks(animation, "m_fMaxSpeed * 3.0f"),
+            "scaled move animation intervals are checked before unsigned conversion");
     }
     {
         // A13-04 / A14-06: members read before their first writer.
         bool initialized = true;
-        for (const char* member : {"m_BigMp", "m_MaxBigMp", "m_usMP", "m_bShield2", "m_cCantMove", "m_cCantAttk",
+        for (const char* member : {"m_BigMp", "m_MaxBigMp", "m_bShield2", "m_cCantMove", "m_cCantAttk",
                  "_dwAttackDelay", "m_citizen", "m_dwLastLighten", "m_fTargetHeight", "m_stOldSancInfo",
-                 "m_stOldColorInfo", "m_stOldMountSanc", "m_stGuildMark", "TempCarry", "m_nCapeCostume"})
+                 "m_stOldColorInfo", "m_stOldMountSanc", "m_stGuildMark", "m_nCapeCostume"})
         {
             const bool has = MemberHasInitializer(humanHeader, member);
             if (!has)
@@ -495,6 +582,9 @@ int RunEntitySafetyTests(int& checks)
             source_contract::Lacks(setAnimation, "m_sHeadIndex % 10") &&
             CountOf(setAnimation, "human_animation::HumanClip(") == 4,
             "SetAnimation bounds motion, skin, extended row and clip lookups");
+        check(setAnimation.find("m_pMount->m_dwFPS = human_animation::MovementQuarterMs(32.0f, m_fMaxSpeed, MountVisualScale(), 3.0f);") !=
+            std::string::npos,
+            "mounted walk scales the mount's own base cadence");
         const auto frame = source_contract::Method(animation, "void TMHuman::AnimationFrame(int nWalkSndIndex)");
         check(frame.find("human_animation::IsSkinType(m_nSkinMeshType)") != std::string::npos,
             "frame sounds index g_MobAniTable only with a table skin");
@@ -511,10 +601,9 @@ int RunEntitySafetyTests(int& checks)
             mobItem.find("human_equipment::CatalogIndex(pMobData->Equip[i].sIndex)") != std::string::npos &&
             mobItem.find("human_equipment::CatalogIndex(pMobData->Equip[15].sIndex)") != std::string::npos,
             "local equipment reads the catalog only through validated indices");
-        check(source_contract::Lacks(mobItem, "g_nMountHPTable[nMountMaxHPIndex]") &&
-            mobItem.find("mount_health::Maximum(tempIndex)") != std::string::npos &&
+        check(mobItem.find("mount_health::Maximum(tempIndex)") != std::string::npos &&
             mobItem.find("mount_health::DisplayMaximum(tempIndex)") != std::string::npos,
-            "mount maximum HP never indexes past g_nMountHPTable");
+            "mount maximum HP and its display use the bounded mount health policy");
         const auto equipItem = source_contract::Method(appearance, "void TMHuman::SetPacketEquipItem(unsigned short* sEquip)");
         const auto circlet = equipItem.find("if (!human_equipment::IsCirclet(sEquip[1] & 0xFFF))");
         const auto clear = equipItem.find("m_stLookInfo.HelmMesh = 0;", circlet);
@@ -540,6 +629,17 @@ int RunEntitySafetyTests(int& checks)
         const auto autoAttack = source_contract::Method(combat, "int TMHuman::MAutoAttack(TMHuman* pTarget, int mode)");
         check(autoAttack.find("human_timer::Elapsed(g_pTimerManager->GetServerTime(), _dwAttackDelay, 2000)") != std::string::npos,
             "the post-portal C.C. pause compares server times");
+        const auto punched = source_contract::Method(combat,
+            "void TMHuman::Punched(int nDamage, TMVector2 vecFrom, short sSkillIndex)");
+        const auto hp = punched.find("resource_ui::ProjectNativeHpVisual(pFScene->m_pHPBar, m_stScore.CurHP, m_stScore.MaxHP)");
+        check(source_contract::InOrder(punched.find("if (!pFScene->m_bAirMove)"), hp) &&
+            source_contract::InOrder(hp, punched.find("FindControl(TMP_HP_PROGRESS_TR)")),
+            "a hit projects current and maximum HP into both owner bars outside air travel");
+        check(punched.find("resource_ui::Project(m_pProgressBar, hp, maxHp)") != std::string::npos &&
+            punched.find("resource_ui::Project(m_pTitleProgressBar, hp, maxHp)") != std::string::npos &&
+            punched.find("resource_ui::Project(m_pProgressBar1,") != std::string::npos &&
+            source_contract::Lacks(punched, "m_pProgressBar->") && source_contract::Lacks(punched, "m_pProgressBar1->"),
+            "a hit projects resolved observer vitals through optional controls");
     }
     {
         // C-19: camera members exist before InitCamera reads them.
@@ -577,6 +677,14 @@ int RunEntitySafetyTests(int& checks)
         const auto inTown = source_contract::Method(object, "int TMObject::IsInTown()");
         const auto camPos = source_contract::Method(object, "int TMObject::isCamPos()");
         const auto reset = source_contract::Method(object, "void TMObject::ResetObject()");
+        const auto staticRender = source_contract::Method(object, "int TMObject::Render()");
+        check(source_contract::Before(staticRender, "m_bAlphaObj == 1 || (sectorX == 31 && sectorY == 31)", "nAlpha = isCamPos()") &&
+            staticRender.find("(sectorX >= 17 && sectorX <= 19 && sectorY >= 30)") != std::string::npos &&
+            staticRender.find("((sectorX == 13 || sectorX == 14) && sectorY == 28)") != std::string::npos &&
+            staticRender.find("nAlpha == 2 && !m_bAlphaObj") != std::string::npos,
+            "B10#08 field flags and sectors independently allow the camera fade and its cull mode");
+        check(CountOf(staticRender, "(result.r * 0.4f)") == 3,
+            "B10#08 dungeon emissive channels all use native blended red intensity");
         check(source_contract::Lacks(inTown, "GetFocusedObject()->m_vecPosition") &&
             source_contract::Before(inTown, "if (pFocused == nullptr)", "pFocused->m_vecPosition"),
             "IsInTown tolerates a camera without focus");
@@ -586,6 +694,27 @@ int RunEntitySafetyTests(int& checks)
             source_contract::Lacks(reset, "i < 10;"), "ResetObject clears all eleven temporary positions");
     }
     {
+        const auto humanEffects = ReadSource("internal/game/entities/TMHumanEffects.cpp");
+        const auto avatarTrans = source_contract::Method(humanEffects,
+            "void TMHuman::FrameMoveEffect_AvatarTrans()");
+        const auto skillOne = avatarTrans.find("if (m_c8thSkill == 1)");
+        const auto firstArrow = avatarTrans.find("new TMArrow", skillOne);
+        check(skillOne != std::string::npos &&
+            source_contract::InOrder(avatarTrans.find("if (!g_pCurrentScene || !g_pCurrentScene->m_pEffectContainer)", skillOne), firstArrow) &&
+            avatarTrans.find("if (pAvaTrans1)", firstArrow) == std::string::npos,
+            "B09#20 avatar transformation checks its effect container before allocation");
+
+        const auto itemObject = source_contract::Method(ReadSource("internal/game/entities/TMItem.cpp"),
+            "int TMItem::InitObject()");
+        const auto specialAllocation = itemObject.find("new TMEffectBillBoard2");
+        const auto billAllocation = itemObject.find("new TMEffectBillBoard(56");
+        check(itemObject.find("const bool canAttachEffects = pFScene && pFScene->m_pEffectContainer") != std::string::npos &&
+            source_contract::Before(itemObject, "ReleaseItemEffect(m_pEffectSpecial);", "const bool canAttachEffects") &&
+            source_contract::InOrder(itemObject.find("if (canAttachEffects)"), specialAllocation) &&
+            source_contract::InOrder(itemObject.find("ReleaseItemEffect(m_pEffectBill[i]);"), billAllocation) &&
+            itemObject.find("if (m_pEffectBill[i] && canAttachEffects)") != std::string::npos,
+            "B10#11 item billboard effects require a live scene container and release old nodes before reinitializing");
+
         // C-23: entity helpers.
         const auto arrow = ReadSource("internal/game/entities/TMArrow.cpp");
         // The constructor has an initializer list, so take the text up to the destructor.
@@ -610,10 +739,22 @@ int RunEntitySafetyTests(int& checks)
             updateArrow.find("m_pBeam && !m_pBeam->m_cDeleted") != std::string::npos,
             "CS-054 destruction of either node clears the borrow and a retired beam cannot be updated");
         check(source_contract::Before(updateArrow, "g_pObjectManager->DeleteObject(this);", "if (!hasVisual)") &&
-            source_contract::Before(updateArrow, "if (hasVisual)", "ReleaseEffect();"),
+            source_contract::Before(updateArrow, "if (hasVisual)", "ReleaseEffect(dwServerTime);"),
             "CS-055 a projectile without a mesh still retires without emitting impact visuals");
-        check(source_contract::Before(updateArrow, "m_vecCurrentPos = m_vecTargetPos;", "ReleaseEffect();"),
+        check(source_contract::Before(updateArrow, "m_vecCurrentPos = m_vecTargetPos;", "ReleaseEffect(dwServerTime);"),
             "CS-056 impact effects use the endpoint even when the first update expires the projectile");
+        const auto releaseEffect = source_contract::Method(arrow, "void TMArrow::ReleaseEffect(unsigned int dwServerTime)");
+        check(source_contract::Before(updateArrow, "effect_timing::ClampedAge(dwServerTime, m_dwStartTime)",
+                "static_cast<float>(age)") &&
+            updateArrow.find("age < m_dwLifeTime + 2000u") != std::string::npos &&
+            source_contract::Before(releaseEffect, "effect_timing::ClampedAge(dwServerTime, m_dwStartTime) < m_dwLifeTime + 2000u",
+                "effect_timing::ClampedAge(dwServerTime, m_pBeam->m_dwCreateTime) + 100u") &&
+            releaseEffect.find("SetShort(dwServerTime)") != std::string::npos,
+            "B10#03 arrow travel and beam deadlines use elapsed time from the frame tick");
+        check(releaseEffect.find("m_vecTargetPos.x - m_vecStartPos.x") != std::string::npos &&
+            releaseEffect.find("m_vecTargetPos.z - m_vecStartPos.z") != std::string::npos &&
+            releaseEffect.find("m_vecTargetPos.x - m_vecCurrentPos.x") == std::string::npos,
+            "B10#02 impact effects derive their direction from the original arrow segment");
         check(source_contract::Lacks(arrow, "m_pMyHuman->m_bCritical") &&
             arrow.find("m_critical(critical)") != std::string::npos &&
             arrow.find("if (m_critical)") != std::string::npos,
@@ -622,14 +763,63 @@ int RunEntitySafetyTests(int& checks)
             "TMButterFly::TMButterFly(int nType, int nBD, TMObject* pOwner)");
         check(butterfly.find("m_fParticleV = ") != std::string::npos && CountOf(butterfly, "m_fParticleH = ") == 1,
             "butterfly initializes the vertical amplitude it reads every frame");
-        const auto gate = source_contract::Method(ReadSource("internal/game/entities/TMGate.cpp"),
-            "void TMGate::InitGate(STRUCT_ITEM stItem)");
+        const auto shipFrame = source_contract::Method(ReadSource("internal/game/entities/TMShip.cpp"),
+            "int TMShip::FrameMove(unsigned int dwServerTime)");
+        check(source_contract::Before(shipFrame, "if (m_pSkinMesh && IsVisible() == 1)", "m_pSkinMesh->m_materials") &&
+            source_contract::Before(shipFrame, "if (g_pTimerManager)", "g_pTimerManager->GetServerTime()") &&
+            source_contract::Before(shipFrame, "m_pSkinMesh->m_materials", "m_pSkinMesh->FrameMove(dwServerTime)"),
+            "B10#05 ships animate only a visible, available skin and tolerate a missing clock");
+        const auto gateSource = ReadSource("internal/game/entities/TMGate.cpp");
+        const auto gate = source_contract::Method(gateSource, "void TMGate::InitGate(STRUCT_ITEM stItem)");
         check(gate.find("human_equipment::IsCatalogIndex(stItem.sIndex)") != std::string::npos &&
             source_contract::Lacks(gate, "m_stItem.sIndex <= 6500"), "gate validates the new item index");
+        const auto gateDestructor = source_contract::Method(gateSource, "TMGate::~TMGate()");
+        const auto retireGateGlow = source_contract::Method(gateSource, "void TMGate::RetireGateGlow()");
+        check(source_contract::Before(gate, "RetireGateGlow();", "switch (m_nRightIndex)") &&
+            gateDestructor.find("RetireGateGlow();") != std::string::npos &&
+            source_contract::Before(retireGateGlow, "m_pGateGlow->m_pOwner = nullptr;", "DeleteObject(m_pGateGlow);"),
+            "B10#06 valid gate reinitialization and destruction retire the old glow and detach its owner");
+        check(source_contract::Before(gate, "if (!effectContainer)", "m_pGateGlow = new TMEffectBillBoard2") &&
+            gate.find("effectContainer->AddChild(m_pGateGlow);") != std::string::npos &&
+            source_contract::Lacks(gateSource, "m_pEffectSpecial"),
+            "B10#06 the gate creates its own glow only when the effect container exists");
+        const auto gateHover = source_contract::Method(gateSource, "int TMGate::IsMouseOver()");
+        check(CountOf(gateHover, "m_nRightIndex == 1749") == 1 &&
+            source_contract::Before(gateHover, "m_nRightIndex == 1749", "const float HeightPlus = 2.0f;") &&
+            gateHover.find("m_nRightIndex == 2784 ? 1.3f : 0.0f") != std::string::npos,
+            "B10#09 mesh 1749 skips hover geometry and mesh 2784 keeps its offset");
         bool focus = true;
         for (const char* path : {"internal/game/entities/TMBike.cpp", "internal/game/entities/TMDrop.cpp"})
             focus = focus && source_contract::Lacks(ReadSource(path), "m_pCamera->m_pFocusedObject->m_vecPosition");
         check(focus, "bike and rain sounds tolerate a camera without focus");
+    }
+    {
+        for (const auto* entity : {"TMFish", "TMButterFly"})
+        {
+            const auto name = std::string(entity);
+            const auto path = "internal/game/entities/" + name + ".cpp";
+            const auto source = ReadSource(path.c_str());
+            const auto init = source_contract::Method(source, "int " + name + "::InitObject()");
+            const auto restore = source_contract::Method(source, "void " + name + "::RestoreDeviceObjects()");
+            check(source_contract::Before(init, "if (!m_pSkinMesh)", "RestoreDeviceObjects();") &&
+                source_contract::Lacks(init, "new TMSkinMesh") &&
+                source_contract::Before(restore, "new TMSkinMesh", "m_pSkinMesh->m_vScale = ") &&
+                source_contract::Before(restore, "m_pSkinMesh->m_dwFPS = ", "m_pSkinMesh->RestoreDeviceObjects();"),
+                "B10#10 fish and butterflies use the same mesh setup at creation and restoration");
+        }
+    }
+
+    {
+        const auto object = ReadSource("internal/game/entities/TMObject.cpp");
+        const auto castleCombat = ReadSource("internal/app/scenes/TMFieldSceneCombat.cpp");
+        const auto skills = ReadSource("internal/app/scenes/TMFieldSceneSkills.cpp");
+        const auto castleState = source_contract::Method(ReadSource("internal/app/scenes/TMFieldSceneEvents.cpp"),
+            "int TMFieldScene::OnPacketCastleState(MSG_STANDARDPARM* pStd)");
+        check(!castleCombat.empty() && !skills.empty() && source_contract::Lacks(castleCombat, "IsInCastleZone(") &&
+            source_contract::Lacks(skills, "IsInCastleZone(") && source_contract::Lacks(object, "IsInCastleZone(") &&
+            object.find("int TMObject::IsInCastleZone2()") != std::string::npos &&
+            castleState.find("g_bCastleWar2 = pStd->Parm;") != std::string::npos,
+            "B10#01 the stub is retired while the map check and castle phase receiver remain active");
     }
 
     {
@@ -643,6 +833,15 @@ int RunEntitySafetyTests(int& checks)
             "ground movement retains early clicks and continues only when the next segment is needed");
         const auto movement = ReadSource("internal/game/entities/TMHumanMovement.cpp");
         const auto updateGround = source_contract::Method(movement, "void TMHuman::UpdateGroundMove(unsigned int now)");
+        const auto setSpeed = source_contract::Method(movement, "void TMHuman::SetSpeed()");
+        const auto fieldCast = updateGround.find("static_cast<const TMFieldScene*>(currentScene)");
+        check(source_contract::InOrder(updateGround.find("if (!currentScene || currentScene->m_eSceneType != ESCENE_TYPE::ESCENE_FIELD"), fieldCast) &&
+            source_contract::InOrder(updateGround.find("currentScene->m_pMyHuman != this"), fieldCast) &&
+            source_contract::InOrder(updateGround.find("ClearGroundMoveTarget();"), fieldCast),
+            "B09#23 ground move clears pending input before reading a missing, foreign, or non-field scene");
+        check(source_contract::Before(setSpeed, "m_fMaxSpeed =", "if (g_pCurrentScene && g_pCurrentScene->m_pMyHuman == this)") &&
+            source_contract::Before(setSpeed, "if (g_pCurrentScene && g_pCurrentScene->m_pMyHuman == this)", "g_nMyHumanSpeed ="),
+            "B09#23 the actor computes speed without a scene and updates the global speed only for the owner");
         const auto route = source_contract::Method(movement, "bool TMHuman::GetRoute(IVector2 vecTarget, int nCount, int bStop, bool groundMove)");
         for (int steps : {2, 3})
         {
@@ -679,7 +878,16 @@ int RunEntitySafetyTests(int& checks)
         const auto container = ReadSource("internal/ui/SControlContainer.cpp");
         const auto destroy = source_contract::Method(container, "SControlContainer::~SControlContainer()");
         const auto discard = source_contract::Method(container, "void SControlContainer::DiscardFrameReferences()");
-        const auto transition = source_contract::Method(ReadSource("internal/core/ObjectManager.cpp"),
+        const auto objectManager = ReadSource("internal/core/ObjectManager.cpp");
+        const auto humanLookup = source_contract::Method(objectManager, "TMHuman* ObjectManager::GetHumanByID(unsigned int dwID)");
+        const auto itemLookup = source_contract::Method(objectManager, "TMItem* ObjectManager::GetItemByID(unsigned int dwID)");
+        check(source_contract::Before(humanLookup, "!g_pCurrentScene", "g_pCurrentScene->m_pHumanContainer") &&
+            source_contract::Before(itemLookup, "!g_pCurrentScene", "g_pCurrentScene->m_pItemContainer"),
+            "B06#04 typed lookups reject a missing scene before reading their roots");
+        const auto lookup = source_contract::Method(objectManager, "TreeNode* FindLiveNode(TreeNode* root, unsigned int id)");
+        check(source_contract::Before(lookup, "if (!node || node == root)", "node = node->m_pNextLink;"),
+            "B06#04 a typed lookup cannot follow the root's sibling link");
+        const auto transition = source_contract::Method(objectManager,
             "void ObjectManager::SetCurrentScene(TMScene* pScene)");
         check(discard.find("render_control_list::Discard(list)") != std::string::npos &&
             source_contract::Before(destroy, "DiscardFrameReferences();", "SAFE_DELETE(m_pControlRoot)") &&

@@ -9,6 +9,7 @@
 CFrame::CFrame(DWORD id)
 {
 	m_dwID = id;
+	m_dwParentID = 0;
 	WydMatrixIdentity(&m_matRot);
 	WydMatrixIdentity(&m_matCombined);
 
@@ -78,16 +79,19 @@ void CFrame::AttachMesh(CMesh* mesh)
 	m_pMesh = mesh;
 }
 
-int CFrame::Render(bool modulateTextureAlpha)
+int CFrame::Render(bool modulateTextureAlpha, const textured_draw11::SkinPassState* skinPass)
 {
 	if (m_extraMeshes)
 		for (auto& mesh : *m_extraMeshes)
-			mesh->Render(m_matCombined, false, modulateTextureAlpha);
+			mesh->Render(m_matCombined, false, modulateTextureAlpha, skinPass);
 
 	if (m_pMesh != nullptr)
 	{
 		WydMATRIX matrixComb = m_matCombined;
-		if (m_pParentSkin->m_nBoneAniIndex < 19 && m_dwID == g_dwHandIndex[m_pParentSkin->m_nBoneAniIndex][0])
+		const int boneAniIndex = m_pParentSkin ? m_pParentSkin->m_nBoneAniIndex : -1;
+		const bool hasHandBones = boneAniIndex >= 0 && boneAniIndex < 19;
+		const auto* pHuman = m_pParentSkin ? m_pParentSkin->HumanOwner() : nullptr;
+		if (hasHandBones && m_dwID == g_dwHandIndex[boneAniIndex][0])
 		{
 			WydMATRIX matrix;
 			WydMATRIX matTrans;
@@ -112,21 +116,19 @@ int CFrame::Render(bool modulateTextureAlpha)
 			WydMatrixMultiply(&matrix, &matTrans, &matrix);
 			WydMatrixMultiply(&matrixComb, &matrix, &m_matCombined);
 
-			if (m_pParentSkin->m_pSwingEffect[0])
+			if (m_pParentSkin->m_pRoot && m_pParentSkin->m_pSwingEffect[0])
 			{
 				m_matCombined = matrixComb;
 				m_pParentSkin->m_pSwingEffect[0]->m_matEffect = m_matCombined;
-				m_pParentSkin->m_pSwingEffect[0]->m_matEffectMat = matTrans * matrix;
+				m_pParentSkin->m_pSwingEffect[0]->m_matEffectMat = matrix;
 				m_pParentSkin->m_pSwingEffect[0]->m_matEffectCombine = m_pParentSkin->m_pRoot->m_matRot;
 				m_pParentSkin->m_pSwingEffect[0]->m_dwSwingID = m_dwID;
 
-				TMHuman* pHuman = m_pParentSkin->HumanOwner();
 				if (pHuman)
 					m_pParentSkin->m_pSwingEffect[0]->m_nWeaponType = pHuman->m_nWeaponTypeR;
 			}
 		}
-		if (m_pParentSkin->m_nBoneAniIndex < 19
-			&& m_dwID == g_dwHandIndex[m_pParentSkin->m_nBoneAniIndex][1])
+		if (hasHandBones && m_dwID == g_dwHandIndex[boneAniIndex][1])
 		{
 			WydMATRIX mat{};
 			WydMATRIX matTrans{};
@@ -167,47 +169,44 @@ int CFrame::Render(bool modulateTextureAlpha)
 			WydMatrixMultiply(&mat, &matTrans, &mat);
 			WydMatrixMultiply(&matrixComb, &mat, &m_matCombined);
 
-			if (m_pParentSkin->m_pSwingEffect[1])
+			if (m_pParentSkin->m_pRoot && m_pParentSkin->m_pSwingEffect[1])
 			{
 				m_matCombined = matrixComb;
 				m_pParentSkin->m_pSwingEffect[1]->m_matEffect = m_matCombined;
-				m_pParentSkin->m_pSwingEffect[1]->m_matEffectMat = matTrans * mat;
+				m_pParentSkin->m_pSwingEffect[1]->m_matEffectMat = mat;
 				m_pParentSkin->m_pSwingEffect[1]->m_matEffectCombine = m_pParentSkin->m_pRoot->m_matRot;
 				m_pParentSkin->m_pSwingEffect[1]->m_dwSwingID = m_dwID;
 
-				TMHuman* pHuman = m_pParentSkin->HumanOwner();
 				if (pHuman)
 					m_pParentSkin->m_pSwingEffect[1]->m_nWeaponType = pHuman->m_nWeaponTypeL;
 			}
 		}
-		if (m_pParentSkin->HumanOwner() != nullptr &&
-			(m_pParentSkin->m_nBoneAniIndex == 0 || m_pParentSkin->m_nBoneAniIndex == 1 ||
-			 m_pParentSkin->m_nBoneAniIndex == 2 || m_pParentSkin->m_nBoneAniIndex == 4) 
-			&& m_pParentSkin->HumanOwner()->m_cWeapon == 1
-			&& (m_pMesh->m_dwID == g_dwHandIndex[m_pParentSkin->m_nBoneAniIndex][0] ||
-				m_pMesh->m_dwID == g_dwHandIndex[m_pParentSkin->m_nBoneAniIndex][1]))
+		if (pHuman && (boneAniIndex == 0 || boneAniIndex == 1 || boneAniIndex == 2 || boneAniIndex == 4)
+			&& pHuman->m_cWeapon == 1
+			&& (m_pMesh->m_dwID == g_dwHandIndex[boneAniIndex][0] ||
+				m_pMesh->m_dwID == g_dwHandIndex[boneAniIndex][1]))
 		{
-			m_pMesh->Render(matrixComb, true);
+			m_pMesh->Render(matrixComb, true, false, skinPass);
 			WydMATRIX matrixScale;
 			WydMatrixScaling(&matrixScale,
-				m_pParentSkin->m_pOwner->m_fScale + 0.05f,
-				m_pParentSkin->m_pOwner->m_fScale + 0.05f,
-				m_pParentSkin->m_pOwner->m_fScale + 0.05f);
+				pHuman->m_fScale + 0.05f,
+				pHuman->m_fScale + 0.05f,
+				pHuman->m_fScale + 0.05f);
 
 			WydMatrixMultiply(&matrixScale, &matrixScale, &matrixComb);
 
-			m_pMesh->Render(matrixScale, true);
+			m_pMesh->Render(matrixScale, true, false, skinPass);
 		}
 		else
 		{
-			m_pMesh->Render(matrixComb, false, modulateTextureAlpha);
+			m_pMesh->Render(matrixComb, false, modulateTextureAlpha, skinPass);
 		}
 	}
 
 	if (m_pSibling != nullptr)
-		m_pSibling->Render(modulateTextureAlpha);
+		m_pSibling->Render(modulateTextureAlpha, skinPass);
 	if (m_pFirstChild != nullptr)
-		m_pFirstChild->Render(modulateTextureAlpha);
+		m_pFirstChild->Render(modulateTextureAlpha, skinPass);
 
 	return 1;
 }
@@ -249,7 +248,6 @@ void CFrame::LinkBones(CFrame* root)
 // and the numbers on the "in" vectors is radian angles?
 void CFrame::UpdateFrames(WydMATRIX* matCur)
 {
-	m_matCombined = *matCur;
 	WydMatrixMultiply(&m_matCombined, &m_matRot, matCur);
 
 	if (m_pParentSkin != nullptr && m_pParentSkin->m_pOwner != nullptr)
@@ -382,8 +380,6 @@ void CFrame::UpdateFrames(WydMATRIX* matCur)
 		}
 		else if (m_pParentSkin->m_nBoneAniIndex == 46)
 		{
-			WydVECTOR4 vecOut(0.0f, 0.0f, 0.0f, 0.0f);
-			WydVECTOR3 vecIn(0.0f, 0.0f, 0.0f);
 			if (m_dwID == 8)
 			{
 				WydVECTOR4 vecOut1;
@@ -414,8 +410,6 @@ void CFrame::UpdateFrames(WydMATRIX* matCur)
 		}
 		else if (m_pParentSkin->m_nBoneAniIndex == 45)
 		{
-			WydVECTOR4 vecOut(0.0f, 0.0f, 0.0f, 0.0f);
-			WydVECTOR3 vecIn(0.0f, 0.0f, 0.0f);
 			if (m_dwID == 8)
 			{
 				WydVECTOR4 vecOut1;
@@ -481,9 +475,10 @@ void CFrame::UpdateFrames(WydMATRIX* matCur)
 				memcpy(m_pParentSkin->m_OutMatrix, m_matCombined, sizeof m_pParentSkin->m_OutMatrix);
 			else
 			{
-				if (m_dwID == g_dwHandIndex[m_pParentSkin->m_nBoneAniIndex][0])
+				const auto& handBones = g_dwHandIndex[m_pParentSkin->m_nBoneAniIndex];
+				if (handBones[0] != 0 && m_dwID == handBones[0])
 					nIndex = 6;
-				else if (m_dwID == g_dwHandIndex[m_pParentSkin->m_nBoneAniIndex][1])
+				else if (handBones[1] != 0 && m_dwID == handBones[1])
 					nIndex = 7;
 				else if (m_dwID == 29)
 					nIndex = 2;
@@ -520,8 +515,6 @@ void CFrame::UpdateFrames(WydMATRIX* matCur)
 				nIndex = 4;
 			if (m_dwID == 42)
 				nIndex = 5;
-			if (m_dwID == 5)
-				nIndex = 6;
 			if (m_dwID == 5)
 				nIndex = 6;
 			if (m_dwID == 16)

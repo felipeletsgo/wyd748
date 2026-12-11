@@ -124,7 +124,7 @@ int TMSelectCharScene::OnControlEvent(unsigned int idwControlID, unsigned int id
 			m_pMessagePanel->SetVisible(1, 1);
 			return 1;
 		}
-		char* szName = BASE_TransCurse(pEditID->GetText());
+		const char* szName = pEditID->GetText();
 		for (size_t i = 0, length = strlen(szName); i + 1 < length; ++i)
 		{
 			if (szName[i] == -95 && szName[i + 1] == -95)
@@ -268,14 +268,6 @@ int TMSelectCharScene::OnControlEvent(unsigned int idwControlID, unsigned int id
 			m_pMessagePanel->SetVisible(1, 1);
 			return 1;
 		}
-		char* szName = BASE_TransCurse(m_pEditRename->GetText());
-		if (strcmp(m_pEditRename->GetText(), szName))
-		{
-			m_pMessagePanel->SetMessage(g_pMessageStringTable[17], 2000);
-			m_pMessagePanel->SetVisible(1, 1);
-			return 1;
-		}
-
 		const char* buf = m_pEditRename->GetText();
 		for (size_t i = 0; i + 1 < size; i++)
 		{
@@ -534,8 +526,6 @@ int TMSelectCharScene::OnMouseEvent(unsigned int dwFlags, unsigned int wParam, i
 			szCon[2] = (char*)"5";
 			szCon[3] = (char*)"6";
 
-			float fHeight[4]{ 1.8f, 1.6f, 0.80000001f, 0.60000002f };
-
 			auto pStrText = static_cast<SText*>(m_pControlContainer->FindControl(1562u));
 			auto pIntText = static_cast<SText*>(m_pControlContainer->FindControl(1563u));
 			auto pDexText = static_cast<SText*>(m_pControlContainer->FindControl(1564u));
@@ -545,8 +535,6 @@ int TMSelectCharScene::OnMouseEvent(unsigned int dwFlags, unsigned int wParam, i
 			pIntText->SetText(szInt[nIndex], 0);
 			pDexText->SetText(szDex[nIndex], 0);
 			pConText->SetText(szCon[nIndex], 0);
-
-			m_fFocusHeight = fHeight[nIndex];
 
 			LookSampleHuman(nIndex, 1, 0);
 
@@ -651,8 +639,6 @@ int TMSelectCharScene::OnMouseEventWhileSelecting(TMHuman*& pOver)
 	if (pSelChar && pSelChar->IsVisible() == 1)
 		return 1;
 
-	int nSlot = g_pObjectManager->m_cCharacterSlot;
-
 	for (int i = 0; i < 4; ++i)
 	{
 		if (m_pHuman[i])
@@ -683,7 +669,7 @@ int TMSelectCharScene::OnMouseEventWhileSelecting(TMHuman*& pOver)
 					pSoundData->Play(0, 0);
 			}
 
-			m_dwStartSet = g_pTimerManager->GetServerTime();
+			g_pTimerManager->GetServerTime();
 
 			CamAction("UI\\SelCamAction3");
 		}
@@ -705,7 +691,7 @@ int TMSelectCharScene::OnMouseEventWhileSelecting(TMHuman*& pOver)
 				pSoundData->Play(0, 0);
 		}
 
-		m_dwStartRise = g_pTimerManager->GetServerTime();
+		g_pTimerManager->GetServerTime();
 
 		CamAction("UI\\SelCamAction2");
 	}

@@ -360,7 +360,7 @@ func (w *World) executeQuest(s *net.Session, p *Player, m *Mob, quest *model.Que
 		var failure string
 		if r.MagicAdd != 0 {
 			failure = refineQuestWeapon(&p.Char.Equip[6], w.items[p.Char.Equip[6].Index], r)
-		} else if !refineQuestReward(p.Char, r) {
+		} else if !w.refineQuestReward(p.Char, r) {
 			failure = "_WG_Have_Nothing_Equipped_Improve"
 		}
 		if failure != "" {
@@ -515,18 +515,23 @@ func setItemStackAmount(item *model.Item, amount uint32) {
 
 // refineQuestReward refines equipped gear.
 //
-// A negative slot refines everything. It returns false when nothing was
+// A negative slot refines all eligible equipment. It returns false when nothing was
 // refined: rewarding someone without equipment would spend the one-time quest
 // without delivering anything.
-func refineQuestReward(ch *model.Char, r *model.QuestRefine) bool {
+func (w *World) refineQuestReward(ch *model.Char, r *model.QuestRefine) bool {
 	if ch == nil || r == nil {
 		return false
 	}
 	refinar := func(slot int) bool {
-		if ch.Equip[slot].Index == 0 {
+		item := &ch.Equip[slot]
+		if item.Index == 0 {
 			return false
 		}
-		return setItemSanc(&ch.Equip[slot], r.Sanc)
+		def := w.items[item.Index]
+		if refinementLocked(def) || itemAbility(*item, def, "EF_NOSANC") != 0 {
+			return false
+		}
+		return setItemSanc(item, r.Sanc)
 	}
 	if r.Slot >= 0 {
 		return refinar(r.Slot)

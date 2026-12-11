@@ -11,7 +11,6 @@
 namespace mix_help
 {
     constexpr int kRecordLines = 10;
-    constexpr int kHelpRows = kRecordLines - 1;
     constexpr int kMaxRecords = 1500;
     constexpr std::size_t kLineCapacity = 256;
     constexpr std::size_t kTextColumn = 9;
@@ -68,25 +67,28 @@ namespace mix_help
                 if (row == 0)
                 {
                     valid = ParseHeader(line, capacity, name, sizeof(name), index, icon);
-                    applied += valid ? 1 : 0;
                     continue;
                 }
                 if (!valid)
                     continue;
 
+                Record& target = records[index];
+                if (row == 1)
+                {
+                    target.Icon = static_cast<short>(icon);
+                    CopyBounded(target.Name, sizeof(target.Name), name);
+                    ++applied;
+                }
                 char hex[7]{};
                 std::memcpy(hex, line, strnlen(line, 6));
                 sscanf_s(hex, "%x", &color);
                 if (char* end = std::strchr(line, '\n'))
                     *end = '\0';
 
-                Record& target = records[index];
                 if (std::strlen(line) > kTextColumn - 1 &&
                     (line[kTextColumn - 1] == '\t' || line[kTextColumn - 1] == ' '))
                     CopyBounded(target.Help[row - 1], sizeof(target.Help[row - 1]), line + kTextColumn);
                 target.Color[row - 1] = static_cast<short>(color);
-                target.Icon = static_cast<short>(icon);
-                CopyBounded(target.Name, sizeof(target.Name), name);
             }
             if (row == 0)
                 break;

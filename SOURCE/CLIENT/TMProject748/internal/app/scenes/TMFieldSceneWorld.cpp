@@ -41,6 +41,11 @@
 #include "DirShow.h"
 #include "NewApp.h"
 
+namespace
+{
+	constexpr RECT FieldMusicBounds = { 2048, 1792, 2688, 2304 };
+}
+
 void TMFieldScene::UpdateZoneMusic()
 {
 	if (!m_pMyHuman || !m_pGround || !g_pApp || !g_pApp->m_binactive || !g_pApp->m_pBGMManager)
@@ -57,7 +62,7 @@ void TMFieldScene::UpdateZoneMusic()
 	else if (m_pMyHuman->IsInTown())
 	{
 		const int village = BASE_GetVillage(position.x, position.y);
-		track = PtInRect(&rectTownInCastle, position) ? 8 :
+		track = PtInRect(&CastleTownBounds, position) ? 8 :
 			village == 1 ? 3 : village == 3 ? 7 : 1;
 	}
 	else if (tileY < 26)
@@ -69,7 +74,7 @@ void TMFieldScene::UpdateZoneMusic()
 		else if (dungeon == 4 && m_pRemainText && m_pRemainText->IsVisible())
 			track = 5;
 		else
-			track = PtInRect(&g_rectField[0], position) ? 2 : 4;
+			track = PtInRect(&FieldMusicBounds, position) ? 2 : 4;
 	}
 	else if (tileX > 8 && tileX < 16)
 		track = 7;
@@ -152,17 +157,11 @@ void TMFieldScene::SetVisiblePotal(int bShow, int nPos)
 	if (bShow && m_pMyHuman)
 		m_pMyHuman->ClearSkillApproach();
 	pPotalPanel->SetVisible(bShow);
-	char szPotalPos[64]{};
-	sprintf(szPotalPos, "UI\\PotalPos.txt");
-	if (bShow == 1)
-		LoadMsgText2(m_pPotalList, szPotalPos,10 * nPos, 10 * (nPos + 1) - 1);
 	if (bShow == 1 && m_pSkillPanel && m_pSkillPanel->m_bVisible == 1)
 		SetVisibleSkill();
 	if (bShow == 1 && m_pCPanel && m_pCPanel->m_bVisible == 1)
 		SetVisibleCharInfo();
 	if (bShow == 1 && m_pCargoPanel && m_pCargoPanel->m_bVisible == 1)
-		SetVisibleCargo(0);
-	if (bShow == 1 && m_pCargoPanel1 && m_pCargoPanel1->m_bVisible == 1)
 		SetVisibleCargo(0);
 	if (bShow == 1 && m_pAutoTrade && m_pAutoTrade->m_bVisible == 1)
 		SetVisibleAutoTrade(0, 0);
@@ -172,36 +171,15 @@ void TMFieldScene::SetVisiblePotal(int bShow, int nPos)
 		SetVisibleShop(0);
 	if (bShow)
 	{
-		m_pSkillPanel->m_bVisible = 0;
+		if (m_pSkillPanel)
+			m_pSkillPanel->m_bVisible = 0;
 
-		char szStr[128]{};
-		sprintf(szStr, "%s", g_pMessageStringTable[310]);
-		TMScene::LoadMsgText2(m_pPotalList, szPotalPos, 10 * nPos, 10 * (nPos + 1) - 1);
-		switch (nPos)
-		{
-		case 0:
-			sprintf(szStr, "%s", g_pMessageStringTable[310]);
-			break;
-		case 1:
-			sprintf(szStr, "%s", g_pMessageStringTable[311]);
-			break;
-		case 2:
-			sprintf(szStr, "%s", g_pMessageStringTable[312]);
-			break;
-		case 3:
-			sprintf(szStr, "%s", g_pMessageStringTable[313]);
-			break;
-		case 4:
-			sprintf(szStr, "%s", g_pMessageStringTable[314]);
-			break;
-		case 5:
-			sprintf(szStr, "%s", g_pMessageStringTable[315]);
-			break;
-		}
+		LoadMsgText2(m_pPotalList, "UI\\PotalPos.txt", 10 * nPos, 10 * (nPos + 1) - 1);
 
 		if (m_pPotalText)
 		{
-			m_pPotalText->SetText(szStr, 0);
+			const int titleRow = nPos >= 0 && nPos <= 5 ? 310 + nPos : 310;
+			m_pPotalText->SetText(g_pMessageStringTable[titleRow], 0);
 			m_pPotalText->SetTextColor(0xFFFFFFFF);
 		}
 	}
@@ -364,8 +342,6 @@ void TMFieldScene::SetCameraView()
 		pCamera->m_fWantLength = camera_zoom::FieldDefaultDistance;
 		pCamera->m_fCamHeight = 0.33f;
 		g_pDevice->m_bFog = 1;
-		m_pSky->m_bVisible = 0;
-		m_bQuater = 0;
 	}
 	else if (m_nCameraMode == 1)
 	{
@@ -390,8 +366,6 @@ void TMFieldScene::SetCameraView()
 		pCamera->m_fWantLength = 11.0f;
 		pCamera->m_fCamHeight = 0.33f;
 		g_pDevice->m_bFog = 1;
-		m_pSky->m_bVisible = 0;
-		m_bQuater = 0;
 	}
 	else if (m_nCameraMode == 2)
 	{
@@ -402,13 +376,13 @@ void TMFieldScene::SetCameraView()
 		pCamera->m_fCamHeight = 0.33f;
 		pCamera->m_fHorizonAngle = 3.1415927f;
 		g_pDevice->m_bFog = 1;
-		m_pSky->m_bVisible = 0;
-		m_bQuater = 0;
 	}
+	if (m_pSky)
+		m_pSky->m_bVisible = 0;
 
 	auto pBtnCamera = (SButton*)m_pControlContainer->FindControl(308);
 	if (pBtnCamera)
-		pBtnCamera->SetSelected(m_bQuater);
+		pBtnCamera->SetSelected(0);
 }
 
 void TMFieldScene::InitCameraView()
@@ -422,8 +396,8 @@ void TMFieldScene::InitCameraView()
 	pCamera->m_fCamHeight = 0.33000001f;
 	pCamera->m_fHorizonAngle = 0.78539819f;
 	g_pDevice->m_bFog = 1;
-	m_pSky->m_bVisible = 0;
-	m_bQuater = 0;
+	if (m_pSky)
+		m_pSky->m_bVisible = 0;
 	m_bTab = 0;
 	pCamera->EarthQuake(10);
 }
@@ -728,7 +702,7 @@ int TMFieldScene::OnPacketCreateItem(MSG_CreateItem* pMsg)
 		pItem->m_sAuth = 1;
 
 		int nMaskIndex = BASE_GetItemAbility(&pMsg->Item, 34);
-		BASE_UpdateItem2(nMaskIndex, 1, (unsigned char)pMsg->State, pMsg->GridX, pMsg->GridY, (char*)m_HeightMapData,
+		BASE_UpdateItem2(nMaskIndex, pMsg->GridX, pMsg->GridY, (char*)m_HeightMapData,
 			(int)(pItem->m_fAngle / WydToRadian(90)), pMsg->Height, (const char*)m_GateMapData);
 
 		pItem->m_nMaskHeight = static_cast<unsigned char>(pMsg->Height);

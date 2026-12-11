@@ -13,7 +13,8 @@ func generatorReservedForGuildWar(g model.NPCGener) bool {
 	key := strings.ReplaceAll(strings.ToLower(generName(g.Leader)), " ", "")
 	start := g.Segments[0]
 	return (key == "towerofthor" || key == "torredethor") && noatumArena.contains(start.X, start.Y) ||
-		key == "torredethor" && towerWarArena.contains(start.X, start.Y)
+		key == "torredethor" && towerWarArena.contains(start.X, start.Y) ||
+		key == "endlesstower" && start.X == 2507 && start.Y == 1873
 }
 
 func (w *World) generatorReservedForGuildWar(g model.NPCGener) bool {

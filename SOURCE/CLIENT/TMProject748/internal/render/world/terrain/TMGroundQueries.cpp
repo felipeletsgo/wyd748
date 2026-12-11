@@ -12,7 +12,8 @@ WydVECTOR3 TMGround::GetPickPos()
 {
     WydVECTOR3 vPickRayDir;
     WydVECTOR3 vPickRayOrig;
-    g_pDevice->GetPickRayVector(&vPickRayOrig, &vPickRayDir);
+    if (!g_pDevice || !g_pDevice->GetPickRayVector(vPickRayOrig, vPickRayDir))
+        return {0.0f, -10000.0f, 0.0f};
     WydVec3Normalize(&vPickRayDir, &vPickRayDir);
 
     float fU = 0.0f;
@@ -36,12 +37,9 @@ WydVECTOR3 TMGround::GetPickPos()
     const int cameraTilePadding = g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_FIELD
         ? camera_zoom::GroundTilePadding(pCamera->m_fSightLength) : 0;
     int nClipIndex = 25 + cameraTilePadding * 2;
-    int nMinClipIndex = 0;
 
     if(fabsf(g_pObjectManager->m_pCamera->m_fVerticalAngle) > 1.0f)
         nClipIndex = (int)((pCamera->m_fSightLength * 1.5f) + 8.0f);
-
-    nMinClipIndex = nClipIndex / 2;
 
     for (int nY = nCamPosY - nClipIndex / 2; nY < nClipIndex + nCamPosY; ++nY)
     {
@@ -51,11 +49,8 @@ WydVECTOR3 TMGround::GetPickPos()
             {
                 if (nX >= 0 && nX <= 127)
                 {
-                    int nMaskHeight = m_pMaskData[nY][nX];
-                    if (nMaskHeight > 127)
-                        nMaskHeight = 0;
-                    if (nMaskHeight == 127)
-                        nMaskHeight = 400;
+                    const int maskHeight = m_pMaskData[nY][nX];
+                    const int nMaskHeight = maskHeight == 127 ? 400 : maskHeight;
 
                     WydVECTOR3 vertex[4]{};
                     vertex[0] = WydVECTOR3((float)nX + m_vecOffset.x, (float)nMaskHeight * 0.1f, (float)nY + m_vecOffset.y);
@@ -77,8 +72,6 @@ WydVECTOR3 TMGround::GetPickPos()
 
     if (pCamera->m_fVerticalAngle <= 0.2f && g_pCurrentScene->m_bAutoRun != 1)
     {
-        int vPosInX = 0;
-        int vPosInY = 0;
         WydVECTOR3 vTemp;
         WydVECTOR3 vPosTransformed;
 
@@ -109,8 +102,6 @@ WydVECTOR3 TMGround::GetPickPos()
         // The loop ends are exclusive. Tile 63 belongs to this block.
         nMaxX = (std::min)(nMaxX, terrain_tile_samples::kTilesPerSide);
         nMaxY = (std::min)(nMaxY, terrain_tile_samples::kTilesPerSide);
-        nCamPosX /= 2;
-        nCamPosY /= 2;
 
         for (int j = nMinY; j < nMaxY; ++j)
         {
@@ -309,15 +300,20 @@ WydColorValue TMGround::GetColor(TMVector2 vecPosition)
 
 int TMGround::GetTileType(TMVector2 vecPosition)
 {
-    int nX = static_cast<int>(vecPosition.x - m_vecOffset.x);
-    int nY = static_cast<int>(vecPosition.y - m_vecOffset.y);
+    constexpr int tilesPerSide = terrain_tile_samples::kTilesPerSide;
+    constexpr float blockWidth = 2.0f * tilesPerSide;
+    const float x = vecPosition.x - m_vecOffset.x;
+    const float y = vecPosition.y - m_vecOffset.y;
+    if (!(x >= 0.0f && x < blockWidth && y >= 0.0f && y < blockWidth))
+        return 0;
 
+    const int nX = static_cast<int>(x);
+    const int nY = static_cast<int>(y);
     if (m_pVAttrData[nY][nX] == 1)
         return 1;
 
-    int nIndex = m_TileMapData[nX / 2 + (nY / 2 << 6)].wTileIndex + TerrainFrontTextureBase;
-
-    return terrain_walk_type::ForTexture(nIndex);
+    const int tile = nX / 2 + (nY / 2) * tilesPerSide;
+    return terrain_walk_type::ForTexture(m_TileMapData[tile].wTileIndex + TerrainFrontTextureBase);
 }
 
 void TMGround::SetColor(TMVector2 vecPosition, unsigned int dwColor)
@@ -331,28 +327,20 @@ void TMGround::SetColor(TMVector2 vecPosition, unsigned int dwColor)
 
 TMVector3 TMGround::GetNormalInGround(int nX, int nY)
 {
-    TMVector3 vRetNormal(0.0f, 1.0f, 0.0f);
-    TMVector3 vNormal[4]{};
-    TMVector3 vAround[4]{};
+    constexpr int tilesPerSide = terrain_tile_samples::kTilesPerSide;
+    constexpr int lastTile = tilesPerSide - 1;
+    if (nX <= 0 || nX >= lastTile || nY <= 0 || nY >= lastTile)
+        return {0.0f, 1.0f, 0.0f};
 
-    float fCurHeight = (float)m_TileMapData[nX + (nY << 6)].cHeight;
+    const int tile = nX + nY * tilesPerSide;
+    const TMVector3 center{0.0f, static_cast<float>(m_TileMapData[tile].cHeight), 0.0f};
+    const TMVector3 west{-1.0f, static_cast<float>(m_TileMapData[tile - 1].cHeight), 0.0f};
+    const TMVector3 south{0.0f, static_cast<float>(m_TileMapData[tile + tilesPerSide].cHeight), 1.0f};
+    const TMVector3 east{1.0f, static_cast<float>(m_TileMapData[tile + 1].cHeight), 0.0f};
+    const TMVector3 north{0.0f, static_cast<float>(m_TileMapData[tile - tilesPerSide].cHeight), -1.0f};
 
-    if (nX > 0 && nX < 64 && nY > 0 && nY < 64)
-    {
-        vAround[0] = TMVector3(-1.0f, (float)m_TileMapData[nX + (nY << 6) - 1].cHeight, 0.0f);
-        vAround[1] = TMVector3(0.0f, (float)m_TileMapData[nX + ((nY + 1) << 6)].cHeight, 1.0f);
-        vAround[2] = TMVector3(1.0f, (float)m_TileMapData[nX + (nY << 6) + 1].cHeight, 0.0f);
-        vAround[3] = TMVector3(0.0f, (float)m_TileMapData[nX + ((nY - 1) << 6)].cHeight, -1.0f);
-
-        vNormal[0] = ComputeNormalVector(TMVector3(0.0f, fCurHeight, 0.0f), vAround[0], vAround[1]);
-        vNormal[1] = ComputeNormalVector(TMVector3(0.0f, fCurHeight, 0.0f), vAround[1], vAround[2]);
-        vNormal[2] = ComputeNormalVector(TMVector3(0.0f, fCurHeight, 0.0f), vAround[2], vAround[3]);
-        vNormal[3] = ComputeNormalVector(TMVector3(0.0f, fCurHeight, 0.0f), vAround[3], vAround[0]);
-
-        vRetNormal = (vNormal[0] + vNormal[1] + vNormal[2] + vNormal[3]) / 4.0f;
-    }
-
-    return vRetNormal;
+    return (ComputeNormalVector(center, west, south) + ComputeNormalVector(center, south, east) +
+        ComputeNormalVector(center, east, north) + ComputeNormalVector(center, north, west)) / 4.0f;
 }
 
 int TMGround::IsInWater(TMVector2 vecPosition, float fHeight, float* pfWaterHeight)

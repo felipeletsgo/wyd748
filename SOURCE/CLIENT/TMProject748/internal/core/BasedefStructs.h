@@ -120,62 +120,10 @@ static_assert(offsetof(STRUCT_AFFECT, Value) == kUpdateAffectValueOffset,
 static_assert(offsetof(STRUCT_AFFECT, Time) == kUpdateAffectTimeOffset,
 	"TMProject748 affect Time offset changed");
 
-struct STRUCT_MYBONUSEFFECT
-{
-	char cEffect;
-	char cValue;
-	short sValue;
-};
-
-struct STRUCT_MYITEM
-{
-	short sIndex;
-	STRUCT_MYBONUSEFFECT stEffect[3];
-};
-
-struct STRUCT_NEEDITEM
-{
-	int Access;
-	int dINDEX;
-};
-
 struct STRUCT_POSITION
 {
 	int X;
 	int Y;
-};
-
-struct STRUCT_RESULT_ITEMLIST
-{
-	unsigned int dNPCHead;
-	STRUCT_POSITION pxy;
-	STRUCT_MYITEM stItemInfor;
-	unsigned short sMSG;
-	STRUCT_NEEDITEM dNeedItemList[8];
-	unsigned int dCost;
-	char stSameList[20][128];
-};
-
-struct STRUCT_OPTION
-{
-	unsigned int dClass[2];
-	unsigned int dPOS[2];
-};
-
-struct STRUCT_NEED_ITEMLIST
-{
-	int Textnum;
-	unsigned int dVolume;
-	STRUCT_MYITEM stGridItem;
-	unsigned int dListIndexArry[6];
-	STRUCT_OPTION stOption;
-};
-
-struct STRUCT_REFER
-{
-	unsigned int dindex;
-	unsigned int dHavevolume;
-	int bItemListrefer;
 };
 
 struct STRUCT_MIXHELP
@@ -184,12 +132,6 @@ struct STRUCT_MIXHELP
 	short Icon;
 	char Help[9][128];
 	char Name[128];
-};
-
-struct STRUCT_MISSIONITEM
-{
-	unsigned int dHavevolume;
-	unsigned int dNeedvolume[2];
 };
 
 // Runtime catalog effect. The 7.48 ItemList.bin stores 16-bit values; the
@@ -305,77 +247,6 @@ struct STRUCT_TOTOLIST
 	char szTeamB[32];
 };
 
-struct STRUCT_LOTTO
-{
-	short sIndex;
-	char Num[6];
-};
-
-struct STRUCT_M_CHECK
-{
-	int Type;
-	int Parm1;
-	int Parm2;
-};
-
-struct STRUCT_GUILDLIST
-{
-	int GuildIndex;
-	char GuildName[4][12];
-	char GCount;
-	char Citizen;
-	char Mandle;
-	unsigned int Fame;
-};
-
-struct STRUCT_TREASURE
-{
-	short Source;
-	STRUCT_ITEM Target[5];
-	short Rate[5];
-};
-
-struct STRUCT_TOTODATA
-{
-	int index;
-	int A_Score;
-	int B_Score;
-	unsigned int A_BuyCount;
-	unsigned int B_BuyCount;
-	unsigned int C_BuyCount;
-	int towshare;
-};
-
-struct STRUCT_ACCOUNT
-{
-	char AccountName[16];
-	char AccountPass[12];
-
-	char ItemPassWord[16];
-
-	char RealName[24];
-	unsigned int SSN1;
-	unsigned int SSN2;
-	char Temp[102];
-	STRUCT_AFFECT Affect[2];
-	unsigned int AccountIndex;
-	unsigned int AccountLastConnectTime;
-
-	unsigned short GameServer;
-	unsigned short Rsv;
-};
-
-struct STRUCT_ACCOUNTFILE
-{
-	STRUCT_ACCOUNT Account;
-	STRUCT_MOB Char[4];
-	STRUCT_ITEM Cargo[MAX_CARGO];
-	int Coin;
-	char ShortSkill[4][16];
-	STRUCT_EXT1 Ext1[4];
-	STRUCT_EXT2 Ext2[4];
-};
-
 struct STRUCT_REQ
 {
 	bool Class;
@@ -385,97 +256,11 @@ struct STRUCT_REQ
 	bool Int;
 	bool Con;
 };
-struct LojaDonate
-{
-	int type;
-	int page;
-	STRUCT_ITEM item;
-	int price;
-	int stuck;
-	int slot;
-
-	LojaDonate(int type, int page, STRUCT_ITEM item, int price, int stuck, int slot)
-	{
-		this->type = type;
-		this->page = page;
-		memcpy_s(&this->item, sizeof(STRUCT_ITEM), &item, sizeof(STRUCT_ITEM));
-		this->price = price;
-		this->stuck = stuck;
-		this->slot = slot;
-	}
-};
-
-struct LojaDonateInfor
-{
-	int Type;
-
-	int Page;
-
-	int Slot;
-};
-
-struct STRUCT_LEVSENDITEM
-{
-	int lev;
-	STRUCT_ITEM item[4][2];
-};
-
-struct STRUCT_RANDOMQUIZ
-{
-	char Question[128];
-	char Answer[4][32];
-};
-
 struct
 	STRUCT_ITEMHELP
 {
 	int Color[9];
 	char Help[9][128];
-};
-
-struct STRUCT_COMBINE
-{
-	int Target;
-	int Source[8];
-	int Refine[8];
-};
-
-struct STRUCT_BEASTBONUS
-{
-	int Int_Damage;
-	int Spe_Damage;
-	int Int_Ac;
-	int Spe_Ac;
-	int Int_Hp;
-	int Spe_Hp;
-	int Int_Run;
-	int Spe_Run;
-	int Int_Attack;
-	int Spe_Attack;
-	int Int_Critical;
-	int Spe_Critical;
-	int Int_Resist;
-	int Spe_Regist;
-	int Int_Delay;
-	int Spe_Delay;
-	int SancLevel;
-};
-
-struct STRUCT_EXT
-{
-	int Data[8];
-	STRUCT_AFFECT Affect[12];
-	char Quest[32];
-};
-
-struct STRUCT_MISSION
-{
-	int Arrival;
-	STRUCT_ITEM cItem[8];
-	STRUCT_ITEM rItem[10];
-	STRUCT_M_CHECK Item[8][10];
-	STRUCT_M_CHECK Condition[10];
-	STRUCT_M_CHECK Reward[10];
 };
 
 struct STRUCT_GUILDZONE
@@ -500,65 +285,4 @@ struct STRUCT_GUILDZONE
 	int Tax;
 	int ChargeClan;
 	int ChargeCount;
-};
-
-struct STRUCT_ACCOUNT_NEW
-{
-	char AccountName[16];
-	char AccountPass[12];
-	char RealName[24];
-	unsigned int SSN1;
-	unsigned int SSN2;
-	char Temp[102];
-	STRUCT_AFFECT Affect[2];
-	unsigned int AccountIndex;
-	unsigned int AccountLastConnectTime;
-	char ItemPassWord[16];
-	unsigned short GameServer;
-	unsigned short Rsv;
-};
-
-struct STRUCT_SAME
-{
-	short dINDEX[8];
-	unsigned int dAttribute;
-};
-
-struct STRUCT_RARE
-{
-	int MonsterFace;
-	int DropRate;
-	STRUCT_ITEM item;
-	int Count;
-};
-
-struct STRUCT_ADMINGUILDITEM
-{
-	int lev;
-	int kind;
-	STRUCT_ITEM item;
-};
-
-struct STRUCT_ACCOUNTFILE_NEW
-{
-	STRUCT_ACCOUNT_NEW Account;
-	STRUCT_MOB Char[4];
-	STRUCT_ITEM Cargo[MAX_CARGO];
-	int Coin;
-	char ShortSkill[4][16];
-	STRUCT_EXT1 Ext1[4];
-	STRUCT_EXT2 Ext2[4];
-};
-
-struct STRUCT_RUNEQUESTZONE
-{
-	int StartX;
-	int StartY;
-	int iLeader;
-	int Type;
-};
-
-struct STRUCT_AUTOKICK
-{
-	char route[4][128];
 };

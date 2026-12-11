@@ -7,12 +7,12 @@
 
 TMCannon::TMCannon() 
 	: TMItem(),
-	m_vecBasePosition{}
+	m_vecBasePosition{},
+	m_fSinF(-1.0f), m_fCosF(0.0f)
 {
 	m_dwLastFireTime = 0;
 	m_fCannonHeight = 1.9f;
 	m_fCannonLen = 1.0f;
-	m_cAutoFire = 0;
 	m_cFire = 0;
 }
 
@@ -26,8 +26,7 @@ int TMCannon::FrameMove(unsigned int dwServerTime)
     const unsigned int elapsed = now - m_dwLastFireTime;
     const unsigned int variation = static_cast<unsigned int>(m_vecBasePosition.y) % 3 % 2;
     constexpr unsigned int recoilMs = 500;
-    const bool fire = (m_cFire || (g_bCastleWar2 && m_cAutoFire)) &&
-        elapsed > recoilMs * variation + 5000 * m_cAutoFire;
+    const bool fire = m_cFire && elapsed > recoilMs * variation;
 
     m_vecPosition = m_vecBasePosition;
     if (!fire && elapsed < recoilMs)
@@ -95,8 +94,6 @@ int TMCannon::FrameMove(unsigned int dwServerTime)
                     pBill2->m_fParticleV = 0.0099999998f;
                     pBill2->m_fParticleH = 1.1f;
                     pBill2->m_nParticleType = 11;
-                    if (g_pDevice->m_bSavage == 1 || g_pDevice->m_bIntel == 1)
-                        pBill2->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
                     pBill2->SetColor(0xFFFFFFFF);
                     g_pCurrentScene->m_pEffectContainer->AddChild(pBill2);
                 }

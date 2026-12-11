@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -18,11 +20,49 @@ func LoadNPCGener(path string) ([]model.NPCGener, error) {
 	return loadNPCGener(path, false)
 }
 
-// LoadChannelNPCGener preserves source records but disables routes outside the
-// installed terrain. Disabled records retain their original index and values.
-// The caller must report these reservations; coordinates are never relocated.
+var publicGeneratorArea = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+
+// LoadChannelNPCGener loads the base population and the listed public areas.
+// A standalone file works without an area manifest. Disabled records keep
+// their position in the full list and preserve the source coordinates.
 func LoadChannelNPCGener(path string) ([]model.NPCGener, error) {
-	return loadNPCGener(path, true)
+	generators, err := loadNPCGener(path, true)
+	if err != nil || filepath.Base(path) != "NPCGener.txt" {
+		return generators, err
+	}
+	areaRoot := filepath.Join(filepath.Dir(path), "areas")
+	manifestPath := filepath.Join(areaRoot, "index.txt")
+	manifest, err := os.ReadFile(manifestPath)
+	if os.IsNotExist(err) {
+		return generators, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read public generator area index: %w", err)
+	}
+	seen := make(map[string]struct{})
+	for i, line := range strings.Split(string(manifest), "\n") {
+		area := strings.TrimSpace(line)
+		if area == "" || strings.HasPrefix(area, "#") {
+			continue
+		}
+		if !publicGeneratorArea.MatchString(area) {
+			return nil, fmt.Errorf("%s:%d: invalid public generator area %q", manifestPath, i+1, area)
+		}
+		if _, duplicate := seen[area]; duplicate {
+			return nil, fmt.Errorf("%s:%d: duplicate public generator area %q", manifestPath, i+1, area)
+		}
+		seen[area] = struct{}{}
+		areaPath := filepath.Join(areaRoot, area, "NPCGener.txt")
+		groups, err := loadNPCGener(areaPath, true)
+		if err != nil {
+			return nil, fmt.Errorf("load public generator area %s: %w", areaPath, err)
+		}
+		for j := range groups {
+			groups[j].Index = len(generators) + j
+		}
+		generators = append(generators, groups...)
+	}
+	return generators, nil
 }
 
 func loadNPCGener(path string, disableOutsideTerrain bool) ([]model.NPCGener, error) {

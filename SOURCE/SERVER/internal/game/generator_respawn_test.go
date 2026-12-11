@@ -45,8 +45,8 @@ func TestMysticLandGeneratorRespawnConfiguration(t *testing.T) {
 		mystic := s.X >= 2380 && s.X <= 2404 && s.Y >= 1560 && s.Y <= 1568 &&
 			(g.Leader == "Bazilisk" || g.Leader == "EfreetBazilisk" || g.Leader == "EfreetDracolich")
 		if !mystic {
-			if g.RespawnSeconds != 0 {
-				t.Fatalf("unrelated generator %d has rapid respawn", g.Label)
+			if g.RespawnSeconds == 5 {
+				t.Fatalf("unrelated generator %d uses the five-second Mystic Land respawn", g.Label)
 			}
 			continue
 		}

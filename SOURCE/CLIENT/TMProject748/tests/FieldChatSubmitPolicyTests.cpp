@@ -134,11 +134,22 @@ int RunFieldChatSubmitPolicyTests(int& checks)
         for (unsigned int b : times)
             for (unsigned int now : times) {
                 unsigned int expected[4]{a, b, a ^ b, b + 7u};
-                unsigned int actual[4]{a, b, a ^ b, b + 7u};
-                const bool legacy = LegacyFlood(expected, now);
-                check(chat_submit::RecordSubmission(actual, now) == legacy, "flood decision matches legacy");
-                check(std::memcmp(actual, expected, sizeof(actual)) == 0, "flood history rotation matches legacy");
+                chat_submit::FloodHistory actual;
+                for (const auto seed : {expected[3], expected[2], expected[1], expected[0]})
+                    actual.Record(seed);
+                for (unsigned int next : {now, now + 1, now + 5, now + 4000})
+                    check(actual.Record(next) == LegacyFlood(expected, next), "filled flood history matches the legacy window");
             }
+
+    chat_submit::FloodHistory fresh;
+    for (unsigned int tick = 0; tick < 4; ++tick)
+        check(!fresh.Record(tick), "an empty slot cannot reject an early submission");
+    check(fresh.Record(3999), "a real submission at zero counts inside the window");
+    check(!fresh.Record(4001), "the exact four-second boundary allows the submission");
+    chat_submit::FloodHistory wrapped;
+    for (const unsigned int tick : {0xFFFFFFFEu, 0xFFFFFFFFu, 0u, 1u})
+        check(!wrapped.Record(tick), "empty history allows four submissions across wrap");
+    check(wrapped.Record(2), "a full history counts submissions across clock wrap");
 
     // Recall histories for both widths: first use, repeat, new entry and shifts.
     const char* entries[]{"hello", "hello", "world", "", "x", "world", "a much longer line"};
@@ -181,19 +192,11 @@ int RunFieldChatSubmitPolicyTests(int& checks)
                 route.startIndex == legacy.start, "prefix route matches legacy switch");
         }
 
-    // Relocation aliases are checked before truncation.
+    // Relocation aliases are checked before preparing the whisper.
     for (const char* name : {"relo", "Relocate", "relocate", "teleport-x"})
         check(chat_submit::IsRelocate(name, "teleport-x"), "relocation aliases");
     for (const char* name : {"Relo", "relo ", "RELOCATE", ""})
         check(!chat_submit::IsRelocate(name, "teleport-x"), "relocation rejects near matches");
-
-    // Truncation keeps names under sixteen bytes and cuts longer ones to fourteen.
-    for (std::size_t length = 0; length < 40; ++length) {
-        char name[128]{};
-        std::memset(name, 'n', length);
-        chat_submit::TruncateCommandName(name);
-        check(std::strlen(name) == (length >= 16 ? 14u : length), "command name truncation");
-    }
 
     // Command routing over literals, table names and their collisions.
     const chat_submit::CommandNames names{kTable[0], kTable[1], kTable[2], kTable[3],

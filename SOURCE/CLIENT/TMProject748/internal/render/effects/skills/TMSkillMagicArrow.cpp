@@ -12,9 +12,6 @@
 TMSkillMagicArrow::TMSkillMagicArrow(TMVector3 vecStart, TMVector3 vecTarget, int nType, TMObject* pOwner)
 	: TMEffect()
 {
-	m_vecStartPos = TMVector3{};
-	m_vecTargetPos = TMVector3{};
-
 	m_vecStartPos = vecStart;
 	m_vecPosition = vecStart;
 	m_vecTargetPos = vecTarget;
@@ -227,7 +224,8 @@ int TMSkillMagicArrow::FrameMove(unsigned int dwServerTime)
 	else
 		m_pEffectMesh->m_nTextureIndex = dwServerTime % 240 / 40 + 20;
 
-	m_fProgress = static_cast<float>(static_cast<int>(dwServerTime - m_dwStartTime)) / static_cast<float>(m_dwLifeTime);
+	m_fProgress = static_cast<float>(effect_timing::ClampedAge(dwServerTime, m_dwStartTime)) /
+		static_cast<float>(m_dwLifeTime);
 
 	if (m_fProgress > 0.30f && m_pOwner)
 		m_pOwner = nullptr;
@@ -245,23 +243,23 @@ int TMSkillMagicArrow::FrameMove(unsigned int dwServerTime)
 	if (m_fProgress < 1.0f)
 	{
 		m_vecPosition = (m_vecStartPos * (1.0f - m_fProgress)) + (m_vecTargetPos * m_fProgress);
-		// Update every projectile each frame. Only particle emission is throttled;
-		// sharing its timer must not leave a Phoenix mesh at the world origin.
-		m_pEffectMesh->m_fAngle = m_fAngle;
-		m_pEffectMesh->m_vecPosition = m_vecPosition;
-		m_pEffectMesh->FrameMove(dwServerTime);
-
 		if (m_nType == 3)
 		{
 			float fSin = sinf(m_fProgress * 4.0f * WydToRadian(180));
 			m_vecPosition.x = m_vecPosition.x + fSin;
 		}
 
+		// Update the mesh once with its final pose, independent of trail emission.
+		m_pEffectMesh->m_fAngle = (m_nType == 3 || m_nType == 4) ?
+			m_fAngle + WydToRadian(180) : m_fAngle;
+		m_pEffectMesh->m_vecPosition = m_vecPosition;
+		m_pEffectMesh->FrameMove(dwServerTime);
+
 		if (m_pLightMap)
 			m_pLightMap->SetPosition({ m_vecPosition.x, m_vecPosition.z });
 
 		if (m_nType != 3 && m_nType != 4 &&
-			effect_timing::IntervalElapsed(dwServerTime, m_lastTrailTime, 30))
+			effect_timing::EmissionDue(dwServerTime, m_dwStartTime, m_lastTrailTime, 30))
 		{
 			if (!m_nType)
 			{
@@ -301,21 +299,7 @@ int TMSkillMagicArrow::FrameMove(unsigned int dwServerTime)
 					g_pCurrentScene->m_pEffectContainer->AddChild(pFire);
 			}
 
-			if (m_pEffectMesh)
-			{
-				m_pEffectMesh->m_fAngle = m_fAngle;
-				m_pEffectMesh->m_vecPosition = m_vecPosition;
-				m_pEffectMesh->FrameMove(dwServerTime);
-			}
-
 			m_lastTrailTime = dwServerTime;
-		}
-
-		if ((m_nType == 3 || m_nType == 4) && m_pEffectMesh)
-		{
-			m_pEffectMesh->m_fAngle = m_fAngle + WydToRadian(180);
-			m_pEffectMesh->m_vecPosition = m_vecPosition;
-			m_pEffectMesh->FrameMove(dwServerTime);
 		}
 	}
 	else

@@ -24,13 +24,10 @@ public:
 	virtual int IsVisible();
 	virtual int IsInTown();
 	virtual int IsInPKZone();
-	virtual int IsInCastleZone();
 	virtual int IsInCastleZone2();
-	virtual int IsChannelWarZone(int nPositionX, int nPositionY);
 	virtual int IsInHouse();
 	virtual int IsInView();
 	virtual int RegisterMask(TMGround* pGround, float fX, float fY);
-	virtual void Save(FILE* fp);
 	virtual int IsMouseOver();
 	virtual int isVisualKey();
 	virtual int isCamPos();

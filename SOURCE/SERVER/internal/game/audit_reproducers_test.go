@@ -224,7 +224,7 @@ func TestReproEmptyNonNilInstanceKeysTriggersWholeAggregateQuarantineAndShutdown
 		}
 	})
 
-	t.Run("queueCriticalInstanceExit_empty_non_nil_instanceKeys", func(t *testing.T) {
+	t.Run("commitInstanceExit_empty_non_nil_instanceKeys", func(t *testing.T) {
 		w, p, _ := handlerTestWorld(t)
 		w.criticalAccountContainment = true
 		claimCriticalTestPlayers(t, w, p)
@@ -247,7 +247,7 @@ func TestReproEmptyNonNilInstanceKeysTriggersWholeAggregateQuarantineAndShutdown
 		q := newCriticalTestQueue(t, &criticalInstanceRowsTestStore{&criticalInstanceAtomicTestStore{&criticalInstanceTestStore{base}}}, 1, 4)
 		w.criticalWrites = newCriticalPersistenceOwner(q)
 
-		w.queueCriticalInstanceExit("expired-room", inst)
+		w.commitInstanceExit("expired-room", inst)
 		proposal := awaitCriticalWrite(t, base.entered)
 		if len(proposal.instanceKeys) != 1 || proposal.instanceKeys[0].RuntimeID != "expired-room" {
 			t.Fatalf("expected keyed exit for expired-room, got %+v", proposal.instanceKeys)
@@ -258,7 +258,7 @@ func TestReproEmptyNonNilInstanceKeysTriggersWholeAggregateQuarantineAndShutdown
 		w.processCriticalCompletions(1)
 
 		if w.criticalInstanceWholeReserved() || !w.criticalInstanceRuntimeReserved("expired-room") {
-			t.Fatalf("queueCriticalInstanceExit failed to scope quarantine to expired-room: failedInstances=%d failedInstanceKeys=%v",
+			t.Fatalf("instance exit failed to scope quarantine to expired-room: failedInstances=%d failedInstanceKeys=%v",
 				q.failedInstances, q.failedInstanceKeys)
 		}
 	})
@@ -804,7 +804,6 @@ func TestReproKickControlReceiptsPermanentCapacityLockoutAfter25Hours(t *testing
 		t.Fatalf("kickReceipts returned operation_capacity 25h later: len=%d", len(w.kickReceipts))
 	}
 }
-
 
 func TestAuditP112CombatAffectsScoreBossShieldAndVisibilityBackpressure(t *testing.T) {
 	// 1. restorePlayerHP / restorePlayerMP prevent uint32 addition wrap.

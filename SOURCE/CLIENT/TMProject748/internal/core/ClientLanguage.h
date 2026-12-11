@@ -2,7 +2,6 @@
 
 #include <windows.h>
 #include <algorithm>
-#include <fstream>
 #include <iterator>
 #include <string>
 #include <string_view>
@@ -80,9 +79,11 @@ inline std::string Normalize(std::string path)
 
 inline std::string Resolve(const char* path, Language language)
 {
-    if (!path || !IsTextResource(Normalize(path)))
-        return path ? path : "";
+    if (!path)
+        return "";
     const std::string relative = Normalize(path);
+    if (!IsTextResource(relative))
+        return path;
     if (language == Language::Portuguese) {
         const std::string localized = "PT/" + relative;
         const DWORD attributes = GetFileAttributesA(localized.c_str());

@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"wydgo/internal/data"
 	"wydgo/internal/model"
 )
 
@@ -195,30 +196,41 @@ func TestKefraDefeatAtTheFameLimitKeepsTheGuildWithoutOverflow(t *testing.T) {
 
 func TestKefraGeneratorWaitsForTheWeeklyReset(t *testing.T) {
 	w, _, alpha, _, clock, kefra := kefraTestWorld(t)
-	def := *kefra.Def
-	g := &generState{def: model.NPCGener{Index: 3856, MaxNumMob: 1,
-		Segments: [model.MaxGenerSegments]model.GenerSegment{{X: 2372, Y: 3932}}},
-		leader: &def, follower: &def}
+	geners, err := data.LoadChannelNPCGener("../../data/spawns/NPCGener.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, gener := range geners {
+		if gener.Enabled && gener.Leader == kefraBossName {
+			w.generators = append(w.generators, generState{def: gener, leader: kefra.Def, follower: kefra.Def})
+		}
+	}
+	if len(w.generators) != 1 {
+		t.Fatalf("got %d public Kefra generators, want 1", len(w.generators))
+	}
+	g := &w.generators[0]
 	w.onKefraKilled(alpha, kefra)
+	w.removeMobInstance(kefra)
+	w.scheduleGenerator(g, clock.Now())
 
-	w.spawnGroup(g)
+	clock.Advance(time.Duration(g.def.MinuteGenerate) * npcGenerMinute)
+	w.tick()
 	if g.current != 0 {
 		t.Fatal("defeated Kefra respawned through his generator")
 	}
-	clock.Advance(14*time.Hour + 59*time.Minute) // Tuesday 11:59
-	w.tickKefra(clock.Now())
-	w.spawnGroup(g)
+	reset := kefraResetAt(w.guilds.Wars.Kefra.DefeatedAt, w.kefraLocation())
+	clock.Advance(reset.Add(-time.Minute).Sub(clock.Now()))
+	w.tick()
 	if !w.kefraDefeated() || g.current != 0 {
 		t.Fatal("Kefra returned before Tuesday noon")
 	}
 	clock.Advance(time.Minute)
-	w.tickKefra(clock.Now())
+	w.tick()
 	if w.kefraDefeated() || w.guilds.Wars.Kefra != (model.KefraState{}) {
 		t.Fatalf("weekly reset did not restore Kefra: %+v", w.guilds.Wars.Kefra)
 	}
-	w.spawnGroup(g)
 	if g.current != 1 {
-		t.Fatal("Kefra did not respawn after the reset")
+		t.Fatalf("got %d live Kefras after the reset, want 1", g.current)
 	}
 	alpha.X, alpha.Y = 2366, 3925
 	alpha.Char.X, alpha.Char.Y = alpha.X, alpha.Y

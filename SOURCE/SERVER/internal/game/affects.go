@@ -564,10 +564,8 @@ func (w *World) applySupportSkillToTargets(p *Player, targets []*Player, skill m
 						clearPublishedPlayerMove(target)
 						target.X, target.Y = nx, ny
 						target.Char.X, target.Char.Y = target.X, target.Y
-						w.refreshPlayerVisibility(target)
-						w.sendToPlayerView(target, func() []byte {
-							return wire.ActionStop(target.ID, target.X, target.Y)
-						})
+						w.refreshPlayerWarpVisibility(target)
+						w.publishPlayerWarp(target)
 					}
 				}
 				applied = true
@@ -598,10 +596,8 @@ func (w *World) applySupportSkillToTargets(p *Player, targets []*Player, skill m
 					clearPublishedPlayerMove(target)
 					target.X, target.Y = nx, ny
 					target.Char.X, target.Char.Y = target.X, target.Y
-					w.refreshPlayerVisibility(target)
-					w.sendToPlayerView(target, func() []byte {
-						return wire.ActionStop(target.ID, target.X, target.Y)
-					})
+					w.refreshPlayerWarpVisibility(target)
+					w.publishPlayerWarp(target)
 				}
 			}
 			applied = true

@@ -1,5 +1,6 @@
 {
   "name": "Giant_Krill",
+  "displayName": "Krill Gigante",
   "tipo": "monstro",
   "equip": {
     "rosto": {
@@ -51,7 +52,7 @@
       "index": 0
     }
   },
-  "expReward": 8000,
+  "expReward": 2500,
   "score": {
     "version": 2,
     "level": 23,

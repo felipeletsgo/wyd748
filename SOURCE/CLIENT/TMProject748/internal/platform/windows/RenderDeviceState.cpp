@@ -1,7 +1,8 @@
 #include "pch.h"
 #include "LightingProfile.h"
 #include "ClientSettings.h"
-#include "NativeInventoryLighting.h"
+#include <cmath>
+#include <cstdint>
 #include <cstring>
 // RenderDevice split by responsibility; device lifecycle stays in RenderDevice.cpp.
 #include "RenderDevice.h"
@@ -9,6 +10,7 @@
 #include "TMFieldScene.h"
 #include "TMCamera.h"
 #include "../../render/d3d11/FrameRenderer11.h"
+#include "../../render/d3d11/LegacyDrawState11.h"
 
 void RenderDevice::SetRenderState(D3DRENDERSTATETYPE State, DWORD Value)
 {
@@ -16,6 +18,18 @@ void RenderDevice::SetRenderState(D3DRENDERSTATETYPE State, DWORD Value)
 		m_dwRenderStateList[State] = Value;
 }
 
+textured_draw11::SkinPassState RenderDevice::InheritSkinPass(bool forceBlend) const
+{
+	using textured_draw11::Depth;
+	const auto& state = m_dwRenderStateList;
+	return {
+		legacy_draw_state11::SkinBlend(state, forceBlend),
+		state[D3DRS_ZENABLE] == D3DZB_FALSE ? Depth::Disabled :
+			state[D3DRS_ZWRITEENABLE] == TRUE ? Depth::Write : Depth::Read,
+		static_cast<std::uint8_t>(state[D3DRS_ALPHAREF]),
+		state[D3DRS_ALPHAFUNC] != D3DCMP_ALWAYS
+	};
+}
 
 int RenderDevice::InitializeRenderingState()
 {
@@ -29,36 +43,22 @@ int RenderDevice::SetRenderStateBlock(int nIndex)
 {
 	if (nIndex == 1)
 	{
-		constexpr bool inventoryLighting = false;
-		if (inventoryLighting)
-		{
-			native_inventory_lighting::Prepare(m_light);
-		}
-		else
-		{
-			m_light[0].Diffuse = m_colorLight;
-			m_light[0].Specular = m_colorLight;
-			m_light[1].Diffuse = m_colorBackLight;
-			m_light[1].Specular = m_colorBackLight;
+		m_light[0].Diffuse = m_colorLight;
+		m_light[0].Specular = m_colorLight;
+		m_light[1].Diffuse = m_colorBackLight;
+		m_light[1].Specular = m_colorBackLight;
 
-			if (g_pCurrentScene && g_pCurrentScene->GetSceneType() == ESCENE_TYPE::ESCENE_FIELD &&
-				static_cast<TMFieldScene*>(g_pCurrentScene)->m_berielAura.Active())
-			{
-				m_light[0].Diffuse = {};
-				m_light[0].Specular = {};
-			}
+		if (g_pCurrentScene && g_pCurrentScene->GetSceneType() == ESCENE_TYPE::ESCENE_FIELD &&
+			static_cast<TMFieldScene*>(g_pCurrentScene)->m_berielAura.Active())
+		{
+			m_light[0].Diffuse = {};
+			m_light[0].Specular = {};
 		}
+
 		m_light[0].Direction = WydVECTOR3(1.0f, -1.0f, -1.0f);
 		m_light[1].Direction = WydVECTOR3(0.0f, 0.0f, 1.0f);
 
-
-
-		if (inventoryLighting)
-		{
-			SetRenderState(D3DRS_ALPHAREF, native_inventory_lighting::AlphaReference(m_dwBitCount));
-			SetRenderState(D3DRS_CLIPPING, 0);
-		}
-		else if (g_pDevice->m_iVGAID == 1)
+		if (g_pDevice->m_iVGAID == 1)
 		{
 			if (g_pDevice->m_dwBitCount == 32)
 				SetRenderState(D3DRS_ALPHAREF, 0xFF000000);
@@ -77,21 +77,14 @@ int RenderDevice::SetRenderStateBlock(int nIndex)
 		SetRenderState(D3DRS_ALPHABLENDENABLE, 1);
 		SetRenderState(D3DRS_ALPHATESTENABLE, 1);
 		SetRenderState(D3DRS_ALPHAFUNC, 7);
-		SetRenderState(D3DRS_AMBIENT, inventoryLighting ? native_inventory_lighting::Ambient : g_LightingProfile.AmbientColor());
+		SetRenderState(D3DRS_AMBIENT, g_LightingProfile.AmbientColor());
 		SetRenderState(D3DRS_ZENABLE, 1);
-		SetRenderState(D3DRS_ZFUNC, 4);
 		SetRenderState(D3DRS_ZWRITEENABLE, 1);
 		SetRenderState(D3DRS_LIGHTING, 1);
-		SetRenderState(D3DRS_SPECULARENABLE, 0);
 		SetRenderState(D3DRS_CULLMODE, D3DCULL_CCW);
-		SetRenderState(D3DRS_SHADEMODE, 2);
-		SetRenderState(D3DRS_COLORVERTEX, 1);
-		SetRenderState(D3DRS_NORMALIZENORMALS, 1);
-		SetRenderState(D3DRS_DITHERENABLE, 1);
 		SetRenderState(D3DRS_SRCBLEND, 2);
 		SetRenderState(D3DRS_DESTBLEND, 6);
 		SetRenderState(D3DRS_FOGENABLE, m_bFog);
-		SetRenderState(D3DRS_RANGEFOGENABLE, 0);
 
 		m_dwActualClearColor = m_dwClearColor;
 		const float sightLength = g_pApp->m_pObjectManager->m_pCamera->m_fSightLength;
@@ -100,7 +93,6 @@ int RenderDevice::SetRenderStateBlock(int nIndex)
 
 		m_sceneFog = {m_dwClearColor, fogStart, fogEnd};
 		SetRenderState(D3DRS_DIFFUSEMATERIALSOURCE, 1);
-		SetRenderState(D3DRS_SPECULARMATERIALSOURCE, inventoryLighting ? 2 : 1);
 		// World textures use anisotropic filtering when ClientSettings enables it.
 		m_worldAnisotropy = EffectiveAnisotropy(g_ClientSettings.anisotropy, D3D11_REQ_MAXANISOTROPY, true);
 	}
@@ -154,21 +146,35 @@ int RenderDevice::SetMatrixForUI()
 	return 1;
 }
 
-void RenderDevice::GetPickRayVector(WydVECTOR3* pRickRayOrig, WydVECTOR3* pPickRayDir)
+bool RenderDevice::GetPickRayVector(WydVECTOR3& origin, WydVECTOR3& direction) const
 {
-	WydVECTOR3 v;
-	v.x = (((2.0f * g_pCursor->m_nPosX) / (float)(m_dwScreenWidth - m_nWidthShift)) - 1.0f) / m_matProj.m[0][0];
-	v.y = -(((2.0f * g_pCursor->m_nPosY) / (float)(m_dwScreenHeight - m_nHeightShift)) - 1.0f) / m_matProj.m[1][1];
-	v.z = 1.0f;
+	const auto width = static_cast<std::int64_t>(m_dwScreenWidth) - m_nWidthShift;
+	const auto height = static_cast<std::int64_t>(m_dwScreenHeight) - m_nHeightShift;
+	const float projectionX = m_matProj.m[0][0];
+	const float projectionY = m_matProj.m[1][1];
+	if (!g_pCursor || width <= 0 || height <= 0 || projectionX == 0.0f || projectionY == 0.0f ||
+		!std::isfinite(projectionX) || !std::isfinite(projectionY))
+		return false;
 
-	WydMATRIX matViewInv;
-	WydMatrixInverse(&matViewInv, 0, &m_matView);
+	WydMATRIX inverse;
+	if (!WydMatrixInverse(&inverse, nullptr, &m_matView))
+		return false;
 
-	pPickRayDir->x = (float)((v.x * matViewInv.m[0][0]) + (v.y * matViewInv.m[1][0]) + (v.z * matViewInv.m[2][0]));
-	pPickRayDir->y = (float)((v.x * matViewInv.m[0][1]) + (v.y * matViewInv.m[1][1]) + (v.z * matViewInv.m[2][1]));
-	pPickRayDir->z = (float)((v.x * matViewInv.m[0][2]) + (v.y * matViewInv.m[1][2]) + (v.z * matViewInv.m[2][2]));
+	const float x = (2.0f * g_pCursor->m_nPosX / static_cast<float>(width) - 1.0f) / projectionX;
+	const float y = -(2.0f * g_pCursor->m_nPosY / static_cast<float>(height) - 1.0f) / projectionY;
+	const WydVECTOR3 rayOrigin{inverse.m[3][0], inverse.m[3][1], inverse.m[3][2]};
+	const WydVECTOR3 rayDirection{
+		x * inverse.m[0][0] + y * inverse.m[1][0] + inverse.m[2][0],
+		x * inverse.m[0][1] + y * inverse.m[1][1] + inverse.m[2][1],
+		x * inverse.m[0][2] + y * inverse.m[1][2] + inverse.m[2][2]};
+	const auto finite = [](const WydVECTOR3& value) {
+		return std::isfinite(value.x) && std::isfinite(value.y) && std::isfinite(value.z);
+	};
+	if (!finite(rayOrigin) || !finite(rayDirection) ||
+		(rayDirection.x == 0.0f && rayDirection.y == 0.0f && rayDirection.z == 0.0f))
+		return false;
 
-	pRickRayOrig->x = matViewInv.m[3][0];
-	pRickRayOrig->y = matViewInv.m[3][1];
-	pRickRayOrig->z = matViewInv.m[3][2];
+	origin = rayOrigin;
+	direction = rayDirection;
+	return true;
 }

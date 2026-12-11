@@ -2,8 +2,7 @@ package data
 
 import "testing"
 
-// The shared hall retains the approved native population and imported project
-// groups. Both populations must resolve to hostile templates on walkable cells.
+// Keep one public Kefra and the hall population on walkable cells.
 func TestKefraHallSpawnsKefraAndHisMagos(t *testing.T) {
 	npcs, err := LoadNPCs("../../data/npcs")
 	if err != nil {
@@ -22,7 +21,16 @@ func TestKefraHallSpawnsKefraAndHisMagos(t *testing.T) {
 		t.Fatal(err)
 	}
 	counts := map[string]int{}
+	bossGenerators := 0
 	for _, gener := range geners {
+		if gener.Enabled && (gener.Leader == "Kefra" || gener.Follower == "Kefra") {
+			bossGenerators++
+			x, y := gener.Segments[0].X, gener.Segments[0].Y
+			if x != 2372 || y != 3932 || gener.Leader != "Kefra" || gener.MaxNumMob != 1 ||
+				gener.MinuteGenerate <= 0 || gener.RespawnSeconds != 0 {
+				t.Errorf("unexpected public Kefra generator %d at (%d,%d)", gener.Label, x, y)
+			}
+		}
 		x, y := gener.Segments[0].X, gener.Segments[0].Y
 		if !gener.Enabled || x < 2335 || x >= 2395 || y < 3896 || y >= 3955 {
 			continue
@@ -32,7 +40,7 @@ func TestKefraHallSpawnsKefraAndHisMagos(t *testing.T) {
 			t.Fatalf("%s spawn (%d,%d) has no monster template or is not walkable", gener.Leader, x, y)
 		}
 	}
-	if counts["Kefra"] != 2 || counts["Lich_Crunt"] != 2 || counts["Lich_Vatama"] != 2 ||
+	if bossGenerators != 1 || counts["Kefra"] != 1 || counts["Lich_Crunt"] != 2 || counts["Lich_Vatama"] != 2 ||
 		counts["CepraGuard@"] != 17 || counts["DarkMage"] != 5 || len(counts) != 5 {
 		t.Fatalf("Kefra hall spawns = %v", counts)
 	}

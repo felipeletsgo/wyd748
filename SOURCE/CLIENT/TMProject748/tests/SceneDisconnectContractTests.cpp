@@ -21,6 +21,7 @@
 
 #include <cstdio>
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstddef>
 #include <cstring>
@@ -206,6 +207,15 @@ int RunSceneDisconnectContractTests(int& checks)
     check(source_contract::From("a(); b();", "b();") == "b();" &&
         source_contract::From("a();", "b();").empty(),
         "anchor slice returns empty for a missing anchor instead of throwing");
+    const auto appRun = source_contract::Method(
+        LoadSource("SOURCE/CLIENT/TMProject748/internal/app/scenes/NewApp.cpp"), "DWORD NewApp::Run()");
+    const auto failedMeshInit = source_contract::Method(appRun, "if (!m_pRenderDevice->InitMeshManager())");
+    const auto startup = source_contract::Method(appRun, "if (m_pRenderDevice->m_pMeshManager == nullptr)");
+    const char* selectServer = "SetCurrentState(ObjectManager::TM_GAME_STATE::TM_SELECTSERVER_STATE);";
+    check(source_contract::Before(failedMeshInit, "SendMessageW(m_hWnd, WM_CLOSE, 0, 0);", "continue;") &&
+        source_contract::Lacks(failedMeshInit, selectServer) &&
+        source_contract::Before(startup, "continue;", selectServer),
+        "B01#01 mesh initialization failure closes the window and skips server selection");
     check(skin_motion::Remap(31, ECHAR_MOTION::ECMOTION_ATTACK01) == ECHAR_MOTION::ECMOTION_ATTACK04,
         "skin 31 remaps its first attack by value");
     check(skin_motion::Remap(31, ECHAR_MOTION::ECMOTION_ATTACK02) == ECHAR_MOTION::ECMOTION_ATTACK05,
@@ -391,16 +401,17 @@ int RunSceneDisconnectContractTests(int& checks)
 
     const std::string header = LoadSource(
         "SOURCE/CLIENT/TMProject748/internal/app/scenes/TMSelectServerScene.h");
-    check(header.find("TMHuman* m_pCheckHumanList[50]{};") != std::string::npos,
-        "demo humans are null before partial select-server initialization can fail");
+    check(header.find("SPanel* m_pLoginPanel = nullptr;") != std::string::npos &&
+        header.find("int m_nAdmitGroup = -1;") != std::string::npos &&
+        source_contract::Lacks(header, "m_pCheckHumanList"),
+        "partial select-server setup begins with empty controls and no demo actors");
     const auto loadRc = source.find("if (!LoadRC(\"UI\\\\SelServerScene2.txt\"))");
     const auto loadNames = source.find("if (!WYD748_LoadServerNameList(");
-    const auto initializeHumans = source.find("memset(m_pCheckHumanList, 0, sizeof m_pCheckHumanList);");
-    check(loadRc != std::string::npos && loadNames != std::string::npos &&
-        initializeHumans != std::string::npos && loadRc < loadNames &&
-        loadNames < initializeHumans &&
-        source.find("if (m_pCheckHumanList[nPerson] != nullptr)") != std::string::npos,
-        "resource failures can reach the destructor before in-scene initialization");
+    const auto destroySelection = source_contract::Method(source, "TMSelectServerScene::~TMSelectServerScene()");
+    check(source_contract::InOrder(loadRc, loadNames) &&
+        source_contract::Lacks(destroySelection, "DeleteObject(") &&
+        source_contract::Before(destroySelection, "IsSoundPlaying()", "Stop()"),
+        "selection cleanup remains safe after resource failure and stops the active sound");
     const auto requiredControls = source.find("const int requiredControls[] = {");
     const auto initializeUI = source.find("InitializeUI();", requiredControls);
     const auto requireControl = source.find("if (!m_pControlContainer->FindControl(controlID))", requiredControls);
@@ -413,10 +424,11 @@ int RunSceneDisconnectContractTests(int& checks)
         "incomplete Scene2 controls are rejected before UI construction and login");
     const auto loadTerrain = source.find("if (!ground->LoadTileMap(szMapPath))");
     const auto copyTerrainMask = source.find("memcpy(m_HeightMapData[nY], m_pGround->m_pMaskData[nY], 128);", loadTerrain);
-    check(loadTerrain != std::string::npos && copyTerrainMask != std::string::npos &&
-        source.substr(loadTerrain, copyTerrainMask - loadTerrain).find("m_bCriticalError = 1;") != std::string::npos &&
-        source.substr(loadTerrain, copyTerrainMask - loadTerrain).find("return 0;") != std::string::npos,
-        "missing 7.48 terrain stops scene initialization before the mask is used");
+    const auto rejectedSelectionTerrain = source_contract::InOrder(loadTerrain, copyTerrainMask)
+        ? source.substr(loadTerrain, copyTerrainMask - loadTerrain) : std::string{};
+    check(source_contract::Before(rejectedSelectionTerrain, "m_bCriticalError = 1;", "return 0;") &&
+        source_contract::Lacks(rejectedSelectionTerrain, "LogMsgCriticalError("),
+        "missing selection terrain stops before mask publication or field telemetry");
 
     const auto ground = LoadSource("SOURCE/CLIENT/TMProject748/internal/render/world/terrain/TMGround.cpp");
     const auto record = ground.find("ReadTerrainTileMapRecord(fp, m_MapName,");
@@ -437,10 +449,7 @@ int RunSceneDisconnectContractTests(int& checks)
         attachBody.find("!((deltaY == 1 || deltaY == -1) && deltaX == 0)") != std::string::npos,
         "terrain attach rejects diagonal and distant cells without dropping existing links");
     const auto object = LoadSource("SOURCE/CLIENT/TMProject748/internal/game/entities/TMObject.cpp");
-    const auto registerMask = object.find("int TMObject::RegisterMask(TMGround* pGround, float fX, float fY)");
-    const auto objectSave = object.find("void TMObject::Save(FILE* fp)", registerMask);
-    const auto maskBody = registerMask != std::string::npos && objectSave != std::string::npos
-        ? object.substr(registerMask, objectSave - registerMask) : std::string{};
+    const auto maskBody = source_contract::Method(object, "int TMObject::RegisterMask(TMGround* pGround, float fX, float fY)");
     check(maskBody.find("m_nMaskIndex < 0 || m_nMaskIndex >= MAX_OBJECT_MASK") != std::string::npos &&
         maskBody.find("maskX >= 0 && maskX < 128 && maskY >= 0 && maskY < 128") != std::string::npos &&
         maskBody.find("m_pMaskData[maskY][maskX]") != std::string::npos &&
@@ -449,6 +458,12 @@ int RunSceneDisconnectContractTests(int& checks)
     const auto selectCharacter = LoadUnits("SOURCE/CLIENT/TMProject748/internal/app/scenes/",
         {"TMSelectCharScene", "TMSelectCharSceneInput", "TMSelectCharScenePackets"});
     const auto reloadCharacters = selectCharacter.find("void TMSelectCharScene::ReloadCharList(");
+    const auto selectionReload = source_contract::From(selectCharacter, "void TMSelectCharScene::ReloadCharList(");
+    const auto previewDiagnostics = source_contract::From(selectionReload, "select char slot=");
+    check(source_contract::Before(previewDiagnostics, "pSelChar->Equip[i][7].sIndex",
+            "pSelChar->Equip[i][costume_slot::CostumeSlot].sIndex") &&
+        source_contract::Lacks(previewDiagnostics, "pSelChar->Equip[i][13].sIndex"),
+        "character preview diagnostics report the costume independently of the familiar");
     const auto previewFaceOverride = selectCharacter.find(
         "pSelChar->Equip[i][0].sIndex = g_nBattleMaster;", reloadCharacters);
     const auto previewIndexGuard = selectCharacter.find(
@@ -668,7 +683,8 @@ int RunSceneDisconnectContractTests(int& checks)
         deadFlightReturn);
     const auto flightEndPacket = airMoveEndBody.find("if (!interruptedByDeath && !externalTeleport &&\n"
         "\t\t\t!QueueAirMove(m_pMyHuman->m_dwID, m_nAirMove_Index, kAirMoveEndMode))\n\t\t\treturn;");
-    const auto finishState = airMoveEndBody.find("m_nAirMove_State = interruptedByDeath || externalTeleport ? 0 : -1;");
+    const auto finishState = airMoveEndBody.find("m_airMovePhase = interruptedByDeath || externalTeleport\n"
+        "\t\t\t? air_move_motion::Phase::Idle : air_move_motion::Phase::Arrived;");
     const auto endOwnerGuard = airMoveEndBody.find("if (m_pEffectContainer)", teleportReturn);
     const auto endEffect = airMoveEndBody.find("new TMEffectParticle", endOwnerGuard);
     check(source_contract::InOrder(flightEndPacket, finishState) &&
@@ -748,14 +764,11 @@ int RunSceneDisconnectContractTests(int& checks)
     const auto shopListHandler = source_contract::Method(LoadSource("SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneMerchant.cpp"),
         "int TMFieldScene::OnPacketShopList(MSG_STANDARD* pStd)");
     const auto merchantGridGuard = shopListHandler.find("if (!m_pGridShop)");
-    const auto couponStateChange = shopListHandler.find("m_bEventCouponClick = 0;");
     const auto merchantGridUse = shopListHandler.find("m_pGridShop->Empty();");
-    check(!shopListHandler.empty() && merchantGridGuard != std::string::npos &&
-        couponStateChange != std::string::npos && merchantGridUse != std::string::npos &&
-        merchantGridGuard < couponStateChange && couponStateChange < merchantGridUse &&
-        shopListHandler.substr(merchantGridGuard, couponStateChange - merchantGridGuard)
+    check(source_contract::InOrder(merchantGridGuard, merchantGridUse) &&
+        shopListHandler.substr(merchantGridGuard, merchantGridUse - merchantGridGuard)
             .find("return 0;") != std::string::npos,
-        "merchant ShopList rejects an unbound grid before changing coupon or shop state");
+        "merchant ShopList rejects an unbound grid before replacing the list");
     const auto merchantSource = LoadSource("SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneMerchant.cpp");
     check(shopListHandler.find("SetVisibleShop(1, pShopList->ShopType != static_cast<int>(premium_shop::ShopType));") != std::string::npos,
         "premium lists prepare hidden fallback panels while ordinary shops remain visible");
@@ -779,7 +792,7 @@ int RunSceneDisconnectContractTests(int& checks)
     check(browserFailed != std::string::npos &&
         premiumTick.find("if (!m_premiumNellPending) SetVisibleShop(1);", browserFailed) != std::string::npos &&
         shopVisibility.find("if (bShow && m_premiumNellPending)") != std::string::npos &&
-        shopVisibility.find("if (!m_premiumNellPending)\n\t\t\tm_premiumShop.Close();") != std::string::npos,
+        shopVisibility.find("if (!bShow && !m_premiumNellPending)\n\t\tm_premiumShop.Close();") != std::string::npos,
         "asynchronous browser failure restores fallback without releasing a pending purchase");
     const auto skillBranch = shopListHandler.find("else if (pShopList->ShopType == 3)");
     const auto skillFirstItemGuard = shopListHandler.find(
@@ -832,7 +845,8 @@ int RunSceneDisconnectContractTests(int& checks)
     }
     const auto skinRender = source_contract::Method(
         LoadSource("SOURCE/CLIENT/TMProject748/internal/render/mesh/TMSkinMesh.cpp"),
-        "int TMSkinMesh::Render(float fLen, float fScale, float fLen2, bool modulateTextureAlpha)");
+        "int TMSkinMesh::Render(float fLen, float fScale, float fLen2, bool modulateTextureAlpha,\n"
+        "\tconst textured_draw11::SkinPassState* skinPass)");
     const auto mirrorPolicy = skinRender.find("human_angle::MirrorBodyZ(m_nMeshType,");
     const auto mirrorMatrix = skinRender.find("matFlip._33 = -1.0f;");
     // Effect skins store a non-human owner (A21-06); only a human owner's
@@ -873,13 +887,17 @@ int RunSceneDisconnectContractTests(int& checks)
     }
     const auto sendItemHandler = source_contract::Method(packetSource,
         "int TMHuman::OnPacketSendItem(MSG_STANDARD* pStd)");
+    check(source_contract::Before(sendItemHandler, "memcpy(&pMobData->Carry[pSendItem->DestPos]",
+        "pFScene->GetCarryCellForSlot(") &&
+        source_contract::Lacks(sendItemHandler, "memcpy(g_pObjectManager->m_stMobData.Carry, pMobData->Carry,"),
+        "B09#11 the inventory packet commits one Carry slot before updating its grid");
     const auto localOnly = sendItemHandler.find("if (g_pCurrentScene->m_pMyHuman != this)");
     const auto itemIndexGuard = sendItemHandler.find(
         "if (pSendItem->Item.sIndex < 0 || pSendItem->Item.sIndex >= MAX_ITEMLIST)");
-    const auto bagView = sendItemHandler.find("pFScene->Bag_View();");
     const auto hpOnlyStart = sendItemHandler.find("if (pFScene && m_cMount == 1 && pSendItem->DestType == 0 && pSendItem->DestPos == 14 &&");
-    const auto hpOnly = source_contract::InOrder(hpOnlyStart, bagView)
-        ? sendItemHandler.substr(hpOnlyStart, bagView - hpOnlyStart) : std::string{};
+    const auto ordinaryItemUpdate = sendItemHandler.find("if (pFScene && g_pCurrentScene->m_pMyHuman == this)", hpOnlyStart);
+    const auto hpOnly = source_contract::InOrder(hpOnlyStart, ordinaryItemUpdate)
+        ? sendItemHandler.substr(hpOnlyStart, ordinaryItemUpdate - hpOnlyStart) : std::string{};
     check(source_contract::InOrder(localOnly, hpOnlyStart) &&
         hpOnly.find("mount_health::IsLiveHPUpdate(") != std::string::npos &&
         hpOnly.find("pMobData->Equip[14] = pSendItem->Item;") != std::string::npos &&
@@ -902,7 +920,7 @@ int RunSceneDisconnectContractTests(int& checks)
     const auto faceClass = sendItemHandler.find("pMobData->Class = SkillClassFromFace(");
     check(faceClass != std::string::npos && firstModelWrite < faceClass &&
         sendItemHandler.find("if (pSendItem->DestPos == 0)", firstModelWrite) < faceClass &&
-        source_contract::InOrder(faceClass, sendItemHandler.find("pFScene->UpdateScoreUI(0);", faceClass)),
+        source_contract::InOrder(faceClass, sendItemHandler.find("pFScene->UpdateScoreUI();", faceClass)),
         "local face updates install skill class before rebuilding class-dependent UI");
     const auto updateEtc = source_contract::Method(packetSource,
         "int TMHuman::OnPacketUpdateEtc(MSG_STANDARD* pStd)");
@@ -910,9 +928,16 @@ int RunSceneDisconnectContractTests(int& checks)
         updateEtc.find("m_cShortSkill[") == std::string::npos &&
         updateEtc.find("1 << nBit") == std::string::npos,
         "learned-skill snapshots never overwrite form shortcuts or shift by invalid slot values");
+    const auto updateCoin = source_contract::Method(packetSource,
+        "int TMHuman::OnPacketUpdateCoin(MSG_STANDARDPARM* pStd)");
+    const auto coinWrite = updateCoin.find("m_stMobData.Coin = pStd->Parm");
+    check(source_contract::InOrder(updateCoin.find("if (!pStd || !g_pObjectManager || !scene || scene->m_pMyHuman != this)"), coinWrite) &&
+        source_contract::InOrder(coinWrite, updateCoin.find("scene->GetSceneType() == ESCENE_TYPE::ESCENE_FIELD")) &&
+        source_contract::Before(updateCoin, "scene->GetSceneType() == ESCENE_TYPE::ESCENE_FIELD", "static_cast<TMFieldScene*>(scene)->UpdateScoreUI()"),
+        "B09#24 native Coin updates only the owner and refreshes the UI only in a field scene");
     const auto applyAppearance = sendItemHandler.find("SetPacketMOBItem(pMobData);");
     for (const int type : {-32768, -1, 0, 1, 2, 3, 32767})
-        for (const int position : {-32768, -1, 0, 17, 18, 63, 64, 127, 128, 32767})
+        for (const int position : {-32768, -1, 0, 16, 17, 18, 63, 64, 127, 128, 32767})
         {
             const bool expected = position >= 0 &&
                 ((type == 0 && position < 18) || (type == 1 && position < 64) ||
@@ -925,22 +950,19 @@ int RunSceneDisconnectContractTests(int& checks)
             "SendItem rejects positions when the destination has no storage");
     const auto destinationGuard = sendItemHandler.find(
         "if (!IsSendItemDestination(pSendItem->DestType, pSendItem->DestPos,");
-    check(destinationGuard != std::string::npos && bagView != std::string::npos &&
-        firstModelWrite != std::string::npos && applyAppearance != std::string::npos &&
-        destinationGuard < bagView && destinationGuard < firstModelWrite &&
-        destinationGuard < applyAppearance &&
-        sendItemHandler.substr(destinationGuard, bagView - destinationGuard).find("return 1;") != std::string::npos,
+    check(source_contract::InOrder(destinationGuard, hpOnlyStart) &&
+        source_contract::InOrder(destinationGuard, firstModelWrite) &&
+        source_contract::InOrder(destinationGuard, applyAppearance) &&
+        sendItemHandler.substr(destinationGuard, hpOnlyStart - destinationGuard).find("return 1;") != std::string::npos,
         "SendItem rejects an unsupported destination before UI, model, or mesh updates");
-    check(!sendItemHandler.empty() && localOnly != std::string::npos &&
-        bagView != std::string::npos && firstModelWrite != std::string::npos &&
-        applyAppearance != std::string::npos && localOnly < bagView &&
-        localOnly < firstModelWrite && localOnly < applyAppearance &&
-        sendItemHandler.substr(localOnly, bagView - localOnly).find("return 1;") != std::string::npos,
+    check(source_contract::InOrder(localOnly, hpOnlyStart) &&
+        source_contract::InOrder(localOnly, firstModelWrite) &&
+        source_contract::InOrder(localOnly, applyAppearance) &&
+        sendItemHandler.substr(localOnly, hpOnlyStart - localOnly).find("return 1;") != std::string::npos,
         "SendItem for another human cannot apply the local inventory or appearance");
-    check(itemIndexGuard != std::string::npos && bagView != std::string::npos &&
-        firstModelWrite != std::string::npos && itemIndexGuard < bagView &&
-        itemIndexGuard < firstModelWrite &&
-        sendItemHandler.substr(itemIndexGuard, bagView - itemIndexGuard).find("return 1;") != std::string::npos,
+    check(source_contract::InOrder(itemIndexGuard, hpOnlyStart) &&
+        source_contract::InOrder(itemIndexGuard, firstModelWrite) &&
+        sendItemHandler.substr(itemIndexGuard, hpOnlyStart - itemIndexGuard).find("return 1;") != std::string::npos,
         "SendItem rejects an item outside the 7.48 catalog before changing local state");
     const auto cargoUpdateStart = sendItemHandler.find("else if (pSendItem->DestType == 2)");
     const auto cargoUpdate = cargoUpdateStart != std::string::npos &&
@@ -976,7 +998,7 @@ int RunSceneDisconnectContractTests(int& checks)
     const auto itemFinalization = appearanceGuard != std::string::npos && !equipmentVisuals.empty()
         ? sendItemHandler.substr(appearanceGuard + equipmentVisuals.size()) : std::string{};
     check(itemFinalization.find("updateMountHPBars();") != std::string::npos &&
-        itemFinalization.find("pFScene->UpdateScoreUI(0);") != std::string::npos &&
+        itemFinalization.find("pFScene->UpdateScoreUI();") != std::string::npos &&
         itemFinalization.find("SGridControl::m_sLastMouseOverIndex = -1;") != std::string::npos,
         "SendItem keeps the mount bars, score UI, and hover invalidation for each destination");
     const auto abilitySource = LoadBasedefSources();
@@ -1061,7 +1083,7 @@ int RunSceneDisconnectContractTests(int& checks)
     check(transformationEffects.find("if (!m_cHide)") != std::string::npos,
         "genuine transformations retain the native hidden-character effect guard");
     for (const char* update : {"SetPacketEquipItem(pEquip->sEquip);", "SetColorItem(pEquip->Equip2);",
-        "InitObject();", "CheckWeapon(", "pScene->UpdateScoreUI(0);"})
+        "InitObject();", "CheckWeapon(", "pScene->UpdateScoreUI();"})
         check(transformationEffects.find(update) == std::string::npos &&
             ordinaryEquipRefresh.find(update) != std::string::npos,
             "ordinary UpdateEquip still applies equipment, color, weapon and HUD state");
@@ -1129,7 +1151,7 @@ int RunSceneDisconnectContractTests(int& checks)
         "Carry snapshot clears native trade flags before optional UI closure and the missing-grid return");
     check(source_contract::InOrder(carryBody.find("if (pScene->m_pControlContainer)"), carryTradeGuard) &&
         source_contract::InOrder(carryTradeGuard, carryClose) && source_contract::InOrder(carryClose, carryShow) &&
-        source_contract::InOrder(carryShow, carryBody.find("pScene->UpdateScoreUI(0);")) &&
+        source_contract::InOrder(carryShow, carryBody.find("pScene->UpdateScoreUI();")) &&
         carryBody.find("SetVisibleInventory") == std::string::npos &&
         carryBody.find("SendPacket") == std::string::npos,
         "Carry snapshot closes visible Trade without closing other inventory peers or sending a quit");
@@ -1227,6 +1249,14 @@ int RunSceneDisconnectContractTests(int& checks)
         "auto-trade snapshot releases previous interaction aliases before allocating replacement visuals");
     const auto listingClose = source_contract::Method(LoadSource("SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneTrade.cpp"),
         "void TMFieldScene::SetVisibleAutoTrade(int bShow, int bCargo)");
+    const auto equipmentState = source_contract::Method(inventorySource,
+        "void TMFieldScene::SetEquipGridState(int bDefault)");
+    check(source_contract::Before(listingClose, "m_pGridInv->m_eGridType = TMEGRIDTYPE::GRID_TRADEINV2;",
+            "SetEquipGridState(0);") &&
+        source_contract::Before(listingClose, "m_pGridInv->m_eGridType = TMEGRIDTYPE::GRID_DEFAULT;",
+            "SetEquipGridState(1);") &&
+        equipmentState.find("m_pGridMantua->m_eGridType = TMEGRIDTYPE::GRID_TRADENONE;") != std::string::npos,
+        "auto trade shares the equipment lock and restores normal slots while Mantua stays locked");
     const auto nativeListingCloseRelease = listingClose.find("WYD748_ReleaseAutoTradeItem(pItem);");
     check(source_contract::InOrder(listingClose.find("if (!bShow)\n\t\tWYD748_CancelAutoTradePurchase(m_pMessageBox);"),
         listingClose.find("if (!m_pControlContainer || !m_pAutoTrade)")),
@@ -1434,13 +1464,14 @@ int RunSceneDisconnectContractTests(int& checks)
     const auto humanInitEnd = humanInitBody.find("SAFE_DELETE(m_pSkinMesh);");
     const auto humanInitPrefix = humanInitEnd != std::string::npos
         ? humanInitBody.substr(0, humanInitEnd) : std::string{};
-    const auto costumeCatalogSkin = humanInitPrefix.find("m_stLookInfo.CoatSkin = g_pItemList[m_sCostume].nIndexTexture;");
-    const auto costumeType = humanInitPrefix.find("nCos = SetHumanCostume();", costumeCatalogSkin);
+    const auto costumeCatalog = humanInitPrefix.find("int nCos = costume748::Select(m_sCostume, m_nSkinMeshType);");
+    const auto costumeType = humanInitPrefix.find("nCos = SetHumanCostume();", costumeCatalog);
     const auto costumeLook = humanInitPrefix.find(
         "base_costume748::ApplyLook(m_sCostume, m_stLookInfo, m_stSancInfo);", costumeType);
-    check(!humanInitPrefix.empty() && costumeCatalogSkin != std::string::npos &&
+    check(!humanInitPrefix.empty() && costumeCatalog != std::string::npos &&
         costumeType != std::string::npos && costumeLook != std::string::npos &&
-        costumeCatalogSkin < costumeType && costumeType < costumeLook,
+        costumeCatalog < costumeType && costumeType < costumeLook &&
+        source_contract::Lacks(humanInitPrefix, "m_stLookInfo.CoatSkin = g_pItemList[m_sCostume].nIndexTexture;"),
         "human initialization applies base costume look after catalog/type selection before skin replacement");
 
     const SANC_INFO packetRefinement{9, 8, 7, 6, 5, 4, 3, 2, 1, 2, 3, 4, 5, 6, 7, 8};
@@ -1535,6 +1566,29 @@ int RunSceneDisconnectContractTests(int& checks)
         swapHandler.find("SAFE_DELETE(pSrcItem)") == std::string::npos &&
         swapHandler.find("SAFE_DELETE(pDestItem)") == std::string::npos,
         "rejected swap visuals clear hover, sell and cursor aliases before deletion");
+    check(source_contract::Before(swapHandler, "if (pSrcItem && !pSrcItem->m_pItem)",
+            "pSrcItem->m_pItem->sIndex") &&
+        source_contract::Before(swapHandler, "if (pDestItem && !pDestItem->m_pItem)",
+            "pDestItem->m_pItem->sIndex") &&
+        source_contract::Before(swapHandler, "releaseRejectedVisual(pSrcItem);", "ApplyConfirmedItemSwap(") &&
+        source_contract::Before(swapHandler, "releaseRejectedVisual(pDestItem);", "ApplyConfirmedItemSwap("),
+        "a detached icon without a payload is released before the confirmed swap and repaired from the cache");
+    const auto inventoryConfirmations = LoadSource("SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneInventoryPackets.cpp");
+    for (const auto* method : {"int TMFieldScene::OnPacketUpdateCargoCoin(MSG_STANDARDPARM* pStd)",
+             "int TMFieldScene::OnPacketDeposit(MSG_STANDARD* pStd)",
+             "int TMFieldScene::OnPacketWithdraw(MSG_STANDARD* pStd)"})
+    {
+        const auto confirmation = source_contract::Method(inventoryConfirmations, method);
+        check(source_contract::Before(confirmation, "if (!pStd || !g_pObjectManager)",
+                "g_pObjectManager->m_nCargoCoin"),
+            "cargo money requires the packet and local owner before mutation");
+    }
+    const auto quitConfirmation = source_contract::Method(
+        LoadSource("SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneSessionPackets.cpp"),
+        "int TMFieldScene::OnPacketDelayQuit(MSG_SysQuit* pStd)");
+    check(source_contract::Before(quitConfirmation, "if (g_pApp &&", "PostMessage(g_pApp->m_hWnd") &&
+        source_contract::Before(quitConfirmation, "PostMessage(g_pApp->m_hWnd", "return 1;"),
+        "the quit acknowledgment belongs to the field and closes only when the application exists");
     const auto splitStart = controlSource.find("case 12:\n\t\t\t{");
     const auto splitEnd = controlSource.find("m_pControlContainer->SetFocusedControl(0);", splitStart);
     const auto splitHandler = splitStart != std::string::npos && splitEnd != std::string::npos
@@ -1602,9 +1656,11 @@ int RunSceneDisconnectContractTests(int& checks)
     const auto splitPrompt = source_contract::Method(gridSource,
         "ExtractedFlow SGridControl::OnShiftLeftButtonDown(int& bPtInRect, int& nCellX, int& nCellY, TMFieldScene*& pFScene, int& extractedResult)");
     const std::string splitReturnZero = "\n\t\t{ extractedResult = 0; return ExtractedFlow::Return; }";
-    check(gridSource.find("else if (dwFlags == 513 && g_pEventTranslator->m_bShift)\n\t{\n\t\tint extractedResult{};\n"
-        "\t\tconst ExtractedFlow extractedFlow = OnShiftLeftButtonDown(bPtInRect, nCellX, nCellY, pFScene, extractedResult);")
-        != std::string::npos, "shift-click split prompt is routed to its helper");
+    const auto mouseGrid = source_contract::Method(gridSource,
+        "int SGridControl::OnMouseEvent(unsigned int dwFlags, unsigned int wParam, int nX, int nY)");
+    check(source_contract::Before(mouseGrid, "if (bPtInRect && pFScene && this == pFScene->m_pGridInv",
+        "OnShiftLeftButtonDown(") && source_contract::Before(mouseGrid, "OnShiftLeftButtonDown(", "OnLeftButtonDown("),
+        "shift-click split prompt is routed by the clicked Carry grid before purchase handling");
     const auto splitControlsGuard = splitPrompt.find("if (!pText || !pEdit || !pInputGold)" + splitReturnZero);
     const auto openSplitEligibility = splitPrompt.find("GetCarrySplitSlot(pItem) < 0 || BASE_GetItemAmount(");
     check(!splitPrompt.empty() && splitControlsGuard != std::string::npos &&
@@ -1639,7 +1695,7 @@ int RunSceneDisconnectContractTests(int& checks)
         source_contract::InOrder(priceSlotGuard, pricePrompt.find("m_nLastAutoTradePos = cargoSlot;")) &&
         source_contract::InOrder(priceSlotGuard, pricePrompt.find("pText->SetText(")),
         "auto-trade price prompt validates controls and Cargo slot before committing selection");
-    const auto cubeStart = gridSource.find("else if (m_eGridType == TMEGRIDTYPE::GRID_CUBEBOX)");
+    const auto cubeStart = gridSource.find("else if (this != pScene->m_pGridInv && m_eGridType == TMEGRIDTYPE::GRID_CUBEBOX)");
     const auto cubeEnd = gridSource.find("\n\telse\n\t{", cubeStart);
     const auto cubeHandler = cubeStart != std::string::npos && cubeEnd != std::string::npos
         ? gridSource.substr(cubeStart, cubeEnd - cubeStart) : std::string{};
@@ -1652,7 +1708,7 @@ int RunSceneDisconnectContractTests(int& checks)
         cubeHandler.find("m_pSellItem = nullptr;", cubePickup) < cubeRelease &&
         cubeHandler.find("g_pCursor->m_pAttachedItem = nullptr;", cubePickup) < cubeRelease,
         "cube-box removal clears all interaction aliases before releasing its visual");
-    const auto deleteDrop = gridSource.find("else if (m_eGridType == TMEGRIDTYPE::GRID_DELETE)");
+    const auto deleteDrop = gridSource.find("else if (this != pScene->m_pGridInv && m_eGridType == TMEGRIDTYPE::GRID_DELETE)");
     const auto nextDrop = gridSource.find("else if (m_eGridType == TMEGRIDTYPE::GRID_SKILLB)", deleteDrop);
     const auto deleteDropHandler = deleteDrop != std::string::npos && nextDrop != std::string::npos
         ? gridSource.substr(deleteDrop, nextDrop - deleteDrop) : std::string{};
@@ -1694,6 +1750,12 @@ int RunSceneDisconnectContractTests(int& checks)
     // Exercise the actual record-boundary reader without constructing DirectX UI.
     const auto sceneLoader = LoadUnits("SOURCE/CLIENT/TMProject748/internal/app/scenes/",
         {"TMScene", "TMSceneResources", "TMSceneGround"});
+    const auto shout = source_contract::Method(LoadSource("SOURCE/CLIENT/TMProject748/internal/app/scenes/TMScene.cpp"),
+        "ExtractedFlow TMScene::OnShoutMessage(MSG_STANDARD*& pStd, int& extractedResult)");
+    check(shout.find("if (pChatList)") != std::string::npos &&
+        source_contract::InOrder(shout.find("if (pChatList)"), shout.find("new SListBoxItem(")) &&
+        shout.find("return ExtractedFlow::Next;") == std::string::npos,
+        "B01#06 chat messages allocate only with a list and return from every branch");
     const auto warp = sceneLoader.find("void TMScene::Warp2(int nZoneX, int nZoneY)");
     const auto warpTerrain = sceneLoader.find("if (!fromCache && !pGround->LoadTileMap(szMapPath))", warp);
     const auto warpCommit = sceneLoader.find("m_pGround = pGround;", warpTerrain);
@@ -1761,7 +1823,6 @@ int RunSceneDisconnectContractTests(int& checks)
             rollback.find("m_pGround->m_pDownGround = nullptr;") != std::string::npos &&
             rollback.find("m_pGround->m_TileMapData[index] = previousBorder[i];") != std::string::npos &&
             rollback.find("m_pGround->m_TileNormalVector[index] = previousNormals[i];") != std::string::npos &&
-            rollback.find("m_pGround->m_nMiniMapPos = previousMiniMapPos;") != std::string::npos &&
             rollback.find("SAFE_DELETE(m_pGroundList[gId]);") != std::string::npos,
             "failed neighbor object load restores the active border and removes the candidate");
         const auto attachGround = attach.find("->Attach(m_pGroundList[gId])", releaseGround);
@@ -1832,10 +1893,10 @@ int RunSceneDisconnectContractTests(int& checks)
         source_contract::InOrder(sceneLoader.find("if (!parent)", rcAttachment), sceneLoader.find("parent->AddChild(control);", rcAttachment)),
         "RC attachment rejects a missing parent instead of leaking an unattached widget");
     const auto rcGridSource = LoadSource("SOURCE/CLIENT/TMProject748/internal/ui/SGrid.cpp");
-    check(rcGridSource.find("std::unique_ptr<int[]> filled(") != std::string::npos &&
-        rcGridSource.find("std::unique_ptr<GeomControl[]> cells(") != std::string::npos &&
-        source_contract::InOrder(rcGridSource.find("memset(m_pbFilled"), rcGridSource.find("filled.release();")),
-        "grid construction retains both allocation owners through initialization");
+    check(rcGridSource.find("m_pbFilled = new int[m_nColumnGridCount * m_nRowGridCount]{};") != std::string::npos &&
+        rcGridSource.find("SAFE_DELETE_ARRAY(m_pbFilled);") != std::string::npos &&
+        source_contract::Lacks(rcGridSource, "m_GCGrid"),
+        "grid construction zero-initializes and owns one occupancy allocation");
     const auto gridFrame = source_contract::MaskCpp(source_contract::Method(rcGridSource,
         "void SGridControl::FrameMove2(stGeomList* pDrawList, TMVector2 ivParentPos, int inParentLayer, int nFlag)"));
     const auto centeredBranch = gridFrame.find("if (isCenteredSingleCellGrid)");
@@ -1859,7 +1920,11 @@ int RunSceneDisconnectContractTests(int& checks)
         socialSource.find("void TMFieldScene::PumpGuildMarkDownloads()") != std::string::npos &&
         source_contract::InOrder(socialSource.find("LoadGuildTexture", socialSource.find("void TMFieldScene::PumpGuildMarkDownloads()")),
             socialSource.find("int TMFieldScene::Guildmark_Create(")) &&
-        socialSource.find("if (header.bfOffBits != sizeof(BITMAPFILEHEADER) + sizeof(BITMAPINFOHEADER))") != std::string::npos &&
+        socialSource.find("request->size = static_cast<DWORD>(guild_mark_download::ReadBitmap(") != std::string::npos &&
+        source_contract::InOrder(socialSource.find("if (request->size != 0 &&"),
+            socialSource.find("LoadGuildTexture", socialSource.find("void TMFieldScene::PumpGuildMarkDownloads()"))) &&
+        markAddress.find("return IsValidBitmap(data, size) ? size : 0;") != std::string::npos &&
+        markAddress.find("Read32(bytes + 10) == 54") != std::string::npos &&
         markFieldSource.find("PumpGuildMarkDownloads();") != std::string::npos &&
         worldSource.find("Guildmark_Create(&pHuman->m_stGuildMark);") != std::string::npos,
         "guild marks download safely from the WYD-Go site and appear for visible characters");
@@ -1878,15 +1943,20 @@ int RunSceneDisconnectContractTests(int& checks)
     // and observer updates. Mob Con uses the canonical unsigned score.
     const auto appearanceSource = LoadSource("SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanAppearance.cpp");
     const auto heightBody = source_contract::Method(appearanceSource, "void TMHuman::SetCharHeight(float fCon)");
-    const auto playerGuard = heightBody.find("if ((m_dwID >= 0 && m_dwID < 1000) || g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_SELCHAR)");
+    const auto playerGuard = heightBody.find("if (m_dwID < 1000 || g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_SELCHAR)");
     const auto fixedPlayerScale = heightBody.find("m_fScale = 0.89999998f;", playerGuard);
     const auto playerReturn = heightBody.find("return;", fixedPlayerScale);
-    const auto mobScale = heightBody.find("m_fScale = monster_visual_scale::FromCon(fCon);");
+    const auto mobScale = heightBody.find("m_fScale = monster_visual_scale::ForMonster(m_sHeadIndex, fCon);");
     check(playerGuard != std::string::npos && fixedPlayerScale != std::string::npos &&
         playerReturn != std::string::npos && source_contract::InOrder(playerReturn, mobScale),
         "player height is fixed before mob Con scaling");
     check(mobScale != std::string::npos,
-        "monster height uses the bounded Con policy");
+        "monster height uses the face ID and bounded Con policy");
+    check(std::abs(monster_visual_scale::ForMonster(363, 1000.0f) - 0.36f) < 0.001f &&
+        monster_visual_scale::ForMonster(363, 5000.0f) == monster_visual_scale::ForMonster(363, 1000.0f) &&
+        monster_visual_scale::ForMonster(362, 1000.0f) == monster_visual_scale::FromCon(1000.0f) &&
+        monster_visual_scale::ForMonster(364, 1000.0f) == monster_visual_scale::FromCon(1000.0f),
+        "the Kefra guard stays miniature while Kefra and Lich Kefra keep their Con scale");
     for (unsigned con = 0; con <= 65535; ++con)
     {
         const float uncapped = (static_cast<float>(con) / 2000.0f + 1.0f) * monster_visual_scale::Base;
@@ -1913,8 +1983,8 @@ int RunSceneDisconnectContractTests(int& checks)
         repeatedRaceScale = monster_visual_scale::Limit((255.0f * 0.003f + 1.0f) * repeatedRaceScale);
     check(repeatedRaceScale == monster_visual_scale::Maximum,
         "repeated race multipliers cannot bypass the monster size ceiling");
-    const auto cameraBody = source_contract::Method(
-        LoadSource("SOURCE/CLIENT/TMProject748/internal/render/camera/TMCamera.cpp"),
+    const auto cameraSource = LoadSource("SOURCE/CLIENT/TMProject748/internal/render/camera/TMCamera.cpp");
+    const auto cameraBody = source_contract::Method(cameraSource,
         "TMVector3 TMCamera::UpdateCameraPosition(float sightLength)");
     check(!cameraBody.empty() && cameraBody.find("m_stScore.Con") == std::string::npos &&
         cameraBody.find("m_fMinClose = 2.5f;") != std::string::npos &&
@@ -1923,6 +1993,14 @@ int RunSceneDisconnectContractTests(int& checks)
         cameraBody.find("m_fCamHeight = 0.40000001f;") != std::string::npos &&
         cameraBody.find("m_fCamHeight = -0.2f;") != std::string::npos,
         "player Con does not move the camera while mount and seated camera offsets remain");
+    const auto visualKey = source_contract::Method(cameraSource, "int PackVisualKey(int x, int y)");
+    bool packsEveryVisualKey = true;
+    for (int slot = 1; slot <= 9; ++slot) {
+        const auto assignment = "TreeNode::m_VisualKey" + std::to_string(slot) + " = PackVisualKey(";
+        packsEveryVisualKey &= cameraBody.find(assignment) != std::string::npos;
+    }
+    check(packsEveryVisualKey && visualKey.find("static_cast<std::uint32_t>(y) << 16") != std::string::npos,
+        "B12#08 all camera key assignments shift an unsigned coordinate");
     // The DX11 inventory pass owns its lighting, texture selection and alpha.
     const auto primitivesSource = LoadSource("SOURCE/CLIENT/TMProject748/internal/platform/windows/RenderDevicePrimitives.cpp");
     const auto graphics = LoadSource("SOURCE/CLIENT/TMProject748/internal/render/d3d11/FrameRenderer11.cpp");
@@ -1967,6 +2045,14 @@ int RunSceneDisconnectContractTests(int& checks)
     check(odinRecipe != std::string::npos && odinGuard != std::string::npos && source_contract::InOrder(odinGuard, odinNext),
         "Odin dispatch uses the tested cape and level-40 recipe guard");
     const auto preview = mixSource.find("void TMFieldScene::RefreshNativeMixPreview()");
+    const auto clearMix = source_contract::Method(mixSource, "void TMFieldScene::ClearNativeMix(int mixIndex, bool keepPanelState)");
+    const auto refreshMix = source_contract::Method(mixSource, "void TMFieldScene::RefreshNativeMixPreview()");
+    const auto removeMix = source_contract::Method(mixSource, "int TMFieldScene::TryRemoveNativeMixItem(SGridControl* mixGrid)");
+    for (const auto* method : {&clearMix, &refreshMix, &removeMix})
+        check(method->find("grid_item_release::ReleaseAndDetach<SGridControl>(") != std::string::npos,
+            "B04b-04 each mix clone cleanup clears shared UI aliases and detaches its cursor");
+    check(source_contract::Before(removeMix, "if (!packet)", "mixGrid->PickupItem(0, 0)"),
+        "B04b-04 missing mix packets leave the staged item in its grid");
     check(preview != std::string::npos &&
         mixSource.find("native_aylin::Build(packet->Item[0], packet->Item[1],", preview) != std::string::npos &&
         mixSource.find("packet->Item[3].sIndex, BASE_GetItemSanc(&packet->Item[0]), results)", preview) != std::string::npos &&
@@ -1992,16 +2078,17 @@ int RunSceneDisconnectContractTests(int& checks)
     const auto nativeDown = rcScrollSource.find("m_pDownPanel = attachPanel(new SPanel(424, x, scrollbar_layout::DownArrowY(inHeight, 1.0f), 10.0f");
     const auto nativeThumb = rcScrollSource.find("m_pBar = attachPanel(new SPanel(425, x + 1.0f, 0.0f, 10.0f - 2.0f, buttonSize, 0xFFFFFFFF");
     const auto nativeTrack = rcScrollSource.find("m_pBackground1 = attachPanel(new SPanel(426, x, 0.0f, 10.0f, inHeight, 0xFFFFFFFF");
-    check(rcScrollSource.find("if (m_dwStyle == 0 && g_UIVer == 2)") != std::string::npos &&
+    check(rcScrollSource.find("if (m_dwStyle == TMSCROLL_STYLE_V)") != std::string::npos &&
+        source_contract::Lacks(rcScrollSource, "g_UIVer") &&
         nativeUp != std::string::npos && source_contract::InOrder(nativeUp, nativeDown) && source_contract::InOrder(nativeDown, nativeThumb) && source_contract::InOrder(nativeThumb, nativeTrack),
         "UI2 vertical scrollbars use the native 7.48 texture sets and child order");
     // Growing the chat with '+' must keep the UI2 geometry: the down arrow
     // follows the bottom and track 426 stretches to the new height.
-    // From() returns empty for a missing signature; substr(npos) would throw and stop the runner.
-    const auto resizeBody = source_contract::From(rcScrollSource, "void SScrollBar::SetSize(");
-    check(source_contract::InOrder(resizeBody.find("if (m_dwStyle == 0 && g_UIVer == 2)"), resizeBody.find("else if (m_dwStyle == 0)")) &&
-        resizeBody.find("scrollbar_layout::DownArrowY(m_nHeight, RenderDevice::m_fUIScaleY)") != std::string::npos &&
-        resizeBody.find("m_pBackground1->SetSize(m_pBackground1->m_nWidth, m_nHeight);") != std::string::npos,
+    const auto resizeBody = source_contract::Method(rcScrollSource, "void SScrollBar::SetSize(float nWidth, float nHeight)");
+    check(source_contract::Before(resizeBody, "if (m_dwStyle == TMSCROLL_STYLE_V)",
+        "scrollbar_layout::DownArrowY(m_nHeight, RenderDevice::m_fUIScaleY)") &&
+        source_contract::Before(resizeBody, "m_pBackground1->SetSize(m_pBackground1->m_nWidth, m_nHeight);", "else") &&
+        source_contract::Before(resizeBody, "m_pBackground1->SetSize(m_nWidth, m_nHeight);", "Update();"),
         "UI2 scrollbar resize stretches the track and moves the down arrow");
     const auto rcContainerSource = LoadSource("SOURCE/CLIENT/TMProject748/internal/ui/SControlContainer.cpp");
     check(rcContainerSource.find("std::unique_ptr<SCursor> cursor(") != std::string::npos &&
@@ -2152,7 +2239,19 @@ int RunSceneDisconnectContractTests(int& checks)
             check(complete != std::string::npos && partial != std::string::npos &&
                 fade.substr(complete, partial - complete).find("for (SPanel* panel : m_pGroupPanel)") != std::string::npos,
                 "completed server fade updates every configured group skin");
+            check(complete != std::string::npos && partial != std::string::npos &&
+                fade.substr(complete, partial - complete).find("m_pNServerSelect->m_GCPanel.dwColor = dwOn;") != std::string::npos,
+                "completed server fade updates the selection root without an intermediate frame");
         }
+        const auto loginFade = source_contract::Method(source,
+            "void TMSelectServerScene::SetAlphaLogin(unsigned int dwStartTime, unsigned int dwServerTime, unsigned int dwTerm, int bFade)");
+        check(source_contract::Before(loginFade, "elapsed >= dwTerm", "panelColor = bFade == 1 ? 0u : 0xFFFFFFFFu") &&
+            source_contract::Before(loginFade, "buttonColor = bFade == 1 ? 0u : captionBackground", "m_pLoginBtns[i]->m_GCPanel.dwColor = buttonColor"),
+            "completed login fade displays the artwork and keeps its caption backgrounds translucent");
+        const auto selectionLayout = source_contract::Method(source, "int TMSelectServerScene::InitializeScene()");
+        check(source_contract::Before(selectionLayout, "m_pLogoPanels[0]->SetRealSize(", "m_pLogoPanels[0]->SetRealPos(centerX - m_pLogoPanels[0]->m_nWidth,") &&
+            selectionLayout.find("m_pLogoPanels[1]->SetRealPos(centerX,") != std::string::npos,
+            "1600-wide selection places the two scaled halves on either side of the center");
         check(eventHandler.find("row->m_destination.group, row->m_destination.channel") != std::string::npos &&
             eventHandler.find("m_pNServerList->SelectServerChannel(destination)") != std::string::npos,
             "login confirmation and refresh use the endpoint stored on the displayed row");
@@ -2306,12 +2405,9 @@ int RunSceneDisconnectContractTests(int& checks)
         !readFixture(feed + std::string("\0x", 2), output, sizeof output) && !output[0],
         "overflow, failed completion and embedded NUL discard the entire response");
 
-    const auto listStart = basedef.find("int BASE_InitializeServerList()");
-    const auto listEnd = basedef.find("int BASE_GetLanguage()", listStart);
-    check(listStart != std::string::npos && listEnd != std::string::npos,
-        "serverlist loader is available");
-    if (listStart != std::string::npos && listEnd != std::string::npos) {
-        const std::string loader = basedef.substr(listStart, listEnd - listStart);
+    const auto loader = source_contract::Method(basedef, "int BASE_InitializeServerList()");
+    check(!loader.empty(), "serverlist loader is available");
+    if (!loader.empty()) {
         check(loader.find("WYD748_OpenServerListAsset(\"./serverlist.local.bin\", \"./serverlist.bin\")") != std::string::npos,
             "local serverlist takes precedence over the versioned table");
         const auto read = loader.find("WYD748_ReadServerList(fpBin, g_pServerList)");
@@ -2797,6 +2893,12 @@ int RunSceneDisconnectContractTests(int& checks)
         basedefSource.find("sharedHeightMap[worldY * SharedHeightMapWidth + worldX]") != std::string::npos &&
         basedefSource.find("BASE_ApplyAttribute(char* pHeight, int size)") != std::string::npos,
         "client startup requires the shared height map before route masks are projected");
+    const auto applyAttribute = source_contract::Method(basedefSource, "void BASE_ApplyAttribute(char* pHeight, int size)");
+    check(source_contract::Before(applyAttribute, "if (!pHeight || size <= 0 || size > g_HeightWidth)", "pHeight +") &&
+        source_contract::Before(applyAttribute, "worldX >= SharedHeightMapWidth || worldY >= SharedHeightMapWidth",
+            "g_pAttribute[worldY >> 2][worldX >> 2]") &&
+        source_contract::Before(applyAttribute, "row[localX] = height_window::BlockedHeight", "else if (sharedHeightMapLoaded)"),
+        "B05#03 height projection checks the destination and blocks world edges before reading attributes");
 
     const auto ccModeScene = LoadSource("SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneAutomation.cpp");
     const auto renderer = LoadSource("SOURCE/CLIENT/TMProject748/internal/platform/windows/RenderDevice.cpp");
@@ -2810,11 +2912,113 @@ int RunSceneDisconnectContractTests(int& checks)
     check(source_contract::Before(initialize, "m_nativeFrame->Open(hWnd)", "RestoreDeviceObjects()") &&
         source_contract::Before(initialize, "RestoreDeviceObjects()", "InitTextureManager()"),
         "initialization checks DX11 presentation and GDI before initializing textures");
+    check(source_contract::Before(initialize, "m_nativeFrame->Open(hWnd)", "m_nativeFrame.reset()") &&
+        source_contract::Before(initialize, "m_nativeFrame.reset()", "RestoreDeviceObjects()"),
+        "initialization discards the incomplete renderer when DX11 open fails");
+    const auto textures = LoadSource(
+        "SOURCE/CLIENT/TMProject748/internal/render/resources/TextureManager.cpp");
+    const auto retireTextures = source_contract::Method(textures, "void TextureManager::ReleaseNotUsingTexture()");
+    check(source_contract::Before(retireTextures, "g_pDevice ? g_pDevice->NativeFrame() : nullptr", "if (!renderer)") &&
+        source_contract::Before(retireTextures, "if (!renderer)", "for (int nIndex") &&
+        retireTextures.find("NativeFrame()") == retireTextures.rfind("NativeFrame()"),
+        "B12#13 texture retirement requires one live renderer before scanning the cache");
     const auto nativeOpen = source_contract::Method(graphics, "HRESULT FrameRenderer11::Open(HWND window)");
     const auto recover = source_contract::Method(graphics, "HRESULT FrameRenderer11::HandleDeviceLoss(HRESULT result, bool reopening)");
     check(source_contract::Before(nativeOpen, "if (FAILED(result))", "pipeline_.Create(device_.Device())") &&
         source_contract::Before(recover, "recovery_.Failure(", "ReleaseDeviceResources()"),
         "renderer checks device creation and releases its resources on loss");
+    const auto drawSkin = source_contract::Method(graphics,
+        "void FrameRenderer11::DrawSkin(const CMesh& mesh, int textureIndex, char alpha, bool bright, bool modulateTextureAlpha,\n"
+        "    const RenderDevice& reference, TextureManager& textures, const textured_draw11::SkinPassState* skinPass)");
+    const auto completeDye = source_contract::Method(drawSkin, "if (pass.overlay && pass.dyeSheen && pass.dyePalette)");
+    check(completeDye.find("style.minAlpha = 0;") != std::string::npos &&
+        source_contract::Before(drawSkin, "pass.dyeSheen = pass.dyePalette = nullptr;",
+            "pipeline_.DrawWorldMesh("),
+        "B12#07 only a complete skin dye pass overrides the alpha reference");
+    const auto treeRender = source_contract::Method(LoadSource(
+        "SOURCE/CLIENT/TMProject748/internal/render/world/sky/TMTree.cpp"), "int TMTree::Render()");
+    const auto leafRender = source_contract::Method(LoadSource(
+        "SOURCE/CLIENT/TMProject748/internal/render/world/terrain/TMLeaf.cpp"), "int TMLeaf::Render()");
+    check(source_contract::Before(treeRender, "ScopedRenderState<D3DRS_ALPHAREF>", "SetRenderState(D3DRS_ALPHAREF") &&
+        source_contract::Before(leafRender, "skinPass.alphaCutout = false;", "fade.modulateTextureAlpha, &skinPass") &&
+        source_contract::Lacks(leafRender, "SetRenderState("),
+        "B14#05 leaf fading uses a local pass and tree rendering restores its alpha reference");
+    const auto fishRender = source_contract::Method(LoadSource(
+        "SOURCE/CLIENT/TMProject748/internal/game/entities/TMFish.cpp"), "int TMFish::Render()");
+    const auto shipRender = source_contract::Method(LoadSource(
+        "SOURCE/CLIENT/TMProject748/internal/game/entities/TMShip.cpp"), "int TMShip::Render()");
+    const auto butterflyRender = source_contract::Method(LoadSource(
+        "SOURCE/CLIENT/TMProject748/internal/game/entities/TMButterFly.cpp"), "int TMButterFly::Render()");
+    check(source_contract::Before(fishRender, "skinPass.alphaReference = 0xAAu;", "false, &skinPass") &&
+        source_contract::Before(shipRender, "skinPass.blend = textured_draw11::Blend::Opaque;", "false, &skinPass") &&
+        source_contract::Before(butterflyRender, "skinPass.SetDepthWrite(m_nBD == 2)", "false, &skinPass") &&
+        source_contract::Lacks(fishRender, "SetRenderState(") && source_contract::Lacks(shipRender, "SetRenderState(") &&
+        source_contract::Lacks(butterflyRender, "SetRenderState("),
+        "B10#12 fish, ship and butterfly use local draw state");
+    check(source_contract::Before(drawSkin, "skinPass ? *skinPass : reference.InheritSkinPass()", "drawState.MinAlpha(alpha)") &&
+        source_contract::Before(drawSkin, "pass.blend = drawState.blend;", "pipeline_.DrawWorldMesh(") &&
+        source_contract::Before(drawSkin, "pass.depth = drawState.depth;", "pipeline_.DrawWorldMesh("),
+        "B10#12 an explicit skin pass supplies DX11 state and other callers inherit the current state");
+    const auto humanRender = source_contract::Method(LoadSource(
+        "SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanRender.cpp"), "int TMHuman::Render()");
+    const auto capeBlend = source_contract::Method(humanRender, "if (m_cCoinArmor == 1 || remoteShadow)");
+    check(source_contract::Before(humanRender, "m_pSkinMesh->m_cDefaultAlpha = remoteShadow ? 0 : 1;",
+        "if (goldArmor)") &&
+        source_contract::Before(humanRender, "if (m_cCoinArmor == 1 || remoteShadow)", "if (m_cMantua > 0") &&
+        capeBlend.find("SetRenderState(D3DRS_ALPHABLENDENABLE, 0)") != std::string::npos &&
+        capeBlend.find("D3DBLEND_INVSRCALPHA") != std::string::npos,
+        "shadow and gold armor initialize body alpha and restore normal cape blending");
+    const auto sky = LoadSource("SOURCE/CLIENT/TMProject748/internal/render/world/sky/TMSky.cpp");
+    const auto skyRender = source_contract::Method(sky, "int TMSky::Render()");
+    const auto skyFrame = source_contract::Method(sky, "int TMSky::FrameMove(unsigned int dwServerTime)");
+    const std::string celestialGate = "ShowsStarsAndMoon(m_nState, pMesh->m_nTextureIndex[0], m_nTextureIndex)";
+    check(source_contract::Before(skyRender, celestialGate, "m_ebStars[i].Render();") &&
+        source_contract::Before(skyFrame, celestialGate, "m_ebStars[m].FrameMove(dwServerTime);"),
+        "B14#01 sky update and draw share the stars and moon gate");
+    const auto groundRender = source_contract::Method(LoadSource(
+        "SOURCE/CLIENT/TMProject748/internal/render/world/terrain/TMGroundRender.cpp"), "int TMGround::Render()");
+    check(source_contract::Before(groundRender, "viewportHeight = static_cast<float>(g_pDevice->m_dwScreenHeight - g_pDevice->m_nHeightShift)",
+        "(1.0f - vPosTransformed.y) * viewportHeight / 2.0f") &&
+        groundRender.find("vPosInY < viewportHeight + verticalMargin") != std::string::npos,
+        "B14#02 terrain culling uses the same height for projection and clipping");
+    const auto floatSource = LoadSource("SOURCE/CLIENT/TMProject748/internal/render/world/objects/TMFloat.cpp");
+    const auto waterUpdate = source_contract::Method(floatSource, "int TMFloat::FrameMove(unsigned int dwServerTime)");
+    check(source_contract::Before(waterUpdate, "water && dwServerTime - m_dwWaterTime > 500u", "water->m_vecPosition =") &&
+        source_contract::Before(waterUpdate, "water->m_vecPosition =", "m_dwWaterTime = dwServerTime;"),
+        "B14#06 a live water effect consumes its update interval");
+    const auto objectLoad = source_contract::Method(LoadSource(
+        "SOURCE/CLIENT/TMProject748/internal/render/world/objects/TMObjectContainer.cpp"),
+        "int TMObjectContainer::Load(const char* szFileName)");
+    const auto leafLoad = source_contract::Method(objectLoad, "else if (dwObjType >= 311 && dwObjType <= 322)");
+    check(source_contract::Before(objectLoad, "if (!g_pCurrentScene)", "_open(szFileName") &&
+        source_contract::Before(leafLoad, "if (!m_pGround)", "m_pGround->m_pVAttrData") &&
+        source_contract::Before(objectLoad, "GroundColorByte(GCol.a)", "g_pCurrentScene->GroundSetColor"),
+        "B14#07 object load checks its owners and saturates terrain channels before blending");
+    const auto treeUpdate = source_contract::Method(LoadSource(
+        "SOURCE/CLIENT/TMProject748/internal/render/world/sky/TMTree.cpp"), "int TMTree::FrameMove(unsigned int dwServerTime)");
+    check(treeUpdate.find("Emissive.g = (g_pDevice->m_colorBackLight.g * 0.4f) + (color.g * 0.4f)") != std::string::npos &&
+        treeUpdate.find("Emissive.b = (g_pDevice->m_colorBackLight.b * 0.4f) + (color.b * 0.4f)") != std::string::npos,
+        "B14#09 tree emissive channels match the light and terrain channels");
+    const auto terrainLoader = source_contract::Method(LoadSource(
+        "SOURCE/CLIENT/TMProject748/internal/render/world/terrain/TMGround.cpp"),
+        "int TMGround::LoadTileMap(const char* szFileName)");
+    const auto initialTerrainCheck = source_contract::Method(terrainLoader, "if (m_bFirst == 1)");
+    const auto rejectedTerrain = source_contract::Method(initialTerrainCheck, "if (!valid)");
+    check(source_contract::Before(terrainLoader, "if (m_bFirst == 1)", "fopen_s(&fp, szFileName") &&
+        source_contract::Before(initialTerrainCheck, "fread(&m_nCheckSum", "cdata_integrity::Checksum") &&
+        source_contract::Before(initialTerrainCheck, "return 0;", "m_bFirst = 0;") &&
+        source_contract::Before(rejectedTerrain, "if (auto* scene = g_pCurrentScene)", "scene->m_bCriticalError = 1;"),
+        "B14#11 terrain rejects an invalid first checksum before publishing a loaded map");
+    const auto dungeonSky = source_contract::Method(skyFrame, "if (RenderDevice::m_bDungeon == 1)");
+    check(source_contract::Before(dungeonSky, "focus ? focus->m_vecPosition", "const int cellY") &&
+        dungeonSky.find("cellX >= 28 && cellX <= 30 && cellY >= 27 && cellY <= 28") != std::string::npos,
+        "B14#15 the class 1 sky uses the focused actor and checks both axes in cells");
+    const auto leafSource = LoadSource("SOURCE/CLIENT/TMProject748/internal/render/world/terrain/TMLeaf.cpp");
+    const auto leafInit = source_contract::Method(leafSource, "int TMLeaf::InitObject()");
+    const auto leafRestore = source_contract::Method(leafSource, "void TMLeaf::RestoreDeviceObjects()");
+    check(leafInit.find("RestoreDeviceObjects();") != std::string::npos &&
+        source_contract::Before(leafRestore, "m_pSkinMesh->RestoreDeviceObjects();", "m_pSkinMesh->m_dwFPS = 80;"),
+        "B14#13 both leaf skin creation paths set the original animation rate");
     const auto capture = source_contract::Method(renderer, "void RenderDevice::SaveNativeFrame()");
     const auto baseDevice = LoadSource("SOURCE/CLIENT/TMProject748/internal/platform/windows/D3DDevice.cpp");
     const auto jpeg = LoadSource("SOURCE/CLIENT/TMProject748/internal/platform/windows/ScreenshotJpeg.cpp");
@@ -2893,6 +3097,23 @@ int RunSceneDisconnectContractTests(int& checks)
             "reference order is mount HP, potions, hunger, buffs, support stop, attacks");
         check(ccModeScene.find("g_GameAuto_mountValue > 0 && cc_mode::Hungry(nMountFeed) && FeedMount()") != std::string::npos,
             "DA-03 the feed switch disables the hunger branch as well as the HP threshold");
+        const auto gameAuto = source_contract::Method(ccModeScene, "void TMFieldScene::GameAuto()");
+        const auto physical = source_contract::From(gameAuto, "if (g_GameAuto == 1)");
+        const auto acquisition = source_contract::From(physical, "auto pTarget = (TMHuman*)m_pHumanContainer->m_pDown;");
+        check(source_contract::Before(acquisition, "while (pTarget)", "MAutoAttack(pTarget, 0)") &&
+            source_contract::Before(acquisition, "pTarget == m_pMyHuman || pTarget->m_sDelayDel || pTarget->m_dwDelayDel",
+                "MAutoAttack(pTarget, 0)") &&
+            source_contract::Before(acquisition, "m_AutoPostionUse == cc_mode::Fixed", "MAutoAttack(pNode, 1)"),
+            "B04a#01 fixed melee considers the final live actor and returns before pursuit");
+        const auto magic = source_contract::From(gameAuto, "if (g_GameAuto == 2)");
+        check(source_contract::Before(magic, "field_action::ValidShortSkillSlot(selectedSlot)",
+                "g_pObjectManager->m_cShortSkill[selectedSlot]") &&
+            source_contract::Before(magic, "field_action::ResolveShortSkill(",
+                "if (resolvedSkill < 0)") &&
+            source_contract::Before(magic, "if (resolvedSkill < 0)", "SkillManaCost(attackSkill)") &&
+            source_contract::Before(magic, "IsSkillCoolingDown(attackSkill, dwServerTime)",
+                "AutoSkillUse(nX, nY") && source_contract::Lacks(magic, "cSkillIndex += 95"),
+            "magic C.C. uses the validated belt decoder before the class, mana and target checks");
     }
     check(ccModeScene.find("ui_text::RowOr(g_UIString, ui_text::kCombatOff, \"Off\")") != std::string::npos &&
         ccModeScene.find("ui_text::RowOr(g_UIString, ui_text::kCombatPhysical, \"Physical\")") != std::string::npos &&
@@ -2923,6 +3144,9 @@ int RunSceneDisconnectContractTests(int& checks)
         check(detach.find("tree_attachment::ClearOwner(this, pOwner)") != std::string::npos,
             "production owner detachment uses the tested iterative descendant traversal");
         const auto manager = LoadSource("SOURCE/CLIENT/TMProject748/internal/core/ObjectManager.cpp");
+        const auto lookup = source_contract::Method(manager, "TreeNode* ObjectManager::GetNodeByID(unsigned int dwID)");
+        check(lookup.find("FindLiveNode(g_pCurrentScene, dwID)") != std::string::npos,
+            "B06#06 generic deletion lookup searches scene contents as tree nodes");
         const auto byId = source_contract::Method(manager, "void ObjectManager::DeleteObject(unsigned int dwID)");
         check(byId.find("DeleteObject(pNode)") != std::string::npos,
             "ID-based deletion shares final owner detachment with pointer-based deletion");
@@ -2942,7 +3166,9 @@ int RunSceneDisconnectContractTests(int& checks)
             load.find("skin_mesh_load::Positions(") != std::string::npos && load.find("skin_mesh_load::Indices(") != std::string::npos,
             "production skin loader binds checked path, position, index and palette helpers");
         const auto prepare = source_contract::Method(mesh, "bool CMesh::PrepareDraw(int& textureIndex, char& alpha) const");
-        const auto native = source_contract::Method(mesh, "int CMesh::Render(const WydMATRIX& world, bool bright, bool modulateTextureAlpha)");
+        const auto native = source_contract::Method(mesh,
+            "int CMesh::Render(const WydMATRIX& world, bool bright, bool modulateTextureAlpha,\n"
+            "    const textured_draw11::SkinPassState* skinPass)");
         const auto rejection = "if (!PrepareDraw(textureIndex, cAlpha)) return 0;";
         check(prepare.find("if (!m_pBoneOffset[i]) return false") != std::string::npos &&
             source_contract::InOrder(native.find(rejection), native.find("DrawEquipment(")) &&

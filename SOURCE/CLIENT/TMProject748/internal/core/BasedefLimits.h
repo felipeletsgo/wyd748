@@ -88,61 +88,13 @@
 // order, size, or signedness.
 
 
-#define Snow                    0xFFFFFAFA
-#define GhostWhite              0xFFF8F8FF
-#define WhiteSmoke              0xFFF5F5F5
-#define Gainsboro               0xFFDCDCDC
-#define FloralWhite             0xFFFFFAF0
-#define OldLace                 0xFFFDF5E6
-#define Linen                   0xFFFAF0E6
-#define AntiqueWhite            0xFFFAEBD7
-#define PapayaWhip              0xFFFFEFD5
-#define BlanchedAlmond			0xFFFFEBCD
-#define Bisque					0xFFFFE4C4
-#define PeachPuff				0xFFFFDAB9
-#define NavajoWhite				0xFFFFDEAD
-#define Moccasin				0xFFFFE4B5
-#define Cornsilk				0xFFFFF8DC
-#define Ivory					0xFFFFFFF0
-#define LemonChiffon			0xFFFFFACD
-#define Seashell				0xFFFFF5EE
-#define Honeydew				0xFFF0FFF0
-#define MintCream				0xFFF5FFFA
-#define Azure					0xFFF0FFFF
-#define AliceBlue				0xFFF0F8FF
-#define lavender				0xFFE6E6FA
-#define LavenderBlush			0xFFFFF0F5
-#define MistyRose				0xFFFFE4E1
-#define White					0xFFFFFFFF
-#define Black					0xFF000000
-#define DarkSlateGray			0xFF2F4F4F
-#define DimGrey					0xFF696969
-#define SlateGrey				0xFF708090
-#define LightSlateGray			0xFF778899
-#define Grey					0xFFBEBEBE
-#define LightGray				0xFFD3D3D3
-#define MidnightBlue			0xFF191970
-#define NavyBlue				0xFF000080
-#define CornflowerBlue			0xFF6495ED
-#define DarkSlateBlue			0xFF483D8B
-#define SlateBlue				0xFF6A5ACD
-#define MediumSlateBlue			0xFF7B68EE
-#define LightSlateBlue			0xFF8470FF
-#define MediumBlue				0xFF0000CD
-#define RoyalBlue				0xFF4169E1
-#define Blue					0xFF0000FF
-#define DodgerBlue				0xFF1E90FF
-#define DeepSkyBlue				0xFF00BFFF
-#define SkyBlue					0xFF87CEEB
-#define LightSkyBlue			0xFF87CEFA
-#define SeaGreen				0xFF2E8B57
-#define MediumSeaGreen			0xFF3CB371
-#define LightSeaGreen			0xFF20B2AA
-#define PaleGreen				0xFF98FB98
-#define SpringGreen				0xFF00FF7F
-#define LawnGreen				0xFF7CFC00
-#define Green					0xFF00FF00
-#define Yellow					0xFFFFFF00
+inline constexpr unsigned int Snow = 0xFFFFFAFAu;
+inline constexpr unsigned int OldLace = 0xFFFDF5E6u;
+inline constexpr unsigned int White = 0xFFFFFFFFu;
+inline constexpr unsigned int Black = 0xFF000000u;
+inline constexpr unsigned int SlateBlue = 0xFF6A5ACDu;
+inline constexpr unsigned int Blue = 0xFF0000FFu;
+inline constexpr unsigned int Green = 0xFF00FF00u;
 
 // Inventory limits and tables shared by the client and server.
 #define MAX_EQUIPITEM 18
@@ -168,6 +120,10 @@ constexpr int MAX_ITEMLIST = 6500;
 static_assert(MAX_ITEMLIST == kGroundItemDefinitionCount,
 	"ground-item packet must use the loaded 7.48 ItemList capacity");
 using MSG_STANDARDPARM = MSG_SetPKMode;
+static_assert(sizeof(MSG_STANDARDPARM) == kGroundItemRemovePacketSize,
+    "WYD 7.48 ground item removal packet size changed");
+static_assert(offsetof(MSG_STANDARDPARM, Parm) == kGroundItemRemoveItemIDOffset,
+    "WYD 7.48 ground item removal ID offset changed");
 static_assert(sizeof(MSG_STANDARDPARM) == kInstanceCounterPacketSize,
 	"instance counter packets must preserve the 7.48 standard parameter ABI");
 static_assert(offsetof(MSG_STANDARDPARM, Parm) == kInstanceCounterValueOffset,
@@ -187,31 +143,12 @@ static_assert(offsetof(MSG_STANDARDPARM, Parm) == kServerWarTargetChannelOffset,
 constexpr int MAX_SPELL_LIST = 248;
 constexpr int MAX_GUILDZONE = 5;
 
-constexpr auto MAX_TRADE = 15;
 
 constexpr auto MAX_EFFECT_STRING_TABLE = 50;
-constexpr auto MAX_SUB_EFFECT_STRING_TABLE = 10;
 
 constexpr auto MAX_ITEM_PRICE_REPLACE = 100;
 
 constexpr auto MSG_RequestCapsuleInfo_Opcode = 0x2CD;
-struct MSG_Exp_MsgPanel
-{
-	MSG_STANDARD Header;
-	char Msg[128];
-	int Color32;
-};
-
-struct MSG_SendInfoPlay
-{
-	MSG_STANDARD Header;
-	int ExpBonus;
-	int DropBonus;
-	int AbsDamage;
-	int PerfuDamage;
-	int Cash;
-
-};
 constexpr auto MSG_DeleteItem_Opcode = 0x2E4;
 constexpr auto MSG_SplitItem_Opcode = 0x2E5;
 constexpr auto MSG_InviteGuild_Opcode = 0x3D5;
@@ -257,20 +194,3 @@ static_assert(offsetof(MSG_STANDARDPARM3, Parm2) == kWarInfoClanOffset,
 	"WarInfo clan offset changed");
 static_assert(offsetof(MSG_STANDARDPARM3, Parm3) == kWarInfoAllyOffset,
 	"WarInfo ally offset changed");
-
-struct MSG_TowerWar
-{
-	MSG_STANDARD Header;
-
-	char Name[5][16];
-	int Point[5];
-};
-
-struct		stWaterScrollMacro
-{
-	MSG_STANDARD Header;
-
-	int Parm;
-	int PosX;
-	int PosY;
-};

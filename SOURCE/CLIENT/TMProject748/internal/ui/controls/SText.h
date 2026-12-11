@@ -32,7 +32,6 @@ public:
     }
     virtual void SetType(unsigned int dwType);
     void FrameMove2(stGeomList* pDrawList, TMVector2 ivParentPos, int inParentLayer, int nFlag) override;
-    int OnMouseEvent(unsigned int dwFlags, unsigned int wParam, int nX, int nY) override;
 
 public:
     TMFont2 m_Font;

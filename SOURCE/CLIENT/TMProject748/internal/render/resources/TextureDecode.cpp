@@ -129,6 +129,9 @@ HRESULT ConvertLevel(LevelWriter write, void* output, UINT level, const Image& i
 
 UINT DefaultExtent(UINT value)
 {
+    constexpr UINT maxExtent = 1u << 31;
+    if (value > maxExtent)
+        return 0;
     UINT rounded = 1;
     while (rounded < value) rounded *= 2;
     return rounded;

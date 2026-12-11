@@ -7,7 +7,7 @@ function Get-VpsRuntimeInventory {
     )
     $ErrorActionPreference = 'Stop'
     $required = @(
-        'spawns/NPCGener.txt',
+        'spawns/NPCGener.txt', 'spawns/areas/index.txt',
         'spawns/instances/RuneTrack0.txt', 'spawns/instances/RuneTrack1.txt',
         'spawns/instances/RuneTrack2.txt', 'spawns/instances/RuneTrack3.txt',
         'spawns/instances/RuneTrack4.txt', 'spawns/instances/RuneTrack5.txt', 'spawns/instances/RuneTrack6.txt',
@@ -21,7 +21,7 @@ function Get-VpsRuntimeInventory {
         'world/maps/HeightMap.dat', 'world/maps/AttributeMap.dat'
     )
     $requiredPattern = ($required | ForEach-Object { [regex]::Escape($_) }) -join '|'
-    $allowed = "^SOURCE/SERVER/data/(?:npcs/[^/]+\.json|content/boss/[^/]+\.lua|spawns/instances/[^/]+\.txt|(?:$requiredPattern))$"
+    $allowed = "^SOURCE/SERVER/data/(?:npcs/[^/]+\.json|content/boss/[^/]+\.lua|spawns/instances/[^/]+\.txt|spawns/areas/[a-z0-9]+(?:-[a-z0-9]+)*/NPCGener\.txt|(?:$requiredPattern))$"
     $options = @('ls-files', '--cached')
     if ($WorkingTree) { $options += @('--others', '--exclude-standard') }
     $files = @(& git -C $Repository -c core.quotepath=false @options -- SOURCE/SERVER/data)
@@ -57,6 +57,14 @@ function Get-VpsRuntimeInventory {
     }
     foreach ($file in $required) {
         if ($included -cnotcontains "SOURCE/SERVER/data/$file") { throw "Missing runtime data: $file" }
+    }
+    $areaIndex = Join-Path $Repository 'SOURCE/SERVER/data/spawns/areas/index.txt'
+    foreach ($line in Get-Content -LiteralPath $areaIndex) {
+        $area = $line.Trim()
+        if (!$area -or $area.StartsWith('#')) { continue }
+        if ($area -cnotmatch '^[a-z0-9]+(?:-[a-z0-9]+)*$') { throw "Invalid public generator area: $area" }
+        $areaFile = "SOURCE/SERVER/data/spawns/areas/$area/NPCGener.txt"
+        if ($included -cnotcontains $areaFile) { throw "Missing runtime data: $areaFile" }
     }
     [pscustomobject]@{
         Files = $included.ToArray()

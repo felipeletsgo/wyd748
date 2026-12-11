@@ -17,6 +17,7 @@ public:
     void DiscardFrameReferences();
     int OnMouseEvent(unsigned int dwFlags, unsigned int wParam, int nX, int nY) override;
     SControl* MouseEventRoot() const;
+    SControl* ActiveModalControl() const;
     SControl* ActiveMessageBox() const;
     SControl* InputFocusControl() const;
     int OnModalCharEvent(char iCharCode, int lParam);
@@ -33,7 +34,6 @@ public:
     virtual SControl* FindControl(unsigned int dwID);
 
 private:
-    SControl* ActiveModalControl() const;
     void ApplyFocus(SControl* control);
 
 public:
@@ -41,7 +41,6 @@ public:
     TMScene* m_pScene;
     SCursor* m_pCursor;
     int m_bInvisibleUI;
-    int m_bCleanUp;
     stGeomList m_pDrawControl[MAX_DRAW_CONTROL];
     SControl* m_pFocusControl;
     SControl* m_pPickedControl;

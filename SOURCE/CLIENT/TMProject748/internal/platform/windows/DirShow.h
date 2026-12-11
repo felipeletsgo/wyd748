@@ -11,21 +11,15 @@ class DS_SOUND_CHANNEL
 public:
     DS_SOUND_CHANNEL();
     ~DS_SOUND_CHANNEL();
-    void InitClass();
     char CleanGraph();
-    bool HasFilter(IBaseFilter* filter);
-    FILTER_STATE GetState();
     HRESULT OnEvent(LPARAM notification);
 
     IGraphBuilder* GetGraphBuilder();
-    HRESULT GetVolume(long* vol);
     HRESULT SetVolume(long  vol);
-    HRESULT SetBalance(long bal);
 
     HRESULT Run();
     HRESULT RunLoop(HWND window);
     HRESULT Stop();
-    HRESULT Pause();
     HRESULT SetPosition(long long pos);
 
 protected:
@@ -56,35 +50,16 @@ public:
 public:
     DS_SOUND_MANAGER(int channel_num, int lBGMVolume);
     ~DS_SOUND_MANAGER();
-    void InitClass(int channel_num);
     int PlaySoundA(const char* path, const bool BGM_flag);
     int PlayBGM(const char* path);
     void PlayMusic(int nIndex);
-    void PlayMusic2(int nIndex);
-    void PlayASF(char* szURL);
-    void StopASF();
     void OnEvent(LPARAM notification);
-    HRESULT RunAll();
-    HRESULT StopAll();
-    HRESULT PauseAll();
-    HRESULT RunSounds();
-    HRESULT StopSounds();
-    HRESULT PauseSounds();
 
     HRESULT StopBGM();
-
-    HRESULT Run();
-    HRESULT Stop();
-    HRESULT Pause();
-
-    HRESULT SetEntVolume();
-    HRESULT SetEntBalance();
     HRESULT SetVolume(const int which, const int vol);
-    int GetVolume(const int which);
 
 public:
     static int m_nMusicIndex;
-    static int m_nCastleIndex;
     static char m_szMusicPathOrigin[15][256];
     static char m_szMusicPath[15][256];
 
@@ -96,7 +71,6 @@ protected:
     bool init_flag;
     int cur_channel;
     int channel_num;
-    HWND m_hwndASFPlayer;
 
 private:
     int m_failedMusicIndex = -1;

@@ -5,6 +5,87 @@ This archive preserves dated release and implementation records. Delivery and pe
 
 ## December 2026 release records
 
+### Regional spawns and monster patrol — 2026-12-04
+
+The owner authorized a game-only update and restart of both channels. Release
+`20261205T011444Z` activated at 22:14 São Paulo time. The scoped working-tree
+package uses HEAD `59d414cb796496b9310c48e1cad14727d9aade77` and verifies the
+prior release `20261204T191746Z` as its baseline. It adds regional generators,
+their monster labels and event reservations, and BUG-062. It preserves other
+installed game data and the existing item catalog.
+
+- Archive SHA-256 is `8b4fed2c531eda629a164ef93aa4f07af0bb02914068fe978713ee761ea1d5aa`.
+- Both running binaries match SHA-256 `7e27a61ec5f5a7547869dc6cccb119323fea4e47780ccf830ef6f6c329a44ada`.
+  All 1,099 installed payload hashes match. Both channels loaded 4,316
+  generator records, including 4,171 across 15 regions and 145 in the base file.
+- Readiness passed on 8082 and 8083. Both game listeners started on 8281 and
+  8282 with zero automatic restarts. The public API stayed ready on the same
+  process. The installed profiles and public launcher feed hash match preflight.
+  The game keeps client build minimum `0x07480002` and patch `48202`.
+- PostgreSQL kept database OID `766632`, schema `22`, one account, and one
+  character. The backup `/var/backups/wyd-go/wydgo-20261205T011444Z.dump`
+  passed archive validation. SHA-256 is
+  `be929d7c7314a2eabb3c3dafbc0c582ed6e5dd5d0e927465f0ee2148c0a081ea`.
+- Candidate tests passed for both channel boots, public monster labels, Kefra
+  reset, patrol, instance boundaries, and the client build contract.
+  In-game patrol acceptance is pending.
+
+Rollback uses `/srv/wyd-go/releases/20261204T191746Z`. The scoped package,
+manifest, and verification logs are in `build/temporary/vps-spawns-20261204/`.
+
+### Account cleanup — 2026-12-04
+
+The owner requested account and character deletion after launch configuration
+activation. A transaction removed three accounts and their two characters.
+Foreign keys removed the associated names, state and item instances.
+A separate query confirmed zero rows in those tables.
+
+Both game channels and the player API kept their process IDs and passed
+readiness. The active PostgreSQL database kept OID `766632` and schema `22`.
+The previous recovery database remains available.
+
+The pre-cleanup backup is `/var/backups/wyd-go/wydgo-20261204T192855Z.dump`.
+The archive listing passed and its SHA-256 is
+`2f62ddc7d0a14d593c4acf1166049a257ec48d4aef5abda7c498a6bbb3d31a30`.
+See the operational logs in `build/vps-account-reset-20261204/`.
+
+The owner then reported a duplicate-name error. The requested name existed
+in the pre-cleanup archive and was absent from the live PostgreSQL name
+table. Both channel processes still held their startup name indexes from
+before the cleanup. The creation path returns a duplicate-name error on
+an index hit. See [channel operations](../../DOCS/server/operations.md#channel-processes-on-the-vps).
+
+### Launch configuration — 2026-12-04
+
+The owner authorized restart of both game channels. Game release
+`20261204T191746Z` uses the working tree at HEAD
+`59d414cb796496b9310c48e1cad14727d9aade77`. The game-only deployment reused
+the installed portal and player API. The API kept PID `2164112` and its public
+readiness and registration page passed.
+
+- Archive SHA-256 is `ad03cfe2b7a5545b4c9e4398566f12cc8ed4f1d63d04818d7dacfab63456e156`.
+- Both running server binaries match SHA-256 `2bf1f1ac58448d9fbb75f4fb6d14681c8c4afd4babb64c7b8b931b504486fc59`.
+- All 1,083 installed payload files match the release manifest. Game ports
+  `8281` and `8282` listen, and readiness passed on `8082` and `8083`.
+- The shared generator excludes 50 QA groups and 16 Korean preview groups.
+  The installed profiles set `exp_minimum=500` and omit the world boss catalog.
+  The effective Kefra definition has 1,000,000 HP and zero attack on both channels.
+- The PostgreSQL backup `wydgo-20261204T191746Z.dump` passed archive validation.
+  Its SHA-256 is `6a3595682e6dd3c57f6d112758e1eb0962740f2d13572e859a0c7cf04ede9f8e`.
+  Database OID `766632`, schema `22`, three accounts and two characters were
+  retained. Each channel owns one game-process row.
+
+The public launcher still serves patch `48202`. All six published ZIP entries
+match the local installation. Both game processes retain build minimum
+`0x07480002`. Gameplay verification and observation of the next weekly Crystal
+spawn remain pending. The [launch configuration](../../DOCS/current-state.md#launch-configuration)
+and its readiness table record the remaining launch gates.
+
+Rollback uses `/srv/wyd-go/releases/20261203T201602Z` with the profiles in
+`/etc/wyd-go/launch-profiles.pre-20261204T191746Z`. See the manifest in
+`build/deploy/wyd-deploy-launch-20261204-mx9d3ef0/` and the activation and
+postflight logs in `build/wyd-deploy-launch-20261204-mx9d3ef0/`.
+
 ### Patch 48202
 
 On 2026-12-03, the owner authorized publication, PostgreSQL registration update,
@@ -49,8 +130,11 @@ same. The disposable account and its related records were removed.
 
 See `build/client-7482/patch-48202/activation.log`, `postflight.log`,
 `public-verification.log`, `admission-after.log`, `cargo-live-final.log`, and
-`build/deploy/wyd-deploy-patch-48202/release-manifest.json`. Launcher
-extraction and manual gameplay acceptance remain pending.
+`build/deploy/wyd-deploy-patch-48202/release-manifest.json`.
+
+On 2026-12-04, the owner confirmed all bugs in the visual review were corrected
+and visually approved. The [bug register](../../DOCS/bug-register.md#queue)
+records this owner acceptance. Launcher extraction remains a separate check.
 
 ### Patch 48201
 

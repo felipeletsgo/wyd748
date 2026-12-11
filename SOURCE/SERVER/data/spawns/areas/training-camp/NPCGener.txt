@@ -1,0 +1,2006 @@
+
+// Orc_Chief2 | (2085, 1938) -> (2085, 1938) | Imported former channel 1 group: source label 5127, template Orc_Chief2.
+# [5127]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:		Orc_Chief2
+	StartX:		2085
+	StartY:		1938
+	StartRange:	8
+	DestX:		2085
+	DestY:		1938
+	DestRange:	8
+
+// Orc_Chief2 | (2125, 1936) -> (2125, 1936) | Imported former channel 1 group: source label 5128, template Orc_Chief2.
+# [5128]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:		Orc_Chief2
+	StartX:		2125
+	StartY:		1936
+	StartRange:	8
+	DestX:		2125
+	DestY:		1936
+	DestRange:	8
+
+// Giant_Krill | (2147, 2005) -> (2141, 1991) | Imported former channel 1 group: source label 1728, template Giant_Krill.
+# [1728]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:		Giant_Krill
+	RouteType:	2
+	StartX:		2147
+	StartY:		2005
+	StartRange:	1
+	StartWait:	9
+	DestX:		2141
+	DestY:		1991
+	DestRange:	2
+	DestWait:	8
+
+// no0000 (Quest map final boss)
+#	[   3]
+	MinuteGenerate:	20
+	MaxNumMob:	1
+	Leader:	Orc_Desolador
+	RouteType:	2
+	StartX:	2138
+	StartY:	1941
+	StartRange:	1
+	StartWait:	9
+	DestX:	2142
+	DestY:	1947
+	DestRange:	2
+	DestWait:	8
+
+
+// no12 (Quest map 1-1)
+#	[3015]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Aguia
+	Follower:	Porco_de_Guerra
+	RouteType:	2
+	StartX:	2137
+	StartY:	2029
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2135
+	Segment1Y:	2022
+	Segment1Range:	2
+	Segment1Wait:	6
+	Segment2X:	2139
+	Segment2Y:	2024
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2139
+	DestY:	2029
+	DestRange:	2
+	DestWait:	6
+
+
+// no12 (Quest map 1-1)
+#	[3016]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Aguia
+	Follower:	Porco_de_Guerra
+	RouteType:	2
+	StartX:	2137
+	StartY:	2029
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2135
+	Segment1Y:	2022
+	Segment1Range:	2
+	Segment1Wait:	6
+	Segment2X:	2139
+	Segment2Y:	2024
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2139
+	DestY:	2029
+	DestRange:	2
+	DestWait:	6
+
+
+// no13 (Quest map 1-1)
+#	[3017]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Aguia
+	Follower:	Porco_de_Guerra
+	RouteType:	2
+	StartX:	2139
+	StartY:	2017
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2142
+	Segment1Y:	2020
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2138
+	Segment2Y:	2022
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2135
+	DestY:	2018
+	DestRange:	2
+	DestWait:	8
+
+
+// no13 (Quest map 1-1)
+#	[3018]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Aguia
+	Follower:	Porco_de_Guerra
+	RouteType:	2
+	StartX:	2139
+	StartY:	2017
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2142
+	Segment1Y:	2020
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2138
+	Segment2Y:	2022
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2135
+	DestY:	2018
+	DestRange:	2
+	DestWait:	8
+
+
+// no14 (Quest map 1-1)
+#	[3019]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Aguia
+	Follower:	Porco_de_Guerra
+	RouteType:	2
+	StartX:	2124
+	StartY:	2030
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2125
+	Segment1Y:	2036
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2129
+	Segment2Y:	2031
+	Segment2Range:	2
+	Segment2Wait:	6
+	DestX:	2124
+	DestY:	2028
+	DestRange:	2
+	DestWait:	8
+
+
+// no14 (Quest map 1-1)
+#	[3020]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Aguia
+	Follower:	Porco_de_Guerra
+	RouteType:	2
+	StartX:	2124
+	StartY:	2030
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2125
+	Segment1Y:	2036
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2129
+	Segment2Y:	2031
+	Segment2Range:	2
+	Segment2Wait:	6
+	DestX:	2124
+	DestY:	2028
+	DestRange:	2
+	DestWait:	8
+
+
+// no15 (Quest map 1-1)
+#	[3021]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Aguia
+	Follower:	Porco_de_Guerra
+	RouteType:	2
+	StartX:	2130
+	StartY:	2025
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2127
+	Segment1Y:	2030
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2126
+	Segment2Y:	2023
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2131
+	DestY:	2024
+	DestRange:	2
+	DestWait:	8
+
+
+// no15 (Quest map 1-1)
+#	[3022]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Aguia
+	Follower:	Porco_de_Guerra
+	RouteType:	2
+	StartX:	2130
+	StartY:	2025
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2127
+	Segment1Y:	2030
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2126
+	Segment2Y:	2023
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2131
+	DestY:	2024
+	DestRange:	2
+	DestWait:	8
+
+
+// no16 (Quest map 1-1)
+#	[3023]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Aguia
+	Follower:	Porco_de_Guerra
+	RouteType:	2
+	StartX:	2128
+	StartY:	2018
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2133
+	Segment1Y:	2022
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2128
+	Segment2Y:	2025
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2125
+	DestY:	2021
+	DestRange:	2
+	DestWait:	8
+
+
+// no16 (Quest map 1-1)
+#	[3024]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Aguia
+	Follower:	Porco_de_Guerra
+	RouteType:	2
+	StartX:	2128
+	StartY:	2018
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2133
+	Segment1Y:	2022
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2128
+	Segment2Y:	2025
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2125
+	DestY:	2021
+	DestRange:	2
+	DestWait:	8
+
+
+// no17 (Quest map 1-1)
+#	[3025]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Aguia
+	Follower:	Porco_de_Guerra
+	RouteType:	2
+	StartX:	2119
+	StartY:	2021
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2118
+	Segment1Y:	2026
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2123
+	Segment2Y:	2025
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2120
+	DestY:	2020
+	DestRange:	2
+	DestWait:	8
+
+
+// no18 (Quest map 1-1)
+#	[3026]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Aguia
+	Follower:	Porco_de_Guerra
+	RouteType:	2
+	StartX:	2114
+	StartY:	2018
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2118
+	Segment1Y:	2020
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2112
+	Segment2Y:	2019
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2116
+	DestY:	2018
+	DestRange:	2
+	DestWait:	8
+
+
+// no18 (Quest map 1-1)
+#	[3027]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Aguia
+	Follower:	Porco_de_Guerra
+	RouteType:	2
+	StartX:	2114
+	StartY:	2018
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2118
+	Segment1Y:	2020
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2112
+	Segment2Y:	2019
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2116
+	DestY:	2018
+	DestRange:	2
+	DestWait:	8
+
+
+// no19 (Quest map 1-1)
+#	[3028]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Aguia
+	Follower:	Porco_de_Guerra
+	RouteType:	2
+	StartX:	2115
+	StartY:	2029
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2111
+	Segment1Y:	2026
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2116
+	Segment2Y:	2020
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2115
+	DestY:	2026
+	DestRange:	2
+	DestWait:	8
+
+
+// no20 (Quest map 1-1)
+#	[3029]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Aguia
+	Follower:	Porco_de_Guerra
+	RouteType:	2
+	StartX:	2104
+	StartY:	2033
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2104
+	Segment1Y:	2029
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2112
+	Segment2Y:	2030
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2109
+	DestY:	2033
+	DestRange:	2
+	DestWait:	8
+
+
+// no20 (Quest map 1-1)
+#	[3030]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Aguia
+	Follower:	Porco_de_Guerra
+	RouteType:	2
+	StartX:	2104
+	StartY:	2033
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2104
+	Segment1Y:	2029
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2112
+	Segment2Y:	2030
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2109
+	DestY:	2033
+	DestRange:	2
+	DestWait:	8
+
+
+// no21 (Quest map 1-1)
+#	[3031]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Aguia
+	Follower:	Porco_de_Guerra
+	RouteType:	2
+	StartX:	2109
+	StartY:	2017
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2105
+	Segment1Y:	2021
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2111
+	Segment2Y:	2024
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2111
+	DestY:	2019
+	DestRange:	2
+	DestWait:	8
+
+
+// no22 (Quest map 1-2)
+#	[3032]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Krill
+	Follower:	Gremlin
+	RouteType:	2
+	StartX:	2103
+	StartY:	2031
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2103
+	Segment1Y:	2025
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2098
+	Segment2Y:	2028
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2102
+	DestY:	2031
+	DestRange:	2
+	DestWait:	8
+
+
+// no22 (Quest map 1-2)
+#	[3033]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Krill
+	Follower:	Gremlin
+	RouteType:	2
+	StartX:	2103
+	StartY:	2031
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2103
+	Segment1Y:	2025
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2098
+	Segment2Y:	2028
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2102
+	DestY:	2031
+	DestRange:	2
+	DestWait:	8
+
+
+// no23 (Quest map 1-2)
+#	[3034]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Krill
+	Follower:	Gremlin
+	RouteType:	2
+	StartX:	2102
+	StartY:	2021
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2096
+	Segment1Y:	2020
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2098
+	Segment2Y:	2025
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2102
+	DestY:	2024
+	DestRange:	2
+	DestWait:	8
+
+
+// no24 (Quest map 1-2)
+#	[3035]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Krill
+	Follower:	Gremlin
+	RouteType:	2
+	StartX:	2095
+	StartY:	2018
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2091
+	Segment1Y:	2019
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2091
+	Segment2Y:	2024
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2095
+	DestY:	2021
+	DestRange:	2
+	DestWait:	8
+
+
+// no24 (Quest map 1-2)
+#	[3036]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Krill
+	Follower:	Gremlin
+	RouteType:	2
+	StartX:	2095
+	StartY:	2018
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2091
+	Segment1Y:	2019
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2091
+	Segment2Y:	2024
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2095
+	DestY:	2021
+	DestRange:	2
+	DestWait:	8
+
+
+// no25 (Quest map 1-2)
+#	[3037]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Krill
+	Follower:	Gremlin
+	RouteType:	2
+	StartX:	2091
+	StartY:	2026
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2089
+	Segment1Y:	2023
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2087
+	Segment2Y:	2027
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2092
+	DestY:	2025
+	DestRange:	2
+	DestWait:	8
+
+
+// no26 (Quest map 1-2)
+#	[3038]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Krill
+	Follower:	Gremlin
+	RouteType:	2
+	StartX:	2090
+	StartY:	2030
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2085
+	Segment1Y:	2033
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2084
+	Segment2Y:	2026
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2089
+	DestY:	2028
+	DestRange:	2
+	DestWait:	8
+
+
+// no26 (Quest map 1-2)
+#	[3039]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Krill
+	Follower:	Gremlin
+	RouteType:	2
+	StartX:	2090
+	StartY:	2030
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2085
+	Segment1Y:	2033
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2084
+	Segment2Y:	2026
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2089
+	DestY:	2028
+	DestRange:	2
+	DestWait:	8
+
+
+// no27 (Quest map 1-2)
+#	[3040]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Krill
+	Follower:	Gremlin_
+	RouteType:	2
+	StartX:	2081
+	StartY:	2027
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2085
+	Segment1Y:	2026
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2084
+	Segment2Y:	2032
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2079
+	DestY:	2033
+	DestRange:	2
+	DestWait:	8
+
+
+// no28 (Quest map 1-2)
+#	[3041]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Krill
+	Follower:	Gremlin
+	RouteType:	2
+	StartX:	2083
+	StartY:	2021
+	StartWait:	9
+	Segment1X:	2077
+	Segment1Y:	2021
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2081
+	Segment2Y:	2027
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2083
+	DestY:	2023
+	DestRange:	2
+	DestWait:	8
+
+
+// no28 (Quest map 1-2)
+#	[3042]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Krill
+	Follower:	Gremlin
+	RouteType:	2
+	StartX:	2083
+	StartY:	2021
+	StartWait:	9
+	Segment1X:	2077
+	Segment1Y:	2021
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2081
+	Segment2Y:	2027
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2083
+	DestY:	2023
+	DestRange:	2
+	DestWait:	8
+
+
+// no29 (Quest map 1-2)
+#	[3043]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Krill
+	Follower:	Gremlin_
+	RouteType:	2
+	StartX:	2074
+	StartY:	2023
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2070
+	Segment1Y:	2023
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2073
+	Segment2Y:	2018
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2079
+	DestY:	2019
+	DestRange:	2
+	DestWait:	8
+
+
+// no30 (Quest map 1 boss)
+#	[3044]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	Gremlin_Artif
+	RouteType:	2
+	StartX:	2082
+	StartY:	2028
+	StartRange:	1
+	StartWait:	9
+	DestX:	2071
+	DestY:	2018
+	DestRange:	2
+	DestWait:	8
+
+
+// no31 (Quest map 2-1)
+#	[3045]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Krill
+	Follower:	Gremlin_
+	RouteType:	2
+	StartX:	2075
+	StartY:	2012
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2071
+	Segment1Y:	2008
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2079
+	Segment2Y:	2006
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2075
+	DestY:	2009
+	DestRange:	2
+	DestWait:	8
+
+
+// no32 (Quest map 2-1)
+#	[3046]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Krill
+	Follower:	Gremlin
+	RouteType:	2
+	StartX:	2072
+	StartY:	2000
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2075
+	Segment1Y:	2005
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2078
+	Segment2Y:	1997
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2072
+	DestY:	1998
+	DestRange:	2
+	DestWait:	8
+
+
+// no33 (Quest map 2-1)
+#	[3047]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Krill
+	Follower:	Gremlin_
+	RouteType:	2
+	StartX:	2078
+	StartY:	1993
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2071
+	Segment1Y:	1994
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2074
+	Segment2Y:	1998
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2079
+	DestY:	1995
+	DestRange:	2
+	DestWait:	8
+
+
+// no34 (Quest map 2-1)
+#	[3048]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Krill
+	Follower:	Gremlin
+	RouteType:	2
+	StartX:	2087
+	StartY:	1992
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2080
+	Segment1Y:	1992
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2080
+	Segment2Y:	2001
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2088
+	DestY:	1996
+	DestRange:	2
+	DestWait:	8
+
+
+// no35 (Quest map 2-1)
+#	[3049]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Krill
+	Follower:	Gremlin
+	RouteType:	2
+	StartX:	2083
+	StartY:	2008
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2078
+	Segment1Y:	2008
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2081
+	Segment2Y:	2003
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2083
+	DestY:	2006
+	DestRange:	2
+	DestWait:	8
+
+
+// no36 (Quest map 2-1)
+#	[3050]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Krill
+	Follower:	Gremlin
+	RouteType:	2
+	StartX:	2090
+	StartY:	1996
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2089
+	Segment1Y:	2001
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2096
+	Segment2Y:	1999
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2088
+	DestY:	1994
+	DestRange:	2
+	DestWait:	8
+
+
+// no37 (Quest map 2-1)
+#	[3051]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Krill
+	Follower:	Gremlin_
+	RouteType:	2
+	StartX:	2097
+	StartY:	1994
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2090
+	Segment1Y:	1991
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2090
+	Segment2Y:	1995
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2097
+	DestY:	1997
+	DestRange:	2
+	DestWait:	8
+
+
+// no38 (Quest map 2-1)
+#	[3052]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Krill
+	Follower:	Gremlin
+	RouteType:	2
+	StartX:	2094
+	StartY:	2004
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2093
+	Segment1Y:	1999
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2092
+	Segment2Y:	2008
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2094
+	DestY:	2006
+	DestRange:	2
+	DestWait:	8
+
+
+// no39 (Quest map 2-1)
+#	[3053]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Krill
+	Follower:	Gremlin
+	RouteType:	2
+	StartX:	2103
+	StartY:	1999
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2105
+	Segment1Y:	2007
+	Segment1Range:	2
+	Segment1Wait:	7
+	DestX:	2099
+	DestY:	2008
+	DestRange:	2
+	DestWait:	8
+
+
+// no40 (Quest map 2-1)
+#	[3054]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Krill
+	Follower:	Gremlin
+	RouteType:	2
+	StartX:	2106
+	StartY:	1998
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2103
+	Segment1Y:	1995
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2099
+	Segment2Y:	1997
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2106
+	DestY:	1997
+	DestRange:	2
+	DestWait:	8
+
+
+// no41 (Quest map 2-2)
+#	[3055]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Rei_Gremlin
+	Follower:	Serpente
+	RouteType:	2
+	StartX:	2113
+	StartY:	2007
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2108
+	Segment1Y:	2011
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2110
+	Segment2Y:	2004
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2113
+	DestY:	2005
+	DestRange:	2
+	DestWait:	8
+
+
+// no42 (Quest map 2-2)
+#	[3056]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Rei_Gremlin
+	Follower:	Serpente
+	RouteType:	2
+	StartX:	2111
+	StartY:	2003
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2116
+	Segment1Y:	1999
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2110
+	Segment2Y:	2004
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2115
+	DestY:	2004
+	DestRange:	2
+	DestWait:	8
+
+
+// no43 (Quest map 2-2)
+#	[3057]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Rei_Gremlin
+	Follower:	Serpente
+	RouteType:	2
+	StartX:	2115
+	StartY:	1996
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2110
+	Segment1Y:	1996
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2113
+	Segment2Y:	2000
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2115
+	DestY:	1996
+	DestRange:	2
+	DestWait:	8
+
+
+// no44 (Quest map 2-2)
+#	[3058]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Rei_Gremlin
+	Follower:	Serpente
+	RouteType:	2
+	StartX:	2122
+	StartY:	1994
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2117
+	Segment1Y:	1992
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2117
+	Segment2Y:	1997
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2123
+	DestY:	1996
+	DestRange:	2
+	DestWait:	8
+
+
+// no45 (Quest map 2-2)
+#	[3059]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Rei_Gremlin
+	Follower:	Serpente
+	RouteType:	2
+	StartX:	2125
+	StartY:	2002
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2120
+	Segment1Y:	1998
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2118
+	Segment2Y:	2005
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2125
+	DestY:	2005
+	DestRange:	2
+	DestWait:	8
+
+
+// no46 (Quest map 2-2)
+#	[3060]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Rei_Gremlin
+	Follower:	Serpente
+	RouteType:	2
+	StartX:	2124
+	StartY:	2011
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2118
+	Segment1Y:	2003
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2117
+	Segment2Y:	2006
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2125
+	DestY:	2006
+	DestRange:	2
+	DestWait:	8
+
+
+// no47 (Quest map 2-2)
+#	[3061]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Rei_Gremlin
+	Follower:	Gremlin
+	RouteType:	2
+	StartX:	2140
+	StartY:	2007
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2145
+	Segment1Y:	2007
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2141
+	Segment2Y:	2002
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2140
+	DestY:	2006
+	DestRange:	2
+	DestWait:	8
+
+
+// no48 (Quest map 2-2)
+#	[3062]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Rei_Gremlin_
+	Follower:	Gremlin_
+	RouteType:	2
+	StartX:	2133
+	StartY:	2002
+	StartRange:	1
+	StartWait:	9
+	DestX:	2139
+	DestY:	1999
+	DestRange:	2
+	DestWait:	8
+
+
+// no49 (Quest map 2-2)
+#	[3063]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Rei_Gremlin
+	Follower:	Gremlin
+	RouteType:	2
+	StartX:	2138
+	StartY:	1994
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2139
+	Segment1Y:	1998
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2142
+	Segment2Y:	1997
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2138
+	DestY:	1994
+	DestRange:	2
+	DestWait:	8
+
+
+// no50 (Quest map 2-2)
+#	[3064]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Rei_Gremlin
+	Follower:	Gremlin
+	RouteType:	2
+	StartX:	2146
+	StartY:	2005
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2144
+	Segment1Y:	2003
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2141
+	Segment2Y:	2004
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2146
+	DestY:	2005
+	DestRange:	2
+	DestWait:	8
+
+
+// no51 (Quest map 2 boss)
+#	[3065]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	Krill_Gigante
+	RouteType:	2
+	StartX:	2147
+	StartY:	2005
+	StartRange:	1
+	StartWait:	9
+	DestX:	2141
+	DestY:	1991
+	DestRange:	2
+	DestWait:	8
+
+
+// no52 (Quest map 3-1)
+#	[3066]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Rei_Gremlin_
+	Follower:	Krill
+	RouteType:	2
+	StartX:	2139
+	StartY:	1980
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2145
+	Segment1Y:	1979
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2142
+	Segment2Y:	1976
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2137
+	DestY:	1979
+	DestRange:	2
+	DestWait:	8
+
+
+// no53 (Quest map 3-1)
+#	[3067]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Rei_Gremlin_
+	Follower:	Krill
+	RouteType:	2
+	StartX:	2149
+	StartY:	1969
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2148
+	Segment1Y:	1967
+	Segment1Range:	2
+	Segment1Wait:	7
+	DestX:	2144
+	DestY:	1972
+	DestRange:	2
+	DestWait:	8
+
+
+// no54 (Quest map 3-1)
+#	[3068]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Rei_Gremlin_
+	Follower:	Krill
+	RouteType:	2
+	StartX:	2137
+	StartY:	1974
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2141
+	Segment1Y:	1973
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2141
+	Segment2Y:	1969
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2136
+	DestY:	1969
+	DestRange:	2
+	DestWait:	8
+
+
+// no55 (Quest map 3-1)
+#	[3069]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Rei_Gremlin_
+	Follower:	Krill
+	RouteType:	2
+	StartX:	2128
+	StartY:	1978
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2132
+	Segment1Y:	1972
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2127
+	Segment2Y:	1971
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2126
+	DestY:	1978
+	DestRange:	2
+	DestWait:	8
+
+
+// no56 (Quest map 3-1)
+#	[3070]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Rei_Gremlin_
+	Follower:	Krill
+	RouteType:	2
+	StartX:	2123
+	StartY:	1980
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2127
+	Segment1Y:	1978
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2123
+	Segment2Y:	1974
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2122
+	DestY:	1979
+	DestRange:	2
+	DestWait:	8
+
+
+// no57 (Quest map 3-1)
+#	[3071]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Rei_Gremlin_
+	Follower:	Krill
+	RouteType:	2
+	StartX:	2120
+	StartY:	1976
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2118
+	Segment1Y:	1972
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2116
+	Segment2Y:	1978
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2120
+	DestY:	1978
+	DestRange:	2
+	DestWait:	8
+
+
+// no58 (Quest map 3-1)
+#	[3072]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Rei_Gremlin_
+	Follower:	Krill
+	RouteType:	2
+	StartX:	2112
+	StartY:	1970
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2113
+	Segment1Y:	1976
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2109
+	Segment2Y:	1979
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2110
+	DestY:	1972
+	DestRange:	2
+	DestWait:	8
+
+
+// no59 (Quest map 3-1)
+#	[3073]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Rei_Gremlin_
+	Follower:	Krill
+	RouteType:	2
+	StartX:	2098
+	StartY:	1978
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2106
+	Segment1Y:	1977
+	Segment1Range:	2
+	Segment1Wait:	7
+	DestX:	2099
+	DestY:	1974
+	DestRange:	2
+	DestWait:	8
+
+
+// no60 (Quest map 3-1)
+#	[3074]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Rei_Gremlin_
+	Follower:	Krill
+	RouteType:	2
+	StartX:	2098
+	StartY:	1970
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2105
+	Segment1Y:	1970
+	Segment1Range:	2
+	Segment1Wait:	7
+	DestX:	2098
+	DestY:	1972
+	DestRange:	2
+	DestWait:	8
+
+
+// no61 (Quest map 3-2)
+#	[3075]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Chefe_Krill
+	Follower:	Rei_Gremlin
+	RouteType:	2
+	StartX:	2085
+	StartY:	1977
+	StartRange:	1
+	StartWait:	9
+	DestX:	2082
+	DestY:	1975
+	DestRange:	2
+	DestWait:	8
+
+
+// no62 (Quest map 3-2)
+#	[3076]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Chefe_Krill
+	Follower:	Rei_Gremlin
+	RouteType:	2
+	StartX:	2086
+	StartY:	1969
+	StartRange:	1
+	StartWait:	9
+	DestX:	2080
+	DestY:	1969
+	DestRange:	2
+	DestWait:	8
+
+
+// no63 (Quest map 3-2)
+#	[3077]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Chefe_Krill
+	Follower:	Rei_Gremlin
+	RouteType:	2
+	StartX:	2078
+	StartY:	1976
+	StartRange:	1
+	StartWait:	9
+	DestX:	2074
+	DestY:	1973
+	DestRange:	2
+	DestWait:	8
+
+
+// no64 (Quest map 3 boss)
+#	[3078]
+	MinuteGenerate:	2
+	MaxNumMob:	1
+	Leader:	OrcSniper
+	RouteType:	2
+	StartX:	2079
+	StartY:	1976
+	StartRange:	1
+	StartWait:	9
+	DestX:	2076
+	DestY:	1970
+	DestRange:	2
+	DestWait:	8
+
+
+// no65 (Quest map 4-1)
+#	[3079]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Chefe_Krill_
+	Follower:	Rei_Gremlin_
+	RouteType:	2
+	StartX:	2081
+	StartY:	1952
+	StartRange:	1
+	StartWait:	9
+	DestX:	2076
+	DestY:	1953
+	DestRange:	2
+	DestWait:	8
+
+
+// no66 (Quest map 4-1)
+#	[3080]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Rei_Gremlin_
+	Follower:	Krill
+	RouteType:	2
+	StartX:	2083
+	StartY:	1970
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2083
+	Segment1Y:	1945
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2079
+	Segment2Y:	1947
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2081
+	DestY:	1951
+	DestRange:	2
+	DestWait:	8
+
+
+// no67 (Quest map 4-1)
+#	[3081]
+	MinuteGenerate:	10
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Chefe_Krill_
+	Follower:	Rei_Gremlin_
+	RouteType:	2
+	StartX:	2085
+	StartY:	1945
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2091
+	Segment1Y:	1946
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2091
+	Segment2Y:	1950
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2084
+	DestY:	1945
+	DestRange:	2
+	DestWait:	8
+
+
+// no68 (Quest map 4-1)
+#	[3082]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Rei_Gremlin_
+	Follower:	Krill
+	RouteType:	2
+	StartX:	2096
+	StartY:	1943
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2092
+	Segment1Y:	1945
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2092
+	Segment2Y:	1949
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2097
+	DestY:	1945
+	DestRange:	2
+	DestWait:	8
+
+
+// no69 (Quest map 4-1)
+#	[3083]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Rei_Gremlin_
+	Follower:	Krill
+	RouteType:	2
+	StartX:	2101
+	StartY:	1946
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2104
+	Segment1Y:	1942
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2103
+	Segment2Y:	1952
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2100
+	DestY:	1948
+	DestRange:	2
+	DestWait:	8
+
+
+// no70 (Quest map 4-1)
+#	[3084]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Chefe_Krill_
+	Follower:	Rei_Gremlin_
+	RouteType:	2
+	StartX:	2110
+	StartY:	1942
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2113
+	Segment1Y:	1945
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2105
+	Segment2Y:	1947
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2109
+	DestY:	1944
+	DestRange:	2
+	DestWait:	8
+
+
+// no71 (Quest map 4-1)
+#	[3085]
+	MinuteGenerate:	10
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Chefe_Krill_
+	Follower:	Rei_Gremlin_
+	RouteType:	2
+	StartX:	2119
+	StartY:	1941
+	StartRange:	1
+	StartWait:	9
+	DestX:	2116
+	DestY:	1943
+	DestRange:	2
+	DestWait:	8
+
+
+// no72 (Quest map 4-1)
+#	[3086]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Rei_Gremlin_
+	Follower:	Krill
+	RouteType:	2
+	StartX:	2117
+	StartY:	1949
+	StartRange:	1
+	StartWait:	9
+	DestX:	2113
+	DestY:	1946
+	DestRange:	2
+	DestWait:	8
+
+
+// no73 (Quest map 4-2)
+#	[3087]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Chefe_Krill_
+	Follower:	Rei_Gremlin_
+	RouteType:	2
+	StartX:	2130
+	StartY:	1942
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2135
+	Segment1Y:	1941
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2134
+	Segment2Y:	1946
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2129
+	DestY:	1943
+	DestRange:	2
+	DestWait:	8
+
+
+// no74 (Quest map 4-2)
+#	[3088]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Chefe_Krill_
+	Follower:	Rei_Gremlin_
+	RouteType:	2
+	StartX:	2128
+	StartY:	1948
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2132
+	Segment1Y:	1953
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2136
+	Segment2Y:	1949
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2127
+	DestY:	1946
+	DestRange:	2
+	DestWait:	8
+
+
+// no75 (Quest map 4-2)
+#	[3089]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Chefe_Krill_
+	Follower:	Rei_Gremlin_
+	RouteType:	2
+	StartX:	2141
+	StartY:	1953
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2137
+	Segment1Y:	1952
+	Segment1Range:	2
+	Segment1Wait:	7
+	Segment2X:	2138
+	Segment2Y:	1947
+	Segment2Range:	2
+	Segment2Wait:	8
+	DestX:	2142
+	DestY:	1947
+	DestRange:	2
+	DestWait:	8
+
+// no76 (Quest map 4-2)
+#	[3090]
+	MinuteGenerate:	10
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro_
+	RouteType:	2
+	StartX:	2138
+	StartY:	1941
+	StartRange:	1
+	StartWait:	9
+	DestX:	2142
+	DestY:	1947
+	DestRange:	2
+	DestWait:	8
+
+// no1 (Quest map first field)
+#	[3003]
+	MinuteGenerate:	1
+	MaxNumMob:	1
+	Leader:	Porco_de_Guerra
+	RouteType:	2
+	StartX:	2127
+	StartY:	2040
+	StartRange:	1
+	StartWait:	9
+	Segment1X:	2122
+	Segment1Y:	2039
+	Segment1Range:	2
+	Segment1Wait:	7
+	DestX:	2121
+	DestY:	2046
+	DestRange:	2
+	DestWait:	8

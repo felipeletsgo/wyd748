@@ -1,5 +1,7 @@
 #pragma once
 
+#include <optional>
+
 #include "TMEffect.h"
 
 class TMShade;
@@ -21,10 +23,9 @@ public:
 public:
     unsigned int m_dwStartTime = 0;
     unsigned int m_dwLifeTime = 0;
-    unsigned int m_dwLastTime = 0;
+    std::optional<unsigned int> m_lastEmission;
     unsigned int m_dwColor = 0;
     unsigned int m_dwColor2 = 0;
-    float m_fAngle = 0.0f;
     int m_nType = 0;
 
     // Light map registered in the scene effect container. The class keeps

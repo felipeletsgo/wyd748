@@ -342,25 +342,65 @@ func (w *World) refreshPlayerVisibility(p *Player) {
 	}
 	w.removeStalePlayerObservers(p)
 	w.updatePlayerSpatial(p)
-	nearMobs := w.nearbyMobs(p.X, p.Y, viewHalfX)
-	nearMobIDs := make(map[uint16]struct{}, len(nearMobs))
-	for _, m := range nearMobs {
-		if !w.mobVisibleToPlayer(p, m) {
-			continue
+	w.hideStaleSceneMobs(p)
+	w.refreshSceneMobsAndShops(p)
+	w.refreshScenePeers(p)
+	w.refreshSceneGroundItems(p)
+}
+
+// Index the arrival and retire stale actors before the warp. Introduce the
+// traveler to observers before movement and follower updates reach them.
+func (w *World) refreshPlayerWarpVisibility(p *Player) {
+	w.removeStalePlayerObservers(p)
+	w.updatePlayerSpatial(p)
+	w.refreshWarpActors(p, nil)
+}
+
+func (w *World) refreshWarpActors(p *Player, arriving map[*Player]struct{}) {
+	// A group member can leave another member's old follower view at the
+	// same time. Retire those actors before moving any follower.
+	w.hideStaleSceneMobs(p)
+	w.hideStaleScenePeers(p)
+	for _, observer := range w.nearbyWorldPlayers(p.X, p.Y, viewHalfX) {
+		// Co-arrivals load new peers after their own warp and followers.
+		if _, isArriving := arriving[observer]; !isArriving {
+			w.showPlayerTo(observer, p)
 		}
-		nearMobIDs[m.ID] = struct{}{}
-		w.showMob(p, m)
 	}
-	// Visible contains multiple entity types. Remove only IDs confirmed by the
-	// canonical index to be mobs that left the spatial window.
+}
+
+func (w *World) refreshPlayerWarpObjects(p *Player) {
+	// New peers can use several queue slots each. Load them after the warp
+	// and followers on the traveler's session.
+	for _, subject := range w.nearbyWorldPlayers(p.X, p.Y, viewHalfX) {
+		w.showPlayerTo(p, subject)
+	}
+	w.refreshSceneMobsAndShops(p)
+	w.refreshSceneGroundItems(p)
+}
+
+func (w *World) hideStaleSceneMobs(p *Player) {
 	for id := range p.Visible {
 		m := w.mobsByID[id]
-		if m == nil {
-			continue
-		}
-		if _, nearby := nearMobIDs[id]; !nearby {
+		if m != nil && (m.Dead || !inView(p.X, p.Y, m.X, m.Y) || !w.mobVisibleToPlayer(p, m)) {
 			w.hideMob(p, m, 0)
 		}
+	}
+}
+
+func (w *World) refreshSceneMobsAndShops(p *Player) {
+	mobs := w.nearbyMobs(p.X, p.Y, viewHalfX)
+	otherMobs := mobs[:0]
+	for _, m := range mobs {
+		// Keep the warp's follower priority when scene creation needs a retry.
+		if m.SummonerID != 0 && m.SummonerID == p.ID && m.SummonKind != summonKindThornWall {
+			w.showMob(p, m)
+		} else {
+			otherMobs = append(otherMobs, m)
+		}
+	}
+	for _, m := range otherMobs {
+		w.showMob(p, m)
 	}
 	nearShops := w.nearbyGhostShops(p.X, p.Y, viewHalfX)
 	nearShopIDs := make(map[uint16]struct{}, len(nearShops))
@@ -380,25 +420,33 @@ func (w *World) refreshPlayerVisibility(p *Player) {
 			w.hideGhostShop(p, shop)
 		}
 	}
-	nearPlayers := w.nearbyWorldPlayers(p.X, p.Y, viewHalfX)
-	nearPlayerIDs := make(map[uint16]struct{}, len(nearPlayers))
-	for _, other := range nearPlayers {
+}
+
+func (w *World) refreshScenePeers(p *Player) {
+	for _, other := range w.nearbyWorldPlayers(p.X, p.Y, viewHalfX) {
 		if other == p || !w.playersVisibleTogether(p, other) {
 			continue
 		}
-		nearPlayerIDs[other.ID] = struct{}{}
 		w.showPlayerTo(other, p)
 		w.showPlayerTo(p, other)
 	}
+	w.hideStaleScenePeers(p)
+}
+
+func (w *World) hideStaleScenePeers(p *Player) {
 	for id := range p.Visible {
 		other := w.playersByID[id]
 		if other == nil || other == p {
 			continue
 		}
-		if _, nearby := nearPlayerIDs[id]; !nearby || !w.playersVisibleTogether(p, other) {
+		if !other.InWorld || other.Char == nil || !inView(p.X, p.Y, other.X, other.Y) ||
+			!w.playersVisibleTogether(p, other) {
 			w.hidePlayerPair(p, other)
 		}
 	}
+}
+
+func (w *World) refreshSceneGroundItems(p *Player) {
 	nearGround := w.nearbyGroundItems(p.X, p.Y, viewHalfX)
 	nearGroundIDs := make(map[uint16]struct{}, len(nearGround))
 	for _, g := range nearGround {

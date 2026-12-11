@@ -1,19 +1,13 @@
 #include "pch.h"
 #include "AssetFileOpen.h"
-#include "../../platform/diagnostics/PerfTrace.h"
 #include "TMMesh.h"
 #include "TMSkinMesh.h"
 #include "CMesh.h"
 #include "TMGlobal.h"
 #include "TMEffectSWSwing.h"
 #include "TMHuman.h"
-#include "TMCamera.h"
 #include "CFrame.h"
-#include "RefinementGlowTexture.h"
-#include "NativeMountGlow.h"
-#include "ApprenticeMantleTint.h"
 #include "SkinMeshLoad.h"
-#include "ScopeRestore.h"
 #include "TMLog.h"
 #include <memory>
 #include <new>
@@ -98,7 +92,8 @@ bool CMesh::PrepareDraw(int& textureIndex, char& alpha) const
     return true;
 }
 
-int CMesh::Render(const WydMATRIX& world, bool bright, bool modulateTextureAlpha)
+int CMesh::Render(const WydMATRIX& world, bool bright, bool modulateTextureAlpha,
+    const textured_draw11::SkinPassState* skinPass)
 {
     int textureIndex;
     char cAlpha;
@@ -117,7 +112,7 @@ int CMesh::Render(const WydMATRIX& world, bool bright, bool modulateTextureAlpha
         return 1;
     }
     if (m_pMesh && m_numPalette)
-        renderer->DrawSkin(*this, textureIndex, cAlpha, bright, modulateTextureAlpha, *g_pDevice, *g_pTextureManager);
+        renderer->DrawSkin(*this, textureIndex, cAlpha, bright, modulateTextureAlpha, *g_pDevice, *g_pTextureManager, skinPass);
     return 1;
 }
 
@@ -256,27 +251,24 @@ int CMesh::InitEffect()
 {
     // Swing trails follow human weapons only, and an effect that no scene
     // container owns would never be attached or freed.
-    if (!m_pParentSkin || !m_pParentSkin->HumanOwner())
+    if (!m_pParentSkin || !m_pParentSkin->HumanOwner() || !m_pParentSkin->m_pRoot)
         return 1;
-    if (g_pCurrentScene == nullptr || g_pCurrentScene->m_pEffectContainer == nullptr)
+    if (!g_pObjectManager || !g_pCurrentScene || !g_pCurrentScene->m_pEffectContainer)
+        return 1;
+
+    const int skeleton = m_pParentSkin->m_nBoneAniIndex;
+    if (skeleton < 0 || skeleton >= 19)
         return 1;
 
     for (int i = 0; i < 2; i++)
     {
-        if (m_pParentSkin &&
-            m_pParentSkin->m_nBoneAniIndex < 19 &&
-            m_dwID == g_dwHandIndex[m_pParentSkin->m_nBoneAniIndex][i])
+        if (m_dwID == g_dwHandIndex[skeleton][i])
         {
             TMEffectSWSwing* eff = new TMEffectSWSwing();
             if (eff != nullptr)
             {
                 eff->m_pParentSkin = m_pParentSkin;
-                if (m_pParentSkin->m_pSwingEffect[i])
-                {
-                    m_pParentSkin->m_pSwingEffect[i]->RemoveEnchant();
-                    g_pObjectManager->DeleteObject(m_pParentSkin->m_pSwingEffect[i]);
-                    m_pParentSkin->m_pSwingEffect[i] = 0;
-                }
+                m_pParentSkin->RetireSwingEffect(i);
 
                 m_pParentSkin->m_pSwingEffect[i] = eff;
                 CFrame* pFrame = m_pParentSkin->m_pRoot->FindFrame(m_dwID);

@@ -125,19 +125,19 @@ int RunResourceBarProjectionTests(int& checks)
     check(death_motion::ShouldEnterDeath(0, false), "zero HP starts death without a kill confirmation");
     check(!death_motion::ShouldEnterDeath(0, true), "kill confirmation does not replay the death transition");
     check(!death_motion::ShouldEnterDeath(82, false), "positive HP cannot start death");
-    check(death_motion::ShouldOpenRespawnPrompt(0, false, true, false, false, false, false),
-        "dead player click opens respawn prompt before kill confirmation");
-    check(death_motion::ShouldOpenRespawnPrompt(82, true, true, false, false, false, false),
-        "death flag opens respawn prompt before vitals update");
-    check(!death_motion::ShouldOpenRespawnPrompt(0, false, false, false, false, false, false),
-        "other dead-player events do not open the click fallback");
-    check(!death_motion::ShouldOpenRespawnPrompt(0, false, true, true, false, false, false),
+    check(death_motion::CanOfferRespawnPrompt(0, false, false, false, false, false),
+        "zero HP permits respawn prompt before kill confirmation");
+    check(death_motion::CanOfferRespawnPrompt(82, true, false, false, false, false),
+        "death flag permits respawn prompt before vitals update");
+    check(!death_motion::CanOfferRespawnPrompt(82, false, false, false, false, false),
+        "living player cannot open the respawn prompt");
+    check(!death_motion::CanOfferRespawnPrompt(0, false, true, false, false, false),
         "familiar state retains the native respawn restriction");
-    check(!death_motion::ShouldOpenRespawnPrompt(0, false, true, false, true, false, false),
+    check(!death_motion::CanOfferRespawnPrompt(0, false, false, true, false, false),
         "ordinary town does not open the field respawn prompt");
-    check(death_motion::ShouldOpenRespawnPrompt(0, false, true, false, true, true, false),
+    check(death_motion::CanOfferRespawnPrompt(0, false, false, true, true, false),
         "castle town retains the native respawn exception");
-    check(!death_motion::ShouldOpenRespawnPrompt(0, false, true, false, false, false, true),
+    check(!death_motion::CanOfferRespawnPrompt(0, false, false, false, false, true),
         "visible prompt is not reopened");
     check(!death_motion::ShouldOfferTimedRespawnPrompt(1000, 3999, 0, true,
         false, false, false, false),

@@ -6,6 +6,7 @@
 #include "TMCamera.h"
 #include "TMObject.h"
 #include "TMGlobal.h"
+#include "EffectTiming.h"
 #include "../../d3d11/FrameRenderer11.h"
 
 TMEffectDust::TMEffectDust(TMVector3 vecPosition, float fRadius, int nDustType)
@@ -85,7 +86,8 @@ int TMEffectDust::FrameMove(unsigned int dwServerTime)
     dwServerTime = g_pTimerManager->GetServerTime();
     IsVisible();
 
-    float fProgress = (float)(dwServerTime - m_dwStartTime) / (float)m_dwLifeTime;
+    const float fProgress = static_cast<float>(effect_timing::ClampedAge(dwServerTime, m_dwStartTime)) /
+        static_cast<float>(m_dwLifeTime);
     if (fProgress > 1.0f)
     {
         if (m_nDustType != 1)
@@ -150,10 +152,8 @@ int TMEffectDust::FrameMove(unsigned int dwServerTime)
 
                         TMVector2 vec{ pEffect->m_vecPosition.x, pEffect->m_vecPosition.z };
 
-                        float fHeight = (float)g_pCurrentScene->GroundGetMask(vec) + 0.25f;
-
-                        if (fHeight == 127.0f)
-                            fHeight = 0.0f;
+                        const int heightMask = g_pCurrentScene->GroundGetMask(vec);
+                        const float fHeight = heightMask == 127 ? 0.0f : static_cast<float>(heightMask) + 0.25f;
 
                         pEffect->m_vecPosition.y = (fHeight * 0.1f) + 0.25f;
                         g_pCurrentScene->m_pEffectContainer->AddChild(pEffect);
@@ -254,11 +254,6 @@ int TMEffectDust::Render()
         }
         else
         {
-            WydColorValue color{};
-
-            color.r = 0.69999999f;
-            color.g = 0.69999999f;
-            color.b = 0.69999999f;
             materials.Emissive.r = 0.30000001f;
             materials.Emissive.g = 0.30000001f;
             materials.Emissive.b = 0.30000001f;

@@ -1,5 +1,6 @@
 {
   "name": "Carb_High@",
+  "displayName": "Carb High",
   "tipo": "monstro",
   "equip": {
     "rosto": {
@@ -337,7 +338,7 @@
       "index": 426
     },
     {
-      "index": 412
+      "index": 419
     }
   ],
   "gold": 500,

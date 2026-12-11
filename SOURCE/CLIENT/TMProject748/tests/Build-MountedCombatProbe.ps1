@@ -3,14 +3,15 @@
 param()
 $ErrorActionPreference = 'Stop'
 $project = (Resolve-Path "$PSScriptRoot/..").Path
+$repository = (Resolve-Path "$project/../../..").Path
 $app = Join-Path $project 'internal/app/scenes'
-$work = (New-Item -ItemType Directory -Force "$project/../../../../build/temporary/client-build/mounted-probes/native").FullName
+$work = (New-Item -ItemType Directory -Force (Join-Path $repository 'build/temporary/client-build/mounted-probes/native')).FullName
 
 function Replace-Unique([string]$Text, [string]$Marker, [string]$Replacement) {
     if ($Text.Split($Marker, [StringSplitOptions]::None).Count -ne 2) { throw "Expected one marker: $Marker" }
     return $Text.Replace($Marker, $Replacement)
 }
-$entry = 'const char ClassName[4] = "WYD";'
+$entry = 'const wchar_t ClassName[] = L"WYD";'
 $frame = 'TMScene* frameScene = m_pObjectManager ? m_pObjectManager->GetCurrentScene() : nullptr;'
 $end = 'if (!frame.End(1)) return S_FALSE;'
 $packet = 'auto pTarget = (TMHuman*)g_pObjectManager->GetHumanByID(pAttack->Dam[0].TargetID);'

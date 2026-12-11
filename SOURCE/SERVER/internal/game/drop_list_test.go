@@ -54,8 +54,8 @@ func TestDropListCatalogPaginatesEntitiesAndOpensExactDetails(t *testing.T) {
 	w := worldWithNetworkedPlayers(p)
 	w.items = map[uint16]model.ItemDef{}
 	var carry []model.Item
-	for id := uint16(412); id < 424; id++ {
-		w.items[id] = model.ItemDef{Index: id, Name: "Powder"}
+	for id := uint16(422); id < 434; id++ {
+		w.items[id] = model.ItemDef{Index: id, Name: "Catalog_Item"}
 		carry = append(carry, model.Item{Index: id})
 	}
 	w.npcDefinitionState = &npcDefinitionRuntime{spawned: map[string]bool{}}
@@ -98,21 +98,59 @@ func TestDropListCatalogPaginatesEntitiesAndOpensExactDetails(t *testing.T) {
 	selection := uint64(binary.LittleEndian.Uint32(archers[52:56]))<<32 | uint64(binary.LittleEndian.Uint32(archers[40:44]))
 	details := query(wire.DropListMonster, "", 10, selection)
 	checkPage(details, 12, 10, 2)
-	if binary.LittleEndian.Uint16(details[36:38]) != 422 || binary.LittleEndian.Uint32(details[44:48]) == 0 {
+	if binary.LittleEndian.Uint16(details[36:38]) != 432 || binary.LittleEndian.Uint32(details[44:48]) == 0 {
 		t.Fatal("the exact monster details lost item order or chance")
 	}
-	checkPage(query(wire.DropListItems, "powder", 10, 0), 12, 10, 2)
-	items := query(wire.DropListItems, "412", 0, 0)
+	checkPage(query(wire.DropListItems, "catalog item", 10, 0), 12, 10, 2)
+	items := query(wire.DropListItems, "422", 0, 0)
 	checkPage(items, 1, 0, 1)
-	if binary.LittleEndian.Uint16(items[36:38]) != 412 || !reflect.DeepEqual(items[38:104], make([]byte, 66)) {
+	if binary.LittleEndian.Uint16(items[36:38]) != 422 || !reflect.DeepEqual(items[38:104], make([]byte, 66)) {
 		t.Fatal("the item catalog row contains drop details")
 	}
-	checkPage(query(wire.DropListItem, "", 10, 412), 13, 10, 3)
-	checkPage(query(wire.DropListItem, "", 10, 413), 1, 0, 1)
+	checkPage(query(wire.DropListItem, "", 10, 422), 13, 10, 3)
+	checkPage(query(wire.DropListItem, "", 10, 423), 1, 0, 1)
 	// Reordering definitions after invalidation must never retarget a selection.
 	w.npcs[0], w.npcs[1] = w.npcs[1], w.npcs[0]
 	w.dropListIndex = nil
 	checkPage(query(wire.DropListMonster, "", 0, selection), 0, 0, 0)
+}
+
+func TestLaunchCarryPolicyMatchesDropListAndMobLoot(t *testing.T) {
+	p, _ := networkedTestPlayer(1, "Hunter", 2100, 2100)
+	w := worldWithNetworkedPlayers(p)
+	w.items = map[uint16]model.ItemDef{
+		412: {Index: 412}, 413: {Index: 413}, 419: {Index: 419}, 420: {Index: 420},
+		2310: {Index: 2310}, 2400: {Index: 2400}, 2370: {Index: 2370, ReqLevel: 200},
+		2319: {Index: 2319}, 2409: {Index: 2409}, 2379: {Index: 2379, ReqLevel: 255},
+	}
+	carry := []model.Item{{Index: 412}, {Index: 413}, {Index: 2310}, {Index: 2400}, {Index: 2319}, {Index: 2409}}
+	w.npcs = []model.NPCDef{{Name: "Ordinary", Tipo: model.TipoMonstro, Score: &model.Score{Level: 100}, Carry: carry}}
+	w.npcDefinitionState = &npcDefinitionRuntime{spawned: map[string]bool{"Ordinary": true}}
+	want := []uint16{419, 420, 2310, 2400}
+	var listed, planned []uint16
+	for _, row := range w.buildDropListIndex() {
+		listed = append(listed, row.item)
+	}
+	for _, drop := range w.planMobDrops(p, &Mob{Def: &w.npcs[0]}) {
+		planned = append(planned, drop.item.Index)
+	}
+	if !reflect.DeepEqual(listed, want) || !reflect.DeepEqual(planned, want) {
+		t.Fatalf("listed %v, planned %v, want %v", listed, planned, want)
+	}
+	if carry[0].Index != 412 || carry[4].Index != 2319 {
+		t.Fatal("drop rules mutated the authored or stored carry")
+	}
+	if got := model.LaunchCarryDropIndex(&model.NPCDef{Name: "HG_Lich"}, w.items, 413); got != 413 {
+		t.Fatalf("Hell Gate boss powder changed to %d", got)
+	}
+	for _, name := range []string{"RT_LichKing", "HellAmonChief", "COL_Lugefer"} {
+		npc := &model.NPCDef{Name: name, CombatRole: "boss"}
+		for powder, scrap := range map[uint16]uint16{412: 419, 413: 420, 4141: 420} {
+			if got := model.LaunchCarryDropIndex(npc, w.items, powder); got != scrap {
+				t.Errorf("%s item %d: got %d, want %d", name, powder, got, scrap)
+			}
+		}
+	}
 }
 
 func dropQueryPacket(mode byte, query string, offset uint32) []byte {
@@ -144,16 +182,16 @@ func TestDropListProbabilityCombinesRollsAndExactBonus(t *testing.T) {
 func TestDropListSearchPagingLocalizedMaskAndReadOnly(t *testing.T) {
 	p, _ := networkedTestPlayer(1, "Reader", 2100, 2100)
 	w := worldWithNetworkedPlayers(p)
-	w.items = map[uint16]model.ItemDef{412: {Index: 412, Name: "Oriharukon_Powder"}}
+	w.items = map[uint16]model.ItemDef{419: {Index: 419, Name: "Oriharukon_Scrap"}}
 	spawned := make(map[string]bool)
 	for i := 0; i < 13; i++ {
 		name := "Skeleton" + string(rune('A'+i))
 		spawned[name] = true
-		w.npcs = append(w.npcs, model.NPCDef{Name: name, Tipo: model.TipoMonstro, Score: &model.Score{Level: 100}, Carry: []model.Item{{Index: 412}}})
+		w.npcs = append(w.npcs, model.NPCDef{Name: name, Tipo: model.TipoMonstro, Score: &model.Score{Level: 100}, Carry: []model.Item{{Index: 419}}})
 	}
 	w.npcs[0].DisplayName = "Undead_Archer"
-	w.npcs = append(w.npcs, model.NPCDef{Name: "Shop", Tipo: model.TipoNPC, Score: &model.Score{}, Carry: []model.Item{{Index: 412}}})
-	w.npcs = append(w.npcs, model.NPCDef{Name: "RemovedFromNPCGener", Tipo: model.TipoMonstro, Score: &model.Score{Level: 100}, Carry: []model.Item{{Index: 412}}})
+	w.npcs = append(w.npcs, model.NPCDef{Name: "Shop", Tipo: model.TipoNPC, Score: &model.Score{}, Carry: []model.Item{{Index: 419}}})
+	w.npcs = append(w.npcs, model.NPCDef{Name: "RemovedFromNPCGener", Tipo: model.TipoMonstro, Score: &model.Score{Level: 100}, Carry: []model.Item{{Index: 419}}})
 	w.npcDefinitionState = &npcDefinitionRuntime{spawned: spawned}
 	before := accountStateSnapshot(p.Account)
 	query := dropQueryPacket(0, "skeleton", 10)
@@ -181,7 +219,7 @@ func TestDropListSearchPagingLocalizedMaskAndReadOnly(t *testing.T) {
 		t.Fatal("an NPC template without an active spawn source appeared in the drop list")
 	}
 	query = dropQueryPacket(1, "po inexistente", 0)
-	query[88+412/8] |= 1 << uint(412%8)
+	query[88+419/8] |= 1 << uint(419%8)
 	p.LastDropList = time.Time{}
 	w.onDropListQuery(p.Session, query)
 	packet, ok = p.Session.DequeuePacketForTest()
@@ -202,14 +240,14 @@ func TestDropListSearchPagingLocalizedMaskAndReadOnly(t *testing.T) {
 }
 
 func TestDropListEventExpiryAndCacheIsolation(t *testing.T) {
-	w := &World{items: map[uint16]model.ItemDef{412: {Index: 412, Name: "Powder"}, 413: {Index: 413, Name: "Event reward"}},
-		npcs: []model.NPCDef{{Name: "Skeleton", Tipo: model.TipoMonstro, Score: &model.Score{Level: 100}, Carry: []model.Item{{Index: 412}}},
+	w := &World{items: map[uint16]model.ItemDef{419: {Index: 419, Name: "Scrap"}, 413: {Index: 413, Name: "Event reward"}},
+		npcs: []model.NPCDef{{Name: "Skeleton", Tipo: model.TipoMonstro, Score: &model.Score{Level: 100}, Carry: []model.Item{{Index: 419}}},
 			{Name: "RemovedFromNPCGener", Tipo: model.TipoMonstro, Score: &model.Score{Level: 100}}},
 		npcDefinitionState: &npcDefinitionRuntime{spawned: map[string]bool{"Skeleton": true}}}
 	w.dropRates[0] = 100
 	now := time.Unix(100, 0)
 	end := now.Add(time.Second)
-	w.globalDrop = &globalDropState{status: control.GlobalDropStatus{Active: true, ItemID: 412, RatePercent: 50, EndsAt: &end}}
+	w.globalDrop = &globalDropState{status: control.GlobalDropStatus{Active: true, ItemID: 419, RatePercent: 50, EndsAt: &end}}
 	rows := w.dropListData(now).relations
 	if len(rows) != 1 || rows[0].monster != "Skeleton" || rows[0].flags != 5 || len(rows[0].fixed) != 1 {
 		t.Fatal("active event was not combined")

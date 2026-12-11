@@ -6,7 +6,6 @@
 #include <array>
 #include <cstring>
 #include <limits>
-#include <memory>
 
 namespace skin_mesh_load
 {
@@ -106,29 +105,6 @@ inline bool DecodeVertex(const float* source, std::uint32_t influences, std::uin
         vertex.weights[j] = weight;
         remaining -= weight;
     }
-    return true;
-}
-
-template<class Buffer> struct Release
-{
-    void operator()(Buffer* buffer) const { if (buffer) buffer->Release(); }
-};
-
-// Own the temporary COM reference until creation, read, validation and unlock succeed.
-template<class Buffer, class Create, class Validate>
-bool ReadBuffer(FILE* file, std::uint32_t bytes, Buffer*& output, Create create, Validate validate)
-{
-    if (!file || !bytes || output) return false;
-    Buffer* raw = nullptr;
-    const auto created = create(&raw);
-    std::unique_ptr<Buffer, Release<Buffer>> pending(raw);
-    if (created < 0 || !pending) return false;
-    void* data = nullptr;
-    if (pending->Lock(0, bytes, &data, 0) < 0) return false;
-    const bool read = data && ReadExact(file, data, bytes) && validate(data);
-    const auto unlocked = pending->Unlock();
-    if (!read || unlocked < 0) return false;
-    output = pending.release();
     return true;
 }
 }

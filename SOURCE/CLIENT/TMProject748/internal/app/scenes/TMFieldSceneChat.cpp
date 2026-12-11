@@ -11,7 +11,6 @@
 
 void TMFieldScene::SetWhisper(char cOn)
 {
-	m_cWhisper = cOn;
 	if (m_pChatWhisper)
 	{
 		m_pChatWhisper->m_bSelected = cOn != 0;
@@ -26,7 +25,6 @@ void TMFieldScene::SetWhisper(char cOn)
 
 void TMFieldScene::SetPartyChat(char cOn)
 {
-	m_cPartyChat = cOn;
 	if (m_pChatParty)
 	{
 		m_pChatParty->m_bSelected = cOn != 0;
@@ -41,7 +39,6 @@ void TMFieldScene::SetPartyChat(char cOn)
 
 void TMFieldScene::SetGuildChat(char cOn)
 {
-	m_cGuildChat = cOn;
 	if (m_pChatGuild)
 	{
 		m_pChatGuild->m_bSelected = cOn != 0;
@@ -51,15 +48,6 @@ void TMFieldScene::SetGuildChat(char cOn)
 	{
 		m_pChatGuild_C->m_bSelected = cOn != 0;
 		m_pChatGuild_C->Update();
-	}
-}
-
-void TMFieldScene::SetKingDomChat(char cOn)
-{
-	if (m_pKingDomGuild)
-	{
-		m_pKingDomGuild->m_bSelected = cOn != 0;
-		m_pKingDomGuild->Update();
 	}
 }
 
@@ -88,7 +76,7 @@ int TMFieldScene::OnPacketMessageChat(MSG_MessageChat* pStd)
 
 				pChatList->AddItem(new SListBoxItem(szMsg, 0xFFAAFFAA, 0.0f, 0.0f, 300.0f, 16.0f, 0, 0x77777777, 1, 0));
 
-				m_dwChatTime = g_pTimerManager->GetServerTime();
+				g_pTimerManager->GetServerTime();
 				return 0;
 			}
 		}
@@ -129,7 +117,7 @@ int TMFieldScene::OnPacketMessageChat_Index(MSG_MessageChat* pStd)
 
 				pChatList->AddItem(new SListBoxItem(szMsg, 0xFFAAFFAA, 0.0f, 0.0f, 300.0f, 16.0f, 0, 0x77777777, 1, 0));
 
-				m_dwChatTime = g_pTimerManager->GetServerTime();
+				g_pTimerManager->GetServerTime();
 				return 0;
 			}
 		}
@@ -165,14 +153,11 @@ int TMFieldScene::OnPacketMessageWhisper(MSG_MessageWhisper* pMsg)
 			dwColor = 0xFF00FFFF;
 			nIndex = 2;
 		}
-
-		sprintf(szMsg, "[%s]> %s", pMsg->MobName, &pMsg->String[nIndex]);
 	}
 	else if (pMsg->Color == 7)
 	{
 		dwColor = 0xFFBBBBBB;
 		nIndex = 0;
-		sprintf(szMsg, "[%s]> %s", pMsg->MobName, pMsg->String);
 	}
 	else if (pMsg->String[0] == '=' && pMsg->Color == kWhisperPartyColor)
 	{
@@ -190,8 +175,6 @@ int TMFieldScene::OnPacketMessageWhisper(MSG_MessageWhisper* pMsg)
 			dwColor = 0xFFFF99FF;
 			nIndex = 1;
 		}
-
-		sprintf(szMsg, "[%s]> %s", pMsg->MobName, &pMsg->String[nIndex]);
 	}
 	else if (pMsg->String[0] == '@' && pMsg->Color == kWhisperChannelColor)
 	{
@@ -205,8 +188,6 @@ int TMFieldScene::OnPacketMessageWhisper(MSG_MessageWhisper* pMsg)
 			dwColor = 0xFF00AAFF;
 			nIndex = 1;
 		}
-
-		sprintf(szMsg, "[%s]> %s", pMsg->MobName, &pMsg->String[nIndex]);
 	}
 	else if (pMsg->String[0] == '!')
 	{
@@ -235,8 +216,6 @@ int TMFieldScene::OnPacketMessageWhisper(MSG_MessageWhisper* pMsg)
 	{
 		if (m_pChatWhisper && !m_pChatWhisper->m_bSelected)
 			bDrawText = false;
-
-		sprintf(szMsg, "[%s]> %s", pMsg->MobName, pMsg->String);
 	}
 
 	if (!bDrawText)
@@ -265,18 +244,17 @@ int TMFieldScene::OnPacketMessageWhisper(MSG_MessageWhisper* pMsg)
 			pChatList->AddItem(new SListBoxItem(&pMsg->String[split], dwColor, 0.0f, 0.0f, 280.0f, 16.0f, 0, 0x77777777, 1, 0));
 	}
 
-	m_dwChatTime = g_pTimerManager->GetServerTime();
+	g_pTimerManager->GetServerTime();
 	return 1;
 }
 
 void TMFieldScene::SysMsgChat(char* str)
 {
-	auto pEdit = m_pEditChat;
-	auto pChatList = m_pChatListnotice;
-
-	pChatList->AddItem(new SListBoxItem(str, 0xFFFFAAAA, 0.0f, 0.0f, 300.0f, 16.0f, 0, 0x77777777, 1, 0));
-	pEdit->SetText(nullptr);
-	if (!g_nKeyType)
+	if (m_pChatListnotice)
+		m_pChatListnotice->AddItem(new SListBoxItem(str, 0xFFFFAAAA, 0.0f, 0.0f, 300.0f, 16.0f, 0, 0x77777777, 1, 0));
+	if (m_pEditChat)
+		m_pEditChat->SetText(nullptr);
+	if (!g_nKeyType && m_pControlContainer)
 		m_pControlContainer->SetFocusedControl(nullptr);
 }
 
@@ -287,9 +265,7 @@ bool TMFieldScene::InsertInChatList(SListBox* pChatList, STRUCT_MOB *pMobData, S
 	stMsgWhisper.Header.Type = MSG_MessageWhisper_Opcode;
 	stMsgWhisper.Color = colorId;
 
-	sprintf(stMsgWhisper.MobName, "");
 	snprintf(stMsgWhisper.String, sizeof(stMsgWhisper.String), "%s", pEditChat->GetText());
-	BASE_TransCurse(stMsgWhisper.String);
 
 	if (!SendPacket({stMsgWhisper.Header.Type, reinterpret_cast<char*>(&stMsgWhisper), sizeof(stMsgWhisper)}))
 		return false;

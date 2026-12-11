@@ -1,5 +1,6 @@
 {
   "name": "Carbunkle@",
+  "displayName": "Carbunkle",
   "tipo": "monstro",
   "equip": {
     "rosto": {
@@ -329,7 +330,7 @@
       "index": 425
     },
     {
-      "index": 412
+      "index": 419
     }
   ],
   "gold": 500,

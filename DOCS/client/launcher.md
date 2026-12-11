@@ -12,6 +12,13 @@ full package includes the x86 runtime installer (C-10). Clean Windows setup
 and patch extraction remain acceptance checks. C-07 records the per-user WER
 policy for concurrent clients. C-27 tracks a separate game transport decision.
 
+## Game window size
+
+Select a resolution in the launcher settings, then start the game. The game
+uses the saved `[RES]` entry as the window's client area. The frame supports
+moving, minimizing, and closing. Alt+Enter toggles fullscreen and restores
+the selected window size when returning to windowed mode.
+
 ## Client patch 7.48.117 (2026-11-21)
 
 The launcher feed appends `48117 patch-48117.zip`. The ZIP contains
@@ -1421,6 +1428,12 @@ leaves a stale value for that user. Removal at exit would drop crash capture for
 another client that still runs from the same folder. Cleanup (none, or removal
 by the launcher or an uninstaller of values whose path no longer exists) is an
 open owner decision (audit C-07).
+
+The reporter creates a temporary file exclusively and flushes it before
+publishing the dump. It uses the process and thread IDs in the first name.
+It tries numbered alternatives when a temporary file or dump already exists.
+The reporter tries at most 32 names and records the result in `wer-crash.log`.
+See the [filename regression](../bug-register.md#b1108-repeated-process-and-thread-ids-can-discard-crash-dumps).
 
 ## Publishing a patch
 

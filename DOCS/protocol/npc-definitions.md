@@ -34,6 +34,8 @@ The consolidated `channel2_population.json` file and overlay loader were removed
 PostgreSQL keeps a source snapshot and the active definition for each
 channel. Startup refreshes the source snapshot and rebases immutable service
 selectors onto staff overrides. Mutable attributes and stock remain staff-owned.
+An override that still has the previous source label receives the new source
+label. An explicit staff label stays in effect.
 Source synchronization updates changed rows and deactivates active rows absent
 from the new seed set. It skips row updates when the source, effective
 definition, and activation match. An effective change creates an audited version.
@@ -41,6 +43,11 @@ Restoring source creates a new version and preserves history.
 Each World clones mutable source data before loading channel-specific overrides.
 Names match exact runtime identifiers. Source synchronization preserves staff
 overrides independently in each channel.
+
+Use `displayName` for a shared player-facing monster label. Keep template
+names for generator and content references. Variants with different drops can
+share a label and keep separate source IDs. The client name field allows
+15 printable ASCII bytes.
 
 Sharing source files does not synchronize later channel-specific edits. Use the
 panel's explicit **Both channels (1 and 2)** scope to keep edited content equal.

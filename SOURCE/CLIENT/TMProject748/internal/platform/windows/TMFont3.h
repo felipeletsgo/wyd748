@@ -39,10 +39,8 @@ public:
     float m_fVisualProgress;
     float m_fScale;
     TMFont2 m_Font2;
-    unsigned int m_dwDelay;
     int m_bVisible;
     int m_bViewHalf;
     int m_nSpeed;
-    float m_fCurrScale;
-    float m_fCurrSpeed;
+    float m_fCurrScale = 1.0f;
 };

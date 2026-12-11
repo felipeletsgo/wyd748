@@ -1,16 +1,15 @@
 #include "pch.h"
 #include "TMSkillBash.h"
+#include "EffectTiming.h"
 #include "TMSkillExplosion2.h"
 #include "TMSkillSpeedUp.h"
 #include "TMGlobal.h"
 
-TMSkillBash::TMSkillBash(TMVector3 vecPosition, int nType)
+TMSkillBash::TMSkillBash(TMVector3 vecPosition, int)
 {
 	m_vecPosition = vecPosition;
 	m_dwStartTime = g_pTimerManager->GetServerTime();
 	m_dwLifeTime = 700;
-	m_dwLastTime = 0;
-	m_nType = nType;
 }
 
 TMSkillBash::~TMSkillBash()
@@ -35,7 +34,8 @@ int TMSkillBash::FrameMove(unsigned int dwServerTime)
     if (!UpdateVisibility())
         return 0;
 
-    float fProgress = (float)(dwServerTime - m_dwStartTime) / (float)m_dwLifeTime;
+    const float fProgress = static_cast<float>(effect_timing::ClampedAge(dwServerTime, m_dwStartTime)) /
+        static_cast<float>(m_dwLifeTime);
 
     if (!g_pCurrentScene)
         return 0;
@@ -48,7 +48,7 @@ int TMSkillBash::FrameMove(unsigned int dwServerTime)
             SpawnImpact();
         g_pObjectManager->DeleteObject(this);
     }
-    else if ((dwServerTime - m_dwLastTime) > 250)
+    else if (effect_timing::EmissionDue(dwServerTime, m_dwStartTime, m_lastEmission, 250))
     {
         TMVector3 vec
         {
@@ -62,7 +62,7 @@ int TMSkillBash::FrameMove(unsigned int dwServerTime)
         if (pSkillSpeedUp != nullptr)
             g_pCurrentScene->m_pEffectContainer->AddChild(pSkillSpeedUp);
 
-        m_dwLastTime = dwServerTime;
+        m_lastEmission = dwServerTime;
     }
     return 1;
 }

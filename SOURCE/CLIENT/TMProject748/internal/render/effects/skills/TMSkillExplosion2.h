@@ -1,5 +1,7 @@
 #pragma once
 
+#include <optional>
+
 #include "TMEffect.h"
 
 // Controlador visual de uma explosao que se expande em oito direcoes.
@@ -18,7 +20,7 @@ public:
 public:
     unsigned int m_dwStartTime;
     unsigned int m_dwLifeTime;
-    unsigned int m_dwLastTime;
+    std::optional<unsigned int> m_lastEmission;
     unsigned int m_dwTerm;
     unsigned int m_dwColor;
     int m_nType;

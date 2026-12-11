@@ -15,10 +15,8 @@ public:
     void RestoreDeviceObjects() override;
     void InvalidateDeviceObjects() override;
     void InitPosition(float fX, float fY, float fZ) override;
-    virtual void SetAnimation(int nAniIndex);
 
 public:
-    int m_nType;
     LOOK_INFO m_stLookInfo;
     SANC_INFO m_stSancInfo;
     int m_nMotionType;

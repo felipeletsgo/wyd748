@@ -1,10 +1,8 @@
 #include "pch.h"
 #include "TMSkillFreezeBlade.h"
-#include "TMShade.h"
 #include "TMGlobal.h"
 #include "TMUtil.h"
-#include "TMFieldScene.h"
-#include "TMShade.h"
+#include "TMScene.h"
 #include "TMMesh.h"
 #include "TMEffectBillBoard2.h"
 #include "TMEffectBillBoard.h"
@@ -22,7 +20,6 @@ TMSkillFreezeBlade::TMSkillFreezeBlade(TMVector3 vecPosition, int nType, int nTy
     m_dwStartTime = g_pTimerManager->GetServerTime();
     m_dwLifeTime = 2000;
     m_dwLastTime = 0;
-    m_fAngle = 0.0f;
     m_fProgress = 0.0f;
     m_bNext = 0;
     m_nMeshIndex = 706;
@@ -47,7 +44,6 @@ TMSkillFreezeBlade::TMSkillFreezeBlade(TMVector3 vecPosition, int nType, int nTy
 
         pEffect20->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
         pEffect20->m_vecPosition = m_vecPosition;
-        pEffect20->m_bSlope = 1;
         pEffect20->m_vecPosition.y += 0.3f;
         pEffect20->SetColor(0xFF2255AA);
         g_pCurrentScene->m_pEffectContainer->AddChild(pEffect20);
@@ -127,10 +123,8 @@ int TMSkillFreezeBlade::FrameMove(unsigned int dwServerTime)
     if (!UpdateVisibility())
         return 0;
 
-    auto pScene = static_cast<TMFieldScene*>(g_pCurrentScene);
-
     TMVector2 vecPos{ m_vecPosition.x, m_vecPosition.z };
-    int nMask = pScene->GroundGetMask(vecPos);
+    int nMask = g_pCurrentScene->GroundGetMask(vecPos);
 
     m_vecPosition.y = (float)nMask * 0.1f;
     if (m_nType2 != 1)
@@ -150,11 +144,10 @@ int TMSkillFreezeBlade::FrameMove(unsigned int dwServerTime)
             // Each draw uses this segment's fade.
             m_dwMeshColor = dwColor;
         }
-        else
+        else if (m_nModelTexture < 0)
         {
             char textureName[] = "mesh\\stone01.wys";
-            const int texture = g_pTextureManager->GetModelTextureIndex(textureName);
-            m_nModelTexture = texture;
+            m_nModelTexture = g_pTextureManager->GetModelTextureIndex(textureName);
         }
     }
     if (m_nType > 1 && m_nType < 9)

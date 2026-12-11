@@ -59,7 +59,7 @@ func TestCriticalInstanceConsumersRestoreBeforeAdmission(t *testing.T) {
 						t.Fatal("Big Cube answer was not admitted")
 					}
 				case "expiry-exit":
-					w.queueCriticalInstanceExit(inst.RuntimeID, inst)
+					w.commitInstanceExit(inst.RuntimeID, inst)
 				}
 				proposal := awaitCriticalWrite(t, base.entered)
 				if proposal.instances == nil || len(proposal.accounts) != 2 {

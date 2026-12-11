@@ -336,11 +336,9 @@ int RunReceivedPacketDispatchSelectionTests(int& checks)
     // Consumer lower bounds protect existing casts without imposing an
     // unproven exact native size or rejecting future trailing fields.
     const SelectionEnvelope consumerMinimums[] = {
-        {0x3B2, 32}, {0x1D0, 236},
-        {0x3A2, 24}, {0x2132, 32}, {0x457, 112}, {0x755, 24},
-        {0x5000, 144}, {0x18A, 18}, {0x1D6, 28},
+        {0x3B2, 32}, {0x3A2, 24}, {0x18A, 18}, {0x1D6, 28},
         {0x3A3, 16}, {0x3AC, 16}, {0x3A4, 16}, {0x3BB, 16}, {0x3CF, 16},
-        {0x3AF, 16}, {0x1CF, 16}, {0x193, 16}, {0x3AD, 16}, {0xADA, 16},
+        {0x3AF, 16}, {0x193, 16}, {0x3AD, 16},
         {0x1C2, 20}, {0x3D0, 20}, {0x3B4, 20}
     };
     for (const auto& contract : consumerMinimums)
@@ -380,6 +378,30 @@ int RunReceivedPacketDispatchSelectionTests(int& checks)
         check(packet.front() == static_cast<char>(0xCD) && packet.back() == static_cast<char>(0xCD), "consumer gate preserves adjacent-frame sentinels");
     }
 
+    const SelectionEnvelope unsupportedEnvelopes[] = {
+        {0x301, 12}, {0x457, 112}, {0x2132, 32}, {0x5000, 144}, {0x1D0, 236}, {0x755, 24},
+        {0x1CF, 16}, {0x7DB, 16}, {0xADA, 16}, {0xBFF, 180}, {0xBBF, 180},
+        {0x7BE, 12}, {0xFBC, 12}, {0x13BD, 12},
+        {0x7BE, 180}, {0xFBC, 180}, {0x13BD, 180},
+    };
+    for (const auto& contract : unsupportedEnvelopes)
+    {
+        for (const auto size : {contract.size, contract.size + 8})
+        {
+            std::vector<char> frame(size, 'X');
+            MSG_STANDARD header{};
+            header.Type = static_cast<unsigned short>(contract.opcode);
+            header.Size = static_cast<unsigned short>(size);
+            std::memcpy(frame.data(), &header, sizeof(header));
+            bool retiredDelivered = false;
+            const auto snapshot = frame;
+            check(!received_packet::Dispatch({contract.opcode, frame.data(), size},
+                [&](const PacketView&) { retiredDelivered = true; }),
+                "unsupported opcode is rejected at the receive boundary");
+            check(!retiredDelivered && frame == snapshot, "unsupported frame causes no delivery or mutation");
+        }
+    }
+
     using namespace field_notice;
     for (const auto& contract : {SelectionEnvelope{HpModeOpcode, NativeHpModeSize},
          SelectionEnvelope{LongPanelOpcode, NativePanelSize}})
@@ -395,16 +417,9 @@ int RunReceivedPacketDispatchSelectionTests(int& checks)
             header.Type = static_cast<unsigned short>(contract.opcode);
             header.Size = static_cast<unsigned short>(size);
             std::memcpy(data, &header, sizeof(header));
-            const short mode = hp ? -22 : 10;
+            const short mode = -22;
             if (expected && hp)
                 std::memcpy(data + (size == NativeHpModeSize ? 14 : 16), &mode, sizeof(mode));
-            if (expected && !hp)
-            {
-                std::memcpy(data + sizeof(header), &mode, sizeof(mode));
-                const auto nativeWidth = size == NativePanelSize ? NativeLineWidth : ExtendedLineWidth;
-                for (std::size_t i = 0; i < LineCount; ++i)
-                    data[16 + i * nativeWidth] = static_cast<char>('0' + i);
-            }
             const auto snapshot = noticeBytes;
             const PacketView view{contract.opcode, data, size};
             check(received_packet::CanDispatch(view) == expected, "field notice admits only the two format ranges");
@@ -414,15 +429,14 @@ int RunReceivedPacketDispatchSelectionTests(int& checks)
                 short parsedMode{};
                 check(ReadHpMode(data, size, parsedMode) && parsedMode == mode, "signed HP mode uses the correct offset");
             }
-            if (expected && !hp)
+            if (!hp)
             {
-                LongPanel panel{};
-                const std::size_t length = (size == NativePanelSize ? NativeLineWidth : ExtendedLineWidth) - 1;
-                bool correct = ReadLongPanel(data, size, panel) && panel.mode == mode;
-                for (std::size_t i = 0; i < LineCount; ++i)
-                    correct = correct && panel.lines[i][0] == static_cast<char>('0' + i) &&
-                        std::strlen(panel.lines[i]) == length;
-                check(correct, "four message lines use the correct stride and terminate inside the output");
+                unsigned int noticeDeliveries = 0;
+                check(received_packet::Dispatch(view, [&](const PacketView& received) {
+                    if (received.data == data && received.opcode == contract.opcode)
+                        ++noticeDeliveries;
+                }) == expected && noticeDeliveries == static_cast<unsigned int>(expected),
+                    "legacy notice frames retain one validated delivery");
             }
             check(noticeBytes == snapshot, "decoders preserve the received frame and its sentinels");
         }

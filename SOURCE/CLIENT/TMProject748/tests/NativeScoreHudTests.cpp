@@ -11,6 +11,7 @@
 #include "../internal/wire/PlayerMobName.h"
 #include <cstdio>
 #include <cstring>
+#include <climits>
 #include <initializer_list>
 #include "SourceMethod.h"
 #include <algorithm>
@@ -119,14 +120,6 @@ int RunNativeScoreHudTests(int& checks)
     timedMount.stEffect[1] = {EF_MIN, 1};
     check(premium_mount_magic::Percent(6000, timedMount, 0) == 65,
         "minute-only lifetimes retain the same percentage");
-    for (int percent : {7, 35, 45, 55, 65, 72, 145})
-        check(premium_mount_magic::Apply(1003, percent) == 1003 * (100 + percent) / 100,
-            "magic percentage retains integer rounding without quarter-point truncation");
-    check(premium_mount_magic::Apply(1003, 0) == 1003
-        && premium_mount_magic::Apply(-1003, 65) == -1003,
-        "unequipped mounts and healing remain unchanged");
-    check(premium_mount_magic::Apply(2000000000, 72) == (std::numeric_limits<int>::max)(),
-        "wide multiplication cannot wrap a projected damage into healing");
     const auto skillDamage = source_contract::Method(ReadNameColorSource("internal/core/BasedefCombat.cpp"),
         "int BASE_GetSkillDamage(int skillnum, STRUCT_MOB* mob, int weather, int weapondamage, int OriginalFace)");
     check(source_contract::InOrder(skillDamage.find("mob->Equip[14].sIndex"),
@@ -135,6 +128,17 @@ int RunNativeScoreHudTests(int& checks)
         skillDamage.find("mob->LearnedSkill[0], premium") != std::string::npos,
         "production damage projection reads the live mount and uses the tested damage policy");
     const skill_damage_preview::Caster mage{1, 120, 50, 200, 300, 900, 400};
+    const int magicWithoutMount = skill_damage_preview::Damage(24, 2, 30, 0, 0, 11,
+        mage, 25, 0, 0, 0);
+    for (int percent : {7, 35, 45, 55, 65, 72, 145})
+        check(skill_damage_preview::Damage(24, 2, 30, 0, 0, 11, mage, 25, 0, 0, percent)
+            == magicWithoutMount * (100 + percent) / 100,
+            "magic mount percentage preserves integer rounding in the damage preview");
+    check(skill_damage_preview::Damage(29, 6, 30, 0, 0, 11, mage, 25, 0, 0, 65) == 105,
+        "healing preview preserves its own formula with a premium mount");
+    check(skill_damage_preview::Damage(24, 2, 30, 0, 0, 11, mage, 0, 1200000000, 0, 0) < INT_MAX &&
+        skill_damage_preview::Damage(24, 2, 30, 0, 0, 11, mage, 0, 1200000000, 0, 72) == INT_MAX,
+        "wide mount multiplication saturates the displayed damage");
     check(skill_damage_preview::Damage(24, 2, 30, 0, 0, 11, mage, 25, 0, 0x80, 40) == 962,
         "magic mount percent follows amplification and precedes finisher truncation");
     check(skill_damage_preview::Damage(97, 2, 30, 0, 0, 11, mage, 25, 0, 0x80, 40) == 2013,
@@ -438,7 +442,7 @@ int RunNativeScoreHudTests(int& checks)
         createMob.find("strncpy_s(pHuman->m_szName, pCreateMob->MobName, 15)") != std::string::npos,
         "player name decoding excludes CP while NPC names retain 15 bytes");
     const auto score = source_contract::Method(ReadNameColorSource(
-        "internal/game/entities/TMHuman.cpp"), "void TMHuman::UpdateScore(int nGuildLevel)");
+        "internal/game/entities/TMHuman.cpp"), "void TMHuman::UpdateScore()");
     check(score.find("if (m_dwID >= 1000)\n                UpdateNameColor748();") != std::string::npos,
         "caret-prefixed NPC and summon names also receive the white policy");
     const auto labels = ReadNameColorSource("internal/game/entities/TMHumanUI.cpp");
@@ -449,22 +453,24 @@ int RunNativeScoreHudTests(int& checks)
             "both name projections restrict the native zero-CP red pulse to players");
     }
 
-    // Carry classification mirrors FUN_004431e4.
+    // Carry classification preserves shortcut families and counts stack units.
     QuickPotionCounts counts;
     AddCarryCell(counts, 4097, 120, 1);  // stacked HP adds its amount
     AddCarryCell(counts, 428, 0, 1);     // stacked HP without EF_AMOUNT adds zero
     AddCarryCell(counts, 685, 5, 1);
-    AddCarryCell(counts, 400, 0, 1);     // basic HP counts one per cell
-    AddCarryCell(counts, 415, 9, 1);
+    AddCarryCell(counts, 400, 0, 1);     // unstacked basic HP counts one
+    AddCarryCell(counts, 401, 60, 1);    // stacked basic HP counts all units
+    AddCarryCell(counts, 415, 9, 1);     // recovery herb stack
     AddCarryCell(counts, 3323, 30, 1);   // stacked MP
     AddCarryCell(counts, 691, 2, 1);
-    AddCarryCell(counts, 409, 7, 1);     // basic MP counts one per cell
+    AddCarryCell(counts, 405, 0, 1);     // unstacked basic MP counts one
+    AddCarryCell(counts, 409, 7, 1);     // stacked basic MP
     AddCarryCell(counts, 3378, 4, 230);  // special: amount
     AddCarryCell(counts, 3379, 0, 230);  // special without amount: one
     AddCarryCell(counts, 410, 50, 1);    // unrelated item
     AddCarryCell(counts, 3477, 50, 1);   // not part of the native HP family
-    check(counts.hp == 120 + 0 + 5 + 1 + 1, "HP total follows native families");
-    check(counts.mp == 30 + 2 + 1, "MP total follows native families");
+    check(counts.hp == 120 + 0 + 5 + 1 + 60 + 9, "HP total counts the units in each basic potion stack");
+    check(counts.mp == 30 + 2 + 1 + 7, "MP total counts the units in each basic potion stack");
     check(counts.special == 5, "special total uses amount or one");
 
     char text[64]{};

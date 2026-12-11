@@ -17,10 +17,7 @@ enum class ESCENE_TYPE
     ESCENE_NONE = 0x0,
     ESCENE_FIELD = 0x7530,
     ESCENE_SELCHAR = 0x7531,
-    ESCENE_LOGIN = 0x7532,
-    ESCENE_CREATE_ACCOUNT = 0x7533,
     ESCENE_SELECT_SERVER = 0x7534,
-    ESCENE_DEMO = 0x7535,
 };
 
 enum class EDirection
@@ -61,11 +58,8 @@ public:
     TMScene();
     virtual ~TMScene();
 
-    virtual SControlContainer* GetCtrlContainer();
     virtual int LoadRC(const char* szFileName);
-    virtual int ParseRC(FILE* fp, FILE* fpBinary, char* szControlType);
     virtual int ReadRCBin(char* szBinFileName);
-    virtual int FindID(char* szID);
     virtual int InitializeScene();
     int OnPacketEvent(unsigned int dwCode, char* pSBuffer) override;
     int OnKeyDownEvent(unsigned int iKeyCode) override;
@@ -77,9 +71,7 @@ public:
     virtual int OnControlEvent(unsigned int idwControlID, unsigned int idwEvent) = 0;
     virtual int OnAccel(int nMsg);
     int FrameMove(unsigned int dwServerTime) override;
-    virtual int ReloadScene();
     ESCENE_TYPE GetSceneType();
-    virtual void Cleanup();
     int GroundNewAttach(EDirection eDir);
     WydVECTOR3 GroundGetPickPos();
     int GroundGetTileType(TMVector2 vecPosition);
@@ -94,7 +86,6 @@ public:
     int GetMask2(TMVector2 vecPosition);
     void Warp();
     void Warp2(int nZoneX, int nZoneY);
-    void SaveHeightMap(char* szFileName);
     // After a height-window rebuild, re-stamps known gates onto
     // m_HeightMapData and re-seats ground objects inside the new window.
     void RefreshGroundObjects();
@@ -105,7 +96,6 @@ public:
     int LoadMsgText3(SListBox* pListBox, const char* szFileName, int nLv, int ntrans);
     unsigned int LoadMsgText4(char* pStr, int dwStrSize, const char* szFileName, int nLv, int ntrans);
     int LoadMsgLevel(char* LevelQuest, std::size_t capacity, const char* szFileName, char cType);
-    void CheckPKNonePK(int nServerIndex);
     void LogMsgCriticalError(int Type, int ID, int nMesh, int X, int Y);
 
 public:
@@ -126,8 +116,6 @@ public:
     SText* m_pTextCandidate[10]{};
     SText* m_pTextCompose{};
     SText* m_pTextComposeB{};
-    SText* m_pTextReadCompose{};
-    SText* m_pTextReadComposeB{};
     SText* m_pTextIMEDesc{};
     SText* m_pAlphaNative{};
     unsigned short m_TargetAffect[32]{};
@@ -138,12 +126,10 @@ public:
     TMHuman* m_pMouseOverHuman{};
     TMItem* m_pMouseOverItem{};
     SMessagePanel* m_pMessagePanel{};
-    SText* m_pTextBillMsg{};
     SMessageBox* m_pMessageBox{};
     SMessageBox* m_pMessageBox2{};
     char m_HeightMapData[256][256]{};
     char m_GateMapData[256][256]{};
-    int n_bPrtScreen{};
     short m_sPlayDemo{};
     unsigned int m_dwStartCamTime{};
     int m_bAutoRun{};
@@ -175,7 +161,6 @@ private:
 	// Helpers extracted from TMScene::OnMessagePanelPacket.
 	int OnIndexedSceneMessage(MSG_STANDARD*& pStd);
 	ExtractedFlow ShowFireworkMessage(MSG_MessagePanel*& pMsgPanel, int& extractedResult);
-	void ShowSmsMessage(MSG_MessagePanel*& pMsgPanel);
 	void AppendMessagePanelToChat(MSG_MessagePanel*& pMsgPanel);
 	// Helpers extracted from TMScene::OnPacketEvent.
 	int OnMessagePanelPacket(MSG_STANDARD*& pStd);

@@ -57,8 +57,8 @@ int RunGroundNeighborPolicyTests(int& checks)
     check(ground_neighbor::ShouldAttach({ 0.0f, false }, { 4.25f, true }),
         "crossing the corner margin permits replacement");
     for (int initial = 0; initial <= 2; ++initial) {
-        for (int x = -1; x <= 20; ++x) {
-            for (int y = -1; y <= 20; ++y) {
+        for (int x = -1; x <= 36; ++x) {
+            for (int y = -1; y <= 36; ++y) {
                 axis = initial;
                 const int loads = LoadsAt(static_cast<float>(x), static_cast<float>(y), 1, axis);
                 check(loads <= 1, "one frame cannot attach both neighbor axes");

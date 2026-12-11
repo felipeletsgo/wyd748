@@ -17,6 +17,7 @@
 #include "TMObjectContainer.h"
 #include "TMLight.h"
 #include "ItemEffect.h"
+#include "EntitySafetyPolicy.h"
 #include "RenderStateScope.h"
 #include "../../render/d3d11/FrameRenderer11.h"
 
@@ -39,7 +40,9 @@ int TMHuman::Render()
     if (!m_pSkinMesh)
         return 0;
 
-    if (!IsVisible() || m_cHide == 1 || m_cShadow == 1 && g_pCurrentScene->m_pMyHuman != this && (!g_pCurrentScene->m_pMyHuman || !g_pCurrentScene->m_pMyHuman->m_JewelGlasses))
+    const auto* localHuman = g_pCurrentScene ? g_pCurrentScene->m_pMyHuman : nullptr;
+    const bool remoteShadow = m_cShadow == 1 && localHuman != this;
+    if (!IsVisible() || m_cHide == 1 || (remoteShadow && (!localHuman || !localHuman->m_JewelGlasses)))
     {
         for (int i = 0; i < 7; ++i)
         {
@@ -88,24 +91,12 @@ int TMHuman::Render()
                 m_pFly[j]->m_bVisible = 1;
         }
 
-        if (g_pDevice->m_dwBitCount == 32)
-            g_pDevice->SetRenderState(D3DRS_ALPHAREF, 0xAAu);
-        else
-            g_pDevice->SetRenderState(D3DRS_ALPHAREF, 0xFFu);
-
-        if (m_cHide == 1 && (TMHuman*)g_pObjectManager->m_pCamera->m_pFocusedObject != this
-            || m_cShadow == 1 && g_pCurrentScene->m_pMyHuman != this  && (!g_pCurrentScene->m_pMyHuman || !g_pCurrentScene->m_pMyHuman->m_JewelGlasses))
-        {
-            return 1;
-        }
-
-        if (m_cHide == 1 || m_cShadow == 1 && g_pCurrentScene->m_pMyHuman != this)
-        {
-            g_pDevice->SetRenderState(D3DRS_ALPHABLENDENABLE, 1u);
-            g_pDevice->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_DESTCOLOR);
-            m_pSkinMesh->m_cDefaultAlpha = 0;
-        }
-        else if (g_bHideSkillBuffEffect == 1 && m_cCoinArmor == 1)
+        g_pDevice->SetRenderState(D3DRS_ALPHAREF, 0xAAu);
+        const bool goldArmor = !remoteShadow && g_bHideSkillBuffEffect == 1 && m_cCoinArmor == 1;
+        g_pDevice->SetRenderState(D3DRS_ALPHABLENDENABLE, remoteShadow || goldArmor);
+        g_pDevice->SetRenderState(D3DRS_DESTBLEND, remoteShadow ? D3DBLEND_DESTCOLOR : D3DBLEND_INVSRCALPHA);
+        m_pSkinMesh->m_cDefaultAlpha = remoteShadow ? 0 : 1;
+        if (goldArmor)
         {
             WydColorValue color{};
             color.r = 1.0f;
@@ -121,23 +112,16 @@ int TMHuman::Render()
             m_pSkinMesh->m_materials.Emissive.g = 0.69f;
             m_pSkinMesh->m_materials.Emissive.b = 0.0;
         }
-        else
-        {
-            g_pDevice->SetRenderState(D3DRS_ALPHABLENDENABLE, 0);
-            g_pDevice->SetRenderState(D3DRS_DESTBLEND, 6u);
-            m_pSkinMesh->m_cDefaultAlpha = 1;
-        }
-
         const bool golemFace = m_nClass == 32 && m_stLookInfo.FaceSkin == 2;
         const bool additiveBody = !golemFace && (m_nClass == 59 || m_cShadow == 1);
         if (golemFace)
         {
             g_pDevice->SetRenderState(D3DRS_ALPHABLENDENABLE, 1u);
-            g_pDevice->SetRenderState(D3DRS_ALPHAFUNC, 8u);
+            g_pDevice->SetRenderState(D3DRS_ALPHAFUNC, D3DCMP_ALWAYS);
         }
         else if (!additiveBody)
         {
-            g_pDevice->SetRenderState(D3DRS_ALPHAFUNC, 7u);
+            g_pDevice->SetRenderState(D3DRS_ALPHAFUNC, D3DCMP_GREATEREQUAL);
         }
 
         if (g_pCurrentScene && g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_FIELD && m_pSkinMesh && m_bPunchEffect == 1)
@@ -149,7 +133,9 @@ int TMHuman::Render()
 
         {
             const ScopedRenderState<D3DRS_ALPHABLENDENABLE, D3DRS_ALPHATESTENABLE,
-                D3DRS_DESTBLEND> bodyState(g_pDevice->m_dwRenderStateList);
+                D3DRS_SRCBLEND, D3DRS_DESTBLEND> bodyState(g_pDevice->m_dwRenderStateList);
+            if (goldArmor)
+                g_pDevice->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_ONE);
             if (additiveBody)
             {
                 g_pDevice->SetRenderState(D3DRS_ALPHABLENDENABLE, 1u);
@@ -186,14 +172,10 @@ int TMHuman::Render()
             }
         }
 
-        if (m_cHide == 1
-            || m_cCoinArmor == 1
-            || m_cShadow == 1
-            && g_pCurrentScene->m_pMyHuman != this
-            && (!g_pCurrentScene->m_pMyHuman || !g_pCurrentScene->m_pMyHuman->m_JewelGlasses))
+        if (m_cCoinArmor == 1 || remoteShadow)
         {
             g_pDevice->SetRenderState(D3DRS_ALPHABLENDENABLE, 0);
-            g_pDevice->SetRenderState(D3DRS_DESTBLEND, 6u);
+            g_pDevice->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
         }
 
         if (m_cMantua > 0 && m_pMantua)
@@ -350,7 +332,7 @@ int TMHuman::Render()
         yaw = 3.3161256f;
     }
 
-    const bool highlighted = m_pTitleProgressBar->IsVisible();
+    const bool highlighted = m_pTitleProgressBar && m_pTitleProgressBar->IsVisible();
     if (auto* renderer = g_pDevice->NativeFrame())
     {
         auto style = renderer->InheritEffectStyle(*g_pDevice);
@@ -377,7 +359,7 @@ void TMHuman::SetColorMaterial()
         return;
 
     TMScene* pScene = g_pCurrentScene;
-    if (!m_pSkinMesh)
+    if (!pScene || !m_pSkinMesh)
         return;
 
     float fAlpha = 1.0f;
@@ -388,9 +370,9 @@ void TMHuman::SetColorMaterial()
 
         WydColorValue color = pScene->GroundGetColor(m_vecPosition);
         bool bLight = false;
-        TMSky* pSky = g_pCurrentScene->m_pSky;
+        TMSky* pSky = pScene->m_pSky;
 
-        if (pSky->m_nState && pSky->m_nState != 2 && pSky->m_nState != 12)
+        if (pSky && pSky->m_nState && pSky->m_nState != 2 && pSky->m_nState != 12)
         {
             for (int i = 0; i < 2; ++i)
             {
@@ -441,9 +423,9 @@ void TMHuman::SetColorMaterial()
 
         if (g_pCurrentScene->m_pMouseOverHuman == this && pFocused != this)
         {
-            if ((m_dwID >= 0 && m_dwID < 1000) || (m_stScore.Merchant & 0xF) != 15)
+            if (m_dwID < 1000 || (m_stScore.Merchant & 0xF) != 15)
             {
-                if (m_dwID < 0 || m_dwID >= 1000 && IsMerchant()) // NPC outline color
+                if (m_dwID >= 1000 && IsMerchant()) // NPC outline color
                     m_dwEdgeColor = 0x8800FF00;
                 else if (m_TradeDesc[0])
                     m_dwEdgeColor = 0x8800FF00;
@@ -454,7 +436,7 @@ void TMHuman::SetColorMaterial()
                 else
                 {
                     int bTown = IsInTown(); // Character outline color
-                    if (bTown || m_pProgressBar->m_GCProgress.dwColor != 0xFFFF0000)
+                    if (bTown || !m_pProgressBar || m_pProgressBar->m_GCProgress.dwColor != 0xFFFF0000)
                         m_dwEdgeColor = 0x88FFFFFF;
                     else
                         m_dwEdgeColor = 0x88FF0000;
@@ -473,10 +455,11 @@ void TMHuman::SetColorMaterial()
         }
         else
         {
-            if (!g_bHideSkillBuffEffect && m_cHaste == 1)
+            if (pScene->m_pEffectContainer && !g_bHideSkillBuffEffect && m_cHaste == 1)
             {
                 unsigned int dwServerTime = g_pTimerManager->GetServerTime();
-                if (m_eMotion == ECHAR_MOTION::ECMOTION_RUN && dwServerTime - m_dwLastHaste > (unsigned int)(600.0f / m_fMaxSpeed))
+                if (m_eMotion == ECHAR_MOTION::ECMOTION_RUN &&
+                    dwServerTime - m_dwLastHaste > human_motion::TravelInterval(m_fMaxSpeed, 600.0f))
                 {
                     TMEffectBillBoard2* pBill2 = new TMEffectBillBoard2(43, 1000, 0.5f, 0.5f, 0.5f, 0.00050000002f, 0);
 
@@ -484,23 +467,18 @@ void TMHuman::SetColorMaterial()
                     {
                         pBill2->m_vecPosition = TMVector3(m_vecPosition.x, m_fHeight + 0.2f, m_vecPosition.y);
                         pBill2->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
-                        g_pCurrentScene->m_pEffectContainer->AddChild(pBill2);
+                        pScene->m_pEffectContainer->AddChild(pBill2);
                         m_dwLastHaste = dwServerTime;
                     }
                 }
             }
             if (m_nClass == 56 && !m_stLookInfo.FaceMesh)
             {
-                color.a = fAlpha;
-                color.r = 0.6f;
-                color.g = 0.4f;
-                color.b = 0.4f;
-                m_pSkinMesh->m_materials.Emissive.r = (g_pDevice->m_colorBackLight.r * 0.4f)
-                    + (0.6f * 0.5f);
-                m_pSkinMesh->m_materials.Emissive.g = (g_pDevice->m_colorBackLight.g * 0.4f)
-                    + (color.r * 0.5f);
-                m_pSkinMesh->m_materials.Emissive.b = (g_pDevice->m_colorBackLight.b * 0.4f)
-                    + (color.r * 0.5f);
+                // The 7.48 material adds the same red contribution to all channels.
+                constexpr float emission = 0.6f * 0.5f;
+                m_pSkinMesh->m_materials.Emissive.r = (g_pDevice->m_colorBackLight.r * 0.4f) + emission;
+                m_pSkinMesh->m_materials.Emissive.g = (g_pDevice->m_colorBackLight.g * 0.4f) + emission;
+                m_pSkinMesh->m_materials.Emissive.b = (g_pDevice->m_colorBackLight.b * 0.4f) + emission;
                 return;
             }
             if (m_cCancel == 1)
@@ -513,9 +491,6 @@ void TMHuman::SetColorMaterial()
                 m_pSkinMesh->m_materials.Emissive = color;
                 m_pSkinMesh->m_materials.Specular = color;
                 m_pSkinMesh->m_materials.Diffuse = color;
-
-                if (m_cMount > 0 && m_pMount)
-                    memcpy(&m_pMount->m_materials, &m_pSkinMesh->m_materials, sizeof(m_pMount->m_materials));
             }
             else if (m_cFreeze == 1)
             {
@@ -527,9 +502,6 @@ void TMHuman::SetColorMaterial()
                 m_pSkinMesh->m_materials.Emissive = color;
                 m_pSkinMesh->m_materials.Specular = color;
                 m_pSkinMesh->m_materials.Diffuse = color;
-
-                if (m_cMount > 0 && m_pMount)
-                    memcpy(&m_pMount->m_materials, &m_pSkinMesh->m_materials, sizeof(m_pMount->m_materials));
             }
             else if (m_cPoison == 1)
             {
@@ -543,9 +515,6 @@ void TMHuman::SetColorMaterial()
 
                 color.g = 0.8f;
                 m_pSkinMesh->m_materials.Diffuse = color;
-
-                if (m_cMount > 0 && m_pMount)
-                    memcpy(&m_pMount->m_materials, &m_pSkinMesh->m_materials, sizeof(m_pMount->m_materials));
             }
             else if(m_cSlowSlash == 1)
             {
@@ -561,9 +530,6 @@ void TMHuman::SetColorMaterial()
                 // FUN_005161af keeps diffuse red at the full pulse value.
                 color.r = fR;
                 m_pSkinMesh->m_materials.Diffuse = color;
-
-                if (m_cMount > 0 && m_pMount)
-                    memcpy(&m_pMount->m_materials, &m_pSkinMesh->m_materials, sizeof(m_pMount->m_materials));
             }
             else
             {

@@ -25,7 +25,6 @@ public:
     virtual int GetMaxProgress();
     void Update() override;
     void FrameMove2(stGeomList* pDrawList, TMVector2 ivParentPos, int inParentLayer, int nFlag) override;
-    virtual void ResetBar();
 
 public:
     unsigned int m_dwStyle;
@@ -35,7 +34,5 @@ public:
     float m_nProgressHeight;
     GeomControl m_GCProgress;
     float m_InitHeight;
-    float m_InitStartY;
     float m_InitWidth;
-    float m_InitStartX;
 };

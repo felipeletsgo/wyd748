@@ -19,5 +19,6 @@
     <Link><ModuleDefinitionFile>$(MSBuildThisFileDirectory)internal\platform\diagnostics\WerCrashModule.def</ModuleDefinitionFile></Link>
   </ItemDefinitionGroup>
   <ItemGroup><ClCompile Include="internal\platform\diagnostics\WerCrashModule.cpp" /></ItemGroup>
+  <ItemGroup><ClInclude Include="internal\platform\diagnostics\WerCrashCapture.h" /></ItemGroup>
   <Import Project="$(VCTargetsPath)Microsoft.Cpp.targets" />
 </Project>

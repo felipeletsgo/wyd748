@@ -1,0 +1,809 @@
+
+
+// PerGargula_ + PerGargula | (3610, 3625) -> (3616, 3618) | map 2826 PC cafe event Normal start
+#	[5613]
+	MinuteGenerate:	1
+	MaxNumMob:	4
+	MinGroup:	2
+	MaxGroup:	3
+	Leader:	PerGargula_
+	Follower:	PerGargula
+	RouteType:	2
+	StartX:	3610
+	StartY:	3625
+	StartRange:	3
+	StartWait:	6
+	DestX:	3616
+	DestY:	3618
+	DestRange:	3
+	DestWait:	6
+
+// PerSpider_ + PerSpider | (3610, 3655) -> (3610, 3655) | map 2826 PC cafe event Normal
+#	[5614]
+	MinuteGenerate:	1
+	MaxNumMob:	4
+	MinGroup:	2
+	MaxGroup:	3
+	Leader:	PerSpider_
+	Follower:	PerSpider
+	RouteType:	2
+	StartX:	3610
+	StartY:	3655
+	StartRange:	3
+	StartWait:	6
+	DestX:	3610
+	DestY:	3655
+	DestRange:	3
+	DestWait:	6
+
+// PerKnight_ + PerKnight | (3610, 3685) -> (3610, 3685) | map 2826 PC cafe event Normal
+#	[5615]
+	MinuteGenerate:	1
+	MaxNumMob:	4
+	MinGroup:	2
+	MaxGroup:	3
+	Leader:	PerKnight_
+	Follower:	PerKnight
+	RouteType:	2
+	StartX:	3610
+	StartY:	3685
+	StartRange:	3
+	StartWait:	6
+	DestX:	3610
+	DestY:	3685
+	DestRange:	3
+	DestWait:	6
+
+// PerGargula_ + PerGargula | (3624, 3670) -> (3624, 3670) | map 2826 PC cafe event Normal
+#	[5616]
+	MinuteGenerate:	1
+	MaxNumMob:	4
+	MinGroup:	2
+	MaxGroup:	3
+	Leader:	PerGargula_
+	Follower:	PerGargula
+	RouteType:	2
+	StartX:	3624
+	StartY:	3670
+	StartRange:	3
+	StartWait:	6
+	DestX:	3624
+	DestY:	3670
+	DestRange:	3
+	DestWait:	6
+
+// PerGorgon_ + PerGorgon | (3624, 3639) -> (3624, 3639) | map 2826 PC cafe event Normal
+#	[5617]
+	MinuteGenerate:	1
+	MaxNumMob:	4
+	MinGroup:	2
+	MaxGroup:	3
+	Leader:	PerGorgon_
+	Follower:	PerGorgon
+	RouteType:	2
+	StartX:	3624
+	StartY:	3639
+	StartRange:	3
+	StartWait:	6
+	DestX:	3624
+	DestY:	3639
+	DestRange:	3
+	DestWait:	6
+
+// PerGorgon_ + PerGorgon | (3624, 3610) -> (3624, 3610) | map 2826 PC cafe event Normal
+#	[5618]
+	MinuteGenerate:	1
+	MaxNumMob:	4
+	MinGroup:	2
+	MaxGroup:	3
+	Leader:	PerGorgon_
+	Follower:	PerGorgon
+	RouteType:	2
+	StartX:	3624
+	StartY:	3610
+	StartRange:	3
+	StartWait:	6
+	DestX:	3624
+	DestY:	3610
+	DestRange:	3
+	DestWait:	6
+
+// PerKnight_ + PerKnight | (3640, 3625) -> (3640, 3625) | map 2826 PC cafe event Normal
+#	[5619]
+	MinuteGenerate:	1
+	MaxNumMob:	4
+	MinGroup:	2
+	MaxGroup:	3
+	Leader:	PerKnight_
+	Follower:	PerKnight
+	RouteType:	2
+	StartX:	3640
+	StartY:	3625
+	StartRange:	3
+	StartWait:	6
+	DestX:	3640
+	DestY:	3625
+	DestRange:	3
+	DestWait:	6
+
+// PerSpider_ + PerSpider | (3640, 3655) -> (3640, 3655) | map 2826 PC cafe event Normal
+#	[5620]
+	MinuteGenerate:	1
+	MaxNumMob:	4
+	MinGroup:	2
+	MaxGroup:	3
+	Leader:	PerSpider_
+	Follower:	PerSpider
+	RouteType:	2
+	StartX:	3640
+	StartY:	3655
+	StartRange:	3
+	StartWait:	6
+	DestX:	3640
+	DestY:	3655
+	DestRange:	3
+	DestWait:	6
+
+// PerKnight | (3640, 3684) -> (3640, 3684) | map 2826 PC cafe event Normal
+#	[5621]
+	MinuteGenerate:	1
+	MaxNumMob:	4
+	MinGroup:	2
+	MaxGroup:	3
+	Leader:	PerKnight
+	Follower:	PerKnight
+	RouteType:	2
+	StartX:	3640
+	StartY:	3684
+	StartRange:	3
+	StartWait:	6
+	DestX:	3640
+	DestY:	3684
+	DestRange:	3
+	DestWait:	6
+
+// PerGorgon_ + PerGorgon | (3654, 3668) -> (3654, 3668) | map 2826 PC cafe event Normal
+#	[5622]
+	MinuteGenerate:	1
+	MaxNumMob:	4
+	MinGroup:	2
+	MaxGroup:	3
+	Leader:	PerGorgon_
+	Follower:	PerGorgon
+	RouteType:	2
+	StartX:	3654
+	StartY:	3668
+	StartRange:	3
+	StartWait:	6
+	DestX:	3654
+	DestY:	3668
+	DestRange:	3
+	DestWait:	6
+
+// PerGargula_ + PerGargula | (3654, 3638) -> (3654, 3638) | map 2826 PC cafe event Normal
+#	[5623]
+	MinuteGenerate:	1
+	MaxNumMob:	4
+	MinGroup:	2
+	MaxGroup:	3
+	Leader:	PerGargula_
+	Follower:	PerGargula
+	RouteType:	2
+	StartX:	3654
+	StartY:	3638
+	StartRange:	3
+	StartWait:	6
+	DestX:	3654
+	DestY:	3638
+	DestRange:	3
+	DestWait:	6
+
+// PerKnight_ + PerKnight | (3654, 3609) -> (3654, 3609) | map 2826 PC cafe event Normal
+#	[5624]
+	MinuteGenerate:	1
+	MaxNumMob:	4
+	MinGroup:	2
+	MaxGroup:	3
+	Leader:	PerKnight_
+	Follower:	PerKnight
+	RouteType:	2
+	StartX:	3654
+	StartY:	3609
+	StartRange:	3
+	StartWait:	6
+	DestX:	3654
+	DestY:	3609
+	DestRange:	3
+	DestWait:	6
+
+// PerGorgon_ + PerGorgon | (3670, 3626) -> (3670, 3626) | map 2826 LAN event N
+#	[5625]
+	MinuteGenerate:	1
+	MaxNumMob:	4
+	MinGroup:	2
+	MaxGroup:	3
+	Leader:	PerGorgon_
+	Follower:	PerGorgon
+	RouteType:	2
+	StartX:	3670
+	StartY:	3626
+	StartRange:	3
+	StartWait:	6
+	DestX:	3670
+	DestY:	3626
+	DestRange:	3
+	DestWait:	6
+
+// PerSpider_ + PerSpider | (3671, 3655) -> (3671, 3655) | map 2826 LAN event N
+#	[5626]
+	MinuteGenerate:	1
+	MaxNumMob:	4
+	MinGroup:	2
+	MaxGroup:	3
+	Leader:	PerSpider_
+	Follower:	PerSpider
+	RouteType:	2
+	StartX:	3671
+	StartY:	3655
+	StartRange:	3
+	StartWait:	6
+	DestX:	3671
+	DestY:	3655
+	DestRange:	3
+	DestWait:	6
+
+// PerSpider | (3671, 3685) -> (3671, 3685) | map 2826 LAN event N
+#	[5627]
+	MinuteGenerate:	1
+	MaxNumMob:	4
+	MinGroup:	2
+	MaxGroup:	3
+	Leader:	PerSpider
+	Follower:	PerSpider
+	RouteType:	2
+	StartX:	3671
+	StartY:	3685
+	StartWait:	6
+	DestX:	3671
+	DestY:	3685
+	DestWait:	6
+
+// PerBear_ + PerBear | (3744, 3490) -> (3744, 3490) | map LAN event M
+#	[5628]
+	MinuteGenerate:	2
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	PerBear_
+	Follower:	PerBear
+	RouteType:	2
+	StartX:	3744
+	StartY:	3490
+	StartRange:	13
+	StartWait:	6
+	DestX:	3744
+	DestY:	3490
+	DestRange:	3
+	DestWait:	6
+
+// PerAmon_ + PerAmon | (3774, 3490) -> (3774, 3490) | map 2826 PC cafe event Mystic
+#	[5629]
+	MinuteGenerate:	2
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	PerAmon_
+	Follower:	PerAmon
+	RouteType:	2
+	StartX:	3774
+	StartY:	3490
+	StartRange:	13
+	StartWait:	6
+	DestX:	3774
+	DestY:	3490
+	DestRange:	3
+	DestWait:	6
+
+// PerEnt_ + PerEnt | (3790, 3490) -> (3790, 3490) | map 2826 PC cafe event Mystic
+#	[5630]
+	MinuteGenerate:	2
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	PerEnt_
+	Follower:	PerEnt
+	RouteType:	2
+	StartX:	3790
+	StartY:	3490
+	StartRange:	13
+	StartWait:	6
+	DestX:	3790
+	DestY:	3490
+	DestRange:	3
+	DestWait:	6
+
+// PerWolf_ + PerWolf | (3806, 3490) -> (3806, 3490) | map 2826 PC cafe event Mystic
+#	[5631]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	PerWolf_
+	Follower:	PerWolf
+	RouteType:	2
+	StartX:	3806
+	StartY:	3490
+	StartRange:	13
+	StartWait:	6
+	DestX:	3806
+	DestY:	3490
+	DestRange:	3
+	DestWait:	6
+
+// PerWolf | (3760, 3490) -> (3760, 3490) | map 2826 PC cafe event Mystic
+#	[5632]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	PerWolf
+	Follower:	PerWolf
+	RouteType:	2
+	StartX:	3760
+	StartY:	3490
+	StartRange:	13
+	StartWait:	6
+	DestX:	3760
+	DestY:	3490
+	DestRange:	3
+	DestWait:	6
+
+// PerWolf_ + PerWolf | (3744, 3520) -> (3744, 3520) | map 2826 PC cafe event Mystic
+#	[5633]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	PerWolf_
+	Follower:	PerWolf
+	RouteType:	2
+	StartX:	3744
+	StartY:	3520
+	StartRange:	13
+	StartWait:	6
+	DestX:	3744
+	DestY:	3520
+	DestRange:	3
+	DestWait:	6
+
+// PerEnt_ + PerEnt | (3760, 3520) -> (3760, 3520) | map 2826 PC cafe event Mystic
+#	[5634]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	PerEnt_
+	Follower:	PerEnt
+	RouteType:	2
+	StartX:	3760
+	StartY:	3520
+	StartRange:	13
+	StartWait:	6
+	DestX:	3760
+	DestY:	3520
+	DestRange:	3
+	DestWait:	6
+
+// PerAmon_ + PerAmon | (3776, 3520) -> (3776, 3520) | map 2826 PC cafe event Mystic
+#	[5635]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	PerAmon_
+	Follower:	PerAmon
+	RouteType:	2
+	StartX:	3776
+	StartY:	3520
+	StartRange:	13
+	StartWait:	6
+	DestX:	3776
+	DestY:	3520
+	DestRange:	3
+	DestWait:	6
+
+// PerBear_ + PerBear | (3790, 3520) -> (3790, 3520) | map 2826 PC cafe event Mystic
+#	[5636]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	PerBear_
+	Follower:	PerBear
+	RouteType:	2
+	StartX:	3790
+	StartY:	3520
+	StartRange:	13
+	StartWait:	6
+	DestX:	3790
+	DestY:	3520
+	DestRange:	3
+	DestWait:	6
+
+// PerAmon | (3806, 3520) -> (3806, 3520) | map 2826 PC cafe event Mystic
+#	[5637]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	PerAmon
+	Follower:	PerAmon
+	RouteType:	2
+	StartX:	3806
+	StartY:	3520
+	StartRange:	13
+	StartWait:	6
+	DestX:	3806
+	DestY:	3520
+	DestRange:	3
+	DestWait:	6
+
+// PerAmon_ + PerAmon | (3744, 3550) -> (3744, 3550) | map 2826 PC cafe event Mystic
+#	[5638]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	PerAmon_
+	Follower:	PerAmon
+	RouteType:	2
+	StartX:	3744
+	StartY:	3550
+	StartRange:	13
+	StartWait:	6
+	DestX:	3744
+	DestY:	3550
+	DestRange:	3
+	DestWait:	6
+
+// PerBear_ + PerBear | (3762, 3550) -> (3762, 3550) | map 2826 PC cafe event Mystic
+#	[5639]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	PerBear_
+	Follower:	PerBear
+	RouteType:	2
+	StartX:	3762
+	StartY:	3550
+	StartRange:	13
+	StartWait:	6
+	DestX:	3762
+	DestY:	3550
+	DestRange:	3
+	DestWait:	6
+
+// PerWolf_ + PerWolf | (3776, 3550) -> (3776, 3550) | map 2826 PC cafe event Mystic
+#	[5640]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	PerWolf_
+	Follower:	PerWolf
+	RouteType:	2
+	StartX:	3776
+	StartY:	3550
+	StartRange:	13
+	StartWait:	6
+	DestX:	3776
+	DestY:	3550
+	DestRange:	3
+	DestWait:	6
+
+// PerEnt_ + PerEnt | (3792, 3550) -> (3792, 3550) | map 2826 PC cafe event Mystic
+#	[5641]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	PerEnt_
+	Follower:	PerEnt
+	RouteType:	2
+	StartX:	3792
+	StartY:	3550
+	StartRange:	13
+	StartWait:	6
+	DestX:	3792
+	DestY:	3550
+	DestRange:	3
+	DestWait:	6
+
+// PerBear | (3806, 3550) -> (3806, 3550) | map 2826 PC cafe event Mystic
+#	[5642]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	PerBear
+	Follower:	PerBear
+	RouteType:	2
+	StartX:	3806
+	StartY:	3550
+	StartRange:	13
+	StartWait:	6
+	DestX:	3806
+	DestY:	3550
+	DestRange:	3
+	DestWait:	6
+
+// PerValkyrie_ + PerValkyrie | (3874, 3618) -> (3874, 3618) | map 2826 PC cafe event Arcane
+#	[5643]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	PerValkyrie_
+	Follower:	PerValkyrie
+	RouteType:	2
+	StartX:	3874
+	StartY:	3618
+	StartRange:	13
+	StartWait:	6
+	DestX:	3874
+	DestY:	3618
+	DestRange:	3
+	DestWait:	6
+
+// PerBerserker_ + PerBerserker | (3888, 3618) -> (3888, 3618) | map 2826 PC cafe event Arcane
+#	[5644]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	PerBerserker_
+	Follower:	PerBerserker
+	RouteType:	2
+	StartX:	3888
+	StartY:	3618
+	StartRange:	13
+	StartWait:	6
+	DestX:	3888
+	DestY:	3618
+	DestRange:	3
+	DestWait:	6
+
+// PreKalintz_M_ + PreKalintz_M | (3904, 3618) -> (3904, 3618) | map 2826 PC cafe event Arcane
+#	[5645]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	PreKalintz_M_
+	Follower:	PreKalintz_M
+	RouteType:	2
+	StartX:	3904
+	StartY:	3618
+	StartRange:	13
+	StartWait:	6
+	DestX:	3904
+	DestY:	3618
+	DestRange:	3
+	DestWait:	6
+
+// PreKalintz_W_ + PreKalintz_W | (3918, 3618) -> (3918, 3618) | map 2826 PC cafe event Arcane
+#	[5646]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	PreKalintz_W_
+	Follower:	PreKalintz_W
+	RouteType:	2
+	StartX:	3918
+	StartY:	3618
+	StartRange:	13
+	StartWait:	6
+	DestX:	3918
+	DestY:	3618
+	DestRange:	3
+	DestWait:	6
+
+// PerValkyrie | (3934, 3618) -> (3934, 3618) | map 2826 PC cafe event Arcane
+#	[5647]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	PerValkyrie
+	Follower:	PerValkyrie
+	RouteType:	2
+	StartX:	3934
+	StartY:	3618
+	StartRange:	13
+	StartWait:	6
+	DestX:	3934
+	DestY:	3618
+	DestRange:	3
+	DestWait:	6
+
+// PerBerserker_ + PerBerserker | (3874, 3648) -> (3874, 3648) | map 2826 PC cafe event Arcane
+#	[5648]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	PerBerserker_
+	Follower:	PerBerserker
+	RouteType:	2
+	StartX:	3874
+	StartY:	3648
+	StartRange:	13
+	StartWait:	6
+	DestX:	3874
+	DestY:	3648
+	DestRange:	3
+	DestWait:	6
+
+// PreKalintz_M_ + PreKalintz_M | (3888, 3648) -> (3888, 3648) | map 2826 PC cafe event Arcane
+#	[5649]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	PreKalintz_M_
+	Follower:	PreKalintz_M
+	RouteType:	2
+	StartX:	3888
+	StartY:	3648
+	StartRange:	13
+	StartWait:	6
+	DestX:	3888
+	DestY:	3648
+	DestRange:	3
+	DestWait:	6
+
+// PreKalintz_W_ + PreKalintz_W | (3904, 3648) -> (3904, 3648) | map 2826 PC cafe event Arcane
+#	[5650]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	PreKalintz_W_
+	Follower:	PreKalintz_W
+	RouteType:	2
+	StartX:	3904
+	StartY:	3648
+	StartRange:	13
+	StartWait:	6
+	DestX:	3904
+	DestY:	3648
+	DestRange:	3
+	DestWait:	6
+
+// PerValkyrie_ + PerValkyrie | (3918, 3648) -> (3918, 3648) | map 2826 PC cafe event Arcane
+#	[5651]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	PerValkyrie_
+	Follower:	PerValkyrie
+	RouteType:	2
+	StartX:	3918
+	StartY:	3648
+	StartRange:	13
+	StartWait:	6
+	DestX:	3918
+	DestY:	3648
+	DestRange:	3
+	DestWait:	6
+
+// PerBerserker | (3934, 3648) -> (3934, 3648) | map 2826 PC cafe event Arcane
+#	[5652]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	PerBerserker
+	Follower:	PerBerserker
+	RouteType:	2
+	StartX:	3934
+	StartY:	3648
+	StartRange:	13
+	StartWait:	6
+	DestX:	3934
+	DestY:	3648
+	DestRange:	3
+	DestWait:	6
+
+// PreKalintz_M_ + PreKalintz_M | (3874, 3678) -> (3874, 3678) | map 2826 PC cafe event Arcane
+#	[5653]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	PreKalintz_M_
+	Follower:	PreKalintz_M
+	RouteType:	2
+	StartX:	3874
+	StartY:	3678
+	StartRange:	13
+	StartWait:	6
+	DestX:	3874
+	DestY:	3678
+	DestRange:	3
+	DestWait:	6
+
+// PreKalintz_W_ + PreKalintz_W | (3888, 3678) -> (3888, 3678) | map 2826 PC cafe event Arcane
+#	[5654]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	PreKalintz_W_
+	Follower:	PreKalintz_W
+	RouteType:	2
+	StartX:	3888
+	StartY:	3678
+	StartRange:	13
+	StartWait:	6
+	DestX:	3888
+	DestY:	3678
+	DestRange:	3
+	DestWait:	6
+
+// PerValkyrie_ + PerValkyrie | (3904, 3678) -> (3904, 3678) | map 2826 PC cafe event Arcane
+#	[5655]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	PerValkyrie_
+	Follower:	PerValkyrie
+	RouteType:	2
+	StartX:	3904
+	StartY:	3678
+	StartRange:	13
+	StartWait:	6
+	DestX:	3904
+	DestY:	3678
+	DestRange:	3
+	DestWait:	6
+
+// PerBerserker_ + PerBerserker | (3918, 3678) -> (3918, 3678) | map 2826 PC cafe event Arcane
+#	[5656]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	PerBerserker_
+	Follower:	PerBerserker
+	RouteType:	2
+	StartX:	3918
+	StartY:	3678
+	StartRange:	13
+	StartWait:	6
+	DestX:	3918
+	DestY:	3678
+	DestRange:	3
+	DestWait:	6
+
+// PreKalintz_M_ + PreKalintz_M | (3934, 3678) -> (3934, 3678) | map 2826 PC cafe event Arcane
+#	[5657]
+	MinuteGenerate:	3
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	2
+	Leader:	PreKalintz_M_
+	Follower:	PreKalintz_M
+	RouteType:	2
+	StartX:	3934
+	StartY:	3678
+	StartRange:	13
+	StartWait:	6
+	DestX:	3934
+	DestY:	3678
+	DestRange:	3
+	DestWait:	6

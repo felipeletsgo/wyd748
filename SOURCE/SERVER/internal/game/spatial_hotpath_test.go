@@ -39,18 +39,26 @@ func TestSameCellPlayerMoveRecomputesMobActivation(t *testing.T) {
 		t.Fatal("mob acordou com jogador ainda a 31 tiles")
 	}
 
-	// 0 -> 15 continua na mesma celula espacial (0), mas cruza a fronteira
-	// exata de ativacao do mob: 31 - 15 = 16 tiles.
-	p.X = 15
+	// Both moves stay in the same spatial cell and cross the exact wake edge.
+	p.X = 10
+	w.updatePlayerSpatial(p)
+	if m.Awake {
+		t.Fatal("mob woke at 21 tiles")
+	}
+	p.X = 11
 	w.updatePlayerSpatial(p)
 	if !m.Awake {
-		t.Fatal("movimento dentro da mesma celula nao acordou mob na borda de 16 tiles")
+		t.Fatal("same-cell movement did not wake a mob at 20 tiles")
 	}
 	if w.activeMobs[m.ID] != m {
 		t.Fatal("mob acordado nao entrou no indice activeMobs")
 	}
+	w.tickMobCombat(w.now(), 0, 1, true)
+	if !m.Awake || m.TargetID != 0 || !m.NextAttack.IsZero() {
+		t.Fatal("mob should stay awake without acquiring or attacking a player at 20 tiles")
+	}
 
-	p.X = 0
+	p.X = 10
 	w.updatePlayerSpatial(p)
 	if m.Awake {
 		t.Fatal("movimento dentro da mesma celula nao adormeceu mob ao sair da ativacao")

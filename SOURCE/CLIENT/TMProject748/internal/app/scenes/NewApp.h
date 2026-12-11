@@ -27,7 +27,6 @@ public:
     void InitMusicList();
     virtual HRESULT Finalize();
     virtual DWORD Run();
-    virtual void OnCreate(HWND hWnd, DWORD wParam, int lParam);
     virtual HRESULT RenderScene();
     // Writes one opt-in perf_trace sample (WYD_PERF_LOG).
     void WritePerfSample();
@@ -39,19 +38,16 @@ public:
     HWND GetSafeHwnd();
     void MixHelp();
     HRESULT MsgProc(HWND hWnd, DWORD uMsg, DWORD wParam, int lParam);
-    bool CheckResolution(DWORD x, DWORD y, DWORD bpp);
 
 
 public:
     HWND m_hWnd;
     int m_bActive;
-    unsigned int m_dwWindowStyle;
     unsigned int m_dwScreenWidth;
     unsigned int m_dwScreenHeight;
     unsigned int m_dwColorBit;
     int m_bwFullScreen;
     char m_szServerIP[128];
-    char m_szLoginServerIP[128];
     RenderDevice* m_pRenderDevice;
     CSoundManager* m_pSoundManager;
     DS_SOUND_MANAGER* m_pBGMManager;
@@ -59,17 +55,14 @@ public:
     TimerManager* m_pTimerManager;
     ObjectManager* m_pObjectManager;
     CPSock* m_pSocketManager;
-    int m_bTex;
     int m_nSound;
     int m_nMusic;
     int m_nCameraView;
-    int m_Winstate;
     bool m_binactive;
-    HBITMAP m_hBMBtnBG{};
-    bool china_bWrite;
-    int china_Playtime;
 
 private:
+	static constexpr DWORD WindowedStyle = WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
+
 	// The UI thread's single-threaded apartment for the application lifetime.
 	// Initialized before ShellExecute, DirectShow and WebView2; released after
 	// Finalize and the destructor body. A store window close therefore never

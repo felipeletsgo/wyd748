@@ -20,9 +20,4 @@ public:
 protected:
 	LOOK_INFO m_stLookInfo;
 	SANC_INFO m_stSancInfo;
-	TMVector2 m_vecMoveToPos;
-	float m_fMoveToAngle;
-	float m_fMaxSpeed;
-	float m_fMaxAngleSpeed;
-	unsigned int m_dwOldServerTime;
 };

@@ -4,11 +4,11 @@
 #include "TMEffectBillBoard.h"
 #include "TMEffectBillBoard2.h"
 #include "TMShade.h"
+#include "EffectTiming.h"
 
 TMEffectLevelUp::TMEffectLevelUp(TMVector3 vecPosition, int nType)
 	: TMEffect()
 {
-	m_nType = nType;
 	m_vecPosition = vecPosition;
 	m_dwStartTime = g_pTimerManager->GetServerTime();
 	
@@ -100,7 +100,6 @@ TMEffectLevelUp::TMEffectLevelUp(TMVector3 vecPosition, int nType)
 	auto pEffect20 = new TMEffectBillBoard2(2, 2000, 2.0f, 2.0f, 2.0f, 0.0f, 0);
 	pEffect20->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
 	pEffect20->m_vecPosition = m_vecPosition;
-	pEffect20->m_bSlope = 1;
 	pEffect20->m_vecPosition.y = pEffect20->m_vecPosition.y + 0.30000001f;
 	pEffect20->SetColor(0xFF555555);
 	g_pCurrentScene->m_pEffectContainer->AddChild(pEffect20);
@@ -124,7 +123,7 @@ int TMEffectLevelUp::FrameMove(unsigned int dwServerTime)
 	dwServerTime = g_pTimerManager->GetServerTime();
 
 	IsVisible();
-	if (((float)(dwServerTime - m_dwStartTime) / (float)m_dwLifeTime) > 1.0f)
+	if (effect_timing::LifetimeExceeded(dwServerTime, m_dwStartTime, m_dwLifeTime))
 		g_pObjectManager->DeleteObject(this);
 
 	return 1;

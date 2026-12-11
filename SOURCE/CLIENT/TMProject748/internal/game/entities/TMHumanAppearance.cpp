@@ -485,11 +485,6 @@ void TMHuman::CheckWeapon(short sIndexL, short sIndexR)
                                 m_bSwordShadow[1] = 1;
                             }
                         }
-                        else if (m_nWeaponTypeL == 31)
-                        {
-                            SetWeaponType(3);
-                            m_bSwordShadow[1] = 1;
-                        }
                         else if (m_nWeaponTypeL == 13)
                         {
                             SetWeaponType(7);
@@ -605,10 +600,7 @@ void TMHuman::CheckWeapon(short sIndexL, short sIndexR)
                                 SetWeaponType(5);
                                 m_bSwordShadow[1] = 1;
                             }
-                            else if (m_nWeaponTypeL == 11
-                                || m_nWeaponTypeL == 12
-                                || m_nWeaponTypeL == 13
-                                || m_nWeaponTypeL == 21)
+                            else if (m_nWeaponTypeL == 13 || m_nWeaponTypeL == 21)
                             {
                                 SetWeaponType(3);
                                 m_bSwordShadow[1] = 1;
@@ -818,7 +810,8 @@ void TMHuman::SetPacketMOBItem(STRUCT_MOB* pMobData)
         bool bSvadilfari = false;
         int tempIndex = pMobData->Equip[14].sIndex;
         TMFieldScene* pFScene = nullptr;
-        if (g_pCurrentScene && g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_FIELD)
+        if (g_pCurrentScene && g_pCurrentScene->GetSceneType() == ESCENE_TYPE::ESCENE_FIELD &&
+            g_pCurrentScene->m_pMyHuman == this)
             pFScene = static_cast<TMFieldScene*>(g_pCurrentScene);
         // STRUCT_ITEM preserves the complete mount item ID. Consume imported KR
         // IDs before the legacy range mapper can reinterpret their low 12 bits.
@@ -913,8 +906,6 @@ void TMHuman::SetPacketMOBItem(STRUCT_MOB* pMobData)
                     m_stMountSanc.Sanc2 = 0;
                     m_stMountSanc.Sanc1 = 0;
                     m_stMountSanc.Sanc0 = 0;
-
-                    m_fMountScale = 1.0;
                 }
                 else if (_nEquipIdx == 3996)
                 {
@@ -1043,21 +1034,25 @@ void TMHuman::SetPacketMOBItem(STRUCT_MOB* pMobData)
                     m_pMountHPBar->SetCurrentProgress(nMountDisplayHP);
                 }
 
-                TMFieldScene* pFSCene = (TMFieldScene*)g_pCurrentScene;
-                // The compact 7.48 field scene has no mount HUD controls; the
-                // visual mount must still initialize when those optional bars
-                // are absent, so each control is checked before it is updated.
-                if (pFSCene && pFSCene->m_pMHPBar && pFSCene->m_pMaxMHPText && pFSCene->m_pCurrentMHPText)
+                if (pFScene)
                 {
-                    pFSCene->m_pMHPBar->SetMaxProgress(nMountDisplayMaxHP);
-                    pFSCene->m_pMHPBar->SetCurrentProgress(nMountDisplayHP);
+                    if (pFScene->m_pMHPBar)
+                    {
+                        pFScene->m_pMHPBar->SetMaxProgress(nMountDisplayMaxHP);
+                        pFScene->m_pMHPBar->SetCurrentProgress(nMountDisplayHP);
+                    }
 
                     char szMHP[32]{};
-                    sprintf(szMHP, "%d", nMountMaxHP);
-                    pFSCene->m_pMaxMHPText->SetText(szMHP, 0);
-
-                    sprintf(szMHP, "%d", nMountHP);
-                    pFSCene->m_pCurrentMHPText->SetText(szMHP, 0);
+                    if (pFScene->m_pMaxMHPText)
+                    {
+                        sprintf_s(szMHP, "%d", nMountMaxHP);
+                        pFScene->m_pMaxMHPText->SetText(szMHP, 0);
+                    }
+                    if (pFScene->m_pCurrentMHPText)
+                    {
+                        sprintf_s(szMHP, "%d", nMountHP);
+                        pFScene->m_pCurrentMHPText->SetText(szMHP, 0);
+                    }
                 }
 
                 if (_nEquipIdx && (tempIndex < 3980 || tempIndex >= 3999))
@@ -1069,22 +1064,16 @@ void TMHuman::SetPacketMOBItem(STRUCT_MOB* pMobData)
         else
         {
             m_cMount = 0;
-            TMFieldScene* pFScene = (TMFieldScene*)g_pCurrentScene;
-            // The legacy 7.48 HUD omits these mount text controls, so a normal
-            // unmounted entity must not dereference them during materialization.
-            if (pFScene && !pFScene->m_bAirMove && pFScene->m_pMaxMHPText && pFScene->m_pCurrentMHPText)
+            if (pFScene && !pFScene->m_bAirMove)
             {
-                char buffer[4];
-                sprintf(buffer, "%d", 0);
-
-                pFScene->m_pMaxMHPText->SetText(buffer, 0);
-                sprintf(buffer, "%d", 0);
-                pFScene->m_pCurrentMHPText->SetText(buffer, 0);
+                char zero[] = "0";
+                if (pFScene->m_pMaxMHPText)
+                    pFScene->m_pMaxMHPText->SetText(zero, 0);
+                if (pFScene->m_pCurrentMHPText)
+                    pFScene->m_pCurrentMHPText->SetText(zero, 0);
             }
 
-            // Clearing a mount is valid during bootstrap when the legacy
-            // resource intentionally provides no mount status panel.
-            if(pFScene && pFScene->m_pMHPBar)
+            if (pFScene && pFScene->m_pMHPBar)
                 pFScene->m_pMHPBar->SetCurrentProgress(0);
         }
 
@@ -1118,39 +1107,39 @@ void TMHuman::SetPacketMOBItem(STRUCT_MOB* pMobData)
         m_stSancInfo.Legend6 = static_cast<unsigned char>(g_pItemList[sItem[7]].nGrade);
 
         if (m_stSancInfo.Sanc0 > 9) {
-            const auto gem = static_cast<unsigned char>((BASE_GetItemTenColor(&pMobData->Equip[0]) - 4) << 4);
+            const auto gem = equipment_appearance::EncodeGemVariant(BASE_GetItemTenColor(&pMobData->Equip[0]));
             m_stSancInfo.Legend0 = equipment_appearance::Legend(m_stSancInfo.Legend0, m_stSancInfo.Sanc0, gem);
         }
         if (m_stSancInfo.Sanc1 > 9) {
-            const auto gem = static_cast<unsigned char>((BASE_GetItemTenColor(&pMobData->Equip[1]) - 4) << 4);
+            const auto gem = equipment_appearance::EncodeGemVariant(BASE_GetItemTenColor(&pMobData->Equip[1]));
             m_stSancInfo.Legend1 = equipment_appearance::Legend(m_stSancInfo.Legend1, m_stSancInfo.Sanc1, gem);
         }
         if (m_stSancInfo.Sanc2 > 9) {
-            const auto gem = static_cast<unsigned char>((BASE_GetItemTenColor(&pMobData->Equip[2]) - 4) << 4);
+            const auto gem = equipment_appearance::EncodeGemVariant(BASE_GetItemTenColor(&pMobData->Equip[2]));
             m_stSancInfo.Legend2 = equipment_appearance::Legend(m_stSancInfo.Legend2, m_stSancInfo.Sanc2, gem);
         }
         if (m_stSancInfo.Sanc3 > 9) {
-            const auto gem = static_cast<unsigned char>((BASE_GetItemTenColor(&pMobData->Equip[3]) - 4) << 4);
+            const auto gem = equipment_appearance::EncodeGemVariant(BASE_GetItemTenColor(&pMobData->Equip[3]));
             m_stSancInfo.Legend3 = equipment_appearance::Legend(m_stSancInfo.Legend3, m_stSancInfo.Sanc3, gem);
         }
         if (m_stSancInfo.Sanc4 > 9) {
-            const auto gem = static_cast<unsigned char>((BASE_GetItemTenColor(&pMobData->Equip[4]) - 4) << 4);
+            const auto gem = equipment_appearance::EncodeGemVariant(BASE_GetItemTenColor(&pMobData->Equip[4]));
             m_stSancInfo.Legend4 = equipment_appearance::Legend(m_stSancInfo.Legend4, m_stSancInfo.Sanc4, gem);
         }
         if (m_stSancInfo.Sanc5 > 9) {
-            const auto gem = static_cast<unsigned char>((BASE_GetItemTenColor(&pMobData->Equip[5]) - 4) << 4);
+            const auto gem = equipment_appearance::EncodeGemVariant(BASE_GetItemTenColor(&pMobData->Equip[5]));
             m_stSancInfo.Legend5 = equipment_appearance::Legend(m_stSancInfo.Legend5, m_stSancInfo.Sanc5, gem);
         }
         if (m_stSancInfo.Sanc7 > 9) {
-            const auto gem = static_cast<unsigned char>((BASE_GetItemTenColor(&pMobData->Equip[6]) - 4) << 4);
+            const auto gem = equipment_appearance::EncodeGemVariant(BASE_GetItemTenColor(&pMobData->Equip[6]));
             m_stSancInfo.Legend7 = equipment_appearance::Legend(m_stSancInfo.Legend7, m_stSancInfo.Sanc7, gem);
         }
         if (m_stSancInfo.Sanc6 > 9) {
-            const auto gem = static_cast<unsigned char>((BASE_GetItemTenColor(&pMobData->Equip[7]) - 4) << 4);
+            const auto gem = equipment_appearance::EncodeGemVariant(BASE_GetItemTenColor(&pMobData->Equip[7]));
             m_stSancInfo.Legend6 = equipment_appearance::Legend(m_stSancInfo.Legend6, m_stSancInfo.Sanc6, gem);
         }
 
-        if (g_pCurrentScene && g_pCurrentScene->m_pMyHuman == this && pFScene)
+        if (pFScene)
         {
             int nValue = BASE_GetStaticItemAbility(&pMobData->Equip[14], 80);
             if (!mount_health::IsPremiumNoLife(pMobData->Equip[14].sIndex))
@@ -1320,8 +1309,6 @@ void TMHuman::SetPacketEquipItem(unsigned short* sEquip)
             m_stMountLook.Mesh1 = m_stMountLook.Mesh0;
             m_stMountLook.Skin0 = g_pItemList[sIndex].nIndexTexture;
             m_stMountLook.Skin1 = m_stMountLook.Skin0;
-            m_sMountIndex = sIndex - 315;
-            m_bImportedMountVisual = false;
             if (nMountIndex == 3993)
             {
                 m_stMountLook.Mesh2 = 0;
@@ -1344,8 +1331,6 @@ void TMHuman::SetPacketEquipItem(unsigned short* sEquip)
                 m_stMountSanc.Sanc2 = 0;
                 m_stMountSanc.Sanc1 = 0;
                 m_stMountSanc.Sanc0 = 0;
-
-                m_fMountScale = 1.0;
             }
             else if (nMountIndex == 3996)
             {
@@ -1619,42 +1604,6 @@ void TMHuman::GetLegType()
     }
 }
 
-int TMHuman::GetBloodColor()
-{
-    int nBlood = 0;
-    if (m_nClass <= 8)
-        nBlood = 0;
-
-    if (m_nClass == 25 && m_stLookInfo.FaceMesh == 3 && m_stLookInfo.FaceSkin == 8 || m_nClass == 25 && m_stLookInfo.FaceMesh == 12)
-        nBlood = 89;
-
-    if (m_nClass == 28 && m_stLookInfo.FaceMesh == 2)
-        nBlood = 89;
-    if (m_nClass == 16 && m_stLookInfo.FaceMesh == 6)
-        nBlood = 89;
-
-    switch (m_nSkinMeshType)
-    {
-    case 26:
-        nBlood = 89;
-        break;
-    case 35:
-        nBlood = 89;
-        break;
-    case 36:
-        nBlood = 89;
-        break;
-    case 11:
-        nBlood = 89;
-        break;
-    }
-
-    if (m_nClass == 44 || m_nClass == 45)
-        nBlood = 56;
-
-    return nBlood;
-}
-
 void TMHuman::SetCharHeight(float fCon)
 {
     if (corrupted_crystal::IsFace(m_dwID, m_sHeadIndex))
@@ -1665,7 +1614,7 @@ void TMHuman::SetCharHeight(float fCon)
 
     // Character CON is combat state, not a visual scale input. Keep the same
     // appearance for the owner, observers, and character selection.
-    if ((m_dwID >= 0 && m_dwID < 1000) || g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_SELCHAR)
+    if (m_dwID < 1000 || g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_SELCHAR)
     {
         m_fScale = 0.89999998f;
         return;
@@ -1683,9 +1632,9 @@ void TMHuman::SetCharHeight(float fCon)
         }
     }
 
-    // Project size policy: even bosses cannot exceed the scale at 5000 CON.
-    // This changes presentation only, never the authoritative combat score.
-    m_fScale = monster_visual_scale::FromCon(fCon);
+    // Use the guard face for the miniature Kefra appearance. Other monsters
+    // use the capped scale from their unsigned CON.
+    m_fScale = monster_visual_scale::ForMonster(m_sHeadIndex, fCon);
 }
 
 void TMHuman::SetAvatar(char cAvatar)
@@ -1744,49 +1693,6 @@ int TMHuman::SetCitizenMantle(int BaseSkin)
     if (m_citizen < 0 || m_citizen > 10)
         m_citizen = 0;
     return cape_presentation_748::CitizenMantleSkin(BaseSkin, m_citizen);
-}
-
-int TMHuman::UnSetCitizenMantle(int BaseSkin)
-{
-    int mantle = BaseSkin / 10;
-    if (BaseSkin / 10 == 4)
-        return 19;
-
-    switch (mantle)
-    {
-    case 5:
-        return 3;
-    case 6:
-        return 2;
-    case 7:
-        return 6;
-    case 8:
-        return 1;
-    case 9:
-        return 0;
-    case 10:
-        return 7;
-    case 11:
-        return 25;
-    case 12:
-        return 24;
-    case 13:
-        return 26;
-    case 14:
-        return 28;
-    case 15:
-        return 27;
-    case 16:
-        return 29;
-    case 17:
-        return 32;
-    case 18:
-        return 31;
-    case 19:
-        BaseSkin = 33;
-        break;
-    }
-    return BaseSkin;
 }
 
 int TMHuman::SetHumanCostume()

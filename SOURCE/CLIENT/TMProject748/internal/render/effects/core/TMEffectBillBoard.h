@@ -2,21 +2,24 @@
 
 #include "TMEffect.h"
 #include "Structures.h"
+#include "EffectTiming.h"
 
-class TMShade;
 class TMEffectBillBoard : public TMEffect
 {
 public:
 	TMEffectBillBoard(int nTextureIndex = 0, unsigned int dwLifeTime = 2000, float fScaleX = 0.5f, float fScaleY = 0.5f, float fScaleZ = 0.5f,
 		float fVelocity = 0.0005f, int nCycleCount = 1, int nCycleTime = 80);
-	~TMEffectBillBoard();
 
     int Render() override;
     int IsVisible() override;
     virtual void SetColor(unsigned int dwColor);
     int FrameMove(unsigned int dwServerTime) override;
     virtual void SetLifeTime(unsigned int dwLifeTime);
-    virtual void SetLightMap(unsigned int dwColor, int nSize);
+    unsigned int AnimationAgeAt(unsigned int now) const
+    {
+        // Before the first frame, externally driven rotations use the server tick.
+        return static_cast<unsigned int>(m_ageClock.AgeAt(now).value_or(now));
+    }
 
 public:
     RDLVERTEX m_vertex[4];
@@ -25,7 +28,6 @@ public:
     float m_fScaleVelY;
     float m_fScaleVelZ;
     unsigned int m_dwLifeTime;
-    unsigned int m_dwCreateTime;
     int m_bStickGround;
     int m_nFade;
     int m_bLookCam;
@@ -46,11 +48,11 @@ public:
     float m_fCircleSpeed;
     int m_nParticleType;
     TMVector3 m_vecStartPos;
-    TMShade* m_pLightMap;
     int m_nAnimationType;
     TMVector3 m_vecDir;
-    float m_fVel;
     TMVector3 m_vecRotAxis;
-    float m_fRotAxisAngle;
     int m_bIsinit;
+
+private:
+    effect_timing::AgeClock m_ageClock;
 };

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <optional>
+
 #include "TMEffect.h"
 
 class TMObject;
@@ -23,14 +25,13 @@ public:
     // Types 3, 4 and 5 create no light map. Every scalar and pointer member
     // has a default initializer, so no variant reads or deletes garbage.
     unsigned int m_dwStartTime = 0;
-    unsigned int m_lastTrailTime = 0;
+    std::optional<unsigned int> m_lastTrailTime;
     TMVector3 m_vecStartPos;
     TMVector3 m_vecTargetPos;
     TMShade* m_pLightMap = nullptr;
     TMEffectMesh* m_pEffectMesh = nullptr;
     int m_nType = 0;
     float m_fAngle = 0.0f;
-    float m_fRotAngle = 0.0f;
     float m_fProgress = 0.0f;
     unsigned int m_dwLifeTime = 0;
     unsigned int m_dwColor = 0;

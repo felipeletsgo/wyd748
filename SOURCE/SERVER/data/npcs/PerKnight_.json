@@ -1,5 +1,6 @@
 {
   "name": "PerKnight_",
+  "displayName": "PerKnight",
   "tipo": "monstro",
   "equip": {
     "rosto": {
@@ -60,7 +61,7 @@
     }
   },
   "classInfo": 1,
-  "expReward": 6600,
+  "expReward": 2500,
   "score": {
     "version": 2,
     "level": 355,
@@ -420,7 +421,7 @@
       "index": 0
     },
     {
-      "index": 413
+      "index": 420
     },
     {
       "index": 454,
@@ -460,7 +461,7 @@
       "index": 0
     },
     {
-      "index": 412
+      "index": 419
     }
   ],
   "gold": 7000,

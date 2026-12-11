@@ -30,77 +30,39 @@ int TMFieldScene::CheckMerchant(TMHuman* pOver)
 	if (!pOver || pOver->m_bMouseOver != 1)
 		return 0;
 
-	if ((int)m_pMyHuman->m_vecPosition.x >> 7 > 1 && (int)m_pMyHuman->m_vecPosition.x >> 7 < 11 && (int)m_pMyHuman->m_vecPosition.y >> 7 < 5)
-		return 1;
-
-	if ((pOver->m_dwID < 0 || pOver->m_dwID >= 1000) &&
-		pOver->m_sHeadIndex == 51 &&
-		((int)m_pMyHuman->m_vecPosition.x >> 7 == 13 || (int)m_pMyHuman->m_vecPosition.x >> 7 == 14) && (int)m_pMyHuman->m_vecPosition.y >> 7 == 28)
+	const bool isNpc = pOver->m_dwID >= 1000;
+	if (m_pMyHuman)
 	{
-		return 1;
+		const int sectorX = static_cast<int>(m_pMyHuman->m_vecPosition.x) >> 7;
+		const int sectorY = static_cast<int>(m_pMyHuman->m_vecPosition.y) >> 7;
+		if (sectorX > 1 && sectorX < 11 && sectorY < 5)
+			return 1;
+		if (isNpc && pOver->m_sHeadIndex == 51 && (sectorX == 13 || sectorX == 14) && sectorY == 28)
+			return 1;
 	}
 
-	if (pOver->m_TradeDesc[0])
+	const int merchantType = pOver->m_stScore.Merchant & 0xF;
+	if (pOver->m_TradeDesc[0] || merchantType >= 8)
 		return 1;
-	if ((pOver->m_dwID < 0 || pOver->m_dwID >= 1000) && (pOver->m_stScore.Merchant & 0xF) == 1)
-		return 1;
-	if ((pOver->m_dwID < 0 || pOver->m_dwID >= 1000) && (pOver->m_stScore.Merchant & 0xF) == 2)
-		return 1;
-	if ((pOver->m_dwID < 0 || pOver->m_dwID >= 1000) && (pOver->m_stScore.Merchant & 0xF) == 3)
-		return 1;
-	if ((pOver->m_dwID < 0 || pOver->m_dwID >= 1000) && pOver->m_sHeadIndex == 67 && m_pGround->m_vecOffsetIndex.x == 13 && m_pGround->m_vecOffsetIndex.y == 13)
-		return 1;
-	if ((pOver->m_dwID < 0 || pOver->m_dwID >= 1000) && pOver->m_sHeadIndex == 67 && m_pGround->m_vecOffsetIndex.x == 28 && m_pGround->m_vecOffsetIndex.y == 24)
-		return 1;
-	if ((pOver->m_dwID < 0 || pOver->m_dwID >= 1000) && pOver->m_sHeadIndex == 54 && m_pGround->m_vecOffsetIndex.x == 19 && m_pGround->m_vecOffsetIndex.y == 13)
-		return 1;
-	if ((pOver->m_dwID < 0 || pOver->m_dwID >= 1000) && pOver->m_sHeadIndex == 55)
-		return 1;
-	if ((pOver->m_dwID < 0 || pOver->m_dwID >= 1000) && pOver->m_sHeadIndex == 56)
-		return 1;
-	if ((pOver->m_dwID < 0 || pOver->m_dwID >= 1000) && pOver->m_sHeadIndex == 68)
-		return 1;
-	if ((pOver->m_dwID < 0 || pOver->m_dwID >= 1000) && pOver->m_sHeadIndex == 57)
+	if (!isNpc)
+		return 0;
+	if ((merchantType >= 1 && merchantType <= 4) || merchantType == 6 || merchantType == 7)
 		return 1;
 
-	if (((pOver->m_dwID < 0 || pOver->m_dwID >= 1000) && (pOver->m_stScore.Merchant & 0xF) == 4) ||
-		(pOver->m_stScore.Merchant & 0xF) >= 8 && (pOver->m_stScore.Merchant & 0xF) <= 15)
+	switch (pOver->m_sHeadIndex)
 	{
-		if ((pOver->m_stScore.Merchant & 0xF) == 15)
-		{
-			if (!m_pMyHuman->IsInTown())
-			{
-				if (pOver->m_cMantua > 0 && m_pMyHuman->m_cMantua > 0 && pOver->m_cMantua != m_pMyHuman->m_cMantua &&
-					m_pMyHuman->m_cMantua != 4 && m_pMyHuman->m_cMantua != 3)
-				{
-					return 1;
-				}
-
-				if (m_pMyHuman->m_pMantua &&
-					((int)m_pMyHuman->m_pMantua->m_Look.Skin0 < 2 ||
-					((int)m_pMyHuman->m_pMantua->m_Look.Skin0 >= 8 && (int)m_pMyHuman->m_pMantua->m_Look.Skin0 <= 14)))
-				{
-					if (g_pObjectManager->m_stMobData.Equip[10].sIndex == 1742
-						&& (g_pObjectManager->m_stMobData.Equip[11].sIndex < 1760 || g_pObjectManager->m_stMobData.Equip[11].sIndex > 1763))
-					{
-						return 1;
-					}
-				}
-			}
-		}
-
-		if ((pOver->m_stScore.Merchant & 0xF) == 13)
-			return 1;
-		if ((pOver->m_stScore.Merchant & 0xF) == 14)
-			return 1;
-
+	case 55:
+	case 56:
+	case 57:
+	case 68:
 		return 1;
+	case 54:
+		return m_pGround && m_pGround->m_vecOffsetIndex.x == 19 && m_pGround->m_vecOffsetIndex.y == 13;
+	case 67:
+		return m_pGround && m_pGround->m_vecOffsetIndex.x == 13 && m_pGround->m_vecOffsetIndex.y == 13;
+	default:
+		return 0;
 	}
-
-	if ((pOver->m_dwID < 0 || pOver->m_dwID >= 1000) && (pOver->m_stScore.Merchant & 0xF) >= 6 && (pOver->m_stScore.Merchant & 0xF) <= 8)
-		return 1;
-
-	return 0;
 }
 
 void TMFieldScene::SetVisibleShop(int bShow, bool showPanels)
@@ -122,7 +84,7 @@ void TMFieldScene::SetVisibleShop(int bShow, bool showPanels)
 	}
 	else if (wasVisible)
 	{
-		if (m_nCoinMsgType == 11 || m_nCoinMsgType == 12)
+		if (m_nCoinMsgType == 12)
 			SetInVisibleInputCoin();
 		if (m_pMessageBox && m_pMessageBox->IsVisible() && m_pMessageBox->m_dwMessage == 890)
 			CancelFieldConfirmation();
@@ -134,14 +96,8 @@ void TMFieldScene::SetVisibleShop(int bShow, bool showPanels)
 		if (m_pInvenPanel)
 			m_pInvenPanel->SetVisible(panelsVisible);
 	}
-	if (!bShow)
-	{
-		if (g_pObjectManager)
-			g_pObjectManager->m_RMBShopOpen = 0;
-		m_bEventCouponOpen = 0;
-		if (!m_premiumNellPending)
-			m_premiumShop.Close();
-	}
+	if (!bShow && !m_premiumNellPending)
+		m_premiumShop.Close();
 	GetSoundAndPlay(51, 0, 0);
 	return;
 }
@@ -164,15 +120,17 @@ void TMFieldScene::SetVisibleHellGateStore(int bShow)
 			LoadMsgText2(m_pHellStoreDesc, (char*)"UI\\hellStoredesc.txt", 0, 20);
 
 		m_pHellgateStore->SetVisible(1);
-		g_pDevice->m_nWidthShift = 0;
+		if (g_pDevice)
+			g_pDevice->m_nWidthShift = 0;
 		SetInventoryGridType(TMEGRIDTYPE::GRID_SELL);
 		SetEquipGridState(0);
 	}
 	else
 	{
-		if (m_nCoinMsgType == 11 || m_nCoinMsgType == 12)
+		if (m_nCoinMsgType == 12)
 			SetInVisibleInputCoin();
-		g_pDevice->m_nWidthShift = 0;
+		if (g_pDevice)
+			g_pDevice->m_nWidthShift = 0;
 		m_pHellgateStore->SetVisible(0);
 		if (m_pInvenPanel)
 			m_pInvenPanel->SetVisible(0);
@@ -185,17 +143,22 @@ void TMFieldScene::SetVisibleHellGateStore(int bShow)
 			if (message == 890 || (message >= TMB_HELLSTORE_SELECT_1 && message <= TMB_HELLSTORE_SELECT_4))
 				CancelFieldConfirmation();
 		}
-		for (int i = 0; i < 4; ++i)
+		if (m_pControlContainer)
 		{
-			auto pBtnHellStore = (SButton*)m_pControlContainer->FindControl(i + 6193);
-			if (pBtnHellStore)
-				pBtnHellStore->SetSelected(0);
+			for (int i = 0; i < 4; ++i)
+			{
+				auto pBtnHellStore = (SButton*)m_pControlContainer->FindControl(i + 6193);
+				if (pBtnHellStore)
+					pBtnHellStore->SetSelected(0);
+			}
 		}
 	}
 }
 
 int TMFieldScene::OnPacketShopList(MSG_STANDARD* pStd)
 {
+	if (!pStd || !g_pObjectManager)
+		return 0;
 	auto pShopList = reinterpret_cast<MSG_ShopList*>(pStd);
 
 	// ShopType 4 prepares the native fallback without showing it while the
@@ -203,18 +166,12 @@ int TMFieldScene::OnPacketShopList(MSG_STANDARD* pStd)
 	if (pShopList->ShopType == 1 || pShopList->ShopType == static_cast<int>(premium_shop::ShopType))
 	{
 		// A resource failure can leave the merchant grid unbound when the
-		// packet arrives. Do not change coupon or shop state in that case.
+		// packet arrives.
 		if (m_premiumNellPending || !IsNpcInInteractionRange(m_sShopTarget)) return 0;
 		if (!m_pGridShop)
 		{
 			WYD748_DiagnosticsLog("merchant grid missing for ShopList\r\n");
 			return 0;
-		}
-
-		if (m_bEventCouponClick == 1)
-		{
-			m_bEventCouponClick = 0;
-			m_bEventCouponOpen = 1;
 		}
 
 		m_pGridShop->Empty();
@@ -439,7 +396,7 @@ int TMFieldScene::OnPacketBuy(MSG_STANDARD* pStd)
 	g_pObjectManager->m_stMobData.Coin = pBuy->Coin;
 
 	GetSoundAndPlay(31, 0, 0);
-	UpdateScoreUI(0);
+	UpdateScoreUI();
 	return 1;
 }
 
@@ -485,8 +442,6 @@ int TMFieldScene::OnPacketSell(MSG_STANDARD* pStd)
 		pGridDest[13] = m_pGridEvent;
 		pGridDest[14] = m_pGridDRing;
 		pGridDest[15] = m_pGridMantua;
-		pGridDest[16] = m_pGridNewSlot1;
-		pGridDest[17] = m_pGridNewSlot2;
 		if (pGridDest[pSell->MyPos])
 			pDestItem = pGridDest[pSell->MyPos]->PickupItem(0, 0);
 	}
@@ -533,7 +488,7 @@ int TMFieldScene::OnPacketSell(MSG_STANDARD* pStd)
 		: &g_pObjectManager->m_stMobData.Carry[pSell->MyPos];
 	memset(soldSlot, 0, sizeof(STRUCT_ITEM));
 	g_pObjectManager->m_stMobData.Coin += nPrice;
-	UpdateScoreUI(0);
+	UpdateScoreUI();
 	GetSoundAndPlay(31, 0, 0);
 	if (m_pMyHuman)
 		UpdateMyHuman();
@@ -553,36 +508,12 @@ int TMFieldScene::OnPacketItemPrice(MSG_STANDARDPARM2* pStd)
 	return 1;
 }
 
-int TMFieldScene::OnPacketNewBuyCash(MSG_STANDARD* pStd)
-{
-	struct
-	{
-		MSG_STANDARD	Header;
-		char			Cmd[16];
-		char			Msg[100];
-	}Packet;
-	memset(&Packet, 0x0, sizeof(Packet));
-
-	Packet.Header.Size = sizeof(Packet);
-	Packet.Header.Type = 0x334;
-	Packet.Header.ID = g_pObjectManager->m_dwCharID;
-
-	strcpy(Packet.Cmd, "xLojaDonateX");
-	strcpy(Packet.Msg, strfmt("%d %d %d",
-		ControlLojaDonateInfor.Type,
-		ControlLojaDonateInfor.Page,
-		ControlLojaDonateInfor.Slot
-	));
-
-	SendOneMessage((char*)&Packet, sizeof(Packet));
-	return 1;
-}
-
 void TMFieldScene::MouseClick_PremiumNPC(TMHuman* pOver)
 {
 	// Native 7.48 classifies face 57 as a merchant; the premium shop extension
 	// opens it with the native shop request (DOCS/protocol/premium-shop.md).
-	if (!pOver || !m_pMyHuman || !m_pGridShop || !m_pShopPanel || m_pShopPanel->IsVisible() || m_premiumNell.IsOpen() || m_premiumNellPending)
+	if (!pOver || !m_pMyHuman || !g_pTimerManager || !m_pGridShop || !m_pShopPanel ||
+		m_pShopPanel->IsVisible() || m_premiumNell.IsOpen() || m_premiumNellPending)
 		return;
 	m_nIsMP = 0;
 	MSG_REQShopList stReqShopList{};

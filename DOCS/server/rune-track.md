@@ -72,6 +72,9 @@ and leaves the objective unearned. The cutoff prevents new lethal actions.
 
 ## Rooms and objectives
 
+The launch carry table uses Oriharukon and Laktorerium scraps in place of
+powders. See [launch loot rules](operations.md#launch-experience-balance).
+
 | Room | Party capacity | Generator labels | Objective |
 | --- | ---: | --- | --- |
 | +0 | 2 | 5662–5714 | Lich selection: killing the matching party Lich succeeds with probability 1/8; failure or the other Lich regenerates it. One winning party closes both Liches. |
@@ -160,7 +163,8 @@ historical event EXP, stats, equipment, skills and carry/drop-slot data. They
 do not alias or edit the ordinary monsters' definitions. Their independent
 carry arrays retain empty slot positions and item effects. For example,
 `RT_LichKing` has level 499, defense 5,350, attack 5,600, HP 32,000 and base
-EXP reward 8,500 from the supplied 1,024-byte NPC record.
+EXP reward 8,500 from the supplied 1,024-byte NPC record. The launch profile
+sets its base reward to 2,500. [Launch experience balance](operations.md#launch-experience-balance)
 The existing JSON key `tipo` and enum value `monstro` are retained as
 established loader/persistence identifiers, not new player-facing text.
 

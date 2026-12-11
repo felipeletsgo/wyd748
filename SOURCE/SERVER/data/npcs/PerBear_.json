@@ -1,5 +1,6 @@
 {
   "name": "PerBear_",
+  "displayName": "PerBear",
   "tipo": "monstro",
   "equip": {
     "rosto": {
@@ -428,7 +429,7 @@
       "index": 0
     },
     {
-      "index": 412
+      "index": 419
     },
     {
       "index": 454,

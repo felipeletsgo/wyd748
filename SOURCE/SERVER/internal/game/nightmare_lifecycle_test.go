@@ -69,7 +69,7 @@ func nightmareTestProtectors(w *World, rule *model.VolatileRule) {
 func assertNightmareLevelingBalance(t *testing.T, mob *Mob, tier string) {
 	t.Helper()
 	want := map[string][2]uint32{
-		"normal": {2000, 200000}, "mystic": {5000, 400000}, "arcane": {10000, 600000},
+		"normal": {2000, 2500}, "mystic": {5000, 2500}, "arcane": {10000, 2500},
 	}[tier]
 	if mob == nil || mob.Def == nil || mob.Def.Score == nil {
 		t.Fatal("missing Nightmare monster")

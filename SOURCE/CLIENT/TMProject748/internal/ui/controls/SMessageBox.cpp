@@ -11,17 +11,8 @@ SMessageBox::SMessageBox(const char* istrMessage, char ibyMessageBoxType, float 
 	: SPanel(-2, inX, inY, 256.0f, 128.0f,
 		0x1010101, RENDERCTRLTYPE::RENDER_IMAGE_STRETCH)
 {
-	// WYD 7.48's NewUI message box is not the older 256x172 composition kept by
-	// TMProject. The original constructor at VA 0x00403EB8 uses texture sets
-	// 164/165 and a 232x107 visible frame; preserving that exact tree also keeps
-	// the rendered buttons and their hit boxes on the same coordinates.
-	// Keep the classic global mode for the 7.48 HUD and hit-test geometry, but
-	// confirmations still use the native NewUI composition requested in-game.
-	// Type 0 is the shared Yes/No box used by AutoTrade purchase confirmation.
-	const bool useWYD748NewUI =
-		ibyMessageBoxType == TMC_MESSAGEBOX_MESSAGE || g_UIVer == 2;
+	// Native FUN_00403EB8 uses texture sets 164/165 and a 232x107 visible frame.
 	m_pPanel1 = nullptr;
-	m_pPanel2 = nullptr;
 	m_pMessage = nullptr;
 	m_pMessage2 = nullptr;
 	m_pCaption = nullptr;
@@ -35,33 +26,17 @@ SMessageBox::SMessageBox(const char* istrMessage, char ibyMessageBoxType, float 
 	m_dwControlID = 4617;
 	m_dwMessage = -1;
 
-	const float centeredWidth = useWYD748NewUI ? 232.0f : 256.0f;
-	const float centeredHeight = 128.0f;
-	SetCenterPos(m_dwControlID, inX, inY, centeredWidth, centeredHeight);
+	SetCenterPos(m_dwControlID, inX, inY, 232.0f, 128.0f);
+	istrMessage = istrMessage ? istrMessage : "";
 
-	if (useWYD748NewUI)
-	{
-		m_pPanel1 = new SPanel(164, 0.0f, 0.0f, 232.0f, 107.0f,
-			0x77777777, RENDERCTRLTYPE::RENDER_IMAGE_STRETCH);
-		m_pMessage = new SText(-1, istrMessage, 0xFFFFFFFF, 10.0f, 36.0f,
-			(float)strlen(istrMessage) * 6.0f, 12.0f, -1, 1, 0, 0);
-		m_pMessage2 = new SText(-1, istrMessage, 0xFFFFFFFF, 10.0f, 52.0f,
-			(float)strlen(istrMessage) * 6.0f, 12.0f, -1, 1, 0, 0);
-		m_pCaption = new SText(-1, g_pMessageStringTable[237], 0xFFFFFFFF, 96.0f, 8.0f,
-			(float)strlen(g_pMessageStringTable[237]) * 6.0f, 12.0f, -1, 1, 0, 0);
-	}
-	else
-	{
-		// Classic FUN_00403eb8 uses the compact MessageBox texture set 9.  Sets
-		// 501+ and the 172-pixel layout belong to the later client and render as
-		// missing/bare UI with the distributed 7.48 atlas.
-		m_pPanel1 = new SPanel(9, 0.0f, 0.0f, 256.0f, 97.0f,
-			0x77777777, RENDERCTRLTYPE::RENDER_IMAGE_STRETCH);
-		m_pMessage = new SText(-1, istrMessage, 0xFFFFFFFF, 20.0f, 17.0f,
-			(float)strlen(istrMessage) * 6.0f, 14.0f, -1, 1, 0, 0);
-		m_pMessage2 = new SText(-1, istrMessage, 0xFFFFFFFF, 20.0f, 32.0f,
-			(float)strlen(istrMessage) * 6.0f, 14.0f, -1, 1, 0, 0);
-	}
+	m_pPanel1 = new SPanel(164, 0.0f, 0.0f, 232.0f, 107.0f,
+		0x77777777, RENDERCTRLTYPE::RENDER_IMAGE_STRETCH);
+	m_pMessage = new SText(-1, istrMessage, 0xFFFFFFFF, 10.0f, 36.0f,
+		(float)strlen(istrMessage) * 6.0f, 12.0f, -1, 1, 0, 0);
+	m_pMessage2 = new SText(-1, istrMessage, 0xFFFFFFFF, 10.0f, 52.0f,
+		(float)strlen(istrMessage) * 6.0f, 12.0f, -1, 1, 0, 0);
+	m_pCaption = new SText(-1, g_pMessageStringTable[237], 0xFFFFFFFF, 96.0f, 8.0f,
+		(float)strlen(g_pMessageStringTable[237]) * 6.0f, 12.0f, -1, 1, 0, 0);
 
 	m_bPickable = 1;
 
@@ -78,20 +53,13 @@ SMessageBox::SMessageBox(const char* istrMessage, char ibyMessageBoxType, float 
 
 	if (ibyMessageBoxType == TMC_MESSAGEBOX_MESSAGE)
 	{
-		if (useWYD748NewUI)
-		{
-			// The 7.48 renderer walks children in reverse order, so these skins are
-			// inserted after the clickable controls and before the main background.
-			m_pPanelBtn1 = new SPanel(165, 20.0f, 76.0f, 88.0f, 23.0f,
-				0x77777777, RENDERCTRLTYPE::RENDER_IMAGE_STRETCH);
-			m_pPanelBtn2 = new SPanel(165, 124.0f, 76.0f, 88.0f, 23.0f,
-				0x77777777, RENDERCTRLTYPE::RENDER_IMAGE_STRETCH);
-			m_pOKButton = new SButton(-2, 12.0f, 77.0f, 103.0f, 21.0f,
-				0, 1, g_pMessageStringTable[238]);
-		}
-		else
-			m_pOKButton = new SButton(14, 25.0f, 56.0f, 103.0f, 21.0f,
-				0, 1, g_pMessageStringTable[238]);
+		// Attach the skins after the buttons for reverse-order rendering.
+		m_pPanelBtn1 = new SPanel(165, 20.0f, 76.0f, 88.0f, 23.0f,
+			0x77777777, RENDERCTRLTYPE::RENDER_IMAGE_STRETCH);
+		m_pPanelBtn2 = new SPanel(165, 124.0f, 76.0f, 88.0f, 23.0f,
+			0x77777777, RENDERCTRLTYPE::RENDER_IMAGE_STRETCH);
+		m_pOKButton = new SButton(-2, 12.0f, 77.0f, 103.0f, 21.0f,
+			0, 1, g_pMessageStringTable[238]);
 
 		if (m_pOKButton != nullptr)
 		{
@@ -100,12 +68,8 @@ SMessageBox::SMessageBox(const char* istrMessage, char ibyMessageBoxType, float 
 			AddChild(m_pOKButton);
 		}
 
-		if (useWYD748NewUI)
-			m_pCancelButton = new SButton(-2, 117.0f, 77.0f, 103.0f, 21.0f,
-				0, 1, g_pMessageStringTable[239]);
-		else
-			m_pCancelButton = new SButton(15, 128.0f, 56.0f, 103.0f, 21.0f,
-				0, 1, g_pMessageStringTable[239]);
+		m_pCancelButton = new SButton(-2, 117.0f, 77.0f, 103.0f, 21.0f,
+			0, 1, g_pMessageStringTable[239]);
 		if (m_pCancelButton != nullptr)
 		{
 			m_pCancelButton->SetControlID(2);
@@ -115,16 +79,10 @@ SMessageBox::SMessageBox(const char* istrMessage, char ibyMessageBoxType, float 
 	}
 	else if (ibyMessageBoxType == TMC_MESSAGEBOX_OK)
 	{
-		if (useWYD748NewUI)
-		{
-			m_pPanelBtn1 = new SPanel(165, 70.0f, 76.0f, 88.0f, 23.0f,
-				0x77777777, RENDERCTRLTYPE::RENDER_IMAGE_STRETCH);
-			m_pOKButton = new SButton(-2, 70.0f, 76.0f, 88.0f, 23.0f,
-				0, 1, g_pMessageStringTable[238]);
-		}
-		else
-			m_pOKButton = new SButton(14, 79.0f, 56.0f, 103.0f, 21.0f,
-				0, 1, g_pMessageStringTable[238]);
+		m_pPanelBtn1 = new SPanel(165, 70.0f, 76.0f, 88.0f, 23.0f,
+			0x77777777, RENDERCTRLTYPE::RENDER_IMAGE_STRETCH);
+		m_pOKButton = new SButton(-2, 70.0f, 76.0f, 88.0f, 23.0f,
+			0, 1, g_pMessageStringTable[238]);
 
 		if (m_pOKButton != nullptr)
 		{
@@ -167,7 +125,7 @@ void SMessageBox::SetMessage(char* istrMessage, unsigned int dwMessageValue, cha
 	m_dwMessage = dwMessageValue;
 	m_npcTarget = 0;
 
-	if (strlen(istrMessage) > 34 && !istrMessage2)
+	if (istrMessage && strlen(istrMessage) > 34 && !istrMessage2)
 	{
 		LPSTR pPrev = CharPrev(istrMessage, &istrMessage[34]);
 		int nLen = pPrev - istrMessage;
@@ -189,11 +147,6 @@ void SMessageBox::SetMessage(unsigned int dwMessageValue)
 {
 	m_dwMessage = dwMessageValue;
 	m_npcTarget = 0;
-}
-
-unsigned int SMessageBox::GetMessageA()
-{
-	return m_dwMessage;
 }
 
 int SMessageBox::OnCharEvent(char iCharCode, int lParam)

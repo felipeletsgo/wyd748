@@ -139,8 +139,9 @@
 
 #define EF_ABSDAM                89 // Absolute damage, ignores defense
 #define EF_ABSAC                 90 // Absolute defense
-#define EF_DONATE                91 // Absolute defense
-#define EF_HONRA                 92 // Absolute defense
+// Server equipment effect IDs.
+#define EF_DONATE                91
+#define EF_HONRA                 92
 
 #define EF_GRADE0				 100 // Grade 0
 #define EF_GRADE1				 101 // Grade 1
@@ -172,12 +173,4 @@
 #define EF_COLOR9                125
 #define EF_MAXCOL                126
 
-#define EF_STARTCOS				 130	// Start of the item costume range
-#define EF_T_COS				 131	// No code uses it
-#define EF_F_COS				 140	// No code uses it
-#define EF_B_COS				 150	// No code uses it
-#define EF_H_COS				 160	// No code uses it
-#define EF_MAXCOS				 170
-
-
-#endif  _ITEMEFFECT_H_
+#endif // _ITEMEFFECT_H_

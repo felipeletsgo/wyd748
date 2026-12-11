@@ -19,6 +19,4 @@ public:
 public:
     unsigned int m_dwStartTime; // Inicio do efeito.
     unsigned int m_dwLifeTime;  // Duracao total do efeito.
-    unsigned int m_dwLastTime;  // Ultimo instante processado.
-    int m_nType;                // Variante visual solicitada.
 };

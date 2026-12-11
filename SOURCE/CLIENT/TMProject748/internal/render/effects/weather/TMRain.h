@@ -19,6 +19,7 @@ public:
 	int FrameMove(unsigned int dwServerTime) override;
 
 private:
+	bool ShouldPresentRain() const;
 	void StopAmbientSound();
 
 public:

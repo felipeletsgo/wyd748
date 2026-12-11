@@ -10,12 +10,11 @@ import (
 // received EXP without changing stats, so only the EXP pipeline consumes it.
 const affectDoubleExp = 39
 
-// scaledMobExperience applies the reward floor before the global rate.
+// scaledMobExperience bounds the NPC reward before rates and bonuses.
+// The ceiling also covers persisted NPC overrides from earlier releases.
 // partyExpShares applies the party bonus to the resulting reward.
 func scaledMobExperience(base uint32, config model.GameplayConfig) uint32 {
-	if base < config.EXPMinimum {
-		base = config.EXPMinimum
-	}
+	base = min(max(base, config.EXPMinimum), model.MaxNPCBaseEXPReward)
 	scaled := uint64(base) * uint64(config.EXPRatePercent) / 100
 	if scaled > uint64(^uint32(0)) {
 		return ^uint32(0)

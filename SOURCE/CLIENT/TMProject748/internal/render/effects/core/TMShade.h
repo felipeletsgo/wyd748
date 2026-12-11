@@ -2,15 +2,15 @@
 
 #include "TMEffect.h"
 #include "Structures.h"
+#include <optional>
 
 // Malha plana subdividida usada para sombra/luz projetada no terreno. Vértices
 // e índices pertencem à instância; a textura é referenciada por índice global.
 class TMShade : public TMEffect
 {
 public:
-	// nGridNum define a subdivisão; nTextureIndex seleciona o recurso e fScale
-	// controla o tamanho inicial.
-	TMShade(int nGridNum, int nTextureIndex, float fScale);
+	// Use the grid size and texture index. The legacy scale argument has no effect.
+	TMShade(int nGridNum, int nTextureIndex, float);
 	~TMShade();
 
 	// Move a projeção no plano e devolve o status da atualização.
@@ -32,7 +32,7 @@ public:
 	int m_nIndexNum;
 	int m_nGridNum;
 	float m_fAngle;
-	unsigned int m_dwCreateTime;
+	std::optional<unsigned int> m_dwCreateTime;
 	unsigned int m_dwLifeTime;
 	unsigned int m_dwA;
 	unsigned int m_dwR;
@@ -40,5 +40,4 @@ public:
 	unsigned int m_dwB;
 	int m_bFI;
 	int m_nFade;
-	float m_fScale;
 };

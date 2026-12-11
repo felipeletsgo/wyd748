@@ -524,13 +524,14 @@ int RunPlatformSafetyTests(int& checks)
         while (shortRow.size() < static_cast<std::size_t>(mix_help::kRecordLines))
             shortRow.push_back("000000\n");
         append(shortRow);
+        append({"HeaderOnly 7 11\n"});
         const int applied = mix_help::Load(source, table.data(), static_cast<int>(table.size()));
-        check(applied == 3, "C-17 only records with three fields and a valid index are applied");
+        check(applied == 3, "C-17 a header without help rows is not counted as an applied record");
         check(std::strcmp(table[3].Name, "Sword") == 0 && table[3].Icon == 7 &&
             table[3].Color[0] == 0x1234 && std::strcmp(table[3].Help[0], "First help") == 0,
             "C-17 a valid record keeps the established fields");
         bool untouched = true;
-        for (const int index : {0, 1, 2, 4, 15})
+        for (const int index : {0, 1, 2, 4, 7, 15})
             untouched = untouched && table[index].Name[0] == '\0' && table[index].Help[0][0] == '\0';
         check(untouched && std::strcmp(table[3].Help[0], "First help") == 0,
             "C-17 invalid, outside and incomplete headers write no record");
@@ -540,6 +541,13 @@ int RunPlatformSafetyTests(int& checks)
             "C-17 a 200-byte name and help row are truncated inside their fields");
         check(std::strcmp(table[6].Help[0], "Kept") == 0 && table[6].Help[1][0] == '\0',
             "C-17 a row without the text column copies no stale bytes");
+
+        LineSource truncated;
+        truncated.lines = {"Partial 8 6\n", "001234  \tFirst row\n"};
+        check(mix_help::Load(truncated, table.data(), static_cast<int>(table.size())) == 1 &&
+            std::strcmp(table[8].Name, "Partial") == 0 && table[8].Icon == 6 &&
+            std::strcmp(table[8].Help[0], "First row") == 0 && table[8].Help[1][0] == '\0',
+            "C-17 valid rows already read remain available when the last record ends early");
     }
 
     // C-12: worker completions reach the render thread once each.

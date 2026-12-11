@@ -6,7 +6,7 @@
 #include "TMSkinMesh.h"
 #include "TMGlobal.h"
 #include "TMCamera.h"
-#include "RenderStateScope.h"
+#include "../../render/d3d11/TexturedDraw11.h"
 
 TMButterFly::TMButterFly(int nType, int nBD, TMObject* pOwner)
 {
@@ -67,49 +67,7 @@ TMButterFly::~TMButterFly()
 int TMButterFly::InitObject()
 {
 	if (!m_pSkinMesh)
-	{
-		m_pSkinMesh = new TMSkinMesh(&m_stLookInfo, &m_stSancInfo, m_nSkinMeshType, 0, 0, 0, 0, 0);
-
-		if (m_pSkinMesh)
-		{
-			m_pSkinMesh->RestoreDeviceObjects();
-
-			if (m_nBD == 1)
-			{
-				if (m_stLookInfo.Skin0 == 3)
-				{
-					m_pSkinMesh->m_vScale.x = 1.0f;
-					m_pSkinMesh->m_vScale.y = 1.0f;
-					m_pSkinMesh->m_vScale.z = 1.0f;
-				}
-				else
-				{
-					m_pSkinMesh->m_vScale.x = 0.69f;
-					m_pSkinMesh->m_vScale.y = 0.69f;
-					m_pSkinMesh->m_vScale.z = 0.69f;
-				}
-				m_pSkinMesh->m_dwFPS = 10;
-			}
-			else if (m_nBD == 2)
-			{
-				m_pSkinMesh->m_dwFPS = 4;
-				m_pSkinMesh->m_vScale.x = 0.2f;
-				m_pSkinMesh->m_vScale.y = 0.2f;
-				m_pSkinMesh->m_vScale.z = 0.2f;
-			}
-			else
-			{
-				if (m_nBD == 3)
-					m_pSkinMesh->m_dwFPS = 8;
-				else
-					m_pSkinMesh->m_dwFPS = 15;
-				m_pSkinMesh->m_vScale.x = 0.5f;
-				m_pSkinMesh->m_vScale.y = 0.5f;
-				m_pSkinMesh->m_vScale.z = 0.5f;
-			}
-		}
-	}
-
+		RestoreDeviceObjects();
 	return 1;
 }
 
@@ -131,24 +89,15 @@ int TMButterFly::Render()
 		!(m_pOwner && m_pOwner->m_dwObjType == 3 &&
 			effect_visibility::HidesAttachment(*static_cast<const TMHuman*>(m_pOwner), true)))
 	{
-		const ScopedSkinRenderState drawState(g_pDevice->m_dwRenderStateList);
-		g_pDevice->SetRenderState(D3DRS_ALPHABLENDENABLE, 1u);
+		auto skinPass = g_pDevice->InheritSkinPass(true);
 		if (m_nBD > 0)
 		{
-			g_pDevice->SetRenderState(D3DRS_SRCBLEND, 5u);
-			g_pDevice->SetRenderState(D3DRS_DESTBLEND, 6u);
-			g_pDevice->SetRenderState(D3DRS_ALPHAFUNC, 8u);
-			g_pDevice->SetRenderState(D3DRS_ALPHATESTENABLE, 0);
-			g_pDevice->SetRenderState(D3DRS_ZWRITEENABLE, 0);
+			skinPass.blend = textured_draw11::Blend::Alpha;
+			skinPass.alphaCutout = false;
+			skinPass.SetDepthWrite(m_nBD == 2);
 		}
-		if (m_nBD == 2)
-			g_pDevice->SetRenderState(D3DRS_ZWRITEENABLE, 1u);
-		if (g_pDevice->m_dwBitCount == 32)
-			g_pDevice->SetRenderState(D3DRS_ALPHAREF, 0xAAu);
-		else
-			g_pDevice->SetRenderState(D3DRS_ALPHAREF, 0xFFu);
-
-		m_pSkinMesh->Render(0.0f, 1.0f, 0.0f);
+		skinPass.alphaReference = 0xAAu;
+		m_pSkinMesh->Render(0.0f, 1.0f, 0.0f, false, &skinPass);
 	}
 
 	return 1;
@@ -316,10 +265,28 @@ int TMButterFly::FrameMove(unsigned int dwServerTime)
 void TMButterFly::RestoreDeviceObjects()
 {
 	if (!m_pSkinMesh)
+	{
 		m_pSkinMesh = new TMSkinMesh(&m_stLookInfo, &m_stSancInfo, m_nSkinMeshType, 0, nullptr, 0, 0, 0);
+		if (!m_pSkinMesh)
+			return;
 
-	if (m_pSkinMesh)
-		m_pSkinMesh->RestoreDeviceObjects();
+		float scale = 0.5f;
+		unsigned int framePeriod = m_nBD == 3 ? 8u : 15u;
+		if (m_nBD == 1)
+		{
+			scale = m_stLookInfo.Skin0 == 3 ? 1.0f : 0.69f;
+			framePeriod = 10u;
+		}
+		else if (m_nBD == 2)
+		{
+			scale = 0.2f;
+			framePeriod = 4u;
+		}
+		m_pSkinMesh->m_vScale = {scale, scale, scale};
+		m_pSkinMesh->m_dwFPS = framePeriod;
+	}
+
+	m_pSkinMesh->RestoreDeviceObjects();
 }
 
 void TMButterFly::InvalidateDeviceObjects()
@@ -337,10 +304,4 @@ void TMButterFly::InitPosition(float fX, float fY, float fZ)
 	m_vecStartPos.z = fZ;
 
 	m_dwStartTime = g_pTimerManager->GetServerTime();
-}
-
-void TMButterFly::SetAnimation(int nAniIndex)
-{
-	if (m_pSkinMesh)
-		m_pSkinMesh->SetAnimation(nAniIndex);
 }

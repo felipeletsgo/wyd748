@@ -5,7 +5,6 @@
 #include "RenderDevice.h"
 #include "FontGdiResources.h"
 #include "DeviceFrame.h"
-#include "DisplayModeQuery.h"
 #include "TMGlobal.h"
 #include "TMLog.h"
 #include "PerfTrace.h"
@@ -17,12 +16,7 @@
 #include "ScreenshotPixels.h"
 
 int RenderDevice::m_nBright = 50;
-DWORD RenderDevice::m_dwCurrScreenX = 965;
-DWORD RenderDevice::m_dwCurrScreenY = 600;
-DWORD RenderDevice::m_dwCurrBpp = 32;
-DWORD RenderDevice::m_dwCurrRefreshRate = 60;
 int RenderDevice::m_nFontSize = 12;
-int RenderDevice::m_nLargeFontSize = 40;
 int RenderDevice::m_nFontTextureSize = 512;
 int RenderDevice::m_nFontTextureSizeY = 64;
 float RenderDevice::m_fWidthRatio = 1.0f;
@@ -35,7 +29,7 @@ float RenderDevice::m_fFOVY = 0.25f;
 int RenderDevice::m_bCameraRot = 1;
 int RenderDevice::m_bDungeon = 0;
 
-RenderDevice::RenderDevice(DWORD dwScreenWidth, DWORD dwScreenHeight, DWORD dwBitCount, int bFullScreen)
+RenderDevice::RenderDevice(DWORD dwScreenWidth, DWORD dwScreenHeight, DWORD dwBitCount)
 {
 	m_pFont = nullptr;
 	m_pTextureManager = nullptr;
@@ -46,11 +40,9 @@ RenderDevice::RenderDevice(DWORD dwScreenWidth, DWORD dwScreenHeight, DWORD dwBi
 	m_dwScreenWidth = dwScreenWidth;
 	m_dwScreenHeight = dwScreenHeight;
 	m_dwBitCount = dwBitCount;
-	m_bFull = bFullScreen;
 	m_nWidthShift = 0;
 	m_nHeightShift = 0;
 	m_bLoadMeshManager = 0;
-	m_fFPS = 0.0f;
 	m_fFogStart = 60.0f;
 	m_fFogEnd = 156.0f;
 	m_dwStartTime = 0;
@@ -103,8 +95,6 @@ RenderDevice::RenderDevice(DWORD dwScreenWidth, DWORD dwScreenHeight, DWORD dwBi
 	m_colorBackLight.g = 0.69f;
 	m_colorBackLight.b = 0.69f;
 
-	m_vPickRayDir = WydVECTOR3(0.0f, 0.0f, 0.0f);
-	m_vPickRayOrig = WydVECTOR3(0.0f, 0.0f, 0.0f);
 
 	// TODO: add a throw here if the g_pDevice is not null
 	g_pDevice = this;
@@ -154,7 +144,10 @@ int RenderDevice::Initialize(HWND hWnd)
 
 	m_nativeFrame = std::make_unique<FrameRenderer11>(*this, m_dwScreenWidth, m_dwScreenHeight);
 	if (FAILED(CheckNativeFrame(m_nativeFrame->Open(hWnd))))
+	{
+		m_nativeFrame.reset();
 		return 0;
+	}
 	if (FAILED(RestoreDeviceObjects()))
 		return 0;
 
@@ -168,8 +161,6 @@ int RenderDevice::Initialize(HWND hWnd)
 			return 0;
 		}
 
-		if (m_pMeshManager != nullptr)
-			m_pMeshManager->RestoreDeviceObjects();
 		// No renderer reads the imported bloom and accumulation targets. They
 		// were the only DEFAULT-pool textures and made every Reset fail, so
 		// the client no longer creates them.
@@ -187,82 +178,6 @@ int RenderDevice::Initialize(HWND hWnd)
 		return 0;
 	}
 
-	m_MiniMapVertex2[0].position = m_CtrlVertex[0].position = m_CtrlVertex2[0].position = m_CtrlVertexC2[0].position = TMVector3(0.0f, 0.0f, 0.01f);
-
-	m_CtrlVertex[0].rhw = 1.0f;
-	m_CtrlVertex2[0].rhw = 1.0f;
-	m_CtrlVertexC2[0].rhw = 1.0f;
-	m_MiniMapVertex2[0].rhw = 1.0f;
-	m_CtrlVertex[0].diffuse = 0xAAAAAAAA;
-	m_CtrlVertex2[0].diffuse = 0xAAAAAAAA;
-	m_CtrlVertexC2[0].diffuse = 0xAAAAAAAA;
-	m_MiniMapVertex2[0].diffuse = 0xAAAAAAAA;
-	m_CtrlVertex[0].tu = 0.01f;
-	m_CtrlVertex2[0].tu1 = 0.01f;
-	m_CtrlVertexC2[0].tu1 = 0.01f;
-	m_MiniMapVertex2[0].tu1 = 0.01f;
-	m_CtrlVertex[0].tv = 0.01f;
-	m_CtrlVertex2[0].tv1 = 0.01f;
-	m_CtrlVertexC2[0].tv1 = 0.01f;
-	m_MiniMapVertex2[0].tv1 = 0.01f;
-
-	m_MiniMapVertex2[1].position = m_CtrlVertex[1].position = m_CtrlVertex2[1].position = m_CtrlVertexC2[1].position = TMVector3(0.0f, 0.0f, 0.01f);
-
-	m_CtrlVertex[1].rhw = 1.0f;
-	m_CtrlVertex2[1].rhw = 1.0f;
-	m_CtrlVertexC2[1].rhw = 1.0f;
-	m_MiniMapVertex2[1].rhw = 1.0f;
-	m_CtrlVertex[1].diffuse = 0xAAAAAAAA;
-	m_CtrlVertex2[1].diffuse = 0xAAAAAAAA;
-	m_CtrlVertexC2[1].diffuse = 0xAAAAAAAA;
-	m_MiniMapVertex2[1].diffuse = 0xAAAAAAAA;
-	m_CtrlVertex[1].tu = 0.99f;
-	m_CtrlVertex2[1].tu1 = 0.99f;
-	m_CtrlVertexC2[1].tu1 = 0.99f;
-	m_MiniMapVertex2[1].tu1 = 0.99f;
-	m_CtrlVertex[1].tv = 0.01f;
-	m_CtrlVertex2[1].tv1 = 0.01f;
-	m_CtrlVertexC2[1].tv1 = 0.01f;
-	m_MiniMapVertex2[1].tv1 = 0.01f;
-
-	m_MiniMapVertex2[2].position = m_CtrlVertex[2].position = m_CtrlVertex2[2].position = m_CtrlVertexC2[2].position = TMVector3(0.0f, 0.0f, 0.01f);
-
-	m_CtrlVertex[2].rhw = 1.0f;
-	m_CtrlVertex2[2].rhw = 1.0f;
-	m_CtrlVertexC2[2].rhw = 1.0f;
-	m_MiniMapVertex2[2].rhw = 1.0f;
-	m_CtrlVertex[2].diffuse = 0xAAAAAAAA;
-	m_CtrlVertex2[2].diffuse = 0xAAAAAAAA;
-	m_CtrlVertexC2[2].diffuse = 0xAAAAAAAA;
-	m_MiniMapVertex2[2].diffuse = 0xAAAAAAAA;
-	m_CtrlVertex[2].tu = 0.99f;
-	m_CtrlVertex2[2].tu1 = 0.99f;
-	m_CtrlVertexC2[2].tu1 = 0.99f;
-	m_MiniMapVertex2[2].tu1 = 0.99f;
-	m_CtrlVertex[2].tv = 0.99f;
-	m_CtrlVertex2[2].tv1 = 0.99f;
-	m_CtrlVertexC2[2].tv1 = 0.99f;
-	m_MiniMapVertex2[2].tv1 = 0.99f;
-
-	m_MiniMapVertex2[3].position = m_CtrlVertex[3].position = m_CtrlVertex2[3].position = m_CtrlVertexC2[3].position = TMVector3(0.0f, 0.0f, 0.01f);
-
-	m_CtrlVertex[3].rhw = 1.0f;
-	m_CtrlVertex2[3].rhw = 1.0f;
-	m_CtrlVertexC2[3].rhw = 1.0f;
-	m_MiniMapVertex2[3].rhw = 1.0f;
-	m_CtrlVertex[3].diffuse = 0xAAAAAAAA;
-	m_CtrlVertex2[3].diffuse = 0xAAAAAAAA;
-	m_CtrlVertexC2[3].diffuse = 0xAAAAAAAA;
-	m_MiniMapVertex2[3].diffuse = 0xAAAAAAAA;
-	m_CtrlVertex[3].tu = 0.01f;
-	m_CtrlVertex2[3].tu1 = 0.01f;
-	m_CtrlVertexC2[3].tu1 = 0.01f;
-	m_MiniMapVertex2[3].tu1 = 0.01f;
-	m_CtrlVertex[3].tv = 0.99f;
-	m_CtrlVertex2[3].tv1 = 0.99f;
-	m_CtrlVertexC2[3].tv1 = 0.99f;
-	m_MiniMapVertex2[3].tv1 = 0.99f;
-
 	return 1;
 }
 
@@ -272,6 +187,7 @@ void RenderDevice::Finalize()
 
 	SAFE_DELETE(m_pTextureManager);
 	SAFE_DELETE(m_pMeshManager);
+	m_bLoadMeshManager = 0;
 
 	SAFE_DELETE(m_pFont);
 	// Initialization can fail before the base restored flag is set.
@@ -325,7 +241,7 @@ void RenderDevice::DrawFrameDiagnostics()
 		if (m_frameRate.Frame(timeGetTime(), m_fFPS))
 		{
 #ifdef _DEBUG
-			sprintf(szString, "FPS: %4.3f | Objects: %d | EN: %d | Effects2: %d ", m_fFPS, g_objectnumber, g_effectnumber/*, g_totaleffect*/, m_bShowEffects);
+			sprintf(szString, "FPS: %4.3f | Objects: %d | EN: %d | Effects2: %d ", m_fFPS, g_objectnumber, g_effectnumber, m_bShowEffects);
 #endif
 		}
 
@@ -356,64 +272,6 @@ int RenderDevice::Unlock(int bEnd)
 	return CheckNativeFrame(m_nativeFrame->Present()) == S_OK;
 }
 
-void RenderDevice::SetWindowedFullScreen()
-{
-	HDC hDC = CreateDCA("DISPLAY", 0, 0, nullptr);
-	m_dwCurrScreenX = GetDeviceCaps(hDC, HORZRES);
-	m_dwCurrScreenY = GetDeviceCaps(hDC, VERTRES);
-	m_dwCurrBpp = GetDeviceCaps(hDC, BITSPIXEL);
-	m_dwCurrRefreshRate = GetDeviceCaps(hDC, VREFRESH);
-
-	DeleteDC(hDC);
-
-	if (!ChangeDisplay(m_dwScreenWidth, m_dwScreenHeight, m_dwBitCount, RenderDevice::m_dwCurrRefreshRate))
-		ChangeDisplay(m_dwScreenWidth, m_dwScreenHeight, m_dwBitCount, 0);
-}
-
-void RenderDevice::RestoreWindowMode()
-{
-	ChangeDisplay(RenderDevice::m_dwCurrScreenX,
-		RenderDevice::m_dwCurrScreenY,
-		RenderDevice::m_dwCurrBpp,
-		RenderDevice::m_dwCurrRefreshRate);
-}
-
-int RenderDevice::ChangeDisplay(DWORD x, DWORD y, DWORD bpp, DWORD ref)
-{
-	DEVMODE mode{};
-	// A failed lookup leaves no defined mode; never pass it to a global change.
-	if (!GetCurrentDisplayMode(&mode))
-		return 0;
-
-	mode.dmPelsWidth = x;
-	mode.dmPelsHeight = y;
-	mode.dmBitsPerPel = bpp;
-	if (ref)
-		mode.dmDisplayFrequency = ref;
-
-	int lResult = ChangeDisplaySettings(&mode, 0);
-	return lResult == 0 || lResult == 1;
-}
-
-HRESULT RenderDevice::GetCurrentDisplayMode(PDEVMODE devMode)
-{
-	HDC hDC = CreateDCA("DISPLAY", 0, 0, 0);
-	int iOrgX = GetDeviceCaps(hDC, HORZRES);
-	int iOrgY = GetDeviceCaps(hDC, VERTRES);
-	int iOrgBpp = GetDeviceCaps(hDC, BITSPIXEL);
-	GetDeviceCaps(hDC, VREFRESH);
-	DeleteDC(hDC);
-
-	for (DWORD index = 0; display_mode::Query(display_mode::EnumeratePrimary, index, *devMode); ++index)
-	{
-		if (devMode->dmPelsWidth == static_cast<DWORD>(iOrgX) && devMode->dmPelsHeight == static_cast<DWORD>(iOrgY) &&
-			devMode->dmBitsPerPel == static_cast<DWORD>(iOrgBpp))
-			return 1;
-	}
-	return 0;
-}
-
-
 HRESULT RenderDevice::RestoreDeviceObjects()
 {
 	TextureManager::DYNAMIC_TEXTURE_WIDTH = 512;
@@ -437,6 +295,7 @@ HRESULT RenderDevice::RestoreDeviceObjects()
 		}
 
 	}
+	// Startup sets the font size. Read face and weight only while rebuilding GDI handles.
 	font_gdi::NativeApi fontApi;
 	if (!font_gdi::Ensure(fontApi, m_nFontTextureSize, m_nFontSize, g_nFontBold, g_szFontName,
 		m_hDC, m_hbmBitmap, m_hFont, m_pBitmapBits, m_bmi))
@@ -466,14 +325,15 @@ int RenderDevice::InitMeshManager()
 	if (m_pMeshManager != nullptr)
 		return 1;
 
-	m_pMeshManager = new MeshManager();
-	if (!m_pMeshManager->InitMeshManager())
+	auto manager = std::make_unique<MeshManager>();
+	if (!manager->InitMeshManager())
 	{
 		LOG_WRITELOG("Initialize Mesh Manager Failed\r\n");
 		return 0;
 	}
 
-	m_pMeshManager->RestoreDeviceObjects();
+	m_pMeshManager = manager.release();
+	g_pMeshManager = m_pMeshManager;
 	m_bLoadMeshManager = 1;
 
 	return 1;

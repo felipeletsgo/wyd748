@@ -1,5 +1,7 @@
 #pragma once
 
+#include <optional>
+
 #include "TMEffect.h"
 
 // Efeito visual temporario associado a Bash.
@@ -21,6 +23,5 @@ private:
 public:
 	unsigned int m_dwStartTime; // Inicio do lifecycle visual.
 	unsigned int m_dwLifeTime;  // Duracao total do efeito.
-	int m_nType;                // Variante visual solicitada.
-	unsigned int m_dwLastTime;  // Ultimo instante processado.
+	std::optional<unsigned int> m_lastEmission;
 };

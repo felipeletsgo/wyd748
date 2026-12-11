@@ -1,5 +1,6 @@
 {
   "name": "OrcTrooper@",
+  "displayName": "OrcTrooper",
   "tipo": "monstro",
   "equip": {
     "rosto": {
@@ -76,7 +77,7 @@
     }
   },
   "classInfo": 1,
-  "expReward": 3000,
+  "expReward": 2500,
   "score": {
     "version": 2,
     "level": 250,
@@ -609,10 +610,10 @@
       "index": 421
     },
     {
-      "index": 412
+      "index": 419
     },
     {
-      "index": 413
+      "index": 420
     }
   ],
   "gold": 270,

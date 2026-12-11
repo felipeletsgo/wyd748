@@ -3,6 +3,7 @@
 #include "../internal/app/scenes/PartySkillTargets.h"
 #include "../internal/core/WYD748Assets.h"
 #include "../internal/application/SceneSafetyPolicy.h"
+#include "TestFixturePath.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -316,19 +317,7 @@ int RunKillLabelLocaleChecks(int& checks)
     for (const auto& pack : packs) {
         static char strings[500][64];
         std::memset(strings, 0, sizeof(strings));
-        std::filesystem::path path;
-        for (auto current = std::filesystem::current_path(); !current.empty(); current = current.parent_path()) {
-            if (std::filesystem::exists(current / pack.relative)) {
-                path = current / pack.relative;
-                break;
-            }
-            if (std::filesystem::exists(current / "SOURCE/CLIENT/TMProject748" / pack.relative)) {
-                path = current / "SOURCE/CLIENT/TMProject748" / pack.relative;
-                break;
-            }
-            if (current == current.parent_path())
-                break;
-        }
+        const auto path = test_fixture::Find(pack.relative);
         check(!path.empty(), std::string(pack.relative) + " is present");
         if (path.empty())
             continue;
@@ -350,7 +339,8 @@ int RunKillLabelLocaleChecks(int& checks)
             ui_text::kTotoTeamA, ui_text::kTotoTeamB, ui_text::kTotoRemaining,
             ui_text::kCatalogItemFallback, ui_text::kNellComplete, ui_text::kNellRejected,
             ui_text::kNellWaiting, ui_text::kNellUnavailable, ui_text::kQuizSendRejected,
-            ui_text::kLoginTimedOut, ui_text::kChannelStatusUnavailable, ui_text::kFieldActionPending};
+            ui_text::kLoginTimedOut, ui_text::kChannelStatusUnavailable, ui_text::kFieldActionPending,
+            ui_text::kMoveCloserToInteract, ui_text::kGuildSubLeader};
         bool present = loaded;
         bool unique = true;
         for (std::size_t index = 0; index < sizeof(sceneRows) / sizeof(sceneRows[0]); ++index)
@@ -363,6 +353,20 @@ int RunKillLabelLocaleChecks(int& checks)
         }
         check(present && unique, std::string(pack.relative) + " supplies distinct scene, combat and item rows");
         const bool portuguese = std::string(pack.relative).find("/PT/") != std::string::npos;
+        const char* approachFallback = "Move closer to interact.";
+        const char* subLeaderFallback = "Sub-leader";
+        check(std::strcmp(ui_text::RowOr(strings, ui_text::kMoveCloserToInteract, approachFallback),
+            portuguese ? "Aproxime-se para interagir." : approachFallback) == 0 &&
+            std::strcmp(ui_text::RowOr(strings, ui_text::kGuildSubLeader, subLeaderFallback),
+                portuguese ? "Subl\xED" "der" : subLeaderFallback) == 0 &&
+            std::strcmp(strings[296], portuguese ? "L\xED" "der" : "Leader") == 0,
+            std::string(pack.relative) + " supplies the warehouse notice and distinct guild rank captions");
+        strings[ui_text::kMoveCloserToInteract][0] = '\0';
+        strings[ui_text::kGuildSubLeader][0] = '\0';
+        check(std::strcmp(ui_text::RowOr(strings, ui_text::kMoveCloserToInteract, approachFallback),
+            approachFallback) == 0 &&
+            std::strcmp(ui_text::RowOr(strings, ui_text::kGuildSubLeader, subLeaderFallback),
+                subLeaderFallback) == 0, "missing warehouse and guild rows fall back to English");
         const char* expectedPortal = portuguese ? "Campo da Guerra dos Reinos" : kingdomWarFallback;
         check(loaded && std::strcmp(strings[kingdomWarRow], expectedPortal) == 0 &&
             std::strcmp(ui_text::RowOr(strings, kingdomWarRow, kingdomWarFallback), expectedPortal) == 0,

@@ -26,19 +26,20 @@ public:
     // Recalcula a posição do rótulo quando o item/câmera se move.
     void LabelPosition();
 
+protected:
+    void ClearMouseOver();
+
 public:
     // Os efeitos e o rótulo podem ser nulos em inicialização/teardown. Seu
     // lifecycle é acoplado ao objeto; não devem ser liberados por consumidores.
     STRUCT_ITEM m_stItem;
     WydMaterial m_Materials;
     SText* m_pNameLabel;
-    int m_bCannot;
     int m_bMouseOver;
     int m_nItemType;
     short m_sMultiTexture;
     short m_sLegendType;
     TMEffectBillBoard2* m_pEffectSpecial;
-    int m_bHPotion;
     int m_bBonusEffect;
     TMEffectBillBoard* m_pEffectBill[28];
     stGuildMarkInfo m_stGuildMark;

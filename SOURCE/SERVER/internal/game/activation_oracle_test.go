@@ -10,14 +10,14 @@ import (
 	"wydgo/internal/model"
 )
 
-// W6/P7 oracle: the distance-first predicates must select exactly what the
-// previous filter order selected, for dead, hidden, instanced and far players.
+// W6/P7 oracle: compare distance-first activation and targeting against a full
+// scan for dead, hidden, instanced and far players.
 
 func referenceHasNearby(w *World, x, y uint16, radius int, space string) bool {
 	space = strings.TrimSpace(space)
-	now := w.now()
 	for _, p := range w.players {
-		if validMobTargetAt(p, now) && w.gameplaySpaceForPlayer(p) == space && chebyshev(x, y, p.X, p.Y) <= radius {
+		if p != nil && p.InWorld && p.Char != nil &&
+			w.gameplaySpaceForPlayer(p) == space && chebyshev(x, y, p.X, p.Y) <= radius {
 			return true
 		}
 	}

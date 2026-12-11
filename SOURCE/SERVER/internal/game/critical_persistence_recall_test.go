@@ -21,8 +21,6 @@ func TestCriticalRecallDetachedDepartureAndRevival(t *testing.T) {
 				if !w.claimAccountSession(p.Session, p.Account.Name) {
 					t.Fatal("recall account admission failed")
 				}
-				setPlayerCurHP(p.Char, 0)
-				p.DeadAt = w.now().Add(-10 * time.Second)
 				var inst *ItemInstance
 				if room {
 					w.itemInstances = make(map[string]*ItemInstance)
@@ -36,6 +34,17 @@ func TestCriticalRecallDetachedDepartureAndRevival(t *testing.T) {
 					w.pendingInstanceMembers[inst.RuntimeID] = map[string]struct{}{p.Char.UID: {}}
 					w.pendingInstanceLeaders[inst.RuntimeID] = p.Char.UID
 				}
+				p.Char.Equip[mountSlot] = model.Item{Index: 2330}
+				p.Char.Equip[mountSlot].SetMountHP(81)
+				w.syncCriaPet(p)
+				hatchling := w.findCriaPet(p.ID)
+				if hatchling == nil {
+					t.Fatal("fixture did not spawn the hatchling")
+				}
+				petX, petY, petSpace := hatchling.X, hatchling.Y, hatchling.InstanceID
+				drainPlayerPackets(p)
+				setPlayerCurHP(p.Char, 0)
+				p.DeadAt = w.now().Add(-10 * time.Second)
 				gate, release := criticalGate(t)
 				base := &criticalTestStore{entered: make(chan criticalWrite, 4), release: gate}
 				if outcome == "rejection" {
@@ -55,7 +64,8 @@ func TestCriticalRecallDetachedDepartureAndRevival(t *testing.T) {
 					t.Fatal("recall proposal was not admitted")
 				}
 				proposal := awaitCriticalWrite(t, base.entered)
-				if playerCurHP(&proposal.accounts[0].Chars[p.CharSlot]) == 0 || (proposal.instances != nil) != room {
+				revived := &proposal.accounts[0].Chars[p.CharSlot]
+				if playerCurHP(revived) == 0 || (proposal.instances != nil) != room {
 					t.Fatal("recall omitted revival or aggregate departure")
 				}
 				for _, phase := range []string{"held", "completed-unacknowledged"} {
@@ -68,6 +78,7 @@ func TestCriticalRecallDetachedDepartureAndRevival(t *testing.T) {
 					current := cloneCriticalInstanceMembership(w)
 					if repeated || !reflect.DeepEqual(accountStateSnapshot(p.Account), before) ||
 						p.X != oldX || p.Y != oldY || p.DeadAt != deadAt ||
+						hatchling.X != petX || hatchling.Y != petY || hatchling.InstanceID != petSpace ||
 						!reflect.DeepEqual(current.itemInstances, membership.itemInstances) ||
 						!reflect.DeepEqual(current.pendingInstanceMembers, membership.pendingInstanceMembers) ||
 						!maps.Equal(w.playerInstance, membership.playerInstance) || len(base.entered) != 0 ||
@@ -89,6 +100,9 @@ func TestCriticalRecallDetachedDepartureAndRevival(t *testing.T) {
 				w.processCriticalCompletions(1)
 				success := outcome == "commit" || outcome == "closed"
 				if success {
+					if p.X != mortalBeginnerSpawnX || p.Y != mortalBeginnerSpawnY {
+						t.Fatalf("beginner revived at (%d,%d), expected the training field", p.X, p.Y)
+					}
 					if w.shuttingDown || !reflect.DeepEqual(accountPersistenceSnapshot(p.Account), proposal.accounts[0]) ||
 						!p.DeadAt.IsZero() || playerCurHP(p.Char) == 0 || len(q.pending) != 0 {
 						t.Fatal("recall did not install its durable proposal")
@@ -98,9 +112,16 @@ func TestCriticalRecallDetachedDepartureAndRevival(t *testing.T) {
 						!reflect.DeepEqual(w.instanceStateSnapshot(), proposal.instances)) {
 						t.Fatal("acknowledged departure retained room ownership or changed runtime identity")
 					}
+					if w.findCriaPet(p.ID) != hatchling || hatchling.HP != 81 || hatchling.InstanceID != "" ||
+						chebyshev(p.X, p.Y, hatchling.X, hatchling.Y) > summonFollowDistance {
+						t.Fatal("acknowledged recall did not move the hatchling beside its owner")
+					}
 				} else {
 					if !reflect.DeepEqual(accountStateSnapshot(p.Account), before) || p.X != oldX || p.Y != oldY || p.DeadAt != deadAt {
 						t.Fatal("unverified recall installed position or revival")
+					}
+					if hatchling.X != petX || hatchling.Y != petY || hatchling.InstanceID != petSpace {
+						t.Fatal("unverified recall moved the hatchling")
 					}
 					if outcome == "rejection" {
 						if w.shuttingDown || len(q.pending) != 0 || w.criticalPlayerReserved(p) || w.criticalInstanceReserved() {

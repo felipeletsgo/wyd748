@@ -1,4 +1,7 @@
 #pragma once
+
+#include <optional>
+
 #include "../../../application/EffectEmissionClock.h"
 
 #include "TMEffect.h"
@@ -43,23 +46,22 @@ static stSwingScale sSwingScale[22] =
 class TMEffectSWSwing : public TMEffect
 {
     effect_emission::Clock m_emissionClock;
+    std::optional<unsigned int> m_attackStart;
 public:
     TMEffectSWSwing();
     ~TMEffectSWSwing();
     
     int Render() override;
     int FrameMove(unsigned int dwServerTime) override;
-    virtual void SetColor(unsigned int dwColor);
     void RemoveEnchant();
+    void StartAttack(unsigned int now) { m_attackStart = now; }
 
 public:
     // Every scalar and pointer member has a default initializer: Render can
     // run before the first timed FrameMove (an attack sets m_cSForce first).
-    unsigned int m_dwStartTime = 0;
     TMSkinMesh* m_pParentSkin = nullptr;
     TMEffectBillBoard* m_pEnchant = nullptr;
     RDLVERTEX m_vertex[32];
-    WydMATRIX m_matTemp[48];
     WydMATRIX m_matCombine[48];
     unsigned int m_dwIndices[48]{};
     unsigned int m_dwNumIndex = 0;
@@ -68,10 +70,7 @@ public:
     WydMATRIX m_matEffectMat;
     int m_nNumTicks = 15;
     int m_nWeaponType = 0;
-    int m_nCurrIndex = 0;
     int m_bDraw = 0;
-    int m_nPrevIndex = 0;
-    int m_nOldIndex = 0;
     float m_fEffectLength = 0.0f;
     float m_fWeaponLength = 0.0f;
     char m_cFireEffect = 0;
@@ -86,9 +85,6 @@ public:
     unsigned int m_dwSwingID = 0;
     unsigned int m_dwSWTextureIndex = 221;
     int m_bHide = 0;
-    unsigned int m_dwR = 255;
-    unsigned int m_dwG = 255;
-    unsigned int m_dwB = 255;
     // One clock per weapon emitter family (see swing_emitter::Clock).
     swing_emitter::Clock m_emitters;
     unsigned int m_dwOldMixTime = 0;

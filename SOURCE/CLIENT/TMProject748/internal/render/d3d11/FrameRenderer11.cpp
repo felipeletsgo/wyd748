@@ -40,6 +40,15 @@ DirectX::XMMATRIX Matrix(const WydMATRIX& source)
     return DirectX::XMLoadFloat4x4(&matrix);
 }
 
+DirectX::XMMATRIX StaticObjectWorldView(const TMMesh& mesh, float x, float y, float z, float yaw,
+    const RenderDevice& reference)
+{
+    using namespace DirectX;
+    return Matrix(reference.m_matWorld) * XMMatrixRotationRollPitchYaw(-XM_PIDIV2, yaw, 0) *
+        XMMatrixScaling(mesh.m_fScaleH, mesh.m_fScaleV, mesh.m_fScaleH) *
+        XMMatrixTranslation(x, y, z) * Matrix(reference.m_matView);
+}
+
 textured_draw11::TerrainLighting SurfaceLighting(DirectX::FXMMATRIX worldView, DirectX::CXMMATRIX view,
     const WydMaterial& material, const WydLight (&lights)[2], DWORD ambientColor, bool useVertexColor,
     const std::array<WydLight, 6>& points = {})
@@ -181,7 +190,7 @@ MeshOverlay SelectInventoryOverlay(int grade, short legend, char alpha, bool bas
 
 HRESULT FrameRenderer11::Open(HWND window)
 {
-    const HRESULT result = device_.Open(window, D3D_DRIVER_TYPE_HARDWARE);
+    const HRESULT result = device_.Open(window, driver_);
     if (FAILED(result))
         return result;
     owner_.ApplyAdapterQuirks(device_.AdapterQuirks());
@@ -269,7 +278,7 @@ ScreenTexture11* FrameRenderer11::UITexture(int index, const TextureManager& tex
     if (index == MinimapSlot && minimapTiles_) {
         const int width = TextureManager::DYNAMIC_TEXTURE_WIDTH;
         const int height = TextureManager::DYNAMIC_TEXTURE_HEIGHT;
-        return minimap_.Get(Device(), width, height, GetTickCount64(), *minimapTiles_,
+        return minimap_.Get(Device(), width, height, GetTickCount64(), drawResult_, *minimapTiles_,
             [&](int id, std::uint32_t* pixels, int column, int row) {
                 bool dds = false;
                 int size = 0;
@@ -292,6 +301,12 @@ ScreenTexture11* FrameRenderer11::UITexture(int index, const TextureManager& tex
             return nullptr;
     }
     return &entry;
+}
+
+ScreenTexture11* FrameRenderer11::GuildMark(CachedDeviceResource11<ScreenTexture11>& cache,
+    const std::array<char, 632>& bitmap, UINT width, UINT height)
+{
+    return texture_upload11::GuildMark(Device(), cachedResources_, cache, drawResult_, bitmap, width, height);
 }
 
 void FrameRenderer11::ReleaseUITexture(int index)
@@ -681,6 +696,11 @@ void FrameRenderer11::DrawSky(TMMesh& mesh, const WydMATRIX& world, int transiti
     using namespace textured_draw11;
     XMFLOAT4X4 transform;
     XMStoreFloat4x4(&transform, Matrix(world) * Matrix(reference.m_matView) * Matrix(reference.m_matProj));
+    // Keep the dome at the far plane while preserving its projected shape.
+    transform._13 = transform._14;
+    transform._23 = transform._24;
+    transform._33 = transform._34;
+    transform._43 = transform._44;
     WorldMeshStyle style;
     style.surface.cull = Cull::CounterClockwise;
     style.textureAlphaOnly = true;
@@ -696,7 +716,7 @@ void FrameRenderer11::DrawSky(TMMesh& mesh, const WydMATRIX& world, int transiti
         style.minAlpha = static_cast<std::uint8_t>(state[D3DRS_ALPHAREF]);
     const auto blend = state[D3DRS_ALPHABLENDENABLE] != TRUE ? Blend::Opaque :
         state[D3DRS_SRCBLEND] == D3DBLEND_SRCALPHA ? Blend::Alpha : Blend::Premultiplied;
-    PassState pass{blend, WorldDepth(reference, true), Sampling::LinearWrap};
+    PassState pass{blend, Depth::Read, Sampling::LinearWrap};
     auto& textures = *reference.m_pTextureManager;
     if (transitionTexture >= 0)
         pass.overlay = MeshTexture(transitionTexture, true, 5000, textures);
@@ -738,6 +758,37 @@ void FrameRenderer11::DrawSunFlare(const RDTLVERTEX (&vertices)[4], int textureI
         D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP, texture, transform, viewport.Width, viewport.Height, pass, style);
 }
 
+bool FrameRenderer11::IsStaticObjectInView(const TMMesh& mesh, float x, float y, float z, float yaw,
+    const RenderDevice& reference)
+{
+    using namespace DirectX;
+    const auto lower = XMVectorSet(mesh.m_fMinX, mesh.m_fMinY, mesh.m_fMinZ, 0);
+    const auto upper = XMVectorSet(mesh.m_fMaxX, mesh.m_fMaxY, mesh.m_fMaxZ, 0);
+    if (!XMVector3LessOrEqual(lower, upper))
+        return true;
+
+    const auto center = XMVectorSetW((lower + upper) * 0.5f, 1);
+    const auto extent = (upper - lower) * 0.5f;
+    const auto worldView = StaticObjectWorldView(mesh, x, y, z, yaw, reference);
+    const auto clip = XMMatrixTranspose(worldView * Matrix(reference.m_matProj));
+    // Reject a box only when its farthest point is outside a clip plane.
+    const auto outside = [&](FXMVECTOR plane)
+    {
+        const auto maxDistance = XMVector4Dot(center, plane) + XMVector3Dot(extent, XMVectorAbs(plane));
+        return XMVectorGetX(maxDistance) < 0.0f;
+    };
+    const auto w = clip.r[3];
+    if (outside(w + clip.r[0]) || outside(w - clip.r[0]) ||
+        outside(w + clip.r[1]) || outside(w - clip.r[1]) ||
+        outside(clip.r[2]) || outside(w - clip.r[2]))
+        return false;
+
+    const auto& fog = reference.SceneFog();
+    const auto cameraDepth = XMMatrixTranspose(worldView).r[2];
+    return !reference.m_bFog || fog.end <= fog.start ||
+        !outside(XMVectorSet(0, 0, 0, fog.end) - cameraDepth);
+}
+
 void FrameRenderer11::DrawStaticObject(TMMesh& mesh, float x, float y, float z, float yaw,
     const WydMaterial& material, bool fade, bool cutout, bool reverseCull, int reflection,
     const RenderDevice& reference, TextureManager& textures)
@@ -749,9 +800,7 @@ void FrameRenderer11::DrawStaticObject(TMMesh& mesh, float x, float y, float z, 
 
     using namespace DirectX;
     using namespace textured_draw11;
-    const XMMATRIX worldView = Matrix(reference.m_matWorld) * XMMatrixRotationRollPitchYaw(-XM_PIDIV2, yaw, 0) *
-        XMMatrixScaling(mesh.m_fScaleH, mesh.m_fScaleV, mesh.m_fScaleH) *
-        XMMatrixTranslation(x, y, z) * Matrix(reference.m_matView);
+    const auto worldView = StaticObjectWorldView(mesh, x, y, z, yaw, reference);
     XMFLOAT4X4 transform;
     XMStoreFloat4x4(&transform, worldView * Matrix(reference.m_matProj));
     WorldMeshStyle style;
@@ -968,7 +1017,7 @@ void FrameRenderer11::DrawInventory(TMMesh& mesh, const WydMATRIX& world, const 
 }
 
 void FrameRenderer11::DrawSkin(const CMesh& mesh, int textureIndex, char alpha, bool bright, bool modulateTextureAlpha,
-    const RenderDevice& reference, TextureManager& textures)
+    const RenderDevice& reference, TextureManager& textures, const textured_draw11::SkinPassState* skinPass)
 {
     if (!active_ || FAILED(drawResult_) || !mesh.m_numFaces) return;
     const auto* geometry = mesh.m_pMesh->NativeGeometry(*this);
@@ -989,10 +1038,9 @@ void FrameRenderer11::DrawSkin(const CMesh& mesh, int textureIndex, char alpha, 
     style.skinLighting = skin.m_nBoneAniIndex == 61 ? WorldMeshStyle::SkinLighting::FullDiffuse
         : WorldMeshStyle::SkinLighting::Directional;
     style.overlayScroll = (g_pTimerManager->GetServerTime() % 10000) / 10000.0f;
-    const auto& state = reference.m_dwRenderStateList;
+    const auto drawState = skinPass ? *skinPass : reference.InheritSkinPass();
     style.textureAlphaOnly = !modulateTextureAlpha;
-    if (alpha != 'C' && state[D3DRS_ALPHAFUNC] != D3DCMP_ALWAYS)
-        style.minAlpha = static_cast<std::uint8_t>(state[D3DRS_ALPHAREF]);
+    style.minAlpha = drawState.MinAlpha(alpha);
     if (reference.m_bFog)
     {
         style.surface.fog.color = Rgb(reference.SceneFog().color);
@@ -1033,19 +1081,24 @@ void FrameRenderer11::DrawSkin(const CMesh& mesh, int textureIndex, char alpha, 
     auto* texture = MeshTexture(textureIndex, false, 10000, textures);
     PassState pass;
     pass.skin = &palette;
-    pass.blend = legacy_draw_state11::SkinBlend(state);
-    pass.depth = state[D3DRS_ZENABLE] == D3DZB_FALSE ? Depth::Disabled :
-        state[D3DRS_ZWRITEENABLE] == TRUE ? Depth::Write : Depth::Read;
+    pass.blend = drawState.blend;
+    pass.depth = drawState.depth;
     pass.overlay = MeshTexture(overlay.texture, true, 10000, textures);
     if (overlay.op == WorldMeshStyle::Overlay::Dye)
     {
         pass.dyeSheen = MeshTexture(overlay.sheen, true, 10000, textures);
         pass.dyePalette = MeshTexture(overlay.palette, true, 10000, textures);
-        style.dyeSheen = dye_pixel_shader::SheenStrength(mesh.m_sMultiType);
-        style.dyeLightWeight = dye_pixel_shader::LightWeight(mesh.m_sLegendType);
-        style.minAlpha = 0;
-        if (!pass.dyeSheen || !pass.dyePalette)
+        if (pass.overlay && pass.dyeSheen && pass.dyePalette)
+        {
+            style.dyeSheen = dye_pixel_shader::SheenStrength(mesh.m_sMultiType);
+            style.dyeLightWeight = dye_pixel_shader::LightWeight(mesh.m_sLegendType);
+            style.minAlpha = 0;
+        }
+        else
+        {
             style.overlay = WorldMeshStyle::Overlay::Modulate;
+            pass.dyeSheen = pass.dyePalette = nullptr;
+        }
     }
     if (pass.overlay && (alpha != 'C' || compatibilityShading))
         style.textureAlphaOnly = true;
@@ -1058,7 +1111,7 @@ void FrameRenderer11::DrawSkin(const CMesh& mesh, int textureIndex, char alpha, 
     ++drawnSkinParts_;
 
     auto* scene = g_pCurrentScene;
-    if (g_pObjectManager->m_bTvControl) return;
+    if (!scene || !g_pObjectManager || g_pObjectManager->m_bTvControl) return;
     if (scene->GetSceneType() == ESCENE_TYPE::ESCENE_FIELD && !scene->m_pMouseOverHuman)
         memset(scene->m_TargetAffect, 0, sizeof(scene->m_TargetAffect));
     const auto* target = scene->m_pMouseOverHuman;
@@ -1084,7 +1137,7 @@ void FrameRenderer11::DrawSkin(const CMesh& mesh, int textureIndex, char alpha, 
     const auto color = Rgb(target->m_dwEdgeColor);
     style.solidColor = {color.x, color.y, color.z, 1};
     style.textureAlphaOnly = true;
-    style.minAlpha = static_cast<std::uint8_t>(state[D3DRS_ALPHAREF]);
+    style.minAlpha = drawState.alphaReference;
     pass.overlay = pass.dyePalette = pass.dyeSheen = nullptr;
     pass.blend = Blend::Alpha;
     auto* outline = MeshTexture(mesh.m_nTextureIndex, false, 10000, textures);

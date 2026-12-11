@@ -26,7 +26,6 @@ public:
     unsigned int m_dwLifeTime = 0;
     float m_fAngle = 0.0f;
     int m_nType = 0;
-    float m_fScale = 0.0f;
 
     // Objects registered in the scene effect container. The destructor only
     // requests removal of the light map; particles follow their own

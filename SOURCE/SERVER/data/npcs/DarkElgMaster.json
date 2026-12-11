@@ -108,7 +108,7 @@
     }
   },
   "classInfo": 1,
-  "expReward": 9500,
+  "expReward": 2500,
   "score": {
     "version": 2,
     "level": 330,
@@ -199,19 +199,19 @@
       ]
     },
     {
-      "index": 413
+      "index": 420
     },
     {
-      "index": 413
+      "index": 420
     },
     {
-      "index": 413
+      "index": 420
     },
     {
-      "index": 413
+      "index": 420
     },
     {
-      "index": 413
+      "index": 420
     },
     {
       "index": 0
@@ -352,7 +352,7 @@
       "index": 420
     },
     {
-      "index": 413
+      "index": 420
     },
     {
       "index": 0
@@ -361,7 +361,7 @@
       "index": 0
     },
     {
-      "index": 413
+      "index": 420
     }
   ],
   "gold": 500,

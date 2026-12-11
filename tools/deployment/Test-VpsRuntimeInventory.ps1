@@ -25,7 +25,8 @@ function Expect-Rejection([scriptblock]$Action, [string]$Message) {
 & git init --quiet $fixture
 if ($LASTEXITCODE -ne 0) { throw 'Fixture Git initialization failed' }
 $required = @(
-    'spawns/NPCGener.txt', 'world/teleports.ini', 'world/init_items.csv',
+    'spawns/NPCGener.txt', 'spawns/areas/index.txt', 'spawns/areas/armia/NPCGener.txt',
+    'world/teleports.ini', 'world/init_items.csv',
     'spawns/instances/RuneTrack0.txt', 'spawns/instances/RuneTrack1.txt',
     'spawns/instances/RuneTrack2.txt', 'spawns/instances/RuneTrack3.txt',
     'spawns/instances/RuneTrack4.txt', 'spawns/instances/RuneTrack5.txt', 'spawns/instances/RuneTrack6.txt',
@@ -37,6 +38,7 @@ $required = @(
     'config/network_admission.json', 'config/client_integrity.json', 'world/maps/HeightMap.dat', 'world/maps/AttributeMap.dat'
 )
 foreach ($file in $required) { Write-Fixture "SOURCE/SERVER/data/$file" }
+[IO.File]::WriteAllText((Get-FixturePath 'SOURCE/SERVER/data/spawns/areas/index.txt'), "# public areas`narmia`n")
 Write-Fixture 'SOURCE/SERVER/data/npcs/Existing.json'
 Write-Fixture 'SOURCE/SERVER/data/npcs/Removed.json'
 & git -C $fixture add -- SOURCE/SERVER/data
@@ -54,6 +56,10 @@ Write-Fixture 'SOURCE/SERVER/data/npcs/Ignored.json'
 [IO.File]::WriteAllText((Join-Path $fixture '.gitignore'), "SOURCE/SERVER/data/npcs/Ignored.json`n")
 $tracked = Get-VpsRuntimeInventory -Repository $fixture
 if ($tracked.Files -contains 'SOURCE/SERVER/data/npcs/New.json' -or $tracked.Files.Count -ne ($required.Count + 2)) { throw 'Tracked mode included untracked input' }
+$areaIndex = Get-FixturePath 'SOURCE/SERVER/data/spawns/areas/index.txt'
+[IO.File]::AppendAllText($areaIndex, "missing-area`n")
+Expect-Rejection { Get-VpsRuntimeInventory -Repository $fixture -WorkingTree } 'Missing runtime data: SOURCE/SERVER/data/spawns/areas/missing-area/NPCGener.txt'
+[IO.File]::WriteAllText($areaIndex, "# public areas`narmia`n")
 $explicit = Get-VpsRuntimeInventory -Repository $fixture -AdditionalRuntimeData @('SOURCE/SERVER/data/npcs/New.json')
 if ($explicit.Files -notcontains 'SOURCE/SERVER/data/npcs/New.json') { throw 'Explicit runtime input was omitted' }
 $duplicates = Get-VpsRuntimeInventory -Repository $fixture -AdditionalRuntimeData @(

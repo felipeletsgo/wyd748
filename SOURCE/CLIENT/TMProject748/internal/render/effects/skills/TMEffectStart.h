@@ -1,6 +1,7 @@
 #pragma once
 
 #include "TMEffect.h"
+#include "EffectTiming.h"
 
 class TMHuman;
 
@@ -27,7 +28,6 @@ public:
     int FrameMove(unsigned int dwServerTime) override;
 
 public:
-    unsigned int m_dwStartTime; // Instante inicial na base do servidor.
     unsigned int m_dwLifeTime;  // Duracao; zero identifica o modo ciclico.
     float m_fAngle;             // Rotacao corrente da animacao.
     float m_fProgress;          // Progresso normalizado ou fase do ciclo.
@@ -35,4 +35,7 @@ public:
     // Per-instance state for the shared mesh 703, applied in Render.
     unsigned int m_dwMeshColor = 0;
     float m_fMeshScaleH = 1.0f;
+
+private:
+    effect_timing::AgeClock m_ageClock;
 };

@@ -44,14 +44,9 @@ SReelPanel::SReelPanel(unsigned int inTextureSetIndex, float inX, float inY, flo
 	m_bRoling = false;
 	m_dwOldServerTime = g_pTimerManager ? g_pTimerManager->GetServerTime() : 0;
 	m_dwStopTime = 0;
-	m_bResult = 0;
-	m_dwAutoTime = 0;
-	m_dwBoxAniTime = 0;
-	m_nPresent = 0;
 	m_vSize.x = inSizeX;
 	m_vSize.y = inSizeY;
 	m_nPitch = static_cast<int>(inPitch);
-	m_dwBatCoin = 0;
 
 	for (int reel = 0; reel < 3; ++reel)
 	{
@@ -77,18 +72,10 @@ SReelPanel::SReelPanel(unsigned int inTextureSetIndex, float inX, float inY, flo
 			const int index = row * 3 + column;
 			const float x = (inSizeX + inPitch) * column;
 			const float y = inSizeY * row;
-			m_pGamBleBox[0][index] = new SPanel(350, x, y, inSizeX, inSizeY, 0xFFFFFFFF, RENDERCTRLTYPE::RENDER_IMAGE_STRETCH);
-			m_pGamBleBox[1][index] = new SPanel(351, x, y, inSizeX, inSizeY, 0xFFFFFFFF, RENDERCTRLTYPE::RENDER_IMAGE_STRETCH);
-			if (m_pGamBleBox[0][index])
-			{
-				m_pGamBleBox[0][index]->SetVisible(0);
-				AddChild(m_pGamBleBox[0][index]);
-			}
-			if (m_pGamBleBox[1][index])
-			{
-				m_pGamBleBox[1][index]->SetVisible(0);
-				AddChild(m_pGamBleBox[1][index]);
-			}
+			auto* box = new SPanel(350, x, y, inSizeX, inSizeY, 0xFFFFFFFF, RENDERCTRLTYPE::RENDER_IMAGE_STRETCH);
+			box->SetVisible(0);
+			AddChild(box);
+			m_pGamBleBox[index] = box;
 		}
 	}
 
@@ -128,13 +115,9 @@ void SReelPanel::SetRoll(bool bRoll, int StopPos1, int StopPos2, int StopPos3, u
 		for (int index = 0; index < 9; ++index)
 		{
 			m_bGamBleBox[index] = false;
-			if (m_pGamBleBox[0][index])
-				m_pGamBleBox[0][index]->SetVisible(0);
-			if (m_pGamBleBox[1][index])
-				m_pGamBleBox[1][index]->SetVisible(0);
+			if (m_pGamBleBox[index])
+				m_pGamBleBox[index]->SetVisible(0);
 		}
-		m_bResult = 0;
-		m_nPresent = 0;
 	}
 }
 
@@ -179,8 +162,8 @@ void SReelPanel::FrameMove2(stGeomList* pDrawList, TMVector2 ivParentPos, int in
 		if (!m_bRoling && m_dwStopTime == 0)
 		{
 			for (int index = 0; index < 9; ++index)
-				if (m_pGamBleBox[0][index])
-					m_pGamBleBox[0][index]->SetVisible(m_bGamBleBox[index]);
+				if (m_pGamBleBox[index])
+					m_pGamBleBox[index]->SetVisible(m_bGamBleBox[index]);
 		}
 	}
 
@@ -206,10 +189,8 @@ void SReelPanel::SetVisible(int bVisible)
 	{
 		for (int index = 0; index < 9; ++index)
 		{
-			if (m_pGamBleBox[0][index])
-				m_pGamBleBox[0][index]->SetVisible(0);
-			if (m_pGamBleBox[1][index])
-				m_pGamBleBox[1][index]->SetVisible(0);
+			if (m_pGamBleBox[index])
+				m_pGamBleBox[index]->SetVisible(0);
 		}
 	}
 }
@@ -218,7 +199,6 @@ void SReelPanel::SetResult(char cResult)
 {
 	if (cResult < 0 || cResult > 4)
 		return;
-	m_bResult = 1;
 	if (cResult < 3)
 	{
 		for (int column = 0; column < 3; ++column)

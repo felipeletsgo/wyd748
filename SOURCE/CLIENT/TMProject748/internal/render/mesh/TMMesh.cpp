@@ -1,19 +1,12 @@
 #include "pch.h"
 #include "AssetFileOpen.h"
-#include "../../platform/diagnostics/PerfTrace.h"
-#include "TreeNode.h"
 #include "TMMesh.h"
 #include "TMGlobal.h"
-#include "TMObject.h"
 #include "TMLog.h"
-#include "DyePixelShader.h"
-#include "RefinementGlowTexture.h"
-#include "NativeMountGlow.h"
 #include <cfloat>
 #include <algorithm>
 #include <memory>
 #include <vector>
-#include <wrl/client.h>
 #include "../d3d11/FrameRenderer11.h"
 #include "SkinMeshLoad.h"
 
@@ -186,7 +179,7 @@ const textured_draw11::Geometry* TMMesh::NativeGeometry(FrameRenderer11& rendere
 	const bool hasColor = m_dwFVF == msa_load::ColorFvf && m_sizeVertex == sizeof(RDLVERTEX);
 	const bool hasUV = m_dwFVF == msa_load::UvAnimatedFvf && m_sizeVertex == sizeof(RDVERTEX2);
 	const bool hasNormal = hasUV ||
-		(m_dwFVF == (D3DFVF_XYZ | D3DFVF_NORMAL | D3DFVF_TEX1) && m_sizeVertex == 8 * sizeof(float));
+		(m_dwFVF == msa_load::NormalUvFvf && m_sizeVertex == 8 * sizeof(float));
 	if (!skinInfluences_ && !hasColor && !hasNormal)
 		return nullptr;
 	const size_t stride = m_sizeVertex / sizeof(float);
@@ -380,24 +373,25 @@ int TMMesh::LoadMsa(const char* szFileName)
 		return fail("vertex data");
 
 	const auto stride = plan.loadedStride / sizeof(float);
-	m_fMinX = m_fMaxX = pVertex[0];
-	m_fMinY = m_fMaxY = pVertex[1];
-	m_fMinZ = m_fMaxZ = pVertex[2];
-	for (int i = 0; i < nNumVertex; ++i)
+	msa_load::Bounds bounds;
+	const auto geometryError = msa_load::CalculateBounds(pVertex, stride, plan.vertices, indices, bounds);
+	if (geometryError != msa_load::GeometryError::None)
+		return fail(geometryError == msa_load::GeometryError::Index ? "vertex index" : "referenced vertex position");
+
+	m_fMinX = bounds.minimum[0];
+	m_fMaxX = bounds.maximum[0];
+	m_fMinY = bounds.minimum[1];
+	m_fMaxY = bounds.maximum[1];
+	m_fMinZ = bounds.minimum[2];
+	m_fMaxZ = bounds.maximum[2];
+	if (m_dwFVF == msa_load::UvAnimatedFvf)
 	{
-		auto* vertex = pVertex + i * stride;
-		if (m_dwFVF == msa_load::UvAnimatedFvf)
+		for (int i = 0; i < nNumVertex; ++i)
 		{
+			auto* vertex = pVertex + i * stride;
 			vertex[8] = vertex[6];
 			vertex[9] = vertex[7];
 		}
-
-		m_fMinX = (std::min)(m_fMinX, vertex[0]);
-		m_fMaxX = (std::max)(m_fMaxX, vertex[0]);
-		m_fMinY = (std::min)(m_fMinY, vertex[1]);
-		m_fMaxY = (std::max)(m_fMaxY, vertex[1]);
-		m_fMinZ = (std::min)(m_fMinZ, vertex[2]);
-		m_fMaxZ = (std::max)(m_fMaxZ, vertex[2]);
 	}
 
 	if (fabsf(m_fMaxX) > m_fRadius)

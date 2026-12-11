@@ -1,5 +1,5 @@
 #pragma once
-#include "../../game/entities/AirMoveRoutes.h"
+#include "../../game/entities/AirMoveMotion.h"
 #include "ExtractedFlow.h"
 #include "../../wire/DropListPacket.h"
 #include "../../wire/PartyManagerPacket.h"
@@ -17,6 +17,7 @@
 #include "TMHuman.h"
 #include "Structures.h"
 #include "../../application/SlotItemConfirmation.h"
+#include "../../application/FieldChatSubmitPolicy.h"
 #include <optional>
 #include <string>
 #include <unordered_map>
@@ -37,7 +38,6 @@ class SReelPanel;
 class TMEffectMesh;
 class TMEffectBillBoard;
 class TMEffectBillBoard2;
-class CSoundManager;
 class TMRain;
 class TMSnow;
 
@@ -170,13 +170,13 @@ public:
 	static constexpr unsigned int AutoTradePriceSelectionColor = 0xFFFF00FF;
 	void SetGridState();
 	void SetEquipGridState(int bDefault);
-	void UpdateScoreUI(unsigned int unFlag);
+	void UpdateScoreUI();
 	void UpdateSkillBelt();
 	void UpdateMyHuman();
 	void SetMyHumanExp(long long unExp, int nFakeExp);
 	void IncSkillSel();
 	void SetShortSkill(int nIndex, SGridControlItem* pGridItem);
-	void SetSkillColor(TMHuman* pAttacker, char cSkillIndex);
+	void SetSkillColor(TMHuman* pAttacker, int skillIndex);
 	void OnESC();
 	void SetAutoSkillNum(int nCount);
 	void SetCameraView();
@@ -188,17 +188,14 @@ public:
 	void SetWhisper(char cOn);
 	void SetPartyChat(char cOn);
 	void SetGuildChat(char cOn);
-	void SetKingDomChat(char cOn);
 	void SendReqBuy(unsigned int dwControlID);
 	void SetSanc();
 	int GetItemFromGround(unsigned int dwServerTime, bool prioritizePickup = false);
 	int GetWeaponDamage();
-	void SetMyHumanMagic();
 	void SetWeather(int nWeather);
 	void UpdateWeatherEffects();
 	void UpdateBerialAura(unsigned int now);
 	int LoadMsgText(SListBox* pListBox, const char* szFileName);
-	void SetPosPKRun();
 	char UseHPotion();
 	char UseMPotion();
 	void UsePPotion();
@@ -230,12 +227,10 @@ public:
 	void UpdateFlashOverlay(unsigned int now);
 	void UpdateKefraDeathEffects(unsigned int now);
 	void VisibleInputTradeName();
-	void VisibleInputPass();
-	void VisibleInputGuildName();
+	void VisibleInputGuildName(const TMHuman& target);
 	void VisibleInputCharName(SGridControlItem* pItem, int nCellX, int nCellY);
 	bool UseItem(SGridControlItem* pItem, int nType, int nItemSIndex, int nCellX, int nCellY);
 	bool SendCapsuleItem();
-	void SetQuestStatus(bool bStart);
 	int OnMsgBoxEvent(unsigned int idwControlID, unsigned int idwEvent, unsigned int dwServerTime);
 	int OnKeySkill(char iCharCode, int lParam);
 	int OnKeyDash(char iCharCode, int lParam);
@@ -264,12 +259,9 @@ public:
 	int OnKeyVisibleParty(char iCharCode, int lParam);
 	int OnKeyReturn(char iCharCode, int lParam);
 	int OnKeyNumPad(unsigned int iKeyCode);
-	int OnKeyTotoTab(char iCharCode, int lParam);
-	int OnKeyTotoEnter(char iCharCode, int lParam);
 	int OnPacketMessageChat(MSG_MessageChat* pStd);
 	int OnPacketMessageChat_Index(MSG_MessageChat* pStd);
 	int OnPacketMessageWhisper(MSG_MessageWhisper* pMsg);
-	int OnPacketLongMessagePanel(const MSG_STANDARD* packet);
 	int OnPacketReqSummon(MSG_ReqSummon* pStd);
 	int OnPacketCancelSummon(MSG_STANDARD* pStd);
 	int OnPacketAction(MSG_STANDARD* pStd);
@@ -331,28 +323,19 @@ public:
 	void RefreshGuildMarkLabel(stGuildMarkInfo& mark, bool visible);
 	// Creates textures for guild marks downloaded off the render thread.
 	void PumpGuildMarkDownloads();
-	void Guildmark_MakeFileName(char* szStr, int nGuild, int nChief, int nChannel);
 	int Guildmark_Find_ArrayIndex(int nGuild);
 	int Guildmark_Find_EmptyArrayIndex();
 	int Guildmark_DeleteIdleGuildmark(unsigned int now);
-	int Guildmark_IsCorrectBMP(char* szMarkBuffer);
 	void Guildmark_Link(SPanel* pPanel, int nMarkIndex, int nGuildIndex);
 	void SysMsgChat(char* str);
-	void GetTimeString(char* szVal, int sTime, int nTime, int i);
-	void Bag_View();
+	void GetTimeString(char (&text)[128], int seconds, int nativeTime);
 	void AirMove_Main(unsigned int dwServerTime);
 	bool AirMove_Start(int nIndex);
 	enum class AirMoveEndReason { Arrived, Death, ExternalTeleport };
 	void AirMove_End(AirMoveEndReason reason = AirMoveEndReason::Arrived);
 	int AirMove_ShowUI(bool bShow);
 
-	int OnPacketInforPlay(MSG_SendInfoPlay* pStd);
-	int OnPacketBattle(MSG_TowerWar* pStd);
-	int OnPacketMacroWater(stWaterScrollMacro* pStd);
-	int OnPacketSendExpMsg(MSG_Exp_MsgPanel* pStd);
-
 	
-	int OnPacketNewBuyCash(MSG_STANDARD* pStd);
 
 
 
@@ -390,12 +373,11 @@ private:
 	// Helpers extracted from TMFieldScene::AutoSkillUse.
 	ExtractedFlow SendAreaAutoSkillRequest(char& cSkillIndex, unsigned int& dwServerTime, int& nSpecForce, TMHuman*& pOver, WydVECTOR3& vec, int& extractedResult);
 	ExtractedFlow ApplyAutoSkillPkRules(char& cSkillIndex, TMHuman*& pOver, int& extractedResult);
-	void AddAutoPartySkillTargets(int& nDX, int& nDY, int& nTargetIndex, TMHuman*& pOver, TMHuman*& pTarget, MSG_Attack& stAttack);
 	// Helpers extracted from TMFieldScene::SkillUse.
-	ExtractedFlow SendAreaSkillRequest(int& bMoving, char& cSkillIndex, unsigned int& dwServerTime, int& nCannonIndex, int& nSpecForce, STRUCT_MOB*& pMobData, TMHuman*& pOver, WydVECTOR3& vec, int& extractedResult);
+	ExtractedFlow SendAreaSkillRequest(int& bMoving, char& cSkillIndex, unsigned int& dwServerTime, int& nCannonIndex, int& nSpecForce, STRUCT_MOB*& pMobData, TMHuman*& pOver, WydVECTOR3& vec, int& extractedResult, bool afterApproach);
+	void CommitManualSkillCast(const MSG_Attack& attack, unsigned int now, int spectralForce, bool awaitResult);
 	int MoveIntoSkillRange(TMHuman& target, int skill, int range, unsigned int now);
-	void AddPartySkillTargets(int& nDX, int& nDY, int& nTargetIndex, TMHuman*& pOver, TMHuman*& pTarget, MSG_Attack& stAttack);
-	// Helpers extracted from TMFieldScene::InitializeScene.
+	void AddPartySkillTargets(int targetIndex, const TMHuman* pOver, const TMHuman* pTarget, MSG_Attack& stAttack);
 	// Helpers extracted from TMFieldScene::OnControlEvent.
 	ExtractedFlow OnCompatFieldControl(unsigned int& dwServerTime, unsigned int& idwControlID, int& extractedResult);
 	ExtractedFlow OnHellStoreSelect(unsigned int& idwControlID, int& extractedResult);
@@ -515,7 +497,6 @@ public:
 	void RefreshNativeMixCarry();
 	// The recompilable client targets only WYD 7.48; dependent systems must not
 	// select a second inventory ABI from runtime resource detection.
-	bool UsesNative748InventoryLayout() const { return true; }
 
 private:
 	void CloseInventoryPeers(const SPanel* nextPanel = nullptr);
@@ -557,7 +538,7 @@ public:
 	int m_nOldMountSkinMeshType{};
 	LOOK_INFO m_stOldAirMoveMountLook{};
 	char m_cOldAirMoveMount{};
-	int m_nAirMove_State{};
+	air_move_motion::Phase m_airMovePhase{air_move_motion::Phase::Idle};
 	unsigned int m_dwAirMove_TickTime{};
 	unsigned int m_dwAirMove_FrameTickTime{};
 	int m_bAirMove_Wing{};
@@ -568,12 +549,6 @@ public:
 	int m_nAirMove_Index{};
 	int m_nAirMove_RouteIndex{};
 	ECHAR_MOTION m_eOldMotion{};
-	int m_bEventCouponClick{};
-	int m_bEventCouponOpen{};
-	unsigned int m_dwInTownTime{};
-	unsigned int m_dwFieldTime{};
-	// True when the deployed 7.48 FieldScene2 resource does not expose the
-	// newer HUD IDs expected by the imported source implementation.
 	int m_nMySanc{};
 	int m_bMountDead{};
 	unsigned int m_nReqHP{};
@@ -592,13 +567,7 @@ public:
 	char m_cAutoAttack{};
 	unsigned int m_dwLastAutoAttackTime{};
 	char m_cWarClan{};
-	char m_cWhisper{};
-	char m_cPartyChat{};
-	char m_cGuildChat{};
 	char m_cGuildOnOff{};
-	unsigned int m_dwLastWolfSound{};
-	int m_nWTime{};
-	int m_bSandWind{};
 	unsigned int m_dwStartFlashTime{};
 	float m_fFlashTerm{};
 	unsigned int m_dwOpID{};
@@ -615,10 +584,7 @@ public:
 	std::string m_pendingReloDraft{};
 	std::string m_pendingWhisperDraft{};
 	char m_szWhisperList[5][16]{};
-	unsigned int m_dwLastPappusTime{};
 	unsigned int m_dwLastDustTime{};
-	unsigned int m_dwDustTerm{};
-	int m_nDustCount{};
 	short m_nFireWorkCellX{};
 	short m_nFireWorkCellY{};
 	unsigned int m_dwLastRemain{};
@@ -646,13 +612,9 @@ public:
 	unsigned int m_dwLastDeadTime{};
 	bool m_bRespawnPromptOffered = false;
 	char m_cResurrect{};
-	short m_sDay{};
-	unsigned int m_dwLastGuildNameCheckTime{};
 	unsigned int m_dwOldAttackTime{};
 	unsigned int m_dwLastManaWarning = 0;
 	bool m_bManaWarned = false;
-	unsigned int m_dwChatTime{};
-	unsigned int m_dwWeatherTime{};
 	unsigned int m_dwKeyTime{};
 	// FUN_004776c3 hold-to-repeat state for the eight Character '+' buttons.
 	native_score_hud::ButtonRepeat m_scoreButtonRepeat{};
@@ -661,33 +623,22 @@ public:
 	SText* m_pStatusRunText = nullptr;
 	unsigned int m_dwPGTTime{};
 	unsigned int m_dwGetItemTime{};
+	std::optional<unsigned int> m_lastDropTime{};
 	unsigned int m_dwUseItemTime{};
 	unsigned int m_dwNPCClickTime{};
 	unsigned int m_ownerAffectReceivedAt{};
 	GuardTimers m_guardTimers{};
 	std::uint64_t m_guardTimerSync{};
-	unsigned int m_dwLastChatTime[4]{};
+	chat_submit::FloodHistory m_chatFloodHistory{};
 	unsigned int m_dwLastCheckTime{};
 	unsigned int m_dwLastSetTargetHuman{};
-	unsigned int m_dwLastCheckAutoMouse{};
-	unsigned int m_dwLastCheckPlayTime{};
-	int m_nPlayTime{};
-	int m_bWarning{};
-	int m_bQuater{};
 	MSG_AutoTrade m_stAutoTrade{};
 	IVector2 m_vecMyNext{};
-	int m_nVillage{};
-	char m_cLastFlagLButtonUp{};
 	unsigned int m_dwLastMouseDownTime{};
 	int m_nLastTime{};
 	unsigned int m_dwStartRankTime{};
-	unsigned int m_dwLastMousePosTime{};
-	int m_nLastMousePosX{};
-	int m_nLastMousePosY{};
 	unsigned int m_dwHellStoreID{};
 	int m_nHellStoreValue{};
-	short m_sDestType{};
-	short m_sDestPos{};
 	int m_bTab{};
 	char m_szLastAttackerName[64]{};
 	TMVector2 m_vecKnifePos[12]{};
@@ -709,21 +660,14 @@ public:
 	bool m_capsuleTooltipDirty{};
 	int m_nYear{};
 	int m_nDays{};
-	unsigned int m_dwEventTime{};
+	std::optional<unsigned int> m_dwEventTime{};
 	int m_nBet{};
-	unsigned int m_dwLastClbuttonTime{};
-	int m_bClbutton{};
 	unsigned int m_dwKhepraID{};
 	char m_pLevelQuest[500]{};
-	SPanel* m_pLottoPanel{};
-	SPanel* m_pitembackPanel{};
-	SText* m_pLottoNumber[6]{};
-	SText* m_pLottoCost{};
 	int m_bRankTimeOn{};
 	// Instance HUD state is driven by the server packets (0x3A1/0x3B0), not
 	// by the terrain's legacy dungeon-coordinate table.  Keep it separate from
 	// the shared text controls so every instance can use the same HUD.
-	int m_bInstanceRemainOn{};
 	SText* m_pRankTimeText{};
 	SText* m_pDescNameText{};
 	SText* m_pRemainText{};
@@ -736,77 +680,17 @@ public:
 	TMVector2 m_vecDescParamPos[NUM_ITEM_DESC_PARAMS]{};
 	TMVector2 m_vecDescNamePos{};
 	float m_fDescPanelWidth{};
-	unsigned int m_dwRemainTime{};
 	SButton* m_PkButton{};
-	SText* m_pJPNBag_Day1{};
-	SText* m_pJPNBag_Day2{};
-	bool m_bJPNBag[4]{};
-	SText* m_pPanelname{};
 	SText* m_pMoney1{};
 	SText* m_pMoney2{};
 	SText* m_pMoney3{};
-	SText* m_pMoney4{};
-	int m_Coin{};
-	int m_RMB{};
-	SText* m_pCIName{};
-	SText* m_pCIGuild{};
-	SText* m_pCIClass{};
-	SText* m_pCIClass2{};
 	SText* m_pCHP{};
-	SText* m_pCIHP{};
 	SText* m_pCMP{};
-	SText* m_pCIMP{};
-	SText* m_pCIEXP{};
-	SText* m_pCIEXPE{};
-	SText* m_pCLevel{};
-	int m_Level{};
-	SText* m_pScBonus{};
-	SText* m_pSpBonus{};
 	SText* m_pSkBonus{};
-	SText* m_pCIStr{};
-	SText* m_pCIInt{};
-	SText* m_pCIDex{};
-	SText* m_pCICon{};
-	SText* m_pCISpecial1{};
-	SText* m_pCISpecial2{};
-	SText* m_pCISpecial3{};
-	SText* m_pCISpecial4{};
-	SText* m_pCISp1Caption{};
-	SText* m_pCISp2Caption{};
-	SText* m_pCISp3Caption{};
-	SText* m_pCISp4Caption{};
-	SText* m_pCIFakeExp{};
-	SPanel* m_pExpLamp[3]{};
-	SPanel* m_pMessagePanels{};
 	SGridControl* m_pSkillSecGrid[24]{};
-	SGridControl* m_pSkillSecGrid2[12]{};
-	SPanel* m_pSLPanel1{};
-	SPanel* m_pSLPanel2{};
-	SPanel* m_pSLPanel3{};
-	SPanel* m_pSkillCover{};
-	SText* m_pSkillSec1{};
-	SText* m_pSkillSec2{};
-	SText* m_pSkillSec3{};
-	SPanel* m_pMainInfo1{};
-	SPanel* m_pMainInfo1_BG{};
 	SButton* m_pCC_Btn{};
-	SPanel* m_pMainInfo2{};
-	SText* m_pMainInfo2_Name{};
 	SText* m_pMainInfo2_Lv{};
-	SButton* m_pPotion_Btn{};
-	SText* m_pDamage{};
 	SText* m_pSkillDam{};
-	SText* m_pSpeed{};
-	SText* m_pDefence{};
-	SText* m_pAttackSpeed{};
-	SText* m_pCritical{};
-	SText* m_pRegist1{};
-	SText* m_pRegist2{};
-	SText* m_pRegist3{};
-	SText* m_pRegist4{};
-	SText* m_pCargoCoin{};
-	SText* m_pMyCargoCoin{};
-	SPanel* m_pGridCharFace{};
 	SText* m_pMainCharName{};
 	SText* m_pInfoText{};
 	SText* m_pCurrentHPText{};
@@ -815,24 +699,18 @@ public:
 	SText* m_pMaxMPText{};
 	SText* m_pCurrentMHPText{};
 	SText* m_pMaxMHPText{};
-	SPanel* m_pExpHold{};
 	SProgressBar* m_pHPBar{};
 	SProgressBar* m_pMPBar{};
 	SProgressBar* m_pMHPBar{};
 	SProgressBar* m_pMHPBarT{};
 	int m_nAutoSkillNum{};
 	SListBox* m_pChatList{};
-	SButton* m_pChatlistSizeUp{};
-	SButton* m_pChatType{};
 	SPanel* m_pChatSelectPanel{};
-	SPanel* m_pChatListPanel{};
 	char m_cChatType[32]{};
 	char m_cChatSelect[32]{};
 	char m_cWhisperName[32]{};
 	SListBox* m_pChatListnotice{};
 	SPanel* m_pChatPanel{};
-	SPanel* m_pChatBack{};
-	SListBox* m_pSysMsgList{};
 	SButton* m_pChatGeneral{};
 	SButton* m_pChatParty{};
 	SButton* m_pChatWhisper{};
@@ -841,10 +719,6 @@ public:
 	SButton* m_pChatParty_C{};
 	SButton* m_pChatWhisper_C{};
 	SButton* m_pChatGuild_C{};
-	SText* m_pKingdomText{};
-	SButton* m_pKingDomGuild{};
-	SButton* m_pKingDomGuild_C{};
-	SButton* m_pMiniBtn{};
 	SText* m_pPositionText{};
 	// FPS and TCP round-trip time shown under the minimap coordinates.
 	SText* m_pNetStatsText = nullptr;
@@ -853,7 +727,6 @@ public:
 	unsigned int m_dwNetStatsTime = 0;
 	SPanel* m_pFadePanel{};
 	SPanel* m_pAutoSkillPanel{};
-	SPanel* m_pAutoSkillPanelChild[10]{};
 	SPanel* m_pEditChatPanel{};
 	SEditableText* m_pEditChat{};
 	SPanel* m_pInputBG2{};
@@ -883,18 +756,9 @@ public:
 	SPanel* m_pKingDomFlag{};
 	SPanel* m_pSkillPanel{};
 	SPanel* m_pMsgPanel{};
-	SPanel* m_pDropPanel[50]{};
 	SListBox* m_pMsgList{};
-	SText* m_pMsgText{};
 	SButton* m_pQuestBtn{};
 	SButton* m_pAutoRunBtn{};
-	SButton* m_pInvPageBtn1{};
-	SButton* m_pInvPageBtn2{};
-	SButton* m_pInvPageBtn3{};
-	SButton* m_pInvPageBtn4{};
-	SButton* m_pStorePageBtn1{};
-	SButton* m_pStorePageBtn2{};
-	SButton* m_pStorePageBtn3{};
 	TMHuman* m_pAutoTarget{};
 	int m_AutoStartPointX{};
 	int m_AutoStartPointY{};
@@ -902,16 +766,9 @@ public:
 	SButton* m_pCCPotionBtn{};
 	SButton* m_pCCFeedBtn{};
 	SButton* m_pMGameAutoBtn{};
-	SButton* m_pSGameAutoBtn{};
 	SButton* m_pSetType{};
-	SButton* m_pNativeCCPhysicalBtn{};
-	SButton* m_pNativeCCMagicBtn{};
 	SText* m_pCCModeHpSte{};
 	SText* m_pCCModeMountSte{};
-	SPanel* m_pDonateStore{};
-	SPanel* m_pDailyRewardInfo{};
-	SPanel* m_pGuildInfo{};
-	SPanel* m_pNewPopup{};
 	int m_AutoPostionUse{};
 	int m_AutoHpMp{};
 	SButton* m_pHelpBtn{};
@@ -922,36 +779,13 @@ public:
 	SPanel* m_pHelpInterface{};
 	SPanel* m_pHelpInterfacePanel[3]{};
 	SListBox* m_pHelpInterfaceList[3]{};
-	SText* m_pHelpText{};
 	SButton* m_pHelpMemo{};
 	SButton* m_pHelpSummon{};
 	SPanel* m_pQuestPanel{};
-	SButton* m_pQuestQuitBtn{};
 	SButton* m_pQuestButton[4]{};
 	SListBox* m_pQuestList[4]{};
 	SListBox* m_pQuestContentList[4]{};
 	SButton* m_pQuestMemo{};
-	int m_bWriteLog{};
-	SPanel* m_pGMsgPanel{};
-	SText* m_pGMsgText{};
-	SPanel* m_pGMsgListPanel{};
-	SPanel* m_pGMsgViewPanel{};
-	SPanel* m_pGMsgWritePanel{};
-	SListBox* m_pGMsgList{};
-	SListBox* m_pGMsgRContext{};
-	SListBox* m_pGMsgReplyList{};
-	SListBox* m_pGMsgWContext{};
-	SEditableText* m_pGMsgEditRelpy{};
-	SEditableText* m_pGMsgEditTitle{};
-	SText* m_pGMsgTitile{};
-	int m_nGMsgContentIndex{};
-	int m_nBoardNumber{};
-	unsigned short m_usBoardGuild{};
-	SButton* m_pBtnBoardModify{};
-	SButton* m_pBtnBoardDel{};
-	SButton* m_pBtnBoardSaveGM{};
-	SButton* m_pBtnSaveReply{};
-	SButton* m_pBtnWrite{};
 	SPanel* m_pPartyPanel{};
 	SButton* m_pPartyBtn{};
 	SPanel* m_pMiniMapDir{};
@@ -962,17 +796,12 @@ public:
 	SText* m_pMiniMapServerText{};
 	SPanel* m_pShopPanel{};
 	SPanel* m_pCargoPanel{};
-	SPanel* m_pCargoPanel1{};
 	SPanel* m_pSkillMPanel{};
 	SListBox* m_pSkillMDesc{};
 	SText* m_pSkillMSec1{};
 	SText* m_pSkillMSec2{};
 	SText* m_pSkillMSec3{};
 	SPanel* m_pTradePanel{};
-	SPanel* m_pQuizPanel{};
-	SText* m_pQuizCaption{};
-	SText* m_pQuizText[4]{};
-	unsigned int m_dwQuizStart{};
 	SPanel* m_pQuizBG{};
 	SMessagePanel* m_pInstanceQuestionPanel = nullptr; // Owned by the scene container.
 	instance_question::State m_instanceQuestion{};
@@ -988,24 +817,12 @@ public:
 	int m_premiumNellResult = -1;
 	SText* m_pQuizQuestion{};
 	SButton* m_pQuizButton[4]{};
-	SPanel* m_pRPSGamePanel{};
-	SButton* m_pRPSGameRock{};
-	SButton* m_pRPSGamePaper{};
-	SButton* m_pRPSGameScissor{};
 	SText* m_pEnchant[4]{};
-	SPanel* m_pAffectPanel{};
-	SButton* m_pAffect_Btn{};
-	SText* m_pAffect[32]{};
-	SText* m_pAffectL[32]{};
 	SPanel* m_pAffectIcon[32]{};
 	SPanel* m_pTargetAffectIcon[32]{};
 	SPanel* m_pPartyAffectIcon[13][32]{};
-	SText* m_pPartyAffectText{};
-	SButton* m_pPartyAutoButton{};
-	SText* m_pPartyAutoText{};
 	int m_bAutoParty{};
 	SText* m_pAffectDesc{};
-	SText* m_pAffectDescList[12]{};
 	SGridControl* m_pGridSkillBelt{};
 	SGridControl* m_pGridSkillBelt2{};
 	SGridControl* m_pGridSkillBelt3{};
@@ -1016,10 +833,7 @@ public:
 	SGridControl* m_pGridShop{};
 	SGridControl* m_pGridSkillMaster{};
 	SGridControl* m_pCargoGrid{};
-	SGridControl* m_pCargoGridList[3]{};
 	SGridControl* m_pGridInv{};
-	SGridControl* m_pGridInvList[4]{};
-	SGridControl* m_pQuicInvDelete{};
 	SGridControl* m_pGridHelm{};
 	SGridControl* m_pGridCoat{};
 	SGridControl* m_pGridPants{};
@@ -1035,52 +849,12 @@ public:
 	SGridControl* m_pGridCabuncle{};
 	SGridControl* m_pGridDRing{};
 	SGridControl* m_pGridMantua{};
-	SGridControl* m_pGridNewSlot1{};
-	SGridControl* m_pGridNewSlot2{};
 	SGridControl* m_pGridHellStore{};
 	MSG_MOVESTOP m_stMoveStop{};
-	SButton* m_pBTNCLOSEINVENT{};
-	SButton* m_pBTNgoldINVENT{};
-	SButton* m_btncloseskill{};
-	SButton* m_pSlotGuardaCarga[40]{};
-	SButton* m_pSlotSkill[47]{};
-	SButton* m_pSlotShop[40]{};
-	SButton* m_pSlotInventori[32]{};
-	SButton* m_pSlotSkillShop[24]{};
-	SButton* m_pSlotComp[33]{};
-	SButton* m_pSlotTrade[30]{};
-	SGridControl* m_pGridResultItem[35]{};
-	SPanel* m_pMixPanel2{};
-	SPanel* m_pMixPanel1{};
-	SPanel* m_pMixPanel[17]{};
-	SPanel* m_pSelectServerPanel{};
 	SPanel* m_pDropListPanel{};
-	SPanel* m_pPotalPanel11{};
-	SListBox* m_ListBoxPanel{};
-	SGridControl* m_GridPanel{};
 
-	SPanel* m_GridPanel1{};
-	SButton* m_pPanelSend{};
-	SButton* m_pbutonShop{};
-	SButton* m_pbutonDrop{};
-	SButton* m_pPanelDropClose{};
-	SText* m_pMixPanelTextDrop[11]{};
-	SButton* m_pbutonNewShop[13]{};
-
-	SPanel* m_pItemMixPanel45{};
-	SButton* m_pCompPanel[3]{};
-	SButton* m_pCompbuton{};
-	SButton* m_pCompbuton1{};
-	SText* m_pCompvalue{};
-	SText* m_pComptext{};
-	SText* m_pMixPanelText{};
-	SText* m_pMixPanelTextbuton{};
 	SPanel* m_pccmode{};
-	SText* m_pmsgskill{};
 
-
-	SPanel* m_pFlagDesc{};
-	SText* m_pFlagDescText[3]{};
 	SButton* m_pBtnPGTParty{};
 	SButton* m_pBtnPGTGuild{};
 	SButton* m_pBtnPGTTrade{};
@@ -1098,17 +872,8 @@ public:
 	SButton* m_pBtnPGTGIChief2{};
 	SButton* m_pBtnPGTGIChief3{};
 	SButton* m_pBtnGuildOnOff{};
-	SButton* m_pBtnMountRun{};
 	SPanel* m_pMiniPanel{};
 	SControl* m_pMainMenuSelector{};
-	SPanel* m_pShortSkillPanel{};
-	SButton* m_pShortSkill_Btn{};
-	SText* m_pShortSkill_Txt{};
-	SText* m_pEventText{};
-	SPanel* m_pEventPanel{};
-	char m_szEventTextTemp[4][128]{};
-	unsigned int m_dwEventStartTime{};
-	int m_nCurrEventTextIndex{};
 	SReelPanel* m_pReelPanel{};
 	SReelPanel* m_pReelPanel2{};
 	unsigned char m_cGambleType{};
@@ -1116,13 +881,8 @@ public:
 	int m_compositionRequestPanel{};
 	SPanel* m_pFireWorkPanel{};
 	SButton* m_pFireWorkButton[100]{};
-	SButton* m_pFireWorkOKButton{};
-	SButton* m_pFireWorkQuitButton{};
 	int m_nTotoNum{};
 	SPanel* m_pTotoPanel{};
-	SButton* m_pTotoSelect_Btn{};
-	SButton* m_pTotoBuy_Btn{};
-	SButton* m_pTotoQuit_Btn{};
 	SText* m_pTotoTime_Txt{};
 	SText* m_pTotoTeamA_Txt{};
 	SText* m_pTotoTeamB_Txt{};
@@ -1131,100 +891,39 @@ public:
 	SEditableText* m_pTotoNumber_Edit{};
 	MSG_BuyToto m_stToto{};
 	SPanel* m_pServerPanel{};
-	SPanel* m_pChannelPanel[3]{};
-	SPanel* m_pChannelPanelCenter[3]{};
-	SPanel* m_pChannelPanelBottom[3]{};
 	SListBox* m_pServerList{};
 	MSG_CNFRemoveServer m_stRemoveServer{};
 	int m_nServerMove{};
 	SPanel* m_pPotalPanel{};
-	SButton* m_pPotalPanelClose{};
 	SListBox* m_pPotalList{};
 	SText* m_pPotalText{};
 	SText* m_pPotalText1{};
 	SText* m_pPotalText2{};
 	SText* m_pPotalText3{};
-	char m_szAutoCaption[128]{};
-	char m_szAutoClass[128]{};
-	char m_szAutoFolder[128]{};
-	char m_szAutoProcess[128]{};
-	char m_szAutoFolder2[128]{};
-	stCam m_stCamPos[2]{};
-	unsigned int m_dwMoveCamTick{};
 	TMObject* m_pKhepraPortal{};
 	kefra_portal::ClientState m_kefraPortal{};
 	TMEffectBillBoard* m_pKhepraPortalEff1{};
 	TMEffectBillBoard* m_pKhepraPortalEff2{};
 	unsigned int m_dwKhepraDieTime{};
 	int m_nKhepraDieFlag{};
-	int m_nQuest12MaxMobs{};
-	SText* m_pQuestRemainTime{};
-	unsigned int m_dwQuestStartTime{};
 	int m_nCameraMode{};
-	int m_bCantAttk{};
-	unsigned int m_dwCantMoveTime{};
 	int m_bTeleportMsg{};
-	unsigned int m_dwLastSecProcessTime{};
-	int m_nGuildMarkCount{};
-	void* m_hInternetSession{};
-	unsigned int m_dwLastGetGuildmarkTime{};
 	int m_bIsDungeon{};
-	int m_nMouseRDownX{};
-	int m_nMouseRDownY{};
-	unsigned int m_dwDeleteURLTime{};
 	unsigned int m_dwSkillLastTime[248]{};
+	int m_pendingCastSkill{-1};
+	unsigned int m_pendingCastTarget{};
 	unsigned int m_dwAffectBlinkTime[32]{};
 	int m_nIsMP{};
 	int m_bShowExp{};
 	int m_bSkillBeltSwitch{};
-	bool m_bTempCastlewar{};
 	// Server weather and the BerialGuard darkness override (BerielAuraPolicy.h).
 	beriel_aura::WeatherOverride m_berielAura{};
-	SButton* m_pDailyQuestButton{};
-	SPanel* m_pGambleStore1{};
-	char m_stPass[16]{};
-	SGridControl* m_pitemPassGrid{};
 	unsigned short m_sShopTarget{};
 
-	//Arena Real
-	SPanel* m_pArenaGamePanel{};
-	SPanel* m_pArenaGameScorePanel{};
-
-	SText* m_pPvpDamage{};
-	SText* m_pPvpAc{};
-	SText* m_pPerfuDamage{};
-	SText* m_pAbsDamage{};
-	SText* m_pPrecision{};
-	SText* m_pParryRate{};
-	SText* m_pSaveMana{};
-	SText* m_pRegenHP{};
-	SText* m_pRegenMP{};
-	SText* m_pCriticalDamInc{};
-	SText* m_pAttackRange{};
-	SText* m_pSkillDelayDec{};
-	SText* m_pCriticalNew{};
-	SText* m_pAtkMagic{};
-	SText* m_pBonusEXP{};
-	SText* m_pBonusDROP{};
-	SText* m_pNickDROP[7]{};
-
-
 public:
-	static RECT m_rectWarning[7];
 	static int m_bPK;
 	static unsigned short m_usProgress;
 	static unsigned int m_dwCargoID;
 };
 
-static RECT rectTownInCastle = { 1036, 1700, 1088, 1774 };
-static RECT g_rectField[2] = { { 2048, 1792, 2688, 2304 }, { 1920, 1408, 2688, 2048 } };
-
-
-const static STRUCT_AIRMOVELIST g_pAirMoveList[5] =
-{
-  { 2112, 2051 },
-  { 2372, 2099 },
-  { 2220, 1714 },
-  { 2365, 2279 },
-  { 1826, 1771 }
-};
+inline constexpr RECT CastleTownBounds = { 1036, 1700, 1088, 1774 };

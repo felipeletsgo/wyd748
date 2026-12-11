@@ -1,4 +1,8 @@
 #include "pch.h"
+
+#include <algorithm>
+#include <climits>
+
 #include "QuestSubjectLevel.h"
 #include "FieldHelpControls.h"
 #include "UiLayout.h"
@@ -20,6 +24,7 @@
 #include "../../ui/GuildNameDirectory.h"
 #include "../../ui/CapePresentation748.h"
 #include "../../application/NativeSpecialSkills.h"
+#include "../../application/BoundedText.h"
 #include "../../application/SceneSafetyPolicy.h"
 #include "../../game/entities/HumanPacketPolicy.h"
 #include "TMLog.h"
@@ -67,14 +72,11 @@ void TMFieldScene::UpdateCompatScoreUI()
 	m_pMaxHPText = static_cast<SText*>(m_pControlContainer->FindControl(TMT_MAX_HP));
 	m_pMaxMPText = static_cast<SText*>(m_pControlContainer->FindControl(TMT_MAX_MP));
 	m_pMainCharName = static_cast<SText*>(m_pControlContainer->FindControl(TMT_MAIN_INFO2_NAME));
-	m_pMainInfo2_Name = m_pMainCharName;
 	m_pMainInfo2_Lv = static_cast<SText*>(m_pControlContainer->FindControl(TMT_MAIN_INFO2_LEVEL));
 	// FUN_00435b13 binds the six native compact-HUD texts at 1029..1040.
 	// IDs 5718..5720 belong to the imported 7.59 graph and overwrite unrelated
 	// children in FieldScene2.bin, which is why ATT/DEF appeared displaced.
-	m_pDamage = static_cast<SText*>(m_pControlContainer->FindControl(TMT_ATT));
 	m_pSkillDam = static_cast<SText*>(m_pControlContainer->FindControl(TMT_ATT_ENC));
-	m_pDefence = static_cast<SText*>(m_pControlContainer->FindControl(TMT_DEF));
 	m_pMoney1 = static_cast<SText*>(m_pControlContainer->FindControl(TMT_MONEY_TEXT));
 	// FieldScene2.bin 7.48 uses the native low ID for the skill-point value.
 	// 65600 belongs to the later graph and is absent here, leaving the label
@@ -168,7 +170,6 @@ void TMFieldScene::UpdateCompatScoreUI()
 	unsigned int skillDamageColor = 0;
 	if (m_pMyHuman && selectedSkill >= 0 && selectedSkill <= 103)
 	{
-		SetMyHumanMagic();
 		const int weather = SkillDamageWeather(g_nWeather,
 			static_cast<int>(m_pMyHuman->m_vecPosition.x) >> 7,
 			static_cast<int>(m_pMyHuman->m_vecPosition.y) >> 7);
@@ -425,9 +426,8 @@ void TMFieldScene::UpdateCompatScoreUI()
 			/ holdPointRange)
 		: 0;
 	char holdPointText[64]{};
-	const char* holdPointFormat = g_pMessageStringTable[304]
-		? g_pMessageStringTable[304] : "%12d / %d%%";
-	sprintf_s(holdPointText, holdPointFormat,
+	const char* holdPointFormat = ui_text::RowOr(g_pMessageStringTable, 304, "%12d / %d%%");
+	bounded_text::Format(holdPointText, holdPointFormat,
 		g_pObjectManager->m_nFakeExp, holdPointPercent);
 	if (auto pHoldPoint = static_cast<SText*>(m_pControlContainer->FindControl(TMT_CI_FAKEEXPPOINT)))
 	{
@@ -471,7 +471,6 @@ void TMFieldScene::UpdateCompatScoreUI()
 		sprintf_s(level, "%d", pMobData->CurrentScore.Level + 1);
 		m_pMainInfo2_Lv->SetText(level, 0);
 	}
-	m_Coin = pMobData->Coin;
 }
 
 void TMFieldScene::UpdateCompatLearnedSkillUI()
@@ -592,7 +591,6 @@ void TMFieldScene::InitializeRuntimeCounterTexts()
 		m_pControlContainer->AddItem(m_pRankTimeText);
 	}
 	m_bRankTimeOn = 0;
-	m_bInstanceRemainOn = 0;
 
 	char szTempLeft[128]{};
 	// The English 7.48 strdef keeps the native Korean entry 230 at a
@@ -610,24 +608,6 @@ void TMFieldScene::InitializeRuntimeCounterTexts()
 		m_pRemainText->SetPos((float)g_pDevice->m_dwScreenWidth - RenderDevice::UiPx(200.0f),
 			RenderDevice::UiPx(30.0f));
 		m_pControlContainer->AddItem(m_pRemainText);
-	}
-
-	m_pQuestRemainTime = new SText(-2, "", 0xDDFFFF33,
-		((float)g_pDevice->m_dwScreenWidth / RenderDevice::m_fUIScaleX) - 140.0f,
-		5.0f, 100.0f, 16.0f,
-		0, 0x77777777, 1, 0);
-	if (m_pQuestRemainTime)
-	{
-		m_pQuestRemainTime->m_Font.m_fSize = 1.0f;
-		m_pQuestRemainTime->SetVisible(1);
-		// FUN_00435b13 (UI mode 2): top-right corner, W-140 from 800 pixels up.
-		if (g_pDevice->m_dwScreenWidth < 800)
-			m_pQuestRemainTime->SetPos((float)g_pDevice->m_dwScreenWidth + RenderDevice::UiPx(35.0f),
-				RenderDevice::UiPx(5.0f));
-		else
-			m_pQuestRemainTime->SetPos((float)g_pDevice->m_dwScreenWidth - RenderDevice::UiPx(140.0f),
-				RenderDevice::UiPx(5.0f));
-		m_pControlContainer->AddItem(m_pQuestRemainTime);
 	}
 }
 
@@ -753,7 +733,6 @@ int TMFieldScene::InitializeCompatFieldScene()
 			// bind the complete resource-owned Help group before network packets can
 			// arrive; leaving only panel 864 bound caused SListBox::AddItem to run
 			// with a null this pointer while entering the world.
-			m_pHelpText = static_cast<SText*>(m_pControlContainer->FindControl(865));
 			m_pHelpButton[0] = static_cast<SButton*>(m_pControlContainer->FindControl(867));
 			m_pHelpList[0] = static_cast<SListBox*>(m_pControlContainer->FindControl(868));
 			m_pHelpButton[1] = static_cast<SButton*>(m_pControlContainer->FindControl(869));
@@ -812,7 +791,6 @@ int TMFieldScene::InitializeCompatFieldScene()
 		// Native FUN_00441823 owns the complete Quest group. Binding only button
 		// 315 left the 7.48 window without tabs, list callbacks or close lifecycle.
 		m_pQuestPanel = static_cast<SPanel*>(m_pControlContainer->FindControl(TMP_QUEST_PANEL));
-		m_pQuestQuitBtn = static_cast<SButton*>(m_pControlContainer->FindControl(TMB_QUEST_QUIT));
 		m_pQuestButton[0] = static_cast<SButton*>(m_pControlContainer->FindControl(TMB_QUEST_BUTTON));
 		m_pQuestButton[1] = static_cast<SButton*>(m_pControlContainer->FindControl(TMB_QUEST_BUTTON2));
 		m_pQuestButton[2] = static_cast<SButton*>(m_pControlContainer->FindControl(TMB_QUEST_BUTTON3));
@@ -853,19 +831,13 @@ int TMFieldScene::InitializeCompatFieldScene()
 		memset(m_pLevelQuest, 0, sizeof(m_pLevelQuest));
 		for (const auto& resource : quest_subject::kResources)
 			LoadMsgLevel(m_pLevelQuest, sizeof(m_pLevelQuest), resource.path, resource.type);
-		m_pNativeCCPhysicalBtn = static_cast<SButton*>(m_pControlContainer->FindControl(318));
-		m_pNativeCCMagicBtn = static_cast<SButton*>(m_pControlContainer->FindControl(319));
-		if (m_pNativeCCPhysicalBtn)
+		for (const int id : {318, 319})
 		{
-			m_pNativeCCPhysicalBtn->SetVisible(0);
-			m_pNativeCCPhysicalBtn->SetEnable(0);
-			m_pNativeCCPhysicalBtn = nullptr;
-		}
-		if (m_pNativeCCMagicBtn)
-		{
-			m_pNativeCCMagicBtn->SetVisible(0);
-			m_pNativeCCMagicBtn->SetEnable(0);
-			m_pNativeCCMagicBtn = nullptr;
+			if (auto* button = static_cast<SButton*>(m_pControlContainer->FindControl(id)))
+			{
+				button->SetVisible(0);
+				button->SetEnable(0);
+			}
 		}
 		// Ghidra FUN_00435b13 (0x00440a35..0x00440e60): the in-world channel
 		// selector is FieldScene2 panel 0x3000 with list 0x3001. The modern UI
@@ -1246,6 +1218,12 @@ int TMFieldScene::InitializeCompatFieldScene()
 		m_pBtnPGTGIChief1 = static_cast<SButton*>(m_pControlContainer->FindControl(TMB_PGT_GICHIEF1));
 		m_pBtnPGTGIChief2 = static_cast<SButton*>(m_pControlContainer->FindControl(TMB_PGT_GICHIEF2));
 		m_pBtnPGTGIChief3 = static_cast<SButton*>(m_pControlContainer->FindControl(TMB_PGT_GICHIEF3));
+		const auto* subLeaderCaption = ui_text::RowOr(g_UIString, ui_text::kGuildSubLeader, "Sub-leader");
+		for (auto* button : {m_pBtnPGTGIChief1, m_pBtnPGTGIChief2, m_pBtnPGTGIChief3})
+		{
+			if (button)
+				button->SetText(const_cast<char*>(subLeaderCaption));
+		}
 		if (m_pPGTPanel)
 		{
 			m_pPGTPanel->SetPos(
@@ -1337,11 +1315,6 @@ int TMFieldScene::InitializeCompatFieldScene()
 		// These are the original Character values consumed by FUN_004431e4. The
 		// imported initializer otherwise leaves only its 65xxx replacement aliases,
 		// which makes C.POINT and mastery values disappear in FieldScene2.bin.
-		m_pCIFakeExp = static_cast<SText*>(m_pControlContainer->FindControl(TMT_CI_FAKEEXPPOINT));
-		m_pCISpecial1 = static_cast<SText*>(m_pControlContainer->FindControl(TMT_CI_SPECIAL1));
-		m_pCISpecial2 = static_cast<SText*>(m_pControlContainer->FindControl(TMT_CI_SPECIAL2));
-		m_pCISpecial3 = static_cast<SText*>(m_pControlContainer->FindControl(TMT_CI_SPECIAL3));
-		m_pCISpecial4 = static_cast<SText*>(m_pControlContainer->FindControl(TMT_CI_SPECIAL4));
 		m_pKingDomFlag = static_cast<SPanel*>(m_pControlContainer->FindControl(TMP_KINGDOMFLAG));
 		if (m_pKingDomFlag)
 			m_pKingDomFlag->SetVisible(0);
@@ -1406,7 +1379,7 @@ int TMFieldScene::InitializeCompatFieldScene()
 	auto ground = std::make_unique<TMGround>();
 	if (!ground->LoadTileMap(szMapPath))
 	{
-		LOG_WRITELOG("Compat Field Scene: terrain load failed (%s)\\r\\n", szMapPath);
+		LOG_WRITELOG("Compat Field Scene: terrain load failed (%s)\r\n", szMapPath);
 		m_bCriticalError = 1;
 		return 0;
 	}
@@ -1417,7 +1390,7 @@ int TMFieldScene::InitializeCompatFieldScene()
 	auto objects = std::make_unique<TMObjectContainer>(m_pGround);
 	if (!objects->Load(szDataPath))
 	{
-		LOG_WRITELOG("Compat Field Scene: object data invalid (%s)\\r\\n", szDataPath);
+		LOG_WRITELOG("Compat Field Scene: object data invalid (%s)\r\n", szDataPath);
 		m_bCriticalError = 1;
 		m_pGround = nullptr;
 		return 0;
@@ -1462,7 +1435,7 @@ int TMFieldScene::InitializeCompatFieldScene()
 	m_pMyHuman = new TMHuman(this);
 	if (!m_pMyHuman)
 	{
-		LOG_WRITELOG("Compat Field Scene: player allocation failed\\r\\n");
+		LOG_WRITELOG("Compat Field Scene: player allocation failed\r\n");
 		m_bCriticalError = 1;
 		return 0;
 	}
@@ -1514,7 +1487,7 @@ int TMFieldScene::InitializeCompatFieldScene()
 	if (m_pSnow2 && m_pEffectContainer) m_pEffectContainer->AddChild(m_pSnow2);
 	UpdateWeatherEffects();
 
-	LOG_WRITELOG("Compat Field Scene: player %s at (%d,%d)\\r\\n", m_pMyHuman->m_szName,
+	LOG_WRITELOG("Compat Field Scene: player %s at (%d,%d)\r\n", m_pMyHuman->m_szName,
 		pMobData->HomeTownX, pMobData->HomeTownY);
 	// Populate the two legacy presentation adapters only after the character
 	// exists, because name/level and item icon construction depend on that state.
@@ -1704,8 +1677,10 @@ void TMFieldScene::PositionCompatGamblePanel()
 	// Native WYD 7.48 FUN_00435b13 positions root 6400 ten logical pixels to
 	// the right of the viewport center while preserving vertical centering.
 	m_pGambleStore->SetPos(
-		viewportCenterX - m_pGambleStore->m_nWidth * 0.5f + 10.0f,
+		viewportCenterX - m_pGambleStore->m_nWidth * 0.5f + RenderDevice::UiPx(10.0f),
 		viewportCenterY - m_pGambleStore->m_nHeight * 0.5f);
+	if (!m_pControlContainer)
+		return;
 	// Reserve separate bounds for localized BET/APOSTA and the seven-digit amount.
 	if (auto label = m_pControlContainer->FindControl(6409))
 	{
@@ -2004,7 +1979,7 @@ void TMFieldScene::SetVisibleCharInfo()
 	return;
 }
 
-void TMFieldScene::UpdateScoreUI(unsigned int unFlag)
+void TMFieldScene::UpdateScoreUI()
 {
 	// The 7.48 HUD has a different control graph.  Its dedicated projector
 	// updates the same authoritative score without dereferencing 7.59-only UI.
@@ -2041,7 +2016,7 @@ void TMFieldScene::UpdateScoreButtonRepeat(unsigned int dwServerTime)
 
 int TMFieldScene::LoadMsgText(SListBox* pListBox, const char* szFileName)
 {
-	if (!pListBox)
+	if (!pListBox || !szFileName)
 		return 0;
 
 	FILE* fp = nullptr;
@@ -2051,53 +2026,26 @@ int TMFieldScene::LoadMsgText(SListBox* pListBox, const char* szFileName)
 	if (!fp)
 		return 0;
 
-	char szCol[7]{};
-
 	char szTemp[256]{};
-	char szText[256]{};
-
-	unsigned int dwCol = 0;
-
-	for (int i = 0; i < 100 && fgets(szTemp, 256, fp); ++i)
+	for (int i = 0; i < 100 && fgets(szTemp, sizeof(szTemp), fp); ++i)
 	{
-		strncpy(szCol, szTemp, 6);
-		sscanf(szCol, "%x", &dwCol);
+		auto* body = message_text::LineBody(szTemp, 6);
+		if (!body)
+			continue;
 
-		auto szRet = strstr(szTemp, "\n");
-		if (szRet)
-			szRet[0] = 0;
+		char szCol[7]{};
+		memcpy(szCol, szTemp, 6);
+		unsigned int dwCol{};
+		if (sscanf_s(szCol, "%x", &dwCol) != 1)
+			continue;
 
-		if (szTemp[6] == ' ')
-		{
-			sprintf(szText, "%s", &szTemp[6]);
-			pListBox->AddItem(new SListBoxItem(szText, dwCol | 0xFF000000, 0.0f, 0.0f, 400.0f, 16.0f, 0, 0x77777777, 1u, 0));
-		}
+		pListBox->AddItem(new SListBoxItem(body, dwCol | 0xFF000000, 0.0f, 0.0f, 400.0f, 16.0f, 0, 0x77777777, 1u, 0));
 	}
 	if (pListBox->m_pScrollBar)
 		pListBox->m_pScrollBar->SetCurrentPos(0);
 
 	fclose(fp);
 	return 1;
-}
-
-void TMFieldScene::VisibleInputPass()
-{
-	auto pInputGoldPanel = (SControl*)m_pInputGoldPanel;
-	auto pText = (SText*)m_pControlContainer->FindControl(65888);
-	auto pEdit = (SEditableText*)m_pControlContainer->FindControl(65889);
-	if (pText && pEdit)
-	{
-		m_nCoinMsgType = 11;
-		pText->SetText(g_pMessageStringTable[405], 0);
-		m_pControlContainer->SetFocusedControl(pEdit);
-		pInputGoldPanel->SetVisible(1);
-
-		auto pInputBG2 = (SPanel*)m_pControlContainer->FindControl(574);
-		if (pInputBG2)
-			pInputBG2->SetVisible(1);
-
-		pEdit->m_nMaxStringLen = 12;
-	}
 }
 
 void TMFieldScene::UpdateCompatObservedAffects()
@@ -2195,7 +2143,6 @@ int TMFieldScene::Affect_Main(unsigned int dwServerTime)
 	{
 		SPanel* icon;
 		const char* name;
-		int index;
 		int seconds;
 		int nativeTime;
 		bool guard;
@@ -2227,8 +2174,9 @@ int TMFieldScene::Affect_Main(unsigned int dwServerTime)
 			continue;
 		}
 
-		const int secondsLeft = isGuard ? guardSeconds : nativeTime * 8
-			- static_cast<int>((dwServerTime - m_ownerAffectReceivedAt) / 1000);
+		const auto nativeSeconds = 8LL * nativeTime - (dwServerTime - m_ownerAffectReceivedAt) / 1000;
+		const int secondsLeft = isGuard ? guardSeconds
+			: static_cast<int>(std::clamp(nativeSeconds, static_cast<long long>(INT_MIN), static_cast<long long>(INT_MAX)));
 		pIcon->m_GCPanel.nTextureIndex = isGuard ? (guardIndex == 0 ? 3 : 27) : g_AffectSkillType[affectType];
 		pIcon->m_GCPanel.nLayer = 29;
 		pIcon->SetPos(pNativeAffectAnchor->m_nPosX + pNativeAffectAnchor->m_nWidth
@@ -2239,12 +2187,18 @@ int TMFieldScene::Affect_Main(unsigned int dwServerTime)
 		{
 			constexpr const char* guardNames[] = {"Asder", "Sophia"};
 			tooltip = {pIcon, isGuard ? guardNames[guardIndex] : g_pAffectTable[affectType],
-				affectIndex, secondsLeft, nativeTime, isGuard};
+				secondsLeft, nativeTime, isGuard};
 		}
 
 		if (isGuard)
 		{
 			pIcon->SetVisible(1);
+			continue;
+		}
+		if (nativeTime >= 10)
+		{
+			pIcon->SetVisible(1);
+			m_dwAffectBlinkTime[affectIndex] = 0;
 			continue;
 		}
 		if (!m_dwAffectBlinkTime[affectIndex] && secondsLeft <= 10 && secondsLeft > 1)
@@ -2253,17 +2207,13 @@ int TMFieldScene::Affect_Main(unsigned int dwServerTime)
 			pIcon->SetVisible(1);
 		else
 		{
-			const unsigned int blinkDelay = 3 * nativeTime * nativeTime + 200;
+			const long long ticks = nativeTime;
+			const auto blinkDelay = 3ULL * (ticks * ticks) + 200;
 			if (dwServerTime - m_dwAffectBlinkTime[affectIndex] >= blinkDelay)
 			{
 				pIcon->SetVisible(pIcon->m_bVisible == 0);
 				m_dwAffectBlinkTime[affectIndex] = dwServerTime;
 			}
-		}
-		if (nativeTime >= 10)
-		{
-			pIcon->SetVisible(1);
-			m_dwAffectBlinkTime[affectIndex] = 0;
 		}
 	}
 
@@ -2275,10 +2225,10 @@ int TMFieldScene::Affect_Main(unsigned int dwServerTime)
 			if (tooltip.guard)
 				sprintf_s(timeText, "%02d:%02d", tooltip.seconds / 60, tooltip.seconds % 60);
 			else
-				GetTimeString(timeText, tooltip.seconds, tooltip.nativeTime, tooltip.index);
+				GetTimeString(timeText, tooltip.seconds, tooltip.nativeTime);
 
 			char affectText[128]{};
-			sprintf_s(affectText, "%s : %s", tooltip.name, timeText);
+			bounded_text::Format(affectText, "%s : %s", tooltip.name, timeText);
 			// SText reuses the font mask while the caption stays the same.
 			m_pAffectDesc->SetText(affectText, 0);
 			m_pAffectDesc->SetPos(tooltip.icon->m_nPosX, tooltip.icon->m_nPosY + 40.0f);
@@ -2307,6 +2257,8 @@ int TMFieldScene::OpenNativeServerPanel()
 {
 	if (!m_pServerPanel)
 	{
+		if (!m_pMyHuman || !g_pSocketManager || !g_pTimerManager)
+			return 1;
 		m_dwLastSelServer = g_pTimerManager->GetServerTime();
 		MSG_SysQuit stParm{};
 		stParm.Header.ID = m_pMyHuman->m_dwID;
@@ -2315,15 +2267,19 @@ int TMFieldScene::OpenNativeServerPanel()
 		return 1;
 	}
 
+	if (!g_pObjectManager)
+		return 1;
 	if (m_pSystemPanel)
 		m_pSystemPanel->SetVisible(0);
-	if (auto button = static_cast<SButton*>(m_pControlContainer->FindControl(TMB_SYSTEM)))
-		button->SetSelected(0);
-	m_pMessagePanel->SetMessage(g_pMessageStringTable[23], 0);
-	m_pMessagePanel->SetVisible(1, 0);
+	if (m_pControlContainer)
+	{
+		if (auto button = static_cast<SButton*>(m_pControlContainer->FindControl(TMB_SYSTEM)))
+			button->SetSelected(0);
+	}
+	if (m_pMessagePanel)
+		m_pMessagePanel->SetVisible(0, 1);
 
 	const int currentGroup = g_pObjectManager->m_nServerGroupIndex;
-	m_pMessagePanel->SetVisible(0, 1);
 	if (!m_pServerList || currentGroup < 0 || currentGroup >= MAX_SERVERGROUP)
 		return 1;
 

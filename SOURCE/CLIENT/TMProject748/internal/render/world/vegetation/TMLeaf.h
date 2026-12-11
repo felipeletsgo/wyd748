@@ -30,9 +30,6 @@ public:
     // Invalida os recursos da skin mesh antes da perda do dispositivo.
     void InvalidateDeviceObjects() override;
 
-    // Encaminha a posicao recebida ao lifecycle comum de TMObject.
-    void InitPosition(float fX, float fY, float fZ) override;
-
 public:
     LOOK_INFO m_stLookInfo; // Aparencia usada para construir a skin mesh.
     SANC_INFO m_stSancInfo; // Refinamentos visuais usados pela skin mesh.

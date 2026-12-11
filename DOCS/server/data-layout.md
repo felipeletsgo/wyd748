@@ -40,14 +40,15 @@ SOURCE/SERVER/data/
 | | `teleports.ini` | `teleports` |
 | | `init_items.csv` (gates, doors, cannons, towers) | `init_items` |
 | `npcs/` | `<template>.json`, shared by both channels | `npcs` |
-| `spawns/` | `NPCGener.txt` (population of both channels) | `npcgener` |
-| | `NPCGenerTest.txt` (opt-in test population) | `-gener-extra` flag |
+| `spawns/` | `NPCGener.txt` (shared NPCs, allies, and world markers) | `npcgener` |
+| | `areas/index.txt` and `areas/<area>/NPCGener.txt` (shared public populations) | area index beside `NPCGener.txt` |
+| | `NPCGenerTest.txt`, `NPCGenerVisualQA.txt` (opt-in test populations) | `-gener-extra` flag |
 | | `instances/*.txt` (Carta, Coliseu, Cube, Hell Gate, Nightmare, Rune Track) | `instance_generators` |
 | | `events/RvR.txt` (inactive source groups; not loaded or packaged) | none until the event is implemented |
 | `content/` | `quests.json`, `quest_zones.json` | `quests`, `quest_zones` |
 | | `droprate.json`, `repliction.json`, `mounts.json`, `character_templates.json` | key of the same name |
 | | `volatiles.json`, `instances.json` | `volatiles`, `instances` |
-| | `boss/*.lua` (one encounter per file) | `boss` |
+| | `boss/*.lua` (one encounter per file) | `boss` (unset at launch) |
 | | `corrupted_crystal.json` ([Corrupted Crystal](operations.md)) | `-corrupted_crystal` flag |
 | | `language/en.txt`, `language/pt.txt` ([server messages](server-messages.md)) | `language_dir` |
 
@@ -60,6 +61,19 @@ Generator references inside `content/instances.json` are file names relative to
 `ColiseuN/M/A.txt` from the same directory.
 Instance expansion skips `#*` blocks when it loads a whole file.
 An explicit selection of a disabled block reports the file and label.
+
+Both channels load `NPCGener.txt` first. The server then reads `areas/index.txt`
+from the same directory and loads the listed areas in order. Add one area
+directory name per line. Blank lines and `#` comments are allowed. Use lowercase
+letters, numbers, and hyphens for area names. Each area contains an `NPCGener.txt`.
+The server assigns unique runtime indices across the base file and all areas.
+Bracketed source labels keep their original values. A missing listed area or
+duplicate name stops initialization. A single file can still run without an
+area index. Release packaging checks that every listed file is present.
+
+Use one descriptive comment per spawn group. Omit fields that match parser
+defaults. Before removing a duplicate public group, check quest drops and
+event ownership as well as the coordinates, route, and respawn settings.
 
 Each saved `ConfigID` identifies one validated room layout across named
 templates and default, item, and code rules. Aliases can share this ID when
@@ -94,14 +108,37 @@ consumers retain their existing capacity-based expansion when this mode is absen
 The first wave and later waves both search a generator's `StartRange` from its
 start position, with a four-tile minimum and the room bounds applied.
 
-Keep the RvR population outside the general file until its lifecycle exists.
+Keep the RvR combat population in `events/RvR.txt` until its lifecycle exists.
 RvR means Realm versus Realm: Hekalotia (red) against Akelonia (blue).
 Preserved RvR routes do not define a schedule or authorize automatic spawning.
+The RvR merchants and Cargo Keeper use the shared NPC file.
 
 `internal/npccontent` validates explicit template references after content loads.
 Missing references fail initialization with their content path. Display text and
 other metadata never select templates. See [live NPC management](../protocol/npc-definitions.md)
 for channel scopes and the PostgreSQL editing contract.
+
+## Launch population
+
+The shared generator files serve both channels. They exclude the 16 Korean boss
+and monster preview groups from Armia PvP. The four scripted world bosses are
+disabled in the launch profile. Their Lua files and NPC templates are available
+for later balance work.
+
+The shared generator omits the Premium Nell spawn at (2101, 2100).
+
+Kefra Hall has one public boss generator, group 3856 at (2372, 3932).
+The durable defeat state blocks spawning until the Tuesday 12:00 reset in
+the war timezone. See [Kefra passage](../protocol/kefra-portal.md#mechanic-and-authority).
+
+The launch population uses one copy of the Hazling group at (964, 3786) and
+one copy of the identical GargulaFogo group at (3560, 3622). Eight other
+identical pairs drop items required by quests and keep their population.
+
+Use `-gener-extra data/spawns/NPCGenerTest.txt` for the optional Armia shops and
+test service NPCs. The file contains the 50 groups moved from the main
+population and the seven existing equipment shops. The launch profile leaves the
+overlay off. `NPCGenerVisualQA.txt` remains available for dedicated visual tests.
 
 ## Guard summon letters
 
@@ -116,16 +153,23 @@ This behavior is a `MODERNIZACAO_COMPATIVEL` that uses the current item and comb
 `MODERNIZACAO_COMPATIVEL`. The server uses the existing NPC interaction and
 inventory packets. Both channels load the quests and Unicornio spawn.
 
+- Mortals below displayed level 35 revive at the Training Camp birth point
+  `(2112, 2042)` on Restart. The server selects a nearby free tile if needed.
+  At level 35, revival uses the existing city or guild return point. The
+  training return preserves the bound city and uses the existing revive save.
 - Trainer II sets the equipped weapon to +6. Staffs receive 24 magic.
   Other weapons receive 54 damage. A stronger bonus of the same type stays
   in place. The quest leaves weapons above +6 alone.
+- Trainer III refines eligible equipment to +6. It skips fairies, premium
+  horses and equipment that the refinement rules protect.
 - The Trainer Leader consumes Orc Emblem (524) and grants the Lovers' Amulet
   (1738) once per character. The existing completion mark covers repeat clicks
   and already completed characters. The quest keeps its level and evolution gates.
 - Unicornio stands at (2110, 2083) near the entrance. Equip a supported +6 weapon
   and leave one visible inventory slot free. The replacement keeps +6, the
-  item identity, and its additional effects. It goes to inventory so that
-  the player can equip it when the normal requirements are met.
+  item identity and its additional effects. It goes to inventory. The seven
+  Sephira rewards have zero level and attribute requirements. Class and
+  equipment slots follow their existing catalog rules.
 
 The exchange table is `rewards.weaponExchange` in `content/quests.json`.
 The listed Galford weapons map by family. The Ash Bow also maps to Skull Bow.
@@ -150,6 +194,10 @@ eligible loot while equipped and active. Registration inserts the account
 and its starter Cargo together. The unique account key prevents repeated
 delivery, including concurrent registrations. Character creation and
 deletion do not grant rewards. Existing accounts keep their current Cargo.
+
+At character entry, the server removes invalid refinement from existing
+fairies and premium horses through the same durable account write. Their
+item UIDs, binding and lifetimes stay with the original items.
 
 ```json
 [

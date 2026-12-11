@@ -7,10 +7,9 @@
 // values are projected from the authoritative Carry and score snapshots.
 namespace native_score_hud {
 
-// FUN_004431e4 walks the 9x7 Carry and totals what the Q, W and E shortcuts
-// can consume. Stackable potions add their EF_AMOUNT value (zero when absent);
-// the basic 400..404/415 and 405..409 potions count one per cell; any other
-// ability-38 == 230 item adds its amount, or one when it has none.
+// FUN_004431e4 walks the 9x7 Carry for the Q, W and E shortcut counters.
+// The basic potion families can also stack in WYD-Go. Use their amount
+// when present and count an unstacked potion as one.
 struct QuickPotionCounts
 {
     int hp = 0;
@@ -35,12 +34,13 @@ inline void AddCarryCell(QuickPotionCounts& counts, int index, int amount, int a
         counts.hp += amount;
     if (IsStackedMpPotion(index))
         counts.mp += amount;
+    const int units = amount > 0 ? amount : 1;
     if ((index >= 400 && index <= 404) || index == 415)
-        ++counts.hp;
+        counts.hp += units;
     else if (index >= 405 && index <= 409)
-        ++counts.mp;
+        counts.mp += units;
     else if (ability38 == 230)
-        counts.special += amount == 0 ? 1 : amount;
+        counts.special += units;
 }
 
 // While the local character is in the cancel state (TMHuman::m_cCancel == 1)

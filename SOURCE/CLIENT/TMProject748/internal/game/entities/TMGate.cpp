@@ -11,18 +11,30 @@
 #include "../../render/d3d11/FrameRenderer11.h"
 
 TMGate::TMGate()
-	: TMItem()
+	: TMItem(),
+	m_fOpenAngle(0.0f), m_eState(EGATE_STATE::EGATE_CLOSED), m_dwLastSetTime(0),
+	m_fWidth(1.2f), m_sAuth(0), m_sType(0),
+	m_StdMinus(0.0f), m_StdPlus(2.0f), m_RotMinus(0.0f), m_RotPlus(2.0f)
 {
-	m_sType = 0;
-	m_sAuth = 0;
-	m_pEffectSpecial = 0;
 	m_stItem = {};
 }
 
 TMGate::~TMGate()
 {
-	if (m_pEffectSpecial)
-		g_pObjectManager->DeleteObject(m_pEffectSpecial);
+    RetireGateGlow();
+}
+
+void TMGate::RetireGateGlow()
+{
+    if (!m_pGateGlow)
+        return;
+
+    m_pGateGlow->m_pOwner = nullptr;
+    if (g_pObjectManager)
+        g_pObjectManager->DeleteObject(m_pGateGlow);
+    else
+        SAFE_DELETE(m_pGateGlow);
+    m_pGateGlow = nullptr;
 }
 
 void TMGate::InitGate(STRUCT_ITEM stItem)
@@ -38,6 +50,7 @@ void TMGate::InitGate(STRUCT_ITEM stItem)
     // Check the new item, not the previous m_stItem; 6500 is past the catalog.
     if (human_equipment::IsCatalogIndex(stItem.sIndex))
     {
+        RetireGateGlow();
         m_sItemIndex = stItem.sIndex;
         m_nLeftIndex = g_pItemList[m_sItemIndex].nIndexMesh;
         m_nRightIndex = g_pItemList[m_sItemIndex].nIndexMesh;
@@ -74,29 +87,26 @@ void TMGate::InitGate(STRUCT_ITEM stItem)
             m_StdPlus = 1.0f;
             m_RotMinus = 1.0f;
             m_RotPlus = 1.0f;
-            if (m_pEffectSpecial)
-            {
-                g_pObjectManager->DeleteObject(m_pEffectSpecial);
-                m_pEffectSpecial = nullptr;
-            }
+            auto* effectContainer = g_pCurrentScene ? g_pCurrentScene->m_pEffectContainer : nullptr;
+            if (!effectContainer)
+                break;
 
-            m_pEffectSpecial = new TMEffectBillBoard2(2, 0, 1.8f, 1.8f, 1.8f, 0.0f, 0);
-            if (m_pEffectSpecial)
+            m_pGateGlow = new TMEffectBillBoard2(2, 0, 1.8f, 1.8f, 1.8f, 0.0f, 0);
+            if (m_pGateGlow)
             {
-                m_pEffectSpecial->m_pOwner = this;
-                m_pEffectSpecial->m_bSlope = 0;
-                m_pEffectSpecial->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
-                m_pEffectSpecial->m_nFade = 2;
-                m_pEffectSpecial->m_fLocalHeight = 0.3f;
+                m_pGateGlow->m_pOwner = this;
+                m_pGateGlow->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
+                m_pGateGlow->m_nFade = 2;
+                m_pGateGlow->m_fLocalHeight = 0.3f;
                 if (m_nRightIndex == 989)
-                    m_pEffectSpecial->SetColor(0xFF004488);
+                    m_pGateGlow->SetColor(0xFF004488);
                 if (m_nRightIndex == 990)
-                    m_pEffectSpecial->SetColor(0xFF666600);
+                    m_pGateGlow->SetColor(0xFF666600);
                 if (m_nRightIndex == 991)
-                    m_pEffectSpecial->SetColor(0xFF008800);
+                    m_pGateGlow->SetColor(0xFF008800);
                 if (m_nRightIndex == 992)
-                    m_pEffectSpecial->SetColor(0xFF880000);
-                g_pCurrentScene->m_pEffectContainer->AddChild(m_pEffectSpecial);
+                    m_pGateGlow->SetColor(0xFF880000);
+                effectContainer->AddChild(m_pGateGlow);
             }
         }
         break;
@@ -228,8 +238,8 @@ int TMGate::Render()
                 fDetail = 0.0f;
                 fDetail2 = -1.2f;
                 fHeight = (float)(m_fHeight - m_fOpenAngle) - 0.89999998f;
-                if (m_pEffectSpecial)
-                    m_pEffectSpecial->m_fLocalHeight = -m_fOpenAngle + 0.2f;
+                if (m_pGateGlow)
+                    m_pGateGlow->m_fLocalHeight = -m_fOpenAngle + 0.2f;
             }
             else if (m_nRightIndex == 2784)
                 return 1;
@@ -298,7 +308,8 @@ int TMGate::FrameMove(unsigned int dwServerTime)
     if (!m_sAuth && m_stItem.sIndex > 0)
     {
         int nMaskIndex = BASE_GetItemAbility(&m_stItem, 34);
-        BASE_UpdateItem2(nMaskIndex, 2, 2, (int)m_vecPosition.x, (int)m_vecPosition.y, (char*)g_pCurrentScene->m_HeightMapData, (int)(m_fAngle / WydToRadian(90)), 126);
+        BASE_UpdateItem2(nMaskIndex, (int)m_vecPosition.x, (int)m_vecPosition.y,
+            (char*)g_pCurrentScene->m_HeightMapData, (int)(m_fAngle / WydToRadian(90)), 126);
     }
     constexpr unsigned int transitionMs = 1000;
     if (m_eState == EGATE_STATE::EGATE_CLOSED || m_eState == EGATE_STATE::EGATE_LOCKED)
@@ -392,16 +403,15 @@ int TMGate::IsMouseOver()
 
     WydVECTOR3 vPickRayDir;
     WydVECTOR3 vPickRayOrig;
-    g_pDevice->GetPickRayVector(&vPickRayOrig, &vPickRayDir);
-    auto vecCam = g_pObjectManager->m_pCamera->m_cameraPos;
+    if (!g_pCurrentScene || !g_pDevice || !g_pDevice->GetPickRayVector(vPickRayOrig, vPickRayDir))
+    {
+        ClearMouseOver();
+        return 0;
+    }
     auto pOldOverItem = g_pCurrentScene->m_pMouseOverItem;
     auto pFocusedObject = g_pCurrentScene->m_pMyHuman;
-    float HeightPlus = 2.0f;
-    float PosXPlus = 0.0f;
-    if (m_nRightIndex == 1749)
-        HeightPlus = 6.0f;
-    else if (m_nRightIndex == 2784)
-        PosXPlus = 1.3f;
+    const float HeightPlus = 2.0f;
+    const float PosXPlus = m_nRightIndex == 2784 ? 1.3f : 0.0f;
 
     bool bMouseOver = false;
     int tAngle = (int)(m_fAngle / WydToRadian(90));

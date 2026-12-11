@@ -74,6 +74,22 @@ func TestTrainingCampInstalledQuests(t *testing.T) {
 		t.Fatal("a repeated exchange must preserve the emblem and explain completion")
 	}
 
+	t.Run("Trainer III skips fairies and premium horses", func(t *testing.T) {
+		trainer := w.questsByNPC["treinador_iii"]
+		p.Char.Inv[0] = model.Item{Index: 453}
+		p.Char.Equip[6] = model.Item{Index: 816}
+		fairy := model.Item{Index: 3915, Eff: [6]byte{model.EffectNoTrade, 1}}
+		horse := model.Item{Index: 3980}
+		p.Char.Equip[fairySlot], p.Char.Equip[mountSlot] = fairy, horse
+		w.executeQuest(p.Session, p, &Mob{}, trainer)
+		if itemSanc(p.Char.Equip[6]) != 6 || !questCompleted(p.Char, 16) {
+			t.Fatal("Trainer III did not refine the weapon and complete the quest")
+		}
+		if p.Char.Equip[fairySlot] != fairy || p.Char.Equip[mountSlot] != horse {
+			t.Fatal("Trainer III modified the fairy or premium horse")
+		}
+	})
+
 	groups, err := data.LoadChannelNPCGener(filepath.Join(root, "spawns", "NPCGener.txt"))
 	if err != nil {
 		t.Fatal(err)
@@ -101,6 +117,17 @@ func TestTrainingCampInstalledQuests(t *testing.T) {
 		t.Fatalf("Unicornio did not spawn at the installed coordinates: %v", w.mobs)
 	}
 	request := useNPCPacket(w.mobs[0].ID)
+	checked := make(map[uint16]bool)
+	for _, target := range w.questsByNPC["unicornio"].Rewards.WeaponExchange {
+		if checked[target] {
+			continue
+		}
+		checked[target] = true
+		def := w.items[target]
+		if def.ReqLevel != 0 || def.ReqStr != 0 || def.ReqInt != 0 || def.ReqDex != 0 || def.ReqCon != 0 {
+			t.Errorf("Sephira exchange output %d still has stat requirements", target)
+		}
+	}
 	for _, index := range []uint16{816, 923} {
 		p.Char.Inv = [64]model.Item{}
 		input := model.Item{Index: index, UID: "training-weapon", Eff: [6]byte{43, 6, 2, 54}}

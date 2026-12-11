@@ -27,35 +27,22 @@ TMFloat::~TMFloat()
 
 int TMFloat::InitObject()
 {
-    if (!m_pSkinMesh && m_dwObjType == 3)
-    {
-        m_pSkinMesh = new TMSkinMesh(&m_stLookInfo, &m_stSancInfo, m_nSkinMeshType, 0, 0, 0, 0, 0);
-        if (!m_pSkinMesh)
-            return 1;
+    if (m_dwObjType == 3 && !m_pSkinMesh)
+        RestoreDeviceObjects();
 
-        m_pSkinMesh->RestoreDeviceObjects();
-        m_pSkinMesh->m_vScale.x = 1.5f;
-        m_pSkinMesh->m_vScale.y = 1.5f;
-        m_pSkinMesh->m_vScale.z = 1.5f;
-        m_pSkinMesh->m_dwFPS = 80;
-        m_pSkinMesh->m_dwStartOffset = g_pTimerManager->GetServerTime() - 300 * (rand() % 10);
-    }
-    else if (m_dwObjType == 5)
+    if (m_dwObjType == 5 && !m_pBillBoard)
     {
-        m_pBillBoard = new TMEffectBillBoard2(90, 0, 1.0f, 1.0f, 1.0f, 0.0005f, 0);;
-        if (!m_pBillBoard)
-            return 1;
+        m_pBillBoard = new TMEffectBillBoard2(90, 0, 1.0f, 1.0f, 1.0f, 0.0005f, 0);
         m_pBillBoard->m_efAlphaType = EEFFECT_ALPHATYPE::EF_DEFAULT;
     }
-    for (int i = 0; i < 1; ++i)
+    if (!m_pWaterEffect[0])
     {
-        m_pWaterEffect[i] = new TMEffectBillBoard2(10, 0, 0.5f, 0.5f, 0.5f, 0.001f, 0);;
-        if (!m_pWaterEffect[i])
-            return 1;
-        m_pWaterEffect[i]->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
+        m_pWaterEffect[0] = new TMEffectBillBoard2(10, 0, 0.5f, 0.5f, 0.5f, 0.001f, 0);
+        m_pWaterEffect[0]->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
     }
 
-    SetEffectContainer(g_pCurrentScene->m_pEffectContainer);
+    if (g_pCurrentScene)
+        SetEffectContainer(g_pCurrentScene->m_pEffectContainer);
     return 1;
 }
 
@@ -82,25 +69,12 @@ int TMFloat::Render()
     if (m_pSkinMesh && m_bVisible == 1)
     {
         const ScopedSkinRenderState drawState(g_pDevice->m_dwRenderStateList);
-        if (g_pDevice->m_iVGAID == 1)
-        {
-            if (g_pDevice->m_dwBitCount == 32)
-                g_pDevice->SetRenderState(D3DRS_ALPHAREF, 0xFF000000);
-            else
-                g_pDevice->SetRenderState(D3DRS_ALPHAREF, 0xF000u);
-        }
-        else if (g_pDevice->m_dwBitCount == 32)
-            g_pDevice->SetRenderState(D3DRS_ALPHAREF, 0xDDu);
-        else
-            g_pDevice->SetRenderState(D3DRS_ALPHAREF, 0xDu);
-
         g_pDevice->SetRenderState(D3DRS_ALPHABLENDENABLE, 1u);
         g_pDevice->SetRenderState(D3DRS_DESTBLEND, 6u);
         g_pDevice->SetRenderState(D3DRS_ZWRITEENABLE, 1u);
         g_pDevice->SetRenderState(D3DRS_SRCBLEND, 5u);
         g_pDevice->SetRenderState(D3DRS_ALPHAFUNC, 8u);
         g_pDevice->SetRenderState(D3DRS_ALPHATESTENABLE, 0);
-        g_pDevice->SetRenderState(D3DRS_FOGVERTEXMODE, 3u);
         g_pDevice->SetRenderState(D3DRS_FOGENABLE, g_pDevice->m_bFog);
         m_pSkinMesh->Render(0.0f, 1.0f, 0.0f);
     }
@@ -149,26 +123,30 @@ int TMFloat::FrameMove(unsigned int dwServerTime)
             }
         }
     }
-    if (dwServerTime - m_dwWaterTime > 500)
+    if (auto* water = m_pWaterEffect[0]; water && dwServerTime - m_dwWaterTime > 500u)
     {
-        for (int i = 0; i < 1; ++i)
-        {
-            m_pWaterEffect[i]->m_vecPosition.x = m_vecPosition.x;
-            m_pWaterEffect[i]->m_vecPosition.z = m_vecPosition.y;
-            m_pWaterEffect[i]->m_vecPosition.y = m_fHeight - 0.1f;
-        }
+        water->m_vecPosition = { m_vecPosition.x, m_fHeight - 0.1f, m_vecPosition.y };
+        m_dwWaterTime = dwServerTime;
     }
     return 1;
 }
 
 void TMFloat::RestoreDeviceObjects()
 {
-    if (m_dwObjType == 3)
-    {
-        if (!m_pSkinMesh)
-            m_pSkinMesh = new TMSkinMesh(&m_stLookInfo, &m_stSancInfo, m_nSkinMeshType, 0, 0, 0, 0, 0);
+    if (m_dwObjType != 3)
+        return;
 
-        m_pSkinMesh->RestoreDeviceObjects();
+    const bool createSkin = !m_pSkinMesh;
+    if (createSkin)
+        m_pSkinMesh = new TMSkinMesh(&m_stLookInfo, &m_stSancInfo, m_nSkinMeshType, 0, 0, 0, 0, 0);
+
+    m_pSkinMesh->RestoreDeviceObjects();
+    if (createSkin)
+    {
+        m_pSkinMesh->m_vScale = { 1.5f, 1.5f, 1.5f };
+        m_pSkinMesh->m_dwFPS = 80;
+        if (g_pTimerManager)
+            m_pSkinMesh->m_dwStartOffset = g_pTimerManager->GetServerTime() - 300 * (rand() % 10);
     }
 }
 
@@ -181,6 +159,8 @@ void TMFloat::InvalidateDeviceObjects()
 void TMFloat::InitPosition(float fX, float fY, float fZ)
 {
     TMObject::InitPosition(fX, fY, fZ);
+    if (m_pWaterEffect[0])
+        m_pWaterEffect[0]->m_vecPosition = { fX, fY - 0.1f, fZ };
     if (m_pBillBoard)
     {
         m_pBillBoard->m_vecPosition.x = fX;

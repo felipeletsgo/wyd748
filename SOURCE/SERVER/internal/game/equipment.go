@@ -89,12 +89,12 @@ func setItemSanc(item *model.Item, level int) bool {
 	return false
 }
 
-// refinementLocked rejects generic powder refinement for costumes, fairies,
-// and Master capes. Master capes retain their dedicated Odin composition.
+// refinementLocked protects costumes, fairies, premium horses, and Master
+// capes from generic refinement. Master capes retain their Odin composition.
 // Fairy Water keeps its own fixed-target rule for Naiad/Grewpain.
 func refinementLocked(def model.ItemDef) bool {
 	tier, cape := model.KingdomCapeTierOf(def.Index)
-	return model.IsCostumeDef(def) || def.Pos&(1<<model.FamiliarSlot) != 0 ||
+	return model.IsCostumeDef(def) || def.Pos&(1<<model.FamiliarSlot) != 0 || hasNativeHorseBinding(def) ||
 		cape && tier == model.CapeTierMaster
 }
 

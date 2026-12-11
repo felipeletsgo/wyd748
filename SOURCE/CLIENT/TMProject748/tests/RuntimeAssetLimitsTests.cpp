@@ -17,6 +17,7 @@
 #pragma warning(push)
 #pragma warning(disable: 4201)
 #include "../internal/core/BasedefStructs.h"
+#include "../internal/core/Structures.h"
 #pragma warning(pop)
 #include <vector>
 #include <memory>
@@ -121,16 +122,26 @@ int RunRuntimeAssetLimitsTests(int& checks)
         check(created, "create a skill table fixture file");
         if (created) {
             const auto file = std::filesystem::path(temporaryPath);
-            const auto loadFixture = [&](const std::string& data) {
+            const auto writeFixture = [&](const std::string& data) {
                 std::ofstream output(file, std::ios::binary | std::ios::trunc);
                 output.write(data.data(), data.size());
                 output.close();
-                return output && WYD748_LoadSkillData(file.string().c_str(), decoded.data(), decoded.size());
+                return static_cast<bool>(output);
+            };
+            const auto loadFixture = [&](const std::string& data) {
+                return writeFixture(data) && WYD748_LoadSkillData(file.string().c_str(), decoded.data(), decoded.size());
             };
             const std::string stamp("\x29\0\0\0", 4);
             check(loadFixture(payload + stamp) &&
                 std::memcmp(baseline.data(), decoded.data(), sizeof(baseline)) == 0,
                 "the 7.48 stamp does not change any decoded skills");
+            check(!loadFixture(payload.substr(0, payload.size() - 1)) &&
+                std::memcmp(baseline.data(), decoded.data(), sizeof(baseline)) == 0,
+                "a partial skill row leaves the previous skill table intact");
+            auto smallSkillTable = baseline[1];
+            check(!WYD748_LoadSkillData(skills.string().c_str(), &smallSkillTable, 1) &&
+                smallSkillTable.SkillPoint == baseline[1].SkillPoint,
+                "an undersized destination leaves the previous skill row intact");
             if (payload.size() == 104 * 96) {
                 std::string modern;
                 for (std::size_t row = 0; row < 96; ++row) {
@@ -151,6 +162,11 @@ int RunRuntimeAssetLimitsTests(int& checks)
             check(output && WYD748_LoadTextureList(file.string().c_str(), nullptr, effectRows.data(), effectRows.size()) &&
                 std::strcmp(effectRows[1].szFileName, "Effect\\demo.wys") == 0 && effectRows[1].cAlpha == 'N',
                 "an empty first row preserves compact effect texture indices");
+            auto smallTextureTable = effectRows[1];
+            check(!WYD748_LoadTextureList(file.string().c_str(), nullptr, &smallTextureTable, 1) &&
+                std::strcmp(smallTextureTable.szFileName, "Effect\\demo.wys") == 0 &&
+                smallTextureTable.cAlpha == 'N',
+                "a compact table wider than its destination leaves the previous row intact");
             std::string wideEffects(600 * 528, '\0');
             wideEffects.replace(528, 15, "Effect\\demo.wys");
             wideEffects.replace(599 * 528, 15, "Effect\\last.wys");
@@ -163,9 +179,36 @@ int RunRuntimeAssetLimitsTests(int& checks)
                 std::strcmp(effectRows[1].szFileName, "Effect\\demo.wys") == 0 && effectRows[1].cAlpha == 'N' &&
                 std::strcmp(effectRows[599].szFileName, "Effect\\last.wys") == 0 && effectRows[599].cAlpha == 'C',
                 "the 600-row table retains old and expanded effect IDs");
+
+            const ResourceDef record{"test control", 402};
+            const std::string row(reinterpret_cast<const char*>(&record), sizeof(record));
+            ResourceDef controls[2]{{"old control", 12}, {"unused control", 16}};
+            const auto loadResources = [&](const std::string& data) {
+                return writeFixture(data) && WYD748_LoadResourceList(file.string().c_str(), controls, std::size(controls));
+            };
+            check(!loadResources(row + row.substr(0, 10)) && controls[0].nNumber == 12 && controls[1].nNumber == 16,
+                "a partial resource row leaves the previous table intact");
+            check(!loadResources(row + row + row) && controls[0].nNumber == 12 && controls[1].nNumber == 16,
+                "too many resource rows leave the previous table intact");
+            const auto unterminated = std::string(sizeof(record.szString), 'n') + row.substr(sizeof(record.szString));
+            check(!loadResources(row + unterminated) && controls[0].nNumber == 12 && controls[1].nNumber == 16,
+                "an unterminated resource name prevents publication of every row");
+            check(loadResources(row) && std::strcmp(controls[0].szString, record.szString) == 0 &&
+                controls[0].nNumber == record.nNumber && !controls[1].szString[0] && !controls[1].nNumber,
+                "a complete resource table preserves names and IDs and clears its unused rows");
             std::filesystem::remove(file);
         }
     }
+
+    const auto resourceFile = FindRuntimeFile("UI/RC.bin");
+    std::ifstream resourceInput(resourceFile, std::ios::binary);
+    const std::string resourceBytes((std::istreambuf_iterator<char>(resourceInput)), {});
+    std::vector<ResourceDef> resources(2560);
+    check(resourceBytes.size() == 2048 * sizeof(ResourceDef) &&
+        WYD748_LoadResourceList(resourceFile.string().c_str(), resources.data(), resources.size()) &&
+        std::memcmp(resources.data(), resourceBytes.data(), resourceBytes.size()) == 0 &&
+        !resources[2048].szString[0] && !resources[2048].nNumber,
+        "the shipped resource table preserves its 2048 rows in the 2560-row destination");
 
     const auto objectMask = FindRuntimeFile("object.bin");
     check(FileSize(objectMask) ==

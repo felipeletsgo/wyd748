@@ -4,7 +4,7 @@ title: Recuperação de entidade ausente por 0x369
 subsystem: world-visibility
 status: CONTRACT
 native_sha256: 8AA2F918844BCE3AFE21F1204F69757A443E32EB2F2F616936B1D9BFE215F593
-updated: 2026-09-06
+updated: 2026-12-09
 ---
 
 # Recuperação de entidade ausente por 0x369
@@ -180,3 +180,24 @@ reparar perda local, próprio ID e isolamento de instância.
   Release instalado com SHA-256
   `E6772EA2C4E2A5449AB0B8E9CC46735D12903B66D7CE2680A3F98C88876DCC7`.
 - Client real: não executado; não `CLIENT_TESTED`.
+
+## Attack recovery selector, 2026-12-09
+
+The inspected Portuguese PE is `references/client748/WYD 7.48 PORTUGUES/WYD.exe`,
+SHA-256 `1FA945EB589B6CD8B2E1EA1D1B1AE83E5BDE66B5251344B4AC98B025489125C1`.
+It has separate addresses from the Ghidra corpus identified in the header.
+Inspect `0x4870A4–0x4871DD` with `objdump -d -M intel`.
+
+At `0x487107–0x487121` the native loop compares each target ID with
+the local actor ID. The matched target jumps to request construction.
+Without a match, the signed skill at offset 24 must pass both
+`> 55` and `> 63` at `0x487125–0x48714B`. The first comparison is
+redundant. The request stores the attacker WORD from offset 12 as
+the absent entity ID and sends 16 bytes at `0x4871BE–0x4871DA`.
+
+B04a#10 proposed replacing the second comparison with `<= 63`. The
+inspected binary contradicts that proposal. The current implementation
+keeps the equivalent predicate and the existing hit processing after
+recovery. The server still checks visibility and gameplay space.
+The isolated comparison covers the predicate. In-game recovery remains
+pending.

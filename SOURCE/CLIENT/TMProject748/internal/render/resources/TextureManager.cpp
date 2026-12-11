@@ -19,6 +19,7 @@ int TextureManager::DYNAMIC_TEXTURE_WIDTH = 256;
 int TextureManager::DYNAMIC_TEXTURE_HEIGHT = 256;
 
 TextureManager::TextureManager()
+	: m_stUITextureList{}, m_stEffectTextureList{}, m_stModelTextureList{}, m_stEnvTextureList{}
 {
 	if (g_pTextureManager != nullptr)
 		throw std::exception("TextureManager already initialized");
@@ -30,42 +31,17 @@ TextureManager::TextureManager()
 	m_szTGAHeader[16] = 46;
 	m_szTGAHeader[17] = 0;
 
-	for (int nIndex = 0; nIndex < MAX_UI_TEXTURE; ++nIndex)
-	{
-		m_stUITextureList[nIndex].szFileName[0] = '\0';
-		//sprintf(m_stUITextureList[nIndex].szFileName, "\0");
-
-		m_stUITextureList[nIndex].cAlpha = 78;
-		m_stUITextureList[nIndex].dwLastUsedTime = 0;
-		m_stUITextureList[nIndex].dwShowTime = 0;
-
-	}
-
 	memset(m_UITextureSetList, 0, sizeof(m_UITextureSetList));
-	for (int nIndex = 0; nIndex < MAX_EFFECT_TEXTURE; ++nIndex)
-	{
-
-		sprintf(m_stEffectTextureList[nIndex].szFileName, "\0");
-		m_stEffectTextureList[nIndex].cAlpha = 78;
-	}
-
-	for (int nIndex = 0; nIndex < MAX_MODEL_TEXTURE; ++nIndex)
-	{
-
-		sprintf(m_stModelTextureList[nIndex].szFileName, "\0");
-		m_stModelTextureList[nIndex].cAlpha = 78;
-	}
-
-	for (int nIndex = 0; nIndex < MAX_ENV_TEXTURE; ++nIndex)
-	{
-
-		sprintf(m_stEnvTextureList[nIndex].szFileName, "\0");
-		m_stEnvTextureList[nIndex].cAlpha = 78;
-	}
-
+	for (auto& texture : m_stUITextureList)
+		texture.cAlpha = 'N';
+	for (auto& texture : m_stEffectTextureList)
+		texture.cAlpha = 'N';
+	for (auto& texture : m_stModelTextureList)
+		texture.cAlpha = 'N';
+	for (auto& texture : m_stEnvTextureList)
+		texture.cAlpha = 'N';
 
 	g_pTextureManager = this;
-
 }
 
 TextureManager::~TextureManager()
@@ -80,7 +56,7 @@ int TextureManager::InitTextureManager()
 {
 	if (!InitUITextureList())
 	{
-		LOG_WRITELOG("Error in Init Dynamic Texture\r\n");
+		LOG_WRITELOG("Error in Init UI Texture\r\n");
 		return 0;
 	}
 
@@ -92,7 +68,7 @@ int TextureManager::InitTextureManager()
 
 	if (!InitEffectTextureList())
 	{
-		LOG_WRITELOG("Error in Init Dynamic Texture\r\n");
+		LOG_WRITELOG("Error in Init Effect Texture\r\n");
 		return 0;
 	}
 
@@ -118,42 +94,33 @@ void TextureManager::ReleaseNotUsingTexture()
 	if (dwCurrentTime - m_LastLoadTime >= 900u)
 	{
 		m_LastLoadTime = dwCurrentTime;
+		auto* renderer = g_pDevice ? g_pDevice->NativeFrame() : nullptr;
+		if (!renderer)
+			return;
+
 		for (int nIndex = 0; nIndex < MAX_UI_TEXTURE; ++nIndex)
 		{
 			if (dwCurrentTime - m_stUITextureList[nIndex].dwLastUsedTime > m_stUITextureList[nIndex].dwShowTime)
-			{
-				if (auto* renderer = g_pDevice->NativeFrame())
-					renderer->ReleaseUITexture(nIndex);
-			}
+				renderer->ReleaseUITexture(nIndex);
 		}
 
 		for (int nIndex = 0; nIndex < m_effectTextureCount; ++nIndex)
 		{
 			if (dwCurrentTime - m_stEffectTextureList[nIndex].dwLastUsedTime > m_stEffectTextureList[nIndex].dwShowTime)
-			{
-				if (auto* renderer = g_pDevice->NativeFrame())
-					renderer->ReleaseMeshTexture(nIndex, true);
-			}
+				renderer->ReleaseMeshTexture(nIndex, true);
 		}
 
 		for (int nIndex = 0; nIndex < MAX_MODEL_TEXTURE; ++nIndex)
 		{
 			if (dwCurrentTime - m_stModelTextureList[nIndex].dwLastUsedTime > m_stModelTextureList[nIndex].dwShowTime)
-			{
-				if (auto* renderer = g_pDevice->NativeFrame())
-					renderer->ReleaseMeshTexture(nIndex, false);
-			}
+				renderer->ReleaseMeshTexture(nIndex, false);
 		}
 
 		for (int nIndex = 0; nIndex < MAX_ENV_TEXTURE; ++nIndex)
 		{
 			if (dwCurrentTime - m_stEnvTextureList[nIndex].dwLastUsedTime > m_stEnvTextureList[nIndex].dwShowTime)
-			{
-				if (auto* renderer = g_pDevice->NativeFrame())
-					renderer->ReleaseEnvTexture(nIndex);
-			}
+				renderer->ReleaseEnvTexture(nIndex);
 		}
-
 	}
 }
 
@@ -290,7 +257,7 @@ int TextureManager::InitEffectTextureList()
 		m_stEffectTextureList,
 		_countof(m_stEffectTextureList)))
 	{
-		LOG_WRITELOG("Cannot init Effect Textur List\n");
+		LOG_WRITELOG("Cannot init Effect Texture List\n");
 		return 0;
 	}
 
@@ -460,8 +427,7 @@ ScreenTexture* TextureManager::GetGuildTexture(int nIndex)
 		return nullptr;
 	auto& slot = m_stGuildMark[nIndex];
 	auto* renderer = g_pDevice->NativeFrame();
-	return renderer ? texture_upload11::GuildMark(renderer->Device(), renderer->CachedResources(),
-		slot.texture, slot.bitmap, GUILD_MARK_WIDTH, GUILD_MARK_HEIGHT) : nullptr;
+	return renderer ? renderer->GuildMark(slot.texture, slot.bitmap, GUILD_MARK_WIDTH, GUILD_MARK_HEIGHT) : nullptr;
 }
 
 void TextureManager::ReleaseGuildTexture(int nIndex)

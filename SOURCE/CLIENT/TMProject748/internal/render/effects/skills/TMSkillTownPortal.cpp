@@ -15,7 +15,6 @@ TMSkillTownPortal::TMSkillTownPortal(TMVector3 vecPosition, int nType) :
     m_vecPosition = vecPosition;
     m_nType = nType;
     m_dwStartTime = g_pTimerManager->GetServerTime();
-    m_dwLastTime = 0;
 
     if (m_nType == 2)
         SetColor(0x55FF);
@@ -73,7 +72,8 @@ int TMSkillTownPortal::FrameMove(unsigned int dwServerTime)
     if (!UpdateVisibility())
         return 0;
 
-    m_fProgress = (float)((int)(dwServerTime - m_dwStartTime)) / (float)m_dwLifeTime;
+    m_fProgress = static_cast<float>(effect_timing::ClampedAge(dwServerTime, m_dwStartTime)) /
+        static_cast<float>(m_dwLifeTime);
     if (m_fProgress > 1.0f)
     {
         g_pObjectManager->DeleteObject(this);
@@ -88,9 +88,7 @@ int TMSkillTownPortal::FrameMove(unsigned int dwServerTime)
         m_dwMeshColor = dwB | dwG | dwR;
     }
 
-    // Unsigned interval: a signed cast stops every emission once the server
-    // tick has its high bit set (24.8 days of uptime) and m_dwLastTime is 0.
-    if (effect_timing::IntervalElapsed(dwServerTime, m_dwLastTime, 100))
+    if (effect_timing::EmissionDue(dwServerTime, m_dwStartTime, m_lastEmission, 100))
     {
         auto pEffect2 = new TMEffectBillBoard2(94, 700, 1.5f, 1.5f, 1.5f, 0.0f, 0);
 
@@ -103,7 +101,7 @@ int TMSkillTownPortal::FrameMove(unsigned int dwServerTime)
 
             g_pCurrentScene->m_pEffectContainer->AddChild(pEffect2);
         }
-        m_dwLastTime = dwServerTime;
+        m_lastEmission = dwServerTime;
     }
 
     // Render keeps the established vertical scale m_fAngle.
@@ -120,7 +118,6 @@ int TMSkillTownPortal::FrameMove(unsigned int dwServerTime)
 void TMSkillTownPortal::SetColor(unsigned int dwColor)
 {
     m_dwColor = dwColor;
-    m_dwA = (dwColor & 0xFF000000) >> 24;
     m_dwR = (dwColor & 0xFF0000) >> 16;
     m_dwG = (dwColor & 0xFF00) >> 8;
     m_dwB = static_cast<unsigned char>(dwColor);

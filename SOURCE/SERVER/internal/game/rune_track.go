@@ -15,6 +15,7 @@ import (
 const (
 	runeTrackDuration        = 15 * time.Minute
 	runeTrackFreyjaGenerator = 5775
+	runeTrackDonationRange   = 16
 )
 
 // The 7.59 server is the historical algorithm source, not evidence of native
@@ -536,7 +537,7 @@ func (w *World) donateRuneTrackGold(p *Player, pkt []byte) bool {
 	near := false
 	for id, g := range inst.RuneTrack.Generators {
 		m := w.mobsByID[id]
-		if g == runeTrackFreyjaGenerator && m != nil && !m.Dead && chebyshev(p.X, p.Y, m.X, m.Y) <= mobActivationRange {
+		if g == runeTrackFreyjaGenerator && m != nil && !m.Dead && chebyshev(p.X, p.Y, m.X, m.Y) <= runeTrackDonationRange {
 			near = true
 		}
 	}

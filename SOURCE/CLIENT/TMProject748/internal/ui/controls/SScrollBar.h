@@ -4,12 +4,9 @@
 #include "SPanel.h"
 #include "ScrollbarLayout.h"
 
-class SScrollBar : public SControl, public IEventListener
+class SScrollBar : public SControl
 {
 public:
-    enum {
-        SCROLLBAR_DEFAULT_COLOR = 0x11111111,
-    };
     enum {
         TMSCROLL_STYLE_V = 0x0,
         TMSCROLL_STYLE_H = 0x1,
@@ -19,23 +16,19 @@ public:
         TMC_PANEL_DOWN = 0x1,
         TMC_PANEL_BAR = 0x2,
         TMC_PANEL_BACK1 = 0x3,
-        TMC_PANEL_BACK2 = 0x4,
     };
 public:
     SScrollBar(int inCurrent, int inMax, float inX, float inY, float inWidth, float inHeight,
-        unsigned int dwStyle, unsigned int idwBarColor, unsigned int idwColor, int bChat);
+        unsigned int dwStyle, int bChat);
     ~SScrollBar();
 
     virtual void SetCurrentPos(int inCurrent);
     virtual int GetCurrentPos();
     virtual void SetMaxValue(int inMax);
-    virtual int GetMaxValue();
     void SetSize(float nWidth, float nHeight) override;
     virtual void Up();
     virtual void Down();
     void Update() override;
-    int OnControlEvent(DWORD idwControlID, DWORD idwEvent) override;
-    void FrameMove2(stGeomList* pDrawList, TMVector2 ivParentPos, int inParentLayer, int nFlag) override;
     int OnMouseEvent(unsigned int dwFlags, unsigned int wParam, int nX, int nY) override;
     bool HitTest(int x, int y) const;
 

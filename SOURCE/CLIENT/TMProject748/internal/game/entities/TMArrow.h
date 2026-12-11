@@ -13,6 +13,7 @@ class TMArrow : public TreeNode
     Beam* m_pBeam = nullptr;
     effect_emission::Clock m_trailEmission;
     const bool m_critical;
+    void ReleaseEffect(unsigned int dwServerTime);
 public:
     // nDestID apenas associa o visual ao destino; os ponteiros de efeitos são
     // criados/liberados pelo lifecycle da seta, conforme ReleaseEffect.
@@ -26,8 +27,6 @@ public:
     virtual int IsVisible();
     int IsInView();
     int FrameMove(unsigned int dwServerTime) override;
-    // Desassocia e encerra os efeitos filhos; pode ser chamado no teardown.
-    void ReleaseEffect();
 
 public:
     // The arrow owns the optional effect mesh.

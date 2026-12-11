@@ -1258,6 +1258,43 @@ func TestPvPExplicitSecondTargetSkillsHitBothNamedEnemies(t *testing.T) {
 	}
 }
 
+func TestPvPCityWarExplicitSecondTargetWithPKOff(t *testing.T) {
+	w, caster, primary, _ := newPvPCatalogFixture(t).duel(0, 3)
+	zone := cityWarZones[0]
+	caster.X, caster.Y = zone.defendX, zone.defendY
+	primary.X, primary.Y = caster.X+1, caster.Y
+	secondary := addPvPMatrixTarget(t, w, caster, 3, 2, caster.X+2, caster.Y)
+	caster.PKMode = false
+	w.warConfig.Enabled = true
+	w.guilds = &model.GuildRegistry{
+		Guilds: []model.Guild{
+			{ID: 1, Members: []model.GuildMember{{Character: caster.Char.Name}}},
+			{ID: 2, Members: []model.GuildMember{{Character: primary.Char.Name}, {Character: secondary.Char.Name}}},
+		},
+	}
+	war := &w.guilds.Wars.Cities
+	war.StartsAt = w.now().Add(-6 * time.Minute)
+	war.Phase = "battle"
+	w.cityFighters = map[*Player]cityFighter{
+		caster: {city: 0, guild: 1}, primary: {city: 0, guild: 2}, secondary: {city: 0, guild: 2},
+	}
+
+	skill := w.skills[16]
+	request := skillCastRequest{Skill: 16, TargetID: primary.ID, SecondaryTargetID: secondary.ID}
+	targets := w.skillPlayerTargets(caster, request, skill)
+	if len(targets) != 2 || targets[0] != primary || targets[1] != secondary {
+		t.Fatal("registered enemy fighters must be eligible with PK off during battle")
+	}
+	delete(w.cityFighters, secondary)
+	if targets := w.skillPlayerTargets(caster, request, skill); len(targets) != 1 || targets[0] != primary {
+		t.Fatal("an enemy guild member outside the fighter registry cannot take the second hit")
+	}
+	war.Phase = "preparing"
+	if len(w.skillPlayerTargets(caster, request, skill)) != 0 {
+		t.Fatal("the battle announcement does not bypass the authoritative phase")
+	}
+}
+
 func TestPvPExplicitSecondTargetCannotBypassEnemyValidation(t *testing.T) {
 	fixture := newPvPCatalogFixture(t)
 	for _, scenario := range []string{"party", "dead", "out-of-range", "other-runtime"} {

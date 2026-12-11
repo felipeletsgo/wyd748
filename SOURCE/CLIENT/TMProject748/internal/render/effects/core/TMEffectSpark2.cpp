@@ -5,6 +5,7 @@
 #include "TMSkinMesh.h"
 #include "TMGlobal.h"
 #include "CFrame.h"
+#include "EffectTiming.h"
 
 TMEffectSpark2::TMEffectSpark2(TMHuman* pTarget, unsigned int dwID, float fEffectStart, float fEffectLength, unsigned int dwColor, unsigned int dwColor2, float fWidth)
 {
@@ -29,7 +30,6 @@ TMEffectSpark2::TMEffectSpark2(TMHuman* pTarget, unsigned int dwID, float fEffec
             128,
             m_dwColor,
             1000,
-            0.80000001f * m_fWidth,
             0.80000001f * m_fWidth);
 
         if (m_pSpark[i])
@@ -52,7 +52,7 @@ int TMEffectSpark2::FrameMove(unsigned int dwServerTime)
     dwServerTime = g_pTimerManager->GetServerTime();
     IsVisible();
 
-    if (m_dwLifeTime && (dwServerTime - m_dwCreateTime) > m_dwLifeTime)
+    if (effect_timing::LifetimeExceeded(dwServerTime, m_dwCreateTime, m_dwLifeTime))
     {
         m_bVisible = 0;
         g_pObjectManager->DeleteObject(this);

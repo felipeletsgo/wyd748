@@ -428,7 +428,7 @@ func TestDEShieldsHaveTestShop(t *testing.T) {
 	requireShopItems(t, shops, "ShopShldDE", []uint16{1709, 1710, 1711, 1712})
 }
 
-func TestNewTestShopsAreInTheArmiaBlock(t *testing.T) {
+func TestArmiaTestShopsRequireOptIn(t *testing.T) {
 	root := filepath.Join("..", "..", "data")
 	gens, err := LoadChannelNPCGener(filepath.Join(root, "spawns", "NPCGener.txt"))
 	if err != nil {
@@ -438,7 +438,15 @@ func TestNewTestShopsAreInTheArmiaBlock(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	gens = append(gens, extra...)
+	testNPCs := make(map[string]bool, len(extra))
+	for _, gen := range extra {
+		testNPCs[gen.Leader], testNPCs[gen.Follower] = true, true
+	}
+	for _, gen := range gens {
+		if testNPCs[gen.Leader] || testNPCs[gen.Follower] {
+			t.Errorf("production generator %d contains test NPC %s/%s", gen.Label, gen.Leader, gen.Follower)
+		}
+	}
 	want := []string{"ShopVolTest1", "ShopVolTest2", "ShopVolTest3", "ShopVolTest4",
 		"ShopVolTest5", "ShopVolTest6", "ShopVolTest7", "ShopMtEgg1", "ShopMtEgg2",
 		"ShopMtBaby1", "ShopMtBaby2", "ShopMtAdult1", "ShopMtAdult2", "ShopMtTime",
@@ -447,7 +455,7 @@ func TestNewTestShopsAreInTheArmiaBlock(t *testing.T) {
 		"ShopFiral", "ShopSetD", "ShopSetE", "ShopWeaponsD", "ShopWeaponsE",
 		"ShopWpnD2", "ShopWpnE2", "ShopShldDE"}
 	seen := make(map[string]bool, len(want))
-	for _, gen := range gens {
+	for _, gen := range extra {
 		if !containsShopName(want, gen.Leader) {
 			continue
 		}

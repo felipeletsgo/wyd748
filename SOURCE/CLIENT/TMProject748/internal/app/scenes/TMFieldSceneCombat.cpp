@@ -162,13 +162,7 @@ TMFieldScene::MobAttackResult TMFieldScene::MobAttack(unsigned int wParam, WydVE
 				SameMantua = true;
 
 			if (pOver->m_usGuild && g_pObjectManager->m_usWarGuild != pOver->m_usGuild && !g_bCastleWar)
-			{
-				if (g_pObjectManager->m_usWarGuild != pOver->m_usGuild)
-					return MobAttackResult::Unhandled;
-
-				if (m_pMyHuman->m_cMantua == pOver->m_cMantua && !pOver->IsInCastleZone())
-					return MobAttackResult::Unhandled;
-			}
+				return MobAttackResult::Unhandled;
 
 			if (!pOver->m_usGuild)
 			{
@@ -225,7 +219,7 @@ TMFieldScene::MobAttackResult TMFieldScene::MobAttack(unsigned int wParam, WydVE
 				}
 			}
 
-			if (!TMFieldScene::m_bPK && pOver->m_cSummons == 1 && g_pObjectManager->m_usWarGuild != pOver->m_usGuild && pOver->m_usGuild && !pOver->IsInCastleZone())
+			if (!TMFieldScene::m_bPK && pOver->m_cSummons == 1 && g_pObjectManager->m_usWarGuild != pOver->m_usGuild && pOver->m_usGuild)
 				return MobAttackResult::Unhandled;
 			if (!TMFieldScene::m_bPK && g_bCastleWar > 0 && m_pMyHuman->m_cMantua > 0 && m_pMyHuman->m_cMantua == pOver->m_cMantua)
 				return MobAttackResult::Unhandled;
@@ -239,7 +233,7 @@ TMFieldScene::MobAttackResult TMFieldScene::MobAttack(unsigned int wParam, WydVE
 				if (IsTargetUser || pOver->m_cMantua > 0 && pOver->m_cMantua != 4)
 					return MobAttackResult::Unhandled;
 			}
-			if (!TMFieldScene::m_bPK && g_bCastleWar > 0 && !pOver->IsInCastleZone())
+			if (!TMFieldScene::m_bPK && g_bCastleWar > 0)
 			{
 				if (IsTargetUser && !isInPos)
 					return MobAttackResult::Unhandled;
@@ -248,19 +242,15 @@ TMFieldScene::MobAttackResult TMFieldScene::MobAttack(unsigned int wParam, WydVE
 			// A valid physical click retains the enemy even during cooldown or
 			// before reaching attack range. Manual movement/skills cancel it.
 			m_pTargetHuman = pOver;
-			unsigned int dwAddTime = 0;
 			// A03-04: wrap-safe "now <= last attack + 1000".
 			if (field_time::NotAfter(dwServerTime, m_dwOldAttackTime, 1000))
 				return MobAttackResult::Handled;
 
 			int nSX = (int)m_pMyHuman->m_vecPosition.x;
 			int nSY = (int)m_pMyHuman->m_vecPosition.y;
-			int nDistance = BASE_GetDistance(nSX, nSY, nSX, nSY);
 			int nTX = (int)pOver->m_vecPosition.x;
 			int nTY = (int)pOver->m_vecPosition.y;
-			nDistance = BASE_GetDistance(nSX, nSY, nTX, nTY);
-			if (nDistance > 1 && m_pMyHuman->m_cCantAttk == 1)
-				return MobAttackResult::Unhandled;
+			int nDistance = BASE_GetDistance(nSX, nSY, nTX, nTY);
 
 			int nMobAttackRange = nSpecForce + BASE_GetMobAbility(&g_pObjectManager->m_stMobData, 27);
 			BASE_GetHitPosition(nSX, nSY, &nTX, &nTY, (char*)m_HeightMapData, 8);
@@ -375,7 +365,6 @@ TMFieldScene::MobAttackResult TMFieldScene::MobAttack(unsigned int wParam, WydVE
 
 				stAttack.Dam[0].TargetID = pOver->m_dwID;
 				auto pTarget = g_pObjectManager->GetHumanByID(stAttack.Dam[0].TargetID);
-				int nCritical = (unsigned char)pMobData->CurrentScore.Critical;
 				stAttack.Dam[0].Damage = -2;
 				stAttack.Progress = TMFieldScene::m_usProgress;
 
@@ -423,28 +412,7 @@ TMFieldScene::MobAttackResult TMFieldScene::MobAttack(unsigned int wParam, WydVE
 
 						if (pNode->m_dwID > 0 && pNode->m_dwID < 1000)
 						{
-							if (!pNode->IsInPKZone() && pNode->m_bParty == 1)
-							{
-								pNode = (TMHuman*)pNode->m_pNextLink;
-								continue;
-							}
-							if (!TMFieldScene::m_bPK && g_pObjectManager->m_usWarGuild != pNode->m_usGuild && !g_bCastleWar)
-							{
-								pNode = (TMHuman*)pNode->m_pNextLink;
-								continue;
-							}
-							if (!TMFieldScene::m_bPK && m_pMyHuman->m_cMantua > 0 && m_pMyHuman->m_cMantua == pNode->m_cMantua && g_bCastleWar > 0)
-							{
-								pNode = (TMHuman*)pNode->m_pNextLink;
-								continue;
-							}
-							if (!TMFieldScene::m_bPK && g_bCastleWar > 0 && m_pMyHuman->m_cMantua == 3
-								&& ((pNode->m_dwID > 0 && pNode->m_dwID < 1000) || pNode->m_cMantua > 0 && pNode->m_cMantua != 4))
-							{
-								pNode = (TMHuman*)pNode->m_pNextLink;
-								continue;
-							}
-							if (!TMFieldScene::m_bPK && g_bCastleWar > 0 && pNode->IsInCastleZone())
+							if (!m_pMyHuman->CanOfferIronSpearSecondaryPlayer(*pNode))
 							{
 								pNode = (TMHuman*)pNode->m_pNextLink;
 								continue;
@@ -533,7 +501,7 @@ TMFieldScene::MobAttackResult TMFieldScene::MobAttack(unsigned int wParam, WydVE
 						vec.y = pOver->m_fHeight;
 					}
 
-					m_pMyHuman->SetSpeed(m_bMountDead);
+					m_pMyHuman->SetSpeed();
 					if (vec.x == m_pMyHuman->m_vecPosition.x && vec.z == m_pMyHuman->m_vecPosition.y)
 						return MobAttackResult::Handled;
 
@@ -610,11 +578,11 @@ void TMFieldScene::SetMyHumanExp(long long unExp, int nFakeExp)
 
 	memcpy(&m_pMyHuman->m_stScore, &pMobData->CurrentScore, sizeof(pMobData->CurrentScore));
 
-	UpdateScoreUI(0);
+	UpdateScoreUI();
 
 	int nTX = 0;
 	int nTY = 0;
-	if (nExp >= 0 && BASE_Get3DTo2DPos(m_pMyHuman->m_vecPosition.x, m_pMyHuman->m_fHeight + 1.0f, m_pMyHuman->m_vecPosition.y, &nTX, &nTY))
+	if (nExp > 0 && BASE_Get3DTo2DPos(m_pMyHuman->m_vecPosition.x, m_pMyHuman->m_fHeight + 1.0f, m_pMyHuman->m_vecPosition.y, &nTX, &nTY))
 	{
 		char szStr[128]{};
 		// EXP is 32-bit; the message-table format takes an int, never the
@@ -708,9 +676,4 @@ int TMFieldScene::GetWeaponDamage()
 	}
 	return skill_damage_preview::EquipmentDamage(skill_damage_preview::Saturate(other),
 		damage[6], damage[7], unique[6], unique[7], mob.Class, mob.LearnedSkill[0]);
-}
-
-void TMFieldScene::SetPosPKRun()
-{
-	;
 }

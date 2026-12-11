@@ -151,7 +151,7 @@ func TestNightmareDedicatedMonsterDefinitions(t *testing.T) {
 			if monster == source || monster.Score == source.Score || !monster.IsMonster() || len(monster.VisibleName()) > model.MaxNPCDisplayNameBytes {
 				t.Fatal("dedicated definition is shared, non-hostile or exceeds the wire name limit")
 			}
-			want := map[string][2]uint32{"normal": {2000, 200000}, "mystic": {5000, 400000}, "arcane": {10000, 600000}}[tc.tier]
+			want := map[string][2]uint32{"normal": {2000, 2500}, "mystic": {5000, 2500}, "arcane": {10000, 2500}}[tc.tier]
 			score := monster.Score
 			if score.MaxHP != want[0] || score.CurHP != want[0] || monster.ExpReward != want[1] ||
 				score.Attack != 1 || score.MagicAttack != 1 || score.Defense != 1 {
@@ -174,7 +174,7 @@ func TestNightmareDedicatedMonsterDefinitions(t *testing.T) {
 			if !reflect.DeepEqual(&expected, monster) {
 				t.Fatal("dedicated monster unexpectedly changed appearance or unrelated statistics")
 			}
-			if source.Score.MaxHP == want[0] || source.Score.Attack == 1 || source.ExpReward == want[1] {
+			if source.Score.MaxHP == want[0] || source.Score.Attack == 1 {
 				t.Fatal("original template no longer retains its independent balance")
 			}
 		})

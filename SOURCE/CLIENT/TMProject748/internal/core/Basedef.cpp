@@ -6,13 +6,12 @@
 // units BasedefItems, BasedefAppearance, BasedefCombat, BasedefWorld,
 // BasedefText and BasedefSystem; all are declared in Basedef.h.
 #include "TMGlobal.h"
-#include "TMLog.h"
 #include "ItemEffect.h"
 #include "NativeItemVolatile.h"
 #include "WYD748Assets.h"
 #include "ServerListAsset.h"
 #include "../application/ItemPriceOverride.h"
-#include <WinInet.h>
+#include "../render/world/terrain/HeightWindowBounds.h"
 
 namespace
 {
@@ -20,7 +19,7 @@ namespace
         "Native volatile ability type changed");
     static_assert(MAX_ITEMLIST == native_item_volatile::CatalogLimit,
         "Native volatile catalog bound changed");
-    constexpr int SharedHeightMapWidth = 4096;
+    constexpr unsigned int SharedHeightMapWidth = 4096;
     constexpr std::size_t SharedHeightMapSize =
         SharedHeightMapWidth * SharedHeightMapWidth;
     std::array<char, SharedHeightMapSize> sharedHeightMap{};
@@ -28,7 +27,6 @@ namespace
 }
 
 char g_pAffectTable[MAX_EFFECT_STRING_TABLE][24];
-char g_pAffectSubTable[MAX_SUB_EFFECT_STRING_TABLE][24];
 int g_pHitRate[1024];
 
 HWND hWndMain;
@@ -41,7 +39,6 @@ char g_pMessageStringTable[MAX_STRING][MAX_STRING_LENGTH];
 STRUCT_ITEMLIST g_pItemList[MAX_ITEMLIST];
 STRUCT_SPELL g_pSpell[MAX_SPELL_LIST];
 STRUCT_TOTOLIST g_pTOTOList[80];
-int g_nTOTOListCount;
 
 static_assert(sizeof(STRUCT_TOTOLIST) == 96, "7.48 TOTO list entry must remain 96 bytes");
 
@@ -147,37 +144,26 @@ int BASE_InitializeHeightMap()
     return loaded ? 1 : 0;
 }
 
-/** Copies the shared server height map into the local window, then applies
- * attribute-map bit 2. Out-of-world cells are blocked. The caller supplies
- * a valid size and the g_HeightWidth stride. */
+/** Projects shared heights into the local window with the g_HeightWidth stride.
+ * Block cells outside the world and cells marked by attribute bit 2. */
 void BASE_ApplyAttribute(char* pHeight, int size)
 {
-    if (sharedHeightMapLoaded && pHeight != nullptr)
-    {
-        for (int localY = 0; localY < size; ++localY)
-        {
-            char* row = pHeight + localY * g_HeightWidth;
-            const int worldY = g_HeightPosY + localY;
-            for (int localX = 0; localX < size; ++localX)
-            {
-                const int worldX = g_HeightPosX + localX;
-                row[localX] = worldX >= 0 && worldX < SharedHeightMapWidth &&
-                    worldY >= 0 && worldY < SharedHeightMapWidth
-                    ? sharedHeightMap[worldY * SharedHeightMapWidth + worldX]
-                    : 127;
-            }
-        }
-    }
+    if (!pHeight || size <= 0 || size > g_HeightWidth)
+        return;
 
-    int endx = size + g_HeightPosX;
-    int endy = size + g_HeightPosY;
-
-    for (int y = g_HeightPosY; y < endy; ++y)
+    for (int localY = 0; localY < size; ++localY)
     {
-        for (int x = g_HeightPosX; x < endx; ++x)
+        char* row = pHeight + localY * g_HeightWidth;
+        // Unsigned offsets keep negative coordinates outside the map until the window crosses zero.
+        const auto worldY = static_cast<unsigned int>(g_HeightPosY) + static_cast<unsigned int>(localY);
+        for (int localX = 0; localX < size; ++localX)
         {
-            if (g_pAttribute[(y >> 2) & 0x3FF][(x >> 2) & 0x3FF] & 2)
-                pHeight[x + g_HeightWidth * (y - g_HeightPosY) - g_HeightPosX] = 127;
+            const auto worldX = static_cast<unsigned int>(g_HeightPosX) + static_cast<unsigned int>(localX);
+            if (worldX >= SharedHeightMapWidth || worldY >= SharedHeightMapWidth ||
+                (g_pAttribute[worldY >> 2][worldX >> 2] & 2))
+                row[localX] = height_window::BlockedHeight;
+            else if (sharedHeightMapLoaded)
+                row[localX] = sharedHeightMap[worldY * SharedHeightMapWidth + worldX];
         }
     }
 }
@@ -241,36 +227,29 @@ int BASE_ReadMessageBin()
 		_countof(g_pMessageStringTable[0]));
 }
 
-/** Loads effect and subeffect names into their fixed-width global tables.
- * Missing or malformed assets leave the corresponding table untouched. */
+/** Loads effect names into the fixed-width global table.
+ * A missing or malformed asset leaves the table untouched. */
 void BASE_InitEffectString()
 {
     WYD748_LoadEffectStrings(WYD748_TextPath(EffectString_Path).c_str(), &g_pAffectTable[0][0],
         MAX_EFFECT_STRING_TABLE, sizeof(g_pAffectTable[0]), 1);
-    WYD748_LoadEffectStrings(WYD748_TextPath(EffectSubString_Path).c_str(), &g_pAffectSubTable[0][0],
-        MAX_SUB_EFFECT_STRING_TABLE, sizeof(g_pAffectSubTable[0]), 0);
-
-    /* There's a loading of the GuildString.txt file, but is not used */
 }
 
-/** Initializes server list, skills, items, and language in that order.
+/** Initializes server list, skills, and items in that order.
  * Runs every step even after failure (bitwise AND, no short-circuit) and
  * returns the accumulated result seeded by the first result's low bit.
  * Does not roll back tables already loaded if a later step fails. */
 int BASE_InitializeBaseDef()
 {
-    int ret = 0;
-    ret = BASE_InitializeServerList() & 1;
+    int ret = BASE_InitializeServerList() & 1;
     ret = BASE_ReadSkillBin() & ret;
     ret = BASE_ReadItemList() & ret;
-    ret = BASE_GetLanguage() & ret;
 	return ret;
 }
 
 /*
  * Data, rules, and geometry API below:
- * - loaders (`BASE_ReadItemPrice`, language, and filters) mutate only global
- *   tables and return legacy status;
+ * - data loaders populate client tables and report load status where required;
  * - BASE_Get..., Is..., and Check... queries do not own their pointers or
  *   persist server-side state;
  * - item/equipment routines write only when given a destination pointer;
@@ -327,16 +306,6 @@ bool ReadUIString()
 		_countof(g_UIString), sizeof(g_UIString[0]));
 }
 
-char ReadNameFiltraDataBase()
-{
-	return 1;
-}
-
-char ReadChatFiltraDataBase()
-{
-	return 1;
-}
-
 int BASE_InitializeServerList()
 {
 	FILE* fpBin = WYD748_OpenServerListAsset("./serverlist.local.bin", "./serverlist.bin");
@@ -352,30 +321,4 @@ int BASE_InitializeServerList()
 			for (int i = 0; i < 64; i++)
 				g_pServerList[k][j][i] -= szList[63 - i];
 	return 1;
-}
-
-
-int BASE_GetLanguage()
-{
-    FILE* fpFont = nullptr;
-    fopen_s(&fpFont, "Lang.txt", "rt");
-
-    if (fpFont != nullptr)
-    {
-        char szTemp[256]{};
-        fgets(szTemp, 256, fpFont);
-        sscanf(szTemp, "%d", &g_nLangIndex);
-        // A09-11: clamp the index that was read, not the font weight.
-        if (g_nLangIndex < 0 || g_nLangIndex > 4)
-            g_nLangIndex = 0;
-
-        fclose(fpFont);
-        return 1;
-    }
-    // Without lang.txt, keep index zero. The distribution's lang.txt holds a
-    // locale code (EN or PT) that client_language::Read interprets; the numeric
-    // parse above fails for it and also keeps index zero. g_nLangIndex has no
-    // consumer.
-    g_nLangIndex = 0;
-    return 1;
 }

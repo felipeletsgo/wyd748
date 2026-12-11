@@ -10,6 +10,75 @@ import (
 	"wydgo/internal/wire"
 )
 
+func TestPoisonMistAfterApproachToMovingMonster(t *testing.T) {
+	w, caster, _ := handlerTestWorld(t)
+	catalog := reportTestCatalog(t)
+	clock := newFakeClock(time.Unix(1_800_000_000, 0))
+	w.clock, w.rng = clock, fixedRNG{}
+	w.items, w.skills = catalog.Items, catalog.Skills
+	const skill = 40
+	caster.Char.Class, caster.Char.LearnedSkill = 1, 1<<(skill-24)
+	caster.Char.Score.Mastery[3] = 100
+	w.recalcPlayer(caster.Char)
+	setPlayerCurMP(caster.Char, playerMaxMP(caster.Char))
+	effectiveScore(caster.Char).AttackRun = 7
+
+	const initialHP = 10000
+	mob := &Mob{ID: 1000, X: 2106, Y: 2100, HP: initialHP,
+		Def: testNPCDef(model.Score{MaxHP: initialHP, CurHP: initialHP, AttackRun: 2})}
+	w.mobs = append(w.mobs, mob)
+	w.registerMobSpatial(mob)
+	caster.show(mob.ID)
+	if steps := w.moveMobToward(mob, 2110, 2100, 0, clock.Now()); steps != 4 || mob.X != 2110 {
+		t.Fatalf("moving target ended at x=%d after %d steps", mob.X, steps)
+	}
+
+	cast := func(tick uint32, perceivedX uint16) {
+		t.Helper()
+		pkt := wire.SkillHit(caster.ID, mob.ID, caster.X, caster.Y, perceivedX, mob.Y, 0, 0, 0, 0, skill, 5, 1)
+		binary.LittleEndian.PutUint32(pkt[8:12], tick)
+		wire.FinishPacket(pkt, 1)
+		if !wire.Decrypt(pkt) {
+			t.Fatal("invalid Poison request")
+		}
+		w.handle(command{s: caster.Session, pkt: pkt})
+	}
+	beforeMP := playerCurMP(caster.Char)
+	cast(1000, 2106)
+	if mob.HP != initialHP || playerCurMP(caster.Char) != beforeMP || !caster.SkillReady[skill].IsZero() {
+		t.Fatal("a monster's former tile must not be used to accept an out-of-range cast")
+	}
+	w.onMove(caster.Session, movementRequestForTest(2100, 2100, 2104, 2100, "6666"))
+	clock.Advance(time.Second)
+	cast(2000, mob.X)
+	if caster.X != 2104 || mob.HP >= initialHP || playerCurMP(caster.Char) >= beforeMP || caster.SkillReady[skill].IsZero() {
+		t.Fatalf("Poison after approach: x=%d mob HP=%d caster MP=%d ready=%v",
+			caster.X, mob.HP, playerCurMP(caster.Char), caster.SkillReady[skill])
+	}
+	for {
+		pkt, ok := caster.Session.DequeuePacketForTest()
+		if !ok {
+			t.Fatal("missing authoritative Poison damage result")
+		}
+		if !wire.Decrypt(pkt) {
+			t.Fatal("invalid attack result checksum")
+		}
+		if wire.ParseHeader(pkt).Type == wire.OpAttackOne && len(pkt) == 60 && parseAttackSkill(pkt).Skill == skill {
+			if pkt[30] != 0 || binary.LittleEndian.Uint16(pkt[44:46]) != mob.ID ||
+				binary.LittleEndian.Uint32(pkt[56:60]) != initialHP-mob.HP {
+				t.Fatal("Poison result must report authoritative damage against the selected monster")
+			}
+			break
+		}
+	}
+	afterHit := mob.HP
+	clock.Advance(8 * time.Second)
+	w.tickMobAffects(clock.Now(), 0, 1)
+	if mob.HP >= afterHit {
+		t.Fatal("Poison did not tick on the same monster after 8 seconds")
+	}
+}
+
 func TestPoisonMistFourTicksAtEightSecondIntervals(t *testing.T) {
 	w, owner, caster, target := bmSummonPvPWorld(t, 2000)
 	clock := newFakeClock(time.Unix(1_800_000_000, 0))

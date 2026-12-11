@@ -31,6 +31,7 @@ func (w *World) queueEquipmentSwap(p *Player, st, sp, dt, dp byte, targetID uint
 		return errEquipmentSwapEligibility
 	}
 	now := w.now()
+	horseActivated := false
 	for _, target := range []struct {
 		typ, pos byte
 		item     *model.Item
@@ -39,9 +40,11 @@ func (w *World) queueEquipmentSwap(p *Player, st, sp, dt, dp byte, targetID uint
 			pauseUnequippedFairy(target.item, now)
 		}
 		if target.typ == placeEquip {
-			if _, err := w.activateTimedItem(target.item, target.pos, now); err != nil {
+			activated, err := w.activateTimedItem(target.item, target.pos, now)
+			if err != nil {
 				return err
 			}
+			horseActivated = horseActivated || activated && target.pos == mountSlot && hasNativeHorseBinding(w.items[target.item.Index])
 		}
 	}
 	// A fairy/armor move can also initialize a legacy zero-state equipped mount.
@@ -84,7 +87,7 @@ func (w *World) queueEquipmentSwap(p *Player, st, sp, dt, dp byte, targetID uint
 				typ, pos byte
 				item     model.Item
 			}{{st, sp, *src}, {dt, dp, *dst}} {
-				if isFairyIndex(target.item.Index) {
+				if isFairyIndex(target.item.Index) || horseActivated && target.typ == placeEquip && target.pos == mountSlot {
 					p.Session.Send(wire.SendItem(p.ID, target.typ, target.pos, target.item))
 				}
 			}

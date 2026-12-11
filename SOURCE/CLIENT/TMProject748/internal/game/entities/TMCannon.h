@@ -26,8 +26,6 @@ public:
     float m_fCannonHeight;
     float m_fCannonLen;
 
-    // Flags de apresentacao alimentadas pelo estado da cena. m_cFire dispara
-    // uma vez; m_cAutoFire mantem o ciclo automatico legado.
-    char m_cAutoFire;
+    // Scene flag for a single visual shot.
     char m_cFire;
 };

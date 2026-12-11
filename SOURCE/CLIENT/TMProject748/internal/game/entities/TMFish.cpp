@@ -3,13 +3,13 @@
 #include "TMFish.h"
 #include "TMGlobal.h"
 #include "TMSkinMesh.h"
+#include "../../render/d3d11/TexturedDraw11.h"
 
 TMFish::TMFish(unsigned int dwObjType, int nType)
 	: TMObject(),
 	m_vecStartPos{}
 {
 	m_dwObjType = dwObjType;
-	m_nType = nType;
 	m_nMotionType = rand() % 3;
 	m_fScale = ((float)(rand() % 10) * 0.1f) + 1.0f;
 	m_dwStartTime = 0;
@@ -38,15 +38,8 @@ TMFish::~TMFish()
 
 int TMFish::InitObject()
 {
-	if (m_pSkinMesh)
-		return 1;
-
-	m_pSkinMesh = new TMSkinMesh(&m_stLookInfo, &m_stSancInfo, m_nSkinMeshType, 0, nullptr, 0, 0, 0);
-	m_pSkinMesh->m_vScale.z = m_fScale;
-	m_pSkinMesh->m_vScale.y = m_pSkinMesh->m_vScale.z;
-	m_pSkinMesh->m_vScale.x = m_pSkinMesh->m_vScale.y;
-	m_pSkinMesh->m_dwFPS = 30;
-	m_pSkinMesh->RestoreDeviceObjects();
+	if (!m_pSkinMesh)
+		RestoreDeviceObjects();
 	return 1;
 }
 
@@ -61,12 +54,9 @@ int TMFish::Render()
 
 	if (m_pSkinMesh && IsVisible() == 1)
 	{
-		if (g_pDevice->m_dwBitCount == 32)
-			g_pDevice->SetRenderState(D3DRS_ALPHAREF, 0xAAu);
-		else
-			g_pDevice->SetRenderState(D3DRS_ALPHAREF, 0xFFu);
-
-		m_pSkinMesh->Render(0.0f, 1.0f, 0.0f);
+		auto skinPass = g_pDevice->InheritSkinPass();
+		skinPass.alphaReference = 0xAAu;
+		m_pSkinMesh->Render(0.0f, 1.0f, 0.0f, false, &skinPass);
 	}
 	return 1;
 }
@@ -129,8 +119,12 @@ int TMFish::FrameMove(unsigned int dwServerTime)
 
 void TMFish::RestoreDeviceObjects()
 {
-    if(!m_pSkinMesh)
+    if (!m_pSkinMesh)
+    {
         m_pSkinMesh = new TMSkinMesh(&m_stLookInfo, &m_stSancInfo, m_nSkinMeshType, 0, nullptr, 0, 0, 0);
+        m_pSkinMesh->m_vScale = {m_fScale, m_fScale, m_fScale};
+        m_pSkinMesh->m_dwFPS = 30;
+    }
 
     m_pSkinMesh->RestoreDeviceObjects();
 }
@@ -148,10 +142,4 @@ void TMFish::InitPosition(float fX, float fY, float fZ)
     m_vecStartPos.y = fY;
     m_vecStartPos.z = fZ;
     m_dwStartTime = g_pTimerManager->GetServerTime();
-}
-
-void TMFish::SetAnimation(int nAniIndex)
-{
-    if (m_pSkinMesh)
-        m_pSkinMesh->SetAnimation(nAniIndex);
 }

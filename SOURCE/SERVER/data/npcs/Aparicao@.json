@@ -1,5 +1,6 @@
 {
   "name": "Aparicao@",
+  "displayName": "Aparicao",
   "tipo": "monstro",
   "equip": {
     "rosto": {
@@ -116,7 +117,7 @@
     }
   },
   "classInfo": 1,
-  "expReward": 10000,
+  "expReward": 2500,
   "score": {
     "version": 2,
     "level": 75,

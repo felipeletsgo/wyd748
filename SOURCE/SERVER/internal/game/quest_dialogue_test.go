@@ -119,8 +119,9 @@ func charComEquip(slots ...int) *model.Char {
 }
 
 func TestRefinaSoOSlotPedido(t *testing.T) {
+	w := &World{}
 	ch := charComEquip(6, 7)
-	if !refineQuestReward(ch, &model.QuestRefine{Slot: 6, Sanc: 7}) {
+	if !w.refineQuestReward(ch, &model.QuestRefine{Slot: 6, Sanc: 7}) {
 		t.Fatal("nao refinou a arma")
 	}
 	if got := itemSanc(ch.Equip[6]); got != 7 {
@@ -132,8 +133,9 @@ func TestRefinaSoOSlotPedido(t *testing.T) {
 }
 
 func TestRefinaTodoEquipamentoComSlotNegativo(t *testing.T) {
+	w := &World{}
 	ch := charComEquip(0, 6, 9)
-	if !refineQuestReward(ch, &model.QuestRefine{Slot: -1, Sanc: 6}) {
+	if !w.refineQuestReward(ch, &model.QuestRefine{Slot: -1, Sanc: 6}) {
 		t.Fatal("nao refinou nada")
 	}
 	for _, s := range []int{0, 6, 9} {
@@ -146,10 +148,11 @@ func TestRefinaTodoEquipamentoComSlotNegativo(t *testing.T) {
 // TestRefinarSemEquipamentoFalha: sem isso a quest gastaria a chave e nao
 // entregaria nada -- e ela so pode ser feita uma vez.
 func TestRefinarSemEquipamentoFalha(t *testing.T) {
-	if refineQuestReward(charComEquip(), &model.QuestRefine{Slot: -1, Sanc: 6}) {
+	w := &World{}
+	if w.refineQuestReward(charComEquip(), &model.QuestRefine{Slot: -1, Sanc: 6}) {
 		t.Error("aceitou refinar um personagem sem equipamento")
 	}
-	if refineQuestReward(charComEquip(7), &model.QuestRefine{Slot: 6, Sanc: 7}) {
+	if w.refineQuestReward(charComEquip(7), &model.QuestRefine{Slot: 6, Sanc: 7}) {
 		t.Error("aceitou refinar um slot vazio")
 	}
 }

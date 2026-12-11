@@ -34,12 +34,16 @@ const firstBMSummonSkill = 56
 // Runtime player IDs are reused, so leaving orphaned summons would transfer
 // control to the next player admitted with that ID.
 func (w *World) removePlayerSummons(ownerID uint16) {
+	w.removePlayerSummonsExcept(ownerID, nil)
+}
+
+func (w *World) removePlayerSummonsExcept(ownerID uint16, retained *Mob) {
 	if ownerID == 0 {
 		return
 	}
 	var summons []*Mob
 	for _, m := range w.summons {
-		if m != nil && m.SummonerID == ownerID {
+		if m != nil && m != retained && m.SummonerID == ownerID {
 			summons = append(summons, m)
 		}
 	}
@@ -225,10 +229,7 @@ func (w *World) castSummon(owner *Player, skill model.SkillDef, mastery int) boo
 			continue
 		}
 		if m := existing[i]; m != nil {
-			w.rebindSummonGameplaySpace(m, space)
-			oldX, oldY := m.X, m.Y
-			m.X, m.Y = w.findFreeGameplayPosition(owner, nil, owner.X, owner.Y, summonFollowDistance)
-			w.publishMobMove(m, oldX, oldY, uint32(m.Def.Score.AttackRun&0x0f))
+			w.relocateSummon(owner, m, space)
 			continue
 		}
 		mobID := w.allocMobID()
@@ -358,15 +359,23 @@ func (w *World) relocateOwnerSummons(owner *Player) {
 }
 
 func (w *World) relocateSummon(owner *Player, summon *Mob, space string) {
-	w.rebindSummonGameplaySpace(summon, space)
 	oldX, oldY := summon.X, summon.Y
+	oldSpace := summon.InstanceID
 	summon.X, summon.Y = w.findFreeGameplayPosition(owner, nil, owner.X, owner.Y, summonFollowDistance)
+	summon.InstanceID = space
 	summon.TargetID = 0
-	speed := uint32(0)
-	if summon.Def != nil {
-		speed = uint32(summon.Def.Score.AttackRun & 0x0f)
+	w.moveMobSpatial(summon, oldX, oldY)
+	// The client routes a walking packet through terrain. Replace a visible
+	// actor at the destination when this change moves it without a path.
+	moved := oldX != summon.X || oldY != summon.Y || oldSpace != space
+	for _, viewer := range w.nearbyWorldPlayers(oldX, oldY, viewHalfX) {
+		if !w.mobVisibleToPlayer(viewer, summon) || !inView(viewer.X, viewer.Y, summon.X, summon.Y) {
+			w.hideMob(viewer, summon, 0)
+		} else if moved {
+			w.hideMob(viewer, summon, 3)
+		}
 	}
-	w.publishMobMove(summon, oldX, oldY, speed)
+	w.publishRegisteredMobSpawn(summon)
 }
 
 // followSummonOwner keeps an idle summon close to its owner. It does not

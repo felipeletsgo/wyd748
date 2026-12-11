@@ -276,10 +276,10 @@ int main()
             std::array<unsigned char, 56> received{};
             const int receivedSize = recv(sender, reinterpret_cast<char*>(received.data()),
                 static_cast<int>(received.size()), MSG_WAITALL);
-            check(receivedSize == received.size() &&
+            check(receivedSize == static_cast<int>(received.size()) &&
                 std::memcmp(received.data(), encrypted.data(), encrypted.size()) == 0,
                 "pending encrypted suffix is sent once without re-encoding");
-            if (receivedSize == received.size()) {
+            if (receivedSize == static_cast<int>(received.size())) {
                 CPSock peer;
                 peer.Init = 1;
                 std::memcpy(peer.pRecvBuffer, received.data(), received.size());
@@ -297,8 +297,8 @@ int main()
             std::array<unsigned char, 28> received{};
             const int size = recv(sender, reinterpret_cast<char*>(received.data()),
                 static_cast<int>(received.size()), MSG_WAITALL);
-            check(size == received.size(), "accepted frame reaches the TCP peer");
-            if (size != received.size()) return;
+            check(size == static_cast<int>(received.size()), "accepted frame reaches the TCP peer");
+            if (size != static_cast<int>(received.size())) return;
             CPSock peer;
             peer.Init = 1;
             std::memcpy(peer.pRecvBuffer, received.data(), received.size());
@@ -406,7 +406,7 @@ int main()
         check(socket.SendOneMessage(reinterpret_cast<char*>(request.data()),
             static_cast<int>(request.size())) == 0,
             "definitive Winsock send failure is not reported as success");
-        check(socket.nSendPosition == request.size() && socket.nSentPosition == 0,
+        check(socket.nSendPosition == static_cast<int>(request.size()) && socket.nSentPosition == 0,
             "failed flush preserves the accepted encrypted frame until disconnect");
         closesocket(sender);
         sender = INVALID_SOCKET;
@@ -496,7 +496,7 @@ int main()
                 static_cast<int>(request.size())) == 1,
                 "login packet may be queued before connection completion");
             if (pending) {
-                check(socket.nSendPosition == 4 + request.size() && socket.nSentPosition == 0,
+                check(socket.nSendPosition == 4 + static_cast<int>(request.size()) && socket.nSentPosition == 0,
                     "connecting stream retains handshake and login without sending");
             }
             SOCKET peer = connected ? acceptPeer() : INVALID_SOCKET;
@@ -523,7 +523,7 @@ int main()
                     count += bytes;
                 }
                 const unsigned int code = INIT_CODE;
-                check(count == received.size() &&
+                check(count == static_cast<int>(received.size()) &&
                     std::memcmp(received.data(), &code, sizeof(code)) == 0 &&
                     std::memcmp(received.data() + sizeof(code), request.data(), 4) == 0,
                     "async wire starts with one InitCode followed by the encoded frame header");
@@ -574,8 +574,8 @@ int main()
                 count += bytes;
             }
             const unsigned int code = INIT_CODE;
-            check(count == received.size(), "handshake and first frame reach the peer together");
-            if (count == received.size()) {
+            check(count == static_cast<int>(received.size()), "handshake and first frame reach the peer together");
+            if (count == static_cast<int>(received.size())) {
                 check(std::memcmp(received.data(), &code, sizeof(code)) == 0,
                     "wire stream starts with exactly one InitCode");
                 CPSock decoder;
@@ -658,7 +658,7 @@ int main()
                     if (scenario <= 1) {
                         // A modal pump processes FD_READ while this packet is borrowed.
                         check(send(peer, reinterpret_cast<const char*>(encrypted.data()),
-                            static_cast<int>(encrypted.size()), 0) == encrypted.size(),
+                            static_cast<int>(encrypted.size()), 0) == static_cast<int>(encrypted.size()),
                             "second frame reaches the real TCP receive queue");
                         socket.DispatchNetworkEvent(client, WSAMAKESELECTREPLY(FD_READ, 0),
                             onPacket, onDisconnect);

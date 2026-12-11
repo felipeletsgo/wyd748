@@ -79,7 +79,7 @@ func main() {
 	questsPath := configFlag("quests", &cfg.QuestsPath, "quest definitions (quests.json)")
 	questZonesPath := configFlag("quest_zones", &cfg.QuestZonesPath, "area reset zones (quest_zones.json)")
 	initItemsPath := configFlag("init_items", &cfg.InitItemsPath, "persistent world objects (init_items.csv)")
-	bossPath := configFlag("boss", &cfg.BossPath, "boss directory (data/content/boss/*.lua)")
+	bossPath := configFlag("boss", &cfg.BossPath, "optional world boss directory (data/content/boss)")
 	crystalPath := flag.String("corrupted_crystal", "data/content/corrupted_crystal.json", "public crystal encounter configuration (empty disables it)")
 	itemPath := configFlag("items", &cfg.ItemPath, "authoritative itemlist.csv")
 	itemNamePath := configFlag("itemnames", &cfg.ItemNamePath, "authoritative Itemname.csv")
@@ -269,7 +269,9 @@ func main() {
 	if err != nil {
 		log.Fatalf("load bosses: %v", err)
 	}
-	log.Printf("%d bosses loaded from %s", len(bosses.Bosses), *bossPath)
+	if *bossPath != "" {
+		log.Printf("%d world bosses loaded from %s", len(bosses.Bosses), *bossPath)
+	}
 	crystal, err := game.ReadCorruptedCrystal(*crystalPath)
 	if err != nil {
 		log.Fatalf("load corrupted crystal: %v", err)

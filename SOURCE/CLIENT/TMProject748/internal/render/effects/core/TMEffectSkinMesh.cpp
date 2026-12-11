@@ -34,7 +34,6 @@ TMEffectSkinMesh::TMEffectSkinMesh(int nSkinMeshType, TMVector3 vecStart, TMVect
 	m_vecStartPos = vecStart;
 	m_vecTargetPos = vecTarget;
 
-	m_dwLastSpeedUp = 0;
 	auto vecD = vecTarget - vecStart;
 	auto fLength = vecD.Length();
 
@@ -49,7 +48,6 @@ TMEffectSkinMesh::TMEffectSkinMesh(int nSkinMeshType, TMVector3 vecStart, TMVect
 	m_stLookInfo = {};
 	m_stSancInfo = {};
 	m_stLookInfo2 = {};
-	m_bMirror = 0;
 }
 
 TMEffectSkinMesh::~TMEffectSkinMesh()
@@ -323,8 +321,12 @@ int TMEffectSkinMesh::FrameMove(unsigned int dwServerTime)
 			m_vecTargetPos.y = m_pOwner->m_fHeight;
 		}
 
-		const auto setActorAnimation = [this](int motion)
+		const auto setActorAnimation = [this](int motion, unsigned int interval)
 		{
+			if (!m_pSkinMesh)
+				return;
+			if (interval)
+				m_pSkinMesh->m_dwFPS = interval;
 			if (m_nSkinMeshType >= 0 && m_nSkinMeshType < MAX_ANI_TYPE)
 				m_pSkinMesh->SetAnimation(g_MobAniTable[m_nSkinMeshType].dwAniTable[motion]);
 		};
@@ -361,15 +363,9 @@ int TMEffectSkinMesh::FrameMove(unsigned int dwServerTime)
 			}
 
 			if (m_nLevel)
-			{
-				m_pSkinMesh->m_dwFPS = 4;
-				setActorAnimation(3);
-			}
+				setActorAnimation(3, 4);
 			else
-			{
-				m_pSkinMesh->m_dwFPS = 5;
-				setActorAnimation(2);
-			}
+				setActorAnimation(2, 5);
 		}
 		break;
 		case 3:
@@ -397,8 +393,7 @@ int TMEffectSkinMesh::FrameMove(unsigned int dwServerTime)
 
             }
 
-			m_pSkinMesh->m_dwFPS = 5;
-			setActorAnimation(3);
+			setActorAnimation(3, 5);
 		}
 		break;
 		case 4:
@@ -430,8 +425,7 @@ int TMEffectSkinMesh::FrameMove(unsigned int dwServerTime)
                 }
 			}
 
-			m_pSkinMesh->m_dwFPS = 5;
-			setActorAnimation(2);
+			setActorAnimation(2, 5);
 		}
 		break;
 		case 5:
@@ -456,7 +450,6 @@ int TMEffectSkinMesh::FrameMove(unsigned int dwServerTime)
 					(sinf((m_pOwner->m_fAngle - WydToRadian(180)) - fOffset) * 0.3f) + m_pOwner->m_vecPosition.y };
 
 				m_vecPosition = TMVector2{ (cosf(positionProgress) * 0.1f) + vec.x, (sinf(positionProgress) * 0.1f) + vec.y };
-				//m_vecPosition = { cosf(m_pOwner->m_fAngle - WydToRadian(180) - fOffset) * 0.30f + m_pOwner->m_vecPosition.x, sinf(m_pOwner->m_fAngle - WydToRadian(180) - fOffset) * 0.30f + m_pOwner->m_vecPosition.y };
 				m_fHeight = ((fHumanHeight * m_pOwner->m_fScale) + m_pOwner->m_fHeight) + (sinf(positionProgress + fOffset) * 0.05f);
 				m_fAngle = m_pOwner->m_fAngle;
 
@@ -464,16 +457,15 @@ int TMEffectSkinMesh::FrameMove(unsigned int dwServerTime)
 				if (m_nMotionType == 5)
 				{
 					float fSize = 1.0f;
-					if (m_nLevel == 3)
-						m_pSkinMesh->m_dwFPS = 5;
+					unsigned int interval = m_nLevel == 3 ? 5 : 0;
 
 					if (m_nLevel == 4 || m_nLevel == 5 || m_nLevel == 6)
 					{
-						m_pSkinMesh->m_dwFPS = 10;
+						interval = 10;
 						fSize = 2.0f;
 					}
 
-					setActorAnimation(2);
+					setActorAnimation(2, interval);
 
                     for (unsigned int emission = emissions; emission; --emission)
                     {
@@ -495,8 +487,8 @@ int TMEffectSkinMesh::FrameMove(unsigned int dwServerTime)
 
                         if (mpBill)
                         {
-                            float _Y = m_fHeight;
-                            int v45 = rand();
+                            // Keep later particle offsets on the same random sequence.
+                            (void)rand();
 
                             mpBill->m_vecPosition = { (static_cast<float>((rand() % 10 - 5)) * 0.02f) + m_vecPosition.x, m_fHeight, (static_cast<float>((rand() % 10 - 5)) * 0.02f) + m_vecPosition.y };
                             mpBill->m_vecStartPos = mpBill->m_vecPosition;
@@ -523,8 +515,7 @@ int TMEffectSkinMesh::FrameMove(unsigned int dwServerTime)
 				}
 				else
 				{
-					m_pSkinMesh->m_dwFPS = 4;
-					setActorAnimation(3);
+					setActorAnimation(3, 4);
 
                     for (unsigned int emission = emissions; emission; --emission)
                     {
@@ -558,7 +549,6 @@ int TMEffectSkinMesh::FrameMove(unsigned int dwServerTime)
 
 			m_fAngle = atan2f(deltaPosition.x, deltaPosition.z) + WydToRadian(90);
 
-			float v165 = static_cast<float>(dwServerTime - m_dwStartTime);
 			if (static_cast<float>(dwServerTime - m_dwStartTime) / static_cast<float>(m_dwLifeTime) < 1.0f)
 			{
 				TMVector3 targetPositionProgress = m_vecTargetPos * static_cast<float>(dwServerTime - m_dwStartTime) / static_cast<float>(m_dwLifeTime);
@@ -616,7 +606,6 @@ int TMEffectSkinMesh::FrameMove(unsigned int dwServerTime)
 				float progressLifeTime = static_cast<float>(dwServerTime - m_dwStartTime) / static_cast<float>(m_dwLifeTime); // v199
 				auto fLemit = 0.56999f;
 
-				constexpr auto a = WydToRadian(90);
 				if (progressLifeTime > 0.56999f)
 				{
 					m_color.r *= cosf(((progressLifeTime - fLemit) * WydToRadian(180)) / ((1.0f - fLemit) * 2.0f));

@@ -14,24 +14,19 @@
 #include "TMPaths.h"
 #include "ResourceControl.h"
 #include "Basedef.h"
-#include "HudController.h"
 
 constexpr unsigned int WYDCOLOR_ALPHA(unsigned int color) { return color & 0xFF000000; }
 constexpr unsigned int WYDCOLOR_RED(unsigned int color) { return (((unsigned int)0xFF0000 & color) >> 16); }
 constexpr unsigned int WYDCOLOR_GREEN(unsigned int color) { return (((unsigned short)0xFF00 & color) >> 8); }
 constexpr unsigned int WYDCOLOR_BLUE(unsigned int color) { return ((unsigned char)0xFF & color); }
-constexpr unsigned int WYD_RGBA(unsigned int r, unsigned int  g, unsigned int  b, unsigned int  a) { 
-    return ((DWORD)((a | 0xFF000000) | (b & 0xFF) | ((g << 8) & 0xFF00) | ((r << 16) & 0xFF0000))); 
+constexpr unsigned int WYD_RGBA(unsigned int r, unsigned int g, unsigned int b, unsigned int alphaBits)
+{
+    return WYDCOLOR_ALPHA(alphaBits) | ((r & 0xFFu) << 16) | ((g & 0xFFu) << 8) | (b & 0xFFu);
 }
 
 constexpr DWORD operator""_min(unsigned long long min)
 {
     return static_cast<DWORD>(min) * 60000;
-}
-
-constexpr DWORD operator""_sec(unsigned long long sec)
-{
-    return static_cast<DWORD>(sec) * 1000;
 }
 
 extern NewApp* g_pApp;
@@ -46,19 +41,9 @@ extern RenderDevice* g_pDevice;
 extern SCursor* g_pCursor;
 extern CSoundManager* g_pSoundManager;
 
-extern int ValueEffectSrver[4];
-
-extern int Drop;
-extern int Exp;
-extern int Cash;
-
-extern int g_nUseBlur;
-extern int g_nAntialias;
 extern int g_bDebugMsg;
-extern int g_nReflection;
 extern char g_szFontName[128];
 extern int g_nFontBold;
-extern int g_nLangIndex;
 extern float g_ClipNear;
 extern float g_ClipFar;
 
@@ -85,90 +70,58 @@ extern HINSTANCE g_hInstance;
 extern STRUCT_MIXHELP g_pItemMixHelp[11500];
 extern STRUCT_ITEMHELP g_pItemHelp[6500];
 
-extern unsigned int g_dwPausedTime;
-extern unsigned int g_dwStartPacketTime;
-extern FILE* g_hPacketDump;
 extern unsigned short g_usLastPacketType;
 extern int g_bLastStop;
 extern int g_bCastleWar;
 extern int g_bCastleWar2;
 
-extern std::vector<LojaDonate>			ControlLojaDonate;
-extern LojaDonateInfor ControlLojaDonateInfor;
-
 
 extern int g_GameAuto_mountValue;
 extern int g_GameAuto_hpValue;
 
-extern SPanel* g_pGBPanel;
 
 extern int g_GameAuto;
 
-extern int g_bEndGame;
 
 extern unsigned int g_dwStartQuitGameTime;
 
 extern unsigned int g_dwServerTime;
-extern unsigned int g_dwClientTime;
 extern unsigned int g_pLastFixTime;
 
 extern unsigned int CurrentTime;
 extern unsigned int LastSendTime;
 
-extern int g_nUnDelMobCount;
 
 extern float g_fWide;
 
-extern char g_szOS[3];
-
-extern int g_hLogFile;
 
 extern int g_objectnumber;
 extern int g_effectnumber;
-extern int g_totaleffect;
 extern int g_nUpdateGuildName;
-extern char g_szEncryptedAcc[256];
 extern int g_bMoveServer;
 
-extern int Game_grade;
 extern int g_nBattleMaster;
-extern int g_pDebugMaxCount;
 
 extern char g_pAttribute[1024][1024];
 
 extern int g_bHideBackground;
 
-extern int g_nMobCount;
 extern int g_nWeather;
 
 extern int g_nMyHumanSpeed;
 
-extern int g_NonePKServer;;
-extern int g_pPKServerNum[2];
 
-extern int g_nTempArray[3];
-extern int g_nTempArray2[4];
 
 extern stMinimapPos g_MinimapPos[256];
-extern char g_TempName[16];
-extern char g_TempNick[26];
 
-extern int g_bEffectFirst;
 extern int g_bEvent;
 extern int g_bRunning;
 
 extern int g_nCombineMode;
 
-extern int g_nItemCount;
 extern int g_nSpringTree;
 
-const static char* g_pLangPatch[] = {
-    "Lang\\EN\\",
-    "Lang\\PL\\",
-    "Lang\\PT\\",
-    "Lang\\TK\\",
-};
-const static TMVector3 g_vecItemBillPos[28] = 
+inline const TMVector3 g_vecItemBillPos[28] =
 {
     {0.398f, 5.7620001f, 0.70599997f},
     {0.70599997f, 4.9320002f, 0.15700001f},
@@ -201,7 +154,7 @@ const static TMVector3 g_vecItemBillPos[28] =
 };
 
 
-const static stTeleportPos g_TeleportTable[] =
+inline constexpr stTeleportPos g_TeleportTable[] =
 {
   { 2116, 2100, 700, g_pMessageStringTable[209] },
   { 2480, 1716, 700, g_pMessageStringTable[209] },
@@ -257,22 +210,9 @@ const static stTeleportPos g_TeleportTable[] =
   { 188, 616, 0, g_pMessageStringTable[1370] }// battle
 };
 
-static unsigned int g_dwFoodColor[7] =
-{
-  0xFF000000,
-  0xFFFF00FF,
-  0xFFFFAA00,
-  0xFFFFFF00,
-  0xFF00FFFF,
-  0xFFAAAAFF,
-  0xFFFFFFFF
-};
-
-static short g_sTimeTable[7] = { 120, 240, 360, 3360, 3656, 5936, 7375 };
-
 #include "../ui/AffectSkillIcons.h"
 
-static unsigned int g_dwHandIndex[101][2] =
+inline constexpr unsigned int g_dwHandIndex[101][2] =
 {
     {19,25},{18,24},{15,21},{15,21},{12,18},{22,28},{23,29},
     {20,26},{24,30},{23,31},{32,17},{22,35},{34,44},{34,44},

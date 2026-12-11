@@ -18,7 +18,6 @@
 #include "TMSkinMesh.h"
 #include "resource.h"
 #include "TMFieldScene.h"
-#include "TMSelectCharScene.h"
 #include "SControlContainer.h"
 #include "WYD748Assets.h"
 #include "ClientDiagnostics.h"
@@ -52,9 +51,6 @@ NewApp::NewApp()
 	// legacy UI/control path leaves a reproducible dump instead of only a
 	// generic Windows event entry.
 	WYD748_InstallDiagnostics();
-	m_Winstate = 1;
-	china_bWrite = 0;
-	china_Playtime = -1;
 	m_binactive = 1;
 #ifdef _DEBUG
 	// CreateConsole(); // Debug console remains disabled.
@@ -85,8 +81,6 @@ HRESULT NewApp::Initialize(HINSTANCE hInstance, int nFull)
 		unsigned int dwBit;
 	} stResList[11];
 
-	m_dwColorBit = 16;
-	m_bwFullScreen = 0;
 	g_hInstance = hInstance;
 	m_dwScreenWidth = 800;
 	m_dwScreenHeight = 600;
@@ -133,7 +127,6 @@ HRESULT NewApp::Initialize(HINSTANCE hInstance, int nFull)
 	int nCursor = 0;
 	int nMipMap = 30;
 	int nCameraRotate = 0;
-	int nCameraView = 1;
 	// Keep the file handle function-scoped because initialization later reuses
 	// it for itemhelp.dat after the configuration adapter has finished.
 	FILE* fp = nullptr;
@@ -208,7 +201,6 @@ HRESULT NewApp::Initialize(HINSTANCE hInstance, int nFull)
 
 	nCameraRotate = Config.Config[10] > 0;
 	g_nKeyType = Config.Config[12];
-	nCameraView = Config.Config[13];
 	m_nCameraView = Config.Config[13];
 	// Do not overwrite CAMERA after loading: the forced TMProject value made
 	// the 7.48 UI render and hit-test with different coordinates.
@@ -271,19 +263,17 @@ HRESULT NewApp::Initialize(HINSTANCE hInstance, int nFull)
 
 		const bool startFullscreen = m_bwFullScreen != 0;
 		m_bwFullScreen = 0;
-		const DWORD dwCreationFlags = WS_OVERLAPPEDWINDOW;
-
-		m_dwWindowStyle = dwCreationFlags | 0x10000000;
+		constexpr DWORD windowStyle = WindowedStyle | WS_VISIBLE;
 
 		RECT rc;
 		SetRect(&rc, 0, 0, m_dwScreenWidth, m_dwScreenHeight);
-		AdjustWindowRect(&rc, m_dwWindowStyle, 0);
+		AdjustWindowRect(&rc, windowStyle, FALSE);
 
 		m_hWnd = CreateWindowExW(
 			0,
 			ClassName,
 			GameWindow_Title,
-			m_dwWindowStyle,
+			windowStyle,
 			0,
 			0,
 			rc.right - rc.left,
@@ -363,7 +353,7 @@ HRESULT NewApp::Initialize(HINSTANCE hInstance, int nFull)
 
 HRESULT NewApp::InitDevice()
 {
-	m_pRenderDevice = new RenderDevice(m_dwScreenWidth, m_dwScreenHeight, m_dwColorBit, m_bwFullScreen);
+	m_pRenderDevice = new RenderDevice(m_dwScreenWidth, m_dwScreenHeight, m_dwColorBit);
 
 
 	if (!m_pRenderDevice->Initialize(m_hWnd))
@@ -413,14 +403,8 @@ HRESULT NewApp::InitDevice()
 	}
 
 	m_pTimerManager = new TimerManager();
-	m_pTimerManager->SetServerTime(0);
 
 	m_pObjectManager = new ObjectManager();
-	if (m_pObjectManager != nullptr)
-	{
-		m_pObjectManager->InvalidateDeviceObjects();
-		m_pObjectManager->RestoreDeviceObjects();
-	}
 
 	m_pSocketManager = new CPSock();
 
@@ -479,17 +463,6 @@ HRESULT NewApp::Finalize()
 	SAFE_DELETE(m_pEventTranslator);
 
 	g_pSocketManager = nullptr;
-	if (m_hBMBtnBG)
-	{
-		DeleteObject(m_hBMBtnBG);
-		m_hBMBtnBG = nullptr;
-	}
-	if (g_hPacketDump)
-	{
-		fclose(g_hPacketDump);
-		g_hPacketDump = nullptr;
-	}
-
 	return 1;
 }
 
@@ -590,7 +563,8 @@ DWORD NewApp::Run()
 					if (!m_pRenderDevice->InitMeshManager())
 					{
 						MessageBoxA(m_hWnd, "Game data crashed. Install game again.", "Error", MB_SYSTEMMODAL);
-						PostMessageA(m_hWnd, WM_CLOSE, 0, 0);
+						SendMessageW(m_hWnd, WM_CLOSE, 0, 0);
+						continue;
 					}
 
 					m_pObjectManager->SetCurrentState(ObjectManager::TM_GAME_STATE::TM_SELECTSERVER_STATE);
@@ -694,30 +668,6 @@ HRESULT NewApp::RenderScene()
 		!TMLight::PublishFrame(*m_pRenderDevice)) return S_FALSE;
 	m_pObjectManager->RenderObject();
 
-	TMScene* pCurrentScene = m_pObjectManager->GetCurrentScene();
-	if (pCurrentScene && pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_SELCHAR && g_UIVer != 2)
-	{
-		SControl* pCreateWindow = pCurrentScene->m_pControlContainer
-			? pCurrentScene->m_pControlContainer->FindControl(1542u)
-			: nullptr;
-		constexpr float kPreviewWidth = 200.0f;
-		constexpr float kPreviewHeight = 150.0f;
-		constexpr float kPreviewBottomMargin = 5.0f;
-
-		if (pCreateWindow && pCreateWindow->IsVisible() == 1 &&
-			pCreateWindow->m_nPosY + kPreviewHeight * RenderDevice::m_fHeightRatio +
-				kPreviewBottomMargin < static_cast<float>(m_dwScreenHeight))
-		{
-			m_pRenderDevice->SetViewPort(
-				static_cast<int>(pCreateWindow->m_nPosX) + 2,
-				static_cast<int>(pCreateWindow->m_nPosY) + 2,
-				static_cast<int>(kPreviewWidth * RenderDevice::m_fWidthRatio),
-				static_cast<int>(kPreviewHeight * RenderDevice::m_fHeightRatio));
-			m_pObjectManager->RenderTargetObject(
-				static_cast<TMSelectCharScene*>(pCurrentScene)->m_fFocusHeight);
-		}
-	}
-
 	m_pRenderDevice->SetViewPort(0, 0, m_dwScreenWidth, m_dwScreenHeight);
 	m_pObjectManager->RenderControl();
 	if (!frame.End(1)) return S_FALSE;
@@ -758,46 +708,22 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
 	// several windows may run at once, and the server enforces the limit of
 	// authenticated clients per IP (max_authenticated_clients_per_ip).
 
-	char* szArgument = GetCommandLine();
-	if (CheckOS())
-		sprintf(g_szOS, "98");
-	else
-		sprintf(g_szOS, "NT");
-
 	BASE_InitModuleDir();
 	g_ClientSettings = LoadClientSettings(ClientSettings_Path);
 	g_LightingProfile = LoadLightingProfile(LightingProfile_Path);
 	NewApp app;
 
 	int nFull = 1;
-	char szDesc[256]{};
-	GetKeyboardLayoutName(szDesc);
-	
+
 	// wWinMain receives UTF-16 text; comparing it as an ANSI pointer made the
 	// optional windowed switch undefined and could leave the client in the
 	// wrong display mode before the 7.48 config was applied.
 	if (lpCmdLine != nullptr && wcscmp(lpCmdLine, L"/w") == 0)
 		nFull = 0;
 
-	// Retired launcher command-line gate; unused by the active client.
-	//if (j___stricmp(lpCmdLine, "China No.1 It is TM Launcher"))
-		//return 0;
-
-	if (!ReadNameFiltraDataBase())
-	{
-		MessageBoxA(0, "Need System File", "WYD", 0);
-		return 0;
-	}
-	else if (!ReadChatFiltraDataBase())
-	{
-		MessageBoxA(0, "Need System File", "WYD", 0);
-		return 0;
-	}
-	else if (app.Initialize(hInstance, nFull))
+	if (app.Initialize(hInstance, nFull))
 	{
 		WYD748_InstallDiagnostics();
-		DisableSysKey();
-
 		return app.Run();
 	}
 

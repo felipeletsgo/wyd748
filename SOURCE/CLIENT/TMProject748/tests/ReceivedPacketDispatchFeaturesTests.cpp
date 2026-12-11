@@ -41,7 +41,7 @@ int RunReceivedPacketDispatchFeaturesTests(int& checks)
     };
     check(received_packet::ExpectedSize(MSG_AutoTrade_Opcode) ==
         kAutoTradePacketSize,
-        "AutoTrade publica tamanho esperado no gate");
+        "AutoTrade exposes its expected frame size");
     for (std::size_t n = 0; n < kAutoTradePacketSize; ++n)
         check(!received_packet::Dispatch(
             {MSG_AutoTrade_Opcode, autoTrade.data(), n}, receiveAutoTrade),
@@ -119,7 +119,7 @@ int RunReceivedPacketDispatchFeaturesTests(int& checks)
     };
     check(received_packet::ExpectedSize(MSG_CapsuleInfo_Opcode) ==
         kCapsuleInfoPacketSize,
-        "CapsuleInfo publica tamanho esperado no gate");
+        "CapsuleInfo exposes its expected frame size");
     for (std::size_t n = 0; n < kCapsuleInfoPacketSize; ++n)
         check(!received_packet::Dispatch(
             {MSG_CapsuleInfo_Opcode, capsuleInfo.data(), n}, receiveCapsuleInfo),

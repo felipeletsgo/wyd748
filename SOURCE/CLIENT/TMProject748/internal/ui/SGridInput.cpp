@@ -18,6 +18,7 @@
 #include "../app/scenes/InventoryCellSlots.h"
 #include "../app/scenes/FieldActionPolicy.h"
 #include "../application/SkillRequestPolicy.h"
+#include "../application/FieldCoinInputPolicy.h"
 
 
 int SGridControl::OnMouseEvent(unsigned int dwFlags, unsigned int wParam, int nX, int nY)
@@ -46,7 +47,8 @@ int SGridControl::OnMouseEvent(unsigned int dwFlags, unsigned int wParam, int nX
 		inventory_cell_slots::CargoSlot(true, nCellX, nCellY) < 0)
 	{
 		for (int i = 0; i < m_nNumItem; ++i)
-			m_pItemList[i]->m_bOver = 0;
+			if (m_pItemList[i])
+				m_pItemList[i]->m_bOver = 0;
 		m_dwEnableColor = 0;
 		if (auto* description = g_pCurrentScene->m_pDescPanel)
 			description->SetVisible(0);
@@ -56,7 +58,8 @@ int SGridControl::OnMouseEvent(unsigned int dwFlags, unsigned int wParam, int nX
 	if (!bPtInRect)
 	{
 		for (int i = 0; i < m_nNumItem; ++i)
-			m_pItemList[i]->m_bOver = 0;
+			if (m_pItemList[i])
+				m_pItemList[i]->m_bOver = 0;
 	}
 
 	auto pFScene = static_cast<TMFieldScene*>(g_pCurrentScene);
@@ -79,6 +82,13 @@ int SGridControl::OnMouseEvent(unsigned int dwFlags, unsigned int wParam, int nX
 	if (dwFlags == 513)
 	{
 		int extractedResult{};
+		if (bPtInRect && pFScene && this == pFScene->m_pGridInv &&
+			m_eGridType == TMEGRIDTYPE::GRID_DEFAULT && g_pEventTranslator && g_pEventTranslator->m_bShift &&
+			g_pCursor->GetStyle() == ECursorStyle::TMC_CURSOR_HAND && !g_pCursor->m_pAttachedItem)
+		{
+			const auto split = OnShiftLeftButtonDown(bPtInRect, nCellX, nCellY, pFScene, extractedResult);
+			return split == ExtractedFlow::Return ? extractedResult : 1;
+		}
 		const ExtractedFlow extractedFlow = OnLeftButtonDown(bClick, bPtInRect, nCellX, nCellY, extractedResult);
 		if (extractedFlow == ExtractedFlow::Return)
 			return extractedResult;
@@ -103,13 +113,6 @@ int SGridControl::OnMouseEvent(unsigned int dwFlags, unsigned int wParam, int nX
 	{
 		RButton(nCellX, nCellY, bPtInRect);
 	}
-	else if (dwFlags == 513 && g_pEventTranslator->m_bShift)
-	{
-		int extractedResult{};
-		const ExtractedFlow extractedFlow = OnShiftLeftButtonDown(bPtInRect, nCellX, nCellY, pFScene, extractedResult);
-		if (extractedFlow == ExtractedFlow::Return)
-			return extractedResult;
-	}
 	else if (!bClick && dwFlags == 517 && bPtInRect && g_pCursor->GetStyle() == ECursorStyle::TMC_CURSOR_HAND &&
 		(m_eGridType == TMEGRIDTYPE::GRID_CARGO || m_eGridType == TMEGRIDTYPE::GRID_DEFAULT))
 	{
@@ -124,7 +127,7 @@ int SGridControl::OnMouseEvent(unsigned int dwFlags, unsigned int wParam, int nX
 			return 0;
 		// Cargo must pass through Carry; the authoritative 7.48 server rejects
 		// direct warehouse/equipment swaps.
-		if (this == pFScene->m_pCargoGrid)
+		if (m_eGridType == TMEGRIDTYPE::GRID_CARGO || this == pFScene->m_pCargoGrid)
 			return 1;
 
 		if (pItem)
@@ -199,20 +202,8 @@ int SGridControl::OnMouseEvent(unsigned int dwFlags, unsigned int wParam, int nX
 					stSwapItem.DestType = sDestType;
 					stSwapItem.TargetID = TMFieldScene::m_dwCargoID;
 
-					if (pItem->m_pGridControl->m_eGridType == TMEGRIDTYPE::GRID_CARGO)
-					{
-						stSwapItem.DestPos = pFScene->GetCargoSlotForCell(this, nAX, nAY);
-					}
-					else if (sDestType)
-					{
-						// Native 7.48 serializes Carry cells as x + 9*y; retaining the
-						// later 5x3 page path would address a different server slot.
-						stSwapItem.DestPos = nAX + 9 * nAY;
-					}
-					else
-					{
-						stSwapItem.DestPos = sDestPos;
-					}
+					// Native 7.48 serializes Carry cells as x + 9*y.
+					stSwapItem.DestPos = sDestType ? nAX + 9 * nAY : sDestPos;
 
 					if (stSwapItem.DestPos != stSwapItem.SourPos || stSwapItem.SourType != stSwapItem.DestType)
 					{
@@ -263,28 +254,23 @@ int SGridControl::OnMouseEvent(unsigned int dwFlags, unsigned int wParam, int nX
 // Extracted from SGridControl::OnMouseEvent; behavior is unchanged.
 ExtractedFlow SGridControl::OnLeftButtonDown(bool& bClick, int& bPtInRect, int& nCellX, int& nCellY, int& extractedResult)
 {
-	STRUCT_ITEM item{};
-	unsigned int nItemPos = 0;
-
-	if (g_pCursor->m_pAttachedItem)
+	if (const auto* attached = g_pCursor->m_pAttachedItem)
 	{
-		if (g_pCursor->m_pAttachedItem->m_nCellIndexX < 0 || g_pCursor->m_pAttachedItem->m_nCellIndexX > 16	||
-			g_pCursor->m_pAttachedItem->m_nCellIndexY < 0 || g_pCursor->m_pAttachedItem->m_nCellIndexY > 16)
+		if (attached->m_nCellIndexX < 0 || attached->m_nCellIndexX > 16 ||
+			attached->m_nCellIndexY < 0 || attached->m_nCellIndexY > 16)
 		{
-
 			{ extractedResult = 0; return ExtractedFlow::Return; }
 		}
-
-		memcpy(&item, g_pCursor->m_pAttachedItem->m_pItem, sizeof(item));
-		nItemPos = BASE_GetItemAbility(&item, 17);
 	}
-	auto pScene = static_cast<TMFieldScene*>(g_pCurrentScene);
 	// Keep the outer click state used by the common event tail.  The previous
 	// redeclaration changed only a temporary and made the press look unhandled.
 	bClick = true;
 	if (g_pCursor->GetStyle() == ECursorStyle::TMC_CURSOR_HAND && bPtInRect)
 	{
-		if (g_pTimerManager->GetServerTime() < m_dwLastBuyTime + 500)
+		const bool buyGrid = m_eGridType == TMEGRIDTYPE::GRID_SHOP ||
+			m_eGridType == TMEGRIDTYPE::GRID_SKILLM || m_eGridType == TMEGRIDTYPE::GRID_TRADEMY2;
+		const auto now = buyGrid ? g_pTimerManager->GetServerTime() : 0u;
+		if (buyGrid && m_lastBuyTime && field_time::Before(now, *m_lastBuyTime, 500))
 			{ extractedResult = 0; return ExtractedFlow::Return; }
 
 		// The 7.48 AutoTrade customer grid buys with the ordinary left click.
@@ -294,7 +280,7 @@ ExtractedFlow SGridControl::OnLeftButtonDown(bool& bClick, int& bPtInRect, int& 
 		{
 			const int nHandled = TradeItem(nCellX, nCellY);
 			if (nHandled)
-				m_dwLastBuyTime = g_pTimerManager->GetServerTime();
+				m_lastBuyTime = now;
 			{ extractedResult = nHandled; return ExtractedFlow::Return; }
 		}
 
@@ -302,13 +288,16 @@ ExtractedFlow SGridControl::OnLeftButtonDown(bool& bClick, int& bPtInRect, int& 
 
 		if (m_eGridType == TMEGRIDTYPE::GRID_TRADENONE || m_eGridType == TMEGRIDTYPE::GRID_TRADEMY ||
 			m_eGridType == TMEGRIDTYPE::GRID_TRADEOP || m_eGridType == TMEGRIDTYPE::GRID_TRADEINV ||
-			m_eGridType == TMEGRIDTYPE::GRID_TRADEINV2 || m_eGridType == TMEGRIDTYPE::GRID_TRADEMY2
+			m_eGridType == TMEGRIDTYPE::GRID_TRADEINV2
 			|| m_eGridType == TMEGRIDTYPE::GRID_TRADEINV3)
 		{
 			{ extractedResult = 0; return ExtractedFlow::Return; }
 		}
-		BuyItem(nCellX, nCellY);
-		m_dwLastBuyTime = g_pTimerManager->GetServerTime();
+		if (buyGrid)
+		{
+			BuyItem(nCellX, nCellY);
+			m_lastBuyTime = now;
+		}
 	}
 	return ExtractedFlow::Next;
 }
@@ -316,13 +305,6 @@ ExtractedFlow SGridControl::OnLeftButtonDown(bool& bClick, int& bPtInRect, int& 
 // Extracted from SGridControl::OnMouseEvent; behavior is unchanged.
 ExtractedFlow SGridControl::OnLeftButtonUp(int& bPtInRect, int& nCellVHeight, int& nCellVWidth, int& nCellX, int& nCellY, TMFieldScene*& pFScene, unsigned int& wParam, int& extractedResult)
 {
-	STRUCT_ITEM dst{};
-	unsigned int nItemPos = 0;
-	if (g_pCursor->m_pAttachedItem)
-	{
-		memcpy(&dst, g_pCursor->m_pAttachedItem->m_pItem, sizeof(dst));
-		nItemPos = BASE_GetItemAbility(&dst, 17);
-	}
 	if (g_pCursor->GetStyle() == ECursorStyle::TMC_CURSOR_HAND)
 	{
 		if (bPtInRect)
@@ -358,16 +340,12 @@ ExtractedFlow SGridControl::OnLeftButtonUp(int& bPtInRect, int& nCellVHeight, in
 			}
 		}
 	}
-	if (g_pCursor->m_pAttachedItem)
-	{
-		memcpy(&dst, g_pCursor->m_pAttachedItem->m_pItem, sizeof(dst));
-		nItemPos = BASE_GetItemAbility(&dst, 17);
-	}
 	if (bPtInRect && g_pCursor->GetStyle() == ECursorStyle::TMC_CURSOR_PICKUP &&
 		SGridControl::m_pLastAttachedItem && g_pCursor->m_pAttachedItem)
 	{
 		// WYD 7.48 exposes one contiguous Carry grid; page-unlock items belong to
 		// the later client and must never prevent a native inventory drop target.
+		STRUCT_ITEM dst{};
 		SwapItem(nCellX, nCellY, nCellVWidth, nCellVHeight, &dst);
 	}
 	return ExtractedFlow::Next;
@@ -404,7 +382,7 @@ ExtractedFlow SGridControl::OnShiftLeftButtonDown(int& bPtInRect, int& nCellX, i
 
 	memset(pEdit->m_strComposeText, 0, sizeof(pEdit->m_strComposeText));
 	pEdit->SetText((char*)"");
-	pEdit->m_bEncrypt = 1;
+	pEdit->m_nMaxStringLen = coin_input::kMaxWireAmountDigits;
 	pInputGold->SetVisible(1);
 
 	SGridControl::m_pSellItem = pItem;
@@ -428,7 +406,7 @@ int SGridControl::OnKeyDownEvent(unsigned int iKeyCode)
 		for (int i = 0; i < 10; ++i)
 		{
 			auto pItem = GetItem(i, 0);
-			if (pItem && pItem->m_GCObj.nTextureSetIndex == 200)
+			if (pItem && (pItem->m_GCObj.nTextureSetIndex == 200 || pItem->m_GCObj.nTextureSetIndex == 2))
 			{
 				nDelIndex = i;
 				auto pReturnItem = PickupItem(i, 0);
@@ -438,17 +416,6 @@ int SGridControl::OnKeyDownEvent(unsigned int iKeyCode)
 				if (pReturnItem)
 					delete pReturnItem;
 
-				break;
-			}
-			if (pItem && pItem->m_GCObj.nTextureSetIndex == 2)
-			{
-				nDelIndex = i;
-				auto pReturnItem = PickupItem(i, 0);
-				if (g_pCursor->m_pAttachedItem && g_pCursor->m_pAttachedItem == pReturnItem)
-					g_pCursor->m_pAttachedItem = 0;
-
-				if (pReturnItem)
-					delete pReturnItem;
 				break;
 			}
 		}
@@ -479,7 +446,7 @@ int SGridControl::OnKeyDownEvent(unsigned int iKeyCode)
 		}
 
 		SendPacket({reinterpret_cast<MSG_STANDARD*>(&stSetShortSkill)->Type, reinterpret_cast<char*>(&stSetShortSkill), sizeof(stSetShortSkill)});
-		pScene->UpdateScoreUI(0);
+		pScene->UpdateScoreUI();
 		pScene->UpdateSkillBelt();
 	}
 
@@ -501,7 +468,7 @@ void SGridControl::RButton(int nCellX, int nCellY, int bPtInRect)
 		pMyHuman->m_eMotion != ECHAR_MOTION::ECMOTION_RUN)
 	{
 		auto pItem = GetAtItem(0, 0);
-		if (!pItem)
+		if (!pItem || !pItem->m_pItem)
 			return;
 
 		unsigned int dwServerTime = g_pTimerManager->GetServerTime();
@@ -514,9 +481,11 @@ void SGridControl::RButton(int nCellX, int nCellY, int bPtInRect)
 			(g_pSpell[cSkillIndex].AffectType > 0 || g_pSpell[cSkillIndex].TickType > 0) &&
 			g_pSpell[cSkillIndex].Passive != 1)
 		{
+			const auto lastSkill = pFScene->m_dwSkillLastTime[cSkillIndex];
+			const auto lastAttack = pFScene->m_dwOldAttackTime;
 			if (pFScene->IsSkillCoolingDown(cSkillIndex, dwServerTime) ||
-				dwServerTime < pFScene->m_dwSkillLastTime[cSkillIndex] + 1000 ||
-				dwServerTime < pFScene->m_dwOldAttackTime + 1000)
+				(lastSkill && field_time::Before(dwServerTime, lastSkill, 1000)) ||
+				(lastAttack && field_time::Before(dwServerTime, lastAttack, 1000)))
 				return;
 
 			int nSpecial = pMyHuman->m_stScore.Level;
@@ -567,7 +536,6 @@ void SGridControl::RButton(int nCellX, int nCellY, int bPtInRect)
 				MSG_Attack stAttackLocal{};
 				memcpy(&stAttackLocal, &stAttack, nSize);
 
-				stAttackLocal.Header.ID = m_dwID;
 				stAttackLocal.FlagLocal = 1;
 				WYD748_DiagnosticsLog("SKILL source=grid stage=prediction_begin skill=%d opcode=0x%04X\r\n",
 					cSkillIndex, stAttack.Header.Type);
@@ -703,8 +671,6 @@ void SGridControl::RButton(int nCellX, int nCellY, int bPtInRect)
 		{
 			pFScene->SetVisiblePotal(1, pItem->m_pItem->sIndex - 3432);
 
-			short SourType = CheckType(pItem->m_pGridControl->m_eItemType,
-				pItem->m_pGridControl->m_eGridType);
 			short SourPos = CheckPos(pItem->m_pGridControl->m_eItemType);
 
 
@@ -783,14 +749,15 @@ void SGridControl::RButton(int nCellX, int nCellY, int bPtInRect)
 
 			if (pMyHuman)
 			{
-				if (nItemSIndex == kDeclarationOfWarLetterItemIndex)
+				const int promptMode = ServerWarPromptModeForItem(nItemSIndex);
+				if (promptMode == kDeclareServerWarPromptMode)
 				{
 					// Native FUN_0042097d opens FUN_0044c947 here.  The packet is
 					// emitted only after the player confirms the target channel.
 					pFScene->SetVisibleServerWar();
 					return;
 				}
-				else if (nItemSIndex == kWarRejectionLetterItemIndex)
+				else if (promptMode == kRefuseServerWarPromptMode)
 				{
 					pFScene->SetVisibleRefuseServerWar();
 					return;
@@ -808,8 +775,6 @@ void SGridControl::RButton(int nCellX, int nCellY, int bPtInRect)
 // Extracted from SGridControl::RButton; behavior is unchanged.
 ExtractedFlow SGridControl::RButtonUseItemType11Or13(int& nCellX, int& nCellY, int& nType, const short& nativeCarryPos, TMFieldScene*& pFScene, SGridControlItem*& pItem, TMHuman*& pMyHuman)
 {
-	short SourType = CheckType(pItem->m_pGridControl->m_eItemType,
-		pItem->m_pGridControl->m_eGridType);
 	short SourPos = CheckPos(pItem->m_pGridControl->m_eItemType);
 	if (SourPos == -1)
 		SourPos = nativeCarryPos;
@@ -858,16 +823,9 @@ ExtractedFlow SGridControl::RButtonUseItemType11Or13(int& nCellX, int& nCellY, i
 	}
 
 	if (g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_FIELD)
-		pFScene->UpdateScoreUI(0);
+		pFScene->UpdateScoreUI();
 	return ExtractedFlow::Next;
 }
-
-
-// Extracted from SGridControl::RButton; behavior is unchanged.
-
-
-// Extracted from SGridControl::RButton; behavior is unchanged.
-
 
 
 char SGridControl::automove(int nCellX, int nCellY)

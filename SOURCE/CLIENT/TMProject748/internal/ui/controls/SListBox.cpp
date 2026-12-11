@@ -8,6 +8,7 @@
 #include "TMFieldScene.h"
 #include "ListBoxItems.h"
 #include "EditableTextBounds.h"
+#include "GridInputPolicy.h"
 #include <algorithm>
 
 namespace
@@ -90,7 +91,6 @@ SListBoxPartyItem::SListBoxPartyItem(char* iStrText, unsigned int idwFontColor, 
 
 	m_pLevelText = new SText(-1, szLevel, 0xFFFFFFAA, 74.0f, 3.0f, 8.0f, 12.0f, 0, 0x77777777, 1, 0);
 	m_pHpProgress = new SProgressBar(7, nHp, nMaxHp, 0.0f, 15.0f, 110.0f, 8.0f, 0xFFFFFFFF, 0xFFFFFFFF, 1);
-	m_pDirPanel = new SPanel(-1, 66.0f, 0.0f, 16.0f, 16.0f, 0, RENDERCTRLTYPE::RENDER_IMAGE_STRETCH);
 
 	char *pDest = strchr(iStrText, '^');
 	if (pDest && !IsClearString2(iStrText, pDest - iStrText))
@@ -112,7 +112,6 @@ SListBoxPartyItem::~SListBoxPartyItem()
 {
 	SAFE_DELETE(m_pLevelText);
 	SAFE_DELETE(m_pHpProgress);
-	SAFE_DELETE(m_pDirPanel);
 }
 
 void SListBoxPartyItem::FrameMove2(stGeomList* pDrawList, TMVector2 ivItemPos, int inParentLayer, int nFlag)
@@ -154,7 +153,6 @@ SListBoxServerItem::SListBoxServerItem(int nTextureSet, char* iStrText, unsigned
 	m_cCastle = cCastle;
 	m_pCrownPanel = 0;
 	m_pGoldBugPanel = 0;
-	m_pAgePanel = 0;
 	m_cGoldBug = cGoldBug;
 
 	unsigned int dwCol1 = -1;
@@ -221,7 +219,7 @@ SListBox::SListBox(int inTextureSetIndex, int inMaxCount, int inVisibleCount, fl
 
 	if (m_cScrollBar == 1)
 	{
-		m_pScrollBar = new SScrollBar(0, 0, 0.0, 0.0, (float)12, inHeight - 1.0f, 0, 0, 0xFFAAAAAA, 1);
+		m_pScrollBar = new SScrollBar(0, 0, 0.0f, 0.0f, 12.0f, inHeight - 1.0f, SScrollBar::TMSCROLL_STYLE_V, 1);
 
 		if (m_pScrollBar != nullptr)
 		{
@@ -233,7 +231,7 @@ SListBox::SListBox(int inTextureSetIndex, int inMaxCount, int inVisibleCount, fl
 	}
 	else if (m_cScrollBar == 2)
 	{
-		m_pScrollBar = new SScrollBar(0, 0, (float)(inWidth - 12.0f) + 2.0f, 0.0f, 12.0f, inHeight - 1.0f, 0, 0, 0xFFAAAAAA, 0);
+		m_pScrollBar = new SScrollBar(0, 0, inWidth - 12.0f + 2.0f, 0.0f, 12.0f, inHeight - 1.0f, SScrollBar::TMSCROLL_STYLE_V, 0);
 
 		if (m_pScrollBar != nullptr)
 		{
@@ -413,10 +411,10 @@ int SListBox::OnControlEvent(DWORD idwControlID, DWORD idwEvent)
 		return 1;
 	}
 
-	if (idwControlID != 2)
+	if (idwControlID != 2 || !m_pEditLine)
 		return 0;
 
-	if (idwEvent == 0|| idwEvent == 8)
+	if (idwEvent == 0 || idwEvent == SEditableText::TMEDIT_MSG_MAX_STRING)
 	{
 		if (m_sEditLine >= m_nMaxCount - 1)
 			return 1;
@@ -429,7 +427,7 @@ int SListBox::OnControlEvent(DWORD idwControlID, DWORD idwEvent)
 		m_pEditLine->SetText((char*)"");
 		++m_sEditLine;
 
-		if (idwEvent == 8)
+		if (idwEvent == SEditableText::TMEDIT_MSG_MAX_STRING)
 			m_pEditLine->OnCharEvent(m_pEditLine->m_cTempChar, 0);
 	}
 	else if (idwEvent == 7)
@@ -444,9 +442,9 @@ int SListBox::OnControlEvent(DWORD idwControlID, DWORD idwEvent)
 			DeleteItem(ipItem);
 		}
 	}
-	else if (idwEvent == 2)
+	else if (idwEvent == 2 && m_pScrollBar)
 		m_pScrollBar->Up();
-	else if (idwEvent == 4)
+	else if (idwEvent == 4 && m_pScrollBar)
 		m_pScrollBar->Down();
 
 	return 1;
@@ -464,24 +462,17 @@ void SListBox::FrameMove2(stGeomList* pDrawList, TMVector2 ivParentPos, int inPa
 	else
 		nCurrentVisibleCount = m_nNumItem - m_nStartItemIndex;
 
-	int bStr = 0;
 	for (int nIndex = 0; nIndex < nCurrentVisibleCount; ++nIndex)
 	{
-		int nFlag = nIndex + m_nStartItemIndex == m_nSelectedItem ? 1 : 0;
-		m_pItemList[nIndex + m_nStartItemIndex]->FrameMove2(pDrawList,
+		const int index = nIndex + m_nStartItemIndex;
+		auto* item = m_pItemList[index];
+		if (!item)
+			continue;
+		const int selected = index == m_nSelectedItem ? 1 : 0;
+		item->FrameMove2(pDrawList,
 			TMVector2(ivParentPos.x + m_nPosX, ((ivParentPos.y + m_nPosY) + (((float)nIndex * m_nHeight) / (float)m_nVisibleCount))),
 			inParentLayer,
-			m_bSelectEnable & nFlag);
-
-		if (!bStr)
-		{
-			SListBoxItem* pItem = m_pItemList[nIndex + m_nStartItemIndex];
-			if (pItem != nullptr)
-			{
-				if (strlen(pItem->GetText()))
-					bStr = 1;
-			}
-		}
+			m_bSelectEnable & selected);
 	}
 	if (m_cEditable == 1 && m_pEditLine != nullptr)
 	{
@@ -493,65 +484,38 @@ void SListBox::FrameMove2(stGeomList* pDrawList, TMVector2 ivParentPos, int inPa
 
 int SListBox::OnMouseEvent(unsigned int dwFlags, unsigned int wParam, int nX, int nY)
 {
-	if (m_nVisibleCount <= 0 || (!m_bSelectEnable && !m_cEditable))
+	if (m_nVisibleCount <= 0 || !(m_nHeight > 0.0f) || !std::isfinite(m_nHeight) ||
+		(!m_bSelectEnable && !m_cEditable))
 		return 0;
 
 	// The container visits this list before its scrollbar child.
 	if (m_pScrollBar && m_pScrollBar->HitTest(nX - static_cast<int>(m_nPosX), nY - static_cast<int>(m_nPosY)))
 		return 0;
-	const int bInListBox = PointInRect(nX, nY, m_nPosX, m_nPosY, m_fPickWidth, m_fPickHeight);
-
-	if (bInListBox == 1 && dwFlags == WM_LBUTTONUP && m_cEditable == 1 && m_pEditLine != nullptr)
-	{
-		g_pCurrentScene->m_pControlContainer->SetFocusedControl(m_pEditLine);
-	}
-
-	if (dwFlags == 512)
-	{
-		m_nHoverItem = -1;
-		int nLocalIndex = (int)(((float)nY - m_nPosY) / (float)(m_nHeight / (float)m_nVisibleCount));
-		if (m_nStartItemIndex + nLocalIndex < m_nNumItem)
-			m_nHoverItem = m_nStartItemIndex + nLocalIndex;
-	}
-
-	if (bInListBox == 1 && (dwFlags == WM_LBUTTONDOWN || dwFlags == WM_RBUTTONDOWN))
+	if (!PointInRect(nX, nY, m_nPosX, m_nPosY, m_fPickWidth, m_fPickHeight))
+		return 0;
+	if (dwFlags == WM_LBUTTONDOWN || dwFlags == WM_RBUTTONDOWN)
 		return 1;
-
-	if (bInListBox == 1 && dwFlags == WM_LBUTTONUP)
-	{
-		int nLocalIndex = (int)(((float)nY - m_nPosY) / (float)(m_nHeight / (float)m_nVisibleCount));
-		if (m_nStartItemIndex + nLocalIndex < m_nNumItem)
-		{
-			m_nSelectedItem = m_nStartItemIndex + nLocalIndex;
-			if (m_pEventListener != nullptr)
-			{
-				m_bRButton = 0;
-				m_pEventListener->OnControlEvent(m_dwControlID, m_nSelectedItem);
-			}
-		}
-
-		if (m_bSelectEnable == 1)
-			return 1;
-	}
-
-
-
-	if (bInListBox != 1 || dwFlags != WM_RBUTTONUP)
+	if (dwFlags != WM_LBUTTONUP && dwFlags != WM_RBUTTONUP)
 		return 0;
 
-	int nLocalIndex = (int)(((float)nY - m_nPosY) / (float)(m_nHeight / (float)m_nVisibleCount));
-	if (m_nStartItemIndex + nLocalIndex < m_nNumItem)
+	if (dwFlags == WM_LBUTTONUP && m_cEditable == 1 && m_pEditLine)
 	{
-		m_nSelectedItem = m_nStartItemIndex + nLocalIndex;
+		if (g_pCurrentScene && g_pCurrentScene->m_pControlContainer)
+			g_pCurrentScene->m_pControlContainer->SetFocusedControl(m_pEditLine);
+	}
+
+	const int row = grid_cell_geometry::CellAt(static_cast<float>(nY) - m_nPosY, m_nHeight, m_nVisibleCount);
+	const int itemIndex = row >= 0 && row < m_nVisibleCount && row < m_nNumItem - m_nStartItemIndex
+		? m_nStartItemIndex + row : -1;
+	if (GetItem(itemIndex))
+	{
+		m_nSelectedItem = itemIndex;
 		if (m_pEventListener != nullptr)
 		{
-			m_bRButton = 1;
+			m_bRButton = dwFlags == WM_RBUTTONUP;
 			m_pEventListener->OnControlEvent(m_dwControlID, m_nSelectedItem);
 		}
 	}
 
-	if (m_bSelectEnable != 1)
-		return 0;
-
-	return 1;
+	return m_bSelectEnable == 1;
 }

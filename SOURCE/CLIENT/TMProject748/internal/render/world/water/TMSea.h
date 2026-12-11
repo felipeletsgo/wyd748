@@ -5,7 +5,6 @@
 #include <cstdint>
 #include <vector>
 
-class TMMesh;
 class TMSea : public TMObject
 {
 public:
@@ -20,8 +19,6 @@ public:
     int IsVisible() override;
 
 public:
-    int m_nPickX;
-    int m_nPickY;
     int m_bAlpha;
 
 private:

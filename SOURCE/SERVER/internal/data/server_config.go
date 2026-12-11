@@ -167,7 +167,6 @@ func DefaultServerConfig() ServerConfig {
 		QuestsPath:                   "data/content/quests.json",
 		QuestZonesPath:               "data/content/quest_zones.json",
 		InitItemsPath:                "data/world/init_items.csv",
-		BossPath:                     "data/content/boss",
 		ItemPath:                     "data/catalog/itemlist.csv",
 		ItemNamePath:                 "data/catalog/Itemname.csv",
 		ItemEffectPath:               "data/catalog/ItemEffect.h",

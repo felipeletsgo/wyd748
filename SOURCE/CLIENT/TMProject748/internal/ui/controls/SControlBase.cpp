@@ -6,7 +6,6 @@
 #include "SControlContainer.h"
 #include "../RenderControlList.h"
 
-unsigned int SControl::m_dwStaticID{ 0 };
 int SControl::m_nGridCellSize{ 35 };
 
 SControl::SControl(float inPosX, float inPosY, float inWidth, float inHeight)
@@ -17,7 +16,6 @@ SControl::SControl(float inPosX, float inPosY, float inWidth, float inHeight)
 	m_bEnable = 1;
 	m_bFocused = 0;
 	m_bOver = 0;
-	m_bDeleteThisObject = 0;
 	m_bSelectEnable = 1;
 	m_eCtrlType = CONTROL_TYPE::CTRL_TYPE_NONE;
 	m_dwControlID = 0;
@@ -29,7 +27,6 @@ SControl::SControl(float inPosX, float inPosY, float inWidth, float inHeight)
 	m_nPosY = inPosY * RenderDevice::m_fUIScaleY;
 	m_nWidth = inWidth * RenderDevice::m_fUIScaleX;
 	m_nHeight = inHeight * RenderDevice::m_fUIScaleY;
-	m_dwUniqueID = SControl::m_dwStaticID++;
 }
 
 SControl::~SControl()
@@ -88,11 +85,6 @@ unsigned int SControl::GetControlID()
 	return m_dwControlID;
 }
 
-unsigned int SControl::GetUniqueID()
-{
-	return m_dwUniqueID;
-}
-
 void SControl::SetEventListener(IEventListener* ipEventListener)
 {
 	m_pEventListener = ipEventListener;
@@ -131,11 +123,6 @@ int SControl::IsVisible()
 	return m_bVisible;
 }
 
-int SControl::IsFocused()
-{
-	return m_bFocused;
-}
-
 int SControl::IsOver()
 {
 	return m_bOver;
@@ -144,11 +131,6 @@ int SControl::IsOver()
 TMVector2 SControl::GetPos()
 {
 	return TMVector2(m_nPosX, m_nPosY);
-}
-
-int SControl::ChildCount()
-{
-	return 0;
 }
 
 void SControl::SetPos(float nPosX, float nPosY)
@@ -190,14 +172,9 @@ void SControl::SetStickBottom()
 	m_nPosY = (float)g_pDevice->m_dwScreenHeight - m_nHeight;
 }
 
-int SControl::PtInControl(int inPosX, int inPosY)
-{
-	return PointInRect(inPosX, inPosY, m_nPosX, m_nPosY, m_nWidth, m_nHeight);
-}
-
 CONTROL_TYPE SControl::GetControlType()
 {
-	return CONTROL_TYPE::CTRL_TYPE_NONE;
+	return m_eCtrlType;
 }
 
 void SControl::SetCenterPos(unsigned int dwControlID, float inPosX, float inPosY, float inWidth, float inHeight)

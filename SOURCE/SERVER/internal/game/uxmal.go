@@ -319,10 +319,6 @@ func (w *World) startUxmal(s *net.Session, p *Player) {
 				w.publishMobSpawn(mob)
 			}
 		}
-		for _, member := range members {
-			w.refreshPlayerVisibility(member)
-			w.sendToPlayerView(member, func() []byte { return wire.ActionStop(member.ID, member.X, member.Y) })
-		}
 		if !s.IsClosed() {
 			s.Send(wire.SendItem(p.ID, placeInv, byte(ticketSlot), p.Char.Inv[ticketSlot]))
 		}

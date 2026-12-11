@@ -4,7 +4,7 @@ title: Validate cdata during the first ground load
 subsystem: world
 status: CONTRACT
 native_sha256: 8AA2F918844BCE3AFE21F1204F69757A443E32EB2F2F616936B1D9BFE215F593
-updated: 2026-11-02
+updated: 2026-12-09
 ---
 
 # Ground checksum validation
@@ -27,7 +27,8 @@ The incidental Core `CData` name matches are not evidence for this format.
 
 Direct callers include `FUN_00432181`, `FUN_00499f0e`, `FUN_0049add2`,
 `FUN_0049f0e7`, and `FUN_004a8f14` in the saved corpus.
-The current ground constructor performs this first-load transition.
+The adapted client checks the asset in `TMGround::LoadTileMap` before
+opening the tile record.
 
 ### Callees
 
@@ -40,7 +41,8 @@ Expected checksum: `0x231122b4`. The native mismatch branch checks scene code 30
 ## State and lifecycle
 
 `TMGround::m_bFirst` remains set until a complete valid first read.
-A missing, short, or mismatched file marks a critical scene error.
+A missing, short, or mismatched file fails the map load and marks a
+critical error when a scene exists.
 The first valid read sets the flag to zero. Later ground instances reuse the table.
 The adapted check also runs in selection scenes, where the first load can occur.
 The file handle closes on success and failure. No asynchronous owner exists.
@@ -53,7 +55,7 @@ The legacy checksum is an accidental-corruption check, not a signature.
 
 ## Current mapping
 
-`CDataIntegrity.h` uses unsigned 32-bit arithmetic. `TMGround` requires a
+`CDataIntegrity.h` uses unsigned 32-bit arithmetic. `LoadTileMap` requires a
 complete read and compares the native checksum. The asset remains unchanged.
 This replaces diagonal indexing and an incompatible expected constant.
 
@@ -63,7 +65,7 @@ This replaces diagonal indexing and an incompatible expected constant.
 | --- | --- | --- |
 | Native sum visits every cell | `FUN_00532390` nested loops | Use row and column indices |
 | Distributed data matches the native sum | Asset size, hash, and checksum probe | Preserve data and expected constant |
-| Selection can load first | Current constructor lifecycle | Validate every first load |
+| Selection can load first | Selection calls `LoadTileMap` | Validate every first load |
 
 ## Decisions
 
@@ -81,4 +83,8 @@ No native executable was launched.
 
 `CoreDataSafetyTests` checks zero data, an off-diagonal mutation, and signed wrap.
 The asset probe confirms the expected native checksum on the distributed bytes.
-Build receipt: `build/client-native-corrections-20261102/REPORT.md`.
+The 2026-11-02 build receipt was recorded at
+`build/client-native-corrections-20261102/REPORT.md`.
+The 2026-12-09 probe checks missing, short, and corrupt inputs, a valid retry,
+subsequent loads, and failure without a scene.
+[Load failure correction](../../../../../DOCS/bug-register.md#b1411-terrain-loading-can-proceed-after-a-rejected-startup-checksum)

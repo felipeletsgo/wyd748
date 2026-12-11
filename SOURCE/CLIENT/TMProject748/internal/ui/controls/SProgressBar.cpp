@@ -5,6 +5,7 @@
 #include "TMGlobal.h"
 #include "SControlContainer.h"
 #include "../ResourceBarProjection.h"
+#include <algorithm>
 
 SProgressBar::SProgressBar(int inTextureSetIndex, int inCurrent, int inMax, float inX, float inY, float inWidth, float inHeight, unsigned int idwProgressColor, unsigned int idwColor, unsigned int dwStyle)
 	: SPanel(inTextureSetIndex, inX, inY, inWidth, inHeight, idwColor, RENDERCTRLTYPE::RENDER_IMAGE_STRETCH)
@@ -12,9 +13,9 @@ SProgressBar::SProgressBar(int inTextureSetIndex, int inCurrent, int inMax, floa
 	m_nCurrent = inCurrent;
 	m_nMax = inMax;
 	m_InitHeight = 0.0f;
-	m_InitStartY = 0.0f;
 	m_InitWidth = 0.0f;
-	m_InitStartX = 0.0f;
+	m_nProgressWidth = 0.0f;
+	m_nProgressHeight = 0.0f;
 	m_GCProgress = GeomControl(RENDERCTRLTYPE::RENDER_IMAGE_STRETCH, inTextureSetIndex, inX, inY, 0.0f, inHeight, 0, idwProgressColor);
 	m_GCPanel.eRenderType = RENDERCTRLTYPE::RENDER_IMAGE_STRETCH;
 	m_GCPanel.nTextureIndex = 1;
@@ -41,13 +42,11 @@ SProgressBar::SProgressBar(int inTextureSetIndex, int inCurrent, int inMax, floa
 	if (nTextureSetIndex < -2)
 		nTextureSetIndex = -m_GCProgress.nTextureSetIndex;
 
-	if (const auto* pCoord = UITextureCoordAt(g_pTextureManager->GetUITextureSet(nTextureSetIndex),
-		m_GCProgress.nTextureIndex))
+	const auto* textureSet = g_pTextureManager ? g_pTextureManager->GetUITextureSet(nTextureSetIndex) : nullptr;
+	if (const auto* pCoord = UITextureCoordAt(textureSet, m_GCProgress.nTextureIndex))
 	{
 		m_InitHeight = (float)pCoord->nHeight;
-		m_InitStartY = (float)pCoord->nStartY;
 		m_InitWidth = (float)pCoord->nWidth;
-		m_InitStartX = (float)pCoord->nStartX;
 	}
 
 	Update();
@@ -55,8 +54,6 @@ SProgressBar::SProgressBar(int inTextureSetIndex, int inCurrent, int inMax, floa
 
 SProgressBar::~SProgressBar()
 {
-	ResetBar();
-
 	SControlContainer* pControlContainer =
 		g_pCurrentScene != nullptr ? g_pCurrentScene->m_pControlContainer : nullptr;
 
@@ -97,10 +94,13 @@ int SProgressBar::GetMaxProgress()
 
 void SProgressBar::Update()
 {
-	if (m_nCurrent > m_nMax)
-		m_nCurrent = m_nMax;
 	if (m_nMax <= 0)
+	{
 		m_nMax = 1;
+		m_nCurrent = 0;
+	}
+	else
+		m_nCurrent = std::clamp(m_nCurrent, 0, m_nMax);
 
 	if (m_dwStyle == TMPROGRESS_STYLE_INSET_H)
 	{
@@ -169,11 +169,4 @@ void SProgressBar::FrameMove2(stGeomList* pDrawList, TMVector2 ivParentPos, int 
 	}
 
 	AddRenderControlItem(pDrawList, &m_GCProgress, inParentLayer);
-}
-
-void SProgressBar::ResetBar()
-{
-	int nTextureSetIndex = 0;
-	if (m_GCProgress.nTextureSetIndex < -2)
-		nTextureSetIndex = -m_GCProgress.nTextureSetIndex;
 }

@@ -69,6 +69,8 @@ and character-info handling. Only an empty destination selects a channel
 by prefix. The receiving scene and entity handlers use color 1 for group
 chat and color 3 for the guild, global, channel, and citizenship prefixes.
 Private text retains these prefixes and uses the whisper filter. The
+actor receiver wraps the formatted row at a character boundary within
+55 bytes. The scene receiver retains its 43-byte body boundary. The
 `!` letter route keeps its existing behavior. An eligible `/srv` request uses
 the Color field to opt into a correlated `0x101` source refusal. See the
 [login transfer flow](login-dispatch.md#in-world-channel-transfer). Shout opcode
@@ -143,10 +145,11 @@ the server still decides HP, position, score, and cooldown.
 consisting only of `MSG_STANDARD`. Field sends the local ID, SelectChar uses
 zero, and the server records activity without replying.
 
-`0x291` uses `ChangeCityPacket.h`: a 16-byte client-to-server intention with
-the village index at `+12`. Both `TMFieldScene` paths retain the native
-`Village < 4` condition, update HomeTown in the same flow, and send no
-reply; position and city rules remain authoritative on the server.
+`0x291` is a 16-byte client-to-server notification with the village index
+at `+12`. `ChangeCityPacket.h` retains its layout. Go accepts the notification
+and derives the city from the authoritative player position. The active client
+relies on server-confirmed movement and teleport updates for hometown binding.
+See the [field compatibility record](client/port-748.md#october-7-field-compatibility-follow-up).
 
 `0x290` uses `ReqTeleportPacket.h`: a 16-byte client-to-server intention with
 the reserved DWORD at `+12` set to zero. `case 16` of portal confirmation
@@ -165,9 +168,9 @@ action handlers. See
 [the air-move contract](../.agents/research/client748/flows/transport/airmove-contract.md).
 
 `0x28B` uses `UseNPCPacket.h`: a 20-byte client-to-server intention with
-`TargetID` at `+12` and `ClickOk` at `+16`. Clicks and confirmations retain
-values `0/1`; the server still validates the NPC and context before opening
-any feature.
+`TargetID` at `+12` and `ClickOk` at `+16`. A quest click requires a target
+ID of at least 1000. Merchant type 8 follows the quest route. Clicks and
+confirmations use `0/1`. The server validates the target and its context.
 
 `0x28C` uses `GuildDeprivatePacket.h`: a 16-byte client-to-server intention
 with the member's `TargetID` at `+12`. The expulsion confirmation case keeps
@@ -243,8 +246,10 @@ points, prerequisites, cost, and persistence.
 
 `0x373` (UseItem, 36 bytes) uses `UseItemPacket.h`, with source at
 `+12/+16`, destination at `+20/+24`, cell at `+28/+30`, and ItemID at `+32`.
-The client may consume the item visually before the response; the server
-reconciles authoritative state through SendItem.
+The client sends an intent and applies inventory changes from server
+snapshots. Automatic HP and MP potions require `EF_VOLATILE=1`. Mount
+food requires `EF_VOLATILE=15` and targets Equip slot 14. When a selected
+item fails this check, the automatic routine can try its next task.
 
 The F hotkey also uses `UseItemPacket.h`/`0x373/36`: SourType=1, normalized
 position, zeroed destinations, current GridX/GridY, and ItemID=0. Selecting
@@ -269,6 +274,9 @@ PosXY at `+12`, Speed at `+16`, Effect at `+20`, TargetXY at `+24`, and
 Route[24] at `+28`. The receive gate requires the complete frame before
 `TMHuman` chooses movement, stop, or Illusion; semantics and authority
 remain with WYD-Go.
+The receiving actor rejects destinations outside the active world
+coordinates `0..4095`. A valid field warp applies the position and
+owner state even when the effect container is unavailable.
 For ordinary player movement, the server and client use speeds 1 through 7.
 The server takes the speed from the character score. It uses the same limit
 for step timing and the observer frame.
@@ -309,6 +317,8 @@ A successful swap is completed by `0x376`;
 `0x182` resynchronizes cells after rejection. A successful ordinary purchase
 sends `0x379`, then the committed Carry slot (`0x182`) and gold (`0x337`).
 The client can apply the slot and gold after closing or switching shops.
+An accepted Carry snapshot updates one local slot before the grid projection.
+[Carry update evidence](bug-register.md#b0911-the-carry-update-copies-the-inventory-array-onto-itself)
 
 `0x387/0x388` (Cargo gold withdrawal/deposit, bidirectional, 16 bytes) use
 `CargoGoldTransferContract.h`: the `uint32` amount occupies `+12`. The gate
@@ -477,8 +487,9 @@ rejection. The server's slot update owns inventory changes.
   an active 7.48 login gate.
 - The imported drop-list request/response (`0xA08`) has no 7.48 server
   contract. The client no longer sends or dispatches that opcode.
-- The client rejects the dormant alternate mix mode (`0x2C4`) before enqueue.
-  A matching server recipe and completion contract remain unestablished.
+- Alternate composition `0x2C4` remains unsupported. The Shany click does
+  not open shared mix panel 5. Lindy uses `0x2C3` and Odin uses `0x2D2`.
+  [Artisan routing check](bug-register.md#npc-and-panel-routing-follow-up-2026-12-09)
 - The `0xED7/0xED8` war-letter client requests retain the native envelope
   described above. Like `0xFAA`, the server validates them and answers only
   that the feature is unavailable; there is no cross-instance war.

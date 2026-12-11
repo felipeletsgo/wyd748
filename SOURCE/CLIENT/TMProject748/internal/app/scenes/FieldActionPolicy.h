@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../../game/entities/EntitySafetyPolicy.h"
+#include "../../game/entities/AirMoveMotion.h"
 
 // Scene-independent decisions of the field action handlers (combat, skills,
 // inventory, movement). No Win32, Direct3D or scene dependency, so the lane
@@ -114,16 +115,15 @@ constexpr bool IsNonPlayerTarget(unsigned int id, bool party, bool summon)
     return (id == 0 || id >= 1000) && !party && !summon;
 }
 
-// A05-04: a completed flight leaves state -1 (no pending phase). Only an
-// active flight or a positive phase blocks auto-run.
-constexpr bool AirMoveBlocksAutoRun(bool airMove, int state)
+// A05-04: only an active flight or a pending phase blocks auto-run.
+constexpr bool AirMoveBlocksAutoRun(bool airMove, air_move_motion::Phase phase)
 {
-    return airMove || state > 0;
+    return airMove || (phase != air_move_motion::Phase::Idle &&
+        phase != air_move_motion::Phase::Arrived);
 }
 
-// A05-07: a held right button re-sends the cast every frame. Automatic (C.C.)
-// casts report at most every 3 s (cc_mode::ManaWarningIntervalMs); manual
-// casts report at most once per second instead of once per frame.
+// A05-07: a held right button re-sends the cast every frame. Report automatic
+// failures at most every three seconds and manual failures every second.
 constexpr unsigned int kAutomaticCastWarningMs = 3000;
 constexpr unsigned int kManualCastWarningMs = 1000;
 
@@ -177,5 +177,15 @@ void Release(Item*& item, Cursor* cursor)
     ClearAliases<Grid>(item, cursor);
     delete item;
     item = nullptr;
+}
+
+template <class Grid, class Item, class Cursor>
+void ReleaseAndDetach(Item*& item, Cursor* cursor)
+{
+    if (item && Grid::m_pLastMouseOverItem == item)
+        Grid::m_sLastMouseOverIndex = -1;
+    if (item && cursor && cursor->m_pAttachedItem == item)
+        cursor->DetachItem();
+    Release<Grid>(item, cursor);
 }
 }

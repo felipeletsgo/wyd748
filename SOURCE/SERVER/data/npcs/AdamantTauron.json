@@ -76,7 +76,7 @@
     }
   },
   "classInfo": 1,
-  "expReward": 5000,
+  "expReward": 2500,
   "score": {
     "version": 2,
     "level": 375,
@@ -473,7 +473,7 @@
       "index": 0
     },
     {
-      "index": 413
+      "index": 420
     },
     {
       "index": 578

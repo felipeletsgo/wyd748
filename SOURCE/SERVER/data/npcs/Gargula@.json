@@ -1,5 +1,6 @@
 {
   "name": "Gargula@",
+  "displayName": "Gargula",
   "tipo": "monstro",
   "equip": {
     "rosto": {
@@ -60,7 +61,7 @@
     }
   },
   "classInfo": 1,
-  "expReward": 50000,
+  "expReward": 2500,
   "score": {
     "version": 2,
     "level": 250,

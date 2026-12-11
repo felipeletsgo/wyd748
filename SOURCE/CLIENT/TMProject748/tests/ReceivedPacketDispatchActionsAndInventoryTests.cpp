@@ -33,7 +33,7 @@ int RunReceivedPacketDispatchActionsAndInventoryTests(int& checks)
     };
     check(received_packet::ExpectedSize(MSG_SetShortSkill_Opcode) ==
         kShortSkillSnapshotPacketSize,
-        "SetShortSkill publica tamanho esperado no gate");
+        "SetShortSkill exposes its expected frame size");
     for (std::size_t n = 0; n < kShortSkillSnapshotPacketSize; ++n)
         check(!received_packet::Dispatch({MSG_SetShortSkill_Opcode,
             shortSkills.data(), n}, receiveShortSkills),
@@ -104,7 +104,7 @@ int RunReceivedPacketDispatchActionsAndInventoryTests(int& checks)
                 "Action family preserves frame and opcode");
         };
         check(received_packet::ExpectedSize(opcode) == kActionPacketSize,
-            "Action family publica tamanho esperado no gate");
+            "Action family exposes its expected frame size");
         for (std::size_t n = 0; n < kActionPacketSize; ++n)
             check(!received_packet::Dispatch({opcode, action.data(), n}, receiveAction),
                 "Action family rejects every truncated prefix");
@@ -161,7 +161,7 @@ int RunReceivedPacketDispatchActionsAndInventoryTests(int& checks)
             "SwapItem preserves frame and opcode");
     };
     check(received_packet::ExpectedSize(MSG_SwapItem_Opcode) ==
-        kSwapItemPacketSize, "SwapItem publica tamanho esperado no gate");
+        kSwapItemPacketSize, "SwapItem exposes its expected frame size");
     for (std::size_t n = 0; n < kSwapItemPacketSize; ++n)
         check(!received_packet::Dispatch(
             {MSG_SwapItem_Opcode, swapItem.data(), n}, receiveSwapItem),
@@ -251,7 +251,7 @@ int RunReceivedPacketDispatchActionsAndInventoryTests(int& checks)
             "Buy preserves frame and opcode");
     };
     check(received_packet::ExpectedSize(MSG_Buy_Opcode) == kBuyPacketSize,
-        "Buy publica tamanho esperado no gate");
+        "Buy exposes its expected frame size");
     for (std::size_t n = 0; n < kBuyPacketSize; ++n)
         check(!received_packet::Dispatch({MSG_Buy_Opcode, buy.data(), n}, receiveBuy),
             "Buy rejects every truncated prefix");

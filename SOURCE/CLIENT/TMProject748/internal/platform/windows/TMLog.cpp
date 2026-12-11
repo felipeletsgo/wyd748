@@ -19,11 +19,6 @@ namespace
 	// Open state is separate from the descriptor value: before initialization,
 	// after a failed open and after finalization, no descriptor is used.
 	legacy_log::File<CrtLogIo> g_logFile;
-
-	void PublishDescriptor()
-	{
-		g_hLogFile = g_logFile.Descriptor();
-	}
 }
 
 char LOG_INITIALIZELOG(const char* szLogFile)
@@ -36,9 +31,7 @@ char LOG_INITIALIZELOG(const char* szLogFile)
 	DeleteFileA(szLogFile);
 	Sleep(100);
 
-	const bool opened = g_logFile.Open(szLogFile);
-	PublishDescriptor();
-	if (!opened)
+	if (!g_logFile.Open(szLogFile))
 		return 0;
 
 	LOG_WRITELOGSTRING("------------------------------------------\r\n");
@@ -93,5 +86,4 @@ void LOG_WRITELOGSTRING(const char* lpszFormat, ...)
 void LOG_FINALIZELOG()
 {
 	g_logFile.Close();
-	PublishDescriptor();
 }

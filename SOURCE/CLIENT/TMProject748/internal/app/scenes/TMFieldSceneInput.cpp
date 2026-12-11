@@ -17,6 +17,7 @@
 #include "WYD748Assets.h"
 #include "../../application/FieldInteractionPolicy.h"
 #include "../../application/ItemShortcutPolicy.h"
+#include "../../application/SceneSafetyPolicy.h"
 #include "../../application/SkillRequestPolicy.h"
 #include "TMObjectContainer.h"
 #include "TMSkinMesh.h"
@@ -34,7 +35,8 @@ int TMFieldScene::OnMouseEventCompat(unsigned int dwFlags, unsigned int wParam, 
 	// equipment shortcut, not to a player standing behind the inventory.
 	const bool bItemPanelHit = item_shortcuts::VisibleHit<SControl>(m_pInvenPanel, nX, nY) ||
 		item_shortcuts::VisibleHit<SControl>(m_pCargoPanel, nX, nY);
-	const bool bOpenPGT = dwFlags == WM_RBUTTONUP && (wParam & MK_CONTROL) && !bItemPanelHit;
+	const bool modalActive = m_pControlContainer && m_pControlContainer->ActiveModalControl();
+	const bool bOpenPGT = dwFlags == WM_RBUTTONUP && (wParam & MK_CONTROL) && !bItemPanelHit && !modalActive;
 	const bool bPGTAlreadyVisible = m_pPGTPanel && m_pPGTPanel->IsVisible();
 	const bool helpExtension = IsHelpExtensionVisible();
 	const bool coinEditorOpen = m_pInputGoldPanel && m_pInputGoldPanel->IsVisible();
@@ -48,6 +50,8 @@ int TMFieldScene::OnMouseEventCompat(unsigned int dwFlags, unsigned int wParam, 
 			return 1;
 	}
 	if (skillUIHit || helpExtension || coinEditorOpen)
+		return 1;
+	if (dwFlags == WM_LBUTTONUP && g_pEventTranslator && g_pEventTranslator->IsHeldLeftMouseSuppressed())
 		return 1;
 	if (!m_pMyHuman || !m_pGround)
 		return 0;
@@ -72,7 +76,12 @@ int TMFieldScene::OnMouseEventCompat(unsigned int dwFlags, unsigned int wParam, 
 			// WYD.exe 7.48 protects the quest/event range 5000..5095 from field
 			// drops; every other attached inventory item follows the packet path.
 			if (itemIndex < 5000 || itemIndex >= 5096)
+			{
+				// The server can detach the item before the player releases the button.
+				if (g_pEventTranslator)
+					g_pEventTranslator->SuppressHeldLeftMouse();
 				DropItem(g_pTimerManager->GetServerTime());
+			}
 		}
 		return 1;
 	}
@@ -138,7 +147,7 @@ int TMFieldScene::OnMouseEventCompat(unsigned int dwFlags, unsigned int wParam, 
 
 	if (pick.y < -5000.0f)
 		return 1;
-	m_pMyHuman->SetSpeed(m_bMountDead);
+	m_pMyHuman->SetSpeed();
 	m_vecMyNext.x = static_cast<int>(pick.x);
 	m_vecMyNext.y = static_cast<int>(pick.z);
 	m_bAutoRun = 0;
@@ -209,50 +218,15 @@ int TMFieldScene::OnKeyDownEvent(unsigned int iKeyCode)
 		if (m_pMyHuman->m_fProgressRate > 0.0f && m_pMyHuman->m_fProgressRate < 0.89999998f)
 			return 1;
 
-		int page{};
-
-		SGridControl* pGridInv{};
-		SGridControlItem* pItem{};
-		int nX{};
-		int nY{};
-		int bFind{};
-
-		// Ghidra proves the 7.48 inventory scan is exactly one 9x7 Carry grid.
-		const int carryPages = 1;
-		const int carryRows = 7;
-		const int carryColumns = 9;
-		for (int i = 0; i < carryPages; ++i)
+		// Scan the 7.48 Carry grid in row order.
+		for (int y = 0; y < 7; ++y)
 		{
-			pGridInv = m_pGridInv;
-
-			for (nY = 0; nY < carryRows; ++nY)
+			for (int x = 0; x < 9; ++x)
 			{
-				for (nX = 0; nX < carryColumns; ++nX)
-				{
-					pItem = pGridInv->GetItem(nX, nY);
+				auto item = m_pGridInv->GetItem(x, y);
+				if (!item || !item->m_pItem || BASE_GetItemAbility(item->m_pItem, EF_VOLATILE) != 11)
+					continue;
 
-					if (pItem && BASE_GetItemAbility(pItem->m_pItem, EF_VOLATILE) == 11)
-					{
-						bFind = 1;
-						// There is no page contribution in the native 7.48 Carry address.
-						page = 0;
-						break;
-					}
-				}
-				if (bFind == 1)
-					break;
-			}
-			if (bFind == 1)
-				break;
-		}
-
-		if (bFind == 1 && pItem)
-		{
-			if (BASE_GetItemAbility(pItem->m_pItem, 38) == 11)
-			{
-				// F11 teleport consumables use the same 9-column Carry address as all
-				// other native 7.48 item actions.
-				short SourPos = nX + 9 * nY;
 				m_dwGetItemTime = g_pTimerManager->GetServerTime();
 				m_dwLastTeleport = m_dwGetItemTime;
 				m_cLastTeleport = 1;
@@ -267,12 +241,12 @@ int TMFieldScene::OnKeyDownEvent(unsigned int iKeyCode)
 				m_stUseItem.Header.ID = g_pObjectManager->m_dwCharID;
 				m_stUseItem.Header.Type = MSG_UseItem_Opcode;
 				m_stUseItem.SourType = 1;
-				m_stUseItem.SourPos = page + SourPos;
+				m_stUseItem.SourPos = x + 9 * y;
 				m_stUseItem.ItemID = 0;
 				m_stUseItem.GridX = static_cast<unsigned short>(m_pMyHuman->m_vecPosition.x);
 				m_stUseItem.GridY = static_cast<unsigned short>(m_pMyHuman->m_vecPosition.y);
 
-				m_pendingPortalItem.Capture(m_stUseItem.SourPos, pItem->m_pItem);
+				m_pendingPortalItem.Capture(m_stUseItem.SourPos, item->m_pItem);
 
 				if (g_pSoundManager)
 				{
@@ -281,11 +255,10 @@ int TMFieldScene::OnKeyDownEvent(unsigned int iKeyCode)
 					if (pSoundData)
 						pSoundData->Play(0, 0);
 				}
+				UpdateScoreUI();
+				m_dwKeyTime = dwServerTime;
+				return 1;
 			}
-
-			UpdateScoreUI(0);
-
-			m_dwKeyTime = dwServerTime;
 		}
 
 		return 1;
@@ -524,8 +497,6 @@ int TMFieldScene::MouseClick_NPC(int nX, int nY, WydVECTOR3 vec, unsigned int dw
 
 			if (pOver->m_sHeadIndex != 59 || pOver->m_sHelmIndex != 1260)
 				m_nIsMP = 0;
-			else
-				m_bEventCouponClick = 1;
 
 			MSG_REQShopList stReqShopList{};
 
@@ -547,43 +518,24 @@ int TMFieldScene::MouseClick_NPC(int nX, int nY, WydVECTOR3 vec, unsigned int dw
 		MouseClick_SkillMasterNPC(dwServerTime, pOver);
 		return 1;
 	}
-	if (pOver->m_dwID >= 1000 && (pOver->m_stScore.Merchant & 0xF) == 3)
-	{
-		if (m_pShopPanel && m_pGridShop && !m_pShopPanel->IsVisible())
-		{
-			if (pOver->m_sHeadIndex == 58 && pOver->m_sHelmIndex == 1110)
-				m_nIsMP = 1;
-			else if (pOver->m_sHeadIndex == 59 && pOver->m_sHelmIndex == 1257)
-				m_nIsMP = 2;
-
-			if (pOver->m_sHeadIndex != 59 || pOver->m_sHelmIndex != 1260)
-				m_nIsMP = 0;
-			else
-				m_bEventCouponClick = 1;
-
-			MSG_REQShopList stReqShopList{};
-
-			stReqShopList.Header.Type = MSG_REQShopList_Opcode;
-			stReqShopList.Header.ID = m_pMyHuman->m_dwID;
-			stReqShopList.TargetID = pOver->m_dwID;
-
-			m_pGridShop->m_dwMerchantID = pOver->m_dwID;
-
-			SendPacket({reinterpret_cast<MSG_STANDARD*>(&stReqShopList)->Type, reinterpret_cast<char*>(&stReqShopList), sizeof(stReqShopList)});
-
-			m_dwNPCClickTime = dwServerTime;
-			m_sShopTarget = pOver->m_dwID;
-		}
-		return 1;
-	}
 
 	if (pOver->m_dwID >= 1000 && (pOver->m_stScore.Merchant & 0xF) == 2 && pOver->m_sHeadIndex != 51)
 	{
 		if (m_pCargoPanel && !m_pCargoPanel->IsVisible())
 		{
+			m_dwNPCClickTime = dwServerTime;
+			if (!IsNpcInInteractionRange(pOver->m_dwID))
+			{
+				if (m_pMessagePanel)
+				{
+					m_pMessagePanel->SetMessage(ui_text::RowOr(g_UIString, ui_text::kMoveCloserToInteract,
+						"Move closer to interact."), 2000);
+					m_pMessagePanel->SetVisible(1, 1);
+				}
+				return 1;
+			}
 			SetVisibleCargo(1);
 			TMFieldScene::m_dwCargoID = pOver->m_dwID;
-			m_dwNPCClickTime = dwServerTime;
 		}
 		return 1;
 	}
@@ -617,13 +569,17 @@ int TMFieldScene::MouseClick_NPC(int nX, int nY, WydVECTOR3 vec, unsigned int dw
 			return 1;
 		}
 
-		if (pOver->m_dwID >= 1000 && (pOver->m_stScore.Merchant & 0xF) == 4 || (pOver->m_stScore.Merchant & 0xF) >= 8 && (pOver->m_stScore.Merchant & 0xF) <= 15)
+		if (pOver->m_dwID < 1000)
+			return 1;
+
+		const int merchantType = pOver->m_stScore.Merchant & 0xF;
+		if (merchantType == 4 || merchantType >= 8)
 		{
 			MouseClick_QuestNPC(dwServerTime, pOver);
 			return 1;
 		}
 
-		if (pOver->m_dwID >= 1000 && (pOver->m_stScore.Merchant & 0xF) >= 6 && (pOver->m_stScore.Merchant & 0xF) <= 8)
+		if (merchantType == 6 || merchantType == 7)
 		{
 			MSG_STANDARDPARM stPacket{};
 
@@ -863,18 +819,6 @@ int TMFieldScene::OnKeySkill(char iCharCode, int lParam)
 			break;
 		}
 	}
-	for (int i = 0; i < 12; ++i)
-	{
-		auto pGrid = m_pSkillSecGrid2[i];
-		if (!pGrid)
-			continue;
-		if (PointInRect((int)g_pCursor->m_nPosX, (int)g_pCursor->m_nPosY, pGrid->m_GCPanel.nPosX, pGrid->m_GCPanel.nPosY, pGrid->m_GCPanel.nWidth * fWRatio, pGrid->m_GCPanel.nHeight * fHRatio) == 1)
-		{
-			auto pGridItem = pGrid->GetItem(0, 0);
-			SetShortSkill(CodeIndex + nBase, pGridItem);
-			break;
-		}
-	}
 	if (m_pGridSkillBelt && PointInRect((int)g_pCursor->m_nPosX, (int)g_pCursor->m_nPosY, m_pGridSkillBelt->m_GCPanel.nPosX, m_pGridSkillBelt->m_GCPanel.nPosY,
 		m_pGridSkillBelt->m_GCPanel.nWidth * fWRatio, m_pGridSkillBelt->m_GCPanel.nHeight * fHRatio) == 1)
 	{
@@ -1014,9 +958,6 @@ int TMFieldScene::OnKeyAuto(char iCharCode, int lParam)
 		| (BASE_GetItemAbility(pItem->m_pItem, 57) & 0xFF));
 	if (equippedKey != consumableKey)
 		return 1;
-
-	m_pGridInv->CheckType(pItem->m_pGridControl->m_eItemType,
-		pItem->m_pGridControl->m_eGridType);
 
 	int SourPos = m_pGridInv->CheckPos(pItem->m_pGridControl->m_eItemType);
 	if (SourPos == -1)
@@ -1286,9 +1227,6 @@ int TMFieldScene::SelectShortSkill(int slot)
 		: -1;
 	if (cSkillIndex >= 0 && cSkillIndex < 248 && m_pMyHuman)
 	{
-		SetMyHumanMagic();
-
-		int nIdx = g_pObjectManager->m_stMobData.Equip[6].sIndex;
 		auto pMobData = &g_pObjectManager->m_stMobData;
 		const int nWeather = SkillDamageWeather(g_nWeather,
 			(int)m_pMyHuman->m_vecPosition.x >> 7, (int)m_pMyHuman->m_vecPosition.y >> 7);
@@ -1509,47 +1447,5 @@ int TMFieldScene::OnKeyNumPad(unsigned int iKeyCode)
 	m_pMyHuman->m_SendeMotion = static_cast<ECHAR_MOTION>(stMotion.Motion);
 	m_pMyHuman->m_emoteRequestedAt = dwServerTime;
 	m_dwKeyTime = dwServerTime;
-	return 1;
-}
-
-int TMFieldScene::OnKeyTotoTab(char iCharCode, int lParam)
-{
-	if (iCharCode != '\t' || !m_pTotoPanel || !m_pTotoPanel->IsVisible() ||
-		!m_pControlContainer || !m_pTotoNumber_Edit || !m_pTotoScoreA_Edit ||
-		!m_pTotoScoreB_Edit)
-	{
-		return 0;
-	}
-
-	if (m_pControlContainer->m_pFocusControl == m_pTotoNumber_Edit)
-		m_pControlContainer->SetFocusedControl(m_pTotoScoreA_Edit);
-	else if (m_pControlContainer->m_pFocusControl == m_pTotoScoreA_Edit)
-		m_pControlContainer->SetFocusedControl(m_pTotoScoreB_Edit);
-	else if (m_pControlContainer->m_pFocusControl == m_pTotoScoreB_Edit)
-		m_pControlContainer->SetFocusedControl(m_pTotoNumber_Edit);
-	else
-		return 0;
-
-	return 1;
-}
-
-int TMFieldScene::OnKeyTotoEnter(char iCharCode, int lParam)
-{
-	if (iCharCode != '\r' || !m_pTotoPanel || !m_pTotoPanel->IsVisible() ||
-		!m_pControlContainer || !m_pTotoNumber_Edit || !m_pTotoScoreA_Edit ||
-		!m_pTotoScoreB_Edit)
-	{
-		return 0;
-	}
-
-	if (m_pControlContainer->m_pFocusControl == m_pTotoNumber_Edit)
-		TotoSelect();
-	else if (m_pControlContainer->m_pFocusControl == m_pTotoScoreA_Edit)
-		m_pControlContainer->SetFocusedControl(m_pTotoScoreB_Edit);
-	else if (m_pControlContainer->m_pFocusControl == m_pTotoScoreB_Edit)
-		m_pControlContainer->SetFocusedControl(m_pTotoNumber_Edit);
-	else
-		return 0;
-
 	return 1;
 }

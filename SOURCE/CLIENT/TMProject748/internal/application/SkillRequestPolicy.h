@@ -1,11 +1,24 @@
 #pragma once
 
+#include "../core/Enums.h"
 #include "../wire/AttackFrameContract.h"
 #include <optional>
 
 namespace skill_request
 {
-enum class Invocation { Manual, Automatic };
+enum class Invocation { Manual, Automatic, Approach };
+
+constexpr bool CanCastAtMotion(ECHAR_MOTION motion)
+{
+    return motion != ECHAR_MOTION::ECMOTION_WALK && motion != ECHAR_MOTION::ECMOTION_RUN;
+}
+
+constexpr bool CanOfferSecondaryPlayer(bool inPkZone, bool party, bool pkMode,
+    unsigned short warGuild, unsigned short targetGuild)
+{
+    const bool announcedEnemy = warGuild != 0 && warGuild != 0xFFFF && warGuild == targetGuild;
+    return inPkZone && !party && (pkMode || announcedEnemy);
+}
 
 // Catalog routing only; this is not server-side skill/target authorization.
 constexpr bool UsesAreaRequest(int targetType)
@@ -48,7 +61,14 @@ constexpr bool AimsAtPrimaryTarget(int skillIndex)
 constexpr bool ChecksPrimaryTargetRange(int skillIndex, Invocation invocation)
 {
     return AimsAtPrimaryTarget(skillIndex) || skillIndex == 95 ||
-        (invocation == Invocation::Manual && skillIndex == 97);
+        (invocation != Invocation::Automatic && skillIndex == 97);
+}
+
+// The client truncates its per-tile animation interval. The server tracks
+// fractional intervals and starts the route when it receives the packet.
+constexpr unsigned int ApproachSettleTime(unsigned int steps, unsigned int speed)
+{
+    return steps == 0 ? 0 : ((steps + 1) * 1000 + speed - 1) / speed;
 }
 
 constexpr int AreaRadius(int targetType)

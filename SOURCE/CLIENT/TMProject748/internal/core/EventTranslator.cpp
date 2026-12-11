@@ -4,9 +4,12 @@
 #include "CameraZoom.h"
 #include "TMGlobal.h"
 #include "TMCamera.h"
+#include "EffectTiming.h"
 #include "TMFieldScene.h"
 #include "TMHuman.h"
+#include <algorithm>
 #include <cstddef>
+#include <iterator>
 
 namespace
 {
@@ -20,20 +23,17 @@ struct ImeApi
 }
 
 EventTranslator::EventTranslator()
+    : m_hWnd(nullptr)
 {
     m_lpCandList = 0;
     for (int i = 0; i < 256; ++i)
         m_bKey[i] = 0;
 
-    m_bLock = 0;
     m_pDI = 0;
     m_pMouseDevice = 0;
     m_wParam = 0;
     m_bRBtn = 0;
-    memset(m_strComp, 0, sizeof(m_strComp));
     memset(m_szResultStr, 0, sizeof(m_szResultStr));
-    memset(m_bCompAttr, 0, sizeof(m_bCompAttr));
-    m_dwCompAttrLen = 0;
 
     g_pEventTranslator = this;
 
@@ -57,6 +57,9 @@ BOOL EventTranslator::Initialize(HWND hWnd)
 
 int EventTranslator::InitializeIME()
 {
+    if (!m_hWnd)
+        return 0;
+
     if (m_lpCandList == nullptr)
         m_lpCandList = (LPCANDIDATELIST)GlobalAlloc(64, 28);
 
@@ -64,28 +67,35 @@ int EventTranslator::InitializeIME()
     // no extra bytes, and ImmReleaseContext applies only to ImmGetContext.
     ImeApi api;
     m_imeBinding.Install(api, m_hWnd);
-    SendMessage(g_pApp->m_hWnd, 641, 0, 0x8000000E);
+    SendMessage(m_hWnd, WM_IME_SETCONTEXT, 0, 0x8000000E);
 
-    HWND hWndIME = ImmGetDefaultIMEWnd(m_hWnd);
-
-    char szName[128];
-    GetWindowText(hWndIME, szName, 128);
     return 1;
 }
 
 int EventTranslator::InitializeInputDevice(HWND hWnd)
 {
     if (FAILED(DirectInput8Create(GetModuleHandle(0), DIRECTINPUT_VERSION, IID_IDirectInput8A, (LPVOID*)&m_pDI, 0)))
+    {
+        Finalize();
         return 0;
+    }
     if (FAILED(m_pDI->CreateDevice(GUID_SysMouse, &m_pMouseDevice, 0)))
+    {
+        Finalize();
         return 0;
+    }
     if (FAILED(m_pMouseDevice->SetDataFormat(&c_dfDIMouse2)))
+    {
+        Finalize();
         return 0;
+    }
     if (FAILED(m_pMouseDevice->SetCooperativeLevel(hWnd, 6)))
+    {
+        Finalize();
         return 0;
+    }
 
     m_pMouseDevice->Acquire();
-    m_bLock = 1;
 
     return 1;
 }
@@ -93,10 +103,7 @@ int EventTranslator::InitializeInputDevice(HWND hWnd)
 void EventTranslator::Finalize()
 {
     if (m_pMouseDevice != nullptr)
-    {
         m_pMouseDevice->Unacquire();
-        m_bLock = 0;
-    }
 
     SAFE_RELEASE(m_pMouseDevice);
     SAFE_RELEASE(m_pDI);
@@ -132,11 +139,10 @@ void EventTranslator::SetIMENative()
     HIMC hIMC = ImmGetContext(m_hWnd);
     if (hIMC != nullptr)
     {
-        DWORD dwConv;
-        DWORD dwSent;
-        ImmGetConversionStatus(hIMC, &dwConv, &dwSent);
-        dwConv = 1;
-        ImmSetConversionStatus(hIMC, 1u, dwSent);
+        DWORD dwConv = 0;
+        DWORD dwSent = 0;
+        if (ImmGetConversionStatus(hIMC, &dwConv, &dwSent))
+            ImmSetConversionStatus(hIMC, IME_CMODE_NATIVE, dwSent);
         ImmReleaseContext(m_hWnd, hIMC);
     }
 }
@@ -155,17 +161,6 @@ void EventTranslator::SetIMEAlphaNumeric()
             ImmSetConversionStatus(hIMC, 0, dwSent);
     }
     ImmReleaseContext(m_hWnd, hIMC);
-}
-
-int EventTranslator::IsIMEOpenStatus()
-{
-    HIMC hIMC = ImmGetContext(this->m_hWnd);
-    if (hIMC == nullptr)
-        return 0;
-
-    int bRet = ImmGetOpenStatus(hIMC);
-    ImmReleaseContext(m_hWnd, hIMC);
-    return bRet;
 }
 
 void EventTranslator::SetVisibleCandidateList(int lParam, int bVisible)
@@ -284,6 +279,7 @@ void EventTranslator::SetVisibleCandidateList(int lParam, int bVisible)
 void EventTranslator::ResetInputState()
 {
     m_hasMouseSample = false;
+    m_suppressHeldLeftMouse = false;
     dx = dy = wheel = viewchange = 0;
     memset(m_bKey, 0, sizeof(m_bKey));
     memset(button, 0, sizeof(button));
@@ -349,25 +345,19 @@ int EventTranslator::CameraEventData()
         return 0;
     TMCamera* pCamera = g_pObjectManager->m_pCamera;
 
-    float fClose = pCamera->m_fMinClose;
-    fClose = 1.2f;
-    if (g_pCurrentScene != nullptr && g_pCurrentScene->m_pMyHuman != nullptr)
-    {
-        if (g_pCurrentScene->m_pMyHuman->m_cMount == 1)
-            fClose = 2.5f;
-        // Native FUN_004aec3d also adds CON * 0.00019 here. Player size no
-        // longer follows CON (SetCharHeight), so neither does the zoom limit:
-        // at 100,000 CON it exceeded the 20.0 maximum and blocked zooming in.
-    }
-
-    if (g_pCurrentScene == nullptr)
-        return 1;
+    // Keep the zoom limit independent of CON, which can exceed the zoom range.
+    float fClose = 1.2f;
+    if (g_pCurrentScene->m_pMyHuman && g_pCurrentScene->m_pMyHuman->m_cMount == 1)
+        fClose = 2.5f;
 
     ESCENE_TYPE dwSceneType = g_pCurrentScene->m_eSceneType;
     if ((dwSceneType == ESCENE_TYPE::ESCENE_FIELD || dwSceneType == ESCENE_TYPE::ESCENE_SELECT_SERVER ||
-        dwSceneType == ESCENE_TYPE::ESCENE_DEMO || dwSceneType == ESCENE_TYPE::ESCENE_SELCHAR) &&
+        dwSceneType == ESCENE_TYPE::ESCENE_SELCHAR) &&
         g_pCurrentScene->m_sPlayDemo < 0)
     {
+        const auto quakeAge = pCamera->m_dwSetTime != 0
+            ? effect_timing::ClampedAge(g_pTimerManager->GetServerTime(), pCamera->m_dwSetTime)
+            : 0u;
         if (pCamera->m_dwSetTime == 0)
         {
 			// Historical 7.48 input analysis established that right-click belongs to
@@ -429,9 +419,9 @@ int EventTranslator::CameraEventData()
             pCamera->m_fBackVerticalAngle = pCamera->m_fVerticalAngle;
         }
         else if (pCamera->m_nEarthLevel == 10)
-        {  
-            float fProgress = sinf(((((float)(g_pTimerManager->GetServerTime() - pCamera->m_dwSetTime) / 3000.0f) * WydToRadian(180)) / 2.0f) + 4.712389f);
-            fProgress += 1.0f;           
+        {
+            const float entryProgress = static_cast<float>((std::min)(quakeAge, 3000u)) / 3000.0f;
+            float fProgress = sinf(entryProgress * WydToRadian(180) / 2.0f + 4.712389f) + 1.0f;
             if (fProgress >= 1.0f)
                 fProgress = 1.0f;
 
@@ -446,18 +436,11 @@ int EventTranslator::CameraEventData()
         }
         else
         {
-            float fProgress = (float)(g_pTimerManager->GetServerTime() - pCamera->m_dwSetTime);
-            fProgress /= 1000.0f;
-            if (fProgress > 1.0f)
-                fProgress = 1.0f;
-
-            pCamera->m_fVerticalAngle = ((((sinf(fProgress * WydToRadian(180)) * 12.0f) * 0.01f) * (float)pCamera->m_nEarthLevel)
-                * (float)(1.0f - fProgress))
-                + pCamera->m_fBackVerticalAngle;
-
-            pCamera->m_fHorizonAngle = ((((sinf(fProgress * WydToRadian(180) * 12.0f)) * 0.01f) * (float)pCamera->m_nEarthLevel)
-                * (float)(1.0f - fProgress))
-                + pCamera->m_fBackHorizonAngle;
+            const float fProgress = static_cast<float>((std::min)(quakeAge, 1000u)) / 1000.0f;
+            const float offset = sinf(fProgress * WydToRadian(180) * 12.0f) * 0.01f
+                * static_cast<float>(pCamera->m_nEarthLevel) * (1.0f - fProgress);
+            pCamera->m_fVerticalAngle = pCamera->m_fBackVerticalAngle + offset;
+            pCamera->m_fHorizonAngle = pCamera->m_fBackHorizonAngle + offset;
         }
     }
 
@@ -466,6 +449,9 @@ int EventTranslator::CameraEventData()
 
 void EventTranslator::OnKeyDown(unsigned int iKeyCode)
 {
+    if (iKeyCode >= std::size(m_bKey))
+        return;
+
     if (m_bKey[iKeyCode] == 0)
     {
         if (g_pObjectManager != nullptr)
@@ -478,6 +464,9 @@ void EventTranslator::OnKeyDown(unsigned int iKeyCode)
 
 void EventTranslator::OnKeyUp(unsigned int iKeyCode)
 {
+    if (iKeyCode >= std::size(m_bKey))
+        return;
+
     if (m_bKey[iKeyCode] != 0)
     {
         if (g_pObjectManager != nullptr)
@@ -526,6 +515,9 @@ void EventTranslator::OnIME(char iCharCode, int lParam)
 
 void EventTranslator::OnLMousePressed()
 {
+    if (m_suppressHeldLeftMouse)
+        return;
+
     if (g_pCursor != nullptr)
     {
         // C-24: a failed scene initialization leaves no current scene.
@@ -544,6 +536,12 @@ void EventTranslator::OnLMousePressed()
 
 void EventTranslator::OnRMousePressed()
 {
+    // A held sample repeats the click every frame. Keep the selected cast
+    // while it owns the route. Native clicks still reach the scene directly.
+    if (g_pCurrentScene && g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_FIELD &&
+        g_pCurrentScene->m_pMyHuman && g_pCurrentScene->m_pMyHuman->m_moveSkillTargetID)
+        return;
+
     if (g_pCursor != nullptr)
     {
         if (g_pCurrentScene && g_pDevice &&
@@ -566,6 +564,9 @@ void EventTranslator::OnRMouseReleased()
 
 void EventTranslator::OnMouseEvent(unsigned int nFlags, unsigned int wParam, int ix, int iy)
 {
+    if (nFlags == WM_LBUTTONDOWN || nFlags == WM_LBUTTONDBLCLK)
+        m_suppressHeldLeftMouse = false;
+
     m_wParam = wParam;
     // Mouse modifiers are authoritative for this click, including when a key
     // was held before the application regained focus.
@@ -576,4 +577,7 @@ void EventTranslator::OnMouseEvent(unsigned int nFlags, unsigned int wParam, int
 
     if (g_pObjectManager != nullptr)
         g_pObjectManager->OnMouseEvent(nFlags, wParam, ix, iy);
+
+    if (nFlags == WM_LBUTTONUP)
+        m_suppressHeldLeftMouse = false;
 }

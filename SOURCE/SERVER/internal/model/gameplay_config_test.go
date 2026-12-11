@@ -4,7 +4,7 @@ import "testing"
 
 func TestDefaultGameplayConfig(t *testing.T) {
 	config := DefaultGameplayConfig()
-	if config.EXPMinimum != 10_000 || config.EXPRatePercent != 100 ||
+	if config.EXPMinimum != 500 || config.EXPRatePercent != 100 ||
 		config.PartyEXPBonusPercent != 2 {
 		t.Fatalf("configuracao global padrao incorreta: %+v", config)
 	}

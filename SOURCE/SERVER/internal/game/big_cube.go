@@ -178,12 +178,18 @@ type bigCubeResult struct {
 // publishBigCubeAnswer runs after the answer is durable.
 func (w *World) publishBigCubeAnswer(inst *ItemInstance, results []bigCubeResult, survivors []uint16,
 	lastQuestion bool, now time.Time) bool {
+	var departing []*Player
 	for _, current := range results {
 		p := current.player
 		p.Session.Send(wire.InstanceQuestion(p.ID, "", 0))
 		if !current.ok {
-			w.refreshPlayerVisibility(p)
-			w.sendToPlayerView(p, func() []byte { return wire.ActionStop(p.ID, p.X, p.Y) })
+			departing = append(departing, p)
+		}
+	}
+	w.publishPlayerWarps(departing)
+	for _, current := range results {
+		p := current.player
+		if !current.ok {
 			p.Session.Send(wire.StandardParm(wire.OpInstanceTime, instanceSignalID, 0))
 			p.Session.Send(wire.StandardParm(wire.OpInstanceMobs, instanceSignalID, 0))
 			p.Session.Send(w.projectMessage(msgBigCubeWrong))

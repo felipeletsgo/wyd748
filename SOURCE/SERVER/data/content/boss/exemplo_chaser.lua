@@ -22,7 +22,7 @@ return {
     max_hp     = 18000000 * 12,      -- arithmetic is allowed: this is Lua, not JSON
     attack     = 700,
     defense    = 380,
-    exp_reward = 250000,
+    exp_reward = 2500,
     gold       = 20000,
   },
 

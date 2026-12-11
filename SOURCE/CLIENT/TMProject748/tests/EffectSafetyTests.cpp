@@ -182,11 +182,24 @@ void TestTiming(int& checks, int& failures)
     };
     using namespace effect_timing;
 
-    // A22-06: Town Portal starts with m_dwLastTime = 0.
-    check(IntervalElapsed(0x80000100u, 0, 100), "Town Portal emits after 24.8 days of uptime");
+    // A22-06: the first emission uses an unsigned interval from tick zero.
+    check(IntervalElapsed(0x80000100u, 0, 100), "an initial interval can elapse after 24.8 days of uptime");
     check(!IntervalElapsed(1100, 1000, 100) && IntervalElapsed(1101, 1000, 100), "interval boundary is exclusive");
     check(!IntervalElapsed(0x10u, 0xFFFFFFF0u, 100) && IntervalElapsed(0x100u, 0xFFFFFF00u, 100),
         "the interval gate is correct across the 2^32 wrap");
+
+    check(!EmissionDue(0x800000FFu, 0x80000100u, std::nullopt, 100) &&
+        EmissionDue(0x80000100u, 0x80000100u, std::nullopt, 100) &&
+        !EmissionDue(100, 90, std::nullopt, 100) && EmissionDue(101, 90, std::nullopt, 100),
+        "B16#06 first emissions preserve startup cadence and wait for the effect start");
+    check(!EmissionDue(1019, 1000, 1104u, 100) && !EmissionDue(1204, 1000, 1104u, 100) &&
+        EmissionDue(1205, 1000, 1104u, 100),
+        "B16#06 a clock correction neither duplicates nor resets an emission");
+    check(!EmissionDue(0x10u, 0xFFFFFF00u, 0xFFFFFFF0u, 100) &&
+        EmissionDue(0x55u, 0xFFFFFF00u, 0xFFFFFFF0u, 100) &&
+        !EmissionDue(0xFFFFFFFFu, 0xFFFFFF00u, 0u, 100) &&
+        EmissionDue(101, 0xFFFFFF00u, 0u, 100),
+        "B16#06 the repeat interval handles rollover and keeps tick zero as an emission");
 
     // A22-06: Freeze Blade segments may start up to 500 ms in the future.
     check(!HasStarted(0x7FFFFF00u, 0x7FFFFF00u + 100), "a future start is not reached at high ticks");
@@ -206,14 +219,34 @@ void TestTiming(int& checks, int& failures)
     check(ClampedAge(0x10u, 0xFFFFFFF0u) == 32,
         "timed effect phase and expiry share the same elapsed time across wrap");
 
-    // A21-11: billboard scale velocity after long uptime.
-    check(ElapsedFloat(0x7FFF0005u, 0x7FFF0000u) == 5.0f && ElapsedFloat(0x100u, 0xFFFFFF00u) == 512.0f,
-        "elapsed time keeps millisecond precision at high ticks and across the wrap");
+    // B16#04: controller and shade constructors can sample adjacent ticks.
+    check(ClampedAge(1000, 1001) == 0 && ClampedAge(1030, 1001) == 29,
+        "a later shade creation tick does not cause unsigned lifetime underflow");
 
-    // A21-11: TMEffectMesh cycle.
-    check(CycleProgress(1234, 0, 0) == 0.0f, "a zero cycle gives progress 0 instead of a division by zero");
-    check(CycleProgress(1500, 0, 1000) == 0.5f && CycleProgress(0x100u, 0xFFFFFF00u, 1000) == 0.512f,
-        "cycle progress uses the tick difference");
+    AgeClock lazyClock;
+    check(lazyClock.Advance(0) == 0 && lazyClock.Advance(0xFFFFFFFBu) == 0 && lazyClock.Advance(5) == 5,
+        "B15#06 a billboard starts at tick zero and recovers its original age after a clock correction");
+    AgeClock timedClock;
+    timedClock.Start(0xFFFFFF00u);
+    check(timedClock.Advance(0xFFFFFF05u) == 5 && timedClock.Advance(0x100u) == 512 &&
+        timedClock.Advance(0xABu) == 427 && timedClock.Advance(0x200u) == 768,
+        "B15#06 the clock keeps precise age through rollover and a backward correction");
+    AgeClock externalClock;
+    check(!externalClock.AgeAt(1200) && externalClock.Advance(1000) == 0 &&
+        externalClock.AgeAt(915) == 0 && externalClock.AgeAt(1030) == 30 &&
+        externalClock.Advance(1010) == 10,
+        "B15#06 external animation can sample the clock before or between frames without moving it");
+    AgeClock persistentClock;
+    persistentClock.Start(10);
+    check(persistentClock.Advance(0x4000000Au) == 0x40000000u &&
+        persistentClock.Advance(0x8000000Au) == 0x80000000u &&
+        persistentClock.Advance(0xC000000Au) == 0xC0000000u &&
+        persistentClock.Advance(10) == 0x100000000ull,
+        "B15#06 a persistent effect keeps aging beyond the signed range and one full tick cycle");
+
+    check(CycleProgress(1234, 0) == 0.0f, "a zero cycle gives progress 0 instead of a division by zero");
+    check(CycleProgress(1500, 1000) == 0.5f && CycleProgress(512, 1000) == 0.512f,
+        "cycle progress keeps the established phase for a given age");
 
     // A21-11: TMEffectMeshRotate countdown phase. The start is staggered up to
     // 900 ms into the future; the phase must not jump when time passes it.
@@ -239,6 +272,9 @@ void TestTiming(int& checks, int& failures)
     check(ShortWindowProgress(1450, 1400, 1000, 500) == 0.5f, "a valid short window keeps its progress");
     check(ShortWindowProgress(1500, 1500, 1000, 500) == 1.0f && ShortWindowProgress(1700, 1600, 1000, 500) == 1.0f,
         "a short time at or after the expiry gives a complete window instead of a zero or wrapped divisor");
+    check(ShortWindowProgress(50, 0, 0xFFFFFFC0u, 164) == 0.5f &&
+        ShortWindowProgress(0xFFFFFFFFu, 0, 0xFFFFFFC0u, 164) == 0.0f,
+        "B10#03 a beam shortened at tick zero retracts after wrap and clamps a clock step-back");
 }
 
 void TestBounds(int& checks, int& failures)
@@ -424,6 +460,71 @@ void TestSourceContracts(int& checks, int& failures)
             "the impact is created once, at natural expiry, before the effect deletes itself");
     }
 
+    struct SkillTimer {
+        const char* file;
+        const char* owner;
+        const char* clock;
+        const char* interval = nullptr;
+    };
+    for (const auto& skill : std::initializer_list<SkillTimer>{
+             {"Bash", "Bash", "ClampedAge", "m_lastEmission,250"},
+             {"Cure", "Cure", "LifetimeExceeded"},
+             {"DoubleSwing", "DoubleSwing", "ClampedAge", "m_lastEmission,100"},
+             {"Explosion2", "Explosion2", "ClampedAge", "m_lastEmission,m_dwTerm"},
+             {"Fire", "Fire", "ClampedAge", "m_lastEmission,dwTime"},
+             {"Flash", "Flash", "LifetimeExceeded"},
+             {"Haste", "Haste", "LifetimeExceeded"},
+             {"Heal", "Heal", "LifetimeExceeded"},
+             {"HeavenDust", "HeavensDust", "LifetimeExceeded"},
+             {"IceSpear", "IceSpear", "ClampedAge"},
+             {"Judgement", "Judgement", "LifetimeExceeded"},
+             {"MagicArrow", "MagicArrow", "ClampedAge", "m_lastTrailTime,30"},
+             {"Poison", "Poison", "LifetimeExceeded"},
+             {"SlowSlash", "SlowSlash", "ClampedAge", "m_lastEmission,500"},
+             {"SpeedUp", "SpeedUp", "LifetimeExceeded"},
+             {"ThunderBolt", "ThunderBolt", "LifetimeExceeded"},
+             {"TownPortal", "TownPortal", "ClampedAge", "m_lastEmission,100"}}) {
+        const auto file = std::string("internal/render/effects/skills/TMSkill") + skill.file + ".cpp";
+        const auto method = std::string("int TMSkill") + skill.owner + "::FrameMove(unsigned int dwServerTime)";
+        const auto update = Squeeze(source_contract::Method(ReadSource(file.c_str()), method));
+        const auto clock = std::string("effect_timing::") + skill.clock + "(dwServerTime,m_dwStartTime";
+        check(update.find(clock) != std::string::npos &&
+            (!skill.interval || update.find(std::string("effect_timing::EmissionDue(dwServerTime,m_dwStartTime,") +
+                skill.interval + ")") != std::string::npos), skill.owner);
+    }
+
+    const auto doubleSwingSource = ReadSource("internal/render/effects/skills/TMSkillDoubleSwing.cpp");
+    const auto swingRender = source_contract::Method(doubleSwingSource, "int TMSkillDoubleSwing::Render()");
+    check(!swingRender.empty() && swingRender.find("m_pLightMap->Render") == std::string::npos &&
+        doubleSwingSource.find("m_pEffectContainer->AddChild(m_pLightMap)") != std::string::npos &&
+        doubleSwingSource.find("DeleteObject(m_pLightMap)") != std::string::npos,
+        "B16#02 the scene owns the Double Swing ground light draw and retires it with the effect");
+    check(swingRender.find("WydToRadian(90), scaleH, scaleV)") != std::string::npos &&
+        swingRender.find("pMesh->m_fScaleH =") == std::string::npos &&
+        swingRender.find("pMesh->m_fScaleV =") == std::string::npos,
+        "B16#09 Double Swing passes its scale without modifying the cached mesh");
+    const auto shieldSource = ReadSource("internal/render/effects/skills/TMSkillMagicShield.cpp");
+    const auto shieldFrame = Squeeze(source_contract::Method(shieldSource,
+        "int TMSkillMagicShield::FrameMove(unsigned int dwServerTime)"));
+    const auto shieldCull = Squeeze(source_contract::Method(shieldSource, "int TMSkillMagicShield::IsVisible()"));
+    check(source_contract::Before(shieldFrame, "if(m_fProgress>1.0f)", "UpdateVisibility()") &&
+        source_contract::Before(shieldFrame, "m_vecPosition.y=m_vecPosition.y+fDif;", "UpdateVisibility()") &&
+        shieldFrame.find("IsVisible()") == std::string::npos &&
+        shieldCull.find("for(constintmeshIndex:{501,502})") != std::string::npos,
+        "B16#10 shield expiry and final position precede the single visibility test");
+    const auto magicArrowFrame = source_contract::Method(ReadSource("internal/render/effects/skills/TMSkillMagicArrow.cpp"),
+        "int TMSkillMagicArrow::FrameMove(unsigned int dwServerTime)");
+    const std::string meshUpdate = "m_pEffectMesh->FrameMove(dwServerTime)";
+    check(source_contract::Before(magicArrowFrame, "m_vecPosition.x = m_vecPosition.x + fSin;", meshUpdate) &&
+        source_contract::Before(magicArrowFrame, meshUpdate, "effect_timing::EmissionDue") &&
+        magicArrowFrame.find(meshUpdate) == magicArrowFrame.rfind(meshUpdate),
+        "B16#13 Magic Arrow updates the mesh once with its final pose before trail emission");
+    const auto freezeFrame = source_contract::Method(ReadSource("internal/render/effects/skills/TMSkillFreezeBlade.cpp"),
+        "int TMSkillFreezeBlade::FrameMove(unsigned int dwServerTime)");
+    const auto textureLookup = source_contract::Method(freezeFrame, "else if (m_nModelTexture < 0)");
+    check(textureLookup.find("m_nModelTexture = g_pTextureManager->GetModelTextureIndex(textureName);") != std::string::npos,
+        "B16#14 Freeze Blade resolves the stone texture until it has a valid index");
+
     // A21-05 / A22-03: per-instance color of shared meshes is written in
     // Render, just before the instance draws, never in FrameMove.
     struct SharedMeshWriter { const char* file; const char* owner; const char* colorArgument; bool scaleInRender; };
@@ -456,8 +557,43 @@ void TestSourceContracts(int& checks, int& failures)
         rotate.find("SetRenderState(") == std::string::npos,
         "A21-10 rotating effects submit local draw state after checking mesh and renderer");
 
-    const auto effectMesh = Squeeze(source_contract::Method(ReadSource("internal/render/effects/core/TMEffectMesh.cpp"),
+    const auto humanEffects = ReadSource("internal/game/entities/TMHumanEffects.cpp");
+    const auto hunter = Squeeze(source_contract::Method(humanEffects, "void TMHuman::FrameMoveEffect_AvatarHunter()"));
+    check(hunter.find("height=m_fHeight-3.0f-static_cast<float>(i)*1.5f;") != std::string::npos &&
+        hunter.find("newTMEffectMeshRotate({m_vecPosition.x,height,m_vecPosition.y},2,this,1,0)") != std::string::npos &&
+        hunter.find("pSoul->m_vecPosition.x=m_vecSkinPos.x;") != std::string::npos &&
+        hunter.find("pSoul->m_vecPosition.z=m_vecSkinPos.z;") != std::string::npos &&
+        hunter.find("pSoul->m_vecPosition.y=") == std::string::npos && hunter.find("pSoul->m_vecPosition=") == std::string::npos,
+        "B09#21 the two hunter effects retain their initial heights while mounted");
+    const auto heal = Squeeze(source_contract::Method(humanEffects,
+        "else if (m_stEffectEvent.sEffectIndex == 27 || m_stEffectEvent.sEffectIndex == 29)"));
+    check(heal.find("newTMSkillHeal(vecDest,0,nullptr)") != std::string::npos &&
+        heal.find("m_pEffectContainer->AddChild(pHeal)") != std::string::npos,
+        "B09#21 heal events 27 and 29 still create the same effect");
+
+    const auto effectMeshSource = ReadSource("internal/render/effects/core/TMEffectMesh.cpp");
+    const auto effectMesh = Squeeze(source_contract::Method(effectMeshSource,
         "int TMEffectMesh::Render()"));
+    const auto effectMeshFrame = Squeeze(source_contract::Method(effectMeshSource,
+        "int TMEffectMesh::FrameMove(unsigned int dwServerTime)"));
+    const auto effectMeshSector = Squeeze(source_contract::Method(effectMeshSource,
+        "bool TMEffectMesh::IsInVisibleSector() const"));
+    bool checksNineSectors = true;
+    for (int slot = 1; slot <= 9; ++slot) {
+        const auto key = "m_dwKey==TreeNode::m_VisualKey" + std::to_string(slot);
+        checksNineSectors &= effectMeshSector.find(key) != std::string::npos;
+    }
+    check(checksNineSectors && effectMeshSector.find("m_dwKey==-1") != std::string::npos &&
+        effectMeshSector.find("m_nMeshIndex==506&&g_pCurrentScene&&g_pCurrentScene->m_eSceneType==ESCENE_TYPE::ESCENE_SELCHAR") != std::string::npos &&
+        effectMeshFrame.find("if(!IsInVisibleSector())return0;") != std::string::npos &&
+        effectMesh.find("if(!IsInVisibleSector())return0;") != std::string::npos,
+        "B15#07 mesh effects use the same sector keys for update and render");
+    check(source_contract::Before(effectMeshFrame, "m_ageClock.Advance(dwServerTime)", "if(m_dwLifeTime&&age>m_dwLifeTime)") &&
+        source_contract::Before(effectMeshFrame, "g_pObjectManager->DeleteObject(this);return0;", "if(!IsInVisibleSector())"),
+        "B15#07 finite mesh effects expire before sector filtering");
+    check(effectMesh.find("m_fAngle,m_fAngle2,m_fAngle3,scaleH,scaleV)") != std::string::npos &&
+        effectMesh.find("pMesh->m_fScale") == std::string::npos,
+        "B15#07 mesh effects pass instance scale without changing the cached mesh");
     const auto renderer = Squeeze(source_contract::Method(ReadSource("internal/render/d3d11/FrameRenderer11.cpp"),
         "void FrameRenderer11::DrawEffectMesh(TMMesh& mesh, const WydMATRIX& world, const EffectStyle& effect,\n"
         "    const RenderDevice& reference, std::optional<std::uint32_t> tint, std::optional<int> firstTexture)"));
@@ -471,20 +607,153 @@ void TestSourceContracts(int& checks, int& failures)
     const auto swing = Squeeze(swingSource);
     const auto updateSwing = Squeeze(source_contract::Method(swingSource, "int TMEffectSWSwing::FrameMove(unsigned int dwServerTime)"));
     const auto drawSwing = Squeeze(source_contract::Method(swingSource, "int TMEffectSWSwing::Render()"));
+    const auto frameSource = ReadSource("internal/core/CFrame.cpp");
+    const auto frameInit = Squeeze(source_contract::Method(frameSource, "CFrame::CFrame(DWORD id)"));
+    const auto frameRender = Squeeze(source_contract::Method(frameSource,
+        "int CFrame::Render(bool modulateTextureAlpha, const textured_draw11::SkinPassState* skinPass)"));
+    check(frameInit.find("m_dwParentID=0;") != std::string::npos &&
+        source_contract::Before(frameRender, "boneAniIndex=m_pParentSkin?m_pParentSkin->m_nBoneAniIndex:-1;",
+            "hasHandBones=boneAniIndex>=0&&boneAniIndex<19;") &&
+        frameRender.find("hasHandBones&&m_dwID==g_dwHandIndex[boneAniIndex][0]") != std::string::npos &&
+        frameRender.find("hasHandBones&&m_dwID==g_dwHandIndex[boneAniIndex][1]") != std::string::npos,
+        "B06#08 frame ancestry terminates and hand lookups require a valid parent rig");
+    check(source_contract::Before(frameRender, "if(m_pParentSkin->m_pRoot&&m_pParentSkin->m_pSwingEffect[0])",
+            "m_pSwingEffect[0]->m_matEffectMat=matrix;") &&
+        source_contract::Before(frameRender, "if(m_pParentSkin->m_pRoot&&m_pParentSkin->m_pSwingEffect[1])",
+            "m_pSwingEffect[1]->m_matEffectMat=mat;"),
+        "B06#08 both trails require a root and use the attachment transform once");
     const auto firstRibbon = drawSwing.find("if(!m_bHide&&m_bDraw)");
     check(source_contract::InOrder(updateSwing.find("m_bDraw=0;"), updateSwing.find("if(m_bHide)")) &&
-        source_contract::InOrder(updateSwing.find("m_dwStartTime=0;"), updateSwing.find("if(m_bHide)")) &&
+        source_contract::InOrder(updateSwing.find("m_attackStart.reset();"), updateSwing.find("if(m_bHide)")) &&
         source_contract::InOrder(firstRibbon, drawSwing.find("renderer->Draw")),
         "CS-088 DX11 suppresses hidden ribbons and update clears attack state first");
+    check(source_contract::Before(drawSwing, "WydMatrixMultiply(&matEffect,&matEffect,&matScale);",
+            "renderer->DrawEffectMesh(*pMesh,matEffect,") &&
+        drawSwing.find("static_cast<float>((now*5u)%6280u)/fTime[2]") != std::string::npos &&
+        drawSwing.find("i==2?std::optional<int>{201}:std::nullopt") != std::string::npos,
+        "B15#01 force meshes use the native spin and override only the third texture");
+    const auto swingHeader = Squeeze(ReadSource("internal/render/effects/core/TMEffectSWSwing.h"));
+    check(swingHeader.find("std::optional<unsignedint>m_attackStart;") != std::string::npos &&
+        swingHeader.find("StartAttack(unsignedintnow){m_attackStart=now;}") != std::string::npos &&
+        updateSwing.find("effect_timing::ClampedAge(dwServerTime,*m_attackStart)") != std::string::npos &&
+        source_contract::Before(updateSwing, "if(attackAge>1500)", "m_attackStart.reset();") &&
+        updateSwing.find("static_cast<float>(attackAge)") != std::string::npos &&
+        drawSwing.find("effect_timing::ClampedAge(now,*m_attackStart)") != std::string::npos,
+        "B15#06 ribbon age controls expiry and both draw phases, including an attack at tick zero");
+    const auto flatBillboard = Squeeze(source_contract::Method(
+        ReadSource("internal/render/effects/core/TMEffectBillBoard2.cpp"),
+        "int TMEffectBillBoard2::FrameMove(unsigned int dwServerTime)"));
+    check(source_contract::Before(flatBillboard,
+        "m_fRadius=0.5f*(fabsf(vecScale.x)+fabsf(vecScale.z));", "if(UpdateVisibility())"),
+        "B15#15 billboard visibility uses the current frame radius");
     const auto mesh = ReadSource("internal/render/mesh/CMesh.cpp");
-    const auto skin = source_contract::Method(ReadSource("internal/render/mesh/TMSkinMesh.cpp"), "TMSkinMesh::~TMSkinMesh()");
-    check(source_contract::Before(mesh, "m_pSwingEffect[i]->RemoveEnchant();",
-        "g_pObjectManager->DeleteObject(m_pParentSkin->m_pSwingEffect[i]);") &&
-        source_contract::Before(skin, "m_pSwingEffect[i]->RemoveEnchant();",
-        "g_pObjectManager->DeleteObject(m_pSwingEffect[i]);"),
-        "CS-087 live replacement retires the permanent glow before the trail");
+    const auto skinSource = ReadSource("internal/render/mesh/TMSkinMesh.cpp");
+    const auto skin = source_contract::Method(skinSource, "TMSkinMesh::~TMSkinMesh()");
+    const auto retireSwing = source_contract::Method(skinSource, "void TMSkinMesh::RetireSwingEffect(int hand)");
+    check(source_contract::Before(mesh, "m_pParentSkin->RetireSwingEffect(i);", "m_pParentSkin->m_pSwingEffect[i] = eff;") &&
+        skin.find("RetireSwingEffect(hand);") != std::string::npos &&
+        source_contract::Before(retireSwing, "swing->m_pParentSkin = nullptr;", "swing->RemoveEnchant();") &&
+        source_contract::Before(retireSwing, "swing->RemoveEnchant();", "g_pObjectManager->DeleteObject(swing);"),
+        "CS-087 and B13#02 replacement and teardown detach the trail and retire its glow");
+    const auto judgement = source_contract::Method(ReadSource("internal/render/effects/skills/TMSkillJudgement.cpp"),
+        "TMSkillJudgement::TMSkillJudgement(TMVector3 vecPosition, int nType, float fSetScale)");
+    check(source_contract::Before(judgement,
+        "pMeshEffect->m_dwLifeTime = m_nType == 1 ? m_dwLifeTime : dwTime1;",
+        "pMeshEffect->m_dwCycleTime = 3000;"),
+        "B16#01 the selection mesh uses the controller lifetime and retains its animation cycle");
+    const auto fire = Squeeze(source_contract::Method(ReadSource("internal/render/effects/skills/TMSkillFire.cpp"),
+        "int TMSkillFire::FrameMove(unsigned int dwServerTime)"));
+    check(source_contract::Before(fire, "effect_timing::ClampedAge(dwServerTime,m_dwStartTime)", "if(age>m_dwLifeTime)") &&
+        source_contract::Before(fire, "g_pObjectManager->DeleteObject(this);return1;", "if(UpdateVisibility())") &&
+        source_contract::Before(fire, "if(age>m_dwLifeTime/2){m_pOwner=nullptr;m_pLightMap=nullptr;}", "if(UpdateVisibility())"),
+        "B16#04 fire retires and detaches its follow aliases before visibility gates");
+    const auto meteorFrame = Squeeze(source_contract::Method(ReadSource("internal/render/effects/skills/TMSkillMeteorStorm.cpp"),
+        "int TMSkillMeteorStorm::FrameMove(unsigned int dwServerTime)"));
+    check(source_contract::Before(meteorFrame,
+        "if(m_nLevel==9||m_nLevel==10){if(!m_cDeleted)SpawnImpact();g_pObjectManager->DeleteObject(this);return1;}",
+        "m_emissionClock.Steps(dwServerTime)"),
+        "B16#03 instant meteors retire after impact without entering the projectile trail");
+    const auto shade = Squeeze(source_contract::Method(ReadSource("internal/render/effects/core/TMShade.cpp"),
+        "int TMShade::FrameMove(unsigned int dwServerTime)"));
+    check(source_contract::Before(shade, "effect_timing::ClampedAge(dwServerTime,*m_dwCreateTime)", "if(age>m_dwLifeTime)") &&
+        source_contract::Before(shade, "g_pObjectManager->DeleteObject(this);return1;", "constfloatfProgress=") &&
+        shade.find("constfloatfProgress=static_cast<float>(age)/static_cast<float>(m_dwLifeTime);") != std::string::npos,
+        "B16#04 shade expiry and fade use the same clamped age and stop work after retirement");
+    check(source_contract::Before(shade, "if(g_pTimerManager)dwServerTime=g_pTimerManager->GetServerTime();",
+        "if(!m_dwCreateTime)m_dwCreateTime=dwServerTime;") &&
+        source_contract::Before(shade, "m_dwCreateTime=dwServerTime;", "effect_timing::ClampedAge("),
+        "B15#17 timed shades start on their first frame when the constructor has no clock");
+    const auto beamSource = ReadSource("internal/render/effects/core/TMEffectBillBoard3.cpp");
+    const auto beam = Squeeze(source_contract::Method(beamSource, "int TMEffectBillBoard3::FrameMove(unsigned int dwServerTime)"));
+    const auto beamShort = source_contract::Method(beamSource, "void TMEffectBillBoard3::SetShort(unsigned int dwTime)");
+    check(source_contract::Before(beam, "effect_timing::ClampedAge(dwServerTime,m_dwCreateTime)", "if(m_dwLifeTime&&age>m_dwLifeTime)") &&
+        source_contract::Before(beam, "g_pObjectManager->DeleteObject(this);return1;", "m_vecPosition=m_vertex1[0].position;"),
+        "B10#03 a beam expires by elapsed time and stops updating its geometry after retirement");
+    check(ReadSource("internal/render/effects/core/TMEffectBillBoard3.h").find("std::optional<unsigned int> m_shortTime;") != std::string::npos &&
+        beamShort.find("m_shortTime = dwTime;") != std::string::npos &&
+        beam.find("if(m_shortTime)") != std::string::npos &&
+        beam.find("ShortWindowProgress(dwServerTime,*m_shortTime,") != std::string::npos,
+        "B10#03 the beam retains a shortening tick of zero");
+    const auto skinHeader = Squeeze(ReadSource("internal/render/mesh/TMSkinMesh.h"));
+    const auto skinConstructor = source_contract::Method(skinSource,
+        "TMSkinMesh::TMSkinMesh(LOOK_INFO* pLook, SANC_INFO* pSanc, int nBoneAniIndex, int bExpand, SANC_INFO* pColor, short nMeshType, short nCos, int mount)");
+    const auto skinRestore = source_contract::Method(skinSource, "HRESULT TMSkinMesh::RestoreDeviceObjects()");
+    const auto skinRender = Squeeze(source_contract::Method(skinSource,
+        "int TMSkinMesh::Render(float fLen, float fScale, float fLen2, bool modulateTextureAlpha,\n"
+        "\tconst textured_draw11::SkinPassState* skinPass)"));
+    check(skinHeader.find("effect_timing::AgeClockm_emissivePulseClock;") != std::string::npos &&
+        source_contract::Before(skinRender, "m_emissivePulseClock.Advance(g_pTimerManager->GetServerTime())",
+            "sinf(WydToRadian(180)*phase)") &&
+        source_contract::Before(skinRender, "materials.Emissive.b=emissive;", "m_pRoot->Render(modulateTextureAlpha,skinPass)"),
+        "B13#03 the emissive pulse uses elapsed draw time and reaches the skin material");
+    check(source_contract::Lacks(skinRender, "m_nBoneAniIndex==48") &&
+        source_contract::Before(skinRender, "WydMatrixScaling(&matScale,m_vScale.x,m_vScale.y,m_vScale.z)",
+            "m_pRoot->UpdateFrames(&mCur)"),
+        "B13#04 the root publishes the caller scale without a discarded skeleton 48 transform");
+    check(skinHeader.find("m_pframeToAnimate[MAX_FRAME_TO_ANIMATE]{};") != std::string::npos,
+        "B13#01 all animation frame aliases start null");
+    check(skinConstructor.find("WydMatrixIdentity(&m_OutMatrix);") != std::string::npos &&
+        source_contract::Before(skinRestore, "WydMatrixIdentity(&m_OutMatrix);", "return E_INVALIDARG;"),
+        "B13#01 attachment transforms start at identity even after a failed restore");
     check(swing.find("m_dwOldTime") == std::string::npos, "no shared emitter timestamp remains");
     const auto billboards = ReadSource("internal/render/effects/core/TMEffectBillBoard.cpp");
+    const auto billboardFrame = source_contract::Method(billboards, "int TMEffectBillBoard::FrameMove(unsigned int dwServerTime)");
+    const auto billboardUpdate = Squeeze(billboardFrame);
+    const char* scaleUpdate = "vecScale.x=(fElapsed*m_fScaleVelX)+m_vecScale.x;";
+    check(source_contract::Before(billboardUpdate, "m_ageClock.Advance(dwServerTime)", "if(m_dwLifeTime&&age>=m_dwLifeTime)") &&
+        billboardUpdate.find("m_nCycleIndex=timespent%dwMod/m_nCycleTime;") != std::string::npos &&
+        billboardUpdate.find("m_fProgress=(float)timespent/(float)m_dwLifeTime;") != std::string::npos &&
+        billboardUpdate.find("constautofElapsed=static_cast<float>(timespent);") != std::string::npos &&
+        source_contract::InOrder(billboardUpdate.find(scaleUpdate), billboardUpdate.rfind(scaleUpdate)),
+        "B15#06 an ordinary billboard shares age across its expiry, cycle, fade and both scale paths");
+    const auto billboardSpin = source_contract::Method(billboardFrame, "if (m_nParticleType == 14)");
+    check(billboardSpin.find("WydMatrixRotationAxis(") != std::string::npos &&
+        billboardUpdate.find("WydMatrixRotationAxis(") == billboardUpdate.rfind("WydMatrixRotationAxis("),
+        "B15#17 type 14 owns the spin and the type 15 orbit uses the base yaw");
+    const auto dustFrame = source_contract::Method(ReadSource("internal/render/effects/core/TMEffectDust.cpp"),
+        "int TMEffectDust::FrameMove(unsigned int dwServerTime)");
+    const auto dustSplash = source_contract::Method(dustFrame, "if (nEffectIndex == 151)");
+    const char* dustHeight = "const float fHeight = heightMask == 127 ? 0.0f : static_cast<float>(heightMask) + 0.25f;";
+    check(source_contract::Before(dustSplash, "const int heightMask = g_pCurrentScene->GroundGetMask(vec);", dustHeight) &&
+        source_contract::Before(dustSplash, dustHeight, "pEffect->m_vecPosition.y = (fHeight * 0.1f) + 0.25f;"),
+        "B15#04 the dust splash tests mask 127 before adjusting the height");
+    for (const auto& timer : {
+             std::pair{"TMEffectCharge", "ClampedAge(dwServerTime,m_dwStartTime)"},
+             std::pair{"TMEffectDust", "ClampedAge(dwServerTime,m_dwStartTime)"},
+             std::pair{"TMEffectFireWork", "ClampedAge(dwServerTime,m_dwStartTime)"},
+             std::pair{"TMEffectLevelUp", "LifetimeExceeded(dwServerTime,m_dwStartTime,m_dwLifeTime)"},
+             std::pair{"TMEffectParticle", "LifetimeExceeded(dwServerTime,m_dwStartTime,m_dwLifeTime)"},
+             std::pair{"TMEffectSpark", "LifetimeExceeded(dwServerTime,m_dwCreateTime,m_dwLifeTime)"},
+             std::pair{"TMEffectSpark2", "LifetimeExceeded(dwServerTime,m_dwCreateTime,m_dwLifeTime)"},
+             std::pair{"TMEffectMesh", "m_ageClock.Advance(dwServerTime)"},
+             std::pair{"TMEffectStart", "m_ageClock.Advance(dwServerTime)"}}) {
+        const std::string name = timer.first;
+        const std::string file = name == "TMEffectFireWork" ? "TMEffectFirework" : name;
+        const auto path = "internal/render/effects/core/" + file + ".cpp";
+        const auto signature = "int " + name + "::FrameMove(unsigned int dwServerTime)";
+        const auto frame = Squeeze(source_contract::Method(ReadSource(path.c_str()), signature));
+        check(frame.find(timer.second) != std::string::npos, timer.first);
+    }
     const auto billboardVisibility = Squeeze(source_contract::Method(billboards, "int TMEffectBillBoard::IsVisible()"));
     const auto billboardDraw = Squeeze(source_contract::Method(billboards, "int TMEffectBillBoard::Render()"));
     check(billboardVisibility.find("InFieldView({world._41,world._42,world._43},radius)") != std::string::npos &&

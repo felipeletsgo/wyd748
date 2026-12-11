@@ -18,11 +18,11 @@ void ApplySwing(Swing* first, Swing* second, int force, unsigned int startTime)
 {
     if (first) {
         first->m_cSForce = static_cast<decltype(first->m_cSForce)>(force);
-        first->m_dwStartTime = startTime;
+        first->StartAttack(startTime);
     }
     if (second) {
         second->m_cSForce = static_cast<decltype(second->m_cSForce)>(force);
-        second->m_dwStartTime = startTime;
+        second->StartAttack(startTime);
     }
 }
 

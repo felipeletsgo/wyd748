@@ -20,6 +20,13 @@ namespace transition_gate
 
 namespace ground_route
 {
+    constexpr int kWaypointCount = 48;
+
+    constexpr int NextWaypoint(int currentIndex)
+    {
+        return currentIndex < kWaypointCount - 1 ? currentIndex + 1 : currentIndex;
+    }
+
     constexpr bool MayReplan(bool moving, float progress, bool newClick,
         bool lastStep, bool segmentReachesDestination)
     {
@@ -33,7 +40,7 @@ namespace ground_route
 
 namespace route_bridge
 {
-    constexpr int kRouteCells = 48;
+    constexpr int kRouteCells = ground_route::kWaypointCount;
 
     // Joins a bridge route table (from the actor's cell to route[joinIndex])
     // with the remaining server route. Max indices use GenerateRouteTable's

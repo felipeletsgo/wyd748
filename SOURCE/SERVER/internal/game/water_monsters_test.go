@@ -40,7 +40,7 @@ func TestWaterRoomsSpawnDedicatedLevelingMonsters(t *testing.T) {
 			cfg := *rule.Instance
 			inst := &ItemInstance{RuntimeID: cfg.ID + "#2", Config: cfg}
 			w.itemInstances[inst.RuntimeID] = inst
-			want := map[string][2]uint32{"normal": {1000, 200000}, "mystic": {4000, 300000}, "arcane": {10000, 500000}}[strings.Split(cfg.ID, "-")[1]]
+			want := map[string][2]uint32{"normal": {1000, 2500}, "mystic": {4000, 2500}, "arcane": {10000, 2500}}[strings.Split(cfg.ID, "-")[1]]
 			population := 0
 			for _, spawn := range cfg.Spawns {
 				population += spawn.Count

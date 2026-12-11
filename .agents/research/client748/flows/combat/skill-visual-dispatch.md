@@ -4,7 +4,7 @@ title: Sequencia de animacao e despacho visual das skills
 subsystem: combat
 status: CONTRACT
 native_sha256: 8AA2F918844BCE3AFE21F1204F69757A443E32EB2F2F616936B1D9BFE215F593
-updated: 2026-11-09
+updated: 2026-12-09
 ---
 
 # Sequência de animação e despacho visual das skills
@@ -177,3 +177,43 @@ Decision: `PARIDADE_NATIVA`. Restore the two verified cast effects using the
 existing implementations. The Ghidra exports and matching PE instructions
 verify the skill selectors, constructor variant, and sound slot.
 Verify the corrected build with a manual cast, a C.C. cast, and an observer.
+
+## Spirit Change particle color (2026-12-09)
+
+WYDoriginal.exe in `references/client748/` has SHA-256
+`B545EA104DE50641E820F00B6BC54E4B2B14583ED75C7DCEC06F50BA5042619C`.
+The instructions at `0x4edc74–0x4edc82` load the single at `0x5a51ec`,
+multiply it by progress, convert the product to an integer, and push the
+result. The call at `0x4edca5` uses particle type 5, count 2, and texture 231.
+
+`references/client748/WYD 7.48 PORTUGUES/WYD.exe` has SHA-256
+`1FA945EB589B6CD8B2E1EA1D1B1AE83E5BDE66B5251344B4AC98B025489125C1`.
+The equivalent sequence at `0x4ea924–0x4ea955` uses the single at `0x5a11ec`.
+Both constants contain `77 77 7f 4f`. The adapted `4286019300.0f` rounds to
+the same single, `4286019328.0`. Conversion at progress 1 gives `0xff777700`.
+
+The active type 1 caller is `TMHumanEffects.cpp`. In `TMSkillSpChange.cpp`
+the emitter uses a fixed color. `TMEffectParticle` passes the packed value
+to `TMEffectBillBoard::SetColor`. Keep the packed multiply and conversion.
+This evidence covers the color argument. Field appearance remains pending.
+
+## Kefra spark destination lifetime, 2026-12-09
+
+The Portuguese PE identified above checks class 56 and a zero face
+mesh at `0x48BBFC–0x48BC1A`. Inspect the branch through `0x48C029`
+with `objdump -d -M intel`. It initializes a zero destination before
+the target loop at `0x48BC36–0x48BC42`.
+
+A resolved actor writes its position and height plus one into the
+shared destination at `0x48BD4A–0x48BD83`. The actor-bound spark
+uses range 0.2. On a later lookup miss, `0x48BE8E–0x48BECD` tests
+those same three coordinates against zero. The fallback uses the
+stored position, two horizontal random offsets, and range 0.4.
+The zero initializer limits reuse to one attack packet.
+
+B04a#14 found that the adapted function wrote into an inner variable.
+Use the last resolved position for the existing fallback in
+`DispatchAttackSkillVisuals`. Keep the opcode capacity, alternating
+origins, random draw order, and effect container ownership. The excerpt
+comparison reproduced the lost fallback. Physical client appearance
+remains pending.

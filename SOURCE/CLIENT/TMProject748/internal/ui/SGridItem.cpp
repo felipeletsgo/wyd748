@@ -13,9 +13,15 @@
 #include "ItemEffect.h"
 #include "ClientDiagnostics.h"
 #include "SellConfirmationText.h"
-#include "NativeSaleQuote.h"
 #include "SGridSupport.h"
 
+std::unique_ptr<SGridControlItem> WYD748_CopyGridItem(const STRUCT_ITEM& item, float x, float y)
+{
+	auto copy = std::make_unique<STRUCT_ITEM>(item);
+	auto visual = std::make_unique<SGridControlItem>(nullptr, copy.get(), x, y);
+	copy.release();
+	return visual;
+}
 
 SGridControlItem::SGridControlItem(SGridControl* pParent, STRUCT_ITEM* pItem, float inX, float inY)
 	: S3DObj(0, inX, inY, 24.0f, 24.0f)
@@ -27,7 +33,6 @@ SGridControlItem::SGridControlItem(SGridControl* pParent, STRUCT_ITEM* pItem, fl
 	// this keeps destruction safe without consulting an invalid catalog row.
 	m_pItem = pItem;
 	m_pGridControl = pParent;
-	m_bSelect = 0;
 	m_fTimer = 1.0f;
 	m_nCellIndexX = 0;
 	m_nCellIndexY = 0;
@@ -118,8 +123,11 @@ SGridControlItem::SGridControlItem(SGridControl* pParent, STRUCT_ITEM* pItem, fl
 		if (itemDef.nIndexMesh >= 0)
 			m_GCObj.nTextureIndex = sMultiTexture;
 
-		if ((g_pItemList[pItem->sIndex].nUnique == 51 || m_GCObj.sLegend) && m_GCObj.sLegend <= 4 && sMultiTexture > 9)
-			m_GCObj.sLegend = (unsigned char)BASE_GetItemTenColor(pItem) + 4;
+		if ((itemDef.nUnique == 51 || m_GCObj.sLegend) && m_GCObj.sLegend <= 4 && sMultiTexture > 9)
+		{
+			if (const auto color = BASE_GetItemTenColor(pItem))
+				m_GCObj.sLegend = static_cast<unsigned char>(color + 4);
+		}
 
 		if (sMultiTexture > 9)
 			sMultiTexture = 9;
@@ -204,21 +212,6 @@ SGridControlItem::~SGridControlItem()
 	// ownership in one place avoids removing the same 7.48 render node twice.
 	delete m_pItem;
 	m_pItem = nullptr;
-}
-
-void SGridControlItem::SelectThis(int bSelect)
-{
-	m_bSelect = bSelect;
-}
-
-int SGridControlItem::IsSelect()
-{
-	return m_bSelect;
-}
-
-SGridControl* SGridControlItem::GetGridControl()
-{
-	return m_pGridControl;
 }
 
 void SGridControlItem::SetGridControl(SGridControl* pGridControl)

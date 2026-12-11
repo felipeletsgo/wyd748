@@ -3,8 +3,6 @@
 #include "TMEffectMesh.h"
 #include "TMGlobal.h"
 #include "TMCamera.h"
-#include "EffectGuards.h"
-#include "EffectTiming.h"
 #include "../../d3d11/FrameRenderer11.h"
 
 #include <algorithm>
@@ -12,7 +10,6 @@
 TMEffectMesh::TMEffectMesh(int nMeshIndex, unsigned int dwColor, float fAngle, int nType)
 	: TMEffect()
 {
-	m_pMesh = nullptr;
 	m_nMeshIndex = nMeshIndex;
 	m_fAngle = fAngle;
 	m_fAngle2 = 0.0f;
@@ -28,7 +25,7 @@ TMEffectMesh::TMEffectMesh(int nMeshIndex, unsigned int dwColor, float fAngle, i
 	m_dwLifeTime = 0;
 	m_dwCycleTime = 1000;
 	
-	m_dwCreateTime = g_pTimerManager->GetServerTime();
+	m_ageClock.Start(g_pTimerManager->GetServerTime());
 
 	SetColor(dwColor);
 }
@@ -37,25 +34,25 @@ TMEffectMesh::~TMEffectMesh()
 {
 }
 
+bool TMEffectMesh::IsInVisibleSector() const
+{
+	return m_dwKey == -1 ||
+		m_dwKey == TreeNode::m_VisualKey1 ||
+		m_dwKey == TreeNode::m_VisualKey2 ||
+		m_dwKey == TreeNode::m_VisualKey3 ||
+		m_dwKey == TreeNode::m_VisualKey4 ||
+		m_dwKey == TreeNode::m_VisualKey5 ||
+		m_dwKey == TreeNode::m_VisualKey6 ||
+		m_dwKey == TreeNode::m_VisualKey7 ||
+		m_dwKey == TreeNode::m_VisualKey8 ||
+		m_dwKey == TreeNode::m_VisualKey9 ||
+		(m_nMeshIndex == 506 && g_pCurrentScene && g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_SELCHAR);
+}
+
 int TMEffectMesh::Render()
 {
-	if (m_dwKey != -1 &&
-		m_dwKey != TreeNode::m_VisualKey1 &&
-		m_dwKey != TreeNode::m_VisualKey2 &&
-		m_dwKey != TreeNode::m_VisualKey3 &&
-		m_dwKey != TreeNode::m_VisualKey4 &&
-		m_dwKey != TreeNode::m_VisualKey5 &&
-		m_dwKey != TreeNode::m_VisualKey6 &&
-		m_dwKey != TreeNode::m_VisualKey7 && 
-		m_dwKey != TreeNode::m_VisualKey8 && 
-		m_dwKey != TreeNode::m_VisualKey9)
-	{
-		if (m_nMeshIndex != 506)
-			return 0;
-
-		if (g_pCurrentScene->m_eSceneType != ESCENE_TYPE::ESCENE_SELCHAR)
-			return 0;
-	}
+	if (!IsInVisibleSector())
+		return 0;
 
 	if (m_bVisible == 1)
 	{
@@ -103,13 +100,13 @@ int TMEffectMesh::Render()
 				}
 			}
 
-			pMesh->m_fScaleH = m_fScaleH;
-			pMesh->m_fScaleV = m_fScaleV;
+			float scaleH = m_fScaleH;
+			float scaleV = m_fScaleV;
 
 			switch (m_nType)
 			{
 			case 2:
-				pMesh->m_fScaleV = (m_fScaleH * m_fProgress) * 3.0f;
+				scaleV = (m_fScaleH * m_fProgress) * 3.0f;
 				m_fAngle = m_fProgress * 3.1415927f;
 				break;
 			case 3:
@@ -120,13 +117,13 @@ int TMEffectMesh::Render()
 				{
 					float fSin = sinf(((m_fProgress - 0.2f) * 3.1415927f) * 0.5f);
 
-					pMesh->m_fScaleH = (fSin + 1.5f) * m_fScaleH;
-					pMesh->m_fScaleV = (fSin + 1.5f) * m_fScaleV;
+					scaleH = (fSin + 1.5f) * m_fScaleH;
+					scaleV = (fSin + 1.5f) * m_fScaleV;
 				}
 				else
 				{
-					pMesh->m_fScaleH = ((m_fProgress * 5.0f) + 0.5f) * m_fScaleH;
-					pMesh->m_fScaleV = ((m_fProgress * 5.0f) + 0.5f) * m_fScaleV;
+					scaleH = ((m_fProgress * 5.0f) + 0.5f) * m_fScaleH;
+					scaleV = ((m_fProgress * 5.0f) + 0.5f) * m_fScaleV;
 				}
 				break;
 			}
@@ -135,7 +132,7 @@ int TMEffectMesh::Render()
 			using namespace textured_draw11;
 			const bool bright = m_efAlphaType == EEFFECT_ALPHATYPE::EF_BRIGHT;
 			const auto world = pMesh->WorldTransform(m_vecPosition.x, m_vecPosition.y, m_vecPosition.z,
-				m_fAngle, m_fAngle2, m_fAngle3);
+				m_fAngle, m_fAngle2, m_fAngle3, scaleH, scaleV);
 			const FrameRenderer11::EffectStyle style{bright ? Blend::Additive : Blend::Alpha,
 				alpha ? Cull::CounterClockwise : Cull::None, true, false, 180000};
 			if (auto* renderer = g_pDevice->NativeFrame())
@@ -149,34 +146,20 @@ int TMEffectMesh::Render()
 
 int TMEffectMesh::FrameMove(unsigned int dwServerTime)
 {
-	if (m_dwKey != -1 &&
-		m_dwKey != TreeNode::m_VisualKey1 &&
-		m_dwKey != TreeNode::m_VisualKey2 && 
-		m_dwKey != TreeNode::m_VisualKey3 && 
-		m_dwKey != TreeNode::m_VisualKey4)
+	dwServerTime = g_pTimerManager->GetServerTime();
+	const auto age = m_ageClock.Advance(dwServerTime);
+	if (m_dwLifeTime && age > m_dwLifeTime)
 	{
-		if (m_nMeshIndex != 506)
-			return 0;
-
-		if (g_pCurrentScene->m_eSceneType != ESCENE_TYPE::ESCENE_SELCHAR)
-			return 0;
+		m_bVisible = 0;
+		g_pObjectManager->DeleteObject(this);
+		return 0;
 	}
 
-	dwServerTime = g_pTimerManager->GetServerTime();
+	if (!IsInVisibleSector())
+		return 0;
 
 	IsVisible();
-
-	// A zero cycle gives progress 0 instead of a division by zero.
-	m_fProgress = effect_timing::CycleProgress(dwServerTime, m_dwCreateTime, m_dwCycleTime);
-
-	if (m_dwLifeTime)
-	{
-		if ((dwServerTime - m_dwCreateTime) > m_dwLifeTime)
-		{
-			m_bVisible = 0;
-			g_pObjectManager->DeleteObject(static_cast<TreeNode*>(this));
-		}
-	}
+	m_fProgress = effect_timing::CycleProgress(static_cast<unsigned int>(age), m_dwCycleTime);
 
 	return 1;
 }

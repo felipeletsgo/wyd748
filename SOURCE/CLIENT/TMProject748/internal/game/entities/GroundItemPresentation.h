@@ -24,7 +24,7 @@ namespace ground_item_view
         return highWord * 256 + lowWord;
     }
 
-    enum class ColorOp { Modulate, Modulate2x, Modulate4x, Add, AddSigned, SmoothAdd, DotProduct };
+    enum class ColorOp { Modulate, Modulate2x, Modulate4x, AddSigned, SmoothAdd, DotProduct };
 
     struct RefinementLayer
     {
@@ -34,46 +34,23 @@ namespace ground_item_view
         bool selectSecondUv = false;
     };
 
-    constexpr RefinementLayer Refinement(int grade, int legend, bool basicBlend, bool compatibilityDye)
+    constexpr RefinementLayer Refinement(int grade, int legend)
     {
         using Op = ColorOp;
         if (grade <= 0 && (legend < 4 || legend > 8))
             return {};
-        const auto base2x = basicBlend ? Op::Modulate : Op::Modulate2x;
-        const auto glow = basicBlend ? Op::Add : Op::SmoothAdd;
         if (legend == 4)
-            return {179 + grade, base2x, Op::Modulate, true};
+            return {179 + grade, Op::Modulate2x, Op::Modulate, true};
         if (legend >= 5 && legend <= 12)
-            return {refinement_glow::TextureBase(legend) + grade, legend <= 8 ? Op::Modulate : base2x, glow};
+            return {refinement_glow::TextureBase(legend) + grade,
+                legend <= 8 ? Op::Modulate : Op::Modulate2x, Op::SmoothAdd};
         if (legend >= 116 && legend <= 125)
         {
             constexpr int palettes[] = {275, 288, 301, 314, 327, 340, 353, 366, 425, 392};
             const int texture = palettes[legend - 116] + grade - 1;
-            if (compatibilityDye)
-                return {texture, Op::Modulate, Op::Add};
             const auto overlay = legend == 120 ? Op::Modulate : legend == 119 ? Op::AddSigned : Op::Modulate4x;
             return {texture, Op::DotProduct, overlay};
         }
-        return {233 + grade, grade >= 7 ? base2x : Op::Modulate, glow, true};
-    }
-
-    // Lock a vertex buffer and pass its vertices to `write`. A failed lock or a
-    // null pointer leaves memory unchanged; a successful lock is always released.
-    template <class Vertex, class Buffer, class Write>
-    bool WithLockedVertices(Buffer* buffer, unsigned int bytes, Write&& write)
-    {
-        if (!buffer)
-            return false;
-        Vertex* vertices = nullptr;
-        if (buffer->Lock(0, 0, reinterpret_cast<void**>(&vertices), 0) < 0)
-            return false;
-        if (!vertices)
-        {
-            buffer->Unlock();
-            return false;
-        }
-        write(vertices, static_cast<int>(bytes / sizeof(Vertex)));
-        buffer->Unlock();
-        return true;
+        return {233 + grade, grade >= 7 ? Op::Modulate2x : Op::Modulate, Op::SmoothAdd, true};
     }
 }

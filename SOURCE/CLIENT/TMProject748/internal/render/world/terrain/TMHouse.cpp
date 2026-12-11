@@ -16,9 +16,9 @@ TMHouse::TMHouse(char cHouseType)
 {
 	m_cOpenHouse = 0;
 	m_cHouseType = cHouseType;
+	m_sWaterIndex = 280;
 	m_fWindMillAngle = 0.0f;
 	m_dwLastParticle = 0;
-	m_fGroundHeight = 0.0f;
 	m_bCheckKey = 0;
 }
 
@@ -203,6 +203,7 @@ int TMHouse::Render()
             materials.Diffuse.r = 0.5f;
             materials.Diffuse.g = 0.5f;
             materials.Diffuse.b = 0.5f;
+            materials.Diffuse.a = 0.5f;
             materials.Specular.r = 0.5f;
             materials.Specular.g = 0.5f;
             materials.Specular.b = 0.5f;
@@ -212,7 +213,6 @@ int TMHouse::Render()
             materials.Emissive.b = 0.0f;
             materials.Emissive.a = 0.0f;
             materials.Ambient.a = 0.0f;
-            materials.Diffuse.a = 0.5f;
 
             renderer->SetWorldMaterial(materials);
             style.cull = Cull::None;
@@ -305,21 +305,6 @@ int TMHouse::Render()
                 return 0;
 
             draw(*pMesh1, m_vecPosition.x, m_fHeight, m_vecPosition.y, m_fAngle, 0, 0, 6);
-        }
-        else if (m_cHouseType == 10)
-        {
-            auto pMesh1 = getMesh(m_dwObjType);
-            if (!pMesh1)
-                return 0;
-            style.blend = Blend::SourceColorInverseSourceColor;
-            style.minAlpha = 0;
-            style.depthWrite = false;
-            style.cull = Cull::None;
-            style.textureAlphaOnly = true;
-            style.baseColor = WorldMeshStyle::BaseColor::Modulate;
-            style.material = &renderer->WorldMaterial();
-            style.useEffectTextures = true;
-            draw(*pMesh1, m_vecPosition.x, m_fHeight, m_vecPosition.y, m_fAngle, 0, 0, 100, 234);
         }
     }
     return 1;
@@ -591,6 +576,14 @@ int TMHouse::IsVisible()
     {
         m_bVisible = 0;
         return 0;
+    }
+
+    if (g_pCurrentScene->GetSceneType() == ESCENE_TYPE::ESCENE_FIELD &&
+        FrameRenderer11::IsStaticObjectInView(*pMesh, m_vecPosition.x, m_fHeight, m_vecPosition.y,
+            m_fAngle, *g_pDevice))
+    {
+        m_bVisible = 1;
+        return 1;
     }
 
     auto pCamera = g_pObjectManager->m_pCamera;

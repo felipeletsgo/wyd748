@@ -42,9 +42,6 @@ TMSkinMesh::TMSkinMesh(LOOK_INFO* pLook, SANC_INFO* pSanc, int nBoneAniIndex, in
 	else
 		memset(&m_Sanc, 0, sizeof(m_Sanc));
 
-	for (int i = 0; i < MAX_VALID_FRAME_TO_ANIMATE; ++i)
-		m_pframeToAnimate[i] = 0;
-
 	// FrameMove reads both values for every skeleton. Characters start their
 	// cuts at frame 0; trees, grass and similar skins get a phase offset.
 	m_dwStartTime = 0;
@@ -80,13 +77,12 @@ TMSkinMesh::TMSkinMesh(LOOK_INFO* pLook, SANC_INFO* pSanc, int nBoneAniIndex, in
 
 	memset(m_matMantua, 0, sizeof(m_matMantua));
 
-	m_dwTexAni = 0;
-	m_cTexAni = 0;
 	m_nMeshType = nMeshType;
 	m_nCosType = nCos;
 	m_bMount = mount;
 
 	WydMatrixIdentity(&m_BaseMatrix);
+	WydMatrixIdentity(&m_OutMatrix);
 	m_Cos = 1;
 }
 
@@ -94,15 +90,23 @@ TMSkinMesh::~TMSkinMesh()
 {
 	ReleaseFrames();
 
-	for (int i = 0; i < 2; ++i)
-	{
-		if (m_pSwingEffect[i] != nullptr)
-		{
-			m_pSwingEffect[i]->RemoveEnchant();
-			g_pObjectManager->DeleteObject(m_pSwingEffect[i]);
-			m_pSwingEffect[i] = nullptr;
-		}
-	}
+	for (int hand = 0; hand < 2; ++hand)
+		RetireSwingEffect(hand);
+}
+
+void TMSkinMesh::RetireSwingEffect(int hand)
+{
+	auto* swing = m_pSwingEffect[hand];
+	if (!swing)
+		return;
+
+	m_pSwingEffect[hand] = nullptr;
+	swing->m_pParentSkin = nullptr;
+	swing->RemoveEnchant();
+	if (g_pObjectManager)
+		g_pObjectManager->DeleteObject(swing);
+	else
+		swing->m_cDeleted = 1;
 }
 
 void TMSkinMesh::ReleaseFrames()
@@ -127,6 +131,7 @@ HRESULT TMSkinMesh::RestoreDeviceObjects()
 	// Every restore pairs legacy costume parts from the first cycle position.
 	m_Cos = 1;
 	ReleaseFrames();
+	WydMatrixIdentity(&m_OutMatrix);
 	if (m_nBoneAniIndex < 0 || m_nBoneAniIndex >= MAX_BONE_ANIMATION_LIST)
 		return E_INVALIDARG;
 	const auto& animation = MeshManager::m_BoneAnimationList[m_nBoneAniIndex];
@@ -230,8 +235,6 @@ HRESULT TMSkinMesh::RestoreDeviceObjects()
 			{
 				sprintf(szName, "mesh\\mt010131.msh");
 			}
-			else if (!strcmp(szTexture, "mesh\\mt010124.wyt"))
-				sprintf(szName, "mesh\\mt010124.msh");
 		}
 
 		if (m_nCosType == 100 && m_nBoneAniIndex == 85)
@@ -627,7 +630,8 @@ void TMSkinMesh::InitMaterial(WydMaterial material)
 	m_materials = material;
 }
 
-int TMSkinMesh::Render(float fLen, float fScale, float fLen2, bool modulateTextureAlpha)
+int TMSkinMesh::Render(float fLen, float fScale, float fLen2, bool modulateTextureAlpha,
+	const textured_draw11::SkinPassState* skinPass)
 {
 	if (m_bMeshGenerated == 0)
 		return 0;
@@ -657,22 +661,12 @@ int TMSkinMesh::Render(float fLen, float fScale, float fLen2, bool modulateTextu
 		WydMatrixTranslation(&m_pRoot->m_matRot, m_vPosition.x, m_vPosition.y, m_vPosition.z);
 		if (m_nBoneAniIndex >= 45 && m_nBoneAniIndex <= 57)
 		{
-			if (m_nBoneAniIndex == 48)
-			{
-				WydMatrixScaling(&matScale, 0.85f, 0.85f, 0.85f);
-				WydMatrixMultiply(&matTemp, &matTemp, &matScale);
-				WydMatrixMultiply(&m_pRoot->m_matRot, &matTemp, &m_pRoot->m_matRot);
-			}
 			if (m_nBoneAniIndex == 47)
 			{
 				m_vScale.x = 1.5f;
 				m_vScale.y = 1.5f;
 				m_vScale.z = 1.5f;
 			}
-
-
-			WydMatrixTranslation(&m_pRoot->m_matRot, m_vPosition.x, m_vPosition.y, m_vPosition.z);
-
 			if ((m_nBoneAniIndex == 45 && m_nAniIndex != 7 && m_nAniIndex != 8 && m_nAniIndex != 9) 
 				|| m_nBoneAniIndex != 45)
 			{				
@@ -707,13 +701,10 @@ int TMSkinMesh::Render(float fLen, float fScale, float fLen2, bool modulateTextu
 
 	if (m_nBoneAniIndex == 44)
 	{
-		if (m_dwTexAni == 0)
-			m_dwTexAni = g_pTimerManager->GetServerTime();
-
-		unsigned int dwNowTime = g_pTimerManager->GetServerTime();
-		float fProgress = (float)((m_dwTexAni - dwNowTime) % 3000);
-		fProgress = sinf(WydToRadian(180) * (float)(fProgress / 3000.0f));
-		fProgress = fProgress / 2.0f;
+		constexpr unsigned int periodMs = 3000;
+		const auto age = m_emissivePulseClock.Advance(g_pTimerManager->GetServerTime());
+		const float phase = static_cast<float>(age % periodMs) / periodMs;
+		const float emissive = 0.4f + 0.5f * sinf(WydToRadian(180) * phase);
 
 		WydMaterial materials{};
 		materials.Diffuse.r = 1.0f;
@@ -724,15 +715,16 @@ int TMSkinMesh::Render(float fLen, float fScale, float fLen2, bool modulateTextu
 		materials.Specular.b = m_materials.Diffuse.b;
 		materials.Specular.a = m_materials.Diffuse.a;
 		materials.Power = 0.0f;
-		materials.Emissive.r = (float)(fProgress) + 0.40000001f;
-		materials.Emissive.g = (float)(fProgress) + 0.40000001f;
-		materials.Emissive.b = (float)(fProgress) + 0.40000001f;
+		materials.Emissive.r = emissive;
+		materials.Emissive.g = emissive;
+		materials.Emissive.b = emissive;
 		InitMaterial(materials);
 	}
 
-	g_pDevice->SetRenderState(D3DRENDERSTATETYPE::D3DRS_FOGENABLE, g_pDevice->m_bFog);
+	if (!skinPass)
+		g_pDevice->SetRenderState(D3DRENDERSTATETYPE::D3DRS_FOGENABLE, g_pDevice->m_bFog);
 	m_pRoot->UpdateFrames(&mCur);
-	m_pRoot->Render(modulateTextureAlpha);
+	m_pRoot->Render(modulateTextureAlpha, skinPass);
 	RenderSkinMeshEffect();
 	return 1;
 }

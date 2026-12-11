@@ -38,7 +38,6 @@ public:
     int m_nLevel;
     int m_nState;
     SText* m_pLevelText;
-    SPanel* m_pDirPanel;
     SProgressBar* m_pHpProgress;
 };
 
@@ -54,7 +53,6 @@ public:
     SProgressBar* m_pBusyProgress;
     SPanel* m_pCrownPanel;
     SPanel* m_pGoldBugPanel;
-    SPanel* m_pAgePanel;
     int m_nCurrent;
     const ServerChannelDestination m_destination;
     char m_cCastle;
@@ -104,7 +102,6 @@ public:
     int m_nVisibleCount;
     int m_nStartItemIndex;
     int m_nSelectedItem;
-    int m_nHoverItem;
     float m_fPickWidth;
     float m_fPickHeight;
     SEditableText* m_pEditLine;

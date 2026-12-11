@@ -1,7 +1,6 @@
 #include "pch.h"
 #include "D3DDevice.h"
 #include "AdapterQuirks.h"
-#include "TMGlobal.h"
 #include "TMLog.h"
 #include "ScreenshotJpeg.h"
 #include <vector>
@@ -31,7 +30,6 @@ D3DDevice::D3DDevice()
 	m_fTime = 0;
 	m_fElapsedTime = 0;
 	m_fFPS = 0;
-	Pause(true);
 }
 
 D3DDevice::~D3DDevice() = default;
@@ -42,14 +40,6 @@ int D3DDevice::Initialize(HWND hWnd)
 		m_hWnd = hWnd;
 	const HRESULT result = OneTimeSceneInit();
 	return FAILED(result) ? DisplayErrorMsg(result, MSGERR_APPMUSTEXIT) : S_OK;
-}
-
-void D3DDevice::Pause(bool bPause)
-{
-	static DWORD dwAppPausedCount = 0;
-
-	dwAppPausedCount += (bPause ? +1 : -1);
-	g_pApp->m_bActive = dwAppPausedCount == 0;
 }
 
 HRESULT D3DDevice::DisplayErrorMsg(HRESULT hr, unsigned int dwType)

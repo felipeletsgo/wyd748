@@ -1,5 +1,6 @@
 {
   "name": "Lizard",
+  "displayName": "Lagarto",
   "tipo": "monstro",
   "equip": {
     "rosto": {

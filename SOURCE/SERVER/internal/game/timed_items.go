@@ -116,6 +116,21 @@ func pauseUnequippedFairy(item *model.Item, now time.Time) bool {
 	return true
 }
 
+// Remove the invalid EF_SANC added by old training rewards. Preserve all
+// other effects and the authoritative lifetime on the item instance.
+func (w *World) clearTimedItemRefinement(item *model.Item) bool {
+	effect, _ := item.RefinementEffect()
+	if effect != 43 || (!isFairyIndex(item.Index) && !hasNativeHorseBinding(w.items[item.Index])) {
+		return false
+	}
+	for i := 0; i < len(item.Eff); i += 2 {
+		if item.Eff[i] == 43 {
+			item.Eff[i], item.Eff[i+1] = 0, 0
+		}
+	}
+	return true
+}
+
 type timedItemRemoval struct {
 	charIndex int
 	place     byte
@@ -243,11 +258,17 @@ func (w *World) planTimedEquipmentForEnter(p *Player, now time.Time) (bool, erro
 	// Migrate still-live carried fairies from the former wall-clock policy.
 	// Already expired items are not resurrected and no unknown past usage is refunded.
 	for i := range p.Account.Chars {
-		for slot := range p.Account.Chars[i].Inv {
-			changed = pauseUnequippedFairy(&p.Account.Chars[i].Inv[slot], now) || changed
+		ch := &p.Account.Chars[i]
+		for slot := range ch.Equip {
+			changed = w.clearTimedItemRefinement(&ch.Equip[slot]) || changed
+		}
+		for slot := range ch.Inv {
+			changed = w.clearTimedItemRefinement(&ch.Inv[slot]) || changed
+			changed = pauseUnequippedFairy(&ch.Inv[slot], now) || changed
 		}
 	}
 	for slot := range p.Account.Cargo {
+		changed = w.clearTimedItemRefinement(&p.Account.Cargo[slot]) || changed
 		changed = pauseUnequippedFairy(&p.Account.Cargo[slot], now) || changed
 	}
 	// Costumes equipped in slot 13 by older builds move to the costume slot

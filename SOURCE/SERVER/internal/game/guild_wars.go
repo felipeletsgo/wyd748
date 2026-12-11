@@ -813,14 +813,11 @@ func (w *World) guildWarCommand(p *Player, command, arg string) {
 	}
 }
 
-// Virtual server gate prevents crossing the arena center during preparation;
-// it also keeps outsiders from walking into a live or abandoned battle room.
+// Gate the private city battle rooms and their preparation sides.
+// The Tower arena remains part of the public field.
 func (w *World) guildWarStepAllowed(p *Player, x, y uint16) bool {
 	if !w.warConfig.Enabled || w.guilds == nil || w.gameplaySpaceForPlayer(p) != "" {
 		return true
-	}
-	if towerWarArena.contains(x, y) && !w.channelWarEligible(p) {
-		return false
 	}
 	for i, z := range cityWarZones {
 		if !z.arena.contains(x, y) {

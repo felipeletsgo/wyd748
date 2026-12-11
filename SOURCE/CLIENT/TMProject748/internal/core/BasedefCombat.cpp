@@ -2,7 +2,6 @@
 // BASE_* functions split by domain; declarations stay in Basedef.h, global tables and loaders in Basedef.cpp.
 #include "Basedef.h"
 #include "TMGlobal.h"
-#include "ServerListAsset.h"
 #include "ObjectManager.h"
 #include "TMHuman.h"
 #include "../application/AttackSpeedPolicy.h"

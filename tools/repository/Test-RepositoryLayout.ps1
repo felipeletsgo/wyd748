@@ -356,6 +356,7 @@ foreach ($entry in @(Get-ChildItem -LiteralPath $dataRoot -Force)) {
 # explicit names and retention rules in DOCS/agent-environments.md.
 $allowedIgnored = '^(?:references/|build/|RELEASE/|\.codex/|\.venv/|\.claude/settings\.local\.json$' +
     '|SOURCE/CLIENT/TMProject748/Dependencies/(?:WebView2|DirectXTex)/' +
+    '|SOURCE/CLIENT/client748/serverlist\.local\.bin$' +
     '|SOURCE/CLIENT/client748/(?:WYD\.exe|WYDLauncher\.exe|WYDLauncherLanguage\.dll$|WydCrashReporter\.dll$|\.wyd-install/|prerequisites/(?:vc_redist\.x86\.exe)?$|update\.dat|guilds\.txt|lang\.txt$|SkillData\.csv|screenshot/|dumps/(?:crash-monitor-p\d+\.log|client-crash-[^/]+\.dmp)$|[^/]+\.log$|client-crash-[^/]+\.dmp$)' +
     '|SOURCE/CLIENT/client748/dumps/$|SOURCE/CLIENT/client748\.zip$|SOURCE/CLIENT/WYD 7\.48 PORTUGUES/WYD\.log$' +
     '|SOURCE/SERVER/data/catalog/SkillData\.bin$|SOURCE/SERVER/runtime/' +

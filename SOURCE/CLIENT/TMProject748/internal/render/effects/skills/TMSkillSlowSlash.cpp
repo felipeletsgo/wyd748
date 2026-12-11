@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "TMSkillSlowSlash.h"
+#include "EffectTiming.h"
 #include "TMObject.h"
 #include "TMGlobal.h"
 #include "TMEffectBillBoard.h"
@@ -7,9 +8,6 @@
 TMSkillSlowSlash::TMSkillSlowSlash(TMVector3 vecStart, TMVector3 vecTarget, int nType, TMObject* pOwner)
 	: TMEffect()
 {
-	m_vecStartPos = TMVector3{};
-	m_vecTargetPos = TMVector3{};
-
 	m_nType = nType;
 	m_vecStartPos = vecStart;
 	m_vecPosition = vecStart;
@@ -17,7 +15,6 @@ TMSkillSlowSlash::TMSkillSlowSlash(TMVector3 vecStart, TMVector3 vecTarget, int 
 
 	m_dwStartTime = g_pTimerManager->GetServerTime();
 	m_dwLifeTime = 2000;
-	m_dwLastTime = 0;
 	m_pOwner = pOwner;
 	m_nTextureIndex = 2;
 
@@ -42,14 +39,15 @@ int TMSkillSlowSlash::FrameMove(unsigned int dwServerTime)
 	if (!UpdateVisibility())
 		return 0;
 
-	float fProgress = static_cast<float>(dwServerTime - m_dwStartTime) / static_cast<float>(m_dwLifeTime);
+	const float fProgress = static_cast<float>(effect_timing::ClampedAge(dwServerTime, m_dwStartTime)) /
+		static_cast<float>(m_dwLifeTime);
 
 	if (fProgress > 0.5f && m_pOwner)
 		m_pOwner = 0;
 
 	if (fProgress <= 1.0f)
 	{
-		if (dwServerTime - m_dwLastTime > 500)
+		if (effect_timing::EmissionDue(dwServerTime, m_dwStartTime, m_lastEmission, 500))
 		{
 			if (m_pOwner)
 				m_vecPosition = { m_pOwner->m_vecPosition.x, m_pOwner->m_fHeight, m_pOwner->m_vecPosition.y };
@@ -61,10 +59,8 @@ int TMSkillSlowSlash::FrameMove(unsigned int dwServerTime)
 			if (!g_bHideEffect)
 			{
 				auto nRand = rand();
-				int color = 0;
-				// Every known variant spreads over 5 cells; the default keeps
-				// the modulo below defined for any other variant.
-				int pos = 5;
+				unsigned int color = 0;
+				constexpr int spread = 5;
 				float fSize = 0.0f;
 				float fParticleH = 0.0f;
 
@@ -73,14 +69,12 @@ int TMSkillSlowSlash::FrameMove(unsigned int dwServerTime)
 					if (m_nType == 1)
 					{
 						color = 0xAA5599AA;
-						pos = 5;
 						fParticleH = 0.60000002f;
 						fSize = 0.050000001f;
 					}
 					else if (m_nType == 2)
 					{
 						color = 0xFFFFEEFF;
-						pos = 5;
 						fParticleH = 1.2f;
 						fSize = 0.02f;
 					}
@@ -88,7 +82,6 @@ int TMSkillSlowSlash::FrameMove(unsigned int dwServerTime)
 				else
 				{
 					color = 0xAAAAAA00;
-					pos = 5;
 					fParticleH = 0.2f;
 					fSize = 0.050000001f;
 				}
@@ -99,7 +92,7 @@ int TMSkillSlowSlash::FrameMove(unsigned int dwServerTime)
 
 				pEffect->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
 
-				pEffect->m_vecStartPos = { static_cast<float>(nRand % pos + 1) * 0.1f + m_vecPosition.x, m_vecPosition.y, static_cast<float>(nRand % pos) * 0.1f + m_vecPosition.z };
+				pEffect->m_vecStartPos = { static_cast<float>(nRand % spread + 1) * 0.1f + m_vecPosition.x, m_vecPosition.y, static_cast<float>(nRand % spread) * 0.1f + m_vecPosition.z };
 				pEffect->m_vecPosition = pEffect->m_vecStartPos;
 				pEffect->SetColor(color);
 				pEffect->m_nParticleType = nRand % 3 + 1;
@@ -110,7 +103,7 @@ int TMSkillSlowSlash::FrameMove(unsigned int dwServerTime)
 				g_pCurrentScene->m_pEffectContainer->AddChild(pEffect);
 			}
 
-			m_dwLastTime = dwServerTime;
+			m_lastEmission = dwServerTime;
 		}
 	}
 	else

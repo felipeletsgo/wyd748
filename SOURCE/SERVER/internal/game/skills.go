@@ -970,8 +970,8 @@ func (w *World) onSkillAttack(p *Player, req skillCastRequest) {
 				clearPublishedPlayerMove(p)
 				p.X, p.Y = nx, ny
 				w.syncPublicPosition(p)
-				w.refreshPlayerVisibility(p)
-				w.sendToPlayerView(p, func() []byte { return wire.ActionStop(p.ID, p.X, p.Y) })
+				w.refreshPlayerWarpVisibility(p)
+				w.publishPlayerWarp(p)
 			}
 		}
 	}

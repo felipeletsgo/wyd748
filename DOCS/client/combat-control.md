@@ -32,6 +32,22 @@ runs. Wait without sending an attack or issuing a route. When the interval
 ends, use the usual attack and pursuit checks. A dead, removed, or ineligible
 target releases the selection and permits the configured return route.
 During acquisition, adopt a target after a successful attack send.
+The initial physical scan includes the final eligible actor in the list.
+Fixed mode ends acquisition before it can issue a pursuit route.
+Both click and C.C. attacks check the field and local actor before pursuit.
+Use the current combat distance metric. Reject negative range and an approach
+that needs more than 501 steps. Route validation still checks the terrain.
+[Pursuit regression](../bug-register.md#b0918-automatic-physical-pursuit-lacks-a-step-limit)
+
+### Iron Spear secondary player filter
+
+Click, movement, and automatic attacks use one player filter. Both actors
+need PK cells outside towns. Party members are excluded. With PK mode off,
+the client can offer a member of the announced enemy guild. The server
+selects the target and validates the battle, party, and gameplay space.
+
+The field uses its existing coordinate and cape checks for castle targeting.
+Noatum receives its phase through `0x3AC`, which updates `g_bCastleWar2`.
 
 ### C.C. ground interactions
 
@@ -92,11 +108,24 @@ A manual targeted skill can approach a visible target outside cast range.
 Targeted area skills with a primary range check use the same movement path.
 Use Shift with the cast to stay in place. A blocked line or failed route
 cancels the approach. After each segment, validate the target and skill again
-before casting or sending another segment.
+before casting or sending another segment. If the attack interval or skill
+cooldown is active on arrival, keep the cast until both permit it.
+Allow one movement step beyond the displayed arrival for server movement to
+settle. Use the player's current tile for the resumed range check. A targeted
+area cast reserves the first packet entry for the selected target. Start the
+animation and cooldown when the server returns that cast, including a miss.
+
+Manual direct ranged skills on normal monsters use the destination from the
+latest movement packet for range, line of sight, and approach. The monster
+still moves smoothly on screen. Even for a cast already in range, the client
+starts its animation and cooldown when the server returns the attack result.
 
 A new movement or skill order cancels the pending approach. Local death,
 target death or removal, and local forced relocation also clear it. Opening
 a portal confirmation or destination list cancels the previous approach.
+Holding the right mouse button preserves the selected cast during approach.
+If the attack cannot enter the send queue at arrival, retry the same cast
+while the target and selection remain valid.
 An accepted skill 110 push from Kefra clears the approach before local movement.
 A blocked route or failed send preserves the approach.
 Combat Control keeps its own movement scheduler and can use consumables
@@ -177,6 +206,8 @@ the previous attack selection is restored.
 - The client does not decrement stored affect `Time`. Remaining time is
   derived from the full owner affect snapshot's arrival time. A compact
   score update refreshes the visual affect state without changing that clock.
+- The full owner affect snapshot sets and clears the Dilpunch jewel flag
+  for skill requests. The compact Berserk entry controls the Speed Up visual.
 - A buff with more than three remaining units is skipped. Refresh candidates
   must also pass the mastery delay, cooldown and mana gates.
 - The automatic scan targets the caster for catalog target type 2 and for
@@ -186,8 +217,9 @@ the previous attack selection is restored.
   cast timestamp ends this frame's buff scan. A failed candidate restores
   selection and allows the next candidate; there is no blanket ten-second
   failed-attempt retry delay.
-- Existing scene dependency checks and insufficient-mana throttling remain.
-  Invalid/empty magic selection is rejected before indexing the skill belt.
+- Magic mode checks the selected slot before reading the belt. It uses the
+  same shortcut decoder as manual and automatic skill use. Empty and invalid
+  shortcut bytes stop the attack scan before class, mana, and cooldown checks.
 
 ### Server skill movement
 

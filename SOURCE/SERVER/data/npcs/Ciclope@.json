@@ -1,5 +1,6 @@
 {
   "name": "Ciclope@",
+  "displayName": "Ciclope",
   "tipo": "monstro",
   "equip": {
     "rosto": {
@@ -329,7 +330,7 @@
       "index": 427
     },
     {
-      "index": 412
+      "index": 419
     }
   ],
   "gold": 500,

@@ -1,5 +1,6 @@
 {
   "name": "OrcSniper",
+  "displayName": "Orc Arqueiro",
   "tipo": "monstro",
   "equip": {
     "rosto": {

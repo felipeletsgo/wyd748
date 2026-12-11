@@ -4,31 +4,9 @@
 #include <cstring>
 
 // Bounded copy of a source surface region into a dynamic destination surface.
-// Both surfaces are addressed through their locked pitch; neither is assumed
-// to be tightly packed or to have the dynamic texture dimensions.
+// Each surface uses its own row pitch and dimensions.
 namespace texture_region_copy
 {
-    // D3DFORMAT codes accepted for byte-wise copying. Compressed and
-    // unknown formats are rejected because their rows are not pixel rows.
-    inline int BytesPerPixel(int format)
-    {
-        switch (format)
-        {
-        case 21: case 22: case 31: case 32: case 33: return 4; // A8R8G8B8, X8R8G8B8, A2B10G10R10, A8B8G8R8, X8B8G8R8
-        case 23: case 24: case 25: case 26: case 29: case 30: return 2; // R5G6B5, X1R5G5B5, A1R5G5B5, A4R4G4B4, A8R3G3B2, X4R4G4B4
-        default: return 0;
-        }
-    }
-
-    // A destination is reusable only with the source format and exactly the
-    // dimensions the dynamic copy is planned against.
-    inline bool DestinationCompatible(int destFormat, int destWidth, int destHeight,
-        int srcFormat, int requiredWidth, int requiredHeight)
-    {
-        return destFormat == srcFormat && BytesPerPixel(srcFormat) != 0 &&
-            destWidth == requiredWidth && destHeight == requiredHeight;
-    }
-
     struct Plan
     {
         bool valid = false;
@@ -74,14 +52,6 @@ namespace texture_region_copy
         return plan;
     }
 
-    // Locked pitches must cover a full row of each surface.
-    inline bool PitchesCover(int bytesPerPixel, int srcWidth, int srcPitch, int destWidth, int destPitch)
-    {
-        if (bytesPerPixel <= 0 || srcPitch <= 0 || destPitch <= 0) return false;
-        return static_cast<long long>(srcPitch) >= static_cast<long long>(srcWidth) * bytesPerPixel &&
-            static_cast<long long>(destPitch) >= static_cast<long long>(destWidth) * bytesPerPixel;
-    }
-
     inline void Copy(const Plan& plan, int bytesPerPixel,
         const unsigned char* src, int srcPitch, unsigned char* dest, int destPitch)
     {
@@ -106,33 +76,5 @@ namespace texture_region_copy
                     static_cast<std::size_t>(bytesPerPixel));
             }
         }
-    }
-
-    // Every successful lock must be balanced, even if the driver returns a
-    // null pixel pointer. Surface references remain owned by the caller.
-    template<class LockedRect, class Surface>
-    bool CopyLocked(Surface& source, Surface& destination, const Plan& plan,
-        int bytesPerPixel, int srcWidth, int destWidth, unsigned long readOnlyFlag)
-    {
-        if (!plan.valid) return false;
-        LockedRect src{}, dest{};
-        if (source.LockRect(&src, nullptr, readOnlyFlag) < 0) return false;
-        if (!src.pBits)
-        {
-            source.UnlockRect();
-            return false;
-        }
-        if (destination.LockRect(&dest, nullptr, 0) < 0)
-        {
-            source.UnlockRect();
-            return false;
-        }
-        const bool valid = dest.pBits && PitchesCover(bytesPerPixel, srcWidth, src.Pitch, destWidth, dest.Pitch);
-        if (valid)
-            Copy(plan, bytesPerPixel, static_cast<const unsigned char*>(src.pBits), src.Pitch,
-                static_cast<unsigned char*>(dest.pBits), dest.Pitch);
-        const bool destUnlocked = destination.UnlockRect() >= 0;
-        const bool srcUnlocked = source.UnlockRect() >= 0;
-        return valid && destUnlocked && srcUnlocked;
     }
 }

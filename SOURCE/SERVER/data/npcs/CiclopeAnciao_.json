@@ -1,5 +1,6 @@
 {
   "name": "CiclopeAnciao_",
+  "displayName": "CiclopeAnciao",
   "tipo": "monstro",
   "equip": {
     "rosto": {
@@ -60,7 +61,7 @@
     }
   },
   "classInfo": 1,
-  "expReward": 3002,
+  "expReward": 2500,
   "score": {
     "version": 2,
     "level": 150,

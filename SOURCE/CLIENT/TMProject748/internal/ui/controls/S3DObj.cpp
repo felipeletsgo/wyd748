@@ -24,11 +24,6 @@ S3DObj::~S3DObj()
 		RemoveRenderControlItem(pControlContainer->m_pDrawControl, &m_GCObj, m_GCObj.nLayer);
 }
 
-void S3DObj::SetObjIndex(int nObjIndex)
-{
-	m_GCObj.n3DObjIndex = nObjIndex;
-}
-
 GeomControl* S3DObj::GetGeomControl()
 {
 	return &m_GCObj;

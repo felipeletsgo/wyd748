@@ -40,6 +40,14 @@ function Normalize-AssetPath([string]$Path) {
     return (($Path -replace '[/\\]+', '/').TrimStart('./'))
 }
 
+function Get-SourceEvidenceSha256([string]$Path) {
+    # Keep source hashes stable across checkouts with different line endings.
+    $encoding = [Text.Encoding]::Latin1
+    $source = $encoding.GetString([IO.File]::ReadAllBytes($Path))
+    $normalized = $encoding.GetBytes($source.Replace("`r`n", "`n"))
+    return [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($normalized))
+}
+
 # Model textures resolve by stem at runtime: a .wyt request finds a registered
 # .wys file and the reverse (ModelTextureDirectory.h, model_texture_748::SameName).
 function Get-TextureAlias([string]$Path) {
@@ -180,12 +188,12 @@ $classifiedKeys = [Collections.Generic.HashSet[string]]::new([StringComparer]::O
 $classifiedMissing = @($classificationManifest.references)
 foreach ($property in $classificationManifest.sourceSha256.PSObject.Properties) {
     $source = Join-Path $sourceRoot $property.Name
-    if ((Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash -cne $property.Value) {
+    if ((Get-SourceEvidenceSha256 $source) -cne $property.Value) {
         throw "Source classification needs review: $($property.Name)"
     }
 }
 foreach ($property in $classificationManifest.evidenceSha256.PSObject.Properties) {
-    if ((Get-FileHash -LiteralPath (Join-Path $repoRoot $property.Name) -Algorithm SHA256).Hash -cne $property.Value) {
+    if ((Get-SourceEvidenceSha256 (Join-Path $repoRoot $property.Name)) -cne $property.Value) {
         throw "Source classification evidence needs review: $($property.Name)"
     }
 }

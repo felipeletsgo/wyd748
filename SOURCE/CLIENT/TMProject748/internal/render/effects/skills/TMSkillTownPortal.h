@@ -1,5 +1,7 @@
 #pragma once
 
+#include <optional>
+
 #include "TMEffect.h"
 
 class TMSkillTownPortal : public TMEffect
@@ -15,13 +17,12 @@ public:
 
 public:
     unsigned int m_dwStartTime;
-    unsigned int m_dwLastTime;
+    std::optional<unsigned int> m_lastEmission;
     unsigned int m_dwLifeTime;
     float m_fAngle;
     float m_fProgress;
     int m_nType;
     unsigned int m_dwColor;
-    unsigned int m_dwA;
     unsigned int m_dwR;
     unsigned int m_dwG;
     unsigned int m_dwB;

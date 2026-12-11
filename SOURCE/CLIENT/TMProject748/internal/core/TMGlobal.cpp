@@ -13,24 +13,9 @@ RenderDevice* g_pDevice;
 SCursor* g_pCursor;
 CSoundManager* g_pSoundManager;
 
-int ValueEffectSrver[4];
-int Drop;
-int Exp;
-int Cash;
-HudController _HudControl;
-std::vector<LojaDonate> ControlLojaDonate = std::vector<LojaDonate>();
-
-LojaDonateInfor					ControlLojaDonateInfor = { 0, };
-
-
-
-int g_nUseBlur;
-int g_nAntialias;
 int g_bDebugMsg = 1;
-int g_nReflection;
 char g_szFontName[128] = { "Tahoma" };
 int g_nFontBold = 500;
-int g_nLangIndex = 0;
 float g_ClipNear = 0.69f;
 float g_ClipFar = 540.0f;
 
@@ -56,9 +41,6 @@ int g_HeightPosY = 2048;
 STRUCT_MIXHELP g_pItemMixHelp[11500];
 STRUCT_ITEMHELP g_pItemHelp[6500];
 
-unsigned int g_dwPausedTime;
-unsigned int g_dwStartPacketTime;
-FILE* g_hPacketDump;
 unsigned short g_usLastPacketType;
 int g_bLastStop;
 int g_bCastleWar;
@@ -69,31 +51,23 @@ int g_GameAuto;
 int g_GameAuto_mountValue = 30;
 int g_GameAuto_hpValue = 30;
 
-SPanel* g_pGBPanel;
 
 unsigned int g_dwStartQuitGameTime;
 
-int g_bEndGame;
 
 unsigned int g_dwServerTime;
-unsigned int g_dwClientTime;
 unsigned int g_pLastFixTime;
 
 unsigned int LastSendTime;
 
-int g_nUnDelMobCount;
 
 float g_fWide;
 
 HINSTANCE g_hInstance;
 
-char g_szOS[3] = "??";
-
-int g_hLogFile; //Language File WYD.log
 
 int g_objectnumber;
 int g_effectnumber;
-int g_totaleffect;
 
 int g_nUpdateGuildName;
 
@@ -101,37 +75,25 @@ int g_nUpdateGuildName;
 
 char g_pAttribute[1024][1024];
 
-int Game_grade = 1;
 int g_nBattleMaster;
-int g_pDebugMaxCount; 
 
 int g_bMoveServer;
-char g_szEncryptedAcc[256];
 
 int g_bHideBackground = FALSE;
 
-int g_nMobCount;
 int g_nWeather;
 
 unsigned int CurrentTime;
 int g_nMyHumanSpeed = 3;
 
-int g_NonePKServer;
-int g_pPKServerNum[2] = { 5, 10 };
 
-int g_nTempArray[3] = { (int)(0xF1476E2F), 0, 0 };
-int g_nTempArray2[4] = { (int)(0xF1577A31), 0, 0, 0 };
 
 stMinimapPos g_MinimapPos[256];
-char g_TempName[16];
-char g_TempNick[26];
 
-int g_bEffectFirst = 1;
 int g_bEvent;
 
 int g_bRunning = 1;
 
 int g_nCombineMode = 0;
 
-int g_nItemCount;
 int g_nSpringTree;

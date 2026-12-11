@@ -56,6 +56,8 @@ func TestQuestZoneResetRecallsInsideRevivesDeadLeavesOutside(t *testing.T) {
 	alive := addZonePlayer(w, 1, 2400, 2100, 500) // Inside, alive.
 	dead := addZonePlayer(w, 2, 2385, 2080, 0)    // Inside, dead.
 	outside := addZonePlayer(w, 3, 100, 100, 500) // Outside.
+	beginner := addZonePlayer(w, 4, 2390, 2080, 0)
+	dead.Char.Score.Level = mortalBeginnerLevelLimit - 1
 
 	w.tickQuestZoneReset(time.Now())
 
@@ -67,6 +69,9 @@ func TestQuestZoneResetRecallsInsideRevivesDeadLeavesOutside(t *testing.T) {
 	}
 	if playerCurHP(dead.Char) == 0 {
 		t.Error("dead player inside zone was not revived before recall")
+	}
+	if playerCurHP(beginner.Char) == 0 || beginner.X != mortalBeginnerSpawnX || beginner.Y != mortalBeginnerSpawnY {
+		t.Errorf("dead beginner was not revived in the training field: (%d,%d)", beginner.X, beginner.Y)
 	}
 	if outside.X != 100 || outside.Y != 100 {
 		t.Errorf("player outside zone was affected: (%d,%d)", outside.X, outside.Y)

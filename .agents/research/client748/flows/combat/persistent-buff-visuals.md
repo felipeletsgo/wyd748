@@ -297,6 +297,23 @@ owner and observer delivery, display with zero or partial actual gain,
 death, and expiry.
 CLIENT-TESTED: pending, including movement, mounts, and relogin.
 
+### Human material assignment, 2026-12-10
+
+On 2026-12-10, a bounded disassembly of `WYDoriginal.exe` confirmed material
+updates in `FUN_005161af`. The class 56 branch loads the same red stack value
+for each channel at `0x005168E7`, `0x00516913`, and `0x0051693F`. It writes
+emission and returns at `0x00516959` without another diffuse write. The
+ordinary field branch also loads the same red stack value at
+`0x00516E3D`, `0x00516E68`, and `0x00516E93`. The preview branch derives
+three color channels at `0x00516FE4–0x00517037`. That block does not assign an
+opaque alpha.
+
+Use the native trace for the field material contributions. Use current DX11
+source for preview coverage. `TMHuman::Render` uses texture-only alpha for the
+body, mount, and cape. This trace does not establish the original preview
+framebuffer alpha. Server packets and 7.59 sources provide no material
+assignment evidence for this transition.
+
 ## Gaps
 
 - Actual built-client visual comparison remains open: Skill Amp on foot/mounted,

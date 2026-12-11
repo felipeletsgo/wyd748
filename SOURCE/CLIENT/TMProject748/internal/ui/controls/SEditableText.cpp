@@ -33,23 +33,16 @@ SEditableText::SEditableText(int inTextureSetIndex, const char* istrText, size_t
 		dwAlignType)
 {
 	m_cTempChar = 0;
-	m_cReserved = 0;
 	m_nMaxStringLen = inMaxStringLen;
 	m_nCursorVisible = 0;
 	m_bPasswd = ibPasswd;
 	m_bEncrypt = 0;
-	m_bKorean = 0;
 	m_eCtrlType = CONTROL_TYPE::CTRL_TYPE_EDITABLETEXT;
-	m_nMaxStringLen = m_nMaxStringLen;
-
-	if (istrText != nullptr)
-	{
-		BASE_UnderBarToSpace(const_cast<char*>(istrText));
-		if (!strcmp(istrText, " "))
-			istrText = nullptr;
-	}
+	if (istrText && (strcmp(istrText, "_") == 0 || strcmp(istrText, " ") == 0))
+		istrText = nullptr;
 
 	editable_text_bounds::CopyPrefix(m_strText, istrText, TextLimit(*this));
+	BASE_UnderBarToSpace(m_strText);
 	m_strComposeText[0] = 0;
 }
 
@@ -106,7 +99,8 @@ int SEditableText::OnCharEvent(char iCharCode, int lParam)
 		{
 			SetText((char*)"");
 			m_bFocused = 0;
-			g_pCurrentScene->m_pControlContainer->SetFocusedControl(nullptr);
+			if (g_pCurrentScene && g_pCurrentScene->m_pControlContainer)
+				g_pCurrentScene->m_pControlContainer->ClearFocusedControl(this);
 		}
 		return 1;
 	}
@@ -163,12 +157,6 @@ int SEditableText::OnCharEvent(char iCharCode, int lParam)
 	m_strText[length + 1] = 0;
 	Update();
 	return 1;
-}
-
-int SEditableText::OnChangeIME()
-{
-	// No need for now
-	return 0;
 }
 
 int SEditableText::OnIMEEvent(char* ipComposeString)
@@ -245,7 +233,7 @@ void SEditableText::Update()
 		}
 	}
 
-	m_GCText.pFont->SetText(m_GCText.strString, 0xFFFFFFFF, 0);
+	m_GCText.pFont->SetText(m_GCText.strString, m_GCText.dwColor, 0);
 }
 
 void SEditableText::FrameMove2(stGeomList* pDrawList, TMVector2 ivParentPos, int inParentLayer, int nFlag)
@@ -289,9 +277,4 @@ void SEditableText::SetFocused(int bFocused)
 	m_bFocused = bFocused;
 	if (!bFocused)
 		m_strComposeText[0] = 0;
-}
-
-int SEditableText::IsIMENative()
-{
-	return 0;
 }

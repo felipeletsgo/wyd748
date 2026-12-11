@@ -6,6 +6,7 @@
 
 #include "TextureManager.h"
 #include "Basedef.h"
+#include "Structures.h"
 #include "../application/NativeCostumeSlot.h"
 
 #include <algorithm>
@@ -195,12 +196,13 @@ namespace
         // Expand each compact 7.48 row instead of copying raw bytes into the
         // wider TMProject struct, whose second path field did not exist yet.
         const std::size_t sourceCount = bytes.size() / LegacyTextureRecordSize;
-        const std::size_t count = (std::min)(sourceCount, destinationCount);
+        if (sourceCount > destinationCount)
+            return false;
 
         for (std::size_t index = 0; index < destinationCount; ++index)
             ResetTextureRecord(destination[index]);
 
-        for (std::size_t index = 0; index < count; ++index)
+        for (std::size_t index = 0; index < sourceCount; ++index)
         {
             const unsigned char* source = bytes.data() + index * LegacyTextureRecordSize;
             memcpy(destination[index].szFileName, source, sizeof(destination[index].szFileName));
@@ -208,7 +210,7 @@ namespace
             destination[index].cAlpha = static_cast<char>(source[255]);
         }
 
-        return sourceCount <= destinationCount;
+        return true;
     }
 
     bool DecodeModernTextureTable(
@@ -430,7 +432,8 @@ bool WYD748_InitializeAssetRoot()
     if (configuredLength > 0 && configuredLength < root.size())
         return SetCurrentDirectoryA(root.data()) != FALSE;
 
-    if (GetModuleFileNameA(nullptr, root.data(), static_cast<DWORD>(root.size())) == 0)
+    const DWORD moduleLength = GetModuleFileNameA(nullptr, root.data(), static_cast<DWORD>(root.size()));
+    if (moduleLength == 0 || moduleLength >= root.size())
         return false;
 
     char* separator = strrchr(root.data(), '\\');
@@ -479,8 +482,6 @@ bool WYD748_LoadSkillData(
     if (!ReadWholeFile(path, bytes))
         return false;
 
-    memset(destination, 0, sizeof(STRUCT_SPELL) * destinationCount);
-
     static constexpr auto legacyPayloadSize = WYD748SpellCount * LegacySpellRecordSize;
     bool legacy = bytes.size() == legacyPayloadSize;
     if (bytes.size() == legacyPayloadSize + sizeof(std::uint32_t))
@@ -509,6 +510,7 @@ bool WYD748_LoadSkillData(
         if (destinationCount < WYD748SpellCount)
             return false;
 
+        memset(destination, 0, sizeof(STRUCT_SPELL) * destinationCount);
         for (std::size_t index = 0; index < legacyPayloadSize; ++index)
             bytes[index] ^= 0x5A;
 
@@ -533,6 +535,7 @@ bool WYD748_LoadSkillData(
     if (sourceCount > destinationCount)
         return false;
 
+    memset(destination, 0, sizeof(STRUCT_SPELL) * destinationCount);
     for (std::size_t index = 0; index < payloadSize; ++index)
         bytes[index] ^= 0x5A;
 
@@ -542,6 +545,31 @@ bool WYD748_LoadSkillData(
     for (std::size_t index = 0; index < sourceCount; ++index)
         memcpy(&destination[index], bytes.data() + index * ModernSpellRecordSize, sizeof(STRUCT_SPELL));
 
+    return true;
+}
+
+bool WYD748_LoadResourceList(const char* path, ResourceDef* destination, std::size_t destinationCount)
+{
+    static_assert(sizeof(ResourceDef) == 52 && offsetof(ResourceDef, nNumber) == 48);
+    if (path == nullptr || destination == nullptr || destinationCount == 0)
+        return false;
+
+    std::vector<unsigned char> bytes;
+    if (!ReadWholeFile(path, bytes) || bytes.empty() || bytes.size() % sizeof(ResourceDef) != 0)
+        return false;
+
+    const std::size_t sourceCount = bytes.size() / sizeof(ResourceDef);
+    if (sourceCount > destinationCount)
+        return false;
+
+    for (std::size_t offset = 0; offset < bytes.size(); offset += sizeof(ResourceDef))
+    {
+        if (!std::memchr(bytes.data() + offset, '\0', sizeof(ResourceDef::szString)))
+            return false;
+    }
+
+    std::memcpy(destination, bytes.data(), bytes.size());
+    std::fill(destination + sourceCount, destination + destinationCount, ResourceDef{});
     return true;
 }
 

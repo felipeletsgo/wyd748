@@ -22,9 +22,12 @@ import (
 // bossScriptTimeout limits execution of one declarative configuration file.
 const bossScriptTimeout = 5 * time.Second
 
-// LoadBossCatalog reads all .lua files. A missing directory yields an empty
-// catalog because a server without bosses is valid.
+// LoadBossCatalog reads all .lua files. An empty path disables world bosses.
+// A missing directory also yields an empty catalog.
 func LoadBossCatalog(dir string) (model.BossCatalog, error) {
+	if dir == "" {
+		return model.BossCatalog{}, nil
+	}
 	entries, err := os.ReadDir(dir)
 	if os.IsNotExist(err) {
 		return model.BossCatalog{}, nil

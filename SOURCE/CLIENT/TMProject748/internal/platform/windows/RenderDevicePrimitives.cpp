@@ -20,7 +20,7 @@ void RenderDevice::RenderRect(float iStartX, float iStartY, float iCX, float iCY
 
 void RenderDevice::RenderRectCoord(float iDestX, float iDestY, float iCX, float iCY, ScreenTexture* pTexture, DWORD dwColor, float fU, float fV)
 {
-	if (pTexture)
+	if (m_nativeFrame && pTexture)
 		m_nativeFrame->DrawScreen(pTexture->view.Get(), screen_quads::Rectangle(iDestX, iDestY, iCX, iCY, fU, fV),
 			{0xffffffffu, textured_draw11::Blend::Opaque, textured_draw11::Sampling::LinearWrap, 8});
 	(void)dwColor;
@@ -36,7 +36,7 @@ void RenderDevice::RenderRectNoTex(float iX, float iY, float iCX, float iCY, DWO
 
 void RenderDevice::RenderRectTex(float iStartX, float iStartY, float iCX, float iCY, float iDestX, float iDestY, float DestCX, float DestCY, ScreenTexture* pTexture, DWORD dwColor, int bTrans, float fAngle, float fScale)
 {
-	if (!pTexture)
+	if (!m_nativeFrame || !pTexture)
 		return;
 	const float fTexWidth = static_cast<float>(pTexture->width);
 	const float fTexHeight = static_cast<float>(pTexture->height);
@@ -82,21 +82,8 @@ void RenderDevice::RenderRectTex(float iStartX, float iStartY, float iCX, float 
 			+ fCenterY;
 	}
 
-	float nEndX = iStartX + iCX;
-	float nEndY = iStartY + iCY;
-	float fEndX = 0.0f;
-	float fEndY = 0.0f;
-
-	if (m_iVGAID == 1)
-	{
-		fEndX = (float)(signed int)(float)((float)(nEndX / fTexWidth) * 10000.0f) * 0.000099999997f;
-		fEndY = (float)(signed int)(float)((float)(nEndY / fTexHeight) * 10000.0f) * 0.000099999997f;
-	}
-	else
-	{
-		fEndX = nEndX / fTexWidth;
-		fEndY = nEndY / fTexHeight;
-	}
+	const float fEndX = (iStartX + iCX) / fTexWidth;
+	const float fEndY = (iStartY + iCY) / fTexHeight;
 
 	quad[0].u = (float)(iStartX / fTexWidth) + (float)(0.5f / fTexWidth);
 	quad[0].v = (float)(iStartY / fTexHeight) + (float)(0.5f / fTexHeight);
@@ -133,7 +120,7 @@ void RenderDevice::RenderRectTex(float iStartX, float iStartY, float iCX, float 
 void RenderDevice::RenderDamageGlyphs(const DamageGlyph* glyphs, unsigned count,
 	ScreenTexture* texture, DWORD color, float scale)
 {
-	if (count == 0 || count > MaxDamageGlyphs)
+	if (!m_nativeFrame || !texture || !glyphs || count == 0 || count > MaxDamageGlyphs)
 		return;
 
 	std::array<screen_quads::Quad, MaxDamageGlyphs> quads;
@@ -147,7 +134,7 @@ void RenderDevice::RenderDamageGlyphs(const DamageGlyph* glyphs, unsigned count,
 
 void RenderDevice::RenderRectRot(float iStartX, float iStartY, float iCX, float iCY, float iDestX, float iDestY, float nCenX, float nCenY, float fAngle, ScreenTexture* pTexture, float fScaleX, float fScaleY)
 {
-	if (pTexture)
+	if (m_nativeFrame && pTexture)
 		m_nativeFrame->DrawSprite(*pTexture, {static_cast<int>(iStartX), static_cast<int>(iStartY),
 			static_cast<int>(iStartX + iCX), static_cast<int>(iStartY + iCY)},
 			{iDestX, iDestY, fScaleX, fScaleY, nCenX, nCenY, -fAngle});
@@ -164,6 +151,9 @@ void RenderDevice::RenderGeomRectImage(GeomControl* ipControl)
 
 void RenderDevice::RenderGeomRectImageCore(GeomControl* ipControl)
 {
+	if (!ipControl || !m_nativeFrame)
+		return;
+
 	if (ipControl->nTextureSetIndex >= 0)
 	{
 		const ExtractedFlow extractedFlow = RenderTexturedGeomRect(ipControl);

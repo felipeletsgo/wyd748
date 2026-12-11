@@ -43,11 +43,9 @@ public:
     TMVector3 m_vecStartPos;
     TMVector3 m_vecTargetPos;
     int m_nLevel;
-    float m_fAngle;
-    unsigned int m_dwLastSpeedUp;
+    float m_fAngle; // Effect heading passed to the base transform by FrameMove.
     LOOK_INFO m_stLookInfo2;
     TMSkinMesh* m_pSkinMesh2;
     int m_nSkinMeshType2;
     float m_fScale2;
-    int m_bMirror;
 };

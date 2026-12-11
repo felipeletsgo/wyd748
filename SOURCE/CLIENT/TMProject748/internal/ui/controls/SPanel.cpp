@@ -35,11 +35,9 @@ int SPanel::OnMouseEvent(unsigned int dwFlags, unsigned int wParam, int nX, int 
 	if (m_dwControlID == 65943 || m_dwControlID == 65947)
 		return 0;
 
-
-
+	auto* controls = g_pCurrentScene ? g_pCurrentScene->m_pControlContainer : nullptr;
 	int bInCaption = PointInRect(nX, nY, m_nPosX, m_nPosY, m_nWidth, 24.0f);
 	m_bOver = PointInRect(nX, nY, m_nPosX, m_nPosY, m_nWidth, m_nHeight);
-	m_cOver = m_bOver;
 	if (m_bOver == 0 && m_pDescPanel != nullptr)
 		m_pDescPanel->SetVisible(0);
 
@@ -47,7 +45,7 @@ int SPanel::OnMouseEvent(unsigned int dwFlags, unsigned int wParam, int nX, int 
 	{
 	case WM_MOUSEMOVE:
 	{
-		if (m_bPicked != 0 && m_bPickable != 0)
+		if (g_pApp && m_bPicked != 0 && m_bPickable != 0)
 		{
 			m_nPosX = (float)(nX - m_nPickPosX) + m_nPosX;
 			m_nPosY = (float)(nY - m_nPickPosY) + m_nPosY;
@@ -73,9 +71,9 @@ int SPanel::OnMouseEvent(unsigned int dwFlags, unsigned int wParam, int nX, int 
 	break;
 	case WM_LBUTTONDOWN:
 	{
-		if (m_bPickable != 0 && bInCaption != 0 && g_pCurrentScene->m_pControlContainer->m_pPickedControl == nullptr)
+		if (controls && m_bPickable != 0 && bInCaption != 0 && controls->m_pPickedControl == nullptr)
 		{
-			g_pCurrentScene->m_pControlContainer->m_pPickedControl = this;
+			controls->m_pPickedControl = this;
 			m_bPicked = 1;
 			m_nPickPosX = nX;
 			m_nPickPosY = nY;
@@ -84,8 +82,8 @@ int SPanel::OnMouseEvent(unsigned int dwFlags, unsigned int wParam, int nX, int 
 	break;
 	case WM_LBUTTONUP:
 	{
-		if (g_pCurrentScene->m_pControlContainer->m_pPickedControl == this)
-			g_pCurrentScene->m_pControlContainer->m_pPickedControl = nullptr;
+		if (controls && controls->m_pPickedControl == this)
+			controls->m_pPickedControl = nullptr;
 
 		if (m_bPickable != 0)
 			m_bPicked = 0;
@@ -107,10 +105,7 @@ int SPanel::OnMouseEvent(unsigned int dwFlags, unsigned int wParam, int nX, int 
 	break;
 	}
 
-	if (m_bOver == 1)
-		return 1;
-
-	return m_bModal == 1 && m_bOver == 1;
+	return m_bOver == 1;
 }
 
 void SPanel::SetTextureSetIndex(int inTextureSetIndex)

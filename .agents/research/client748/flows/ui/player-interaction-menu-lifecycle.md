@@ -4,7 +4,7 @@ title: Player interaction menus, party exit and Escape lifecycle
 subsystem: ui-lifecycle
 status: CONTRACT
 native_sha256: 8AA2F918844BCE3AFE21F1204F69757A443E32EB2F2F616936B1D9BFE215F593
-updated: 2026-10-14
+updated: 2026-12-09
 ---
 
 # Player interaction menus, party exit and Escape lifecycle
@@ -40,6 +40,23 @@ Controls 641/642/643/644 mean party/guild/trade/cancel. Challenge 620 and
 mode controls 639/621/622/623 remain distinct. Controls 816/817/862/863 and
 912..915 retain their existing guild-mode/rank roles.
 Native controls 0x748/0x749 (1864/1865) distinguish party Leave/window close.
+
+### Guild submenu visibility
+
+The local Portuguese reference `WYD.exe` has SHA-256
+`1FA945EB589B6CD8B2E1EA1D1B1AE83E5BDE66B5251344B4AC98B025489125C1`.
+For this check, use its x86 disassembly. The binder at `0x0043AFCC`
+maps `817` to the field at `0x287EC`. Guild control `642` passes `1`
+to that button's visibility slot at `0x004694D4`. Invite control `863`
+hides it at `0x004696CC` before drawing the rank buttons in the same area.
+The binder at `0x0043B044` maps common invite `912` to `0x287F8`.
+The invite path shows it at `0x00469753` unless the target rank is `0x1FC`.
+The equivalence of that raw rank to current Go ranks remains unresolved.
+
+The native button handler enters the declaration prompt at `0x00469CBC`.
+The confirmation uses the existing guild relation request. The current
+Go handler reserves target `0` for cancellation and requires leadership.
+[Guild relation wire evidence](../transport/guild-relations-request.md)
 
 ## State and lifecycle
 
@@ -122,6 +139,11 @@ consumption, preserving the established window cascade.
 
 Retain native IDs, authoritative party state and scene ownership.
 Do not duplicate menu objects or alter unrelated social actions.
+
+The guild declaration button is `MODERNIZACAO_COMPATIVEL`. Use the active
+Go rank and guild IDs for eligibility. Require another valid guild at menu
+open, prompt open, and confirmation. The common invite retains its current
+transition and eligibility rules. [Current contract](../../../../../DOCS/client/port-748.md#guild-declaration-menu)
 
 ## Gaps
 

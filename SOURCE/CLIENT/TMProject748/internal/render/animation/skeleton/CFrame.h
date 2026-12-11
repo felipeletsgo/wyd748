@@ -5,6 +5,7 @@
 
 class TMSkinMesh;
 class CMesh;
+namespace textured_draw11 { struct SkinPassState; }
 
 // Representa um no da hierarquia de frames (ossos) de uma malha animada.
 //
@@ -19,7 +20,7 @@ public:
 
 	CFrame* FindFrame(DWORD dwID);
 	HRESULT InvalidateDeviceObjects();
-	int Render(bool modulateTextureAlpha);
+	int Render(bool modulateTextureAlpha, const textured_draw11::SkinPassState* skinPass);
 	void AddFrame(CFrame* pframe);
 	void AttachMesh(CMesh* mesh);
 	void LinkBones(CFrame* root);

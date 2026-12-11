@@ -5,6 +5,7 @@
 #include "TMGlobal.h"
 #include "TMMesh.h"
 #include "TMHuman.h"
+#include "EffectTiming.h"
 #include "../../d3d11/FrameRenderer11.h"
 
 TMEffectCharge::TMEffectCharge(TMObject* pParent, int nType, unsigned int dwColor) :
@@ -85,7 +86,8 @@ int TMEffectCharge::FrameMove(unsigned int dwServerTime)
     dwServerTime = g_pTimerManager->GetServerTime();
     IsVisible();
     if (m_dwLifeTime)
-        m_fProgress = (float)(dwServerTime - m_dwStartTime) / (float)m_dwLifeTime;
+        m_fProgress = static_cast<float>(effect_timing::ClampedAge(dwServerTime, m_dwStartTime)) /
+            static_cast<float>(m_dwLifeTime);
     if (m_fProgress <= 1.0f)
     {
         float fDif = fabsf(sinf(m_fProgress * WydToRadian(180)));

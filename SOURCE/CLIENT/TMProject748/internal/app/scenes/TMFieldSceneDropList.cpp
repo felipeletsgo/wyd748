@@ -2,6 +2,7 @@
 #include "TMFieldScene.h"
 #include "FieldHelpControls.h"
 #include "TMUtil.h"
+#include "../../application/BoundedText.h"
 #include "../../application/DropSearchText.h"
 
 using namespace field_help;
@@ -234,8 +235,8 @@ int TMFieldScene::OnDropSearchResult(const void* bytes,unsigned int size) {
         return 1;
     }
     if(m_dropSearchBonus) {
-        char bonus[64]{};
-        sprintf_s(bonus,"%s %+d%%",Text(287,"Drop bonus:"),result.Bonus);
+        char bonus[96]{};
+        bounded_text::Format(bonus, "%s %+d%%", Text(287, "Drop bonus:"), result.Bonus);
         m_dropSearchBonus->SetText(bonus,0);
     }
     const bool detail = m_dropSelection != 0;

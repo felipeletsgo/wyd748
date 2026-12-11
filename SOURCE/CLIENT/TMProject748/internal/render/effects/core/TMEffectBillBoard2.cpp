@@ -22,7 +22,6 @@ TMEffectBillBoard2::TMEffectBillBoard2(int nTextureIndex, unsigned int dwLifeTim
 	m_nTextureIndex = nTextureIndex;
 	m_nFade = 1;
 	m_pOwner = 0;
-	m_bSlope = 0;
 
 	m_vecPosition = TMVector3{ 0.0f, 0.0f, 0.0f };
 
@@ -168,28 +167,27 @@ int TMEffectBillBoard2::FrameMove(unsigned int dwServerTime)
 		m_fAxisAngle = effect_visual::BillboardAxisAngle(dwServerTime, m_dwRotVel);
 	}
 
+	TMVector3 vecScale{ m_vecScale };
+	if (m_dwLifeTime)
+	{
+		const float growth = static_cast<float>(age) * m_fScaleVel;
+		vecScale.x += growth;
+		vecScale.y += growth;
+		vecScale.z += growth;
+	}
+	else if (m_efAlphaType == EEFFECT_ALPHATYPE::EF_BRIGHT)
+	{
+		const float growth = (m_fProgress * 500.0f) * m_fScaleVel;
+		vecScale.x += growth;
+		vecScale.y += growth;
+		vecScale.z += growth;
+	}
+
+	m_fRadius = 0.5f * (fabsf(vecScale.x) + fabsf(vecScale.z));
 	if (UpdateVisibility())
 	{
 		WydMATRIX matTrans{};
 		WydMATRIX matScale{};
-
-		TMVector3 vecScale{ m_vecScale };
-
-		if (m_dwLifeTime)
-		{
-			const float growth = static_cast<float>(age) * m_fScaleVel;
-			vecScale.x += growth;
-			vecScale.y += growth;
-			vecScale.z += growth;
-		}
-		else if (m_efAlphaType == EEFFECT_ALPHATYPE::EF_BRIGHT)
-		{
-			vecScale.x = ((m_fProgress * 500.0f) * m_fScaleVel) + m_vecScale.x;
-			vecScale.y = ((m_fProgress * 500.0f) * m_fScaleVel) + m_vecScale.y;
-			vecScale.z = ((m_fProgress * 500.0f) * m_fScaleVel) + m_vecScale.z;
-		}
-
-		m_fRadius = 0.5f * (fabsf(vecScale.x) + fabsf(vecScale.z));
 		WydMatrixIdentity(&m_matEffect);
 		WydMatrixScaling(&matScale, vecScale.x, vecScale.y, vecScale.z);
 		WydMatrixTranslation(&matTrans, m_vecPosition.x, m_vecPosition.y, m_vecPosition.z);

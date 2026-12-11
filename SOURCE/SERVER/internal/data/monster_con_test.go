@@ -34,6 +34,12 @@ func TestProductionMonsterCONPolicy(t *testing.T) {
 		if !npc.IsMonster() || npc.Score == nil {
 			continue
 		}
+		if npc.Name == "Kefra" {
+			if npc.Score.Con != 2500 {
+				t.Errorf("Kefra CON=%d, want 2500", npc.Score.Con)
+			}
+			continue
+		}
 		if want, ok := bosses[npc.Name]; ok {
 			seenBosses++
 			if npc.CombatRole != "boss" || npc.Score.Con != want {

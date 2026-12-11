@@ -9,6 +9,7 @@
 #include "FrameRateSampler.h"
 #include <memory>
 class FrameRenderer11;
+namespace textured_draw11 { struct SkinPassState; }
 
 class TMFont2;
 class TextureManager;
@@ -18,7 +19,7 @@ class GeomControl;
 class RenderDevice : public D3DDevice
 {
 public:
-	RenderDevice(DWORD dwScreenWidth, DWORD dwScreenHeight, DWORD dwBitCount, int bFullScreen);
+	RenderDevice(DWORD dwScreenWidth, DWORD dwScreenHeight, DWORD dwBitCount);
 	~RenderDevice();
 
 	int Initialize(HWND hWnd) override;
@@ -40,15 +41,12 @@ public:
 	// Two of the fixed-function light slots are reserved for directional lights.
 	std::array<WydLight, 6> pointLights{};
 
-	void SetWindowedFullScreen();
-	void RestoreWindowMode();
-	int ChangeDisplay(DWORD x, DWORD y, DWORD bpp, DWORD ref);
-	HRESULT GetCurrentDisplayMode(PDEVMODE devMode);
 
 	HRESULT RestoreDeviceObjects() override;
 	HRESULT InvalidateDeviceObjects() override;
 
 	void SetRenderState(D3DRENDERSTATETYPE State, DWORD Value);
+	textured_draw11::SkinPassState InheritSkinPass(bool forceBlend = false) const;
 	int InitMeshManager();
 	int InitializeRenderingState();
 	int SetRenderStateBlock(int nIndex);
@@ -56,7 +54,7 @@ public:
 	HRESULT SetProjectionMatrix();
 	int SetMatrixForUI();
 
-	void GetPickRayVector(WydVECTOR3* pRickRayOrig, WydVECTOR3* pPickRayDir);
+	bool GetPickRayVector(WydVECTOR3& origin, WydVECTOR3& direction) const;
 
 	void RenderRect(float iStartX, float iStartY, float iCX, float iCY, float iDestX, float iDestY, ScreenTexture* pTexture,
 		float fScaleX, float fScaleY);
@@ -81,26 +79,16 @@ public:
 	WydViewport m_viewport;
 	int m_nWidthShift;
 	int m_nHeightShift;
-	WydMATRIX m_matProj;
-	WydMATRIX m_matView;
-	WydMATRIX m_matWaterView;
+	WydMATRIX m_matProj{};
+	WydMATRIX m_matView{};
 	WydMATRIX m_matWorld;
 	WydVECTOR3 m_vCamera;
 	WydVECTOR3 m_vLookatPos;
-	WydVECTOR3 m_vPickRayDir;
-	WydVECTOR3 m_vPickRayOrig;
 	WydColorValue m_colorLight;
 	WydColorValue m_colorBackLight;
-	WydColorValue m_colNormalAmbient;
-	TMFont2* m_pFont2;
 	TMFont2* m_pFont;
 	TextureManager* m_pTextureManager;
 	MeshManager* m_pMeshManager;
-	RDTLVERTEX m_CtrlVertex[4];
-	RDTLVERTEX m_CtrlProgressVertex[10];
-	RDTLVERTEX2 m_CtrlVertex2[4];
-	RDTLVERTEX2 m_CtrlVertexC2[4];
-	RDTLVERTEX2 m_MiniMapVertex2[4];
 	WydLight m_light[2];
 
 	static int m_nBright;
@@ -118,19 +106,11 @@ public:
 	int m_bShowEffects;
 	float m_fFogStart;
 	float m_fFogEnd;
-	int m_bFull;
 	int m_bLoadMeshManager;
-	int m_bShowTraje;
 
-	static DWORD m_dwCurrScreenX;
-	static DWORD m_dwCurrScreenY;
-	static DWORD m_dwCurrBpp;
-	static DWORD m_dwCurrRefreshRate;
 
-	float m_fFPS;
 
 	static int m_nFontSize;
-	static int m_nLargeFontSize;
 	static int m_nFontTextureSize;
 	static int m_nFontTextureSizeY;
 	static float m_fWidthRatio;
@@ -152,7 +132,6 @@ public:
 	static float m_fFOVY;
 	static int m_bDungeon;
 
-	int m_bDrawFPS;
 
 	// Lost-device recovery state; a terminal state requests one orderly exit.
 	bool m_bRecoveryExitRequested = false;

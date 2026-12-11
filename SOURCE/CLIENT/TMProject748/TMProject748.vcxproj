@@ -63,6 +63,11 @@
     <LibraryPath>$(VC_LibraryPath_x86);$(WindowsSDK_LibraryPath_x86)</LibraryPath>
     <TargetName>WYD</TargetName>
   </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(ProjectDir);$(ProjectDir)internal\app;$(ProjectDir)internal\core;$(ProjectDir)internal\game;$(ProjectDir)internal\platform;$(ProjectDir)internal\render;$(ProjectDir)internal\ui;$(ProjectDir)internal\wire;$(ProjectDir)internal\app\compat;$(ProjectDir)internal\app\scenes;$(ProjectDir)internal\game\entities;$(ProjectDir)internal\game\input;$(ProjectDir)internal\game\quest;$(ProjectDir)internal\platform\diagnostics;$(ProjectDir)internal\platform\windows;$(ProjectDir)internal\platform\windows\media;$(ProjectDir)internal\render\animation;$(ProjectDir)internal\render\camera;$(ProjectDir)internal\render\effects;$(ProjectDir)internal\render\lighting;$(ProjectDir)internal\render\mesh;$(ProjectDir)internal\render\misc;$(ProjectDir)internal\render\resources;$(ProjectDir)internal\render\world;$(ProjectDir)internal\render\animation\skeleton;$(ProjectDir)internal\render\effects\core;$(ProjectDir)internal\render\effects\environment;$(ProjectDir)internal\render\effects\particles;$(ProjectDir)internal\render\effects\pending;$(ProjectDir)internal\render\effects\skills;$(ProjectDir)internal\render\effects\status;$(ProjectDir)internal\render\effects\weather;$(ProjectDir)internal\render\world\objects;$(ProjectDir)internal\render\world\sky;$(ProjectDir)internal\render\world\structures;$(ProjectDir)internal\render\world\terrain;$(ProjectDir)internal\render\world\vegetation;$(ProjectDir)internal\render\world\water;$(ProjectDir)internal\wire\crypto;$(IncludePath)</AdditionalIncludeDirectories>
+    </ClCompile>
+  </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <ClCompile>
       <PrecompiledHeader>Use</PrecompiledHeader>
@@ -73,7 +78,6 @@
       <ConformanceMode>true</ConformanceMode>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
       <LanguageStandard>stdcpp17</LanguageStandard>
-      <AdditionalIncludeDirectories>$(ProjectDir);$(ProjectDir)internal\app;$(ProjectDir)internal\core;$(ProjectDir)internal\game;$(ProjectDir)internal\platform;$(ProjectDir)internal\render;$(ProjectDir)internal\ui;$(ProjectDir)internal\wire;$(ProjectDir)internal\app\compat;$(ProjectDir)internal\app\scenes;$(ProjectDir)internal\game\entities;$(ProjectDir)internal\game\input;$(ProjectDir)internal\game\quest;$(ProjectDir)internal\platform\diagnostics;$(ProjectDir)internal\platform\windows;$(ProjectDir)internal\platform\windows\media;$(ProjectDir)internal\render\animation;$(ProjectDir)internal\render\camera;$(ProjectDir)internal\render\effects;$(ProjectDir)internal\render\lighting;$(ProjectDir)internal\render\mesh;$(ProjectDir)internal\render\misc;$(ProjectDir)internal\render\resources;$(ProjectDir)internal\render\world;$(ProjectDir)internal\render\animation\skeleton;$(ProjectDir)internal\render\effects\core;$(ProjectDir)internal\render\effects\environment;$(ProjectDir)internal\render\effects\particles;$(ProjectDir)internal\render\effects\pending;$(ProjectDir)internal\render\effects\skills;$(ProjectDir)internal\render\effects\status;$(ProjectDir)internal\render\effects\weather;$(ProjectDir)internal\render\world\objects;$(ProjectDir)internal\render\world\sky;$(ProjectDir)internal\render\world\structures;$(ProjectDir)internal\render\world\terrain;$(ProjectDir)internal\render\world\vegetation;$(ProjectDir)internal\render\world\water;$(ProjectDir)internal\wire\crypto;$(ProjectDir)internal\app;$(ProjectDir)internal\core;$(ProjectDir)internal\game;$(ProjectDir)internal\platform;$(ProjectDir)internal\render;$(ProjectDir)internal\ui;$(ProjectDir)internal\wire;$(ProjectDir)internal\app\compat;$(ProjectDir)internal\app\scenes;$(ProjectDir)internal\game\entities;$(ProjectDir)internal\game\input;$(ProjectDir)internal\game\quest;$(ProjectDir)internal\platform\diagnostics;$(ProjectDir)internal\platform\windows;$(ProjectDir)internal\platform\windows\media;$(ProjectDir)internal\render\animation;$(ProjectDir)internal\render\effects;$(ProjectDir)internal\render\lighting;$(ProjectDir)internal\render\mesh;$(ProjectDir)internal\render\misc;$(ProjectDir)internal\render\world;$(ProjectDir)internal\render\animation\skeleton;$(ProjectDir)internal\render\effects\core;$(ProjectDir)internal\render\effects\environment;$(ProjectDir)internal\render\effects\particles;$(ProjectDir)internal\render\effects\pending;$(ProjectDir)internal\render\effects\skills;$(ProjectDir)internal\render\effects\status;$(ProjectDir)internal\render\effects\weather;$(ProjectDir)internal\render\world\objects;$(ProjectDir)internal\render\world\sky;$(ProjectDir)internal\render\world\structures;$(ProjectDir)internal\render\world\vegetation;$(ProjectDir)internal\render\world\water;$(ProjectDir)internal\wire\crypto;$(ProjectDir)internal\game\entities;$(ProjectDir)internal\render\animation\skeleton;$(ProjectDir)internal\render\lighting;$(ProjectDir)internal\render\effects\core;$(ProjectDir)internal\render\effects\environment;$(ProjectDir)internal\render\effects\weather;$(ProjectDir)internal\render\effects\skills;$(ProjectDir)internal\render\effects\status;$(ProjectDir)internal\render\world\vegetation;$(ProjectDir)internal\render\world\sky;$(ProjectDir)internal\platform\windows;$(ProjectDir)internal\platform\diagnostics;$(IncludePath);$(ProjectDir)CommonFiles</AdditionalIncludeDirectories>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
     <ResourceCompile>
@@ -82,7 +86,7 @@
     <Link>
       <SubSystem>Windows</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
-      <AdditionalDependencies>Wininet.lib;wsock32.lib;Ws2_32.lib;dxguid.lib;dsound.lib;imm32.lib;dinput8.lib;winmm.lib;d3d11.lib;d3dcompiler.lib;kernel32.lib;user32.lib;gdi32.lib;winspool.lib;comdlg32.lib;advapi32.lib;shell32.lib;ole32.lib;oleaut32.lib;uuid.lib;odbc32.lib;odbccp32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>Wininet.lib;wsock32.lib;Ws2_32.lib;dxguid.lib;dsound.lib;imm32.lib;dinput8.lib;winmm.lib;d3dcompiler.lib;kernel32.lib;user32.lib;gdi32.lib;winspool.lib;comdlg32.lib;advapi32.lib;shell32.lib;oleaut32.lib;uuid.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
@@ -97,7 +101,6 @@
       <ConformanceMode>true</ConformanceMode>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
       <LanguageStandard>stdcpp17</LanguageStandard>
-      <AdditionalIncludeDirectories>$(ProjectDir);$(ProjectDir)internal\app;$(ProjectDir)internal\core;$(ProjectDir)internal\game;$(ProjectDir)internal\platform;$(ProjectDir)internal\render;$(ProjectDir)internal\ui;$(ProjectDir)internal\wire;$(ProjectDir)internal\app\compat;$(ProjectDir)internal\app\scenes;$(ProjectDir)internal\game\entities;$(ProjectDir)internal\game\input;$(ProjectDir)internal\game\quest;$(ProjectDir)internal\platform\diagnostics;$(ProjectDir)internal\platform\windows;$(ProjectDir)internal\platform\windows\media;$(ProjectDir)internal\render\animation;$(ProjectDir)internal\render\camera;$(ProjectDir)internal\render\effects;$(ProjectDir)internal\render\lighting;$(ProjectDir)internal\render\mesh;$(ProjectDir)internal\render\misc;$(ProjectDir)internal\render\resources;$(ProjectDir)internal\render\world;$(ProjectDir)internal\render\animation\skeleton;$(ProjectDir)internal\render\effects\core;$(ProjectDir)internal\render\effects\environment;$(ProjectDir)internal\render\effects\particles;$(ProjectDir)internal\render\effects\pending;$(ProjectDir)internal\render\effects\skills;$(ProjectDir)internal\render\effects\status;$(ProjectDir)internal\render\effects\weather;$(ProjectDir)internal\render\world\objects;$(ProjectDir)internal\render\world\sky;$(ProjectDir)internal\render\world\structures;$(ProjectDir)internal\render\world\terrain;$(ProjectDir)internal\render\world\vegetation;$(ProjectDir)internal\render\world\water;$(ProjectDir)internal\wire\crypto;$(ProjectDir)internal\app;$(ProjectDir)internal\core;$(ProjectDir)internal\game;$(ProjectDir)internal\platform;$(ProjectDir)internal\render;$(ProjectDir)internal\ui;$(ProjectDir)internal\wire;$(ProjectDir)internal\app\compat;$(ProjectDir)internal\app\scenes;$(ProjectDir)internal\game\entities;$(ProjectDir)internal\game\input;$(ProjectDir)internal\game\quest;$(ProjectDir)internal\platform\diagnostics;$(ProjectDir)internal\platform\windows;$(ProjectDir)internal\platform\windows\media;$(ProjectDir)internal\render\animation;$(ProjectDir)internal\render\effects;$(ProjectDir)internal\render\lighting;$(ProjectDir)internal\render\mesh;$(ProjectDir)internal\render\misc;$(ProjectDir)internal\render\world;$(ProjectDir)internal\render\animation\skeleton;$(ProjectDir)internal\render\effects\core;$(ProjectDir)internal\render\effects\environment;$(ProjectDir)internal\render\effects\particles;$(ProjectDir)internal\render\effects\pending;$(ProjectDir)internal\render\effects\skills;$(ProjectDir)internal\render\effects\status;$(ProjectDir)internal\render\effects\weather;$(ProjectDir)internal\render\world\objects;$(ProjectDir)internal\render\world\sky;$(ProjectDir)internal\render\world\structures;$(ProjectDir)internal\render\world\vegetation;$(ProjectDir)internal\render\world\water;$(ProjectDir)internal\wire\crypto;$(ProjectDir)internal\game\entities;$(ProjectDir)internal\render\animation\skeleton;$(ProjectDir)internal\render\lighting;$(ProjectDir)internal\render\effects\core;$(ProjectDir)internal\render\effects\environment;$(ProjectDir)internal\render\effects\weather;$(ProjectDir)internal\render\effects\skills;$(ProjectDir)internal\render\effects\status;$(ProjectDir)internal\render\world\vegetation;$(ProjectDir)internal\render\world\sky;$(ProjectDir)internal\platform\windows;$(ProjectDir)internal\platform\diagnostics;$(IncludePath);$(ProjectDir)CommonFiles</AdditionalIncludeDirectories>
     </ClCompile>
     <ResourceCompile>
       <AdditionalIncludeDirectories>$(ProjectDir)internal\platform\windows;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
@@ -107,7 +110,7 @@
       <EnableCOMDATFolding>true</EnableCOMDATFolding>
       <OptimizeReferences>true</OptimizeReferences>
       <GenerateDebugInformation>true</GenerateDebugInformation>
-      <AdditionalDependencies>Wininet.lib;wsock32.lib;Ws2_32.lib;dxguid.lib;dsound.lib;imm32.lib;dinput8.lib;winmm.lib;d3d11.lib;d3dcompiler.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>Wininet.lib;wsock32.lib;Ws2_32.lib;dxguid.lib;dsound.lib;imm32.lib;dinput8.lib;winmm.lib;d3dcompiler.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <ImageHasSafeExceptionHandlers>false</ImageHasSafeExceptionHandlers>
     </Link>
   </ItemDefinitionGroup>
@@ -116,6 +119,20 @@
       <AdditionalDependencies>d3d11.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
+  <PropertyGroup Condition="'$(WydFrameRendererTests)'=='true'">
+    <OutDir>$(WydBuildRoot)dx11\$(Configuration)\</OutDir>
+    <IntDir>$(WydBuildRoot)obj\d3d11-frame-renderer-tests\$(Configuration)\</IntDir>
+    <TargetName>D3D11FrameRendererTests</TargetName>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(WydFrameRendererTests)'=='true'">
+    <Link>
+      <SubSystem>Console</SubSystem>
+      <EntryPointSymbol>wmainCRTStartup</EntryPointSymbol>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup Condition="'$(WydFrameRendererTests)'=='true'">
+    <ClCompile Include="tests\D3D11FrameRendererTests.cpp" />
+  </ItemGroup>
   <ItemGroup>
     <ClInclude Include="CommonFiles\SharedStructs.h" />
     <ClInclude Include="internal\core\Basedef.h" />
@@ -263,6 +280,7 @@
     <ClInclude Include="internal\render\world\sky\LightingProfile.h" />
     <ClInclude Include="internal\game\entities\MantuaLength.h" />
     <ClInclude Include="internal\render\effects\weather\WeatherParticles.h" />
+    <ClInclude Include="internal\render\effects\weather\WeatherPresentation.h" />
     <ClInclude Include="internal\app\scenes\FieldCachePolicy.h" />
     <ClInclude Include="internal\app\scenes\GroundNeighborPolicy.h" />
     <ClInclude Include="internal\core\WYD748Assets.h" />
@@ -276,14 +294,9 @@
     <ClInclude Include="internal\core\EventTranslator.h" />
     <ClInclude Include="internal\platform\windows\framework.h" />
     <ClInclude Include="internal\render\mesh\GeomObject.h" />
-    <ClInclude Include="internal\ui\HudController.h" />
     <ClInclude Include="internal\ui\ItemEffect.h" />
-    <ClInclude Include="features\macro\MacroFactory.h" />
-    <ClInclude Include="internal\core\MacroLevel.h" />
-    <ClInclude Include="features\macro\MacroMsg.h" />
     <ClInclude Include="internal\render\mesh\MeshManager.h" />
     <ClInclude Include="internal\app\scenes\NewApp.h" />
-    <ClInclude Include="internal\app\compat\NewClientB.h" />
     <ClInclude Include="internal\core\ObjectManager.h" />
     <ClInclude Include="internal\core\pch.h" />
     <ClInclude Include="internal\platform\windows\RenderDevice.h" />
@@ -301,6 +314,7 @@
     <ClInclude Include="internal\ui\controls\SCheckBox.h" />
     <ClInclude Include="internal\ui\controls\SProgressBar.h" />
     <ClInclude Include="internal\ui\controls\SScrollBar.h" />
+    <ClInclude Include="internal\ui\controls\ScrollbarLayout.h" />
     <ClInclude Include="internal\ui\controls\SListBox.h" />
     <ClInclude Include="internal\ui\controls\SMessageBox.h" />
     <ClInclude Include="internal\ui\controls\SMessagePanel.h" />
@@ -309,7 +323,6 @@
     <ClInclude Include="internal\ui\SGrid.h" />
     <ClInclude Include="internal\ui\SGridSupport.h" />
     <ClInclude Include="internal\ui\ItemBonusText.h" />
-    <ClInclude Include="internal\core\singleton.h" />
     <ClInclude Include="internal\core\Structures.h" />
     <ClInclude Include="internal\platform\windows\targetver.h" />
     <ClInclude Include="internal\render\resources\TextureManager.h" />
@@ -325,7 +338,6 @@
     <ClInclude Include="internal\game\entities\TMButterFly.h" />
     <ClInclude Include="internal\render\camera\TMCamera.h" />
     <ClInclude Include="internal\game\entities\TMCannon.h" />
-    <ClInclude Include="scenes\demo\TMDemoScene.h" />
     <ClInclude Include="internal\render\effects\weather\TMDrop.h" />
     <ClInclude Include="internal\render\effects\environment\TMDust.h" />
     <ClInclude Include="internal\render\effects\core\TMEffect.h" />
@@ -377,20 +389,25 @@
     <ClInclude Include="internal\platform\windows\RenderStateScope.h" />
     <ClInclude Include="internal\render\SpriteQuad.h" />
     <ClInclude Include="internal\render\ScreenQuads.h" />
+    <ClInclude Include="internal\render\ScreenTexture.h" />
     <ClInclude Include="internal\render\FontMask.h" />
     <ClInclude Include="internal\platform\windows\WindowDevice11.h" />
+    <ClInclude Include="internal\render\d3d11\DeviceRecovery11.h" />
     <ClInclude Include="internal\render\d3d11\DeviceResources11.h" />
     <ClInclude Include="internal\render\d3d11\FrameRenderer11.h" />
     <ClInclude Include="internal\render\d3d11\LegacyDrawState11.h" />
     <ClInclude Include="internal\render\d3d11\ViewportLayout11.h" />
     <ClInclude Include="internal\render\d3d11\TexturedDraw11.h" />
     <ClInclude Include="internal\render\d3d11\TextureUpload11.h" />
+    <ClInclude Include="internal\render\d3d11\TerrainTexture11.h" />
+    <ClInclude Include="internal\render\resources\ModelTextureDirectory.h" />
     <ClInclude Include="internal\render\resources\TextureDecode.h" />
     <ClInclude Include="internal\platform\windows\TMFont3.h" />
     <ClInclude Include="internal\game\entities\TMGate.h" />
     <ClInclude Include="internal\core\TMGlobal.h" />
     <ClInclude Include="internal\render\world\terrain\TMGround.h" />
     <ClInclude Include="internal\render\world\terrain\TMGroundAttachTable.h" />
+    <ClInclude Include="internal\render\world\terrain\TerrainTextureCoordinates.h" />
     <ClInclude Include="internal\render\world\structures\TMHouse.h" />
     <ClInclude Include="internal\game\entities\TMHuman.h" />
     <ClInclude Include="internal\game\entities\MountRiderOffset.h" />
@@ -467,9 +484,6 @@
     <ClCompile Include="internal\platform\windows\dsutil.cpp" />
     <ClCompile Include="internal\core\EventTranslator.cpp" />
     <ClCompile Include="internal\render\mesh\GeomObject.cpp" />
-    <ClCompile Include="features\macro\MacroFactory.cpp" />
-    <ClCompile Include="internal\core\MacroLevel.cpp" />
-    <ClCompile Include="features\macro\MacroMsg.cpp" />
     <ClCompile Include="internal\render\mesh\MeshManager.cpp" />
     <ClCompile Include="internal\app\scenes\NewApp.cpp" />
     <ClCompile Include="internal\app\scenes\NewAppWindow.cpp" />
@@ -526,7 +540,6 @@
     <ClCompile Include="internal\game\entities\TMButterFly.cpp" />
     <ClCompile Include="internal\render\camera\TMCamera.cpp" />
     <ClCompile Include="internal\game\entities\TMCannon.cpp" />
-    <ClCompile Include="scenes\demo\TMDemoScene.cpp" />
     <ClCompile Include="internal\game\entities\TMDrop.cpp" />
     <ClCompile Include="internal\render\effects\core\TMDust.cpp" />
     <ClCompile Include="internal\render\effects\core\TMEffect.cpp" />
@@ -573,7 +586,6 @@
     <ClCompile Include="internal\game\entities\TMGate.cpp" />
     <ClCompile Include="internal\core\TMGlobal.cpp" />
     <ClCompile Include="internal\render\world\terrain\TMGround.cpp" />
-    <ClCompile Include="internal\render\world\terrain\TMGroundData.cpp" />
     <ClCompile Include="internal\render\world\terrain\TMGroundRender.cpp" />
     <ClCompile Include="internal\render\world\terrain\TMGroundQueries.cpp" />
     <ClCompile Include="internal\render\world\terrain\TMGroundAttach.cpp" />
@@ -656,7 +668,7 @@
   </PropertyGroup>
   <ItemDefinitionGroup>
     <ClCompile><AdditionalIncludeDirectories>$(WebView2SdkRoot)\build\native\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories></ClCompile>
-    <Link><AdditionalDependencies>$(WebView2SdkRoot)\build\native\x86\WebView2LoaderStatic.lib;ole32.lib;shlwapi.lib;version.lib;%(AdditionalDependencies)</AdditionalDependencies></Link>
+    <Link><AdditionalDependencies>$(WebView2SdkRoot)\build\native\x86\WebView2LoaderStatic.lib;shlwapi.lib;version.lib;%(AdditionalDependencies)</AdditionalDependencies></Link>
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="internal\platform\windows\PremiumNellWindow.cpp" />
@@ -669,12 +681,8 @@
     <Exec Command="pwsh -NoProfile -File &quot;$(ProjectDir)..\..\..\tools\client-assets\Initialize-WebView2.ps1&quot;" />
   </Target>
   <ItemGroup>
-    <ProjectReference Include="WerCrashReporter.vcxproj"><Project>{840446DA-A762-4AF8-9B9A-219F3414BE36}</Project><LinkLibraryDependencies>false</LinkLibraryDependencies></ProjectReference>
+    <ProjectReference Include="WerCrashReporter.vcxproj" Condition="'$(WydFrameRendererTests)'!='true'"><Project>{840446DA-A762-4AF8-9B9A-219F3414BE36}</Project><LinkLibraryDependencies>false</LinkLibraryDependencies></ProjectReference>
   </ItemGroup>
-  <Import Project="DirectXTex.targets" />
-  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
-  <ImportGroup Label="ExtensionTargets">
-  </ImportGroup>
   <ItemGroup>
     <ClInclude Include="internal\app\scenes\FieldActionPolicy.h" />
     <ClInclude Include="internal\app\scenes\InventoryCellSlots.h" />
@@ -688,6 +696,7 @@
     <ClInclude Include="internal\application\MixHelpRecord.h" />
     <ClInclude Include="internal\application\RetiredScenes.h" />
     <ClInclude Include="internal\application\SceneSafetyPolicy.h" />
+    <ClInclude Include="internal\application\SceneCountdown.h" />
     <ClInclude Include="internal\application\FieldActionPending.h" />
     <ClInclude Include="internal\application\SkillDamagePreview.h" />
     <ClInclude Include="internal\application\SkillValidityPolicy.h" />
@@ -712,7 +721,10 @@
     <ClInclude Include="internal\render\effects\core\EffectGuards.h" />
     <ClInclude Include="internal\render\effects\core\EffectTiming.h" />
     <ClInclude Include="internal\render\effects\core\EffectVisibility.h" />
+    <ClInclude Include="internal\render\mesh\ApprenticeMantleTint.h" />
     <ClInclude Include="internal\render\mesh\MsaLoad.h" />
+    <ClInclude Include="internal\render\mesh\NativeMountGlow.h" />
+    <ClInclude Include="internal\render\mesh\RefinementGlowTexture.h" />
     <ClInclude Include="internal\render\mesh\ScopeRestore.h" />
     <ClInclude Include="internal\render\mesh\SkinAnimationIndex.h" />
     <ClInclude Include="internal\render\world\objects\HallPortalLinks.h" />
@@ -728,4 +740,60 @@
     <ClInclude Include="internal\render\effects\core\EffectVisualMath.h" />
     <ClInclude Include="internal\ui\UnsupportedItemFeatures.h" />
   </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="internal\application\ActorLifetime.h" />
+    <ClInclude Include="internal\application\AttackSpeedPolicy.h" />
+    <ClInclude Include="internal\application\AttackVisualTiming.h" />
+    <ClInclude Include="internal\application\BoundedText.h" />
+    <ClInclude Include="internal\application\CannonTargeting.h" />
+    <ClInclude Include="internal\application\CDataIntegrity.h" />
+    <ClInclude Include="internal\application\EffectEmissionClock.h" />
+    <ClInclude Include="internal\application\EquipmentAppearanceContract.h" />
+    <ClInclude Include="internal\application\ItemShortcutPolicy.h" />
+    <ClInclude Include="internal\application\MissingAssetCache.h" />
+    <ClInclude Include="internal\application\MountHealthContract.h" />
+    <ClInclude Include="internal\application\PendingMoveTarget.h" />
+    <ClInclude Include="internal\application\PremiumMountMagic.h" />
+    <ClInclude Include="internal\application\ScopedReentry.h" />
+    <ClInclude Include="internal\application\SkinFrameValidation.h" />
+    <ClInclude Include="internal\application\TabLabel.h" />
+    <ClInclude Include="internal\application\TextureRegionCopy.h" />
+    <ClInclude Include="internal\core\ClientLanguage.h" />
+    <ClInclude Include="internal\core\GroundItemCollision.h" />
+    <ClInclude Include="internal\core\LegacyDWeaponVisuals.h" />
+    <ClInclude Include="internal\core\TreeAttachment.h" />
+    <ClInclude Include="internal\game\entities\AirMoveRoutes.h" />
+    <ClInclude Include="internal\game\entities\EntityReentryPolicy.h" />
+    <ClInclude Include="internal\game\entities\MonsterVisualScale.h" />
+    <ClInclude Include="internal\game\entities\WeaponPoseRefresh.h" />
+    <ClInclude Include="internal\platform\diagnostics\WerCrashCapture.h" />
+    <ClInclude Include="internal\platform\windows\AssetFileOpen.h" />
+    <ClInclude Include="internal\platform\windows\ChannelStatusCache.h" />
+    <ClInclude Include="internal\platform\windows\ChannelStatusRequest.h" />
+    <ClInclude Include="internal\platform\windows\NativeInventoryLighting.h" />
+    <ClInclude Include="internal\ui\AffectSkillIcons.h" />
+    <ClInclude Include="internal\ui\CapePresentation748.h" />
+    <ClInclude Include="internal\ui\GuildMarkDownload.h" />
+    <ClInclude Include="internal\ui\GuildNameDirectory.h" />
+    <ClInclude Include="internal\ui\HuntressMerchantQuote.h" />
+    <ClInclude Include="internal\ui\ItemHelpText.h" />
+    <ClInclude Include="internal\ui\NativeAylinPreview.h" />
+    <ClInclude Include="internal\ui\NativeInventoryGlow.h" />
+    <ClInclude Include="internal\ui\OdinComposition.h" />
+    <ClInclude Include="internal\ui\RCControlTransaction.h" />
+    <ClInclude Include="internal\ui\RenderControlList.h" />
+    <ClInclude Include="internal\ui\ServerSaleQuote.h" />
+    <ClInclude Include="internal\ui\SkillRequirementPresentation.h" />
+    <ClInclude Include="internal\wire\CargoSlotLimits.h" />
+    <ClInclude Include="internal\wire\ClientBuildContract.h" />
+    <ClInclude Include="internal\wire\CorruptedCrystalAppearance.h" />
+    <ClInclude Include="internal\wire\FieldNoticeContract.h" />
+    <ClInclude Include="internal\wire\InstanceQuestionPacket.h" />
+    <ClInclude Include="internal\wire\QuotedSalePacket.h" />
+    <ClInclude Include="internal\wire\ShoutMessagePacket.h" />
+  </ItemGroup>
+  <Import Project="DirectXTex.targets" />
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Label="ExtensionTargets">
+  </ImportGroup>
 </Project>

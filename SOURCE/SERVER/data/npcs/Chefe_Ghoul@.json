@@ -1,5 +1,6 @@
 {
   "name": "Chefe_Ghoul@",
+  "displayName": "Chefe Ghoul",
   "tipo": "monstro",
   "equip": {
     "rosto": {
@@ -329,7 +330,7 @@
       "index": 426
     },
     {
-      "index": 412
+      "index": 419
     }
   ],
   "gold": 500,

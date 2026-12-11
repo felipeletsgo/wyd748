@@ -1,12 +1,12 @@
 #include "pch.h"
 #include "TMSkillHaste.h"
+#include "EffectTiming.h"
 #include "TMEffectBillBoard.h"
 #include "TMGlobal.h"
 #include "EffectGuards.h"
 
 TMSkillHaste::TMSkillHaste(TMVector3 vecPosition, int nType)
 {
-    m_nType = nType;
     m_vecPosition = vecPosition;
     m_dwStartTime = g_pTimerManager->GetServerTime();
     m_dwLifeTime = 3000;
@@ -96,7 +96,7 @@ int TMSkillHaste::FrameMove(unsigned int dwServerTime)
     if (!UpdateVisibility())
         return 0;
 
-    if (((float)(dwServerTime - m_dwStartTime) / (float)m_dwLifeTime) > 1.0f)
+    if (effect_timing::LifetimeExceeded(dwServerTime, m_dwStartTime, m_dwLifeTime))
         g_pObjectManager->DeleteObject(this);
 
     return 1;

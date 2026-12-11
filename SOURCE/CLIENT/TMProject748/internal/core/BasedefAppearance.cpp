@@ -4,11 +4,7 @@
 #include "TMGlobal.h"
 #include "TMLog.h"
 #include "ItemEffect.h"
-#include "NativeItemVolatile.h"
-#include "WYD748Assets.h"
-#include "ServerListAsset.h"
 #include "../application/NativeCostumeSlot.h"
-#include <WinInet.h>
 
 int BASE_DefineSkinMeshType(int nClass)
 {
@@ -165,7 +161,7 @@ float BASE_GetMountScale(int nSkinMeshType, int nMeshIndex)
 
 unsigned int BASE_GetItemTenColor(STRUCT_ITEM* pItem)
 {
-    if (BASE_GetItemSanc(pItem) <= 9)
+    if (!pItem || BASE_GetItemSanc(pItem) <= 9)
         return 0;
 
     unsigned char sanc{};
@@ -184,7 +180,9 @@ unsigned int BASE_GetItemTenColor(STRUCT_ITEM* pItem)
                 break;
             }
 
-    return (sanc - 230) % 4 + 5;
+    // Some monster HP items keep a raw refinement value. Only encoded
+    // refinement values can carry a gem variant.
+    return sanc >= 230 ? (sanc - 230) % 4 + 5 : 0;
 }
 
 int BASE_GetItemColorEffect(STRUCT_ITEM* item)
@@ -220,48 +218,24 @@ unsigned int BASE_GetItemColor(STRUCT_ITEM* item)
         return 0xFF99EE99;
 
     unsigned int dwColor = 0xFFAAAAFF;
-    int nMaxValue = 0;
-    unsigned int dwMaxParm = 0;
+    const int nPos = BASE_GetItemAbility(item, 17);
 
-    for (int i = 0; i < 49; ++i)
+    for (auto parm : dwEFParam)
     {
-        auto parm = dwEFParam[i];
         if (parm == 45)
             parm = 69;
         if (parm == 46)
             parm = 70;
 
-        int nPos = BASE_GetItemAbility(item, 17);
-        int nValue2 = 0;
-        int nValue3 = 0;
-        unsigned int dwTempColor = 0;
-        if (parm == 42 || parm == 53 || nPos == 32 && parm == 2)
-        {
-            nValue2 = BASE_GetItemAbility(item, parm);
-            nValue3 = BASE_GetItemAbilityNosanc(item, parm);
-            dwTempColor = BASE_GetOptionColor(nPos, parm, nValue3);
-        }
-        else
-        {
-            nValue2 = BASE_GetBonusItemAbility(item, parm);
-            nValue3 = BASE_GetBonusItemAbilityNosanc(item, parm);
-            dwTempColor = BASE_GetOptionColor(nPos, parm, nValue3);
-        }
+        const bool useTotal = parm == 42 || parm == 53 || (nPos == 32 && parm == 2);
+        const int value = useTotal ? BASE_GetItemAbilityNosanc(item, parm)
+            : BASE_GetBonusItemAbilityNosanc(item, parm);
+        if (!value)
+            continue;
 
-        if (dwMaxParm && (unsigned __int8)dwMaxParm == parm)
-        {
-            nMaxValue += nValue3;
-            dwColor = BASE_GetOptionColor(nPos, parm, nValue2);
-        }
-        else if (nValue3)
-        {
-            if (BASE_GetColorCount(dwColor) < BASE_GetColorCount(dwTempColor))
-            {
-                nMaxValue = nValue3;
-                dwMaxParm = parm;
-                dwColor = dwTempColor;
-            }
-        }
+        const auto color = BASE_GetOptionColor(nPos, parm, value);
+        if (BASE_GetColorCount(dwColor) < BASE_GetColorCount(color))
+            dwColor = color;
     }
 
     return dwColor;
@@ -292,7 +266,7 @@ unsigned int BASE_GetOptionColor(int nPos, unsigned int dwParam, int nValue)
         {
             if (nValue < 45)
                 return 0xFF99EE99;
-            else if (nValue < 45 || nValue > 54)
+            else if (nValue > 54)
                 return 0xFFFFAA00;
             else
                 return 0xFFFFFFAA;
@@ -301,7 +275,7 @@ unsigned int BASE_GetOptionColor(int nPos, unsigned int dwParam, int nValue)
         {
             if (nValue < 20)
                 return 0xFF99EE99;
-            else if (nValue < 20 || nValue > 24)
+            else if (nValue > 24)
                 return 0xFFFFAA00;
             else
                 return 0xFFFFFFAA;
@@ -310,7 +284,7 @@ unsigned int BASE_GetOptionColor(int nPos, unsigned int dwParam, int nValue)
         {
             if (nValue < 21)
                 return 0xFF99EE99;
-            else if (nValue < 21 || nValue > 24)
+            else if (nValue > 24)
                 return 0xFFFFAA00;
             else
                 return 0xFFFFFFAA;
@@ -319,7 +293,7 @@ unsigned int BASE_GetOptionColor(int nPos, unsigned int dwParam, int nValue)
         {
             if (nValue < 21)
                 return 0xFF99EE99;
-            else if (nValue < 21 || nValue > 24)
+            else if (nValue > 24)
                 return 0xFFFFAA00;
             else
                 return 0xFFFFFFAA;
@@ -333,7 +307,7 @@ unsigned int BASE_GetOptionColor(int nPos, unsigned int dwParam, int nValue)
         {
             if (nValue < 12)
                 return 0xFF99EE99;
-            else if (nValue < 12 || nValue > 14)
+            else if (nValue > 14)
                 return 0xFFFFAA00;
             else
                 return 0xFFFFFFAA;
@@ -352,7 +326,7 @@ unsigned int BASE_GetOptionColor(int nPos, unsigned int dwParam, int nValue)
     {
         if (nValue < 50)
             return 0xFF99EE99;
-        else if (nValue < 50 || nValue >= 60)
+        else if (nValue >= 60)
             return 0xFFFFAA00;
         else
             return 0xFFFFFFAA;
@@ -399,7 +373,7 @@ unsigned int BASE_GetOptionColor(int nPos, unsigned int dwParam, int nValue)
         {
             if (nValue < 24)
                 return 0xFF99EE99;
-            else if (nValue < 24 || nValue > 30)
+            else if (nValue > 30)
                 return 0xFFFFAA00;
             else
                 return 0xFFFFFFAA;

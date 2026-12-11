@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"wydgo/internal/data"
+	"wydgo/internal/model"
 	"wydgo/internal/wire"
 )
 
@@ -63,13 +64,23 @@ func TestPlayerChallengeAcceptsMenuInviteAndSettlesDuel(t *testing.T) {
 	challenger, _ := networkedTestPlayer(1, "Challenger", 2100, 2100)
 	target, _ := networkedTestPlayer(2, "Target", 2101, 2100)
 	observer, _ := networkedTestPlayer(3, "Observer", 147, 4046)
-	w := worldWithNetworkedPlayers(challenger, target, observer)
+	originViewer, _ := networkedTestPlayer(4, "OriginViewer", 2102, 2100)
+	w := worldWithNetworkedPlayers(challenger, target, observer, originViewer)
 	clock := newFakeClock(time.Date(2026, 11, 26, 18, 0, 0, 0, time.UTC))
 	w.clock = clock
 	var err error
 	w.terrain, err = data.LoadTerrain("../../data/world/maps/HeightMap.dat", "../../data/world/maps/AttributeMap.dat")
 	if err != nil {
 		t.Fatal(err)
+	}
+	challenger.Char.Equip[mountSlot] = model.Item{Index: model.MountBabyBase}
+	challenger.Char.Equip[mountSlot].SetMountHP(81)
+	w.syncCriaPet(challenger)
+	hatchling := w.findCriaPet(challenger.ID)
+	challenger.Char.Class, challenger.Char.LearnedSkill = 2, 1<<8
+	if hatchling == nil || !originViewer.hasVisible(hatchling.ID) ||
+		!w.castSummon(challenger, model.SkillDef{Index: 56, InstanceValue: 1}, 100) || len(w.summons) != 2 {
+		t.Fatal("fixture did not publish the hatchling and summon in the public world")
 	}
 	challenger.show(target.ID)
 	w.onPlayerChallenge(challenger.Session, wire.StandardParm2(wire.OpPlayerChallenge, challenger.ID, uint32(target.ID), 0))
@@ -86,6 +97,12 @@ func TestPlayerChallengeAcceptsMenuInviteAndSettlesDuel(t *testing.T) {
 		observer.hasVisible(target.ID) || w.challengeStepAllowed(target, 140, 4045) {
 		t.Fatal("challenge admission did not isolate combat, observers and movement")
 	}
+	if len(w.summons) != 1 || w.findCriaPet(challenger.ID) != hatchling || hatchling.HP != 81 ||
+		hatchling.InstanceID != challengeSpace || chebyshev(challenger.X, challenger.Y, hatchling.X, hatchling.Y) > summonFollowDistance ||
+		!challenger.hasVisible(hatchling.ID) || originViewer.hasVisible(hatchling.ID) || observer.hasVisible(hatchling.ID) ||
+		w.playerCanInteractWithMob(target, hatchling) {
+		t.Fatal("arena entry must carry the passive hatchling and dismiss the combat summon")
+	}
 	w.onPlayerChallenge(target.Session, wire.StandardParm2(wire.OpPlayerChallenge, target.ID, uint32(challenger.ID), 4))
 	if w.playerChallenge != match {
 		t.Fatal("repeated acceptance replaced the match")
@@ -97,6 +114,11 @@ func TestPlayerChallengeAcceptsMenuInviteAndSettlesDuel(t *testing.T) {
 	if w.playerChallenge != nil || challenger.X != 2100 || target.X != 2101 ||
 		challenger.Char.CP != cp || playerCurHP(target.Char) == 0 {
 		t.Fatal("duel did not return both characters alive without CP penalties")
+	}
+	if w.findCriaPet(challenger.ID) != hatchling || hatchling.HP != 81 || hatchling.InstanceID != "" ||
+		chebyshev(challenger.X, challenger.Y, hatchling.X, hatchling.Y) > summonFollowDistance ||
+		!challenger.hasVisible(hatchling.ID) || !originViewer.hasVisible(hatchling.ID) || observer.hasVisible(hatchling.ID) {
+		t.Fatal("arena exit did not return the same hatchling to the public world")
 	}
 }
 

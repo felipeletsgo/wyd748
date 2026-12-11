@@ -2,7 +2,6 @@
 #include "TMSelectServerScene.h"
 #include "TMGlobal.h"
 #include "DirShow.h"
-#include "TMHuman.h"
 #include "SControlContainer.h"
 #include "TMCamera.h"
 #include "TMGround.h"
@@ -29,40 +28,16 @@ TMSelectServerScene::TMSelectServerScene()
 	: TMScene()
 {
 	m_eSceneType = ESCENE_TYPE::ESCENE_SELECT_SERVER;
-	m_nTextIndex = -1;
-	m_nMaxGroup = 0;
-	m_dwStartCamTime = 0;
-	m_dwLoginTime = 0;
-	m_dwLastClickLoginBtnTime = 0;
-	m_cStartRun = 0;
-	m_nDemoType = 3;
-	m_bAdmit = 0;
-	m_bRemove = 0;
-	Game_grade = 0;
-	if (Game_grade)
-		GameGradeScene();
-
-	m_bAdmit = 1;
 	memset(m_HeightMapData, 0, sizeof(m_HeightMapData));
 
 	if (g_pApp->m_pBGMManager != nullptr)
 		g_pApp->m_pBGMManager->PlayMusic(0);
 
 	g_nBattleMaster = 0;
-	LastSendMsgTime = 0;
 }
 
 TMSelectServerScene::~TMSelectServerScene()
 {
-	for (int nPerson = 0; nPerson < 50; ++nPerson)
-	{
-		if (m_pCheckHumanList[nPerson] != nullptr)
-		{
-			m_pCheckHumanList[nPerson]->DelayDelete();
-			g_pObjectManager->DeleteObject(m_pCheckHumanList[nPerson]);
-			m_pCheckHumanList[nPerson] = nullptr;
-		}
-	}
 	if (g_pSoundManager != nullptr)
 	{
 		if (g_pSoundManager->GetSoundData(102) != nullptr &&
@@ -71,7 +46,6 @@ TMSelectServerScene::~TMSelectServerScene()
 			g_pSoundManager->GetSoundData(102)->Stop();
 		}
 	}
-	Game_grade = 0;
 }
 
 int TMSelectServerScene::InitializeScene()
@@ -111,8 +85,6 @@ int TMSelectServerScene::InitializeScene()
 		}
 	}
 
-	_SYSTEMTIME time{};
-	GetLocalTime(&time);
 	g_pCursor->SetVisible(0);
 	g_pDevice->m_dwClearColor = 0;
 
@@ -132,8 +104,8 @@ int TMSelectServerScene::InitializeScene()
 	m_pLogoPanels[0] = static_cast<SPanel*>(m_pControlContainer->FindControl(TMP_LOGO_PANEL1));
 	m_pLogoPanels[1] = static_cast<SPanel*>(m_pControlContainer->FindControl(TMP_LOGO_PANEL2));
 
-	m_pLogoPanels[0]->SetVisible(Game_grade == 0);
-	m_pLogoPanels[1]->SetVisible(Game_grade == 0);
+	m_pLogoPanels[0]->SetVisible(1);
+	m_pLogoPanels[1]->SetVisible(1);
 
 	m_pSelServerText = static_cast<SText*>(m_pControlContainer->FindControl(TMT_SEL_SERVER_TEXT));
 	m_pSelChannelText = static_cast<SText*>(m_pControlContainer->FindControl(TMT_SEL_CHANNEL_TEXT));
@@ -167,10 +139,11 @@ int TMSelectServerScene::InitializeScene()
 		float fWidthRatio = RenderDevice::m_fWidthRatio;
 		float fHeightRatio = RenderDevice::m_fHeightRatio;
 
-		m_pLogoPanels[0]->SetRealPos(400 * fWidthRatio, 10.0f * fHeightRatio);
-		m_pLogoPanels[1]->SetRealPos(400 * fWidthRatio, 10.0f * fHeightRatio);
 		m_pLogoPanels[0]->SetRealSize(256 * fWidthRatio, 256.0f * fHeightRatio);
 		m_pLogoPanels[1]->SetRealSize(256 * fWidthRatio, 256.0f * fHeightRatio);
+		const float centerX = static_cast<float>(g_pDevice->m_dwScreenWidth) * 0.5f;
+		m_pLogoPanels[0]->SetRealPos(centerX - m_pLogoPanels[0]->m_nWidth, 10.0f * fHeightRatio);
+		m_pLogoPanels[1]->SetRealPos(centerX, 10.0f * fHeightRatio);
 	}
 	else
 	{
@@ -189,7 +162,7 @@ int TMSelectServerScene::InitializeScene()
 	m_pEditID = static_cast<SEditableText*>(m_pControlContainer->FindControl(E_LOGIN_ID));
 	m_pEditPW = static_cast<SEditableText*>(m_pControlContainer->FindControl(E_LOGIN_PASSWORD));
 
-	g_nServerGroupNum = m_nTextIndex + 1;
+	g_nServerGroupNum = 0;
 	g_pObjectManager->m_cCharacterSlot = -1;
 	g_pObjectManager->m_cSelectShortSkill = 0;
 
@@ -234,63 +207,15 @@ int TMSelectServerScene::InitializeScene()
 
 	memset(m_HeightMapData, 0, sizeof m_HeightMapData);
 
-	char szMapPath[128]{ 0 };
-	char szDataPath[128]{ 0 };
-	memset(szMapPath, 0, sizeof szMapPath);
-	memset(szDataPath, 0, sizeof szDataPath);
-
-	 
-
-	sprintf_s(szMapPath, "Env\\Character.trn");
-	sprintf_s(szDataPath, "Env\\Character.dat");
-	m_nDemoType = 2;//3 for the castle
-	if (m_nDemoType)
-	{ 
-		switch (m_nDemoType)
-		{
-		case 1:
-			sprintf_s(szMapPath, "Env\\Character.trn");
-			sprintf_s(szDataPath, "Env\\Character.dat");
-
-			g_HeightPosX = 2048;
-			g_HeightPosY = 2048;
-			break; 
-		case 2:
-			sprintf_s(szMapPath, "Env\\Field1616.trn");
-			sprintf_s(szDataPath, "Env\\Field1616.dat");
-
-			g_HeightPosX = 896;
-			g_HeightPosY = 1536;
-			break;
-		case 3:
-			sprintf_s(szMapPath, "Env\\Field2922.trn");
-			sprintf_s(szDataPath, "Env\\Field2922.dat");
-
-			g_HeightPosX = 3584;
-			g_HeightPosY = 2684;
-			break;
-		}
-	}
-	else
-	{
-		sprintf_s(szMapPath, "Env\\Field1616.trn");
-		sprintf_s(szDataPath, "Env\\Field1616.dat");
-
-		g_HeightPosX = 896;
-		g_HeightPosY = 1536;
-		/*sprintf_s(szMapPath, "Env\\Field2723.trn");
-		sprintf_s(szDataPath, "Env\\Field2723.dat");
-		g_HeightPosX = 3328;
-		g_HeightPosY = 2816;*/
-	}
+	constexpr char szMapPath[] = "Env\\Field1616.trn";
+	constexpr char szDataPath[] = "Env\\Field1616.dat";
+	g_HeightPosX = 896;
+	g_HeightPosY = 1536;
 
 	auto ground = std::make_unique<TMGround>();
 
 	if (!ground->LoadTileMap(szMapPath))
 	{
-		if (m_bCriticalError)
-			LogMsgCriticalError(14, 0, 0, 0, 0);
-
 		m_bCriticalError = 1;
 		return 0;
 	}
@@ -312,8 +237,7 @@ int TMSelectServerScene::InitializeScene()
 		m_pObjectContainerList[0] = objects.release();
 		m_pGroundList[0] = ground.release();
 
-		if (m_nDemoType == 2)
-			GroundNewAttach(EDirection::EDIR_RIGHT);
+		GroundNewAttach(EDirection::EDIR_RIGHT);
 
 		m_pSun = new TMSun();
 		m_pSun->InitObject();
@@ -323,11 +247,10 @@ int TMSelectServerScene::InitializeScene()
 		m_pSky = new TMSky();
 		AddChild(m_pSky);
 
-		memset(&time, 0, sizeof time);
-		GetLocalTime(&time);
+		SYSTEMTIME weatherDate{};
+		GetLocalTime(&weatherDate);
 
-		g_nSelServerWeather = time.wDay % 4;
-		//m_pSky->SetWeatherState(time.wDay % 4);
+		g_nSelServerWeather = weatherDate.wDay % 4;
 		m_pSky->SetWeatherState(1);
 
 
@@ -341,20 +264,14 @@ int TMSelectServerScene::InitializeScene()
 
 		//m_pSnow->m_bVisible = g_nSelServerWeather == 2;
 		m_pSnow->m_bVisible = 0;
-		memset(m_pCheckHumanList, 0, sizeof m_pCheckHumanList);
 
 		g_pObjectManager->m_pCamera->m_vecCamPos = TMVector2(2112.55f, 2088.0f);
 		g_pObjectManager->m_pCamera->m_fHorizonAngle = 4.71f;
 		g_pObjectManager->m_pCamera->m_fVerticalAngle = 0.26f;
 
 
-
-		if (!Game_grade)
-		{
-			ResetDemoPlayer();
-			CamAction();
-		}
-
+		ReadCameraPos("UI\\DemoCamAction4");
+		m_dwStartCamTime = g_pTimerManager->GetServerTime();
 
 		return 1;
 	}
@@ -455,7 +372,7 @@ ExtractedFlow TMSelectServerScene::OnServerGroupList(unsigned int idwEvent, int 
 	if (selectedGroup < 0 || selectedGroup >= MAX_SERVERGROUP)
 		{ extractedResult = 1; return ExtractedFlow::Return; }
 
-	const bool featured = m_bAdmit == 1 && selectedGroup == m_nAdmitGroup;
+	const bool featured = selectedGroup == m_nAdmitGroup;
 	_SYSTEMTIME time{};
 	GetLocalTime(&time);
 	m_pMessagePanel->SetVisible(0, 1);
@@ -488,7 +405,7 @@ ExtractedFlow TMSelectServerScene::OnServerGroupList(unsigned int idwEvent, int 
 		char label[128]{};
 		if (!CopyServerEndpointAt(endpoint, g_pServerList, group, channel))
 		{
-			if (m_bAdmit == 1 && slot < m_nMaxGroup)
+			if (slot < m_nMaxGroup)
 			{
 				sprintf_s(label, "%s", g_pMessageStringTable[70]);
 				m_pNServerList->AddItem(new SListBoxServerItem(6, label, 0xFFFFFFFF, 0.0f, 0.0f,
@@ -516,7 +433,7 @@ ExtractedFlow TMSelectServerScene::OnServerGroupList(unsigned int idwEvent, int 
 		const int castle = !featured && status.Week() == 1
 			? channel % 2 == ((day - 1) / 7 + 1) % 2
 			: IsCastle(channel - 1);
-		const int texture = m_bAdmit == 1 && (featured || dailyChannel == channel) ? -2 : -1;
+		const int texture = (featured || dailyChannel == channel) ? -2 : -1;
 		m_pNServerList->AddItem(new SListBoxServerItem(texture, label, 0xFFFFFFFF, 0.0f, 0.0f,
 			static_cast<float>(g_nChannelWidth), 16.0f, count, castle, 0, {group, channel}));
 	}
@@ -544,7 +461,6 @@ int TMSelectServerScene::OnServerSelectOk(const int& nMaxGroupN)
 	const auto [nServerGroupIndex, nServerIndex] = row->m_destination;
 	g_pObjectManager->m_nServerGroupIndex = nServerGroupIndex;
 	g_pObjectManager->m_nServerIndex = nServerIndex;
-	printf("Server endpoint: \"%s\"\n", g_pApp->m_szServerIP);
 
 	m_pNServerSelect->SetVisible(0);
 	for (int i = 0; i < 3; ++i)
@@ -554,7 +470,6 @@ int TMSelectServerScene::OnServerSelectOk(const int& nMaxGroupN)
 	m_pControlContainer->SetFocusedControl(m_pEditID);
 	m_cLogin = 1;
 	m_dwLoginTime = g_pTimerManager->GetServerTime();
-	CheckPKNonePK(nServerIndex);
 
 	return 1;
 
@@ -751,8 +666,7 @@ int TMSelectServerScene::OnPacketEvent(unsigned int dwCode, char* buf)
 		if (!m_loginAttempt.Pending() || packet->Type != 0x101)
 			return 1;
 		m_loginAttempt.Resolve();
-		if (packet->Type == 0x101)
-			m_pLoginPanel->SetVisible(1);
+		m_pLoginPanel->SetVisible(1);
 
 		if (!m_pLoginBtns[0]->m_bEnable)
 			m_pLoginBtns[0]->SetEnable(1);
@@ -803,13 +717,6 @@ int TMSelectServerScene::OnPacketEvent(unsigned int dwCode, char* buf)
 		m_pLoginPanel->SetVisible(1);
 		return 1;
 	}
-	else
-	{
-		if (packet->Type == 0xADA)
-			g_pObjectManager->m_bPlayTime = *(DWORD*)&buf[12];
-
-		return 0;
-	}
 
 	return 0;
 }
@@ -842,9 +749,6 @@ int TMSelectServerScene::FrameMove(unsigned int dwServerTime)
 	if (g_pDevice->m_bLoadMeshManager == 1)
 		g_pCursor->SetVisible(1);
 
-	if (Game_grade && !FrameMoveGameGrade(dwServerTime))
-		return 0;
-
 	if (m_cLogin == 0)
 	{
 		SetAlphaServer(m_dwStartCamTime, dwServerTime, 12000, 0);
@@ -858,80 +762,6 @@ int TMSelectServerScene::FrameMove(unsigned int dwServerTime)
 		SetAlphaServer(m_dwLoginTime, dwServerTime, 1000, 0);
 	}
 
-	for (int nPerson = 0; nPerson < 50; ++nPerson)
-	{
-		if (m_pCheckHumanList[nPerson])
-		{
-			m_pCheckHumanList[nPerson]->m_fWantHeight = -4.0f;
-		}
-	}
-
-
-
-	if ((int)(dwServerTime - m_dwStartCamTime) > 5000 && !m_cStartRun)
-	{
-		if (!m_nDemoType)
-		{
-			MoveHuman(0);
-
-			m_cStartRun = 1;
-		}
-		else if (m_nDemoType == 1)
-		{
-			/*for (int i = 0; i < 50; ++i)
-				MoveHuman(i);*/
-
-				/*if (g_pSoundManager)
-				{
-					auto sound = g_pSoundManager->GetSoundData(2);
-					if (sound && !sound->IsSoundPlaying())
-						sound->Play();
-				}*/
-
-			m_cStartRun = 1;
-		}
-	}
-	if ((int)(dwServerTime - m_dwStartCamTime) > 7000 && m_cStartRun == 1)
-	{
-		if (!m_nDemoType)
-		{
-			MoveHuman(1);
-			m_cStartRun = 2;
-		}
-		else if (m_nDemoType == 1)
-		{
-			/*if (g_pSoundManager)
-			{
-				auto sound = g_pSoundManager->GetSoundData(1);
-				if (sound && !sound->IsSoundPlaying())
-					sound->Play();
-			}*/
-
-			m_cStartRun = 2;
-		}
-	}
-
-	if (m_nDemoType == 1 && (int)(dwServerTime - m_dwStartCamTime) > 14000 && !m_bRemove)
-	{
-		RemoveHuman();
-		m_bRemove = 1;
-	}
-
-	if (m_nDemoType == 3 && (int)(dwServerTime - m_dwStartCamTime) > 12000 && !m_cStartRun)
-	{
-		if (m_pCheckHumanList[0])
-			m_pCheckHumanList[0]->SetAnimation(ECHAR_MOTION::ECMOTION_LEVELUP, 0);
-
-		m_cStartRun = 1;
-	}
-	if (m_nDemoType == 3 && (int)(dwServerTime - m_dwStartCamTime) > 20000 && m_cStartRun == 1)
-	{
-		if (m_pCheckHumanList[0])
-			m_pCheckHumanList[0]->SetAnimation(ECHAR_MOTION::ECMOTION_LEVELUP, 0);
-
-		m_cStartRun = 2;
-	}
-
 	if (!m_loginAttempt.Pending() && scene_countdown::IsPast(dwServerTime, m_dwStartCamTime, 6000))
 	{
 		auto pEditPassword = m_pEditPW;
@@ -940,232 +770,6 @@ int TMSelectServerScene::FrameMove(unsigned int dwServerTime)
 	}
 
 	return 1;
-}
-
-void TMSelectServerScene::ResetDemoPlayer()
-{
-	for (int nPerson = 0; nPerson < 50; ++nPerson)
-	{
-		if (m_pCheckHumanList[nPerson])
-		{
-			m_pCheckHumanList[nPerson]->DelayDelete();
-			g_pObjectManager->DeleteObject(m_pCheckHumanList[nPerson]);
-			m_pCheckHumanList[nPerson] = nullptr;
-		}
-	}
-
-	memset(&m_stDemoHuman, 0, sizeof(m_stDemoHuman));
-
-	FILE* fp = nullptr;
-	/*if (m_nDemoType)
-	{
-		switch (m_nDemoType)
-		{
-		case 1:
-			fopen_s(&fp, "UI\\demo2.bin", "rb");
-			break;
-		case 2:
-			fopen_s(&fp, "UI\\demo3.bin", "rb");
-			break;
-		case 3:
-			fopen_s(&fp, "UI\\demo4.bin", "rb");
-			break;
-		}
-	}
-	else
-	{
-		fopen_s(&fp, "UI\\demo.bin", "rb");
-	}*/
-
-	if (fp != nullptr)
-	{
-		for (int i = 0; i < 50; ++i)
-		{
-			m_stDemoHuman[i].Mantua = 0;
-			int ret = fread(&m_stDemoHuman[i], 1, sizeof(m_stDemoHuman[i]), fp);
-			if (!ret)
-				break;
-
-			HUMAN_LOOKINFO stHumanLook{};
-			SANC_INFO stSancInfo{};
-
-			short sFace = m_stDemoHuman[i].nFace;
-			stHumanLook.FaceMesh = g_pItemList[m_stDemoHuman[i].nFace].nIndexMesh;
-			stHumanLook.FaceSkin = g_pItemList[m_stDemoHuman[i].nFace].nIndexTexture;
-			stHumanLook.HelmMesh = g_pItemList[m_stDemoHuman[i].Helm].nIndexMesh;
-			stHumanLook.HelmSkin = g_pItemList[m_stDemoHuman[i].Helm].nIndexTexture;
-			stHumanLook.CoatMesh = g_pItemList[m_stDemoHuman[i].Body].nIndexMesh;
-			stHumanLook.CoatSkin = g_pItemList[m_stDemoHuman[i].Body].nIndexTexture;
-			stHumanLook.PantsMesh = g_pItemList[m_stDemoHuman[i].Body].nIndexMesh;
-			stHumanLook.PantsSkin = g_pItemList[m_stDemoHuman[i].Body].nIndexTexture;
-			stHumanLook.GlovesMesh = g_pItemList[m_stDemoHuman[i].Body].nIndexMesh;
-			stHumanLook.GlovesSkin = g_pItemList[m_stDemoHuman[i].Body].nIndexTexture;
-			stHumanLook.BootsMesh = g_pItemList[m_stDemoHuman[i].Body].nIndexMesh;
-			stHumanLook.BootsSkin = g_pItemList[m_stDemoHuman[i].Body].nIndexTexture;
-			stHumanLook.RightMesh = g_pItemList[m_stDemoHuman[i].Right].nIndexMesh;
-			stHumanLook.RightSkin = g_pItemList[m_stDemoHuman[i].Right].nIndexTexture;
-			stHumanLook.LeftMesh = g_pItemList[m_stDemoHuman[i].Left].nIndexMesh;
-			stHumanLook.LeftSkin = g_pItemList[m_stDemoHuman[i].Left].nIndexTexture;
-			stSancInfo.Sanc7 = m_stDemoHuman[i].nSanc;
-			stSancInfo.Sanc6 = stSancInfo.Sanc7;
-			stSancInfo.Sanc5 = stSancInfo.Sanc7;
-			stSancInfo.Sanc4 = stSancInfo.Sanc7;
-			stSancInfo.Sanc3 = stSancInfo.Sanc7;
-			stSancInfo.Sanc2 = stSancInfo.Sanc7;
-			stSancInfo.Legend7 = static_cast<char>(g_pItemList[m_stDemoHuman[i].Body].nGrade);
-			stSancInfo.Legend6 = stSancInfo.Legend7;
-			stSancInfo.Legend5 = stSancInfo.Legend7;
-			stSancInfo.Legend4 = stSancInfo.Legend7;
-			stSancInfo.Legend3 = stSancInfo.Legend7;
-			stSancInfo.Legend2 = stSancInfo.Legend7;
-
-			if (m_stDemoHuman[i].Body == m_stDemoHuman[i].Helm)
-			{
-				stSancInfo.Sanc1 = stSancInfo.Sanc2;
-				stSancInfo.Legend1 = stSancInfo.Legend2;
-			}
-
-			if (ret == -1)
-				break;
-
-			m_pCheckHumanList[i] = new TMHuman(this);
-			m_pCheckHumanList[i]->m_stScore.CurHP = 1;
-			m_pCheckHumanList[i]->m_dwID = 10000;
-
-			sprintf(m_pCheckHumanList[i]->m_szName, "person%d", i);
-
-			if (m_stDemoHuman[i].nMount >= 2360 && m_stDemoHuman[i].nMount < 2390
-				|| m_stDemoHuman[i].nMount >= 2960 && m_stDemoHuman[i].nMount < 3000)
-			{
-				m_pCheckHumanList[i]->m_cMount = 1;
-				int sIndex = m_stDemoHuman[i].nMount - 2045;
-
-				STRUCT_ITEM item{};
-				item.sIndex = sIndex;
-				m_pCheckHumanList[i]->m_sMountIndex = sIndex - 315;
-				int nClass = BASE_GetItemAbility(&item, 18);
-				m_pCheckHumanList[i]->m_nMountSkinMeshType = BASE_DefineSkinMeshType(nClass);
-				m_pCheckHumanList[i]->m_stMountLook.Mesh0 = g_pItemList[sIndex].nIndexMesh;
-				m_pCheckHumanList[i]->m_stMountLook.Mesh1 = m_pCheckHumanList[i]->m_stMountLook.Mesh0;
-				m_pCheckHumanList[i]->m_stMountLook.Skin0 = g_pItemList[sIndex].nIndexTexture;
-				m_pCheckHumanList[i]->m_stMountLook.Skin1 = m_pCheckHumanList[i]->m_stMountLook.Skin0;
-
-				if (sIndex >= 321 && sIndex <= 325)
-				{
-					m_pCheckHumanList[i]->m_stMountLook.Mesh2 = sIndex - 320;
-					m_pCheckHumanList[i]->m_stMountSanc.Sanc0 = 0;
-					m_pCheckHumanList[i]->m_stMountSanc.Sanc1 = 0;
-					m_pCheckHumanList[i]->m_stMountSanc.Sanc2 = 0;
-				}
-				else if (sIndex >= 326 && sIndex <= 330)
-				{
-					m_pCheckHumanList[i]->m_stMountLook.Mesh2 = sIndex - 325;
-					m_pCheckHumanList[i]->m_stMountSanc.Sanc0 = 0;
-					m_pCheckHumanList[i]->m_stMountSanc.Sanc1 = 0;
-					m_pCheckHumanList[i]->m_stMountSanc.Sanc2 = 0;
-				}
-				else
-				{
-					m_pCheckHumanList[i]->m_stMountLook.Mesh2 = 0;
-					m_pCheckHumanList[i]->m_stMountSanc.Sanc2 = 0;
-					m_pCheckHumanList[i]->m_stMountSanc.Sanc0 = 0;
-					m_pCheckHumanList[i]->m_stMountSanc.Sanc1 = 0;
-				}
-
-				m_pCheckHumanList[i]->m_fMountScale = BASE_GetMountScale(
-					m_pCheckHumanList[i]->m_nMountSkinMeshType,
-					m_pCheckHumanList[i]->m_stMountLook.Mesh0);
-
-				if (sIndex == 333)
-					m_pCheckHumanList[i]->m_fMountScale = 1.1f;
-			}
-
-			memcpy(&m_pCheckHumanList[i]->m_stLookInfo, &stHumanLook, sizeof(m_pCheckHumanList[i]->m_stLookInfo));
-			memcpy(&m_pCheckHumanList[i]->m_stSancInfo, &stSancInfo, sizeof(m_pCheckHumanList[i]->m_stSancInfo));
-
-			if (m_stDemoHuman[i].Mantua > 0)
-			{
-				m_pCheckHumanList[i]->m_cMantua = 1;
-				m_pCheckHumanList[i]->m_wMantuaSkin = g_pItemList[m_stDemoHuman[i].Mantua].nIndexTexture;
-				m_pCheckHumanList[i]->m_ucMantuaSanc = m_stDemoHuman[i].nSanc;
-				m_pCheckHumanList[i]->m_ucMantuaLegend = static_cast<char>(g_pItemList[m_stDemoHuman[i].Mantua].nGrade);
-			}
-
-			m_vecMoveToPos[i].x = (int)m_stDemoHuman[i].fTX;
-			m_vecMoveToPos[i].y = (int)m_stDemoHuman[i].fTY;
-			m_pCheckHumanList[i]->m_cClone = 1;
-
-			m_pCheckHumanList[i]->SetRace(sFace);
-			m_pCheckHumanList[i]->InitObject();
-			m_pCheckHumanList[i]->CheckWeapon(m_stDemoHuman[i].Left, m_stDemoHuman[i].Right);
-			m_pCheckHumanList[i]->InitAngle(0.0f, ((float)m_stDemoHuman[i].nAngle * 6.2831855f) / 360.0f, 0.0f);
-			m_pCheckHumanList[i]->InitPosition(m_stDemoHuman[i].fX, 0.0f, m_stDemoHuman[i].fY);
-
-			m_pCheckHumanList[i]->m_fMaxSpeed = (float)m_stDemoHuman[i].nSpeed;
-			m_pCheckHumanList[i]->m_bParty = 1;
-
-			m_pHumanContainer->AddChild(m_pCheckHumanList[i]);
-		}
-
-		fclose(fp);
-	}
-
-	for (int nPerson = 0; nPerson < 50; ++nPerson)
-	{
-		if (m_pCheckHumanList[nPerson])
-		{
-			m_pCheckHumanList[nPerson]->m_bVisible = 1;
-			m_pCheckHumanList[nPerson]->FrameMove(0);
-			m_pCheckHumanList[nPerson]->Render();
-		}
-	}
-}
-
-void TMSelectServerScene::CamAction()
-{
-	m_dwStartCamTime = g_pTimerManager->GetServerTime();
-	ReadCameraPos((char*)"UI\\DemoCamAction4");
-	m_dwStartCamTime = g_pTimerManager->GetServerTime();
-	//m_sPlayDemo = 1;
-}
-
-void TMSelectServerScene::MoveHuman(int nIndex)
-{
-	if (nIndex < 0)
-	{
-		for (int nPerson = 0; nPerson < 50; ++nPerson)
-		{
-			if (m_pCheckHumanList[nPerson])
-			{
-				m_pCheckHumanList[nPerson]->GetRoute(m_vecMoveToPos[nPerson], 32, 0);
-			}
-		}
-	}
-	else if (m_pCheckHumanList[nIndex])
-		m_pCheckHumanList[nIndex]->GetRoute(m_vecMoveToPos[nIndex], 32, 0);
-}
-
-void TMSelectServerScene::RemoveHuman()
-{
-	for (int nPerson = 0; nPerson < 18; ++nPerson)
-	{
-		if (m_pCheckHumanList[nPerson])
-		{
-			m_pCheckHumanList[nPerson]->DelayDelete();
-			g_pObjectManager->DeleteObject(m_pCheckHumanList[nPerson]);
-			m_pCheckHumanList[nPerson] = 0;
-		}
-	}
-
-	for (int nPerson = 26; nPerson < 40; ++nPerson)
-	{
-		if (m_pCheckHumanList[nPerson])
-		{
-			m_pCheckHumanList[nPerson]->DelayDelete();
-			g_pObjectManager->DeleteObject(m_pCheckHumanList[nPerson]);
-			m_pCheckHumanList[nPerson] = 0;
-		}
-	}
 }
 
 void TMSelectServerScene::SetAlphaServer(unsigned int dwStartTime, unsigned int dwServerTime, unsigned int dwTerm, int bFade)
@@ -1187,11 +791,7 @@ void TMSelectServerScene::SetAlphaServer(unsigned int dwStartTime, unsigned int 
 	}
 	else if (dwServerTime - dwStartTime >= dwTerm)
 	{
-		for (int i = 0; i < 2; ++i)
-		{
-			if (m_pLogoPanels[i])
-				m_pLogoPanels[i]->m_GCPanel.dwColor = 0x1010101;
-		}
+		m_pNServerSelect->m_GCPanel.dwColor = dwOn;
 		for (SPanel* panel : m_pGroupPanel)
 		{
 			if (panel)
@@ -1218,11 +818,6 @@ void TMSelectServerScene::SetAlphaServer(unsigned int dwStartTime, unsigned int 
 		if (dwAlphaa > 255)
 			dwAlphaa = 255;
 
-		for (int i = 0; i < 2; ++i)
-		{
-			if (m_pGroupPanel[i])
-				m_pGroupPanel[i]->m_GCPanel.dwColor = 0x01010101;
-		}
 		for (int l = 0; l < 10; ++l)
 		{
 			if (m_pGroupPanel[l])
@@ -1237,35 +832,32 @@ void TMSelectServerScene::SetAlphaServer(unsigned int dwStartTime, unsigned int 
 
 void TMSelectServerScene::SetAlphaLogin(unsigned int dwStartTime, unsigned int dwServerTime, unsigned int dwTerm, int bFade)
 {
-	int dwOff = 0;
-	if (bFade == 1)
-		dwOff = -1;
+	const unsigned int elapsed = dwServerTime - dwStartTime;
+	constexpr unsigned int captionBackground = 0x01010101u;
+	unsigned int panelColor = bFade == 1 ? 0xFFFFFFFFu : 0u;
+	unsigned int buttonColor = panelColor;
 
-	if (!dwStartTime)
+	if (dwStartTime && elapsed >= dwTerm)
 	{
-		for (int i = 0; i < 2; ++i)
-		{
-			if (m_pLoginBtns[i])
-				m_pLoginBtns[i]->m_GCPanel.dwColor = dwOff;
-		}
-
-		m_pLoginPanel->m_GCPanel.dwColor = dwOff;
+		panelColor = bFade == 1 ? 0u : 0xFFFFFFFFu;
+		// The login artwork supplies the button frames behind these captions.
+		buttonColor = bFade == 1 ? 0u : captionBackground;
 	}
-	else if (dwServerTime - dwStartTime < dwTerm)
+	else if (dwStartTime)
 	{
-		float fAlpha = (dwServerTime - dwStartTime) / static_cast<float>(dwTerm);
+		float fAlpha = elapsed / static_cast<float>(dwTerm);
 
 		if (bFade == 1)
 			fAlpha = 1.0f - fAlpha;
 
-		for (int i = 0; i < 2; ++i)
-		{
-			if (m_pLoginBtns[i])
-				m_pLoginBtns[i]->m_GCPanel.dwColor = 0x1010101;
-		}
-
-		m_pLoginPanel->m_GCPanel.dwColor = ((int)(fAlpha * 255.0f) << 24) | 0x0FFFFFF;
+		panelColor = (static_cast<unsigned int>(fAlpha * 255.0f) << 24) | 0x00FFFFFFu;
+		buttonColor = captionBackground;
 	}
+
+	for (int i = 0; i < 2; ++i)
+		if (m_pLoginBtns[i])
+			m_pLoginBtns[i]->m_GCPanel.dwColor = buttonColor;
+	m_pLoginPanel->m_GCPanel.dwColor = panelColor;
 }
 
 void TMSelectServerScene::InitializeUI()
@@ -1300,16 +892,11 @@ void TMSelectServerScene::InitializeUI()
 	m_pNServerSelect->SetPos(((float)g_pDevice->m_dwScreenWidth - m_pNServerSelect->m_nWidth) * 0.5f,
 		((float)g_pDevice->m_dwScreenHeight - m_pNServerSelect->m_nHeight) * 0.5f);
 
-	_SYSTEMTIME time{};
-	GetLocalTime(&time);
-
 	if (m_pNServerGroupList)
 	{
 		m_nMaxGroup = LastConfiguredServerGroup(g_pServerList);
 
-		int local20 = (time.wDay & 0xFFFF) % 10;
-		if (local20 == 0)
-			local20 = 10;
+		// Update the shared clock before building the group list.
 		g_pTimerManager->GetServerTime();
 
 		// The helper already returns the zero-based physical group.
@@ -1382,70 +969,4 @@ void TMSelectServerScene::InitializeUI()
 		m_pNServerList->m_nPosX += 11.0f;
 		m_pNServerList->m_nPosY += 27.0f;
 	}
-}
-
-int TMSelectServerScene::FrameMoveGameGrade(unsigned int dwServerTime)
-{
-	if (dwServerTime >= m_dGameGradePrintSaveTime + m_dGameGradePrintTime)
-	{
-		if (m_bGameGradePlay && (!m_pNServerSelect->IsVisible() || dwServerTime > m_dGameGradePrintSaveTime + m_dGameGradePrintTime))
-		{
-			ResetDemoPlayer();
-			CamAction();
-
-			m_bGameGradePlay = 0;
-			m_pNServerSelect->SetVisible(1);
-		}
-
-		m_GameGrade->SetVisible(0);
-		m_pLogoPanels[0]->SetVisible(1);
-		m_pLogoPanels[1]->SetVisible(1);
-		return 1;
-	}
-
-	m_pLogoPanels[0]->SetVisible(0);
-	m_pLogoPanels[1]->SetVisible(0);
-	m_pNServerSelect->SetVisible(0);
-	m_GameGrade->SetVisible(1);
-	return 0;
-}
-
-void TMSelectServerScene::GameGradeScene()
-{
-	float size = 1.0f;
-	if (g_pApp->m_dwScreenWidth <= 1024)
-	{
-		switch (g_pApp->m_dwScreenWidth)
-		{
-		case 1024u:
-			size = 0.79f;
-			break;
-		case 640u:
-			size = 1.25f;
-			break;
-		case 0x320u:
-			size = 1.0f;
-			break;
-		}
-	}
-	else if (g_pApp->m_dwScreenWidth == 1280)
-		size = 0.63f;
-	else if (g_pApp->m_dwScreenWidth == 1600)
-		size = 0.5f;
-
-	m_GameGrade = new SPanel(553, 0.0f, 0.0f, (float)g_pApp->m_dwScreenWidth * size, (float)g_pApp->m_dwScreenHeight * size, 0x77777777u, RENDERCTRLTYPE::RENDER_IMAGE_STRETCH);
-	m_GameGrade->SetControlID(4623u);
-	m_GameGrade->SetPos(0, 0);
-
-	if (m_pControlContainer)
-		m_GameGrade->SetEventListener(m_pControlContainer);
-	else
-		m_GameGrade->SetEventListener(nullptr);
-
-	m_pControlContainer->AddItem(m_GameGrade);
-
-	m_GameGrade->SetVisible(1);
-	m_dGameGradePrintTime = 0;
-	m_bGameGradePlay = 1;
-	m_dGameGradePrintSaveTime = g_pTimerManager->GetServerTime();
 }

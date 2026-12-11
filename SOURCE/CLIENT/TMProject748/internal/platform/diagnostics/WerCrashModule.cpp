@@ -3,6 +3,20 @@
 #pragma comment(lib, "dbghelp.lib")
 
 namespace {
+constexpr unsigned int DumpNameLimit = 32;
+
+bool IsNameCollision(DWORD error)
+{
+    return error == ERROR_FILE_EXISTS || error == ERROR_ALREADY_EXISTS;
+}
+
+bool FormatDumpPath(wchar_t (&path)[MAX_PATH], const wchar_t* directory, DWORD pid, DWORD tid, unsigned int attempt)
+{
+    if (attempt == 0)
+        return _snwprintf_s(path, _TRUNCATE, L"%s\\client-fastfail-p%lu-t%lu.dmp", directory, pid, tid) >= 0;
+    return _snwprintf_s(path, _TRUNCATE, L"%s\\client-fastfail-p%lu-t%lu-%u.dmp", directory, pid, tid, attempt) >= 0;
+}
+
 void Capture(void* remoteContext, const WER_RUNTIME_EXCEPTION_INFORMATION& info)
 {
     wyd_wer::Context context{};
@@ -12,11 +26,21 @@ void Capture(void* remoteContext, const WER_RUNTIME_EXCEPTION_INFORMATION& info)
         context.directory[MAX_PATH - 1] != L'\0' || !context.directory[0]) return;
     const DWORD pid = GetProcessId(info.hProcess), tid = GetThreadId(info.hThread);
     wchar_t path[MAX_PATH]{}, partial[MAX_PATH]{}, logPath[MAX_PATH]{};
-    if (_snwprintf_s(path, _TRUNCATE, L"%s\\client-fastfail-p%lu-t%lu.dmp", context.directory, pid, tid) < 0 ||
-        _snwprintf_s(partial, _TRUNCATE, L"%s.partial", path) < 0 ||
-        _snwprintf_s(logPath, _TRUNCATE, L"%s\\wer-crash.log", context.directory) < 0) return;
-    HANDLE file = CreateFileW(partial, GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
-    DWORD error = file == INVALID_HANDLE_VALUE ? GetLastError() : ERROR_SUCCESS;
+    if (_snwprintf_s(logPath, _TRUNCATE, L"%s\\wer-crash.log", context.directory) < 0) return;
+    unsigned int attempt = 0;
+    HANDLE file = INVALID_HANDLE_VALUE;
+    DWORD error = ERROR_SUCCESS;
+    for (; attempt < DumpNameLimit; ++attempt) {
+        if (!FormatDumpPath(path, context.directory, pid, tid, attempt) ||
+            _snwprintf_s(partial, _TRUNCATE, L"%s.partial", path) < 0) {
+            error = ERROR_FILENAME_EXCED_RANGE;
+            break;
+        }
+        file = CreateFileW(partial, GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (file != INVALID_HANDLE_VALUE) break;
+        error = GetLastError();
+        if (!IsNameCollision(error)) break;
+    }
     bool written = false;
     if (file != INVALID_HANDLE_VALUE) {
         EXCEPTION_RECORD record = info.exceptionRecord;
@@ -29,7 +53,23 @@ void Capture(void* remoteContext, const WER_RUNTIME_EXCEPTION_INFORMATION& info)
         if (!written) error = GetLastError();
         if (written && !FlushFileBuffers(file)) { written = false; error = GetLastError(); }
         CloseHandle(file);
-        if (written && !MoveFileExW(partial, path, MOVEFILE_WRITE_THROUGH)) { written = false; error = GetLastError(); }
+        if (written) {
+            written = false;
+            // Publish the completed file once, without replacing prior evidence.
+            for (; attempt < DumpNameLimit; ++attempt) {
+                if (!FormatDumpPath(path, context.directory, pid, tid, attempt)) {
+                    error = ERROR_FILENAME_EXCED_RANGE;
+                    break;
+                }
+                if (MoveFileExW(partial, path, MOVEFILE_WRITE_THROUGH)) {
+                    written = true;
+                    error = ERROR_SUCCESS;
+                    break;
+                }
+                error = GetLastError();
+                if (!IsNameCollision(error)) break;
+            }
+        }
         if (!written) DeleteFileW(partial);
     }
     HANDLE log = CreateFileW(logPath, FILE_APPEND_DATA, FILE_SHARE_READ, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);

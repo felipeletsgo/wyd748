@@ -1,0 +1,6285 @@
+// Erion field population.
+// Bracketed labels refer to the imported groups. RespawnSeconds is per mob.
+// MinuteGenerate uses 12-second ticks. -1 creates a startup-only pack.
+
+// Combined source groups: 1602, 1603.
+#	[1602]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Meio_Orc
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2454
+	StartY:	2040
+	StartRange:	3
+	StartWait:	9
+	DestX:	2457
+	DestY:	2036
+	DestRange:	2
+	DestWait:	5
+
+#	[1604]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Dragao_Menor
+	RouteType:	2
+	StartX:	2470
+	StartY:	2040
+	StartRange:	3
+	StartWait:	9
+	DestX:	2473
+	DestY:	2036
+	DestRange:	2
+	DestWait:	5
+
+// Combined source groups: 1605, 1613.
+#	[1605]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Meio_Orc
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2478
+	StartY:	2040
+	StartRange:	3
+	StartWait:	9
+	DestX:	2481
+	DestY:	2036
+	DestRange:	2
+	DestWait:	5
+
+#	[1606]
+	MinuteGenerate:	1
+	MaxNumMob:	2
+	Leader:	Meio_Orc
+	RouteType:	2
+	StartX:	2486
+	StartY:	2040
+	StartRange:	3
+	StartWait:	9
+	DestX:	2489
+	DestY:	2036
+	DestRange:	2
+	DestWait:	5
+
+#	[1607]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Meio_Orc
+	RouteType:	2
+	StartX:	2494
+	StartY:	2040
+	StartRange:	3
+	StartWait:	9
+	DestX:	2497
+	DestY:	2036
+	DestWait:	5
+
+// Combined source groups: 1608, 1616.
+#	[1608]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Dragao_Menor
+	Follower:	Dragao_Menor
+	RouteType:	2
+	StartX:	2502
+	StartY:	2040
+	StartWait:	9
+	DestX:	2505
+	DestY:	2036
+	DestRange:	1
+	DestWait:	5
+
+#	[1609]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	Leader:	Meio_Orc
+	RouteType:	2
+	StartX:	2510
+	StartY:	2040
+	StartRange:	3
+	StartWait:	9
+	DestX:	2513
+	DestY:	2036
+	DestRange:	2
+	DestWait:	5
+
+#	[1610]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Meio_Orc
+	RouteType:	2
+	StartX:	2518
+	StartY:	2040
+	StartRange:	3
+	StartWait:	9
+	DestX:	2521
+	DestY:	2036
+	DestRange:	2
+	DestWait:	5
+
+#	[1611]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Dragao_Menor
+	RouteType:	2
+	StartX:	2526
+	StartY:	2040
+	StartRange:	3
+	StartWait:	9
+	DestX:	2529
+	DestY:	2044
+	DestRange:	2
+	DestWait:	5
+
+#	[1612]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Meio_Orc
+	RouteType:	2
+	StartX:	2534
+	StartY:	2040
+	StartRange:	1
+	StartWait:	9
+	DestX:	2537
+	DestY:	2044
+	DestRange:	2
+	DestWait:	5
+
+// Combined source groups: 1614, 1615, 1622.
+#	[1614]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	2
+	Leader:	Meio_Orc
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2494
+	StartY:	2032
+	StartRange:	3
+	StartWait:	9
+	DestX:	2490
+	DestY:	2035
+	DestRange:	2
+	DestWait:	5
+
+#	[1617]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Meio_Orc
+	RouteType:	2
+	StartX:	2518
+	StartY:	2032
+	StartRange:	3
+	StartWait:	9
+	DestX:	2514
+	DestY:	2035
+	DestRange:	2
+	DestWait:	5
+
+#	[1618]
+	MinuteGenerate:	1
+	MaxNumMob:	2
+	Leader:	Meio_Orc
+	RouteType:	2
+	StartX:	2526
+	StartY:	2032
+	StartRange:	3
+	StartWait:	9
+	DestX:	2522
+	DestY:	2035
+	DestRange:	2
+	DestWait:	5
+
+#	[1619]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Meio_Orc
+	RouteType:	2
+	StartX:	2534
+	StartY:	2032
+	StartRange:	3
+	StartWait:	9
+	DestX:	2530
+	DestY:	2035
+	DestRange:	2
+	DestWait:	5
+
+#	[1620]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Troll
+	RouteType:	2
+	StartX:	2539
+	StartY:	2032
+	StartRange:	3
+	StartWait:	9
+	DestX:	2538
+	DestY:	2036
+	DestRange:	1
+	DestWait:	5
+
+#	[1621]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Meio_Orc
+	RouteType:	2
+	StartX:	2486
+	StartY:	2024
+	StartRange:	3
+	StartWait:	9
+	DestX:	2483
+	DestY:	2028
+	DestRange:	2
+	DestWait:	5
+
+#	[1623]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Meio_Orc
+	RouteType:	2
+	StartX:	2502
+	StartY:	2024
+	StartRange:	3
+	StartWait:	9
+	DestX:	2499
+	DestY:	2028
+	DestRange:	2
+	DestWait:	5
+
+#	[1624]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Meio_Orc
+	Follower:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2510
+	StartY:	2022
+	StartRange:	2
+	StartWait:	9
+	DestX:	2507
+	DestY:	2026
+	DestRange:	2
+	DestWait:	5
+
+#	[1625]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Troll
+	RouteType:	2
+	StartX:	2520
+	StartY:	2022
+	StartRange:	1
+	StartWait:	9
+	DestX:	2524
+	DestY:	2025
+	DestRange:	2
+	DestWait:	5
+
+#	[1626]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Meio_Orc
+	Follower:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2530
+	StartY:	2022
+	StartRange:	3
+	StartWait:	9
+	DestX:	2532
+	DestY:	2026
+	DestRange:	1
+	DestWait:	5
+
+#	[1627]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Meio_Orc
+	Follower:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2540
+	StartY:	2022
+	StartRange:	3
+	StartWait:	9
+	DestX:	2540
+	DestY:	2026
+	DestRange:	2
+	DestWait:	5
+
+#	[1628]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Meio_Orc
+	Follower:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2488
+	StartY:	2016
+	StartRange:	3
+	StartWait:	9
+	DestX:	2485
+	DestY:	2020
+	DestRange:	2
+	DestWait:	5
+
+#	[1629]
+	MinuteGenerate:	2
+	MaxNumMob:	2
+	Leader:	Troll
+	RouteType:	2
+	StartX:	2498
+	StartY:	2016
+	StartRange:	1
+	StartWait:	9
+	DestX:	2502
+	DestY:	2015
+	DestWait:	5
+
+#	[1630]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Meio_Orc
+	Follower:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2490
+	StartY:	2006
+	StartRange:	3
+	StartWait:	9
+	DestX:	2492
+	DestY:	2010
+	DestRange:	2
+	DestWait:	5
+
+#	[1631]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Meio_Orc
+	Follower:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2498
+	StartY:	2006
+	StartRange:	2
+	StartWait:	9
+	DestX:	2500
+	DestY:	2010
+	DestWait:	5
+
+#	[1632]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Meio_Orc
+	Follower:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2490
+	StartY:	1996
+	StartRange:	3
+	StartWait:	9
+	DestX:	2490
+	DestY:	2000
+	DestRange:	2
+	DestWait:	5
+
+#	[1633]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Troll
+	RouteType:	2
+	StartX:	2498
+	StartY:	1996
+	StartRange:	3
+	StartWait:	9
+	DestX:	2498
+	DestY:	2000
+	DestRange:	2
+	DestWait:	5
+
+#	[1634]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Meio_Orc
+	Follower:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2486
+	StartY:	1986
+	StartRange:	3
+	StartWait:	9
+	DestX:	2488
+	DestY:	1990
+	DestRange:	2
+	DestWait:	5
+
+#	[1635]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Meio_Orc
+	Follower:	Orc_Guerreiro_
+	RouteType:	2
+	StartX:	2496
+	StartY:	1986
+	StartRange:	3
+	StartWait:	9
+	DestX:	2496
+	DestY:	1990
+	DestRange:	2
+	DestWait:	5
+
+#	[1636]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Troll
+	RouteType:	2
+	StartX:	2486
+	StartY:	1976
+	StartRange:	3
+	StartWait:	9
+	DestX:	2486
+	DestY:	1980
+	DestRange:	2
+	DestWait:	5
+
+#	[1637]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Meio_Orc
+	Follower:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2496
+	StartY:	1976
+	StartRange:	3
+	StartWait:	9
+	DestX:	2494
+	DestY:	1980
+	DestRange:	2
+	DestWait:	5
+
+#	[1638]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Meio_Orc
+	Follower:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2486
+	StartY:	1968
+	StartRange:	1
+	StartWait:	9
+	DestX:	2484
+	DestY:	1972
+	DestRange:	2
+	DestWait:	5
+
+#	[1639]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Meio_Orc
+	Follower:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2496
+	StartY:	1968
+	StartRange:	3
+	StartWait:	9
+	DestX:	2492
+	DestY:	1969
+	DestRange:	2
+	DestWait:	5
+
+#	[1640]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Meio_Orc
+	Follower:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2517
+	StartY:	2012
+	StartRange:	1
+	StartWait:	9
+	DestX:	2518
+	DestY:	2008
+	DestRange:	2
+	DestWait:	5
+
+#	[1641]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Meio_Orc
+	Follower:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2527
+	StartY:	2012
+	StartRange:	3
+	StartWait:	9
+	DestX:	2526
+	DestY:	2016
+	DestRange:	2
+	DestWait:	5
+
+#	[1642]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Meio_Orc
+	Follower:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2509
+	StartY:	2002
+	StartRange:	1
+	StartWait:	9
+	DestX:	2507
+	DestY:	2006
+	DestWait:	5
+
+#	[1643]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Meio_Orc
+	Follower:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2517
+	StartY:	2002
+	StartWait:	9
+	DestX:	2515
+	DestY:	2006
+	DestWait:	5
+
+#	[1644]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Meio_Orc
+	Follower:	Orc_Guerreiro_
+	RouteType:	2
+	StartX:	2527
+	StartY:	2002
+	StartRange:	3
+	StartWait:	9
+	DestX:	2523
+	DestY:	2005
+	DestRange:	2
+	DestWait:	5
+
+#	[1645]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Meio_Orc
+	Follower:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2509
+	StartY:	1992
+	StartRange:	3
+	StartWait:	9
+	DestX:	2513
+	DestY:	1996
+	DestRange:	2
+	DestWait:	5
+
+#	[1646]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Meio_Orc
+	Follower:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2519
+	StartY:	1992
+	StartRange:	3
+	StartWait:	9
+	DestX:	2521
+	DestY:	1996
+	DestRange:	2
+	DestWait:	5
+
+// Combined source groups: 1647, 1648, 1654.
+#	[1647]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	2
+	Leader:	Troll
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2476
+	StartY:	1954
+	StartRange:	3
+	StartWait:	9
+	DestX:	2475
+	DestY:	1950
+	DestRange:	2
+	DestWait:	5
+
+// Combined source groups: 1649, 1650, 1655.
+#	[1649]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	2
+	Leader:	Troll
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2492
+	StartY:	1954
+	StartRange:	3
+	StartWait:	9
+	DestX:	2491
+	DestY:	1950
+	DestRange:	2
+	DestWait:	5
+
+// Combined source groups: 1651, 1652, 1657, 1658.
+#	[1651]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	4
+	MinGroup:	3
+	MaxGroup:	3
+	Leader:	Troll
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2508
+	StartY:	1954
+	StartRange:	3
+	StartWait:	9
+	DestX:	2507
+	DestY:	1950
+	DestRange:	2
+	DestWait:	5
+
+#	[1653]
+	MinuteGenerate:	2
+	MaxNumMob:	2
+	Leader:	Troll
+	RouteType:	2
+	StartX:	2476
+	StartY:	1946
+	StartRange:	3
+	StartWait:	9
+	DestX:	2478
+	DestY:	1950
+	DestRange:	2
+	DestWait:	5
+
+#	[1656]
+	MinuteGenerate:	2
+	MaxNumMob:	2
+	Leader:	Troll
+	RouteType:	2
+	StartX:	2500
+	StartY:	1946
+	StartRange:	3
+	StartWait:	9
+	DestX:	2502
+	DestY:	1950
+	DestRange:	2
+	DestWait:	5
+
+// Combined source groups: 1659, 1660.
+#	[1659]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2476
+	StartY:	1938
+	StartRange:	3
+	StartWait:	9
+	DestX:	2472
+	DestY:	1940
+	DestRange:	2
+	DestWait:	5
+
+#	[1661]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	Leader:	Troll
+	RouteType:	2
+	StartX:	2492
+	StartY:	1938
+	StartRange:	1
+	StartWait:	9
+	DestX:	2488
+	DestY:	1940
+	DestRange:	2
+	DestWait:	5
+
+// Combined source groups: 1662, 1663.
+#	[1662]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2500
+	StartY:	1938
+	StartRange:	3
+	StartWait:	9
+	DestX:	2496
+	DestY:	1940
+	DestRange:	2
+	DestWait:	5
+
+#	[1664]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Troll
+	RouteType:	2
+	StartX:	2515
+	StartY:	1938
+	StartRange:	1
+	StartWait:	9
+	DestX:	2512
+	DestY:	1934
+	DestRange:	2
+	DestWait:	5
+
+#	[1665]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Troll
+	RouteType:	2
+	StartX:	2528
+	StartY:	1938
+	StartWait:	9
+	DestX:	2529
+	DestY:	1942
+	DestRange:	1
+	DestWait:	5
+
+#	[1666]
+	MinuteGenerate:	-1
+	MaxNumMob:	2
+	Leader:	Troll
+	RouteType:	2
+	StartX:	2529
+	StartY:	1930
+	StartRange:	3
+	StartWait:	9
+	DestX:	2528
+	DestY:	1934
+	DestWait:	5
+
+#	[1667]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	Leader:	Troll
+	RouteType:	2
+	StartX:	2529
+	StartY:	1920
+	StartRange:	3
+	StartWait:	9
+	DestX:	2527
+	DestY:	1916
+	DestWait:	5
+
+#	[1668]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	Leader:	Troll
+	RouteType:	2
+	StartX:	2527
+	StartY:	1911
+	StartWait:	9
+	DestX:	2523
+	DestY:	1910
+	DestWait:	5
+
+#	[1669]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Troll
+	RouteType:	2
+	StartX:	2537
+	StartY:	1998
+	StartRange:	3
+	StartWait:	9
+	DestX:	2534
+	DestY:	2002
+	DestRange:	2
+	DestWait:	5
+
+#	[1670]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Troll
+	RouteType:	2
+	StartX:	2540
+	StartY:	1988
+	StartRange:	1
+	StartWait:	9
+	DestX:	2542
+	DestY:	1992
+	DestRange:	2
+	DestWait:	5
+
+#	[1671]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Troll
+	RouteType:	2
+	StartX:	2540
+	StartY:	1980
+	StartRange:	1
+	StartWait:	9
+	DestX:	2541
+	DestY:	1984
+	DestWait:	5
+
+#	[1672]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Troll
+	RouteType:	2
+	StartX:	2540
+	StartY:	1972
+	StartRange:	3
+	StartWait:	9
+	DestX:	2540
+	DestY:	1976
+	DestRange:	2
+	DestWait:	5
+
+#	[1673]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Troll
+	RouteType:	2
+	StartX:	2545
+	StartY:	2010
+	StartRange:	3
+	StartWait:	9
+	DestX:	2548
+	DestY:	2006
+	DestRange:	2
+	DestWait:	5
+
+#	[1674]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Troll
+	RouteType:	2
+	StartX:	2545
+	StartY:	2002
+	StartRange:	3
+	StartWait:	9
+	DestX:	2547
+	DestY:	2006
+	DestRange:	2
+	DestWait:	5
+
+#	[1675]
+	MinuteGenerate:	1
+	MaxNumMob:	2
+	Leader:	Troll
+	RouteType:	2
+	StartX:	2545
+	StartY:	1994
+	StartRange:	3
+	StartWait:	9
+	DestX:	2546
+	DestY:	1998
+	DestRange:	2
+	DestWait:	5
+
+#	[1676]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	Leader:	Troll
+	RouteType:	2
+	StartX:	2514
+	StartY:	1980
+	StartRange:	1
+	StartWait:	9
+	DestX:	2518
+	DestY:	1983
+	DestWait:	5
+
+#	[1677]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Troll
+	RouteType:	2
+	StartX:	2514
+	StartY:	1974
+	StartWait:	9
+	DestX:	2517
+	DestY:	1970
+	DestWait:	5
+
+#	[1678]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Troll
+	RouteType:	2
+	StartX:	2510
+	StartY:	1968
+	StartRange:	1
+	StartWait:	9
+	DestX:	2516
+	DestY:	1968
+	DestRange:	1
+	DestWait:	5
+
+// Combined source groups: 1679, 1680, 1682.
+#	[1679]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	2
+	Leader:	Troll
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2454
+	StartY:	1952
+	StartRange:	2
+	StartWait:	9
+	DestX:	2452
+	DestY:	1956
+	DestWait:	5
+
+#	[1681]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Troll
+	RouteType:	2
+	StartX:	2454
+	StartY:	1944
+	StartRange:	3
+	StartWait:	9
+	DestX:	2450
+	DestY:	1947
+	DestWait:	5
+
+#	[1683]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2454
+	StartY:	1930
+	StartRange:	3
+	StartWait:	9
+	DestX:	2457
+	DestY:	1934
+	DestRange:	1
+	DestWait:	8
+
+#	[1684]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	Leader:	Troll_Cacador
+	RouteType:	2
+	StartX:	2462
+	StartY:	1930
+	StartRange:	1
+	StartWait:	9
+	DestX:	2465
+	DestY:	1934
+	DestRange:	1
+	DestWait:	8
+
+#	[1685]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2472
+	StartY:	1930
+	StartRange:	3
+	StartWait:	9
+	DestX:	2473
+	DestY:	1934
+	DestRange:	2
+	DestWait:	8
+
+#	[1686]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2482
+	StartY:	1930
+	StartRange:	3
+	StartWait:	9
+	DestX:	2481
+	DestY:	1934
+	DestRange:	2
+	DestWait:	8
+
+#	[1687]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2492
+	StartY:	1930
+	StartRange:	3
+	StartWait:	9
+	DestX:	2489
+	DestY:	1934
+	DestRange:	1
+	DestWait:	8
+
+#	[1688]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2502
+	StartY:	1930
+	StartRange:	3
+	StartWait:	9
+	DestX:	2506
+	DestY:	1928
+	DestRange:	2
+	DestWait:	8
+
+#	[1689]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2512
+	StartY:	1930
+	StartRange:	3
+	StartWait:	9
+	DestX:	2514
+	DestY:	1934
+	DestRange:	2
+	DestWait:	8
+
+#	[1690]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2462
+	StartY:	1922
+	StartRange:	1
+	StartWait:	9
+	DestX:	2466
+	DestY:	1920
+	DestWait:	8
+
+#	[1691]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2472
+	StartY:	1922
+	StartRange:	1
+	StartWait:	9
+	DestX:	2476
+	DestY:	1920
+	DestWait:	8
+
+#	[1692]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	Leader:	Troll_Cacador
+	RouteType:	2
+	StartX:	2482
+	StartY:	1922
+	StartRange:	1
+	StartWait:	9
+	DestX:	2486
+	DestY:	1920
+	DestWait:	8
+
+#	[1693]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2492
+	StartY:	1922
+	StartRange:	1
+	StartWait:	9
+	DestX:	2492
+	DestY:	1918
+	DestRange:	2
+	DestWait:	8
+
+#	[1694]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2502
+	StartY:	1922
+	StartRange:	1
+	StartWait:	9
+	DestX:	2500
+	DestY:	1918
+	DestRange:	2
+	DestWait:	8
+
+#	[1695]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	Leader:	Troll_Cacador
+	RouteType:	2
+	StartX:	2512
+	StartY:	1922
+	StartRange:	1
+	StartWait:	9
+	DestX:	2508
+	DestY:	1918
+	DestRange:	2
+	DestWait:	8
+
+#	[1696]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2522
+	StartY:	1926
+	StartRange:	2
+	StartWait:	9
+	DestX:	2525
+	DestY:	1930
+	DestRange:	2
+	DestWait:	8
+
+#	[1697]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2532
+	StartY:	1926
+	StartRange:	2
+	StartWait:	9
+	DestX:	2533
+	DestY:	1930
+	DestRange:	2
+	DestWait:	8
+
+#	[1698]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2549
+	StartY:	2026
+	StartRange:	3
+	StartWait:	9
+	DestX:	2550
+	DestY:	2030
+	DestRange:	1
+	DestWait:	8
+
+#	[1699]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2549
+	StartY:	2016
+	StartRange:	3
+	StartWait:	9
+	DestX:	2549
+	DestY:	2020
+	DestRange:	2
+	DestWait:	8
+
+#	[1700]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2552
+	StartY:	2006
+	StartRange:	3
+	StartWait:	9
+	DestX:	2548
+	DestY:	2008
+	DestRange:	2
+	DestWait:	8
+
+#	[1701]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2552
+	StartY:	1996
+	StartRange:	3
+	StartWait:	9
+	DestX:	2556
+	DestY:	1998
+	DestRange:	2
+	DestWait:	8
+
+#	[1702]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2549
+	StartY:	1986
+	StartRange:	3
+	StartWait:	9
+	DestX:	2546
+	DestY:	1990
+	DestRange:	2
+	DestWait:	8
+
+#	[1703]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2549
+	StartY:	1976
+	StartRange:	3
+	StartWait:	9
+	DestX:	2545
+	DestY:	1980
+	DestRange:	2
+	DestWait:	8
+
+#	[1704]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2549
+	StartY:	1966
+	StartRange:	3
+	StartWait:	9
+	DestX:	2553
+	DestY:	1962
+	DestRange:	2
+	DestWait:	8
+
+#	[1705]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2549
+	StartY:	1956
+	StartRange:	3
+	StartWait:	9
+	DestX:	2552
+	DestY:	1960
+	DestRange:	2
+	DestWait:	8
+
+#	[1706]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2549
+	StartY:	1944
+	StartRange:	3
+	StartWait:	9
+	DestX:	2551
+	DestY:	1948
+	DestRange:	2
+	DestWait:	8
+
+#	[1707]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2539
+	StartY:	1966
+	StartRange:	3
+	StartWait:	9
+	DestX:	2541
+	DestY:	1962
+	DestRange:	2
+	DestWait:	8
+
+#	[1708]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2528
+	StartY:	1952
+	StartRange:	3
+	StartWait:	9
+	DestX:	2531
+	DestY:	1948
+	DestRange:	1
+	DestWait:	8
+
+#	[1709]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2536
+	StartY:	1944
+	StartRange:	2
+	StartWait:	9
+	DestX:	2539
+	DestY:	1948
+	DestWait:	8
+
+#	[1710]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2564
+	StartY:	2026
+	StartRange:	3
+	StartWait:	9
+	DestX:	2565
+	DestY:	2030
+	DestRange:	1
+	DestWait:	8
+
+#	[1711]
+	MinuteGenerate:	2
+	MaxNumMob:	2
+	Leader:	Troll_Cacador
+	RouteType:	2
+	StartX:	2564
+	StartY:	2015
+	StartRange:	3
+	StartWait:	9
+	DestX:	2564
+	DestY:	2019
+	DestRange:	2
+	DestWait:	8
+
+#	[1712]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2564
+	StartY:	2004
+	StartRange:	3
+	StartWait:	9
+	DestX:	2563
+	DestY:	2008
+	DestRange:	2
+	DestWait:	8
+
+#	[1713]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2564
+	StartY:	1994
+	StartRange:	3
+	StartWait:	9
+	DestX:	2562
+	DestY:	1998
+	DestRange:	1
+	DestWait:	8
+
+#	[1714]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Troll_Cacador
+	RouteType:	2
+	StartX:	2564
+	StartY:	1984
+	StartRange:	3
+	StartWait:	9
+	DestX:	2561
+	DestY:	1988
+	DestRange:	2
+	DestWait:	8
+
+#	[1715]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2564
+	StartY:	1974
+	StartRange:	3
+	StartWait:	9
+	DestX:	2560
+	DestY:	1970
+	DestRange:	2
+	DestWait:	8
+
+#	[1716]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2564
+	StartY:	1963
+	StartRange:	3
+	StartWait:	9
+	DestX:	2568
+	DestY:	1961
+	DestRange:	2
+	DestWait:	8
+
+#	[1717]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Troll_Cacador
+	RouteType:	2
+	StartX:	2564
+	StartY:	1952
+	StartRange:	3
+	StartWait:	9
+	DestX:	2567
+	DestY:	1956
+	DestRange:	2
+	DestWait:	8
+
+#	[1718]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2564
+	StartY:	1942
+	StartRange:	3
+	StartWait:	9
+	DestX:	2566
+	DestY:	1946
+	DestRange:	2
+	DestWait:	8
+
+#	[1719]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2574
+	StartY:	2026
+	StartRange:	1
+	StartWait:	9
+	DestX:	2574
+	DestY:	2030
+	DestRange:	1
+	DestWait:	8
+
+#	[1720]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2574
+	StartY:	2015
+	StartRange:	3
+	StartWait:	9
+	DestX:	2573
+	DestY:	2019
+	DestRange:	2
+	DestWait:	8
+
+#	[1721]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2574
+	StartY:	2004
+	StartRange:	3
+	StartWait:	9
+	DestX:	2572
+	DestY:	2008
+	DestRange:	2
+	DestWait:	8
+
+#	[1722]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2574
+	StartY:	1994
+	StartRange:	1
+	StartWait:	9
+	DestX:	2571
+	DestY:	1998
+	DestRange:	1
+	DestWait:	8
+
+#	[1723]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2574
+	StartY:	1984
+	StartRange:	3
+	StartWait:	9
+	DestX:	2570
+	DestY:	1987
+	DestRange:	2
+	DestWait:	8
+
+#	[1724]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2574
+	StartY:	1974
+	StartRange:	3
+	StartWait:	9
+	DestX:	2578
+	DestY:	1978
+	DestRange:	2
+	DestWait:	8
+
+#	[1725]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2574
+	StartY:	1963
+	StartWait:	9
+	DestX:	2577
+	DestY:	1959
+	DestRange:	2
+	DestWait:	8
+
+#	[1726]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2574
+	StartY:	1952
+	StartRange:	3
+	StartWait:	9
+	DestX:	2576
+	DestY:	1956
+	DestRange:	2
+	DestWait:	8
+
+#	[1727]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2574
+	StartY:	1942
+	StartRange:	1
+	StartWait:	9
+	DestX:	2575
+	DestY:	1946
+	DestWait:	8
+
+// Combined source groups: 1728, 1729, 1740, 1741.
+#	[1728]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	4
+	MinGroup:	3
+	MaxGroup:	3
+	Leader:	Troll_Cacador
+	Follower:	Troll_Cacador
+	RouteType:	2
+	StartX:	2584
+	StartY:	2034
+	StartRange:	3
+	StartWait:	9
+	DestX:	2583
+	DestY:	2030
+	DestRange:	2
+	DestWait:	8
+
+#	[1730]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	Leader:	Troll_Cacador
+	RouteType:	2
+	StartX:	2584
+	StartY:	2018
+	StartRange:	1
+	StartWait:	9
+	DestX:	2581
+	DestY:	2022
+	DestRange:	2
+	DestWait:	8
+
+// Combined source groups: 1731, 1732, 1743, 1744.
+#	[1731]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	4
+	MinGroup:	3
+	MaxGroup:	3
+	Leader:	Troll_Cacador
+	Follower:	Troll_Cacador
+	RouteType:	2
+	StartX:	2584
+	StartY:	2010
+	StartRange:	3
+	StartWait:	9
+	DestX:	2580
+	DestY:	2013
+	DestRange:	2
+	DestWait:	8
+
+// Combined source groups: 1733, 1734, 1746.
+#	[1733]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	2
+	Leader:	Troll_Cacador
+	Follower:	Troll_Cacador
+	RouteType:	2
+	StartX:	2584
+	StartY:	1994
+	StartRange:	3
+	StartWait:	9
+	DestX:	2587
+	DestY:	1998
+	DestRange:	2
+	DestWait:	8
+
+// Combined source groups: 1735, 1736, 1747.
+#	[1735]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	2
+	Leader:	Troll_Cacador
+	Follower:	Troll_Cacador
+	RouteType:	2
+	StartX:	2584
+	StartY:	1978
+	StartRange:	3
+	StartWait:	9
+	DestX:	2585
+	DestY:	1982
+	DestRange:	2
+	DestWait:	8
+
+// Combined source groups: 1737, 1748.
+#	[1737]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll_Cacador
+	RouteType:	2
+	StartX:	2584
+	StartY:	1962
+	StartRange:	3
+	StartWait:	9
+	DestX:	2583
+	DestY:	1958
+	DestRange:	2
+	DestWait:	8
+
+#	[1738]
+	MinuteGenerate:	1
+	MaxNumMob:	2
+	Leader:	Troll_Cacador
+	RouteType:	2
+	StartX:	2584
+	StartY:	1952
+	StartRange:	1
+	StartWait:	9
+	DestX:	2582
+	DestY:	1948
+	DestRange:	2
+	DestWait:	8
+
+#	[1739]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Troll_Cacador
+	RouteType:	2
+	StartX:	2584
+	StartY:	1942
+	StartRange:	3
+	StartWait:	9
+	DestX:	2581
+	DestY:	1946
+	DestRange:	2
+	DestWait:	8
+
+#	[1742]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Troll_Cacador
+	RouteType:	2
+	StartX:	2592
+	StartY:	2018
+	StartRange:	3
+	StartWait:	9
+	DestX:	2596
+	DestY:	2021
+	DestRange:	2
+	DestWait:	8
+
+// Combined source groups: 1745, 1758.
+#	[1745]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll_Cacador
+	RouteType:	2
+	StartX:	2592
+	StartY:	1994
+	StartRange:	3
+	StartWait:	9
+	DestX:	2593
+	DestY:	1998
+	DestRange:	2
+	DestWait:	8
+
+#	[1749]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Troll_Cacador
+	RouteType:	2
+	StartX:	2591
+	StartY:	1962
+	StartWait:	9
+	DestX:	2589
+	DestY:	1966
+	DestRange:	2
+	DestWait:	8
+
+// Combined source groups: 1750, 1762.
+#	[1750]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll_Cacador
+	RouteType:	2
+	StartX:	2592
+	StartY:	1952
+	StartRange:	3
+	StartWait:	9
+	DestX:	2588
+	DestY:	1948
+	DestRange:	2
+	DestWait:	8
+
+#	[1751]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Troll_Cacador
+	RouteType:	2
+	StartX:	2592
+	StartY:	1942
+	StartRange:	1
+	StartWait:	9
+	DestX:	2596
+	DestY:	1941
+	DestWait:	8
+
+#	[1752]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Troll_Cacador
+	RouteType:	2
+	StartX:	2600
+	StartY:	2034
+	StartRange:	3
+	StartWait:	9
+	DestX:	2604
+	DestY:	2030
+	DestRange:	2
+	DestWait:	8
+
+// Combined source groups: 1753, 1754.
+#	[1753]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll_Cacador
+	RouteType:	2
+	StartX:	2600
+	StartY:	2026
+	StartRange:	3
+	StartWait:	9
+	DestX:	2603
+	DestY:	2030
+	DestWait:	8
+
+#	[1755]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Troll_Cacador
+	RouteType:	2
+	StartX:	2600
+	StartY:	2010
+	StartRange:	3
+	StartWait:	9
+	DestX:	2601
+	DestY:	2014
+	DestRange:	2
+	DestWait:	8
+
+#	[1756]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Troll_Cacador
+	RouteType:	2
+	StartX:	2599
+	StartY:	2002
+	StartWait:	9
+	DestX:	2600
+	DestY:	2006
+	DestRange:	1
+	DestWait:	8
+
+#	[1757]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Troll_Cacador
+	RouteType:	2
+	StartX:	2600
+	StartY:	1994
+	StartRange:	3
+	StartWait:	9
+	DestX:	2599
+	DestY:	1998
+	DestRange:	2
+	DestWait:	8
+
+// Combined source groups: 1759, 1760.
+#	[1759]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll_Cacador
+	RouteType:	2
+	StartX:	2600
+	StartY:	1978
+	StartRange:	3
+	StartWait:	9
+	DestX:	2597
+	DestY:	1974
+	DestRange:	2
+	DestWait:	8
+
+#	[1761]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Troll_Cacador
+	RouteType:	2
+	StartX:	2600
+	StartY:	1962
+	StartRange:	3
+	StartWait:	9
+	DestX:	2604
+	DestY:	1965
+	DestRange:	2
+	DestWait:	8
+
+#	[1763]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Troll_Cacador
+	RouteType:	2
+	StartX:	2600
+	StartY:	1942
+	StartRange:	3
+	StartWait:	9
+	DestX:	2602
+	DestY:	1938
+	DestRange:	2
+	DestWait:	8
+
+#	[1764]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Troll_Cacador
+	RouteType:	2
+	StartX:	2610
+	StartY:	2018
+	StartRange:	3
+	StartWait:	9
+	DestX:	2610
+	DestY:	2022
+	DestRange:	2
+	DestWait:	8
+
+#	[1765]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Troll_Cacador
+	RouteType:	2
+	StartX:	2610
+	StartY:	2010
+	StartRange:	3
+	StartWait:	9
+	DestX:	2609
+	DestY:	2014
+	DestRange:	2
+	DestWait:	8
+
+#	[1766]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Troll_Cacador
+	RouteType:	2
+	StartX:	2610
+	StartY:	2002
+	StartRange:	3
+	StartWait:	9
+	DestX:	2608
+	DestY:	2006
+	DestRange:	2
+	DestWait:	8
+
+#	[1767]
+	MinuteGenerate:	1
+	MaxNumMob:	2
+	Leader:	Troll_Cacador
+	RouteType:	2
+	StartX:	2610
+	StartY:	1994
+	StartRange:	3
+	StartWait:	9
+	DestX:	2607
+	DestY:	1998
+	DestRange:	2
+	DestWait:	8
+
+#	[1768]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Troll_Cacador
+	RouteType:	2
+	StartX:	2610
+	StartY:	1986
+	StartRange:	3
+	StartWait:	9
+	DestX:	2606
+	DestY:	1982
+	DestRange:	2
+	DestWait:	8
+
+#	[1769]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Troll_Cacador
+	RouteType:	2
+	StartX:	2610
+	StartY:	1978
+	StartRange:	3
+	StartWait:	9
+	DestX:	2614
+	DestY:	1982
+	DestRange:	2
+	DestWait:	8
+
+#	[1770]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	Leader:	Troll_Cacador
+	RouteType:	2
+	StartX:	2610
+	StartY:	1960
+	StartRange:	3
+	StartWait:	9
+	DestX:	2613
+	DestY:	1964
+	DestWait:	8
+
+#	[1771]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Troll_Cacador
+	RouteType:	2
+	StartX:	2610
+	StartY:	1952
+	StartRange:	3
+	StartWait:	9
+	DestX:	2612
+	DestY:	1956
+	DestRange:	1
+	DestWait:	8
+
+#	[1772]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Troll_Cacador
+	RouteType:	2
+	StartX:	2610
+	StartY:	1942
+	StartRange:	3
+	StartWait:	9
+	DestX:	2611
+	DestY:	1946
+	DestRange:	2
+	DestWait:	8
+
+#	[1773]
+	MinuteGenerate:	1
+	MaxNumMob:	2
+	Leader:	Troll_Cacador
+	RouteType:	2
+	StartX:	2620
+	StartY:	2010
+	StartRange:	3
+	StartWait:	9
+	DestX:	2619
+	DestY:	2014
+	DestRange:	2
+	DestWait:	8
+
+#	[1774]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Troll_Cacador
+	RouteType:	2
+	StartX:	2620
+	StartY:	2002
+	StartRange:	3
+	StartWait:	9
+	DestX:	2618
+	DestY:	2006
+	DestRange:	2
+	DestWait:	8
+
+#	[1775]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Troll_Cacador
+	RouteType:	2
+	StartX:	2620
+	StartY:	1994
+	StartRange:	2
+	StartWait:	9
+	DestX:	2617
+	DestY:	1990
+	DestRange:	2
+	DestWait:	8
+
+// Combined source groups: 1776, 1777.
+#	[1776]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll_Cacador
+	RouteType:	2
+	StartX:	2620
+	StartY:	1986
+	StartRange:	2
+	StartWait:	9
+	DestX:	2616
+	DestY:	1990
+	DestRange:	2
+	DestWait:	8
+
+#	[1778]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Troll_Cacador
+	RouteType:	2
+	StartX:	2620
+	StartY:	1970
+	StartRange:	3
+	StartWait:	9
+	DestX:	2623
+	DestY:	1974
+	DestRange:	2
+	DestWait:	8
+
+#	[1779]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Troll_Cacador
+	RouteType:	2
+	StartX:	2620
+	StartY:	1962
+	StartRange:	3
+	StartWait:	9
+	DestX:	2622
+	DestY:	1958
+	DestRange:	1
+	DestWait:	8
+
+#	[1780]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Troll_Cacador
+	RouteType:	2
+	StartX:	2620
+	StartY:	1952
+	StartRange:	3
+	StartWait:	9
+	DestX:	2621
+	DestY:	1956
+	DestRange:	2
+	DestWait:	8
+
+#	[1781]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Troll_Cacador
+	RouteType:	2
+	StartX:	2620
+	StartY:	1942
+	StartRange:	3
+	StartWait:	9
+	DestX:	2620
+	DestY:	1946
+	DestRange:	2
+	DestWait:	8
+
+#	[1782]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2582
+	StartY:	2040
+	StartRange:	3
+	StartWait:	9
+	DestX:	2583
+	DestY:	2044
+	DestRange:	2
+	DestWait:	8
+
+#	[1783]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2593
+	StartY:	2040
+	StartWait:	9
+	DestX:	2591
+	DestY:	2044
+	DestRange:	1
+	DestWait:	8
+
+#	[1784]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2604
+	StartY:	2040
+	StartRange:	3
+	StartWait:	9
+	DestX:	2608
+	DestY:	2043
+	DestRange:	2
+	DestWait:	8
+
+#	[1785]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2615
+	StartY:	2040
+	StartWait:	9
+	DestX:	2616
+	DestY:	2044
+	DestRange:	1
+	DestWait:	8
+
+#	[1786]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2626
+	StartY:	2040
+	StartRange:	3
+	StartWait:	9
+	DestX:	2624
+	DestY:	2044
+	DestRange:	2
+	DestWait:	8
+
+#	[1787]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2636
+	StartY:	2040
+	StartRange:	3
+	StartWait:	9
+	DestX:	2632
+	DestY:	2043
+	DestRange:	2
+	DestWait:	8
+
+#	[1788]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2646
+	StartY:	2040
+	StartRange:	1
+	StartWait:	9
+	DestX:	2649
+	DestY:	2044
+	DestRange:	2
+	DestWait:	8
+
+#	[1789]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2656
+	StartY:	2040
+	StartRange:	3
+	StartWait:	9
+	DestX:	2657
+	DestY:	2044
+	DestRange:	2
+	DestWait:	8
+
+#	[1790]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2666
+	StartY:	2040
+	StartRange:	2
+	StartWait:	9
+	DestX:	2665
+	DestY:	2044
+	DestRange:	1
+	DestWait:	8
+
+#	[1791]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2612
+	StartY:	2030
+	StartRange:	3
+	StartWait:	9
+	DestX:	2610
+	DestY:	2034
+	DestRange:	2
+	DestWait:	8
+
+#	[1792]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2620
+	StartY:	2030
+	StartRange:	3
+	StartWait:	9
+	DestX:	2618
+	DestY:	2034
+	DestRange:	2
+	DestWait:	8
+
+#	[1793]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2630
+	StartY:	2030
+	StartRange:	3
+	StartWait:	9
+	DestX:	2626
+	DestY:	2033
+	DestRange:	2
+	DestWait:	8
+
+#	[1794]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2640
+	StartY:	2030
+	StartRange:	3
+	StartWait:	9
+	DestX:	2643
+	DestY:	2034
+	DestRange:	2
+	DestWait:	8
+
+#	[1795]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2650
+	StartY:	2030
+	StartRange:	3
+	StartWait:	9
+	DestX:	2651
+	DestY:	2034
+	DestRange:	2
+	DestWait:	8
+
+#	[1796]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2658
+	StartY:	2030
+	StartRange:	1
+	StartWait:	9
+	DestX:	2659
+	DestY:	2034
+	DestWait:	8
+
+#	[1797]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2666
+	StartY:	2030
+	StartRange:	3
+	StartWait:	9
+	DestX:	2667
+	DestY:	2034
+	DestRange:	2
+	DestWait:	8
+
+#	[1798]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2620
+	StartY:	2020
+	StartRange:	2
+	StartWait:	9
+	DestX:	2621
+	DestY:	2024
+	DestRange:	1
+	DestWait:	8
+
+#	[1799]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2630
+	StartY:	2020
+	StartRange:	1
+	StartWait:	9
+	DestX:	2629
+	DestY:	2024
+	DestWait:	8
+
+#	[1800]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2640
+	StartY:	2020
+	StartRange:	3
+	StartWait:	9
+	DestX:	2637
+	DestY:	2024
+	DestRange:	2
+	DestWait:	8
+
+#	[1801]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2650
+	StartY:	2020
+	StartRange:	3
+	StartWait:	9
+	DestX:	2654
+	DestY:	2023
+	DestRange:	1
+	DestWait:	8
+
+#	[1802]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2658
+	StartY:	2020
+	StartRange:	1
+	StartWait:	9
+	DestX:	2662
+	DestY:	2023
+	DestRange:	2
+	DestWait:	8
+
+#	[1803]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2666
+	StartY:	2020
+	StartRange:	3
+	StartWait:	9
+	DestX:	2670
+	DestY:	2023
+	DestRange:	1
+	DestWait:	8
+
+#	[1804]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2664
+	StartY:	2012
+	StartRange:	3
+	StartWait:	9
+	DestX:	2666
+	DestY:	2010
+	DestRange:	2
+	DestWait:	7
+
+#	[1805]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2626
+	StartY:	1964
+	StartWait:	9
+	DestX:	2636
+	DestY:	1971
+	DestWait:	7
+
+#	[1806]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2629
+	StartY:	1961
+	StartRange:	1
+	StartWait:	9
+	DestX:	2639
+	DestY:	1964
+	DestWait:	7
+
+#	[1807]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2629
+	StartY:	1964
+	StartRange:	1
+	StartWait:	9
+	DestX:	2639
+	DestY:	1964
+	DestWait:	7
+
+#	[1808]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2629
+	StartY:	1967
+	StartWait:	9
+	DestX:	2639
+	DestY:	1964
+	DestWait:	7
+
+#	[1809]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2666
+	StartY:	1958
+	StartRange:	3
+	StartWait:	9
+	DestX:	2666
+	DestY:	1960
+	DestRange:	2
+	DestWait:	7
+
+#	[1810]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2666
+	StartY:	1950
+	StartRange:	3
+	StartWait:	9
+	DestX:	2663
+	DestY:	1954
+	DestRange:	2
+	DestWait:	8
+
+#	[1811]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2666
+	StartY:	1942
+	StartRange:	3
+	StartWait:	9
+	DestX:	2662
+	DestY:	1941
+	DestRange:	2
+	DestWait:	8
+
+#	[1812]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2654
+	StartY:	2012
+	StartRange:	3
+	StartWait:	9
+	DestX:	2656
+	DestY:	2010
+	DestRange:	2
+	DestWait:	7
+
+#	[1813]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2623
+	StartY:	1967
+	StartRange:	1
+	StartWait:	9
+	DestX:	2633
+	DestY:	1977
+	DestRange:	2
+	DestWait:	7
+
+#	[1814]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2626
+	StartY:	1961
+	StartWait:	9
+	DestX:	2636
+	DestY:	1971
+	DestWait:	7
+
+#	[1815]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2626
+	StartY:	1967
+	StartWait:	9
+	DestX:	2636
+	DestY:	1971
+	DestWait:	7
+
+#	[1816]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2623
+	StartY:	1961
+	StartRange:	1
+	StartWait:	9
+	DestX:	2656
+	DestY:	1964
+	DestWait:	7
+
+#	[1817]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2656
+	StartY:	1958
+	StartRange:	3
+	StartWait:	9
+	DestX:	2656
+	DestY:	1960
+	DestRange:	2
+	DestWait:	7
+
+#	[1818]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2656
+	StartY:	1950
+	StartRange:	3
+	StartWait:	9
+	DestX:	2655
+	DestY:	1954
+	DestRange:	2
+	DestWait:	8
+
+#	[1819]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2656
+	StartY:	1942
+	StartRange:	3
+	StartWait:	9
+	DestX:	2654
+	DestY:	1946
+	DestRange:	2
+	DestWait:	8
+
+#	[1820]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2646
+	StartY:	2012
+	StartRange:	3
+	StartWait:	9
+	DestX:	2646
+	DestY:	2010
+	DestRange:	2
+	DestWait:	7
+
+#	[1821]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2623
+	StartY:	1964
+	StartRange:	1
+	StartWait:	9
+	DestX:	2633
+	DestY:	1974
+	DestRange:	2
+	DestWait:	7
+
+#	[1822]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2626
+	StartY:	1970
+	StartRange:	1
+	StartWait:	9
+	DestX:	2635
+	DestY:	1980
+	DestWait:	7
+
+#	[1823]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2632
+	StartY:	1966
+	StartWait:	9
+	DestX:	2638
+	DestY:	1973
+	DestWait:	7
+
+#	[1824]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2632
+	StartY:	1958
+	StartRange:	1
+	StartWait:	9
+	DestX:	2646
+	DestY:	1964
+	DestWait:	7
+
+#	[1825]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2646
+	StartY:	1958
+	StartRange:	3
+	StartWait:	9
+	DestX:	2646
+	DestY:	1960
+	DestRange:	2
+	DestWait:	7
+
+#	[1826]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2646
+	StartY:	1950
+	StartRange:	3
+	StartWait:	9
+	DestX:	2647
+	DestY:	1954
+	DestRange:	2
+	DestWait:	8
+
+#	[1827]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2646
+	StartY:	1942
+	StartRange:	3
+	StartWait:	9
+	DestX:	2646
+	DestY:	1946
+	DestRange:	2
+	DestWait:	8
+
+#	[1828]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2636
+	StartY:	2010
+	StartRange:	3
+	StartWait:	9
+	DestX:	2636
+	DestY:	2014
+	DestRange:	2
+	DestWait:	8
+
+#	[1829]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2630
+	StartY:	2000
+	StartRange:	3
+	StartWait:	9
+	DestX:	2635
+	DestY:	2000
+	DestWait:	7
+
+#	[1830]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2630
+	StartY:	1990
+	StartRange:	1
+	StartWait:	9
+	DestX:	2636
+	DestY:	1990
+	DestWait:	7
+
+#	[1831]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2630
+	StartY:	1978
+	StartRange:	3
+	StartWait:	9
+	DestX:	2635
+	DestY:	1980
+	DestWait:	7
+
+#	[1832]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2630
+	StartY:	1970
+	StartRange:	1
+	StartWait:	9
+	DestX:	2636
+	DestY:	1970
+	DestRange:	1
+	DestWait:	7
+
+#	[1833]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2636
+	StartY:	1960
+	StartRange:	3
+	StartWait:	9
+	DestX:	2640
+	DestY:	1957
+	DestRange:	2
+	DestWait:	8
+
+#	[1834]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2636
+	StartY:	1950
+	StartWait:	9
+	DestX:	2639
+	DestY:	1954
+	DestRange:	1
+	DestWait:	8
+
+#	[1835]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2636
+	StartY:	1942
+	StartRange:	3
+	StartWait:	9
+	DestX:	2638
+	DestY:	1946
+	DestRange:	2
+	DestWait:	8
+
+#	[1836]
+	MinuteGenerate:	-1
+	MaxNumMob:	2
+	Leader:	Troll_Cacador
+	RouteType:	2
+	StartX:	2454
+	StartY:	1912
+	StartRange:	3
+	StartWait:	9
+	DestX:	2457
+	DestY:	1916
+	DestRange:	2
+	DestWait:	8
+
+#	[1845]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	Leader:	Troll_Cacador
+	RouteType:	2
+	StartX:	2524
+	StartY:	1911
+	StartWait:	9
+	DestX:	2520
+	DestY:	1910
+	DestRange:	1
+	DestWait:	8
+
+// Combined source groups: 1846, 1857.
+#	[1846]
+	MinuteGenerate:	-1
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll_Cacador
+	RouteType:	2
+	StartX:	2536
+	StartY:	1912
+	StartWait:	9
+	DestX:	2537
+	DestY:	1916
+	DestRange:	2
+	DestWait:	8
+
+#	[1847]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	Leader:	Troll_Cacador
+	RouteType:	2
+	StartX:	2455
+	StartY:	1904
+	StartWait:	9
+	DestX:	2455
+	DestY:	1908
+	DestRange:	2
+	DestWait:	8
+
+// Combined source groups: 1848, 1859, 1860.
+#	[1848]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	2
+	Leader:	Troll_Cacador
+	Follower:	Troll_Cacador
+	RouteType:	2
+	StartX:	2462
+	StartY:	1904
+	StartRange:	3
+	StartWait:	9
+	DestX:	2463
+	DestY:	1908
+	DestRange:	1
+	DestWait:	8
+
+#	[1849]
+	MinuteGenerate:	-1
+	MaxNumMob:	2
+	Leader:	Troll_Cacador
+	RouteType:	2
+	StartX:	2470
+	StartY:	1904
+	StartRange:	3
+	StartWait:	9
+	DestX:	2471
+	DestY:	1908
+	DestRange:	2
+	DestWait:	8
+
+// Combined source groups: 1850, 1851, 1862.
+#	[1850]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	2
+	Leader:	Troll_Cacador
+	Follower:	Troll_Cacador
+	RouteType:	2
+	StartX:	2478
+	StartY:	1904
+	StartRange:	3
+	StartWait:	9
+	DestX:	2479
+	DestY:	1908
+	DestRange:	2
+	DestWait:	8
+
+// Combined source groups: 1852, 1853.
+#	[1852]
+	MinuteGenerate:	-1
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll_Cacador
+	RouteType:	2
+	StartX:	2494
+	StartY:	1904
+	StartRange:	3
+	StartWait:	9
+	DestX:	2495
+	DestY:	1908
+	DestRange:	2
+	DestWait:	8
+
+// Combined source groups: 1854, 1855.
+#	[1854]
+	MinuteGenerate:	-1
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll_Cacador
+	RouteType:	2
+	StartX:	2510
+	StartY:	1904
+	StartRange:	1
+	StartWait:	9
+	DestX:	2514
+	DestY:	1903
+	DestWait:	8
+
+#	[1858]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	Leader:	Troll_Cacador
+	RouteType:	2
+	StartX:	2456
+	StartY:	1896
+	StartWait:	9
+	DestX:	2453
+	DestY:	1900
+	DestWait:	8
+
+#	[1861]
+	MinuteGenerate:	-1
+	MaxNumMob:	2
+	Leader:	Troll_Cacador
+	RouteType:	2
+	StartX:	2474
+	StartY:	1896
+	StartRange:	3
+	StartWait:	9
+	DestX:	2478
+	DestY:	1896
+	DestRange:	2
+	DestWait:	7
+
+#	[1863]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	Leader:	Troll_Cacador
+	RouteType:	2
+	StartX:	2494
+	StartY:	1896
+	StartWait:	9
+	DestX:	2490
+	DestY:	1892
+	DestWait:	8
+
+#	[1864]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	Leader:	Troll_Cacador
+	RouteType:	2
+	StartX:	2502
+	StartY:	1894
+	StartWait:	9
+	DestX:	2501
+	DestY:	1890
+	DestRange:	1
+	DestWait:	8
+
+#	[1865]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	Leader:	Troll_Cacador
+	RouteType:	2
+	StartX:	2509
+	StartY:	1894
+	StartWait:	9
+	DestX:	2509
+	DestY:	1890
+	DestRange:	2
+	DestWait:	8
+
+#	[1866]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2456
+	StartY:	1886
+	StartRange:	3
+	StartWait:	9
+	DestX:	2454
+	DestY:	1890
+	DestRange:	2
+	DestWait:	8
+
+#	[1867]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2466
+	StartY:	1886
+	StartRange:	3
+	StartWait:	9
+	DestX:	2462
+	DestY:	1890
+	DestRange:	2
+	DestWait:	8
+
+#	[1868]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2475
+	StartY:	1886
+	StartWait:	9
+	DestX:	2471
+	DestY:	1890
+	DestRange:	2
+	DestWait:	8
+
+#	[1869]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2486
+	StartY:	1886
+	StartWait:	9
+	DestX:	2487
+	DestY:	1882
+	DestRange:	1
+	DestWait:	8
+
+#	[1870]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2496
+	StartY:	1886
+	StartWait:	9
+	DestX:	2500
+	DestY:	1882
+	DestWait:	8
+
+#	[1871]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2504
+	StartY:	1886
+	StartRange:	3
+	StartWait:	9
+	DestX:	2503
+	DestY:	1890
+	DestRange:	2
+	DestWait:	8
+
+#	[1872]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2512
+	StartY:	1886
+	StartRange:	1
+	StartWait:	9
+	DestX:	2511
+	DestY:	1890
+	DestRange:	2
+	DestWait:	8
+
+#	[1873]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2456
+	StartY:	1876
+	StartRange:	3
+	StartWait:	9
+	DestX:	2456
+	DestY:	1880
+	DestRange:	2
+	DestWait:	8
+
+#	[1874]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2466
+	StartY:	1876
+	StartRange:	3
+	StartWait:	9
+	DestX:	2464
+	DestY:	1880
+	DestRange:	2
+	DestWait:	8
+
+#	[1875]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2475
+	StartY:	1876
+	StartWait:	9
+	DestX:	2472
+	DestY:	1880
+	DestRange:	2
+	DestWait:	8
+
+#	[1876]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2486
+	StartY:	1876
+	StartWait:	9
+	DestX:	2483
+	DestY:	1880
+	DestWait:	8
+
+#	[1877]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2496
+	StartY:	1880
+	StartWait:	9
+	DestX:	2492
+	DestY:	1880
+	DestWait:	8
+
+#	[1878]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2504
+	StartY:	1876
+	StartWait:	9
+	DestX:	2505
+	DestY:	1880
+	DestRange:	2
+	DestWait:	8
+
+#	[1879]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2512
+	StartY:	1876
+	StartRange:	1
+	StartWait:	9
+	DestX:	2513
+	DestY:	1880
+	DestWait:	8
+
+#	[1880]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2456
+	StartY:	1866
+	StartRange:	3
+	StartWait:	9
+	DestX:	2458
+	DestY:	1862
+	DestRange:	2
+	DestWait:	8
+
+#	[1881]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2466
+	StartY:	1866
+	StartRange:	3
+	StartWait:	9
+	DestX:	2466
+	DestY:	1870
+	DestRange:	2
+	DestWait:	8
+
+#	[1882]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2476
+	StartY:	1866
+	StartRange:	1
+	StartWait:	9
+	DestX:	2480
+	DestY:	1864
+	DestWait:	8
+
+#	[1883]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2486
+	StartY:	1866
+	StartRange:	2
+	StartWait:	9
+	DestX:	2482
+	DestY:	1863
+	DestWait:	8
+
+#	[1884]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2495
+	StartY:	1863
+	StartWait:	9
+	DestX:	2495
+	DestY:	1859
+	DestWait:	8
+
+#	[1885]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2504
+	StartY:	1866
+	StartWait:	9
+	DestX:	2508
+	DestY:	1864
+	DestWait:	8
+
+#	[1886]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2512
+	StartY:	1866
+	StartWait:	9
+	DestX:	2508
+	DestY:	1864
+	DestWait:	8
+
+#	[1887]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2524
+	StartY:	1866
+	StartRange:	1
+	StartWait:	9
+	DestX:	2523
+	DestY:	1870
+	DestRange:	2
+	DestWait:	8
+
+#	[1888]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2536
+	StartY:	1866
+	StartRange:	3
+	StartWait:	9
+	DestX:	2540
+	DestY:	1870
+	DestRange:	2
+	DestWait:	8
+
+#	[1889]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2528
+	StartY:	1888
+	StartRange:	1
+	StartWait:	9
+	DestX:	2524
+	DestY:	1888
+	DestWait:	8
+
+#	[1890]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2531
+	StartY:	1884
+	StartWait:	9
+	DestX:	2531
+	DestY:	1888
+	DestWait:	8
+
+#	[1891]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Cacador
+	Follower:	Troll
+	RouteType:	2
+	StartX:	2528
+	StartY:	1880
+	StartWait:	9
+	DestX:	2524
+	DestY:	1880
+	DestWait:	8
+
+#	[1892]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2456
+	StartY:	1856
+	StartRange:	1
+	StartWait:	9
+	DestX:	2455
+	DestY:	1860
+	DestWait:	8
+
+#	[1893]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2466
+	StartY:	1856
+	StartRange:	3
+	StartWait:	9
+	DestX:	2463
+	DestY:	1860
+	DestRange:	2
+	DestWait:	8
+
+#	[1894]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2476
+	StartY:	1856
+	StartRange:	3
+	StartWait:	9
+	DestX:	2480
+	DestY:	1860
+	DestRange:	1
+	DestWait:	8
+
+#	[1895]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2486
+	StartY:	1856
+	StartRange:	3
+	StartWait:	9
+	DestX:	2488
+	DestY:	1860
+	DestRange:	1
+	DestWait:	8
+
+#	[1896]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2495
+	StartY:	1856
+	StartWait:	9
+	DestX:	2496
+	DestY:	1852
+	DestWait:	8
+
+#	[1897]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2506
+	StartY:	1856
+	StartWait:	9
+	DestX:	2504
+	DestY:	1852
+	DestWait:	8
+
+#	[1898]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2515
+	StartY:	1856
+	StartWait:	9
+	DestX:	2511
+	DestY:	1852
+	DestWait:	8
+
+#	[1899]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2526
+	StartY:	1856
+	StartRange:	3
+	StartWait:	9
+	DestX:	2529
+	DestY:	1860
+	DestRange:	2
+	DestWait:	8
+
+#	[1900]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2536
+	StartY:	1856
+	StartRange:	3
+	StartWait:	9
+	DestX:	2537
+	DestY:	1860
+	DestRange:	2
+	DestWait:	8
+
+#	[1901]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2456
+	StartY:	1846
+	StartRange:	3
+	StartWait:	9
+	DestX:	2455
+	DestY:	1850
+	DestRange:	1
+	DestWait:	8
+
+#	[1902]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2466
+	StartY:	1846
+	StartRange:	1
+	StartWait:	9
+	DestX:	2463
+	DestY:	1850
+	DestRange:	1
+	DestWait:	8
+
+#	[1903]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2476
+	StartY:	1846
+	StartRange:	2
+	StartWait:	9
+	DestX:	2472
+	DestY:	1850
+	DestRange:	1
+	DestWait:	8
+
+#	[1904]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2486
+	StartY:	1846
+	StartRange:	1
+	StartWait:	9
+	DestX:	2488
+	DestY:	1842
+	DestWait:	8
+
+#	[1905]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2496
+	StartY:	1846
+	StartRange:	1
+	StartWait:	9
+	DestX:	2496
+	DestY:	1842
+	DestRange:	1
+	DestWait:	8
+
+#	[1906]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2506
+	StartY:	1846
+	StartRange:	1
+	StartWait:	9
+	DestX:	2504
+	DestY:	1842
+	DestRange:	2
+	DestWait:	8
+
+#	[1907]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2516
+	StartY:	1846
+	StartRange:	1
+	StartWait:	9
+	DestX:	2514
+	DestY:	1842
+	DestWait:	8
+
+#	[1908]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2526
+	StartY:	1846
+	StartRange:	1
+	StartWait:	9
+	DestX:	2529
+	DestY:	1842
+	DestRange:	1
+	DestWait:	8
+
+#	[1909]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2536
+	StartY:	1846
+	StartRange:	1
+	StartWait:	9
+	DestX:	2537
+	DestY:	1842
+	DestWait:	8
+
+#	[1910]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2456
+	StartY:	1836
+	StartRange:	1
+	StartWait:	9
+	DestX:	2455
+	DestY:	1840
+	DestRange:	1
+	DestWait:	8
+
+#	[1911]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2466
+	StartY:	1836
+	StartWait:	9
+	DestX:	2463
+	DestY:	1840
+	DestWait:	8
+
+#	[1912]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2475
+	StartY:	1836
+	StartWait:	9
+	DestX:	2471
+	DestY:	1840
+	DestRange:	1
+	DestWait:	8
+
+#	[1913]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2486
+	StartY:	1836
+	StartRange:	1
+	StartWait:	9
+	DestX:	2488
+	DestY:	1840
+	DestRange:	1
+	DestWait:	8
+
+#	[1914]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2496
+	StartY:	1836
+	StartRange:	3
+	StartWait:	9
+	DestX:	2496
+	DestY:	1840
+	DestRange:	2
+	DestWait:	8
+
+#	[1915]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2505
+	StartY:	1836
+	StartWait:	9
+	DestX:	2504
+	DestY:	1832
+	DestRange:	2
+	DestWait:	8
+
+#	[1916]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2515
+	StartY:	1836
+	StartWait:	9
+	DestX:	2514
+	DestY:	1840
+	DestWait:	8
+
+#	[1917]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2526
+	StartY:	1836
+	StartWait:	9
+	DestX:	2529
+	DestY:	1840
+	DestRange:	2
+	DestWait:	8
+
+#	[1918]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll
+	Follower:	Meio_Orc
+	RouteType:	2
+	StartX:	2536
+	StartY:	1836
+	StartRange:	2
+	StartWait:	9
+	DestX:	2537
+	DestY:	1840
+	DestRange:	1
+	DestWait:	8
+
+// Combined source groups: 1919, 1920.
+#	[1919]
+	MinuteGenerate:	-1
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Guerreiro
+	Follower:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2454
+	StartY:	1826
+	StartRange:	3
+	StartWait:	9
+	DestX:	2455
+	DestY:	1830
+	DestRange:	2
+	DestWait:	8
+
+// Combined source groups: 1921, 1922.
+#	[1921]
+	MinuteGenerate:	-1
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Guerreiro
+	Follower:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2470
+	StartY:	1826
+	StartRange:	3
+	StartWait:	9
+	DestX:	2471
+	DestY:	1830
+	DestRange:	2
+	DestWait:	8
+
+// Combined source groups: 1923, 1924.
+#	[1923]
+	MinuteGenerate:	-1
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Guerreiro
+	Follower:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2486
+	StartY:	1826
+	StartRange:	3
+	StartWait:	9
+	DestX:	2487
+	DestY:	1830
+	DestRange:	2
+	DestWait:	8
+
+#	[1925]
+	MinuteGenerate:	-1
+	MaxNumMob:	2
+	Leader:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2502
+	StartY:	1826
+	StartRange:	3
+	StartWait:	9
+	DestX:	2503
+	DestY:	1830
+	DestRange:	2
+	DestWait:	8
+
+#	[1926]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	Leader:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2510
+	StartY:	1826
+	StartWait:	9
+	DestX:	2506
+	DestY:	1829
+	DestWait:	8
+
+// Combined source groups: 1927, 1928.
+#	[1927]
+	MinuteGenerate:	-1
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Guerreiro
+	Follower:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2518
+	StartY:	1826
+	StartRange:	3
+	StartWait:	9
+	DestX:	2519
+	DestY:	1830
+	DestRange:	2
+	DestWait:	8
+
+// Combined source groups: 1929, 1930.
+#	[1929]
+	MinuteGenerate:	-1
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Guerreiro
+	Follower:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2534
+	StartY:	1826
+	StartRange:	3
+	StartWait:	9
+	DestX:	2535
+	DestY:	1830
+	DestWait:	8
+
+// Combined source groups: 1931, 1932.
+#	[1931]
+	MinuteGenerate:	-1
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Guerreiro
+	Follower:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2454
+	StartY:	1814
+	StartRange:	3
+	StartWait:	9
+	DestX:	2452
+	DestY:	1810
+	DestRange:	2
+	DestWait:	8
+
+#	[1933]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	Leader:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2470
+	StartY:	1814
+	StartRange:	3
+	StartWait:	9
+	DestX:	2468
+	DestY:	1818
+	DestRange:	2
+	DestWait:	8
+
+// Combined source groups: 1934, 1935.
+#	[1934]
+	MinuteGenerate:	-1
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Guerreiro
+	Follower:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2478
+	StartY:	1814
+	StartRange:	3
+	StartWait:	9
+	DestX:	2476
+	DestY:	1818
+	DestRange:	1
+	DestWait:	8
+
+// Combined source groups: 1936, 1937.
+#	[1936]
+	MinuteGenerate:	-1
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Guerreiro
+	Follower:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2494
+	StartY:	1814
+	StartRange:	1
+	StartWait:	9
+	DestX:	2492
+	DestY:	1818
+	DestRange:	2
+	DestWait:	8
+
+// Combined source groups: 1938, 1939.
+#	[1938]
+	MinuteGenerate:	-1
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Guerreiro
+	Follower:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2510
+	StartY:	1814
+	StartWait:	9
+	DestX:	2508
+	DestY:	1810
+	DestRange:	1
+	DestWait:	8
+
+// Combined source groups: 1940, 1941.
+#	[1940]
+	MinuteGenerate:	-1
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Orc_Guerreiro
+	Follower:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2526
+	StartY:	1814
+	StartRange:	3
+	StartWait:	9
+	DestX:	2524
+	DestY:	1810
+	DestRange:	2
+	DestWait:	8
+
+#	[1942]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	Leader:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2538
+	StartY:	1814
+	StartRange:	3
+	StartWait:	9
+	DestX:	2540
+	DestY:	1810
+	DestRange:	1
+	DestWait:	8
+
+#	[1943]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2454
+	StartY:	1800
+	StartRange:	3
+	StartWait:	9
+	DestX:	2458
+	DestY:	1801
+	DestRange:	2
+	DestWait:	8
+
+#	[1944]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2464
+	StartY:	1800
+	StartRange:	1
+	StartWait:	9
+	DestX:	2466
+	DestY:	1796
+	DestRange:	2
+	DestWait:	8
+
+#	[1945]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	Leader:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2474
+	StartY:	1800
+	StartRange:	3
+	StartWait:	9
+	DestX:	2474
+	DestY:	1804
+	DestRange:	2
+	DestWait:	8
+
+#	[1946]
+	MinuteGenerate:	1
+	MaxNumMob:	2
+	Leader:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2484
+	StartY:	1800
+	StartRange:	3
+	StartWait:	9
+	DestX:	2482
+	DestY:	1804
+	DestRange:	2
+	DestWait:	8
+
+#	[1947]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2494
+	StartY:	1800
+	StartRange:	3
+	StartWait:	9
+	DestX:	2490
+	DestY:	1800
+	DestRange:	2
+	DestWait:	8
+
+#	[1948]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2504
+	StartY:	1800
+	StartRange:	3
+	StartWait:	9
+	DestX:	2507
+	DestY:	1804
+	DestRange:	2
+	DestWait:	8
+
+#	[1949]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	Leader:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2514
+	StartY:	1800
+	StartRange:	3
+	StartWait:	9
+	DestX:	2515
+	DestY:	1804
+	DestRange:	2
+	DestWait:	8
+
+#	[1950]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2524
+	StartY:	1800
+	StartRange:	3
+	StartWait:	9
+	DestX:	2523
+	DestY:	1804
+	DestRange:	2
+	DestWait:	8
+
+#	[1951]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Guerreiro
+	RouteType:	2
+	StartX:	2534
+	StartY:	1800
+	StartRange:	3
+	StartWait:	9
+	DestX:	2531
+	DestY:	1804
+	DestRange:	1
+	DestWait:	8
+
+#	[1952]
+	MinuteGenerate:	1
+	MaxNumMob:	2
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2454
+	StartY:	1790
+	StartRange:	3
+	StartWait:	9
+	DestX:	2458
+	DestY:	1791
+	DestRange:	2
+	DestWait:	8
+
+#	[1953]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2464
+	StartY:	1790
+	StartRange:	3
+	StartWait:	9
+	DestX:	2466
+	DestY:	1794
+	DestRange:	2
+	DestWait:	8
+
+#	[1954]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2474
+	StartY:	1790
+	StartRange:	3
+	StartWait:	9
+	DestX:	2474
+	DestY:	1794
+	DestRange:	1
+	DestWait:	8
+
+#	[1955]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2484
+	StartY:	1790
+	StartRange:	3
+	StartWait:	9
+	DestX:	2482
+	DestY:	1794
+	DestRange:	2
+	DestWait:	8
+
+#	[1956]
+	MinuteGenerate:	1
+	MaxNumMob:	2
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2494
+	StartY:	1790
+	StartRange:	3
+	StartWait:	9
+	DestX:	2490
+	DestY:	1790
+	DestRange:	2
+	DestWait:	8
+
+#	[1957]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2504
+	StartY:	1790
+	StartRange:	1
+	StartWait:	9
+	DestX:	2507
+	DestY:	1794
+	DestRange:	1
+	DestWait:	8
+
+#	[1958]
+	MinuteGenerate:	1
+	MaxNumMob:	2
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2514
+	StartY:	1790
+	StartRange:	3
+	StartWait:	9
+	DestX:	2515
+	DestY:	1794
+	DestRange:	1
+	DestWait:	8
+
+#	[1959]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2524
+	StartY:	1790
+	StartRange:	3
+	StartWait:	9
+	DestX:	2523
+	DestY:	1794
+	DestRange:	2
+	DestWait:	8
+
+#	[1960]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2534
+	StartY:	1790
+	StartRange:	3
+	StartWait:	9
+	DestX:	2531
+	DestY:	1794
+	DestRange:	2
+	DestWait:	8
+
+#	[1961]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2454
+	StartY:	1780
+	StartRange:	3
+	StartWait:	9
+	DestX:	2458
+	DestY:	1781
+	DestRange:	2
+	DestWait:	8
+
+#	[1962]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2464
+	StartY:	1780
+	StartRange:	3
+	StartWait:	9
+	DestX:	2466
+	DestY:	1784
+	DestRange:	2
+	DestWait:	8
+
+#	[1963]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2474
+	StartY:	1780
+	StartRange:	2
+	StartWait:	9
+	DestX:	2474
+	DestY:	1784
+	DestRange:	2
+	DestWait:	8
+
+#	[1964]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2484
+	StartY:	1780
+	StartRange:	3
+	StartWait:	9
+	DestX:	2482
+	DestY:	1784
+	DestRange:	2
+	DestWait:	8
+
+#	[1965]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2494
+	StartY:	1780
+	StartRange:	3
+	StartWait:	9
+	DestX:	2490
+	DestY:	1780
+	DestRange:	2
+	DestWait:	8
+
+#	[1966]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2504
+	StartY:	1780
+	StartRange:	3
+	StartWait:	9
+	DestX:	2507
+	DestY:	1784
+	DestRange:	2
+	DestWait:	8
+
+#	[1967]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2514
+	StartY:	1780
+	StartRange:	3
+	StartWait:	9
+	DestX:	2515
+	DestY:	1784
+	DestRange:	2
+	DestWait:	8
+
+#	[1968]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2524
+	StartY:	1780
+	StartRange:	3
+	StartWait:	9
+	DestX:	2523
+	DestY:	1784
+	DestRange:	2
+	DestWait:	8
+
+#	[1969]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Orc_Arqueiro
+	RouteType:	2
+	StartX:	2534
+	StartY:	1780
+	StartRange:	3
+	StartWait:	9
+	DestX:	2531
+	DestY:	1784
+	DestRange:	2
+	DestWait:	8
+
+#	[1970]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	Leader:	Troll_Insano
+	RouteType:	2
+	StartX:	2565
+	StartY:	2154
+	StartWait:	9
+	DestX:	2566
+	DestY:	2158
+	DestRange:	1
+	DestWait:	8
+
+// Combined source groups: 1971, 1972.
+#	[1971]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Insano
+	Follower:	Troll_Insano
+	RouteType:	2
+	StartX:	2566
+	StartY:	2146
+	StartRange:	3
+	StartWait:	9
+	DestX:	2565
+	DestY:	2150
+	DestRange:	2
+	DestWait:	8
+
+// Combined source groups: 1973, 1974, 1984.
+#	[1973]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	2
+	Leader:	Troll_Insano
+	Follower:	Troll_Insano
+	RouteType:	2
+	StartX:	2566
+	StartY:	2130
+	StartWait:	9
+	DestX:	2563
+	DestY:	2134
+	DestWait:	8
+
+#	[1975]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	Leader:	Troll_Insano
+	RouteType:	2
+	StartX:	2566
+	StartY:	2114
+	StartRange:	3
+	StartWait:	9
+	DestX:	2570
+	DestY:	2112
+	DestRange:	2
+	DestWait:	8
+
+#	[1976]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Troll_Insano
+	RouteType:	2
+	StartX:	2565
+	StartY:	2106
+	StartWait:	9
+	DestX:	2569
+	DestY:	2110
+	DestWait:	8
+
+// Combined source groups: 1977, 1978, 1989.
+#	[1977]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	2
+	Leader:	Troll_Insano
+	Follower:	Troll_Insano
+	RouteType:	2
+	StartX:	2566
+	StartY:	2098
+	StartRange:	3
+	StartWait:	9
+	DestX:	2568
+	DestY:	2094
+	DestRange:	2
+	DestWait:	8
+
+#	[1979]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Troll_Insano
+	RouteType:	2
+	StartX:	2566
+	StartY:	2082
+	StartRange:	3
+	StartWait:	9
+	DestX:	2566
+	DestY:	2086
+	DestRange:	2
+	DestWait:	8
+
+#	[1980]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Troll_Insano
+	RouteType:	2
+	StartX:	2566
+	StartY:	2072
+	StartRange:	1
+	StartWait:	9
+	DestX:	2565
+	DestY:	2068
+	DestRange:	2
+	DestWait:	8
+
+#	[1981]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Troll_Insano
+	RouteType:	2
+	StartX:	2574
+	StartY:	2154
+	StartRange:	3
+	StartWait:	9
+	DestX:	2573
+	DestY:	2158
+	DestRange:	1
+	DestWait:	8
+
+#	[1982]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Troll_Insano
+	RouteType:	2
+	StartX:	2574
+	StartY:	2146
+	StartRange:	3
+	StartWait:	9
+	DestX:	2572
+	DestY:	2150
+	DestRange:	2
+	DestWait:	8
+
+#	[1983]
+	MinuteGenerate:	1
+	MaxNumMob:	2
+	Leader:	Troll_Insano
+	RouteType:	2
+	StartX:	2574
+	StartY:	2138
+	StartWait:	9
+	DestX:	2571
+	DestY:	2142
+	DestWait:	8
+
+#	[1985]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Troll_Insano
+	RouteType:	2
+	StartX:	2574
+	StartY:	2122
+	StartRange:	2
+	StartWait:	9
+	DestX:	2578
+	DestY:	2120
+	DestRange:	1
+	DestWait:	8
+
+// Combined source groups: 1986, 1987.
+#	[1986]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Insano
+	Follower:	Troll_Insano
+	RouteType:	2
+	StartX:	2574
+	StartY:	2114
+	StartRange:	3
+	StartWait:	9
+	DestX:	2577
+	DestY:	2118
+	DestRange:	2
+	DestWait:	8
+
+#	[1988]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Troll_Insano
+	RouteType:	2
+	StartX:	2574
+	StartY:	2098
+	StartRange:	3
+	StartWait:	9
+	DestX:	2575
+	DestY:	2102
+	DestRange:	2
+	DestWait:	8
+
+#	[1990]
+	MinuteGenerate:	1
+	MaxNumMob:	2
+	Leader:	Troll_Insano
+	RouteType:	2
+	StartX:	2574
+	StartY:	2082
+	StartRange:	3
+	StartWait:	9
+	DestX:	2573
+	DestY:	2086
+	DestRange:	2
+	DestWait:	8
+
+#	[1991]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Troll_Insano
+	RouteType:	2
+	StartX:	2574
+	StartY:	2072
+	StartRange:	3
+	StartWait:	9
+	DestX:	2572
+	DestY:	2076
+	DestRange:	2
+	DestWait:	8
+
+#	[1992]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	Leader:	Troll_Insano
+	RouteType:	2
+	StartX:	2582
+	StartY:	2054
+	StartRange:	3
+	StartWait:	9
+	DestX:	2580
+	DestY:	2058
+	DestRange:	2
+	DestWait:	8
+
+#	[1993]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Troll_Insano
+	RouteType:	2
+	StartX:	2589
+	StartY:	2054
+	StartWait:	9
+	DestX:	2588
+	DestY:	2058
+	DestRange:	2
+	DestWait:	8
+
+#	[1994]
+	MinuteGenerate:	1
+	MaxNumMob:	2
+	Leader:	Troll_Insano
+	RouteType:	2
+	StartX:	2598
+	StartY:	2054
+	StartRange:	3
+	StartWait:	9
+	DestX:	2596
+	DestY:	2058
+	DestRange:	2
+	DestWait:	8
+
+#	[1995]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Troll_Insano
+	RouteType:	2
+	StartX:	2606
+	StartY:	2054
+	StartRange:	3
+	StartWait:	9
+	DestX:	2604
+	DestY:	2058
+	DestRange:	2
+	DestWait:	8
+
+// Combined source groups: 1996, 1997.
+#	[1996]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Insano
+	Follower:	Troll_Insano
+	RouteType:	2
+	StartX:	2614
+	StartY:	2054
+	StartRange:	3
+	StartWait:	9
+	DestX:	2612
+	DestY:	2058
+	DestRange:	1
+	DestWait:	8
+
+#	[1998]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Troll_Insano
+	RouteType:	2
+	StartX:	2630
+	StartY:	2054
+	StartRange:	3
+	StartWait:	9
+	DestX:	2628
+	DestY:	2058
+	DestRange:	2
+	DestWait:	8
+
+#	[1999]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	Leader:	Troll_Insano
+	RouteType:	2
+	StartX:	2638
+	StartY:	2054
+	StartRange:	3
+	StartWait:	9
+	DestX:	2636
+	DestY:	2058
+	DestRange:	2
+	DestWait:	8
+
+// Combined source groups: 2000, 2001.
+#	[2000]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Insano
+	Follower:	Troll_Insano
+	RouteType:	2
+	StartX:	2646
+	StartY:	2054
+	StartRange:	3
+	StartWait:	9
+	DestX:	2644
+	DestY:	2058
+	DestRange:	2
+	DestWait:	8
+
+#	[2002]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	Leader:	Troll_Insano
+	RouteType:	2
+	StartX:	2662
+	StartY:	2054
+	StartRange:	3
+	StartWait:	9
+	DestX:	2660
+	DestY:	2058
+	DestRange:	2
+	DestWait:	8
+
+#	[2003]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Troll_Insano
+	RouteType:	2
+	StartX:	2580
+	StartY:	2064
+	StartRange:	1
+	StartWait:	9
+	DestX:	2578
+	DestY:	2068
+	DestRange:	2
+	DestWait:	8
+
+#	[2004]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Troll_Insano
+	RouteType:	2
+	StartX:	2584
+	StartY:	2064
+	StartRange:	3
+	StartWait:	9
+	DestX:	2586
+	DestY:	2068
+	DestRange:	1
+	DestWait:	8
+
+// Combined source groups: 2005, 2006.
+#	[2005]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Insano
+	Follower:	Troll_Insano
+	RouteType:	2
+	StartX:	2590
+	StartY:	2064
+	StartRange:	3
+	StartWait:	9
+	DestX:	2594
+	DestY:	2064
+	DestRange:	2
+	DestWait:	8
+
+#	[2007]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Troll_Insano
+	RouteType:	2
+	StartX:	2622
+	StartY:	2064
+	StartRange:	1
+	StartWait:	9
+	DestX:	2619
+	DestY:	2060
+	DestRange:	2
+	DestWait:	8
+
+// Combined source groups: 2008, 2009.
+#	[2008]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Insano
+	Follower:	Troll_Insano
+	RouteType:	2
+	StartX:	2630
+	StartY:	2064
+	StartRange:	3
+	StartWait:	9
+	DestX:	2627
+	DestY:	2068
+	DestRange:	2
+	DestWait:	8
+
+#	[2010]
+	MinuteGenerate:	2
+	MaxNumMob:	2
+	Leader:	Troll_Insano
+	RouteType:	2
+	StartX:	2646
+	StartY:	2064
+	StartRange:	3
+	StartWait:	9
+	DestX:	2643
+	DestY:	2068
+	DestRange:	2
+	DestWait:	8
+
+#	[2011]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Troll_Insano
+	RouteType:	2
+	StartX:	2654
+	StartY:	2064
+	StartRange:	3
+	StartWait:	9
+	DestX:	2651
+	DestY:	2068
+	DestRange:	2
+	DestWait:	8
+
+#	[2012]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	Leader:	Troll_Insano
+	RouteType:	2
+	StartX:	2662
+	StartY:	2064
+	StartRange:	2
+	StartWait:	9
+	DestX:	2659
+	DestY:	2068
+	DestRange:	2
+	DestWait:	8
+
+// Combined source groups: 2013, 2014, 2024.
+#	[2013]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	2
+	Leader:	Troll_Caido
+	Follower:	Troll_Caido
+	RouteType:	2
+	StartX:	2584
+	StartY:	2072
+	StartRange:	1
+	StartWait:	9
+	DestX:	2586
+	DestY:	2076
+	DestRange:	2
+	DestWait:	8
+
+#	[2015]
+	MinuteGenerate:	1
+	MaxNumMob:	2
+	Leader:	Troll_Caido
+	RouteType:	2
+	StartX:	2600
+	StartY:	2072
+	StartRange:	3
+	StartWait:	9
+	DestX:	2602
+	DestY:	2076
+	DestRange:	2
+	DestWait:	8
+
+// Combined source groups: 2016, 2017, 2027.
+#	[2016]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	2
+	Leader:	Troll_Caido
+	Follower:	Troll_Caido
+	RouteType:	2
+	StartX:	2608
+	StartY:	2072
+	StartRange:	3
+	StartWait:	9
+	DestX:	2610
+	DestY:	2076
+	DestRange:	1
+	DestWait:	8
+
+#	[2018]
+	MinuteGenerate:	1
+	MaxNumMob:	2
+	Leader:	Troll_Caido
+	RouteType:	2
+	StartX:	2626
+	StartY:	2072
+	StartRange:	3
+	StartWait:	9
+	DestX:	2626
+	DestY:	2076
+	DestRange:	2
+	DestWait:	8
+
+// Combined source groups: 2019, 2029, 2030.
+#	[2019]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	2
+	Leader:	Troll_Caido
+	Follower:	Troll_Caido
+	RouteType:	2
+	StartX:	2634
+	StartY:	2072
+	StartRange:	3
+	StartWait:	9
+	DestX:	2634
+	DestY:	2076
+	DestRange:	2
+	DestWait:	8
+
+#	[2020]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	Leader:	Troll_Caido
+	RouteType:	2
+	StartX:	2642
+	StartY:	2072
+	StartRange:	3
+	StartWait:	9
+	DestX:	2642
+	DestY:	2076
+	DestRange:	2
+	DestWait:	8
+
+// Combined source groups: 2021, 2032.
+#	[2021]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Caido
+	Follower:	Troll_Caido
+	RouteType:	2
+	StartX:	2650
+	StartY:	2072
+	StartRange:	1
+	StartWait:	9
+	DestX:	2650
+	DestY:	2076
+	DestRange:	1
+	DestWait:	8
+
+#	[2022]
+	MinuteGenerate:	-1
+	MaxNumMob:	1
+	Leader:	Troll_Caido
+	RouteType:	2
+	StartX:	2657
+	StartY:	2072
+	StartWait:	9
+	DestX:	2658
+	DestY:	2076
+	DestRange:	1
+	DestWait:	8
+
+#	[2023]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	Leader:	Troll_Caido
+	RouteType:	2
+	StartX:	2666
+	StartY:	2072
+	StartRange:	3
+	StartWait:	9
+	DestX:	2666
+	DestY:	2076
+	DestRange:	2
+	DestWait:	8
+
+#	[2025]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Troll_Caido
+	RouteType:	2
+	StartX:	2592
+	StartY:	2080
+	StartRange:	3
+	StartWait:	9
+	DestX:	2592
+	DestY:	2084
+	DestRange:	2
+	DestWait:	8
+
+#	[2026]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Troll_Caido
+	RouteType:	2
+	StartX:	2600
+	StartY:	2080
+	StartRange:	3
+	StartWait:	9
+	DestX:	2600
+	DestY:	2084
+	DestRange:	2
+	DestWait:	8
+
+#	[2028]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Troll_Caido
+	RouteType:	2
+	StartX:	2616
+	StartY:	2080
+	StartRange:	3
+	StartWait:	9
+	DestX:	2616
+	DestY:	2084
+	DestRange:	2
+	DestWait:	8
+
+#	[2031]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Troll_Caido
+	RouteType:	2
+	StartX:	2642
+	StartY:	2080
+	StartRange:	3
+	StartWait:	9
+	DestX:	2640
+	DestY:	2084
+	DestRange:	2
+	DestWait:	8
+
+// Combined source groups: 2033, 2034.
+#	[2033]
+	MinuteGenerate:	-1
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Caido
+	Follower:	Troll_Caido
+	RouteType:	2
+	StartX:	2658
+	StartY:	2080
+	StartRange:	3
+	StartWait:	9
+	DestX:	2656
+	DestY:	2084
+	DestRange:	2
+	DestWait:	8
+
+// Combined source groups: 2035, 2036, 2045.
+#	[2035]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	2
+	Leader:	Troll_Caido
+	Follower:	Troll_Caido
+	RouteType:	2
+	StartX:	2584
+	StartY:	2154
+	StartRange:	3
+	StartWait:	9
+	DestX:	2582
+	DestY:	2150
+	DestRange:	2
+	DestWait:	8
+
+// Combined source groups: 2037, 2038, 2046.
+#	[2037]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	2
+	Leader:	Troll_Caido
+	Follower:	Troll_Caido
+	RouteType:	2
+	StartX:	2584
+	StartY:	2138
+	StartRange:	1
+	StartWait:	9
+	DestX:	2580
+	DestY:	2141
+	DestRange:	1
+	DestWait:	8
+
+// Combined source groups: 2039, 2040, 2048.
+#	[2039]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	3
+	MinGroup:	2
+	MaxGroup:	2
+	Leader:	Troll_Caido
+	Follower:	Troll_Caido
+	RouteType:	2
+	StartX:	2584
+	StartY:	2122
+	StartRange:	3
+	StartWait:	9
+	DestX:	2587
+	DestY:	2126
+	DestRange:	2
+	DestWait:	8
+
+// Combined source groups: 2041, 2049.
+#	[2041]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Caido
+	Follower:	Troll_Caido
+	RouteType:	2
+	StartX:	2584
+	StartY:	2106
+	StartRange:	3
+	StartWait:	9
+	DestX:	2585
+	DestY:	2110
+	DestRange:	2
+	DestWait:	8
+
+#	[2042]
+	MinuteGenerate:	1
+	MaxNumMob:	2
+	Leader:	Troll_Caido
+	RouteType:	2
+	StartX:	2584
+	StartY:	2098
+	StartRange:	3
+	StartWait:	9
+	DestX:	2584
+	DestY:	2102
+	DestRange:	2
+	DestWait:	8
+
+// Combined source groups: 2043, 2051.
+#	[2043]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Caido
+	Follower:	Troll_Caido
+	RouteType:	2
+	StartX:	2584
+	StartY:	2090
+	StartRange:	1
+	StartWait:	9
+	DestX:	2583
+	DestY:	2086
+	DestRange:	2
+	DestWait:	8
+
+#	[2044]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	Leader:	Troll_Caido
+	RouteType:	2
+	StartX:	2592
+	StartY:	2154
+	StartRange:	1
+	StartWait:	9
+	DestX:	2591
+	DestY:	2158
+	DestWait:	8
+
+#	[2047]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Troll_Caido
+	RouteType:	2
+	StartX:	2592
+	StartY:	2130
+	StartRange:	3
+	StartWait:	9
+	DestX:	2588
+	DestY:	2131
+	DestRange:	2
+	DestWait:	8
+
+#	[2050]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Troll_Caido
+	RouteType:	2
+	StartX:	2592
+	StartY:	2106
+	StartRange:	2
+	StartWait:	9
+	DestX:	2594
+	DestY:	2110
+	DestRange:	2
+	DestWait:	8
+
+#	[2052]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Troll_Caido
+	RouteType:	2
+	StartX:	2592
+	StartY:	2090
+	StartRange:	3
+	StartWait:	9
+	DestX:	2592
+	DestY:	2094
+	DestRange:	2
+	DestWait:	8
+
+#	[2053]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Caido
+	Follower:	Troll_Insano
+	RouteType:	2
+	StartX:	2602
+	StartY:	2154
+	StartRange:	3
+	StartWait:	9
+	DestX:	2600
+	DestY:	2158
+	DestRange:	1
+	DestWait:	8
+
+#	[2054]
+	MinuteGenerate:	2
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Caido
+	Follower:	Troll_Insano
+	RouteType:	2
+	StartX:	2602
+	StartY:	2144
+	StartRange:	3
+	StartWait:	9
+	DestX:	2599
+	DestY:	2148
+	DestRange:	2
+	DestWait:	8
+
+#	[2055]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Caido
+	Follower:	Troll_Insano
+	RouteType:	2
+	StartX:	2602
+	StartY:	2134
+	StartRange:	1
+	StartWait:	9
+	DestX:	2598
+	DestY:	2133
+	DestWait:	8
+
+#	[2056]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Caido
+	Follower:	Troll_Insano
+	RouteType:	2
+	StartX:	2602
+	StartY:	2124
+	StartRange:	3
+	StartWait:	9
+	DestX:	2606
+	DestY:	2121
+	DestWait:	8
+
+#	[2057]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Caido
+	Follower:	Troll_Insano
+	RouteType:	2
+	StartX:	2602
+	StartY:	2114
+	StartRange:	3
+	StartWait:	9
+	DestX:	2605
+	DestY:	2118
+	DestRange:	1
+	DestWait:	8
+
+#	[2058]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Caido
+	Follower:	Troll_Insano
+	RouteType:	2
+	StartX:	2602
+	StartY:	2104
+	StartRange:	3
+	StartWait:	9
+	DestX:	2604
+	DestY:	2108
+	DestRange:	2
+	DestWait:	8
+
+#	[2059]
+	MinuteGenerate:	2
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Caido
+	Follower:	Troll_Insano
+	RouteType:	2
+	StartX:	2602
+	StartY:	2094
+	StartRange:	3
+	StartWait:	9
+	DestX:	2603
+	DestY:	2098
+	DestRange:	2
+	DestWait:	8
+
+#	[2060]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Caido
+	Follower:	Troll_Insano
+	RouteType:	2
+	StartX:	2612
+	StartY:	2094
+	StartRange:	3
+	StartWait:	9
+	DestX:	2611
+	DestY:	2098
+	DestRange:	2
+	DestWait:	8
+
+#	[2061]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Caido
+	Follower:	Troll_Insano
+	RouteType:	2
+	StartX:	2622
+	StartY:	2094
+	StartRange:	3
+	StartWait:	9
+	DestX:	2619
+	DestY:	2098
+	DestWait:	8
+
+#	[2062]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Caido
+	Follower:	Troll_Insano
+	RouteType:	2
+	StartX:	2632
+	StartY:	2094
+	StartRange:	1
+	StartWait:	9
+	DestX:	2636
+	DestY:	2093
+	DestRange:	2
+	DestWait:	8
+
+#	[2063]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Caido
+	Follower:	Troll_Insano
+	RouteType:	2
+	StartX:	2642
+	StartY:	2094
+	StartRange:	3
+	StartWait:	9
+	DestX:	2644
+	DestY:	2098
+	DestRange:	2
+	DestWait:	8
+
+#	[2064]
+	MinuteGenerate:	-1
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Caido
+	Follower:	Troll_Insano
+	RouteType:	2
+	StartX:	2652
+	StartY:	2094
+	StartRange:	3
+	StartWait:	9
+	DestX:	2652
+	DestY:	2098
+	DestRange:	2
+	DestWait:	8
+
+#	[2065]
+	MinuteGenerate:	-1
+	MaxNumMob:	3
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Caido
+	Follower:	Troll_Insano
+	RouteType:	2
+	StartX:	2664
+	StartY:	2094
+	StartRange:	3
+	StartWait:	9
+	DestX:	2660
+	DestY:	2093
+	DestRange:	1
+	DestWait:	8
+
+#	[2066]
+	MinuteGenerate:	1
+	MaxNumMob:	2
+	Leader:	Troll_Caido
+	RouteType:	2
+	StartX:	2622
+	StartY:	2150
+	StartRange:	3
+	StartWait:	9
+	DestX:	2623
+	DestY:	2154
+	DestRange:	1
+	DestWait:	8
+
+#	[2067]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	1
+	Leader:	Troll_Caido
+	RouteType:	2
+	StartX:	2622
+	StartY:	2142
+	StartRange:	3
+	StartWait:	9
+	DestX:	2622
+	DestY:	2138
+	DestRange:	2
+	DestWait:	8
+
+#	[2068]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Troll_Caido
+	RouteType:	2
+	StartX:	2622
+	StartY:	2134
+	StartRange:	3
+	StartWait:	9
+	DestX:	2621
+	DestY:	2138
+	DestRange:	2
+	DestWait:	8
+
+#	[2069]
+	MinuteGenerate:	1
+	MaxNumMob:	3
+	Leader:	Troll_Caido
+	RouteType:	2
+	StartX:	2622
+	StartY:	2126
+	StartRange:	3
+	StartWait:	9
+	DestX:	2620
+	DestY:	2130
+	DestRange:	2
+	DestWait:	8
+
+#	[2070]
+	MinuteGenerate:	1
+	MaxNumMob:	2
+	Leader:	Troll_Caido
+	RouteType:	2
+	StartX:	2622
+	StartY:	2116
+	StartRange:	3
+	StartWait:	9
+	DestX:	2619
+	DestY:	2120
+	DestRange:	2
+	DestWait:	8
+
+#	[2071]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Troll_Caido
+	RouteType:	2
+	StartX:	2630
+	StartY:	2116
+	StartRange:	3
+	StartWait:	9
+	DestX:	2627
+	DestY:	2120
+	DestRange:	2
+	DestWait:	8
+
+// Combined source groups: 2072, 2073.
+#	[2072]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Caido
+	Follower:	Troll_Caido
+	RouteType:	2
+	StartX:	2638
+	StartY:	2116
+	StartRange:	3
+	StartWait:	9
+	DestX:	2635
+	DestY:	2120
+	DestRange:	2
+	DestWait:	8
+
+#	[2074]
+	MinuteGenerate:	1
+	MaxNumMob:	2
+	Leader:	Troll_Caido
+	RouteType:	2
+	StartX:	2654
+	StartY:	2116
+	StartRange:	3
+	StartWait:	9
+	DestX:	2651
+	DestY:	2120
+	DestRange:	2
+	DestWait:	8
+
+#	[2075]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	1
+	Leader:	Troll_Caido
+	RouteType:	2
+	StartX:	2660
+	StartY:	2116
+	StartRange:	3
+	StartWait:	9
+	DestX:	2659
+	DestY:	2120
+	DestRange:	2
+	DestWait:	8
+
+#	[2076]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Caido
+	Follower:	Troll_Caido
+	RouteType:	2
+	StartX:	2646
+	StartY:	2150
+	StartRange:	3
+	StartWait:	9
+	DestX:	2649
+	DestY:	2146
+	DestRange:	2
+	DestWait:	8
+
+#	[2077]
+	MinuteGenerate:	2
+	RespawnSeconds:	24
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Caido
+	Follower:	Troll_Caido
+	RouteType:	2
+	StartX:	2656
+	StartY:	2150
+	StartRange:	3
+	StartWait:	9
+	DestX:	2657
+	DestY:	2146
+	DestRange:	2
+	DestWait:	8
+
+#	[2078]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Caido
+	Follower:	Troll_Caido
+	RouteType:	2
+	StartX:	2646
+	StartY:	2140
+	StartRange:	3
+	StartWait:	9
+	DestX:	2647
+	DestY:	2144
+	DestRange:	2
+	DestWait:	8
+
+#	[2079]
+	MinuteGenerate:	1
+	RespawnSeconds:	12
+	MaxNumMob:	2
+	MinGroup:	1
+	MaxGroup:	1
+	Leader:	Troll_Caido
+	Follower:	Troll_Caido
+	RouteType:	2
+	StartX:	2656
+	StartY:	2140
+	StartRange:	3
+	StartWait:	9
+	DestX:	2655
+	DestY:	2136
+	DestRange:	2
+	DestWait:	8

@@ -64,10 +64,15 @@ void TMRain::SetActive(bool active)
         StopAmbientSound();
 }
 
+bool TMRain::ShouldPresentRain() const
+{
+    return m_bShow && m_bVisible && !IdleHidesAmbient() && g_bHideBackground != 1 && g_bHideEffect != 1;
+}
+
 int TMRain::Render()
 {
     // Stop audio before visual/idle early returns, including hidden weather.
-    if (!m_bShow || !m_bVisible || IdleHidesAmbient() || g_bHideBackground == 1 || g_bHideEffect == 1)
+    if (!ShouldPresentRain())
     {
         StopAmbientSound();
         return 1;
@@ -135,6 +140,7 @@ int TMRain::FrameMove(unsigned int dwServerTime)
     }
 
     float fElapsedTime = static_cast<float>(weather_presentation::Elapsed(dwServerTime, m_dwOldServerTime)) * 0.1f;
+    const bool showSplashes = ShouldPresentRain();
     
     TMVector2 vecCam{};
     auto pObj = g_pObjectManager->m_pCamera->GetFocusedObject();
@@ -162,7 +168,7 @@ int TMRain::FrameMove(unsigned int dwServerTime)
             continue;
         }
 
-        if (!(rand() % 5) &&
+        if (!(rand() % 5) && showSplashes &&
             weather_area::InSplashArea(m_vecRainPosition[i].x, m_vecRainPosition[i].z))
         {
             int nX4 = weather_area::AttributeCell(m_vecRainPosition[i].x + vecCam.x);

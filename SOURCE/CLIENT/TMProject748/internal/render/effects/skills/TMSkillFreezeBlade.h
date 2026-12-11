@@ -29,7 +29,6 @@ public:
     unsigned int m_dwLastTime;  // Last particle emission for this instance.
     TMVector2 m_vecNextD;        // Deslocamento aplicado ao proximo segmento.
     float m_fProgress;           // Progresso normalizado da animacao.
-    float m_fAngle;              // Orientacao visual preservada pelo contrato.
     int m_nType;                 // Variante principal e indice da sequencia.
     int m_nType2;                // Variante de malha/textura e temporizacao.
     int m_nType3;                // Variante de rotacao e escala.

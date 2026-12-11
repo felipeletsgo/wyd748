@@ -49,7 +49,6 @@ int RunFieldSceneChatContractTests(int& checks)
         "void TMFieldScene::SetWhisper(char cOn)",
         "void TMFieldScene::SetPartyChat(char cOn)",
         "void TMFieldScene::SetGuildChat(char cOn)",
-        "void TMFieldScene::SetKingDomChat(char cOn)",
         "int TMFieldScene::OnPacketMessageChat(MSG_MessageChat* pStd)",
         "int TMFieldScene::OnPacketMessageChat_Index(MSG_MessageChat* pStd)",
         "int TMFieldScene::OnPacketMessageWhisper(MSG_MessageWhisper* pMsg)",
@@ -60,16 +59,32 @@ int RunFieldSceneChatContractTests(int& checks)
         check(!source_contract::Method(chat, signature).empty(), "chat definition has exactly one owner");
         check(source_contract::Method(core, signature).empty(), "chat definition is absent from core");
     }
+    const auto systemNotice = source_contract::Method(chat, "void TMFieldScene::SysMsgChat(char* str)");
+    check(systemNotice.find("if (m_pChatListnotice)\n\t\tm_pChatListnotice->AddItem(new SListBoxItem(") != std::string::npos,
+        "a system notice allocates its row only when the notice list exists");
+    check(systemNotice.find("if (m_pEditChat)\n\t\tm_pEditChat->SetText(nullptr);") != std::string::npos &&
+        systemNotice.find("if (!g_nKeyType && m_pControlContainer)\n\t\tm_pControlContainer->SetFocusedControl(nullptr);") != std::string::npos,
+        "system notice input and focus cleanup each tolerate absent controls");
+    const auto guildPrompt = source_contract::Method(ReadFieldUnit("TMFieldSceneSocial.cpp"),
+        "void TMFieldScene::VisibleInputGuildName(const TMHuman& target)");
+    check(source_contract::Before(guildPrompt, "if (!m_pControlContainer || !m_pInputGoldPanel)\n\t\treturn;",
+        "FindControl(TMT_INPUT_GOLD)") && source_contract::Before(guildPrompt,
+        "FindControl(TME_INPUT_GOLD)", "if (!pText || !pEdit)\n\t\treturn;"),
+        "the guild prompt requires the panel and both native input controls");
+    check(source_contract::Before(guildPrompt, "if (!pText || !pEdit)\n\t\treturn;", "m_dwGuildPromptTargetID = target.m_dwID;") &&
+        source_contract::Before(guildPrompt, "strncpy_s(m_szGuildPromptTarget, target.m_szName, _TRUNCATE);", "m_nCoinMsgType = 8;") &&
+        source_contract::Before(guildPrompt, "m_nCoinMsgType = 8;", "m_pInputGoldPanel->SetVisible(1);"),
+        "the guild prompt captures its target only after validating the required controls");
     for (int channel = 0; channel < 3; ++channel) {
         const auto body = source_contract::Method(chat, signatures[channel]);
         check(body.find("_C->m_bSelected = cOn != 0;") != std::string::npos &&
             body.find("cOn == 0") == std::string::npos,
             "the native 7.48 channel selection keeps its polarity");
     }
-    const auto party = source_contract::Method(chat, signatures[4]);
+    const auto party = source_contract::Method(chat, "int TMFieldScene::OnPacketMessageChat(MSG_MessageChat* pStd)");
     check(source_contract::InOrder(party.find("if (!pStd || !m_pChatList || !m_pPartyList || m_pPartyList->m_nNumItem <= 0)"),
         party.find("GetHumanByID")), "party controls are guarded before use");
-    const auto indexed = source_contract::Method(chat, signatures[5]);
+    const auto indexed = source_contract::Method(chat, "int TMFieldScene::OnPacketMessageChat_Index(MSG_MessageChat* pStd)");
     check(source_contract::InOrder(indexed.find("if (!pStd || !m_pChatList || !m_pPartyList)"),
         indexed.find("pStd->String")), "indexed chat guards partial scene initialization");
     // 0x106 is shown by TMScene::OnPacketEvent before the field dispatch; the
@@ -79,7 +94,7 @@ int RunFieldSceneChatContractTests(int& checks)
     const auto scene = ReadFieldUnit("TMScene.cpp");
     check(scene.find("pStd->Type == MSG_MessageParameterized_Opcode") != std::string::npos,
         "TMScene keeps showing parameterized messages");
-    const auto whisper = source_contract::Method(chat, signatures[6]);
+    const auto whisper = source_contract::Method(chat, "int TMFieldScene::OnPacketMessageWhisper(MSG_MessageWhisper* pMsg)");
     const auto shoutBody = source_contract::Method(scene,
         "ExtractedFlow TMScene::OnShoutMessage(MSG_STANDARD*& pStd, int& extractedResult)");
     check(MSG_MessageShout_Opcode == 0xD1D && sizeof(MSG_MessageShout) == 108 &&
@@ -129,10 +144,10 @@ int RunFieldSceneChatContractTests(int& checks)
     for (const auto transition : {"m_pPGTOver = nullptr", "m_pPGTPanel->SetVisible(0)",
         "FindControl(292)", "menu->SetVisible(0)", "m_pSystemPanel->SetVisible(0)"})
         check(closeMenus.find(transition) != std::string::npos, "Escape clears transient menus and their target");
-    const auto previousDomain = controls.find("if (idwControlID == B_CCMODE_DLG_MODE)");
+    const auto previousDomain = controls.find("if (extractedFlow == ExtractedFlow::Return)");
     const auto chatDomain = controls.find("field_chat::Handle(idwControlID,");
     const auto consumption = controls.find("if (chatOutcome != field_chat::Outcome::Unhandled)", chatDomain);
-    const auto nextDomain = controls.find("if (idwControlID == P_CCMODE_DLG_PONT)", consumption);
+    const auto nextDomain = controls.find("if (idwControlID == TMB_MINIMAP)", consumption);
     check(previousDomain != std::string::npos && chatDomain != std::string::npos &&
         consumption != std::string::npos && nextDomain != std::string::npos &&
         previousDomain < chatDomain && chatDomain < consumption && consumption < nextDomain &&
@@ -142,19 +157,17 @@ int RunFieldSceneChatContractTests(int& checks)
     std::size_t cursor = controls.find("if (isChatEdit && !idwEvent)");
     bool ordered = cursor != std::string::npos;
     for (const auto step : {
-        "chat_submit::RecordSubmission(m_dwLastChatTime, dwServerTime)",
+        "m_chatFloodHistory.Record(dwServerTime)",
         "if (chatFlood)",
         "chat_submit::Remember(m_szLastChatList, pEditChat->GetText())",
         "chat_submit::ClassifyLocal(pEditChat->GetText(), g_pMessageStringTable[191])",
-        "if (!BASE_CheckChatValid(Chat))",
         "chat_submit::ClassifyPrefix(Chat)",
-        "if (pPartyList->m_nNumItem <= 0)",
+        "if (!pPartyList || pPartyList->m_nNumItem <= 0)",
         "InsertInChatList(pChatList, pMobData, pEditChat, idwFontColor, route.colorId, route.startIndex)",
         "chat_submit::IsRelocate(str1, g_pMessageStringTable[234])",
+        "if (!chat_submit::FitsWhisperName(str1))",
         "sprintf(stMsgWhisper.MobName, \"%s\", str1);",
-        "chat_submit::TruncateCommandName(str1)",
         "chat_submit::Remember(m_szWhisperList, str1)",
-        "BASE_TransCurse(stMsgWhisper.String)",
         "chat_submit::ClassifyCommand(str1, commandNames)",
         "bounded_text::Format(istrText, \"[%s] : %s> %s\", playerName, str1, body)",
         "if (isChatEdit && (idwEvent == 2 || idwEvent == 3))"}) {
@@ -163,6 +176,13 @@ int RunFieldSceneChatContractTests(int& checks)
         cursor = next;
     }
     check(ordered, "chat submission decisions keep their original order");
+    check(source_contract::Before(controls, "formatWhisperRow(\"\");", "55 - strlen(istrText)") &&
+        source_contract::Before(controls, "strlen(stMsgWhisper.String) > bodyLimit",
+            "chat_rows::CutAt(bodyLimit,") &&
+        source_contract::Before(controls, "formatWhisperRow(firstBody);",
+            "chat_rows::Add(pChatList, istrText, tail,") &&
+        source_contract::Lacks(controls, "strlen(istrText) + strlen(playerName)"),
+        "the outgoing whisper budgets the full prefix once before splitting the body");
     check(controls.find("m_dwLastChatTime[3] = m_dwLastChatTime[2]") == std::string::npos &&
         controls.find("memcpy(m_szWhisperList[l]") == std::string::npos,
         "chat submission history is updated only through the policy");

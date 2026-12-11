@@ -8,7 +8,6 @@ constexpr const char* AccountRegistration_Url = "https://wyd.forjago.com/registe
 constexpr const char* LogFile_Path = "clientlogs.log";
 
 constexpr const char* ServerName_Path = "sn.bin";
-constexpr const char* ServerList_Path = "serverlist.bin";
 constexpr const char* ConfigFile_Path = "Config.bin";
 constexpr const char* ItemHelp_Path = "itemhelp.dat";
 constexpr const char* MusicConfig_Path = "Music.txt";
@@ -21,19 +20,12 @@ constexpr const char* SkillData_Path = "SkillData.bin";
 // sound 
 constexpr const char* SoundList_Path = "sound\\soundlist.txt";
 
-//Shader Related
-
-
 //UI Related
 constexpr const char* TextureListNList_Path = "UI\\UITextureListN.bin";
 constexpr const char* TextureSetList_Path = "UI\\UITextureSetList.txt";
-constexpr const char* SelServerScene_Path = "UI\\SelServerScene2.txt";
 constexpr const char* UIString_Path = "UI\\UIString.txt";
-constexpr const char* MiniMap_Path = "UI\\minimap.wyt";
 constexpr const char* Strdef_Path = "UI\\strdef.bin";
 constexpr const char* EffectString_Path = "UI\\EffectString.txt";
-constexpr const char* EffectSubString_Path = "UI\\EffectSubString.txt";
-constexpr const char* GuildString_Path = "UI\\GuildString.txt";
 
 //Effect Related
 constexpr const char* EffectTextureList_Path = "Effect\\EffectTextureList.bin";

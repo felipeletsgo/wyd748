@@ -65,20 +65,18 @@ struct TMVector2
 		return ret;
 	}
 
-	TMVector2* operator+=(const TMVector2 other)
+	TMVector2& operator+=(const TMVector2& other)
 	{
-		this->x = this->x + other.x;
-		this->y = this->y + other.y;
-
-		return this;
+		x += other.x;
+		y += other.y;
+		return *this;
 	}
 
-	TMVector2* operator+=(const TMVector2* other)
+	TMVector2& operator+=(const TMVector2* other)
 	{
-		this->x = this->x + other->x;
-		this->y = this->y + other->y;
-
-		return this;
+		if (other)
+			return *this += *other;
+		return *this;
 	}
 
 	TMVector2 operator-(const TMVector2& other)
@@ -152,13 +150,12 @@ struct TMVector3
 		return this;
 	}
 
-	TMVector3* operator*=(float value)
+	TMVector3& operator*=(float value)
 	{
-		x = x * value;
-		y = y * value;
-		z = z * value;
-
-		return this;
+		x *= value;
+		y *= value;
+		z *= value;
+		return *this;
 	}
 
 	TMVector3 operator-(const TMVector3& other)
@@ -239,21 +236,9 @@ struct IVector2
 	}
 };
 
-struct RDTLVERTEX2
-{
-	TMVector3 position;
-	float rhw;
-	unsigned int diffuse;
-	float tu1;
-	float tv1;
-	float tu2;
-	float tv2;
-};
-
 struct RDTLVERTEX
 {
 	TMVector3 position;
-	float rhw;
 	unsigned int diffuse;
 	float tu;
 	float tv;
@@ -367,18 +352,6 @@ struct stMemo
 	char szString[128];
 };
 
-struct stPlayTime
-{
-	char strAccount[16];
-	int nServer;
-	unsigned short nYear;
-	unsigned short nMonth;
-	unsigned short nDay;
-	unsigned short nHour;
-	unsigned short nMinute;
-	unsigned short nPlayTime;
-};
-
 struct stCam
 {
 	float fHorizonAngle;
@@ -386,14 +359,6 @@ struct stCam
 	float fWantLength;
 	float fX;
 	float fY;
-};
-
-struct stMobAni
-{
-	unsigned int dwTick;
-	char cWhat;
-	short sAni;
-	IVector2 vecPos;
 };
 
 struct stDemoHuman
@@ -413,34 +378,6 @@ struct stDemoHuman
 	int nAngle;
 	int nSpeed;
 	int nHumanAni;
-};
-
-struct stDemoHuman2
-{
-	int nFace;
-	int Helm;
-	int Body;
-	int Mantua;
-	int Right;
-	int Left;
-	int nSanc;
-	int nMount;
-	int nX;
-	int nY;
-	int nAngle;
-	int nSpeed;
-};
-
-struct stCurse
-{
-	char szOriginal[16];
-	char szTrans[16];
-};
-
-struct stCurse_num
-{
-	stCurse* pCurseList;
-	unsigned int dnum;
 };
 
 struct ObjectFileItem
@@ -472,10 +409,4 @@ struct stTeleportPos
 	int nPrice;
 	const char* szTarget;
 	int targetLocaleRow = -1;
-};
-
-struct stIDDis
-{
-	unsigned int dwID;
-	int nLen;
 };

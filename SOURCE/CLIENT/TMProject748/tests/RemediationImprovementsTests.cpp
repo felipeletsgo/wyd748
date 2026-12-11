@@ -3,6 +3,7 @@
 #include "../internal/render/effects/core/EffectVisualMath.h"
 #include "../internal/ui/UnsupportedItemFeatures.h"
 #include "../internal/wire/ReceivedPacketDispatch.h"
+#include "TestFixturePath.h"
 
 #include <chrono>
 #include <cmath>
@@ -16,15 +17,6 @@
 #include <vector>
 
 namespace {
-std::filesystem::path Find(const char* relative)
-{
-    for (auto path = std::filesystem::current_path(); !path.empty(); path = path.parent_path()) {
-        if (std::filesystem::exists(path / relative)) return path / relative;
-        if (path == path.parent_path()) break;
-    }
-    return {};
-}
-
 // Exercise the production traversal with real allocation, unlinking and peer
 // destruction. The intrusive link and destructor rules match TreeNode.
 struct Node {
@@ -157,7 +149,7 @@ int RunRemediationImprovementsTests(int& checks)
         Node root;
         root.Add(1, true);
         root.Add(2, true);
-        Node::destroyed = std::numeric_limits<unsigned long long>::max() - 1;
+        Node::destroyed = (std::numeric_limits<unsigned long long>::max)() - 1;
         check(Sweep(&root) == 2 && !root.m_pDown && Node::destroyed == 0,
             "destruction deltas remain valid when the counter wraps");
     }
@@ -246,7 +238,7 @@ int RunRemediationImprovementsTests(int& checks)
     check(!unsupported_item_features::Reject(3466, 234) && !unsupported_item_features::Reject(3472, 242),
         "the unsupported feature guard keeps adjacent ordinary values");
 
-    const auto fixturePath = Find("SOURCE/CLIENT/TMProject748/tests/fixtures/go-receive-packets.txt");
+    const auto fixturePath = test_fixture::Find("SOURCE/CLIENT/TMProject748/tests/fixtures/go-receive-packets.txt");
     std::ifstream fixtures(fixturePath);
     check(fixtures.is_open(), "independent Go packet fixture opens");
     std::string line;
@@ -284,7 +276,7 @@ int RunRemediationImprovementsTests(int& checks)
         PutWord(bytes, 4, opcode);
         check(!received_packet::CanDispatch({opcode, bytes.data(), bytes.size()}), "unknown opcode never reaches a consumer");
     }
-    for (unsigned int opcode : {0x11Bu, 0x11Du, 0x196u, 0x19Cu, 0x301u, 0x3B3u, 0x7A9u}) {
+    for (unsigned int opcode : {0x11Bu, 0x11Du, 0x196u, 0x19Cu, 0x3B3u, 0x7A9u}) {
         std::vector<char> bytes(12);
         PutWord(bytes, 0, 12);
         PutWord(bytes, 4, opcode);

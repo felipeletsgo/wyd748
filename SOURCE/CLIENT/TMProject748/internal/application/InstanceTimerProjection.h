@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include "SceneCountdown.h"
 
 namespace instance_timer
 {
@@ -10,7 +11,7 @@ namespace instance_timer
     {
         if (seconds <= 0)
             return 0;
-        const auto elapsed = (now - start) / 1000u;
+        const auto elapsed = scene_countdown::Elapsed(now, start) / 1000u;
         return elapsed >= static_cast<std::uint32_t>(seconds)
             ? 0 : seconds - static_cast<int>(elapsed);
     }

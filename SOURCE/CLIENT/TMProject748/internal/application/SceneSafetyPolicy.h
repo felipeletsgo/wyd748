@@ -4,46 +4,13 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include "SceneCountdown.h"
 #include "../app/scenes/GroundNeighborPolicy.h"
 #include "../ui/ControlType.h"
 #include "../wire/CreateMobContract.h"
 
 // Small scene decisions without controls, devices or transport. The scenes
 // keep every side effect; these helpers only validate and bound their input.
-
-// Countdowns and input gates use 32-bit server-time stamps, which wrap after
-// about 49.7 days. Compare elapsed differences, never `stamp + delay`.
-namespace scene_countdown
-{
-// A stamp up to this many ms ahead of `now` (server-time drift correction)
-// counts as zero elapsed time. A stamp farther ahead is treated as old.
-constexpr unsigned int kAheadTolerance = 6000;
-
-inline unsigned int Elapsed(unsigned int now, unsigned int stamp)
-{
-    const unsigned int elapsed = now - stamp;
-    return elapsed > 0u - kAheadTolerance ? 0u : elapsed;
-}
-
-// True when more than `delay` ms passed since `stamp`.
-inline bool IsPast(unsigned int now, unsigned int stamp, unsigned int delay)
-{
-    return Elapsed(now, stamp) > delay;
-}
-
-// Whole `unit` periods left before `delay` ends; zero after it ends.
-inline unsigned int Remaining(unsigned int now, unsigned int stamp, unsigned int delay, unsigned int unit)
-{
-    const unsigned int elapsed = Elapsed(now, stamp);
-    return elapsed >= delay || unit == 0 ? 0u : (delay - elapsed) / unit;
-}
-
-// An input gate is closed while a set (nonzero) stamp is younger than `window`.
-inline bool IsGateClosed(unsigned int now, unsigned int stamp, unsigned int window)
-{
-    return stamp != 0 && Elapsed(now, stamp) < window;
-}
-}
 
 namespace guard_buff
 {
@@ -131,10 +98,6 @@ inline Span Clip(int begin, int end, int step, int windowBegin, int windowEnd)
     return Span{static_cast<int>(first), static_cast<int>(last)};
 }
 
-inline int Count(const Span& span, int step)
-{
-    return step > 0 && span.first < span.end ? (span.end - span.first + step - 1) / step : 0;
-}
 }
 
 // Message-text files: each line has a fixed prefix (6-byte color, or a
@@ -202,27 +165,6 @@ inline bool IsEnabled(const char* name)
 }
 }
 
-namespace external_link
-{
-// The client opens only HTTPS web addresses. Plain HTTP and other schemes are
-// refused; spaces, quotes and control bytes are refused too.
-inline bool IsHttps(const char* url)
-{
-    if (!url || _strnicmp(url, "https://", 8) != 0)
-        return false;
-    const char* host = url + 8;
-    if (!host[0] || host[0] == '/' || host[0] == '.')
-        return false;
-    for (const char* p = url; *p; ++p)
-    {
-        const unsigned char c = static_cast<unsigned char>(*p);
-        if (c <= ' ' || c >= 0x7F || c == '"')
-            return false;
-    }
-    return true;
-}
-}
-
 namespace ui_text
 {
 // A locale text row, or the English fallback when the row is absent or empty.
@@ -276,6 +218,8 @@ constexpr int kChannelStatusUnavailable = 342;
 constexpr int kFieldActionPending = 344;
 constexpr int kChannelTransferPending = 346;
 constexpr int kRuneDonationCaption = 347;
+constexpr int kMoveCloserToInteract = 348;
+constexpr int kGuildSubLeader = 349;
 }
 
 namespace character_name

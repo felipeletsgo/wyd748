@@ -1,5 +1,6 @@
 {
   "name": "Ciclope_Sang_",
+  "displayName": "Ciclope Sang",
   "tipo": "monstro",
   "equip": {
     "rosto": {
@@ -348,7 +349,7 @@
       "index": 419
     },
     {
-      "index": 413
+      "index": 420
     }
   ],
   "gold": 500,

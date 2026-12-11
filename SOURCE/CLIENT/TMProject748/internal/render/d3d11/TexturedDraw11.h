@@ -29,6 +29,24 @@ enum class Depth { Write, Read, Disabled };
 enum class Sampling { PointWrap, LinearClamp, LinearWrap };
 enum class Cull { None, Clockwise, CounterClockwise };
 
+struct SkinPassState {
+    Blend blend;
+    Depth depth;
+    std::uint8_t alphaReference;
+    bool alphaCutout;
+
+    constexpr void SetDepthWrite(bool enabled)
+    {
+        if (depth != Depth::Disabled)
+            depth = enabled ? Depth::Write : Depth::Read;
+    }
+
+    constexpr std::uint8_t MinAlpha(char textureAlpha) const
+    {
+        return alphaCutout && textureAlpha != 'C' ? alphaReference : 0;
+    }
+};
+
 struct PassState {
     Blend blend = Blend::Opaque;
     Depth depth = Depth::Write;

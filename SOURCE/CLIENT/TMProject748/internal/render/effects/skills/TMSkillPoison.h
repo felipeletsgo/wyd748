@@ -17,6 +17,4 @@ public:
 public:
     unsigned int m_dwStartTime; // Inicio do efeito.
     unsigned int m_dwLifeTime;  // Duracao total do efeito.
-    float m_fAngle;             // Angulo corrente da animacao.
-    int m_nType;                // Variante visual solicitada.
 };

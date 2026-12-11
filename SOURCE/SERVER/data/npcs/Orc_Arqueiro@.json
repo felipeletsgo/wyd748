@@ -1,5 +1,6 @@
 {
   "name": "Orc_Arqueiro@",
+  "displayName": "Orc Arqueiro",
   "tipo": "monstro",
   "equip": {
     "rosto": {
@@ -329,7 +330,7 @@
       "index": 0
     },
     {
-      "index": 412
+      "index": 419
     }
   ],
   "gold": 60,

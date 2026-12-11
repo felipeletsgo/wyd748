@@ -15,7 +15,6 @@
 #include "ItemEffect.h"
 #include "ClientDiagnostics.h"
 #include "SellConfirmationText.h"
-#include "NativeSaleQuote.h"
 #include "HuntressMerchantQuote.h"
 #include "ServerSaleQuote.h"
 #include "SGridSupport.h"
@@ -23,6 +22,7 @@
 #include "ItemHelpText.h"
 #include "ItemBonusText.h"
 #include "TooltipPolicy.h"
+#include "UnsupportedItemFeatures.h"
 #include "../application/SceneSafetyPolicy.h"
 #include "../wire/InventoryTransactionContract.h"
 
@@ -45,6 +45,39 @@ bool SetTooltipRow(TMFieldScene* scene, int row, const char* text, unsigned int 
 const STRUCT_ITEMLIST* CatalogRow(int itemIndex)
 {
 	return itemIndex >= 0 && itemIndex < MAX_ITEMLIST ? &g_pItemList[itemIndex] : nullptr;
+}
+
+void FormatShopPrice(const TMFieldScene& scene, const SGridControlItem& item,
+	int itemIndex, int price, bool shopCell, char (&text)[128])
+{
+	if (shopCell && scene.m_premiumShop.Open)
+	{
+		const int slot = CompactBuyShopSlot(item.m_nCellIndexX + 9 * item.m_nCellIndexY);
+		sprintf_s(text, ui_text::RowOr(g_UIString, ui_text::kNellDonatePrice, "Price: %u Donate"),
+			scene.m_premiumShop.PriceAt(slot));
+		return;
+	}
+
+	if (!scene.m_premiumShop.Open && scene.m_nIsMP == 0)
+	{
+		const auto& character = g_pObjectManager->m_stMobData;
+		price = huntress_merchant_quote::PurchaseBase(price, character.Class,
+			character.LearnedSkill[0], character.CurrentScore.Mastery[2]);
+	}
+	if (itemIndex == 4010 || itemIndex == 4011 || (itemIndex >= 4026 && itemIndex <= 4029))
+	{
+		sprintf_s(text, g_pMessageStringTable[57], price + price / 100);
+		tooltip_text::Append(text, " (%s:%d%%)", g_pMessageStringTable[146], 1);
+	}
+	else if (scene.m_nIsMP == 1)
+		sprintf_s(text, g_pMessageStringTable[385], price);
+	else
+	{
+		const int tax = g_pObjectManager->m_nTax;
+		const int taxPrice = static_cast<int>(static_cast<float>(price) * (static_cast<float>(tax) / 100.0f));
+		sprintf_s(text, g_pMessageStringTable[57], price + taxPrice);
+		tooltip_text::Append(text, " (%s:%d%%)", g_pMessageStringTable[146], tax);
+	}
 }
 
 bool IsTimedMountTooltip(int itemIndex)
@@ -151,7 +184,7 @@ void SGridControl::UpdateDescPanelHeight()
 	auto lastParamText = pFScene->m_pParamText[pFScene->GetLascDescParamId()];
 	if (!lastParamText)
 		return;
-	float descPanelHeight = lastParamText->m_nPosY + lastParamText->m_Font.m_FontSize + 25.0f;
+	float descPanelHeight = lastParamText->m_nPosY + lastParamText->m_nHeight + 25.0f;
 	if (IsSkill(SGridControl::m_sLastMouseOverIndex) && pFScene->m_pDescNameText)
 	{
 		// Prose and computed requirements must never share a text control. Measure
@@ -277,7 +310,6 @@ int SGridControl::MouseOver(int nCellX, int nCellY, int bPtInRect)
 	float nPosY = 0.0f;
 
 	auto vecCursorPos = g_pCursor->GetPos();
-	auto vecDescPanelPos = pDescPanel->GetPos();
 
 	if ((float)g_pDevice->m_dwScreenWidth <= ((float)(pDescPanel->m_nWidth / 2.0f) + vecCursorPos.x))
 		nPosX = (float)g_pDevice->m_dwScreenWidth - pDescPanel->m_nWidth;
@@ -294,24 +326,24 @@ int SGridControl::MouseOver(int nCellX, int nCellY, int bPtInRect)
 
 	if (pItem->m_pItem->sIndex >= 10000 && pItem->m_pItem->sIndex < 11500)
 	{
-		auto pDescNameText = pFScene->m_pDescNameText;
-		pDescNameText->SetText(g_pItemMixHelp[pItem->m_pItem->sIndex].Name, 0);
-		pDescNameText->SetTextColor(0x0FFAAAAFF);
+		auto& help = g_pItemMixHelp[pItem->m_pItem->sIndex];
+		if (auto* pDescNameText = pFScene->m_pDescNameText)
+		{
+			pDescNameText->SetText(help.Name, 0);
+			pDescNameText->SetTextColor(0x0FFAAAAFF);
+		}
 
-		pFScene->m_pParamText[0]->SetText((char*)"                                 ", 0);
-		pFScene->m_pParamText[1]->SetText((char*)"                                 ", 0);
+		constexpr char blank[] = "                                 ";
+		SetTooltipRow(pFScene, 0, blank, 0xFFFFFFFF);
+		SetTooltipRow(pFScene, 1, blank, 0xFFFFFFFF);
 
-		if (g_pItemMixHelp[pItem->m_pItem->sIndex].Color[0])
+		if (help.Color[0])
 		{
 			for (int i = 0; i < 9; ++i)
 			{
-				pFScene->m_pParamText[i + 2]->SetText((char*)"                                 ", 0);
-
-				if (g_pItemMixHelp[pItem->m_pItem->sIndex].Help[i][0] != '\0')
-				{
-					pFScene->m_pParamText[i + 2]->SetTextColor(g_pItemMixHelp[pItem->m_pItem->sIndex].Color[i]);
-					pFScene->m_pParamText[i + 2]->SetText(g_pItemMixHelp[pItem->m_pItem->sIndex].Help[i], 0);
-				}
+				const bool hasText = help.Help[i][0] != '\0';
+				SetTooltipRow(pFScene, i + 2, hasText ? help.Help[i] : blank,
+					hasText ? help.Color[i] : 0xFFFFFFFF);
 			}
 		}
 
@@ -365,8 +397,6 @@ int SGridControl::MouseOver(int nCellX, int nCellY, int bPtInRect)
 		DescribeItemName(pItem, pDescNameText, nSanc);
 	}
 
-	int nAddHP = BASE_GetItemAbility(pItem->m_pItem, 4);
-	int nAddMP = BASE_GetItemAbility(pItem->m_pItem, 5);
 	int nWeaponType = BASE_GetItemAbility(pItem->m_pItem, 21);
 	int nClassType = BASE_GetItemAbility(pItem->m_pItem, 18);
 	int nLineId = 0;
@@ -420,9 +450,6 @@ int SGridControl::MouseOver(int nCellX, int nCellY, int bPtInRect)
 	// FieldScene2.bin exposes only the twelve rows recovered from FUN_00435b13.
 	for (int l = 0; l < NUM_ITEM_DESC_PARAMS; ++l)
 		pFScene->m_pParamText[l]->SetText((char*)"", 0);
-
-	if (pItem->m_pItem->sIndex >= 10000)
-		return 0;
 
 	for (auto text : pFScene->m_pSkillHelpText)
 		if (text) { text->SetVisible(0); text->SetText((char*)"", 0); }
@@ -649,9 +676,6 @@ int SGridControl::MouseOver(int nCellX, int nCellY, int bPtInRect)
 			++nLineId;
 			sprintf(szDesc, "%s : %d", g_pMessageStringTable[198], otherSancCalc + sancCalc);
 			break;
-		case 24:
-			sprintf(szDesc, "%s : %d", g_pMessageStringTable[196], otherSancCalc + sancCalc);
-			break;
 		case 25:
 			sprintf(szDesc, "%s : %d", g_pMessageStringTable[196], otherSancCalc + sancCalc);
 			SetTooltipRow(pFScene, nLineId, szDesc, 0xFF88AAFF);
@@ -689,45 +713,10 @@ int SGridControl::MouseOver(int nCellX, int nCellY, int bPtInRect)
 
 
 	const int itemIndex = pItem->m_pItem->sIndex;
-	int nItemPrice = WYD748_IsValidItemIndex(static_cast<short>(itemIndex))
+	const int price = WYD748_IsValidItemIndex(static_cast<short>(itemIndex))
 		? g_pItemList[itemIndex].nPrice : 0;
-	if (!pFScene->m_premiumShop.Open && pFScene->m_nIsMP == 0) {
-		const auto& character = g_pObjectManager->m_stMobData;
-		nItemPrice = huntress_merchant_quote::PurchaseBase(nItemPrice, character.Class,
-			character.LearnedSkill[0], character.CurrentScore.Mastery[2]);
-	}
 	char szText[128]{};
-
-	// FUN_00418828 in WYD.exe 7.48 has exactly three shop-price modes: the
-	// fixed 1% tax group, MP, and Gold plus the current kingdom tax.  Removing
-	// later donate/coupon/repurchase branches keeps the displayed amount equal
-	// to the value used by native BuyItem and by the 7.48 server protocol.
-	if (pFScene->m_premiumShop.Open)
-	{
-		// Premium shop cells are priced in donate by 0x7F20, not by ItemList.
-		const int slot = CompactBuyShopSlot(pItem->m_nCellIndexX + 9 * pItem->m_nCellIndexY);
-		sprintf_s(szText, ui_text::RowOr(g_UIString, ui_text::kNellDonatePrice, "Price: %u Donate"),
-			pFScene->m_premiumShop.PriceAt(slot));
-	}
-	else if (itemIndex == 4010 || itemIndex == 4011 ||
-		(itemIndex >= 4026 && itemIndex <= 4029))
-	{
-		sprintf(szText, g_pMessageStringTable[57], nItemPrice + nItemPrice / 100);
-		tooltip_text::Append(szText, " (%s:%d%%)", g_pMessageStringTable[146], 1);
-	}
-	else if (pFScene->m_nIsMP == 1)
-	{
-		sprintf(szText, g_pMessageStringTable[385], nItemPrice);
-	}
-	else
-	{
-		const int taxPrice = static_cast<int>(static_cast<float>(nItemPrice)
-			* (static_cast<float>(g_pObjectManager->m_nTax) / 100.0f));
-		sprintf(szText, g_pMessageStringTable[57], nItemPrice + taxPrice);
-		tooltip_text::Append(szText, " (%s:%d%%)", g_pMessageStringTable[146],
-			g_pObjectManager->m_nTax);
-	}
-
+	FormatShopPrice(*pFScene, *pItem, itemIndex, price, true, szText);
 	pParamText->SetText(szText, 0);
 	return 1;
 }
@@ -738,7 +727,8 @@ int SGridControl::MouseOverWithoutHandCursor(const ECursorStyle& eCursorStyle, i
 	// A stale enable color must not remain visible after the cursor releases
 	// its item or changes mode outside the native pickup flow.
 	m_dwEnableColor = 0;
-	if (eCursorStyle == ECursorStyle::TMC_CURSOR_PICKUP && g_pCursor->m_pAttachedItem)
+	if (eCursorStyle == ECursorStyle::TMC_CURSOR_PICKUP && g_pCursor->m_pAttachedItem &&
+		g_pCursor->m_pAttachedItem->m_pItem)
 	{
 		auto pDescPanel = g_pCurrentScene->m_pDescPanel;
 		if (pDescPanel)
@@ -779,7 +769,8 @@ int SGridControl::MouseOverWithoutHandCursor(const ECursorStyle& eCursorStyle, i
 		else
 		{
 			auto pItem = GetItem(nCellX, nCellY);
-			int nSrcVolatile = BASE_GetItemAbility(g_pCursor->m_pAttachedItem->m_pItem, 38);
+			const auto* source = g_pCursor->m_pAttachedItem;
+			const int nSrcVolatile = BASE_GetItemAbility(source->m_pItem, EF_VOLATILE);
 
 			int nSanc = 0;
 			int nGrade = 0;
@@ -796,13 +787,17 @@ int SGridControl::MouseOverWithoutHandCursor(const ECursorStyle& eCursorStyle, i
 			}
 
 			int nDstVolatile = -1;
-			if (pItem)
-				nDstVolatile = BASE_GetItemAbility(pItem->m_pItem, 38);
+			if (pItem && pItem->m_pItem)
+				nDstVolatile = BASE_GetItemAbility(pItem->m_pItem, EF_VOLATILE);
 
 			int nCheckType = CheckType(m_eItemType, m_eGridType);
-			int nCheckPos = CheckPos(m_eItemType);
 
-			if ((nSrcVolatile >= 4 && nSrcVolatile <= 6 || nSrcVolatile >= 90 && nSrcVolatile < 95 ||
+			if (unsupported_item_features::Reject(source->m_pItem->sIndex, nSrcVolatile) ||
+				(pItem && (!pItem->m_pItem || unsupported_item_features::Reject(pItem->m_pItem->sIndex, nDstVolatile))))
+			{
+				m_dwEnableColor = 0x33FF0000;
+			}
+			else if ((nSrcVolatile >= 4 && nSrcVolatile <= 6 || nSrcVolatile >= 90 && nSrcVolatile < 95 ||
 				nSrcVolatile == 9 || nSrcVolatile == 15 || nSrcVolatile == 16 || nSrcVolatile == 179) &&
 				!nDstVolatile && !nCheckType && pItem)
 			{
@@ -830,35 +825,6 @@ int SGridControl::MouseOverWithoutHandCursor(const ECursorStyle& eCursorStyle, i
 				if (m_eItemType == TMEITEMTYPE::ITEMTYPE_HELM || m_eItemType == TMEITEMTYPE::ITEMTYPE_COAT ||
 					m_eItemType == TMEITEMTYPE::ITEMTYPE_PANTS || m_eItemType == TMEITEMTYPE::ITEMTYPE_GLOVES ||
 					m_eItemType == TMEITEMTYPE::ITEMTYPE_BOOTS)
-				{
-					m_dwEnableColor = 0x3300FF00;
-				}
-			}
-			else if (nSrcVolatile >= 235 && nSrcVolatile <= 238 && !nDstVolatile && !nCheckType && pItem)
-			{
-				m_dwEnableColor = 0x33FF0000;
-				if (nSanc >= 11 &&
-					(m_eItemType == TMEITEMTYPE::ITEMTYPE_COAT || m_eItemType == TMEITEMTYPE::ITEMTYPE_PANTS ||
-						m_eItemType == TMEITEMTYPE::ITEMTYPE_GLOVES || m_eItemType == TMEITEMTYPE::ITEMTYPE_BOOTS || nUnique == 51)
-					|| nGrade >= 5 && nGrade <= 8 &&
-					(m_eItemType == TMEITEMTYPE::ITEMTYPE_LEFT || m_eItemType == TMEITEMTYPE::ITEMTYPE_RIGHT && nUnique == 51))
-				{
-					m_dwEnableColor = 0x3300FF00;
-				}
-			}
-			else if (nSrcVolatile == 241 && pItem)
-			{
-				m_dwEnableColor = 0x33FF0000;
-				if (nDstVolatile == 16)
-					m_dwEnableColor = 0x3300FF00;
-			}
-			else if (nSrcVolatile >= 239 && nSrcVolatile <= 240 && pItem)
-			{
-				m_dwEnableColor = 0x33FF0000;
-				if (m_eItemType == TMEITEMTYPE::ITEMTYPE_HELM || m_eItemType == TMEITEMTYPE::ITEMTYPE_COAT ||
-					m_eItemType == TMEITEMTYPE::ITEMTYPE_PANTS || m_eItemType == TMEITEMTYPE::ITEMTYPE_GLOVES ||
-					m_eItemType == TMEITEMTYPE::ITEMTYPE_BOOTS || m_eItemType == TMEITEMTYPE::ITEMTYPE_RIGHT &&
-					BASE_GetItemAbility(pItem->m_pItem, 21) <= 0)
 				{
 					m_dwEnableColor = 0x3300FF00;
 				}
@@ -963,65 +929,20 @@ ExtractedFlow SGridControl::DescribeItem3444(TMFieldScene*& pFScene, SGridContro
 	const STRUCT_ITEMLIST* pPackedRow = nItemId ? CatalogRow(nItemId) : nullptr;
 	if (pPackedRow)
 	{
-		auto pDescNameText = pFScene->m_pDescNameText;
-
-		char Buffer[128]{};
-		sprintf(Buffer, "%s", g_pItemList[3444].Name);
-
-		pDescNameText->SetText(Buffer, 0);
-		pDescNameText->SetTextColor(0x0FFFFFFAA);
-
-		int nId = 0;
-		pFScene->m_pParamText[nId]->SetText(const_cast<char*>(pPackedRow->Name), 0);
-		pFScene->m_pParamText[nId]->SetTextColor(0x0FFFFBBFF);
-		++nId;
-
-		while (nId < NUM_ITEM_DESC_PARAMS)
+		if (auto* pDescNameText = pFScene->m_pDescNameText)
 		{
-			pFScene->m_pParamText[nId]->SetText((char*)"", 0);
-			pFScene->m_pParamText[nId]->SetTextColor(0x0FFFFBBFF);
-			++nId;
+			pDescNameText->SetText(g_pItemList[3444].Name, 0);
+			pDescNameText->SetTextColor(0xFFFFFFAA);
 		}
+		SetTooltipRow(pFScene, 0, pPackedRow->Name, 0xFFFFBBFF);
+		for (int row = 1; row < NUM_ITEM_DESC_PARAMS - 1; ++row)
+			SetTooltipRow(pFScene, row, "", 0xFFFFBBFF);
 
 		// The native 7.48 tooltip reserves its final row for the item price.
-		nId = NUM_ITEM_DESC_PARAMS - 1;
-		int nPrice = pPackedRow->nPrice;
-		if (!pFScene->m_premiumShop.Open && pFScene->m_nIsMP == 0) {
-			const auto& character = g_pObjectManager->m_stMobData;
-			nPrice = huntress_merchant_quote::PurchaseBase(nPrice, character.Class,
-				character.LearnedSkill[0], character.CurrentScore.Mastery[2]);
-		}
-
-		auto vecPos = pFScene->m_pMyHuman->m_vecPosition;
-
 		char szStrPrice[128]{};
-		if (nItemId == 4010 || nItemId == 4011 || nItemId >= 4026 && nItemId <= 4029)
-		{
-			sprintf(szStrPrice, g_pMessageStringTable[57], nPrice + nPrice / 100);
-			tooltip_text::Append(szStrPrice, " (%s:%d%%)", g_pMessageStringTable[146], 1);
-		}
-		else
-		{
-			float fTax = (float)g_pObjectManager->m_nTax / 100.0f;
-			float fFinalPrice = (float)nPrice * fTax;
-
-			if (pFScene->m_nIsMP == 2)
-			{
-				sprintf(szStrPrice, g_pMessageStringTable[487], nPrice);
-			}
-			else if (pFScene->m_nIsMP == 1)
-			{
-				sprintf(szStrPrice, g_pMessageStringTable[385], nPrice);
-			}
-			else
-			{
-				sprintf(szStrPrice, g_pMessageStringTable[57], nPrice + (int)fFinalPrice);
-				tooltip_text::Append(szStrPrice, " (%s:%d%%)", g_pMessageStringTable[146], g_pObjectManager->m_nTax);
-			}
-		}
-
-		pFScene->m_pParamText[nId]->SetText(szStrPrice, 0);
-		pFScene->m_pParamText[nId]->SetTextColor(0xFFFFFFFF);
+		FormatShopPrice(*pFScene, *pItem, nItemId, pPackedRow->nPrice,
+			m_eGridType == TMEGRIDTYPE::GRID_SHOP, szStrPrice);
+		SetTooltipRow(pFScene, NUM_ITEM_DESC_PARAMS - 1, szStrPrice, 0xFFFFFFFF);
 		if (pParamText)
 		{
 			char Price[128]{};
@@ -1089,7 +1010,10 @@ int SGridControl::DescribeOutsideShop(SGridControlItem*& pItem, SText*& pParamTe
 	}
 	else if (m_eGridType == TMEGRIDTYPE::GRID_SKILLM)
 	{
-		int nSkillPoint = g_pSpell[g_pItemList[pItem->m_pItem->sIndex].nIndexTexture].SkillPoint;
+		const auto* row = CatalogRow(pItem->m_pItem->sIndex);
+		if (!row || row->nIndexTexture < 0 || row->nIndexTexture >= MAX_SPELL_LIST)
+			return 1;
+		const int nSkillPoint = g_pSpell[row->nIndexTexture].SkillPoint;
 		char szText[128]{};
 
 		// Skill-book affordability must compare against the uint32 counter
@@ -1234,6 +1158,8 @@ void SGridControl::DescribeSkillItem(SGridControlItem*& pItem, TMFieldScene*& pF
 {
 	dwColor = 0xFFFFFFFF;
 	int SkillNumber = GetSkillIndex(pItem->m_pItem->sIndex);
+	if (SkillNumber < 0 || SkillNumber >= MAX_SPELL_LIST)
+		return;
 
 	sprintf(szDesc, g_pMessageStringTable[49], g_pSpell[SkillNumber].Range);
 	SetTooltipRow(pFScene, nLineId, szDesc, dwColor);
@@ -1307,10 +1233,11 @@ void SGridControl::DescribeSkillItem(SGridControlItem*& pItem, TMFieldScene*& pF
 		g_pMessageStringTable[481]
 	};
 
-	sprintf(szDesc, g_pMessageStringTable[52], attributes[attribute]);
-
-	SetTooltipRow(pFScene, nLineId, szDesc, dwColor);
-	++nLineId;
+	if (attribute >= 0 && attribute < static_cast<int>(_countof(attributes)))
+	{
+		sprintf_s(szDesc, g_pMessageStringTable[52], attributes[attribute]);
+		SetTooltipRow(pFScene, nLineId++, szDesc, dwColor);
+	}
 
 	static const char* requirements[12] = {
 				g_pMessageStringTable[107],
@@ -1533,7 +1460,8 @@ void SGridControl::DescribeGeneralItem(SGridControlItem*& pItem, TMFieldScene*& 
 		-1,
 		pMobData->Equip[0].sIndex,
 		pMobData->Equip,
-		g_pObjectManager->SelectedCharFaceIndex());
+		g_pObjectManager->SelectedCharFaceIndex(),
+		pMobData->HasSoulSkill());
 
 	const bool isEgg = pItem->m_pItem->sIndex >= 2300 && pItem->m_pItem->sIndex < 2330;
 	for (int l = 0; l < 49 && nLineId < lineLimit; ++l)
@@ -1797,15 +1725,7 @@ void SGridControl::UpdateCapsuleInfo(const MSG_CAPSULEINFO& info)
 		SetTooltipRow(scene, 6 + branch, text, 0xFFFFBBFF);
 	}
 
-	int quest = 0;
-	if (info.Quest & 1)
-		quest = 1;
-	if (info.Quest & 0x11)
-		quest = 2;
-	if (info.Quest & 0x111)
-		quest = 3;
-	if (info.Quest & 0x1111)
-		quest = 4;
+	const int quest = DecodeCapsuleQuest(static_cast<unsigned short>(info.Quest));
 	sprintf_s(text, "%s : %d", g_pMessageStringTable[358], quest);
 	SetTooltipRow(scene, 9, text, 0xFFFFFFFF);
 }

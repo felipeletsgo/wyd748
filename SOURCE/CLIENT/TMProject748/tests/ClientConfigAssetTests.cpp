@@ -24,7 +24,7 @@ bool WriteFixture(const std::filesystem::path& path, const std::string& text)
     return output.good();
 }
 
-// Exactly what WYDLauncher.exe writes: every key except CAMERAVIEW, CRLF.
+// Native config.txt fixture with CRLF lines and no explicit CAMERAVIEW.
 const char* const kLauncherConfig =
     "[VERSION] 10000\r\n[RES] 2\r\n[ANIMATION] 2\r\n[SOUND] 0\r\n[MUSIC] 0\r\n"
     "[SERVER] 0\r\n[BRIGHT] 0\r\n[CURSOR] 1\r\n[DEMO] 1\r\n[WINDOW] 1\r\n"

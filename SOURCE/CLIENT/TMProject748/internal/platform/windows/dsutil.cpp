@@ -30,7 +30,6 @@ CSoundManager::CSoundManager()
 	m_pDS = nullptr;
 	m_nSoundVolume = 0;
 
-	g_pSoundManager = this;
 	m_bMute = 0;
 	m_pDSListener = nullptr;
 
@@ -98,44 +97,52 @@ HRESULT CSoundManager::LoadSoundData()
 
 HRESULT CSoundManager::Initialize(HWND hWnd, DWORD dwCoopLevel, DWORD dwPrimaryChannels, DWORD dwPrimaryFreq, DWORD dwPrimaryBitRate)
 {
+	if (g_pSoundManager == this)
+		g_pSoundManager = nullptr;
 	SAFE_RELEASE(m_pDSListener);
+	for (auto& sound : m_stSoundDataList)
+	{
+		SAFE_DELETE(sound.pSoundData);
+		sound.szFileName[0] = '\0';
+		sound.nChannel = 1;
+	}
 	SAFE_RELEASE(m_pDS);
 
 	HRESULT hr = LoadSoundData();
 	if (FAILED(hr)) return hr;
 
 	hr = DirectSoundCreate8(nullptr, &m_pDS, nullptr);
-	if (SUCCEEDED(hr))
+	if (FAILED(hr) || !m_pDS)
 	{
-		hr = m_pDS->SetCooperativeLevel(hWnd, dwCoopLevel);
-		if (SUCCEEDED(hr))
-		{
-			hr = SetPrimaryBufferFormat(dwPrimaryChannels, dwPrimaryFreq, dwPrimaryBitRate);
-			if (FAILED(hr)) return hr;
-
-			hr = Get3DListenerInterface(&m_pDSListener);
-			if (FAILED(hr) || !m_pDSListener) return FAILED(hr) ? hr : E_FAIL;
-			memset(&m_dsListenerParams, 0, sizeof m_dsListenerParams);
-			m_dsListenerParams.dwSize = 64;
-			hr = m_pDSListener->GetAllParameters(&m_dsListenerParams);
-			if (FAILED(hr)) return hr;
-
-			return S_OK;
-		}
-		else
-		{
-			LOG_WRITEERROR(1u);
-			g_pSoundManager = nullptr;
-
-			return hr;
-		}
+		if (SUCCEEDED(hr)) hr = E_FAIL;
+		LOG_WRITEERROR(0);
+		LOG_WRITELOG("Sound error type: 0x%x\r\n", hr);
+		SAFE_RELEASE(m_pDS);
+		return hr;
 	}
 
-	LOG_WRITEERROR(0);
-	LOG_WRITELOG("Sound error type: 0x%x\r\n", hr);
-	g_pSoundManager = nullptr;
+	hr = m_pDS->SetCooperativeLevel(hWnd, dwCoopLevel);
+	if (FAILED(hr))
+		LOG_WRITEERROR(1u);
+	if (SUCCEEDED(hr))
+		hr = SetPrimaryBufferFormat(dwPrimaryChannels, dwPrimaryFreq, dwPrimaryBitRate);
+	if (SUCCEEDED(hr))
+		hr = Get3DListenerInterface(&m_pDSListener);
+	if (SUCCEEDED(hr))
+	{
+		m_dsListenerParams = {};
+		m_dsListenerParams.dwSize = sizeof m_dsListenerParams;
+		hr = m_pDSListener ? m_pDSListener->GetAllParameters(&m_dsListenerParams) : E_FAIL;
+	}
+	if (FAILED(hr))
+	{
+		SAFE_RELEASE(m_pDSListener);
+		SAFE_RELEASE(m_pDS);
+		return hr;
+	}
 
-	return hr;
+	g_pSoundManager = this;
+	return S_OK;
 }
 
 HRESULT CSoundManager::SetPrimaryBufferFormat(DWORD dwPrimaryChannels, DWORD dwPrimaryFreq, DWORD dwPrimaryBitRate)
@@ -218,7 +225,7 @@ HRESULT CSoundManager::Create(CSound** ppSound, LPTSTR strWaveFileName, DWORD dw
     {
         OwnedSoundBuffers<IDirectSoundBuffer> buffers(dwNumBuffers);
         auto wave = std::make_unique<CWaveFile>();
-        HRESULT hr = wave->Open(strWaveFileName, nullptr, WAVEFILE_READ);
+        HRESULT hr = wave->Open(strWaveFileName);
         if (FAILED(hr)) return hr;
         if (!wave->GetSize() || !wave->m_pwfx) return E_FAIL;
 
@@ -254,21 +261,9 @@ HRESULT CSoundManager::Create(CSound** ppSound, LPTSTR strWaveFileName, DWORD dw
     catch (const std::bad_alloc&) { return E_OUTOFMEMORY; }
 }
 
-HRESULT CSoundManager::CreateFromMemory(CSound** ppSound, BYTE* pbData, ULONG ulDataSize, LPWAVEFORMATEX pwfx, DWORD dwCreationFlags, GUID guid3DAlgorithm, DWORD dwNumBuffers)
-{
-	// this class is not used on client...
-	return E_NOTIMPL;
-}
-
-HRESULT CSoundManager::CreateStreaming(CStreamingSound** ppStreamingSound, LPTSTR strWaveFileName, DWORD dwCreationFlags, GUID guid3DAlgorithm, DWORD dwNotifyCount, DWORD dwNotifySize, HANDLE hNotifyEvent)
-{
-	// this class is not used on client...
-	return E_NOTIMPL;
-}
-
 CSound* CSoundManager::GetSoundData(int nIndex)
 {
-	if (nIndex <= 0 || nIndex >= MAX_SOUNDLIST)
+	if (!m_pDS || nIndex <= 0 || nIndex >= MAX_SOUNDLIST)
 		return nullptr;
 
 	if (m_nSoundVolume == -10000)
@@ -322,17 +317,6 @@ void CSoundManager::StopSound(int nIndex)
 		sound->Reset();
 }
 
-void CSoundManager::SetSoundVolumeByIndex(int nIndex, int nVolume)
-{
-	if (nIndex > 0 && nIndex < MAX_SOUNDLIST && m_nSoundVolume != -10000 && m_stSoundDataList[nIndex].pSoundData)
-	{
-		int nBufferCount = m_stSoundDataList[nIndex].pSoundData->GetBufferCount();
-
-		for (int j = 0; j < nBufferCount; ++j)
-			m_stSoundDataList[nIndex].pSoundData->GetBuffer(j)->SetVolume(nVolume);
-	}
-}
-
 void CSoundManager::SetSoundVolume(int nVolume)
 {
 	if (nVolume > 0)
@@ -351,7 +335,8 @@ void CSoundManager::SetSoundVolume(int nVolume)
 			int nBufferCount = m_stSoundDataList[i].pSoundData->GetBufferCount();
 
 			for (int j = 0; j < nBufferCount; ++j)
-				m_stSoundDataList[i].pSoundData->GetBuffer(j)->SetVolume(volume);
+				if (auto* buffer = m_stSoundDataList[i].pSoundData->GetBuffer(j))
+					buffer->SetVolume(volume);
 		}
 	}
 }
@@ -400,17 +385,6 @@ CSound::~CSound()
 unsigned int __thiscall CSound::GetBufferCount()
 {
 	return m_dwNumBuffers;
-}
-
-HRESULT CSound::Get3DBufferInterface(DWORD dwIndex, LPDIRECTSOUND3DBUFFER* ppDS3DBuffer)
-{
-	if (!m_apDSBuffer)
-		return DDERR_NOTINITIALIZED;
-
-	if (dwIndex >= m_dwNumBuffers)
-		return E_INVALIDARG;
-
-	return m_apDSBuffer[dwIndex]->QueryInterface(IID_IDirectSound3DBuffer, (void**)ppDS3DBuffer);
 }
 
 HRESULT CSound::FillBufferWithSound(LPDIRECTSOUNDBUFFER pDSB, BOOL bRepeatWavIfBufferLarger)
@@ -518,6 +492,8 @@ LPDIRECTSOUNDBUFFER CSound::GetBuffer(DWORD dwIndex)
 
 HRESULT CSound::Play(DWORD dwPriority, DWORD dwFlags, LONG lVolume, LONG lFrequency, LONG lPan)
 {
+	if (!g_pSoundManager)
+		return DDERR_NOTINITIALIZED;
 	if (g_pSoundManager->m_bMute == 1)
 		return S_OK;
 
@@ -545,12 +521,6 @@ HRESULT CSound::Play(DWORD dwPriority, DWORD dwFlags, LONG lVolume, LONG lFreque
 
 }
 
-HRESULT CSound::Play3D(LPDS3DBUFFER p3DBuffer, DWORD dwPriority, DWORD dwFlags, LONG lFrequency)
-{
-	// not implemented on client
-	return E_NOTIMPL;
-}
-
 HRESULT CSound::Stop()
 {
 	if (!m_apDSBuffer)
@@ -559,7 +529,13 @@ HRESULT CSound::Stop()
 	HRESULT hr = S_OK;
 
 	for (DWORD i = 0; i < m_dwNumBuffers; ++i)
-		hr |= m_apDSBuffer[i]->Stop();
+	{
+		if (auto* buffer = m_apDSBuffer[i])
+		{
+			const HRESULT result = buffer->Stop();
+			if (SUCCEEDED(hr) && FAILED(result)) hr = result;
+		}
+	}
 
 	return hr;
 }
@@ -572,7 +548,13 @@ HRESULT CSound::Reset()
 	HRESULT hr = S_OK;
 
 	for (DWORD i = 0; i < m_dwNumBuffers; ++i)
-		hr |= m_apDSBuffer[i]->SetCurrentPosition(0);
+	{
+		if (auto* buffer = m_apDSBuffer[i])
+		{
+			const HRESULT result = buffer->SetCurrentPosition(0);
+			if (SUCCEEDED(hr) && FAILED(result)) hr = result;
+		}
+	}
 
 	return hr;
 }
@@ -582,139 +564,6 @@ BOOL CSound::IsSoundPlaying()
 	// Test DSBSTATUS_PLAYING. The previous "status % 1" was always zero, and
 	// a missing buffer returned an HRESULT that callers read as TRUE.
 	return sound_playback::AnyPlaying(m_apDSBuffer, m_dwNumBuffers) ? TRUE : FALSE;
-}
-
-CStreamingSound::CStreamingSound(LPDIRECTSOUNDBUFFER pDSBuffer, DWORD dwDSBufferSize, CWaveFile* pWaveFile, DWORD dwNotifySize)
-	: CSound(&pDSBuffer, dwDSBufferSize, 1, pWaveFile)
-{
-	m_dwLastPlayPos = 0;
-	m_dwPlayProgress = 0;
-	m_dwNotifySize = dwNotifySize;
-	m_dwNextWriteOffset = 0;
-	m_bFillNextNotificationWithSilence = 0;
-}
-
-CStreamingSound::~CStreamingSound()
-{
-}
-
-HRESULT CStreamingSound::HandleWaveStreamNotification(BOOL bLoopedPlay)
-{
-	if (!m_apDSBuffer || !m_pWaveFile)
-		return DDERR_NOTINITIALIZED;
-
-	void* pDSLockedBuffer;
-	void* pDSLockedBuffer2;
-	DWORD dwBytesWrittenToBuffer = 0;
-	DWORD dwDSLockedBufferSize = 0;
-	DWORD dwDSLockedBufferSize2 = 0;
-	HRESULT hr = RestoreBuffer(m_apDSBuffer[0]);
-
-	if (FAILED(hr))
-		return hr;
-
-	if (m_samplesNeedRefill)
-	{
-		hr = FillBufferWithSound(m_apDSBuffer[0], 0);
-
-		return hr;
-	}
-
-	hr = m_apDSBuffer[0]->Lock(m_dwNextWriteOffset, m_dwNotifySize, &pDSLockedBuffer, &dwDSLockedBufferSize, &pDSLockedBuffer2, &dwDSLockedBufferSize2, 0);
-	if (FAILED(hr))
-		return hr;
-
-	if (pDSLockedBuffer2)
-		return E_UNEXPECTED;
-
-	if (m_bFillNextNotificationWithSilence)
-	{
-		memset(pDSLockedBuffer, m_pWaveFile->m_pwfx->wBitsPerSample == 8 ? 128 : 0, dwDSLockedBufferSize);
-		dwBytesWrittenToBuffer = dwDSLockedBufferSize;
-	}
-	else
-	{
-		hr = m_pWaveFile->Read((BYTE*)pDSLockedBuffer, dwDSLockedBufferSize, &dwBytesWrittenToBuffer);
-		if (FAILED(hr))
-			return hr;
-	}
-
-	if (dwBytesWrittenToBuffer < dwDSLockedBufferSize)
-	{
-		if (bLoopedPlay)
-		{
-			for (DWORD dwReadSoFar = dwBytesWrittenToBuffer; dwReadSoFar < dwDSLockedBufferSize; dwReadSoFar += dwBytesWrittenToBuffer)
-			{
-				hr = m_pWaveFile->ResetFile();
-				if (FAILED(hr))
-					return hr;
-
-				hr = m_pWaveFile->Read((BYTE*)pDSLockedBuffer + dwReadSoFar, dwDSLockedBufferSize - dwReadSoFar, &dwBytesWrittenToBuffer);
-				if (FAILED(hr))
-					return hr;
-			}
-		}
-		else
-		{
-			memset((char*)pDSLockedBuffer + dwBytesWrittenToBuffer, m_pWaveFile->m_pwfx->wBitsPerSample == 8 ? 128 : 0, dwDSLockedBufferSize - dwBytesWrittenToBuffer);
-			m_bFillNextNotificationWithSilence = 1;
-		}
-	}
-
-	m_apDSBuffer[0]->Unlock(pDSLockedBuffer, dwDSLockedBufferSize, nullptr, 0);
-
-	DWORD dwCurrentPlayPos;
-	hr = m_apDSBuffer[0]->GetCurrentPosition(&dwCurrentPlayPos, 0);
-
-	if (SUCCEEDED(hr))
-	{
-		unsigned int dwPlayDelta = 0;
-		if (dwCurrentPlayPos >= m_dwLastPlayPos)
-			dwPlayDelta = dwCurrentPlayPos - m_dwLastPlayPos;
-		else
-			dwPlayDelta = dwCurrentPlayPos + m_dwDSBufferSize - m_dwLastPlayPos;
-
-		m_dwPlayProgress += dwPlayDelta;
-		m_dwLastPlayPos = dwCurrentPlayPos;
-
-		if (m_bFillNextNotificationWithSilence)
-		{
-			if (m_dwPlayProgress >= m_pWaveFile->GetSize())
-				m_apDSBuffer[0]->Stop();
-		}
-
-		m_dwNextWriteOffset += dwDSLockedBufferSize;
-		m_dwNextWriteOffset %= m_dwDSBufferSize;
-
-		return S_OK;
-	}
-
-	return hr;
-}
-
-HRESULT CStreamingSound::Reset()
-{
-	if (!m_apDSBuffer || !m_pWaveFile)
-		return DDERR_NOTINITIALIZED;
-
-	m_dwLastPlayPos = 0;
-	m_dwPlayProgress = 0;
-	m_dwNextWriteOffset = 0;
-	m_bFillNextNotificationWithSilence = 0;
-
-	HRESULT hr = RestoreBuffer(m_apDSBuffer[0]);
-	if (FAILED(hr))
-		return hr;
-
-	if (m_samplesNeedRefill)
-	{
-		hr = FillBufferWithSound(m_apDSBuffer[0], 0);
-		if (FAILED(hr))
-			return hr;
-	}
-
-	m_pWaveFile->ResetFile();
-	return m_apDSBuffer[0]->SetCurrentPosition(0);
 }
 
 HRESULT CWaveFile::ReadMMIO()
@@ -772,127 +621,77 @@ HRESULT CWaveFile::ReadMMIO()
 	return E_FAIL;
 }
 
-HRESULT CWaveFile::WriteMMIO(WAVEFORMATEX* pwfxDest)
-{
-	unsigned int dwFactChunk = -1;
-	m_ckRiff.fccType = 1163280727;
-	m_ckRiff.cksize = 0;
-	if (mmioCreateChunk(m_hmmio, &m_ckRiff, 0x20u))
-		return E_FAIL;
-
-	m_ck.ckid = 544501094;
-	m_ck.cksize = 16;
-	if (mmioCreateChunk(m_hmmio, &m_ck, 0))
-		return E_FAIL;
-	if (pwfxDest->wFormatTag == 1)
-	{
-		if (mmioWrite(m_hmmio, (const char*)pwfxDest, 16) != 16)
-			return E_FAIL;
-	}
-	else if (mmioWrite(m_hmmio, (const char*)pwfxDest, pwfxDest->cbSize + 18) != pwfxDest->cbSize + 18)
-	{
-		return E_FAIL;
-	}
-	if (mmioAscend(m_hmmio, &m_ck, 0))
-		return E_FAIL;
-
-	_MMCKINFO ckOut1{};
-	ckOut1.ckid = 1952670054;
-	ckOut1.cksize = 0;
-
-	if (mmioCreateChunk(m_hmmio, &ckOut1, 0))
-		return E_FAIL;
-	if (mmioWrite(m_hmmio, (const char*)&dwFactChunk, 4) != 4)
-		return E_FAIL;
-	if (mmioAscend(m_hmmio, &ckOut1, 0))
-		return E_FAIL;
-
-	return S_OK;
-}
-
 CWaveFile::CWaveFile() = default;
 
 CWaveFile::~CWaveFile()
 {
 	Close();
 
-	if (!m_bIsReadingFromMemory)
-		FreeWaveFormat(m_pwfx);
+	FreeWaveFormat(m_pwfx);
 }
 
-HRESULT CWaveFile::Open(LPTSTR strFileName, WAVEFORMATEX* pwfx, DWORD dwFlags)
+HRESULT CWaveFile::Open(LPTSTR strFileName)
 {
 	const HRESULT closed = Close();
 	if (FAILED(closed)) return closed;
-	if (!m_bIsReadingFromMemory) FreeWaveFormat(m_pwfx);
-	m_dwFlags = dwFlags;
-	m_bIsReadingFromMemory = 0;
+	FreeWaveFormat(m_pwfx);
 	m_dwSize = 0;
 
-	if (dwFlags == WAVEFILE_READ)
+	if (!strFileName)
+		return E_INVALIDARG;
+
+	m_hmmio = mmioOpenA(strFileName, 0, MMIO_ALLOCBUF);
+
+	if (!m_hmmio)
 	{
-		if (!strFileName)
-			return E_INVALIDARG;
+		HRSRC__* hResInfo = FindResourceA(NULL, strFileName, "WAVE");
+		if (!hResInfo)
+		{
+			hResInfo = FindResourceA(NULL, strFileName, "WAV");
+			if (!hResInfo)
+				return E_FAIL;
+		}
 
-		m_hmmio = mmioOpenA(strFileName, 0, MMIO_ALLOCBUF);
+		HGLOBAL hResData = LoadResource(NULL, hResInfo);
+		if (!hResData)
+			return E_FAIL;
 
+		DWORD dwSize = SizeofResource(NULL, hResInfo);
+		if (!dwSize)
+			return E_FAIL;
+
+		char* pvRes = (char*)LockResource(hResData);
+		if (!pvRes)
+			return E_FAIL;
+
+		m_resourceBuffer = std::make_unique<char[]>(dwSize);
+		memcpy(m_resourceBuffer.get(), pvRes, dwSize);
+
+		_MMIOINFO mmioInfo{};
+		mmioInfo.fccIOProc = FOURCC_MEM;
+		mmioInfo.cchBuffer = dwSize;
+		mmioInfo.pchBuffer = m_resourceBuffer.get();
+
+		m_hmmio = mmioOpenA(NULL, &mmioInfo, MMIO_ALLOCBUF);
 		if (!m_hmmio)
 		{
-			HRSRC__* hResInfo = FindResourceA(NULL, strFileName, "WAVE");
-			if (!hResInfo)
-			{
-				hResInfo = FindResourceA(NULL, strFileName, "WAV");
-				if (!hResInfo)
-					return E_FAIL;
-			}
-
-			HGLOBAL hResData = LoadResource(NULL, hResInfo);
-			if (!hResData)
-				return E_FAIL;
-
-			DWORD dwSize = SizeofResource(NULL, hResInfo);
-			if (!dwSize)
-				return E_FAIL;
-
-			char* pvRes = (char*)LockResource(hResData);
-			if (!pvRes)
-				return E_FAIL;
-
-			m_resourceBuffer = std::make_unique<char[]>(dwSize);
-			memcpy(m_resourceBuffer.get(), pvRes, dwSize);
-
-			_MMIOINFO mmioInfo{};
-			mmioInfo.fccIOProc = FOURCC_MEM;
-			mmioInfo.cchBuffer = dwSize;
-			mmioInfo.pchBuffer = m_resourceBuffer.get();
-
-			m_hmmio = mmioOpenA(NULL, &mmioInfo, MMIO_ALLOCBUF);
-			if (!m_hmmio)
-			{
-				m_resourceBuffer.reset();
-				return E_FAIL;
-			}
+			m_resourceBuffer.reset();
+			return E_FAIL;
 		}
-
-		HRESULT hr = ReadMMIO();
-		if (SUCCEEDED(hr)) hr = ResetFile();
-		if (FAILED(hr))
-		{
-			Close();
-			FreeWaveFormat(m_pwfx);
-			return hr;
-		}
-
-		m_dwSize = m_ck.cksize;
 	}
 
-	return S_OK;
-}
+	HRESULT hr = ReadMMIO();
+	if (SUCCEEDED(hr)) hr = ResetFile();
+	if (FAILED(hr))
+	{
+		Close();
+		FreeWaveFormat(m_pwfx);
+		return hr;
+	}
 
-HRESULT CWaveFile::OpenFromMemory(BYTE* pbData, ULONG ulDataSize, WAVEFORMATEX* pwfx, DWORD dwFlags)
-{
-	// NOT IMPLEMENTED ON CLIENT
-	return E_NOTIMPL;
+	m_dwSize = m_ck.cksize;
+
+	return S_OK;
 }
 
 HRESULT CWaveFile::Close()
@@ -900,61 +699,13 @@ HRESULT CWaveFile::Close()
 	const auto handle = std::exchange(m_hmmio, nullptr);
 	if (!handle) return S_OK;
 
-	const auto finish = [&](HRESULT result) {
-		const auto error = mmioClose(handle, 0);
-		m_resourceBuffer.reset();
-		return SUCCEEDED(result) && error != MMSYSERR_NOERROR ? E_FAIL : result;
-	};
-	if (m_dwFlags == WAVEFILE_READ) return finish(S_OK);
-
-	m_mmioinfoOut.dwFlags |= MMIO_DIRTY;
-
-	if (mmioSetInfo(handle, &m_mmioinfoOut, 0))
-		return finish(E_FAIL);
-	if (mmioAscend(handle, &m_ck, 0))
-		return finish(E_FAIL);
-	if (mmioAscend(handle, &m_ckRiff, 0))
-		return finish(E_FAIL);
-
-	mmioSeek(handle, 0, 0);
-	if (mmioDescend(handle, &m_ckRiff, 0, 0))
-		return finish(E_FAIL);
-
-	m_ck.ckid = 1952670054;
-	if (!mmioDescend(handle, &m_ck, &m_ckRiff, MMIO_FINDCHUNK))
-	{
-		unsigned int dwSamples = 0;
-		mmioWrite(handle, (const char*)&dwSamples, 4);
-		mmioAscend(handle, &m_ck, 0);
-	}
-
-	if (mmioAscend(handle, &m_ckRiff, 0))
-		return finish(E_FAIL);
-	return finish(S_OK);
+	const auto error = mmioClose(handle, 0);
+	m_resourceBuffer.reset();
+	return error == MMSYSERR_NOERROR ? S_OK : E_FAIL;
 }
 
 HRESULT CWaveFile::Read(BYTE* pBuffer, DWORD dwSizeToRead, DWORD* pdwSizeRead)
 {
-	if (m_bIsReadingFromMemory)
-	{
-		if (m_pbDataCur)
-		{
-			if (pdwSizeRead)
-				*pdwSizeRead = 0;
-
-			if (&m_pbDataCur[dwSizeToRead] > & m_pbData[m_ulDataSize])
-				dwSizeToRead = m_ulDataSize - (m_pbDataCur - m_pbData);
-
-			memcpy(pBuffer, m_pbDataCur, dwSizeToRead);
-			if (pdwSizeRead)
-				*pdwSizeRead = dwSizeToRead;
-
-			return S_OK;
-		}
-
-		return DDERR_NOTINITIALIZED;
-	}
-
 	if (m_hmmio)
 	{
 		if (pBuffer && pdwSizeRead)
@@ -1002,36 +753,6 @@ HRESULT CWaveFile::Read(BYTE* pBuffer, DWORD dwSizeToRead, DWORD* pdwSizeRead)
 	return DDERR_NOTINITIALIZED;
 }
 
-HRESULT CWaveFile::Write(UINT nSizeToWrite, BYTE* pbSrcData, UINT* pnSizeWrote)
-{
-	if (m_bIsReadingFromMemory)
-		return E_NOTIMPL;
-
-	if (!m_hmmio)
-		return DDERR_NOTINITIALIZED;
-
-	if (!pnSizeWrote || !pbSrcData)
-		return E_INVALIDARG;
-
-	*pnSizeWrote = 0;
-
-	for (DWORD cT = 0; cT < nSizeToWrite; ++cT)
-	{
-		if (m_mmioinfoOut.pchNext == m_mmioinfoOut.pchEndWrite)
-		{
-			m_mmioinfoOut.dwFlags |= MMIO_DIRTY;
-
-			if (mmioAdvance(m_hmmio, &m_mmioinfoOut, 1))
-				return E_FAIL;
-		}
-
-		*m_mmioinfoOut.pchNext++ = pbSrcData[cT];
-		++* pnSizeWrote;
-	}
-
-	return S_OK;
-}
-
 DWORD CWaveFile::GetSize()
 {
 	return m_dwSize;
@@ -1039,35 +760,15 @@ DWORD CWaveFile::GetSize()
 
 HRESULT CWaveFile::ResetFile()
 {
-	if (m_bIsReadingFromMemory)
-	{
-		m_pbDataCur = m_pbData;
-
-		return S_OK;
-	}
-
 	if (!m_hmmio)
 		return DDERR_NOTINITIALIZED;
 
-	if (m_dwFlags == 1)
-	{
-		if (mmioSeek(m_hmmio, m_ckRiff.dwDataOffset + 4, 0) == -1)
-			return E_FAIL;
+	if (mmioSeek(m_hmmio, m_ckRiff.dwDataOffset + 4, 0) == -1)
+		return E_FAIL;
 
-		m_ck.ckid = 1635017060;
-
-		if (mmioDescend(m_hmmio, &m_ck, &m_ckRiff, 16))
-			return E_FAIL;
-	}
-	else
-	{
-		m_ck.ckid = 1635017060;
-		m_ck.cksize = 0;
-		if (mmioCreateChunk(m_hmmio, &this->m_ck, 0))
-			return E_FAIL;
-		if (mmioGetInfo(m_hmmio, &m_mmioinfoOut, 0))
-			return E_FAIL;
-	}
+	m_ck.ckid = 1635017060;
+	if (mmioDescend(m_hmmio, &m_ck, &m_ckRiff, 16))
+		return E_FAIL;
 
 	return S_OK;
 }

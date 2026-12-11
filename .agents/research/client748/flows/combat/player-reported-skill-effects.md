@@ -4,7 +4,7 @@ title: Restore reported spell components and preserve wide mana
 subsystem: combat
 status: CONTRACT
 native_sha256: 8AA2F918844BCE3AFE21F1204F69757A443E32EB2F2F616936B1D9BFE215F593
-updated: 2026-10-30
+updated: 2026-12-09
 ---
 
 # Reported spell effects and wide mana
@@ -47,6 +47,28 @@ the target look, uses a 3000 ms lifetime, bright blending, fade, and motion 8.
 `FUN_004e6590` creates finite 1500-10000 ms billboards despite its 300 ms
 controller lifetime. `FUN_004e74b5` removes referenced children at destruction;
 this legacy lifetime coupling is not retained as a correctness requirement.
+
+### Level 2 impact cadence
+
+- USED: Read-only disassembly of `references/client748/WYDoriginal.exe`,
+  SHA-256 `B545EA104DE50641E820F00B6BC54E4B2B14583ED75C7DCEC06F50BA5042619C`.
+  The level 2 branch at `0x004eb3a9` through `0x004eb657` creates one
+  explosion at the target position. `0x004eb4b4` pushes 210 ms before
+  the constructor call at `0x004eb4e7`. The constructor sets the separate
+  lifetime to 800 ms at `0x004e23e7`. The update compares the elapsed
+  interval against the constructor value at `0x004e2604`.
+- USED: The Portuguese 7.48 `WYD.exe`, SHA-256
+  `1FA945EB589B6CD8B2E1EA1D1B1AE83E5BDE66B5251344B4AC98B025489125C1`.
+  The equivalent branch at `0x004e8059` through `0x004e8307` also passes
+  210 ms at `0x004e8164` for a single centered explosion.
+- USED: The active `TMSkillMeteorStorm::SpawnImpact` and `TMSkillExplosion2`
+  update. The active branch adds four quadrant explosions. A 2,120 ms
+  interval allows only the first emission during the 800 ms controller life.
+  The two native branches establish only the center cadence. Preserve the
+  existing quadrant intervals until their intended cadence is established.
+- NOT APPLICABLE: The already recorded constructor export proves core
+  setup. The interval is selected in the later impact branch. Neither
+  executable was run for the interval comparison.
 
 ## State and lifecycle
 

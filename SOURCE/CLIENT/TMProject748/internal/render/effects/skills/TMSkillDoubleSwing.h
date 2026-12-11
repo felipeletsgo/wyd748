@@ -1,5 +1,7 @@
 #pragma once
 
+#include <optional>
+
 #include "TMEffect.h"
 #include "Structures.h"
 
@@ -31,7 +33,7 @@ public:
     float m_fAngle2;
     float m_fProgress;
     unsigned int m_dwLifeTime;
-    unsigned int m_dwOldTime;
+    std::optional<unsigned int> m_lastEmission;
     TMShade* m_pLightMap;
     TMEffectBillBoard* m_pCenterLight;
     TMEffectBillBoard* m_pCenterLight2;

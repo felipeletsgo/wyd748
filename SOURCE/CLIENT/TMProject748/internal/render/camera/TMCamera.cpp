@@ -1,10 +1,26 @@
 #include "pch.h"
 #include "TMCamera.h"
+#include "EffectTiming.h"
 #include "TMObject.h"
 #include "TMGlobal.h"
 #include "TMHuman.h"
 #include "Enums.h"
 #include <algorithm>
+#include <cstdint>
+#include <cstring>
+
+namespace
+{
+int PackVisualKey(int x, int y)
+{
+    // Keep the existing key bits when the camera samples outside the map.
+    const std::uint32_t bits = static_cast<std::uint32_t>(x) + (static_cast<std::uint32_t>(y) << 16);
+    int key;
+    static_assert(sizeof(key) == sizeof(bits));
+    std::memcpy(&key, &bits, sizeof(key));
+    return key;
+}
+}
 
 TMCamera::TMCamera() :
     TreeNode(0),
@@ -53,7 +69,7 @@ TMVector3 TMCamera::UpdateCameraPosition(float sightLength)
 {
     if (m_dwSetTime)
     {
-        DWORD dwElapsedTime = (g_pTimerManager->GetServerTime() - m_dwSetTime);
+        const auto dwElapsedTime = effect_timing::ClampedAge(g_pTimerManager->GetServerTime(), m_dwSetTime);
 
         if ((dwElapsedTime > 1000 && m_nEarthLevel != 10) ||
             (dwElapsedTime > 5000 && m_nEarthLevel == 10))
@@ -251,15 +267,15 @@ TMVector3 TMCamera::UpdateCameraPosition(float sightLength)
         }
     }
 
-    TreeNode::m_VisualKey1 = tempX1 + (tempY1 << 16);
-    TreeNode::m_VisualKey2 = tempX1 + (tempY2 << 16);
-    TreeNode::m_VisualKey3 = tempX2 + (tempY1 << 16);
-    TreeNode::m_VisualKey4 = tempX2 + (tempY2 << 16);
-    TreeNode::m_VisualKey5 = tempX1 + (tempY3 << 16);
-    TreeNode::m_VisualKey6 = tempX2 + (tempY3 << 16);
-    TreeNode::m_VisualKey7 = tempX3 + (tempY1 << 16);
-    TreeNode::m_VisualKey8 = tempX3 + (tempY2 << 16);
-    TreeNode::m_VisualKey9 = tempX3 + (tempY3 << 16);
+    TreeNode::m_VisualKey1 = PackVisualKey(tempX1, tempY1);
+    TreeNode::m_VisualKey2 = PackVisualKey(tempX1, tempY2);
+    TreeNode::m_VisualKey3 = PackVisualKey(tempX2, tempY1);
+    TreeNode::m_VisualKey4 = PackVisualKey(tempX2, tempY2);
+    TreeNode::m_VisualKey5 = PackVisualKey(tempX1, tempY3);
+    TreeNode::m_VisualKey6 = PackVisualKey(tempX2, tempY3);
+    TreeNode::m_VisualKey7 = PackVisualKey(tempX3, tempY1);
+    TreeNode::m_VisualKey8 = PackVisualKey(tempX3, tempY2);
+    TreeNode::m_VisualKey9 = PackVisualKey(tempX3, tempY3);
 
     TMVector2 vec(m_cameraPos.x, m_cameraPos.z);
 

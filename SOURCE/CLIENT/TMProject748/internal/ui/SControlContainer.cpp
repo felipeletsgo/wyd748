@@ -18,7 +18,6 @@ SControlContainer::SControlContainer(TMScene* pScene)
 	std::unique_ptr<SCursor> cursor(new SCursor(0, g_pDevice->m_dwScreenWidth / 2.0f, g_pDevice->m_dwScreenHeight / 2.0f, 32.0f, 32.0f));
 	std::unique_ptr<SControl> root(new SControl(0.0f, 0.0f, 0.0f, 0.0f));
 
-	m_bCleanUp = 0;
 	m_bInvisibleUI = 0;
 
 	memset(m_pDrawControl, 0, sizeof m_pDrawControl);
@@ -94,7 +93,8 @@ int SControlContainer::OnMouseEvent(unsigned int dwFlags, unsigned int wParam, i
 	if (pCurrentControl == nullptr)
 		return 1;
 
-	int b{ 0 };
+	// A modal can dismiss itself while handling this event.
+	const bool modalOwnsEvent = pRootControl != m_pControlRoot;
 	int before{ 0 };
 	do
 	{
@@ -119,7 +119,7 @@ int SControlContainer::OnMouseEvent(unsigned int dwFlags, unsigned int wParam, i
 			}
 		}
 
-		do
+		while (pCurrentControl != pRootControl)
 		{
 			if (pCurrentControl->m_pNextLink != nullptr)
 			{
@@ -134,8 +134,7 @@ int SControlContainer::OnMouseEvent(unsigned int dwFlags, unsigned int wParam, i
 
 			ParentPosX -= static_cast<int>(pCurrentControl->m_nPosX);
 			ParentPosY -= static_cast<int>(pCurrentControl->m_nPosY);
-			++b;
-		} while (pCurrentControl != pRootControl);
+		}
 	} while (pCurrentControl != pRootControl && pCurrentControl != nullptr);
 
 	if (!bProcessed)
@@ -145,7 +144,7 @@ int SControlContainer::OnMouseEvent(unsigned int dwFlags, unsigned int wParam, i
 			pPanel->SetVisible(0);
 	}
 
-	return bProcessed;
+	return modalOwnsEvent || bProcessed;
 }
 
 int SControlContainer::OnKeyDownEvent(unsigned int iKeyCode)
@@ -361,9 +360,6 @@ int SControlContainer::FrameMove(unsigned int dwServerTime)
 				}
 			}
 		}
-		else
-			m_bCleanUp = 1;
-
 		do
 		{
 			if (pCurrentControl->m_pNextLink != nullptr)

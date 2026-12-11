@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "CameraZoom.h"
 #include "GroundNeighborPolicy.h"
 #include "SControlContainer.h"
 #include "SGrid.h"
@@ -165,10 +166,8 @@ TMScene::TMScene() : TreeNode(0)
 	m_nCurrentGroundIndex = 0;
 	m_dwStartCamTime = 0;
 	g_ClipFar = 70.0f;
-	SControl::m_dwStaticID = 0;
 	m_nAdjustTime = 0;
 	m_dwInitTime = 0;
-	n_bPrtScreen = 0;
 	m_pMyHuman = nullptr;
 	m_pSky = nullptr;
 	m_pSun = nullptr;
@@ -176,7 +175,6 @@ TMScene::TMScene() : TreeNode(0)
 	m_pItemContainer = nullptr;
 	m_pAlphaNative = nullptr;
 	m_pDescPanel = nullptr;
-	m_pTextBillMsg = nullptr;
 	m_bShowNameLabel = 0;
 	m_bCriticalError = 0;
 	m_bAutoRun = 0;
@@ -189,8 +187,6 @@ TMScene::TMScene() : TreeNode(0)
 
 	m_pTextCompose = nullptr;
 	m_pTextComposeB = nullptr;
-	m_pTextReadCompose = nullptr;
-	m_pTextReadComposeB = nullptr;
 	m_bMsgRemoveServer = 0;
 
 	for (int i = 0; i < 2; ++i)
@@ -221,9 +217,6 @@ TMScene::TMScene() : TreeNode(0)
 
 	AddChild(m_pHumanContainer);
 
-	m_pTextBillMsg = new SText(-2, "\302\272\303\264", 0xFFFFFFFF, 120.0f, 70.0f, 540.0f, 20.0f, 1, 0xAAFF0000, 1, 1); // Bytes of the imported 7.69 source; the native 7.48 text is unverified.
-	m_pTextBillMsg->m_bSelectEnable = 0;
-	m_pTextBillMsg->SetVisible(0);
 
 	// FUN_00493e70 constructs the 7.48 MessagePanel2 at 480x28.  Keep that exact
 	// geometry for the shared login/notice/exit notification while the rest of the
@@ -264,19 +257,6 @@ TMScene::TMScene() : TreeNode(0)
 		1,
 		0);
 
-	m_pTextReadCompose = new SText(
-		-2,
-		"",
-		0xFFFFFFFF,
-		0.0f,
-		((float)g_pDevice->m_dwScreenHeight / RenderDevice::m_fUIScaleY) - 36.0f,
-		200.0f,
-		16.0f,
-		1,
-		0xAA55AA55,
-		1,
-		0);
-
 	m_pTextComposeB = new SText(
 		-2,
 		"",
@@ -290,23 +270,8 @@ TMScene::TMScene() : TreeNode(0)
 		1,
 		0);
 
-	m_pTextReadComposeB = new SText(
-		-2,
-		"",
-		0xFFFFFF00,
-		0.0f,
-		((float)g_pDevice->m_dwScreenHeight / RenderDevice::m_fUIScaleY) - 36.0f,
-		200.0f,
-		16.0f,
-		0,
-		0xAA55AA55,
-		1,
-		0);
-
 	m_pTextCompose->SetVisible(0);
-	m_pTextReadCompose->SetVisible(0);
 	m_pTextComposeB->SetVisible(0);
-	m_pTextReadComposeB->SetVisible(0);
 	m_pMessagePanel->SetVisible(0, 1);
 	m_pMessageBox->SetVisible(0);
 	m_pMessageBox2->SetVisible(0);
@@ -328,15 +293,12 @@ TMScene::TMScene() : TreeNode(0)
 	m_pControlContainer->AddItem(static_cast<SControl*>(m_pMessagePanel));
 	m_pControlContainer->AddItem(static_cast<SControl*>(m_pMessageBox));
 	m_pControlContainer->AddItem(static_cast<SControl*>(m_pMessageBox2));
-	m_pControlContainer->AddItem(static_cast<SControl*>(m_pTextBillMsg));
 
 	m_pTextCandidate[0]->SetVisible(0);
 	m_pControlContainer->AddItem(static_cast<SControl*>(m_pTextCandidate[0]));
 
 	m_pControlContainer->AddItem(static_cast<SControl*>(m_pTextComposeB));
-	m_pControlContainer->AddItem(static_cast<SControl*>(m_pTextReadComposeB));
 	m_pControlContainer->AddItem(static_cast<SControl*>(m_pTextCompose));
-	m_pControlContainer->AddItem(static_cast<SControl*>(m_pTextReadCompose));
 
 	float fHeight = ((float)g_pDevice->m_dwScreenHeight / RenderDevice::m_fUIScaleY) - 20.0f;
 
@@ -387,7 +349,7 @@ TMScene::~TMScene()
 
 	unsigned int dwServerTime = g_pTimerManager->GetServerTime();
 
-	g_pObjectManager->EffectFrameMove(m_pEffectContainer, dwServerTime);
+	g_pObjectManager->CountActiveEffects(m_pEffectContainer);
 
 	SAFE_DELETE(m_pHumanContainer);
 
@@ -400,14 +362,8 @@ TMScene::~TMScene()
 
 	m_pGround = nullptr;
 
-	g_nUnDelMobCount = 0;
 
 	g_pTimerManager->m_dwDelayTime = 0;
-}
-
-SControlContainer* TMScene::GetCtrlContainer()
-{
-	return m_pControlContainer;
 }
 
 int TMScene::InitializeScene()
@@ -440,8 +396,7 @@ int TMScene::OnPacketEvent(unsigned int dwCode, char* pSBuffer)
 			m_pMessagePanel->SetVisible(1, 1);
 		}
 
-		if (m_eSceneType != ESCENE_TYPE::ESCENE_LOGIN)
-			g_pObjectManager->SetCurrentState(ObjectManager::TM_GAME_STATE::TM_SELECTSERVER_STATE);
+		g_pObjectManager->SetCurrentState(ObjectManager::TM_GAME_STATE::TM_SELECTSERVER_STATE);
 
 		return 1;
 	}
@@ -463,46 +418,6 @@ int TMScene::OnPacketEvent(unsigned int dwCode, char* pSBuffer)
 		return 1;
 	}
 
-	if (pStd->Type == MSG_Encode_Opcode)
-	{
-		if (pStd->Size != sizeof(MSG_Encode))
-			return 1;
-
-		const MSG_Encode* pEncode = reinterpret_cast<const MSG_Encode*>(pStd);
-
-		const int EncodeByte1 = pEncode->Parm[40];
-		const int EncodeByte2 = pEncode->Parm[41];
-
-		int type = (3 * (EncodeByte1 / 7) + 7 * (EncodeByte2 / 3) + 220) % 3;
-		if (type)
-		{
-			if (type == 1)
-				pStd->Type = 0x13BD;
-			else if (type == 2)
-				pStd->Type = 0x7BE;
-		}
-		else
-			pStd->Type = 0xFBC;
-		return 1;
-	}
-
-	if (pStd->Type == 0xFBC)
-	{
-		// need to decompile here... and other encode packets
-		return 1;
-	}
-
-	if (pStd->Type == 0x13BD)
-	{
-		// need to decompile here... and other encode packets
-		return 1;
-	}
-
-	if (pStd->Type == 0x7BE)
-	{
-		// need to decompile here... and other encode packets
-		return 1;
-	}
 	if (!pStd->ID && (pStd->Type == MSG_MessagePanel_Opcode ||
 		pStd->Type == MSG_LegacySceneMessage102_Opcode || pStd->Type == MSG_LegacySceneMessage104_Opcode ||
 		pStd->Type == MSG_MessageIndexed_Opcode || pStd->Type == MSG_MessageParameterized_Opcode))
@@ -516,19 +431,6 @@ int TMScene::OnPacketEvent(unsigned int dwCode, char* pSBuffer)
 		if (extractedFlow == ExtractedFlow::Return)
 			return extractedResult;
 	}
-	if (pStd->Type == MSG_ChinaPlaytime_Opcode)
-	{
-		if (pStd->Size != sizeof(MSG_STANDARDPARM))
-			return 1;
-
-		MSG_STANDARDPARM* m = reinterpret_cast<MSG_STANDARDPARM*>(pStd);
-
-		g_pApp->china_bWrite = 1;
-		g_pApp->china_Playtime = m->Parm / 60;
-		LOG_WRITELOG("get start Time : %d \r\n", g_pApp->china_Playtime);
-		return 1;
-	}
-
 	if (m_pControlContainer && m_pControlContainer->OnPacketEvent(dwCode, pSBuffer) == 1)
 		return 1;
 
@@ -539,7 +441,6 @@ int TMScene::OnPacketEvent(unsigned int dwCode, char* pSBuffer)
 // Extracted from TMScene::OnPacketEvent; behavior is unchanged.
 int TMScene::OnMessagePanelPacket(MSG_STANDARD*& pStd)
 {
-	char szStr[128] = { 0 };
 	if (pStd->Type != MSG_MessagePanel_Opcode)
 	{
 		return OnIndexedSceneMessage(pStd);
@@ -737,57 +638,6 @@ ExtractedFlow TMScene::ShowFireworkMessage(MSG_MessagePanel*& pMsgPanel, int& ex
 	return ExtractedFlow::Next;
 }
 
-void TMScene::ShowSmsMessage(MSG_MessagePanel*& pMsgPanel)
-{
-	SYSTEMTIME sysTime;
-	GetLocalTime(&sysTime);
-
-	if (g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_FIELD)
-	{
-		auto pFScene = static_cast<TMFieldScene*>(g_pCurrentScene);
-
-		auto pItem3 = new SListBoxItem(" ", 0xFFFFFFFF, 0.0f, 0.0f, 300.0f, 16.0f, 0, 0x77777777u, 1u, 0);
-		pFScene->m_pHelpList[3]->AddItem(pItem3);
-
-		char szTime[128]{ 0 };
-		char _Buffer[128]{ 0 };
-
-		sprintf_s(szTime, "SMS [%02d:%02d:%02d]", sysTime.wHour, sysTime.wMinute, sysTime.wSecond);
-		auto pItem = new SListBoxItem(szTime, 0xFFBBFFFF, 0.0f, 0.0f, 300.0f, 16.0f, 0, 0x77777777u, 1u, 0);
-		pFScene->m_pHelpList[3]->AddItem(pItem);
-
-		sprintf_s(_Buffer, "%s", &pMsgPanel->String[1]);
-
-		auto pItem2 = new SListBoxItem(_Buffer, 0xFFBBFFCC, 0.0f, 0.0f, 300.0f, 16.0f, 0, 0x77777777u, 1u, 0);
-		pFScene->m_pHelpList[3]->AddItem(pItem2);
-
-		if (pFScene->m_pHelpMemo)
-			pFScene->m_pHelpMemo->SetVisible(1);
-	}
-	else
-	{
-		const int memoCount = static_cast<int>(std::size(g_pObjectManager->m_stMemo));
-		for (int l = 0; l + 2 < memoCount; ++l)
-		{
-			if (!g_pObjectManager->m_stMemo[l].szString[0] && !g_pObjectManager->m_stMemo[l + 1].szString[0])
-			{
-				g_pObjectManager->m_stMemo[l].dwColor = -1;
-				sprintf_s(g_pObjectManager->m_stMemo[l].szString, "");
-				g_pObjectManager->m_stMemo[l + 1].dwColor = 0xFFBBFFFF;
-				sprintf_s(g_pObjectManager->m_stMemo[l + 1].szString, "SMS [%02d:%02d:%02d]", sysTime.wHour, sysTime.wMinute, sysTime.wSecond);
-
-				g_pObjectManager->m_stMemo[l + 2].dwColor = 0xFFBBFFCC;
-				sprintf_s(g_pObjectManager->m_stMemo[l + 2].szString, "%s", &pMsgPanel->String[1]);
-				break;
-			}
-		}
-	}
-
-	m_pMessagePanel->SetMessage(&pMsgPanel->String[1], 4000u);
-	m_pMessagePanel->SetVisible(1, 1);
-
-}
-
 // Extracted from TMScene::OnMessagePanelPacket; behavior is unchanged.
 void TMScene::AppendMessagePanelToChat(MSG_MessagePanel*& pMsgPanel)
 {
@@ -816,8 +666,6 @@ void TMScene::AppendMessagePanelToChat(MSG_MessagePanel*& pMsgPanel)
 		pFScene->SetGuildChat(on);
 		break;
 	case channel_notice::Channel::Kingdom:
-		pFScene->SetKingDomChat(on);
-		break;
 	case channel_notice::Channel::None:
 		break;
 	}
@@ -841,34 +689,34 @@ ExtractedFlow TMScene::OnShoutMessage(MSG_STANDARD*& pStd, int& extractedResult)
 	TMFieldScene* pFScene = static_cast<TMFieldScene*>(g_pCurrentScene);
 	if (!pFScene->m_pChatGeneral || !pFScene->m_pCHP || pFScene->m_pCHP->m_bSelectEnable)
 	{
-		int nIndex = 0;
 		unsigned int dwColor = kNativeShoutARGB;
 
 		SListBox* pChatList = pFScene->m_pChatList;
 
 		int nLen = strlen(pShoutMessage->String);
 
-		SListBoxItem* ipNewItem = new SListBoxItem(pShoutMessage->String,
-			dwColor,
-			0.0f,
-			0.0f,
-			(float)nLen * 6.6999998f,
-			16.0f,
-			0,
-			0xFFFFFF00,
-			1u,
-			0);
+		if (pChatList)
+		{
+			SListBoxItem* ipNewItem = new SListBoxItem(pShoutMessage->String,
+				dwColor,
+				0.0f,
+				0.0f,
+				(float)nLen * 6.6999998f,
+				16.0f,
+				0,
+				0xFFFFFF00,
+				1u,
+				0);
 
-		ipNewItem->m_bBGColor = 0;
-		if (ipNewItem && pChatList)
+			ipNewItem->m_bBGColor = 0;
 			pChatList->AddItem(ipNewItem);
+		}
 
-		pFScene->m_dwChatTime = g_pTimerManager->GetServerTime();
+		g_pTimerManager->GetServerTime();
 		{ extractedResult = 1; return ExtractedFlow::Return; }
 	}
 	else
 		{ extractedResult = 1; return ExtractedFlow::Return; }
-	return ExtractedFlow::Next;
 }
 
 
@@ -977,6 +825,14 @@ int TMScene::FrameMove(unsigned int dwServerTime)
 		if (m_pGround->m_vecOffsetIndex.x == 17 && m_pGround->m_vecOffsetIndex.y == 10)
 			nShold = 20;
 
+		int prefetchDistance = nShold;
+		if (m_eSceneType == ESCENE_TYPE::ESCENE_FIELD && g_pObjectManager && g_pObjectManager->m_pCamera)
+		{
+			const auto* camera = g_pObjectManager->m_pCamera;
+			prefetchDistance = camera_zoom::GroundPrefetchDistance(nShold, camera->m_fSightLength,
+				!m_pGround->m_bDungeon && !camera->m_bInWater);
+		}
+
 		// Neighbor requests are collected first and attached after the
 		// switches (ground_neighbor policy prevents corner reload loops).
 		TMGround* const groundAtStart = m_pGround;
@@ -985,7 +841,7 @@ int TMScene::FrameMove(unsigned int dwServerTime)
 		EDirection dirX = EDirection::EDIR_LEFT;
 		EDirection dirY = EDirection::EDIR_UP;
 
-		if (dX >= 0.0f && (float)nShold > dX)
+		if (dX >= 0.0f && (float)prefetchDistance > dX)
 		{
 			needX = ground_side::Demand(dX, m_pGround->m_pLeftGround != nullptr, m_pGround->m_cLeftEnable == 1);
 			dirX = EDirection::EDIR_LEFT;
@@ -1001,7 +857,7 @@ int TMScene::FrameMove(unsigned int dwServerTime)
 				m_pGround->SetMiniMapData();
 			}
 		}
-		else if (dX > (float)(128 - nShold) && dX < 128.0f)
+		else if (dX > (float)(128 - prefetchDistance) && dX < 128.0f)
 		{
 			needX = ground_side::Demand(128.0f - dX, m_pGround->m_pRightGround != nullptr,
 				m_pGround->m_cRightEnable == 1);
@@ -1016,7 +872,7 @@ int TMScene::FrameMove(unsigned int dwServerTime)
 			m_pGround->SetMiniMapData();
 		}
 
-		if (dY >= 0.0f && (float)nShold > dY)
+		if (dY >= 0.0f && (float)prefetchDistance > dY)
 		{
 			needY = ground_side::Demand(dY, m_pGround->m_pUpGround != nullptr, m_pGround->m_cUpEnable == 1);
 			dirY = EDirection::EDIR_UP;
@@ -1032,7 +888,7 @@ int TMScene::FrameMove(unsigned int dwServerTime)
 				m_pGround->SetMiniMapData();
 			}
 		}
-		else if (dY > (float)(128 - nShold) && (float)128 > dY)
+		else if (dY > (float)(128 - prefetchDistance) && (float)128 > dY)
 		{
 			needY = ground_side::Demand(128.0f - dY, m_pGround->m_pDownGround != nullptr,
 				m_pGround->m_cDownEnable == 1);
@@ -1068,26 +924,9 @@ int TMScene::FrameMove(unsigned int dwServerTime)
 	return 1;
 }
 
-int TMScene::ReloadScene()
-{
-	if (m_pControlContainer != nullptr)
-	{
-		delete m_pControlContainer;
-
-		m_pControlContainer = nullptr;
-	}
-
-	return InitializeScene();
-}
-
 ESCENE_TYPE TMScene::GetSceneType()
 {
 	return m_eSceneType;
-}
-
-void TMScene::Cleanup()
-{
-	;
 }
 
 void TMScene::CameraAction()
@@ -1204,17 +1043,6 @@ void TMScene::ReadCameraPos(const char* szFileName)
 	fclose(fpBin);
 
 	m_nCameraLoop = camera_path::UsableRecords(nRequested, nRead);
-}
-
-void TMScene::CheckPKNonePK(int nServerIndex)
-{
-	g_NonePKServer = 1;
-	for (int i = 0; i < 2; ++i)
-	{
-		if (nServerIndex == g_pPKServerNum[i])
-			g_NonePKServer = 0;
-	}
-	g_NonePKServer = 0;
 }
 
 void TMScene::LogMsgCriticalError(int Type, int ID, int nMesh, int X, int Y)

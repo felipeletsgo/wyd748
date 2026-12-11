@@ -20,6 +20,7 @@
 #include "../internal/wire/PartyRequestPacket.h"
 #include "../internal/wire/MotionPacket.h"
 #include "../internal/core/ServerEndpoint.h"
+#include "TestFixturePath.h"
 #include <array>
 #include <cstdio>
 #include <cstring>
@@ -33,18 +34,7 @@
 namespace received_packet_tests {
 inline std::filesystem::path FindFixture(const char* relativePath)
 {
-    wchar_t executable[MAX_PATH]{};
-    const DWORD length = GetModuleFileNameW(nullptr, executable, MAX_PATH);
-    if (length == 0 || length == MAX_PATH)
-        return {};
-    auto current = std::filesystem::path(executable).parent_path();
-    for (int depth = 0; depth < 8 && !current.empty(); ++depth) {
-        const auto candidate = current / relativePath;
-        if (std::filesystem::is_regular_file(candidate))
-            return candidate;
-        current = current.parent_path();
-    }
-    return {};
+    return test_fixture::FindFromExecutable(relativePath);
 }
 
 inline std::vector<char> LoadHexFixture(const char* relativePath)

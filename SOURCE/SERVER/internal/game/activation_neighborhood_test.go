@@ -16,7 +16,7 @@ func TestActivationNeighborhoodMatchesCellScan(t *testing.T) {
 			cx, cy := spatialCellXY(center)
 			cr := mobActivationRange/spatialCellSize + 1
 			n := &w.activationScratch
-			n.reset(cx, cy, cr+mobActivationRange/spatialCellSize+1, w.now())
+			n.reset(cx, cy, cr+mobActivationRange/spatialCellSize+1)
 			for range 40 {
 				// Mostly mobs of the recomputed cells; some far away (stale index).
 				x := uint16((cx-cr+rng.Intn(2*cr+1))*spatialCellSize + rng.Intn(spatialCellSize))

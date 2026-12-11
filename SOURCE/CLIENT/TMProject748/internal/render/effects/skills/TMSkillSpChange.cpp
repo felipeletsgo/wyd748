@@ -5,13 +5,12 @@
 #include "TMShade.h"
 #include "TMEffectParticle.h"
 #include "TMEffectSkinMesh.h"
-#include "TMHuman.h"
 #include "TMGlobal.h"
 
 TMSkillSpChange::TMSkillSpChange(TMVector3 vecPosition, int nType, TMObject* pOwner)
 {
     m_nType = nType;
-    m_pOwner = (TMHuman*)pOwner;
+    m_pOwner = pOwner;
     m_vecPosition = vecPosition;
     m_dwStartTime = g_pTimerManager->GetServerTime();
     m_dwLifeTime = 2000;
@@ -124,20 +123,16 @@ int TMSkillSpChange::FrameMove(unsigned int dwServerTime)
         {
             unsigned int dwA = 255;
             unsigned int dwR = (unsigned int)(fProgress * 255.0f);
-            unsigned int dwG = 0;
             unsigned int dwB = (unsigned int)((1.0f - fProgress) * 255.0f);
             if (fProgress > 0.69999999f)
             {
                 dwA -= (unsigned int)(((float)dwA * (fProgress - 0.69999999f)) / 0.30000001f);
                 dwR -= (unsigned int)(((float)dwR * (fProgress - 0.69999999f)) / 0.30000001f);
-                dwG -= (unsigned int)(((float)dwG * (fProgress - 0.69999999f)) / 0.30000001f);
                 dwB -= (unsigned int)(((float)dwB * (fProgress - 0.69999999f)) / 0.30000001f);
             }
             dwA <<= 24;
             dwR <<= 16;
-            dwG <<= 8;
-
-            m_pLightMap->SetColor(dwB | dwG | dwR | dwA);
+            m_pLightMap->SetColor(dwB | dwR | dwA);
         }
 
         if (fProgress > 0.5f && !m_pParticle && !m_nType)

@@ -1,10 +1,11 @@
 #include "pch.h"
 #include "TMSkillExplosion2.h"
+#include "EffectTiming.h"
 #include "TMGlobal.h"
 #include "TMShade.h"
 #include "../core/EffectVisibility.h"
 #include "TMUtil.h"
-#include "TMFieldScene.h"
+#include "TMScene.h"
 #include "TMCamera.h"
 #include "Basedef.h"
 #include "TMSkillFire.h"
@@ -18,7 +19,6 @@ TMSkillExplosion2::TMSkillExplosion2(TMVector3 vecPosition, int nType, float fRa
     m_nType = nType;
     m_vecPosition = vecPosition;
     m_dwStartTime = g_pTimerManager->GetServerTime();
-    m_dwLastTime = 0;
     m_fRange = fRange;
     m_dwLifeTime = 800;
     m_dwTerm = dwTerm;
@@ -48,10 +48,10 @@ int TMSkillExplosion2::FrameMove(unsigned int dwServerTime)
     if (!UpdateVisibility())
         return 0;
 
-    float fProgress = (float)(dwServerTime - m_dwStartTime) / (float)m_dwLifeTime;
-    auto pScene = static_cast<TMFieldScene*>(g_pCurrentScene);
-
-    if (!g_pCurrentScene)
+    const float fProgress = static_cast<float>(effect_timing::ClampedAge(dwServerTime, m_dwStartTime)) /
+        static_cast<float>(m_dwLifeTime);
+    auto* pScene = g_pCurrentScene;
+    if (!pScene)
         return 0;
 
     if (fProgress > 1.0f)
@@ -59,7 +59,7 @@ int TMSkillExplosion2::FrameMove(unsigned int dwServerTime)
         g_pObjectManager->DeleteObject(this);
         return 1;
     }
-    if (dwServerTime - m_dwLastTime > m_dwTerm)
+    if (effect_timing::EmissionDue(dwServerTime, m_dwStartTime, m_lastEmission, m_dwTerm))
     {
         for (int i = 0; i < 8; ++i)
         {
@@ -76,10 +76,10 @@ int TMSkillExplosion2::FrameMove(unsigned int dwServerTime)
                 else if (m_nType == 2)
                     pFire = new TMSkillFire(vec, 5, 0, 17544, 17544);
  
-                g_pCurrentScene->m_pEffectContainer->AddChild(pFire);
+                pScene->m_pEffectContainer->AddChild(pFire);
             }
         }
-        m_dwLastTime = dwServerTime;
+        m_lastEmission = dwServerTime;
     }
 
     return 1;

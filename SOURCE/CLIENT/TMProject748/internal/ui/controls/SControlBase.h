@@ -12,8 +12,6 @@ class IEventListener;
 class SControl : public TreeNode
 {
 public:
-    enum { TMC_NONE_ID };
-
     SControl(float inPosX, float inPosY, float inWidth, float inHeight);
     ~SControl();
 
@@ -29,7 +27,6 @@ public:
 
     virtual void SetControlID(unsigned int idwControlID);
     virtual unsigned int GetControlID();
-    virtual unsigned int GetUniqueID();
     virtual void SetEventListener(IEventListener* ipEventListener);
     virtual void Update();
     virtual void FrameMove2(stGeomList* pDrawList, TMVector2 ivParentPos, int inParentLayer, int nFlag);
@@ -40,11 +37,9 @@ public:
     virtual void SetFocused(int bFocused);
 
     int IsVisible();
-    int IsFocused();
     int IsOver();
     TMVector2 GetPos();
 
-    virtual int ChildCount();
     virtual void SetPos(float nPosX, float nPosY);
     virtual void SetSize(float nWidth, float nHeight);
 
@@ -53,7 +48,6 @@ public:
     void SetStickLeft();
     void SetStickRight();
     void SetStickBottom();
-    int PtInControl(int inPosX, int inPosY);
 
     virtual CONTROL_TYPE GetControlType();
     virtual void SetCenterPos(unsigned int dwControlID, float inPosX, float inPosY, float inWidth, float inHeight);
@@ -61,7 +55,6 @@ public:
     void SetHeight(float nHeight);
 
 public:
-    static unsigned int m_dwStaticID;
     static int m_nGridCellSize;
 
 public:
@@ -70,18 +63,15 @@ public:
     int m_bEnable;
     int m_bFocused;
     int m_bOver;
-    int m_bDeleteThisObject;
     int m_bSelectEnable;
     CONTROL_TYPE m_eCtrlType;
     unsigned int m_dwControlID;
-    unsigned int m_dwUniqueID;
     float m_nPosX;
     float m_nPosY;
     float m_nWidth;
     float m_nHeight;
     IEventListener* m_pEventListener;
     int m_bModal;
-    int m_cOver;
 };
 
 int PointInRect(int inPosX, int inPosY, float ifX, float ifY, float ifWidth, float ifHeight);

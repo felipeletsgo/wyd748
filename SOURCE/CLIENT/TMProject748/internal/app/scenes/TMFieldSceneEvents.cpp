@@ -1,17 +1,12 @@
 #include "pch.h"
-#include "../../wire/FieldNoticeContract.h"
 #include "TMFieldScene.h"
 #include "FieldActionPolicy.h"
+#include "ResourceControl.h"
 #include "DirShow.h"
 #include "SGrid.h"
 #include "SControlContainer.h"
 #include "TMGlobal.h"
 #include "TMUtil.h"
-#include "TMEffectBillBoard.h"
-#include "TMEffectBillBoard2.h"
-#include "TMEffectMesh.h"
-#include "TMEffectParticle.h"
-#include "TMFont3.h"
 #include "TMItem.h"
 #include "WYD748Assets.h"
 #include "TMHuman.h"
@@ -68,22 +63,7 @@ void TMFieldScene::PGTVisible(unsigned int dwServerTime)
 		return;
 
 	m_dwOpID = pOver->m_dwID;
-	auto pPGTText = m_pPGTText;
-
-	char szStr[128]{};
-	sprintf(szStr, g_pMessageStringTable[60], pOver->m_szName);
-	pPGTText->SetText((char*)"", 0);
-
-	RECT rt;
-	rt.left = 2564;
-	rt.top = 1689;
-	rt.right = 2579;
-	rt.bottom = 1711;
-
-	POINT pt;
-	pt.x = (int)m_pMyHuman->m_vecPosition.x;
-	pt.y = (int)m_pMyHuman->m_vecPosition.y;
-	PtInRect(&rt, pt);
+	m_pPGTText->SetText((char*)"", 0);
 
 	m_pBtnPGTGuild->SetVisible(1);
 	m_pBtnPGTParty->SetVisible(1);
@@ -188,7 +168,6 @@ void TMFieldScene::StartGambleRequest(int balance)
 
 	pending.Begin(connection, timeGetTime());
 	m_gambleRequestPanel = m_cGambleType;
-	reel->m_dwBatCoin = m_nBet;
 	reel->SetRoll(true, 0, 0, 0, 3000);
 	GetSoundAndPlay(338, 0, 0);
 }
@@ -263,11 +242,11 @@ void TMFieldScene::InitializeFireWorkControls()
 		return;
 
 	// FUN_00435b13 creates these 100 children; they are not stored in the RC.
-	for (int i = 0; i < 100; ++i)
+	for (int i = 0; i < static_cast<int>(_countof(m_pFireWorkButton)); ++i)
 	{
 		m_pFireWorkButton[i] = new SButton(375, 25.0f * (i % 10) + 3.0f,
 			25.0f * (i / 10) + 3.0f, 24.0f, 24.0f, 0x77777777u, 1, (char*)"");
-		m_pFireWorkButton[i]->SetControlID(8706 + i);
+		m_pFireWorkButton[i]->SetControlID(TMB_FIREWORK_BTN00 + i);
 		m_pFireWorkButton[i]->SetEventListener(m_pControlContainer);
 		m_pFireWorkPanel->AddChild(m_pFireWorkButton[i]);
 	}
@@ -280,7 +259,7 @@ void TMFieldScene::InitializeFireWorkControls()
 
 void TMFieldScene::UpdateFireWorkButton(int nIndex)
 {
-	if (nIndex >= 0 && nIndex <= 99 && m_pFireWorkPanel)
+	if (nIndex >= 0 && nIndex < static_cast<int>(_countof(m_pFireWorkButton)) && m_pFireWorkPanel)
 	{
 		if (m_pFireWorkButton[nIndex])
 		{
@@ -328,7 +307,7 @@ void TMFieldScene::ClearFireWork()
 
 void TMFieldScene::UseFireWork()
 {
-	if (!m_pFireWorkPanel || !m_pMyHuman || !g_pObjectManager)
+	if (!m_pFireWorkPanel || !m_pMyHuman || !g_pObjectManager || !g_pTimerManager)
 		return;
 
 	if (m_nFireWorkCellX < 0 || m_nFireWorkCellY < 0)
@@ -470,54 +449,6 @@ void TMFieldScene::TotoClose()
 	}
 }
 
-void TMFieldScene::SetQuestStatus(bool bStart)
-{
-	if (bStart == 1)
-		m_dwQuestStartTime = timeGetTime();
-	else
-		m_dwQuestStartTime = 0;
-
-	if (m_pQuestRemainTime)
-		m_pQuestRemainTime->SetVisible(bStart);
-}
-
-int TMFieldScene::OnPacketLongMessagePanel(const MSG_STANDARD* packet)
-{
-	field_notice::LongPanel panel{};
-	if (!packet || !field_notice::ReadLongPanel(packet, packet->Size, panel))
-		return 0;
-
-	if (panel.mode == 10)
-	{
-		for (int i = 0; i < 4; ++i)
-			strncpy_s(m_szEventTextTemp[i], panel.lines[i], _TRUNCATE);
-		m_dwEventStartTime = 0;
-
-		return 1;
-	}
-	if (m_pQuizPanel)
-	{
-		if (!panel.mode && m_pQuizCaption)
-			m_pQuizCaption->SetText(g_pMessageStringTable[260], 0);
-		else if (panel.mode == 1 && m_pQuizCaption)
-			m_pQuizCaption->SetText(g_pMessageStringTable[259], 0);
-
-		for (int j = 0; j < 4; ++j)
-		{
-			if (m_pChatListnotice)
-				m_pChatListnotice->AddItem(new SListBoxItem(panel.lines[j], 0xFFCCAAFF, 0.0f, 0.0f, 300.0f, 16.0f, 0, 0x77777777, 1, 0));
-			if (m_pQuizText[j])
-				m_pQuizText[j]->SetText(panel.lines[j], 0);
-		}
-
-		m_dwQuizStart = g_pTimerManager->GetServerTime();
-		m_pQuizPanel->SetVisible(1);
-
-		GetSoundAndPlay(33, 0, 0);
-	}
-	return 1;
-}
-
 int TMFieldScene::OnPacketClearMenu(MSG_STANDARD* pStd)
 {
 	SetVisibleCargo(0);
@@ -526,14 +457,12 @@ int TMFieldScene::OnPacketClearMenu(MSG_STANDARD* pStd)
 
 int TMFieldScene::OnPacketCastleState(MSG_STANDARDPARM* pStd)
 {
+	if (!pStd)
+		return 0;
 	g_bCastleWar2 = pStd->Parm;
 
-	DS_SOUND_MANAGER::m_nCastleIndex = -1;
 	if (!g_bCastleWar2)
-	{
 		DS_SOUND_MANAGER::m_nMusicIndex = -1;
-		DS_SOUND_MANAGER::m_nCastleIndex = -1;
-	}
 
 	return 1;
 }
@@ -583,11 +512,10 @@ void TMFieldScene::UpdateInstanceTimerHud(unsigned int dwServerTime)
 
 int TMFieldScene::OnPacketRemainCount(MSG_STANDARDPARM* pStd)
 {
-	if (!pStd || !g_pTimerManager)
+	if (!pStd)
 		return 0;
 	if (pStd->Parm == 0 && !m_bRankTimeOn)
 	{
-		m_bInstanceRemainOn = 0;
 		if (m_pRemainText)
 			m_pRemainText->SetVisible(0);
 		return 1;
@@ -596,8 +524,6 @@ int TMFieldScene::OnPacketRemainCount(MSG_STANDARDPARM* pStd)
 	// Native 7.48 FUN_00489260 formats 0x3B0 as "%d Left". Nightmare
 	// sends protected NPC survivors here, not a hostile-monster kill quota.
 	sprintf(szText, ui_text::RowOr(g_UIString, ui_text::kTotoRemaining, "%d Left"), pStd->Parm);
-	m_dwRemainTime = g_pTimerManager->GetServerTime();
-	m_bInstanceRemainOn = 1;
 	if (m_pRemainText)
 	{
 		if (g_pDevice)
@@ -611,6 +537,8 @@ int TMFieldScene::OnPacketRemainCount(MSG_STANDARDPARM* pStd)
 
 int TMFieldScene::OnPacketWarInfo(MSG_STANDARDPARM3* pStd)
 {
+	if (!pStd || !g_pObjectManager)
+		return 0;
 	switch (pStd->Header.Size)
 	{
 	case sizeof(MSG_STANDARDPARM):
@@ -638,11 +566,10 @@ int TMFieldScene::OnPacketWarInfo(MSG_STANDARDPARM3* pStd)
 
 int TMFieldScene::OnPacketRemainNPCCount(MSG_STANDARDPARM* pStd)
 {
-	if (!pStd || !g_pTimerManager)
+	if (!pStd)
 		return 0;
 	if (pStd->Parm == 0)
 	{
-		m_bInstanceRemainOn = 0;
 		if (m_pRemainText)
 			m_pRemainText->SetVisible(0);
 		return 1;
@@ -650,8 +577,6 @@ int TMFieldScene::OnPacketRemainNPCCount(MSG_STANDARDPARM* pStd)
 	char szText[128]{};
 	sprintf(szText, "%d / %d", pStd->Parm & 0xFF, pStd->Parm >> 16);
 
-	m_dwRemainTime = g_pTimerManager->GetServerTime();
-	m_bInstanceRemainOn = 1;
 	if (m_pRemainText)
 	{
 		if (g_pDevice)
@@ -696,8 +621,6 @@ int TMFieldScene::OnPacketRESULTGAMBLE(MSG_ResultGamble* pStd)
 	for (char line = 0; line < 5; ++line)
 		if (pStd->Result[line] > 0)
 			reel->SetResult(line);
-	if (pStd->Prize > 0)
-		reel->m_nPresent = pStd->Prize;
 
 	reel->SetRoll(false,
 		pStd->StopPosition[0],
@@ -851,54 +774,14 @@ int TMFieldScene::OnPacketInstanceQuestion(MSG_STANDARD* packet)
 	return 1;
 }
 
-int TMFieldScene::OnPacketSendExpMsg(MSG_Exp_MsgPanel* pStd)
-{
-	auto pEdit = m_pEditChat;
-	auto pChatList = m_pChatListnotice;
-	// Msg is a fixed network field; terminate it inside the validated frame.
-	pStd->Msg[sizeof(pStd->Msg) - 1] = 0;
-	if (pChatList)
-		pChatList->AddItem(new SListBoxItem(pStd->Msg, pStd->Color32, 0.0f, 0.0f, 300.0f, 16.0f, 0, 0x77777777, 1, 0));
-	if (pEdit)
-		pEdit->SetText((char*)"");
-	if (m_pControlContainer)
-		m_pControlContainer->SetFocusedControl(nullptr);
-	if (pEdit && g_pObjectManager->m_bTvControl != 1)
-		pEdit->SetText((char*)"");
-	return 1;
-}
-
-int TMFieldScene::OnPacketBattle(MSG_TowerWar* pStd)
-{
-	memcpy(&_HudControl.GuerraTorres.Packet, pStd, sizeof(MSG_TowerWar));
-
-	return 1;
-}
-
-int TMFieldScene::OnPacketInforPlay(MSG_SendInfoPlay* pStd)
-{
-	Exp = pStd->ExpBonus;
-	Drop = pStd->DropBonus;
-
-	ValueEffectSrver[1] = pStd->AbsDamage;
-
-	ValueEffectSrver[0] = pStd->PerfuDamage;
-
-	Cash = pStd->Cash;
-
-	return 1;
-}
-
 int TMFieldScene::OnPacketRunQuest12Start(MSG_STANDARDPARM* pStd)
 {
 	if (!pStd || !g_pDevice)
 		return 0;
 	if (pStd->Parm)
 	{
-		m_nQuest12MaxMobs = pStd->Parm;
-
 		char szText[128]{};
-		sprintf(szText, "0 / %d", m_nQuest12MaxMobs);
+		sprintf_s(szText, "0 / %d", static_cast<int>(pStd->Parm));
 		if (m_pRemainText)
 		{
 			m_pRemainText->SetPos((float)g_pDevice->m_dwScreenWidth - RenderDevice::UiPx(130.0f),
@@ -931,9 +814,8 @@ int TMFieldScene::OnPacketRunQuest12Count(MSG_STANDARDPARM2* pStd)
 
 int TMFieldScene::MouseClick_QuestNPC(unsigned int dwServerTime, TMHuman* pOver)
 {
-	// A04-07: TMScene always builds the message box and panel; the actor and
-	// the container can be absent during teardown.
-	if (!pOver || !m_pMyHuman || !m_pMessageBox || !m_pMessagePanel || !m_pControlContainer)
+	if (!pOver || pOver->m_dwID < 1000 || !m_pMyHuman || !g_pObjectManager ||
+		!m_pMessageBox || !m_pMessagePanel || !m_pControlContainer)
 		return 0;
 	if ((pOver->m_stScore.Merchant & 0xF) == 15 && !m_pMyHuman->IsInTown())
 	{
@@ -1044,18 +926,8 @@ int TMFieldScene::MouseClick_QuestNPC(unsigned int dwServerTime, TMHuman* pOver)
 		m_pInputGoldPanel->SetVisible(1);
 		m_pControlContainer->SetFocusedControl(pEdit);
 	}
-	else if (pOver->m_dwID <= 0 || pOver->m_dwID >= 1000 && pOver->m_sHeadIndex == 58 && (pOver->m_stScore.Merchant & 0xF) == 11)
-	{
-		if (!m_pMessageBox->IsVisible())
-		{
-			m_pMessageBox->SetMessage(g_pMessageStringTable[152], pOver->m_sHeadIndex, 0);
-			m_pMessageBox->m_dwArg = pOver->m_dwID;
-			m_pMessageBox->m_npcTarget = pOver->m_dwID;
-			m_pMessageBox->SetVisible(1);
-		}
-		return 1;
-	}
-	else if (pOver->m_dwID <= 0 || pOver->m_dwID >= 1000 && pOver->m_sHeadIndex == 58 && pOver->m_stScore.Merchant == 76)
+	else if (pOver->m_sHeadIndex == 58 &&
+		((pOver->m_stScore.Merchant & 0xF) == 11 || pOver->m_stScore.Merchant == 76))
 	{
 		if (!m_pMessageBox->IsVisible())
 		{

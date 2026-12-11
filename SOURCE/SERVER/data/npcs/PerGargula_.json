@@ -1,5 +1,6 @@
 {
   "name": "PerGargula_",
+  "displayName": "PerGargula",
   "tipo": "monstro",
   "equip": {
     "rosto": {
@@ -499,7 +500,7 @@
       "index": 0
     },
     {
-      "index": 412
+      "index": 419
     }
   ],
   "learnedSkill": 60050,

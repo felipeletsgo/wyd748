@@ -1,15 +1,15 @@
 #include "pch.h"
 #include "TMSkillCure.h"
+#include "EffectTiming.h"
 #include "TMGlobal.h"
 #include "TMEffectParticle.h"
 #include "TMEffectBillBoard.h"
 #include "TMShade.h"
 #include "TMUtil.h"
 
-TMSkillCure::TMSkillCure(TMVector3 vecPosition, int nType)
+TMSkillCure::TMSkillCure(TMVector3 vecPosition, int)
     : TMEffect()
 {
-    m_nType = nType;
     m_vecPosition = vecPosition;
     m_dwStartTime = g_pTimerManager->GetServerTime();
     m_dwLifeTime = 3000;
@@ -83,7 +83,7 @@ int TMSkillCure::FrameMove(unsigned int dwServerTime)
     dwServerTime = g_pTimerManager->GetServerTime();
     IsVisible();
 
-    if (((float)(dwServerTime - m_dwStartTime) / (float)m_dwLifeTime) > 1.0f)
+    if (effect_timing::LifetimeExceeded(dwServerTime, m_dwStartTime, m_dwLifeTime))
         g_pObjectManager->DeleteObject(this);
 
     return 1;

@@ -1,5 +1,6 @@
 {
   "name": "DeathKnight",
+  "displayName": "Cav. Mortal",
   "tipo": "monstro",
   "equip": {
     "rosto": {
@@ -68,7 +69,7 @@
     }
   },
   "classInfo": 1,
-  "expReward": 4000,
+  "expReward": 2500,
   "score": {
     "version": 2,
     "level": 300,
@@ -479,7 +480,7 @@
       ]
     },
     {
-      "index": 412
+      "index": 419
     },
     {
       "index": 0
@@ -497,7 +498,7 @@
       "index": 0
     },
     {
-      "index": 413
+      "index": 420
     },
     {
       "index": 854,
@@ -537,7 +538,7 @@
       ]
     },
     {
-      "index": 412
+      "index": 419
     },
     {
       "index": 1774

@@ -4,7 +4,7 @@ title: Runtime instance time and objective counters
 subsystem: ui
 status: LOCATED
 native_sha256: 8AA2F918844BCE3AFE21F1204F69757A443E32EB2F2F616936B1D9BFE215F593
-updated: 2026-10-29
+updated: 2026-12-09
 ---
 
 # Runtime instance time and objective counters
@@ -53,16 +53,16 @@ one), including a count of zero. This narrow format correction is
 
 ## State and lifecycle
 
-The full source initializer allocates three runtime `SText` objects and
-transfers ownership to `SControlContainer`: time, remaining count and quest
+The former full source initializer allocated three runtime `SText` objects and
+transferred ownership to `SControlContainer`: time, remaining count and quest
 time. The compatible initializer used to return before allocation, leaving
 null members. Instance packets and dungeon transitions in `FrameMove` could
 then dereference them.
 
-`InitializeRuntimeCounterTexts` now constructs these controls for both
-initializers, preserving initial state, fonts, colors and coordinates. Each
-consumer tolerates individual allocation failure without discarding unrelated
-state. Accepted controls remain owned by the container.
+`InitializeRuntimeCounterTexts` constructs the time and remaining-count texts.
+It preserves their initial state, fonts, colors, and coordinates. The container
+owns both controls. The former local quest text always displayed an empty
+string. Its removal preserves the packet-driven timer and count.
 
 ### Packet-driven lifecycle
 
@@ -87,8 +87,9 @@ Runtime controls use `ControlID=-2`; no serialized ID or new asset was added.
 
 `InitializeScene` and `InitializeCompatFieldScene` use the shared constructor.
 `OnPacketStartTime`, `OnPacketRemainCount`, `OnPacketRemainNPCCount`, both
-Quest12 handlers, `SetQuestStatus`, `UpdateQuestTime` and `FrameMove` tolerate
-individual missing controls.
+Quest12 handlers, and `UpdateInstanceTimerHud` tolerate missing controls.
+`FrameMove` refreshes the `0x3A1` timer. Quest12 start formats the maximum
+directly from the packet. The count packet supplies both displayed values.
 
 ## Delta matrix
 
@@ -102,6 +103,7 @@ individual missing controls.
 
 - Preserve the existing packet boundary and container ownership.
 - Use the proven native remaining-count label, including zero during a timer.
+- Use the shared server timer for quest areas and instances.
 - Do not infer native geometry from the current source initializer.
 
 ## Gaps

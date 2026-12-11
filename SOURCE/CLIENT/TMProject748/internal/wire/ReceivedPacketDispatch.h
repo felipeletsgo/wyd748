@@ -75,8 +75,6 @@ namespace received_packet
 
         switch (opcode)
         {
-        case 0x7DB: return sizeof(MSG_STANDARD) + sizeof(int); // China playtime
-        case 0xBFF: return sizeof(MSG_STANDARD) + 42 * sizeof(int); // MSG_Encode
         case quiz_event::ChallengeOpcode: return sizeof(quiz_event::Challenge);
         case instance_question::Opcode: return sizeof(instance_question::Packet);
         case premium_shop::ResultOpcode: return sizeof(premium_shop::Result);
@@ -161,20 +159,14 @@ namespace received_packet
         {
         // These named consumers read only the header. No exact legacy size is proven.
         case 0x11B: case 0x11D: case 0x196:
-        case 0x19C: case 0x301: case 0x3B3: case 0x7A9:
+        case 0x19C: case 0x3B3: case 0x7A9:
             return header;
-        case 0xFBC: case 0x13BD: case 0x7BE: return header;           // opaque encode no-ops
         case 0x3B2: return header + sizeof(int) + 16;                // summon request: Result, Name[16]
-        case 0x1D0: return kShopListPacketSize;                      // alternate shop list uses MSG_ShopList
         case 0x3A2: return header + 6 * sizeof(short);               // environment effect rectangle and effect
-        case 0x2132: return header + 5 * sizeof(int);                // play information bonuses and cash
-        case 0x457: return header + 5 * 16 + 5 * sizeof(int);        // tower war names and points
-        case 0x755: return header + 3 * sizeof(int);                 // water scroll macro: Parm, PosX, PosY
-        case 0x5000: return header + 128 + sizeof(int);              // experience panel: Msg[128], Color32
         case 0x18A: return header + sizeof(int) + sizeof(short);     // HP damage: Hp, Dam
         case 0x1D6: return header + sizeof(int) + 12;                // guild name: Parm, GuildName[12]
         case 0x3A3: case 0x3AC: case 0x3A4: case 0x3BB: case 0x3CF:
-        case 0x3AF: case 0x1CF: case 0x193: case 0x3AD: case 0xADA:
+        case 0x3AF: case 0x193: case 0x3AD:
             return oneParameter;
         case 0x1C2: case 0x3D0: case 0x3B4:
             return twoParameters;

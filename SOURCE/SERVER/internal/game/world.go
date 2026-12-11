@@ -1173,7 +1173,6 @@ func (prepared *PreparedWorld) Open(st store.Store, options ...WorldOption) (*Wo
 	if err := w.spawnPreparedBosses(bosses); err != nil {
 		return nil, err
 	}
-	w.tickCorruptedCrystal(now)
 	if err := w.restoreInstanceState(); err != nil {
 		return nil, fmt.Errorf("restore instance state: %w", err)
 	}

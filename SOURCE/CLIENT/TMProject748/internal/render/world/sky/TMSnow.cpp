@@ -78,23 +78,7 @@ int TMSnow::Render()
         GetSoundAndPlayIfNot(113, 0, 0);
 
 
-    TMVector2 vecCam{ 0.0f, 0.0f };
     auto* pObj = g_pObjectManager->m_pCamera->GetFocusedObject();
-    if (g_pCurrentScene && g_pCurrentScene->GetSceneType() == ESCENE_TYPE::ESCENE_SELECT_SERVER)
-    {
-        vecCam.x = g_pObjectManager->m_pCamera->m_cameraPos.x - 0.5f;
-        vecCam.y = g_pObjectManager->m_pCamera->m_cameraPos.z + 4.5f;
-    }
-    else if (pObj)
-    {
-        vecCam.x = pObj->m_vecPosition.x;
-        vecCam.y = pObj->m_vecPosition.y;
-    }
-    else
-    {
-        vecCam.x = g_pObjectManager->m_pCamera->m_vecCamPos.x + 2.5f;
-        vecCam.y = g_pObjectManager->m_pCamera->m_vecCamPos.y + 2.5f;
-    }
 
     TMVector3 vecPosXAxis{ g_pDevice->m_matView._11, g_pDevice->m_matView._21, g_pDevice->m_matView._31 };
     TMVector3 vecPosYAxis{ g_pDevice->m_matView._12, g_pDevice->m_matView._22, g_pDevice->m_matView._32 };
@@ -142,12 +126,9 @@ int TMSnow::Render()
         WydMATRIX matIdentity{};
         WydMatrixIdentity(&matIdentity);
         using namespace textured_draw11;
-        const auto cullState = g_pDevice->m_dwRenderStateList[D3DRS_CULLMODE];
-        const auto cull = cullState == D3DCULL_CCW ? Cull::CounterClockwise :
-            cullState == D3DCULL_CW ? Cull::Clockwise : Cull::None;
         if (auto* renderer = g_pDevice->NativeFrame())
             renderer->DrawEffectStream(m_batch, quads * 6, nullptr, 0, D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST,
-                2, matIdentity, {Blend::Additive, cull, true}, *g_pDevice);
+                2, matIdentity, {Blend::Additive, Cull::CounterClockwise, true}, *g_pDevice);
     }
 
     return 1;

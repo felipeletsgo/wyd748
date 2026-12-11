@@ -76,6 +76,7 @@ func (w *World) planMobDrops(p *Player, m *Mob) []plannedDrop {
 		if i >= len(w.dropRates) {
 			break
 		}
+		item.Index = model.LaunchCarryDropIndex(m.Def, w.items, item.Index)
 		if item.Index == 0 {
 			continue
 		}

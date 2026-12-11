@@ -7,7 +7,6 @@
 #include "TMGround.h"
 #include "TMUtil.h"
 #include "WYD748Assets.h"
-#include "features/macro/MacroMsg.h"
 #include "../../application/CCModePolicy.h"
 #include "../../application/SceneSafetyPolicy.h"
 #include "../../application/FieldInteractionPolicy.h"
@@ -166,16 +165,6 @@ void TMFieldScene::SetAutoSkillNum(int nCount)
 		m_pAutoSkillPanel->SetPos(rightEdge - width, m_pAutoSkillPanel->m_nPosY);
 		m_pAutoSkillPanel->SetSize(width, 4.0f * RenderDevice::m_fUIScaleY);
 	}
-
-	if (m_pAutoSkillPanel)
-	{
-		for (int i = 1; i <= 10; ++i)
-		{
-			auto pSkill = m_pAutoSkillPanelChild[i - 1];
-			if (pSkill)
-				pSkill->SetVisible(i <= nCount);
-		}
-	}
 }
 
 void TMFieldScene::SetAutoTarget(bool enabled)
@@ -192,13 +181,6 @@ void TMFieldScene::SetAutoTarget(bool enabled)
 
 	if (m_pAutoSkillPanel)
 		m_pAutoSkillPanel->SetVisible(m_cAutoAttack);
-}
-
-int TMFieldScene::OnPacketMacroWater(stWaterScrollMacro* pStd)
-{
-	MacroMsg::instance().onEvent(pStd->PosX, pStd->PosY, pStd->Parm);
-
-	return 1;
 }
 
 void TMFieldScene::GameAuto()
@@ -253,18 +235,8 @@ void TMFieldScene::GameAuto()
 	int CharMaxMp = g_pObjectManager->m_stMobData.CurrentScore.MaxMP;
 	int nMountHP = BASE_GetItemAbility(&g_pObjectManager->m_stMobData.Equip[14], 80);
 	int nMountFeed = BASE_GetItemAbility(&g_pObjectManager->m_stMobData.Equip[14], 82);
-	int sIndex = g_pObjectManager->m_stMobData.Equip[14].sIndex - 2045;
-	int _nEquipIdx = g_pObjectManager->m_stMobData.Equip[14].sIndex;
-	if (_nEquipIdx >= 2387 && _nEquipIdx <= 2388)
-		sIndex = 336;
-	else if (_nEquipIdx >= 3980 && _nEquipIdx <= 3982)
-		sIndex = _nEquipIdx - 3638;
-	else if (_nEquipIdx >= 3983 && _nEquipIdx <= 3985)
-		sIndex = _nEquipIdx - 3641;
-	else if (_nEquipIdx >= 3986 && _nEquipIdx <= 3988)
-		sIndex = _nEquipIdx - 3644;
-
-	int nMountMaxHp = mount_health::Maximum(_nEquipIdx);
+	const int mountIndex = g_pObjectManager->m_stMobData.Equip[14].sIndex;
+	int nMountMaxHp = mount_health::Maximum(mountIndex);
 	CharMaxHp = g_GameAuto_hpValue * CharMaxHp / 100;
 	CharMaxMp = g_GameAuto_hpValue * CharMaxMp / 100;
 
@@ -374,7 +346,7 @@ void TMFieldScene::GameAuto()
 		(int)m_pMyHuman->m_vecPosition.y >= 3927 && (int)m_pMyHuman->m_vecPosition.y <= 3935)
 		return;
 
-	if (m_AutoPostionUse == 1 && !m_pAutoTarget)
+	if (m_AutoPostionUse == cc_mode::Cyclic && !m_pAutoTarget)
 	{
 		if ((nSX != m_AutoStartPointX || nSY != m_AutoStartPointY) && BASE_GetDistance(nSX, nSY, m_AutoStartPointX, m_AutoStartPointY) <= 10)
 		{
@@ -397,7 +369,7 @@ void TMFieldScene::GameAuto()
 			m_pAutoTarget = nullptr;
 
 			auto pTarget = (TMHuman*)m_pHumanContainer->m_pDown;
-			while (pTarget && pTarget->m_pNextLink)
+			while (pTarget)
 			{
 				// A03-09: an actor that left the view (delay-deleted) is no target.
 				if (pTarget == m_pMyHuman || pTarget->m_sDelayDel || pTarget->m_dwDelayDel)
@@ -414,7 +386,7 @@ void TMFieldScene::GameAuto()
 				}
 			}
 
-			if (m_pAutoTarget || m_AutoPostionUse == 2)
+			if (m_pAutoTarget || m_AutoPostionUse == cc_mode::Fixed)
 				return;
 
 			auto pNode = (TMHuman*)m_pHumanContainer->m_pDown;
@@ -435,11 +407,6 @@ void TMFieldScene::GameAuto()
 					continue;
 				}
 
-				int nSpecForce = 0;
-				if (g_pObjectManager->m_stMobData.LearnedSkill[0] & 0x20000000)
-					nSpecForce = 1;
-
-				int nMobAttackRange = nSpecForce + BASE_GetMobAbility(&g_pObjectManager->m_stMobData, 27);
 				BASE_GetHitPosition(nSX, nSY, &nTX, &nTY, (char*)g_pCurrentScene->m_HeightMapData, 8);
 
 				if (nTX != (int)pNode->m_vecPosition.x || nTY != (int)pNode->m_vecPosition.y)
@@ -471,7 +438,7 @@ void TMFieldScene::GameAuto()
 					!target->m_cDeleted && !target->m_cDie && target->m_nWillDie == -1 &&
 					!(target->m_cShadow == 1 && target->m_nClass == 66);
 			}, [this](TMHuman* target) {
-				return m_pMyHuman->MAutoAttack(target, m_AutoPostionUse == 2 ? 0 : 1);
+				return m_pMyHuman->MAutoAttack(target, m_AutoPostionUse == cc_mode::Fixed ? 0 : 1);
 			});
 
 		return;
@@ -486,14 +453,14 @@ void TMFieldScene::GameAuto()
 		// checks of AutoSkillUse. With an unusable skill, without mana, or while
 		// the attack interval or the skill's cooldown runs, no candidate can be
 		// attacked: keep the current target and do not scan every mob.
-		if (static_cast<unsigned char>(g_pObjectManager->m_cSelectShortSkill) >= 20)
+		const int selectedSlot = g_pObjectManager->m_cSelectShortSkill;
+		if (!field_action::ValidShortSkillSlot(selectedSlot))
 			return;
-		char cSkillIndex = g_pObjectManager->m_cShortSkill[g_pObjectManager->m_cSelectShortSkill];
-		if (cSkillIndex == -1)
+		const int resolvedSkill = field_action::ResolveShortSkill(
+			static_cast<unsigned char>(g_pObjectManager->m_cShortSkill[selectedSlot]));
+		if (resolvedSkill < 0)
 			return;
-		if ((unsigned char)cSkillIndex > 104)
-			cSkillIndex += 95;
-		const unsigned char attackSkill = static_cast<unsigned char>(cSkillIndex);
+		const auto attackSkill = static_cast<unsigned char>(resolvedSkill);
 		if (!IsValidClassSkill(attackSkill))
 			return;
 		if (!cc_mode::HasMana(SkillManaCost(attackSkill), CharMp))
@@ -563,8 +530,8 @@ void TMFieldScene::NewCCMode(bool bResetCombat, bool bCapturePosition)
 		g_GameAuto = 0;
 	if (m_AutoHpMp < 0 || m_AutoHpMp > 3)
 		m_AutoHpMp = 0;
-	if (m_AutoPostionUse < 0 || m_AutoPostionUse > 2)
-		m_AutoPostionUse = 2;
+	if (m_AutoPostionUse < cc_mode::Free || m_AutoPostionUse > cc_mode::Fixed)
+		m_AutoPostionUse = cc_mode::Fixed;
 
 	if (g_GameAuto_hpValue < 0)
 		g_GameAuto_hpValue = 0;
@@ -583,16 +550,19 @@ void TMFieldScene::NewCCMode(bool bResetCombat, bool bCapturePosition)
 			m_pMyHuman->_dwAttackDelay = 0;
 	}
 
-	if (bCapturePosition && m_AutoPostionUse == 1 && m_pMyHuman)
+	if (bCapturePosition && m_AutoPostionUse == cc_mode::Cyclic && m_pMyHuman)
 	{
 		m_AutoStartPointX = static_cast<int>(m_pMyHuman->m_vecPosition.x);
 		m_AutoStartPointY = static_cast<int>(m_pMyHuman->m_vecPosition.y);
 	}
-	else if (bCapturePosition && m_AutoPostionUse != 1)
+	else if (bCapturePosition && m_AutoPostionUse != cc_mode::Cyclic)
 	{
 		m_AutoStartPointX = 0;
 		m_AutoStartPointY = 0;
 	}
+
+	if (!m_pccmode)
+		return;
 
 	auto SetButtonState = [](SButton* pButton, int textureSet, char* pAltText)
 	{
@@ -603,114 +573,29 @@ void TMFieldScene::NewCCMode(bool bResetCombat, bool bCapturePosition)
 			pButton->m_pAltText->SetText(pAltText, 0);
 	};
 
-	if (m_pNativeCCPhysicalBtn)
-		m_pNativeCCPhysicalBtn->SetSelected(g_GameAuto == 1);
-	if (m_pNativeCCMagicBtn)
-		m_pNativeCCMagicBtn->SetSelected(g_GameAuto == 2);
-
-	if (m_pccmode)
-	{
-		const char* modes[] = {
-			ui_text::RowOr(g_UIString, ui_text::kCombatOff, "Off"),
-			ui_text::RowOr(g_UIString, ui_text::kCombatPhysical, "Physical"),
-			ui_text::RowOr(g_UIString, ui_text::kCombatMagic, "Magic"),
-			ui_text::RowOr(g_UIString, ui_text::kCombatSupport, "Support")};
-		const char* positions[] = {
-			ui_text::RowOr(g_UIString, ui_text::kMoveFree, "Free"),
-			ui_text::RowOr(g_UIString, ui_text::kMoveCycle, "Cycle"),
-			ui_text::RowOr(g_UIString, ui_text::kMoveFixed, "Fixed")};
-		const int positionTextures[] = {556, 557, 558};
-		SetButtonState(m_pMGameAutoBtn, 550 + g_GameAuto, const_cast<char*>(modes[g_GameAuto]));
-		SetButtonState(m_pSetType, positionTextures[m_AutoPostionUse], const_cast<char*>(positions[m_AutoPostionUse]));
-		if (auto modeText = static_cast<SText*>(m_pControlContainer->FindControl(T_CCMODE_COMPAT_MODE)))
-			modeText->SetText(const_cast<char*>(modes[g_GameAuto]), 0);
-		if (auto moveText = static_cast<SText*>(m_pControlContainer->FindControl(T_CCMODE_COMPAT_MOVE)))
-			moveText->SetText(const_cast<char*>(positions[m_AutoPostionUse]), 0);
-		char threshold[16]{};
-		sprintf_s(threshold, "%d%%", g_GameAuto_hpValue);
-		m_pCCModeHpSte->SetText(threshold, 0);
-		sprintf_s(threshold, "%d%%", g_GameAuto_mountValue);
-		m_pCCModeMountSte->SetText(threshold, 0);
-		if (m_pCCPotionBtn)
-			m_pCCPotionBtn->SetSelected(g_GameAuto_hpValue != 0);
-		if (m_pCCFeedBtn)
-			m_pCCFeedBtn->SetSelected(g_GameAuto_mountValue != 0);
-		return;
-	}
-
-	SButton* pLegacyMode = nullptr;
-	if (m_pMGameAutoBtn)
-	{
-		int modeTexture = 458;
-		char* pModeText = g_UIString[229];
-		if (g_GameAuto == 1)
-		{
-			modeTexture = 455;
-			pModeText = g_UIString[226];
-		}
-		else if (g_GameAuto == 2)
-		{
-			modeTexture = 456;
-			pModeText = g_UIString[227];
-		}
-		else if (g_GameAuto == 3)
-		{
-			modeTexture = 459;
-			pModeText = g_UIString[230];
-		}
-
-		SetButtonState(m_pMGameAutoBtn, modeTexture, pModeText);
-		if (pLegacyMode != m_pMGameAutoBtn)
-			SetButtonState(pLegacyMode, modeTexture, pModeText);
-	}
-
-	int potionTexture = 462;
-	if (m_AutoHpMp == 1)
-		potionTexture = 461;
-	else if (m_AutoHpMp == 2)
-		potionTexture = 460;
-	else if (m_AutoHpMp == 3)
-		potionTexture = 466;
-	if (m_pSGameAutoBtn)
-	{
-		m_pSGameAutoBtn->SetTextureSetIndex(potionTexture);
-		m_pSGameAutoBtn->SetVisible(g_GameAuto != 0);
-	}
-
-	SButton* pLegacyMove = nullptr;
-	if (m_pSetType)
-	{
-		int positionTexture = 465;
-		char* pPositionText = g_UIString[232];
-		if (m_AutoPostionUse == 0)
-		{
-			positionTexture = 463;
-			pPositionText = g_UIString[233];
-		}
-		else if (m_AutoPostionUse == 1)
-		{
-			positionTexture = 464;
-			pPositionText = g_UIString[234];
-		}
-
-		SetButtonState(m_pSetType, positionTexture, pPositionText);
-		if (pLegacyMove != m_pSetType)
-		{
-			SetButtonState(pLegacyMove, positionTexture, pPositionText);
-			if (pLegacyMove)
-				pLegacyMove->SetVisible(g_GameAuto != 0);
-		}
-	}
-
-	char szThreshold[16]{};
-	if (m_pCCModeHpSte)
-	{
-		sprintf_s(szThreshold, "%d%%", g_GameAuto_hpValue);
-		m_pCCModeHpSte->SetText(szThreshold, 0);
-	}
-	if (m_pCCModeMountSte)
-	{
-		sprintf_s(szThreshold, "%d%%", g_GameAuto_mountValue);
-		m_pCCModeMountSte->SetText(szThreshold, 0);
-	}
+	const char* modes[] = {
+		ui_text::RowOr(g_UIString, ui_text::kCombatOff, "Off"),
+		ui_text::RowOr(g_UIString, ui_text::kCombatPhysical, "Physical"),
+		ui_text::RowOr(g_UIString, ui_text::kCombatMagic, "Magic"),
+		ui_text::RowOr(g_UIString, ui_text::kCombatSupport, "Support")};
+	const char* positions[] = {
+		ui_text::RowOr(g_UIString, ui_text::kMoveFree, "Free"),
+		ui_text::RowOr(g_UIString, ui_text::kMoveCycle, "Cycle"),
+		ui_text::RowOr(g_UIString, ui_text::kMoveFixed, "Fixed")};
+	const int positionTextures[] = {556, 557, 558};
+	SetButtonState(m_pMGameAutoBtn, 550 + g_GameAuto, const_cast<char*>(modes[g_GameAuto]));
+	SetButtonState(m_pSetType, positionTextures[m_AutoPostionUse], const_cast<char*>(positions[m_AutoPostionUse]));
+	if (auto modeText = static_cast<SText*>(m_pControlContainer->FindControl(T_CCMODE_COMPAT_MODE)))
+		modeText->SetText(const_cast<char*>(modes[g_GameAuto]), 0);
+	if (auto moveText = static_cast<SText*>(m_pControlContainer->FindControl(T_CCMODE_COMPAT_MOVE)))
+		moveText->SetText(const_cast<char*>(positions[m_AutoPostionUse]), 0);
+	char threshold[16]{};
+	sprintf_s(threshold, "%d%%", g_GameAuto_hpValue);
+	m_pCCModeHpSte->SetText(threshold, 0);
+	sprintf_s(threshold, "%d%%", g_GameAuto_mountValue);
+	m_pCCModeMountSte->SetText(threshold, 0);
+	if (m_pCCPotionBtn)
+		m_pCCPotionBtn->SetSelected(g_GameAuto_hpValue != 0);
+	if (m_pCCFeedBtn)
+		m_pCCFeedBtn->SetSelected(g_GameAuto_mountValue != 0);
 }

@@ -107,22 +107,14 @@ void TMFieldScene::SetVisibleTrade(int bShow)
 			pBtnInv->SetSelected(0);
 		if (pBtnChar)
 			pBtnChar->SetSelected(0);
-		if (m_pSkillPanel && m_pSkillPanel->IsVisible() == 1)
-			m_pSkillPanel->SetVisible(0);
 	}
 	else
 	{
-		// Restore trade highlighting across the native 9x7 Carry grid instead of
-		// walking the four page controls that do not exist in FieldScene2.
-		const int carryPages = 1;
+		// Restore trade highlighting across the native 9x7 Carry grid.
 		const int carryRows = 7;
 		const int carryColumns = 9;
-		for (int i = 0; i < carryPages; ++i)
+		if (auto* pGridInv = m_pGridInv)
 		{
-			SGridControl* pGridInv = m_pGridInv;
-			if (!pGridInv)
-				continue;
-
 			for (int nY = 0; nY < carryRows; ++nY)
 			{
 				for (int nX = 0; nX < carryColumns; ++nX)
@@ -269,26 +261,6 @@ void TMFieldScene::SetVisibleAutoTrade(int bShow, int bCargo)
 		if (panel)
 			panel->SetVisible(visible);
 	};
-	auto setEquipGridState748 = [this](bool enabled)
-	{
-		// FUN_00447f6f exposes fourteen normal equipment cells and keeps Mantua
-		// non-tradeable in both states; the two 7.59 extension slots do not exist.
-		SGridControl* equipment[] = {
-			m_pGridHelm, m_pGridCoat, m_pGridPants, m_pGridGloves,
-			m_pGridBoots, m_pGridRight, m_pGridLeft, m_pGridGuild,
-			m_pGridEvent, m_pGridRing, m_pGridNecklace, m_pGridOrb,
-			m_pGridCabuncle, m_pGridDRing
-		};
-		for (auto grid : equipment)
-		{
-			if (grid)
-				grid->m_eGridType = enabled
-					? TMEGRIDTYPE::GRID_DEFAULT
-					: TMEGRIDTYPE::GRID_TRADENONE;
-		}
-		if (m_pGridMantua)
-			m_pGridMantua->m_eGridType = TMEGRIDTYPE::GRID_TRADENONE;
-	};
 
 	if (bShow == 1)
 	{
@@ -349,7 +321,7 @@ void TMFieldScene::SetVisibleAutoTrade(int bShow, int bCargo)
 			}
 			if (m_pGridInv)
 				m_pGridInv->m_eGridType = TMEGRIDTYPE::GRID_TRADEINV2;
-			setEquipGridState748(false);
+			SetEquipGridState(0);
 		}
 		if (m_pCargoGrid)
 			m_pCargoGrid->m_eGridType = TMEGRIDTYPE::GRID_TRADEINV2;
@@ -369,7 +341,7 @@ void TMFieldScene::SetVisibleAutoTrade(int bShow, int bCargo)
 		{
 			if (m_pGridInv)
 				m_pGridInv->m_eGridType = TMEGRIDTYPE::GRID_DEFAULT;
-			setEquipGridState748(true);
+			SetEquipGridState(1);
 		}
 
 		for (int slot = 0; slot < 12; ++slot)
@@ -519,7 +491,7 @@ int TMFieldScene::OnPacketAutoTrade(MSG_STANDARD* pStd)
 {
 	// The response materializes controls and twelve packet slots.  Reject a
 	// scene-bootstrap delivery before touching either resource-owned pointer.
-	if (!pStd || !m_pControlContainer)
+	if (!pStd || !g_pObjectManager || !m_pControlContainer)
 		return 1;
 
 	auto pAutoTrade = reinterpret_cast<MSG_AutoTrade*>(pStd);

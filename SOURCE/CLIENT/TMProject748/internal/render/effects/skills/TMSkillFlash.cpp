@@ -1,14 +1,14 @@
 #include "pch.h"
 #include "TMSkillFlash.h"
+#include "EffectTiming.h"
 #include "TMGlobal.h"
 #include "TMEffectBillBoard.h"
 #include "TMEffectBillBoard2.h"
 #include "TMShade.h"
 
-TMSkillFlash::TMSkillFlash(TMVector3 vecPosition, int nType)
+TMSkillFlash::TMSkillFlash(TMVector3 vecPosition, int)
 	: TMEffect()
 {
-	m_nType = nType;
 	m_vecPosition = vecPosition;
 	m_dwStartTime = g_pTimerManager->GetServerTime();
 
@@ -47,7 +47,6 @@ TMSkillFlash::TMSkillFlash(TMVector3 vecPosition, int nType)
 	{
 		pEffect20->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
 		pEffect20->m_vecPosition = m_vecPosition;
-		pEffect20->m_bSlope = 1;
 		pEffect20->m_vecPosition.y += 0.30f;
 		pEffect20->SetColor(0xFFAAAAAA);
 
@@ -83,7 +82,7 @@ int TMSkillFlash::FrameMove(unsigned int dwServerTime)
 	if (!UpdateVisibility())
 		return 0;
 
-	if (static_cast<float>(dwServerTime - m_dwStartTime) / static_cast<float>(m_dwLifeTime) > 1.0f)
+	if (effect_timing::LifetimeExceeded(dwServerTime, m_dwStartTime, m_dwLifeTime))
 		g_pObjectManager->DeleteObject(this);
 
 	return 1;

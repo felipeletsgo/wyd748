@@ -284,8 +284,8 @@ func (w *World) planPlayerSkill(caster *Player, targets []*Player, skill model.S
 				clearPublishedPlayerMove(caster)
 				caster.X, caster.Y = nx, ny
 				caster.Char.X, caster.Char.Y = caster.X, caster.Y
-				w.refreshPlayerVisibility(caster)
-				w.sendToPlayerView(caster, func() []byte { return wire.ActionStop(caster.ID, caster.X, caster.Y) })
+				w.refreshPlayerWarpVisibility(caster)
+				w.publishPlayerWarp(caster)
 			}
 		}
 	}
@@ -359,8 +359,8 @@ func (w *World) planPlayerSkill(caster *Player, targets []*Player, skill model.S
 				clearPublishedPlayerMove(target)
 				target.X, target.Y = nx, ny
 				target.Char.X, target.Char.Y = target.X, target.Y
-				w.refreshPlayerVisibility(target)
-				w.sendToPlayerView(target, func() []byte { return wire.ActionStop(target.ID, target.X, target.Y) })
+				w.refreshPlayerWarpVisibility(target)
+				w.publishPlayerWarp(target)
 			}
 		}
 	}

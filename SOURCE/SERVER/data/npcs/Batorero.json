@@ -68,7 +68,7 @@
     }
   },
   "classInfo": 1,
-  "expReward": 70000,
+  "expReward": 2500,
   "score": {
     "version": 2,
     "level": 355,
@@ -95,7 +95,7 @@
   },
   "carry": [
     {
-      "index": 412
+      "index": 419
     },
     {
       "index": 670

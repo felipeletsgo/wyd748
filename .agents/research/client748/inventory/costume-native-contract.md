@@ -50,3 +50,30 @@ Consequence: the manifest left part 0 empty for types 25 and 33, so the client
 kept the native face inside the costume head shell, and the head showed no
 face. The manifest now carries both KR face parts. An empty part 0 remains only
 for the twelve five-entry types, where no costume face asset exists.
+
+## Base costume type 4 texture selection (2026-12-09)
+
+**USED** Read-only disassembly of `references/client748/WYDoriginal.exe`
+(SHA-256 `B545EA104DE50641E820F00B6BC54E4B2B14583ED75C7DCEC06F50BA5042619C`)
+and `references/client748/WYD 7.48 PORTUGUES/WYD.exe`
+(SHA-256 `1FA945EB589B6CD8B2E1EA1D1B1AE83E5BDE66B5251344B4AC98B025489125C1`).
+The KR executable above covers a different costume set.
+
+- In the original, `0x004bfc56–0x004bfc82` tests `mesh\ch0101`
+  and `mesh\ch0201`. The next branch at `0x004bfcc5–0x004bfcf1`
+  tests `mesh\ch0102` and repeats `mesh\ch0201`. Its part-number
+  rewrite runs at `0x004bfd13`. The generic branch at `0x004bfd45`
+  handles `ch0202` and keeps part number 02.
+- The Portuguese variant has the same prefix tests at
+  `0x004bc8ad–0x004bc8d9` and `0x004bc91c–0x004bc948`.
+  The generic branch starts at `0x004bc99c`.
+- In the current client, item 4155 selects legacy type 4 with skeleton 0.
+  `BoneAni4.txt` gives skeleton 0 the prefix `mesh\ch01`.
+  The skin restore path builds the part name, runs the costume mapping,
+  and looks up the resulting texture before attaching the mesh to its frame.
+  The coat uses `ch010237.msh` and the texture stem `ch010137`.
+  Both the mesh and `ch010137.wys` ship with the client.
+- The duplicate second test has no effect. Replacing it with
+  `mesh\ch0202` would change the emitted texture name for that input.
+  Keep the existing mapping. This decision uses static native and current
+  source evidence. The investigation did not run either reference client.

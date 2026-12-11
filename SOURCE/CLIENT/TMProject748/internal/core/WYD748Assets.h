@@ -17,6 +17,7 @@ bool WYD748_LoadLocalizedItemListNames(const char* path, const char* canonicalPa
 struct stTextureListInfo;
 struct STRUCT_SPELL;
 struct STRUCT_ITEMLIST;
+struct ResourceDef;
 
 struct WYD748CharacterSample
 {
@@ -86,6 +87,9 @@ bool WYD748_LoadSkillData(
     const char* path,
     STRUCT_SPELL* destination,
     std::size_t destinationCount);
+
+// Load complete UI resource rows and clear any unused destination entries.
+bool WYD748_LoadResourceList(const char* path, ResourceDef* destination, std::size_t destinationCount);
 
 // Expands the compact 140-byte ItemList rows used by 7.48 into TMProject's
 // wider in-memory item definition without allowing record boundaries to drift.
