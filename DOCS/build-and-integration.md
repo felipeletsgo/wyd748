@@ -142,7 +142,10 @@ converted results before incorporating them into `data/`.
 ## Client
 
 Use Windows, PowerShell 7, Visual Studio with C++ x86 and toolset v145, and
-the Windows SDK. Build the native Direct3D 11 client against the SDK.
+the Windows SDK. Build the native Direct3D 11 client against the SDK. Windows
+(Win32 x86) is the only supported and distributed client platform; OpenGL and
+Linux client ports are out of scope (see
+[client platform decision](architecture-map.md#client-platform-decision-2026-12-12)).
 The first build retrieves the pinned DirectXTex source from GitHub,
 verifies its SHA-256 and keeps the source and generated x86 library under
 `SOURCE/CLIENT/TMProject748/Dependencies/DirectXTex/`. Include the upstream MIT notice in a
@@ -268,11 +271,17 @@ Keep credentials out of Git. See [Server operations](server/operations.md) for
 
 Use the [client build procedure](#client) and [integration gates](#boundary-between-projects) above.
 
-Run the server with `SOURCE/SERVER/` as its working directory. To connect the
-client locally, run `tools/client-assets/New-LocalServerList.ps1` from the
-repository root. It writes the ignored `serverlist.local.bin` loopback override
-without modifying the shipped public `serverlist.bin`. Move the override out
-of the runtime before connecting to the VPS; launcher patches do not remove
-local overrides. Run `WYD.exe` or `WYDLauncher.exe` from
-`RELEASE/CLIENT/`, because it resolves assets relative to the runtime
-directory. See [server operations](server/operations.md) for operating steps.
+Run the server with `SOURCE/SERVER/` as its working directory. Run
+`tools/client-assets/New-LocalServerList.ps1` from the repository root to create
+`SOURCE/CLIENT/client748/serverlist.local.bin`. Use `-Force` to replace an
+existing loopback-only override. Reopen the client after changing the list.
+
+Select **WYD-Go** for VPS channels or **Teste** for local channels. The local
+group uses `127.0.0.1:8281` and `127.0.0.1:8282` by default. Pass
+`-ChannelPorts @{1 = 18281; 2 = 18282}` to change those ports. The optional
+`-StatusUrl` supplies local population counts. Game connections work without
+the population feed.
+
+The versioned `sn.bin` names both groups. The public `serverlist.bin` exposes
+only **WYD-Go**. Keep the ignored override in the development runtime. See
+[server operations](server/operations.md) to start the local server.

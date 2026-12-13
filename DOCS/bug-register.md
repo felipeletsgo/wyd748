@@ -87,6 +87,61 @@ in progress. No publication or restart is authorized by this register.
 | BUG-062 | P2 | Monsters stop patrolling near dead or hidden players | Active on both channels. In-game acceptance pending. [Monster patrol](#bug-062--monsters-stop-patrolling-near-dead-or-hidden-players) |
 | BUG-063 | P2 | Resizing the game can leave a narrow view with empty space | Window creation and fullscreen return use the fixed launcher size. [Window sizing](#bug-063--game-window-size) |
 | BUG-064 | P2 | A dead mortal below level 35 returns to town | Restart uses the Training Camp birth point while the character qualifies. [Training revival](#bug-064--training-camp-revival) |
+| BUG-065 | P2 | Carb Invasor hits too hard against 700 defense | Corrected locally. [Monster physical damage](#bug-065--monster-physical-damage) |
+| BUG-066 | P2 | The cape trial misses the reset and quest items drop too rarely | Corrected locally. [Quest cycle and drops](#bug-066--quest-cycle-and-drops) |
+| BUG-067 | P2 | Double hits apply Roast Chicken only once | Corrected locally. [Courage per hit](#bug-067--courage-per-hit) |
+| BUG-068 | P2 | Five quest items block trade and sale | Catalogs corrected locally. [Quest item trade](#bug-068--quest-item-trade) |
+| BUG-069 | P2 | Trainer II accepts advanced weapons and gives physical damage to Glaive | Corrected locally. [Starter weapons](#bug-069--starter-weapons) |
+| BUG-070 | P2 | Beginner buff NPCs show numbered template names | Active on both channels in 7.48.205. [Carbunkle labels](#bug-070--carbunkle-labels) |
+| BUG-071 | P2 | Chefe Orc spawns inside the Training Camp | Active on both channels in 7.48.205. [Training Camp orcs](#bug-071--training-camp-orcs) |
+| BUG-072 | P2 | Entering view plays a teleport effect on nearby players | Corrected locally. [Player view entry](#bug-072--player-view-entry) |
+| BUG-073 | P2 | A missing target field prevents loading the skill catalog | Corrected locally. [Skill catalog](#bug-073--skill-catalog) |
+
+### BUG-073 — Skill catalog
+
+2026-12-13. `MODERNIZACAO_COMPATIVEL`. The loader rejected line 80 with
+22 columns. Restore target type 0 for `Another_Soul` (ID 79), retaining
+58 MP and delay 6. Synchronize [skill mana costs](client/combat-control.md#skill-mana-costs)
+across both catalogs.
+
+**AUTOMATED TESTED.** The loader accepts all 104 rows. The regression checks
+each base cost against the client asset. Only the 28 intended mana fields
+changed. In-game acceptance remains pending.
+
+### BUG-072 — Player view entry
+
+2026-12-12. `MODERNIZACAO_COMPATIVEL`. The server sent `ActionStop` with
+`Effect=1` for each new player snapshot. The client handles that action
+as a warp. [Player visibility](server/operations.md#systems) now sends the
+position, vitals and any remaining walk without a teleport action.
+
+**AUTOMATED TESTED.** Both regression tests reproduced the extra action
+before the change. The corrected server passed boundary crossing, recovery
+by ID, reentry, queue retry and revival checks. A real teleport plays once
+for the traveler on both connections. In-game visual verification is pending.
+
+### BUG-071 — Training Camp orcs
+
+2026-12-12. `MODERNIZACAO_COMPATIVEL`. Two imported `Orc_Chief2` groups
+used radius 8 at (2085, 1938) and (2125, 1936). Both centers have the
+training attribute. The second group covers the reported (2120, 1940).
+Remove only these [Training Camp groups](server/data-layout.md#training-camp-and-starter-weapon-exchange).
+The castle already has a separate boss with the same visible name.
+
+**AUTOMATED TESTED.** The shared population retains one gate boss at
+(2533, 2157). Neither chief template has a route in the Training Camp.
+The data suite and population startup test passed. In-game acceptance is pending.
+
+### BUG-070 — Carbunkle labels
+
+2026-12-12. `MODERNIZACAO_COMPATIVEL`. The six buff templates lacked an
+explicit label. Set their visible name to `Carbunkle` and retain the internal
+service keys. The [shared population](server/data-layout.md#launch-population)
+adds a stationary buff point near Kibita.
+
+**AUTOMATED TESTED.** The terrain and generator checks passed at (2130, 2102).
+Two observers received the correct name on creation, recovery and reentry.
+Clicking the new template applied all four buffs. In-game acceptance is pending.
 
 ### BUG-063 — Game window size
 
@@ -108,6 +163,67 @@ existing server transition. Level 35 and above use city or guild recall.
 **AUTOMATED TESTED.** The server suite covers levels 34 and 35, living
 recall, and revival after successful persistence. A rejected or indeterminate
 write leaves the corpse in place. The focused race run passed.
+
+### BUG-065 — Monster physical damage
+
+2026-12-12. `MODERNIZACAO_COMPATIVEL`. The server added `STR/2 + DEX/4 + level`
+to every physical hit. This added 262 attack to both Carb Invasor variants.
+Use the [current attack](SCORE.md#monster-physical-damage) for each hit.
+
+**STATICALLY VERIFIED.** The supplied TMSRVIN 7.59 routine at `0x4DECC0`
+passes current attack to `0x4B71F0`. The score builder at `0x4BB4C0`
+excludes face 231 from the player attribute bonus. This evidence covers
+the supplied server build only.
+
+**AUTOMATED TESTED.** At 700 defense, the two templates previously dealt
+209–233 and 110–123 damage. `TestCarbInvasorPhysicalDamageAgainst700Defense`
+checks that each of the 12 rolls removes 1 HP for both templates.
+The restored Hell Gate v2 simulation now takes 209 full-contact rounds
+at 24 damage per Skeleton hit. The current v3 encounter has separate tests.
+In-game acceptance remains pending.
+
+### BUG-066 — Quest cycle and drops
+
+2026-12-12. `MODERNIZACAO_COMPATIVEL`. The cape room lacked a reset zone.
+The slot rules also gave different chances to duplicate quest items.
+Use the [shared timer and fixed percentages](server/data-layout.md#quest-item-drops-and-trade).
+
+**AUTOMATED TESTED.** The level 116 test covers entry, the 599-second
+boundary and recall at 600 seconds. The drop test checks all 100 outcomes
+for each of 11 templates and compares the displayed chances.
+
+### BUG-067 — Courage per hit
+
+2026-12-12. `MODERNIZACAO_COMPATIVEL`. Apply the
+[PvE bonus](SCORE.md#roast-chicken-and-double-hits) before doubling damage.
+The old calculation added Courage once to the combined attack.
+
+**AUTOMATED TESTED.** With 400 attack and 400 defense, the fixed roll
+gives 1,198 per hit and 2,396 total. A successful minimum magic hit deals
+2,001. Without Courage, a double hit repeats the full 1,000 damage.
+
+### BUG-068 — Quest item trade
+
+2026-12-12. `MODERNIZACAO_COMPATIVEL`. Remove the static trade lock for
+[items 4038 through 4042](server/data-layout.md#quest-item-drops-and-trade)
+in the server and all three client catalogs. Preserve instance bindings.
+
+**AUTOMATED TESTED.** Player trades, shop purchases, merchant sales,
+bound item rejection, EN and PT item records and checksums passed.
+The release build compiled. Windows crash capture checks blocked local
+installation. In-game acceptance remains pending.
+
+### BUG-069 — Starter weapons
+
+2026-12-12. `MODERNIZACAO_COMPATIVEL`. Trainer II checked staff motion
+and accepted any weapon. Apply the [starter weapon rules](server/data-layout.md#training-camp-and-starter-weapon-exchange)
+to future rewards. Leave previously saved items unchanged.
+
+**AUTOMATED TESTED.** The installed catalog admits 14 weapons. Glaive
+(847) receives +6 and 24 magic. Tests cover displayed levels 34 and 35,
+the initial equipment of all classes, stronger bonuses, rejected inputs,
+key retention and quest progress. PostgreSQL reload preserved the weapon
+identity and magic bonus after the Unicornio exchange. The race run passed.
 
 ## Server source audit corrections
 

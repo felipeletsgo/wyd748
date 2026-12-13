@@ -1,0 +1,11 @@
+[Unit]
+Description=WYD Compose database backup
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/wyd-compose-backup /srv/wyd-go/deployment/compose/compose.yaml /srv/wyd-go/compose/release.env
+UMask=0077
+Nice=10
+IOSchedulingClass=idle

@@ -2,6 +2,38 @@ package model
 
 import "strings"
 
+// CarryDropForSlot returns the projected item and its fixed percentage, if any.
+// Repeated copies of a quest item share one roll at the first occupied slot.
+// Preserve all other slot positions, including on channel-specific templates.
+func CarryDropForSlot(npc *NPCDef, items map[uint16]ItemDef, slot int) (uint16, int) {
+	index := LaunchCarryDropIndex(npc, items, npc.Carry[slot].Index)
+	percent := 0
+	switch index {
+	case 4038:
+		switch npc.Name {
+		case "Rei_Gremlin", "Rei_Gremlin_", "Chefe_Krill", "Chefe_Krill_", "Javali", "Lobo":
+			percent = 10
+		}
+	case 4039:
+		switch npc.Name {
+		case "Dreadtaurs", "Dreadtaurs_", "Carb_High", "Carb_High_":
+			percent = 10
+		}
+	case 4080:
+		if npc.Name == "Rei_Taurus@" {
+			percent = 30
+		}
+	}
+	if percent > 0 {
+		for i := 0; i < slot; i++ {
+			if npc.Carry[i].Index == index {
+				return 0, 0
+			}
+		}
+	}
+	return index, percent
+}
+
 // LaunchCarryDropIndex projects ordinary carry drops. Boss and event reward
 // tables use their own paths. Resolve mount level from the adult item.
 func LaunchCarryDropIndex(npc *NPCDef, items map[uint16]ItemDef, index uint16) uint16 {

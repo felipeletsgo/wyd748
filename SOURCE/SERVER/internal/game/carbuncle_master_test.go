@@ -45,7 +45,11 @@ func TestCarbMasterRecognizesOnlyConfiguredFamily(t *testing.T) {
 }
 
 func TestCarbMasterClickAppliesAuthoritativeSkillDataPackage(t *testing.T) {
-	w, p, master, st := carbMasterTestWorld(t, "Carb_Mstr4")
+	w, p, master, st := carbMasterTestWorld(t, "Carb_Mstr5")
+	master.Def = channel2RegressionDefinitions(t)[master.Def.Name]
+	if master.Def == nil || master.Def.VisibleName() != "Carbunkle" {
+		t.Fatal("missing Carbunkle buff NPC near Kibita")
+	}
 	started := time.Now()
 
 	w.onUseNPC(p.Session, useNPCPacket(master.ID))

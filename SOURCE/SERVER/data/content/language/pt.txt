@@ -214,6 +214,7 @@ _WG_Received_Next_Water_Scroll	Você recebeu o próximo Pergaminho da Água.
 
 # critical_persistence_item_experience.go
 _WG_Reward_Received_D_EXP_D_Gold	Recompensa recebida: +%d EXP e +%d gold.
+_WG_Quest_Party_EXP	Bônus de quest em grupo +%d EXP.
 _WG_Reward_Use_Unavailable_Please_Try_Again	O uso de recompensas está indisponível. Tente novamente mais tarde.
 
 # critical_persistence_mount_consumables.go
@@ -499,6 +500,7 @@ _WG_Quest_Destination_Unavailable	O destino da quest está indisponível.
 _WG_Do_Not_Have_Required_Items	Você não tem os itens necessários.
 _WG_Do_Not_Have_Enough_Entries	Você não tem entradas suficientes.
 _WG_Have_Nothing_Equipped_Improve	Você não tem nada equipado para melhorar.
+_WG_Trainer_Requires_Starter_Weapon	Equipe uma arma de grau A do Galford ou do equipamento inicial.
 _WG_Trainer_Weapon_Above_Limit	O treinador só refina armas até +6.
 _WG_Trainer_Weapon_No_Bonus_Space	Esta arma não tem espaço para o adicional de treino.
 _WG_Unicorn_Requires_Starter_Weapon	Equipe uma arma inicial +6 aceita pelo Unicórnio para fazer a troca.
@@ -1008,7 +1010,7 @@ _WG_Trolls_Carry_Without_Knowing_What_Lucky	Os trolls a carregam sem saber o que
 _WG_Compounded_Restores_What_Years_Took_From	Composta, ela restaura o que os anos tiraram das suas skills.
 _WG_Show_Me_Second_Gate_Key_I	Mostre-me a Chave do Segundo Portão e eu temperarei sua arma.
 _WG_Weapon_Has_Been_Tempered	Sua arma foi temperada.
-_WG_Clear_First_Gate_Bring_Me_Second	Vença o primeiro portão e traga-me a Chave do Segundo Portão.
+_WG_Clear_First_Gate_Bring_Me_Second	Antes do nível 35, vença o primeiro portão e traga a Chave do Segundo Portão.
 _WG_Second_Gate_Second_Lesson_Dull_Blade	Segundo portão, segunda lição: lâmina cega só mata o próprio dono.
 _WG_Bring_Key_I_Will_Put_Edge	Traga a chave e eu afio essa sua arma.
 _WG_One_Reward_Per_Recruit_Spend_Weapon	Uma recompensa por recruta. Use-a na arma que pretende manter.

@@ -128,6 +128,9 @@ test('Content lines describe drop chances and spawns', () => {
   assert.equal(lines[1], 'Spawns via NPCGener[3] as leader at 1, 2 · up to 4 · disabled');
   assert.equal(lines[2], 'Reserved for item instance (no open-world spawn): NPCGener[5] as leader and follower at 3, 4 · up to 1');
   assert.equal(lines[3], 'Drops Potion (400) · slot 0 · 1 in 8');
+  const fixed = { slot: 7, oneIn: 0, always: false, fixedPercent: 30, baseOneIn: 900 };
+  assert.match(itemLines({ soldBy: [], quests: [], droppedBy: [{ ...fixed, mob: 'Rei_Taurus@' }] })[0], /30% per kill$/);
+  assert.match(mobLines({ spawns: [], sells: [], drops: [{ ...fixed, itemId: 4080 }] })[1], /30% per kill$/);
 });
 
 test('Bug references must be distinct register IDs', () => {

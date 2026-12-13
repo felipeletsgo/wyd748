@@ -22,6 +22,38 @@ func TestQuestZoneExplicitNPCAndLegacyBinding(t *testing.T) {
 	}
 }
 
+func TestKnighthoodTrialSharedReset(t *testing.T) {
+	zones, err := data.LoadQuestZones("../../data/content/quest_zones.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := newZoneTestWorld()
+	WithQuestZones(zones)(w)
+	start := time.Unix(1800000000, 0)
+	clock := newFakeClock(start)
+	w.clock, w.nextQuestZoneReset, w.nextAutoSave = clock, start.Add(questZoneResetInterval), start.Add(time.Hour)
+	p := addZonePlayer(w, 1, 2245, 1576, 500)
+	p.Char.Score.Level = 115
+	w.grantQuestZoneEntry(p, p.X, p.Y)
+	if ticks := questTimerPackets(t, p); p.QuestZoneEntry != "Knighthood_Guard" || len(ticks) != 1 || ticks[0] != 600 {
+		t.Fatalf("entry %q, countdown %v", p.QuestZoneEntry, ticks)
+	}
+	clock.Advance(599 * time.Second)
+	w.tick()
+	if p.X != 2245 || p.Y != 1576 {
+		t.Fatal("early recall")
+	}
+	leader := addZonePlayer(w, 2, 2234, 1567, 500)
+	w.grantQuestZoneEntry(leader, leader.X, leader.Y)
+	east := addZonePlayer(w, 3, 2261, 1577, 500)
+	outside := addZonePlayer(w, 4, 2242, 1562, 500)
+	clock.Advance(time.Second)
+	w.tick()
+	if !nearRecall(p) || !nearRecall(leader) || !nearRecall(east) || p.QuestZoneEntry != "" || outside.Y != 1562 {
+		t.Fatal("the shared deadline must clear only the trial room and its east passage")
+	}
+}
+
 func TestMolarConfiguredAreaGuard(t *testing.T) {
 	zones, err := data.LoadQuestZones("../../data/content/quest_zones.json")
 	if err != nil {

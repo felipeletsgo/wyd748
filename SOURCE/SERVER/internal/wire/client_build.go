@@ -9,7 +9,7 @@ const (
 	AccountLoginSize                  = 116
 	ClientProtocolVersion      uint32 = 748
 	ClientBuildPrefix          uint32 = 0x07480000
-	MinimumClientBuildRevision uint32 = 2
+	MinimumClientBuildRevision uint32 = 6
 	CurrentClientBuild                = ClientBuildPrefix | MinimumClientBuildRevision
 )
 

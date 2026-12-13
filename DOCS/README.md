@@ -38,7 +38,6 @@ The current summaries, contracts and dated evidence have different owners. Start
 | Find, add, or move a server data file | [Server data layout](server/data-layout.md) |
 | Publish the public player portal and isolate its VPS services | [Public portal and native VPS deployment](server/public-launch.md) |
 | Publish client updates through the launcher | [WYD launcher and client patches](client/launcher.md) |
-| Start the 7.48 client on Linux | [Run the client with Wine](client/launcher.md#run-the-client-with-wine) |
 | Maintain shared EN/PT resources and the launcher language preference | [Multilingual client](client/multilingual-client.md) |
 | Build and validate the server and client | [Build and integration](build-and-integration.md) |
 | Understand the attribute contract | [Score](SCORE.md) |
@@ -101,11 +100,13 @@ The current summaries, contracts and dated evidence have different owners. Start
 
 ## Product principles
 
-The target client is WYD 7.48. The available TMProject source is newer (7.69)
-and is adapted only when the 7.48 contract or a coordinated extension has
-been decided. The Go server validates intentions, maintains authoritative
-state, and communicates with the client through a shared packet and state
-contract.
+The target client is WYD 7.48 on Windows (Win32 x86, native Direct3D 11),
+which is the only supported and distributed client platform; see the
+[client platform decision](architecture-map.md#client-platform-decision-2026-12-12).
+The available TMProject source is newer (7.69) and is adapted only when the
+7.48 contract or a coordinated extension has been decided. The Go server
+validates intentions, maintains authoritative state, and communicates with the
+client through a shared packet and state contract.
 
 Parity decisions must record native 7.48/Ghidra evidence. The documentation
 map does not turn a reference into proof: each investigation's actual state is

@@ -2469,11 +2469,7 @@ func (w *World) onAttack(s *net.Session, pkt []byte) {
 		return
 	}
 	hit = applyHuntressAirBlade(hit, p.Char, effectiveMobDefenseAt(m, now), airBladeEligible, w.intn)
-	dmg := hit.Damage
-	if couragePvEMobTarget(m) {
-		dmg = uint32(applyCouragePvEDamageAt(p.Char, int(dmg), false, now))
-	}
-	dmg = addFlatDamage(dmg, w.equipmentGemBonuses(p.Char).forceDamage)
+	dmg := addFlatDamage(hit.Damage, w.equipmentGemBonuses(p.Char).forceDamage)
 	// Boss shields absorb before applying damage so floating numbers
 	// show actual damage (zero while immune).
 	dmg = w.bossMitigateDamage(m, dmg)
@@ -2656,11 +2652,7 @@ func (w *World) applyHuntressIronSpearSecondary(attacker *Player, req skillCastR
 			result.target.Miss = true
 			return result
 		}
-		dmg := hit.Damage
-		if couragePvEMobTarget(m) {
-			dmg = uint32(applyCouragePvEDamageAt(attacker.Char, int(dmg), false, now))
-		}
-		dmg = addFlatDamage(dmg, w.equipmentGemBonuses(attacker.Char).forceDamage)
+		dmg := addFlatDamage(hit.Damage, w.equipmentGemBonuses(attacker.Char).forceDamage)
 		dmg = w.bossMitigateDamage(m, dmg)
 		result.damage, result.target.Damage = dmg, dmg
 		if dmg >= m.HP {

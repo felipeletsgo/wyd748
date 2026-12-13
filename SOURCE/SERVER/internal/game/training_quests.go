@@ -6,9 +6,29 @@ func isQuestWeapon(def model.ItemDef) bool {
 	return def.Pos&(1<<6) != 0 && staticAbility(def, "EF_WTYPE") != 0
 }
 
-func refineQuestWeapon(item *model.Item, def model.ItemDef, reward *model.QuestRefine) string {
-	if !isQuestWeapon(def) {
-		return "_WG_Have_Nothing_Equipped_Improve"
+func (w *World) isTrainingWeapon(index uint16) bool {
+	def := w.items[index]
+	if index == 0 || !isQuestWeapon(def) || staticAbility(def, "EF_ITEMLEVEL") != 1 {
+		return false
+	}
+	for i := range w.charTemplates {
+		if w.charTemplates[i].Equip.Arma.Index == index {
+			return true
+		}
+	}
+	if galford := w.npcDefByName("Galford"); galford != nil {
+		for _, stock := range galford.Vende {
+			if stock.Index == index {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (w *World) refineQuestWeapon(item *model.Item, reward *model.QuestRefine) string {
+	if !w.isTrainingWeapon(item.Index) {
+		return "_WG_Trainer_Requires_Starter_Weapon"
 	}
 	if itemSanc(*item) > reward.Sanc {
 		return "_WG_Trainer_Weapon_Above_Limit"
@@ -18,10 +38,9 @@ func refineQuestWeapon(item *model.Item, def model.ItemDef, reward *model.QuestR
 		return "_WG_Trainer_Weapon_No_Bonus_Space"
 	}
 
-	// WTYPE 31 and 32 are the one- and two-handed staff families.
+	// Base magic takes precedence over physical damage, even on polearms.
 	effect, value := byte(2), reward.DamageAdd // EF_DAMAGE
-	weaponType := staticAbility(def, "EF_WTYPE")
-	if weaponType == 31 || weaponType == 32 {
+	if staticAbility(w.items[item.Index], "EF_MAGIC") > 0 {
 		effect, value = 60, reward.MagicAdd // EF_MAGIC
 	}
 	slot := -1

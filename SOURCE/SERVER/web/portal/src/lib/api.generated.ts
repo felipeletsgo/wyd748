@@ -3789,9 +3789,11 @@ export interface components {
             droppedBy: {
                 mob: string;
                 slot: number;
-                /** @description Effective rate for this monster (level band, special slots, cap) before the killer drop bonus; each kill drops the slot when rand()%oneIn==0. */
+                /** @description Fixed chance per kill. Takes precedence over slot rates and player bonuses. */
+                fixedPercent?: number;
+                /** @description Effective slot denominator before the killer drop bonus. Zero for a fixed percentage or guaranteed drop. */
                 oneIn: number;
-                /** @description The slot drops on every kill (slot 11, or an effective rate of zero). */
+                /** @description The slot drops on every kill. */
                 always: boolean;
                 /** @description Unadjusted droprate.json slot value. */
                 baseOneIn: number;
@@ -3807,6 +3809,8 @@ export interface components {
             itemId: number;
             name: string;
             slot: number;
+            /** @description Fixed chance per kill. Takes precedence over slot rates and player bonuses. */
+            fixedPercent?: number;
             /** @description Drops only; same meaning as ContentItem droppedBy oneIn. Omitted when zero. */
             oneIn?: number;
             /** @description Drops only; the slot drops on every kill. Omitted when false. */

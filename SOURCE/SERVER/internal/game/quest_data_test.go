@@ -169,8 +169,11 @@ func TestConfiguredTrainerRewardsPublishAfterQuestCommit(t *testing.T) {
 			t.Cleanup(release)
 			w := newZoneTestWorld()
 			w.items = map[uint16]model.ItemDef{
-				816: {Index: 816, Pos: 64, StaticEffects: []model.StaticEffect{{Name: "EF_WTYPE", Value: 101}}},
+				816: {Index: 816, Pos: 64, StaticEffects: []model.StaticEffect{
+					{Name: "EF_WTYPE", Value: 101}, {Name: "EF_ITEMLEVEL", Value: 1},
+				}},
 			}
+			w.charTemplates[0].Equip.Arma.Index = 816
 			w.criticalWrites = newCriticalPersistenceOwner(q)
 			p := addZonePlayer(w, 1, 2100, 2100, 500)
 			observer := addZonePlayer(w, 2, 2101, 2100, 500)

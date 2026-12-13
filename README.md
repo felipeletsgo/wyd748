@@ -1,8 +1,9 @@
 # WYD 7.48 — client and server
 
-WYD-Go 7.48 monorepo: an authoritative Go server and a C++ client adapted for
-the 7.48 runtime. Some flows still require in-game validation; a successful
-build is not equivalent to testing them in the client.
+WYD-Go 7.48 monorepo: an authoritative Go server and a Windows-only C++
+Direct3D 11 client adapted for the 7.48 runtime. Some flows still require
+in-game validation; a successful build is not equivalent to testing them in
+the client.
 
 Start with the [current state and continuation queue](DOCS/current-state.md)
 to distinguish the working tree, installed client, and live VPS release.
@@ -139,20 +140,16 @@ To rebuild and install the client into the local runtime:
 pwsh -NoProfile -File .\SOURCE\CLIENT\Build-Client.ps1 -Configuration Release
 ```
 
-The script installs the result as `RELEASE/CLIENT/WYD.exe`. For local
-development, create an ignored loopback override without changing the shipped
-public server list:
+The script installs `SOURCE/CLIENT/client748/WYD.exe`. To add local test
+channels alongside the VPS channels, generate the development server list:
 
 ```powershell
 pwsh -NoProfile -File .\tools\client-assets\New-LocalServerList.ps1
 ```
 
-The client prefers `serverlist.local.bin` when present. Move that override out
-of the runtime before connecting to the VPS; launcher updates do not remove
-it. Use `tools/client-assets/Set-ServerListEndpoints.ps1` for reviewed endpoint
-changes, and never edit a server-list binary as text. See the
-[Windows setup guide](DOCS/build-and-integration.md#windows-setup) for the full
-procedure.
+Reopen the client and select **WYD-Go** for the VPS or **Teste** for local
+channels. See [local client connection](DOCS/build-and-integration.md#local-client-connection)
+for port options and the override path.
 
 ## Quick troubleshooting
 

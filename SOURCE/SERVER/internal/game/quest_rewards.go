@@ -1,8 +1,6 @@
 package game
 
 import (
-	"log"
-
 	"wydgo/internal/model"
 	"wydgo/internal/net"
 	"wydgo/internal/wire"
@@ -128,41 +126,92 @@ func questRewardAllowed(ch *model.Char, rule model.VolatileRule) bool {
 	return level >= rule.MinLevel && level < rule.MaxLevelExclusive
 }
 
-// useQuestReward validates Vol 191 using its exclusive upper level bound.
-// Reward publication and consumption follow the persistence acknowledgement.
+// Resolve the same authoritative source for inline and queued quest rewards.
 func (w *World) useQuestReward(s *net.Session, p *Player, item *model.Item, slot byte,
 	rule model.VolatileRule, code int) {
-	if w.criticalTradeReserved(p) {
+	if p == nil || p.Session != s || p.Char == nil || int(slot) >= model.PlayerCarrySlots ||
+		item != &p.Char.Inv[slot] || w.criticalTradeReserved(p) {
 		return
 	}
-	if w.criticalWrites != nil {
-		w.admitItemExperience(p, slot, rule, code)
-		return
-	}
-	if !questRewardAllowed(p.Char, rule) {
-		s.Send(wire.SendItem(p.ID, placeInv, slot, *item))
-		s.Send(wire.MessagePanel(w.msg("_WG_Reward_Cannot_Used_Level_Or_Evolution")))
-		return
-	}
+	w.admitItemExperience(p, slot, rule, code)
+}
 
-	reward := expWithDoubleBuffAt(p.Char, scaledQuestExperience(rule.Exp, w.gameplay), w.now())
-	if reward == 0 {
-		// A disabled rate must preserve both the box and its accompanying gold.
-		s.Send(wire.SendItem(p.ID, placeInv, slot, *item))
-		s.Send(wire.MessagePanel(w.msg("_WG_Experience_Gain_Disabled")))
-		return
-	}
+// Displayed level 350 is the last eligible level. The next milestone
+// is internal level 350 (displayed 351).
+const questPartyLevelLimit = 350
 
-	oldItemIndex := item.Index
-	res := w.grantItemExpReward(s, p, item, slot, reward, rule.Gold, rule.Consume)
-	if !res.OK {
-		if res.Err != nil {
-			log.Printf("[#%d] failed to save quest reward item=%d: %v", s.ID, oldItemIndex, res.Err)
-			s.Send(wire.MessagePanel(w.msg("_WG_Save_Failed_Reward_Was_Not_Consumed")))
+type partyExperienceProposal struct {
+	player  *Player
+	account *model.Account
+	applied uint32
+	levels  int
+}
+
+// A quest item gives each other Mortal a separate share. Combat sectors,
+// equipment and individual experience buffs do not affect this reward.
+func (w *World) planQuestPartyExperience(owner *Player, share uint32) ([]partyExperienceProposal, error) {
+	party := owner.Party
+	if share == 0 || party == nil || party.indexOf(owner) < 0 {
+		return nil, nil
+	}
+	limit := mortalNextLevel[questPartyLevelLimit]
+	var grants []partyExperienceProposal
+	seen := map[*model.Account]bool{owner.Account: true}
+	for _, member := range party.Members {
+		if member == nil || member.Party != party || !member.InWorld || member.Session == nil ||
+			member.Session.IsClosed() || member.Account == nil || seen[member.Account] ||
+			w.players[member.Session] != member || w.playersByID[member.ID] != member ||
+			!w.playersShareGameplaySpace(owner, member) {
+			continue
 		}
+		ch := member.Char
+		if !matchesEvolution(ch, "mortal") || ch.Score == nil || ch.Score.Level >= questPartyLevelLimit || ch.Exp >= limit {
+			continue
+		}
+		if member.CharSlot < 0 || member.CharSlot >= len(member.Account.Chars) ||
+			&member.Account.Chars[member.CharSlot] != ch || member.PersistencePoisoned {
+			return nil, errCriticalPersistenceIdentity
+		}
+		if w.criticalTradeReserved(member) {
+			return nil, errCriticalPersistenceBusy
+		}
+		seen[member.Account] = true
+		proposed := accountStateSnapshot(member.Account)
+		target := &proposed.Chars[member.CharSlot]
+		levels, applied := grantExp(target, min(share, limit-ch.Exp))
+		if applied > 0 {
+			w.recalcQuestRecipient(target, ch)
+			grants = append(grants, partyExperienceProposal{member, proposed, applied, levels})
+		}
+	}
+	return grants, nil
+}
+
+func (w *World) recalcQuestRecipient(target, before *model.Char) {
+	hp, mp := playerCurHP(before), playerCurMP(before)
+	w.recalcPlayer(target)
+	setPlayerCurHP(target, hp)
+	setPlayerCurMP(target, mp)
+}
+
+func (grant partyExperienceProposal) install(w *World) {
+	p := grant.player
+	next := &grant.account.Chars[p.CharSlot]
+	p.Char.Exp, p.Char.CP, p.Char.Score.Level = next.Exp, next.CP, next.Score.Level
+	syncProgression(p.Char)
+	w.recalcQuestRecipient(p.Char, next)
+}
+
+func (grant partyExperienceProposal) publish(w *World) {
+	p := grant.player
+	if p.Session.IsClosed() {
 		return
 	}
-	s.Send(wire.MessagePanel(w.msg("_WG_Reward_Received_D_EXP_D_Gold", res.Exp, res.Gold)))
-	log.Printf("[#%d] QUEST-REWARD item=%d volatile=%d exp=+%d gold=+%d level=%d +%d",
-		s.ID, oldItemIndex, code, res.Exp, res.Gold, p.Char.Score.Level, res.Levels)
+	if grant.levels > 0 {
+		p.Session.Send(playerScorePacket(p))
+		w.syncPlayerVitalsToObservers(p)
+		w.syncPlayerChaos(p)
+	}
+	p.Session.Send(wire.UpdateEtc(p.ID, *p.Char))
+	p.Session.Send(wire.MessagePanel(w.msgFor(p, "_WG_Quest_Party_EXP", grant.applied)))
 }

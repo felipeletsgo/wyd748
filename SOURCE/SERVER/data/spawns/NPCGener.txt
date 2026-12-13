@@ -3211,3 +3211,12 @@
 	DestY:	1954
 	DestRange:	0
 	DestWait:	15
+
+// Carbunkle | Beginner buffs near Kibita at (2130, 2102)
+# [6052]
+	MinuteGenerate:	1
+	Leader:	Carb_Mstr5
+	StartX:	2130
+	StartY:	2102
+	DestX:	2130
+	DestY:	2102

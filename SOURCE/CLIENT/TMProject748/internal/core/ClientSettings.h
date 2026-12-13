@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <limits>
 
@@ -130,6 +131,17 @@ inline ClientSettings LoadClientSettings(const char* path)
         }
     }
     return settings;
+}
+
+// The launcher updates only the template. Never replace a player's settings.
+inline ClientSettings LoadInstalledClientSettings(const char* path = ClientSettings_Path,
+    const char* defaults = "Defaults/ClientSettings.txt")
+{
+    std::error_code error;
+    std::filesystem::copy_file(defaults, path, std::filesystem::copy_options::skip_existing, error);
+    if (error && !std::filesystem::exists(path, error) && !error)
+        return LoadClientSettings(defaults);
+    return LoadClientSettings(path);
 }
 
 // Loaded once at startup (wWinMain) before the device is created.

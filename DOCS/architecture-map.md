@@ -2,8 +2,9 @@
 
 This document owns the current structure, [target architecture](#target-architecture),
 [water macro ownership](#water-macro-ownership) and [upstream provenance](#upstream-provenance).
-The source split is active. The native DX11 renderer is the only client build
-path. The structural map does not certify gameplay acceptance.
+The source split is active. Windows (Win32 x86) with the native Direct3D 11
+renderer is the only supported and distributed client. The structural map does
+not certify gameplay acceptance.
 
 ## Repository layout and native renderer
 
@@ -29,6 +30,14 @@ math calls. The layout validator rejects legacy graphics headers, library
 dependencies, and DLL references in active client inputs. See the
 [native build and package verification](client/performance-and-visuals-plan.md#native-build-and-package-verification)
 for the checks and remaining gates.
+
+### Client platform decision (2026-12-12)
+
+Windows (Win32 x86) with native Direct3D 11 is the sole client platform that
+this project builds, tests, and distributes. An OpenGL port for a native Linux
+client was attempted and rejected due to complexity. Do not introduce OpenGL,
+Linux client ports, or alternate client platforms. The Go server continues to
+run on Linux AMD64 in production and on Windows for local development.
 
 ## Scope
 

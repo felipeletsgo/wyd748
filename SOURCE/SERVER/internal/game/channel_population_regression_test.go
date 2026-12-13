@@ -114,7 +114,7 @@ func TestImportedVisibleNameSurvivesSpawnRecoveryAndReentry(t *testing.T) {
 	}
 	monsters := 0
 	for source, original := range defs {
-		if source != "KnightLeader" && !original.IsMonster() {
+		if source != "KnightLeader" && !original.IsMonster() && !isCarbMasterNPC(original) {
 			continue
 		}
 		if original.IsMonster() {

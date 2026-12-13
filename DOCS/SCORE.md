@@ -35,6 +35,23 @@ roll before the final damage cap.
   Visual growth stops at 5000 CON. Players and summons keep their existing
   size rules. The visual limit leaves the received combat value intact.
 
+## Monster physical damage
+
+Monsters, city guards and summons use their current `Attack` for physical hits.
+Apply active attack reductions first. Do not add level, STR or DEX per hit.
+Subtract half the target's defense with integer division, then apply the
+99% to 110% roll and the existing low damage adjustment. A successful hit
+has a minimum of 1 before event limits and absorption. Misses deal zero.
+Player attacks and spells use separate calculations.
+
+## Roast Chicken and double hits
+
+Roast Chicken (3314) grants Courage. On eligible PvE hits, add 1,000
+physical damage or 2,000 magic damage after mitigation. Apply the minimum
+damage of 1 to successful hits before the bonus. Misses remain zero.
+For a double attack, send twice the full physical hit in the attack packet.
+The client displays two equal hits. Attack speed controls the double roll.
+
 ## Progression display and first mastery
 
 The Celestial EXP table in the HUD and character selection matches all 201

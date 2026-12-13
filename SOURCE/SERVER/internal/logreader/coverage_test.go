@@ -175,6 +175,38 @@ func TestJournalctlReadProcessAndOutputFailures(t *testing.T) {
 	})
 }
 
+func TestComposeJournalSelectsOnlyKnownSources(t *testing.T) {
+	for _, tc := range []struct {
+		unit string
+		want string
+	}{
+		{Sources["game"], "CONTAINER_TAG=wyd-compose-game-ch1 CONTAINER_TAG=wyd-compose-game-ch2"},
+		{Sources["player"], "CONTAINER_TAG=wyd-compose-player"},
+		{Sources["backup"], "--unit=wyd-backup.service"},
+		{"docker.service", ""},
+	} {
+		t.Run(tc.unit, func(t *testing.T) {
+			called := false
+			_, _, err := (Journalctl{ComposeTags: true}).read(context.Background(), tc.unit, validRequest(), 1,
+				func(_ context.Context, _ string, args ...string) journalProcess {
+					called = true
+					if got := strings.Join(args, " "); !strings.Contains(got, tc.want) ||
+						(tc.unit != Sources["backup"] && strings.Contains(got, "--unit=")) {
+						t.Fatalf("journal arguments = %q, want %q", got, tc.want)
+					}
+					return &journalProcessStub{}
+				})
+			if tc.want == "" {
+				if err == nil || called {
+					t.Fatalf("unknown source reached the journal: called=%v err=%v", called, err)
+				}
+			} else if err != nil || !called {
+				t.Fatalf("known source did not reach the journal: called=%v err=%v", called, err)
+			}
+		})
+	}
+}
+
 func TestJournalctlResumeWindow(t *testing.T) {
 	r := validRequest()
 	r.Cursor = "anchor"

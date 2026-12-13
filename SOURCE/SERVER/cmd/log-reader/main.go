@@ -65,6 +65,7 @@ func run(args []string, deps logReaderDependencies) error {
 	allowUser := flags.String("allow-user", "wyd-game", "only this local user may connect")
 	backupStatus := flags.String("backup-status", "/var/lib/wyd-go-backup/status.json", "backup receipt")
 	restoreStatus := flags.String("restore-status", "/var/lib/wyd-go-backup/restore.json", "restore test receipt")
+	composeTags := flags.Bool("compose-journal", false, "read allowlisted Docker Compose journal tags for game and player logs")
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return nil
@@ -92,7 +93,7 @@ func run(args []string, deps logReaderDependencies) error {
 		return fmt.Errorf("listen: %w", err)
 	}
 	server := &logreader.Server{
-		Journal:       logreader.Journalctl{},
+		Journal:       logreader.Journalctl{ComposeTags: *composeTags},
 		BackupStatus:  *backupStatus,
 		RestoreStatus: *restoreStatus,
 		MaxConcurrent: 2,

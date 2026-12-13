@@ -1,6 +1,8 @@
 #include "../internal/core/ClientSettings.h"
+#include <chrono>
 #include <cstdio>
 #include <initializer_list>
+#include <string>
 
 int RunClientSettingsTests(int& checks)
 {
@@ -13,6 +15,28 @@ int RunClientSettingsTests(int& checks)
     ClientSettings defaults;
     check(defaults.focusedFps == 0 && defaults.idleFps == 15 && defaults.idleHideAmbient == 1 &&
         defaults.anisotropy == 4 && defaults.fieldCache == 4, "defaults match the approved plan");
+
+    namespace fs = std::filesystem;
+    const auto folder = fs::temp_directory_path() /
+        ("wyd-settings-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    if (!fs::create_directory(folder))
+        return failures + 1;
+    const auto local = (folder / "ClientSettings.txt").string();
+    const auto seed = (folder / "template.txt").string();
+    check(LoadInstalledClientSettings(local.c_str(), seed.c_str()).anisotropy == 4 && !fs::exists(local),
+        "older installations without a template retain built-in defaults");
+    std::ofstream(seed) << "IdleFps=15\nAnisotropy=8\nWeatherArea=16\n";
+    const auto installed = LoadInstalledClientSettings(local.c_str(), seed.c_str());
+    check(fs::exists(local) && installed.anisotropy == 8 && installed.weatherArea == 16,
+        "first launch copies and reads the supplied settings");
+    std::ofstream(local) << "IdleFps=31\nAnisotropy=2\n";
+    check(LoadInstalledClientSettings(local.c_str(), seed.c_str()).idleFps == 31 &&
+        LoadClientSettings(local.c_str()).anisotropy == 2, "existing personal settings survive startup");
+    check(LoadInstalledClientSettings((folder / "absent" / "settings.txt").string().c_str(),
+        seed.c_str()).weatherArea == 16, "a failed installation can use the template directly");
+    fs::remove(local);
+    fs::remove(seed);
+    fs::remove(folder);
 
     ClientSettings s;
     check(ParseClientSettingsLine("IdleFps=20\n", s) && s.idleFps == 20, "key=value is read");

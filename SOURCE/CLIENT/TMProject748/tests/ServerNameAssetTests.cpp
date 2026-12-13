@@ -2,6 +2,7 @@
 #include "../internal/core/Basedef.h"
 #include "../internal/core/BaseChecksum.h"
 #include "../internal/core/ServerChannelLabel.h"
+#include "../internal/core/ServerEndpoint.h"
 #include "../internal/application/PremiumMountMagic.h"
 
 #include <algorithm>
@@ -90,17 +91,28 @@ int RunServerNameAssetTests(int& checks)
     const auto path = asset.string();
     check(WYD748_LoadServerNameList(path.c_str(), names, 11, orders, 11),
         "localized 7.48 sn.bin loads");
-    // One public group plus the hidden featured (admit) group. The selector
-    // treats the highest order as the admit group and adds placeholder rows
-    // for channel numbers below it, so no other order may exceed 2.
-    check(std::strcmp(names[0], "WYD-Go") == 0 && orders[0] == 1,
-        "the public group is WYD-Go in the first slot");
-    check(std::strcmp(names[1], "Featured") == 0 && orders[1] == 2,
-        "the featured admit group follows the public group");
-    bool onlyTwoGroups = true;
-    for (int index = 2; index < 11; ++index)
-        onlyTwoGroups = onlyTwoGroups && orders[index] == 0 && names[index][0] == '\0';
-    check(onlyTwoGroups, "no other group is named or ordered");
+    check(std::strcmp(names[0], "WYD-Go") == 0 && orders[1] == 1,
+        "WYD-Go is the first visible group");
+    check(std::strcmp(names[1], "Teste") == 0 && orders[0] == 2,
+        "Teste follows WYD-Go when its endpoint table is present");
+    check(std::strcmp(names[2], "Featured") == 0 && orders[2] == 3 &&
+        AggregateServerGroupFromOrder(orders, 10) == 2,
+        "Featured remains the aggregate group");
+    bool remainingGroupsEmpty = true;
+    for (int index = 3; index < 11; ++index)
+        remainingGroupsEmpty = remainingGroupsEmpty && orders[index] == 0 && names[index][0] == '\0';
+    check(remainingGroupsEmpty, "no other group is named or ordered");
+
+    char endpoints[10][11][64]{};
+    endpoints[0][0][0] = 'h';
+    const auto publicGroups = VisibleServerGroupSlots(orders, endpoints, 3);
+    check(publicGroups.count == 1 && orders[publicGroups.slots[0]] == 1,
+        "the public endpoint table shows only WYD-Go");
+    endpoints[1][0][0] = 'h';
+    const auto developmentGroups = VisibleServerGroupSlots(orders, endpoints, 3);
+    check(developmentGroups.count == 2 &&
+        orders[developmentGroups.slots[0]] == 1 && orders[developmentGroups.slots[1]] == 2,
+        "the development endpoint table shows WYD-Go followed by Teste");
     check(!WYD748_LoadServerNameList(nullptr, names, 11, orders, 11),
         "null path is rejected");
     check(!WYD748_LoadServerNameList(path.c_str(), names, 10, orders, 11),
@@ -131,7 +143,7 @@ int RunServerNameAssetTests(int& checks)
         check(writeFixture(bytes), "invalid-order fixture can be written");
         check(!WYD748_LoadServerNameList(fixturePath.c_str(), names, 11, orders, 11),
             "out-of-range group order is rejected");
-        check(std::strcmp(names[0], "WYD-Go") == 0 && orders[0] == 1,
+        check(std::strcmp(names[0], "WYD-Go") == 0 && orders[1] == 1,
             "rejected order does not alter previously loaded state");
         std::error_code error;
         std::filesystem::remove(fixture, error);

@@ -138,8 +138,8 @@ func TestIncrementalPlayerVisibilityHandlesSameCellPvPBoundary(t *testing.T) {
 	if got := leaving.Session.QueuedPacketsForTest(); got != 1 {
 		t.Fatalf("leaving player received %d packets; expected only RemoveMob", got)
 	}
-	if got := entering.Session.QueuedPacketsForTest(); got != 3 {
-		t.Fatalf("entering player received %d packets; expected CreateMob+HP+Stop", got)
+	if got := entering.Session.QueuedPacketsForTest(); got != 2 {
+		t.Fatalf("entering player received %d packets, want only CreateMob and HP/MP", got)
 	}
 	if got := stable.Session.QueuedPacketsForTest(); got != 0 {
 		t.Fatalf("stable player received %d packets; delta rematerialized an unchanged entity", got)

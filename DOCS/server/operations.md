@@ -240,7 +240,11 @@ The server has these systems. The server has authority on each system.
   pursuit leash at 16. Room-wide target selection still requires presence
   within 16 tiles. Protection events and donation prompts keep their own
   distances. The server publishes an actor at spawn, view entry, or a follower
-  teleport. Player movement preserves the validated
+  teleport. For player view entry and recovery, send `CreateMob` with the
+  current position and then HP/MP. Append only the remaining walk with
+  `Effect=0` when the player is moving. A visibility change alone must
+  never send `ActionStop` with `Effect=1`. A real teleport sends that
+  action separately for the traveler. Player movement preserves the validated
   7.48 route for observers, so remote clients interpolate the same path instead
   of receiving repeated position corrections. The World advances authoritative
   coordinates over time, so a future route destination cannot be used early for
@@ -560,7 +564,8 @@ The server has these systems. The server has authority on each system.
 `exp_rate=100`, and `party_exp_bonus=2`. Combat bounds the base NPC kill reward
 from 500 to 2,500 EXP with these settings. The ceiling applies to stored
 channel overrides and scripted boss stats. Rates, party, equipment, and Kefra
-bonuses apply afterwards. Quest and consumable rewards use their existing paths.
+bonuses apply afterwards. [Party quest items](data-layout.md#party-experience-from-quest-items)
+use the global rate and a separate sharing rule.
 
 The first drop pass keeps the native chance of each carry slot. Replace ordinary
 Oriharukon Powder (412) with its scrap (419). Replace Laktorerium Powder (413 or

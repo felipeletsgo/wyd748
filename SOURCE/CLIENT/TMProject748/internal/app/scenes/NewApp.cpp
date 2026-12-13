@@ -709,7 +709,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
 	// authenticated clients per IP (max_authenticated_clients_per_ip).
 
 	BASE_InitModuleDir();
-	g_ClientSettings = LoadClientSettings(ClientSettings_Path);
+	g_ClientSettings = LoadInstalledClientSettings();
 	g_LightingProfile = LoadLightingProfile(LightingProfile_Path);
 	NewApp app;
 

@@ -75,6 +75,40 @@ func TestOfficialMonsterPopulationBootstraps(t *testing.T) {
 	t.Logf("bootstrapped %d reference monster groups with %d registered mobs", checked, len(w.mobs))
 }
 
+func TestOrcChiefRemainsAtCastleOutsideTrainingCamp(t *testing.T) {
+	npcs, groups := officialNPCDataset(t)
+	fixtures, err := eventFixtures()
+	if err != nil {
+		t.Fatal(err)
+	}
+	castle := 0
+	for _, group := range groups {
+		if !group.Enabled {
+			continue
+		}
+		start := group.Segments[0]
+		for _, name := range []string{group.Leader, group.Follower} {
+			if name != "Orc_Chief2" && name != "CheifOrc_" {
+				continue
+			}
+			for _, point := range group.Segments {
+				if fixtures.terrain.NewbieZone(point.X, point.Y) {
+					t.Errorf("group %d places %s in the Training Camp at (%d, %d)", group.Label, name, point.X, point.Y)
+				}
+			}
+		}
+		if group.Leader == "CheifOrc_" && start.X == 2533 && start.Y == 2157 {
+			if npc := npcs[group.Leader]; npc == nil || !npc.IsMonster() || group.MaxNumMob != 1 {
+				t.Fatal("invalid Orc Castle gate boss")
+			}
+			castle++
+		}
+	}
+	if castle != 1 {
+		t.Fatalf("got %d Orc Castle gate boss groups, want 1", castle)
+	}
+}
+
 func TestOfficialMixedMonsterGroupRespectsPopulationCap(t *testing.T) {
 	npcs, geners := officialNPCDataset(t)
 	fixtures, err := eventFixtures()

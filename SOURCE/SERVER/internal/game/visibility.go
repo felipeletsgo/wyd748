@@ -213,23 +213,29 @@ func playerCreatePacket(subject *Player) []byte {
 	return packet
 }
 
-// playerEnterViewPackets materializes one player with the canonical 7.48+
-// packet ABI. HP/MP follows CreateMob so a reused entity ID cannot retain a
-// stale dead-state resource cache.
+// CreateMob already positions the actor. ActionStop would play a teleport.
+// Follow with HP/MP so a reused ID cannot retain a stale dead-state cache.
 func playerEnterViewPackets(subject *Player) [][]byte {
 	if subject == nil || subject.Char == nil {
 		return nil
 	}
-	packets := make([][]byte, 0, 4)
-	return append(packets, playerCreatePacket(subject), wire.HpMp(subject.ID, wireScoreState(subject.Char)),
-		wire.ActionStop(subject.ID, subject.X, subject.Y))
+	packets := make([][]byte, 0, 3)
+	return append(packets, playerCreatePacket(subject), wire.HpMp(subject.ID, wireScoreState(subject.Char)))
+}
+
+func playerViewPacketsFor(observer, subject *Player) [][]byte {
+	packets := playerEnterViewPackets(subject)
+	if movement := remainingPlayerMovePacket(observer, subject); movement != nil {
+		packets = append(packets, movement)
+	}
+	return packets
 }
 
 func sendPlayerEnterView(observer, subject *Player) {
 	if observer == nil || observer.Session == nil {
 		return
 	}
-	for _, pkt := range playerEnterViewPackets(subject) {
+	for _, pkt := range playerViewPacketsFor(observer, subject) {
 		observer.Session.Send(pkt)
 	}
 }
@@ -284,14 +290,10 @@ func (w *World) showPlayerPair(a, b *Player) {
 func (w *World) showPlayerTo(observer, subject *Player) {
 	if observer == nil || subject == nil || observer == subject || !observer.InWorld || !subject.InWorld ||
 		observer.Char == nil || subject.Char == nil || !w.playersVisibleTogether(observer, subject) ||
-		observer.hasVisible(subject.ID) || !w.sceneRoom(observer, 3) {
+		observer.hasVisible(subject.ID) || !w.sceneRoom(observer, 2) {
 		return
 	}
-	packets := playerEnterViewPackets(subject)
-	if movement := remainingPlayerMovePacket(observer, subject); movement != nil {
-		packets = append(packets, movement)
-	}
-	if w.queueSceneCreation(observer, packets...) {
+	if w.queueSceneCreation(observer, playerViewPacketsFor(observer, subject)...) {
 		observer.show(subject.ID)
 	}
 }

@@ -1599,7 +1599,7 @@ func (w *World) lightningStormTickDamage(p *Player, m *Mob, now time.Time) uint3
 	damage = damage * 70 / 100 // the same Mortal PvE reduction as a cast skill
 	damage = applySkillResistance(damage, thunder.InstanceType, effectiveMobResistancesAt(m, now), true)
 	if couragePvEMobTarget(m) {
-		damage = applyCouragePvEDamageAt(p.Char, damage, skillUsesMagic(p.Char, thunder), now)
+		damage = applyCouragePvEDamageAt(p.Char, max(1, damage), skillUsesMagic(p.Char, thunder), now)
 	}
 	return addFlatDamage(uint32(clampInt(damage, 1, int(maxScoreValue))),
 		w.equipmentGemBonuses(p.Char).forceDamage)

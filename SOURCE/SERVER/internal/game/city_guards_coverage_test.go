@@ -111,7 +111,8 @@ func TestCityGuardNonlethalAttackRetainsTarget(t *testing.T) {
 
 	w.cityGuardAttack(guard, now)
 
-	if target.HP == 0 || target.HP >= 10000 || guard.TargetID != target.ID || !guard.NextAttack.Equal(now.Add(mobAttackInterval)) || viewer.Session.QueuedPacketsForTest() != 1 {
+	// Attack 10 at 99% gives 9. Low damage smoothing yields 18 despite STR 500.
+	if target.HP != 10000-18 || guard.TargetID != target.ID || !guard.NextAttack.Equal(now.Add(mobAttackInterval)) || viewer.Session.QueuedPacketsForTest() != 1 {
 		t.Fatalf("nonlethal guard hit state: targetHP=%d target=%d nextAttack=%v packets=%d",
 			target.HP, guard.TargetID, guard.NextAttack, viewer.Session.QueuedPacketsForTest())
 	}

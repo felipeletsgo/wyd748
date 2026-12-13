@@ -221,9 +221,7 @@ func (w *World) retainedNightmareProtector(m *Mob, maxDistance int) *Mob {
 }
 
 func (w *World) mobAttackNightmareProtector(m, target *Mob, now time.Time) {
-	score := m.Def.Score
-	damage := uint32(max(0, hitDamageWithRNG(effectiveMobAttackAt(m, now)+int(score.Str)/2+
-		int(score.Dex)/4+int(score.Level), int(target.Def.Score.Defense), 0, w.intn)))
+	damage := mobPhysicalDamageAt(m, int(target.Def.Score.Defense), w.intn, now)
 	damage = w.levelingInstanceDamage(m, damage)
 	damage = min(damage, target.HP)
 	target.HP -= damage

@@ -1,36 +1,33 @@
 # Current project state
 
-Reviewed on 2026-12-04. Use this page for the latest recorded deployment and
+Reviewed on 2026-12-13. Use this page for the latest recorded deployment and
 launch decisions. Use the owning documents for procedures and defect status.
 
-## Active release 7.48.2
+## Active release 7.48.205
 
-Game release `20261205T011444Z` runs both channels. It loads 4,316 generator
-records from the base file and 15 public regions. Monster patrols stay active
-near dead or hidden players in the same gameplay space. In-game acceptance
-is pending. See the [regional deployment](../.agents/research/release-history.md#regional-spawns-and-monster-patrol--2026-12-04).
+Release `20261212T174404Z` runs both game channels and the player API in the
+`wyd` Docker Compose project. The update retained the private PostgreSQL 18.6
+instance at schema v22. The final backup restored with four accounts and
+five characters. Existing beta accounts remain valid.
 
-The player API kept its
-running process from `20261203T201602Z`. The launcher feed starts at
-`48200` and serves patch `48202`. Both channels require build `0x07480002`
-or later in this release line. The public [download](https://wyd.forjago.com/download/)
-still points to the verified full-client Drive ZIP. On 2026-12-04, the owner
-confirmed that all bugs from the visual review were fixed and approved.
-See the [launch deployment](../.agents/research/release-history.md#launch-configuration--2026-12-04)
-and the [patch receipt](../.agents/research/release-history.md#patch-48202).
-
-Both channels use the same PostgreSQL 18.6 database at schema v22.
-The owner requested account cleanup after activation. A postflight query on
-2026-12-04 confirmed zero accounts and zero characters. The backup preserves
-the three accounts and two characters from before the cleanup. See the
-[account cleanup record](../.agents/research/release-history.md#account-cleanup--2026-12-04).
-The previous game release `20261204T191746Z` remains available for rollback.
-The game-only update kept its installed profiles. Registration grants each new account one starter pack
-in its shared Cargo. Recovery to the pre-reset release `20261121T172301Z` uses
-the retained database `wydgo_before_7482_20261201`. See the
-[full-client activation and recovery record](../.agents/research/release-history.md#vps-activation-of-7482).
+The public launcher retains `48200` through `48204` and serves mandatory patch
+`48205`. Both channels require build `0x07480005` or later in this release line.
+The native launcher updated a disposable `48200` installation. Both the game
+executable and the [settings template](client/launcher.md#client-settings-template)
+matched the patch. The [full-client download](https://wyd.forjago.com/download/)
+continues to use the 7.48.2 baseline. See the
+[release receipt](../.agents/research/release-history.md#docker-compose-and-patch-48205--2026-12-12).
 
 ## Source and candidate
+
+The unpublished candidate pairs client revision 6 with server minimum
+`0x07480006`. It includes the [skill mana costs](client/combat-control.md#skill-mana-costs)
+and the [player visibility correction](bug-register.md#bug-072--player-view-entry).
+Publish and verify mandatory patch `48206` with `WYD.exe` and `SkillData.bin`
+before activating the matching server.
+
+The deployed [quest item catalogs](server/data-layout.md#quest-item-drops-and-trade)
+allow trade for items 4038 through 4042 on both sides.
 
 The previous launcher feed and patches, including `48118`, are in the VPS
 patch archive. The successor to the 7.48.2 baseline keeps the current protocol
@@ -97,7 +94,8 @@ Keep the release in beta until these checks have evidence for the selected candi
 | Launch topology | [IN-009](bug-register.md#in-009--standalone-channels-share-durable-instance-rows) passed local PostgreSQL checks. Run both Linux channel processes. Verify login, durable save, instance recovery after restart, channel transfer and relogin. [Deployment procedure](server/public-launch.md) |
 | QA content | Exclude dormant QA-only NPC templates and items from the final launch package. The deployed shared generator excludes the known QA groups. On 2026-12-04, the preflight query found no matching QA item IDs, crystal effect pairs, known QA names, Premium Nell entries, or active NPC overrides. |
 | Final release artifacts | Match security and build checks to the executable hashes selected for launch. [Audit evidence](server/prelaunch-audit-2026-11-26.md#validation-and-release-evidence) |
-| Client and advertised content | Confirm launcher extraction for the selected launch artifact. Record acceptance of features and changes introduced after the approved visual review. [Bug register](bug-register.md#queue) · [Client adaptation](client/port-748.md) |
+| Compose migration | The VPS runs the `wyd` project. Both channels, the player API, the Caddy relays and PostgreSQL passed readiness. [Compose deployment](server/public-launch.md#compose-deployment) |
+| Client and advertised content | The native launcher extracted patch `48205`. Record in-game acceptance and Windows crash capture for the selected executable. [Bug register](bug-register.md#queue) · [Client adaptation](client/port-748.md) |
 
 The [bug register](bug-register.md#queue) owns current report status.
 The [persistence plan](server/critical-persistence-plan.md#current-gaps-and-acceptance-criteria)
@@ -115,9 +113,9 @@ and the [Linux server package verification](build-and-integration.md#linux-serve
 ## Rollback and operations
 
 Verify the launcher feed, admission minimum and running releases before
-rollback. Restore the saved profiles with the previous game release when
-rolling back the launch configuration. Follow [server operations](server/operations.md) and
-[public deployment](server/public-launch.md) for authorized work.
+rollback. Restore the selected Compose database backup with the matching
+release. Follow [server operations](server/operations.md) and
+[Compose deployment](server/public-launch.md#compose-deployment) for authorized work.
 
 ## Historical records
 

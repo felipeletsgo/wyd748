@@ -24,18 +24,20 @@ type SaleRef struct {
 	Slot int    `json:"slot"`
 }
 
-// DropRef names a monster carry slot. OneIn is the effective rate the World
+// DropRef names a monster carry slot. FixedPercent overrides the slot rate.
+// For ordinary drops, OneIn is the effective rate the World
 // rolls for this monster (model.DropRateForSlot: level band, special slots
 // and cap) before the killer's drop bonus; each kill drops the slot when
 // rand()%OneIn == 0. Always marks a slot that drops on every kill (slot 11,
 // or an effective rate of zero). BaseOneIn is the unadjusted droprate.json
 // value.
 type DropRef struct {
-	Mob       string `json:"mob"`
-	Slot      int    `json:"slot"`
-	OneIn     int    `json:"oneIn"`
-	Always    bool   `json:"always"`
-	BaseOneIn int    `json:"baseOneIn"`
+	FixedPercent int    `json:"fixedPercent,omitempty"`
+	Mob          string `json:"mob"`
+	Slot         int    `json:"slot"`
+	OneIn        int    `json:"oneIn"`
+	Always       bool   `json:"always"`
+	BaseOneIn    int    `json:"baseOneIn"`
 }
 
 type QuestRef struct {
@@ -79,11 +81,12 @@ type MobRefs struct {
 }
 
 type DropItem struct {
-	ItemID uint16 `json:"itemId"`
-	Name   string `json:"name"`
-	Slot   int    `json:"slot"`
-	OneIn  int    `json:"oneIn,omitempty"`
-	Always bool   `json:"always,omitempty"`
+	FixedPercent int    `json:"fixedPercent,omitempty"`
+	ItemID       uint16 `json:"itemId"`
+	Name         string `json:"name"`
+	Slot         int    `json:"slot"`
+	OneIn        int    `json:"oneIn,omitempty"`
+	Always       bool   `json:"always,omitempty"`
 	// BaseOneIn is the unadjusted droprate.json value; see DropRef.
 	BaseOneIn int `json:"baseOneIn,omitempty"`
 }
@@ -153,20 +156,25 @@ func Build(npcs []model.NPCDef, geners []model.NPCGener, catalog model.Catalog, 
 			mob.Level = npc.Score.Level
 		}
 		for slot, carried := range npc.Carry {
-			carried.Index = model.LaunchCarryDropIndex(&npc, catalog.Items, carried.Index)
+			var percent int
+			carried.Index, percent = model.CarryDropForSlot(&npc, catalog.Items, slot)
 			if carried.Index == 0 || slot >= model.MaxCarry {
 				continue
 			}
-			oneIn, always := model.DropRateForSlot(dropRates, slot, int(mob.Level))
-			always = always || oneIn <= 0
+			var oneIn int
+			var always bool
+			if percent == 0 {
+				oneIn, always = model.DropRateForSlot(dropRates, slot, int(mob.Level))
+				always = always || oneIn <= 0
+			}
 			if _, known := catalog.Items[carried.Index]; !known {
 				ix.Issues = append(ix.Issues, Issue{"warning", "drop_unknown_item", npc.Name, fmt.Sprintf("carry slot %d holds unknown item %d", slot, carried.Index)})
 				continue
 			}
 			mob.Drops = append(mob.Drops, DropItem{ItemID: carried.Index, Name: itemName(catalog, carried.Index), Slot: slot,
-				OneIn: oneIn, Always: always, BaseOneIn: dropRates[slot]})
+				OneIn: oneIn, Always: always, BaseOneIn: dropRates[slot], FixedPercent: percent})
 			item(carried.Index).DroppedBy = append(item(carried.Index).DroppedBy,
-				DropRef{Mob: npc.Name, Slot: slot, OneIn: oneIn, Always: always, BaseOneIn: dropRates[slot]})
+				DropRef{Mob: npc.Name, Slot: slot, OneIn: oneIn, Always: always, BaseOneIn: dropRates[slot], FixedPercent: percent})
 		}
 		for slot, sold := range npc.Vende {
 			if sold.Index == 0 {

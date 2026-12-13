@@ -21,9 +21,13 @@ frame cost in comparable scenes. The isolated selection trace had no lava.
 - Approved for the plan (user, 2026-10-06): light profile at **15 FPS** for
   unfocused **and** minimized windows, field cache, anisotropic filtering,
   ambient light and sky colors (high priority), server weather.
-- Rejected or deferred: instancing/batching of trees, grass by sectors,
-  bloom, per-pixel lighting, larger default view distance. MSAA and HD tile
-  textures stay optional and off by default.
+- Rejected or deferred: OpenGL and native Linux client ports (rejected on
+  2026-12-12 due to complexity; Windows native Direct3D 11 is the sole
+  supported and distributed client — see
+  [client platform decision](../architecture-map.md#client-platform-decision-2026-12-12)),
+  instancing/batching of trees, grass by sectors, bloom, per-pixel lighting,
+  larger default view distance. MSAA and HD tile textures stay optional and
+  off by default.
 
 ## Measurement tool
 
@@ -159,9 +163,16 @@ node and effect counts return to normal after combat.
 
 Client options live in `SOURCE/CLIENT/client748/ClientSettings.txt`
 (`internal/core/ClientSettings.h`), outside the native `config.txt`, whose
-strict schema stays compatible with the 7.48 launcher. Missing keys keep the
-defaults: `FocusedFps=0`, `IdleFps=15`, `IdleHideAmbient=1`, `Anisotropy=4`,
-`FieldCache=4`.
+strict schema stays compatible with the 7.48 launcher. Missing keys use
+`FocusedFps=0`, `IdleFps=15`, `IdleHideAmbient=1`, `UIScale=Auto`,
+`Anisotropy=4`, `WeatherArea=12` and `FieldCache=4`.
+
+Patch 48205 adds a startup step (`MODERNIZACAO_COMPATIVEL`). The launcher
+installs [the settings template](launcher.md#client-settings-template).
+The client copies it only when the personal file is absent. This template
+sets `Anisotropy=8` and `WeatherArea=16`. If the copy fails and the personal
+file is absent, the client reads the template directly. Older installations
+without either file use the built-in defaults.
 
 The settings loader reads complete lines. It ignores records longer than
 159 bytes and continues at the next line.

@@ -41,6 +41,76 @@ func TestVisibilityShowHidePlayerAndGhostShopPairs(t *testing.T) {
 	}
 }
 
+func TestPlayerViewEntryAndRecoveryDoNotReplayTeleport(t *testing.T) {
+	walker, _ := networkedTestPlayer(1, "Walker", 2100, 2100)
+	observer, _ := networkedTestPlayer(2, "Observer", 2133, 2100)
+	w := worldWithNetworkedPlayers(walker, observer)
+	walker.MovePublished = true
+	walker.MoveAuthorityRoute = []byte("666")
+	walker.MoveAuthorityStep = 1
+	walker.MovePublishedTargetX, walker.MovePublishedTargetY = 2103, 2100
+	walker.X, walker.Char.X = 2101, 2101
+	w.refreshPlayerVisibilityAfterMove(walker, 2100, 2100)
+
+	check := func(receiver, subject *Player, moving bool) {
+		t.Helper()
+		packets := labelPackets(t, receiver.Session)
+		want := 2
+		if moving {
+			want++
+		}
+		if len(packets) != want || wire.ParseHeader(packets[0]).Type != wire.OpCreateMob ||
+			binary.LittleEndian.Uint16(packets[0][16:18]) != subject.ID ||
+			wire.ParseHeader(packets[1]).Type != wire.OpSetHpMp {
+			t.Fatalf("observer %d received %d packets, want a snapshot and vitals with only the remaining walk if moving", receiver.ID, len(packets))
+		}
+		if moving {
+			route := packets[2]
+			if wire.ParseHeader(route).Type != wire.OpAction || wire.ParseHeader(route).ID != subject.ID ||
+				binary.LittleEndian.Uint32(route[20:24]) != 0 || string(route[28:31]) != "66\x00" {
+				t.Fatalf("expected only the remaining walk, got %x", route)
+			}
+		}
+	}
+	check(observer, walker, true)
+	check(walker, observer, false)
+	request := wire.Build(wire.OpREQMobByID, observer.ID, 16)
+	binary.LittleEndian.PutUint16(request[12:], walker.ID)
+	w.onREQMobByID(observer.Session, request)
+	check(observer, walker, true)
+	w.hidePlayerPair(walker, observer)
+	drainPackets(walker)
+	drainPackets(observer)
+	walker.MovePublished = false
+	w.refreshPlayerVisibility(walker)
+	check(observer, walker, false)
+	check(walker, observer, false)
+}
+
+func TestRealTeleportOnlyPlaysForTraveler(t *testing.T) {
+	traveler, _ := networkedTestPlayer(1, "Traveler", 2000, 2000)
+	observer, _ := networkedTestPlayer(2, "Observer", 2133, 2100)
+	w := worldWithNetworkedPlayers(traveler, observer)
+	traveler.X, traveler.Y = 2132, 2100
+	traveler.Char.X, traveler.Char.Y = traveler.X, traveler.Y
+	w.publishPlayerTeleport(traveler)
+	for _, receiver := range []*Player{traveler, observer} {
+		warps := 0
+		for _, packet := range labelPackets(t, receiver.Session) {
+			header := wire.ParseHeader(packet)
+			if header.Type == wire.OpAction && binary.LittleEndian.Uint32(packet[20:24]) == 1 {
+				if header.ID != traveler.ID {
+					t.Fatalf("stationary player %d received a teleport effect", header.ID)
+				}
+				warps++
+			}
+		}
+		if warps != 1 {
+			t.Fatalf("receiver %d saw %d warps, want one for the traveler", receiver.ID, warps)
+		}
+	}
+}
+
 func TestGhostShopRecoveryUsesGameplaySpace(t *testing.T) {
 	p, session := networkedTestPlayer(1, "Observer", 2100, 2100)
 	w := worldWithNetworkedPlayers(p)

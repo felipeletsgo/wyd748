@@ -52,11 +52,11 @@ func TestPlayerEnterViewRestoresAliveStateBeforeMovement(t *testing.T) {
 	p.Char.Affects[0] = model.Affect{Type: 13, ExpiresAt: time.Now().Add(80 * time.Second)}
 
 	packets := playerEnterViewPackets(p)
-	if len(packets) != 3 {
-		t.Fatalf("entrada na visibilidade gerou %d pacotes, esperado 3", len(packets))
+	if len(packets) != 2 {
+		t.Fatalf("view entry produced %d packets, want 2", len(packets))
 	}
-	wantType := []uint16{wire.OpCreateMob, wire.OpSetHpMp, wire.OpAction}
-	wantID := []uint16{wire.SceneField, p.ID, p.ID}
+	wantType := []uint16{wire.OpCreateMob, wire.OpSetHpMp}
+	wantID := []uint16{wire.SceneField, p.ID}
 	for i, pkt := range packets {
 		h := wire.ParseHeader(pkt)
 		if h.Type != wantType[i] || h.ID != wantID[i] {
@@ -126,8 +126,8 @@ func TestPlayerMovePublishesBeforeNewObserverEntersView(t *testing.T) {
 	mover.X, mover.Y = 124, 100
 	mover.Char.X, mover.Char.Y = mover.X, mover.Y
 	w.refreshPlayerVisibility(mover)
-	if got := entering.Session.QueuedPacketsForTest(); got != 3 {
-		t.Fatalf("novo observador recebeu %d pacotes, esperado CreateMob+HP+Stop sem rota retroativa", got)
+	if got := entering.Session.QueuedPacketsForTest(); got != 2 {
+		t.Fatalf("new observer received %d packets, want only CreateMob and HP/MP after arrival", got)
 	}
 }
 

@@ -2,10 +2,11 @@
 
 ## Status
 
-This tree adapts the imported TMProject source to a Win32 client with a
-native Direct3D 11 renderer. It uses the WYD-Go 7.48 protocol, ABI, UI, and
-assets. The [upstream provenance](../architecture-map.md#upstream-provenance)
-records the original repository and commit. The
+This tree adapts the imported TMProject source to a Windows-only Win32 client
+with a native Direct3D 11 renderer. It uses the WYD-Go 7.48 protocol, ABI, UI,
+and assets. Windows is the sole supported and distributed client platform; see
+the [client platform decision](../architecture-map.md#client-platform-decision-2026-12-12)
+and [upstream provenance](../architecture-map.md#upstream-provenance). The
 [native build and package verification](performance-and-visuals-plan.md#native-build-and-package-verification)
 records current acceptance.
 
@@ -1913,17 +1914,10 @@ loaders, the `wyd-client748-assets` skill, and
 debt from unclassified missing references and casing mismatches. The current
 build is described in [Build and integration](../build-and-integration.md).
 
-For same-machine development, run
-`tools/client-assets/New-LocalServerList.ps1` from the repository root. It
-creates the ignored `SOURCE/CLIENT/client748/serverlist.local.bin`, preserving the
-7.48 encoded table and status URLs while setting configured game channels to
-`127.0.0.1`. The source-built client prefers this local table when it exists;
-otherwise it reads the versioned `serverlist.bin`. A malformed or unreadable
-local table is rejected rather than falling back to a different server. Do
-not package the local table for global players: loopback would address each
-player's own PC.
-The override applies to the installed `WYD.exe` or the build artifact when
-started with `client748` as its working directory.
+The client reads `serverlist.local.bin` when it exists and `serverlist.bin`
+otherwise. It rejects an invalid or unreadable local table. See
+[local client connection](../build-and-integration.md#local-client-connection)
+for the development server groups.
 
 A missing literal source reference alone does not prove that a 7.48 asset is
 missing. In particular, `TMSkinMesh::SetCostume` still contains later-source

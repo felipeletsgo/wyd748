@@ -271,7 +271,9 @@ maintainer accounts. Add it only to other authorized accounts. The installed
   reserved at boot, and never changed afterwards: which NPC sells an item,
   which monster drops it, which quest requires, consumes or rewards it, and
   where each template spawns (`NPCGener` index, leader, follower or both,
-  first segment, maximum). The drop chance is the effective "1 in N" the
+  first segment, maximum). Show `fixedPercent` once for each
+  [fixed quest drop](data-layout.md#quest-item-drops-and-trade).
+  For other drops, the chance is the effective "1 in N" the
   World rolls for that monster before the killer's drop bonus: the
   `droprate.json` slot value adjusted by the shared rule
   `model.DropRateForSlot` (level bands, slots 8–10 forced to 4, slot 11

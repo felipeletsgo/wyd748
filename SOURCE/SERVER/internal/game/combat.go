@@ -89,9 +89,8 @@ func applyCouragePvEDamageAt(ch *model.Char, damage int, magical bool, now time.
 }
 
 // Damage algorithms originate from WYD 7.48 SOURCE SERVER/Code/Basedef.cpp.
-// Physical damage scales with strength/dexterity; magical damage scales with
-// intelligence. Algorithms, not offsets or structures, were ported; historical
-// origin alone does not establish native runtime parity.
+// The caller supplies the effective attack and defense for each combat path.
+// Historical origin alone does not establish native runtime parity.
 
 // hitDamage resolves one hit using BASE_GetDamage (Basedef.cpp:1553):
 // tdam = dam - ac/2, combat-skill variance, low-end smoothing, and a minimum of 1.
@@ -299,11 +298,20 @@ func playerPhysicalHitMobAt(atk *Player, m *Mob, criticalDamage int, intn func(i
 	if m == nil || m.Def == nil || !combatRollHits(playerVersusMobAccuracy(ch, m.Def), intn) {
 		return physicalHitResult{Double: double, Critical: critical}
 	}
+	return resolvedPlayerHitMobAt(ch, m, double, critical, criticalDamage, intn, now)
+}
+
+func resolvedPlayerHitMobAt(ch *model.Char, m *Mob, double, critical bool, criticalDamage int,
+	intn func(int) int, now time.Time) physicalHitResult {
 	attack := playerAttack(ch)
 	if critical {
 		attack = (150 + intn(2)*10 + criticalDamage) * attack / 100
 	}
 	dam := hitDamageWithRNG(attack, effectiveMobDefenseAt(m, now), skillDamageMastery(ch), intn)
+	// The client splits the total into two numbers. Apply Courage to each hit.
+	if couragePvEMobTarget(m) {
+		dam = applyCouragePvEDamageAt(ch, dam, false, now)
+	}
 	if double {
 		dam *= 2
 	}
@@ -321,16 +329,7 @@ func playerPhysicalFollowupHitMobAt(atk *Player, m *Mob, double, critical bool, 
 		!combatRollHits(playerVersusMobAccuracy(atk.Char, m.Def), intn) {
 		return physicalHitResult{}
 	}
-	attack := playerAttack(atk.Char)
-	if critical {
-		attack = (150 + intn(2)*10 + criticalDamage) * attack / 100
-	}
-	dam := hitDamageWithRNG(attack, effectiveMobDefenseAt(m, now), skillDamageMastery(atk.Char), intn)
-	if double {
-		dam *= 2
-	}
-	return physicalHitResult{Damage: uint32(clampInt(dam, 0, int(maxScoreValue))),
-		Hit: true, Double: double, Critical: critical}
+	return resolvedPlayerHitMobAt(atk.Char, m, double, critical, criticalDamage, intn, now)
 }
 
 func playerHitsMob(atk *Player, m *Mob) uint32 {
@@ -409,11 +408,15 @@ func mobPhysicalHitPlayerAt(m *Mob, def *model.Char, intn func(int) int, now tim
 	if !combatRollHits(mobVersusPlayerAccuracy(m.Def, def), intn) {
 		return physicalHitResult{}
 	}
-	damBase := effectiveMobAttackAt(m, now) + int(m.Def.Score.Str)/2 +
-		int(m.Def.Score.Dex)/4 + int(m.Def.Score.Level)
-	defense := playerDefense(def)
-	dam := hitDamageWithRNG(damBase, defense, 0, intn)
-	return physicalHitResult{Damage: uint32(clampInt(dam, 0, int(maxScoreValue))), Hit: true}
+	damage := mobPhysicalDamageAt(m, playerDefense(def), intn, now)
+	return physicalHitResult{Damage: damage, Hit: true}
+}
+
+// TMSRVIN 7.59 (0x4DECC0) passes current attack directly to the damage
+// calculation. Level, STR and DEX do not add a second bonus on each hit.
+func mobPhysicalDamageAt(attacker *Mob, defense int, intn func(int) int, now time.Time) uint32 {
+	dam := hitDamageWithRNG(effectiveMobAttackAt(attacker, now), defense, 0, intn)
+	return uint32(clampInt(dam, 0, int(maxScoreValue)))
 }
 
 // mobPhysicalHitMobAt resolves the same BASE_GetDamage path for monster and
@@ -424,10 +427,7 @@ func mobPhysicalHitMobAt(attacker, target *Mob, intn func(int) int, now time.Tim
 		target == nil || target.Def == nil || target.Def.Score == nil {
 		return 0
 	}
-	damBase := effectiveMobAttackAt(attacker, now) + int(attacker.Def.Score.Str)/2 +
-		int(attacker.Def.Score.Dex)/4 + int(attacker.Def.Score.Level)
-	dam := hitDamageWithRNG(damBase, effectiveMobDefenseAt(target, now), 0, intn)
-	return uint32(clampInt(dam, 0, int(maxScoreValue)))
+	return mobPhysicalDamageAt(attacker, effectiveMobDefenseAt(target, now), intn, now)
 }
 
 func mobHitsPlayer(m *Mob, def *model.Char) uint32 {

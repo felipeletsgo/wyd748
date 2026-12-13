@@ -15,11 +15,10 @@ import (
 // after rotation removed its entry.
 var ErrCursorExpired = errors.New("logreader: cursor expired")
 
-// Journalctl reads the journal through a fixed journalctl argument list. Only
-// the unit (from Sources), numeric bounds and a validated cursor are passed,
-// each as one argv element; no shell is involved.
+// Journalctl reads allowlisted systemd units or Compose tags without a shell.
 type Journalctl struct {
-	Path string
+	Path        string
+	ComposeTags bool
 }
 
 type journalProcess interface {
@@ -85,7 +84,20 @@ func (j Journalctl) read(ctx context.Context, unit string, r Request, scanLimit 
 	}
 	processCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	cmd := newProcess(processCtx, path, journalArgs(unit, r)...)
+	args := journalArgs(unit, r)
+	if j.ComposeTags {
+		switch unit {
+		case "wyd-game*.service":
+			args = append(args[1:], "CONTAINER_TAG=wyd-compose-game-ch1", "CONTAINER_TAG=wyd-compose-game-ch2")
+		case "wyd-player.service":
+			args = append(args[1:], "CONTAINER_TAG=wyd-compose-player")
+		case "wyd-backup.service":
+			// Backups still run as a host service.
+		default:
+			return nil, false, errors.New("unknown journal source")
+		}
+	}
+	cmd := newProcess(processCtx, path, args...)
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		return nil, false, err

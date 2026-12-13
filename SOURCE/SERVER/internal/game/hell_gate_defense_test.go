@@ -18,7 +18,7 @@ func TestHellGateInstalledSkeletonDamageAgainstDionys(t *testing.T) {
 		HardDeadline: start.Add(18 * time.Minute),
 		ScheduleEnd:  start,
 	}
-	// Preserve the published version-2 balance regression. Version-3 marching
+	// Check the restored version-2 population. Version-3 marching
 	// and its historical mixed population have separate integration coverage.
 	inst.Config.HellGate.Version = 2
 	w.itemInstances[inst.RuntimeID] = inst
@@ -77,18 +77,17 @@ func TestHellGateInstalledSkeletonDamageAgainstDionys(t *testing.T) {
 		}
 	}
 
-	if firstDamage <= 1 {
-		t.Fatalf("loaded Skeleton -> Dionys damage = %d, want above minimum damage 1", firstDamage)
-	}
-	if firstDamage != 114 {
-		t.Fatalf("loaded Skeleton -> Dionys first damage = %d, want deterministic 114", firstDamage)
+	// Attack 115 against defense 200 gives 14 at 99%, then 24 after smoothing.
+	if firstDamage != 24 {
+		t.Fatalf("loaded Skeleton -> Dionys first damage = %d, want deterministic 24", firstDamage)
 	}
 	if protector.HP != 0 {
 		t.Fatalf("full-contact protection simulation left Dionys at %d HP", protector.HP)
 	}
 	simulatedSurvival := time.Duration(contactRounds) * mobAttackInterval
-	if simulatedSurvival >= 5*time.Minute {
-		t.Fatalf("full-contact protection simulation survived %s, want meaningfully below 18m", simulatedSurvival)
+	// 150,000 HP at 30 hits of 24 per round requires 209 rounds.
+	if contactRounds != 209 {
+		t.Fatalf("full-contact protection simulation took %d rounds, want 209", contactRounds)
 	}
 	t.Logf("loaded protection calibration: %d Skeletons, first hit %d, full-contact survival %s; movement/aggro remain unmodeled", len(attackers), firstDamage, simulatedSurvival)
 }

@@ -76,7 +76,8 @@ func (w *World) planMobDrops(p *Player, m *Mob) []plannedDrop {
 		if i >= len(w.dropRates) {
 			break
 		}
-		item.Index = model.LaunchCarryDropIndex(m.Def, w.items, item.Index)
+		var percent int
+		item.Index, percent = model.CarryDropForSlot(m.Def, w.items, i)
 		if item.Index == 0 {
 			continue
 		}
@@ -84,11 +85,17 @@ func (w *World) planMobDrops(p *Player, m *Mob) []plannedDrop {
 			baseBonus = w.baseDropBonusFor(p)
 			bonusReady = true
 		}
-		rate, guaranteed := w.dropRateForSlot(i, lvl)
-		// A fairy can expire between rolls while the equipment bonus stays fixed.
-		rate = applyDropBonus(rate, baseBonus+w.activeFairyBonus(p.Char).dropPercent)
-		if !guaranteed && rate > 0 && w.intn(rate) != 0 {
-			continue // Drop when rand()%rate == 0.
+		if percent > 0 {
+			if w.intn(100) >= percent {
+				continue
+			}
+		} else {
+			rate, guaranteed := w.dropRateForSlot(i, lvl)
+			// A fairy can expire between rolls while the equipment bonus stays fixed.
+			rate = applyDropBonus(rate, baseBonus+w.activeFairyBonus(p.Char).dropPercent)
+			if !guaranteed && rate > 0 && w.intn(rate) != 0 {
+				continue
+			}
 		}
 		// MobKilled runs SetItemBonus on each carry drop before PutItem.
 		item = w.applyDropItemBonus(item, lvl, baseBonus+w.activeFairyBonus(p.Char).dropPercent)

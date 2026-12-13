@@ -50,6 +50,7 @@ func TestSharedNativeTrainersKeepQuestRouting(t *testing.T) {
 				t.Fatal("trainer has no shared spawn")
 			}
 			w, p, backend := handlerTestWorld(t)
+			w.npcs = definitions
 			w.items, w.skills, w.questsByNPC = catalog.Items, catalog.Skills, index
 			quest := w.questForNPC(def)
 			if quest == nil || quest.ID != tc.questID {

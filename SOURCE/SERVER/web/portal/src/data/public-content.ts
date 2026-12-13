@@ -2,10 +2,9 @@
 // Do not fill unknown values with estimates or describe planned systems as live.
 export const clientRelease = {
   version: 2,
-  // Full-client baseline. The next patch uses counter 48201.
-  clientVersion: '7.48.2',
-  feedVersion: 48200,
-  publishedAt: '2026-12-01' as string | null,
+  clientVersion: '7.48.205',
+  feedVersion: 48205,
+  publishedAt: '2026-12-12' as string | null,
   launcherVersion: null,
   minimumLauncherVersion: null,
   fullClient: {
@@ -15,7 +14,7 @@ export const clientRelease = {
     sizeBytes: 261362963 as number | null,
     sha256: '331ccfe480143cfa20921c02007ca0dd50ecb54aa3ba16644c1b8ae2370bc94d' as string | null,
   },
-  patch: null,
+  patch: { url: '/patch/patch-48205.zip' },
   // This is a website receipt, not a replacement for the legacy launcher feed.
   updateFeed: '/patch/update.htm',
 } as const;
@@ -24,6 +23,18 @@ export const clientRelease = {
 export { news } from './news';
 
 export const changelog = [
+  { date: '2026-12-12', category: 'Client and server', title: 'Client 7.48.205 — Client settings and Training Camp', entries: [
+    'The game restores missing client settings. Carbunkle offers buffs near Kibita. The Orc Chief no longer appears in the Training Camp.',
+    'O jogo restaura as configurações ausentes. O Carbunkle oferece buffs perto da Kibita. O Chefe Orc saiu do Campo de Treinamento.',
+  ] },
+  { date: '2026-12-12', category: 'Client and server', title: 'Client 7.48.204 — Party EXP and quest rewards', entries: [
+    'Quest items now share EXP with other Mortals in the party through level 350. This update also fixes monster damage, double hits and Trainer II rewards.',
+    'Itens de quest agora compartilham EXP com os demais Mortais do grupo até o nível 350. A atualização também corrige o dano dos monstros, os golpes duplos e as recompensas do Treinador II.',
+  ] },
+  { date: '2026-12-11', category: 'Client and server', title: 'Client 7.48.203 — Combat and scene fixes', entries: [
+    'The update includes fixes for combat, inventory, and scene changes.',
+    'A atualização inclui correções de combate, inventário e trocas de mapa.',
+  ] },
   { date: '2026-12-01', category: 'Client and server', title: 'Client 7.48.2 — New full installation', entries: [
     'Download and extract the full client to a new folder. Open WYDLauncher.exe to check for updates.',
     'Baixe e extraia o cliente completo em uma nova pasta. Abra o WYDLauncher.exe para verificar as atualizações.',

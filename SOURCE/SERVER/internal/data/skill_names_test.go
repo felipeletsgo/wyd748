@@ -7,7 +7,32 @@ import (
 	"os"
 	"strconv"
 	"testing"
+
+	"wydgo/internal/model"
 )
+
+func TestSkillDataManaMatchesClient(t *testing.T) {
+	skills, err := loadSkills("../../data/catalog/SkillData.csv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	client, err := os.ReadFile("../../../../SOURCE/CLIENT/client748/SkillData.bin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// WYD748_LoadSkillData decodes each legacy record with XOR 0x5A.
+	const recordSize, manaOffset = 96, 8
+	if len(client) != model.SkillListSize*recordSize || len(skills) != model.SkillListSize {
+		t.Fatalf("expected %d skills, got %d server rows and %d client bytes", model.SkillListSize, len(skills), len(client))
+	}
+	for id, skill := range skills {
+		offset := id*recordSize + manaOffset
+		mana := int32(binary.LittleEndian.Uint32(client[offset:]) ^ 0x5A5A5A5A)
+		if skill.ManaSpent < 0 || int(mana) != skill.ManaSpent {
+			t.Errorf("skill %d (%s) costs %d MP on the server and %d MP on the client", id, skill.Name, skill.ManaSpent, mana)
+		}
+	}
+}
 
 // Decode the same 68-byte records as WYD748_LoadItemNames. This checks the
 // labels actually displayed by the client, not a second handwritten name list.

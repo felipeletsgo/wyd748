@@ -44,7 +44,7 @@ Do not turn a one-off failure into a permanent procedure.
 - Keep the adapted C++ client and runtime assets under `SOURCE/CLIENT/`.
 - Keep authoritative game state and tests under `SOURCE/SERVER/`.
 - Keep release candidates under `RELEASE/` and generated build data under `build/temporary/`.
-- Keep the active client Direct3D path native Direct3D 11. Preserve Direct3D 9 only under `references/` as historical evidence.
+- Support only the Windows Win32 native Direct3D 11 client. Do not add OpenGL or Linux client ports. Preserve Direct3D 9 under `references/` only.
 - Keep the active launcher in `SOURCE/CLIENT/NativeLauncher/`. Treat `SOURCE/CLIENT/WYDLauncher/` as retired.
 - Validate client intentions on the server with versioned, testable contracts.
 - Keep durable documentation in `DOCS/`, indexed by `DOCS/README.md` and its map.

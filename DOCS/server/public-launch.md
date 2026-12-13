@@ -6,6 +6,60 @@ for the latest verified release and [website feature status](website-feature-sta
 for the reconciled implementation matrix. Hidden Valley access is documented
 separately; its current server/data implementation is included in the latest release.
 
+## Compose deployment
+
+The Compose migration is `MODERNIZACAO_COMPATIVEL`. It keeps the client
+protocol and both channel IDs. The production project is `wyd`.
+Use the [release receipt](../../.agents/research/release-history.md#docker-compose-and-patch-48203--2026-12-11)
+for its image, configuration and verification.
+
+- Build the portal and run `Build-VpsRelease.ps1`. Copy `release/game/` as
+  `game/` into an empty Docker build context. Use `compose/Dockerfile` from
+  `tools/deployment/vps/` and record the archive hash and image digest.
+- Keep an off-host copy of the launcher feed, `SrvCont.htm`, and ZIPs. Retain the
+  externally hosted full-client archive. The baseline `notice.txt` row names
+  the full-client reset marker. The existing VPS serves the feed and patch ZIPs
+  from `/srv/wyd-go/patch`. Keep that path when using the existing publisher.
+- Keep `vps/compose/` alongside the rest of `vps/`. Install the `vps/` files
+  at `/srv/wyd-go/deployment/` and expand the selected release at
+  `/srv/wyd-go/current/`. Run `prepare-state.sh` with the absolute target
+  `/srv/wyd-go/compose`, expanded release, and verified launcher inventory.
+  Put `WYD_STATE_ROOT` and `WYD_IMAGE` in `compose/release.env`. Set
+  `WYD_POSTGRES_IMAGE` to the tested PostgreSQL 18 image digest. Use
+  `WYD_GAME_BIND=127.0.0.1` for an isolated host rehearsal.
+- Before installing host units, check UID/GID availability. The game user
+  and group use `10048`. Create the host group `wyd-proxy` with GID `10050`.
+  The API writes guild marks as `10049`. Add `wyd-proxy` to Caddy's
+  supplemental groups for the HTTP relay directory on a new host. On the
+  existing VPS, grant the Caddy user access with an ACL. The relays share their target's
+  network namespace and reach its loopback HTTP listener. Caddy talks to the
+  relays through Unix sockets. This retains the existing loopback proxy trust
+  and leaves the admin and API TCP ports unpublished.
+- Install the host `wyd-log-reader.service` and `.socket` and the Compose
+  drop-ins `log-reader.service.conf` and `log-reader.socket.conf`. On the
+  existing VPS, use the `wyd-compose-game` account for UID/GID `10048`.
+  Set journal
+  retention. The helper reads fixed Compose tags for the game and player API.
+  The helper still reads the backup service by its systemd unit. Install the
+  Compose backup service and the existing timer together. Install the Compose
+  `backup.sh` as `/usr/local/sbin/wyd-compose-backup` and provision the
+  root-only `/var/backups/wyd-go` directory. Rehearse a dump and restore.
+- Import the generated `config/wyd-site.caddy` from the host Caddyfile. Validate
+  the Caddy configuration before loading it. Keep the existing HTTP `/patch/`
+  contract and the staff proxy authorization. Channel 1 prepares the schema.
+  Its container check uses the local panel `/healthz`. The staff panel
+  `/readyz` waits for both channels. Apply player-role grants before starting the player API.
+- Validate Compose with `docker compose --env-file /srv/wyd-go/compose/release.env -f /srv/wyd-go/deployment/compose/compose.yaml config --quiet`.
+  Use the same options for the isolated `up --wait` rehearsal. Verify API
+  readiness, both channels, database ownership, socket permissions, the
+  original client IP, host journal queries, and shutdown persistence.
+
+The `prepare-state.sh` input path must be empty and its inventory must contain
+only verified public feed artifacts. It generates local database credentials
+and a staff PIN. Keep `private/` out of the archive and Git. Enter the valid
+Turnstile secret without echo during authorized setup. Use an isolated
+credential for the rehearsal. Test real Turnstile verification separately.
+
 ## Scope and release gates
 
 The public origin is `https://wyd.forjago.com`. The Spaceship A record `wyd`

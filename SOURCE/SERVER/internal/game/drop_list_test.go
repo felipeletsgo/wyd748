@@ -115,6 +115,65 @@ func TestDropListCatalogPaginatesEntitiesAndOpensExactDetails(t *testing.T) {
 	checkPage(query(wire.DropListMonster, "", 0, selection), 0, 0, 0)
 }
 
+func TestQuestCarryPercentMatchesLootAndDropList(t *testing.T) {
+	defs, _ := officialNPCDataset(t)
+	catalog, _ := fairyDustCatalog(t)
+	for _, tc := range []struct {
+		item    uint16
+		percent int
+		names   []string
+	}{
+		{4038, 10, []string{"Rei_Gremlin", "Rei_Gremlin_", "Chefe_Krill", "Chefe_Krill_", "Javali", "Lobo"}},
+		{4039, 10, []string{"Dreadtaurs", "Dreadtaurs_", "Carb_High", "Carb_High_"}},
+		{4080, 30, []string{"Rei_Taurus@"}},
+	} {
+		for _, name := range tc.names {
+			t.Run(name, func(t *testing.T) {
+				if defs[name] == nil {
+					t.Fatal("missing monster")
+				}
+				def := *defs[name]
+				p, _ := networkedTestPlayer(1, "Hunter", 2100, 2100)
+				w := worldWithNetworkedPlayers(p)
+				w.items, w.npcs = catalog.Items, []model.NPCDef{def}
+				w.npcDefinitionState = &npcDefinitionRuntime{spawned: map[string]bool{name: true}}
+				found := false
+				for _, row := range w.buildDropListIndex() {
+					if row.item == tc.item {
+						found = true
+						if len(row.fixed) != 1 || len(row.rates) != 0 ||
+							dropListChance(row, 100) != uint32(tc.percent)*(wire.DropListChanceScale/100) {
+							t.Fatalf("unexpected quest item chances: %+v", row)
+						}
+					}
+				}
+				if !found {
+					t.Fatal("missing quest item in drop list")
+				}
+				// Isolate the quest item without changing any of its slot positions.
+				def.Carry = append([]model.Item(nil), def.Carry...)
+				for i, item := range def.Carry {
+					if item.Index != tc.item {
+						def.Carry[i] = model.Item{}
+					}
+				}
+				for roll := 0; roll < 100; roll++ {
+					w.rng = fixedRNG{value: roll}
+					clear(p.Char.Inv[:])
+					drops := w.planMobDrops(p, &Mob{Def: &def})
+					if roll < tc.percent {
+						if len(drops) != 1 || drops[0].item.Index != tc.item || drops[0].inventoryPos < 0 {
+							t.Fatalf("roll %d: expected exactly one inventory reward, got %+v", roll, drops)
+						}
+					} else if len(drops) != 0 {
+						t.Fatalf("roll %d: unexpected reward", roll)
+					}
+				}
+			})
+		}
+	}
+}
+
 func TestLaunchCarryPolicyMatchesDropListAndMobLoot(t *testing.T) {
 	p, _ := networkedTestPlayer(1, "Hunter", 2100, 2100)
 	w := worldWithNetworkedPlayers(p)

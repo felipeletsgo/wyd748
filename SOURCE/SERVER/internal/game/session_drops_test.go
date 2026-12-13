@@ -65,7 +65,7 @@ func TestREQMobByIDRecoversMobAndPlayer(t *testing.T) {
 	binary.LittleEndian.PutUint16(pkt[12:14], target.ID)
 	before = requester.Session.QueuedPacketsForTest()
 	w.onREQMobByID(requester.Session, pkt)
-	if !requester.hasVisible(target.ID) || requester.Session.QueuedPacketsForTest() != before+3 {
+	if !requester.hasVisible(target.ID) || requester.Session.QueuedPacketsForTest() != before+2 {
 		t.Fatal("REQMobByID nao recuperou o jogador")
 	}
 

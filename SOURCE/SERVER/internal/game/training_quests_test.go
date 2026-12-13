@@ -40,19 +40,35 @@ func TestTrainingCampInstalledQuests(t *testing.T) {
 	if trainer == nil || trainer.ID != 15 || trainer.Rewards.Refine.Sanc != 6 {
 		t.Fatal("Trainer II lost its installed quest or +6 limit")
 	}
+	p.Char.Score.Level = mortalBeginnerLevelLimit - 2
 	for _, tc := range []struct {
 		index uint16
 		want  [6]byte
 	}{
 		{816, [6]byte{43, 6, 2, 54}},
+		{847, [6]byte{43, 6, 60, 24}},
 		{891, [6]byte{43, 6, 60, 24}},
 	} {
 		p.Char.QuestsDone = []int32{9}
 		p.Char.Inv[0] = model.Item{Index: 452}
 		p.Char.Equip[6] = model.Item{Index: tc.index}
 		w.executeQuest(p.Session, p, &Mob{}, trainer)
-		if p.Char.Equip[6].Eff != tc.want || !questCompleted(p.Char, 15) {
+		if p.Char.Equip[6].Eff != tc.want || !questCompleted(p.Char, 15) ||
+			st.accountSnapshot.Chars[0].Equip[6].Eff != tc.want {
 			t.Fatalf("incorrect training bonus for item %d: %+v", tc.index, p.Char.Equip[6])
+		}
+	}
+	p.Char.Score.Level = 0
+	for _, tc := range []struct {
+		before, want [6]byte
+	}{
+		{[6]byte{43, 4, 60, 12}, [6]byte{43, 6, 60, 24}},
+		{[6]byte{43, 4, 60, 32}, [6]byte{43, 6, 60, 32}},
+		{[6]byte{43, 4, 2, 18}, [6]byte{43, 6, 2, 18, 60, 24}},
+	} {
+		item := model.Item{Index: 847, Eff: tc.before}
+		if failure := w.refineQuestWeapon(&item, trainer.Rewards.Refine); failure != "" || item.Eff != tc.want {
+			t.Fatalf("Glaive effects %v became %v, want %v (%s)", tc.before, item.Eff, tc.want, failure)
 		}
 	}
 
@@ -146,13 +162,89 @@ func TestTrainingCampInstalledQuests(t *testing.T) {
 	}
 }
 
+func TestTrainingCampStarterWeapons(t *testing.T) {
+	root := filepath.Join("..", "..", "data")
+	catalog, err := data.LoadCatalog(filepath.Join(root, "catalog", "itemlist.csv"),
+		filepath.Join(root, "catalog", "Itemname.csv"), filepath.Join(root, "catalog", "SkillData.csv"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	templates, err := data.LoadCharacterTemplates(filepath.Join(root, "content", "character_templates.json"), catalog.Items)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := newZoneTestWorld()
+	w.items = catalog.Items
+	for _, template := range templates.Classes {
+		w.charTemplates[template.Class] = template
+		if !w.isTrainingWeapon(template.Equip.Arma.Index) {
+			t.Fatalf("class %d cannot use its starting weapon without Galford", template.Class)
+		}
+	}
+	w.npcs, err = data.LoadNPCs(filepath.Join(root, "npcs"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.questFile, err = data.LoadQuests(filepath.Join(root, "content", "quests.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := w.validateWorldNPCReferences(); err != nil {
+		t.Fatal(err)
+	}
+	trainer := w.questsByNPC["treinador_ii"]
+	expected := map[uint16][2]byte{
+		801: {2, 54}, 802: {2, 54}, 816: {2, 54}, 817: {2, 54}, 831: {2, 54}, 832: {2, 54},
+		846: {60, 24}, 847: {60, 24}, 861: {2, 54}, 862: {2, 54}, 876: {2, 54}, 877: {2, 54},
+		891: {60, 24}, 892: {60, 24},
+	}
+	for index := range w.items {
+		_, eligible := expected[index]
+		if w.isTrainingWeapon(index) != eligible {
+			t.Fatalf("unexpected training eligibility for item %d", index)
+		}
+	}
+	for index, bonus := range expected {
+		item := model.Item{Index: index}
+		if failure := w.refineQuestWeapon(&item, trainer.Rewards.Refine); failure != "" ||
+			item.Eff != [6]byte{43, 6, bonus[0], bonus[1]} {
+			t.Fatalf("unexpected training reward for %d: %v (%s)", index, item.Eff, failure)
+		}
+	}
+	// Neither a shop edit nor a template change can admit a higher grade.
+	galford := w.npcDefByName("Galford")
+	galford.Vende = append(galford.Vende, model.Item{Index: 923})
+	w.charTemplates[0].Equip.Arma.Index = 941
+	p := addZonePlayer(w, 1, 2110, 2084, 500)
+	st := &atomicCharStateMemoryStore{}
+	w.store = st
+	p.Char.QuestsDone = []int32{9}
+	key := model.Item{Index: 452, UID: "second-gate-key"}
+	p.Char.Inv[0] = key
+	for _, index := range []uint16{0, 701, 803, 923, 941, 1701, 2635, 847} {
+		if index == 847 {
+			p.Char.Score.Level = mortalBeginnerLevelLimit - 1
+		}
+		original := model.Item{Index: index}
+		p.Char.Equip[6] = original
+		w.executeQuest(p.Session, p, &Mob{}, trainer)
+		if p.Char.Equip[6] != original || p.Char.Inv[0] != key || questCompleted(p.Char, 15) || st.atomicSaves != 0 {
+			t.Fatalf("rejected training changed state for %d at level %d", index, p.Char.Score.Level+1)
+		}
+	}
+}
+
 func TestTrainingCampRejectsInvalidWeaponChanges(t *testing.T) {
 	rule := &model.QuestRefine{Slot: 6, Sanc: 6, DamageAdd: 54, MagicAdd: 24}
-	def := model.ItemDef{Pos: 64, StaticEffects: []model.StaticEffect{{Name: "EF_WTYPE", Value: 101}}}
+	w := newZoneTestWorld()
+	w.charTemplates[0].Equip.Arma.Index = 816
+	w.items = map[uint16]model.ItemDef{816: {Pos: 64, StaticEffects: []model.StaticEffect{
+		{Name: "EF_WTYPE", Value: 101}, {Name: "EF_ITEMLEVEL", Value: 1},
+	}}}
 	for _, effects := range [][6]byte{{43, 7}, {43, 2, 3, 10, 60, 7}} {
 		original := model.Item{Index: 816, Eff: effects}
 		item := original
-		if refineQuestWeapon(&item, def, rule) == "" || item != original {
+		if w.refineQuestWeapon(&item, rule) == "" || item != original {
 			t.Fatal("unsupported refinement modified the weapon")
 		}
 	}
@@ -182,15 +274,20 @@ func TestTrainingCampRejectsInvalidWeaponChanges(t *testing.T) {
 func TestTrainingCampPostgresExchange(t *testing.T) {
 	st := newIsolatedAccountStore(t)
 	w := newZoneTestWorld()
+	catalog, _ := fairyDustCatalog(t)
+	w.items = catalog.Items
+	w.npcs = []model.NPCDef{{Name: "Galford", Vende: []model.Item{{Index: 847}}}}
 	p := addZonePlayer(w, 1, 2110, 2084, 500)
 	p.Account.Name, p.Account.PasswordHash = "training_pg", "test-only"
 	p.Char.Name = "TrainingPG"
-	weapon, err := materializeItem(model.Item{Index: 816, Eff: [6]byte{43, 6, 2, 54}})
+	weapon, err := materializeItem(model.Item{Index: 847})
 	if err != nil {
 		t.Fatal(err)
 	}
 	p.Char.Equip[6] = weapon
+	p.Char.QuestsDone = []int32{9}
 	p.Char.Inv[1] = model.Item{Index: 524}
+	p.Char.Inv[2] = model.Item{Index: 452} // Trainer II checks the key without consuming it.
 	if err := st.CreateAccount(p.Account); err != nil {
 		t.Fatal(err)
 	}
@@ -206,7 +303,7 @@ func TestTrainingCampPostgresExchange(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i := range file.Quests {
-		if quest := &file.Quests[i]; quest.ID == 17 || quest.ID == 24 {
+		if quest := &file.Quests[i]; quest.ID == 15 || quest.ID == 17 || quest.ID == 24 {
 			w.executeQuest(p.Session, p, &Mob{}, quest)
 		}
 	}
@@ -215,9 +312,10 @@ func TestTrainingCampPostgresExchange(t *testing.T) {
 		t.Fatal(err)
 	}
 	ch := &persisted.Chars[0]
-	weapon.Index = 943
-	if !questCompleted(ch, 17) || questCompleted(ch, 24) || ch.Equip[6].Index != 0 ||
-		ch.Inv[0].Index != 1738 || ch.Inv[1] != weapon {
-		t.Fatalf("persisted rewards differ: quests=%v equip=%+v carry=%+v", ch.QuestsDone, ch.Equip[6], ch.Inv[:2])
+	weapon.Index = 920
+	weapon.Eff = [6]byte{43, 6, 60, 24}
+	if !questCompleted(ch, 15) || !questCompleted(ch, 17) || questCompleted(ch, 24) || ch.Equip[6].Index != 0 ||
+		ch.Inv[0].Index != 1738 || ch.Inv[1] != weapon || ch.Inv[2].Index != 452 {
+		t.Fatalf("persisted rewards differ: quests=%v equip=%+v carry=%+v", ch.QuestsDone, ch.Equip[6], ch.Inv[:3])
 	}
 }

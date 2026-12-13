@@ -359,7 +359,7 @@ func (w *World) executeQuest(s *net.Session, p *Player, m *Mob, quest *model.Que
 	if r := quest.Rewards.Refine; r != nil {
 		var failure string
 		if r.MagicAdd != 0 {
-			failure = refineQuestWeapon(&p.Char.Equip[6], w.items[p.Char.Equip[6].Index], r)
+			failure = w.refineQuestWeapon(&p.Char.Equip[6], r)
 		} else if !w.refineQuestReward(p.Char, r) {
 			failure = "_WG_Have_Nothing_Equipped_Improve"
 		}

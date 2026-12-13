@@ -58,14 +58,12 @@ func (w *World) cityGuardAttack(guard *Mob, now time.Time) {
 		return
 	}
 	guard.NextAttack = now.Add(mobAttackInterval)
-	score := guard.Def.Score
-	damage := uint32(max(0, hitDamageWithRNG(effectiveMobAttackAt(guard, now)+int(score.Str)/2+
-		int(score.Dex)/4+int(score.Level), int(target.Def.Score.Defense), 0, w.intn)))
+	damage := mobPhysicalDamageAt(guard, int(target.Def.Score.Defense), w.intn, now)
 	damage = min(damage, target.HP)
 	target.HP -= damage
 	w.sendToMobView(guard, func() []byte {
 		return wire.AttackHitWide(guard.ID, target.ID, guard.X, guard.Y, target.X, target.Y,
-			damage, target.Def.Score.MaxHP, 0, score.MaxMP)
+			damage, target.Def.Score.MaxHP, 0, guard.Def.Score.MaxMP)
 	})
 	if target.HP == 0 {
 		guard.TargetID = 0

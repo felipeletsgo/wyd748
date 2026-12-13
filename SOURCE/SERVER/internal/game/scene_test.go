@@ -217,7 +217,8 @@ func TestTeleportSceneRetryPublishesOwnedFollowersFirst(t *testing.T) {
 }
 
 func TestGroupWarpPublishesHatchlingBeforeNewPeers(t *testing.T) {
-	const members, queue = 16, 64
+	// Leave 30 scene slots for 16 two-packet peers, so the last peers must wait.
+	const members, queue = 16, 40
 	travelers := make([]*Player, 0, members)
 	for i := range members {
 		p, _ := networkedTestPlayer(uint16(i+1), "Traveler", uint16(1800+70*i), 2000)
@@ -267,8 +268,8 @@ func TestGroupWarpPublishesHatchlingBeforeNewPeers(t *testing.T) {
 				t.Fatal("a new peer was created before the rider's hatchling")
 			}
 		}
-		if hatchlingCount != 1 {
-			t.Fatalf("%s received %d hatchling snapshots", viewer.Char.Name, hatchlingCount)
+		if warpCount != 1 || hatchlingCount != 1 {
+			t.Fatalf("%s received %d rider warps and %d hatchling snapshots", viewer.Char.Name, warpCount, hatchlingCount)
 		}
 	}
 	w.continueIncompleteScenes()
@@ -369,14 +370,14 @@ func TestCongestedObserverDefersWholePlayerCreation(t *testing.T) {
 			arrival.MovePublishedTargetX, arrival.MovePublishedTargetY = 2102, 2100
 			observer, _ := networkedTestPlayer(2, "Observer", 2100, 2101)
 			observer.Session = gameNet.NewTestSession(2, 8)
-			for range 5 { // Three slots remain, but a moving player needs four.
+			for range 4 { // Two slots remain above the reserve. A moving player needs three.
 				observer.Session.Send(wire.ActionStop(observer.ID, observer.X, observer.Y))
 			}
 			w := worldWithNetworkedPlayers(arrival, observer)
 			w.store = &criticalTestStore{entered: make(chan criticalWrite, 1)}
 			w.refreshPlayerVisibility(arrival)
 			if observer.Session.IsClosed() || !observer.sceneIncomplete || observer.hasVisible(arrival.ID) ||
-				observer.Session.QueuedPacketsForTest() != 5 || !arrival.hasVisible(observer.ID) {
+				observer.Session.QueuedPacketsForTest() != 4 || !arrival.hasVisible(observer.ID) {
 				t.Fatal("congested observer did not defer the entire creation independently")
 			}
 			if leaves && !w.teleportPlayerResolved(arrival, 3000, 3000, true) {
@@ -390,7 +391,7 @@ func TestCongestedObserverDefersWholePlayerCreation(t *testing.T) {
 			}
 			var want []uint16
 			if !leaves {
-				want = []uint16{wire.OpCreateMob, wire.OpSetHpMp, wire.OpAction, wire.OpAction}
+				want = []uint16{wire.OpCreateMob, wire.OpSetHpMp, wire.OpAction}
 			}
 			for _, opcode := range want {
 				packet, ok := observer.Session.DequeuePacketForTest()

@@ -2688,7 +2688,7 @@
     "6017": "Test_Damage_Crystal_320",
     "6018": "Test_Magic_Crystal_320"
   },
-  "canonical_itemlist_sha256": "33eebbab920ed002b206a42fde309a57638d937dbebe5694d01f8a361100a1c4",
+  "canonical_itemlist_sha256": "b434198c3134d8317a4a98c98dcf11369f5c5182d1ec37810b7fc7c6f24e1a71",
   "messages": {
     "291": {
       "EN": "%d day(s)",

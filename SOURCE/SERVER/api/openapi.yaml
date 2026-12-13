@@ -2391,8 +2391,9 @@ components:
             properties:
               mob: { type: string }
               slot: { type: integer }
-              oneIn: { type: integer, minimum: 0, description: 'Effective rate for this monster (level band, special slots, cap) before the killer drop bonus; each kill drops the slot when rand()%oneIn==0.' }
-              always: { type: boolean, description: 'The slot drops on every kill (slot 11, or an effective rate of zero).' }
+              fixedPercent: { type: integer, minimum: 1, maximum: 100, description: 'Fixed chance per kill. Takes precedence over slot rates and player bonuses.' }
+              oneIn: { type: integer, minimum: 0, description: 'Effective slot denominator before the killer drop bonus. Zero for a fixed percentage or guaranteed drop.' }
+              always: { type: boolean, description: 'The slot drops on every kill.' }
               baseOneIn: { type: integer, minimum: 0, description: 'Unadjusted droprate.json slot value.' }
         quests:
           type: array
@@ -2404,6 +2405,7 @@ components:
         itemId: { type: integer }
         name: { type: string }
         slot: { type: integer }
+        fixedPercent: { type: integer, minimum: 1, maximum: 100, description: 'Fixed chance per kill. Takes precedence over slot rates and player bonuses.' }
         oneIn: { type: integer, description: 'Drops only; same meaning as ContentItem droppedBy oneIn. Omitted when zero.' }
         always: { type: boolean, description: 'Drops only; the slot drops on every kill. Omitted when false.' }
         baseOneIn: { type: integer, description: 'Drops only; unadjusted droprate.json value. Omitted when zero.' }

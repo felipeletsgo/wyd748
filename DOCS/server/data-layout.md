@@ -127,6 +127,11 @@ for later balance work.
 
 The shared generator omits the Premium Nell spawn at (2101, 2100).
 
+Both channels use eight beginner buff points. Group 6052 places one stationary
+`Carb_Mstr5` near Kibita at (2130, 2102). All six templates use the public
+name `Carbunkle` in EN and PT. Keep `Carb_Mstr1` through `Carb_Mstr6` as
+interaction keys. The visible name alone does not identify a buff NPC.
+
 Kefra Hall has one public boss generator, group 3856 at (2372, 3932).
 The durable defeat state blocks spawning until the Tuesday 12:00 reset in
 the war timezone. See [Kefra passage](../protocol/kefra-portal.md#mechanic-and-authority).
@@ -153,13 +158,21 @@ This behavior is a `MODERNIZACAO_COMPATIVEL` that uses the current item and comb
 `MODERNIZACAO_COMPATIVEL`. The server uses the existing NPC interaction and
 inventory packets. Both channels load the quests and Unicornio spawn.
 
+- The Training Camp excludes the two imported `Orc_Chief2` groups.
+  Orc Castle retains its separate
+  `CheifOrc_` gate boss at (2533, 2157).
 - Mortals below displayed level 35 revive at the Training Camp birth point
   `(2112, 2042)` on Restart. The server selects a nearby free tile if needed.
   At level 35, revival uses the existing city or guild return point. The
   training return preserves the bound city and uses the existing revive save.
-- Trainer II sets the equipped weapon to +6. Staffs receive 24 magic.
-  Other weapons receive 54 damage. A stronger bonus of the same type stays
-  in place. The quest leaves weapons above +6 alone.
+- Trainer II accepts Mortals below displayed level 35. Equip a grade A
+  weapon (`EF_ITEMLEVEL = 1`) sold by Galford or equipped at character
+  creation. Check the template ID against the channel's current data.
+  A rejected attempt preserves the key, weapon and quest progress.
+  Set an eligible weapon to +6. Positive base `EF_MAGIC` grants 24 magic
+  even when the weapon also has physical damage. Other eligible weapons
+  receive 54 damage. Keep stronger bonuses of the same type and leave
+  weapons above +6 alone.
 - Trainer III refines eligible equipment to +6. It skips fairies, premium
   horses and equipment that the refinement rules protect.
 - The Trainer Leader consumes Orc Emblem (524) and grants the Lovers' Amulet
@@ -174,6 +187,57 @@ inventory packets. Both channels load the quests and Unicornio spawn.
 The exchange table is `rewards.weaponExchange` in `content/quests.json`.
 The listed Galford weapons map by family. The Ash Bow also maps to Skull Bow.
 Both quest item changes and completion marks use the existing atomic save.
+
+## Quest item drops and trade
+
+`model.CarryDropForSlot` selects the first matching carry slot for each
+fixed drop. Roll once per kill, independent of level and drop bonuses.
+Keep the ordinary slot rules for other items.
+
+| Item | NPC templates | Chance |
+| --- | --- | --- |
+| 4038 | `Rei_Gremlin`, `Rei_Gremlin_`, `Chefe_Krill`, `Chefe_Krill_`, `Javali`, `Lobo` | 10% |
+| 4039 | `Dreadtaurs`, `Dreadtaurs_`, `Carb_High`, `Carb_High_` | 10% |
+| 4080 | `Rei_Taurus@` | 30% |
+
+`Knighthood_Guard` uses the shared ten-minute quest cycle. Clear the
+trial room and its east passage at the same deadline. Admission keeps the
+existing level range.
+
+Items 4038 through 4042 allow player trades, personal shops and merchant
+sales. An explicit binding on an individual item still takes precedence.
+
+## Party experience from quest items
+
+`MODERNIZACAO_COMPATIVEL`. Apply this rule only to consumed `quest_reward`
+items 4117 through 4121. The user keeps the full individual reward,
+including gold and any active personal EXP multiplier. Keep the existing
+consumption level ranges in `content/volatiles.json`.
+
+Each other online Mortal in the same party, channel and gameplay space
+receives one tenth of the item EXP after the global rate. Round down.
+Ignore combat sectors, party size, personal bonuses and combat debt.
+Do not transfer gold. A recipient can start below level 40.
+Displayed level 350 is the last eligible level. Limit the grant to the
+EXP needed to reach displayed level 351.
+
+| Item | User EXP at 100% before personal bonuses | EXP per other eligible member |
+| --- | ---: | ---: |
+| 4117 | 70,000 | 7,000 |
+| 4118 | 140,000 | 14,000 |
+| 4119 | 320,000 | 32,000 |
+| 4120 | 640,000 | 64,000 |
+| 4121 | 1,300,000 | 130,000 |
+
+Reserve the affected accounts and write them in one transaction.
+Reject a busy batch without consuming the item. Quarantine an uncertain
+commit. Publish EXP, level, CP and roster changes after acknowledgement.
+A recipient trading with the user appears only once in the write.
+Keep unrelated trades open.
+
+The supplied TMSRVIN 7.59 decompilation shows individual settlement in
+volatile case 191 (`TMSRVIN.c`, lines 60691–60738). It does not establish
+the party percentage. The owner specified the sharing rule.
 
 ## Account-bound quest rewards
 

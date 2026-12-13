@@ -55,6 +55,22 @@ func loadReal(t *testing.T) (*Index, *Zones) {
 
 func TestIndexOverRealData(t *testing.T) {
 	ix, _ := loadReal(t)
+	emblem, _ := ix.Item(4080)
+	king, _ := ix.Mob("Rei_Taurus@")
+	emblemRefs, kingRefs := 0, 0
+	for _, d := range emblem.DroppedBy {
+		if d.Mob == king.Name && !d.Always && d.FixedPercent == 30 {
+			emblemRefs++
+		}
+	}
+	for _, d := range king.Drops {
+		if d.ItemID == 4080 && !d.Always && d.FixedPercent == 30 {
+			kingRefs++
+		}
+	}
+	if emblemRefs != 1 || kingRefs != 1 {
+		t.Fatalf("fixed emblem chance references: item=%d monster=%d", emblemRefs, kingRefs)
+	}
 	dropped, sold, spawned := 0, 0, 0
 	for _, refs := range ix.items {
 		if len(refs.DroppedBy) > 0 {

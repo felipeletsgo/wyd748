@@ -99,16 +99,21 @@ func (w *World) buildDropListIndex() []dropListRelation {
 			}
 			return byItem[id]
 		}
-		for slot, item := range def.Carry {
+		for slot := range def.Carry {
 			if slot >= model.MaxCarry {
 				break
 			}
-			r := get(model.LaunchCarryDropIndex(def, w.items, item.Index))
+			index, percent := model.CarryDropForSlot(def, w.items, slot)
+			r := get(index)
 			if r == nil {
 				continue
 			}
-			rate, _ := model.DropRateForSlot(w.dropRates, slot, int(def.Score.Level))
-			r.rates = append(r.rates, rate)
+			if percent > 0 {
+				r.fixed = append(r.fixed, float64(percent)/100)
+			} else {
+				rate, _ := model.DropRateForSlot(w.dropRates, slot, int(def.Score.Level))
+				r.rates = append(r.rates, rate)
+			}
 			r.flags |= 1
 		}
 		for _, extra := range extras {

@@ -1,28 +1,4 @@
 
-// Orc_Chief2 | (2085, 1938) -> (2085, 1938) | Imported former channel 1 group: source label 5127, template Orc_Chief2.
-# [5127]
-	MinuteGenerate:	2
-	MaxNumMob:	1
-	Leader:		Orc_Chief2
-	StartX:		2085
-	StartY:		1938
-	StartRange:	8
-	DestX:		2085
-	DestY:		1938
-	DestRange:	8
-
-// Orc_Chief2 | (2125, 1936) -> (2125, 1936) | Imported former channel 1 group: source label 5128, template Orc_Chief2.
-# [5128]
-	MinuteGenerate:	2
-	MaxNumMob:	1
-	Leader:		Orc_Chief2
-	StartX:		2125
-	StartY:		1936
-	StartRange:	8
-	DestX:		2125
-	DestY:		1936
-	DestRange:	8
-
 // Giant_Krill | (2147, 2005) -> (2141, 1991) | Imported former channel 1 group: source label 1728, template Giant_Krill.
 # [1728]
 	MinuteGenerate:	2

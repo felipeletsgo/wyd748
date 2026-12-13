@@ -17,6 +17,9 @@ first groups named by sn.bin remain selectable.
 Optional channel-slot to TCP-port map. Existing explicit ports are preserved.
 .PARAMETER EnsureSecondChannel
 Adds channel 2 to the first group using the explicit ChannelPorts mapping.
+.PARAMETER AddTestGroup
+Copies the public group into the next group and rewrites only the copy.
+Requires a single-group source, a status URL, and a separate output file.
 .PARAMETER SourcePath
 Input table. Defaults to SOURCE/CLIENT/client748/serverlist.bin.
 .PARAMETER DestinationPath
@@ -30,6 +33,7 @@ param(
     [string]$StatusUrl,
     [hashtable]$ChannelPorts = @{},
     [switch]$EnsureSecondChannel,
+    [switch]$AddTestGroup,
     [ValidateRange(1, 10)] [int]$KeepGroupCount = 10,
     [string]$SourcePath,
     [string]$DestinationPath,
@@ -76,6 +80,9 @@ if (-not $DestinationPath) { $DestinationPath = $SourcePath }
 $source = [IO.Path]::GetFullPath($SourcePath)
 $destination = [IO.Path]::GetFullPath($DestinationPath)
 $inPlace = [string]::Equals($source, $destination, [StringComparison]::OrdinalIgnoreCase)
+if ($AddTestGroup -and ($inPlace -or -not $StatusUrl)) {
+    throw 'AddTestGroup requires a separate output file and a status URL.'
+}
 if (-not [IO.File]::Exists($source)) { throw "Source table is missing: $source" }
 if (-not [IO.Directory]::Exists([IO.Path]::GetDirectoryName($destination))) {
     throw 'The output directory does not exist.'
@@ -109,6 +116,7 @@ function Write-Record([byte[]]$table, [int]$entry, [string]$text) {
 
 $output = [byte[]]::new($sourceBytes.Length)
 [Array]::Copy($sourceBytes, $output, $sourceBytes.Length)
+$groupOffset = if ($AddTestGroup) { $slotsPerGroup } else { 0 }
 $channels = 0
 $statuses = 0
 $cleared = 0
@@ -132,13 +140,16 @@ for ($entry = 0; $entry -lt $entryCount; $entry++) {
         }
     }
     if ($end -eq 0) { continue }
+    if ($AddTestGroup -and $entry -ge $slotsPerGroup) {
+        throw 'AddTestGroup requires a source with only its first group configured.'
+    }
     if ([math]::Floor($entry / $slotsPerGroup) -ge $KeepGroupCount) {
         Write-Record $output $entry ''
         $cleared++
         continue
     }
     if (($entry % $slotsPerGroup) -eq 0) {
-        if ($StatusUrl) { Write-Record $output $entry $StatusUrl; $statuses++ }
+        if ($StatusUrl) { Write-Record $output ($entry + $groupOffset) $StatusUrl; $statuses++ }
         continue
     }
     $current = [Text.Encoding]::ASCII.GetString($plain, 0, $end)
@@ -152,7 +163,7 @@ for ($entry = 0; $entry -lt $entryCount; $entry++) {
         ($portPart -and [int]$portPart -gt 65535)) { throw "Invalid endpoint at entry $entry." }
     if ($entry -eq 1) { $firstChannel = $true }
     if ($entry -eq 2) { $secondChannel = $true }
-    Write-Record $output $entry (Game-Endpoint ($entry % $slotsPerGroup) $current)
+    Write-Record $output ($entry + $groupOffset) (Game-Endpoint ($entry % $slotsPerGroup) $current)
     $channels++
 }
 if ($EnsureSecondChannel) {
@@ -160,10 +171,13 @@ if ($EnsureSecondChannel) {
     if (-not $ChannelPorts.ContainsKey(2) -and -not $ChannelPorts.ContainsKey('2')) {
         throw 'EnsureSecondChannel requires an explicit port for channel 2.'
     }
-    Write-Record $output 2 (Game-Endpoint 2 '')
+    Write-Record $output (2 + $groupOffset) (Game-Endpoint 2 '')
     if (-not $secondChannel) { $channels++ }
 }
 if ($channels -eq 0) { throw 'The server list has no configured game channels.' }
+if ($AddTestGroup -and (-not $firstChannel -or $statuses -eq 0)) {
+    throw 'AddTestGroup requires a status endpoint and channel 1 in the public group.'
+}
 
 $summary = "$channels game channels -> $Address" + $(if ($StatusUrl) { "; $statuses status URLs -> $StatusUrl" } else { '' }) +
     $(if ($cleared) { "; $cleared records cleared beyond group $($KeepGroupCount - 1)" } else { '' })

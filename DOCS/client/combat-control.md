@@ -139,6 +139,18 @@ dead actors, and actors pending removal. Active NPCs can occupy a cell.
 
 Only physical attacks can critically hit in WYD-Go 7.48.
 
+### Skill mana costs
+
+Keep the base MP cost in column 4 of the 23-column server table.
+Match each skill ID to its 96-byte record in the client `SkillData.bin`.
+The record stores `ManaSpent` at byte offset 8 as a little-endian signed
+integer. Each byte uses XOR `0x5A`. Both sides apply mastery and mana
+savings after reading this value.
+
+`TestSkillDataManaMatchesClient` checks all 104 records, including the null
+row. The December 13 adjustment reduces 28 base costs. It preserves targets,
+delays, effects, action records and skill IDs.
+
 ### Skill-name alignment (2026-10-16)
 
 Skill identity is its numeric ID, not a translated label. The active client

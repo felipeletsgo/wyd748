@@ -14,6 +14,7 @@ import (
 
 	"wydgo/internal/data"
 	"wydgo/internal/model"
+	"wydgo/internal/wire"
 )
 
 func useItemPacket(src, dst uint32) []byte {
@@ -160,6 +161,69 @@ func TestMolarConfiguredEntryAndRewardLevelRange(t *testing.T) {
 			w.processCriticalCompletions(1)
 			if p.Char.Inv[0].Index != 0 || !questCompleted(p.Char, -194) || itemSanc(p.Char.Equip[4]) != 6 {
 				t.Fatal("committed reward was not installed")
+			}
+		})
+	}
+}
+
+func TestRoastChickenBonusPerPvEHit(t *testing.T) {
+	catalog, volatiles := fairyDustCatalog(t)
+	for _, tc := range []struct {
+		name          string
+		double, magic bool
+		defense       uint32
+		want          uint32
+	}{
+		{"physical", false, false, 400, 1198},
+		{"double", true, false, 400, 2396},
+		{"minimum magic", false, true, 100000, 2001},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w, p, _ := handlerTestWorld(t)
+			w.store = &atomicCharStateMemoryStore{}
+			w.items, w.volatiles, w.rng = catalog.Items, volatiles, fixedRNG{}
+			p.Char.Inv[0] = model.Item{Index: 3314, UID: "11111111111141118111111111103314",
+				Eff: [6]byte{effectAmount, 5, model.EffectNoTrade, 1}}
+			w.onUseItem(p.Session, useItemPacket(0, 0))
+			if itemStackAmount(p.Char.Inv[0]) != 4 || activePlayerAffectAt(p.Char, affectCourage, w.now()) == nil {
+				t.Fatal("Roast Chicken did not grant Courage and consume one unit")
+			}
+			p.Char.Score.Attack, p.Char.Score.Accuracy = 400, 1000
+			p.Char.Score.Critical, p.Char.Score.AttackRun = 0, 0
+			if tc.double {
+				p.Char.Score.AttackRun = 0xb0
+			}
+			applyScore(p.Char)
+			m := combatMob(1000, p.X+1, p.Y)
+			m.HP, m.Def.Score.MaxHP, m.Def.Score.Defense = 10000, 10000, tc.defense
+			w.mobs = append(w.mobs, m)
+			w.registerMobSpatial(m)
+			p.show(m.ID)
+			if tc.magic {
+				p.Char.Class, p.Char.LearnedSkill = 1, 1
+				w.skills = map[int]model.SkillDef{24: {Index: 24, InstanceType: 2, InstanceValue: 100,
+					Range: 6, MaxTarget: 1, Aggressive: 1}}
+				w.onSkillAttack(p, skillCastRequest{Skill: 24, TargetID: m.ID})
+			} else {
+				w.onAttack(p.Session, physicalAttackPacket(1000, m.ID, m.X, m.Y))
+			}
+			if lost := 10000 - m.HP; lost != tc.want {
+				t.Fatalf("lost %d HP, want %d", lost, tc.want)
+			}
+			if !tc.double {
+				return
+			}
+			for {
+				packet, ok := p.Session.DequeuePacketForTest()
+				if !ok || !wire.Decrypt(packet) {
+					t.Fatal("missing double hit packet")
+				}
+				if binary.LittleEndian.Uint16(packet[4:]) == wire.OpAttackOne {
+					if len(packet) < 52 || packet[31]&1 == 0 || binary.LittleEndian.Uint32(packet[48:]) != tc.want {
+						t.Fatalf("unexpected double hit packet: %x", packet)
+					}
+					break
+				}
 			}
 		})
 	}

@@ -413,7 +413,7 @@
       "npc": "Treinador_II",
       "repeatable": false,
       "requires": {
-        "maxLevel": 39,
+        "maxLevel": 33,
         "mortalOnly": true,
         "afterQuest": 9,
         "items": [
@@ -434,7 +434,7 @@
       "messages": {
         "offer": "Show me the Second Gate Key and I will temper your weapon.",
         "success": "Your weapon has been tempered.",
-        "denied": "Clear the first gate and bring me the Second Gate Key."
+        "denied": "Before level 35, clear the first gate and bring me the Second Gate Key."
       },
       "dialogue": [
         "Second gate, second lesson: a dull blade kills nobody but its owner.",

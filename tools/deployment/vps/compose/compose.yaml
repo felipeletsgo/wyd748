@@ -1,0 +1,137 @@
+name: wyd
+
+x-runtime: &runtime
+  image: ${WYD_IMAGE:?Set the WYD runtime image}
+  restart: unless-stopped
+  read_only: true
+  tmpfs: [/tmp:mode=1777]
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+
+services:
+  database:
+    image: ${WYD_POSTGRES_IMAGE:-postgres:18-bookworm}
+    restart: unless-stopped
+    env_file: ${WYD_STATE_ROOT:?Set the prepared state directory}/private/database.env
+    volumes:
+      - database:/var/lib/postgresql
+      - ./database-init.sh:/docker-entrypoint-initdb.d/20-wyd.sh:ro
+    command: [postgres, -c, max_connections=32, -c, shared_buffers=128MB, -c, work_mem=4MB, -c, maintenance_work_mem=64MB]
+    healthcheck:
+      # Use TCP. The temporary server used by the image initializer listens only on Unix sockets.
+      test: [CMD, pg_isready, -h, 127.0.0.1, -d, wydgo]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    mem_limit: 600m
+    cpus: 1
+    networks: [database]
+    logging: &local-logs
+      driver: local
+      options: {max-size: 10m, max-file: '3'}
+
+  channel1:
+    <<: *runtime
+    command: [-config, /etc/wyd-go/server-ch1.txt]
+    env_file: ${WYD_STATE_ROOT}/private/channel1.env
+    volumes:
+      - ${WYD_STATE_ROOT}/config:/etc/wyd-go:ro
+      - ${WYD_STATE_ROOT}/guilds:/var/lib/wyd-go-public
+      - ${WYD_STATE_ROOT}/channel1:/var/lib/wyd-go
+      - ${WYD_STATE_ROOT}/log-reader:/run/wyd-log-reader:ro
+    ports: ['${WYD_GAME_BIND:-0.0.0.0}:8281:8281']
+    depends_on:
+      database: {condition: service_healthy}
+    healthcheck: &game-health
+      # The panel starts after migrations. Global readiness also waits for channel 2.
+      test: [CMD, curl, --fail, --silent, --max-time, '2', -H, 'Host: wyd.forjago.com', 'http://127.0.0.1:8082/healthz']
+      interval: 10s
+      timeout: 3s
+      retries: 9
+      start_period: 15s
+    stop_grace_period: 35s
+    mem_limit: 800m
+    cpus: 1
+    networks: [database, ingress]
+    logging:
+      driver: journald
+      options: {tag: wyd-compose-game-ch1}
+
+  channel2:
+    <<: *runtime
+    command: [-config, /etc/wyd-go/server-ch2.txt]
+    env_file: ${WYD_STATE_ROOT}/private/game.env
+    volumes:
+      - ${WYD_STATE_ROOT}/config:/etc/wyd-go:ro
+      - ${WYD_STATE_ROOT}/channel2:/var/lib/wyd-go
+    ports: ['${WYD_GAME_BIND:-0.0.0.0}:8282:8282']
+    depends_on:
+      channel1: {condition: service_healthy}
+    healthcheck:
+      <<: *game-health
+      test: [CMD, curl, --fail, --silent, --max-time, '2', 'http://127.0.0.1:6060/debug/vars']
+    stop_grace_period: 35s
+    mem_limit: 800m
+    cpus: 1
+    networks: [database, ingress]
+    logging:
+      driver: journald
+      options: {tag: wyd-compose-game-ch2}
+
+  player-grants:
+    image: ${WYD_POSTGRES_IMAGE:-postgres:18-bookworm}
+    restart: 'no'
+    env_file: ${WYD_STATE_ROOT}/private/grants.env
+    entrypoint: [psql, -X, -v, ON_ERROR_STOP=1, --single-transaction, -f, /player-privileges.sql]
+    volumes: [../player-privileges.sql:/player-privileges.sql:ro]
+    depends_on:
+      channel1: {condition: service_healthy}
+      channel2: {condition: service_healthy}
+    networks: [database]
+    logging: *local-logs
+
+  player:
+    <<: *runtime
+    entrypoint: [./wyd-player-api]
+    command: [-origin, 'https://wyd.forjago.com', -trust-loopback-proxy, -data-dir, data, -guildmark-dir, /var/lib/wyd-go-guildmark]
+    user: '10049:10049'
+    env_file: ${WYD_STATE_ROOT}/private/player.env
+    volumes: ['${WYD_STATE_ROOT}/guildmarks:/var/lib/wyd-go-guildmark']
+    depends_on:
+      player-grants: {condition: service_completed_successfully}
+    healthcheck:
+      <<: *game-health
+      test: [CMD, curl, --fail, --silent, --max-time, '2', -H, 'Host: wyd.forjago.com', 'http://127.0.0.1:8083/readyz']
+    mem_limit: 256m
+    cpus: 0.5
+    networks: [database, ingress]
+    logging:
+      driver: journald
+      options: {tag: wyd-compose-player}
+
+  staff-socket:
+    <<: *runtime
+    user: '10050:10050'
+    network_mode: service:channel1
+    depends_on:
+      channel1: {condition: service_healthy, restart: true}
+    entrypoint: [socat, 'UNIX-LISTEN:/proxy/staff.sock,unlink-early,fork,mode=0660', 'TCP4:127.0.0.1:8082']
+    volumes: ['${WYD_STATE_ROOT}/proxy:/proxy']
+    logging: *local-logs
+
+  player-socket:
+    <<: *runtime
+    user: '10050:10050'
+    network_mode: service:player
+    depends_on:
+      player: {condition: service_healthy, restart: true}
+    entrypoint: [socat, 'UNIX-LISTEN:/proxy/player.sock,unlink-early,fork,mode=0660', 'TCP4:127.0.0.1:8083']
+    volumes: ['${WYD_STATE_ROOT}/proxy:/proxy']
+    logging: *local-logs
+
+networks:
+  database: {internal: true}
+  ingress: {}
+
+volumes:
+  database: {}

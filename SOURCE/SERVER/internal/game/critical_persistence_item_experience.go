@@ -11,8 +11,13 @@ import (
 // Experience rewards are planned once on World. Workers receive only the
 // account proposal; neither progression nor item consumption is visible early.
 func (w *World) queueItemExperience(p *Player, slot byte, rule model.VolatileRule, code int) error {
-	if p == nil || p.Account == nil || p.Char == nil || p.Char.Score == nil || !bindCriticalPlayer(p).current(w) || int(slot) >= model.PlayerCarrySlots ||
+	if p == nil || !p.InWorld || p.Session == nil || p.Session.IsClosed() || p.PersistencePoisoned ||
+		p.Account == nil || p.Char == nil || p.Char.Score == nil || p.CharSlot < 0 || p.CharSlot >= len(p.Account.Chars) ||
+		w.players[p.Session] != p || &p.Account.Chars[p.CharSlot] != p.Char || int(slot) >= model.PlayerCarrySlots ||
 		p.Char.Inv[slot].Index == 0 || !criticalItemExperience(rule.Action) {
+		return errCriticalPersistenceIdentity
+	}
+	if w.criticalWrites == nil && rule.Action != "quest_reward" || w.criticalWrites != nil && !bindCriticalPlayer(p).current(w) {
 		return errCriticalPersistenceIdentity
 	}
 	if w.criticalTradeReserved(p) {
@@ -21,6 +26,7 @@ func (w *World) queueItemExperience(p *Player, slot byte, rule model.VolatileRul
 	proposed := accountStateSnapshot(p.Account)
 	ch := &proposed.Chars[p.CharSlot]
 	reward, gold := rule.Exp, uint32(0)
+	var partyShare uint32
 	if rule.Action == "grant_next_level" {
 		var allowed bool
 		reward, allowed = nextLevelItemExperience(ch)
@@ -32,7 +38,11 @@ func (w *World) queueItemExperience(p *Player, slot byte, rule model.VolatileRul
 		if !questRewardAllowed(ch, rule) {
 			return &nativeConsumableRejection{message: "This reward cannot be used at this level or evolution."}
 		}
-		reward = expWithDoubleBuffAt(ch, scaledQuestExperience(rule.Exp, w.gameplay), w.now())
+		base := scaledQuestExperience(rule.Exp, w.gameplay)
+		if index := ch.Inv[slot].Index; index >= 4117 && index <= 4121 && rule.Consume {
+			partyShare = base / 10
+		}
+		reward = expWithDoubleBuffAt(ch, base, w.now())
 		gold = rule.Gold
 		if reward == 0 {
 			return &nativeConsumableRejection{message: "Experience gain is disabled."}
@@ -67,32 +77,73 @@ func (w *World) queueItemExperience(p *Player, slot byte, rule model.VolatileRul
 		}
 	}
 	recalculate(ch)
-	return w.queueCriticalAccountMutation(p, proposed, rule.Action,
-		"Save failed. The reward was not consumed.", func() {
-			p.Char.Inv[slot], p.Char.Equip[1] = ch.Inv[slot], ch.Equip[1]
-			p.Char.Exp, p.Char.Gold, p.Char.Score.Level = ch.Exp, ch.Gold, ch.Score.Level
-			p.Char.CP = ch.CP
-			syncProgression(p.Char)
-			recalculate(p.Char)
-		}, func() {
-			w.syncPlayerVitals(p)
+	recipients, err := w.planQuestPartyExperience(p, partyShare)
+	if err != nil {
+		return err
+	}
+	apply := func() {
+		p.Char.Inv[slot], p.Char.Equip[1] = ch.Inv[slot], ch.Equip[1]
+		p.Char.Exp, p.Char.Gold, p.Char.Score.Level = ch.Exp, ch.Gold, ch.Score.Level
+		p.Char.CP = ch.CP
+		syncProgression(p.Char)
+		recalculate(p.Char)
+		for _, grant := range recipients {
+			grant.install(w)
+		}
+	}
+	publishRecipients := func() {
+		if len(recipients) > 0 {
+			// Publish the final roster once, even if several players leveled.
+			w.syncParty(p.Party)
+			for _, grant := range recipients {
+				grant.publish(w)
+			}
+		}
+	}
+	publish := func() {
+		w.syncPlayerVitals(p)
+		if len(recipients) == 0 {
 			w.updatePartyMember(p)
-			if levels > 0 {
-				p.Session.Send(playerScorePacket(p))
-				w.syncPlayerChaos(p)
-			}
-			if cytheraChanged {
-				p.Session.Send(wire.SendItem(p.ID, placeEquip, 1, p.Char.Equip[1]))
-				w.refreshAppearance(p)
-			}
-			p.Session.Send(wire.UpdateEtc(p.ID, *p.Char))
-			resyncUsedItem(p.Session, p, slot)
-			if rule.Action == "quest_reward" {
-				p.Session.Send(wire.MessagePanel(w.msgFor(p, "_WG_Reward_Received_D_EXP_D_Gold", applied, goldApplied)))
-			}
-			log.Printf("[#%d] %s item=%d volatile=%d experience=+%d gold=+%d levels=+%d",
-				p.Session.ID, rule.Action, index, code, applied, goldApplied, levels)
-		}, true)
+		}
+		if levels > 0 {
+			p.Session.Send(playerScorePacket(p))
+			w.syncPlayerChaos(p)
+		}
+		if cytheraChanged {
+			p.Session.Send(wire.SendItem(p.ID, placeEquip, 1, p.Char.Equip[1]))
+			w.refreshAppearance(p)
+		}
+		p.Session.Send(wire.UpdateEtc(p.ID, *p.Char))
+		resyncUsedItem(p.Session, p, slot)
+		if rule.Action == "quest_reward" {
+			p.Session.Send(wire.MessagePanel(w.msgFor(p, "_WG_Reward_Received_D_EXP_D_Gold", applied, goldApplied)))
+		}
+		log.Printf("[#%d] %s item=%d volatile=%d experience=+%d gold=+%d levels=+%d",
+			p.Session.ID, rule.Action, index, code, applied, goldApplied, levels)
+	}
+	const failure = "Save failed. The reward was not consumed."
+	if w.criticalWrites != nil {
+		return w.queueCriticalAccountWrite(p, proposed, criticalWrite{}, rule.Action, failure, apply, publish, true,
+			criticalAccountMutationHooks{recipients: recipients, afterAck: publishRecipients})
+	}
+	// Synchronous worlds must also commit every share with the consumed item.
+	if len(recipients) == 0 {
+		err = w.saveAccount(proposed)
+	} else {
+		accounts := []*model.Account{proposed}
+		for _, grant := range recipients {
+			accounts = append(accounts, grant.account)
+		}
+		err = w.saveAccountsAtomic(accounts...)
+	}
+	if err != nil {
+		log.Printf("[#%d] %s item=%d save failed: %v", p.Session.ID, rule.Action, index, err)
+		return &nativeConsumableRejection{message: failure}
+	}
+	apply()
+	publishRecipients()
+	publish()
+	return nil
 }
 
 func criticalItemExperience(action string) bool {

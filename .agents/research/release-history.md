@@ -5,6 +5,133 @@ This archive preserves dated release and implementation records. Delivery and pe
 
 ## December 2026 release records
 
+### Docker Compose and patch 48205 — 2026-12-12
+
+The owner requested the client settings file through the launcher and a
+server restart. The working tree at HEAD `66c904d43d95d93796323afaaa22ce5f9089a802`
+produced release `20261212T174404Z`. Activation finished at 17:52:59 UTC.
+
+- Patch SHA-256 is `cbf652c6f1bb7c0e3224609ed369c7c99021f939e4c0781c8ccfabc08d74ae21`.
+  The ZIP contains `WYD.exe` (1,830,912 bytes, SHA-256
+  `b656a82e8fe9f473ee10bc339af1a42dfe083fe21f401c4a3dda6ab5d90d50c5`)
+  and `Defaults/ClientSettings.txt` (1,067 bytes, SHA-256
+  `37dab51803585d7a136188d84ad3a3891f5bcd722d40d61f5f88783f25ac4915`).
+  The template matches the tracked Windows checkout. An atomic local
+  installation preserved the running client processes.
+- HTTP and HTTPS returned the same feed and ZIP. The first launcher check
+  timed out at 48200 with two game windows open. An isolated desktop run
+  updated 48200 to 48205 and verified both files. A compiled loader probe
+  retained a custom 32 FPS setting and restored all seven options when
+  the personal file was absent. The launcher binaries did not change.
+- All 7,794 files matched the archive manifest. Server archive SHA-256 is
+  `ab99ca714e7b4b082b8c3754af996e174bbb374215793f6f80e126cc489813e9`. The runtime image is
+  `wyd:48205-ab99ca714e7b` with ID
+  `sha256:9d49783eb7fee4a02949ce7b15adf8d24d7e8971202bd0290971cc84edccfbdb`.
+  The running game and API binaries match SHA-256
+  `cbdcd361044db4645348a39b3049ce03a80becaaf7efa0012ce6936489d98247`
+  and `4526b2b5f13103d648b627aa63dd070d8f84cb70ada3452e531ac442b5f2383c`, respectively.
+- Both channels registered one live process. Each loaded six Carbunkle
+  labels and the new buff point. The Training Camp excludes both Orc
+  Chiefs. The gate boss remains in Orc Castle. Both socket relays, public
+  readiness, registration, manifest, news, server list, home and download passed.
+- PostgreSQL retained its container at schema v22. The preflight and
+  stopped-service backups restored four accounts and five characters.
+  The final backup `wydgo-20261212T175239Z.dump` has SHA-256
+  `92da4a2f6c805ee7374547222ce7df9e2cf2826b5b51bd6ec95366c45bb42dd2`.
+  Recovery retains release `20261212T165623Z`, image `wyd:48204-a053cdbef186`
+  and the previous portal under `compose/rollback-48205/web-swap`.
+
+Go tests and vet, 117 portal tests, the Release x86 solution, 3,203,353
+architecture checks and three WARP gates passed. Admission tests checked
+protocol 748 and revision 5. Live login, gameplay and Windows crash capture
+remain unverified. See `build/release-48205/` for the local receipts.
+
+### Docker Compose and patch 48204 — 2026-12-12
+
+The owner authorized publication and activation after verification. Release
+`20261212T165623Z` went live at 17:00:30 UTC. The working tree used HEAD
+`66c904d43d95d93796323afaaa22ce5f9089a802`. Both channels require revision 4.
+The update includes combat, drops, quest spawns and timing, item trade,
+beginner training, party EXP and the portal release notes.
+
+- The VPS verified all 7,792 files. Archive SHA-256 is
+  `a053cdbef186624b374cc623899c78956a993875dbe218560d6739941086d194`.
+  The runtime image is `wyd:48204-a053cdbef186` with ID
+  `sha256:7ef42303ca95f41f330a84415a65b8762f6cf813284024c0fad667cc951dbcba`.
+  Both running game binaries match SHA-256
+  `7437868770a3641333c77600bc31a7da1016b612aa2f9fa15bb13f5d048debb4`.
+  The player API matches SHA-256
+  `0f60cd190bde51a91c9b698e69939727853060ab34cb474fa72149984691aeeb`.
+- HTTP and HTTPS served patch `48204` with SHA-256
+  `07f7b96d4ec243490efa5dcca5b43d38c8435597c3c9fb4e5bdf8331e1dbad96`.
+  The native launcher advanced from `48200` and verified all three item
+  catalogs and `WYD.exe` before activation. The executable SHA-256 is
+  `96948588695dfad8f602c86f112ca8447440fe88a9815317b18ea929284d3517`.
+  Local settings and the test group file stayed out of the patch.
+- The first activation reverted the applications after Caddy served the
+  previous manifest. An atomic exchange updated `compose/web` and preserved
+  the previous portal in `compose/rollback-48204/web-swap`. The previous
+  release is `20261212T013711Z` with image `wyd:48203-66c904d43`.
+  The final activation passed both relays and the public readiness check.
+  The public manifest, registration, download, home, news and server list
+  matched the selected files.
+- PostgreSQL retained its container and schema v22. Both channels had one
+  live process each and zero active NPC overrides. The preflight and
+  stopped-service backups restored in disposable databases with four
+  accounts and four characters. Final backup `wydgo-20261212T170010Z.dump`
+  has SHA-256 `e75bb15f91732bb2b3a29422300b634893e825e5d2d1fb825998b4470adbde8d`.
+
+The Go suite, vet, portal checks, 117 portal tests, Release x86 solution
+and three WARP gates passed. Windows crash capture and gameplay acceptance
+remain pending. See `build/release-48204/` for local receipts.
+
+### Docker Compose and patch 48203 — 2026-12-11
+
+The owner authorized the Compose cutover, the service restarts, and a fresh
+beta database. Release `20261212T013711Z` went live at 22:55 São Paulo time.
+The packages use working-tree inputs at HEAD `66c904d43d95d93796323afaaa22ce5f9089a802`.
+The Compose migration is `MODERNIZACAO_COMPATIVEL`. The patch and admission
+minimum advance together to build `0x07480003` on protocol 748.
+
+- Server archive SHA-256 is
+  `62c687515c384727f705ab77e8266448ad01fef5f5e21a7130a6046e8a1cb346`.
+  All 7,790 payload hashes matched on the VPS. The running WYD image ID is
+  `sha256:fc9f97b7fe0b29a2cf96a691bb04d7e3b9f96ac7cf5cfcce71d3e25456019e23`.
+- Both running game binaries match SHA-256
+  `ad0752462ce82395542b2b476c2d8d7cc693a1d60dd52083255c1201686db2b2`.
+  The player API matches SHA-256
+  `27fb7b49fa705ff329d1ba3dd38e851944796b4d26bb7aef1a606cd67a579148`.
+  The native game and player services are disabled. Caddy, both relays, and
+  the game, player API, and backup log queries passed.
+- PostgreSQL 18.6 started at schema v22. Both channels registered one live
+  game-process row each. There were zero accounts and zero characters at
+  postflight. The active backup `/var/backups/wyd-go/wydgo-20261212T015505Z.dump`
+  restored to a disposable database. Its SHA-256 is
+  `e891515d6a7ca77ec9b456e9c47cbc61da1cbf03bf06a3b0c41630137c2e364f`.
+  After verification, the cutover removed the two legacy beta databases,
+  213 timestamped legacy dumps, and the December 1 pre-reset dump. The active
+  Compose backup is the recovery point.
+- Patch `48203` SHA-256 is
+  `26255120c34ba147b4d3dec5fa8b5e0b041c1c2d9ec3f59e2e77df70094ef0bc`.
+  The installed `WYD.exe` SHA-256 is
+  `f79ece4cc40744fcd194e907b4c008d393ff88c45212fe501da7021448637273`.
+  HTTP and HTTPS served the same feed and ZIP. The native launcher advanced a
+  disposable installation from `48200` through `48203`. All eight extracted
+  hashes matched. The full-client archive remains at baseline `48200`.
+- Both public game ports rejected revision 2 with the update prompt.
+  Revision 3 reached credential validation on both ports. The public portal
+  served readiness, registration, the release news, and the updated manifest.
+
+The Go suite and vet, the portal build and 117 tests, the Windows Release x86
+solution, and all three WARP gates passed. Focused gameplay and PostgreSQL
+store race tests passed. The full gameplay race run exceeded the Windows
+deadline. WER crash capture and gameplay acceptance remain pending. See
+`build/release-48203/` for the activation, public admission, and restore logs.
+
+A later request asked to retain the pre-cutover player data. A read-only check
+found the new Compose backup on the VPS. The local QA archive came from the
+`visualqa` database. Recovery requires a separate pre-cutover backup.
+
 ### Regional spawns and monster patrol — 2026-12-04
 
 The owner authorized a game-only update and restart of both channels. Release

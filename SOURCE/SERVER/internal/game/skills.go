@@ -993,7 +993,8 @@ func (w *World) onSkillAttack(p *Player, req skillCastRequest) {
 			damageValue = damageValue * 70 / 100 // Historical 7.59 _MSG_Attack Mortal PvE reduction.
 			damageValue = applySkillResistance(damageValue, skill.InstanceType, effectiveMobResistancesAt(target, now), true)
 			if couragePvEMobTarget(target) {
-				damageValue = applyCouragePvEDamageAt(p.Char, damageValue, magicDamage, now)
+				// A successful minimum hit can round to zero during the 70% reduction.
+				damageValue = applyCouragePvEDamageAt(p.Char, max(1, damageValue), magicDamage, now)
 			}
 			damageValue = int(addFlatDamage(uint32(clampInt(damageValue, 1, int(maxScoreValue))),
 				w.equipmentGemBonuses(p.Char).forceDamage))

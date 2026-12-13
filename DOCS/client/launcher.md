@@ -1,9 +1,11 @@
 # WYD launcher and client patches
 
 Use [current state](../current-state.md) for the recorded release. Use
-[publish a patch](#publishing-a-patch), [build the launcher](#building-the-launcher),
-or [run with Wine](#run-the-client-with-wine) for procedures. The dated entries
-record past delivery. Add new release receipts to the
+[publish a patch](#publishing-a-patch) or
+[build the launcher](#building-the-launcher) for procedures. Windows is the
+only supported and distributed client platform; see the
+[client platform decision](../architecture-map.md#client-platform-decision-2026-12-12).
+The dated entries record past delivery. Add new release receipts to the
 [release history](../../.agents/research/release-history.md).
 
 The [November audit reconciliation](../../.agents/research/client748-audit-reconciliation-2026-11-26.md#item-by-item-record)
@@ -1216,6 +1218,14 @@ the original bytes first:
 Known residue: the MFC framework string tables (internal error messages)
 remain Korean; they are not Portuguese and appear only on MFC failures.
 
+## Client settings template
+
+Patch 48205 delivers the tracked Windows version of
+`SOURCE/CLIENT/client748/ClientSettings.txt` as `Defaults/ClientSettings.txt`.
+Keep the personal root file outside the patch. Verify both a missing file
+and a customized file after extraction. The [client settings loader](performance-and-visuals-plan.md#implementation)
+handles installation on game startup.
+
 ## Traced protocol (Ghidra, native 7.47)
 
 1. On start, the launcher reads `config.txt` (`[VERSION]` must be non-zero),
@@ -1331,43 +1341,14 @@ required reboot remain pending acceptance.
 
 ## Run the client with Wine
 
-Use the full native DX11 client package in a graphical Linux session.
-This Wine procedure remains experimental. Install Wine with support for
-x86 Windows programs. On Ubuntu 24.04 x86-64, use the
-[distribution packages](https://packages.ubuntu.com/noble/wine).
+> Retired on 2026-12-12. Windows (Win32 x86, native Direct3D 11) is the only
+> supported and distributed client platform. See the
+> [client platform decision](../architecture-map.md#client-platform-decision-2026-12-12).
 
-```bash
-sudo dpkg --add-architecture i386
-sudo apt update
-sudo apt install wine wine32:i386
-```
-
-From the repository root, pass the directory that contains `WYD.exe`.
-Run `setup` on first use to open the included Microsoft Visual C++ installer.
-Complete the installer, then use `launcher` to start the patch updater.
-
-```bash
-bash SOURCE/CLIENT/Run-ClientWine.sh setup "$HOME/Games/WYD 7.48"
-bash SOURCE/CLIENT/Run-ClientWine.sh launcher "$HOME/Games/WYD 7.48"
-```
-
-Use `game` with a fully patched client to open the game directly.
-Use `/w` for windowed mode.
-
-```bash
-bash SOURCE/CLIENT/Run-ClientWine.sh game "$HOME/Games/WYD 7.48" /w
-```
-
-The [script](../../SOURCE/CLIENT/Run-ClientWine.sh) uses
-`${XDG_DATA_HOME:-$HOME/.local/share}/wyd748/wine-prefix` by default.
-Set an absolute `WINEPREFIX` to use a different prefix. Use the same prefix
-for setup, updates, and gameplay. The script starts each program in the
-supplied client directory so it can find assets and configuration.
-
-The game uses the Win32 Direct3D 11 build and the 7.48 admission contract.
-Linux acceptance is pending for this renderer. Check the VC++ installer, launcher patch
-extraction and Start button, followed by login, character selection, map
-rendering, input, audio, and English and Portuguese text.
+Linux client execution is not supported. An OpenGL Linux port was attempted
+and rejected due to complexity, and the experimental Wine helper
+(`SOURCE/CLIENT/Run-ClientWine.sh`) is retired and unmaintained. Do not track
+Linux client acceptance or treat Wine as a supported distribution target.
 
 ## HTTPS launcher migration decision (2026-11-02)
 

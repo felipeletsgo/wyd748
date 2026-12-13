@@ -9,13 +9,19 @@ type API = <T>(path: string, method?: string, body?: unknown) => Promise<T>;
 // slots, cap) before the killer's drop bonus; zero or always means every kill.
 export const chance = (oneIn: number, always = false) => always || oneIn <= 0 ? 'every kill' : `1 in ${oneIn.toLocaleString('en-US')}`;
 const base = (oneIn: number, baseOneIn?: number) => baseOneIn && baseOneIn !== oneIn ? ` (base 1 in ${baseOneIn.toLocaleString('en-US')})` : '';
+function dropChance(drop: components['schemas']['ContentMobItem'] | Item['droppedBy'][number], perKill = false) {
+  if (drop.fixedPercent) return `${drop.fixedPercent}% per kill`;
+  const rate = drop.oneIn ?? 0;
+  const suffix = perKill && !drop.always && rate > 0 ? ' per kill' : '';
+  return chance(rate, drop.always) + suffix + base(rate, drop.baseOneIn);
+}
 const roles: Record<string, string> = { leader: 'leader', follower: 'follower', both: 'leader and follower' };
 const reservations: Record<string, string> = { item_instance: 'item instance', colosseum: 'Colosseum' };
 
 export function itemLines(item: Item) {
   return [
     ...item.soldBy.map(s => `Sold by ${s.npc} (slot ${s.slot})`),
-    ...item.droppedBy.map(d => `Dropped by ${d.mob} · carry slot ${d.slot} · ${d.always || d.oneIn <= 0 ? 'every kill' : `${chance(d.oneIn)} per kill`}${base(d.oneIn, d.baseOneIn)}`),
+    ...item.droppedBy.map(d => `Dropped by ${d.mob} · carry slot ${d.slot} · ${dropChance(d, true)}`),
     ...item.quests.map(q => `Quest ${q.name} (#${q.id}) · ${q.role}`),
   ];
 }
@@ -24,7 +30,7 @@ export function mobLines(mob: Mob) {
   return [
     `${mob.kind === 'monster' ? 'Monster' : 'NPC'} · level ${mob.level}${mob.gold ? ` · gold ${mob.gold}` : ''}${mob.merchant ? ' · merchant' : ''}`,
     ...mob.spawns.map(s => `${s.reserved ? `Reserved for ${reservations[s.reserved] ?? s.reserved} (no open-world spawn): ` : 'Spawns via '}NPCGener[${s.generator}] as ${roles[s.role] ?? s.role} at ${s.x}, ${s.y} · up to ${s.maxMobs}${s.enabled ? '' : ' · disabled'}`),
-    ...mob.drops.map(d => `Drops ${d.name || d.itemId} (${d.itemId}) · slot ${d.slot} · ${chance(d.oneIn ?? 0, d.always)}${base(d.oneIn ?? 0, d.baseOneIn)}`),
+    ...mob.drops.map(d => `Drops ${d.name || d.itemId} (${d.itemId}) · slot ${d.slot} · ${dropChance(d)}`),
     ...mob.sells.map(d => `Sells ${d.name || d.itemId} (${d.itemId}) · slot ${d.slot}`),
   ];
 }
