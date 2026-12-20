@@ -70,6 +70,9 @@ public:
     int Render() final;
     int FrameMove(unsigned int dwServerTime) final;
     void InitPosition(float fX, float fY, float fZ) final;
+    void InitFieldPosition(TMScene& scene, TMVector2 position);
+    void ResetPositionRoute(TMVector2 position);
+    void ApplyMotionHeight();
     void InitAngle(float fYaw, float fPitch, float fRoll) final;
     void SetAngle(float fYaw, float fPitch, float fRoll) final;
     void SetPosition(float fX, float fY, float fZ) final;
@@ -254,6 +257,7 @@ public:
     float m_fMaxSpeed;
     float m_fMoveToAngle;
     float m_fWantHeight;
+    bool m_waitingForGround{};
     float m_fWantAngle;
     float m_fProgressRate;
     int m_bSelected;

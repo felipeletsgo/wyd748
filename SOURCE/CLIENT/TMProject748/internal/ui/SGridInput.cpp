@@ -428,9 +428,10 @@ int SGridControl::OnKeyDownEvent(unsigned int iKeyCode)
 			return 0;
 		g_pObjectManager->m_cShortSkill[nShortcut] = -1;
 
-		MSG_SetShortSkill stSetShortSkill{};
+		MSG_FormBarV1 stSetShortSkill{};
+		stSetShortSkill.Revision = pScene->m_formRevision;
 		stSetShortSkill.Header.ID = pScene->m_pMyHuman->m_dwID;
-		stSetShortSkill.Header.Type = MSG_SetShortSkill_Opcode;
+		stSetShortSkill.Header.Type = MSG_FormBarV1_Opcode;
 		memcpy(stSetShortSkill.Skill, g_pObjectManager->m_cShortSkill, sizeof(stSetShortSkill.Skill));
 
 		for (int ia = 0; ia < 20; ++ia)
@@ -446,7 +447,6 @@ int SGridControl::OnKeyDownEvent(unsigned int iKeyCode)
 		}
 
 		SendPacket({reinterpret_cast<MSG_STANDARD*>(&stSetShortSkill)->Type, reinterpret_cast<char*>(&stSetShortSkill), sizeof(stSetShortSkill)});
-		pScene->UpdateScoreUI();
 		pScene->UpdateSkillBelt();
 	}
 
@@ -614,7 +614,8 @@ void SGridControl::RButton(int nCellX, int nCellY, int bPtInRect)
 		{
 			char message[128]{};
 			if (pFScene->m_pMessageBox && !pFScene->m_pMessageBox->IsVisible() &&
-				WYD748_FormatSellConfirmation(message, pItem))
+				WYD748_FormatSellConfirmation(message, pItem) &&
+                WYD748_CaptureSale(pFScene, message, *pItem->m_pItem, 0, 1, nativeCarryPos))
 			{
 				pFScene->m_pendingBargain.Capture(nativeCarryPos, pItem->m_pItem);
 				pFScene->m_pMessageBox->SetMessage(message, 84, g_pMessageStringTable[343]);
@@ -622,6 +623,11 @@ void SGridControl::RButton(int nCellX, int nCellY, int bPtInRect)
 				pFScene->m_pMessageBox->SetVisible(1);
 				g_pEventTranslator->m_bRBtn = 1;
 			}
+			return;
+		}
+		if (nItemSIndex == 5338 || nItemSIndex == 3020)
+		{
+			pFScene->RequestStone(nativeCarryPos, *pItem->m_pItem);
 			return;
 		}
 		if (nItemSIndex == 3207)
@@ -670,6 +676,8 @@ void SGridControl::RButton(int nCellX, int nCellY, int bPtInRect)
 		if (nType == 195)
 		{
 			pFScene->SetVisiblePotal(1, pItem->m_pItem->sIndex - 3432);
+			if (!pFScene->m_pPotalPanel || !pFScene->m_pPotalPanel->IsVisible())
+				return;
 
 			short SourPos = CheckPos(pItem->m_pGridControl->m_eItemType);
 

@@ -136,6 +136,14 @@ inline GeometryError CalculateBounds(const float* vertices, std::size_t strideFl
 
 // Copies source up to its first '.', or to its end, into a terminated
 // destination. Returns false when the stem does not fit.
+inline const char* TextureBasename(const char* field, std::size_t size)
+{
+    const char* name = field;
+    for (std::size_t i = 0; i < size && field[i]; ++i)
+        if (field[i] == '\\' || field[i] == '/') name = field + i + 1;
+    return name;
+}
+
 inline bool CopyStem(char* destination, std::size_t capacity, const char* source, std::size_t sourceBytes)
 {
     if (!destination || capacity == 0 || !source) return false;

@@ -5,6 +5,69 @@ This archive preserves dated release and implementation records. Delivery and pe
 
 ## December 2026 release records
 
+### Patch 48207 beta candidate — 2026-12-20
+
+The release pairs Windows DX11 client revision 7 with the server that requires it.
+The patch replaces all ten client catalogs with their launch-filtered versions.
+Publication, activation, and in-game acceptance require separate receipts.
+
+### Docker Compose and patch 48206 — 2026-12-13
+
+The owner requested publication after the ItemList adjustments. The
+[staged candidate](#staged-equipment-prices-for-48206--2026-12-13) became
+active at 15:11:32 UTC. The sale rule still pays 25% before modifiers.
+
+- All 738 client and 2,833 server manifest inputs matched the working tree.
+  The public HTTP and HTTPS feeds retained 48200 through 48205 and advertised
+  the same 48206 ZIP. Both downloads matched the staged SHA-256.
+- The native launcher updated an isolated 48200 installation. It preserved
+  custom settings. The launcher binaries did not change. Installed hashes
+  matched all entries in `build/release-48206/patch-manifest.json`.
+  The SHA-256 of `WYD.exe` is
+  `a3385f4a14b7ba38f8b6d22a047bd888f6ac608bd9b0b758ec802d782f98f841`.
+  The admission tests passed for protocol 748 and minimum `0x07480006`.
+- Docker Compose restarted both channels, the player API and the socket
+  relays in 24.76 seconds. The image ID is
+  `sha256:dad379cd16aecc8d4d6ea08368d865ef311367936b0624cfc3b47a5826dccf9e`.
+  The running game and API hashes respectively matched
+  `056ef7fd1df5945d6705c8110d12a8775bbd3e43dc6e14fe5e7dc8a1cfcf36cb`
+  and `78e5ed88b871a077285d5e56599be4305b20c928015e9d626a5a7e068d9f17b4`.
+  Both catalogs matched in all three application containers. Each channel
+  reported one heartbeat. The startup logs showed no fatal errors.
+- Player and staff sockets passed readiness. Public HTTPS checks passed
+  for the portal, registration, download, news, server list, receipt and API.
+  Caddy and the backup timer remained active.
+- PostgreSQL stayed online. The stopped-application backup
+  `wydgo-20261213T151112Z.dump` matched SHA-256
+  `ced37e69d0441f6f95e74d830599f5cd2cf278b6e205bf1bfc7f6a3fa9c8a291`.
+  The pre-activation archive in the next entry supplied the temporary restore evidence.
+  The rollback pair is release `20261212T174404Z` and `wyd:48205-ab99ca714e7b`.
+  The previous portal, environment and feed remain in `compose/rollback-48206`.
+- Go tests, vet, the client architecture gate, six focused locale tests and
+  117 portal tests passed. Two unrelated UI locale checks still fail on
+  the reference hash and extra IDs 346–349. In-game acceptance and Windows
+  crash capture remain pending. See `build/release-48206/` for local receipts.
+
+### Staged equipment prices for 48206 — 2026-12-13
+
+The working tree at HEAD `5a9ba403c84a3f6b589dccd4f995acc02b99bd3d`
+produced candidate `20261213T150055Z`. Only staging was complete at this point.
+The public feed and running services remained on 48205.
+
+- Patch SHA-256 `50c7e033f7da256ac35ed50258f0364edd8b86e74a712b07ac4b2d5bf9fbca70`
+  covers revision 6, SkillData.bin and the three ItemList.bin files.
+- All 7,796 files matched the server manifest. Archive SHA-256 is
+  `9416eec5701a01165a764a81ed04902b2228703203f98ac374308391a8915651`.
+  The Docker image `wyd:48206-9416eec5701a` matched all game files.
+- Backup `wydgo-20261213T150123Z.dump` with SHA-256
+  `c1db1e30c405aa3cacfdfcb420ae6dcea2927885638017af8f648c640f51fa07`
+  restored at schema v22 with four accounts and five characters. The production
+  database and application containers stayed online.
+- The release test covered 135 items in 13 shops. It rejected insufficient
+  funds and charged the correct base price. The existing sale rule rejected
+  a zero quote and paid 25% before modifiers. No public activation followed
+  this test. Local evidence is under `build/release-48206/`.
+
 ### Docker Compose and patch 48205 — 2026-12-12
 
 The owner requested the client settings file through the launcher and a

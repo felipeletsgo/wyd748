@@ -75,7 +75,7 @@ func (w *World) notifyMobDamaged(m *Mob, oldHP uint32, sourceID uint16, damage u
 		OldHPPercent: oldPercent, NewHPPercent: newPercent,
 	}, 0)
 
-	w.emitCrossedThresholds(boss, sourceID, oldPercent, newPercent, now)
+	w.emitHealthCrossings(boss, sourceID, oldHP, m.HP, m.Def.Score.MaxHP, now)
 }
 
 // hpPercentOf converte HP absoluto em percentual.
@@ -94,20 +94,19 @@ func bossGuardShieldActive(boss *BossRuntime, mob *Mob, now time.Time) bool {
 		activeMobAffectAt(mob, bossShieldAffect, now) != nil
 }
 
-// emitCrossedThresholds dispara UM evento por limiar atravessado, do maior para
-// o menor. Um golpe grande (80% -> 20%) atravessa varios de uma vez e todos
-// precisam ser emitidos, senao uma mecanica de fase seria pulada.
-//
-// A deteccao e por TRANSICAO, nunca por polling: so ha evento quando o HP
-// realmente cruzou o limiar, e crossedThresholds impede repetir.
-func (w *World) emitCrossedThresholds(boss *BossRuntime, sourceID uint16, oldPercent, newPercent int, now time.Time) {
-	if newPercent >= oldPercent {
-		return // cura ou sem mudanca: nada a atravessar
+func bossHPAtMost(hp, maximum uint32, threshold int) bool {
+	return maximum != 0 && threshold >= 0 && threshold <= 100 && uint64(hp)*100 <= uint64(maximum)*uint64(threshold)
+}
+
+// Evaluate both sides before converting to display percentages.
+func (w *World) emitHealthCrossings(boss *BossRuntime, sourceID uint16, previous, current, maximum uint32, now time.Time) {
+	if current >= previous || maximum == 0 {
+		return
 	}
-	// HealthThresholds ja esta em ordem descendente (Compile).
+	oldPercent, newPercent := hpPercentOf(previous, maximum), hpPercentOf(current, maximum)
 	mob := w.mobsByID[boss.MobID]
 	for _, threshold := range boss.Profile.HealthThresholds {
-		if oldPercent <= threshold || newPercent > threshold {
+		if bossHPAtMost(previous, maximum, threshold) || !bossHPAtMost(current, maximum, threshold) {
 			continue // nao atravessou este limiar agora
 		}
 		if _, already := boss.crossedThresholds[threshold]; already {
@@ -230,7 +229,7 @@ func (w *World) bossConditionMatches(boss *BossRuntime, mob *Mob, condition Boss
 	case CondPhaseIs:
 		return boss.Phase == condition.Phase
 	case CondHPBelowOrEqual:
-		return mobHPPercent(mob) <= condition.Value
+		return mob.Def != nil && mob.Def.Score != nil && bossHPAtMost(mob.HP, mob.Def.Score.MaxHP, condition.Value)
 	case CondThresholdIs:
 		return event.Threshold == condition.Value
 	case CondAddsAliveEqual:
@@ -258,6 +257,11 @@ func (w *World) submitBossIntent(boss *BossRuntime, mob *Mob, rule BossRule, eve
 	}
 	if !boss.actionReady(action.ID, event.At) {
 		return false
+	}
+	if action.Kind == ActionCastSkill && action.CastTime <= 0 {
+		if _, _, ok := w.bossSpellTarget(mob, action, event); !ok {
+			return false
+		}
 	}
 	if !w.resolveBossActionConflict(boss, action, event.At) {
 		return false

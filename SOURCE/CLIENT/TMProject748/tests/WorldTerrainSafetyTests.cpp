@@ -1,4 +1,5 @@
 #include "../internal/render/world/terrain/TerrainQueryPolicy.h"
+#include "../internal/app/scenes/GroundNeighborPolicy.h"
 #include "../internal/render/world/terrain/TerrainTileMapReader.h"
 #include "../internal/render/world/terrain/HeightWindowBounds.h"
 #include "../internal/render/world/objects/ObjectFileRecordLayout.h"
@@ -42,9 +43,69 @@ struct FakeContainer
 };
 }
 
-int RunWorldTerrainSafetyTests(int& checks)
+int RunTerrainSeamTests(int& checks)
 {
     int failures = 0;
+    const auto check = [&](bool ok, const char* name) {
+        ++checks;
+        if (!ok) {
+            ++failures;
+            std::fprintf(stderr, "FAIL: %s\n", name);
+        }
+    };
+    using namespace terrain_tile_samples;
+    using ground_neighbor::Crossed;
+    using ground_neighbor::Crossing;
+    struct Field {
+        struct { float x, y; } m_vecOffset;
+        Field *m_pLeftGround{}, *m_pRightGround{}, *m_pUpGround{}, *m_pDownGround{};
+    };
+    Field current{{128, 128}}, left{{0, 128}}, right{{256, 128}}, up{{128, 0}}, down{{128, 256}};
+    check(!Owner(&current, 127.5f, 129), "missing left neighbor");
+    current.m_pLeftGround = &left;
+    current.m_pRightGround = &right;
+    current.m_pUpGround = &up;
+    current.m_pDownGround = &down;
+    for (int cell = 0; cell < 128; ++cell) {
+        const float offset = static_cast<float>(cell);
+        const float p = offset + 128.5f;
+        check(Owner(&current, 127.5f, p) == &left && Owner(&current, 256, p) == &right &&
+              Owner(&current, p, 127.5f) == &up && Owner(&current, p, 256) == &down, "gate and actor owner");
+        check(Crossed(-0.5f, offset, 14) == Crossing::Left && Crossed(128, offset, 14) == Crossing::Right &&
+              Crossed(offset, -0.5f, 14) == Crossing::Up && Crossed(offset, 128, 14) == Crossing::Down,
+              "crossing overrides prefetch");
+    }
+    check(Crossed(-1, -1, 14) == Crossing::Left && Crossed(127, -1, 14) == Crossing::Up &&
+          Crossed(127, 127, 14) == Crossing::None, "diagonal crossing remeasures each axis");
+    check(!Owner(&current, 127, 127), "diagonal without an attached field");
+    int column = -1, row = -1;
+    const float misses[]{-1.5f, -0.5f, 128, 128.5f, NAN};
+    for (float v : misses)
+        check(!LocalTile(v, 0, column, row) && !LocalTile(0, v, column, row) &&
+              column == -1 && row == -1, "no tile access on a miss");
+    for (int y = 0; y < 128; ++y)
+        for (int x = 0; x < 128; ++x)
+            check(LocalTile(x + 0.5f, y + 0.5f, column, row) && column == x / 2 && row == y / 2,
+                  "interior tile identity");
+    struct Stamp { float x, y; int count; };
+    constexpr Stamp stamps[]{{0,0,4}, {127,0,2}, {0,127,2}, {127,127,1}, {32,32,4}, {63.6f,127.3f,2}, {-0.5f,-0.5f,1}};
+    for (auto stamp : stamps) {
+        char mask[kWidth][kWidth]{};
+        StampLeaf(mask, stamp.x, stamp.y);
+        int count = 0;
+        for (auto& line : mask)
+            for (char value : line)
+                count += value;
+        check(count == stamp.count, "clip the leaf footprint");
+        if (stamp.x == 63.6f)
+            check(mask[127][63] && mask[127][64] && !mask[0][63] && !mask[0][64], "Field1816 opposite edge");
+    }
+    return failures;
+}
+
+int RunWorldTerrainSafetyTests(int& checks)
+{
+    int failures = RunTerrainSeamTests(checks);
     const auto check = [&](bool ok, const char* name) {
         ++checks;
         if (!ok) {

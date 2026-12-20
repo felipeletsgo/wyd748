@@ -7,6 +7,32 @@ import (
 	"wydgo/internal/model"
 )
 
+// Slot zero owns the formation. A reusable network ID does not identify a group.
+type generatorFormation struct{ live []*Mob }
+
+func (f *generatorFormation) leaderID() uint16 {
+	if f == nil || f.live[0] == nil || f.live[0].Dead {
+		return 0
+	}
+	return f.live[0].ID
+}
+
+func (f *generatorFormation) bind(slot int, m *Mob) {
+	f.live[slot] = m
+	if m != nil {
+		m.formation, m.formationSlot = f, slot
+	}
+	if slot == 0 {
+		for _, child := range f.live[1:] {
+			if child != nil {
+				child.LeaderID = f.leaderID()
+			}
+		}
+	} else if m != nil {
+		m.LeaderID = f.leaderID()
+	}
+}
+
 type generatorRespawn struct {
 	mob     *Mob
 	readyAt time.Time
@@ -18,12 +44,15 @@ func (w *World) scheduleGeneratorRespawn(g *generState, m *Mob, diedAt time.Time
 		!g.def.Enabled || m.InstanceID != "" || m.colosseumRetiring || !w.hostileMob(m) || w.generatorReservedForGuildWar(g.def) {
 		return
 	}
+	if m.formation != nil {
+		m.formation.bind(m.formationSlot, nil)
+	}
 	g.respawns = append(g.respawns, generatorRespawn{mob: m,
 		readyAt: diedAt.Add(time.Duration(g.def.RespawnSeconds) * time.Second)})
 }
 
 func (w *World) tickGeneratorRespawns(g *generState, now time.Time) {
-	if !g.def.Enabled || w.generatorReservedForGuildWar(g.def) || w.generatorBlockedByKefra(g) {
+	if len(g.respawns) == 0 || !g.def.Enabled || w.generatorReservedForGuildWar(g.def) || w.generatorBlockedByKefra(g) {
 		return
 	}
 	remaining := g.respawns[:0]
@@ -33,27 +62,14 @@ func (w *World) tickGeneratorRespawns(g *generState, now time.Time) {
 			continue
 		}
 		dead := pending.mob
-		leaderID := dead.LeaderID
-		if leader := w.mobByID(leaderID); leader == nil || leader.Dead || w.mobGenerator(leader) != g {
-			leaderID = 0
-		}
+		leaderID := dead.formation.leaderID()
 		m := w.spawnGeneratorMob(g, dead.Def, leaderID)
 		if m == nil {
 			remaining = append(remaining, pending)
 			continue
 		}
-		// Keep surviving followers and later replacements attached to their leader.
-		if dead.LeaderID == 0 {
-			for _, follower := range w.mobs {
-				if follower.LeaderID == dead.ID && w.mobGenerator(follower) == g {
-					follower.LeaderID = m.ID
-				}
-			}
-			for _, queued := range g.respawns {
-				if queued.mob.LeaderID == dead.ID {
-					queued.mob.LeaderID = m.ID
-				}
-			}
+		if dead.formation != nil {
+			dead.formation.bind(dead.formationSlot, m)
 		}
 		w.npcGenerLog.mobs++
 	}
@@ -65,6 +81,9 @@ func (w *World) tickGeneratorRespawns(g *generState, now time.Time) {
 func (w *World) spawnGeneratorMob(g *generState, def *model.NPCDef, leaderID uint16) *Mob {
 	pos := g.def.Segments[0]
 	requestedX, requestedY := w.scatter(pos.X, pos.Y, pos.Range)
+	if w.terrain.RequireClientFields && !model.ClientFieldAvailable(requestedX, requestedY) {
+		requestedX, requestedY = pos.X, pos.Y
+	}
 	x, y := w.findFreePosition(requestedX, requestedY, pos.Range)
 	if w.positionOccupiedExcept(x, y, nil, nil) {
 		if w.npcGenerLogMode == npcGenerLogVerbose {
@@ -83,7 +102,13 @@ func (w *World) spawnGeneratorMob(g *generState, def *model.NPCDef, leaderID uin
 	for i := range segments {
 		if segments[i].X != 0 && segments[i].Y != 0 {
 			segments[i].X, segments[i].Y = w.scatter(segments[i].X, segments[i].Y, segments[i].Range)
+			if w.terrain.RequireClientFields && !model.ClientFieldAvailable(segments[i].X, segments[i].Y) {
+				segments[i] = g.def.Segments[i]
+			}
 			segments[i].X, segments[i].Y = w.findWalkablePosition(segments[i].X, segments[i].Y, segments[i].Range)
+			if w.terrain.RequireClientFields && !model.ClientFieldAvailable(segments[i].X, segments[i].Y) {
+				return nil
+			}
 		}
 	}
 	id := w.allocMobID()
@@ -95,6 +120,9 @@ func (w *World) spawnGeneratorMob(g *generState, def *model.NPCDef, leaderID uin
 		GenerIndex: g.def.Index, generator: g, Segments: segments, RouteType: g.def.RouteType,
 		WaitUntil: w.now().Add(time.Duration(pos.Wait) * time.Second)}
 	w.appendMobInstance(m)
+	if w.colosseumGenerator(g) && w.colosseum.runMobs != nil {
+		w.colosseum.runMobs[m] = struct{}{}
+	}
 	g.current++
 	w.publishMobSpawn(m)
 	return m

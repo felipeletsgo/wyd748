@@ -69,12 +69,7 @@ func TestGuildExportProcessWorker(t *testing.T) {
 func TestGuildExportsAcrossOSProcessesPostgres(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	t.Cleanup(cancel)
-	conn, database := isolatedAuditProcessSchema(t, ctx, `
-		CREATE TABLE guild_rows (LIKE public.guild_rows INCLUDING ALL);
-		CREATE TABLE guild_registry_state (LIKE public.guild_registry_state INCLUDING ALL);
-		CREATE TABLE guild_state (LIKE public.guild_state INCLUDING ALL);
-		CREATE TABLE game_processes (LIKE public.game_processes INCLUDING ALL);
-		CREATE TABLE account_leases (LIKE public.account_leases INCLUDING ALL);`)
+	conn, database := isolatedAuditProcessSchema(t, ctx)
 	dir := t.TempDir()
 	paths := [2]string{filepath.Join(dir, "public", "Guilds.txt"), filepath.Join(dir, "private", "Guilds-ch2.txt")}
 	start := func(channel uint8) *npcTestProcess {

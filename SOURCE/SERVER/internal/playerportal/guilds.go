@@ -21,14 +21,15 @@ type PublicGuildMember struct {
 // Only this projection is readable by the portal database role. Account keys,
 // join timestamps and private war state are deliberately absent.
 type SavedPublicGuild struct {
-	ID        uint16              `json:"id"`
-	Name      string              `json:"name"`
-	Kingdom   byte                `json:"kingdom"`
-	Fame      uint32              `json:"fame"`
-	Ally      uint16              `json:"ally"`
-	WarTarget uint16              `json:"warTarget"`
-	CreatedAt time.Time           `json:"createdAt"`
-	Members   []PublicGuildMember `json:"members"`
+	Incarnation string              `json:"incarnation"`
+	ID          uint16              `json:"id"`
+	Name        string              `json:"name"`
+	Kingdom     byte                `json:"kingdom"`
+	Fame        uint32              `json:"fame"`
+	Ally        uint16              `json:"ally"`
+	WarTarget   uint16              `json:"warTarget"`
+	CreatedAt   time.Time           `json:"createdAt"`
+	Members     []PublicGuildMember `json:"members"`
 }
 
 type PublicGuildSnapshot struct {
@@ -146,7 +147,7 @@ func (h *Handler) publicGuildSnapshot(ctx context.Context) (PublicGuildSnapshot,
 		if err != nil {
 			snapshot, ttl = PublicGuildSnapshot{}, 5*time.Second
 		} else {
-			pruneStaleGuildMarks(h.cfg.GuildMarkDir, snapshot.Guilds)
+			h.pruneRetiredMarks(ctx)
 		}
 		h.guildMu.Lock()
 		h.guildSnapshot, h.guildError, h.guildAt = snapshot, err, h.now().Add(ttl)
@@ -155,6 +156,52 @@ func (h *Handler) publicGuildSnapshot(ctx context.Context) (PublicGuildSnapshot,
 		h.guildMu.Unlock()
 		return snapshot, err
 	}
+}
+
+func buildPublicGuildProfile(guilds []SavedPublicGuild, name string) (PublicGuildProfile, bool) {
+	var selected *SavedPublicGuild
+	for i := range guilds {
+		if strings.EqualFold(guilds[i].Name, name) {
+			selected = &guilds[i]
+			break
+		}
+	}
+	if selected == nil {
+		return PublicGuildProfile{}, false
+	}
+	var ally, warTarget *string
+	if selected.Ally != 0 || selected.WarTarget != 0 {
+		for i := range guilds {
+			guild := &guilds[i]
+			if selected.Ally != 0 && ally == nil && guild.ID == selected.Ally {
+				value := guild.Name
+				ally = &value
+			}
+			if selected.WarTarget != 0 && warTarget == nil && guild.ID == selected.WarTarget {
+				value := guild.Name
+				warTarget = &value
+			}
+			if (selected.Ally == 0 || ally != nil) && (selected.WarTarget == 0 || warTarget != nil) {
+				break
+			}
+		}
+	}
+	members := append([]PublicGuildMember(nil), selected.Members...)
+	sort.Slice(members, func(i, j int) bool {
+		if members[i].Rank != members[j].Rank {
+			return members[i].Rank > members[j].Rank
+		}
+		return strings.ToLower(members[i].Name) < strings.ToLower(members[j].Name)
+	})
+	return PublicGuildProfile{
+		Name:      selected.Name,
+		Kingdom:   selected.Kingdom,
+		Fame:      selected.Fame,
+		CreatedAt: selected.CreatedAt,
+		Members:   members,
+		Ally:      ally,
+		WarTarget: warTarget,
+	}, true
 }
 
 func (h *Handler) guildProfile(w http.ResponseWriter, r *http.Request) {
@@ -168,32 +215,10 @@ func (h *Handler) guildProfile(w http.ResponseWriter, r *http.Request) {
 		failure(w, 503, "Guild unavailable")
 		return
 	}
-	byID := make(map[uint16]string, len(snapshot.Guilds))
-	var selected *SavedPublicGuild
-	for i := range snapshot.Guilds {
-		guild := &snapshot.Guilds[i]
-		byID[guild.ID] = guild.Name
-		if strings.EqualFold(guild.Name, name) {
-			selected = guild
-		}
-	}
-	if selected == nil {
+	profile, ok := buildPublicGuildProfile(snapshot.Guilds, name)
+	if !ok {
 		failure(w, 404, "Guild not found")
 		return
-	}
-	members := append([]PublicGuildMember(nil), selected.Members...)
-	sort.Slice(members, func(i, j int) bool {
-		if members[i].Rank != members[j].Rank {
-			return members[i].Rank > members[j].Rank
-		}
-		return strings.ToLower(members[i].Name) < strings.ToLower(members[j].Name)
-	})
-	profile := PublicGuildProfile{Name: selected.Name, Kingdom: selected.Kingdom, Fame: selected.Fame, CreatedAt: selected.CreatedAt, Members: members}
-	if value, ok := byID[selected.Ally]; ok {
-		profile.Ally = &value
-	}
-	if value, ok := byID[selected.WarTarget]; ok {
-		profile.WarTarget = &value
 	}
 	reply(w, 200, map[string]any{"version": 1, "guild": profile, "asOf": snapshot.AsOf.UTC(), "source": "persisted snapshot"})
 }

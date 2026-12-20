@@ -33,4 +33,49 @@ inline bool AcceptsSealRecipe(const Item (&items)[8])
     }
     return cape || unlock;
 }
+
+enum class MixQuantityMode { Odin, Ehre };
+
+inline bool IsRuneIndex(int itemIndex)
+{
+    return itemIndex >= 5110 && itemIndex <= 5133;
+}
+
+template<class Item>
+inline bool AcceptsItemQuantity(const Item& item, bool requireAtLeastTen)
+{
+    int amountPairs = 0;
+    int amount = 0;
+    for (const auto& effect : item.stEffect) {
+        if (effect.cEffect == 61) {
+            ++amountPairs;
+            amount = static_cast<int>(effect.cValue);
+        }
+    }
+    if (amountPairs > 1)
+        return false;
+    if (requireAtLeastTen)
+        return amountPairs == 1 && amount >= 10;
+    return amountPairs == 0 || amount == 1;
+}
+
+// Validate mix slot quantities before queuing the packet.
+template<class Item>
+inline bool AcceptsMixQuantities(const Item (&items)[8], MixQuantityMode mode)
+{
+    const bool isBlessedOdin = mode == MixQuantityMode::Odin &&
+        items[0].sIndex == 4043 && items[1].sIndex == 4043;
+    const bool isEhreRunePowder = mode == MixQuantityMode::Ehre &&
+        IsRuneIndex(items[0].sIndex) && IsRuneIndex(items[1].sIndex) &&
+        items[2].sIndex == 413;
+    for (int slot = 0; slot < 8; ++slot) {
+        if (items[slot].sIndex <= 0)
+            continue;
+        if (isBlessedOdin && slot == 2)
+            continue;
+        if (!AcceptsItemQuantity(items[slot], isEhreRunePowder && slot == 2))
+            return false;
+    }
+    return true;
+}
 }

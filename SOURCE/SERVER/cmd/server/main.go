@@ -449,12 +449,24 @@ func main() {
 		worlds = append(worlds, channelWorld)
 	}
 	world := worlds[0]
+	if outbox == nil {
+		if err := postgresStore.RefreshGuildExport(); err != nil {
+			log.Printf("refresh guild export: %v", err)
+		}
+	}
 	// The staff content index and zone diagnostics are built once from the
 	// same inputs as the World, plus the generators it reserved at boot, and
 	// never change afterwards.
+	feed := &channelFeed{}
 	panelInputs := adminInputs{
-		content: staffcontent.Build(npcs, geners, catalog, quests, questZones, dropRates, world.ReservedGenerators(), time.Now()),
-		zones:   staffcontent.NewZones(terrain, append([]model.Teleport(nil), teleports...), questZones, volatiles),
+		channels: feed,
+		content:  staffcontent.Build(npcs, geners, catalog, quests, questZones, dropRates, world.ReservedGenerators(), time.Now()),
+		zones:    staffcontent.NewZones(terrain, append([]model.Teleport(nil), teleports...), questZones, volatiles),
+	}
+	for _, channelWorld := range worlds {
+		channel, definitions, spawned := channelWorld.BootNPCSources()
+		projection := staffcontent.Build(definitions, geners, catalog, quests, questZones, dropRates, channelWorld.ReservedGenerators(), panelInputs.content.BuiltAt)
+		panelInputs.content.AttachBootChannel(channel, definitions, spawned, projection)
 	}
 	log.Printf("staff content index: %d unresolved references", len(panelInputs.content.Issues))
 	if cluster != nil {
@@ -465,6 +477,9 @@ func main() {
 	peerCtx, stopPeers := context.WithCancel(context.Background())
 	defer stopPeers()
 	if outbox != nil {
+		if cfg.WebAdminEnabled {
+			go postgresStore.ListenChannelCapacity(peerCtx, func(payload string) { feed.receive(cfg.ChannelPeers, payload, time.Now()) })
+		}
 		go outbox.Run(peerCtx, world)
 		go postgresStore.RunSharedGuildExports(peerCtx)
 		go postgresStore.ListenGuildRows(peerCtx, leases.Process(), func(ids []uint16) {
@@ -576,8 +591,13 @@ func main() {
 	listenerErrors := make(chan error, len(worlds))
 	for i, channelWorld := range worlds {
 		ln := listeners[i]
+		config := listenerConfig
+		config.OnCapacityReady = func(read func() (int, int)) {
+			channel := int(cfg.ChannelID) + i
+			go feed.sample(peerCtx, channel, read, postgresStore, len(cfg.ChannelPeers) > 0)
+		}
 		go func() {
-			listenerErrors <- net.ServeListenerWithConfig(ln, listenerConfig, func(s *net.Session) { s.Serve(channelWorld.Enqueue) })
+			listenerErrors <- net.ServeListenerWithConfig(ln, config, func(s *net.Session) { s.Serve(channelWorld.Enqueue) })
 		}()
 	}
 	if err := <-listenerErrors; err != nil {

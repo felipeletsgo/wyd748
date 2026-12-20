@@ -35,8 +35,10 @@ func TestGuildsTxtUsesRequestedGroupAndChannel(t *testing.T) {
 	registry := GuildRegistry{Guilds: []Guild{
 		{ID: 7, Name: "Silver Guard"},
 		{ID: 19, Name: "Akelonia"},
+		{ID: 21, Name: "Twin  Flags"},
+		{ID: 27, Name: "ABCDEFGHIJKL"},
 	}}
-	want := []byte("2 3 7 Silver Guard\n2 3 19 Akelonia\n")
+	want := []byte("2 3 7\t \tSilver Guard\n2 3 19 Akelonia\n2 3 21\t \tTwin  Flags\n2 3 27\t \tABCDEFGHIJKL\n")
 	if got := registry.GuildsTxt(2, 3); !bytes.Equal(got, want) {
 		t.Fatalf("GuildsTxt = %q, want %q", got, want)
 	}

@@ -199,29 +199,23 @@ was performed for this metadata correction.
 5. Support mode stops here; physical and magic modes continue to their
    existing attack/target/movement paths.
 
-Automatic buff IDs match the reference: 3, 5, 53, 54, 9, 11, 37, 41, 43, 44,
-45, 46, 64, 66, 68, 70, 71, 87, 75, 76, 77, 81, 85, 89 and 92.
-Transform skills 64, 66, 68, 70 and 71 share affect identity 71.
+Use [IsAutomaticBuff and BuffAffectSkill](../../SOURCE/CLIENT/TMProject748/internal/application/CCModePolicy.h)
+for candidate membership and shared affect identity. The ordinary scan checks
+for a missing affect or at most three remaining eight-second units. It applies
+the normal skill cooldown and mana checks without a separate mastery timer.
+Summons also require available mana and a ready skill cooldown.
 
-The reference's mastery groups determine the repeat delay:
-`100 * AffectTime * mastery` milliseconds. `CCModePolicy.h` owns the groups,
-membership and timing arithmetic. Successful casts retain the existing
-`IncSkillSel` rotation when automatic attack selection is enabled; otherwise
-the previous attack selection is restored.
+A cast timestamp change ends the scan. Keep `IncSkillSel` rotation when
+automatic attack selection is enabled. Otherwise restore the previous selection.
+A handled request alone does not prove that the server applied the effect.
 
 ## Compatibility adjustments
 
-- WYD-Go support buffs last 38..75 eight-second units (304..600 seconds),
-  based on mastery clamped to 0..320. A literal reference delay can exceed
-  an hour. The repeat delay is therefore capped at this server duration minus
-  the 24-second refresh lead. Server duration and balance remain unchanged.
 - The client does not decrement stored affect `Time`. Remaining time is
   derived from the full owner affect snapshot's arrival time. A compact
   score update refreshes the visual affect state without changing that clock.
 - The full owner affect snapshot sets and clears the Dilpunch jewel flag
   for skill requests. The compact Berserk entry controls the Speed Up visual.
-- A buff with more than three remaining units is skipped. Refresh candidates
-  must also pass the mastery delay, cooldown and mana gates.
 - The automatic scan targets the caster for catalog target type 2 and for
   Samaritan. This keeps the automatic cast independent of the cursor.
   Manual targeting and area, party, and summon requests use their own rules.

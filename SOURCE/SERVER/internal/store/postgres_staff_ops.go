@@ -23,14 +23,18 @@ type SanctionState struct {
 	MuteUntil time.Time
 }
 
-const sanctionColumns = `id, account_key, kind, reason, actor, duration_minutes, created_at, expires_at,
-	revoked_at, revoked_by, revoke_reason,
-	revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now())`
+const sanctionFields = `id, account_key, kind, reason, actor, duration_minutes, created_at, expires_at,
+	revoked_at, revoked_by, revoke_reason, `
+const sanctionColumns = sanctionFields + `revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now())`
+
+func sanctionDest(out *control.Sanction) []any {
+	return []any{&out.ID, &out.Account, &out.Kind, &out.Reason, &out.Actor, &out.DurationMinutes,
+		&out.CreatedAt, &out.ExpiresAt, &out.RevokedAt, &out.RevokedBy, &out.RevokeReason, &out.Active}
+}
 
 func scanSanction(row pgx.Row) (control.Sanction, error) {
 	var out control.Sanction
-	err := row.Scan(&out.ID, &out.Account, &out.Kind, &out.Reason, &out.Actor, &out.DurationMinutes,
-		&out.CreatedAt, &out.ExpiresAt, &out.RevokedAt, &out.RevokedBy, &out.RevokeReason, &out.Active)
+	err := row.Scan(sanctionDest(&out)...)
 	return out, err
 }
 
@@ -101,35 +105,73 @@ func (s *PostgresStore) RevokeSanction(ctx context.Context, id int64, account, k
 	return out, false, err
 }
 
-// ListSanctions returns the newest sanctions of an existing account.
+// ListSanctions returns bounded history without changing the account contract.
 func (s *PostgresStore) ListSanctions(ctx context.Context, account string, limit int) ([]control.Sanction, time.Time, error) {
-	if !control.ValidAccountKey(account) || limit < 1 || limit > 200 {
-		return nil, time.Time{}, errors.New("store: invalid sanction query")
+	view, err := s.readSanctions(ctx, account, limit, 0)
+	return view.Sanctions, view.AsOf, err
+}
+
+func (s *PostgresStore) ReadSanctions(ctx context.Context, account string, before int64) (control.SanctionsView, error) {
+	return s.readSanctions(ctx, account, 50, before)
+}
+
+// Count the full active set before applying the cursor. Fetch details only for
+// the bounded pages. Both lists use the same account and statement snapshot.
+func (s *PostgresStore) readSanctions(ctx context.Context, account string, limit int, before int64) (control.SanctionsView, error) {
+	if !control.ValidAccountKey(account) || limit < 1 || limit > 200 || before < 0 {
+		return control.SanctionsView{}, errors.New("store: invalid sanction query")
 	}
-	var asOf time.Time
-	var exists bool
-	if err := s.pool.QueryRow(ctx, `SELECT now(), EXISTS (SELECT 1 FROM accounts WHERE name_key=$1)`, account).
-		Scan(&asOf, &exists); err != nil {
-		return nil, time.Time{}, err
-	}
-	if !exists {
-		return nil, time.Time{}, fmt.Errorf("%w: account %q", errAccountMissing, account)
-	}
-	rows, err := s.pool.Query(ctx, `SELECT `+sanctionColumns+` FROM account_sanctions
-		WHERE account_key=$1 ORDER BY id DESC LIMIT $2`, account, limit)
+	rows, err := s.pool.Query(ctx, `WITH stamp AS (`+accountStamp+`),
+ active AS (
+ SELECT id,kind FROM account_sanctions,stamp
+ WHERE account_key=$1 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at>stamp.as_of)
+ ), totals AS (
+ SELECT count(*) FILTER(WHERE kind='ban') AS bans,count(*) FILTER(WHERE kind='mute') AS mutes FROM active
+ )
+ SELECT stamp.as_of,totals.bans,totals.mutes,p.*
+ FROM stamp CROSS JOIN totals LEFT JOIN LATERAL (
+ (SELECT false AS current_page,`+sanctionFields+`revoked_at IS NULL AND (expires_at IS NULL OR expires_at>stamp.as_of)
+ FROM account_sanctions WHERE account_key=$1 ORDER BY id DESC LIMIT $2)
+ UNION ALL
+ (SELECT true,`+sanctionFields+`true FROM account_sanctions
+ WHERE account_key=$1 AND id IN (SELECT id FROM active WHERE $3::bigint=0 OR id<$3 ORDER BY id DESC LIMIT 51))
+ ) p ON true ORDER BY p.current_page,p.id DESC`, account, limit, before)
 	if err != nil {
-		return nil, time.Time{}, err
+		return control.SanctionsView{}, err
 	}
 	defer rows.Close()
-	out := []control.Sanction{}
+	view := control.SanctionsView{Version: 1, Account: account, Sanctions: []control.Sanction{}, Active: []control.Sanction{}}
 	for rows.Next() {
-		sanction, err := scanSanction(rows)
-		if err != nil {
-			return nil, time.Time{}, err
+		var item control.Sanction
+		var current *bool
+		fields := []any{&view.AsOf, &view.ActiveBans, &view.ActiveMutes, &current}
+		if rows.RawValues()[3] == nil {
+			if err := rows.Scan(append(fields, make([]any, len(rows.RawValues())-len(fields))...)...); err != nil {
+				return control.SanctionsView{}, err
+			}
+			continue
 		}
-		out = append(out, sanction)
+		if err := rows.Scan(append(fields, sanctionDest(&item)...)...); err != nil {
+			return control.SanctionsView{}, err
+		}
+		if *current {
+			view.Active = append(view.Active, item)
+		} else {
+			view.Sanctions = append(view.Sanctions, item)
+		}
 	}
-	return out, asOf, rows.Err()
+	if err := rows.Err(); err != nil {
+		return control.SanctionsView{}, err
+	}
+	if view.AsOf.IsZero() {
+		return control.SanctionsView{}, fmt.Errorf("%w: account %q", errAccountMissing, account)
+	}
+	view.AsOf = view.AsOf.UTC()
+	if len(view.Active) > 50 {
+		view.Active = view.Active[:50]
+		view.NextActiveBefore = view.Active[49].ID
+	}
+	return view, nil
 }
 
 // ActiveSanctionState returns the latest end of each active sanction kind.
@@ -207,35 +249,14 @@ func (s *PostgresStore) ListStaffAudit(ctx context.Context, q control.AuditQuery
 	if q.Limit < 1 || q.Limit > 100 || q.Before < 0 {
 		return control.AuditPage{}, errors.New("store: invalid audit query")
 	}
-	page := control.AuditPage{Version: 1, Entries: []control.AuditEntry{}}
-	if err := s.pool.QueryRow(ctx, `SELECT now()`).Scan(&page.AsOf); err != nil {
-		return control.AuditPage{}, err
-	}
-	rows, err := s.pool.Query(ctx, `
-		SELECT id, created_at, actor, action, result, request_id, client_ip, method, path, details
-		FROM staff_audit
+	entries, asOf, err := readHistory(ctx, s, "", auditStamp, auditColumns+`
 		WHERE ($1::text = '' OR actor = $1::text) AND ($2::text = '' OR action = $2::text)
 			AND ($3::bigint = 0 OR id < $3::bigint)
-		ORDER BY id DESC LIMIT $4`, q.Actor, q.Action, q.Before, q.Limit+1)
+		ORDER BY id DESC LIMIT $4`, scanAuditEntry, q.Actor, q.Action, q.Before, q.Limit+1)
 	if err != nil {
 		return control.AuditPage{}, err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var e control.AuditEntry
-		var raw []byte
-		if err := rows.Scan(&e.ID, &e.At, &e.Actor, &e.Action, &e.Result, &e.RequestID, &e.ClientIP,
-			&e.Method, &e.Path, &raw); err != nil {
-			return control.AuditPage{}, err
-		}
-		if err := json.Unmarshal(raw, &e.Details); err != nil {
-			return control.AuditPage{}, fmt.Errorf("store: corrupted audit details %d: %w", e.ID, err)
-		}
-		page.Entries = append(page.Entries, e)
-	}
-	if err := rows.Err(); err != nil {
-		return control.AuditPage{}, err
-	}
+	page := control.AuditPage{Version: 1, Entries: entries, AsOf: asOf}
 	if len(page.Entries) > q.Limit {
 		page.Entries = page.Entries[:q.Limit]
 		page.NextBefore = page.Entries[q.Limit-1].ID

@@ -48,17 +48,25 @@ func ValidateEditable(raw []byte, source model.NPCDef, items map[uint16]model.It
 	if err != nil {
 		return model.NPCDef{}, err
 	}
+	if source.Score != nil && source.Score.Merchant == 19 {
+		if err := validateLessonGrid(source.Vende, def.Vende); err != nil {
+			return model.NPCDef{}, err
+		}
+	}
 	validated, err := data.ValidateNPCDefinition(def, items)
 	if err != nil {
 		return model.NPCDef{}, err
 	}
 	visibleStock := 0
-	for _, item := range validated.Vende {
+	for slot, item := range validated.Vende {
 		if item.Index != 0 {
 			visibleStock++
+			if visibleStock > MaxShopItems {
+				return model.NPCDef{}, data.NPCStockError{Slot: slot + 1, Cause: errors.New("NPC stock exceeds the visible limit")}
+			}
 		}
 	}
-	if validated.Name != source.Name || visibleStock > MaxShopItems {
+	if validated.Name != source.Name {
 		return model.NPCDef{}, errors.New("NPC identity or shop size is not editable")
 	}
 	if immutableNPCDefinitionChanged(source, validated) {
@@ -67,9 +75,13 @@ func ValidateEditable(raw []byte, source model.NPCDef, items map[uint16]model.It
 	equipment := validated.Equip.Items()
 	blueprints := append(append([]model.Item(nil), equipment[:]...), validated.Carry...)
 	blueprints = append(blueprints, validated.Vende...)
-	for _, item := range blueprints {
+	for i, item := range blueprints {
 		if item.UID != "" || item.ActivatedUnix != 0 || item.ExpiresUnix != 0 || item.PausedUnix != 0 {
-			return model.NPCDef{}, errors.New("NPC definitions accept item blueprints only")
+			err := errors.New("NPC definitions accept item blueprints only")
+			if slot := i - len(equipment) - len(validated.Carry); slot >= 0 {
+				return model.NPCDef{}, data.NPCStockError{Slot: slot + 1, Cause: err}
+			}
+			return model.NPCDef{}, err
 		}
 	}
 	for i := range validated.Vende {
@@ -77,7 +89,7 @@ func ValidateEditable(raw []byte, source model.NPCDef, items map[uint16]model.It
 			continue
 		}
 		if err := SeedShopItemAmount(&validated.Vende[i], items[validated.Vende[i].Index]); err != nil {
-			return model.NPCDef{}, err
+			return model.NPCDef{}, data.NPCStockError{Slot: i + 1, Cause: err}
 		}
 	}
 	return validated, nil
@@ -114,4 +126,33 @@ func SeedShopItemAmount(item *model.Item, def model.ItemDef) error {
 		}
 	}
 	return fmt.Errorf("item %d has no free effect pair for EF_AMOUNT=%d", item.Index, amount)
+}
+
+// SkillSlotError identifies the one-based position in the editor.
+type SkillSlotError int
+
+func (e SkillSlotError) Error() string { return fmt.Sprintf("invalid skill master slot %d", e) }
+
+func validateLessonGrid(source, stock []model.Item) error {
+	if len(source) != MaxShopItems || len(stock) != MaxShopItems {
+		return SkillSlotError(min(len(source), len(stock), MaxShopItems) + 1)
+	}
+	for base := 0; base < MaxShopItems; base += 9 {
+		remaining := make(map[uint16]bool, 8)
+		for _, book := range source[base : base+8] {
+			remaining[book.Index] = true
+		}
+		for i := base; i < base+8; i++ {
+			id := stock[i].Index
+			// Native display rotates 5027 with the following two books.
+			if id == 0 || !remaining[id] || i == base && id != source[base].Index || id == 5027 && i > 5 {
+				return SkillSlotError(i + 1)
+			}
+			delete(remaining, id)
+		}
+		if stock[base+8] != (model.Item{}) {
+			return SkillSlotError(base + 9)
+		}
+	}
+	return nil
 }

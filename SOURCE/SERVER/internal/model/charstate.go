@@ -31,6 +31,8 @@ type PersistedAffect struct {
 	SourceItemUID   string `json:"sourceItemUid,omitempty"`
 	SourceItemIndex uint16 `json:"sourceItemIndex,omitempty"`
 	ExpiresUnix     int64  `json:"expiresUnix"`
+	ExpiresNanos    int32  `json:"expiresNanos,omitempty"`
+	NextTickNanos   int32  `json:"nextTickNanos,omitempty"`
 	// Poison Mist retains its four scheduled ticks across reconnects.
 	FinalTickAtExpiry bool  `json:"finalTickAtExpiry,omitempty"`
 	NextTickUnix      int64 `json:"nextTickUnix,omitempty"`
@@ -40,3 +42,13 @@ type PersistedAffect struct {
 // fields (such as OwnerCharacterUID) retain this version so older currency and
 // buff records remain readable; new required fields need a migration.
 const CharStateVersion = 1
+
+// ValidFractions rejects out-of-range time components before normalization.
+func (s *CharState) ValidFractions() bool {
+	for _, a := range s.Affects {
+		if a.ExpiresNanos < 0 || a.ExpiresNanos >= 1000000000 || a.NextTickNanos < 0 || a.NextTickNanos >= 1000000000 || a.NextTickNanos != 0 && a.NextTickUnix <= 0 {
+			return false
+		}
+	}
+	return true
+}

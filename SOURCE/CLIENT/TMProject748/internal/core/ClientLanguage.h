@@ -33,6 +33,13 @@ inline Language Read(const std::wstring& path)
     return valid ? Parse(std::string_view(bytes, count)) : Language::English;
 }
 
+// The launcher may change the next launch preference while the game runs.
+inline Language Session()
+{
+    static const auto selected = Read(L"lang.txt");
+    return selected;
+}
+
 inline bool Save(const std::wstring& path, Language language)
 {
     const std::wstring temporary = path + L"." + std::to_wstring(GetCurrentProcessId()) + L".tmp";

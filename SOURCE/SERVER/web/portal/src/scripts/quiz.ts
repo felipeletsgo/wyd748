@@ -1,3 +1,4 @@
+import { checkReceipt, commandCopy, validQuiz } from './command-status';
 import type { components } from '../lib/api.generated';
 type Status = components['schemas']['QuizStatus'];
 type Command = components['schemas']['QuizCommand'];
@@ -8,6 +9,7 @@ export function setupQuiz(api: API, explain: (error: unknown) => string) {
   const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
   const text = (id: string, value: string) => { el(id).textContent = value; };
   let status: Status | undefined;
+  const copy = commandCopy();
   let pending: Command | undefined;
   let busy = false;
   let generation = 0;
@@ -34,7 +36,7 @@ export function setupQuiz(api: API, explain: (error: unknown) => string) {
     el<HTMLInputElement>('quiz-reason').disabled = busy || !!pending;
   }
   function render(value: Status) {
-    status = value;
+    if (!validQuiz(value)) throw new Error('Invalid status');
     const ended = { time: 'time limit reached', quantity: 'quantity limit reached', manual: 'ended by staff', '': '' };
     text('quiz-state', value.active ? 'Active' : value.eventId ? `Ended · ${ended[value.endedBy] ?? value.endedBy}` : 'No event started');
     text('quiz-item', value.itemId ? `${value.itemId} · ${value.itemName} · ${value.rewardQuantity} unit(s) per correct answer` : '—');
@@ -42,6 +44,7 @@ export function setupQuiz(api: API, explain: (error: unknown) => string) {
     text('quiz-end', value.endsAt ? new Date(value.endsAt).toLocaleString('en-US') : '—');
     text('quiz-next', value.active && value.nextRoundAt ? new Date(value.nextRoundAt).toLocaleTimeString('en-US') : '—');
     text('quiz-asof', `Snapshot from ${new Date(value.asOf).toLocaleString('en-US')}${value.actor ? ` · started by ${value.actor}` : ''}. Use Check event to refresh.`);
+    status = value;
     buttons();
   }
   async function refresh() {
@@ -51,14 +54,13 @@ export function setupQuiz(api: API, explain: (error: unknown) => string) {
     try {
       const value = await api<Status>('/staff/events/quiz');
       if (current !== generation) return;
-      if (value.version !== 1 || value.epoch.length !== 32) throw new Error('Invalid event snapshot');
       render(value);
       if (!pending) text('quiz-message', 'State retrieved.');
     } catch (error) {
       if (current !== generation) return;
       status = undefined;
       text('quiz-state', 'Event data unavailable');
-      text('quiz-message', explain(error));
+      text('quiz-message', pending ? copy.retry : explain(error));
     } finally { if (current === generation) { busy = false; buttons(); } }
   }
   async function send() {
@@ -70,13 +72,14 @@ export function setupQuiz(api: API, explain: (error: unknown) => string) {
     try {
       const result = await api<Result>('/staff/events/quiz', 'POST', command);
       if (current !== generation) return;
-      if (result.operationId !== command.operationId || !messages[result.code]) throw new Error('Invalid event receipt');
-      pending = undefined;
+      checkReceipt(result, command.operationId, messages);
+      if (typeof result.replayed !== 'boolean') throw new Error('Invalid replay flag');
       render(result.status);
+      pending = undefined;
       text('quiz-message', `${messages[result.code]}${result.replayed ? ' Outcome recovered without repeating the operation.' : ''}`);
     } catch (error) {
       if (current !== generation) return;
-      text('quiz-message', `${explain(error)} Outcome not confirmed. Use the retry button, which keeps the same identifier; do not reload the page.`);
+      text('quiz-message', copy.retry);
     } finally { if (current === generation) { busy = false; buttons(); } }
   }
   function prepare(action: 'start' | 'stop') {

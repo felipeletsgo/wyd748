@@ -21,6 +21,7 @@ func criticalIncubationFixture(t *testing.T, failure error) (*World, *Player, *c
 	// reserves the egg. It is removed by the next eligible tick after commit.
 	pet := criticalSummonFixture(w, p)
 	pet.SummonKind, pet.Def.Equip.Rosto.Index = summonKindMount, criaPetFaceBase
+	w.registerMobSpatial(pet)
 	p.NextMountTick = w.now().Add(time.Hour)
 	return w, p, backend, queue, release
 }

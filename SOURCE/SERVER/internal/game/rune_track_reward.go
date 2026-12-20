@@ -56,6 +56,23 @@ func (w *World) deliverRuneTrackRewards(now time.Time) {
 	}
 }
 
+// Start the pickup window when players can first see the reward.
+func (w *World) publishRuneDrops(drops []*GroundItem) {
+	if len(drops) == 0 {
+		return
+	}
+	now := w.now()
+	for _, drop := range drops {
+		drop.criticalDrop = 0
+		drop.Expire = now.Add(groundItemLifetime)
+		if drop.OwnerUID != "" {
+			drop.ProtectedUntil = now.Add(groundItemProtection)
+		}
+		w.scheduleGroundItemExpiry(drop)
+		w.publishItemSpawn(drop)
+	}
+}
+
 func (w *World) deliverRuneTrackReward(p *Player, uid string, reward *runeTrackReward) {
 	before := accountStateSnapshot(p.Account)
 	proposal := accountStateSnapshot(p.Account)
@@ -114,14 +131,8 @@ func (w *World) deliverRuneTrackReward(p *Player, uid string, reward *runeTrackR
 		if accountCarryOrGoldChanged(before, proposal) {
 			w.closeTradeContext(p, "Rune Track reward")
 		}
-		for _, drop := range drops {
-			drop.criticalDrop = 0
-			drop.Expire = w.now().Add(groundItemLifetime)
-			drop.ProtectedUntil = w.now().Add(groundItemProtection)
-			w.scheduleGroundItemExpiry(drop)
-			w.publishItemSpawn(drop)
-		}
-		w.publishRuneReward(p, &before.Chars[p.CharSlot])
+		w.publishRuneDrops(drops)
+		w.publishRuneReward(p, &before.Chars[p.CharSlot], drops)
 	}
 	if w.criticalWrites == nil {
 		if err := w.saveAccountsAtomic(proposal); err != nil {
@@ -158,15 +169,45 @@ func (w *World) deliverRuneTrackReward(p *Player, uid string, reward *runeTrackR
 	}
 }
 
-func (w *World) publishRuneReward(p *Player, before *model.Char) {
+func (w *World) publishRuneReward(p *Player, before *model.Char, drops []*GroundItem) {
 	if !p.InWorld || p.Session == nil || p.Session.IsClosed() {
 		return
 	}
+	var ticket uint16
+	if w.uxmal != nil && w.uxmal.Uxmal != nil {
+		ticket = w.uxmal.Uxmal.TicketItem
+	}
+	ticketStored := false
 	for slot, item := range p.Char.Inv {
 		if item != before.Inv[slot] {
+			ticketStored = ticketStored || item.Index == ticket
 			p.Session.Send(wire.SendItem(p.ID, placeInv, byte(slot), item))
 		}
 	}
 	p.Session.Send(wire.UpdateEtc(p.ID, *p.Char))
-	p.Session.Send(wire.MessagePanel(w.msgFor(p, "_WG_Rune_Track_Completed_Rune_Received")))
+	runeFloor, ticketFloor := false, false
+	for _, drop := range drops {
+		if drop.OwnerUID != p.Char.UID {
+			continue
+		}
+		if drop.Item.Index == ticket {
+			ticketFloor = true
+		} else {
+			runeFloor = true
+		}
+	}
+	key := "_WG_Rune_Track_Completed_Rune_Received"
+	switch {
+	case runeFloor && ticketFloor:
+		key = "_WG_Rune_Both_Floor"
+	case ticketFloor:
+		key = "_WG_Rune_Ticket_Floor"
+	case runeFloor && ticketStored:
+		key = "_WG_Rune_Floor_Ticket_Stored"
+	case runeFloor:
+		key = "_WG_Rune_Floor"
+	case ticketStored:
+		key = "_WG_Rune_Both_Stored"
+	}
+	p.Session.Send(wire.MessagePanel(w.msgFor(p, key)))
 }

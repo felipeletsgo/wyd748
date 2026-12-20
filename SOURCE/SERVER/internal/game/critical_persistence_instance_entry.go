@@ -19,7 +19,12 @@ func (w *World) admitCriticalInstanceTicket(p *Player, slot byte, rule model.Vol
 	if err != nil && p != nil && p.Char != nil && p.Session != nil && !p.Session.IsClosed() && int(slot) < model.PlayerCarrySlots {
 		resyncUsedItem(p.Session, p, slot)
 		if !errors.Is(err, errCriticalPersistenceBusy) && !errors.Is(err, errCriticalPersistenceFull) {
-			p.Session.Send(wire.MessagePanel(w.trFor(p, err.Error())))
+			if w.messageCatalog().Covers(err.Error()) {
+				p.Session.Send(wire.MessagePanel(w.trFor(p, err.Error())))
+			} else {
+				log.Printf("[#%d] instance ticket refused: %.160s", p.Session.ID, err)
+				p.Session.Send(wire.MessagePanel(w.msgFor(p, "_WG_Instance_Ticket_Refused")))
+			}
 		}
 	}
 	return err == nil
@@ -30,8 +35,11 @@ func (w *World) queueCriticalInstanceTicket(p *Player, slot byte, rule model.Vol
 		playerCurHP(p.Char) == 0 || int(slot) >= model.PlayerCarrySlots || !bindCriticalPlayer(p).current(w) {
 		return errCriticalPersistenceIdentity
 	}
-	if w.criticalInstanceReserved() || w.criticalTradeReserved(p) {
-		return errCriticalPersistenceBusy
+	if w.criticalInstanceReserved() {
+		return instanceConflict.busy()
+	}
+	if conflict := w.criticalTradeConflict(p); conflict != noConflict {
+		return conflict.busy()
 	}
 	cfg := rule.Instance
 	if cfg == nil || strings.TrimSpace(cfg.ID) == "" || rule.Action != "instance_ticket" {
@@ -118,8 +126,8 @@ func (w *World) queueCriticalInstanceTicket(p *Player, slot byte, rule model.Vol
 			!bindCriticalPlayer(member).current(w) || !instanceAllowsEvolution(member.Char, cfg.AllowedEvolutions) {
 			return errors.New("A party member cannot enter this instance.")
 		}
-		if w.criticalTradeReserved(member) {
-			return errCriticalPersistenceBusy
+		if conflict := w.criticalTradeConflict(member); conflict != noConflict {
+			return conflict.busy()
 		}
 		if !w.itemInstanceExitGraceAllowsItem(member.ID, source.Index) {
 			return errors.New("Only the next Water Scroll can be used during the exit window.")
@@ -198,7 +206,7 @@ func (w *World) queueCriticalInstanceTicket(p *Player, slot byte, rule model.Vol
 		ignored[member] = struct{}{}
 	}
 	space := itemInstanceGameplaySpace(inst)
-	destinations, ok := w.planInstancePositionsIgnoringForInstance(members, stage.X, stage.Y, ignored, space)
+	destinations, ok := w.planInstancePositionsIgnoringForInstance(members, stage.X, stage.Y, ignored, space, stage)
 	if !ok {
 		return errors.New("The instance entrance is blocked.")
 	}
@@ -220,6 +228,10 @@ func (w *World) queueCriticalInstanceTicket(p *Player, slot byte, rule model.Vol
 		}
 		inst.MemberIDs = append(inst.MemberIDs, member.ID)
 		plan.proposed.setPlayerInstanceIndex(member.ID, runtimeID)
+	}
+	followers, ok := w.planRoomFollowers(members, destinations, stage, space, tiles, ignored)
+	if !ok {
+		return errors.New("The instance entrance is blocked.")
 	}
 	if changes[p] == nil {
 		return errCriticalPersistenceIdentity
@@ -291,10 +303,10 @@ func (w *World) queueCriticalInstanceTicket(p *Player, slot byte, rule model.Vol
 		}
 		live := w.itemInstances[runtimeID]
 		if newRoom {
-			// Roll only after acknowledgement, before the initial slate snapshot.
+			w.startPrivateClock(live, w.now())
 			w.rollMagicChamberRune(live, live.CurrentStage)
 		}
-		w.publishInstanceMemberRelocation(members)
+		w.publishPlannedRelocation(members, followers)
 		w.publishCriticalInstanceEntryStatus(live)
 		if !p.Session.IsClosed() {
 			resyncUsedItem(p.Session, p, slot)

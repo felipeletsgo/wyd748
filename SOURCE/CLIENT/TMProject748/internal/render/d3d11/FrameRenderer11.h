@@ -20,6 +20,7 @@
 
 class RenderDevice;
 class TMMesh;
+class TMSkinMesh;
 class CMesh;
 struct WydMATRIX;
 struct RDLNVERTEX2;
@@ -83,6 +84,7 @@ public:
     void AddTile(const RDLNVERTEX2 (&vertices)[4], int front, int back,
         textured_draw11::TerrainOverlay overlay, TextureManager& textures);
     void DrawGround(const WydMATRIX& worldView, const WydMaterial& material, const RenderDevice& reference);
+    static bool IsSceneryInView(const TMSkinMesh& skin, const RenderDevice& reference);
     static bool IsStaticObjectInView(const TMMesh& mesh, float x, float y, float z, float yaw,
         const RenderDevice& reference);
     void DrawStaticObject(TMMesh& mesh, float x, float y, float z, float yaw, const WydMaterial& material,

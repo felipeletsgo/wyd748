@@ -1,3 +1,4 @@
+import { checkReceipt, commandCopy, validBosses } from './command-status';
 import type { components } from '../lib/api.generated';
 type Status = components['schemas']['BossesStatus'];
 type Boss = components['schemas']['BossStatus'];
@@ -9,12 +10,13 @@ export function setupBosses(api: API, explain: (error: unknown) => string) {
   const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
   const text = (id: string, value: string) => { el(id).textContent = value; };
   let status: Status | undefined;
+  const copy = commandCopy();
   let pending: Command | undefined;
   let busy = false;
   let generation = 0;
   const messages: Record<string, string> = {
     ok: 'Boss summoned by the server.',
-    stale_boss: 'Boss state changed. Check it again before sending another operation.',
+    stale_boss: copy.conflict,
     boss_alive: 'The boss is already alive and was not duplicated.',
     unknown_boss: 'This boss is no longer in the loaded configuration.',
     spawn_failed: 'The server could not spawn the boss. The previous respawn cycle was preserved.',
@@ -60,19 +62,22 @@ export function setupBosses(api: API, explain: (error: unknown) => string) {
   }
 
   function render(value: Status) {
-    status = value;
+    if (!validBosses(value)) throw new Error('Invalid status');
     const body = el<HTMLTableSectionElement>('bosses-body');
-    body.replaceChildren();
+    const rows: HTMLTableRowElement[] = [];
     if (!value.bosses.length) {
       const row = document.createElement('tr');
       const cell = document.createElement('td');
       cell.className = 'empty'; cell.colSpan = 7; cell.textContent = 'No bosses configured.';
-      row.appendChild(cell); body.appendChild(row);
+      row.appendChild(cell); rows.push(row);
     }
     for (const boss of value.bosses) {
       const row = document.createElement('tr');
       appendCell(row, boss.name || boss.id, boss.id);
-      appendCell(row, boss.alive ? 'Alive' : 'Dead', boss.alive ? `Mob ${boss.mobId}${boss.phase ? ` · phase ${boss.phase}` : ''}` : `Revision ${boss.revision}`);
+      const details = [copy.revision + ' ' + boss.revision];
+      if (boss.alive) details.push('Mob ' + boss.mobId);
+      if (boss.alive && boss.phase) details.push('phase ' + boss.phase);
+      appendCell(row, boss.alive ? 'Alive' : 'Dead', details.join(' · '));
       appendCell(row, boss.alive ? `${boss.hp.toLocaleString('en-US')} / ${boss.maxHp.toLocaleString('en-US')}` : `0 / ${boss.maxHp.toLocaleString('en-US')}`);
       appendCell(row, boss.alive ? `${boss.x}, ${boss.y}` : '—');
       appendCell(row, `${boss.spawnX}, ${boss.spawnY}`);
@@ -82,9 +87,11 @@ export function setupBosses(api: API, explain: (error: unknown) => string) {
       button.type = 'button'; button.className = 'button subtle boss-summon';
       button.dataset.bossSummon = boss.id; button.textContent = boss.alive ? 'Already alive' : 'Summon boss';
       action.replaceChildren(button);
-      body.appendChild(row);
+      rows.push(row);
     }
+    body.replaceChildren(...rows);
     text('bosses-asof', `Snapshot from ${new Date(value.asOf).toLocaleString('en-US')}. State is not updated automatically.`);
+    status = value;
     setControls();
   }
 
@@ -95,13 +102,12 @@ export function setupBosses(api: API, explain: (error: unknown) => string) {
     try {
       const value = await api<Status>('/staff/bosses');
       if (current !== generation) return;
-      if (value.version !== 1 || value.epoch.length !== 32 || !Array.isArray(value.bosses)) throw new Error('Invalid bosses snapshot');
       render(value);
       if (!pending) text('bosses-message', 'Boss state retrieved.');
     } catch (error) {
       if (current !== generation) return;
       status = undefined;
-      text('bosses-message', explain(error));
+      text('bosses-message', pending ? copy.retry : explain(error));
     } finally { if (current === generation) { busy = false; setControls(); } }
   }
 
@@ -114,14 +120,14 @@ export function setupBosses(api: API, explain: (error: unknown) => string) {
     try {
       const result = await api<Result>('/staff/bosses', 'POST', command);
       if (current !== generation) return;
-      if (result.operationId !== command.operationId || !messages[result.code]) throw new Error('Invalid bosses receipt');
-      pending = undefined;
+      checkReceipt(result, command.operationId, messages);
+      if (typeof result.replayed !== 'boolean') throw new Error('Invalid replay flag');
       render(result.status);
+      pending = undefined;
       text('bosses-message', `${messages[result.code]}${result.replayed ? ' Outcome recovered without repeating the summon.' : ''}`);
-      if (result.code === 'stale_boss') void refresh();
     } catch (error) {
       if (current !== generation) return;
-      text('bosses-message', `${explain(error)} Outcome not confirmed. Use the retry button; it preserves the same identifier and does not duplicate the summon.`);
+      text('bosses-message', copy.retry);
     } finally { if (current === generation) { busy = false; setControls(); } }
   }
 

@@ -106,7 +106,7 @@ func TestIndexReportsUnresolvedReferences(t *testing.T) {
 	carry[0], carry[1], carry[11] = model.Item{Index: 400}, model.Item{Index: 9999}, model.Item{Index: 401}
 	npcs := []model.NPCDef{{Name: "Wolf", Tipo: model.TipoMonstro, Score: &model.Score{Level: 50}, Carry: carry},
 		{Name: "Pup", Tipo: model.TipoMonstro, Carry: []model.Item{{Index: 400}}},
-		{Name: "Seller", Vende: []model.Item{{Index: 400}}}}
+		{Name: "Seller", Score: &model.Score{Merchant: model.NativeShopMerchant}, Vende: []model.Item{{Index: 400}}}}
 	geners := []model.NPCGener{{Index: 3, Enabled: true, Leader: "Wolf", Follower: "Ghost"}, {Index: 4, Enabled: false, Leader: "Nobody", Follower: "Wolf"},
 		{Index: 5, Enabled: true, Leader: "Ghost", Follower: "Wolf"}, {Index: 6, Enabled: true, Leader: "Wolf", Follower: "Wolf"}}
 	var drops [model.MaxCarry]int

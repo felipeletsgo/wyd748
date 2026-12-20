@@ -3,6 +3,7 @@
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 
 namespace guild_name_748 {
@@ -15,13 +16,34 @@ public:
         names_.clear();
         std::string line;
         while (std::getline(input, line)) {
+            if (!line.empty() && line.back() == '\r')
+                line.pop_back();
             std::istringstream fields(line);
             int group = -1, channel = -1, guild = -1;
-            std::string name;
-            if (!(fields >> group >> channel >> guild >> name) || group < 0 || group >= 10
+            if (!(fields >> group >> channel >> guild) || group < 0 || group >= 10
                 || channel < 0 || channel >= 16 || guild <= 0 || guild >= 4096)
                 continue;
-            names_[Key(group, (channel << 12) | guild)] = name.substr(0, 11);
+            const auto nameStart = static_cast<std::size_t>(fields.tellg());
+            if (nameStart >= line.size())
+                continue;
+            constexpr std::string_view fullNameSeparator = "\t \t";
+            std::string name;
+            if (line.compare(nameStart, fullNameSeparator.size(), fullNameSeparator) == 0)
+            {
+                name = line.substr(nameStart + fullNameSeparator.size());
+                if (name.empty() || name.size() > 12 || name.front() == ' ' || name.back() == ' '
+                    || name.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 ")
+                        != std::string::npos)
+                    continue;
+            }
+            else
+            {
+                if (!(fields >> name))
+                    continue;
+                if (name.size() > 11)
+                    name.resize(11);
+            }
+            names_[Key(group, (channel << 12) | guild)] = name;
         }
     }
 

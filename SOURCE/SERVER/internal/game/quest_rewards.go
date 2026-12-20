@@ -172,8 +172,8 @@ func (w *World) planQuestPartyExperience(owner *Player, share uint32) ([]partyEx
 			&member.Account.Chars[member.CharSlot] != ch || member.PersistencePoisoned {
 			return nil, errCriticalPersistenceIdentity
 		}
-		if w.criticalTradeReserved(member) {
-			return nil, errCriticalPersistenceBusy
+		if conflict := w.criticalTradeConflict(member); conflict != noConflict {
+			return nil, conflict.busy()
 		}
 		seen[member.Account] = true
 		proposed := accountStateSnapshot(member.Account)

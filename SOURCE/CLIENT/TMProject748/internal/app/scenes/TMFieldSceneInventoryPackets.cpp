@@ -42,6 +42,8 @@ int TMFieldScene::OnPacketCNFDropItem(MSG_CNFDropItem* pMsg)
 		return 0;
 	if (pMsg->SourType < 0 || pMsg->SourType > 2)
 		return 0;
+	if (pMsg->SourType == 1 && m_nCoinMsgType == 6 && pMsg->SourPos == m_stCapsuleItem.SourPos)
+		SetInVisibleInputCoin();
 
 	SGridControlItem* pGridItem = nullptr;
 	if (pMsg->SourType == 0)
@@ -250,7 +252,11 @@ int TMFieldScene::OnPacketSwapItem(MSG_STANDARD* pStd)
 		!IsSwapPlacePosition(static_cast<unsigned char>(pSwapItem->DestType),
 			static_cast<unsigned char>(pSwapItem->DestPos)))
 		return 1;
-	// Equip slot 0 is the character face; it has no grid and is never a swap
+	if (m_nCoinMsgType == 6 &&
+        ((pSwapItem->SourType == kSwapPlaceCarry && pSwapItem->SourPos == m_stCapsuleItem.SourPos) ||
+         (pSwapItem->DestType == kSwapPlaceCarry && pSwapItem->DestPos == m_stCapsuleItem.SourPos)))
+        SetInVisibleInputCoin();
+    // Equip slot 0 is the character face; it has no grid and is never a swap
 	// endpoint. Ignore a confirmation that names it (A04-03).
 	if ((pSwapItem->SourType == kSwapPlaceEquip && pSwapItem->SourPos == 0) ||
 		(pSwapItem->DestType == kSwapPlaceEquip && pSwapItem->DestPos == 0))

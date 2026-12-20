@@ -47,8 +47,8 @@ func TestProductionCatalogIsCompleteAndFitsTheNotice(t *testing.T) {
 			t.Errorf("%s has no Portuguese text", key)
 			continue
 		}
-		// The native top notice and whisper text fields hold 94 bytes plus NUL.
-		if len(text) > 94 {
+		// The native top notice and whisper text fields hold 95 bytes plus NUL.
+		if len(text) > 95 {
 			t.Errorf("%s Portuguese text has %d bytes: %q", key, len(text), text)
 		}
 	}

@@ -496,12 +496,17 @@ func TestCriticalTradeActualDispatcherKeepsWorldResponsive(t *testing.T) {
 					t.Fatal("loop trade peer admission failed")
 				}
 				configureCriticalTrade(t, w, a, b, 0, 1, "both")
+				a.Trade.id, b.Trade.id = 1, 1
+				a.Trade.revision = 1
 				b.NextCPRecovery, b.NextRegen = w.now().Add(time.Hour), w.now().Add(time.Hour)
 				b.Trade.Checked = false
 				w.criticalWrites.queue.store = &criticalStateTestStore{&criticalBatchTestStore{w.criticalWrites.queue.store.(*criticalTestStore)}}
 			})
 			beforeA, beforeB := accountStateSnapshot(a.Account), accountStateSnapshot(b.Account)
-			request := criticalTradeRequest(b, a, 500, true, 62)
+			request := final3Decision(a.ID, tradeUpdate, 1)
+			copy(request[12:156], criticalTradeRequest(b, a, 500, true, 62)[12:])
+			binary.LittleEndian.PutUint16(request[6:8], b.ID)
+			binary.LittleEndian.PutUint32(request[168:], 1)
 			deliver := func(packet []byte) {
 				select {
 				case w.commands <- command{s: b.Session, pkt: packet}:
@@ -514,14 +519,15 @@ func TestCriticalTradeActualDispatcherKeepsWorldResponsive(t *testing.T) {
 			// These acknowledge the offered intention, not a successful transfer.
 			for _, p := range []*Player{a, b} {
 				packet, ok := p.Session.DequeuePacketForTest()
-				if !ok || !wire.Decrypt(packet) || wire.ParseHeader(packet).ID != p.ID {
+				if !ok || !wire.Decrypt(packet) {
 					t.Fatal("missing trade offer acknowledgement")
 				}
-				want := uint16(wire.OpTrade)
+				want, address := uint16(wire.OpTradeState), uint16(wire.SceneField)
 				if p == b {
-					want = wire.OpCNFTradeCheck
+					want, address = wire.OpCNFTradeCheck, p.ID
 				}
-				if wire.ParseHeader(packet).Type != want || p.Session.QueuedPacketsForTest() != 0 {
+				header := wire.ParseHeader(packet)
+				if header.Type != want || header.ID != address || p.Session.QueuedPacketsForTest() != 0 {
 					t.Fatal("trade published economic success before persistence")
 				}
 			}
@@ -562,8 +568,111 @@ func TestCriticalTradeActualDispatcherKeepsWorldResponsive(t *testing.T) {
 				if w.shuttingDown || len(queue.pending) != 0 || !reflect.DeepEqual(accountPersistenceSnapshots(b.Account, a.Account), proposal.accounts) {
 					t.Fatal("actual dispatcher lost either account or did not acknowledge the trade")
 				}
-				assertCriticalTradePublication(t, a)
-				assertCriticalTradePublication(t, b)
+				for _, p := range []*Player{a, b} {
+					packet := nextPacket(t, p)
+					if wire.ParseHeader(packet).Type != wire.OpTradeState || len(packet) != 772 ||
+						packet[157] != tradeEnd || binary.LittleEndian.Uint64(packet[160:]) != 1 {
+						t.Fatal("missing committed trade end state")
+					}
+					assertCriticalTradePublication(t, p)
+				}
+			}
+		})
+	}
+}
+
+func TestL6TradeOutsideOwner(t *testing.T) {
+	for _, mode := range []string{"heldOffer", "replacement", "settlement", "closeThenOffer", "peerCloseThenOffer"} {
+		t.Run(mode, func(t *testing.T) {
+			w, a, b, _, backend, q, release := criticalTradeFixture(t, 0, 0, "none")
+			w.criticalAccountContainment = true
+			a.Trade.id, b.Trade.id = 41, 41
+			beforeA, beforeB := accountStateSnapshot(a.Account), accountStateSnapshot(b.Account)
+			withdraw := mode == "closeThenOffer" || mode == "peerCloseThenOffer"
+			if !withdraw {
+				backend.failure = errors.New("lost acknowledgement")
+			}
+			if mode == "settlement" {
+				w.commitTrade(a, b)
+			} else {
+				if _, err := w.submitCriticalWrite(criticalWrite{accounts: []*model.Account{a.Account}}, []*Player{a}, func(criticalPersistenceResult) error { return nil }); err != nil {
+					t.Fatal(err)
+				}
+			}
+			awaitCriticalWrite(t, backend.entered)
+			if mode == "replacement" {
+				b.Trade.id = 42
+			}
+			if withdraw || mode == "heldOffer" {
+				first, second := a, b
+				if mode == "peerCloseThenOffer" {
+					first, second = b, a
+				}
+				send := func(from, to *Player, action byte, checked bool, slots ...int) {
+					pkt := final3Decision(to.ID, action, 41)
+					binary.LittleEndian.PutUint16(pkt[6:], from.ID)
+					if action == tradeUpdate {
+						gold := uint32(0)
+						if checked {
+							gold = from.Trade.Gold
+						}
+						copy(pkt[12:156], criticalTradeRequest(from, to, gold, checked, slots...)[12:])
+					}
+					w.handle(command{s: from.Session, pkt: pkt})
+				}
+				if mode == "heldOffer" {
+					send(first, second, tradeUpdate, false)
+				} else {
+					send(first, second, tradeEnd, false)
+				}
+				send(second, first, tradeUpdate, true, int(second.Trade.CarryPos[0]))
+				send(second, first, tradeUpdate, false)
+				if w.criticalDeferredCount != 3 {
+					t.Fatalf("held decisions %d", w.criticalDeferredCount)
+				}
+			}
+			release()
+			w.applyCriticalCompletion(awaitCriticalResult(t, q))
+			w.resumeCriticalDeferredCommands(8)
+			if !reflect.DeepEqual(beforeA, accountStateSnapshot(a.Account)) || !reflect.DeepEqual(beforeB, accountStateSnapshot(b.Account)) || len(backend.entered) != 0 {
+				t.Fatal("unexpected transfer")
+			}
+			if a.PersistencePoisoned == withdraw || b.PersistencePoisoned != (mode == "settlement") {
+				t.Fatal("wrong quarantine")
+			}
+			if mode == "replacement" || mode == "settlement" {
+				if b.Trade == nil || a.Trade == nil || mode == "replacement" && b.Trade.id != 42 {
+					t.Fatal("unrelated or reserved trade cleared")
+				}
+				return
+			}
+			if a.Trade != nil || b.Trade != nil || w.criticalDeferredCount != 0 {
+				t.Fatal("trade retained")
+			}
+			closes := 0
+			for packet, ok := b.Session.DequeuePacketForTest(); ok; packet, ok = b.Session.DequeuePacketForTest() {
+				if !wire.Decrypt(packet) {
+					t.Fatal("packet")
+				}
+				if wire.ParseHeader(packet).Type == wire.OpCloseTrade {
+					closes++
+				}
+			}
+			if closes != 1 {
+				t.Fatalf("close count %d", closes)
+			}
+			if mode == "heldOffer" {
+				backend.failure = nil
+				w.handle(command{s: b.Session})
+				final := awaitCriticalWrite(t, backend.entered)
+				if final.accounts[0].Name != beforeB.Name || final.accounts[0].Chars[b.CharSlot].Gold != beforeB.Chars[b.CharSlot].Gold || final.accounts[0].Chars[b.CharSlot].Inv != beforeB.Chars[b.CharSlot].Inv || final.accounts[0].Cargo != beforeB.Cargo {
+					t.Fatal("final account changed")
+				}
+				awaitReadyCriticalResults(t, q, 1)
+				w.processCriticalCompletions(1)
+				if w.players[b.Session] != nil || w.criticalDisconnects[b.Session] != nil || !w.criticalPlayerWriteReserved(a) || !w.claimAccountSession(gameNet.NewTestSession(99, 8), b.Account.Name) {
+					t.Fatal("outside session or fence")
+				}
 			}
 		})
 	}

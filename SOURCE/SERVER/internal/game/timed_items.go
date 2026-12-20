@@ -225,8 +225,8 @@ func (w *World) prepareTimedEquipmentForEnter(p *Player, now time.Time) error {
 	if w == nil || p == nil || p.Char == nil || p.Account == nil {
 		return nil
 	}
-	if w.criticalPlayerReserved(p) {
-		return errCriticalPersistenceBusy
+	if conflict := w.criticalPlayerConflict(p); conflict != noConflict {
+		return conflict.busy()
 	}
 	snapshot := snapshotTimedAccountItems(p.Account)
 	changed, err := w.planTimedEquipmentForEnter(p, now)
@@ -300,12 +300,26 @@ func timedMountDeadline(ch *model.Char) int64 {
 	return item.ExpiresUnix
 }
 
-func (w *World) trackTimedMount(p *Player) {
-	deadline := timedMountDeadline(p.Char)
-	if deadline != p.expiredMountDeadline {
-		p.expiredMountDeadline, p.expiredMountScore = 0, nil
+func nextEquipmentDeadline(ch *model.Char, after int64) int64 {
+	var next int64
+	for _, item := range ch.Equip {
+		if item.Index != 0 && item.PausedUnix == 0 && item.ExpiresUnix > after && (next == 0 || item.ExpiresUnix < next) {
+			next = item.ExpiresUnix
+		}
 	}
-	if deadline == 0 || deadline == p.expiredMountDeadline {
+	return next
+}
+
+func (w *World) trackTimedMount(p *Player) {
+	if p.expiredMountDeadline != timedMountDeadline(p.Char) {
+		p.expiredMountDeadline = 0
+	}
+	w.trackEquipmentAfter(p, w.now().Unix())
+}
+
+func (w *World) trackEquipmentAfter(p *Player, after int64) {
+	deadline := nextEquipmentDeadline(p.Char, after)
+	if deadline == 0 {
 		delete(w.mountDeadlines, p)
 		return
 	}
@@ -331,21 +345,26 @@ func (w *World) expireTimedMountBonuses(now time.Time) {
 			continue
 		}
 		delete(w.mountDeadlines, p)
-		if !p.InWorld || p.Char == nil || p.PersistencePoisoned || timedMountDeadline(p.Char) != deadline {
+		if !p.InWorld || p.Char == nil || p.PersistencePoisoned {
 			continue
 		}
-		w.applyDuePlayerMovement(p, time.Unix(deadline, 0))
-		p.expiredMountDeadline = deadline
+		mount := timedMountDeadline(p.Char)
+		mountDue := mount != 0 && mount <= now.Unix() && mount != p.expiredMountDeadline
+		if mountDue {
+			w.applyDuePlayerMovement(p, time.Unix(mount, 0))
+			p.expiredMountDeadline = mount
+		}
 		if w.criticalPlayerReserved(p) {
 			// Gameplay stays fenced. Publish a detached score while the pending
 			// write still owns the live account and its rejection checks.
 			projected := cloneCharacterState(p.Char)
 			w.recalcExtendedPlayer(&projected)
 			p.expiredMountScore = projected.RuntimeScore
+			w.trackEquipmentAfter(p, now.Unix())
 		} else {
 			w.recalcPlayer(p.Char)
 		}
-		if p.MovePublished {
+		if mountDue && p.MovePublished {
 			w.publishPlayerStop(p)
 			if p.Session != nil && !p.Session.IsClosed() {
 				p.Session.Send(wire.ActionRouteCorrection(p.ID, p.X, p.Y))
@@ -384,7 +403,7 @@ func (w *World) tickTimedItems(now time.Time) {
 		// Refresh the presentation-only remaining time without changing the UID
 		// or submitting an account write. Expiration keeps its durable path.
 		for slot, item := range p.Char.Equip {
-			if item.ExpiresUnix > now.Unix() && item.PausedUnix == 0 {
+			if item.HasRelativeExpiryDisplay() && item.ExpiresUnix > now.Unix() && item.PausedUnix == 0 {
 				p.Session.Send(wire.SendItem(p.ID, placeEquip, byte(slot), item))
 			}
 		}

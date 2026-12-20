@@ -14,14 +14,15 @@ import (
 
 type criticalHeldGamblePostgresStore struct{ *criticalHeldPostgresStore }
 
-func (s *criticalHeldGamblePostgresStore) SaveCriticalInstanceState(state *model.InstanceStateSnapshot, accounts ...*model.Account) error {
+func (s *criticalHeldGamblePostgresStore) SaveCriticalInstanceRows(state *model.InstanceStateSnapshot,
+	keys []store.InstanceParticipant, accounts ...*model.Account) error {
 	s.attempts++
-	s.entered <- criticalWrite{accounts: accountStateSnapshotsForTest(accounts), instances: state}
+	s.entered <- criticalWrite{accounts: accountStateSnapshotsForTest(accounts), instances: state, instanceKeys: keys}
 	<-s.release
 	if s.attempts == 1 && s.foreign.Index != 0 {
 		accounts[0].Chars[0].Inv[0] = s.foreign
 	}
-	return s.PostgresStore.SaveCriticalInstanceState(state, accounts...)
+	return s.PostgresStore.SaveCriticalInstanceRows(state, keys, accounts...)
 }
 
 func TestCriticalGamblePostgresCommitAndRejection(t *testing.T) {
@@ -95,6 +96,10 @@ func TestCriticalGamblePostgresCommitAndRejection(t *testing.T) {
 			}
 			w.handle(command{s: p.Session, pkt: criticalGambleRequest(p, bet)})
 			proposal := awaitCriticalWrite(t, backend.entered)
+			wantKeys := []store.InstanceParticipant{{Channel: w.instanceRowChannel()}}
+			if !reflect.DeepEqual(proposal.instanceKeys, wantKeys) {
+				t.Fatalf("Gamble write must select the channel row: got=%v want=%v", proposal.instanceKeys, wantKeys)
+			}
 			if mode == "loss" && (proposal.accounts[0].Chars[0].Gold != 1_000_000 ||
 				proposal.instances.GambleJackpot != 100_100) {
 				t.Fatal("million-gold loss must debit the full wager and add 100,000 to the jackpot")
@@ -137,5 +142,52 @@ func TestCriticalGamblePostgresCommitAndRejection(t *testing.T) {
 				t.Fatal("production Gamble did not settle one atomic account/pool proposal")
 			}
 		})
+	}
+}
+
+func TestL6GamblePoolsBeforeAckPostgres(t *testing.T) {
+	st := final3Database(t)
+	w, p, _ := handlerTestWorld(t)
+	w.clock = newFakeClock(time.Unix(120, 0))
+	stops := findGambleStops(t, func(r [5]byte) bool { return gamblePrize(1000, r) == 0 })
+	configureCriticalGamble(w, p, stops)
+	p.Account.Name, p.Char.Name = "lot6reel", "Lot6Reel"
+	w.unindexPlayerCharacter(p)
+	p.Char.UID = ""
+	if err := st.CreateAccount(p.Account); err != nil {
+		t.Fatal(err)
+	}
+	w.indexPlayerCharacter(p)
+	claimCriticalTestPlayers(t, w, p)
+	if err := st.SaveCriticalInstanceState(w.instanceStateSnapshot()); err != nil {
+		t.Fatal(err)
+	}
+	q := newCriticalTestQueue(t, st, 1, 2)
+	w.criticalWrites = newCriticalPersistenceOwner(q)
+	for _, kind := range []uint32{2, 1} {
+		oldGold, jack, pool := p.Char.Gold, w.gambleJackpot, w.gamblePool
+		bet := kind * 3000
+		pkt := criticalGambleRequest(p, bet)
+		pkt[12] = byte(kind)
+		w.handle(command{s: p.Session, pkt: pkt})
+		if len(q.pending) != 1 {
+			t.Fatal("no pending wager")
+		}
+		result := awaitCriticalResult(t, q)
+		if result.err != nil {
+			t.Fatal(result.err)
+		}
+		acc, err := st.LoadAccount(p.Account.Name)
+		if err != nil || acc.Chars[0].Gold != oldGold-bet || p.Char.Gold != oldGold {
+			t.Fatalf("gold before World acknowledgement %v", err)
+		}
+		state, err := st.LoadInstanceState()
+		if err != nil || state.GambleJackpot != jack+bet/10 || state.GamblePool != pool+uint64(bet/100)*3 || w.gambleJackpot != jack || w.gamblePool != pool {
+			t.Fatalf("pool before acknowledgement %v", err)
+		}
+		w.applyCriticalCompletion(result)
+		if p.Char.Gold != acc.Chars[0].Gold || w.gamblePool != state.GamblePool || w.gambleJackpot != state.GambleJackpot || len(q.pending) != 0 || p.pendingGamble {
+			t.Fatal("publication mismatch")
+		}
 	}
 }

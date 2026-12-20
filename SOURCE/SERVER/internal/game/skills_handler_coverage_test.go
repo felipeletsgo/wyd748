@@ -166,6 +166,7 @@ func TestSkillAttackBlessRevivalRematerializesDeadPartyMember(t *testing.T) {
 	applyScore(target.Char)
 	target.Char.Equip[mountSlot] = model.Item{Index: model.MountBabyBase}
 	target.Char.Equip[mountSlot].SetMountHP(81)
+	w.showPlayerTo(caster, target)
 	w.syncCriaPet(target)
 	hatchling := w.findCriaPet(target.ID)
 	if hatchling == nil || !target.hasVisible(hatchling.ID) || !caster.hasVisible(hatchling.ID) {

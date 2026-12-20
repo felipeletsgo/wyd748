@@ -433,3 +433,91 @@ func TestCriticalGuildJoinActualWorldLoopProgress(t *testing.T) {
 		})
 	}
 }
+
+func TestL6CommonRecruitPriceAndAcknowledgement(t *testing.T) {
+	for _, mode := range []string{"below", "exact", "above", "rejected", "unknown"} {
+		t.Run(mode, func(t *testing.T) {
+			f := criticalGuildJoinFixture(t, false)
+			amount := guildInviteCost
+			switch mode {
+			case "below":
+				amount--
+			case "above":
+				amount++
+			case "rejected":
+				f.base.failure = criticalCertifiedRejection(t)
+			case "unknown":
+				f.base.failure = errors.New("missing recruitment acknowledgement")
+			}
+			f.actor.Char.Gold = amount
+			req := inboundPacket(wire.OpRecruitFee, 24)
+			binary.LittleEndian.PutUint16(req[6:], f.actor.ID)
+			req[12] = 1
+			binary.LittleEndian.PutUint16(req[14:], f.target.ID)
+			binary.LittleEndian.PutUint32(req[16:], 17)
+			for _, i := range []int{12, 13, 16, 20} {
+				bad := append([]byte(nil), req...)
+				bad[i] ^= 1
+				if i == 16 {
+					bad[i] = 0
+				}
+				f.w.onRecruitFee(f.actor.Session, bad)
+			}
+			if f.actor.Session.QueuedPacketsForTest() != 0 {
+				t.Fatal("invalid quote accepted")
+			}
+			f.w.handle(command{s: f.actor.Session, pkt: req})
+			if f.actor.Session.QueuedPacketsForTest() != 0 {
+				t.Fatal("quote disclosed a target outside the actor's view")
+			}
+			f.actor.show(f.target.ID)
+			f.w.handle(command{s: f.actor.Session, pkt: req})
+			quote, ok := f.actor.Session.DequeuePacketForTest()
+			if !ok || !wire.Decrypt(quote) || len(quote) != 24 || wire.ParseHeader(quote).Type != wire.OpRecruitFee ||
+				!reflect.DeepEqual(req[12:20], quote[12:20]) || binary.LittleEndian.Uint32(quote[20:]) != 4000000 {
+				t.Fatal("incorrect common fee")
+			}
+			f.request()
+			if mode == "below" {
+				f.release()
+				if len(f.q.pending) != 0 || f.actor.Char.Gold != amount || f.target.Char.GuildID != 0 {
+					t.Fatal("underfunded recruitment")
+				}
+				return
+			}
+			awaitCriticalWrite(t, f.base.entered)
+			f.request()
+			pending := f.actor.Char.Gold == amount && f.target.Char.GuildID == 0
+			f.release()
+			f.w.applyCriticalCompletion(awaitCriticalResult(t, f.q))
+			if !pending || len(f.base.entered) != 0 {
+				t.Fatal("early or repeated settlement")
+			}
+			if mode == "unknown" || mode == "rejected" {
+				if f.actor.Char.Gold != amount || f.target.Char.GuildID != 0 || f.actor.PersistencePoisoned != (mode == "unknown") || f.target.PersistencePoisoned != (mode == "unknown") {
+					t.Fatal("incorrect rollback or quarantine")
+				}
+			} else if f.actor.Char.Gold != amount-guildInviteCost || f.target.Char.GuildID == 0 {
+				t.Fatal("wrong debit")
+			}
+		})
+	}
+}
+
+func TestL6FreePromotionAfterCommonRecruitment(t *testing.T) {
+	f := criticalGuildJoinFixture(t, false)
+	f.actor.Char.Gold = guildInviteCost
+	f.request()
+	awaitCriticalWrite(t, f.base.entered)
+	f.release()
+	f.w.applyCriticalCompletion(awaitCriticalResult(t, f.q))
+	if f.actor.Char.Gold != 0 || f.target.Char.GuildRank != model.GuildRankMember {
+		t.Fatal("common setup")
+	}
+	f.w.guildCommandSubLeader(f.actor.Session, f.actor, f.target.Char.Name)
+	awaitCriticalWrite(t, f.base.entered)
+	f.w.applyCriticalCompletion(awaitCriticalResult(t, f.q))
+	if f.actor.Char.Gold != 0 || f.target.Char.GuildRank == model.GuildRankMember || f.target.Char.GuildID == 0 {
+		t.Fatal("free promotion failed")
+	}
+}

@@ -437,10 +437,9 @@ label placement. Hiding an actor hides the controls that exist.
   `OpenNativeServerPanel` ports the opener, and `InitializeCompatFieldScene`
   ports the native init from `FUN_00435b13` (channel width 140, header caps
   -392..-394, list body -396 of height 191, centering, hidden panel and list
-  with the scene as listener). A row is refused above 699 users, as in the
-  native 0x3001 handler (the TMProject used the 7.69 limit of 500). The Go
-  server answers the resulting `srv` request with "Channel switching is
-  unavailable on this server." until a channel coordinator exists.
+  with the scene as listener). The native 699-user threshold is historical.
+  CLI-01 uses the [listener capacity contract](../server/public-launch.md) in both lists.
+  Transfer selection checks freshness again on click. The server decides admission.
 
   Single-public-group correction (2026-10-16, `MODERNIZACAO_COMPATIVEL`):
   the local `sn.bin` names public group 0 and hidden featured group 1, while

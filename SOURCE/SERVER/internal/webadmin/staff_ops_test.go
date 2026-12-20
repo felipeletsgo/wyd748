@@ -14,6 +14,7 @@ import (
 )
 
 type testStaffOps struct {
+	activeBefore        int64
 	sanctions           []control.SanctionCommand
 	revoked             []int64
 	canceled            []int64
@@ -33,14 +34,15 @@ type testStaffOps struct {
 	shutdownCommandErr  error
 }
 
-func (f *testStaffOps) AccountSanctions(_ context.Context, account string) (control.SanctionsView, error) {
+func (f *testStaffOps) AccountSanctions(_ context.Context, account string, before int64) (control.SanctionsView, error) {
+	f.activeBefore = before
 	if f.accountSanctionsErr != nil {
 		return control.SanctionsView{}, f.accountSanctionsErr
 	}
 	if account == "missing" {
 		return control.SanctionsView{}, control.ErrUnknownAccount
 	}
-	return control.SanctionsView{Version: 1, Account: account, Sanctions: []control.Sanction{}}, nil
+	return control.SanctionsView{Version: 1, Account: account, Active: []control.Sanction{}, Sanctions: []control.Sanction{}}, nil
 }
 
 func (f *testStaffOps) ApplySanction(_ context.Context, actor string, cmd control.SanctionCommand, authorize func() bool) (control.SanctionResult, error) {
@@ -471,5 +473,52 @@ func TestAuditRetentionPrunesInBoundedBatches(t *testing.T) {
 	store.pruneErr = context.DeadlineExceeded
 	if _, more := h.pruneAudit(context.Background()); more {
 		t.Fatal("a failing prune must wait for the next daily run")
+	}
+}
+
+func TestL12RevisionTransport(t *testing.T) {
+	h, _, backend := staffOpsHandler(t, control.ShutdownCapability)
+	cookie, session, _ := loginTest(t, h)
+	post := func(c control.ShutdownCommand, code int) {
+		t.Helper()
+		r := request(h, "POST", "/api/v1/staff/server/shutdown", jsonBody(c), cookie, session.CSRF)
+		if r.Code != code {
+			t.Fatal(c.Action, r.Code, r.Body.String())
+		}
+	}
+	for _, action := range []string{"cancel", "reschedule"} {
+		c := control.ShutdownCommand{Version: 1, OperationID: "maintenance-http-" + action, Action: action, Reason: "Test revision transport"}
+		if action == "reschedule" {
+			c.Mode = "shutdown"
+			c.DelaySeconds = 600
+		}
+		post(c, 400)
+		c.ExpectedRevision = -1
+		post(c, 400)
+		c.ExpectedRevision = 1790000000000000003
+		post(c, 200)
+		if backend.shutdowns[len(backend.shutdowns)-1].ExpectedRevision != c.ExpectedRevision {
+			t.Fatal("revision lost precision")
+		}
+	}
+	if len(backend.shutdowns) != 2 {
+		t.Fatal("invalid command reached service")
+	}
+}
+
+func TestStaffActiveCursorHTTP(t *testing.T) {
+	h, _, f := staffOpsHandler(t, control.MuteCapability)
+	cookie, _, _ := loginTest(t, h)
+	path := "/api/v1/staff/accounts/player/sanctions?activeBefore="
+	for _, bad := range []string{"", "0", "-3", "01", "x", "5&activeBefore=4"} {
+		if r := request(h, "GET", path+bad, "", cookie, ""); r.Code != 400 {
+			t.Fatal(bad, r.Code)
+		}
+	}
+	if r := request(h, "GET", path+"55", "", cookie, ""); r.Code != 200 || f.activeBefore != 55 || !strings.Contains(r.Body.String(), `"active":[]`) {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	if r := request(h, "GET", path+"55", "", nil, ""); r.Code != 401 {
+		t.Fatal(r.Code)
 	}
 }

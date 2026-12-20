@@ -23,7 +23,7 @@ struct State
     double windowStartMs = 0.0;
     double lastFrameMs = -1.0;
     double lastCpuMs = -1.0;
-    double lastCpuWallMs = 0.0;
+    double windowCpuMs = -1.0;
     Interval interval;
     std::unordered_set<std::string> missingAssets;
 };
@@ -60,7 +60,6 @@ void Initialize(State& state)
     QueryPerformanceFrequency(&frequency);
     state.frequencyMs = static_cast<double>(frequency.QuadPart) / 1000.0;
     state.startMs = QueryMs(state);
-    state.windowStartMs = state.startMs;
     std::fputs(CsvHeader(), state.file);
     std::fflush(state.file);
     char recordFrames[2]{};
@@ -68,7 +67,7 @@ void Initialize(State& state)
     {
         target += ".frames.csv";
         if (fopen_s(&state.frameFile, target.c_str(), "w") == 0 && state.frameFile)
-            std::fputs("qpc_ms,frame_ms\n", state.frameFile);
+            std::fputs("qpc_ms,frame_ms,cap_fps,budget_ms\n", state.frameFile);
     }
     state.enabled = true;
 }
@@ -162,34 +161,11 @@ void OnEmission(Emitter emitter)
     if (Enabled()) ++GetState().interval.emissions[static_cast<int>(emitter)];
 }
 
-bool EndFrame()
-{
-    if (!Enabled())
-        return false;
-    State& state = GetState();
-    const double now = QueryMs(state);
-    if (state.lastFrameMs >= 0.0)
-    {
-        const double frame = now - state.lastFrameMs;
-        auto& in = state.interval;
-        ++in.frames;
-        in.frameMs += frame;
-        if (frame > in.maxFrameMs)
-            in.maxFrameMs = frame;
-        if (frame > kHitchMs)
-            ++in.hitches;
-        if (state.frameFile)
-            std::fprintf(state.frameFile, "%.3f,%.3f\n", now, frame);
-    }
-    state.lastFrameMs = now;
-    return now - state.windowStartMs >= 1000.0;
-}
-
 double ProcessCpuMs()
 {
     FILETIME created{}, exited{}, kernel{}, user{};
     if (!GetProcessTimes(GetCurrentProcess(), &created, &exited, &kernel, &user))
-        return 0.0;
+        return -1.0;
     const auto toMs = [](const FILETIME& time) {
         ULARGE_INTEGER value{};
         value.LowPart = time.dwLowDateTime;
@@ -197,6 +173,42 @@ double ProcessCpuMs()
         return static_cast<double>(value.QuadPart) / 10000.0;
     };
     return toMs(kernel) + toMs(user);
+}
+
+bool EndFrame(int capFps, int waitingCapFps, double elapsedMs)
+{
+    if (!Enabled())
+        return false;
+    State& state = GetState();
+    const double now = QueryMs(state);
+    auto& in = state.interval;
+    if (state.lastFrameMs < 0.0)
+    {
+        // The first boundary has no preceding interval or CPU delta.
+        state.windowStartMs = state.lastFrameMs = now;
+        state.lastCpuMs = ProcessCpuMs();
+        char row[512]{};
+        FormatRow(row, sizeof(row), (now - state.startMs) / 1000.0, 0.0, in, Snapshot{});
+        std::fprintf(state.file, "#startup_ms,%.3f\n#startup_counters,%s", now - state.startMs, row);
+        std::fflush(state.file);
+        in = Interval{};
+        return false;
+    }
+    const double budgetMs = FrameBudgetMs(capFps, waitingCapFps, elapsedMs);
+    const double frame = now - state.lastFrameMs;
+    state.lastFrameMs = now;
+    ++in.frames;
+    in.frameMs += frame;
+    if (frame > in.maxFrameMs)
+        in.maxFrameMs = frame;
+    if (frame > budgetMs + kHitchMs)
+        ++in.hitches;
+    if (state.frameFile)
+        std::fprintf(state.frameFile, "%.3f,%.3f,%d,%.3f\n", now, frame, capFps, budgetMs);
+    if (now - state.windowStartMs < 1000.0)
+        return false;
+    state.windowCpuMs = ProcessCpuMs();
+    return true;
 }
 
 void FillProcess(Snapshot& snapshot, void* window)
@@ -212,12 +224,9 @@ void FillProcess(Snapshot& snapshot, void* window)
     if (GetProcessMemoryInfo(GetCurrentProcess(), &memory, sizeof(memory)))
         snapshot.workingSetMb = static_cast<double>(memory.WorkingSetSize) / (1024.0 * 1024.0);
 
-    const double cpu = ProcessCpuMs();
-    const double wall = QueryMs(state);
-    if (state.lastCpuMs >= 0.0 && wall > state.lastCpuWallMs)
-        snapshot.cpuPercent = 100.0 * (cpu - state.lastCpuMs) / (wall - state.lastCpuWallMs);
-    state.lastCpuMs = cpu;
-    state.lastCpuWallMs = wall;
+    const double wall = state.lastFrameMs - state.windowStartMs;
+    if (state.lastCpuMs >= 0.0 && state.windowCpuMs >= state.lastCpuMs && wall > 0.0)
+        snapshot.cpuPercent = 100.0 * (state.windowCpuMs - state.lastCpuMs) / wall;
 }
 
 void WriteSample(const Snapshot& snapshot)
@@ -225,7 +234,7 @@ void WriteSample(const Snapshot& snapshot)
     if (!Enabled())
         return;
     State& state = GetState();
-    const double now = QueryMs(state);
+    const double now = state.lastFrameMs;
     char row[512]{};
     const int length = FormatRow(row, sizeof(row), (now - state.startMs) / 1000.0,
         (now - state.windowStartMs) / 1000.0, state.interval, snapshot);
@@ -238,6 +247,7 @@ void WriteSample(const Snapshot& snapshot)
         std::fflush(state.frameFile);
     state.interval = Interval{};
     state.windowStartMs = now;
+    state.lastCpuMs = state.windowCpuMs;
 }
 
 } // namespace perf_trace

@@ -60,6 +60,8 @@ public:
 	WydVECTOR3 m_vPosition;
 	WydVECTOR3 m_vAngle;
 	WydVECTOR3 m_vScale;
+	// Largest absolute coordinate of any attached part, before instance scale.
+	float m_partExtent{};
 	int m_bBaseMat;
 	WydMATRIX m_BaseMatrix;
 	WydMATRIX m_OutMatrix;

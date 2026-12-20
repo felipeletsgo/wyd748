@@ -16,7 +16,7 @@ func configureCriticalSkillCraft(w *World, p *Player, artisan string, roll int) 
 	configureCriticalInventory(p, 7, 0)
 	p.Char.Inv[7] = model.Item{}
 	p.Char.Class = 3
-	p.Char.LearnedSkill = 1<<(83-72) | 1<<(84-72)
+	p.Char.LearnedSkill = 1 << (84 - 72)
 	p.Char.SecondaryLearnedSkill = 0x10
 	p.Char.Score = testScore(model.Score{MaxHP: 100, CurHP: 100, Mastery: [4]uint32{0, 0, 20, 0}})
 	// Live players already have effective scores. Exercise the runtime mastery,
@@ -26,16 +26,8 @@ func configureCriticalSkillCraft(w *World, p *Player, artisan string, roll int) 
 	p.Char.RuntimeScore = &runtimeScore
 	p.Char.Gold = 12345
 	req := combineRequest{Pos: [combineSlots]int8{62, 0, 1, 2, 3, 4, 5, 6}}
-	if artisan == "Extracao" {
-		w.items = map[uint16]model.ItemDef{500: {Index: 500, Pos: 4,
-			StaticEffects:      []model.StaticEffect{{Name: "EF_ITEMLEVEL", Value: 2}, {Name: "EF_DAMAGE", Value: 10}},
-			DynamicEffectNames: map[byte]string{2: "EF_DAMAGE"}}}
-		req.Items[0] = model.Item{Index: 500, Eff: [6]byte{0, 0, 2, 5, 2, 6}}
-		req.Items[1] = model.Item{Index: extracaoCatalyst, Eff: [6]byte{effectAmount, 5}}
-	} else {
-		for i, index := range []uint16{413, 2441, 2442, 900} {
-			req.Items[i] = model.Item{Index: index}
-		}
+	for i, index := range []uint16{413, 2441, 2442, 900} {
+		req.Items[i] = model.Item{Index: index}
 	}
 	for i := range req.Items {
 		if req.Items[i].Index == 0 {
@@ -51,23 +43,12 @@ func configureCriticalSkillCraft(w *World, p *Player, artisan string, roll int) 
 }
 
 func criticalSkillCraftRequest(p *Player, req combineRequest, artisan string) []byte {
-	if artisan == "Extracao" {
-		packet := inboundPacket(wire.OpCombineExtracao, 20)
-		binary.LittleEndian.PutUint16(packet[6:8], p.ID)
-		binary.LittleEndian.PutUint32(packet[16:20], uint32(req.Pos[0]))
-		return packet
-	}
 	packet := criticalTinyRequest(p.ID, req)
 	binary.LittleEndian.PutUint16(packet[4:6], wire.OpCombineAlquimia)
 	return packet
 }
 
 func invokeCriticalSkillCraft(w *World, p *Player, artisan string, packet []byte) {
-	if artisan == "Extracao" {
-		// Exercise the dormant recipe directly. The 7.48 dispatcher ignores it.
-		w.onCombineExtracao(p.Session, packet)
-		return
-	}
 	w.handle(command{s: p.Session, pkt: packet})
 }
 
@@ -92,23 +73,12 @@ func criticalSkillCraftExpected(p *Player, req combineRequest, artisan string, r
 	want := accountStateSnapshot(p.Account)
 	ch := &want.Chars[p.CharSlot]
 	result := percentRoll{Roll: roll, Chance: 40, Success: roll <= 40}
-	positions := []int{0, 62}
-	if artisan == "Extracao" {
-		result.Success = roll < 40
-		ch.Inv[0], ch.Inv[62] = model.Item{}, model.Item{}
-		if result.Success {
-			item := req.Items[0]
-			item.Index, item.Eff = 3022, [6]byte{effectItemLevel, 2, 2, 15, 2, 16}
-			ch.Inv[62] = item
-		}
-	} else {
-		positions = []int{0, 1, 2, 62}
-		for _, pos := range positions {
-			ch.Inv[pos] = model.Item{}
-		}
-		if result.Success {
-			ch.Inv[62] = model.Item{Index: 3200, UID: req.Items[0].UID, Eff: [6]byte{effectAmount, 5}}
-		}
+	positions := []int{0, 1, 2, 62}
+	for _, pos := range positions {
+		ch.Inv[pos] = model.Item{}
+	}
+	if result.Success {
+		ch.Inv[62] = model.Item{Index: 3200, UID: req.Items[0].UID, Eff: [6]byte{effectAmount, 5}}
 	}
 	code := uint32(2)
 	if result.Success {
@@ -119,23 +89,12 @@ func criticalSkillCraftExpected(p *Player, req combineRequest, artisan string, r
 
 func assertCriticalSkillCraftPublication(t *testing.T, p *Player, artisan string, positions []int, roll percentRoll, code uint32, trade bool) {
 	t.Helper()
-	if artisan != "Extracao" {
-		assertCriticalTinyPublication(t, p, positions, roll, code, trade)
-		return
-	}
-	if trade {
-		assertCriticalPickupPacket(t, p, wire.CloseTrade(p.ID))
-	}
-	for _, pos := range positions {
-		assertCriticalPickupPacket(t, p, wire.SendItem(p.ID, placeInv, byte(pos), p.Char.Inv[pos]))
-	}
-	if p.Session.QueuedPacketsForTest() != 0 {
-		t.Fatal("extraction published a text, result, or other extra response")
-	}
+	assertCriticalTinyPublication(t, p, positions, roll, code, trade)
 }
 
 func TestCriticalSkillCraftDetachedBoundaryReplayAndTrade(t *testing.T) {
-	for _, artisan := range []string{"Extracao", "Alquimia"} {
+	{
+		const artisan = "Alquimia"
 		for _, roll := range []int{39, 40, 41} {
 			for _, trade := range []bool{false, true} {
 				for slot := range 4 {
@@ -171,12 +130,8 @@ func TestCriticalSkillCraftDetachedBoundaryReplayAndTrade(t *testing.T) {
 								release()
 								awaitReadyCriticalResults(t, queue, 1)
 							}
-							if artisan == "Extracao" {
-								w.onCombineExtracao(p.Session, request)
-							} else {
-								w.handle(command{s: p.Session, pkt: request})
-								w.onCombineAlquimia(p.Session, request)
-							}
+							w.handle(command{s: p.Session, pkt: request})
+							w.onCombineAlquimia(p.Session, request)
 							if peer != nil {
 								w.cancelTrade(peer, "test held skill write")
 								w.tickTrades(w.now().Add(time.Hour))
@@ -220,7 +175,8 @@ func TestCriticalSkillCraftDetachedBoundaryReplayAndTrade(t *testing.T) {
 }
 
 func TestCriticalSkillCraftUnknownAndStaleInputsRetainOwnership(t *testing.T) {
-	for _, artisan := range []string{"Extracao", "Alquimia"} {
+	{
+		const artisan = "Alquimia"
 		for _, mode := range []string{"unknown", "panic", "mastery", "secondary-skill", "class", "inventory", "trade"} {
 			t.Run(artisan+"/"+mode, func(t *testing.T) {
 				w, p, fallback, backend, queue, req, _, release := criticalSkillCraftFixture(t, artisan, 39)
@@ -341,7 +297,8 @@ func TestCriticalSkillCraftActualDispatcherKeepsWorldResponsive(t *testing.T) {
 }
 
 func TestCriticalSkillCraftAdmissionRejectsWithoutInlineFallback(t *testing.T) {
-	for _, artisan := range []string{"Extracao", "Alquimia"} {
+	{
+		const artisan = "Alquimia"
 		for _, reason := range []string{"unlearned", "dead", "shop", "poisoned", "missing-ingredient", "invalid-position", "unsupported-batch", "closed-admission"} {
 			t.Run(artisan+"/"+reason, func(t *testing.T) {
 				w, p, fallback, backend, queue, req, _, _ := criticalSkillCraftFixture(t, artisan, 39)
@@ -432,7 +389,8 @@ func TestCriticalSkillCraftAllAlchemyRecipesAndSecondarySkill(t *testing.T) {
 }
 
 func TestCriticalSkillCraftDisconnectPersistsCommittedState(t *testing.T) {
-	for _, artisan := range []string{"Extracao", "Alquimia"} {
+	{
+		const artisan = "Alquimia"
 		for _, closing := range []string{"owner", "peer", "both"} {
 			t.Run(artisan+"/"+closing, func(t *testing.T) {
 				w, p, fallback, backend, queue, req, _, release := criticalSkillCraftFixture(t, artisan, 39)

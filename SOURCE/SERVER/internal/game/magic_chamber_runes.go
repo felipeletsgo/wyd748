@@ -82,6 +82,10 @@ func (w *World) rollMagicChamberRune(inst *ItemInstance, stage int) {
 	}
 	run.Runes[stage] = w.rollRuneColor(inst)
 	w.magicChamberRunes[key] = run
+	w.publishMagicChamberSlates(inst)
+}
+
+func (w *World) publishMagicChamberSlates(inst *ItemInstance) {
 	for _, id := range inst.MemberIDs {
 		p := w.playersByID[id]
 		if p == nil || p.Session == nil || p.Session.IsClosed() {
@@ -91,7 +95,7 @@ func (w *World) rollMagicChamberRune(inst *ItemInstance, stage int) {
 			if _, slate := runeSlateCell(g.X, g.Y); !slate || !g.Permanent || !p.hasVisible(g.ID) {
 				continue
 			}
-			p.Session.Send(wire.RemoveItem(uint32(g.ID)))
+			p.Session.SendTransition(wire.RemoveItem(uint32(g.ID)))
 			p.Session.Send(w.groundItemCreatePacketFor(p, g))
 		}
 	}
@@ -100,6 +104,10 @@ func (w *World) rollMagicChamberRune(inst *ItemInstance, stage int) {
 // groundItemCreatePacketFor is groundItemCreatePacket as seen by one player:
 // a Magic Chamber member sees the runes of their own run on the slates.
 func (w *World) groundItemCreatePacketFor(p *Player, g *GroundItem) []byte {
+	return w.groundItemCreatePacketInSpace(w.gameplaySpaceForPlayer(p), g)
+}
+
+func (w *World) groundItemCreatePacketInSpace(space string, g *GroundItem) []byte {
 	if g == nil || !g.Permanent || g.Item.Index <= runeSlateBase || g.Item.Index > runeSlateLast {
 		return w.groundItemCreatePacket(g)
 	}
@@ -108,7 +116,7 @@ func (w *World) groundItemCreatePacketFor(p *Player, g *GroundItem) []byte {
 		return w.groundItemCreatePacket(g)
 	}
 	var runes [4]byte
-	if inst := w.itemInstances[w.gameplaySpaceForPlayer(p)]; isMagicChamberInstance(inst) {
+	if inst := w.itemInstances[space]; isMagicChamberInstance(inst) {
 		runes = w.magicChamberRunes[itemInstanceKey(inst)].Runes
 	}
 	color := runes[cell]

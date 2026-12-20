@@ -36,6 +36,7 @@ private:
     // Releases each held interface once and disables the channel.
     void ReleaseInterfaces();
     LPARAM m_notification = 0;
+    bool m_completionPending = false;
 };
 
 class DS_SOUND_MANAGER

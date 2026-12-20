@@ -105,6 +105,8 @@ type corruptedCrystal struct {
 	defs          [crystalSmall + 1]*model.NPCDef
 	phase         crystalPhase
 	live          map[uint16]*Mob
+	startsAt      time.Time
+	retired       map[*Mob]time.Time
 	mediumOrigins []crystalTile
 	due           time.Time
 	nextStart     time.Time
@@ -250,19 +252,11 @@ func (w *World) tickCorruptedCrystal(now time.Time) {
 		event.dropRetry = now.Add(crystalRetryDelay)
 	}
 	if !event.deadline.IsZero() && !now.Before(event.deadline) {
-		for _, mob := range event.live {
-			if mob.Dead {
-				return // Let pending kill persistence complete or restore the mob.
-			}
+		if crystalWaveAwaitingSettlement(event) && now.Before(event.nextStart) {
+			return
 		}
-		for _, mob := range event.live {
-			for _, player := range w.nearbyWorldPlayers(mob.X, mob.Y, viewHalfX) {
-				w.hideMob(player, mob, 0)
-			}
-			w.removeMobInstance(mob)
-		}
+		w.retireCrystalWave(event)
 		w.resetCorruptedCrystal()
-		return
 	}
 	if event.phase == crystalLarge && !now.Before(event.nextPulse) {
 		for _, mob := range event.live {
@@ -272,8 +266,7 @@ func (w *World) tickCorruptedCrystal(now time.Time) {
 	if len(event.live) > 0 || now.Before(event.due) {
 		return
 	}
-	// Drain rewards from the previous cycle before starting another.
-	if event.phase == crystalLarge && (len(event.drops) > 0 || !w.readyCorruptedCrystalStart(event, now)) {
+	if event.phase == crystalLarge && !w.readyCorruptedCrystalStart(event, now) {
 		return
 	}
 	if !w.spawnCrystalPhase(event) {
@@ -282,6 +275,7 @@ func (w *World) tickCorruptedCrystal(now time.Time) {
 	}
 	switch event.phase {
 	case crystalLarge:
+		event.startsAt = event.nextStart
 		event.nextStart = event.nextStart.AddDate(0, 0, 7)
 		event.startClaimed = false
 		event.deadline = event.nextStart
@@ -289,8 +283,10 @@ func (w *World) tickCorruptedCrystal(now time.Time) {
 		event.attackers = make(map[*Player]*model.Char)
 		w.announceCrystal(event, "_WG_Crystal_Event_Appeared")
 	case crystalMedium:
+		event.deadline = crystalWaveDeadline(event, now)
 		w.announceCrystal(event, "_WG_Crystal_Event_MediumWave")
 	case crystalSmall:
+		event.deadline = crystalWaveDeadline(event, now)
 		w.announceCrystal(event, "_WG_Crystal_Event_SmallWave")
 	}
 }
@@ -384,12 +380,54 @@ func (w *World) scatterCrystalDrop(drop crystalDrop) crystalDrop {
 	return drop
 }
 
+func crystalWaveAwaitingSettlement(event *corruptedCrystal) bool {
+	if len(event.live) == 0 {
+		return false
+	}
+	for _, mob := range event.live {
+		if !mob.pendingDefeat {
+			return false
+		}
+	}
+	return true
+}
+
+func crystalWaveDeadline(event *corruptedCrystal, now time.Time) time.Time {
+	deadline := now.Add(time.Duration(event.config.DeadlineSeconds) * time.Second)
+	if event.nextStart.Before(deadline) {
+		return event.nextStart
+	}
+	return deadline
+}
+
+func (w *World) retireCrystalWave(event *corruptedCrystal) {
+	for _, mob := range event.live {
+		if mob.pendingDefeat {
+			if event.retired == nil {
+				event.retired = make(map[*Mob]time.Time)
+			}
+			event.retired[mob] = event.startsAt
+			// Keep the ID and actor reserved. Release the occupied tile.
+			w.detachMobCell(mob)
+			continue
+		}
+		for _, player := range w.nearbyWorldPlayers(mob.X, mob.Y, viewHalfX) {
+			w.hideMob(player, mob, 0)
+		}
+		w.removeMobInstance(mob)
+	}
+}
+
 func (w *World) onCrystalMobKilled(mob *Mob, rewardCommitted bool, now time.Time) {
 	event := w.corruptedCrystal
-	if event == nil || mob.crystalRole == crystalNone || event.live[mob.ID] != mob {
+	if event == nil || mob.crystalRole == crystalNone {
 		return
 	}
-	delete(event.live, mob.ID)
+	_, retired := event.retired[mob]
+	if !retired && event.live[mob.ID] != mob {
+		return
+	}
+	delete(event.retired, mob)
 	tile := crystalTile{mob.X, mob.Y}
 	if rewardCommitted {
 		count := [...]int{crystalLarge: 20, crystalMedium: 4, crystalSmall: 1}[mob.crystalRole]
@@ -398,6 +436,15 @@ func (w *World) onCrystalMobKilled(mob *Mob, rewardCommitted bool, now time.Time
 			event.drops = append(event.drops, drop)
 			event.dropRetry = now.Add(crystalRetryDelay)
 		}
+	}
+	if retired {
+		return
+	}
+	delete(event.live, mob.ID)
+	if !event.nextStart.IsZero() && !now.Before(event.nextStart) {
+		w.retireCrystalWave(event)
+		w.resetCorruptedCrystal()
+		return
 	}
 	if mob.crystalRole == crystalMedium {
 		event.mediumOrigins = append(event.mediumOrigins, tile)
@@ -416,16 +463,14 @@ func (w *World) onCrystalMobKilled(mob *Mob, rewardCommitted bool, now time.Time
 		w.resetCorruptedCrystal()
 		return
 	}
-	event.deadline = now.Add(time.Duration(event.config.DeadlineSeconds) * time.Second)
-	if event.nextStart.Before(event.deadline) {
-		event.deadline = event.nextStart
-	}
+	event.deadline = event.nextStart
 	event.due = now.Add(crystalShatterDelay)
 }
 
 func (w *World) resetCorruptedCrystal() {
 	event := w.corruptedCrystal
 	event.live = nil
+	event.startsAt = time.Time{}
 	event.attackers = nil
 	event.mediumOrigins = nil
 	event.phase = crystalLarge

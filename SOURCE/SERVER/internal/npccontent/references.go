@@ -11,13 +11,14 @@ import (
 
 // Sources contains only content fields with explicit NPC reference semantics.
 type Sources struct {
-	Generators []model.NPCGener
-	Volatiles  model.VolatileCatalog
-	Bosses     model.BossCatalog
-	Quests     model.QuestFile
-	QuestZones []model.QuestZone
-	Colosseum  model.ColosseumGenerators
-	RuneTrack  *model.VolatileInstance
+	IncludeInstance func(model.VolatileInstance) bool
+	Generators      []model.NPCGener
+	Volatiles       model.VolatileCatalog
+	Bosses          model.BossCatalog
+	Quests          model.QuestFile
+	QuestZones      []model.QuestZone
+	Colosseum       model.ColosseumGenerators
+	RuneTrack       *model.VolatileInstance
 }
 
 type Reference struct {
@@ -62,7 +63,7 @@ func References(s Sources) []Reference {
 		}
 	}
 	instance := func(inst *model.VolatileInstance, source string) {
-		if inst == nil {
+		if inst == nil || s.IncludeInstance != nil && !s.IncludeInstance(*inst) {
 			return
 		}
 		spawns(inst.Spawns, source+".spawns")

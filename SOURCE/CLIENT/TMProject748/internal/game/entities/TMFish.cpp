@@ -52,7 +52,7 @@ int TMFish::Render()
 	if (g_bHideBackground == 1)
 		return 0;
 
-	if (m_pSkinMesh && IsVisible() == 1)
+	if (m_pSkinMesh && IsSceneryVisible())
 	{
 		auto skinPass = g_pDevice->InheritSkinPass();
 		skinPass.alphaReference = 0xAAu;
@@ -63,6 +63,11 @@ int TMFish::Render()
 
 int TMFish::FrameMove(unsigned int dwServerTime)
 {
+    if (!isVisualKey())
+    {
+        m_bVisible = 0;
+        return 0;
+    }
     if (m_pSkinMesh)
     {
         dwServerTime = g_pTimerManager->GetServerTime();
@@ -95,7 +100,7 @@ int TMFish::FrameMove(unsigned int dwServerTime)
 
         SetAngle(0, m_fAngle, 0);
         SetPosition(m_vecPosition.x, m_fHeight, m_vecPosition.y);
-        if (IsVisible() == 1)
+        if (IsSceneryVisible())
         {
             auto color = g_pCurrentScene->GroundGetColor(m_vecPosition);
             color.r = (color.r * 0.2f) + (g_pDevice->m_colorLight.r * 0.5f);

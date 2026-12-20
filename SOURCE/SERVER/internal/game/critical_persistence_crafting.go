@@ -3,7 +3,6 @@ package game
 import (
 	"errors"
 	"log"
-	"reflect"
 	"slices"
 
 	"wydgo/internal/model"
@@ -24,8 +23,8 @@ func (w *World) queueInventoryComposition(p *Player, req combineRequest, resultI
 		p.CharSlot >= len(p.Account.Chars) || p.Char != &p.Account.Chars[p.CharSlot] {
 		return errCriticalPersistenceIdentity
 	}
-	if w.criticalTradeReserved(p) {
-		return errCriticalPersistenceBusy
+	if conflict := w.criticalTradeConflict(p); conflict != noConflict {
+		return conflict.busy()
 	}
 	used := make(map[int]bool, combineSlots)
 	for i, item := range req.Items {
@@ -34,7 +33,7 @@ func (w *World) queueInventoryComposition(p *Player, req combineRequest, resultI
 		}
 		pos := int(req.Pos[i])
 		if pos < 0 || pos >= model.PlayerCarrySlots || used[pos] || p.Char.Inv[pos] != item ||
-			(item.Index == blockedCombineItem && artisan != "Extracao") {
+			item.Index == blockedCombineItem {
 			return errors.New("critical composition: stale or invalid ingredient")
 		}
 		used[pos] = true
@@ -44,14 +43,10 @@ func (w *World) queueInventoryComposition(p *Player, req combineRequest, resultI
 	var cost uint32
 	var valid bool
 	var breakdown string
-	skill := artisan == "Alquimia" || artisan == "Extracao"
+	skill := artisan == "Alquimia"
 	var skillInputs [4]uint32
 	if skill {
-		index := 84
-		if artisan == "Extracao" {
-			index = 83
-		}
-		if !skillCraftAllowed(p, index) {
+		if !skillCraftAllowed(p, 84) {
 			return errCriticalPersistenceIdentity
 		}
 		skillInputs = [4]uint32{uint32(p.Char.Class), p.Char.LearnedSkill,
@@ -74,21 +69,10 @@ func (w *World) queueInventoryComposition(p *Player, req combineRequest, resultI
 	case "Alquimia":
 		expected, chance, valid = alchemyResult(p, req)
 		from, to = 0, 7
-	case "Extracao":
-		var catalyst int
-		expected, chance, catalyst, valid = w.extractionRecipe(p, int(req.Pos[0]))
-		valid = valid && req.Items[0].Index != 0 && catalyst == int(req.Pos[1]) && req.Items[1].Index == extracaoCatalyst
-		for _, item := range req.Items[2:] {
-			valid = valid && item.Index == 0
-		}
-		from, to = 0, 1
 	default:
 		return errors.New("critical composition: unsupported artisan")
 	}
 	success := roll.Roll <= roll.Chance
-	if artisan == "Extracao" {
-		success = roll.Roll < roll.Chance
-	}
 	if !valid || expected != resultItem || roll.Chance != clampInt(chance, 0, 100) || roll.Roll < 1 || roll.Roll > 100 ||
 		roll.Success != success || p.Char.Gold < cost {
 		return errors.New("critical composition: invalid prepared result or balance")
@@ -123,22 +107,13 @@ func (w *World) queueInventoryComposition(p *Player, req combineRequest, resultI
 
 	participants := []*Player{p}
 	accounts := []*model.Account{proposed}
-	trade := p.Trade
-	var peer *Player
-	var peerTrade *TradeState
-	var peerBefore *model.Account
-	var offer, peerOffer TradeState
-	if trade != nil {
-		peer = w.playerByID(trade.OpponentID)
-		if peer == nil || peer == p || !peer.InWorld || peer.Account == nil || peer.Trade == nil ||
-			peer.Trade.OpponentID != p.ID {
-			return errCriticalPersistenceIdentity
-		}
-		peerTrade = peer.Trade
-		offer, peerOffer = *trade, *peerTrade
-		peerBefore = accountStateSnapshot(peer.Account)
-		participants = append(participants, peer)
-		accounts = append(accounts, peerBefore)
+	retainedTrade, validTrade := w.retainTradeState(p)
+	if !validTrade {
+		return errCriticalPersistenceIdentity
+	}
+	if retainedTrade.peer != nil {
+		participants = append(participants, retainedTrade.peer)
+		accounts = append(accounts, retainedTrade.account)
 	}
 	check := func() error {
 		// Validate the same economic and trade preimage on commit or rollback.
@@ -146,9 +121,7 @@ func (w *World) queueInventoryComposition(p *Player, req combineRequest, resultI
 			p.Char.LearnedSkill, p.Char.SecondaryLearnedSkill, uint32(playerMastery(p.Char, 2))}) {
 			return errCriticalPersistenceIdentity
 		}
-		if p.Char.Inv != oldInv || p.Char.Gold != oldGold || p.Trade != trade ||
-			(trade != nil && (*trade != offer || peer.Trade != peerTrade || *peerTrade != peerOffer ||
-				!reflect.DeepEqual(accountStateSnapshot(peer.Account), peerBefore))) {
+		if p.Char.Inv != oldInv || p.Char.Gold != oldGold || !retainedTrade.unchanged(p) {
 			return errCriticalPersistenceIdentity
 		}
 		return nil
@@ -166,23 +139,15 @@ func (w *World) queueInventoryComposition(p *Player, req combineRequest, resultI
 		}, func(criticalPersistenceResult) error {
 			// Acknowledgement and publication share one actor delivery. No tick,
 			// trade completion or disconnect cleanup can interleave here.
-			if trade != nil && (artisan == "Tiny" || skill) {
-				p.Trade, peer.Trade = nil, nil
-				for _, participant := range participants {
-					if participant.InWorld && !participant.Session.IsClosed() {
-						participant.Session.Send(wire.CloseTrade(participant.ID))
-					}
-				}
-				log.Printf("TRADE canceled for player=%d: %s composition", p.ID, artisan)
+			if retainedTrade.trade != nil && (artisan == "Tiny" || skill) {
+				w.closeTradeContext(p, "crafting")
 			}
 			if !p.Session.IsClosed() {
 				for _, pos := range positions {
 					p.Session.Send(wire.SendItem(p.ID, placeInv, byte(pos), prepared.Inv[pos]))
 				}
-				if artisan != "Extracao" {
-					p.Session.Send(wire.UpdateEtc(p.ID, *p.Char))
-					w.sendCombineResultMessage(p, code, roll.message())
-				}
+				p.Session.Send(wire.UpdateEtc(p.ID, *p.Char))
+				w.sendCombineResultMessage(p, code, roll.message())
 			}
 			if artisan == "Tiny" {
 				logCraftResult(p.Session, roll, p.Char.Gold)

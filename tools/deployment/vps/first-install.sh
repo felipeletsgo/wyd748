@@ -5,7 +5,7 @@ umask 077
 test "$EUID" -eq 0
 stage=$(realpath -- "${1:?staging directory is required}")
 case "$stage" in /tmp/wyd-deploy-*) ;; *) echo 'Invalid staging directory' >&2; exit 1 ;; esac
-test -f "$stage/release.tar.gz"
+python3 -I -B "$stage/config/verify-release.py" "$stage" full
 test ! -e /etc/wyd-go/game.env
 test ! -e /srv/wyd-go/current
 test ! -d /etc/postgresql/18/main
@@ -13,7 +13,7 @@ test -f /etc/caddy/Caddyfile
 test -f /etc/caddy/forjago-site.caddy
 grep -q '^wyd.forjago.com {' "$stage/config/wyd-site.caddy"
 cd "$stage"
-sha256sum --check "$stage/release.sha256"
+second_channel=$(python3 -B config/channel-configs.py --native-topology config/server.txt)
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
@@ -21,6 +21,7 @@ apt-get install -y --no-install-recommends curl ca-certificates postgresql-commo
 install -d -m 755 /usr/share/postgresql-common/pgdg
 curl --fail --silent --show-error https://www.postgresql.org/media/keys/ACCC4CF8.asc -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc
 printf '%s\n' 'Types: deb' 'URIs: https://apt.postgresql.org/pub/repos/apt' 'Suites: noble-pgdg' 'Architectures: amd64' 'Components: main' 'Signed-By: /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc' > /etc/apt/sources.list.d/wyd-pgdg.sources
+chmod 644 /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc /etc/apt/sources.list.d/wyd-pgdg.sources
 apt-get update -qq
 apt-get install -y --no-install-recommends postgresql-18
 pg_ctlcluster 18 main stop
@@ -86,18 +87,25 @@ ln -s "$release" /srv/wyd-go/current
 install -m 644 "$stage/config/wyd-game.service" "$stage/config/wyd-player.service" "$stage/config/wyd-backup.service" "$stage/config/wyd-backup.timer"     "$stage/config/wyd-log-reader.service" "$stage/config/wyd-log-reader.socket" /etc/systemd/system/
 install -d -m 755 /var/lib/wyd-go-backup
 install -m 700 "$stage/config/backup.sh" /usr/local/sbin/wyd-backup
+install -D -m 700 "$stage/config/backup_recovery.py" /usr/local/lib/wyd-go/backup_recovery.py
+install -D -m 700 "$stage/config/backup_offsite.py" /usr/local/lib/wyd-go/backup_offsite.py
+install -D -m 700 "$stage/config/backup_rotation.py" /usr/local/lib/wyd-go/backup_rotation.py
+source "$stage/config/release-services.sh"
+install_channel_tools
+units=(wyd-game)
+if [[ $second_channel == true ]]; then
+    units=(wyd-game@1 wyd-game@2)
+    /usr/local/sbin/wyd-channel-configs /etc/wyd-go/server.txt /etc/wyd-go
+fi
+echo "Bootstrap installed. Starting ${units[*]}."
 systemctl daemon-reload
-systemctl enable --now wyd-game
+systemctl enable --now "${units[@]}"
 # The authoritative writer creates the versioned schema; do not invent a second migration path.
 bash "$stage/config/wait-player-schema.sh"
 runuser -u postgres -- psql -X -p 5433 -d wydgo -v ON_ERROR_STOP=1 < "$stage/config/player-privileges.sql"
+bash "$stage/config/check-registration.sh"
 systemctl enable --now wyd-player wyd-backup.timer wyd-log-reader.socket
-ready=false
-for attempt in {1..10}; do
-    if curl --fail --silent -H 'Host: wyd.forjago.com' http://127.0.0.1:8083/readyz; then ready=true; break; fi
-    sleep 1
-done
-test "$ready" = true
+wait_release_ready 30 "$second_channel" true "${units[@]}"
 systemctl start wyd-backup.service
 
 backup="/etc/caddy/Caddyfile.pre-wyd-$(date -u +%Y%m%dT%H%M%SZ)"
@@ -110,6 +118,7 @@ if ! caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile; then
     exit 1
 fi
 systemctl reload caddy
-# server.txt binds the game listener publicly; admit only its TCP port.
+# Admit each enabled public game listener.
 ufw allow 8281/tcp comment 'WYD game'
-printf '\nWYD initial native deployment completed; game port 8281 is public.\n'
+if $second_channel; then ufw allow 8282/tcp comment 'WYD game channel 2'; fi
+printf 'Initial installation ready for %s. Verify public routing separately.\n' "${units[*]}"

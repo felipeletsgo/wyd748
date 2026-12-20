@@ -309,11 +309,12 @@ int RunKillLabelLocaleChecks(int& checks)
     };
     constexpr int kingdomWarRow = 343;
     constexpr const char* kingdomWarFallback = "Kingdom War Field";
-    const auto globals = ReadProductFile("internal/core/TMGlobal.h");
+    const auto routes = ReadProductFile("internal/application/PortalRoutes.h");
     const auto movement = ReadProductFile("internal/app/scenes/TMFieldSceneMovement.cpp");
-    check(globals.find("{ 1056, 1724, 0, \"Kingdom War Field\", 343 }") != std::string::npos &&
-        movement.find("ui_text::RowOr(g_UIString, portal.targetLocaleRow, portal.szTarget)") != std::string::npos,
-        "the Kingdom War Field portal selects its locale row without changing the route");
+    check(routes.find("{ 1056, 1724, 700, \"Big Cube\", \"Cubo Gigante\", false }") != std::string::npos &&
+        movement.find("client_language::Session() == client_language::Language::Portuguese") != std::string::npos &&
+        movement.find("pt ? route.pt : route.en") != std::string::npos,
+        "the Big Cube portal selects the active locale from the generated route table");
     for (const auto& pack : packs) {
         static char strings[500][64];
         std::memset(strings, 0, sizeof(strings));

@@ -149,6 +149,12 @@ func TestEveryVolatileItemHasTestShop(t *testing.T) {
 		if item == 3393 || item == 3394 || item == 3395 || item == 3396 || item == 3441 {
 			continue
 		}
+		if item >= 3337 && item <= 3339 {
+			if _, ok := covered[item]; ok {
+				t.Errorf("placeholder %d must stay outside the test shops", item)
+			}
+			continue
+		}
 		if _, ok := covered[item]; !ok {
 			t.Errorf("volatile item %d missing from the test-shop matrix", item)
 		}
@@ -376,7 +382,7 @@ func TestDESetsOfEveryClassHaveTestShop(t *testing.T) {
 	})
 }
 
-func TestEveryCatalogDEWeaponHasTestShop(t *testing.T) {
+func TestApprovedCatalogDEWeaponsHaveTestShops(t *testing.T) {
 	shops, _ := loadTestShopFixture(t)
 	root := filepath.Join("..", "..", "data")
 	catalog, err := LoadCatalog(filepath.Join(root, "catalog", "itemlist.csv"),
@@ -412,6 +418,14 @@ func TestEveryCatalogDEWeaponHasTestShop(t *testing.T) {
 		}
 		switch itemLevel {
 		case 4:
+			// These six catalog rows remain available outside the optional shop.
+			switch index {
+			case 2103, 2106, 2113, 2116, 2123, 2133:
+				if _, found := dStock[index]; found {
+					t.Errorf("excluded item %d returned to D stock", index)
+				}
+				continue
+			}
 			if _, ok := dStock[index]; !ok {
 				t.Errorf("weapon D %d (%s) missing from the ShopWeaponsD* shops", index, def.Name)
 			}

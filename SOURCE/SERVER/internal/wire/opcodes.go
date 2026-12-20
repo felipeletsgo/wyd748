@@ -86,6 +86,8 @@ const (
 	OpInviteGuild        = 0x3D5  // C->S recruits a player (GuildTarget@12, InviteType@16)
 	OpGuildAlly          = 0xE12  // C->S alliance between guilds (Guild@12, Ally@16) -- master only
 	OpGuildWar           = 0xE0E  // C->S declares/cancels a war (Guild@12, Enemy@16)
+	OpKibitaQuote        = 0xE76  // S->C coordinated v1 Kibita quote (48B)
+	OpKibitaConfirm      = 0xE77  // C->S coordinated v1 Kibita one-time confirmation (36B)
 	OpChallenge          = 0x28E  // C->S guild zone interaction/challenge (Parm@12)
 	OpChallengeConfirm   = 0x28F  // C->S confirms a zone challenge (Parm1/Parm2)
 	OpReqChallenge       = 0x18D  // S->C opens the native application dialog (MSG_STANDARD)
@@ -103,28 +105,34 @@ const (
 	OpPartyRemove        = 0x37E  // C<->S leave/expel a party member (16B)
 	OpPartyRequest       = 0x37F  // C<->S 7.54 party invitation (44B)
 	OpPartyAccept        = 0x3AB  // C->S accepts an invitation (32B)
-	OpTrade              = 0x383  // C<->S trade invitation/offer/confirmation (156B)
-	OpCloseTrade         = 0x384  // C<->S cancels and closes the trade window (12B)
-	OpCNFTradeCheck      = 0x386  // S->C confirms the first trade check (12B)
-	OpAutoTrade          = 0x397  // C<->S publishes/returns the auto-shop's 12 listings (196B)
-	OpReqBuyAutoTrade    = 0x398  // C->S buys an auto-shop listing (36B)
-	OpReqTradeList       = 0x39A  // C->S asks for the list of a ghost shop (16B)
-	OpItemSold           = 0x39B  // S->C removes the sold listing from the window (20B)
-	OpAttackMulti        = 0x36C  // C<->S multi-target skill (96B in the real 7.48 client)
-	OpAttackOne          = 0x39D  // C->S single-target attack (the real 7.48 melee)
-	OpAttackTwo          = 0x39E  // C->S attack (2 hands)
-	OpPlayerChallenge    = 0x39F  // C<->S challenge between players (Parm1=TargetID, Parm2=mode)
-	OpCombineComplete    = 0x3A7  // S->C common composition result (0/1/2)
-	OpCombineLindy       = 0x2C3  // C->S Lindy composition
-	OpCombineOdin        = 0x2D2  // C->S Alchemist Odin composition
-	OpCombineEhre        = 0x2D3  // C->S Ehre composition
-	OpCombineExtracao    = 0x2D4  // C->S Extraction skill (Parm2=inventory slot)
-	OpCombineAlquimia    = 0x2E1  // C->S Alchemy skill (MSG_CombineItem)
-	OpCombineCompositor  = 0x3A6  // C->S extreme item/jewel compositor
-	OpCombineAylin       = 0x3B5  // C->S +10 compositor
-	OpCombineAgatha      = 0x3BA  // C->S Mortal -> Arch transfer
-	OpCombineTiny        = 0x3C0  // C->S Tiny composition (Item[8]+CarryPos[8])
-	OpRemoveMob          = 0x165  // S->C removes/kills (0=leaves view, 1=death, 3=immediate removal)
+	OpTradeDecision      = 0xE71
+	OpTradeState         = 0xE72
+	OpShopControl        = 0xE79
+	OpShopBrowse         = 0xE7A
+	OpRecruitFee         = 0xE7B
+	OpTrade              = 0x383 // C<->S trade invitation/offer/confirmation (156B)
+	OpCloseTrade         = 0x384 // C<->S cancels and closes the trade window (12B)
+	OpCNFTradeCheck      = 0x386 // S->C confirms the first trade check (12B)
+	OpAutoTrade          = 0x397 // C<->S publishes/returns the auto-shop's 12 listings (196B)
+	OpReqBuyAutoTrade    = 0x398 // C->S buys an auto-shop listing (36B)
+	OpReqTradeList       = 0x39A // C->S asks for the list of a ghost shop (16B)
+	OpItemSold           = 0x39B // S->C removes the sold listing from the window (20B)
+	OpAttackMulti        = 0x36C // C<->S multi-target skill (96B in the real 7.48 client)
+	OpAttackOne          = 0x39D // C->S single-target attack (the real 7.48 melee)
+	OpAttackTwo          = 0x39E // C->S attack (2 hands)
+	OpChallengeDecision  = 0xE73 // v1 scene invitation and acceptance, 32 bytes
+	OpPlayerChallenge    = 0x39F // request only
+	OpCombineComplete    = 0x3A7 // S->C common composition result (0/1/2)
+	OpCombineLindy       = 0x2C3 // C->S Lindy composition
+	OpCombineOdin        = 0x2D2 // C->S Alchemist Odin composition
+	OpCombineEhre        = 0x2D3 // C->S Ehre composition
+	OpCombineExtracao    = 0x2D4 // C->S Extraction skill (Parm2=inventory slot)
+	OpCombineAlquimia    = 0x2E1 // C->S Alchemy skill (MSG_CombineItem)
+	OpCombineCompositor  = 0x3A6 // C->S extreme item/jewel compositor
+	OpCombineAylin       = 0x3B5 // C->S +10 compositor
+	OpCombineAgatha      = 0x3BA // C->S Mortal -> Arch transfer
+	OpCombineTiny        = 0x3C0 // C->S Tiny composition (Item[8]+CarryPos[8])
+	OpRemoveMob          = 0x165 // S->C removes/kills (0=leaves view, 1=death, 3=immediate removal)
 )
 
 // InitCode -- 4-byte magic the 7.48 client sends on connect, before any
@@ -135,6 +143,6 @@ const InitCode = 0x1F11F311
 // player (the client matches these fixed values).
 const (
 	SceneField    = 0x7530 // CreateMob / WarInfo
-	SceneEnter    = 0x7531 // EnterWorld
+	SceneEnter    = 0x7531 // Unused by EnterWorld. game.onEnterWorld supplies the player ID.
 	SceneCharList = 0x7532 // CharList
 )

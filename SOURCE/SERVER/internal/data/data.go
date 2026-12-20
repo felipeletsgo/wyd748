@@ -123,12 +123,12 @@ func validateNPCs(path string, npcs []model.NPCDef) error {
 		for kind, items := range map[string][]model.Item{"carry": npc.Carry, "vende": npc.Vende} {
 			for slot, item := range items {
 				if item.UID != "" {
-					return fmt.Errorf("data: %s NPC[%d] %q %s[%d] has an instance UID",
-						path, i, npc.Name, kind, slot)
+					return npcItemError(kind == "vende", slot, fmt.Errorf("data: %s NPC[%d] %q %s[%d] has an instance UID",
+						path, i, npc.Name, kind, slot))
 				}
 				if int(item.Index) >= model.ItemListSize {
-					return fmt.Errorf("data: %s NPC[%d] %q %s[%d]=%d exceeds ItemList",
-						path, i, npc.Name, kind, slot, item.Index)
+					return npcItemError(kind == "vende", slot, fmt.Errorf("data: %s NPC[%d] %q %s[%d]=%d exceeds ItemList",
+						path, i, npc.Name, kind, slot, item.Index))
 				}
 			}
 		}

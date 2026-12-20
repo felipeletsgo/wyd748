@@ -118,13 +118,10 @@ func (s *PostgresStore) SaveCriticalGameStateRows(guilds *model.GuildRegistry, g
 		}
 		if stateKey != "" {
 			if statePayload == nil {
-				if _, err := tx.Exec(ctx, `DELETE FROM character_states WHERE character_uid=$1`, stateUID); err != nil {
+				if _, err := tx.Exec(ctx, deleteProgressionSQL, stateUID); err != nil {
 					return err
 				}
-			} else if _, err := tx.Exec(ctx, `
-				INSERT INTO character_states(character_uid,payload) VALUES($1,$2)
-				ON CONFLICT(character_uid) DO UPDATE SET
-					payload=EXCLUDED.payload,updated_at=now()`, stateUID, statePayload); err != nil {
+			} else if _, err := tx.Exec(ctx, upsertProgressionSQL, stateUID, statePayload); err != nil {
 				return err
 			}
 		}
@@ -140,7 +137,7 @@ func (s *PostgresStore) SaveCriticalGameStateRows(guilds *model.GuildRegistry, g
 	}); err != nil {
 		return err
 	}
-	if guilds != nil {
+	if guilds != nil && guildKeysMutate(guildKeys) {
 		s.scheduleGuildExport(guilds)
 		s.scheduleGuildStateExport()
 	}

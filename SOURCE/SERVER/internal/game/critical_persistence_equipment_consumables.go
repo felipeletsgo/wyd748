@@ -21,8 +21,8 @@ func (w *World) queueEquipmentConsumable(p *Player, slot byte, req useItemReques
 		int(slot) >= model.PlayerCarrySlots || p.Char.Inv[slot].Index == 0 || !criticalEquipmentConsumable(rule.Action) {
 		return errCriticalPersistenceIdentity
 	}
-	if w.criticalTradeReserved(p) {
-		return errCriticalPersistenceBusy
+	if conflict := w.criticalTradeConflict(p); conflict != noConflict {
+		return conflict.busy()
 	}
 	proposed := accountStateSnapshot(p.Account)
 	ch := &proposed.Chars[p.CharSlot]
@@ -193,7 +193,7 @@ func (w *World) admitEquipmentConsumable(p *Player, slot byte, req useItemReques
 			}
 			return
 		}
-		p.Session.Send(wire.MessagePanel(w.msgFor(p, "_WG_S_Unavailable_Please_Try_Again_Later", rule.Action)))
+		p.Session.Send(wire.MessagePanel(w.msgFor(p, "_WG_Item_Use_Unavailable_Please_Try_Again")))
 		log.Printf("[#%d] %s admission rejected: %v", p.Session.ID, rule.Action, err)
 	}
 }

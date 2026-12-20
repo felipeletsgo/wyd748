@@ -48,14 +48,32 @@ func (s *PostgresStore) persistGuildRows(ctx context.Context, tx pgx.Tx, registr
 	}
 	ids := "*"
 	if keys != nil {
-		parts := make([]string, 0, len(keys))
-		for _, key := range keys {
+		rowKeys, _, err := normalizeGuildParticipants(keys)
+		if err != nil {
+			return err
+		}
+		parts := make([]string, 0, len(rowKeys))
+		for _, key := range rowKeys {
+			if key.ReadOnly {
+				continue
+			}
 			parts = append(parts, strconv.Itoa(int(key.GuildID)))
+		}
+		if len(parts) == 0 {
+			return nil
 		}
 		ids = strings.Join(parts, ",")
 	}
-	_, err := tx.Exec(ctx, `SELECT pg_notify($1, $2)`, guildRowsChannel, *process+"|"+ids)
+	_, err := tx.Exec(ctx, `SELECT pg_notify($1, $2)`, guildRowsChannel, guildNotice(*process, ids))
 	return err
+}
+
+// PostgreSQL requires a NOTIFY payload shorter than 8000 bytes.
+func guildNotice(process, ids string) string {
+	if len(process)+1+len(ids) >= 8000 {
+		ids = "*"
+	}
+	return process + "|" + ids
 }
 
 // LoadGuildRowStates reads the named rows, or every row and the header when
@@ -63,6 +81,11 @@ func (s *PostgresStore) persistGuildRows(ctx context.Context, tx pgx.Tx, registr
 func (s *PostgresStore) LoadGuildRowStates(ids []uint16) ([]GuildRowState, error) {
 	ctx, cancel := s.postgresReadContext()
 	defer cancel()
+	return readGuildSnapshot(ctx, s.pool, ids)
+}
+
+// Read header and participants under one statement snapshot, including at READ COMMITTED.
+func readGuildSnapshot(ctx context.Context, q instanceRowQuerier, ids []uint16) ([]GuildRowState, error) {
 	var states []GuildRowState
 	header := ids == nil
 	wanted := make(map[uint16]bool, len(ids))
@@ -73,30 +96,13 @@ func (s *PostgresStore) LoadGuildRowStates(ids []uint16) ([]GuildRowState, error
 			wanted[id] = true
 		}
 	}
-	if header {
-		var payload []byte
-		var version int64
-		err := s.pool.QueryRow(ctx, `SELECT payload, version FROM guild_registry_state WHERE singleton`).Scan(&payload, &version)
-		if err != nil && err != pgx.ErrNoRows {
-			return nil, err
-		}
-		if err == nil {
-			var registry model.GuildRegistry
-			if err := json.Unmarshal(payload, &registry); err != nil {
-				return nil, fmt.Errorf("store: corrupt guild registry: %w", err)
-			}
-			states = append(states, GuildRowState{Present: true, Header: &registry, Version: version})
-		}
-	}
-	if ids != nil && len(wanted) == 0 {
-		return states, nil
-	}
 	list := make([]int32, 0, len(wanted))
 	for id := range wanted {
 		list = append(list, int32(id))
 	}
-	rows, err := s.pool.Query(ctx, `SELECT guild_id, payload, version FROM guild_rows
-		WHERE $1::integer[] IS NULL OR guild_id = ANY($1::integer[]) ORDER BY guild_id`, nilIfAll(ids == nil, list))
+	rows, err := q.Query(ctx, `SELECT 0 AS guild_id,payload,version FROM guild_registry_state WHERE singleton AND $2::boolean
+ UNION ALL SELECT guild_id,payload,version FROM guild_rows
+ WHERE $1::integer[] IS NULL OR guild_id=ANY($1::integer[]) ORDER BY guild_id`, nilIfAll(ids == nil, list), header)
 	if err != nil {
 		return nil, err
 	}
@@ -108,9 +114,20 @@ func (s *PostgresStore) LoadGuildRowStates(ids []uint16) ([]GuildRowState, error
 		if err := rows.Scan(&id, &payload, &version); err != nil {
 			return nil, err
 		}
+		if id == 0 {
+			var registry model.GuildRegistry
+			if err := json.Unmarshal(payload, &registry); err != nil {
+				return nil, fmt.Errorf("store: corrupt guild registry: %w", err)
+			}
+			states = append(states, GuildRowState{Present: true, Header: &registry, Version: version})
+			continue
+		}
 		var guild model.Guild
 		if err := json.Unmarshal(payload, &guild); err != nil {
 			return nil, fmt.Errorf("store: corrupt guild %d: %w", id, err)
+		}
+		if int32(guild.ID) != id {
+			return nil, fmt.Errorf("store: guild row %d holds guild %d", id, guild.ID)
 		}
 		delete(wanted, uint16(id))
 		states = append(states, GuildRowState{GuildID: uint16(id), Present: true, Guild: guild, Version: version})

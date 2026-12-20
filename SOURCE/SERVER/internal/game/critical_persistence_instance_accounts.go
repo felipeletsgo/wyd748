@@ -9,8 +9,8 @@ import (
 	"wydgo/internal/wire"
 )
 
-// Instance transactions retain the complete participant/trade closure. Only
-// detached accounts and the serialized aggregate cross the worker boundary.
+// Retain entrants and their direct exchange partners. An invitation belongs
+// to its sender. Party rosters are read dependencies, not write participants.
 // Caller hooks own runtime allocation checks and field-specific installation.
 func (w *World) queueCriticalInstanceAccounts(actor *Player, members []*Player,
 	changes map[*Player]*model.Account, plan *criticalInstanceDeparture,
@@ -33,7 +33,7 @@ func (w *World) queueCriticalInstanceAccountsScoped(actor *Player, members []*Pl
 	// A keyed plan waits only for a whole write here; the queue refuses one
 	// whose own runtime is reserved (W8).
 	if w.criticalInstanceWholeReserved() || plan.whole && w.criticalInstanceReserved() {
-		return errCriticalPersistenceBusy
+		return instanceConflict.busy()
 	}
 	if err := plan.proposed.validateInstanceStateOwnership(); err != nil {
 		return err
@@ -44,6 +44,7 @@ func (w *World) queueCriticalInstanceAccountsScoped(actor *Player, members []*Pl
 		coins        map[string]uint32
 		trade        *TradeState
 		offer        TradeState
+		checkParty   bool
 		party        *Party
 		partyMembers []*Player
 		x, y         uint16
@@ -62,29 +63,32 @@ func (w *World) queueCriticalInstanceAccountsScoped(actor *Player, members []*Pl
 			p.Session.IsClosed() || seen[p] || !bindCriticalPlayer(p).current(w) {
 			return errCriticalPersistenceIdentity
 		}
-		if w.criticalTradeReserved(p) {
-			return errCriticalPersistenceBusy
+		if conflict := w.criticalTradeConflict(p); conflict != noConflict {
+			return conflict.busy()
 		}
 		seen[p] = true
+		original := i < len(members)
 		r := retained{p: p, account: accountStateSnapshot(p.Account), coins: maps.Clone(p.SpecialCoins),
-			trade: p.Trade, party: p.Party, x: p.X, y: p.Y, space: w.playerRuntimeInstanceID(p.ID)}
-		if retainParty && p.Party != nil {
-			r.partyMembers = slices.Clone(p.Party.Members)
-			// An ineligible party member may still remove or replace the party
-			// leader. Retain that lifecycle without moving or charging them.
-			for _, member := range p.Party.Members {
-				if !slices.Contains(participants, member) {
-					participants = append(participants, member)
-				}
+			trade: p.Trade, checkParty: retainParty && original, x: p.X, y: p.Y, space: w.playerRuntimeInstanceID(p.ID)}
+		if r.checkParty {
+			r.party = p.Party
+			if p.Party != nil {
+				r.partyMembers = slices.Clone(p.Party.Members)
 			}
 		}
 		if p.Trade != nil {
 			r.offer = *p.Trade
-			peer := w.playerByID(p.Trade.OpponentID)
-			if peer == nil || peer == p || peer.Trade == nil || peer.Trade.OpponentID != p.ID {
+		}
+		if p.Trade != nil && p.Trade.invitation.session == nil {
+			peer := w.activeTradeOpponent(p)
+			if peer == nil || peer == p {
 				return errCriticalPersistenceIdentity
 			}
-			if !slices.Contains(participants, peer) {
+			if !original {
+				if !slices.Contains(members, peer) {
+					return errCriticalPersistenceIdentity
+				}
+			} else if !slices.Contains(participants, peer) {
 				participants = append(participants, peer)
 			}
 		}
@@ -117,7 +121,7 @@ func (w *World) queueCriticalInstanceAccountsScoped(actor *Player, members []*Pl
 			if !reflect.DeepEqual(accountStateSnapshot(p.Account), r.account) || !maps.Equal(p.SpecialCoins, r.coins) ||
 				p.X != r.x || p.Y != r.y || w.playerRuntimeInstanceID(p.ID) != r.space ||
 				p.Trade != r.trade || (p.Trade != nil && *p.Trade != r.offer) ||
-				(retainParty && (p.Party != r.party || (p.Party != nil && !slices.Equal(p.Party.Members, r.partyMembers)))) {
+				(r.checkParty && (p.Party != r.party || (p.Party != nil && !slices.Equal(p.Party.Members, r.partyMembers)))) {
 				return errCriticalPersistenceIdentity
 			}
 		}
@@ -142,11 +146,8 @@ func (w *World) queueCriticalInstanceAccountsScoped(actor *Player, members []*Pl
 				release()
 			}
 			for _, r := range before {
-				if r.trade != nil {
-					r.p.Trade = nil
-					if !r.p.Session.IsClosed() {
-						r.p.Session.Send(wire.CloseTrade(r.p.ID))
-					}
+				if r.trade != nil && r.p.Trade == r.trade {
+					w.closeTradeContext(r.p, "instance settlement")
 				}
 			}
 			if publish != nil {

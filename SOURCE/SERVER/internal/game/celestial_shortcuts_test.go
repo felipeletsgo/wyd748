@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"reflect"
 	"testing"
+	"time"
 
 	"wydgo/internal/model"
 	"wydgo/internal/wire"
@@ -52,13 +53,14 @@ func assertCelestialShortcutPublication(t *testing.T, p *Player) {
 				face = true
 			}
 		case wire.OpUpdateEtc:
-			if !face || binary.LittleEndian.Uint32(packet[20:24]) != p.Char.LearnedSkill {
+			if !face || !shortcuts || binary.LittleEndian.Uint32(packet[20:24]) != p.Char.LearnedSkill {
 				t.Fatal("learned skills arrived before class or differ from the active form")
 			}
 			learned = true
-		case wire.OpSetShortSkill:
-			if !face || !learned || !bytes.Equal(packet[12:], p.Char.ShortSkill[:]) {
-				t.Fatal("shortcuts arrived before class/learned skills or differ from the active form")
+		case wire.OpFormBarV1:
+			if !face || learned || len(packet) != wire.FormBarSize || binary.LittleEndian.Uint32(packet[32:]) != p.formRevision ||
+				byte(p.formRevision>>30) != p.Char.Class || !bytes.Equal(packet[12:32], p.Char.ShortSkill[:]) {
+				t.Fatal("invalid form class, publication order or shortcuts")
 			}
 			shortcuts = true
 		}
@@ -128,7 +130,7 @@ func TestCriticalMysteriousStonePublishesShortcutsOnlyAfterCommit(t *testing.T) 
 					if !wire.Decrypt(packet) {
 						t.Fatal("invalid rejection frame")
 					}
-					if wire.ParseHeader(packet).Type == wire.OpSetShortSkill {
+					if wire.ParseHeader(packet).Type == wire.OpFormBarV1 {
 						t.Fatal("failed commit published new shortcuts")
 					}
 				}
@@ -138,6 +140,142 @@ func TestCriticalMysteriousStonePublishesShortcutsOnlyAfterCommit(t *testing.T) 
 				t.Fatal("committed form lost shortcuts or class")
 			}
 			assertCelestialShortcutPublication(t, p)
+		})
+	}
+}
+
+func TestFormClassIndependentOfBody(t *testing.T) {
+	w, p, _ := handlerTestWorld(t)
+	w.nextFormRevision = formSequenceMask
+	for body := byte(0); body < 4; body++ {
+		for main := byte(0); main < 4; main++ {
+			for alt := byte(0); alt < 4; alt++ {
+				configureCelestialShortcutForms(p, main, alt)
+				p.Char.Equip[0].Index = 41 + uint16(body)
+				p.Char.AlternateCelestial.Face.Index = 41 + uint16(body)
+				for _, class := range []byte{alt, main} {
+					old := p.formRevision
+					w.useMysteriousStone(p.Session, p, &p.Char.Inv[0], 0)
+					if p.Char.Class != class || p.formRevision == old || p.formRevision&formSequenceMask == 0 {
+						t.Fatalf("body %d class %d token %x", body, class, p.formRevision)
+					}
+					assertCelestialShortcutPublication(t, p)
+					bar := p.Char.ShortSkill
+					w.onSetShortSkill(p.Session, wire.FormBar(p.ID, emptyShortSkills(), p.formRevision^(1<<30)))
+					if p.Char.ShortSkill != bar {
+						t.Fatal("wrong class token changed the bar")
+					}
+					bar[6] = 102
+					w.onSetShortSkill(p.Session, wire.FormBar(p.ID, bar, p.formRevision))
+					if p.Char.ShortSkill != bar {
+						t.Fatal("editing a special skill changed another slot")
+					}
+					drainPackets(p)
+				}
+			}
+		}
+	}
+}
+
+func TestFormShortcutEditsAcrossIdentityWritesPostgres(t *testing.T) {
+	for _, step := range []struct {
+		name        string
+		slot        int
+		citizenship byte
+		change      func(*World, *Player)
+		check       func(*model.Char) bool
+	}{
+		{"citizenship", 6, 0, func(w *World, p *Player) {
+			quest := model.QuestDef{ID: 89, NPC: "Kibita", Repeatable: true,
+				Requires: model.QuestRequirements{Gold: 100}, Messages: model.QuestMessages{Success: "Citizenship granted."}}
+			quest.Rewards.Citizenship = true
+			w.executeQuest(p.Session, p, &Mob{}, &quest)
+		}, func(ch *model.Char) bool { return ch.Citizenship == 2 && ch.Gold == 900 }},
+		{"kingdom", 14, 2, func(w *World, p *Player) { w.joinKingdom(p.Session, p, model.KingdomHekalotia) }, func(ch *model.Char) bool {
+			return characterKingdom(ch) == model.KingdomHekalotia
+		}},
+		{"guild", 15, 2, func(w *World, p *Player) { w.guildCommandCreate(p.Session, p, "FormKeepers") }, func(ch *model.Char) bool {
+			return ch.GuildID != 0 && ch.GuildRank == model.GuildRankLeader
+		}},
+	} {
+		t.Run(step.name, func(t *testing.T) {
+			st := newIsolatedAccountStore(t)
+			w, p, _ := handlerTestWorld(t)
+			w.store, w.channel = st, 2
+			w.clock = newFakeClock(time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC))
+			w.skills = reportTestCatalog(t).Skills
+			bar, alternate := configureCelestialShortcutForms(p, 0, 3)
+			p.Char.UID = ""
+			p.Char.Equip[0].Index = 43
+			p.Char.LearnedSkill |= 1 << 3
+			p.Char.Citizenship, p.Char.Gold = step.citizenship, 1000
+			p.Char.Inv[1] = model.Item{Index: model.SapphireItem, Eff: [6]byte{effectAmount, 30}}
+			if err := st.CreateAccount(p.Account); err != nil {
+				t.Fatal(err)
+			}
+			claimCriticalTestPlayers(t, w, p)
+			if err := st.SaveCriticalGameState(w.criticalGuildSnapshot(), nil, "", nil, accountStateSnapshot(p.Account)); err != nil {
+				t.Fatal(err)
+			}
+			queue := newCriticalTestQueue(t, st, 1, 4)
+			w.criticalWrites = newCriticalPersistenceOwner(queue)
+			w.formBar(p)
+			token := p.formRevision
+			settle := func() {
+				t.Helper()
+				result := awaitCriticalResult(t, queue)
+				if result.err != nil {
+					t.Fatal(result.err)
+				}
+				w.applyCriticalCompletion(result)
+			}
+
+			step.change(w, p)
+			if len(queue.pending) != 1 || step.check(p.Char) {
+				t.Fatal("identity change was not staged before acknowledgement")
+			}
+			edited := bar
+			edited[step.slot] = 102
+			edit := wire.FormBar(p.ID, edited, token)
+			binary.LittleEndian.PutUint16(edit[:2], uint16(len(edit)))
+			w.handle(command{s: p.Session, pkt: edit})
+			if w.security[p.Session] != nil || w.criticalDeferredCount != 1 || p.Char.ShortSkill != bar {
+				t.Fatal("shortcut edit did not wait behind the identity write")
+			}
+			settle()
+			if !step.check(p.Char) || p.formRevision != token || byte(token>>30) != p.Char.Class || p.Char.ShortSkill != edited {
+				t.Fatal("identity acknowledgement changed the skill class or dropped the deferred shortcut")
+			}
+			updates := 0
+			for _, packet := range readPvPTestPackets(t, p) {
+				if wire.ParseHeader(packet).Type != wire.OpFormBarV1 {
+					continue
+				}
+				if len(packet) != wire.FormBarSize || binary.LittleEndian.Uint32(packet[32:]) != token ||
+					!bytes.Equal(packet[12:32], edited[:]) {
+					t.Fatal("shortcut acknowledgement differs from the active bar")
+				}
+				updates++
+			}
+			if updates != 1 {
+				t.Fatalf("got %d shortcut acknowledgements, want 1", updates)
+			}
+			if err := w.queueAccountAutoSave(p, w.now()); err != nil {
+				t.Fatal(err)
+			}
+			settle()
+			account, err := st.LoadAccount(p.Account.Name)
+			if err != nil || account == nil || len(account.Chars) != 1 {
+				t.Fatalf("reopen account: %v", err)
+			}
+			saved := &account.Chars[0]
+			if !step.check(saved) || saved.Class != 0 || saved.ShortSkill != edited || saved.AlternateCelestial == nil ||
+				saved.AlternateCelestial.Class != 3 || saved.AlternateCelestial.ShortSkill != alternate {
+				t.Fatal("reopened account lost a shortcut page, form class or identity change")
+			}
+			if pvpTestCast(t, w, p, p, 27) || !pvpTestCast(t, w, p, p, 3) {
+				t.Fatal("updated identity changed which class can cast")
+			}
 		})
 	}
 }

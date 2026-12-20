@@ -25,6 +25,9 @@ type advancedCraftPlan struct {
 // Prepare every recipe on an isolated aggregate. UID creation and probability
 // decisions happen once, on World, never on workers or completion delivery.
 func (w *World) prepareAdvancedCraft(p *Player, req combineRequest, artisan string) (*advancedCraftPlan, error) {
+	if !validAdvancedCombineStacks(req, artisan) {
+		return nil, errAdvancedRecipe
+	}
 	plan := &advancedCraftPlan{account: accountStateSnapshot(p.Account), coins: copyCounters(p),
 		inv: make(map[int]struct{}), equip: make(map[int]struct{}), code: 1}
 	ch := &plan.account.Chars[p.CharSlot]
@@ -53,24 +56,11 @@ func (w *World) prepareAdvancedCraft(p *Player, req combineRequest, artisan stri
 			return plan, nil
 		}
 		if odinRune(req.Items[0].Index) && odinRune(req.Items[1].Index) &&
-			req.Items[2].Index == 413 && itemStackAmount(req.Items[2]) >= 10 &&
-			exactRecipeTailEmpty(req, 3) {
-			amount := itemStackAmount(req.Items[2])
-			pos2 := int(req.Pos[2])
-			preferred := pos2
-			consume(0, 1)
-			if amount == 10 {
-				consume(2, 2)
-			} else {
-				rem := ch.Inv[pos2]
-				setItemAmount(&rem, int(amount-10))
-				ch.Inv[pos2] = rem
-				plan.inv[pos2] = struct{}{}
-				preferred = int(req.Pos[0])
+			req.Items[2].Index == 413 && exactRecipeTailEmpty(req, 3) {
+			if !w.applyEhreMysteriousStone(detached, req, plan.inv) {
+				return nil, errAdvancedRecipe
 			}
-			item := model.Item{Index: mysteriousStoneItem}
-			setItemAmount(&item, 10)
-			return plan, put(preferred, item)
+			return plan, nil
 		}
 		for index, recipe := range soulRecipes {
 			if exactRecipe(req, recipe[:]) {
@@ -225,8 +215,8 @@ func (w *World) queueAdvancedComposition(p *Player, req combineRequest, artisan 
 		p.CharSlot >= len(p.Account.Chars) || p.Char != &p.Account.Chars[p.CharSlot] || p.Char.Score == nil {
 		return errCriticalPersistenceIdentity
 	}
-	if w.criticalTradeReserved(p) {
-		return errCriticalPersistenceBusy
+	if conflict := w.criticalTradeConflict(p); conflict != noConflict {
+		return conflict.busy()
 	}
 	used := make(map[int]bool)
 	for i, item := range req.Items {
@@ -252,20 +242,13 @@ func (w *World) queueAdvancedComposition(p *Player, req combineRequest, artisan 
 			state: buildCharState(&Player{Char: prepared, SpecialCoins: plan.coins}, w.now())}
 	}
 	participants := []*Player{p}
-	trade := p.Trade
-	var peer *Player
-	var peerTrade *TradeState
-	var peerBefore *model.Account
-	var offer, peerOffer TradeState
-	if trade != nil {
-		peer = w.playerByID(trade.OpponentID)
-		if peer == nil || peer == p || !peer.InWorld || peer.Account == nil || peer.Trade == nil || peer.Trade.OpponentID != p.ID {
-			return errCriticalPersistenceIdentity
-		}
-		peerTrade, peerBefore = peer.Trade, accountStateSnapshot(peer.Account)
-		offer, peerOffer = *trade, *peerTrade
-		participants = append(participants, peer)
-		write.accounts = append(write.accounts, peerBefore)
+	retainedTrade, validTrade := w.retainTradeState(p)
+	if !validTrade {
+		return errCriticalPersistenceIdentity
+	}
+	if retainedTrade.peer != nil {
+		participants = append(participants, retainedTrade.peer)
+		write.accounts = append(write.accounts, retainedTrade.account)
 	}
 	positions := make([]int, 0, len(plan.inv))
 	for pos := range plan.inv {
@@ -279,8 +262,7 @@ func (w *World) queueAdvancedComposition(p *Player, req combineRequest, artisan 
 			if ch.Score == nil || ch.Inv != old.Inv || ch.Equip != old.Equip || ch.Gold != old.Gold || ch.Exp != old.Exp ||
 				ch.SoulInfo != old.SoulInfo || ch.Evolution != old.Evolution || playerLevel(ch) != playerLevel(old) ||
 				ch.CelestialLevel40Unlocked != old.CelestialLevel40Unlocked || !reflect.DeepEqual(p.SpecialCoins, coins) ||
-				p.Trade != trade || (trade != nil && (*trade != offer || peer.Trade != peerTrade || *peerTrade != peerOffer ||
-				!reflect.DeepEqual(accountStateSnapshot(peer.Account), peerBefore))) {
+				!retainedTrade.unchanged(p) {
 				return errCriticalPersistenceIdentity
 			}
 			for _, pos := range positions {

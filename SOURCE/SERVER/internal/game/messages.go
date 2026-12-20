@@ -72,3 +72,8 @@ func (w *World) kingdomName(kingdom byte) string {
 func (w *World) panel(s *net.Session, key string, args ...any) {
 	s.Send(wire.MessagePanel(w.msg(key, args...)))
 }
+
+// broadcastPanel sends channel-localized text with a separate packet for each session.
+func (w *World) broadcastPanel(text string) {
+	w.broadcast(func() []byte { return wire.MessagePanel(text) })
+}

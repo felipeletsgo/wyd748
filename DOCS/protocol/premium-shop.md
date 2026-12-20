@@ -16,6 +16,8 @@ Known defect (A18-08, 2026-11-01): the current client passes the transformed
 login buffer (upper case, each byte offset by its index), not the account
 name, so the header shows wrong text. The contract stays the plain account
 name; correct the client, not this contract.
+Only shop type 4 prepares browser item details. Ordinary merchants populate the native grid directly.
+Clear the premium catalog on close or merchant replacement. Retain the balance and protect unresolved purchases.
 The native shop remains the fallback when WebView2 is unavailable.
 Keep the native shop and inventory hidden while the embedded page loads.
 Prepare their contents without showing them. Show the native fallback only
@@ -62,6 +64,10 @@ Pending purchases still block fallback interaction until server completion.
   `applied_at`. The game server applies a credit by saving the account with
   the new balance and setting `applied_at` in one transaction, so a credit is
   applied exactly once even if the account is online.
+- The staff Donate view reads the balance, pending page and latest 20 ledger rows in one repeatable-read transaction.
+  Each page shows up to 50 pending IDs in ascending order. Use `nextPending` as `pendingCursor` for the same account.
+  Each request sees a fresh snapshot. Settled credits leave the list. Restart at the first page after switching accounts.
+  The game poll tracks its own cursor and upper bound.
 - `donate_ledger` records every balance change in the same transaction:
   `account_key`, `delta`, `balance_after`, `kind` (`credit`, `purchase`,
   `coin_use`), `item_index`, `item_uid`, `credit_id`, `character`,
@@ -71,10 +77,9 @@ Pending purchases still block fallback interaction until server completion.
 
 ### Opening (native packets)
 
-1. Client: clicking an NPC with face 57 sends the native `0x27B`
-   (`MSG_REQShopList`, 16 bytes, NPC ID @12).
+1. Client: clicking an NPC with face 57 sends [merchant selection v1](../wire-opcode-catalog.md#commerce-selection-v1).
 2. Server: validates the NPC (existence, range, face 57) and replies with
-   `0x17C` (236 bytes) with `ShopType = 4` (premium), the catalog items in
+   `0x7F46` (352 bytes) with `ShopType = 4` (premium), the catalog items in
    their slots and `Tax = 0`, followed by `0x7F20`. Any player can open it;
    an empty catalog opens an empty window that still shows the balance.
 
@@ -198,9 +203,13 @@ write. It is not a durable receipt across reconnection.
 
 ## Lifecycle
 
-- Opening another NPC, moving away, logout or a new `0x17C` closes the premium
+- Restore keyboard focus by slot and item ID after a refresh. Use the selected category if the item disappears.
+- Preserve search focus. Clear a populated search on the first Escape. Ignore repeats and pending purchases.
+- Keep the full balance and price separate from the purchase button. Stack narrow cards.
+
+- Opening another NPC, moving away, logout or a new `0x7F46` closes the premium
   context on the server. The client clears its premium state when the shop
-  window closes or another `0x17C` arrives.
+  window closes or another `0x7F46` arrives.
 - The periodic check can apply credits after the player enters the world.
   The player then receives `0x7F20` kind 0 and a message. The poll checks one
   page in credit ID order. It bounds each pass and then returns to older

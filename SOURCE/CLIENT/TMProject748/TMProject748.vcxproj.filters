@@ -1534,9 +1534,6 @@
     </ResourceCompile>
   </ItemGroup>
   <ItemGroup>
-    <Image Include="small.ico">
-      <Filter>Resource Files</Filter>
-    </Image>
     <Image Include="TMProject.ico">
       <Filter>Resource Files</Filter>
     </Image>
@@ -1823,5 +1820,22 @@
     <ClInclude Include="internal\wire\WeatherPacket.h">
       <Filter>Header Files\Internal\Wire</Filter>
     </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="tests\D3D11FrameRendererTests.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="internal\platform\diagnostics\ClientDiagnostics.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="internal\platform\diagnostics\PerfTrace.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="internal\platform\windows\ScreenshotJpeg.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="internal\platform\windows\PremiumNellWindow.cpp"><Filter>Source Files</Filter></ClCompile>
+    <None Include="Resources\PremiumNell.html"><Filter>Resource Files</Filter></None>
+    <None Include="Resources\PremiumNell\bar6.png"><Filter>Resource Files</Filter></None>
+    <None Include="Resources\PremiumNell\base3.png"><Filter>Resource Files</Filter></None>
+    <None Include="Resources\PremiumNell\button5.png"><Filter>Resource Files</Filter></None>
+    <None Include="Resources\PremiumNell\np_icon.png"><Filter>Resource Files</Filter></None>
+    <None Include="Resources\PremiumNell\np_icon_small7.png"><Filter>Resource Files</Filter></None>
+    <None Include="Resources\PremiumNell\search2.png"><Filter>Resource Files</Filter></None>
+    <None Include="Resources\PremiumNell\store_item_base2.png"><Filter>Resource Files</Filter></None>
+    <None Include="Resources\PremiumNell\en.gif"><Filter>Resource Files</Filter></None>
+    <None Include="Resources\PremiumNell\pt_br.gif"><Filter>Resource Files</Filter></None>
   </ItemGroup>
 </Project>

@@ -27,6 +27,11 @@ constexpr int SecondsRemaining(std::uint32_t duration, std::uint64_t receivedAt,
 // another player while the prompt is open.
 namespace guild_prompt
 {
+constexpr bool CanPromote(unsigned int guild, int rank, unsigned int otherGuild, int otherRank)
+{
+    return guild != 0 && guild == otherGuild && rank == 9 && otherRank == 0;
+}
+
 // Returns the stored name while a player with the same ID and name is known;
 // otherwise null. `findName(id)` returns the known player's name or null.
 template <typename FindName>
@@ -235,6 +240,18 @@ inline bool HasOnlyAsciiLetters(const char* name)
             return false;
     return true;
 }
+
+inline bool ValidCapsuleName(const char* name)
+{
+    if (!HasOnlyAsciiLetters(name)) return false;
+    const auto length = std::strlen(name);
+    return length >= 4 && length <= 12;
+}
+
+inline const char* CapsulePrompt(bool pt)
+{
+    return pt ? "Nome: 4-12 letras (A-Z)" : "Name: 4-12 letters (A-Z)";
+}
 }
 
 namespace required_controls
@@ -278,8 +295,12 @@ namespace ground_side
 // Neighbor demand for one border. A border whose neighbor field is disabled
 // in the attach table cannot be attached, so it must not compete with the
 // other axis (otherwise it starves an enabled neighbor near a corner).
-inline ground_neighbor::Need Demand(float distance, bool attached, bool enabled)
+inline ground_neighbor::Need Demand(float distance, bool attached, bool enabled, bool oppositeAttached = false)
 {
+    // Keep the resident side until the opposite edge wins by the corner margin.
+    const float opposite = 128.0f - distance;
+    if (oppositeAttached && distance + ground_neighbor::kCornerMargin >= opposite)
+        return {opposite, true};
     ground_neighbor::Need need;
     if (enabled)
     {

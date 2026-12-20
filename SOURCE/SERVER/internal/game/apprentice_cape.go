@@ -42,7 +42,8 @@ func (w *World) handleApprenticeCape(s *net.Session, p *Player, m *Mob, clickOK 
 		s.Send(wire.MessageIndexed(1 - 1000))
 		return true
 	}
-	if _, ok := w.items[apprenticeRecallReward]; !ok {
+	scrollDef, ok := w.items[apprenticeRecallReward]
+	if !ok {
 		s.Send(w.projectMessage(449))
 		return true
 	}
@@ -50,11 +51,16 @@ func (w *World) handleApprenticeCape(s *net.Session, p *Player, m *Mob, clickOK 
 		s.Send(w.projectMessage(449))
 		return true
 	}
+	scrollBlueprint := model.Item{Index: apprenticeRecallReward}
+	if err := seedShopItemAmount(&scrollBlueprint, scrollDef); err != nil {
+		s.Send(w.projectMessage(449))
+		return true
+	}
 	cape, err := materializeItem(model.Item{Index: 4006})
 	if err != nil {
 		return true
 	}
-	scrolls, err := materializeItem(model.Item{Index: apprenticeRecallReward})
+	scrolls, err := materializeItem(scrollBlueprint)
 	if err != nil {
 		return true
 	}

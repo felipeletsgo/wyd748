@@ -27,6 +27,41 @@ Session issuance releases its state lock before writing response headers or
 body. The sign-in response uses the capabilities from its verified staff
 record. Queued actions still verify the current staff record at execution.
 
+### Dashboard requests
+
+Discard responses and completion handlers from previous staff sessions.
+Reset form values, validation errors and identity labels when the session ends.
+Keep the current URL fragment when the dashboard becomes visible.
+Keep search and selection requests separate. Clear details when the target changes.
+Start changed audit filters on the newest page. Disable pagination after an error.
+Count only journal entries across pages. Show an empty result when the cursor ends without matches.
+Clear all backup receipt fields together if the latest read fails.
+
+After an uncertain PvP door change or transaction check, refresh the stale view before sending another command.
+A failed refresh keeps actions disabled. Only the current session can restore them.
+For notices, quiz, global drop and boss summons, retry an uncertain command with its original identifier.
+Validate the complete receipt and its snapshot before replacing rows or releasing the pending command.
+A boss conflict supplies the current revision and process epoch. Review the returned state or refresh manually.
+
+Keep account creation separate from the staff sign-in form.
+Clear submitted secrets on dispatch. Preserve edits made while the request runs.
+Refresh the account directory automatically only with search permission.
+Keep an incorrect PIN local to the form. Return to sign-in after session loss.
+
+### Staff form ownership
+
+Account history and sanctions share a normalized selection. Keep the target while a write needs a receipt.
+Discard stale reads after account or operator changes. Preserve newer drafts when older writes finish.
+Retry a pending sanction with the original application ID or removal target.
+Report storage and live delivery separately. Do not infer remaining restrictions from recent history.
+
+Keep the credit retry button outside the disabled form controls.
+Reuse the original account, amount and request ID. Keep the credit receipt separate from balance refresh results.
+
+Serialize notice sends and cancellations. Refresh the schedule after an uncertain cancellation.
+Keep a direct message bound to its account, UID, session and server epoch.
+Check the audit record before acknowledging an uncertain delivery. Do not resend automatically.
+
 ## Capabilities
 
 Add these to the staff file (`web_admin_staff`, `/etc/wyd-go/staff.json` on
@@ -49,6 +84,12 @@ maintainer accounts. Add it only to other authorized accounts. The installed
 
 ## Sanctions (ban and mute)
 
+- The account response includes the newest 50 sanctions and a separate page of up to 50 active records.
+  Use `activeBefore` with `nextActiveBefore` to read older active IDs in descending order.
+  Restart pagination on account changes. Revocations and expiry can change totals between pages.
+  Use `activeBans` and `activeMutes` for full totals. Offer revocation only for records on the active page.
+- Each login, note, account audit, global audit or sanction query returns its PostgreSQL statement time with the rows.
+  Empty pages retain that time. A missing account still fails login, note and sanction reads.
 - Stored in PostgreSQL table `account_sanctions` (schema v9). Rows are an
   append-only history: revocation stamps `revoked_at`/`revoked_by`, expiry is
   computed from `expires_at`. Duration is 1 minute to 1 year, or permanent.
@@ -101,6 +142,13 @@ maintainer accounts. Add it only to other authorized accounts. The installed
 
 - Delay 1 minute to 24 hours, mode `shutdown` or `restart`, reason required.
   Use Reschedule to change the pending plan. Only one plan can be active.
+  In a cluster, the first World owns the process plan, countdown and receipts for all local channels.
+  Send the displayed decimal revision as expectedRevision for rescheduling and cancellation.
+  A stale_plan response contains the current status. Review it and confirm with a new operation ID.
+  A matching authorized retry returns its original outcome and current status.
+  Time edits retain the active mode unless the operator explicitly changes it.
+  The panel rounds positive seconds up and locks edits at the exact snapshot deadline.
+  A failed read clears stale plan details. Refresh before trying again.
 - Players are warned at scheduling and when the countdown crosses 60, 30, 15,
   10, 5, 3, 2 and 1 minutes and 30 and 10 seconds. New logins are refused in
   the final minute. The cutoff and final-shutdown state are checked both when
@@ -114,6 +162,7 @@ maintainer accounts. Add it only to other authorized accounts. The installed
 - An unsuccessful final drain exits `1`, exactly like SIGTERM.
 - Standalone channel processes use one PostgreSQL plan and share operation receipts.
   Each channel sends notices to its own players and resumes the plan after restart.
+  Deduct actor queue time from the remaining interval. Only the database can start a distributed drain.
   A channel records completion only after its final persistence succeeds.
   The plan finishes when every channel in the schedule completes its drain.
 - Once the countdown reaches zero, the plan is locked for final persistence.
@@ -176,6 +225,14 @@ maintainer accounts. Add it only to other authorized accounts. The installed
   draws twelve charts from it, including disconnects, output queue overflows and
   wait, pool wait, pending critical writes and actor heartbeat age; there is no
   automatic refresh.
+  Each point includes its sample count and elapsed span in rounded seconds.
+  The aggregation object identifies each series operator and the size and duration of the final group.
+  Each runtime read takes one snapshot of the primary PostgreSQL pool.
+  Divide the total acquisition time by the number of acquisitions. Report zero when the group has no acquisitions.
+  Divide command, packet and byte deltas by total elapsed time before rounding the displayed span.
+  Ignore duplicate or older timestamps without moving the counter baseline.
+  Only histogram percentiles use the overflow label.
+  Changing the time window clears previous cards and warnings. Only the selected request can replace them.
 - Circuit breaker: when the latest interval has loop-lag p99 above 100 ms,
   queue-age p99 above 250 ms or a PostgreSQL write queue above 1,024, optional
   World reads are refused with `503 temporarily_unavailable` and
@@ -268,9 +325,16 @@ maintainer accounts. Add it only to other authorized accounts. The installed
 
 - **Content index** (`internal/staffcontent`), built once at server start
   from the same loaded files as the World, plus the generators the World
-  reserved at boot, and never changed afterwards: which NPC sells an item,
-  which monster drops it, which quest requires, consumes or rewards it, and
-  where each template spawns (`NPCGener` index, leader, follower or both,
+  reserved at boot. Search matches visible names and template keys. Spaces and underscores have the same meaning.
+  Exact matches precede substrings. Sort each group by normalized label, kind and key.
+  Request up to 50 results. Pass `nextCursor` as `cursor` with the same query until it is empty.
+  Start over after an index rebuild or query change.
+  Keep authored stock positions separate from compacted shop positions and skill lessons.
+  Read the startup snapshot by channel after stored overrides load. Check spawn references and reserved generator ownership separately.
+  The timestamp describes the index build. Refreshing the page cannot establish live availability.
+  Quest links include required, consumed and rewarded items. A seal recharges the counter only at zero balance.
+  Each weapon exchange lists the equipped +6 input and its output. Multiple inputs for an output are alternatives.
+  The index also reports monster drops and template spawn references (`NPCGener` index, leader, follower or both,
   first segment, maximum). Show `fixedPercent` once for each
   [fixed quest drop](data-layout.md#quest-item-drops-and-trade).
   For other drops, the chance is the effective "1 in N" the
@@ -303,6 +367,17 @@ maintainer accounts. Add it only to other authorized accounts. The installed
   128 cells around the point, from the spatial index, capped at 200 players
   and 400 monsters, 12 served reads a minute per staff account (a read the
   World does not serve, such as a busy reply, is not counted).
+  The panel runs one inspection and retains only the latest queued selection.
+  Terrain, zone and live statuses remain independent.
+  The server visits spatial cells in row order. Earlier cells keep their positions under each cap.
+  In the first overflowing cell, prefer the lowest character UIDs or mob IDs. Player ID breaks UID ties.
+  Each snapshot assigns group zero to public space and positive numbers to private spaces on this channel.
+  Group numbers apply only to that response. The map excludes runtime identifiers.
+  Select a space to filter the list, totals and canvas locally. Each inspection clears the previous selection.
+  Show public space first when present. Otherwise show the first private group.
+  Capped totals describe returned rows in the selected group. Other spaces can consume part of the same cap.
+  Monster counts include bosses and exclude NPCs. Map clicks use the canvas content box at the effective CSS zoom.
+  Numeric entry keeps exact cell coordinates.
 - **Instances** `GET /api/v1/staff/world/instances` (`server.status`): every
   active item instance (Water, Magic Chamber, Cube, Nightmare, Hell Gate and
   other ticket or event rooms) with members, monsters alive, stage, state and

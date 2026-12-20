@@ -2,7 +2,7 @@
 # Format: <key><TAB><text>, as in the native server Language.txt table.
 # _NN_/_DN_ keys reuse the native server message names; _WG_ keys are WYD-Go messages.
 # Text uses Go fmt verbs (%d, %s, %q). Keep the same verbs in every language.
-# Text is Windows-1252, at most 127 bytes; the top notice shows 94 bytes.
+# Text is Windows-1252, at most 127 bytes; the top notice shows 95 bytes.
 
 # airmove.go
 _WG_Flight_Could_Not_Completed	The flight could not be completed.
@@ -81,6 +81,11 @@ _WG_Open_Cargo_Near_Cargo_Keeper_First	Open your Cargo near a Cargo Keeper first
 _WG_Not_Spirits_Seal	This is not a Spirit's Seal.
 _WG_Spirits_Seal_Empty_Or_Invalid	The Spirit's Seal is empty or invalid.
 _WG_Spirits_Seal_Data_Unavailable	The Spirit's Seal data is unavailable.
+_WG_Move_Items_Gold_To_Cargo	Move all items, equipment and gold to Cargo before sealing this character.
+_WG_Pending_Rewards_Before_Sealing	Wait for pending rewards to finish before sealing this character.
+_WG_Seal_Fame_Credited_D	Elite cape granted; fame credited: %d (limit reached).
+_WG_Counter_Reward_No_Room	The reward exceeds your balance limit. You kept the item.
+_WG_Spirits_Seal_Recovery_Required	This Spirit's Seal has stored items or gold. Contact support for recovery.
 _WG_Invalid_Character_Name	Invalid character name.
 _WG_Character_Name_Already_Use	That character name is already in use.
 _NN_NoEmptySlot	There is no empty character slot.
@@ -106,6 +111,8 @@ _WG_Extract_Or_Move_Filled_Spirits_Seal	Extract or move the filled Spirit's Seal
 _WG_Save_Failed_Inventory_Was_Not_Changed	Save failed. The inventory was not changed.
 _WG_Inventory_Cleared	Inventory cleared.
 _WG_Usage_Parry_Player	Usage: /parry <player>
+_WG_Whisper_Busy	Recipient busy. Message not queued.
+_WG_Whisper_Unconfirmed	Message delivery unconfirmed.
 _NN_Not_Connected	That player is not online.
 _WG_Accuracy_D_Evasion_D_Against_S	[Accuracy: %d%% | Evasion: %d%%] against %s
 _WG_S_Not_Online	%s is not online.
@@ -233,6 +240,7 @@ _WG_Quiz_Reward_Delivery_Busy_Please_Try	Quiz: reward delivery is busy. Please t
 
 # gamble.go
 _WG_Invalid_Gamble_Bet	Invalid Gamble bet.
+_WG_Gamble_Max_Bet_For_Jackpot_D	Maximum Gamble bet for the current jackpot is %d gold.
 _NN_Not_Enough_Money	You do not have enough gold.
 _WG_Gamble_Temporarily_Unavailable	Gamble is temporarily unavailable.
 
@@ -432,6 +440,7 @@ _WG_Must_Level_Receive_Cape	You must be level 256 to receive this cape.
 _WG_Master_Cape_Requires_Celestial_Character	The Master cape requires a Celestial character.
 _WG_Current_Cape_Cannot_Receive_Kingdom_Medal	Your current cape cannot receive the kingdom medal.
 _DN_Need_D_Sapphire	You need %d Sapphires.
+_WG_Exact_Kingdom_Sapphires	Pay exactly %d Sapphires. Use at least %d loose ones. Packs of 10 cannot be split.
 _WG_Save_Failed_Kingdom_Was_Not_Changed	Save failed. The kingdom was not changed.
 _WG_Dead_Characters_Cannot_Leave_Kingdom	Dead characters cannot leave a kingdom.
 _WG_Do_Not_Belong_Kingdom	You do not belong to a kingdom.
@@ -474,6 +483,7 @@ _WG_Player_Unavailable_Or_Out_Range	Player unavailable or out of range.
 _NN_Have_Own_Party_Already	That player is already in a party.
 _WG_Only_Leader_Can_Invite	Only the leader can invite.
 _NN_Partys_Full	The party is full.
+_WG_Party_Busy	A party member is busy. Try again.
 _WG_Party_Invitation_Expired	The party invitation expired.
 _WG_Could_Not_Join_Party	You could not join that party.
 _WG_Only_Leader_Can_Remove_Members	Only the leader can remove members.
@@ -527,6 +537,8 @@ _WG_Quiz_Correct_But_Inventory_Full_Make	Quiz: correct, but your inventory is fu
 _WG_Resetting_Attributes_Requires_Sapphires_Or_Return	Resetting attributes requires 30 Sapphires or Return Of Ability.
 _NN_Cant_with_armor	Unequip your armor and weapons first.
 _WG_Character_Class_Cannot_Reset	This character class cannot be reset.
+_WG_No_Distributed_Points	No distributed points to reset.
+_WG_No_Effect_Space	Not enough space for effects.
 _WG_Need_Sapphires_Or_Return_Ability	You need 30 Sapphires or Return Of Ability.
 _WG_Attribute_Reset_Unavailable_Please_Try_Again	Attribute reset is unavailable. Please try again later.
 _WG_Reset_Material_Could_Not_Consumed	The reset material could not be consumed.
@@ -820,7 +832,7 @@ _WG_Party_Member_Already_Registered	A party member is already registered.
 _WG_Need_Rune_Track_Ticket_First_Inventory	You need a Rune Track ticket in the first 60 inventory slots.
 _WG_Rune_Track_Refinement_Invalid	That Rune Track refinement is invalid.
 _WG_Rune_Track_Room_Full_Or_Already	That Rune Track room is full or already running.
-_WG_Rune_Track_Registration_Confirmed_Remain_Entrance	Rune Track registration confirmed. Remain at the entrance with your party until the next 20-minute cycle.
+_WG_Rune_Track_Registration_Confirmed_Remain_Entrance	Rune Track confirmed. Stay at the entrance with your party until the next 20-minute cycle.
 _WG_Rune_Track	Rune Track: %d / %d
 _WG_Server_War_Not_Available_Server	Server war is not available on this server.
 _WG_Character_Could_Not_Validated_Learn_Skill	The character could not be validated to learn this skill.
@@ -977,7 +989,7 @@ _WG_Power_Without_Balance_Just_Faster_Way	Power without balance is just a faster
 _WG_Trolls_Beyond_Gate_Carry_What_I	The trolls beyond the gate carry what I need. Take it from them.
 _WG_Show_Me_First_Gate_Key_I	Show me the First Gate Key and I will reward you.
 _WG_Well_Done_Take_These_Potions	Well done! Take these potions.
-_WG_Come_Back_As_Mortal_Below_Level	Come back as a Mortal below level 41, with the First Gate Key.
+_WG_Come_Back_As_Mortal_Below_Level	Come back as a Mortal below level 35, with the First Gate Key.
 _WG_New_Blood_Stand_Straight_Show_Me	New blood! Stand straight. Show me the key and I will fill your bag.
 _WG_Potions_First_Glory_Later_Order_Keeps	Potions first, glory later. That is the order that keeps you breathing.
 _WG_Every_Knight_I_Trained_Started_Exactly	Every knight I trained started exactly where you are standing.
@@ -986,7 +998,7 @@ _WG_Have_Entered_Bless_God_Area	You have entered the Bless of the God area.
 _WG_Bless_God_Mortal_Between_Levels	Bless of the God is for a Mortal between levels 70 and 74.
 _WG_Kneel_God_Will_Look_East_Trolls	Kneel, and the god will look east with you. The trolls wait there.
 _WG_Blessing_Not_Given_Survived	The blessing is not given. It is survived.
-_WG_Seventy_Summers_No_More_Come_Now	Seventy summers and no more. Come now, or do not come at all.
+_WG_Seventy_Summers_No_More_Come_Now	Step forward if you seek the blessing.
 _WG_Entrance_Path_Knighthood_Trial	Entrance to the Path to Knighthood trial.
 _WG_Have_Entered_Path_Knighthood_Area	You have entered the Path to Knighthood area.
 _WG_Path_Knighthood_Mortal_Between_Levels	Path to Knighthood is for a Mortal between levels 100 and 150.
@@ -1019,7 +1031,7 @@ _WG_Bring_Key_I_Will_Put_Edge	Bring the key and I will put an edge on that weapo
 _WG_One_Reward_Per_Recruit_Spend_Weapon	One reward per recruit. Spend it on the weapon you mean to keep.
 _WG_Show_Me_Final_Gate_Key_I	Show me the Final Gate Key and I will bless your whole kit.
 _WG_Equipment_Has_Been_Blessed_Go_Earn	Your equipment has been blessed. Go and earn it.
-_WG_Clear_Second_Gate_Bring_Me_Final	Clear the second gate and bring me the Final Gate Key.
+_WG_Clear_Second_Gate_Bring_Me_Final	Before level 35, clear the second gate and bring me the Final Gate Key.
 _WG_Final_Gate_Past_There_No_Trainers	Final gate. Past it there are no trainers, only monsters.
 _WG_Give_Me_Key_I_Will_Harden	Give me the key and I will harden every piece you are wearing.
 _WG_Came_Recruit_Leave_Camp_Soldier	You came in a recruit. You leave this camp a soldier.
@@ -1185,3 +1197,34 @@ _WG_Remove_Helmet_Before_Celestial	Remove your helmet before becoming Celestial.
 _WG_Fury_Unlock_Failed	The Fury Stone failed to unlock level 90.
 _WG_Equip_Arcana_Base_Cythera	Equip a Cythera eligible for Arcana.
 _WG_Bargain_Not_Enough_Mana	You need more mana to use Bargain.
+_WG_Rune_Both_Floor	Pick up your rune and ticket from the ground.
+_WG_Rune_Ticket_Floor	Rune in inventory. Pick up your ticket from the ground.
+_WG_Rune_Floor	Pick up your rune from the ground.
+_WG_Rune_Floor_Ticket_Stored	Ticket in inventory. Pick up your rune from the ground.
+_WG_Rune_Both_Stored	Rune and ticket in inventory.
+_WG_Tower_Medal_Green	Tower War reward: green medal.
+_WG_Tower_Medal_Gold	Tower War reward: gold medal.
+_WG_Tower_Medal_Red	Tower War reward: red medal.
+_WG_Colosseum_Entry_Cancelled	Colosseum cancelled. Unused entry credits are preserved.
+
+# City bids and instance admission
+_WG_CityBid_Invalid	invalid city challenge
+_WG_CityBid_Saturday	registration is only open on Saturday
+_WG_CityBid_Kingdom	city wars require a guild of kingdom 7 or 8
+_WG_CityBid_Location	leader must be a citizen of this channel and inside the challenged city
+_WG_CityBid_Closed	city registration is closed or invalid
+_WG_CityBid_Own	a guild cannot challenge its own city
+_WG_CityBid_Legacy	legacy applications must be migrated before bidding
+_WG_CityBid_Lower	a bid cannot be reduced
+_WG_CityBid_Fame	not enough guild fame for this bid increase
+_WG_CityBid_Leader	Only the guild leader can submit a bid.
+_WG_Instance_Ticket_Refused	Entry refused. Your ticket was not consumed.
+_WG_Portal_Arrival	You arrived at %s.
+_WG_Channel_Transfer_Maintenance	Channel maintenance is in progress. Try again later.
+_WG_Channel_Transfer_Revive	Revive before changing channels.
+_WG_Channel_Transfer_Pending	Wait for the current channel change to finish.
+_WG_Channel_Transfer_Trade	Finish the trade before changing channels.
+_WG_Channel_Transfer_Shop	Close your shop before changing channels.
+_WG_Channel_Transfer_Instance	Leave the instance before changing channels.
+_WG_Channel_Transfer_Battle	Leave the battle before changing channels.
+_WG_Channel_Transfer_Save	Wait for the current save to finish.

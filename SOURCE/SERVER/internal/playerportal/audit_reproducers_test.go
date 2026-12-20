@@ -116,7 +116,7 @@ func TestRecycledGuildIDDoesNotInheritOlderOrphanedMarkFile(t *testing.T) {
 	if bytes.Contains(w.Body.Bytes(), []byte("b00000001.bmp")) {
 		t.Fatalf("recycled guild ID 1 inherited stale mark from dissolved guild: %s", w.Body.String())
 	}
-	if _, err := os.Stat(markPath); !os.IsNotExist(err) {
-		t.Fatalf("stale orphaned mark file was not cleaned up: err=%v", err)
+	if _, err := os.Stat(markPath); err != nil {
+		t.Fatalf("a read must preserve the unbound legacy file: %v", err)
 	}
 }

@@ -15,7 +15,7 @@ class Element {
   replaceChildren(...children) { this.textContent = ''; this.children = []; this.append(...children); }
 }
 const item = { slot: 62, itemId: 412, name: '<img onerror=attack()>', effects: [61, 255, 0, 0, 0, 0], quantity: 255 };
-const inventory = { capacity: 63, characterSlot: 0, asOf: '2026-10-13T00:00:00Z', items: [item] };
+const inventory = { characterRef: 'a'.repeat(32), capacity: 63, characterSlot: 0, asOf: '2026-10-13T00:00:00Z', items: [item] };
 const result = storage => ({ version: 1, source: 'persisted snapshot', storage });
 function fixture(slot = 0) {
   let identity = 'session'; let responder = async () => result(inventory); const calls = [];
@@ -23,8 +23,8 @@ function fixture(slot = 0) {
   vm.runInNewContext(compiled, context);
   const disclosure = new Element('details'), items = new Element('ul'), summary = new Element(), saved = new Element(), status = new Element(), refresh = new Element('button');
   const controller = new context.exports.StorageView(disclosure, items, summary, saved, status, refresh,
-    async path => { calls.push(path); return responder(path); }, () => identity);
-  controller.select(slot);
+    async path => { calls.push(path); return responder(path); }, () => identity, () => {});
+  controller.select(slot, inventory.characterRef);
   return { controller, disclosure, items, summary, saved, status, refresh, calls,
     respond: value => { responder = value; }, identity: value => { identity = value; },
     open: async () => { disclosure.open = true; await controller.load(); } };
@@ -45,13 +45,13 @@ test('storage reads are lazy and render safe names, server quantities and occupi
 
 test('Cargo supports all visible slots, unsigned gold and empty snapshots', async () => {
   const f = fixture(null);
-  const cargo = { capacity: 120, gold: 4000000000, asOf: inventory.asOf, items: [{ ...item, slot: 119 }] };
+  const cargo = { capacity: 126, gold: 4000000000, asOf: inventory.asOf, items: [{ ...item, slot: 125 }] };
   f.respond(async () => result(cargo)); await f.open();
-  assert.equal(f.calls[0], '/cargo'); assert.equal(f.items.children[0].children[0].textContent, 'Slot 120');
+  assert.equal(f.calls[0], '/cargo'); assert.equal(f.items.children[0].children[0].textContent, 'Slot 126');
   assert.match(f.summary.textContent, /4,000,000,000/);
   f.respond(async () => result({ ...cargo, gold: 0, items: [] })); await f.controller.load();
   assert.equal(f.items.children.length, 0); assert.equal(f.status.textContent, 'No items.');
-  assert.equal(f.summary.textContent, '0 / 120 slots · Gold 0');
+  assert.equal(f.summary.textContent, '0 / 126 slots · Gold 0');
 });
 
 test('selection, collapse and sign-out discard old replies and clear private DOM', async () => {
@@ -59,7 +59,7 @@ test('selection, collapse and sign-out discard old replies and clear private DOM
     const f = fixture(); let complete;
     f.respond(() => new Promise(resolve => { complete = resolve; }));
     const pending = f.open();
-    if (action === 'select') f.controller.select(1);
+    if (action === 'select') f.controller.select(1, inventory.characterRef);
     if (action === 'collapse') { f.disclosure.open = false; f.disclosure.handlers.toggle(); }
     if (action === 'logout') f.controller.clear();
     if (action === 'identity') f.identity('other-account');
@@ -68,7 +68,7 @@ test('selection, collapse and sign-out discard old replies and clear private DOM
   }
   const f = fixture(); let old, latest;
   f.respond(path => new Promise(resolve => { if (path.includes('/0/')) old = resolve; else latest = resolve; }));
-  const previous = f.open(); f.controller.select(1); const current = f.open();
+  const previous = f.open(); f.controller.select(1, inventory.characterRef); const current = f.open();
   latest(result({ ...inventory, characterSlot: 1, items: [] })); await current;
   old(result(inventory)); await previous;
   assert.equal(f.items.children.length, 0); assert.equal(f.status.textContent, 'No items.');
@@ -85,6 +85,38 @@ test('storage failures and malformed responses clear old data without exposing r
     assert.equal(f.saved.textContent, ''); assert.match(f.status.textContent, /Unable to load saved items/);
     assert.equal(f.status.textContent.includes('private'), false); assert.equal(f.refresh.disabled, false);
   }
-  const before = f.calls.length; f.controller.select(4); await f.open(); f.controller.select(NaN); await f.open();
-  f.controller.select(0); f.identity(undefined); await f.open(); assert.equal(f.calls.length, before);
+  const before = f.calls.length; f.controller.select(4, inventory.characterRef); await f.open(); f.controller.select(NaN, inventory.characterRef); await f.open();
+  f.controller.select(0, inventory.characterRef); f.identity(undefined); await f.open(); assert.equal(f.calls.length, before);
+});
+
+test('WEB-60 full account Cargo stays independent and rejects character references', async () => {
+  const f = fixture(null);
+  const cargo = { capacity: 126, gold: 51, asOf: inventory.asOf,
+    items: Array.from({ length: 126 }, (_, slot) => ({ ...item, slot })) };
+  f.respond(async () => result(cargo));
+  await f.open();
+  assert.equal(f.items.children.length, 126);
+  assert.equal(f.items.children[125].children[0].textContent, 'Slot 126');
+  assert.equal(f.summary.textContent, '126 / 126 slots · Gold 51');
+  f.respond(async () => result({ ...cargo, characterRef: inventory.characterRef }));
+  await f.controller.load();
+  assert.equal(f.items.children.length, 0);
+  assert.equal(f.status.dataset.error, 'true');
+});
+
+test('WEB-60 inventory refuses absent references and clears a deleted selection', async () => {
+  const f = fixture();
+  f.controller.select(0);
+  await f.open();
+  assert.equal(f.calls.length, 0);
+  f.controller.select(0, inventory.characterRef);
+  f.respond(async () => result({ ...inventory, characterRef: undefined }));
+  await f.open();
+  assert.equal(f.disclosure.open, false);
+  assert.equal(f.items.children.length, 0);
+  f.controller.select(0, inventory.characterRef);
+  f.respond(async () => { throw { status: 404 }; });
+  await f.open();
+  assert.equal(f.disclosure.open, false);
+  assert.equal(f.refresh.disabled, true);
 });

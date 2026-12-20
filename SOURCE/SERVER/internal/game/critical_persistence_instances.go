@@ -135,6 +135,9 @@ func (w *World) clearInstanceDirt(captured map[string]uint64) {
 	for id, version := range captured {
 		if w.instanceDirtyRuntimes[id] == version {
 			delete(w.instanceDirtyRuntimes, id)
+			if inst := w.itemInstances[id]; inst != nil && !inst.PrivateClock.StartedAt.IsZero() {
+				inst.clockUnrecorded = false
+			}
 		}
 	}
 }

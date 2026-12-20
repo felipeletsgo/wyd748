@@ -76,3 +76,64 @@ func TestWaterGroundRewardRestoresWhenCarryWasFull(t *testing.T) {
 		t.Fatal("clearing the cell did not restore exactly one scroll")
 	}
 }
+
+func TestL10RestoredScrollAcrossCharacterSelection(t *testing.T) {
+	source, leader, inst, backend, clock := instanceRewardCoverageFixture(t)
+	for i := range model.PlayerCarrySlots {
+		leader.Char.Inv[i] = model.Item{Index: 100}
+	}
+	if _, ok := source.grantItemInstanceReward(inst, clock.Now()); !ok {
+		t.Fatal("grant")
+	}
+	w, owner, member, store, now := instanceTestWorld()
+	w.store = &channelSnapshotStore{state: backend.snapshots[len(backend.snapshots)-1]}
+	if err := w.restoreInstanceState(); err != nil {
+		t.Fatal(err)
+	}
+	w.store = store
+	w.indexPlayerCharacter(owner)
+	w.indexPlayerCharacter(member)
+	enterRestoredInstanceForTest(t, w, owner)
+	enterRestoredInstanceForTest(t, w, member)
+	var drop *GroundItem
+	for _, item := range w.groundItems {
+		if item.waterRewardRuntime == inst.RuntimeID {
+			drop = item
+		}
+	}
+	if drop == nil || drop.OwnerUID != owner.Char.UID || !now.Now().Before(drop.ProtectedUntil) || !w.groundItemVisibleToPlayer(member, drop) {
+		t.Fatal("missing restored ownership or runtime")
+	}
+	member.X, member.Y = drop.X, drop.Y
+	req := criticalPickupRequest(drop.ID, 0)
+	deny := func() {
+		t.Helper()
+		w.onGetItem(member.Session, req)
+		if member.Char.Inv[0].Index != 0 || w.groundItems[drop.ID] != drop || w.waterGroundRewards[inst.RuntimeID].Item != drop.Item {
+			t.Fatal("claim changed on denial")
+		}
+	}
+	for _, roster := range [][]*Player{nil, {owner}, {member}} {
+		owner.Party.Members = roster
+		deny()
+	}
+	owner.Party.Members = []*Player{owner, member}
+	if !w.groundPickupAllowed(member, drop, now.Now()) {
+		t.Fatal("valid restored group denied")
+	}
+	owner.sceneIncomplete, owner.sceneFollowups = true, 14
+	w.waitingChallenge = &challengeDecision{seats: map[*Player]challengeSeat{owner: {id: owner.ID, char: owner.Char, session: owner.Session}}}
+	w.returnToCharacterSelectionAfterCommittedChange(owner, "selection during protection")
+	if owner.InWorld || w.waitingChallenge != nil || owner.sceneIncomplete || owner.sceneFollowups != 0 || w.indexedPlayerByCharacterUID(drop.OwnerUID) != nil {
+		t.Fatal("stale character state")
+	}
+	deny()
+	if !w.groundItemVisibleToPlayer(member, drop) || w.groundPickupAllowed(member, drop, drop.ProtectedUntil.Add(-time.Nanosecond)) {
+		t.Fatal("lost space or protection")
+	}
+	now.Advance(drop.ProtectedUntil.Sub(now.Now()))
+	w.onGetItem(member.Session, req)
+	if member.Char.Inv[0] != drop.Item || w.groundItems[drop.ID] != nil || w.waterGroundRewards[inst.RuntimeID].Item.Index != 0 {
+		t.Fatal("public transfer failed", member.Char.Inv[0].Index)
+	}
+}

@@ -1,4 +1,5 @@
 import concurrent.futures
+import hashlib
 from pathlib import Path
 import shutil
 import subprocess
@@ -10,6 +11,35 @@ import zipfile
 PWSH = shutil.which("pwsh")
 GIT = shutil.which("git")
 SCRIPT = Path(__file__).resolve().parent / "Build-ClientPatch.ps1"
+
+
+class VerifyClientPatchTest(unittest.TestCase):
+    def test_launch_catalog_gate(self):
+        import qa_partition as policy
+
+        runtime = SCRIPT.parents[2] / "SOURCE/CLIENT/client748"
+        filtered = {name: policy.client_bytes(name, (runtime / name).read_bytes()) for name in policy.CLIENT}
+        archive = Path(self.enterContext(tempfile.TemporaryDirectory())) / "patch.zip"
+        original = (runtime / "ItemListWide.csv").read_bytes()
+        self.assertNotEqual(original, filtered["ItemListWide.csv"])
+        cases = {
+            "valid": (filtered, None),
+            "incomplete": ({name: data for name, data in filtered.items() if name != "PT/itemhelp.dat"},
+                           "Missing launch catalogs: PT/itemhelp.dat"),
+            "reserved": ({**filtered, "ItemListWide.csv": original}, "Reserved item in ItemListWide.csv"),
+            "duplicate": ({**filtered, "en/ITEMLIST.BIN": filtered["EN/ItemList.bin"]}, "duplicate Windows paths"),
+        }
+        for case, (entries, error) in cases.items():
+            with self.subTest(case=case):
+                with zipfile.ZipFile(archive, "w") as bundle:
+                    for name, data in entries.items():
+                        bundle.writestr(name, data)
+                if error:
+                    with self.assertRaisesRegex(ValueError, error):
+                        policy.verify_client_archive(archive)
+                else:
+                    self.assertEqual(policy.verify_client_archive(archive),
+                                     hashlib.sha256(archive.read_bytes()).hexdigest())
 
 
 @unittest.skipUnless(PWSH and GIT, "PowerShell 7 and Git are required")
@@ -45,7 +75,7 @@ class BuildClientPatchTest(unittest.TestCase):
 
     def build(self):
         return subprocess.run([PWSH, "-NoProfile", "-File", str(self.script), "-From", self.base,
-                               "-To", "HEAD", "-Version", "48114"], text=True, timeout=30,
+                               "-To", "HEAD", "-Version", "48114", "-BetaQA"], text=True, timeout=30,
                               capture_output=True, check=False)
 
     def verify_archive(self):
@@ -55,6 +85,37 @@ class BuildClientPatchTest(unittest.TestCase):
             self.assertEqual(archive.namelist(), ["A note.txt", "Z.bin"])
             self.assertEqual(archive.read("A note.txt"), b"line 1\r\nline 2\r\n")
             self.assertEqual(archive.read("Z.bin"), bytes(range(256)))
+
+    def test_launch_replaces_unchanged_beta_catalogs(self):
+        root = SCRIPT.parents[2]
+        for name in ("tools/deployment/qa_partition.py", "tools/deployment/qa-content.json",
+                     "tools/client-assets/build_client_locales.py"):
+            (self.root / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(root / name, self.root / name)
+        import qa_partition as policy
+        for name in policy.CLIENT:
+            (self.client / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(root / "SOURCE/CLIENT/client748" / name, self.client / name)
+        self.git("add", ".")
+        self.git("commit", "--quiet", "-m", "Fixture with beta catalogs")
+        beta = self.git("rev-parse", "HEAD").strip()
+        (self.client / "Z.bin").write_bytes(b"changed")
+        self.git("commit", "--quiet", "-am", "Unrelated fixture change")
+        result = subprocess.run([PWSH, "-NoProfile", "-File", str(self.script), "-From", beta,
+                                 "-To", "HEAD", "-Version", "48114"], text=True, timeout=60, capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        with zipfile.ZipFile(self.final) as bundle:
+            self.assertEqual(set(bundle.namelist()), set(policy.CLIENT) | {"Z.bin"})
+            policy.check_client(bundle)
+            filtered = {name: bundle.read(name) for name in policy.CLIENT}
+            for name in policy.CLIENT:
+                before = (self.client / name).read_bytes()
+                self.assertNotEqual(bundle.read(name), before, name)
+                if name.endswith("ItemList.bin"):
+                    for index in range(6500):
+                        offset = index * 140
+                        expected = bytes([90]) * 140 if index in policy.RESERVED else before[offset:offset+140]
+                        self.assertEqual(filtered[name][offset:offset+140], expected)
 
     def test_build_refuses_to_replace_a_valid_patch(self):
         result = self.build()

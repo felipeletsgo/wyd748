@@ -31,7 +31,6 @@ return {
   },
 
 
-  -- Ice Storm (23), checked against data/catalog/SkillData.csv.
   skills = {
     {
       id = 23,

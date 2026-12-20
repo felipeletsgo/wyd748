@@ -2,7 +2,6 @@ package game
 
 import (
 	"log"
-	"strings"
 
 	"wydgo/internal/model"
 	"wydgo/internal/net"
@@ -22,17 +21,7 @@ var carbMasterSkills = [...]int{41, 43, 44, 45}
 // isCarbMasterNPC reconhece somente a familia convertida do WYD 7.48. Os JSONs
 // antigos possuem levels/merchants inconsistentes, portanto o nome canonico e a
 // identidade estavel desta funcao; os dados foram normalizados separadamente.
-func isCarbMasterNPC(def *model.NPCDef) bool {
-	if def == nil || def.Tipo != model.TipoNPC {
-		return false
-	}
-	name := strings.ToLower(strings.ReplaceAll(strings.TrimSpace(def.InteractionName()), " ", "_"))
-	const prefix = "carb_mstr"
-	if len(name) != len(prefix)+1 || !strings.HasPrefix(name, prefix) {
-		return false
-	}
-	return name[len(prefix)] >= '1' && name[len(prefix)] <= '6'
-}
+func isCarbMasterNPC(def *model.NPCDef) bool { return def.IsCarbMaster() }
 
 // applyCarbMasterBuffs applies every buff or restores the snapshot. Native
 // SetAffect resolves indices 41/43/44/45 through SkillData: Speed, Magic
@@ -80,7 +69,6 @@ func (w *World) handleCarbMasterNPC(s *net.Session, p *Player, m *Mob) bool {
 	w.recalcPlayer(p.Char)
 	w.commitPlayerMutation(p, images, "beginner blessing", "Save failed. The blessing was not applied.", true, func() {
 		w.publishPlayerAffects(p)
-		w.syncPlayerVitals(p)
 		w.updatePartyMember(p)
 		if !s.IsClosed() {
 			s.Send(wire.MessagePanel(w.msg("_WG_Beginner_Blessing_Has_Been_Applied")))

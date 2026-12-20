@@ -1,6 +1,7 @@
 #pragma once
 // Widget control; split from SControl.h/.cpp. Include "SControl.h" for the whole library.
 #include "SPanel.h"
+#include "../../application/ReelPrize.h"
 
 class SReelPanel : public SPanel
 {
@@ -20,6 +21,7 @@ public:
     SPanel* m_pJACKPOTCOUNT[10];
     SPanel* m_pJACKPOTBG;
     bool m_bGamBleBox[9];
+    ReelPrize m_prize;
     bool m_bRoling;
     int m_RollPos[3];
     int m_StopPos[3];

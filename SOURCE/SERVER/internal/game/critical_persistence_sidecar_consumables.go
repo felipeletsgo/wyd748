@@ -25,8 +25,8 @@ func (w *World) queueSidecarConsumable(p *Player, slot byte, rule model.Volatile
 		int(slot) >= model.PlayerCarrySlots || p.Char.Inv[slot].Index == 0 || !criticalSidecarConsumable(rule.Action) {
 		return errCriticalPersistenceIdentity
 	}
-	if w.criticalTradeReserved(p) {
-		return errCriticalPersistenceBusy
+	if conflict := w.criticalTradeConflict(p); conflict != noConflict {
+		return conflict.busy()
 	}
 	proposed := accountStateSnapshot(p.Account)
 	ch := &proposed.Chars[p.CharSlot]
@@ -63,6 +63,9 @@ func (w *World) queueSidecarConsumable(p *Player, slot byte, rule model.Volatile
 				return reject("This unlock is already active.")
 			}
 		}
+		if rule.Action == "grant_counter" && !canGrantItemCounters(detached, ch.Inv[slot].Index, rule) {
+			return reject("")
+		}
 	case "timed_access":
 		key := accessCounterPrefix + rule.AccessKey
 		current := counterBalance(detached, key)
@@ -79,7 +82,17 @@ func (w *World) queueSidecarConsumable(p *Player, slot byte, rule model.Volatile
 		}
 		detached.SpecialCoins[key] = uint32(accessExpiry.Unix())
 	}
-	eliteCape := rule.Action == "grant_counter" && ch.Inv[slot].Index == warriorSealItem && warriorSealCape(ch)
+	eliteCape := false
+	if rule.Action == "grant_counter" {
+		cape, err := prepareCounterCape(ch, ch.Inv[slot].Index)
+		if err != nil {
+			return err
+		}
+		if cape.Index != 0 {
+			ch.Equip[model.CapeSlot] = cape
+			eliteCape = true
+		}
+	}
 	if rule.Consume {
 		consumeOne(&ch.Inv[slot])
 	}
@@ -98,8 +111,15 @@ func (w *World) queueSidecarConsumable(p *Player, slot byte, rule model.Volatile
 			rewardSlots = append(rewardSlots, pos)
 		}
 	}
+	var sealFameDelta uint32
+	reportSealFame := false
 	if rule.Action == "grant_counter" || rule.Action == "grant_counter_once" {
+		fameBefore := counterBalance(detached, fameCounter)
 		grantCounters(detached, rule.Counters)
+		if eliteCape {
+			sealFameDelta = counterBalance(detached, fameCounter) - fameBefore
+			reportSealFame = sealFameDelta < rule.Counters[fameCounter]
+		}
 	}
 	changesAffects := rule.Action == "buff" || rule.Action == "face_transform" || rule.Action == "face_restore"
 	if changesAffects || eliteCape {
@@ -140,6 +160,9 @@ func (w *World) queueSidecarConsumable(p *Player, slot byte, rule model.Volatile
 			}
 			if eliteCape {
 				w.publishWarriorSealCape(p)
+				if reportSealFame {
+					p.Session.Send(wire.MessagePanel(w.msgFor(p, "_WG_Seal_Fame_Credited_D", sealFameDelta)))
+				}
 			}
 			if rule.Action == "timed_access" {
 				p.Session.Send(wire.MessagePanel(w.msgFor(p, "_WG_Access_Enabled_Until_S", accessExpiry.Local().Format("2006-01-02 15:04"))))

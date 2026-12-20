@@ -14,15 +14,16 @@ const evolutions: Record<string, string> = { mortal: 'Mortal', arch: 'Arch', cel
 // request, on failures and when the account/session changes.
 export class CharacterDetails {
   private generation = 0;
-  private selected: number | undefined;
+  private selected?: { slot: number; ref: string };
   constructor(private panel: HTMLElement, private title: HTMLElement, private stats: HTMLElement,
     private equipment: HTMLElement, private timestamp: HTMLElement, private status: HTMLElement,
     private refresh: HTMLButtonElement, private api: <T>(path: string) => Promise<T>,
-    private identity: () => string | undefined, private selectInventory: (slot: number) => void = () => {}, private advisor?: ArchAdvisor,
+    private identity: () => string | undefined, private selectInventory: (slot?: number, ref?: string) => void, private reloadRoster: () => void, private advisor?: ArchAdvisor,
     private celestialAdvisor?: CelestialAdvisor, private subCelestialAdvisor?: SubCelestialAdvisor) {
-    refresh.addEventListener('click', () => { if (this.selected !== undefined) void this.load(this.selected); });
+    refresh.addEventListener('click', () => { if (this.selected !== undefined) void this.load(this.selected.slot, this.selected.ref); });
   }
   clear() {
+    this.selectInventory();
     this.advisor?.clear();
     this.celestialAdvisor?.clear();
     this.subCelestialAdvisor?.clear();
@@ -30,19 +31,20 @@ export class CharacterDetails {
     this.panel.hidden = true; this.refresh.disabled = true;
     for (const node of [this.title, this.stats, this.equipment, this.timestamp, this.status]) node.replaceChildren();
   }
-  async load(slot: number) {
+  async load(slot: number, ref: string) {
     const owner = this.identity();
     if (!owner || !Number.isInteger(slot) || slot < 0 || slot > 3) { this.clear(); return; }
-    this.selectInventory(slot);
+    if (!/^[0-9a-f]{32}$/.test(ref)) { this.clear(); this.reloadRoster(); return; }
     this.clear();
     const generation = this.generation;
-    this.selected = slot; this.panel.hidden = false;
+    this.selected = { slot, ref }; this.panel.hidden = false;
     this.title.textContent = 'Character'; this.status.textContent = 'Loading…'; this.status.dataset.error = 'false';
     try {
       const response = await this.api<Response>(`/characters/${slot}`);
       if (generation !== this.generation || owner !== this.identity()) return;
       const character = response.character;
       if (response.version !== 1 || character.slot !== slot || !Array.isArray(character.equipment) || character.equipment.length > 15) throw new Error('Invalid character response');
+      if (character.characterRef !== ref) { this.clear(); this.reloadRoster(); return; }
       if (character.fame !== undefined && (!Number.isInteger(character.fame) || character.fame < 0 || character.fame > 4294967295)) throw new Error('Invalid Fame response');
       this.title.textContent = character.name;
       const labels = [
@@ -75,8 +77,10 @@ export class CharacterDetails {
       this.celestialAdvisor?.render(character.celestialAscension);
       this.subCelestialAdvisor?.render(character.subCelestialAscension);
       this.status.textContent = '';
-    } catch {
+      this.selectInventory(slot, ref);
+    } catch (error) {
       if (generation === this.generation && owner === this.identity()) {
+        if ((error as { status?: number })?.status === 404) { this.clear(); this.reloadRoster(); return; }
         this.advisor?.clear();
         this.celestialAdvisor?.clear();
         this.subCelestialAdvisor?.clear();

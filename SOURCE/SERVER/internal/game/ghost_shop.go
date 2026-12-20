@@ -28,6 +28,7 @@ const (
 // in the account's Cargo, but listed slots are locked and every purchase
 // rechecks the snapshot before the transaction.
 type GhostShop struct {
+	serial   uint64
 	ID       uint16
 	OwnerID  uint16
 	X, Y     uint16
@@ -198,12 +199,12 @@ func (w *World) onAutoTrade(s *net.Session, pkt []byte) {
 		w.shuttingDown || p.PersistencePoisoned || s.IsClosed() || w.criticalPlayerReserved(p) {
 		return
 	}
-	// WYD 7.48 uses a second listing request to toggle the ghost shop off.
 	if p.GhostShop != nil {
-		w.closeGhostShop(p, "closed by player")
-		s.Send(wire.CloseTrade(p.ID))
-		s.Send(wire.MessagePanel(w.msg("_WG_Auto_Trade_Closed")))
+		s.Send(shopControl(shopActive, p.GhostShop.ID, p.GhostShop.serial))
 		return
+	}
+	if p.Trade != nil && p.Trade.invitation.session != nil {
+		w.cancelTrade(p, "invitation superseded")
 	}
 	if p.Trade != nil {
 		s.Send(wire.MessagePanel(w.msg("_WG_Finish_Current_Trade_Before_Opening_Shop")))
@@ -257,7 +258,9 @@ func (w *World) onAutoTrade(s *net.Session, pkt []byte) {
 		s.Send(wire.MessagePanel(w.msg("_WG_Shop_ID_Already_Use_Try_Again")))
 		return
 	}
+	shop.serial = w.nextShopSerial()
 	p.GhostShop = shop
+	p.retireLesson()
 	p.ShopNPC = 0
 	w.registerGhostShop(shop)
 	// The client puts its own character in auto-shop mode when it sends 0x397.
@@ -267,6 +270,7 @@ func (w *World) onAutoTrade(s *net.Session, pkt []byte) {
 	for _, packet := range ghostShopOwnerResetPackets(p) {
 		s.Send(packet)
 	}
+	s.Send(shopControl(shopActive, shop.ID, shop.serial))
 	w.publishGhostShopSpawn(shop)
 	s.Send(wire.MessagePanel(w.msg("_WG_Auto_Trade_Opened_Armia_Free_Play")))
 	log.Printf("[#%d] GHOST SHOP opened id=%d owner=%s @(%d,%d) items=%d",
@@ -313,7 +317,12 @@ func (w *World) onReqTradeList(s *net.Session, pkt []byte) {
 	// Keep the client window bound to the clicked clone. Sending OwnerID here
 	// makes 7.48 apply the shop appearance to the real character when the owner
 	// browses their own ghost shop.
-	s.Send(ghostShopTradeListPacket(shop))
+	buyer.browseSerial = w.nextShopSerial()
+	snapshot := wire.Build(wire.OpShopBrowse, wire.SceneField, 208)
+	copy(snapshot[12:196], ghostShopTradeListPacket(shop)[12:])
+	snapshot[196] = 1
+	binary.LittleEndian.PutUint64(snapshot[200:], buyer.browseSerial)
+	s.Send(snapshot)
 }
 
 func ghostShopTradeListPacket(shop *GhostShop) []byte {
@@ -345,7 +354,7 @@ func (w *World) onReqBuyAutoTrade(s *net.Session, pkt []byte) {
 		return
 	}
 	if w.criticalWrites != nil && (!seller.InWorld || seller.Session == nil || seller.Session.IsClosed() ||
-		seller.PersistencePoisoned || w.criticalTradeReserved(seller)) {
+		seller.PersistencePoisoned) {
 		return
 	}
 	if !inView(buyer.X, buyer.Y, shop.X, shop.Y) {
@@ -367,6 +376,13 @@ func (w *World) onReqBuyAutoTrade(s *net.Session, pkt []byte) {
 		if filled || w.validateTradableItem(shop.Items[req.Pos]) != nil {
 			return
 		}
+		if w.criticalTradeReserved(seller) {
+			s.Send(wire.MessagePanel(w.msgFor(buyer, "_WG_Sale_Could_Not_Submitted_Please_Try")))
+			return
+		}
+	}
+	if w.ghostShopClosing(shop) {
+		return
 	}
 	buyerInv, sellerCargo, buyerGold, sellerCargoGold, buyerSlot, err :=
 		buildGhostShopPurchase(buyer.Char, seller.Account, shop, req.Pos)
@@ -427,10 +443,11 @@ func (w *World) finishGhostShopPurchase(buyer, seller *Player, shop *GhostShop, 
 	log.Printf("[#%d] GHOST SHOP purchase owner=%s buyer=%s item=%d price=%d inv[%d]",
 		buyer.Session.ID, seller.Char.Name, buyer.Char.Name, item.Index, price, buyerSlot)
 	if shopItemCount(shop) == 0 {
-		w.closeGhostShop(seller, "stock sold out")
-		if !seller.Session.IsClosed() {
-			seller.Session.Send(wire.MessagePanel(w.msgFor(seller, "_WG_Auto_Trade_Closed_Stock_Sold_Out")))
-		}
+		w.closeGhostShopWithCallback(seller, "stock sold out", func() {
+			if seller.Session != nil && !seller.Session.IsClosed() {
+				seller.Session.Send(wire.MessagePanel(w.msgFor(seller, "_WG_Auto_Trade_Closed_Stock_Sold_Out")))
+			}
+		})
 	}
 }
 
@@ -503,19 +520,28 @@ func (w *World) findGhostShopPosition(x, y uint16) (uint16, uint16, bool) {
 }
 
 func (w *World) closeGhostShop(owner *Player, reason string) {
-	if owner == nil || owner.GhostShop == nil || w.criticalPlayerWriteReserved(owner) {
+	w.closeGhostShopWithCallback(owner, reason, nil)
+}
+
+func (w *World) closeGhostShopWithCallback(owner *Player, reason string, onClosed func()) {
+	if owner == nil || owner.GhostShop == nil || owner.PersistencePoisoned || w.criticalPlayerWriteReserved(owner) {
 		return
 	}
 	shop := owner.GhostShop
+	w.settleGhostShopHonorForClose(owner, shop, reason, onClosed)
+}
+
+func (w *World) finalizeCloseGhostShop(owner *Player, shop *GhostShop, reason string) {
+	if owner == nil || shop == nil || owner.GhostShop != shop {
+		return
+	}
 	owner.GhostShop = nil
+	if owner.InWorld && owner.Session != nil && !owner.Session.IsClosed() && shop.serial != 0 {
+		owner.Session.Send(shopControl(shopStopped, shop.ID, shop.serial))
+	}
 	w.unregisterGhostShop(shop)
 	for _, viewer := range w.players {
-		if viewer.BrowsingGhostShopID == shop.ID {
-			viewer.BrowsingGhostShopID = 0
-			if viewer.InWorld {
-				viewer.Session.Send(wire.CloseTrade(viewer.ID))
-			}
-		}
+		w.endShopBrowse(viewer, shop.ID)
 	}
 	w.publishGhostShopRemove(shop)
 	log.Printf("GHOST SHOP closed id=%d owner=%d: %s", shop.ID, owner.ID, reason)
@@ -544,4 +570,64 @@ func (p *Player) ghostShopLocksCargoSlot(slot int) bool {
 		}
 	}
 	return false
+}
+
+const (
+	shopActive  byte = 1
+	shopStop    byte = 2
+	shopStopped byte = 3
+	shopLeave   byte = 4
+	shopEnded   byte = 5
+)
+
+func (w *World) nextShopSerial() uint64 {
+	w.shopSerial++
+	return w.shopSerial
+}
+
+func shopControl(action byte, id uint16, serial uint64) []byte {
+	pkt := wire.Build(wire.OpShopControl, wire.SceneField, 24)
+	pkt[12], pkt[13] = 1, action
+	binary.LittleEndian.PutUint16(pkt[14:], id)
+	binary.LittleEndian.PutUint64(pkt[16:], serial)
+	return pkt
+}
+
+func (w *World) endShopBrowse(p *Player, id uint16) {
+	if p == nil || id == 0 || p.BrowsingGhostShopID != id {
+		return
+	}
+	serial := p.browseSerial
+	p.BrowsingGhostShopID, p.browseSerial = 0, 0
+	if serial != 0 && p.InWorld && p.Session != nil && !p.Session.IsClosed() {
+		p.Session.Send(shopControl(shopEnded, id, serial))
+	}
+}
+
+func (w *World) onShopControl(s *net.Session, pkt []byte) {
+	p := w.players[s]
+	if len(pkt) != 24 || pkt[12] != 1 || p == nil || !p.InWorld || s.IsClosed() {
+		return
+	}
+	id, serial := binary.LittleEndian.Uint16(pkt[14:]), binary.LittleEndian.Uint64(pkt[16:])
+	if id == 0 || serial == 0 {
+		return
+	}
+	switch pkt[13] {
+	case shopLeave:
+		if p.BrowsingGhostShopID == id && p.browseSerial == serial {
+			p.BrowsingGhostShopID, p.browseSerial = 0, 0
+		}
+	case shopStop:
+		shop := p.GhostShop
+		if shop == nil || shop.OwnerID != p.ID || shop.ID != id || shop.serial != serial ||
+			w.ghostShops[id] != shop || w.shuttingDown || p.PersistencePoisoned || w.criticalPlayerReserved(p) {
+			return
+		}
+		w.closeGhostShopWithCallback(p, "closed by player", func() {
+			if !s.IsClosed() {
+				s.Send(wire.MessagePanel(w.msg("_WG_Auto_Trade_Closed")))
+			}
+		})
+	}
 }

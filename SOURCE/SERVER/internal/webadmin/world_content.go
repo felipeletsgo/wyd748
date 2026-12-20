@@ -26,7 +26,12 @@ func (h *Handler) contentSearch(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 400, "invalid_query")
 		return
 	}
-	writeJSON(w, 200, map[string]any{"version": 1, "builtAt": h.cfg.Content.BuiltAt, "hits": h.cfg.Content.Search(query, 50)})
+	hits, next, valid := h.cfg.Content.SearchPage(query, r.URL.Query().Get("cursor"), 50)
+	if !valid {
+		writeError(w, 400, "invalid_cursor")
+		return
+	}
+	writeJSON(w, 200, map[string]any{"version": 1, "builtAt": h.cfg.Content.BuiltAt, "hits": hits, "nextCursor": next})
 }
 
 func (h *Handler) contentItem(w http.ResponseWriter, r *http.Request) {

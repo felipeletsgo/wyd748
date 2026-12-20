@@ -6,7 +6,7 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-FFFF0000 > hotkey:_f11
+FFFF0000 > hotkey: f11
 FFFFFFFF
 411
 FFFFFFFF Used to save a location
@@ -16,7 +16,7 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-FFFF0000 > hotkey:_f11
+FFFF0000 > hotkey: f11
 FFFFFFFF
 412
 FFFF00FF [Alchemy]
@@ -181,13 +181,13 @@ FFFFFFFF
 576
 FFFF00FF [Mineral stones]
 FFFFFFFF
-FFFFFFFF Use to upgrade Marduk set,Elven
-FFFFFFFF set,Eagle set，Phoenix set,
-FFFFFFFF Dragoon set,Feather set,Heroic
-FFFFFFFF set,and moonlight set to
+FFFFFFFF Upgrade Marduk, Elven,
+FFFFFFFF Eagle, Phoenix, Dragoon,
+FFFFFFFF Feather, Heroic and Moonlight
+FFFFFFFF armor sets to
 FFFFFFFF LEGENDARY quality.
 FFFFFFFF
-FFFF0000 > Only usable on certain armors
+FFFF0000 > Only for eligible armor.
 577
 FFFF00FF [Mineral stones]
 FFFFFFFF
@@ -209,24 +209,24 @@ FFFFFFFF
 FFFF0000 > Only usable on certain armors
 FFFFFFFF
 646
-FFFFFFFF During_the_period_of_usage,
-FFFFFFFF you'll_get_around_+500_of_damage_increase.
+FFFFFFFF While active, adds about
+FFFFFFFF 500 damage against monsters.
 FFFFFFFF
 FFFFFFFF
-FFFF0000 ∝ Increased_damage_does_not_applied
-FFFF0000 during_PK_among_users_but_only
-FFFF0000 gives_damage_to_monsters.
-FFFF0000 ∝ It_is_available_from_level_255_onwards.
+FFFF0000 > This bonus does
+FFFF0000 not apply when fighting
+FFFF0000 other players.
+FFFF0000 > Requires level 255 or higher.
 FFFFFFFF
 647
-FFFFFFFF During_the_period_of_usage,
-FFFFFFFF you'll_get_around_+1000_of_damage_increase.
+FFFFFFFF While active, adds about
+FFFFFFFF 1000 damage against monsters.
 FFFFFFFF
 FFFFFFFF
-FFFF0000 ∝ Increased_damage_does_not_applied
-FFFF0000 during_PK_among_users_but_only
-FFFF0000 gives_damage_to_monsters.
-FFFF0000 ∝ It_is_available_from_level_255_onwards.
+FFFF0000 > This bonus does
+FFFF0000 not apply when fighting
+FFFF0000 other players.
+FFFF0000 > Requires level 255 or higher.
 FFFFFFFF
 692
 FFFF00FF Quest Item
@@ -999,12 +999,12 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 3330
-FFFF00FF [Premium_Items]
+FFFF00FF [Premium Items]
 FFFFFFFF
-FFFFFFFF When_you_type_in_commands
-FFFFFFFF /[settings_for_each country][chatting_contents]_at
-FFFFFFFF chatting_window_while_holding_item_in_inventory,
-FFFFFFFF chatting_contents_will_show_up_at_every_channel.
+FFFFFFFF When you type in commands
+FFFFFFFF /[settings for each country][chatting contents] at
+FFFFFFFF chatting window while holding item in inventory,
+FFFFFFFF chatting contents will show up at every channel.
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
@@ -1759,25 +1759,25 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 3453
-FFFFFFFF It's can resurrection directly
-FFFFFFFF when you click the right with setup
-FFFFFFFF dead mount, don't need the mount
-FFFFFFFF Master.
+FFFFFFFF Equip the dead mount and
+FFFFFFFF right-click this item to revive it
+FFFFFFFF without visiting the
+FFFFFFFF Mount Master.
 FFFFFFFF
-FFFF0000 ∝ Cost of resurrection and the
-FFFF0000 decrement of life is same with that
-FFFF0000 is resurrection of mount Master.
+FFFF0000 > Revival costs the same
+FFFF0000 and uses the same number of lives
+FFFF0000 as revival by the Mount Master.
 FFFFFFFF
 3454
-FFFF00FF Special Item
+FFFF00FF Special item
 FFFFFFFF
-FFFFFFFF It's can resurrection directly
-FFFFFFFF when you click the right with setup
-FFFFFFFF dead mount, don't need the mount
-FFFFFFFF Master.
+FFFFFFFF Equip the dead mount and
+FFFFFFFF right-click this item to revive it
+FFFFFFFF without visiting the
+FFFFFFFF Mount Master.
 FFFFFFFF
-FFFF0000 ∝ Cost of resurrection and the
-FFFF0000 decrement of life is same with that
+FFFF0000 > Same cost and life loss
+FFFF0000 as revival by the Mount Master.
 3900
 FFFF00FF Premium familiar
 FFFFFFFF
@@ -2069,24 +2069,24 @@ FFFF0000 1,000,000,000 game cash will
 FFFF0000 be added to the inventory
 FFFF0000 when used.
 4013
-FFFF00FF [奖励物品]
+FFFF00FF Kephra's Mark
 FFFFFFFF
-FFFFFFFF 在克普拉地宫的BOSS身上
-FFFFFFFF 收集15个后根据排名获得奖励。
+FFFFFFFF Collect 15 marks from the boss
+FFFFFFFF for a reward based on your rank.
 FFFFFFFF
 FFFFFFFF
-FFFF0000 > 只能在活动期间使用
-FFFF0000 > 时间:4月_19日~
-FFFF0000 > 详细请看网站
+FFFF0000 > Only during the event
+FFFF0000 > Original event start date: April 19
+FFFF0000 > See the website for details.
 4014
-FFFF00FF [奖励物品]
+FFFF00FF Bonus Coupon
 FFFFFFFF
-FFFFFFFF 购买产品包时可能获得。
-FFFFFFFF 收集一定数量后可以兑换活动物品
+FFFFFFFF May come with a purchased pack.
+FFFFFFFF Collect coupons for event items.
 FFFFFFFF
 FFFFFFFF
-FFFF0000 > 活动物品_参考网站
-FFFF0000 > 详细内容参考网站
+FFFF0000 > See the website for eligible items
+FFFF0000 and event details.
 FFFFFFFF
 4016
 FFFF00FF Repliction A
@@ -2239,195 +2239,195 @@ FFFF0000 > 100 Million EXP will be deducted after usage
 FFFF0000 > Can not be traded or used again
 FFFFFFFF
 4111
-FFFF00FF Computer Cafe reward
+FFFF00FF Internet cafe reward
 FFFFFFFF
-FFFFFFFF 只能在网吧使用
-FFFFFFFF 普通活动区域邀请书
+FFFFFFFF For use in internet cafes only.
+FFFFFFFF Invitation to the normal event.
 FFFFFFFF
-FFFF0000 > 除网吧以外的舱所不能使用
-FFFF0000 > 网吧外的地方自动删除
+FFFF0000 > Cannot be used outside the cafe.
+FFFF0000 > Removed outside the cafe.
 FFFFFFFF
 FFFFFFFF
 4112
-FFFF00FF Computer Cafe reward
+FFFF00FF Internet cafe reward
 FFFFFFFF
-FFFFFFFF 只能在网吧使用
-FFFFFFFF 中级活动区域邀请书
+FFFFFFFF For use in internet cafes only.
+FFFFFFFF Invitation to the intermediate event.
 FFFFFFFF
-FFFF0000 > 除网吧以外的舱所不能使用
-FFFF0000 > 网吧外的地方自动删除
+FFFF0000 > Cannot be used outside the cafe.
+FFFF0000 > Removed outside the cafe.
 FFFFFFFF
 FFFFFFFF
 4113
-FFFF00FF computer Cafe reward
+FFFF00FF Internet cafe reward
 FFFFFFFF
-FFFFFFFF 只能在网吧使用
-FFFFFFFF 高级活动区域邀请书
+FFFFFFFF For use in internet cafes only.
+FFFFFFFF Invitation to the advanced event.
 FFFFFFFF
-FFFF0000 > 除网吧以外的舱所不能使用
-FFFF0000 > 网吧外的地方自动删除
+FFFF0000 > Cannot be used outside the cafe.
+FFFF0000 > Removed outside the cafe.
 FFFFFFFF
 FFFFFFFF
 4114
-FFFF00FF Computer Cafe reward
+FFFF00FF Internet cafe reward
 FFFFFFFF
-FFFFFFFF 只能在网吧使用
-FFFFFFFF 可以参加奖牌活动
+FFFFFFFF For use in internet cafes only.
+FFFFFFFF Lets you join the medal event.
 FFFFFFFF
-FFFF0000 > 右击可以使用
-FFFF0000 > 使用后可累积奖牌点数
+FFFF0000 > Right-click to use.
+FFFF0000 > Adds medal points when used.
 FFFFFFFF
 FFFFFFFF
 4115
-FFFF00FF Computer Cafe reward
+FFFF00FF Internet cafe reward
 FFFFFFFF
-FFFFFFFF 只能在网吧使用
-FFFFFFFF 可以参加奖牌活动
+FFFFFFFF For use in internet cafes only.
+FFFFFFFF Lets you join the medal event.
 FFFFFFFF
-FFFF0000 > 右击可以使用
-FFFF0000 > 使用后可累积奖牌点数
+FFFF0000 > Right-click to use.
+FFFF0000 > Adds medal points when used.
 FFFFFFFF
 FFFFFFFF
 4116
-FFFF00FF Computer Cafe reward
+FFFF00FF Internet cafe reward
 FFFFFFFF
-FFFFFFFF 只used to exchange for special items/points
-FFFFFFFF 可以参加奖牌活动
+FFFFFFFF Exchange for special items or points.
+FFFFFFFF Lets you join the medal event.
 FFFFFFFF
-FFFF0000 > 右击可以使用
-FFFF0000 > 使用后可累积奖牌点数
+FFFF0000 > Right-click to use.
+FFFF0000 > Adds medal points when used.
 FFFFFFFF
 FFFFFFFF
 4117
-FFFF00FF [Quest_item]
+FFFF00FF [Quest item]
 FFFFFFFF
-FFFFFFFF Found_in_[Spirit_Guardian]_Quest
-FFFFFFFF Awards_Experience
+FFFFFFFF Found in [Spirit Guardian] Quest
+FFFFFFFF Awards Experience
 FFFFFFFF
 FFFFFFFF
 FFFF0000 -Right click to use
-FFFF0000 -Level_40_to_115_only
-FFFF0000 -Transcended_Characters_are_prohibited
+FFFF0000 -Level 40 to 115 only
+FFFF0000 -Transcended Characters are prohibited
 4118
-FFFF00FF [Quest_item]
+FFFF00FF [Quest item]
 FFFFFFFF
-FFFFFFFF Found_in_[Sacred_Garden]_Quest
-FFFFFFFF Awards_Experience
+FFFFFFFF Found in [Sacred Garden] Quest
+FFFFFFFF Awards Experience
 FFFFFFFF
 FFFFFFFF
 FFFF0000 -Right click to use
-FFFF0000 -Level_116_to_190_only
-FFFF0000 -Transcended_Characters_are_prohibited
+FFFF0000 -Level 116 to 190 only
+FFFF0000 -Transcended Characters are prohibited
 4119
-FFFF00FF [Quest_item]
+FFFF00FF [Quest item]
 FFFFFFFF
-FFFFFFFF Found_in_[Return_of_the
-FFFFFFFF Dark_Knight]_Quest
-FFFFFFFF Awards_Experience
+FFFFFFFF Found in [Return of the
+FFFFFFFF Dark Knight] Quest
+FFFFFFFF Awards Experience
 FFFFFFFF
 FFFF0000 -Right click to use
-FFFF0000 -Level_191_to_265_only
-FFFF0000 -Transcended_Characters_are_prohibited
+FFFF0000 -Level 191 to 265 only
+FFFF0000 -Transcended Characters are prohibited
 4120
-FFFF00FF [Quest_item]
+FFFF00FF [Quest item]
 FFFFFFFF
-FFFFFFFF Found_in_[Eye_of_Medusa]
+FFFFFFFF Found in [Eye of Medusa]
 FFFFFFFF Quest
-FFFFFFFF Award_Experience
+FFFFFFFF Award Experience
 FFFFFFFF
 FFFF0000 -Right click to use
-FFFF0000 -Level_266_to_320_only
-FFFF0000 -Transcended_Characters_are_prohibited
+FFFF0000 -Level 266 to 320 only
+FFFF0000 -Transcended Characters are prohibited
 4121
-FFFF00FF [Quest_item]
+FFFF00FF [Quest item]
 FFFFFFFF
-FFFFFFFF Found_in_[An_Unfortunate_
-FFFFFFFF Event]_Quest
-FFFFFFFF Award_Experience
+FFFFFFFF Found in [An Unfortunate
+FFFFFFFF Event] Quest
+FFFFFFFF Award Experience
 FFFFFFFF
 FFFF0000 -Right click to use
-FFFF0000 -Level_321_to_350_only
-FFFF0000 -Transcended_Characters_are_prohibited
+FFFF0000 -Level 321 to 350 only
+FFFF0000 -Transcended Characters are prohibited
 4122
-FFFF00FF [Quest_item]
-FFFFFFFF Found_in_[Gargoyle_Tooth]
-FFFFFFFF Quest.Upgrades_your_equipment
-FFFFFFFF to_grade_+4.
+FFFF00FF [Quest item]
+FFFFFFFF Found in [Gargoyle Tooth]
+FFFFFFFF Quest.Upgrades your equipment
+FFFFFFFF to grade +4.
 FFFFFFFF
 FFFF0000 -Right click to use
-FFFF0000 -Level_201_to_205_only
-FFFF0000 -Transcended_Characters_are_prohibited
-FFFF0000 -Can_only_be_used_once
+FFFF0000 -Level 201 to 205 only
+FFFF0000 -Transcended Characters are prohibited
+FFFF0000 -Can only be used once
 4123
-FFFF00FF [Quest_item]
+FFFF00FF [Quest item]
 FFFFFFFF
-FFFFFFFF Found_in_[Divine_Silverspear]
+FFFFFFFF Found in [Divine Silverspear]
 FFFFFFFF quest
 FFFFFFFF
 FFFFFFFF
-FFFF0000 -Level_70_to_75_only
-FFFF0000 -Transcended_Characters_are_prohibited
+FFFF0000 -Level 70 to 75 only
+FFFF0000 -Transcended Characters are prohibited
 FFFFFFFF
 4124
-FFFF00FF [Quest_item]
+FFFF00FF [Quest item]
 FFFFFFFF
-FFFFFFFF Found_in_[Divine_Silverspear]
+FFFFFFFF Found in [Divine Silverspear]
 FFFFFFFF quest
 FFFFFFFF
 FFFF0000 -Right click to use
-FFFF0000 -Level_70_to_75_only
-FFFF0000 -Transcended_Characters_are_prohibited
-FFFF0000 -Can_only_be_used_once
+FFFF0000 -Level 70 to 75 only
+FFFF0000 -Transcended Characters are prohibited
+FFFF0000 -Can only be used once
 4125
-FFFF00FF [Quest_item]
+FFFF00FF [Quest item]
 FFFFFFFF
-FFFFFFFF Found_in_[Balance_of_Power]
+FFFFFFFF Found in [Balance of Power]
 FFFFFFFF quest
 FFFFFFFF
 FFFFFFFF
-FFFF0000 -Level_120_to_125_only
-FFFF0000 -Transcended_Characters_are_prohibited
+FFFF0000 -Level 120 to 125 only
+FFFF0000 -Transcended Characters are prohibited
 FFFFFFFF
 4126
-FFFF00FF [Quest_item]
+FFFF00FF [Quest item]
 FFFFFFFF
-FFFFFFFF Found_in_[Balance_of_Power]
+FFFFFFFF Found in [Balance of Power]
 FFFFFFFF quest
 FFFFFFFF
 FFFF0000 -Right click to use
-FFFF0000 -Level_120_to_125_only
-FFFF0000 -Transcended_Characters_are_prohibited
-FFFF0000 -Can_only_be_used_once
+FFFF0000 -Level 120 to 125 only
+FFFF0000 -Transcended Characters are prohibited
+FFFF0000 -Can only be used once
 4127
-FFFF00FF [Dispel_the_Seal]
+FFFF00FF [Dispel the Seal]
 FFFFFFFF
-FFFFFFFF Dispel_the_seal_for_lvl_355_characters
+FFFFFFFF Dispel the seal for lvl 355 characters
 FFFFFFFF
-FFFFFFFF Usable_on_normal_lvl_355_character
-FFFFFFFF Usable_on_transcended_lvl_355_characters
+FFFFFFFF Usable on normal lvl 355 character
+FFFFFFFF Usable on transcended lvl 355 characters
 FFFFFFFF
-FFFF0000 -Required:_Level_355
+FFFF0000 -Required: Level 355
 FFFFFFFF
 4152
-FFFF00FF Special Item
+FFFF00FF Special item
 FFFFFFFF
-FFFFFFFF Setup opposite to Guild Medal,
-FFFFFFFF then change to extrorse by dress of and
-FFFFFFFF Vilkyrie.
-FFFFFFFF ∝ Impossibility of Trade, Auto Trade
-FFFF0000 and Drop
-FFFF0000 ∝ Limit of 30 days
-FFFF0000 ∝ Out of existence after period time
+FFFFFFFF Equip in the slot opposite
+FFFFFFFF the Guild Medal to wear
+FFFFFFFF the Vilkyrie costume.
+FFFFFFFF > Cannot be traded, listed for sale
+FFFF0000 or dropped.
+FFFF0000 > Lasts 30 days.
+FFFF0000 > Disappears when it expires.
 4153
-FFFF00FF Special Item
+FFFF00FF Special item
 FFFFFFFF
-FFFFFFFF Setup opposite to Guild Medal, and
-FFFFFFFF then change to extrorse by dress of
-FFFFFFFF Skeleton.
-FFFFFFFF ∝ Impossibility of Trade, Auto Trade
-FFFF0000 and Drop
-FFFF0000 ∝ Limit of 30 days
-FFFF0000 ∝ Out of existence after period time
+FFFFFFFF Equip in the slot opposite
+FFFFFFFF the Guild Medal to wear
+FFFFFFFF the Skeleton costume.
+FFFFFFFF > Cannot be traded, listed for sale
+FFFF0000 or dropped.
+FFFF0000 > Lasts 30 days.
+FFFF0000 > Disappears when it expires.
 5000
 FFFFFFFF
 FFFFFFFF
@@ -3329,12 +3329,12 @@ CC9900FF Following the mastered 8th Skill, your
 CC9900FF stat point will largely increase during
 CC9900FF mentioned period of time.
 5134
-FFFFFFFF Item allow to enter in to quest zone.
-FFFFFFFF While possess in the inventory and
-FFFFFFFF click NPC ‘UKSMAL’ you can register
-FFFFFFFF to enter the quest.  1 party requires
-FFFFFFFF 1 item and it will be consumed after
-FFFFFFFF registering quest.
+FFFFFFFF Clue of Runes
+FFFFFFFF Keep this item in your inventory
+FFFFFFFF and speak to Uxmal to register
+FFFFFFFF for the quest. Each party needs
+FFFFFFFF one item. Registration
+FFFFFFFF consumes the item.
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
@@ -3349,14 +3349,14 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 5137
-FFFFFFFF It’s can use for Nightmare territory for
-FFFFFFFF best part of 4 hours, as Nightmare Medical
-FFFFFFFF Book is private item when you click the right.
+FFFFFFFF Grants 13 Arcane Nightmare entries.
+FFFFFFFF Celestial characters use one entry
+FFFFFFFF for a new room or individual admission.
+FFFFFFFF Use again after 12 hours.
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-FFFFFFFF ∝ The time of required to 20 hours until next
-FFFFFFFF reusable
+FFFFFFFF
 FFFFFFFF
 5334
 FFFFFFFF Stone created by composition

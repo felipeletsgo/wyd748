@@ -343,6 +343,6 @@
 344	Resultado pendente. Reconecte se não chegar.
 345	Custo
 346	Já há uma troca de canal em andamento.
-347	Digite o valor de gold para doar.
+347	Doe em lotes de 1.000.000 gold.
 348	Aproxime-se para interagir.
 349	Sublíder

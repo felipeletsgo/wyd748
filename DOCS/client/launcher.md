@@ -8,11 +8,35 @@ only supported and distributed client platform; see the
 The dated entries record past delivery. Add new release receipts to the
 [release history](../../.agents/research/release-history.md).
 
+## Launcher feed checks
+
+Use the selected release receipt for the final feed number and ZIP SHA-256.
+Run `NativeLauncherLanguageTests.exe --https-replay FEED NUMBER ZIP SHA256`
+to check saved files offline. A baseline-only feed needs no ZIP.
+Use placeholder arguments for its unused ZIP and hash.
+
+The optional live test takes `DLL --https-live NUMBER SHA256` in a fresh
+output directory. It checks the baseline and each successive ZIP name.
+It downloads only the final patch when its number matches the receipt.
+A reset-only feed skips the ZIP request. The test checks downloaded bytes
+against the receipt before reporting success. It never extracts the ZIP.
+
 The [November audit reconciliation](../../.agents/research/client748-audit-reconciliation-2026-11-26.md#item-by-item-record)
 records that the distributed native launcher uses HTTPS (C-21) and that the
 full package includes the x86 runtime installer (C-10). Clean Windows setup
 and patch extraction remain acceptance checks. C-07 records the per-user WER
 policy for concurrent clients. C-27 tracks a separate game transport decision.
+
+## Crash capture release evidence
+
+Keep `capture.log` and `receipt.json` together after the standard client build.
+Pass the receipt to `Build-NativeClientRelease.ps1` with `-CaptureReceipt`.
+Use the same option for patches that update `WYD.exe` or `WydCrashReporter.dll`.
+Both packaging paths check the executable and reporter SHA-256 against the receipt.
+The full-client builder checks and packages the installed pair from `SOURCE/CLIENT/client748/`.
+Its archive verifier checks that both packaged hashes match the approved pair.
+The gate requires all isolated crash scenarios to pass, including external logs and dumps for WER cases.
+Builds without working WER remain pending. Gameplay acceptance has a separate record.
 
 ## Game window size
 
@@ -1327,9 +1351,8 @@ client. Verify the new feed and activate the matching server on both channels.
 
 `WYD.exe` requires the dynamic x86 Visual C++ runtime. The native full client
 includes the signed Microsoft installer at `prerequisites/vc_redist.x86.exe`.
-The installer version is 14.51.36247.0; the game toolset requires 14.51.36244.0.
-The November 26 audit checked the staged installer's Microsoft signature and
-confirmed the revision 118 candidate imports `MSVCP140.dll` and
+The November 26 audit verified installer version 14.51.36247.0 against the toolset requirement 14.51.36244.0.
+It checked the Microsoft signature and confirmed that revision 118 imports `MSVCP140.dll` and
 `VCRUNTIME140.dll`. See the [prerequisite evidence](../../.agents/research/client748-audit-reconciliation-2026-11-26.md#follow-up-on-partial-and-unverified-items).
 `tools/deployment/Stage-ClientRuntime.ps1` verifies its Microsoft signature,
 version and hash before packaging. It does not install software.
@@ -1378,12 +1401,14 @@ patching remain unchanged. Use a new output directory and immutable download nam
 
 ```powershell
 pwsh -NoProfile -File tools/deployment/Build-NativeClientRelease.ps1 `
-  -Release '<new-release-id>' -Version 48018 -OutputDirectory 'build/<task>/native-client'
+  -Release '<new-release-id>' -Version 48018 -OutputDirectory 'build/<task>/native-client' `
+  -CaptureReceipt 'build/temporary/client-build/capture-receipts/<id>/receipt.json'
 python -B tools/deployment/build_native_client_release.py verify --output 'build/<task>/native-client'
 ```
 
 The builder checks the pinned native image, required launcher DLL and artwork,
 reviewed asset roots, runtime receipt, source hashes and every archive entry.
+The standalone verifier requires the install files and a file in each asset root.
 It uses Visual Studio's `dumpbin` to inspect the PE inputs before creating
 the ZIP. The game must import Direct3D 11. Legacy graphics imports fail
 packaging. The receipt records the inspected imports and file hashes.
@@ -1400,15 +1425,19 @@ launcher acceptance or a fresh Windows installation.
 
 ## Crash reporter registration (maintenance)
 
-Each start of `WYD.exe` writes a per-user value for its own crash reporter:
-`HKCU\Software\Microsoft\Windows\Windows Error Reporting\RuntimeExceptionHelperModules`,
-value name `<install path>\WydCrashReporter.dll`, `REG_DWORD` 0
-(`WerCrashCapture.h`, `wyd_wer::Install`). Exit unregisters only the runtime
-module; the registry value stays. A moved or removed client folder therefore
-leaves a stale value for that user. Removal at exit would drop crash capture for
-another client that still runs from the same folder. Cleanup (none, or removal
-by the launcher or an uninstaller of values whose path no longer exists) is an
-open owner decision (audit C-07).
+Before registration, the client checks the longest temporary dump name with full-width process and thread IDs.
+A path that cannot fit all 32 names makes external reporting unavailable. See `client-debug.log` for the HRESULT.
+The client reuses a compatible per-user registration and leaves other existing values unchanged.
+The registration uses `HKCU\Software\Microsoft\Windows\Windows Error Reporting\RuntimeExceptionHelperModules`
+with the absolute `WydCrashReporter.dll` path as the value name and `REG_DWORD` 0.
+Only newly created client values receive an ownership record in `HKCU\Software\WYD-Go\CrashReporterOwners`.
+Normal exit unregisters the running module only. Concurrent clients keep their registration.
+
+For managed removal, close all clients at the old path and complete folder removal first.
+Run [Complete-ClientRemoval.ps1](../../tools/client-assets/Complete-ClientRemoval.ps1) under the same user from outside the removed folder.
+Supply the original absolute `-InstallDirectory` and `-RemovalCompleted`. Use `-WhatIf` to preview the target.
+The command never removes folders. It retains active installations, changed values and registrations without matching ownership.
+Report unmanaged moves separately. A missing folder alone does not authorize cleanup.
 
 The reporter creates a temporary file exclusively and flushes it before
 publishing the dump. It uses the process and thread IDs in the first name.
@@ -1430,16 +1459,34 @@ The current release line accepts versions from `48002` through `49999`.
 The example uses `48005` because the recorded feed already contains `48004`.
 Read the live feed before each publication and use its maximum plus one.
 
+The default patch and full-client builders apply the [launch content policy](../server/public-launch.md#launch-content).
+The patch publisher checks all ten launch catalogs before opening an SSH session.
+It refuses incomplete archives and catalogs that retain reserved QA entries.
+Every launch patch includes all ten base, EN and PT catalog, name, help and wide-effect files, even across an unchanged beta catalog.
+The builder blanks reserved item slots, recomputes checksums and removes their names, help and wide effects.
+Keep `-BetaQA` patches on isolated test installations. Never publish them to the production feed.
+
 `Build-ClientPatch.ps1` takes bytes from Git with `core.autocrlf=true`
 pinned (a fresh Windows clone), skips `config.txt`, `ClientSettings.txt` and
 `lang.txt`, refuses `WYDLauncher.exe` and `WYDLauncherLanguage.dll` (the running
 launcher cannot replace itself or its loaded extension), and reports deletions,
 which players keep. It verifies the partial ZIP before moving it into place.
 `Publish-ClientPatch.ps1` uses a separate upload directory for each attempt.
+Compose preparation and publication use the same feed reader. Keep one `notice.txt` baseline,
+increasing revisions, matching ZIP names and valid `NOTIC` entries. A reset can contain only the baseline.
+Both paths check every listed ZIP. Reconcile unlisted archives before preparation.
+Only publication can reuse an interrupted upload with the same version and digest.
 The server validates the ZIP and its SHA-256 digest under the feed lock. It
 publishes the ZIP before replacing `update.htm` and keeps the prior feed in
 `.update.htm.previous`. Retry an interrupted publication with the same version
 and ZIP. A launcher change requires a new full client.
+
+Keep one [revision index](../../SOURCE/SERVER/web/portal/src/data/release-index.json) entry per published launcher revision.
+Use the changelog date and a receipt under `.agents/research/`. A suffix after `#` identifies a release history heading.
+Use `article` for published news. Keep `hold` for drafts awaiting approval.
+Use `changelog-only` for historical releases without a separate article. Never turn a missing article into an approval.
+The build checks article dates, revision order and the latest download manifest.
+Run the release index test from a checkout containing the receipts after building the portal.
 
 The local multilingual candidate preserves this native updater and adds a
 source-built language selector to its main dialog. Build and install with

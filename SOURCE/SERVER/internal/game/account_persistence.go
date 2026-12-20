@@ -56,6 +56,14 @@ func accountPersistenceSnapshot(account *model.Account) *model.Account {
 	if snapshot == nil {
 		return nil
 	}
+	for i := range snapshot.Chars {
+		for j, a := range snapshot.Chars[i].Affects {
+			if a.ChallengeID != 0 {
+				snapshot.Chars[i].Affects[j] = model.Affect{}
+			}
+		}
+	}
+	refreshArchMortalLevel(snapshot)
 	pinAccountEntryPositions(snapshot)
 	return snapshot
 }

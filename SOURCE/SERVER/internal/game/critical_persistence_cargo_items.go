@@ -3,6 +3,7 @@ package game
 import (
 	"log"
 
+	"wydgo/internal/model"
 	"wydgo/internal/wire"
 )
 
@@ -16,6 +17,10 @@ func (w *World) queueCargoItemSwap(p *Player, st, sp, dt, dp byte, targetID uint
 	src, dst := playerSlotOf(p, st, sp), playerSlotOf(p, dt, dp)
 	if src == nil || dst == nil {
 		return errCriticalPersistenceIdentity
+	}
+	if (src == dst || (*src == (model.Item{}) && *dst == (model.Item{}))) && bindCriticalPlayer(p).current(w) {
+		p.Session.Send(wire.SwapItem(p.ID, st, sp, dt, dp, targetID))
+		return nil
 	}
 	proposed := accountStateSnapshot(p.Account)
 	planned := &Player{Account: proposed, Char: &proposed.Chars[p.CharSlot]}

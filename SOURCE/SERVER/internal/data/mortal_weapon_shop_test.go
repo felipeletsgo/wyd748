@@ -16,7 +16,7 @@ func TestMortalWeaponShopAdditionalEffects(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]int{"ShopWeaponsD": 20, "ShopWpnD2": 19, "ShopWpnE2": 10}
+	want := map[string]int{"ShopWeaponsD": 20, "ShopWpnD2": 13, "ShopWpnE2": 10}
 	for _, npc := range npcs {
 		count, ok := want[npc.Name]
 		if !ok {

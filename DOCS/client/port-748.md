@@ -244,6 +244,9 @@ defines this integrated tooltip. Ctrl-sale and confirmation send opcode
 | 20 | 4 | Expected net payment |
 | 24 | 8 | Expected item index and all six effect bytes |
 
+The confirmation displays the full stack payment from the current merchant policy.
+Match the displayed amount, item bytes, merchant and Carry slot before sending.
+Use the [server resale rules](../server/critical-persistence-plan.md) for pack exclusions and quantity.
 The server recalculates payment and compares the item before persistence.
 A changed tax, catalog price, passive or slot causes rejection, never a
 different silent payment. Rejection sends the authoritative item and an EN/PT
@@ -1015,7 +1018,11 @@ other editor has focus.
 
 Opening the portal list hides the skill panel when present. The portal list
 remains available with the skill panel absent. Read one ten-row page from
-the localized portal table each time the selection opens.
+the localized portal table each time the selection opens. Match the row
+coordinates to the ordered destinations for items 3432 through 3437 in
+`data/content/volatiles.json`. Keep the route table in `TravelSelection.h`
+and all localized tables aligned with those choices. A failed read or
+insufficient capacity clears the list, hides the panel and blocks confirmation.
 
 The active gold or price editor owns the mouse for the entire event. Clicks
 outside the editor cannot reach a field target while that editor is open.
@@ -2026,7 +2033,8 @@ Classification: `EXTENSAO_COORDENADA`. Contracts live in
   (`FUN_00418828`) reads: Angels 3900..3979 get day/hour/minute
   (EF_WDAY/EF_HOUR/EF_MIN); other timed items get day/year-2000/month
   (EF_WDAY/EF_YEAR/EF_WMONTH). Times use the server process time zone (`TZ`
-  in the unit). Occupied pairs are never overwritten and nothing is persisted.
+  in the unit). Preserve occupied pairs. Keep projected bytes out of persistence.
+  Periodic equipment refresh sends running relative durations. State changes send fixed dates.
   `Item.WireEqual` accepts the echoed projection in trade, shops and crafting,
   so a forged byte still fails. The client tooltip shows the date for every
   costume, including imported KR rows above 4420.
@@ -2083,7 +2091,10 @@ in shops and inventory, and a missing equipped Mjollnir after patch 48117.
 
 - `STATICALLY VERIFIED`. The runtime `ItemList.bin` rows for IDs `2103`,
   `2106`, `2113`, `2116`, `2123`, and `2133` have mesh index `0`. Those IDs
-  appear in `ShopWeaponsD2.json`. The same-named standard weapons have valid
+  appeared in the optional shop stock before the 2026-12-16 correction.
+  ART-04 removed eleven entries for these six IDs and 3337 through 3339 from
+  ShopWeaponsD2, ShopUse20A, TestEhre and TestOdinExtra. Keep the catalogs
+  and aliases for existing items. The same-named standard weapons have valid
   meshes `36`, `38`, `31`, `39`, `32`, and `34`. `SetPacketEquipItem` uses the
   runtime mesh field for both hand models; grid items use it for 3D icons.
 - `FIXED`. `LegacyDWeaponVisuals.h` supplies only the missing mesh and texture
@@ -2332,6 +2343,16 @@ centers Judgement and Freeze Blade on each resolved target independently.
 
 Check the local actor, object manager, and cursor before replacing a shortcut.
 The server filters shortcut bytes against learned class and special skills.
+The coordinated 36-byte form bar (0x7F4A) carries 20 shortcut bytes at offset 12.
+The DWORD at offset 32 carries the active skill class in bits 30–31 and a nonzero sequence in bits 0–29.
+Echo the complete token on edits. Reject mismatched tokens and return the current bar.
+On form changes, apply the class before expanding both pages and applying the learned mask.
+Face equipment affects appearance and equipment rules. It cannot assign a skill class.
+Deploy both ends together. The old receiver ignores the class bits.
+
+Refresh HUD 1030 and Character 1104 together after selection, rotation, assignment, removal or form acknowledgement.
+Use the same adjusted mana cost for Illusion eligibility and the local preview. Authoritative vitals replace the preview.
+End local approach timing at the last distinct waypoint of the composed route. Keep endpoint padding for interpolation.
 Keep the full attack skill ID through the swing texture lookup. Use the
 default player texture for the physical attack sentinel and invalid IDs.
 
@@ -2872,6 +2893,8 @@ donation. A lost banker clears its target. Backpack can keep Cargo open.
 The server still validates distance, visibility, player state, and space.
 
 ### Auto-trade browse target validation
+
+The [coordinated shop contract](../wire-opcode-catalog.md#ghost-shop-control-v1) supersedes the historical 0x397 response below.
 
 The existing 16-byte `0x39A ReqTradeList` carries a DWORD target at `+12`.
 The server now validates the complete value as a nonzero `uint16` identity

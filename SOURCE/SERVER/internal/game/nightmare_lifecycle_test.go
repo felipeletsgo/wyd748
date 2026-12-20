@@ -102,7 +102,12 @@ func TestLevelingInstanceKillsGrantExperienceWithoutAnyLoot(t *testing.T) {
 					} else {
 						rule.Instance.ID = tier
 					}
-					w.itemInstances = map[string]*ItemInstance{rule.Instance.ID: {Config: *rule.Instance}}
+					inst := &ItemInstance{
+						Config: *rule.Instance, RuntimeID: rule.Instance.ID, State: "combat",
+						MemberIDs: []uint16{player.ID}, MobIDs: map[uint16]struct{}{mob.ID: {}},
+					}
+					w.itemInstances = map[string]*ItemInstance{inst.RuntimeID: inst}
+					w.rebuildPlayerInstanceIndex()
 					mob.InstanceID = rule.Instance.ID
 				}
 				if full {
@@ -434,12 +439,10 @@ func TestNightmareIndividualMonstersRespawnUntilTimerEnds(t *testing.T) {
 					}
 				}
 			}
-			clock.Advance(3 * time.Minute)
+			clock.Advance(deadline.Sub(clock.Now()))
 			w.killMobWithoutPlayer(survivor)
-			if len(inst.MobIDs) != 2 || len(w.mobsByID) != 1 {
-				// The expired encounter retains its membership until the same
-				// tick's cleanup, but must not replace the final dead monster.
-				t.Fatal("a monster respawned at or after the combat deadline")
+			if len(inst.MobIDs) != 2 || len(w.mobsByID) != 2 || w.mobsByID[survivor.ID] != survivor || survivor.Dead {
+				t.Fatal("the combat cutoff must reject the final death and preserve both monsters until cleanup")
 			}
 			w.tickItemInstances(clock.Now())
 			if len(w.itemInstances) != 0 || len(w.mobsByID) != 0 {

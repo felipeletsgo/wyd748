@@ -2,6 +2,7 @@
 #include "TMObjectContainer.h"
 #include "PerfTrace.h"
 #include "TMGround.h"
+#include "TerrainQueryPolicy.h"
 #include "TMGlobal.h"
 #include "TMObject.h"
 #include "TMLight.h"
@@ -96,22 +97,22 @@ int TMObjectContainer::Load(const char* szFileName)
 		return 0;
 
 	const bool fieldScene = g_pCurrentScene->GetSceneType() == ESCENE_TYPE::ESCENE_FIELD;
-	std::unordered_map<unsigned int, TreeNode*> cells;
-	const auto addRegionObject = [this, fieldScene, &cells](TreeNode* object, unsigned int key)
+	std::unordered_map<unsigned int, TreeNode*> cells, effectCells;
+	const auto addToCell = [fieldScene](TreeNode* root, auto& index, TreeNode* object, unsigned int key)
 	{
 		if (!fieldScene)
 		{
-			AddChildWithKey(object, key);
+			root->AddChildWithKey(object, key);
 			return;
 		}
 
 		// A scenery object can skip its own draw without hiding its cell.
-		auto [entry, newCell] = cells.try_emplace(key, nullptr);
+		auto [entry, newCell] = index.try_emplace(key, nullptr);
 		if (newCell)
 		{
 			auto* cell = new TreeNode(0);
 			entry->second = cell;
-			AddChild(cell, 0, key);
+			root->AddChild(cell, 0, key);
 			cell->AddChild(object, 0, key);
 		}
 		else
@@ -121,6 +122,11 @@ int TMObjectContainer::Load(const char* szFileName)
 			object->m_dwID = 0;
 			object->m_dwKey = key;
 		}
+	};
+
+	const auto addEffect = [&](TreeNode* effect, unsigned int key)
+	{
+		addToCell(m_pGroundEffectContainer, effectCells, effect, key);
 	};
 
 	perf_trace::ScopedLoad perfLoad(perf_trace::LoadKind::Objects, szFileName);
@@ -233,7 +239,7 @@ int TMObjectContainer::Load(const char* szFileName)
 						((rand() % 10) * 0.2f) + fHeight,
 						m_fOffsetY + vecPosition.y + (((float)(rand() % 5)) * 0.1f));
 
-					addRegionObject(pFly[nFly], Key);
+					addToCell(this, cells, pFly[nFly], Key);
 				}
 			}
 			continue;
@@ -255,7 +261,7 @@ int TMObjectContainer::Load(const char* szFileName)
 						((rand() % 10) * 0.2f) + fHeight,
 						m_fOffsetY + vecPosition.y + (((float)(rand() % 5)) * 0.1f));
 
-					addRegionObject(pFly[nFly], Key);
+					addToCell(this, cells, pFly[nFly], Key);
 				}
 			}
 			continue;
@@ -281,7 +287,7 @@ int TMObjectContainer::Load(const char* szFileName)
 					pFly[nFly]->m_fParticleV = pFly[nFly]->m_fParticleV * 0.5f;
 					pFly[nFly]->m_fCircleSpeed = nFly + 8.0f;
 
-					addRegionObject(pFly[nFly], Key);
+					addToCell(this, cells, pFly[nFly], Key);
 				}
 			}
 			continue;
@@ -308,7 +314,7 @@ int TMObjectContainer::Load(const char* szFileName)
 					pFly[nFly]->m_fParticleV = 5.0f;
 					pFly[nFly]->m_fCircleSpeed = nFly + 8.0f;
 
-					addRegionObject(pFly[nFly], Key);
+					addToCell(this, cells, pFly[nFly], Key);
 				}
 			}
 			continue;
@@ -328,7 +334,7 @@ int TMObjectContainer::Load(const char* szFileName)
 						((float)(rand() % 10) * 0.02f) + fHeight,
 						m_fOffsetY + vecPosition.y + ((float)(rand() % 5) * 0.05f));
 
-					addRegionObject(pFish[nFish], Key);
+					addToCell(this, cells, pFish[nFish], Key);
 				}
 			}
 			continue;
@@ -348,7 +354,7 @@ int TMObjectContainer::Load(const char* szFileName)
 						((float)(rand() % 10) * 0.02f) + fHeight,
 						m_fOffsetY + vecPosition.y + ((float)(rand() % 5) * 0.05f));
 
-					addRegionObject(pFish[nFish], Key);
+					addToCell(this, cells, pFish[nFish], Key);
 				}
 			}
 			continue;
@@ -382,10 +388,7 @@ int TMObjectContainer::Load(const char* szFileName)
 						pLeaf->m_stLookInfo.Skin0 = (unsigned char)(dwObjType - 55);
 				}
 
-				m_pGround->m_pVAttrData[(int)vecPosition.y % 128][(int)vecPosition.x % 128] = 1;
-				m_pGround->m_pVAttrData[(int)(vecPosition.y + 1.0f) % 128][(int)vecPosition.x % 128] = 1;
-				m_pGround->m_pVAttrData[(int)vecPosition.y % 128][(int)(vecPosition.x + 1.0f) % 128] = 1;
-				m_pGround->m_pVAttrData[(int)(vecPosition.y + 1.0f) % 128][(int)(vecPosition.x + 1.0f) % 128] = 1;
+				terrain_tile_samples::StampLeaf(m_pGround->m_pVAttrData, vecPosition.x, vecPosition.y);
 
 				pLeaf->m_dwObjType = dwObjType;
 				pLeaf->m_nTextureSetIndex = nTextureSetIndex;
@@ -396,7 +399,7 @@ int TMObjectContainer::Load(const char* szFileName)
 				if (dwObjType == 312 && m_pGround->m_vecOffsetIndex.x == 28 && m_pGround->m_vecOffsetIndex.y == 24)
 					m_pGroundEffectContainer->AddChild(pLeaf);
 				else
-					m_pGroundEffectContainer->AddChildWithKey(pLeaf, Key);
+					addEffect(pLeaf, Key);
 			}
 			continue;
 		}
@@ -509,7 +512,7 @@ int TMObjectContainer::Load(const char* szFileName)
 					pEffect2->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
 					pEffect2->m_vecPosition = TMVector3(m_fOffsetX + vecPosition.x, fHeight, m_fOffsetY + vecPosition.y);
 
-					m_pGroundEffectContainer->AddChildWithKey(pEffect2, Key);
+					addEffect(pEffect2, Key);
 				}
 				break;
 			case 502:
@@ -528,7 +531,7 @@ int TMObjectContainer::Load(const char* szFileName)
 					pEffect2->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
 					pEffect2->m_vecPosition = TMVector3(m_fOffsetX + vecPosition.x, fHeight, m_fOffsetY + vecPosition.y);
 
-					m_pGroundEffectContainer->AddChildWithKey(pEffect2, Key);
+					addEffect(pEffect2, Key);
 				}
 				break;
 			case 503:
@@ -551,7 +554,7 @@ int TMObjectContainer::Load(const char* szFileName)
 						fHeight - (float)(fScaleV * 0.2f),
 						m_fOffsetY + vecPosition.y);
 
-					m_pGroundEffectContainer->AddChildWithKey(pEffect2, Key);
+					addEffect(pEffect2, Key);
 				}
 
 				pEffect3 = new TMEffectBillBoard(2, 0, fScaleH * 2.8f, fScaleV * 2.8f, fScaleH * 2.8f, 0.0f, 1, 80);
@@ -563,7 +566,7 @@ int TMObjectContainer::Load(const char* szFileName)
 					pEffect3->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
 
 					pEffect3->m_vecPosition = TMVector3(m_fOffsetX + vecPosition.x, fHeight, m_fOffsetY + vecPosition.y);
-					m_pGroundEffectContainer->AddChildWithKey(pEffect3, Key);
+					addEffect(pEffect3, Key);
 				}
 				break;
 			case 504:
@@ -590,7 +593,7 @@ int TMObjectContainer::Load(const char* szFileName)
 			{
 				pEffect->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
 				pEffect->m_vecPosition = TMVector3(m_fOffsetX + vecPosition.x, fHeight, m_fOffsetY + vecPosition.y);
-				m_pGroundEffectContainer->AddChildWithKey(pEffect, Key);
+				addEffect(pEffect, Key);
 			}
 
 			if (dwObjType >= 501 && dwObjType <= 503)
@@ -634,7 +637,7 @@ int TMObjectContainer::Load(const char* szFileName)
 					pLightShade->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
 					pLightShade->SetPosition(TMVector2(m_fOffsetX + vecPosition.x, m_fOffsetY + vecPosition.y));
 
-					m_pGroundEffectContainer->AddChildWithKey(pLightShade, Key);
+					addEffect(pLightShade, Key);
 				}
 			}
 			continue;
@@ -670,7 +673,7 @@ int TMObjectContainer::Load(const char* szFileName)
 				if (g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_SELCHAR)
 					m_pGroundEffectContainer->AddChild(pChild);
 				else
-					m_pGroundEffectContainer->AddChildWithKey(pChild, Key);
+					addEffect(pChild, Key);
 			}
 
 			g_pCurrentScene->GroundSetColor(TMVector2(m_fOffsetX + vecPosition.x, m_fOffsetY + vecPosition.y), 0xFFFFDDDD);
@@ -697,7 +700,7 @@ int TMObjectContainer::Load(const char* szFileName)
 
 				pShade->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
 				pShade->SetPosition(TMVector2(m_fOffsetX + vecPosition.x, m_fOffsetY + vecPosition.y));
-				m_pGroundEffectContainer->AddChildWithKey(pShade, Key);
+				addEffect(pShade, Key);
 			}
 			continue;
 		}
@@ -717,7 +720,7 @@ int TMObjectContainer::Load(const char* szFileName)
 
 				pEffect1->m_vecPosition = TMVector3(m_fOffsetX + vecPosition.x, fHeight + 3.5699999f, m_fOffsetY + vecPosition.y);
 				pEffect1->m_nAnimationType = 1;
-				m_pGroundEffectContainer->AddChildWithKey(pEffect1, Key);
+				addEffect(pEffect1, Key);
 			}
 
 			TMEffectBillBoard* pEffect2 = hallPortal
@@ -731,7 +734,7 @@ int TMObjectContainer::Load(const char* szFileName)
 
 				pEffect2->m_vecPosition = TMVector3(m_fOffsetX + vecPosition.x, fHeight + 0.5f, m_fOffsetY + vecPosition.y);
 				pEffect2->m_nAnimationType = 1;
-				m_pGroundEffectContainer->AddChildWithKey(pEffect2, Key);
+				addEffect(pEffect2, Key);
 			}
 
 			TMFieldScene* pScene = (TMFieldScene*)g_pCurrentScene;
@@ -787,17 +790,9 @@ int TMObjectContainer::Load(const char* szFileName)
 		}
 		else if (dwObjType >= 520 && dwObjType <= 530)
 		{
+			// Render suppresses these meshes. Consume the scale pair without
+			// attaching a node that would query the mesh on every update.
 			pos += sz2;
-			TMEffectMesh* pChild = new TMEffectMesh(dwObjType, 0x223333u, fAngle - 1.5707964f, 0);
-			if (pChild)
-			{
-				pChild->m_fScaleH = fScaleH;
-				pChild->m_fScaleV = fScaleV;
-				pChild->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
-
-				pChild->m_vecPosition = TMVector3(m_fOffsetX + vecPosition.x, fHeight, m_fOffsetY + vecPosition.y);
-				m_pGroundEffectContainer->AddChildWithKey(pChild, Key);
-			}
 			continue;
 		}
 		else if (dwObjType == 1528
@@ -829,7 +824,7 @@ int TMObjectContainer::Load(const char* szFileName)
 				pChild->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
 
 				pChild->m_vecPosition = TMVector3(m_fOffsetX + vecPosition.x, fHeight, m_fOffsetY + vecPosition.y);
-				m_pGroundEffectContainer->AddChildWithKey(pChild, Key);
+				addEffect(pChild, Key);
 			}
 
 			m_pObjectList[m_nObjectIndex] = new TMObject();
@@ -858,7 +853,7 @@ int TMObjectContainer::Load(const char* szFileName)
 				pChild->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
 
 				pChild->m_vecPosition = TMVector3(m_fOffsetX + vecPosition.x, fHeight, m_fOffsetY + vecPosition.y);
-				m_pGroundEffectContainer->AddChildWithKey(pChild, Key);
+				addEffect(pChild, Key);
 			}
 
 			continue;
@@ -876,7 +871,7 @@ int TMObjectContainer::Load(const char* szFileName)
 			TMDrop* pDrop = new TMDrop(TMVector2(m_fOffsetX + vecPosition.x, m_fOffsetY + vecPosition.y));
 
 			if (pDrop)
-				m_pGroundEffectContainer->AddChildWithKey(pDrop, Key);
+				addEffect(pDrop, Key);
 			continue;
 		}
 		else if (dwObjType == 13)
@@ -899,7 +894,7 @@ int TMObjectContainer::Load(const char* szFileName)
 					pChild->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
 
 					pChild->m_vecPosition = TMVector3(m_fOffsetX + vecPosition.x, fHeight, m_fOffsetY + vecPosition.y);
-					m_pGroundEffectContainer->AddChildWithKey(pChild, Key);
+					addEffect(pChild, Key);
 				}
 
 				TMEffectMesh* pChild2 = new TMEffectMesh(dwObjType - 1, 0xAAAAAAAA, fAngle - 1.5707964f, 0);
@@ -917,7 +912,7 @@ int TMObjectContainer::Load(const char* szFileName)
 						0.3f,
 						(float)(m_fOffsetY + vecPosition.y) + 4.5f);
 
-					m_pGroundEffectContainer->AddChildWithKey(pChild2, Key);
+					addEffect(pChild2, Key);
 				}
 
 				TMEffectMesh* pChild3 = new TMEffectMesh(dwObjType + 1, 0x88888888, fAngle - 1.5707964f, 0);
@@ -931,7 +926,7 @@ int TMObjectContainer::Load(const char* szFileName)
 						0.30000001f,
 						(float)(m_fOffsetY + vecPosition.y) + 4.5f);
 
-					m_pGroundEffectContainer->AddChildWithKey(pChild3, Key);
+					addEffect(pChild3, Key);
 				}
 			}
 			continue;
@@ -946,7 +941,7 @@ int TMObjectContainer::Load(const char* szFileName)
 				pChild->m_efAlphaType = EEFFECT_ALPHATYPE::EF_ALPHA;
 
 				pChild->m_vecPosition = TMVector3(m_fOffsetX + vecPosition.x, fHeight, m_fOffsetY + vecPosition.y);
-				m_pGroundEffectContainer->AddChildWithKey(pChild, Key);
+				addEffect(pChild, Key);
 			}
 
 			for (int i = 0; i < 12; ++i)
@@ -962,7 +957,7 @@ int TMObjectContainer::Load(const char* szFileName)
 					pEffect->m_vecPosition = TMVector3((float)(m_fOffsetX + vecPosition.x) + 0.5f + (float)(cosf((float)((float)((float)i * 3.1415927f) * 2.0f) / 12.0f) * 3.0f),
 						fHeight + 2.9000001f, m_fOffsetY + vecPosition.y + +(float)(sinf((float)((float)((float)i * 3.1415927f) * 2.0f) / 12.0f) * 3.0f));
 
-					m_pGroundEffectContainer->AddChildWithKey(pEffect, Key);
+					addEffect(pEffect, Key);
 				}
 
 				TMEffectBillBoard* pEffect2 = new TMEffectBillBoard(11, 0, 1.0, 1.0, 1.0, 0.0, 8, 80);
@@ -976,7 +971,7 @@ int TMObjectContainer::Load(const char* szFileName)
 					pEffect2->m_vecPosition = TMVector3((float)(m_fOffsetX + vecPosition.x) + 0.5f + (float)(cosf((float)((float)((float)i * 3.1415927f) * 2.0f) / 12.0f) * 3.0f),
 						fHeight + 2.9000001f, m_fOffsetY + vecPosition.y + (float)(sinf((float)((float)((float)i * 3.1415927f) * 2.0f) / 12.0f) * 3.0f));
 
-					m_pGroundEffectContainer->AddChildWithKey(pEffect2, Key);
+					addEffect(pEffect2, Key);
 				}
 			}
 
@@ -993,7 +988,7 @@ int TMObjectContainer::Load(const char* szFileName)
 					pEffect->m_vecPosition = TMVector3((float)(m_fOffsetX + vecPosition.x) + 0.5f + (float)(cosf((float)((float)((float)i * 3.1415927f) * 2.0f) / 8.0f) * 2.25f),
 						fHeight + 4.6500001f, m_fOffsetY + vecPosition.y + (float)(sinf((float)((float)((float)i * 3.1415927f) * 2.0f) / 8.0f) * 2.25f));
 
-					m_pGroundEffectContainer->AddChildWithKey(pEffect, Key);
+					addEffect(pEffect, Key);
 				}
 			}
 			continue;
@@ -1038,7 +1033,7 @@ int TMObjectContainer::Load(const char* szFileName)
 
 		m_pObjectList[m_nObjectIndex]->RegisterMask(m_pGround, vecPosition.x, vecPosition.y);
 
-		addRegionObject(m_pObjectList[m_nObjectIndex], Key);
+		addToCell(this, cells, m_pObjectList[m_nObjectIndex], Key);
 	}
 
 	return 1;

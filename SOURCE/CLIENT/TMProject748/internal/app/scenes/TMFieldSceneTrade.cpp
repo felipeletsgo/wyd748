@@ -101,8 +101,6 @@ void TMFieldScene::SetVisibleTrade(int bShow)
 			m_pInvenPanel->SetVisible(bShow);
 		if (m_pSkillPanel)
 			m_pSkillPanel->SetVisible(0);
-		if (m_pSkillMPanel)
-			m_pSkillMPanel->SetVisible(0);
 		if (pBtnInv)
 			pBtnInv->SetSelected(0);
 		if (pBtnChar)
@@ -153,11 +151,7 @@ void TMFieldScene::SetVisibleTrade(int bShow)
 
 		if (bSendQuit)
 		{
-			MSG_STANDARD stStandard{};
-
-			stStandard.Type = MSG_CloseTrade_Opcode;
-			stStandard.ID = m_pMyHuman->m_dwID;
-			SendPacket({reinterpret_cast<MSG_STANDARD*>(&stStandard)->Type, reinterpret_cast<char*>(&stStandard), sizeof(stStandard)});
+			SendTradeDecision(4, MSG_Trade{});
 		}
 	}
 
@@ -175,6 +169,7 @@ void TMFieldScene::SetVisibleTrade(int bShow)
 	}
 	else
 	{
+		ResetTradeSession();
 		SetInventoryGridType(TMEGRIDTYPE::GRID_DEFAULT);
 		SetEquipGridState(1);
 		WYD748_ResetTradeOffer(g_pObjectManager->m_stTrade, 0);
@@ -250,8 +245,11 @@ void TMFieldScene::SetVisibleAutoTrade(int bShow, int bCargo)
 	if (pBtnCloseAutoTrade)
 		pBtnCloseAutoTrade->SetVisible(0);
 
-	const bool bSendQuit = m_pAutoTrade->IsVisible() == 1 && !bShow
-		&& (!m_pInvenPanel || !m_pInvenPanel->IsVisible());
+	if ((!bShow || bCargo) && m_browseSerial)
+    {
+        SendShopControl(4, m_stAutoTrade.TargetID, m_browseSerial);
+        m_browseSerial = 0;
+    }
 	if (pBtnAutoTrade)
 		pBtnAutoTrade->SetSelected(bShow);
 	m_pAutoTrade->SetVisible(bShow);
@@ -267,7 +265,6 @@ void TMFieldScene::SetVisibleAutoTrade(int bShow, int bCargo)
 		setPanelVisible(m_pSystemPanel, 0);
 		setPanelVisible(m_pCPanel, 0);
 		setPanelVisible(m_pSkillPanel, 0);
-		setPanelVisible(m_pSkillMPanel, 0);
 
 		if (pBtnInv)
 			pBtnInv->SetSelected(0);
@@ -382,14 +379,6 @@ void TMFieldScene::SetVisibleAutoTrade(int bShow, int bCargo)
 		if (m_pCargoGrid)
 			m_pCargoGrid->m_eGridType = TMEGRIDTYPE::GRID_CARGO;
 		memset(&m_stAutoTrade, 0, sizeof(m_stAutoTrade));
-
-		if (bSendQuit && m_pMyHuman)
-		{
-			MSG_STANDARD quitAutoTrade{};
-			quitAutoTrade.Type = 0x384;
-			quitAutoTrade.ID = m_pMyHuman->m_dwID;
-			SendOneMessage(reinterpret_cast<char*>(&quitAutoTrade), sizeof(quitAutoTrade));
-		}
 	}
 	return;
 }
@@ -398,7 +387,7 @@ void TMFieldScene::SendReqBuy(unsigned int dwControlID)
 {
 	const int slot = field_interaction::AutoTradeSlotIndex(dwControlID);
 	if (slot < 0 || !m_pMyHuman || !m_pAutoTrade || !m_pAutoTrade->IsVisible() ||
-		!m_stAutoTrade.TargetID)
+		!m_browseSerial || !m_stAutoTrade.TargetID)
 		return;
 
 	auto grid = m_pGridAutoTrade[slot];
@@ -491,14 +480,26 @@ int TMFieldScene::OnPacketAutoTrade(MSG_STANDARD* pStd)
 {
 	// The response materializes controls and twelve packet slots.  Reject a
 	// scene-bootstrap delivery before touching either resource-owned pointer.
-	if (!pStd || !g_pObjectManager || !m_pControlContainer)
-		return 1;
+	if (!pStd || pStd->Size != 208 || !g_pObjectManager || !m_pControlContainer || !m_pAutoTrade || !m_pMyHuman)
+        return 1;
+    const auto bytes = reinterpret_cast<const unsigned char*>(pStd);
+    unsigned long long serial{};
+    memcpy(&serial, bytes + 200, sizeof(serial));
+    if (!serial || bytes[196] != 1 || bytes[197] || bytes[198] || bytes[199])
+        return 1;
 
 	auto pAutoTrade = reinterpret_cast<MSG_AutoTrade*>(pStd);
-	WYD748_CancelAutoTradePurchase(m_pMessageBox);
+	if (!pAutoTrade->TargetID || pAutoTrade->TargetID == m_pMyHuman->m_dwID)
+        return 1;
+    if (m_pAutoTrade->IsVisible() && !m_browseSerial)
+    {
+        SendShopControl(4, pAutoTrade->TargetID, serial);
+        return 1;
+    }
+    m_browseSerial = serial;
+    WYD748_CancelAutoTradePurchase(m_pMessageBox);
 
 	auto pTitle = static_cast<SText*>(m_pControlContainer->FindControl(TMT_ATRADE_TITLE));
-	auto pName = static_cast<SText*>(m_pControlContainer->FindControl(TMT_ATRADE_ID));
 
 	pAutoTrade->Desc[23] = 0;
 	pAutoTrade->Desc[22] = 0;
@@ -510,8 +511,7 @@ int TMFieldScene::OnPacketAutoTrade(MSG_STANDARD* pStd)
 
 	memcpy(&m_stAutoTrade, pAutoTrade, sizeof(m_stAutoTrade));
 
-	if (pHuman && pName)
-		pName->SetText(pHuman->m_szName, 1);
+	RefreshShopName(pHuman);
 
 	// MSG_AutoTrade in the 7.48 wire contract has twelve slots; retain ten only
 	// for the imported 7.59 resource whose UI genuinely exposes that boundary.
@@ -574,19 +574,62 @@ int TMFieldScene::OnPacketAutoTrade(MSG_STANDARD* pStd)
 	if (!m_pMyHuman)
 		return 1;
 
-	if (pAutoTrade->TargetID == m_pMyHuman->m_dwID)
-	{
-		// Desc is network data, never a printf format string.  An auto-trade title
-		// containing '%' must be copied literally and remain bounded to 24 bytes.
-		sprintf_s(m_pMyHuman->m_TradeDesc, sizeof(m_pMyHuman->m_TradeDesc), "%s", pAutoTrade->Desc);
+	SetVisibleAutoTrade(1, 0);
+    return 1;
+}
 
-		if (m_pMyHuman->m_pAutoTradeDesc)
-			m_pMyHuman->m_pAutoTradeDesc->SetText(m_pMyHuman->m_TradeDesc, 0);
-	}
-	else
-	{
-		SetVisibleAutoTrade(1, 0);
-	}
+void TMFieldScene::RefreshShopName(TMHuman* actor)
+{
+    if (!m_browseSerial || !m_pControlContainer) return;
+    auto label = static_cast<SText*>(m_pControlContainer->FindControl(TMT_ATRADE_ID));
+    if (!label) return;
+    char blank[1]{};
+    const bool valid = actor && actor->m_dwID == m_stAutoTrade.TargetID &&
+        !actor->m_cDeleted && !actor->m_nWillDie && !actor->m_dwDelayDel && actor->m_TradeDesc[0] &&
+        strncmp(actor->m_TradeDesc, m_stAutoTrade.Desc, sizeof(actor->m_TradeDesc)) == 0;
+    label->SetText(valid ? actor->m_szName : blank, 1);
+}
 
-	return 1;
+void TMFieldScene::SendShopControl(unsigned char action, unsigned short id, unsigned long long serial)
+{
+    if (!m_pMyHuman || !id || !serial) return;
+    unsigned char packet[24]{};
+    MSG_STANDARD header{};
+    header.Type = 0xE79;
+    header.ID = m_pMyHuman->m_dwID;
+    memcpy(packet, &header, sizeof(header));
+    packet[12] = 1;
+    packet[13] = action;
+    memcpy(packet + 14, &id, 2);
+    memcpy(packet + 16, &serial, 8);
+    SendOneMessage(reinterpret_cast<char*>(packet), sizeof(packet));
+}
+
+int TMFieldScene::ReceiveShopControl(MSG_STANDARD* packet)
+{
+    if (!packet || packet->Size != 24) return 0;
+    const auto b = reinterpret_cast<const unsigned char*>(packet);
+    unsigned short id{};
+    unsigned long long serial{};
+    memcpy(&id, b + 14, 2);
+    memcpy(&serial, b + 16, 8);
+    if (b[12] != 1 || !id || !serial) return 0;
+    if (b[13] == 1)
+    {
+        m_ownedShop = id;
+        m_ownerSerial = serial;
+    }
+    else if (b[13] == 3 && m_ownedShop == id && m_ownerSerial == serial)
+    {
+        m_ownedShop = 0;
+        m_ownerSerial = m_stopSerial = 0;
+        if (m_pMessageBox && m_pMessageBox->m_dwMessage == 0xE79)
+            CancelFieldConfirmation();
+    }
+    else if (b[13] == 5 && m_stAutoTrade.TargetID == id && m_browseSerial == serial)
+    {
+        m_browseSerial = 0;
+        SetVisibleAutoTrade(0, 0);
+    }
+    return 1;
 }

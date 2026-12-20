@@ -48,13 +48,14 @@ func TestCriticalHuntressDiscountSettlesOnlyAfterAcknowledgement(t *testing.T) {
 	p.Char.Class, p.Char.LearnedSkill = 3, 1<<(83-72)
 	p.Char.RuntimeScore = testScore(*p.Char.Score)
 	p.Char.RuntimeScore.Mastery[2] = 100
-	request := criticalShopRequest("buy", p.ID, shop.ID)
-	w.onBuyItem(p.Session, request)
+	w.fixtureQuote(p, shop)
+	request := fixtureBuy(shop.ID, model.Item{Index: 400, Eff: [6]byte{61, 7}}, 840)
+	w.onQuotedBuy(p.Session, request)
 	proposal := awaitCriticalWrite(t, backend.entered)
 	if proposal.accounts[0].Chars[0].Gold != 9160 || p.Char.Gold != 10000 {
 		t.Fatal("discount proposal or live gold differs")
 	}
-	w.onBuyItem(p.Session, request)
+	w.onQuotedBuy(p.Session, request)
 	if len(queue.pending) != 1 || len(backend.entered) != 0 {
 		t.Fatal("pending discounted purchase repeated")
 	}

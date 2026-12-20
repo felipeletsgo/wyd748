@@ -13,13 +13,28 @@ func sceneQueueReserve(capacity int) int {
 	return max(capacity/4, 1)
 }
 
+func (p *Player) creationReserve() int {
+	capacity := p.Session.QueueCapacity()
+	return max(sceneQueueReserve(capacity), min(p.sceneFollowups, capacity/2, capacity-3))
+}
+
+// Count each mobile actor once, including those that already have a client object.
+func (w *World) reserveSceneActions(p *Player) {
+	p.sceneFollowups = 0
+	for _, m := range w.nearbyMobs(p.X, p.Y, viewHalfX) {
+		if !m.Dead && (m.RouteType != 0 || m.TargetID != 0) && w.mobVisibleToPlayer(p, m) {
+			p.sceneFollowups++
+		}
+	}
+}
+
 // sceneRoom skips packet construction when the receiver has too few slots.
 // queueSceneCreation checks the final packet count and byte budget together.
 func (w *World) sceneRoom(p *Player, count int) bool {
 	if p == nil || p.Session == nil || p.Session.IsClosed() {
 		return false
 	}
-	if p.Session.QueueFree()-sceneQueueReserve(p.Session.QueueCapacity()) >= count {
+	if p.Session.QueueFree()-p.creationReserve() >= count {
 		return true
 	}
 	markSceneIncomplete(p)
@@ -27,7 +42,7 @@ func (w *World) sceneRoom(p *Player, count int) bool {
 }
 
 func (w *World) queueSceneCreation(p *Player, packets ...[]byte) bool {
-	if p.Session.TrySendOptional(sceneQueueReserve(p.Session.QueueCapacity()), packets...) {
+	if p.Session.TrySendOptional(p.creationReserve(), packets...) {
 		return true
 	}
 	if !p.Session.IsClosed() {
@@ -56,4 +71,14 @@ func (w *World) continueIncompleteScenes() {
 			w.refreshPlayerVisibility(p)
 		}
 	}
+}
+
+func (p *Player) requestSceneRepair(id uint16) {
+	if !p.hasVisible(id) {
+		return
+	}
+	if p.sceneRepairs == nil {
+		p.sceneRepairs = make(map[uint16]bool)
+	}
+	p.sceneRepairs[id] = true
 }

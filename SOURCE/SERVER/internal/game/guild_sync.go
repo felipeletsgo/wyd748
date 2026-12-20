@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"slices"
+	"strings"
 	"time"
 
 	"wydgo/internal/model"
@@ -77,6 +78,7 @@ func (w *World) loadGuildRowVersions() error {
 	if err := registry.Validate(); err != nil {
 		return fmt.Errorf("guild rows: %w", err)
 	}
+	registry.BindStoredWars(w.channel)
 	if w.guilds == nil {
 		w.guilds = registry
 	} else {
@@ -85,30 +87,63 @@ func (w *World) loadGuildRowVersions() error {
 	return nil
 }
 
-// versionedGuildKeys lists the rows that a guild write changes, each with
-// the version this process holds: -1 for a guild without a row, 0 for an
-// unknown registry version. A whole-registry write names every known guild.
+// versionedGuildKeys lists the rows that a guild write changes or validates,
+// each with the version this process holds: -1 for a row without a stored
+// version. A whole-registry write names every known guild.
 func (w *World) versionedGuildKeys(write criticalWrite) []store.GuildParticipant {
-	ids := make([]uint16, 0, len(write.guildKeys)+1)
 	if write.guildKeys != nil {
+		readOnly := make(map[uint16]bool, len(write.guildKeys))
+		absent := make([]string, 0)
+		seenAbsent := make(map[string]bool)
 		for _, key := range write.guildKeys {
-			ids = append(ids, key.GuildID)
+			if key.AbsentMember != "" {
+				name := strings.TrimSpace(key.AbsentMember)
+				lower := strings.ToLower(name)
+				if lower != "" && !seenAbsent[lower] {
+					seenAbsent[lower] = true
+					absent = append(absent, name)
+				}
+				continue
+			}
+			if prev, exists := readOnly[key.GuildID]; !exists || (prev && !key.ReadOnly) {
+				readOnly[key.GuildID] = key.ReadOnly
+			}
 		}
-	} else {
-		ids = append(ids, 0)
-		for _, guild := range write.guilds.Guilds {
-			ids = append(ids, guild.ID)
-		}
-		for id := range w.guildVersions {
+		ids := make([]uint16, 0, len(readOnly))
+		for id := range readOnly {
 			ids = append(ids, id)
 		}
+		slices.Sort(ids)
+		keys := make([]store.GuildParticipant, 0, len(ids)+len(absent))
+		for _, id := range ids {
+			version, known := w.guildVersions[id]
+			if !known {
+				version = -1
+			}
+			keys = append(keys, store.GuildParticipant{GuildID: id, Version: version, ReadOnly: readOnly[id]})
+		}
+		slices.SortFunc(absent, func(a, b string) int {
+			return strings.Compare(strings.ToLower(a), strings.ToLower(b))
+		})
+		for _, name := range absent {
+			keys = append(keys, store.GuildParticipant{ReadOnly: true, AbsentMember: name})
+		}
+		return keys
+	}
+	ids := make([]uint16, 0, len(write.guilds.Guilds)+len(w.guildVersions)+1)
+	ids = append(ids, 0)
+	for _, guild := range write.guilds.Guilds {
+		ids = append(ids, guild.ID)
+	}
+	for id := range w.guildVersions {
+		ids = append(ids, id)
 	}
 	slices.Sort(ids)
 	ids = slices.Compact(ids)
 	keys := make([]store.GuildParticipant, 0, len(ids))
 	for _, id := range ids {
 		version, known := w.guildVersions[id]
-		if !known && id != 0 {
+		if !known {
 			version = -1
 		}
 		keys = append(keys, store.GuildParticipant{GuildID: id, Version: version})
@@ -118,10 +153,13 @@ func (w *World) versionedGuildKeys(write criticalWrite) []store.GuildParticipant
 
 // advanceGuildVersions records the versions that a committed write made.
 func (w *World) advanceGuildVersions(write criticalWrite) {
-	if w.guildRefreshInFlight && len(write.guildVersionKeys) != 0 && w.guildRefreshCommitted == nil {
-		w.guildRefreshCommitted = make(map[uint16]bool)
-	}
 	for _, key := range write.guildVersionKeys {
+		if key.ReadOnly || key.AbsentMember != "" {
+			continue
+		}
+		if w.guildRefreshInFlight && w.guildRefreshCommitted == nil {
+			w.guildRefreshCommitted = make(map[uint16]bool)
+		}
 		if w.guildRefreshCommitted != nil {
 			w.guildRefreshCommitted[key.GuildID] = true
 		}
@@ -135,6 +173,9 @@ func (w *World) advanceGuildVersions(write criticalWrite) {
 		if key.Version > 0 {
 			next = key.Version + 1
 		}
+		if w.guildVersions == nil {
+			w.guildVersions = make(map[uint16]int64)
+		}
 		w.guildVersions[key.GuildID] = next
 	}
 }
@@ -146,10 +187,15 @@ func (w *World) guildConflict(write criticalWrite, err error) {
 	}
 	metricGuildSync.Add("conflicts", 1)
 	ids := make([]uint16, 0, len(write.guildVersionKeys))
+	all := false
 	for _, key := range write.guildVersionKeys {
+		if key.AbsentMember != "" {
+			all = true
+			continue
+		}
 		ids = append(ids, key.GuildID)
 	}
-	w.requestGuildRefresh(ids, false)
+	w.requestGuildRefresh(ids, all)
 }
 
 func (w *World) requestGuildRefresh(ids []uint16, all bool) {
@@ -227,17 +273,134 @@ func (w *World) onGuildSync(event *guildSyncEvent) {
 	w.refreshGuildMembers()
 }
 
-// refreshGuildMembers repairs the guild fields of the connected characters
-// after a reload and sends the changed guild identity to their clients. A
-// player with a write in flight is repaired by a later reload or at login.
+// Hold identity repairs across account writes. The latest installed roster
+// remains authoritative even if several refreshes precede the acknowledgement.
 func (w *World) refreshGuildMembers() {
+	// Below the measured crossover, direct scans avoid the temporary map.
+	if len(w.playersByID) >= 16 && w.guilds != nil {
+		members := 0
+		for i := range w.guilds.Guilds {
+			members += len(w.guilds.Guilds[i].Members)
+			if members >= 100 {
+				w.refreshGuildRoster(true)
+				return
+			}
+		}
+	}
+	w.refreshGuildRoster(false)
+}
+
+type guildMembership struct {
+	guild  *model.Guild
+	member *model.GuildMember
+}
+
+// Keep the common ASCII lookup allocation-free. Legacy names outside this
+// representation use the registry's full EqualFold comparison.
+type guildRefreshName [model.CharacterNameMaxLength]byte
+
+func guildRefreshKey(name string) (guildRefreshName, bool) {
+	var key guildRefreshName
+	if len(name) > len(key) {
+		return key, false
+	}
+	for i := 0; i < len(name); i++ {
+		b := name[i]
+		if b == 0 || b >= 128 {
+			return key, false
+		}
+		if b >= 'A' && b <= 'Z' {
+			b += 'a' - 'A'
+		}
+		key[i] = b
+	}
+	return key, true
+}
+
+// Build a lookup for this refresh only. Do not retain pointers across registry swaps.
+func (w *World) onlineMemberships() map[guildRefreshName]guildMembership {
+	online := make(map[guildRefreshName]guildMembership, len(w.players))
 	for _, p := range w.players {
-		if p == nil || !p.InWorld || p.Char == nil || p.Session == nil || w.criticalPlayerReserved(p) {
+		if p != nil && p.InWorld && p.Char != nil && p.Char.Name != "" && p.Session != nil {
+			key, ok := guildRefreshKey(p.Char.Name)
+			if !ok {
+				return nil
+			}
+			online[key] = guildMembership{}
+		}
+	}
+	left := len(online)
+	if left == 0 {
+		return nil
+	}
+	for i := range w.guilds.Guilds {
+		guild := &w.guilds.Guilds[i]
+		for j := range guild.Members {
+			member := &guild.Members[j]
+			key, ok := guildRefreshKey(member.Character)
+			if !ok {
+				return nil
+			}
+			if old, ok := online[key]; ok && old.guild == nil {
+				online[key] = guildMembership{guild, member}
+				left--
+				if left == 0 {
+					return online
+				}
+			}
+		}
+	}
+	return online
+}
+
+func (w *World) refreshGuildRoster(batch bool) {
+	var online map[guildRefreshName]guildMembership
+	if batch {
+		online = w.onlineMemberships()
+	}
+	for _, p := range w.players {
+		if p == nil || !p.InWorld || p.Char == nil || p.Session == nil {
 			continue
 		}
-		if w.repairGuildState(p.Char, playerAccountName(p)) {
-			metricGuildSync.Add("members_repaired", 1)
-			w.publishGuildIdentity(p)
+		if w.criticalPlayerReserved(p) {
+			if w.pendingGuildRepairs == nil {
+				w.pendingGuildRepairs = make(map[*Player]*model.Char)
+			}
+			w.pendingGuildRepairs[p] = p.Char
+			continue
+		}
+		delete(w.pendingGuildRepairs, p)
+		w.repairConnectedGuildMember(p, online)
+	}
+}
+func (w *World) repairConnectedGuildMember(p *Player, online map[guildRefreshName]guildMembership) {
+	if w.shuttingDown || p.PersistencePoisoned || p.Session.IsClosed() || w.players[p.Session] != p || !p.InWorld {
+		return
+	}
+	if p.Char.Name == "" {
+		return
+	}
+	var match guildMembership
+	if online == nil {
+		match.guild, match.member = w.guildOf(p.Char)
+	} else {
+		key, _ := guildRefreshKey(p.Char.Name)
+		match = online[key]
+	}
+	if w.repairResolvedMembership(p.Char, strings.TrimSpace(playerAccountName(p)), match.guild, match.member) {
+		metricGuildSync.Add("members_repaired", 1)
+		w.publishGuildIdentity(p)
+	}
+}
+func (w *World) resumeGuildRepairs() {
+	for p, ch := range w.pendingGuildRepairs {
+		if p.Session == nil || p.Session.IsClosed() || w.players[p.Session] != p || p.Char != ch || !p.InWorld || p.PersistencePoisoned {
+			delete(w.pendingGuildRepairs, p)
+			continue
+		}
+		if !w.criticalPlayerReserved(p) {
+			delete(w.pendingGuildRepairs, p)
+			w.repairConnectedGuildMember(p, nil)
 		}
 	}
 }
@@ -260,12 +423,23 @@ func (w *World) installGuildRow(state store.GuildRowState) bool {
 		state.GuildID == 0 && w.criticalGuildReserved() {
 		return false
 	}
+	if state.GuildID != 0 && state.Present {
+		if w.criticalGuildNameReserved(state.Guild.Name) {
+			return false
+		}
+		for _, member := range state.Guild.Members {
+			if w.criticalGuildMemberReserved(member.Character) {
+				return false
+			}
+		}
+	}
 	local, known := w.guildVersions[state.GuildID]
 	if state.GuildID == 0 {
 		if state.Present && state.Version > local {
-			guilds, active := w.guilds.Guilds, w.guilds.ActiveWarChannel
+			guilds := w.guilds.Guilds
 			*w.guilds = *state.Header
-			w.guilds.Guilds, w.guilds.ActiveWarChannel = guilds, active
+			w.guilds.Guilds = guilds
+			w.guilds.BindStoredWars(w.channel)
 			w.guildVersions[0] = state.Version
 			metricGuildSync.Add("installed", 1)
 		}

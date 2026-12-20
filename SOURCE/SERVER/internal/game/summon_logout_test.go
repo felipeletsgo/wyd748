@@ -23,6 +23,7 @@ func TestOwnerExitRemovesSummonsAndNotifiesObservers(t *testing.T) {
 			}
 			t.Run(name, func(t *testing.T) {
 				w, owner, _ := handlerTestWorld(t)
+				ownerID := owner.ID
 				var queue *criticalPersistence
 				var backend *criticalTestStore
 				var release func()
@@ -69,6 +70,11 @@ func TestOwnerExitRemovesSummonsAndNotifiesObservers(t *testing.T) {
 					w.registerMobSpatial(mob)
 				}
 				for _, observer := range observers {
+					for _, subject := range w.playersByID {
+						if subject != observer {
+							w.showPlayerTo(observer, subject)
+						}
+					}
 					for _, mob := range w.mobs {
 						w.showMob(observer, mob)
 						if !observer.hasVisible(mob.ID) {
@@ -126,7 +132,7 @@ func TestOwnerExitRemovesSummonsAndNotifiesObservers(t *testing.T) {
 							t.Fatal("observer received an invalid packet")
 						}
 						header := wire.ParseHeader(packet)
-						if header.Type == wire.OpRemoveMob {
+						if header.Type == wire.OpRemoveMob && header.ID != ownerID {
 							if len(packet) != 16 || binary.LittleEndian.Uint32(packet[12:16]) != 0 {
 								t.Fatal("observer received an invalid summon removal")
 							}
@@ -166,6 +172,7 @@ func TestOwnerExitSummonCleanupStaysInOwningChannel(t *testing.T) {
 						Def: testNPCDef(model.Score{MaxHP: 100, CurHP: 100})}
 					w.appendMobInstance(mob)
 					w.registerMobSpatial(mob)
+					w.showPlayerTo(observer, owner)
 					w.showMob(observer, mob)
 					if !observer.hasVisible(mob.ID) {
 						t.Fatal("fixture summon was not visible")

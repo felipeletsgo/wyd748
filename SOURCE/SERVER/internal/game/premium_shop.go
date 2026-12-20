@@ -19,7 +19,7 @@ import (
 const (
 	// premiumMerchantFace is the face item of Premium_Trader_Nell, the NPC the
 	// native 7.48 client classifies as the premium merchant.
-	premiumMerchantFace = 57
+	premiumMerchantFace = model.PremiumMerchantFace
 	// donateCounter is the volatile counter name that credits the account-wide
 	// donate balance instead of a per-character counter (Wyden coins).
 	donateCounter        = "donate"
@@ -38,7 +38,7 @@ type premiumStore interface {
 	SavePremiumCatalog(context.Context, uint32, []store.PremiumCatalogEntry, string) (store.PremiumCatalog, error)
 	AddDonateCredit(context.Context, store.DonateCredit) (store.DonateCredit, bool, error)
 	PollDonateCredits(context.Context, []string, int, store.DonateCreditCursor) ([]store.DonateCredit, store.DonateCreditCursor, error)
-	DonateSummary(context.Context, string, int) (store.DonateSummary, error)
+	DonateSummaryPage(context.Context, string, int, int64) (store.DonateSummary, error)
 	criticalDonateStore
 }
 
@@ -97,7 +97,7 @@ func (w *World) openPremiumShop(s *net.Session, p *Player, m *Mob) {
 		categories[entry.Slot] = entry.Category
 	}
 	p.PremiumNPC, p.PremiumVersion = m.ID, w.premiumCatalog.Version
-	s.Send(wire.ShopList(items[:], 0, wire.ShopPremium))
+	w.offerShop(p, m, items[:], 0, wire.ShopPremium)
 	s.Send(wire.PremiumCategorizedShopState(p.ID, w.premiumCatalog.Version, p.Account.Donate, prices, categories))
 	log.Printf("[#%d] premium shop opened: %q catalog v%d balance=%d", s.ID, m.Def.Name, w.premiumCatalog.Version, p.Account.Donate)
 }
@@ -345,19 +345,23 @@ func (w *World) tickPremium(now time.Time) {
 	w.premiumPolling.Store(true)
 	go func() {
 		event := &premiumEvent{poll: true}
-		ctx, cancel := context.WithTimeout(context.Background(), premiumPollTimeout)
-		defer cancel()
-		catalog, err := backend.LoadPremiumCatalog(ctx)
-		if err == nil {
-			event.catalog = &catalog
-			var next store.DonateCreditCursor
-			event.credits, next, err = backend.PollDonateCredits(ctx, accounts, premiumCreditBatch, cursor)
-			if err == nil {
-				event.creditCursor = &next
-			}
-		}
+		catalogCtx, cancelCatalog := context.WithTimeout(context.Background(), premiumPollTimeout)
+		catalog, err := backend.LoadPremiumCatalog(catalogCtx)
+		cancelCatalog()
 		if err != nil {
-			log.Printf("premium poll failed: %v", err)
+			log.Printf("premium catalog poll failed: %v", err)
+		} else {
+			event.catalog = &catalog
+		}
+		creditCtx, cancelCredits := context.WithTimeout(context.Background(), premiumPollTimeout)
+		var next store.DonateCreditCursor
+		credits, next, err := backend.PollDonateCredits(creditCtx, accounts, premiumCreditBatch, cursor)
+		cancelCredits()
+		if err != nil {
+			log.Printf("premium credit poll failed: %v", err)
+		} else {
+			event.credits = credits
+			event.creditCursor = &next
 		}
 		select {
 		case w.commands <- command{premium: event, queuedAt: time.Now()}:
@@ -439,7 +443,12 @@ func (w *World) applyDonateCredits(credits []store.DonateCredit) {
 			continue
 		}
 		balance := proposed.Donate
+		released := false
 		release := func() {
+			if released {
+				return
+			}
+			released = true
 			for _, id := range ids {
 				delete(w.premiumInFlight, id)
 			}
@@ -447,7 +456,7 @@ func (w *World) applyDonateCredits(credits []store.DonateCredit) {
 		for _, id := range ids {
 			w.premiumInFlight[id] = true
 		}
-		_, err := w.submitCriticalWriteWithRejection(criticalWrite{
+		writeID, err := w.submitCriticalWriteWithRejection(criticalWrite{
 			accounts: []*model.Account{proposed}, donate: &criticalDonateWrite{credits: ids, ledger: ledger},
 		}, []*Player{p}, false, func(criticalPersistenceResult) error {
 			release()
@@ -465,6 +474,10 @@ func (w *World) applyDonateCredits(credits []store.DonateCredit) {
 		if err != nil {
 			release()
 			log.Printf("donate credits for %q not submitted: %v", key, err)
+		} else if w.criticalWrites != nil {
+			if continuation := w.criticalWrites.continuations[writeID]; continuation != nil {
+				continuation.releaseQuarantine = func(string) { release() }
+			}
 		}
 	}
 }

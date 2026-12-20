@@ -207,7 +207,7 @@ func TestBossMultipleThresholdsCrossedInOneHit(t *testing.T) {
 	w, _, boss, _ := newBossTestWorld(t, profile, 1000)
 
 	// Emite direto a transicao 80% -> 20%, que cruza os tres limiares de uma vez.
-	w.emitCrossedThresholds(boss, 1, 80, 20, w.now())
+	w.emitHealthCrossings(boss, 1, 80, 20, 100, w.now())
 	for _, threshold := range profile.HealthThresholds {
 		if _, crossed := boss.crossedThresholds[threshold]; crossed {
 			seen = append(seen, threshold)
@@ -244,7 +244,7 @@ func TestBossThresholdRetriesAfterActionConflict(t *testing.T) {
 		Generation: 1, ActionID: changeID, ExecuteAt: clock.Now().Add(time.Minute),
 		Priority: 999, Interruptible: false,
 	}
-	w.emitCrossedThresholds(boss, 1, 70, 55, clock.Now())
+	w.emitHealthCrossings(boss, 1, 70, 55, 100, clock.Now())
 	if _, crossed := boss.crossedThresholds[60]; crossed {
 		t.Fatal("limiar bloqueado nao deveria ser consumido")
 	}
@@ -346,7 +346,9 @@ func TestBossCooldownBlocksRepeatedReaction(t *testing.T) {
 	}
 	w, mob, boss, clock := newBossTestWorld(t, profile, 10000)
 
-	damageBoss(w, mob, 10, 1)
+	target := addZonePlayer(w, 1, mob.X+1, mob.Y, 500)
+	w.skills = map[int]model.SkillDef{26: {Index: 26}}
+	damageBoss(w, mob, 10, target.ID)
 	firstReady := boss.Cooldowns[bossActionOfKind(t, boss.Profile, ActionCastSkill)]
 	if firstReady.IsZero() {
 		t.Fatal("contra-ataque deveria iniciar cooldown ao ser aceito")
@@ -354,7 +356,7 @@ func TestBossCooldownBlocksRepeatedReaction(t *testing.T) {
 
 	// Novo dano dentro do cooldown nao pode reagendar.
 	clock.Advance(time.Second)
-	damageBoss(w, mob, 10, 1)
+	damageBoss(w, mob, 10, target.ID)
 	if got := boss.Cooldowns[bossActionOfKind(t, boss.Profile, ActionCastSkill)]; !got.Equal(firstReady) {
 		t.Fatalf("cooldown reiniciado dentro da janela: %v -> %v", firstReady, got)
 	}

@@ -34,6 +34,15 @@ type kingdomCapeChange struct {
 	Preserve bool
 }
 
+// Assign the identity before persistence copies the proposed account.
+func (change kingdomCapeChange) materialize(current model.Item) (model.Item, error) {
+	if !change.Preserve {
+		current = model.Item{UID: current.UID}
+	}
+	current.Index = change.Index
+	return materializeItem(current)
+}
+
 func characterKingdom(ch *model.Char) byte {
 	if ch == nil {
 		return model.KingdomNeutral
@@ -144,41 +153,70 @@ func sapphireCount(ch *model.Char) uint32 {
 	if ch == nil {
 		return 0
 	}
-	total := countInventoryItem(ch, model.SapphireItem)
+	total := uint64(countInventoryItem(ch, model.SapphireItem))
 	for i := 0; i < model.PlayerCarrySlots; i++ {
 		if ch.Inv[i].Index == model.SapphirePack {
 			total += 10 // 4131 contributes ten per slot, not per internal EF_AMOUNT
 		}
 	}
-	return total
+	if total > uint64(^uint32(0)) {
+		return ^uint32(0)
+	}
+	return uint32(total)
 }
 
-// consumeSapphires spends loose units before indivisible packs of ten. The last
-// pack may cover a remainder below ten, matching the native KING/KINGDOM loop.
-func consumeSapphires(ch *model.Char, amount uint32) bool {
-	if sapphireCount(ch) < amount {
-		return false
+type sapphirePaymentPlan struct {
+	packSlots [model.PlayerCarrySlots]int
+	packs     int
+	loose     uint32
+}
+
+func planSapphirePayment(ch *model.Char, amount uint32) (sapphirePaymentPlan, bool) {
+	var plan sapphirePaymentPlan
+	if ch == nil {
+		return plan, false
 	}
-	loose := countInventoryItem(ch, model.SapphireItem)
-	if loose > amount {
-		loose = amount
+	if amount == 0 {
+		return plan, true
 	}
-	if loose != 0 && !consumeInventoryItem(ch, model.SapphireItem, loose) {
-		return false
-	}
-	remaining := amount - loose
-	if remaining == 0 {
-		return true
-	}
-	packs := (remaining + 9) / 10
-	for i := 0; i < model.PlayerCarrySlots && packs > 0; i++ {
-		if ch.Inv[i].Index != model.SapphirePack {
-			continue
+	maxPacks := amount / 10
+	for i := 0; i < model.PlayerCarrySlots && uint32(plan.packs) < maxPacks; i++ {
+		if ch.Inv[i].Index == model.SapphirePack {
+			plan.packSlots[plan.packs] = i
+			plan.packs++
 		}
-		ch.Inv[i] = model.Item{}
-		packs--
 	}
-	return packs == 0
+	remaining := amount - uint32(plan.packs)*10
+	if countInventoryItem(ch, model.SapphireItem) < remaining {
+		return sapphirePaymentPlan{}, false
+	}
+	plan.loose = remaining
+	return plan, true
+}
+
+func canPaySapphires(ch *model.Char, amount uint32) bool {
+	_, ok := planSapphirePayment(ch, amount)
+	return ok
+}
+
+// consumeSapphires spends indivisible packs of ten up to amount and then the
+// exact remaining loose sapphires, refusing without changes if impossible.
+func consumeSapphires(ch *model.Char, amount uint32) bool {
+	plan, ok := planSapphirePayment(ch, amount)
+	if !ok {
+		return false
+	}
+	if plan.loose != 0 {
+		inv := ch.Inv
+		if !consumeInventoryItem(ch, model.SapphireItem, plan.loose) {
+			ch.Inv = inv
+			return false
+		}
+	}
+	for i := 0; i < plan.packs; i++ {
+		ch.Inv[plan.packSlots[i]] = model.Item{}
+	}
+	return true
 }
 
 // handleKingdomNPC handles kings and brokers. True means this subsystem owns
@@ -191,6 +229,12 @@ func (w *World) handleKingdomNPC(s *net.Session, p *Player, m *Mob) bool {
 		if w.craftIdealStoneAtKing(s, p) {
 			return true
 		}
+		// Ascension precedes kingdom selection: with the Eternal Stone and
+		// Sefirot equipped (without a complete Ideal Stone recipe), clicking
+		// the king requests Arch ascension rather than a cape.
+		if w.createArch(s, p) {
+			return true
+		}
 		w.joinKingdom(s, p, kingdom)
 		return true
 	}
@@ -201,8 +245,16 @@ func (w *World) handleKingdomNPC(s *net.Session, p *Player, m *Mob) bool {
 	return false
 }
 
+func (w *World) reportKingdomPayment(s *net.Session, ch *model.Char, cost uint32) {
+	if sapphireCount(ch) >= cost {
+		w.panel(s, "_WG_Exact_Kingdom_Sapphires", cost, cost%10)
+		return
+	}
+	w.panel(s, "_DN_Need_D_Sapphire", cost)
+}
+
 func (w *World) joinKingdom(s *net.Session, p *Player, kingdom byte) {
-	if w.criticalGuildMutationReserved(p) {
+	if w.criticalGuildKingdomReserved(p) {
 		return
 	}
 	if playerCurHP(p.Char) == 0 {
@@ -234,8 +286,8 @@ func (w *World) joinKingdom(s *net.Session, p *Player, kingdom byte) {
 	}
 	cost := kingdomJoinCost(kingdom)
 	useEmblem := kingdomUsesEmblem(p.Char)
-	if !useEmblem && sapphireCount(p.Char) < cost {
-		s.Send(wire.MessagePanel(w.msg("_DN_Need_D_Sapphire", cost)))
+	if !useEmblem && !canPaySapphires(p.Char, cost) {
+		w.reportKingdomPayment(s, p.Char, cost)
 		return
 	}
 	if w.criticalWrites != nil {
@@ -251,6 +303,11 @@ func (w *World) joinKingdom(s *net.Session, p *Player, kingdom byte) {
 		return
 	}
 
+	cape, err := change.materialize(p.Char.Equip[model.CapeSlot])
+	if err != nil {
+		w.reportKingdomAdmissionError(s, err, "_WG_Save_Failed_Kingdom_Was_Not_Changed")
+		return
+	}
 	snapshot := cloneCharacterState(p.Char)
 	if useEmblem {
 		p.Char.Equip[13] = model.Item{}
@@ -259,15 +316,7 @@ func (w *World) joinKingdom(s *net.Session, p *Player, kingdom byte) {
 		s.Send(wire.MessagePanel(w.msg("_WG_Sapphires_Could_Not_Consumed")))
 		return
 	}
-	if change.Preserve {
-		p.Char.Equip[model.CapeSlot].Index = change.Index
-	} else {
-		// Cape conversion preserves identity even when rules reset effects.
-		p.Char.Equip[model.CapeSlot] = model.Item{
-			Index: change.Index,
-			UID:   p.Char.Equip[model.CapeSlot].UID,
-		}
-	}
+	p.Char.Equip[model.CapeSlot] = cape
 	w.ensureCapeEmblem(p.Char)
 	w.recalcPlayer(p.Char)
 	if err := w.commitKingdomChange(p, snapshot, kingdom); err != nil {
@@ -290,7 +339,7 @@ func (w *World) joinKingdom(s *net.Session, p *Player, kingdom byte) {
 }
 
 func (w *World) leaveKingdom(s *net.Session, p *Player, now time.Time) {
-	if w.criticalGuildMutationReserved(p) {
+	if w.criticalGuildKingdomReserved(p) {
 		return
 	}
 	if playerCurHP(p.Char) == 0 {
@@ -316,8 +365,8 @@ func (w *World) leaveKingdom(s *net.Session, p *Player, now time.Time) {
 		s.Send(wire.MessagePanel(w.msg("_WG_Broker_Cannot_Convert_Kingdom_Cape")))
 		return
 	}
-	if sapphireCount(p.Char) < kingdomLeaveCost {
-		s.Send(wire.MessagePanel(w.msg("_DN_Need_D_Sapphire", kingdomLeaveCost)))
+	if !canPaySapphires(p.Char, kingdomLeaveCost) {
+		w.reportKingdomPayment(s, p.Char, kingdomLeaveCost)
 		return
 	}
 	if w.criticalWrites != nil {
@@ -328,13 +377,18 @@ func (w *World) leaveKingdom(s *net.Session, p *Player, now time.Time) {
 		return
 	}
 
+	cape, err := (kingdomCapeChange{Index: neutral, Preserve: true}).materialize(p.Char.Equip[model.CapeSlot])
+	if err != nil {
+		w.reportKingdomAdmissionError(s, err, "_WG_Save_Failed_Still_Kingdom")
+		return
+	}
 	snapshot := cloneCharacterState(p.Char)
 	if !consumeSapphires(p.Char, kingdomLeaveCost) {
 		*p.Char = snapshot
 		s.Send(wire.MessagePanel(w.msg("_WG_Sapphires_Could_Not_Consumed")))
 		return
 	}
-	p.Char.Equip[model.CapeSlot].Index = neutral
+	p.Char.Equip[model.CapeSlot] = cape
 	w.recalcPlayer(p.Char)
 	if err := w.commitKingdomChange(p, snapshot, model.KingdomNeutral); err != nil {
 		s.Send(wire.MessagePanel(w.msg("_WG_Save_Failed_Still_Kingdom")))
@@ -378,10 +432,9 @@ func (w *World) commitKingdomChange(p *Player, snapshot model.Char, kingdom byte
 			err = w.saveGuildState(accounts...)
 		}
 		if err == nil {
-			installKingdomAccounts(changes)
-			// The caller publishes the initiating character after success.
-			delete(changes, p)
-			w.publishGuildKingdomAccounts(changes)
+			// The caller already applied the initiating cape and publishes it after success.
+			recipients := installKingdomAccounts(changes, nil)
+			w.publishGuildKingdomAccounts(recipients)
 		}
 	} else {
 		err = w.saveAccount(p.Account)
@@ -470,27 +523,15 @@ const warriorSealItem = 4146
 // Elite cape of its kingdom, or the white Elite of Adventurer without one.
 // The cape keeps its server identity but not refinement or effects, as the
 // reference implementation clears the slot first.
-func warriorSealCape(ch *model.Char) bool {
+func warriorSealCape(ch *model.Char) (kingdomCapeChange, bool) {
 	if ch == nil || ch.Score == nil || !matchesEvolution(ch, "mortal") || ch.Score.Level < 354 {
-		return false
+		return kingdomCapeChange{}, false
 	}
 	current := ch.Equip[model.CapeSlot]
 	if tier, ok := model.KingdomCapeTierOf(current.Index); ok &&
 		(tier == model.CapeTierElite || tier == model.CapeTierHero) {
-		return false
+		return kingdomCapeChange{}, false
 	}
 	cape, ok := model.KingdomCapeAtTier(model.CapeTierElite, model.KingdomFromCape(current.Index))
-	if !ok {
-		return false
-	}
-	if current.UID != "" {
-		ch.Equip[model.CapeSlot] = model.Item{Index: cape, UID: current.UID}
-		return true
-	}
-	item, err := materializeItem(model.Item{Index: cape})
-	if err != nil {
-		return false
-	}
-	ch.Equip[model.CapeSlot] = item
-	return true
+	return kingdomCapeChange{Index: cape, Tier: model.CapeTierElite}, ok
 }

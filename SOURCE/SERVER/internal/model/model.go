@@ -18,6 +18,7 @@ const (
 	CharacterUIDHexLength = 32
 	MinCP                 = -75
 	MaxCP                 = 75
+	MaxGoldBalance        = uint32(2_000_000_000)
 	// ChaosFormatVersion marks the signed model adopted by the emulator. The
 	// previous format stored CP=75 as "neutral"; the first read without this
 	// mark migrates that value to CP 0 and writes the mark on the next save.
@@ -299,11 +300,12 @@ type ElementalResists struct {
 // Affect is the authoritative temporary buff/debuff state. The client receives
 // only Type and the remaining time; Value/Level feed the server-side formulas.
 type Affect struct {
-	Type       byte   `json:"type,omitempty"`
-	ClientType byte   `json:"clientType,omitempty"` // client visual slot when it differs from the server-side meaning
-	Value      int    `json:"value,omitempty"`
-	Level      int    `json:"level,omitempty"`
-	OwnerID    uint16 `json:"ownerId,omitempty"`
+	ChallengeID uint64 `json:"-"` // Transient hostile effect origin.
+	Type        byte   `json:"type,omitempty"`
+	ClientType  byte   `json:"clientType,omitempty"` // client visual slot when it differs from the server-side meaning
+	Value       int    `json:"value,omitempty"`
+	Level       int    `json:"level,omitempty"`
+	OwnerID     uint16 `json:"ownerId,omitempty"`
 	// OwnerCharacterUID is the stable source identity for player-owned
 	// hostile affects. OwnerID is a process-local wire/session id and is kept
 	// only for compatibility with active legacy sessions.
@@ -394,6 +396,9 @@ type Char struct {
 	MagicalPillUsed bool   `json:"magicalPillUsed,omitempty"`
 	// ColosseumElixirCredit pays for one Tier A combat opening.
 	ColosseumElixirCredit bool `json:"colosseumElixirCredit,omitempty"`
+	// ColosseumPendingCredit durably marks a debited Tier A credit whose
+	// combat publication has not yet been finalized.
+	ColosseumPendingCredit string `json:"colosseumPendingCredit,omitempty"`
 	// Recovered server quest flags 0x10/0x20. Only the ordinary circle checks
 	// its used flag; a full circle may be used again with another item.
 	DivineCircleUsed     bool `json:"divineCircleUsed,omitempty"`
@@ -560,7 +565,7 @@ func (c Char) equalsZero() bool {
 		c.Equip == [16]Item{} && c.Inv == [64]Item{} &&
 		c.CP == 0 && c.ChaosVersion == 0 && c.Gold == 0 && c.Exp == 0 && c.Hold == 0 && c.NextExp == 0 &&
 		c.LearnedSkill == 0 && c.SecondaryLearnedSkill == 0 &&
-		!c.MagicalPillUsed && !c.ColosseumElixirCredit && c.SkillPointBonus == 0 &&
+		!c.MagicalPillUsed && !c.ColosseumElixirCredit && c.ColosseumPendingCredit == "" && c.SkillPointBonus == 0 &&
 		c.Evolution == "" && c.ArchCrystals == 0 && !c.ArchLevel355 &&
 		!c.ArchLevel370 && c.ArchMortalUID == "" && c.ArchMortalLevel == 0 &&
 		c.SoulInfo == 0 && !c.CelestialLevel40Unlocked &&

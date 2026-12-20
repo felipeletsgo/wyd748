@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"wydgo/internal/model"
-	"wydgo/internal/store"
 	"wydgo/internal/wire"
 )
 
@@ -64,7 +63,7 @@ func TestCriticalQuizRewardPublishesOnlyAfterAcknowledgement(t *testing.T) {
 }
 
 func TestCriticalQuizRewardCertifiedRejectionKeepsSessionAndConsumesAttempt(t *testing.T) {
-	failure := store.RejectUnsentWrite("quiz rejection fixture")
+	failure := criticalCertifiedRejection(t)
 	w, p, backend, queue := criticalQuizWorld(t, failure, nil, 2)
 	startTestQuiz(t, w)
 	participant := w.quiz.participants[p.Session]

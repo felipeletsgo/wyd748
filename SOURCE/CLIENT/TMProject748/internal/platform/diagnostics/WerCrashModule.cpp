@@ -3,18 +3,11 @@
 #pragma comment(lib, "dbghelp.lib")
 
 namespace {
-constexpr unsigned int DumpNameLimit = 32;
+using wyd_wer::DumpNameLimit;
 
 bool IsNameCollision(DWORD error)
 {
     return error == ERROR_FILE_EXISTS || error == ERROR_ALREADY_EXISTS;
-}
-
-bool FormatDumpPath(wchar_t (&path)[MAX_PATH], const wchar_t* directory, DWORD pid, DWORD tid, unsigned int attempt)
-{
-    if (attempt == 0)
-        return _snwprintf_s(path, _TRUNCATE, L"%s\\client-fastfail-p%lu-t%lu.dmp", directory, pid, tid) >= 0;
-    return _snwprintf_s(path, _TRUNCATE, L"%s\\client-fastfail-p%lu-t%lu-%u.dmp", directory, pid, tid, attempt) >= 0;
 }
 
 void Capture(void* remoteContext, const WER_RUNTIME_EXCEPTION_INFORMATION& info)
@@ -31,8 +24,7 @@ void Capture(void* remoteContext, const WER_RUNTIME_EXCEPTION_INFORMATION& info)
     HANDLE file = INVALID_HANDLE_VALUE;
     DWORD error = ERROR_SUCCESS;
     for (; attempt < DumpNameLimit; ++attempt) {
-        if (!FormatDumpPath(path, context.directory, pid, tid, attempt) ||
-            _snwprintf_s(partial, _TRUNCATE, L"%s.partial", path) < 0) {
+        if (!wyd_wer::FormatDumpPaths(path, partial, context.directory, pid, tid, attempt)) {
             error = ERROR_FILENAME_EXCED_RANGE;
             break;
         }
@@ -57,7 +49,8 @@ void Capture(void* remoteContext, const WER_RUNTIME_EXCEPTION_INFORMATION& info)
             written = false;
             // Publish the completed file once, without replacing prior evidence.
             for (; attempt < DumpNameLimit; ++attempt) {
-                if (!FormatDumpPath(path, context.directory, pid, tid, attempt)) {
+                wchar_t unused[MAX_PATH]{};
+                if (!wyd_wer::FormatDumpPaths(path, unused, context.directory, pid, tid, attempt)) {
                     error = ERROR_FILENAME_EXCED_RANGE;
                     break;
                 }

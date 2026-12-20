@@ -17,8 +17,8 @@ func (w *World) queueLindyCraft(p *Player, req combineRequest, cape model.Item) 
 		p.CharSlot >= len(p.Account.Chars) || p.Char != &p.Account.Chars[p.CharSlot] {
 		return errCriticalPersistenceIdentity
 	}
-	if w.criticalTradeReserved(p) {
-		return errCriticalPersistenceBusy
+	if conflict := w.criticalTradeConflict(p); conflict != noConflict {
+		return conflict.busy()
 	}
 	used := make(map[int]bool, combineSlots)
 	for i, item := range req.Items {
@@ -80,29 +80,20 @@ func (w *World) queueLindyCraft(p *Player, req combineRequest, cape model.Item) 
 	}
 	slices.Sort(positions)
 	participants := []*Player{p}
-	trade := p.Trade
-	var peer *Player
-	var peerTrade *TradeState
-	var peerBefore *model.Account
-	var offer, peerOffer TradeState
-	if trade != nil {
-		peer = w.playerByID(trade.OpponentID)
-		if peer == nil || peer == p || !peer.InWorld || peer.Account == nil || peer.Trade == nil || peer.Trade.OpponentID != p.ID {
-			return errCriticalPersistenceIdentity
-		}
-		peerTrade = peer.Trade
-		offer, peerOffer = *trade, *peerTrade
-		peerBefore = accountStateSnapshot(peer.Account)
-		participants = append(participants, peer)
-		write.accounts = append(write.accounts, peerBefore)
+	retainedTrade, validTrade := w.retainTradeState(p)
+	if !validTrade {
+		return errCriticalPersistenceIdentity
+	}
+	if retainedTrade.peer != nil {
+		participants = append(participants, retainedTrade.peer)
+		write.accounts = append(write.accounts, retainedTrade.account)
 	}
 	_, err := w.submitCriticalWriteWithRejection(write, participants, false,
 		func(criticalPersistenceResult) error {
 			if p.Char.Inv != oldInv || p.Char.Equip[15] != oldCape || p.Char.Gold != oldGold ||
 				p.Char.ArchLevel355 != old355 || p.Char.ArchLevel370 != old370 || p.Char.Evolution != oldEvolution ||
 				p.Char.Score == nil || p.Char.Score.Level != level || !reflect.DeepEqual(p.SpecialCoins, oldCoins) ||
-				p.Trade != trade || (trade != nil && (*trade != offer || peer.Trade != peerTrade || *peerTrade != peerOffer ||
-				!reflect.DeepEqual(accountStateSnapshot(peer.Account), peerBefore))) {
+				!retainedTrade.unchanged(p) {
 				return errCriticalPersistenceIdentity
 			}
 			for _, pos := range positions {

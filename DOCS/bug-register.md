@@ -71,7 +71,7 @@ in progress. No publication or restart is authorized by this register.
 | BUG-046 | P3 | The second skill slot shows an icon while empty | Asset corrected. Remove the assigned grid texture. [Skill slot](#bug-046--empty-skill-slot-icon) |
 | BUG-047 | P3 | Kibita hides the citizenship fee on refusal | Source corrected. Show the configured fee when gold is insufficient. [Citizenship fee](#bug-047--kibita-citizenship-fee) |
 | BUG-048 | P3 | Perzen gives a generic item error | Source corrected. Name the sphere in the player's channel language. [Perzen prompt](#bug-048--perzen-sphere-prompt) |
-| BUG-049 | P2 | GodGovernment has no service | The 7.48 client confirms a 100 Kill Point cost. The exact 7.48 server reward remains unverified. [Service evidence](#bug-049--godgovernment-service) |
+| BUG-049 | P2 | GodGovernment has no service | Local neutral request. The 7.48 reward remains unverified. [Service evidence](#bug-049--godgovernment-service) |
 | BUG-050 | P2 | Regional merchants lack fairy flashes and alchemy writs | Stock corrected locally. [Merchant evidence](#bug-050--regional-merchant-stock) |
 | BUG-051 | P3 | Ehre and Aylin show displaced costs | Asset and captions corrected. [Artisan costs](#bug-051--artisan-cost-labels) |
 | BUG-052 | P3 | Overhead resource fill extends past its frame | Bound the HP, MP, and mount fill to the panel. [Resource bars](#bug-052--overhead-resource-bar-bounds) |
@@ -94,8 +94,22 @@ in progress. No publication or restart is authorized by this register.
 | BUG-069 | P2 | Trainer II accepts advanced weapons and gives physical damage to Glaive | Corrected locally. [Starter weapons](#bug-069--starter-weapons) |
 | BUG-070 | P2 | Beginner buff NPCs show numbered template names | Active on both channels in 7.48.205. [Carbunkle labels](#bug-070--carbunkle-labels) |
 | BUG-071 | P2 | Chefe Orc spawns inside the Training Camp | Active on both channels in 7.48.205. [Training Camp orcs](#bug-071--training-camp-orcs) |
-| BUG-072 | P2 | Entering view plays a teleport effect on nearby players | Corrected locally. [Player view entry](#bug-072--player-view-entry) |
-| BUG-073 | P2 | A missing target field prevents loading the skill catalog | Corrected locally. [Skill catalog](#bug-073--skill-catalog) |
+| BUG-072 | P2 | Entering view plays a teleport effect on nearby players | Active in 7.48.206. [Player view entry](#bug-072--player-view-entry) |
+| BUG-073 | P2 | A missing target field prevents loading the skill catalog | Active in 7.48.206. [Skill catalog](#bug-073--skill-catalog) |
+| BUG-074 | P2 | Three Sephira weapons require attributes to equip | Active in 7.48.206. [Sephira requirements](#bug-074--sephira-requirements) |
+
+### BUG-074 — Sephira requirements
+
+2026-12-13. `MODERNIZACAO_COMPATIVEL`. Both catalogs required STR and INT
+for item 941, STR for 944, and STR and DEX for 945. Clear these fields in
+the CSV and all three client tables. Preserve class masks, slots and the
+[Unicornio exchange](server/data-layout.md#training-camp-and-starter-weapon-exchange).
+
+**AUTOMATED TESTED.** The regression reproduced the three rejections before
+the correction. Items 938 through 945 passed class and slot checks for
+all four Mortal classes with zero attributes. Client checks confirmed
+the same requirements, class masks and valid checksums. In-game acceptance
+remains pending.
 
 ### BUG-073 — Skill catalog
 
@@ -224,6 +238,219 @@ to future rewards. Leave previously saved items unchanged.
 the initial equipment of all classes, stronger bonuses, rejected inputs,
 key retention and quest progress. PostgreSQL reload preserved the weapon
 identity and magic bonus after the Unicornio exchange. The race run passed.
+
+## Economy review December 2026
+
+2026-12-14. Local changes on top of `5a9ba403`. Keep these cases open for
+acceptance. See [economy admission and settlement](server/critical-persistence-plan.md#economy-admission-and-settlement).
+
+**STATICALLY VERIFIED**. The following server changes use `MODERNIZACAO_COMPATIVEL`.
+
+| IDs | Change | New automated evidence |
+| --- | --- | --- |
+| ECON-01, GAME-86 | Block unsafe seals and extraction. Check pending claims for the source UID. | RemA4 tested asset and claim predicates in one world. L7 blocked transfer and extraction of legacy assets and duplicate seal extraction. EN and PT notices passed. |
+| ECON-03, ECON-04 | Preserve mount state and higher grades. Keep eligible slot zero. | RemA1Mixed and RemA5MixedPostgres covered mixed grades and weapon identity. TestL6FinalEligibleTrainingReward passed commit, duplicate, rejection and uncertainty. L7 protected 100 mount-family rows and 99 additional timed mounts from training refinement. Incubation passed commit, rejection and uncertainty. |
+| GAME-24, GAME-25, GAME-26 | Distinguish equal source names, filter event loot by origin and break sorting ties by source. | TestL6EventDropCatalogOrigins counted 65 exclusions and 367 eligible templates per channel. TestL6DropSourceTies passed. See the [serialized page evidence](#drop-catalog-pages-across-rebuilds). Check client widths and guild play. |
+| GAME-33 | Validate all 27 skill master positions before save and activation. | TestL6MasterGridBeforeActivation checked 108 invalid positions and the 5027 rotation in both channels. Portal checks passed. Verify the live editor and client display. |
+| GAME-93 | Check field eligibility for all three trainers. | TestL6TrainingFieldAdmission covered both sides of the level boundary, evolution and the exterior exchange. EN and PT limits match. |
+| ECON-37 | Check stack eligibility and quantity before splitting. | RemA1Stack rejected a mount and duplicate amounts. |
+| ECON-10 | Apply the confirmed Cythera tier with the item reward. | RemA1Milestone checked the pending and committed states. TestL6CytheraSecondItemAndRollback covered replacement, rejection and quarantine under race. |
+| ECON-13, ECON-14 | Check all reachable Gamble payouts and the jackpot limit before drawing. | RemA2Gamble covered denomination boundaries and EN/PT limits. TestL6GamblePoolsBeforeAckPostgres confirmed atomic loss settlement for both bet types. |
+| GAME-82 | Dispatch the complete Ideal Stone recipe before Arch creation. | RemA2King covered refusal and rollback. RemA6KingWithForeignCape checked one committed recipe. |
+| ECON-27, ECON-30 | Plan Jeffi conversions before charging. Reuse released slots. | RemA3Jeffi covered both capacity outcomes and eight targets. RemA5MixedPostgres checked two target UIDs. |
+| ECON-28 | Debit ten Lac powders and preserve the remainder. | RemA6CarryChain issued two outputs and retained one powder with its UID and effects. |
+
+**AUTOMATED TESTED**. Two disjoint race-enabled selections ran once each.
+The first passed 41 of 46 leaf cases. Four King cases assumed a neutral
+kingdom. One Ehre case lacked the output definition. The fixtures now use
+the starting kingdom and a populated catalog. Those five results remain
+unverified after correction. All eight cases in the second selection passed.
+The isolated PostgreSQL case saved and reloaded the account.
+
+2026-12-15 follow-up. GAME-82 and ECON-27 use [service click admission](server/critical-persistence-plan.md#economy-admission-and-settlement)
+(`MODERNIZACAO_COMPATIVEL`). The initial selection passed 22 of 26 cases.
+PostgreSQL confirmed both kings and all six Jeffi variants with both powder conversions.
+Three Ehre accounts contained gold in an empty character slot.
+A second king click replayed after a certified refusal.
+
+**AUTOMATED TESTED**. `TestL7ServiceClickLifecycle` passed for the king and Jeffi.
+Three packet forms did not replay. Another NPC stayed queued. A fresh click succeeded.
+`TestL7RecipeSettlement` covered all three Ehre amount positions under commit, refusal and unknown status.
+Three later PostgreSQL chains timed out. The test now advances the clock between crafts.
+The original failed selections have not run again.
+
+**AUTOMATED TESTED**. The PostgreSQL cooldown selection passed Soul, cape and purification.
+The clue and mystery checks counted only Jeffi's 60 slots and missed slot 62.
+They now use the full carry count. The corrected selection remains unexecuted.
+Three new `TestL7SharedCraftInventoryPostgres` cases passed under the race detector.
+Each covered Ehre, oversized Odin refusal, an exact seven-powder clue and a second Ehre composition.
+The database and live inventory matched in every slot, including 60 through 62.
+All three amount positions retained the same powder UID down to one unit.
+
+**STATICALLY VERIFIED**. The remaining server changes in batch 1 use
+`MODERNIZACAO_COMPATIVEL`.
+
+| IDs | Local change |
+| --- | --- |
+| ECON-02, GAME-95 | Include eligible debt and hatchling progress independently of EXP. Send the final balance once per player. |
+| ECON-09 | Reject an incomplete effect merge before consuming a stone. |
+| GAME-83 | Refresh an Arch's linked Mortal level in the detached save and after success. ECON-15 still owns stale link repair. |
+| ECON-18 | Reject insufficient counter capacity. Report partial Fame if a seal grants an Elite cape. |
+| ECON-20, ECON-21 | Require recoverable points and plan exact payment before submitting the reset. Share exact sapphire payment across services. |
+| GAME-96 | Limit outstanding EXP debt to the current level interval's allowance. |
+| ECON-32, ECON-33 | Use [catalog amounts](server/data-layout.md#catalog-amounts-for-scrolls) for Recall and Martine scrolls. |
+| GAME-107, GAME-108, GAME-109 | Apply mount HP and longevity limits. Clear the feeding deadline on injury and starvation. |
+| GAME-56 | Send changed equipment slots to the owner after event, Arcana and SubCelestial settlement. |
+
+ECON-29 uses `EXTENSAO_COORDENADA`. The server and panel enforce
+[fixed composition quantities](client/inventory-stack-and-cp-contract.md#fixed-composition-quantities).
+The Release x86 solution target built locally. A standalone C++ probe passed
+21 assertions. The guide specifies seven powders per clue. Confirm the
+intended quantities for cape, Soul and purification before release.
+
+**AUTOMATED TESTED**. Nine of the next eleven race-enabled cases passed.
+They covered composition inputs, scroll amounts, exact payment, mount limits,
+attribute resets, counter capacity, effect merging, locked party members and
+linked Arch snapshots. One packet check compared encrypted bytes with a
+plain payload. A progression fixture omitted the required score version.
+Both fixtures were corrected. Their original cases remain unverified.
+An independent case, `TestRemB15Boundary`, passed with three gold credits,
+one overlapping EXP share, one final balance packet and capped debt.
+
+**CLIENT-TESTED** pending. Also verify assisted recovery for existing seals,
+claim coordination, failure recovery and durable settlement for each flow.
+The seal guard can defer unrelated requests during guild or instance writes.
+
+## Batch 6 local commerce review
+
+ECON-08 and ECON-35 use [commerce selection v1](wire-opcode-catalog.md#commerce-selection-v1).
+On 2026-12-15, three new race-instrumented cases passed.
+They covered packet sizes, changed offers, acknowledged debit, seal UID changes and token replay.
+The server and Win32 client compiled. Interactive merchant and seal flows remain pending.
+
+2026-12-15 follow-up. ECON-01, ECON-03, ECON-15 and ECON-35 use compatible server guards
+(`MODERNIZACAO_COMPATIVEL`) on the existing wire contract.
+**AUTOMATED TESTED**. A PostgreSQL sale transferred one seal and 325 gold before a test name containing a digit blocked extraction.
+A separate selection v1 case refused mismatched, duplicate and unsafe seals. It checked ownership again at confirmation.
+Extraction used a fresh character UID, retained face, cape and level 327, and removed the obsolete origin link.
+Existing database records and support recovery remain unverified.
+
+Two mount fixtures failed before expiry. One omitted a timed UID. Another targeted inventory instead of equipped armor.
+The catalog check covered training and the shared lock. Its first powder probe also targeted inventory.
+A separate PostgreSQL case rejected powder on equipped mount 4198, charged once for armor and expired only the equipped mount.
+Cargo retained the other instance. Corrected fixtures have not run again.
+No release or installation occurred.
+
+## Batch 5A NPC and follower review
+
+On 2026-12-15, six new race-instrumented tests passed for MODERNIZACAO_COMPATIVEL changes.
+GAME-12 and PERF-08 covered explicit versus generated mount state and [revision batching](server/operations.md#npc-revision-batches).
+GAME-32, GAME-54, GAME-105 and PERF-26 covered contract reservation, hatchling recovery and replacement, room wall retirement and stable recasts.
+GAME-31 and GAME-53 had static boundary checks in this batch. See the [December 18 validation](#december-18-candidate-validation) for later evidence.
+
+## Batch 5A support and party review
+
+On 2026-12-15, four new race-instrumented tests passed for MODERNIZACAO_COMPATIVEL changes.
+PERF-25 now uses [bounded mandatory output](server/operations.md#scene-and-landing-admission) without scheduler yields.
+The new ordering and overflow case supersedes the previous yield strategy.
+GAME-118 and GAME-119 passed capacity, partial group, due healing and renewal deadline checks.
+GAME-50 passed a single reset before regeneration. GAME-38 and GAME-23 have partial static coverage.
+Busy feedback, arena and reward cases still need focused execution.
+
+## Batch 5A local review
+
+On 2026-12-15, 26 findings received MODERNIZACAO_COMPATIVEL changes in the local server.
+
+| Findings | Evidence and limits |
+| --- | --- |
+| GAME-02, GAME-03, GAME-28, GAME-30, GAME-39, PERF-05, PERF-25 | [Scene publication](server/operations.md#scene-and-landing-admission). Ordered retirement, roster batching, reserve and deferred repair passed. See [arena and patrol pressure](#arena-and-patrol-pressure) and [party publication](#party-publication-and-room-ownership). |
+| GAME-11, GAME-37, GAME-43, GAME-46, GAME-51, GAME-52, GAME-57, GAME-58, GAME-94 | Pending occupancy, departure, rollback, full quest ring and certified quest rejection passed. The success fixture lacked a UID index. The corrected fixture has no execution evidence. |
+| GAME-34, GAME-35, PERF-35, PERF-36 | [Boss actions](server/boss-data.md). Fractional crossing, refused spell and idle generator passed. Solitary replacement has static evidence. |
+| GAME-29, GAME-40, GAME-45, GAME-117 | [Deadlines](server/operations.md#equipment-and-effect-deadlines). PostgreSQL fractional poison state, gear eligibility and pulse phase passed. Mixed readers and concurrent expiry remain open. |
+| PERF-07, PERF-23 | [Message admission](server/server-messages.md#cross-process-delivery). Atomic chat reserve passed. Support score filtering has static evidence. |
+
+The server compiled. Fourteen new race-instrumented cases passed and one fixture failed.
+No client acceptance, release or activation evidence.
+
+## Batch 4 local review
+
+On 2026-12-15, 24 findings received local changes. No release or installation occurred.
+Classify the coordinated challenge, internal message and arrival contracts as EXTENSAO_COORDENADA.
+Classify the other changes as MODERNIZACAO_COMPATIVEL.
+
+| Findings | Disposition and evidence |
+| --- | --- |
+| GAME-17, GAME-62 through GAME-69 | [War cutoffs and guild state](guild-wars.md#local-settlement-rules). PostgreSQL reads, notification limits, channel views, rank repair, delayed opening, frozen scores and medals passed. L8 verified 1,601 guilds in PostgreSQL. A stale weekly transaction rolled back. The commit sent one wildcard. The reader saw insertion, removal and reset. Self filtering and the next keyed notification passed. GAME-67 uses the latest canonical fame marker across channels. Both channel orders passed with independent connections and a shared registry. Two local exporters logged serialization errors. The separate shared export test passed with concurrent writers. Hide invalidation has static evidence. |
+| GAME-62, GAME-64 | `TestL7CityCutoffAcrossGuildRejection` passed both outcomes. A rejected guild write blocked settlement at cutoff. Departure and another refusal preserved conquest or cancellation, ownership, defenses and fame. |
+| GAME-19 through GAME-22, GAME-41, GAME-55 | [Arena contract](guild-wars.md#noatum-and-player-challenge-runtime). Seat allocation, prompt identity, frozen scores, public tile holds and effect projection passed. |
+| LOC-07, GAME-10, GAME-42 | [Delivery contract](server/server-messages.md#cross-process-delivery). Opaque bytes, queue admission, peer correlation and draft retention passed. |
+| NET-01 through NET-05, GAME-18 | [Writer and destination](server/operations.md#local-writer-and-destination-admission). Synthetic write boundaries passed. Transfer coordination has static evidence. |
+
+AUTOMATED TESTED covers 13 new Go cases with race instrumentation and one portal case.
+The server and Win32 client compiled. CLIENT-TESTED remains pending.
+The owner excluded real network, reconnection and channel transfer tests.
+
+## Batch 3 local review
+
+The initial review on 2026-12-15 covered changes to 14 of 18 batch 3 findings and two batch 2 risks.
+Classify the internal changes as `MODERNIZACAO_COMPATIVEL` and the coordinated trade, Kibita and merchant contracts as `EXTENSAO_COORDENADA`.
+Keep the changes local. The [persistence contract](server/critical-persistence-plan.md#batch-3-local-contract) records open risks.
+
+| Findings | Local disposition | Evidence and limits |
+| --- | --- | --- |
+| ECON-31 | Group settlement on atomic stores | Four Refund tests passed with simulated store outcomes. Restart recovery remains open. |
+| GAME-85 | Reject deletion during a remote claim and block stale scoped writes | Four Retire tests passed on isolated PostgreSQL. Remote claims remain with their owner. |
+| ECON-05, ECON-06, GAME-27 | Order deferred decisions by trade identity and check both deadlines | Three Trade tests passed. Check other invitation consumers and replay cost. |
+| ECON-07, ECON-23, GAME-15, PERF-03 | Settle closing honor, check capacity, notify busy buyers and limit sale notices to subscribers | Four Shop tests passed. Verify failed close admission and retry. |
+| ECON-16, GAME-08, ECON-17, GAME-16, GAME-09, PERF-17 | Check live pickup rights, expiry and placement | Two Ground tests passed. ECON-16 uses the owner index. TestL6ProtectedPickupAfterPartyChange passed six race cases. See [restored Water pickup](#restored-water-pickup). Check full cells separately. |
+| ECON-36 | Apply the zero resale rule to 131 pack products. The first 82 excluded catalog defaults. | PostgreSQL credited 2259 for nine units and 1004 plus 1255 for split sales. Win32 checked 3930 pack cases. Confirm the dialog in game. |
+| ECON-34, GAME-14, ECON-19, ECON-26 | Initially open | See the follow-up below. |
+
+**AUTOMATED TESTED** covers 18 new top-level `TestRemL3` cases with the race detector across local builds.
+**STATICALLY VERIFIED** covers the ID comparison and source review. **CLIENT-TESTED** remains pending.
+No installation, publication or activation occurred.
+
+### Batch 3 follow-up on 2026-12-15
+
+This follow-up supersedes the initial local dispositions above. All 18 findings have local changes.
+The [current contract](server/critical-persistence-plan.md#batch-3-local-contract) describes the persistence and packet changes.
+
+| Findings | New evidence | Remaining risk |
+| --- | --- | --- |
+| ECON-31 | The critical writer commits the roster before combat. This supersedes the post-opening refund risk below. | TestL6ColosseumDecisionReceiptPostgres passed with 66 accounts under race. A crash between commit and combat can consume unused credit. Check recovery. |
+| ECON-31 | A 65-player test completed debit and cleanup. PostgreSQL login restored one marker and finalized another before the character list. | A crash after combat opens can compensate one spent credit. |
+| ECON-07, ECON-23 | Rejection, retry, disconnect and teardown passed. | Verify the full scheduler at the honor cap. |
+| GAME-16, GAME-08 | Full cells, pending holds, expiry and deferred pickup passed. | Water reward reload remains separate. |
+| ECON-05, GAME-14, GAME-27 | Stale confirmations, invitation replay and reward admission passed. | Check the complete worker and client flows. |
+| ECON-34, ECON-19, ECON-26 | Seller slot, Soul quote and merchant price bands passed. | Win32 compiled. Client acceptance remains pending. |
+
+The earlier 18 cases were not repeated. Keep failed fixture runs separate from passing cases.
+No deployment, installation or activation occurred.
+
+## Persistence review December 2026
+
+On 2026-12-15, batch 2 changed 23 findings locally on base `5a9ba403`.
+All changes use `MODERNIZACAO_COMPATIVEL`. Keep each disposition partial until the remaining acceptance checks pass.
+See the [persistence contract](server/critical-persistence-plan.md#batch-2-persistence-contract).
+
+| Findings | Local change | Evidence and remaining checks |
+| --- | --- | --- |
+| ECON-15, ECON-22, PERF-40 | Normalize Arch origins, bind skip marks to owner and lease, batch the item ledger. | Origins, MarkLease and LedgerRotation passed. L8 verified SQL and independent counter reads after a lease switch and character transfer. Missing rows, retained peers, 19 skips and the forced write passed. Check historical links and ledger rollback. |
+| ECON-38, ECON-05 | Limit quarantine cleanup to the reciprocal trade ID. | TestL6TradeOutsideOwner passed five race cases across two runs. Both closure orders prevented transfer. The outside partner received one close and released ownership after save. L8 added 16 withdrawal cases and four PostgreSQL cases. Both receipt orders preserved the independent save and fenced only the uncertain account. |
+| ECON-38, ECON-24, ECON-25, GAME-59, GAME-92 | Close reciprocal trades, separate Donate polling and release retained resources. | L8 verified unsent trade, combat, treasury, pickup and party rewards. A failed autosave retained only unresolved owners. The initial pickup fixture expired before admission. A new simultaneous expiry case passed. |
+| PERF-01 | Prepare premium details only for type 4. Clear stale details on close and merchant change. | L9 compared 1,000 synthetic lists per path. Ordinary detail allocations fell from 350,000 to zero. Premium counts matched. Check live EN/PT fallback and timings. |
+| PERF-10 | Consume disabled field meshes without creating nodes. | L9 found 764 disabled records in 119 local files. Mixed offset and truncation cases passed. Runtime frame costs and sibling updates remain open. |
+| PERF-46, PERF-47 | Separate startup, align CPU and frame windows, and subtract the pacing budget before counting stalls. | L9 Win32 trace recorded two 15-frame windows with equal CPU and render averages. Focus changes and uncapped thresholds passed. |
+| PERF-30, PERF-31, PERF-32, PERF-39 | Bound status reads and writer admission. Advance one autosave bucket per delivered tick after startup. | ScanCancel and WriterGate passed. Measure jitter, contention and independent progress. |
+| ECON-11, GAME-75, GAME-80, GAME-60, PERF-33 | Limit party, room and globals reservations. Defer Rune Track leadership changes. | LeaderChain passed. L9 checked two mandatory promotions across ticket and donation acknowledgements in PostgreSQL. Nine race cases covered rejected and unknown writes, voluntary transfer and delayed floor rewards. L8 verified Rune Track registration with unrelated, same-room and global holds. OX paid once after delayed completion and skipped an occupied exit. Nightmare committed the reward and boss defeat together in PostgreSQL. Restore kept the deadline. Independent expiry, rejection and quarantine passed. L8 wager tests preserved damage and attack timing across commit, rejection, lost receipt and stale versions on channels 1 and 2. |
+| GAME-70 | Validate guild read dependencies without advancing their versions. | GuildReadOnly passed on PostgreSQL. Check disjoint commits and genuine conflicts. |
+| GAME-71, GAME-72, GAME-85 | Retain temporary name claims and retire Hell Gate claims by UID during deletion. | Four Names tests passed. Check other processes and case variants. |
+| OPS-21 | Validate the catalog before fencing. | Seven Schema tests and CatalogReal passed. Check other supported database versions. |
+| ECON-31 | Settle Tier A credits before combat. | Six Col tests passed. Pending refunds can disappear on process exit. Keep this launch risk open. |
+
+**AUTOMATED TESTED** covers 27 new top-level `TestRemL2` cases across successive local builds with the Go race detector.
+**STATICALLY VERIFIED** covers the remaining source review. **CLIENT-TESTED** remains pending.
+No publication or activation occurred.
 
 ## Server source audit corrections
 
@@ -5023,6 +5250,11 @@ link to the migration remain unverified.
 - **CLIENT-TESTED.** Pending.
 
 ### BUG-049 — GodGovernment service
+
+- GAME-01 (MODERNIZACAO_COMPATIVEL, 2026-12-15) removes the spend prompt and confirmation dispatch.
+  The client sends the ordinary neutral NPC request. No exchange is available.
+  Two visits per language passed under the Go race detector with no account changes or saves.
+  Release x86 built locally. Live NPC interaction remains pending. Earlier prompt evidence follows.
 
 - **STATICALLY VERIFIED** (2026-12-01). The user capture shows the Kill Point
   confirmation. Entry 348 in the active EN/PT `UI/strdef.bin` and the historical
@@ -13185,3 +13417,2501 @@ visible at depth 82, where the previous outdoor fog hid it.
   `74B2E10504811363F9A3FDBC5EAAB4D304E01D937A509D088C793B03FD6A39EC`.
 - **CLIENT-TESTED pending.** Open Cargo nearby, then move out of range.
   Verify that the panel closes and that it can reopen after returning.
+
+## Batch 5A field coverage
+
+GAME-13 (MODERNIZACAO_COMPATIVEL) checks sector availability during admission and movement.
+On 2026-12-15 both field race tests passed against 119 pairs and 4,301 eligible groups of 4,315.
+See [excluded groups](server/operations.md#client-field-coverage). Population equivalence and client travel remain open.
+
+## Batch 5A form shortcuts
+
+GAME-106 (EXTENSAO_COORDENADA) replaces inbound 0x378 with bidirectional 0x7F4A.
+The exact 36-byte frame carries 20 class-relative slots at offset 12 and a little-endian uint32 revision at offset 32.
+Entry and committed form synchronization advance the world sequence. The server checks the revision after deferred dispatch.
+A stale edit returns both current pages. The sequence stays in memory.
+On 2026-12-15 two race tests covered equal and different classes, deferred edits, late edits, fresh edits and autosave snapshots.
+Release x86 built locally. Interactive verification remains pending.
+
+## Batch 5A combat timing
+
+GAME-110 and GAME-111 (MODERNIZACAO_COMPATIVEL) protect a due Poison Mist pulse and defer conflicting replacements.
+The actor checks active target deadlines independently of the expiry shard.
+On 2026-12-15 both the six-phase and player recast race cases passed.
+The retry fixture injected an unknown outcome and entered maintenance. The corrected certified rejection fixture awaits execution.
+GAME-36 (MODERNIZACAO_COMPATIVEL) captures reaction recipients and bytes during damage resolution.
+Both race cases passed for indirect hit ordering and recipient-specific death frames.
+The local server built. Client observation and mixed multi-target settlement remain pending.
+
+## Batch 5B generator identity and quiz departures
+
+GAME-44 (MODERNIZACAO_COMPATIVEL) requires unique numeric labels for explicit generator selections.
+The race test accepted zero and preserved file order. It rejected malformed, ambiguous and repeated labels.
+GAME-48 and GAME-49 (MODERNIZACAO_COMPATIVEL) retain public exit tiles through Cube and Big Cube answer settlement.
+Both race tests passed on 2026-12-15 for distinct exits, rejection, movement clearing and insufficient capacity.
+Client observation and uncertain write recovery remain pending.
+
+## Batch 5B room and Rune Track landings
+
+GAME-47, GAME-73 and GAME-76 through GAME-79 (MODERNIZACAO_COMPATIVEL) reserve room destinations through persistence.
+GAME-87 suppresses completed and inactive progress counters. ECON-12 applies whole-million units in both donation checks.
+On 2026-12-15 four race tests passed. Nine occupants used nine cells, Amon avoided a held anchor,
+solo entry failed and the donation charged exactly three million without movement loss.
+The tests loaded production instance selections. Release x86 built locally.
+Concurrent rollback, quarantine, intruder rotation and client acceptance remain pending.
+
+## Batch 5B population and crafting
+
+GAME-89 and GAME-113 (MODERNIZACAO_COMPATIVEL) preserve generator group slots and publish one changed Hell Gate count per replacement batch.
+Both race tests passed on 2026-12-15 with staggered and simultaneous deaths, ID reuse and an unchanged follow-up tick.
+MAINT-01 removes the unreachable W2PP Extraction recipe and its tests. Keep the dispatch regression for the 7.48 no-op.
+The revised Alchemy tests compiled. Prior test runs were not repeated.
+
+## Batch 5B reward delivery
+
+GAME-81 closes terminal quiz refusals and records one correct answer and one failed delivery.
+GAME-84 adds rotating dispatch and bounded recipient backoff for Hell Gate and Tower rewards.
+A quarantined shared Hell Gate row requires reconciliation against durable state. See the [December 17 follow-up](#december-17-candidate-validation).
+GAME-88 publishes one localized receipt per winner using confirmed inventory and ground allocations.
+On 2026-12-15 three race tests passed for terminal refusal, Tower retry fairness and localized split delivery.
+
+## Batch 5B public event timing and ownership
+
+GAME-74 anchors periodic updates to their scheduled second and skips missed work.
+GAME-99 and GAME-101 cancel Colosseum entry when credits or class recalls remain unresolved.
+GAME-100 and GAME-102 limit public event actions and notices to public players.
+GAME-112 separates Colosseum generator counts by run.
+On 2026-12-15 five race tests passed for schedule stalls, private overlap, held class recall,
+late credit acknowledgement and retired population. Client and PostgreSQL acceptance remain pending.
+See the [December 17 follow-up](#december-17-candidate-validation) for the deadline, edge admission, and boss settlement.
+
+## Batch 5B event cutoffs and Water completion
+
+GAME-61 and GAME-97 use a server action timestamp for direct, secondary, summon and periodic damage.
+GAME-98 retires an expired Crystal wave and retains only pending deaths with the old weekly claim.
+GAME-114 makes the confirmed Water exit independent from the combat timer.
+GAME-116 binds Water's final kill and recoverable clear to the same account and room transaction.
+On 2026-12-15 four race tests passed. The Crystal rollover test found that releasing spatial
+occupancy also removed the retained entity ID. The correction now removes only the tile.
+See the [December 17 follow-up](#december-17-candidate-validation) for PostgreSQL rollover and final-defeat recovery.
+Live client acceptance remains pending.
+
+## Compose feed root
+
+DEP-01 (MODERNIZACAO_COMPATIVEL) uses the publisher feed for both Caddy listeners.
+On 2026-12-15 the shell parsed. A local inventory fixture passed with its archive and failed without it.
+Disposable host HTTP and HTTPS hash comparisons remain pending.
+
+## Batch 5B private phase activation
+
+GAME-115 (MODERNIZACAO_COMPATIVEL) records the operation and its duration before it starts.
+World installation starts the clock for Water entry, Water reward exit and Magic Chamber moves.
+At recovery, a pending clock starts once and a confirmed clock keeps its saved deadline.
+On 2026-12-15 the race tests passed for delayed entry and reward delivery, nine Magic Chamber fixture
+moves and pending and confirmed recovery. The separate Crystal case passed forced ID reuse and rejection.
+PostgreSQL, isolated client acceptance and persistence cost measurement remain pending.
+
+## Release input and crash evidence
+
+REL-01 (MODERNIZACAO_COMPATIVEL) builds packages from the selected Git snapshot.
+The local fixture produced byte-identical archives with different input timestamps.
+The builder rejected HEAD while the working copy contained a changed builder.
+A full package from a reviewed source commit is pending.
+See [release inputs](server/data-layout.md).
+
+QA-02 (MODERNIZACAO_COMPATIVEL) requires isolated capture evidence for each released pair.
+The Win32 test and reporter targets compiled. The synthetic receipt gate rejected
+a missing external log, a different reporter and a modified evidence log.
+A real capture receipt from a WER-enabled environment and gameplay acceptance remain pending.
+See [crash capture release evidence](client/launcher.md#crash-capture-release-evidence).
+
+## Backup snapshot and restore receipt
+
+OPS-02 (MODERNIZACAO_COMPATIVEL) binds the archive and isolated restore to one
+source snapshot. Local PostgreSQL 16 verified six tables, including an empty table,
+and restored ownership. The gate rejected a damaged dump and same-count content drift.
+The Linux PostgreSQL 18 staging run and game-store probe on a recent archive are pending.
+See [database restore rehearsal](server/public-launch.md#database-restore-rehearsal).
+
+## Independent backup copy
+
+OPS-01 (MODERNIZACAO_COMPATIVEL) adds encrypted version-bound replication for
+native and Compose backups. Local age encrypted and recovered synthetic data.
+The storage double rejected missing compliance retention and altered ciphertext.
+2026-12-20. AUTOMATED TESTED. Native Linux PostgreSQL 18.7 produced and restored a real archive.
+The backup used age encryption and a simulated version store. Recovery used a separate database cluster.
+It verified five tables, restored two fixture accounts, and confirmed their game role ownership.
+A game role write survived a clean restart. The receipt records the recovery point and elapsed time.
+An independent bucket, retained production version and authorized rehearsal remain pending.
+See [independent backup copy](server/public-launch.md#independent-backup-copy).
+
+## Economy operations with unchanged state
+
+PERF-14, PERF-15, and PERF-24 (MODERNIZACAO_COMPATIVEL) skip persistence for
+valid net-zero trades, unchanged Cargo slots, and structurally empty clears.
+Focused checks covered trade confirmation, insufficient gold, the 20-byte Cargo
+response, both clear aliases, active trade closure, and durable residual-field changes.
+PostgreSQL and native client acceptance remain pending.
+
+## Notification encoding and spatial lookups
+
+PERF-04, PERF-16, and PERF-28 (MODERNIZACAO_COMPATIVEL) reduce repeated work
+for localized notices, ground occupancy, and expiry presentation.
+Local tests checked EN and PT packets for mob and war audiences, 30,000 ground
+queries with zero steady-state allocations, and expiry ranges across three sweeps.
+The 64-recipient PT benchmark measured 491,495 ns/op before and 61,876 ns/op
+after. The EN benchmark measured 40,533 and 36,205 ns/op.
+Representative tick tails and native client expiry acceptance remain pending.
+
+## Backup rotation and monitoring
+
+OPS-03 and OPS-04 (MODERNIZACAO_COMPATIVEL) add guarded local rotation and an independent service check.
+The disposable rotation retained protected and unreplicated files and the required minimum.
+The simulated monitor reported service failure with a previous success receipt, recovery, expired evidence, and missing table verification.
+AUTOMATED TESTED. Both commands refused a failed service with matching prior capture, replication, and restore receipts.
+The monitor returned critical status. Rotation preserved every file before querying independent retention.
+After simulated recovery, the monitor cleared the status. Rotation removed only the eligible expired fixture.
+The newest archive and prior receipts retained their original bytes. The local acceptance is complete.
+[Launch readiness](current-state.md#launch-readiness) tracks independent scheduling, retention settings, and operator notification delivery.
+See [backup retention and monitoring](server/public-launch.md#backup-retention-and-monitoring).
+
+## Local trade and Nell review
+
+CLI-19 through CLI-23 and CLI-61 (MODERNIZACAO_COMPATIVEL) bind trade controls to the peer and numeric offer.
+The Win32 policy fixture checked 2,058 gold decisions and the two-second boundary across clock wrap.
+The Release x86 build passed. Live panels, stale funds, slot actions and paired approvals remain pending.
+
+CLI-38, CLI-44 and CLI-45 (MODERNIZACAO_COMPATIVEL) update the [Nell page](protocol/premium-shop.md#lifecycle).
+Three Node cases checked EN and PT navigation, Escape and pending focus. WebView2 scaling remains pending.
+
+CLI-24 through CLI-26 use [shop control v1](wire-opcode-catalog.md#ghost-shop-control-v1).
+A Go race test verified independent visits, foreign requests, duplicate stops and clone ID reuse.
+Both held-purchase cases passed under the race detector. Each participant received one closure after settlement.
+The local Release x86 build passed. Client interaction and coordinated acceptance remain pending.
+
+## Local guild recruitment review
+
+CLI-28 uses the [common fee contract](wire-opcode-catalog.md#common-guild-recruitment-fee).
+Race checks passed at 3,999,999, 4,000,000 and 4,000,001 gold, including repeated submission during a write.
+Certified rejection preserved balances. An unknown outcome quarantined both participants.
+Promotion succeeded with zero gold. Release x86 built locally. EN and PT dialog checks remain pending.
+
+## Lessons, invitations and travel selection
+
+CLI-33, CLI-34 and CLI-47 use [lesson quotes v2](wire-opcode-catalog.md#lesson-quotes-v2).
+Eight Go race cases covered basic and ultimate books across four evolutions, including changed terms and duplicate approval.
+A separate race case verified retirement on teleport and preservation of a newer generation.
+The first eight cases preceded the retirement change. Live tooltips, EN and PT prompts and composition remain pending.
+
+CLI-42 (MODERNIZACAO_COMPATIVEL) reserves party flags and map color for roster confirmation.
+CLI-53 (MODERNIZACAO_COMPATIVEL) clears travel selection on open and cancel. Require a current nonblank row.
+The Win32 fixture covered 4,680 selection combinations across six scroll lists and five flights.
+Local Release x86 builds passed. Live party skills and travel input remain pending.
+
+## Travel, locale and server-list corrections
+
+GAME-06 and GAME-07 (MODERNIZACAO_COMPATIVEL) use [generated public routes](server/data-layout.md#public-portal-routes).
+Both maps agree on 166 flagged blocks. The generated table covers 43 public blocks and 688 tiles.
+Go race checks covered both Dungeon directions, the Uxmal gate and Hall edges with and without entry credit.
+The client shows the configured price independently of clan or mantle. Live travel dialogs remain pending.
+
+GAME-103 and GAME-104 (MODERNIZACAO_COMPATIVEL) move the Hunter Troll landing one tile north to (2529,1881).
+All 60 configured landings passed walkability checks. A blocked fixture failed validation.
+The fourth choice passed commit, rejection and uncertain settlement under the Go race detector.
+The base, EN and PT scroll lists use the server coordinates.
+
+LOC-01, LOC-03, LOC-04 and CLI-55 (MODERNIZACAO_COMPATIVEL) use [required resources](client/multilingual-client.md#required-resources).
+The local Win32 harness passed 20 table cases and five fallback actions.
+The resource checks covered four UI keys, split and guild messages, collector confirmation, scroll labels and four Arch oath costs.
+The client CI job includes the locale suite. This batch ran only new cases. Live EN and PT acceptance remains pending.
+
+CLI-02 (MODERNIZACAO_COMPATIVEL) compares server-list records with ordinal equality.
+The local /xa to /xG change required Force, matched a fresh output and preserved the timestamp on an unchanged write.
+Release x86 builds passed. No release was published.
+
+### Arena and patrol pressure
+
+2026-12-15 · MODERNIZACAO_COMPATIVEL · GAME-03, GAME-28, PERF-25
+
+The local race tests covered 150 travelers and 50 observers with one and four processors.
+The server retired 300 Colosseum actors before exit and ordered 350 ground removals before ID reuse at three queue depths.
+Seven delayed challenge cases covered admission, expiry, session replacement, logout, team changes, movement and observer departure.
+Two successive matches waited for trade closure capacity on opposite sides. Both returned players to their origins.
+An in-memory writer drained ordered traffic. A stalled writer reached its deadline.
+
+Five of seven patrol cases overflowed at 64 slots before the movement change. That run was not repeated.
+New cases passed in all seven zones with combat and overlapping patrols at 32 and 256 slots.
+These checks do not establish live client behavior, multi-channel Linux performance or sustained capacity.
+See [scene admission](server/operations.md#scene-and-landing-admission) for the active contract.
+
+### Restored Water pickup
+
+2026-12-15 · MODERNIZACAO_COMPATIVEL · ECON-16, GAME-03
+
+Check both members in the active roster before shared pickup. Clear queued arena entry and scene reserves at character selection.
+TestL10RestoredScrollAcrossCharacterSelection passed under the race detector with a local snapshot store.
+Empty and incomplete rosters retained the scroll. Character selection removed the owner from the index.
+The original 60-second deadline allowed pickup and removed the saved claim.
+See [ground items](server/ground-items.md) for ownership and expiry.
+
+### Party publication and room ownership
+
+2026-12-15 · MODERNIZACAO_COMPATIVEL · PERF-05, PERF-06
+
+The server defers full party refreshes within a batch. Dissolution discards pending rows before clearing the panel.
+Race tests covered leadership changes, admission, nested dissolution, five monster strikes, one death, Bless Revival and a distant member.
+Initial assertions compared dynamic transport fields. New scenarios compared opcodes, identities and payloads.
+Live client timing and settlement during combat remain unverified.
+
+The directory and movement paths build a temporary room membership set. Joins still use live ownership.
+All 819 generated page responses matched the reference bytes. Ground rollback, deferred slate projection and player movement passed.
+A patrol fixture used spawn coordinates for the stage center. The corrected fixture was not replayed.
+A separate two-stage case passed with challenge overlap, observer departure, chained entry and rollback.
+On Windows, the 256-observer patrol visibility check took 261702 ns without batching and 2236 ns with batching across 100 rooms.
+Both paths allocated zero heap bytes per operation. These results measure visibility checks only.
+See [scene and landing admission](server/operations.md#scene-and-landing-admission).
+
+### Shared maintenance and staff confirmations
+
+2026-12-15 · EXTENSAO_COORDENADA · OPS-14, OPS-15, OPS-16, OPS-22, WEB-10, WEB-11, WEB-70
+
+The [maintenance contract](server/staff-operations.md#scheduled-maintenance) binds edits to the displayed revision.
+Local race tests covered two worlds, localized notices, login start and completion, readiness and one simulated process request.
+Twelve deadline cases covered edits and cancellation at minus one, zero and plus one nanosecond in both tick orders.
+Delayed and cancelled actor delivery, old revisions and a single drain request passed.
+PostgreSQL 16 accepted one concurrent edit and replayed its matching receipt. It rejected stale revisions after replacement.
+HTTP tests preserved 19-digit revisions. Four portal cases covered mode choice, conflict, deadlines and recovery after a failed read.
+The portal tests used simulated controls. No game server or live maintenance plan changed.
+
+### NPC editor review and reason lifetime
+
+2026-12-15 · MODERNIZACAO_COMPATIVEL · WEB-01, WEB-27
+
+The [NPC editor](protocol/npc-definitions.md#atomic-edits-across-channels) requires shared review before Save or Restore.
+A reason belongs to one draft. Confirmed storage clears it. A rejected draft retains it.
+Seventeen focused portal tests passed with simulated controls in English and Brazilian Portuguese.
+They cover both primary channels, scope changes, delayed results, per-position changes, version changes and cancellation.
+Strict TypeScript passed. Browser layout and live application remain unverified.
+
+### Staff dashboard request ownership
+
+2026-12-16 · MODERNIZACAO_COMPATIVEL · WEB-16, WEB-17, WEB-20, WEB-21, WEB-35, WEB-37, WEB-45, WEB-66 through WEB-69
+
+See [dashboard requests](server/staff-operations.md#dashboard-requests).
+Four of seven initial simulated dashboard scenarios passed. Three failed during session transitions.
+The option fixture lacked an element interface. Session exit now hides the dashboard even if a controller throws.
+Five distinct follow-up scenarios passed. The three original failures were not replayed.
+Strict TypeScript and the local Astro build passed. All 23 navigation targets exist among 397 unique IDs.
+Physical browser navigation, autofill and the full account error matrix remain pending.
+
+### Staff form ownership and recovery
+
+2026-12-16 · MODERNIZACAO_COMPATIVEL · WEB-13 through WEB-15, WEB-38, WEB-48 through WEB-50, WEB-52, WEB-53 and WEB-56
+
+See [staff form ownership](server/staff-operations.md#staff-form-ownership).
+Nine initial simulated scenarios passed. The initial message control assertion failed in the DOM fixture.
+Setup now synchronizes controls. Three new scenarios passed without replaying the initial cases.
+They cover message reconciliation, concurrent schedule actions and sanction receipt validation.
+Strict TypeScript and the local Astro build passed. The generated credit retry button sits outside disabled fieldsets.
+Browser input, database effects and live delivery remain unverified. WEB-51 still owns the complete active restriction view.
+
+### Runtime charts and world map
+
+2026-12-16 · MODERNIZACAO_COMPATIVEL · WEB-07 through WEB-09, WEB-18, WEB-19, WEB-36, WEB-40 and WEB-65
+
+See [load history](server/staff-operations.md#load-history-and-protection) and [world map](server/staff-operations.md#world-map-instances-and-content-index).
+Go sampler and HTTP tests passed for all four windows and incomplete groups.
+Six initial portal scenarios passed. One cross-realm object comparison failed. Two distinct coordinate scenarios passed after revision.
+Offline Brave checks passed for 48 range transitions and 68 controls across 37 widths.
+Five of 18 initial simulated map clicks selected adjacent blocks with inherited CSS zoom.
+After scaling all insets, 60 fresh clicks matched the expected blocks and both request URLs across five zoom levels.
+These checks used local fixtures. The original layout width records and live browser integration remain unverified.
+
+### Public portal startup and guild profiles
+
+2026-12-16 · MODERNIZACAO_COMPATIVEL · WEB-04, WEB-05, WEB-32 through WEB-34, WEB-59, WEB-61 through WEB-64, PERF-12 and PERF-13
+
+See [website contract](server/public-launch.md#website-and-http-contract-v1).
+Eight initial portal scenarios and three additional logout scenarios passed. The new shared entry removed two redundant page wrappers.
+Only the player and registration pages load the account module across 3,328 generated pages.
+Offline Brave checks covered 21 item layouts and both forms with unavailable verification. Live verification remains pending.
+Independent Gregorian checks covered 479,941 additional dates. The original calendar fixture was unavailable.
+The Go comparison matched 5,196 guild profiles and four misses.
+With 4,095 guilds, the measured warm hit used 240 bytes instead of 218,672 bytes per operation.
+These measurements cover profile construction in memory. They exclude HTTP latency and PostgreSQL.
+
+### Server measurements and latency reports
+
+2026-12-16 · MODERNIZACAO_COMPATIVEL · OPS-07 through OPS-13
+
+See [NPC diagnostics](protocol/npc-definitions.md#code-boundaries-and-diagnostics), [staff metrics](server/staff-operations.md#load-history-and-protection) and [server operations](server/operations.md).
+Fifteen new Go tests passed with the race detector across five packages.
+NPC startup preserved both channel observations. An isolated PostgreSQL instance verified pool consistency, independent readers and shutdown.
+Six-hour and 24-hour HTTP fixtures returned 199 and 99,900 microseconds for reversed acquisition weights.
+Irregular intervals produced 50.5 commands, 101 packets and 25,856 bytes per second.
+Invalid histogram inputs did not bridge phases. A gap and a counter reset moved the stable baseline to seconds 13 and 8 respectively.
+Local builds and focused vet passed. These checks used synthetic timelines without a live load run.
+
+### Guild refresh, challenge teams and war selection
+
+2026-12-16 · MODERNIZACAO_COMPATIVEL · PERF-18, PERF-19, PERF-38
+
+See [server operations](server/operations.md). Guild refreshes share one registry scan above the measured threshold.
+Challenge teams use channel names. War selection checks location first and reuses resolved membership.
+Three race scenarios covered team identity, city capacity, tower cutoff and seal eligibility.
+Both refresh paths produced three owner packets. The first assertion expected two and remains unrerun after correction.
+A separate join scenario matched owner and observer payloads and excluded a private room.
+The first tick fixture lacked a store. A new 192-player fixture measured 180 cycles per path before autosave.
+Refresh plus tick p99 fell from 3.017 to 1.027 ms. Memory rose from 161 to 9,715 bytes per cycle.
+Team selection fell from 99.25 to 0.206 ms with 20,000 unrelated members. Allocations rose from 18 to 118.
+These local measurements exclude live churn, durable payouts and client acceptance.
+
+### Blessing Priest dialogue and equipment refusals
+
+2026-12-16 · MODERNIZACAO_COMPATIVEL · LOC-08, LOC-14
+
+See [server language](server/operations.md#language). Only the denial states the displayed level range of 70 through 74.
+Generic equipment refusals use the item message. Logs retain the action. Specific refusals keep their existing messages.
+The English boundary and five action checks passed. The initial Portuguese assertions expected UTF-8 instead of Windows-1252.
+Independent decoding matched all twelve dialogue observations. A separate Portuguese packet test verified chat, denial, occupied slot resync and refusal.
+The archived December 17 run passed the corrected Windows-1252 assertions for the boundary levels, dialogue and all five equipment refusals.
+Win32 dialogue and refusal display remain pending.
+
+### NPC editor drafts, validation and applied versions
+
+2026-12-16 · MODERNIZACAO_COMPATIVEL · WEB-02, WEB-03, WEB-28, WEB-29, WEB-30
+
+See [NPC validation and live application](protocol/npc-definitions.md#validation-and-live-application).
+The editor preserves the draft on conflict and requires review or discard before another submission.
+Selector labels follow returned definitions. Save and Restore validate the trimmed reason at the field.
+Seven portal scenarios covered both languages, Unicode limits, stale data, review, discard, reset and stock selection.
+Three Go race scenarios covered reason validation, both primary choices and an unavailable actor snapshot.
+A fourth Go scenario rejected stock positions 1, 3 and 64 before the batch store received a write.
+These checks used in-process actors, an in-memory store and simulated editor controls.
+Remote-process delivery, PostgreSQL conflict timing and browser focus remain unverified.
+
+### Staff command confirmation and recovery
+
+2026-12-16 · MODERNIZACAO_COMPATIVEL · WEB-54, WEB-55, WEB-57
+
+See [dashboard requests](server/staff-operations.md#dashboard-requests).
+Door and transaction commands require a fresh snapshot after an uncertain result.
+Four panels retain the pending identifier until the full response validates.
+Boss conflicts show the returned revision for living and dead bosses without an automatic query.
+Fourteen initial simulations passed. Two notice simulations stopped because the harness selected the wrong export.
+After harness correction, five distinct scenarios passed, including delayed notices and previous-session replies.
+Astro built 3,328 pages locally. The simulations used local API doubles and simulated controls.
+
+### Staff content search, shop positions and quest links
+
+2026-12-16 · MODERNIZACAO_COMPATIVEL · WEB-22, WEB-23, WEB-24, WEB-25
+
+See [content index](server/staff-operations.md#world-map-instances-and-content-index).
+The local catalog check reached 4,180 identities through 3,076 normalized queries and 3,085 pages.
+All six Carbunkle keys resolved. The HTTP test rejected changed queries, modified cursors and rebuilt indexes.
+The shared selector matched the previous rules for 65,536 merchant values and 64 stock layouts.
+The index reported 1,762 ordinary sale positions, 96 lessons and 17 stock entries outside shops.
+Quest checks retained 24 direct links and added 23 roles covering a conditional recharge and 15 exchange pairs.
+Five portal simulations checked pagination, session changes, template identity and English and Portuguese details.
+These results cover local source data. Per-channel overrides and live spawn availability remain outside this evidence.
+
+### Staff map groups and capped membership
+
+2026-12-16 · MODERNIZACAO_COMPATIVEL · WEB-39, WEB-41
+
+See [live map](server/staff-operations.md#world-map-instances-and-content-index).
+The map projects channel membership into response-local groups and retains earlier spatial cells when either cap applies.
+Two race tests covered six co-located assignments, admission, stale membership hints, exact caps, overflow and reversed insertion order.
+The 300-iteration local benchmark averaged 2,973 ns and 1,920 bytes for 12 players and 24 mobs.
+With 220 players and 440 mobs it averaged 69,664 ns and 32,784 bytes. Both cases used two allocations.
+English simulations checked all six assignments. A private mob-only simulation checked logout and stale reads.
+A Portuguese test fixture used Windows-1252. Its corrected UTF-8 version remains unrerun.
+A separate Portuguese scenario verified accented labels, changing membership, counts and canvas isolation.
+These checks used a simulated canvas. Physical browser rendering remains unverified.
+
+### Public ranking refresh and concurrent registration
+
+2026-12-16 · MODERNIZACAO_COMPATIVEL · PERF-11, QA-04
+
+See the [website contract](server/public-launch.md#website-and-http-contract-v1).
+Ranking requests share one bounded read. Failed refreshes retire previous rows. A slow writer cannot block another response.
+Five bursts of 16 readers made three backend calls across success, expiry, failure and recovery.
+A loopback reverse proxy verified that both the first visitor and a waiting visitor could cancel independently.
+The registration integration fixture now gives each worker its own empty cargo.
+A new PostgreSQL 16 case verified the registration role and independent starter rewards.
+Eight simultaneous attempts produced one account and seven duplicate results.
+All four focused cases passed the race detector. The full legacy integration suite was not repeated.
+
+### Portal artwork export and web CI
+
+2026-12-16 · MODERNIZACAO_COMPATIVEL · WEB-42, WEB-43, CI-01
+
+See [portal release scope](server/public-launch.md#scope-and-release-gates).
+Five isolated tests checked missing and malformed textures, crop bounds, logo geometry, staged corruption and replacement rollback.
+Each original PNG matched the exported dimensions and SHA-256. The rollback failure case preserved the remaining recovery copy.
+A clean local copy installed dependencies from the npm cache and built 3,328 pages.
+The receipt test rejected version 7.48.999 in place of 7.48.206. The fixture was restored.
+The workflow includes all 29 portal test files and both administration scripts.
+
+2026-12-18. AUTOMATED TESTED. An isolated Linux copy started without generated output.
+Node 22.24.0 and Go 1.26.11 built 3,325 pages. All 251 portal and 16 administration tests passed.
+One artwork check failed on compressed PNG bytes. The updated test passed on Linux and Windows.
+It verified matching RGBA rows, dimensions, chunk order and checksums for all five images.
+The other four artwork cases passed on Linux before the targeted test change. Public assets did not change.
+The earlier mismatched receipt still supplies the negative check. Hosted Actions execution remains pending.
+
+The dependency audit reported one critical, six high and seven moderate entries.
+[CVE-2026-140097](https://github.com/advisories/GHSA-p4f5-76q4-ffq7) applies to a network-exposed Vite development server.
+The checked-in development command binds to loopback. The deployment configuration serves the static output through Caddy.
+
+### 2026-12-16 · MODERNIZACAO_COMPATIVEL · CI-02, QA-10
+
+The [database gates](build-and-integration.md) require named passes before accepting CI results or a restore rehearsal.
+Local PostgreSQL 16 passed all four cases once. The restore verified ownership, four accounts and a durable write after reopening.
+The verifier rejected 16 altered logs. The isolated shell gate accepted two valid counts and rejected nine invalid cases.
+Linux CI execution remains pending. No live database or deployment was used.
+
+### 2026-12-16 · MODERNIZACAO_COMPATIVEL · WEB-44, WEB-51
+
+[Staff operations](server/staff-operations.md) now read each history with its statement time.
+The active sanction page and totals are independent of the newest 50 records. Only the active page offers revocation.
+PostgreSQL 16 tests covered uncommitted inserts and revocation, empty pages, missing accounts, audit filters and cursors.
+A separate case traversed 101 active records behind 50 expired records and checked totals after revocation.
+The store, World and HTTP cases passed with race detection. Portal tests covered both locales, stale controls and incomplete responses.
+The TypeScript check passed. Browser acceptance and publication remain pending.
+
+### 2026-12-16 · MODERNIZACAO_COMPATIVEL · WEB-47, WEB-46, WEB-12
+
+The [Donate panel](protocol/premium-shop.md) shows credit IDs and account-specific continuation controls.
+PostgreSQL 16 covered empty, exact and 103-credit sets, concurrent settlement and independent game polling.
+HTTP and World race tests passed. Portal tests covered double clicks, stale reads and account switches in both languages.
+Saved item lines retain all six bytes when any byte is nonzero. All 1,530 single-byte variants remained distinct.
+The [quest announcement](../SOURCE/SERVER/web/portal/src/content/news/client-7-48-204.md) now describes the [party limit](server/data-layout.md).
+An ordinary member earned 625 EXP. A member one point below the cap earned one. Capped and private-instance members earned zero.
+Local evidence uses synthetic accounts. No publication or live game acceptance occurred.
+
+### 2026-12-16 · MODERNIZACAO_COMPATIVEL · WEB-60
+
+The [player portal](server/public-launch.md) binds roster, detail and inventory to one session-specific slot occupant.
+Missing references prevent display. Replacement or removal clears the selection and reloads the roster.
+The Cargo view now accepts all 126 account slots and rejects character references.
+PostgreSQL 16 and Go race tests covered four slots, two sessions, a gold update, same-name replacements and missing identities.
+Portal tests checked stale replies, read failures and full Cargo. Firefox checked slot four with the built script and simulated responses.
+No publication or live gameplay occurred.
+
+### 2026-12-16 · MODERNIZACAO_COMPATIVEL · CI-03, QA-03, QA-05
+
+[Server probe checks](build-and-integration.md#server-probe-checks) separate elapsed time from correctness.
+Focused race tests rejected closed or incomplete scenes, failed writes and stale durable values.
+The deadline control verified admission one nanosecond before expiry, rejection at expiry and isolation of an indeterminate claim.
+Separate empty PostgreSQL 16 databases passed both channel guards and the initial guild commit through a second process.
+The existing ground suite, reward settlement and guild retry scenarios were not repeated.
+See the [December 18 fixture evidence](#postgresql-fixture-initialization-and-full-flows) for the later full reward and retry runs.
+Full load and prolonged stability runs remain outside this batch.
+
+### 2026-12-16 · QA-08, QA-11, CI-04 · MODERNIZACAO_COMPATIVEL
+
+[Client build checks](build-and-integration.md#client) now verify pinned SDK inputs and run offline launcher tests.
+Local Win32 MSBuild restored the SDKs from verified archives and reused the Release library. Both public includes passed compiler checks.
+Disposable copies rejected missing inputs, malformed WebView2 files, an altered DirectXTex project and incomplete extractions.
+The isolated launcher tests passed with the new DLL. Hosted CI and release validation remain pending.
+
+### 2026-12-16 · LOC-06, LOC-12, LOC-13, LOC-18 · MODERNIZACAO_COMPATIVEL
+
+[Server messages](server/server-messages.md#message-files) document the 95-byte panel limit and localized rejections.
+Rune Track sends the full party and timing instruction after consuming one ticket.
+City bids use stable errors. Instance refusals retain internal details in server logs and resynchronize the ticket.
+Trainer item instructions apply only to missing items. Level messages use displayed values.
+Local packet tests covered English, Portuguese and English fallback. They checked 38 stale ticket IDs and four participant refusals.
+Trainer checks preserved the level 35 exchange and rejected excess levels without writes. Client rendering remains pending.
+
+### 2026-12-16 · CLI-07, CLI-08, CLI-09, CLI-16, CLI-17 · MODERNIZACAO_COMPATIVEL
+
+[Field ownership](client/performance-and-visuals-plan.md#local-field-loader) now covers actors, walking surfaces, crossings, tile access and vegetation.
+Release x86 and the WARP field scene passed. Focused checks covered 16,656 bounds, ownership and footprint assertions.
+Extracted methods used local terrain records and simulated mesh placement. Simulated attachment covered 65,280 transitions over 170 enabled directions.
+Physical client checks remain pending for first visible frames, gate placement, minimap updates, footsteps and effects.
+
+### 2026-12-16 · CLI-10, CLI-14, PERF-09 · MODERNIZACAO_COMPATIVEL
+
+[Scenery and prefetch](client/performance-and-visuals-plan.md#local-field-loader) now use loaded skin bounds, time-based bike motion and the resident neighbor margin.
+The Release x86 client and test targets built. WARP checked 82 visibility cases and ten skin draws with nonempty output.
+An isolated bike fixture checked 9,612 poses and 12 sound sequences. Camera and audio calls used substitutes.
+Across 144 simulated midpoint sequences, requests fell from 5,904 to 144. Both implementations made 288 requests during direct traversal.
+Live audio, selection scenes, cache hits, frame timing and physical GPU validation remain pending.
+
+### 2026-12-16 · CLI-11, CLI-12, CLI-13 · MODERNIZACAO_COMPATIVEL
+
+[Mesh materials](client/performance-and-visuals-plan.md#mesh-materials) retain the selected table across draw calls.
+Release x86 built. The loader accepted 3,060 ranges, including five untextured ranges covering 54 triangles.
+The list also referenced 80 absent files and 26 rejected entries with unresolved names. Counts refer to entries, including aliases.
+The separator check selected model row 737. The shield checks retained model rows 1916 and 2019.
+WARP drew inventory samples for meshes 10–12 and the Ankh override. Separate UV samples covered 1598, 1846, 1967 and 1895.
+The samples used triangle fixtures. Full scene appearance, item projection and physical GPU acceptance remain pending.
+
+### 2026-12-16 · CLI-05, CLI-32, CLI-40, CLI-41 · MODERNIZACAO_COMPATIVEL
+
+[Quick roster](protocol/party-manager.md#quick-roster) now distinguishes positive HP from death and reconciles visible actors after vitals, departure and reentry.
+[Challenge returns](guild-wars.md#noatum-and-player-challenge-runtime) retire visible corpses before moving any participant.
+Go tests checked 11 maximum HP values, 110 paired packet samples and 24 observer sequences across four delayed returns.
+The server and Release x86 client built. Two WARP-hosted scenarios checked control state across 13 slots and late roster delivery.
+These checks did not measure rendered pixels. Physical client appearance, skill targeting and live revival remain pending.
+
+### 2026-12-16 · CLI-39, CLI-48, CLI-57 · MODERNIZACAO_COMPATIVEL
+
+[Field skills](client/port-748.md#skill-shortcut-swing-and-cast-checks) use adjusted Illusion MP, common damage labels and the last distinct waypoint.
+Go checked 36 mana boundaries. WARP-hosted checks covered 12 caster and observer previews, vitals, 192 routes and their joined variants.
+Both pages updated HUD and Character text on acknowledgement, clearing and rotation. Assignment and drag received source checks.
+Physical casting, retargeting and input validation remain pending.
+
+### 2026-12-16 · CLI-58 · EXTENSAO_COORDENADA
+
+[Form bar](client/port-748.md#skill-shortcut-swing-and-cast-checks) extends GAME-106 with class bits in the revision. Release both ends together.
+The server and Release x86 client built. Separate Go and WARP-hosted checks covered 128 transitions each.
+The server rejected mismatched class tokens and retained other slots during special edits.
+Kingdom, guild and citizenship edits, database round trips and live casts remain pending.
+
+### 2026-12-16 · DOC-02 through DOC-14
+
+STATICALLY VERIFIED. Corrected the [challenge and Kibita contracts](wire-opcode-catalog.md#kibita-quest),
+[boss ranges and audience](server/boss-data.md#check-the-ids), [reward expiry](server/ground-items.md#rules)
+and [Jackpot prerequisites](client/ui-windows.md#jackpot). Checked [automatic buffs](client/combat-control.md#existing-scheduling-policy)
+against the field scan and [timing units](client/performance-and-visuals-plan.md) against PerfTrace.
+Matched skill columns, entry header and sound dependency comments to their sources.
+Checked the settings template against idle controls, fallback values and both particle limits.
+Compared the [rollback scope](server/public-launch.md) with the full updater. No deployment or recovery drill ran.
+Refreshed the [selected flow index](../.agents/research/client748/README.md#selected-flow-index) from record metadata.
+This batch changes only documentation and comments. No gameplay or delivery claim.
+
+### 2026-12-16 · CLI-31, CLI-54 · MODERNIZACAO_COMPATIVEL
+
+[Channel timing](login-dispatch.md#in-world-channel-transfer) keeps the 15-second response deadline
+and allows five seconds after acceptance for source closure. The destination retains its 30-second deadline.
+[Portal selection](client/port-748.md#portal-selection-and-item-panels) requires ten matching routes before display.
+AUTOMATED TESTED. Release x86 built. Local checks covered timer wrap, source generation, duplicate replies,
+180 choices and 594 rejected pages. WARP exercised panel reset and recovery.
+Real channel transfers, physical input and gameplay remain unverified.
+
+### 2026-12-16 · PERF-22, PERF-29, PERF-43 · MODERNIZACAO_COMPATIVEL
+
+[Scene and landing admission](server/operations.md#scene-and-landing-admission) uses the union of observer cells, a channel hatchling index and bounded wall queries.
+AUTOMATED TESTED. Four local cases checked cell ownership, movement order under queue pressure, follower identity and wall lifecycle.
+Two race-enabled cases checked long-distance visibility and follower removal across rooms. The server built locally.
+Seven alternating pairs per scenario reduced median movement time from 208,360 to 117,704 ns for 256 observers without rooms.
+Each such move allocated 16,576 bytes, down from 44,136. The registration cycle cost 4.2% more.
+The 48-owner map retained about 1.2 KiB after deletion in an isolated allocation probe.
+Median combined tick costs fell 18 to 50 percent. Dense wall misses with 64 local actors and 48 walls cost 1.3% more.
+These figures measure elapsed time on one local host. Per-case CPU attribution remains open.
+
+### 2026-12-16 · WEB-58, WEB-06 · EXTENSAO_COORDENADA
+
+[Guild marks](server/website-feature-status.md#guild-marks) bind the selected guild to its persisted incarnation.
+The player panel verifies the upload and removal receipt. The public BMP route checks the current guild row.
+AUTOMATED TESTED. Local HTTP tests covered selection, reorder, leadership loss, replacement, dissolution,
+concurrent publication, missing generation, stale exports and cleanup. EN and PT panel tests included cancellation
+and a mismatched receipt. An isolated PostgreSQL 16 fixture checked committed rows before export.
+Portal-role access, deployed routing and client refresh remain pending. The database fixture used its owner.
+
+### 2026-12-16 - DEP-04 through DEP-11 - MODERNIZACAO_COMPATIVEL
+
+The [native updater](server/public-launch.md) now snapshots installed files and service state.
+It checks schema and registration revisions, limits readiness waits and selects restarts by consumer.
+[Channel changes](server/operations.md#channel-processes-on-the-vps) recover prior units on failure.
+Initial installation selects the configured process profile.
+
+AUTOMATED TESTED locally with inert service commands and a simulated clock.
+Cases covered interrupted and late failures, wrong executables, failed reload, both switch directions,
+invalid responses, blocked queries, timer and player isolation, and missing game units.
+A disposable PostgreSQL fixture distinguished registration revisions and generated three distinct starter item identities.
+DEP-09. The native full updater now checks registration before starting its backup or changing the active release.
+AUTOMATED TESTED. An outdated revision stopped the preflight before the backup. A matching revision reached the backup step.
+The local acceptance is complete. The [deployment procedure](server/public-launch.md#deployment-and-operations) tracks the installed check.
+Installed ownership, live systemd, external routing and production database permissions remain unverified.
+
+DEP-04. AUTOMATED TESTED on Linux with disposable files and real processes.
+An interrupted install and a late failure restored file contents, ownership, permissions, timestamps, and prior absence.
+Recovery compared the actual executables through `/proc`. It refused a candidate log reader and left the recovery unverified.
+The fixture simulated systemd state. Production systemd and routing remain deployment checks.
+
+### 2026-12-16 - DEP-02 and DEP-12 - MODERNIZACAO_COMPATIVEL
+
+[Launcher preparation and publication](client/launcher.md) share a feed and archive inventory check.
+[Native release checks](server/public-launch.md) bind the mode, archive and configuration to the approved manifest digest.
+
+AUTOMATED TESTED with temporary feed directories and both native manifest modes.
+Reconstructed feed cases covered empty, duplicate, misnamed, unordered, missing, damaged and extra entries.
+The original feed log was unavailable. Tests used synthetic archives and the builder's manifest writer.
+Committed packaging, installation and publication remain untested for these changes.
+
+### 2026-12-16 - REL-02, REL-04, REL-05 and REL-06 - MODERNIZACAO_COMPATIVEL
+
+The [launcher build](client/multilingual-client.md) reads the pinned local original and tests a private pair.
+The [pair installer](build-and-integration.md) locks both workflows and restores interrupted replacements before another installation.
+It includes the launcher receipt in recovery and retains valid rollback references on unchanged installs.
+
+AUTOMATED TESTED on Windows with temporary runtime directories, open handles, directory collisions, interrupted writes,
+changed candidates, damaged destinations, missing originals, receipt failures and interrupted recovery.
+The pinned original matched the full SHA-256. The adapted executable passed seven isolated tests and the language extension passed offline checks.
+Local launcher installation and backup hashes matched. The game installation path used disposable binaries.
+No live launcher update, game session or publication occurred.
+
+### 2026-12-16 - CLI-06, CLI-29 and CLI-35 - MODERNIZACAO_COMPATIVEL
+
+[Field controls](client/ui-windows.md#input-and-hud-behavior) preserve chat payloads, show one promotion action and measure confirmation text before wrapping.
+AUTOMATED TESTED with Win32 packet lengths 0 through 96, four city results, all eight promotion masks and name confirmation.
+GDI measured base, EN and PT rows 152, 300, 350 and 356 at four scales. All three WARP gates passed.
+The incremental Win32 Release build passed. External crash reporting failed six checks across fast-fail and heap corruption.
+The candidate remains uninstalled. Physical client acceptance and the external capture receipt remain pending.
+
+### 2026-12-16 - CLI-59 and CLI-60 - MODERNIZACAO_COMPATIVEL
+
+[Client diagnostics](client/launcher.md#crash-reporter-registration-maintenance) validate every dump name before external registration.
+Only an explicit completed removal can retire the client's recorded obsolete value. Normal exit leaves it available to other sessions.
+
+AUTOMATED TESTED with 89 Win32 path checks, including all 32 collision names and 19 unsupported roots.
+In-memory registration and removal tests preserved existing values, other installations and running clients.
+The Win32 candidate and test reporter hashes matched. A later disposable run verified [managed removal](#autosave-latency-trace-and-disposable-client-removal).
+External crash capture remains unverified.
+The previous fast-fail and heap corruption failures used paths that fit. Windows service inventory did not list WerSvc.
+The new candidate remains uninstalled pending external capture evidence.
+
+### 2026-12-16 - OPS-20, OPS-23 and OPS-24 - MODERNIZACAO_COMPATIVEL
+
+[Persistence diagnostics](server/operations.md) count refusals by resource while retaining the original busy error identity.
+Containment reports queue admission and reconciliation after local resolution. Release counts exclude accounts still reserved by other writes.
+
+AUTOMATED TESTED with focused Go race tests for resource guards, shutdown during unresolved autosave and partial release.
+The two-account fixture released one account and retained one until the earlier operation settled.
+Interval and staff aggregation tests kept resource counts separate from admission totals.
+No storage schema, settlement policy or live deployment changed.
+
+### 2026-12-16 - OPS-17 and OPS-18 - MODERNIZACAO_COMPATIVEL
+
+The [account creation command](server/operations.md) owns the store until it returns.
+Unix terminal input now hides both entries and restores the original mode before registration.
+
+AUTOMATED TESTED with a fake store, both pause modes, success, rejection, redirected input and simulated terminal failures.
+Windows and Linux command builds and vet passed.
+OPS-17. AUTOMATED TESTED on a Linux kernel in WSL using a disposable pseudo-terminal.
+Both prompts suppressed echo. Success, end-of-input, Ctrl+C, and SIGTERM restored the original terminal mode.
+The Linux fixture also passed redirected input. It uses Go and the existing terminal dependencies.
+
+### 2026-12-16 - CAT-01, LOC-02, LOC-10, LOC-20, LOC-21, LOC-22 - MODERNIZACAO_COMPATIVEL
+
+- AUTOMATED TESTED. The Go catalog test compares mounts 3990 through 3992 in all three catalogs.
+- 2026-12-20. The retained 7.48 catalog leaves all three entries empty. The later 7.50 and 7.59 names agree.
+  A Windows Go race test confirmed that the current entries block trade and receive no activation deadline.
+  The premium mount control received a deadline. Client appearance and trade feedback remain pending.
+- 2026-12-20. The owner retired IDs 3990 through 3992. The base, EN and PT catalog slots are empty.
+  AUTOMATED TESTED. The Go catalog checks and locale generator verified the removal.
+  This disposition supersedes the CAT-01 appearance, trade and duration checks above.
+- AUTOMATED TESTED. Locale tests cover companion names, gameplay bytes, pack amounts, Nightmare Letter help and messages 53 and 350.
+- STATICALLY VERIFIED. The filled seal retains its naming path. Equipped mount mappings remain separate.
+- Pending client acceptance includes shop and search labels, prompts and help.
+- CAT-01 remains partial. The server has no configured premium duration for these IDs. Expiry and relogin remain unverified.
+
+See the [locale contract](client/multilingual-client.md#preference-and-resource-contract).
+
+### 2026-12-16 - GAME-90 and GAME-91 - EXTENSAO_COORDENADA
+
+- [Master quotes](wire-opcode-catalog.md#master-quotes-v1) show reset payment and points, or Sefirot class, stone count and gold.
+- AUTOMATED TESTED. Wire tests check layouts and invalid fields. Server tests cover changed terms, missing materials, duplicate confirmation and reset settlement outcomes.
+- Win32 Release compiled. The isolated C++ receiver used simulated controls and actual EN/PT labels. All four class settlements withheld results until acknowledgement.
+- Pending client acceptance includes actual localized text, layout, cancellation and integrated settlement. Asset classification and crash receipt checks remain open.
+
+### 2026-12-16 - QA-01, QA-06 and QA-09 - MODERNIZACAO_COMPATIVEL
+
+- AUTOMATED TESTED. [Offline launcher replay](client/launcher.md#launcher-feed-checks) verified HTTP and HTTPS copies of 48203 and 48206.
+  Baseline-only input selected no ZIP. Gaps, archived names, incorrect release numbers and incorrect hashes failed.
+- AUTOMATED TESTED. The [capture workflow](client/performance-and-visuals-plan.md) reconciled simulated rider and observer streams.
+  A missing observer result emitted no rows. The layout helper passed 198 points and four metadata refusals.
+  The Win32 probe compiled after including the character selection header directly.
+- Pending client acceptance includes real mounted damage and visible control hits. No live downloads or game launches occurred.
+
+### 2026-12-16 - GAME-04 and GAME-05
+
+- GAME-04 (MODERNIZACAO_COMPATIVEL). AUTOMATED TESTED. WARP checked 509600 range and approach combinations. Field checks confirmed monster movement and Poison Mist.
+- GAME-05 (EXTENSAO_COORDENADA). AUTOMATED TESTED. The Win32 build and WARP [cast decision checks](wire-opcode-catalog.md#player-cast-decisions-v1) passed.
+  Stale, malformed and duplicate responses did not start cooldown. Fifteen server cases covered all request sizes, refusals, hits, misses and blocked placement.
+  Five cases used the race detector.
+- Pending client acceptance includes paired gameplay, moving targets, equipment changes and visible cooldown feedback. Local builds remain uninstalled.
+
+### 2026-12-16 - OPS-05, PERF-45 and PERF-02 - MODERNIZACAO_COMPATIVEL
+
+- OPS-05. AUTOMATED TESTED. Direct gold reports the credited amount after a four-unit currency item.
+  Eight race-enabled cases covered zero, three, 500 and 10000 remaining capacity with successful and rejected writes.
+  Full balances and rejected writes generated no direct credit message. An already excessive balance stays unchanged.
+- PERF-45. AUTOMATED TESTED. Background writes preserved effect order, timestamps and independent currency values for zero through 16 effects.
+  Ten effects used 1456 bytes and four allocations per snapshot, previously 3728 bytes and eight allocations.
+  Median time fell from 861.4 to 478.8 ns across three single-thread benchmark samples per version.
+  The local fixture used a test store. PostgreSQL and production traffic remain unverified for this change.
+- PERF-02. STATICALLY VERIFIED. Stationary entry uses CreateMob and vitals. Moving actors also receive remaining movement.
+  Group arrival publishes the explicit warp before followers. Revival retains its separate action.
+  Prior snapshot28b evidence recorded one action in each of 210 unrestricted arrival traces. No code change or rerun.
+  Installed client visuals remain pending.
+
+### 2026-12-16 - CLI-01 - EXTENSAO_COORDENADA
+
+- AUTOMATED TESTED. The [channel feed](server/public-launch.md) matched listener limits of 400, 700 and 701 in isolated admission checks.
+  Race-enabled tests covered public routing, peer filtering, stale reports, slot reuse and PostgreSQL notification delivery on a disposable cluster.
+  The Win32 client built. A focused C++ harness passed 33 checks covering both languages, saturation, empty, unknown and expired states.
+- STATICALLY VERIFIED. Both panels use the same policy and progress maximum. Periodic refresh preserves active messages.
+- Pending acceptance includes deployed routing, clock alignment, installed client layout and actual transfer and relogin. No public activity occurred.
+
+### 2026-12-16 - DEP-03 - MODERNIZACAO_COMPATIVEL
+
+- AUTOMATED TESTED. The [Compose procedure](server/public-launch.md) generates both log reader overrides from the verified image identity.
+  A shell fixture resolved different account and group names for UID/GID 10048 and retained socket mode 0660.
+  Six identity, name and directory mismatches failed before output creation.
+- 2026-12-18. AUTOMATED TESTED in isolated Linux. The renderer matched the game account, socket group, path and mode.
+  The game UID received both backup receipts and a fixture log. Linux denied an unrelated UID and GID at the socket.
+  The reader also denied an unrelated UID in the socket group. The journal and image metadata used fixtures.
+  The [Compose procedure](server/public-launch.md#deployment-and-operations) still requires validation of the installed systemd units and live journal.
+- 2026-12-20. Seven additional Linux Go tests passed. They cover socket paths and descriptor ownership.
+  They also cover cancellation of an established Unix request and handling of an unencodable entry.
+
+### 2026-12-16 - REL-03 - MODERNIZACAO_COMPATIVEL
+
+- AUTOMATED TESTED. [Launch content](server/public-launch.md#launch-content) staging retained 975 of 1034 templates and 3150 of 3154 items.
+  The server loaded 4315 public generators in both inventories. Both runs reported the same 14 disabled groups outside installed terrain.
+  The isolated portal built 3324 pages, including 3142 public item pages. All six source hashes matched the staged data.
+  Eight injected bad references or definitions failed. The incremental patch fixture replaced all ten catalog assets and preserved every other item slot.
+- Pending checks include the committed release archive, full native package, installed client, existing ownership and current production data.
+  No live query, player migration, publication or activation occurred.
+- 2026-12-20. AUTOMATED TESTED. A read-only PostgreSQL 18.7 census found eight fixture ownership locations.
+  It also found one projected item, one premium offer, and two active NPC definitions.
+  The explicit schema prevented fallback. The query left all four fixture tables unchanged.
+  The launch database copy and final archives still require acceptance.
+
+### 2026-12-16 - DEP-13 - MODERNIZACAO_COMPATIVEL
+
+- AUTOMATED TESTED. [Compose recovery](server/public-launch.md#compose-recovery) checked a synthetic release and preserved its mandatory feed.
+  Cases included both failed web switches, stale revision, price differences, stale public content, container mismatch and unavailable services.
+  Invalid Compose settings stopped before application shutdown. A later feed change prevented success.
+- Windows fixtures simulated Linux link replacement, directory exchange, HTTP and Compose. Linux staging and an approved compatible image remain pending.
+  No host operation ran.
+- 2026-12-18. AUTOMATED TESTED on isolated Linux. Both web switches used the real directory and link operations.
+  Local HTTP, TLS, and two Unix sockets verified the portal and readiness responses.
+  A mount point blocked the directory exchange. A directory blocked the link replacement.
+  Both failures reported the correct phase. Successful recovery preserved the previous tree and feed.
+  Compose and its image used fixtures. The approved image and staging recovery drill remain pending.
+
+### 2026-12-16 - WEB-31 - MODERNIZACAO_COMPATIVEL
+
+- AUTOMATED TESTED. The [revision index](../SOURCE/SERVER/web/portal/src/data/release-index.json) reconciled 44 changelog entries with dated receipts and 32 articles.
+  Revisions 48018, 48100 and 48101 remain on hold. Nine historical entries use changelog-only coverage.
+  Restored bilingual entries for 48201 and 48202. The local portal still advertises 48206.
+  Tests rejected inconsistent article status, missing revisions and a stale latest manifest. No news draft or site was published.
+
+### 2026-12-16 - PERF-37 - MODERNIZACAO_COMPATIVEL
+
+Celestial settlement now sends one progress packet and one inventory packet after acknowledgement.
+The owner retains distinct visual overrides and full changed slots. Observers retain vitals and appearance.
+TestCelestialPublicationAfterAck covers both Fury outcomes for each operation, creation and both switches.
+Each normal result omits one 36-byte progress frame and one 60-byte visual frame. Client acceptance remains pending.
+
+### 2026-12-16 - CLI-56 - EXTENSAO_COORDENADA
+
+[Celestial consent v1](wire-opcode-catalog.md#celestial-consent-v1-cli-56) binds each evolution decision to its form, source, ingredients and server terms.
+TestStoneConsentCosts covers Arch, four Sefirots and both outcomes of each Fury operation.
+TestStoneConsentRejectsChanges covers stale inputs, expiry, cancellation and replay after cancellation.
+CelestialPromptTests checks EN fallback and PT text. Native layout and gameplay acceptance remain pending.
+AUTOMATED TESTED on Windows with PostgreSQL 18.7 and the Go race detector.
+SubCelestial creation and both Arcana roll outcomes saved their exact item and Fame changes together.
+The database rejected a Fame update and rolled back the item changes. Repeating a completed confirmation sent no new write or response.
+The first run's successful outcomes needed the correct Celestial face in the fixture. Only those two cases were rerun.
+
+### 2026-12-16 - CLI-49, CLI-50, CLI-51, CLI-52 - MODERNIZACAO_COMPATIVEL
+
+Field presentation supplies the swing texture independently of music playback. Each present hand receives the same visibility and texture.
+Terrain 9 selects steps 346 and 347 in both regions. Water and special actor paths remain separate.
+DirectShow drains up to 64 events per notification. Terminal errors cancel looping and start the existing retry delay.
+FieldPresentationTests covers texture rules, hand combinations, terrain boundaries and mixed event batches.
+Physical audio and gameplay acceptance remain pending.
+
+### 2026-12-16 - OPS-06, LOC-05, LOC-11 - MODERNIZACAO_COMPATIVEL
+
+Whisper feedback skips closed senders and full actor queues. The actor rechecks sender identity before delivery.
+The channel outbox counts omitted feedback under whisper_feedback_omitted. TestWhisperFeedbackQueueLifetime covers saturation, closure and ordinary delivery.
+Travel receipts and the client generator share internal/lang/portal.go. TestPortalArrivalMatchesClient compares 82 decoded receipts with the client table.
+GAME-39 already routes crystal recovery through showMob. TestCrystalRecoveryLabels verifies both snapshots for all six language and tier combinations.
+Client display and live travel settlement remain pending.
+
+### 2026-12-16 - LOC-09 - MODERNIZACAO_COMPATIVEL
+
+Channel eligibility returns a typed refusal. Local pending requests and pending ticket replies use the same wait message.
+TestChannelRefusalTextOnly checks local conditions, ten messages, English fallback, WYC1 request IDs and ownership on both channel configurations.
+No channel transfer or network session was started.
+
+### 2026-12-16 - PERF-27, PERF-44 - MODERNIZACAO_COMPATIVEL
+
+Player creation checks capacity for two frames plus any remaining route before building the snapshot.
+TestSceneAdmissionWithTwoSlots measured zero allocations while blocked and verified complete release, finished routes and unpublished routes.
+Guild realm changes install all committed characters. Only the payer and members with changed active capes need updates.
+TestKingdomPublishOnlyChangedActiveCapes checks owner and observer counts, payment, inactive conversion and rejection.
+
+### 2026-12-16 - PERF-21 - MODERNIZACAO_COMPATIVEL
+
+Level grants retain the private score and observer vitals. Blessings and expired affects publish the final full score.
+Rune floor rectangles keep each effect and apply cumulative damage before publishing changed vitals.
+Successful creation supplies observer vitals after revival, recall and Illusion. The owner keeps the explicit update.
+TestVitalDelivery covers held arrival, existing observers, revival, level gain, blessing, simultaneous damage and expiry, and overlapping floor damage.
+Physical bar rendering remains pending.
+
+### 2026-12-16 - CLI-36, CLI-37 - MODERNIZACAO_COMPATIVEL
+
+The Win32 project now maps all 616 ordinary files to unique filter entries after wildcard expansion. Project references remain separate.
+Removed small.ico and Resources/Logo-Perfil.bmp after checking active repository consumers. Historical release inventories remain unchanged.
+The Release x86 build retained all 18 resource paths, lengths and SHA-256 digests, including icon group 107.
+External packaging outside the repository and interactive Solution Explorer placement remain unverified.
+
+### 2026-12-16 - PERF-20 - MODERNIZACAO_COMPATIVEL
+
+Immutable drop catalogs index ordered relation positions by source and item. Queries check source generation and compute current bonuses.
+TestDropDetailBodies produced matching body digests across 4,838 ordinary and event pages, including reset offsets.
+BenchmarkDropDetail measured 19.34 to 20.55 microseconds before and 2.25 to 2.38 after on the local fixture.
+Catalog assembly added 171 microseconds and 167,311 allocated bytes per build. About eleven detail requests offset that time.
+These are local samples, not production traffic measurements.
+
+### 2026-12-16 - OPS-19 - MODERNIZACAO_COMPATIVEL
+
+Native and Compose already share backup_recovery.py. Publication now claims each complete file without replacement.
+test_backup_capture.py verifies fixed-time conflicts before and during capture, producer failure, staging cleanup and successful receipt hashes.
+Tests use disposable files and simulated PostgreSQL processes. Linux service acceptance remains pending.
+
+The capture command now handles SIGTERM during an orderly stop. It removes owned staging files and incomplete publication.
+A complete archive and manifest remain available. A stop before receipt publication preserves the prior success receipt.
+AUTOMATED TESTED. Three new [cancellation cases](../tools/deployment/tests/test_backup_capture.py) cover the dump and both publication steps.
+The original local acceptance is complete. [Launch readiness](current-state.md#launch-readiness) tracks the service and independent backup checks.
+
+### 2026-12-16 - CLI-43, LOC-15, LOC-19 - MODERNIZACAO_COMPATIVEL
+
+Reels retain each signed server prize through the stop animation. The active panel consumes a nonnegative result once.
+ReelPrizeTests checks both panels, connection changes, hidden panels, zero, mixed rewards and the signed cap in EN and PT.
+The game reads the launcher language once. Shop page controls remain independent. Physical alignment and WebView interaction remain pending.
+Maintenance schedule and reschedule confirmations include action, delay, reason, player warning, save and service outcome in both languages.
+Eight maintenance-confirmation cases and strict TypeScript checking passed. No command was submitted.
+
+### 2026-12-16 - WEB-26 - MODERNIZACAO_COMPATIVEL
+
+The staff index separates authored entries from restored channel snapshots in both directions.
+The portal labels generator ownership and startup references without claiming current availability.
+Automated checks cover reserved templates, two channel stock orders, replaced entries and EN/PT labels.
+The event fixture lists 182 item IDs without spawn-referenced drops. The earlier audit reported 181.
+The fixture uses repository data. Historical database snapshots and the signed-in browser remain unverified.
+
+### 2026-12-16 - CLI-04 and CLI-27 - MODERNIZACAO_COMPATIVEL
+
+Capsule names accept 4 to 12 ASCII letters. Ordinary creation keeps its separate 13-letter limit.
+The editor keeps the typed name and inventory coordinates. A rejected name receives a new single-use selection for the same seal.
+Both pickup paths share one destination check. Only the server merges stacks and reports insufficient space.
+Win32 tests covered 12,920 printable substitutions, both prompts, currency and slot hints.
+Go race tests covered reserved and duplicate names, both boundary extractions, full merges, overflow, expiration, stale slots and incompatible metadata.
+The Release x86 build passed. Physical modal layout and gameplay remain pending.
+
+### 2026-12-16 - CLI-03 and CLI-46 - MODERNIZACAO_COMPATIVEL
+
+Normal shop cells display the server total for the purchase slot. Retired quotes leave the row empty.
+Premium cells retain Donate pricing. Packed items outside shops show catalog value.
+The Go matrix matched 4,224 displayed totals and debits across six IDs, 16 ordinary merchant selectors, two rates and 22 discount cases.
+The common master exit restores the independent Skill position and retires the lesson once.
+Release x86 passed. A Win32 harness exercised 81 grid positions and 16 paired panel histories with stand-in controls.
+The live store, native panel interactions and physical screen bounds remain pending.
+
+### 2026-12-16 - QA-07 and QA-13 - MODERNIZACAO_COMPATIVEL
+
+The audit readers share product and build roots. The inventory covers 12,232 existing product paths and classifies removed paths.
+The visual audit checked 104 skills and 86,400 projections. Six UI files parsed, including 711 FieldScene2 records.
+The native decompilation directory was absent. No native matrix was regenerated.
+The shipped Carry grid 337 can enter mode 23 during mixing. The delete handler excludes that grid.
+No non-Carry delete binding was identified. The matrix requires dialog 740 acceptance before claiming compatibility.
+The automated check covers layout, the Carry exclusion and status. Cancel and confirm remain unverified.
+
+### 2026-12-16 - LOC-16 and LOC-17 - MODERNIZACAO_COMPATIVEL
+
+The locale generator replaces legacy word separators in reviewed item and skill prose.
+The current English input had 49 high-byte rows across 16 items. Portuguese item 4153 had three broken markers.
+The historical list of 54 rows was unavailable. Preserve historical values pending event owner review.
+The generator matched 60 resources. Checks covered Windows-1252, color prefixes, nine rows, buffer bounds, skill precedence and formulas.
+The native tooltip and Premium Nell still require visual confirmation.
+
+### 2026-12-16 - CLI-30 - MODERNIZACAO_COMPATIVEL
+
+Visible guild marks revalidate after five minutes, including resident images.
+The render thread replaces changed valid bitmaps after checking the request and guild identity.
+HTTP 404 and 410 clear the bitmap. Other failures retain it.
+Release x86 and policy tests passed for timer wrap, the four-request limit, eviction, replacement and transient responses.
+Physical device recovery, endpoint behavior and in-game labels remain unverified.
+
+### 2026-12-16 - ART-01 and ART-02 - MODERNIZACAO_COMPATIVEL
+
+The cape selector excludes costume 100 pending an approved skeleton 85 mesh. The classification manifest pins this decision.
+Both remaps still precede loading. The catalog changes leave costume ranges intact.
+The source audit passed. A selector comparison changed only 100 across 65,536 inputs.
+The server retains original AkeProtector, HekalProtector and Haden templates and rejects activation without reviewed face bindings.
+Default generator preparation and all six leader and follower rejection cases passed. Release x86 passed.
+No newer mesh was imported. Mesh identity, three skins and in-game faces remain unverified.
+
+### 2026-12-16 - PERF-34, PERF-41 and PERF-42 - MODERNIZACAO_COMPATIVEL
+
+Conditional account and progression writes preserved identical row identities in PostgreSQL 16.
+The last progression deletion updated the portal timestamp. A repeated deletion left it unchanged.
+Roster statements stayed bounded from one to four slots. Loaded saves dropped from 30 to 15 SQL calls.
+Local median stable-item latency rose from 4.27 to 4.58 ms. Item movement rose from 4.65 to 5.31 ms.
+Race checks covered lease rejection, queued order, name and UID conflicts, transfers, rollback and progression removal.
+PERF-41 remains open. The experimental ledger join reduced combined bytes from 150,940 to 121,834 per two-account transfer.
+Two paired runs showed increased mean latency. Retain the original ledger comparison and the local benchmark.
+
+### 2026-12-16 - Catalog, field effects, shops and ledger - MODERNIZACAO_COMPATIVEL
+
+- CLI-18. Ground effects use neutral cells in field scenes. The first effect no longer controls sibling traversal.
+  WARP covered hidden billboard traversal, order and rotated draws. A sector model covered nine records in seven cells at both angles.
+- CLI-15 remains open. Run python -B tools/client-assets/check_field_meshes.py for strict validation.
+  CI reports the two known gaps and rejects new ones. Field0529 requests 674 at 44352 and 46820.
+  The field check now covers eight additional meshes created by seven record types in the loader.
+  AUTOMATED TESTED. The fixture rejected all eight missing meshes and accepted their complete inventory.
+  The installed field data has 634 records that use these dependencies. All eight mesh files are present.
+  Five alternate reference manifests also lack a model 674 entry. The approved binding remains pending.
+  Local 6.80, 7.48, 7.50 and 7.70 maps agree at both coordinates. Their lists provide no verified binding.
+- ART-03. Rebuilt 798 invalid normals from 414 nondegenerate faces. Eight shared vertices needed separate directions.
+  Compared positions, UVs, weights, palette and valid normals per corner. Physical lighting and pose comparisons remain pending.
+- ART-04. The owner excluded nine IDs from four optional shops. Removed eleven entries and checked order and remaining effects.
+  Catalog identities, prices and equipment visuals stayed unchanged.
+- DOC-01. [Catalog report](protocol/data-consistency.md) distinguishes disk and loader values and verifies localized key coverage.
+- QA-12. [Delivery matrix](protocol/opcode-compatibility-matrix.md) records static session paths for six senders.
+  The premium purchase request remains inbound. Unknown paths remain separate from confirmed sends.
+- PERF-41 supersedes the earlier prototype. PostgreSQL compares exact tuples and deletes obsolete rows inside the existing transaction.
+  Only changed positions return to the writer. PostgreSQL 16 race tests covered effects, timers, swaps, deletion, external owners and rollback.
+  Across two paired 150-operation runs, mean latency changed from 7.85 to 7.68 ms. Worker CPU averaged 5.99 ms in both cases.
+  Sent bytes increased from 67,874 to 125,102. Received bytes fell from 83,066 to 537. Allocations fell from 5,225 to 1,610.
+  Local timing varies. These measurements do not establish production latency.
+
+### Batch 80 local review
+
+2026-12-16 - MODERNIZACAO_COMPATIVEL. Local only. This entry supersedes earlier ECON-31 recovery limits.
+
+- ECON-31. Keep the [roster markers](server/critical-persistence-plan.md#batch-3-local-contract) through the first wave opening.
+  AUTOMATED TESTED with race detection on PostgreSQL 16. A separate worker stopped after commit and before the callback.
+  The first admission restored the credit. The second required no write. Gold and identity stayed unchanged.
+  Groups of two and four charged only participants who stayed. Simulated cleanup covered commit, rejection and uncertainty.
+  A process stop after opening and before durable cleanup can still restore a spent credit.
+- GAME-28. All seven patrols passed with two observers, delayed draining, combat and the default 64-slot queue under race detection.
+- QA-12. STATICALLY VERIFIED. The matrix covers 241 distinct opcodes, including 18 additional coordinated contracts.
+  The analyzer follows the merchant list through the second return value. The refresh rejects missing Go opcodes.
+- DOC-01. Check localized catalog length, checksum, gameplay bytes and names before reporting EN and PT coverage.
+- ART-04. The [port record](client/port-748.md) now distinguishes former stock from the retained visual aliases.
+- DEP-01. HTTP and HTTPS loopback fixtures returned matching feed and archive hashes. Caddy and the approved candidate remain pending.
+- REL-01, QA-02, OPS-01 and OPS-02. See the [launch hold](current-state.md#local-launch-hold-2026-12-16).
+- PERF-41. Two local pairs of 100 writes moved cargo and changed effects on PostgreSQL 16.
+  Mean latency increased from 6.83 to 7.48 ms. CPU across eight visible database processes rose from 4.92 to 6.41 ms per write.
+  Sent bytes increased from 65,686 to 118,984. Received bytes fell from 77,026 to 767. Allocations fell from about 4,884 to 1,605.
+  Keep performance approval pending. These samples exclude processes outside the activity snapshot.
+- CLIENT-TESTED remains pending. No publication or deployment.
+
+### Batch 81 local review
+
+2026-12-16 - MODERNIZACAO_COMPATIVEL. This entry supersedes the batch 80 ECON-31 gameplay risk and extends the PERF-41 measurements.
+
+- ECON-31. A visible wave no longer permits a player to act between rejected settlement attempts.
+  Keep input, combat and kill rewards reserved until the writer confirms payment. Continue settlement when events are disabled.
+  AUTOMATED TESTED with race detection. Separate PostgreSQL 16 workers stopped after the wave opened.
+  Admission restored the rejected debit and preserved the committed debit when the callback was lost.
+  The durable charge cannot prove a client received the opening before a process stop.
+- PERF-41. Compare both roster and name sets in the same transaction. Keep the full item reconciliation and owner checks.
+  PostgreSQL 16 race tests covered roster differences, missing and extra names, rollback, foreign items and concurrent rename and exchange.
+  The two new benchmarks compare the previous packed writer with this batch. Values are means of two runs in opposite order.
+
+| Local exchange | Operations per run | Latency ms | CPU ms across eight database processes | Sent bytes | Received bytes | Go allocations |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 112 and 60 cargo items | 125 | 9.28 to 8.92 | 7.75 to 7.06 | 133370 to 131020 | 843 to 522 | 1856 to 1675 |
+| 1 and 126 cargo items, timed exchange | 180 | 10.53 to 7.81 | 7.99 to 6.29 | 126027 to 123677 | 537 to 216 | 1626 to 1445 |
+
+One wide run took 8.73 ms versus 8.54 ms previously. Both timed runs improved.
+These workloads differ from batch 80. Neither the original workload nor a production deployment was repeated.
+The CPU sample covers the database processes visible at the start of each run.
+See [current launch gates](current-state.md#local-launch-hold-2026-12-16). CLIENT-TESTED remains pending.
+
+2026-12-18. A separate Windows benchmark compared the original and current writers on disposable PostgreSQL 18.7.
+Four paired runs per writer used 240 operations each, with single-account saves and six-account settlements across 12 accounts.
+Windows job accounting included the postmaster, workers, and a final checkpoint. Readback verified item counts and transferred ownership.
+Mean latency fell from 5.48 to 5.00 ms. Traffic fell from 70,179 to 57,938 bytes per operation. Allocations fell from 5,104 to 3,405.
+Mean PostgreSQL CPU including checkpoint fell from 3.56 to 3.30 ms per operation. CPU improved in two of four pairs.
+Production CPU and latency remain unverified.
+
+### Batch 84 local capture
+
+2026-12-17 - MODERNIZACAO_COMPATIVEL. Supersedes batch 80 local capture and installation status.
+
+- QA-02. AUTOMATED TESTED. The isolated Win32 candidate passed 250 checks with zero failures.
+  Five fatal cases produced dumps with matching exception codes and thread IDs.
+  Fast fail and heap corruption produced external WER logs. The five control cases produced no dumps.
+  Receipt 242e74c6bf6e4f23855f634f43fb2272 passed the repository validator.
+- REL-01. Installed the revision 7 pair only in SOURCE/CLIENT/client748.
+  Client SHA-256 4D17B9A862296B2F5B61DF59BEDD70DB9F7E4EF9E9A6B3AD48110F53488CC50B.
+  Reporter SHA-256 9D706F482825284BB3C8C579D5A5609BFAE62BD806E3C4A224C236A6651DAA8D.
+- DEP-01. Both ZIP entries matched the receipt. Batch 82 served that archive and feed over local HTTP and HTTPS.
+- OPS-02. Batch 83 verified the QA archive on isolated Linux PostgreSQL 18.7. A retained production backup remains pending.
+- CLIENT-TESTED remains pending. No game launch, publication or server activation. See [current state](current-state.md).
+
+### Batch 85 - 2026-12-17
+
+ECON-15 - MODERNIZACAO_COMPATIVEL. Preserve valid same-account Arch origins when UID case differs.
+The JSON store now saves origin-only changes on startup and clears stale capsule links before saving.
+See the [persistence contract](server/critical-persistence-plan.md#batch-3-local-contract).
+
+AUTOMATED TESTED. An isolated PostgreSQL 18.7 fixture contained a foreign SQL link and stale capsule data.
+An invalid item owner forced rollback. The next critical write repaired both links and preserved the seal, gold and levels.
+Race detection covered independent account saves and offline migration with canonical UIDs.
+No production data changed. Dormant PostgreSQL accounts still require an authorized write or maintenance operation.
+
+### Batch 86 - 2026-12-17
+
+ECON-15 - MODERNIZACAO_COMPATIVEL. Added an [offline repair command](server/critical-persistence-plan.md#batch-3-local-contract)
+for dormant Arch and capsule origins. Preview is read-only. Application uses a serializable transaction.
+
+AUTOMATED TESTED. Race detection covered active process and lease refusal, stale previews, identity mismatch,
+rollback across accounts, preserved seal and levels, and a clean second preview.
+An isolated PostgreSQL 18.7 rehearsal used the QA archive and one synthetic dormant account.
+The restored process registration blocked application. A disposable offline copy accepted the reviewed digest.
+The batch changed one of three accounts. No production account was inspected or changed.
+
+### Batch 87 - 2026-12-17
+
+MODERNIZACAO_COMPATIVEL. AUTOMATED TESTED. Two new server cases used isolated PostgreSQL 18 databases.
+
+- PERF-14, PERF-24. A blocked seal gift required one job and delayed both trade responses until commit.
+  A second channel moved an item to cargo and cleared inventory. Fresh reads confirmed ownership and balances.
+- PERF-15, PERF-45. Cargo slot 73, four sparse effects and the saved currency snapshot survived reopening.
+  Native cursor behavior and representative traffic timing remain open.
+- PERF-05, PERF-25. A Windows race test checked two groups during a blocked autosave.
+  One reader drained 60 queued frames after 20 updates. Other readers drained each update immediately.
+  All queues preserved packet order and payloads. This case used simulated sessions and no live combat settlement.
+
+No CLIENT-TESTED evidence, network trial, prolonged load or publication.
+
+### Batch 88 - 2026-12-17
+
+PERF-25. MODERNIZACAO_COMPATIVEL. AUTOMATED TESTED. An isolated Linux server used PostgreSQL 18.7 and in-memory pipes.
+A row lock blocked an autosave during six cluster cycles. Both channels completed each cycle within 500 ms.
+Command submission through both post-tick acknowledgements took 1.97 to 11.95 ms.
+A prompt reader and a delayed reader received 288 ordered frames totaling 2,359,296 bytes.
+Only the stalled writer timed out. The saved balance matched after lock release.
+The probe used synthetic traffic and a 1.25 s stall deadline. No network, endurance or client acceptance claim.
+
+### Batch 89 - 2026-12-17
+
+MODERNIZACAO_COMPATIVEL. AUTOMATED TESTED.
+
+- Server startup. The catalog no longer defines placeholders 3337 through 3339.
+  Their three orphan use rules stopped the volatile loader. Removed only those rules.
+  The loader accepted 355 items across 124 codes. No catalog, shop stock or crafting recipe changed.
+  Existing crafting paths still refer to 3338. This check does not establish availability of that ingredient.
+- ECON-08. Go produced four lists for a Win32 probe with simulated controls and extracted merchant code.
+  The probe exercised delayed selection, range refusal, closure, cancellation and reopening.
+  Go matched 27 ordered purchase requests and rejected all 81 comparisons against superseded quotes.
+  Reused batch 6 debit and timing evidence. Physical UI interaction remains unverified.
+- ECON-33. Ten purchases from Martine, Farche and Hestia passed under race detection with isolated PostgreSQL.
+  Each grant contained 100 scrolls. Both sellers charged 1,100,000 gold for each of 3432 through 3435.
+  Both charged 3,300,000 for 3436. Receipts, identities, inventories and balances matched after reopening.
+
+No game launch, production access, publication or CLIENT-TESTED claim.
+
+### Batch 90 - 2026-12-17
+
+MODERNIZACAO_COMPATIVEL. AUTOMATED TESTED.
+
+- Server preparation. A temporary Go overlay returned before game listener binding and database access.
+  Both configured channels prepared with 1,034 NPC templates, 4,315 shared groups and 1,067 message keys.
+  The same 14 out-of-terrain groups remained disabled. This check does not establish service readiness.
+- ECON-06. Both sweep orders rejected settlement at the five-minute deadline and one millisecond later.
+  Admission one millisecond before expiry survived a later sweep. PostgreSQL readback confirmed balances and seal ownership.
+- ECON-37. Split and merge agreed for all 3,151 catalog entries. Both accepted 174 and refused 2,977.
+  A 91-unit stack split into 54 and 37. Distinct identities, binding and timestamps survived a fresh database read.
+  Both economy tests passed Windows race detection.
+- ECON-23. The scheduler issued one English or Portuguese letter after the committed increase to 1,000,000 honor.
+  Repeated overdue processing at 1,000,000 and 1,000,009 advanced the schedule without writes, letters or balance changes.
+
+No production access, publication, network trial or CLIENT-TESTED evidence.
+
+### Batch 91 - 2026-12-17
+
+MODERNIZACAO_COMPATIVEL. AUTOMATED TESTED.
+
+- ECON-17. A full inventory created a Water scroll without deferring protection until publication.
+  Set the deferred flag on the new reservation. A 25-second acknowledgement delay left 60 seconds of protection.
+  PostgreSQL 18 restored the adjusted deadline after the runtime save, through room closure and public recovery.
+  A competing player failed one millisecond before cutoff and collected the same UID at cutoff.
+  Pickup removed the durable claim. Recovery before the runtime save uses the last committed deadline.
+  See [Water scroll recovery](server/ground-items.md#water-scroll-recovery).
+- QA-03. The dispatcher admitted a pickup one millisecond before two objects expired together.
+  Six race cases covered item and currency commits, certified rejection and lost acknowledgements.
+  Unrelated expiry continued. Rejection released the object for cleanup. Unknown outcomes retained the claim.
+  The unchanged ground suite was not repeated.
+
+Windows server build and game package vet passed. No publication, production access or CLIENT-TESTED claim.
+
+### Batch 92 - 2026-12-17
+
+MODERNIZACAO_COMPATIVEL. AUTOMATED TESTED. Local server tests used configured maps, NPCs and items with isolated PostgreSQL 18.
+
+- GAME-114. Two players advanced through 24 manual and 24 automatic Water transitions.
+  All three boss exits consumed the first scroll once. Duplicate admission failed.
+  All 27 unfinished rooms expired without consuming the carried scroll or restarting.
+- GAME-115. Each Water family recovered two members after certified rollback, retry and simulated loss of the commit response.
+  A second restore preserved the activation identity and deadline. Twelve Magic Chamber stages included all nine internal moves.
+  A simulated 310-second delivery delay left each stage its full configured time.
+  Thirty alternating local pairs compared a single confirmed snapshot with a pending snapshot plus activation.
+  Median times were 4.35 ms and 5.76 ms. The activation write alone had a 1.56 ms median.
+- Shared admission. The cutoff inherited fractional arrival times. Anchor the calculation to the start of the second.
+  The new test checked 36,000 fractional arrivals across ten catalog entries and 3,600 across an hour boundary.
+  See [server operations](server/operations.md).
+
+The probes simulated room completion and delayed acknowledgement. They do not establish combat or physical client acceptance.
+The Windows server built and game package vet passed. No publication or production access.
+
+## Batch 93 - 2026-12-17
+
+MODERNIZACAO_COMPATIVEL. Local Windows Go race probes used isolated PostgreSQL 18.
+
+- ECON-14. Both bet types rejected 492,000 at the ceiling. A rejected write preserved the jackpot.
+  A 491,000 bet paid 2,147,300,000 after confirmation. Account and pool readback matched the payout.
+- ECON-30. Jeffi passed 1,440 planner cases across six recipe orders, 120 layouts and two capacity limits.
+  The first database fixture used reserved slot 63 and failed account creation.
+  With slot 63 empty, exact capacity incurred one fee. Insufficient capacity queued no write.
+  Slots 60 through 62 stayed unchanged.
+- ECON-32. The Apprentice exchange granted ten scrolls. The first use left nine with the same identity after reload.
+  A separate certified rejection preserved equipment and inventory in memory and storage.
+
+These checks cover server behavior. No game launch, publication or production access.
+
+## Batch 94 - 2026-12-17
+
+MODERNIZACAO_COMPATIVEL. Local Windows server, isolated PostgreSQL 18 and Go race checks.
+
+- ECON-20. The master accepted either payment and rejected writes without consuming items.
+  Natural attributes produced no quote. All four classes recovered the last point with each payment method.
+  Another request returned a localized refusal without another write. Database balances matched.
+- ECON-21. The first kingdom cape had a database identity but no live identity after approval.
+  Assign the identity before the account snapshot enters persistence. Preserve it through promotion and departure.
+  The PostgreSQL regression followed one cape across three confirmed payments with balances of 20, 16 and 0.
+  Direct payment refused an invalid identity. Certified kingdom rejection used the guild row adapter.
+  The initial account-only rejection probe did not intercept that adapter.
+- Exact payment. The planner matched an independent enumeration for 80,645 cases across fees of 4, 10, 15, 16 and 30.
+  Each case used whole packs and at most one loose stack. Impossible payments preserved the inventory.
+  Kingdom entry, departure, Eternal Stone and attribute reset covered successful and rejected writes.
+  When packs prevent exact payment, the kingdom panel now states the minimum loose count.
+  Six decrypted EN and PT panels matched the 4, 15 and 16 fees within the 95-byte limit.
+
+The original exact291.csv and resets288.csv were unavailable for individual historical comparisons.
+The server build, game vet and source catalog check passed. No game launch, publication or production access.
+
+## Batch 95 - 2026-12-17
+
+MODERNIZACAO_COMPATIVEL. Local Windows server and isolated PostgreSQL 18 with the Go race detector.
+
+- ECON-02. A converted coin bypassed the direct gold roll. A locked killer without an EXP share received zero balance updates.
+  Track coin credits separately from direct gold logs. Include them in single and batch publication.
+  The permanent regression verified one final update for one or two coin-only kills.
+- ECON-02 and GAME-95. Ten cap and lock states covered 120 cases across Mortal, Arch, Celestial and SubCelestial.
+  Decrypted UpdateEtc payloads matched PostgreSQL after direct, coin and mixed credits. Rejections granted no balance.
+  The first debt probe expected full repayment in 14 cases where evolution rates reduced the reward.
+  The corrected calculation verified partial repayment and hatchling progress with unchanged EXP and CP.
+- GAME-95. Three 13-member settlements covered the full party, one member outside the sector and certified rejection.
+  Only three eligible members increased the bonus. Each earned 1,210 EXP on success.
+  Each eligible locked member paid 30 debt units and advanced the hatchling once.
+  See [combat rules](server/operations.md).
+
+The server build and game vet passed. The physical display and relogin remain unverified.
+No game launch, production access or publication.
+
+## Batch 96 - 2026-12-17
+
+MODERNIZACAO_COMPATIVEL. ECON-18. Local Windows server and isolated PostgreSQL 18 with the Go race detector.
+
+- Eligibility checks no longer generate a temporary cape identity. Prepare the actual cape before consuming the seal.
+  Preserve the previous identity during conversion. Reject an invalid identity without spending or closing the trade.
+- Direct paid counter use closed the trade before a failed save. Close it after successful persistence.
+  Insufficient capacity now returns the item slot and a localized refusal.
+  See [critical persistence](server/critical-persistence-plan.md).
+- Forty-two cases covered three medals and the Warrior's Seal through direct and queued writes.
+  Exact fits, full balances, synthetic invalid balances and rejected writes included a two-player trade.
+  Elite cape grants credited zero or three remaining Fame points. EN and PT packets reported the actual amounts.
+  PostgreSQL readback matched account items and character counters. The invalid live balance remained separate from the valid saved baseline.
+- Five Donate items credited only the account balance. Two event pass sources each granted one identifier and refused a second use.
+  The invalid cape regression, catalog check, Windows server build and game vet passed.
+
+No game launch, publication or production access.
+
+## Batch 97 - 2026-12-17
+
+MODERNIZACAO_COMPATIVEL. GAME-86. The seal guard missed co-hosted Hell Gate claims and Tower winners awaiting the finish write.
+Check the original character UID across co-hosted worlds. Include unfinished winning cutoffs after guild departure.
+Check the guild header, membership and deferred reward rows instead of unrelated guild and room rows.
+See [critical persistence](server/critical-persistence-plan.md).
+
+The Windows Go race test checked both evolutions, frozen and deferred EXP, Tower cutoff and three medal colors.
+All twelve refusals preserved the seal and source. A finished cutoff and unrelated UID did not block the guard.
+Build and game vet passed. These in-memory checks do not establish durable settlement or extraction.
+No launch or publication.
+
+## Batch 98 - 2026-12-17
+
+MODERNIZACAO_COMPATIVEL. GAME-86. Co-hosted worlds share one active guild war view.
+The seal guard now reads the current view and the other channels' saved medal ledgers.
+An inactive Tower cutoff uses its own round. See [critical persistence](server/critical-persistence-plan.md).
+
+Windows Go race checks used disposable PostgreSQL 16 databases.
+Both Celestial forms retained 10,000,000 earned EXP through sealing and extraction under new character identities.
+The original medal remained in Cargo. No deferred EXP or active medal claim remained after extraction.
+Full inventories delayed delivery. Duplicate requests during pending writes produced one payment.
+Certified refusal retained the character and seal. Simulated acknowledgement loss after commit isolated both accounts.
+The initial extraction names contained digits. Only the two failed scenarios used corrected alphabetic names.
+Separate probes checked guild departure and orphan cleanup during seal admission.
+Cleanup retained the inactive channel claim. The server build and game vet passed.
+No live channel transfer, game launch or publication.
+
+## Batch 99 - 2026-12-17
+
+MODERNIZACAO_COMPATIVEL. Local evidence only. No product changes or publication.
+
+- ECON-09. Windows Go race probes used isolated PostgreSQL 16 databases.
+  Twenty form cases covered both directions, alternate item orders, active Soul Limit, expiry, final-slot use and rejection.
+  Stored item effects retained source IDs, values and expiry. Failed writes and insufficient space preserved the stone and both live forms.
+- GAME-96. Eight additional level-up cases covered successful and rejected writes.
+  Six thousand checks covered five debt values per level across four evolutions, death and applicable combat repayment.
+  Three Arch promotions preserved 12,345 or capped larger balances at 2,000,000 without extra EXP.
+- CLI-15 remains open. All four reference clients place model 674 at the same two local coordinates.
+  The Korean mesh list assigns dwal63.msa to 3026. It cannot establish the 674 binding.
+
+## Batch 100 - 2026-12-17
+
+MODERNIZACAO_COMPATIVEL. Local Windows server with isolated PostgreSQL 16 and Go race checks.
+
+- GAME-107. A stored HP value of 30,000 exceeded 22 adult type limits after damage.
+  Apply the type limit before subtracting damage. Reuse the catalog lookup for rider damage and HP.
+  All 22 affected types passed after the correction. The regression checked the owner's equipment packet.
+  Feed, essence and revival checks covered all 29 adult item IDs in the installed catalog.
+  Physical client bars and numeric text remain unverified.
+- GAME-108. Five revival routes covered injury, starvation, timing near the old deadline and certified write rejection.
+  Separate direct feed and revival item probes checked the legacy path.
+  Food stayed at five until the first full eligible hour and decreased once. Explicit saves verified the resulting food.
+- GAME-109. All 2,040 longevity and roll combinations respected the 60-point limit.
+  Essence and hunting covered 29 types each. Growth potions covered the 26 eligible types.
+  Successful evolution removed the follower. Rejected transactions preserved it and the original items.
+
+The server build and game vet passed. See [mount rules](SCORE.md).
+No game launch, live account rewrite or publication.
+
+## Batch 101 - 2026-12-17
+
+MODERNIZACAO_COMPATIVEL. GAME-56. A failed Arcana roll charged the materials but also refreshed unchanged equipment.
+Send the inventory and result after settlement. Send the changed circlet and refresh appearance only on success.
+Direct and queued tests passed under the Go race detector for both outcomes with base item 3501.
+The tests compared owner payloads, payment and equipment. Queued writes withheld packets until acknowledgement.
+The server build and game vet passed. Observer, other base item, event, Sefirot and physical client checks remain open.
+
+## Batch 109 - 2026-12-17
+
+MODERNIZACAO_COMPATIVEL. GAME-80 and GAME-27. Instance admission incorrectly required a reciprocal exchange for an outgoing invitation.
+Keep invitations on the sender until acknowledgement. Check both trade identities for an accepted exchange.
+Use the trade close handler after settlement. Preserve independent offers and exclude unrelated accounts from the write.
+
+The Windows race detector passed 15 scenarios with controlled persistence.
+Nightmare tickets 3390 and 3324 covered solo and party entry, roster changes, invitations, reciprocal offers, rejection and uncertain completion.
+Three additional cases checked invitation ownership before and after settlement.
+The server build and game vet passed. Other event paths and physical client acceptance remain open.
+
+## Batch 110 - 2026-12-17
+
+MODERNIZACAO_COMPATIVEL. GAME-27. Some account writes still required a reciprocal trade for a pending invitation.
+Retain the sender's offer through settlement. Reserve a trade partner only for a matching reciprocal exchange.
+Keep independent reward and guild participants. Use the trade close handler only after acknowledged operations that cancel trades.
+
+The Windows Go race detector passed 57 distinct cases with controlled persistence.
+Cases covered home city binding, native consumption, Tiny, Lindy, Ehre, Odin, betting, treasury, guild creation, guild admission and OX tickets.
+The server build and game vet passed. Integrated movement, independent party rewards and other event paths still require verification.
+
+## Batch 114 - 2026-12-17
+
+MODERNIZACAO_COMPATIVEL. GAME-110 and GAME-111. Test infrastructure only.
+The PostgreSQL test helper copied partial tables and migration history. Schema version 22 rejected these incomplete catalogs before gameplay.
+Nine test files now use normal migrations inside a dedicated schema. Production validation and game rules remain unchanged.
+
+AUTOMATED TESTED. Twelve Windows race cases used PostgreSQL 16.16 and a rejected party reward.
+Across six monster groups, three effect slots and two cast sequences, no retry occurred at 7,999 ms.
+At eight seconds both original members received 520 EXP each. The later caster received none.
+Database and live EXP matched after rejection and settlement. The next interval produced no duplicate credit.
+Personal client confirmations and normal-load costs remain unverified.
+
+## Batch 117 - 2026-12-17
+
+MODERNIZACAO_COMPATIVEL. WEB-52. The pending refresh message incorrectly described a revoked sanction as deleted.
+PostgreSQL retains the row and stamps the revocation. Both locales now distinguish retained history from active restrictions.
+See [staff operations](server/staff-operations.md#staff-form-ownership).
+
+AUTOMATED TESTED. Two simulated DOM cases covered first and replayed pending revocation in English and Brazilian Portuguese.
+The refreshed WEB-51 view preserved one older ban outside the 50 recent rows and reported zero active mutes.
+Strict TypeScript passed. Browser rendering and live notification delivery were outside these checks.
+
+## Batch 120 - 2026-12-17
+
+WEB-06 and WEB-58. [Existing v22 preflight](server/operations.md#check-guild-mark-access-on-existing-v22-databases).
+An isolated PostgreSQL 16 database reproduced two distinct activation failures.
+The server refused the catalog without the mark view. Applying the canonical views restored startup.
+The original installer privileges left the portal lookup with SQLSTATE 42501.
+A disposable role with SELECT on the view read the guild generation without direct guild row access or view updates.
+The read-only probe distinguished missing objects, missing privileges and successful access.
+No production migration or privilege change occurred. Live access and client refresh remain unverified.
+
+## Batch 121 - 2026-12-17
+
+MODERNIZACAO_COMPATIVEL. WEB-06 and WEB-58. Supersedes the local permission gap recorded in batch 120.
+Both [installation paths](server/public-launch.md) grant SELECT on the guild mark view to wyd_player.
+The [existing database check](server/operations.md#check-guild-mark-access-on-existing-v22-databases) still applies before activation.
+
+AUTOMATED TESTED. PostgreSQL 16 accepted the installer SQL and the updater grant block separately.
+The portal read the guild generation without direct access to guild rows, character names or view writes.
+Brave desktop and mobile emulation rejected a different generation with the same guild ID.
+The panel cleared stale controls and reloaded choices without repeating the deletion.
+The browser used simulated responses. No production access, deployment or privilege changes on an installed database.
+
+## Batch 122 - 2026-12-17
+
+MODERNIZACAO_COMPATIVEL. Local review of forensic findings 1–25.
+The server rejects retired trade and sale intents. Quoted sales accept a prior display of a timed item.
+Guild fee visibility, Guild Tower quarantine, Colosseum ownership and Challenge Arena cleanup use their authoritative scopes.
+The autosave loop advances the scheduled boundary. Mount incubation rejects duplicate indexed offspring.
+The client preserves the caster header, clears trade and seal state on close, and displays the skill quote in both locales.
+The portal checks guild mark authority before image work and rechecks form ownership after confirmation.
+Release scripts isolate restore rehearsal URLs, attempt both database drops and accept a successful last readiness probe.
+The CI workflow checks the change range and deployment tests. The catalog and reference manifest match the local inputs.
+
+AUTOMATED TESTED. Focused Go regressions, the PostgreSQL timed sale with race detection, and concurrent guild mark publication passed locally.
+The Win32 Direct3D 11 executable built. Eight separate contract executables and five affected architecture suites passed.
+Portal type checking, the static build, and three session and selection regressions passed.
+Simulated restore URL and cleanup, readiness, and Bash syntax checks passed. Go vet passed on the affected packages.
+
+STATICALLY VERIFIED. See the [database restore procedure](server/public-launch.md#database-restore-rehearsal).
+ECON-01 remains a launch gate for existing accounts until an authorized snapshot establishes whether legacy capsules retain assets.
+The terrain loader disables 14 generator groups. Each needs verified coordinates or an approved retirement.
+Physical-client acceptance, installed-service checks, and restore from an authorized staging archive remain pending.
+
+## Batch 123 - 2026-12-17
+
+MODERNIZACAO_COMPATIVEL. Compare the server field mask against 119 installed DAT and TRN pairs.
+Group 3091 now returns to its established route tile. Remove 13 already inactive groups from the launch catalog.
+The [launch population](server/data-layout.md#launch-population) lists their labels and missing fields.
+
+AUTOMATED TESTED. The general-population test failed on 14 groups before the corrections and passed afterward.
+
+STATICALLY VERIFIED. The December 10 local QA snapshot contains four accounts and zero filled capsules.
+ECON-01 still requires a [census of the launch account dataset](server/public-launch.md#legacy-spirits-seal-census).
+The initial PostgreSQL 16 check used equipment arrays. The candidate validation below supersedes that check.
+
+Release retention now previews verified configuration snapshots under the release lock.
+The operator can opt in to [removing eligible snapshots](server/operations.md#release-retention).
+AUTOMATED TESTED. Two retention tests covered protected copies and mount changes before removal.
+Simulated rollback marked the verified copy and preserved the incomplete copy without a marker.
+The installed host and historical recovery copies remain pending operator review.
+
+## December 17 candidate validation
+
+ECON-01. Correct the [read-only capsule census](server/public-launch.md#legacy-spirits-seal-census) for named equipment slots.
+AUTOMATED TESTED. PostgreSQL 16.16 rejected the old query on equipment serialized by the server.
+The corrected query matched the server's asset guard. It flagged 79 of 82 synthetic capsules from three accounts.
+It counted one additional capsule with an unsupported equipment format separately.
+The census for the launch account dataset remains pending.
+
+ECON-01 (MODERNIZACAO_COMPATIVEL). An offline tool returns legacy capsule assets to the owner's Cargo.
+The preview binds the approval digest to the account version, seal, database, and schema.
+The tool checks stored ownership and moves unchanged item identities and exact gold in one transaction.
+AUTOMATED TESTED with the Go race detector and isolated PostgreSQL 16.16 on Windows.
+The test proved read-only preview, stale preview and foreign ownership rejection, ledger rollback, and one concurrent apply.
+Cargo capacity tests refused item and gold overflow. The Win32 extraction check and launch census remain pending.
+An identical account in a second schema could accept the original approval before the schema check.
+The corrected tool rejected that approval without changing the copy.
+AUTOMATED TESTED. The current selection and extraction packets consumed the seal once after recovery on PostgreSQL 16.16.
+The extracted character kept its face and cape. The recovered item UID, binding, quantity, and gold stayed in Cargo.
+
+GAME-12. AUTOMATED TESTED. Two current quoted-purchase tests changed NPC stock during a pending write.
+Both preserved the admitted item and price. Reopening the shop used the new stock after acknowledgement.
+
+GAME-11. AUTOMATED TESTED. The quest handler reserved the chosen cell and published the charged travel after acknowledgement.
+GAME-47. AUTOMATED TESTED. Cube stage admission covered commit, certified rejection, and an indeterminate result.
+Rejection released the prepared wave ID. The indeterminate result isolated the participants and runtime without publishing the new stage.
+On PostgreSQL, the committed stage left the same runtime ID in the peer channel unchanged. Win32 acceptance remains pending.
+GAME-59. AUTOMATED TESTED. A local PostgreSQL fixture lost the receipt for a committed quiz reward.
+Reading the final transaction status released the account and counted the reward once, even after a repeated notification.
+The other player received the next question with a full ten-second answer window. Each account received exactly two reward items.
+
+The nil ground-item index repair also applies during player movement (MODERNIZACAO_COMPATIVEL).
+AUTOMATED TESTED. The incremental movement refresh previously panicked on a null registry entry.
+It now uses the shared spatial repair and sends one creation frame for the valid ground item.
+
+GAME-58. AUTOMATED TESTED. Certified rejection restored the actor and its occupied tile.
+The retained observer received one HP update. New observers received one creation after full refresh or incremental movement.
+The departed observer and the observer in a different runtime received no rollback frames.
+A committed retry retired the actor before ID reuse. Reentry created its replacement with the new HP.
+
+GAME-97. AUTOMATED TESTED. After the cutoff, summon, Iron Spear follow-up, and offensive skill actions left the living Crystal unchanged.
+The valid kill committed once in both deadline orders. It created 20 powder drops and scheduled one wave of five medium crystals.
+An expired final Crystal retired without drops or a victory announcement.
+
+GAME-39. AUTOMATED TESTED. A merchant repair waited for room for its creation frame and price policy together.
+The ghost shop repair waited without clearing visibility. Departure cancelled the deferred repair and removed the old ID.
+Reentry created the replacement once. An observer in a private runtime received no public shop repair.
+
+AUTOMATED TESTED. The expired mount fixture now uses its own PostgreSQL schema.
+An armor refinement committed while the mount expired. The later expiry removed the mount once and kept the committed powder debit.
+The current legacy Seal trade and extraction and the three powder service cases passed on isolated PostgreSQL.
+The optional test-shop catalog check passed with items 3337 through 3339 excluded from the shop matrix.
+
+OPS-21. AUTOMATED TESTED with the Go race detector on PostgreSQL 16.16 and 18.7 on Windows.
+Startup accepted fresh and installed schemas with an unrelated extra table.
+Missing tables, incompatible columns and constraints, and an invalid portal view stopped startup before the previous connection ended.
+Each check preserved the installed account row and version.
+An unprivileged application role opened a mixed-case schema on isolated PostgreSQL 18.7.
+Startup refused its missing table despite an intact fallback schema in the same database.
+Both account versions stayed unchanged under the Go race detector. The selected launch database and its rehearsal remain pending.
+
+GAME-59 (MODERNIZACAO_COMPATIVEL). Retain account fences if reservation cleanup stops after a partial change.
+Record verified outcomes for staff and stop automatic checks of resolved transactions. Preserve other accounts' admission and writes.
+AUTOMATED TESTED. An injected cleanup panic originally escaped the World handler.
+The corrected handler retained the fence after a confirmed apply failure and after transaction verification.
+A repeated result never retried cleanup. An unrelated account still committed a write.
+Separately, a verified abort released the gate and OX enrollment. The successor gate reservation remained protected.
+AUTOMATED TESTED on isolated PostgreSQL. An interrupted summon transaction kept its detached actor ID and tile reserved while the outcome was unknown.
+After verification of the abort, the original contract kept its item UID and the reservation cleared.
+A second account reused the ID and tile. A duplicate status left its reservation intact, and acknowledgement published one summon.
+In a separate actor fixture, a Cube transition kept the room and wave ID fenced on either account-only status.
+An unrelated account committed while the shared room remained isolated.
+
+GAME-59. AUTOMATED TESTED with Go race detection on disposable PostgreSQL 18.7.
+Water pickup committed the scroll transfer, then the fixture withheld acknowledgement.
+The live world kept the account, scroll and affected runtime fenced. The staff view reported a shared operation outside account-only recheck.
+PostgreSQL confirmed the exact transaction. A fresh world restored the room without its ground claim, and the inventory contained one scroll with the original UID.
+Live fulfillment of transient effects and recovery on the launch host remain pending.
+
+GAME-40 (MODERNIZACAO_COMPATIVEL). Apply the same deadline fraction checks in the JSON and PostgreSQL stores.
+AUTOMATED TESTED with the Go race detector on Windows. The JSON store rejected three invalid deadline cases on read and write.
+Rejected synchronous saves and autosaves preserved the previously stored deadlines. Valid fractions round-tripped.
+The reader from the previous revision accepted whole seconds and rejected each fractional field.
+The [rollback census](server/operations.md#equipment-and-effect-deadlines) found three affected rows in seven PostgreSQL fixture rows.
+The census now requires the approved schema and reports unexpected state shapes separately.
+AUTOMATED TESTED on PostgreSQL 18.7. An empty default schema previously hid the selected schema's seven states.
+The revised census found one fractional state and three unexpected shapes. No payload changed.
+The selected rollback reader and an authorized launch database copy remain pending.
+AUTOMATED TESTED on PostgreSQL 18.7 with the Go race detector. The current reader restored whole-second and fractional Poison Mist deadlines.
+Both formats delivered four pulses at their original deadlines. The final pulse removed the saved effect and preserved the character's fame.
+Before activation, coordinate strict readers. Verify a compatible rollback reader against the selected database.
+
+AUTOMATED TESTED. Twenty-one focused store tests passed with the Go race detector on Windows.
+Database cases used isolated PostgreSQL 18.7. They covered combined rollback, queued autosaves, and concurrent catalog revisions.
+
+GAME-14. AUTOMATED TESTED. The trade fixtures use the current versioned invitation, update, and close frames.
+The first and repeated checks preserve ownership and balances. They publish the matching trade ID and offer revision.
+A response at the deadline cannot open a trade. The expiry tick closes the matching dialog and discards a repeated response.
+The deferred queue test preserves later unrelated commands when it removes the closed trade.
+The quest refinement fixture confirms that eligible equipment changes while the face slot stays intact.
+
+AUTOMATED TESTED with the Go race detector. The previously uncredited data and portal checks passed.
+Data passed 219 tests. The portal passed 63 tests, including database cases on isolated PostgreSQL 18.7.
+
+AUTOMATED TESTED. The previously failed reserved-regeneration check now passes for due, full-vitals, and dead characters.
+
+GAME-29 and GAME-45. AUTOMATED TESTED with the Go race detector and isolated PostgreSQL 16.16 on Windows.
+Both trade participants used the scores without expired bonuses for their first queued attacks.
+This passed after a commit and a certified rejection. Both owners and a nearby observer received the corrected scores.
+The final poison pulse ran once per participant. A simulated receipt loss contained both accounts and withheld both attacks.
+The equipped costume retained its UID at expiry. Its healing spell cost rose from 90 to 100 mana.
+A certified cleanup rejection kept the UID in memory and storage. The retry removed it from storage before clearing the live slot.
+The tests used simulated sessions. Win32 gameplay acceptance remains pending.
+
+The independent scorecard follow-up corrected two confirmed regressions (MODERNIZACAO_COMPATIVEL).
+Spatial lookup skips null ground entries. The formerly panicking instance-close test and a focused lookup test passed with `-race`.
+Roast Chicken supports splitting existing stacks. The bound reward split preserved both quantities and account binding.
+The test used the live item catalog. A separate split test passed its rollback check.
+The focused recruitment and guild mark tests passed with `-race` after fixture corrections.
+Quoted sale fixtures now use the active wire contract. All affected sale cases passed with `-race`.
+Quiz and fairy rejection fixtures received an adapter-certified failure. Both cases passed with `-race`.
+The general generator test passed on the corrected data. The HTML-only rollback passed in a local Bash simulation.
+The verified Win32 client and reporter are installed under `SOURCE/CLIENT/client748/`. Their hashes match the QA receipt below.
+The follow-up tests verify trade cancellation and settlement with the versioned packets.
+All 20 instance entry combinations passed across two focused runs. Water starts its private clock on acknowledgement.
+Timed items remained durable until acknowledgement. The world loop published an unrelated player's regeneration during the write.
+MODERNIZACAO_COMPATIVEL. Combat summons defer spatial rebinding while their target or reward participant has a pending write.
+The Go race tests passed for primary and fallback targets. Combat resumed after acknowledgement.
+Thorn Walls stayed at their original positions in the casting instance.
+The guild kingdom tests used canonical item UIDs and the isolated PostgreSQL schema from the normal migrations.
+Leader cape promotion stayed on one account. The 64-account cross-channel test passed rejection, late admission and commit.
+PostgreSQL also verified guild dissolution and city-war settlement with the normal isolated schema.
+
+GAME-117. AUTOMATED TESTED with the Go race detector on Windows.
+Natural recovery and four player effects held their eight-second phase across delays and stalls.
+Aura of Life, ordinary poison, Lightning Storm, and Elemental Stream stopped at expiry.
+Controlled durations of 300, 450, and 600 seconds gave 37, 56, and 74 pre-expiry pulses per effect.
+The probe used synthetic durations. The original measured 55-pulse case still needs its exact timing inputs.
+
+PERF-05. AUTOMATED TESTED with the Go race detector and isolated PostgreSQL 16.16 on Windows.
+A row lock delayed the settlement for two monster deaths and two reward recipients.
+The sessions received no frames before world acknowledgement, even after the database worker finished.
+Each nearby session received both death frames before the two ordered roster rows.
+The distant party leader received the roster rows. Fresh database reads matched the awarded experience.
+A certified PostgreSQL rejection restored both monsters and left experience unchanged in memory and storage.
+The probe used simulated sessions. Win32 gameplay acceptance remains pending.
+
+GAME-70. AUTOMATED TESTED. Two registered stores shared an isolated PostgreSQL 16 database.
+Kefra and an unrelated guild update committed in both orders for guild and guildless killers.
+The four successful cases changed only declared rows and confirmed reward delivery after World acknowledgement.
+Two membership changes rejected stale settlements, preserved the boss and experience, and refreshed the live membership.
+Creation, kingdom selection, and treasury committed in both orders with a separate guild write.
+The successful cases advanced only the versions of changed rows.
+Six genuine conflicts preserved the saved account and the other process's changes.
+The cases covered an allocated ID, a duplicate name, new membership, a new city owner, and a new guild leader.
+Four post-commit receipt losses preserved the PostgreSQL results and held the account fence for each producer.
+The World entered maintenance and kept the unacknowledged changes out of live state.
+
+GAME-84 (MODERNIZACAO_COMPATIVEL). Hell Gate rotates recipients and pays each recipient's oldest pending claim first.
+AUTOMATED TESTED with the Go race detector and isolated PostgreSQL 16.16 on Windows.
+A certified rejection left all four claims pending. The other two players received experience before the first player's retry.
+The first player then received the two outstanding rewards in order, once each.
+An injected receipt loss after a real commit quarantined the shared row and withheld live publication.
+A fresh World restored the only unpaid claim from PostgreSQL and settled it once.
+Live reconciliation of the shared row still requires an operator.
+
+GAME-99 (MODERNIZACAO_COMPATIVEL). Prepare the Colosseum A roster before the first wave boundary.
+Keep the gate closed until the scheduled tick. Cancel when the confirmed roster or that tick is missing.
+AUTOMATED TESTED with the Go race detector on Windows. All three tiers opened on schedule and cancelled after a missed first tick.
+The PostgreSQL 16.16 baseline opened 100 actors after a receipt at 119 seconds and marked the credit as used.
+The corrected run kept the gate closed, restored the credit, and cleared its pending marker in PostgreSQL.
+Roster cleanup ignores its own gameplay fence and respects concurrent writes.
+PostgreSQL verified one cleanup for 66 players. During departures, only players present when the gate opened kept the charge.
+
+GAME-98. AUTOMATED TESTED with the Go race detector and isolated PostgreSQL 16.16 on Windows.
+Each wave tier held a committed kill receipt until the next weekly claim opened one new large crystal.
+The retired actor kept its entity ID until acknowledgement. The old receipt awarded 20, four, or one powder without advancing the new wave.
+Replaying the receipt awarded no powder. PostgreSQL rejected duplicate weekly claims in all three cases.
+
+GAME-101. AUTOMATED TESTED at all 16 walkable edge positions with isolated PostgreSQL 16.16 on Windows.
+All 96 restricted entrants left before combat. All 64 permitted entrants stayed. Account reservations gave the same result.
+A character replacement discarded the old opening check. The database retained neutral entry coordinates as specified.
+
+GAME-112 (MODERNIZACAO_COMPATIVEL). Hide retired bosses and release their tiles. Retain their IDs and reward fences until settlement.
+AUTOMATED TESTED with the Go race detector and isolated PostgreSQL 16.16 on Windows.
+The baseline held tiles for old pending defeats. After correction, each successor wave spawned two bosses from generator 106.
+With one or two older deaths pending, each confirmed kill paid 2,500 EXP once. A certified refusal left EXP unchanged.
+A simulated loss of the receipt after commit preserved the saved EXP, quarantined the original participant, and left the new bosses intact.
+
+GAME-116 (MODERNIZACAO_COMPATIVEL). Restore a committed Water clear after the old combat clock expires.
+Keep the recovered room empty and wait for its leader before granting the scroll.
+AUTOMATED TESTED with the Go race detector and isolated PostgreSQL 16.16 on Windows.
+The baseline saved the final defeat and experience but discarded the cleared room after a simulated receipt loss.
+A fresh World now restores the clear and grants one scroll with the full ten-second exit window.
+The restore regression covers expired unfinished rooms and older snapshots with an absolute cutoff.
+Separate cases verified certified rejection and late retry in Normal Water and Normal Magic Chamber.
+Magic installed its successor with the full combat window after acknowledgement.
+Recovery left the committed Magic wave retired under its existing contract.
+Win32 gameplay remains pending.
+
+GAME-61 (MODERNIZACAO_COMPATIVEL). Use the accepted hit time for the affected runtime in the kill transaction.
+Keep the current snapshot time for unrelated rooms.
+AUTOMATED TESTED with the Go race detector on Windows.
+The Nightmare Arcane solo probe used the installed terrain and monsters.
+Physical attacks, summons, poison, Lightning Storm, and Elemental Stream passed against an ordinary monster and Lugefer.
+All ten actions one millisecond before the cutoff awarded experience.
+The twenty actions at or after the cutoff caused zero damage and zero reward writes. The poison pulse was due before expiry.
+A separate probe covered Iron Spear, Magic Arrow, and Holy Shock in Normal Water, Normal Magic Chamber, and Nightmare Arcane.
+Nine actions before the cutoff awarded experience. Eighteen actions at or after it caused zero damage and zero reward writes.
+Both damage probes used an in-memory store. PostgreSQL 16.16 verified the boss transaction when submission crossed the cutoff.
+The baseline rejected an eligible Lugefer defeat. The corrected transaction retained the boss result and awarded experience once.
+Two additional PostgreSQL cases crossed an absolute cutoff at submission and simulated a lost receipt.
+Water recovered its scroll once. Magic Chamber kept the rewarded wave retired.
+Win32 gameplay remains pending.
+
+AUTOMATED TESTED. The production terrain and monster bootstrap loaded 4,159 public monster groups.
+It registered 6,454 mobs with the [corrected launch population](server/data-layout.md#launch-population).
+
+QA-02. The later Win32 pair passed 250 isolated crash capture checks with zero failures.
+Windows Error Reporting produced external logs for fast fail and heap corruption.
+Receipt `4ca7047755dc4635884348948cfa84b9` passed the repository validator.
+Client SHA-256 `FCD6343B4292F077EC8921D53B4F796E782DABF21F0D3C2FABC35583A3C717D5`.
+Reporter SHA-256 `0411036B48B3F75F92714EDFA97639DC7B1BC62A35D4FE8CAA9854AF955D4BBD`.
+The rebuilt Direct3D 11 frame adapter passed on WARP. The Windows game server and player API both built.
+The standalone Win32 project now resolves output from its project directory.
+MSBuild verified the root build path, explicit override, and WARP adapter path.
+The x86 Release solution built the client and reporter in the root build tree.
+The diagnostic pair has different hashes. The isolated QA pair retains its capture receipt.
+
+STATICALLY VERIFIED. ECON-29. The native 7.48 `ItemList.bin` marks 3338 as unused.
+The active base, EN, and PT catalogs also use a placeholder. The server omits the item definition.
+The 7.50 client and 7.59 server define Blessed Refinement at 3338. These sources establish later behavior.
+Ehre still requires 3338 for purification. Odin uses it as an optional catalyst.
+The 7.59 server matches the ordered ingredient slots for the cape, purification, and all ten Soul recipes.
+Its recipe branches clear whole slots. Stacked input quantities remain unverified for 7.48.
+Its Soul selectors differ from the Go values. Keep the persisted Go values.
+The 7.59 guild raid grants item 3338 at +5. The active data has no verified source for that item.
+Item availability and the intended commercial quantities require a content decision.
+
+STATICALLY VERIFIED on December 18. The installed pair and the isolated forensic build match the later crash receipt.
+The batch 84 Caddy ZIP contains the earlier approved pair. The default Release output differs in both files.
+The Git-only patch builder omits the ignored native binaries. Verify the selected pair in the authorized launch archive.
+CLIENT-TESTED remains pending for the later Win32 pair.
+
+## December 18 candidate validation
+
+AUTOMATED TESTED. Three hundred seventy-three additional critical persistence tests passed with the Go race detector.
+Database cases used isolated PostgreSQL 18.7 on Windows.
+ECON-13. The Gamble worker commits through the channel row. Tests covered loss, Silver payout, and a certified ledger rejection.
+GAME-71. Character deletion removed the durable name and sidecar at commit. World released its name claim on acknowledgement.
+The merchant tests use the displayed quotes. They verify the Huntress discount and the treasury credit on a taxed sale.
+A rejected sale preserved the trade. A committed sale closed the matching trade for both participants.
+
+Forensic finding 9 (MODERNIZACAO_COMPATIVEL). Recover a living hatchling from the summon registry when its owner index is missing or stale.
+AUTOMATED TESTED. The race regression preserved the same actor and emitted no duplicate creation.
+The exit tests verified acknowledgement, follower identity, and packet order after group warps.
+The Windows game server build and targeted vet passed.
+
+AUTOMATED TESTED. Forty-four additional entry, authentication, and quarantine tests passed with the Go race detector.
+The tests covered the minimum client revision, character migration and deletion, and account isolation after an unknown commit result.
+The database cases used isolated PostgreSQL 18.7 on Windows.
+
+PERF-32 (MODERNIZACAO_COMPATIVEL). Advance one autosave bucket per delivered tick after startup.
+The baseline skipped the second slice at 999 ms. The corrected run advanced all six buckets through jitter and a stall.
+Seventy eligible account snapshots were written from 72 fixture players. The retry and poisoned accounts were excluded.
+The instance flush ran at the wrap. A held write retained one pending job and the next eligible slice used fresh state.
+AUTOMATED TESTED with the Go race detector and PostgreSQL 18.7 on Windows.
+All six buckets queued exactly two writes each. All 12 accounts reopened with the expected balance and character sidecar.
+
+PERF-31 (MODERNIZACAO_COMPATIVEL). Cancel status scans whenever maintenance or shutdown closes their World consumer.
+AUTOMATED TESTED. Both workers stopped at a saturated result queue. The terminal save kept the unresolved fence and saved the healthy account.
+The account released before shutdown stayed released. The Windows server build and targeted vet passed.
+
+GAME-43 (MODERNIZACAO_COMPATIVEL). Resolve a restored character's landing in the saved runtime before checking public entry.
+The baseline confirmed a tile outside the saved stage and refused a private room because the public area was full.
+AUTOMATED TESTED. Entry now refuses a blocked landing without publishing the character or consuming the pending membership.
+A public observer at the same coordinates did not block entry or receive private presence.
+PostgreSQL 18.7 retained the acknowledged equipment deadline after refusal. Retry used the open tile without queuing another write.
+The Go race checks, Windows server build and targeted vet passed.
+
+AUTOMATED TESTED. Ninety-seven additional World lifecycle tests passed with the Go race detector and isolated PostgreSQL 18.7.
+The batch covered character selection, private room lifetime, reward pickup, movement and collision.
+PostgreSQL verified the quiz cutoff during a held runtime write, independent runtime writes, and Water ground reward settlement.
+
+GAME-83. AUTOMATED TESTED. A Mortal reached displayed level 400 through item 414 on PostgreSQL 18.7.
+The account write stored the new level for the Mortal and the linked Arch together.
+The same session selected the Arch with five additional status points and consumed the Ideal Stone to become Celestial.
+ECON-15 tracks offline repair of old links on the launch database.
+
+PERF-03. AUTOMATED TESTED. A committed personal shop sale left full queues untouched for viewers with no matching window.
+The matching window received one slot update. On sellout, the normal clone removal queued behind the existing frame.
+Viewers remained connected, and a different shop's window stayed open. All 18 selected shop tests passed with Go race detection.
+
+AUTOMATED TESTED. Thirty-three additional cases passed with Go race detection and isolated PostgreSQL 18.7 on Windows.
+They covered guild synchronization, committed reward recovery, combat settlement, timed items, and post-commit maintenance.
+The local shutdown probe saved each of 300 populated accounts with zero failures in both worker configurations.
+
+GAME-48. AUTOMATED TESTED. Cube and Big Cube held two distinct public tiles after losing the PostgreSQL commit receipt.
+The World quarantined the quiz participants and kept the unrelated public observer connected.
+No unconfirmed departure or reward was published. PostgreSQL stored the winner's reward once.
+A fresh World left the process-local quiz inactive. Verify the acknowledged departure in the Win32 client.
+
+GAME-73 (MODERNIZACAO_COMPATIVEL). Reserve and confirm every party landing during a Rune Track relocation.
+This includes a member already at the assigned position. Stop that member's old route on acknowledgement.
+AUTOMATED TESTED. The installed-terrain matrix covered 71 Balrog portal combinations.
+The initial run missed the stationary member's confirmation in 33 combinations. All 33 passed after the correction.
+A held write kept the powder and both landings until resolution. Rejection released them and preserved the old route.
+The Go race check, Windows server build, and targeted vet passed.
+
+GAME-73 follow-up (MODERNIZACAO_COMPATIVEL). Check pending teleport landings at every movement step in the same runtime.
+Send the existing route correction at the last valid position. A pending landing can commit between route steps.
+AUTOMATED TESTED. The baseline allowed a walker to reach Shadow's reserved cell on an intermediate step.
+The fix rejected that step and the direct destination. Public movement at the same coordinates succeeded.
+Balrog committed its move and powder consumption while Shadow still awaited acknowledgement.
+After the lost receipt, Shadow retained both landings and isolated only its two participants.
+Twenty-two additional movement tests, the Windows server build, and targeted vet passed.
+
+GAME-73. AUTOMATED TESTED. Three Balrog parties targeted the same landing area on the installed terrain with PostgreSQL.
+With one walkable cell available, all three kept their powder and positions. No party queued a write or held a partial landing.
+With space available, three concurrent writes held six distinct cells. The World published them on acknowledgement.
+PostgreSQL recorded all three powder debits. The World released all landing reservations.
+
+GAME-76 and GAME-77 (MODERNIZACAO_COMPATIVEL). Remove Amon from its old view before changing its coordinates.
+AUTOMATED TESTED. An observer outside the new view retained Amon before the correction.
+The full arena deferred the return. A free private tile accepted Amon despite a public reservation at the same coordinates.
+The old observer received removal only. The nearby room observer received one removal and one spawn.
+Two eligible members moved on separate passes while a third waited for account acknowledgement.
+The third moved after acknowledgement. No player landing reservation remained.
+
+GAME-78 and GAME-79. AUTOMATED TESTED. Registration confirmed ticket consumption while preserving the walking route.
+The public observer received no movement stop during registration.
+At entry the first registered group lacked a second eligible member.
+The complete group moved after acknowledgement, cleared its public route, and remained private.
+Both new cases used PostgreSQL 18.7 with Go race detection. Windows server build and targeted vet passed.
+
+GAME-31. AUTOMATED TESTED. The duel fixture now publishes the owner before the observer receives the hatchling.
+The duel preserved the hatchling's identity and HP on entry and return. The public observer lost sight during the duel.
+Big Cube edges, both arena walls, and Win32 acceptance remain pending.
+
+GAME-61 and WEB-12. AUTOMATED TESTED. Leveling room fixtures now register the target as an active room mob.
+Nightmare, Water, and Magic Chamber kept EXP and skipped loot, with both empty and full inventories.
+At the Nightmare deadline, the server rejected the final death and removed both remaining mobs during cleanup.
+The lowest quest item granted its full eligible party share and preserved legal combat debt.
+These changes affect test fixtures only. The five runs finished with 115 passing test functions under Go race detection.
+
+GAME-11 (MODERNIZACAO_COMPATIVEL). Certified teleport rejection sends a route correction at the origin to the owner.
+The old packet played a warp even though settlement rejected the move.
+AUTOMATED TESTED. Gravedigger's committed move published the rider and followers in order.
+Rejection kept the item, positions, and visibility. Both equipment variants received one owner correction.
+PostgreSQL 18.7 rejected a paid teleport and preserved the balance. A retry charged once and published the warp after acknowledgement.
+The client already handles the existing correction without a warp effect. Win32 acceptance remains pending.
+
+PERF-26. AUTOMATED TESTED. A Beastmaster recast replaced only the missing learned type.
+The surviving actors kept their identity, HP, and active effect. The owner and observer saw the replacement.
+
+GAME-31 and GAME-32. AUTOMATED TESTED. Both arena walls deferred hatchlings while interior cells were reserved.
+After a cell reopened on each side, the original hatchling appeared inside the arena.
+Both owners moved along the wall and returned to free public tiles with their original hatchlings.
+In Big Cube, full interior occupancy suppressed the spawn. One free cell admitted the hatchling to room viewers only.
+The terrain allowed the cells beyond these boundaries. The follower movement guard rejected those steps.
+The existing PostgreSQL summon recovery run also proved reservation retention during quarantine and release after abort.
+
+PERF-26. AUTOMATED TESTED. A separate recast moved only the creature that overlapped its owner.
+It kept the same ID, HP and affect. The observer received one removal and one creation.
+The boundary and recast tests used the shipped terrain and simulated sessions. Win32 acceptance remains pending.
+
+GAME-32 (MODERNIZACAO_COMPATIVEL). Movement stops before a reserved summon tile on every step in that runtime.
+An intermediate step previously let a room member occupy the tile before the summon settled.
+AUTOMATED TESTED. PostgreSQL 18.7 and Go race detection confirmed the movement correction and public map isolation.
+The room deferred its stage change while the contract held the reservation.
+After acknowledgement, the database and actor consumed one contract. The next stage moved the same summon with its original HP.
+
+AUTOMATED TESTED. The Windows operations batch added 439 passing Go tests under race detection.
+PostgreSQL 18.7 verified server startup and shutdown, incumbent protection, schema rollback, and scoped guild updates.
+Two fixtures needed updates. The guild test checks that a scoped write preserves the header's prior state.
+The migration test injects each failure at the transaction boundary. All six cases rolled back and bootstrapped on retry.
+The optional project JSON account check skipped because its fixture directory was absent.
+
+TR-003 (MODERNIZACAO_COMPATIVEL). Build command metric labels from the ingress allowlist at startup.
+The old table retained retired labels and omitted accepted commands.
+AUTOMATED TESTED. The race run checked every 16-bit opcode. The Windows server build and targeted Go vet passed.
+
+PERF-05. AUTOMATED TESTED. The expired invitation test now checks that its reset precedes both group views.
+The party manager state and the native quick roster each arrived after one reset on create and join.
+
+AUTOMATED TESTED. Two mob-affect fixtures now register the owning runtime before ticking combat.
+A source in another runtime lost its effect. A same-room mob effect killed its target without granting player experience.
+
+AUTOMATED TESTED. The selected Windows race batch passed 1,811 game tests and 267 companion tests.
+The sweep found 17 failing game tests. Focused checks resolved all 17.
+Commerce fixtures use the versioned quote and verify zero powder resale, gold limits, rollback, and replay.
+Visibility fixtures publish the owner before followers and verify removal after exit and publication after revival.
+War, staff teleport, timed costume, and cape tests now establish the required runtime or item state.
+The Star Gem and Warp Scroll passed in EN and PT with two walkable tiles in an installed field.
+The Warrior's Seal rollback test verifies that the attempted save failed after accepting a valid cape identity.
+
+CI-02. AUTOMATED TESTED. The structured local PostgreSQL records show all four required integrations passed.
+The records cover player permissions, restored game database startup, durable quota, and web administration.
+The verifier now checks the report for each test, package completion, and the restored account count.
+Five new negative fixtures covered misplaced registration, incomplete and failed packages, and missing and zero restore counts.
+The retained complete PostgreSQL receipts passed the revised verifier without running their database tests again.
+
+2026-12-18. AUTOMATED TESTED. Native Linux and PostgreSQL 16.16 passed all four required integration cases.
+The private network namespace had only loopback. A restricted account passed the portal checks.
+The restore recovered four accounts, verified game ownership, and preserved a new write after reopening the store.
+The existing verifier accepted both Go JSON reports. The hosted Actions run remains pending.
+The restore used a disposable account dataset. The retained launch backup and remote workflow remain pending.
+
+AUTOMATED TESTED. Another 96 Windows Go race tests passed across ten service packages.
+They cover account handlers, authentication quotas, command startup, catalog export, and log filtering.
+The quota and player API checks used isolated PostgreSQL 18.7 databases.
+
+GAME-119. AUTOMATED TESTED. An Elemental Stream renewal resolved the due pulse at its old strength.
+A lethal hit held the renewal until persistence acknowledged the reward. The renewal charged mana once after acknowledgement.
+The next pulse used the renewed strength at the original deadline.
+Aura of Life, Lightning Storm, and Elemental Stream also matched when the scheduled tick and renewal ran in either order.
+
+GAME-66. AUTOMATED TESTED. A refused Hide cast preserved Noatum seal progress.
+Successful Hide reset progress even when removal occurred before the next observation.
+Capture required 23 fresh observations. Hide after submission preserved ownership and fame settlement.
+
+GAME-51 and GAME-52. AUTOMATED TESTED. Party Summon enforced the exact range and level limits with simulated sessions.
+An admitted cast that failed kept its cooldown and sent one private localized message.
+The target and hatchling kept their positions. The observer received no effect.
+On the Armia border, a valid pull skipped the restricted tile and kept the same hatchling at the public destination.
+
+GAME-46. AUTOMATED TESTED. Walk and moving-stop commands received during recall never entered the deferred queue.
+The checks covered a held write and a completed write awaiting acknowledgement. Rejection preserved death and position.
+After a committed revival, the same session accepted fresh movement from the arrival tile.
+
+GAME-65. AUTOMATED TESTED. A pending Tower War capture crossed the deadline with one unpublished capture claim.
+The scheduler preserved the deadline roster. Later movement did not change the finish recipient.
+A rejected finish granted no fame or medal. The retry kept the same recipient, color, and two distinct claims.
+
+GAME-37. AUTOMATED TESTED. A lethal hit cleared the victim's live route before the next movement tick.
+An in-place Bless Revival replaced the corpse at the same tile for both the killer and a newly arrived observer.
+The victim stayed there until fresh input. A living witness finished its existing route.
+Win32 observer acceptance remains pending.
+
+GAME-52. AUTOMATED TESTED for Party Summon on the installed terrain at all five guild city borders.
+With the first permitted landing occupied, the cast used the next permitted tile in each city.
+The tests used simulated sessions and Go race detection.
+
+AUTOMATED TESTED. A Windows Go inventory listed 4,926 test functions across 32 packages, including packages with no tests.
+The audit matched 4,632 functions to individual pass records. The remaining 294 lack a matching pass in the scanned build logs.
+Sixty-six of the recorded passes are from this batch. The checks cover combat values, party HP, persistence formats, and data conversion.
+An isolated PostgreSQL 18.7 cluster supported startup and shutdown checks for the account, player, and web APIs.
+All selected tests passed under Go race detection. The remaining inventory includes excluded cases and test subprocess entry points.
+
+GAME-52. AUTOMATED TESTED. Divine Fury, Explosion Bash, and Bless Revival used a permitted Armia landing when one was available.
+They skipped an occupied public cell and a restricted neighbor. A restricted anchor prevented displacement.
+Bless Revival still restored the ally in place. The observer received the final server position.
+Explosion Bash passed against player and monster targets. The PvP fixture used an in-memory combat flag overlay on the installed terrain.
+
+GAME-105. AUTOMATED TESTED. A public Thorn Wall kept its collision, visibility, and deadline through Water Room admission.
+The owner lost sight after settlement. A rejected entry left the owner and the wall in public space.
+At expiry, the public observer received one removal.
+
+GAME-105. AUTOMATED TESTED. A private Thorn Wall kept its collision and visibility until Water Room exit was acknowledged.
+A committed exit removed the wall from both members' views exactly once. An overlapping public observer received no removal.
+A rejected exit preserved the room and wall. Both cases passed Go race detection with simulated sessions.
+GAME-105. AUTOMATED TESTED with Go race detection and isolated PostgreSQL 18.7.
+A completed Water Room granted its reward, closed, and removed its stored runtime row before the old wall expired.
+A second ticket reused the runtime ID without retaining the prior reward, wall collision, or observer projection.
+A fresh wall occupied the same tile and stayed visible after the previous wall's deadline.
+
+GAME-105. MODERNIZACAO_COMPATIVEL. Enforce the [Rune Track combat cutoff](server/rune-track.md) for Thorn Wall placement.
+The prior server accepted placement at the deadline before the room tick.
+AUTOMATED TESTED with Go race detection and simulated sessions. Combat accepted placement before cutoff.
+Settlement removed the wall and sent one removal to the observer. A certified exit rejection kept the player in the room.
+The server rejected a new cast without spending MP, starting cooldown, or restoring collision.
+Win32 gameplay observation remains pending.
+
+GAME-21. AUTOMATED TESTED with Go race detection and isolated PostgreSQL 18.7.
+The [challenge arena](guild-wars.md#noatum-and-player-challenge-runtime) froze both weighted scores before handling an unknown commit outcome at the deadline.
+The healthy participant returned at the first settlement tick and received one announcement for the original winner.
+The server kept the winner's account reserved until PostgreSQL confirmed the exact transaction.
+Reconciliation released the account and preserved the saved gold and public position. It did not change the result or publish it again.
+The historical timing traces were unavailable for comparison. Win32 gameplay remains unverified.
+
+GAME-17. AUTOMATED TESTED. Two roster updates arrived while an account write held the successor's character.
+Commit and certified rejection reconciled the successor with the latest rank. Both sent one masked scene update to the observer.
+An unknown write outcome kept the account reserved and discarded the pending rank repair without observer publication.
+The three cases passed Go race detection with simulated sessions and roster receipts. Win32 gameplay remains unverified.
+
+GAME-30. MODERNIZACAO_COMPATIVEL. Restore per-traveler warp publication during [group relocation](server/operations.md#followers-during-teleport).
+The prior order queued every observer creation before the warps. The fresh observer used 13 frames in a 12-slot normal FIFO.
+Retire all stale scenes before the first warp. Publish each warp before admitting the next traveler's optional creation.
+AUTOMATED TESTED with Go race detection. The retained observer received each warp in order.
+The fresh observer received three arrivals and deferred the fourth. Scene retry sent the remaining creation and vitals without replaying its warp.
+Windows server build passed. Win32 gameplay remains unverified.
+
+GAME-54. MODERNIZACAO_COMPATIVEL. Apply acknowledged equipment changes before [hatchling placement](server/operations.md#followers-during-teleport).
+The prior server restored a blocked hatchling with its old mesh and HP after a committed swap or feeding.
+AUTOMATED TESTED with Go race detection. The first creation on retry used the new mesh and HP after a swap.
+After feeding, it used the same mesh and the increased HP. Both cases kept the original actor ID.
+An arriving observer received the correct snapshot in all 841 ordered hatchling swaps from the installed catalog.
+A visible hatchling received one score update after feeding increased HP. At the cap, feeding spent the item without a score update.
+A certified rejection preserved both items and the observer view. An indeterminate swap retained account ownership without publishing the proposed change.
+Windows server build passed. Win32 gameplay remains pending.
+
+GAME-02 and GAME-54. AUTOMATED TESTED under Go race detection with simulated sessions.
+Repeated private group scene retries admitted the observer's hatchling before its peer and the peer's hatchling.
+A confirmed swap updated the deferred hatchling. Its first creation carried the new mesh and 175 HP with the same ID.
+When the peer changed runtimes before completion, the observer received one peer removal and no old follower creation.
+The peer's hatchling was absent from the overlapping public viewer's scene at completion. Win32 gameplay remains unverified.
+
+PERF-26. AUTOMATED TESTED under Go race detection with a 16-slot simulated observer queue.
+A Beastmaster recast retired only the displaced creature. Recasting and retrying while the queue was full added no frames.
+After the queue drained, the observer received one creation with the same ID and HP. The creature retained its active effect.
+Win32 frame timing remains unverified.
+
+GAME-11. AUTOMATED TESTED with Go race detection on the installed terrain.
+All 16 configured quest routes processed three competing requests with zero, one, and two available tiles.
+Extra arrivals kept their items, gold, counters, and origin positions. Two available tiles produced distinct arrivals in reverse acknowledgement order.
+Each successful arrival released its reservation and sent one warp to the destination observer. Survivor redeemed the seal and retained 49 visits.
+The previous character logout and level cap checks also passed. Win32 NPC and gameplay acceptance remain pending.
+
+GAME-94. AUTOMATED TESTED with Go race detection on the installed terrain.
+Eight dispatcher cases covered both public directions, both challenge boundaries, and overlapping private rooms.
+The search skipped landings beyond eight cells, the caster's tile, and cells outside the challenge arena.
+Valid moves reached the owner and the same-room observer. Public and other-room observers received no move.
+Rejected moves preserved mana and cooldown. Challenge moves preserved the saved public position.
+A separate closed-gate test rejected the cast across the gate and verified the Freeze Spiral target area. Win32 gameplay remains pending.
+
+PERF-23. STATICALLY VERIFIED for the current 7.48 skill catalog.
+Resurrection and Bless Revival each select one target. Only a dead Resurrection caster can produce a recall result.
+A single cast cannot mix that recall with other support results. The existing recall and in-place revival tests passed.
+Win32 acceptance still needs to confirm score and vitals display across actor removal and recreation.
+
+CLI-58. AUTOMATED TESTED on disposable PostgreSQL 16.16 with Go race detection.
+Citizenship, kingdom, and guild writes held a shortcut edit until acknowledgement. Each accepted edit returned one form bar.
+Reopening the account after autosave preserved the edited slot, all other slots, and the alternate form.
+In channel 2, guild creation preserved the class token. The server admitted Rescue and rejected a different class's Heal.
+The first guild fixture used channel 3 and hit the guild citizenship limit. The launch covers channels 1 and 2.
+Win32 interaction and coordinated activation remain pending.
+
+GAME-106. AUTOMATED TESTED with Go race detection on disposable PostgreSQL 16.16.
+A Celestial switch and return preserved both shortcut pages of each form after autosave and account reload.
+This passed for matching and different classes. Neither prior revision could edit the returned form.
+A database rejection preserved the original form and stone. The deferred edit applied after rejection.
+A simulated lost acknowledgement after commit quarantined the account and discarded its deferred edit.
+Win32 interaction and coordinated activation remain pending.
+
+PERF-17. AUTOMATED TESTED with Go race detection and the world clock at the expiry boundary.
+Carry and Cargo each sent one source confirmation and one empty-slot update before, at, and after expiry.
+Only the pre-expiry acknowledgement created an audible ground item for the source and observer. Expiry released the cell without scene traffic.
+Win32 display and sound remain pending.
+
+GAME-09. AUTOMATED TESTED with Go race detection in English and Portuguese.
+Two monster kills shared one critical write. With zero or seven occupied cells, both event rewards reached the ground without a notice.
+Eight and nine occupied cells produced one localized notice per batch. The event counted one and zero deliveries, respectively.
+A certified rejection sent no loot notice and preserved the event count. All cases released both event reservations.
+Win32 notice display remains pending.
+
+GAME-100. AUTOMATED TESTED with Go race detection and overlapping public and private coordinates in the test world.
+Colosseum teardown queued an exit while private room admission held the account. Acknowledged admission canceled the public exit.
+The private member retained the room and position. A certified admission rejection preserved the ticket and sent one public exit warp.
+
+GAME-102. AUTOMATED TESTED with Go race detection in the same overlapping test world.
+The public spawn notice reached the entrant while admission was pending. The moved boss's death notice skipped the acknowledged private member.
+The public observer at 16 cells received the death notice. The public observer at 17 cells received none.
+After the room expired and its exit was acknowledged, the returning player received one public respawn notice. Win32 display remains pending.
+
+GAME-89. AUTOMATED TESTED with Go race detection and a gated critical write.
+The formation waited for acknowledgement and kept each death's original respawn deadline.
+A blocked spawn kept its slot queued. The follower returned first and ignored the unrelated actor using the former leader ID.
+The returning leader recruited both followers and restored the original population.
+
+GAME-113. AUTOMATED TESTED with Go race detection and the installed Hell Gate data.
+Each of two members received one counter after partial replacement and one after recovery. The blocked retry sent none.
+Each counter matched the live attacker count. A player outside the room received no counter. Win32 display remains pending.
+
+PERF-36. STATICALLY VERIFIED for solitary and grouped replacement. Each queued death uses its own formation pointer.
+A solitary actor has no formation. A returning leader updates only the live slots in its group.
+Existing AUTOMATED TESTED evidence covers the solitary deadline and persistence, plus equal, staggered and blocked group placement.
+
+GAME-110. AUTOMATED TESTED with Go race detection and a gated critical write after a Poison Mist recast.
+Only the original caster and the eligible party member gained EXP. Their confirmation packets carried their own committed totals.
+The fallen member, the member across the sector boundary, and the later caster saw the death without receiving EXP.
+The private member received no combat frame. A certified rejection sent no kill confirmation or balance update. Win32 display remains pending.
+
+GAME-87. AUTOMATED TESTED with two parties in the Rabbit King room and Go race detection.
+Active objectives sent each party its own progress. A party with a zero target received none.
+After victory, both parties stopped receiving progress while the reward write was held and after it completed.
+Population updates resumed, and the winner received the prize once. Win32 display remains pending.
+
+PERF-07. AUTOMATED TESTED with Go race detection across 13 chat and four staff delivery routes.
+Available queues admitted every expected frame. Pressured queues refused one complete batch, counted one omission, and kept the next required update.
+Staff notices and direct staff messages admitted both frames or neither. The remote direct message returned the matching admission receipt.
+Existing network tests cover byte limits and writer ordering. Live disconnect telemetry remains unmeasured.
+
+PERF-08. AUTOMATED TESTED with Go race detection across two changed definitions and one metadata-only edit.
+Each eligible observer received one final replacement per actor. The private actor stayed private, and a slow observer recovered the two final public actors.
+The ordered batch kept the lowest valid HP ceiling and advanced the poll cursor past stale and invalid entries.
+Existing evidence covers an in-flight purchase during a stock edit. Live gameplay measurements remain pending.
+
+ECON-01. Correct the [read-only launch census](server/public-launch.md#legacy-spirits-seal-census) for malformed asset data.
+The old query reported zero unexpected snapshots for twelve malformed cases. It counted six capsules as requiring recovery.
+A non-array capsule collection aborted the old census.
+AUTOMATED TESTED on disposable PostgreSQL 18.7. The revised census reported twelve malformed snapshots and two malformed account payloads.
+It identified the valid stacked item and excluded the valid face-and-cape snapshot. All account payloads remained identical.
+
+The census now requires the approved account schema. It flags occupied reserved Carry slot 63 for review.
+AUTOMATED TESTED on disposable PostgreSQL 18.7. An empty public schema previously hid two capsules in the selected schema.
+The revised census counted the capsule with an item in slot 62. It flagged the capsule with an item in slot 63.
+Unset and missing schemas failed. Account payloads remained identical. The launch dataset census remains pending.
+
+PERF-29 (MODERNIZACAO_COMPATIVEL). A missing owner entry still scanned the full summon registry on every mount tick.
+Use the initialized index for missing owners. Rebuild all owner entries only when the index is lost or an entry is stale.
+AUTOMATED TESTED. Recovery kept both registered actors, repaired a stale owner, and preserved the peer after removal.
+Seven Windows samples per version gave medians of 191.4 and 4.1 microseconds per 144 owners with 156 summons.
+Both versions had zero allocations in the measured loop. The Windows server build and package vet passed.
+
+Fifty-three additional Windows Go tests passed under race detection in seven packages.
+They cover offline admission policy, simulated session queues and deadlines, and account and admin address handling.
+The refreshed Windows inventory matched 4,689 of 4,930 test functions to individual pass records.
+The remaining functions include excluded scenarios and subprocess entry points.
+
+GAME-53. AUTOMATED TESTED under Go race detection on the installed terrain at all five guild city borders.
+The equipped hatchling deferred under crowding. Reopening a public tile restored the same actor after relocation.
+Owner and observer visibility returned. The observer received the movement frame during normal idle follow.
+The first Armia result passed. The other cities passed after the fixture supplied a store for hometown persistence.
+The earlier Big Cube and challenge tests establish private-space behavior. Win32 gameplay acceptance remains pending.
+
+Three additional Windows log-reader cases passed under race detection.
+They cover backup receipt display and journal pagination after a short scan or reply size limit.
+The retained production archive restore remains pending.
+Two further race tests passed for persisted character slot detection and premium catalog capacity.
+The store test also confirmed rejection of invalid maintenance requests with read-only or closed storage.
+
+Four more persistence checks passed with Go race detection on disposable PostgreSQL 18.7.
+A second process could not claim an active account. Releasing the old session kept the newer lease.
+The guild listener kept valid IDs from mixed notifications and ignored malformed and self-originated notifications.
+The test-account reset removed only names that matched its exact fixture pattern.
+The revised W5 probe read back all 360 account writes across three runs with one, two, and four workers.
+It matched character UIDs, balances, and 30 item slots per account. The runs recorded zero failures and zero transaction retries.
+
+DEP-12 and REL-01 (MODERNIZACAO_COMPATIVEL). Bind the database test executable to the approved staging manifest.
+The prior verifier approved a full release with no `playerportal.test`.
+[Manifest version 3](server/data-layout.md#deployment-compatibility) records the executable's size and SHA-256 in full releases.
+The [restore rehearsal](server/public-launch.md#database-restore-rehearsal) verifies the full stage before reading service configuration or changing databases.
+AUTOMATED TESTED. Both emitted profiles passed local verification. Missing or changed executables failed full verification.
+Game-only packages rejected an extra test executable. The production archive rehearsal and committed candidate remain pending.
+
+ECON-15 (MODERNIZACAO_COMPATIVEL). Bind offline Arch origin approval to the endpoint, database, schema, and reviewed rows.
+The prior command reached the copied schema's update trigger with the source approval.
+Check the digest and every account before writing either character links or payloads.
+AUTOMATED TESTED with Go race detection and isolated PostgreSQL 18.7.
+The copied schema rejected the source approval before any update. The source accepted its own approval.
+A refused update on the second account rolled back both accounts. Retry kept both frozen levels and balances.
+Use a new preview from the updated command. Production maintenance remains pending.
+
+OPS-04 (MODERNIZACAO_COMPATIVEL). The independent monitor requires proof that the latest capture reached off-host storage.
+The prior check returned success with a local capture and no current replication receipt.
+The backup job writes a restricted-field monitor receipt after verifying independent replication.
+The monitor compares archive hashes, checks retention, and verifies the independent version when both receipts name the same backup.
+AUTOMATED TESTED. Missing or inconsistent evidence raised a critical alert. Matching evidence cleared it.
+A recent restore of an earlier backup remained valid. Independent host registration and alert routing remain pending.
+
+OPS-03 (MODERNIZACAO_COMPATIVEL). Preserve an interrupted local backup removal for retry.
+The old sequence deleted the dump before its metadata and left no recoverable removal marker.
+Rename an eligible dump before removing its metadata. Resume pending removals only after retention checks pass.
+AUTOMATED TESTED with disposable files. Both metadata interruptions completed on retry.
+Dry runs, a failed preflight, and a protection marker preserved staged data. A recreated dump prevented cleanup.
+Host configuration and the independent restore hook remain pending.
+
+### Drop catalog pages across rebuilds
+
+GAME-26. TestDropPageBodiesStableAcrossChannelRebuilds passed with the Go race detector.
+The server dispatcher returned 1,448 ordinary and 1,520 event pages per simulated channel.
+Across three rebuilds per scenario, 17,808 page bodies matched their respective channel baselines after normalizing the catalog generation field.
+All 12 old-generation queries returned empty pages. Win32 presentation acceptance remains pending under GAME-24 and GAME-25.
+
+### Server rejection coverage
+
+AUTOMATED TESTED. Six further tests and 17 subtests passed with the Go race detector.
+The checks covered drop queries, client integrity, sealed characters, ground item updates, inventory deletion rollback, and invalid split requests.
+
+### Admission and authentication error paths
+
+AUTOMATED TESTED. Four selected tests and 16 subtests passed with the Go race detector on Windows.
+The game rejected unavailable sessions before account reads. Web registration refused invalid or unauthorized requests without creating accounts.
+The quota test returned errors for all three PostgreSQL stub scenarios on local loopback.
+The channel ticket case was excluded from this run.
+
+D10. The Windows race test cut loopback connections to disposable PostgreSQL 18.7.
+A read failed during the outage and a critical write returned a certified rejection. The existing pool resumed reads after reconnecting.
+The proxy simulated loss of database connections. This run covers the store path.
+
+### PostgreSQL fixture initialization and full flows
+
+QA-05. The December 16 fresh database checks used the same bootstrap helpers as the full flows.
+On December 18, PostgreSQL 18.7 and Go race tests verified Hell Gate reward recovery and guild conflict retry in a shared disposable database.
+The fixture files match both source manifests. A later Go race run passed each full flow in its own PostgreSQL 18.7 database with zero initial public tables.
+
+### Busy notices during account saves
+
+GAME-15. The dispatcher sent one localized sale refusal per decision while the buyer queue had two slots left.
+The seller save left both accounts and the listing unchanged. A new purchase settled once after acknowledgement.
+GAME-38. Invite, accept and removal requests reported a reserved peer in both languages. The directory returned one busy status.
+Stale requests left the group intact. An expired invitation cleared its row before the expiry panel.
+AUTOMATED TESTED. Both new tests passed in channels 1 and 2 with the Go race detector.
+
+### Boss reaction and tower countdown
+
+GAME-35. A target outside cast range left the reaction available. After the target moved into range, the miss published once and started the six-second cooldown.
+GAME-63. The one-minute tower warning reached chat and the panel in EN and PT while valid.
+A late acknowledgement suppressed both outputs. A queued panel expired after chat delivery. Both paths kept the saved notice marker.
+AUTOMATED TESTED. Both tests and the six tower subtests passed with the Go race detector.
+The three other countdowns and all three final results passed 12 additional Go race cases.
+Two recipients received the exact EN or PT chat and panel frames after acknowledgement.
+
+### Ground pickup suite evidence
+
+QA-03. AUTOMATED TESTED. The December Windows receipts cover every named ground pickup case, including detached success, certified rejection and indeterminate persistence.
+The dispatch fixture confirmed timely admission, independent expiry and retained claims for both items and currency.
+The source files match the recorded candidate manifest. This review reused the individual pass receipts.
+
+### Public portal settlement
+
+GAME-06 and LOC-05. AUTOMATED TESTED. All 41 configured routes and two Kefra blocks passed in EN and PT with the Go race detector.
+The account save staged gold and applicable hometown bits. Hall entry put the ticket in the same write.
+Acknowledgement preceded the warp, balance update, and localized arrival packet.
+The panel layout, interaction and trip still need Win32 acceptance.
+
+### Expiry and guild refresh acceptance
+
+PERF-21. AUTOMATED TESTED. Periodic damage coincided with expiry of a health potion in two Go race cases.
+Both viewers received one final score frame when damage remained visible and when HP clamped to the restored maximum.
+Native bars remain pending.
+
+PERF-28. AUTOMATED TESTED. Retained receipts cover detached removal, exact slot packets, no repeated acknowledgement, and expiry in the World loop.
+The first-equip case sent the Shire expiry to the owner. Native timer and removal display remain pending.
+
+PERF-18. AUTOMATED TESTED. Retained Windows receipts show a guild refresh preserved the departing character while its final save owned it.
+The guild creation and admission cases reached final save after disconnect. Combined autosave and representative timing remain pending.
+
+### Spatial update process CPU
+
+PERF-22. AUTOMATED TESTED. Seven paired Windows process measurements per case confirmed lower CPU for six movement cases and three synthetic tick cases.
+Seven samples per case on the current source also had lower medians than the retained baseline.
+The current medians were 31% to 44% lower for movement and 7% to 50% lower for ticks.
+Current samples were collected after the paired run. These process times include setup and do not establish production latency.
+
+### Timed support and Rune Track validation
+
+GAME-118. AUTOMATED TESTED. Five catalog skills across four classes rejected fully blocked casts without cost, cooldown, or success frames.
+An eligible party member received the effect with one mana charge and one cooldown. Revival rolls on either side of the success boundary preserved the intended cost and result.
+
+GAME-74. AUTOMATED TESTED. Two Rune Track rooms kept floor and portal timing through a stalled tick. Delayed recovery retained its scheduled cadence.
+Floor display, portal confirmation and recovery still need Win32 acceptance.
+
+GAME-88. AUTOMATED TESTED. Eight EN and PT cases checked localized reward receipts, delivery to inventory or floor, and rollback after certified rejection.
+After save acknowledgement, each floor reward retained its owner and item identity. A second acknowledged write moved it to inventory and sent one pickup confirmation.
+Receipt display and pickup still need Win32 acceptance.
+
+### Field population in both channels
+
+GAME-13. AUTOMATED TESTED. The Windows preflight prepared both candidate worlds from 4,302 shared generator groups with no terrain rejection.
+The preflight ended before opening game listeners or persistence. Travel in the installed client remains pending.
+
+### Mixed combat reaction and settlement
+
+GAME-36. AUTOMATED TESTED. A two-target skill hit a surviving boss and defeated a second mob in two Go race cases.
+The caster and observer received the initiating skill, retaliation, player HP, boss phase notice and boss HP in order.
+Commit confirmed the second mob's defeat once. Certified rejection restored its HP without publishing a defeat or replaying combat.
+A distant player received no scene frames. Combat playback in the installed client remains pending.
+
+### Party roster after progression, floor damage and arena events
+
+GAME-23. MODERNIZACAO_COMPATIVEL. Publish the affected party suffix after an Arch oath only when public level or HP changes.
+The queued oath compares vitals at acknowledgement. The inline oath compares before and after its save.
+AUTOMATED TESTED. All four oaths passed the level decrease and unchanged level cases with near and distant teammates.
+Trainer III kept party state fenced until acknowledgement. It sent a roster update for higher maximum HP and stayed quiet for unchanged or rejected refinement.
+Four overlapping Rune Track tiles produced one final row. The distant arena teammate received hazard and revival updates.
+Party panel display in the installed client remains pending.
+
+### Conditional account and progression writes
+
+PERF-34. AUTOMATED TESTED. Four paired runs per case used separate PostgreSQL 18.7 databases on Windows.
+Changing owner gold reduced median WAL from 1,065 to 828 bytes per transaction. Changing Fame reduced it from 626 to 297 bytes.
+Median latency fell from 1.54 to 1.35 ms for gold and from 1.50 to 1.13 ms for Fame. Gold latency rose in one pair.
+The comparison removed only the two conditional SQL predicates in the temporary baseline. These runs measure local transactions.
+The Go race integration used a fresh database and the restricted portal role. Portal and staff readers kept the saved time on identical writes.
+The portal advanced its character time for a Fame-only save. Deleting the last sidecar cleared Fame and kept the time current in both readers.
+
+### Channel request guard and ground placement timing
+
+CLI-31. AUTOMATED TESTED. A Win32 harness compiled the current scene methods with a mock socket, clock and message panel.
+Repeated requests preserved the original destination and request ID. A second ticket did not replace any of the accepted 80 bytes.
+Only the matching source close handed off the ticket. Stale callbacks, failed connections and destination expiry caused no second attempt.
+Live transfers remain outside the requested audit scope.
+
+PERF-16. AUTOMATED TESTED. Five alternating Windows pairs used 96 synthetic players, 384 ground items and 24 placement decisions per frame.
+Both versions processed 28,800 placement decisions per run with the expected outcomes.
+Median p99 frame time fell from 282.9 to 113.3 microseconds. Median allocations per frame fell from 30.05 to 5.04.
+Each frame included the world tick and the placement calls. The timing applies to this fixture.
+
+PERF-45. AUTOMATED TESTED. Five alternating pairs measured a mixed effect population through 9,600 autosaves per run.
+The current code used 18,820 fewer allocated bytes and 45 fewer allocations per frame at the median.
+The median p99 frame time rose from 586.5 to 629.1 microseconds, and this fixture used an in-memory persistence adapter.
+Five separate pairs timed only the snapshot builder. Its median cost fell from 696.0 to 397.5 nanoseconds per call.
+The combined result leaves the mixed traffic latency criterion open.
+
+### Private poison eligibility, guild refresh and crowded notices
+
+GAME-110. AUTOMATED TESTED. Twenty-four race cases covered two affect slots and both replacement types in private rooms.
+Sixteen cases denied the final pulse after the source died, left the stage, entered another room or changed character.
+Eight cases settled one final hit for the original character identity, including when a new session held the same character.
+The eligible party received EXP once and the other room received no confirmation. Client playback remains pending.
+
+PERF-18. AUTOMATED TESTED. Twelve- and 48-player race cases refreshed a guild rank while a prior autosave was in flight.
+The detached write kept its original rank. Its completion left the new live rank in place and the next autosave captured it.
+Five alternating pairs at each of five sizes measured refresh and autosave together.
+At 64 and 96 online players, median p99 fell from 605.4 to 424.6 and from 1,070.8 to 589.5 microseconds.
+At 16 players, median p99 rose from 153.3 to 158.9 microseconds. The batch used four additional allocations per frame.
+The local results do not establish a different crossover threshold.
+
+PERF-04. AUTOMATED TESTED. A 224-session fixture matched the decrypted English and Portuguese frames to the prior path.
+Each language delivered 160 mob frames to visible players and 896 war frames to the full channel.
+Five alternating pairs measured Portuguese mob notices at 54.0 versus 138.0 microseconds for the prior path.
+Two Portuguese war notices and their chat delivery took 0.250 versus 4.512 milliseconds.
+English medians stayed within 5 percent. The comparisons used local session queues.
+
+### Full scene refresh, tower payout and roster writes
+
+PERF-06. AUTOMATED TESTED. Three alternating Windows pairs measured 16 full party page cases and six ground refresh cases.
+The 801-session case with 500 listings and 100 rooms fell from 778.1 to 65.5 microseconds at the median.
+Thirty observers each received 50 correct ground creates on entry and zero on a retained view.
+With 100 unrelated rooms, retained refresh fell from 3,535.0 to 448.1 microseconds. Paired allocation counts matched.
+The fixtures reproduced the recorded scale with generated inputs. Original timing files were unavailable.
+
+PERF-38. AUTOMATED TESTED. Separate and clustered Windows worlds settled the tower war using PostgreSQL 18.7.
+The stale, wrong-citizen, dead, private-room and other-channel characters received no award.
+PostgreSQL rejected the first medal write. After recovery, the winner received the original medal once.
+Both cases checked durable state, publication after acknowledgement and the other channel's unchanged war state.
+Retained city and seal cases cover caps, settlement and final seal progression. Win32 war display and medal receipt remain pending.
+
+PERF-42. AUTOMATED TESTED. Four Windows pairs used PostgreSQL 18.7 and replaced only the roster writes in the baseline.
+The current writer used nine SQL statements with one to four characters, including the shared Mortal and Arch name.
+The four-slot median fell from 2.25 to 1.96 ms for a stable roster and from 2.93 to 1.67 ms with a rename.
+The three-slot median rose from 1.57 to 1.78 ms. Its median p95 stayed near 2.7 ms.
+Retained PostgreSQL evidence covers foreign ownership, rollback and a blocked seal gift with durable readback.
+
+PERF-45. AUTOMATED TESTED. Four Windows pairs each processed 2,880 timed autosaves with PostgreSQL 18.7.
+The 96 accounts reopened with their exact saved effect order, expiry and currency.
+The server process used less CPU in three pairs and the same CPU in one. Median CPU fell from 4.46 to 4.17 seconds.
+Actor p99 stayed near 2.0 ms. End-to-end p99 improved in three pairs and rose in one.
+The median of the four end-to-end p99 values rose from 46.1 to 54.3 ms.
+The later [autosave timeline](#autosave-latency-trace-and-disposable-client-removal) checked where the latency accumulated.
+
+### Autosave latency trace and disposable client removal
+
+PERF-45. AUTOMATED TESTED. In each backend, one Windows process alternated the two builders across 240 frames.
+The in-memory p99 stayed near 1.5 ms for both builders at the available clock resolution.
+The PostgreSQL trace recorded 2,880 writes and separated actor, queue and transaction time.
+The two longest legacy frames spent 146.8 and 85.6 ms in a single transaction path. Actor time was 0.51 ms in each.
+Five injected database row locks with the current builder produced 47.8 to 48.8 ms frames with actor time at or below 1.01 ms.
+The disposition uses the retained CPU comparison and the bounded Windows trace.
+
+CLI-60. AUTOMATED TESTED. The current removal command used actual Win32 registry calls in a disposable application hive.
+While the test directory existed, the command kept its reporter registration.
+After directory removal, the command retired its owned reporter and ownership marker.
+The other installation and the pre-existing registration kept their original values.
+
+### Earlier game failures and current receipts
+
+AUTOMATED TESTED. The current Windows inventory has a retained pass for each of the 24 failed game cases in the focused scorecard log.
+The current trade test checks that ending a trade clears both participants and that leaving a shop clears the matching browse.
+
+### Staff message admission across channels
+
+2026-12-18 · MODERNIZACAO_COMPATIVEL · GAME-42
+
+The staff message handler checks the [moderation epoch](server/server-messages.md#cross-process-delivery) before requesting peer delivery.
+A Windows Go race test rejected a prior epoch and found no queued peer request.
+
+AUTOMATED TESTED. The Brave desktop panel displayed a confirmed receipt for both peer reply orders and cleared the draft.
+The mobile panel retained the draft for owner capacity and a closed recipient session.
+All four requests matched their audit records. Each accepted request queued two frames for the owner.
+The corrected path passed twelve PostgreSQL 18.7 operations with three simulated channels and Go race detection.
+Each operation stored two targeted requests and two matching replies. The local median was 6.9 ms.
+The batch recorded 44 publish transactions and 242 read-page calls.
+
+The unrestricted Go suite result and Win32 gameplay acceptance remain pending.
+
+### Retired Extraction and shared maintenance acceptance
+
+MAINT-01. AUTOMATED TESTED. The retained Windows dispatch test preserved inventory and recorded zero writes for the retired command.
+The dormant recipe and preparation path are absent. Retained Bargain, Discount and Alchemy tests passed.
+The [W2PP disposition](w2pp-go-gap-analysis.md#historical-skill-review-2026-09-15) records the compatibility behavior.
+
+OPS-14. AUTOMATED TESTED. Retained Windows race tests covered the shared cutoff across two worlds.
+They checked login start and completion, readiness, cancellation, receipt replay and one process request.
+Twelve deadline cases covered cancellation and reschedule. Real channel transfers remain outside the requested scope.
+
+### Guild challenge roster under local player churn
+
+PERF-19. AUTOMATED TESTED. A Windows Go race test compared 64 pairs of team selections with 128 session slots.
+Both teams preserved player identity and order through departures, recycled IDs, stale index repair and eligibility changes.
+With 2,400 unrelated guild members, median selection time fell from 18.414 to 0.482 ms.
+Steady allocations rose from 18 to 118 per pair. These are local measurements under the race detector.
+The fixture exercised churn within one channel. Real transfers remain outside the requested scope.
+
+### Configured encounter generator selection
+
+GAME-44. AUTOMATED TESTED. The Windows Go race test loaded the current source data and retained launch staging data.
+Each profile matched 268 ordered spawn records against the raw generator labels and fields.
+The comparison covered 165 stage groups, three completion waves, three Hell Gate layouts and six whole-file loads per profile.
+It checked NPC names, counts, coordinates, ranges and template presence. Both Hell Gate tickets preserved their selectors.
+The test fingerprinted 15 input files per profile. The final release archive remains tracked under REL-01.
+
+### Session close accounting with an active writer
+
+NET-02 and NET-03. AUTOMATED TESTED. Four Windows Go race cases ran the session handler over in-memory streams.
+The handler waited for the active writer before publishing its final disconnect record.
+A complete 55-byte write counted three frames. A 23-byte prefix counted one frame and all 23 reported bytes.
+Both close orders recorded one disconnect and one write. The final log retained the first close cause.
+Real-network link loss and channel transfers remain outside the requested scope.
+
+NET-01, NET-04 and NET-05. AUTOMATED TESTED. Four Windows race cases exercised a sealed terminal frame through the served session.
+The preceding frame drained first. Rejecting later output kept the connection open until the write outcome or deadline.
+Complete writes produced no failure callback, including when the write returned an error.
+Partial and expired writes invoked the callback once. Static review bound recovery to the exact local or unconsumed durable ticket.
+The fixture used a generic terminal frame in memory.
+
+### 2026-12-18 - QA-07 reference inventory - MODERNIZACAO_COMPATIVEL
+
+AUTOMATED TESTED. The resource matrix reads the current local KR reference root.
+An empty reference inventory marks availability as unknown. An inventory with files can establish zero matches.
+The regenerated matrix has 1,574 rows. An independent scan checked 521 KR cells against 9,013 reference files.
+Of 509 missing runtime rows, 126 have a reference path match. Path matches do not prove asset compatibility.
+The native decompilation matrix still requires the corpus with its recorded binary identity.
+
+### 2026-12-18 - Guild names with spaces in the local directory
+
+AUTOMATED TESTED. The Go model accepts internal spaces in a persisted guild name.
+A read-only query on the restored QA database exported guild 1 as `QA Armia`.
+The Win32 directory reader returned `QA` from that file.
+Character selection and the character panel use this reader.
+The legacy directory also accepts alias tokens after the primary name.
+
+EXTENSAO_COORDENADA. The Go export adds the full-name separator when needed.
+The Win32 reader validates the full ASCII name and both labels display it.
+The old reader still resolves the first token. Legacy aliases retain their existing behavior.
+PostgreSQL 18.7 race tests replaced a stale export in standalone and peer mode.
+The Win32 reader returned `QA Armia` for both files. Nine focused checks passed.
+The incremental Release x86 client and current Windows server compiled.
+The isolated capture receipt supersedes the earlier installation hold.
+The candidate passed 250 checks, including both external Windows Error Reporting cases.
+The repository runtime and dedicated QA profile contain the verified client and reporter.
+Gameplay acceptance remains pending.
+
+### 2026-12-18 - Recovered acceptance fixtures
+
+ECON-21. AUTOMATED TESTED. All 70 historical inventories fit the approved 80,645-case payment matrix.
+The crosswalk identifies 58 exact payments and 12 refusals with no inventory change.
+The prior PostgreSQL checks covered all four callers.
+
+GAME-117. AUTOMATED TESTED. All 18 formerly failing spell cases passed with race detection.
+The two original clock traces delivered 37, 55, and 74 applications before expiry at 304, 448, and 600 seconds.
+Each pulse ran at the first eligible pass. Healing or damage and packet totals matched the original uniform-clock controls.
+
+WEB-32. AUTOMATED TESTED. The current parser preserved 16,497 valid dates and rejected all 2,703 invalid dates from the original fixture.
+
+DEP-02. AUTOMATED TESTED. Preparation and publication preflight agreed on all six recovered feed scenarios.
+The three archived ZIP digests matched the original log. The prior baseline-only case remains valid.
+
+WEB-26. The 182 current items include all 181 historical items and item 1755.
+AUTOMATED TESTED. The built portal used a simulated staff session in the Codex sidebar.
+Item and monster details displayed the same three channel classifications and reserved owner in EN and PT.
+Both retained the authored reference. The search displayed the index build date.
+The local acceptance is complete. The sidebar fixture used synthetic API responses.
+WEB-36. The earlier captures covered 1,100 px of the 31 historical widths.
+AUTOMATED TESTED. The Codex sidebar rendered the built staff panel at the remaining 30 exact widths.
+All 51 panel controls and 17 event controls fit at each width. No control overlap or horizontal page overflow occurred.
+The automated layout acceptance is complete. The fixture used static portal markup and made no staff API calls.
+CLI-37. Twelve historical resource records match the current build. The Premium Nell HTML changed before the artwork retirement.
+All 18 PE resources stayed byte-identical across that retirement. External packaging remains pending.
+2026-12-20. Four retained patch packagers and archives have no retired artwork payload.
+The manifests list both files only in their historical source inventory.
+The current local full-client input inventory also excludes both files.
+The externally hosted full-client build inputs remain unverified.
+LOC-17. The current EN and PT help lacks all 54 historical byte sequences in the affected records.
+Each item retains nine help rows. The generated entries for item 4153 state 30 days in both languages.
+Owner review of event values and in-game acceptance remain pending.
+
+### 2026-12-18 - PERF-41 and QA-07 acceptance
+
+PERF-41. AUTOMATED TESTED on disposable PostgreSQL 18.7 with Go race detection.
+The historical four- and 64-item cargo profiles read 38 and 158 ledger rows per query.
+The current writer returned two changed positions for either exchange and zero for stable writes.
+Both accounts retained every cargo item and the expected Carry items after commit.
+Prior paired measurements cover Go allocations, latency, database CPU, and bytes in both directions.
+The paired workloads used local fixtures. Production performance remains unmeasured.
+
+QA-07. AUTOMATED TESTED. The current classifier matched every expected domain in the 12,045-path original inventory.
+The deleted `Config.bin` retained its client runtime category.
+Opcode, UI, and effect matrix commands rejected missing native inputs before creating output.
+Both corrected direction-size cases passed. The prior resource inventory and visual checks remain valid.
+Historical matrix regeneration still requires the archived native decompilation.
+
+CLI-36. STATICALLY VERIFIED. All 15 original files resolve to declared Visual Studio filters.
+The crash reporter project reference remains outside the filter list.
+Solution Explorer acceptance requires the Visual Studio IDE. This host has Build Tools.
+
+### 2026-12-18 - Full-client crash capture binding - MODERNIZACAO_COMPATIVEL
+
+REL-01 and REL-03. The full-client builder checked the installed client and reporter, then read both package inputs from the default build output.
+The two directories held different hashes. Package the installed files and pass their approved hashes into the archive builder.
+Schema 2 records the approved pair. The archive verifier compares it with both recorded file hashes and verifies the archive entries.
+
+AUTOMATED TESTED. [Three fixture tests](../tools/deployment/test_build_native_client_release.py) covered exact package bytes, both input mismatches, and receipt verification.
+Local staging verified the Microsoft Authenticode signature, SHA-256, and imports for the x86 installer version `14.52.37029.0`.
+
+The archive verifier now requires the clean-install files and each asset root independently of the receipt inventory.
+AUTOMATED TESTED. Four incomplete ZIP fixtures omitted the launcher DLL, x86 installer, fresh configuration, or mesh assets.
+The verifier refused all four and accepted the complete fixture.
+Launch candidate selection, the final archive, and installed gameplay acceptance remain pending.
+
+### 2026-12-18 - Compose recovery manifest compatibility - MODERNIZACAO_COMPATIVEL
+
+DEP-13 and REL-01. The Compose recovery preflight rejected the full schema 3 manifest emitted by the VPS builder.
+The recovery check now accepts committed-source full manifests and earlier approved full schema 2 manifests.
+
+AUTOMATED TESTED. [Fixture cases](../tools/deployment/test_compose_recovery.py) covered both supported schemas, ineligible manifests, and approval and payload mismatches.
+Linux staging and an authorized recovery drill remain pending.
+
+### 2026-12-18 - Restore approval binding - MODERNIZACAO_COMPATIVEL
+
+OPS-02. The staged rehearsal now requires a separate approved backup receipt.
+It compares the archive name and both digests before invoking `pg_restore`.
+The rehearsal records an off-site version when the approved recovery receipt identifies it.
+
+AUTOMATED TESTED. [Six fixture cases](../tools/deployment/tests/test_backup_restore_approval.py) covered native and off-site approval, identity mismatches, and incomplete off-site identity.
+The approved production backup still needs ownership, write, and reopen checks on isolated staging.
+
+### Current installed crash capture
+
+QA-02. AUTOMATED TESTED. Receipt `f6d5ff7e14d848158ac207b0a759801d` matches the installed Win32 client and reporter.
+Its retained log records 250 checks and zero failures. Five fatal cases produced valid dumps with matching exception codes and thread IDs.
+Windows Error Reporting produced both external dumps. Normal exit and a handled exception produced no dump.
+This receipt supersedes the [earlier candidate receipt](#december-17-candidate-validation).
+The launch archive and in-game acceptance remain separate release gates.
+
+### Compose recovery with inherited client catalogs - MODERNIZACAO_COMPATIVEL
+
+DEP-13. The retained patch `48205` contains no item catalogs. Patch `48204` provides the base, EN, and PT catalogs.
+Recovery now reads the newest published entry for each catalog. It verifies prior archives against both public routes before using them.
+
+AUTOMATED TESTED. [Four fixture cases](../tools/deployment/test_compose_recovery.py) covered inherited catalogs, newer mismatches, unverified archives, and missing catalogs.
+The successful case also rejected a changed predecessor during final verification.
+Linux staging with real directory exchanges and an authorized recovery drill remain pending.
+
+### Native bootstrap profile - MODERNIZACAO_COMPATIVEL
+
+DEP-11. First installation now reads the effective channel setting before host changes.
+The selector accepts the server's Boolean formats and honors the last setting.
+The native installer still requires the expected second listener when the split profile is enabled.
+
+AUTOMATED TESTED. The local fixture compared seven unit files and three tools byte for byte after installation.
+The profile fixture checked both unit sets, generated channel configurations, missing-unit refusal, and preflight rejection.
+Live systemd and public routing remain deployment acceptance checks.
+
+DEP-06 and DEP-11 follow-up. The native updater and service switch now read the same effective channel setting.
+Both use the final installed value. A full update validates the staged value before backup or activation.
+Two new local fixture tests covered alternate Boolean syntax, the last setting, and refusal before changing units.
+
+### Chat queue byte reserve
+
+PERF-07. AUTOMATED TESTED. The original fixture recorded 2,290,000 healthy deliveries per version.
+The trial preserved the next required update in all 60 bursts without closing a recipient.
+The current listener's 256-slot queue uses a 512 KiB byte limit.
+Sixty new in-memory cases tested one byte below, at, and one byte above the optional budget under Go race detection.
+Twenty batches were refused intact. Forty were accepted intact. All 60 required updates followed, and queues drained to zero bytes.
+Earlier producer tests recorded exactly one omission per refused message and verified both staff frames or neither.
+Live disconnect telemetry and sustained traffic remain outside this local acceptance.
+
+### Channel chat reader compatibility
+
+LOC-07. AUTOMATED TESTED with Go race detection on disposable PostgreSQL 18.7.
+Fifteen persisted messages covered global, citizenship, guild, direct, and letter delivery.
+The current reader preserved bytes, sender, color, and recipients for both text envelopes and opaque byte bodies.
+The earlier reader's JSON shape recovered text bodies and ignored the byte field.
+Verify compatible readers across the selected release before activation. See [cross-process delivery](server/server-messages.md#cross-process-delivery).
+
+### December 20 launch catalog review
+
+CLI-37. STATICALLY VERIFIED. The public 7.48.2 ZIP matched the advertised size and SHA-256.
+Its 8,491 files contained neither retired filename nor an entry matching either retired file's size.
+Together with the earlier patch and PE resource inventories, this resolves the artwork dependency review.
+
+ART-02. AUTOMATED TESTED. The existing activation guard preserves AkeProtector, HekalProtector and Haden as inactive templates.
+The recorded test rejected all six leader and follower activation attempts. Future activation requires approved 7.48 face bindings.
+
+REL-03. AUTOMATED TESTED. The hosted 7.48.2 ZIP and the six public patches through 48206 leave reserved content in all ten effective client catalogs.
+Patch 48206 supplies three item tables. Seven catalogs still come from the baseline ZIP.
+The local filter cleared all ten. The patch publisher now validates them before SSH and binds the verified archive to its upload digest.
+The focused checks accepted the filtered set and refused missing, duplicate and reserved catalog entries.
+A mocked upload confirmed the digest handoff and refused the retained 48206 patch before transport.
+The selected launch archives, approved database ownership census and actual installation acceptance remain pending.

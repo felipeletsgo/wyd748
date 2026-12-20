@@ -22,6 +22,15 @@ namespace ground_route
 {
     constexpr int kWaypointCount = 48;
 
+    template <class Vec>
+    int LastDistinctWaypoint(const Vec (&points)[kWaypointCount], int end)
+    {
+        if (end >= kWaypointCount) end = kWaypointCount - 1;
+        while (end > 0 && points[end].x == points[end - 1].x && points[end].y == points[end - 1].y)
+            --end;
+        return end;
+    }
+
     constexpr int NextWaypoint(int currentIndex)
     {
         return currentIndex < kWaypointCount - 1 ? currentIndex + 1 : currentIndex;

@@ -11,10 +11,10 @@ and classifies the compatibility gaps:
 
 Sources:
   native   size gate FUN_0055890a.c and the decompiled corpus written by
-           ExportWydOpcodeSites.java (tmproject/build/native-research/decompiled)
-  client   tmproject/TMProject748 constants, the compiled ExpectedSize gate,
+           ExportWydOpcodeSites.java (build/temporary/client-build/native-research/decompiled)
+  client   SOURCE/CLIENT/TMProject748 constants, the compiled ExpectedSize gate,
            Header.Type assignments and compiled struct sizes
-  server   wydgo748/internal/wire opcodes, exactInboundPacketSize, handler
+  server   SOURCE/SERVER/internal/wire opcodes, exactInboundPacketSize, handler
            switch cases and packet builders
 
 Usage:
@@ -22,6 +22,7 @@ Usage:
   python .agents/research/opcode-matrix.py matrix --tsv <out.tsv> --markdown <out.md> --native-export <out.tsv>
 """
 import argparse
+import csv
 import re
 import subprocess
 from collections import defaultdict
@@ -32,11 +33,11 @@ worktree = _ilu.module_from_spec(_wt_spec)
 _wt_spec.loader.exec_module(worktree)
 
 ROOT = Path(__file__).resolve().parents[2]
-CLIENT = ROOT / 'tmproject/TMProject748'
-SERVER = ROOT / 'wydgo748'
-NATIVE_GATE = ROOT / 'tmproject/build/native-research/FUN_0055890a.c'
+CLIENT = ROOT / worktree.PROJECT
+SERVER = ROOT / worktree.SERVER
+NATIVE_GATE = ROOT / worktree.NATIVE / 'FUN_0055890a.c'
 NATIVE_SEND = 'FUN_0055f2dd'
-NATIVE_CORPUS = ROOT / 'tmproject/build/native-research/decompiled'
+NATIVE_CORPUS = ROOT / worktree.NATIVE / 'decompiled'
 NATIVE_EXPORTS = ROOT / '.agents/research/client748/exports'
 NATIVE_SHA256 = '8aa2f918844bce3afe21f1204f69757a443e32eb2f2f616936b1d9bfe215f593'
 
@@ -86,8 +87,6 @@ def native_corpus(corpus=NATIVE_CORPUS, opcodes=None, exports=NATIVE_EXPORTS):
     second argument is the size sent."""
     sites = defaultdict(lambda: {'recv': set(), 'send': set(), 'send_sizes': set(), 'stored': set()})
     corpus = Path(corpus)
-    if not corpus.is_dir():
-        return sites
     # Functions the decompiler could not process are covered by focused
     # instruction exports: word stores of an opcode into an object field.
     for export in sorted(Path(exports).glob('opcode-census-*-stores.tsv')):
@@ -95,7 +94,7 @@ def native_corpus(corpus=NATIVE_CORPUS, opcodes=None, exports=NATIVE_EXPORTS):
             store = re.search(r'instruction=MOV word ptr \[\w+ \+ 0x[0-9a-f]+\],(0x[0-9a-f]+);', line)
             if store and (opcodes is None or int(store.group(1), 16) in opcodes):
                 sites[int(store.group(1), 16)]['stored'].add(line.split('\t')[2])
-    for path in sorted(corpus.glob('*.c')):
+    for path in worktree.required(corpus.glob('*.c'), corpus):
         name = path.stem
         text = path.read_text(encoding='utf-8', errors='replace')
         # The size gate validates every opcode and the send routine compares the
@@ -160,7 +159,7 @@ def native_corpus(corpus=NATIVE_CORPUS, opcodes=None, exports=NATIVE_EXPORTS):
 def client_constants():
     """Name -> value for MSG_*_Opcode and namespaced *Opcode constants."""
     raw, aliases = {}, {}
-    for path in tracked('tmproject/TMProject748', ('.h', '.cpp')):
+    for path in tracked(worktree.PROJECT, ('.h', '.cpp')):
         if 'Dependencies' in path.parts:
             continue
         for match in re.finditer(r'\b(?:constexpr|const|#define)\s+(?:auto|unsigned short|unsigned int|int|short|std::uint16_t)?\s*'
@@ -177,7 +176,7 @@ def client_constants():
     return raw
 
 
-def compiled_sizes(struct_names, opcodes):
+def compiled_sizes(struct_names, opcodes=(), *, extra_headers=()):
     """Query the compiled client gate and exact sizeof() of sender structs.
 
     A probe including Basedef.h and the wire headers is compiled and run with
@@ -193,7 +192,7 @@ def compiled_sizes(struct_names, opcodes):
     options = [o for o in options if not re.match(r'/(?:Fo|Fd|Fp|Yc|Yu|ZI|Z7|Zi|Gm|JMC|c$)', o, re.I)]
     work = prune.WORK
     work.mkdir(parents=True, exist_ok=True)
-    headers = sorted({p.name for p in (CLIENT / 'internal/wire').glob('*.h')})
+    headers = list(extra_headers) or sorted({p.name for p in worktree.required((CLIENT / 'internal/wire').glob('*.h'), CLIENT / 'internal/wire')})
     probe = ['#include "pch.h"', '#include "Basedef.h"'] + [f'#include "{h}"' for h in headers] + \
             ['#include <cstdio>', 'int main()', '{']
     probe += [f'    std::printf("%s %u\\n", "{name}", static_cast<unsigned>(sizeof({name})));'
@@ -232,7 +231,7 @@ def client_usage(constants):
                                  'send_type': None})
     names = sorted(constants, key=len, reverse=True)
     name_pattern = re.compile(r'(?:\w+::)?\b(' + '|'.join(map(re.escape, names)) + r')\b')
-    for path in tracked('tmproject/TMProject748/internal', ('.cpp', '.h')):
+    for path in tracked(worktree.PROJECT + '/internal', ('.cpp', '.h')):
         text = strip_comments(read(path))
         lines = text.split('\n')
         rel = path.relative_to(CLIENT).as_posix()
@@ -278,7 +277,7 @@ def client_usage(constants):
 def server_constants():
     """Go name -> value for wire opcodes and integer constants used as sizes."""
     constants, comments = {}, {}
-    for path in tracked('wydgo748/internal', ('.go',)):
+    for path in tracked(worktree.SERVER + '/internal', ('.go',)):
         if path.name.endswith('_test.go'):
             continue
         for match in re.finditer(r'^\s*(?:const\s+)?(\w+)\s*(?:uint16|int|uint32)?\s*=\s*(0x[0-9A-Fa-f]+|\d+)\s*(?://\s*(.*))?$',
@@ -290,7 +289,26 @@ def server_constants():
     return constants, comments
 
 
-def server_usage(constants):
+def outbound_paths():
+    proc = subprocess.run(['go', 'run', str(Path(__file__).resolve().with_name('opcode-paths.go'))],
+                          cwd=SERVER, text=True, capture_output=True)
+    if proc.returncode:
+        raise RuntimeError(proc.stderr)
+    return [line.split('\t', 2) for line in proc.stdout.splitlines()]
+
+
+def deliveries(paths, ops):
+    result = defaultdict(set)
+    for kind, key, trace in paths:
+        if kind != 'send':
+            continue
+        value = int(key, 0) if key[0].isdigit() else ops.get(key)
+        if value is not None:
+            result[value].add(trace)
+    return result
+
+
+def server_usage(constants, paths=None):
     usage = defaultdict(lambda: {'handled': False, 'size': None, 'send': set(), 'name': None})
     ops = {name: value for name, value in constants.items() if name.startswith('Op')}
     for name, value in ops.items():
@@ -303,40 +321,21 @@ def server_usage(constants):
         for op in re.findall(r'wire\.(\w+)', case):
             if op in ops:
                 usage[ops[op]]['size'] = size
-    for path in tracked('wydgo748/internal', ('.go',)):
+    for path in tracked(worktree.SERVER + '/internal', ('.go',)):
         if path.name.endswith('_test.go') or path.name == 'opcodes.go' or 'loadtest' in path.parts:
             continue
         rel = path.relative_to(SERVER).as_posix()
         for line in strip_comments(read(path)).split('\n'):
-            for opcode in server_send_operands(line, ops):
-                usage[opcode]['send'].add(rel)
             refs = [r for r in re.findall(r'\b(?:wire\.)?(Op\w+)\b', line) if r in ops]
             if not refs:
                 continue
             if line.strip().startswith('case ') and path.name == 'world.go':
                 for ref in refs:
                     usage[ops[ref]]['handled'] = True
-            elif re.search(r'\b(PutHeader)\s*\(|\bType:\s*', line):
-                for ref in refs:
-                    usage[ops[ref]]['send'].add(rel)
+    for op, paths in deliveries(outbound_paths() if paths is None else paths, ops).items():
+        usage[op]['send'].update(paths)
     return usage
 
-
-def server_send_operands(line, ops):
-    """Resolve direct builder opcodes and the character-selection dispatch wrapper."""
-    operands = re.findall(
-        r'\b(?:Build|StandardParm2?)\(\s*(?:wire\.)?(Op\w+|0x[0-9A-Fa-f]+|\d+)\s*,',
-        line,
-    )
-    operands += re.findall(r'\bselectionUpdatePacket\([^,]+,\s*wire\.(Op\w+)\s*,', line)
-    for operand in operands:
-        if operand in ops:
-            yield ops[operand]
-        elif operand[0].isdigit():
-            yield int(operand, 0)
-
-
-# ---------------------------------------------------------------- matrix ---
 
 def size_gaps(native_size, client_gate_size, server_size, client_recv, server_recv):
     """D compares native and adapted S->C sizes. U marks unknown receive sizes.
@@ -474,16 +473,83 @@ def write_markdown(rows, path):
     return counts
 
 
+# Coordinated client contracts. Receive and transmit lengths are independent.
+CLIENT_EXTENSIONS = {
+    'OpMerchantRequestV1': (20, 20), 'OpMerchantListV1': (352, None),
+    'OpMerchantBuyV1': (None, 40), 'OpSealSelectionV1': (36, 28),
+    'OpSealExtractV1': (None, 60), 'OpSkillDecision': (28, None),
+    'OpCelestialQuote': (48, None), 'OpCelestialDecision': (None, 36),
+    'OpTradeDecision': (None, 172), 'OpTradeState': (772, None),
+    'OpChallengeDecision': (32, 32), 'OpKibitaQuote': (48, None),
+    'OpKibitaConfirm': (None, 36), 'OpMerchantPricePolicy': (20, None),
+    'OpShopControl': (24, 24), 'OpShopBrowse': (208, None),
+    'OpRecruitFee': (24, 24), 'OpFormBarV1': (36, 36),
+}
+
+
+def merge_extensions(rows, constants, usage):
+    existing = {int(row['opcode'], 0): row for row in rows}
+    for name, (recv, send) in CLIENT_EXTENSIONS.items():
+        op = constants[name]
+        entry = usage[op]
+        if (bool(entry['send']), entry['handled'], entry['size']) != (bool(recv), bool(send), send):
+            raise ValueError(f'Check {name} delivery and length: {entry}')
+        row = existing.get(op)
+        if row is None:
+            row = dict.fromkeys(rows[0], '')
+            row.update(opcode=f'0x{op:03X}', names=name, native_recv=0, native_send=0, gaps='B')
+            rows.append(row)
+        row.update(client_recv=str(bool(recv)), client_send=str(bool(send)),
+                   client_gate_size=recv or '', client_send_size=send or '',
+                   server_recv=str(entry['handled']), server_size=entry['size'] or '')
+    covered = {int(row['opcode'], 0) for row in rows}
+    missing = sorted(name for name, value in constants.items() if name.startswith('Op') and value not in covered)
+    if missing:
+        raise ValueError(f'Review missing opcode contracts: {missing}')
+    rows.sort(key=lambda row: int(row['opcode'], 0))
+
+
+def refresh_server():
+    directory = Path(__file__).resolve().parent / 'client748/inventory'
+    tsv = directory / 'opcode-matrix.tsv'
+    markdown = ROOT / 'DOCS/protocol/opcode-compatibility-matrix.md'
+    with tsv.open(encoding='utf-8', newline='') as stream:
+        rows = list(csv.DictReader(stream, delimiter='\t'))
+    paths = outbound_paths()
+    constants, _ = server_constants()
+    sent = deliveries(paths, constants)
+    merge_extensions(rows, constants, server_usage(constants, paths))
+    if not {0x119, 0x36C, 0x387, 0x388, 0x39D, 0x39E} <= sent.keys() or 0x7F21 in sent:
+        raise ValueError('Review delivery paths before changing the matrix')
+    for row in rows:
+        for flag in ('server_recv', 'client_recv', 'client_send'):
+            if row[flag] not in ('True', 'False'):
+                raise ValueError(f'Invalid {flag}')
+            row[flag] = row[flag] == 'True'
+        op = int(row['opcode'], 0)
+        row['server_send'] = op in sent
+        row['gaps'] = row['gaps'].replace('E', '')
+        if row['server_send'] and not row['client_recv']:
+            row['gaps'] += 'E'
+    write_tsv(rows, tsv)
+    write_markdown(rows, markdown)
+    evidence = ['classification\tsymbol\tpath'] + ['\t'.join(parts) for parts in paths]
+    (directory / 'opcode-delivery.tsv').write_bytes(('\n'.join(evidence) + '\n').encode())
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest='command', required=True)
     ops = sub.add_parser('opcodes', help='Write every known opcode (for the Ghidra census)')
     ops.add_argument('--out', required=True)
+    sub.add_parser('server-only', help='Refresh delivery on the retained native matrix')
     mat = sub.add_parser('matrix')
     mat.add_argument('--tsv', required=True)
     mat.add_argument('--markdown', required=True)
     mat.add_argument('--native-export', required=True)
     args = parser.parse_args()
+    if args.command == 'server-only':
+        return refresh_server()
     if args.command == 'opcodes':
         values = set(native_gate()) | set(client_constants().values()) | \
             {v for k, v in server_constants()[0].items() if k.startswith('Op')}

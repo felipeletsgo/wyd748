@@ -159,6 +159,8 @@ func TestColosseumNFollowsConfiguredSchedule(t *testing.T) {
 	arch.Char.Evolution = archEvolution
 	fallen := addZonePlayer(w, 3, 2632, 1730, 500)
 	observer := addZonePlayer(w, 4, 2600, 1726, 500)
+	mortal.Session = net.NewTestSession(1, 1<<14)
+	fallen.Session = net.NewTestSession(3, 1<<14)
 	observer.Session = net.NewTestSession(4, 1<<14) // room for every wave and removal
 	w.players = map[*net.Session]*Player{mortal.Session: mortal, arch.Session: arch, fallen.Session: fallen, observer.Session: observer}
 	runColosseumUntil(w, clock, 5)
@@ -289,11 +291,17 @@ func TestColosseumEntryRules(t *testing.T) {
 	if colosseumArea.contains(hidden.X, hidden.Y) || hidden.Char.Inv[60].Index == 0 {
 		t.Fatal("an elixir outside the 60 scanned slots paid the entry")
 	}
-	w.colosseum.unpaid[retried] = true // a rejected critical write marks the player unpaid
-	clock.Advance(time.Second)
-	w.tickColosseum(clock.Now())
-	if retried.Char.Inv[5].Index != colosseumElixirItem || !retried.Char.ColosseumElixirCredit || len(w.colosseum.unpaid) != 0 {
-		t.Fatal("an admission retry failed to use the saved credit")
+	if retried.Char.Inv[3].Index != 0 || retried.Char.Inv[5].Index != colosseumElixirItem {
+		t.Fatal("admission did not consume exactly the first usable elixir")
+	}
+	credited := addZonePlayer(w, 3, 2630, 1720, 500)
+	credited.Char.ColosseumElixirCredit = true
+	credited.Char.Inv[5] = model.Item{Index: colosseumElixirItem}
+	w.colosseum.unpaid[credited] = true
+	w.retryColosseumElixir()
+	if credited.Char.Inv[5].Index != colosseumElixirItem || !credited.Char.ColosseumElixirCredit ||
+		w.colosseum.unpaid[credited] || w.colosseum.paid[credited] != credited.Char {
+		t.Fatal("retry did not admit the existing entry credit without charging again")
 	}
 
 	w, clock = colosseumWorld(t, time.Date(2026, 10, 21, 19, 4, 59, 0, time.UTC))

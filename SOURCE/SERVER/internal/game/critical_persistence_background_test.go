@@ -210,7 +210,7 @@ func TestCriticalTradeParksBehindPartnerAutosave(t *testing.T) {
 }
 
 // Double fault: the autosave outcome is unknown while a trade is parked. The
-// trade never reaches storage, its participants are isolated, and only the
+// trade never reaches storage, its healthy partner stays online, and only the
 // unknown autosave keeps a fence until its exact outcome is verified.
 func TestCriticalParkedTradeAfterUnknownAutosaveReleasesOnlyPartner(t *testing.T) {
 	w, a, b, _, backend, queue, release := criticalTradeFixture(t, 0, 0, "none")
@@ -226,8 +226,8 @@ func TestCriticalParkedTradeAfterUnknownAutosaveReleasesOnlyPartner(t *testing.T
 	awaitReadyCriticalResults(t, queue, 1)
 	w.processCriticalCompletions(1)
 	aKey, bKey := accountSessionKey(a.Account.Name), accountSessionKey(b.Account.Name)
-	if len(backend.entered) != 0 || !a.PersistencePoisoned || !a.Session.IsClosed() || !b.Session.IsClosed() {
-		t.Fatal("parked trade reached storage or its participants stayed live")
+	if len(backend.entered) != 0 || !a.PersistencePoisoned || !a.Session.IsClosed() || b.Session.IsClosed() || b.PersistencePoisoned || a.Trade != nil || b.Trade != nil {
+		t.Fatal("unsent trade reached storage or isolated the wrong participants")
 	}
 	if queue.failedAccounts[aKey] != snapshot || queue.failedAccounts[bKey] != 0 || len(queue.pending) != 1 ||
 		w.criticalAccountReserved(b.Account.Name) || !w.criticalAccountReserved(a.Account.Name) {

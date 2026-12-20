@@ -2,12 +2,14 @@ package game
 
 import (
 	"context"
+	"encoding/binary"
 	"fmt"
 	"testing"
 	"time"
 
 	"wydgo/internal/model"
 	"wydgo/internal/store"
+	"wydgo/internal/wire"
 )
 
 func TestPeriodicKillSettlementExceedsSingleWriteCapacity(t *testing.T) {
@@ -157,4 +159,104 @@ func addFinalPoisonTickMob(w *World, owner *Player, id uint16, at time.Time) *Mo
 	w.registerMobSpatial(mob)
 	w.activeMobs[id] = mob
 	return mob
+}
+
+func TestPoisonFinalPulsePublishesPersonalKillConfirmationAfterAck(t *testing.T) {
+	for _, reject := range []bool{false, true} {
+		name := "commit"
+		if reject {
+			name = "rejection"
+		}
+		t.Run(name, func(t *testing.T) {
+			owner, _ := networkedTestPlayer(1, "PulseOwner", 2175, 2100)
+			member, _ := networkedTestPlayer(2, "PulseMember", 2174, 2100)
+			dead, _ := networkedTestPlayer(3, "DeadMember", 2174, 2101)
+			otherSector, _ := networkedTestPlayer(4, "AcrossSector", 2176, 2101)
+			private, _ := networkedTestPlayer(5, "PrivateMember", 2174, 2099)
+			laterCaster, _ := networkedTestPlayer(6, "LaterCaster", 2175, 2099)
+			players := []*Player{owner, member, dead, otherSector, private, laterCaster}
+			party := &Party{Members: players[:5]}
+			for _, p := range party.Members {
+				p.Party = party
+			}
+			setPlayerCurHP(dead.Char, 0)
+			w := worldWithNetworkedPlayers(players...)
+			w.clock = newFakeClock(time.Unix(1_800_000_000, 0))
+			w.rng, w.gameplay = fixedRNG{}, model.DefaultGameplayConfig()
+			w.itemInstances = map[string]*ItemInstance{
+				"other-room": {RuntimeID: "other-room", State: "combat", MemberIDs: []uint16{private.ID}},
+			}
+			w.rebuildPlayerInstanceIndex()
+			claimCriticalTestPlayers(t, w, players...)
+			mob := addFinalPoisonTickMob(w, owner, 1400, w.now())
+			before := make(map[*Player]uint32, len(players))
+			for _, p := range players {
+				p.Char.Exp = uint32(p.ID) * 10
+				p.show(mob.ID)
+				before[p] = p.Char.Exp
+			}
+			gate, release := criticalGate(t)
+			backend := &criticalTestStore{entered: make(chan criticalWrite, 1), release: gate}
+			if reject {
+				backend.failure = criticalCertifiedRejection(t)
+			}
+			queue := newCriticalTestQueue(t, &criticalBatchTestStore{backend}, 1, 2)
+			t.Cleanup(release)
+			w.criticalWrites = newCriticalPersistenceOwner(queue)
+			w.applySkillMobEffects(laterCaster, mob, model.SkillDef{Index: 40, AffectType: 20, AffectValue: 1}, 1)
+			w.tickMobAffects(w.now(), 0, 1)
+			proposal := awaitCriticalWrite(t, backend.entered)
+			if len(proposal.accounts) != 2 {
+				t.Fatalf("reward proposal contains %d accounts, want 2", len(proposal.accounts))
+			}
+			proposed := make(map[string]uint32, len(proposal.accounts))
+			for _, account := range proposal.accounts {
+				proposed[account.Name] = account.Chars[0].Exp
+			}
+			for _, p := range []*Player{owner, member} {
+				if proposed[p.Account.Name] <= before[p] {
+					t.Fatalf("missing EXP credit for %s", p.Char.Name)
+				}
+			}
+			checkFrames := func(acknowledged bool) {
+				t.Helper()
+				for _, p := range players {
+					exp := before[p]
+					paid := acknowledged && !reject && (p == owner || p == member)
+					if paid {
+						exp = proposed[p.Account.Name]
+					}
+					if p.Char.Exp != exp {
+						t.Fatalf("%s has EXP %d, want %d", p.Char.Name, p.Char.Exp, exp)
+					}
+					var deaths, balances int
+					for _, packet := range readPvPTestPackets(t, p) {
+						header := wire.ParseHeader(packet)
+						switch header.Type {
+						case wire.OpCNFMobKill:
+							deaths++
+							if len(packet) != 24 || binary.LittleEndian.Uint16(packet[16:18]) != mob.ID ||
+								binary.LittleEndian.Uint16(packet[18:20]) != owner.ID || binary.LittleEndian.Uint32(packet[20:24]) != exp {
+								t.Fatalf("wrong personal kill confirmation for %s: %x", p.Char.Name, packet)
+							}
+						case wire.OpUpdateEtc:
+							balances++
+							if header.ID != p.ID {
+								t.Fatalf("wrong balance recipient: got %d, want %d", header.ID, p.ID)
+							}
+						}
+					}
+					if (deaths == 1) != (acknowledged && !reject && p != private) || deaths > 1 || (balances == 1) != paid || balances > 1 {
+						t.Fatalf("%s: confirmations=%d balance frames=%d after acknowledgement=%t", p.Char.Name, deaths, balances, acknowledged)
+					}
+				}
+			}
+			checkFrames(false)
+			release()
+			awaitReadyCriticalResults(t, queue, 1)
+			checkFrames(false)
+			w.processCriticalCompletions(1)
+			checkFrames(true)
+		})
+	}
 }

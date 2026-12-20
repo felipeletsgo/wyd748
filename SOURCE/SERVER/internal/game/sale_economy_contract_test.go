@@ -32,8 +32,8 @@ func saleEconomyCases(t *testing.T) []saleEconomyCase {
 		{"quarter_5001", model.ItemDef{Index: 400, Price: 20004}, 5001, 3334},
 		{"quarter_10000", model.ItemDef{Index: 400, Price: 40000}, 10000, 6666},
 		{"quarter_10001", model.ItemDef{Index: 400, Price: 40004}, 10001, 5000},
-		{"powder_412", catalog.Items[412], 250000, 800000},
-		{"powder_413", catalog.Items[413], 225, 225},
+		{"powder_412", catalog.Items[412], 0, 800000},
+		{"powder_413", catalog.Items[413], 0, 225},
 		{"ability_185", model.ItemDef{Index: 400, Price: 20004,
 			StaticEffects: []model.StaticEffect{{Name: "EF_VOLATILE", Value: 185}}}, 5001, 20004},
 	}
@@ -111,7 +111,8 @@ func TestSaleEconomyCurrentPaymentLifecycle(t *testing.T) {
 		for _, taxed := range []bool{false, true} {
 			for _, passive := range []bool{false, true} {
 				for _, mode := range []string{"success_replay", "save_failure_retry", "gold_cap", "treasury_cap"} {
-					if mode == "treasury_cap" && !taxed {
+					if mode == "treasury_cap" && (!taxed || fixture.currentBase == 0) ||
+						mode == "gold_cap" && fixture.currentBase == 0 {
 						continue
 					}
 					name := fmt.Sprintf("%s/tax_%t/passive_%t/%s", fixture.name, taxed, passive, mode)
@@ -153,12 +154,14 @@ func TestSaleEconomyCurrentPaymentLifecycle(t *testing.T) {
 						want.Chars[p.CharSlot].Inv[slot] = model.Item{}
 						want.Chars[p.CharSlot].Gold += uint32(net)
 						st := &saleEconomyContractStore{t: t, player: p, account: want,
-							taxed: taxed, treasury: territory.Treasury + revenue}
+							taxed: revenue != 0, treasury: territory.Treasury + revenue}
 						w.store = st
 						if mode == "save_failure_retry" {
 							st.err = errors.New("sale transaction unavailable")
 						}
 						packet := saleIngressPacket(shop.ID, placeInv, slot)
+						binary.LittleEndian.PutUint32(packet[20:24], uint32(net))
+						wire.PutItem(packet, 24, p.Char.Inv[slot])
 						packetBefore := append([]byte(nil), packet...)
 						w.handle(command{s: p.Session, pkt: packet})
 						if !reflect.DeepEqual(packet, packetBefore) {
@@ -170,7 +173,10 @@ func TestSaleEconomyCurrentPaymentLifecycle(t *testing.T) {
 								t.Fatal("rejected sale did not preserve the complete account, treasury, or player binding")
 							}
 							if mode == "gold_cap" {
-								if p.Session.QueuedPacketsForTest() != 2 || st.saves+st.gameSaves != 0 {
+								packets := readPvPTestPackets(t, p)
+								if len(packets) != 2 || st.saves+st.gameSaves != 0 ||
+									wire.ParseHeader(packets[0]).Type != wire.OpMessagePanel ||
+									wire.ParseHeader(packets[1]).Type != wire.OpSendItem {
 									t.Fatal("gold-cap rejection persisted or omitted the unchanged item response")
 								}
 								return

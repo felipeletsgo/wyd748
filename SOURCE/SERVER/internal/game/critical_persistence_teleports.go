@@ -55,12 +55,18 @@ func (w *World) queuePlayerTeleportWithCounters(p *Player, proposed *model.Accou
 func (w *World) queuePlayerTeleportSnapshot(p *Player, proposed *model.Account, x, y uint16,
 	operation string, publish func(), afterAck func(), reject func(), revive bool, character *criticalCharacterState,
 	preserveHomeCity bool, destinationAllowed func(uint16, uint16) bool, releaseExtra ...func()) error {
+	return w.queueTeleportMutation(p, proposed, x, y, operation, publish, afterAck, reject, revive, character, preserveHomeCity, destinationAllowed, nil, releaseExtra...)
+}
+
+func (w *World) queueTeleportMutation(p *Player, proposed *model.Account, x, y uint16,
+	operation string, publish func(), afterAck func(), reject func(), revive bool, character *criticalCharacterState,
+	preserveHomeCity bool, destinationAllowed func(uint16, uint16) bool, install func(*model.Char), releaseExtra ...func()) error {
 	if p == nil || p.Char == nil || p.Account == nil || proposed == nil ||
 		!bindCriticalPlayer(p).current(w) || w.criticalWrites == nil {
 		return errCriticalPersistenceIdentity
 	}
-	if w.criticalTradeReserved(p) {
-		return errCriticalPersistenceBusy
+	if conflict := w.criticalTradeConflict(p); conflict != noConflict {
+		return conflict.busy()
 	}
 	departure, err := w.prepareCriticalInstanceDeparture(p)
 	if err != nil {
@@ -100,10 +106,9 @@ func (w *World) queuePlayerTeleportSnapshot(p *Player, proposed *model.Account, 
 			if reject != nil {
 				reject()
 			}
-			// An arena corpse never moved locally. ActionStop would play a warp
-			// and clear the client's death flag even though revival was rejected.
+			// Cancel the owner's route without playing a warp or altering death state.
 			if !revive && !p.Session.IsClosed() {
-				p.Session.Send(wire.ActionStop(p.ID, p.X, p.Y))
+				p.Session.Send(wire.ActionRouteCorrection(p.ID, p.X, p.Y))
 			}
 		},
 		afterAck: func() {
@@ -139,6 +144,9 @@ func (w *World) queuePlayerTeleportSnapshot(p *Player, proposed *model.Account, 
 		instanceKeys: departure.keyed(w), character: character}, operation,
 		"The teleport could not be completed.", func() {
 			departure.install(w)
+			if install != nil {
+				install(ch)
+			}
 			p.Char.Gold, p.Char.Inv = ch.Gold, ch.Inv
 			if character != nil {
 				p.SpecialCoins = maps.Clone(character.state.SpecialCoins)

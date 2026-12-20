@@ -78,6 +78,11 @@ _WG_Open_Cargo_Near_Cargo_Keeper_First	Abra primeiro seu Baú perto de um Guardi
 _WG_Not_Spirits_Seal	Isto não é um Selo do Espírito.
 _WG_Spirits_Seal_Empty_Or_Invalid	O Selo do Espírito está vazio ou é inválido.
 _WG_Spirits_Seal_Data_Unavailable	Os dados do Selo do Espírito estão indisponíveis.
+_WG_Move_Items_Gold_To_Cargo	Mova todos os itens, equipamentos e ouro para o Baú antes de selar este personagem.
+_WG_Pending_Rewards_Before_Sealing	Aguarde as recompensas pendentes concluírem antes de selar este personagem.
+_WG_Seal_Fame_Credited_D	Capa Elite concedida; fama creditada: %d (limite atingido).
+_WG_Counter_Reward_No_Room	A recompensa ultrapassa o limite do saldo. O item foi mantido.
+_WG_Spirits_Seal_Recovery_Required	Este Selo do Espírito tem itens ou ouro. Contate o suporte para recuperação.
 _WG_Invalid_Character_Name	Nome de personagem inválido.
 _WG_Character_Name_Already_Use	Esse nome de personagem já está em uso.
 _NN_NoEmptySlot	Não há espaço livre para personagem.
@@ -103,6 +108,8 @@ _WG_Extract_Or_Move_Filled_Spirits_Seal	Extraia ou mova o Selo do Espírito pree
 _WG_Save_Failed_Inventory_Was_Not_Changed	Falha ao salvar. O inventário não foi alterado.
 _WG_Inventory_Cleared	Inventário limpo.
 _WG_Usage_Parry_Player	Uso: /parry <jogador>
+_WG_Whisper_Busy	Destinatário ocupado. Mensagem não enviada.
+_WG_Whisper_Unconfirmed	Envio da mensagem sem confirmação.
 _NN_Not_Connected	Esse jogador não está online.
 _WG_Accuracy_D_Evasion_D_Against_S	[Precisão: %d%% | Esquiva: %d%%] contra %s
 _WG_S_Not_Online	%s não está online.
@@ -230,6 +237,7 @@ _WG_Quiz_Reward_Delivery_Busy_Please_Try	Quiz: a entrega da recompensa está ocu
 
 # gamble.go
 _WG_Invalid_Gamble_Bet	Aposta do Gamble inválida.
+_WG_Gamble_Max_Bet_For_Jackpot_D	Aposta máxima do Gamble para o jackpot atual é %d de gold.
 _NN_Not_Enough_Money	Você não tem gold suficiente.
 _WG_Gamble_Temporarily_Unavailable	O Gamble está temporariamente indisponível.
 
@@ -429,6 +437,7 @@ _WG_Must_Level_Receive_Cape	Você precisa ter nível 256 para receber esta capa.
 _WG_Master_Cape_Requires_Celestial_Character	A capa Master exige um personagem Celestial.
 _WG_Current_Cape_Cannot_Receive_Kingdom_Medal	Sua capa atual não pode receber a medalha do reino.
 _DN_Need_D_Sapphire	Você precisa de %d Safiras.
+_WG_Exact_Kingdom_Sapphires	Pague exatamente %d Safiras. Use pelo menos %d avulsas. Pacotes de 10 são indivisíveis.
 _WG_Save_Failed_Kingdom_Was_Not_Changed	Falha ao salvar. O reino não foi alterado.
 _WG_Dead_Characters_Cannot_Leave_Kingdom	Personagens mortos não podem sair de um reino.
 _WG_Do_Not_Belong_Kingdom	Você não pertence a um reino.
@@ -471,6 +480,7 @@ _WG_Player_Unavailable_Or_Out_Range	Jogador indisponível ou fora de alcance.
 _NN_Have_Own_Party_Already	Esse jogador já está em um grupo.
 _WG_Only_Leader_Can_Invite	Somente o líder pode convidar.
 _NN_Partys_Full	O grupo está cheio.
+_WG_Party_Busy	Um membro do grupo está ocupado. Tente novamente.
 _WG_Party_Invitation_Expired	O convite para o grupo expirou.
 _WG_Could_Not_Join_Party	Você não conseguiu entrar nesse grupo.
 _WG_Only_Leader_Can_Remove_Members	Somente o líder pode remover membros.
@@ -524,6 +534,8 @@ _WG_Quiz_Correct_But_Inventory_Full_Make	Quiz: correto, mas seu inventário est�
 _WG_Resetting_Attributes_Requires_Sapphires_Or_Return	Reiniciar atributos exige 30 Safiras ou Return Of Ability.
 _NN_Cant_with_armor	Desequipe primeiro sua armadura e suas armas.
 _WG_Character_Class_Cannot_Reset	A classe deste personagem não pode ser reiniciada.
+_WG_No_Distributed_Points	Não há pontos distribuídos para reiniciar.
+_WG_No_Effect_Space	Não há espaço suficiente para efeitos.
 _WG_Need_Sapphires_Or_Return_Ability	Você precisa de 30 Safiras ou Return Of Ability.
 _WG_Attribute_Reset_Unavailable_Please_Try_Again	A reinicialização de atributos está indisponível. Tente novamente mais tarde.
 _WG_Reset_Material_Could_Not_Consumed	Não foi possível consumir o material de reinicialização.
@@ -974,7 +986,7 @@ _WG_Power_Without_Balance_Just_Faster_Way	Poder sem equilíbrio é só um jeito 
 _WG_Trolls_Beyond_Gate_Carry_What_I	Os trolls além do portão carregam o que preciso. Tome deles.
 _WG_Show_Me_First_Gate_Key_I	Mostre-me a Chave do Primeiro Portão e eu o recompensarei.
 _WG_Well_Done_Take_These_Potions	Muito bem! Pegue estas poções.
-_WG_Come_Back_As_Mortal_Below_Level	Volte como Mortal abaixo do nível 41, com a Chave do Primeiro Portão.
+_WG_Come_Back_As_Mortal_Below_Level	Volte como Mortal abaixo do nível 35, com a Chave do Primeiro Portão.
 _WG_New_Blood_Stand_Straight_Show_Me	Sangue novo! Fique em pé. Mostre a chave e eu encho sua bolsa.
 _WG_Potions_First_Glory_Later_Order_Keeps	Poções primeiro, glória depois. É essa ordem que mantém você respirando.
 _WG_Every_Knight_I_Trained_Started_Exactly	Todo cavaleiro que treinei começou exatamente onde você está.
@@ -983,7 +995,7 @@ _WG_Have_Entered_Bless_God_Area	Você entrou na área da Bênção do Deus.
 _WG_Bless_God_Mortal_Between_Levels	A Bênção do Deus é para um Mortal entre os níveis 70 e 74.
 _WG_Kneel_God_Will_Look_East_Trolls	Ajoelhe-se, e o deus olhará para o leste com você. Os trolls esperam lá.
 _WG_Blessing_Not_Given_Survived	A bênção não é dada. É sobrevivida.
-_WG_Seventy_Summers_No_More_Come_Now	Setenta verões e nada mais. Venha agora, ou não venha.
+_WG_Seventy_Summers_No_More_Come_Now	Aproxime-se se quiser receber a bênção.
 _WG_Entrance_Path_Knighthood_Trial	Entrada para a prova do Caminho do Cavaleiro.
 _WG_Have_Entered_Path_Knighthood_Area	Você entrou na área do Caminho do Cavaleiro.
 _WG_Path_Knighthood_Mortal_Between_Levels	O Caminho do Cavaleiro é para um Mortal entre os níveis 100 e 150.
@@ -1016,7 +1028,7 @@ _WG_Bring_Key_I_Will_Put_Edge	Traga a chave e eu afio essa sua arma.
 _WG_One_Reward_Per_Recruit_Spend_Weapon	Uma recompensa por recruta. Use-a na arma que pretende manter.
 _WG_Show_Me_Final_Gate_Key_I	Mostre-me a Chave do Portão Final e eu abençoo todo o seu equipamento.
 _WG_Equipment_Has_Been_Blessed_Go_Earn	Seu equipamento foi abençoado. Vá e faça por merecer.
-_WG_Clear_Second_Gate_Bring_Me_Final	Vença o segundo portão e traga-me a Chave do Portão Final.
+_WG_Clear_Second_Gate_Bring_Me_Final	Antes do nível 35, vença o segundo portão e traga a Chave do Portão Final.
 _WG_Final_Gate_Past_There_No_Trainers	Portão final. Depois dele não há treinadores, só monstros.
 _WG_Give_Me_Key_I_Will_Harden	Dê-me a chave e eu fortaleço cada peça que você veste.
 _WG_Came_Recruit_Leave_Camp_Soldier	Você chegou recruta. Sai deste acampamento soldado.
@@ -1182,3 +1194,34 @@ _WG_Remove_Helmet_Before_Celestial	Retire o elmo antes de evoluir para Celestial
 _WG_Fury_Unlock_Failed	A Pedra da Fúria falhou ao destravar o nível 90.
 _WG_Equip_Arcana_Base_Cythera	Equipe uma Cythera compatível com a composição Arcana.
 _WG_Bargain_Not_Enough_Mana	Você precisa de mais mana para usar Barganhar.
+_WG_Rune_Both_Floor	Recolha sua runa e seu ingresso no chão.
+_WG_Rune_Ticket_Floor	Runa no inventário. Recolha seu ingresso no chão.
+_WG_Rune_Floor	Recolha sua runa no chão.
+_WG_Rune_Floor_Ticket_Stored	Ingresso no inventário. Recolha sua runa no chão.
+_WG_Rune_Both_Stored	Runa e ingresso no inventário.
+_WG_Tower_Medal_Green	Prêmio da Guerra da Torre: medalha verde.
+_WG_Tower_Medal_Gold	Prêmio da Guerra da Torre: medalha dourada.
+_WG_Tower_Medal_Red	Prêmio da Guerra da Torre: medalha vermelha.
+_WG_Colosseum_Entry_Cancelled	Coliseu cancelado. Créditos de entrada não usados foram preservados.
+
+# City bids and instance admission
+_WG_CityBid_Invalid	Desafio de cidade inválido.
+_WG_CityBid_Saturday	As inscrições abrem somente aos sábados.
+_WG_CityBid_Kingdom	A guerra de cidades exige uma guilda do reino 7 ou 8.
+_WG_CityBid_Location	O líder deve ser cidadão deste canal e estar na cidade desafiada.
+_WG_CityBid_Closed	Inscrição de cidade encerrada ou inválida.
+_WG_CityBid_Own	A guilda não pode desafiar a própria cidade.
+_WG_CityBid_Legacy	As inscrições antigas precisam ser migradas antes dos lances.
+_WG_CityBid_Lower	O lance não pode ser reduzido.
+_WG_CityBid_Fame	Fama da guilda insuficiente para aumentar o lance.
+_WG_CityBid_Leader	Somente o líder da guilda pode fazer um lance.
+_WG_Instance_Ticket_Refused	Entrada recusada. Seu ingresso não foi consumido.
+_WG_Portal_Arrival	Você chegou a %s.
+_WG_Channel_Transfer_Maintenance	Canal em manutenção. Tente novamente mais tarde.
+_WG_Channel_Transfer_Revive	Reviva antes de mudar de canal.
+_WG_Channel_Transfer_Pending	Aguarde o fim da troca de canal em andamento.
+_WG_Channel_Transfer_Trade	Termine a troca antes de mudar de canal.
+_WG_Channel_Transfer_Shop	Feche sua loja antes de mudar de canal.
+_WG_Channel_Transfer_Instance	Saia da instância antes de mudar de canal.
+_WG_Channel_Transfer_Battle	Saia da batalha antes de mudar de canal.
+_WG_Channel_Transfer_Save	Aguarde o fim do salvamento.

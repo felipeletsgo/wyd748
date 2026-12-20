@@ -230,6 +230,8 @@ Admit each optional creation as one ordered sequence, including ongoing movement
 Check packet slots and retained bytes under the same enqueue lock as required traffic.
 Open the visibility entry only after the full sequence enters the queue.
 Keep required traffic on the existing fail-closed path.
+Check group entry against [scene admission](operations.md#scene-and-landing-admission) before assigning arena seats.
+Retry accepted challenges within the invitation deadline. Preserve retirement order during simultaneous event expiry.
 Before a full refresh changes the spatial cell, reconcile the old observer
 window against the new position and runtime. Remove published avatars even if
 the reciprocal creation on the moving player's client was deferred.
@@ -484,7 +486,8 @@ W8 source status (2026-11-01): steps 1 and 2 are implemented.
   globals that differ between their detached before and after states. Reservations, retained
   checks and installs cover only that scope. Rooms tick unless their own runtime is reserved;
   dirt is tracked per runtime and flushed as keyed writes. Entry stays whole-aggregate because
-  it reads exclusive groups and other rooms; Gamble and Nightmare kill rewards also stay whole.
+  it reads exclusive groups and other rooms. Row adapters reserve channel globals for Gamble
+  and the affected room for Nightmare boss rewards. Full adapters retain the entire aggregate.
   Disconnect releases a session with no room membership after its account save. For a room member,
   disconnect keeps the account claim until the affected rows commit and the actor applies the
   departure. A failure retains the session ownership. An unknown outcome also fences those rows.

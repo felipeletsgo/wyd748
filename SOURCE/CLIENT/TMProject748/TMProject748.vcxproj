@@ -45,7 +45,7 @@
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
   </ImportGroup>
   <PropertyGroup Label="UserMacros">
-    <WydBuildRoot Condition="'$(WydBuildRoot)'==''">$(SolutionDir)..\..\build\temporary\client-build\</WydBuildRoot>
+    <WydBuildRoot Condition="'$(WydBuildRoot)'==''">$(MSBuildThisFileDirectory)..\..\..\build\temporary\client-build\</WydBuildRoot>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <LinkIncremental>true</LinkIncremental>
@@ -656,7 +656,6 @@
     </ResourceCompile>
   </ItemGroup>
   <ItemGroup>
-    <Image Include="small.ico" />
     <Image Include="TMProject.ico" />
   </ItemGroup>
   <ItemGroup>
@@ -677,7 +676,7 @@
     <None Include="Resources\PremiumNell\*.png" />
     <None Include="Resources\PremiumNell\*.gif" />
   </ItemGroup>
-  <Target Name="InitializeWebView2" BeforeTargets="ClCompile" Condition="!Exists('$(WebView2SdkRoot)\build\native\include\WebView2.h') Or !Exists('$(WebView2SdkRoot)\build\native\x86\WebView2LoaderStatic.lib')">
+  <Target Name="InitializeWebView2" BeforeTargets="ClCompile">
     <Exec Command="pwsh -NoProfile -File &quot;$(ProjectDir)..\..\..\tools\client-assets\Initialize-WebView2.ps1&quot;" />
   </Target>
   <ItemGroup>

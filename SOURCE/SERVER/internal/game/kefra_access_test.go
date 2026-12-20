@@ -291,3 +291,41 @@ func TestCriticalKefraHallEntryRejectsAccountOnlyPersistence(t *testing.T) {
 		t.Fatal("account-only persistence granted a non-durable Kefra entry")
 	}
 }
+
+func TestL6PublicPortalEdgesAndDungeonReturn(t *testing.T) {
+	for _, x := range []uint16{2360, 2363, 2368, 2371} {
+		for _, y := range []uint16{3892, 3895} {
+			for _, entry := range []uint32{0, 1} {
+				w, p, st := kefraAccessFixture(t)
+				setKefraAccessPosition(w, p, x, y)
+				p.SpecialCoins = map[string]uint32{kefraTicketCounter: entry}
+				w.onReqTeleport(p.Session, make([]byte, 16))
+				if entry == 0 && (p.Char.Gold != 50000 || p.X != x || p.Y != y || st.writes != 0) ||
+					entry == 1 && (p.Char.Gold != 49300 || p.X != 2366 || p.Y != 3910 || st.writes != 1 || counterBalance(p, kefraTicketCounter) != 0) {
+					t.Fatalf("ticket edge %d %d %d", x, y, entry)
+				}
+			}
+		}
+	}
+	for _, open := range []bool{false, true} {
+		w, p, _ := kefraAccessFixture(t)
+		w.guilds = &model.GuildRegistry{}
+		w.guilds.Wars.Kefra.Defeated = open
+		w.store = &craftStore{}
+		setKefraAccessPosition(w, p, 2367, 3927)
+		w.onReqTeleport(p.Session, make([]byte, 16))
+		if open && (p.X != 3250 || p.Y != 1703 || p.Char.Gold != 49300) || !open && (p.X != 2367 || p.Y != 3927 || p.Char.Gold != 50000) {
+			t.Fatal("mirror gate", open)
+		}
+	}
+	w, p, _ := kefraAccessFixture(t)
+	st := &craftStore{}
+	w.store = st
+	for i, pos := range [][4]uint16{{1006, 3993, 747, 3817}, {747, 3817, 1006, 3994}, {744, 3816, 1006, 3994}} {
+		setKefraAccessPosition(w, p, pos[0], pos[1])
+		w.onReqTeleport(p.Session, make([]byte, 16))
+		if p.X != pos[2] || p.Y != pos[3] || p.Char.Gold != 50000-uint32(i+1)*700 || st.saves != i+1 {
+			t.Fatalf("dungeon %d %d %d %d", i, p.X, p.Y, p.Char.Gold)
+		}
+	}
+}

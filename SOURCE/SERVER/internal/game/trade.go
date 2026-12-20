@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"sync/atomic"
 	"time"
 
 	"wydgo/internal/model"
@@ -18,6 +19,8 @@ const (
 	tradeActiveTTL = 5 * time.Minute
 )
 
+var nextTradeID atomic.Uint64
+
 // TradeState exists only in RAM. Items remain in inventory until both players
 // confirm; CarryPos + Items form an anti-duplication snapshot.
 type TradeState struct {
@@ -27,7 +30,19 @@ type TradeState struct {
 	Gold       uint32
 	Checked    bool
 	ExpiresAt  time.Time
+	id         uint64
+	revision   uint32
 	invitation tradeInviteRecipient
+}
+
+func tradeActiveExpired(a, b *TradeState, now time.Time) bool {
+	if a != nil && !a.ExpiresAt.IsZero() && !now.Before(a.ExpiresAt) {
+		return true
+	}
+	if b != nil && !b.ExpiresAt.IsZero() && !now.Before(b.ExpiresAt) {
+		return true
+	}
+	return false
 }
 
 type tradeInviteRecipient struct {
@@ -142,6 +157,7 @@ func updateTradeOffer(state, opponent *TradeState, req tradeRequest) error {
 
 func (w *World) tradeRequestValid(p, opponent *Player) bool {
 	return p != nil && opponent != nil && p != opponent && p.InWorld && opponent.InWorld &&
+		(p.Session == nil || !p.Session.IsClosed()) && (opponent.Session == nil || !opponent.Session.IsClosed()) &&
 		p.Char != nil && opponent.Char != nil && playerCurHP(p.Char) > 0 && playerCurHP(opponent.Char) > 0 &&
 		w.playersShareGameplaySpace(p, opponent) &&
 		inView(p.X, p.Y, opponent.X, opponent.Y)
@@ -153,7 +169,7 @@ func (w *World) onTrade(s *net.Session, pkt []byte) {
 		w.shuttingDown || p.PersistencePoisoned || s.IsClosed() || w.criticalTradeReserved(p) {
 		return
 	}
-	p.BrowsingGhostShopID = 0
+	w.endShopBrowse(p, p.BrowsingGhostShopID)
 	req, err := parseTradeRequest(pkt, p.Char)
 	if err != nil {
 		log.Printf("[#%d] TRADE packet rejected: %v", s.ID, err)
@@ -179,20 +195,30 @@ func (w *World) onTrade(s *net.Session, pkt []byte) {
 				s.Send(wire.CloseTrade(p.ID))
 				return
 			}
+			tradeID := offered.id
+			if tradeID == 0 {
+				tradeID = nextTradeID.Add(1)
+			}
+			p.incomingTrade = nil
+			p.retireLesson()
+			opponent.retireLesson()
 			p.ShopNPC, opponent.ShopNPC = 0, 0
 			p.Trade = &TradeState{
 				OpponentID: opponent.ID,
 				CarryPos:   emptyTradePositions(),
 				ExpiresAt:  now.Add(tradeActiveTTL),
+				id:         tradeID,
 			}
 			offered.invitation = tradeInviteRecipient{}
 			offered.ExpiresAt = p.Trade.ExpiresAt
-			opponent.Session.Send(wire.Trade(opponent.ID, p.Trade.Items, p.Trade.CarryPos, 0, false, p.ID))
+			offered.id = tradeID
+			w.sendTradeState(p, opponent, tradeActive)
+			w.sendTradeState(opponent, p, tradeActive)
 			log.Printf("[#%d] TRADE accepted: %s(%d) <-> %s(%d)", s.ID,
 				p.Char.Name, p.ID, opponent.Char.Name, opponent.ID)
 			return
 		}
-		if opponent.Trade != nil {
+		if opponent.Trade != nil || opponent.incomingTrade != nil || p.incomingTrade != nil {
 			s.Send(wire.MessagePanel(w.msg("_NN_Already_Trading")))
 			return
 		}
@@ -205,17 +231,27 @@ func (w *World) onTrade(s *net.Session, pkt []byte) {
 			OpponentID: opponent.ID,
 			CarryPos:   emptyTradePositions(),
 			ExpiresAt:  now.Add(tradeInviteTTL),
+			id:         nextTradeID.Add(1),
 			invitation: tradeInviteRecipient{session: opponent.Session, character: opponent.Char, characterUID: opponent.Char.UID},
 		}
+		p.retireLesson()
 		p.ShopNPC = 0
-		opponent.Session.Send(wire.Trade(opponent.ID, p.Trade.Items, p.Trade.CarryPos, 0, false, p.ID))
+		opponent.incomingTrade = p.Trade
+		w.sendTradeState(p, opponent, tradeInvite)
+		w.sendTradeState(p, p, tradeSent)
 		log.Printf("[#%d] TRADE invitation: %s(%d) -> %s(%d)", s.ID,
 			p.Char.Name, p.ID, opponent.Char.Name, opponent.ID)
 		return
 	}
 
-	if p.Trade.OpponentID != opponent.ID || opponent.Trade == nil || opponent.Trade.OpponentID != p.ID {
+	activeOpponent, _ := w.activeTradePair(p)
+	if activeOpponent != opponent {
 		w.cancelTrade(p, "inconsistent session")
+		return
+	}
+	now := w.now()
+	if tradeActiveExpired(p.Trade, opponent.Trade, now) {
+		w.cancelTrade(p, "timed out")
 		return
 	}
 	if err := w.validateTradableItems(req.Items); err != nil {
@@ -229,23 +265,25 @@ func (w *World) onTrade(s *net.Session, pkt []byte) {
 		return
 	}
 
+	changed := !tradeOfferEqual(p.Trade, req) || p.Trade.Checked && !req.Checked
 	if err := updateTradeOffer(p.Trade, opponent.Trade, req); err != nil {
 		w.cancelTrade(p, "offer changed during confirmation")
 		return
 	}
-	p.Trade.ExpiresAt = w.now().Add(tradeActiveTTL)
+	if changed {
+		p.Trade.revision++
+	}
+	p.Trade.ExpiresAt = now.Add(tradeActiveTTL)
 	opponent.Trade.ExpiresAt = p.Trade.ExpiresAt
 
 	if !req.Checked {
-		opponent.Session.Send(wire.Trade(opponent.ID, p.Trade.Items, p.Trade.CarryPos,
-			p.Trade.Gold, false, p.ID))
+		w.sendTradeState(p, opponent, tradeUpdate)
 		return
 	}
 
 	p.Trade.Checked = true
 	s.Send(wire.CNFTradeCheck(p.ID))
-	opponent.Session.Send(wire.Trade(opponent.ID, p.Trade.Items, p.Trade.CarryPos,
-		p.Trade.Gold, true, p.ID))
+	w.sendTradeState(p, opponent, tradeUpdate)
 	if opponent.Trade.Checked {
 		w.commitTrade(p, opponent)
 	}
@@ -309,6 +347,9 @@ func (w *World) validateTradeCapsules(account *model.Account, items [maxTradeIte
 		if capsule == nil || capsule.ItemUID != item.UID || !accountOwnsCapsuleSeal(account, capsule) {
 			return clientError("The Spirit's Seal data is unavailable.")
 		}
+		if characterHasCapsuleAssets(&capsule.Character, -1) {
+			return clientError("This Spirit's Seal has stored items or gold. Contact support for recovery.")
+		}
 		for _, inventory := range [][]model.Item{capsule.Character.Equip[:], capsule.Character.Inv[:]} {
 			for _, stored := range inventory {
 				if w.itemIsAccountBound(stored) {
@@ -367,13 +408,19 @@ func tradeGold(current uint32, outgoing, incoming uint32) (uint32, bool) {
 
 func (w *World) commitTrade(a, b *Player) {
 	if a == nil || b == nil || a.Trade == nil || b.Trade == nil ||
-		!a.Trade.Checked || !b.Trade.Checked || a.Trade.OpponentID != b.ID || b.Trade.OpponentID != a.ID {
+		a.Trade.invitation.session != nil || b.Trade.invitation.session != nil ||
+		!a.Trade.Checked || !b.Trade.Checked || a.Trade.OpponentID != b.ID || b.Trade.OpponentID != a.ID ||
+		(a.Trade.id != 0 && b.Trade.id != 0 && a.Trade.id != b.Trade.id) {
 		return
 	}
 	if w.criticalWrites != nil {
 		if w.shuttingDown || a.Account == nil || b.Account == nil || a.Session == nil || b.Session == nil ||
 			a.Session.IsClosed() || b.Session.IsClosed() || a.PersistencePoisoned || b.PersistencePoisoned ||
 			w.criticalTradeReserved(a) || w.criticalTradeReserved(b) || !w.tradeRequestValid(a, b) {
+			return
+		}
+		if tradeActiveExpired(a.Trade, b.Trade, w.now()) {
+			w.cancelTrade(a, "timed out")
 			return
 		}
 		for _, p := range []*Player{a, b} {
@@ -383,6 +430,9 @@ func (w *World) commitTrade(a, b *Player) {
 				return
 			}
 		}
+	} else if tradeActiveExpired(a.Trade, b.Trade, w.now()) {
+		w.cancelTrade(a, "timed out")
+		return
 	}
 	if err := w.validateTradeCapsules(a.Account, a.Trade.Items); err != nil {
 		a.Session.Send(wire.MessagePanel(w.trFor(a, err.Error())))
@@ -404,6 +454,15 @@ func (w *World) commitTrade(a, b *Player) {
 		a.Session.Send(wire.MessagePanel(w.msgFor(a, "_WG_No_Space_Invalid_Gold_Or_Offer")))
 		b.Session.Send(wire.MessagePanel(w.msgFor(b, "_WG_No_Space_Invalid_Gold_Or_Offer")))
 		w.cancelTrade(a, "final validation failed")
+		return
+	}
+	if aGold == a.Char.Gold && bGold == b.Char.Gold &&
+		a.Trade.Items == ([maxTradeItems]model.Item{}) && b.Trade.Items == ([maxTradeItems]model.Item{}) {
+		if w.criticalWrites != nil && (!bindCriticalPlayer(a).current(w) || !bindCriticalPlayer(b).current(w)) {
+			w.cancelTrade(a, "participant identity changed")
+			return
+		}
+		w.finishTrade(a, b)
 		return
 	}
 	if w.criticalWrites != nil {
@@ -456,12 +515,20 @@ func (w *World) commitTrade(a, b *Player) {
 		return
 	}
 
+	w.finishTrade(a, b)
+}
+
+func (w *World) finishTrade(a, b *Player) {
 	aOfferGold, bOfferGold := a.Trade.Gold, b.Trade.Gold
+	w.sendTradeState(a, a, tradeEnd)
+	w.sendTradeState(b, b, tradeEnd)
 	a.Trade, b.Trade = nil, nil
-	a.Session.Send(wire.UpdateCarry(a.ID, a.Char.Inv[:], a.Char.Gold))
-	b.Session.Send(wire.UpdateCarry(b.ID, b.Char.Inv[:], b.Char.Gold))
-	a.Session.Send(wire.CloseTrade(a.ID))
-	b.Session.Send(wire.CloseTrade(b.ID))
+	for _, p := range []*Player{a, b} {
+		if !p.Session.IsClosed() {
+			p.Session.Send(wire.UpdateCarry(p.ID, p.Char.Inv[:], p.Char.Gold))
+			p.Session.Send(wire.CloseTrade(p.ID))
+		}
+	}
 	log.Printf("TRADE completed: %s(%d gold) <-> %s(%d gold)",
 		a.Char.Name, aOfferGold, b.Char.Name, bOfferGold)
 }
@@ -555,7 +622,6 @@ func (w *World) saveTradeAccounts(accounts ...*model.Account) error {
 
 func (w *World) onCloseTrade(s *net.Session) {
 	if p := w.players[s]; p != nil && !w.criticalTradeReserved(p) {
-		p.BrowsingGhostShopID = 0
 		w.cancelTrade(p, "canceled by player")
 	}
 }
@@ -575,13 +641,32 @@ func (w *World) closeTradeContext(p *Player, reason string) {
 		return
 	}
 	trade := p.Trade
+	if invite := trade.invitation.session; invite != nil {
+		if peer := w.players[invite]; peer != nil && peer.incomingTrade == trade {
+			peer.incomingTrade = nil
+			w.sendTradeState(p, peer, tradeEnd)
+		}
+	}
+	w.sendTradeState(p, p, tradeEnd)
 	p.Trade = nil
+	if trade.id != 0 {
+		w.dropCriticalDeferredTradeID(p.Session, trade.id)
+	}
 	if p.InWorld {
 		p.Session.Send(wire.CloseTrade(p.ID))
 	}
 	if opponent := w.playerByID(trade.OpponentID); trade.invitation.session == nil && opponent != nil && opponent.Trade != nil &&
-		opponent.Trade.OpponentID == p.ID {
+		opponent.Trade.invitation.session == nil && opponent.Trade.OpponentID == p.ID &&
+		(trade.id == 0 || opponent.Trade.id == 0 || opponent.Trade.id == trade.id) {
+		w.sendTradeState(opponent, opponent, tradeEnd)
+		oppTradeID := opponent.Trade.id
+		if oppTradeID == 0 {
+			oppTradeID = trade.id
+		}
 		opponent.Trade = nil
+		if oppTradeID != 0 {
+			w.dropCriticalDeferredTradeID(opponent.Session, oppTradeID)
+		}
 		if opponent.InWorld {
 			opponent.Session.Send(wire.CloseTrade(opponent.ID))
 		}
@@ -589,17 +674,51 @@ func (w *World) closeTradeContext(p *Player, reason string) {
 	log.Printf("TRADE canceled for player=%d: %s", p.ID, reason)
 }
 
+func (w *World) activeTradeOpponent(p *Player) *Player {
+	if p == nil || p.Trade == nil || p.Trade.invitation.session != nil {
+		return nil
+	}
+	opponent := w.playerByID(p.Trade.OpponentID)
+	if opponent == nil || opponent.Trade == nil || opponent.Trade.invitation.session != nil || opponent.Trade.OpponentID != p.ID {
+		return nil
+	}
+	if p.Trade.id != 0 && opponent.Trade.id != 0 && p.Trade.id != opponent.Trade.id {
+		return nil
+	}
+	return opponent
+}
+
+func (w *World) activeTradePair(p *Player) (*Player, uint64) {
+	opponent := w.activeTradeOpponent(p)
+	if opponent == nil {
+		return nil, 0
+	}
+	id := p.Trade.id
+	if id == 0 {
+		id = opponent.Trade.id
+	}
+	if id == 0 {
+		id = nextTradeID.Add(1)
+	}
+	p.Trade.id = id
+	opponent.Trade.id = id
+	return opponent, id
+}
+
 // A reciprocal context is shared even when only one participant has a pending
 // account write. Do not cancel it from the other player's timeout or command.
 func (w *World) criticalTradeReserved(p *Player) bool {
-	if w.criticalPlayerReserved(p) {
-		return true
+	return w.criticalPlayerReserved(p) || w.criticalPlayerReserved(w.activeTradeOpponent(p))
+}
+
+func (w *World) criticalTradeConflict(p *Player) criticalConflict {
+	if conflict := w.criticalPlayerConflict(p); conflict != noConflict {
+		return conflict
 	}
-	if p != nil && p.Trade != nil && p.Trade.invitation.session == nil {
-		opponent := w.playerByID(p.Trade.OpponentID)
-		return opponent != nil && opponent.Trade != nil && opponent.Trade.OpponentID == p.ID && w.criticalPlayerReserved(opponent)
+	if opponent := w.activeTradeOpponent(p); opponent != nil {
+		return w.criticalPlayerConflict(opponent)
 	}
-	return false
+	return noConflict
 }
 
 func (w *World) tickTrades(now time.Time) {

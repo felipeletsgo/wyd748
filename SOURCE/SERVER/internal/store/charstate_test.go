@@ -46,6 +46,48 @@ func TestCharStateRoundTripAndEmptyRemoval(t *testing.T) {
 	}
 }
 
+func TestJSONCharStateRejectsInvalidFractions(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		affect model.PersistedAffect
+	}{
+		{"negative_expiry", model.PersistedAffect{ExpiresUnix: 10, ExpiresNanos: -1}},
+		{"overflow_expiry", model.PersistedAffect{ExpiresUnix: 10, ExpiresNanos: 1_000_000_000}},
+		{"tick_without_seconds", model.PersistedAffect{ExpiresUnix: 10, NextTickNanos: 1}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := NewJSONStore(filepath.Join(t.TempDir(), "accounts"))
+			t.Cleanup(s.Flush)
+			const uid = "character"
+			valid := model.PersistedAffect{ExpiresUnix: 10, ExpiresNanos: 999_999_999, NextTickUnix: 9, NextTickNanos: 1}
+			if err := s.SaveCharState(uid, &model.CharState{Affects: []model.PersistedAffect{valid}}); err != nil {
+				t.Fatal(err)
+			}
+			invalid := &model.CharState{Version: model.CharStateVersion, Affects: []model.PersistedAffect{tc.affect}}
+			if err := s.SaveCharState(uid, invalid); err == nil {
+				t.Error("synchronous save accepted an invalid fraction")
+			}
+			if err := s.SaveCharStateAsync(uid, invalid); err == nil {
+				t.Error("asynchronous save accepted an invalid fraction")
+			}
+			s.Flush()
+			if got, err := s.LoadCharState(uid); err != nil || got == nil || len(got.Affects) != 1 || got.Affects[0] != valid {
+				t.Errorf("rejected saves must preserve the valid state: got=%+v err=%v", got, err)
+			}
+			raw, err := json.Marshal(invalid)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(s.charStateDir, uid+".json"), raw, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if got, err := s.LoadCharState(uid); err == nil || got != nil {
+				t.Errorf("load accepted an invalid fraction: got=%+v err=%v", got, err)
+			}
+		})
+	}
+}
+
 // TestCharStateAsyncThenSyncOrdering garante a invariante do I/O async: um save
 // SINCRONO nunca e sobrescrito por um autosave ASYNC pendente com estado mais
 // velho (o sync da flush na fila antes de gravar).

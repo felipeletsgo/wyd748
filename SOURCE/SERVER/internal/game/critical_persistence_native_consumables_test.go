@@ -101,7 +101,7 @@ func assertCriticalNativePublication(t *testing.T, p *Player, tc criticalNativeC
 	case "mastery_reset":
 		assertCriticalPickupPacket(t, p, wire.UpdateScore(p.ID, *ch))
 		assertCriticalPickupPacket(t, p, wire.UpdateEtc(p.ID, *ch))
-		assertCriticalPickupPacket(t, p, wire.SetShortSkill(p.ID, ch.ShortSkill))
+		assertCriticalPickupPacket(t, p, wire.FormBar(p.ID, p.Char.ShortSkill, p.formRevision))
 		assertCriticalPickupPacket(t, p, wire.SendItem(p.ID, placeInv, 62, ch.Inv[62]))
 		assertCriticalPickupPacket(t, p, wire.MessagePanel("Skills initialized."))
 	}

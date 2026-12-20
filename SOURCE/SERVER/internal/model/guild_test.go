@@ -243,3 +243,21 @@ func TestFindByCharacterIgnoraCaixa(t *testing.T) {
 		t.Fatal("busca por personagem deveria ignorar a caixa")
 	}
 }
+
+func TestPromotionVacancyMasks(t *testing.T) {
+	for mask := 0; mask < 8; mask++ {
+		guild := Guild{}
+		var want byte
+		for slot := 0; slot < 3; slot++ {
+			rank := byte(GuildRankSubFirst + slot)
+			if mask&(1<<slot) != 0 {
+				guild.Members = append(guild.Members, GuildMember{Rank: rank})
+			} else if want == 0 {
+				want = rank
+			}
+		}
+		if rank, ok := guild.FreeSubLeaderRank(); rank != want || ok != (want != 0) {
+			t.Fatalf("mask %03b got %d, %v, want %d", mask, rank, ok, want)
+		}
+	}
+}

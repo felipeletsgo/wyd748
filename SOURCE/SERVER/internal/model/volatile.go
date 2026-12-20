@@ -255,6 +255,7 @@ type InstanceRuntimeState struct {
 	QuizAt                time.Time `json:"quizAt,omitempty"`
 	ExitAt                time.Time `json:"exitAt,omitempty"`
 	RewardGranted         bool      `json:"rewardGranted,omitempty"`
+	ClearedAt             time.Time `json:"clearedAt,omitempty"`
 	HellGateVersion       int       `json:"hellGateVersion,omitempty"`
 	HellGateVariant       int       `json:"hellGateVariant,omitempty"`
 	HellGateClearedMask   uint8     `json:"hellGateClearedMask,omitempty"`
@@ -268,7 +269,19 @@ type InstanceRuntimeState struct {
 	NightmareBossSpawned   bool                  `json:"nightmareBossSpawned,omitempty"`
 	NightmareBossKilled    bool                  `json:"nightmareBossKilled,omitempty"`
 
+	PrivateClock PrivateInstanceClock `json:"privateClock,omitempty"`
+
 	WaterGroundReward *WaterGroundReward `json:"waterGroundReward,omitempty"`
+}
+
+// PrivateInstanceClock retains the identity and duration of an installed phase.
+type PrivateInstanceClock struct {
+	OperationID string    `json:"operationId,omitempty"`
+	Seconds     int       `json:"seconds,omitempty"`
+	HardSeconds int       `json:"hardSeconds,omitempty"`
+	Exit        bool      `json:"exit,omitempty"`
+	StartedAt   time.Time `json:"startedAt,omitempty"`
+	Runes       [4]byte   `json:"runes,omitempty"`
 }
 
 // WaterGroundReward retains an uncollected scroll and its original timers.

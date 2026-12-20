@@ -6,6 +6,7 @@
 #include "SProgressBar.h"
 #include "SScrollBar.h"
 #include "ServerEndpoint.h"
+#include "ServerStatus.h"
 
 class SListBox;
 class SListBoxItem : public SText
@@ -45,7 +46,7 @@ class SListBoxServerItem : public SListBoxItem
 {
 public:
     SListBoxServerItem(int nTextureSet, char* iStrText, unsigned int idwFontColor, float inX, float inY, float inWidth, float inHeight,
-        int nCount, char cCastle, char cGoldBug, ServerChannelDestination destination);
+        ChannelCapacity capacity, char cCastle, char cGoldBug, ServerChannelDestination destination);
     ~SListBoxServerItem();
     void FrameMove2(stGeomList* pDrawList, TMVector2 ivItemPos, int inParentLayer, int nFlag) override;
 
@@ -53,7 +54,7 @@ public:
     SProgressBar* m_pBusyProgress;
     SPanel* m_pCrownPanel;
     SPanel* m_pGoldBugPanel;
-    int m_nCurrent;
+    const ChannelCapacity m_capacity;
     const ServerChannelDestination m_destination;
     char m_cCastle;
     char m_cGoldBug;

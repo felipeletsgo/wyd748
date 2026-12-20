@@ -12,6 +12,7 @@ import (
 )
 
 type premiumControlCoverageStore struct {
+	after int64
 	*premiumTestStore
 	catalog    store.PremiumCatalog
 	catalogErr error
@@ -34,7 +35,8 @@ func (s *premiumControlCoverageStore) AddDonateCredit(_ context.Context, credit 
 	return credit, s.duplicate, s.creditErr
 }
 
-func (s *premiumControlCoverageStore) DonateSummary(context.Context, string, int) (store.DonateSummary, error) {
+func (s *premiumControlCoverageStore) DonateSummaryPage(_ context.Context, _ string, _ int, after int64) (store.DonateSummary, error) {
+	s.after = after
 	return s.summary, s.summaryErr
 }
 
@@ -108,15 +110,15 @@ func TestDonateAccountMapsPendingAndLedger(t *testing.T) {
 		Pending: []store.DonateCredit{{ID: 8, Amount: 300, Reason: "grant", Source: "staff", Actor: "operator", CreatedAt: created}},
 		Ledger:  []store.DonateLedgerEntry{{ID: 9, Delta: -100, BalanceAfter: 1200, Kind: "purchase", ItemIndex: 400, Character: "Knight", CreatedAt: created}},
 	}
-	view, err := w.DonateAccount(context.Background(), "validacct")
+	view, err := w.DonateAccount(context.Background(), "validacct", 0)
 	if err != nil || view.Account != "validacct" || view.Balance != 1200 || len(view.Pending) != 1 || len(view.Ledger) != 1 || view.Ledger[0].ItemName != "Premium sword" {
 		t.Fatalf("donate view=%+v err=%v", view, err)
 	}
 	backend.summaryErr = errors.New("database unavailable")
-	if _, err := w.DonateAccount(context.Background(), "validacct"); err == nil {
+	if _, err := w.DonateAccount(context.Background(), "validacct", 0); err == nil {
 		t.Fatal("donate summary error was hidden")
 	}
-	if _, err := (&World{}).DonateAccount(context.Background(), "validacct"); !errors.Is(err, control.ErrPremiumUnavailable) {
+	if _, err := (&World{}).DonateAccount(context.Background(), "validacct", 0); !errors.Is(err, control.ErrPremiumUnavailable) {
 		t.Fatalf("missing backend error=%v", err)
 	}
 }
@@ -125,5 +127,14 @@ func TestItemNameExposesOnlyKnownCatalogNames(t *testing.T) {
 	w, _ := premiumControlCoverageWorld()
 	if w.ItemName(400) != "Premium sword" || w.ItemName(401) != "" {
 		t.Fatalf("ItemName() returned known=%q unknown=%q", w.ItemName(400), w.ItemName(401))
+	}
+}
+
+func TestDonatePendingCursorProjection(t *testing.T) {
+	w, backend := premiumControlCoverageWorld()
+	backend.summary = store.DonateSummary{Account: "player", Balance: 81, NextPendingID: 155, Pending: []store.DonateCredit{{ID: 155, Amount: 6}}}
+	v, err := w.DonateAccount(context.Background(), "player", 100)
+	if err != nil || backend.after != 100 || v.NextPending != "player.155" || len(v.Pending) != 1 || v.Pending[0].ID != 155 || v.Balance != 81 {
+		t.Fatal(v, err)
 	}
 }

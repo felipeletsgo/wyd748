@@ -32,7 +32,7 @@ func TestLoadTeleportsRejectsInvalidCoordinate(t *testing.T) {
 	}
 }
 
-// Every client portal (TMGlobal.h g_TeleportTable) that the shipped table
+// Every client portal (PortalRoutes.h) that the shipped table
 // serves must resolve in its own 4x4 block; Armia Field used Y 2169 and failed.
 func TestShippedTeleportsCoverClientPortalBlocks(t *testing.T) {
 	routes, err := LoadTeleports(filepath.Join("..", "..", "data", "world", "teleports.ini"))
@@ -57,7 +57,7 @@ func TestShippedTeleportsCoverClientPortalBlocks(t *testing.T) {
 		{2364, 2284}: {145, 3789}, {144, 3788}: {2367, 2284}, {2668, 2156}: {146, 3775},
 		{144, 3772}: {2669, 2157}, {144, 3780}: {1006, 4030}, {148, 3780}: {1006, 4030},
 		{1004, 4028}: {147, 3781}, {408, 4072}: {1006, 4066}, {1004, 4064}: {410, 4072},
-		{744, 3820}: {1006, 3994}, {1004, 3992}: {747, 3817}, {680, 4076}: {917, 3822},
+		{744, 3816}: {1006, 3994}, {1004, 3992}: {747, 3817}, {680, 4076}: {917, 3822},
 		{916, 3820}: {681, 4077}, {876, 3872}: {933, 3822}, {932, 3820}: {877, 3874},
 	} {
 		i, ok := bySource[portal]

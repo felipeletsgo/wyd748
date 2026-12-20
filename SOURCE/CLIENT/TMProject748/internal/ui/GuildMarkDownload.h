@@ -6,6 +6,8 @@
 #include <cstdint>
 #include <array>
 #include <memory>
+#include <optional>
+#include <cstring>
 
 // Guild marks are uploaded by guild leaders on the player panel and served by
 // the WYD-Go website. WYD.exe 7.48 read this address from strdef row 377
@@ -57,9 +59,25 @@ namespace guild_mark_download
         return 0;
     }
 
-    // A guild without a mark, or a failed download, is requested again after
-    // five minutes, so a newly uploaded mark appears without a restart.
+    // Revalidate both present and absent marks only on demand.
     constexpr unsigned int RetryMs = 300000;
+
+    constexpr bool Due(unsigned int now, std::optional<unsigned int> completed, bool pending)
+    {
+        return !pending && (!completed || now - *completed >= RetryMs);
+    }
+
+    enum class Refresh { Keep, Remove, Replace };
+
+    inline Refresh Decide(unsigned int status, const char* data, std::size_t size, const char* resident)
+    {
+        if (status == 404 || status == 410)
+            return Refresh::Remove;
+        if (status != 200 || !IsValidBitmap(data, size))
+            return Refresh::Keep;
+        return std::memcmp(data, resident, size) == 0 ? Refresh::Keep : Refresh::Replace;
+    }
+
     constexpr std::size_t MaxActiveDownloads = 4;
 
     // The render thread owns pending work. A reused cache slot replaces its

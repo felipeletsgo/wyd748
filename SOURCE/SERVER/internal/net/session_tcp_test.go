@@ -106,6 +106,9 @@ func TestTCPSlowReaderReceivesOrderedBurstWithoutDisconnect(t *testing.T) {
 	case <-time.After(10 * time.Second):
 		t.Fatal("receiver did not finish")
 	}
+	for !s.IsClosed() && s.sentPackets.Load() < total && time.Now().Before(deadline) {
+		time.Sleep(time.Millisecond)
+	}
 	if s.IsClosed() || s.sentPackets.Load() != total {
 		t.Fatalf("closed=%t cause=%s sent=%d", s.IsClosed(), s.CloseCause(), s.sentPackets.Load())
 	}

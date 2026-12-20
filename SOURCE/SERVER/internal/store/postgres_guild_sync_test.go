@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 	"time"
 
@@ -85,6 +86,14 @@ func TestGuildRowStatesAndNotifications(t *testing.T) {
 	if registry == nil {
 		registry = &model.GuildRegistry{Version: model.GuildRegistryVersion}
 	}
+	headerRows, err := st.LoadGuildRowStates([]uint16{0})
+	if err != nil || len(headerRows) > 1 {
+		t.Fatalf("initial header: rows=%+v err=%v", headerRows, err)
+	}
+	var header GuildRowState
+	if len(headerRows) == 1 {
+		header = headerRows[0]
+	}
 	registry.Guilds = append(registry.Guilds, model.Guild{ID: a, Name: "W9Notify", Fame: 5,
 		Members: []model.GuildMember{{Character: "W9NotifyLead", Account: "w9notify", Rank: model.GuildRankLeader}}})
 	if err := st.SaveCriticalGameStateRows(registry, []GuildParticipant{{GuildID: a, Version: -1}}, nil, nil, "", nil); err != nil {
@@ -112,8 +121,8 @@ func TestGuildRowStatesAndNotifications(t *testing.T) {
 	if s, ok := found[4094]; !ok || s.Present {
 		t.Fatalf("missing guild state %+v", s)
 	}
-	if s := found[0]; !s.Present || s.Header == nil || s.Version < 1 {
-		t.Fatalf("header state %+v", s)
+	if actual := found[0]; !reflect.DeepEqual(actual, header) {
+		t.Fatalf("scoped guild write changed the header: before=%+v after=%+v", header, actual)
 	}
 	// The writer ignores its own notifications.
 	selfNotified := make(chan []uint16, 1)

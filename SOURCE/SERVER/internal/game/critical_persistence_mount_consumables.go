@@ -15,8 +15,8 @@ func (w *World) queueMountConsumable(p *Player, slot byte, rule model.VolatileRu
 		int(slot) >= model.PlayerCarrySlots || p.Char.Inv[slot].Index == 0 {
 		return errCriticalPersistenceIdentity
 	}
-	if w.criticalTradeReserved(p) {
-		return errCriticalPersistenceBusy
+	if conflict := w.criticalTradeConflict(p); conflict != noConflict {
+		return conflict.busy()
 	}
 	proposed := accountStateSnapshot(p.Account)
 	ch := &proposed.Chars[p.CharSlot]
@@ -76,7 +76,7 @@ func (w *World) queueMountConsumable(p *Player, slot byte, rule model.VolatileRu
 			outcome := w.mountEssence(mount, item.Index)
 			ok, message, rolls = outcome.OK, outcome.Message, outcome.Rolls
 		case "feed":
-			ok, message = mountFeed(mount, item.Index)
+			ok, message = w.mountFeed(mount, item.Index)
 		case "longevity":
 			ok, message = mountLongevityRecoverWithRNG(mount, w.intn)
 		case "longevity_restore":
@@ -84,7 +84,7 @@ func (w *World) queueMountConsumable(p *Player, slot byte, rule model.VolatileRu
 		case "level_set":
 			ok, message = mountSetLevel(mount, rule.MountMinLevel, rule.Amount)
 		case "growth":
-			ok, message = mountGrowthWithRNG(mount, item.Index, w.intn)
+			ok, message = w.mountGrowth(mount, item.Index)
 		default:
 			return reject("")
 		}

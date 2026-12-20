@@ -809,10 +809,10 @@ int TMSelectCharScene::OnMouseEventWhileSelecting(TMHuman*& pOver)
 	{
 		static guild_name_748::FileDirectory guildNames;
 		guildNames.Refresh("Guilds.txt");
-		const auto name = guildNames.Find(g_pObjectManager->m_nServerGroupIndex,
+		auto name = guildNames.Find(g_pObjectManager->m_nServerGroupIndex,
 			g_pObjectManager->m_stSelCharData.Guild[i]);
-		strcpy_s(g_pObjectManager->m_strGuildName[i], name.c_str());
-		pGuild->SetText(g_pObjectManager->m_strGuildName[i], 0);
+		strncpy_s(g_pObjectManager->m_strGuildName[i], name.c_str(), _TRUNCATE);
+		pGuild->SetText(name.data(), 0);
 		pGuild->SetTextColor(name.empty() ? 0xFFFFFFFF : 0xFFAAAAAA);
 	}
 

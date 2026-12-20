@@ -20,8 +20,8 @@ func (w *World) queueItemExperience(p *Player, slot byte, rule model.VolatileRul
 	if w.criticalWrites == nil && rule.Action != "quest_reward" || w.criticalWrites != nil && !bindCriticalPlayer(p).current(w) {
 		return errCriticalPersistenceIdentity
 	}
-	if w.criticalTradeReserved(p) {
-		return errCriticalPersistenceBusy
+	if conflict := w.criticalTradeConflict(p); conflict != noConflict {
+		return conflict.busy()
 	}
 	proposed := accountStateSnapshot(p.Account)
 	ch := &proposed.Chars[p.CharSlot]
@@ -85,6 +85,7 @@ func (w *World) queueItemExperience(p *Player, slot byte, rule model.VolatileRul
 		p.Char.Inv[slot], p.Char.Equip[1] = ch.Inv[slot], ch.Equip[1]
 		p.Char.Exp, p.Char.Gold, p.Char.Score.Level = ch.Exp, ch.Gold, ch.Score.Level
 		p.Char.CP = ch.CP
+		p.Char.CelestialCytheraTier = ch.CelestialCytheraTier
 		syncProgression(p.Char)
 		recalculate(p.Char)
 		for _, grant := range recipients {
@@ -101,7 +102,11 @@ func (w *World) queueItemExperience(p *Player, slot byte, rule model.VolatileRul
 		}
 	}
 	publish := func() {
-		w.syncPlayerVitals(p)
+		if levels > 0 {
+			w.syncPlayerVitalsToObservers(p)
+		} else {
+			w.syncPlayerVitals(p)
+		}
 		if len(recipients) == 0 {
 			w.updatePartyMember(p)
 		}

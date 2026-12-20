@@ -1,3 +1,4 @@
+import { checkReceipt, commandCopy, validDrop } from './command-status';
 import type { components } from '../lib/api.generated';
 type Status = components['schemas']['GlobalDropStatus'];
 type Command = components['schemas']['GlobalDropCommand'];
@@ -12,6 +13,7 @@ export function setupGlobalDrop(api: API, explain: (error: unknown) => string) {
   const unresolvedLabel = portuguese ? 'sem confirmação' : 'unresolved';
   text('event-reserved-label', portuguese ? 'Vagas reservadas' : 'Reserved slots');
   let status: Status | undefined;
+  const copy = commandCopy();
   let pending: Command | undefined;
   let busy = false;
   let generation = 0;
@@ -38,7 +40,7 @@ export function setupGlobalDrop(api: API, explain: (error: unknown) => string) {
     el<HTMLInputElement>('event-reason').disabled = busy || !!pending;
   }
   function render(value: Status) {
-    status = value;
+    if (!validDrop(value)) throw new Error('Invalid status');
     const ended = { time: 'time limit reached', quantity: 'quantity limit reached', manual: 'ended by staff', '': '' };
     text('event-state', value.active ? 'Active' : value.eventId ? `Ended · ${ended[value.endedBy] ?? value.endedBy}` : 'No event started');
     text('event-item', value.itemId ? `${value.itemId} · ${value.itemName} · ${value.ratePercent}%` : '—');
@@ -48,6 +50,7 @@ export function setupGlobalDrop(api: API, explain: (error: unknown) => string) {
     text('event-reserved', unresolved ? `${reserved} (${formatCount.format(unresolved)} ${unresolvedLabel})` : reserved);
     text('event-end', value.endsAt ? new Date(value.endsAt).toLocaleString('en-US') : 'No time limit');
     text('event-asof', `Snapshot from ${new Date(value.asOf).toLocaleString('en-US')}${value.actor ? ` · started by ${value.actor}` : ''}. Use Check event to refresh.`);
+    status = value;
     buttons();
   }
   async function refresh() {
@@ -57,14 +60,13 @@ export function setupGlobalDrop(api: API, explain: (error: unknown) => string) {
     try {
       const value = await api<Status>('/staff/events/global-drop');
       if (current !== generation) return;
-      if (value.version !== 1 || value.epoch.length !== 32) throw new Error('Invalid event snapshot');
       render(value);
       if (!pending) text('event-message', 'State retrieved.');
     } catch (error) {
       if (current !== generation) return;
       status = undefined;
       text('event-state', 'Event data unavailable');
-      text('event-message', explain(error));
+      text('event-message', pending ? copy.retry : explain(error));
     } finally { if (current === generation) { busy = false; buttons(); } }
   }
   async function send() {
@@ -76,13 +78,14 @@ export function setupGlobalDrop(api: API, explain: (error: unknown) => string) {
     try {
       const result = await api<Result>('/staff/events/global-drop', 'POST', command);
       if (current !== generation) return;
-      if (result.operationId !== command.operationId || !messages[result.code]) throw new Error('Invalid event receipt');
-      pending = undefined;
+      checkReceipt(result, command.operationId, messages);
+      if (typeof result.replayed !== 'boolean') throw new Error('Invalid replay flag');
       render(result.status);
+      pending = undefined;
       text('event-message', `${messages[result.code]}${result.replayed ? ' Outcome recovered without repeating the operation.' : ''}`);
     } catch (error) {
       if (current !== generation) return;
-      text('event-message', `${explain(error)} Outcome not confirmed. Use the retry button, which keeps the same identifier; do not reload the page.`);
+      text('event-message', copy.retry);
     } finally { if (current === generation) { busy = false; buttons(); } }
   }
   function prepare(action: 'start' | 'stop') {
@@ -107,7 +110,7 @@ export function setupGlobalDrop(api: API, explain: (error: unknown) => string) {
   return { refresh, reset() {
     generation++; status = undefined; pending = undefined; busy = false;
     text('event-state', 'Waiting for a query');
-    for (const id of ['event-item', 'event-count', 'event-end']) text(id, '—');
+    for (const id of ['event-item', 'event-count', 'event-reserved', 'event-end']) text(id, '—');
     text('event-asof', 'No automatic updates.'); text('event-message', '');
     buttons();
   } };

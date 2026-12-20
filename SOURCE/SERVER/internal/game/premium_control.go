@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log"
+	"strconv"
 	"time"
 
 	"wydgo/internal/control"
@@ -128,12 +129,12 @@ func (w *World) CreditDonate(ctx context.Context, actor string, cmd control.Dona
 	return control.DonateCreditResult{Code: "ok", CreditID: credit.ID, Replayed: duplicate}, nil
 }
 
-func (w *World) DonateAccount(ctx context.Context, account string) (control.DonateAccountView, error) {
+func (w *World) DonateAccount(ctx context.Context, account string, after int64) (control.DonateAccountView, error) {
 	backend, err := w.premiumControlStore()
 	if err != nil {
 		return control.DonateAccountView{}, err
 	}
-	summary, err := backend.DonateSummary(ctx, account, 20)
+	summary, err := backend.DonateSummaryPage(ctx, account, 20, after)
 	if store.IsAccountMissing(err) {
 		return control.DonateAccountView{}, control.ErrUnknownAccount
 	}
@@ -143,6 +144,9 @@ func (w *World) DonateAccount(ctx context.Context, account string) (control.Dona
 	view := control.DonateAccountView{Version: 1, Account: summary.Account, Balance: summary.Balance,
 		Pending: make([]control.DonatePendingView, 0, len(summary.Pending)),
 		Ledger:  make([]control.DonateLedgerView, 0, len(summary.Ledger))}
+	if summary.NextPendingID > 0 {
+		view.NextPending = summary.Account + "." + strconv.FormatInt(summary.NextPendingID, 10)
+	}
 	for _, c := range summary.Pending {
 		view.Pending = append(view.Pending, control.DonatePendingView{ID: c.ID, Amount: c.Amount,
 			Reason: c.Reason, Source: c.Source, Actor: c.Actor, CreatedAt: c.CreatedAt})

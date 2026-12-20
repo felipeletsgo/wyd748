@@ -55,7 +55,7 @@ func TestSnapshotMarksMatchOriginalEncoding(t *testing.T) {
 
 func TestUnchangedMarkDoesNotCrossLeaseSessions(t *testing.T) {
 	st := &PostgresStore{}
-	account := &accountSnapshot{key: "account", leaseSession: 1}
+	account := &accountSnapshot{key: "account", leaseSession: 1, characters: []postgresCharacter{{uid: "character"}}}
 	snapshots := []*accountSnapshot{account}
 	st.rememberUnchanged(snapshots, "character", nil)
 	if !st.unchangedBatch(snapshots, "character", nil) {
@@ -85,6 +85,7 @@ func storedGold(t *testing.T, st *PostgresStore, name string) uint32 {
 func TestUnchangedPlayerStateBatchSkipsOnlyKnownDurableContent(t *testing.T) {
 	st, accounts := criticalAccountsPostgresFixture(t)
 	owner := accounts[0]
+	owner.PersistenceLeaseSession = 1
 	uid := owner.Chars[0].UID
 	if uid == "" {
 		t.Fatal("fixture character has no UID")

@@ -61,6 +61,8 @@ if (-not $MSBuildPath -or -not (Test-Path -LiteralPath $MSBuildPath -PathType Le
 $buildTarget = if ($Rebuild) { 'Rebuild' } else { 'Build' }
 # The compiled table must match the manifest and cataloged assets.
 & (Join-Path $repositoryRoot 'tools\client-assets\Export-CostumeTable.ps1') -Check
+& (Join-Path $PSScriptRoot 'TMProject748/tests/Test-ClientContracts.ps1') `
+    -MSBuildPath $MSBuildPath -WydBuildRoot "$temporaryRoot\" -Configuration $Configuration
 # Run the pure test gate before building or copying the client; a failure preserves the candidate.
 $testProject = Join-Path $PSScriptRoot 'TMProject748\tests\ArchitectureTests.vcxproj'
 & $MSBuildPath $testProject "/t:$buildTarget" "/p:Configuration=$Configuration" '/p:Platform=Win32' /m /nologo /v:minimal @solutionProperties
@@ -87,18 +89,56 @@ $ioProbeExecutable = Join-Path $temporaryRoot "tests/$Configuration/ClientIoProb
 & python -B (Join-Path $PSScriptRoot 'TMProject748/tests/test_client_io_probe.py') $ioProbeExecutable
 if ($LASTEXITCODE -ne 0) { throw 'Client I/O probe failed; candidate not updated.' }
 
+& $MSBuildPath $solution "/t:$buildTarget" "/p:Configuration=$Configuration" '/p:Platform=x86' /m /nologo /v:minimal @solutionProperties
+if ($LASTEXITCODE -ne 0) { throw "MSBuild failed with exit code $LASTEXITCODE; candidate not updated." }
+if (-not (Test-Path -LiteralPath $artifact -PathType Leaf)) { throw "Build artifact is missing: $artifact" }
+if (-not (Test-Path -LiteralPath $reporter -PathType Leaf)) { throw "Crash reporter artifact is missing: $reporter" }
+
 # Crash only isolated console subprocesses; never launch the game for this gate.
 $crashTestProject = Join-Path $PSScriptRoot 'TMProject748\tests\CrashCaptureTests.vcxproj'
 & $MSBuildPath $crashTestProject "/t:$buildTarget" "/p:Configuration=$Configuration" '/p:Platform=Win32' /m /nologo /v:minimal @solutionProperties
 if ($LASTEXITCODE -ne 0) { throw 'Crash capture tests failed to build; candidate not updated.' }
 if (-not (Test-Path -LiteralPath $crashTestExecutable -PathType Leaf)) { throw 'Crash capture test executable is missing.' }
-& $crashTestExecutable
-if ($LASTEXITCODE -ne 0) { throw 'Crash capture tests failed; candidate not updated.' }
-
-& $MSBuildPath $solution "/t:$buildTarget" "/p:Configuration=$Configuration" '/p:Platform=x86' /m /nologo /v:minimal @solutionProperties
-if ($LASTEXITCODE -ne 0) { throw "MSBuild failed with exit code $LASTEXITCODE; candidate not updated." }
-if (-not (Test-Path -LiteralPath $artifact -PathType Leaf)) { throw "Build artifact is missing: $artifact" }
-if (-not (Test-Path -LiteralPath $reporter -PathType Leaf)) { throw "Crash reporter artifact is missing: $reporter" }
+. (Join-Path $PSScriptRoot 'Read-CrashCaptureEvidence.ps1')
+$testReporter = Join-Path (Split-Path $crashTestExecutable -Parent) 'WydCrashReporter.dll'
+$clientHash = (Get-FileHash -LiteralPath $artifact -Algorithm SHA256).Hash
+$reporterHash = (Get-FileHash -LiteralPath $reporter -Algorithm SHA256).Hash
+$testHash = (Get-FileHash -LiteralPath $crashTestExecutable -Algorithm SHA256).Hash
+if ((Get-FileHash -LiteralPath $testReporter -Algorithm SHA256).Hash -cne $reporterHash) {
+    throw 'Crash capture tests must use the candidate reporter.'
+}
+$captureRoot = Join-Path $temporaryRoot "capture-receipts/$([guid]::NewGuid().ToString('N'))"
+New-Item -ItemType Directory -Path $captureRoot | Out-Null
+$captureLog = Join-Path $captureRoot 'capture.log'
+$PSNativeCommandUseErrorActionPreference = $false
+& $crashTestExecutable | Tee-Object -FilePath $captureLog
+$exitCode = $LASTEXITCODE
+$cases = Read-CrashCaptureCases (Get-Content -LiteralPath $captureLog)
+$matched = (Get-FileHash -LiteralPath $artifact -Algorithm SHA256).Hash -ceq $clientHash -and
+    (Get-FileHash -LiteralPath $reporter -Algorithm SHA256).Hash -ceq $reporterHash -and
+    (Get-FileHash -LiteralPath $testReporter -Algorithm SHA256).Hash -ceq $reporterHash -and
+    (Get-FileHash -LiteralPath $crashTestExecutable -Algorithm SHA256).Hash -ceq $testHash
+$werVerified = $cases['fastfail'] -and $cases['heap-corruption'] -and
+    $cases['fastfail']['external_log'] -ceq '1' -and $cases['heap-corruption']['external_log'] -ceq '1'
+$captureStatus = if ($exitCode -eq 0 -and $matched -and (Test-CrashCaptureCases $cases)) { 'passed' }
+    elseif (!$werVerified) { 'pending-external-capture' } else { 'failed' }
+$captureReceipt = Join-Path $captureRoot 'receipt.json'
+[ordered]@{
+    schemaVersion = 1
+    check = 'isolated-win32-crash-capture'
+    status = $captureStatus
+    capturedAt = [DateTime]::UtcNow.ToString('o')
+    clientSha256 = $clientHash
+    reporterSha256 = $reporterHash
+    testSha256 = $testHash
+    werVerified = [bool]$werVerified
+    exitCode = $exitCode
+    logSha256 = (Get-FileHash -LiteralPath $captureLog -Algorithm SHA256).Hash
+    cases = $cases
+} | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $captureReceipt -Encoding utf8NoBOM
+if ($captureStatus -cne 'passed') {
+    throw "Crash capture approval $captureStatus. See $captureReceipt."
+}
 
 foreach ($graphicsTest in 'D3D11RenderTests', 'D3D11FieldSceneTests') {
     $project = Join-Path $PSScriptRoot "TMProject748/tests/$graphicsTest.vcxproj"
@@ -126,33 +166,17 @@ $result = [ordered]@{
     SHA256 = (Get-FileHash -LiteralPath $artifact -Algorithm SHA256).Hash
     Reporter = $reporter
     ReporterSHA256 = (Get-FileHash -LiteralPath $reporter -Algorithm SHA256).Hash
+    CrashCaptureReceipt = $captureReceipt
     Validation = 'BUILD_VERIFIED; local installation and in-game testing pending'
 }
+
+Assert-ClientCrashCaptureReceipt $captureReceipt $result.SHA256 $result.ReporterSHA256
 
 if (-not $NoDeploy) {
     $installedClient = Join-Path $runtime 'WYD.exe'
     $installedReporter = Join-Path $runtime 'WydCrashReporter.dll'
-    $files = @(
-        @{ Source = $artifact; Destination = $installedClient; SHA256 = $result.SHA256 }
-        @{ Source = $reporter; Destination = $installedReporter; SHA256 = $result.ReporterSHA256 }
-    )
-    $updates = foreach ($file in $files) {
-        if (Test-Path -LiteralPath $file.Destination -PathType Leaf) {
-            if ((Get-FileHash -LiteralPath $file.Destination -Algorithm SHA256).Hash -eq $file.SHA256) {
-                continue
-            }
-            # Detect a locked destination before the first copy.
-            $handle = [IO.File]::Open($file.Destination, 'Open', 'Write', 'None')
-            $handle.Dispose()
-        }
-        $file
-    }
-    foreach ($file in $updates) {
-        Copy-Item -LiteralPath $file.Source -Destination $file.Destination
-        if ((Get-FileHash -LiteralPath $file.Destination -Algorithm SHA256).Hash -ne $file.SHA256) {
-            throw "Installed file differs from the verified build: $($file.Destination)"
-        }
-    }
+    & python -B (Join-Path $repositoryRoot 'tools/client-assets/install_client_pair.py') game $reporter $result.ReporterSHA256 $artifact $result.SHA256
+    if ($LASTEXITCODE) { throw "Client pair installation failed ($LASTEXITCODE)." }
     $result.InstalledClient = $installedClient
     $result.InstalledReporter = $installedReporter
     $result.Validation = 'BUILD_AND_LOCAL_INSTALL_VERIFIED; in-game testing pending'

@@ -333,8 +333,7 @@ int RunRuntimeAssetLimitsTests(int& checks)
             check(parsed && !(fields >> extra), "sound entry has exactly three fields");
             if (!parsed)
                 continue;
-            // Preserve the shipped table's repeated ID 220; this gate checks
-            // dependencies, not a reinterpretation of legacy loader ordering.
+            // Check each sound binding and its file dependency.
             check(identifier >= 0, "sound identifiers are nonnegative");
             for (char& character : relativePath)
                 if (character == '\\')

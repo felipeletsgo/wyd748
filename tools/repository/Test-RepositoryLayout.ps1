@@ -56,7 +56,7 @@ $graphicsRoots += @('SOURCE/CLIENT/NativeLauncher', 'tools/client-assets',
     'tools/deployment', '.github/workflows' | ForEach-Object { Join-Path $repoRoot $_ })
 $graphicsInputs += @(Get-ChildItem -LiteralPath $graphicsRoots -File -Recurse)
 $legacyGraphicsPath = '(?i)\b(?:Direct3DCreate9(?:Ex)?|IDirect3D\w+9|WYD_NATIVE_DX11(?:_TERRAIN)?|WydNativeDx11|WydDx11Compatibility|Dx9Reference' +
-    '|d3d9(?:types|caps)?\.(?:dll|lib|h)|d3dx\w*\.(?:dll|lib|h)|dgvoodoo[\w-]*\.dll)\b'
+    '|d3d9(?:types|caps)?\.(?:dll|lib|h)|d3dx(?!12\.h\b)\w*\.(?:dll|lib|h)|dgvoodoo[\w-]*\.dll)\b'
 foreach ($file in $graphicsInputs) {
     if ($file.Extension -notin @('.c', '.cpp', '.h', '.hpp', '.hlsl', '.hlsli', '.rc', '.vcxproj', '.filters', '.sln',
         '.ps1', '.psm1', '.props', '.targets', '.yml', '.yaml', '.py', '.sh', '.cmd', '.bat',

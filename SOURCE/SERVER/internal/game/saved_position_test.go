@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"wydgo/internal/data"
 	"wydgo/internal/lang"
@@ -126,7 +127,8 @@ func TestSavedPositionNativeAttributesAndKefraState(t *testing.T) {
 
 func TestSavedPositionUsesInstalled748Content(t *testing.T) {
 	const gem, scroll = 700, 699
-	const savedX, savedY = 2300, 2300
+	const savedX, savedY = 2320, 2180
+	const originX, originY = 2340, 2180
 	dataDir := filepath.Join("..", "..", "data")
 	content := filepath.Join(dataDir, "content")
 	maps := filepath.Join(dataDir, "world", "maps")
@@ -158,6 +160,7 @@ func TestSavedPositionUsesInstalled748Content(t *testing.T) {
 	} {
 		t.Run(tc.language.Code(), func(t *testing.T) {
 			w, p, st := useItemWorld(model.VolatileRule{})
+			w.clock = newFakeClock(time.Unix(pvpTestStartUnix, 0))
 			w.items, w.volatiles, w.terrain = catalog.Items, volatiles, terrain
 			w.questZones, w.clearAreas = zones.Zones, zones.ClearAreas
 			w.messages, w.language, w.channel = messages, tc.language, tc.channel
@@ -190,11 +193,14 @@ func TestSavedPositionUsesInstalled748Content(t *testing.T) {
 			}
 
 			move(savedX, savedY)
+			if !w.canSaveGemPosition(p) || !w.canWarpToSavedPosition(p.Char, savedX, savedY) {
+				t.Fatal("fixture waypoint is not public and walkable")
+			}
 			use(model.Item{Index: gem})
 			if p.Char.SavedX != savedX || p.Char.SavedY != savedY || p.Char.Inv[0].Index != 0 || st.saves != 1 {
-				t.Fatal("the native gem did not save a public waypoint")
+				t.Fatalf("the native gem left waypoint (%d,%d), item %d, saves %d", p.Char.SavedX, p.Char.SavedY, p.Char.Inv[0].Index, st.saves)
 			}
-			move(2100, 2190)
+			move(originX, originY)
 			use(model.Item{Index: scroll})
 			if p.X != savedX || p.Y != savedY || p.Char.Inv[0].Index != 0 || st.saves != 2 {
 				t.Fatal("the native scroll did not restore the public waypoint")
@@ -202,7 +208,7 @@ func TestSavedPositionUsesInstalled748Content(t *testing.T) {
 			// The Gravedigger boundary has neither native attribute bit set.
 			move(2379, 2076)
 			checkDenial(model.Item{Index: gem})
-			move(2100, 2190)
+			move(originX, originY)
 			for _, restricted := range []struct{ item, x, y uint16 }{
 				{scroll, 2379, 2076}, {776, 1342, 1447}, {3430, 1106, 1718}, {scroll, 2366, 3910},
 			} {

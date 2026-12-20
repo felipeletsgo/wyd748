@@ -250,9 +250,9 @@ int RunEntitySafetyTests(int& checks)
         check(legacyRestore(0, 1) && !human_cape::MayCarryCape(0, 1) &&
             legacyRestore(0, 8) && !human_cape::MayCarryCape(0, 8),
             "an actor without a cape no longer gets an empty cape on device restore");
-        check(human_cape::CostumeKeepsCape(0) && human_cape::CostumeKeepsCape(100) &&
+        check(human_cape::CostumeKeepsCape(0) && !human_cape::CostumeKeepsCape(100) &&
             !human_cape::CostumeKeepsCape(5) && !human_cape::CostumeKeepsCape(130),
-            "costume renderers other than 100 replace the cape");
+            "only the ordinary cape has an approved skeleton 85 binding");
     }
 
     // ---- A14-01 / A14-02 / A14-04: equipment indices ------------------------
@@ -343,7 +343,7 @@ int RunEntitySafetyTests(int& checks)
             "int TMFieldScene::SkillUse(int nX, int nY, WydVECTOR3 vec, unsigned int dwServerTime, "
             "int bMoving, TMHuman* pTarget, skill_request::Invocation invocation)");
         const auto area = source_contract::Method(skills,
-            "ExtractedFlow TMFieldScene::SendAreaSkillRequest(int& bMoving, char& cSkillIndex, unsigned int& dwServerTime, int& nCannonIndex, int& nSpecForce, STRUCT_MOB*& pMobData, TMHuman*& pOver, WydVECTOR3& vec, int& extractedResult, bool afterApproach)");
+            "ExtractedFlow TMFieldScene::SendAreaSkillRequest(int& bMoving, char& cSkillIndex, unsigned int& dwServerTime, int& nCannonIndex, int& nSpecForce, STRUCT_MOB*& pMobData, TMHuman*& pOver, WydVECTOR3& vec, int& extractedResult, bool afterApproach, bool manual)");
         const auto approach = source_contract::Method(skills,
             "int TMFieldScene::MoveIntoSkillRange(TMHuman& target, int skill, int range, unsigned int now)");
         check(source_contract::Before(direct, "bMoving == 1 && nDX == nTX && nDY == nTY", "MoveIntoSkillRange(") &&
@@ -867,6 +867,11 @@ int RunEntitySafetyTests(int& checks)
                 "if (groundMove) m_cOnlyMove = 0;"),
             "movement defers local prediction and stop application until send acceptance");
         const auto init = source_contract::Method(movement, "void TMHuman::InitPosition(float fX, float fY, float fZ)");
+        const auto fieldInit = source_contract::Method(movement, "void TMHuman::InitFieldPosition(TMScene& scene, TMVector2 position)");
+        check(source_contract::Before(fieldInit, "m_pendingMoveTarget.Clear();", "scene.TryActorHeight(") &&
+            source_contract::Before(fieldInit, "ClearGroundMoveTarget();", "scene.TryActorHeight(") &&
+            source_contract::Before(fieldInit, "if (m_waitingForGround)", "SetPosition("),
+            "remote field resets clear the old route and require terrain before mesh placement");
         check(init.find("m_pendingMoveTarget.Clear();") != std::string::npos &&
             init.find("ClearGroundMoveTarget();") != std::string::npos,
             "teleport and authoritative position reset cancel old movement intent");

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"wydgo/internal/control"
+	"wydgo/internal/data"
 	"wydgo/internal/model"
 	"wydgo/internal/wire"
 )
@@ -329,5 +330,97 @@ func TestDropListEventExpiryAndCacheIsolation(t *testing.T) {
 	}
 	if dropSearchKey("  Poção_\t_MÁGICA \r\n") != "pocao magica" {
 		t.Fatal("query whitespace normalization differs from the localized client mask")
+	}
+}
+
+func TestL6EventDropCatalogOrigins(t *testing.T) {
+	catalog, vol := fairyDustCatalog(t)
+	npcs, err := data.LoadNPCs("../../data/npcs")
+	if err != nil {
+		t.Fatal(err)
+	}
+	roles, err := LoadNPCRoles("../../data/content/npc-roles.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	generators, err := data.LoadChannelNPCGener("../../data/spawns/NPCGener.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Unix(500, 0)
+	for _, channel := range []uint8{1, 2} {
+		w := newZoneTestWorld()
+		w.npcs, w.items, w.volatiles, w.npcRoles, w.channel = npcs, catalog.Items, vol, roles, channel
+		if _, err := w.prepareNPCDefinitions(generators); err != nil {
+			t.Fatal(err)
+		}
+		for i := range w.dropRates {
+			w.dropRates[i] = 1000
+		}
+		state := w.npcDefinitionState
+		excluded := 0
+		for _, npc := range npcs {
+			if npc.Tipo == model.TipoMonstro && state.spawned[npc.Name] && !state.eventLoot[npc.Name] {
+				excluded++
+			}
+		}
+		w.globalDrop = &globalDropState{status: control.GlobalDropStatus{Active: true, ItemID: 419, RatePercent: 20, MaxDrops: 1}}
+		active := w.dropListData(now)
+		ordinary := w.dropListIndex
+		seen := map[uint32]bool{}
+		for _, row := range active.relations {
+			if row.flags&4 == 0 {
+				continue
+			}
+			if seen[row.source] || !state.eventLoot[npcs[row.source-1].Name] {
+				t.Fatal("duplicate or ineligible event reward")
+			}
+			seen[row.source] = true
+		}
+		for i, npc := range npcs {
+			if npc.Tipo == model.TipoMonstro && state.eventLoot[npc.Name] && !seen[uint32(i+1)] {
+				t.Fatal("missing", npc.Name)
+			}
+		}
+		for _, index := range []*dropListData{ordinary, active} {
+			labels := map[string]bool{}
+			for _, row := range index.catalog[wire.DropListMonsters] {
+				label := row.label(row.monster)
+				if labels[label] || len(label) > 47 {
+					t.Fatal("ambiguous label", label)
+				}
+				labels[label] = true
+			}
+		}
+		w.globalDrop.reserved = 1
+		if w.dropListData(now) != ordinary {
+			t.Fatal("reserved")
+		}
+		w.globalDrop.reserved = 0
+		if w.dropListData(now) != active {
+			t.Fatal("release")
+		}
+		old := w.dropListMonsterSelection(1)
+		w.rebuildDropListData()
+		if old == w.dropListMonsterSelection(1) || !reflect.DeepEqual(ordinary, w.dropListIndex) || !reflect.DeepEqual(active, w.dropListData(now)) {
+			t.Fatal("unstable rebuild")
+		}
+		t.Logf("channel=%d excluded=%d eligible=%d", channel, excluded, len(seen))
+		if excluded != 65 {
+			t.Errorf("unexpected excluded count %d", excluded)
+		}
+	}
+}
+
+func TestL6DropSourceTies(t *testing.T) {
+	rows := []dropListRelation{{monster: "Twin", nameKey: "twin", source: 22, item: 412}, {monster: "Twin", nameKey: "twin", source: 9, item: 412}, {monster: "Only", nameKey: "only", source: 1, item: 412}}
+	sortDropRelations(rows)
+	data := newDropListData(rows)
+	for _, list := range [][]dropListRelation{data.relations, data.catalog[wire.DropListMonsters]} {
+		for i, want := range []string{"Only", "Twin #9", "Twin #22"} {
+			if list[i].label(list[i].monster) != want || i > 0 && list[i].labelKey != dropSearchKey(want) {
+				t.Fatal(want)
+			}
+		}
 	}
 }

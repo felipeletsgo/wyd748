@@ -1,0 +1,4 @@
+[Socket]
+ListenStream=
+ListenStream=@STATE@/log-reader/socket
+SocketGroup=@GROUP@

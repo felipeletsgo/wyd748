@@ -342,9 +342,12 @@ func (r *GuildRegistry) GuildsTxt(group, channel int) []byte {
 	var sb strings.Builder
 	for i := range r.Guilds {
 		guild := &r.Guilds[i]
-		// O parser do client quebra o nome em tokens por espaco; nomes com
-		// espaco continuam legiveis porque ele aceita varios %s seguidos.
-		fmt.Fprintf(&sb, "%d %d %d %s\n", group, channel, guild.ID, guild.Name)
+		separator := " "
+		if strings.ContainsRune(guild.Name, ' ') || len(guild.Name) == GuildNameMaxLen {
+			// Mark the complete name with whitespace accepted by legacy readers.
+			separator = "\t \t"
+		}
+		fmt.Fprintf(&sb, "%d %d %d%s%s\n", group, channel, guild.ID, separator, guild.Name)
 	}
 	return []byte(sb.String())
 }

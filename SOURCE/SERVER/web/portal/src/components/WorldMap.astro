@@ -11,9 +11,18 @@
           <label>Radius<select id="world-radius"><option value="32">32 cells</option><option value="64" selected>64 cells</option><option value="128">128 cells</option></select></label>
           <div class="player-filter-actions"><button class="button primary" type="submit">Inspect</button></div>
         </form>
-        <p id="world-status" class="muted" role="status" aria-live="polite">Terrain not loaded.</p>
+        <div class="world-status-group">
+          <p id="world-status" class="muted" role="status" aria-live="polite" data-state="idle">No cell selected.</p>
+          <p id="world-terrain-status" class="muted" role="status" aria-live="polite" data-state="empty">Terrain: not loaded.</p>
+          <p id="world-zone-status" class="muted" role="status" aria-live="polite" data-state="idle">Zone: not queried.</p>
+        </div>
         <dl id="world-zone" class="event-status"></dl>
         <h3 class="account-section-title">Live around this point</h3>
+        <label id="world-group-field" hidden>
+          <span id="world-group-label">Space in this snapshot</span>
+          <select id="world-group" disabled></select>
+        </label>
+        <p id="world-live-status" class="muted" role="status" aria-live="polite" data-state="idle" data-capped="false">Live: not queried.</p>
         <ul id="world-live" class="world-list"></ul>
       </div>
     </div>

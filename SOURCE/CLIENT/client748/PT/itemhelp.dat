@@ -1,42 +1,42 @@
 410
-FFFFFFFF Usado_no_campo_armazena_o_local
-FFFFFFFF e_volta_para_cidade.
-FFFFFFFF usado_novamente_consegue_voltar
-FFFFFFFF ao_local_marcado_anteriormente.
+FFFFFFFF Usado no campo armazena o local
+FFFFFFFF e volta para cidade.
+FFFFFFFF usado novamente consegue voltar
+FFFFFFFF ao local marcado anteriormente.
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFF0000 Atalho: Tecla F11
 FFFFFFFF
 411
-FFFFFFFF Usado_no_campo_armazena_o_local
-FFFFFFFF e_volta_para_cidade.
-FFFFFFFF usado_novamente_consegue_voltar
-FFFFFFFF ao_local_marcado_anteriormente.
+FFFFFFFF Usado no campo armazena o local
+FFFFFFFF e volta para cidade.
+FFFFFFFF usado novamente consegue voltar
+FFFFFFFF ao local marcado anteriormente.
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-FFFF0000 Atalho:_Tecla_F11
+FFFF0000 Atalho: Tecla F11
 FFFFFFFF
 412
-FFFF00FF [Material_para_Refinação]
+FFFF00FF [Material para Refinação]
 FFFFFFFF
-FFFFFFFF Através_de_refinação_é_possível_fortificar
-FFFFFFFF items_no_máximo_até_seis_níveis_(+6)
+FFFFFFFF Através de refinação é possível fortificar
+FFFFFFFF items no máximo até seis níveis (+6)
 FFFFFFFF
 FFFFFFFF
-FFFF0000 Para_refinar,_basta_colocar_a_poeira_sobre
-FFFF0000 o_item_que_você_deseja_refinar.
+FFFF0000 Para refinar, basta colocar a poeira sobre
+FFFF0000 o item que você deseja refinar.
 FFFFFFFF
 413
-FFFF00FF [Material_para_Refinação]
+FFFF00FF [Material para Refinação]
 FFFFFFFF
-FFFFFFFF Através_de_refinação_é_possível_fortificar
-FFFFFFFF items_no_máximo_até_nove_níveis_(+9)
+FFFFFFFF Através de refinação é possível fortificar
+FFFFFFFF items no máximo até nove níveis (+9)
 FFFFFFFF
 FFFFFFFF
-FFFF0000 Para_refinar,_basta_colocar_a_poeira_sobre
-FFFF0000 o_item_que_você_deseja_refinar.
+FFFF0000 Para refinar, basta colocar a poeira sobre
+FFFF0000 o item que você deseja refinar.
 FFFFFFFF
 419
 FFFFFFFF Material de composição
@@ -139,139 +139,139 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 448
-FFFF00FF [Item_de_QUEST]
+FFFF00FF [Item de QUEST]
 FFFFFFFF
-FFFFFFFF Reinicializa_aprendizagens_do_tipo
-FFFFFFFF Confiança/Magia_Sagrada/Elemental/Sobrevivência.
-FFFFFFFF Recebe_de_volta_até_50_pontos
-FFFFFFFF de_cada_tipo_de_aprendizagem.
-FFFF0000 Obs._Usa-se_no_Shaman_em_Azran.
-FFFF0000 Uso_único.
+FFFFFFFF Reinicializa aprendizagens do tipo
+FFFFFFFF Confiança/Magia Sagrada/Elemental/Sobrevivência.
+FFFFFFFF Recebe de volta até 50 pontos
+FFFFFFFF de cada tipo de aprendizagem.
+FFFF0000 Obs. Usa-se no Shaman em Azran.
+FFFF0000 Uso único.
 FFFFFFFF
 449
-FFFF00FF [Item_de_QUEST]
+FFFF00FF [Item de QUEST]
 FFFFFFFF
-FFFFFFFF Reinicializa_aprendizagens_do_tipo
-FFFFFFFF Trans/Magia_Negra/Evocação/Troca.
-FFFFFFFF Recebe_de_volta_até_50_pontos
-FFFFFFFF de_cada_tipo_de_aprendizagem.
-FFFF0000 Obs._Usa-se_no_Shaman_em_Azran.
-FFFF0000 Uso_único.
+FFFFFFFF Reinicializa aprendizagens do tipo
+FFFFFFFF Trans/Magia Negra/Evocação/Troca.
+FFFFFFFF Recebe de volta até 50 pontos
+FFFFFFFF de cada tipo de aprendizagem.
+FFFF0000 Obs. Usa-se no Shaman em Azran.
+FFFF0000 Uso único.
 FFFFFFFF
 450
-FFFF00FF [Item_de_QUEST]
+FFFF00FF [Item de QUEST]
 FFFFFFFF
-FFFFFFFF Reinicializa_aprendizagens_do_tipo
-FFFFFFFF Espada_Mágica/Magia_Especial/Natureza/Captura.
-FFFFFFFF Recebe_de_volta_até_50_pontos
-FFFFFFFF de_cada_tipo_de_aprendizagem.
-FFFF0000 Obs._Usa-se_no_Shaman_em_Azran.
-FFFF0000 Uso_único.
+FFFFFFFF Reinicializa aprendizagens do tipo
+FFFFFFFF Espada Mágica/Magia Especial/Natureza/Captura.
+FFFFFFFF Recebe de volta até 50 pontos
+FFFFFFFF de cada tipo de aprendizagem.
+FFFF0000 Obs. Usa-se no Shaman em Azran.
+FFFF0000 Uso único.
 FFFFFFFF
 575
-FFFF00FF [Pedra_Lendária]
+FFFF00FF [Pedra Lendária]
 FFFFFFFF
-FFFFFFFF Transformar_items_abaixo_em_Lendários.
-FFFFFFFF Peitoral_de_Metal,_Armadura_de_Aço,
-FFFFFFFF Chapéu_Sombrio,_Elmo_de_Águia.
+FFFFFFFF Transformar items abaixo em Lendários.
+FFFFFFFF Peitoral de Metal, Armadura de Aço,
+FFFFFFFF Chapéu Sombrio, Elmo de Águia.
 FFFFFFFF
 FFFFFFFF
-FFFF0000 Obs._Somente_nas_partes_citadas.
+FFFF0000 Obs. Somente nas partes citadas.
 FFFFFFFF
 576
-FFFF00FF [Pedra_Lendária]
+FFFF00FF [Pedra Lendária]
 FFFFFFFF
-FFFFFFFF Transformar_items_abaixo_em_Lendários.
-FFFFFFFF Peitoral_de_Metal,_Armadura_de_Aço,
-FFFFFFFF Chapéu_Sombrio,Elmo_de_Águia,Armadura_Dourada,
-FFFFFFFF Concha,Armadura_de_Osso,Peitoral_de_Combate.
+FFFFFFFF Transformar items abaixo em Lendários.
+FFFFFFFF Peitoral de Metal, Armadura de Aço,
+FFFFFFFF Chapéu Sombrio,Elmo de Águia,Armadura Dourada,
+FFFFFFFF Concha,Armadura de Osso,Peitoral de Combate.
 FFFFFFFF
-FFFF0000 Obs._Somente_nas_partes_citadas.
+FFFF0000 Obs. Somente nas partes citadas.
 FFFFFFFF
 577
-FFFF00FF [Pedra_Lendária]
+FFFF00FF [Pedra Lendária]
 FFFFFFFF
-FFFFFFFF Transformar_items_abaixo_em_Lendários.
-FFFFFFFF Armadura_Anã,_Conjurador,
-FFFFFFFF Armadura_Aeon,_Peitoral_da_Natureza.
+FFFFFFFF Transformar items abaixo em Lendários.
+FFFFFFFF Armadura Anã, Conjurador,
+FFFFFFFF Armadura Aeon, Peitoral da Natureza.
 FFFFFFFF
 FFFFFFFF
-FFFF0000 Obs._Somente_nas_partes_citadas.
+FFFF0000 Obs. Somente nas partes citadas.
 FFFFFFFF
 578
-FFFF00FF [Pedra_Lendária]
+FFFF00FF [Pedra Lendária]
 FFFFFFFF
-FFFFFFFF Transformar_items_abaixo_em_Lendários.
-FFFFFFFF Mytril,_Armadura_Embutida,_Armadura_Elemental,
-FFFFFFFF Peitoral_de_Teia.
+FFFFFFFF Transformar items abaixo em Lendários.
+FFFFFFFF Mytril, Armadura Embutida, Armadura Elemental,
+FFFFFFFF Peitoral de Teia.
 FFFFFFFF
 FFFFFFFF
-FFFF0000 Obs._Somente_nas_partes_citadas.
+FFFF0000 Obs. Somente nas partes citadas.
 FFFFFFFF
 646
-FFFFFFFF Você_ganhará_+500_de_ataque
-FFFFFFFF por_um_determinado_tempo_após_usa_lo.
+FFFFFFFF Você ganhará +500 de ataque
+FFFFFFFF por um determinado tempo após usa lo.
 FFFFFFFF
 FFFFFFFF
-FFFF0000 O_bonus_é_aplicado_apenas_em
-FFFF0000 monstros,_e_não_em_outros_usuários
-FFFF0000 durante_o_modo_PvP.
-FFFF0000 Disponível_a_partir_do_level_255
+FFFF0000 O bonus é aplicado apenas em
+FFFF0000 monstros, e não em outros usuários
+FFFF0000 durante o modo PvP.
+FFFF0000 Disponível a partir do level 255
 FFFFFFFF
 647
-FFFFFFFF Você_ganhará_+1000_de_ataque
-FFFFFFFF por_um_determinado_tempo_após_usa_lo.
+FFFFFFFF Você ganhará +1000 de ataque
+FFFFFFFF por um determinado tempo após usa lo.
 FFFFFFFF
 FFFFFFFF
-FFFF0000 O_bonus_é_aplicado_apenas_em
-FFFF0000 monstros,_e_não_em_outros_usuários
-FFFF0000 durante_o_modo_PvP.
-FFFF0000 Disponível_a_partir_do_level_255
+FFFF0000 O bonus é aplicado apenas em
+FFFF0000 monstros, e não em outros usuários
+FFFF0000 durante o modo PvP.
+FFFF0000 Disponível a partir do level 255
 FFFFFFFF
 692
-FFFF00FF [Item_de_QUEST]
+FFFF00FF [Item de QUEST]
 FFFFFFFF
-FFFFFFFF Vá_até_o_Alquimista_Jeffi_em_Azran.
-FFFFFFFF Com_5_milhões_de_Gold_você_recebe
-FFFFFFFF a_purificação_do_Círculo_Divino_Comp_Puro.
+FFFFFFFF Vá até o Alquimista Jeffi em Azran.
+FFFFFFFF Com 5 milhões de Gold você recebe
+FFFFFFFF a purificação do Círculo Divino Comp Puro.
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 693
-FFFF00FF [Item_de_QUEST]
+FFFF00FF [Item de QUEST]
 FFFFFFFF
-FFFFFFFF Reinicializa_aprendizagens_do_tipo
-FFFFFFFF Confiança/Magia_sagrada/Sobrevivência/Elemental.
-FFFFFFFF Recebe_de_volta_até_100_pontos
-FFFFFFFF de_cada_tipo_de_aprendizagem.
+FFFFFFFF Reinicializa aprendizagens do tipo
+FFFFFFFF Confiança/Magia sagrada/Sobrevivência/Elemental.
+FFFFFFFF Recebe de volta até 100 pontos
+FFFFFFFF de cada tipo de aprendizagem.
 FFFFFFFF
-FFFF0000 Obs._Usa-se_no_Shaman_em_Azran.
+FFFF0000 Obs. Usa-se no Shaman em Azran.
 FFFFFFFF
 694
-FFFF00FF [Item_de_QUEST]
+FFFF00FF [Item de QUEST]
 FFFFFFFF
-FFFFFFFF Reinicializa_aprendizagens_do_tipo
-FFFFFFFF Trans/Magia_Negra/Evocação/Troca.
-FFFFFFFF Recebe_de_volta_até_100_pontos
-FFFFFFFF de_cada_tipo_de_aprendizagem.
+FFFFFFFF Reinicializa aprendizagens do tipo
+FFFFFFFF Trans/Magia Negra/Evocação/Troca.
+FFFFFFFF Recebe de volta até 100 pontos
+FFFFFFFF de cada tipo de aprendizagem.
 FFFFFFFF
-FFFF0000 Obs._Usa-se_no_Shaman_em_Azran.
+FFFF0000 Obs. Usa-se no Shaman em Azran.
 FFFFFFFF
 695
-FFFF00FF [Item_de_QUEST]
+FFFF00FF [Item de QUEST]
 FFFFFFFF
-FFFFFFFF Reinicializa_aprendizagens_do_tipo
-FFFFFFFF Espada_Mágica/Magia Especial/Natureza/Captura
-FFFFFFFF Recebe_de_volta_até_100_pontos
-FFFFFFFF de_cada_tipo_de_aprendizagem.
+FFFFFFFF Reinicializa aprendizagens do tipo
+FFFFFFFF Espada Mágica/Magia Especial/Natureza/Captura
+FFFFFFFF Recebe de volta até 100 pontos
+FFFFFFFF de cada tipo de aprendizagem.
 FFFFFFFF
-FFFF0000 Obs._Usa-se_no_Shaman_em_Azran.
+FFFF0000 Obs. Usa-se no Shaman em Azran.
 FFFFFFFF
 697
-FFFF00FF [Item_de_QUEST]
+FFFF00FF [Item de QUEST]
 FFFFFFFF
-FFFFFFFF Item_utilizado_em_diversas_QUESTs.
+FFFFFFFF Item utilizado em diversas QUESTs.
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
@@ -279,54 +279,54 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 699
-FFFFFFFF Teleporta_para_o_local_onde_foi
-FFFFFFFF armazenado_usando_a_Gema_Estelar.
+FFFFFFFF Teleporta para o local onde foi
+FFFFFFFF armazenado usando a Gema Estelar.
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-FFFF0000 Obs. Necessário_local_armazenado.
-FFFF0000 Obs. Botão_direto_do_mouse_para_usar.
+FFFF0000 Obs. Necessário local armazenado.
+FFFF0000 Obs. Botão direto do mouse para usar.
 FFFFFFFF
 700
-FFFFFFFF Armazena_o_local_e_desaparece._Usando
-FFFFFFFF o_pergaminho_de_Teleporte_é_possível
-FFFFFFFF teleportar_para_o_local_armazenado.
-FFFFFFFF O_local_armazenado_fica_guardado_até
-FFFFFFFF que_seja_armazenado_um_novo_local.
+FFFFFFFF Armazena o local e desaparece. Usando
+FFFFFFFF o pergaminho de Teleporte é possível
+FFFFFFFF teleportar para o local armazenado.
+FFFFFFFF O local armazenado fica guardado até
+FFFFFFFF que seja armazenado um novo local.
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 751
-FFFF00FF [Item_premium]
+FFFF00FF [Item premium]
 FFFFFFFF
-FFFFFFFF Chave_para_entrar_em_Dois_Castelos.
-FFFFFFFF
-FFFFFFFF
+FFFFFFFF Chave para entrar em Dois Castelos.
 FFFFFFFF
 FFFFFFFF
-FFFF0000 Obs._Relacionado_com_a_Quest.
+FFFFFFFF
+FFFFFFFF
+FFFF0000 Obs. Relacionado com a Quest.
 FFFFFFFF
 752
-FFFF00FF [Item_de_QUEST]
+FFFF00FF [Item de QUEST]
 FFFFFFFF
-FFFFFFFF Chave_interna_da_primeira_parte_do_castelo.
-FFFFFFFF
-FFFFFFFF
+FFFFFFFF Chave interna da primeira parte do castelo.
 FFFFFFFF
 FFFFFFFF
-FFFF0000 Obs._Uso_somente_em_Quest.
+FFFFFFFF
+FFFFFFFF
+FFFF0000 Obs. Uso somente em Quest.
 FFFFFFFF
 753
-FFFF00FF [_Familiar_]
+FFFF00FF [ Familiar ]
 FFFFFFFF
-FFFFFFFF Equipa-se_em_frente_à_medalha_de_Guilda.
-FFFFFFFF Auxilia_o_ataque.
+FFFFFFFF Equipa-se em frente à medalha de Guilda.
+FFFFFFFF Auxilia o ataque.
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-FFFF0000 Obs._Relacionado_com_Quest_Dois_Castelos.
+FFFF0000 Obs. Relacionado com Quest Dois Castelos.
 FFFFFFFF
 754
 FFFFFFFF Item de quest
@@ -349,54 +349,54 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 756
-FFFF00FF [Item_de_QUEST]
+FFFF00FF [Item de QUEST]
 FFFFFFFF
-FFFFFFFF Chave_interna_da_quarta_parte_do
+FFFFFFFF Chave interna da quarta parte do
 FFFFFFFF castelo.
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-FFFF0000 Obs._Uso_somente_em_Quest.
+FFFF0000 Obs. Uso somente em Quest.
 FFFFFFFF
 769
-FFFF00FF [_Familiar_]
+FFFF00FF [ Familiar ]
 FFFFFFFF
-FFFFFFFF Equipa-se_em_frente_à_Medalha_de
-FFFFFFFF _Guilda._Auxilia_o_ataque.
+FFFFFFFF Equipa-se em frente à Medalha de
+FFFFFFFF Guilda. Auxilia o ataque.
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-FFFF0000 Obs._Relacionado_com_QUEST.
+FFFF0000 Obs. Relacionado com QUEST.
 FFFFFFFF
 774
-FFFF00FF [Item_de_QUEST]
+FFFF00FF [Item de QUEST]
 FFFFFFFF
-FFFFFFFF Serve_para_mudar_o_nome_do_personagem
-FFFFFFFF Precisa_ser_usado_junto_com_Pedra_da_Troca_Menor.
+FFFFFFFF Serve para mudar o nome do personagem
+FFFFFFFF Precisa ser usado junto com Pedra da Troca Menor.
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-FFFF0000 Obs._Relacionado_com_QUEST.
+FFFF0000 Obs. Relacionado com QUEST.
 FFFFFFFF
 775
-FFFF00FF [Item_de_QUEST]
+FFFF00FF [Item de QUEST]
 FFFFFFFF
-FFFFFFFF Serve_para_mudar_o_nome_do_personagem
-FFFFFFFF Precisa_ser_usado_junto_com_Pedra_da_
-FFFFFFFF Troca_Maior.
+FFFFFFFF Serve para mudar o nome do personagem
+FFFFFFFF Precisa ser usado junto com Pedra da
+FFFFFFFF Troca Maior.
 FFFFFFFF
 FFFFFFFF
-FFFF0000 Obs._Relacionado_com_QUEST.
+FFFF0000 Obs. Relacionado com QUEST.
 FFFFFFFF
 776
-FFFFFFFF Teleporta_para_o_local_onde_foi
-FFFFFFFF armazenado_usando_a_Gema_Estelar.
+FFFFFFFF Teleporta para o local onde foi
+FFFFFFFF armazenado usando a Gema Estelar.
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-FFFF0000 Obs._Necessário_ter_armazenado_local.
-FFFF0000 Obs._Botão_direto_do_mouse_pra_uso.
+FFFF0000 Obs. Necessário ter armazenado local.
+FFFF0000 Obs. Botão direto do mouse pra uso.
 FFFFFFFF
 777
 FFFFFFFF Item especial
@@ -489,7 +489,7 @@ FFFFFFFF Quest: Invocação dos Espíritos.
 FFFFFFFF
 FFFFFFFF
 1721
-FFFF00FF [Item_composto]
+FFFF00FF [Item composto]
 FFFFFFFF
 FFFFFFFF Ingrediente para produzir a Griupan.
 FFFFFFFF
@@ -499,7 +499,7 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 1722
-FFFF00FF [Item_composto]
+FFFF00FF [Item composto]
 FFFFFFFF
 FFFFFFFF Ingrediente para produzir a Griupan.
 FFFFFFFF
@@ -509,7 +509,7 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 1723
-FFFF00FF [Item_composto]
+FFFF00FF [Item composto]
 FFFFFFFF
 FFFFFFFF Ingrediente para produzir a Griupan.
 FFFFFFFF
@@ -519,7 +519,7 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 1724
-FFFF00FF [Item_composto]
+FFFF00FF [Item composto]
 FFFFFFFF
 FFFFFFFF Ingrediente para produzir a Griupan.
 FFFFFFFF
@@ -539,34 +539,34 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 1726
-FFFF00FF [_Familiar_]
+FFFF00FF [ Familiar ]
 FFFFFFFF
-FFFFFFFF Equipa_em_frente_à_Medalha_de_Guilda
-FFFFFFFF Auxilia_o_ataque.
+FFFFFFFF Equipa em frente à Medalha de Guilda
+FFFFFFFF Auxilia o ataque.
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 1731
-FFFF00FF [Item_premium]
+FFFF00FF [Item premium]
 FFFFFFFF
-FFFFFFFF Necessário_para_entrar_no_Quarto_Secreto.
-FFFFFFFF Quest_Arcana,_teste_sua_habilidade.
-FFFFFFFF O_grupo_todo_poderá_entrar_e_só_o_líder
-FFFFFFFF precisa_ter_a_entrada.
+FFFFFFFF Necessário para entrar no Quarto Secreto.
+FFFFFFFF Quest Arcana, teste sua habilidade.
+FFFFFFFF O grupo todo poderá entrar e só o líder
+FFFFFFFF precisa ter a entrada.
 FFFFFFFF
-FFFF0000 Obs._Relacionado_com_Quest:_Quarto_Secreto.
+FFFF0000 Obs. Relacionado com Quest: Quarto Secreto.
 FFFFFFFF
 1732
-FFFF00FF [Item_de_QUEST]
+FFFF00FF [Item de QUEST]
 FFFFFFFF
-FFFFFFFF Item_que_permite_acesso_à_última_parte
-FFFFFFFF da_quest_Quarto_Secreto.
+FFFFFFFF Item que permite acesso à última parte
+FFFFFFFF da quest Quarto Secreto.
 FFFFFFFF
-FFFF0000 Obs._Pode_obter_derrotando_o_rei_do
-FFFF0000 reino_oponente._Relacionado_com_Quests:
-FFFF0000 Quarto_Secreto,_Tempestade_Inacabável.
+FFFF0000 Obs. Pode obter derrotando o rei do
+FFFF0000 reino oponente. Relacionado com Quests:
+FFFF0000 Quarto Secreto, Tempestade Inacabável.
 FFFFFFFF
 1772
 FFFFFFFF Item especial
@@ -859,14 +859,14 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 3313
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Poção_que_aumenta_o_limite_máximo_de
-FFFFFFFF mana_e_HP.
+FFFFFFFF Poção que aumenta o limite máximo de
+FFFFFFFF mana e HP.
 FFFFFFFF
 FFFFFFFF
-FFFF0000 Obs._Aumenta_10%.
-FFFF0000 Duração:_1_hora.
+FFFF0000 Obs. Aumenta 10%.
+FFFF0000 Duração: 1 hora.
 FFFFFFFF
 3314
 FFFFFFFF Item especial
@@ -879,14 +879,14 @@ FFFFFFFF Máximo: 20 horas.
 FFFFFFFF
 FFFFFFFF
 3315
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Aumenta_a_vida_útil_de_Montarias
-FFFFFFFF tipo_cavalo._Aumenta_+1_de_vida_útil.
+FFFFFFFF Aumenta a vida útil de Montarias
+FFFFFFFF tipo cavalo. Aumenta +1 de vida útil.
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-FFFF0000 Obs._Limite_de_vida_útil_é_até_60.
+FFFF0000 Obs. Limite de vida útil é até 60.
 FFFFFFFF
 3319
 FFFFFFFF Item especial
@@ -899,89 +899,89 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 3320
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Poção_que_aumenta_o_poder_de_ataque.
+FFFFFFFF Poção que aumenta o poder de ataque.
 FFFFFFFF
 FFFFFFFF
-FFFF0000 Obs._Atalho_tecla_"E".
-FFFF0000 Efeito:_Aumenta_poder_de_ataque.
-FFFF0000 Durabilidade:_20_horas/poção.
+FFFF0000 Obs. Atalho tecla "E".
+FFFF0000 Efeito: Aumenta poder de ataque.
+FFFF0000 Durabilidade: 20 horas/poção.
 FFFFFFFF
 3321
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Poção_que_aumenta_o_poder_de_ataque.
+FFFFFFFF Poção que aumenta o poder de ataque.
 FFFFFFFF
 FFFFFFFF
-FFFF0000 Obs._Atalho_tecla_"E".
-FFFF0000 Aumenta_bastante_o_poder_de_ataque.
-FFFF0000 Durabilidade:_20_horas/poção.
+FFFF0000 Obs. Atalho tecla "E".
+FFFF0000 Aumenta bastante o poder de ataque.
+FFFF0000 Durabilidade: 20 horas/poção.
 FFFFFFFF
 3322
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Recupera_500_de_HP.
+FFFFFFFF Recupera 500 de HP.
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-FFFF0000 Atalho:_Tecla_"Q".
+FFFF0000 Atalho: Tecla "Q".
 FFFF0000 Efeito: +500 HP.
 FFFFFFFF
 3323
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Recupera_500_de_Mana.
+FFFFFFFF Recupera 500 de Mana.
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-FFFF0000 Atalho:_Tecla_"W".
+FFFF0000 Atalho: Tecla "W".
 FFFF0000 Efeito: +500 MP.
 FFFFFFFF
 3324
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Transfere_o_grupo_todo_para_a_zona
-FFFFFFFF de_Pesadelo_(normal).
+FFFFFFFF Transfere o grupo todo para a zona
+FFFFFFFF de Pesadelo (normal).
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-FFFF0000 Obs._Usar_no_reino_de_Erion.
+FFFF0000 Obs. Usar no reino de Erion.
 FFFFFFFF
 3325
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Transfere_o_grupo_todo_para_a_zona
-FFFFFFFF de_Pesadelo_(Mistico).
+FFFFFFFF Transfere o grupo todo para a zona
+FFFFFFFF de Pesadelo (Mistico).
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-FFFF0000 Obs._Usar_no_reino_de_Armia.
+FFFF0000 Obs. Usar no reino de Armia.
 FFFFFFFF
 3326
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Transfere_o_grupo_todo_para_a_zona
-FFFFFFFF de_Pesadelo_(Arcano).
+FFFFFFFF Transfere o grupo todo para a zona
+FFFFFFFF de Pesadelo (Arcano).
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-FFFF0000 Obs._Usar_no_reino_de_Azran.
+FFFF0000 Obs. Usar no reino de Azran.
 FFFFFFFF
 3327
-FFFF00FF [Item_composto]
+FFFF00FF [Item composto]
 FFFFFFFF
-FFFFFFFF É_parte_da_entrada_do_Quest_Pesadelo.
-FFFFFFFF Junte_3_e_vá_até_ao_Alquimista_Jeffi
-FFFFFFFF +_1_milhão_de_GOLD.
-FFFFFFFF Jeffi_transformará_em_entrada.
+FFFFFFFF É parte da entrada do Quest Pesadelo.
+FFFFFFFF Junte 3 e vá até ao Alquimista Jeffi
+FFFFFFFF + 1 milhão de GOLD.
+FFFFFFFF Jeffi transformará em entrada.
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 3328
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Entrada_pessoal_para_Zona_Portão_do
+FFFFFFFF Entrada pessoal para Zona Portão do
 FFFFFFFF Inferno.
 FFFFFFFF
 FFFFFFFF
@@ -989,23 +989,23 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 3329
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Entrada_do_todo_grupo_para_Zona
-FFFFFFFF Portão_do_Inferno.
+FFFFFFFF Entrada do todo grupo para Zona
+FFFFFFFF Portão do Inferno.
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 3330
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Quando_você_digitar_o_comando_/canais,
-FFFFFFFF poderá_ver_o_chat_de_todos_os_canais_do
+FFFFFFFF Quando você digitar o comando /canais,
+FFFFFFFF poderá ver o chat de todos os canais do
 FFFFFFFF servidor.
 FFFFFFFF
-FFFF0000 É_nescessário_que_o_item_esteja_no_inventário
+FFFF0000 É nescessário que o item esteja no inventário
 FFFFFFFF
 FFFFFFFF
 3331
@@ -1019,54 +1019,54 @@ FFFFFFFF
 FFFFFFFF Clique com o botão direito.
 FFFFFFFF
 3332
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Transforme-se_em_Javali_Selvagem.
+FFFFFFFF Transforme-se em Javali Selvagem.
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-FFFF0000 Obs._Impossível_de_usar_Montaria.
-FFFF0000 Duração_900_segundos.
+FFFF0000 Obs. Impossível de usar Montaria.
+FFFF0000 Duração 900 segundos.
 FFFFFFFF
 3333
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Transforme-se_em_Lobo.
+FFFFFFFF Transforme-se em Lobo.
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-FFFF0000 Obs._Impossível_de_usar_Montaria.
-FFFF0000 Duração_900_segundos.
+FFFF0000 Obs. Impossível de usar Montaria.
+FFFF0000 Duração 900 segundos.
 FFFFFFFF
 3334
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Transforme-se_em_Golem_de_Fogo.
+FFFFFFFF Transforme-se em Golem de Fogo.
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-FFFF0000 Obs._Impossível_de_usar_Montaria.
-FFFF0000 Duração_900_segundos.
+FFFF0000 Obs. Impossível de usar Montaria.
+FFFF0000 Duração 900 segundos.
 FFFFFFFF
 3335
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Desativar_a_transformação.
+FFFFFFFF Desativar a transformação.
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-FFFF0000 Obs._Uso_somente_quando_estiver
+FFFF0000 Obs. Uso somente quando estiver
 FFFF0000 transformado.
 FFFFFFFF
 3336
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Devolve_100_de_cada_status_atribuidos
-FFFFFFFF em_Força,_Mente,_Agilidade_e_Stamina.
+FFFFFFFF Devolve 100 de cada status atribuidos
+FFFFFFFF em Força, Mente, Agilidade e Stamina.
 FFFFFFFF
 FFFFFFFF
-FFFF0000 Obs._Uso_através_do_Mestre_de_Habilidade.
-FFFF0000 Possível_de_usar_com_item_equipado.
+FFFF0000 Obs. Uso através do Mestre de Habilidade.
+FFFF0000 Possível de usar com item equipado.
 FFFFFFFF
 3343
 FFFFFFFF Item especial
@@ -1079,13 +1079,13 @@ FFFFFFFF Clique com o botão direito.
 FFFFFFFF
 FFFFFFFF
 3344
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF De_filhote_para_adulto_dos_seguintes:
-FFFFFFFF Dente_de_Sabre,_Dragão_Menor_e_Urso_Doméstico
+FFFFFFFF De filhote para adulto dos seguintes:
+FFFFFFFF Dente de Sabre, Dragão Menor e Urso Doméstico
 FFFFFFFF
 FFFFFFFF
-FFFF0000 Obs._Uso_somente_para_montarias
+FFFF0000 Obs. Uso somente para montarias
 FFFF0000 mencionadas.
 FFFFFFFF
 3345
@@ -1109,114 +1109,114 @@ FFFFFFFF tanto pretas quanto brancas.
 FFFFFFFF
 FFFFFFFF
 3347
-FFFFFFFF Após_o_uso,_será_gerada_a_quantidade_de_poeiras
-FFFFFFFF de_Oriharucon_exibida.
-FFFFFFFF As_poeiras_geradas_apenas_poderão_ser_fundidas
-FFFFFFFF novamente_através_da_escritura_de_Oriharucon.
+FFFFFFFF Após o uso, será gerada a quantidade de poeiras
+FFFFFFFF de Oriharucon exibida.
+FFFFFFFF As poeiras geradas apenas poderão ser fundidas
+FFFFFFFF novamente através da escritura de Oriharucon.
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-FFFF0000 Utilize_com_o_botão_direito_do_mouse
+FFFF0000 Utilize com o botão direito do mouse
 FFFFFFFF
 3348
-FFFFFFFF Após_o_uso,_será_gerada_a_quantidade_de_poeiras
-FFFFFFFF de_Lactoleruim_exibida.
-FFFFFFFF As_poeiras_geradas_apenas_poderão_ser_fundidas
-FFFFFFFF novamente_através_da_escritura_de_Lactolerium.
+FFFFFFFF Após o uso, será gerada a quantidade de poeiras
+FFFFFFFF de Lactoleruim exibida.
+FFFFFFFF As poeiras geradas apenas poderão ser fundidas
+FFFFFFFF novamente através da escritura de Lactolerium.
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-FFFF0000 Utilize_com_o_botão_direito_do_mouse
+FFFF0000 Utilize com o botão direito do mouse
 FFFFFFFF
 3349
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF De_filhote_para_adulto_dos_seguintes:
-FFFFFFFF Grifo_Sangrento,_HHipogrifo_e_Grifon
+FFFFFFFF De filhote para adulto dos seguintes:
+FFFFFFFF Grifo Sangrento, HHipogrifo e Grifon
 FFFFFFFF
 FFFFFFFF
-FFFF0000 Obs._Uso_somente_para_montarias
+FFFF0000 Obs. Uso somente para montarias
 FFFF0000 mencionadas.
 FFFFFFFF
 3350
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF De_filhote_para_adulto_dos_seguintes:
-FFFFFFFF Dragão_Vermelho_e_Tigre_de_Fogo
+FFFFFFFF De filhote para adulto dos seguintes:
+FFFFFFFF Dragão Vermelho e Tigre de Fogo
 FFFFFFFF
 FFFFFFFF
-FFFF0000 Obs._Uso_somente_para_montarias
+FFFF0000 Obs. Uso somente para montarias
 FFFF0000 mencionadas.
 FFFFFFFF
 3351
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Aumenta_de_forma_randômica_a_vida
-FFFFFFFF útil_de_1_a_3._Dente_de_Sabre,_Dragão_Menor,
-FFFFFFFF Urso_Doméstico.
+FFFFFFFF Aumenta de forma randômica a vida
+FFFFFFFF útil de 1 a 3. Dente de Sabre, Dragão Menor,
+FFFFFFFF Urso Doméstico.
 FFFFFFFF
-FFFF0000 Obs._Vida_útil_máximo_é_de_60._Uso
-FFFF0000 somente_para_montarias_mencionadas.
+FFFF0000 Obs. Vida útil máximo é de 60. Uso
+FFFF0000 somente para montarias mencionadas.
 FFFFFFFF
 3352
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Aumenta_de_forma_randômica_a_vida
-FFFFFFFF útil_de_1_a_3._Cavalo_Leve,_Garanhão,
+FFFFFFFF Aumenta de forma randômica a vida
+FFFFFFFF útil de 1 a 3. Cavalo Leve, Garanhão,
 FFFFFFFF Cavalo.
-FFFF0000 Obs._Vida_útil_máximo_é_de_60._Uso_p/
-FFFF0000 _Cavalos_Negros/Brancos,_somente_p/
-FFFF0000 montarias_mencionadas.
+FFFF0000 Obs. Vida útil máximo é de 60. Uso p/
+FFFF0000 Cavalos Negros/Brancos, somente p/
+FFFF0000 montarias mencionadas.
 FFFFFFFF
 3353
-FFFF00FF [Item_Premium]
-FFFFFFFF Aumenta_de_forma_randômica_a_vida
-FFFFFFFF útil_de_1_a_3._Cavalo_de_Guerra,
-FFFFFFFF Cavalo_Selado.
+FFFF00FF [Item Premium]
+FFFFFFFF Aumenta de forma randômica a vida
+FFFFFFFF útil de 1 a 3. Cavalo de Guerra,
+FFFFFFFF Cavalo Selado.
 FFFFFFFF
-FFFF0000 Obs._Vida_útil_máximo_é_de_60._Uso_p/
-FFFF0000 _Cavalos_Negros/Brancos,_somente_p/
-FFFF0000 montarias_mencionadas.
+FFFF0000 Obs. Vida útil máximo é de 60. Uso p/
+FFFF0000 Cavalos Negros/Brancos, somente p/
+FFFF0000 montarias mencionadas.
 FFFFFFFF
 3354
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Aumenta_de_forma_randômica_a_vida
-FFFFFFFF útil_de_1_a_3._Dragão,_Grande_Fenrir,
+FFFFFFFF Aumenta de forma randômica a vida
+FFFFFFFF útil de 1 a 3. Dragão, Grande Fenrir,
 FFFFFFFF Fenrir.
 FFFFFFFF
-FFFF0000 Obs._Vida_útil_máximo_é_de_60._Uso
-FFFF0000 somente_para_montarias_mencionadas.
+FFFF0000 Obs. Vida útil máximo é de 60. Uso
+FFFF0000 somente para montarias mencionadas.
 FFFFFFFF
 3355
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Aumenta_de_forma_randômica_a_vida
-FFFFFFFF útil_de_1_a_3._Unisus,_Pegasus,
+FFFFFFFF Aumenta de forma randômica a vida
+FFFFFFFF útil de 1 a 3. Unisus, Pegasus,
 FFFFFFFF Unicórnio.
 FFFFFFFF
-FFFF0000 Obs._Vida_útil_máximo_é_de_60._Uso
-FFFF0000 somente_para_montarias_mencionadas.
+FFFF0000 Obs. Vida útil máximo é de 60. Uso
+FFFF0000 somente para montarias mencionadas.
 FFFFFFFF
 3356
-FFFF00FF [Item_Premium]
-FFFFFFFF Aumenta_de_forma_randômica_a_vida
-FFFFFFFF útil_de_1_a_3._Grifo_Sangrento,
-FFFFFFFF Hipogrifo,_Grifon
+FFFF00FF [Item Premium]
+FFFFFFFF Aumenta de forma randômica a vida
+FFFFFFFF útil de 1 a 3. Grifo Sangrento,
+FFFFFFFF Hipogrifo, Grifon
 FFFFFFFF
 FFFFFFFF
-FFFF0000 Obs._Vida_útil_máximo_é_de_60._Uso
-FFFF0000 somente_para_montarias_mencionadas.
+FFFF0000 Obs. Vida útil máximo é de 60. Uso
+FFFF0000 somente para montarias mencionadas.
 FFFFFFFF
 3357
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Aumenta_de_forma_randômica_a_vida
-FFFFFFFF útil_de_1_a_3._Dragão_Vermelho,_Tigre_de_Fogo.
+FFFFFFFF Aumenta de forma randômica a vida
+FFFFFFFF útil de 1 a 3. Dragão Vermelho, Tigre de Fogo.
 FFFFFFFF
 FFFFFFFF
-FFFF0000 Obs._Vida_útil_máximo_é_de_60._Uso
-FFFF0000 somente_para_montarias_mencionadas.
+FFFF0000 Obs. Vida útil máximo é de 60. Uso
+FFFF0000 somente para montarias mencionadas.
 FFFFFFFF
 3358
 FFFFFFFF Item especial
@@ -1249,33 +1249,33 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 3361
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Poção_poderosa_que_aumenta_em
-FFFFFFFF abundância_o_poder_de_ataque.
+FFFFFFFF Poção poderosa que aumenta em
+FFFFFFFF abundância o poder de ataque.
 FFFFFFFF
-FFFF0000 Atalho_tecla_"E"
-FFFF0000 Duração:_7dias_/_poção.
+FFFF0000 Atalho tecla "E"
+FFFF0000 Duração: 7dias / poção.
 FFFF0000
 FFFFFFFF
 3362
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Poção_poderosa_que_aumenta_em
-FFFFFFFF abundancia_o_poder_de_ataque.
+FFFFFFFF Poção poderosa que aumenta em
+FFFFFFFF abundancia o poder de ataque.
 FFFFFFFF
-FFFF0000 Atalho_tecla_"E".
-FFFF0000 Duração:_15dias_/_poção.
+FFFF0000 Atalho tecla "E".
+FFFF0000 Duração: 15dias / poção.
 FFFF0000
 FFFFFFFF
 3363
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Poção_poderosa_que_aumenta_em
-FFFFFFFF abundancia_o_poder_de_ataque.
+FFFFFFFF Poção poderosa que aumenta em
+FFFFFFFF abundancia o poder de ataque.
 FFFFFFFF
-FFFF0000 Atalho_tecla_"E".
-FFFF0000 Duração:_30_dias_/_poção.
+FFFF0000 Atalho tecla "E".
+FFFF0000 Duração: 30 dias / poção.
 FFFF0000
 FFFFFFFF
 3364
@@ -1319,34 +1319,34 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 3390
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Entrada_pessoal_de_Pesadelo_(Normal).
-FFFFFFFF
-FFFFFFFF
+FFFFFFFF Entrada pessoal de Pesadelo (Normal).
 FFFFFFFF
 FFFFFFFF
-FFFF0000 Obs._Usar_no_reino_de_Erion.
+FFFFFFFF
+FFFFFFFF
+FFFF0000 Obs. Usar no reino de Erion.
 FFFFFFFF
 3391
-FFFF00FF [Item_Premium]
-FFFFFFFF Entrada_pessoal_de_Pesadelo_(Mistico).
+FFFF00FF [Item Premium]
+FFFFFFFF Entrada pessoal de Pesadelo (Mistico).
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-FFFF0000 Obs._Usar_no_reino_de_Armia.
+FFFF0000 Obs. Usar no reino de Armia.
 FFFFFFFF
 3392
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Entrada_pessoal_de_Pesadelo_(Arkain).
-FFFFFFFF
-FFFFFFFF
+FFFFFFFF Entrada pessoal de Pesadelo (Arkain).
 FFFFFFFF
 FFFFFFFF
-FFFF0000 Obs._Usar_no_reino_de_Azran.
+FFFFFFFF
+FFFFFFFF
+FFFF0000 Obs. Usar no reino de Azran.
 FFFFFFFF
 3393
 FFFFFFFF Item especial
@@ -1389,304 +1389,304 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 3397
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Garrafinha_de_vidro_que_serve_para
-FFFFFFFF criar_o_Feijão_Mágico(Azul).
+FFFFFFFF Garrafinha de vidro que serve para
+FFFFFFFF criar o Feijão Mágico(Azul).
 FFFFFFFF
-FFFF0000 Como_refinar
-FFFF0000 1._No_slot_familiar_equipe_a_tintura
-FFFF0000 2._Refine_com_Poeira_de_Oriharucon.
+FFFF0000 Como refinar
+FFFF0000 1. No slot familiar equipe a tintura
+FFFF0000 2. Refine com Poeira de Oriharucon.
 FFFFFFFF
 3398
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Garrafinha_de_vidro_que_serve_para
-FFFFFFFF criar_o_Feijão_Mágico(Vermelho).
+FFFFFFFF Garrafinha de vidro que serve para
+FFFFFFFF criar o Feijão Mágico(Vermelho).
 FFFFFFFF
-FFFF0000 Como_refinar
-FFFF0000 1._No_slot_familiar_equipe_a_tintura
-FFFF0000 2._Refine_com_Poeira_de_Oriharucon.
+FFFF0000 Como refinar
+FFFF0000 1. No slot familiar equipe a tintura
+FFFF0000 2. Refine com Poeira de Oriharucon.
 FFFFFFFF
 3399
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Garrafinha_de_vidro_que_serve_para
-FFFFFFFF criar_o_Feijão_Mágico(Verde).
+FFFFFFFF Garrafinha de vidro que serve para
+FFFFFFFF criar o Feijão Mágico(Verde).
 FFFFFFFF
-FFFF0000 Como_refinar
-FFFF0000 1._No_slot_familiar_equipe_a_tintura
-FFFF0000 2._Refine_com_Poeira_de_Oriharucon
+FFFF0000 Como refinar
+FFFF0000 1. No slot familiar equipe a tintura
+FFFF0000 2. Refine com Poeira de Oriharucon
 FFFFFFFF
 3400
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Garrafinha_de_vidro_que_serve_para
-FFFFFFFF criar_o_Feijão_Mágico(Prateado).
+FFFFFFFF Garrafinha de vidro que serve para
+FFFFFFFF criar o Feijão Mágico(Prateado).
 FFFFFFFF
-FFFF0000 Como_refinar
-FFFF0000 1._No_slot_familiar_equipe_a_tintura
-FFFF0000 2._Refine_com_Poeira_de_Oriharucon.
+FFFF0000 Como refinar
+FFFF0000 1. No slot familiar equipe a tintura
+FFFF0000 2. Refine com Poeira de Oriharucon.
 FFFFFFFF
 3401
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Garrafinha_de_vidro_que_serve_para
-FFFFFFFF criar_o_Feijão_Mágico(Preto).
+FFFFFFFF Garrafinha de vidro que serve para
+FFFFFFFF criar o Feijão Mágico(Preto).
 FFFFFFFF
-FFFF0000 Como_refinar
-FFFF0000 1._No_slot_familiar_equipe_a_tintura
-FFFF0000 2._Refine_com_Poeira_de_Oriharucon.
+FFFF0000 Como refinar
+FFFF0000 1. No slot familiar equipe a tintura
+FFFF0000 2. Refine com Poeira de Oriharucon.
 FFFFFFFF
 3402
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Garrafinha_de_vidro_que_serve_para
-FFFFFFFF criar_o_Feijão_Mágico(Roxo).
+FFFFFFFF Garrafinha de vidro que serve para
+FFFFFFFF criar o Feijão Mágico(Roxo).
 FFFFFFFF
-FFFF0000 Como_refinar
-FFFF0000 1._No_slot_familiar_equipe_tintura
-FFFF0000 2._Refine_com_Poeira_de_Oriharucon.
+FFFF0000 Como refinar
+FFFF0000 1. No slot familiar equipe tintura
+FFFF0000 2. Refine com Poeira de Oriharucon.
 FFFFFFFF
 3403
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Garrafinha_de_vidro_que_serve_para
-FFFFFFFF criar_o_Feijão_Mágico(Marrom).
+FFFFFFFF Garrafinha de vidro que serve para
+FFFFFFFF criar o Feijão Mágico(Marrom).
 FFFFFFFF
-FFFF0000 Como_refinar
-FFFF0000 1._No_slot_familiar_equipe_a_tintura
-FFFF0000 2._Refine_com_Poeira_de_Oriharucon.
+FFFF0000 Como refinar
+FFFF0000 1. No slot familiar equipe a tintura
+FFFF0000 2. Refine com Poeira de Oriharucon.
 FFFFFFFF
 3404
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Garrafinha_de_vidro_que_serve_para
-FFFFFFFF criar_o_Feijão_Mágico(Violeta).
+FFFFFFFF Garrafinha de vidro que serve para
+FFFFFFFF criar o Feijão Mágico(Violeta).
 FFFFFFFF
-FFFF0000 Como_refinar
-FFFF0000 1._No_slot_familiar_equipe_a_tintura
-FFFF0000 2._Refine_com_Poeira_de_Oriharucon.
+FFFF0000 Como refinar
+FFFF0000 1. No slot familiar equipe a tintura
+FFFF0000 2. Refine com Poeira de Oriharucon.
 FFFFFFFF
 3405
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Garrafinha_de_vidro_que_serve_para
-FFFFFFFF criar_o_Feijão_Mágico(Amarelo).
+FFFFFFFF Garrafinha de vidro que serve para
+FFFFFFFF criar o Feijão Mágico(Amarelo).
 FFFFFFFF
-FFFF0000 Como_refinar
-FFFF0000 1._No_slot_familiar_equipe_a_tintura
-FFFF0000 2._Refine_com_Poeira_de_Oriharucon.
+FFFF0000 Como refinar
+FFFF0000 1. No slot familiar equipe a tintura
+FFFF0000 2. Refine com Poeira de Oriharucon.
 FFFFFFFF
 3406
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Garrafinha_de_vidro_que_serve_para
-FFFFFFFF criar_o_Feijão_Mágico(Azul_Claro).
+FFFFFFFF Garrafinha de vidro que serve para
+FFFFFFFF criar o Feijão Mágico(Azul Claro).
 FFFFFFFF
-FFFF0000 Como_refinar
-FFFF0000 1._No_slot_familiar_equipe_a_tintura
-FFFF0000 2._Refine_com_Poeira_de_Oriharucon.
+FFFF0000 Como refinar
+FFFF0000 1. No slot familiar equipe a tintura
+FFFF0000 2. Refine com Poeira de Oriharucon.
 FFFFFFFF
 3407
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Feijão_Mágico_que_possibilita
-FFFFFFFF pintar_de_azul.
+FFFFFFFF Feijão Mágico que possibilita
+FFFFFFFF pintar de azul.
 FFFFFFFF
-FFFF0000 Como_usar:_Mesma_forma_de_refinar.
-FFFF0000 Obs._Aplicável_somente_em
-FFFF0000 equipamentos_de_defesa.
+FFFF0000 Como usar: Mesma forma de refinar.
+FFFF0000 Obs. Aplicável somente em
+FFFF0000 equipamentos de defesa.
 FFFFFFFF
 3408
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Feijão_Mágico_que_possibilita
-FFFFFFFF pintar_de_vermelho.
+FFFFFFFF Feijão Mágico que possibilita
+FFFFFFFF pintar de vermelho.
 FFFFFFFF
-FFFF0000 Como_usar:_Mesma_forma_de_refinar.
-FFFF0000 Obs._Aplicável_somente_em
-FFFF0000 equipamentos_de_defesa.
+FFFF0000 Como usar: Mesma forma de refinar.
+FFFF0000 Obs. Aplicável somente em
+FFFF0000 equipamentos de defesa.
 FFFFFFFF
 3409
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Feijão_Mágico_que_possibilita
-FFFFFFFF pintar_de_verde.
+FFFFFFFF Feijão Mágico que possibilita
+FFFFFFFF pintar de verde.
 FFFFFFFF
-FFFF0000 Como_usar:_Mesma_forma_de_refinar.
-FFFF0000 Obs._Aplicável_somente_em
-FFFF0000 equipamentos_de_defesa.
+FFFF0000 Como usar: Mesma forma de refinar.
+FFFF0000 Obs. Aplicável somente em
+FFFF0000 equipamentos de defesa.
 FFFFFFFF
 3410
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Feijão_Mágico_que_possibilita
-FFFFFFFF pintar_de_prata.
+FFFFFFFF Feijão Mágico que possibilita
+FFFFFFFF pintar de prata.
 FFFFFFFF
-FFFF0000 Como_usar:_Mesma_forma_de_refinar.
-FFFF0000 Obs._Aplicável_somente_em
-FFFF0000 equipamentos_de_defesa.
+FFFF0000 Como usar: Mesma forma de refinar.
+FFFF0000 Obs. Aplicável somente em
+FFFF0000 equipamentos de defesa.
 FFFFFFFF
 3411
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Feijão_Mágico_que_possibilita
-FFFFFFFF pintar_de_preto.
+FFFFFFFF Feijão Mágico que possibilita
+FFFFFFFF pintar de preto.
 FFFFFFFF
-FFFF0000 Como_usar:_Mesma_forma_de_refinar.
-FFFF0000 Obs._Aplicável_somente_em
-FFFF0000 equipamentos_de_defesa.
+FFFF0000 Como usar: Mesma forma de refinar.
+FFFF0000 Obs. Aplicável somente em
+FFFF0000 equipamentos de defesa.
 FFFFFFFF
 3412
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Feijão_Mágico_que_possibilita
-FFFFFFFF pintar_de_roxo.
+FFFFFFFF Feijão Mágico que possibilita
+FFFFFFFF pintar de roxo.
 FFFFFFFF
-FFFF0000 Como_usar:_Mesma_forma_de_refinar.
-FFFF0000 Obs._Aplicável_somente_em
-FFFF0000 equipamentos_de_defesa.
+FFFF0000 Como usar: Mesma forma de refinar.
+FFFF0000 Obs. Aplicável somente em
+FFFF0000 equipamentos de defesa.
 FFFFFFFF
 3413
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Feijão_Mágico_que_possibilita
-FFFFFFFF pintar_de_marrom.
+FFFFFFFF Feijão Mágico que possibilita
+FFFFFFFF pintar de marrom.
 FFFFFFFF
-FFFF0000 Como_usar:_Mesma_forma_de_refinar.
-FFFF0000 Obs._Aplicável_somente_em
-FFFF0000 equipamentos_de_defesa.
+FFFF0000 Como usar: Mesma forma de refinar.
+FFFF0000 Obs. Aplicável somente em
+FFFF0000 equipamentos de defesa.
 FFFFFFFF
 3414
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Feijão_Mágico_que_possibilita
-FFFFFFFF pintar_de_violeta.
+FFFFFFFF Feijão Mágico que possibilita
+FFFFFFFF pintar de violeta.
 FFFFFFFF
-FFFF0000 Como_usar:_Mesma_forma_de_refinar.
-FFFF0000 Obs._Aplicável_somente_em
-FFFF0000 equipamentos_de_defesa.
+FFFF0000 Como usar: Mesma forma de refinar.
+FFFF0000 Obs. Aplicável somente em
+FFFF0000 equipamentos de defesa.
 FFFFFFFF
 3415
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Feijão_Mágico_que_possibilita
-FFFFFFFF pintar_de_amarela.
+FFFFFFFF Feijão Mágico que possibilita
+FFFFFFFF pintar de amarela.
 FFFFFFFF
-FFFF0000 Como_usar:_Mesma_forma_de_refinar.
-FFFF0000 Obs._Aplicável_somente_em
-FFFF0000 equipamentos_de_defesa.
+FFFF0000 Como usar: Mesma forma de refinar.
+FFFF0000 Obs. Aplicável somente em
+FFFF0000 equipamentos de defesa.
 FFFFFFFF
 3416
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Feijão_Mágico_que_possibilita
-FFFFFFFF pintar_de_azul_claro.
+FFFFFFFF Feijão Mágico que possibilita
+FFFFFFFF pintar de azul claro.
 FFFFFFFF
-FFFF0000 Como_usar:_Mesma_forma_de_refinar.
-FFFF0000 Obs._Aplicável_somente_em
-FFFF0000 equipamentos_de_defesa.
+FFFF0000 Como usar: Mesma forma de refinar.
+FFFF0000 Obs. Aplicável somente em
+FFFF0000 equipamentos de defesa.
 FFFFFFFF
 3417
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Apagar_a_cor_que_foi_aplicada_no_item.
+FFFFFFFF Apagar a cor que foi aplicada no item.
 FFFFFFFF
 FFFFFFFF
-FFFF0000 Como_usar:_Mesma_forma_de_refinar.
-FFFF0000 Obs._Aplicavel_somente_em_equipamentos
-FFFF0000 que_foram_repintados.
+FFFF0000 Como usar: Mesma forma de refinar.
+FFFF0000 Obs. Aplicavel somente em equipamentos
+FFFF0000 que foram repintados.
 FFFFFFFF
 3418
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Transforme-se_em_Javali_Selvagem.
+FFFFFFFF Transforme-se em Javali Selvagem.
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-FFFF0000 Obs._Impossível_de_equipar_montaria,
-FFFF0000 ovo,_filhote,_adulto.Duração:_1_hora.
+FFFF0000 Obs. Impossível de equipar montaria,
+FFFF0000 ovo, filhote, adulto.Duração: 1 hora.
 FFFFFFFF
 3419
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Transforme-se_em_Lobo.
+FFFFFFFF Transforme-se em Lobo.
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-FFFF0000 Obs._Impossível_de_equipar_montaria,
-FFFF0000 ovo,_filhote,_adulto.Duração:_1_hora.
+FFFF0000 Obs. Impossível de equipar montaria,
+FFFF0000 ovo, filhote, adulto.Duração: 1 hora.
 FFFFFFFF
 3420
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Transforme-se_em_Golem_de_fogo.
+FFFFFFFF Transforme-se em Golem de fogo.
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-FFFF0000 Obs._Impossível_de_equipar_montaria,
-FFFF0000 ovo,_filhote,_adulto.Duração:_1_hora.
+FFFF0000 Obs. Impossível de equipar montaria,
+FFFF0000 ovo, filhote, adulto.Duração: 1 hora.
 FFFFFFFF
 3421
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Transforme-se_em_Imp.
+FFFFFFFF Transforme-se em Imp.
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-FFFF0000 Obs._Impossível_de_equipar_montaria,
-FFFF0000 ovo,_filhote,_adulto.Duração:_1_hora.
+FFFF0000 Obs. Impossível de equipar montaria,
+FFFF0000 ovo, filhote, adulto.Duração: 1 hora.
 FFFFFFFF
 3422
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Transforme-se_em_Orc_Arqueiro.
+FFFFFFFF Transforme-se em Orc Arqueiro.
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-FFFF0000 Obs._Impossível_de_equipar_montaria,
-FFFF0000 ovo,_filhote,_adulto.Duração:_1_hora.
+FFFF0000 Obs. Impossível de equipar montaria,
+FFFF0000 ovo, filhote, adulto.Duração: 1 hora.
 FFFFFFFF
 3423
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Transforme-se_em_Troll.
+FFFFFFFF Transforme-se em Troll.
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-FFFF0000 Obs._Impossível_de_equipar_montaria,
-FFFF0000 ovo,_filhote,_adulto.Duração:_1_hora.
+FFFF0000 Obs. Impossível de equipar montaria,
+FFFF0000 ovo, filhote, adulto.Duração: 1 hora.
 FFFFFFFF
 3424
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Transforme-se_em_Carbuncle.
+FFFFFFFF Transforme-se em Carbuncle.
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-FFFF0000 Obs._Impossível_de_equipar_montaria,
-FFFF0000 ovo,_filhote,_adulto.Duração:_1_hora.
+FFFF0000 Obs. Impossível de equipar montaria,
+FFFF0000 ovo, filhote, adulto.Duração: 1 hora.
 FFFFFFFF
 3425
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
-FFFFFFFF Transforme-se_em_Chefe_Ghoul.
+FFFFFFFF Transforme-se em Chefe Ghoul.
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-FFFF0000 Obs._Impossível_de_equipar_montaria,
-FFFF0000 ovo,_filhote,_adulto.Duração:_1_hora.
+FFFF0000 Obs. Impossível de equipar montaria,
+FFFF0000 ovo, filhote, adulto.Duração: 1 hora.
 FFFFFFFF
 3431
 FFFFFFFF
 FFFFFFFF
-FFF00FFF [Item_Premium]
-FFFFFFFF Poção_de_alta_qualidade_que_recupera
-FFFFFFFF HP_e_mana_(HP_+_MP).
+FFF00FFF [Item Premium]
+FFFFFFFF Poção de alta qualidade que recupera
+FFFFFFFF HP e mana (HP + MP).
 FFFFFFFF
-FFFF0000 Atalho_tecla_"Q"._Não_vendável.
-FFFF0000 Efeito:_HP_1000_MP_1000.
+FFFF0000 Atalho tecla "Q". Não vendável.
+FFFF0000 Efeito: HP 1000 MP 1000.
 FFFFFFFF
 3442
 FFFF00FF Item especial
@@ -1769,7 +1769,7 @@ FFFF0000 cobrado pelo M. de Montaria e tem os mesmos efeitos
 FFFFFFFF
 FFFFFFFF
 3454
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
 FFFFFFFF Com esse item você poderá reviver
 FFFFFFFF instantaneamente uma montaria morta,
@@ -2079,14 +2079,14 @@ FFFF0000 > Use apenas durante o evento
 FFFF0000 > Período: a partir de 19 de abril
 FFFF0000 > Consulte os detalhes no site
 4014
-FFFF00FF [_Item_de_bônus_]
+FFFF00FF [ Item de bônus ]
 FFFFFFFF
-FFFFFFFF Juntando_vários_é_possível_de_trocar
-FFFFFFFF por_items_de_evento.
+FFFFFFFF Juntando vários é possível de trocar
+FFFFFFFF por items de evento.
 FFFFFFFF
 FFFFFFFF
-FFFF0000 Obs.Uso_somente_em_período_de_evento.
-FFFF0000 Mais_informações_no_website.
+FFFF0000 Obs.Uso somente em período de evento.
+FFFF0000 Mais informações no website.
 FFFFFFFF
 4016
 FFFF00FF Replicação A
@@ -2199,44 +2199,44 @@ FFFFFFFF OU
 FFFFFFFF Guarde para trocar por
 FFFFFFFF presentes especiais!
 4106
-FFFF00FF [_Item_de_Quest_]
+FFFF00FF [ Item de Quest ]
 FFFFFFFF
-FFFFFFFF Item_necessário_para_QUEST
-FFFFFFFF de_Arch_de_level_355.
-FFFFFFFF Adiciona_80_de_MP.
+FFFFFFFF Item necessário para QUEST
+FFFFFFFF de Arch de level 355.
+FFFFFFFF Adiciona 80 de MP.
 FFFFFFFF
-FFFF0000 Obs._Gasta_100_milhões_de_EXP.
-FFFF0000 Uso_único_/_não_comercializável.
+FFFF0000 Obs. Gasta 100 milhões de EXP.
+FFFF0000 Uso único / não comercializável.
 FFFFFFFF
 4107
-FFFF00FF [_Item_de_Quest_]
+FFFF00FF [ Item de Quest ]
 FFFFFFFF
-FFFFFFFF Item_necessário_para_QUEST
-FFFFFFFF de_Arch_de_level_355.
-FFFFFFFF Adiciona_30_de_AC.
+FFFFFFFF Item necessário para QUEST
+FFFFFFFF de Arch de level 355.
+FFFFFFFF Adiciona 30 de AC.
 FFFFFFFF
-FFFF0000 Obs._Gasta_100_milhões_de_EXP.
-FFFF0000 Uso_único_/_não_comercializável.
+FFFF0000 Obs. Gasta 100 milhões de EXP.
+FFFF0000 Uso único / não comercializável.
 FFFFFFFF
 4108
-FFFF00FF [_Item_de_Quest_]
+FFFF00FF [ Item de Quest ]
 FFFFFFFF
-FFFFFFFF Item_necessário_para_QUEST
-FFFFFFFF de_Arch_de_level_355.
-FFFFFFFF Adiciona_80_de_HP.
+FFFFFFFF Item necessário para QUEST
+FFFFFFFF de Arch de level 355.
+FFFFFFFF Adiciona 80 de HP.
 FFFFFFFF
-FFFF0000 Obs._Gasta_100_milhões_de_EXP.
-FFFF0000 Uso_único_/_não_comercializável.
+FFFF0000 Obs. Gasta 100 milhões de EXP.
+FFFF0000 Uso único / não comercializável.
 FFFFFFFF
 4109
-FFFF00FF [_Item_de_Quest_]
+FFFF00FF [ Item de Quest ]
 FFFFFFFF
-FFFFFFFF Item_necessário_para_QUEST
-FFFFFFFF de_Arch_de_level_355.
-FFFFFFFF Adiciona_60_de_HP,
-FFFFFFFF 20_de_AC_e_60de_MP.
-FFFF0000 Obs._Gasta_100_milhões_de_EXP.
-FFFF0000 Uso_único_/_não_comercializável.
+FFFFFFFF Item necessário para QUEST
+FFFFFFFF de Arch de level 355.
+FFFFFFFF Adiciona 60 de HP,
+FFFFFFFF 20 de AC e 60de MP.
+FFFF0000 Obs. Gasta 100 milhões de EXP.
+FFFF0000 Uso único / não comercializável.
 FFFFFFFF
 4111
 FFFF00FF Recompensa de lan house
@@ -2349,25 +2349,25 @@ FFFFFFFF Uso exclusivo do nível 321 ao 350.
 FFFFFFFF Personagens Arch não podem usar.
 FFFFFFFF
 4122
-FFFF00FF [_Item_de_Quest_]
-FFFFFFFF Item_da_Quest_Molar_do_Gárgula.
-FFFFFFFF Armadura_pode_ser_refinada_para_+4
+FFFF00FF [ Item de Quest ]
+FFFFFFFF Item da Quest Molar do Gárgula.
+FFFFFFFF Armadura pode ser refinada para +4
 FFFFFFFF
-FFFF0000 Use_o_botão_direito_do_mouse.
-FFFF0000 Limite_de_uso_apenas_em_level
-FFFF0000 201_a_205.
-FFFF0000 Não_aplicável_em_personagem_Arch.
-FFFF0000 Uso_única_vez.
+FFFF0000 Use o botão direito do mouse.
+FFFF0000 Limite de uso apenas em level
+FFFF0000 201 a 205.
+FFFF0000 Não aplicável em personagem Arch.
+FFFF0000 Uso única vez.
 4123
-FFFF00FF [_Item_de_Quest_]
-FFFFFFFF Item_da_Quest_Benção_do_Deus.
-FFFFFFFF Pode-se_compor_os_pedaços_através_do
-FFFFFFFF sacerdote_Kuruno.
+FFFF00FF [ Item de Quest ]
+FFFFFFFF Item da Quest Benção do Deus.
+FFFFFFFF Pode-se compor os pedaços através do
+FFFFFFFF sacerdote Kuruno.
 FFFFFFFF
 FFFFFFFF
-FFFF0000 Obs._Composição_permitida_somente_nos
-FFFF0000 levels_70_a_75.
-FFFF0000 Não_aplicável_em_personagem_Arch.
+FFFF0000 Obs. Composição permitida somente nos
+FFFF0000 levels 70 a 75.
+FFFF0000 Não aplicável em personagem Arch.
 4124
 FFFFFFFF Item de quest
 FFFFFFFF
@@ -2379,14 +2379,14 @@ FFFFFFFF Personagens Arch não podem usar.
 FFFFFFFF Só pode ser usado uma vez.
 FFFFFFFF
 4125
-FFFF00FF [_Item_de_Quest_]
-FFFFFFFF Item_do_Quest_Equilíbrio_de_Força
-FFFFFFFF Pode-se_compor_os_pedaços_através
-FFFFFFFF do_sacerdote_Amerlia.
+FFFF00FF [ Item de Quest ]
+FFFFFFFF Item do Quest Equilíbrio de Força
+FFFFFFFF Pode-se compor os pedaços através
+FFFFFFFF do sacerdote Amerlia.
 FFFFFFFF
-FFFF0000 Obs._Composição_permitida_somente
-FFFF0000 nos_levels_120_a_125
-FFFF0000 Não_aplicável_em_personagem_Arch.
+FFFF0000 Obs. Composição permitida somente
+FFFF0000 nos levels 120 a 125
+FFFF0000 Não aplicável em personagem Arch.
 FFFFFFFF
 4126
 FFFFFFFF Item de quest
@@ -2399,17 +2399,17 @@ FFFFFFFF Personagens Arch não podem usar.
 FFFFFFFF Só pode ser usado uma vez.
 FFFFFFFF
 4127
-FFFF00FF [_Amuleto_de_bloqueio_]
+FFFF00FF [ Amuleto de bloqueio ]
 FFFFFFFF
-FFFFFFFF Para_ativar_o_level_355_bloqueado.
-FFFFFFFF Desativa_o_bloqueio_do_limite_de_level
-FFFFFFFF máximo_de_355_p/_personagem_comum.
-FFFFFFFF Desativa_o_bloqueio_do_limite_de_level
-FFFFFFFF máximo_de_355_p/_personagem_Arch.
-FFFF0000 Uso_somente_em_level_355.
+FFFFFFFF Para ativar o level 355 bloqueado.
+FFFFFFFF Desativa o bloqueio do limite de level
+FFFFFFFF máximo de 355 p/ personagem comum.
+FFFFFFFF Desativa o bloqueio do limite de level
+FFFFFFFF máximo de 355 p/ personagem Arch.
+FFFF0000 Uso somente em level 355.
 FFFFFFFF
 4152
-FFFF00FF [Item_Premium]
+FFFF00FF [Item Premium]
 FFFFFFFF
 FFFFFFFF Equipe no slot oposto ao da medalha de guilda,
 FFFFFFFF para se vestir como a Valquíria.
@@ -2419,22 +2419,22 @@ FFFF0000 - Limite de 30 dias
 FFFF0000 - O item sumirá quando acabar o prazo
 FFFFFFFF
 4153
-FFFF00FF Special Item
+FFFF00FF Item especial
 FFFFFFFF
-FFFFFFFF Setup opposite to Guild Medal, and
-FFFFFFFF then change to extrorse by dress of
-FFFFFFFF Skeleton.
-FFFFFFFF ¡Ø Impossibility of Trade, Auto Trade
-FFFF0000 and Drop
-FFFF0000 ¡Ø Limit of 30 days
-FFFF0000 ¡Ø Out of existence after period time
+FFFFFFFF Equipe no espaço oposto
+FFFFFFFF à Medalha da Guilda para usar
+FFFFFFFF o traje de Esqueleto.
+FFFFFFFF > Não pode ser trocado, colocado
+FFFF0000 à venda ou jogado no chão.
+FFFF0000 > Dura 30 dias.
+FFFF0000 > Desaparece ao expirar.
 5000
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Ataques_de_energia_sagrada_são
-CC9900FF lançados_na_área_de_3m_x_3m.
+CC9900FF Ataques de energia sagrada são
+CC9900FF lançados na área de 3m x 3m.
 CC9900FF
 CC9900FF Dano: 5 + (Confiança/4) x 5 + INT/4.
 FFFFFFFF
@@ -2443,7 +2443,7 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Diminui_a_velocidade_dos adversários.
+CC9900FF Diminui a velocidade dos adversários.
 CC9900FF Movimento: -2.
 CC9900FF Redução na Velocidade de Ataque:
 CC9900FF Vs. Jogador: 10% + (Confiança/10)%.
@@ -2453,8 +2453,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Diminui_a_imunidade_dos_inimigos_que
-CC9900FF estão_na_área_de_3m_x_3m_do_alvo.
+CC9900FF Diminui a imunidade dos inimigos que
+CC9900FF estão na área de 3m x 3m do alvo.
 CC9900FF Vs. Jogador: -25%.
 CC9900FF Vs. Monstro: -50%.
 FFFFFFFF
@@ -2464,9 +2464,9 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Quando_aplicado_ao_personagem_que
-CC9900FF estiver_sendo_atacado_por_um_monstro,
-CC9900FF troca_o_alvo_do_monstro_para_si_mesmo.
+CC9900FF Quando aplicado ao personagem que
+CC9900FF estiver sendo atacado por um monstro,
+CC9900FF troca o alvo do monstro para si mesmo.
 CC9900FF
 5004
 FFFFFFFF
@@ -2474,7 +2474,7 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Ataque_poderoso_contra_1_oponente
+CC9900FF Ataque poderoso contra 1 oponente
 CC9900FF selecionado.
 CC9900FF
 CC9900FF Dano: 75 + (confiança/4) x 5.
@@ -2484,8 +2484,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Durante_o_tempo_definido,_recupera
-CC9900FF HP_a_cada_8_segundos.
+CC9900FF Durante o tempo definido, recupera
+CC9900FF HP a cada 8 segundos.
 CC9900FF
 CC9900FF Regeneração: 75 + (Confiança/2).
 5006
@@ -2494,7 +2494,7 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Puxa_um_inimigo_alvo_para_sua_frente.
+CC9900FF Puxa um inimigo alvo para sua frente.
 CC9900FF Probabilidade de sucesso:
 CC9900FF Vs. Jogador: 50% + (Confiança/10)%
 CC9900FF Vs. Monstro: 50% + (Confiança/5)%
@@ -2504,7 +2504,7 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Ataque_poderoso_contra_1_oponente
+CC9900FF Ataque poderoso contra 1 oponente
 CC9900FF selecionado.
 CC9900FF
 CC9900FF Dano: 15 + (Trans/4) x 5 + FOR/4.
@@ -2514,8 +2514,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Durante_o_tempo_definido
-CC9900FF aumenta_a_velocidade_de_ataque.
+CC9900FF Durante o tempo definido
+CC9900FF aumenta a velocidade de ataque.
 CC9900FF
 CC9900FF Velocidade: 110% + (Trans/10)%.
 5010
@@ -2524,7 +2524,7 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Ataque_poderoso_contra_1_oponente
+CC9900FF Ataque poderoso contra 1 oponente
 CC9900FF selecionado.
 CC9900FF
 CC9900FF Dano: 40 + (Trans/4) x 5 + FOR/4.
@@ -2544,8 +2544,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Perfura_o_inimigo_alvo_e o_que_estiver
-CC9900FF atrás_dele_em_até_1m_de distância.
+CC9900FF Perfura o inimigo alvo e o que estiver
+CC9900FF atrás dele em até 1m de distância.
 CC9900FF
 CC9900FF Dano: 60 + (Trans/4) x 5 + FOR/4.
 5013
@@ -2554,8 +2554,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Durante_um_tempo_definido_aumenta_a
-CC9900FF capacidade_máxima_de_HP_e_CONS.
+CC9900FF Durante um tempo definido aumenta a
+CC9900FF capacidade máxima de HP e CONS.
 CC9900FF Bônus em CONS: 10 + (Trans/4) x 3.
 CC9900FF Bônus em HP: 20 + Trans + [level x (4/3)].
 5014
@@ -2565,8 +2565,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 CC9900FF
-CC9900FF Aumenta_a_força_do_ataque_físico_mais
-CC9900FF fraco_de_forma_passiva_e_randômica.
+CC9900FF Aumenta a força do ataque físico mais
+CC9900FF fraco de forma passiva e randômica.
 CC9900FF Dano Mínimo: +(Trans/20)%
 5016
 FFFFFFFF
@@ -2574,8 +2574,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Perfura_o_inimigo_alvo_e o_que_estiver atrás
-CC9900FF dele_em_até_1m_de distância.
+CC9900FF Perfura o inimigo alvo e o que estiver atrás
+CC9900FF dele em até 1m de distância.
 CC9900FF
 CC9900FF Dano: Ataque + 13 + (E. Mágica/4) x 5 + INT/4.
 5017
@@ -2584,8 +2584,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Ataque_de_fogo_no_inimigo_alvo_e ao redor do
-CC9900FF personagem_numa distância_de_3m.
+CC9900FF Ataque de fogo no inimigo alvo e ao redor do
+CC9900FF personagem numa distância de 3m.
 CC9900FF (-10% de dano se estiver chovendo):
 CC9900FF Dano: Ataque + 25 + (E. Mágica/4) x 5 + INT/4.
 5018
@@ -2594,7 +2594,7 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Ataque_poderoso_contra_1_oponente selecionado.
+CC9900FF Ataque poderoso contra 1 oponente selecionado.
 CC9900FF
 CC9900FF Dano: Ataque + 35 + (E. Mágica/4) x 5 + INT/4.
 CC9900FF
@@ -2604,8 +2604,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Ataque_de_gelo_em_um_inimigo_alvo.
-CC9900FF Em_caso_de_sucesso,_o_alvo_perde velocidade.
+CC9900FF Ataque de gelo em um inimigo alvo.
+CC9900FF Em caso de sucesso, o alvo perde velocidade.
 CC9900FF Velocidade: -13% (Jogador) ou -20% (Monstro).
 CC9900FF Dano: Ataque + 50 + (E. Mágica/4) x 5 + INT/4.
 5020
@@ -2614,7 +2614,7 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Ataque_no_oponente_selecionado.
+CC9900FF Ataque no oponente selecionado.
 CC9900FF
 CC9900FF Dano: Ataque + 65 + (E. Mágica/4) x 5 + INT/4.
 CC9900FF Dano extra: 2% do HP do inimigo.
@@ -2634,7 +2634,7 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Ataque_de_fogo_no_alvo_gastando_toda mana.
+CC9900FF Ataque de fogo no alvo gastando toda mana.
 CC9900FF (-10% de dano se estiver chovendo):
 CC9900FF Dano: Ataque + 90 + (E. Mágica/4) x 5 + INT/4.
 CC9900FF Dano extra = Mana utilizada + (INT/4) x 3.
@@ -2644,7 +2644,7 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Ataque_sagrado_de_longo_alcance_em_um_único
+CC9900FF Ataque sagrado de longo alcance em um único
 CC9900FF alvo.
 CC9900FF
 CC9900FF Dano: Ataque + 15 + (M. Sagrada/4) x 5 + INT/3.
@@ -2655,7 +2655,7 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 CC9900FF
-CC9900FF Cura_sintomas_como:_veneno_ou_baixa imunidade.
+CC9900FF Cura sintomas como: veneno ou baixa imunidade.
 CC9900FF
 CC9900FF
 5026
@@ -2665,8 +2665,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 CC9900FF
-CC9900FF Bloqueia_a_visualização_de_todos_inimigos
-CC9900FF ao_seu_redor_(3m_x_3m)_durante_4_segundos.
+CC9900FF Bloqueia a visualização de todos inimigos
+CC9900FF ao seu redor (3m x 3m) durante 4 segundos.
 CC9900FF
 5027
 FFFFFFFF
@@ -2674,8 +2674,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Recupera_a_energia_do_alvo. Caso não tenha
-CC9900FF alvo, recupera_energia de_si_mesmo.
+CC9900FF Recupera a energia do alvo. Caso não tenha
+CC9900FF alvo, recupera energia de si mesmo.
 CC9900FF
 CC9900FF Recuperação: 100HP + Magia Sagrada x 2.
 5028
@@ -2684,8 +2684,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Ataque_que_perfura_o_inimigo_alvo_e o_que
-CC9900FF estiver_atrás_dele_em_até_1m_de distância.
+CC9900FF Ataque que perfura o inimigo alvo e o que
+CC9900FF estiver atrás dele em até 1m de distância.
 CC9900FF
 CC9900FF Dano: Ataque + 155 + (M. Sagrada/4) x 5 + INT/3.
 5029
@@ -2694,7 +2694,7 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Recupera_a_energia_do_todo_grupo_e de_si_mesmo.
+CC9900FF Recupera a energia do todo grupo e de si mesmo.
 CC9900FF
 CC9900FF Recuperação: 150HP + (M. Sagrada/2) x 3.
 CC9900FF
@@ -2704,8 +2704,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Dano_extra_e_ataques_sagrados_nos inimigos ao
-CC9900FF seu_redor_(5m_x_5m) gastando_a_sua_HP.
+CC9900FF Dano extra e ataques sagrados nos inimigos ao
+CC9900FF seu redor (5m x 5m) gastando a sua HP.
 CC9900FF Dano: Ataque + 200 + (M. Sagrada/4) x 5 + INT/3.
 CC9900FF Dano extra: HP gasto + Magia Sagrada.
 5032
@@ -2714,7 +2714,7 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Ataque_de_fogo_contra_1_oponente selecionado.
+CC9900FF Ataque de fogo contra 1 oponente selecionado.
 CC9900FF (-10% de dano se estiver chovendo)
 CC9900FF
 CC9900FF Dano: Ataque + 20 + (M. Negra/4) x 5 + INT/3.
@@ -2724,7 +2724,7 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Ataque_de_relâmpago_contra_1_oponente selecionado.
+CC9900FF Ataque de relâmpago contra 1 oponente selecionado.
 CC9900FF (+50% de dano se estiver chovendo)
 CC9900FF
 CC9900FF Dano: 65 + (M. Negra/4) x 5 + INT/3.
@@ -2733,8 +2733,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Ataque_de_gelo_no_alvo_escolhido. Congela caso
-CC9900FF o_ataque_tenha sucesso (movimento -1).
+CC9900FF Ataque de gelo no alvo escolhido. Congela caso
+CC9900FF o ataque tenha sucesso (movimento -1).
 CC9900FF (+20% de dano se estiver nevando)
 CC9900FF Velocidade de Ataque do alvo: -10% a -50%.
 CC9900FF Dano: Ataque + 95 + (M. Negra/4) x 5 + INT/4.
@@ -2744,8 +2744,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Ataque_de_fogo_na_área_de_5m_x_5m_ao redor
-CC9900FF do_alvo (-10% de dano se estiver chovendo).
+CC9900FF Ataque de fogo na área de 5m x 5m ao redor
+CC9900FF do alvo (-10% de dano se estiver chovendo).
 CC9900FF
 CC9900FF Dano: Ataque + 55 + (M. Negra/4) x 5 + INT/3.
 5036
@@ -2754,8 +2754,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Ataque_de_gelo_no_alvo_escolhido. Congela caso
-CC9900FF o_ataque_tenha sucesso (movimento -1). (Dano +20%
+CC9900FF Ataque de gelo no alvo escolhido. Congela caso
+CC9900FF o ataque tenha sucesso (movimento -1). (Dano +20%
 CC9900FF na neve). Vel. de Ataque do alvo: -10% a -50%.
 CC9900FF Dano: Ataque + 200 + (M. Negra/4) x 5 + INT/4.
 5037
@@ -2764,8 +2764,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Durante_o_tempo_determinado_ataca os_inimigos
-CC9900FF ao_seu_redor_a_cada 8_segundos.
+CC9900FF Durante o tempo determinado ataca os inimigos
+CC9900FF ao seu redor a cada 8 segundos.
 CC9900FF (+50% de dano se estiver chovendo)
 CC9900FF Dano: 65 + (M. Negra/4) x 5 + INT/3.
 5038
@@ -2774,7 +2774,7 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Ataque_de_fogo_contra_1_oponente selecionado.
+CC9900FF Ataque de fogo contra 1 oponente selecionado.
 CC9900FF (-10% de dano se estiver chovendo)
 CC9900FF
 CC9900FF Dano: Ataque + 350 + (M. Negra/4) x 5 + INT/3.
@@ -2784,7 +2784,7 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Ataque_venenoso_contra_1_alvo.
+CC9900FF Ataque venenoso contra 1 alvo.
 CC9900FF
 CC9900FF Dano: Ataque + 20 + (M. Especial/4) x 5 + INT/3.
 CC9900FF Dano extra: 10% do HP do alvo durante 8 seg.
@@ -2794,7 +2794,7 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Aumenta_seu movimento em_+1.
+CC9900FF Aumenta seu movimento em +1.
 CC9900FF
 CC9900FF Efeito adicional: +5% de evasão.
 CC9900FF
@@ -2804,8 +2804,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Possibilita_ir_ou_trazer_membro_do grupo
-CC9900FF ou_guilda.
+CC9900FF Possibilita ir ou trazer membro do grupo
+CC9900FF ou guilda.
 CC9900FF
 CC9900FF Alvo possível: Seu lvl + 50 + Magia Especial.
 5043
@@ -2814,7 +2814,7 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Aumenta_a_defesa_do_alvo_durante_um_certo
+CC9900FF Aumenta a defesa do alvo durante um certo
 CC9900FF período de tempo. Pode ser usada em si mesmo.
 CC9900FF Aumento de defesa (em si): 15 + (M. Especial/3).
 CC9900FF Aumento de defesa (outros): 15 + (M. Especial/10).
@@ -2824,8 +2824,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Aumenta_ataque_físico_de_si_mesmo_e dos membros
-CC9900FF do_grupo_que_estiverem_ao redor_(3m_x_3m).
+CC9900FF Aumenta ataque físico de si mesmo e dos membros
+CC9900FF do grupo que estiverem ao redor (3m x 3m).
 CC9900FF Em si: (Ataque/4) + [15 + (M. Especial/3)] x 5.
 CC9900FF Em outros: (Ataque/20) + 15 + (M. Especial/3).
 5045
@@ -2834,8 +2834,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Aumenta_todas_as_aprendizagens_do_alvo durante
-CC9900FF certo_período_de_tempo.
+CC9900FF Aumenta todas as aprendizagens do alvo durante
+CC9900FF certo período de tempo.
 CC9900FF
 CC9900FF Aumento de Aprendizagens: 7 + (M. Especial/10).
 5046
@@ -2844,8 +2844,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Transforma_certo_volume_do_MP_em_HP durante
-CC9900FF um_período_de_tempo.
+CC9900FF Transforma certo volume do MP em HP durante
+CC9900FF um período de tempo.
 CC9900FF
 CC9900FF Bônus de HP: MP/4 + level + M. Especial.
 5048
@@ -2854,7 +2854,7 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Ataque_de_fogo_no_oponente selecionado.
+CC9900FF Ataque de fogo no oponente selecionado.
 CC9900FF (-10% de dano se estiver chovendo)
 CC9900FF
 CC9900FF Dano: Ataque + 25 + (Elemental/4) x 5 + INT/3.
@@ -2864,8 +2864,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Com_uma_certa_probabilidade, transforma_o
-CC9900FF monstro alvo_em_membro do_seu_grupo.
+CC9900FF Com uma certa probabilidade, transforma o
+CC9900FF monstro alvo em membro do seu grupo.
 CC9900FF Se o seu lvl for maior que o lvl do monstro
 CC9900FF há maior probabilidade de sucesso.
 5050
@@ -2874,7 +2874,7 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Ataque_de_magia_no_inimigo selecionado.
+CC9900FF Ataque de magia no inimigo selecionado.
 CC9900FF
 CC9900FF Dano: Ataque + 115 + (Elemental/4) x 5 + INT/3.
 CC9900FF
@@ -2884,8 +2884,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Diminui_o_ataque_dos inimigos_numa_área de
-CC9900FF 3m_x_3m_do alvo_durante_um_certo_tempo.
+CC9900FF Diminui o ataque dos inimigos numa área de
+CC9900FF 3m x 3m do alvo durante um certo tempo.
 CC9900FF
 CC9900FF Redução de dano: 10 + (Elemental/5).
 5052
@@ -2894,7 +2894,7 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Ataque_de_magia_no_inimigo selecionado.
+CC9900FF Ataque de magia no inimigo selecionado.
 CC9900FF
 CC9900FF Dano: Ataque + 220 + (Elemental/4) x 5 + INT/3.
 CC9900FF
@@ -2904,7 +2904,7 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Aumenta_sua defesa durante_certo_tempo.
+CC9900FF Aumenta sua defesa durante certo tempo.
 CC9900FF
 CC9900FF Bônus de defesa: 10 + (Elemental/4).
 CC9900FF
@@ -2914,8 +2914,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Ataque_mágico_de_8_em 8 segundos_em todos os
-CC9900FF inimigos_que_estiverem_numa área_de_3m_x_3m.
+CC9900FF Ataque mágico de 8 em 8 segundos em todos os
+CC9900FF inimigos que estiverem numa área de 3m x 3m.
 CC9900FF
 CC9900FF Dano: Ataque + 160 + (Elemental/4) x 5 + INT/3.
 5056
@@ -2994,7 +2994,7 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Transforme-se_em_Lobisomem.
+CC9900FF Transforme-se em Lobisomem.
 CC9900FF Ataque: 110% + (Natureza/10)%. Movimento + 1.
 CC9900FF Defesa: 95% + (Natureza/20)%.
 CC9900FF HP: 95% + (Natureza/20)%. Vel de Ataque + 10%.
@@ -3004,7 +3004,7 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Bônus quando_transformado_em lobisomem.
+CC9900FF Bônus quando transformado em lobisomem.
 CC9900FF
 CC9900FF Ataque: +10%.
 CC9900FF Resistências: +15% contra todos os elementos.
@@ -3014,7 +3014,7 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Transforme-se_em_Homem_Urso.
+CC9900FF Transforme-se em Homem Urso.
 CC9900FF Ataque: 95% + (Natureza/20)%.
 CC9900FF Defesa: 105% + (Natureza/20)%.
 CC9900FF HP: 120% + (Natureza/10)%.
@@ -3024,7 +3024,7 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Bônus quando_transformado_em Homem_Urso.
+CC9900FF Bônus quando transformado em Homem Urso.
 CC9900FF
 CC9900FF Ataque: +10%.
 CC9900FF Resistências: +50% contra todos os elementos.
@@ -3044,7 +3044,7 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Bônus quando_transformado_em Corvo_Infernal.
+CC9900FF Bônus quando transformado em Corvo Infernal.
 CC9900FF Ataque: +10%.
 CC9900FF Resistências: +15% contra todos os elementos.
 CC9900FF Velocidade do ataque: +20%.
@@ -3054,7 +3054,7 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Transforme-se_em_Titã.
+CC9900FF Transforme-se em Titã.
 CC9900FF Ataque: 115% + (Natureza/20)%.
 CC9900FF Defesa: 115% + (Natureza/20)%. Resist + 50%.
 CC9900FF HP: 105% + (Natureza/20)%. Vel de Ataque + 20%.
@@ -3064,7 +3064,7 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Ataque_no_inimigo_selecionado.
+CC9900FF Ataque no inimigo selecionado.
 CC9900FF
 CC9900FF Dano: Ataque + 15 + (Sobrevivência/4) x 5 + FOR/4.
 CC9900FF
@@ -3075,8 +3075,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 CC9900FF
-CC9900FF Cria_uma_cópia_de_si_para_confundir o_inimigo e
-CC9900FF move-se_com_agilidade para_o_local_selecionado.
+CC9900FF Cria uma cópia de si para confundir o inimigo e
+CC9900FF move-se com agilidade para o local selecionado.
 CC9900FF
 5074
 FFFFFFFF
@@ -3084,8 +3084,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Atribui_poder_de_congelamento_nas suas_armas,
-CC9900FF ataques_podem_causar lentidão_nos_inimigos.
+CC9900FF Atribui poder de congelamento nas suas armas,
+CC9900FF ataques podem causar lentidão nos inimigos.
 CC9900FF Movimento do alvo: -1.
 CC9900FF Velocidade de Ataque: -10% a -50%.
 5075
@@ -3104,9 +3104,9 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Campo_de_energia_que_defende_contra
-CC9900FF congelamento,_veneno,_lentidão_e
-CC9900FF ataques físicos_durante_certo_tempo.
+CC9900FF Campo de energia que defende contra
+CC9900FF congelamento, veneno, lentidão e
+CC9900FF ataques físicos durante certo tempo.
 CC9900FF Efeito adicional: Evasão +5%.
 5077
 FFFFFFFF
@@ -3114,8 +3114,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Transfere_uma_parte_da_sua_defesa para
-CC9900FF ataque_durante_certo_tempo.
+CC9900FF Transfere uma parte da sua defesa para
+CC9900FF ataque durante certo tempo.
 CC9900FF Aumento de dano: 10% + (Sobrevivência/10)%.
 CC9900FF Redução da defesa: 10 + (Sobrevivência/3).
 5078
@@ -3127,7 +3127,7 @@ FFFFFFFF
 FFFFFFFF
 CC9900FF Habilidade de perfurar o inimigo, atingindo
 CC9900FF também criaturas que estejam diretamente atrás
-CC9900FF do alvo, até_uma distância_de_1m.
+CC9900FF do alvo, até uma distância de 1m.
 5080
 FFFFFFFF
 FFFFFFFF
@@ -3135,7 +3135,7 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Ataque_no_inimigo_selecionado.
+CC9900FF Ataque no inimigo selecionado.
 CC9900FF
 CC9900FF Dano: Ataque + 15 + (Troca/4) x 5 + FOR/4.
 5081
@@ -3144,8 +3144,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Vende_itens_na_loja_com_preço 6% superior
-CC9900FF ao_preço_padrão.
+CC9900FF Vende itens na loja com preço 6% superior
+CC9900FF ao preço padrão.
 CC9900FF
 CC9900FF Preço de Venda: 106% + (Troca/10)%.
 5082
@@ -3154,8 +3154,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Aumenta_o poder_de ataque_das_armas_tipo
-CC9900FF Arco_e_Garra.
+CC9900FF Aumenta o poder de ataque das armas tipo
+CC9900FF Arco e Garra.
 CC9900FF
 CC9900FF Aumento de Dano: 10 + (Troca/5).
 5083
@@ -3164,8 +3164,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Compra_items_na_loja_com_preço pelo menos
-CC9900FF 6%_abaixo do preço_padrão.
+CC9900FF Compra items na loja com preço pelo menos
+CC9900FF 6% abaixo do preço padrão.
 CC9900FF
 CC9900FF Taxa de Desconto: 6% + (Troca/10)%.
 5084
@@ -3175,8 +3175,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Possibilita_transformar_os_items_do inventário
-CC9900FF em_Gold, pelo mesmo_preço padrão de venda nas
+CC9900FF Possibilita transformar os items do inventário
+CC9900FF em Gold, pelo mesmo preço padrão de venda nas
 CC9900FF lojas.
 5085
 FFFFFFFF
@@ -3185,8 +3185,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Possibilita_abrir_e_guardar_items_no
-CC9900FF banco,_onde quer que você esteja.
+CC9900FF Possibilita abrir e guardar items no
+CC9900FF banco, onde quer que você esteja.
 FFFFFFFF
 5086
 FFFFFFFF
@@ -3194,7 +3194,7 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Gasta_o_seu_Gold_em_troca_de_maior defesa.
+CC9900FF Gasta o seu Gold em troca de maior defesa.
 CC9900FF
 CC9900FF Aumento de Defesa: Troca/10.
 CC9900FF Consumo de Gold: Troca x 100.
@@ -3205,7 +3205,7 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Ataque_no_inimigo_selecionado.
+CC9900FF Ataque no inimigo selecionado.
 CC9900FF
 CC9900FF Dano: Ataque + 12 + (Captura/4) x 5 + FOR/4.
 5089
@@ -3214,8 +3214,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Aumenta_a_capacidade_de_evasão durante
-CC9900FF certo_tempo.
+CC9900FF Aumenta a capacidade de evasão durante
+CC9900FF certo tempo.
 CC9900FF
 CC9900FF Aumento de Evasão: 10%.
 5090
@@ -3224,8 +3224,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Transforma_uma_parte_do_HP_do_inimigo
-CC9900FF em_seu_HP_quando_o_derrotar.
+CC9900FF Transforma uma parte do HP do inimigo
+CC9900FF em seu HP quando o derrotar.
 CC9900FF
 CC9900FF Absorção de HP: (HP do monstro)/50 + Captura.
 5091
@@ -3235,7 +3235,7 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 CC9900FF
-CC9900FF Aumenta_a_porcentagem_de_drop_dos monstros.
+CC9900FF Aumenta a porcentagem de drop dos monstros.
 CC9900FF
 CC9900FF Aumento de Drop: 10% + (Captura/10)%.
 5092
@@ -3245,8 +3245,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Aumenta_em +1_a_distância_de_alcance
-CC9900FF das_armas_com_alcance_1.
+CC9900FF Aumenta em +1 a distância de alcance
+CC9900FF das armas com alcance 1.
 CC9900FF
 5093
 FFFFFFFF
@@ -3254,7 +3254,7 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Dano adiconal_aos seus ataques.
+CC9900FF Dano adiconal aos seus ataques.
 CC9900FF
 CC9900FF Dano adicional: (FOR + Captura)/2.
 CC9900FF Probabilidade de acerto: 10% + (Captura/10)%.
@@ -3264,7 +3264,7 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Joga_várias_facas_para_frente, atingindo
+CC9900FF Joga várias facas para frente, atingindo
 CC9900FF múltiplos inimigos ao mesmo tempo.
 CC9900FF Alcance: de 2m a 4m.
 CC9900FF Dano: Ataque + 35 + (Captura/4) x 5 + FOR.
@@ -3274,9 +3274,9 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Possibilita_usar_o_Canhão_Guardião_do
-CC9900FF castelo_de_Noatun._Somente_possível
-CC9900FF de_usar_na_guerra_de_castelos.
+CC9900FF Possibilita usar o Canhão Guardião do
+CC9900FF castelo de Noatun. Somente possível
+CC9900FF de usar na guerra de castelos.
 CC9900FF
 5098
 FFFFFFFF
@@ -3284,9 +3284,9 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Convoca_plantas_com_espinhos._Estas
-CC9900FF podem_ser_eliminadas_com_ataques,
-CC9900FF ou_desaparecem_após_certo_tempo.
+CC9900FF Convoca plantas com espinhos. Estas
+CC9900FF podem ser eliminadas com ataques,
+CC9900FF ou desaparecem após certo tempo.
 CC9900FF
 5099
 FFFFFFFF
@@ -3295,8 +3295,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Skill_que_possibilita_a_ressucitação
-CC9900FF no_local_onde_morreu.
+CC9900FF Skill que possibilita a ressucitação
+CC9900FF no local onde morreu.
 CC9900FF
 5100
 FFFFFFFF
@@ -3305,9 +3305,9 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Com_a_força_de_justiça_e_controle
-CC9900FF faz_com_que_outros_não_possam
-CC9900FF recuperar_MP+HP_durante_certo_tempo.
+CC9900FF Com a força de justiça e controle
+CC9900FF faz com que outros não possam
+CC9900FF recuperar MP+HP durante certo tempo.
 5101
 FFFFFFFF
 FFFFFFFF
@@ -3315,8 +3315,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Adiciona_+1_de_alcance
-CC9900FF em_todas_armas_e_Skills.
+CC9900FF Adiciona +1 de alcance
+CC9900FF em todas armas e Skills.
 FFFFFFFF
 5102
 FFFFFFFF
@@ -3325,23 +3325,23 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-cc9900ff Dependendo_da_oitava_skill_aprendida,_durante_o_tempo
-cc9900ff exibido,_seus_stats_receberão_ótimos_bônus.
+cc9900ff Dependendo da oitava skill aprendida, durante o tempo
+cc9900ff exibido, seus stats receberão ótimos bônus.
 FFFFFFFF
 5134
-FFFFFFFF Item_que_permite_a_entrada_na_zona_de_Quest.
-FFFFFFFF Ao_clicar_no_"Uxmal"_dentro_do_inventário,
-FFFFFFFF Será_possível_registrar_a_entrada_para
-FFFFFFFF a_zona_de_quest.
-FFFFFFFF É_necessário_1_unidade_para_cada_grupo_e
-FFFFFFFF será_consumido_cada_vez_que_for_feito_o
-FFFFFFFF registro_para_a_entrada_na_quest.
+FFFFFFFF Item que permite a entrada na zona de Quest.
+FFFFFFFF Ao clicar no "Uxmal" dentro do inventário,
+FFFFFFFF Será possível registrar a entrada para
+FFFFFFFF a zona de quest.
+FFFFFFFF É necessário 1 unidade para cada grupo e
+FFFFFFFF será consumido cada vez que for feito o
+FFFFFFFF registro para a entrada na quest.
 FFFFFFFF
 FFFFFFFF
 5136
-FFFFFFFF Será_possível_refinar_os_mantos_do_tipo
-FFFFFFFF mestre_referentes_à_mudança_de_classe
-FFFFFFFF com_o_poder_da_força_mágica.
+FFFFFFFF Será possível refinar os mantos do tipo
+FFFFFFFF mestre referentes à mudança de classe
+FFFFFFFF com o poder da força mágica.
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
@@ -3349,18 +3349,18 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 5137
-FFFFFFFF Escritura do Pesadelo - Item exclusivo para Personagem de Classe.
-FFFFFFFF Utilizando esse será possível adentrar a zona de pesadelo
-FFFFFFFF e permanecer por aproximadamente 4 horas.
+FFFFFFFF Concede 13 entradas no Pesadelo Arcano.
+FFFFFFFF Personagens Celestiais usam uma entrada
+FFFFFFFF em sala nova ou no ingresso individual.
+FFFFFFFF Use novamente após 12 horas.
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-FFFF0000 - Terá de esperar 20 horas para usar o item novamente
 FFFFFFFF
 5334
-FFFFFFFF A_pedra_gerada_através_da_combinação_das
-FFFFFFFF palavras_puras_das_escrituras_runicas.
+FFFFFFFF A pedra gerada através da combinação das
+FFFFFFFF palavras puras das escrituras runicas.
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
@@ -3399,14 +3399,14 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 5338
-FFFFFFFF Item_utilizado_para_gerar_um_ser
-FFFFFFFF com_poderes_além_do_sonho_humano
-FFFFFFFF Quando_um_Arch_com_todos_os_requisitos
-FFFFFFFF para_sofrer_a_mudança_de_classe_guardar
-FFFFFFFF esse_item_no_inventário_e_utiliza-lo
-FFFFFFFF ele_renascerá_banhado_na_força_infinita
-FFFFFFFF dos_deuses
-FFFF0000 Utilizar_com_o_botão_direito_do_mouse
+FFFFFFFF Item utilizado para gerar um ser
+FFFFFFFF com poderes além do sonho humano
+FFFFFFFF Quando um Arch com todos os requisitos
+FFFFFFFF para sofrer a mudança de classe guardar
+FFFFFFFF esse item no inventário e utiliza-lo
+FFFFFFFF ele renascerá banhado na força infinita
+FFFFFFFF dos deuses
+FFFF0000 Utilizar com o botão direito do mouse
 FFFFFFFF
 3022
 FFFF00FF [Alquimia]

@@ -41,12 +41,12 @@ func (w *World) criticalPartyReserved(p *Player) bool {
 	if p == nil {
 		return false
 	}
-	if w.criticalPlayerReserved(p) {
+	if w.criticalPlayerReserved(p) || w.criticalRuneTrackLeaderReserved(p) {
 		return true
 	}
 	if p.Party != nil {
 		for _, member := range p.Party.Members {
-			if w.criticalPlayerReserved(member) {
+			if w.criticalPlayerReserved(member) || w.criticalRuneTrackLeaderReserved(member) {
 				return true
 			}
 		}
@@ -78,9 +78,6 @@ func (w *World) onPartyRequest(s *net.Session, pkt []byte) {
 		return
 	}
 	target := w.playerByID(targetID)
-	if w.criticalPartyReserved(inviter) || w.criticalPartyReserved(target) {
-		return
-	}
 	if target == nil || target == inviter || !target.InWorld || target.Char == nil ||
 		!w.playersShareGameplaySpace(inviter, target) ||
 		!inView(inviter.X, inviter.Y, target.X, target.Y) {
@@ -102,6 +99,10 @@ func (w *World) onPartyRequest(s *net.Session, pkt []byte) {
 		}
 	}
 
+	if w.criticalPartyReserved(inviter) || w.criticalPartyReserved(target) {
+		s.Send(wire.MessagePanel(w.msgFor(inviter, "_WG_Party_Busy")))
+		return
+	}
 	if target.InviteFrom != inviter.ID {
 		target.cancelPartyInvite()
 	}
@@ -136,9 +137,6 @@ func (w *World) onPartyAccept(s *net.Session, pkt []byte) {
 	}
 	leaderID := binary.LittleEndian.Uint16(pkt[12:14])
 	leader := w.playerByID(leaderID)
-	if w.criticalPartyReserved(member) || w.criticalPartyReserved(leader) {
-		return
-	}
 	name := cstr(pkt[14:30])
 	// An old click may arrive after the inviter has been replaced.
 	if member.InviteFrom == 0 || member.InviteFrom != leaderID {
@@ -157,6 +155,10 @@ func (w *World) onPartyAccept(s *net.Session, pkt []byte) {
 		return
 	}
 
+	if w.criticalPartyReserved(member) || w.criticalPartyReserved(leader) {
+		s.Send(wire.MessagePanel(w.msgFor(member, "_WG_Party_Busy")))
+		return
+	}
 	party := leader.Party
 	if party == nil {
 		leader.cancelPartyInvite()
@@ -215,6 +217,7 @@ func (w *World) onPartyRemove(s *net.Session, pkt []byte) {
 		}
 	}
 	if w.criticalPartyReserved(requester) || w.criticalPartyReserved(target) {
+		s.Send(wire.MessagePanel(w.msgFor(requester, "_WG_Party_Busy")))
 		return
 	}
 	w.removePartyPlayer(target)
@@ -224,18 +227,23 @@ func (w *World) syncParty(party *Party) {
 	if party == nil || len(party.Members) == 0 {
 		return
 	}
-	for _, receiver := range party.Members {
-		if receiver == nil || !receiver.InWorld {
-			continue
-		}
-		for index, member := range party.Members {
-			if member == nil || member.Char == nil || !member.InWorld {
-				continue
-			}
-			level, currentHP, maximumHP := playerLevel(member.Char), playerCurHP(member.Char), playerMaxHP(member.Char)
-			receiver.Session.Send(wire.PartyMember(member.ID, member.Char.Name, member.Char.Class,
-				byte(index), level, currentHP, maximumHP))
-		}
+	w.queueRosterSuffix(party, 0)
+}
+
+// Nested commands and acknowledgements share the outer publication boundary.
+func (w *World) batchRoster() func() {
+	w.rosterDepth++
+	return w.flushRoster
+}
+
+func (w *World) flushRoster() {
+	w.rosterDepth--
+	if w.rosterDepth != 0 {
+		return
+	}
+	for party, index := range w.rosterDirty {
+		delete(w.rosterDirty, party)
+		w.publishRosterSuffix(party, index)
 	}
 }
 
@@ -251,7 +259,23 @@ func (w *World) updatePartyMember(member *Player) {
 	if index < 0 {
 		return
 	}
-	party := member.Party
+	w.queueRosterSuffix(member.Party, index)
+}
+
+func (w *World) queueRosterSuffix(party *Party, index int) {
+	if w.rosterDepth > 0 {
+		if w.rosterDirty == nil {
+			w.rosterDirty = make(map[*Party]int)
+		}
+		if first, ok := w.rosterDirty[party]; !ok || index < first {
+			w.rosterDirty[party] = index
+		}
+		return
+	}
+	w.publishRosterSuffix(party, index)
+}
+
+func (w *World) publishRosterSuffix(party *Party, index int) {
 	for _, receiver := range party.Members {
 		if receiver == nil || !receiver.InWorld {
 			continue
@@ -264,7 +288,7 @@ func (w *World) updatePartyMember(member *Player) {
 				continue
 			}
 			level, currentHP, maximumHP := playerLevel(candidate.Char), playerCurHP(candidate.Char), playerMaxHP(candidate.Char)
-			receiver.Session.Send(wire.PartyMember(candidate.ID, candidate.Char.Name, candidate.Char.Class,
+			w.combatFrame(receiver, wire.PartyMember(candidate.ID, candidate.Char.Name, candidate.Char.Class,
 				byte(slot), level, currentHP, maximumHP))
 		}
 	}
@@ -298,6 +322,7 @@ func (w *World) removePartyPlayerMode(leaving *Player, reconnect bool) {
 	}
 
 	if !reconnect && (len(party.Members) == 0 || (len(party.Members) == 1 && !party.managed)) {
+		delete(w.rosterDirty, party)
 		party.closed = true
 		party.password = [32]byte{}
 		for _, member := range party.Members {
@@ -323,6 +348,7 @@ func (w *World) removePartyPlayerMode(leaving *Player, reconnect bool) {
 }
 
 func (w *World) clearPartyHUD(party *Party) {
+	delete(w.rosterDirty, party)
 	for _, member := range party.Members {
 		if member.InWorld {
 			member.Session.Send(wire.PartyRemove(0))
@@ -352,19 +378,36 @@ func (w *World) partyExpShares(killer *Player, reward, bonusPerMember uint32) []
 	})
 }
 
+// partyKillRewardShares selects the union of EXP-eligible participants and
+// members that can repay EXP debt or progress an active hatchling on this kill,
+// counting the party EXP bonus only for EXP-eligible members.
+func (w *World) partyKillRewardShares(killer *Player, mob *Mob, reward, bonusPerMember uint32) []partyExpShare {
+	return partyRewardSharesFiltered(killer, reward, bonusPerMember,
+		func(member *Player) bool {
+			return w.playersShareGameplaySpace(killer, member)
+		},
+		func(member *Player) bool {
+			return member != nil && member.Char != nil &&
+				(member.Char.Hold > 0 || w.hasEligibleMountHunt(member, mob))
+		},
+	)
+}
+
 func partyExpSharesFiltered(killer *Player, reward, bonusPerMember uint32,
 	sameSpace func(*Player) bool) []partyExpShare {
+	return partyRewardSharesFiltered(killer, reward, bonusPerMember, sameSpace, nil)
+}
+
+func partyRewardSharesFiltered(killer *Player, reward, bonusPerMember uint32,
+	sameSpace, extraEligible func(*Player) bool) []partyExpShare {
 	if killer == nil {
 		return nil
 	}
-	eligible := []*Player{killer}
+	participants := make([]*Player, 0, 1)
+	expEligibleCount := 0
 	if killer.Party != nil {
-		eligible = eligible[:0]
 		for _, member := range killer.Party.Members {
 			if member == nil || !member.InWorld || member.Char == nil || playerCurHP(member.Char) == 0 {
-				continue
-			}
-			if !canReceiveMortalExperience(member.Char) {
 				continue
 			}
 			if sameSpace != nil && !sameSpace(member) {
@@ -374,20 +417,47 @@ func partyExpSharesFiltered(killer *Player, reward, bonusPerMember uint32,
 				member.Y/partySectorSize != killer.Y/partySectorSize {
 				continue
 			}
-			eligible = append(eligible, member)
+			if canReceiveMortalExperience(member.Char) {
+				expEligibleCount++
+				participants = append(participants, member)
+			} else if extraEligible != nil && extraEligible(member) {
+				participants = append(participants, member)
+			}
 		}
-	}
-	if killer.Party == nil && !canReceiveMortalExperience(killer.Char) {
+	} else if killer.Char != nil {
+		if canReceiveMortalExperience(killer.Char) {
+			expEligibleCount = 1
+			participants = append(participants, killer)
+		} else if extraEligible != nil && extraEligible(killer) {
+			participants = append(participants, killer)
+		} else {
+			return nil
+		}
+	} else {
 		return nil
 	}
-	percent := uint64(100) + uint64(bonusPerMember)*uint64(len(eligible))
+	percent := uint64(100) + uint64(bonusPerMember)*uint64(expEligibleCount)
 	boosted := uint64(reward) * percent / 100
 	if boosted > uint64(^uint32(0)) {
 		boosted = uint64(^uint32(0))
 	}
-	shares := make([]partyExpShare, 0, len(eligible))
-	for _, member := range eligible {
+	shares := make([]partyExpShare, 0, len(participants))
+	for _, member := range participants {
 		shares = append(shares, partyExpShare{player: member, reward: uint32(boosted)})
 	}
 	return shares
+}
+
+type partyVitals struct{ level, hp, maxHP uint32 }
+
+func currentPartyVitals(p *Player) partyVitals {
+	if p == nil || p.Party == nil || p.Char == nil {
+		return partyVitals{}
+	}
+	return partyVitals{playerLevel(p.Char), playerCurHP(p.Char), playerMaxHP(p.Char)}
+}
+func (w *World) publishPartyChange(p *Player, before partyVitals) {
+	if p != nil && p.Party != nil && currentPartyVitals(p) != before {
+		w.updatePartyMember(p)
+	}
 }

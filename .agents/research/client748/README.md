@@ -27,9 +27,11 @@ references/client748/WYD.exe
 8AA2F918844BCE3AFE21F1204F69757A443E32EB2F2F616936B1D9BFE215F593
 ```
 
-The active candidate is `SOURCE/CLIENT/client748/project.exe`; a source commit
-or a `-NoDeploy` build does not update it. Bind any executed-client result
-to the actual executable and assets used, not to a historical handoff hash.
+See the [client identity](../../../DOCS/client/port-748.md) and
+[build and install instructions](../../../DOCS/agent-environments.md).
+The installed client is `SOURCE/CLIENT/client748/WYD.exe`. A source commit
+or a `-NoDeploy` build leaves the installation unchanged. Bind execution
+evidence to the executable and assets used for that run.
 
 ## Organization and maturity
 
@@ -50,8 +52,8 @@ to the actual executable and assets used, not to a historical handoff hash.
 ## Selected flow index
 
 This is a selected index, not the complete census. Record front matter is
-authoritative. The entries below were reconciled with their records on
-2026-09-30; future promotions must update both. The central
+authoritative. This index uses each selected record's `status` as of
+2026-12-16. It supersedes the 2026-09-30 index. The central
 [documentation map](../../../DOCS/documentation-map.md) inventories all
 versioned documentation and exports.
 
@@ -77,7 +79,7 @@ versioned documentation and exports.
 | TOTO ticket purchase and materialization | `CONTRACT` | [flows/transport/toto-buy.md](flows/transport/toto-buy.md) |
 | Gamble/Jackpot betting, roll, and result | `CONTRACT` | [flows/ui/gamble-jackpot.md](flows/ui/gamble-jackpot.md) |
 | Skill-master opening, rendering, and purchase | `CONTRACT` | [flows/ui/skill-master-purchase.md](flows/ui/skill-master-purchase.md) |
-| Grid-item visual bounds and scale | `TRACED` | [flows/ui/grid-item-mesh-scale.md](flows/ui/grid-item-mesh-scale.md) |
+| Grid-item visual bounds and scale | `CONTRACT` | [flows/ui/grid-item-mesh-scale.md](flows/ui/grid-item-mesh-scale.md) |
 | Secondary hand weapon drop | `CONTRACT` | [flows/ui/secondary-hand-weapon-drop.md](flows/ui/secondary-hand-weapon-drop.md) |
 | Shop and Inventory side-by-side layout | `TRACED` | [flows/ui/shop-inventory-layout.md](flows/ui/shop-inventory-layout.md) |
 | Trade and Inventory side-by-side layout | `TRACED` | [flows/ui/trade-inventory-layout.md](flows/ui/trade-inventory-layout.md) |
@@ -108,7 +110,7 @@ versioned documentation and exports.
 | AutoTrade publication/query envelope `0x397` | `CONTRACT` | [flows/transport/auto-trade-envelope.md](flows/transport/auto-trade-envelope.md) |
 | Celestial Capsule query/response envelope `0x2CD/0xDC3` | `CONTRACT` | [flows/transport/capsule-info-envelope.md](flows/transport/capsule-info-envelope.md) |
 | Zone-challenge confirmation `0x28F` | `CONTRACT` | [flows/transport/challenge-confirm-request.md](flows/transport/challenge-confirm-request.md) |
-| Player Ctrl+right-click interaction menu | `TRACED` | [flows/ui/player-interaction-menu-lifecycle.md](flows/ui/player-interaction-menu-lifecycle.md) |
+| Player Ctrl+right-click interaction menu | `CONTRACT` | [flows/ui/player-interaction-menu-lifecycle.md](flows/ui/player-interaction-menu-lifecycle.md) |
 | Quest-panel layout and lifecycle | `TRACED` | [flows/ui/quest-panel-layout-lifecycle.md](flows/ui/quest-panel-layout-lifecycle.md) |
 | Character, Skill, and Inventory side-by-side layout | `TRACED` | [flows/ui/feature-panel-layout.md](flows/ui/feature-panel-layout.md) |
 | Character Att Speed, C.POINT, HOLD, and Kingdom updates | `TRACED` | [flows/ui/character-stat-fields-update.md](flows/ui/character-stat-fields-update.md) |
@@ -119,7 +121,7 @@ versioned documentation and exports.
 | C.C state/control synchronization | `TRACED` | [flows/ui/cc-auto-combat-state-sync.md](flows/ui/cc-auto-combat-state-sync.md) |
 | PK Mode toggle and authoritative application `0x399` | `CONTRACT` | [flows/ui/pk-mode-toggle-lifecycle.md](flows/ui/pk-mode-toggle-lifecycle.md) |
 | PvP death Held EXP debt lifecycle | `CONTRACT` | [flows/combat/pvp-death-held-exp-lifecycle.md](flows/combat/pvp-death-held-exp-lifecycle.md) |
-| Native `SetMyHumanMagic` no-op | ``STATICALLY_EVIDENCED`` | [inventory/set-my-human-magic-noop.md](inventory/set-my-human-magic-noop.md) |
+| Native `SetMyHumanMagic` no-op | `LOCATED` | [inventory/set-my-human-magic-noop.md](inventory/set-my-human-magic-noop.md) |
 
 Evidence maturity is not feature availability. `LOCATED` does not authorize
 an unsupported parity change; `TRACED` establishes the recorded flow, not
@@ -139,8 +141,8 @@ static/source checks and builds do not substitute for execution. The
 The historical full decompilation corpus and its metadata are local-only
 research inputs. Do not assume that a dated path in a handoff exists now.
 The currently reused recovered project is `WYD748`, program `WYD.exe`,
-under the ignored `SOURCE/CLIENT/build/native-research/` directory. That is a
-local research cache, not a product dependency or a versioned binary.
+in the ignored `build/temporary/client-build/native-research/` cache.
+See the [repository output rules](../../../AGENTS.md) for the current root.
 
 The historical corpus listed 4,146 functions; that snapshot count is not a
 current completeness claim. Text exports lose data xrefs, indirect calls,

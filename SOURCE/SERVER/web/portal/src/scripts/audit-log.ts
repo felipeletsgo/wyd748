@@ -14,14 +14,19 @@ export function setupAuditLog(api: API, explain: (error: unknown) => string) {
   const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
   const text = (id: string, value: string) => { el(id).textContent = value; };
   const date = (value: string) => new Date(value).toLocaleString('en-US', { dateStyle: 'short', timeStyle: 'medium' });
+  let session = 0;
+  let requestGeneration = 0;
+  let filterGeneration = 0;
   let page: Page | undefined;
   let filters = { actor: '', action: '' };
   let before = 0;
-  let busy = false;
-  let generation = 0;
+  let activeRequest: { session: number; request: number; filter: number; before: number } | undefined;
+
+  const isBusy = () => activeRequest !== undefined && activeRequest.session === session && activeRequest.request === requestGeneration;
 
   function controls() {
-    el<HTMLButtonElement>('audit-newest').disabled = busy || before === 0;
+    const busy = isBusy();
+    el<HTMLButtonElement>('audit-newest').disabled = busy || !page || before === 0;
     el<HTMLButtonElement>('audit-older').disabled = busy || !page?.nextBefore;
   }
 
@@ -31,7 +36,6 @@ export function setupAuditLog(api: API, explain: (error: unknown) => string) {
   }
 
   function render(value: Page) {
-    if (value.version !== 1 || !Array.isArray(value.entries) || value.entries.length > 100) throw new Error('Invalid audit page');
     page = value;
     const rows = value.entries.map(entry => {
       const row = document.createElement('tr');
@@ -51,23 +55,35 @@ export function setupAuditLog(api: API, explain: (error: unknown) => string) {
     controls();
   }
 
-  async function load(nextBefore = 0) {
-    if (busy) return;
-    const current = ++generation;
-    busy = true; controls(); text('audit-status', 'Querying PostgreSQL…');
+  async function load(nextBefore = 0, queryFilters = { ...filters }, ownFilter = filterGeneration) {
+    const ownSession = session;
+    const current = ++requestGeneration;
+    activeRequest = { session: ownSession, request: current, filter: ownFilter, before: nextBefore };
+    controls();
+    text('audit-status', 'Querying PostgreSQL…');
     try {
       const params = new URLSearchParams({ limit: '50' });
-      if (filters.actor) params.set('actor', filters.actor);
-      if (filters.action) params.set('action', filters.action);
+      if (queryFilters.actor) params.set('actor', queryFilters.actor);
+      if (queryFilters.action) params.set('action', queryFilters.action);
       if (nextBefore) params.set('before', String(nextBefore));
       const value = await api<Page>(`/staff/audit?${params}`);
-      if (current !== generation) return;
+      if (ownSession !== session || current !== requestGeneration || ownFilter !== filterGeneration) return;
+      if (value.version !== 1 || !Array.isArray(value.entries) || value.entries.length > 100) throw new Error('Invalid audit page');
       before = nextBefore;
       render(value);
     } catch (error) {
-      if (current !== generation) return;
+      if (ownSession !== session || current !== requestGeneration || ownFilter !== filterGeneration) return;
+      page = undefined;
+      before = 0;
+      empty('Audit history unavailable.');
       text('audit-status', explain(error));
-    } finally { if (current === generation) { busy = false; controls(); } }
+      text('audit-page', 'Newest first · 50 entries per page');
+    } finally {
+      if (ownSession === session && current === requestGeneration) {
+        activeRequest = undefined;
+        controls();
+      }
+    }
   }
 
   el<HTMLFormElement>('audit-form').addEventListener('submit', event => {
@@ -75,15 +91,33 @@ export function setupAuditLog(api: API, explain: (error: unknown) => string) {
     const actor = el<HTMLInputElement>('audit-actor').value.trim().toLowerCase();
     const action = el<HTMLInputElement>('audit-action').value.trim();
     if (!/^[a-z0-9]{0,12}$/.test(actor) || !/^[a-z0-9._-]{0,64}$/.test(action)) { text('audit-status', 'Invalid filter.'); return; }
+    filterGeneration++;
+    requestGeneration++;
+    activeRequest = undefined;
     filters = { actor, action };
-    void load(0);
+    page = undefined;
+    before = 0;
+    empty('Loading audit entries…');
+    text('audit-page', 'Newest first · 50 entries per page');
+    controls();
+    void load(0, { actor, action }, filterGeneration);
   });
-  el('audit-older').addEventListener('click', () => { if (page?.nextBefore) void load(page.nextBefore); });
-  el('audit-newest').addEventListener('click', () => void load(0));
+  el('audit-older').addEventListener('click', () => {
+    if (isBusy() || !page?.nextBefore) return;
+    void load(page.nextBefore, { ...filters }, filterGeneration);
+  });
+  el('audit-newest').addEventListener('click', () => {
+    if (isBusy() || !page || before === 0) return;
+    void load(0, { ...filters }, filterGeneration);
+  });
   return {
-    refresh() { void load(before); },
+    refresh() {
+      if (isBusy()) return;
+      void load(before, { ...filters }, filterGeneration);
+    },
     reset() {
-      generation++; page = undefined; before = 0; busy = false; filters = { actor: '', action: '' };
+      session++; requestGeneration++; filterGeneration++;
+      activeRequest = undefined; page = undefined; before = 0; filters = { actor: '', action: '' };
       el<HTMLInputElement>('audit-actor').value = ''; el<HTMLInputElement>('audit-action').value = '';
       text('audit-status', 'Waiting for a query.'); text('audit-page', 'Newest first · 50 entries per page');
       empty('No query has been made.'); controls();

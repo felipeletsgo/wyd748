@@ -11,10 +11,7 @@ import (
 
 func TestNoatumFinalSealSamplePostgres(t *testing.T) {
 	ctx := context.Background()
-	_, database := isolatedAuditProcessSchema(t, ctx, `
-		CREATE TABLE guild_state (LIKE public.guild_state INCLUDING ALL);
-		CREATE TABLE guild_registry_state (LIKE public.guild_registry_state INCLUDING ALL);
-		CREATE TABLE guild_rows (LIKE public.guild_rows INCLUDING ALL);`)
+	_, database := isolatedAuditProcessSchema(t, ctx)
 	pg, err := store.NewPostgresStore(ctx, store.PostgresConfig{URL: database, MaxConns: 2})
 	if err != nil {
 		t.Fatal(err)

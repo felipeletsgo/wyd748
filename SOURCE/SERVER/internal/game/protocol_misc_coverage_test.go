@@ -101,6 +101,7 @@ func TestPlayerChallengeClearsInviteWhenChallengerLeaves(t *testing.T) {
 	challenger, _ := networkedTestPlayer(1, "Challenger", 2100, 2100)
 	target, _ := networkedTestPlayer(2, "Target", 2101, 2100)
 	w := worldWithNetworkedPlayers(challenger, target)
+	target.ChallengeID = 42
 	target.ChallengeFrom = challenger.ID
 	target.ChallengeMode = 3
 	target.ChallengeUntil = time.Now().Add(time.Minute)
@@ -108,8 +109,7 @@ func TestPlayerChallengeClearsInviteWhenChallengerLeaves(t *testing.T) {
 	challengerBefore := challenger.Session.QueuedPacketsForTest()
 	targetBefore := target.Session.QueuedPacketsForTest()
 
-	w.onPlayerChallenge(target.Session,
-		wire.StandardParm2(wire.OpPlayerChallenge, target.ID, uint32(challenger.ID), 4))
+	w.onChallengeDecision(target.Session, challengeFrame(target.ID, challenger.ID, target.ChallengeMode, target.ChallengeID))
 
 	if target.ChallengeFrom != 0 || target.ChallengeMode != 0 || !target.ChallengeUntil.IsZero() {
 		t.Fatal("acceptance did not consume an invitation whose challenger left")
@@ -134,8 +134,7 @@ func TestPlayerChallengeAcceptsAllMenuModes(t *testing.T) {
 			challenger.show(target.ID)
 			w.onPlayerChallenge(challenger.Session,
 				wire.StandardParm2(wire.OpPlayerChallenge, challenger.ID, uint32(target.ID), mode))
-			w.onPlayerChallenge(target.Session,
-				wire.StandardParm2(wire.OpPlayerChallenge, target.ID, uint32(challenger.ID), 4))
+			w.onChallengeDecision(target.Session, challengeFrame(target.ID, challenger.ID, target.ChallengeMode, target.ChallengeID))
 
 			want := 4
 			if mode == 0 {

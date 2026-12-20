@@ -12,6 +12,7 @@
 #include "TMObjectContainer.h"
 #include "ServerEndpoint.h"
 #include "ServerStatus.h"
+#include "ClientLanguage.h"
 #include "ServerChannelLabel.h"
 #include "WYD748Assets.h"
 #include "../../application/SceneSafetyPolicy.h"
@@ -298,6 +299,8 @@ int TMSelectServerScene::OnControlEvent(unsigned int idwControlID, unsigned int 
 	case L_SELECT_SERVERG:
 	{
 		int extractedResult{};
+		if (m_pMessagePanel && !m_loginAttempt.Pending())
+			m_pMessagePanel->SetVisible(0, 1);
 		const ExtractedFlow extractedFlow = OnServerGroupList(idwEvent, nMaxGroupN, extractedResult);
 		if (extractedFlow == ExtractedFlow::Return)
 			return extractedResult;
@@ -375,10 +378,10 @@ ExtractedFlow TMSelectServerScene::OnServerGroupList(unsigned int idwEvent, int 
 	const bool featured = selectedGroup == m_nAdmitGroup;
 	_SYSTEMTIME time{};
 	GetLocalTime(&time);
-	m_pMessagePanel->SetVisible(0, 1);
 	m_pNServerList->Empty();
 	m_pNServerList->SetSelectedIndex(-1);
 
+	const bool portuguese = client_language::Session() == client_language::Language::Portuguese;
 	const auto statusFor = [](int group)
 	{
 		char endpoint[64]{};
@@ -409,14 +412,14 @@ ExtractedFlow TMSelectServerScene::OnServerGroupList(unsigned int idwEvent, int 
 			{
 				sprintf_s(label, "%s", g_pMessageStringTable[70]);
 				m_pNServerList->AddItem(new SListBoxServerItem(6, label, 0xFFFFFFFF, 0.0f, 0.0f,
-					static_cast<float>(g_nChannelWidth), 16.0f, -1, 0, 0, {}));
+					static_cast<float>(g_nChannelWidth), 16.0f, {}, 0, 0, {}));
 			}
 			continue;
 		}
 
 		// Each featured row uses its source group's status. The endpoint table stays read-only.
 		const auto status = featured ? statusFor(group) : groupStatus;
-		const int count = status.Population(channel);
+		const auto capacity = status.Capacity(channel);
 		if (g_szServerNameList[group][0])
 		{
 			if (const char* name = ServerChannelNameAt(g_szServerName, group, channel))
@@ -426,8 +429,7 @@ ExtractedFlow TMSelectServerScene::OnServerGroupList(unsigned int idwEvent, int 
 		}
 		else
 			sprintf_s(label, g_pMessageStringTable[68], group + 1, channel);
-		if (count > 700)
-			AppendFullChannelLabel(label, sizeof(label));
+		MarkChannel(label, sizeof(label), capacity.Availability(), portuguese);
 
 		const int day = status.Day() >= 1 && status.Day() <= 31 ? status.Day() : time.wDay;
 		const int castle = !featured && status.Week() == 1
@@ -435,7 +437,7 @@ ExtractedFlow TMSelectServerScene::OnServerGroupList(unsigned int idwEvent, int 
 			: IsCastle(channel - 1);
 		const int texture = (featured || dailyChannel == channel) ? -2 : -1;
 		m_pNServerList->AddItem(new SListBoxServerItem(texture, label, 0xFFFFFFFF, 0.0f, 0.0f,
-			static_cast<float>(g_nChannelWidth), 16.0f, count, castle, 0, {group, channel}));
+			static_cast<float>(g_nChannelWidth), 16.0f, capacity, castle, 0, {group, channel}));
 	}
 	m_pNServerList->SetVisible(1);
 	return ExtractedFlow::Next;

@@ -249,6 +249,11 @@ paths:
     get:
       summary: Read an account donate balance, pending credits and latest ledger rows (economy.donate.credit capability)
       security: [{ staffSession: [] }]
+      parameters:
+        - name: pendingCursor
+          in: query
+          description: Use nextPending from the same account to read newer pending credits
+          schema: { type: string, pattern: '^[a-z0-9]{1,12}[.][1-9][0-9]{0,18}$' }
       responses:
         '200':
           description: Persisted donate state
@@ -543,7 +548,7 @@ paths:
         - { in: query, name: window, schema: { type: string, enum: ['15m', '1h', '6h', '24h'], default: '1h' } }
       responses:
         '200':
-          description: 10-second points, oldest first, merged into at most 360 points; includes the circuit breaker state
+          description: 10-second points, oldest first, merged into at most 360 points; includes per-point sample count and span, aggregation metadata and the circuit breaker state
           content:
             application/json:
               schema: { $ref: '#/components/schemas/MetricsHistory' }
@@ -620,7 +625,9 @@ paths:
   /api/player/v1/guild:
     get:
       summary: Read the signed-in account's guild for management
-      description: Resolves the guild through the account's characters in the saved guild projection, preferring the leader character. Only the leader may change the guild mark.
+      description: Select one current guild by its opaque target. With no selection, prefer the first leadership.
+      parameters:
+        - { in: query, name: target, schema: { type: string } }
       security: [{ playerSession: [] }]
       responses:
         '200':
@@ -642,8 +649,9 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [image]
+              required: [image, target]
               properties:
+                target: { type: string, minLength: 1 }
                 image: { type: string, description: Base64 image bytes }
       responses:
         '200':
@@ -661,7 +669,12 @@ paths:
         required: true
         content:
           application/json:
-            schema: { type: object, additionalProperties: false }
+            schema:
+              type: object
+              additionalProperties: false
+              required: [target]
+              properties:
+                target: { type: string, minLength: 1 }
       responses:
         '200':
           description: Guild mark removed
@@ -678,9 +691,13 @@ paths:
           in: path
           required: true
           schema: { type: string, pattern: '^[a-zA-Z0-9]{1,12}$' }
+        - name: activeBefore
+          in: query
+          description: Exclusive ID cursor for older active sanctions on this account
+          schema: { type: integer, format: int64, minimum: 1 }
       responses:
         '200':
-          description: Newest 50 sanctions from PostgreSQL; active is computed at read time
+          description: Newest 50 sanctions and a separate active page with full totals at the same read time
           content:
             application/json:
               schema: { $ref: '#/components/schemas/SanctionsView' }
@@ -928,6 +945,7 @@ paths:
       security: [{ staffSession: [] }]
       parameters:
         - { name: q, in: query, schema: { type: string, maxLength: 48 } }
+        - { name: cursor, in: query, schema: { type: string, maxLength: 48 } }
       responses:
         '200':
           description: Static index built at server start
@@ -1104,15 +1122,28 @@ components:
     PlayerGuildMarkResult:
       type: object
       additionalProperties: false
-      required: [version, mark]
+      required: [version, guildId, target, mark]
       properties:
+        guildId: { type: integer }
+        target: { type: string }
         version: { type: integer, const: 1 }
         mark: { $ref: '#/components/schemas/PlayerGuildMark' }
     PlayerGuildManagement:
       type: object
       additionalProperties: false
-      required: [version, guild, character, rank, leader, marksEnabled, mark, source]
+      required: [version, target, choices, guild, character, rank, leader, marksEnabled, mark, source]
       properties:
+        target: { type: string }
+        choices:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [target, name, character]
+            properties:
+              target: { type: string }
+              name: { type: string }
+              character: { type: string }
         version: { type: integer, const: 1 }
         guild:
           type: object
@@ -1159,6 +1190,10 @@ components:
             properties:
               name: { type: string, minLength: 1, maxLength: 16 }
               rank: { type: integer, enum: [0, 6, 7, 8, 9], description: Member 0, officer slots 6-8, leader 9 }
+    PlayerCharacterRef:
+      type: string
+      pattern: '^[0-9a-f]{32}$'
+      description: Opaque session and slot reference for the saved occupant. Absent from account Cargo.
     PlayerProfileResponse:
       type: object
       required: [version, profile]
@@ -1177,9 +1212,10 @@ components:
               maxItems: 4
               items:
                 type: object
-                required: [slot, name, class, level, evolution]
+                required: [slot, characterRef, name, class, level, evolution]
                 properties:
                   slot: { type: integer, minimum: 0, maximum: 3 }
+                  characterRef: { $ref: '#/components/schemas/PlayerCharacterRef' }
                   name: { type: string }
                   class: { type: integer, minimum: 0, maximum: 255 }
                   level: { type: integer, minimum: 0, maximum: 4294967295, description: Native zero-based level; presentation adds one }
@@ -1195,14 +1231,30 @@ components:
           type: object
           additionalProperties: false
           required: [asOf, capacity, items]
+          if:
+            properties: { capacity: { const: 63 } }
+          then:
+            required: [characterSlot, characterRef]
+            not: { required: [gold] }
+            properties:
+              items:
+                maxItems: 63
+                items: { properties: { slot: { maximum: 62 } } }
+          else:
+            required: [gold]
+            not:
+              anyOf:
+                - required: [characterSlot]
+                - required: [characterRef]
           properties:
             asOf: { type: string, format: date-time }
             capacity: { type: integer, enum: [63, 126] }
             characterSlot: { type: integer, minimum: 0, maximum: 3, description: Inventory only }
+            characterRef: { $ref: '#/components/schemas/PlayerCharacterRef' }
             gold: { type: integer, minimum: 0, maximum: 4294967295, description: Cargo only }
             items:
               type: array
-              maxItems: 120
+              maxItems: 126
               items:
                 type: object
                 additionalProperties: false
@@ -1226,9 +1278,10 @@ components:
         character:
           type: object
           additionalProperties: false
-          required: [slot, name, class, level, evolution, asOf, exp, gold, cp, equipment, ascension, celestialAscension, subCelestialAscension]
+          required: [slot, characterRef, name, class, level, evolution, asOf, exp, gold, cp, equipment, ascension, celestialAscension, subCelestialAscension]
           properties:
             slot: { type: integer, minimum: 0, maximum: 3 }
+            characterRef: { $ref: '#/components/schemas/PlayerCharacterRef' }
             name: { type: string }
             class: { type: integer, minimum: 0, maximum: 255 }
             level: { type: integer, minimum: 0, maximum: 4294967295, description: Native zero-based level; presentation adds one }
@@ -1547,6 +1600,7 @@ components:
         channel: { type: integer, minimum: 1, maximum: 255 }
         version: { type: integer, minimum: 1, maximum: 4294967295 }
         appliedVersion: { type: integer, minimum: 0, maximum: 4294967295 }
+        applicationUnknown: { type: boolean, description: "A conflict response could not observe the active version. Ignore appliedVersion." }
         active: { type: boolean }
         overridden: { type: boolean }
         definition: { $ref: '#/components/schemas/NPCDefinitionDocument' }
@@ -1589,6 +1643,8 @@ components:
       type: object
       required: [code, npc]
       properties:
+        invalidSlot: { type: integer, minimum: 1, maximum: 28 }
+        invalidStockSlot: { type: integer, minimum: 1, maximum: 64, description: "Invalid stock item at vende[invalidStockSlot - 1]." }
         code: { type: string, enum: [ok, saved_pending, stale_version, unknown_npc, not_editable, invalid_command, invalid_definition, capability_required, unavailable] }
         npc: { $ref: '#/components/schemas/NPCDefinitionView' }
         npcs:
@@ -1643,7 +1699,8 @@ components:
         version: { type: integer, const: 1 }
         account: { type: string }
         balance: { type: integer }
-        pending: { type: array, items: { $ref: '#/components/schemas/DonatePending' } }
+        nextPending: { type: string, pattern: '^[a-z0-9]{1,12}[.][1-9][0-9]{0,18}$' }
+        pending: { type: array, maxItems: 50, items: { $ref: '#/components/schemas/DonatePending' } }
         ledger: { type: array, items: { $ref: '#/components/schemas/DonateLedgerEntry' } }
     QuizCommand:
       type: object
@@ -2012,8 +2069,15 @@ components:
         active: { type: boolean }
     SanctionsView:
       type: object
-      required: [version, asOf, account, sanctions]
+      required: [version, asOf, account, sanctions, active, activeBans, activeMutes]
       properties:
+        activeBans: { type: integer, minimum: 0 }
+        activeMutes: { type: integer, minimum: 0 }
+        nextActiveBefore: { type: integer, format: int64, minimum: 1 }
+        active:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/Sanction' }
         version: { type: integer, const: 1 }
         asOf: { type: string, format: date-time }
         account: { type: string }
@@ -2093,25 +2157,27 @@ components:
       required: [operationId, code, replayed]
       properties:
         operationId: { type: string }
-        code: { type: string, enum: [ok, stale_target, capability_required, operation_conflict, operation_capacity] }
+        code: { type: string, enum: [ok, stale_target, recipient_busy, unconfirmed, capability_required, operation_conflict, operation_capacity] }
         replayed: { type: boolean }
     ShutdownCommand:
       type: object
       additionalProperties: false
       required: [version, operationId, action, mode, delaySeconds, reason]
-      description: Schedule and reschedule require a mode and a delay of 60 to 86400 seconds. Cancel requires an empty mode and zero delay.
+      description: Reschedule and cancel require the displayed positive revision as expectedRevision. Schedule and reschedule require a mode and a delay of 60 to 86400 seconds. Cancel requires an empty mode and zero delay.
       properties:
         version: { type: integer, const: 1 }
         operationId: { type: string, minLength: 16, maxLength: 64, pattern: '^[a-zA-Z0-9-]+$' }
+        expectedRevision: { type: string, pattern: '^[1-9][0-9]{0,18}$' }
         action: { type: string, enum: [schedule, reschedule, cancel] }
         mode: { type: string, enum: ['', shutdown, restart] }
         delaySeconds: { type: integer, minimum: 0, maximum: 86400 }
         reason: { type: string, minLength: 3, maxLength: 200 }
     ShutdownStatus:
       type: object
-      required: [version, asOf, scheduled, mode, at, secondsRemaining, actor, reason, loginsBlocked, available]
+      required: [version, revision, asOf, scheduled, mode, at, secondsRemaining, actor, reason, loginsBlocked, available]
       properties:
         version: { type: integer, const: 1 }
+        revision: { type: string, pattern: '^(0|[1-9][0-9]{0,18})$' }
         asOf: { type: string, format: date-time }
         scheduled: { type: boolean }
         mode: { type: string, enum: ['', shutdown, restart] }
@@ -2126,7 +2192,7 @@ components:
       required: [operationId, code, replayed, status]
       properties:
         operationId: { type: string }
-        code: { type: string, enum: [ok, capability_required, server_maintenance, operation_conflict, operation_capacity, shutdown_unavailable, already_scheduled, not_scheduled, already_started] }
+        code: { type: string, enum: [ok, capability_required, server_maintenance, operation_conflict, operation_capacity, shutdown_unavailable, already_scheduled, not_scheduled, already_started, stale_plan] }
         replayed: { type: boolean }
         status: { $ref: '#/components/schemas/ShutdownStatus' }
     AuditEntry:
@@ -2159,9 +2225,11 @@ components:
     MetricsPoint:
       type: object
       required: [at, players, mobs, queueDepth, loopLagP99Micros, tickP99Micros, queueAgeP99Micros, commandsPerSecond, budgetExceeded, panics, postgresQueueDepth, postgresFailures, postgresTxMicros, heapBytes, goroutines, gcCycles, transport, pool, critical, channels]
-      description: P99 values are the upper bound of the fixed bucket holding the interval's 99th percentile (0 = no observation, 1000001 = above one second). Counts are per interval.
+      description: Histogram p99 fields use fixed-bucket upper bounds (0 = no observation, 1000001 = above one second). Measured durations such as pool.acquireMeanMicros and channels[].heartbeatAgeMicros carry numeric microseconds without an overflow sentinel. Counts are per interval or merged group.
       properties:
         at: { type: string, format: date-time }
+        samples: { type: integer, minimum: 1, description: 'Number of raw sampling intervals combined into this point (1 for raw points, may be below groupSize on a partial final group).' }
+        spanSeconds: { type: integer, minimum: 1, description: 'Actual duration in seconds spanned by the samples in this point.' }
         players: { type: integer, minimum: 0 }
         mobs: { type: integer, minimum: 0 }
         queueDepth: { type: integer, minimum: 0 }
@@ -2209,7 +2277,7 @@ components:
         idle: { type: integer, minimum: 0 }
         total: { type: integer, minimum: 0 }
         max: { type: integer, minimum: 0 }
-        acquireMeanMicros: { type: integer, minimum: 0 }
+        acquireMeanMicros: { type: integer, minimum: 0, description: 'Measured mean connection acquisition duration in microseconds (numeric duration, no overflow sentinel).' }
         emptyAcquires: { type: integer, minimum: 0, description: Acquisitions that waited because no connection was idle. }
         emptyWaitMicros: { type: integer, minimum: 0 }
         canceled: { type: integer, minimum: 0 }
@@ -2229,6 +2297,11 @@ components:
           type: object
           propertyNames: { enum: [committed, rejected, indeterminate] }
           additionalProperties: { type: integer, minimum: 0 }
+        busyByResource:
+          description: Guard refusals by resource, including checks before submission. Do not add these to admission totals.
+          type: object
+          propertyNames: { enum: [account, character, guild, instance, object] }
+          additionalProperties: { type: integer, minimum: 0 }
         admissionRejected:
           type: object
           propertyNames: { enum: [busy, full, stopping, unsupported, invalid] }
@@ -2246,13 +2319,29 @@ components:
         tickP99Micros: { type: integer, minimum: 0 }
         commandP99Micros: { type: integer, minimum: 0 }
         queueAgeP99Micros: { type: integer, minimum: 0 }
-        heartbeatAgeMicros: { type: integer, minimum: 0, description: Age at sampling of the last completed tick or command batch. }
+        heartbeatAgeMicros: { type: integer, minimum: 0, description: 'Measured age in microseconds at sampling of the last completed tick or command batch (numeric duration, no overflow sentinel).' }
     BreakerState:
       type: object
       required: [open, reason]
       properties:
         open: { type: boolean }
         reason: { type: string, enum: ['', loop_lag, command_queue_age, persistence_backlog] }
+    MetricsAggregation:
+      type: object
+      required: [rawSamples, groupSize, downsampled, groupSpanSeconds, lastGroupSamples, lastGroupSpanSeconds, partialLastGroup, seriesOperators]
+      description: Effective downsampling metadata for the returned points, including partial final groups and per-series merge operators.
+      properties:
+        rawSamples: { type: integer, minimum: 0, description: 'Number of raw sampler intervals inside the requested window before merging.' }
+        groupSize: { type: integer, minimum: 1, description: 'Target number of raw samples per merged group (1 when unmerged).' }
+        downsampled: { type: boolean, description: 'True when raw samples were merged into multi-sample groups (groupSize > 1).' }
+        groupSpanSeconds: { type: integer, minimum: 1, description: 'Span in seconds of a full group in this response.' }
+        lastGroupSamples: { type: integer, minimum: 0, description: 'Actual number of raw samples in the final returned point (0 when points is empty).' }
+        lastGroupSpanSeconds: { type: integer, minimum: 0, description: 'Actual span in seconds of the final returned point (0 when points is empty).' }
+        partialLastGroup: { type: boolean, description: 'True when downsampled and the final point contains fewer than groupSize samples.' }
+        seriesOperators:
+          type: object
+          description: Effective per-series aggregation operator for this response (raw when unmerged; max, sum or mean when downsampled).
+          additionalProperties: { type: string, enum: [raw, max, sum, mean] }
     MetricsHistory:
       type: object
       required: [version, asOf, window, intervalSeconds, points, breaker]
@@ -2266,6 +2355,7 @@ components:
           maxItems: 360
           items: { $ref: '#/components/schemas/MetricsPoint' }
         breaker: { $ref: '#/components/schemas/BreakerState' }
+        aggregation: { $ref: '#/components/schemas/MetricsAggregation' }
     AccountLogin:
       type: object
       required: [at, clientIp, channel]
@@ -2373,16 +2463,35 @@ components:
       properties:
         version: { type: integer, const: 1 }
         builtAt: { type: string, format: date-time }
+        nextCursor: { type: string, maxLength: 48, description: 'Use with the same query. Empty on the final page.' }
         hits: { type: array, maxItems: 50, items: { $ref: '#/components/schemas/ContentHit' } }
+    ContentBootRef:
+      type: object
+      required: [channel, npc, source, kind, slot, itemId]
+      properties:
+        channel: { type: integer }
+        npc: { type: string }
+        source: { type: string, enum: [referenced, reserved, unreferenced] }
+        owners: { type: array, items: { type: string } }
+        kind: { type: string, enum: [drop, sale, lesson, stock, template] }
+        slot: { type: integer }
+        itemId: { type: integer }
+    ContentStockRef:
+      type: object
+      required: [npc, slot]
+      properties:
+        npc: { type: string }
+        slot: { type: integer, minimum: 0 }
     ContentItem:
       type: object
       required: [id, name, soldBy, droppedBy, quests]
       properties:
+        boot: { type: array, items: { $ref: '#/components/schemas/ContentBootRef' } }
         id: { type: integer }
         name: { type: string }
-        soldBy:
-          type: array
-          items: { type: object, required: [npc, slot], properties: { npc: { type: string }, slot: { type: integer } } }
+        soldBy: { type: array, items: { $ref: '#/components/schemas/ContentStockRef' } }
+        taughtBy: { type: array, items: { $ref: '#/components/schemas/ContentStockRef' } }
+        authoredBy: { type: array, items: { $ref: '#/components/schemas/ContentStockRef' } }
         droppedBy:
           type: array
           items:
@@ -2397,7 +2506,19 @@ components:
               baseOneIn: { type: integer, minimum: 0, description: 'Unadjusted droprate.json slot value.' }
         quests:
           type: array
-          items: { type: object, required: [id, name, role], properties: { id: { type: integer }, name: { type: string }, role: { type: string, enum: [required, consumed, reward] } } }
+          items:
+            type: object
+            required: [id, name, role]
+            properties:
+              id: { type: integer }
+              name: { type: string }
+              role: { type: string, enum: [required, consumed, reward, recharge, exchange_input, exchange_output] }
+              counter: { type: string }
+              quantity: { type: integer, minimum: 1 }
+              alternatives:
+                type: array
+                description: 'Replacement for this weapon or alternative inputs for this result.'
+                items: { type: integer }
     ContentMobItem:
       type: object
       required: [itemId, name, slot]
@@ -2413,6 +2534,7 @@ components:
       type: object
       required: [name, kind, level, gold, drops, sells, spawns, merchant]
       properties:
+        boot: { type: array, items: { $ref: '#/components/schemas/ContentBootRef' } }
         name: { type: string }
         kind: { type: string, enum: [npc, monster] }
         level: { type: integer }
@@ -2420,6 +2542,8 @@ components:
         merchant: { type: boolean }
         drops: { type: array, items: { $ref: '#/components/schemas/ContentMobItem' } }
         sells: { type: array, items: { $ref: '#/components/schemas/ContentMobItem' } }
+        lessons: { type: array, items: { $ref: '#/components/schemas/ContentMobItem' } }
+        stock: { type: array, items: { $ref: '#/components/schemas/ContentMobItem' } }
         spawns:
           type: array
           items:
@@ -2473,8 +2597,9 @@ components:
           items: { type: object, required: [id, name, x, y, areaRadius], properties: { id: { type: string }, name: { type: string }, x: { type: integer }, y: { type: integer }, areaRadius: { type: integer } } }
     MapPlayer:
       type: object
-      required: [uid, name, account, level, x, y, sessionId]
+      required: [group, uid, name, account, level, x, y, sessionId]
       properties:
+        group: { type: integer, minimum: 0, maximum: 600, description: 'Public space is zero. Private numbers apply only to this snapshot.' }
         uid: { type: string }
         name: { type: string }
         account: { type: string }
@@ -2484,8 +2609,9 @@ components:
         sessionId: { type: integer }
     MapMob:
       type: object
-      required: [id, name, x, y, hp, maxHp, boss, npc]
+      required: [group, id, name, x, y, hp, maxHp, boss, npc]
       properties:
+        group: { type: integer, minimum: 0, maximum: 600, description: 'Public space is zero. Private numbers apply only to this snapshot.' }
         id: { type: integer }
         name: { type: string }
         x: { type: integer }

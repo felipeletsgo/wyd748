@@ -1,6 +1,7 @@
 package game
 
 import (
+	"errors"
 	"fmt"
 	"log"
 	"sort"
@@ -48,7 +49,7 @@ func WithGuildWars(config model.GuildWarConfig) WorldOption {
 
 func (w *World) warCommit(change func() error) error {
 	if w.criticalGuildReserved() {
-		return errCriticalPersistenceBusy
+		return guildConflict.busy()
 	}
 	guilds, wars := w.snapshotGuilds(), w.guilds.Wars.Clone()
 	if err := change(); err != nil {
@@ -64,7 +65,12 @@ func (w *World) warCommit(change func() error) error {
 	return nil
 }
 
-func (w *World) warNotice(message string) {
+func (w *World) warNotice(message string) { w.enqueueWarNotice(scheduledWarNotice{text: message}) }
+func (w *World) enqueueWarNotice(n scheduledWarNotice) {
+	if !n.valid(w, w.now()) {
+		return
+	}
+	message := n.text
 	// Native MessagePanel holds 95 bytes and replaces the previous four-second
 	// notice. Queue the four city results so they do not overwrite one another.
 	log.Printf("guild wars: %s", message)
@@ -73,7 +79,8 @@ func (w *World) warNotice(message string) {
 		// replaces the panel or a burst fills its bounded presentation queue.
 		w.broadcast(func() []byte { return wire.MessageWhisper(0, "[WAR]", part, 7) })
 		if len(w.warNotices) < 64 {
-			w.warNotices = append(w.warNotices, part)
+			n.text = part
+			w.warNotices = append(w.warNotices, n)
 		}
 	}
 }
@@ -98,11 +105,17 @@ func (w *World) flushWarNotices(now time.Time) {
 	if len(w.warNotices) == 0 || now.Before(w.warNoticeNext) {
 		return
 	}
-	message := w.warNotices[0]
-	w.warNotices[0] = ""
+	for len(w.warNotices) > 0 && !w.warNotices[0].valid(w, now) {
+		w.warNotices = w.warNotices[1:]
+	}
+	if len(w.warNotices) == 0 {
+		return
+	}
+	message := w.warNotices[0].text
+	w.warNotices[0] = scheduledWarNotice{}
 	w.warNotices = w.warNotices[1:]
 	w.warNoticeNext = now.Add(5 * time.Second)
-	w.broadcast(func() []byte { return wire.MessagePanel(w.tr(message)) })
+	w.broadcastPanel(message)
 }
 
 func (w *World) warGuildName(id uint16) string {
@@ -122,8 +135,12 @@ func (w *World) warCountdown(now, deadline time.Time, mask *uint16, bit uint16, 
 	if minutes > 1 && remaining <= time.Minute {
 		return nil
 	}
+	tower := mask == &w.guilds.Wars.Tower.Notices
+	until := deadline
+	if minutes > 1 {
+		until = deadline.Add(-time.Minute)
+	}
 	if w.criticalWrites != nil {
-		tower := mask == &w.guilds.Wars.Tower.Notices
 		if !tower && mask != &w.guilds.Wars.Cities.Notices {
 			return errCriticalPersistenceIdentity
 		}
@@ -134,12 +151,12 @@ func (w *World) warCountdown(now, deadline time.Time, mask *uint16, bit uint16, 
 				guilds.Wars.Cities.Notices |= bit
 			}
 			return nil
-		}, func() { w.warNotice(message) })
+		}, func() { w.timedWarNotice(message, tower, until) })
 	}
 	if err := w.warCommit(func() error { *mask |= bit; return nil }); err != nil {
 		return err
 	}
-	w.warNotice(message)
+	w.timedWarNotice(message, tower, until)
 	return nil
 }
 
@@ -157,6 +174,7 @@ func (w *World) serverLocation() (*time.Location, error) {
 }
 
 func (w *World) tickGuildWars(now time.Time) {
+	w.captureWarCutoffs(now)
 	if !w.warConfig.Enabled || w.guilds == nil || w.criticalGuildReserved() || now.Before(w.warNextTick) {
 		return
 	}
@@ -267,10 +285,11 @@ func (w *World) publishTowerStart() {
 	s := &w.guilds.Wars.Tower
 	w.ejectTowerOpponents(w.guilds.TowerKingdom())
 	minutes := s.EndsAt.Sub(towerBattleStart(s)) / time.Minute
-	w.warNotice(fmt.Sprintf("Tower war started! Use /tower in Erion. It lasts %d minutes.", minutes))
+	w.timedWarNotice(fmt.Sprintf("Tower war started! Use /tower in Erion. It lasts %d minutes.", minutes), true, s.EndsAt)
 }
 
 func (w *World) tickTowerWar(now time.Time) error {
+	w.captureWarCutoffs(now)
 	if w.criticalWrites != nil {
 		return w.tickCriticalTowerWar(now)
 	}
@@ -430,6 +449,7 @@ func (w *World) cancelCityWar() error {
 	err := w.warCommit(w.guilds.CancelCityBids)
 	if err == nil {
 		w.cityWarRunning = false
+		w.cityAdmission = cityOpening{}
 		for p := range w.cityFighters {
 			p.Session.Send(wire.WarInfo())
 		}
@@ -441,12 +461,13 @@ func (w *World) cancelCityWar() error {
 }
 
 func (w *World) tickCityWar(now time.Time) error {
+	w.captureWarCutoffs(now)
 	if w.criticalWrites != nil {
 		return w.tickCriticalCityWar(now)
 	}
 	c := &w.guilds.Wars.Cities
 	if c.Day != "" && c.Phase != "finished" && !now.Before(c.StartsAt.Add(31*time.Minute)) {
-		if !w.cityWarRunning {
+		if !w.cityOpened() {
 			return w.cancelCityWar()
 		}
 		if err := w.finishCityWar(); err != nil {
@@ -504,7 +525,7 @@ func (w *World) tickCityWar(now time.Time) error {
 		if err := w.warCommit(func() error { c.Notices |= 4; return nil }); err != nil {
 			return err
 		}
-		w.warNotice("City war started! Summons at +3 minutes; combat at +6; result at +31.")
+		w.timedWarNotice("City war started! Summons at +3 minutes; combat at +6; result at +31.", false, w.guilds.Wars.Cities.StartsAt.Add(3*time.Minute))
 	}
 	if c.Phase == "waiting" && !now.Before(c.StartsAt.Add(3*time.Minute)) {
 		// Do not summon late arrivals into a shortened battle after downtime.
@@ -518,15 +539,22 @@ func (w *World) tickCityWar(now time.Time) error {
 		}); err != nil {
 			return err
 		}
+		if !w.now().Before(w.guilds.Wars.Cities.StartsAt.Add(6 * time.Minute)) {
+			return nil
+		}
 		w.cityWarRunning = true
+		w.cityAdmission = cityOpening{}
 		w.summonCityFighters()
-		w.warNotice("Guilds summoned! 3 minutes of preparation; combat still locked.")
+		w.timedWarNotice("Guilds summoned! 3 minutes of preparation; combat still locked.", false, w.guilds.Wars.Cities.StartsAt.Add(6*time.Minute))
 	}
 	if c.Phase == "preparing" && !now.Before(c.StartsAt.Add(6*time.Minute)) {
 		if err := w.warCommit(func() error { c.Phase = "battle"; return nil }); err != nil {
 			return err
 		}
-		w.warNotice("Combat open in the four cities! Duration: 25 minutes; a tie favors the defender.")
+		if !w.ackCityOpening(w.now()) {
+			return nil
+		}
+		w.timedWarNotice("Combat open in the four cities! Duration: 25 minutes; a tie favors the defender.", false, w.guilds.Wars.Cities.StartsAt.Add(31*time.Minute))
 		for p, f := range w.cityFighters {
 			t := c.Territories[f.city]
 			enemy := t.Challenger
@@ -539,17 +567,43 @@ func (w *World) tickCityWar(now time.Time) error {
 	return nil
 }
 
-func (w *World) summonCityFighters() {
-	w.cityFighters = make(map[*Player]cityFighter)
-	players := make([]*Player, 0, len(w.players))
+type cityCandidate struct {
+	player *Player
+	guild  uint16
+	name   string
+}
+
+func (w *World) cityCandidates() [len(cityWarZones)][]cityCandidate {
+	var teams [len(cityWarZones)][]cityCandidate
 	for _, p := range w.players {
-		if validPlayerMobParticipant(p) && w.channelWarEligible(p) && p.GhostShop == nil && w.gameplaySpaceForPlayer(p) == "" {
-			players = append(players, p)
+		if p == nil || p.GhostShop != nil {
+			continue
+		}
+		for city, zone := range cityWarZones {
+			t := &w.guilds.Wars.Cities.Territories[city]
+			if t.Challenger == 0 || !zone.city.contains(p.X, p.Y) {
+				continue
+			}
+			// City rectangles do not intersect. Resolve only this city's occupants.
+			if validPlayerMobParticipant(p) && w.gameplaySpaceForPlayer(p) == "" && (city != 2 || warMortal(p.Char)) {
+				if guild := w.warGuildOf(p); guild != nil && (guild.ID == t.Owner || guild.ID == t.Challenger) {
+					teams[city] = append(teams[city], cityCandidate{p, guild.ID, strings.ToLower(p.Char.Name)})
+				}
+			}
+			break
 		}
 	}
-	sort.Slice(players, func(i, j int) bool {
-		return strings.ToLower(players[i].Char.Name) < strings.ToLower(players[j].Char.Name)
-	})
+	for _, team := range teams {
+		if len(team) > 1 {
+			sort.Slice(team, func(i, j int) bool { return team[i].name < team[j].name })
+		}
+	}
+	return teams
+}
+
+func (w *World) summonCityFighters() {
+	w.cityFighters = make(map[*Player]cityFighter)
+	teams := w.cityCandidates()
 	for city, z := range cityWarZones {
 		t := w.guilds.Wars.Cities.Territories[city]
 		if t.Challenger == 0 {
@@ -557,20 +611,19 @@ func (w *World) summonCityFighters() {
 		}
 		counts := map[uint16]int{}
 		day := w.guilds.Wars.Cities.Day
-		for _, p := range players {
-			g, _ := w.guildOf(p.Char)
-			if g == nil || g.ID != t.Owner && g.ID != t.Challenger || counts[g.ID] >= 26 || !z.city.contains(p.X, p.Y) ||
-				city == 2 && !warMortal(p.Char) {
+		for _, candidate := range teams[city] {
+			p, guildID := candidate.player, candidate.guild
+			if counts[guildID] >= 26 {
 				continue
 			}
 			x, y := z.defendX, z.defendY
-			if g.ID == t.Challenger {
+			if guildID == t.Challenger {
 				x, y = z.attackX, z.attackY
 			}
 			if w.criticalWrites == nil {
 				w.cancelTrade(p, "city war")
 			}
-			fighter := cityFighter{city: city, guild: g.ID}
+			fighter := cityFighter{city: city, guild: guildID}
 			if w.requestPlayerTeleport(p, x, y, func() {
 				// A calendar transition may end the war while SQL is in flight.
 				// The next arena cleanup ejects late arrivals, never enrolls them.
@@ -580,7 +633,7 @@ func (w *World) summonCityFighters() {
 					w.cityFighters[p] = fighter
 				}
 			}, nil) {
-				counts[g.ID]++
+				counts[guildID]++
 			}
 		}
 	}
@@ -600,25 +653,17 @@ func (w *World) cityFighterValid(p *Player, f cityFighter) bool {
 
 func (w *World) finishCityWar() error {
 	if w.criticalGuildReserved() {
-		return errCriticalPersistenceBusy
+		return guildConflict.busy()
 	}
 	if w.guilds.Wars.Cities.Phase == "finished" {
 		return nil
 	}
+	if !w.cityOpened() {
+		return w.cancelCityWar()
+	}
+	w.captureWarCutoffs(w.now())
 	if w.cityWarScores[0] == nil {
-		for i := range w.cityWarScores {
-			w.cityWarScores[i] = make(map[uint16]uint64)
-		}
-		for p, f := range w.cityFighters {
-			if !w.cityFighterValid(p, f) {
-				continue
-			}
-			score := uint64(playerLevel(p.Char))
-			if !warMortal(p.Char) {
-				score += 399
-			}
-			w.cityWarScores[f.city][f.guild] += score
-		}
+		return nil
 	}
 	scores := w.cityWarScores
 	previous := w.guilds.Wars.Cities.Territories
@@ -627,6 +672,7 @@ func (w *World) finishCityWar() error {
 	}
 	publish := func() {
 		w.cityWarRunning = false
+		w.cityAdmission = cityOpening{}
 		for p := range w.cityFighters {
 			p.Session.Send(wire.WarInfo())
 		}
@@ -697,7 +743,7 @@ func (w *World) guildWarPvP(a, b *Player) (allowed, handled bool) {
 			fa, oka := w.cityFighters[a]
 			fb, okb := w.cityFighters[b]
 			c := w.guilds.Wars.Cities
-			active := c.Phase == "battle" && !w.now().Before(c.StartsAt.Add(6*time.Minute)) && w.now().Before(c.StartsAt.Add(31*time.Minute))
+			active := w.cityOpened() && !w.now().Before(c.StartsAt.Add(6*time.Minute)) && w.now().Before(c.StartsAt.Add(31*time.Minute))
 			return active && oka && okb && fa.city == i && fb.city == i && fa.guild != fb.guild &&
 				w.cityFighterValid(a, fa) && w.cityFighterValid(b, fb), true
 		}
@@ -713,25 +759,32 @@ func (w *World) guildWarPvP(a, b *Player) (allowed, handled bool) {
 	return false, false
 }
 
+var (
+	errCityBidInvalid  = errors.New("invalid city challenge")
+	errCityBidSaturday = errors.New("registration is only open on Saturday")
+	errCityBidKingdom  = errors.New("city wars require a guild of kingdom 7 or 8")
+	errCityBidLocation = errors.New("leader must be a citizen of this channel and inside the challenged city")
+)
+
 func (w *World) registerCityWar(p *Player, city int, bid uint32, publications ...func()) error {
 	if !w.warConfig.Enabled || w.guilds == nil || !validPlayerMobParticipant(p) || city < 0 || city >= len(cityWarZones) {
-		return fmt.Errorf("invalid city challenge")
+		return errCityBidInvalid
 	}
 	now := w.now()
 	w.tickGuildWars(now)
 	local := w.cityWarLocal(now)
 	if local.Weekday() != time.Saturday || w.guilds.Wars.Cities.Phase != "registration" {
-		return fmt.Errorf("registration is only open on Saturday")
+		return errCityBidSaturday
 	}
 	g, err := w.requireGuildLeader(p.Char)
 	if err != nil {
 		return err
 	}
 	if g.Kingdom != 7 && g.Kingdom != 8 {
-		return fmt.Errorf("city wars require a guild of kingdom 7 or 8")
+		return errCityBidKingdom
 	}
 	if !w.channelWarEligible(p) || p.Char.Citizenship != w.channel || !cityWarZones[city].city.contains(p.X, p.Y) || w.gameplaySpaceForPlayer(p) != "" {
-		return fmt.Errorf("leader must be a citizen of this channel and inside the challenged city")
+		return errCityBidLocation
 	}
 	publish := func() {
 		for _, publication := range publications {
@@ -755,15 +808,45 @@ func (w *World) registerCityWar(p *Player, city int, bid uint32, publications ..
 	return nil
 }
 
+func cityBidMessage(err error) string {
+	switch {
+	case errors.Is(err, model.ErrCityBidClosed):
+		return "_WG_CityBid_Closed"
+	case errors.Is(err, model.ErrCityBidOwn):
+		return "_WG_CityBid_Own"
+	case errors.Is(err, model.ErrCityBidLegacy):
+		return "_WG_CityBid_Legacy"
+	case errors.Is(err, model.ErrCityBidLower):
+		return "_WG_CityBid_Lower"
+	case errors.Is(err, model.ErrCityBidFame):
+		return "_WG_CityBid_Fame"
+	case errors.Is(err, errCityBidInvalid):
+		return "_WG_CityBid_Invalid"
+	case errors.Is(err, errCityBidSaturday):
+		return "_WG_CityBid_Saturday"
+	case errors.Is(err, errCityBidKingdom):
+		return "_WG_CityBid_Kingdom"
+	case errors.Is(err, errCityBidLocation):
+		return "_WG_CityBid_Location"
+	case errors.Is(err, errGuildMissing):
+		return "_WG_Do_Not_Belong_Guild"
+	case errors.Is(err, errGuildNotLeader):
+		return "_WG_CityBid_Leader"
+	default:
+		return "_WG_City_War_Application_Could_Not_Saved"
+	}
+}
+
 func (w *World) guildWarCommand(p *Player, command, arg string) {
 	if p == nil || p.Session == nil || p.Char == nil {
 		return
 	}
-	send := func(s string) {
-		for _, part := range splitWarNotice(w.tr(s)) {
+	sendLocalized := func(s string) {
+		for _, part := range splitWarNotice(s) {
 			p.Session.Send(wire.MessageWhisper(0, "[WAR]", part, 7))
 		}
 	}
+	send := func(s string) { sendLocalized(w.trFor(p, s)) }
 	if w.guilds == nil {
 		send("Guild registry unavailable.")
 		return
@@ -799,9 +882,9 @@ func (w *World) guildWarCommand(p *Player, command, arg string) {
 				return
 			}
 			if err := w.registerCityWar(p, city-1, uint32(bid), func() {
-				send(fmt.Sprintf("City %d bid saved: %d guild fame. Highest total challenges; ties retain the leader.", city, bid))
+				sendLocalized(w.msgFor(p, "_WG_City_Bid_Saved_Guild_Fame_Highest", city, bid))
 			}); err != nil {
-				send(err.Error())
+				sendLocalized(w.msgFor(p, cityBidMessage(err)))
 				return
 			}
 			return

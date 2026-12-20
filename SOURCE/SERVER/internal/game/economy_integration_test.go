@@ -202,12 +202,22 @@ func TestPlayerTradeInviteOffersAndAtomicCommit(t *testing.T) {
 	if st.batchSaves != 1 {
 		t.Fatalf("trade nao persistiu em lote: %d", st.batchSaves)
 	}
-	if got := a.Session.QueuedPacketsForTest(); got != aPacketsBeforeCommit+3 {
-		t.Fatalf("confirmacao/commit publicou %d pacotes para A, quer Trade+UpdateCarry+CloseTrade", got-aPacketsBeforeCommit)
-	}
-	if got := b.Session.QueuedPacketsForTest(); got != bPacketsBeforeCommit+3 {
-		// B first receives its own CNFTradeCheck, then the atomic commit packets.
-		t.Fatalf("confirmacao/commit publicou %d pacotes para B, quer CNFTradeCheck+UpdateCarry+CloseTrade", got-bPacketsBeforeCommit)
+	for _, commit := range []struct {
+		player *Player
+		queued int
+		first  uint16
+	}{{a, aPacketsBeforeCommit, wire.OpTradeState}, {b, bPacketsBeforeCommit, wire.OpCNFTradeCheck}} {
+		for range commit.queued {
+			nextPacket(t, commit.player)
+		}
+		for _, want := range []uint16{commit.first, wire.OpTradeState, wire.OpUpdateCarry, wire.OpCloseTrade} {
+			if got := wire.ParseHeader(nextPacket(t, commit.player)).Type; got != want {
+				t.Fatalf("commit for player %d sent opcode %x, want %x", commit.player.ID, got, want)
+			}
+		}
+		if commit.player.Session.QueuedPacketsForTest() != 0 {
+			t.Fatal("trade sent extra packets after commit")
+		}
 	}
 }
 
@@ -237,17 +247,20 @@ func TestPlayerTradeRollbackCancelsBothSides(t *testing.T) {
 	}
 }
 
-func TestCloseTradeClearsGhostBrowsingAndBothTradeSides(t *testing.T) {
+func TestTradeEndAndShopLeaveClearTheirOwnState(t *testing.T) {
 	a, _ := networkedTestPlayer(1, "TraderA", 2100, 2100)
 	b, _ := networkedTestPlayer(2, "TraderB", 2101, 2100)
 	w, _ := economyWorld(a, b)
-	a.Trade = &TradeState{OpponentID: b.ID}
-	b.Trade = &TradeState{OpponentID: a.ID}
-	a.BrowsingGhostShopID = 25001
+	a.Trade = &TradeState{OpponentID: b.ID, id: 51}
+	b.Trade = &TradeState{OpponentID: a.ID, id: 51}
+	a.BrowsingGhostShopID, a.browseSerial = 25001, 52
 
-	w.onCloseTrade(a.Session)
-	if a.Trade != nil || b.Trade != nil || a.BrowsingGhostShopID != 0 {
-		t.Fatal("fechamento nao limpou trade bilateral/navegacao de loja")
+	w.onTradeDecision(a.Session, final3Decision(b.ID, tradeEnd, 51))
+	if a.Trade != nil || b.Trade != nil || a.BrowsingGhostShopID != 25001 {
+		t.Fatal("trade end did not close both trade sides and preserve the shop browse")
 	}
-	w.onCloseTrade(nil)
+	w.onShopControl(a.Session, shopControl(shopLeave, 25001, 52))
+	if a.BrowsingGhostShopID != 0 || a.browseSerial != 0 {
+		t.Fatal("shop leave did not clear the matching browse")
+	}
 }

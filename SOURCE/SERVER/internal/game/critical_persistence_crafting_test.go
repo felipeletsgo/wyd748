@@ -201,6 +201,7 @@ func TestCriticalTinyRetainsReciprocalTradeUntilAtomicCommit(t *testing.T) {
 		t.Run(fmt.Sprint(success), func(t *testing.T) {
 			w, p, fallback, backend, queue, req, rng, release := criticalTinyFixture(t, true, success)
 			peer := criticalTinyTradePeer(t, w, p)
+			p.Trade.id, peer.Trade.id = 800, 800
 			before, peerBefore := accountStateSnapshot(p.Account), accountStateSnapshot(peer.Account)
 			trade, peerTrade, offer, peerOffer := p.Trade, peer.Trade, *p.Trade, *peer.Trade
 			want, positions, roll, code := criticalTinyExpected(before, p.CharSlot, req, success)
@@ -218,7 +219,7 @@ func TestCriticalTinyRetainsReciprocalTradeUntilAtomicCommit(t *testing.T) {
 				}
 				w.cancelTrade(p, "test competing cancellation")
 				w.tickTrades(w.now().Add(time.Hour))
-				w.handle(command{s: peer.Session, pkt: criticalTradeRequest(peer, p, 0, true)})
+				l8TradeUpdate(w, peer, p, false, true)
 				w.onCombineTiny(p.Session, request)
 				if p.Trade != trade || peer.Trade != peerTrade || *trade != offer || *peerTrade != peerOffer ||
 					!reflect.DeepEqual(accountStateSnapshot(p.Account), before) || !reflect.DeepEqual(accountStateSnapshot(peer.Account), peerBefore) ||
@@ -228,9 +229,17 @@ func TestCriticalTinyRetainsReciprocalTradeUntilAtomicCommit(t *testing.T) {
 				}
 			}
 			w.processCriticalCompletions(1)
+			w.resumeCriticalDeferredCommands(2)
 			if p.Trade != nil || peer.Trade != nil || w.shuttingDown || len(queue.pending) != 0 ||
 				!reflect.DeepEqual(accountStateSnapshot(p.Account), want) || !reflect.DeepEqual(accountStateSnapshot(peer.Account), peerBefore) {
 				t.Fatal("Tiny acknowledgement lost economic state or failed to cancel the unchanged reciprocal trade")
+			}
+			for _, pair := range [][2]*Player{{p, peer}, {peer, p}} {
+				end := wire.Build(wire.OpTradeState, wire.SceneField, 772)
+				binary.LittleEndian.PutUint16(end[154:], pair[1].ID)
+				end[156], end[157] = 1, tradeEnd
+				binary.LittleEndian.PutUint64(end[160:], offer.id)
+				assertCriticalPickupPacket(t, pair[0], end)
 			}
 			assertCriticalTinyPublication(t, p, positions, roll, code, true)
 			assertCriticalPickupPacket(t, peer, wire.CloseTrade(peer.ID))

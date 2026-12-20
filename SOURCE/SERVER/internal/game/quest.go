@@ -132,7 +132,7 @@ func (w *World) questForNPC(def *model.NPCDef) *model.QuestDef {
 // whether to open the "are you sure?" window from the NPC type and face mesh
 // (TMFieldScene: type 11 + face 58, plus types 10/13/14/15). Captured result:
 //
-//   - NPC without that trigger (e.g. Kibita, face 16): the click sends ClickOk=0.
+//   - Direct clicks send ClickOk=0. See DOCS/wire-opcode-catalog.md#kibita-quest.
 //   - NPC with the trigger (e.g. Gravedigger, face 58): the first click sends
 //     no packet and only opens the window. "Yes" sends ClickOk=1.
 //
@@ -176,10 +176,16 @@ func (w *World) questRequirementsMet(p *Player, quest *model.QuestDef) (string, 
 		return "Available only to Mortal characters.", false
 	}
 	if req.MinLevel != 0 && level < req.MinLevel {
-		return fmt.Sprintf("You must be level %d.", req.MinLevel), false
+		return fmt.Sprintf("You must be level %d.", uint64(req.MinLevel)+1), false
 	}
 	if req.MaxLevel != 0 && level > req.MaxLevel {
-		return fmt.Sprintf("Available only up to level %d.", req.MaxLevel), false
+		return fmt.Sprintf("Available only up to level %d.", uint64(req.MaxLevel)+1), false
+	}
+	switch model.NormalizeQuestNPC(quest.NPC) {
+	case "treinador_i", "treinador_ii", "treinador_iii":
+		if !newbieZoneEligible(ch) {
+			return newbieZoneMessage, false
+		}
 	}
 	if req.AfterQuest != 0 && !questCompleted(ch, req.AfterQuest) {
 		return "You cannot take this quest yet.", false
@@ -303,6 +309,7 @@ func (w *World) executeQuest(s *net.Session, p *Player, m *Mob, quest *model.Que
 	}
 
 	// Rollback snapshot: persistence precedes the client confirmation.
+	beforeVitals := currentPartyVitals(p)
 	images := criticalPreimages(p)
 	previousChar := cloneCharacterState(p.Char)
 	previousX, previousY := p.X, p.Y
@@ -316,7 +323,7 @@ func (w *World) executeQuest(s *net.Session, p *Player, m *Mob, quest *model.Que
 	if target := quest.Rewards.Teleport; target != nil {
 		var ok bool
 		teleportX, teleportY, ok = w.resolvePlayerTeleportDestination(p, target.X, target.Y)
-		if !ok {
+		if !ok || w.positionOccupiedExcept(teleportX, teleportY, nil, p) {
 			s.Send(wire.MessagePanel(w.msg("_WG_Quest_Destination_Unavailable")))
 			log.Printf("[#%d] QUEST %d rejected: teleport destination unavailable", s.ID, quest.ID)
 			return
@@ -409,13 +416,9 @@ func (w *World) executeQuest(s *net.Session, p *Player, m *Mob, quest *model.Que
 	}
 	publish := func() {
 		w.recalcPlayer(p.Char)
+		w.publishPartyChange(p, beforeVitals)
 		if teleporting {
-			// The position participated in the quest commit. Only the
-			// region change remains to publish; no second save can fail.
 			x, y := teleportX, teleportY
-			if rx, ry, ok := w.resolvePlayerTeleportDestination(p, x, y); ok {
-				x, y = rx, ry
-			}
 			p.X, p.Y = x, y
 			p.Char.X, p.Char.Y = x, y
 			// The NPC entry is the only legitimate way into a quest zone.
@@ -446,7 +449,7 @@ func (w *World) executeQuest(s *net.Session, p *Player, m *Mob, quest *model.Que
 		if leveledUp || quest.Rewards.Citizenship {
 			w.syncPlayerChaos(p)
 		}
-		if teleporting {
+		if teleporting && w.criticalWrites == nil {
 			w.publishPlayerTeleport(p)
 		}
 		if !s.IsClosed() {
@@ -459,6 +462,26 @@ func (w *World) executeQuest(s *net.Session, p *Player, m *Mob, quest *model.Que
 			if !s.IsClosed() {
 				s.Send(wire.MessagePanel(w.msg("_WG_Save_Failed_Quest_Was_Not_Completed")))
 			}
+		}
+		if teleporting {
+			proposed := accountStateSnapshot(p.Account)
+			state := buildCharState(p, w.now())
+			rollback()
+			if p.Char.UID == "" || !w.criticalStoreHasSidecars() {
+				failed()
+				return
+			}
+			exact := func(x, y uint16) bool { return x == teleportX && y == teleportY }
+			install := func(ch *model.Char) {
+				*p.Char = cloneCharacterState(ch)
+				w.recalcPlayer(p.Char)
+			}
+			if err := w.queueTeleportMutation(p, proposed, teleportX, teleportY, "quest", nil, publish, failed, false,
+				&criticalCharacterState{uid: p.Char.UID, state: state}, true, exact, install); err != nil {
+				log.Printf("[#%d] quest %d travel rejected: %v", s.ID, quest.ID, err)
+				failed()
+			}
+			return
 		}
 		if err := w.queueCriticalLiveMutation("quest", images, publish,
 			criticalLiveMutationOptions{sidecar: true, reject: failed}); err != nil {
@@ -523,13 +546,20 @@ func (w *World) refineQuestReward(ch *model.Char, r *model.QuestRefine) bool {
 		return false
 	}
 	refinar := func(slot int) bool {
+		if slot < 1 || slot >= model.MaxEquipSlots {
+			return false
+		}
 		item := &ch.Equip[slot]
 		if item.Index == 0 {
 			return false
 		}
 		def := w.items[item.Index]
+		def.Index = item.Index
 		if refinementLocked(def) || itemAbility(*item, def, "EF_NOSANC") != 0 {
 			return false
+		}
+		if itemSanc(*item) >= r.Sanc {
+			return true
 		}
 		return setItemSanc(item, r.Sanc)
 	}
@@ -537,7 +567,7 @@ func (w *World) refineQuestReward(ch *model.Char, r *model.QuestRefine) bool {
 		return refinar(r.Slot)
 	}
 	algum := false
-	for slot := 0; slot < model.MaxEquipSlots; slot++ {
+	for slot := 1; slot < model.MaxEquipSlots; slot++ {
 		if refinar(slot) {
 			algum = true
 		}

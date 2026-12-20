@@ -15,6 +15,19 @@ import (
 const guildExportLock int64 = 0x5759444755494c44
 const guildExportReconcileInterval = 10 * time.Second
 
+// RefreshGuildExport queues the committed registry for standalone startup.
+func (s *PostgresStore) RefreshGuildExport() error {
+	if s.guildsTxtPath == "" {
+		return nil
+	}
+	registry, err := s.LoadGuilds()
+	if err != nil {
+		return err
+	}
+	s.scheduleGuildExport(registry)
+	return nil
+}
+
 // EnableSharedGuildExports switches the process to exporting committed rows.
 // Configure it before the game starts accepting writes.
 func (s *PostgresStore) EnableSharedGuildExports() {

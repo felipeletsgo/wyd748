@@ -263,5 +263,42 @@ func TestLoadProbeArrivalWithDefaultQueue(t *testing.T) {
 		total += n
 		t.Logf("crowd=%d block_mobs=%d queue=256 ticks_to_complete=%d peak_queued=%d arrival_packets=%d closed=%t visible=%d",
 			crowd, block.count, ticks, peak, total, arrival.Session.IsClosed(), len(arrival.Visible))
+		if err := arrivalProbeError(w, arrival); err != nil {
+			t.Errorf("crowd=%d ticks=%d: %v", crowd, ticks, err)
+		}
 	}
+}
+
+// Check the world registries independently of the scene's spatial query.
+func arrivalProbeError(w *World, p *Player) error {
+	if p.Session.IsClosed() || !p.InWorld || w.playersByID[p.ID] != p || w.players[p.Session] != p {
+		return fmt.Errorf("arrival %d lost its session", p.ID)
+	}
+	if p.sceneIncomplete || len(p.sceneRepairs) > 0 {
+		return fmt.Errorf("arrival %d has unfinished scene work", p.ID)
+	}
+	for _, other := range w.playersByID {
+		if other == nil || other == p || !other.InWorld || other.Char == nil || !inView(p.X, p.Y, other.X, other.Y) || !w.playersVisibleTogether(p, other) {
+			continue
+		}
+		if other.Session.IsClosed() || !p.hasVisible(other.ID) || !other.hasVisible(p.ID) {
+			return fmt.Errorf("incomplete peer pair %d/%d", p.ID, other.ID)
+		}
+	}
+	for _, m := range w.mobsByID {
+		if m != nil && !m.Dead && inView(p.X, p.Y, m.X, m.Y) && w.mobVisibleToPlayer(p, m) && !p.hasVisible(m.ID) {
+			return fmt.Errorf("missing mob %d", m.ID)
+		}
+	}
+	for _, shop := range w.ghostShops {
+		if w.ghostShopVisibleToPlayer(p, shop) && inView(p.X, p.Y, shop.X, shop.Y) && !p.hasVisible(shop.ID) {
+			return fmt.Errorf("missing shop %d", shop.ID)
+		}
+	}
+	for _, drop := range w.groundItems {
+		if drop != nil && inView(p.X, p.Y, drop.X, drop.Y) && w.groundItemVisibleToPlayer(p, drop) && !p.hasVisible(drop.ID) {
+			return fmt.Errorf("missing drop %d", drop.ID)
+		}
+	}
+	return nil
 }

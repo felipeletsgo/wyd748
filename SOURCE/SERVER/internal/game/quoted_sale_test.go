@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"wydgo/internal/model"
-	"wydgo/internal/store"
 	"wydgo/internal/wire"
 )
 
@@ -30,7 +29,7 @@ func TestBargainSaleSettlesItemGoldAndManaTogether(t *testing.T) {
 			w, p, _, _, backend, queue, release := criticalShopFixture(t, "sale")
 			switch name {
 			case "rejected":
-				backend.failure = store.RejectUnsentWrite("fixture rejection")
+				backend.failure = criticalCertifiedRejection(t)
 			case "unknown":
 				backend.failure = errors.New("lost acknowledgement")
 			}
@@ -88,7 +87,7 @@ func TestRetiredExtractionDoesNotConsumeItems(t *testing.T) {
 	p.Char.LearnedSkill = 1 << (83 - 72)
 	w.items[120] = model.ItemDef{Index: 120, Pos: 2}
 	p.Char.Inv[5] = model.Item{Index: 120}
-	p.Char.Inv[6] = model.Item{Index: extracaoCatalyst}
+	p.Char.Inv[6] = model.Item{Index: 1774}
 	before := p.Char.Inv
 	packet := inboundPacket(wire.OpCombineExtracao, 20)
 	binary.LittleEndian.PutUint32(packet[16:], 5)
@@ -107,7 +106,7 @@ func TestQuotedSaleWaitsForDurableAcknowledgement(t *testing.T) {
 			trade, peerTrade := p.Trade, peer.Trade
 			offer, peerOffer := *trade, *peerTrade
 			if rejected {
-				backend.failure = store.RejectUnsentWrite("fixture did not call a durable adapter")
+				backend.failure = criticalCertifiedRejection(t)
 			}
 			before := accountStateSnapshot(p.Account)
 			packet := quotedSalePacket(p, 5, 250, p.Char.Inv[5])

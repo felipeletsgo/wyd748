@@ -12,6 +12,7 @@
       <div class="event-actions"><button id="notice-submit" class="button primary" type="submit" disabled>Send / schedule notice</button><button id="notice-retry" class="button subtle" type="button" hidden>Check / retry the same notice</button></div>
     </form>
     <p id="notice-message-status" class="form-message" role="status" aria-live="polite"></p>
+    <p id="notice-schedule-status" class="muted" role="status" aria-live="polite"></p>
     <div class="table-scroll"><table><thead><tr><th>NEXT DELIVERY</th><th>MESSAGE</th><th>REMAINING</th><th>STAFF</th><th>ACTION</th></tr></thead><tbody id="notice-rows"><tr><td colspan="5" class="empty">Schedule not queried.</td></tr></tbody></table></div>
     <form id="player-message-form">
       <fieldset id="player-message-settings" disabled>
@@ -19,7 +20,7 @@
         <p id="player-message-target">Select “Message” from the online player list.</p>
         <label for="player-message-text">Message</label><input id="player-message-text" maxlength="94" required placeholder="E.g. Please contact staff on Discord." />
       </fieldset>
-      <div class="event-actions"><button id="player-message-submit" class="button subtle" type="submit" disabled>Send message</button></div>
+      <div class="event-actions"><button id="player-message-submit" class="button subtle" type="submit" disabled>Send message</button><button id="player-message-reconcile" class="button subtle" type="button" hidden>Acknowledge audit check</button></div>
     </form>
     <p id="player-message-status" class="form-message" role="status" aria-live="polite"></p>
   </div>

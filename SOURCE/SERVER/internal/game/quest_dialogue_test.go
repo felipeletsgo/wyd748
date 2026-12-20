@@ -135,10 +135,14 @@ func TestRefinaSoOSlotPedido(t *testing.T) {
 func TestRefinaTodoEquipamentoComSlotNegativo(t *testing.T) {
 	w := &World{}
 	ch := charComEquip(0, 6, 9)
+	face := ch.Equip[0]
 	if !w.refineQuestReward(ch, &model.QuestRefine{Slot: -1, Sanc: 6}) {
 		t.Fatal("nao refinou nada")
 	}
-	for _, s := range []int{0, 6, 9} {
+	if ch.Equip[0] != face {
+		t.Fatal("quest refinement changed the character face")
+	}
+	for _, s := range []int{6, 9} {
 		if got := itemSanc(ch.Equip[s]); got != 6 {
 			t.Errorf("slot %d ficou +%d, quer +6", s, got)
 		}

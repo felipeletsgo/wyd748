@@ -62,12 +62,16 @@ func TestKefraDefeatProposalCoversEligibilityAndDetachedFame(t *testing.T) {
 				}
 			}
 
-			plan, proposal, guild := world.kefraDefeatProposal(test.plans)
+			plan, guildPlan, guild := world.kefraDefeatProposal(test.plans)
 			if !test.wantPlan {
-				if plan != nil || proposal != nil || guild != 0 {
-					t.Fatalf("unexpected defeat proposal: plan=%p registry=%p guild=%d", plan, proposal, guild)
+				if plan != nil || guildPlan != nil || guild != 0 {
+					t.Fatalf("unexpected defeat proposal: plan=%p guildPlan=%p guild=%d", plan, guildPlan, guild)
 				}
 				return
+			}
+			var proposal *model.GuildRegistry
+			if guildPlan != nil {
+				proposal = guildPlan.proposed
 			}
 			if plan == nil || proposal == nil || guild != test.wantGuild || proposal == test.registry {
 				t.Fatalf("proposal identity or guild = plan %p registry %p guild %d", plan, proposal, guild)

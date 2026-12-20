@@ -23,13 +23,29 @@ static_assert(EF_VOLATILE == native_sale_quote::VolatileEffect,
 int WYD748_MerchantSalePrice(TMFieldScene* scene, const STRUCT_ITEM& item, unsigned int merchantID)
 {
     if (!scene || !g_pObjectManager || !WYD748_IsValidItemIndex(item.sIndex)) return 0;
-    const auto merchant = g_pObjectManager->GetHumanByID(merchantID);
-    const bool hellStore = scene->m_pHellgateStore && scene->m_pHellgateStore->IsVisible();
     const auto& character = g_pObjectManager->m_stMobData;
-    return server_sale_quote::Calculate(item.sIndex, g_pItemList[item.sIndex].nPrice,
+    int tax = 0;
+    auto policy = server_sale_quote::MerchantPolicy::Standard;
+    if (merchantID != 0)
+    {
+        merchant_price_policy::Entry bound{};
+        if (scene->m_merchantPricePolicies.Find(merchantID, bound))
+        {
+            tax = bound.TaxRate;
+            policy = bound.Policy == merchant_price_policy::PolicyHellGateDionys
+                ? server_sale_quote::MerchantPolicy::HellGateDionys
+                : server_sale_quote::MerchantPolicy::Standard;
+        }
+        else
+        {
+            const bool hellStore = scene->m_pHellgateStore && scene->m_pHellgateStore->IsVisible();
+            tax = hellStore ? 0 : g_pObjectManager->m_nTax;
+        }
+    }
+    const int unit = server_sale_quote::CalculateForPolicy(item.sIndex, g_pItemList[item.sIndex].nPrice,
         character.Class, character.LearnedSkill[0], character.CurrentScore.Mastery[2],
-        hellStore || !merchantID ? 0 : g_pObjectManager->m_nTax,
-        merchant && !strncmp(merchant->m_szName, "HG_Dionys", sizeof merchant->m_szName));
+        tax, policy);
+    return server_sale_quote::StackTotal(item, unit);
 }
 
 bool WYD748_BuildQuotedSale(TMFieldScene* scene, const STRUCT_ITEM& item,
@@ -38,6 +54,8 @@ bool WYD748_BuildQuotedSale(TMFieldScene* scene, const STRUCT_ITEM& item,
     if (!scene || !scene->m_pMyHuman || merchantID > 0xFFFF ||
         place != 1 || slot < 0 || slot >= MAX_VISIBLE_CARRY ||
         !WYD748_IsValidItemIndex(item.sIndex) || !item.sIndex) return false;
+    if (merchantID != 0 && !scene->m_merchantPricePolicies.Has(merchantID))
+        return false;
     packet = {};
     packet.Header.ID = static_cast<unsigned short>(scene->m_pMyHuman->m_dwID);
     packet.Header.Type = MSG_QuotedSale_Opcode;
@@ -45,7 +63,9 @@ bool WYD748_BuildQuotedSale(TMFieldScene* scene, const STRUCT_ITEM& item,
     packet.TargetID = static_cast<unsigned short>(merchantID);
     packet.MyType = 1;
     packet.MyPos = static_cast<unsigned short>(slot);
-    packet.ExpectedPrice = WYD748_MerchantSalePrice(scene, item, merchantID);
+    const int total = WYD748_MerchantSalePrice(scene, item, merchantID);
+    if (total < 0) return false;
+    packet.ExpectedPrice = total;
     static_assert(sizeof(STRUCT_ITEM) == sizeof packet.ExpectedItem, "Item fingerprint size");
     memcpy(packet.ExpectedItem, &item, sizeof packet.ExpectedItem);
     return true;
@@ -86,6 +106,20 @@ bool WYD748_IsValidItemIndex(const short itemIndex)
 	// ItemList.bin 7.48 contains exactly MAX_ITEMLIST rows.  Rejecting newer
 	// TMProject indices prevents shop/inventory code from reading past it.
 	return itemIndex >= 0 && itemIndex < MAX_ITEMLIST;
+}
+
+bool WYD748_CaptureSale(TMFieldScene* scene, char (&message)[128], const STRUCT_ITEM& item,
+    unsigned int merchantID, int place, int slot)
+{
+    MSG_QuotedSale quote{};
+    if (!WYD748_BuildQuotedSale(scene, item, merchantID, place, slot, quote)) return false;
+    const size_t used = strnlen_s(message, sizeof(message));
+    if (used + 2 >= sizeof(message)) return false;
+    message[used] = ' ';
+    if (_snprintf_s(message + used + 1, sizeof(message) - used - 1, _TRUNCATE,
+        g_pMessageStringTable[58], static_cast<int>(quote.ExpectedPrice)) < 0) return false;
+    scene->m_saleConfirmation = quote;
+    return true;
 }
 
 bool WYD748_FormatSellConfirmation(char (&message)[128], const SGridControlItem* item)

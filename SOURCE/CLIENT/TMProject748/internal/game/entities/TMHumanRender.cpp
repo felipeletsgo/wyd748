@@ -23,6 +23,8 @@
 
 int TMHuman::Render()
 {
+    if (m_waitingForGround)
+        return 0;
     // Only the bones reached by this frame's mount render can show their flames.
     if (m_nMountSkinMeshType == 38)
     {

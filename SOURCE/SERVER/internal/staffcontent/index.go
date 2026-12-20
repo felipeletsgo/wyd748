@@ -10,8 +10,13 @@
 package staffcontent
 
 import (
+	"crypto/rand"
+	"crypto/sha256"
 	"fmt"
+	"maps"
+	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -41,17 +46,23 @@ type DropRef struct {
 }
 
 type QuestRef struct {
-	ID   int    `json:"id"`
-	Name string `json:"name"`
-	Role string `json:"role"`
+	Alternatives []uint16 `json:"alternatives,omitempty"`
+	Counter      string   `json:"counter,omitempty"`
+	Quantity     uint32   `json:"quantity,omitempty"`
+	ID           int      `json:"id"`
+	Name         string   `json:"name"`
+	Role         string   `json:"role"`
 }
 
 type ItemRefs struct {
-	ID        uint16     `json:"id"`
-	Name      string     `json:"name"`
-	SoldBy    []SaleRef  `json:"soldBy"`
-	DroppedBy []DropRef  `json:"droppedBy"`
-	Quests    []QuestRef `json:"quests"`
+	Boot       []BootRef  `json:"boot"`
+	TaughtBy   []SaleRef  `json:"taughtBy,omitempty"`
+	AuthoredBy []SaleRef  `json:"authoredBy,omitempty"`
+	ID         uint16     `json:"id"`
+	Name       string     `json:"name"`
+	SoldBy     []SaleRef  `json:"soldBy"`
+	DroppedBy  []DropRef  `json:"droppedBy"`
+	Quests     []QuestRef `json:"quests"`
 }
 
 // SpawnRef is one NPCGener entry using the template. Role is "leader",
@@ -70,6 +81,9 @@ type SpawnRef struct {
 }
 
 type MobRefs struct {
+	Boot     []BootRef  `json:"boot"`
+	Lessons  []DropItem `json:"lessons,omitempty"`
+	Stock    []DropItem `json:"stock,omitempty"`
 	Name     string     `json:"name"`
 	Kind     string     `json:"kind"`
 	Level    uint32     `json:"level"`
@@ -102,6 +116,7 @@ type Issue struct {
 }
 
 type Index struct {
+	buildID string
 	BuiltAt time.Time
 	items   map[uint16]*ItemRefs
 	mobs    map[string]*MobRefs
@@ -110,9 +125,12 @@ type Index struct {
 }
 
 type nameEntry struct {
-	lower string
-	kind  string
-	key   string
+	SearchHit
+	label, alias string
+}
+
+func normalizeSearch(s string) string {
+	return strings.ToLower(strings.Join(strings.Fields(generName(s)), " "))
 }
 
 func itemName(catalog model.Catalog, id uint16) string {
@@ -130,11 +148,11 @@ func generName(s string) string { return strings.ReplaceAll(s, "_", " ") }
 // (game.World.ReservedGenerators); nil means none.
 func Build(npcs []model.NPCDef, geners []model.NPCGener, catalog model.Catalog, quests model.QuestFile,
 	zones model.QuestZoneFile, dropRates [model.MaxCarry]int, reserved map[int]string, now time.Time) *Index {
-	ix := &Index{BuiltAt: now.UTC(), items: map[uint16]*ItemRefs{}, mobs: map[string]*MobRefs{}, Issues: []Issue{}}
+	ix := &Index{buildID: rand.Text(), BuiltAt: now.UTC(), items: map[uint16]*ItemRefs{}, mobs: map[string]*MobRefs{}, Issues: []Issue{}}
 	item := func(id uint16) *ItemRefs {
 		refs := ix.items[id]
 		if refs == nil {
-			refs = &ItemRefs{ID: id, Name: itemName(catalog, id), SoldBy: []SaleRef{}, DroppedBy: []DropRef{}, Quests: []QuestRef{}}
+			refs = &ItemRefs{Boot: []BootRef{}, ID: id, Name: itemName(catalog, id), SoldBy: []SaleRef{}, DroppedBy: []DropRef{}, Quests: []QuestRef{}}
 			ix.items[id] = refs
 		}
 		return refs
@@ -151,7 +169,7 @@ func Build(npcs []model.NPCDef, geners []model.NPCGener, catalog model.Catalog, 
 		if npc.Tipo == model.TipoMonstro {
 			kind = "monster"
 		}
-		mob := &MobRefs{Name: npc.Name, Kind: kind, Gold: npc.Gold, Drops: []DropItem{}, Sells: []DropItem{}, Spawns: []SpawnRef{}, Merchant: len(npc.Vende) > 0}
+		mob := &MobRefs{Boot: []BootRef{}, Name: npc.Name, Kind: kind, Gold: npc.Gold, Drops: []DropItem{}, Sells: []DropItem{}, Spawns: []SpawnRef{}, Merchant: npc.StockService() == model.NormalStock}
 		if npc.Score != nil {
 			mob.Level = npc.Score.Level
 		}
@@ -176,22 +194,41 @@ func Build(npcs []model.NPCDef, geners []model.NPCGener, catalog model.Catalog, 
 			item(carried.Index).DroppedBy = append(item(carried.Index).DroppedBy,
 				DropRef{Mob: npc.Name, Slot: slot, OneIn: oneIn, Always: always, BaseOneIn: dropRates[slot], FixedPercent: percent})
 		}
-		for slot, sold := range npc.Vende {
-			if sold.Index == 0 {
+		service := npc.StockService()
+		for slot, stock := range npc.Vende {
+			if stock.Index == 0 {
 				continue
 			}
-			if _, known := catalog.Items[sold.Index]; !known {
-				ix.Issues = append(ix.Issues, Issue{"warning", "sale_unknown_item", npc.Name, fmt.Sprintf("sale slot %d holds unknown item %d", slot, sold.Index)})
+			if _, known := catalog.Items[stock.Index]; !known {
+				ix.Issues = append(ix.Issues, Issue{"warning", "sale_unknown_item", npc.Name, fmt.Sprintf("sale slot %d holds unknown item %d", slot, stock.Index)})
 				continue
 			}
-			mob.Sells = append(mob.Sells, DropItem{ItemID: sold.Index, Name: itemName(catalog, sold.Index), Slot: slot})
-			item(sold.Index).SoldBy = append(item(sold.Index).SoldBy, SaleRef{NPC: npc.Name, Slot: slot})
+			entry := DropItem{ItemID: stock.Index, Name: itemName(catalog, stock.Index), Slot: slot}
+			mob.Stock = append(mob.Stock, entry)
+			refs := item(stock.Index)
+			refs.AuthoredBy = append(refs.AuthoredBy, SaleRef{NPC: npc.Name, Slot: slot})
+			if service == model.SkillStock && slot < model.ShopDisplaySlots && stock.Index >= 5000 && stock.Index <= 5095 {
+				mob.Lessons = append(mob.Lessons, entry)
+				refs.TaughtBy = append(refs.TaughtBy, SaleRef{NPC: npc.Name, Slot: slot})
+			}
+		}
+		if service == model.NormalStock {
+			for slot, sold := range model.CompactShopStock(npc.Vende) {
+				if _, known := catalog.Items[sold.Index]; !known {
+					continue
+				}
+				mob.Sells = append(mob.Sells, DropItem{ItemID: sold.Index, Name: itemName(catalog, sold.Index), Slot: slot})
+				refs := item(sold.Index)
+				refs.SoldBy = append(refs.SoldBy, SaleRef{NPC: npc.Name, Slot: slot})
+			}
 		}
 		if _, duplicate := ix.mobs[npc.Name]; duplicate {
 			ix.Issues = append(ix.Issues, Issue{"warning", "duplicate_template", npc.Name, "two NPC templates share this name"})
+			ix.names = slices.DeleteFunc(ix.names, func(n nameEntry) bool { return n.Key == npc.Name })
 		}
 		ix.mobs[npc.Name] = mob
 		templates[npc.Name] = mob
+		ix.names = append(ix.names, nameEntry{SearchHit: SearchHit{Kind: "mob", Key: npc.Name, Name: npc.VisibleName()}, label: normalizeSearch(npc.VisibleName()), alias: normalizeSearch(npc.Name)})
 		templates[generName(npc.Name)] = mob
 	}
 	for _, g := range geners {
@@ -231,7 +268,30 @@ func Build(npcs []model.NPCDef, geners []model.NPCGener, catalog model.Catalog, 
 	if projected, err := webcatalog.ProjectQuests(quests, zones, catalogItems(catalog)); err != nil {
 		ix.Issues = append(ix.Issues, Issue{"warning", "quest_projection", "quests.json", err.Error()})
 	} else {
+		exchanges := make(map[int]map[uint16]uint16)
+		for _, def := range quests.Quests {
+			if len(def.Rewards.WeaponExchange) > 0 {
+				exchanges[def.ID] = def.Rewards.WeaponExchange
+			}
+		}
 		for _, quest := range projected {
+			if r := quest.Recharge; r != nil {
+				refs := item(r.ItemID)
+				refs.Quests = append(refs.Quests, QuestRef{ID: quest.ID, Name: quest.Name, Role: "recharge", Counter: r.Counter, Quantity: r.Quantity})
+			}
+			if pairs := exchanges[quest.ID]; len(pairs) > 0 {
+				inputs := map[uint16][]uint16{}
+				for _, from := range slices.Sorted(maps.Keys(pairs)) {
+					to := pairs[from]
+					inputs[to] = append(inputs[to], from)
+					refs := item(from)
+					refs.Quests = append(refs.Quests, QuestRef{ID: quest.ID, Name: quest.Name, Role: "exchange_input", Alternatives: []uint16{to}})
+				}
+				for _, to := range slices.Sorted(maps.Keys(inputs)) {
+					refs := item(to)
+					refs.Quests = append(refs.Quests, QuestRef{ID: quest.ID, Name: quest.Name, Role: "exchange_output", Alternatives: inputs[to]})
+				}
+			}
 			for _, part := range []struct {
 				role  string
 				items []webcatalog.QuestItem
@@ -248,12 +308,18 @@ func Build(npcs []model.NPCDef, geners []model.NPCGener, catalog model.Catalog, 
 		}
 	}
 	for id, refs := range ix.items {
-		ix.names = append(ix.names, nameEntry{lower: strings.ToLower(refs.Name), kind: "item", key: fmt.Sprint(id)})
+		ix.names = append(ix.names, nameEntry{SearchHit: SearchHit{Kind: "item", Key: strconv.Itoa(int(id)), Name: refs.Name}, label: normalizeSearch(refs.Name)})
 	}
-	for name := range ix.mobs {
-		ix.names = append(ix.names, nameEntry{lower: strings.ToLower(name), kind: "mob", key: name})
-	}
-	sort.Slice(ix.names, func(i, j int) bool { return ix.names[i].lower < ix.names[j].lower })
+	sort.Slice(ix.names, func(i, j int) bool {
+		a, b := ix.names[i], ix.names[j]
+		if a.label != b.label {
+			return a.label < b.label
+		}
+		if a.Kind != b.Kind {
+			return a.Kind < b.Kind
+		}
+		return a.Key < b.Key
+	})
 	sort.Slice(ix.Issues, func(i, j int) bool {
 		if ix.Issues[i].Severity != ix.Issues[j].Severity {
 			return ix.Issues[i].Severity == "error"
@@ -296,31 +362,50 @@ type SearchHit struct {
 	Name string `json:"name"`
 }
 
-// Search returns up to limit items and monsters whose name contains query.
+// Search returns the first page for callers that need a smaller preview.
 func (ix *Index) Search(query string, limit int) []SearchHit {
-	query = strings.ToLower(strings.TrimSpace(query))
-	hits := []SearchHit{}
-	if query == "" {
-		return hits
-	}
-	for _, entry := range ix.names {
-		if !strings.Contains(entry.lower, query) {
-			continue
-		}
-		name := entry.key
-		if entry.kind == "item" {
-			name = ix.items[parseID(entry.key)].Name
-		}
-		hits = append(hits, SearchHit{Kind: entry.kind, Key: entry.key, Name: name})
-		if len(hits) == limit {
-			break
-		}
-	}
+	hits, _, _ := ix.SearchPage(query, "", limit)
 	return hits
 }
 
-func parseID(key string) uint16 {
-	var id uint16
-	_, _ = fmt.Sscan(key, &id)
-	return id
+func (ix *Index) continuation(query string, pos int) string {
+	prefix := strconv.Itoa(pos)
+	sum := sha256.Sum256([]byte(ix.buildID + "|" + prefix + "|" + query))
+	return fmt.Sprintf("%s.%x", prefix, sum[:16])
+}
+
+// SearchPage scans exact matches first, then substrings. The cursor points
+// at the first unread match in this two-pass order.
+func (ix *Index) SearchPage(query, cursor string, limit int) ([]SearchHit, string, bool) {
+	q := normalizeSearch(query)
+	size := len(ix.names)
+	start := 0
+	if cursor != "" {
+		raw, _, ok := strings.Cut(cursor, ".")
+		n, err := strconv.Atoi(raw)
+		if !ok || err != nil || n < 1 || n >= size*2 || cursor != ix.continuation(q, n) {
+			return nil, "", false
+		}
+		start = n
+	}
+	limit = min(50, max(0, limit))
+	hits := []SearchHit{}
+	if q == "" || limit == 0 {
+		return hits, "", true
+	}
+	for pos := start; pos < size*2; pos++ {
+		n := &ix.names[pos%size]
+		exact := n.label == q || n.alias == q
+		if exact != (pos < size) {
+			continue
+		}
+		if !exact && !strings.Contains(n.label, q) && !strings.Contains(n.alias, q) {
+			continue
+		}
+		if len(hits) == limit {
+			return hits, ix.continuation(q, pos), true
+		}
+		hits = append(hits, n.SearchHit)
+	}
+	return hits, "", true
 }

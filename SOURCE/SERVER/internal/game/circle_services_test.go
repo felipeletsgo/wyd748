@@ -252,8 +252,8 @@ func TestOfficialShamanResetsSelectedTreeAndShortcuts(t *testing.T) {
 				if !wire.Decrypt(response) {
 					t.Fatal("invalid response encryption")
 				}
-				if wire.ParseHeader(response).Type == wire.OpSetShortSkill {
-					found = len(response) == 32 && bytes.Equal(response[12:], p.Char.ShortSkill[:])
+				if wire.ParseHeader(response).Type == wire.OpFormBarV1 {
+					found = len(response) == wire.FormBarSize && bytes.Equal(response[12:32], p.Char.ShortSkill[:])
 				}
 			}
 			if !found {

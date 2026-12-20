@@ -18,7 +18,7 @@ enum class Emitter : int { ArrowTrail = 0, AvatarDust, Lava, Count };
 struct Interval
 {
     std::uint32_t frames = 0;
-    std::uint32_t hitches = 0; // frames slower than kHitchMs
+    std::uint32_t hitches = 0; // intervals more than kHitchMs over budget
     double phaseMs[static_cast<int>(Phase::Count)]{};
     double frameMs = 0.0;
     double maxFrameMs = 0.0;
@@ -117,9 +117,20 @@ private:
     double start_;
 };
 
+// Preserve the elapsed part of an idle wait interrupted by a focus change.
+inline double FrameBudgetMs(int capFps, int waitingCapFps, double elapsedMs)
+{
+    const double budget = capFps > 0 ? 1000.0 / capFps : 0.0;
+    if (waitingCapFps <= 0 || waitingCapFps == capFps)
+        return budget;
+    const double limit = 1000.0 / waitingCapFps;
+    const double waited = elapsedMs < limit ? elapsedMs : limit;
+    return waited > budget ? waited : budget;
+}
+
 // Closes a frame. Returns true when a sample window has elapsed; the caller
 // then fills a Snapshot and calls WriteSample.
-bool EndFrame();
+bool EndFrame(int capFps, int waitingCapFps, double elapsedMs);
 // Fills focus, minimized, working set and CPU fields for the given HWND.
 void FillProcess(Snapshot& snapshot, void* window);
 void WriteSample(const Snapshot& snapshot);

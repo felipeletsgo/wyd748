@@ -99,6 +99,10 @@ DeathWorm group 5134 at `(2137,2052)` was removed for incorrect coordinates by o
 - Name, type, service identity, combat role, and merchant selectors stay fixed.
 - Service faces stay fixed: Premium Nell (57) and air transport (63, merchant nibble 7).
 - Source synchronization repairs these selectors in older overrides and retains unrelated staff edits.
+- Skill masters require 27 positions. Keep each branch leader, its eight source books and the empty ninth position.
+  Keep book 5027 and the two following positions in the first branch for the client rotation.
+  Validate before save and when loading stored overrides. Return the one-based `invalidSlot` on grid rejection.
+  Position 28 indicates excess stock.
 - Shop stock is limited to 27 visible slots. NPC identity and spawn routes stay
   outside this editor.
 - PostgreSQL checks the expected version and saves the new definition and audit
@@ -118,6 +122,21 @@ DeathWorm group 5134 at `(2137,2052)` was removed for incorrect coordinates by o
 - Boot reads the checkpoint before loading definitions, so concurrent changes replay safely.
 - The panel confirms the loaded channel and blocks edits after changing its input.
 - Changing edit scope loads fresh catalogs before accepting target versions.
+- Enter a new reason after changing the channel, scope, NPC or session.
+  Clear it after storage or a catalog reload. Keep it on rejection of the same draft.
+- Save and Restore trim Unicode whitespace. Enter 3 to 200 Unicode code points without controls.
+- On conflict, compare the retained draft with the current JSON for each channel.
+  Merge changes in the editor and acknowledge the review, or discard the draft.
+  Neither action writes data. Shared edits require another two-channel review.
+  The editor clears the draft on session reset. It updates the display label by immutable template name.
+- Conflict responses read the applied version from each channel after the transaction ends.
+  If `applicationUnknown` is true, ignore `appliedVersion`. Refresh the catalog to check again.
+- For a rejected stock row, `invalid_definition` includes `invalidStockSlot` from 1 through 64.
+  The editor selects `vende[invalidStockSlot - 1]` in the submitted JSON. Restore does not submit the draft.
+- For shared changes, inspect the current and proposed values for each channel.
+  The review uses zero-based array positions and marks changes unique to either channel.
+  Check the review box and repeat Save or Restore to confirm the same proposal.
+  Cancel closes the review without writing. A changed definition or version requires another review.
 - `ok` confirms World application. `saved_pending` confirms durable storage only.
   Refresh the catalog to compare `appliedVersion` with `version` before reporting application.
 
@@ -154,8 +173,8 @@ application is eventually consistent; it is not simultaneous across Worlds.
 
 Existing tick duration and loop-lag metrics remain authoritative for loop cost.
 `npc_definition_apply_delay_micros` records the last observed save-to-application
-delay by channel. Zero timestamps are ignored; negative clock differences clamp
-to zero. Poll failures and dropped queue notifications have cumulative counters:
+delay by channel for accepted live revisions. Startup snapshots leave prior observations unchanged.
+Ignore zero timestamps and clamp negative clock differences to zero. Poll failures and dropped queue notifications have cumulative counters:
 `npc_definition_poll_failures_total` and `npc_definition_queue_drops_total`.
 Polling recovers dropped notifications without advancing its checkpoint early.
 

@@ -83,7 +83,7 @@ func (w *World) resumeWaitingLogins(now time.Time) {
 		if w.shuttingDown || w.shutdownLoginsBlocked(now) {
 			delete(w.waitingLogins, key)
 			s.Send(wire.MessagePanel(w.msg("_NN_ServerReboot_Cant_Connect")))
-			time.AfterFunc(300*time.Millisecond, s.Close)
+			s.CloseAfterQueued()
 			continue
 		}
 		if w.accountSettling(key) && now.Before(waiting.deadline) {
@@ -108,5 +108,5 @@ func (w *World) rejectLoginClaim(s *net.Session, accountName, key string) {
 		log.Printf("[#%d] LOGIN rejected account=%q: account already connected", s.ID, accountName)
 		s.Send(wire.AlreadyPlaying())
 	}
-	time.AfterFunc(300*time.Millisecond, s.Close)
+	s.CloseAfterQueued()
 }

@@ -85,7 +85,7 @@ func (z *Zones) At(x, y uint16) ZoneInfo {
 		info.NewbieZone = info.Attribute&0x80 != 0
 	}
 	info.Walkable = z.terrain.Walkable(x, y)
-	if portal, ok := model.TeleportAt(z.teleports, x, y); ok {
+	if portal, ok := model.PublicTeleportAt(z.teleports, x, y); ok {
 		info.Teleports = append(info.Teleports, ZoneTeleport{
 			Name: portal.Name, DestX: portal.DestX, DestY: portal.DestY, Price: portal.Price,
 		})

@@ -67,7 +67,7 @@ func (w *World) commitCircleService(p *Player, images []criticalPreimage, operat
 			p.Session.Send(wire.SendItem(p.ID, placeEquip, circleSlot, p.Char.Equip[circleSlot]))
 			p.Session.Send(playerScorePacket(p))
 			if reset {
-				p.Session.Send(wire.SetShortSkill(p.ID, p.Char.ShortSkill))
+				p.Session.Send(w.formBar(p))
 			}
 		}
 		w.refreshAppearance(p)
@@ -136,7 +136,6 @@ func (w *World) useJeffi(p *Player) {
 		w.circleServiceMessage(p, 155)
 		return
 	}
-	proposed := p.Char.Inv
 	conversions := [][3]uint16{{419, 412, 10}, {420, 413, 10}}
 	if stones >= 3 {
 		variant := uint16(w.intn(3))
@@ -151,10 +150,11 @@ func (w *World) useJeffi(p *Player) {
 			w.circleServiceMessage(p, 190)
 			return
 		}
-		if !convertJeffiIngredients(&proposed, conversion[0], conversion[1], uint32(conversion[2])) {
-			w.circleServiceMessage(p, 1)
-			return
-		}
+	}
+	proposed := p.Char.Inv
+	if !planJeffiConversions(&proposed, conversions) {
+		w.circleServiceMessage(p, 1)
+		return
 	}
 	images := criticalPreimages(p)
 	p.Char.Inv = proposed
@@ -164,70 +164,154 @@ func (w *World) useJeffi(p *Player) {
 	w.commitCircleService(p, images, "Jeffi ingredient conversion", false)
 }
 
-// Convert complete groups, retain the remainder and never use slots 60..63.
-// Unlike the recovered helper, insufficient output space rejects the entire
-// detached proposal instead of risking loss after ingredients were cleared.
-func convertJeffiIngredients(inv *[64]model.Item, source, target uint16, ratio uint32) bool {
+var jeffiPlainAmountSignature = func() [256]int16 {
+	var sig [256]int16
+	sig[effectAmount] = 1
+	return sig
+}()
+
+type jeffiConversionPlan struct {
+	source       uint16
+	target       uint16
+	outputs      uint32
+	remainder    uint32
+	beforeTarget uint32
+}
+
+func countCarryItem(inv *[64]model.Item, index uint16) uint32 {
+	if inv == nil {
+		return 0
+	}
 	var total uint32
 	for _, item := range inv[:circleCarrySlots] {
-		if item.Index == source {
+		if item.Index == index {
 			total += itemStackAmount(item)
 		}
 	}
-	if total < ratio {
-		return true
+	return total
+}
+
+// addJeffiTargetAmount transfers up to maxAdd units into an eligible plain
+// target stack in place, materializing a singleton EF_AMOUNT pair first so the
+// original UID is preserved and no increment can be silently dropped.
+func addJeffiTargetAmount(item *model.Item, target uint16, maxAdd uint32) (uint32, bool) {
+	if item == nil || maxAdd == 0 || item.Index != target ||
+		item.ActivatedUnix != 0 || item.ExpiresUnix != 0 || item.PausedUnix != 0 {
+		return 0, false
 	}
-	for slot, item := range inv[:circleCarrySlots] {
-		if item.Index == source {
-			inv[slot] = model.Item{}
+	candidate := stackUnitWithAmount(*item)
+	sig, amount, ok := stackSignature(candidate)
+	if !ok || sig != jeffiPlainAmountSignature || amount >= circleStackLimit {
+		return 0, false
+	}
+	wantAdd := min(maxAdd, circleStackLimit-amount)
+	if !setExactItemAmount(&candidate, amount+wantAdd) {
+		return 0, false
+	}
+	afterSig, afterAmount, afterOK := stackSignature(candidate)
+	if !afterOK || afterSig != jeffiPlainAmountSignature || afterAmount != amount+wantAdd ||
+		itemStackAmount(candidate) != afterAmount {
+		return 0, false
+	}
+	*item = candidate
+	return afterAmount - amount, true
+}
+
+func newJeffiItem(index uint16, amount uint32) (model.Item, bool) {
+	if index == 0 || amount == 0 || amount > circleStackLimit {
+		return model.Item{}, false
+	}
+	item := model.Item{Index: index}
+	if amount > 1 {
+		item = stackUnitWithAmount(item)
+		if !setExactItemAmount(&item, amount) {
+			return model.Item{}, false
 		}
 	}
-	outputs, remainder := total/ratio, total%ratio
-	// Only plain matching stacks may receive new units; effects, expiry and
-	// activation state on an existing economic instance must remain meaningful.
-	for slot := 0; slot < circleCarrySlots && outputs > 0; slot++ {
-		item := &inv[slot]
-		if item.Index != target || item.ActivatedUnix != 0 || item.ExpiresUnix != 0 || item.PausedUnix != 0 {
+	created, err := materializeItem(item)
+	if err != nil || created.UID == "" || itemStackAmount(created) != amount {
+		return model.Item{}, false
+	}
+	return created, true
+}
+
+// Plan all eligible groups against one detached 60-slot inventory, releasing
+// every consumed slot before placing outputs or remainders. Conservation and
+// capacity are verified before payment so insufficient space rejects atomically.
+func planJeffiConversions(inv *[64]model.Item, conversions [][3]uint16) bool {
+	if inv == nil {
+		return false
+	}
+	plans := make([]jeffiConversionPlan, 0, len(conversions))
+	for _, conversion := range conversions {
+		source, target, ratio := conversion[0], conversion[1], uint32(conversion[2])
+		if ratio == 0 {
+			return false
+		}
+		total := countCarryItem(inv, source)
+		if total < ratio {
 			continue
 		}
-		plain := *item
-		for pair := 0; pair < 3; pair++ {
-			if plain.Eff[pair*2] == effectAmount {
-				plain.Eff[pair*2], plain.Eff[pair*2+1] = 0, 0
+		plans = append(plans, jeffiConversionPlan{
+			source:       source,
+			target:       target,
+			outputs:      total / ratio,
+			remainder:    total % ratio,
+			beforeTarget: countCarryItem(inv, target),
+		})
+	}
+	if len(plans) == 0 {
+		return false
+	}
+	for _, plan := range plans {
+		for slot := 0; slot < circleCarrySlots; slot++ {
+			if inv[slot].Index == plan.source {
+				inv[slot] = model.Item{}
 			}
 		}
-		amount := itemStackAmount(*item)
-		if plain.Eff != [6]byte{} || amount >= circleStackLimit {
-			continue
-		}
-		added := min(outputs, circleStackLimit-amount)
-		setItemStackAmount(item, amount+added)
-		outputs -= added
 	}
-	for _, output := range []struct {
-		index  uint16
-		amount uint32
-	}{{target, outputs}, {source, remainder}} {
-		for output.amount > 0 {
-			slot := -1
-			for i := 0; i < circleCarrySlots; i++ {
-				if inv[i].Index == 0 {
-					slot = i
-					break
+	for _, plan := range plans {
+		outstanding := plan.outputs
+		// Only plain matching stacks may receive new units; effects, expiry and
+		// activation state on an existing economic instance must remain meaningful.
+		for slot := 0; slot < circleCarrySlots && outstanding > 0; slot++ {
+			if added, ok := addJeffiTargetAmount(&inv[slot], plan.target, outstanding); ok {
+				if added == 0 || added > outstanding {
+					return false
 				}
+				outstanding -= added
 			}
-			if slot < 0 {
-				return false
+		}
+		for _, placement := range []struct {
+			index  uint16
+			amount uint32
+		}{{plan.target, outstanding}, {plan.source, plan.remainder}} {
+			remaining := placement.amount
+			for remaining > 0 {
+				slot := -1
+				for i := 0; i < circleCarrySlots; i++ {
+					if inv[i].Index == 0 {
+						slot = i
+						break
+					}
+				}
+				if slot < 0 {
+					return false
+				}
+				amount := min(remaining, circleStackLimit)
+				created, ok := newJeffiItem(placement.index, amount)
+				if !ok {
+					return false
+				}
+				inv[slot] = created
+				remaining -= amount
 			}
-			amount := min(output.amount, circleStackLimit)
-			item := model.Item{Index: output.index}
-			setItemAmount(&item, int(amount))
-			var err error
-			inv[slot], err = materializeItem(item)
-			if err != nil {
-				return false
-			}
-			output.amount -= amount
+		}
+	}
+	for _, plan := range plans {
+		if countCarryItem(inv, plan.target) != plan.beforeTarget+plan.outputs ||
+			countCarryItem(inv, plan.source) != plan.remainder {
+			return false
 		}
 	}
 	return true

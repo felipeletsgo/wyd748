@@ -67,6 +67,7 @@ func TestGuildReloadFailureKeepsRowsPendingForRetry(t *testing.T) {
 
 func TestInstallGuildRowAddsNewGuildAndPreservesLocalRowsOnHeaderRefresh(t *testing.T) {
 	w := newZoneTestWorld()
+	w.channel = 2
 	w.guilds = &model.GuildRegistry{Version: model.GuildRegistryVersion, ActiveWarChannel: 2,
 		Guilds: []model.Guild{{ID: 1, Name: "Local"}}}
 	w.guildVersions = make(map[uint16]int64)

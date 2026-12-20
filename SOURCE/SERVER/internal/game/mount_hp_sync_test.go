@@ -8,6 +8,20 @@ import (
 	"wydgo/internal/wire"
 )
 
+func TestMountDamageDiscardsLegacyExcessBeforeAbsorption(t *testing.T) {
+	p, _ := networkedTestPlayer(1, "Rider", 2100, 2100)
+	w := worldWithNetworkedPlayers(p)
+	w.mounts = model.MountCatalog{Types: map[int]model.MountStats{0: {MaxHP: 10000, RiderDamagePct: 80}}}
+	m := &p.Char.Equip[mountSlot]
+	*m = equippedAdultMount(30)
+	m.Index = model.MountAdultBase
+	m.SetMountHP(model.MountMaxHP)
+	if rider := w.absorbMountDamage(p, 250); rider != 200 || m.MountHP() != 9950 || m.MountFood() != 30 {
+		t.Fatalf("rider damage %d, mount HP %d, food %d", rider, m.MountHP(), m.MountFood())
+	}
+	assertCriticalPickupPacket(t, p, wire.SendItem(p.ID, placeEquip, mountSlot, *m))
+}
+
 func TestMountDamagePublishesEachOwnerSnapshotAcrossAutoFeedThreshold(t *testing.T) {
 	owner, _ := networkedTestPlayer(1, "Rider", 2100, 2100)
 	observer, _ := networkedTestPlayer(2, "Observer", 2101, 2100)

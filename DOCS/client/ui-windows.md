@@ -68,8 +68,11 @@ the compatibility bootstrap:
 
 ## Jackpot
 
-Confirm the interaction with CasinoGuide in Armia (2100, 2095). The guide
-teleports players to the Casino (4059, 3998) for free on both channels.
+The supplied `NPCGener.txt` has no CasinoGuide placement. Quest 23 defines
+a free trip to the Casino (4059, 3998), but this route is unavailable by default.
+On an opted-in channel, locate CasinoGuide in the effective generator configuration.
+Verify the trip with the approved client at that placement before reporting it available.
+The quest test supplies its own guide and terrain.
 
 The Jackpot window accepts bets from 1,000 to 1,000,000 gold in steps of
 1,000. The double arrows change the bet by up to 100,000. A losing round adds
@@ -148,6 +151,9 @@ after either result.
 Button release consumes the press before the click interval check.
 The scrollbar uses the last viewport position, including an attached editor.
 Resizing chat with Plus recalculates this position.
+Chat and whisper handlers keep 95 payload bytes in their 96-byte fields. Shout retains its separate 94-byte limit.
+Confirmation boxes normalize underscores before measuring Windows-1252 text with the active font.
+They wrap at the last fitting word boundary and preserve explicit second lines.
 The chat flood check compares an attempt with the fourth previous submission
 when the history has four entries. An attempt within four seconds is blocked.
 
@@ -156,7 +162,8 @@ Navigation and editing events in the editor do not submit it.
 
 The guild promotion prompt requires the container, shared panel, caption,
 and editor before it captures the target. Its dimming background is optional.
-The three promotion buttons use the sub-leader caption in the active locale.
+Only control 913 offers promotion to a guild leader targeting an ordinary member of the same guild.
+Controls 914 and 915 stay hidden. The server assigns the first free sub-leader rank after name confirmation.
 Local experience notices use the chat list when present. Editor reset and
 focus cleanup still work when that list is absent.
 [Optional control checks](../bug-register.md#validation-for-optional-chat-and-guild-controls)

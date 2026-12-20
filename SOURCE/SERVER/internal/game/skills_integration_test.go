@@ -751,7 +751,7 @@ func checkSupportVisualPackets(t *testing.T, target, observer *Player, skillInde
 				appearance++
 			}
 		}
-		if attack != wantAttack || score == 0 || vitals == 0 || affects != wantAffects || appearance != wantEquip {
+		if attack != wantAttack || score == 0 || (vitals > 0) != (skillIndex >= 0) || affects != wantAffects || appearance != wantEquip {
 			t.Errorf("%s: packets attack=%d/%d score=%d vitals=%d affects=%d/%d appearance=%d/%d",
 				recipient.Char.Name, attack, wantAttack, score, vitals, affects, wantAffects, appearance, wantEquip)
 		}

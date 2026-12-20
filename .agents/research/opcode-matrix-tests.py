@@ -1,5 +1,6 @@
 """Regression tests for opcode-matrix.py parsers."""
 import importlib.util
+import runpy
 import tempfile
 import unittest
 from pathlib import Path
@@ -113,21 +114,62 @@ class OpcodeMatrixTests(unittest.TestCase):
         self.assertEqual(sites[0x119]['stored'], set())                 # selector field, not a packet
         self.assertEqual(sites[0x3b8]['stored'], {'FUN_00400400'})       # cleared header, unknown opcode
         self.assertEqual(sites[0x3b8]['send_sizes'], {0x20})
-    def test_missing_corpus_is_empty(self):
-        self.assertEqual(len(matrix.native_corpus(self.dir / "absent")), 0)
+    def test_delete_control_acceptance_status(self):
+        # UI acceptance needs a non-Carry target. Never infer it from the wire handler.
+        ui = runpy.run_path(str(Path(__file__).with_name('ui-matrix.py')))
+        controls, parsed, _ = ui['resource_controls']()
+        self.assertIn('FieldScene2.bin', parsed)
+        self.assertIn('FieldScene2:grid', controls[337])
+        source = matrix.CLIENT / 'internal'
+        mix = (source / 'app/scenes/TMFieldSceneMix.cpp').read_text(encoding='utf-8')
+        self.assertIn('SetInventoryGridType(static_cast<TMEGRIDTYPE>(mixIndex * 2 + 11))', mix)
+        grid = (source / 'ui/SGridCommerce.cpp').read_text(encoding='utf-8')
+        self.assertIn('this != pScene->m_pGridInv && m_eGridType == TMEGRIDTYPE::GRID_DELETE', grid)
+        report = (matrix.ROOT / 'DOCS/protocol/opcode-compatibility-matrix.md').read_text(encoding='utf-8')
+        decision = report.split(matrix.DECISIONS_MARKER, 1)[1]
+        self.assertRegex(decision, r'(?m)^\| 0x2E4 \| .*UNVERIFIED.*740')
 
-    def test_server_emitters_resolve_literal_and_named_builder_arguments(self):
-        ops = {'OpMessageShout': 0xD1D, 'OpCNFNewCharacter': 0x110}
-        self.assertEqual(list(matrix.server_send_operands('b := Build(0x52A, id, 80)', ops)), [0x52A])
-        self.assertEqual(list(matrix.server_send_operands('b := Build(OpMessageShout, 0, 108)', ops)), [0xD1D])
-        self.assertEqual(list(matrix.server_send_operands(
-            's.Send(selectionUpdatePacket(s, wire.OpCNFNewCharacter, id, p))', ops)), [0x110])
-        self.assertEqual(list(matrix.server_send_operands('b := Build(op, id, 20)', ops)), [])
+    def test_missing_corpus_fails(self):
+        with self.assertRaises(FileNotFoundError):
+            matrix.native_corpus(self.dir / "absent")
+
+    def test_delivery_requires_a_session_sink(self):
+        paths = [('send', '0x52A', 'migration'),
+                 ('send', 'OpDeposit', 'session'),
+                 ('builder', 'OpPremiumBuy', 'constructor'),
+                 ('unresolved', '-', 'unknown')]
+        actual = matrix.deliveries(paths, {'OpDeposit': 0x388, 'OpPremiumBuy': 0x7F21})
+        self.assertEqual(dict(actual), {0x52A: {'migration'}, 0x388: {'session'}})
 
     def test_size_comparison_keeps_packet_directions_separate(self):
         self.assertEqual(matrix.size_gaps(92, 232, 12, True, True), ['D'])
         self.assertEqual(matrix.size_gaps(92, 92, 12, True, True), [])
         self.assertEqual(matrix.size_gaps(92, None, 12, True, True), ['U'])
+
+
+class ExtensionTests(unittest.TestCase):
+    def test_unknown_wire_symbol(self):
+        constants = {name: i for i, name in enumerate(matrix.CLIENT_EXTENSIONS, 500)}
+        usage = {constants[name]: dict(send=bool(rx), handled=bool(tx), size=tx)
+                 for name, (rx, tx) in matrix.CLIENT_EXTENSIONS.items()}
+        constants['OpNew'] = 0xFFFF
+        with self.assertRaisesRegex(ValueError, 'OpNew'):
+            matrix.merge_extensions([dict(opcode='0x0119')], constants, usage)
+
+    def test_retained_extensions(self):
+        rows = [dict(opcode='0x0119', native_size=44)]
+        constants = {name: i for i, name in enumerate(matrix.CLIENT_EXTENSIONS, 500)}
+        usage = {constants[name]: dict(send=bool(rx), handled=bool(tx), size=tx)
+                 for name, (rx, tx) in matrix.CLIENT_EXTENSIONS.items()}
+        for _ in range(2):
+            matrix.merge_extensions(rows, constants, usage)
+        self.assertEqual(len(rows), 1 + len(constants))
+        self.assertEqual(rows[0]['native_size'], 44)
+        self.assertEqual(rows[2]['client_gate_size'], 352)
+        self.assertEqual(rows[2]['native_size'], '')
+        usage[constants['OpMerchantListV1']]['send'] = False
+        with self.assertRaisesRegex(ValueError, 'OpMerchantListV1'):
+            matrix.merge_extensions(rows, constants, usage)
 
 
 if __name__ == "__main__":

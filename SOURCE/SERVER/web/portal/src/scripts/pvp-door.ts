@@ -1,3 +1,4 @@
+import { checkReceipt, commandCopy, validDoor } from './command-status';
 import type { components } from '../lib/api.generated';
 type Status = components['schemas']['PvPDoorStatus'];
 type Command = components['schemas']['PvPDoorCommand'];
@@ -8,6 +9,11 @@ export function setupPvPDoor(api: API, explain: (error: unknown) => string) {
   const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
   const text = (id: string, value: string) => { el(id).textContent = value; };
   const path = '/staff/world/pvp-door';
+  const copy = commandCopy();
+  function invalidate() {
+    status = undefined;
+    text('pvp-door-asof', copy.stale);
+  }
   let status: Status | undefined;
   let busy = false;
   let generation = 0;
@@ -22,16 +28,17 @@ export function setupPvPDoor(api: API, explain: (error: unknown) => string) {
 
   function setControls() {
     el<HTMLButtonElement>('pvp-door-refresh').disabled = busy;
-    el<HTMLInputElement>('pvp-door-reason').disabled = busy;
+    el<HTMLInputElement>('pvp-door-reason').disabled = busy || !status;
     const ready = !busy && !!status?.available;
     el<HTMLButtonElement>('pvp-door-lock').disabled = !ready || !!status?.locked;
     el<HTMLButtonElement>('pvp-door-open').disabled = !ready || !status?.locked;
   }
 
   function render(value: Status) {
-    status = value;
+    if (!validDoor(value)) throw new Error('Invalid status');
     text('pvp-door-state', !value.available ? 'Unavailable' : value.locked ? 'Locked (PvP area closed)' : 'Open');
     text('pvp-door-asof', `Snapshot from ${new Date(value.asOf).toLocaleString('en-US')}. State is not updated automatically.`);
+    status = value;
     setControls();
   }
 
@@ -42,18 +49,17 @@ export function setupPvPDoor(api: API, explain: (error: unknown) => string) {
     try {
       const value = await api<Status>(path);
       if (current !== generation) return;
-      if (value.version !== 1) throw new Error('Invalid PvP door snapshot');
       render(value);
       text('pvp-door-message', 'Door state retrieved.');
     } catch (error) {
       if (current !== generation) return;
-      status = undefined;
+      invalidate();
       text('pvp-door-message', explain(error));
     } finally { if (current === generation) { busy = false; setControls(); } }
   }
 
   async function send(action: Command['action']) {
-    if (busy || !status) return;
+    if (busy || !status?.available || status.locked === (action === 'lock')) return;
     const reason = el<HTMLInputElement>('pvp-door-reason');
     if (!reason.reportValidity()) return;
     const command: Command = { version: 1, operationId: crypto.randomUUID(), action, reason: reason.value.trim() };
@@ -64,12 +70,13 @@ export function setupPvPDoor(api: API, explain: (error: unknown) => string) {
     try {
       const result = await api<Result>(path, 'POST', command);
       if (current !== generation) return;
-      if (result.operationId !== command.operationId || !messages[result.code]) throw new Error('Invalid PvP door receipt');
+      checkReceipt(result, command.operationId, messages);
       render(result.status);
       text('pvp-door-message', messages[result.code]);
     } catch (error) {
       if (current !== generation) return;
-      text('pvp-door-message', `${explain(error)} Outcome not confirmed; refresh the door before trying again.`);
+      invalidate();
+      text('pvp-door-message', explain(error));
     } finally { if (current === generation) { busy = false; setControls(); } }
   }
 

@@ -39,6 +39,34 @@ func advancedEvolution(ch *model.Char, values ...string) bool {
 	return false
 }
 
+func validAdvancedCombineStacks(req combineRequest, artisan string) bool {
+	if artisan != "Ehre" && artisan != "Odin" {
+		return true
+	}
+	isRune := func(index uint16) bool { return index >= 5110 && index <= 5133 }
+	ehreLacExempt := artisan == "Ehre" && isRune(req.Items[0].Index) && isRune(req.Items[1].Index) && req.Items[2].Index == 413
+	odinBlessedTarget := artisan == "Odin" && req.Items[0].Index == 4043 && req.Items[1].Index == 4043
+	for i, item := range req.Items {
+		if item.Index == 0 {
+			continue
+		}
+		if i == 2 && (ehreLacExempt || odinBlessedTarget) {
+			continue
+		}
+		amounts := 0
+		for j := 0; j+1 < len(item.Eff); j += 2 {
+			if item.Eff[j] != effectAmount {
+				continue
+			}
+			amounts++
+			if amounts > 1 || item.Eff[j+1] != 1 {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 func exactRecipe(req combineRequest, recipe []uint16) bool {
 	for i := 0; i < combineSlots; i++ {
 		expected := uint16(0)
@@ -75,9 +103,71 @@ func (w *World) putCraftResult(p *Player, preferred int, item model.Item, change
 	return false
 }
 
+const ehreMysteriousStoneLacCost = uint32(10)
+
+// debitEhreLacPowder validates and debits ten Lac powders from one stack.
+// It requires a single unambiguous EF_AMOUNT pair in any effect slot, updates
+// that pair in place (including a remainder of one) while preserving UID and
+// unrelated metadata, and clears an exhausted stack.
+func debitEhreLacPowder(item model.Item) (remainder model.Item, exhausted bool, ok bool) {
+	if item.Index != 413 {
+		return model.Item{}, false, false
+	}
+	sig, amount, valid := stackSignature(item)
+	if !valid || amount < ehreMysteriousStoneLacCost {
+		return model.Item{}, false, false
+	}
+	if amount == ehreMysteriousStoneLacCost {
+		return model.Item{}, true, true
+	}
+	rem := item
+	want := amount - ehreMysteriousStoneLacCost
+	if !setExactItemAmount(&rem, want) {
+		return model.Item{}, false, false
+	}
+	remSig, remAmount, remValid := stackSignature(rem)
+	if !remValid || remSig != sig || remAmount != want || itemStackAmount(rem) != want {
+		return model.Item{}, false, false
+	}
+	return rem, false, true
+}
+
+func (w *World) applyEhreMysteriousStone(target *Player, req combineRequest, changed map[int]struct{}) bool {
+	if target == nil || target.Char == nil {
+		return false
+	}
+	pos2 := int(req.Pos[2])
+	if pos2 < 0 || pos2 >= model.PlayerCarrySlots || target.Char.Inv[pos2] != req.Items[2] {
+		return false
+	}
+	rem, exhausted, ok := debitEhreLacPowder(target.Char.Inv[pos2])
+	if !ok {
+		return false
+	}
+	result := stackUnitWithAmount(model.Item{Index: mysteriousStoneItem})
+	if !setExactItemAmount(&result, ehreMysteriousStoneLacCost) ||
+		itemStackAmount(result) != ehreMysteriousStoneLacCost {
+		return false
+	}
+	preferred := pos2
+	consumeCombineItems(target.Char, req, 0, 1, changed)
+	if exhausted {
+		consumeCombineItems(target.Char, req, 2, 2, changed)
+	} else {
+		target.Char.Inv[pos2] = rem
+		changed[pos2] = struct{}{}
+		preferred = int(req.Pos[0])
+	}
+	return w.putCraftResult(target, preferred, result, changed)
+}
+
 func (w *World) onCombineEhre(s *net.Session, pkt []byte) {
 	p, req, ok := w.beginCombine(s, pkt, "Ehre")
 	if !ok {
+		return
+	}
+	if !validAdvancedCombineStacks(req, "Ehre") {
+		w.sendCombineResult(p, 0)
 		return
 	}
 
@@ -103,27 +193,10 @@ func (w *World) onCombineEhre(s *net.Session, pkt []byte) {
 	// The result is a stack of ten stones in the powder package slot.
 	isRune := func(index uint16) bool { return index >= 5110 && index <= 5133 }
 	if isRune(req.Items[0].Index) && isRune(req.Items[1].Index) &&
-		req.Items[2].Index == 413 && itemStackAmount(req.Items[2]) >= 10 &&
-		req.Items[3].Index == 0 && req.Items[4].Index == 0 &&
-		req.Items[5].Index == 0 && req.Items[6].Index == 0 && req.Items[7].Index == 0 {
+		req.Items[2].Index == 413 && exactRecipeTailEmpty(req, 3) {
 		oldInv, oldEquip, oldGold := p.Char.Inv, p.Char.Equip, p.Char.Gold
 		changed := make(map[int]struct{}, 3)
-		amount := itemStackAmount(req.Items[2])
-		pos2 := int(req.Pos[2])
-		preferred := pos2
-		consumeCombineItems(p.Char, req, 0, 1, changed)
-		if amount == 10 {
-			consumeCombineItems(p.Char, req, 2, 2, changed)
-		} else {
-			rem := p.Char.Inv[pos2]
-			setItemAmount(&rem, int(amount-10))
-			p.Char.Inv[pos2] = rem
-			changed[pos2] = struct{}{}
-			preferred = int(req.Pos[0])
-		}
-		result := model.Item{Index: mysteriousStoneItem}
-		setItemAmount(&result, 10)
-		if !w.putCraftResult(p, preferred, result, changed) {
+		if !w.applyEhreMysteriousStone(p, req, changed) {
 			p.Char.Inv, p.Char.Equip, p.Char.Gold = oldInv, oldEquip, oldGold
 			w.sendCombineResult(p, 0)
 			return
@@ -150,7 +223,7 @@ func (w *World) onCombineEhre(s *net.Session, pkt []byte) {
 		return
 	}
 
-	// Purified Blessed Refinement follows the existing WYD 7.48 recipe.
+	// Purification requires two Sapphires and one Blessed Refinement.
 	if req.Items[0].Index == 697 && req.Items[1].Index == 697 && req.Items[2].Index == 3338 &&
 		req.Items[3].Index == 0 && req.Items[4].Index == 0 && req.Items[5].Index == 0 &&
 		req.Items[6].Index == 0 && req.Items[7].Index == 0 && itemSanc(req.Items[2]) < 9 &&
@@ -291,6 +364,10 @@ func (w *World) combineSecretStoneOdin(p *Player, req combineRequest, output uin
 func (w *World) onCombineOdin(s *net.Session, pkt []byte) {
 	p, req, ok := w.beginCombine(s, pkt, "Odin")
 	if !ok {
+		return
+	}
+	if !validAdvancedCombineStacks(req, "Odin") {
+		w.sendCombineResult(p, 0)
 		return
 	}
 	if w.criticalWrites != nil {

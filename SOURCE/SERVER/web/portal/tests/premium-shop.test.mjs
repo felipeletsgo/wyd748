@@ -10,7 +10,7 @@ const source = ts.transpileModule(readFileSync(new URL('../src/scripts/premium-s
 const snapshot = { version: 1, available: true, catalogVersion: 7, updatedBy: '', updatedAt: '',
   items: [{ slot: 26, itemId: 3394, effects: [0, 0, 0, 0, 0, 0], price: 1000, category: 2 }] };
 const flush = () => new Promise(resolve => setImmediate(resolve));
-function fixture(lang = 'en', initial = snapshot) {
+function fixture(lang = 'en', initial = snapshot, confirm = () => true) {
   const nodes = new Map(), calls = [];
   const element = () => ({ children: [], value: '', textContent: '', handlers: {},
     append(...children) { this.children.push(...children); },
@@ -20,7 +20,7 @@ function fixture(lang = 'en', initial = snapshot) {
   });
   const node = id => { if (!nodes.has(id)) nodes.set(id, element()); return nodes.get(id); };
   const context = { exports: {}, document: { documentElement: { lang }, getElementById: node, createElement: element },
-    window: { confirm: () => true }, crypto: { randomUUID: () => 'credit-id' } };
+    window: { confirm }, crypto: { randomUUID: () => 'credit-id' } };
   vm.runInNewContext(source, context);
   const controller = context.exports.setupPremiumShop(async (path, method, body) => {
     calls.push({ path, method, body });
@@ -28,6 +28,19 @@ function fixture(lang = 'en', initial = snapshot) {
   }, () => 'Request failed');
   return { controller, node, calls };
 }
+
+test('premium catalog discards a confirmation from a replaced session', async () => {
+  let confirmations = 0;
+  const f = fixture('en', snapshot, () => { confirmations++; f.controller.reset(); return true; });
+  await f.controller.refresh();
+  f.node('premium-reason').value = 'Update the catalog';
+  f.node('premium-form').handlers.submit({ preventDefault() {} });
+  await flush();
+  assert.equal(confirmations, 1);
+  assert.equal(f.calls.length, 1);
+  assert.equal(f.calls[0].path, '/staff/premium-shop');
+  assert.equal(f.calls[0].method, undefined);
+});
 
 test('staff edits the category without changing item, cell, effects or price', async () => {
   const f = fixture(); await f.controller.refresh();

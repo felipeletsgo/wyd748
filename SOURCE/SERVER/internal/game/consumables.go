@@ -12,7 +12,7 @@ import (
 
 const (
 	effectAmount     = 61
-	maxCharacterGold = uint32(2_000_000_000)
+	maxCharacterGold = model.MaxGoldBalance
 	potionCooldown   = 100 * time.Millisecond
 
 	buffAlreadyActiveMessage = "This item cannot be used because the buff is already active."
@@ -179,6 +179,11 @@ func (w *World) onUseItem(s *net.Session, pkt []byte) {
 		}
 		return
 	}
+	if registered && rule.Action == "grant_counter" && !canGrantItemCounters(p, item.Index, rule) {
+		resyncUsedItem(s, p, slot)
+		s.Send(wire.MessagePanel(w.msgFor(p, "_WG_Counter_Reward_No_Room")))
+		return
+	}
 	// Migrated native consumables reserve both trade participants and cancel
 	// only after durable acknowledgement. All other paths retain legacy ordering.
 	if w.criticalWrites != nil && registered {
@@ -283,7 +288,9 @@ func (w *World) onUseItem(s *net.Session, pkt []byte) {
 			return
 		}
 	}
-	w.cancelTrade(p, "item consumed")
+	if !registered || rule.Action != "grant_counter" {
+		w.cancelTrade(p, "item consumed")
+	}
 	if item.Index == 0 {
 		resyncUsedItem(s, p, slot)
 		return
@@ -435,7 +442,7 @@ func (w *World) onUseItem(s *net.Session, pkt []byte) {
 		}
 		s.Send(playerScorePacket(p))
 		s.Send(wire.UpdateEtc(p.ID, *p.Char))
-		s.Send(wire.SetShortSkill(p.ID, p.Char.ShortSkill))
+		s.Send(w.formBar(p))
 		s.Send(wire.SendItem(p.ID, placeInv, slot, *item))
 
 	case "hunting_teleport":
@@ -473,7 +480,7 @@ func (w *World) onUseItem(s *net.Session, pkt []byte) {
 		}
 		s.Send(playerScorePacket(p))
 		s.Send(wire.UpdateEtc(p.ID, *p.Char))
-		s.Send(wire.SetShortSkill(p.ID, p.Char.ShortSkill))
+		s.Send(w.formBar(p))
 		s.Send(wire.SendItem(p.ID, placeInv, slot, *item))
 
 	case "summon_contract":

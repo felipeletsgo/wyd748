@@ -22,14 +22,7 @@ const channelProcessRetired = "water-in009-retired"
 func TestStandaloneInstanceChannelRestartPostgres(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	t.Cleanup(cancel)
-	conn, database := isolatedAuditProcessSchema(t, ctx, `
-		CREATE TABLE accounts (LIKE public.accounts INCLUDING ALL);
-		CREATE TABLE character_names (LIKE public.character_names INCLUDING ALL);
-		CREATE TABLE characters (LIKE public.characters INCLUDING ALL);
-		CREATE TABLE character_states (LIKE public.character_states INCLUDING ALL);
-		CREATE TABLE item_instances (LIKE public.item_instances INCLUDING ALL);
-		CREATE TABLE instance_channel_state (LIKE public.instance_channel_state INCLUDING ALL);
-		CREATE TABLE instance_runtime_state (LIKE public.instance_runtime_state INCLUDING ALL);`)
+	conn, database := isolatedAuditProcessSchema(t, ctx)
 	var version string
 	if err := conn.QueryRow(ctx, "SHOW server_version").Scan(&version); err != nil {
 		t.Fatal(err)

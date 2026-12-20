@@ -7,6 +7,8 @@
 #include <cstddef>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
+#include <string>
 
 // The status feed is advisory. Accept actual line endings as well as the
 // literal "\n" separators. Reject a malformed or oversized response.
@@ -42,20 +44,64 @@ inline std::size_t ParseServerStatus(const char* text, int* values, std::size_t 
     }
 }
 
+inline std::string ChannelFeedURL(std::string url)
+{
+    constexpr char legacy[] = "/SrvCont.htm";
+    constexpr auto length = sizeof(legacy) - 1;
+    if (url.size() >= length && url.compare(url.size()-length, length, legacy) == 0)
+        url.replace(url.size()-length, length, "/api/v1/channel-status");
+    return url;
+}
+
+struct ChannelCapacity
+{
+    int count = -1;
+    int limit = 0;
+    int stamp = 0;
+
+    enum class State { Unknown, Available, Full };
+    State Availability(long long now = std::time(nullptr)) const
+    {
+        const auto age = now - 1700000000LL - stamp;
+        if (count < 0 || limit < 1 || limit > 10000 || count > limit || stamp <= 0 || age < 0 || age >= 15)
+            return State::Unknown;
+        return count == limit ? State::Full : State::Available;
+    }
+};
+
 struct ServerStatus
 {
     static constexpr std::size_t PopulationCount = 10;
     std::array<int, PopulationCount + 2> values;
+    std::array<ChannelCapacity, PopulationCount> channels{};
     bool complete = false;
+    bool versioned = false;
 
     explicit ServerStatus(const char* text, std::size_t requiredValues = 2)
     {
         values.fill(-1);
-        complete = ParseServerStatus(text, values.data(), values.size()) >= requiredValues;
+        std::array<int, 28> data{};
+        const auto n = ParseServerStatus(text, data.data(), data.size());
+        if (data[0] == -101) {
+            if (n != data.size()) return;
+            for (std::size_t slot = 1; slot < PopulationCount; ++slot) {
+                const auto j = 1 + (slot-1)*3;
+                channels[slot] = {data[j], data[j+1], data[j+2]};
+            }
+            versioned = complete = true;
+            return;
+        }
+        complete = n >= requiredValues && n <= values.size();
+        if (complete)
+            std::memcpy(values.data(), data.data(), n * sizeof(int));
         if (!complete)
             values.fill(-1);
     }
 
+    ChannelCapacity Capacity(int slot) const
+    {
+        return slot > 0 && slot < static_cast<int>(PopulationCount) ? channels[slot] : ChannelCapacity{};
+    }
     int Population(int slot) const
     {
         return slot > 0 && static_cast<std::size_t>(slot) < PopulationCount ? values[slot] : -1;

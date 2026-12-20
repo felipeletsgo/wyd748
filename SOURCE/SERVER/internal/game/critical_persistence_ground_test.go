@@ -25,7 +25,8 @@ func criticalPickupRequest(id uint16, slot int) []byte {
 func criticalPickupFixture(t *testing.T) (*World, *Player, *GroundItem, *craftStore, *criticalTestStore, *criticalPersistence, func()) {
 	t.Helper()
 	w, p, fallback, backend, queue, release := criticalInventoryFixture(t, 0, 0)
-	g := &GroundItem{ID: 10001, Item: p.Char.Inv[0], X: p.X, Y: p.Y, Expire: time.Unix(100, 0)}
+	w.clock = newFakeClock(time.Date(2026, 12, 16, 12, 0, 0, 0, time.UTC))
+	g := &GroundItem{ID: 10001, Item: p.Char.Inv[0], X: p.X, Y: p.Y, Expire: w.now().Add(time.Minute)}
 	p.Char.Inv[0] = model.Item{}
 	w.registerGroundItem(g)
 	return w, p, g, fallback, backend, queue, release
@@ -112,7 +113,7 @@ func TestCriticalGroundPickupDetachedCommitAndSharedReservation(t *testing.T) {
 					w.onGetItem(p.Session, request)
 					w.handle(command{s: competitor.Session, pkt: request})
 					w.onGetItem(competitor.Session, request)
-					w.expireGroundItems(time.Unix(200, 0))
+					w.expireGroundItems(g.Expire.Add(time.Second))
 					w.publishItemRemove(g)
 					w.unregisterGroundItem(g)
 					replacement := *g
@@ -155,8 +156,10 @@ func TestCriticalGroundPickupExpiryDoesNotBlockOtherDueItems(t *testing.T) {
 	awaitCriticalWrite(t, backend.entered)
 	other := &GroundItem{ID: 10002, Item: model.Item{Index: 201}, X: g.X, Y: g.Y, Expire: g.Expire.Add(time.Second)}
 	w.registerGroundItem(other)
+	clock := w.clock.(*fakeClock)
+	clock.Advance(other.Expire.Sub(clock.Now()))
 	for range 3 {
-		w.expireGroundItems(g.Expire.Add(time.Hour))
+		w.expireGroundItems(w.now())
 		if w.groundItems[g.ID] != g || w.groundItems[other.ID] != nil || len(w.groundExpiry) != 1 ||
 			!w.groundExpiryByID[g.ID].Equal(g.Expire) || p.Session.QueuedPacketsForTest() != 0 {
 			t.Fatal("reserved expiry blocked unrelated loot or changed its deadline/index")
@@ -165,7 +168,7 @@ func TestCriticalGroundPickupExpiryDoesNotBlockOtherDueItems(t *testing.T) {
 	release()
 	awaitReadyCriticalResults(t, queue, 1)
 	w.processCriticalCompletions(1)
-	w.expireGroundItems(g.Expire.Add(time.Hour))
+	w.expireGroundItems(w.now())
 	if len(w.groundExpiry) != 0 || len(w.groundExpiryByID) != 0 || len(w.groundItems) != 0 {
 		t.Fatal("pickup acknowledgement left a stale canonical or expiry entry")
 	}
@@ -221,6 +224,9 @@ func TestCriticalGroundPickupAdmissionRejectionDoesNotSaveOrReserve(t *testing.T
 			}
 			before, pending := accountStateSnapshot(p.Account), len(queue.pending)
 			w.onGetItem(p.Session, request)
+			if scenario == "full-inventory" {
+				assertCriticalPickupPacket(t, p, wire.MessagePanel(w.msgFor(p, "_WG_Inventory_Full_3")))
+			}
 			if !reflect.DeepEqual(accountStateSnapshot(p.Account), before) || g.criticalPickup != 0 ||
 				w.groundItems[g.ID] != g || fallback.saves != 0 || len(queue.pending) != pending ||
 				len(backend.entered) != 0 || p.Session.QueuedPacketsForTest() != 0 || p.criticalLifecycle != nil {
@@ -474,20 +480,24 @@ func TestCriticalGroundCurrencyPickupKeepsGroundItemWhenAdmissionIsFull(t *testi
 }
 
 func TestCriticalGroundPickupActualDispatcherKeepsWorldResponsive(t *testing.T) {
-	for _, kind := range []string{"item", "currency", "unknown-item", "unknown-currency"} {
+	for _, kind := range []string{"item", "currency", "unknown-item", "unknown-currency", "rejected-item", "rejected-currency"} {
 		t.Run(kind, func(t *testing.T) {
 			failed := kind == "unknown-item" || kind == "unknown-currency"
-			currency := kind == "currency" || kind == "unknown-currency"
+			rejected := kind == "rejected-item" || kind == "rejected-currency"
+			currency := kind == "currency" || kind == "unknown-currency" || kind == "rejected-currency"
 			var failure error
 			if failed {
 				failure = errors.New("ground pickup acknowledgement lost")
+			} else if rejected {
+				failure = criticalCertifiedRejection(t)
 			}
 			var g *GroundItem
 			w, p, unrelatedUID, backend, queue, ticks, release, stop := criticalEconomyLoopFixture(t, failure,
 				func(w *World, p *Player) {
-					g = &GroundItem{ID: 10001, Item: model.Item{Index: 201, UID: "pickup-loop-item"}, X: p.X, Y: p.Y, Expire: time.Unix(100, 0)}
+					w.clock = newFakeClock(w.now())
+					g = &GroundItem{ID: 10001, Item: model.Item{Index: 201, UID: "pickup-loop-item"}, X: p.X, Y: p.Y, Expire: w.now().Add(time.Millisecond)}
 					w.registerGroundItem(g)
-					w.registerGroundItem(&GroundItem{ID: 10002, Item: model.Item{Index: 201}, X: p.X, Y: p.Y, Expire: time.Unix(101, 0)})
+					w.registerGroundItem(&GroundItem{ID: 10002, Item: model.Item{Index: 201}, X: p.X + 1, Y: p.Y, Expire: g.Expire})
 					if currency {
 						configureCriticalGroundCurrency(w, g, 400)
 					}
@@ -505,6 +515,17 @@ func TestCriticalGroundPickupActualDispatcherKeepsWorldResponsive(t *testing.T) 
 			proposed := write.accounts[0].Chars[0]
 			if (currency && proposed.Gold != 1400) || (!currency && proposed.Inv[7] != g.Item) {
 				t.Fatal("actual dispatcher submitted the wrong pickup proposal")
+			}
+			// Both objects expire while the worker holds only the first claim.
+			advanced := make(chan struct{})
+			w.commands <- command{apply: func() {
+				w.clock.(*fakeClock).Advance(time.Millisecond)
+				close(advanced)
+			}}
+			select {
+			case <-advanced:
+			case <-time.After(time.Second):
+				t.Fatal("actor did not advance to the expiry boundary")
 			}
 			for range 3 {
 				deliver()
@@ -535,7 +556,22 @@ func TestCriticalGroundPickupActualDispatcherKeepsWorldResponsive(t *testing.T) 
 			if w.groundItems[10002] != nil || w.mobTickCounter < 3 || len(backend.entered) != 0 {
 				t.Fatal("reserved pickup blocked other expiry/ticks or repeated persistence")
 			}
-			if failed {
+			if rejected {
+				if w.groundItems[g.ID] != g || g.criticalReserved() || len(queue.pending) != 0 ||
+					p.Char.Gold != 1000 || p.Char.Inv[7].Index != 0 || w.shuttingDown || p.PersistencePoisoned {
+					t.Fatal("certified rejection lost the claim or changed the player")
+				}
+				if currency {
+					assertCriticalPickupPacket(t, p, wire.UpdateEtc(p.ID, *p.Char))
+				} else {
+					assertCriticalPickupPacket(t, p, wire.SendItem(p.ID, placeInv, 7, model.Item{}))
+				}
+				assertCriticalPickupPacket(t, p, wire.MessagePanel(w.msgFor(p, "_WG_Save_Failed_Item_Was_Not_Picked")))
+				w.tickGroundItems(w.now())
+				if w.groundItems[g.ID] != nil {
+					t.Fatal("released claim survived expiry")
+				}
+			} else if failed {
 				if w.groundItems[g.ID] != g || g.criticalPickup == 0 || len(queue.pending) != 1 ||
 					!p.PersistencePoisoned || !p.Session.IsClosed() || p.Char.Gold != 1000 || p.Char.Inv[7].Index != 0 ||
 					p.Session.QueuedPacketsForTest() != 0 || !errors.Is(w.shutdownErr, errCriticalPersistenceIndeterminate) {
@@ -554,5 +590,67 @@ func TestCriticalGroundPickupActualDispatcherKeepsWorldResponsive(t *testing.T) 
 				}
 			}
 		})
+	}
+}
+
+func TestL6ProtectedPickupAfterPartyChange(t *testing.T) {
+	for _, currency := range []bool{false, true} {
+		for _, mode := range []string{"commit", "reject", "unknown"} {
+			t.Run(fmt.Sprintf("gold-%t/%s", currency, mode), func(t *testing.T) {
+				w, p, drop, _, backend, q, release := criticalPickupFixture(t)
+				owner := criticalPickupCompetitor(t, w, drop)
+				drop.OwnerUID = owner.Char.UID
+				drop.ProtectedUntil = w.now().Add(time.Minute)
+				drop.Expire = w.now().Add(2 * time.Minute)
+				if currency {
+					configureCriticalGroundCurrency(w, drop, 400)
+				}
+				request := criticalPickupRequest(drop.ID, 0)
+				claim := func() { w.handle(command{s: p.Session, pkt: request}) }
+				deny := func() {
+					claim()
+					if len(q.pending) != 0 || w.groundItems[drop.ID] != drop || drop.criticalReserved() {
+						t.Fatal("invalid pickup queued")
+					}
+					drainPackets(p)
+				}
+				deny()
+				former := &Party{Members: []*Player{owner, p}}
+				owner.Party, p.Party = former, former
+				owner.Party = nil
+				deny()
+				owner.Party = &Party{Members: []*Player{owner, p}}
+				deny()
+				p.Party = owner.Party
+				w.unindexPlayerCharacter(owner)
+				deny()
+				w.indexPlayerCharacter(owner)
+				if mode == "reject" {
+					backend.failure = criticalCertifiedRejection(t)
+				}
+				if mode == "unknown" {
+					backend.failure = errors.New("lost protected pickup acknowledgement")
+				}
+				before := accountStateSnapshot(p.Account)
+				claim()
+				awaitCriticalWrite(t, backend.entered)
+				owner.Party = nil
+				claim()
+				release()
+				w.applyCriticalCompletion(awaitCriticalResult(t, q))
+				if mode == "commit" {
+					if w.groundItems[drop.ID] != nil || currency && p.Char.Gold != before.Chars[p.CharSlot].Gold+400 || !currency && p.Char.Inv[0] != drop.Item {
+						t.Fatal("pickup not committed once")
+					}
+				} else {
+					if !reflect.DeepEqual(before, accountStateSnapshot(p.Account)) || w.groundItems[drop.ID] != drop || p.PersistencePoisoned != (mode == "unknown") || drop.criticalReserved() != (mode == "unknown") {
+						t.Fatal("wrong claim retention")
+					}
+					if mode == "reject" {
+						deny()
+					}
+				}
+			})
+		}
 	}
 }

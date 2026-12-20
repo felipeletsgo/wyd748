@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"wydgo/internal/store"
 	"wydgo/internal/wire"
@@ -63,10 +64,12 @@ type outboxPayload struct {
 	Notify      string `json:"notify,omitempty"`
 	// Request and ReplyTo identify a request that expects replies;
 	// Body carries a request or reply value; Delivered answers a whisper.
-	Request   string          `json:"request,omitempty"`
-	ReplyTo   byte            `json:"replyTo,omitempty"`
-	Body      json.RawMessage `json:"body,omitempty"`
-	Delivered bool            `json:"delivered,omitempty"`
+	Request      string          `json:"request,omitempty"`
+	ReplyTo      byte            `json:"replyTo,omitempty"`
+	Body         json.RawMessage `json:"body,omitempty"`
+	MessageBytes []byte          `json:"messageBytes,omitempty"`
+	Outcome      string          `json:"outcome,omitempty"`
+	Delivered    bool            `json:"delivered,omitempty"`
 }
 
 const (
@@ -106,19 +109,28 @@ func (o *ChannelOutbox) publish(kind string, payload outboxPayload) {
 }
 
 // publishTo queues one message for one channel, or every channel for 0.
-func (o *ChannelOutbox) publishTo(target byte, kind string, payload outboxPayload) {
+func (o *ChannelOutbox) publishTo(target byte, kind string, payload outboxPayload) bool {
 	if o == nil {
-		return
+		return false
+	}
+	if len(payload.Message) > 256 || len(payload.MessageBytes) != 0 {
+		return false
+	}
+	if !utf8.ValidString(payload.Message) {
+		payload.MessageBytes = []byte(payload.Message)
+		payload.Message = ""
 	}
 	body, err := json.Marshal(payload)
 	if err != nil {
-		return
+		return false
 	}
 	select {
 	case o.queue <- store.ChannelMessage{Source: o.process, Target: target, Kind: kind, Payload: body}:
 		metricChannelOutbox.Add("queued", 1)
+		return true
 	default:
 		metricChannelOutbox.Add("dropped_full", 1)
+		return false
 	}
 }
 
@@ -149,7 +161,9 @@ func (o *ChannelOutbox) requestTo(ctx context.Context, target byte, kind string,
 		delete(o.pending, payload.Request)
 		o.mu.Unlock()
 	}()
-	o.publishTo(target, kind, payload)
+	if !o.publishTo(target, kind, payload) {
+		return nil
+	}
 	timeout := time.NewTimer(outboxRequestTimeout)
 	defer timeout.Stop()
 	var collected []outboxPayload
@@ -366,9 +380,12 @@ func (o *ChannelOutbox) readChannelMessageStream(ctx context.Context, w *World, 
 // onChannelMessage delivers another process's message to this channel.
 func (w *World) onChannelMessage(message *store.ChannelMessage) {
 	var payload outboxPayload
-	if err := json.Unmarshal(message.Payload, &payload); err != nil {
+	if err := json.Unmarshal(message.Payload, &payload); err != nil || len(payload.Message) > 256 || len(payload.MessageBytes) > 256 || (payload.MessageBytes != nil && (payload.Message != "" || len(payload.MessageBytes) == 0)) {
 		metricChannelOutbox.Add("invalid", 1)
 		return
+	}
+	if len(payload.MessageBytes) > 0 {
+		payload.Message = string(payload.MessageBytes)
 	}
 	switch message.Kind {
 	case outboxGlobalChat, outboxCitizenshipChat:
@@ -377,7 +394,7 @@ func (w *World) onChannelMessage(message *store.ChannelMessage) {
 				message.Kind == outboxCitizenshipChat && observer.Char.Citizenship != payload.Citizenship {
 				continue
 			}
-			observer.Session.Send(wire.MessageWhisper(0, payload.Sender, payload.Message, 3))
+			queueChat(observer.Session, wire.MessageWhisper(0, payload.Sender, payload.Message, 3))
 		}
 	case outboxGuildChat:
 		guild := w.guilds.FindByID(payload.GuildID)
@@ -389,16 +406,19 @@ func (w *World) onChannelMessage(message *store.ChannelMessage) {
 				member.Char.GuildID != payload.GuildID || guild.Member(member.Char.Name) == nil {
 				continue
 			}
-			member.Session.Send(wire.MessageWhisper(0, payload.Sender, payload.Message, 3))
+			queueChat(member.Session, wire.MessageWhisper(0, payload.Sender, payload.Message, 3))
 		}
 	case outboxWhisper:
 		recipient := w.playerByCharacterName(payload.Target)
 		if recipient == nil || recipient.Session == nil {
-			w.outbox.reply(payload, outboxPayload{})
+			w.outbox.reply(payload, outboxPayload{Outcome: "absent"})
 			return
 		}
-		recipient.Session.Send(wire.MessageWhisper(0, payload.Sender, payload.Message, 0))
-		w.outbox.reply(payload, outboxPayload{Delivered: true})
+		if !queueChat(recipient.Session, wire.MessageWhisper(0, payload.Sender, payload.Message, 0)) {
+			w.outbox.reply(payload, outboxPayload{Outcome: "recipient_busy"})
+			return
+		}
+		w.outbox.reply(payload, outboxPayload{Delivered: true, Outcome: "queued"})
 		if !strings.HasPrefix(payload.Message, "!") {
 			log.Printf("WHISPER %q -> %q (from another channel)", payload.Sender, recipient.Char.Name)
 		}
@@ -419,6 +439,8 @@ func (w *World) onChannelMessage(message *store.ChannelMessage) {
 		w.onRemoteStaffRequest(message.Kind, payload)
 	case outboxNPCCatalog, outboxNPCValidate, outboxNPCWake:
 		w.onRemoteNPCDefinition(message.Kind, payload)
+	case outboxArrivalReservation:
+		w.onArrivalReservation(message, payload)
 	case outboxChannelReadiness:
 		w.onChannelReadiness(message, payload)
 	default:

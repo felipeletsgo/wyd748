@@ -86,7 +86,9 @@ func TestTeleportControlRejections(t *testing.T) {
 				}
 				want = "operation_capacity"
 			case "trade":
-				p.Trade = &TradeState{}
+				peer, _ := networkedTestPlayer(2, "TradePeer", p.X+1, p.Y)
+				w.players[peer.Session], w.playersByID[peer.ID] = peer, peer
+				p.Trade, peer.Trade = &TradeState{OpponentID: peer.ID}, &TradeState{OpponentID: p.ID}
 				want = "player_busy"
 			case "shop":
 				p.GhostShop = &GhostShop{}

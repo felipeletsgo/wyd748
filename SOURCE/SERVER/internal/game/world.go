@@ -4,6 +4,7 @@
 package game
 
 import (
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"log"
@@ -107,13 +108,17 @@ func (w *World) saveAccount(account *model.Account) error {
 	if err != nil {
 		return err
 	}
-	return save()
+	if err := save(); err != nil {
+		return err
+	}
+	refreshArchMortalLevel(account)
+	return nil
 }
 
 // prepareAccountSave checks ownership and detaches the snapshot on the actor.
 func (w *World) prepareAccountSave(account *model.Account) (func() error, error) {
-	if w.criticalAccountStateReserved(account) {
-		return nil, errCriticalPersistenceBusy
+	if conflict := w.criticalAccountStateConflict(account); conflict != noConflict {
+		return nil, conflict.busy()
 	}
 	if err := w.syncPersistenceAllowed("account"); err != nil {
 		return nil, err
@@ -131,8 +136,8 @@ type asyncSaveStore interface {
 // saveAccountAsync is the legacy nil-owner autosave adapter. Staged autosave
 // submits through queueAccountAutoSave instead of this fallback.
 func (w *World) saveAccountAsync(account *model.Account) error {
-	if w.criticalAccountStateReserved(account) {
-		return errCriticalPersistenceBusy
+	if conflict := w.criticalAccountStateConflict(account); conflict != noConflict {
+		return conflict.busy()
 	}
 	if err := w.syncPersistenceAllowed("legacy account autosave"); err != nil {
 		return err
@@ -146,13 +151,16 @@ func (w *World) saveAccountAsync(account *model.Account) error {
 
 // Player holds a session, account, selected character, and world ID in memory.
 type Player struct {
-	guardTimers [2]time.Time
-	Session     *net.Session
-	Account     *model.Account
-	Char        *model.Char
-	CharSlot    int
-	ID          uint16
-	InWorld     bool
+	hellGateRetry, medalRetry claimRetry
+	pendingPoison             *poisonReplacement
+	formRevision              uint32
+	guardTimers               [2]time.Time
+	Session                   *net.Session
+	Account                   *model.Account
+	Char                      *model.Char
+	CharSlot                  int
+	ID                        uint16
+	InWorld                   bool
 	// Character-session labels; never persisted or shared by account slots.
 	TabText       string
 	TabColor      byte
@@ -175,8 +183,11 @@ type Player struct {
 	entryRead     *entryRead
 	deleteRequest *characterDeleteRequest
 	// sceneIncomplete marks a view whose creations waited for queue room.
-	sceneIncomplete bool
-	X, Y            uint16 // current position tracked from movement packets 0x366
+	sceneIncomplete  bool
+	sceneRepairs     map[uint16]bool
+	sceneFollowups   int
+	groundSceneSpace string // Last runtime used for permanent slate projections.
+	X, Y             uint16 // current position tracked from movement packets 0x366
 	// QuestZoneEntry is the native QuestFlag: the quest zone this player was
 	// teleported into by its NPC. Runtime only; cleared by the zone reset.
 	QuestZoneEntry string
@@ -197,10 +208,13 @@ type Player struct {
 	AirMoveSourceY   uint16
 	// NPC whose shop is open. The 7.48 buy packet has TargetID=0, so the
 	// server uses this authoritative ID rather than trusting the packet.
-	ShopNPC  uint16
-	ShopTax  uint32
-	CraftNPC uint16
-	CargoNPC uint16
+	shopGeneration uint32
+	shopQuote      *merchantQuote
+	sealSelection  sealSelection
+	ShopNPC        uint16
+	ShopTax        uint32
+	CraftNPC       uint16
+	CargoNPC       uint16
 	// PremiumNPC is the premium shop opened by this player and PremiumVersion
 	// the catalog version it showed (premium_shop.go).
 	PremiumNPC     uint16
@@ -237,6 +251,8 @@ type Player struct {
 	Party               *Party
 	InviteFrom          uint16
 	InviteUntil         time.Time
+	challengeEncounter  uint64
+	ChallengeID         uint64
 	ChallengeFrom       uint16
 	ChallengeSession    *net.Session
 	ChallengeMode       uint32
@@ -286,6 +302,7 @@ type Player struct {
 	// Ghost shop open in this client, used to close affected buyers when the
 	// clone disappears.
 	BrowsingGhostShopID uint16
+	browseSerial        uint64
 	PKMode              bool
 	// GuildDisable masks public guild affiliation for this live character;
 	// the authoritative Char guild fields remain unchanged and this flag is
@@ -297,6 +314,11 @@ type Player struct {
 	// Ephemeral active-character probe. Cleared on success, rejection, timeout,
 	// logout, and relogin; it is never part of the persisted aggregate.
 	clientIntegrityPending *clientIntegrityPending
+	// One-time quotes bind the current character and transaction inputs.
+	celestialQuote *pendingCelestialQuote
+	kibitaQuote    *pendingKibitaQuote
+	incomingTrade  *TradeState
+	lastInvitation uint64
 }
 
 // Party is World-owned state, never persisted in the account. Members always
@@ -313,6 +335,8 @@ type Party struct {
 
 // Mob is a live NPC/monster instance of an NPCDef in the world.
 type Mob struct {
+	formation        *generatorFormation
+	formationSlot    int
 	crystalRole      crystalPhase
 	GuildWarTower    bool
 	noatumActor      uint8
@@ -340,7 +364,10 @@ type Mob struct {
 	Awake            bool
 	InstanceID       string
 
+	pendingDefeat       bool
+	waitingForTile      bool
 	periodicKillRetryAt time.Time
+	pendingPoison       *poisonReplacement
 
 	// Thorn wall lifetime pauses while the wall takes damage (native peace-only
 	// countdown). wallHP is the HP seen at the previous Sephira tick.
@@ -365,6 +392,7 @@ const (
 )
 
 type generState struct {
+	colosseum    bool
 	def          model.NPCGener
 	leader       *model.NPCDef
 	follower     *model.NPCDef
@@ -395,11 +423,12 @@ type GroundItem struct {
 	// State is 0 for closed or 1 for open. Only doors use it. The native server
 	// changes it with MSG_UpdateItem rather than recreating the object.
 	State byte
-	// OwnerUID and ownerParty may pick the item up until ProtectedUntil;
-	// afterwards it is public (ground_rules.go). Empty OwnerUID is public.
-	OwnerUID       string
-	ProtectedUntil time.Time
-	ownerParty     *Party
+	// OwnerUID and the owner's current party may pick the item up until
+	// ProtectedUntil; afterwards it is public (ground_rules.go). Empty OwnerUID
+	// is public.
+	OwnerUID             string
+	ProtectedUntil       time.Time
+	deferProtectionStart bool
 	// Actor-owned claim retained through persistence completion delivery.
 	criticalPickup uint64
 	// Pending source removals reserve an ID but must not expose ground loot.
@@ -520,35 +549,42 @@ func WithMounts(catalog model.MountCatalog) WorldOption {
 
 // World exclusively owns game state.
 type World struct {
-	cluster            *ChannelCluster
-	bossesPending      atomic.Bool
-	pvpDoorPending     atomic.Bool
-	recoveryPending    atomic.Bool
-	oxEventPending     atomic.Bool
-	colosseumPending   atomic.Bool
-	kickPending        atomic.Bool
-	kickEpoch          string
-	staffOps           staffOpsState
-	loginHistory       loginHistoryWorker
-	kickReceipts       map[string]kickReceipt
-	teleportPending    atomic.Bool
-	teleportReceipts   map[string]teleportReceipt
-	bossesEpoch        string
-	bossesReceipts     map[string]bossesReceipt
-	globalDropPending  atomic.Bool
-	globalDropEpoch    string
-	globalDrop         *globalDropState
-	globalDropReceipts map[string]globalDropReceipt
-	quizPending        atomic.Bool
-	quizEpoch          string
-	quiz               *quizState
-	quizReceipts       map[string]quizReceipt
-	controlPending     atomic.Bool
-	commands           chan command
+	hellGateTurn, medalTurn int
+	reactionOutput          *combatReactions
+	poisonDeadlines         map[*Mob]time.Time
+	nextFormRevision        uint32
+	rosterDepth             int
+	rosterDirty             map[*Party]int
+	cluster                 *ChannelCluster
+	bossesPending           atomic.Bool
+	pvpDoorPending          atomic.Bool
+	recoveryPending         atomic.Bool
+	oxEventPending          atomic.Bool
+	colosseumPending        atomic.Bool
+	kickPending             atomic.Bool
+	kickEpoch               string
+	staffOps                staffOpsState
+	loginHistory            loginHistoryWorker
+	kickReceipts            map[string]kickReceipt
+	teleportPending         atomic.Bool
+	teleportReceipts        map[string]teleportReceipt
+	bossesEpoch             string
+	bossesReceipts          map[string]bossesReceipt
+	globalDropPending       atomic.Bool
+	globalDropEpoch         string
+	globalDrop              *globalDropState
+	globalDropReceipts      map[string]globalDropReceipt
+	quizPending             atomic.Bool
+	quizEpoch               string
+	quiz                    *quizState
+	quizReceipts            map[string]quizReceipt
+	controlPending          atomic.Bool
+	commands                chan command
 	// Dormant S2 owner: enabled only after reservation/lifecycle integration.
 	criticalWrites *criticalPersistenceOwner
 	// Prepared summons and instance mobs hold IDs before entering live indexes.
-	criticalSummonIDs map[uint16]*Mob
+	criticalSummonIDs   map[uint16]*Mob
+	criticalSummonTiles map[criticalTeleportTile]*Mob
 	// Destination tiles remain unavailable until a teleport settles.
 	criticalTeleportTiles map[criticalTeleportTile]*Player
 	// At most one retained disconnect per live Player; no packet queue is kept.
@@ -574,6 +610,8 @@ type World struct {
 	waitingLogins          map[string]*waitingLogin
 	quarantineCheckAt      time.Time
 	quarantineCheckRunning bool
+	quarantineRemaining    int
+	quarantineCancel       func()
 	// criticalPersistenceWorkers > 0 enables the coordinator in NewWorld.
 	criticalPersistenceWorkers  int
 	criticalPersistenceCapacity int
@@ -607,9 +645,13 @@ type World struct {
 	// before login), without trusting packet-supplied identity fields.
 	security map[*net.Session]*securityState
 	// charNames is an in-memory lowercase character-name index populated at
-	// startup and maintained on create/delete. It avoids scanning all accounts
-	// for each 0x20F request (DoS). nil falls back to a store scan.
-	charNames              map[string]struct{}
+	// startup for legacy non-transactional stores (JSONStore). Transactional
+	// stores (PostgreSQL) enforce uniqueness in the database and leave this nil.
+	charNames map[string]struct{}
+	// charNameClaims tracks temporary in-flight character-name mutations
+	// (create, extract, delete, seal) until each operation reaches a final
+	// outcome, including verified quarantine recovery.
+	charNameClaims         map[string]*characterNameClaim
 	store                  store.Store
 	npcs                   []model.NPCDef
 	npcDefsByName          map[string]*model.NPCDef
@@ -625,6 +667,7 @@ type World struct {
 	activeMobs             map[uint16]*Mob
 	mobActivationScratch   map[uint16]*Mob
 	summons                map[uint16]*Mob
+	hatchlings             map[uint16]*Mob // owner ID within this channel
 	sephiraObjects         map[uint16]*Mob
 	sephiraTickAt          time.Time
 	generators             []generState
@@ -635,10 +678,12 @@ type World struct {
 	hellStorePools         [hellStoreAmulet + 1][]uint16
 	skills                 map[int]model.SkillDef
 	groundItems            map[uint16]*GroundItem
+	shopSerial             uint64
 	ghostShops             map[uint16]*GhostShop
-	ghostShopHonorAt       map[*GhostShop]time.Time   // next honor point per listing
-	magicChamberRunes      map[string]magicChamberRun // rune colors and bonus, by run
-	gateRelockAt           map[uint16]time.Time       // key-opened gate -> relock time
+	ghostShopHonorAt       map[*GhostShop]time.Time           // next honor point per listing
+	ghostShopHonorState    map[*GhostShop]*ghostShopHonorMeta // per-World closing and overcap log state
+	magicChamberRunes      map[string]magicChamberRun         // rune colors and bonus, by run
+	gateRelockAt           map[uint16]time.Time               // key-opened gate -> relock time
 	colosseum              *colosseumRuntime
 	oxQuizMode             bool // Automatic OX event is active.
 	ox                     *oxRuntime
@@ -650,7 +695,7 @@ type World struct {
 	ghostShopCell          map[uint16]uint32
 	nextItemID             uint16
 	nextPartyGroup         uint32
-	nextAutoSave           time.Time
+	nextAutoSave           time.Time // Startup deadline. Zero lets each delivered tick run a slice.
 	autoSaveBucket         uint8
 	autoSaveScratch        []*Player
 	activationScratch      activationNeighborhood // one recomputeMobsNearCell pass
@@ -683,22 +728,26 @@ type World struct {
 	clientIntegrity        model.ClientIntegrityFile
 	// guilds is the canonical registry loaded from guilds.json. Char.GuildID
 	// is only a denormalized copy repaired at login.
-	guilds          *model.GuildRegistry
-	warConfig       model.GuildWarConfig
-	warLocation     *time.Location
-	warNextTick     time.Time
-	warInitialized  bool
-	warMedalSweep   warMedalSweep
-	noatumNextSeal  time.Time
-	noatumSeals     map[*Player]model.CastleSealProgress
-	noatumActors    [7]*Mob
-	noatumEvictions map[*Player]time.Time
-	playerChallenge *playerChallengeMatch
-	cityWarRunning  bool
-	cityFighters    map[*Player]cityFighter
-	cityWarScores   [4]map[uint16]uint64 // frozen at deadline across persistence retries
-	warNotices      []string
-	warNoticeNext   time.Time
+	guilds              *model.GuildRegistry
+	warConfig           model.GuildWarConfig
+	warLocation         *time.Location
+	warNextTick         time.Time
+	warInitialized      bool
+	warMedalSweep       warMedalSweep
+	noatumNextSeal      time.Time
+	noatumSeals         map[*Player]model.CastleSealProgress
+	noatumActors        [7]*Mob
+	noatumEvictions     map[*Player]time.Time
+	playerChallenge     *playerChallengeMatch
+	waitingChallenge    *challengeDecision
+	cityWarRunning      bool
+	cityFighters        map[*Player]cityFighter
+	cityWarScores       [4]map[uint16]uint64 // frozen at deadline across persistence retries
+	warNotices          []scheduledWarNotice
+	cityAdmission       cityOpening
+	pendingGuildRepairs map[*Player]*model.Char
+	towerDeadline       towerCutoff
+	warNoticeNext       time.Time
 	// questsByNPC is the quest allowlist; NPCs absent here never offer quests.
 	questFile   model.QuestFile
 	initItems   []model.InitItem
@@ -728,6 +777,7 @@ type World struct {
 	premiumCreditCursor store.DonateCreditCursor
 	premiumInFlight     map[int64]bool
 	npcDefinitionState  *npcDefinitionRuntime
+	mountBlueprints     map[*model.NPCDef]map[int]model.Item
 	uxmal               *model.VolatileInstance
 	// channel is the native ServerIndex+1. Citizenship is per channel; another
 	// channel's citizens receive no bonus here. A single instance uses channel 1.
@@ -750,8 +800,9 @@ type World struct {
 	leaseReleases map[string]int64
 	// remoteChannels are served by other processes; remoteTransfers holds
 	// durable ticket issues in flight (channel_migration.go, W9 phase 2).
-	remoteChannels  map[byte]bool
-	remoteTransfers map[*net.Session]*remoteTransfer
+	remoteChannels      map[byte]bool
+	inboundReservations map[[32]byte]arrivalReservation
+	remoteTransfers     map[*net.Session]*remoteTransfer
 	// Guild row versions between processes (guild_sync.go, W9 phase 3).
 	// outbox carries messages to channels of other processes
 	// (channel_outbox.go, W9 phase 4).
@@ -798,12 +849,14 @@ type World struct {
 	corruptedCrystal *corruptedCrystal
 	// itemInstances are temporary rooms created by consumables. One World map
 	// replaces per-room tickers and goroutines.
-	itemInstances             map[string]*ItemInstance
-	waterGroundRewards        map[string]waterGroundReward
-	pendingWaterGroundRewards map[string]struct{}
-	nextWaterRewardRestore    time.Time
-	instanceQuizAnswers       map[*ItemInstance]instanceQuizAnswers
-	nextInstanceQuizCutoff    time.Time
+	itemInstances               map[string]*ItemInstance
+	pendingRuneTrackLeaders     []pendingRuneTrackLeader
+	waterGroundRewards          map[string]waterGroundReward
+	pendingWaterGroundRewards   map[string]struct{}
+	pendingPublicGroundReleases map[uint16]pendingPublicGroundRelease
+	nextWaterRewardRestore      time.Time
+	instanceQuizAnswers         map[*ItemInstance]instanceQuizAnswers
+	nextInstanceQuizCutoff      time.Time
 	// playerInstance is the O(1) index of the current private gameplay space.
 	// RuntimeIDs are server-only state and never enter the wire protocol. Lookup
 	// retains a fallback for fixtures that construct instances directly.
@@ -898,6 +951,9 @@ type PreparedWorld struct {
 
 // PrepareWorld validates local content and builds a world without store I/O.
 func PrepareWorld(npcs []model.NPCDef, geners []model.NPCGener, catalog model.Catalog, dropRates [model.MaxCarry]int, volatiles model.VolatileCatalog, characterTemplates model.CharacterTemplateFile, terrain model.TerrainMap, options ...WorldOption) (*PreparedWorld, error) {
+	if err := validateHuntingLandings(volatiles, terrain); err != nil {
+		return nil, err
+	}
 	npcs = data.CloneNPCs(npcs)
 	w := &World{
 		players:                make(map[*net.Session]*Player),
@@ -913,6 +969,7 @@ func PrepareWorld(npcs []model.NPCDef, geners []model.NPCGener, catalog model.Ca
 		authRateByAccount:      make(map[string]*fixedWindowRate),
 		chatRateByAccount:      make(map[string]*fixedWindowRate),
 		security:               make(map[*net.Session]*securityState),
+		charNameClaims:         make(map[string]*characterNameClaim),
 		npcs:                   npcs,
 		npcDefsByName:          indexNPCDefinitionsByName(npcs),
 		mobsByID:               make(map[uint16]*Mob),
@@ -1070,6 +1127,18 @@ func (w *World) validateWorldNPCReferences() error {
 			return fmt.Errorf("NPC roles: %w", err)
 		}
 	}
+	if w.terrain.RequireClientFields {
+		for _, route := range w.teleports {
+			if !model.ClientFieldAvailable(route.SourceX, route.SourceY) || !model.ClientFieldAvailable(route.DestX, route.DestY) {
+				return fmt.Errorf("teleport %q requires an unavailable client field", route.Name)
+			}
+		}
+		for _, quest := range w.questFile.Quests {
+			if dest := quest.Rewards.Teleport; dest != nil && !model.ClientFieldAvailable(dest.X, dest.Y) {
+				return fmt.Errorf("quest %d requires an unavailable client field", quest.ID)
+			}
+		}
+	}
 	questIndex, err := indexQuests(w.questFile, w.npcs)
 	if err != nil {
 		return fmt.Errorf("quests: %w", err)
@@ -1139,6 +1208,7 @@ func (prepared *PreparedWorld) Open(st store.Store, options ...WorldOption) (*Wo
 		}
 		w.guilds = registry
 	}
+	w.guilds.BindStoredWars(w.channel)
 	// A cluster shares one registry in one process; versions are for separate processes.
 	w.guildVersioning = w.guildVersioning && w.cluster == nil
 	if w.guildVersioning {
@@ -1146,15 +1216,19 @@ func (prepared *PreparedWorld) Open(st store.Store, options ...WorldOption) (*Wo
 			return nil, fmt.Errorf("load guild row versions: %w", err)
 		}
 	}
-	// Without store index support, the name lookup falls back to a store scan.
-	if namer, ok := st.(interface {
-		CharacterNames() (map[string]struct{}, error)
-	}); ok {
-		names, err := namer.CharacterNames()
-		if err != nil {
-			return nil, fmt.Errorf("index character names: %w", err)
+	// Transactional stores (PostgreSQL) enforce cross-account character-name
+	// uniqueness inside each account commit. Only legacy stores without
+	// transactional reservations populate a startup name index.
+	if _, transactional := st.(criticalAccountStore); !transactional {
+		if namer, ok := st.(interface {
+			CharacterNames() (map[string]struct{}, error)
+		}); ok {
+			names, err := namer.CharacterNames()
+			if err != nil {
+				return nil, fmt.Errorf("index character names: %w", err)
+			}
+			w.charNames = names
 		}
-		w.charNames = names
 	}
 	if w.cluster != nil {
 		if err := w.cluster.attach(w); err != nil {
@@ -1245,6 +1319,10 @@ func (w *World) spawnGroup(g *generState) {
 	if total > remaining {
 		total = remaining
 	}
+	var formation *generatorFormation
+	if total > 1 && g.def.RespawnSeconds > 0 {
+		formation = &generatorFormation{live: make([]*Mob, total)}
+	}
 	leaderID := uint16(0)
 	spawned := 0
 	for i := 0; i < total; i++ {
@@ -1255,6 +1333,9 @@ func (w *World) spawnGroup(g *generState) {
 		m := w.spawnGeneratorMob(g, def, leaderID)
 		if m == nil {
 			break
+		}
+		if formation != nil {
+			formation.bind(i, m)
 		}
 		if i == 0 {
 			leaderID = m.ID
@@ -1305,6 +1386,9 @@ func (w *World) mobStepBlockedFrom(m *Mob, fromX, fromY, toX, toY uint16) bool {
 	if w.positionOccupiedInGameplaySpace(toX, toY, mobGameplaySpace(m), m, nil, nil) {
 		return true
 	}
+	if m.SummonerID != 0 && !isThornWall(m) {
+		return !w.followerArea(w.playerByID(m.SummonerID), m.InstanceID, toX, toY)
+	}
 	// Instances are physically close to other map regions. Without this guard,
 	// a mob could pursue an external player and escape a private room.
 	if m.InstanceID != "" && !w.instanceMobStepAllowed(m, toX, toY) {
@@ -1336,11 +1420,14 @@ func (w *World) positionOccupiedInGameplaySpace(x, y uint16, space string,
 	}
 	space = strings.TrimSpace(space)
 	key := spatialKey(x, y)
+	if held := w.criticalSummonTiles[criticalTile(x, y, space)]; held != nil && held != exceptMob {
+		return true
+	}
 	if reserved := w.criticalTeleportTiles[criticalTile(x, y, space)]; reserved != nil && reserved != exceptPlayer {
 		return true
 	}
 	for _, m := range w.mobCells[key] {
-		if m == exceptMob || m.Dead {
+		if m == exceptMob || (m.Dead && !m.pendingDefeat) {
 			continue
 		}
 		if m.X != x || m.Y != y {
@@ -1442,8 +1529,8 @@ func (w *World) rebuildPlayerInstanceIndex() {
 }
 
 // playerRuntimeInstanceID returns the live ownership record for collision
-// filtering. The indexed path is O(1); the scan is only a repair path for
-// legacy fixtures or a caller that directly restored an ItemInstance.
+// filtering. Check indexed live rooms first. During exit grace, prefer a newer
+// active room before falling back to the latest grace deadline.
 // Exit-grace membership remains visible to collision allocation until a chain
 // transition removes it atomically.
 func (w *World) playerRuntimeInstanceID(playerID uint16) string {
@@ -1455,16 +1542,17 @@ func (w *World) playerRuntimeInstanceID(playerID uint16) string {
 			return challengeSpace
 		}
 	}
+	now := w.now()
 	if w.playerInstance != nil {
 		if runtimeID := w.playerInstance[playerID]; runtimeID != "" {
-			if inst := w.itemInstances[runtimeID]; inst != nil && itemInstanceHasMember(inst, playerID) {
+			if inst := w.itemInstances[runtimeID]; inst != nil && itemInstanceHasMember(inst, playerID) && !itemInstanceInExitGraceAt(inst, now) {
 				return runtimeID
 			}
 			delete(w.playerInstance, playerID)
 		}
 	}
 	var graceRuntime string
-	now := w.now()
+	var latest time.Time
 	for runtimeID, inst := range w.itemInstances {
 		if inst == nil || !itemInstanceHasMember(inst, playerID) {
 			continue
@@ -1473,7 +1561,8 @@ func (w *World) playerRuntimeInstanceID(playerID uint16) string {
 			w.setPlayerInstanceIndex(playerID, runtimeID)
 			return runtimeID
 		}
-		if graceRuntime == "" {
+		if graceRuntime == "" || inst.ExitAt.After(latest) || (inst.ExitAt.Equal(latest) && runtimeID > graceRuntime) {
+			latest = inst.ExitAt
 			graceRuntime = runtimeID
 		}
 	}
@@ -1497,8 +1586,18 @@ func (w *World) findFreePlayerPosition(x, y uint16, radius int, player *Player) 
 	if player != nil {
 		ch = player.Char
 	}
-	if !w.positionOccupiedExcept(x, y, nil, player) && w.guildCityAreaAllowed(ch, x, y) {
+	nx, ny, ok := w.searchLanding(x, y, radius, func(px, py uint16) bool {
+		return !w.positionOccupiedExcept(px, py, nil, player) && w.guildCityAreaAllowed(ch, px, py)
+	})
+	if !ok {
 		return x, y
+	}
+	return nx, ny
+}
+
+func (w *World) searchLanding(x, y uint16, radius int, allowed func(uint16, uint16) bool) (uint16, uint16, bool) {
+	if allowed(x, y) {
+		return x, y, true
 	}
 	if radius < 1 {
 		radius = 1
@@ -1521,13 +1620,12 @@ func (w *World) findFreePlayerPosition(x, y uint16, radius int, player *Player) 
 				continue
 			}
 			if w.terrain.HeightCompatible(x, y, uint16(nx), uint16(ny)) &&
-				w.guildCityAreaAllowed(ch, uint16(nx), uint16(ny)) &&
-				!w.positionOccupiedExcept(uint16(nx), uint16(ny), nil, player) {
-				return uint16(nx), uint16(ny)
+				allowed(uint16(nx), uint16(ny)) {
+				return uint16(nx), uint16(ny), true
 			}
 		}
 	}
-	return x, y
+	return 0, 0, false
 }
 
 // findFreePlayerPositionInInstance allocates a reconnect/recall tile against
@@ -1635,6 +1733,9 @@ func (w *World) removeMobInstance(dead *Mob) {
 	}
 	if dead == nil {
 		return
+	}
+	if w.colosseum != nil {
+		delete(w.colosseum.runMobs, dead)
 	}
 	if w.mobListIndex == nil {
 		w.mobListIndex = make(map[uint16]int)
@@ -2166,7 +2267,7 @@ func (w *World) failClosedAfterHandlerPanic() {
 	if w == nil {
 		return
 	}
-	w.shuttingDown = true
+	w.stopGameplay()
 	log.Printf("CRITICAL: world entered maintenance after panic; RAM snapshots will not be persisted")
 	for _, p := range w.players {
 		if p == nil {
@@ -2256,6 +2357,10 @@ func (w *World) tick() {
 	if w.shuttingDown {
 		return
 	}
+	if match := w.playerChallenge; match != nil && !match.terminal && !w.now().Before(match.endsAt) {
+		w.freezeChallengeResult(w.now())
+	}
+	w.captureWarCutoffs(w.now())
 	w.captureDueQuizAnswers()
 	w.expireTimedMountBonuses(now)
 	w.mobTickCounter++
@@ -2292,9 +2397,12 @@ func (w *World) tick() {
 	w.tickSephiraObjects(now)
 	// Durable cleanup can run on its own interval after score expiry.
 	w.tickTimedItems(now)
-	w.tickPlayerAffects(now)
-	w.tickMobAffects(now, int(w.mobTickCounter%6), 6)
-	w.tickPlayerRegen(now)
+	func() {
+		defer w.batchRoster()()
+		w.tickPlayerAffects(now)
+		w.tickMobAffects(now, int(w.mobTickCounter%6), 6)
+		w.tickPlayerRegen(now)
+	}()
 	w.tickChaosRecovery(now)
 	w.tickPlayerMounts(now)
 	w.tickGroundItems(now)
@@ -2310,6 +2418,7 @@ func (w *World) tick() {
 		// meet a reserved aggregate (P10 measurement for W8).
 		metricInstanceTickSkipped.Add(1)
 	}
+	w.drainPendingRuneTrackLeaders()
 	w.deliverRuneTrackRewards(now)
 	w.tickTrades(now)
 	w.tickGhostShopHonor(now)
@@ -2335,6 +2444,7 @@ func (w *World) tick() {
 		w.nextQuestZoneGuard = now.Add(questZoneGuardInterval)
 	}
 	if !now.Before(w.nextAutoSave) {
+		w.nextAutoSave = time.Time{}
 		w.autoSaveAccounts(now)
 	}
 	for i := range w.generators {
@@ -2409,8 +2519,6 @@ func (w *World) autoSaveAccounts(now time.Time) {
 	if w.autoSaveBucket >= uint8(accountAutoSaveBuckets) {
 		w.autoSaveBucket = 0
 	}
-	w.nextAutoSave = now.Add(accountAutoSaveSliceInterval)
-
 	// World reuses this slice after its first growth instead of allocating a
 	// new []Player for every slice.
 	active := w.autoSaveScratch[:0]
@@ -2463,6 +2571,11 @@ func (w *World) broadcast(build func() []byte) {
 
 // handle dispatches a command by header Type.
 func (w *World) handle(cmd command) {
+	defer w.batchRoster()()
+	if match := w.playerChallenge; match != nil && !match.terminal && !w.now().Before(match.endsAt) {
+		w.freezeChallengeResult(w.now())
+	}
+	w.captureWarCutoffs(w.now())
 	w.captureDueQuizAnswers()
 	if w.nextMountDeadline != 0 {
 		w.expireTimedMountBonuses(w.now())
@@ -2665,26 +2778,39 @@ func (w *World) handle(cmd command) {
 		w.onCargoGold(cmd.s, cmd.pkt, true)
 	case wire.OpWithdraw:
 		w.onCargoGold(cmd.s, cmd.pkt, false)
+	case wire.OpCelestialDecision:
+		w.onCelestialDecision(cmd.s, cmd.pkt)
 	case wire.OpUseItem:
-		w.onUseItem(cmd.s, cmd.pkt)
+		w.onUnquotedItem(cmd.s, cmd.pkt)
 	case wire.OpUsePremiumFirework:
 		w.onUsePremiumFirework(cmd.s, cmd.pkt)
 	case wire.OpCapsuleInfo:
 		w.onCapsuleInfo(cmd.s, cmd.pkt)
-	case wire.OpPutoutSeal:
-		w.onPutoutSeal(cmd.s, cmd.pkt)
+	case wire.OpSealSelectionV1:
+		w.selectSeal(cmd.s, cmd.pkt)
+	case wire.OpSealExtractV1:
+		if p := w.players[cmd.s]; p != nil {
+			selection := p.sealSelection
+			if p.consumeSealSelection(cmd.pkt) {
+				w.extractSelectedSeal(cmd.s, cmd.pkt[:52], selection)
+			} else {
+				cmd.s.Send(wire.MessagePanel(w.msgFor(p, "_WG_Spirits_Seal_Empty_Or_Invalid")))
+			}
+		}
+	case wire.OpMerchantRequestV1:
+		w.onUseNPC(cmd.s, cmd.pkt)
 	case wire.OpUseNPC, wire.OpReqShopList:
 		w.onUseNPC(cmd.s, cmd.pkt)
-	case wire.OpBuyItem:
-		w.onBuyItem(cmd.s, cmd.pkt)
+	case wire.OpKibitaConfirm:
+		w.onKibitaConfirm(cmd.s, cmd.pkt)
+	case wire.OpMerchantBuyV1:
+		w.onQuotedBuy(cmd.s, cmd.pkt)
 	case wire.OpPremiumBuy:
 		w.onPremiumBuy(cmd.s, cmd.pkt)
 	case wire.OpBuyToto:
 		w.onBuyToto(cmd.s, cmd.pkt)
 	case wire.OpDoJackpotBet:
 		w.onDoJackpotBet(cmd.s, cmd.pkt)
-	case wire.OpSellItem:
-		w.onSellItem(cmd.s, cmd.pkt)
 	case wire.OpDropListQuery:
 		w.onDropListQuery(cmd.s, cmd.pkt)
 	case wire.OpPartyManagerRequest:
@@ -2692,17 +2818,20 @@ func (w *World) handle(cmd command) {
 	case wire.OpQuotedSellItem:
 		w.onQuotedSellItem(cmd.s, cmd.pkt)
 	case wire.OpApplyBonus:
-		w.onApplyBonus(cmd.s, cmd.pkt)
+		// Lessons require the versioned master quote. Other bonus types retain 0x277.
+		if len(cmd.pkt) >= 14 && binary.LittleEndian.Uint16(cmd.pkt[12:]) != 2 {
+			w.onApplyBonus(cmd.s, cmd.pkt)
+		}
 	case wire.OpPartyRequest:
 		w.onPartyRequest(cmd.s, cmd.pkt)
 	case wire.OpPartyAccept:
 		w.onPartyAccept(cmd.s, cmd.pkt)
 	case wire.OpPartyRemove:
 		w.onPartyRemove(cmd.s, cmd.pkt)
-	case wire.OpTrade:
-		w.onTrade(cmd.s, cmd.pkt)
-	case wire.OpCloseTrade:
-		w.onCloseTrade(cmd.s)
+	case wire.OpTradeDecision:
+		w.onTradeDecision(cmd.s, cmd.pkt)
+	case wire.OpShopControl:
+		w.onShopControl(cmd.s, cmd.pkt)
 	case wire.OpAutoTrade:
 		w.onAutoTrade(cmd.s, cmd.pkt)
 	case wire.OpReqTradeList:
@@ -2723,7 +2852,7 @@ func (w *World) handle(cmd command) {
 		w.onMessageChat(cmd.s, cmd.pkt, cmd.queuedAt)
 	case wire.OpMessageWhisper:
 		w.onMessageWhisper(cmd.s, cmd.pkt, cmd.queuedAt)
-	case wire.OpSetShortSkill:
+	case wire.OpFormBarV1:
 		w.onSetShortSkill(cmd.s, cmd.pkt)
 	case wire.OpChangeCity:
 		w.onChangeCity(cmd.s, cmd.pkt)
@@ -2735,6 +2864,8 @@ func (w *World) handle(cmd command) {
 		w.onPKMode(cmd.s, cmd.pkt)
 	case wire.OpGuildDeprivate:
 		w.onGuildDeprivate(cmd.s, cmd.pkt)
+	case wire.OpRecruitFee:
+		w.onRecruitFee(cmd.s, cmd.pkt)
 	case wire.OpInviteGuild:
 		w.onInviteGuild(cmd.s, cmd.pkt)
 	case wire.OpGuildAlly:
@@ -2767,6 +2898,8 @@ func (w *World) handle(cmd command) {
 	case wire.OpAttackOne, wire.OpAttackMulti, wire.OpAttackTwo:
 		// 0x39D is 7.48 melee (confirmed in game: repeats about once per second).
 		w.onAttack(cmd.s, cmd.pkt)
+	case wire.OpChallengeDecision:
+		w.onChallengeDecision(cmd.s, cmd.pkt)
 	case wire.OpPlayerChallenge:
 		w.onPlayerChallenge(cmd.s, cmd.pkt)
 	case wire.OpCombineTiny:
@@ -2809,11 +2942,25 @@ func (w *World) createGroundDropForInstance(x, y uint16, item model.Item,
 // GetEmptyItemGrid). A non-empty owner protects it for groundItemProtection.
 func (w *World) createGroundDropCell(x, y uint16, item model.Item,
 	publish bool, instanceID string, owner groundOwner) *GroundItem {
+	gItem, _ := w.createGroundDropCellWithResult(x, y, item, publish, instanceID, owner)
+	return gItem
+}
+
+type groundDropResult uint8
+
+const (
+	groundDropCreated groundDropResult = iota
+	groundDropNoSpace
+	groundDropFailed
+)
+
+func (w *World) createGroundDropCellWithResult(x, y uint16, item model.Item,
+	publish bool, instanceID string, owner groundOwner) (*GroundItem, groundDropResult) {
 	itemIndex := item.Index
 	item, err := materializeItem(item)
 	if err != nil {
 		log.Printf("materialize drop item=%d: %v", itemIndex, err)
-		return nil
+		return nil, groundDropFailed
 	}
 	// The client searches for Cannon (746) exactly under the player and only
 	// at IDs 15001..15100.
@@ -2823,13 +2970,13 @@ func (w *World) createGroundDropCell(x, y uint16, item model.Item,
 		dropX, dropY, free = w.emptyGroundCell(x, y, instanceID)
 		if !free {
 			log.Printf("no free ground cell around (%d,%d) for item %d", x, y, item.Index)
-			return nil
+			return nil, groundDropNoSpace
 		}
 	}
 
 	if _, ok := w.items[item.Index]; !ok {
 		log.Printf("attempted to drop unknown item: %d", item.Index)
-		return nil
+		return nil, groundDropFailed
 	}
 	if w.groundItems == nil {
 		w.groundItems = make(map[uint16]*GroundItem)
@@ -2838,27 +2985,29 @@ func (w *World) createGroundDropCell(x, y uint16, item model.Item,
 	id, ok := w.allocGroundItemID(item.Index)
 	if !ok {
 		log.Printf("no free ID for drop item=%d", item.Index)
-		return nil
+		return nil, groundDropFailed
 	}
 
+	now := w.now()
 	gItem := &GroundItem{
 		ID:         id,
 		Item:       item,
 		X:          dropX,
 		Y:          dropY,
-		Expire:     w.now().Add(groundItemLifetime),
+		Expire:     now.Add(groundItemLifetime),
 		InstanceID: instanceID,
 	}
 	if owner.uid != "" {
-		gItem.OwnerUID, gItem.ownerParty = owner.uid, owner.party
-		gItem.ProtectedUntil = w.now().Add(groundItemProtection)
+		gItem.OwnerUID = owner.uid
+		gItem.ProtectedUntil = now.Add(groundItemProtection)
+		gItem.deferProtectionStart = !publish
 	}
 	w.registerGroundItem(gItem)
 
 	if publish {
 		w.publishItemSpawn(gItem)
 	}
-	return gItem
+	return gItem, groundDropCreated
 }
 
 // spawnInitItems places map fixtures before the world accepts connections.
@@ -2965,5 +3114,6 @@ func (w *World) allocGroundItemID(itemIndex uint16) (uint16, bool) {
 
 func (w *World) tickGroundItems(now time.Time) {
 	w.expireGroundItems(now)
+	w.retryPendingPublicGroundReleases(now)
 	w.restoreWaterGroundItems(now)
 }

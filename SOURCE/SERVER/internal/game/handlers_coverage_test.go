@@ -7,7 +7,9 @@ import (
 	"testing"
 	"time"
 
+	"wydgo/internal/lang"
 	"wydgo/internal/model"
+	"wydgo/internal/wire"
 )
 
 func handlerTestWorld(t *testing.T) (*World, *Player, *craftStore) {
@@ -52,7 +54,7 @@ func TestInventorySwapAndShortSkillHandlers(t *testing.T) {
 
 	p.Char.Class = 0
 	p.Char.LearnedSkill = 1 << 2
-	short := make([]byte, 32)
+	short := w.formBar(p)
 	for i := 12; i < 32; i++ {
 		short[i] = 0xFF
 	}
@@ -390,5 +392,28 @@ func TestClearInventoryRollbackAndDisconnect(t *testing.T) {
 	w.onDisconnect(p.Session)
 	if w.players[p.Session] != nil || w.playersByID[p.ID] != nil {
 		t.Fatal("disconnect left the player registered in the world")
+	}
+}
+
+func TestL6GodGovernmentNeutralReentry(t *testing.T) {
+	for _, language := range []lang.Language{lang.English, lang.Portuguese} {
+		w, p, store := handlerTestWorld(t)
+		w.language = language
+		m := &Mob{ID: 1900, X: p.X + 1, Y: p.Y, Def: &model.NPCDef{Name: "GodGovernment", Tipo: model.TipoNPC, Score: &model.Score{Merchant: 68}}}
+		w.registerMobSpatial(m)
+		before := accountStateSnapshot(p.Account)
+		for i := 0; i < 2; i++ {
+			p.show(m.ID)
+			w.onUseNPC(p.Session, useNPCPacket(m.ID))
+			want := wire.MessagePanel(w.msg("_WG_Character_Has_Nothing_Right_Now"))
+			pkt, ok := p.Session.DequeuePacketForTest()
+			if !ok || !wire.Decrypt(pkt) || wire.ParseHeader(pkt).Type != wire.OpMessagePanel || !reflect.DeepEqual(pkt[12:], want[12:]) || p.Session.QueuedPacketsForTest() != 0 {
+				t.Fatalf("expected neutral response language=%v visit=%d", language, i)
+			}
+			p.hide(m.ID)
+		}
+		if !reflect.DeepEqual(before, accountStateSnapshot(p.Account)) || store.saves != 0 || p.ShopNPC != 0 || p.CraftNPC != 0 || p.CargoNPC != 0 {
+			t.Fatal("unavailable exchange changed account or service state")
+		}
 	}
 }

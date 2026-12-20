@@ -12,6 +12,19 @@ namespace ground_neighbor {
 // that serves the current border is replaced.
 constexpr float kCornerMargin = 4.0f;
 
+// Cross one axis per frame. A diagonal needs a new origin before the second switch.
+enum class Crossing { None, Left, Right, Up, Down };
+
+constexpr Crossing Crossed(float x, float y, float reach)
+{
+    if (x < 0 && x > -reach) return Crossing::Left;
+    if (x >= 128 && x < 128 + reach) return Crossing::Right;
+    if (y < 0 && y > -reach) return Crossing::Up;
+    if (y >= 128 && y < 128 + reach) return Crossing::Down;
+    return Crossing::None;
+}
+
+
 // Distance (tiles) to the border that asks for a neighbor, or a negative value
 // when the player is not near that border.
 struct Need

@@ -26,8 +26,8 @@ func (w *World) queueCityTreasury(p *Player, city int) error {
 		city < 0 || city >= len(cityWarZones) || !bindCriticalPlayer(p).current(w) {
 		return errCriticalPersistenceIdentity
 	}
-	if w.criticalTradeReserved(p) || w.criticalGuildReserved() {
-		return errCriticalPersistenceBusy
+	if conflict := w.criticalGuildMutationConflict(p); conflict != noConflict {
+		return conflict.busy()
 	}
 	q := w.criticalWrites.queue
 	if w.shuttingDown || q.stopping {
@@ -48,6 +48,9 @@ func (w *World) queueCityTreasury(p *Player, city int) error {
 	if err != nil {
 		return err
 	}
+	if w.criticalGuildIDReserved(guild.ID) {
+		return guildConflict.busy()
+	}
 	territory := w.guilds.Wars.Cities.Territories[city]
 	if territory.Owner != guild.ID || territory.Treasury == 0 || territory.Treasury > model.GuildWarTreasuryCap {
 		return fmt.Errorf("city treasury has no collectible balance for this owner")
@@ -56,21 +59,13 @@ func (w *World) queueCityTreasury(p *Player, city int) error {
 	registry := w.guilds
 	retained, proposedGuilds := w.criticalGuildSnapshot(), w.criticalGuildSnapshot()
 	participants, accounts := []*Player{p}, []*model.Account{proposed}
-	trade := p.Trade
-	var peer *Player
-	var peerTrade *TradeState
-	var peerBefore *model.Account
-	var offer, peerOffer TradeState
-	if trade != nil {
-		peer = w.playerByID(trade.OpponentID)
-		if peer == nil || peer == p || !peer.InWorld || peer.Account == nil || peer.Session == nil || peer.Session.IsClosed() ||
-			peer.Trade == nil || peer.Trade.OpponentID != p.ID || !bindCriticalPlayer(peer).current(w) ||
-			accountSessionKey(peer.Account.Name) == accountSessionKey(p.Account.Name) {
-			return errCriticalPersistenceIdentity
-		}
-		peerTrade, peerBefore = peer.Trade, accountStateSnapshot(peer.Account)
-		offer, peerOffer = *trade, *peerTrade
-		participants, accounts = append(participants, peer), append(accounts, peerBefore)
+	retainedTrade, validTrade := w.retainTradeState(p)
+	if !validTrade {
+		return errCriticalPersistenceIdentity
+	}
+	if retainedTrade.peer != nil {
+		participants = append(participants, retainedTrade.peer)
+		accounts = append(accounts, retainedTrade.account)
 	}
 	prepared := &proposed.Chars[p.CharSlot]
 	amount, units := territory.Treasury, 0
@@ -99,22 +94,23 @@ func (w *World) queueCityTreasury(p *Player, city int) error {
 	}
 	remaining := territory.Treasury - amount
 	proposedGuilds.Wars.Cities.Territories[city].Treasury = remaining
+	proposedGuilds = proposedGuilds.Clone()
+	plan := newCriticalGuildPlan(registry, retained, proposedGuilds, w.criticalGuildRowsSupported())
+	plan.readGuild(guild.ID)
 	checkRetained := func() error {
-		if w.guilds != registry || !reflect.DeepEqual(w.criticalGuildSnapshot(), retained) ||
-			!reflect.DeepEqual(accountStateSnapshot(p.Account), before) || p.Trade != trade ||
-			(trade != nil && (*trade != offer || peer.Trade != peerTrade || *peerTrade != peerOffer ||
-				!reflect.DeepEqual(accountStateSnapshot(peer.Account), peerBefore))) {
+		if !plan.unchanged(w) ||
+			!reflect.DeepEqual(accountStateSnapshot(p.Account), before) || !retainedTrade.unchanged(p) {
 			return errCriticalPersistenceIdentity
 		}
 		return nil
 	}
-	_, err = w.submitCriticalWriteWithRejection(criticalWrite{guilds: proposedGuilds, accounts: accounts}, participants, false,
+	_, err = w.submitCriticalWriteWithRejection(criticalWrite{guilds: proposedGuilds, guildKeys: plan.keys(), accounts: accounts}, participants, false,
 		func(criticalPersistenceResult) error {
 			if err := checkRetained(); err != nil {
 				return err
 			}
 			p.Char.Gold, p.Char.Inv = prepared.Gold, prepared.Inv
-			w.guilds.Wars.Cities.Territories[city].Treasury = remaining
+			plan.install(w)
 			return nil
 		}, func(criticalPersistenceResult) error {
 			if !p.Session.IsClosed() {

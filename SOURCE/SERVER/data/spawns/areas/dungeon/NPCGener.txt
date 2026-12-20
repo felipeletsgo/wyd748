@@ -57,7 +57,7 @@
 	DestRange:	6
 	DestWait:	8
 
-// Esqueleto | (154, 3788) -> (154, 1788) | no2026 (Field 0129 )
+// Esqueleto | (154, 3788) -> (154, 3788) | no2026 (Field 0129 )
 #	[3091]
 	MinuteGenerate:	1
 	MaxNumMob:	1
@@ -76,7 +76,7 @@
 	Segment2Range:	2
 	Segment2Wait:	8
 	DestX:	154
-	DestY:	1788
+	DestY:	3788
 	DestRange:	2
 	DestWait:	8
 
@@ -9788,52 +9788,6 @@
 	Segment2Wait:	8
 	DestX:	690
 	DestY:	3792
-	DestRange:	2
-	DestWait:	8
-
-// Guer_Caveira | (670, 3880) -> (678, 3880) | no2365 (Field 0529 )
-#	[3507]
-	MinuteGenerate:	1
-	MaxNumMob:	1
-	Leader:	Guer_Caveira
-	RouteType:	2
-	StartX:	670
-	StartY:	3880
-	StartRange:	2
-	StartWait:	9
-	Segment1X:	678
-	Segment1Y:	3880
-	Segment1Range:	2
-	Segment1Wait:	7
-	Segment2X:	670
-	Segment2Y:	3880
-	Segment2Range:	2
-	Segment2Wait:	8
-	DestX:	678
-	DestY:	3880
-	DestRange:	2
-	DestWait:	8
-
-// Guer_Caveira | (694, 3880) -> (686, 3880) | no2366 (Field 0529 )
-#	[3508]
-	MinuteGenerate:	1
-	MaxNumMob:	1
-	Leader:	Guer_Caveira
-	RouteType:	2
-	StartX:	694
-	StartY:	3880
-	StartRange:	2
-	StartWait:	9
-	Segment1X:	686
-	Segment1Y:	3880
-	Segment1Range:	2
-	Segment1Wait:	7
-	Segment2X:	694
-	Segment2Y:	3880
-	Segment2Range:	2
-	Segment2Wait:	8
-	DestX:	686
-	DestY:	3880
 	DestRange:	2
 	DestWait:	8
 
@@ -25414,35 +25368,3 @@
 	DestY:	3814
 	DestRange:	6
 	DestWait:	8
-
-// DemonLord + DeathKnight___ | (3317, 3339) -> (3317, 3339) | no3015 (Field 0829 )
-#	[4181]
-	MinuteGenerate:	-1
-	MaxNumMob:	10
-	MinGroup:	8
-	MaxGroup:	9
-	Leader:	DemonLord
-	Follower:	DeathKnight___
-	RouteType:	1
-	StartX:	3317
-	StartY:	3339
-	StartWait:	15
-	DestX:	3317
-	DestY:	3339
-	DestWait:	13
-
-// DemonLord + DeathKnight___ | (3317, 3339) -> (3317, 3339) | no3016 (Field 0829 )
-#	[4182]
-	MinuteGenerate:	-1
-	MaxNumMob:	10
-	MinGroup:	8
-	MaxGroup:	9
-	Leader:	DemonLord
-	Follower:	DeathKnight___
-	RouteType:	1
-	StartX:	3317
-	StartY:	3339
-	StartWait:	13
-	DestX:	3317
-	DestY:	3339
-	DestWait:	15

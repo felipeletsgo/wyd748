@@ -39,10 +39,7 @@ type accountSnapshotWriterRows struct {
 }
 
 type accountSnapshotWriterItemRow struct {
-	uid, account, location string
-	index                  int
-	effects                []byte
-	activated, expires     int64
+	pos int64
 }
 
 func (rows *accountSnapshotWriterRows) Close()     {}
@@ -58,45 +55,11 @@ func (rows *accountSnapshotWriterRows) Scan(dest ...any) error {
 	if rows.scanErr != nil {
 		return rows.scanErr
 	}
-	if rows.index == 0 || rows.index > len(rows.items) || len(dest) != 7 {
+	if rows.index == 0 || rows.index > len(rows.items) || len(dest) != 1 {
 		return errors.New("unexpected item row scan")
 	}
 	item := rows.items[rows.index-1]
-	if value, ok := dest[0].(*string); ok {
-		*value = item.uid
-	} else {
-		return errors.New("unexpected item UID destination")
-	}
-	if value, ok := dest[1].(*string); ok {
-		*value = item.account
-	} else {
-		return errors.New("unexpected item account destination")
-	}
-	if value, ok := dest[2].(*string); ok {
-		*value = item.location
-	} else {
-		return errors.New("unexpected item location destination")
-	}
-	if value, ok := dest[3].(*int); ok {
-		*value = item.index
-	} else {
-		return errors.New("unexpected item index destination")
-	}
-	if value, ok := dest[4].(*[]byte); ok {
-		*value = append((*value)[:0], item.effects...)
-	} else {
-		return errors.New("unexpected item effects destination")
-	}
-	if value, ok := dest[5].(*int64); ok {
-		*value = item.activated
-	} else {
-		return errors.New("unexpected activation destination")
-	}
-	if value, ok := dest[6].(*int64); ok {
-		*value = item.expires
-	} else {
-		return errors.New("unexpected expiry destination")
-	}
+	*dest[0].(*int64) = item.pos
 	return nil
 }
 
@@ -203,12 +166,12 @@ func TestWriteAccountSnapshotsValidatesCharacterAndNameOwners(t *testing.T) {
 		row       accountSnapshotWriterRow
 		wantError string
 	}{
-		{name: "character owner lookup failure", insert: "INSERT INTO characters", lookup: "SELECT account_key FROM characters", row: accountSnapshotWriterRow{err: lookupFailure}, wantError: "injected owner lookup failure"},
-		{name: "character belongs to another account", insert: "INSERT INTO characters", lookup: "SELECT account_key FROM characters", row: accountSnapshotWriterRow{owner: "another-account"}, wantError: "character UID a belongs to another account"},
-		{name: "character already belongs to this account", insert: "INSERT INTO characters", lookup: "SELECT account_key FROM characters", row: accountSnapshotWriterRow{owner: "account"}},
-		{name: "name owner lookup failure", insert: "INSERT INTO character_names", lookup: "SELECT account_key FROM character_names", row: accountSnapshotWriterRow{err: lookupFailure}, wantError: "injected owner lookup failure"},
-		{name: "name belongs to another account", insert: "INSERT INTO character_names", lookup: "SELECT account_key FROM character_names", row: accountSnapshotWriterRow{owner: "another-account"}, wantError: `character "hero" already belongs to another account`},
-		{name: "name already belongs to this account", insert: "INSERT INTO character_names", lookup: "SELECT account_key FROM character_names", row: accountSnapshotWriterRow{owner: "account"}},
+		{name: "character owner lookup failure", insert: "INSERT INTO characters", lookup: "LEFT JOIN characters c", row: accountSnapshotWriterRow{err: lookupFailure}, wantError: "injected owner lookup failure"},
+		{name: "character belongs to another account", insert: "INSERT INTO characters", lookup: "LEFT JOIN characters c", row: accountSnapshotWriterRow{owner: "a"}, wantError: "character UID a belongs to another account"},
+		{name: "character already belongs to this account", insert: "INSERT INTO characters", lookup: "LEFT JOIN characters c", row: accountSnapshotWriterRow{err: pgx.ErrNoRows}},
+		{name: "name owner lookup failure", insert: "INSERT INTO character_names", lookup: "LEFT JOIN character_names n", row: accountSnapshotWriterRow{err: lookupFailure}, wantError: "injected owner lookup failure"},
+		{name: "name belongs to another account", insert: "INSERT INTO character_names", lookup: "LEFT JOIN character_names n", row: accountSnapshotWriterRow{owner: "hero"}, wantError: `character "hero" already belongs to another account`},
+		{name: "name already belongs to this account", insert: "INSERT INTO character_names", lookup: "LEFT JOIN character_names n", row: accountSnapshotWriterRow{err: pgx.ErrNoRows}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -241,8 +204,14 @@ func TestWriteAccountSnapshotsValidatesCharacterAndNameOwners(t *testing.T) {
 func TestWriteAccountSnapshotsDeduplicatesSameAccountNames(t *testing.T) {
 	tx := newAccountSnapshotWriterTx()
 	nameInserts := 0
-	tx.execFunc = func(query string, _ ...any) (pgconn.CommandTag, error) {
+	tx.execFunc = func(query string, args ...any) (pgconn.CommandTag, error) {
+		if strings.Contains(query, "INSERT INTO characters") {
+			return pgconn.NewCommandTag("INSERT 0 2"), nil
+		}
 		if strings.Contains(query, "INSERT INTO character_names") {
+			if got := args[1].([]string); len(got) != 1 || got[0] != "hero" {
+				t.Fatal(got)
+			}
 			nameInserts++
 		}
 		return pgconn.NewCommandTag("INSERT 0 1"), nil
@@ -259,10 +228,7 @@ func TestWriteAccountSnapshotsDeduplicatesSameAccountNames(t *testing.T) {
 func TestWriteAccountSnapshotsPropagatesItemLedgerFailures(t *testing.T) {
 	boom := errors.New("injected item ledger failure")
 	unique := &pgconn.PgError{Code: "23505", Message: "injected duplicate"}
-	stale := accountSnapshotWriterItemRow{
-		uid: "00000000000000000000000000000002", account: "account", location: "inv[4]",
-		index: 4012, effects: make([]byte, 6),
-	}
+	stale := accountSnapshotWriterItemRow{}
 	tests := []struct {
 		name       string
 		queryError error
@@ -276,20 +242,20 @@ func TestWriteAccountSnapshotsPropagatesItemLedgerFailures(t *testing.T) {
 			items: []accountSnapshotWriterItemRow{stale}, scanErr: boom,
 		}, wantError: boom.Error()},
 		{name: "item row iteration error", rows: &accountSnapshotWriterRows{err: boom}, wantError: boom.Error()},
-		{name: "remove stale ledger item", rows: &accountSnapshotWriterRows{items: []accountSnapshotWriterItemRow{stale}},
-			failQuery: "DELETE FROM item_instances", failError: boom, wantError: boom.Error()},
+		{name: "reject invalid ordinal", rows: &accountSnapshotWriterRows{items: []accountSnapshotWriterItemRow{stale}},
+			wantError: "invalid ledger position"},
 		{name: "insert ledger item", failQuery: "INSERT INTO item_instances", failError: boom, wantError: boom.Error()},
 		{name: "duplicate UID ledger error", failQuery: "INSERT INTO item_instances", failError: unique,
 			wantError: "duplicate item UID 00000000000000000000000000000001"},
 		{name: "foreign item UID owner", failQuery: "INSERT INTO item_instances", failError: nil,
-			wantError: "duplicate item UID 00000000000000000000000000000001 belongs to another account", rows: &accountSnapshotWriterRows{}},
+			wantError: "duplicate item UID 00000000000000000000000000000001 belongs to another account"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			tx := newAccountSnapshotWriterTx()
 			rows := test.rows
 			if rows == nil {
-				rows = &accountSnapshotWriterRows{}
+				rows = &accountSnapshotWriterRows{items: []accountSnapshotWriterItemRow{{pos: 1}}}
 			}
 			tx.queryFunc = func(string, ...any) (pgx.Rows, error) {
 				if test.queryError != nil {
@@ -325,8 +291,8 @@ func TestWriteAccountSnapshotsSkipsUnchangedItemsAndKeepsMortalLink(t *testing.T
 	mortalLink := false
 	tx.execFunc = func(query string, args ...any) (pgconn.CommandTag, error) {
 		if strings.Contains(query, "UPDATE characters SET mortal_uid") {
-			value, ok := args[1].(pgtype.UUID)
-			mortalLink = ok && value.Valid && value.Bytes == mortalUID
+			value, ok := args[1].([]pgtype.UUID)
+			mortalLink = ok && len(value) == 1 && value[0].Valid && value[0].Bytes == mortalUID
 		}
 		if strings.Contains(query, "item_instances") {
 			itemWrites++
@@ -334,10 +300,7 @@ func TestWriteAccountSnapshotsSkipsUnchangedItemsAndKeepsMortalLink(t *testing.T
 		return pgconn.NewCommandTag("INSERT 0 1"), nil
 	}
 	tx.queryFunc = func(string, ...any) (pgx.Rows, error) {
-		return &accountSnapshotWriterRows{items: []accountSnapshotWriterItemRow{{
-			uid: "00000000000000000000000000000001", account: "account", location: "inv[0]",
-			index: 4011, effects: make([]byte, 6),
-		}}}, nil
+		return &accountSnapshotWriterRows{}, nil
 	}
 	if err := writeAccountSnapshots(context.Background(), tx, []*accountSnapshot{snapshot}, false); err != nil {
 		t.Fatal(err)

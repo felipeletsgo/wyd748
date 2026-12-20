@@ -41,7 +41,7 @@ func (w *World) commitInstanceMutation(operation string, accounts []*model.Accou
 	// The queue refuses a write whose runtime is reserved (W8); only a
 	// whole-aggregate write blocks every transition here.
 	if w.criticalInstanceWholeReserved() {
-		return fail(errCriticalPersistenceBusy)
+		return fail(instanceConflict.busy())
 	}
 	if len(accounts) > 0 {
 		if err := w.validateInstanceStateOwnership(); err != nil {

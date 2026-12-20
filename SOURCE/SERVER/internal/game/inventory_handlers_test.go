@@ -86,21 +86,22 @@ func TestSplitItemCreatesIndependentUIDAndConservesAmount(t *testing.T) {
 
 func TestSplitItemRejectsNonStackAndRollsBackBothSlots(t *testing.T) {
 	w, p, st := handlerTestWorld(t)
-	p.Char.Inv[3] = model.Item{Index: 700, UID: "11111111111141118111111111111111"}
+	const itemID = 412
+	p.Char.Inv[3] = model.Item{Index: itemID, UID: "11111111111141118111111111111111"}
 
-	w.onSplitItem(p.Session, splitItemPacket(3, 700, 1))
-	if st.saves != 0 || p.Char.Inv[0].Index != 0 || p.Char.Inv[3].Index != 700 {
+	w.onSplitItem(p.Session, splitItemPacket(3, itemID, 1))
+	if st.saves != 0 || p.Char.Inv[0].Index != 0 || p.Char.Inv[3].Index != itemID {
 		t.Fatal("item without EF_AMOUNT was split")
 	}
 
 	stack := model.Item{
-		Index: 700,
+		Index: itemID,
 		UID:   "11111111111141118111111111111111",
 		Eff:   [6]byte{effectAmount, 8},
 	}
 	p.Char.Inv[3] = stack
 	st.err = errors.New("save failed")
-	w.onSplitItem(p.Session, splitItemPacket(3, 700, 3))
+	w.onSplitItem(p.Session, splitItemPacket(3, itemID, 3))
 	if st.saves != 1 || p.Char.Inv[3] != stack || p.Char.Inv[0].Index != 0 {
 		t.Fatalf("split rollback failed: saves=%d source=%+v dest=%+v",
 			st.saves, p.Char.Inv[3], p.Char.Inv[0])

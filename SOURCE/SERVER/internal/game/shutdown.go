@@ -45,6 +45,11 @@ func (w *World) Shutdown(timeout time.Duration) bool {
 
 const shutdownWaiterLimit = 64
 
+func (w *World) stopGameplay() {
+	w.shuttingDown = true
+	w.cancelQuarantineScan()
+}
+
 // runShutdown closes admission but never waits on workers on the World actor.
 // Completion delivery resumes the final drain once all accepted writes settle.
 func (w *World) runShutdown(done chan error) {
@@ -52,9 +57,10 @@ func (w *World) runShutdown(done chan error) {
 		// Close all admission before any terminal snapshot, including requests
 		// that arrive through an individual world's administrative interface.
 		for _, other := range w.cluster.worlds {
-			other.shuttingDown = true
+			other.stopGameplay()
 		}
 	}
+	w.stopGameplay()
 	if w.shutdownFinished {
 		replyShutdown(done, w.shutdownErr)
 		return
@@ -72,7 +78,6 @@ func (w *World) runShutdown(done chan error) {
 		return
 	}
 	w.shutdownStarted = true
-	w.shuttingDown = true
 	w.loginHistory.startDrain(loginHistoryDrainTimeout)
 	for s := range w.remoteTransfers {
 		w.cancelRemoteChannelTransfer(s)
@@ -243,7 +248,7 @@ func (w *World) persistShutdownInstances() error {
 	}
 	if len(w.instanceDirtyRuntimes) != 0 {
 		return fmt.Errorf("%w: %d channel %d instance participant(s) remain dirty",
-			errCriticalPersistenceBusy, len(w.instanceDirtyRuntimes), w.instanceRowChannel())
+			instanceConflict.busy(), len(w.instanceDirtyRuntimes), w.instanceRowChannel())
 	}
 	return nil
 }

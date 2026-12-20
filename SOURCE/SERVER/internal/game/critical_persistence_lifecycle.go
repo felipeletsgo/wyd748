@@ -7,6 +7,7 @@ import (
 
 	"wydgo/internal/model"
 	"wydgo/internal/net"
+	"wydgo/internal/store"
 )
 
 var errCriticalPersistenceIdentity = errors.New("critical persistence: participant identity changed")
@@ -69,7 +70,7 @@ func (w *World) submitCriticalWriteWithRejection(write criticalWrite, participan
 		return 0, errCriticalPersistenceStopping
 	}
 	if w.criticalWrites == nil || apply == nil || len(participants) == 0 ||
-		len(participants) != len(write.accounts) || len(participants) > criticalPersistenceMaxAccounts {
+		len(participants) != len(write.accounts) || len(participants) > write.accountLimit() {
 		return 0, errors.New("critical persistence: missing owner, continuation or participant set")
 	}
 	bindings := make([]criticalPlayerBinding, len(participants))
@@ -109,6 +110,36 @@ func (w *World) submitCriticalWriteWithRejection(write criticalWrite, participan
 		}
 		return nil
 	}
+	// Recompute elapsed modifiers without consuming a pending final tick.
+	refreshScores := func() {
+		for _, binding := range bindings {
+			p := binding.player
+			if p == nil || !p.InWorld || p.Char == nil || p.PersistencePoisoned {
+				continue
+			}
+			channel := w.playerWorld(p)
+			if channel == nil {
+				continue
+			}
+			now := channel.now()
+			due := p.expiredMountScore != nil
+			if deadline := channel.mountDeadlines[p]; deadline != 0 && deadline <= now.Unix() {
+				due = true
+			}
+			for _, effect := range p.Char.Affects {
+				if effect.Type != 0 && !effect.ExpiresAt.IsZero() && !effect.ExpiresAt.After(now) {
+					due = true
+					break
+				}
+			}
+			if due {
+				channel.recalcPlayer(p.Char)
+				if p.Session != nil && !p.Session.IsClosed() {
+					channel.syncPlayerScoreAndVitals(p)
+				}
+			}
+		}
+	}
 	checkSuccess := func(result criticalPersistenceResult) error {
 		// An unknown durable outcome is not permission to publish or roll back.
 		if result.err != nil {
@@ -116,29 +147,58 @@ func (w *World) submitCriticalWriteWithRejection(write criticalWrite, participan
 		}
 		return checkIdentity()
 	}
-	var publish func(criticalPersistenceResult) error
-	if afterAck != nil {
-		publish = func(result criticalPersistenceResult) error {
+	publish := func(result criticalPersistenceResult) error {
+		if afterAck != nil {
 			if err := checkSuccess(result); err != nil {
 				return err
 			}
+		}
+		refreshScores()
+		if afterAck != nil {
 			return afterAck(result)
 		}
+		return nil
 	}
 	var rejectBound func(criticalPersistenceResult) error
 	if reject != nil {
 		rejectBound = func(result criticalPersistenceResult) error {
+			if store.IsUnsentWrite(result.err) && !errors.Is(result.err, errCriticalPersistenceIndeterminate) {
+				if w.shutdownErr != nil {
+					return errors.New("critical persistence: maintenance prevents publication")
+				}
+				if w.criticalWrites == nil || !w.criticalWrites.queue.holdsUnsentParkedTokens(result.id) {
+					return fmt.Errorf("%w: unsent rejection tokens", errCriticalPersistenceIdentity)
+				}
+				for _, binding := range bindings {
+					if !binding.currentIdentity(w, true) {
+						return fmt.Errorf("%w: account %q", errCriticalPersistenceIdentity, binding.accountKey)
+					}
+				}
+				return reject(result)
+			}
 			if err := checkIdentity(); err != nil {
 				return err
 			}
-			return reject(result)
+			if err := reject(result); err != nil {
+				return err
+			}
+			refreshScores()
+			return nil
 		}
 	}
 	id, err := w.criticalWrites.submitWithRejection(write, func(result criticalPersistenceResult) error {
 		if err := checkSuccess(result); err != nil {
 			return err
 		}
-		return apply(result)
+		if err := apply(result); err != nil {
+			return err
+		}
+		for _, binding := range bindings {
+			if binding.player != nil {
+				refreshArchMortalLevel(binding.player.Account)
+			}
+		}
+		return nil
 	}, publish, rejectBound)
 	if err != nil {
 		return 0, err
@@ -161,6 +221,47 @@ func bindCriticalPlayer(player *Player) criticalPlayerBinding {
 		binding.uid = player.Char.UID
 	}
 	return binding
+}
+
+func (q *criticalPersistence) holdsUnsentParkedTokens(id uint64) bool {
+	if q == nil || id == 0 {
+		return false
+	}
+	pending := q.pending[id]
+	if pending == nil || !pending.waited || pending.quarantined {
+		return false
+	}
+	for _, key := range pending.keys {
+		if q.accounts[key] != id {
+			return false
+		}
+	}
+	for _, uid := range pending.uids {
+		if q.characters[uid] != id {
+			return false
+		}
+	}
+	if pending.instances && len(pending.instanceKeys) == 0 {
+		if q.instances != id {
+			return false
+		}
+	}
+	for _, name := range pending.instanceKeys {
+		if q.instanceKeys[name] != id {
+			return false
+		}
+	}
+	if pending.guilds && len(pending.guildKeys) == 0 {
+		if q.guilds != id {
+			return false
+		}
+	}
+	for _, name := range pending.guildKeys {
+		if q.guildKeys[name] != id {
+			return false
+		}
+	}
+	return true
 }
 
 func (binding criticalPlayerBinding) current(w *World) bool {
@@ -211,6 +312,9 @@ func (w *World) deferCriticalDisconnect(s *net.Session) bool {
 		return false
 	}
 	s.Close()
+	if p.GhostShop != nil {
+		w.freezeGhostShopClose(p.GhostShop, w.now(), "disconnect", nil)
+	}
 	if w.criticalDisconnects == nil {
 		w.criticalDisconnects = make(map[*net.Session]*criticalDisconnect)
 	}
@@ -267,10 +371,17 @@ func (w *World) resumeCriticalDisconnects(limit int) {
 			delete(w.criticalDisconnects, session)
 			continue
 		}
+		var applyGhostShopHonor func()
 		write := criticalWrite{accounts: []*model.Account{accountPersistenceSnapshot(player.Account)}}
 		if player.InWorld && player.Char != nil {
-			if _, atomic := w.criticalWrites.queue.store.(playerStateStore); atomic {
-				write.character = &criticalCharacterState{uid: player.Char.UID, state: buildCharState(player, w.now())}
+			_, atomic := w.criticalWrites.queue.store.(playerStateStore)
+			if !atomic {
+				_, atomic = w.criticalWrites.queue.store.(playerStateBatchStore)
+			}
+			if atomic {
+				state := buildCharState(player, w.now())
+				applyGhostShopHonor = w.prepareGhostShopDisconnectHonor(player, state)
+				write.character = &criticalCharacterState{uid: player.Char.UID, state: state}
 			} else if _, sidecar := w.criticalWrites.queue.store.(charStateStore); sidecar {
 				// Never replace an atomic aggregate with two independent writes.
 				retained.admissionErr = errCriticalPersistenceUnsupported
@@ -281,6 +392,9 @@ func (w *World) resumeCriticalDisconnects(limit int) {
 		_, err := w.submitCriticalWriteBound(write, []*Player{player}, true, func(criticalPersistenceResult) error {
 			if w.criticalDisconnects[session] != retained {
 				return errCriticalPersistenceIdentity
+			}
+			if applyGhostShopHonor != nil {
+				applyGhostShopHonor()
 			}
 			retained.saved = true
 			return nil

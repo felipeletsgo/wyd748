@@ -83,7 +83,9 @@ void ConvertBGM(const char* szFileName)
 		_unlink(temporary);
 }
 
-static_assert(dirshow_graph::kCompleteEvent == EC_COMPLETE,
+static_assert(dirshow_graph::kAbortEvent == EC_ERRORABORT &&
+	dirshow_graph::kStoppedEvent == EC_STREAM_ERROR_STOPPED &&
+	dirshow_graph::kCompleteEvent == EC_COMPLETE,
 	"graph event drain must use the DirectShow completion code");
 
 DS_SOUND_CHANNEL::DS_SOUND_CHANNEL()
@@ -143,8 +145,24 @@ char DS_SOUND_CHANNEL::CleanGraph()
 
 HRESULT DS_SOUND_CHANNEL::OnEvent(LPARAM notification)
 {
-	if (!m_notification || notification != m_notification || !dirshow_graph::DrainEvents(*media_event))
+	if (!media_event || !g_pApp || !m_notification || notification != m_notification)
 		return S_FALSE;
+
+	const auto batch = dirshow_graph::DrainEvents(*media_event);
+	switch (dirshow_graph::Decide(batch, m_completionPending))
+	{
+	case dirshow_graph::Playback::Keep:
+		return S_FALSE;
+	case dirshow_graph::Playback::Continue:
+		if (PostMessageA(g_pApp->GetSafeHwnd(), WM_USER + 101, 0, notification))
+			return S_FALSE;
+		[[fallthrough]];
+	case dirshow_graph::Playback::Fail:
+		Stop();
+		return E_FAIL;
+	case dirshow_graph::Playback::Loop:
+		break;
+	}
 
 	HRESULT result = Stop();
 	if (SUCCEEDED(result))
@@ -193,6 +211,7 @@ HRESULT DS_SOUND_CHANNEL::RunLoop(HWND window)
 
 HRESULT DS_SOUND_CHANNEL::Stop()
 {
+	m_completionPending = false;
 	if (m_notification)
 	{
 		m_notification = 0;
@@ -341,7 +360,11 @@ void DS_SOUND_MANAGER::PlayMusic(int nIndex)
 void DS_SOUND_MANAGER::OnEvent(LPARAM notification)
 {
 	if (init_flag && FAILED(channels->OnEvent(notification)))
+	{
+		m_failedMusicIndex = m_nMusicIndex;
+		m_musicFailedAt = timeGetTime();
 		m_nMusicIndex = -1;
+	}
 }
 
 HRESULT DS_SOUND_MANAGER::StopBGM()

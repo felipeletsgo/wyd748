@@ -61,7 +61,11 @@ func TestCriticalSummonOwnerPausesCombatFollowAndRebinding(t *testing.T) {
 			}
 			w.processCriticalCompletions(1)
 			w.tickSummonCombat(w.now())
-			if summon.InstanceID == beforeSummon.InstanceID {
+			if scenario == "thorn-wall" {
+				if !reflect.DeepEqual(*summon, beforeSummon) {
+					t.Fatal("stationary thorn wall moved with its owner")
+				}
+			} else if summon.InstanceID == beforeSummon.InstanceID {
 				t.Fatal("summon did not rebind after owner acknowledgement")
 			}
 			switch scenario {

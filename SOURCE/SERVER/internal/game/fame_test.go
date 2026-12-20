@@ -8,6 +8,24 @@ import (
 	"wydgo/internal/model"
 )
 
+func TestWarriorSealDoesNotSpendOnInvalidCapeIdentity(t *testing.T) {
+	w, p, st := handlerTestWorld(t)
+	catalog, volatiles := fairyDustCatalog(t)
+	w.items, w.volatiles = catalog.Items, volatiles
+	p.Char.Evolution, p.Char.Score.Level = "mortal", 354
+	p.Char.Equip[model.CapeSlot] = model.Item{Index: 545, UID: "invalid"}
+	p.Char.Inv[3] = model.Item{Index: warriorSealItem}
+	p.SpecialCoins = map[string]uint32{fameCounter: model.MaxQuestCounter - 3}
+	trade := &TradeState{OpponentID: 2}
+	p.Trade = trade
+	before := cloneCharacterState(p.Char)
+	w.onUseItem(p.Session, useItemPacket(3, 3))
+	if st.saves != 0 || p.Trade != trade || p.Char.Inv != before.Inv || p.Char.Equip != before.Equip ||
+		counterBalance(p, fameCounter) != model.MaxQuestCounter-3 {
+		t.Fatal("failed cape preparation changed the trade, character or balance")
+	}
+}
+
 // A fama e o unico contador que tem DOIS consumidores caros (Lindy, 1, para o
 // nivel 370 do Arch; Odin, 200, para o nivel 40 do Celestial) e uma unica
 // fonte. Ate esta rodada ela era gasta em ambos e concedida em lugar nenhum --

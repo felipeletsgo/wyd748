@@ -96,12 +96,48 @@ class ClientLocalesTests(unittest.TestCase):
                 self.assertEqual(base[64:], translated[64:], (language, index))
             self.assertFalse((self.runtime / language / 'ItemListWide.csv').exists())
 
+    def test_sephira_weapons_keep_class_without_level_or_stats(self):
+        for index, mask in enumerate((255, 255, 2, 5, 5, 10, 1, 1), start=938):
+            row = self.base_items[index]
+            self.assertEqual(struct.unpack_from('<5h', row, 70), (0, 0, 0, 0, 0), index)
+            self.assertIn((18, mask), struct.iter_unpack('<hh', row[80:128]), index)
+
     def test_itemname_ids_and_names_match_each_localized_catalog(self):
         for language in ('EN', 'PT'):
             records = locales.names(self.read(language, 'Itemname.bin'))
             self.assertEqual(set(records), set(range(6500)))
             for index, item in enumerate(locales.item_rows(self.read(language, 'ItemList.bin'))):
                 self.assertEqual(item[:64].split(b'\0', 1)[0], records[index], (language, index))
+
+    def test_catalog_labels_and_nightmare_letter(self):
+        catalog = locales.catalog_contract()
+        for folder in ('', 'EN', 'PT'):
+            lang = folder or 'EN'
+            names = locales.names(self.read(folder, 'Itemname.bin'))
+            rows = locales.item_rows(self.read(folder, 'ItemList.bin'))
+            for index in (431, 435, 688, 3020, 3389):
+                self.assertEqual(names[index], rows[index][:64].split(b'\0')[0])
+                field = 'item_names' if lang == 'PT' else 'english_item_names'
+                self.assertEqual(names[index], self.policy[field][str(index)].encode('cp1252'))
+            help_rows = locales.help_records(self.read(folder, 'itemhelp.dat'))[5137]
+            self.assertEqual(help_rows, locales.nightmare_help(catalog[5137], lang))
+            self.assertEqual(re.findall(rb'\d+', b' '.join(r[9:] for r in help_rows)), [b'13', b'12'])
+            messages = self.read(folder, 'UI/strdef.bin')
+            for key in (53, 350):
+                raw = messages[key * 128:(key + 1) * 128]
+                text = bytes(x ^ 90 for x in raw).split(b'\0')[0]
+                self.assertEqual(text.decode('cp1252'), self.policy['messages'][str(key)][lang])
+                self.assertEqual(locales.format_tokens(text), [b'%s', b'%d'] if key == 53 else [])
+
+    def test_removed_mount_slots_are_empty(self):
+        catalog = locales.catalog_contract()
+        for folder in ('', 'EN', 'PT'):
+            names = locales.names(self.read(folder, 'Itemname.bin'))
+            rows = locales.item_rows(self.read(folder, 'ItemList.bin'))
+            for index in locales.REMOVED_MOUNT_IDS:
+                self.assertNotIn(index, catalog)
+                self.assertEqual(rows[index], bytes(140), (folder, index))
+                self.assertFalse(names.get(index), (folder, index))
 
     def test_reassigned_items_use_explicit_current_names(self):
         names = locales.names(self.read('PT', 'Itemname.bin'))
@@ -127,6 +163,25 @@ class ClientLocalesTests(unittest.TestCase):
                 text = b' '.join(line[9:] for line in records[index])
                 self.assertIn(str(6 if index < 4021 else 9).encode(), text)
                 self.assertNotIn(b'30%', text)
+
+    def test_reviewed_help_after_skill_overrides(self):
+        for lang in ('EN', 'PT'):
+            items = locales.help_records(self.read(lang, 'itemhelp.dat'))
+            skills = locales.help_records(self.read(lang, 'skillhelp.dat'))
+            items.update(skills)
+            for key, body in items.items():
+                for line in body:
+                    line.decode('cp1252')
+                    self.assertNotIn(b'\xa1\xd8', line, (lang, key))
+                    self.assertNotRegex(line, rb'[a-zA-Z]_[a-zA-Z]', (lang, key))
+            skeleton = b' '.join(row[9:] for row in items[4153])
+            self.assertIn(b'Skeleton' if lang == 'EN' else b'Esqueleto', skeleton)
+            self.assertIn(b'30 days' if lang == 'EN' else b'30 dias', skeleton)
+            if lang == 'EN':
+                for key, body in self.policy['item_help_en'].items():
+                    self.assertEqual([row.rstrip().decode('cp1252') for row in items[int(key)]], body)
+        untouched = {800: [b'FFFFFFFF ITEM_ID'] * 9}
+        self.assertEqual(locales.localized_help(untouched, []), locales.encode_help(untouched))
 
     def test_help_rows_fit_native_buffers(self):
         for language in ('EN', 'PT'):
@@ -241,6 +296,54 @@ class ClientLocalesTests(unittest.TestCase):
         self.assertEqual(base, self.read('EN', 'UI/strdef.bin'))
         self.assertEqual(locales.message_overrides(base, self.policy['messages'], 'UNKNOWN'), base)
 
+    def test_project_travel_and_oath_contracts(self):
+        for folder in ('', 'EN', 'PT'):
+            language = folder or 'EN'
+            data = self.read(folder, 'UI/PotalPos.txt')
+            self.assertEqual(locales.hunting_rows(data), data)
+            self.assertEqual(len(data.splitlines()), 60)
+            self.assertTrue(data.splitlines()[3].endswith(b'2529 1881'))
+            messages = self.read(folder, 'UI/strdef.bin')
+            row = bytes(x ^ 90 for x in messages[300*128:301*128]).split(b'\0')[0]
+            self.assertEqual(row.decode('cp1252'), locales.oath_messages()['300'][language])
+            self.assertLessEqual(len(row[33:]), 33)
+            self.assertIn(b'100', row[:33])
+            self.assertIn(b'EXP', row[:33])
+            help_rows = locales.help_records(self.read(folder, 'itemhelp.dat'))
+            for item in range(4106, 4110):
+                warning = b' '.join(help_rows[item])
+                self.assertRegex(warning, rb'100[ _]+[Mm]il')
+                self.assertIn(b'EXP', warning)
+            self.assertEqual(locales.message_overrides(messages, {}, language), messages)
+
+    def test_required_gameplay_actions(self):
+        for lang in ('', 'EN', 'PT'):
+            data = self.read(lang, 'UI/strdef.bin')
+            self.assertEqual(locales.checksum(data[:-4]), struct.unpack('<I', data[-4:])[0])
+            for index in (152, 364, 365, 407, 409):
+                start = index * 128
+                text = bytes(x ^ 90 for x in data[start:start+128]).split(b'\0')[0]
+                self.assertTrue(text.strip())
+                self.assertFalse(locales.format_tokens(text))
+                if index != 152:
+                    self.assertEqual(text.decode('cp1252'), self.policy['messages'][str(index)][lang or 'EN'])
+                if index in (152, 407):
+                    self.assertLessEqual(len(text), 34)
+
+    def test_extended_ui_actions(self):
+        scenes = locales.ROOT / 'SOURCE/CLIENT/TMProject748/internal/app/scenes'
+        keys = ['kChannelTransferPending', 'kRuneDonationCaption', 'kMoveCloserToInteract', 'kGuildSubLeader']
+        for lang in ('EN', 'PT'):
+            data = self.read(lang, 'UI/UIString.txt')
+            locales.validate_ui_strings(data)
+            with self.assertRaises(ValueError):
+                locales.validate_ui_strings(data + b'231\tReserved\r\n')
+            for row in range(346, 350):
+                self.assertTrue(any(line.startswith(str(row).encode() + b'\t') for line in data.splitlines()))
+        for suffix, key in zip(('SessionPackets', 'Events', 'Input', 'UI'), keys):
+            text = (scenes / ('TMFieldScene' + suffix + '.cpp')).read_text(encoding='utf8')
+            self.assertIn('ui_text::RowOr(g_UIString, ui_text::' + key, text)
+
     def test_ui_string_indices_preserve_current_contract(self):
         def parse(data):
             result = {}
@@ -254,9 +357,9 @@ class ClientLocalesTests(unittest.TestCase):
         en = parse(self.read('EN', 'UI/UIString.txt')); pt = parse(self.read('PT', 'UI/UIString.txt'))
         self.assertEqual(set(en), set(pt))
         # Row 231 remains reserved.
-        self.assertEqual(set(pt), set(range(1, 346)) - {231})
+        self.assertEqual(set(pt), locales.UI_STRING_IDS)
         self.assertEqual(self.read('', 'UI/UIString.txt'), self.read('EN', 'UI/UIString.txt'))
-        for index in range(267, 346):
+        for index in range(267, 350):
             self.assertTrue(en[index] and pt[index])
         for rows in (en, pt):
             self.assertEqual(locales.format_tokens(rows[328]), [b'%s'])
@@ -278,7 +381,7 @@ class ClientLocalesTests(unittest.TestCase):
         for row in self.policy['files']['UI/UIString.txt'].splitlines():
             index, text = row.split(None, 1)
             policy_rows[int(index)] = text
-        for index in range(267, 344):
+        for index in range(267, 350):
             self.assertEqual(pt[index].decode("cp1252"), policy_rows[index], index)
 
     def test_custom_help_pagination_and_command_tokens_are_preserved(self):

@@ -16,7 +16,7 @@ type criticalInventorySlotChange struct {
 func (w *World) queueCriticalSlotWrite(p *Player, proposed *model.Account, operation string,
 	apply, publish func(), reject func(criticalPersistenceResult) error) error {
 	return w.queueCriticalAccountWrite(p, proposed, criticalWrite{}, operation, "", apply, publish, true,
-		criticalAccountMutationHooks{rejectResult: reject, cancelPendingInvite: true})
+		criticalAccountMutationHooks{rejectResult: reject})
 }
 
 // Deletion and splitting change at most two visible inventory slots. The actor

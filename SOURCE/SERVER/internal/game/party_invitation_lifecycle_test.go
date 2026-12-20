@@ -67,10 +67,10 @@ func TestExpiredPartyInviteClearsLegacyPanelBeforeManagerTransition(t *testing.T
 			w.handle(command{s: member.Session, pkt: partyManagerPacket(request)})
 			opcodes := drainPartyInviteFrames(t, member)
 			reset, roster := slices.Index(opcodes, wire.OpPartyRemove), slices.Index(opcodes, wire.OpPartyAdd)
+			manager := slices.Index(opcodes, wire.OpPartyManagerState)
 			if member.Party == nil || member.InviteFrom != 0 || !member.InviteUntil.IsZero() ||
-				reset < 0 || roster <= reset || slices.Contains(opcodes[reset+1:], wire.OpPartyRemove) ||
-				!slices.Contains(opcodes[roster+1:], wire.OpPartyManagerState) {
-				t.Fatalf("expected one reset before the manager roster, got %04X", opcodes)
+				reset < 0 || roster <= reset || manager <= reset || slices.Contains(opcodes[reset+1:], wire.OpPartyRemove) {
+				t.Fatalf("expected one reset before the manager state and quick roster, got %04X", opcodes)
 			}
 			if join && member.Party != host.Party {
 				t.Fatal("request did not join the host")

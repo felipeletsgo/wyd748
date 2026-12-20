@@ -187,7 +187,6 @@ TMScene::TMScene() : TreeNode(0)
 
 	m_pTextCompose = nullptr;
 	m_pTextComposeB = nullptr;
-	m_bMsgRemoveServer = 0;
 
 	for (int i = 0; i < 2; ++i)
 	{
@@ -833,92 +832,69 @@ int TMScene::FrameMove(unsigned int dwServerTime)
 				!m_pGround->m_bDungeon && !camera->m_bInWater);
 		}
 
-		// Neighbor requests are collected first and attached after the
-		// switches (ground_neighbor policy prevents corner reload loops).
-		TMGround* const groundAtStart = m_pGround;
+		// A crossed edge takes priority over corner prefetch.
+		using ground_neighbor::Crossing;
+		auto crossed = ground_neighbor::Crossed(dX, dY, static_cast<float>(nShold));
+		// At a diagonal, use the vertical route if the horizontal edge is closed.
+		if ((crossed == Crossing::Left && !m_pGround->m_pLeftGround && m_pGround->m_cLeftEnable != 1) ||
+			(crossed == Crossing::Right && !m_pGround->m_pRightGround && m_pGround->m_cRightEnable != 1))
+		{
+			const auto vertical = ground_neighbor::Crossed(0, dY, static_cast<float>(nShold));
+			if (vertical != Crossing::None)
+				crossed = vertical;
+		}
+		if (crossed != Crossing::None)
+		{
+			auto cross = [&](EDirection direction, TMGround*& neighbor) {
+				if (!neighbor && !GroundNewAttach(direction))
+					return;
+				if (!neighbor)
+					return;
+				m_pGround = neighbor;
+				m_nCurrentGroundIndex = (m_nCurrentGroundIndex + 1) % 2;
+				m_pGround->SetMiniMapData();
+				RenderDevice::m_bDungeon = m_pGround->m_bDungeon;
+			};
+			switch (crossed)
+			{
+			case Crossing::Left: cross(EDirection::EDIR_LEFT, m_pGround->m_pLeftGround); break;
+			case Crossing::Right: cross(EDirection::EDIR_RIGHT, m_pGround->m_pRightGround); break;
+			case Crossing::Up: cross(EDirection::EDIR_UP, m_pGround->m_pUpGround); break;
+			case Crossing::Down: cross(EDirection::EDIR_DOWN, m_pGround->m_pDownGround); break;
+			default: break;
+			}
+			return 1;
+		}
+
 		ground_neighbor::Need needX;
 		ground_neighbor::Need needY;
 		EDirection dirX = EDirection::EDIR_LEFT;
 		EDirection dirY = EDirection::EDIR_UP;
-
-		if (dX >= 0.0f && (float)prefetchDistance > dX)
+		if (dX >= 0 && dX < prefetchDistance)
+			needX = ground_side::Demand(dX, m_pGround->m_pLeftGround != nullptr, m_pGround->m_cLeftEnable == 1,
+				m_pGround->m_pRightGround != nullptr);
+		else if (dX > 128 - prefetchDistance && dX < 128)
 		{
-			needX = ground_side::Demand(dX, m_pGround->m_pLeftGround != nullptr, m_pGround->m_cLeftEnable == 1);
-			dirX = EDirection::EDIR_LEFT;
-		}
-		else if (dX < 0.0f && dX > (float)-nShold)
-		{
-			if (m_pGround->m_pLeftGround)
-			{
-				m_pGround = m_pGround->m_pLeftGround;
-
-				m_nCurrentGroundIndex = (m_nCurrentGroundIndex + 1) % 2;
-				
-				m_pGround->SetMiniMapData();
-			}
-		}
-		else if (dX > (float)(128 - prefetchDistance) && dX < 128.0f)
-		{
-			needX = ground_side::Demand(128.0f - dX, m_pGround->m_pRightGround != nullptr,
-				m_pGround->m_cRightEnable == 1);
+			needX = ground_side::Demand(128 - dX, m_pGround->m_pRightGround != nullptr, m_pGround->m_cRightEnable == 1,
+				m_pGround->m_pLeftGround != nullptr);
 			dirX = EDirection::EDIR_RIGHT;
 		}
-		else if (dX >= 128.0f && (float)(nShold + 128) > dX && m_pGround->m_pRightGround)
+		if (dY >= 0 && dY < prefetchDistance)
+			needY = ground_side::Demand(dY, m_pGround->m_pUpGround != nullptr, m_pGround->m_cUpEnable == 1,
+				m_pGround->m_pDownGround != nullptr);
+		else if (dY > 128 - prefetchDistance && dY < 128)
 		{
-			m_pGround = m_pGround->m_pRightGround;
-
-			m_nCurrentGroundIndex = (m_nCurrentGroundIndex + 1) % 2;
-
-			m_pGround->SetMiniMapData();
-		}
-
-		if (dY >= 0.0f && (float)prefetchDistance > dY)
-		{
-			needY = ground_side::Demand(dY, m_pGround->m_pUpGround != nullptr, m_pGround->m_cUpEnable == 1);
-			dirY = EDirection::EDIR_UP;
-		}
-		else if (dY < 0.0f && dY > (float)-nShold)
-		{
-			if (m_pGround->m_pUpGround)
-			{
-				m_pGround = m_pGround->m_pUpGround;
-
-				m_nCurrentGroundIndex = (m_nCurrentGroundIndex + 1) % 2;
-
-				m_pGround->SetMiniMapData();
-			}
-		}
-		else if (dY > (float)(128 - prefetchDistance) && (float)128 > dY)
-		{
-			needY = ground_side::Demand(128.0f - dY, m_pGround->m_pDownGround != nullptr,
-				m_pGround->m_cDownEnable == 1);
+			needY = ground_side::Demand(128 - dY, m_pGround->m_pDownGround != nullptr, m_pGround->m_cDownEnable == 1,
+				m_pGround->m_pUpGround != nullptr);
 			dirY = EDirection::EDIR_DOWN;
 		}
-		else if (dY >= (float)128 && (float)(nShold + 128) > dY && m_pGround->m_pDownGround)
+		if (ground_neighbor::ShouldAttach(needX, needY) && GroundNewAttach(dirX))
 		{
-			m_pGround = m_pGround->m_pDownGround;
-
-			m_nCurrentGroundIndex = (m_nCurrentGroundIndex + 1) % 2;
-
-			m_pGround->SetMiniMapData();
+			needX.attached = true;
+			needY.attached = false;
 		}
-
-		// After a switch the distances refer to the previous field; the next
-		// frame measures again.
-		if (m_pGround != groundAtStart)
-		{
-			RenderDevice::m_bDungeon = m_pGround->m_bDungeon;
-		}
-		else
-		{
-			if (ground_neighbor::ShouldAttach(needX, needY) && GroundNewAttach(dirX))
-			{
-				needX.attached = true;
-				needY.attached = false;
-			}
-			if (ground_neighbor::ShouldAttach(needY, needX))
-				GroundNewAttach(dirY);
-		}
+		if (ground_neighbor::ShouldAttach(needY, needX))
+			GroundNewAttach(dirY);
 	}
 
 	return 1;

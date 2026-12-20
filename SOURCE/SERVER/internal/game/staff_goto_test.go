@@ -65,7 +65,11 @@ func TestStaffGotoRejectsUnsafePlayerStatesAndCityWar(t *testing.T) {
 	}{
 		{name: "dead", setup: func(_ *World, p *Player) { setPlayerCurHP(p.Char, 0) }},
 		{name: "poisoned persistence", setup: func(_ *World, p *Player) { p.PersistencePoisoned = true }},
-		{name: "trade", setup: func(_ *World, p *Player) { p.Trade = &TradeState{} }},
+		{name: "trade", setup: func(w *World, p *Player) {
+			peer, _ := networkedTestPlayer(2, "TradePeer", p.X+1, p.Y)
+			w.players[peer.Session], w.playersByID[peer.ID] = peer, peer
+			p.Trade, peer.Trade = &TradeState{OpponentID: peer.ID}, &TradeState{OpponentID: p.ID}
+		}},
 		{name: "ghost shop", setup: func(_ *World, p *Player) { p.GhostShop = &GhostShop{} }},
 		{name: "city war", setup: func(w *World, p *Player) { w.cityFighters = map[*Player]cityFighter{p: {city: 0, guild: 1}} }},
 	} {

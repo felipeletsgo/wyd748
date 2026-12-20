@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "../../application/ActionMessage.h"
 #include "TMFieldScene.h"
 #include "FieldActionPolicy.h"
 #include "ResourceControl.h"
@@ -16,6 +17,7 @@
 #include "../../application/FieldCoinInputPolicy.h"
 #include "../../application/SceneSafetyPolicy.h"
 #include "../../wire/GamblePacket.h"
+#include "../../core/ClientLanguage.h"
 
 #include <utility>
 
@@ -190,6 +192,18 @@ void TMFieldScene::UpdateFieldActionTimeouts()
 		return;
 
 	const auto connection = g_pSocketManager->ConnectionGeneration();
+	if (m_cGambleType == 1 || m_cGambleType == 2)
+	{
+		auto* reel = m_cGambleType == 1 ? m_pReelPanel : m_pReelPanel2;
+		char text[48]{};
+		if (reel && reel->m_prize.Finish(connection, m_pGambleStore && m_pGambleStore->IsVisible() &&
+			reel->IsVisible() && m_pMessagePanel, reel->m_bRoling || reel->m_dwStopTime != 0,
+			client_language::Session() == client_language::Language::Portuguese, text))
+		{
+			m_pMessagePanel->SetMessage(text, 4000);
+			m_pMessagePanel->SetVisible(1, 1);
+		}
+	}
 	auto& composition = g_pObjectManager->m_compositionReply;
 	auto& gamble = g_pObjectManager->m_gambleReply;
 	if (!composition.Waiting(connection))
@@ -622,6 +636,7 @@ int TMFieldScene::OnPacketRESULTGAMBLE(MSG_ResultGamble* pStd)
 		if (pStd->Result[line] > 0)
 			reel->SetResult(line);
 
+	reel->m_prize.Receive(pStd->Prize, g_pSocketManager->ConnectionGeneration());
 	reel->SetRoll(false,
 		pStd->StopPosition[0],
 		pStd->StopPosition[1],
@@ -878,10 +893,8 @@ int TMFieldScene::MouseClick_QuestNPC(unsigned int dwServerTime, TMHuman* pOver)
 	{
 		if (!m_pMessageBox->IsVisible())
 		{
-			if (pOver->m_sHeadIndex == 51 && _locationCheck(pOver->m_vecPosition, 16, 16))
-				m_pMessageBox->SetMessage(g_pMessageStringTable[404], pOver->m_stScore.Merchant & 0xF, 0);
-			else
-				m_pMessageBox->SetMessage(g_pMessageStringTable[152], pOver->m_stScore.Merchant & 0xF, 0);
+            m_pMessageBox->SetMessage(action_message::Text(g_pMessageStringTable,
+                action_message::Key::ContinueInteraction), pOver->m_stScore.Merchant & 0xF, 0);
 
 			m_pMessageBox->m_dwArg = pOver->m_dwID;
 			m_pMessageBox->m_npcTarget = pOver->m_dwID;
@@ -890,19 +903,8 @@ int TMFieldScene::MouseClick_QuestNPC(unsigned int dwServerTime, TMHuman* pOver)
 
 		return 1;
 	}
-	if ((pOver->m_stScore.Merchant & 0xF) == 4 && pOver->m_sHeadIndex == 271)
-	{
-		if (!m_pMessageBox->IsVisible())
-		{
-			m_pMessageBox->SetMessage(g_pMessageStringTable[348], 271, 0);
-			m_pMessageBox->m_dwArg = pOver->m_dwID;
-			m_pMessageBox->m_npcTarget = pOver->m_dwID;
-			m_pMessageBox->SetVisible(1);
-		}
-		return 1;
-	}
-
-	if (pOver->m_dwID >= 1000 && (pOver->m_stScore.Merchant & 0xF) == 9 && pOver->m_sHeadIndex == 51)
+	// GodGovernment uses the neutral NPC request until the server offers an exchange.
+    if (pOver->m_dwID >= 1000 && (pOver->m_stScore.Merchant & 0xF) == 9 && pOver->m_sHeadIndex == 51)
 	{
 		if (!m_pInputGoldPanel || m_pInputGoldPanel->IsVisible() || m_pMessageBox->IsVisible() ||
 			!IsNpcInInteractionRange(pOver->m_dwID, RuneDonationRange))
@@ -920,7 +922,7 @@ int TMFieldScene::MouseClick_QuestNPC(unsigned int dwServerTime, TMHuman* pOver)
 		pEdit->m_strComposeText[0] = '\0';
 		pEdit->SetText(nullptr);
 		pText->SetText(const_cast<char*>(ui_text::RowOr(g_UIString, ui_text::kRuneDonationCaption,
-			"Enter the gold amount to donate.")), 0);
+			"Donate in units of 1,000,000 gold.")), 0);
 		m_nCoinMsgType = coin_input::kRuneDonationMode;
 		m_donationNpcTarget = pOver->m_dwID;
 		m_pInputGoldPanel->SetVisible(1);

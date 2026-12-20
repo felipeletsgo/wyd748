@@ -9,6 +9,8 @@ import (
 	"wydgo/internal/wire"
 )
 
+var errPickupCapacity = errors.New("critical pickup: inventory full")
+
 // queueGroundPickup prepares one slot or currency balance without touching live
 // economy. The object remains registered until the identity-bound World commit.
 // A nonzero gold value selects currency; zero selects ordinary item pickup.
@@ -18,12 +20,18 @@ func (w *World) queueGroundPickup(p *Player, g *GroundItem, requestedSlot int, g
 		g == nil || w.groundItems[g.ID] != g {
 		return errCriticalPersistenceIdentity
 	}
-	if g.criticalReserved() || w.criticalTradeReserved(p) {
-		return errCriticalPersistenceBusy
+	if g.criticalReserved() {
+		return objectConflict.busy()
+	}
+	if conflict := w.criticalTradeConflict(p); conflict != noConflict {
+		return conflict.busy()
 	}
 	if g.Permanent || !p.InWorld || playerCurHP(p.Char) == 0 ||
 		!w.groundItemVisibleToPlayer(p, g) || chebyshev(p.X, p.Y, g.X, g.Y) > pickupRange {
 		return errors.New("critical pickup: object is not eligible")
+	}
+	if !w.groundPickupAllowed(p, g, w.now()) {
+		return errors.New("critical pickup: object is protected or expired")
 	}
 	proposed := accountStateSnapshot(p.Account)
 	character := &proposed.Chars[p.CharSlot]
@@ -42,7 +50,7 @@ func (w *World) queueGroundPickup(p *Player, g *GroundItem, requestedSlot int, g
 		var ok bool
 		changed, ok = w.receiveLoot(character, item, requestedSlot)
 		if !ok || len(changed) == 0 {
-			return errors.New("critical pickup: inventory full")
+			return errPickupCapacity
 		}
 		slot = changed[0]
 		item = character.Inv[slot]
@@ -51,7 +59,7 @@ func (w *World) queueGroundPickup(p *Player, g *GroundItem, requestedSlot int, g
 	var water *criticalInstanceDeparture
 	if g.waterRewardRuntime != "" {
 		if w.criticalInstanceRuntimeReserved(g.waterRewardRuntime) {
-			return errCriticalPersistenceBusy
+			return instanceConflict.busy()
 		}
 		now := w.now()
 		if !w.groundPickupAllowed(p, g, now) {
@@ -143,8 +151,11 @@ func (w *World) queueGroundDrop(p *Player, g *GroundItem, req dropItemRequest, i
 		g == nil || w.groundItems[g.ID] != g {
 		return errCriticalPersistenceIdentity
 	}
-	if g.criticalReserved() || w.criticalTradeReserved(p) {
-		return errCriticalPersistenceBusy
+	if g.criticalReserved() {
+		return objectConflict.busy()
+	}
+	if conflict := w.criticalTradeConflict(p); conflict != noConflict {
+		return conflict.busy()
 	}
 	source := playerSlotOf(p, req.srcType, req.srcPos)
 	if source == nil || *source != item || item.Index == 0 || g.Permanent ||
@@ -192,7 +203,14 @@ func (w *World) queueGroundDrop(p *Player, g *GroundItem, req dropItemRequest, i
 			}
 			*playerSlotOf(p, req.srcType, req.srcPos) = model.Item{}
 			g.criticalDrop = 0
-			w.publishItemSpawn(g)
+			if g.OwnerUID != "" {
+				g.deferProtectionStart = true
+			}
+			if g.InstanceID != "" && w.itemInstances[g.InstanceID] == nil {
+				w.releaseGroundItemToPublic(g, w.now(), true)
+			} else {
+				w.publishItemSpawn(g)
+			}
 			if !p.Session.IsClosed() {
 				p.Session.Send(wire.CNFDropItem(uint32(req.srcType), uint32(req.srcPos), req.rotate, g.X, g.Y))
 				p.Session.Send(wire.SendItem(p.ID, req.srcType, req.srcPos, model.Item{}))

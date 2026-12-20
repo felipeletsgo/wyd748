@@ -24,7 +24,7 @@ func (w *World) onDeleteItem(s *net.Session, pkt []byte) {
 		w.shuttingDown || p.PersistencePoisoned || s.IsClosed() || w.criticalPlayerReserved(p) {
 		return
 	}
-	if p.Trade != nil && w.criticalPlayerReserved(w.playerByID(p.Trade.OpponentID)) {
+	if peer := w.activeTradeOpponent(p); peer != nil && w.criticalPlayerReserved(peer) {
 		return
 	}
 	slotRaw := binary.LittleEndian.Uint32(pkt[12:16])
@@ -98,7 +98,7 @@ func (w *World) onSplitItem(s *net.Session, pkt []byte) {
 		w.shuttingDown || p.PersistencePoisoned || s.IsClosed() || w.criticalPlayerReserved(p) {
 		return
 	}
-	if p.Trade != nil && w.criticalPlayerReserved(w.playerByID(p.Trade.OpponentID)) {
+	if peer := w.activeTradeOpponent(p); peer != nil && w.criticalPlayerReserved(peer) {
 		return
 	}
 	slotRaw := binary.LittleEndian.Uint32(pkt[12:16])
@@ -111,8 +111,8 @@ func (w *World) onSplitItem(s *net.Session, pkt []byte) {
 	}
 	sourceSlot := int(slotRaw)
 	source := p.Char.Inv[sourceSlot]
-	total := itemStackAmount(source)
-	if source.Index != uint16(indexRaw) || itemAmountEffectSlot(source) < 0 ||
+	_, total, ok := stackSignature(source)
+	if source.Index != uint16(indexRaw) || !ok || !w.isStackableItem(source.Index) ||
 		total <= 1 || amount >= total {
 		w.recordSecurityViolation(s, wire.OpSplitItem, "requested stack differs from inventory")
 		s.Send(wire.SendItem(p.ID, placeInv, byte(sourceSlot), source))

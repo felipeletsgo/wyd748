@@ -11,7 +11,6 @@ import (
 
 	"wydgo/internal/control"
 	"wydgo/internal/store"
-	"wydgo/internal/wire"
 )
 
 // metrics.go -- game-loop instrumentation through expvar (stdlib). Prometheus
@@ -44,7 +43,9 @@ var (
 	metricCriticalDeferredCommands = expvar.NewInt("world_critical_deferred_commands")
 	// Legacy inline writes refused because the coordinator owns persistence.
 	metricSyncPersistenceRejected = expvar.NewInt("world_sync_persistence_rejected")
-	// Account-only operations isolated after an unknown or unverifiable outcome.
+	// Count each refusal at its guard, never when the error is propagated.
+	metricCriticalBusy = expvar.NewMap("world_critical_busy_total")
+	// Operations isolated after an unknown or unverifiable outcome.
 	metricCriticalQuarantined = expvar.NewInt("world_critical_quarantined")
 	metricCommandsTotal       = expvar.NewInt("world_commands_total")
 	// metricCommandDurationMicros accumulates the time spent per opcode.
@@ -85,6 +86,7 @@ var (
 	metricCriticalAdmission       = expvar.NewMap("world_critical_admission_rejected_total")
 	metricCriticalDurationBuckets = expvar.NewMap("world_critical_duration_buckets")
 	// Views whose optional creations waited for output queue room (scene.go).
+	metricChatSkipped   = expvar.NewInt("world_chat_skipped_total")
 	metricSceneDeferred = expvar.NewInt("world_scene_deferred_total")
 	// Account-only quarantines released after their exact outcome was final.
 	metricCriticalQuarantineReleased = expvar.NewInt("world_critical_quarantine_released_total")
@@ -96,6 +98,7 @@ var (
 
 // Closed label sets for critical persistence outcomes and admission refusals.
 var (
+	criticalBusyLabels      = control.CriticalBusyLabels
 	criticalOutcomeLabels   = control.CriticalOutcomeLabels
 	criticalAdmissionLabels = control.CriticalAdmissionLabels
 )
@@ -103,6 +106,9 @@ var (
 func init() {
 	for _, label := range criticalOutcomeLabels {
 		metricCriticalOutcomes.Add(label, 0)
+	}
+	for _, label := range criticalBusyLabels {
+		metricCriticalBusy.Add(label, 0)
 	}
 	for _, label := range criticalAdmissionLabels {
 		metricCriticalAdmission.Add(label, 0)
@@ -296,92 +302,18 @@ func observeNPCDefinitionApply(channel uint8, updatedAt, now time.Time) {
 	metricNPCDefinitionApplyDelayMicros.Set(strconv.Itoa(int(channel)), value)
 }
 
-// lastTickAt keeps the time of the previous tick to compute the lag. It is
-// atomic because expvar publishes functions that another goroutine (the HTTP
-// handler) can read, although the write always comes from the game loop.
-var inboundCommandMetricLabels = map[uint16]string{
-	wire.OpConnectAccount:          "0x20D",
-	wire.OpCreateCharacter:         "0x20F",
-	wire.OpDeleteCharacter:         "0x211",
-	wire.OpCharacterTransfer:       "0xFAA",
-	wire.OpDeclareServerWar:        "0xED7",
-	wire.OpRefuseServerWar:         "0xED8",
-	wire.OpBuyLotteryTicket:        "0x3B8",
-	wire.OpHellStoreBuy:            "0x2BD",
-	wire.OpStoreGoldRequest:        "0x3D1",
-	wire.OpCharacterLogin:          "0x213",
-	wire.OpCharacterLogout:         "0x215",
-	wire.OpClientIntegrityResponse: "0x2C2",
-	wire.OpQuizAnswer:              "0x7F11",
-	wire.OpPremiumBuy:              "0x7F21",
-	wire.OpSwapItem:                "0x376",
-	wire.OpDeposit:                 "0x388",
-	wire.OpWithdraw:                "0x387",
-	wire.OpUseItem:                 "0x373",
-	wire.OpUsePremiumFirework:      "0x3C9",
-	wire.OpCapsuleInfo:             "0x2CD",
-	wire.OpPutoutSeal:              "0x3CC",
-	wire.OpBuyToto:                 "0x3CE",
-	wire.OpDoJackpotBet:            "0x2BE",
-	wire.OpUseNPC:                  "0x28B",
-	wire.OpReqShopList:             "0x27B",
-	wire.OpBuyItem:                 "0x379",
-	wire.OpSellItem:                "0x37A",
-	wire.OpQuotedSellItem:          "0x7F40",
-	wire.OpDropListQuery:           "0x7F41",
-	wire.OpPartyManagerRequest:     "0x7F43",
-	wire.OpApplyBonus:              "0x277",
-	wire.OpPartyRequest:            "0x37F",
-	wire.OpPartyAccept:             "0x3AB",
-	wire.OpPartyRemove:             "0x37E",
-	wire.OpTrade:                   "0x383",
-	wire.OpCloseTrade:              "0x384",
-	wire.OpAutoTrade:               "0x397",
-	wire.OpReqTradeList:            "0x39A",
-	wire.OpReqBuyAutoTrade:         "0x398",
-	wire.OpDropItem:                "0x272",
-	wire.OpGetItem:                 "0x270",
-	wire.OpDeleteItem:              "0x2E4",
-	wire.OpUpdateItem:              "0x374",
-	wire.OpSplitItem:               "0x2E5",
-	wire.OpSetShortSkill:           "0x378",
-	wire.OpMessageChat:             "0x333",
-	wire.OpMessageWhisper:          "0x334",
-	wire.OpChangeCity:              "0x291",
-	wire.OpReqTeleport:             "0x290",
-	wire.OpAirMove:                 "0xAD9",
-	wire.OpPKMode:                  "0x399",
-	wire.OpMoveStop:                "0x2CB",
-	wire.OpUpdateScore:             "0x336",
-	wire.OpRestart:                 "0x289",
-	wire.OpPing:                    "0x3A0",
-	wire.OpSysQuit:                 "0x3AE",
-	wire.OpAction:                  "0x366",
-	wire.OpActionStop:              "0x367",
-	wire.OpIllusion:                "0x368",
-	wire.OpREQMobByID:              "0x369",
-	wire.OpGuildDeprivate:          "0x28C",
-	wire.OpInviteGuild:             "0x3D5",
-	wire.OpGuildAlly:               "0xE12",
-	wire.OpGuildWar:                "0xE0E",
-	wire.OpChallenge:               "0x28E",
-	wire.OpChallengeConfirm:        "0x28F",
-	wire.OpMotion:                  "0x36A",
-	wire.OpClientUnknown2BC:        "0x2BC",
-	wire.OpAttackOne:               "0x39D",
-	wire.OpAttackTwo:               "0x39E",
-	wire.OpAttackMulti:             "0x36C",
-	wire.OpPlayerChallenge:         "0x39F",
-	wire.OpCombineTiny:             "0x3C0",
-	wire.OpCombineLindy:            "0x2C3",
-	wire.OpCombineCompositor:       "0x3A6",
-	wire.OpCombineAgatha:           "0x3BA",
-	wire.OpCombineAylin:            "0x3B5",
-	wire.OpCombineEhre:             "0x2D3",
-	wire.OpCombineOdin:             "0x2D2",
-	wire.OpCombineExtracao:         "0x2D4",
-	wire.OpCombineAlquimia:         "0x2E1",
-}
+// Build the labels once from the framing allowlist. Each command still
+// uses a single lookup, including rejected opcodes in the unknown bucket.
+var inboundCommandMetricLabels = func() map[uint16]string {
+	labels := make(map[uint16]string)
+	for raw := range 1 << 16 {
+		opcode := uint16(raw)
+		if _, allowed := exactInboundPacketSize(opcode); allowed {
+			labels[opcode] = fmt.Sprintf("0x%X", opcode)
+		}
+	}
+	return labels
+}()
 
 var metricDurationBucketLimits = [...]time.Duration{
 	time.Millisecond,

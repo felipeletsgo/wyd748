@@ -93,7 +93,8 @@ func TestCriticalInstanceExpiryRetiresEntitiesOnlyAfterAcknowledgement(t *testin
 			claimCriticalTestPlayers(t, w, leader, member)
 			inst := &ItemInstance{
 				RuntimeID: "expiry-test", Config: model.VolatileInstance{ID: "expiry-test",
-					Mode: "shared_timed_zone", FinishPolicy: "respawn_until_timeout", ExitX: 2050, ExitY: 2050},
+					Mode: "shared_timed_zone", FinishPolicy: "respawn_until_timeout",
+					X: leader.X, Y: leader.Y, AreaRadius: 12, ExitX: 2050, ExitY: 2050},
 				MemberIDs: []uint16{leader.ID, member.ID}, MobIDs: map[uint16]struct{}{1400: {}},
 				NPCIDs: map[uint16]struct{}{1401: {}}, Remaining: 1, HardDeadline: clock.Now().Add(time.Second),
 			}

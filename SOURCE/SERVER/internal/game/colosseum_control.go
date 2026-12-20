@@ -62,12 +62,9 @@ func (w *World) enqueueColosseum(req *colosseumRequest) (control.ColosseumResult
 	}
 }
 
-func (w *World) colosseumSnapshot() control.ColosseumStatus {
-	now := w.now()
-	s := control.ColosseumStatus{Version: 1, AsOf: now.UTC(), Schedule: []control.ColosseumSchedule{}}
-	c := w.colosseum
+func (c *colosseumRuntime) ensureEpoch() string {
 	if c == nil {
-		return s
+		return ""
 	}
 	if c.epoch == "" {
 		var b [16]byte
@@ -79,6 +76,17 @@ func (w *World) colosseumSnapshot() control.ColosseumStatus {
 			c.revision = 1
 		}
 	}
+	return c.epoch
+}
+
+func (w *World) colosseumSnapshot() control.ColosseumStatus {
+	now := w.now()
+	s := control.ColosseumStatus{Version: 1, AsOf: now.UTC(), Schedule: []control.ColosseumSchedule{}}
+	c := w.colosseum
+	if c == nil {
+		return s
+	}
+	c.ensureEpoch()
 	s.Epoch, s.Revision, s.Enabled, s.Stage = c.epoch, c.revision, c.config.Enabled, c.stage
 	s.Active = c.stage >= 1 && c.stage <= 7
 	s.PendingExits = len(c.exits)

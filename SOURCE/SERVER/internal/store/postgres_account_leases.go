@@ -320,7 +320,7 @@ func (s *PostgresStore) persistAccountSnapshots(ctx context.Context, tx pgx.Tx,
 			return ErrAccountLeaseFenced
 		}
 	}
-	return writeAccountSnapshots(ctx, tx, snapshots, createOnly)
+	return writeAccountSnapshotsForChannel(ctx, tx, snapshots, createOnly, s.instanceChannel)
 }
 
 func postgresAccountKey(account string) (string, error) {

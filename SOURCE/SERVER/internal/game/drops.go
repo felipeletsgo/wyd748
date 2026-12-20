@@ -128,6 +128,10 @@ func (w *World) planMobDrops(p *Player, m *Mob) []plannedDrop {
 }
 
 func (w *World) publishPlannedDrops(drops []plannedDrop) {
+	w.publishPlannedDropsWithNoSpaceNotice(drops, nil)
+}
+
+func (w *World) publishPlannedDropsWithNoSpaceNotice(drops []plannedDrop, noSpaceNotified map[*Player]struct{}) {
 	for _, drop := range drops {
 		// Inventory rewards are already durable, even if the socket has gone.
 		if drop.inventoryPos >= 0 {
@@ -152,9 +156,18 @@ func (w *World) publishPlannedDrops(drops []plannedDrop) {
 			}
 			owner = drop.globalDrop.owner
 		}
-		created := w.createGroundDropCell(drop.x, drop.y, drop.item, false, drop.instanceID, owner)
+		created, result := w.createGroundDropCellWithResult(drop.x, drop.y, drop.item, false, drop.instanceID, owner)
 		w.settleGlobalDrop(drop.globalDrop, created != nil)
 		if created == nil {
+			if result == groundDropNoSpace {
+				if noSpaceNotified == nil {
+					noSpaceNotified = make(map[*Player]struct{})
+				}
+				if _, sent := noSpaceNotified[drop.player]; !sent {
+					noSpaceNotified[drop.player] = struct{}{}
+					drop.player.Session.Send(wire.MessagePanel(w.msgFor(drop.player, "_NN_Cant_Drop_Here")))
+				}
+			}
 			continue
 		}
 		w.publishItemSpawn(created)
@@ -188,11 +201,10 @@ func (w *World) rollMobGold(p *Player, m *Mob) uint32 {
 	if amount > 2000 {
 		amount = 2000
 	}
-	const goldCap = 2_000_000_000 // Historical character gold cap.
-	if p.Char.Gold > goldCap-uint32(amount) {
-		p.Char.Gold = goldCap
-	} else {
-		p.Char.Gold += uint32(amount)
+	if p.Char.Gold >= maxCharacterGold {
+		return 0
 	}
-	return uint32(amount)
+	credited := min(uint32(amount), maxCharacterGold-p.Char.Gold)
+	p.Char.Gold += credited
+	return credited
 }

@@ -52,7 +52,7 @@ func assertCriticalEntryPackets(t *testing.T, p *Player) {
 		wire.CreateMobWithGuildRank(p.ID, ch.Name, ch.X, ch.Y, bodyMesh(ch), bodyAncient(ch), wireScoreState(ch), ch.Affects[:], 2, ch.GuildID, ch.GuildRank, ch.CP, model.AppearanceCapeEmblem(*ch)),
 		wire.WarInfo(), playerScorePacket(p), playerAffectsPacket(p), wire.UpdateCarry(p.ID, ch.Inv[:], ch.Gold),
 		wire.UpdateEtc(p.ID, *ch), wire.SelfEquip(p.ID, projected.Equip[:]), wire.HpMp(p.ID, wireScoreState(ch)),
-		wire.ActionStop(p.ID, ch.X, ch.Y), wire.SetShortSkill(p.ID, ch.ShortSkill),
+		wire.ActionStop(p.ID, ch.X, ch.Y), wire.FormBar(p.ID, p.Char.ShortSkill, p.formRevision),
 		wire.KefraPortalState(false),
 	}
 	for sequence, expected := range want {
@@ -156,6 +156,142 @@ func assertCharacterEntryRejection(t *testing.T, w *World, p *Player, key string
 		!bytes.Equal(panel[wire.HeaderSize:], wire.MessagePanel(w.msgFor(p, key))[wire.HeaderSize:]) ||
 		p.Session.QueuedPacketsForTest() != 0 || p.Session.IsClosed() {
 		t.Fatal("entry rejection did not preserve the session and deliver one specific notice after 0x119")
+	}
+}
+
+func TestCriticalEntryRetainsPreparationUntilAValidLanding(t *testing.T) {
+	for _, scenario := range []string{"public full", "restored stage full", "restored room skips public search"} {
+		t.Run(scenario, func(t *testing.T) {
+			w, p, _, backend, queue, release := criticalEntryFixture(t)
+			ch := &p.Account.Chars[0]
+			stageHomeCity(ch, 2)
+			ch.Equip[fairySlot] = model.Item{Index: 4300, UID: "fresh-fairy"}
+			_, homeX, homeY := w.homeCitySpawn(ch)
+			const roomX, roomY = 2200, 2200
+			var room *ItemInstance
+			if scenario != "public full" {
+				room = privateTestInstance("water-entry", 0)
+				room.MemberIDs = nil
+				room.Config.Stages = []model.VolatileInstanceStage{{X: roomX, Y: roomY, SpawnX: roomX + 1, SpawnY: roomY, AreaRadius: 1}}
+				room.MemberCharacterUIDs = []string{ch.UID}
+				w.itemInstances = map[string]*ItemInstance{room.RuntimeID: room}
+				w.pendingInstanceMembers = map[string]map[string]struct{}{room.RuntimeID: {ch.UID: {}}}
+				w.pendingInstanceLeaders = map[string]string{room.RuntimeID: ch.UID}
+			}
+			w.onEnterWorld(p.Session, enterWorldPacket(0))
+			proposal := awaitCriticalWrite(t, backend.entered)
+			prepared := proposal.accounts[0].Chars[0].Equip[fairySlot]
+			if prepared.ActivatedUnix == 0 || p.InWorld {
+				t.Fatal("equipment preparation did not wait for acknowledgement")
+			}
+			x, y, radius, space := homeX, homeY, 8, ""
+			if scenario == "restored stage full" {
+				x, y, radius, space = roomX, roomY, 1, room.RuntimeID
+			}
+			observer, _ := networkedTestPlayer(10, "PublicObserver", roomX+1, roomY)
+			w.players[observer.Session], w.playersByID[observer.ID] = observer, observer
+			w.updatePlayerSpatial(observer)
+			w.criticalTeleportTiles = make(map[criticalTeleportTile]*Player)
+			for dy := -radius; dy <= radius; dy++ {
+				for dx := -radius; dx <= radius; dx++ {
+					w.criticalTeleportTiles[criticalTile(uint16(int(x)+dx), uint16(int(y)+dy), space)] = observer
+				}
+			}
+			release()
+			w.applyCriticalCompletion(awaitCriticalResult(t, queue))
+			if scenario != "restored room skips public search" {
+				if p.InWorld || p.ID != 0 || p.Char != nil || p.CharSlot != -1 || len(w.playersByID) != 1 ||
+					w.playersByCharacterUID[ch.UID] != nil || len(queue.pending) != 0 || ch.Equip[fairySlot] != prepared {
+					t.Fatal("full landing changed presence, lost committed preparation, or retained the account fence")
+				}
+				if room != nil && (len(room.MemberIDs) != 0 || len(w.pendingInstanceMembers[room.RuntimeID]) != 1 ||
+					w.pendingInstanceLeaders[room.RuntimeID] != ch.UID || w.instanceStateDirtyAny()) {
+					t.Fatal("full stage consumed the pending member or changed the runtime")
+				}
+				assertCharacterEntryRejection(t, w, p, "_WG_Character_Could_Not_Prepared_Try_Again")
+				delete(w.criticalTeleportTiles, criticalTile(x, y, space))
+				w.clock.(*fakeClock).Advance(time.Minute)
+				w.onEnterWorld(p.Session, enterWorldPacket(0))
+			}
+			wantX, wantY := x, y
+			if scenario == "restored room skips public search" {
+				wantX, wantY = roomX+1, roomY
+			}
+			if !p.InWorld || p.X != wantX || p.Y != wantY || ch.Equip[fairySlot] != prepared ||
+				len(backend.entered) != 0 || len(queue.pending) != 0 {
+				t.Fatalf("entry did not use the free landing (%d,%d) and retained preparation: in world=%t at (%d,%d)",
+					wantX, wantY, p.InWorld, p.X, p.Y)
+			}
+			if room != nil && (w.itemInstanceForPlayer(p.ID) != room || room.LeaderID != p.ID ||
+				len(w.pendingInstanceMembers[room.RuntimeID]) != 0 || observer.hasVisible(p.ID)) {
+				t.Fatal("restored member was not attached exclusively to the saved runtime")
+			}
+			entry, ok := p.Session.DequeuePacketForTest()
+			if !ok || !wire.Decrypt(entry) || wire.ParseHeader(entry).Type != wire.OpEnterWorld {
+				t.Fatal("successful placement did not publish the entry confirmation first")
+			}
+		})
+	}
+}
+
+func TestCriticalRestoredEntryRetainsPreparedTimerPostgres(t *testing.T) {
+	pg := newIsolatedAccountStore(t)
+	w, p, _ := newEnterWorldPlayer(t, 742, 1000)
+	w.clock = newFakeClock(time.Date(2026, time.October, 4, 12, 0, 0, 0, time.UTC))
+	w.store = pg
+	w.items = map[uint16]model.ItemDef{4300: premiumTestDef(4300, fairySlot)}
+	p.Account.Name, p.Account.PasswordHash = "EntryTimer", "fixture"
+	p.Account.Chars[0].Name = "EntryTimerChar"
+	fairy := model.Item{Index: 4300, UID: "55555555555545558555555555555555"}
+	p.Account.Chars[0].Equip[fairySlot] = fairy
+	if err := pg.CreateAccount(p.Account); err != nil {
+		t.Fatal(err)
+	}
+	persisted, err := pg.LoadAccount(p.Account.Name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.Account = persisted
+	if !w.claimAccountSession(p.Session, p.Account.Name) {
+		t.Fatal("entry fixture could not claim account")
+	}
+	ch := &p.Account.Chars[0]
+	const x, y = 2200, 2200
+	room := privateTestInstance("water-entry-postgres", 0)
+	room.MemberIDs = nil
+	room.Config.Stages = []model.VolatileInstanceStage{{X: x, Y: y, SpawnX: x + 1, SpawnY: y, AreaRadius: 1}}
+	room.MemberCharacterUIDs = []string{ch.UID}
+	w.itemInstances = map[string]*ItemInstance{room.RuntimeID: room}
+	w.pendingInstanceMembers = map[string]map[string]struct{}{room.RuntimeID: {ch.UID: {}}}
+	w.criticalTeleportTiles = make(map[criticalTeleportTile]*Player)
+	for ry := uint16(y - 1); ry <= y+1; ry++ {
+		for rx := uint16(x - 1); rx <= x+1; rx++ {
+			w.criticalTeleportTiles[criticalTile(rx, ry, room.RuntimeID)] = &Player{}
+		}
+	}
+	queue := newCriticalTestQueue(t, pg, 1, 2)
+	w.criticalWrites = newCriticalPersistenceOwner(queue)
+	w.onEnterWorld(p.Session, enterWorldPacket(0))
+	w.applyCriticalCompletion(awaitCriticalResult(t, queue))
+	assertCharacterEntryRejection(t, w, p, "_WG_Character_Could_Not_Prepared_Try_Again")
+	if _, pending := w.pendingInstanceMembers[room.RuntimeID][ch.UID]; !pending || p.InWorld || p.Char != nil {
+		t.Fatal("entry published or removed pending membership without a free tile")
+	}
+	fairy.ActivatedUnix = w.now().Unix()
+	fairy.ExpiresUnix = w.now().Add(w.timedItemDuration(fairy, fairySlot)).Unix()
+	loaded, err := pg.LoadAccount(p.Account.Name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if loaded.Chars[0].Equip[fairySlot] != fairy || ch.Equip[fairySlot] != fairy {
+		t.Fatal("refused placement did not preserve the acknowledged deadline in PostgreSQL and memory")
+	}
+	delete(w.criticalTeleportTiles, criticalTile(x, y, room.RuntimeID))
+	w.clock.(*fakeClock).Advance(time.Minute)
+	w.onEnterWorld(p.Session, enterWorldPacket(0))
+	if !p.InWorld || p.X != x || p.Y != y || w.itemInstanceForPlayer(p.ID) != room ||
+		len(queue.pending) != 0 || ch.Equip[fairySlot] != fairy {
+		t.Fatal("entry retry changed the acknowledged timer or missed the open tile in the saved room")
 	}
 }
 

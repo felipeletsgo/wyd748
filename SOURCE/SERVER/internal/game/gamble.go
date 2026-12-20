@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"math"
+	"sort"
 
 	"wydgo/internal/model"
 	gameNet "wydgo/internal/net"
@@ -84,6 +85,171 @@ func gamblePrize(bet uint32, result [5]byte) uint64 {
 	}
 	return value(result[1]) + value(result[0])/2 + value(result[2])/2 +
 		value(result[3])/2 + value(result[4])/2
+}
+
+type gambleMultiplierGroups struct {
+	regular    []uint64 // distinct half-multipliers (2000-stake prize / 1000) when result[1] != 14
+	jackpot    []uint64 // distinct half-multipliers when result[1] == 14
+	maxRegular uint64
+	maxJackpot uint64
+}
+
+var gambleReachableMultipliers = buildGambleReachableMultipliers()
+
+func buildGambleReachableMultipliers() gambleMultiplierGroups {
+	regularSeen := make(map[uint64]struct{})
+	jackpotSeen := make(map[uint64]struct{})
+	for a := 0; a < gambleReelLength; a++ {
+		for b := 0; b < gambleReelLength; b++ {
+			for c := 0; c < gambleReelLength; c++ {
+				result := gambleResults([3]byte{byte(a), byte(b), byte(c)})
+				// Legal stakes are multiples of gambleMinBet (1000), so bet/2 is exact.
+				// Evaluating at a 2000 stake yields 1000 * halfMultiplier exactly.
+				halfMult := gamblePrize(2*gambleMinBet, result) / uint64(gambleMinBet)
+				if result[1] == 14 {
+					jackpotSeen[halfMult] = struct{}{}
+				} else {
+					regularSeen[halfMult] = struct{}{}
+				}
+			}
+		}
+	}
+	collect := func(seen map[uint64]struct{}) ([]uint64, uint64) {
+		out := make([]uint64, 0, len(seen))
+		for halfMult := range seen {
+			out = append(out, halfMult)
+		}
+		sort.Slice(out, func(i, j int) bool { return out[i] < out[j] })
+		if len(out) == 0 {
+			return out, 0
+		}
+		return out, out[len(out)-1]
+	}
+	regular, maxRegular := collect(regularSeen)
+	jackpot, maxJackpot := collect(jackpotSeen)
+	return gambleMultiplierGroups{
+		regular:    regular,
+		jackpot:    jackpot,
+		maxRegular: maxRegular,
+		maxJackpot: maxJackpot,
+	}
+}
+
+// gambleMaxBetForJackpot returns the largest legal stake whose jackpot win
+// fits the signed int32 prize field without clamping.
+func gambleMaxBetForJackpot(jackpot uint32) uint32 {
+	if uint64(jackpot) >= math.MaxInt32 {
+		return 0
+	}
+	maxJackpotHalf := gambleReachableMultipliers.maxJackpot
+	if maxJackpotHalf == 0 {
+		return gambleMaxBet
+	}
+	remaining := uint64(math.MaxInt32) - uint64(jackpot)
+	stepPrize := maxJackpotHalf * uint64(gambleMinBet/2)
+	limit := (remaining / stepPrize) * uint64(gambleMinBet)
+	if limit > uint64(gambleMaxBet) {
+		return gambleMaxBet
+	}
+	return uint32(limit)
+}
+
+func gamblePayoutItemCount(total uint64) int {
+	if total < uint64(maxCharacterGold) {
+		return 0
+	}
+	billions := total / 1_000_000_000
+	hundredMillions := (total % 1_000_000_000) / 100_000_000
+	return int(billions + hundredMillions)
+}
+
+func gambleFreeCarrySlots(ch *model.Char) int {
+	if ch == nil {
+		return 0
+	}
+	free := 0
+	for slot := 0; slot < model.PlayerCarrySlots; slot++ {
+		if ch.Inv[slot].Index == 0 {
+			free++
+		}
+	}
+	return free
+}
+
+// gambleMaxRequiredSlots returns the largest silver-bar slot count required
+// across all reachable outcomes for a legal bet, handling 100M and 1B
+// denomination cliffs without per-play allocations or all-reel scans.
+func gambleMaxRequiredSlots(gold, bet, jackpot uint32) int {
+	if gold < bet {
+		return 0
+	}
+	baseGold := uint64(gold - bet)
+	halfBet := uint64(bet / 2)
+	maxPrize := gambleReachableMultipliers.maxRegular * halfBet
+	if maxPrize > math.MaxInt32 {
+		maxPrize = math.MaxInt32
+	}
+	if len(gambleReachableMultipliers.jackpot) > 0 {
+		maxJackpotPrize := gambleReachableMultipliers.maxJackpot*halfBet + uint64(jackpot)
+		if maxJackpotPrize > math.MaxInt32 {
+			maxJackpotPrize = math.MaxInt32
+		}
+		if maxJackpotPrize > maxPrize {
+			maxPrize = maxJackpotPrize
+		}
+	}
+	if baseGold+maxPrize < uint64(maxCharacterGold) {
+		return 0
+	}
+	needed := 0
+	for _, halfMult := range gambleReachableMultipliers.regular {
+		prize := halfMult * halfBet
+		if prize > math.MaxInt32 {
+			prize = math.MaxInt32
+		}
+		if slots := gamblePayoutItemCount(baseGold + prize); slots > needed {
+			needed = slots
+		}
+	}
+	for _, halfMult := range gambleReachableMultipliers.jackpot {
+		prize := halfMult*halfBet + uint64(jackpot)
+		if prize > math.MaxInt32 {
+			prize = math.MaxInt32
+		}
+		if slots := gamblePayoutItemCount(baseGold + prize); slots > needed {
+			needed = slots
+		}
+	}
+	return needed
+}
+
+func gambleHasPayoutCapacity(ch *model.Char, bet, jackpot uint32) bool {
+	if ch == nil || ch.Gold < bet {
+		return false
+	}
+	return gambleFreeCarrySlots(ch) >= gambleMaxRequiredSlots(ch.Gold, bet, jackpot)
+}
+
+type gambleAdmissionRejection struct {
+	key    string
+	maxBet uint32
+	hasArg bool
+}
+
+func validateGambleAdmission(ch *model.Char, kind, bet, jackpot uint32) (gambleAdmissionRejection, bool) {
+	if (kind != 1 && kind != 2) || bet < gambleMinBet || bet > gambleMaxBet || bet%gambleMinBet != 0 {
+		return gambleAdmissionRejection{key: "_WG_Invalid_Gamble_Bet"}, false
+	}
+	if maxBet := gambleMaxBetForJackpot(jackpot); bet > maxBet {
+		return gambleAdmissionRejection{key: "_WG_Gamble_Max_Bet_For_Jackpot_D", maxBet: maxBet, hasArg: true}, false
+	}
+	if ch == nil || ch.Gold < bet {
+		return gambleAdmissionRejection{key: "_NN_Not_Enough_Money"}, false
+	}
+	if !gambleHasPayoutCapacity(ch, bet, jackpot) {
+		return gambleAdmissionRejection{key: "_WG_Free_More_Inventory_Slots_Before_Playing"}, false
+	}
+	return gambleAdmissionRejection{}, true
 }
 
 func (w *World) randomGambleStops() [3]byte {
@@ -199,22 +365,18 @@ func (w *World) onDoJackpotBet(s *gameNet.Session, pkt []byte) {
 	if p == nil || p.Char == nil || !p.InWorld || len(pkt) != 20 || p.pendingGamble {
 		return
 	}
-	if playerCurHP(p.Char) == 0 || w.criticalTradeReserved(p) || w.criticalInstanceReserved() {
+	if playerCurHP(p.Char) == 0 || w.criticalTradeReserved(p) || w.gambleInstanceReserved() {
 		w.sendGambleRejection(p, "_WG_Gamble_Temporarily_Unavailable")
 		return
 	}
 	kind := binary.LittleEndian.Uint32(pkt[12:16])
 	bet := binary.LittleEndian.Uint32(pkt[16:20])
-	if (kind != 1 && kind != 2) || bet < gambleMinBet || bet > gambleMaxBet || bet%gambleMinBet != 0 {
-		w.sendGambleRejection(p, "_WG_Invalid_Gamble_Bet")
-		return
-	}
-	if p.Char.Gold < bet {
-		w.sendGambleRejection(p, "_NN_Not_Enough_Money")
+	if rej, ok := validateGambleAdmission(p.Char, kind, bet, w.gambleJackpot); !ok {
+		w.sendGambleAdmissionRejection(p, rej)
 		return
 	}
 	if w.criticalWrites != nil {
-		if err := w.queueGamble(p, kind, bet); err != nil {
+		if err := w.queueValidatedGamble(p, kind, bet); err != nil {
 			log.Printf("[#%d] Gamble admission rejected: %v", s.ID, err)
 			w.sendGambleRejection(p, "_WG_Gamble_Temporarily_Unavailable")
 		}
@@ -270,6 +432,14 @@ func (w *World) onDoJackpotBet(s *gameNet.Session, pkt []byte) {
 	log.Printf("[#%d] Gamble type=%d bet=%d prize=%d jackpot=%d", s.ID, kind, bet, outcome.prize, w.gambleJackpot)
 }
 
-func (w *World) sendGambleRejection(p *Player, key string) {
-	p.Session.Send(wire.FieldActionRejection(w.msgFor(p, key), wire.RejectedGamble))
+func (w *World) sendGambleAdmissionRejection(p *Player, rej gambleAdmissionRejection) {
+	if rej.hasArg {
+		w.sendGambleRejection(p, rej.key, rej.maxBet)
+		return
+	}
+	w.sendGambleRejection(p, rej.key)
+}
+
+func (w *World) sendGambleRejection(p *Player, key string, args ...any) {
+	p.Session.Send(wire.FieldActionRejection(w.msgFor(p, key, args...), wire.RejectedGamble))
 }

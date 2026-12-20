@@ -9,8 +9,8 @@
   </div>
   <div class="event-body">
     <p id="runtime-breaker" class="runtime-breaker" role="status" aria-live="polite" hidden></p>
-    <p class="muted">Sampled every 10 seconds inside the server process without querying the World; up to 24 hours are kept in memory and lost on restart. Latency values are the upper bound of the bucket holding the 99th percentile.</p>
+    <p class="muted">Sampled every 10 seconds inside the server process without querying the World; up to 24 hours are kept in memory and lost on restart. Longer windows merge samples into fixed groups (maxima, totals or means per series, with any partial final group labeled). Histogram p99 series use bucket upper bounds (&gt;1000 ms overflow); heartbeat age and pool wait mean show measured numeric durations.</p>
     <div id="runtime-grid" class="runtime-grid"></div>
-    <p id="runtime-status" class="muted">Not queried.</p>
+    <p id="runtime-status" class="muted" role="status" aria-live="polite">Not queried.</p>
   </div>
 </article>

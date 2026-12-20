@@ -85,7 +85,7 @@ func (w *World) isStackableItem(index uint16) bool {
 		3326, 3336, 4010, 4011, 4046, 4097, 4140, 4146:
 		return true
 	// The active NPC shops explicitly sell these IDs in packs.
-	case 3322, 3323, 4024:
+	case 3314, 3322, 3323, 4024:
 		return true
 	}
 	return index >= 2390 && index <= 2419 || index >= 2441 && index <= 2444 ||

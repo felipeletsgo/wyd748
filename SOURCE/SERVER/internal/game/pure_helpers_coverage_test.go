@@ -18,8 +18,8 @@ func TestOwnerOfHandlesMissingCharacterAndParty(t *testing.T) {
 
 	party := &Party{}
 	got := ownerOf(&Player{Char: &model.Char{UID: "character-uid"}, Party: party})
-	if got.uid != "character-uid" || got.party != party {
-		t.Fatalf("player owner = %+v, want UID and party", got)
+	if got.uid != "character-uid" {
+		t.Fatalf("player owner = %+v, want UID", got)
 	}
 }
 

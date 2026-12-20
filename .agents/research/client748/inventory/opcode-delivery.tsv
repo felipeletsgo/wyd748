@@ -1,0 +1,99 @@
+classification	symbol	path
+builder	OpAutoTrade	internal/wire/codec.go:293
+builder	OpCharacterLogin	internal/game/handlers.go:375
+builder	OpKibitaConfirm	internal/wire/kibita_quote.go:116
+builder	OpPremiumBuy	internal/wire/premium.go:137
+builder	OpSetShortSkill	internal/wire/codec.go:434
+builder	OpTrade	internal/wire/codec.go:269
+builder	OpUseItem	internal/game/celestial_quote.go:157
+send	0x3A2	internal/wire/environment_effect.go:6 -> internal/game/player_challenge.go:505.EnvironmentEffect -> internal/game/player_challenge.go:505.Send
+send	0x3AC	internal/game/guild_war_noatum.go:80 -> internal/game/guild_war_noatum.go:80.StandardParm -> internal/game/guild_war_noatum.go:80.Send
+send	0x3AD	internal/game/guild_war_noatum.go:286 -> internal/game/guild_war_noatum.go:286.StandardParm -> internal/game/guild_war_noatum.go:286.sendToPlayerView -> internal/game/visibility.go:904.publishViewFrames -> internal/game/visibility.go:916.SendTransition
+send	0x52A	internal/wire/channel_migration.go:6 -> internal/game/channel_migration.go:262.ChannelMigration -> internal/game/channel_migration.go:262.TrySendFinal
+send	OpAction	internal/wire/codec.go:494 -> internal/game/handlers.go:724.ActionStop -> internal/game/handlers.go:724.Send
+send	OpAlreadyPlaying	internal/wire/codec.go:339 -> internal/game/entry_reads.go:167.AlreadyPlaying -> internal/game/entry_reads.go:167.Send
+send	OpAttackMulti	internal/wire/skill_hits_wide.go:25 -> internal/wire/skill_hits_wide.go:36.buildAttackPacket -> internal/game/contract_tank.go:223.SkillHits -> internal/game/contract_tank.go:222.sendToMobView -> internal/game/visibility.go:884.combatFrame -> internal/game/combat_reactions.go:19.Send
+send	OpAttackOne	internal/wire/codec.go:646 -> internal/wire/codec.go:646.buildAttackPacket -> internal/game/mob_combat.go:353.AttackHitWideResult -> internal/game/mob_combat.go:352.sendToMobView -> internal/game/visibility.go:884.combatFrame -> internal/game/combat_reactions.go:19.Send
+send	OpAttackTwo	internal/wire/skill_hits_wide.go:23 -> internal/wire/skill_hits_wide.go:36.buildAttackPacket -> internal/game/contract_tank.go:223.SkillHits -> internal/game/contract_tank.go:222.sendToMobView -> internal/game/visibility.go:884.combatFrame -> internal/game/combat_reactions.go:19.Send
+send	OpBuyItem	internal/wire/codec.go:620 -> internal/game/handlers.go:1430.BuyItem -> internal/game/handlers.go:1430.Send
+send	OpCNFCapsuleInfo	internal/wire/codec.go:172 -> internal/game/celestial_capsule.go:359.CNFCapsuleInfo -> internal/game/celestial_capsule.go:359.Send
+send	OpCNFCharacterLogout	internal/wire/codec.go:335 -> internal/game/character_session.go:81.CNFCharacterLogout -> internal/game/character_session.go:81.Send
+send	OpCNFDeleteCharacter	internal/game/character_session.go:374 -> internal/game/character_session.go:374.selectionUpdatePacket -> internal/game/client_protocol.go:70.CharacterSelectionUpdate -> internal/game/character_session.go:374.Send
+send	OpCNFDropItem	internal/wire/codec.go:862 -> internal/game/handlers.go:2959.CNFDropItem -> internal/game/handlers.go:2959.Send
+send	OpCNFGetItem	internal/wire/codec.go:698 -> internal/game/handlers.go:3066.CNFGetItem -> internal/game/handlers.go:3066.Send
+send	OpCNFMobKill	internal/wire/codec.go:730 -> internal/game/visibility.go:822.CNFMobKill -> internal/game/visibility.go:807.mobDeathPacket -> internal/game/visibility.go:807.Send
+send	OpCNFNewCharacter	internal/game/handlers.go:497 -> internal/game/handlers.go:497.selectionUpdatePacket -> internal/game/client_protocol.go:70.CharacterSelectionUpdate -> internal/game/handlers.go:497.Send
+send	OpCNFTradeCheck	internal/wire/codec.go:287 -> internal/game/trade.go:285.CNFTradeCheck -> internal/game/trade.go:285.Send
+send	OpCelestialQuote	internal/wire/celestial_quote.go:23 -> internal/game/celestial_quote.go:150.Packet -> internal/game/celestial_quote.go:150.Send
+send	OpChallengeDecision	internal/game/protocol_misc.go:22 -> internal/game/protocol_misc.go:68.challengeFrame -> internal/game/protocol_misc.go:68.TrySendOptional
+send	OpCharList	internal/wire/source_client.go:64 -> internal/game/switch_stones.go:81.CharList -> internal/game/switch_stones.go:81.TrySend
+send	OpCharacterLoginFail	internal/wire/codec.go:330 -> internal/game/handlers.go:631.CharacterLoginFail -> internal/game/handlers.go:631.TrySend
+send	OpCharacterTransfer	internal/wire/source_client.go:13 -> internal/game/character_session.go:244.CharacterTransferUnavailable -> internal/game/character_session.go:244.Send
+send	OpClientIntegrityChallenge	internal/wire/client_integrity.go:23 -> internal/game/client_integrity.go:40.ClientIntegrityChallenge -> internal/game/client_integrity.go:40.Send
+send	OpCloseTrade	internal/wire/codec.go:283 -> internal/game/trade.go:195.CloseTrade -> internal/game/trade.go:195.Send
+send	OpCombineComplete	internal/game/crafting.go:193 -> internal/game/crafting.go:193.StandardParm -> internal/game/crafting.go:193.Send
+send	OpCreateItem	internal/wire/codec.go:874 -> internal/game/magic_chamber_runes.go:129.CreateItem -> internal/game/visibility.go:1048.groundItemCreatePacketInSpace -> internal/game/visibility.go:1052.queueSceneCreation -> internal/game/scene.go:45.TrySendOptional
+send	OpCreateMob	internal/wire/source_client.go:214 -> internal/wire/source_client.go:330.createMob -> internal/game/visibility.go:273.CreateMobWithGuildRank -> internal/game/handlers.go:713.playerCreatePacket -> internal/game/handlers.go:713.Send
+send	OpCreateMobTrade	internal/wire/source_client.go:340 -> internal/game/visibility.go:249.CreateMobTrade -> internal/game/visibility.go:251.queueSceneCreation -> internal/game/scene.go:45.TrySendOptional
+send	OpDeposit	internal/game/critical_persistence_cargo.go:45 -> internal/game/critical_persistence_cargo.go:47.CargoGoldTransfer -> internal/game/critical_persistence_cargo.go:47.Send
+send	OpDropListResult	internal/wire/drop_list.go:93 -> internal/game/drop_list.go:299.DropListResult -> internal/game/drop_list.go:299.Send
+send	OpEnterWorld	internal/wire/source_client.go:114 -> internal/game/handlers.go:707.EnterWorld -> internal/game/handlers.go:710.Send
+send	OpFormBarV1	internal/wire/form_bar.go:9 -> internal/game/handlers.go:2101.FormBar -> internal/game/skills.go:168.formBar -> internal/game/skills.go:168.Send
+send	OpGuildDisable	internal/game/guild_disable.go:43 -> internal/game/guild_disable.go:43.StandardParm -> internal/game/guild_disable.go:43.Send
+send	OpIllusion	internal/wire/codec.go:568 -> internal/game/handlers.go:1802.IllusionMove -> internal/game/handlers.go:1801.sendToPlayerView -> internal/game/visibility.go:904.publishViewFrames -> internal/game/visibility.go:916.SendTransition
+send	OpInstanceMobs	internal/game/uxmal.go:532 -> internal/game/uxmal.go:532.StandardParm -> internal/game/uxmal.go:532.Send
+send	OpInstanceQuestion	internal/wire/instance_question.go:17 -> internal/wire/instance_question.go:11.InstanceQuestionText -> internal/game/big_cube.go:192.InstanceQuestion -> internal/game/big_cube.go:192.Send
+send	OpInstanceTime	internal/game/big_cube.go:46 -> internal/game/big_cube.go:45.StandardParm -> internal/game/big_cube.go:45.Send
+send	OpItemSold	internal/wire/codec.go:308 -> internal/game/visibility.go:623.ItemSold -> internal/game/visibility.go:623.Send
+send	OpKefraPortalState	internal/wire/kefra_portal.go:12 -> internal/game/kefra.go:52.KefraPortalState -> internal/game/kefra.go:52.Send
+send	OpKibitaQuote	internal/wire/kibita_quote.go:48 -> internal/game/kibita.go:49.KibitaQuote -> internal/game/kibita.go:49.Send
+send	OpMerchantListV1	internal/game/commerce_selection.go:66 -> internal/game/commerce_selection.go:60.buildShopQuote -> internal/game/commerce_selection.go:61.Send
+send	OpMerchantPricePolicy	internal/wire/merchant_price_policy.go:28 -> internal/game/merchant_price_policy.go:45.MerchantPricePolicy -> internal/game/handlers.go:1255.merchantPricePolicyPacket -> internal/game/handlers.go:1256.Send
+send	OpMerchantRequestV1	internal/game/commerce_selection.go:183 -> internal/game/commerce_selection.go:187.Send
+send	OpMessageChat	internal/wire/source_client.go:372 -> internal/game/quest.go:280.MessageChat -> internal/game/quest.go:280.Send
+send	OpMessageIndexed	internal/wire/source_client.go:381 -> internal/game/apprentice_cape.go:42.MessageIndexed -> internal/game/apprentice_cape.go:42.Send
+send	OpMessagePanel	internal/wire/codec.go:53 -> internal/game/cp.go:87.MessagePanel -> internal/game/cp.go:87.Send
+send	OpMessageParameterized	internal/wire/source_client.go:387 -> internal/game/party.go:114.MessageParameterized -> internal/game/party.go:114.Send
+send	OpMessageShout	internal/wire/shout.go:9 -> internal/game/commands.go:699.PlayerShout -> internal/game/commands.go:699.broadcast -> internal/game/world.go:2568.Send
+send	OpMessageWhisper	internal/wire/codec.go:42 -> internal/game/colosseum.go:384.MessageWhisper -> internal/game/colosseum.go:384.Send
+send	OpMotion	internal/wire/codec.go:117 -> internal/game/consumables.go:376.Motion -> internal/game/consumables.go:376.sendToPlayerView -> internal/game/visibility.go:904.publishViewFrames -> internal/game/visibility.go:916.SendTransition
+send	OpNewCharacterFail	internal/wire/codec.go:328 -> internal/game/handlers.go:448.NewCharacterFail -> internal/game/handlers.go:448.Send
+send	OpPartyAdd	internal/wire/codec.go:206 -> internal/game/party.go:291.PartyMember -> internal/game/party.go:291.combatFrame -> internal/game/combat_reactions.go:19.Send
+send	OpPartyManagerState	internal/wire/party_manager.go:115 -> internal/game/party_manager.go:54.BuildPartyManagerState -> internal/game/party_manager.go:54.Send
+send	OpPartyRemove	internal/wire/codec.go:221 -> internal/game/party.go:66.PartyRemove -> internal/game/party.go:66.Send
+send	OpPartyRequest	internal/wire/codec.go:190 -> internal/game/party.go:112.PartyRequest -> internal/game/party.go:112.Send
+send	OpPremiumBuyResult	internal/wire/premium.go:47 -> internal/game/premium_shop.go:119.PremiumBuyResult -> internal/game/premium_shop.go:119.Send
+send	OpPremiumFirework	internal/wire/codec.go:127 -> internal/game/premium_firework.go:119.PremiumFirework -> internal/game/premium_firework.go:119.sendToPlayerView -> internal/game/visibility.go:904.publishViewFrames -> internal/game/visibility.go:916.SendTransition
+send	OpPremiumShopState	internal/wire/premium.go:58 -> internal/wire/premium.go:73.PremiumShopState -> internal/game/premium_shop.go:239.PremiumBalance -> internal/game/premium_shop.go:239.Send
+send	OpQuizChallenge	internal/wire/quiz.go:36 -> internal/game/quiz_round.go:204.QuizClose -> internal/game/quiz_round.go:204.Send
+send	OpRecruitFee	internal/game/guild_protocol.go:33 -> internal/game/guild_protocol.go:36.Send
+send	OpRemoveItem	internal/wire/codec.go:900 -> internal/game/visibility.go:458.RemoveItem -> internal/game/visibility.go:458.SendTransition
+send	OpRemoveMob	internal/wire/codec.go:722 -> internal/game/handlers.go:2034.RemoveMob -> internal/game/handlers.go:2034.SendTransition
+send	OpReqChallenge	internal/wire/codec.go:104 -> internal/game/teleports.go:298.GuildChallengePrompt -> internal/game/teleports.go:298.Send
+send	OpResultGamble	internal/wire/codec.go:25 -> internal/game/gamble.go:429.ResultGamble -> internal/game/gamble.go:429.Send
+send	OpSealSelectionV1	internal/game/commerce_selection.go:138 -> internal/game/commerce_selection.go:148.Send
+send	OpSendItem	internal/wire/codec.go:600 -> internal/game/cp.go:182.SendItem -> internal/game/cp.go:182.Send
+send	OpSetHpDam	internal/wire/source_client.go:288 -> internal/game/support_placement.go:103.AuraOfLifeRecovery -> internal/game/support_placement.go:103.sendToPlayerView -> internal/game/visibility.go:904.publishViewFrames -> internal/game/visibility.go:916.SendTransition
+send	OpSetHpMp	internal/wire/source_client.go:267 -> internal/wire/source_client.go:283.SetHpMp -> internal/game/handlers.go:723.HpMp -> internal/game/handlers.go:723.Send
+send	OpShopBrowse	internal/game/ghost_shop.go:321 -> internal/game/ghost_shop.go:325.Send
+send	OpShopControl	internal/game/ghost_shop.go:589 -> internal/game/ghost_shop.go:203.shopControl -> internal/game/ghost_shop.go:203.Send
+send	OpShopList	internal/wire/source_client.go:362 -> internal/game/commerce_selection.go:55.ShopList -> internal/game/commerce_selection.go:57.Send
+send	OpSkillDecision	internal/wire/skill_decision.go:19 -> internal/game/handlers.go:2386.SkillDecision -> internal/game/handlers.go:2386.Send
+send	OpSwapItem	internal/wire/codec.go:611 -> internal/game/handlers.go:959.SwapItem -> internal/game/handlers.go:959.Send
+send	OpSysQuit	internal/wire/codec.go:441 -> internal/game/handlers.go:2187.SysQuit -> internal/game/handlers.go:2187.Send
+send	OpTradeState	internal/game/trade_decision.go:77 -> internal/game/trade_decision.go:99.Send
+send	OpUpdateAffect	internal/wire/source_client.go:314 -> internal/game/client_protocol.go:52.UpdateAffectsWithGuardsAt -> internal/game/skills.go:798.playerAffectsPacketAt -> internal/game/skills.go:798.Send
+send	OpUpdateCargoGold	internal/wire/codec.go:316 -> internal/game/ghost_shop.go:432.UpdateCargoGold -> internal/game/ghost_shop.go:432.Send
+send	OpUpdateCarry	internal/wire/codec.go:447 -> internal/game/quest.go:428.UpdateCarry -> internal/game/quest.go:428.Send
+send	OpUpdateEquip	internal/wire/codec.go:479 -> internal/wire/codec.go:473.VisualEquip -> internal/game/handlers.go:720.SelfEquip -> internal/game/handlers.go:720.Send
+send	OpUpdateEtc	internal/wire/codec.go:417 -> internal/game/cp.go:85.UpdateEtc -> internal/game/cp.go:85.Send
+send	OpUpdateItem	internal/wire/codec.go:892 -> internal/game/ground_item_packet.go:34.UpdateItem -> internal/game/gate_key.go:96.groundItemUpdatePacket -> internal/game/gate_key.go:96.Send
+send	OpUpdateScore	internal/wire/source_client.go:185 -> internal/game/client_protocol.go:61.UpdateScore -> internal/game/skills.go:826.observedPlayerScorePacket -> internal/game/skills.go:826.Send
+send	OpWarInfo	internal/wire/codec.go:708 -> internal/game/cp.go:186.WarInfo -> internal/game/cp.go:186.Send
+send	OpWeather	internal/wire/source_client.go:178 -> internal/wire/source_client.go:178.StandardParm -> internal/game/weather.go:73.Weather -> internal/game/weather.go:73.Send
+send	OpWithdraw	internal/game/critical_persistence_cargo.go:43 -> internal/game/critical_persistence_cargo.go:47.CargoGoldTransfer -> internal/game/critical_persistence_cargo.go:47.Send
+unresolved	-	internal/game/combat_reactions.go:27.Send
+unresolved	-	internal/game/ghost_shop.go:271.Send
+unresolved	-	internal/game/player_challenge.go:201.SendTransition
+unresolved	-	internal/game/player_challenge.go:359.SendTransition
+unresolved	-	internal/game/premium_shop.go:101.Send

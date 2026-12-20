@@ -26,6 +26,7 @@ const (
 // activeMobs contains proximity-awakened monsters; acquisition and pursuit run
 // every second. World owns target, HP and position together on one goroutine.
 func (w *World) tickMobCombat(now time.Time, shard, shardCount int, allowMovement bool) {
+	defer w.batchRoster()()
 	for _, m := range w.activeMobs {
 		if w.criticalGuildMobReserved(m) {
 			continue
@@ -111,7 +112,7 @@ func (w *World) tickMobCombat(now time.Time, shard, shardCount int, allowMovemen
 		if w.criticalPlayerReserved(target) {
 			continue
 		}
-		allowedTarget := w.mobCanTargetPlayer(m, target)
+		allowedTarget := w.mobCanTargetPlayerAt(m, target, now)
 		if !allowedTarget || chebyshev(m.X, m.Y, target.X, target.Y) > mobRetentionRange {
 			m.TargetID = 0
 			if m.InstanceID != "" {
@@ -123,7 +124,7 @@ func (w *World) tickMobCombat(now time.Time, shard, shardCount int, allowMovemen
 				target = w.nearestInstanceMember(m)
 			} else {
 				target = w.nearestPlayerMatching(m.X, m.Y, mobAggroRange, "",
-					func(p *Player) bool { return w.mobCanTargetPlayer(m, p) && !sameKingdomGuard(m, p) })
+					func(p *Player) bool { return w.mobCanTargetPlayerAt(m, p, now) && !sameKingdomGuard(m, p) })
 			}
 			guardian := w.nightmareProtectorTarget(m, mobAggroRange)
 			if guardian != nil && (target == nil || chebyshev(m.X, m.Y, guardian.X, guardian.Y) < chebyshev(m.X, m.Y, target.X, target.Y)) {
@@ -153,6 +154,7 @@ func (w *World) tickMobCombat(now time.Time, shard, shardCount int, allowMovemen
 // Gate objective route at movement speed. Ordinary perception runs every second;
 // the configured 1.5-second attack interval remains authoritative for DPS.
 func (w *World) tickActiveMobActions(now time.Time) {
+	defer w.batchRoster()()
 	for _, m := range w.activeMobs {
 		if w.criticalGuildMobReserved(m) {
 			continue
@@ -165,7 +167,7 @@ func (w *World) tickActiveMobActions(now time.Time) {
 			}
 			continue
 		}
-		if m.GuildWarTower || m.crystalRole != crystalNone {
+		if m.GuildWarTower || m.crystalRole != crystalNone || !w.mobCombatOpenAt(m, now) {
 			continue
 		}
 		if inst := w.instanceForMob(m); inst != nil && inst.RuneTrack != nil && !w.runeTrackCombatActor(m, now) {
@@ -210,7 +212,7 @@ func (w *World) tickActiveMobActions(now time.Time) {
 			continue
 		}
 		target := w.playerByID(m.TargetID)
-		allowedTarget := w.mobCanTargetPlayer(m, target)
+		allowedTarget := w.mobCanTargetPlayerAt(m, target, now)
 		if !allowedTarget || chebyshev(m.X, m.Y, target.X, target.Y) > mobAttackRange {
 			continue
 		}

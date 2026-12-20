@@ -19,12 +19,13 @@ func TestColosseumExpiryRetainsPendingKillUntilSettlement(t *testing.T) {
 			claimCriticalTestPlayers(t, w, p)
 			now := time.Date(2026, 10, 21, 18, 17, 0, 0, time.UTC)
 			w.clock = newFakeClock(now.Add(-time.Second))
-			g := &generState{def: model.NPCGener{Label: 5, Enabled: true, MinuteGenerate: 1, RespawnSeconds: 1}, current: 2}
+			g := &generState{def: model.NPCGener{Label: 5, Enabled: true, MinuteGenerate: 1, RespawnSeconds: 1}, current: 2, colosseum: true}
 			w.colosseum = &colosseumRuntime{config: model.ColosseumConfig{Enabled: true}, endsAt: now, stage: 7}
 			w.colosseum.generators[0] = map[int]*generState{5: g}
 			mob.generator = g
 			live := &Mob{ID: mob.ID + 1, Def: mob.Def, X: mob.X + 1, Y: mob.Y, HP: 100, generator: g}
 			w.appendMobInstance(live)
+			w.colosseum.runMobs = map[*Mob]struct{}{mob: {}, live: {}}
 			w.registerMobSpatial(live)
 			gate, release := criticalGate(t)
 			backend := &criticalTestStore{entered: make(chan criticalWrite, 2), release: gate}
@@ -306,8 +307,8 @@ func TestColosseumExpiredElixirKeepsAdmissionCreditPostgres(t *testing.T) {
 			}
 			clock.Advance(time.Minute)
 			w.tickColosseum(clock.Now())
-			if w.colosseum.stage != 1 {
-				t.Fatal("a wave started while the payment was still pending")
+			if w.colosseum.stage != 8 || colosseumMobs(w) != 0 {
+				t.Fatal("pending payment did not cancel the first wave")
 			}
 			clock.Advance(11 * time.Minute)
 			w.tickColosseum(clock.Now())
@@ -350,13 +351,25 @@ func TestColosseumExpiredElixirKeepsAdmissionCreditPostgres(t *testing.T) {
 			if len(nextQueue.pending) != 0 || len(next.colosseum.unpaid) != 0 {
 				t.Fatal("using a saved credit queued another charge")
 			}
-			nextClock.Advance(time.Minute)
+			nextClock.Advance(58 * time.Second)
+			next.tickColosseum(nextClock.Now())
+			if next.colosseum.stage != 1 || colosseumMobs(next) != 0 {
+				t.Fatal("combat started before credit settlement committed")
+			}
+			awaitReadyCriticalResults(t, nextQueue, 1)
+			next.processCriticalCompletions(1)
+			nextClock.Advance(time.Second)
+			next.tickColosseum(nextClock.Now())
+			awaitReadyCriticalResults(t, nextQueue, 1)
+			next.processCriticalCompletions(1)
+			if next.colosseum.stage != 1 || colosseumMobs(next) != 0 {
+				t.Fatal("acknowledgement opened combat before the first wave tick")
+			}
+			nextClock.Advance(time.Second)
 			next.tickColosseum(nextClock.Now())
 			if next.colosseum.stage != 2 || colosseumMobs(next) == 0 {
 				t.Fatal("saved credits did not admit their holders to combat")
 			}
-			awaitReadyCriticalResults(t, nextQueue, len(reloaded))
-			next.processCriticalCompletions(len(reloaded))
 			for _, player := range reloaded {
 				account, err := st.LoadAccount(player.Account.Name)
 				if err != nil {
@@ -385,22 +398,41 @@ func TestColosseumWaitsForElixirCommitBeforeStartingWaves(t *testing.T) {
 		p.Char.Inv[2] = model.Item{Index: colosseumElixirItem}
 		w.chargeColosseumElixir(p)
 		awaitCriticalWrite(t, base.entered)
-		start := w.now().Add(time.Minute)
-		w.tickColosseum(start)
+		clock := w.clock.(*fakeClock)
+		clock.Advance(57 * time.Second)
+		w.tickColosseum(clock.Now())
 		if w.colosseum.stage != 1 {
 			t.Fatal("waves started before the entry write committed")
 		}
 		commit()
-		w.tickColosseum(start.Add(time.Second))
-		if rejected && w.colosseum.stage != 1 || !rejected && w.colosseum.stage != 2 {
-			t.Fatalf("rejected=%v stage=%d", rejected, w.colosseum.stage)
+		clock.Advance(time.Second)
+		w.tickColosseum(clock.Now())
+		if w.colosseum.stage != 1 {
+			t.Fatalf("rejected=%v stage=%d before credit settlement", rejected, w.colosseum.stage)
+		}
+		if !rejected {
+			awaitCriticalWrite(t, base.entered)
+			commit()
+			clock.Advance(time.Second)
+			w.tickColosseum(clock.Now())
+			if w.colosseum.stage != 1 {
+				t.Fatal("waves started before the combat decision committed")
+			}
+			awaitCriticalWrite(t, base.entered)
+			commit()
+			clock.Advance(time.Second)
+			w.tickColosseum(clock.Now())
+			if w.colosseum.stage != 2 {
+				t.Fatalf("rejected=%v stage=%d after the combat decision", rejected, w.colosseum.stage)
+			}
 		}
 	}
 }
 
 func TestColosseumManualStartKeepsCriticalElixirAdmission(t *testing.T) {
 	w, p, base, commit := colosseumCriticalWorld(t, false)
-	w.clock = newFakeClock(time.Date(2026, 10, 21, 17, 0, 0, 0, time.UTC))
+	clock := newFakeClock(time.Date(2026, 10, 21, 17, 0, 0, 0, time.UTC))
+	w.clock = clock
 	w.warConfig.Timezone = "UTC"
 	w.colosseum.config = model.DefaultColosseumConfig()
 	p.X, p.Y = 2630, 1726
@@ -411,14 +443,30 @@ func TestColosseumManualStartKeepsCriticalElixirAdmission(t *testing.T) {
 		t.Fatalf("manual admission skipped the critical write: %+v", r)
 	}
 	awaitCriticalWrite(t, base.entered)
-	w.tickColosseum(w.now().Add(time.Minute))
+	clock.Advance(57 * time.Second)
+	w.tickColosseum(clock.Now())
 	if w.colosseum.stage != 1 || p.Char.Inv[2].Index != colosseumElixirItem {
 		t.Fatal("manual start advanced or consumed the item before commit")
 	}
 	commit()
-	w.tickColosseum(w.now().Add(time.Minute + time.Second))
-	if w.colosseum.stage != 2 || p.Char.Inv[2].Index != 0 || w.colosseum.unpaid[p] {
-		t.Fatal("manual start did not resume after the durable elixir charge")
+	clock.Advance(time.Second)
+	w.tickColosseum(clock.Now())
+	if w.colosseum.stage != 1 || p.Char.Inv[2].Index != 0 || w.colosseum.unpaid[p] {
+		t.Fatal("manual start did not settle the credit before combat")
+	}
+	awaitCriticalWrite(t, base.entered)
+	commit()
+	clock.Advance(time.Second)
+	w.tickColosseum(clock.Now())
+	if w.colosseum.stage != 1 {
+		t.Fatal("manual start opened combat before the decision committed")
+	}
+	awaitCriticalWrite(t, base.entered)
+	commit()
+	clock.Advance(time.Second)
+	w.tickColosseum(clock.Now())
+	if w.colosseum.stage != 2 || p.Char.ColosseumElixirCredit {
+		t.Fatal("manual start did not resume after the durable credit settlement")
 	}
 }
 
@@ -464,5 +512,90 @@ func TestColosseumFinalizesUnpaidEntryAfterClockSkipsTheEventHour(t *testing.T) 
 	commit()
 	if w.colosseum.exits[p] || colosseumExitArea.contains(p.X, p.Y) {
 		t.Fatal("the overdue event exit did not commit")
+	}
+}
+
+func TestL6ColosseumDurableGate(t *testing.T) {
+	for _, mode := range []string{"commit", "reject", "unknown", "expired"} {
+		t.Run(mode, func(t *testing.T) {
+			w, p, backend, finish := colosseumCriticalWorld(t, false)
+			w.criticalAccountContainment = true
+			clock := w.clock.(*fakeClock)
+			w.warConfig.Timezone = "UTC"
+			c := w.colosseum
+			c.config = model.DefaultColosseumConfig()
+			p.X, p.Y = 2630, 1726
+			w.updatePlayerSpatial(p)
+			p.Char.ColosseumElixirCredit = true
+			w.startColosseum(model.ColosseumTierA, clock.Now())
+			clock.Advance(55 * time.Second)
+			w.tickColosseum(clock.Now())
+			prepared := awaitCriticalWrite(t, backend.entered)
+			token := prepared.accounts[0].Chars[p.CharSlot].ColosseumPendingCredit
+			if token == "" {
+				t.Fatal("missing reservation")
+			}
+			finish()
+			q := w.criticalWrites.queue
+			if mode == "reject" {
+				backend.failure = criticalCertifiedRejection(t)
+			}
+			if mode == "unknown" {
+				backend.failure = errors.New("decision uncertain")
+			}
+			clock.Advance(3 * time.Second)
+			w.tickColosseum(clock.Now())
+			decision := awaitCriticalWrite(t, backend.entered)
+			saved := decision.accounts[0].Chars[p.CharSlot]
+			if saved.ColosseumPendingCredit != token || saved.ColosseumElixirCredit || c.stage != 1 || p.Char.ColosseumPendingCredit != token {
+				t.Fatal("incorrect durable decision or early combat")
+			}
+			clock.Advance(time.Second)
+			w.tickColosseum(clock.Now())
+			if len(q.pending) != 1 || c.stage != 1 || len(backend.entered) != 0 {
+				t.Fatal("duplicate or early decision")
+			}
+			if mode == "expired" {
+				clock.Advance(time.Second)
+				w.tickColosseum(clock.Now())
+			}
+			result := awaitCriticalResult(t, q)
+			backend.failure = nil
+			w.applyCriticalCompletion(result)
+			switch mode {
+			case "commit":
+				if c.stage != 1 {
+					t.Fatal("decision receipt opened the gate before the first wave tick")
+				}
+				clock.Advance(time.Second)
+				w.tickColosseum(clock.Now())
+				if c.stage != 2 || p.Char.ColosseumPendingCredit != token || len(q.pending) != 1 {
+					t.Fatal("published credit lost before cleanup acknowledgement")
+				}
+				awaitReadyCriticalResults(t, q, 1)
+				w.processCriticalCompletions(1)
+				if c.stage != 2 || p.Char.ColosseumPendingCredit != "" || p.Char.ColosseumElixirCredit || len(c.finalizations) != 0 || len(c.publishedCredits) != 0 || len(q.pending) != 0 {
+					t.Fatal("published with residual debit")
+				}
+			case "unknown":
+				if c.stage == 2 || q.quarantined != 1 || !p.PersistencePoisoned || !w.criticalPlayerWriteReserved(p) {
+					t.Fatal("uncertain decision escaped")
+				}
+			default:
+				if c.stage != 8 {
+					t.Fatalf("stage %d", c.stage)
+				}
+				w.retryColosseumRefunds()
+				refund := awaitCriticalWrite(t, backend.entered)
+				if !refund.accounts[0].Chars[p.CharSlot].ColosseumElixirCredit {
+					t.Fatal("refund missing")
+				}
+				awaitReadyCriticalResults(t, q, 1)
+				w.processCriticalCompletions(1)
+				if !p.Char.ColosseumElixirCredit || p.Char.ColosseumPendingCredit != "" {
+					t.Fatal("unused credit not restored")
+				}
+			}
+		})
 	}
 }

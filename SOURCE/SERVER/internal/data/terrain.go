@@ -25,5 +25,5 @@ func LoadTerrain(heightPath, attributePath string) (model.TerrainMap, error) {
 		return model.TerrainMap{}, fmt.Errorf("AttributeMap %q possui %d bytes; esperado %d",
 			attributePath, len(attribute), model.AttributeCells)
 	}
-	return model.TerrainMap{Height: height, Attribute: attribute}, nil
+	return model.TerrainMap{Height: height, Attribute: attribute, RequireClientFields: true}, nil
 }

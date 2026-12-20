@@ -789,10 +789,12 @@ int RunSceneDisconnectContractTests(int& checks)
     const auto premiumTick = source_contract::Method(merchantSource,
         "void TMFieldScene::TickPremiumNell()");
     const auto browserFailed = premiumTick.find("action.Kind == premium_nell::ActionKind::Failed");
+    const auto clearPremium = source_contract::Method(merchantSource, "void TMFieldScene::ClearPremiumCatalog()");
     check(browserFailed != std::string::npos &&
         premiumTick.find("if (!m_premiumNellPending) SetVisibleShop(1);", browserFailed) != std::string::npos &&
         shopVisibility.find("if (bShow && m_premiumNellPending)") != std::string::npos &&
-        shopVisibility.find("if (!bShow && !m_premiumNellPending)\n\t\tm_premiumShop.Close();") != std::string::npos,
+        source_contract::Before(shopVisibility, "if (!bShow && !m_premiumNellPending)", "ClearPremiumCatalog();") &&
+        source_contract::Before(clearPremium, "if (!m_premiumShop.Open || m_premiumNellPending)", "m_premiumShop.Close();"),
         "asynchronous browser failure restores fallback without releasing a pending purchase");
     const auto skillBranch = shopListHandler.find("else if (pShopList->ShopType == 3)");
     const auto skillFirstItemGuard = shopListHandler.find(
@@ -908,20 +910,9 @@ int RunSceneDisconnectContractTests(int& checks)
         source_contract::Lacks(hpOnly, "InitObject(") && source_contract::Lacks(hpOnly, "new "),
         "owner mount HP snapshots update C.C., tooltip, selection and bars without recreating models or grids");
     const auto firstModelWrite = sendItemHandler.find("memcpy(&pMobData->Equip[");
-    for (int previousClass = 0; previousClass < 4; ++previousClass)
-    {
-        for (int nextClass = 0; nextClass < 4; ++nextClass)
-            check(SkillClassFromFace(1 << nextClass, previousClass) == nextClass,
-                "authoritative player faces select all four skill classes across repeated form changes");
-        for (int ability : {0, 3, 7, 15, 26, 33, 40, 63, -1})
-            check(SkillClassFromFace(ability, previousClass) == previousClass,
-                "invalid and transformed faces preserve the skill class");
-    }
-    const auto faceClass = sendItemHandler.find("pMobData->Class = SkillClassFromFace(");
-    check(faceClass != std::string::npos && firstModelWrite < faceClass &&
-        sendItemHandler.find("if (pSendItem->DestPos == 0)", firstModelWrite) < faceClass &&
-        source_contract::InOrder(faceClass, sendItemHandler.find("pFScene->UpdateScoreUI();", faceClass)),
-        "local face updates install skill class before rebuilding class-dependent UI");
+    check(sendItemHandler.find("pMobData->Class =") == std::string::npos &&
+        sendItemHandler.find("SkillClassFromFace") == std::string::npos,
+        "appearance updates cannot replace the authoritative skill class");
     const auto updateEtc = source_contract::Method(packetSource,
         "int TMHuman::OnPacketUpdateEtc(MSG_STANDARD* pStd)");
     check(updateEtc.find("SendPacket(") == std::string::npos &&
@@ -1124,9 +1115,9 @@ int RunSceneDisconnectContractTests(int& checks)
         quitTradeContainer < quitTradeLookup,
         "trade closure checks field-scene UI availability only after model cleanup");
     check(quitTradeBody.find("if (!g_pCurrentScene || !g_pObjectManager)") != std::string::npos &&
-        quitTradeBody.find("if (pTradePanel && pTradePanel->IsVisible() == 1)") != std::string::npos &&
-        quitTradeBody.find("if (pATradePanel && pATradePanel->IsVisible() == 1)") != std::string::npos,
-        "trade closure preserves null scene, model, and optional-panel guards");
+        source_contract::Before(quitTradeBody, "pScene->ResetTradeSession();", "if (pTradePanel && pTradePanel->IsVisible() == 1)") &&
+        quitTradeBody.find("pScene->SetVisibleTrade(0);") != std::string::npos,
+        "trade closure clears the session even when the optional panel is absent");
     const auto carryBody = source_contract::Method(packetSource,
         "int TMHuman::OnPacketCarry(MSG_Carry* pStd)");
     const auto carryCopy = carryBody.find(
@@ -1309,11 +1300,10 @@ int RunSceneDisconnectContractTests(int& checks)
         source_contract::InOrder(cancelPrice, coinScan) &&
         source_contract::InOrder(priceStart, controlSource.find("const STRUCT_ITEM selectedItem = *pCargoItem->m_pItem;", priceStart)),
         "seller offer preparation cancels a stale cargo selection before validating the price or copying the item");
-    const auto publishStart = controlSource.find("if (idwControlID == 667)");
-    const auto publishSend = controlSource.find("SendOneMessage((char*)&m_stAutoTrade, sizeof(m_stAutoTrade));", publishStart);
-    const auto publishBody = publishStart != std::string::npos && publishSend != std::string::npos
-        ? controlSource.substr(publishStart, publishSend - publishStart) : std::string{};
-    check(publishBody.find("if (!field_interaction::HasAutoTradeOffers(m_stAutoTrade.Item))") != std::string::npos &&
+    const auto publishBody = source_contract::Method(controlSource, "ExtractedFlow TMFieldScene::OnAutoTradeRun(int& extractedResult)");
+    check(source_contract::Before(controlSource, "if (idwControlID == 667)", "OnAutoTradeRun(extractedResult)") &&
+        source_contract::Before(publishBody, "if (!field_interaction::HasAutoTradeOffers(m_stAutoTrade.Item))",
+            "SendOneMessage(reinterpret_cast<char*>(&m_stAutoTrade), sizeof(m_stAutoTrade));") &&
         publishBody.find("i < 10") == std::string::npos,
         "shop publication checks the complete wire item array before sending");
     const auto buyHandler = source_contract::Method(LoadSource("SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneTrade.cpp"),
@@ -1635,7 +1625,7 @@ int RunSceneDisconnectContractTests(int& checks)
         deleteHandler.find("PickupAtItem(") == std::string::npos &&
         source_contract::InOrder(deleteHandler.find("SendPacket("), deleteHandler.find("m_pSellItem = nullptr;")),
         "delete confirmation retains the grid-owned item until the server sends its authoritative slot");
-	const auto sellEnd = dialogSource.find("case 271:", sellConfirm);
+	const auto sellEnd = dialogSource.find("case 88:", sellConfirm);
 	const auto sellHandler = sellConfirm != std::string::npos && sellEnd != std::string::npos
 		? dialogSource.substr(sellConfirm, sellEnd - sellConfirm) : std::string{};
 	check(!sellHandler.empty() &&
@@ -1838,7 +1828,7 @@ int RunSceneDisconnectContractTests(int& checks)
             "neighbor transition clears the complete mask before applying attributes");
     }
     const auto maskStart = sceneLoader.find("int TMScene::GroundGetMask(TMVector2 vecPosition)");
-    const auto maskEnd = sceneLoader.find("float TMScene::GroundGetHeight(TMVector2 vecPosition)", maskStart);
+    const auto maskEnd = sceneLoader.find("float TMScene::GroundGetHeight(TMVector2 position)", maskStart);
     check(maskStart != std::string::npos && maskEnd != std::string::npos,
         "terrain mask accessors are delimited");
     if (maskStart != std::string::npos && maskEnd != std::string::npos) {
@@ -1921,7 +1911,7 @@ int RunSceneDisconnectContractTests(int& checks)
         source_contract::InOrder(socialSource.find("LoadGuildTexture", socialSource.find("void TMFieldScene::PumpGuildMarkDownloads()")),
             socialSource.find("int TMFieldScene::Guildmark_Create(")) &&
         socialSource.find("request->size = static_cast<DWORD>(guild_mark_download::ReadBitmap(") != std::string::npos &&
-        source_contract::InOrder(socialSource.find("if (request->size != 0 &&"),
+        source_contract::InOrder(socialSource.find("if (action == guild_mark_download::Refresh::Replace)"),
             socialSource.find("LoadGuildTexture", socialSource.find("void TMFieldScene::PumpGuildMarkDownloads()"))) &&
         markAddress.find("return IsValidBitmap(data, size) ? size : 0;") != std::string::npos &&
         markAddress.find("Read32(bytes + 10) == 54") != std::string::npos &&
@@ -2011,7 +2001,7 @@ int RunSceneDisconnectContractTests(int& checks)
     const auto uiMeshSource = LoadSource("SOURCE/CLIENT/TMProject748/internal/render/mesh/TMMesh.cpp");
     check(source_contract::InOrder(iconCase, iconMesh) &&
         uiMeshSource.find("renderer->DrawInventory(*this, mat, materials") != std::string::npos &&
-        inventoryDraw.find("mesh.FirstModelTexture()") != std::string::npos &&
+        inventoryDraw.find("mesh.TextureAlpha(textures)") != std::string::npos &&
         inventoryDraw.find("style.textureAlphaOnly = true;") != std::string::npos,
         "3D item icons use the native inventory pass and preserve base texture alpha");
     const auto inventoryItems = LoadSource("SOURCE/CLIENT/TMProject748/internal/ui/SGridItem.cpp");
@@ -2203,7 +2193,7 @@ int RunSceneDisconnectContractTests(int& checks)
             clearSelection < addRows,
             "group switch clears stale channel selection before adding rows");
         check(handler.find("CopyServerEndpointAt(endpoint, g_pServerList, group, channel)") != std::string::npos &&
-            handler.find("count, castle, 0, {group, channel}") != std::string::npos &&
+            handler.find("capacity, castle, 0, {group, channel}") != std::string::npos &&
             handler.find("featured ? dailyChannel : slot") != std::string::npos,
             "ordinary and featured rows retain the endpoint selected at construction");
     }
@@ -2326,12 +2316,12 @@ int RunSceneDisconnectContractTests(int& checks)
         fieldInitialize.substr(fieldLoad, fieldFallback - fieldLoad).find("return 0;") != std::string::npos,
         "field RC failure cannot enter the valid 7.48 compatibility fallback");
     // The native server list row (12289) stays guarded; System button 633
-    // rebuilds it (OpenNativeServerPanel) and 0x3001 refuses above 699 users.
+    // rebuilds it (OpenNativeServerPanel) and 0x3001 checks current capacity.
     const auto moveEvent = fieldControls.find("if (idwControlID == 12289)");
     const auto nullGuard = fieldControls.find("if (!row)", moveEvent);
     const auto endpoint = fieldControls.find("CopyServerEndpointAt(endpoint, g_pServerList, group, channel)", moveEvent);
-    const auto unavailable = fieldControls.find("if (row->m_nCurrent < 0)", moveEvent);
-    const auto itemRead = fieldControls.find("else if (row->m_nCurrent < 700)", moveEvent);
+    const auto unavailable = fieldControls.find("if (availability == ChannelCapacity::State::Unknown)", moveEvent);
+    const auto itemRead = fieldControls.find("else if (availability == ChannelCapacity::State::Available)", moveEvent);
     check(source_contract::InOrder(nullGuard, endpoint) &&
         source_contract::InOrder(endpoint, unavailable) &&
         source_contract::InOrder(unavailable, itemRead) &&
@@ -2354,7 +2344,7 @@ int RunSceneDisconnectContractTests(int& checks)
     }
 
     const auto cache = LoadSource("SOURCE/CLIENT/TMProject748/internal/platform/windows/ChannelStatusCache.h");
-    check(cache.find("const bool success = fetched && ServerStatus(text, entry.requiredValues).complete") != std::string::npos &&
+    check(cache.find("const bool success = fetched && ServerStatus(text, entry.requiredValues).versioned") != std::string::npos &&
         cache.find("entry.text = success ? text") != std::string::npos,
         "worker publishes only a completed, validated body");
 
@@ -2864,7 +2854,8 @@ int RunSceneDisconnectContractTests(int& checks)
         captionExit != std::string::npos && priceLoad != std::string::npos &&
         captionGuard < captionError && captionError < captionExit && captionExit < priceLoad &&
         basedefSource.find("bool ReadUIString()") != std::string::npos &&
-        basedefSource.find("return WYD748_LoadUIStrings(WYD748_TextPath(UIString_Path).c_str()") != std::string::npos,
+        basedefSource.find("return required_locale::Load(required_locale::Table::UI, UIString_Path, g_UIString,") != std::string::npos &&
+        basedefSource.find("WYD748_LoadUIStrings, client_language::Session());") != std::string::npos,
         "startup stops before scene construction when the UI string table fails");
     check(sceneLoader.find("CopyRCIndexedCaption(g_UIString, stringIndex") != std::string::npos &&
         sceneLoader.find("static_cast<int>(_countof(g_UIString))") != std::string::npos &&

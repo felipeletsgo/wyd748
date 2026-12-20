@@ -19,6 +19,8 @@ func (w *World) registerMobSpatial(m *Mob) {
 	}
 	if current := w.mobsByID[m.ID]; w.criticalGuildMobReserved(current) {
 		return
+	} else if current != nil && current != m {
+		w.unregisterMobSpatial(current)
 	}
 	if w.mobsByID == nil {
 		w.mobsByID = make(map[uint16]*Mob)
@@ -44,6 +46,12 @@ func (w *World) registerMobSpatial(m *Mob) {
 			w.summons = make(map[uint16]*Mob)
 		}
 		w.summons[m.ID] = m
+		if m.Def != nil && isCriaPetFace(m.Def.Equip.Rosto.Index) {
+			if w.hatchlings == nil {
+				w.hatchlings = make(map[uint16]*Mob)
+			}
+			w.hatchlings[m.SummonerID] = m
+		}
 	}
 	if m.SummonKind == summonKindThornWall {
 		if w.sephiraObjects == nil {
@@ -58,17 +66,29 @@ func (w *World) unregisterMobSpatial(m *Mob) {
 	if m == nil || w.criticalGuildMobReserved(m) {
 		return
 	}
+	if current := w.mobsByID[m.ID]; current != nil && current != m {
+		return
+	}
+	if w.hatchlings[m.SummonerID] == m {
+		delete(w.hatchlings, m.SummonerID)
+	}
+	w.detachMobCell(m)
+	delete(w.poisonDeadlines, m)
+	delete(w.mobsByID, m.ID)
+	delete(w.activeMobs, m.ID)
+	delete(w.summons, m.ID)
+	delete(w.sephiraObjects, m.ID)
+}
+
+// Release position ownership while a detached death still holds the entity ID.
+func (w *World) detachMobCell(m *Mob) {
 	if key, ok := w.mobCell[m.ID]; ok {
 		delete(w.mobCells[key], m.ID)
 		if len(w.mobCells[key]) == 0 {
 			delete(w.mobCells, key)
 		}
+		delete(w.mobCell, m.ID)
 	}
-	delete(w.mobCell, m.ID)
-	delete(w.mobsByID, m.ID)
-	delete(w.activeMobs, m.ID)
-	delete(w.summons, m.ID)
-	delete(w.sephiraObjects, m.ID)
 }
 
 func (w *World) moveMobSpatial(m *Mob, oldX, oldY uint16) {
@@ -158,6 +178,47 @@ func (w *World) hasNearbyPlayerInGameplaySpace(x, y uint16, radius int, space st
 		}
 	}
 	return false
+}
+
+func (w *World) publicWorldPlayer(p *Player) bool {
+	return playerPresentInWorld(p) && p.Session != nil && !p.Session.IsClosed() &&
+		w.players[p.Session] == p && w.gameplaySpaceForPlayer(p) == ""
+}
+
+type viewCells struct {
+	left, top, right, bottom int
+}
+
+func cellsInView(x, y uint16) viewCells {
+	return viewCells{
+		max(0, int(x)-viewHalfX) / spatialCellSize,
+		max(0, int(y)-viewHalfY) / spatialCellSize,
+		min(65535, int(x)+viewHalfX) / spatialCellSize,
+		min(65535, int(y)+viewHalfY) / spatialCellSize,
+	}
+}
+
+// Each player owns one cell. A shared cell can contain players visible only at
+// the destination, so test both rectangles even during the first traversal.
+func (w *World) visitMoveObservers(oldX, oldY, x, y uint16, visit func(*Player)) {
+	old := cellsInView(oldX, oldY)
+	for pass, area := range [2]viewCells{old, cellsInView(x, y)} {
+		if pass == 1 && area == old {
+			return
+		}
+		for cy := area.top; cy <= area.bottom; cy++ {
+			for cx := area.left; cx <= area.right; cx++ {
+				if pass == 1 && cy >= old.top && cy <= old.bottom && cx >= old.left && cx <= old.right {
+					continue
+				}
+				for _, p := range w.playerCells[uint32(cx)<<16|uint32(cy)] {
+					if p != nil && p.InWorld && p.Char != nil && (inView(p.X, p.Y, oldX, oldY) || inView(p.X, p.Y, x, y)) {
+						visit(p)
+					}
+				}
+			}
+		}
+	}
 }
 
 // nearbyWorldPlayers serves visibility and transport and, unlike AI target
@@ -385,20 +446,30 @@ func (w *World) unregisterGroundItem(item *GroundItem) {
 	}
 	delete(w.groundItemCell, item.ID)
 	delete(w.groundExpiryByID, item.ID)
+	if pending, ok := w.pendingPublicGroundReleases[item.ID]; ok && pending.item == item {
+		delete(w.pendingPublicGroundReleases, item.ID)
+	}
 	delete(w.groundItems, item.ID)
 }
 
-func (w *World) nearbyGroundItems(x, y uint16, radius int) []*GroundItem {
+func (w *World) repairGroundItemIndex() {
 	// Test fixtures and import repair may populate the canonical map directly.
 	// Rebuild only on cardinality mismatch; the production hot path remains a
 	// pure local-cell query.
 	if len(w.groundItemCell) != len(w.groundItems) {
 		for _, item := range w.groundItems {
+			if item == nil {
+				continue
+			}
 			if _, indexed := w.groundItemCell[item.ID]; !indexed {
 				w.registerGroundItem(item)
 			}
 		}
 	}
+}
+
+func (w *World) nearbyGroundItems(x, y uint16, radius int) []*GroundItem {
+	w.repairGroundItemIndex()
 	cx, cy := int(x)/spatialCellSize, int(y)/spatialCellSize
 	cr := radius/spatialCellSize + 1
 	result := make([]*GroundItem, 0, 16)
@@ -432,6 +503,7 @@ func (w *World) registerGhostShop(shop *GhostShop) {
 	}
 	if previous := w.ghostShops[shop.ID]; previous != nil && previous != shop {
 		delete(w.ghostShopHonorAt, previous)
+		w.clearGhostShopHonorState(previous)
 	}
 	if w.ghostShopHonorAt == nil {
 		w.ghostShopHonorAt = make(map[*GhostShop]time.Time)
@@ -459,6 +531,7 @@ func (w *World) unregisterGhostShop(shop *GhostShop) {
 		return
 	}
 	delete(w.ghostShopHonorAt, shop)
+	w.clearGhostShopHonorState(shop)
 	if current := w.ghostShops[shop.ID]; current != nil && current != shop {
 		return
 	}

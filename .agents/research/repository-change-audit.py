@@ -11,7 +11,12 @@ from collections import Counter
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
-ROOT = Path(__file__).resolve().parents[2]
+import importlib.util
+
+_spec = importlib.util.spec_from_file_location('worktree', Path(__file__).with_name('worktree.py'))
+worktree = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(worktree)
+ROOT = worktree.ROOT
 
 
 def git_bytes(root, *args):
@@ -20,7 +25,7 @@ def git_bytes(root, *args):
 
 
 def changed_paths(root=ROOT):
-    tracked = git_bytes(root, 'diff', '--name-only', '-z', 'HEAD').split(b'\0')
+    tracked = git_bytes(root, 'diff', '--no-renames', '--name-only', '-z', 'HEAD').split(b'\0')
     untracked = git_bytes(root, 'ls-files', '--others', '--exclude-standard', '-z').split(b'\0')
     return sorted({p.decode('utf-8') for p in tracked + untracked if p})
 
@@ -28,13 +33,13 @@ def changed_paths(root=ROOT):
 def domain(path):
     if path.startswith('build/'):
         return 'local-build-or-database-artifact'
-    if path.startswith('tmproject/client748/'):
+    if path.startswith(worktree.RUNTIME + '/'):
         return 'client-runtime-assets'
-    if path.startswith('tmproject/'):
+    if path.startswith(worktree.CLIENT + '/'):
         return 'client-source-and-build'
-    if path.startswith('wydgo748/data/'):
+    if path.startswith(worktree.DATA + '/'):
         return 'server-data'
-    if path.startswith('wydgo748/'):
+    if path.startswith(worktree.SERVER + '/'):
         return 'server-source-and-tests'
     if path.startswith('DOCS/'):
         return 'documentation'

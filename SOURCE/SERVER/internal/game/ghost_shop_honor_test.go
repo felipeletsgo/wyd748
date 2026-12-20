@@ -29,7 +29,7 @@ func TestGhostShopReopenStartsItsOwnHonorInterval(t *testing.T) {
 			}
 			w.tickGhostShopHonor(clock.Now())
 			clock.Advance(ghostShopHonorInterval - time.Second)
-			w.onAutoTrade(owner.Session, nil)
+			w.onShopControl(owner.Session, shopControl(shopStop, old.ID, old.serial))
 			if owner.GhostShop != nil {
 				t.Fatal("listing did not close")
 			}
@@ -136,7 +136,7 @@ func TestGhostShopHonorCriticalCommitAndRetry(t *testing.T) {
 				t.Fatal("honor was not included in the atomic character sidecar")
 			}
 			w.tickGhostShopHonor(due.Add(time.Second))
-			w.onAutoTrade(p.Session, nil)
+			w.onShopControl(p.Session, shopControl(shopStop, shop.ID, shop.serial))
 			if p.GhostShop != shop || counterBalance(p, honorCounter) != 0 || p.Session.QueuedPacketsForTest() != packets || !w.ghostShopHonorAt[shop].Equal(due) || len(base.entered) != 0 {
 				t.Fatal("held honor write changed live state or admitted a duplicate")
 			}

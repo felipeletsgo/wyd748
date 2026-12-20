@@ -148,7 +148,7 @@ func TestMaintenanceProcessWorker(t *testing.T) {
 func TestMaintenanceAcrossOSProcessesPostgres(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	t.Cleanup(cancel)
-	conn, database := isolatedAuditProcessSchema(t, ctx, "")
+	conn, database := isolatedAuditProcessSchema(t, ctx)
 	start := func(channel uint8) *npcTestProcess {
 		t.Helper()
 		return startAuditChannelProcess(t, ctx, channel, "TestMaintenanceProcessWorker",
@@ -215,13 +215,16 @@ func TestMaintenanceAcrossOSProcessesPostgres(t *testing.T) {
 	change(two, command("same-operation", "schedule", "shutdown", 600), "operation_conflict", false)
 	change(two, command("another-schedule", "schedule", "shutdown", 600), "already_scheduled", false)
 	altered := command("replace-plan", "reschedule", "shutdown", 60)
+	altered.ExpectedRevision = left.Result.Status.Revision
 	change(two, altered, "ok", false)
 	wait(one, func(p maintenanceProcessResult) bool { return p.Blocked && p.Status.Mode == "shutdown" })
 	replayed := change(one, altered, "ok", true)
 	if len(replayed.Notices) != 0 {
 		t.Fatal("replaying a receipt issued another notice")
 	}
-	cancelled := change(two, command("cancel-plan", "cancel", "", 0), "ok", false)
+	cancelPlan := command("cancel-plan", "cancel", "", 0)
+	cancelPlan.ExpectedRevision = replayed.Result.Status.Revision
+	cancelled := change(two, cancelPlan, "ok", false)
 	if len(cancelled.Notices) != 1 || !strings.Contains(cancelled.Notices[0], "foi cancelada") {
 		t.Fatalf("Portuguese cancellation notice: %q", cancelled.Notices)
 	}
@@ -253,7 +256,9 @@ func TestMaintenanceAcrossOSProcessesPostgres(t *testing.T) {
 	}
 	wait(one, func(p maintenanceProcessResult) bool { return p.Pending == 1 })
 	wait(two, func(p maintenanceProcessResult) bool { return p.Pending == 1 })
-	change(one, command("too-late", "cancel", "", 0), "already_started", false)
+	late := command("too-late", "cancel", "", 0)
+	late.ExpectedRevision = call(one, maintenanceProcessCommand{}).Status.Revision
+	change(one, late, "already_started", false)
 	if got := call(two, maintenanceProcessCommand{Drain: true, FailDrain: true}); got.Drained || got.Error != "" {
 		t.Fatalf("failed critical drain was acknowledged: %+v", got)
 	}

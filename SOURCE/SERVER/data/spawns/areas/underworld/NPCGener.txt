@@ -5414,32 +5414,6 @@
 	DestRange:	3
 	DestWait:	10
 
-// GargulaFogo | (3717, 3782) -> (3717, 3782) | no3464 (Field 1029 )
-#	[4622]
-	MinuteGenerate:	-1
-	MaxNumMob:	1
-	Leader:	GargulaFogo
-	RouteType:	1
-	StartX:	3717
-	StartY:	3782
-	StartWait:	15
-	DestX:	3717
-	DestY:	3782
-	DestWait:	10
-
-// GargulaFogo | (3494, 3559) -> (3494, 3559) | no3465 (Field 1029 )
-#	[4623]
-	MinuteGenerate:	-1
-	MaxNumMob:	1
-	Leader:	GargulaFogo
-	RouteType:	1
-	StartX:	3494
-	StartY:	3559
-	StartWait:	9
-	DestX:	3494
-	DestY:	3559
-	DestWait:	10
-
 // Morlock | (1412, 3820) -> (1412, 3820) | no3466 (Field 1129 )
 #	[4624]
 	MinuteGenerate:	1
@@ -6153,59 +6127,6 @@
 	DestRange:	3
 	DestWait:	10
 
-// GargulaFogo | (3783, 3818) -> (3783, 3818) | no3497 (Field 1129 )
-#	[4655]
-	MinuteGenerate:	-1
-	MaxNumMob:	1
-	Leader:	GargulaFogo
-	RouteType:	1
-	StartX:	3783
-	StartY:	3818
-	StartWait:	13
-	DestX:	3783
-	DestY:	3818
-	DestWait:	15
-
-// GargulaFogo | (3560, 3622) -> (3560, 3622) | no3498 (Field 1129 )
-#	[4656]
-	MinuteGenerate:	-1
-	MaxNumMob:	1
-	Leader:	GargulaFogo
-	RouteType:	1
-	StartX:	3560
-	StartY:	3622
-	StartWait:	9
-	DestX:	3560
-	DestY:	3622
-	DestWait:	10
-
-// GargulaFogo | (3560, 3622) -> (3560, 3622) | no3500 (Field 1129 )
-#	[4658]
-	MinuteGenerate:	-1
-	MaxNumMob:	1
-	Leader:	GargulaFogo
-	RouteType:	1
-	StartX:	3560
-	StartY:	3622
-	StartWait:	9
-	DestX:	3560
-	DestY:	3622
-	DestRange:	8
-	DestWait:	10
-
-// GargulaFogo | (3560, 3622) -> (3560, 3622) | no3501 (Field 1129 )
-#	[4659]
-	MinuteGenerate:	10
-	MaxNumMob:	1
-	Leader:	GargulaFogo
-	RouteType:	1
-	StartX:	3560
-	StartY:	3622
-	StartWait:	-1
-	DestX:	3560
-	DestY:	3622
-	DestWait:	10
-
 // GargulaFogo | (1462, 3778) -> (1462, 3778) | no3502 (Field 1129 )
 #	[4660]
 	MinuteGenerate:	3
@@ -6795,22 +6716,5 @@
 	StartRange:	12
 	StartWait:	15
 	DestX:	1497
-	DestY:	3778
-	DestWait:	12
-
-// FrenzyDemonLord + GargulaFogo___ | (1511, 3778) -> (1551, 3778) | no3528 (Field 1129 )
-#	[4686]
-	MinuteGenerate:	-1
-	MaxNumMob:	7
-	MinGroup:	6
-	MaxGroup:	6
-	Leader:	FrenzyDemonLord
-	Follower:	GargulaFogo___
-	RouteType:	1
-	StartX:	1511
-	StartY:	3778
-	StartRange:	8
-	StartWait:	15
-	DestX:	1551
 	DestY:	3778
 	DestWait:	12

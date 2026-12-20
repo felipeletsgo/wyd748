@@ -119,12 +119,30 @@ Pop-Location
 | `TestStartWebAdminPostgres` in `cmd/server` | Separate `WYD_WEB_TEST_DATABASE_URL`; an initialized compatible database accessible through the read-only pool. This test does not migrate or seed it |
 | `TestProjectAccountsUseCurrentSchema` in `internal/store` | Optional local `SOURCE/SERVER/data/accounts/*.json` fixtures; absent/empty local accounts produce a skip. Do not publish private account snapshots to satisfy it |
 
+CI runs TestPlayerDatabaseIntegration once on wyd_portal_validation with separate owner and player roles.
+It restores that database into wyd_restore_validation and checks TestRestoredGameDatabase for ownership and durable writes.
+The remaining suite includes TestDurableQuotaIntegration and TestStartWebAdminPostgres.
+The [JSON verifier](../tools/repository/verify_database_tests.py) requires each named test to pass once in its expected report.
+It also requires successful package completion and one positive restored account count.
+The [restore rehearsal](../tools/deployment/vps/test-database.sh) requires both portal and restore passes from the same binary and a separate numeric account count.
+
 The October 7 [S2 audit](server/s2-closure-audit-2026-10-07.md)
 records a passing full race suite with its S2 PostgreSQL fixtures enabled, but
 the two other conditional gates above skipped. That result is reusable for
 unchanged code/inputs; documentation-only corrections need links/layout and
 whitespace validation, not another product build or full suite. Actual
 transport-loss/restart recovery remains distinct from injected worker outcomes.
+
+## Server probe checks
+
+The default-queue arrival probe checks the session, scene completion and visible objects after draining.
+The serialization probe checks each write and reads back the saved character, gold and inventory outside the timed interval.
+Timing measurements have no pass threshold.
+
+Use an independent empty PostgreSQL database for each cold-start check.
+`TestHellGateFixtureChannelGuards` checks both fixture channels before fencing.
+`TestGuildSyncFixtureInitialCommit` checks the initial guild write through a second process identity.
+The shared pickup fixture uses a controlled World clock for admission and expiry.
 
 ## CI and runtime
 
@@ -152,7 +170,15 @@ verifies its SHA-256 and keeps the source and generated x86 library under
 distribution that contains that library. The `build/temporary/client-build/` tree remains
 disposable build output and is never the only dependency location.
 The pinned WebView2 SDK is kept under `SOURCE/CLIENT/TMProject748/Dependencies/WebView2/` and is
-restored by its bootstrap when absent.
+restored by its bootstrap when either pinned input fails SHA-256 verification.
+MSBuild runs both bootstrap scripts before compilation. Each checks the versioned JSON manifest under `tools/client-assets/`.
+DirectXTex checks the public header and inline file with a nonempty Win32 library. Otherwise it checks all source inputs.
+Each bootstrap verifies the archive and extracted inputs before replacing the version directory.
+Previous directories remain under `build/temporary/client-build/`.
+Run `tools/client-assets/Test-ClientDependencyCache.ps1` after the Release build to test offline recovery on copies.
+
+Windows CI runs `tools/client-assets/Test-NativeLauncherOffline.ps1` with the newly built x86 DLL.
+The offline tests require neither an installed launcher nor the live feed. Keep the pinned bootstrap fixture for release validation.
 
 ```powershell
 pwsh -NoProfile -File SOURCE/CLIENT/Build-Client.ps1 -Configuration Release
@@ -163,7 +189,11 @@ The default script builds and validates the native DX11 candidate in
 crash-capture and DX11 graphics gates. The build output stays under
 `build/temporary/`. After the gates pass, the script installs `WYD.exe` and
 `WydCrashReporter.dll` in `SOURCE/CLIENT/client748/` and verifies their SHA-256.
-If the game has locked an updated file, close it and rerun the build.
+Both client and launcher use [the pair installer](../tools/client-assets/install_client_pair.py) under one Windows file lock.
+It stages files beside their destinations and records previous contents and absences before replacement.
+The next installation recovers any pending switch before it changes files.
+Keep `build/temporary/client-build/installation/` intact during recovery. Preserve the rollback folder named in the launcher receipt.
+If an updated file is locked, close its owner and rerun the installation.
 Use the packaging procedure to prepare a release archive.
 
 The adapted native launcher remains separate from the game solution. Validate
@@ -274,7 +304,7 @@ Use the [client build procedure](#client) and [integration gates](#boundary-betw
 Run the server with `SOURCE/SERVER/` as its working directory. Run
 `tools/client-assets/New-LocalServerList.ps1` from the repository root to create
 `SOURCE/CLIENT/client748/serverlist.local.bin`. Use `-Force` to replace an
-existing loopback-only override. Reopen the client after changing the list.
+existing loopback-only override. The generator compares encoded bytes exactly and preserves identical files. Reopen the client after changing the list.
 
 Select **WYD-Go** for VPS channels or **Teste** for local channels. The local
 group uses `127.0.0.1:8281` and `127.0.0.1:8282` by default. Pass

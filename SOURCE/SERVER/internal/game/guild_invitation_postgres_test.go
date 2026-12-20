@@ -13,15 +13,7 @@ import (
 
 func TestGuildInvitationAcrossStandaloneChannelsPostgres(t *testing.T) {
 	ctx := context.Background()
-	_, database := isolatedAuditProcessSchema(t, ctx, `
-		CREATE TABLE accounts (LIKE public.accounts INCLUDING ALL);
-		CREATE TABLE character_names (LIKE public.character_names INCLUDING ALL);
-		CREATE TABLE characters (LIKE public.characters INCLUDING ALL);
-		CREATE TABLE character_states (LIKE public.character_states INCLUDING ALL);
-		CREATE TABLE item_instances (LIKE public.item_instances INCLUDING ALL);
-		CREATE TABLE guild_state (LIKE public.guild_state INCLUDING ALL);
-		CREATE TABLE guild_registry_state (LIKE public.guild_registry_state INCLUDING ALL);
-		CREATE TABLE guild_rows (LIKE public.guild_rows INCLUDING ALL);`)
+	_, database := isolatedAuditProcessSchema(t, ctx)
 	open := func() *store.PostgresStore {
 		t.Helper()
 		backend, err := store.NewPostgresStore(ctx, store.PostgresConfig{URL: database, MaxConns: 2})

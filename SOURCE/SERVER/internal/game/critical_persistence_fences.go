@@ -47,25 +47,32 @@ func (w *World) criticalCharacterInputReserved(uid string) bool {
 }
 
 func (w *World) criticalPlayerInputReserved(p *Player) bool {
+	return w.criticalPlayerInputConflict(p) != noConflict
+}
+
+func (w *World) criticalPlayerInputConflict(p *Player) criticalConflict {
 	if p == nil || w.criticalWrites == nil {
-		return false
+		return noConflict
 	}
 	if p.Account != nil {
 		if w.criticalAccountInputReserved(p.Account.Name) {
-			return true
+			return accountConflict
 		}
 		for i := range p.Account.Chars {
 			if w.criticalCharacterInputReserved(p.Account.Chars[i].UID) {
-				return true
+				return characterConflict
 			}
 		}
 		// The actor already checked this UID in the account's character list.
 		if p.Char != nil && uint(p.CharSlot) < uint(len(p.Account.Chars)) &&
 			p.Account.Chars[p.CharSlot].UID == p.Char.UID {
-			return false
+			return noConflict
 		}
 	}
-	return p.Char != nil && w.criticalCharacterInputReserved(p.Char.UID)
+	if p.Char != nil && w.criticalCharacterInputReserved(p.Char.UID) {
+		return characterConflict
+	}
+	return noConflict
 }
 
 func (w *World) criticalGuildReserved() bool {
@@ -94,6 +101,36 @@ func (w *World) criticalGuildIDReserved(id uint16) bool {
 	return q.guildKeys[name] != 0 || q.failedGuildKeys[name] != 0
 }
 
+func (w *World) criticalGuildRowsSupported() bool {
+	if w == nil || w.criticalWrites == nil || w.criticalWrites.queue == nil {
+		return false
+	}
+	_, ok := w.criticalWrites.queue.store.(criticalGameStateRowsStore)
+	return ok
+}
+
+func (w *World) criticalGuildMemberReserved(character string) bool {
+	if w.criticalGuildWholeReserved() {
+		return true
+	}
+	if w.criticalWrites == nil || character == "" {
+		return false
+	}
+	q, name := w.criticalWrites.queue, guildMemberKey(character)
+	return q.guildKeys[name] != 0 || q.failedGuildKeys[name] != 0
+}
+
+func (w *World) criticalGuildNameReserved(name string) bool {
+	if w.criticalGuildWholeReserved() {
+		return true
+	}
+	if w.criticalWrites == nil || model.NormalizeGuildName(name) == "" {
+		return false
+	}
+	q, key := w.criticalWrites.queue, guildNameKey(name)
+	return q.guildKeys[key] != 0 || q.failedGuildKeys[key] != 0
+}
+
 // Tower captures and Kefra deaths retain the mob as well as the registry.
 // These public-world entities cannot move, expire, retarget or be replaced
 // while the shared registry transaction remains unacknowledged.
@@ -101,18 +138,50 @@ func (w *World) criticalGuildMobReserved(m *Mob) bool {
 	return m != nil && (m.GuildWarTower || m.noatumActor != 0 || isKefraBoss(m)) && w.criticalGuildReserved()
 }
 
+// criticalGuildKingdomReserved checks whole-registry, own-guild, and trade
+// reservations without letting unrelated header or peer-guild writes block
+// independent kingdom or creation operations.
+func (w *World) criticalGuildKingdomReserved(p *Player) bool {
+	return w.criticalGuildKingdomConflict(p) != noConflict
+}
+
+func (w *World) criticalGuildKingdomConflict(p *Player) criticalConflict {
+	if w.criticalGuildWholeReserved() {
+		return guildConflict
+	}
+	if p != nil && p.Char != nil {
+		if p.Char.GuildID != 0 && w.criticalGuildIDReserved(p.Char.GuildID) {
+			return guildConflict
+		}
+		if guild, _ := w.guildOf(p.Char); guild != nil && w.criticalGuildIDReserved(guild.ID) {
+			return guildConflict
+		}
+	}
+	owner := w
+	if w.cluster != nil {
+		if channel := w.playerWorld(p); channel != nil {
+			owner = channel
+		}
+	}
+	return owner.criticalTradeConflict(p)
+}
+
 // Check before any guild, invitation or account mutation. A save-time check is
 // too late: even a rolled-back mutation can invalidate another retained plan.
 func (w *World) criticalGuildMutationReserved(players ...*Player) bool {
+	return w.criticalGuildMutationConflict(players...) != noConflict
+}
+
+func (w *World) criticalGuildMutationConflict(players ...*Player) criticalConflict {
 	// A pending write of the registry header or of a player's own guild holds
 	// the command (W8); writes of unrelated guilds do not. The queue still
 	// refuses any proposal whose participants are reserved.
 	if w.criticalGuildIDReserved(0) {
-		return true
+		return guildConflict
 	}
 	for _, p := range players {
 		if p != nil && p.Char != nil && p.Char.GuildID != 0 && w.criticalGuildIDReserved(p.Char.GuildID) {
-			return true
+			return guildConflict
 		}
 		owner := w
 		if w.cluster != nil {
@@ -120,47 +189,68 @@ func (w *World) criticalGuildMutationReserved(players ...*Player) bool {
 				owner = channel
 			}
 		}
-		if owner.criticalTradeReserved(p) {
-			return true
+		if conflict := owner.criticalTradeConflict(p); conflict != noConflict {
+			return conflict
 		}
 	}
-	return false
+	return noConflict
 }
 
 func (w *World) criticalAccountStateReserved(account *model.Account) bool {
+	return w.criticalAccountStateConflict(account) != noConflict
+}
+
+func (w *World) criticalAccountStateConflict(account *model.Account) criticalConflict {
 	if account != nil && !w.shuttingDown {
 		session := w.accountSessions[accountSessionKey(account.Name)]
 		if retained := w.criticalDisconnects[session]; retained != nil && retained.player.Account != nil &&
 			accountSessionKey(retained.player.Account.Name) == accountSessionKey(account.Name) {
-			return true
+			return accountConflict
 		}
 	}
-	return w.criticalAccountWriteReserved(account)
+	return w.criticalAccountWriteConflict(account)
 }
 
 func (w *World) criticalAccountWriteReserved(account *model.Account) bool {
+	return w.criticalAccountWriteConflict(account) != noConflict
+}
+
+func (w *World) criticalAccountWriteConflict(account *model.Account) criticalConflict {
 	if account == nil || w.criticalWrites == nil {
-		return false
+		return noConflict
 	}
 	if w.criticalAccountReserved(account.Name) {
-		return true
+		return accountConflict
 	}
 	for i := range account.Chars {
 		if w.criticalCharacterReserved(account.Chars[i].UID) {
-			return true
+			return characterConflict
 		}
 	}
-	return false
+	return noConflict
 }
 
 // criticalPlayerReserved gates gameplay input and interaction with p.
 func (w *World) criticalPlayerReserved(p *Player) bool {
+	if w.criticalPlayerConflict(p) != noConflict {
+		return true
+	}
+	// A published wave alone does not grant play. Keep input, combat and
+	// party rewards fenced even between rejected or capacity-limited writes.
+	// The writer checks actual conflicts so it can still finalize the debit.
+	if w.criticalWrites == nil || p == nil || p.Char == nil || p.Char.ColosseumPendingCredit == "" {
+		return false
+	}
+	return w.colosseum.isPublishedCredit(p.Char.ColosseumPendingCredit, colosseumCharacterKey(p, p.Char))
+}
+
+func (w *World) criticalPlayerConflict(p *Player) criticalConflict {
 	if p != nil && !w.shuttingDown {
 		if retained := w.criticalDisconnects[p.Session]; retained != nil && retained.player == p {
-			return true
+			return accountConflict
 		}
 	}
-	return w.criticalPlayerInputReserved(p)
+	return w.criticalPlayerInputConflict(p)
 }
 
 // Pending disconnect intent also fences gameplay when the bounded queue is
@@ -193,28 +283,47 @@ func (w *World) criticalKillParticipantsReserved(killer *Player, targets ...*Mob
 	if w.criticalWrites == nil {
 		return false
 	}
+	_, instanceRows := w.criticalWrites.queue.store.(criticalInstanceRowsStore)
 	if space := w.gameplaySpaceForPlayer(killer); space != "" {
 		if w.criticalInstanceRuntimeReserved(space) {
 			return true
 		}
-		if inst := w.itemInstances[space]; scheduledNightmare(inst) && inst.NightmareBossSpawned &&
-			!inst.NightmareBossKilled && w.criticalInstanceReserved() {
-			return true
+		if !instanceRows {
+			if inst := w.itemInstances[space]; scheduledNightmare(inst) && inst.NightmareBossSpawned &&
+				!inst.NightmareBossKilled && w.criticalInstanceReserved() {
+				return true
+			}
 		}
 	}
 	for _, target := range targets {
 		if w.criticalGuildMobReserved(target) {
 			return true
 		}
+		if isKefraBoss(target) {
+			if guild, _ := w.guildOf(killer.Char); guild != nil && w.criticalGuildIDReserved(guild.ID) {
+				return true
+			}
+		}
 		if space := mobGameplaySpace(target); space != "" && w.criticalInstanceRuntimeReserved(space) {
 			return true
 		}
 	}
-	for _, share := range w.partyExpShares(killer, 1, 0) {
-		if w.criticalPlayerReserved(share.player) {
-			return true
+	partyReserved := func(target *Mob) bool {
+		for _, share := range w.partyKillRewardShares(killer, target, 1, 0) {
+			if w.criticalPlayerReserved(share.player) {
+				return true
+			}
+			if space := w.gameplaySpaceForPlayer(share.player); space != "" && w.criticalInstanceRuntimeReserved(space) {
+				return true
+			}
 		}
-		if space := w.gameplaySpaceForPlayer(share.player); space != "" && w.criticalInstanceRuntimeReserved(space) {
+		return false
+	}
+	if len(targets) == 0 {
+		return partyReserved(nil)
+	}
+	for _, target := range targets {
+		if partyReserved(target) {
 			return true
 		}
 	}

@@ -20,8 +20,9 @@ else
     current_target() { readlink "$TEST_ROOT/current"; }
 fi
 game_units() { echo 'wyd-game@1 wyd-game@2'; }
-game_active() { return 0; }
+timeout() { shift 3; "$@"; }
 systemctl() {
+    if [[ $1 == is-active ]]; then return 0; fi
     printf '%s %s\n' "$(current_target)" "$*" >> "$TEST_ROOT/restarts"
     [ "$TEST_MODE" != restart_fails ] || [ "$(current_target)" = "$TEST_ROOT/old" ]
 }
@@ -62,7 +63,7 @@ exit "$result"
 
 @unittest.skipUnless(BASH, "Bash is required")
 class GameReleaseActivationTest(unittest.TestCase):
-    def activate(self, mode, second=True, wait=1):
+    def activate(self, mode, second=True, wait=4):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "old").mkdir()
@@ -89,14 +90,28 @@ class GameReleaseActivationTest(unittest.TestCase):
         self.assertEqual(restarts.count("restart"), 1)
         self.assertGreaterEqual(probes.count(":8082/readyz"), 2)
 
+    def test_last_success_at_deadline_keeps_release(self):
+        result = subprocess.run(
+            [BASH, "-c", 'source "$1"; release_ready() { SECONDS=$deadline; }; wait_release_ready 4 false true', "_",
+             (HELPER.parent / "release-services.sh").as_posix()],
+            text=True, capture_output=True, timeout=10, check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def assert_restored_previous_release(self, mode):
+        result, restarts, _ = self.activate(mode)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertTrue(result.stdout.rstrip().endswith("/old"))
+        self.assertEqual(restarts.count("restart"), 2)
+        self.assertIn("restored", result.stderr)
+
     def test_failed_candidate_restores_the_previous_release(self):
-        for mode in ("peer_not_ready", "html_only", "missing_socket", "restart_fails"):
+        for mode in ("peer_not_ready", "missing_socket", "restart_fails"):
             with self.subTest(mode=mode):
-                result, restarts, _ = self.activate(mode)
-                self.assertEqual(result.returncode, 1, result.stderr)
-                self.assertTrue(result.stdout.rstrip().endswith("/old"))
-                self.assertEqual(restarts.count("restart"), 2)
-                self.assertIn("restored", result.stderr)
+                self.assert_restored_previous_release(mode)
+
+    def test_html_only_restores_the_previous_release(self):
+        self.assert_restored_previous_release("html_only")
 
     def test_single_channel_does_not_require_the_second_socket(self):
         result, _, _ = self.activate("missing_socket", second=False)

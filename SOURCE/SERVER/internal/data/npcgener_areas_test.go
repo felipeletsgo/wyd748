@@ -19,9 +19,9 @@ func TestChannelNPCGenerAreaIndex(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	write("NPCGener.txt", "# [10]\nLeader: BaseNPC\nStartX: 10\nStartY: 10\n")
-	write("areas/a/NPCGener.txt", "# [20]\nLeader: AreaA\nStartX: 20\nStartY: 20\n")
-	write("areas/z/NPCGener.txt", "#* [30]\n# [31]\nLeader: AreaZ\nStartX: 30\nStartY: 30\n")
+	write("NPCGener.txt", "# [10]\nLeader: BaseNPC\nStartX: 2100\nStartY: 2100\n")
+	write("areas/a/NPCGener.txt", "# [20]\nLeader: AreaA\nStartX: 2101\nStartY: 2100\n")
+	write("areas/z/NPCGener.txt", "#* [30]\n# [31]\nLeader: AreaZ\nStartX: 2102\nStartY: 2100\n")
 	write("areas/unused/NPCGener.txt", "# [40]\nLeader: Unused\nStartX: 40\nStartY: 40\n")
 	write("events/RvR.txt", "# [50]\nLeader: EventActor\nStartX: 50\nStartY: 50\n")
 	base := filepath.Join(root, "NPCGener.txt")

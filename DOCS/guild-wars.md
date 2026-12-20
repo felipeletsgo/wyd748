@@ -93,6 +93,19 @@ pending for owner, outsider, ally, boundary crossing, skill displacement,
 guild exit and city ownership transfer. Publication and activation were authorized
 and completed in release `20261102T233404Z`; see the [receipt](../.agents/research/release-748018.json).
 
+## Local settlement rules
+
+The December 15 source uses one PostgreSQL statement snapshot for a guild header and its participant rows.
+Select the current channel after loading the header. Use the legacy mirror only for a missing channel 1 entry.
+Use the latest weekly fame reset date across the registry and all stored channels.
+Keep city owners, challengers and bids local to each channel.
+Use the process wildcard for notifications of 8,000 bytes or more. Retry connected rank repairs after account reservations end.
+
+Freeze city scores and tower candidates before processing the first command, callback or tick at the deadline.
+Bind the city opening to its channel, start, owners and challengers. Cancel unopened rounds under the existing refund rules.
+Keep tower candidates and medal rolls through retries. Select the winner after any pending capture settles.
+Check notice deadlines at acknowledgement and panel dispatch. Keep final results in order.
+
 ## Default schedule
 
 The configured timezone is explicitly `America/Sao_Paulo`, independent of
@@ -748,8 +761,16 @@ settlement (`0x55EAB0`). The local 7.48 content supplies the fixture positions.
   Movement, death, or disconnect after submission cannot revoke that capture.
   A rejected write leaves ownership and fame as they were. A retry requires
   another eligible observation. The round ends by clearing actors and opening gates.
-- Ctrl + right-click uses the existing 7.48 `0x39F` invitation and
-  acceptance. Modes are duel, up to 5v5, up to 10v10, and parties or guilds.
+- Ctrl + right-click requests a challenge on `0x39F`.
+  The coordinated `0xE73` prompt and confirmation use 32 bytes with version 1, mode, inviter and a single-use invitation ID.
+  Reserve 75 seats per side. Reassign unused seats up to 100 per team.
+  Freeze the result before settling a persistence receipt at the match deadline.
+  Return healthy participants as soon as a checked public tile is free.
+  Keep unresolved accounts quarantined until the database confirms the outcome.
+  Release their account fences without recalculating the match result.
+  Before any return, send removal type 3 for each visible defeated participant. Clear those observer entries in the same pass.
+  Suppress corpse creation while the terminal match holds the seat. Publish the revived actor after returning to public space.
+  Preserve public coordinates during forced movement. Remove hostile effects at encounter boundaries and omit private effects from durable snapshots. Modes are duel, up to 5v5, up to 10v10, and parties or guilds.
   Channel-local matches use a private arena, team combat, timed floor
   hazards and survivor scores. The 7.59 bodies are `0x5745D0` and
   `0x573A30`. The server uses the reference duel timeout for team modes,

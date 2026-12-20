@@ -61,7 +61,10 @@ class SizeCoverageTests(unittest.TestCase):
         self.assertEqual(matrix.size_gaps(24, 24, 24, True, True), [])
 
     def test_real_mismatch_is_d(self):
-        self.assertEqual(matrix.size_gaps(24, 24, 16, True, True), ['D'])
+        self.assertEqual(matrix.size_gaps(24, 16, 24, True, True), ['D'])
+
+    def test_opposite_direction_has_independent_size(self):
+        self.assertEqual(matrix.size_gaps(24, 24, 16, True, True), [])
 
     def test_unknown_server_size_is_u_not_a_match(self):
         self.assertEqual(matrix.size_gaps(24, 24, None, True, True), ['U'])

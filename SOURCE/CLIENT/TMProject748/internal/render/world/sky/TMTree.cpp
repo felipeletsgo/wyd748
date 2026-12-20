@@ -85,7 +85,7 @@ int TMTree::FrameMove(unsigned int dwServerTime)
         return 0;
 
     dwServerTime = g_pTimerManager->GetServerTime();
-    if (!m_pSkinMesh || !IsVisible())
+    if (!m_pSkinMesh || !IsSceneryVisible())
         return 1;
 
     auto pScene = static_cast<TMFieldScene*>(g_pCurrentScene);

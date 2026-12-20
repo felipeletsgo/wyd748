@@ -27,11 +27,15 @@ $zipName = "patch-$Version.zip"
 $zipPath = Join-Path $repo "build/patch/$zipName"
 if (-not (Test-Path -LiteralPath $zipPath -PathType Leaf)) { throw "Build $zipName first." }
 
+$digest = & python -B (Join-Path $PSScriptRoot 'qa_partition.py') verify-client $zipPath
+if ($LASTEXITCODE -ne 0 -or $digest -isnot [string] -or $digest -cnotmatch '^[a-f0-9]{64}$') {
+    throw "Launch catalog validation failed for $zipName. Build it with the default client patch profile."
+}
+
 $options = @('-o', 'BatchMode=yes', '-o', 'ConnectTimeout=15', '-o', 'StrictHostKeyChecking=yes',
     '-o', 'ServerAliveInterval=5', '-o', 'ServerAliveCountMax=2')
 if ($IdentityFile) { $options += @('-o', 'IdentitiesOnly=yes', '-i', $IdentityFile) }
 
-$digest = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
 $remote = "/tmp/wyd-patch-$Version-$([guid]::NewGuid().ToString('N'))"
 try {
     & ssh @options -- $SshTarget "mkdir -m 700 -- '$remote'"

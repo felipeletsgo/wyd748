@@ -27,6 +27,7 @@ class Cache {
     std::deque<std::string> queue_;
     std::vector<Completion> completed_;
     unsigned long long revision_ = 0;
+    Clock::time_point refresh_{};
     void Work() {
         for (;;) {
             std::unique_lock<std::mutex> lock(mutex_);
@@ -36,11 +37,12 @@ class Cache {
             lock.unlock();
             char text[1024]{};
             const auto start = Clock::now();
-            const bool fetched = Fetch(url.c_str(), text, sizeof text) != 0;
+            const auto endpoint = ChannelFeedURL(url);
+            const bool fetched = Fetch(endpoint.c_str(), text, sizeof text) != 0;
             const auto end = Clock::now();
             lock.lock();
             auto& entry = entries_.at(url);
-            const bool success = fetched && ServerStatus(text, entry.requiredValues).complete;
+            const bool success = fetched && ServerStatus(text, entry.requiredValues).versioned;
             entry.text = success ? text : "";
             entry.updated = end;
             entry.pending = false;
@@ -90,6 +92,11 @@ public:
         {
             std::lock_guard<std::mutex> lock(mutex_);
             completed.swap(completed_);
+            // Visible lists re-read the cache. Closed panels never enqueue HTTP work.
+            if (!entries_.empty() && Clock::now() >= refresh_) {
+                refresh_ = Clock::now() + std::chrono::seconds(5);
+                ++revision_;
+            }
             revision = revision_;
         }
         // The UI thread alone records performance samples.

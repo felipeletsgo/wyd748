@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 RUNTIME = ROOT / "SOURCE/CLIENT/client748"
 POLICY = Path(__file__).with_name("client_locale_overrides.json")
 PROTECTED_ITEMS = {4151, 4153, 4154, 4156}
+REMOVED_MOUNT_IDS = (3990, 3991, 3992)
 TEXT_FILES = [
     "UI/chardescbeast.txt", "UI/chardescfoema.txt", "UI/chardeschunter.txt", "UI/chardesctrans.txt",
     "UI/command.txt", "UI/descskillm.txt", "UI/etc.txt", "UI/hellStoredesc.txt",
@@ -116,6 +117,12 @@ def help_records(data):
     return records
 
 
+def localized_help(records, reviewed):
+    # Only approved help prose uses legacy separators. Keep names and future identifiers intact.
+    return encode_help({key: [row[:9] + row[9:].replace(b'_', b' ').strip(b' ') for row in body]
+                        if key in reviewed else body for key, body in records.items()})
+
+
 def encode_help(records):
     # The loader accepts the eight-byte color prefix for empty prose rows.
     return b"\r\n".join(line.rstrip() for key, rows in records.items() for line in [str(key).encode(), *rows]) + b"\r\n"
@@ -143,6 +150,83 @@ def inline_captions(data):
     return result
 
 
+UI_STRING_IDS = frozenset(range(1, 350)) - {231}
+
+
+def validate_ui_strings(data):
+    rows = [row.split(None, 1) for row in data.splitlines()]
+    if (len(rows) != len(UI_STRING_IDS) or
+            any(len(row) != 2 or not row[1].strip() or len(row[1]) >= 64 for row in rows) or
+            {int(row[0]) for row in rows} != UI_STRING_IDS):
+        raise ValueError("Invalid UI string IDs or content")
+
+
+def hunting_rows(data):
+    catalog = json.loads((ROOT / 'SOURCE/SERVER/data/content/volatiles.json').read_text(encoding='utf8'))
+    lines = data.splitlines()
+    if len(lines) != 60:
+        raise ValueError('Expected six hunting scrolls with ten rows each')
+    for scroll in range(6):
+        rule = catalog['items'][str(3432 + scroll)]
+        if rule['action'] != 'hunting_teleport' or len(rule['destinations']) != 10:
+            raise ValueError('Invalid hunting scroll')
+        for choice, target in enumerate(rule['destinations']):
+            i = scroll * 10 + choice
+            suffix = f"{target['x']} {target['y']}".encode('ascii')
+            lines[i], count = re.subn(rb'\d+\s+\d+\s*$', suffix, lines[i])
+            if not count:
+                raise ValueError(f'Missing coordinates in hunting choice {i + 1}')
+    return b'\r\n'.join(lines) + b'\r\n'
+
+
+def oath_messages():
+    source = (ROOT / 'SOURCE/SERVER/internal/game/arch_crystals.go').read_text(encoding='utf8')
+    match = re.search(r'archCrystalExpCost\s*=\s*uint32\(([\d_]+)\)', source)
+    if not match:
+        raise ValueError('Missing Arch crystal cost')
+    millions, rest = divmod(int(match[1]), 1_000_000)
+    if rest:
+        raise ValueError('The oath cost must fit whole millions')
+    def dialog(first, second):
+        if max(len(first), len(second)) > 33:
+            raise ValueError('Oath warning exceeds the two message lines')
+        return first.ljust(33) + second
+    return {'300': {
+        'EN': dialog(f'Spend {millions} million EXP? You may', 'lose levels and reassign points.'),
+        'PT': dialog(f'Gastar {millions} milh\u00f5es de EXP? Pode', 'perder n\u00edvel e refazer os pontos.'),
+    }}
+
+
+SERVER_DATA = ROOT / 'SOURCE/SERVER/data'
+
+
+def catalog_contract():
+    rows = {}
+    checked_ids = {431, 435, 688, 5137, *REMOVED_MOUNT_IDS}
+    for line in (SERVER_DATA / 'catalog/itemlist.csv').read_bytes().splitlines():
+        fields = line.split(b',')
+        if fields[0].isdigit() and int(fields[0]) in checked_ids:
+            rows[int(fields[0])] = fields
+    return rows
+
+
+def nightmare_help(row, language):
+    config = json.loads((SERVER_DATA / 'content/volatiles.json').read_bytes())
+    code = row[row.index(b'EF_VOLATILE') + 1].decode()
+    rule = config['items'].get('5137') or config['rules'][code]
+    count = rule['amount']
+    hours, remainder = divmod(rule['cooldownSeconds'], 3600)
+    if rule['action'] != 'nightmare_ticket' or remainder or hours < 1 or count < 1:
+        raise ValueError('Review Nightmare Letter help')
+    lines = {
+        'EN': [f'Grants {count} Arcane Nightmare entries.', 'Celestial characters use one entry',
+               'for a new room or individual admission.', f'Use again after {hours} hours.'],
+        'PT': [f'Concede {count} entradas no Pesadelo Arcano.', 'Personagens Celestiais usam uma entrada',
+               'em sala nova ou no ingresso individual.', f'Use novamente ap\u00f3s {hours} horas.'],
+    }[language]
+    return [b'FFFFFFFF ' + line.encode('cp1252') for line in lines] + [b'FFFFFFFF '] * (9 - len(lines))
+
+
 def build(runtime, source, overrides):
     output = {}; gaps = []; imported = []
     for relative, expected in overrides['canonical_text_sha256'].items():
@@ -155,6 +239,10 @@ def build(runtime, source, overrides):
     if hashlib.sha256(current_name_data).hexdigest() != overrides['canonical_itemname_sha256']:
         raise ValueError('Canonical item names changed; review translations before regenerating')
     active = item_rows(active_data); old = item_rows((source / "ItemList.bin").read_bytes())
+    catalog = catalog_contract()
+    for index in REMOVED_MOUNT_IDS:
+        if index in catalog or any(active[index]):
+            raise ValueError(f'Removed mount {index} must have no server definition and an empty client slot')
     current_names = names(current_name_data)
     translated_names = names((source / "Itemname.bin").read_bytes())
     english_names = {i: current_names.get(i, row[:64].split(b"\0", 1)[0]) for i, row in enumerate(active)}
@@ -167,6 +255,11 @@ def build(runtime, source, overrides):
     for key, value in overrides["item_names"].items():
         merged[int(key)] = value.encode("cp1252")
     for language, records in [("EN", english_names), ("PT", merged)]:
+        for index in (431, 435, 688):
+            row = catalog[index]
+            amount = row[row.index(b'EF_AMOUNT') + 1]
+            if re.findall(rb'[0-9]+', records[index]) != [amount] or english_names[index] != row[1]:
+                raise ValueError(f'Pack quantity mismatch for {language}/{index}')
         output[f"{language}/Itemname.bin"] = encode_names(records)
         rows = [records[i].ljust(64, b"\0") + row[64:] for i, row in enumerate(active)]
         encoded = bytes(x ^ 0x5a for x in b"".join(rows))
@@ -181,6 +274,9 @@ def build(runtime, source, overrides):
         current_skills[int(key)] = [row.encode('cp1252') for row in rows]
     for language in ["EN", "PT"]:
         records = dict(current_help)
+        if language == "EN":
+            for key, body in overrides["item_help_en"].items():
+                records[int(key)] = [row.encode("cp1252") for row in body]
         if language == "PT":
             for key in records:
                 if key in old_help and key != 3022 and (key >= 5000 or identity(active[key]) == identity(old[key])):
@@ -192,12 +288,15 @@ def build(runtime, source, overrides):
             maximum = 6 if key < 4021 else 9
             prose = [text.format(grade=grade, maximum=maximum) for text in overrides['repliction'][language]]
             records[key] = [(('FFFF00FF' if j == 0 else 'FFFF0000' if 4 <= j <= 6 else 'FFFFFFFF') + ' ' + text).encode('cp1252') for j, text in enumerate(prose)]
-        output[f"{language}/itemhelp.dat"] = encode_help(records)
+        records[5137] = nightmare_help(catalog[5137], language)
+        path = f"{language}/itemhelp.dat"
+        output[path] = localized_help(records, overrides["help_word_separators"][path])
         skill_records = current_skills if language == "EN" else {key: old_help[key] for key in current_skills}
         if language == 'PT':
             for key, rows in overrides.get('skill_help', {}).items():
                 skill_records[int(key)] = [row.encode('cp1252') for row in rows]
-        output[f"{language}/skillhelp.dat"] = encode_help(skill_records)
+        path = f"{language}/skillhelp.dat"
+        output[path] = localized_help(skill_records, overrides["help_word_separators"][path])
     for relative in TEXT_FILES:
         base = runtime / relative; historical = source / relative
         if not base.is_file(): continue
@@ -216,8 +315,8 @@ def build(runtime, source, overrides):
                     payload[offset:offset + 128] = old_messages[offset:offset + 128]
                 else: gaps.append(f"strdef index {offset // 128}: incompatible format placeholders; English retained")
             translated = bytes(payload) + struct.pack('<I', checksum(payload))
-            original = message_overrides(original, overrides.get('messages', {}), 'EN')
-            translated = message_overrides(translated, overrides.get('messages', {}), 'PT')
+            original = message_overrides(original, overrides.get('messages', {}) | oath_messages(), 'EN')
+            translated = message_overrides(translated, overrides.get('messages', {}) | oath_messages(), 'PT')
         elif "Quest" in relative:
             # Blocks and subject indices differ across distributions. Remap
             # explicitly by semantic identity, preserving current level keys.
@@ -252,17 +351,14 @@ def build(runtime, source, overrides):
             translated = b'\r\n'.join(lines) + b'\r\n'
         elif historical.is_file():
             translated = historical.read_bytes()
-            if relative == 'UI/PotalPos.txt':
-                a = original.splitlines(); b = translated.splitlines()
-                if len(a) != len(b): raise ValueError('Portal row count differs')
-                for i, (x, y) in enumerate(zip(a, b)):
-                    if re.findall(rb'\d+', x)[-2:] != re.findall(rb'\d+', y)[-2:]:
-                        b[i] = x
-                        gaps.append(f'{relative} row {i}: coordinates differ; English retained')
-                translated = b'\r\n'.join(b) + b'\r\n'
             if relative == 'UI/hellStoredesc.txt' and len(translated.splitlines()) != len(original.splitlines()):
                 raise ValueError('Store page boundaries differ')
         else: gaps.append(f'{relative}: no historical translation; English retained')
+        if relative == 'UI/PotalPos.txt':
+            original, translated = hunting_rows(original), hunting_rows(translated)
+        if relative == 'UI/UIString.txt':
+            validate_ui_strings(original)
+            validate_ui_strings(translated)
         output['EN/' + relative] = original
         output['PT/' + relative] = translated
     english_captions = {}; portuguese_captions = {}

@@ -59,6 +59,34 @@ int RunServerNameAssetTests(int& checks)
         }
     };
 
+    using State = ChannelCapacity::State;
+    constexpr long long now = 1700000100LL;
+    const char* v1 = "-101 0 400 100 400 400 100 699 700 100 700 700 100 701 800 100 "
+                     "-1 0 0 1 400 85 1 400 101 701 700 100";
+    const ServerStatus status(v1);
+    const State expectedCapacity[] = {State::Unknown, State::Available, State::Full, State::Available,
+        State::Full, State::Available, State::Unknown, State::Unknown, State::Unknown, State::Unknown};
+    for (int channel = 0; channel < 10; ++channel) {
+        const auto state = status.Capacity(channel).Availability(now);
+        check(state == expectedCapacity[channel], "use each listener limit and reject stale or invalid values");
+        for (bool pt : {false, true}) {
+            char name[64] = "Channel";
+            MarkChannel(name, sizeof(name), state, pt);
+            check(state == State::Available ? std::strcmp(name, "Channel") == 0 :
+                std::strcmp(name+14, state == State::Full ? (pt ? "LOT." : "FULL") : "?") == 0,
+                "localize saturation and keep unknown distinct from empty");
+        }
+    }
+    check(status.versioned && status.Capacity(1).Availability(now+14) == State::Available &&
+        status.Capacity(1).Availability(now+15) == State::Unknown &&
+        status.Capacity(10).Availability(now) == State::Unknown, "expire even after selection");
+    check(!ServerStatus("-101 0 400 100").versioned &&
+        !ServerStatus((std::string(v1) + " 1").c_str()).versioned &&
+        ServerStatus("0 0 0").Capacity(1).Availability(now) == State::Unknown,
+        "reject truncated, extended and legacy counts for admission");
+    check(ChannelFeedURL("https://example.test/SrvCont.htm") == "https://example.test/api/v1/channel-status" &&
+        ChannelFeedURL("https://example.test/custom") == "https://example.test/custom",
+        "upgrade only the static channel path");
     char shortLabel[128] = "Channel-1";
     check(AppendFullChannelLabel(shortLabel, sizeof(shortLabel)) &&
         std::strcmp(shortLabel, "Channel-1     FULL") == 0,

@@ -7,11 +7,12 @@ type Response = components['schemas']['PlayerStorageResponse'];
 // in-flight reads; saved state never becomes a browser-side economy editor.
 export class StorageView {
   private generation = 0;
+  private ref?: string;
   private slot: number | null | undefined;
   constructor(private disclosure: HTMLDetailsElement, private items: HTMLElement,
     private summary: HTMLElement, private timestamp: HTMLElement, private status: HTMLElement,
     private refresh: HTMLButtonElement, private api: <T>(path: string) => Promise<T>,
-    private identity: () => string | undefined) {
+    private identity: () => string | undefined, private reloadRoster: () => void) {
     disclosure.addEventListener('toggle', () => {
       if (disclosure.open) void this.load(); else this.reset();
     });
@@ -21,10 +22,14 @@ export class StorageView {
     this.generation++; this.refresh.disabled = true;
     for (const node of [this.items, this.summary, this.timestamp, this.status]) node.replaceChildren();
   }
-  clear() { this.slot = undefined; this.disclosure.open = false; this.reset(); }
-  select(slot: number | null) {
+  clear() { this.ref = undefined; this.slot = undefined; this.disclosure.open = false; this.reset(); }
+  select(slot: number | null, ref?: string) {
     this.clear();
-    if (slot === null || Number.isInteger(slot) && slot >= 0 && slot <= 3) this.slot = slot;
+    if (slot === null) this.slot = null;
+    else if (Number.isInteger(slot) && slot >= 0 && slot <= 3 && ref && /^[0-9a-f]{32}$/.test(ref)) {
+      this.slot = slot;
+      this.ref = ref;
+    }
   }
   async load() {
     const owner = this.identity(), slot = this.slot;
@@ -34,10 +39,11 @@ export class StorageView {
     try {
       const response = await this.api<Response>(slot === null ? '/cargo' : `/characters/${slot}/inventory`);
       if (generation !== this.generation || owner !== this.identity()) return;
-      const storage = response.storage, capacity = slot === null ? 120 : 63;
+      const storage = response.storage, capacity = slot === null ? 126 : 63;
       if (response.version !== 1 || response.source !== 'persisted snapshot' || storage.capacity !== capacity ||
         !Number.isFinite(Date.parse(storage.asOf)) || !Array.isArray(storage.items) || storage.items.length > capacity ||
-        (slot === null ? storage.characterSlot !== undefined || !Number.isInteger(storage.gold) || storage.gold! < 0 || storage.gold! > 4294967295 : storage.characterSlot !== slot || storage.gold !== undefined)) throw new Error('Invalid storage response');
+        (slot === null ? storage.characterRef !== undefined || storage.characterSlot !== undefined || !Number.isInteger(storage.gold) || storage.gold! < 0 || storage.gold! > 4294967295 : storage.characterSlot !== slot || storage.gold !== undefined)) throw new Error('Invalid storage response');
+      if (slot !== null && storage.characterRef !== this.ref) { this.clear(); this.reloadRoster(); return; }
       const slots = new Set<number>();
       for (const item of storage.items) {
         if (!Number.isInteger(item.slot) || item.slot < 0 || item.slot >= capacity || slots.has(item.slot) ||
@@ -59,8 +65,9 @@ export class StorageView {
       this.summary.textContent = `${storage.items.length} / ${capacity} slots${slot === null ? ` · Gold ${storage.gold!.toLocaleString('en-US')}` : ''}`;
       this.timestamp.textContent = `Saved: ${displayTime(storage.asOf)}`;
       this.status.textContent = storage.items.length === 0 ? 'No items.' : '';
-    } catch {
+    } catch (error) {
       if (generation === this.generation && owner === this.identity()) {
+        if (slot !== null && (error as { status?: number })?.status === 404) { this.clear(); this.reloadRoster(); return; }
         this.items.replaceChildren(); this.summary.replaceChildren(); this.timestamp.replaceChildren();
         this.status.textContent = 'Unable to load saved items. Try again.'; this.status.dataset.error = 'true';
       }

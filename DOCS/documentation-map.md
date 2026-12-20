@@ -324,6 +324,7 @@ Markdown documents: 243.
 - [.agents/research/client748/inventory/functions.tsv](<../.agents/research/client748/inventory/functions.tsv>)
 - [.agents/research/client748/inventory/ghidra-functions.tsv](<../.agents/research/client748/inventory/ghidra-functions.tsv>)
 - [.agents/research/client748/inventory/item-data-differences.tsv](<../.agents/research/client748/inventory/item-data-differences.tsv>)
+- [.agents/research/client748/inventory/opcode-delivery.tsv](<../.agents/research/client748/inventory/opcode-delivery.tsv>)
 - [.agents/research/client748/inventory/opcode-matrix.tsv](<../.agents/research/client748/inventory/opcode-matrix.tsv>)
 - [.agents/research/client748/inventory/research-queue.tsv](<../.agents/research/client748/inventory/research-queue.tsv>)
 - [.agents/research/client748/inventory/resource-matrix.tsv](<../.agents/research/client748/inventory/resource-matrix.tsv>)

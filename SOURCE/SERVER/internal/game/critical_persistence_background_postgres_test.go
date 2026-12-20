@@ -2,6 +2,7 @@ package game
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -12,6 +13,76 @@ import (
 	"wydgo/internal/model"
 	"wydgo/internal/store"
 )
+
+func TestAutosaveRotationPersistsEveryBucketPostgres(t *testing.T) {
+	const accountsPerBucket = 2
+	st := newIsolatedAccountStore(t)
+	var counts [accountAutoSaveBuckets]int
+	var players []*Player
+	for id := uint16(1); len(players) < accountsPerBucket*accountAutoSaveBuckets; id++ {
+		name := fmt.Sprintf("Autosave%d", id)
+		p, _ := networkedTestPlayer(id, name, 2100, 2100)
+		p.Account.Name = strings.ToLower(name)
+		bucket := accountAutoSaveBucket(p.Account.Name)
+		if counts[bucket] == accountsPerBucket {
+			continue
+		}
+		p.Char.UID = ""
+		if err := st.CreateAccount(p.Account); err != nil {
+			t.Fatal(err)
+		}
+		account, err := st.LoadAccount(p.Account.Name)
+		if err != nil || account == nil || len(account.Chars) != 1 || account.Chars[0].UID == "" {
+			t.Fatalf("load account %s: %v", name, err)
+		}
+		p.Account, p.Char = account, &account.Chars[0]
+		p.Char.Gold = uint32(id) + 500
+		p.SpecialCoins = map[string]uint32{"token": uint32(id)}
+		players = append(players, p)
+		counts[bucket]++
+	}
+	w := worldWithNetworkedPlayers(players...)
+	clock := newFakeClock(time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC))
+	start := clock.Now()
+	w.clock, w.store = clock, st
+	w.nextAutoSave = start.Add(worldTickInterval)
+	claimCriticalTestPlayers(t, w, players...)
+	queue := newCriticalTestQueue(t, st, 2, 8)
+	w.criticalWrites = newCriticalPersistenceOwner(queue)
+	for bucket, elapsed := range []time.Duration{500, 999, 1501, 2002, 4500, 4999} {
+		clock.Advance(start.Add(elapsed * time.Millisecond).Sub(clock.Now()))
+		w.tick()
+		if len(queue.pending) != accountsPerBucket {
+			t.Fatalf("bucket %d queued %d writes; want %d", bucket, len(queue.pending), accountsPerBucket)
+		}
+		deadline := time.NewTimer(5 * time.Second)
+		for range accountsPerBucket {
+			select {
+			case result := <-queue.results:
+				if result.err != nil {
+					deadline.Stop()
+					t.Fatal(result.err)
+				}
+				w.applyCriticalCompletion(result)
+			case <-deadline.C:
+				t.Fatal("timed out waiting for autosave acknowledgement")
+			}
+		}
+		deadline.Stop()
+		if len(queue.pending) != 0 {
+			t.Fatal("autosave acknowledgement retained pending writes")
+		}
+	}
+	for _, p := range players {
+		if gold := durableGold(t, st, p.Account.Name); gold != p.Char.Gold {
+			t.Fatalf("account %s reopened with gold %d, want %d", p.Account.Name, gold, p.Char.Gold)
+		}
+		state, err := st.LoadCharState(p.Char.UID)
+		if err != nil || state == nil || state.SpecialCoins["token"] != uint32(p.ID) {
+			t.Fatalf("character %s lost its autosave sidecar: %v", p.Char.Name, err)
+		}
+	}
+}
 
 // W7 on PostgreSQL: a row lock holds the autosave in its transaction. A newer
 // write of the same account parks, starts after the snapshot commits, and the

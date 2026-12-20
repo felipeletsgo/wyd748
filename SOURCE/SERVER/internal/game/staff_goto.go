@@ -72,7 +72,7 @@ func (w *World) staffGoto(s *net.Session, p *Player, arg string) bool {
 		return true
 	}
 	if p.PersistencePoisoned || w.criticalTradeReserved(p) || playerCurHP(p.Char) == 0 ||
-		p.Trade != nil || p.GhostShop != nil {
+		w.activeTradeOpponent(p) != nil || p.GhostShop != nil {
 		s.Send(wire.MessagePanel(w.msg("_WG_Goto_Unavailable_While_Dead_Trading_Or")))
 		return true
 	}

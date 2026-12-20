@@ -124,6 +124,14 @@ func (w *World) ejectTowerOpponents(kingdom byte) {
 	}
 }
 
+func (w *World) towerRewardGuild(p *Player) *model.Guild {
+	if p == nil || p.Account == nil || !towerWarArena.contains(p.X, p.Y) ||
+		!validPlayerMobParticipant(p) || w.gameplaySpaceForPlayer(p) != "" {
+		return nil
+	}
+	return w.warGuildOf(p)
+}
+
 // Select each color with exactly one of the three equally likely Intn results.
 // The roll and recipient identity are persisted with the event, not at delivery.
 func (w *World) addTowerMedals(registry *model.GuildRegistry, phase string) {
@@ -132,11 +140,32 @@ func (w *World) addTowerMedals(registry *model.GuildRegistry, phase string) {
 		return
 	}
 	event := fmt.Sprintf("tower/%s/%s/%d", s.Day, phase, s.Captures)
-	for _, p := range w.players {
-		if !validPlayerMobParticipant(p) || !w.channelWarEligible(p) || p.Account == nil || w.gameplaySpaceForPlayer(p) != "" || !towerWarArena.contains(p.X, p.Y) {
-			continue
+	if phase == "finish" {
+		t := &w.towerDeadline
+		if t.day == s.Day && t.channel == w.channel && t.end.Equal(s.EndsAt) && t.day != "" {
+			seen := map[string]bool{}
+			for _, claim := range registry.Wars.Medals {
+				if claim.Event == event {
+					seen[claim.CharacterUID] = true
+				}
+			}
+			for i := range t.participants {
+				candidate := &t.participants[i]
+				if candidate.kingdom != s.Kingdom || seen[candidate.claim.CharacterUID] {
+					continue
+				}
+				if candidate.claim.Item == 0 {
+					candidate.claim.Item = [...]uint16{model.WarMedalGreen, model.WarMedalGold, model.WarMedalRed}[w.intn(3)]
+				}
+				candidate.claim.Event = event
+				registry.Wars.Medals = append(registry.Wars.Medals, candidate.claim)
+				seen[candidate.claim.CharacterUID] = true
+			}
+			return
 		}
-		g, _ := w.guildOf(p.Char)
+	}
+	for _, p := range w.players {
+		g := w.towerRewardGuild(p)
 		if g == nil || g.Kingdom != s.Kingdom {
 			continue
 		}
@@ -159,11 +188,15 @@ func (w *World) addTowerMedals(registry *model.GuildRegistry, phase string) {
 // number of recipients without one all-player transaction or inventory loss.
 func (w *World) deliverWarMedal() error {
 	findPlayer := w.playerLookupForBatch(len(w.guilds.Wars.Medals))
-	for i, claim := range w.guilds.Wars.Medals {
+	now := w.now()
+	claims := w.guilds.Wars.Medals
+	for offset := range claims {
+		i := (w.medalTurn + offset) % len(claims)
+		claim := claims[i]
 		p := findPlayer(claim.CharacterUID)
-		if p == nil || !p.InWorld || p.Account == nil || p.Char == nil || p.Session == nil || p.Session.IsClosed() ||
+		if p == nil || p.medalRetry.waiting(claim.CharacterUID, now) || !p.InWorld || p.Account == nil || p.Char == nil || p.Session == nil || p.Session.IsClosed() ||
 			p.CharSlot < 0 || p.CharSlot >= len(p.Account.Chars) || p.Char != &p.Account.Chars[p.CharSlot] ||
-			accountSessionKey(p.Account.Name) != accountSessionKey(claim.Account) || p.Trade != nil || w.criticalTradeReserved(p) {
+			accountSessionKey(p.Account.Name) != accountSessionKey(claim.Account) || w.activeTradeOpponent(p) != nil || w.criticalTradeReserved(p) {
 			continue
 		}
 		slot := -1
@@ -176,26 +209,42 @@ func (w *World) deliverWarMedal() error {
 		if slot < 0 {
 			continue
 		}
+		w.medalTurn = (i + 1) % len(claims)
+		postpone := func() { p.medalRetry.postpone(claim.CharacterUID, w.now()) }
 		item, err := materializeItem(model.Item{Index: claim.Item})
 		if err != nil {
+			postpone()
 			return err
 		}
 		publish := func() {
+			p.medalRetry = claimRetry{}
 			p.Session.Send(wire.SendItem(p.ID, placeInv, byte(slot), item))
-			p.Session.Send(wire.MessagePanel(w.msgFor(p, "_WG_Tower_War_Reward_One_Random_Green")))
+			key := "_WG_Tower_Medal_Green"
+			switch item.Index {
+			case model.WarMedalGold:
+				key = "_WG_Tower_Medal_Gold"
+			case model.WarMedalRed:
+				key = "_WG_Tower_Medal_Red"
+			}
+			p.Session.Send(wire.MessagePanel(w.msgFor(p, key)))
 		}
 		if w.criticalWrites != nil {
 			proposed, account := w.criticalGuildSnapshot(), accountStateSnapshot(p.Account)
 			proposed.Wars.Medals = append(proposed.Wars.Medals[:i], proposed.Wars.Medals[i+1:]...)
 			account.Chars[p.CharSlot].Inv[slot] = item
-			return w.queueGuildAccountChange(p, []*Player{p}, proposed, map[*Player]*model.Account{p: account},
-				"Medal delivery could not be saved. Your reward remains pending.", func() { p.Char.Inv[slot] = item }, publish)
+			err := w.queueGuildAccountChange(p, []*Player{p}, proposed, map[*Player]*model.Account{p: account},
+				"Medal delivery could not be saved. Your reward remains pending.", func() { p.Char.Inv[slot] = item }, publish, criticalGuildChangeHooks{reject: postpone})
+			if err != nil {
+				postpone()
+			}
+			return err
 		}
 		if err := w.guildEconomyCommit(p, func() error {
 			p.Char.Inv[slot] = item
 			w.guilds.Wars.Medals = append(w.guilds.Wars.Medals[:i], w.guilds.Wars.Medals[i+1:]...)
 			return nil
 		}); err != nil {
+			postpone()
 			return err
 		}
 		publish()

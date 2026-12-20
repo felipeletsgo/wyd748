@@ -3,11 +3,15 @@
 #include "../internal/render/d3d11/FrameRenderer11.h"
 #include "CameraZoom.h"
 #include "CMesh.h"
+#include "CFrame.h"
 #include "CPSock.h"
 #include "EventTranslator.h"
 #include "NewApp.h"
 #include "RenderDevice.h"
 #include "SControl.h"
+#include "SControlContainer.h"
+#include "SGrid.h"
+#include "HumanMovementPolicy.h"
 #include "TimerManager.h"
 #include "TMGlobal.h"
 #include "TMCamera.h"
@@ -18,6 +22,10 @@
 #include "TMMesh.h"
 #include "TMObjectContainer.h"
 #include "TMSkinMesh.h"
+#include "TMEffectSWSwing.h"
+#include "TMTree.h"
+#include "TMButterFly.h"
+#include "TMFish.h"
 #include "WYD748Assets.h"
 
 #include <algorithm>
@@ -26,6 +34,7 @@
 #include <fstream>
 #include <limits>
 #include <stdexcept>
+#include <string_view>
 
 struct FrameRenderer11TestAccess
 {
@@ -317,6 +326,101 @@ void CheckSkyDepth(FrameRenderer11& renderer, HWND window, RenderDevice& owner, 
     std::puts("FrameRenderer11 distant terrain and sky depth PASS");
 }
 
+void CheckSceneryDraw(FrameRenderer11& renderer, HWND window, RenderDevice& owner, TextureManager& textures)
+{
+    WydMatrixIdentity(&owner.m_matView);
+    WydMatrixIdentity(&owner.m_matWorld);
+    WydMatrixScaling(&owner.m_matProj, .4f, .4f, .1f);
+    owner.m_viewport = {0, 0, Width, Height, 0, 1};
+    owner.m_bFog = 0;
+    owner.m_dwRenderStateList[D3DRS_CULLMODE] = D3DCULL_NONE;
+    owner.m_dwRenderStateList[D3DRS_ALPHAFUNC] = D3DCMP_ALWAYS;
+    owner.m_dwRenderStateList[D3DRS_ZENABLE] = D3DZB_FALSE;
+    const auto draw = [&](TMObject& object, int variant) {
+        object.InitObject();
+        object.InitPosition(0, 0, 5);
+        object.m_dwKey = 0x4567;
+        Expect(!object.IsSceneryVisible(), "Reject scenery outside active sectors");
+        object.m_dwKey = -1;
+        Expect(object.IsSceneryVisible(), "Admit the loaded variant");
+        auto& skin = *object.m_pSkinMesh;
+        skin.FrameMove(0);
+        skin.m_materials.Emissive = {1, 1, 1, 1};
+        skin.m_materials.Diffuse.a = 1;
+        Expect(skin.Render(0, 1, 0) == 1, "Build the skin pose");
+        RequireOk(renderer.BeginFrame(window, Black), "Begin animated scenery frame");
+        int parts = 0;
+        const auto submit = [&](auto&& visit, CFrame* frame) -> void {
+            if (!frame) return;
+            if (auto* part = frame->m_pMesh; part && part->m_pMesh && part->m_numPalette) {
+                const int row = part->m_nTextureIndex;
+                Expect(row >= 0 && row < MAX_MODEL_TEXTURE, "Scenery model texture row");
+                renderer.DrawSkin(*part, row, textures.m_stModelTextureList[row].cAlpha, false, false, owner, textures);
+                ++parts;
+            }
+            visit(visit, frame->m_pFirstChild);
+            visit(visit, frame->m_pSibling);
+        };
+        submit(submit, skin.m_pRoot);
+        const auto pixels = Capture(renderer);
+        const auto changed = std::count_if(pixels.begin(), pixels.end(), [](auto pixel) { return pixel != Black; });
+        RequireOk(renderer.Present(), "Present animated scenery");
+        std::printf("Scenery %u variant %d parts %d changed %d\n", object.m_dwObjType, variant, parts, int(changed));
+        Expect(parts > 0 && changed > 0, "Animated scenery must draw");
+    };
+    for (int index = 0; index < 6; ++index) {
+        TMButterFly butterfly(343, 0, nullptr);
+        butterfly.m_stLookInfo.Skin0 = static_cast<unsigned char>(index);
+        draw(butterfly, index);
+    }
+    for (int index = 0; index < 3; ++index) {
+        TMFish fish(344, 0);
+        fish.m_stLookInfo.Mesh0 = static_cast<unsigned char>(index);
+        draw(fish, index);
+    }
+    TMTree tree(331);
+    draw(tree, 0);
+}
+
+void CheckAnimatedScenery(RenderDevice& owner, TextureManager& textures)
+{
+    Expect(textures.InitModelTextureList() != 0, "Load animated scenery textures");
+    WydMatrixIdentity(&owner.m_matView);
+    WydMatrixIdentity(&owner.m_matProj);
+    owner.m_bFog = 0;
+    int count = 0;
+    const auto check = [&](TMObject& object) {
+        object.InitObject();
+        object.InitPosition(0, 0, .5f);
+        if (!object.IsSceneryVisible())
+            std::printf("Missing scenery type %u skin %d spring %d\n", object.m_dwObjType,
+                object.m_nSkinMeshType, g_nSpringTree);
+        Expect(object.m_bVisible == 1, "Loaded scenery skin intersects the camera");
+        object.SetPosition(1000, 0, .5f);
+        Expect(!object.IsSceneryVisible(), "Reject scenery outside the horizontal clip planes");
+        object.SetPosition(0, 0, 1000);
+        Expect(!object.IsSceneryVisible(), "Reject distant scenery");
+        object.SetPosition(0, 0, .5f);
+        Expect(object.IsSceneryVisible(), "Restore scenery after camera reentry");
+        ++count;
+    };
+    const int previous = g_nSpringTree;
+    for (int spring : {0, 1}) {
+        g_nSpringTree = spring;
+        for (int type = 331; type <= 378; ++type) {
+            if (type > 342 && type < 351) continue;
+            TMTree tree(type);
+            check(tree);
+        }
+    }
+    g_nSpringTree = previous;
+    TMButterFly butterfly(343, 0, nullptr);
+    check(butterfly);
+    TMFish fish(344, 0);
+    check(fish);
+    std::printf("Animated scenery visibility PASS (%d cases)\n", count);
+}
+
 void CheckFieldScenery(FrameRenderer11& renderer, HWND window, RenderDevice& owner, TextureManager& textures,
     const std::filesystem::path& fixture)
 {
@@ -355,6 +459,30 @@ void CheckFieldScenery(FrameRenderer11& renderer, HWND window, RenderDevice& own
     scene->AddChild(region);
     Expect(region->Load(fixture.string().c_str()) == 1 && region->m_nObjectIndex == 3,
         "Load Armia wall fixtures");
+    // A four-sector billboard must not gate a nine-sector mesh.
+    const Record light{504, 2117.5f, 2086.5f, 0, 0, 0, -1};
+    const Record portal{1528, 2117.5f, 2086.5f, 0, 0, 0, -1};
+    const float scale[] = {1, 1};
+    {
+        std::ofstream file(fixture, std::ios::binary);
+        file.write(reinterpret_cast<const char*>(&light), sizeof(light));
+        file.write(reinterpret_cast<const char*>(scale), sizeof(scale));
+        file.write(reinterpret_cast<const char*>(&portal), sizeof(portal));
+        Expect(file.good(), "Write mixed effect fixture");
+    }
+    auto* effects = new TMObjectContainer(nullptr);
+    scene->AddChild(effects);
+    Expect(effects->Load(fixture.string().c_str()) == 1, "Load mixed effect fixture");
+    auto* group = effects->m_pGroundEffectContainer->m_pDown;
+    auto* billboard = group ? group->m_pDown : nullptr;
+    auto* mesh = billboard ? billboard->m_pNextLink : nullptr;
+    Expect(mesh && mesh->m_pTop == group && mesh->m_pPrevLink == billboard &&
+        !mesh->m_pNextLink && mesh->m_dwKey == billboard->m_dwKey, "Independent effect siblings");
+    const int saved = TreeNode::m_VisualKey9;
+    TreeNode::m_VisualKey9 = mesh->m_dwKey;
+    Expect(group->Render() == 1 && billboard->Render() == 0 && mesh->Render() != 0,
+        "A hidden billboard keeps the outer sector mesh reachable");
+    TreeNode::m_VisualKey9 = saved;
     auto* first = region->m_pObjectList[0];
     auto* wall = region->m_pObjectList[1];
     auto* next = region->m_pObjectList[2];
@@ -489,7 +617,7 @@ void CheckFieldScenery(FrameRenderer11& renderer, HWND window, RenderDevice& own
         "A blocked area attack send preserves the selected primary target");
     socket.Sock = 1;
     scene->ResumeSkillApproach(7874);
-    Expect(socket.nSendPosition == sizeof(MSG_AttackTwo) && scene->m_pendingCastTarget == target->m_dwID,
+    Expect(socket.nSendPosition == sizeof(MSG_AttackTwo) && scene->m_pendingCast.target == target->m_dwID,
         "The full secondary list cannot hide the selected primary from the two-target frame");
     Expect(!scene->m_dwSkillLastTime[skill], "An enqueued attack does not start the approach cooldown");
     MSG_Attack result{};
@@ -500,8 +628,9 @@ void CheckFieldScenery(FrameRenderer11& renderer, HWND window, RenderDevice& own
     result.Motion = -1;
     result.Dam[0].TargetID = target->m_dwID;
     result.Dam[0].Damage = -3;
+    g_pTimerManager->SetServerTime(scene->m_pendingCast.started + 1);
     scene->OnPacketAttack(&result.Header);
-    Expect(scene->m_dwSkillLastTime[skill] && !scene->m_pendingCastTarget,
+    Expect(scene->m_dwSkillLastTime[skill] && !scene->m_pendingCast.target,
         "The server result confirms the attempted cast and starts the cooldown even on a miss");
     std::puts("Field skill approach waits for movement and confirms the selected target PASS");
 
@@ -539,7 +668,7 @@ void CheckFieldScenery(FrameRenderer11& renderer, HWND window, RenderDevice& own
         "A stationary cast honors the monster's reported out-of-range position");
     scene->SkillUse(2106, 2100, {}, 10000, 1, target, skill_request::Invocation::Manual);
     Expect(socket.nSendPosition == beforeApproach + sizeof(MSG_Action) && caster->m_moveSkillTargetID == target->m_dwID &&
-        caster->m_LastSendTargetPos.x == 2104 && !scene->m_pendingCastTarget,
+        caster->m_LastSendTargetPos.x == 2104 && !scene->m_pendingCast.target,
         "Approach the monster's reported tile before sending Poison Mist");
 
     SCursor cursor(0, 10, 10, 16, 16);
@@ -555,13 +684,13 @@ void CheckFieldScenery(FrameRenderer11& renderer, HWND window, RenderDevice& own
     caster->m_eMotion = ECHAR_MOTION::ECMOTION_STAND01;
     socket.Sock = 0;
     scene->ResumeSkillApproach(caster->m_dwStartMoveTime + 1200);
-    Expect(caster->m_moveSkillTargetID == target->m_dwID && !scene->m_pendingCastTarget &&
+    Expect(caster->m_moveSkillTargetID == target->m_dwID && !scene->m_pendingCast.target &&
         socket.nSendPosition == beforeApproach + sizeof(MSG_Action),
         "An attack that cannot enter the send queue keeps the cast pending at arrival");
     socket.Sock = 1;
     scene->ResumeSkillApproach(caster->m_dwStartMoveTime + 1216);
     Expect(socket.nSendPosition == beforeApproach + sizeof(MSG_Action) + sizeof(MSG_AttackOne) &&
-        scene->m_pendingCastTarget == target->m_dwID && !scene->m_dwSkillLastTime[poison] && target->m_stScore.CurHP == 100,
+        scene->m_pendingCast.target == target->m_dwID && !scene->m_dwSkillLastTime[poison] && target->m_stScore.CurHP == 100,
         "Queue Poison Mist at reached range and wait for server confirmation");
 
     MSG_Attack poisonResult{};
@@ -574,11 +703,495 @@ void CheckFieldScenery(FrameRenderer11& renderer, HWND window, RenderDevice& own
     poisonResult.Dam[0].Damage = 30;
     constexpr std::uint32_t damageTail[]{kAttackWideSignature, 1, 30};
     std::memcpy(reinterpret_cast<char*>(&poisonResult) + sizeof(MSG_AttackOne), damageTail, sizeof(damageTail));
+    g_pTimerManager->SetServerTime(scene->m_pendingCast.started + 1);
     scene->OnPacketAttack(&poisonResult.Header);
-    Expect(target->m_stScore.CurHP == 70 && scene->m_dwSkillLastTime[poison] && !scene->m_pendingCastTarget,
+    Expect(target->m_stScore.CurHP == 70 && scene->m_dwSkillLastTime[poison] && !scene->m_pendingCast.target,
         "Apply the Poison Mist hit to the selected monster and start cooldown on the server result");
     scene->m_pGround = nullptr;
     std::puts("Field Poison Mist approaches the reported monster tile and applies the confirmed damage PASS");
+    CheckAnimatedScenery(owner, textures);
+    CheckSceneryDraw(renderer, window, owner, textures);
+}
+
+void CheckSkillFeedback(TMFieldScene& scene, std::wstring_view mode)
+{
+    scene.m_eSceneType = ESCENE_TYPE::ESCENE_FIELD;
+    auto* caster = new TMHuman(&scene);
+    scene.m_pHumanContainer->AddChild(caster, 1, 0);
+    scene.m_pMyHuman = caster;
+    auto& mob = g_pObjectManager->m_stMobData;
+    auto& score = mob.CurrentScore;
+    Expect(WYD748_LoadSkillData("SkillData.bin", g_pSpell, _countof(g_pSpell)) &&
+        g_pSpell[73].ManaSpent == 45, "Illusion catalog");
+    if (mode == L"--swing-state") {
+        LOOK_INFO look{};
+        TMSkinMesh skin(&look, nullptr, 61, 0, nullptr, 0, 0, 0);
+        auto* prior = caster->m_pSkinMesh;
+        auto* first = skin.m_pSwingEffect[0];
+        auto* second = skin.m_pSwingEffect[1];
+        TMEffectSWSwing left, right;
+        caster->m_pSkinMesh = &skin;
+        for (int mask = 0; mask < 4; ++mask) {
+            skin.m_pSwingEffect[0] = mask & 1 ? &left : nullptr;
+            skin.m_pSwingEffect[1] = mask & 2 ? &right : nullptr;
+            caster->m_dwID = 18;
+            scene.SetSkillColor(caster, 75);
+            for (auto* effect : skin.m_pSwingEffect)
+                if (effect) Expect(effect->m_bHide && effect->m_dwSWTextureIndex == 216, "Hidden swing");
+            scene.SetSkillColor(caster, 0);
+            for (auto* effect : skin.m_pSwingEffect)
+                if (effect) Expect(!effect->m_bHide && effect->m_dwSWTextureIndex == 217, "Visible swing");
+            caster->m_dwID = 2400;
+            auto* ground = scene.m_pGround;
+            scene.m_pGround = nullptr;
+            scene.SetSkillColor(caster, 0);
+            scene.m_pGround = ground;
+            for (auto* effect : skin.m_pSwingEffect)
+                if (effect) Expect(!effect->m_bHide && effect->m_dwSWTextureIndex == 221, "NPC fallback");
+        }
+        skin.m_pSwingEffect[0] = first;
+        skin.m_pSwingEffect[1] = second;
+        caster->m_pSkinMesh = prior;
+        std::puts("Swing state PASS");
+        return;
+    }
+    if (mode == L"--illusion-feedback") {
+        mob.Class = 3;
+        caster->m_cHide = 0;
+        caster->m_stScore.CurHP = caster->m_stScore.MaxHP = 100;
+        auto* effects = scene.m_pEffectContainer;
+        scene.m_pEffectContainer = nullptr;
+        MSG_Action action{};
+        action.Header.Type = MSG_Action2_Opcode;
+        action.TargetX = action.TargetY = 20;
+        auto* observer = new TMHuman(&scene);
+        scene.m_pHumanContainer->AddChild(observer, 2, 0);
+        observer->m_cHide = 0;
+        for (int mastery : {0, 10, 50, 100}) {
+            for (int saving : {15, 50, 90}) {
+                score.Mastery[1] = mastery;
+                score.SaveMana = saving;
+                const unsigned cost = 45 * (100 + mastery / 2) / 100 * (100 - saving) / 100;
+                Expect(scene.SkillManaCost(73) == cost, "Adjusted eligibility");
+                score.CurMP = cost + 3;
+                observer->OnPacketIllusion(&action.Header);
+                Expect(score.CurMP == cost + 3, "Remote illusion leaves MP unchanged");
+                caster->OnPacketIllusion(&action.Header);
+                Expect(score.CurMP == 3, "Local adjusted preview");
+                MSG_SetHpMp vitals{};
+                vitals.Hp = vitals.MaxHp = 100;
+                vitals.Mp = 71;
+                vitals.MaxMp = 120;
+                caster->OnPacketSetHpMp(&vitals);
+                Expect(score.CurMP == 71, "Authoritative MP after illusion");
+            }
+        }
+        scene.m_pEffectContainer = effects;
+        std::puts("Illusion MP PASS");
+        return;
+    }
+    if (mode == L"--cast-decision") {
+        unsigned checks = 0;
+        for (int index = 0; index < 104; ++index) {
+            const auto& spell = g_pSpell[index];
+            for (unsigned target : {2u, 1001u}) for (bool spectral : {false,true}) {
+                const bool attack = spell.Aggressive != 0;
+                const int range = skill_cast::Range(spell.Range, attack, target, spectral);
+                const int expected = attack ? (std::max)(3, int(spell.Range) + (target == 1001 && spectral ? 1 : 0))
+                    : (std::max)(6, int(spell.Range));
+                for (int x = -17; x <= 17; ++x) for (int y = -17; y <= 17; ++y) {
+                    const bool inside = std::abs(x) <= expected && std::abs(y) <= expected;
+                    const int distance = skill_cast::Distance(2100,2100,2100+x,2100+y);
+                    Expect((distance <= range) == inside, "Direct cast target range");
+                    const auto step = skill_request::ApproachDestination(2100,2100,2100+x,2100+y,range,skill_cast::Distance);
+                    Expect(step.has_value() != inside && (!step ||
+                        skill_cast::Distance(step->x,step->y,2100+x,2100+y) == expected), "Approach boundary");
+                    ++checks;
+                }
+            }
+        }
+        Expect(skill_cast::Range(g_pSpell[42].Range,false,2,true) == 6, "Party Summon range");
+        MSG_Attack request{};
+        skill_cast::Tag(request);
+        const unsigned serial = request.CurrentExp;
+        Expect(serial && request.Rsv == skill_cast::RequestV1, "Tag a player cast");
+        alignas(4) unsigned char frame[28]{};
+        auto* header = reinterpret_cast<MSG_STANDARD*>(frame);
+        header->Type = skill_cast::DecisionOpcode;
+        header->Size = sizeof(frame);
+        frame[12] = frame[13] = 1;
+        frame[20] = 1;
+        frame[22] = 42;
+        frame[24] = 2;
+        std::memcpy(frame+16,&serial,4);
+        const auto now = g_pTimerManager->GetServerTime();
+        scene.m_pendingCast = {2,42,serial,now,scene.CastConnection()};
+        auto deliver = [&] { scene.OnPacketEvent(header->Type, reinterpret_cast<char*>(frame)); };
+        for (int offset : {12,14,16,20,22,24,26}) {
+            frame[offset] ^= 1;
+            deliver();
+            Expect(!scene.m_dwSkillLastTime[42] && scene.m_pendingCast.target == 2, "Ignore stale or malformed decisions");
+            frame[offset] ^= 1;
+        }
+        frame[13] = 0;
+        deliver();
+        Expect(!scene.m_pendingCast.target && !scene.m_dwSkillLastTime[42] && !scene.m_dwOldAttackTime, "Refusal keeps both timers clear");
+        frame[13] = 1;
+        for (const auto& pending : {skill_cast::Pending{2,42,serial,now-3100,scene.CastConnection()},
+                 skill_cast::Pending{2,42,serial,now,scene.CastConnection()+1}}) {
+            scene.m_pendingCast = pending;
+            deliver();
+            Expect(!scene.m_pendingCast.target && !scene.m_dwSkillLastTime[42], "Expiry and generation change retire decisions");
+        }
+        scene.m_pendingCast = {2,42,serial,now,scene.CastConnection()};
+        deliver();
+        Expect(!scene.m_pendingCast.target && scene.m_dwSkillLastTime[42] && scene.m_dwOldAttackTime == scene.m_dwSkillLastTime[42],
+            "Accepted decision commits once");
+        scene.m_dwSkillLastTime[42] = 0;
+        deliver();
+        Expect(!scene.m_dwSkillLastTime[42], "Ignore duplicate decision");
+        std::printf("Cast decision and %u range checks PASS\n",checks);
+        return;
+    }
+    if (mode == L"--approach-timing") {
+        for (int steps = 1; steps <= 12; ++steps) {
+            for (int direction = 0; direction < 16; ++direction) {
+                char route[48]{};
+                for (int n = 0; n < steps; ++n)
+                    route[n] = "12346789"[(direction + (direction >= 8 && n >= steps / 2)) % 8];
+                TMVector2 points[48]{}, bridge[48]{}, joined[48]{};
+                int end = 0, start = 0;
+                caster->GenerateRouteTable(25, 25, route, points, &end);
+                Expect(ground_route::LastDistinctWaypoint(points, end) == steps, "Unpadded local endpoint");
+                char prefix[] = "66";
+                caster->GenerateRouteTable(23, 25, prefix, bridge, &start);
+                const int composed = route_bridge::Compose(bridge, start, points, 0, end, joined);
+                Expect(ground_route::LastDistinctWaypoint(joined, composed) == steps + 2, "Joined endpoint");
+                for (int j = 0; j < 46; ++j)
+                    Expect(joined[j + 2].x == points[j].x && joined[j + 2].y == points[j].y, "Keep all padded positions");
+            }
+        }
+        std::puts("Approach routes PASS");
+        return;
+    }
+    auto label = [&](unsigned id) {
+        char text[] = "999";
+        auto* value = new SText(-1, text, 0xffffffffu, 0, 0, 90, 16, 0, 0, 1, 0);
+        value->SetControlID(id);
+        scene.m_pControlContainer->AddItem(value);
+        return value;
+    };
+    auto* hud = scene.m_pSkillDam = label(1030);
+    auto* character = label(1104);
+    auto belt = [] { return new SGridControl(0, 1, 10, 0, 0, 320, 32, static_cast<TMEITEMTYPE>(0)); };
+    scene.m_pGridSkillBelt2 = belt();
+    scene.m_pGridSkillBelt3 = belt();
+    MSG_FormBarV1 bar{};
+    bar.Header.Size = sizeof(bar);
+    memset(bar.Skill, 0xff, sizeof(bar.Skill));
+    bar.Skill[0] = 0;
+    bar.Skill[10] = 1;
+    bar.Skill[19] = 102;
+    mob.Class = 3;
+    bar.Revision = 1u << 30;
+    Expect(!scene.OnPacketSetShortSkill(&bar) && mob.Class == 3, "Reject zero form sequence");
+    unsigned revision = 0;
+    for (unsigned body = 0; body < 4; ++body)
+        for (unsigned mainClass = 0; mainClass < 4; ++mainClass)
+            for (unsigned alternate = 0; alternate < 4; ++alternate)
+                for (unsigned active : {alternate, mainClass}) {
+                    mob.Equip[0].sIndex = static_cast<short>(41 + body);
+                    bar.Revision = (active << 30) | ++revision;
+                    Expect(scene.OnPacketSetShortSkill(&bar) == 1 && mob.Class == active &&
+                        g_pObjectManager->m_cShortSkill[0] == 24 * active &&
+                        g_pObjectManager->m_cShortSkill[10] == 24 * active + 1 &&
+                        g_pObjectManager->m_cShortSkill[19] == 102 && mob.Equip[0].sIndex == 41 + body,
+                        "Class and both pages are independent of appearance");
+                }
+    score.Int = 500;
+    score.Attack = 150;
+    score.Level = 100;
+    for (int page : {0, 1}) {
+        scene.m_pGridSkillBelt3->SetVisible(page);
+        scene.SelectShortSkill(0);
+        Expect(g_pObjectManager->m_cSelectShortSkill == page * 10, "Select active page");
+        bar.Revision = ++revision;
+        bar.Skill[page * 10] = 0;
+        scene.OnPacketSetShortSkill(&bar);
+        Expect(strcmp(hud->GetText(), "0") && !strcmp(hud->GetText(), character->GetText()) &&
+            hud->m_GCText.dwColor == character->m_GCText.dwColor, "Damage labels after acknowledgement");
+        bar.Skill[page * 10 + 1] = 0;
+        bar.Skill[page * 10] = -1;
+        scene.OnPacketSetShortSkill(&bar);
+        Expect(!strcmp(hud->GetText(), "0") && !strcmp(character->GetText(), "0"), "Clear both labels");
+        scene.m_cAutoAttack = 1;
+        scene.m_nAutoSkillNum = 10;
+        scene.IncSkillSel();
+        Expect(g_pObjectManager->m_cSelectShortSkill == page * 10 + 1 &&
+            strcmp(hud->GetText(), "0") && !strcmp(hud->GetText(), character->GetText()), "Rotation refreshes damage");
+    }
+    std::puts("Skill feedback PASS (128 form changes)");
+}
+
+void CheckPartyRetirement(TMFieldScene& scene)
+{
+    scene.m_eSceneType = ESCENE_TYPE::ESCENE_FIELD;
+    auto* list = new SListBox(-2, 14, 13, 0, 0, 114, 260, 0, RENDERCTRLTYPE::RENDER_IMAGE_STRETCH, 1, 0, 0);
+    scene.m_pPartyList = list;
+    auto* panel = new SPanel(-2, 0, 0, 90, 90, 0, RENDERCTRLTYPE::RENDER_IMAGE_STRETCH);
+    scene.m_pMiniMapPanel = panel;
+    MSG_AddParty add{};
+    add.Party.ID = 76;
+    add.Party.MaxHp = 400;
+    add.Party.Hp = 400;
+    strcpy_s(add.Party.Name, "Leader");
+    auto* actor = new TMHuman(&scene);
+    scene.m_pHumanContainer->AddChild(actor, 76, 0);
+    actor->m_nWillDie = 4;
+    actor->m_stScore.MaxHP = 400;
+    actor->m_stScore.CurHP = 0;
+    scene.OnPacketAddParty(&add);
+    Expect(actor->m_bParty && !actor->m_pInMiniMap, "Dead before roster has no marker");
+    actor->DelayDelete();
+    auto row = [&] { return static_cast<SListBoxPartyItem*>(list->m_pItemList[0]); };
+    Expect(row()->m_nState == 4 && !actor->m_bParty, "Deferred retirement marks the leader absent");
+    auto* living = new TMHuman(&scene);
+    scene.m_pHumanContainer->AddChild(living, 76, 0);
+    living->m_nWillDie = -1;
+    living->m_stScore.CurHP = living->m_stScore.MaxHP = 400;
+    scene.ProjectPartyMember(76, living);
+    Expect(row()->m_nState == 2 && living->m_pInMiniMap, "New actor restores leadership");
+    MSG_RemoveMob remove{};
+    remove.RemoveType = 0;
+    living->OnPacketRemoveMob(&remove.Header);
+    scene.OnPacketAddParty(&add);
+    Expect(list->m_nNumItem == 1 && row()->m_nState == 4 && !living->m_pInMiniMap && !living->m_bParty,
+        "Late refresh preserves a single absent member");
+    std::puts("Party retirement PASS");
+}
+
+void CheckTravelUI(TMFieldScene& scene)
+{
+    scene.m_eSceneType = ESCENE_TYPE::ESCENE_FIELD;
+    auto* list = new SListBox(-2, 10, 10, 0, 0, 260, 200, 0, RENDERCTRLTYPE::RENDER_IMAGE_STRETCH, 1, 0, 0);
+    scene.m_pPotalList = list;
+    auto* panel = new SPanel(-2, 0, 0, 90, 90, 0, RENDERCTRLTYPE::RENDER_IMAGE_STRETCH);
+    scene.m_pPotalPanel = panel;
+    for (int page = 0; page < 6; ++page) {
+        scene.SetVisiblePotal(1, page);
+        Expect(panel->IsVisible() && list->m_nNumItem == 10 && list->GetSelectedIndex() == -1, "Fresh portal page");
+        list->SetSelectedIndex(9);
+        scene.m_stPotalItem.Header.ID = 1;
+        list->m_nMaxCount = 9;
+        scene.SetVisiblePotal(1, page);
+        Expect(!panel->IsVisible() && !list->m_nNumItem && !scene.m_stPotalItem.Header.ID &&
+            list->GetSelectedIndex() == -1, "Discard the old selection on insufficient capacity");
+        list->m_nMaxCount = 10;
+    }
+    scene.SetVisiblePotal(1, 0);
+    Expect(panel->IsVisible() && list->m_nNumItem == 10, "Recover portal selection");
+    scene.SetVisiblePotal(1, 6);
+    Expect(!panel->IsVisible() && !list->m_nNumItem, "Reject an unavailable portal page");
+    std::puts("Portal panel recovery passed");
+}
+
+void CheckPartyProjection(TMFieldScene& scene)
+{
+    scene.m_eSceneType = ESCENE_TYPE::ESCENE_FIELD;
+    auto* list = new SListBox(-2, 14, 13, 0, 0, 114, 260, 0, RENDERCTRLTYPE::RENDER_IMAGE_STRETCH, 1, 0, 0);
+    scene.m_pPartyList = list;
+    auto* panel = new SPanel(-2, 0, 0, 90, 90, 0, RENDERCTRLTYPE::RENDER_IMAGE_STRETCH);
+    scene.m_pMiniMapPanel = panel;
+    for (int slot = 0; slot < 13; ++slot) {
+        MSG_AddParty add{};
+        add.Party.ID = static_cast<unsigned short>(50 + slot);
+        add.Party.PartyIndex = static_cast<char>(slot);
+        add.Party.MaxHp = 32767;
+        add.Party.Hp = 1;
+        strcpy_s(add.Party.Name, "Member");
+        Expect(scene.OnPacketAddParty(&add) == 1, "Add absent member");
+        auto* row = static_cast<SListBoxPartyItem*>(list->m_pItemList[slot]);
+        auto* bar = row->m_pHpProgress;
+        Expect(bar->m_nProgressWidth >= 1 && row->m_GCText.dwColor == 0xFF777777, "One HP and absent color");
+        auto* actor = new TMHuman(&scene);
+        scene.m_pHumanContainer->AddChild(actor, add.Party.ID, 0);
+        actor->m_nWillDie = -1;
+        actor->m_stScore.CurHP = 607;
+        actor->m_stScore.MaxHP = 680;
+        scene.ProjectPartyMember(actor->m_dwID, actor);
+        Expect(actor->m_bParty && actor->m_pInMiniMap && bar->GetCurrentProgress() == 607 &&
+            row->m_GCText.dwColor == (slot ? 0xFFFFFFFF : 0xFFAAAAFF), "Restore member and leader colors");
+        MSG_SetHpMp hp{};
+        hp.Hp = 750;
+        actor->OnPacketSetHpMp(&hp);
+        Expect(bar->GetCurrentProgress() == 680 && bar->GetMaxProgress() == 680, "Capped heal retains max");
+        hp.MaxHp = 2000000000;
+        hp.Hp = 1000000000;
+        actor->OnPacketSetHpMp(&hp);
+        Expect(bar->GetCurrentProgress() == 1000000000 && bar->m_nProgressWidth == bar->m_nWidth / 2,
+            "Large HP uses the new maximum before current");
+        actor->m_nWillDie = 1;
+        scene.ProjectPartyMember(actor->m_dwID, actor, TMFieldScene::PartyUpdate::Death);
+        Expect(actor->m_bParty && !actor->m_pInMiniMap && bar->m_nProgressWidth == 0, "Dead member has no marker");
+        actor->m_nWillDie = 0;
+        scene.ProjectPartyMember(actor->m_dwID, actor, TMFieldScene::PartyUpdate::Roster);
+        Expect(!actor->m_bParty && !actor->m_pInMiniMap && row->m_GCText.dwColor == 0xFF777777,
+            "Late roster cannot restore a retiring actor");
+        actor->m_nWillDie = -1;
+        scene.m_pMiniMapPanel = nullptr;
+        scene.ProjectPartyMember(actor->m_dwID, actor);
+        Expect(actor->m_bParty && !actor->m_pInMiniMap, "Membership without minimap");
+        scene.m_pMiniMapPanel = panel;
+        scene.ProjectPartyMember(actor->m_dwID, actor);
+        Expect(actor->m_pInMiniMap && list->m_pItemList[slot] == row && list->m_nNumItem == slot + 1,
+            "Revival preserves the row");
+    }
+    auto* leader = g_pObjectManager->GetHumanByID(50);
+    auto* first = static_cast<SListBoxPartyItem*>(list->m_pItemList[0]);
+    Expect(leader && first->m_dwCharID == 50, "Stable leader");
+    scene.ProjectPartyMember(50, leader, TMFieldScene::PartyUpdate::Departure);
+    Expect(!leader->m_bParty && !leader->m_pInMiniMap && first->m_nState == 4, "Leader left view");
+    first->m_nState = 1;
+    scene.ProjectPartyMember(50, leader);
+    Expect(first->m_nState == 1 && !leader->m_bParty, "Do not confirm an invitation from vitals");
+    first->m_nState = 2;
+    scene.m_pMyHuman = leader;
+    scene.ProjectPartyMember(50, leader);
+    Expect(leader->m_bParty && !leader->m_pInMiniMap, "No teammate marker for self");
+    std::puts("Party projection PASS (13 slots)");
+}
+
+void CheckMaterialSurfaces(FrameRenderer11& renderer, HWND window, RenderDevice& owner, TextureManager& textures)
+{
+    Expect(textures.InitModelTextureList() && textures.InitEffectTextureList(), "Load surface tables");
+    auto load = [](int id) {
+        auto* mesh = g_pMeshManager->GetCommonMeshData(id, 1, 1000);
+        Expect(mesh != nullptr, "Surface fixture");
+        return mesh;
+    };
+    auto* shield = load(2934);
+    Expect(shield->TextureRow(0) == 1916 && !shield->UsesEffect(0), "Source art preserves the shield fallback");
+    Expect(!g_pMeshManager->GetCommonMeshData(1924, 0, 1000), "Reject unresolved named materials");
+    WydMATRIX identity{};
+    WydMatrixIdentity(&identity);
+    owner.m_matWorld = owner.m_matView = owner.m_matProj = identity;
+    owner.m_viewport = {0, 0, Width, Height, 0, 1};
+    owner.m_bFog = 0;
+    owner.m_dwRenderStateList[D3DRS_LIGHTING] = FALSE;
+    owner.m_dwRenderStateList[D3DRS_CULLMODE] = D3DCULL_NONE;
+    owner.m_dwRenderStateList[D3DRS_ALPHAFUNC] = D3DCMP_ALWAYS;
+    owner.m_dwRenderStateList[D3DRS_ALPHABLENDENABLE] = FALSE;
+    owner.m_dwRenderStateList[D3DRS_ZENABLE] = D3DZB_FALSE;
+    renderer.SetInventoryCamera(identity, identity);
+
+
+    LOOK_INFO look{};
+    TMSkinMesh skin(&look, nullptr, 61, 0, nullptr, 0, 0, 0);
+    skin.m_materials.Emissive = {1, 1, 1, 1};
+    skin.m_materials.Diffuse.a = 1;
+    for (int id : {1598, 1846, 1967, 1895}) {
+        auto* source = load(id);
+        const unsigned subset = id == 1967 ? 2 : 0;
+        const int row = source->TextureRow(subset);
+        const bool effect = source->UsesEffect(subset);
+        Expect((id == 1598 && effect && row == 138) || (id == 1846 && !effect && row == 279) ||
+            (id == 1967 && effect && row == 407) || (id == 1895 && !effect && row == -1), "Surface binding");
+        TMMesh triangle;
+        SetTriangle(triangle, false, false);
+        triangle.SetSkinData({-.8f,-.8f,.5f,0,0,-1,0,1, 0,.8f,.5f,0,0,-1,.5f,0,
+            .8f,-.8f,.5f,0,0,-1,1,1}, {0,1,2,2,1,0}, 0, 0);
+        triangle.m_nTextureIndex[0] = row;
+        triangle.textureTables[0] = source->textureTables[subset];
+        triangle.m_bEffect = 1;
+        FrameRenderer11::EffectStyle style{};
+        RequireOk(renderer.BeginFrame(window, Black), "Begin surface");
+        renderer.DrawEffectMesh(triangle, identity, style, owner, 0xffffffffu);
+        const auto pixels = Capture(renderer);
+        RequireOk(renderer.Present(), "Present surface");
+        const auto count = std::count_if(pixels.begin(), pixels.end(), [](auto p) { return p & 0xffffffu; });
+        std::printf("Surface %d row %d pixels %zu\n", id, row, static_cast<size_t>(count));
+        Expect(count > 0, "Visible material surface");
+        if (row >= 0)
+            Expect((effect ? textures.m_stEffectTextureList[row] : textures.m_stModelTextureList[row]).dwShowTime != 0,
+                "Use the resolved table even for effect callers");
+    }
+    std::puts("Material surfaces PASS");
+}
+
+void CheckMaterials(FrameRenderer11& renderer, HWND window, RenderDevice& owner, TextureManager& textures)
+{
+    Expect(textures.InitModelTextureList() && textures.InitEffectTextureList(), "Load both material tables");
+    for (const char* path : {"axe02", "\\axe02", "x\\axe02", "/axe02", "x/axe02"})
+        Expect(!strcmp(msa_load::TextureBasename(path, strlen(path)), "axe02"), "Material separator");
+    char stem[12]{};
+    Expect(msa_load::CopyStem(stem, sizeof(stem), "12345678901X", 11) && strlen(stem) == 11,
+        "Use the full bounded material field");
+    unsigned ranges = 0, markers = 0, faces = 0, failed = 0;
+    for (int id = 0; id < MAX_COMMON_MESH; ++id) {
+        const char* path = g_pMeshManager->m_stCommonMesh[id].szFileName;
+        if (!*path) continue;
+        TMMesh mesh;
+        if (!mesh.LoadMsa(path)) {
+            std::printf("Unavailable %d %s\n", id, path);
+            ++failed;
+            continue;
+        }
+        for (unsigned j = 0; j < mesh.m_dwAttCount; ++j) {
+            ++ranges;
+            const int row = mesh.TextureRow(j);
+            if (row < 0) {
+                Expect(id == 1893 || id == 1895 || id == 1896 || id == 1922, "Only placeholder subsets lack rows");
+                Expect(mesh.TextureRow(j, 1) == -1, "Offsets cannot select row zero for placeholders");
+                ++markers;
+                faces += mesh.m_AttRange[j].FaceCount;
+            }
+            if (id == 2935) Expect(row == 2019 && !mesh.UsesEffect(j), "Preserve shield fallback");
+            if (id == 1549 && j == 2) Expect(row == 737 && !mesh.UsesEffect(j), "Resolve leading separator");
+            if (id == 1598 || id == 1846 || (id == 1967 && j == 2) || (id >= 1555 && id <= 1559))
+                std::printf("Binding %d %u %d %d\n", id, j, mesh.UsesEffect(j), row);
+        }
+    }
+    std::printf("Ranges %u placeholders %u faces %u unavailable %u\n", ranges, markers, faces, failed);
+    Expect(markers == 5 && faces == 54 && ranges >= 2140, "Check all affected subsets");
+    for (int id : {10, 11, 12, 1549, 1555, 1556, 1557, 1558, 1559, 1598, 1846, 1893, 1895, 1896, 1922, 1967, 2935})
+        Expect(g_pMeshManager->GetCommonMeshData(id, 0, 1000) != nullptr, "Load affected mesh");
+    WydMATRIX identity{};
+    WydMatrixIdentity(&identity);
+    owner.m_matWorld = owner.m_matView = owner.m_matProj = identity;
+    owner.m_viewport = {0, 0, Width, Height, 0, 1};
+    owner.m_bFog = 0;
+    owner.m_dwRenderStateList[D3DRS_LIGHTING] = FALSE;
+    owner.m_dwRenderStateList[D3DRS_CULLMODE] = D3DCULL_NONE;
+    owner.m_dwRenderStateList[D3DRS_ALPHAFUNC] = D3DCMP_ALWAYS;
+    owner.m_dwRenderStateList[D3DRS_ALPHABLENDENABLE] = FALSE;
+    owner.m_dwRenderStateList[D3DRS_ZENABLE] = D3DZB_FALSE;
+    renderer.SetInventoryCamera(identity, identity);
+
+
+    LOOK_INFO look{};
+    TMSkinMesh skin(&look, nullptr, 61, 0, nullptr, 0, 0, 0);
+    skin.m_materials.Emissive = {1, 1, 1, 1};
+    skin.m_materials.Diffuse.a = 1;
+    TMMesh triangle;
+    SetTriangle(triangle, false, false);
+    for (int id : {10, 11, 12, 1598, 1893}) {
+        auto* source = g_pMeshManager->GetCommonMeshData(id, 0, 1000);
+        triangle.m_nTextureIndex[0] = source->TextureRow(0);
+        triangle.textureTables[0] = source->textureTables[0];
+        const bool ankh = id == 1893;
+        const int row = ankh ? 204 : source->TextureRow(0);
+        Expect(ankh || source->UsesEffect(0), "Inventory retains effect rows");
+        textures.m_stEffectTextureList[row].dwShowTime = 0;
+        RequireOk(renderer.BeginFrame(window, Black), "Begin material frame");
+        renderer.DrawInventory(triangle, identity, skin.m_materials, 0, 0, 0, ankh ? 0xffffffffu : 0, owner);
+        const auto pixels = Capture(renderer);
+        RequireOk(renderer.Present(), "Present material frame");
+        const auto count = std::count_if(pixels.begin(), pixels.end(), [](auto p) { return p & 0xffffffu; });
+        std::printf("Inventory %d effect %d pixels %zu\n", id, row, static_cast<size_t>(count));
+        Expect(textures.m_stEffectTextureList[row].dwShowTime != 0, "Read the selected effect row");
+        if (id != 1598) Expect(count > 0, "Visible inventory sample");
+    }
+    std::puts("MSA materials PASS");
 }
 
 std::uint32_t CheckMeshes(FrameRenderer11& renderer, HWND window, RenderDevice& owner, TextureManager& textures)
@@ -726,8 +1339,17 @@ void CheckRecovery(FrameRenderer11& renderer, HWND window, RenderDevice& owner, 
 int wmain(int argc, wchar_t** argv)
 {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
-    if (argc != 2) {
-        std::fprintf(stderr, "Usage: D3D11FrameRendererTests <7.48 runtime path>\n");
+    const bool travel = argc == 3 && std::wstring_view(argv[2]) == L"--travel-ui";
+    const bool skills = argc == 3 && (std::wstring_view(argv[2]) == L"--swing-state" || std::wstring_view(argv[2]) == L"--cast-decision" || std::wstring_view(argv[2]) == L"--skill-feedback" ||
+        std::wstring_view(argv[2]) == L"--illusion-feedback" || std::wstring_view(argv[2]) == L"--approach-timing");
+    const bool retirement = argc == 3 && std::wstring_view(argv[2]) == L"--party-retirement";
+    const bool party = argc == 3 && std::wstring_view(argv[2]) == L"--party-projection";
+    const bool surfaces = argc == 3 && std::wstring_view(argv[2]) == L"--material-surfaces";
+    const bool materials = argc == 3 && std::wstring_view(argv[2]) == L"--materials";
+    const bool sceneryOnly = argc == 3 && std::wstring_view(argv[2]) == L"--scenery";
+    const bool drawOnly = argc == 3 && std::wstring_view(argv[2]) == L"--scenery-draw";
+    if (argc != 2 && !sceneryOnly && !drawOnly && !materials && !surfaces && !party && !retirement && !skills && !travel) {
+        std::fprintf(stderr, "Usage: D3D11FrameRendererTests <7.48 runtime path> [--scenery|--scenery-draw|--materials|--material-surfaces|--party-projection|--party-retirement|--swing-state|--cast-decision|--skill-feedback|--illusion-feedback|--approach-timing|--travel-ui]\n");
         return 2;
     }
     try {
@@ -746,6 +1368,36 @@ int wmain(int argc, wchar_t** argv)
         timer.SetServerTime(1000);
         std::puts("Creating render device and texture tables");
         RenderDevice owner(Width, Height, 32);
+        if (sceneryOnly || drawOnly || materials || surfaces || party || retirement || skills || travel) {
+            NewApp app;
+            auto* objects = new ObjectManager();
+            auto* scene = new TMFieldScene();
+            objects->m_pRoot->AddChild(scene);
+            g_pCurrentScene = scene;
+            owner.m_pTextureManager = new TextureManager;
+            Expect(owner.InitMeshManager(), "Load scenery meshes");
+            auto renderer = std::make_unique<FrameRenderer11>(owner, Width, Height, D3D_DRIVER_TYPE_WARP);
+            RequireOk(renderer->Open(window.handle), "Open scenery adapter with WARP");
+            if (travel) {
+                CheckTravelUI(*scene);
+            } else if (skills) {
+                CheckSkillFeedback(*scene, argv[2]);
+            } else if (retirement) {
+                CheckPartyRetirement(*scene);
+            } else if (party) {
+                CheckPartyProjection(*scene);
+            } else if (surfaces) {
+                CheckMaterialSurfaces(*renderer, window.handle, owner, *owner.m_pTextureManager);
+            } else if (materials) {
+                CheckMaterials(*renderer, window.handle, owner, *owner.m_pTextureManager);
+            } else if (drawOnly) {
+                Expect(owner.m_pTextureManager->InitModelTextureList() != 0, "Scenery textures");
+                CheckSceneryDraw(*renderer, window.handle, owner, *owner.m_pTextureManager);
+            } else {
+                CheckAnimatedScenery(owner, *owner.m_pTextureManager);
+            }
+            return 0;
+        }
         CheckDeviceInputs(owner);
         CheckMeshStartup(owner, missingAssets);
         owner.m_pTextureManager = new TextureManager;

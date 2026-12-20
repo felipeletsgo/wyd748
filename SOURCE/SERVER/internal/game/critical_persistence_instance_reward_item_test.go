@@ -46,7 +46,7 @@ func TestCriticalWaterRewardCommitsItemAndExitGraceTogether(t *testing.T) {
 	}
 	if len(proposal.accounts) != 2 || len(proposal.instanceKeys) != 1 ||
 		proposal.instanceKeys[0].RuntimeID != inst.RuntimeID || !proposal.instances.Instances[0].RewardGranted ||
-		!proposal.instances.Instances[0].ExitAt.Equal(now.Add(10*time.Second)) ||
+		!proposal.instances.Instances[0].ExitAt.IsZero() || proposal.instances.Instances[0].PrivateClock.Seconds != 10 ||
 		proposal.accounts[0].Chars[leader.CharSlot].Inv[slot].Index != inst.Config.RewardItem ||
 		!reflect.DeepEqual(accountStateSnapshot(leader.Account), beforeLeader) ||
 		!reflect.DeepEqual(accountStateSnapshot(member.Account), beforeMember) || inst.RewardGranted || !inst.ExitAt.IsZero() {
@@ -79,7 +79,7 @@ func TestCriticalWaterCompletionWithoutItemPersistsOnlyInstanceGrace(t *testing.
 	}
 	proposal := awaitCriticalWrite(t, backend.entered)
 	if len(proposal.accounts) != 0 || len(proposal.instanceKeys) != 1 ||
-		!proposal.instances.Instances[0].RewardGranted || !proposal.instances.Instances[0].ExitAt.Equal(now.Add(10*time.Second)) ||
+		!proposal.instances.Instances[0].RewardGranted || !proposal.instances.Instances[0].ExitAt.IsZero() || proposal.instances.Instances[0].PrivateClock.Seconds != 10 ||
 		!reflect.DeepEqual(accountStateSnapshot(leader.Account), beforeLeader) ||
 		!reflect.DeepEqual(accountStateSnapshot(member.Account), beforeMember) || inst.RewardGranted {
 		t.Fatal("no-item completion changed account state or omitted its aggregate fence")

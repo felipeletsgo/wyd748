@@ -1383,12 +1383,35 @@ void TMHuman::InitShadeEffects(TMVector2 position)
 }
 
 
+void TMHuman::ApplyMotionHeight()
+{
+    if (m_nSkinMeshType == 20)
+    {
+        if (!m_stLookInfo.HelmMesh && m_eMotion == ECHAR_MOTION::ECMOTION_RUN)
+            m_fWantHeight = m_fWantHeight + 1.2f;
+        else if (m_stLookInfo.HelmMesh == 2 && m_eMotion == ECHAR_MOTION::ECMOTION_RUN)
+            m_fWantHeight = m_fWantHeight + 1.0f;
+    }
+    else if (m_nSkinMeshType == 24)
+    {
+        if (m_eMotion == ECHAR_MOTION::ECMOTION_RUN || m_eMotion == ECHAR_MOTION::ECMOTION_WALK && m_bParty == 1)
+            m_fWantHeight = m_fWantHeight + 1.2f;
+        else if (m_eMotion == ECHAR_MOTION::ECMOTION_STAND01 || m_eMotion == ECHAR_MOTION::ECMOTION_STAND02)
+        {
+            if (m_fMaxSpeed > 2.0f || m_bParty == 1)
+                m_fWantHeight = m_fWantHeight + 1.2f;
+        }
+        else if ((int)m_eMotion >= 4 && (int)m_eMotion <= 9 && (m_fMaxSpeed > 2.0f || m_bParty == 1))
+            m_fWantHeight = m_fWantHeight + 1.1f;
+    }
+}
+
 int TMHuman::FrameMove(unsigned int dwServerTime)
 {
     // FUN_00504a80 keeps the 7.48 shop title and its background alive while
     // the live actor is visible and has a TradeDesc; a delayed-deletion actor
     // must never revive a stale screen-space panel after MSG_RemoveMob.
-    const bool bShowAutoTradeSign = m_bVisible == 1 &&
+    const bool bShowAutoTradeSign = !m_waitingForGround && m_bVisible == 1 &&
         m_nWillDie != 0 && m_dwDelayDel == 0 && m_cDeleted == 0 &&
         m_TradeDesc[0] != 0;
     if (m_pAutoTradeDesc)
@@ -1429,7 +1452,7 @@ int TMHuman::FrameMove(unsigned int dwServerTime)
 
     if (human_timer::Elapsed(dwServerTime, m_dwPunchEffectTime, 100))
         m_bPunchEffect = 0;
-    if (m_bVisible == 1)
+    if (m_bVisible == 1 && !m_waitingForGround)
     {
         IsMouseOver();
         if (IsHiddenFromObserver())
@@ -1601,18 +1624,35 @@ int TMHuman::FrameMove(unsigned int dwServerTime)
 
     UpdateHumanFramePosition(m_vecPosition, vecCurrent, m_vecAirMove,
         m_bIgnoreHeight != 0);
+    const bool remote = pScene->m_eSceneType == ESCENE_TYPE::ESCENE_FIELD && this != pScene->m_pMyHuman;
+    const auto start = m_cSameHeight == 1 ? TMVector2(static_cast<float>(m_vecStartPos.x), static_cast<float>(m_vecStartPos.y)) : m_vecRouteBuffer[nRouteIndex];
+    const auto end = m_cSameHeight == 1 ? TMVector2(static_cast<float>(m_vecTargetPos.x), static_cast<float>(m_vecTargetPos.y)) : m_vecRouteBuffer[nextRouteIndex];
+    float fCurrent{}, fNext{};
+    if (remote && (!m_bIgnoreHeight || m_waitingForGround))
+    {
+        if (!pScene->TryActorHeight(m_vecPosition, m_nClass == 50, fCurrent))
+        {
+            m_waitingForGround = true;
+            HideLabel();
+            return 1;
+        }
+        fNext = fCurrent;
+        if (start.x != end.x || start.y != end.y)
+        {
+            // Keep the actual cell height when the other endpoint has not loaded.
+            pScene->TryActorHeight(start, m_nClass == 50, fCurrent);
+            pScene->TryActorHeight(end, m_nClass == 50, fNext);
+        }
+    }
     FrameMoveEffect(dwServerTime);
 
-    if (pScene && pScene->m_pGround)
+    if (pScene->m_pGround)
     {
-        float fCurrent = (float)pScene->GroundGetMask(m_vecRouteBuffer[nRouteIndex]) * 0.1f;
-        float fNext = (float)pScene->GroundGetMask(m_vecRouteBuffer[nextRouteIndex]) * 0.1f;
-        if (m_cSameHeight == 1)
+        if (!remote || (m_bIgnoreHeight && !m_waitingForGround))
         {
-            fCurrent = (float)pScene->GroundGetMask(m_vecStartPos) * 0.1f;
-            fNext = (float)pScene->GroundGetMask(m_vecTargetPos) * 0.1f;
+            fCurrent = pScene->GroundGetMask(start) * 0.1f;
+            fNext = pScene->GroundGetMask(end) * 0.1f;
         }
-
         m_fWantHeight = ((1.0f - fProgressRate) * fCurrent) + (float)(fNext * fProgressRate);
         if (pScene->m_eSceneType == ESCENE_TYPE::ESCENE_SELCHAR)
         {
@@ -1626,24 +1666,11 @@ int TMHuman::FrameMove(unsigned int dwServerTime)
         if (m_dwID >= 1000)
             m_fWantHeight = m_fWantHeight + fDieHeight;
 
-        if (m_nSkinMeshType == 20)
+        ApplyMotionHeight();
+        if (m_waitingForGround)
         {
-            if (!m_stLookInfo.HelmMesh && m_eMotion == ECHAR_MOTION::ECMOTION_RUN)
-                m_fWantHeight = m_fWantHeight + 1.2f;
-            else if (m_stLookInfo.HelmMesh == 2 && m_eMotion == ECHAR_MOTION::ECMOTION_RUN)
-                m_fWantHeight = m_fWantHeight + 1.0f;
-        }
-        else if (m_nSkinMeshType == 24)
-        {
-            if (m_eMotion == ECHAR_MOTION::ECMOTION_RUN || m_eMotion == ECHAR_MOTION::ECMOTION_WALK && m_bParty == 1)
-                m_fWantHeight = m_fWantHeight + 1.2f;
-            else if (m_eMotion == ECHAR_MOTION::ECMOTION_STAND01 || m_eMotion == ECHAR_MOTION::ECMOTION_STAND02)
-            {
-                if (m_fMaxSpeed > 2.0f || m_bParty == 1)
-                    m_fWantHeight = m_fWantHeight + 1.2f;
-            }
-            else if ((int)m_eMotion >= 4 && (int)m_eMotion <= 9 && (m_fMaxSpeed > 2.0f || m_bParty == 1))
-                m_fWantHeight = m_fWantHeight + 1.1f;
+            m_fHeight = m_fWantHeight;
+            m_waitingForGround = false;
         }
     }
 
@@ -1693,7 +1720,7 @@ int TMHuman::FrameMove(unsigned int dwServerTime)
             nWalkSndIndex = 8;
         else if (nWalkSndIndex)
         {
-            if ((int)m_fHeight != (int)pScene->m_pGround->GetHeight(m_vecPosition))
+            if ((int)m_fHeight != (int)pScene->GroundGetHeight(m_vecPosition))
                 nWalkSndIndex = 0;
         }
     }
@@ -2892,6 +2919,8 @@ void TMHuman::DelayDelete()
     if (pScene->m_eSceneType == ESCENE_TYPE::ESCENE_FIELD)
     {
         m_sDelayDel = 1;
+        if (m_bParty && pScene->m_pMyHuman != this)
+            pScene->ProjectPartyMember(m_dwID, this, TMFieldScene::PartyUpdate::Departure);
 
         if (pScene->m_pTargetHuman == this)
             pScene->m_pTargetHuman = nullptr;

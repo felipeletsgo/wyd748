@@ -202,8 +202,7 @@ int TMObject::Render()
 		m_AlphaColor = 1.0f;
 	}
 
-	const int texture = mesh->FirstModelTexture();
-	const bool cutout = (texture >= 0 && g_pTextureManager->m_stModelTextureList[texture].cAlpha != 'N') ||
+	const bool cutout = (mesh->TextureAlpha(*g_pTextureManager) != 'N') ||
 		(m_dwObjType >= 156 && m_dwObjType <= 185);
 	const bool reflective = m_dwObjType == 1934 || m_dwObjType == 1976 || m_dwObjType == 1977;
 	const int reflection = reflective && g_pCurrentScene->m_pSky ? g_pCurrentScene->m_pSky->m_nTextureIndex : -1;
@@ -213,6 +212,13 @@ int TMObject::Render()
 			*g_pTextureManager);
 
 	return 1;
+}
+
+bool TMObject::IsSceneryVisible()
+{
+	m_bVisible = m_pSkinMesh && isVisualKey() &&
+		FrameRenderer11::IsSceneryInView(*m_pSkinMesh, *g_pDevice);
+	return m_bVisible != 0;
 }
 
 int TMObject::IsVisible()

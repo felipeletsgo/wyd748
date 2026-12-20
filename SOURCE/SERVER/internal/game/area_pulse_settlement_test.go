@@ -103,6 +103,139 @@ func TestAreaPulseSettlesMobRewardsAndPvPDamageTogether(t *testing.T) {
 	}
 }
 
+func TestAreaRenewalPreservesDuePulseAndCriticalSettlement(t *testing.T) {
+	w, caster, _, clock := newPvPCatalogFixture(t).duel(2, 0)
+	w.gameplay = model.DefaultGameplayConfig()
+	caster.PKMode = false
+	now := clock.Now()
+	old := model.Affect{Type: 23, ClientType: 23, Value: 23, Level: 17,
+		ExpiresAt: now.Add(8 * time.Second), NextTick: now.Add(-2 * time.Second)}
+	caster.Char.Affects[0] = old
+	for _, mob := range []*Mob{
+		{ID: 1000, X: caster.X, Y: caster.Y + 1, HP: 1, GenerIndex: -1, Def: testNPCDef(model.Score{MaxHP: 1})},
+		{ID: 1001, X: caster.X, Y: caster.Y + 2, HP: 1000, GenerIndex: -1, Def: testNPCDef(model.Score{MaxHP: 1000})},
+	} {
+		mob.Def.Gold = 11
+		w.appendMobInstance(mob)
+		w.registerMobSpatial(mob)
+		caster.show(mob.ID)
+	}
+	survivor := w.mobByID(1001)
+	claimCriticalTestPlayers(t, w, caster)
+	gate, release := criticalGate(t)
+	backend := &criticalTestStore{entered: make(chan criticalWrite, 2), release: gate}
+	q := newCriticalTestQueue(t, &criticalBatchTestStore{backend}, 1, 4)
+	t.Cleanup(release)
+	w.criticalWrites = newCriticalPersistenceOwner(q)
+	const skillID = 54
+	skill := w.skills[skillID]
+	mastery := pvpSkillMastery(caster.Char, skill)
+	_, value, _ := skillAffect(skill)
+	initialMP, initialGold := playerCurMP(caster.Char), caster.Char.Gold
+
+	if pvpTestCast(t, w, caster, caster, skillID) {
+		t.Fatal("renewal started cooldown while the due pulse held a critical write")
+	}
+	proposal := awaitCriticalWrite(t, backend.entered)
+	old.NextTick = now.Add(6 * time.Second)
+	wantHP := uint32(1000 - old.Level - old.Value)
+	if caster.Char.Affects[0] != old || survivor.HP != wantHP || len(proposal.accounts) != 1 ||
+		playerCurMP(caster.Char) != initialMP || caster.Char.Gold != initialGold {
+		t.Fatalf("due pulse before acknowledgement: effect=%+v HP=%d writes=%d MP=%d gold=%d",
+			caster.Char.Affects[0], survivor.HP, len(proposal.accounts), playerCurMP(caster.Char), caster.Char.Gold)
+	}
+	clock.Advance(skillPacketInterval)
+	if pvpTestCast(t, w, caster, caster, skillID) || playerCurMP(caster.Char) != initialMP ||
+		len(w.criticalDeferred[caster.Session]) != 1 {
+		t.Fatal("renewal did not wait for settlement with its mana intact")
+	}
+	mana := uint32(skillManaCost(skill, mastery, int(effectiveScore(caster.Char).SaveMana)))
+	release()
+	w.applyCriticalCompletion(awaitCriticalResult(t, q))
+	grantedGold := caster.Char.Gold
+	if grantedGold <= initialGold || w.mobByID(1000) != nil || w.criticalPlayerWriteReserved(caster) {
+		t.Fatal("acknowledgement did not settle the lethal pulse")
+	}
+	if caster.SkillReady[skillID] != clock.Now().Add(skillCooldownDuration(skill)) ||
+		playerCurMP(caster.Char) != initialMP-mana || len(w.criticalDeferred[caster.Session]) != 0 {
+		t.Fatalf("deferred renewal after acknowledgement: cooldown=%v MP=%d (want %d) queued=%d",
+			caster.SkillReady[skillID], playerCurMP(caster.Char), initialMP-mana, len(w.criticalDeferred[caster.Session]))
+	}
+	if renewed := caster.Char.Affects[0]; renewed.NextTick != old.NextTick ||
+		renewed.Type != old.Type || renewed.Level != mastery || renewed.Value != value {
+		t.Fatalf("renewed effect changed phase or lost the new potency: %+v", renewed)
+	}
+	w.tickPlayerAffects(clock.Now())
+	if survivor.HP != wantHP || caster.Char.Gold != grantedGold {
+		t.Fatal("renewal replayed the previous pulse")
+	}
+	clock.Advance(old.NextTick.Sub(clock.Now()))
+	w.tickPlayerAffects(clock.Now())
+	if survivor.HP != wantHP-uint32(mastery+value) || caster.Char.Gold != grantedGold {
+		t.Fatal("next pulse did not apply the new potency at the original phase")
+	}
+}
+
+func TestPeriodicRenewalMatchesTickOrder(t *testing.T) {
+	fixture := newPvPCatalogFixture(t)
+	for _, aura := range []struct {
+		name  string
+		skill int
+		kind  byte
+	}{
+		{name: "aura of life", skill: 5, kind: 17},
+		{name: "lightning storm", skill: 37, kind: 22},
+		{name: "elemental stream", skill: 54, kind: 23},
+	} {
+		t.Run(aura.name, func(t *testing.T) {
+			type pulseState struct {
+				playerHP, mobHP uint32
+				nextTick        time.Time
+			}
+			var tickFirst pulseState
+			for _, castFirst := range []bool{false, true} {
+				w, caster, _, clock := fixture.duel(aura.skill/24, 0)
+				caster.PKMode = false
+				now := clock.Now()
+				caster.Char.Affects[0] = model.Affect{Type: aura.kind, ClientType: aura.kind, Value: 4, Level: 10,
+					ExpiresAt: now.Add(8 * time.Second), NextTick: now}
+				initialHP := playerMaxHP(caster.Char) / 2
+				setPlayerCurHP(caster.Char, initialHP)
+				const maxMobHP = 1_000_000
+				mob := &Mob{ID: 1000, X: caster.X, Y: caster.Y + 1, HP: maxMobHP, GenerIndex: -1,
+					Def: testNPCDef(model.Score{MaxHP: maxMobHP})}
+				w.appendMobInstance(mob)
+				w.registerMobSpatial(mob)
+				caster.show(mob.ID)
+
+				if !castFirst {
+					w.tickPlayerAffects(now)
+				}
+				if !pvpTestCast(t, w, caster, caster, aura.skill) {
+					t.Fatalf("renewal was rejected with cast-first=%v", castFirst)
+				}
+				w.tickPlayerAffects(now)
+				state := pulseState{playerCurHP(caster.Char), mob.HP, caster.Char.Affects[0].NextTick}
+				if state.nextTick != now.Add(8*time.Second) {
+					t.Fatalf("renewal changed the next deadline: %v", state.nextTick)
+				}
+				if castFirst {
+					if state != tickFirst {
+						t.Fatalf("cast before tick produced %+v, tick before cast produced %+v", state, tickFirst)
+					}
+					continue
+				}
+				if aura.kind == 17 && (state.playerHP != initialHP+9 || state.mobHP != maxMobHP) ||
+					aura.kind == 22 && (state.playerHP != initialHP || state.mobHP >= maxMobHP) ||
+					aura.kind == 23 && (state.playerHP != initialHP || state.mobHP != maxMobHP-14) {
+					t.Fatalf("tick before cast applied the wrong old pulse: %+v", state)
+				}
+				tickFirst = state
+			}
+		})
+	}
+}
+
 func TestAreaPulsePostgresCommitsRewardsAndPenaltiesTogether(t *testing.T) {
 	fixture := newPvPCatalogFixture(t)
 	for _, outcome := range []string{"commit", "reject victim write"} {

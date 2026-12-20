@@ -69,8 +69,9 @@ func adminDatabaseURL(cfg data.ServerConfig) string {
 // Failure disables only the panel. Never stop or replace the game process.
 // adminInputs carries the static, boot-time panel data built in main.
 type adminInputs struct {
-	content *staffcontent.Index
-	zones   *staffcontent.Zones
+	channels *channelFeed
+	content  *staffcontent.Index
+	zones    *staffcontent.Zones
 }
 
 func startWebAdmin(cfg data.ServerConfig, source control.Source, registration account.RegistrationStore, inputs adminInputs) (func(), error) {
@@ -167,7 +168,8 @@ func startWebAdmin(cfg data.ServerConfig, source control.Source, registration ac
 		itemName = items.ItemName
 	}
 	handler, err := webadmin.New(webadmin.Config{
-		Origin: origin, DevHTTP: devHTTP, AdminAccessPIN: pin, TrustedProxies: trustedProxies,
+		ChannelStatus: inputs.channels,
+		Origin:        origin, DevHTTP: devHTTP, AdminAccessPIN: pin, TrustedProxies: trustedProxies,
 		RequireLoginProtection: !devHTTP, LoginVerifier: verification, AuthenticationLimiter: db.AuthenticationLimiter(),
 		Staff: staff, Accounts: db, Registration: registration, Control: localAdminControl{source: source, started: time.Now()},
 		Persistent: webadmin.NewAccountPersistentReader(db), Ready: func(ctx context.Context) error {

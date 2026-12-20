@@ -27,6 +27,7 @@ public:
     int OnControlEvent(DWORD idwControlID, DWORD idwEvent) override;
     virtual void SetMessage(char* istrMessage, unsigned int dwMessageValue, char* istrMessage2);
     virtual void SetMessage(unsigned int dwMessageValue);
+    void SetDetail(char* text);
     int OnCharEvent(char iCharCode, int lParam) override;
     void FrameMove2(stGeomList* pDrawList, TMVector2 ivParentPos, int inParentLayer, int nFlag) override;
     int OnMouseEvent(unsigned int dwFlags, unsigned int wParam, int nX, int nY) override;
@@ -41,6 +42,7 @@ protected:
     SPanel* m_pPanel1;
     SText* m_pMessage;
     SText* m_pMessage2;
+    SText* m_detail{};
     SText* m_pCaption;
     SButton* m_pOKButton;
     SButton* m_pCancelButton;

@@ -397,6 +397,18 @@ func TestCriticalInventoryCertifiedRejectionRetainsTrade(t *testing.T) {
 			if p.Trade != nil || peer.Trade != nil || reflect.DeepEqual(accountStateSnapshot(p.Account), before) {
 				t.Fatal("successful retry did not install inventory and close trade")
 			}
+			if kind == "pending invitation" {
+				for _, participant := range []*Player{p, peer} {
+					packet := nextPacket(t, participant)
+					if len(packet) != 772 || wire.ParseHeader(packet).Type != wire.OpTradeState ||
+						packet[157] != tradeEnd || binary.LittleEndian.Uint64(packet[160:]) != offer.id {
+						t.Fatalf("missing invitation cancellation for player %d", participant.ID)
+					}
+				}
+				if peer.incomingTrade != nil {
+					t.Fatal("recipient retained the canceled invitation")
+				}
+			}
 			assertCriticalPickupPacket(t, p, wire.CloseTrade(p.ID))
 			if peerTrade != nil {
 				assertCriticalPickupPacket(t, peer, wire.CloseTrade(peer.ID))

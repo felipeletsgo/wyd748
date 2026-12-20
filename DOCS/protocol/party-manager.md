@@ -49,6 +49,15 @@ after the pending request settles.
 - Sort by group ID. Return up to ten groups per page. Clamp the requested
   page to the last available page. Return the private roster to members only.
 
+## Quick roster
+
+Keep the 44-byte invitation and 40-byte member snapshot. Scale both signed HP fields together above 32,000 maximum HP.
+Reserve zero for zero HP. Draw at least one pixel for a positive party value.
+Apply resolved actor vitals to the matching confirmed row, maximum first. Keep the roster order and panel visibility.
+Use gray for absent members. Restore the leader or member color when the actor returns.
+Keep defeated members eligible for resurrection. Show yellow markers only for active living teammates.
+Ignore invitations and absent rows when collecting party skill targets. Only roster removal ends membership.
+
 ## Wire v1
 
 All integers use little endian. Both packets start with the 12-byte standard

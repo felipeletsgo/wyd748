@@ -7,6 +7,7 @@ import (
 	"maps"
 	"slices"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -14,16 +15,41 @@ import (
 	"wydgo/internal/store"
 )
 
+type criticalConflict uint8
+
+const (
+	noConflict criticalConflict = iota
+	accountConflict
+	characterConflict
+	guildConflict
+	instanceConflict
+	objectConflict
+)
+
+func (resource criticalConflict) busy() error {
+	metricCriticalBusy.Add(criticalBusyLabels[resource-accountConflict], 1)
+	return errCriticalPersistenceBusy
+}
+
 // Bound detached participant snapshots independently of the pending-job limit.
 const criticalPersistenceMaxAccounts = 64
 
 var (
-	errCriticalPersistenceBusy          = errors.New("critical persistence: account already reserved")
+	errCriticalPersistenceBusy          = errors.New("critical persistence: resource already reserved")
 	errCriticalPersistenceFull          = errors.New("critical persistence: pending capacity exhausted")
 	errCriticalPersistenceStopping      = errors.New("critical persistence: admission closed")
 	errCriticalPersistenceUnsupported   = errors.New("critical persistence: atomic operation unsupported")
 	errCriticalPersistenceIndeterminate = errors.New("critical persistence: transaction outcome indeterminate")
 )
+
+// Only a final Colosseum decision can span the full channel roster.
+// Never split the decision into separately committed account batches.
+func (write criticalWrite) accountLimit() int {
+	if write.colosseumDecision && write.character == nil && write.instances == nil && write.guilds == nil && write.donate == nil && write.channelTicket == nil {
+		return int(firstMobID) - 1
+	}
+	return criticalPersistenceMaxAccounts
+}
 
 // criticalWrite describes detached durable state, not a gameplay continuation.
 // A nonnil character means an atomic account/sidecar operation; nil state means
@@ -31,9 +57,10 @@ var (
 // account/instance writes require the matching atomic adapter. Guilds and
 // combined aggregates require the certified game-state adapter.
 type criticalWrite struct {
-	accounts  []*model.Account
-	character *criticalCharacterState
-	instances *model.InstanceStateSnapshot
+	colosseumDecision bool
+	accounts          []*model.Account
+	character         *criticalCharacterState
+	instances         *model.InstanceStateSnapshot
 	// instanceKeys reserves specific runtimes (W8). With a snapshot these
 	// are also the rows to write. A snapshot with nil keys is aggregate-wide.
 	instanceKeys []store.InstanceParticipant
@@ -108,7 +135,43 @@ type criticalGameStateRowsStore interface {
 }
 
 func guildRowKey(key store.GuildParticipant) string {
+	if key.AbsentMember != "" {
+		return guildMemberKey(key.AbsentMember)
+	}
 	return fmt.Sprintf("guild/%d", key.GuildID)
+}
+
+func guildMemberKey(character string) string {
+	return "guild-member/" + strings.ToLower(strings.TrimSpace(character))
+}
+
+func guildNameKey(name string) string {
+	return "guild-name/" + model.NormalizeGuildName(name)
+}
+
+func criticalWriteGuildFenceKeys(write criticalWrite) []string {
+	if write.guildKeys == nil {
+		return nil
+	}
+	names := make([]string, 0, len(write.guildKeys))
+	seen := make(map[string]bool, len(write.guildKeys))
+	add := func(name string) {
+		if name != "" && !seen[name] {
+			seen[name] = true
+			names = append(names, name)
+		}
+	}
+	for _, key := range write.guildKeys {
+		add(guildRowKey(key))
+		if key.GuildID != 0 && !key.ReadOnly && key.Version < 0 && write.guilds != nil {
+			if guild := write.guilds.FindByID(key.GuildID); guild != nil {
+				if normalized := model.NormalizeGuildName(guild.Name); normalized != "" {
+					add("guild-name/" + normalized)
+				}
+			}
+		}
+	}
+	return names
 }
 
 func instanceRowKey(key store.InstanceParticipant) string {
@@ -116,10 +179,11 @@ func instanceRowKey(key store.InstanceParticipant) string {
 }
 
 type criticalPersistencePending struct {
-	keys      []string
-	uids      []string
-	completed bool
-	instances bool
+	serviceNPC uint16 // Actor-only. Repeated clicks must not start a second service after settlement.
+	keys       []string
+	uids       []string
+	completed  bool
+	instances  bool
 	// instanceKeys holds the reserved participant keys of a keyed write;
 	// a whole-aggregate instance write leaves it empty.
 	instanceKeys []string
@@ -250,7 +314,7 @@ func (q *criticalPersistence) submitOrdered(write criticalWrite, background bool
 	if len(q.pending)-q.quarantined >= q.capacity {
 		return 0, errCriticalPersistenceFull
 	}
-	if (len(write.accounts) == 0 && write.instances == nil && write.guilds == nil) || len(write.accounts) > criticalPersistenceMaxAccounts {
+	if (len(write.accounts) == 0 && write.instances == nil && write.guilds == nil) || len(write.accounts) > write.accountLimit() {
 		return 0, errors.New("critical persistence: invalid participant count")
 	}
 	var predecessors map[uint64]bool
@@ -273,6 +337,7 @@ func (q *criticalPersistence) submitOrdered(write criticalWrite, background bool
 		}
 	}
 	combined := write.guilds != nil || write.instances != nil && write.character != nil
+	var guildFenceKeys []string
 	if write.guilds != nil {
 		keyed := write.guildKeys != nil
 		if keyed {
@@ -282,15 +347,15 @@ func (q *criticalPersistence) submitOrdered(write criticalWrite, background bool
 			write.guildKeys = nil // an adapter without rows writes the whole registry
 		}
 		if q.guilds != 0 || q.failedGuilds != 0 {
-			return 0, errCriticalPersistenceBusy
+			return 0, guildConflict.busy()
 		}
 		if !keyed && (len(q.guildKeys) > 0 || len(q.failedGuildKeys) > 0) {
-			return 0, errCriticalPersistenceBusy
+			return 0, guildConflict.busy()
 		}
-		for _, key := range write.guildKeys {
-			name := guildRowKey(key)
+		guildFenceKeys = criticalWriteGuildFenceKeys(write)
+		for _, name := range guildFenceKeys {
 			if q.guildKeys[name] != 0 || q.failedGuildKeys[name] != 0 {
-				return 0, errCriticalPersistenceBusy
+				return 0, guildConflict.busy()
 			}
 		}
 	}
@@ -312,15 +377,15 @@ func (q *criticalPersistence) submitOrdered(write criticalWrite, background bool
 	}
 	if write.instances != nil || len(write.instanceKeys) > 0 {
 		if q.instances != 0 || q.failedInstances != 0 {
-			return 0, errCriticalPersistenceBusy
+			return 0, instanceConflict.busy()
 		}
 		if write.instanceKeys == nil && (len(q.instanceKeys) > 0 || len(q.failedInstanceKeys) > 0) {
-			return 0, errCriticalPersistenceBusy
+			return 0, instanceConflict.busy()
 		}
 		for _, key := range write.instanceKeys {
 			name := instanceRowKey(key)
 			if q.instanceKeys[name] != 0 || q.failedInstanceKeys[name] != 0 {
-				return 0, errCriticalPersistenceBusy
+				return 0, instanceConflict.busy()
 			}
 		}
 	}
@@ -349,7 +414,7 @@ func (q *criticalPersistence) submitOrdered(write criticalWrite, background bool
 		}
 		seen[key] = true
 		if holder := q.accounts[key]; q.failedAccounts[key] != 0 || holder != 0 && !waitFor(holder) {
-			return 0, errCriticalPersistenceBusy
+			return 0, accountConflict.busy()
 		}
 		keys = append(keys, key)
 	}
@@ -402,7 +467,7 @@ func (q *criticalPersistence) submitOrdered(write criticalWrite, background bool
 	characterKeys := make([]string, 0, len(uids))
 	for uid := range uids {
 		if holder := q.characters[uid]; q.failedCharacters[uid] != 0 || holder != 0 && !waitFor(holder) {
-			return 0, errCriticalPersistenceBusy
+			return 0, characterConflict.busy()
 		}
 		characterKeys = append(characterKeys, uid)
 	}
@@ -442,7 +507,7 @@ func (q *criticalPersistence) submitOrdered(write criticalWrite, background bool
 		keys:        keys,
 		uids:        characterKeys,
 		instances:   len(write.instanceKeys) > 0 || write.instances != nil && write.instanceKeys == nil,
-		guilds:      write.guilds != nil && (write.guildKeys == nil || len(write.guildKeys) > 0),
+		guilds:      write.guilds != nil && (write.guildKeys == nil || len(guildFenceKeys) > 0),
 		submittedAt: job.submittedAt,
 		background:  background,
 		class:       class,
@@ -477,8 +542,7 @@ func (q *criticalPersistence) submitOrdered(write criticalWrite, background bool
 	if write.guilds != nil && write.guildKeys == nil {
 		q.guilds = id
 	}
-	for _, key := range write.guildKeys {
-		name := guildRowKey(key)
+	for _, name := range guildFenceKeys {
 		if q.guildKeys == nil {
 			q.guildKeys = make(map[string]uint64)
 		}

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	_ "embed"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -186,6 +187,7 @@ type PostgresStore struct {
 	gameInstance     string
 	leaseProcess     atomic.Pointer[string]
 	fenceChannel     byte
+	criticalGate     postgresCriticalGate
 	instanceChannel  byte
 	guildSync        atomic.Bool
 	closeOnce        sync.Once
@@ -275,20 +277,27 @@ func NewPostgresStore(ctx context.Context, cfg PostgresConfig) (*PostgresStore, 
 	}
 	startupContext, cancelStartup := context.WithTimeout(ctx, postgresStartupTimeout)
 	defer cancelStartup()
-	if err := applyPostgresSchema(startupContext, pool); err != nil {
-		pool.Close()
-		return nil, fmt.Errorf("store: apply PostgreSQL schema: %w", err)
-	}
+	var fence func() error
 	if instance != "" {
-		if _, err := fencePreviousGameInstances(ctx, pool, instance, cfg.FenceChannel); err != nil {
-			pool.Close()
-			return nil, err
+		fence = func() error {
+			_, err := fencePreviousGameInstances(ctx, pool, instance, cfg.FenceChannel)
+			return err
 		}
 	}
-	s := newPostgresStore(pool, cfg)
-	s.gameInstance, s.fenceChannel = instance, cfg.FenceChannel
-	publishPrimaryPool(pool)
-	go s.persistLoop()
+	var s *PostgresStore
+	if err := runPostgresStoreStartup(
+		func() error { return applyPostgresSchema(startupContext, pool) },
+		fence,
+		func() {
+			s = newPostgresStore(pool, cfg)
+			s.gameInstance, s.fenceChannel = instance, cfg.FenceChannel
+			publishPrimaryPool(pool)
+			go s.persistLoop()
+		},
+	); err != nil {
+		pool.Close()
+		return nil, err
+	}
 	return s, nil
 }
 
@@ -372,51 +381,7 @@ func applyPostgresSchema(ctx context.Context, pool *pgxpool.Pool) error {
 	if err != nil {
 		return err
 	}
-	defer func() { _ = tx.Rollback(context.Background()) }()
-	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, postgresSchemaAdvisoryLock); err != nil {
-		return err
-	}
-
-	var installed bool
-	if err := tx.QueryRow(ctx, `SELECT to_regclass(format('%I.schema_migrations', current_schema())) IS NOT NULL`).Scan(&installed); err != nil {
-		return err
-	}
-	if installed {
-		var version int
-		if err := tx.QueryRow(ctx, `SELECT COALESCE(MAX(version),0) FROM schema_migrations`).Scan(&version); err != nil {
-			return err
-		}
-		if version != postgresSchemaVersion {
-			return fmt.Errorf("schema v%d; this binary requires v%d in a new database", version, postgresSchemaVersion)
-		}
-		return tx.Commit(ctx)
-	}
-
-	var occupied bool
-	if err := tx.QueryRow(ctx, `SELECT EXISTS (
-		SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
-		WHERE n.nspname = current_schema() AND c.relkind IN ('r','p','v','m','f','S')
-	)`).Scan(&occupied); err != nil {
-		return err
-	}
-	if occupied {
-		return errors.New("store: PostgreSQL schema is not empty and has no version")
-	}
-	for _, ddl := range []string{
-		postgresSchema, postgresProgressionSchema, postgresGuildPublicSchema,
-		postgresStaffOpsSchema, postgresAccountHistorySchema, postgresAccountNotesSchema,
-		postgresNPCDefinitionsSchema, postgresInstanceRowsSchema, postgresGuildRowsSchema,
-		postgresAccountLeasesSchema, postgresChannelTicketsSchema, postgresChannelMessagesSchema,
-		postgresMaintenanceSchema,
-	} {
-		if _, err := tx.Exec(ctx, ddl); err != nil {
-			return err
-		}
-	}
-	if _, err := tx.Exec(ctx, `INSERT INTO schema_migrations(version) VALUES ($1)`, postgresSchemaVersion); err != nil {
-		return err
-	}
-	return tx.Commit(ctx)
+	return applyPostgresSchemaTx(ctx, tx)
 }
 
 func (s *PostgresStore) persistLoop() {
@@ -826,6 +791,7 @@ func snapshotAccount(acc *model.Account) (*accountSnapshot, error) {
 		character.UID = uid
 		seenCharacters[uid] = i
 	}
+	acc.NormalizeArchOrigins()
 	if err := acc.Validate(); err != nil {
 		return nil, fmt.Errorf("store: invalid account %q: %w", acc.Name, err)
 	}
@@ -1065,6 +1031,10 @@ func (s *PostgresStore) withSerializableTx(run func(context.Context, pgx.Tx) err
 }
 
 func writeAccountSnapshots(ctx context.Context, tx pgx.Tx, snapshots []*accountSnapshot, createOnly bool) error {
+	return writeAccountSnapshotsForChannel(ctx, tx, snapshots, createOnly, 0)
+}
+
+func writeAccountSnapshotsForChannel(ctx context.Context, tx pgx.Tx, snapshots []*accountSnapshot, createOnly bool, ownedChannel byte) error {
 	for _, snapshot := range snapshots {
 		var err error
 		if createOnly {
@@ -1079,221 +1049,190 @@ func writeAccountSnapshots(ctx context.Context, tx pgx.Tx, snapshots []*accountS
 				ON CONFLICT (name_key) DO UPDATE SET
 					payload=EXCLUDED.payload,
 					version=accounts.version+1,
-					updated_at=now()`,
+					updated_at=now()
+				WHERE accounts.payload IS DISTINCT FROM EXCLUDED.payload`,
 				snapshot.key, snapshot.payload)
 		}
 		if err != nil {
 			return err
 		}
 	}
+	if !createOnly && len(snapshots) > 1 {
+		same, err := storedRostersMatch(ctx, tx, snapshots)
+		if err != nil {
+			return err
+		}
+		if same {
+			return reconcileSnapshotItems(ctx, tx, snapshots)
+		}
+	}
 	// Reconcile characters first. Removing missing UIDs fires the charstate
 	// ON DELETE CASCADE; the rest are updated by UID without depending on the
 	// nickname or the current position on the selection screen.
+	var retiredUIDs []string
 	for _, snapshot := range snapshots {
 		desiredUIDs := make([]pgtype.UUID, 0, len(snapshot.characters))
 		for _, character := range snapshot.characters {
 			desiredUIDs = append(desiredUIDs, character.dbUID)
 		}
-		if len(desiredUIDs) == 0 {
-			if _, err := tx.Exec(ctx, `DELETE FROM characters WHERE account_key=$1`, snapshot.key); err != nil {
-				return err
-			}
-		} else if _, err := tx.Exec(ctx,
-			`DELETE FROM characters WHERE account_key=$1 AND NOT (character_uid=ANY($2))`,
-			snapshot.key, desiredUIDs); err != nil {
-			return err
-		}
-	}
-	for _, snapshot := range snapshots {
-		for _, character := range snapshot.characters {
-			tag, err := tx.Exec(ctx, `
-				INSERT INTO characters(character_uid,account_key,slot,name_key,evolution,mortal_uid)
-				VALUES($1,$2,$3,$4,$5,NULL)
-				ON CONFLICT(character_uid) DO UPDATE SET
-					slot=EXCLUDED.slot,
-					name_key=EXCLUDED.name_key,
-					evolution=EXCLUDED.evolution
-				WHERE characters.account_key=EXCLUDED.account_key
-				  AND (characters.slot IS DISTINCT FROM EXCLUDED.slot
-				    OR characters.name_key IS DISTINCT FROM EXCLUDED.name_key
-				    OR characters.evolution IS DISTINCT FROM EXCLUDED.evolution)`,
-				character.dbUID, snapshot.key, character.slot, character.nameKey,
-				character.evolution)
-			if err != nil {
-				return err
-			}
-			if tag.RowsAffected() != 1 {
-				var owner string
-				if err := tx.QueryRow(ctx,
-					`SELECT account_key FROM characters WHERE character_uid=$1`,
-					character.dbUID).Scan(&owner); err != nil {
-					return err
-				}
-				if owner != snapshot.key {
-					return fmt.Errorf("store: character UID %s belongs to another account",
-						character.uid)
-				}
-			}
-		}
-	}
-	for _, snapshot := range snapshots {
-		for _, character := range snapshot.characters {
-			var mortalUID any
-			if character.mortalUID != nil {
-				mortalUID = *character.mortalUID
-			}
-			if _, err := tx.Exec(ctx,
-				`UPDATE characters SET mortal_uid=$2
-				 WHERE character_uid=$1 AND mortal_uid IS DISTINCT FROM $2`,
-				character.dbUID, mortalUID); err != nil {
-				return err
-			}
-		}
-	}
-
-	// Names are global reservations per account, not character identities: a
-	// Mortal and an Arch with the same name share one reservation.
-	for _, snapshot := range snapshots {
-		names := make([]string, 0, len(snapshot.characters))
-		seen := make(map[string]struct{}, len(snapshot.characters))
-		for _, character := range snapshot.characters {
-			if _, exists := seen[character.nameKey]; !exists {
-				seen[character.nameKey] = struct{}{}
-				names = append(names, character.nameKey)
-			}
-		}
-		if len(names) == 0 {
-			if _, err := tx.Exec(ctx, `DELETE FROM character_names WHERE account_key=$1`, snapshot.key); err != nil {
-				return err
-			}
-		} else if _, err := tx.Exec(ctx,
-			`DELETE FROM character_names WHERE account_key=$1 AND NOT (name_key=ANY($2))`,
-			snapshot.key, names); err != nil {
-			return err
-		}
-		for _, name := range names {
-			tag, err := tx.Exec(ctx, `
-				INSERT INTO character_names(name_key,account_key)
-				VALUES ($1,$2)
-				ON CONFLICT (name_key) DO NOTHING`, name, snapshot.key)
-			if err != nil {
-				return err
-			}
-			if tag.RowsAffected() != 1 {
-				var owner string
-				if err := tx.QueryRow(ctx,
-					`SELECT account_key FROM character_names WHERE name_key=$1`,
-					name).Scan(&owner); err != nil {
-					return err
-				}
-				if owner != snapshot.key {
-					return fmt.Errorf("store: character %q already belongs to another account", name)
-				}
-			}
-		}
-	}
-
-	// Incremental item ledger. First remove every row that is no longer
-	// identical; only then insert/update the changed ones. This order lets a
-	// UID move between accounts/slots in the same transaction without hitting
-	// the global constraint or rewriting thousands of unchanged items.
-	type storedItem struct {
-		uid, account, location string
-		index                  uint16
-		effects                [6]byte
-		activatedUnix          int64
-		expiresUnix            int64
-	}
-	desired := make(map[string]struct {
-		account string
-		item    postgresItem
-	})
-	keys := make([]string, 0, len(snapshots))
-	for _, snapshot := range snapshots {
-		keys = append(keys, snapshot.key)
-		for _, item := range snapshot.items {
-			desired[item.uid] = struct {
-				account string
-				item    postgresItem
-			}{snapshot.key, item}
-		}
-	}
-	existing := make(map[string]storedItem)
-	if len(keys) != 0 {
-		rows, err := tx.Query(ctx, `
-			SELECT replace(uid::text,'-',''),account_key,location,item_index,effects,
-			       activated_unix,expires_unix
-			FROM item_instances WHERE account_key=ANY($1)`, keys)
+		deleted, err := deleteRetiredAccountCharacters(ctx, tx, snapshot.key, desiredUIDs, ownedChannel != 0)
 		if err != nil {
 			return err
 		}
-		for rows.Next() {
-			var row storedItem
-			var index int
-			var effects []byte
-			if err := rows.Scan(&row.uid, &row.account, &row.location, &index, &effects,
-				&row.activatedUnix, &row.expiresUnix); err != nil {
-				rows.Close()
-				return err
-			}
-			row.index = uint16(index)
-			copy(row.effects[:], effects)
-			existing[row.uid] = row
+		retiredUIDs = append(retiredUIDs, deleted...)
+	}
+	if ownedChannel != 0 && len(retiredUIDs) > 0 {
+		if err := rejectOtherChannelHellGateClaims(ctx, tx, ownedChannel, retiredUIDs); err != nil {
+			return err
 		}
-		if err := rows.Err(); err != nil {
+	}
+	rosters := make([]snapshotRoster, len(snapshots))
+	for i, snapshot := range snapshots {
+		rosters[i] = rosterForSnapshot(snapshot)
+		if err := rosters[i].writeCharacters(ctx, tx); err != nil {
+			return err
+		}
+	}
+	// All character rows must exist before resolving Mortal references.
+	for _, roster := range rosters {
+		if len(roster.ids) == 0 {
+			continue
+		}
+		if _, err := tx.Exec(ctx, `UPDATE characters SET mortal_uid=r.mortal
+			FROM unnest($1::uuid[],$2::uuid[]) AS r(uid,mortal)
+			WHERE character_uid=r.uid AND account_key=$3 AND mortal_uid IS DISTINCT FROM r.mortal`,
+			roster.ids, roster.mortals, roster.account); err != nil {
+			return err
+		}
+	}
+	for _, roster := range rosters {
+		if err := roster.reserveNames(ctx, tx); err != nil {
+			return err
+		}
+	}
+
+	return reconcileSnapshotItems(ctx, tx, snapshots)
+}
+
+func reconcileSnapshotItems(ctx context.Context, tx pgx.Tx, snapshots []*accountSnapshot) error {
+	// Compare the entire owned set in PostgreSQL. Only changed slots cross
+	// back to Go. A UID outside the fenced accounts stays in the database
+	// and fails the guarded insert below.
+	if len(snapshots) == 0 {
+		return nil
+	}
+	n := 0
+	for _, s := range snapshots {
+		n += len(s.items)
+	}
+	keys := make([]string, len(snapshots))
+	uids := make([]pgtype.UUID, 0, n)
+	// Match the SQL byte sequence in network order. The integer and effect
+	// prefix has fixed width. PostgreSQL text cannot contain a NUL byte.
+	values := make(pgtype.FlatArray[[]byte], 0, n)
+	buffer := make([]byte, 0, n*56)
+	for i, s := range snapshots {
+		keys[i] = s.key
+		for j := range s.items {
+			item := &s.items[j]
+			uids = append(uids, item.dbUID)
+			start := len(buffer)
+			buffer = binary.BigEndian.AppendUint32(buffer, uint32(item.index))
+			buffer = append(buffer, item.effects[:]...)
+			buffer = binary.BigEndian.AppendUint64(buffer, uint64(item.activatedUnix))
+			buffer = binary.BigEndian.AppendUint64(buffer, uint64(item.expiresUnix))
+			buffer = append(buffer, s.key...)
+			buffer = append(buffer, 0)
+			buffer = append(buffer, item.location...)
+			values = append(values, buffer[start:])
+		}
+	}
+	rows, err := tx.Query(ctx, `
+	WITH delta AS MATERIALIZED (
+	SELECT old.uid, w.pos
+	FROM (SELECT * FROM item_instances WHERE account_key=ANY($1::text[])) old
+	FULL JOIN unnest($2::uuid[], $3::bytea[]) WITH ORDINALITY AS w(uid, value, pos) ON w.uid=old.uid
+	WHERE old.uid IS NULL OR w.uid IS NULL OR
+	    int4send(old.item_index) || old.effects || int8send(old.activated_unix) ||
+	    int8send(old.expires_unix) || textsend(old.account_key) || '\x00'::bytea ||
+	    textsend(old.location) <> w.value
+	), removed AS (
+		DELETE FROM item_instances stored USING delta
+		WHERE stored.uid=delta.uid AND stored.account_key=ANY($1::text[])
+	)
+	SELECT pos FROM delta WHERE pos IS NOT NULL ORDER BY pos`, keys, pgtype.FlatArray[pgtype.UUID](uids), values)
+	if err != nil {
+		return err
+	}
+	var accounts, locations []string
+	var indices []int32
+	var effects [][]byte
+	var activated, expires []int64
+	// Walk ordered positions across the original account boundaries.
+	owner, offset, previous := 0, 0, 0
+	uids = uids[:0]
+	for rows.Next() {
+		var pos int64
+		if err := rows.Scan(&pos); err != nil {
 			rows.Close()
 			return err
 		}
-		rows.Close()
-	}
-	changed := make(map[string]struct{}, len(desired))
-	var removed []pgtype.UUID
-	for uid, current := range existing {
-		want, ok := desired[uid]
-		if ok && current.account == want.account && current.location == want.item.location &&
-			current.index == want.item.index && current.effects == want.item.effects &&
-			current.activatedUnix == want.item.activatedUnix && current.expiresUnix == want.item.expiresUnix {
-			continue
+		if pos <= int64(previous) || pos > int64(n) {
+			rows.Close()
+			return fmt.Errorf("store: invalid ledger position %d", pos)
 		}
-		removed = append(removed, currentUID(current.uid))
-		if ok {
-			changed[uid] = struct{}{}
+		previous = int(pos)
+		for previous > offset+len(snapshots[owner].items) {
+			offset += len(snapshots[owner].items)
+			owner++
 		}
+		item := &snapshots[owner].items[previous-offset-1]
+		uids = append(uids, item.dbUID)
+		accounts = append(accounts, keys[owner])
+		locations = append(locations, item.location)
+		indices = append(indices, int32(item.index))
+		effects = append(effects, item.effects[:])
+		activated = append(activated, item.activatedUnix)
+		expires = append(expires, item.expiresUnix)
 	}
-	if len(removed) > 0 {
-		if _, err := tx.Exec(ctx, `DELETE FROM item_instances WHERE uid=ANY($1)`, removed); err != nil {
-			return err
-		}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
 	}
-	for uid := range desired {
-		if _, existed := existing[uid]; !existed {
-			changed[uid] = struct{}{}
-		}
+	if len(uids) == 0 {
+		return nil
 	}
-	for uid := range changed {
-		want := desired[uid]
-		tag, err := tx.Exec(ctx, `
-			INSERT INTO item_instances(uid,account_key,location,item_index,effects,activated_unix,expires_unix)
-			VALUES ($1,$2,$3,$4,$5,$6,$7)
-			ON CONFLICT(uid) DO UPDATE SET
-				location=EXCLUDED.location,
-				item_index=EXCLUDED.item_index,
-				effects=EXCLUDED.effects,
-				activated_unix=EXCLUDED.activated_unix,
-				expires_unix=EXCLUDED.expires_unix
-			WHERE item_instances.account_key=EXCLUDED.account_key`,
-			want.item.dbUID, want.account, want.item.location,
-			int(want.item.index), want.item.effects[:],
-			want.item.activatedUnix, want.item.expiresUnix)
-		if err != nil {
-			if isUniqueViolation(err) {
-				return fmt.Errorf("store: duplicate item UID %s: %w", uid, err)
+	var singleUID string
+	if len(uids) == 1 {
+		singleUID = hex.EncodeToString(uids[0].Bytes[:])
+	}
+	tag, err := tx.Exec(ctx, `
+		INSERT INTO item_instances(uid,account_key,location,item_index,effects,activated_unix,expires_unix)
+		SELECT u.uid,u.account_key,u.location,u.item_index,u.effects,u.activated_unix,u.expires_unix
+		FROM unnest($1::uuid[],$2::text[],$3::text[],$4::integer[],$5::bytea[],$6::bigint[],$7::bigint[])
+			AS u(uid,account_key,location,item_index,effects,activated_unix,expires_unix)
+		ON CONFLICT(uid) DO UPDATE SET
+			location=EXCLUDED.location,
+			item_index=EXCLUDED.item_index,
+			effects=EXCLUDED.effects,
+			activated_unix=EXCLUDED.activated_unix,
+			expires_unix=EXCLUDED.expires_unix
+		WHERE item_instances.account_key=EXCLUDED.account_key`,
+		uids, accounts, locations, indices, effects, activated, expires)
+	if err != nil {
+		if isUniqueViolation(err) {
+			if len(uids) == 1 {
+				return fmt.Errorf("store: duplicate item UID %s: %w", singleUID, err)
 			}
-			return err
+			return fmt.Errorf("store: duplicate item UID in batch (%d items): %w", len(uids), err)
 		}
-		if tag.RowsAffected() != 1 {
-			return fmt.Errorf("store: duplicate item UID %s belongs to another account", uid)
+		return err
+	}
+	if tag.RowsAffected() != int64(len(uids)) {
+		if len(uids) == 1 {
+			return fmt.Errorf("store: duplicate item UID %s belongs to another account", singleUID)
 		}
+		return fmt.Errorf("store: duplicate item UID belongs to another account (%d of %d rows)", tag.RowsAffected(), len(uids))
 	}
 	return nil
 }
@@ -1820,13 +1759,10 @@ func (s *PostgresStore) SavePlayerState(guilds *model.GuildRegistry, account *mo
 		}
 		if statePayload == nil {
 			if _, err := tx.Exec(ctx,
-				`DELETE FROM character_states WHERE character_uid=$1`, stateUID); err != nil {
+				deleteProgressionSQL, stateUID); err != nil {
 				return err
 			}
-		} else if _, err := tx.Exec(ctx, `
-			INSERT INTO character_states(character_uid,payload) VALUES($1,$2)
-			ON CONFLICT(character_uid) DO UPDATE SET
-				payload=EXCLUDED.payload,updated_at=now()`,
+		} else if _, err := tx.Exec(ctx, upsertProgressionSQL,
 			stateUID, statePayload); err != nil {
 			return err
 		}
@@ -1856,9 +1792,28 @@ func charStatePayload(uid string, state *model.CharState) ([]byte, error) {
 		return nil, nil
 	}
 	clone := *state
+	if !state.ValidFractions() {
+		return nil, errors.New("store: invalid charstate fraction")
+	}
 	clone.Version = model.CharStateVersion
 	return json.Marshal(&clone)
 }
+
+// The portal displays the later account or progression timestamp. Preserve
+// that signal when the last progression row disappears. A repeated delete
+// has no returned UID and leaves the account untouched.
+const deleteProgressionSQL = `
+ WITH removed AS (
+    DELETE FROM character_states WHERE character_uid=$1 RETURNING character_uid
+ )
+ UPDATE accounts a SET updated_at=now()
+ FROM characters c JOIN removed r ON r.character_uid=c.character_uid
+ WHERE a.name_key=c.account_key AND a.updated_at < now()`
+
+const upsertProgressionSQL = `
+ INSERT INTO character_states(character_uid,payload) VALUES($1,$2)
+ ON CONFLICT(character_uid) DO UPDATE SET payload=EXCLUDED.payload,updated_at=now()
+ WHERE character_states.payload IS DISTINCT FROM EXCLUDED.payload`
 
 func (s *PostgresStore) saveCharStatePayload(uid string, payload []byte) error {
 	s.forgetUnchanged(nil, []string{uid})
@@ -1870,12 +1825,10 @@ func (s *PostgresStore) saveCharStatePayload(uid string, payload []byte) error {
 	}
 	if payload == nil {
 		_, err := s.pool.Exec(ctx,
-			`DELETE FROM character_states WHERE character_uid=$1`, key)
+			deleteProgressionSQL, key)
 		return err
 	}
-	_, err = s.pool.Exec(ctx, `
-		INSERT INTO character_states(character_uid,payload) VALUES($1,$2)
-		ON CONFLICT(character_uid) DO UPDATE SET payload=EXCLUDED.payload,updated_at=now()`,
+	_, err = s.pool.Exec(ctx, upsertProgressionSQL,
 		key, payload)
 	return err
 }
@@ -1894,14 +1847,12 @@ func (s *PostgresStore) saveCharStateSnapshots(snapshots []*postgresCharStateSna
 			}
 			if snapshot.payload == nil {
 				if _, err := tx.Exec(ctx,
-					`DELETE FROM character_states WHERE character_uid=$1`, key); err != nil {
+					deleteProgressionSQL, key); err != nil {
 					return err
 				}
 				continue
 			}
-			if _, err := tx.Exec(ctx, `
-				INSERT INTO character_states(character_uid,payload) VALUES($1,$2)
-				ON CONFLICT(character_uid) DO UPDATE SET payload=EXCLUDED.payload,updated_at=now()`,
+			if _, err := tx.Exec(ctx, upsertProgressionSQL,
 				key, snapshot.payload); err != nil {
 				return err
 			}
@@ -1985,6 +1936,9 @@ func (s *PostgresStore) LoadCharState(uid string) (*model.CharState, error) {
 	}
 	if err := decoder.Decode(&struct{}{}); err != io.EOF {
 		return nil, errors.New("store: charstate contains trailing JSON")
+	}
+	if !state.ValidFractions() {
+		return nil, errors.New("store: invalid charstate fraction")
 	}
 	if state.Version != model.CharStateVersion {
 		return nil, fmt.Errorf("store: charstate %q version %d; expected %d",

@@ -7,7 +7,10 @@ import (
 	"log"
 	"time"
 
+	"errors"
 	"wydgo/internal/control"
+	"wydgo/internal/data"
+	"wydgo/internal/model"
 	"wydgo/internal/npccontent"
 	"wydgo/internal/store"
 )
@@ -19,9 +22,11 @@ const (
 )
 
 type remoteNPCValidation struct {
-	Code       string          `json:"code,omitempty"`
-	Definition json.RawMessage `json:"definition,omitempty"`
-	SourceHash string          `json:"sourceHash,omitempty"`
+	InvalidStockSlot int             `json:"invalidStockSlot,omitempty"`
+	InvalidSlot      int             `json:"invalidSlot,omitempty"`
+	Code             string          `json:"code,omitempty"`
+	Definition       json.RawMessage `json:"definition,omitempty"`
+	SourceHash       string          `json:"sourceHash,omitempty"`
 }
 
 func (w *World) requestNPCDefinition(ctx context.Context, channel uint8, kind string, body json.RawMessage, result any) bool {
@@ -38,6 +43,12 @@ func (w *World) prepareRemoteNPCDefinition(ctx context.Context, cmd control.NPCD
 	var result remoteNPCValidation
 	if !w.requestNPCDefinition(ctx, target.Channel, outboxNPCValidate, body, &result) {
 		return store.NPCDefinitionUpdate{}, "unavailable", ctx.Err()
+	}
+	if result.Code == "invalid_definition" && result.InvalidStockSlot > 0 && result.InvalidStockSlot <= model.MaxCarry {
+		return store.NPCDefinitionUpdate{}, result.Code, data.NPCStockError{Slot: result.InvalidStockSlot, Cause: errors.New("invalid remote stock item")}
+	}
+	if result.Code == "invalid_definition" && result.InvalidSlot > 0 {
+		return store.NPCDefinitionUpdate{}, result.Code, npccontent.SkillSlotError(result.InvalidSlot)
 	}
 	if result.Code != "" {
 		return store.NPCDefinitionUpdate{}, result.Code, nil
@@ -82,11 +93,13 @@ func (w *World) onRemoteNPCDefinition(kind string, payload outboxPayload) {
 			return
 		}
 		change, code, err := w.validateNPCDefinition(cmd, cmd.ExpectedVersion, w.npcDefinitionSource(cmd.Name))
-		if err != nil {
+		slot, invalid := err.(npccontent.SkillSlotError)
+		stock, invalidStock := err.(data.NPCStockError)
+		if err != nil && !invalid && !invalidStock {
 			log.Printf("NPC definition validation failed in channel %d: %v", w.channel, err)
 			code = "unavailable"
 		}
-		body, _ := json.Marshal(remoteNPCValidation{Code: code, Definition: change.Definition, SourceHash: change.ExpectedSourceHash})
+		body, _ := json.Marshal(remoteNPCValidation{InvalidStockSlot: stock.Slot, InvalidSlot: int(slot), Code: code, Definition: change.Definition, SourceHash: change.ExpectedSourceHash})
 		w.outbox.reply(payload, outboxPayload{Body: body})
 	case outboxNPCWake:
 		if w.npcDefinitionState != nil {

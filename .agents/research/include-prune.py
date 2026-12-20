@@ -24,10 +24,13 @@ import subprocess
 import sys
 from pathlib import Path
 
+import json
+
 ROOT = Path(__file__).resolve().parents[2]
-TLOG = ROOT / 'tmproject/build/obj/TMProject748/Debug/TMProject748.tlog/CL.command.1.tlog'
-WORK = ROOT / 'tmproject/build/include-prune'
-VCVARS = Path(r'C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars32.bat')
+LAYOUT = json.loads(Path(__file__).with_name('repository-layout.json').read_text(encoding='utf-8'))
+BUILD = ROOT / LAYOUT['build']
+TLOG = BUILD / 'obj/TMProject748/Debug/TMProject748.tlog/CL.command.1.tlog'
+WORK = BUILD / 'include-prune'
 INSTALLER = r'C:\Program Files (x86)\Microsoft Visual Studio\Installer'
 DROPPED = re.compile(r'/(?:Fo|Fd|Fp|Yc|Yu|ZI|Z7|Zi|Gm|JMC)', re.IGNORECASE)
 
@@ -35,7 +38,13 @@ DROPPED = re.compile(r'/(?:Fo|Fd|Fp|Yc|Yu|ZI|Z7|Zi|Gm|JMC)', re.IGNORECASE)
 def compiler_environment():
     base = dict(os.environ)
     base['PATH'] = INSTALLER + os.pathsep + base.get('PATH', '')
-    out = subprocess.check_output(f'cmd /c ""{VCVARS}" >nul && set"', shell=True, env=base)
+    vs = subprocess.check_output([str(Path(INSTALLER) / 'vswhere.exe'), '-latest', '-products', '*',
+                                  '-requires', 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64',
+                                  '-property', 'installationPath'], text=True).strip()
+    vcvars = Path(vs) / 'VC/Auxiliary/Build/vcvars32.bat'
+    if not vs or not vcvars.is_file():
+        raise FileNotFoundError('Missing Visual Studio x86 C++ tools')
+    out = subprocess.check_output(f'call "{vcvars}" >nul && set', shell=True, env=base)
     env = {}
     for line in out.decode('mbcs', 'replace').splitlines():
         if '=' in line:
@@ -95,7 +104,7 @@ def owns(line, stem, text):
     if stem.startswith(Path(name).stem):
         return True
     if not HEADERS:
-        for header in (ROOT / 'tmproject/TMProject748').rglob('*.h'):
+        for header in (ROOT / LAYOUT['client'] / 'TMProject748').rglob('*.h'):
             HEADERS.setdefault(header.name, header)
     defined = set(re.findall(r'^\s*(?:[\w:<>*&\s]+\s)?(\w+)::~?\w+\s*\(', text, re.MULTILINE))
     header = HEADERS.get(name)

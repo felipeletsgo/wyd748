@@ -25,15 +25,14 @@ const groundProtectedMessage = "This item belongs to another player for now."
 
 // groundOwner identifies who may pick an item up while it is protected.
 type groundOwner struct {
-	uid   string
-	party *Party
+	uid string
 }
 
 func ownerOf(p *Player) groundOwner {
 	if p == nil || p.Char == nil {
 		return groundOwner{}
 	}
-	return groundOwner{uid: p.Char.UID, party: p.Party}
+	return groundOwner{uid: p.Char.UID}
 }
 
 func (item *GroundItem) occupiesGroundSpace(instanceID string) bool {
@@ -43,11 +42,9 @@ func (item *GroundItem) occupiesGroundSpace(instanceID string) bool {
 // groundCellOccupied reports an item already on the exact cell in the same
 // gameplay space. Permanent fixtures occupy their cell for every space.
 func (w *World) groundCellOccupied(x, y uint16, instanceID string) bool {
-	for _, item := range w.nearbyGroundItems(x, y, 0) {
-		if item.X != x || item.Y != y {
-			continue
-		}
-		if item.occupiesGroundSpace(instanceID) {
+	w.repairGroundItemIndex()
+	for _, item := range w.groundItemCells[spatialKey(x, y)] {
+		if w.groundItems[item.ID] == item && item.X == x && item.Y == y && item.occupiesGroundSpace(instanceID) {
 			return true
 		}
 	}
@@ -76,17 +73,59 @@ func (w *World) emptyGroundCell(x, y uint16, instanceID string) (uint16, uint16,
 	return 0, 0, false
 }
 
-// groundItemClaimable applies the protection window. Permanent fixtures are
-// rejected elsewhere; items without an owner are public.
-func groundItemClaimable(p *Player, g *GroundItem, now time.Time) bool {
-	if g == nil || g.OwnerUID == "" || !now.Before(g.ProtectedUntil) {
+// groundItemExpired reports whether a non-permanent ground item has a nonzero
+// expiry deadline at or before now.
+func groundItemExpired(g *GroundItem, now time.Time) bool {
+	return g != nil && !g.Permanent && !g.Expire.IsZero() && !now.Before(g.Expire)
+}
+
+// findGroundPlacementCell chooses the first free permitted cell in space using
+// the standard 3x3 ground placement rule.
+func (w *World) findGroundPlacementCell(x, y uint16, space string, itemIndex uint16) (uint16, uint16, bool) {
+	space = strings.TrimSpace(space)
+	if itemIndex == 746 {
+		if w.groundCellOccupied(x, y, space) {
+			return 0, 0, false
+		}
+		return x, y, true
+	}
+	return w.emptyGroundCell(x, y, space)
+}
+
+// startGroundProtectionOnPublish starts the protection window once at first
+// acknowledged publication for newly issued drops while preserving Expire.
+func (w *World) startGroundProtectionOnPublish(g *GroundItem, now time.Time) {
+	if g == nil || !g.deferProtectionStart {
+		return
+	}
+	g.deferProtectionStart = false
+	if g.OwnerUID == "" {
+		return
+	}
+	until := now.Add(groundItemProtection)
+	if !g.Expire.IsZero() && until.After(g.Expire) {
+		until = g.Expire
+	}
+	g.ProtectedUntil = until
+	w.syncWaterGroundReward(g)
+}
+
+func (w *World) groundPickupAllowed(p *Player, item *GroundItem, now time.Time) bool {
+	if item == nil || groundItemExpired(item, now) {
+		return false
+	}
+	if item.OwnerUID == "" || !now.Before(item.ProtectedUntil) {
 		return true
 	}
 	if p == nil || p.Char == nil {
 		return false
 	}
-	if p.Char.UID == g.OwnerUID {
+	if p.Char.UID == item.OwnerUID {
 		return true
 	}
-	return g.ownerParty != nil && p.Party == g.ownerParty
+	if w == nil || p.Party == nil {
+		return false
+	}
+	owner := w.indexedPlayerByCharacterUID(strings.TrimSpace(item.OwnerUID))
+	return owner != nil && owner.Party == p.Party && p.Party.indexOf(owner) >= 0 && p.Party.indexOf(p) >= 0
 }

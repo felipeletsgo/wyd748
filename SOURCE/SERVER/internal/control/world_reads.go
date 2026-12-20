@@ -14,6 +14,7 @@ const (
 )
 
 type MapPlayer struct {
+	Group     uint16 `json:"group"`
 	UID       string `json:"uid"`
 	Name      string `json:"name"`
 	Account   string `json:"account"`
@@ -24,6 +25,7 @@ type MapPlayer struct {
 }
 
 type MapMob struct {
+	Group uint16 `json:"group"`
 	ID    uint16 `json:"id"`
 	Name  string `json:"name"`
 	X     uint16 `json:"x"`

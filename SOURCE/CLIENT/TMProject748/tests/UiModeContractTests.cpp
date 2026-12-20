@@ -208,7 +208,8 @@ int RunUiModeContractTests(int& checks)
         source_contract::Before(listEvent, "idwEvent == 4 && m_pScrollBar", "m_pScrollBar->Down();") &&
         source_contract::Before(listInput, "m_nVisibleCount <= 0", "grid_cell_geometry::CellAt(") &&
         source_contract::Before(listInput, "row < m_nVisibleCount && row < m_nNumItem - m_nStartItemIndex", "GetItem(itemIndex)") &&
-        source_contract::Before(listInput, "GetItem(itemIndex)", "m_nSelectedItem = itemIndex;"),
+        source_contract::Before(listInput, "GetItem(itemIndex) || m_dwControlID == 12545",
+            "m_nSelectedItem = GetItem(itemIndex) ? itemIndex : -1;"),
         "B18#07 optional paging and mouse release respect the visible populated rows");
     const auto textSource = ReadAppSource("internal/ui/controls/SText.cpp");
     const auto textDraw = source_contract::Method(textSource,
@@ -232,8 +233,11 @@ int RunUiModeContractTests(int& checks)
         "B18#11 the editable text uses its assigned color outside the caret path");
     const auto messageBox = ReadAppSource("internal/ui/controls/SMessageBox.cpp");
     const auto messagePanel = ReadAppSource("internal/ui/controls/SMessagePanel.h");
+    const auto setMessage = source_contract::Method(messageBox,
+        "void SMessageBox::SetMessage(char* istrMessage, unsigned int dwMessageValue, char* istrMessage2)");
     check(source_contract::Before(messageBox, "istrMessage = istrMessage ? istrMessage :", "strlen(istrMessage)") &&
-        messageBox.find("if (istrMessage && strlen(istrMessage) > 34 && !istrMessage2)") != std::string::npos &&
+        source_contract::Before(setMessage, "bounded_text::Prepare(text, istrMessage", "strlen(text)") &&
+        source_contract::Before(setMessage, "if (istrMessage2)", "resource_text::PromptBreak(") &&
         messagePanel.find("using SPanel::SetVisible;") != std::string::npos,
         "B18#12 optional messages preserve both visibility entry points");
     const auto messagePanelSource = ReadAppSource("internal/ui/controls/SMessagePanel.cpp");
@@ -306,8 +310,10 @@ int RunUiModeContractTests(int& checks)
     // FUN_004528c5 mirrors the selected skill damage into Character text 0x450.
     const auto input = ReadAppSource("internal/app/scenes/TMFieldSceneInput.cpp");
     const auto skillKey = source_contract::Method(input, "int TMFieldScene::SelectShortSkill(int slot)");
-    check(skillKey.find("FindControl(TMT_CI_ATRT)") != std::string::npos &&
-        skillKey.find("for (SText* target : {m_pSkillDam, pCharSkillDam})") != std::string::npos,
+    const auto damage = source_contract::Method(input, "void TMFieldScene::RefreshSelectedSkillDamage()");
+    check(skillKey.find("RefreshSelectedSkillDamage();") != std::string::npos &&
+        damage.find("FindControl(TMT_CI_ATRT)") != std::string::npos &&
+        damage.find("for (SText* target : {m_pSkillDam, pCharSkillDam})") != std::string::npos,
         "skill damage reaches both the HUD cell and Character text 0x450");
 
     // FieldScene2 has a single EXP progress bar (1171); the later client's ten
@@ -388,7 +394,7 @@ int RunUiModeContractTests(int& checks)
         source_contract::Before(inventoryClose, "FindControl(TMB_EQUIP)", "button->SetSelected(0)") &&
         source_contract::Before(characterClose, "if (m_pCPanel)", "m_pCPanel->SetVisible(0)") &&
         source_contract::Before(characterClose, "FindControl(TMB_CHAR)", "button->SetSelected(0)") &&
-        source_contract::Before(skillClose, "if (m_pSkillMPanel)", "m_pSkillMPanel->SetVisible(0)") &&
+        source_contract::Before(skillClose, "CloseSkillMaster()", "m_pSkillPanel->SetVisible(0)") &&
         source_contract::Before(skillClose, "FindControl(TMB_SKILL)", "button->SetSelected(0)"),
         "native close events retain the panel guards, inventory cascade and button reset");
     for (const auto test : {"B_INV_CLOSE)", "B_CHAR_CLOSE)", "B_SKILL_CLOSE)",
@@ -410,7 +416,8 @@ int RunUiModeContractTests(int& checks)
         ? controlEvent.substr(inviteBegin, inviteEnd - inviteBegin) : std::string{};
     check(guildMenu.find("m_pBtnPGTGuildWar->SetVisible(CanDeclareGuildWar(m_pMyHuman, m_pPGTOver->m_usGuild))") != std::string::npos &&
         source_contract::Lacks(guildMenu, "m_pBtnPGTGuildWar->SetVisible(1)") &&
-        inviteMenu.find("m_pBtnPGTGICommon->SetVisible(1)") != std::string::npos &&
+        source_contract::Before(inviteMenu, "rank >= 3 && rank <= 9", "m_pBtnPGTGICommon->SetVisible(canRecruit)") &&
+        inviteMenu.find("m_pPGTOver != m_pMyHuman && !m_pPGTOver->m_usGuild") != std::string::npos &&
         source_contract::Lacks(inviteMenu, "m_pBtnPGTGICommon->SetVisible(0)"),
         "B02#03 each guild submenu sets the final button visibility directly");
     const auto warPrompt = source_contract::From(controlEvent, "if (idwControlID == TMB_PGT_GWAR)");
@@ -617,15 +624,15 @@ int RunUiModeContractTests(int& checks)
         "int TMScene::FrameMove(unsigned int dwServerTime)");
     check(source_contract::Before(sceneFrame,
             "camera_zoom::GroundPrefetchDistance(nShold, camera->m_fSightLength,",
-            "if (dX >= 0.0f && (float)prefetchDistance > dX)") &&
-        sceneFrame.find("dX < 0.0f && dX > (float)-nShold") != std::string::npos &&
-        sceneFrame.find("dY < 0.0f && dY > (float)-nShold") != std::string::npos,
+            "if (dX >= 0 && dX < prefetchDistance)") &&
+        sceneFrame.find("if (dY >= 0 && dY < prefetchDistance)") != std::string::npos &&
+        sceneFrame.find("ground_neighbor::Crossed(dX, dY, static_cast<float>(nShold))") != std::string::npos,
         "field streaming uses expanded preload distance while switches use the original distance");
     const auto opener = source_contract::Method(ui, "int TMFieldScene::OpenNativeServerPanel()");
     check(field.find("case 633: // native System: select server\n\t\t{ extractedResult = OpenNativeServerPanel();") != std::string::npos,
         "System button 633 opens the native channel panel");
     check(opener.find("if (!m_pServerPanel)") != std::string::npos &&
-        opener.find("count, 0, 0, {currentGroup, channel}") != std::string::npos &&
+        opener.find("capacity, 0, 0, {currentGroup, channel}") != std::string::npos &&
         opener.find("m_pServerPanel->SetVisible(1);") != std::string::npos,
         "the channel panel lists the current group and quits only without a panel");
     check(source_contract::Before(opener, "if (!m_pMyHuman || !g_pSocketManager || !g_pTimerManager)",
@@ -635,8 +642,8 @@ int RunUiModeContractTests(int& checks)
         source_contract::Before(opener, "if (m_pMessagePanel)", "m_pMessagePanel->SetVisible(0, 1);") &&
         source_contract::Lacks(opener, "m_pMessagePanel->SetVisible(1, 0);"),
         "channel selection tolerates missing controls and avoids showing an unused loading notice");
-    check(field.find("else if (row->m_nCurrent < 700)") != std::string::npos,
-        "an available channel row is refused above 699 users");
+    check(field.find("else if (availability == ChannelCapacity::State::Available)") != std::string::npos,
+        "a transfer requires fresh capacity from the listener");
     check(ui.find("FindControl(TML_MOVE_SELECT_SERVER)") != std::string::npos &&
         ui.find("m_pServerList->SetEventListener(m_pControlContainer);") != std::string::npos,
         "the native channel list 0x3001 is bound and routed to the field scene");

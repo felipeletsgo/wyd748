@@ -57,8 +57,10 @@ func assertFirstTradeCheck(t *testing.T, a, b *Player, store *batchGameStore) {
 	peer := tradeCheckResponse(t, b)
 	header = wire.ParseHeader(peer)
 	expected := wire.Trade(b.ID, a.Trade.Items, a.Trade.CarryPos, a.Trade.Gold, true, a.ID)
-	if len(peer) != 156 || header.Type != wire.OpTrade || header.ID != b.ID || !bytes.Equal(peer[12:], expected[12:]) {
-		t.Fatalf("peer did not receive the authoritative checked offer: % x", peer)
+	if len(peer) != 772 || header.Type != wire.OpTradeState || header.ID != wire.SceneField ||
+		peer[156] != 1 || peer[157] != tradeUpdate || binary.LittleEndian.Uint64(peer[160:]) != a.Trade.id ||
+		binary.LittleEndian.Uint32(peer[168:]) != a.Trade.revision || !bytes.Equal(peer[12:156], expected[12:]) {
+		t.Fatalf("peer did not receive the authoritative checked offer: opcode=%#x size=%d", header.Type, len(peer))
 	}
 	if a.Session.QueuedPacketsForTest() != 0 || b.Session.QueuedPacketsForTest() != 0 {
 		t.Fatal("first check emitted unexpected extra packets")
@@ -71,9 +73,11 @@ func assertFirstTradeCheck(t *testing.T, a, b *Player, store *batchGameStore) {
 func TestTradeCheckContractPublicationAndRepetition(t *testing.T) {
 	w, a, b, store := tradeCheckContractWorld(t)
 	beforeA, beforeB := a.Char.Inv, b.Char.Inv
-	request := tradeOfferPacket(b.ID, a.Char, 100, true, 0)
+	request := final3Decision(b.ID, tradeUpdate, a.Trade.id)
+	copy(request[12:156], tradeOfferPacket(b.ID, a.Char, 100, true, 0)[12:])
+	binary.LittleEndian.PutUint32(request[168:], b.Trade.revision)
 	for attempt := 0; attempt < 2; attempt++ {
-		w.onTrade(a.Session, request)
+		w.onTradeDecision(a.Session, request)
 		assertFirstTradeCheck(t, a, b, store)
 		if a.Char.Inv != beforeA || b.Char.Inv != beforeB || a.Char.Gold != 1000 || b.Char.Gold != 2000 {
 			t.Fatal("first or repeated check transferred items or gold")
@@ -81,9 +85,12 @@ func TestTradeCheckContractPublicationAndRepetition(t *testing.T) {
 	}
 	// Revoking the first check updates only the peer offer; it cannot emit a
 	// stale local success acknowledgement or persist an economic transaction.
-	w.onTrade(a.Session, tradeOfferPacket(b.ID, a.Char, 100, false, 0))
+	request[152] = 0
+	w.onTradeDecision(a.Session, request)
 	peer := tradeCheckResponse(t, b)
-	if wire.ParseHeader(peer).Type != wire.OpTrade || peer[152] != 0 || a.Trade.Checked || b.Trade.Checked ||
+	if len(peer) != 772 || wire.ParseHeader(peer).Type != wire.OpTradeState || peer[157] != tradeUpdate || peer[152] != 0 ||
+		binary.LittleEndian.Uint64(peer[160:]) != a.Trade.id || binary.LittleEndian.Uint32(peer[168:]) != a.Trade.revision ||
+		a.Trade.Checked || b.Trade.Checked ||
 		a.Session.QueuedPacketsForTest() != 0 || b.Session.QueuedPacketsForTest() != 0 || store.saves != 0 || store.batchSaves != 0 {
 		t.Fatal("revoking a check produced a success acknowledgement or persisted state")
 	}

@@ -147,7 +147,7 @@ func TestNoticePlayerMessageAndShutdownValidation(t *testing.T) {
 		requireValid(t, ShutdownCommand{Version: 1, OperationID: "operation-000001", Action: "schedule", Mode: mode,
 			DelaySeconds: 60, Reason: "scheduled maintenance"}.Validate())
 	}
-	requireValid(t, ShutdownCommand{Version: 1, OperationID: "operation-000001", Action: "cancel", Reason: "maintenance canceled"}.Validate())
+	requireValid(t, ShutdownCommand{Version: 1, OperationID: "operation-000001", Action: "cancel", ExpectedRevision: 1, Reason: "maintenance canceled"}.Validate())
 	requireInvalid(t, ShutdownCommand{Version: 1, OperationID: "operation-000001", Action: "schedule", Mode: "shutdown",
 		DelaySeconds: 59, Reason: "scheduled maintenance"}.Validate())
 	requireInvalid(t, ShutdownCommand{Version: 1, OperationID: "operation-000001", Action: "cancel", Mode: "restart",
@@ -254,7 +254,7 @@ func TestShutdownCommandValidationBoundaries(t *testing.T) {
 
 	base.DelaySeconds = 86400
 	requireValid(t, base.Validate())
-	cancel := ShutdownCommand{Version: 1, OperationID: "operation-000001", Action: "cancel", Reason: "cancel maintenance"}
+	cancel := ShutdownCommand{Version: 1, OperationID: "operation-000001", Action: "cancel", ExpectedRevision: 1, Reason: "cancel maintenance"}
 	requireValid(t, cancel.Validate())
 	cancel.DelaySeconds = 1
 	requireInvalid(t, cancel.Validate())

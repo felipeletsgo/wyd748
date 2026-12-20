@@ -26,17 +26,19 @@ export function parseNewsPost(file: string, raw: string): NewsPost {
     fields.set(key, line.slice(separator + 2).trim());
   }
   for (const key of keys) if (!fields.get(key)) throw new Error(`${file}: missing ${key}`);
-  const number = Number(fields.get('number'));
+  const rawNumber = fields.get('number')!;
+  const number = /^\d+$/.test(rawNumber) ? Number(rawNumber) : Number.NaN;
   const post: NewsPost = {
     number, slug: fields.get('slug')!, date: fields.get('date')!, category: fields.get('category')!,
     title: fields.get('title')!, summary: fields.get('summary')!,
     paragraphs: match[2].split(/\n\s*\n/).map(p => p.replace(/\s*\n\s*/g, ' ').trim()).filter(Boolean),
   };
-  if (!Number.isInteger(number) || number < 1) throw new Error(`${file}: number must be a positive integer`);
+  if (!Number.isSafeInteger(number) || number < 1) throw new Error(`${file}: number must be a positive integer`);
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(post.slug) || !file.endsWith(`/${post.slug}.md`) && file !== `${post.slug}.md`) throw new Error(`${file}: slug must match the file name`);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(post.date) || Number.isNaN(Date.parse(`${post.date}T00:00:00Z`))) throw new Error(`${file}: invalid date`);
+  const parsedDate = /^\d{4}-\d{2}-\d{2}$/.test(post.date) ? Date.parse(`${post.date}T00:00:00Z`) : Number.NaN;
+  if (Number.isNaN(parsedDate) || new Date(parsedDate).toISOString().slice(0, 10) !== post.date) throw new Error(`${file}: invalid date`);
   if (!post.paragraphs.length) throw new Error(`${file}: empty body`);
-  if ([post.title, post.summary, ...post.paragraphs].some(value => /<[a-zA-Z/!]/.test(value))) throw new Error(`${file}: HTML is not allowed`);
+  if ([post.category, post.title, post.summary, ...post.paragraphs].some(value => /<[a-zA-Z/!]/.test(value))) throw new Error(`${file}: HTML is not allowed`);
   return post;
 }
 

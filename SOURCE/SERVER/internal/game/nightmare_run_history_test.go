@@ -14,9 +14,7 @@ import (
 func TestNightmareRunHistoryPostgres(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	_, dsn := isolatedAuditProcessSchema(t, ctx, `
-		CREATE TABLE instance_channel_state (LIKE public.instance_channel_state INCLUDING ALL);
-		CREATE TABLE instance_runtime_state (LIKE public.instance_runtime_state INCLUDING ALL);`)
+	_, dsn := isolatedAuditProcessSchema(t, ctx)
 	pg, err := store.NewPostgresStore(ctx, store.PostgresConfig{URL: dsn, MaxConns: 4})
 	if err != nil {
 		t.Fatal(err)

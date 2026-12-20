@@ -13,12 +13,6 @@ import (
 func TestCityWarDissolutionReseedsPaidChallengerPostgres(t *testing.T) {
 	backend, conn := newIsolatedAccountStoreWithConn(t)
 	ctx := context.Background()
-	if _, err := conn.Exec(ctx, `
-		CREATE TABLE guild_state (LIKE public.guild_state INCLUDING ALL);
-		CREATE TABLE guild_registry_state (LIKE public.guild_registry_state INCLUDING ALL);
-		CREATE TABLE guild_rows (LIKE public.guild_rows INCLUDING ALL);`); err != nil {
-		t.Fatal(err)
-	}
 	leader, _ := networkedTestPlayer(1, "LastBidder", 2100, 2100)
 	leader.Char.UID, leader.Char.GuildID, leader.Char.GuildRank = "", 1, model.GuildRankLeader
 	if err := backend.CreateAccount(leader.Account); err != nil {
@@ -131,7 +125,14 @@ func TestCityWarDissolutionReseedsPaidChallengerPostgres(t *testing.T) {
 	if city := load().Wars.Cities; city.Phase != "preparing" || city.Territories[0].Challenger != 3 {
 		t.Fatal("preparation did not lock the replacement challenger")
 	}
-	w.guilds.SelectWarChannel(2)
+	w.channel = 2
+	w.guilds.SelectWarChannel(w.channel)
+	w.clock = newFakeClock(start.Add(6 * time.Minute))
+	w.cityWarRunning = true
+	if !w.ackCityOpening(w.now()) {
+		t.Fatal("channel 2 fixture could not acknowledge the battle opening")
+	}
+	w.clock = newFakeClock(start.Add(31 * time.Minute))
 	w.cityWarScores[0] = map[uint16]uint64{1: 500, 3: 500}
 	if err := w.finishCityWar(); err != nil {
 		t.Fatal(err)

@@ -21,8 +21,8 @@ func (w *World) queueCelestialConsumable(p *Player, slot byte, action string) er
 		!bindCriticalPlayer(p).current(w) || int(slot) >= model.PlayerCarrySlots || !criticalCelestialConsumable(action) {
 		return errCriticalPersistenceIdentity
 	}
-	if w.criticalTradeReserved(p) {
-		return errCriticalPersistenceBusy
+	if conflict := w.criticalTradeConflict(p); conflict != noConflict {
+		return conflict.busy()
 	}
 	proposed := accountStateSnapshot(p.Account)
 	ch := &proposed.Chars[p.CharSlot]
@@ -147,7 +147,9 @@ func (w *World) queueCelestialConsumable(p *Player, slot byte, action string) er
 			return reject("The Mysterious Stone can only be used inside a city.")
 		}
 		current, next := activeCelestialForm(ch), *ch.AlternateCelestial
-		loadCelestialForm(ch, next)
+		if !loadCelestialForm(ch, next, w.now()) {
+			return reject(w.msgFor(p, "_WG_No_Effect_Space"))
+		}
 		ch.AlternateCelestial = &current
 		consumeOne(item)
 		syncProgression(ch)
@@ -161,7 +163,7 @@ func (w *World) queueCelestialConsumable(p *Player, slot byte, action string) er
 		if item.Index != furyStoneItem || !isCelestialEvolution(ch) {
 			return reject("")
 		}
-		if counterBalance(detached, fameCounter) < 500 {
+		if counterBalance(detached, fameCounter) < celestialFuryFame {
 			return reject("500 Fame is required.")
 		}
 		if ch.Score.Level < maxCelestialLevel {
@@ -192,7 +194,7 @@ func (w *World) queueCelestialConsumable(p *Player, slot byte, action string) er
 			}
 			w.recalcPlayer(ch)
 		}
-		if !spendCounters(detached, map[string]uint32{fameCounter: 500}) {
+		if !spendCounters(detached, map[string]uint32{fameCounter: celestialFuryFame}) {
 			return reject("500 Fame is required.")
 		}
 		consumeOne(item)
@@ -212,9 +214,20 @@ func (w *World) queueCelestialConsumable(p *Player, slot byte, action string) er
 			p.Session.Send(wire.SelfEquip(p.ID, equip[:]))
 		}
 	}}
+	cytheraChanged := ch.Equip[1] != p.Char.Equip[1]
+	sefirotChanged := ch.Equip[sefirotSlot] != p.Char.Equip[sefirotSlot]
+	failedArcana := action == "celestial_fury" && ch.Score.Level >= maxCelestialLevel && !cytheraChanged
 	publish := func() {
-		w.syncCelestialPlayer(p)
-		w.resendInventory(p)
+		if cytheraChanged {
+			sendOwnerEquipSlot(p, 1)
+		}
+		if sefirotChanged {
+			sendOwnerEquipSlot(p, sefirotSlot)
+		}
+		if !failedArcana {
+			w.syncCelestialPlayer(p)
+		}
+		p.Session.Send(wire.UpdateCarry(p.ID, p.Char.Inv[:], p.Char.Gold))
 		p.Session.Send(wire.MessagePanel(w.trFor(p, message)))
 	}
 	if selection {
@@ -224,7 +237,7 @@ func (w *World) queueCelestialConsumable(p *Player, slot byte, action string) er
 				p.Session.Send(wire.MessagePanel(w.trFor(p, message)))
 			}
 			announcement := fmt.Sprintf("The character %s has become Celestial!", p.Char.Name)
-			w.broadcast(func() []byte { return wire.MessagePanel(w.tr(announcement)) })
+			w.broadcastPanel(w.tr(announcement))
 			w.returnToCharacterSelectionAfterCommittedChange(p, "Celestial creation")
 		}
 	}

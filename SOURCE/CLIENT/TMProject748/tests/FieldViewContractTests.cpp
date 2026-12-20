@@ -70,9 +70,15 @@ int RunFieldViewContractTests(int& checks)
         "Shift+1-0 retains hovered assignment in the visible skill panel");
     const auto beltSelection = source_contract::Method(fieldInput,
         "int TMFieldScene::SelectShortSkill(int slot)");
+    const auto selectedDamage = source_contract::Method(fieldInput,
+        "void TMFieldScene::RefreshSelectedSkillDamage()");
     check(beltSelection.find("slot < 0 || slot >= 10 || !g_pObjectManager") != std::string::npos &&
         beltSelection.find("!m_pGridSkillBelt2 || !m_pGridSkillBelt3") != std::string::npos &&
-        beltSelection.find("cSkillIndex < 248 && m_pMyHuman") != std::string::npos,
+        beltSelection.find("RefreshSelectedSkillDamage();") != std::string::npos &&
+        source_contract::Before(selectedDamage, "field_action::ValidShortSkillSlot(selectedSlot)",
+            "m_cShortSkill[selectedSlot]") &&
+        source_contract::Before(selectedDamage, "cSkillIndex >= 0 && cSkillIndex < 248 && m_pMyHuman",
+            "BASE_GetSkillDamage(cSkillIndex"),
         "selection safely handles invalid slots and incomplete scene construction");
     check(beltSelection.find("m_cSelectShortSkill = slot;") != std::string::npos &&
         beltSelection.find("if (m_pGridSkillBelt3->IsVisible())") != std::string::npos &&
@@ -165,11 +171,14 @@ int RunFieldViewContractTests(int& checks)
             "!(BASE_GetAttr(x1, y1) & 0x40) && (BASE_GetAttr(x2, y2) & 0x40)") &&
         source_contract::Lacks(partyClick, "g_pAttribute["),
         "party skills reject the failed trace sentinel and use the shared zone lookup");
+    const auto manualCast = source_contract::Method(ReadClientSource("internal/app/scenes/TMFieldSceneSkills.cpp"),
+        "void TMFieldScene::CommitManualSkillCast(const MSG_Attack& attack, unsigned int now, int spectralForce, bool awaitResult)");
     check(source_contract::Before(partyClick, "stAttack.Header.ID = m_pMyHuman->m_dwID;",
-            "MSG_Attack localAttack = stAttack;") &&
-        source_contract::Before(partyClick, "localAttack.FlagLocal = 1;",
-            "OnPacketEvent(MSG_Attack_Multi_Opcode") &&
-        source_contract::Lacks(partyClick, "localAttack.Header.ID ="),
+            "CommitManualSkillCast(stAttack, dwServerTime, cktrans, true);") &&
+        source_contract::Before(manualCast, "if (serial) return;", "auto preview = attack;") &&
+        source_contract::Before(manualCast, "preview.FlagLocal = 1;",
+            "OnPacketEvent(attack.Header.Type, reinterpret_cast<char*>(&preview));") &&
+        source_contract::Lacks(manualCast, "preview.Header.ID ="),
         "party skill preview retains the caster header and the local flag");
     const auto tradeConfirm = source_contract::Method(fieldScene,
         "ExtractedFlow TMFieldScene::OnTradeMyCheck(int& extractedResult)");

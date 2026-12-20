@@ -25,7 +25,7 @@ func (w *World) queueSkillLearning(p *Player, proposed *model.Account, globalSki
 			if !p.Session.IsClosed() {
 				p.Session.Send(playerScorePacket(p))
 				p.Session.Send(wire.UpdateEtc(p.ID, *p.Char))
-				p.Session.Send(wire.SetShortSkill(p.ID, p.Char.ShortSkill))
+				p.Session.Send(w.formBar(p))
 			}
 			log.Printf("[#%d] learned skill=%d %q cost=%d remaining points=%d", p.Session.ID,
 				globalSkill, skill.Name, skill.SkillPoint, playerSkillPoints(p.Char))
@@ -33,7 +33,7 @@ func (w *World) queueSkillLearning(p *Player, proposed *model.Account, globalSki
 		}, nil, w.rejectDetachedProposal("skill learning", "The skill could not be saved. Please try again.", func(p *Player) {
 			p.Session.Send(playerScorePacket(p))
 			p.Session.Send(wire.UpdateEtc(p.ID, *p.Char))
-			p.Session.Send(wire.SetShortSkill(p.ID, p.Char.ShortSkill))
+			p.Session.Send(w.formBar(p))
 		}, p))
 	return err
 }

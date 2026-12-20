@@ -15,6 +15,7 @@ import (
 )
 
 type sanctionTestStore struct {
+	activeBefore int64
 	*craftStore
 	state         store.SanctionState
 	stateErr      error
@@ -43,11 +44,9 @@ func (s *sanctionTestStore) RevokeSanction(_ context.Context, id int64, account,
 	return control.Sanction{ID: id, Account: account, Kind: kind, RevokedBy: actor}, s.revokeChanged, nil
 }
 
-func (s *sanctionTestStore) ListSanctions(context.Context, string, int) ([]control.Sanction, time.Time, error) {
-	if s.listErr != nil {
-		return nil, time.Time{}, s.listErr
-	}
-	return []control.Sanction{}, time.Now(), nil
+func (s *sanctionTestStore) ReadSanctions(_ context.Context, account string, before int64) (control.SanctionsView, error) {
+	s.activeBefore = before
+	return control.SanctionsView{Version: 1, Account: account, AsOf: time.Now(), Sanctions: []control.Sanction{}, Active: []control.Sanction{}}, s.listErr
 }
 
 func (s *sanctionTestStore) ActiveSanctionState(context.Context, string) (store.SanctionState, error) {
@@ -420,7 +419,7 @@ func TestScheduledShutdownCountdownAndCancel(t *testing.T) {
 	if !w.shutdownLoginsBlocked(clock.Now()) {
 		t.Fatal("logins open in the final minute")
 	}
-	cancel := control.ShutdownCommand{Version: 1, OperationID: "operation-0000004", Action: "cancel", Reason: "patch postponed"}
+	cancel := control.ShutdownCommand{Version: 1, OperationID: "operation-0000004", Action: "cancel", ExpectedRevision: r.Status.Revision, Reason: "patch postponed"}
 	if r := w.shutdownCommand("operator", cancel, allow); r.Code != "ok" || r.Status.Scheduled {
 		t.Fatal(r)
 	}
@@ -531,17 +530,17 @@ func TestStaffReceiptBudgetsArePerKindAndExpire(t *testing.T) {
 
 func TestStaffPublicSanctionAndNoticeRoutes(t *testing.T) {
 	w, _, base := handlerTestWorld(t)
-	if _, err := w.AccountSanctions(context.Background(), "player"); !errors.Is(err, control.ErrSanctionsUnavailable) {
+	if _, err := w.AccountSanctions(context.Background(), "player", 0); !errors.Is(err, control.ErrSanctionsUnavailable) {
 		t.Fatalf("missing sanction backend returned %v", err)
 	}
 	backend := &sanctionTestStore{craftStore: base}
 	w.store = backend
-	if _, err := w.AccountSanctions(context.Background(), ""); err == nil {
+	if _, err := w.AccountSanctions(context.Background(), "", 0); err == nil {
 		t.Fatal("invalid account key was accepted")
 	}
 	listErr := errors.New("sanction database unavailable")
 	backend.listErr = listErr
-	if _, err := w.AccountSanctions(context.Background(), "player"); !errors.Is(err, listErr) {
+	if _, err := w.AccountSanctions(context.Background(), "player", 0); !errors.Is(err, listErr) {
 		t.Fatalf("sanction store error was lost: %v", err)
 	}
 	backend.listErr = nil
@@ -551,7 +550,7 @@ func TestStaffPublicSanctionAndNoticeRoutes(t *testing.T) {
 	defer close(stop)
 	go runStaffQueue(w, stop)
 
-	view, err := w.AccountSanctions(context.Background(), "player")
+	view, err := w.AccountSanctions(context.Background(), "player", 0)
 	if err != nil || view.Version != 1 || view.Account != "player" || view.AsOf.IsZero() || len(view.Sanctions) != 0 {
 		t.Fatalf("sanctions view = %+v, err = %v", view, err)
 	}
@@ -584,9 +583,19 @@ func TestStaffPublicSanctionAndNoticeRoutes(t *testing.T) {
 	if err != nil || !status.Scheduled || status.SecondsRemaining <= 0 || status.SecondsRemaining > 120 {
 		t.Fatalf("scheduled shutdown status = %+v, err = %v", status, err)
 	}
-	cancel := control.ShutdownCommand{Version: 1, OperationID: "operation-0000009", Action: "cancel", Reason: "public route test"}
+	cancel := control.ShutdownCommand{Version: 1, OperationID: "operation-0000009", Action: "cancel", ExpectedRevision: shutdownResult.Status.Revision, Reason: "public route test"}
 	shutdownResult, err = w.ShutdownCommand(context.Background(), "operator", cancel, func() bool { return true })
 	if err != nil || shutdownResult.Code != "ok" || shutdownResult.Status.Scheduled {
 		t.Fatalf("cancel shutdown result = %+v, err = %v", shutdownResult, err)
+	}
+}
+
+func TestStaffWorldActivePage(t *testing.T) {
+	w, _, base := handlerTestWorld(t)
+	backend := &sanctionTestStore{craftStore: base}
+	w.store = backend
+	view, err := w.AccountSanctions(context.Background(), "player", 812)
+	if err != nil || backend.activeBefore != 812 || view.Active == nil || view.Account != "player" {
+		t.Fatal(view, err)
 	}
 }

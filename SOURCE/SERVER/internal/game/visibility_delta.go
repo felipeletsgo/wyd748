@@ -84,13 +84,7 @@ func visibilityBoundsDifference(a, b visibilityBounds) ([4]visibilityBounds, int
 }
 
 func (w *World) ensureAuxVisibilitySpatialIndexes() {
-	if len(w.groundItemCell) != len(w.groundItems) {
-		for _, item := range w.groundItems {
-			if _, indexed := w.groundItemCell[item.ID]; !indexed {
-				w.registerGroundItem(item)
-			}
-		}
-	}
+	w.repairGroundItemIndex()
 	if len(w.ghostShopCell) != len(w.ghostShops) {
 		for _, shop := range w.ghostShops {
 			if _, indexed := w.ghostShopCell[shop.ID]; !indexed {
@@ -106,7 +100,7 @@ func (w *World) applyMobVisibilityRegions(p *Player, regions [4]visibilityBounds
 		for cy := r.minY / spatialCellSize; cy <= r.maxY/spatialCellSize; cy++ {
 			for cx := r.minX / spatialCellSize; cx <= r.maxX/spatialCellSize; cx++ {
 				for _, m := range w.mobCells[uint32(cx)<<16|uint32(cy)] {
-					if m == nil || m.Dead || !r.contains(m.X, m.Y) {
+					if m == nil || (m.Dead && !m.pendingDefeat) || !r.contains(m.X, m.Y) {
 						continue
 					}
 					if entering {
@@ -198,7 +192,7 @@ func (w *World) applyGroundItemVisibilityRegions(p *Player, regions [4]visibilit
 						continue
 					}
 					if (!inView(p.X, p.Y, g.X, g.Y) || !w.groundItemVisibleToPlayer(p, g)) && p.hasVisible(g.ID) {
-						p.Session.Send(wire.RemoveItem(uint32(g.ID)))
+						p.Session.SendTransition(wire.RemoveItem(uint32(g.ID)))
 						p.hide(g.ID)
 					}
 				}

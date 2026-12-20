@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "../../application/ActionMessage.h"
 #include "FieldHelpControls.h"
 #include "../../application/NativeCostumeSlot.h"
 #include "WeatherPacket.h"
@@ -113,6 +114,8 @@ int TMFieldScene::OnMouseEventCompat(unsigned int dwFlags, unsigned int wParam, 
 	{
 		if (wParam & MK_CONTROL)
 			return 1;
+		if (m_pendingCast.target && (!m_pMouseOverHuman || m_pMouseOverHuman->m_dwID != m_pendingCast.target))
+			m_pendingCast = {};
 		m_pMyHuman->ClearSkillApproach();
 		m_pMyHuman->ClearGroundMoveTarget();
 		// Item and actor hover are independent. Let a plain right click reach
@@ -136,6 +139,7 @@ int TMFieldScene::OnMouseEventCompat(unsigned int dwFlags, unsigned int wParam, 
 	if (dwFlags != 513 || (wParam & 4))
 		return 0;
 
+	m_pendingCast = {};
 	m_pMyHuman->ClearSkillApproach();
 	// Native clicks first resolve a combat or merchant target.  Only an empty
 	// field click becomes a route, keeping NPC shops and attacks reachable.
@@ -477,10 +481,11 @@ int TMFieldScene::MouseClick_NPC(int nX, int nY, WydVECTOR3 vec, unsigned int dw
 		// the TargetID of the 0x2BD purchase.
 		if (m_pHellgateStore)
 		{
-			m_dwHellStoreID = pOver->m_dwID;
-			SetVisibleHellGateStore(m_pHellgateStore->IsVisible() == 0);
+			const bool opening = m_pHellgateStore->IsVisible() == 0;
+			m_dwHellStoreID = opening ? pOver->m_dwID : 0;
+			SetVisibleHellGateStore(opening ? 1 : 0);
 			if (m_pGridHellStore)
-				m_pGridHellStore->m_dwMerchantID = pOver->m_dwID;
+				m_pGridHellStore->m_dwMerchantID = opening ? pOver->m_dwID : 0;
 			m_dwNPCClickTime = dwServerTime;
 		}
 		return 1;
@@ -490,23 +495,9 @@ int TMFieldScene::MouseClick_NPC(int nX, int nY, WydVECTOR3 vec, unsigned int dw
 	{
 		if (m_pShopPanel && m_pGridShop && !m_pShopPanel->IsVisible())
 		{
-			if (pOver->m_sHeadIndex == 58 && pOver->m_sHelmIndex == 1110)
-				m_nIsMP = 1;
-			else if (pOver->m_sHeadIndex == 59 && pOver->m_sHelmIndex == 1257)
-				m_nIsMP = 2;
-
-			if (pOver->m_sHeadIndex != 59 || pOver->m_sHelmIndex != 1260)
-				m_nIsMP = 0;
-
-			MSG_REQShopList stReqShopList{};
-
-			stReqShopList.Header.Type = MSG_REQShopList_Opcode;
-			stReqShopList.Header.ID = m_pMyHuman->m_dwID;
-			stReqShopList.TargetID = pOver->m_dwID;
-
 			m_pGridShop->m_dwMerchantID = pOver->m_dwID;
 
-			SendPacket({reinterpret_cast<MSG_STANDARD*>(&stReqShopList)->Type, reinterpret_cast<char*>(&stReqShopList), sizeof(stReqShopList)});
+			RequestMerchantList(static_cast<unsigned short>(pOver->m_dwID));
 
 			m_dwNPCClickTime = dwServerTime;
 			m_sShopTarget = pOver->m_dwID;
@@ -598,7 +589,7 @@ int TMFieldScene::MouseClick_NPC(int nX, int nY, WydVECTOR3 vec, unsigned int dw
 
 	if (m_pMessageBox && !m_pMessageBox->IsVisible())
 	{
-		m_pMessageBox->SetMessage(g_pMessageStringTable[437], pOver->m_sHeadIndex, 0);
+		m_pMessageBox->SetMessage(action_message::Text(g_pMessageStringTable, action_message::Key::ContinueInteraction), pOver->m_sHeadIndex, 0);
 		m_pMessageBox->m_dwArg = pOver->m_dwID;
 		m_pMessageBox->m_npcTarget = pOver->m_dwID;
 		m_pMessageBox->SetVisible(1);
@@ -635,6 +626,7 @@ void TMFieldScene::MouseMove(int nX, int nY)
 
 void TMFieldScene::OnESC()
 {
+	m_pendingCast = {};
 	if (m_pInputGoldPanel && m_pInputGoldPanel->IsVisible())
 	{
 		SetInVisibleInputCoin();
@@ -1204,6 +1196,13 @@ int TMFieldScene::SelectShortSkill(int slot)
 		}
 	}
 
+	RefreshSelectedSkillDamage();
+	return 1;
+}
+
+void TMFieldScene::RefreshSelectedSkillDamage()
+{
+	if (!g_pObjectManager) return;
 	// FUN_004528c5 writes the selected skill damage into the compact HUD cell
 	// and into Character text 0x450 (TMT_CI_ATRT) with the same text and color.
 	auto pCharSkillDam = m_pControlContainer
@@ -1245,7 +1244,6 @@ int TMFieldScene::SelectShortSkill(int slot)
 		setSkillDamage("0", 0);
 	}
 
-	return 1;
 }
 
 int TMFieldScene::OnKeyVisibleSkill(char iCharCode, int lParam)

@@ -1,27 +1,32 @@
 path	family	format	native	client	runtime	reference_kr	server	gaps
-%s%02d%02d.msh	(root)	yes	FUN_004bead1	TMSkinMesh.cpp	1566	326		
-%s%02d%02d.wyt	(root)	yes	FUN_004bead1	TMSkinMesh.cpp	168	76		
-%s%04d.ani	(root)	yes	FUN_004b00e4	MeshManager.cpp	801	5		
-%s.bin	(root)	yes	FUN_0049e1e3	TMScene.cpp	77	14		
-%s.bon	(root)	yes	FUN_004b00e4	MeshManager.cpp	82	1		
+%s%02d%02d.msh	(root)	yes	FUN_004bead1	TMSkinMesh.cpp	1597	296		
+%s%02d%02d.wyt	(root)	yes	FUN_004bead1	TMSkinMesh.cpp	210	34		
+%s%04d.ani	(root)	yes	FUN_004b00e4	MeshManager.cpp	804	5		
+%s.bin	(root)	yes	FUN_0049e1e3	TMScene.cpp	39	45		
+%s.bon	(root)	yes	FUN_004b00e4	MeshManager.cpp	83	1		
+.frames.csv	(root)		-	PerfTrace.cpp	0	0		TM
 anisound4.txt	(root)		FUN_004b2340	ObjectManager.cpp	1			
-attributemap.dat	(root)		FUN_00557943	Basedef.cpp	0	0		M
+attributemap.dat	(root)		FUN_00557943	Basedef.cpp	0	0	SOURCE/SERVER/data/world/maps/AttributeMap.dat	MS
+b%02d%02d%04d.bmp	(root)	yes	-	TMFieldSceneSocial.cpp	0	0		TM
 blockip.txt	(root)		FUN_005586b5	-	0	0		NM
+capture0000.jpg	(root)		-	ScreenshotJpeg.cpp	0	0		TM
 cdata.bin	(root)		FUN_00532390	TMGround.cpp	1			
+clientsettings.txt	(root)		-	ClientSettings.h	1			T
 config.bin	(root)		-	TMPaths.h	0	1		TM
 config.txt	(root)		FUN_0055bc0a	NewApp.cpp	1			
-curse.bin	(root)		FUN_004b229e	-	1			N
+curse.bin	(root)		FUN_004b229e	-	0	1		NM
+defaults/clientsettings.txt	defaults		-	ClientSettings.h	1			T
 effect/%s.wys	effect	yes	-	TMPaths.h	413	130		T
 effect/%s.wyt	effect	yes	FUN_004bc7c7	-	0	0		NM
 effect/effecttexturelist.bin	effect		-	TMPaths.h	1			T
 effect/effecttexturelist.txt	effect		FUN_004b8c72	-	as .bin			N
-env/attributemap.dat	env		FUN_00557943	Basedef.cpp	1			
-env/character.dat	env		FUN_0049f0e7 FUN_004a8f14	TMSelectCharScene.cpp TMSelectServerScene.cpp	1			
-env/character.trn	env		FUN_0049f0e7 FUN_004a8f14	TMSelectCharScene.cpp TMSelectServerScene.cpp	1			
+env/attributemap.dat	env		FUN_00557943	Basedef.cpp	1		SOURCE/SERVER/data/world/maps/AttributeMap.dat	S
+env/character.dat	env		FUN_0049f0e7 FUN_004a8f14	TMSelectCharScene.cpp	1			
+env/character.trn	env		FUN_0049f0e7 FUN_004a8f14	TMSelectCharScene.cpp	1			
 env/envtexturelist3.bin	env		-	TMPaths.h	1			T
 env/envtexturelist3.txt	env		FUN_004b9ce5	-	as .bin			N
-env/field%02d%02d.dat	env	yes	FUN_00435b13 FUN_00499f0e FUN_0049add2	TMFieldSceneUI.cpp TMSceneGround.cpp	96	23		
-env/field%02d%02d.trn	env	yes	FUN_00435b13 FUN_00499f0e FUN_0049add2	TMFieldSceneUI.cpp TMSceneGround.cpp	96	27		
+env/field%02d%02d.dat	env	yes	FUN_00435b13 FUN_00499f0e FUN_0049add2	TMFieldSceneUI.cpp TMGroundAttach.cpp TMSceneGround.cpp	119	0		
+env/field%02d%02d.trn	env	yes	FUN_00435b13 FUN_00499f0e FUN_0049add2	TMFieldSceneUI.cpp TMGroundAttach.cpp TMSceneGround.cpp	123	0		
 env/field0813.dat	env		FUN_004a8f14	-	1			N
 env/field0813.trn	env		FUN_004a8f14	-	1			N
 env/field1616.dat	env		-	TMSelectServerScene.cpp	1			T
@@ -30,26 +35,29 @@ env/field1817.dat	env		FUN_00432181	-	1			N
 env/field1817.trn	env		FUN_00432181	-	1			N
 env/field2723.dat	env		FUN_004a8f14	-	1			N
 env/field2723.trn	env		FUN_004a8f14	-	1			N
-env/field2922.dat	env		FUN_004a8f14	TMSelectServerScene.cpp	1			
-env/field2922.trn	env		FUN_004a8f14	TMSelectServerScene.cpp	1			
-env/heightmap.dat	env		-	Basedef.cpp	1			T
+env/field2922.dat	env		FUN_004a8f14	-	1			N
+env/field2922.trn	env		FUN_004a8f14	-	1			N
+env/heightmap.dat	env		-	Basedef.cpp	1		SOURCE/SERVER/data/world/maps/HeightMap.dat	TS
+env/lighting.txt	env		-	LightingProfile.h	1			T
 env/object/mask.txt	env		005c4974	-	0	0		NM
-extraitem.bin	(root)		FUN_0054fa27 FUN_005547e4	-	1			N
+extraitem.bin	(root)		FUN_0054fa27 FUN_005547e4	-	0	1		NM
 extraitem.csv	(root)		FUN_0055474f	-	0	0		NM
 font.txt	(root)		FUN_0042ced1	TMPaths.h	0	0		M
 gameroomip.txt	(root)		FUN_005584df	-	0	0		NM
-guilds.txt	(root)		FUN_00433d61 FUN_00557593	-	0	0	wydgo748/data/Guilds.txt	NMS
+guilds.txt	(root)		FUN_00433d61 FUN_00557593	TMFieldSceneUI.cpp TMSelectCharSceneInput.cpp	1			
 inititem.bin	(root)		005c4960 FUN_00556cc7	-	1			N
 inititem.csv	(root)		FUN_00556fa8	-	0	0		NM
-itemhelp.dat	(root)		FUN_0055bc0a	TMPaths.h	1			
-itemlist.bin	(root)		FUN_0054f7b6 FUN_0054fa27	Basedef.cpp	1		wydgo748/data/itemlist.csv	S
-itemlist.csv	(root)		FUN_0055474f	-	0	0	wydgo748/data/itemlist.csv	NMS
-itemname.bin	(root)		FUN_004b1d64	TMPaths.h	1		wydgo748/data/Itemname.csv	S
+itemhelp.dat	(root)		FUN_0055bc0a	ClientLanguage.h TMPaths.h	1			
+itemlist.bin	(root)		FUN_0054f7b6 FUN_0054fa27	Basedef.cpp ClientLanguage.h	1		SOURCE/SERVER/data/catalog/itemlist.csv	S
+itemlist.csv	(root)		FUN_0055474f	-	0	0	SOURCE/SERVER/data/catalog/itemlist.csv	NMS
+itemlistwide.csv	(root)		-	Basedef.cpp	1			T
+itemname.bin	(root)		FUN_004b1d64	ClientLanguage.h TMPaths.h	1		SOURCE/SERVER/data/catalog/Itemname.csv	S
 itemprice.bin	(root)		FUN_0054b14a	TMPaths.h	0	1		M
-lang.txt	(root)		-	Basedef.cpp	0	0		TM
-mesh/%s.wys	mesh	yes	-	TMPaths.h	1960	468		T
+lang.txt	(root)		-	ClientLanguage.h	1			T
+mesh/%s.wys	mesh	yes	-	TMPaths.h	2405	27		T
 mesh/%s.wyt	mesh	yes	FUN_004bc7c7	-	0	1		NM
 mesh/blackpolice.wys	mesh		013c2a40 013c2a48 013c2a50 013c2a58 013c2a60 013c2a68	CostumeTable.generated.h FallbackCostumeTable.h	1			
+mesh/bluerudol.wys	mesh		-	CostumeTable.generated.h	1			T
 mesh/bluerudol.wyt	mesh		-	FallbackCostumeTable.h	0	0		TM
 mesh/bm010102.wyt	mesh		FUN_004bead1	TMSkinMesh.cpp	0	0		M
 mesh/boneani4.txt	mesh		FUN_004b00e4	TMPaths.h	1			
@@ -65,7 +73,7 @@ mesh/ch0101103.msh	mesh		013c2b94 013c2bc4 013c3cd4 013c3d04	CostumeTable.genera
 mesh/ch0101103.wys	mesh		013c2b90 013c2b98 013c2ba0 013c2ba8 013c2bb0 013c2bb8	CostumeTable.generated.h FallbackCostumeTable.h	1			
 mesh/ch0101104.msh	mesh		013c2c54	CostumeTable.generated.h FallbackCostumeTable.h	1			
 mesh/ch0101104.wys	mesh		013c2c50 013c2c58 013c2c60 013c2c68 013c2c70 013c2c78	CostumeTable.generated.h FallbackCostumeTable.h	1			
-mesh/ch0101105.msh	mesh		-	FallbackCostumeTable.h	1			T
+mesh/ch0101105.msh	mesh		-	CostumeTable.generated.h FallbackCostumeTable.h	1			T
 mesh/ch0101105.wys	mesh		013c2cb8 013c2cc0 013c2cc8 013c2cd0 013c2cd8	CostumeTable.generated.h FallbackCostumeTable.h	1			
 mesh/ch0101106.msh	mesh		013c2c84	CostumeTable.generated.h FallbackCostumeTable.h	1			
 mesh/ch0101106.wys	mesh		013c2c80 013c2c88 013c2c90 013c2c98 013c2ca0 013c2ca8	CostumeTable.generated.h FallbackCostumeTable.h	1			
@@ -83,7 +91,7 @@ mesh/ch0101112.msh	mesh		013c2dd4	CostumeTable.generated.h FallbackCostumeTable.
 mesh/ch0101112.wys	mesh		013c2dd0 013c2dd8 013c2de0 013c2de8 013c2df0 013c2df8	CostumeTable.generated.h FallbackCostumeTable.h	1			
 mesh/ch0101113.msh	mesh		013c2e04	CostumeTable.generated.h FallbackCostumeTable.h	1			
 mesh/ch0101113.wys	mesh		013c2e00 013c2e08 013c2e10 013c2e18 013c2e20 013c2e28	CostumeTable.generated.h FallbackCostumeTable.h	1			
-mesh/ch0101114.msh	mesh		-	FallbackCostumeTable.h	1			T
+mesh/ch0101114.msh	mesh		-	CostumeTable.generated.h FallbackCostumeTable.h	1			T
 mesh/ch0101114.wys	mesh		013c2e38 013c2e40 013c2e48 013c2e50 013c2e58	CostumeTable.generated.h FallbackCostumeTable.h	1			
 mesh/ch0101115.msh	mesh		013c2e94	CostumeTable.generated.h FallbackCostumeTable.h TMSkinMeshCostumes.cpp	1			
 mesh/ch0101115.wys	mesh		013c2e90 013c2e98 013c2ea0 013c2ea8 013c2eb0 013c2eb8	CostumeTable.generated.h FallbackCostumeTable.h TMSkinMeshCostumes.cpp	1			
@@ -114,27 +122,27 @@ mesh/ch0101127.wys	mesh		-	FallbackCostumeTable.h	0	0		TM
 mesh/ch0101128.msh	mesh		-	FallbackCostumeTable.h	0	0		TM
 mesh/ch0101128.wys	mesh		-	FallbackCostumeTable.h	0	0		TM
 mesh/ch0101129.msh	mesh		-	FallbackCostumeTable.h	0	1		TM
-mesh/ch0101129.wys	mesh		-	FallbackCostumeTable.h	0	1		TM
+mesh/ch0101129.wys	mesh		-	FallbackCostumeTable.h	1			T
 mesh/ch0101130.msh	mesh		-	FallbackCostumeTable.h	0	1		TM
-mesh/ch0101130.wys	mesh		-	FallbackCostumeTable.h	0	1		TM
+mesh/ch0101130.wys	mesh		-	FallbackCostumeTable.h	1			T
 mesh/ch0101131.msh	mesh		-	FallbackCostumeTable.h	0	1		TM
-mesh/ch0101131.wys	mesh		-	FallbackCostumeTable.h	0	1		TM
+mesh/ch0101131.wys	mesh		-	FallbackCostumeTable.h	1			T
 mesh/ch0101132.msh	mesh		-	FallbackCostumeTable.h	0	1		TM
-mesh/ch0101132.wys	mesh		-	FallbackCostumeTable.h	0	1		TM
+mesh/ch0101132.wys	mesh		-	FallbackCostumeTable.h	1			T
 mesh/ch0101133.msh	mesh		-	FallbackCostumeTable.h	0	1		TM
-mesh/ch0101133.wys	mesh		-	FallbackCostumeTable.h	0	1		TM
+mesh/ch0101133.wys	mesh		-	FallbackCostumeTable.h	1			T
 mesh/ch0101138.msh	mesh		013c4244	CostumeTable.generated.h FallbackCostumeTable.h	1			
 mesh/ch0101138.wys	mesh		013c4240 013c4248 013c4250 013c4258 013c4260 013c4268	CostumeTable.generated.h FallbackCostumeTable.h	1			
 mesh/ch0101139.msh	mesh		013c42a4	CostumeTable.generated.h FallbackCostumeTable.h	1			
 mesh/ch0101139.wys	mesh		013c42a0 013c42a8 013c42b0 013c42b8 013c42c0 013c42c8	CostumeTable.generated.h FallbackCostumeTable.h	1			
 mesh/ch0101140.msh	mesh		-	FallbackCostumeTable.h	0	1		TM
-mesh/ch0101140.wys	mesh		-	FallbackCostumeTable.h	0	1		TM
+mesh/ch0101140.wys	mesh		-	FallbackCostumeTable.h	1			T
 mesh/ch0101141.msh	mesh		013c44b4	CostumeTable.generated.h FallbackCostumeTable.h	1			
 mesh/ch0101141.wys	mesh		013c44b0 013c44b8 013c44c0 013c44c8 013c44d0 013c44d8	CostumeTable.generated.h FallbackCostumeTable.h	1			
 mesh/ch0101151.msh	mesh		-	FallbackCostumeTable.h	0	1		TM
-mesh/ch0101151.wys	mesh		-	FallbackCostumeTable.h	0	1		TM
+mesh/ch0101151.wys	mesh		-	FallbackCostumeTable.h	1			T
 mesh/ch0101152.msh	mesh		-	FallbackCostumeTable.h	0	1		TM
-mesh/ch0101152.wys	mesh		-	FallbackCostumeTable.h	0	1		TM
+mesh/ch0101152.wys	mesh		-	FallbackCostumeTable.h	1			T
 mesh/ch0101154.msh	mesh		013c44e4	CostumeTable.generated.h FallbackCostumeTable.h	1			
 mesh/ch0101154.wys	mesh		013c44e0 013c44e8 013c44f0 013c44f8 013c4500 013c4508	CostumeTable.generated.h FallbackCostumeTable.h	1			
 mesh/ch0101155.msh	mesh		013c4514	CostumeTable.generated.h FallbackCostumeTable.h	1			
@@ -144,15 +152,15 @@ mesh/ch0101156.wys	mesh		013c4540 013c4548 013c4550 013c4558 013c4560 013c4568	C
 mesh/ch0101157.msh	mesh		013c4574	CostumeTable.generated.h FallbackCostumeTable.h	1			
 mesh/ch0101157.wys	mesh		013c4570 013c4578 013c4580 013c4588 013c4590 013c4598	CostumeTable.generated.h FallbackCostumeTable.h	1			
 mesh/ch0101158.msh	mesh		-	FallbackCostumeTable.h	0	1		TM
-mesh/ch0101158.wys	mesh		-	FallbackCostumeTable.h	0	1		TM
+mesh/ch0101158.wys	mesh		-	FallbackCostumeTable.h	1			T
 mesh/ch0101159.msh	mesh		-	FallbackCostumeTable.h	0	1		TM
-mesh/ch0101159.wys	mesh		-	FallbackCostumeTable.h	0	1		TM
+mesh/ch0101159.wys	mesh		-	FallbackCostumeTable.h	1			T
 mesh/ch0101160.msh	mesh		-	FallbackCostumeTable.h	0	1		TM
-mesh/ch0101160.wys	mesh		-	FallbackCostumeTable.h	0	1		TM
+mesh/ch0101160.wys	mesh		-	FallbackCostumeTable.h	1			T
 mesh/ch0101161.msh	mesh		-	FallbackCostumeTable.h	0	1		TM
-mesh/ch0101161.wys	mesh		-	FallbackCostumeTable.h	0	1		TM
+mesh/ch0101161.wys	mesh		-	FallbackCostumeTable.h	1			T
 mesh/ch0101162.msh	mesh		-	FallbackCostumeTable.h	0	1		TM
-mesh/ch0101162.wys	mesh		-	FallbackCostumeTable.h	0	1		TM
+mesh/ch0101162.wys	mesh		-	FallbackCostumeTable.h	1			T
 mesh/ch0101163.msh	mesh		013c4694	CostumeTable.generated.h FallbackCostumeTable.h	1			
 mesh/ch0101163.wys	mesh		013c4690 013c4698 013c46a0 013c46a8 013c46b0 013c46b8	CostumeTable.generated.h FallbackCostumeTable.h	1			
 mesh/ch0101164.msh	mesh		013c46c4 013c4d84	CostumeTable.generated.h FallbackCostumeTable.h	1			
@@ -160,29 +168,29 @@ mesh/ch0101164.wys	mesh		013c46c0 013c46c8 013c46d0 013c46d8 013c46e0 013c46e8	C
 mesh/ch0101165.msh	mesh		013c46f4	CostumeTable.generated.h	1			
 mesh/ch0101165.wys	mesh		013c46f0 013c46f8 013c4700 013c4708 013c4710 013c4718	CostumeTable.generated.h	1			
 mesh/ch0101166.msh	mesh		-	FallbackCostumeTable.h	0	1		TM
-mesh/ch0101166.wys	mesh		-	FallbackCostumeTable.h	0	1		TM
+mesh/ch0101166.wys	mesh		-	FallbackCostumeTable.h	1			T
 mesh/ch0101167.msh	mesh		-	FallbackCostumeTable.h	0	0		TM
 mesh/ch0101167.wys	mesh		-	FallbackCostumeTable.h	0	0		TM
 mesh/ch0101168.msh	mesh		-	FallbackCostumeTable.h	0	0		TM
 mesh/ch0101168.wys	mesh		-	FallbackCostumeTable.h	0	0		TM
 mesh/ch0101169.msh	mesh		-	FallbackCostumeTable.h	0	1		TM
-mesh/ch0101169.wys	mesh		-	FallbackCostumeTable.h	0	1		TM
+mesh/ch0101169.wys	mesh		-	FallbackCostumeTable.h	1			T
 mesh/ch0101170.msh	mesh		013c4814	CostumeTable.generated.h FallbackCostumeTable.h	1			
-mesh/ch0101170.wys	mesh		-	FallbackCostumeTable.h	0	1		TM
+mesh/ch0101170.wys	mesh		-	FallbackCostumeTable.h	1			T
 mesh/ch0101171.msh	mesh		-	FallbackCostumeTable.h	0	0		TM
 mesh/ch0101171.wys	mesh		013c4810 013c4818 013c4820 013c4828 013c4830 013c4838	CostumeTable.generated.h FallbackCostumeTable.h	1			
 mesh/ch0101172.msh	mesh		013c4874	CostumeTable.generated.h FallbackCostumeTable.h	1			
-mesh/ch0101172.wys	mesh		-	FallbackCostumeTable.h	0	1		TM
+mesh/ch0101172.wys	mesh		-	FallbackCostumeTable.h	1			T
 mesh/ch0101173.msh	mesh		-	FallbackCostumeTable.h	0	0		TM
 mesh/ch0101173.wys	mesh		013c4870 013c4878 013c4880 013c4888 013c4890 013c4898	CostumeTable.generated.h FallbackCostumeTable.h	1			
 mesh/ch0101174.msh	mesh		013c48a4	CostumeTable.generated.h FallbackCostumeTable.h	1			
 mesh/ch0101174.wys	mesh		013c48a0 013c48a8 013c48b0 013c48b8 013c48c0 013c48c8	CostumeTable.generated.h FallbackCostumeTable.h	1			
 mesh/ch0101175.msh	mesh		-	FallbackCostumeTable.h	0	1		TM
-mesh/ch0101175.wys	mesh		-	FallbackCostumeTable.h	0	1		TM
+mesh/ch0101175.wys	mesh		-	FallbackCostumeTable.h	1			T
 mesh/ch0101176.msh	mesh		-	FallbackCostumeTable.h	0	1		TM
-mesh/ch0101176.wys	mesh		-	FallbackCostumeTable.h	0	1		TM
+mesh/ch0101176.wys	mesh		-	FallbackCostumeTable.h	1			T
 mesh/ch0101177.msh	mesh		-	FallbackCostumeTable.h	0	1		TM
-mesh/ch0101177.wys	mesh		-	FallbackCostumeTable.h	0	1		TM
+mesh/ch0101177.wys	mesh		-	FallbackCostumeTable.h	1			T
 mesh/ch0101178.msh	mesh		013c4964	CostumeTable.generated.h FallbackCostumeTable.h	1			
 mesh/ch0101178.wys	mesh		013c4960 013c4968 013c4970 013c4978 013c4980 013c4988	CostumeTable.generated.h FallbackCostumeTable.h	1			
 mesh/ch0101179.msh	mesh		013c4994	CostumeTable.generated.h FallbackCostumeTable.h	1			
@@ -192,13 +200,13 @@ mesh/ch0101180.wys	mesh		013c49c0 013c49c8 013c49d0 013c49d8 013c49e0 013c49e8	C
 mesh/ch0101181.msh	mesh		013c49f4	CostumeTable.generated.h FallbackCostumeTable.h	1			
 mesh/ch0101181.wys	mesh		013c49f0 013c49f8 013c4a00 013c4a08 013c4a10 013c4a18	CostumeTable.generated.h FallbackCostumeTable.h	1			
 mesh/ch0101182.msh	mesh		-	FallbackCostumeTable.h	0	0		TM
-mesh/ch0101182.wys	mesh		-	FallbackCostumeTable.h	0	1		TM
+mesh/ch0101182.wys	mesh		-	FallbackCostumeTable.h	1			T
 mesh/ch0101183.msh	mesh		-	FallbackCostumeTable.h	0	0		TM
-mesh/ch0101183.wys	mesh		-	FallbackCostumeTable.h	0	1		TM
+mesh/ch0101183.wys	mesh		-	FallbackCostumeTable.h	1			T
 mesh/ch0101184.msh	mesh		-	FallbackCostumeTable.h	0	0		TM
-mesh/ch0101184.wys	mesh		-	FallbackCostumeTable.h	0	1		TM
+mesh/ch0101184.wys	mesh		-	FallbackCostumeTable.h	1			T
 mesh/ch0101185.msh	mesh		-	FallbackCostumeTable.h	0	0		TM
-mesh/ch0101185.wys	mesh		-	FallbackCostumeTable.h	0	1		TM
+mesh/ch0101185.wys	mesh		-	FallbackCostumeTable.h	1			T
 mesh/ch0101186.msh	mesh		-	FallbackCostumeTable.h	0	0		TM
 mesh/ch0101186.wys	mesh		-	FallbackCostumeTable.h	0	0		TM
 mesh/ch0101187.msh	mesh		013c4b14	CostumeTable.generated.h FallbackCostumeTable.h	1			
@@ -212,9 +220,9 @@ mesh/ch0101191.wys	mesh		-	FallbackCostumeTable.h	0	0		TM
 mesh/ch0101193.msh	mesh		-	FallbackCostumeTable.h	0	0		TM
 mesh/ch0101193.wys	mesh		-	FallbackCostumeTable.h	0	0		TM
 mesh/ch0101194.msh	mesh		-	FallbackCostumeTable.h	0	1		TM
-mesh/ch0101194.wys	mesh		-	FallbackCostumeTable.h	0	1		TM
+mesh/ch0101194.wys	mesh		-	FallbackCostumeTable.h	1			T
 mesh/ch0101195.msh	mesh		-	FallbackCostumeTable.h	0	1		TM
-mesh/ch0101195.wys	mesh		-	FallbackCostumeTable.h	0	1		TM
+mesh/ch0101195.wys	mesh		-	FallbackCostumeTable.h	1			T
 mesh/ch0101196.msh	mesh		013c4cc4	CostumeTable.generated.h FallbackCostumeTable.h	1			
 mesh/ch0101196.wys	mesh		013c4cc0 013c4cc8 013c4cd0 013c4cd8 013c4ce0 013c4ce8	CostumeTable.generated.h FallbackCostumeTable.h	1			
 mesh/ch0101197.msh	mesh		013c4cf4	CostumeTable.generated.h FallbackCostumeTable.h	1			
@@ -222,7 +230,7 @@ mesh/ch0101197.wys	mesh		013c4cf0 013c4cf8 013c4d00 013c4d08 013c4d10 013c4d18	C
 mesh/ch0101198.msh	mesh		-	FallbackCostumeTable.h	0	0		TM
 mesh/ch0101198.wys	mesh		-	FallbackCostumeTable.h	0	0		TM
 mesh/ch0101199.msh	mesh		-	FallbackCostumeTable.h	0	0		TM
-mesh/ch0101199.wys	mesh		-	FallbackCostumeTable.h	0	1		TM
+mesh/ch0101199.wys	mesh		-	FallbackCostumeTable.h	1			T
 mesh/ch0101200.msh	mesh		-	FallbackCostumeTable.h	0	0		TM
 mesh/ch0101200.wys	mesh		013c4d80 013c4d88 013c4d90 013c4d98 013c4da0 013c4da8	CostumeTable.generated.h FallbackCostumeTable.h	1			
 mesh/ch0101201.msh	mesh		-	FallbackCostumeTable.h	0	0		TM
@@ -349,7 +357,8 @@ mesh/ch0101302.wys	mesh		013c60a0 013c60a8 013c60b0 013c60b8 013c60c0 013c60c8	C
 mesh/ch010137.wyt	mesh		FUN_004bead1	TMSkinMesh.cpp	0	0		M
 mesh/ch010138.wyt	mesh		FUN_004bead1	TMSkinMesh.cpp	0	0		M
 mesh/ch010189.msh	mesh		013c2aa4	CostumeTable.generated.h FallbackCostumeTable.h	1			
-mesh/ch010195.msh	mesh		-	TMSkinMeshCostumes.cpp	0	1		TM
+mesh/ch010195.msh	mesh		-	CostumeTable.generated.h TMSkinMeshCostumes.cpp	1			T
+mesh/ch010195.wys	mesh		-	CostumeTable.generated.h	1			T
 mesh/ch010195.wyt	mesh		-	TMSkinMeshCostumes.cpp	0	0		TM
 mesh/ch010199.msh	mesh		013c2b04	CostumeTable.generated.h FallbackCostumeTable.h	1			
 mesh/ch010199.wys	mesh		013c2b00 013c2b08 013c2b10 013c2b18 013c2b20 013c2b28	CostumeTable.generated.h FallbackCostumeTable.h	1			
@@ -520,7 +529,7 @@ mesh/ch0102300.msh	mesh		013c604c	CostumeTable.generated.h	1
 mesh/ch0102301.msh	mesh		013c607c	CostumeTable.generated.h	1			
 mesh/ch0102302.msh	mesh		013c60ac	CostumeTable.generated.h	1			
 mesh/ch010289.msh	mesh		013c2aac	CostumeTable.generated.h FallbackCostumeTable.h	1			
-mesh/ch010295.msh	mesh		-	TMSkinMeshCostumes.cpp	0	1		TM
+mesh/ch010295.msh	mesh		-	CostumeTable.generated.h TMSkinMeshCostumes.cpp	1			T
 mesh/ch010299.msh	mesh		013c2b0c	CostumeTable.generated.h FallbackCostumeTable.h	1			
 mesh/ch0103100.msh	mesh		013c2b44	CostumeTable.generated.h FallbackCostumeTable.h	1			
 mesh/ch0103101.msh	mesh		013c2b74	CostumeTable.generated.h FallbackCostumeTable.h	1			
@@ -685,7 +694,7 @@ mesh/ch0103300.msh	mesh		013c6054	CostumeTable.generated.h	1
 mesh/ch0103301.msh	mesh		013c6084	CostumeTable.generated.h	1			
 mesh/ch0103302.msh	mesh		013c60b4	CostumeTable.generated.h	1			
 mesh/ch010389.msh	mesh		013c2ab4	CostumeTable.generated.h FallbackCostumeTable.h	1			
-mesh/ch010395.msh	mesh		-	TMSkinMeshCostumes.cpp	0	1		TM
+mesh/ch010395.msh	mesh		-	CostumeTable.generated.h TMSkinMeshCostumes.cpp	1			T
 mesh/ch010399.msh	mesh		013c2b14	CostumeTable.generated.h FallbackCostumeTable.h	1			
 mesh/ch0104100.msh	mesh		013c2b4c	CostumeTable.generated.h FallbackCostumeTable.h	1			
 mesh/ch0104101.msh	mesh		013c2b7c	CostumeTable.generated.h FallbackCostumeTable.h	1			
@@ -851,7 +860,7 @@ mesh/ch0104300.msh	mesh		013c605c	CostumeTable.generated.h	1
 mesh/ch0104301.msh	mesh		013c608c	CostumeTable.generated.h	1			
 mesh/ch0104302.msh	mesh		013c60bc	CostumeTable.generated.h	1			
 mesh/ch010489.msh	mesh		013c2abc	CostumeTable.generated.h FallbackCostumeTable.h	1			
-mesh/ch010495.msh	mesh		-	TMSkinMeshCostumes.cpp	0	1		TM
+mesh/ch010495.msh	mesh		-	CostumeTable.generated.h TMSkinMeshCostumes.cpp	1			T
 mesh/ch010499.msh	mesh		013c2b1c	CostumeTable.generated.h FallbackCostumeTable.h	1			
 mesh/ch0105100.msh	mesh		013c2b54	CostumeTable.generated.h FallbackCostumeTable.h	1			
 mesh/ch0105101.msh	mesh		013c2b84	CostumeTable.generated.h FallbackCostumeTable.h	1			
@@ -1016,7 +1025,7 @@ mesh/ch0105300.msh	mesh		013c6064	CostumeTable.generated.h	1
 mesh/ch0105301.msh	mesh		013c6094	CostumeTable.generated.h	1			
 mesh/ch0105302.msh	mesh		013c60c4	CostumeTable.generated.h	1			
 mesh/ch010589.msh	mesh		013c2ac4	CostumeTable.generated.h FallbackCostumeTable.h	1			
-mesh/ch010595.msh	mesh		-	TMSkinMeshCostumes.cpp	0	1		TM
+mesh/ch010595.msh	mesh		-	CostumeTable.generated.h TMSkinMeshCostumes.cpp	1			T
 mesh/ch010599.msh	mesh		013c2b24	CostumeTable.generated.h FallbackCostumeTable.h	1			
 mesh/ch0106100.msh	mesh		013c2b5c	CostumeTable.generated.h FallbackCostumeTable.h	1			
 mesh/ch0106101.msh	mesh		013c2b8c	CostumeTable.generated.h FallbackCostumeTable.h	1			
@@ -1180,7 +1189,7 @@ mesh/ch0106300.msh	mesh		013c606c	CostumeTable.generated.h	1
 mesh/ch0106301.msh	mesh		013c609c	CostumeTable.generated.h	1			
 mesh/ch0106302.msh	mesh		013c60cc	CostumeTable.generated.h	1			
 mesh/ch010689.msh	mesh		013c2acc	CostumeTable.generated.h FallbackCostumeTable.h	1			
-mesh/ch010695.msh	mesh		-	TMSkinMeshCostumes.cpp	0	1		TM
+mesh/ch010695.msh	mesh		-	CostumeTable.generated.h TMSkinMeshCostumes.cpp	1			T
 mesh/ch010699.msh	mesh		013c2b2c	CostumeTable.generated.h FallbackCostumeTable.h	1			
 mesh/ch0201100.msh	mesh		013c3af4 013c3b54 013c3b84	CostumeTable.generated.h FallbackCostumeTable.h	1			
 mesh/ch0201100.wys	mesh		013c3af0 013c3af8 013c3b00 013c3b08 013c3b10 013c3b18	CostumeTable.generated.h FallbackCostumeTable.h	1			
@@ -1195,11 +1204,11 @@ mesh/ch0201108.wys	mesh		013c4210 013c4218 013c4220 013c4228 013c4230 013c4238	C
 mesh/ch0201109.msh	mesh		013c4274	CostumeTable.generated.h FallbackCostumeTable.h	1			
 mesh/ch0201109.wys	mesh		013c4270 013c4278 013c4280 013c4288 013c4290 013c4298	CostumeTable.generated.h FallbackCostumeTable.h	1			
 mesh/ch0201110.msh	mesh		-	FallbackCostumeTable.h	0	1		TM
-mesh/ch0201110.wys	mesh		-	FallbackCostumeTable.h	0	1		TM
+mesh/ch0201110.wys	mesh		-	FallbackCostumeTable.h	1			T
 mesh/ch0201111.msh	mesh		-	FallbackCostumeTable.h	0	1		TM
-mesh/ch0201111.wys	mesh		-	FallbackCostumeTable.h	0	1		TM
+mesh/ch0201111.wys	mesh		-	FallbackCostumeTable.h	1			T
 mesh/ch0201112.msh	mesh		-	FallbackCostumeTable.h	0	1		TM
-mesh/ch0201112.wys	mesh		-	FallbackCostumeTable.h	0	1		TM
+mesh/ch0201112.wys	mesh		-	FallbackCostumeTable.h	1			T
 mesh/ch0201113.msh	mesh		013c4364	CostumeTable.generated.h FallbackCostumeTable.h	1			
 mesh/ch0201113.wys	mesh		013c4360 013c4368 013c4370 013c4378 013c4380 013c4388	CostumeTable.generated.h FallbackCostumeTable.h	1			
 mesh/ch0201114.msh	mesh		013c4394	CostumeTable.generated.h FallbackCostumeTable.h	1			
@@ -1213,11 +1222,12 @@ mesh/ch020117.wyt	mesh		FUN_004bead1	TMSkinMesh.cpp TMSkinMeshCostumes.cpp	0	0		
 mesh/ch020161.msh	mesh		-	TMSkinMeshCostumes.cpp	1			T
 mesh/ch020161.wyt	mesh		-	TMSkinMeshCostumes.cpp	0	0		TM
 mesh/ch020189.msh	mesh		013c2ad4	CostumeTable.generated.h FallbackCostumeTable.h	1			
-mesh/ch020190.msh	mesh		-	TMSkinMeshCostumes.cpp	0	1		TM
-mesh/ch020194.msh	mesh		-	FallbackCostumeTable.h	0	1		TM
+mesh/ch020190.msh	mesh		-	TMSkinMeshCostumes.cpp	1			T
+mesh/ch020194.msh	mesh		-	CostumeTable.generated.h FallbackCostumeTable.h	1			T
 mesh/ch020195.msh	mesh		013c2a44 013c2a74 013c2e64	CostumeTable.generated.h FallbackCostumeTable.h	1			
-mesh/ch020196.msh	mesh		-	FallbackCostumeTable.h	0	1		TM
-mesh/ch020197.msh	mesh		-	TMSkinMeshCostumes.cpp	0	1		TM
+mesh/ch020196.msh	mesh		-	CostumeTable.generated.h FallbackCostumeTable.h	1			T
+mesh/ch020197.msh	mesh		-	CostumeTable.generated.h TMSkinMeshCostumes.cpp	1			T
+mesh/ch020197.wys	mesh		-	CostumeTable.generated.h	1			T
 mesh/ch020197.wyt	mesh		-	TMSkinMeshCostumes.cpp	0	0		TM
 mesh/ch0202100.msh	mesh		013c3afc 013c3b5c 013c3b8c	CostumeTable.generated.h FallbackCostumeTable.h	1			
 mesh/ch0202100.wys	mesh		013c3b50 013c3b58 013c3b60 013c3b68 013c3b70 013c3b78	CostumeTable.generated.h FallbackCostumeTable.h	1			
@@ -1247,11 +1257,12 @@ mesh/ch020217.msh	mesh		-	TMSkinMeshCostumes.cpp	1			T
 mesh/ch020261.msh	mesh		-	TMSkinMeshCostumes.cpp	1			T
 mesh/ch020261.wyt	mesh		-	TMSkinMeshCostumes.cpp	0	0		TM
 mesh/ch020289.msh	mesh		013c2adc	CostumeTable.generated.h FallbackCostumeTable.h	1			
-mesh/ch020290.msh	mesh		-	TMSkinMeshCostumes.cpp	0	1		TM
-mesh/ch020294.msh	mesh		-	FallbackCostumeTable.h	0	1		TM
+mesh/ch020290.msh	mesh		-	TMSkinMeshCostumes.cpp	1			T
+mesh/ch020294.msh	mesh		-	CostumeTable.generated.h FallbackCostumeTable.h	1			T
 mesh/ch020295.msh	mesh		013c2a4c 013c2a7c 013c2e6c	CostumeTable.generated.h FallbackCostumeTable.h	1			
-mesh/ch020296.msh	mesh		-	FallbackCostumeTable.h	0	1		TM
-mesh/ch020297.msh	mesh		-	TMSkinMeshCostumes.cpp	0	1		TM
+mesh/ch020296.msh	mesh		-	CostumeTable.generated.h FallbackCostumeTable.h	1			T
+mesh/ch020297.msh	mesh		-	CostumeTable.generated.h TMSkinMeshCostumes.cpp	1			T
+mesh/ch020297.wys	mesh		-	CostumeTable.generated.h	1			T
 mesh/ch020297.wyt	mesh		-	TMSkinMeshCostumes.cpp	0	0		TM
 mesh/ch0203100.msh	mesh		013c3b04 013c3b64 013c3b94	CostumeTable.generated.h FallbackCostumeTable.h	1			
 mesh/ch0203100.wys	mesh		013c3b80 013c3b88 013c3b90 013c3b98 013c3ba0 013c3ba8	CostumeTable.generated.h FallbackCostumeTable.h	1			
@@ -1283,11 +1294,12 @@ mesh/ch020317.wyt	mesh		-	TMSkinMeshCostumes.cpp	0	0		TM
 mesh/ch020357.msh	mesh		-	TMSkinMeshCostumes.cpp	1			T
 mesh/ch020357.wyt	mesh		-	TMSkinMeshCostumes.cpp	0	0		TM
 mesh/ch020389.msh	mesh		013c2ae4	CostumeTable.generated.h FallbackCostumeTable.h	1			
-mesh/ch020390.msh	mesh		-	TMSkinMeshCostumes.cpp	0	1		TM
-mesh/ch020394.msh	mesh		-	FallbackCostumeTable.h	0	1		TM
+mesh/ch020390.msh	mesh		-	TMSkinMeshCostumes.cpp	1			T
+mesh/ch020394.msh	mesh		-	CostumeTable.generated.h FallbackCostumeTable.h	1			T
 mesh/ch020395.msh	mesh		013c2a54 013c2a84 013c2e74	CostumeTable.generated.h FallbackCostumeTable.h	1			
-mesh/ch020396.msh	mesh		-	FallbackCostumeTable.h	0	1		TM
-mesh/ch020397.msh	mesh		-	TMSkinMeshCostumes.cpp	0	1		TM
+mesh/ch020396.msh	mesh		-	CostumeTable.generated.h FallbackCostumeTable.h	1			T
+mesh/ch020397.msh	mesh		-	CostumeTable.generated.h TMSkinMeshCostumes.cpp	1			T
+mesh/ch020397.wys	mesh		-	CostumeTable.generated.h	1			T
 mesh/ch020397.wyt	mesh		-	TMSkinMeshCostumes.cpp	0	0		TM
 mesh/ch0204100.msh	mesh		013c3b0c 013c3b6c 013c3b9c	CostumeTable.generated.h FallbackCostumeTable.h	1			
 mesh/ch0204101.msh	mesh		013c3bcc 013c3bfc 013c3c2c	CostumeTable.generated.h FallbackCostumeTable.h	1			
@@ -1315,11 +1327,12 @@ mesh/ch020417.wyt	mesh		-	TMSkinMeshCostumes.cpp	0	0		TM
 mesh/ch020457.msh	mesh		-	TMSkinMeshCostumes.cpp	1			T
 mesh/ch020457.wyt	mesh		-	TMSkinMeshCostumes.cpp	0	0		TM
 mesh/ch020489.msh	mesh		013c2aec	CostumeTable.generated.h FallbackCostumeTable.h	1			
-mesh/ch020490.msh	mesh		-	TMSkinMeshCostumes.cpp	0	1		TM
-mesh/ch020494.msh	mesh		-	FallbackCostumeTable.h	0	1		TM
+mesh/ch020490.msh	mesh		-	TMSkinMeshCostumes.cpp	1			T
+mesh/ch020494.msh	mesh		-	CostumeTable.generated.h FallbackCostumeTable.h	1			T
 mesh/ch020495.msh	mesh		013c2a5c 013c2a8c 013c2e7c	CostumeTable.generated.h FallbackCostumeTable.h	1			
-mesh/ch020496.msh	mesh		-	FallbackCostumeTable.h	0	1		TM
-mesh/ch020497.msh	mesh		-	TMSkinMeshCostumes.cpp	0	1		TM
+mesh/ch020496.msh	mesh		-	CostumeTable.generated.h FallbackCostumeTable.h	1			T
+mesh/ch020497.msh	mesh		-	CostumeTable.generated.h TMSkinMeshCostumes.cpp	1			T
+mesh/ch020497.wys	mesh		-	CostumeTable.generated.h	1			T
 mesh/ch020497.wyt	mesh		-	TMSkinMeshCostumes.cpp	0	0		TM
 mesh/ch0205100.msh	mesh		013c3b14 013c3b74 013c3ba4	CostumeTable.generated.h FallbackCostumeTable.h	1			
 mesh/ch0205101.msh	mesh		013c3bd4 013c3c04 013c3c34	CostumeTable.generated.h FallbackCostumeTable.h	1			
@@ -1347,11 +1360,12 @@ mesh/ch020517.wyt	mesh		-	TMSkinMeshCostumes.cpp	0	0		TM
 mesh/ch020557.msh	mesh		-	TMSkinMeshCostumes.cpp	1			T
 mesh/ch020557.wyt	mesh		-	TMSkinMeshCostumes.cpp	0	0		TM
 mesh/ch020589.msh	mesh		013c2af4	CostumeTable.generated.h FallbackCostumeTable.h	1			
-mesh/ch020590.msh	mesh		-	TMSkinMeshCostumes.cpp	0	1		TM
-mesh/ch020594.msh	mesh		-	FallbackCostumeTable.h	0	1		TM
+mesh/ch020590.msh	mesh		-	TMSkinMeshCostumes.cpp	1			T
+mesh/ch020594.msh	mesh		-	CostumeTable.generated.h FallbackCostumeTable.h	1			T
 mesh/ch020595.msh	mesh		013c2a64 013c2a94 013c2e84	CostumeTable.generated.h FallbackCostumeTable.h	1			
-mesh/ch020596.msh	mesh		-	FallbackCostumeTable.h	0	1		TM
-mesh/ch020597.msh	mesh		-	TMSkinMeshCostumes.cpp	0	1		TM
+mesh/ch020596.msh	mesh		-	CostumeTable.generated.h FallbackCostumeTable.h	1			T
+mesh/ch020597.msh	mesh		-	CostumeTable.generated.h TMSkinMeshCostumes.cpp	1			T
+mesh/ch020597.wys	mesh		-	CostumeTable.generated.h	1			T
 mesh/ch020597.wyt	mesh		-	TMSkinMeshCostumes.cpp	0	0		TM
 mesh/ch0206100.msh	mesh		013c3b1c 013c3b7c 013c3bac	CostumeTable.generated.h FallbackCostumeTable.h	1			
 mesh/ch0206101.msh	mesh		013c3bdc 013c3c0c 013c3c3c	CostumeTable.generated.h FallbackCostumeTable.h	1			
@@ -1379,11 +1393,12 @@ mesh/ch020617.wyt	mesh		-	TMSkinMeshCostumes.cpp	0	0		TM
 mesh/ch020657.msh	mesh		-	TMSkinMeshCostumes.cpp	1			T
 mesh/ch020657.wyt	mesh		-	TMSkinMeshCostumes.cpp	0	0		TM
 mesh/ch020689.msh	mesh		013c2afc	CostumeTable.generated.h FallbackCostumeTable.h	1			
-mesh/ch020690.msh	mesh		-	TMSkinMeshCostumes.cpp	0	1		TM
-mesh/ch020694.msh	mesh		-	FallbackCostumeTable.h	0	1		TM
+mesh/ch020690.msh	mesh		-	TMSkinMeshCostumes.cpp	1			T
+mesh/ch020694.msh	mesh		-	CostumeTable.generated.h FallbackCostumeTable.h	1			T
 mesh/ch020695.msh	mesh		013c2a6c 013c2a9c 013c2e8c	CostumeTable.generated.h FallbackCostumeTable.h	1			
-mesh/ch020696.msh	mesh		-	FallbackCostumeTable.h	0	1		TM
-mesh/ch020697.msh	mesh		-	TMSkinMeshCostumes.cpp	0	1		TM
+mesh/ch020696.msh	mesh		-	CostumeTable.generated.h FallbackCostumeTable.h	1			T
+mesh/ch020697.msh	mesh		-	CostumeTable.generated.h TMSkinMeshCostumes.cpp	1			T
+mesh/ch020697.wys	mesh		-	CostumeTable.generated.h	1			T
 mesh/ch020697.wyt	mesh		-	TMSkinMeshCostumes.cpp	0	0		TM
 mesh/deathcos.wys	mesh		013c2ad0 013c2ad8 013c2ae0 013c2ae8 013c2af0 013c2af8	CostumeTable.generated.h FallbackCostumeTable.h	1			
 mesh/deathcos2.wys	mesh		013c2aa0 013c2aa8 013c2ab0 013c2ab8 013c2ac0 013c2ac8	CostumeTable.generated.h FallbackCostumeTable.h	1			
@@ -1397,8 +1412,9 @@ mesh/lk010201.wyt	mesh		-	TMSkinMesh.cpp	0	0		TM
 mesh/lk010301.wyt	mesh		-	TMSkinMesh.cpp	0	0		TM
 mesh/meshlist.txt	mesh		FUN_004afbc6	TMPaths.h	1			
 mesh/meshtexturelist.bin	mesh		-	TMPaths.h	1			T
-mesh/meshtexturelist.txt	mesh		FUN_004b93c4	-	1			N
+mesh/meshtexturelist.txt	mesh		FUN_004b93c4	-	as .bin			N
 mesh/mi010105.wyt	mesh		FUN_004bead1	TMSkinMesh.cpp	0	0		M
+mesh/mt0101%d.wys	mesh	yes	-	ModelTextureDirectory.h	200	0		T
 mesh/mt0101170.wyt	mesh		FUN_004bead1	TMSkinMeshCostumes.cpp	0	0		M
 mesh/mt0101171.wyt	mesh		FUN_004bead1	TMSkinMeshCostumes.cpp	0	0		M
 mesh/mt0101172.wyt	mesh		FUN_004bead1	TMSkinMeshCostumes.cpp	0	0		M
@@ -1423,12 +1439,13 @@ mesh/mt0101190.wyt	mesh		FUN_004bead1	TMSkinMeshCostumes.cpp	0	0		M
 mesh/mt0101191.wyt	mesh		FUN_004bead1	TMSkinMeshCostumes.cpp	0	0		M
 mesh/mt0101192.wyt	mesh		FUN_004bead1	TMSkinMeshCostumes.cpp	0	0		M
 mesh/mt0101193.wyt	mesh		FUN_004bead1	TMSkinMeshCostumes.cpp	0	0		M
-mesh/mt0101194.wyt	mesh		FUN_004bead1	-	0	0		NM
+mesh/mt0101194.wyt	mesh		FUN_004bead1	TMSkinMeshCostumes.cpp	0	0		M
 mesh/mt0101195.wyt	mesh		FUN_004bead1	TMSkinMeshCostumes.cpp	0	0		M
 mesh/mt0101196.wyt	mesh		FUN_004bead1	TMSkinMeshCostumes.cpp	0	0		M
 mesh/mt0101197.wyt	mesh		FUN_004bead1	TMSkinMeshCostumes.cpp	0	0		M
 mesh/mt0101198.wyt	mesh		FUN_004bead1	TMSkinMeshCostumes.cpp	0	0		M
 mesh/mt0101199.wyt	mesh		FUN_004bead1	TMSkinMeshCostumes.cpp	0	0		M
+mesh/mt0101200.wys	mesh		-	ModelTextureDirectory.h	1			T
 mesh/mt0101200.wyt	mesh		FUN_004bead1	TMSkinMeshCostumes.cpp	0	0		M
 mesh/mt010124.msh	mesh		FUN_004bead1	TMSkinMesh.cpp	1			
 mesh/mt010124.wyt	mesh		FUN_004bead1	TMSkinMesh.cpp	0	0		M
@@ -1440,10 +1457,12 @@ mesh/mt010135.wyt	mesh		FUN_004bead1	TMSkinMesh.cpp	0	0		M
 mesh/mt010136.wyt	mesh		FUN_004bead1	TMSkinMesh.cpp	0	0		M
 mesh/mt010137.wyt	mesh		FUN_004bead1	TMSkinMesh.cpp	0	0		M
 mesh/newmt.msh	mesh		-	TMSkinMeshCostumes.cpp	0	1		TM
-mesh/newmtb000.wys	mesh		-	TMSkinMeshCostumes.cpp	0	1		TM
-mesh/newmtr000.wys	mesh		-	TMSkinMeshCostumes.cpp	0	1		TM
-mesh/newmtw000.wys	mesh		-	TMSkinMeshCostumes.cpp	0	1		TM
+mesh/newmtb000.wys	mesh		-	TMSkinMeshCostumes.cpp	1			T
+mesh/newmtr000.wys	mesh		-	TMSkinMeshCostumes.cpp	1			T
+mesh/newmtw000.wys	mesh		-	TMSkinMeshCostumes.cpp	1			T
+mesh/purplerudol.wys	mesh		-	CostumeTable.generated.h	1			T
 mesh/purplerudol.wyt	mesh		-	FallbackCostumeTable.h	0	0		TM
+mesh/redsanta.wys	mesh		-	CostumeTable.generated.h	1			T
 mesh/redsanta.wyt	mesh		-	FallbackCostumeTable.h	0	0		TM
 mesh/spidercos.wyt	mesh		-	TMSkinMeshCostumes.cpp	0	0		TM
 mesh/stone01.wys	mesh		-	TMSkillFreezeBlade.cpp	1			T
@@ -1453,11 +1472,16 @@ mesh/tr180101.wyt	mesh		FUN_004bead1	TMSkinMesh.cpp	0	0		M
 mesh/tr180102.wyt	mesh		FUN_004bead1	TMSkinMesh.cpp	0	0		M
 mesh/validindex.bin	mesh		FUN_004b00e4	TMPaths.h	1			
 mesh/whitepolice.wys	mesh		013c2a70 013c2a78 013c2a80 013c2a88 013c2a90 013c2a98	CostumeTable.generated.h FallbackCostumeTable.h	1			
+mesh/whitesanta.wys	mesh		-	CostumeTable.generated.h	1			T
 mesh/whitesanta.wyt	mesh		-	FallbackCostumeTable.h	0	0		TM
+mesh/xc740101.wys	mesh		-	TextureManager.cpp	1			T
+mesh/xc74crack1.wys	mesh		-	TextureManager.cpp	1			T
+mesh/xc74crack2.wys	mesh		-	TextureManager.cpp	1			T
+mesh/xc74crack3.wys	mesh		-	TextureManager.cpp	1			T
 mesh_meshlist.txt	(root)		005c4968	-	0	0		NM
 meshtexturelist.txt	(root)		FUN_0055b59d	-	0	0		NM
 minimap.dat	(root)		FUN_00433bae	TMFieldSceneWorld.cpp	1			
-mixhelp.dat	(root)		-	TMPaths.h	0	0		TM
+mixhelp.dat	(root)		-	ClientLanguage.h TMPaths.h	0	0		TM
 music.txt	(root)		FUN_0055baa8	TMPaths.h	1			
 music/castlewar.mp3	music		?	DirShow.cpp	1			
 music/dungeon01.mp3	music		?	DirShow.cpp	1			
@@ -1472,72 +1496,72 @@ music/login.mp3	music		FUN_00428ba0 FUN_00428c6e FUN_0055baa8	DirShow.cpp	1
 music/town01.mp3	music		?	DirShow.cpp	1			
 music/town02.mp3	music		?	DirShow.cpp	1			
 music/town03.mp3	music		?	DirShow.cpp	1			
-notice.txt	(root)		FUN_00435b13	TMFieldScene.cpp	0	0		M
+notice.txt	(root)		FUN_00435b13	ClientLanguage.h TMFieldScene.cpp	0	0		M
 object.bin	(root)		FUN_004afca2	TMPaths.h	1			
-readme.txt	(root)		-	DXUtil.cpp	0	0		TM
-screenshot/capture%04d.bmp	screenshot	yes	FUN_00427aa8	-	0	8		NM
-screenshot/capture%04d.jpg	screenshot	yes	FUN_00427aa8	D3DDevice.cpp	84	0		
-serverlist.bin	(root)		FUN_0055784d	Basedef.cpp TMPaths.h	1			
-serverlist.local.bin	(root)		-	Basedef.cpp	0	0		TM
-shader%d.bin	(root)	yes	FUN_0042d173	-	8	0		N
-shader/pseffect%d.bin	shader	yes	-	TMPaths.h	6	0		T
-shader/skinmesh%d.bin	shader	yes	-	TMPaths.h	8	0		T
-shader/vseffect%d.bin	shader	yes	-	TMPaths.h	4	0		T
-skilldata.bin	(root)		FUN_0054f692 FUN_0054f946	TMPaths.h	1		wydgo748/data/SkillData.csv	S
-skilldata.csv	(root)		FUN_005571bd	-	1		wydgo748/data/SkillData.csv	NS
+screenshot/capture%04d.bmp	screenshot	yes	FUN_00427aa8	-	0	0		NM
+screenshot/capture%04d.jpg	screenshot	yes	FUN_00427aa8	-	55	0		N
+serverlist.bin	(root)		FUN_0055784d	Basedef.cpp	1			
+serverlist.local.bin	(root)		-	Basedef.cpp	1			T
+shader%d.bin	(root)	yes	FUN_0042d173	-	0	0		NM
+skilldata.bin	(root)		FUN_0054f692 FUN_0054f946	TMPaths.h	1		SOURCE/SERVER/data/catalog/SkillData.csv	S
+skilldata.csv	(root)		FUN_005571bd	-	0	0	SOURCE/SERVER/data/catalog/SkillData.csv	NMS
+skillhelp.dat	(root)		-	ClientLanguage.h NewApp.cpp	1			T
 sn.bin	(root)		FUN_0055cf8f	TMPaths.h	1			
 sound.txt	(root)		FUN_0042978d	-	1			N
 sound/soundlist.txt	sound		FUN_0042978d	TMPaths.h	1			
+ui/captions.txt	ui		-	ClientLanguage.h WYD748Assets.cpp	0	0		TM
 ui/cc759.wyt	ui		-	TextureManager.cpp	1			T
-ui/chardescbeast.txt	ui		FUN_004a4582	TMSelectCharSceneInput.cpp	1			
-ui/chardescfoema.txt	ui		FUN_004a4582	TMSelectCharSceneInput.cpp	1			
-ui/chardeschunter.txt	ui		FUN_004a4582	TMSelectCharSceneInput.cpp	1			
-ui/chardesctrans.txt	ui		FUN_004a4582	TMSelectCharSceneInput.cpp	1			
-ui/command.txt	ui		FUN_00441823	TMFieldSceneUI.cpp	1			
+ui/chardescbeast.txt	ui		FUN_004a4582	ClientLanguage.h TMSelectCharSceneInput.cpp	1			
+ui/chardescfoema.txt	ui		FUN_004a4582	ClientLanguage.h TMSelectCharSceneInput.cpp	1			
+ui/chardeschunter.txt	ui		FUN_004a4582	ClientLanguage.h TMSelectCharSceneInput.cpp	1			
+ui/chardesctrans.txt	ui		FUN_004a4582	ClientLanguage.h TMSelectCharSceneInput.cpp	1			
+ui/command.txt	ui		FUN_00441823	ClientLanguage.h TMFieldSceneUI.cpp	1			
 ui/demo.bin	ui		FUN_004ab9f7	-	1			N
 ui/demo2.bin	ui		FUN_004ab9f7	-	1			N
 ui/demo3.bin	ui		FUN_004ab9f7	-	1			N
 ui/demo4.bin	ui		FUN_004ab9f7	-	1			N
-ui/descskillm.txt	ui		FUN_00435b13	-	1			N
-ui/effectstring.txt	ui		FUN_0055b299	TMPaths.h	1			
-ui/effectsubstring.txt	ui		-	TMPaths.h	0	0		TM
-ui/enddemo.bin	ui		FUN_00432d52	-	1			N
-ui/ending.bin	ui		FUN_00431faf	-	1			N
-ui/etc.txt	ui		FUN_00441823	TMFieldSceneUI.cpp	1			
+ui/descskillm.txt	ui		FUN_00435b13	ClientLanguage.h TMFieldSceneUI.cpp	1			
+ui/effectstring.txt	ui		FUN_0055b299	ClientLanguage.h TMPaths.h	1			
+ui/effectsubstring.txt	ui		-	ClientLanguage.h	0	0		TM
+ui/enddemo.bin	ui		FUN_00432d52	-	0	1		NM
+ui/ending.bin	ui		FUN_00431faf	-	0	1		NM
+ui/etc.txt	ui		FUN_00441823	ClientLanguage.h TMFieldSceneUI.cpp	1			
 ui/fieldscene.txt	ui		FUN_00435b13	-	as .bin			N
 ui/fieldscene2.txt	ui		FUN_00435b13	TMFieldScene.cpp	as .bin			
-ui/guildstring.txt	ui		FUN_0055b299	TMPaths.h	0	0		M
+ui/guildstring.txt	ui		FUN_0055b299	-	0	0		NM
 ui/hellgate/icon.wyt	ui		005c4978	-	0	0		NM
-ui/hellstoredesc.txt	ui		FUN_0044a3a9 FUN_004662c5	TMFieldScene.cpp TMFieldSceneMerchant.cpp	1			
-ui/interface.txt	ui		FUN_00441823	TMFieldSceneUI.cpp	1			
-ui/interface1.txt	ui		FUN_00441823	TMFieldSceneUI.cpp	1			
-ui/interface2.txt	ui		FUN_00441823	TMFieldSceneUI.cpp	1			
-ui/interface3.txt	ui		FUN_00441823	TMFieldSceneUI.cpp	1			
+ui/hellstoredesc.txt	ui		FUN_0044a3a9 FUN_004662c5	ClientLanguage.h TMFieldScene.cpp TMFieldSceneMerchant.cpp	1			
+ui/interface.txt	ui		FUN_00441823	ClientLanguage.h TMFieldSceneUI.cpp	1			
+ui/interface1.txt	ui		FUN_00441823	ClientLanguage.h TMFieldSceneUI.cpp	1			
+ui/interface2.txt	ui		FUN_00441823	ClientLanguage.h TMFieldSceneUI.cpp	1			
+ui/interface3.txt	ui		FUN_00441823	ClientLanguage.h TMFieldSceneUI.cpp	1			
 ui/m%02d%02d.wyt	ui	yes	FUN_00534968	TMGround.cpp	93	16		
-ui/minimap.wyt	ui		FUN_00421b8f	TMPaths.h	1			
-ui/mix3desc.txt	ui		FUN_00435b13	-	1			N
-ui/mix4desc.txt	ui		FUN_00435b13	-	1			N
-ui/mix6desc.txt	ui		FUN_00435b13	-	1			N
-ui/potalpos.txt	ui		FUN_0044a9e9	TMFieldSceneWorld.cpp	1			
-ui/questcontents.txt	ui		FUN_004662c5	TMFieldScene.cpp	1			
-ui/questcontents2.txt	ui		FUN_004662c5	TMFieldScene.cpp	1			
-ui/questcontents3.txt	ui		FUN_004662c5	TMFieldScene.cpp	1			
-ui/questcontents4.txt	ui		FUN_004662c5	TMFieldScene.cpp	0	0		M
-ui/questmessage.txt	ui		FUN_00441823 FUN_0052b97d	TMFieldSceneUI.cpp TMHumanPackets.cpp	0	0		M
-ui/questsubjects.txt	ui		FUN_00441823 FUN_004662c5 FUN_0047fcd7	TMFieldSceneMovement.cpp TMFieldSceneUI.cpp	1			
-ui/questsubjects2.txt	ui		FUN_00441823 FUN_004662c5 FUN_0047fcd7	TMFieldSceneMovement.cpp TMFieldSceneUI.cpp	1			
-ui/questsubjects3.txt	ui		FUN_00441823 FUN_004662c5 FUN_0047fcd7	TMFieldSceneMovement.cpp TMFieldSceneUI.cpp	1			
-ui/questsubjects4.txt	ui		FUN_00441823 FUN_004662c5 FUN_0047fcd7	TMFieldSceneMovement.cpp TMFieldSceneUI.cpp	0	0		M
-ui/rc.bin	ui		FUN_004b222b	ObjectManager.cpp	1			
+ui/minimap.wyt	ui		FUN_00421b8f	-	1			N
+ui/mix3desc.txt	ui		FUN_00435b13	ClientLanguage.h TMFieldSceneUI.cpp	1			
+ui/mix4desc.txt	ui		FUN_00435b13	ClientLanguage.h TMFieldSceneUI.cpp	1			
+ui/mix6desc.txt	ui		FUN_00435b13	ClientLanguage.h TMFieldSceneUI.cpp	1			
+ui/potalpos.txt	ui		FUN_0044a9e9	ClientLanguage.h TMFieldSceneWorld.cpp	1			
+ui/questcontents.txt	ui		FUN_004662c5	ClientLanguage.h TMFieldScene.cpp	1			
+ui/questcontents1.txt	ui		-	ClientLanguage.h	0	0		TM
+ui/questcontents2.txt	ui		FUN_004662c5	ClientLanguage.h TMFieldScene.cpp	1			
+ui/questcontents3.txt	ui		FUN_004662c5	ClientLanguage.h TMFieldScene.cpp	1			
+ui/questcontents4.txt	ui		FUN_004662c5	ClientLanguage.h TMFieldScene.cpp	0	0		M
+ui/questmessage.txt	ui		FUN_00441823 FUN_0052b97d	ClientLanguage.h QuestSubjectLevel.h	0	0		M
+ui/questsubjects.txt	ui		FUN_00441823 FUN_004662c5 FUN_0047fcd7	ClientLanguage.h QuestSubjectLevel.h TMFieldSceneMovement.cpp TMFieldSceneUI.cpp	1			
+ui/questsubjects1.txt	ui		-	ClientLanguage.h	0	0		TM
+ui/questsubjects2.txt	ui		FUN_00441823 FUN_004662c5 FUN_0047fcd7	ClientLanguage.h QuestSubjectLevel.h TMFieldSceneMovement.cpp TMFieldSceneUI.cpp	1			
+ui/questsubjects3.txt	ui		FUN_00441823 FUN_004662c5 FUN_0047fcd7	ClientLanguage.h QuestSubjectLevel.h TMFieldSceneMovement.cpp TMFieldSceneUI.cpp	1			
+ui/questsubjects4.txt	ui		FUN_00441823 FUN_004662c5 FUN_0047fcd7	ClientLanguage.h QuestSubjectLevel.h TMFieldSceneMovement.cpp TMFieldSceneUI.cpp	0	0		M
+ui/rc.bin	ui		FUN_004b222b	-	1			N
 ui/selchar.txt	ui		FUN_0049f0e7	TMSelectCharScene.cpp	1			
 ui/selcharscene.txt	ui		FUN_0049f0e7	-	as .bin			N
 ui/selcharscene2.txt	ui		FUN_0049f0e7	TMSelectCharScene.cpp	as .bin			
 ui/selserverscene.txt	ui		FUN_004a8f14	-	as .bin			N
-ui/selserverscene2.txt	ui		FUN_004a8f14	TMPaths.h TMSelectServerScene.cpp	as .bin			
-ui/strdef.bin	ui		FUN_0054f4d6 FUN_0054f5b5	TMPaths.h	1			
-ui/timetable.bin	ui		FUN_0043381a	-	1			N
-ui/totogame.csv	ui		FUN_00418828 FUN_00435b13 FUN_00472651	-	1			N
-ui/uistring.txt	ui		FUN_0055b42f	TMPaths.h	1			
+ui/selserverscene2.txt	ui		FUN_004a8f14	TMSelectServerScene.cpp	as .bin			
+ui/strdef.bin	ui		FUN_0054f4d6 FUN_0054f5b5	ClientLanguage.h TMPaths.h	1			
+ui/timetable.bin	ui		FUN_0043381a	-	0	1		NM
+ui/totogame.csv	ui		FUN_00418828 FUN_00435b13 FUN_00472651	-	0	1		NM
+ui/uistring.txt	ui		FUN_0055b42f	ClientLanguage.h TMPaths.h	1			
 ui/uitexturelist.bin	ui		-	TextureManager.cpp	1			T
 ui/uitexturelist.txt	ui		FUN_004b827f	-	as .bin			N
 ui/uitexturelistn.bin	ui		-	TMPaths.h	0	1		TM

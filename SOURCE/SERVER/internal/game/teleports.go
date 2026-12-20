@@ -3,9 +3,11 @@ package game
 import (
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"log"
 	"time"
 
+	"wydgo/internal/lang"
 	"wydgo/internal/model"
 	"wydgo/internal/net"
 	"wydgo/internal/wire"
@@ -103,17 +105,21 @@ func (w *World) publishPlayerWarp(p *Player) {
 }
 
 func (w *World) sendPlayerWarp(p *Player) {
-	w.sendToPlayerView(p, func() []byte {
+	w.publishViewFrames(p, func() []byte {
 		return wire.ActionStop(p.ID, p.X, p.Y)
-	})
+	}, true)
 }
 
 // publishPlayerWarps indexes every destination before refreshing views. Send
 // every player's warp before publishing any follower in the destination.
-func (w *World) publishPlayerWarps(players []*Player) {
+func (w *World) publishPlayerWarps(players []*Player) { w.publishPlannedWarps(players, nil) }
+
+func (w *World) publishPlannedWarps(players []*Player, planned followerDestinations) {
 	connected := make([]*Player, 0, len(players))
 	arriving := make(map[*Player]struct{}, len(players))
 	for _, p := range players {
+		// A one-way observer is discoverable only through the old cell.
+		w.removeStalePlayerObservers(p)
 		w.updatePlayerSpatial(p)
 		if p.InWorld && p.Session != nil && !p.Session.IsClosed() {
 			connected = append(connected, p)
@@ -121,15 +127,14 @@ func (w *World) publishPlayerWarps(players []*Player) {
 		}
 	}
 	for _, p := range connected {
-		w.removeStalePlayerObservers(p)
-		w.refreshWarpActors(p, arriving)
+		w.retireStaleWarpActors(p)
 	}
+	// Account for each required warp before admitting the next optional creation.
 	for _, p := range connected {
+		w.refreshWarpObservers(p, arriving, nil)
 		w.sendPlayerWarp(p)
 	}
-	for _, p := range connected {
-		w.relocateOwnerSummons(p)
-	}
+	w.publishPlannedFollowers(connected, planned)
 	for _, p := range connected {
 		w.refreshPlayerWarpObjects(p)
 	}
@@ -145,7 +150,10 @@ func (w *World) onReqTeleport(s *net.Session, pkt []byte) {
 	if w.handleHellGatePortal(p) {
 		return
 	}
-	portal, ok := model.TeleportAt(w.teleports, p.X, p.Y)
+	if w.gameplaySpaceForPlayer(p) != "" {
+		return
+	}
+	portal, ok := model.PublicTeleportAt(w.teleports, p.X, p.Y)
 	if !ok {
 		s.Send(wire.MessagePanel(w.msg("_WG_Teleport_Unavailable_From_Position")))
 		log.Printf("[#%d] teleport without a route @(%d,%d)", s.ID, p.X, p.Y)
@@ -180,9 +188,7 @@ func (w *World) onReqTeleport(s *net.Session, pkt []byte) {
 		oldX, oldY := p.X, p.Y
 		if err := w.queuePlayerTeleport(p, proposed, portal.DestX, portal.DestY, "paid portal", func() {
 			s.Send(wire.UpdateEtc(p.ID, *p.Char))
-			if portal.Name != "" {
-				s.Send(wire.MessagePanel(w.tr(portal.Name)))
-			}
+			w.sendPortalArrival(p, portal)
 			log.Printf("[#%d] TELEPORT %q @(%d,%d)->(%d,%d) gold=-%d", s.ID, portal.Name, oldX, oldY, p.X, p.Y, portal.Price)
 		}, nil, nil); err != nil {
 			s.Send(wire.MessagePanel(w.msg("_WG_Teleport_Could_Not_Completed")))
@@ -199,9 +205,7 @@ func (w *World) onReqTeleport(s *net.Session, pkt []byte) {
 		return
 	}
 	s.Send(wire.UpdateEtc(p.ID, *p.Char))
-	if portal.Name != "" {
-		s.Send(wire.MessagePanel(w.tr(portal.Name)))
-	}
+	w.sendPortalArrival(p, portal)
 	log.Printf("[#%d] TELEPORT %q @(%d,%d)->(%d,%d) gold=-%d",
 		s.ID, portal.Name, oldX, oldY, p.X, p.Y, portal.Price)
 }
@@ -321,4 +325,39 @@ func (w *World) onGuildChallenge(s *net.Session, pkt []byte) {
 	// Native confirmation carries no amount. Never reinterpret its option as a
 	// bid or silently spend the guild's balance. The command supplies the total.
 	s.Send(wire.MessagePanel(w.msg("_WG_Bid_Citywar_D_Total_Guild_Fame", city+1)))
+}
+
+func validateHuntingLandings(catalog model.VolatileCatalog, terrain model.TerrainMap) error {
+	if !terrain.Loaded() {
+		return nil
+	}
+	validate := func(kind string, id int, rule model.VolatileRule) error {
+		if rule.Action != "hunting_teleport" {
+			return nil
+		}
+		for i, d := range rule.Destinations {
+			if !terrain.Walkable(d.X, d.Y) {
+				return fmt.Errorf("blocked hunting destination %s %d option %d at %d,%d", kind, id, i+1, d.X, d.Y)
+			}
+		}
+		return nil
+	}
+	for id, r := range catalog.Items {
+		if err := validate("item", int(id), r); err != nil {
+			return err
+		}
+	}
+	for id, r := range catalog.Rules {
+		if err := validate("rule", id, r); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (w *World) sendPortalArrival(p *Player, portal model.Teleport) {
+	recipient := w.recipientWorld(p)
+	if name := lang.PortalDestination(portal.Name, recipient.language); name != "" {
+		p.Session.Send(wire.MessagePanel(recipient.msg("_WG_Portal_Arrival", name)))
+	}
 }

@@ -1,30 +1,57 @@
 # Current project state
 
-Reviewed on 2026-12-13. Use this page for the latest recorded deployment and
+Reviewed on 2026-12-18. Use this page for the latest recorded deployment and
 launch decisions. Use the owning documents for procedures and defect status.
 
-## Active release 7.48.205
+## Local launch hold (2026-12-16)
 
-Release `20261212T174404Z` runs both game channels and the player API in the
-`wyd` Docker Compose project. The update retained the private PostgreSQL 18.6
-instance at schema v22. The final backup restored with four accounts and
-five characters. Existing beta accounts remain valid.
+The installed Win32 revision 7 pair matches the
+[current isolated crash capture](bug-register.md#current-installed-crash-capture).
+The [batch 84](bug-register.md#batch-84-local-capture) Caddy fixture contains
+the earlier pair. The default build output contains a separate diagnostic pair.
+The later pair still needs a verified launch archive and in-game acceptance.
+Keep the revision 7 server candidate inactive until the mandatory client patch is published and verified.
+A retained production backup restore, the launch-account seal census, and gameplay acceptance remain pending.
+The [candidate validation](bug-register.md#december-17-candidate-validation) records focused server and PostgreSQL checks.
+The [December 18 follow-up](bug-register.md#december-18-candidate-validation) covers critical persistence, autosave, shutdown, hatchling recovery, and restored instance entry.
+The December 18 Windows race sweep passed all 2,078 selected game and companion tests.
+Another 96 service tests passed. Local PostgreSQL records cover all four required CI-02 integrations.
+The [Windows inventory](bug-register.md#december-18-candidate-validation) matched 4,689 of 4,930 Go test functions to individual pass records.
+The unrestricted Go suite result remains pending.
+The active release below records the last deployment. This review did not query production.
 
-The public launcher retains `48200` through `48204` and serves mandatory patch
-`48205`. Both channels require build `0x07480005` or later in this release line.
-The native launcher updated a disposable `48200` installation. Both the game
-executable and the [settings template](client/launcher.md#client-settings-template)
-matched the patch. The [full-client download](https://wyd.forjago.com/download/)
-continues to use the 7.48.2 baseline. See the
-[release receipt](../.agents/research/release-history.md#docker-compose-and-patch-48205--2026-12-12).
+## Active release 7.48.206
+
+Release `20261213T150055Z` runs both game channels and the player API in the
+`wyd` Docker Compose project. The private PostgreSQL 18.6 instance stayed
+online at schema v22. The pre-activation archive restored four accounts and
+five characters in a temporary database. The stopped-application archive
+matched its recorded digest. Its restore rehearsal remains pending.
+
+The public feed retains `48200` through `48205` and serves mandatory patch
+`48206`. Both channels require build `0x07480006` or later in this release line.
+The native launcher updated a disposable `48200` installation. All five files
+matched the patch. The launcher preserved the custom settings.
+The [full-client download](https://wyd.forjago.com/download/) continues
+to use the 7.48.2 baseline. See the
+[release receipt](../.agents/research/release-history.md#docker-compose-and-patch-48206--2026-12-13).
 
 ## Source and candidate
 
-The unpublished candidate pairs client revision 6 with server minimum
-`0x07480006`. It includes the [skill mana costs](client/combat-control.md#skill-mana-costs)
-and the [player visibility correction](bug-register.md#bug-072--player-view-entry).
-Publish and verify mandatory patch `48206` with `WYD.exe` and `SkillData.bin`
-before activating the matching server.
+2026-12-16 local [guild mark changes](server/website-feature-status.md#guild-marks).
+Existing schema v22 requires the new mark view before server startup.
+Verify portal read access and the matching Caddy route before activation.
+Unbound legacy marks require a new upload. No production changes were applied.
+
+2026-12-14 local candidate. The [economy changes](bug-register.md#economy-review-december-2026)
+reserve revision 7 for patch `48207`. Both source contracts use `0x07480007`.
+Keep the current server active until the new client patch is published and verified.
+
+The active release includes the [skill mana costs](client/combat-control.md#skill-mana-costs),
+[player visibility correction](bug-register.md#bug-072--player-view-entry),
+[Sephira requirements](bug-register.md#bug-074--sephira-requirements) and
+[NPC equipment prices](server/data-layout.md#equipment-prices-in-npc-shops).
+The ItemList has one base price. The sale handlers still pay 25% before modifiers.
 
 The deployed [quest item catalogs](server/data-layout.md#quest-item-drops-and-trade)
 allow trade for items 4038 through 4042 on both sides.
@@ -90,12 +117,13 @@ Keep the release in beta until these checks have evidence for the selected candi
 
 | Acceptance | Evidence still required |
 | --- | --- |
-| Backup recovery | Restore a recent authorized archive as `wyd_game`. Record ownership, write and read after reopening. The synthetic local rehearsal verified the gate. [Restore procedure](server/public-launch.md#database-restore-rehearsal) |
+| Backup recovery | Restore a recent authorized archive as `wyd_game` against its separately approved backup receipt. Record ownership, write and read after reopening. Verify retained copies, rotation, and operator alert delivery on independent hosts. [Restore procedure](server/public-launch.md#database-restore-rehearsal) |
 | Launch topology | [IN-009](bug-register.md#in-009--standalone-channels-share-durable-instance-rows) passed local PostgreSQL checks. Run both Linux channel processes. Verify login, durable save, instance recovery after restart, channel transfer and relogin. [Deployment procedure](server/public-launch.md) |
-| QA content | Exclude dormant QA-only NPC templates and items from the final launch package. The deployed shared generator excludes the known QA groups. On 2026-12-04, the preflight query found no matching QA item IDs, crystal effect pairs, known QA names, Premium Nell entries, or active NPC overrides. |
+| QA content | The [launch filter](server/public-launch.md#launch-content) excludes 59 templates and four reserved items. On 2026-12-20, the hosted 7.48.2 ZIP and the public feed through 48206 left reserved content in all ten effective client catalogs. Choose clean launch archives and verify a mandatory patch that replaces all ten catalogs. Verify ownership on the approved launch database copy. See [REL-03](bug-register.md#december-20-launch-catalog-review). |
 | Final release artifacts | Match security and build checks to the executable hashes selected for launch. [Audit evidence](server/prelaunch-audit-2026-11-26.md#validation-and-release-evidence) |
+| Character state rollback | Verify the selected rollback reader against an authorized launch database copy before activating writers with fractional effect deadlines. [Rollback census](server/operations.md#equipment-and-effect-deadlines) |
 | Compose migration | The VPS runs the `wyd` project. Both channels, the player API, the Caddy relays and PostgreSQL passed readiness. [Compose deployment](server/public-launch.md#compose-deployment) |
-| Client and advertised content | The native launcher extracted patch `48205`. Record in-game acceptance and Windows crash capture for the selected executable. [Bug register](bug-register.md#queue) · [Client adaptation](client/port-748.md) |
+| Client and advertised content | The native launcher extracted patch `48206`. Record in-game acceptance and Windows crash capture for the selected executable. [Bug register](bug-register.md#queue) · [Client adaptation](client/port-748.md) |
 
 The [bug register](bug-register.md#queue) owns current report status.
 The [persistence plan](server/critical-persistence-plan.md#current-gaps-and-acceptance-criteria)
@@ -112,9 +140,9 @@ and the [Linux server package verification](build-and-integration.md#linux-serve
 
 ## Rollback and operations
 
-Verify the launcher feed, admission minimum and running releases before
-rollback. Restore the selected Compose database backup with the matching
-release. Follow [server operations](server/operations.md) and
+Use [checked Compose recovery](server/public-launch.md#compose-recovery) for app and portal rollback.
+Retain the mandatory revision. The 48205 image cannot recover a 48206 installation.
+Verify the selected backup separately if database restoration is necessary. Follow [server operations](server/operations.md) and
 [Compose deployment](server/public-launch.md#compose-deployment) for authorized work.
 
 ## Historical records

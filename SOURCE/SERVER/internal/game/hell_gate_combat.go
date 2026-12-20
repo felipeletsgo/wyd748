@@ -93,6 +93,9 @@ func (w *World) hellGateCastAtProtector(m, target *Mob, now time.Time) bool {
 }
 
 func (w *World) castHistoricalSkillAtProtector(m, target *Mob, skill model.SkillDef, now time.Time) {
+	if !w.mobCombatOpenAt(m, now) || !w.mobCombatOpenAt(target, now) {
+		return
+	}
 	score := m.Def.Score
 	damage := historicalMonsterSkillDamage(m, int(target.Def.Score.Defense), model.ElementalResists{}, skill, w.intn, now)
 	damage = min(w.levelingInstanceDamage(m, damage), target.HP)
@@ -107,6 +110,6 @@ func (w *World) castHistoricalSkillAtProtector(m, target *Mob, skill model.Skill
 	})
 	if target.HP == 0 {
 		m.TargetID = 0
-		w.killMobWithoutPlayer(target)
+		w.killMobWithoutPlayerAt(target, now)
 	}
 }

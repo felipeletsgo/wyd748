@@ -75,6 +75,9 @@ func TestCriticalCharacterDeletePostgres(t *testing.T) {
 	if err := st.CreateAccount(p.Account); err != nil {
 		t.Fatal(err)
 	}
+	if taken, err := st.CharacterNameExists(name); err != nil || !taken {
+		t.Fatalf("PostgreSQL did not reserve the seeded name: taken=%t err=%v", taken, err)
+	}
 	state := &model.CharState{SpecialCoins: map[string]uint32{fameCounter: 1}}
 	if err := st.SaveCharState(uid, state); err != nil {
 		t.Fatal(err)
@@ -90,7 +93,7 @@ func TestCriticalCharacterDeletePostgres(t *testing.T) {
 	if result.err != nil {
 		t.Fatal(result.err)
 	}
-	if p.Account.Chars[0].Name != name || !nameIsTaken(w, name) || session.QueuedPacketsForTest() != 0 {
+	if p.Account.Chars[0].Name != name || !w.charNameClaimed(name) || session.QueuedPacketsForTest() != 0 {
 		t.Fatal("deletion published before the actor acknowledged the commit")
 	}
 	account, err := st.LoadAccount(key)
@@ -100,9 +103,12 @@ func TestCriticalCharacterDeletePostgres(t *testing.T) {
 	if saved, err := st.LoadCharState(uid); err != nil || saved != nil {
 		t.Fatalf("PostgreSQL retained the deleted sidecar: %v", err)
 	}
+	if taken, err := st.CharacterNameExists(name); err != nil || taken {
+		t.Fatalf("PostgreSQL retained the deleted name: taken=%t err=%v", taken, err)
+	}
 	w.applyCriticalCompletion(result)
 	reply, ok := session.DequeuePacketForTest()
-	if p.Account.Chars[0].Name != "" || nameIsTaken(w, name) ||
+	if p.Account.Chars[0].Name != "" || w.charNameClaimed(name) ||
 		!ok || !wire.Decrypt(reply) || wire.ParseHeader(reply).Type != wire.OpCNFDeleteCharacter {
 		t.Fatal("actor did not publish the committed deletion")
 	}

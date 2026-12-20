@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "../core/ClientLanguage.h"
 #include "ResourceTextGdi.h"
 #include "WeatherPacket.h"
 // SGridControl split by responsibility; see SGrid.cpp for the grid model.
@@ -48,36 +49,27 @@ const STRUCT_ITEMLIST* CatalogRow(int itemIndex)
 }
 
 void FormatShopPrice(const TMFieldScene& scene, const SGridControlItem& item,
-	int itemIndex, int price, bool shopCell, char (&text)[128])
+	int catalogPrice, bool shopCell, char (&text)[128])
 {
-	if (shopCell && scene.m_premiumShop.Open)
+	if (!shopCell)
 	{
-		const int slot = CompactBuyShopSlot(item.m_nCellIndexX + 9 * item.m_nCellIndexY);
+		sprintf_s(text, g_pMessageStringTable[57], catalogPrice);
+		return;
+	}
+	const int slot = CompactBuyShopSlot(item.m_nCellIndexX + 9 * item.m_nCellIndexY);
+	if (scene.m_premiumShop.Open)
+	{
 		sprintf_s(text, ui_text::RowOr(g_UIString, ui_text::kNellDonatePrice, "Price: %u Donate"),
 			scene.m_premiumShop.PriceAt(slot));
 		return;
 	}
-
-	if (!scene.m_premiumShop.Open && scene.m_nIsMP == 0)
-	{
-		const auto& character = g_pObjectManager->m_stMobData;
-		price = huntress_merchant_quote::PurchaseBase(price, character.Class,
-			character.LearnedSkill[0], character.CurrentScore.Mastery[2]);
-	}
-	if (itemIndex == 4010 || itemIndex == 4011 || (itemIndex >= 4026 && itemIndex <= 4029))
-	{
-		sprintf_s(text, g_pMessageStringTable[57], price + price / 100);
-		tooltip_text::Append(text, " (%s:%d%%)", g_pMessageStringTable[146], 1);
-	}
-	else if (scene.m_nIsMP == 1)
-		sprintf_s(text, g_pMessageStringTable[385], price);
+	const auto* price = merchant_quote::Total(scene.m_shopQuote, slot, scene.m_shopPrices);
+	if (price && *price <= 0x7fffffffu)
+		sprintf_s(text, g_pMessageStringTable[57], static_cast<int>(*price));
+	else if (price)
+		sprintf_s(text, "%u", *price);
 	else
-	{
-		const int tax = g_pObjectManager->m_nTax;
-		const int taxPrice = static_cast<int>(static_cast<float>(price) * (static_cast<float>(tax) / 100.0f));
-		sprintf_s(text, g_pMessageStringTable[57], price + taxPrice);
-		tooltip_text::Append(text, " (%s:%d%%)", g_pMessageStringTable[146], tax);
-	}
+		text[0] = '\0';
 }
 
 bool IsTimedMountTooltip(int itemIndex)
@@ -716,7 +708,7 @@ int SGridControl::MouseOver(int nCellX, int nCellY, int bPtInRect)
 	const int price = WYD748_IsValidItemIndex(static_cast<short>(itemIndex))
 		? g_pItemList[itemIndex].nPrice : 0;
 	char szText[128]{};
-	FormatShopPrice(*pFScene, *pItem, itemIndex, price, true, szText);
+	FormatShopPrice(*pFScene, *pItem, price, true, szText);
 	pParamText->SetText(szText, 0);
 	return 1;
 }
@@ -885,7 +877,17 @@ ExtractedFlow SGridControl::DescribeItem3443(SGridControlItem*& pItem, SText*& p
 		scene.m_pDescNameText->SetTextColor(0xFFFFFFAA);
 	}
 
-	if (scene.m_capsuleTooltipInfo.CIndex == id)
+	// Peer slots only use the preview attached to this offer revision.
+    for (int i = 0; i < 15; ++i)
+    {
+        if (!scene.m_pControlContainer || scene.m_pControlContainer->FindControl(TMG_TRADE_OP1 + i) != this)
+            continue;
+        if (scene.m_tradePhase == 2 && scene.m_peerSeals[i].CIndex == id)
+            UpdateCapsuleInfo(scene.m_peerSeals[i]);
+        extractedResult = 1;
+        return ExtractedFlow::Return;
+    }
+    if (scene.m_capsuleTooltipInfo.CIndex == id)
 		UpdateCapsuleInfo(scene.m_capsuleTooltipInfo);
 	else
 	{
@@ -940,7 +942,7 @@ ExtractedFlow SGridControl::DescribeItem3444(TMFieldScene*& pFScene, SGridContro
 
 		// The native 7.48 tooltip reserves its final row for the item price.
 		char szStrPrice[128]{};
-		FormatShopPrice(*pFScene, *pItem, nItemId, pPackedRow->nPrice,
+		FormatShopPrice(*pFScene, *pItem, pPackedRow->nPrice,
 			m_eGridType == TMEGRIDTYPE::GRID_SHOP, szStrPrice);
 		SetTooltipRow(pFScene, NUM_ITEM_DESC_PARAMS - 1, szStrPrice, 0xFFFFFFFF);
 		if (pParamText)
@@ -1005,23 +1007,30 @@ int SGridControl::DescribeOutsideShop(SGridControlItem*& pItem, SText*& pParamTe
 		const auto shop = scene ? (hellStore ? scene->m_pGridHellStore : scene->m_pGridShop) : nullptr;
 		const int nPrice = WYD748_MerchantSalePrice(scene, *pItem->m_pItem, shop ? shop->m_dwMerchantID : 0);
 		char szText[128]{};
-		sprintf(szText, g_pMessageStringTable[58], nPrice);
+		if (nPrice >= 0) sprintf(szText, g_pMessageStringTable[58], nPrice);
+		else strcpy_s(szText, "--");
 		pParamText->SetText(szText, 0);
 	}
 	else if (m_eGridType == TMEGRIDTYPE::GRID_SKILLM)
 	{
+		pParamText->SetText(const_cast<char*>(""), 0);
 		const auto* row = CatalogRow(pItem->m_pItem->sIndex);
 		if (!row || row->nIndexTexture < 0 || row->nIndexTexture >= MAX_SPELL_LIST)
 			return 1;
-		const int nSkillPoint = g_pSpell[row->nIndexTexture].SkillPoint;
+		const auto scene = static_cast<TMFieldScene*>(g_pCurrentScene);
+		const auto terms = scene ? scene->LessonTerms(pItem->m_pItem->sIndex) : 0u;
+		if (!terms) return 1;
+		const unsigned int points = terms & 0xffffu;
+		const auto gold = ((terms >> 16) & 0x3fffu) * 1000000ull;
+		if (gold > 2000000000ull) return 1;
 		char szText[128]{};
 
-		// Skill-book affordability must compare against the uint32 counter
-		// received from WYD-Go, not STRUCT_MOB's signed-short projection.
-		if ((unsigned int)nSkillPoint > g_pObjectManager->m_stMobData.CurrentScore.SkillPts)
+		if (points > g_pObjectManager->m_stMobData.CurrentScore.SkillPts)
 			pParamText->SetTextColor(0xFFFF0000);
 
-		sprintf(szText, g_pMessageStringTable[59], nSkillPoint);
+		const bool pt = client_language::Session() == client_language::Language::Portuguese;
+		sprintf_s(szText, pt ? "%u pontos de habilidade, %u de ouro" : "%u skill points, %u gold",
+			points, static_cast<unsigned int>(gold));
 		pParamText->SetText(szText, 0);
 	}
 
@@ -1254,7 +1263,9 @@ void SGridControl::DescribeSkillItem(SGridControlItem*& pItem, TMFieldScene*& pF
 				g_pMessageStringTable[135]
 	};
 
-	for (int l = 3; l < 6; ++l)
+	const bool waived = m_eGridType == TMEGRIDTYPE::GRID_SKILLM &&
+        (pFScene->LessonTerms(pItem->m_pItem->sIndex) & 0x40000000u);
+    for (int l = 3; !waived && l < 6; ++l)
 	{
 		int reqScore = BASE_GetItemAbility(pItem->m_pItem, dwEFParam[l]);
 		const int masteryIndex = l - 2;
@@ -1308,7 +1319,7 @@ void SGridControl::DescribeSkillItem(SGridControlItem*& pItem, TMFieldScene*& pF
 			SetTooltipRow(pFScene, nLineId, szDesc, dwColor);
 			++nLineId;
 		}
-		else if (l == 1 && m_eGridType == TMEGRIDTYPE::GRID_SKILLM)
+		else if (l == 1 && !waived && m_eGridType == TMEGRIDTYPE::GRID_SKILLM)
 		{
 			if (static_cast<long long>(g_pObjectManager->m_stMobData.CurrentScore.Level) >= req)
 				dwColor = 0xFFFFFFFF;

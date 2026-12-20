@@ -497,12 +497,9 @@ func (w *World) grantRuneRewards(inst *ItemInstance, now time.Time, memberIDs []
 	complete()
 	// Unpublished ground rewards stay registered but invisible while pending.
 	admitted := w.commitInstanceMutation("Uxmal reward", accounts, rollback, func() {
-		for _, item := range createdGround {
-			item.criticalDrop = 0
-			w.publishItemSpawn(item)
-		}
+		w.publishRuneDrops(createdGround)
 		for _, old := range snapshots {
-			w.publishRuneReward(old.player, &old.char)
+			w.publishRuneReward(old.player, &old.char, createdGround)
 		}
 	}, func() {
 		// Same follow-up as an inline save failure: keep the room open.

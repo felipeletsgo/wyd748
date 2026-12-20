@@ -1,7 +1,9 @@
 #pragma once
 #include "../../game/entities/AirMoveMotion.h"
 #include "ExtractedFlow.h"
+#include "../../application/SkillCastPolicy.h"
 #include "../../wire/DropListPacket.h"
+#include "../../wire/QuotedSalePacket.h"
 #include "../../wire/PartyManagerPacket.h"
 #include "../../wire/MessagePanelPacket.h"
 
@@ -12,6 +14,7 @@
 #include "../../wire/PremiumShopPacket.h"
 #include "../../platform/windows/PremiumNellWindow.h"
 #include "../../wire/KefraPortalPacket.h"
+#include "../../wire/MerchantPricePolicyPacket.h"
 #include "../../game/entities/BerielAuraPolicy.h"
 #include "../../ui/NativeScoreHud.h"
 #include "TMHuman.h"
@@ -77,6 +80,7 @@ public:
 	void UpdatePhysicalAttack(unsigned int dwServerTime);
 	void DropItem(unsigned int dwServerTime);
 	int TimeDelay(unsigned int dwServerTime);
+	int PickupDestination(TMItem* item);
 	int GetItem(TMItem* pItem);
 	void SetVisibleInventory();
 	void SetVisibleCharInfo();
@@ -162,6 +166,7 @@ public:
 	void SetVisibleMiniMap();
 	void SetVisibleParty();
 	void SetVisibleSkillMaster();
+	void CloseSkillMaster();
 	void SetVisibleSkill();
 	void SetVisibleServerWar();
 	void SetVisibleRefuseServerWar();
@@ -171,6 +176,7 @@ public:
 	void SetGridState();
 	void SetEquipGridState(int bDefault);
 	void UpdateScoreUI();
+	void RefreshSelectedSkillDamage();
 	void UpdateSkillBelt();
 	void UpdateMyHuman();
 	void SetMyHumanExp(long long unExp, int nFakeExp);
@@ -223,6 +229,7 @@ public:
 	void InitializeGroundClickMarker();
 	void PlaceGroundClickMarker(float x, float z);
 	void UpdateGroundClickMarker(unsigned int now);
+	int ZonePresentation();
 	void UpdateZoneMusic();
 	void UpdateFlashOverlay(unsigned int now);
 	void UpdateKefraDeathEffects(unsigned int now);
@@ -282,6 +289,7 @@ public:
 	int OnPacketUpdateCargoCoin(MSG_STANDARDPARM* pStd);
 	int OnPacketWeather(MSG_STANDARDPARM* pStd);
 	int OnPacketKefraPortalState(const kefra_portal::State* packet);
+	int OnPacketMerchantPricePolicy(const merchant_price_policy::Packet* packet);
 	int OnPacketCreateItem(MSG_CreateItem* pMsg);
 	int OnPacketCNFDropItem(MSG_CNFDropItem* pMsg);
 	int OnPacketCNFGetItem(MSG_CNFGetItem* pMsg);
@@ -294,6 +302,8 @@ public:
 	int OnPacketSell(MSG_STANDARD* pStd);
 	int OnPacketCNFMobKill(MSG_CNFMobKill* pStd);
 	int OnPacketREQParty(MSG_REQParty* pStd);
+	enum class PartyUpdate { Roster, Vitals, Departure, Death };
+	void ProjectPartyMember(unsigned id, TMHuman* actor, PartyUpdate update = PartyUpdate::Vitals);
 	int OnPacketAddParty(MSG_AddParty* pStd);
 	int OnPacketRemoveParty(MSG_RemoveParty* pStd);
 	int OnPacketSetHpMode(const MSG_STANDARD* packet);
@@ -301,7 +311,8 @@ public:
 	int OnPacketWithdraw(MSG_STANDARD* pStd);
 	int OnPacketReqChallange(MSG_STANDARD* pStd);
 	int OnPacketCloseShop(MSG_STANDARD* pStd);
-	int OnPacketSetShortSkill(MSG_SetShortSkill* pStd);
+	unsigned int m_formRevision{};
+	int OnPacketSetShortSkill(MSG_FormBarV1* pStd);
 	int OnPacketClearMenu(MSG_STANDARD* pStd);
 	int OnPacketCombineComplete(MSG_STANDARD* pStd);
 	int OnPacketCastleState(MSG_STANDARDPARM* pStd);
@@ -374,7 +385,7 @@ private:
 	ExtractedFlow SendAreaAutoSkillRequest(char& cSkillIndex, unsigned int& dwServerTime, int& nSpecForce, TMHuman*& pOver, WydVECTOR3& vec, int& extractedResult);
 	ExtractedFlow ApplyAutoSkillPkRules(char& cSkillIndex, TMHuman*& pOver, int& extractedResult);
 	// Helpers extracted from TMFieldScene::SkillUse.
-	ExtractedFlow SendAreaSkillRequest(int& bMoving, char& cSkillIndex, unsigned int& dwServerTime, int& nCannonIndex, int& nSpecForce, STRUCT_MOB*& pMobData, TMHuman*& pOver, WydVECTOR3& vec, int& extractedResult, bool afterApproach);
+	ExtractedFlow SendAreaSkillRequest(int& bMoving, char& cSkillIndex, unsigned int& dwServerTime, int& nCannonIndex, int& nSpecForce, STRUCT_MOB*& pMobData, TMHuman*& pOver, WydVECTOR3& vec, int& extractedResult, bool afterApproach, bool manual);
 	void CommitManualSkillCast(const MSG_Attack& attack, unsigned int now, int spectralForce, bool awaitResult);
 	int MoveIntoSkillRange(TMHuman& target, int skill, int range, unsigned int now);
 	void AddPartySkillTargets(int targetIndex, const TMHuman* pOver, const TMHuman* pTarget, MSG_Attack& stAttack);
@@ -575,6 +586,10 @@ public:
 	int m_nCoinMsgType{};
 	// Sub-guild prompt (coin mode 8) target, captured when the prompt opens.
 	unsigned int m_dwGuildPromptTargetID{};
+    unsigned int m_recruitRequest{}, m_recruitFee{};
+    unsigned short m_recruitTarget{};
+    char m_recruitName[16]{};
+    int ReceiveRecruitFee(MSG_STANDARD* packet);
 	char m_szGuildPromptTarget[16]{};
 	int m_nLastAutoTradePos{};
 	int m_nChatListSize{};
@@ -600,6 +615,7 @@ public:
 	MSG_UseItem m_stPotalItem{};
 	SlotItemConfirmation<STRUCT_ITEM> m_pendingItemConfirmation{};
 	SlotItemConfirmation<STRUCT_ITEM> m_pendingBargain{};
+	MSG_QuotedSale m_saleConfirmation{};
 	SlotItemConfirmation<STRUCT_ITEM> m_pendingPortalItem{};
 	MSG_CAPSULEUSEITEM m_stCapsuleItem{};
 	char m_cLastTown{};
@@ -633,6 +649,11 @@ public:
 	unsigned int m_dwLastCheckTime{};
 	unsigned int m_dwLastSetTargetHuman{};
 	MSG_AutoTrade m_stAutoTrade{};
+    unsigned short m_ownedShop{};
+    unsigned long long m_ownerSerial{}, m_stopSerial{}, m_browseSerial{};
+    void SendShopControl(unsigned char action, unsigned short id, unsigned long long serial);
+    int ReceiveShopControl(MSG_STANDARD* packet);
+    void RefreshShopName(TMHuman* actor);
 	IVector2 m_vecMyNext{};
 	unsigned int m_dwLastMouseDownTime{};
 	int m_nLastTime{};
@@ -656,6 +677,24 @@ public:
 	};
 	std::unordered_map<unsigned int, CapsuleTooltipQuery> m_capsuleTooltipQueries{};
 	MSG_CAPSULEINFO m_capsuleTooltipInfo{};
+    MSG_CAPSULEINFO m_peerSeals[15]{};
+    unsigned long long m_tradeSession{}, m_tradeSerial{};
+    unsigned int m_peerRevision{};
+    int m_peerTradeGold{};
+    unsigned short m_tradePeer{};
+    unsigned char m_tradePhase{};
+    unsigned char m_challengePrompt[32]{};
+    unsigned char m_kibitaDecision[36]{};
+    unsigned int m_stoneSerial{}, m_stoneForm{};
+    unsigned char m_stoneDecision[36]{};
+    STRUCT_ITEM m_stoneSource{};
+    bool RequestStone(int slot, const STRUCT_ITEM& item);
+    int ReceiveStone(MSG_STANDARD* packet);
+    void DecideStone(bool accept);
+    void SendTradeDecision(unsigned char action, const MSG_Trade& trade);
+    void ResetTradeSession();
+    int ReceiveTradeState(MSG_STANDARD* packet);
+    int ReceiveKibitaQuote(MSG_STANDARD* packet);
 	unsigned int m_capsuleHoverId{};
 	bool m_capsuleTooltipDirty{};
 	int m_nYear{};
@@ -902,6 +941,7 @@ public:
 	SText* m_pPotalText3{};
 	TMObject* m_pKhepraPortal{};
 	kefra_portal::ClientState m_kefraPortal{};
+	merchant_price_policy::ClientRegistry m_merchantPricePolicies{};
 	TMEffectBillBoard* m_pKhepraPortalEff1{};
 	TMEffectBillBoard* m_pKhepraPortalEff2{};
 	unsigned int m_dwKhepraDieTime{};
@@ -910,15 +950,27 @@ public:
 	int m_bTeleportMsg{};
 	int m_bIsDungeon{};
 	unsigned int m_dwSkillLastTime[248]{};
-	int m_pendingCastSkill{-1};
-	unsigned int m_pendingCastTarget{};
+	skill_cast::Pending m_pendingCast{};
+	unsigned long long CastConnection() const;
 	unsigned int m_dwAffectBlinkTime[32]{};
-	int m_nIsMP{};
 	int m_bShowExp{};
 	int m_bSkillBeltSwitch{};
 	// Server weather and the BerialGuard darkness override (BerielAuraPolicy.h).
 	beriel_aura::WeatherOverride m_berielAura{};
 	unsigned short m_sShopTarget{};
+    unsigned int m_shopSequence{};
+    unsigned int m_shopPending{};
+    unsigned int m_shopQuote{};
+    unsigned int m_shopPrices[27]{};
+    STRUCT_ITEM m_lessonBooks[27]{};
+    unsigned int m_lessonGeneration{};
+    int LessonSlot(int book) const;
+    unsigned int LessonTerms(int book) const;
+    unsigned int m_sealSequence{};
+    unsigned long long m_sealToken{};
+    STRUCT_ITEM m_selectedSeal{};
+    void ClearPremiumCatalog();
+    void RequestMerchantList(unsigned short merchant);
 
 public:
 	static int m_bPK;

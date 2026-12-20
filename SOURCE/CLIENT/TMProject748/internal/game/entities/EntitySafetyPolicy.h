@@ -117,11 +117,11 @@ namespace human_cape
             skinMeshType == 3 || skinMeshType == 8);
     }
 
-    // Costume selector 0 draws the item cape; 100 draws the costume cape.
-    // Other costume renderers replace the cape.
+    // Skeleton 85 lacks an approved 7.48 mesh for costume 100.
+    // The asset manifest pins this gate until all three skins have evidence.
     constexpr bool CostumeKeepsCape(int costume)
     {
-        return costume == 0 || costume == 100;
+        return costume == 0;
     }
 }
 

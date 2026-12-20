@@ -19,8 +19,8 @@ func (w *World) queueItemReward(p *Player, slot byte, rule model.VolatileRule) e
 		int(slot) >= model.PlayerCarrySlots || p.Char.Inv[slot].Index == 0 || !criticalItemReward(rule.Action) {
 		return errCriticalPersistenceIdentity
 	}
-	if w.criticalTradeReserved(p) {
-		return errCriticalPersistenceBusy
+	if conflict := w.criticalTradeConflict(p); conflict != noConflict {
+		return conflict.busy()
 	}
 	proposed := accountStateSnapshot(p.Account)
 	ch := &proposed.Chars[p.CharSlot]

@@ -2,6 +2,7 @@ package game
 
 import (
 	"strings"
+	"time"
 
 	"wydgo/internal/model"
 )
@@ -26,7 +27,11 @@ func (w *World) hostileMob(m *Mob) bool {
 // monster is targetable only by a member of that exact runtime. NPCs are
 // excluded; another player's combat summon follows playerCanAttackSummon.
 func (w *World) playerCanInteractWithMob(p *Player, m *Mob) bool {
-	if w.criticalGuildMobReserved(m) {
+	return w.playerCanInteractWithMobAt(p, m, w.now())
+}
+
+func (w *World) playerCanInteractWithMobAt(p *Player, m *Mob, now time.Time) bool {
+	if w.criticalGuildMobReserved(m) || !w.mobCombatOpenAt(m, now) {
 		return false
 	}
 	if !w.towerTargetAllowed(p, m) || !w.noatumTargetAllowed(p, m) {
@@ -66,8 +71,12 @@ func (w *World) playerCanInteractWithMob(p *Player, m *Mob) bool {
 // visible/targetable in one path while still attacking across a runtime wall
 // in another path.
 func (w *World) mobCanTargetPlayer(m *Mob, p *Player) bool {
-	return !isThornWall(m) && m.SummonerID == 0 && !w.criticalPlayerReserved(p) && w.playerCanInteractWithMob(p, m) &&
-		(p.Char == nil || !hasActiveAffectAt(p.Char, 28, w.now()))
+	return w.mobCanTargetPlayerAt(m, p, w.now())
+}
+
+func (w *World) mobCanTargetPlayerAt(m *Mob, p *Player, now time.Time) bool {
+	return m != nil && !isThornWall(m) && m.SummonerID == 0 && !w.criticalPlayerReserved(p) &&
+		w.playerCanInteractWithMobAt(p, m, now) && (p.Char == nil || !hasActiveAffectAt(p.Char, 28, now))
 }
 
 // mobKingdom derives a mob's kingdom from its cape, as players' kingdom is
@@ -261,7 +270,7 @@ func affectHasPlayerOwner(a *model.Affect) bool {
 
 // isCombatSummon reports a BM or contract summon that fights for its owner.
 func isCombatSummon(m *Mob) bool {
-	return m != nil && m.SummonerID != 0 && !m.Dead &&
+	return m != nil && m.SummonerID != 0 && !m.Dead && !m.waitingForTile &&
 		(m.SummonKind == summonKindBM || m.SummonKind == summonKindContract)
 }
 

@@ -2,6 +2,8 @@
 #include "TMFieldScene.h"
 #include "InventoryCellSlots.h"
 #include "FieldActionPolicy.h"
+#include "../../application/SceneSafetyPolicy.h"
+#include "../../core/ClientLanguage.h"
 #include "ClientDiagnostics.h"
 #include "SGrid.h"
 #include "SControlContainer.h"
@@ -265,16 +267,23 @@ void TMFieldScene::DropItem(unsigned int dwServerTime)
 	}
 }
 
+int TMFieldScene::PickupDestination(TMItem* item)
+{
+	if (!m_pGridInv || !item || !g_pObjectManager)
+		return -1;
+	const auto& mob = g_pObjectManager->m_stMobData;
+	const int shape = field_action::ItemGridShape(BASE_GetItemAbility(&item->m_stItem, EF_GRID));
+	const auto cell = m_pGridInv->CanAddItemInEmpty(g_pItemGridXY[shape][0], g_pItemGridXY[shape][1]);
+	const int slot = cell.x < 0 || cell.y < 0 ? -1 : cell.x + 9 * cell.y;
+	return field_action::PickupHint(slot, BASE_GetItemAbility(&item->m_stItem, EF_VOLATILE) == 2,
+		mob.Equip[13].sIndex, item->m_stItem.sIndex, mob.Carry, MAX_CARRY - 1);
+}
+
 int TMFieldScene::GetItem(TMItem* pItem)
 {
-	auto pGrid = m_pGridInv;
-	if (!pGrid || !pItem || !m_pMyHuman)
+	if (!m_pGridInv || !pItem || !m_pMyHuman)
 		return 0;
-	// A04-09: EF_GRID outside the eight footprints is footprint 0, as in
-	// SGridControlItem; the table has exactly eight rows.
-	const int nGridIndex = field_action::ItemGridShape(BASE_GetItemAbility(&pItem->m_stItem, 33));
-	const auto vecGrid = pGrid->CanAddItemInEmpty(g_pItemGridXY[nGridIndex][0], g_pItemGridXY[nGridIndex][1]);
-	if ((vecGrid.x > -1 && vecGrid.y > -1) || BASE_GetItemAbility(&pItem->m_stItem, 38) == 2)
+	if (PickupDestination(pItem) >= 0)
 	{
 		m_pMyHuman->MoveGet(pItem);
 		return 1;
@@ -318,6 +327,8 @@ void TMFieldScene::CloseInventoryPeers(const SPanel* nextPanel)
 		return panel && panel != nextPanel && panel->IsVisible();
 	};
 
+	if (nextPanel != m_pSkillMPanel || !nextPanel)
+		CloseSkillMaster();
 	if (nextPanel && shouldClose(m_pPotalPanel))
 		CancelPortalSelection();
 
@@ -449,7 +460,10 @@ void TMFieldScene::SetInVisibleInputCoin()
 		}
 	}
 	else if (m_nCoinMsgType == 6)
-		m_stCapsuleItem.SourPos = -1;
+{
+        m_stCapsuleItem.SourPos = -1;
+        m_sealToken = 0;
+    }
 	else if (m_nCoinMsgType == coin_input::kRuneDonationMode)
 		m_donationNpcTarget = 0;
 	else if (m_nCoinMsgType == 8)
@@ -972,6 +986,25 @@ void TMFieldScene::VisibleInputCharName(SGridControlItem* pItem, int nCellX, int
 		m_stCapsuleItem.ItemID = 0;
 		m_stCapsuleItem.GridX = nCellX;
 		m_stCapsuleItem.GridY = nCellY;
+        if (++m_sealSequence == 0) ++m_sealSequence;
+        m_sealToken = 0;
+        m_selectedSeal = *pItem->m_pItem;
+        struct Selection {
+            MSG_STANDARD header;
+            unsigned char version, slot;
+            unsigned short reserved;
+            unsigned int sequence;
+            STRUCT_ITEM visible;
+        };
+        static_assert(sizeof(Selection) == 28);
+        Selection selection{};
+        selection.header.Type = 0x7F48;
+        selection.header.ID = g_pObjectManager->m_dwCharID;
+        selection.version = 1;
+        selection.slot = static_cast<unsigned char>(SourPos);
+        selection.sequence = m_sealSequence;
+        selection.visible = m_selectedSeal;
+        SendOneMessage(reinterpret_cast<char*>(&selection), sizeof(selection));
 
 		auto pText = static_cast<SText*>(m_pControlContainer->FindControl(630));
 		auto pEdit = static_cast<SEditableText*>(m_pControlContainer->FindControl(627));
@@ -979,7 +1012,8 @@ void TMFieldScene::VisibleInputCharName(SGridControlItem* pItem, int nCellX, int
 		if (pText && pEdit)
 		{
 			m_nCoinMsgType = 6;
-			pText->SetText(g_pMessageStringTable[349], 0);
+			pText->SetText(const_cast<char*>(character_name::CapsulePrompt(
+				client_language::Session() == client_language::Language::Portuguese)), 0);
 			m_pControlContainer->SetFocusedControl(pEdit);
 			m_pInputGoldPanel->SetVisible(1);
 
@@ -988,7 +1022,7 @@ void TMFieldScene::VisibleInputCharName(SGridControlItem* pItem, int nCellX, int
 			if (pInputBG2)
 				pInputBG2->SetVisible(1);
 
-			pEdit->m_nMaxStringLen = 16;
+			pEdit->m_nMaxStringLen = 12;
 		}
 	}
 }
@@ -1007,6 +1041,8 @@ bool TMFieldScene::UseItem(SGridControlItem* pItem, int nType, int nItemSIndex, 
 
 		if (SourPos == -1)
 			SourPos = pItem->m_nCellIndexX + 9 * pItem->m_nCellIndexY;
+		if (nItemSIndex == 5338 || nItemSIndex == 3020)
+			return RequestStone(GetCarrySlotForCell(pItem->m_pGridControl, pItem->m_nCellIndexX, pItem->m_nCellIndexY), *pItem->m_pItem);
 		// FUN_00465f85 sends one row-major Carry index; slot 63 is not exposed.
 		if (SourPos < 0 || SourPos >= MAX_CARRY - 1)
 			return false;
@@ -1066,45 +1102,51 @@ bool TMFieldScene::SendCapsuleItem()
 	auto pItem = m_pGridInv->GetItem(m_stCapsuleItem.GridX, m_stCapsuleItem.GridY);
 	if (!pItem || !pItem->m_pItem || pItem->m_pItem->sIndex != 3443 ||
 		pItem->m_pItem->stEffect[0].cEffect != 59 ||
+		memcmp(pItem->m_pItem, &m_selectedSeal, 8) ||
 		pItem->m_nCellIndexX + 9 * pItem->m_nCellIndexY != m_stCapsuleItem.SourPos)
+	{
+		SetInVisibleInputCoin();
 		return false;
-
-	const auto rejectName = [this](int messageIndex)
+	}
+	if (!m_sealToken)
 	{
 		if (m_pMessagePanel)
 		{
-			m_pMessagePanel->SetMessage(g_pMessageStringTable[messageIndex], 2000);
+			const bool pt = client_language::Session() == client_language::Language::Portuguese;
+			m_pMessagePanel->SetMessage(pt ? "Aguarde a resposta ou feche e selecione o selo novamente."
+				: "Wait for a response, or close and select the seal again.", 4000);
 			m_pMessagePanel->SetVisible(1, 1);
 		}
 		return false;
-	};
-	char* name = pEditID->GetText();
-	const int len = static_cast<int>(strlen(name));
-	if (len < 4)
-		return rejectName(15);
-	if (len > 12)
-		return rejectName(16);
-	if (!BASE_CheckValidString(name))
-		return rejectName(17);
-
-	for (int i = 0; i < len - 1; ++i)
-	{
-		if (name[i] == -95 && name[i + 1] == -95)
-			return rejectName(17);
 	}
 
-	auto vec = m_pMyHuman->m_vecPosition;
+	const char* name = pEditID->GetText();
+	if (!character_name::ValidCapsuleName(name))
+	{
+		if (m_pMessagePanel)
+		{
+			m_pMessagePanel->SetMessage(character_name::CapsulePrompt(
+				client_language::Session() == client_language::Language::Portuguese), 2000);
+			m_pMessagePanel->SetVisible(1, 1);
+		}
+		return false;
+	}
 
-	m_stCapsuleItem.GridX = (int)vec.x;
-	m_stCapsuleItem.GridY = (int)vec.y;
-
-	sprintf_s(m_stCapsuleItem.NewMobname, "%s", name);
-	SendOneMessage((char*)&m_stCapsuleItem, sizeof(m_stCapsuleItem));
-
+	// Keep the selected inventory coordinates and editor until the scene changes.
+	auto extraction = m_stCapsuleItem;
+	extraction.GridX = static_cast<int>(m_pMyHuman->m_vecPosition.x);
+	extraction.GridY = static_cast<int>(m_pMyHuman->m_vecPosition.y);
+	sprintf_s(extraction.NewMobname, "%s", name);
+	char request[60]{};
+	extraction.Header.Type = 0x7F49;
+	memcpy(request, &extraction, 52);
+	memcpy(request + 52, &m_sealToken, 8);
+	if (!QueueClientPacket(request, sizeof(request)))
+		return false;
+	m_sealToken = 0;
 	m_dwUseItemTime = dwServerTime;
 
 	// The server publishes the capsule result after validation and persistence.
 
-	m_stCapsuleItem.SourPos = -1;
 	return true;
 }

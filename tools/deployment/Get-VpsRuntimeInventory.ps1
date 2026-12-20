@@ -3,6 +3,8 @@ function Get-VpsRuntimeInventory {
     param(
         [Parameter(Mandatory)] [string]$Repository,
         [switch]$WorkingTree,
+        [switch]$Launch,
+        [string[]]$VersionedFiles,
         [string[]]$AdditionalRuntimeData = @()
     )
     $ErrorActionPreference = 'Stop'
@@ -22,14 +24,30 @@ function Get-VpsRuntimeInventory {
     )
     $requiredPattern = ($required | ForEach-Object { [regex]::Escape($_) }) -join '|'
     $allowed = "^SOURCE/SERVER/data/(?:npcs/[^/]+\.json|content/boss/[^/]+\.lua|spawns/instances/[^/]+\.txt|spawns/areas/[a-z0-9]+(?:-[a-z0-9]+)*/NPCGener\.txt|(?:$requiredPattern))$"
-    $options = @('ls-files', '--cached')
-    if ($WorkingTree) { $options += @('--others', '--exclude-standard') }
-    $files = @(& git -C $Repository -c core.quotepath=false @options -- SOURCE/SERVER/data)
-    if ($LASTEXITCODE -ne 0) { throw 'Data inventory failed' }
+    if ($PSBoundParameters.ContainsKey('VersionedFiles')) {
+        $files = $VersionedFiles
+        foreach ($additional in $AdditionalRuntimeData) {
+            if ($files -cnotcontains $additional) { throw "Runtime input is missing from the source commit: $additional" }
+        }
+    } else {
+        $options = @('ls-files', '--cached')
+        if ($WorkingTree) { $options += @('--others', '--exclude-standard') }
+        $files = @(& git -C $Repository -c core.quotepath=false @options -- SOURCE/SERVER/data)
+        if ($LASTEXITCODE -ne 0) { throw 'Data inventory failed' }
+    }
     foreach ($additional in $AdditionalRuntimeData) {
         if ($additional -cnotmatch $allowed -or $additional -match '(^|/)\.\.(/|$)' -or
             $additional.Contains('\') -or !(Test-Path -LiteralPath (Join-Path $Repository $additional) -PathType Leaf)) {
             throw "Invalid additional runtime input: $additional"
+        }
+    }
+    $excluded = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    if ($Launch) {
+        $qa = Get-Content -LiteralPath (Join-Path $Repository 'tools/deployment/qa-content.json') -Raw | ConvertFrom-Json -AsHashtable
+        foreach ($name in $qa.templates.Keys) {
+            $file = "SOURCE/SERVER/data/npcs/$name"
+            if ($AdditionalRuntimeData -contains $file) { throw "QA template requested for launch: $file" }
+            [void]$excluded.Add($file)
         }
     }
     $included = [Collections.Generic.List[string]]::new()
@@ -53,7 +71,7 @@ function Get-VpsRuntimeInventory {
             if ($pathComparer.Equals($entry.FullName, $repositoryRoot)) { break }
             $entry = if ($entry -is [IO.FileInfo]) { $entry.Directory } else { $entry.Parent }
         }
-        $included.Add($file)
+        if ($excluded.Contains($file)) { $removed.Add($file) } else { $included.Add($file) }
     }
     foreach ($file in $required) {
         if ($included -cnotcontains "SOURCE/SERVER/data/$file") { throw "Missing runtime data: $file" }

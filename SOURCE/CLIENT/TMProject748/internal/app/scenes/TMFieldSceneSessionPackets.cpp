@@ -18,6 +18,7 @@ int TMFieldScene::OnPacketCNFCharacterLogout(MSG_STANDARD* pStd)
 
 	if (pStd->ID == g_pObjectManager->m_dwCharID)
 	{
+		m_pendingCast = {};
 		if (g_pDevice)
 			g_pDevice->m_nWidthShift = 0;
 
@@ -44,6 +45,8 @@ int TMFieldScene::OnPacketCNFCharacterLogout(MSG_STANDARD* pStd)
 
 bool TMFieldScene::RequestChannelTransfer(MSG_MessageWhisper& request)
 {
+	if (!g_pSocketManager || !g_pSocketManager->Sock || ExpireChannelTransfer())
+		return false;
 	if (m_channelTransferTarget || ChannelTransferPending(timeGetTime()))
 	{
 		if (m_pMessagePanel)
@@ -56,7 +59,6 @@ bool TMFieldScene::RequestChannelTransfer(MSG_MessageWhisper& request)
 	}
 
 	m_pendingChannelTransfer.reset();
-	m_bMsgRemoveServer = 0;
 	m_stRemoveServer = {};
 	const int destination = ParseChannelTransferDestination(request.String, MAX_SERVERNUMBER);
 	unsigned int requestID = 0;
@@ -80,7 +82,7 @@ bool TMFieldScene::RequestChannelTransfer(MSG_MessageWhisper& request)
 	}
 
 	if (requestID != 0)
-		m_pendingChannelTransfer = PendingChannelTransfer{timeGetTime(), destination, requestID};
+		m_pendingChannelTransfer = PendingChannelTransfer{timeGetTime(), destination, requestID, g_pSocketManager->ConnectionGeneration()};
 	return true;
 }
 
@@ -89,7 +91,9 @@ bool TMFieldScene::HandleChannelTransferRefusal(const MSG_MessagePanel& packet)
 	const auto requestID = channel_transfer_notice::ReadRefusedRequest(packet);
 	if (requestID == 0)
 		return false;
-	if (m_channelTransferTarget || m_bMsgRemoveServer || !ChannelTransferPending(timeGetTime()) ||
+	if (m_channelTransferTarget || !ChannelTransferPending(timeGetTime()) ||
+		m_pendingChannelTransfer->accepted || !g_pSocketManager ||
+		m_pendingChannelTransfer->source != g_pSocketManager->ConnectionGeneration() ||
 		m_pendingChannelTransfer->requestID != requestID)
 		return true;
 
@@ -108,12 +112,10 @@ int TMFieldScene::OnPacketCNFRemoveServer(MSG_CNFRemoveServer* pStd)
 	// Native 7.48 defers an already-connected migration packet until the
 	// disconnect callback, preserving the complete 0x50-byte wire image.
 	int destination = 0;
-	if (!ChannelTransferPending(timeGetTime()) || m_bMsgRemoveServer ||
-		!ParseMigrationServer(pStd->TID, MAX_SERVERNUMBER, destination) ||
-		destination != m_pendingChannelTransfer->destination)
+	if (!m_pendingChannelTransfer || !ParseMigrationServer(pStd->TID, MAX_SERVERNUMBER, destination) ||
+		!m_pendingChannelTransfer->Accept(timeGetTime(), g_pSocketManager->ConnectionGeneration(), destination))
 		return 1;
 	memmove(&m_stRemoveServer, pStd, sizeof(m_stRemoveServer));
-	m_bMsgRemoveServer = 1;
 
 	return 1;
 }
@@ -135,11 +137,15 @@ bool TMFieldScene::OnChannelTransferDisconnect()
 		return true;
 	}
 
-	const bool transferReady = ChannelTransferPending(timeGetTime()) && m_bMsgRemoveServer == 1;
+	if (m_pendingChannelTransfer && g_pSocketManager->Sock)
+		return true;
+	if (m_pendingChannelTransfer && !ChannelTransferPending(timeGetTime()))
+		ExpireChannelTransfer();
+	const bool transferReady = m_pendingChannelTransfer &&
+		m_pendingChannelTransfer->ClosedSource(timeGetTime(), g_pSocketManager->ConnectionGeneration());
 	const int requestedChannel = transferReady ? m_pendingChannelTransfer->destination : 0;
 	const auto ticket = m_stRemoveServer;
 	m_pendingChannelTransfer.reset();
-	m_bMsgRemoveServer = 0;
 	m_stRemoveServer = {};
 	if (!transferReady)
 		return false;
@@ -190,10 +196,23 @@ bool TMFieldScene::ConnectChannelTransfer(const MSG_CNFRemoveServer& ticket, int
 
 bool TMFieldScene::ExpireChannelTransfer()
 {
-	constexpr unsigned long long admissionTimeoutMs = 30000;
+	if (m_pendingChannelTransfer && (!ChannelTransferPending(timeGetTime()) ||
+		!g_pSocketManager || (g_pSocketManager->Sock &&
+			m_pendingChannelTransfer->source != g_pSocketManager->ConnectionGeneration())))
+	{
+		m_pendingChannelTransfer.reset();
+		m_stRemoveServer = {};
+		if (m_pMessagePanel)
+		{
+			m_pMessagePanel->SetMessage(ui_text::RowOr(g_UIString, ui_text::kLoginTimedOut,
+				"The login request timed out. Try again."), 4000);
+			m_pMessagePanel->SetVisible(1, 1);
+		}
+		return true;
+	}
 	if (!m_channelTransferTarget || !g_pSocketManager ||
 		m_channelTransferTarget->generation != g_pSocketManager->ConnectionGeneration() ||
-		GetTickCount64() - m_channelTransferTarget->startedAt < admissionTimeoutMs)
+		!channel_timing::AdmissionExpired(GetTickCount64(), m_channelTransferTarget->startedAt))
 		return false;
 
 	FailChannelTransfer(ui_text::RowOr(g_UIString, ui_text::kLoginTimedOut,

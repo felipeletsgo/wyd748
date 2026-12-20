@@ -356,7 +356,7 @@ func TestCriticalGambleFullInventoryRejectsPrivatePayout(t *testing.T) {
 	before, trade, peerTrade := accountStateSnapshot(p.Account), p.Trade, peer.Trade
 	w.handle(command{s: p.Session, pkt: criticalGambleRequest(p, 1000)})
 	if !reflect.DeepEqual(accountStateSnapshot(p.Account), before) || p.Trade != trade || peer.Trade != peerTrade ||
-		w.gambleJackpot != gambleJackpotMax || w.gamblePool != gamblePoolMax || rng.next != 4 || len(base.entered) != 0 ||
+		w.gambleJackpot != gambleJackpotMax || w.gamblePool != gamblePoolMax || rng.next != 0 || len(base.entered) != 0 ||
 		len(q.pending) != 0 || w.criticalInstanceReserved() || fallback.saves != 0 || peer.Session.QueuedPacketsForTest() != 0 {
 		t.Fatal("inventory rejection lost gold/pools, cancelled trade or admitted a write")
 	}

@@ -197,7 +197,7 @@ func (w *World) useMasteryReset(s *net.Session, p *Player, item *model.Item, slo
 	// This local score snapshot still uses the session-negotiated packet ABI.
 	s.Send(playerScorePacketForChar(p, ch))
 	s.Send(wire.UpdateEtc(p.ID, *ch))
-	s.Send(wire.SetShortSkill(p.ID, ch.ShortSkill))
+	s.Send(w.formBar(p))
 	s.Send(wire.SendItem(p.ID, placeInv, slot, ch.Inv[slot]))
 	s.Send(wire.MessagePanel(w.msg("_NN_Initialize_Skill")))
 }

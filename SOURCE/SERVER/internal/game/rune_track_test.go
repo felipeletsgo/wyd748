@@ -61,6 +61,70 @@ func enterRuneTrack(t *testing.T, w *World, p *Player, clock *fakeClock, room in
 	return inst
 }
 
+func TestRuneTrackThornWallStopsAtEncounterDeadline(t *testing.T) {
+	w, leader, member, _, clock := runeTrackTestWorld(t)
+	inst := enterRuneTrack(t, w, leader, clock, 0)
+	clock.Advance(31 * time.Second)
+	w.tickItemInstances(clock.Now())
+	if inst.State != "combat" {
+		t.Fatal("fixture did not start Rune Track combat")
+	}
+	w.npcRoles.ThornWall = "Vinha"
+	skill := model.SkillDef{Index: 98, ManaSpent: 10, Range: 6, Aggressive: 1}
+	w.skills = map[int]model.SkillDef{skill.Index: skill}
+	leader.Char.LearnedSkill |= 1 << 26
+
+	deadline := inst.RuneTrack.Start.Add(runeTrackDuration)
+	clock.Advance(deadline.Add(-time.Second).Sub(clock.Now()))
+	req := skillCastRequest{Skill: skill.Index, TargetX: leader.X + 3, TargetY: leader.Y}
+	wall := w.prepareThornWall(leader, req, skill)
+	if wall == nil {
+		t.Fatal("fixture could not place a wall before the deadline")
+	}
+	w.publishThornWall(leader, wall, skill, 40, 1)
+	if !member.hasVisible(wall.ID) || !w.thornWallAt(wall.X, wall.Y, inst.RuntimeID) {
+		t.Fatal("active wall did not reach the observer or collision index")
+	}
+	drainPlayerPackets(member)
+
+	claimCriticalTestPlayers(t, w, leader, member)
+	backend := &criticalTestStore{entered: make(chan criticalWrite, 1), failure: criticalCertifiedRejection(t)}
+	queue := newCriticalTestQueue(t, &criticalInstanceAtomicTestStore{&criticalInstanceTestStore{backend}}, 1, 4)
+	w.criticalWrites = newCriticalPersistenceOwner(queue)
+
+	probe := skillCastRequest{Skill: skill.Index, TargetX: leader.X, TargetY: leader.Y + 3}
+	if !w.canCastThornWall(leader, probe, skill) {
+		t.Fatal("fixture requires a second legal placement before the deadline")
+	}
+	clock.Advance(time.Second)
+	if w.canCastThornWall(leader, probe, skill) {
+		t.Error("wall placement remained open at the deadline before the instance tick")
+	}
+	w.tickItemInstances(clock.Now())
+	result := awaitCriticalResult(t, queue)
+	if result.err == nil {
+		t.Fatal("fixture did not reject the exit write")
+	}
+	w.applyCriticalCompletion(result)
+	if !inst.RuneTrack.Settled || w.playerRuntimeInstanceID(leader.ID) != inst.RuntimeID || w.criticalPlayerReserved(leader) {
+		t.Fatal("rejected exit did not retain the settled room with gameplay input available")
+	}
+	removals := 0
+	for _, packet := range readPvPTestPackets(t, member) {
+		if header := wire.ParseHeader(packet); header.Type == wire.OpRemoveMob && header.ID == wall.ID {
+			removals++
+		}
+	}
+	if member.hasVisible(wall.ID) || w.mobsByID[wall.ID] != nil || w.thornWallAt(wall.X, wall.Y, inst.RuntimeID) || removals != 1 {
+		t.Fatalf("deadline did not retire the wall for its observer and collision index: removals=%d", removals)
+	}
+	beforeMP, beforeCooldown := playerCurMP(leader.Char), leader.SkillReady[skill.Index]
+	if w.onSkillAttack(leader, req) || playerCurMP(leader.Char) != beforeMP ||
+		!leader.SkillReady[skill.Index].Equal(beforeCooldown) || len(w.sephiraObjects) != 0 {
+		t.Error("settled room accepted a new wall or charged the caster")
+	}
+}
+
 func TestMoveRuneIntruderKeepsCharacterAndWorldPositionsTogether(t *testing.T) {
 	w, leader, member, st, clock := runeTrackTestWorld(t)
 	inst := enterRuneTrack(t, w, leader, clock, 2)
@@ -887,6 +951,59 @@ func TestRuneTrackFloorPulseAndPortalRollback(t *testing.T) {
 	w.tickRunePortals(inst)
 	if p.Char.Inv[3].Index != 0 || chebyshev(p.X, p.Y, 3390, 1250) > 4 || chebyshev(member.X, member.Y, 3390, 1250) > 4 {
 		t.Fatal("portal did not move the complete party and consume powder")
+	}
+}
+
+func TestRuneTrackPortalReservesStationaryPartyMember(t *testing.T) {
+	for _, name := range []string{"commit", "rejection"} {
+		t.Run(name, func(t *testing.T) {
+			w, leader, member, _, clock := runeTrackTestWorld(t)
+			inst := enterRuneTrack(t, w, leader, clock, 5)
+			leader.X, leader.Y, leader.Char.X, leader.Char.Y = 3363, 1224, 3363, 1224
+			member.X, member.Y, member.Char.X, member.Char.Y = 3389, 1249, 3389, 1249
+			leader.Char.Inv[59] = model.Item{Index: 4032}
+			for _, p := range []*Player{leader, member} {
+				w.updatePlayerSpatial(p)
+				drainPlayerPackets(p)
+			}
+			claimCriticalTestPlayers(t, w, leader, member)
+			member.MovePublished = true
+			gate, release := criticalGate(t)
+			base := &criticalTestStore{entered: make(chan criticalWrite, 1), release: gate}
+			if name == "rejection" {
+				base.failure = criticalCertifiedRejection(t)
+			}
+			backend := &criticalInstanceRowsTestStore{&criticalInstanceAtomicTestStore{&criticalInstanceTestStore{base}}}
+			queue := newCriticalTestQueue(t, backend, 1, 1)
+			t.Cleanup(release)
+			w.criticalWrites, w.rng = newCriticalPersistenceOwner(queue), zeroRNG{}
+
+			w.tickRunePortals(inst)
+			awaitCriticalWrite(t, base.entered)
+			leaderTile := criticalTile(3390, 1250, inst.RuntimeID)
+			memberTile := criticalTile(member.X, member.Y, inst.RuntimeID)
+			if len(w.criticalTeleportTiles) != 2 || w.criticalTeleportTiles[leaderTile] != leader ||
+				w.criticalTeleportTiles[memberTile] != member || !member.MovePublished || leader.X != 3363 ||
+				leader.Char.Inv[59].Index != 4032 || member.Session.QueuedPacketsForTest() != 0 {
+				t.Fatal("pending portal must reserve both landings without publishing or consuming powder")
+			}
+			release()
+			result := awaitCriticalResult(t, queue)
+			w.applyCriticalCompletion(result)
+			if len(w.criticalTeleportTiles) != 0 || w.shuttingDown || member.X != 3389 || member.Y != 1249 {
+				t.Fatal("portal resolution did not release both landings or moved the stationary member")
+			}
+			if name == "rejection" {
+				if !errors.Is(result.err, base.failure) || leader.X != 3363 || leader.Char.Inv[59].Index != 4032 ||
+					!member.MovePublished || member.Session.QueuedPacketsForTest() != 0 {
+					t.Fatal("rejected portal changed the pending route, powder, position, or packets")
+				}
+				return
+			}
+			if result.err != nil || leader.X != 3390 || leader.Y != 1250 || leader.Char.Inv[59].Index != 0 || member.MovePublished {
+				t.Fatal("committed portal did not stop the stationary member and install the group move")
+			}
+		})
 	}
 }
 

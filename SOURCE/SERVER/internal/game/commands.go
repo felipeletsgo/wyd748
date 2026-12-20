@@ -131,9 +131,7 @@ func (w *World) executeClearInventory(s *net.Session, p *Player) {
 			return
 		}
 	}
-	images := criticalPreimages(p)
-	oldInv := p.Char.Inv
-	removed := clearInventory(p.Char)
+	removed := 0
 	failed := func() {
 		if !s.IsClosed() {
 			s.Send(wire.MessagePanel(w.msg("_WG_Save_Failed_Inventory_Was_Not_Changed")))
@@ -148,6 +146,14 @@ func (w *World) executeClearInventory(s *net.Session, p *Player) {
 		log.Printf("[#%d] /limparinv removed %d item(s) from account %q",
 			s.ID, removed, p.Account.Name)
 	}
+	if p.Char.Inv == ([model.MaxCarry]model.Item{}) &&
+		(w.criticalWrites == nil || (p.Account != nil && bindCriticalPlayer(p).current(w))) {
+		publish()
+		return
+	}
+	images := criticalPreimages(p)
+	oldInv := p.Char.Inv
+	removed = clearInventory(p.Char)
 	if w.criticalWrites != nil {
 		if err := w.queueCriticalLiveMutation("clear inventory", images, publish,
 			criticalLiveMutationOptions{reject: failed}); err != nil {
@@ -210,7 +216,7 @@ func (w *World) onMessageChat(s *net.Session, pkt []byte, receivedAt ...time.Tim
 			continue
 		}
 		// Chat text width is selected by the observer's negotiated client ABI.
-		observer.Session.Send(wire.MessageChat(p.ID, message))
+		queueChat(observer.Session, wire.MessageChat(p.ID, message))
 		observers++
 	}
 	log.Printf("[#%d] local CHAT %q (%d observer(s))", s.ID, p.Char.Name, observers)
@@ -262,7 +268,7 @@ func (w *World) onMessageWhisper(s *net.Session, pkt []byte, receivedAt ...time.
 			if observer == p || !observer.InWorld || observer.Session == nil {
 				continue // The sender's client already inserted its own message.
 			}
-			observer.Session.Send(wire.MessageWhisper(0, p.Char.Name, message, 3))
+			queueChat(observer.Session, wire.MessageWhisper(0, p.Char.Name, message, 3))
 		}
 		w.outbox.publish(outboxGlobalChat, outboxPayload{Sender: p.Char.Name, Message: message})
 	case chatChannelCitizenship:
@@ -276,7 +282,7 @@ func (w *World) onMessageWhisper(s *net.Session, pkt []byte, receivedAt ...time.
 				observer.Char == nil || observer.Char.Citizenship != p.Char.Citizenship {
 				continue
 			}
-			observer.Session.Send(wire.MessageWhisper(0, p.Char.Name, message, 3))
+			queueChat(observer.Session, wire.MessageWhisper(0, p.Char.Name, message, 3))
 		}
 		w.outbox.publish(outboxCitizenshipChat, outboxPayload{Sender: p.Char.Name, Message: message,
 			Citizenship: p.Char.Citizenship})
@@ -290,7 +296,7 @@ func (w *World) onMessageWhisper(s *net.Session, pkt []byte, receivedAt ...time.
 			if observer == p || !observer.InWorld || observer.Session == nil {
 				continue
 			}
-			observer.Session.Send(wire.MessageWhisper(0, p.Char.Name, message, 3))
+			queueChat(observer.Session, wire.MessageWhisper(0, p.Char.Name, message, 3))
 		}
 	case chatChannelGuild:
 		if !w.allowChat(p, chatChannelGuild, w.now()) {
@@ -539,8 +545,7 @@ func (w *World) characterInfoLine(ch *model.Char) string {
 		parts = append(parts, w.msg("_WG_No_Guild"))
 	}
 
-	// Citizenship is granted by NPC Kibita. Until that system exists,
-	// characterCitizenship returns empty and the field is omitted.
+	// Show assigned citizenship. See DOCS/wire-opcode-catalog.md#kibita-quest.
 	if citizenship := w.characterCitizenship(ch); citizenship != "" {
 		parts = append(parts, w.msg("_WG_Citizenship", citizenship))
 	}
@@ -582,7 +587,10 @@ func (w *World) deliverWhisper(s *net.Session, p *Player, target, message string
 	if strings.HasPrefix(message, "!") {
 		// '!' is not decorative text: the client's 0x334 handler writes the
 		// message to the H panel. The death letter uses this same channel.
-		recipient.Session.Send(wire.MessageWhisper(0, p.Char.Name, message, 0))
+		if !queueChat(recipient.Session, wire.MessageWhisper(0, p.Char.Name, message, 0)) {
+			queueChat(s, wire.MessagePanel(w.msgFor(p, "_WG_Whisper_Busy")))
+			return
+		}
 		log.Printf("[#%d] LETTER %q -> %q", s.ID, p.Char.Name, recipient.Char.Name)
 		return
 	}
@@ -592,7 +600,10 @@ func (w *World) deliverWhisper(s *net.Session, p *Player, target, message string
 	if recipientWorld != w {
 		senderID = 0
 	}
-	recipient.Session.Send(wire.MessageWhisper(senderID, p.Char.Name, message, 0))
+	if !queueChat(recipient.Session, wire.MessageWhisper(senderID, p.Char.Name, message, 0)) {
+		queueChat(s, wire.MessagePanel(w.msgFor(p, "_WG_Whisper_Busy")))
+		return
+	}
 	log.Printf("[#%d] WHISPER %q -> %q", s.ID, p.Char.Name, recipient.Char.Name)
 }
 
@@ -640,7 +651,7 @@ func (w *World) sendPartyChat(sender *Player, message string) {
 		if member == nil || !member.InWorld || member.Char == nil || member == sender {
 			continue // TMFieldScene inserts local text before sending.
 		}
-		member.Session.Send(wire.MessageWhisper(0, sender.Char.Name, "="+message, 1))
+		queueChat(member.Session, wire.MessageWhisper(0, sender.Char.Name, "="+message, 1))
 	}
 }
 
@@ -703,4 +714,12 @@ func (w *World) executeShout(s *net.Session, p *Player, message string) {
 		return
 	}
 	publish()
+}
+
+func queueChat(s *net.Session, packets ...[]byte) bool {
+	if s != nil && s.TrySendOptional(sceneQueueReserve(s.QueueCapacity()), packets...) {
+		return true
+	}
+	metricChatSkipped.Add(1)
+	return false
 }

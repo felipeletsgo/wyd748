@@ -1,0 +1,5 @@
+{
+  "client": "SOURCE/CLIENT",
+  "server": "SOURCE/SERVER",
+  "build": "build/temporary/client-build"
+}

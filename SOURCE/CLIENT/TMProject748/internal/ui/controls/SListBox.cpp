@@ -90,7 +90,7 @@ SListBoxPartyItem::SListBoxPartyItem(char* iStrText, unsigned int idwFontColor, 
 	sprintf(szLevel, "%d", m_nLevel + 1);
 
 	m_pLevelText = new SText(-1, szLevel, 0xFFFFFFAA, 74.0f, 3.0f, 8.0f, 12.0f, 0, 0x77777777, 1, 0);
-	m_pHpProgress = new SProgressBar(7, nHp, nMaxHp, 0.0f, 15.0f, 110.0f, 8.0f, 0xFFFFFFFF, 0xFFFFFFFF, 1);
+	m_pHpProgress = new SProgressBar(7, nHp, nMaxHp, 0.0f, 15.0f, 110.0f, 8.0f, 0xFFFFFFFF, 0xFFFFFFFF, SProgressBar::TMPROGRESS_STYLE_PARTY);
 
 	char *pDest = strchr(iStrText, '^');
 	if (pDest && !IsClearString2(iStrText, pDest - iStrText))
@@ -135,7 +135,7 @@ void SListBoxPartyItem::FrameMove2(stGeomList* pDrawList, TMVector2 ivItemPos, i
 	SListBoxItem::FrameMove2(pDrawList, ivItemPos, inParentLayer, nFlag);
 }
 
-SListBoxServerItem::SListBoxServerItem(int nTextureSet, char* iStrText, unsigned int idwFontColor, float inX, float inY, float inWidth, float inHeight, int nCount, char cCastle, char cGoldBug, ServerChannelDestination destination)
+SListBoxServerItem::SListBoxServerItem(int nTextureSet, char* iStrText, unsigned int idwFontColor, float inX, float inY, float inWidth, float inHeight, ChannelCapacity capacity, char cCastle, char cGoldBug, ServerChannelDestination destination)
 	: SListBoxItem(iStrText,
 		idwFontColor,
 		inX,
@@ -146,7 +146,7 @@ SListBoxServerItem::SListBoxServerItem(int nTextureSet, char* iStrText, unsigned
 		0x77777777,
 		1,
 		0),
-	m_nCurrent(nCount),
+	m_capacity(capacity),
 	m_destination(destination)
 {
 	m_pBusyProgress = 0;
@@ -174,7 +174,8 @@ SListBoxServerItem::SListBoxServerItem(int nTextureSet, char* iStrText, unsigned
 		dwCol2 = 0xFF222222;
 	}
 
-	m_pBusyProgress = new SProgressBar(nTextureSet, nCount < 0 ? 0 : nCount, 600, inWidth - 58.0f, 6.0f, 20.0f, 6.0f, dwCol1, dwCol2, 1);
+	if (capacity.Availability() != ChannelCapacity::State::Unknown)
+		m_pBusyProgress = new SProgressBar(nTextureSet, capacity.count, capacity.limit, inWidth - 58.0f, 6.0f, 20.0f, 6.0f, dwCol1, dwCol2, 1);
 }
 
 SListBoxServerItem::~SListBoxServerItem()
@@ -507,9 +508,10 @@ int SListBox::OnMouseEvent(unsigned int dwFlags, unsigned int wParam, int nX, in
 	const int row = grid_cell_geometry::CellAt(static_cast<float>(nY) - m_nPosY, m_nHeight, m_nVisibleCount);
 	const int itemIndex = row >= 0 && row < m_nVisibleCount && row < m_nNumItem - m_nStartItemIndex
 		? m_nStartItemIndex + row : -1;
-	if (GetItem(itemIndex))
-	{
-		m_nSelectedItem = itemIndex;
+	if (GetItem(itemIndex) || m_dwControlID == 12545)
+    {
+        // Blank travel rows cancel any prior destination.
+        m_nSelectedItem = GetItem(itemIndex) ? itemIndex : -1;
 		if (m_pEventListener != nullptr)
 		{
 			m_bRButton = dwFlags == WM_RBUTTONUP;

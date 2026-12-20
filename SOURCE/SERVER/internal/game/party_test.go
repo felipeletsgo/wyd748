@@ -51,12 +51,12 @@ func TestPartyRequestRejectsInvalidTargetsAndPartyState(t *testing.T) {
 			w.criticalDisconnects = map[*gameNet.Session]*criticalDisconnect{
 				inviter.Session: {player: inviter},
 			}
-		}},
+		}, wantPacket: 1},
 		{name: "reserved target", targetID: 2, edit: func(w *World, _, target *Player) {
 			w.criticalDisconnects = map[*gameNet.Session]*criticalDisconnect{
 				target.Session: {player: target},
 			}
-		}},
+		}, wantPacket: 1},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

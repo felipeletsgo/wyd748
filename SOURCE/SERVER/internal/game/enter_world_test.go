@@ -62,8 +62,8 @@ func TestEnterWorldPublishesAllShortcutsInBothSnapshots(t *testing.T) {
 				t.Fatalf("entry shortcut slots = %v, want %v", got, want)
 			}
 			confirmed = true
-		case wire.OpSetShortSkill:
-			if !confirmed || len(packet) != 32 {
+		case wire.OpFormBarV1:
+			if !confirmed || len(packet) != wire.FormBarSize {
 				t.Fatalf("unexpected full shortcut update: length=%d after confirmation=%t", len(packet), confirmed)
 			}
 			if got := [20]byte(packet[12:32]); got != want {

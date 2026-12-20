@@ -2,7 +2,6 @@ package playerportal
 
 import (
 	"bytes"
-	"encoding/base64"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -11,7 +10,6 @@ import (
 	_ "image/gif"  // GIF uploads
 	_ "image/jpeg" // JPEG uploads
 	_ "image/png"  // PNG uploads
-	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -23,8 +21,8 @@ import (
 // The WYD 7.48 client draws a guild mark from a 16x12, 24-bit BMP of 630 or
 // 632 bytes (TMFieldScene::Guildmark_IsCorrectBMP). A leader's ready-to-use
 // BMP is stored unchanged; other images are converted. The client requests
-// "b<group:02><channel:02><guild:04>.bmp"; Caddy maps every group/channel to
-// the single "<guild:04>.bmp" file written here.
+// "b<group:02><channel:02><guild:04>.bmp"; the API resolves its current
+// generation before serving the file.
 const (
 	GuildMarkWidth   = 16
 	GuildMarkHeight  = 12
@@ -260,170 +258,12 @@ func writeGuildMarkWithOps(dir string, guild uint16, bmp []byte, ops guildMarkFi
 }
 
 func guildMarkInfo(dir string, guild uint16) map[string]any {
-	return guildMarkInfoFor(dir, guild, time.Time{})
-}
-
-func guildMarkInfoFor(dir string, guild uint16, createdAt time.Time) map[string]any {
 	if dir == "" {
 		return nil
 	}
-	path := filepath.Join(dir, GuildMarkFileName(guild))
-	stat, err := os.Stat(path)
-	if err != nil {
+	stat, err := os.Stat(filepath.Join(dir, GuildMarkFileName(guild)))
+	if err != nil || !stat.Mode().IsRegular() {
 		return nil
 	}
-	if !createdAt.IsZero() && stat.ModTime().Before(createdAt.Truncate(time.Second)) {
-		_ = os.Remove(path)
-		return nil
-	}
-	return map[string]any{"url": GuildMarkURL(guild), "updatedAt": stat.ModTime().UTC().Format(time.RFC3339)}
-}
-
-func pruneStaleGuildMarks(dir string, guilds []SavedPublicGuild) {
-	if dir == "" {
-		return
-	}
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return
-	}
-	createdByID := make(map[uint16]time.Time, len(guilds))
-	for _, g := range guilds {
-		createdByID[g.ID] = g.CreatedAt
-	}
-	for _, entry := range entries {
-		if entry.IsDir() {
-			continue
-		}
-		name := entry.Name()
-		if len(name) != 8 || !strings.HasSuffix(name, ".bmp") {
-			continue
-		}
-		var id uint16
-		valid := true
-		for i := 0; i < 4; i++ {
-			if name[i] < '0' || name[i] > '9' {
-				valid = false
-				break
-			}
-			id = id*10 + uint16(name[i]-'0')
-		}
-		if !valid || id < model.MinGuildID || id > model.MaxGuildID {
-			continue
-		}
-		createdAt, active := createdByID[id]
-		if !active {
-			_ = os.Remove(filepath.Join(dir, name))
-			continue
-		}
-		if !createdAt.IsZero() {
-			if info, statErr := entry.Info(); statErr == nil && info.ModTime().Before(createdAt.Truncate(time.Second)) {
-				_ = os.Remove(filepath.Join(dir, name))
-			}
-		}
-	}
-}
-
-// guildLeadership resolves the signed-in account's guild. Only the leader may
-// change the mark; members can still see it.
-func (h *Handler) guildLeadership(w http.ResponseWriter, r *http.Request) (guildMembership, bool) {
-	s, _, ok := h.current(r)
-	if !ok || s.Account == "" {
-		failure(w, 401, "Sign in to manage your guild")
-		return guildMembership{}, false
-	}
-	profile, err := h.cfg.Backend.Profile(r.Context(), s.Account)
-	if err != nil {
-		failure(w, 503, "Profile unavailable")
-		return guildMembership{}, false
-	}
-	snapshot, err := h.publicGuildSnapshot(r.Context())
-	if err != nil {
-		failure(w, 503, "Guild unavailable")
-		return guildMembership{}, false
-	}
-	membership, found := accountGuild(profile, snapshot)
-	if !found {
-		failure(w, 404, "None of your characters belongs to a guild")
-		return guildMembership{}, false
-	}
-	return membership, true
-}
-
-func (h *Handler) guildManage(w http.ResponseWriter, r *http.Request) {
-	membership, ok := h.guildLeadership(w, r)
-	if !ok {
-		return
-	}
-	reply(w, 200, map[string]any{"version": 1, "guild": map[string]any{
-		"id": membership.Guild.ID, "name": membership.Guild.Name, "kingdom": membership.Guild.Kingdom,
-		"fame": membership.Guild.Fame, "members": membership.Guild.Members,
-	}, "character": membership.Character, "rank": membership.Rank,
-		"leader": membership.Rank == model.GuildRankLeader, "marksEnabled": h.cfg.GuildMarkDir != "",
-		"mark": guildMarkInfoFor(h.cfg.GuildMarkDir, membership.Guild.ID, membership.Guild.CreatedAt), "source": "persisted snapshot"})
-}
-
-func (h *Handler) uploadGuildMark(w http.ResponseWriter, r *http.Request) {
-	membership, ok := h.guildLeadership(w, r)
-	if !ok {
-		return
-	}
-	if membership.Rank != model.GuildRankLeader {
-		failure(w, 403, "Only the guild leader can change the guild mark")
-		return
-	}
-	if h.cfg.GuildMarkDir == "" {
-		failure(w, 503, "Guild marks are not available")
-		return
-	}
-	var body struct {
-		Image string `json:"image"`
-	}
-	// Base64 of the 64 KB image limit plus JSON framing.
-	if !decodeLimited(w, r, &body, 96<<10) {
-		return
-	}
-	if !h.allow(fmt.Sprintf("guildmark:%d", membership.Guild.ID), 6) {
-		failure(w, 429, "Please wait before changing the mark again")
-		return
-	}
-	raw, err := base64.StdEncoding.DecodeString(body.Image)
-	if err != nil {
-		failure(w, 400, errGuildMarkImage.Error())
-		return
-	}
-	bmp, err := PrepareGuildMark(raw)
-	if err != nil {
-		failure(w, 400, err.Error())
-		return
-	}
-	if err := writeGuildMark(h.cfg.GuildMarkDir, membership.Guild.ID, bmp); err != nil {
-		failure(w, 503, "The guild mark could not be saved")
-		return
-	}
-	reply(w, 200, map[string]any{"version": 1, "mark": guildMarkInfoFor(h.cfg.GuildMarkDir, membership.Guild.ID, membership.Guild.CreatedAt)})
-}
-
-func (h *Handler) deleteGuildMark(w http.ResponseWriter, r *http.Request) {
-	if !decode(w, r, &struct{}{}) {
-		return
-	}
-	membership, ok := h.guildLeadership(w, r)
-	if !ok {
-		return
-	}
-	if membership.Rank != model.GuildRankLeader {
-		failure(w, 403, "Only the guild leader can change the guild mark")
-		return
-	}
-	if h.cfg.GuildMarkDir == "" {
-		failure(w, 503, "Guild marks are not available")
-		return
-	}
-	err := os.Remove(filepath.Join(h.cfg.GuildMarkDir, GuildMarkFileName(membership.Guild.ID)))
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		failure(w, 503, "The guild mark could not be removed")
-		return
-	}
-	reply(w, 200, map[string]any{"version": 1, "mark": nil})
+	return map[string]any{"url": GuildMarkURL(guild), "updatedAt": stat.ModTime().UTC().Format(time.RFC3339Nano)}
 }

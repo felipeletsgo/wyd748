@@ -1,12 +1,70 @@
 package game
 
 import (
+	"bytes"
 	"errors"
 	"testing"
 
 	"wydgo/internal/model"
 	gameNet "wydgo/internal/net"
+	"wydgo/internal/wire"
 )
+
+func checkKillBalanceFrames(t *testing.T, p *Player, saved model.Char, expected int) {
+	t.Helper()
+	want := wire.UpdateEtc(p.ID, saved)
+	count := 0
+	for p.Session.QueuedPacketsForTest() > 0 {
+		packet, ok := p.Session.DequeuePacketForTest()
+		if !ok || !wire.Decrypt(packet) {
+			t.Fatal("invalid kill packet")
+		}
+		header := wire.ParseHeader(packet)
+		if header.Type != wire.OpUpdateEtc {
+			continue
+		}
+		if header.ID != p.ID || !bytes.Equal(packet[12:], want[12:]) {
+			t.Fatal("kill balance differs from the saved character")
+		}
+		count++
+	}
+	if count != expected {
+		t.Fatalf("got %d balance updates, want %d", count, expected)
+	}
+}
+
+func TestLockedCoinBalanceWithoutExperienceShare(t *testing.T) {
+	for _, size := range []int{1, 2} {
+		w, p, mob, st := killRewardTestWorld(t, nil)
+		p.Char.Evolution, p.Char.Score.Level = "celestial", 39
+		p.Char.Gold = 71
+		mob.Def.Gold = 0
+		w.items[500] = model.ItemDef{Index: 500, Price: 13}
+		w.volatiles = model.VolatileCatalog{
+			Items:     map[uint16]model.VolatileRule{500: {Action: "ground_gold", ValueSource: "price"}},
+			ItemCodes: map[uint16]int{500: 2},
+		}
+		var plans []*killRewardPlan
+		for i := 0; i < size; i++ {
+			if i > 0 {
+				mob = &Mob{ID: mob.ID + 1, Def: mob.Def, X: mob.X, Y: mob.Y, GenerIndex: -1}
+				w.mobs = append(w.mobs, mob)
+				w.registerMobSpatial(mob)
+				p.show(mob.ID)
+			}
+			plan := w.planMobKill(p, mob, 500, 37)
+			if plan == nil || len(plan.shares) != 0 || plan.gold != 0 {
+				t.Fatal("expected coins alone")
+			}
+			plans = append(plans, plan)
+		}
+		if !w.commitKillRewardBatch(p, plans, nil, "coin reward") || st.saves != 1 ||
+			p.Char.Gold != uint32(71+size*13) || st.queuedAtSave != 0 {
+			t.Fatal("coin credit was not staged once")
+		}
+		checkKillBalanceFrames(t, p, st.saved[0].Chars[p.CharSlot], 1)
+	}
+}
 
 type killAuditStore struct {
 	err          error

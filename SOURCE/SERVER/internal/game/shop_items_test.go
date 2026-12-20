@@ -52,14 +52,21 @@ func TestRegionalMerchantStockOpensAndBuys(t *testing.T) {
 			w.registerMobSpatial(mob)
 			p.show(mob.ID)
 
-			w.onUseNPC(p.Session, useNPCPacket(mob.ID))
+			request := inboundPacket(wire.OpMerchantRequestV1, 20)
+			binary.LittleEndian.PutUint16(request[12:14], mob.ID)
+			binary.LittleEndian.PutUint16(request[14:16], 1)
+			binary.LittleEndian.PutUint32(request[16:20], 1)
+			w.handle(command{s: p.Session, pkt: request})
 			packets := readPvPTestPackets(t, p)
-			if p.ShopNPC != mob.ID || len(packets) != 1 || wire.ParseHeader(packets[0]).Type != wire.OpShopList {
+			if p.ShopNPC != mob.ID || len(packets) != 2 ||
+				len(packets[0]) != 352 || wire.ParseHeader(packets[0]).Type != wire.OpMerchantListV1 ||
+				wire.ParseHeader(packets[1]).Type != wire.OpMerchantPricePolicy {
 				t.Fatal("NPC did not open the ordinary shop")
 			}
+			quote := packets[0]
 			stock := make(map[uint16]int, clientShopSlots)
 			for i := range clientShopSlots {
-				index := binary.LittleEndian.Uint16(packets[0][16+i*8:])
+				index := binary.LittleEndian.Uint16(quote[16+i*8:])
 				stock[index] = i
 			}
 			for _, item := range scenario.items {
@@ -70,10 +77,13 @@ func TestRegionalMerchantStockOpensAndBuys(t *testing.T) {
 				price := uint32(catalog.Items[item].Price)
 				before := p.Char.Gold
 				p.Char.Gold = before + price
-				buy := make([]byte, 24)
+				buy := inboundPacket(wire.OpMerchantBuyV1, 40)
 				binary.LittleEndian.PutUint16(buy[12:], mob.ID)
 				binary.LittleEndian.PutUint16(buy[14:], uint16(slot%9+27*(slot/9)))
-				w.onBuyItem(p.Session, buy)
+				copy(buy[24:28], quote[240:244])
+				copy(buy[28:36], quote[16+slot*8:24+slot*8])
+				copy(buy[36:40], quote[244+slot*4:248+slot*4])
+				w.handle(command{s: p.Session, pkt: buy})
 				if p.Char.Gold != before || countInventoryItem(p.Char, item) == 0 {
 					t.Fatalf("item %d was not purchased at catalog price %d", item, price)
 				}

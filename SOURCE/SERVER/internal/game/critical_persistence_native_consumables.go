@@ -126,8 +126,8 @@ func (w *World) queueNativeConsumable(p *Player, item *model.Item, slot byte, ru
 		int(slot) >= model.PlayerCarrySlots || item != &p.Char.Inv[slot] || item.Index == 0 || !criticalNativeConsumable(rule.Action) {
 		return errCriticalPersistenceIdentity
 	}
-	if w.criticalTradeReserved(p) {
-		return errCriticalPersistenceBusy
+	if conflict := w.criticalTradeConflict(p); conflict != noConflict {
+		return conflict.busy()
 	}
 	proposed, err := w.prepareNativeConsumable(p, slot, rule, code)
 	if err != nil {
@@ -137,29 +137,21 @@ func (w *World) queueNativeConsumable(p *Player, item *model.Item, slot byte, ru
 	prepared := &proposed.Chars[p.CharSlot]
 	participants := []*Player{p}
 	accounts := []*model.Account{proposed}
-	trade := p.Trade
-	var peer *Player
-	var peerTrade *TradeState
-	var peerBefore *model.Account
-	var offer, peerOffer TradeState
-	if trade != nil {
-		peer = w.playerByID(trade.OpponentID)
-		if peer == nil || peer == p || !peer.InWorld || peer.Account == nil || peer.Trade == nil || peer.Trade.OpponentID != p.ID {
-			return errCriticalPersistenceIdentity
-		}
-		peerTrade, peerBefore = peer.Trade, accountStateSnapshot(peer.Account)
-		offer, peerOffer = *trade, *peerTrade
-		participants = append(participants, peer)
-		accounts = append(accounts, peerBefore)
+	retainedTrade, validTrade := w.retainTradeState(p)
+	if !validTrade {
+		return errCriticalPersistenceIdentity
+	}
+	if retainedTrade.peer != nil {
+		participants = append(participants, retainedTrade.peer)
+		accounts = append(accounts, retainedTrade.account)
 	}
 	checkRetained := func() error {
-		if !reflect.DeepEqual(accountStateSnapshot(p.Account), before) || p.Trade != trade ||
-			(trade != nil && (*trade != offer || peer.Trade != peerTrade || *peerTrade != peerOffer ||
-				!reflect.DeepEqual(accountStateSnapshot(peer.Account), peerBefore))) {
+		if !reflect.DeepEqual(accountStateSnapshot(p.Account), before) || !retainedTrade.unchanged(p) {
 			return errCriticalPersistenceIdentity
 		}
 		return nil
 	}
+	var beforeVitals partyVitals
 	_, err = w.submitCriticalWriteWithRejection(criticalWrite{accounts: accounts}, participants, false,
 		func(criticalPersistenceResult) error {
 			if err := checkRetained(); err != nil {
@@ -169,6 +161,7 @@ func (w *World) queueNativeConsumable(p *Player, item *model.Item, slot byte, ru
 			ch.Inv[slot] = prepared.Inv[slot]
 			switch rule.Action {
 			case "arch_crystal":
+				beforeVitals = currentPartyVitals(p)
 				ch.ArchCrystals, ch.Exp, ch.Score.Level = prepared.ArchCrystals, prepared.Exp, prepared.Score.Level
 				syncProgression(ch)
 				w.recalcPlayer(ch)
@@ -185,13 +178,8 @@ func (w *World) queueNativeConsumable(p *Player, item *model.Item, slot byte, ru
 			}
 			return nil
 		}, func(criticalPersistenceResult) error {
-			if trade != nil {
-				p.Trade, peer.Trade = nil, nil
-				for _, participant := range participants {
-					if !participant.Session.IsClosed() {
-						participant.Session.Send(wire.CloseTrade(participant.ID))
-					}
-				}
+			if retainedTrade.trade != nil {
+				w.closeTradeContext(p, "native consumables")
 			}
 			if p.Session.IsClosed() {
 				return nil
@@ -203,6 +191,7 @@ func (w *World) queueNativeConsumable(p *Player, item *model.Item, slot byte, ru
 				session.Send(playerScorePacketForChar(p, ch))
 				session.Send(wire.UpdateEtc(p.ID, *ch))
 				w.syncPlayerVitalsToObservers(p)
+				w.publishPartyChange(p, beforeVitals)
 				if ch.ArchCrystals == archCrystalCount {
 					session.Send(wire.MessagePanel(w.msg("_WG_Four_Oaths_Complete")))
 				}
@@ -220,7 +209,7 @@ func (w *World) queueNativeConsumable(p *Player, item *model.Item, slot byte, ru
 			case "mastery_reset":
 				session.Send(playerScorePacketForChar(p, ch))
 				session.Send(wire.UpdateEtc(p.ID, *ch))
-				session.Send(wire.SetShortSkill(p.ID, ch.ShortSkill))
+				session.Send(w.formBar(p))
 				session.Send(wire.SendItem(p.ID, placeInv, slot, ch.Inv[slot]))
 				session.Send(wire.MessagePanel(w.msg("_NN_Initialize_Skill")))
 			}

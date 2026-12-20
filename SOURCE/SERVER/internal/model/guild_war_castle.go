@@ -153,9 +153,21 @@ func (r *GuildRegistry) castleSealLeader(character string, now time.Time) *Guild
 // already include living/public-space/status validation in the coordinator.
 // Every invalid sample resets progress, including an unauthorized owner change.
 func (p *CastleSealProgress) Observe(r *GuildRegistry, character string, x, y uint16, eligible bool, now time.Time) bool {
+	if !eligible {
+		*p = CastleSealProgress{}
+		return false
+	}
+	return p.ObserveOnChannel(r, character, x, y, 0, now)
+}
+
+// ObserveOnChannel checks the resolved leader's citizenship. Zero preserves standalone rules.
+func (p *CastleSealProgress) ObserveOnChannel(r *GuildRegistry, character string, x, y uint16, channel byte, now time.Time) bool {
 	var g *Guild
-	if eligible && x == 1046 && y == 1690 {
+	if x == 1046 && y == 1690 {
 		g = r.castleSealLeader(character, now)
+		if g != nil && channel != 0 && g.Citizenship != channel {
+			g = nil
+		}
 	}
 	if g == nil {
 		*p = CastleSealProgress{}

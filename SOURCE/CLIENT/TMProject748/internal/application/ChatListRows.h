@@ -10,6 +10,12 @@
 // deletes it. Thus no item exists without an owner, and no row is added twice.
 namespace chat_rows
 {
+// Both 7.48 chat envelopes reserve only the final byte. Shout is separate.
+inline void Terminate(char (&text)[96])
+{
+    text[95] = 0;
+}
+
 // Head length in bytes: `limit`, or one byte less when the byte at limit - 1
 // starts a double-byte pair. `clearAtLimit` is IsClearString(text, limit - 1).
 constexpr std::size_t CutAt(std::size_t limit, bool clearAtLimit)

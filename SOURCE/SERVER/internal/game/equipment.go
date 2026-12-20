@@ -89,12 +89,15 @@ func setItemSanc(item *model.Item, level int) bool {
 	return false
 }
 
-// refinementLocked protects costumes, fairies, premium horses, and Master
+// refinementLocked protects costumes, fairies, mounts, and Master
 // capes from generic refinement. Master capes retain their Odin composition.
 // Fairy Water keeps its own fixed-target rule for Naiad/Grewpain.
 func refinementLocked(def model.ItemDef) bool {
 	tier, cape := model.KingdomCapeTierOf(def.Index)
-	return model.IsCostumeDef(def) || def.Pos&(1<<model.FamiliarSlot) != 0 || hasNativeHorseBinding(def) ||
+	return model.IsCostumeDef(def) || def.Pos&(1<<model.FamiliarSlot) != 0 ||
+		model.IsMountEgg(def.Index) || model.IsMount(def.Index) ||
+		(def.Index >= 3980 && def.Index <= 3992) ||
+		(def.Pos&(1<<mountSlot) != 0 && timedItemDuration(def, def.Index, mountSlot) > 0) ||
 		cape && tier == model.CapeTierMaster
 }
 
@@ -221,7 +224,7 @@ func itemAbility(item model.Item, def model.ItemDef, effect string) int {
 func (w *World) equipmentPvPAbility(ch *model.Char, effect string) int {
 	total := 0
 	for slot, item := range ch.Equip {
-		if item.Index == 0 || slot == mountSlot || !clientEquipSlotSupported(byte(slot)) {
+		if !w.activeGear(item) || slot == mountSlot || !clientEquipSlotSupported(byte(slot)) {
 			continue
 		}
 		if def, ok := w.items[item.Index]; ok && def.Pos > 1 {
@@ -238,7 +241,7 @@ func (w *World) weaponCriticalDamage(p *Player) int {
 	bonus := 0
 	for _, slot := range [...]int{6, 7} {
 		item := p.Char.Equip[slot]
-		if def, ok := w.items[item.Index]; ok && def.Pos&64 != 0 {
+		if def, ok := w.items[item.Index]; ok && def.Pos&64 != 0 && w.activeGear(item) {
 			bonus += itemAbility(item, def, "EF_CRITICALDAMAGE")
 		}
 	}
@@ -249,7 +252,7 @@ func (w *World) equipmentDamage(ch *model.Char) int {
 	value := 0
 	for slot, item := range ch.Equip {
 		if !clientEquipSlotSupported(byte(slot)) || slot == 6 || slot == 7 ||
-			slot == mountSlot || item.Index == 0 {
+			slot == mountSlot || !w.activeGear(item) {
 			continue
 		}
 		if def, ok := w.items[item.Index]; ok {
@@ -259,6 +262,8 @@ func (w *World) equipmentDamage(ch *model.Char) int {
 	left, right := ch.Equip[6], ch.Equip[7]
 	ldef, lok := w.items[left.Index]
 	rdef, rok := w.items[right.Index]
+	lok = lok && w.activeGear(left)
+	rok = rok && w.activeGear(right)
 	ldam, rdam := 0, 0
 	if lok {
 		ldam = itemAbility(left, ldef, "EF_DAMAGE") + itemAbility(left, ldef, "EF_DAMAGE2")
@@ -292,7 +297,7 @@ func (w *World) equipmentDefense(ch *model.Char) int {
 			continue
 		}
 		def, ok := w.items[item.Index]
-		if !ok || item.Index == 0 || slot == mountSlot {
+		if !ok || !w.activeGear(item) || slot == mountSlot {
 			if slot >= 1 && slot <= 5 {
 				matchingSet = false
 			}
@@ -362,7 +367,7 @@ func (w *World) recalcExtendedPlayer(ch *model.Char) {
 	var gear [len(ch.Equip)]equippedItem
 	equipped := gear[:0]
 	for slot, item := range ch.Equip {
-		if item.Index == 0 || slot == mountSlot || !clientEquipSlotSupported(byte(slot)) {
+		if !w.activeGear(item) || slot == mountSlot || !clientEquipSlotSupported(byte(slot)) {
 			continue
 		}
 		if def, ok := w.items[item.Index]; ok {
@@ -713,4 +718,8 @@ func (w *World) promoteOffhandWeapon(ch *model.Char) bool {
 	}
 	ch.Equip[6], ch.Equip[7] = offhand, model.Item{}
 	return true
+}
+
+func (w *World) activeGear(item model.Item) bool {
+	return item.Index != 0 && item.PausedUnix == 0 && (item.ExpiresUnix == 0 || item.ExpiresUnix > w.now().Unix())
 }

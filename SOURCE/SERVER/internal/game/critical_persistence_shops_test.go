@@ -16,18 +16,19 @@ import (
 
 var criticalShopKinds = []string{"buy", "sale", "toto"}
 
-func criticalShopRequest(kind string, id, merchant uint16) []byte {
+func criticalShopRequest(kind string, p *Player, merchant uint16) []byte {
 	var packet []byte
 	switch kind {
 	case "buy":
-		packet = inboundPacket(wire.OpBuyItem, 24)
+		packet = fixtureBuy(merchant, model.Item{Index: 400, Eff: [6]byte{61, 7}}, 1000)
 		binary.LittleEndian.PutUint16(packet[12:14], merchant)
 	case "sale":
-		packet = saleIngressPacket(merchant, placeInv, 5)
+		packet = quotedSalePacket(p, 5, 250, p.Char.Inv[5])
+		binary.LittleEndian.PutUint16(packet[14:16], merchant)
 	case "toto":
 		packet = totoBuyPacket(merchant, 0, 5, 1, 80, 12, 127)
 	}
-	binary.LittleEndian.PutUint16(packet[6:8], id)
+	binary.LittleEndian.PutUint16(packet[6:8], p.ID)
 	return packet
 }
 
@@ -36,7 +37,7 @@ func callCriticalShop(w *World, p *Player, kind string, packet []byte) {
 	case "buy":
 		w.onBuyItem(p.Session, packet)
 	case "sale":
-		w.onSellItem(p.Session, packet)
+		w.onQuotedSellItem(p.Session, packet)
 	case "toto":
 		w.onBuyToto(p.Session, packet)
 	}
@@ -52,6 +53,9 @@ func configureCriticalShop(w *World, p *Player, shop *Mob, kind string) {
 	// The request addresses the compacted display, not raw Vende[0].
 	shop.Def.Vende = []model.Item{{}, {Index: index, Eff: [6]byte{61, 7}}}
 	p.ShopNPC, p.Char.Gold = shop.ID, 10000
+	if kind == "buy" {
+		w.fixtureQuote(p, shop)
+	}
 	p.Char.Inv[0] = model.Item{Index: 200, UID: "unrelated-visible-item"}
 	p.Char.Inv[model.PlayerCarrySlots] = model.Item{Index: 300, UID: "hidden-abi-item"}
 	if kind == "sale" {
@@ -133,7 +137,7 @@ func TestCriticalShopDetachedCommitAndRepeatedRequests(t *testing.T) {
 					w.indexPlayerCharacter(p)
 				}
 				before, account, character, score := accountStateSnapshot(p.Account), p.Account, p.Char, p.Char.Score
-				request := criticalShopRequest(kind, p.ID, shop.ID)
+				request := criticalShopRequest(kind, p, shop.ID)
 				w.handle(command{s: p.Session, pkt: request})
 				write := awaitCriticalWrite(t, backend.entered)
 				dst, gold := criticalShopDestination(kind), criticalShopGold(kind)
@@ -196,7 +200,7 @@ func TestCriticalShopAdmissionAndDomainRejections(t *testing.T) {
 			"dead", "out-of-world", "hidden", "distant", "other-merchant", "no-shop", "truncated", "oversized", "balance", "slot"} {
 			t.Run(kind+"/"+reason, func(t *testing.T) {
 				w, p, fallback, shop, backend, queue, _ := criticalShopFixture(t, kind)
-				request := criticalShopRequest(kind, p.ID, shop.ID)
+				request := criticalShopRequest(kind, p, shop.ID)
 				switch reason {
 				case "full":
 					for _, name := range []string{"occupied-a", "occupied-b"} {
@@ -227,7 +231,11 @@ func TestCriticalShopAdmissionAndDomainRejections(t *testing.T) {
 				case "distant":
 					p.X = shop.X + npcInteractionRange + 1
 				case "other-merchant":
-					binary.LittleEndian.PutUint16(request[12:14], shop.ID+1)
+					if kind == "sale" {
+						binary.LittleEndian.PutUint16(request[14:16], shop.ID+1)
+					} else {
+						binary.LittleEndian.PutUint16(request[12:14], shop.ID+1)
+					}
 				case "no-shop":
 					p.ShopNPC = 0
 				case "truncated":
@@ -247,7 +255,7 @@ func TestCriticalShopAdmissionAndDomainRejections(t *testing.T) {
 					} else if kind == "toto" {
 						p.Char.Inv[5] = model.Item{Index: 200}
 					} else {
-						request[16] = model.PlayerCarrySlots
+						binary.LittleEndian.PutUint16(request[18:20], model.PlayerCarrySlots)
 					}
 				}
 				before := accountStateSnapshot(p.Account)
@@ -281,7 +289,7 @@ func TestCriticalShopUnknownOutcomeNeverPublishesOrOverwrites(t *testing.T) {
 				}
 				backend.panicAfterWrite = reason == "panic"
 				before := accountStateSnapshot(p.Account)
-				request := criticalShopRequest(kind, p.ID, shop.ID)
+				request := criticalShopRequest(kind, p, shop.ID)
 				callCriticalShop(w, p, kind, request)
 				awaitCriticalWrite(t, backend.entered)
 				w.handle(command{s: p.Session})
@@ -313,7 +321,7 @@ func TestCriticalShopDisconnectFinalSnapshotContainsCommittedEconomy(t *testing.
 		t.Run(kind, func(t *testing.T) {
 			w, p, fallback, shop, backend, queue, release := criticalShopFixture(t, kind)
 			queue.store = &criticalStateTestStore{&criticalBatchTestStore{backend}}
-			callCriticalShop(w, p, kind, criticalShopRequest(kind, p.ID, shop.ID))
+			callCriticalShop(w, p, kind, criticalShopRequest(kind, p, shop.ID))
 			proposal := awaitCriticalWrite(t, backend.entered)
 			w.handle(command{s: p.Session})
 			if len(backend.entered) != 0 || fallback.saves != 0 || p.Char.Gold != 10000 {
@@ -348,7 +356,7 @@ func TestCriticalShopActualDispatcherKeepsWorldResponsive(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			w, p, unrelatedUID, backend, queue, ticks, release, stop := criticalEconomyLoopFixture(t, nil,
 				func(w *World, p *Player) { configureCriticalShop(w, p, w.mobsByID[1102], kind) })
-			request := criticalShopRequest(kind, 1, 1102)
+			request := criticalShopRequest(kind, p, 1102)
 			deliver := func() {
 				select {
 				case w.commands <- command{s: p.Session, pkt: request}:
@@ -405,7 +413,7 @@ func TestCriticalShopReservedTradeCounterpartRetainsContext(t *testing.T) {
 			}
 			awaitCriticalWrite(t, backend.entered)
 			before := accountStateSnapshot(p.Account)
-			request := criticalShopRequest(kind, p.ID, shop.ID)
+			request := criticalShopRequest(kind, p, shop.ID)
 			for _, phase := range []string{"held", "completed-unacknowledged"} {
 				if phase == "completed-unacknowledged" {
 					release()
@@ -463,15 +471,17 @@ func TestCriticalTaxedSaleClosesTradeOnlyOnCommit(t *testing.T) {
 				}
 			}
 			if name == "pending invite" {
-				w.onTrade(p.Session, criticalTradeRequest(p, peer, 0, false))
+				w.onTradeDecision(p.Session, final3Decision(peer.ID, tradeInvite, 1))
 				if p.Trade == nil || peer.Trade != nil {
 					t.Fatal("could not open a pending invitation")
 				}
 				p.ShopNPC = shop.ID
+				drainPlayerPackets(p)
 				drainPlayerPackets(peer)
 			} else {
-				p.Trade = &TradeState{OpponentID: peer.ID, Gold: 3}
-				peer.Trade = &TradeState{OpponentID: p.ID, Gold: 7}
+				id := nextTradeID.Add(1)
+				p.Trade = &TradeState{OpponentID: peer.ID, Gold: 3, id: id}
+				peer.Trade = &TradeState{OpponentID: p.ID, Gold: 7, id: id}
 			}
 			trade, peerTrade := p.Trade, peer.Trade
 			gate, release := criticalGate(t)
@@ -483,7 +493,7 @@ func TestCriticalTaxedSaleClosesTradeOnlyOnCommit(t *testing.T) {
 			t.Cleanup(release)
 			w.criticalWrites = newCriticalPersistenceOwner(queue)
 			before := accountStateSnapshot(p.Account)
-			w.handle(command{s: p.Session, pkt: criticalShopRequest("sale", p.ID, shop.ID)})
+			w.handle(command{s: p.Session, pkt: quotedSalePacket(p, 5, 225, p.Char.Inv[5])})
 			proposal := awaitCriticalWrite(t, backend.entered)
 			wantAccounts := 1
 			if peerTrade != nil {
@@ -506,15 +516,22 @@ func TestCriticalTaxedSaleClosesTradeOnlyOnCommit(t *testing.T) {
 				}
 				return
 			}
-			if p.Trade != nil || peer.Trade != nil || p.Char.Inv[5].Index != 0 || p.Char.Gold != 10225 ||
+			if p.Trade != nil || peer.Trade != nil || peer.incomingTrade != nil || p.Char.Inv[5].Index != 0 || p.Char.Gold != 10225 ||
 				w.guilds.Wars.Cities.Territories[0].Treasury != 6 {
 				t.Fatal("committed taxed sale did not close trade and settle gold and treasury together")
 			}
-			assertCriticalPickupPacket(t, p, wire.CloseTrade(p.ID))
-			if peerTrade != nil {
-				assertCriticalPickupPacket(t, peer, wire.CloseTrade(peer.ID))
-			} else if peer.Session.QueuedPacketsForTest() != 0 {
-				t.Fatal("pending invite changed the recipient's view")
+			for _, recipient := range []*Player{p, peer} {
+				closed := tradeCheckResponse(t, recipient)
+				if len(closed) != 772 || wire.ParseHeader(closed).Type != wire.OpTradeState || closed[157] != tradeEnd ||
+					binary.LittleEndian.Uint64(closed[160:]) != trade.id {
+					t.Fatal("settlement must close the original trade for both participants")
+				}
+				if recipient == p || peerTrade != nil {
+					assertCriticalPickupPacket(t, recipient, wire.CloseTrade(recipient.ID))
+				}
+			}
+			if peer.Session.QueuedPacketsForTest() != 0 {
+				t.Fatal("settlement queued extra responses for the trade peer")
 			}
 			assertCriticalShopPublication(t, p, "sale", shop.ID)
 		})
@@ -528,7 +545,7 @@ func TestCriticalShopShutdownPersistsCommittedEconomyAfterDrain(t *testing.T) {
 			terminal := &criticalPurchaseTerminalStore{craftStore: fallback}
 			w.store = terminal
 			before := accountStateSnapshot(p.Account)
-			callCriticalShop(w, p, kind, criticalShopRequest(kind, p.ID, shop.ID))
+			callCriticalShop(w, p, kind, criticalShopRequest(kind, p, shop.ID))
 			proposal := awaitCriticalWrite(t, backend.entered)
 			first, second := make(chan error, 1), make(chan error, 1)
 			w.runShutdown(first)
@@ -594,7 +611,16 @@ func TestCriticalShopTaxedPathRejectsWithoutInlineFallback(t *testing.T) {
 			if _, treasury, _, _ := w.cityPriceForNPC(shop, 1000); treasury == 0 {
 				t.Fatal("fixture must exercise a nonzero city treasury transaction")
 			}
-			callCriticalShop(w, p, kind, criticalShopRequest(kind, p.ID, shop.ID))
+			request := criticalShopRequest(kind, p, shop.ID)
+			if kind == "sale" {
+				_, rate, taxed := w.cityShopTax(shop)
+				_, net, treasury, valid := w.inventorySaleQuote(p.Char, p.Char.Inv[5], w.salePolicyForMerchant(shop), rate, taxed)
+				if !valid || treasury == 0 {
+					t.Fatal("fixture must quote a valid taxed sale")
+				}
+				binary.LittleEndian.PutUint32(request[20:24], uint32(net))
+			}
+			callCriticalShop(w, p, kind, request)
 			if !reflect.DeepEqual(accountStateSnapshot(p.Account), before) || !reflect.DeepEqual(w.guilds, guilds) ||
 				fallback.saves != 0 || fallback.gameSaves != 0 || len(queue.pending) != 0 || len(backend.entered) != 0 ||
 				w.criticalPlayerReserved(p) || p.criticalLifecycle != nil {

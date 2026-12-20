@@ -10,6 +10,7 @@ import (
 	"log"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"wydgo/internal/model"
@@ -22,21 +23,21 @@ const (
 	channelTicketTTL = 30 * time.Second
 	// TMScene::ChannelTransferPending accepts the packet and disconnect within
 	// 15 seconds of the request. Leave one second for delivery and socket close.
-	channelTransferDeadline   = 14 * time.Second
-	channelTransferCloseDelay = 300 * time.Millisecond
+	channelTransferDeadline = 14 * time.Second
 )
 
 type channelTicket struct {
-	account string
-	channel byte
-	slot    int
-	expires time.Time
-	session *gameNet.Session
+	incomplete atomic.Bool
+	account    string
+	channel    byte
+	slot       int
+	expires    time.Time
+	session    *gameNet.Session
 }
 
 func (c *ChannelCluster) expireTickets(now time.Time) {
 	for token, ticket := range c.tickets {
-		if !now.Before(ticket.expires) {
+		if ticket.incomplete.Load() || !now.Before(ticket.expires) {
 			c.removeTicket(token, ticket)
 		}
 	}
@@ -134,11 +135,44 @@ func (w *World) durableTickets() bool {
 	return w.cluster == nil && w.leases != nil && w.leases.tickets != nil
 }
 
-func (w *World) channelTransferBlocked(p *Player) bool {
-	return p == nil || p.Session == nil || p.Account == nil || p.Char == nil || !p.InWorld ||
-		p.Session.IsClosed() || p.PersistencePoisoned || w.shuttingDown || w.shutdownLoginsBlocked(w.now()) ||
-		playerCurHP(p.Char) == 0 || w.criticalTradeReserved(p) || w.gameplaySpaceForPlayer(p) != "" ||
-		p.Trade != nil || p.GhostShop != nil || w.channelWarParticipant(p) || w.remoteTransfers[p.Session] != nil
+type channelRefusal string
+
+const (
+	transferDestination channelRefusal = "_WG_Channel_Transfer_Destination"
+	transferFailed      channelRefusal = "_WG_Channel_Transfer_Failed"
+	transferMaintenance channelRefusal = "_WG_Channel_Transfer_Maintenance"
+	transferRevive      channelRefusal = "_WG_Channel_Transfer_Revive"
+	transferPending     channelRefusal = "_WG_Channel_Transfer_Pending"
+	transferTrade       channelRefusal = "_WG_Channel_Transfer_Trade"
+	transferShop        channelRefusal = "_WG_Channel_Transfer_Shop"
+	transferInstance    channelRefusal = "_WG_Channel_Transfer_Instance"
+	transferBattle      channelRefusal = "_WG_Channel_Transfer_Battle"
+	transferSave        channelRefusal = "_WG_Channel_Transfer_Save"
+)
+
+func (w *World) channelRefusalFor(p *Player, target *World) channelRefusal {
+	switch {
+	case p == nil || p.Session == nil || p.Account == nil || p.Char == nil || !p.InWorld || p.Session.IsClosed() || p.PersistencePoisoned:
+		return transferFailed
+	case w.shuttingDown || w.shutdownLoginsBlocked(w.now()) || target != nil && (target.shuttingDown || target.shutdownLoginsBlocked(target.now())):
+		return transferMaintenance
+	case w.remoteTransfers[p.Session] != nil:
+		return transferPending
+	case playerCurHP(p.Char) == 0:
+		return transferRevive
+	case w.criticalTradeReserved(p):
+		return transferSave
+	case w.gameplaySpaceForPlayer(p) != "":
+		return transferInstance
+	case p.Trade != nil:
+		return transferTrade
+	case p.GhostShop != nil:
+		return transferShop
+	case w.channelWarParticipant(p):
+		return transferBattle
+	default:
+		return ""
+	}
 }
 
 func (w *World) requestChannelTransfer(p *Player, argument string, command ...chatCommandInput) {
@@ -154,11 +188,11 @@ func (w *World) requestChannelTransfer(p *Player, argument string, command ...ch
 	}
 	remote := target == nil && w.remoteChannels[channel] && w.durableTickets()
 	if err != nil || channel == w.channel || target == nil && !remote {
-		w.sendChannelTransferRefusal(p, "transfer_destination", input.channelTransferID)
+		w.sendChannelTransferRefusal(p, transferDestination, input.channelTransferID)
 		return
 	}
-	if w.channelTransferBlocked(p) || target != nil && (target.shuttingDown || target.shutdownLoginsBlocked(target.now())) {
-		w.sendChannelTransferRefusal(p, "transfer_busy", input.channelTransferID)
+	if reason := w.channelRefusalFor(p, target); reason != "" {
+		w.sendChannelTransferRefusal(p, reason, input.channelTransferID)
 		return
 	}
 	start := time.Now()
@@ -167,7 +201,7 @@ func (w *World) requestChannelTransfer(p *Player, argument string, command ...ch
 	}
 	deadline := start.Add(channelTransferDeadline)
 	if !time.Now().Before(deadline) {
-		w.sendChannelTransferRefusal(p, "transfer_failed", input.channelTransferID)
+		w.sendChannelTransferRefusal(p, transferFailed, input.channelTransferID)
 		return
 	}
 	if remote {
@@ -188,7 +222,7 @@ func (w *World) commitChannelTransfer(p *Player, target *World, remote *remoteTr
 	}
 	failed := func(p *Player) {
 		cancel()
-		w.sendChannelTransferRefusal(p, "transfer_failed", requestID)
+		w.sendChannelTransferRefusal(p, transferFailed, requestID)
 	}
 	publish := func(result criticalPersistenceResult) error {
 		if s.IsClosed() || w.shuttingDown ||
@@ -217,7 +251,15 @@ func (w *World) commitChannelTransfer(p *Player, target *World, remote *remoteTr
 			}
 			token = remote.token
 		}
-		if !s.TrySend(wire.ChannelMigration(p.ID, p.Account.Name, token)) {
+		var incomplete func()
+		if remote == nil {
+			ticket := w.cluster.tickets[token]
+			incomplete = func() { ticket.incomplete.Store(true) }
+		} else {
+			leases, hash := w.leases, channelTicketHash(token)
+			incomplete = func() { leases.cancelTicket(hash) }
+		}
+		if !s.TrySendFinal(wire.ChannelMigration(p.ID, p.Account.Name, token), deadline.Add(time.Second), incomplete) {
 			if remote == nil {
 				w.cluster.removeTicket(token, w.cluster.tickets[token])
 			} else {
@@ -231,7 +273,7 @@ func (w *World) commitChannelTransfer(p *Player, target *World, remote *remoteTr
 		}
 		w.finishDisconnectAfterInstances(s, p)
 		w.releaseAuthenticatedClientSlot(s)
-		time.AfterFunc(channelTransferCloseDelay, s.Close)
+
 		return nil
 	}
 	if w.criticalWrites != nil {
@@ -270,14 +312,21 @@ type remoteTransfer struct {
 
 // Only detached transfer data crosses into the persistence worker.
 type channelTicketActivation struct {
-	ctx     context.Context
-	backend channelTicketStore
-	ticket  store.ChannelTicketReservation
+	outbox       *ChannelOutbox
+	checkArrival bool
+	ctx          context.Context
+	backend      channelTicketStore
+	ticket       store.ChannelTicketReservation
 }
 
 func (a *channelTicketActivation) activate() error {
 	if err := a.ctx.Err(); err != nil {
 		return err
+	}
+	if a.checkArrival {
+		if err := a.requestArrival(true); err != nil {
+			return err
+		}
 	}
 	return a.backend.ActivateChannelTicket(a.ctx, a.ticket, channelTicketTTL)
 }
@@ -291,7 +340,7 @@ type channelTicketReserved struct {
 func (w *World) requestRemoteChannelTransfer(p *Player, channel byte, deadline time.Time, requestID uint32) {
 	token, err := newChannelTicketToken(channel)
 	if err != nil || p.CharSlot < 0 || p.CharSlot >= maxCharactersPerAccount {
-		w.sendChannelTransferRefusal(p, "transfer_failed", requestID)
+		w.sendChannelTransferRefusal(p, transferFailed, requestID)
 		return
 	}
 	leases, s := w.leases, p.Session
@@ -299,13 +348,16 @@ func (w *World) requestRemoteChannelTransfer(p *Player, channel byte, deadline t
 	ticket := store.ChannelTicketReservation{Hash: channelTicketHash(token), Account: p.Account.Name, Channel: channel,
 		Slot: p.CharSlot, SourceProcess: leases.process, SourceSession: s.ID}
 	transfer := &remoteTransfer{player: p, token: token, requestID: requestID, cancel: cancel,
-		activation: &channelTicketActivation{ctx: ctx, backend: leases.tickets, ticket: ticket}}
+		activation: &channelTicketActivation{ctx: ctx, backend: leases.tickets, ticket: ticket, outbox: w.outbox, checkArrival: w.criticalWrites != nil}}
 	if w.remoteTransfers == nil {
 		w.remoteTransfers = make(map[*gameNet.Session]*remoteTransfer)
 	}
 	w.remoteTransfers[s] = transfer
 	go func() {
-		err := leases.tickets.ReserveChannelTicket(ctx, ticket, channelTicketTTL)
+		err := transfer.activation.requestArrival(false)
+		if err == nil {
+			err = leases.tickets.ReserveChannelTicket(ctx, ticket, channelTicketTTL)
+		}
 		select {
 		case w.commands <- command{s: s, queuedAt: time.Now(), channelTicket: &channelTicketReserved{transfer: transfer, err: err}}:
 		case <-s.Done():
@@ -342,26 +394,31 @@ func (w *World) onChannelTicketReserved(s *gameNet.Session, reserved *channelTic
 		transfer.cancel()
 		log.Printf("[#%d] channel transfer reservation failed: %v", s.ID, reserved.err)
 		if errors.Is(reserved.err, store.ErrChannelTransferPending) {
-			w.sendChannelTransferRefusal(p, "transfer_busy", transfer.requestID)
+			w.sendChannelTransferRefusal(p, transferPending, transfer.requestID)
 		} else {
 			// The reservation may have committed before its reply failed.
 			w.leases.cancelTicket(hash)
-			w.sendChannelTransferRefusal(p, "transfer_failed", transfer.requestID)
+			w.sendChannelTransferRefusal(p, transferFailed, transfer.requestID)
 		}
 		return
 	}
-	if w.players[s] != p || w.channelTransferBlocked(p) {
+	if w.players[s] != p {
 		transfer.cancel()
 		w.leases.cancelTicket(hash)
-		if w.players[s] == p && !s.IsClosed() {
-			w.sendChannelTransferRefusal(p, "transfer_busy", transfer.requestID)
+		return
+	}
+	if reason := w.channelRefusalFor(p, nil); reason != "" {
+		transfer.cancel()
+		w.leases.cancelTicket(hash)
+		if !s.IsClosed() {
+			w.sendChannelTransferRefusal(p, reason, transfer.requestID)
 		}
 		return
 	}
 	w.remoteTransfers[s] = transfer
 	if transfer.activation.ctx.Err() != nil {
 		w.cancelRemoteChannelTransfer(s)
-		w.sendChannelTransferRefusal(p, "transfer_failed", transfer.requestID)
+		w.sendChannelTransferRefusal(p, transferFailed, transfer.requestID)
 		return
 	}
 	deadline, _ := transfer.activation.ctx.Deadline()
@@ -373,17 +430,9 @@ func (w *World) channelWarParticipant(p *Player) bool {
 	return city || towerWarArena.contains(p.X, p.Y)
 }
 
-// channelMessages maps channel-transfer results to catalog keys.
-var channelMessages = map[string]string{
-	"transfer_destination": "_WG_Channel_Transfer_Destination",
-	"transfer_busy":        "_WG_Channel_Transfer_Busy",
-	"transfer_failed":      "_WG_Channel_Transfer_Failed",
-	"leave_guild_first":    "_WG_Leave_Guild_Before_Citizenship",
-}
-
-func (w *World) sendChannelTransferRefusal(p *Player, key string, requestID uint32) {
+func (w *World) sendChannelTransferRefusal(p *Player, key channelRefusal, requestID uint32) {
 	if p == nil || p.Session == nil {
 		return
 	}
-	p.Session.Send(wire.ChannelTransferRefusal(w.msg(channelMessages[key]), requestID))
+	p.Session.Send(wire.ChannelTransferRefusal(w.msg(string(key)), requestID))
 }

@@ -36,27 +36,12 @@ func (s *PostgresStore) ListAccountLogins(ctx context.Context, account string, l
 	if !control.ValidAccountKey(account) || limit < 1 || limit > 200 {
 		return nil, time.Time{}, errors.New("store: invalid login query")
 	}
-	asOf, err := s.accountExistsAt(ctx, account)
-	if err != nil {
-		return nil, time.Time{}, err
-	}
-	rows, err := s.pool.Query(ctx, `SELECT created_at, client_ip, channel FROM account_logins
-		WHERE account_key=$1 ORDER BY id DESC LIMIT $2`, account, limit)
-	if err != nil {
-		return nil, time.Time{}, err
-	}
-	defer rows.Close()
-	out := []control.AccountLogin{}
-	for rows.Next() {
+	return readHistory(ctx, s, account, accountStamp, `SELECT id, created_at, client_ip, channel FROM account_logins
+		WHERE account_key=$1 ORDER BY id DESC LIMIT $2`, func(row pgx.Row) (control.AccountLogin, error) {
 		var login control.AccountLogin
-		var channel int16
-		if err := rows.Scan(&login.At, &login.ClientIP, &channel); err != nil {
-			return nil, time.Time{}, err
-		}
-		login.Channel = int(channel)
-		out = append(out, login)
-	}
-	return out, asOf, rows.Err()
+		err := row.Scan(nil, &login.At, &login.ClientIP, &login.Channel)
+		return login, err
+	}, account, limit)
 }
 
 // ListStaffAuditForAccount returns the newest staff actions naming the
@@ -65,32 +50,9 @@ func (s *PostgresStore) ListStaffAuditForAccount(ctx context.Context, account st
 	if !control.ValidAccountKey(account) || limit < 1 || limit > 100 {
 		return nil, time.Time{}, errors.New("store: invalid audit query")
 	}
-	var asOf time.Time
-	if err := s.pool.QueryRow(ctx, `SELECT now()`).Scan(&asOf); err != nil {
-		return nil, time.Time{}, err
-	}
-	rows, err := s.pool.Query(ctx, `
-		SELECT id, created_at, actor, action, result, request_id, client_ip, method, path, details
-		FROM staff_audit
+	return readHistory(ctx, s, "", auditStamp, auditColumns+`
 		WHERE COALESCE(details->>'target_account', details->>'account') = $1
-		ORDER BY id DESC LIMIT $2`, account, limit)
-	if err != nil {
-		return nil, time.Time{}, err
-	}
-	defer rows.Close()
-	out := []control.AuditEntry{}
-	for rows.Next() {
-		var e control.AuditEntry
-		var raw []byte
-		if err := rows.Scan(&e.ID, &e.At, &e.Actor, &e.Action, &e.Result, &e.RequestID, &e.ClientIP, &e.Method, &e.Path, &raw); err != nil {
-			return nil, time.Time{}, err
-		}
-		if err := json.Unmarshal(raw, &e.Details); err != nil {
-			return nil, time.Time{}, fmt.Errorf("store: corrupted audit details %d: %w", e.ID, err)
-		}
-		out = append(out, e)
-	}
-	return out, asOf, rows.Err()
+		ORDER BY id DESC LIMIT $2`, scanAuditEntry, account, limit)
 }
 
 // PruneAccountLogins deletes up to limit login rows created before cutoff.
@@ -110,17 +72,63 @@ func (s *PostgresStore) PruneAccountLogins(ctx context.Context, cutoff time.Time
 	return tag.RowsAffected(), nil
 }
 
-func (s *PostgresStore) accountExistsAt(ctx context.Context, account string) (time.Time, error) {
+const accountStamp = `SELECT statement_timestamp() AS as_of FROM accounts WHERE name_key=$1`
+const auditStamp = `SELECT statement_timestamp() AS as_of`
+const auditColumns = `SELECT id, created_at, actor, action, result, request_id, client_ip, method, path, details FROM staff_audit `
+
+func scanAuditEntry(row pgx.Row) (control.AuditEntry, error) {
+	var e control.AuditEntry
+	var raw []byte
+	if err := row.Scan(&e.ID, &e.At, &e.Actor, &e.Action, &e.Result, &e.RequestID, &e.ClientIP, &e.Method, &e.Path, &raw); err != nil {
+		return e, err
+	}
+	if err := json.Unmarshal(raw, &e.Details); err != nil {
+		return e, fmt.Errorf("store: corrupted audit details %d: %w", e.ID, err)
+	}
+	return e, nil
+}
+
+type stampedRow struct {
+	rows pgx.Rows
+	asOf *time.Time
+}
+
+func (r stampedRow) Scan(fields ...any) error {
+	return r.rows.Scan(append([]any{r.asOf}, fields...)...)
+}
+
+// Use only constant SQL fragments. Each page starts with a non-null ID.
+// A missing account returns no stamp. An empty page returns just the stamp.
+func readHistory[T any](ctx context.Context, s *PostgresStore, account, stamp, page string, scan func(pgx.Row) (T, error), args ...any) ([]T, time.Time, error) {
+	rows, err := s.pool.Query(ctx, `SELECT stamp.as_of, p.* FROM (`+stamp+`) stamp
+		LEFT JOIN LATERAL (`+page+`) p ON true ORDER BY p.id DESC`, args...)
+	if err != nil {
+		return nil, time.Time{}, err
+	}
+	defer rows.Close()
+	out := []T{}
 	var asOf time.Time
-	var exists bool
-	if err := s.pool.QueryRow(ctx, `SELECT now(), EXISTS (SELECT 1 FROM accounts WHERE name_key=$1)`, account).
-		Scan(&asOf, &exists); err != nil {
-		return time.Time{}, err
+	row := stampedRow{rows, &asOf}
+	for rows.Next() {
+		if rows.RawValues()[1] == nil {
+			if err := row.Scan(make([]any, len(rows.RawValues())-1)...); err != nil {
+				return nil, time.Time{}, err
+			}
+			continue
+		}
+		entry, err := scan(row)
+		if err != nil {
+			return nil, time.Time{}, err
+		}
+		out = append(out, entry)
 	}
-	if !exists {
-		return time.Time{}, fmt.Errorf("%w: account %q", errAccountMissing, account)
+	if err := rows.Err(); err != nil {
+		return nil, time.Time{}, err
 	}
-	return asOf, nil
+	if asOf.IsZero() {
+		return nil, time.Time{}, fmt.Errorf("%w: account %q", errAccountMissing, account)
+	}
+	return out, asOf, nil
 }
 
 // Occupied cells only; reserved carry cells beyond the UI range are excluded.
@@ -188,28 +196,15 @@ func (s *PostgresStore) ListAccountNotes(ctx context.Context, account string, li
 	if !control.ValidAccountKey(account) || limit < 1 || limit > 100 {
 		return nil, time.Time{}, errors.New("store: invalid note query")
 	}
-	asOf, err := s.accountExistsAt(ctx, account)
-	if err != nil {
-		return nil, time.Time{}, err
-	}
-	rows, err := s.pool.Query(ctx, `SELECT id, created_at, actor, body, bug_refs FROM account_notes
-		WHERE account_key=$1 ORDER BY id DESC LIMIT $2`, account, limit)
-	if err != nil {
-		return nil, time.Time{}, err
-	}
-	defer rows.Close()
-	out := []control.AccountNote{}
-	for rows.Next() {
+	return readHistory(ctx, s, account, accountStamp, `SELECT id, created_at, actor, body, bug_refs FROM account_notes
+		WHERE account_key=$1 ORDER BY id DESC LIMIT $2`, func(row pgx.Row) (control.AccountNote, error) {
 		var note control.AccountNote
-		if err := rows.Scan(&note.ID, &note.At, &note.Actor, &note.Body, &note.BugRefs); err != nil {
-			return nil, time.Time{}, err
-		}
+		err := row.Scan(&note.ID, &note.At, &note.Actor, &note.Body, &note.BugRefs)
 		if note.BugRefs == nil {
 			note.BugRefs = []string{}
 		}
-		out = append(out, note)
-	}
-	return out, asOf, rows.Err()
+		return note, err
+	}, account, limit)
 }
 
 // AddAccountNote appends one case note to an existing account.

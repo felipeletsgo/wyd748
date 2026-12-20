@@ -83,8 +83,7 @@ func (w *World) admitQuizReward(e *quizState, participant *quizParticipant, p *P
 		if errors.Is(err, errCriticalPersistenceFull) || errors.Is(err, errCriticalPersistenceBusy) {
 			w.retryQuizAnswer(e, participant, p)
 		} else {
-			p.Session.Send(wire.QuizClose(p.ID, token))
-			p.Session.Send(wire.MessagePanel(w.msgFor(p, "_WG_Quiz_Reward_Could_Not_Saved_Contact")))
+			failPreparation("Quiz: the reward could not be saved. Contact staff.")
 		}
 		log.Printf("[event] quiz reward admission rejected event=%q round=%d account=%q error=%v",
 			e.status.EventID, round, participant.account, err)

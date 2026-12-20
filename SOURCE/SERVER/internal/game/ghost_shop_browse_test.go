@@ -85,8 +85,8 @@ func TestGhostShopBrowseCanonicalTargetPublishesCloneSnapshot(t *testing.T) {
 				t.Fatal("canonical browse did not bind and publish exactly one read-only snapshot")
 			}
 			response, ok := buyer.Session.DequeuePacketForTest()
-			if !ok || !wire.Decrypt(response) || len(response) != 196 ||
-				wire.ParseHeader(response).Type != wire.OpAutoTrade {
+			if !ok || !wire.Decrypt(response) || len(response) != 208 || response[196] != 1 || binary.LittleEndian.Uint64(response[200:]) == 0 ||
+				wire.ParseHeader(response).Type != wire.OpShopBrowse {
 				t.Fatal("canonical browse did not publish the encrypted AutoTrade envelope")
 			}
 			if binary.LittleEndian.Uint16(response[194:196]) != shop.ID ||
@@ -123,5 +123,56 @@ func TestGhostShopBrowseRetainsLifecycleRejections(t *testing.T) {
 				t.Fatal("rejected lifecycle state changed browse binding, publication, or persistence")
 			}
 		})
+	}
+}
+
+func TestL6ShopIdentityLifecycle(t *testing.T) {
+	w, b, o, shop, _ := ghostShopBrowseWorld(t, 25001)
+	shop.serial = w.nextShopSerial()
+	send := func(p *Player, pkt []byte) {
+		binary.LittleEndian.PutUint16(pkt, uint16(len(pkt)))
+		binary.LittleEndian.PutUint16(pkt[6:], p.ID)
+		w.handle(command{s: p.Session, pkt: pkt})
+	}
+	browse := func() uint64 {
+		w.handle(command{s: b.Session, pkt: ghostShopBrowsePacket(uint32(shop.ID))})
+		pkt, ok := b.Session.DequeuePacketForTest()
+		if !ok || !wire.Decrypt(pkt) || len(pkt) != 208 || wire.ParseHeader(pkt).Type != wire.OpShopBrowse || pkt[196] != 1 ||
+			binary.LittleEndian.Uint16(pkt[194:]) != shop.ID || binary.LittleEndian.Uint64(pkt[200:]) != b.browseSerial || b.browseSerial == 0 {
+			t.Fatal("unbound snapshot")
+		}
+		return b.browseSerial
+	}
+	first, second := browse(), browse()
+	send(b, shopControl(shopLeave, shop.ID, first))
+	send(b, shopControl(shopStop, shop.ID, shop.serial))
+	send(o, shopControl(shopStop, shop.ID, second))
+	w.onCloseTrade(b.Session)
+	if first == second || b.BrowsingGhostShopID != shop.ID || o.GhostShop != shop {
+		t.Fatal("stale or foreign control")
+	}
+	send(b, shopControl(shopLeave, shop.ID, second))
+	if b.BrowsingGhostShopID != 0 || o.GhostShop == nil {
+		t.Fatal("leave affected owner or failed")
+	}
+	last := browse()
+	stop := shopControl(shopStop, shop.ID, shop.serial)
+	send(o, stop)
+	send(o, stop)
+	if b.BrowsingGhostShopID != 0 || o.GhostShop != nil {
+		t.Fatal("stop did not clear listing")
+	}
+	pkt, ok := b.Session.DequeuePacketForTest()
+	if !ok || !wire.Decrypt(pkt) || len(pkt) != 24 || pkt[13] != shopEnded || binary.LittleEndian.Uint64(pkt[16:]) != last || b.Session.QueuedPacketsForTest() != 0 {
+		t.Fatal("buyer closure was missing or duplicated")
+	}
+	next := *shop
+	next.serial = w.nextShopSerial()
+	o.GhostShop = &next
+	w.registerGhostShop(&next)
+	send(o, stop)
+	w.onAutoTrade(o.Session, autoTradePacket(o.ID, o.Account, "Duplicate", 7))
+	if o.GhostShop != &next {
+		t.Fatal("old stop or repeated listing closed replacement")
 	}
 }

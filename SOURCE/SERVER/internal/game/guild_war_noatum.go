@@ -264,15 +264,20 @@ func (w *World) sampleNoatumSeal(now time.Time) error {
 	if w.noatumSeals == nil {
 		w.noatumSeals = make(map[*Player]model.CastleSealProgress)
 	}
+	clustered := w.cluster != nil || len(w.remoteChannels) != 0
+	var channel byte
+	if clustered {
+		channel = w.channel
+	}
 	for _, p := range w.playersByID {
-		sample := w.noatumSeals[p]
-		if !validPlayerMobParticipant(p) || p.Session == nil || p.Session.IsClosed() ||
-			w.gameplaySpaceForPlayer(p) != "" || !w.channelWarEligible(p) ||
-			p.X != 1046 || p.Y != 1690 || hasActiveAffectAt(p.Char, 28, now) {
+		if p == nil || p.X != 1046 || p.Y != 1690 || !validPlayerMobParticipant(p) ||
+			p.Session == nil || p.Session.IsClosed() || w.gameplaySpaceForPlayer(p) != "" ||
+			clustered && (channel == 0 || p.Char.Citizenship != channel) || hasActiveAffectAt(p.Char, 28, now) {
 			delete(w.noatumSeals, p)
 			continue
 		}
-		complete := sample.Observe(w.guilds, p.Char.Name, p.X, p.Y, true, now)
+		sample := w.noatumSeals[p]
+		complete := sample.ObserveOnChannel(w.guilds, p.Char.Name, p.X, p.Y, channel, now)
 		if sample == (model.CastleSealProgress{}) {
 			delete(w.noatumSeals, p)
 			continue

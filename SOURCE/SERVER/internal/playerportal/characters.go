@@ -98,7 +98,7 @@ func archAdvice(detail CharacterDetail, rawEvolution string, freeSlot bool) Arch
 }
 
 func (h *Handler) characterDetail(w http.ResponseWriter, r *http.Request) {
-	s, _, ok := h.current(r)
+	s, key, ok := h.current(r)
 	if !ok || s.Account == "" {
 		failure(w, 401, "Sign in to view your characters")
 		return
@@ -116,6 +116,11 @@ func (h *Handler) characterDetail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
+		failure(w, 503, "Character unavailable")
+		return
+	}
+	detail.CharacterRef = characterRef(key, detail.Slot, detail.savedUID)
+	if detail.CharacterRef == "" || detail.Slot != int(selector[0]-'0') {
 		failure(w, 503, "Character unavailable")
 		return
 	}
@@ -144,6 +149,7 @@ func (d *Database) CharacterDetail(ctx context.Context, name string, slot int) (
 	// inventory and account slot occupancy stay inside this adapter.
 	var saved struct {
 		CharacterDetail
+		UID          string       `json:"savedUID"`
 		RawEvolution string       `json:"rawEvolution"`
 		FreeSlot     bool         `json:"freeSlot"`
 		MortalLevel  uint32       `json:"mortalLevel"`
@@ -157,6 +163,7 @@ func (d *Database) CharacterDetail(ctx context.Context, name string, slot int) (
 	}
 	saved.AsOf = result.AsOf
 	result = saved.CharacterDetail
+	result.savedUID = saved.UID
 	if saved.Fame == nil {
 		return CharacterDetail{}, errors.New("invalid saved progression counter")
 	}
@@ -171,7 +178,7 @@ func (d *Database) CharacterDetail(ctx context.Context, name string, slot int) (
 // One SQL snapshot with allowlisted private inputs, discarded by the adapter.
 // Named equipment keys are the established persistence contract.
 const characterDetailSQL = `SELECT jsonb_build_object(
- 'slot', $2::integer, 'name', c->>'name', 'class', COALESCE((c->>'class')::integer,0),
+ 'savedUID',c->>'uid', 'slot', $2::integer, 'name', c->>'name', 'class', COALESCE((c->>'class')::integer,0),
  'level', COALESCE((c->'score'->>'level')::bigint,0),
  'evolution', COALESCE(NULLIF(c->>'evolution',''),'mortal'),
  'rawEvolution', COALESCE(c->>'evolution',''),

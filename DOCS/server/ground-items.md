@@ -28,10 +28,12 @@ Implementation: `SOURCE/SERVER/internal/game/ground_rules.go`, `world.go`
   all nine cells hold items, the drop is refused ("There is no room to drop
   that item here.") instead of stacking. Cannon 746 keeps its exact cell. An
   item in another gameplay space (instance) does not occupy the cell.
+  Read occupancy from the existing spatial bucket and confirm the item still owns its ID.
 - **Public boss reward:** spread one unit per walkable cell in rings around
   the defeated boss. Public items and permanent fixtures occupy their cells.
-- **Lifetime:** 2 minutes, then the item disappears for everyone. Permanent
-  map objects never expire.
+- **Lifetime** — Ordinary drops, including personal loot, expire after two minutes.
+  Shared public boss rewards expire after five minutes. The expiry sweep removes
+  each expired item for everyone. Permanent map objects never expire.
 - **Protection (owner decision, 2026-10-07):** for 60 seconds only the owner
   and the members of the owner's party may pick the item up; other players
   receive "This item belongs to another player for now.". The owner is the
@@ -44,13 +46,31 @@ Implementation: `SOURCE/SERVER/internal/game/ground_rules.go`, `world.go`
   public world when the room closes. The original protection and expiry still
   apply.
 
+## Local batch 3 changes
+
+Reject pickups at or after a nonzero expiry deadline. Suppress expired appearances.
+Use the character index for all protected drops, including recovered scrolls.
+Store only the owner UID. Deny other players when the index has no owner.
+Resolve the viewer's runtime and time once per ground refresh.
+Keep permanent fixtures visible across rooms. Refresh Magic Chamber slate colors when runtime ownership changes.
+
+Check current party membership at admission. Require both players in the same active roster for shared pickup.
+Deny shared pickup when the owner returns to character selection.
+A pending claim retains its reservation.
+Start deferred protection on first publication and keep the original expiry.
+Use the public placement search when a private room closes. Keep blocked Water claims pending.
+Send one no-space notice per affected player in a committed kill batch.
+See the [local review](../bug-register.md#batch-3-local-review) for verification limits.
+
 ## Water scroll recovery
 
 When the leader's Carry is full, the server saves the scroll with the Water
-completion in the channel's runtime row. The row keeps the item UID, cell,
-owner and original timers until pickup or expiry. Room closure keeps the
-claim and frees the room. A new room uses a different runtime ID while the
-claim remains.
+completion in the channel's runtime row. First publication starts 60 seconds
+of protection, capped by the original expiry. The next runtime save records
+the adjusted deadline with the room clock. Recovery uses the last committed
+deadline, including the provisional value if that save did not commit.
+Room closure keeps the claim and frees the room. A new room uses a different
+runtime ID while the claim remains.
 
 After a restart, an open room keeps the scroll private. A closed room's scroll
 appears in the public world. Recovery uses the normal free-cell search and
@@ -59,9 +79,10 @@ accepts the owner and members of the owner's current party when the owner is
 online. Pickup commits the account update and claim removal together.
 
 The client sends `0x270` with slot hint zero for ground currency. The server
-credits the balance without using a Carry slot. For ordinary items, the
-client still checks for an available Carry cell. The client preserves its
-target on queue rejection.
+credits the balance without using a Carry slot. Prefer a free cell for ordinary items.
+With full Carry, allow a zero hint for a matching stack and equipped Gold Fairy.
+The server checks bonus lifetime, metadata and capacity before committing any slot.
+Report insufficient capacity to the player. Preserve the target on queue rejection.
 
 An empty item in the pickup acknowledgement (`0x171`) confirms collection.
 The client plays pickup feedback. The following `0x182` packets update each

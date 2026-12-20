@@ -13,8 +13,16 @@
   </div>
   <div class="event-body">
     <h3>Donate balance</h3>
-    <form id="donate-lookup" class="search-form"><label class="sr-only" for="donate-account">Account</label><input id="donate-account" maxlength="12" pattern="[a-z0-9]{1,12}" required placeholder="Account (lowercase)" /><button class="button subtle" type="submit">Look up</button></form>
-    <dl class="event-status"><div><dt>Account</dt><dd id="donate-name">—</dd></div><div><dt>Balance</dt><dd id="donate-balance">—</dd></div><div><dt>Pending credits</dt><dd id="donate-pending">—</dd></div></dl>
+    <form id="donate-lookup" class="search-form"><label class="sr-only" for="donate-account">Account</label><input id="donate-account" maxlength="12" pattern="[a-z0-9]{1,12}" required placeholder="Account (lowercase)" /><button id="donate-lookup-submit" class="button subtle" type="submit">Look up</button></form>
+    <p id="donate-refresh-status" class="muted" role="status" aria-live="polite">No account selected.</p>
+    <dl class="event-status"><div><dt>Account</dt><dd id="donate-name">—</dd></div><div><dt>Balance</dt><dd id="donate-balance">—</dd></div></dl>
+    <h4 id="donate-pending-label">Pending credits</h4>
+    <div class="event-actions">
+      <span id="donate-page-status" role="status"></span>
+      <button id="donate-first" class="button subtle" type="button" hidden>First page</button>
+      <button id="donate-next" class="button subtle" type="button" hidden>Next credits</button>
+    </div>
+    <p id="donate-pending" aria-labelledby="donate-pending-label">—</p>
     <div class="table-scroll"><table><thead><tr><th>WHEN</th><th>KIND</th><th>CHANGE</th><th>BALANCE</th><th>ITEM / CHARACTER</th></tr></thead><tbody id="donate-ledger"><tr><td colspan="5" class="empty">No account selected.</td></tr></tbody></table></div>
     <form id="donate-form">
       <fieldset id="donate-fields" disabled>
@@ -23,10 +31,21 @@
           <label>Amount<input id="donate-amount" type="number" min="1" max="2000000000" step="1" required placeholder="E.g. 1000" /></label>
         </div>
         <label for="donate-reason">Reason / receipt</label><input id="donate-reason" minlength="3" maxlength="200" required placeholder="E.g. donation receipt 1234" />
-        <div class="event-actions"><button id="donate-submit" class="button primary" type="submit">Credit account</button><button id="donate-retry" class="button subtle" type="button" hidden>Check result / retry request</button></div>
       </fieldset>
+      <div class="event-actions"><button id="donate-submit" class="button primary" type="submit" disabled>Credit account</button><button id="donate-retry" class="button subtle" type="button" hidden>Check result / retry request</button></div>
     </form>
+    <p id="donate-receipt" class="form-message" role="status" aria-live="polite"></p>
     <p id="donate-message" class="form-message" role="status" aria-live="polite"></p>
     <p class="muted">A credit is applied once by the game server, immediately when the player is online or at the next entry into the world.</p>
   </div>
 </section>
+
+<style>
+  #donate-pending {
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+    max-height: 16rem;
+    overflow-y: auto;
+    font-variant-numeric: tabular-nums;
+  }
+</style>

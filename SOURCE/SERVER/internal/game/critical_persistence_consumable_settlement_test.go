@@ -15,6 +15,8 @@ import (
 	"wydgo/internal/model"
 )
 
+const settlementCapeUID = "0123456789abcdef0123456789abcdef"
+
 func TestCriticalWarriorSealScoreSurvivesDisconnect(t *testing.T) {
 	catalog, err := data.LoadCatalog("../../data/catalog/itemlist.csv", "../../data/catalog/Itemname.csv", "../../data/catalog/SkillData.csv")
 	if err != nil {
@@ -124,7 +126,7 @@ func configureCriticalConsumableSettlement(w *World, p *Player, operation string
 		p.Char.Inv[0] = model.Item{Index: warriorSealItem, UID: "warrior-seal-source"}
 		cape := map[string]uint16{"warrior-seal-blue": 545, "warrior-seal-red": 544}[operation]
 		if cape != 0 {
-			p.Char.Equip[model.CapeSlot] = model.Item{Index: cape, UID: "kingdom-cape", Eff: [6]byte{43, 9}}
+			p.Char.Equip[model.CapeSlot] = model.Item{Index: cape, UID: settlementCapeUID, Eff: [6]byte{43, 9}}
 		}
 		w.items[warriorSealItem] = model.ItemDef{Index: warriorSealItem}
 		w.volatiles.Items[warriorSealItem], w.volatiles.ItemCodes[warriorSealItem] = rule, 199
@@ -361,7 +363,7 @@ func TestCriticalConsumableSettlementMatrix(t *testing.T) {
 					want := map[string]uint16{"warrior-seal-white": 3193, "warrior-seal-blue": 3191, "warrior-seal-red": 3192}[operation]
 					cape := prepared.Equip[model.CapeSlot]
 					if cape.Index != want || cape.UID == "" || cape.Eff != [6]byte{} ||
-						operation != "warrior-seal-white" && cape.UID != "kingdom-cape" {
+						operation != "warrior-seal-white" && cape.UID != settlementCapeUID {
 						t.Fatalf("Warrior's Seal proposal has the wrong cape or identity: %+v", cape)
 					}
 				}

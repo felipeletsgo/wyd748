@@ -221,6 +221,9 @@ func (w *World) retainedNightmareProtector(m *Mob, maxDistance int) *Mob {
 }
 
 func (w *World) mobAttackNightmareProtector(m, target *Mob, now time.Time) {
+	if !w.mobCombatOpenAt(m, now) || !w.mobCombatOpenAt(target, now) {
+		return
+	}
 	damage := mobPhysicalDamageAt(m, int(target.Def.Score.Defense), w.intn, now)
 	damage = w.levelingInstanceDamage(m, damage)
 	damage = min(damage, target.HP)
@@ -235,7 +238,7 @@ func (w *World) mobAttackNightmareProtector(m, target *Mob, now time.Time) {
 	})
 	if target.HP == 0 {
 		m.TargetID = 0
-		w.killMobWithoutPlayer(target)
+		w.killMobWithoutPlayerAt(target, now)
 	}
 }
 

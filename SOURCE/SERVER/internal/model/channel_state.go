@@ -16,6 +16,27 @@ func (r *GuildRegistry) UpgradeChannelCitizenship() {
 	r.CitizenshipVersion = 1
 }
 
+// BindStoredWars selects a persisted view without overwriting the stored
+// channel 1 entry with the legacy mirror. Only channel 1 inherits legacy data.
+func (r *GuildRegistry) BindStoredWars(channel byte) {
+	if channel == 0 {
+		channel = 1
+	}
+	if r.ChannelWars == nil {
+		r.ChannelWars = make(map[byte]GuildWarState)
+	}
+	if _, ok := r.ChannelWars[1]; !ok {
+		r.ChannelWars[1] = r.Wars
+	}
+	// A shared reset can be newer in a different channel's saved view.
+	for _, wars := range r.ChannelWars {
+		r.FameResetDay = max(r.FameResetDay, wars.FameResetDay)
+	}
+	r.ActiveWarChannel = channel
+	r.Wars = r.ChannelWars[channel].Clone()
+	r.Wars.FameResetDay = r.FameResetDay
+}
+
 // SelectWarChannel belongs to the single cluster actor. Persisted legacy Wars
 // always represents channel 1; global identity and fame remain shared.
 func (r *GuildRegistry) SelectWarChannel(channel byte) {

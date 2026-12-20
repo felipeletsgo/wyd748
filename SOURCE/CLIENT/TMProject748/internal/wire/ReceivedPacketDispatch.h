@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CharacterTransferPacket.h"
+#include "../application/SkillCastPolicy.h"
 #include "SendItemContract.h"
 #include "PickupConfirmationContract.h"
 #include "DropConfirmationContract.h"
@@ -57,6 +58,7 @@
 #include "GuildChallengePromptPacket.h"
 #include "WeatherPacket.h"
 #include "KefraPortalPacket.h"
+#include "MerchantPricePolicyPacket.h"
 #include "DropListPacket.h"
 #include "PartyManagerPacket.h"
 #include "../application/ports/PacketDispatch.h"
@@ -79,6 +81,18 @@ namespace received_packet
         case instance_question::Opcode: return sizeof(instance_question::Packet);
         case premium_shop::ResultOpcode: return sizeof(premium_shop::Result);
         case kefra_portal::StateOpcode: return sizeof(kefra_portal::State);
+        case 0xE72: return 772;
+        case 0xE79: return 24;
+        case 0xE7A: return 208;
+        case 0xE7B: return 24;
+        case 0xE73: return 32;
+        case 0x7F45: return 20;
+        case 0x7F46: return 352;
+        case 0x7F48: return 36;
+        case skill_cast::DecisionOpcode: return skill_cast::DecisionSize;
+        case 0x7F51: return 48;
+        case 0xE76: return 48;
+        case merchant_price_policy::Opcode: return sizeof(merchant_price_policy::Packet);
         case drop_list::ResultOpcode: return sizeof(drop_list::Result);
         case party_manager::StateOpcode: return sizeof(party_manager::State);
         case MSG_ReqTransper_Opcode: return sizeof(MSG_ReqTransper);
@@ -107,6 +121,7 @@ namespace received_packet
         case MSG_CloseTrade_Opcode: return kCloseTradePacketSize;
         case MSG_CNFTradeCheck_Opcode: return kTradeCheckConfirmationPacketSize;
         case MSG_WarInfo_Opcode: return kWarInfoPacketSize;
+        case MSG_FormBarV1_Opcode: return kFormBarV1Size;
         case MSG_SetShortSkill_Opcode: return kShortSkillSnapshotPacketSize;
         case MSG_Action_Opcode:
         case MSG_Action_Stop_Opcode:
@@ -198,6 +213,13 @@ namespace received_packet
             kefra_portal::State state{};
             return packet.opcode == header.Type &&
                 kefra_portal::Parse(packet.data, packet.size, state);
+        }
+
+        if (header.Type == merchant_price_policy::Opcode || packet.opcode == merchant_price_policy::Opcode)
+        {
+            merchant_price_policy::Packet policy{};
+            return packet.opcode == header.Type &&
+                merchant_price_policy::Parse(packet.data, packet.size, policy);
         }
 
         if (header.Type == drop_list::ResultOpcode || packet.opcode == drop_list::ResultOpcode)

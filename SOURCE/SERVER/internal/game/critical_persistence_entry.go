@@ -23,8 +23,8 @@ func (w *World) prepareCriticalCharacterEntry(p *Player, slot int) error {
 	if p.entryRead != nil {
 		return nil // One sidecar read per selection; it finishes this entry.
 	}
-	if w.criticalPlayerReserved(p) {
-		return errCriticalPersistenceBusy
+	if conflict := w.criticalPlayerConflict(p); conflict != noConflict {
+		return conflict.busy()
 	}
 	character := &p.Account.Chars[slot]
 	read := &entryRead{slot: slot, uid: character.UID, name: character.Name, startedAt: time.Now()}
@@ -74,8 +74,8 @@ func (w *World) finishCriticalEntryRead(p *Player, read *entryRead, state *model
 	if readErr != nil {
 		return readErr
 	}
-	if w.criticalPlayerReserved(p) {
-		return errCriticalPersistenceBusy
+	if conflict := w.criticalPlayerConflict(p); conflict != noConflict {
+		return conflict.busy()
 	}
 	proposed := accountStateSnapshot(p.Account)
 	planned := &Player{Account: proposed, Char: &proposed.Chars[slot], CharSlot: slot}

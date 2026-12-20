@@ -60,6 +60,78 @@ func TestNoatumCalendarAlternatesChannels(t *testing.T) {
 	}
 }
 
+func TestNoatumHideResetsSealBeforeCaptureSubmission(t *testing.T) {
+	w, _, leader, _, clock := scheduledWarWorld(t, "2026-11-29 20:00")
+	w.npcRoles.NoatumTowers = []warNPCSpawn{{"Torre", 1046, 1690}}
+	w.guilds.Wars.Cities.Territories[0].Owner = 1
+	w.guilds.Wars.Castle = model.CastleWarState{
+		Phase: model.CastleSeal, Day: "2026-11-29", StartsAt: clock.Now(), Owner: 2,
+	}
+	w.guilds.FindByID(1).Fame, w.guilds.FindByID(2).Fame = 100, 850
+	leader.X, leader.Y = 1046, 1690
+	w.updatePlayerSpatial(leader)
+	const hide = 75
+	leader.Char.Class, leader.Char.LearnedSkill = 3, 1<<(hide%24)
+	w.skills = reportTestCatalog(t).Skills
+	clock.Advance(15 * time.Minute)
+	gate, release := criticalGate(t)
+	backend := &criticalTestStore{entered: make(chan criticalWrite, 2), release: gate}
+	queue := newCriticalTestQueue(t, &criticalGameStateTestStore{backend}, 1, 4)
+	t.Cleanup(release)
+	w.criticalWrites = newCriticalPersistenceOwner(queue)
+	step := func() {
+		t.Helper()
+		if err := w.sampleNoatumSeal(clock.Now()); err != nil {
+			t.Fatal(err)
+		}
+		clock.Advance(castleSealInterval)
+	}
+	for range model.CastleSealSteps - 1 {
+		step()
+	}
+	progress, recording := w.noatumSeals[leader]
+	if !recording || w.criticalGuildReserved() {
+		t.Fatal("the setup did not hold a seal one observation short of capture")
+	}
+	setPlayerCurMP(leader.Char, 0)
+	if pvpTestCast(t, w, leader, leader, hide) || w.noatumSeals[leader] != progress {
+		t.Fatal("the refused cast changed seal progress")
+	}
+	clock.Advance(skillPacketInterval)
+	setPlayerCurMP(leader.Char, playerMaxMP(leader.Char))
+	if !pvpTestCast(t, w, leader, leader, hide) || !hasActiveAffectAt(leader.Char, 28, clock.Now()) {
+		t.Fatal("the learned Hide cast did not install the effect")
+	}
+	if _, retained := w.noatumSeals[leader]; retained {
+		t.Fatal("successful Hide retained progress before the next observation")
+	}
+	w.breakHideOnAttack(leader)
+	for range model.CastleSealSteps - 1 {
+		step()
+		if w.criticalGuildReserved() {
+			t.Fatal("capture reused observations from before Hide")
+		}
+	}
+	step()
+	proposal := awaitCriticalWrite(t, backend.entered)
+	if proposal.guilds.Wars.Castle.Owner != 1 || w.guilds.Wars.Castle.Owner != 2 || !w.criticalGuildReserved() {
+		t.Fatal("the last fresh observation did not stage one unpublished capture")
+	}
+	if !pvpTestCast(t, w, leader, leader, hide) || !w.criticalGuildReserved() || w.guilds.Wars.Castle.Owner != 2 {
+		t.Fatal("Hide after submission changed the pending capture")
+	}
+	release()
+	w.applyCriticalCompletion(awaitCriticalResult(t, queue))
+	if state := w.guilds.Wars.Castle; state.Owner != 1 || !state.Captured || state.Victories != 1 ||
+		w.guilds.FindByID(1).Fame != 750 || w.guilds.FindByID(2).Fame != 200 || w.shutdownErr != nil {
+		t.Fatalf("capture did not settle once after Hide: %+v", state)
+	}
+	step()
+	if w.criticalGuildReserved() {
+		t.Fatal("the settled capture replayed")
+	}
+}
+
 func TestNoatumRuntimeBreachesAndSealSettlement(t *testing.T) {
 	w, _, attacker, _, clock := scheduledWarWorld(t, "2026-11-29 20:00")
 	w.warConfig.CastleHour = 20 // The reference custom hour bypasses the Sunday parity filter.

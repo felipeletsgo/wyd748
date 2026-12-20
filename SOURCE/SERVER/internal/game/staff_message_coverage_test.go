@@ -3,9 +3,47 @@ package game
 import (
 	"context"
 	"testing"
+	"time"
 
 	"wydgo/internal/control"
+	"wydgo/internal/store"
 )
+
+func TestMessagePlayerDoesNotForwardPriorModerationEpoch(t *testing.T) {
+	previous := worldWithNetworkedPlayers()
+	w := worldWithNetworkedPlayers()
+	priorEpoch := previous.moderationEpoch()
+	if priorEpoch == w.moderationEpoch() {
+		t.Fatal("separate worlds must use different moderation epochs")
+	}
+	w.commands = make(chan command, 1)
+	w.remoteChannels = map[byte]bool{2: true}
+	w.outbox = &ChannelOutbox{channel: 1, queue: make(chan store.ChannelMessage, 1)}
+	stop, stopped := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(stopped)
+		runStaffQueue(w, stop)
+	}()
+	t.Cleanup(func() {
+		close(stop)
+		<-stopped
+	})
+
+	cmd := control.PlayerMessageCommand{
+		Version: 1, OperationID: "prior-epoch-message", Epoch: priorEpoch,
+		UID: "remote-character", Account: "remote", ExpectedSessionID: 1,
+		Message: "Contact staff for assistance.",
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	result, err := w.MessagePlayer(ctx, "operator", cmd, func() bool { return true })
+	if err != nil || result.Code != "stale_target" || result.OperationID != cmd.OperationID || result.Replayed {
+		t.Fatalf("prior epoch did not return a fresh stale-target receipt: result=%+v err=%v", result, err)
+	}
+	if len(w.outbox.queue) != 0 {
+		t.Fatal("prior epoch reached the remote dispatch queue")
+	}
+}
 
 func TestMessagePlayerCoversAuthorizationEpochCapacityReplayAndConflict(t *testing.T) {
 	w, player, _ := handlerTestWorld(t)

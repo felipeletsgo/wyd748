@@ -20,7 +20,18 @@ func TestCarryItemBuffsReplacesMatchesAndProtectsSoulLimitSlot(t *testing.T) {
 	source[2] = model.Affect{Type: 0, Value: 44, SourceItemIndex: 102}
 	source[3] = model.Affect{Type: 7, Value: 45}
 
-	carryItemBuffs(&target, source)
+	before := target
+	if carryItemBuffs(&target, source) {
+		t.Fatal("mixed carryItemBuffs without legal slot unexpectedly succeeded")
+	}
+	if target != before {
+		t.Fatalf("failed carryItemBuffs mutated target: got %+v, want %+v", target, before)
+	}
+
+	source[1] = model.Affect{}
+	if !carryItemBuffs(&target, source) {
+		t.Fatal("carryItemBuffs failed after clearing excess buff")
+	}
 
 	if target[0] != source[0] {
 		t.Fatalf("same-type item buff was not replaced: got %+v, want %+v", target[0], source[0])

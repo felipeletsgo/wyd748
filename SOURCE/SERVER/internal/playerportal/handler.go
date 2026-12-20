@@ -3,6 +3,7 @@ package playerportal
 
 import (
 	"context"
+	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -23,6 +24,9 @@ import (
 )
 
 type Character struct {
+	savedUID     string
+	CharacterRef string `json:"characterRef,omitempty"`
+
 	Slot      int    `json:"slot"`
 	Name      string `json:"name"`
 	Class     byte   `json:"class"`
@@ -45,6 +49,7 @@ type Backend interface {
 	Cargo(context.Context, string) (StorageSnapshot, error)
 	Ranking(context.Context) ([]Character, error)
 	PublicGuilds(context.Context) (PublicGuildSnapshot, error)
+	MarkGuilds(context.Context, uint16) (PublicGuildSnapshot, error)
 	Ping(context.Context) error
 }
 type Config struct {
@@ -56,7 +61,7 @@ type Config struct {
 	LoginVerifier         RegistrationVerifier
 	AuthenticationLimiter authlimit.Limiter
 	ItemNames             map[uint16]string
-	// GuildMarkDir receives leader-uploaded guild marks served by Caddy under
+	// GuildMarkDir receives leader-uploaded guild marks served by the player API under
 	// /patch/guildmark/. Empty disables uploads.
 	GuildMarkDir string
 }
@@ -86,6 +91,9 @@ type Handler struct {
 	rankMu            sync.Mutex
 	rank              []Character
 	rankAt            time.Time
+	rankFailed        bool
+	rankFlight        chan struct{}
+	markMu            sync.RWMutex
 	guildMu           sync.Mutex
 	guildSnapshot     PublicGuildSnapshot
 	guildAt           time.Time
@@ -124,6 +132,7 @@ func New(cfg Config) (*Handler, error) {
 	h.mux.HandleFunc("GET /api/player/v1/ranking", h.ranking)
 	h.mux.HandleFunc("GET /api/player/v1/guilds/{name}", h.guildProfile)
 	h.mux.HandleFunc("GET /api/player/v1/guild", h.guildManage)
+	h.mux.HandleFunc("GET /patch/guildmark/{file}", h.serveGuildMark)
 	h.mux.HandleFunc("POST /api/player/v1/guild/mark", h.uploadGuildMark)
 	h.mux.HandleFunc("POST /api/player/v1/guild/mark/delete", h.deleteGuildMark)
 	h.mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
@@ -521,8 +530,21 @@ func (h *Handler) verifyHuman(w http.ResponseWriter, r *http.Request, verifier R
 	}
 	return true
 }
+
+// Scope the reference to this authenticated session and slot. Never send saved UIDs.
+func characterRef(key [32]byte, slot int, uid string) string {
+	if uid == "" || slot < 0 || slot > 3 {
+		return ""
+	}
+	mac := hmac.New(sha256.New, key[:])
+	mac.Write([]byte("player-character-v1"))
+	mac.Write([]byte{byte(slot)})
+	mac.Write([]byte(uid))
+	return hex.EncodeToString(mac.Sum(nil)[:16])
+}
+
 func (h *Handler) profile(w http.ResponseWriter, r *http.Request) {
-	s, _, ok := h.current(r)
+	s, key, ok := h.current(r)
 	if !ok || s.Account == "" {
 		failure(w, 401, "Sign in to view your characters")
 		return
@@ -532,22 +554,69 @@ func (h *Handler) profile(w http.ResponseWriter, r *http.Request) {
 		failure(w, 503, "Profile unavailable")
 		return
 	}
-	reply(w, 200, map[string]any{"version": 1, "profile": p, "source": "persisted snapshot"})
-}
-func (h *Handler) ranking(w http.ResponseWriter, r *http.Request) {
-	h.rankMu.Lock()
-	defer h.rankMu.Unlock()
-	if h.rankAt.IsZero() || h.now().Sub(h.rankAt) > 30*time.Second {
-		rows, err := h.cfg.Backend.Ranking(r.Context())
-		if err != nil {
-			failure(w, 503, "Ranking unavailable")
+	p.Characters = append([]Character{}, p.Characters...)
+	for i := range p.Characters {
+		ch := &p.Characters[i]
+		ch.CharacterRef = characterRef(key, ch.Slot, ch.savedUID)
+		if ch.CharacterRef == "" {
+			failure(w, 503, "Profile unavailable")
 			return
 		}
-		h.rank = rows
-		h.rankAt = h.now()
 	}
-	reply(w, 200, map[string]any{"version": 1, "characters": h.rank, "asOf": h.rankAt.UTC(), "source": "persisted snapshot"})
+	reply(w, 200, map[string]any{"version": 1, "profile": p, "source": "persisted snapshot"})
 }
+
+// One bounded read serves all concurrent visitors, even if the first leaves.
+// A failed refresh retires the previous rows and has a shorter lifetime.
+func (h *Handler) refreshRanking(ctx context.Context, done chan struct{}) {
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	rows, err := h.cfg.Backend.Ranking(ctx)
+	failed := err != nil || ctx.Err() != nil
+	if failed {
+		rows = nil
+	}
+	h.rankMu.Lock()
+	h.rankFailed = failed
+	h.rank, h.rankAt = rows, h.now().UTC()
+	h.rankFlight = nil
+	close(done)
+	h.rankMu.Unlock()
+}
+
+func (h *Handler) ranking(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	for ctx.Err() == nil {
+		h.rankMu.Lock()
+		ttl := 30 * time.Second
+		if h.rankFailed {
+			ttl = 5 * time.Second
+		}
+		if !h.rankAt.IsZero() && h.now().Before(h.rankAt.Add(ttl)) {
+			rows, at, failed := h.rank, h.rankAt, h.rankFailed
+			h.rankMu.Unlock()
+			if failed {
+				failure(w, 503, "Ranking unavailable")
+				return
+			}
+			reply(w, 200, map[string]any{"version": 1, "characters": rows, "asOf": at, "source": "persisted snapshot"})
+			return
+		}
+		done := h.rankFlight
+		if done == nil {
+			done = make(chan struct{})
+			h.rankFlight = done
+			go h.refreshRanking(context.WithoutCancel(ctx), done)
+		}
+		h.rankMu.Unlock()
+		select {
+		case <-done:
+		case <-ctx.Done():
+			return
+		}
+	}
+}
+
 func reply(w http.ResponseWriter, status int, value any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)

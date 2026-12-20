@@ -74,6 +74,44 @@ namespace terrain_tile_samples
 {
 constexpr int kTilesPerSide = 64;
 constexpr int kTileCount = kTilesPerSide * kTilesPerSide;
+constexpr int kWidth = 2 * kTilesPerSide;
+
+constexpr bool Contains(float x, float y)
+{
+    return x >= 0 && x < kWidth && y >= 0 && y < kWidth;
+}
+
+template<class Ground>
+Ground* Owner(Ground* active, float x, float y)
+{
+    const auto owns = [=](Ground* field) {
+        return field && Contains(x - field->m_vecOffset.x, y - field->m_vecOffset.y);
+    };
+    if (!active || owns(active)) return active;
+    if (owns(active->m_pLeftGround)) return active->m_pLeftGround;
+    if (owns(active->m_pRightGround)) return active->m_pRightGround;
+    if (owns(active->m_pUpGround)) return active->m_pUpGround;
+    if (owns(active->m_pDownGround)) return active->m_pDownGround;
+    return nullptr;
+}
+
+inline bool LocalTile(float x, float y, int& column, int& row)
+{
+    if (!Contains(x, y))
+        return false;
+    column = static_cast<int>(x) / 2;
+    row = static_cast<int>(y) / 2;
+    return true;
+}
+
+inline void StampLeaf(char (&mask)[kWidth][kWidth], float x, float y)
+{
+    for (int dy = 0; dy < 2; ++dy)
+        for (int dx = 0; dx < 2; ++dx)
+            if (Contains(x + dx, y + dy))
+                mask[static_cast<int>(y + dy)][static_cast<int>(x + dx)] = 1;
+}
+
 
 // Far tiles use two-tile quads anchored on odd tile coordinates.
 // A zero step skips the other half of the far tiles.

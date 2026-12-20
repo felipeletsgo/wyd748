@@ -84,8 +84,10 @@ int RunGridInsertionTests(int& checks)
         {400, 20004, 0, 0, 0, 0, true, 3334},
         {400, 40004, 0, 0, 0, 0, false, 10001},
         {400, 40004, 0, 0, 0, 0, true, 5000},
-        {412, 1000000, 0, 0, 0, 0, false, 250000},
-        {412, 1000000, 3, 1u << 9, 255, 10, false, 283500},
+        {412, 1000000, 0, 0, 0, 0, false, 0},
+        {419, 1000000, 0, 0, 0, 0, false, 250000},
+        {412, 1000000, 3, 1u << 9, 255, 10, false, 0},
+        {419, 1000000, 3, 1u << 9, 255, 10, false, 283500},
         {693, 10000, 3, 1u << 9, 255, 10, false, 2250},
         {400, 4000, 3, 1u << 9, 255, 5, false, 950},
         {400, 4004, 3, 1u << 9, 0, 0, false, 1061},
@@ -97,17 +99,18 @@ int RunGridInsertionTests(int& checks)
             sale.trade, sale.tax, sale.dionys) == sale.expected,
             "sale display matches Go quarter price, Dionys, passive, tax and special-item policy");
     check(ReadGridSource("SGridTooltip.cpp").find("WYD748_MerchantSalePrice(") != std::string::npos &&
-        source.find("server_sale_quote::Calculate(") != std::string::npos,
+        source.find("server_sale_quote::CalculateForPolicy(") != std::string::npos,
         "merchant tooltip uses server policy instead of the historical native quote");
     check(itemSource.find("m_GCObj.n3DObjIndex = grid_item_presentation::IconMesh(") != std::string::npos,
         "production grid constructor applies the cape mesh mapping before item scaling");
-    check(huntress_merchant_quote::PurchaseBase(8000, 3, 1u << 11, 100) == 6720,
-        "merchant quote applies Trade discount before city tax");
-    check(huntress_merchant_quote::PurchaseBase(8000, 3, 1u << 11, 255) == 5920,
-        "merchant discount is capped at 26 percent");
-    check(huntress_merchant_quote::PurchaseBase(8000, 0, 1u << 11, 100) == 8000 &&
-        huntress_merchant_quote::PurchaseBase(8000, 3, 1u << 10, 100) == 8000,
-        "merchant discount requires the Huntress Discount book");
+    unsigned int prices[27]{};
+    for (int slot = 0; slot < 27; ++slot) {
+        prices[slot] = 100000003u + slot;
+        check(merchant_quote::Total(1, slot, prices) == &prices[slot],
+            "shop tooltip uses the final quoted amount");
+    }
+    check(!merchant_quote::Total(0, 0, prices) && !merchant_quote::Total(1, -1, prices) &&
+        !merchant_quote::Total(1, 27, prices), "retired or missing quotes have no displayed total");
     for (int type = -1; type <= 30; ++type) {
         const bool expected = type == 12 || type == 14 || type == 16 ||
             type == 18 || type == 20 || type == 22;

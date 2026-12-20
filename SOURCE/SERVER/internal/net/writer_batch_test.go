@@ -2,10 +2,14 @@ package net
 
 import (
 	"bytes"
+	"fmt"
 	"io"
+	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
+	"wydgo/internal/data"
 	"wydgo/internal/wire"
 )
 
@@ -101,6 +105,82 @@ func TestOptionalSendDefersWholeSequenceWithinPacketAndByteLimits(t *testing.T) 
 				t.Fatal("queued bytes did not recover after draining")
 			}
 		})
+	}
+}
+
+func TestProductionByteReserveKeepsChatAndStaffBatchesAtomic(t *testing.T) {
+	configPath := filepath.Join("..", "..", "..", "..", "tools", "deployment", "vps", "server.txt")
+	config, err := data.LoadServerConfig(configPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	capacity := int(config.SessionQueueCapacity)
+	for _, batch := range []struct {
+		name string
+		ops  []uint16
+	}{
+		{name: "chat", ops: []uint16{wire.OpMessageChat}},
+		{name: "staff", ops: []uint16{wire.OpMessagePanel, wire.OpMessageWhisper}},
+	} {
+		for mix := range 10 {
+			for _, over := range []int{-1, 0, 1} {
+				t.Run(fmt.Sprintf("%s/%d/%+d", batch.name, mix, over), func(t *testing.T) {
+					s := &Session{ID: 1, out: make(chan outboundPacket, capacity), done: make(chan struct{})}
+					packets := [][]byte{wire.MessageChat(1, "chat")}
+					if batch.name == "staff" {
+						packets = [][]byte{wire.MessagePanel("notice"), wire.MessageWhisper(0, "Staff", "notice", 7)}
+					}
+					bytesNeeded := 0
+					for _, packet := range packets {
+						bytesNeeded += len(packet)
+					}
+					limit := int(s.outputByteLimit())
+					pending := limit - limit/4 - bytesNeeded + over
+					prefill := 0
+					for remaining := pending; remaining > 0; prefill++ {
+						size := min(remaining, wire.MaxPacketSize-137*mix)
+						if tail := remaining - size; tail > 0 && tail < wire.HeaderSize {
+							size -= wire.HeaderSize - tail
+						}
+						if !s.TrySend(wire.Build(wire.OpPing, uint16(prefill), size)) {
+							t.Fatal("could not queue the required backlog")
+						}
+						remaining -= size
+					}
+					reserve := max(capacity/4, 1)
+					if s.QueueFree() < reserve+len(packets) {
+						t.Fatal("the fixture must leave packet capacity above the reserve")
+					}
+					accepted := s.TrySendOptional(reserve, packets...)
+					if accepted != (over <= 0) {
+						t.Fatalf("optional admission=%t at byte offset %+d", accepted, over)
+					}
+					if !s.TrySend(wire.RemoveItem(4)) || s.IsClosed() {
+						t.Fatal("the required update did not fit after optional admission")
+					}
+					for range prefill {
+						if _, ok := s.DequeuePacketForTest(); !ok {
+							t.Fatal("lost a required backlog frame")
+						}
+					}
+					var delivered []uint16
+					for packet, ok := s.DequeuePacketForTest(); ok; packet, ok = s.DequeuePacketForTest() {
+						if !wire.Decrypt(packet) {
+							t.Fatal("outbound checksum differs")
+						}
+						delivered = append(delivered, wire.ParseHeader(packet).Type)
+					}
+					var want []uint16
+					if accepted {
+						want = append(want, batch.ops...)
+					}
+					want = append(want, wire.ParseHeader(wire.RemoveItem(4)).Type)
+					if !slices.Equal(delivered, want) || s.queuedBytes.Load() != 0 {
+						t.Fatalf("delivered %v, want %v, remaining bytes=%d", delivered, want, s.queuedBytes.Load())
+					}
+				})
+			}
+		}
 	}
 }
 

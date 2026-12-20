@@ -28,10 +28,25 @@ func (b *memoryBackend) PublicGuilds(ctx context.Context) (PublicGuildSnapshot, 
 	return snapshot, nil
 }
 
+func (b *memoryBackend) MarkGuilds(ctx context.Context, id uint16) (PublicGuildSnapshot, error) {
+	s, err := b.PublicGuilds(ctx)
+	if err != nil || id == 0 {
+		return s, err
+	}
+	for _, g := range s.Guilds {
+		if g.ID == id {
+			s.Guilds = []SavedPublicGuild{g}
+			return s, nil
+		}
+	}
+	s.Guilds = []SavedPublicGuild{}
+	return s, nil
+}
+
 func publicGuildFixture() PublicGuildSnapshot {
 	return PublicGuildSnapshot{Version: 1, AsOf: time.Date(2026, 10, 13, 12, 0, 0, 0, time.UTC), Guilds: []SavedPublicGuild{
-		{ID: 1, Name: "Alpha Team", Kingdom: 7, Fame: 4294967295, Ally: 2, WarTarget: 2, Members: []PublicGuildMember{{Name: "Member", Rank: 0}, {Name: "Officer", Rank: 7}, {Name: "Leader", Rank: 9}}},
-		{ID: 2, Name: "Beta", Kingdom: 8, Members: []PublicGuildMember{{Name: "OtherLeader", Rank: 9}}},
+		{ID: 1, Incarnation: "first", Name: "Alpha Team", Kingdom: 7, Fame: 4294967295, Ally: 2, WarTarget: 2, Members: []PublicGuildMember{{Name: "Member", Rank: 0}, {Name: "Officer", Rank: 7}, {Name: "Leader", Rank: 9}}},
+		{ID: 2, Incarnation: "second", Name: "Beta", Kingdom: 8, Members: []PublicGuildMember{{Name: "OtherLeader", Rank: 9}}},
 	}}
 }
 

@@ -1,8 +1,6 @@
 package game
 
 import (
-	"reflect"
-
 	"wydgo/internal/model"
 	"wydgo/internal/wire"
 )
@@ -12,8 +10,8 @@ func (w *World) queueKingdomCape(p *Player, kingdom byte, change kingdomCapeChan
 	if p == nil || p.Char == nil || p.Char.Score == nil || p.Account == nil || !bindCriticalPlayer(p).current(w) {
 		return errCriticalPersistenceIdentity
 	}
-	if w.criticalGuildMutationReserved(p) {
-		return errCriticalPersistenceBusy
+	if conflict := w.criticalGuildKingdomConflict(p); conflict != noConflict {
+		return conflict.busy()
 	}
 	if !w.guildKingdomChangeAllowed(p.Char, kingdom) {
 		return errCriticalPersistenceIdentity
@@ -25,11 +23,11 @@ func (w *World) queueKingdomCape(p *Player, kingdom byte, change kingdomCapeChan
 	} else if !consumeSapphires(ch, cost) {
 		return errCriticalPersistenceIdentity
 	}
-	if change.Preserve {
-		ch.Equip[model.CapeSlot].Index = change.Index
-	} else {
-		ch.Equip[model.CapeSlot] = model.Item{Index: change.Index, UID: ch.Equip[model.CapeSlot].UID}
+	cape, err := change.materialize(ch.Equip[model.CapeSlot])
+	if err != nil {
+		return err
 	}
+	ch.Equip[model.CapeSlot] = cape
 	w.ensureCapeEmblem(ch)
 	w.recalcPlayer(ch)
 	guild, member := w.guildOf(p.Char)
@@ -43,12 +41,13 @@ func (w *World) queueKingdomCape(p *Player, kingdom byte, change kingdomCapeChan
 		registry := w.criticalGuildSnapshot()
 		registry.FindByID(id).Kingdom = kingdom
 		clearPending := func() { delete(w.pendingGuildKingdomChanges, id) }
+		var recipients []*Player
 		err = w.queueGuildAccountChange(p, seeds, registry, changes,
 			"Save failed. The kingdom was not changed.", func() {
-				installKingdomAccounts(changes)
+				recipients = installKingdomAccounts(changes, p)
 			}, func() {
 				clearPending()
-				w.publishGuildKingdomAccounts(changes)
+				w.publishGuildKingdomAccounts(recipients)
 				if publish != nil {
 					publish()
 				}
@@ -63,18 +62,27 @@ func (w *World) queueKingdomCape(p *Player, kingdom byte, change kingdomCapeChan
 	}
 	registry := w.guilds
 	write := criticalWrite{}
-	// Kingdom admission reads guild membership even for non-leaders. Retain the
-	// aggregate so a concurrent membership transaction cannot invalidate it.
+	var plan *criticalGuildPlan
+	// Kingdom admission reads guild membership even for non-leaders. Validate
+	// only the membership dependency without rewriting unrelated guild rows.
 	if registry != nil {
-		write.guilds = w.criticalGuildSnapshot()
-	}
-	var retained *model.GuildRegistry
-	if registry != nil {
-		retained = w.criticalGuildSnapshot()
+		retained, proposedGuilds := w.criticalGuildSnapshot(), w.criticalGuildSnapshot()
+		plan = newCriticalGuildPlan(registry, retained, proposedGuilds, w.criticalGuildRowsSupported())
+		if guild != nil {
+			plan.readGuild(guild.ID)
+		} else {
+			plan.requireNoGuild(p.Char.Name)
+		}
+		write.guilds = proposedGuilds
+		write.guildKeys = plan.keys()
 	}
 	hooks := criticalAccountMutationHooks{
 		check: func() error {
-			if w.guilds != registry || (registry != nil && !reflect.DeepEqual(w.criticalGuildSnapshot(), retained)) {
+			if plan != nil {
+				if !plan.unchanged(w) {
+					return errCriticalPersistenceIdentity
+				}
+			} else if w.guilds != registry {
 				return errCriticalPersistenceIdentity
 			}
 			return nil
@@ -91,8 +99,8 @@ func (w *World) queueKingdomCape(p *Player, kingdom byte, change kingdomCapeChan
 		*score = *installed.Score
 		installed.Score = score
 		*p.Char = installed
-		if write.guilds != nil {
-			*w.guilds = *write.guilds
+		if plan != nil {
+			plan.install(w)
 		}
 	}, func() {
 		w.syncKingdomChange(p)

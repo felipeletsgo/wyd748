@@ -289,7 +289,7 @@ func (w *World) resolveOXCommand(c control.OXEventCommand, losingO bool) (string
 // neutral). No reward, removal or next round is published before commit.
 func (w *World) settleOXRound(correctO bool) bool {
 	o := w.ox
-	if o == nil || o.settling || w.criticalInstanceReserved() {
+	if o == nil || o.settling || w.criticalInstanceWholeReserved() {
 		return false
 	}
 	for p := range o.members {
@@ -305,6 +305,8 @@ func (w *World) settleOXRound(correctO bool) bool {
 		won    bool
 		levels int
 		exp    uint32
+
+		cytheraChanged bool
 	}
 	var outcomes []outcome
 	var accounts []*model.Account
@@ -337,7 +339,7 @@ func (w *World) settleOXRound(correctO bool) bool {
 			hp, mp := playerCurHP(p.Char), playerCurMP(p.Char)
 			r.levels, r.exp = grantExp(p.Char, o.questions[o.round].RewardExp)
 			if r.levels > 0 {
-				updateCelestialCythera(p.Char)
+				r.cytheraChanged = updateCelestialCythera(p.Char)
 			}
 			w.recalcPlayer(p.Char)
 			setPlayerCurHP(p.Char, minU32(hp, playerMaxHP(p.Char)))
@@ -418,6 +420,10 @@ func (w *World) settleOXRound(correctO bool) bool {
 				if r.levels > 0 {
 					p.Session.Send(playerScorePacket(p))
 					w.syncPlayerChaos(p)
+				}
+				if r.cytheraChanged {
+					sendOwnerEquipSlot(p, 1)
+					w.refreshAppearance(p)
 				}
 				p.Session.Send(wire.UpdateEtc(p.ID, *p.Char))
 				p.Session.Send(w.quizCorrectPacket(r.exp))

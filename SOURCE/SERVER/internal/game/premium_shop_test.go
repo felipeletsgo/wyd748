@@ -33,7 +33,7 @@ func (s *premiumTestStore) AddDonateCredit(_ context.Context, c store.DonateCred
 func (s *premiumTestStore) PollDonateCredits(context.Context, []string, int, store.DonateCreditCursor) ([]store.DonateCredit, store.DonateCreditCursor, error) {
 	return nil, store.DonateCreditCursor{}, nil
 }
-func (s *premiumTestStore) DonateSummary(context.Context, string, int) (store.DonateSummary, error) {
+func (s *premiumTestStore) DonateSummaryPage(context.Context, string, int, int64) (store.DonateSummary, error) {
 	return store.DonateSummary{}, nil
 }
 func (s *premiumTestStore) SaveDonateAccount(account *model.Account, credits []int64, ledger []store.DonateLedgerEntry, catalogVersion uint32) error {

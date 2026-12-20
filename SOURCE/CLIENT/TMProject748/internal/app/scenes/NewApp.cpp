@@ -45,7 +45,6 @@ NewApp::NewApp()
 	m_pSocketManager = 0;
 	g_pApp = this;
 	BASE_InitializeHitRate();
-	BASE_ReadMessageBin();
 	LOG_INITIALIZELOG(LogFile_Path);
 	// Keep the crash filter active for the compatibility client so a malformed
 	// legacy UI/control path leaves a reproducible dump instead of only a
@@ -74,6 +73,13 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 
 HRESULT NewApp::Initialize(HINSTANCE hInstance, int nFull)
 {
+    if (!BASE_ReadMessageBin())
+    {
+        LOG_WRITELOGSTRING("Invalid or missing localized message table and English fallback\r\n");
+        MessageBoxA(nullptr, "Invalid or missing game messages.", "Error", MB_OK);
+        LOG_FINALIZELOG();
+        return 0;
+    }
 	struct stRes
 	{
 		unsigned int dwWidth;
@@ -497,6 +503,7 @@ DWORD NewApp::Run()
 	if (usesFrameCap)
 		timeBeginPeriod(1);
 	double lastFrameStartMs = -1.0;
+	int waitingFrameCap = 0;
 
 	MSG msg = {};
 	PeekMessageW(&msg, 0, 0, 0, 0);
@@ -536,10 +543,15 @@ DWORD NewApp::Run()
 				const double waitMs = FrameWaitMs(frameStartMs, lastFrameStartMs, frameCap);
 				if (waitMs >= 1.0)
 				{
+					// A focus change can interrupt a longer idle wait.
+					waitingFrameCap = frameCap;
 					// Input, network and focus messages end the wait at once.
 					MsgWaitForMultipleObjects(0, nullptr, FALSE, static_cast<DWORD>(waitMs), QS_ALLINPUT);
 					continue;
 				}
+				const double frameElapsedMs = frameStartMs - lastFrameStartMs;
+				const int waitedCap = waitingFrameCap;
+				waitingFrameCap = 0;
 				lastFrameStartMs = frameStartMs;
 				g_bIdleRenderProfile = idle;
 
@@ -574,7 +586,7 @@ DWORD NewApp::Run()
 					perf_trace::ScopedPhase phase(perf_trace::Phase::CleanUp);
 					m_pObjectManager->CleanUp();
 				}
-				if (perf_trace::EndFrame())
+				if (perf_trace::EndFrame(frameCap, waitedCap, frameElapsedMs))
 					WritePerfSample();
 				if (TMScene* layoutScene = m_pObjectManager->GetCurrentScene())
 					WYD748_LayoutProbe(layoutScene->m_pControlContainer, m_dwScreenWidth,

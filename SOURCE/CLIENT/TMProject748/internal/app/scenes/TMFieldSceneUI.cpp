@@ -36,6 +36,7 @@
 #include "TMCamera.h"
 #include "ServerEndpoint.h"
 #include "ServerStatus.h"
+#include "ClientLanguage.h"
 #include "ServerChannelLabel.h"
 #include "TMSun.h"
 #include "TMSky.h"
@@ -159,36 +160,7 @@ void TMFieldScene::UpdateCompatScoreUI()
 		m_pSkBonus->SetText(skillPoints, 0);
 	}
 
-	// FUN_004431e4 writes the selected skill's damage into HUD 1030 and
-	// Character 1104 together. Skills outside the native 0..103 range show "0"
-	// and keep their color; healing (negative) is shown absolute in green,
-	// damage in blue.
-	const int selectedShortSlot = g_pObjectManager->m_cSelectShortSkill;
-	const int selectedSkill = selectedShortSlot >= 0 && selectedShortSlot < 20
-		? g_pObjectManager->m_cShortSkill[selectedShortSlot] : -1;
-	char skillDamageText[32]{};
-	unsigned int skillDamageColor = 0;
-	if (m_pMyHuman && selectedSkill >= 0 && selectedSkill <= 103)
-	{
-		const int weather = SkillDamageWeather(g_nWeather,
-			static_cast<int>(m_pMyHuman->m_vecPosition.x) >> 7,
-			static_cast<int>(m_pMyHuman->m_vecPosition.y) >> 7);
-		const int skillDamage = BASE_GetSkillDamage(selectedSkill, pMobData,
-			weather, GetWeaponDamage(), pMobData->Equip[0].sIndex);
-		sprintf_s(skillDamageText, "%d", skillDamage < 0 ? -skillDamage : skillDamage);
-		skillDamageColor = skillDamage < 0 ? 0xFFAAFFAA : 0xFFBBBBFF;
-	}
-	else
-		sprintf_s(skillDamageText, "%d", 0);
-	for (unsigned int controlID : { TMT_ATT_ENC, TMT_CI_ATRT })
-	{
-		if (auto pText = static_cast<SText*>(m_pControlContainer->FindControl(controlID)))
-		{
-			pText->SetText(skillDamageText, 0);
-			if (skillDamageColor)
-				pText->SetTextColor(skillDamageColor);
-		}
-	}
+	RefreshSelectedSkillDamage();
 
 	// HUD ATT 1029 and Character 1096 show the current attack. HUD DEF 1033
 	// (white) is base defense plus abilities 3 and 53; the blue 1040 and
@@ -342,11 +314,9 @@ void TMFieldScene::UpdateCompatScoreUI()
 		{
 			static guild_name_748::FileDirectory guildNames;
 			guildNames.Refresh("Guilds.txt");
-			const auto name = guildNames.Find(g_pObjectManager->m_nServerGroupIndex, pMobData->Guild);
-			strcpy_s(g_pObjectManager->m_strGuildName[slot], name.c_str());
-			char guildText[16]{};
-			sprintf_s(guildText, "%.11s", name.c_str());
-			pGuild->SetText(guildText, 0);
+			auto name = guildNames.Find(g_pObjectManager->m_nServerGroupIndex, pMobData->Guild);
+			strncpy_s(g_pObjectManager->m_strGuildName[slot], name.c_str(), _TRUNCATE);
+			pGuild->SetText(name.data(), 0);
 			pGuild->SetTextColor(0xFFAAAAAA);
 		}
 		else
@@ -1536,7 +1506,7 @@ void TMFieldScene::PositionCompatFeaturePanels()
 			viewportCenterX - m_pCPanel->m_nWidth * 1.5f - RenderDevice::UiPx(10.0f),
 			viewportCenterY - m_pCPanel->m_nHeight * 0.5f);
 	}
-	if (m_pSkillPanel)
+	if (m_pSkillPanel && (!m_pSkillMPanel || !m_pSkillMPanel->IsVisible()))
 	{
 		m_pSkillPanel->SetPos(
 			viewportCenterX - m_pSkillPanel->m_nWidth * 0.5f,
@@ -2269,15 +2239,18 @@ int TMFieldScene::OpenNativeServerPanel()
 
 	if (!g_pObjectManager)
 		return 1;
-	if (m_pSystemPanel)
-		m_pSystemPanel->SetVisible(0);
-	if (m_pControlContainer)
+	if (!m_pServerPanel->IsVisible())
 	{
-		if (auto button = static_cast<SButton*>(m_pControlContainer->FindControl(TMB_SYSTEM)))
-			button->SetSelected(0);
+		if (m_pSystemPanel)
+			m_pSystemPanel->SetVisible(0);
+		if (m_pControlContainer)
+		{
+			if (auto button = static_cast<SButton*>(m_pControlContainer->FindControl(TMB_SYSTEM)))
+				button->SetSelected(0);
+		}
+		if (m_pMessagePanel)
+			m_pMessagePanel->SetVisible(0, 1);
 	}
-	if (m_pMessagePanel)
-		m_pMessagePanel->SetVisible(0, 1);
 
 	const int currentGroup = g_pObjectManager->m_nServerGroupIndex;
 	if (!m_pServerList || currentGroup < 0 || currentGroup >= MAX_SERVERGROUP)
@@ -2290,6 +2263,7 @@ int TMFieldScene::OpenNativeServerPanel()
 	char body[1024]{};
 	if (CopyServerEndpoint(endpoint, g_pServerList[currentGroup][0]))
 		BASE_GetHttpRequest(endpoint, body, sizeof body, RequiredServerStatusValues(g_pServerList[currentGroup]));
+	const bool portuguese = client_language::Session() == client_language::Language::Portuguese;
 	const ServerStatus status(body);
 
 	m_pServerList->Empty();
@@ -2311,12 +2285,11 @@ int TMFieldScene::OpenNativeServerPanel()
 		else
 			sprintf_s(label, g_pMessageStringTable[68], currentGroup + 1, channel);
 
-		const int count = status.Population(channel);
-		if (count >= 700)
-			AppendFullChannelLabel(label, sizeof(label));
+		const auto capacity = status.Capacity(channel);
+		MarkChannel(label, sizeof(label), capacity.Availability(), portuguese);
 		const int texture = dailyChannel == channel ? -2 : 6;
 		m_pServerList->AddItem(new SListBoxServerItem(texture, label, 0xFFFFFFFF, 0.0f, 0.0f,
-			static_cast<float>(g_nChannelWidth), 16.0f, count, 0, 0, {currentGroup, channel}));
+			static_cast<float>(g_nChannelWidth), 16.0f, capacity, 0, 0, {currentGroup, channel}));
 	}
 	m_pServerList->SetVisible(1);
 	m_pServerPanel->SetVisible(1);

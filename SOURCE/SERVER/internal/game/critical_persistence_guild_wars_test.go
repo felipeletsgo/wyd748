@@ -5,9 +5,169 @@ import (
 	"testing"
 	"time"
 
+	"golang.org/x/text/encoding/charmap"
+
+	"wydgo/internal/lang"
 	"wydgo/internal/model"
 	"wydgo/internal/wire"
 )
+
+func TestCriticalTowerWarningUsesLocaleAndExpiresAtDelivery(t *testing.T) {
+	catalog, err := lang.Load("../../data/content/language")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		channel uint8
+		text    string
+	}{
+		{1, "A Guerra da Torre termina em 1 minuto!"},
+		{2, "Tower war ends in 1 minute!"},
+	} {
+		language := lang.ForChannel(tc.channel)
+		panel, err := charmap.Windows1252.NewEncoder().String(tc.text)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, phase := range []string{"current", "late-acknowledgement", "late-panel"} {
+			t.Run(language.Code()+"/"+phase, func(t *testing.T) {
+				w, _, first, second, clock := scheduledWarWorld(t, "2026-10-19 21:34")
+				w.channel, w.language, w.messages = tc.channel, language, catalog
+				now := clock.Now()
+				w.guilds.Wars.Tower = model.TowerWarState{
+					Day: now.Format("2006-01-02"), StartsAt: now.Add(-29 * time.Minute), EndsAt: now.Add(time.Minute),
+					Notices: 7, Started: true,
+				}
+				gate, release := criticalGate(t)
+				backend := &criticalTestStore{entered: make(chan criticalWrite, 1), release: gate}
+				queue := newCriticalTestQueue(t, &criticalGameStateTestStore{backend}, 1, 2)
+				t.Cleanup(release)
+				w.criticalWrites = newCriticalPersistenceOwner(queue)
+				if err := w.towerCountdowns(now); err != nil {
+					t.Fatal(err)
+				}
+				proposal := awaitCriticalWrite(t, backend.entered)
+				viewers := []*Player{first, second}
+				if proposal.guilds.Wars.Tower.Notices != 15 || w.guilds.Wars.Tower.Notices != 7 ||
+					first.Session.QueuedPacketsForTest() != 0 || second.Session.QueuedPacketsForTest() != 0 {
+					t.Fatal("countdown did not stage the notice marker before publication")
+				}
+				if phase == "late-acknowledgement" {
+					clock.Advance(time.Minute)
+				}
+				release()
+				w.applyCriticalCompletion(awaitCriticalResult(t, queue))
+				if phase != "late-acknowledgement" {
+					for _, viewer := range viewers {
+						assertCriticalPickupPacket(t, viewer, wire.MessageWhisper(0, "[WAR]", panel, 7))
+					}
+				}
+				if phase == "late-panel" {
+					clock.Advance(time.Minute)
+				}
+				w.flushWarNotices(clock.Now())
+				if phase == "current" {
+					for _, viewer := range viewers {
+						assertCriticalPickupPacket(t, viewer, wire.MessagePanel(panel))
+					}
+				}
+				if w.shuttingDown || w.guilds.Wars.Tower.Notices != 15 || len(w.warNotices) != 0 ||
+					first.Session.QueuedPacketsForTest() != 0 || second.Session.QueuedPacketsForTest() != 0 {
+					t.Fatal("delivery lost the saved marker or emitted an expired or duplicate countdown")
+				}
+			})
+		}
+	}
+}
+
+func TestCriticalTowerOtherNoticesReachChatAndPanel(t *testing.T) {
+	catalog, err := lang.Load("../../data/content/language")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		name, at, pt, en string
+		before, after    uint16
+		owner            uint16
+		initial, kingdom byte
+	}{
+		{name: "opening-in-five", at: "21:00", after: 1,
+			pt: "A Guerra da Torre começa em até 5 minutos. Após o início, use /tower em Erion.",
+			en: "Tower war starts within 5 minutes. Enter with /tower in Erion once it starts."},
+		{name: "opening-in-one", at: "21:04", before: 1, after: 3,
+			pt: "A Guerra da Torre começa em 1 minuto!", en: "Tower war starts in 1 minute!"},
+		{name: "ending-in-five", at: "21:30", before: 3, after: 7,
+			pt: "A Guerra da Torre termina em 5 minutos! Fama de guilda só se o reino mudar.",
+			en: "Tower war ends in 5 minutes! Guild fame is awarded only on a kingdom change."},
+		{name: "no-winner", at: "21:35", before: 15, after: 15,
+			pt: "A Guerra da Torre terminou sem reino vencedor.", en: "Tower war over without a winning kingdom."},
+		{name: "defended", at: "21:35", before: 15, after: 15, owner: 1, initial: 7, kingdom: 7,
+			pt: "Fim da Guerra da Torre! Reino 7 defendeu; sem fama de guilda. Medalha aos elegíveis.",
+			en: "Tower war over! Kingdom 7 defended; no guild fame awarded. Eligible players receive a random medal."},
+		{name: "captured", at: "21:35", before: 15, after: 15, owner: 2, initial: 7, kingdom: 8,
+			pt: "Fim da Guerra da Torre! Reino 8 venceu; guilda Beta ganha 100 de fama. Medalha aos elegíveis.",
+			en: "Tower war over! Kingdom 8 won; guild Beta receives 100 fame. Eligible players receive a random medal."},
+	}
+	for _, tc := range cases {
+		for _, locale := range []struct {
+			channel uint8
+			text    string
+		}{{1, tc.pt}, {2, tc.en}} {
+			language := lang.ForChannel(locale.channel)
+			t.Run(language.Code()+"/"+tc.name, func(t *testing.T) {
+				w, _, first, second, clock := scheduledWarWorld(t, "2026-10-19 "+tc.at)
+				w.channel, w.language, w.messages = locale.channel, language, catalog
+				now := clock.Now()
+				start := time.Date(now.Year(), now.Month(), now.Day(), 21, 5, 0, 0, now.Location())
+				end := start.Add(30 * time.Minute)
+				w.guilds.Wars.Tower = model.TowerWarState{
+					Day: now.Format("2006-01-02"), StartsAt: start, EndsAt: end,
+					Started: !now.Before(start), Notices: tc.before,
+					Owner: tc.owner, InitialKingdom: tc.initial, Kingdom: tc.kingdom,
+				}
+				gate, release := criticalGate(t)
+				backend := &criticalTestStore{entered: make(chan criticalWrite, 1), release: gate}
+				queue := newCriticalTestQueue(t, &criticalGameStateTestStore{backend}, 1, 2)
+				t.Cleanup(release)
+				w.criticalWrites = newCriticalPersistenceOwner(queue)
+				finished := !now.Before(end)
+				if err := w.tickCriticalTowerWar(now); err != nil {
+					t.Fatal(err)
+				}
+				proposal := awaitCriticalWrite(t, backend.entered)
+				if proposal.guilds.Wars.Tower.Notices != tc.after || proposal.guilds.Wars.Tower.Finished != finished ||
+					w.guilds.Wars.Tower.Notices != tc.before || w.guilds.Wars.Tower.Finished || len(w.warNotices) != 0 ||
+					first.Session.QueuedPacketsForTest() != 0 || second.Session.QueuedPacketsForTest() != 0 {
+					t.Fatal("notice or round result was not held until acknowledgement")
+				}
+				release()
+				w.applyCriticalCompletion(awaitCriticalResult(t, queue))
+				encoded, err := charmap.Windows1252.NewEncoder().String(locale.text)
+				if err != nil {
+					t.Fatal(err)
+				}
+				viewers := []*Player{first, second}
+				parts := splitWarNotice(encoded)
+				for _, part := range parts {
+					for _, viewer := range viewers {
+						assertCriticalPickupPacket(t, viewer, wire.MessageWhisper(0, "[WAR]", part, 7))
+					}
+				}
+				for _, part := range parts {
+					w.flushWarNotices(clock.Now())
+					for _, viewer := range viewers {
+						assertCriticalPickupPacket(t, viewer, wire.MessagePanel(part))
+					}
+					clock.Advance(5 * time.Second)
+				}
+				if w.shuttingDown || w.guilds.Wars.Tower.Notices != tc.after || w.guilds.Wars.Tower.Finished != finished ||
+					len(w.warNotices) != 0 || first.Session.QueuedPacketsForTest() != 0 || second.Session.QueuedPacketsForTest() != 0 {
+					t.Fatal("incorrect saved round state or duplicate notice")
+				}
+			})
+		}
+	}
+}
 
 func TestCriticalTowerStartRetriesCommittedPlacement(t *testing.T) {
 	for _, mode := range []string{"id exhaustion", "blocked cells", "restart", "late acknowledgement", "certified rejection"} {

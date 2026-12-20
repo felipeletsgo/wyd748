@@ -29,19 +29,54 @@ frame cost in comparable scenes. The isolated selection trace had no lava.
   larger default view distance. MSAA and HD tile textures stay optional and
   off by default.
 
+## Local field loader
+
+Use local coordinates from zero inclusive to 128 exclusive before converting to tile indices.
+Clip vegetation stamps at field edges. Resolve surface type and height against the same attached field.
+A crossed edge takes priority over prefetch. Switch only after attachment succeeds. Reevaluate diagonals on the next frame.
+Keep remote actors off screen until their field and mask cell are available.
+Seed their first height without smoothing from an unloaded position. Keep same-field creation on the existing surface.
+
+Consume the complete 36-byte record for disabled mesh types 520 through 530.
+Skip node creation. Keep cell traversal and the record order of other objects unchanged.
+
+When both opposite edges are near, keep the attached field until the other edge is over four units closer.
+This margin applies only to prefetch. A crossed edge still has priority.
+
+Use the attached skin parts and instance scale to bound trees, butterflies and fish after sector selection.
+Apply the same clip planes and fog as static scenery. Restore the bound when rebuilding the skin.
+Update bike positions from server time before culling. Play the sound once when the visible bike becomes audible.
+
+## Mesh materials
+
+Keep each MSA texture row with its table through rendering and alpha selection.
+Prefer the declared basename in the mesh folder's table, then the other table, then the mesh filename in the original table.
+Keep Photoshop source names in the original table. Use the filename fallback for unmatched source art.
+Strip slash or backslash prefixes within the 11-byte field. Only an unresolved exact NoTextur marker permits an untextured subset.
+Preserve sky state, explicit first-texture overrides and the inventory Ankh effect at row 204.
+
 ## Measurement tool
 
 `internal/platform/diagnostics/PerfTrace.{h,cpp}` is opt-in. Set
 `WYD_PERF_LOG` to a CSV path before starting the client. The client replaces
-`{pid}` with its process ID. One row per second records FPS, frame time, the
-slowest frame, CPU time of FrameMove, render, Present and CleanUp,
+`{pid}` with its process ID. Each window of at least one second records FPS, mean frame time, the
+slowest frame, mean elapsed milliseconds per frame for FrameMove, render, Present and CleanUp,
 effects created/destroyed, `.trn`/`.dat` load time, scene node counts
 (total, deleted, effects, humans, items, ground objects), focus/minimized
-state, working set and process CPU (percent of one core). Each `.trn` and
+state, working set and process CPU. Phase clocks include waits. Present duration
+cannot isolate GPU execution. `cpu_pct` measures process CPU time across all
+threads divided by elapsed window time, as a percentage of one logical core.
+Each `.trn` and
 `.dat` load also writes a `#load,<kind>,<file>,<ms>` line.
 Set `WYD_PERF_FRAMES=1` with `WYD_PERF_LOG` to save individual frame intervals
 to the companion `.frames.csv` file. Use its QPC timestamps to select the
 same sampling interval for all processes.
+The raw columns are `qpc_ms,frame_ms,cap_fps,budget_ms`. An interrupted wait contributes
+only its elapsed time up to the previous cap budget. A hitch exceeds the
+effective budget by more than 50 ms. Uncapped frames without a wait use zero.
+The first completed frame establishes the CPU and phase baseline.
+Read `#startup_ms` and `#startup_counters` separately. The latter uses the main
+column order with phase totals and zero placeholders for unavailable rates.
 
 Use the standard native DX11 executable for profiling. Current CSV files record
 frame timing, process counters, I/O, and effect activity. The historical DX9
@@ -130,7 +165,7 @@ FPS measurements remain pending. Isolated timings are machine-specific.
 Scene: server-selection demo (Armia `Field1616`, 4,027 scene nodes, 3,942
 ground objects), Release build, 16 logical cores, VSync 60 Hz, sound off.
 
-| Case | FPS | FrameMove | Render CPU | Present | Draws / SetTexture / SetRenderState per frame | CPU (one core) |
+| Case | FPS | FrameMove | Render elapsed | Present | Draws / SetTexture / SetRenderState per frame | CPU (one core) |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 client, focused | 60 | 0.31 ms | 1.9 ms | 14.4 ms | 675 / 1,258 / 2,844 | 27% |
 | 5 clients, focused | 60 | 0.30 ms | 2.2 ms | 14.1 ms | 673 / 1,253 / 2,828 | 29% |
@@ -141,8 +176,8 @@ Findings:
 
 1. Unfocused windows cost exactly as much as the focused one: about 1.5 cores
    for five clients in a light scene. The CPU per instance (about 5 ms per
-   frame) is twice the measured FrameMove + render time; the rest is driver
-   work inside Present.
+   frame) includes work on all threads. The measurements cannot attribute
+   the difference to driver activity inside Present.
 2. A minimized window still renders the whole scene (673 draws). Only the
    desktop compositor slows it to about 21 FPS.
 3. Field loading: `.trn` reads take about 0.3 ms each; building the objects of
@@ -318,8 +353,11 @@ emitters and identify any remaining family. Do not treat completed cleanup as pe
   combat text, labels, counters, 3D meshes in controls and the minimap now
   follow the interface scale.
 - Tools: `tools/client-assets/Capture-ClientScreens.ps1` captures the client
-  at chosen resolutions with simulated clicks; `WYD748_LAYOUT_PROBE=1` logs
-  the visible window rectangles.
+  at chosen resolutions with simulated clicks. Use PowerShell 7.4 or later.
+  The script enables `WYD748_LAYOUT_PROBE=1` for the launched client.
+  It reads new layout records for that process in `client-debug.log`.
+  It rejects missing records and viewport changes before sending input.
+  Run `tools/client-assets/Test-ClientCaptureLayout.ps1` for offline checks.
 - Rain and snow: the classic effects kept 50 drops and 200 flakes in a 12x12
   area around the player, leaving the screen sides dry. `WeatherArea=12`
   (half size; 6 = classic) widens the area and scales the count to keep the
@@ -1667,8 +1705,18 @@ in [the local archive](../../references/client748/dx9-retired/final-test-and-ass
 The active [probe build](../../SOURCE/CLIENT/TMProject748/tests/Build-MountedCombatProbe.ps1)
 and [runner](../../SOURCE/CLIENT/TMProject748/tests/Invoke-MountedCombatProbe.ps1) exercise native DX11.
 Build the probe under `build/temporary/client-build/mounted-probes/native/`.
-Supply disposable account credentials at runtime for the local arena.
 The instrumented executable requires separate launch approval.
+Use an isolated loopback arena with `gameplay_log=verbose`.
+Stage the same probe in separate rider and observer directories.
+Select the same language and two distinct disposable mounted accounts.
+Supply their shared test password through `WYD_QA_RENDER_PASSWORD` at runtime.
+
+Pass `-RiderStage`, `-ObserverStage`, `-RiderAccount`, `-ObserverAccount`,
+`-Language`, `-ArenaProcessId`, `-ServerLog` and a new `-OutputDirectory`.
+Use PowerShell 7.4 or later. The runner records both launches in
+`session.json` and isolates the new arena log bytes. Only verified
+physical and spell damage for both riders produces `matched.tsv`.
+Run `Test-MountedCombatWorkflow.ps1` beside the runner for offline fixtures.
 
 **CLIENT-TESTED.** On Iris Xe, the PT recovery probe received two consecutive `DXGI_ERROR_DEVICE_REMOVED` results before its next successful present.
 It presented again at 1024×768 in the same window. It accepted inventory input and captured the field afterwards. The server recorded one login, one field entry and no disconnect during recovery.

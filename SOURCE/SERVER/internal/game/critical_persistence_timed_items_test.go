@@ -229,8 +229,13 @@ func TestCriticalTimedExpiryActualWorldLoopProgressAndUnknownOutcome(t *testing.
 		}
 		t.Run(name, func(t *testing.T) {
 			var before *model.Account
+			var unrelatedID uint16
 			w, p, unrelatedUID, backend, queue, ticks, release, stop := criticalEconomyLoopFixture(t, failure, func(w *World, p *Player) {
 				seedCriticalTimedExpiry(w, p)
+				unrelated := w.playersByID[2]
+				unrelatedID = unrelated.ID
+				w.showPlayerPair(p, unrelated)
+				drainPlayerPackets(p)
 				before = accountStateSnapshot(p.Account)
 			})
 			deliverCriticalLoopTick(t, ticks)
@@ -244,8 +249,14 @@ func TestCriticalTimedExpiryActualWorldLoopProgressAndUnknownOutcome(t *testing.
 						progress = true
 					}
 				}
-				if overview.State != "running" || !progress || p.Session.QueuedPacketsForTest() != 0 {
-					t.Fatal("held expiry blocked World or confirmed early")
+				if overview.State != "running" || !progress {
+					t.Fatal("held expiry blocked World")
+				}
+				for p.Session.QueuedPacketsForTest() != 0 {
+					header := wire.ParseHeader(nextPacket(t, p))
+					if header.Type != wire.OpSetHpMp || header.ID != unrelatedID {
+						t.Fatalf("held expiry published opcode %#x for entity %d", header.Type, header.ID)
+					}
 				}
 			}
 			release()

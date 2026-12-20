@@ -31,20 +31,34 @@ type playerStateBatchStore interface {
 func buildCharState(p *Player, now time.Time) *model.CharState {
 	state := &model.CharState{Version: model.CharStateVersion}
 	if p.Char != nil {
-		for _, a := range p.Char.Affects {
-			if a.Type == 0 || !a.ExpiresAt.After(now) {
-				continue
+		var slots [len(p.Char.Affects)]int
+		count := 0
+		for i := range p.Char.Affects {
+			a := &p.Char.Affects[i]
+			if a.Type != 0 && a.ChallengeID == 0 && a.ExpiresAt.After(now) {
+				slots[count] = i
+				count++
 			}
+		}
+		if count > 0 {
+			state.Affects = make([]model.PersistedAffect, 0, count)
+		}
+		for _, i := range slots[:count] {
+			a := &p.Char.Affects[i]
 			nextTickUnix := int64(0)
+			var nextTickNanos int32
 			if a.FinalTickAtExpiry {
 				nextTickUnix = a.NextTick.Unix()
+				if nextTickUnix > 0 {
+					nextTickNanos = int32(a.NextTick.Nanosecond())
+				}
 			}
 			state.Affects = append(state.Affects, model.PersistedAffect{
 				Type: a.Type, ClientType: a.ClientType, Value: a.Value, Level: a.Level,
 				OwnerID: a.OwnerID, OwnerCharacterUID: a.OwnerCharacterUID,
 				// The sidecar links absolute expiry to the consumed item's UID.
 				SourceItemUID: a.SourceItemUID, SourceItemIndex: a.SourceItemIndex,
-				ExpiresUnix:       a.ExpiresAt.Unix(),
+				ExpiresUnix: a.ExpiresAt.Unix(), ExpiresNanos: int32(a.ExpiresAt.Nanosecond()), NextTickNanos: nextTickNanos,
 				FinalTickAtExpiry: a.FinalTickAtExpiry,
 				NextTickUnix:      nextTickUnix,
 			})
@@ -70,7 +84,9 @@ func (w *World) applyCharState(p *Player, state *model.CharState, now time.Time)
 	slot := 0
 	soulSlot := -1
 	for _, pa := range state.Affects {
-		if pa.Type == 0 || pa.ExpiresUnix <= now.Unix() {
+		expiry := time.Unix(pa.ExpiresUnix, int64(pa.ExpiresNanos))
+		nextTick := time.Unix(pa.NextTickUnix, int64(pa.NextTickNanos))
+		if pa.Type == 0 || !expiry.After(now) {
 			continue
 		}
 		// A player-owned affect without a stable character identity belongs to
@@ -94,7 +110,7 @@ func (w *World) applyCharState(p *Player, state *model.CharState, now time.Time)
 			if pa.Type == affectSoulLimit {
 				soulSlot = destination
 			}
-		} else if p.Char.Affects[destination].ExpiresAt.Unix() > pa.ExpiresUnix {
+		} else if p.Char.Affects[destination].ExpiresAt.After(expiry) {
 			continue
 		}
 		// Older sidecars may contain raw Critical Armor type 50. Restore its
@@ -121,12 +137,12 @@ func (w *World) applyCharState(p *Player, state *model.CharState, now time.Time)
 			// Reconnect preserves the economic origin; optional empty fields
 			// keep older sidecars compatible.
 			SourceItemUID: pa.SourceItemUID, SourceItemIndex: pa.SourceItemIndex,
-			ExpiresAt: time.Unix(pa.ExpiresUnix, 0),
+			ExpiresAt: expiry,
 			NextTick:  now.Add(8 * time.Second),
 		}
-		if pa.Type == 20 && pa.FinalTickAtExpiry && pa.NextTickUnix > 0 && pa.NextTickUnix <= pa.ExpiresUnix {
+		if pa.Type == 20 && pa.FinalTickAtExpiry && pa.NextTickUnix > 0 && !nextTick.After(expiry) {
 			p.Char.Affects[destination].FinalTickAtExpiry = true
-			p.Char.Affects[destination].NextTick = time.Unix(pa.NextTickUnix, 0)
+			p.Char.Affects[destination].NextTick = nextTick
 		}
 	}
 	// Replace, never merge: selection reuses Player. Merging could duplicate
@@ -145,8 +161,8 @@ func (w *World) loadCharStateInto(p *Player) error {
 	if p == nil || p.Char == nil {
 		return nil
 	}
-	if w.criticalPlayerReserved(p) {
-		return errCriticalPersistenceBusy
+	if conflict := w.criticalPlayerConflict(p); conflict != noConflict {
+		return conflict.busy()
 	}
 	var state *model.CharState
 	if stateStore, ok := w.store.(charStateStore); ok {
@@ -183,8 +199,8 @@ func (w *World) saveCharState(p *Player) {
 // saveCharStateResult returns a standalone write error. Operations changing
 // account and charstate together must use the atomic aggregate helper instead.
 func (w *World) saveCharStateResult(p *Player) error {
-	if w.criticalPlayerReserved(p) {
-		return errCriticalPersistenceBusy
+	if conflict := w.criticalPlayerConflict(p); conflict != noConflict {
+		return conflict.busy()
 	}
 	if err := w.syncPersistenceAllowed("character state"); err != nil {
 		return err
@@ -223,8 +239,11 @@ func (w *World) prepareAccountAndCharStateSave(account *model.Account, uid strin
 	if account == nil {
 		return nil, nil
 	}
-	if w.criticalAccountStateReserved(account) || w.criticalCharacterReserved(uid) {
-		return nil, errCriticalPersistenceBusy
+	if conflict := w.criticalAccountStateConflict(account); conflict != noConflict {
+		return nil, conflict.busy()
+	}
+	if w.criticalCharacterReserved(uid) {
+		return nil, characterConflict.busy()
 	}
 	if err := w.syncPersistenceAllowed("account and character state"); err != nil {
 		return nil, err

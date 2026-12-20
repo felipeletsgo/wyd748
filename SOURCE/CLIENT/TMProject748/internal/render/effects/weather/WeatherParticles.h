@@ -3,8 +3,8 @@
 // Area and density of the rain and snow particles. The 7.48 effects keep 50
 // drops and 200 flakes in a 12x12-unit square around the player, which leaves
 // the sides of the screen dry. The area is now configurable (ClientSettings
-// WeatherArea, half size in world units) and the count grows with it so the
-// density stays the same; the particles are drawn in one batched call.
+// WeatherArea, half size in world units). Counts scale with area until each
+// effect reaches its cap. Both counts reach their caps at the shipped size of 16.
 namespace weather_area {
 
 constexpr float kNativeHalfSize = 6.0f;
@@ -30,7 +30,7 @@ inline int ParticleCount(int nativeCount, float halfSize, int maxCount)
     return count > maxCount ? maxCount : count;
 }
 
-// Offset in [-half, half) on the native half-unit grid; at half 6 this is the
+// Offset in (-half, half] on the native half-unit grid; at half 6 this is the
 // native "6 - (rand() % 24) / 2".
 inline float RandomOffset(float halfSize, int random)
 {

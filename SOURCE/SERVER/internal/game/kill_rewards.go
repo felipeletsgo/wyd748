@@ -27,6 +27,7 @@ type killRewardPlan struct {
 	mysticLandProgress bool
 	drops              []plannedDrop
 	gold               uint32
+	coinCredited       bool
 	killerLevels       int
 	killerReward       uint32
 	bossState          *bossSpawnState
@@ -34,6 +35,7 @@ type killRewardPlan struct {
 	mobHPBeforeDeath   uint32
 	lifeDrained        bool
 	diedAt             time.Time
+	room               *ItemInstance
 	runeTrack          runeTrackKill
 }
 
@@ -48,11 +50,15 @@ type killPlayerSnapshot struct {
 }
 
 func (w *World) killMobState(p *Player, m *Mob, calculatedDamage, appliedDamage uint32) {
+	w.killMobStateAt(p, m, calculatedDamage, appliedDamage, w.now())
+}
+
+func (w *World) killMobStateAt(p *Player, m *Mob, calculatedDamage, appliedDamage uint32, now time.Time) {
 	if p == nil || p.Char == nil {
-		w.killMobWithoutPlayer(m)
+		w.killMobWithoutPlayerAt(m, now)
 		return
 	}
-	plan := w.planMobKill(p, m, calculatedDamage, appliedDamage)
+	plan := w.planMobKillAt(p, m, calculatedDamage, appliedDamage, now)
 	if plan == nil {
 		return
 	}
@@ -60,7 +66,11 @@ func (w *World) killMobState(p *Player, m *Mob, calculatedDamage, appliedDamage 
 }
 
 func (w *World) killMobWithoutPlayer(m *Mob) {
-	if m == nil || m.Dead || w.criticalGuildMobReserved(m) {
+	w.killMobWithoutPlayerAt(m, w.now())
+}
+
+func (w *World) killMobWithoutPlayerAt(m *Mob, now time.Time) {
+	if m == nil || m.Dead || w.criticalGuildMobReserved(m) || !w.mobCombatOpenAt(m, now) {
 		return
 	}
 	if isThornWall(m) || isCombatSummon(m) {
@@ -78,21 +88,26 @@ func (w *World) killMobWithoutPlayer(m *Mob) {
 	w.publishMobDeath(m, 0, nil)
 	w.notifyBossAddDied(m.ID)
 	w.finishBossMobKilled(m, false)
+	delete(w.poisonDeadlines, m)
 	w.UnregisterBoss(m.ID)
-	w.onRuneTrackKill(nil, m, w.now())
-	w.onItemInstanceMobKilled(m, w.now())
+	w.onRuneTrackKill(nil, m, now)
+	w.onItemInstanceMobKilled(m, now)
 	w.onKefraKilled(nil, m)
 	if g := w.mobGenerator(m); g != nil && g.current > 0 {
 		g.current--
-		w.scheduleGeneratorRespawn(g, m, w.now())
+		w.scheduleGeneratorRespawn(g, m, now)
 	}
 	w.removeMobInstance(m)
-	w.onCrystalMobKilled(m, false, w.now())
+	w.onCrystalMobKilled(m, false, now)
 	w.respawnKefraGuard(m)
 }
 
 func (w *World) planMobKill(p *Player, m *Mob, calculatedDamage, appliedDamage uint32) *killRewardPlan {
-	if p == nil || p.Char == nil || m == nil || m.Dead || m.Def == nil {
+	return w.planMobKillAt(p, m, calculatedDamage, appliedDamage, w.now())
+}
+
+func (w *World) planMobKillAt(p *Player, m *Mob, calculatedDamage, appliedDamage uint32, now time.Time) *killRewardPlan {
+	if p == nil || p.Char == nil || m == nil || m.Dead || m.Def == nil || !w.mobCombatOpenAt(m, now) {
 		return nil
 	}
 	if m.noatumActor != 0 {
@@ -109,14 +124,17 @@ func (w *World) planMobKill(p *Player, m *Mob, calculatedDamage, appliedDamage u
 	}
 	baseReward := scaledMobExperience(m.Def.ExpReward, w.gameplay)
 	baseReward = w.nightmareExperience(m, baseReward)
-	shares := w.partyExpShares(p, baseReward, w.gameplay.PartyEXPBonusPercent)
+	shares := w.partyKillRewardShares(p, m, baseReward, w.gameplay.PartyEXPBonusPercent)
 	plan := &killRewardPlan{
-		killer: p, mob: m, calculatedDamage: calculatedDamage, appliedDamage: appliedDamage, diedAt: w.now(),
+		killer: p, mob: m, calculatedDamage: calculatedDamage, appliedDamage: appliedDamage, diedAt: now,
 		shares: shares, accounts: uniqueKillAccounts(p, shares),
 		progressByPlayer:   make(map[*Player]clientExperienceState, len(shares)),
 		leveledUp:          make(map[*Player]bool, len(shares)),
 		holdPenaltyChanged: make(map[*Player]bool, len(shares)),
 		cytheraChanged:     make(map[*Player]bool, len(shares)),
+	}
+	if inst := w.instanceForMob(m); isDurablePrivateWaterInstance(inst) || isMagicChamberInstance(inst) {
+		plan.room = inst
 	}
 	plan.mobHPBeforeDeath = m.HP
 	plan.runeTrack = w.captureRuneTrackKill(p, m, plan.diedAt)
@@ -141,6 +159,7 @@ func (w *World) planMobKill(p *Player, m *Mob, calculatedDamage, appliedDamage u
 	}
 
 	m.Dead = true
+	m.pendingDefeat = true
 	plan.mysticLandProgress = w.advanceMysticLand(p, m)
 	for _, share := range shares {
 		receiver := share.player
@@ -183,7 +202,9 @@ func (w *World) planMobKill(p *Player, m *Mob, calculatedDamage, appliedDamage u
 	// Leveling-instance kills are EXP-only, including events and boss loot.
 	// Skip planning entirely: planners can mutate inventory or reserve event drops.
 	if m.crystalRole == crystalNone && !expOnlyInstance(w.instanceForMob(m)) {
+		beforeCoins := p.Char.Gold
 		plan.drops = append(plan.drops, w.planMobDrops(p, m)...)
+		plan.coinCredited = p.Char.Gold != beforeCoins
 		plan.drops = append(plan.drops, w.planGlobalDrop(p, m)...)
 		plan.gold = w.rollMobGold(p, m)
 		if plan.bossState != nil {
@@ -320,12 +341,16 @@ func (w *World) commitCombatKillBatch(p *Player, plans []*killRewardPlan,
 	if pvp != nil {
 		pvp.publish()
 	}
+	var noSpaceNotified map[*Player]struct{}
+	if len(plans) > 1 {
+		noSpaceNotified = make(map[*Player]struct{})
+	}
 	for _, plan := range plans {
 		// CNFMobKill/loot remain one packet per mob, but the character state is
 		// an aggregate update. Sending UpdateEtc + party + appearance once per
 		// target made a 13-target AoE fan out dozens of redundant packets to
 		// every member of a four-player party.
-		w.finalizeKillRewardWithState(plan, true, len(plans) == 1)
+		w.finalizeKillRewardWithDropNotice(plan, true, len(plans) == 1, noSpaceNotified)
 		w.respawnKefraGuard(plan.mob)
 	}
 	if kefraPlan != nil {
@@ -351,6 +376,7 @@ func (plan *killRewardPlan) rollback() {
 		}
 	}
 	if plan.mob != nil {
+		plan.mob.pendingDefeat = false
 		plan.mob.Dead = false
 		plan.mob.HP = plan.mobHPBeforeDeath
 		if plan.mob.Def != nil && plan.mob.Def.Score != nil &&
@@ -365,10 +391,15 @@ func (w *World) finalizeKillReward(plan *killRewardPlan, rewardCommitted bool) {
 }
 
 func (w *World) finalizeKillRewardWithState(plan *killRewardPlan, rewardCommitted, publishState bool) {
+	w.finalizeKillRewardWithDropNotice(plan, rewardCommitted, publishState, nil)
+}
+
+func (w *World) finalizeKillRewardWithDropNotice(plan *killRewardPlan, rewardCommitted, publishState bool, noSpaceNotified map[*Player]struct{}) {
 	if plan == nil || plan.mob == nil {
 		return
 	}
 	p, m := plan.killer, plan.mob
+	m.pendingDefeat = false
 	progressByPlayer := plan.progressByPlayer
 	if !rewardCommitted {
 		progressByPlayer = make(map[*Player]clientExperienceState, len(plan.progressByPlayer))
@@ -389,11 +420,19 @@ func (w *World) finalizeKillRewardWithState(plan *killRewardPlan, rewardCommitte
 		if plan.mysticLandProgress {
 			w.circleServiceMessage(p, mysticLandReadyMessage)
 		}
+		var sentEtc map[*Player]struct{}
+		if publishState {
+			sentEtc = make(map[*Player]struct{}, len(plan.shares)+1)
+		}
 		for _, share := range plan.shares {
 			receiver := share.player
 			if !publishState || receiver == nil || receiver.Char == nil || receiver.Session == nil {
 				continue
 			}
+			if _, duplicate := sentEtc[receiver]; duplicate {
+				continue
+			}
+			sentEtc[receiver] = struct{}{}
 			receiver.Session.Send(wire.UpdateEtc(receiver.ID, *receiver.Char))
 			if plan.leveledUp[receiver] || plan.holdPenaltyChanged[receiver] {
 				receiver.Session.Send(playerScorePacket(receiver))
@@ -407,10 +446,15 @@ func (w *World) finalizeKillRewardWithState(plan *killRewardPlan, rewardCommitte
 			}
 			w.updatePartyMember(receiver)
 		}
+		if publishState && (plan.gold > 0 || plan.coinCredited) && p != nil && p.Char != nil && p.Session != nil {
+			if _, sent := sentEtc[p]; !sent {
+				p.Session.Send(wire.UpdateEtc(p.ID, *p.Char))
+			}
+		}
 		for _, update := range plan.mountUpdates {
 			w.publishMountHuntUpdate(update)
 		}
-		w.publishPlannedDrops(plan.drops)
+		w.publishPlannedDropsWithNoSpaceNotice(plan.drops, noSpaceNotified)
 		if plan.gold > 0 && p != nil && p.Session != nil {
 			w.gameplayLogf("gold", "[#%d] DROP gold +%d (total=%d) from %q",
 				p.Session.ID, plan.gold, p.Char.Gold, m.Def.Name)
@@ -422,9 +466,16 @@ func (w *World) finalizeKillRewardWithState(plan *killRewardPlan, rewardCommitte
 	}
 	w.notifyBossAddDied(m.ID)
 	w.finishBossMobKilled(m, rewardCommitted)
+	delete(w.poisonDeadlines, m)
 	w.UnregisterBoss(m.ID)
 	w.applyRuneTrackKill(plan.runeTrack, m, w.now())
-	w.onItemInstanceMobKilled(m, w.now())
+	if rewardCommitted && (plan.room == nil || w.instanceForMob(m) == plan.room) {
+		at := w.now()
+		if instanceHasCombatCutoff(w.instanceForMob(m)) {
+			at = plan.diedAt
+		}
+		w.onItemInstanceMobKilled(m, at)
+	}
 	w.removeMobInstance(m)
 	w.onCrystalMobKilled(m, rewardCommitted, w.now())
 	if p != nil && p.Session != nil {
@@ -449,6 +500,7 @@ func (w *World) publishKillBatchPlayerState(plans []*killRewardPlan) {
 		scoreChanged bool
 		leveledUp    bool
 		cythera      bool
+		partyMember  bool
 	}
 	states := make(map[*Player]*state)
 	healed := make(map[*Player]bool)
@@ -471,10 +523,16 @@ func (w *World) publishKillBatchPlayerState(plans []*killRewardPlan) {
 				current = &state{player: receiver}
 				states[receiver] = current
 			}
+			current.partyMember = true
 			current.scoreChanged = current.scoreChanged ||
 				plan.leveledUp[receiver] || plan.holdPenaltyChanged[receiver]
 			current.cythera = current.cythera || plan.cytheraChanged[receiver]
 			current.leveledUp = current.leveledUp || plan.leveledUp[receiver]
+		}
+		if (plan.gold > 0 || plan.coinCredited) && plan.killer != nil && plan.killer.Char != nil && plan.killer.Session != nil {
+			if states[plan.killer] == nil {
+				states[plan.killer] = &state{player: plan.killer}
+			}
 		}
 	}
 	for _, current := range states {
@@ -490,6 +548,8 @@ func (w *World) publishKillBatchPlayerState(plans []*killRewardPlan) {
 			receiver.Session.Send(wire.SendItem(receiver.ID, placeEquip, 1, receiver.Char.Equip[1]))
 			w.refreshAppearance(receiver)
 		}
-		w.updatePartyMember(receiver)
+		if current.partyMember {
+			w.updatePartyMember(receiver)
+		}
 	}
 }

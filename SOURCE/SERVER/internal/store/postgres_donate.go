@@ -303,6 +303,15 @@ func (s *PostgresStore) SaveDonateAccount(account *model.Account, credits []int6
 
 // DonateSummary reads the balance, pending credits and ledger from one snapshot.
 func (s *PostgresStore) DonateSummary(ctx context.Context, account string, ledgerLimit int) (DonateSummary, error) {
+	return s.DonateSummaryPage(ctx, account, ledgerLimit, 0)
+}
+
+// DonateSummaryPage reads one staff page. The game poll has a separate cursor.
+func (s *PostgresStore) DonateSummaryPage(ctx context.Context, account string, ledgerLimit int, after int64) (DonateSummary, error) {
+	if after < 0 {
+		return DonateSummary{}, errors.New("store: invalid pending credit cursor")
+	}
+	const pageSize = 50
 	key := strings.ToLower(strings.TrimSpace(account))
 	if key == "" || len(key) > 12 {
 		return DonateSummary{}, errors.New("store: invalid account")
@@ -329,9 +338,13 @@ func (s *PostgresStore) DonateSummary(ctx context.Context, account string, ledge
 		return DonateSummary{}, fmt.Errorf("store: account %q has invalid donate balance", key)
 	}
 	summary.Balance = uint32(balance)
-	pending, err := readPendingDonateCredits(ctx, tx, []string{key}, 50, 0, math.MaxInt64)
+	pending, err := readPendingDonateCredits(ctx, tx, []string{key}, pageSize+1, after, math.MaxInt64)
 	if err != nil {
 		return DonateSummary{}, err
+	}
+	if len(pending) > pageSize {
+		pending = pending[:pageSize]
+		summary.NextPendingID = pending[pageSize-1].ID
 	}
 	if pending != nil {
 		summary.Pending = pending

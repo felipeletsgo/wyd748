@@ -6,11 +6,99 @@ import (
 	"errors"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"wydgo/internal/lang"
 	"wydgo/internal/model"
 	"wydgo/internal/wire"
 )
+
+func TestSealRetainsTowerClaimAfterGuildDeparture(t *testing.T) {
+	w, _, p, _, _ := scheduledWarWorld(t, "2026-10-19 21:15")
+	prepareWarMedalPlayer(w, p)
+	w.guilds.FindByID(1).Kingdom = 7
+	w.guilds.Wars.Tower = model.TowerWarState{Day: "2026-10-19", EndsAt: w.now(), Kingdom: 7, Owner: 1}
+	w.captureWarCutoffs(w.now())
+	w.guilds.Guilds = nil
+	p.Char.GuildID = 0
+	if !w.hasPendingCelestialSealRewards(p.Char.UID) {
+		t.Fatal("guild departure lost the tower cutoff")
+	}
+	w.rng = fixedRNG{value: 1}
+	w.guilds.Wars.Tower.Finished = true
+	w.addTowerMedals(w.guilds, "finish")
+	w.guilds.SelectWarChannel(2)
+	w.channel = 2
+	if !w.hasPendingCelestialSealRewards(p.Char.UID) || len(w.guilds.Wars.Medals) != 0 {
+		t.Fatal("unhosted channel claim did not protect the source UID")
+	}
+}
+
+func TestSealReadsInactiveTowerWithoutSwitchingTheRegistry(t *testing.T) {
+	registry := &model.GuildRegistry{}
+	a, b := &World{channel: 1, guilds: registry}, &World{channel: 2, guilds: registry}
+	a.cluster = &ChannelCluster{worlds: []*World{a, b}, active: a}
+	b.cluster = a.cluster
+	registry.SelectWarChannel(2)
+	registry.Wars.Medals = []model.WarMedalClaim{{CharacterUID: "paid", Item: model.WarMedalGold}}
+	registry.SelectWarChannel(1)
+	registry.Wars.Medals = []model.WarMedalClaim{{CharacterUID: "owed", Item: model.WarMedalRed}}
+	registry.SelectWarChannel(2)
+	a.cluster.active = b
+	registry.Wars.Medals = nil
+	if !b.hasPendingCelestialSealRewards("owed") || b.hasPendingCelestialSealRewards("paid") ||
+		registry.ActiveWarChannel != 2 || len(registry.Wars.Medals) != 0 {
+		t.Fatal("seal admission missed an inactive claim or used a stale active claim")
+	}
+}
+
+func TestSealWaitsForCoHostedRewardsAndTowerCutoff(t *testing.T) {
+	for _, evolution := range []string{"celestial", "subcelestial"} {
+		t.Run(evolution, func(t *testing.T) {
+			w, p, st := newCelestialWorld(t, 90)
+			p.Char.Evolution = evolution
+			p.Char.Inv[0] = model.Item{Index: model.CelestialSealItem}
+			uid := p.Char.UID
+			w.channel = 1
+			other := &World{channel: 2, guilds: w.guilds}
+			w.cluster = &ChannelCluster{worlds: []*World{w, other}, active: w}
+			other.cluster = w.cluster
+			before := cloneCharacterState(p.Char)
+			refuse := func() {
+				t.Helper()
+				w.useCelestialCapsule(p.Session, p, &p.Char.Inv[0], 0)
+				if st.saves != 0 || p.Char == nil || p.Char.UID != uid || p.Char.Inv != before.Inv ||
+					len(p.Account.CelestialCapsules) != 0 || p.Account.Cargo[0].Index != 0 {
+					t.Fatal("pending reward did not preserve the original character and seal")
+				}
+				assertCriticalPickupPacket(t, p, wire.SendItem(p.ID, placeInv, 0, before.Inv[0]))
+				assertCriticalPickupPacket(t, p, wire.MessagePanel(w.msgFor(p, "_WG_Pending_Rewards_Before_Sealing")))
+			}
+			claim := model.HellGateRewardClaim{CharacterUID: uid, EXP: 10000000}
+			other.hellGateRewards = []model.HellGateRewardClaim{claim}
+			refuse()
+			other.hellGateRewards = nil
+			other.itemInstances = map[string]*ItemInstance{"gate": {HellGatePendingRewards: []model.HellGateRewardClaim{claim}}}
+			refuse()
+			other.itemInstances = nil
+			round := &w.guilds.Wars.Tower
+			round.Day, round.EndsAt, round.Kingdom = "2026-12-17", time.Unix(100, 0), 7
+			other.towerDeadline = towerCutoff{channel: 2, day: round.Day, end: round.EndsAt,
+				participants: []towerCandidate{{kingdom: 7, claim: model.WarMedalClaim{CharacterUID: uid}}}}
+			refuse()
+			round.Finished = true
+			for _, color := range []uint16{model.WarMedalRed, model.WarMedalGreen, model.WarMedalGold} {
+				w.guilds.Wars.Medals = []model.WarMedalClaim{{CharacterUID: uid, Item: color}}
+				refuse()
+			}
+			w.guilds.Wars.Medals = nil
+			other.hellGateRewards = []model.HellGateRewardClaim{{CharacterUID: "another"}}
+			if w.hasPendingCelestialSealRewards(uid) {
+				t.Fatal("finished cutoff or unrelated claim blocked sealing")
+			}
+		})
+	}
+}
 
 func requireCommittedSelectionReturn(t *testing.T, p *Player, charID uint16) {
 	t.Helper()

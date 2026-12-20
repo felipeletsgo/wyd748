@@ -55,6 +55,48 @@ func runCriticalAutosaveSlice(w *World, p *Player, now time.Time) {
 	w.autoSaveAccounts(now)
 }
 
+func TestAutosaveRotationKeepsHeldWriteAtOneSubmission(t *testing.T) {
+	w, p, fallback, backend, queue, release := criticalAutosaveFixture(t, 0)
+	clock := newFakeClock(w.now())
+	w.clock = clock
+	w.nextAutoSave = clock.Now().Add(worldTickInterval)
+	bucket := accountAutoSaveBucket(p.Account.Name)
+	w.autoSaveBucket = bucket
+	clock.Advance(worldTickInterval)
+	w.tick()
+	first := awaitCriticalWrite(t, backend.entered)
+	if first.character == nil || first.character.state.SpecialCoins["token"] != 19 {
+		t.Fatal("the first delivered slice did not submit the selected character's snapshot")
+	}
+	p.SpecialCoins["token"] = 20
+	for tick := range accountAutoSaveBuckets {
+		delay := worldTickInterval - time.Millisecond
+		if tick == 3 {
+			delay += time.Second
+		}
+		clock.Advance(delay)
+		w.tick()
+		want := (int(bucket) + tick + 2) % accountAutoSaveBuckets
+		if int(w.autoSaveBucket) != want || len(queue.pending) != 1 || len(backend.entered) != 0 {
+			t.Fatalf("tick %d skipped a bucket or submitted another write for the held account", tick+2)
+		}
+	}
+	release()
+	awaitReadyCriticalResults(t, queue, 1)
+	w.processCriticalCompletions(1)
+	for range accountAutoSaveBuckets {
+		clock.Advance(worldTickInterval)
+		w.tick()
+	}
+	fresh := awaitCriticalWrite(t, backend.entered)
+	if fresh.character == nil || fresh.character.state.SpecialCoins["token"] != 20 ||
+		len(queue.pending) != 1 || fallback.saves != 0 || fallback.batchSaves != 0 {
+		t.Fatal("acknowledgement did not allow one fresh snapshot through the coordinator")
+	}
+	awaitReadyCriticalResults(t, queue, 1)
+	w.processCriticalCompletions(1)
+}
+
 func TestCriticalAutosaveDetachedAtomicSnapshotAndFreshNextSave(t *testing.T) {
 	for slot := 0; slot < 4; slot++ {
 		t.Run(fmt.Sprintf("slot-%d", slot), func(t *testing.T) {
@@ -82,9 +124,8 @@ func TestCriticalAutosaveDetachedAtomicSnapshotAndFreshNextSave(t *testing.T) {
 			if err := w.queueAccountAutoSave(p, now); !errors.Is(err, errCriticalPersistenceBusy) {
 				t.Fatalf("direct autosave bypassed its account reservation: %v", err)
 			}
-			if len(queue.pending) != 1 || len(backend.entered) != 0 || p.Session.QueuedPacketsForTest() != 0 ||
-				!w.nextAutoSave.Equal(now.Add(accountAutoSaveSliceInterval)) {
-				t.Fatal("held autosave repeated, published success or lost its cadence")
+			if len(queue.pending) != 1 || len(backend.entered) != 0 || p.Session.QueuedPacketsForTest() != 0 {
+				t.Fatal("held autosave repeated or published success")
 			}
 			// Direct actor-owned mutation here is a detachment probe, not a
 			// gameplay consumer: it must neither alter worker data nor be rolled

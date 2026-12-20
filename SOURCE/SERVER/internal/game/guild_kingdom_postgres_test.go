@@ -17,12 +17,6 @@ import (
 func TestGuildKingdomCapacityAndCoHostedChannelsPostgres(t *testing.T) {
 	pg, conn := newIsolatedAccountStoreWithConn(t)
 	ctx := context.Background()
-	if _, err := conn.Exec(ctx, `
-		CREATE TABLE guild_state (LIKE public.guild_state INCLUDING ALL);
-		CREATE TABLE guild_registry_state (LIKE public.guild_registry_state INCLUDING ALL);
-		CREATE TABLE guild_rows (LIKE public.guild_rows INCLUDING ALL);`); err != nil {
-		t.Fatal(err)
-	}
 	leader, _ := networkedTestPlayer(1, "Leader", 2100, 2100)
 	remote, _ := networkedTestPlayer(1, "Remote", 2100, 2100)
 	first := worldWithNetworkedPlayers(leader)

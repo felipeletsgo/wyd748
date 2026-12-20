@@ -328,6 +328,11 @@ func TestPostgresHelpersFencesAndAggregateNormalizers(t *testing.T) {
 				ArchMortalUID: mortalCharUID,
 				Score:         &model.Score{Version: model.ScoreVersion},
 				Inv:           [64]model.Item{{Index: 412}},
+			}, {
+				UID:       mortalCharUID,
+				Name:      "MortalHero",
+				Evolution: "mortal",
+				Score:     &model.Score{Version: model.ScoreVersion},
 			}},
 		}
 		snap, err := snapshotAccount(acc)

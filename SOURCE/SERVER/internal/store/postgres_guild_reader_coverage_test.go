@@ -54,6 +54,8 @@ func (r *guildRowsReaderRows) Scan(dest ...any) error {
 	}
 	for index, source := range r.values[r.index-1] {
 		switch target := dest[index].(type) {
+		case *int64:
+			*target = source.(int64)
 		case *int32:
 			value, ok := source.(int32)
 			if !ok {
@@ -80,10 +82,10 @@ func TestLoadGuildRowsHandlesQueryAndRowOutcomes(t *testing.T) {
 	queryErr := errors.New("guild query failed")
 	rowErr := errors.New("guild rows failed")
 	header := func(payload string) *guildRowsReaderRows {
-		return &guildRowsReaderRows{values: [][]any{{[]byte(payload)}}}
+		return &guildRowsReaderRows{values: [][]any{{int32(0), []byte(payload), int64(1)}}}
 	}
 	guild := func(id int32, payload string) *guildRowsReaderRows {
-		return &guildRowsReaderRows{values: [][]any{{id, []byte(payload)}}}
+		return &guildRowsReaderRows{values: [][]any{{id, []byte(payload), int64(1)}}}
 	}
 	tests := []struct {
 		name    string
@@ -100,23 +102,22 @@ func TestLoadGuildRowsHandlesQueryAndRowOutcomes(t *testing.T) {
 		{name: "missing registry row", results: []guildRowsReaderResult{{rows: &guildRowsReaderRows{}}}},
 		{name: "corrupt registry", results: []guildRowsReaderResult{{rows: header(`[]`)}}, wantErr: "corrupt guild registry"},
 		{name: "guild query failure", results: []guildRowsReaderResult{
-			{rows: header(`{}`)}, {err: queryErr},
+			{err: queryErr},
 		}, wantErr: queryErr.Error()},
 		{name: "guild scan failure", results: []guildRowsReaderResult{
-			{rows: header(`{}`)}, {rows: &guildRowsReaderRows{values: [][]any{{int32(7), []byte(`{}`)}}, scanErr: rowErr}},
+			{rows: &guildRowsReaderRows{values: [][]any{{int32(7), []byte(`{}`)}}, scanErr: rowErr}},
 		}, wantErr: rowErr.Error()},
 		{name: "corrupt guild payload", results: []guildRowsReaderResult{
-			{rows: header(`{}`)}, {rows: guild(7, `[]`)},
+			{rows: guild(7, `[]`)},
 		}, wantErr: "corrupt guild 7"},
 		{name: "guild ID differs from row key", results: []guildRowsReaderResult{
-			{rows: header(`{}`)}, {rows: guild(7, `{"id":8}`)},
+			{rows: guild(7, `{"id":8}`)},
 		}, wantErr: "guild row 7 holds guild 8"},
 		{name: "guild rows failure", results: []guildRowsReaderResult{
-			{rows: header(`{}`)}, {rows: &guildRowsReaderRows{values: [][]any{{int32(7), []byte(`{"id":7,"name":"Seven"}`)}}, err: rowErr}},
+			{rows: &guildRowsReaderRows{values: [][]any{{int32(7), []byte(`{"id":7,"name":"Seven"}`), int64(1)}}, err: rowErr}},
 		}, wantErr: rowErr.Error()},
 		{name: "valid registry and guild", results: []guildRowsReaderResult{
-			{rows: header(`{"version":1,"fameResetDay":"2026-11-01"}`)},
-			{rows: guild(7, `{"id":7,"name":"Seven"}`)},
+			{rows: &guildRowsReaderRows{values: [][]any{{int32(0), []byte(`{"version":1,"fameResetDay":"2026-11-01"}`), int64(1)}, {int32(7), []byte(`{"id":7,"name":"Seven"}`), int64(1)}}}},
 		}, wantOK: true, wantID: 7},
 	}
 	for _, test := range tests {
@@ -145,8 +146,7 @@ func TestLoadGuildRowsHandlesQueryAndRowOutcomes(t *testing.T) {
 
 func TestLoadGuildRowsReturnsHeaderWhenRegistryHasNoGuildRows(t *testing.T) {
 	query := &guildRowsReaderQuery{results: []guildRowsReaderResult{
-		{rows: &guildRowsReaderRows{values: [][]any{{[]byte(`{"version":2,"fameResetDay":"2026-11-01"}`)}}}},
-		{rows: &guildRowsReaderRows{}},
+		{rows: &guildRowsReaderRows{values: [][]any{{int32(0), []byte(`{"version":2,"fameResetDay":"2026-11-01"}`), int64(1)}}}},
 	}}
 	registry, ok, err := loadGuildRows(context.Background(), query)
 	if err != nil || !ok || registry == nil || registry.Version != 2 || registry.FameResetDay != "2026-11-01" || len(registry.Guilds) != 0 {

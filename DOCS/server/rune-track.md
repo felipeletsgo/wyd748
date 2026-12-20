@@ -47,15 +47,19 @@ declare a global client/server release ready.
   including rooms whose historical starting coordinates coincide.
 - Ownership uses both entity ID and character UID, not coordinates or a reused
   player ID. Registered-member leader transfer updates event leadership.
+  Reject voluntary roster changes while the room is reserved. Apply mandatory
+  succession after settlement. At registration commit, use the original party's
+  current leader only if the registered ID and character UID still match.
 - A blocked arrival or award leaves that party's action pending. Other parties
   and room updates continue. Rotate the first party after a queued action.
-- At minute 15, cancel pending combat moves and remove the event population
-  after pending kills resolve. The durable exit returns ready members to
-  `(3297,1685)` while busy members wait for a later exit. A new cycle can open
-  its own runtime while an earlier exit waits.
+- At minute 15, cancel pending combat moves and block new Thorn Walls. Remove
+  the event population and placed walls after pending kills resolve. The durable
+  exit returns ready members to `(3297,1685)` while busy members wait for a later
+  exit. A new cycle can open its own runtime while an earlier exit waits.
 - Move ungranted awards to character UID claims at settlement. Deliver each
   independently on the public map. Reserve fallback ground drops, then publish
-  them with owner protection after confirmation. Certified rejection retains
+  them with owner protection after confirmation. For room and deferred drops,
+  start both protection and expiry at publication. Certified rejection retains
   the claim for retry. Pending claims last for the lifetime of the process.
 
 The runtime is process-local: registration and encounter progress are not
@@ -85,6 +89,12 @@ powders. See [launch loot rules](operations.md#launch-experience-balance).
 | +5 | 3 | 5908–5956 | Balrog: ten portal rectangles use the historical destination probabilities. A portal consumes one full powder slot (`4032`) from the leader and moves that party. The Balrog-killing party wins. |
 | +6 | 3 | 5775–5797, 5985–5988 | Golden rabbits: each party collects toward its target. Donations reduce its target from 100 to a minimum of 50. Completing a target can summon the Rabbit King. Its killing party receives runes and the historical gold award; arriving Zakums reduce counters without going below zero. |
 
+Rune Track anchors periodic work to scheduled seconds. After a stall, advance to the next future boundary and apply at most one due update per activity.
+
+Return Amon to a free tile inside its arena. Defer the return while every tile is blocked.
+Remove Amon from its previous view before publishing its new position to room members.
+Skip players with pending account writes. Submit at most one boundary relocation per pass.
+
 The labyrinth uses 34 decoded floor rectangles. On each pulse, every
 unprotected rectangle subtracts 25% of maximum HP from each player inside it.
 Overlapping rectangles apply separately, with a nonlethal floor of 1,000 HP
@@ -99,6 +109,10 @@ draw and party movement follow the room rules; inventory consumption and
 movement publish only after persistence succeeds. The +4 hidden objective
 instead schedules automatic party movement to Shadow at `(3351, 1335)`;
 it does not require portal powder.
+
+Reserve a distinct walkable cell in the room for each departing member until acknowledgement.
+Refuse the entire move and preserve the powder if the party cannot fit.
+Keep unrelated room movement independent of the reservation.
 
 During combat, a failed Lich or Shadow placement retries on the room update.
 The hidden group's party receives the route only after Shadow spawns.
@@ -205,7 +219,8 @@ writing Hell Gate's protected-NPC state.
   a generic notice for Freyja in her own Rune Track +6 runtime. The separate
   `0x3D1` amount request applies the donation rules.
   Only the registered leader may donate while alive and near Freyja. The
-  supplied amount must first be affordable, then is capped at 50 million.
+  supplied amount must first be affordable. Cap it at 50 million.
+  Reject fractional millions after the cap. Debit one million per point.
   Only the three valid room party indexes are accepted.
 - The client opens a fresh numeric editor with the localized donation label.
   It preserves an active prompt. Confirmation requires a positive signed

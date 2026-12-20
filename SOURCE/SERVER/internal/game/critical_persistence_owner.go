@@ -40,8 +40,23 @@ type criticalContinuation struct {
 	afterAck          func(criticalPersistenceResult) error
 	reject            func(criticalPersistenceResult) error
 	releaseQuarantine func(status string)
+	releaseErr        error
 	delivered         bool
 	err               error
+}
+
+func (c *criticalContinuation) releaseQuarantineOnce(status string) error {
+	if c == nil {
+		return nil
+	}
+	if release := c.releaseQuarantine; release != nil {
+		c.releaseQuarantine = nil
+		c.releaseErr = applyCriticalContinuation(func(criticalPersistenceResult) error {
+			release(status)
+			return nil
+		}, criticalPersistenceResult{})
+	}
+	return c.releaseErr
 }
 
 func newCriticalPersistenceOwner(queue *criticalPersistence) *criticalPersistenceOwner {
@@ -77,10 +92,14 @@ func (owner *criticalPersistenceOwner) submitWrite(write criticalWrite, backgrou
 	}
 	w := owner.activeWorld
 	if w != nil && write.instances != nil {
-		write.instances = w.channelInstanceSnapshotView(write.instances)
+		if w.cluster == nil || len(write.instanceKeys) == 0 || instanceKeysMatchChannel(write.instanceKeys, w.instanceRowChannel()) {
+			write.instances = w.channelInstanceSnapshotView(write.instances)
+		}
 	}
 	if v := owner.versioned; v != nil && write.guilds != nil {
-		write.guildVersionKeys = v.versionedGuildKeys(write)
+		if _, ok := owner.queue.store.(criticalGameStateRowsStore); ok {
+			write.guildVersionKeys = v.versionedGuildKeys(write)
+		}
 	}
 	var id uint64
 	var err error
@@ -111,12 +130,15 @@ func (owner *criticalPersistenceOwner) submitWrite(write criticalWrite, backgrou
 	if v := owner.versioned; v != nil && write.guildVersionKeys != nil {
 		versioned, next, nextReject := write, apply, reject
 		apply = func(result criticalPersistenceResult) error {
-			if result.err == nil {
-				v.advanceGuildVersions(versioned)
-			} else {
+			if result.err != nil {
 				v.guildConflict(versioned, result.err)
+				return next(result)
 			}
-			return next(result)
+			if err := next(result); err != nil {
+				return err
+			}
+			v.advanceGuildVersions(versioned)
+			return nil
 		}
 		if nextReject != nil {
 			reject = func(result criticalPersistenceResult) error {
@@ -232,11 +254,16 @@ func (w *World) processCriticalCompletions(limit int) {
 }
 
 func (w *World) applyCriticalCompletion(result criticalPersistenceResult) {
+	defer w.batchRoster()()
 	continuation := w.criticalWrites.continuations[result.id]
 	if w.cluster != nil && continuation != nil && continuation.world != nil && continuation.world != w {
 		w.cluster.inWorld(continuation.world, func() { continuation.world.applyCriticalCompletion(result) })
 		return
 	}
+	if match := w.playerChallenge; match != nil && !match.terminal && !w.now().Before(match.endsAt) {
+		w.freezeChallengeResult(w.now())
+	}
+	w.captureWarCutoffs(w.now())
 	w.captureDueQuizAnswers()
 	if w.nextMountDeadline != 0 {
 		w.expireTimedMountBonuses(w.now())
@@ -268,10 +295,10 @@ func (w *World) applyCriticalCompletion(result criticalPersistenceResult) {
 		log.Printf("CRITICAL: persistence completion %d failed; entering maintenance: %v", result.id, err)
 		w.criticalWrites.queue.closeAdmission()
 		w.shutdownErr = errors.Join(w.shutdownErr, fmt.Errorf("critical completion %d: %w", result.id, err))
-		w.shuttingDown = true
+		w.stopGameplay()
 		if w.cluster != nil {
 			for _, other := range w.cluster.worlds {
-				other.shuttingDown = true
+				other.stopGameplay()
 				other.shutdownErr = errors.Join(other.shutdownErr, w.shutdownErr)
 				for _, p := range other.players {
 					if p != nil {
@@ -292,6 +319,7 @@ func (w *World) applyCriticalCompletion(result criticalPersistenceResult) {
 			}
 		}
 	}
+	w.drainPendingRuneTrackLeaders()
 	w.resumeCriticalDisconnects(criticalCompletionBatchLimit)
 	// Replay packets that waited behind this reservation before any newer
 	// packet of the same session can run.

@@ -52,6 +52,7 @@ type runeTrackRuntime struct {
 	LichSpawnRetry     [2]bool
 	ShadowSpawnParty   int // One-based index of the party that found the route.
 	NextParty          int
+	nextIntruder       int
 	PopulationDeferred bool
 	DangerPaused       bool
 	ObjectiveWon       bool
@@ -77,20 +78,95 @@ func cloneRuneInstance(inst *ItemInstance) *ItemInstance {
 	return cloneCriticalInstanceMembership(&World{itemInstances: map[string]*ItemInstance{inst.RuntimeID: inst}}).itemInstances[inst.RuntimeID]
 }
 
+type pendingRuneTrackLeader struct {
+	runtimeID string
+	from      runeTrackMember
+	to        runeTrackMember
+}
+
 func runeTrackRef(p *Player) runeTrackMember { return runeTrackMember{p.ID, p.Char.UID} }
+
+func (w *World) effectiveRuneTrackLeader(runtimeID string, group *runeTrackParty) runeTrackMember {
+	leader := group.Leader
+	for _, pending := range w.pendingRuneTrackLeaders {
+		if pending.runtimeID == runtimeID && pending.from == leader && slices.Contains(group.Members, pending.to) {
+			leader = pending.to
+		}
+	}
+	return leader
+}
+
+func (w *World) criticalRuneTrackLeaderReserved(p *Player) bool {
+	if p == nil || p.Char == nil {
+		return false
+	}
+	ref := runeTrackRef(p)
+	for _, inst := range w.itemInstances {
+		if inst == nil || inst.RuneTrack == nil || !w.criticalInstanceRuntimeReserved(inst.RuntimeID) {
+			continue
+		}
+		for i := range inst.RuneTrack.Parties {
+			if w.effectiveRuneTrackLeader(inst.RuntimeID, &inst.RuneTrack.Parties[i]) == ref {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (w *World) drainPendingRuneTrackLeaders() {
+	if len(w.pendingRuneTrackLeaders) == 0 {
+		return
+	}
+	var remaining []pendingRuneTrackLeader
+	for _, pending := range w.pendingRuneTrackLeaders {
+		if w.criticalInstanceRuntimeReserved(pending.runtimeID) {
+			remaining = append(remaining, pending)
+			continue
+		}
+		inst := w.itemInstances[pending.runtimeID]
+		if inst == nil || inst.RuneTrack == nil {
+			continue
+		}
+		for i := range inst.RuneTrack.Parties {
+			group := &inst.RuneTrack.Parties[i]
+			if group.Leader == pending.from && slices.Contains(group.Members, pending.to) {
+				group.Leader = pending.to
+			}
+		}
+	}
+	w.pendingRuneTrackLeaders = remaining
+}
 
 func (w *World) transferRuneTrackLeader(previous, next *Player) {
 	if previous == nil || previous.Char == nil || next == nil || next.Char == nil {
 		return
 	}
+	w.drainPendingRuneTrackLeaders()
+	from := runeTrackRef(previous)
+	to := runeTrackRef(next)
 	for _, inst := range w.itemInstances {
-		if inst.RuneTrack == nil {
+		if inst == nil || inst.RuneTrack == nil {
 			continue
 		}
+		reserved := w.criticalInstanceRuntimeReserved(inst.RuntimeID)
 		for i := range inst.RuneTrack.Parties {
 			group := &inst.RuneTrack.Parties[i]
-			if group.Leader == runeTrackRef(previous) && slices.Contains(group.Members, runeTrackRef(next)) {
-				group.Leader = runeTrackRef(next)
+			if !slices.Contains(group.Members, to) {
+				continue
+			}
+			if reserved {
+				if w.effectiveRuneTrackLeader(inst.RuntimeID, group) == from {
+					w.pendingRuneTrackLeaders = append(w.pendingRuneTrackLeaders, pendingRuneTrackLeader{
+						runtimeID: inst.RuntimeID,
+						from:      from,
+						to:        to,
+					})
+				}
+				continue
+			}
+			if group.Leader == from {
+				group.Leader = to
 			}
 		}
 	}
@@ -132,7 +208,7 @@ func (w *World) runeTrackPartyFor(inst *ItemInstance, p *Player) int {
 
 // runeTrackMutation stages membership, character data and positions together.
 // The coordinator deep-clones RuneTrack and restores public RAM during I/O.
-func (w *World) runeTrackMutation(inst *ItemInstance, members []*Player, operation string,
+func (w *World) runeTrackMutation(inst *ItemInstance, members []*Player, operation string, relocateAll bool,
 	mutate func(), publish func()) bool {
 	if w.criticalInstanceRuntimeReserved(inst.RuntimeID) {
 		return false
@@ -157,6 +233,12 @@ func (w *World) runeTrackMutation(inst *ItemInstance, members []*Player, operati
 		}
 	}
 	mutate()
+	relocating := make([]*Player, 0, len(old))
+	for _, prior := range old {
+		if relocateAll || prior.p.X != prior.x || prior.p.Y != prior.y || itemInstanceHasMember(before, prior.p.ID) != itemInstanceHasMember(inst, prior.p.ID) {
+			relocating = append(relocating, prior.p)
+		}
+	}
 	rollback := func() {
 		*inst = *before
 		for _, prior := range old {
@@ -164,19 +246,42 @@ func (w *World) runeTrackMutation(inst *ItemInstance, members []*Player, operati
 			prior.p.X, prior.p.Y = prior.x, prior.y
 		}
 	}
-	return w.commitInstanceMutation(operation, accounts, rollback, func() {
+	tiles := make(map[criticalTeleportTile]*Player, len(relocating))
+	ignored := make(map[*Player]struct{}, len(relocating))
+	for _, p := range relocating {
+		tile := criticalTile(p.X, p.Y, inst.RuntimeID)
+		if tiles[tile] != nil {
+			rollback()
+			return false
+		}
+		tiles[tile] = p
+		ignored[p] = struct{}{}
+	}
+	release, check, ok := w.retainRoomTiles(tiles, ignored)
+	if !ok {
+		rollback()
+		return false
+	}
+	accepted := w.commitInstanceMutation(operation, accounts, rollback, func() {
+		release()
 		w.rebuildPlayerInstanceIndex()
-		w.publishInstanceMemberRelocation(members)
+		if len(relocating) > 0 {
+			w.publishInstanceMemberRelocation(relocating)
+		}
 		if publish != nil {
 			publish()
 		}
-	}, nil)
+	}, release, check)
+	if !accepted {
+		release()
+	}
+	return accepted
 }
 
 func (w *World) registerRuneTrack(s *net.Session, p *Player) {
 	now := w.now()
 	message := func(text string) { s.Send(wire.MessagePanel(w.tr(text))) }
-	if w.criticalInstanceReserved() || w.criticalPlayerReserved(p) {
+	if w.criticalInstanceWholeReserved() || w.criticalPlayerReserved(p) {
 		return
 	}
 	if now.Hour() == 0 || now.Hour() == 23 && now.Minute() >= 30 || !uxmalScheduleAllowed(w.uxmal, now) {
@@ -189,6 +294,9 @@ func (w *World) registerRuneTrack(s *net.Session, p *Player) {
 		return
 	}
 	for _, member := range members {
+		if w.criticalPlayerReserved(member) {
+			return
+		}
 		if member.Char.UID == "" || member.Account == nil || w.itemInstanceForPlayer(member.ID) != nil {
 			message("A party member is unavailable or already in another instance.")
 			return
@@ -234,6 +342,9 @@ func (w *World) registerRuneTrack(s *net.Session, p *Player) {
 		previous != nil && previous.RuneTrack != nil && previous.RuneTrack.Settled {
 		key = cycleKey
 	}
+	if w.criticalInstanceRuntimeReserved(key) {
+		return
+	}
 	inst := w.itemInstances[key]
 	if inst == nil {
 		cfg := cfgCopy(*w.uxmal)
@@ -257,12 +368,25 @@ func (w *World) registerRuneTrack(s *net.Session, p *Player) {
 	for _, member := range members {
 		group.Members = append(group.Members, runeTrackRef(member))
 	}
-	w.runeTrackMutation(inst, []*Player{p}, "Rune Track registration", func() {
+	party := p.Party
+	w.runeTrackMutation(inst, members, "Rune Track registration", false, func() {
 		p.Char.Inv[ticket] = model.Item{}
 		inst.RuneTrack.Parties = append(inst.RuneTrack.Parties, group)
 	}, func() {
+		// A mandatory departure can promote a member before the detached
+		// registration becomes visible to transferRuneTrackLeader.
+		if next := party.leader(); next != nil && next != p && next.Char != nil {
+			ref := runeTrackRef(next)
+			for i := range inst.RuneTrack.Parties {
+				registered := &inst.RuneTrack.Parties[i]
+				if registered.Slot == group.Slot && registered.Leader == group.Leader && slices.Contains(registered.Members, ref) {
+					registered.Leader = ref
+					break
+				}
+			}
+		}
 		s.Send(wire.SendItem(p.ID, placeInv, byte(ticket), p.Char.Inv[ticket]))
-		message("Rune Track registration confirmed. Remain at the entrance with your party until the next 20-minute cycle.")
+		s.Send(wire.MessagePanel(w.msgFor(p, "_WG_Rune_Track_Registration_Confirmed_Remain_Entrance")))
 	})
 }
 
@@ -288,11 +412,11 @@ func (w *World) beginRuneTrack(inst *ItemInstance) bool {
 		}
 		eligible := make([]*Player, 0, len(members))
 		for _, p := range members {
-			if p.Char.UID != "" && !claimed[p.ID] && w.itemInstanceForPlayer(p.ID) == nil {
+			if p.Account != nil && !w.criticalPlayerReserved(p) && p.Char.UID != "" && !claimed[p.ID] && w.itemInstanceForPlayer(p.ID) == nil {
 				eligible = append(eligible, p)
 			}
 		}
-		if len(eligible) == 0 || eligible[0] != leader {
+		if len(eligible) < 2 || eligible[0] != leader {
 			continue
 		}
 		pos := w.uxmal.Uxmal.RoomPositions[inst.UxmalRoom][i]
@@ -335,7 +459,7 @@ func (w *World) beginRuneTrack(inst *ItemInstance) bool {
 	for _, m := range moves {
 		players = append(players, m.p)
 	}
-	return w.runeTrackMutation(inst, players, "Rune Track entry", func() {
+	return w.runeTrackMutation(inst, players, "Rune Track entry", false, func() {
 		inst.RuneTrack.Parties = groups
 		inst.State = "preparation"
 		for _, m := range moves {
@@ -454,9 +578,10 @@ func (w *World) tickRuneTrack(inst *ItemInstance, now time.Time) bool {
 	if populationDue {
 		rt = inst.RuneTrack
 		rt.PopulationDeferred = false
-		rt.NextTick = now.Add(time.Second)
-		rt.Ticks++
-		w.tickRunePopulation(inst, now)
+		oldTick := rt.Ticks
+		next, elapsed := advanceScheduledBoundary(rt.NextTick, now, time.Second)
+		rt.NextTick, rt.Ticks = next, oldTick+elapsed
+		w.tickRunePopulation(inst, now, rt.Ticks/3 > oldTick/3, rt.Ticks/15 > oldTick/15)
 	}
 	return true
 }
@@ -497,7 +622,8 @@ func (w *World) moveRuneParty(inst *ItemInstance, index int, dest [2]uint16, pow
 	if powder >= 0 && (leader == nil || !slices.Contains(members, leader) || powder >= 60 || leader.Char.Inv[powder].Index != 4032) {
 		return false
 	}
-	return w.runeTrackMutation(inst, members, "Rune Track party move", func() {
+	// Every member must stop its old route, even when its destination is unchanged.
+	return w.runeTrackMutation(inst, members, "Rune Track party move", true, func() {
 		for i, p := range members {
 			p.X, p.Y = positions[i][0], positions[i][1]
 			p.Char.X, p.Char.Y = p.X, p.Y
@@ -545,7 +671,10 @@ func (w *World) donateRuneTrackGold(p *Player, pkt []byte) bool {
 		return true
 	}
 	amount = min(amount, 50_000_000)
-	w.runeTrackMutation(inst, []*Player{p}, "Rune Track donation", func() {
+	if amount%1_000_000 != 0 {
+		return true
+	}
+	w.runeTrackMutation(inst, []*Player{p}, "Rune Track donation", false, func() {
 		p.Char.Gold -= amount
 		inst.RuneTrack.Targets[index] = max(50, 100-int(amount/1_000_000))
 	}, func() {

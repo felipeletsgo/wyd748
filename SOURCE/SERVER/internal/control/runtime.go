@@ -24,6 +24,10 @@ const OverflowMicros = 1000001
 // values keyed by channel number. Bucket arrays follow DurationBucketLabels.
 const ChannelMetricsName = "world_channels"
 
+// PoolMetricsName is the expvar function that publishes one consistent
+// PoolReading snapshot from the current primary game store pool.
+const PoolMetricsName = "postgres_pool"
+
 // ChannelReading is one channel's actor state. Both channels share one
 // goroutine, so a stalled actor ages every channel heartbeat together.
 type ChannelReading struct {
@@ -95,7 +99,7 @@ func ReadRuntime() RuntimeReading {
 	samples := append([]metrics.Sample(nil), runtimeSamples...)
 	metrics.Read(samples)
 	return RuntimeReading{
-		At: time.Now().UTC(), Players: expvarInt("world_active_players"), Mobs: expvarInt("world_active_mobs"),
+		At: time.Now().UTC().Round(0), Players: expvarInt("world_active_players"), Mobs: expvarInt("world_active_mobs"),
 		QueueDepth: expvarInt("world_command_queue_depth"), PostgresQueueDepth: expvarInt("postgres_async_queue_depth"),
 		PostgresTxMicros: expvarInt("postgres_transaction_duration_micros"), CommandsTotal: expvarInt("world_commands_total"),
 		BudgetExceeded: expvarInt("world_command_budget_exceeded_total"), Panics: expvarInt("world_panics_total"),
@@ -112,6 +116,8 @@ func ReadRuntime() RuntimeReading {
 // nothing was observed); deltas count events inside the interval.
 type MetricsPoint struct {
 	At                 time.Time      `json:"at"`
+	Samples            int            `json:"samples,omitempty"`
+	SpanSeconds        int            `json:"spanSeconds,omitempty"`
 	Players            int64          `json:"players"`
 	Mobs               int64          `json:"mobs"`
 	QueueDepth         int64          `json:"queueDepth"`
@@ -131,6 +137,69 @@ type MetricsPoint struct {
 	Pool               PoolPoint      `json:"pool"`
 	Critical           CriticalPoint  `json:"critical"`
 	Channels           []ChannelPoint `json:"channels"`
+	commands           int64
+	elapsed            time.Duration
+	hasCommandRaw      bool
+}
+
+// SetCommandInterval records exact interval command counts and elapsed time for
+// time-weighted aggregation without exposing internal fields in JSON.
+func (p *MetricsPoint) SetCommandInterval(commands int64, elapsed time.Duration) {
+	if elapsed <= 0 {
+		return
+	}
+	p.commands = max(commands, 0)
+	p.elapsed = elapsed
+	p.hasCommandRaw = true
+}
+
+// MergeCommands aggregates CommandsPerSecond using elapsed duration as weight
+// when raw interval deltas are present, preserving legacy precomputed points.
+func (p *MetricsPoint) MergeCommands(points []MetricsPoint) {
+	if len(points) == 0 {
+		p.CommandsPerSecond = 0
+		p.commands, p.elapsed, p.hasCommandRaw = 0, 0, false
+		return
+	}
+	allRaw := true
+	var totalCommands int64
+	var totalElapsed time.Duration
+	for _, item := range points {
+		if !item.hasCommandRaw || item.elapsed <= 0 {
+			allRaw = false
+			break
+		}
+		totalCommands += item.commands
+		totalElapsed += item.elapsed
+	}
+	if allRaw {
+		p.commands = totalCommands
+		p.elapsed = totalElapsed
+		p.hasCommandRaw = true
+		p.CommandsPerSecond = float64(totalCommands) / totalElapsed.Seconds()
+		return
+	}
+	p.commands, p.elapsed, p.hasCommandRaw = 0, 0, false
+	allSpan := true
+	var weightedSum float64
+	var totalSpan int64
+	for _, item := range points {
+		if item.SpanSeconds <= 0 {
+			allSpan = false
+			break
+		}
+		weightedSum += item.CommandsPerSecond * float64(item.SpanSeconds)
+		totalSpan += int64(item.SpanSeconds)
+	}
+	if allSpan && totalSpan > 0 {
+		p.CommandsPerSecond = weightedSum / float64(totalSpan)
+		return
+	}
+	var sum float64
+	for _, item := range points {
+		sum += item.CommandsPerSecond
+	}
+	p.CommandsPerSecond = sum / float64(len(points))
 }
 
 type BreakerState struct {
@@ -138,13 +207,28 @@ type BreakerState struct {
 	Reason string `json:"reason"`
 }
 
+// MetricsAggregation describes the actual grouping span and per-series
+// operators applied to a MetricsHistory response, including partial final
+// groups after a restart or on a partially filled ring.
+type MetricsAggregation struct {
+	RawSamples           int               `json:"rawSamples"`
+	GroupSize            int               `json:"groupSize"`
+	Downsampled          bool              `json:"downsampled"`
+	GroupSpanSeconds     int               `json:"groupSpanSeconds"`
+	LastGroupSamples     int               `json:"lastGroupSamples"`
+	LastGroupSpanSeconds int               `json:"lastGroupSpanSeconds"`
+	PartialLastGroup     bool              `json:"partialLastGroup"`
+	SeriesOperators      map[string]string `json:"seriesOperators"`
+}
+
 type MetricsHistory struct {
-	Version         int            `json:"version"`
-	AsOf            time.Time      `json:"asOf"`
-	Window          string         `json:"window"`
-	IntervalSeconds int            `json:"intervalSeconds"`
-	Points          []MetricsPoint `json:"points"`
-	Breaker         BreakerState   `json:"breaker"`
+	Version         int                 `json:"version"`
+	AsOf            time.Time           `json:"asOf"`
+	Window          string              `json:"window"`
+	IntervalSeconds int                 `json:"intervalSeconds"`
+	Points          []MetricsPoint      `json:"points"`
+	Breaker         BreakerState        `json:"breaker"`
+	Aggregation     *MetricsAggregation `json:"aggregation,omitempty"`
 }
 
 // BucketP99 returns the upper bound of the bucket containing the 99th

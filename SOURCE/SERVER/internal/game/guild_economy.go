@@ -120,7 +120,7 @@ func (w *World) guildEconomyCommit(p *Player, change func() error) error {
 		return fmt.Errorf("guild economy transaction unavailable")
 	}
 	if w.criticalGuildReserved() {
-		return errCriticalPersistenceBusy
+		return guildConflict.busy()
 	}
 	accountBefore := accountStateSnapshot(p.Account)
 	guildsBefore := w.snapshotGuilds()
@@ -155,7 +155,7 @@ func (w *World) creditCityTreasury(city int, amount uint64) error {
 		return fmt.Errorf("invalid city treasury")
 	}
 	if w.criticalGuildReserved() {
-		return errCriticalPersistenceBusy
+		return guildConflict.busy()
 	}
 	t := &w.guilds.Wars.Cities.Territories[city]
 	if t.Owner == 0 || w.guilds.FindByID(t.Owner) == nil {

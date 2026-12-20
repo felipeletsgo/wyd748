@@ -55,10 +55,11 @@ int RunHellStoreClickContractTests(int& checks)
     const auto branch = storeBeforeShop ? click.substr(store, shop - store) : std::string{};
     check(branch.find(">> 7 == 13") != std::string::npos && branch.find(">> 7 == 14") != std::string::npos &&
         branch.find(">> 7 == 28") != std::string::npos, "the native region gates the store");
-    check(branch.find("m_dwHellStoreID = pOver->m_dwID;") != std::string::npos,
-        "the clicked NPC becomes the purchase target");
-    check(branch.find("SetVisibleHellGateStore(m_pHellgateStore->IsVisible() == 0);") != std::string::npos,
-        "the click toggles the store panel");
+    check(source_contract::Before(branch, "const bool opening = m_pHellgateStore->IsVisible() == 0;",
+        "m_dwHellStoreID = opening ? pOver->m_dwID : 0;"),
+        "opening binds the clicked NPC and closing clears the purchase target");
+    check(source_contract::Before(branch, "m_dwHellStoreID = opening ? pOver->m_dwID : 0;",
+        "SetVisibleHellGateStore(opening ? 1 : 0);"), "target and panel change together");
     const auto ui = ReadSceneUnit("TMFieldSceneUI.cpp");
     check(ui.find("m_pHellgateStore = static_cast<SPanel*>(m_pControlContainer->FindControl(6185u))") != std::string::npos &&
         ui.find("m_pHellStoreDesc = static_cast<SListBox*>(m_pControlContainer->FindControl(6201u))") != std::string::npos &&

@@ -21,9 +21,26 @@
     <p id="npc-target-state" class="muted" role="status" aria-live="polite"></p>
     <label id="npc-definition-label" for="npc-definition">NPC JSON</label>
     <textarea id="npc-definition" rows="24" spellcheck="false" autocomplete="off" autocapitalize="off" disabled></textarea>
+    <section id="npc-conflict" hidden aria-labelledby="npc-conflict-title">
+      <h3 id="npc-conflict-title">Current definitions</h3>
+      <pre id="npc-current" style="max-height:22rem;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere"></pre>
+      <div class="event-actions">
+        <button id="npc-merge" class="button subtle" type="button">I reviewed and merged my draft</button>
+        <button id="npc-discard" class="button subtle" type="button">Discard draft</button>
+      </div>
+    </section>
+    <section id="npc-review" hidden aria-labelledby="npc-review-title">
+      <h3 id="npc-review-title">Changes by channel</h3>
+      <pre id="npc-review-changes" style="max-height:22rem;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere"></pre>
+      <label><input type="checkbox" id="npc-review-check" autocomplete="off" disabled /> <span id="npc-review-label">I reviewed the current and proposed values on both channels.</span></label>
+      <div class="event-actions">
+        <button id="npc-review-cancel" class="button subtle" type="button" disabled>Cancel</button>
+      </div>
+    </section>
     <form id="npc-definition-form">
       <label id="npc-reason-label" for="npc-reason">Reason for the change</label>
-      <input id="npc-reason" minlength="3" maxlength="200" required placeholder="E.g. add requested item" />
+      <input id="npc-reason" autocomplete="off" disabled aria-required="true" aria-describedby="npc-reason-error" placeholder="E.g. add requested item" />
+      <span id="npc-reason-error" class="form-message" role="alert"></span>
       <div class="event-actions">
         <button id="npc-restore" class="button subtle" type="button" disabled>Restore source JSON</button>
         <button id="npc-save" class="button primary" type="submit" disabled>Save and apply</button>

@@ -102,6 +102,52 @@ class ReleaseRetentionTest(unittest.TestCase):
                     retention.prune(self.root, self.rollback, 2, (), (), new_mount, True)
         self.assertTrue(self.paths[0].is_dir())
 
+    def recovery_snapshot(self, candidate, prior, verified=True):
+        snapshot = self.external / f'recovery-{self.names[candidate]}'
+        snapshot.mkdir()
+        (snapshot / 'previous').write_text(str(self.paths[prior]) + '\n', encoding='utf-8')
+        if verified:
+            (snapshot / 'verified').touch()
+        return snapshot
+
+    def test_recovery_retention_preserves_rollback_and_unverified_snapshots(self):
+        old = self.recovery_snapshot(0, 3)
+        active = self.recovery_snapshot(1, 0)
+        rollback = self.recovery_snapshot(4, 2)
+        unverified = self.recovery_snapshot(5, 0, verified=False)
+        mounted = self.recovery_snapshot(6, 0)
+        newest = self.recovery_snapshot(8, 0)
+        outside_link = self.external / f'recovery-{self.names[3]}'
+        link(outside_link, self.paths[7])
+
+        def mounts():
+            return (mounted / 'etc',)
+
+        args = (self.external, self.root, self.rollback, 2, (), (self.external,), mounts)
+        with contextlib.redirect_stdout(io.StringIO()) as preview:
+            retention.prune_recovery(*args, False)
+        self.assertEqual(preview.getvalue().splitlines(), [f'WOULD REMOVE {old.name}'])
+        self.assertTrue(old.is_dir())
+        with patch.object(retention.shutil.rmtree, 'avoids_symlink_attacks', True):
+            with contextlib.redirect_stdout(io.StringIO()) as output:
+                retention.prune_recovery(*args, True)
+                retention.prune_recovery(*args, True)
+        self.assertEqual(output.getvalue().splitlines(), [f'REMOVED {old.name}'])
+        self.assertFalse(old.exists())
+        self.assertTrue(all(p.is_dir() for p in (active, rollback, unverified, mounted, newest, outside_link)))
+
+    def test_recovery_retention_stops_if_a_mount_appears(self):
+        snapshot = self.recovery_snapshot(0, 3)
+        calls = count()
+
+        def mounts():
+            return (snapshot / 'etc',) if next(calls) else ()
+
+        with patch.object(retention.shutil.rmtree, 'avoids_symlink_attacks', True):
+            with self.assertRaisesRegex(ValueError, 'plan changed'):
+                retention.prune_recovery(self.external, self.root, self.rollback, 2, (), (), mounts, True)
+        self.assertTrue(snapshot.is_dir())
+
     @unittest.skipIf(os.name == 'nt', 'Linux advisory lock')
     def test_busy_release_lock_times_out_and_then_retries(self):
         with retention.release_lock(self.root):

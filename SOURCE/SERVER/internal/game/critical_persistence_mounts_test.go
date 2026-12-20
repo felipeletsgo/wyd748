@@ -87,8 +87,12 @@ func TestCriticalMountConsumersWaitForOwnerAcknowledgement(t *testing.T) {
 			case "pet-spawn", "pet-spawn-direct", "pet-remove", "pet-rebind":
 				p.Char.Equip[mountSlot] = criticalBabyMount()
 				if scenario == "pet-remove" || scenario == "pet-rebind" {
-					pet = criticalSummonFixture(w, p)
-					pet.SummonKind, pet.Def.Equip.Rosto.Index, pet.InstanceID = summonKindMount, criaPetFaceBase, "previous-runtime"
+					w.spawnCriaPet(p, &p.Char.Equip[mountSlot])
+					pet = w.findCriaPet(p.ID)
+					if pet == nil {
+						t.Fatal("fixture did not register the hatchling")
+					}
+					pet.InstanceID = "previous-runtime"
 					if scenario == "pet-remove" {
 						p.Char.Equip[mountSlot] = model.Item{}
 					}

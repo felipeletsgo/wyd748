@@ -379,6 +379,14 @@ static_assert(offsetof(MSG_CreateMobTrade, Desc) == kCreateMobTradeDescriptionOf
 static_assert(offsetof(MSG_CreateMobTrade, Server) == kCreateMobTradeServerOffset,
 	"CreateMobTrade server byte offset changed");
 
+struct MSG_FormBarV1
+{
+    MSG_STANDARD Header;
+    char Skill[20];
+    unsigned int Revision;
+};
+static_assert(sizeof(MSG_FormBarV1) == kFormBarV1Size && offsetof(MSG_FormBarV1, Revision) == 32);
+
 struct MSG_SetShortSkill
 {
 	MSG_STANDARD Header;

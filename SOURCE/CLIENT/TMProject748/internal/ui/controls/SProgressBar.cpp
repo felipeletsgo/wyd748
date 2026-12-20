@@ -108,6 +108,11 @@ void SProgressBar::Update()
 		// Overhead layout runs after the draw list has stored this control's address.
 		m_GCProgress.nWidth = m_nProgressWidth;
 	}
+	else if (m_dwStyle == TMPROGRESS_STYLE_PARTY)
+	{
+		m_nProgressWidth = m_nCurrent > 0 && m_nWidth > 0
+			? (std::max)(1.0f, static_cast<float>(m_nCurrent) * m_nWidth / m_nMax) : 0.0f;
+	}
 	else if (m_dwStyle == TMPROGRESS_STYLE_H || m_dwStyle == TMPROGRESS_STYLE_VH)
 		m_nProgressWidth = (float)((float)m_nCurrent * m_nWidth) / (float)m_nMax;
 	else
@@ -118,7 +123,7 @@ void SProgressBar::FrameMove2(stGeomList* pDrawList, TMVector2 ivParentPos, int 
 {
 	SPanel::FrameMove2(pDrawList, ivParentPos, inParentLayer, nFlag);
 
-	if (m_dwStyle == TMPROGRESS_STYLE_H || m_dwStyle == TMPROGRESS_STYLE_INSET_H)
+	if (m_dwStyle == TMPROGRESS_STYLE_H || m_dwStyle == TMPROGRESS_STYLE_INSET_H || m_dwStyle == TMPROGRESS_STYLE_PARTY)
 	{
 		m_GCProgress.bClip = 0;
 		m_GCProgress.nPosX = (float)(ivParentPos.x + m_nPosX) + resource_ui::HorizontalFillInset;

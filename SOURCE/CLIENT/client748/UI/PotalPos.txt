@@ -1,7 +1,7 @@
 FFFFFF [Armia]        Gremlin King             2370 2106
 FFFFFF [Armia]        Half Orc      	       2508 2101
-FFFFFF [Armia]        Half Orc                 2526 2009
-FFFFFF [Armia]        Hunter Troll             2529 1882
+FFFFFF [Armia]        Half Orc                 2526 2109
+FFFFFF [Armia]        Hunter Troll             2529 1881
 FFFFFF [Azran]        Orc Shaman               2126 1600
 FFFFFF [Azran]        Taurus King              2005 1617
 FFFFFF [Azran]        Bloody Cyclops           2241 1474
@@ -44,14 +44,14 @@ FFFFFF [Capra]        Horizon Cropper          2236 3993
 FFFFFF [Capra]        Horizon Cropper          2209 3989
 FFFFFF [Capra]        Horizon Cropper          2453 4067
 FFFFFF [Capra]        Horizon Cropper          2485 4043
-FFFFFF [Capra]        Cruel Ape        	       2534 3897
+FFFFFF [Capra]        Cruel Ape        	       2537 3897
 FFFFFF [Capra]        Cruel Ape        	       2489 3919
 FFFFFF [Capra]        Lich Vatama              2269 3910
 FFFFFF [Capra]        Lich Crunt               2202 3866
 FFFFFF [Ice Field]    Riflaim Bear             3664 3024
 FFFFFF [Ice Field]    Frost Troll              3582 3007
 FFFFFF [Ice Field]    Ancient Ent              3514 3008
-FFFFFF [Ice Field]    Amon                     3818 2977
+FFFFFF [Ice Field]    Amon                     3819 2977
 FFFFFF [Ice Field]    Amon Warrior             3517 2889
 FFFFFF [Ice Field]    Amon Chief               3745 2977
 FFFFFF [Ice Field]    Kalintz Man              3639 2877

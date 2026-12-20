@@ -19,7 +19,7 @@ func (w *World) queueScheduledGuildChange(change func(*model.GuildRegistry) erro
 		return errCriticalPersistenceStopping
 	}
 	if w.criticalGuildReserved() {
-		return errCriticalPersistenceBusy
+		return guildConflict.busy()
 	}
 	registry, retained, proposed := w.guilds, w.criticalGuildSnapshot(), w.criticalGuildSnapshot()
 	if err := change(proposed); err != nil {
@@ -168,8 +168,9 @@ func (w *World) queueTowerWarFinish(_ uint16) error {
 }
 
 func (w *World) tickCriticalTowerWar(now time.Time) error {
+	w.captureWarCutoffs(now)
 	if w.criticalGuildReserved() {
-		return errCriticalPersistenceBusy
+		return guildConflict.busy()
 	}
 	s := &w.guilds.Wars.Tower
 	if s.Day != "" && !s.Finished && !now.Before(s.EndsAt) {
@@ -223,6 +224,7 @@ func (w *World) queueCityWarCancel() error {
 		return guilds.CancelCityBids()
 	}, func() {
 		w.cityWarRunning = false
+		w.cityAdmission = cityOpening{}
 		for p := range w.cityFighters {
 			p.Session.Send(wire.WarInfo())
 		}
@@ -233,12 +235,13 @@ func (w *World) queueCityWarCancel() error {
 }
 
 func (w *World) tickCriticalCityWar(now time.Time) error {
+	w.captureWarCutoffs(now)
 	if w.criticalGuildReserved() {
-		return errCriticalPersistenceBusy
+		return guildConflict.busy()
 	}
 	c := &w.guilds.Wars.Cities
 	if c.Day != "" && c.Phase != "finished" && !now.Before(c.StartsAt.Add(31*time.Minute)) {
-		if !w.cityWarRunning {
+		if !w.cityOpened() {
 			return w.queueCityWarCancel()
 		}
 		return w.finishCityWar()
@@ -294,7 +297,9 @@ func (w *World) tickCriticalCityWar(now time.Time) error {
 		return w.queueScheduledGuildChange(func(guilds *model.GuildRegistry) error {
 			guilds.Wars.Cities.Notices |= 4
 			return nil
-		}, func() { w.warNotice("City war started! Summons at +3 minutes; combat at +6; result at +31.") })
+		}, func() {
+			w.timedWarNotice("City war started! Summons at +3 minutes; combat at +6; result at +31.", false, w.guilds.Wars.Cities.StartsAt.Add(3*time.Minute))
+		})
 	}
 	if c.Phase == "waiting" && !now.Before(c.StartsAt.Add(3*time.Minute)) {
 		if !now.Before(c.StartsAt.Add(6 * time.Minute)) {
@@ -305,9 +310,13 @@ func (w *World) tickCriticalCityWar(now time.Time) error {
 			guilds.Wars.Cities.Phase = "preparing"
 			return nil
 		}, func() {
+			if !w.now().Before(w.guilds.Wars.Cities.StartsAt.Add(6 * time.Minute)) {
+				return
+			}
 			w.cityWarRunning = true
+			w.cityAdmission = cityOpening{}
 			w.summonCityFighters()
-			w.warNotice("Guilds summoned! 3 minutes of preparation; combat still locked.")
+			w.timedWarNotice("Guilds summoned! 3 minutes of preparation; combat still locked.", false, w.guilds.Wars.Cities.StartsAt.Add(6*time.Minute))
 		})
 	}
 	if c.Phase == "preparing" && !now.Before(c.StartsAt.Add(6*time.Minute)) {
@@ -315,7 +324,10 @@ func (w *World) tickCriticalCityWar(now time.Time) error {
 			guilds.Wars.Cities.Phase = "battle"
 			return nil
 		}, func() {
-			w.warNotice("Combat open in the four cities! Duration: 25 minutes; a tie favors the defender.")
+			if !w.ackCityOpening(w.now()) {
+				return
+			}
+			w.timedWarNotice("Combat open in the four cities! Duration: 25 minutes; a tie favors the defender.", false, w.guilds.Wars.Cities.StartsAt.Add(31*time.Minute))
 			for p, fighter := range w.cityFighters {
 				territory := w.guilds.Wars.Cities.Territories[fighter.city]
 				enemy := territory.Challenger

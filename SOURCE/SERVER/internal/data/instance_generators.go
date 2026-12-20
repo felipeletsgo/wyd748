@@ -36,12 +36,18 @@ func (c *instanceGeneratorCache) spawns(file string, ids []int, mode string) ([]
 	if err != nil {
 		return nil, err
 	}
-	byIndex := make(map[int]model.NPCGener, len(geners))
-	for _, gener := range geners {
-		byIndex[gener.Label] = gener
-	}
 	selected := geners
 	if len(ids) != 0 {
+		byIndex := make(map[int]model.NPCGener, len(geners))
+		for _, gener := range geners {
+			if gener.Label < 0 {
+				return nil, fmt.Errorf("data: generator %s block %d has an invalid label", file, gener.Index)
+			}
+			if _, duplicate := byIndex[gener.Label]; duplicate {
+				return nil, fmt.Errorf("data: generator %s repeats label #[%d]", file, gener.Label)
+			}
+			byIndex[gener.Label] = gener
+		}
 		selected = make([]model.NPCGener, 0, len(ids))
 		for _, id := range ids {
 			gener, ok := byIndex[id]

@@ -36,6 +36,7 @@ type AccountPresenceControl interface {
 }
 
 type Config struct {
+	ChannelStatus         http.Handler
 	Origin                string
 	DevHTTP               bool
 	AdminAccessPIN        string
@@ -205,6 +206,9 @@ func New(cfg Config) (*Handler, error) {
 	h.mux.HandleFunc("GET /api/v1/staff/world/instances", h.worldInstances)
 	h.mux.HandleFunc("GET /api/v1/staff/accounts/{account}/notes", h.accountNotes)
 	h.mux.HandleFunc("POST /api/v1/staff/accounts/{account}/notes", h.accountNotes)
+	if h.cfg.ChannelStatus != nil {
+		h.mux.Handle("GET /api/v1/channel-status", h.cfg.ChannelStatus)
+	}
 	h.mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, 200, map[string]string{"status": "ok"}) })
 	h.mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)

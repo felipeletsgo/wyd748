@@ -19,12 +19,12 @@ func configureGuildKingdom(w *World, leader, follower *Player) {
 			member(follower.Char.Name, follower.Account.Name, model.GuildRankMember),
 		},
 	}}}
-	for _, p := range []*Player{leader, follower} {
+	for i, p := range []*Player{leader, follower} {
 		p.Char.Score.Level = 354
 		p.Char.GuildID = 1
 		p.Char.GuildRank = model.GuildRankMember
-		p.Char.Equip[model.CapeSlot] = model.Item{Index: 3192, UID: p.Char.Name + "-cape", Eff: [6]byte{43, 9}}
-		p.Char.Inv[0] = model.Item{Index: model.SapphireItem, UID: p.Char.Name + "-sapphires", Eff: [6]byte{effectAmount, 40}}
+		p.Char.Equip[model.CapeSlot] = model.Item{Index: 3192, UID: fmt.Sprintf("%032x", 2*i+1), Eff: [6]byte{43, 9}}
+		p.Char.Inv[0] = model.Item{Index: model.SapphireItem, UID: fmt.Sprintf("%032x", 2*i+2), Eff: [6]byte{effectAmount, 40}}
 		w.recalcPlayer(p.Char)
 	}
 	leader.Char.GuildRank = model.GuildRankLeader

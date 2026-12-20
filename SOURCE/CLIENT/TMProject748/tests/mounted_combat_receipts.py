@@ -112,7 +112,8 @@ def main():
     server = (args.run / "server.log").read_text(encoding="utf-8-sig").splitlines()
     run = json.loads((args.run / "session.json").read_text(encoding="utf-8-sig"))
     clients = run["clients"]
-    if (run["locale"] != args.locale or clients["rider"]["account"] != args.rider_account
+    if (args.rider_account.casefold() == args.observer_account.casefold()
+            or run["locale"] != args.locale or clients["rider"]["account"] != args.rider_account
             or clients["observer"]["account"] != args.observer_account
             or clients["rider"]["session"] == clients["observer"]["session"]):
         raise ValueError("Combat run identity mismatch")
@@ -122,18 +123,25 @@ def main():
     boot_epoch = (run["startUtcMs"] - start) / 1000
     rider, observer = (read_packets(args.run / f"{backend}-run", clients[backend]["session"], start, end)
                    for backend in ("rider", "observer"))
-    writer = csv.writer(sys.stdout, delimiter="\t", lineterminator="\n")
-    writer.writerow(("backend", "language", "skill", "actor", "target", "damage", "mount", "receipt", "observerReceipt"))
+    results = []
+    actors = set()
     for backend, own, peer, account in (("rider", rider, observer, args.rider_account),
                                         ("observer", observer, rider, args.observer_account)):
         actor = next(int(row[3]) for row in own if row[1] == "field")
+        if actor <= 0 or actor in actors:
+            raise ValueError("Expected distinct field actors")
+        actors.add(actor)
         if any(int(row[3]) != actor for row in own if row[1] == "outgoing"):
             raise ValueError(f"Unexpected outgoing actor for {backend}")
         hits = server_hits(server, account, actor, (run["startUtcMs"] / 1000, run["endUtcMs"] / 1000))
         rows = reconcile(own, peer, hits, boot_epoch)
         if not any(r[0] == -1 for r in rows) or not any(r[0] >= 0 for r in rows):
             raise ValueError(f"Missing mounted physical or spell damage for {backend}")
-        writer.writerows((backend, args.locale, *r) for r in rows)
+        results.extend((backend, args.locale, *r) for r in rows)
+
+    writer = csv.writer(sys.stdout, delimiter="\t", lineterminator="\n")
+    writer.writerow(("backend", "language", "skill", "actor", "target", "damage", "mount", "receipt", "observerReceipt"))
+    writer.writerows(results)
 
 
 if __name__ == "__main__":

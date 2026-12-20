@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "../core/ClientLanguage.h"
 #include "UnsupportedItemFeatures.h"
 // SGridControl split by responsibility; see SGrid.cpp for the grid model.
 #include "SGrid.h"
@@ -95,7 +96,14 @@ void SGridControl::BuyItem(int nCellX, int nCellY)
 					return;
 				}
 
-				SendOneMessage((char*)&stBuy, 24);
+				const int slot = CompactBuyShopSlot(SourPos);
+                if (!pScene->m_shopQuote || slot < 0 || slot >= 27 ||
+                    m_dwMerchantID != pScene->m_sShopTarget) return;
+                struct Purchase { MSG_Buy buy; unsigned int generation; STRUCT_ITEM item; unsigned int price; };
+                static_assert(sizeof(Purchase) == 40);
+                stBuy.Header.Type = 0x7F47;
+                Purchase request{stBuy, pScene->m_shopQuote, *pItem->m_pItem, pScene->m_shopPrices[slot]};
+                SendOneMessage(reinterpret_cast<char*>(&request), sizeof(request));
 			}
 			else
 			{
@@ -125,9 +133,17 @@ void SGridControl::BuyItem(int nCellX, int nCellY)
 		if (pItem && pItem->m_pItem && WYD748_IsValidItemIndex(pItem->m_pItem->sIndex) &&
 			m_dwMerchantID && pScene->m_pMessageBox)
 		{
-			char szMsg[128]{};
-			sprintf(szMsg, g_pMessageStringTable[47], g_pItemList[pItem->m_pItem->sIndex].Name);
-			g_pCurrentScene->m_pMessageBox->SetMessage(szMsg, 4, 0);
+			const auto terms = pScene->LessonTerms(pItem->m_pItem->sIndex);
+            if (!terms || pScene->m_pMessageBox->IsVisible()) return;
+            const auto points = terms & 0xffffu;
+            const auto gold = ((terms >> 16) & 0x3fffu) * 1000000ull;
+            if (gold > 2000000000ull) return;
+            const bool pt = client_language::Session() == client_language::Language::Portuguese;
+            char szMsg[128]{}, price[80]{};
+            sprintf_s(szMsg, g_pMessageStringTable[47], g_pItemList[pItem->m_pItem->sIndex].Name);
+            sprintf_s(price, pt ? "%u pontos de habilidade, %u de ouro" : "%u skill points, %u gold",
+                points, static_cast<unsigned int>(gold));
+            g_pCurrentScene->m_pMessageBox->SetMessage(szMsg, 4, price);
 			g_pCurrentScene->m_pMessageBox->m_npcTarget = m_dwMerchantID;
 			g_pCurrentScene->m_pMessageBox->m_dwArg = pItem->m_pItem->sIndex;
 			g_pCurrentScene->m_pMessageBox->SetVisible(1);
@@ -290,7 +306,7 @@ int SGridControl::TradeItemOnTradeInv(int& nCellX, int& nCellY, TMFieldScene*& p
 			static_cast<int>(g_pObjectManager->m_stTrade.CarryPos[0]),
 			g_pObjectManager->m_stTrade.Item[0].sIndex,
 			static_cast<unsigned int>(sizeof(g_pObjectManager->m_stTrade)));
-		SendOneMessage((char*)&g_pObjectManager->m_stTrade, sizeof(g_pObjectManager->m_stTrade));
+		pFScene->SendTradeDecision(3, g_pObjectManager->m_stTrade);
 		return 1;
 	}
 	return 2;
@@ -524,8 +540,13 @@ int SGridControl::TradeItemOnTradeMy(TMFieldScene*& pFScene)
 		if (pGridMyItem[i] != this)
 			continue;
 
-		const int carrySlot = g_pObjectManager->m_stTrade.CarryPos[i];
-		if (carrySlot >= 0 && carrySlot < MAX_VISIBLE_CARRY)
+		const auto& offer = g_pObjectManager->m_stTrade;
+		const int carrySlot = offer.CarryPos[i];
+		auto visual = GetItem(0, 0);
+		if (pFScene->m_tradePhase != 2 || pFScene->m_tradePeer != offer.OpponentID ||
+			carrySlot < 0 || carrySlot >= MAX_VISIBLE_CARRY || offer.Item[i].sIndex <= 0 ||
+			!visual || !visual->m_pItem || memcmp(visual->m_pItem, &offer.Item[i], sizeof(STRUCT_ITEM)))
+			return 1;
 		{
 			int cellX = 0;
 			int cellY = 0;
@@ -562,8 +583,7 @@ int SGridControl::TradeItemOnTradeMy(TMFieldScene*& pFScene)
 			"TRADE_SEND origin=remove opponent=%u slot=%d carry=%d size=%u\r\n",
 			g_pObjectManager->m_stTrade.OpponentID, i, carrySlot,
 			static_cast<unsigned int>(sizeof(g_pObjectManager->m_stTrade)));
-		SendOneMessage(reinterpret_cast<char*>(&g_pObjectManager->m_stTrade),
-			sizeof(g_pObjectManager->m_stTrade));
+		pFScene->SendTradeDecision(3, g_pObjectManager->m_stTrade);
 		return 1;
 	}
 	return 0;
@@ -826,7 +846,9 @@ ExtractedFlow SGridControl::SellItemOnShop(TMFieldScene*& pScene, int& extracted
 	else
 	{
 		char szMessage[128]{};
-		if (!pScene->m_pMessageBox || !WYD748_FormatSellConfirmation(szMessage, SGridControl::m_pSellItem))
+		if (!m_dwMerchantID || !pScene->m_merchantPricePolicies.Has(m_dwMerchantID) ||
+			!pScene->m_pMessageBox || !WYD748_FormatSellConfirmation(szMessage, SGridControl::m_pSellItem) ||
+            !WYD748_CaptureSale(pScene, szMessage, *SGridControl::m_pSellItem->m_pItem, m_dwMerchantID, sSellType, sSellPos))
 		{
 			SGridControl::m_pSellItem = nullptr;
 			{ extractedResult = 1; return ExtractedFlow::Return; }
@@ -870,9 +892,10 @@ ExtractedFlow SGridControl::SellItemOnSkillBelt(int& nCellX, int& nCellY, TMFiel
 	g_pObjectManager->m_cShortSkill[nSeg + nCellX] =
 		static_cast<char>(g_pItemList[pNewControlItem->m_pItem->sIndex].nIndexTexture);
 
-	MSG_SetShortSkill stSetShortSkill{};
+	MSG_FormBarV1 stSetShortSkill{};
+	stSetShortSkill.Revision = pScene->m_formRevision;
 	stSetShortSkill.Header.ID = g_pCurrentScene->m_pMyHuman->m_dwID;
-	stSetShortSkill.Header.Type = MSG_SetShortSkill_Opcode;
+	stSetShortSkill.Header.Type = MSG_FormBarV1_Opcode;
 
 	memcpy(stSetShortSkill.Skill, g_pObjectManager->m_cShortSkill, sizeof(stSetShortSkill.Skill));
 
@@ -898,7 +921,6 @@ ExtractedFlow SGridControl::SellItemOnSkillBelt(int& nCellX, int& nCellY, TMFiel
 			pSoundData->Play();
 	}
 
-	pScene->UpdateScoreUI();
 	pScene->UpdateSkillBelt();
 	return ExtractedFlow::Next;
 }

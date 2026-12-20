@@ -99,8 +99,6 @@ int TMHuman::OnPacketEvent(unsigned int dwCode, char* buf)
         return OnPacketUpdateEtc((MSG_STANDARD*)buf);
     case 0x3AF:
         return OnPacketUpdateCoin(reinterpret_cast<MSG_STANDARDPARM*>(buf));
-    case MSG_Trade_Opcode:
-        return OnPacketTrade(reinterpret_cast<MSG_Trade*>(buf));
     case MSG_CloseTrade_Opcode:
         return OnPacketQuitTrade((MSG_STANDARD*)buf);
     case MSG_UpdateCarry_Opcode:
@@ -110,7 +108,7 @@ int TMHuman::OnPacketEvent(unsigned int dwCode, char* buf)
     case 0x193:
         return OnPacketSetClan(reinterpret_cast<MSG_STANDARDPARM*>(buf));
     case MSG_PlayerChallenge_Opcode:
-        return OnPacketReqRanking(reinterpret_cast<MSG_STANDARDPARM2*>(buf));
+        return 1; // Only a versioned scene prompt can authorize acceptance.
     case 0x3AD:
         return OnPacketVisualEffect((MSG_STANDARD*)buf);
     default:
@@ -262,7 +260,7 @@ int TMHuman::OnPacketIllusion(MSG_STANDARD* pStd)
         // Observers receive the caster's 0x368 too; only the local caster's
         // visual MP drops, saturating at zero until the server's vitals arrive.
         auto& currentMp = g_pObjectManager->m_stMobData.CurrentScore.CurMP;
-        currentMp = illusion_mana::Apply(currentMp, g_pSpell[73].ManaSpent,
+        currentMp = illusion_mana::Apply(currentMp, static_cast<int>(pScene->SkillManaCost(73)),
             pScene->m_pMyHuman == this);
     }
     if (showIllusion && pScene->m_pEffectContainer)
@@ -377,11 +375,11 @@ int TMHuman::OnPacketIllusion(MSG_STANDARD* pStd)
 
     TMVector2 vecPosition{ (float)pAction->TargetX + 0.5f, (float)pAction->TargetY + 0.5f };
 
-    const float groundMask = static_cast<float>(pScene->GroundGetMask(vecPosition));
-    float levelUpHeight = groundMask * 0.1f;
-    // Remote actors use the effect's world height. The local warp resamples
-    // the ground after it loads the destination terrain.
-    InitPosition(vecPosition.x, pScene->m_pMyHuman == this ? groundMask : levelUpHeight, vecPosition.y);
+    if (pScene->m_pMyHuman == this)
+        InitPosition(vecPosition.x, m_fHeight, vecPosition.y);
+    else
+        InitFieldPosition(*pScene, vecPosition);
+    float levelUpHeight = m_fHeight;
 
     if (pScene->m_pMyHuman != this)
     {
@@ -397,7 +395,7 @@ int TMHuman::OnPacketIllusion(MSG_STANDARD* pStd)
     }
 
     m_cDie = 0;
-    if (!m_cHide && pAction->Effect != 5 && !isIllusion)
+    if (!m_waitingForGround && !m_cHide && pAction->Effect != 5 && !isIllusion)
     {
         if (auto* effects = pScene->m_pEffectContainer)
         {
@@ -463,7 +461,7 @@ int TMHuman::OnPacketIllusion(MSG_STANDARD* pStd)
     else
     {
         SetAnimation(ECHAR_MOTION::ECMOTION_LEVELUP, 0);
-        if (!m_cHide && pScene->m_pEffectContainer)
+        if (!m_waitingForGround && !m_cHide && pScene->m_pEffectContainer)
         {
             auto pLevelUp = new TMEffectLevelUp(TMVector3(m_vecPosition.x, levelUpHeight, m_vecPosition.y), 0);
             pScene->m_pEffectContainer->AddChild(pLevelUp);
@@ -632,46 +630,10 @@ int TMHuman::OnPacketRemoveMob(MSG_STANDARD* pStd)
             pFScene->m_pPGTPanel->SetVisible(0);
 
         pFScene->CloseActorInteractions(m_dwID);
+        pFScene->m_merchantPricePolicies.Erase(m_dwID);
 
-        auto pPartyList = pFScene->m_pPartyList;
-        if (pPartyList && pPartyList->m_nNumItem < 2 && m_bParty == 1)
-        {
-            pPartyList->Empty();
-            m_bParty = 0;
-
-            SAFE_DELETE(m_pInMiniMap);
-            if (pFScene->m_pMyHuman)
-                pFScene->m_pMyHuman->m_bParty = 0;
-        }
-        else if (pPartyList)
-        {
-            for (int i = 0; i < pPartyList->m_nNumItem; ++i)
-            {
-                auto pPartyItem = (SListBoxPartyItem*)pPartyList->m_pItemList[i];
-                if (pPartyItem->m_dwCharID == m_dwID)
-                {
-                    auto pNode = g_pObjectManager->GetHumanByID(pPartyItem->m_dwCharID);
-                    if (pNode)
-                    {
-                        pNode->m_bParty = 0;
-                        SAFE_DELETE(m_pInMiniMap);
-                    }
-                    if (pPartyItem->m_nState == 2)
-                    {
-                        pPartyItem->m_nState = 4;
-                        pPartyItem->m_GCText.dwColor = 0xFF777777;
-                        pPartyItem->m_GCText.pFont->SetText(pPartyItem->m_GCText.strString, pPartyItem->m_GCText.dwColor, 0);
-                    }
-                    else if (!pPartyItem->m_nState)
-                    {
-                        pPartyItem->m_nState = 3;
-                        pPartyItem->m_GCText.dwColor = 0xFF777777;
-                        pPartyItem->m_GCText.pFont->SetText(pPartyItem->m_GCText.strString, pPartyItem->m_GCText.dwColor, 0);
-                    }
-                    break;
-                }
-            }
-        }
+        pFScene->ProjectPartyMember(m_dwID, this, removeType == 1
+            ? TMFieldScene::PartyUpdate::Death : TMFieldScene::PartyUpdate::Departure);
     }
     if (removeType == silentRemoval)
     {
@@ -835,6 +797,11 @@ int TMHuman::OnPacketSendItem(MSG_STANDARD* pStd)
     if (g_pCurrentScene->m_pMyHuman != this)
         return 1;
 
+    if (pFScene && pSendItem->DestType == 1 && pFScene->m_nCoinMsgType == 6 &&
+        pSendItem->DestPos == pFScene->m_stCapsuleItem.SourPos &&
+        memcmp(&pSendItem->Item, &pFScene->m_selectedSeal, sizeof(STRUCT_ITEM)) != 0)
+        pFScene->SetInVisibleInputCoin();
+
     const auto updateMountHPBars = [&] {
         if (m_cMount != 1)
             return;
@@ -890,10 +857,6 @@ int TMHuman::OnPacketSendItem(MSG_STANDARD* pStd)
             }
 
             memcpy(&pMobData->Equip[pSendItem->DestPos], &pSendItem->Item, sizeof(STRUCT_ITEM));
-
-            if (pSendItem->DestPos == 0)
-                pMobData->Class = SkillClassFromFace(
-                    BASE_GetItemAbility(&pMobData->Equip[0], EF_CLASS), pMobData->Class);
 
             // The selection cache is auxiliary: a character sentinel must not
             // prevent the authoritative equipment update in the world.
@@ -1267,14 +1230,13 @@ int TMHuman::OnPacketUpdateScore(MSG_STANDARD* pStd)
                 if (pUpdateScore->Score.CurHP > pUpdateScore->Score.MaxHP)
                     pUpdateScore->Score.CurHP = pUpdateScore->Score.MaxHP;
 
-                pPartyItem->m_pHpProgress->SetMaxProgress(pUpdateScore->Score.MaxHP);
-                pPartyItem->m_pHpProgress->SetCurrentProgress(pUpdateScore->Score.CurHP);
                 break;
             }
         }
     }
 
     memcpy(&m_stScore, &pUpdateScore->Score, sizeof(m_stScore));
+    pFScene->ProjectPartyMember(m_dwID, this);
 
     if (g_pCurrentScene && g_pCurrentScene->m_pMyHuman == this)
     {
@@ -1590,6 +1552,7 @@ int TMHuman::OnPacketSetHpMp(MSG_SetHpMp* pStd)
         }
     }
 
+    pFScene->ProjectPartyMember(m_dwID, this);
     return 1;
 }
 
@@ -1614,6 +1577,7 @@ int TMHuman::OnPacketSetHpDam(MSG_STANDARD* pStd)
     }
 
     m_stScore.CurHP = pSetHpDam->Hp;
+    static_cast<TMFieldScene*>(pScene)->ProjectPartyMember(m_dwID, this);
     if (m_pProgressBar)
         m_pProgressBar->SetCurrentProgress(pSetHpDam->Hp);
     if (m_pTitleProgressBar)
@@ -1708,8 +1672,7 @@ int TMHuman::OnPacketMessageChat(MSG_STANDARD* pStd)
 {
     auto pMsgChat = reinterpret_cast<MSG_MessageChat*>(pStd);
 
-    pMsgChat->String[sizeof(pMsgChat->String) - 2] = 0;
-    pMsgChat->String[sizeof(pMsgChat->String) - 1] = 0;
+    chat_rows::Terminate(pMsgChat->String);
 
     // Only a field scene has TMFieldScene members; test the type before the
     // first member read through the cast (A16-09).
@@ -1773,8 +1736,7 @@ int TMHuman::OnPacketMessageWhisper(MSG_MessageWhisper* pMsg)
     SListBox* pChatList = pScene->m_pChatList;
 
     pMsg->MobName[15] = 0;
-    pMsg->String[sizeof(pMsg->String) - 2] = 0;
-    pMsg->String[sizeof(pMsg->String) - 1] = 0;
+    chat_rows::Terminate(pMsg->String);
 
     int nIndex = 0;
     unsigned int dwColor = 0xFFFFFF00;
@@ -1954,11 +1916,16 @@ int TMHuman::OnPacketTrade(MSG_Trade* pStd)
 		return 1;
 
 	auto pScene = static_cast<TMFieldScene*>(g_pCurrentScene);
+	if (!pScene->m_tradeSession || !pStd->OpponentID || pScene->m_tradePeer != pStd->OpponentID)
+		return 1;
+	const bool invite = pScene->m_tradePhase == 1;
+	if (!invite && (pScene->m_tradePhase != 2 || g_pObjectManager->m_stTrade.OpponentID != pStd->OpponentID))
+		return 1;
 	auto pOpCheckButton = (SButton*)g_pCurrentScene->m_pControlContainer->FindControl(TMB_TRADE_OPCHECK);
 	if (pOpCheckButton)
 		pOpCheckButton->SetSelected((unsigned char)pStd->MyCheck);
 
-    if (g_pObjectManager->m_stTrade.OpponentID || !pStd->OpponentID)
+    if (!invite)
     {
         bool bChanged = false;
 
@@ -2005,7 +1972,9 @@ int TMHuman::OnPacketTrade(MSG_Trade* pStd)
 
         char szGold[128]{};
         sprintf(szGold, "%10d", pStd->TradeMoney);
-		if (bChanged == 1 || !pOPGold || strcmp(szGold, pOPGold->GetText()))
+		const bool goldChanged = pScene->m_peerTradeGold != pStd->TradeMoney;
+		pScene->m_peerTradeGold = pStd->TradeMoney;
+		if (bChanged || goldChanged)
 		{
 			auto pMyCheck = (SButton*)pScene->m_pControlContainer->FindControl(TMB_TRADE_MYCHECK);
 			auto pOtherCheck = (SButton*)pScene->m_pControlContainer->FindControl(TMB_TRADE_OPCHECK);
@@ -2078,16 +2047,14 @@ int TMHuman::OnPacketQuitTrade(MSG_STANDARD* pStd)
         g_pObjectManager->m_stTrade.MyCheck = 0;
         SGridControl::m_sLastMouseOverIndex = -1;
         // Native closure clears the model before optional field-scene UI cleanup.
-        if (g_pCurrentScene->GetSceneType() == ESCENE_TYPE::ESCENE_FIELD &&
-            g_pCurrentScene->m_pControlContainer)
+        if (g_pCurrentScene->GetSceneType() == ESCENE_TYPE::ESCENE_FIELD)
         {
             auto pScene = static_cast<TMFieldScene*>(g_pCurrentScene);
-            auto pTradePanel = g_pCurrentScene->m_pControlContainer->FindControl(576);
-            auto pATradePanel = pScene->m_pControlContainer->FindControl(646);
+            pScene->ResetTradeSession();
+            auto pTradePanel = g_pCurrentScene->m_pControlContainer
+                ? g_pCurrentScene->m_pControlContainer->FindControl(576) : nullptr;
             if (pTradePanel && pTradePanel->IsVisible() == 1)
                 pScene->SetVisibleTrade(0);
-            if (pATradePanel && pATradePanel->IsVisible() == 1)
-                pScene->SetVisibleAutoTrade(0, 0);
         }
     }
     return 1;
@@ -2112,6 +2079,7 @@ int TMHuman::OnPacketCarry(MSG_Carry* pStd)
 	// a cancellation for an otherwise active local opponent.
 	g_pObjectManager->m_stTrade.OpponentID = 0;
 	g_pObjectManager->m_stTrade.MyCheck = 0;
+	pScene->ResetTradeSession();
 	if (pScene->m_pControlContainer)
 	{
 		// A visible Trade keeps the native close and returns to ordinary Carry.

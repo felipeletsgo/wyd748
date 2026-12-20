@@ -150,8 +150,7 @@ int TMHouse::Render()
         style.depthWrite = true;
         style.fog = g_pDevice->m_bFog;
         auto* base = getMesh(m_dwObjType);
-        const int texture = base ? base->FirstModelTexture() : -1;
-        if ((texture >= 0 && g_pTextureManager->m_stModelTextureList[texture].cAlpha != 'N') ||
+        if ((base && base->TextureAlpha(*g_pTextureManager) != 'N') ||
             (m_dwObjType >= 156 && m_dwObjType <= 185))
         {
             style.minAlpha = g_pDevice->m_dwBitCount == 32 ? 0xAA : 0xFF;

@@ -6,6 +6,7 @@
 
 #include "../d3d11/DeviceResources11.h"
 #include <vector>
+class TextureManager;
 class FrameRenderer11;
 namespace textured_draw11 { class Geometry; }
 
@@ -37,8 +38,14 @@ public:
 		unsigned influences, unsigned palette);
 	void ScrollEffectUv(float u, float v);
 	const TMVector2& EffectUvOffset() const { return effectUvOffset_; }
-	// Valid model-texture row of the first attribute, or -1.
-	int FirstModelTexture() const;
+	enum class Table : unsigned char { Caller, Model, Effect };
+	Table textureTables[32]{};
+	bool UsesEffect(unsigned subset, bool caller = false) const
+	{
+		return textureTables[subset] == Table::Caller ? caller : textureTables[subset] == Table::Effect;
+	}
+	int TextureRow(unsigned subset, int offset = 0) const;
+	char TextureAlpha(const TextureManager& textures, unsigned subset = 0) const;
 private:
 	// A failed load leaves no buffers, no attribute ranges and texture row 0,
 	// so a retained failed mesh draws nothing and never indexes row -1.

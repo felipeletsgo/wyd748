@@ -38,9 +38,7 @@ func (w *World) enterKefraHall(p *Player, portal model.Teleport) {
 	oldX, oldY := p.X, p.Y
 	publish := func() {
 		p.Session.Send(wire.UpdateEtc(p.ID, *p.Char))
-		if portal.Name != "" {
-			p.Session.Send(wire.MessagePanel(w.trFor(p, portal.Name)))
-		}
+		w.sendPortalArrival(p, portal)
 		log.Printf("[#%d] TELEPORT %q @(%d,%d)->(%d,%d) gold=-%d Kefra entries=%d",
 			p.Session.ID, portal.Name, oldX, oldY, p.X, p.Y, portal.Price, counterBalance(p, kefraTicketCounter))
 	}

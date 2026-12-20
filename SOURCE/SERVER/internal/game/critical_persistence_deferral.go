@@ -2,16 +2,28 @@ package game
 
 import (
 	"log"
+	"sync/atomic"
 	"time"
 
 	"wydgo/internal/net"
 	"wydgo/internal/wire"
 )
 
+var nextDeferredSeq atomic.Uint64
+
 type deferredCommand struct {
 	command command
 	since   time.Time
 	blocker persistenceClass
+	seq     uint64
+	tradeID uint64
+}
+
+func isTradeDecisionPacket(pkt []byte) bool {
+	if len(pkt) < 12 {
+		return false
+	}
+	return wire.ParseHeader(pkt).Type == wire.OpTradeDecision
 }
 
 const (
@@ -24,17 +36,67 @@ const (
 	criticalDeferredReplayLimit = 64
 )
 
+func (w *World) pendingServiceWrite(p *Player) *criticalPersistencePending {
+	if w.criticalWrites == nil || p == nil || p.Account == nil {
+		return nil
+	}
+	q := w.criticalWrites.queue
+	pending := q.pending[q.accounts[accountSessionKey(p.Account.Name)]]
+	if pending == nil || pending.background {
+		return nil
+	}
+	return pending
+}
+
+func (w *World) bindServiceClick(p *Player, id uint16) {
+	if pending := w.pendingServiceWrite(p); pending != nil && pending.serviceNPC == 0 {
+		pending.serviceNPC = id
+	}
+}
+
 // deferCriticalCommand retains a validated packet while its player is
-// reserved, or while older packets of the same session are still waiting.
-// It returns false when the packet may be dispatched immediately.
+// reserved, while an active trade partner is reserved or has queued trade work
+// for the same active trade, or while older packets of the same session are
+// still waiting. It returns false when the packet may be dispatched immediately.
 func (w *World) deferCriticalCommand(cmd command) bool {
 	if w.criticalWrites == nil || cmd.s == nil || cmd.pkt == nil {
 		return false
 	}
 	queued := w.criticalDeferred[cmd.s]
 	player := w.players[cmd.s]
-	if len(queued) == 0 && !w.criticalPlayerReserved(player) {
+	var (
+		tradeID       uint64
+		tradeOpponent *Player
+		tradeBlocked  bool
+	)
+	if isTradeDecisionPacket(cmd.pkt) {
+		tradeOpponent, tradeID = w.activeTradePair(player)
+		if tradeID != 0 {
+			tradeBlocked = w.criticalPlayerReserved(tradeOpponent) ||
+				w.hasDeferredTrade(tradeOpponent.Session, tradeID)
+		}
+	}
+	if len(queued) == 0 && !w.criticalPlayerReserved(player) && !tradeBlocked {
 		return false
+	}
+	switch wire.ParseHeader(cmd.pkt).Type {
+	case wire.OpUseNPC, wire.OpReqShopList, wire.OpMerchantRequestV1:
+		if id, _, ok := parseUseNPCRequest(cmd.pkt); ok && id != 0 {
+			if pending := w.pendingServiceWrite(player); pending != nil && pending.serviceNPC == id {
+				return true
+			}
+		}
+	}
+	if player != nil && player.Char != nil && playerCurHP(player.Char) == 0 {
+		switch wire.ParseHeader(cmd.pkt).Type {
+		case wire.OpAction, wire.OpIllusion:
+			return true
+		case wire.OpActionStop:
+			_, _, route, ok := w.validatedActionStopRoute(player, cmd.pkt)
+			if !ok || len(route) != 0 {
+				return true
+			}
+		}
 	}
 	// A player must already be dead to request recovery. An unpublished
 	// PvP death must not make an earlier restart or self-resurrection valid.
@@ -58,8 +120,16 @@ func (w *World) deferCriticalCommand(cmd command) bool {
 	if w.criticalDeferred == nil {
 		w.criticalDeferred = make(map[*net.Session][]deferredCommand)
 	}
+	blocker := w.retentionBlocker(player)
+	if !w.criticalPlayerReserved(player) && tradeOpponent != nil && w.criticalPlayerReserved(tradeOpponent) {
+		blocker = w.retentionBlocker(tradeOpponent)
+	}
 	w.criticalDeferred[cmd.s] = append(queued, deferredCommand{
-		command: cmd, since: time.Now(), blocker: w.retentionBlocker(player),
+		command: cmd,
+		since:   time.Now(),
+		blocker: blocker,
+		seq:     nextDeferredSeq.Add(1),
+		tradeID: tradeID,
 	})
 	w.criticalDeferredCount++
 	w.observeDeferredCommands()
@@ -78,52 +148,183 @@ func (w *World) dropCriticalDeferred(s *net.Session) {
 	w.observeDeferredCommands()
 }
 
+func (w *World) hasDeferredTrade(s *net.Session, tradeID uint64) bool {
+	if s == nil || tradeID == 0 {
+		return false
+	}
+	for _, item := range w.criticalDeferred[s] {
+		if item.tradeID == tradeID {
+			return true
+		}
+	}
+	return false
+}
+
+func (w *World) hasEarlierDeferredTrade(s *net.Session, tradeID, beforeSeq uint64) bool {
+	if s == nil || tradeID == 0 {
+		return false
+	}
+	for _, item := range w.criticalDeferred[s] {
+		if item.tradeID == tradeID && item.seq < beforeSeq {
+			return true
+		}
+	}
+	return false
+}
+
+func (w *World) dropCriticalDeferredTradeID(s *net.Session, tradeID uint64) {
+	if s == nil || tradeID == 0 {
+		return
+	}
+	queued := w.criticalDeferred[s]
+	if len(queued) == 0 {
+		return
+	}
+	kept := queued[:0]
+	dropped := 0
+	for _, item := range queued {
+		if item.tradeID == tradeID {
+			dropped++
+			continue
+		}
+		kept = append(kept, item)
+	}
+	if dropped == 0 {
+		return
+	}
+	clear(queued[len(kept):])
+	w.criticalDeferredCount -= dropped
+	discardedDeferred.Add(int64(dropped))
+	if len(kept) == 0 {
+		delete(w.criticalDeferred, s)
+	} else {
+		w.criticalDeferred[s] = kept
+	}
+	w.observeDeferredCommands()
+}
+
+func (w *World) pruneStaleDeferredTradeHead(s *net.Session) []deferredCommand {
+	queued := w.criticalDeferred[s]
+	if len(queued) == 0 {
+		return nil
+	}
+	player := w.players[s]
+	dropped := 0
+	for len(queued) > 0 && queued[0].tradeID != 0 {
+		if player != nil && player.Trade != nil && player.Trade.id == queued[0].tradeID &&
+			w.activeTradeOpponent(player) != nil {
+			break
+		}
+		queued[0] = deferredCommand{}
+		queued = queued[1:]
+		dropped++
+	}
+	if dropped == 0 {
+		return queued
+	}
+	w.criticalDeferredCount -= dropped
+	discardedDeferred.Add(int64(dropped))
+	if len(queued) == 0 {
+		delete(w.criticalDeferred, s)
+		return nil
+	}
+	w.criticalDeferred[s] = queued
+	return queued
+}
+
+func (w *World) deferredHeadRunnable(s *net.Session, head deferredCommand) bool {
+	player := w.players[s]
+	if player == nil || w.criticalPlayerReserved(player) {
+		return false
+	}
+	if head.tradeID != 0 {
+		opponent := w.activeTradeOpponent(player)
+		if opponent == nil || player.Trade.id != head.tradeID {
+			return false
+		}
+		if w.criticalPlayerReserved(opponent) {
+			return false
+		}
+		if w.hasEarlierDeferredTrade(opponent.Session, head.tradeID, head.seq) {
+			return false
+		}
+		return true
+	}
+	if isTradeDecisionPacket(head.command.pkt) {
+		if opponent, activeID := w.activeTradePair(player); opponent != nil {
+			if w.criticalPlayerReserved(opponent) {
+				return false
+			}
+			if w.hasEarlierDeferredTrade(opponent.Session, activeID, head.seq) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 // resumeCriticalDeferredCommands replays waiting packets in arrival order for
-// players whose reservation has been acknowledged. A replayed packet may start
-// a new reservation; the rest of that session's backlog then waits again.
-// Closed transports never replay: their packets cannot mutate a retained player.
+// players whose reservation has been acknowledged. Active trade decisions are
+// serialized across both participants by sequence number under their active
+// trade identity, discarding queued work for ended trades while keeping
+// unrelated pairs independent. Closed transports never replay: their packets
+// cannot mutate a retained player.
 func (w *World) resumeCriticalDeferredCommands(limit int) {
+	w.resumeGuildRepairs()
 	if w.criticalDeferredCount == 0 {
 		return
 	}
-	for s, queued := range w.criticalDeferred {
-		if w.shuttingDown || s.IsClosed() || w.players[s] == nil {
-			w.dropCriticalDeferred(s)
-			continue
-		}
-		for len(queued) > 0 {
-			if limit <= 0 {
-				return
-			}
-			if w.criticalPlayerReserved(w.players[s]) {
-				break
-			}
-			retained := queued[0]
-			queued[0] = deferredCommand{}
-			queued = queued[1:]
-			w.criticalDeferredCount--
-			if len(queued) == 0 {
-				delete(w.criticalDeferred, s)
-			} else {
-				w.criticalDeferred[s] = queued
-			}
-			cmd := retained.command
-			cmd.replayDeferred = true
-			limit--
-			replayAt := time.Now()
-			metric := &retentionLatency[retentionClass(cmd.pkt)][retained.blocker]
-			metric.held.record(replayAt.Sub(retained.since))
-			if !cmd.queuedAt.IsZero() {
-				metric.arrivalToReplay.record(replayAt.Sub(cmd.queuedAt))
-			}
-			w.safeHandle(cmd)
-			// The handler may close the session or enter maintenance.
-			queued = w.criticalDeferred[s]
-			if w.shuttingDown || s.IsClosed() {
+	defer w.observeDeferredCommands()
+	for limit > 0 && w.criticalDeferredCount > 0 {
+		var (
+			bestSession *net.Session
+			bestSeq     uint64
+			hasBest     bool
+		)
+		for s := range w.criticalDeferred {
+			if w.shuttingDown || s.IsClosed() || w.players[s] == nil {
 				w.dropCriticalDeferred(s)
-				break
+				continue
 			}
+			queued := w.pruneStaleDeferredTradeHead(s)
+			if len(queued) == 0 {
+				continue
+			}
+			if !w.deferredHeadRunnable(s, queued[0]) {
+				continue
+			}
+			if !hasBest || queued[0].seq < bestSeq {
+				bestSession = s
+				bestSeq = queued[0].seq
+				hasBest = true
+			}
+		}
+		if !hasBest {
+			return
+		}
+		queued := w.criticalDeferred[bestSession]
+		retained := queued[0]
+		queued[0] = deferredCommand{}
+		queued = queued[1:]
+		w.criticalDeferredCount--
+		if len(queued) == 0 {
+			delete(w.criticalDeferred, bestSession)
+		} else {
+			w.criticalDeferred[bestSession] = queued
+		}
+		cmd := retained.command
+		cmd.replayDeferred = true
+		limit--
+		replayAt := time.Now()
+		metric := &retentionLatency[retentionClass(cmd.pkt)][retained.blocker]
+		metric.held.record(replayAt.Sub(retained.since))
+		if !cmd.queuedAt.IsZero() {
+			metric.arrivalToReplay.record(replayAt.Sub(cmd.queuedAt))
+		}
+		w.safeHandle(cmd)
+		// The handler may close the session or enter maintenance.
+		if w.shuttingDown || bestSession.IsClosed() {
+			w.dropCriticalDeferred(bestSession)
 		}
 	}
-	w.observeDeferredCommands()
 }

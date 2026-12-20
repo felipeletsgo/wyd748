@@ -89,6 +89,59 @@ func TestRestoreInstanceStateReturnsStoreFailure(t *testing.T) {
 	}
 }
 
+func TestRestoreWaterClearSurvivesExpiredPrivateClock(t *testing.T) {
+	cfg := *instanceTestRule().Instance
+	start := time.Unix(2_000_000_000, 0)
+	expired := start.Add(2 * time.Minute)
+	for _, tc := range []struct {
+		name         string
+		clearedAt    time.Time
+		hardDeadline time.Time
+	}{
+		{name: "unfinished"},
+		{name: "cleared", clearedAt: expired.Add(-time.Millisecond)},
+		{name: "cleared with hard deadline", clearedAt: expired.Add(-time.Millisecond), hardDeadline: expired},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			const leaderUID = "11111111111141118111111111111111"
+			state := &model.InstanceStateSnapshot{Version: model.InstanceStateVersion,
+				Instances: []model.InstanceRuntimeState{{
+					RuntimeID: cfg.ID, ConfigID: cfg.ID, CombatDeadline: expired,
+					ClearedAt: tc.clearedAt, HardDeadline: tc.hardDeadline,
+					PrivateClock: model.PrivateInstanceClock{
+						OperationID: "water-combat", StartedAt: start, Seconds: 120,
+					},
+					LeaderCharacterUID: leaderUID, MemberCharacterUIDs: []string{leaderUID},
+				}},
+			}
+			w, clock := coverageRestoreWorld(state, cfg)
+			clock.Advance(3 * time.Minute)
+			if err := w.restoreInstanceState(); err != nil {
+				t.Fatal(err)
+			}
+			room := w.itemInstances[cfg.ID]
+			if tc.clearedAt.IsZero() {
+				if room != nil {
+					t.Fatal("expired unfinished room reopened")
+				}
+				return
+			}
+			if room == nil || !room.ClearedAt.Equal(tc.clearedAt) || room.Remaining != 0 || len(w.mobsByID) != 0 {
+				t.Fatal("committed clear did not restore as a room without combat")
+			}
+			w.tickItemInstances(clock.Now())
+			if room.RewardGranted || !room.ExitAt.IsZero() {
+				t.Fatal("reward was granted before the leader joined")
+			}
+			leader := w.playersByID[1]
+			enterRestoredInstanceForTest(t, w, leader)
+			if room.LeaderID != leader.ID || w.itemInstanceForPlayer(leader.ID) != room {
+				t.Fatal("leader could not access the restored clear")
+			}
+		})
+	}
+}
+
 func TestRestoreInstanceStateIgnoresNilAndUnsupportedSnapshots(t *testing.T) {
 	tests := []struct {
 		name     string

@@ -21,3 +21,14 @@ static_assert(offsetof(MSG_QuotedSale, MyType) == 16, "Quoted sale place");
 static_assert(offsetof(MSG_QuotedSale, MyPos) == 18, "Quoted sale slot");
 static_assert(offsetof(MSG_QuotedSale, ExpectedPrice) == 20, "Quoted sale price");
 static_assert(offsetof(MSG_QuotedSale, ExpectedItem) == 24, "Quoted sale item");
+
+inline bool SameSaleConfirmation(const MSG_QuotedSale& shown, const MSG_QuotedSale& current)
+{
+    if (shown.Header.ID != current.Header.ID || shown.Version != current.Version ||
+        shown.TargetID != current.TargetID || shown.MyType != current.MyType ||
+        shown.MyPos != current.MyPos || shown.ExpectedPrice != current.ExpectedPrice)
+        return false;
+    for (std::size_t i = 0; i < sizeof(shown.ExpectedItem); ++i)
+        if (shown.ExpectedItem[i] != current.ExpectedItem[i]) return false;
+    return true;
+}

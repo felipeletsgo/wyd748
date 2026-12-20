@@ -7,7 +7,7 @@
       <fieldset id="maintenance-settings" disabled>
         <legend>Schedule maintenance</legend>
         <div class="event-fields">
-          <label>Mode<select id="maintenance-kind"><option value="restart">Restart</option><option value="shutdown">Shutdown</option></select></label>
+          <label>Mode<select id="maintenance-kind" required><option value="" disabled>Select mode / Selecione o modo</option><option value="restart">Restart</option><option value="shutdown">Shutdown</option></select></label>
           <label>Starts in (minutes)<input id="maintenance-minutes" type="number" min="1" max="1440" step="1" value="10" required /></label>
         </div>
       </fieldset>

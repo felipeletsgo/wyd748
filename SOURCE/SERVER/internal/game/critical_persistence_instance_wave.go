@@ -108,6 +108,11 @@ func (w *World) planCriticalInstanceFirstWave(inst *ItemInstance, stage model.Vo
 		deadline = inst.HardDeadline
 	}
 	setInstanceCombatDeadline(inst, deadline)
+	if duration := stageDuration(inst.Config, stage); privateCombatClock(inst) && duration > 0 {
+		if err := w.preparePrivateClock(inst, duration, inst.Config.TotalDurationSeconds, false); err != nil {
+			return nil, err
+		}
+	}
 	if isBigCubeInstance(inst) {
 		if stage.Quiz == nil || stage.Quiz.DurationSeconds <= 0 || len(inst.MemberIDs) == 0 {
 			return nil, errors.New("The instance question is not configured.")

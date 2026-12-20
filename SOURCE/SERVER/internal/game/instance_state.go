@@ -38,6 +38,13 @@ func (w *World) instanceStateSnapshotAt(now time.Time) *model.InstanceStateSnaps
 // instanceRowsSnapshotAt includes only the specified runtime and globals
 // rows when keys is nonnil. A missing runtime is still a valid deletion.
 func (w *World) instanceRowsSnapshotAt(now time.Time, keys map[string]uint64) *model.InstanceStateSnapshot {
+	return w.instanceRowsSnapshotForActions(now, keys, nil)
+}
+
+// Accepted actions keep their own runtime eligible while the rest of the
+// snapshot uses the current cutoff.
+func (w *World) instanceRowsSnapshotForActions(now time.Time, keys map[string]uint64,
+	acceptedAt map[string]time.Time) *model.InstanceStateSnapshot {
 	snapshot := &model.InstanceStateSnapshot{Version: model.InstanceStateVersion}
 	if _, saveGlobals := keys[""]; keys == nil || saveGlobals {
 		snapshot.NightmarePartyRuns = make(map[string]int, len(w.nightmarePartyRuns))
@@ -51,7 +58,11 @@ func (w *World) instanceRowsSnapshotAt(now time.Time, keys map[string]uint64) *m
 	}
 	appendRuntime := func(runtimeID string, inst *ItemInstance) {
 		reward, hasReward := w.waterGroundRewards[runtimeID]
-		saved, exists := w.instanceRuntimeSnapshotAt(runtimeID, inst, now)
+		at := now
+		if admitted, ok := acceptedAt[runtimeID]; ok {
+			at = admitted
+		}
+		saved, exists := w.instanceRuntimeSnapshotAt(runtimeID, inst, at)
 		if !exists {
 			if !hasReward {
 				return
@@ -92,7 +103,7 @@ func (w *World) instanceRuntimeSnapshotAt(runtimeID string, inst *ItemInstance, 
 		return model.InstanceRuntimeState{}, false
 	}
 	if !inst.HardDeadline.IsZero() && !now.Before(inst.HardDeadline) &&
-		!hellGateRewardSnapshotEligible(inst, now) {
+		!waterExitPhase(inst) && inst.ClearedAt.IsZero() && !hellGateRewardSnapshotEligible(inst, now) {
 		return model.InstanceRuntimeState{}, false
 	}
 	saved := model.InstanceRuntimeState{
@@ -102,6 +113,8 @@ func (w *World) instanceRuntimeSnapshotAt(runtimeID string, inst *ItemInstance, 
 		HardDeadline: inst.HardDeadline, CombatDeadline: instanceCombatDeadline(inst),
 		TransitionAt: inst.TransitionAt, QuizAt: inst.QuizAt, ExitAt: inst.ExitAt,
 		RewardGranted:         inst.RewardGranted,
+		ClearedAt:             inst.ClearedAt,
+		PrivateClock:          inst.PrivateClock,
 		NightmareLostMask:     inst.NightmareLostMask,
 		NightmareBossSpawned:  inst.NightmareBossSpawned,
 		NightmareBossKilled:   inst.NightmareBossKilled,
@@ -138,7 +151,7 @@ func resumableInstance(inst *ItemInstance) bool {
 	if inst == nil {
 		return false
 	}
-	return isDurablePrivateWaterInstance(inst) || sharedTimedInstance(inst.Config) ||
+	return isDurablePrivateWaterInstance(inst) || isMagicChamberInstance(inst) && inst.PrivateClock.OperationID != "" || sharedTimedInstance(inst.Config) ||
 		strings.EqualFold(strings.TrimSpace(inst.Config.StateMachine), "hell_gate")
 }
 
@@ -225,14 +238,10 @@ func (w *World) instanceCharacterUIDs(runtimeID string, inst *ItemInstance) ([]s
 }
 
 func (w *World) stageSpawnPosition(inst *ItemInstance) (uint16, uint16, int, bool) {
-	if inst == nil {
+	stage, ok := instanceStageForMob(inst)
+	if !ok {
 		return 0, 0, 0, false
 	}
-	stages := instanceStages(&inst.Config)
-	if inst.CurrentStage < 0 || inst.CurrentStage >= len(stages) {
-		return 0, 0, 0, false
-	}
-	stage := stages[inst.CurrentStage]
 	x, y := stage.SpawnX, stage.SpawnY
 	if x == 0 || y == 0 {
 		x, y = stage.X, stage.Y
@@ -240,15 +249,16 @@ func (w *World) stageSpawnPosition(inst *ItemInstance) (uint16, uint16, int, boo
 	return x, y, stage.AreaRadius, x != 0 && y != 0
 }
 
-// attachRestoredInstanceMember reconnects a character to a resumable event
-// before the first EnterWorld packet is built. The authoritative room position
-// therefore appears as the initial position instead of a corrective teleport.
-// A reconnect never trusts the former world/client ID.
-func (w *World) attachRestoredInstanceMember(p *Player) {
-	if w == nil || p == nil || p.Char == nil || strings.TrimSpace(p.Char.UID) == "" {
-		return
+// planRestoredInstanceEntry selects a landing without consuming membership.
+// A nil room means the character can use the normal public entry path.
+func (w *World) planRestoredInstanceEntry(p *Player) (*ItemInstance, uint16, uint16, bool) {
+	if len(w.pendingInstanceMembers) == 0 {
+		return nil, 0, 0, true
 	}
 	uid := strings.TrimSpace(p.Char.UID)
+	if uid == "" {
+		return nil, 0, 0, true
+	}
 	now := w.now()
 	for runtimeID, pending := range w.pendingInstanceMembers {
 		if _, ok := pending[uid]; !ok {
@@ -256,51 +266,67 @@ func (w *World) attachRestoredInstanceMember(p *Player) {
 		}
 		inst := w.itemInstances[runtimeID]
 		if inst == nil || inst.State == hellGateRewardPending ||
-			(!inst.HardDeadline.IsZero() && !now.Before(inst.HardDeadline)) ||
 			(!inst.ExitAt.IsZero() && !now.Before(inst.ExitAt)) {
 			continue
 		}
-		if active := w.itemInstanceForPlayer(p.ID); active != nil && active != inst {
-			return
+		if !inst.HardDeadline.IsZero() && !now.Before(inst.HardDeadline) &&
+			inst.ClearedAt.IsZero() && !waterExitPhase(inst) {
+			continue
 		}
-		if !itemInstanceHasMember(inst, p.ID) {
-			inst.MemberIDs = append(inst.MemberIDs, p.ID)
+		if w.criticalInstanceRuntimeReserved(runtimeID) {
+			return inst, 0, 0, false
 		}
-		w.setPlayerInstanceIndex(p.ID, runtimeID)
-		inst.MemberCharacterUIDs = appendUniqueString(inst.MemberCharacterUIDs, uid)
-		if inst.LeaderID == 0 {
-			leaderUID := strings.TrimSpace(w.pendingInstanceLeaders[runtimeID])
-			if leaderUID == "" || leaderUID == uid {
-				inst.LeaderID = p.ID
-			}
+		x, y, radius, ok := w.stageSpawnPosition(inst)
+		if !ok {
+			return inst, 0, 0, false
 		}
-		if leaderUID := strings.TrimSpace(w.pendingInstanceLeaders[runtimeID]); leaderUID == uid ||
-			strings.TrimSpace(inst.LeaderCharacterUID) == uid {
-			inst.LeaderID = p.ID
+		stage, _ := instanceStageForMob(inst)
+		areaX, areaY := instanceStageAreaCenter(stage)
+		if areaX == 0 {
+			areaX = x
 		}
-		if x, y, radius, ok := w.stageSpawnPosition(inst); ok {
-			if radius < 1 {
-				radius = 1
-			}
-			p.X, p.Y = w.findFreePlayerPositionInInstance(x, y, radius, p, runtimeID)
-			p.Char.X, p.Char.Y = p.X, p.Y
+		if areaY == 0 {
+			areaY = y
 		}
+		x, y, ok = w.searchLanding(x, y, max(1, radius), func(px, py uint16) bool {
+			return (radius <= 0 || chebyshev(px, py, areaX, areaY) <= radius) &&
+				!w.positionOccupiedInGameplaySpace(px, py, runtimeID, nil, p, nil)
+		})
+		return inst, x, y, ok
+	}
+	return nil, 0, 0, true
+}
+
+// attachRestoredInstanceMember consumes the pending membership on World after
+// entry has selected a room position and allocated a fresh player ID.
+func (w *World) attachRestoredInstanceMember(p *Player, inst *ItemInstance) {
+	runtimeID := inst.RuntimeID
+	uid := strings.TrimSpace(p.Char.UID)
+	if !itemInstanceHasMember(inst, p.ID) {
+		inst.MemberIDs = append(inst.MemberIDs, p.ID)
+	}
+	w.setPlayerInstanceIndex(p.ID, runtimeID)
+	inst.MemberCharacterUIDs = appendUniqueString(inst.MemberCharacterUIDs, uid)
+	leaderUID := strings.TrimSpace(w.pendingInstanceLeaders[runtimeID])
+	if leaderUID == uid || strings.TrimSpace(inst.LeaderCharacterUID) == uid || (inst.LeaderID == 0 && leaderUID == "") {
+		inst.LeaderID = p.ID
+	}
+	if pending := w.pendingInstanceMembers[runtimeID]; pending != nil {
 		delete(pending, uid)
 		if len(pending) == 0 {
 			delete(w.pendingInstanceMembers, runtimeID)
 		}
-		if w.pendingInstanceLeaders[runtimeID] == uid {
-			delete(w.pendingInstanceLeaders, runtimeID)
-		}
-		w.markInstanceStateDirty()
-		log.Printf("character %q reconnected to instance %q", p.Char.Name, runtimeID)
-		return
 	}
+	if w.pendingInstanceLeaders[runtimeID] == uid {
+		delete(w.pendingInstanceLeaders, runtimeID)
+	}
+	w.markInstanceStateDirty()
+	log.Printf("character %q reconnected to instance %q", p.Char.Name, runtimeID)
 }
 
 func (w *World) persistInstanceState() error {
 	if w.criticalInstanceReserved() {
-		return errCriticalPersistenceBusy
+		return instanceConflict.busy()
 	}
 	if err := w.syncPersistenceAllowed("instance state"); err != nil {
 		return err
@@ -319,7 +345,7 @@ func (w *World) persistInstanceState() error {
 
 func (w *World) saveAccountsAndInstanceState(accounts ...*model.Account) error {
 	if w.criticalInstanceReserved() {
-		return errCriticalPersistenceBusy
+		return instanceConflict.busy()
 	}
 	if err := w.syncPersistenceAllowed("accounts and instance state"); err != nil {
 		return err
@@ -422,7 +448,7 @@ func (w *World) restoreInstanceState() error {
 			continue
 		}
 		if !hellGatePending && !saved.HardDeadline.IsZero() && !now.Before(saved.HardDeadline) &&
-			(!saved.RewardGranted || !now.Before(saved.ExitAt)) {
+			saved.ClearedAt.IsZero() && (!saved.RewardGranted || !now.Before(saved.ExitAt)) {
 			continue
 		}
 		cfg, found := w.instanceConfigByID(saved.ConfigID, saved.RuntimeID)
@@ -431,7 +457,8 @@ func (w *World) restoreInstanceState() error {
 			// Keep the proven reward in its runtime row until atomic settlement.
 			cfg = model.VolatileInstance{ID: saved.ConfigID, StateMachine: "hell_gate",
 				HellGate: &model.VolatileHellGate{Version: saved.HellGateVersion}}
-		} else if !found || !resumableConfigOrWater(cfg) {
+		} else if !found || !(resumableConfigOrWater(cfg) ||
+			saved.PrivateClock.OperationID != "" && independentPrivateInstance(cfg)) {
 			continue
 		}
 		pending := make(map[string]struct{}, len(saved.MemberCharacterUIDs))
@@ -450,8 +477,8 @@ func (w *World) restoreInstanceState() error {
 			MemberCharacterUIDs: append([]string(nil), saved.MemberCharacterUIDs...),
 			LeaderCharacterUID:  saved.LeaderCharacterUID,
 			HardDeadline:        saved.HardDeadline, TransitionAt: saved.TransitionAt,
-			QuizAt: saved.QuizAt, ExitAt: saved.ExitAt, RewardGranted: saved.RewardGranted,
-			MobIDs: make(map[uint16]struct{}),
+			QuizAt: saved.QuizAt, ExitAt: saved.ExitAt, ExitDeadline: saved.ExitAt, RewardGranted: saved.RewardGranted,
+			ClearedAt: saved.ClearedAt, PrivateClock: saved.PrivateClock, MobIDs: make(map[uint16]struct{}),
 			NPCIDs: make(map[uint16]struct{}), MobQuadrants: make(map[uint16]uint8),
 			HellGateLichIDs:         make(map[uint8]uint16),
 			HellGateVariant:         saved.HellGateVariant,
@@ -479,6 +506,15 @@ func (w *World) restoreInstanceState() error {
 		if inst.CurrentStage < 0 {
 			inst.CurrentStage = 0
 		}
+		if inst.PrivateClock.OperationID != "" {
+			if !privateCombatClock(inst) || inst.PrivateClock.Seconds < 1 {
+				continue
+			}
+			if inst.ClearedAt.IsZero() && !inst.PrivateClock.StartedAt.IsZero() && !inst.PrivateClock.Exit &&
+				!saved.CombatDeadline.IsZero() && !now.Before(saved.CombatDeadline) {
+				continue
+			}
+		}
 		w.itemInstances[saved.RuntimeID] = inst
 		if scheduledNightmare(inst) && !w.spawnNightmareProtectors(inst) {
 			delete(w.itemInstances, saved.RuntimeID)
@@ -492,7 +528,7 @@ func (w *World) restoreInstanceState() error {
 		if nightmareWaiting(inst) {
 			// No monsters exist during the admission countdown.
 			inst.Remaining = 0
-		} else if isDurablePrivateWaterInstance(inst) && !inst.ExitAt.IsZero() {
+		} else if isDurablePrivateWaterInstance(inst) && (!inst.ExitAt.IsZero() || !inst.ClearedAt.IsZero() || inst.PrivateClock.Exit) {
 			// A completed room in exit grace has no live content to respawn. The
 			// ticket chain remains represented by the durable deadlines/UIDs.
 			inst.Remaining = 0
@@ -517,7 +553,16 @@ func (w *World) restoreInstanceState() error {
 			delete(w.itemInstances, saved.RuntimeID)
 			continue
 		}
-		if !scheduledNightmare(inst) && !saved.CombatDeadline.IsZero() {
+		if inst.PrivateClock.OperationID != "" {
+			if inst.PrivateClock.StartedAt.IsZero() {
+				w.startPrivateClock(inst, now)
+			} else {
+				w.applyPrivateClock(inst)
+				if !inst.PrivateClock.Exit && !saved.CombatDeadline.IsZero() {
+					setInstanceCombatDeadline(inst, saved.CombatDeadline)
+				}
+			}
+		} else if !waterExitPhase(inst) && !scheduledNightmare(inst) && !saved.CombatDeadline.IsZero() {
 			setInstanceCombatDeadline(inst, saved.CombatDeadline)
 		}
 		// Publish reconnect records only after the room and its content are ready.

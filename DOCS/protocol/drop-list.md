@@ -40,6 +40,11 @@ at row offsets 4 and 16. The words identify the source and catalog generation.
 Unused catalog row fields stay zero. Only detail rows carry chances and flags.
 
 The server paginates unique catalog entries and detail rows separately.
+Sort by normalized name, item ID and source ID in both catalogs.
+Append a searchable `#source` suffix to colliding monster labels. Reserve space within the 47-byte name.
+Derive event eligibility from spawn origins. Ignore EXP-only instances and guild objectives.
+Keep a template eligible when another origin grants normal loot.
+Apply the same eligibility check to existing item rows and new event rows.
 Boss details retain separate personal and shared area rewards. Active event
 changes update both views. A stale monster selection returns an empty detail page.
 Out-of-range offsets return the first page. The client matches responses by

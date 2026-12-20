@@ -91,6 +91,7 @@ func (w *World) useArchCrystal(s *net.Session, p *Player, item *model.Item, slot
 	}
 
 	snapshot := cloneCharacterState(ch)
+	beforeVitals := currentPartyVitals(p)
 
 	ch.ArchCrystals = passo
 	ch.Exp -= archCrystalExpCost
@@ -114,6 +115,7 @@ func (w *World) useArchCrystal(s *net.Session, p *Player, item *model.Item, slot
 	s.Send(playerScorePacketForChar(p, ch))
 	s.Send(wire.UpdateEtc(p.ID, *ch))
 	w.syncPlayerVitalsToObservers(p)
+	w.publishPartyChange(p, beforeVitals)
 	if ch.ArchCrystals == archCrystalCount {
 		s.Send(wire.MessagePanel(w.msg("_WG_Four_Oaths_Complete")))
 	}

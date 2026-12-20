@@ -2,10 +2,13 @@ package game
 
 import (
 	"bytes"
+	"encoding/json"
 	"testing"
 	"time"
 
+	"wydgo/internal/control"
 	"wydgo/internal/model"
+	"wydgo/internal/store"
 	"wydgo/internal/wire"
 )
 
@@ -20,6 +23,127 @@ func whisperPacket(target, message string) []byte {
 	copy(pkt[12:28], target)
 	copy(pkt[28:124], message)
 	return pkt
+}
+
+func TestChatAndStaffProducersKeepTheGameplayQueueReserve(t *testing.T) {
+	for _, route := range []struct {
+		name, prefix, remote string
+		op                   uint16
+	}{
+		{name: "local", op: wire.OpMessageChat},
+		{name: "slash-whisper", op: wire.OpMessageWhisper},
+		{name: "direct-whisper", op: wire.OpMessageWhisper},
+		{name: "letter", op: wire.OpMessageWhisper},
+		{name: "party", prefix: "=", op: wire.OpMessageWhisper},
+		{name: "guild", prefix: "-", op: wire.OpMessageWhisper},
+		{name: "channel", prefix: "@", op: wire.OpMessageWhisper},
+		{name: "citizenship", prefix: "@@", op: wire.OpMessageWhisper},
+		{name: "global", prefix: "--", op: wire.OpMessageWhisper},
+		{name: "remote-global", remote: outboxGlobalChat, op: wire.OpMessageWhisper},
+		{name: "remote-citizenship", remote: outboxCitizenshipChat, op: wire.OpMessageWhisper},
+		{name: "remote-guild", remote: outboxGuildChat, op: wire.OpMessageWhisper},
+		{name: "remote-whisper", remote: outboxWhisper, op: wire.OpMessageWhisper},
+		{name: "local-staff-notice", op: wire.OpMessagePanel},
+		{name: "remote-staff-notice", remote: outboxStaffNotice, op: wire.OpMessagePanel},
+		{name: "local-staff-message", op: wire.OpMessagePanel},
+		{name: "remote-staff-message", remote: outboxStaffMessage, op: wire.OpMessagePanel},
+	} {
+		t.Run(route.name, func(t *testing.T) {
+			for _, blocked := range []bool{false, true} {
+				sender, _ := networkedTestPlayer(1, "Sender", 2100, 2100)
+				target, _ := networkedTestPlayer(2, "Recipient", 2101, 2100)
+				w := worldWithNetworkedPlayers(sender, target)
+				w.channel = 1
+				w.outbox = &ChannelOutbox{process: "chat-reserve-test", channel: 1, queue: make(chan store.ChannelMessage, 4)}
+				party := &Party{Members: []*Player{sender, target}}
+				sender.Party, target.Party = party, party
+				sender.Char.Citizenship, target.Char.Citizenship = 1, 1
+				sender.Char.GuildID, target.Char.GuildID = 1, 1
+				w.guilds.Guilds = []model.Guild{{ID: 1, Members: []model.GuildMember{{Character: sender.Char.Name}, {Character: target.Char.Name}}}}
+				want := []uint16{route.op}
+				if route.op == wire.OpMessagePanel {
+					want = append(want, wire.OpMessageWhisper)
+				}
+				if blocked {
+					for target.Session.QueueFree() >= target.creationReserve()+len(want) {
+						target.Session.Send(wire.RemoveItem(3))
+					}
+				}
+				queued := target.Session.QueuedPacketsForTest()
+				skips := metricChatSkipped.Value()
+				cmd := control.PlayerMessageCommand{Version: 1, OperationID: "operation-reserve-0001", Epoch: w.moderationEpoch(),
+					UID: "11111111111111111111111111111111", Account: accountSessionKey(target.Account.Name), ExpectedSessionID: target.Session.ID, Message: "test message"}
+				target.Char.UID = cmd.UID
+				switch route.name {
+				case "local":
+					w.onMessageChat(sender.Session, chatPacket("test message"))
+				case "slash-whisper":
+					w.onMessageChat(sender.Session, chatPacket("/Recipient test message"))
+				case "direct-whisper":
+					w.onMessageWhisper(sender.Session, whisperPacket(target.Char.Name, "test message"))
+				case "letter":
+					w.onMessageWhisper(sender.Session, whisperPacket(target.Char.Name, "!test message"))
+				case "local-staff-notice":
+					w.staffBroadcast("test message")
+				case "local-staff-message":
+					result := w.deliverPlayerMessage("operator", cmd, false, func() bool { return true })
+					if (blocked && result.Code != "recipient_busy") || (!blocked && result.Code != "ok") {
+						t.Fatalf("wrong staff receipt while blocked=%t: %s", blocked, result.Code)
+					}
+				default:
+					if route.remote == "" {
+						w.onMessageWhisper(sender.Session, whisperPacket("", route.prefix+"test message"))
+						break
+					}
+					payload := outboxPayload{Sender: "Remote", Target: target.Char.Name, Message: "test message",
+						Citizenship: target.Char.Citizenship, GuildID: 1, Request: "reserve-test", ReplyTo: 2}
+					if route.remote == outboxStaffMessage {
+						target.Account.Name, cmd.Account = "recipient", "recipient"
+						if err := cmd.Validate(); err != nil {
+							t.Fatal(err)
+						}
+						body, err := json.Marshal(remoteStaffCommand{Actor: "operator", Message: cmd})
+						if err != nil {
+							t.Fatal(err)
+						}
+						payload.Body = body
+					}
+					deliverChannelMessageForTest(t, w, route.remote, payload)
+					if route.remote == outboxStaffMessage {
+						select {
+						case reply := <-w.outbox.queue:
+							var payload outboxPayload
+							var result control.PlayerMessageResult
+							if reply.Kind != outboxReply || json.Unmarshal(reply.Payload, &payload) != nil || json.Unmarshal(payload.Body, &result) != nil ||
+								(blocked && result.Code != "recipient_busy") || (!blocked && result.Code != "ok") {
+								t.Fatalf("wrong remote staff receipt while blocked=%t: %s", blocked, result.Code)
+							}
+						default:
+							t.Fatal("missing remote staff receipt")
+						}
+					}
+				}
+				if blocked {
+					if metricChatSkipped.Value()-skips != 1 || target.Session.QueuedPacketsForTest() != queued {
+						t.Fatal("refused message did not leave the queue intact with one skip")
+					}
+					want = nil
+				} else if metricChatSkipped.Value() != skips {
+					t.Fatal("healthy delivery incremented the omission counter")
+				}
+				target.Session.Send(wire.RemoveItem(4))
+				packets := readPvPTestPackets(t, target)
+				if target.Session.IsClosed() || len(packets) != queued+len(want)+1 || !bytes.Equal(packets[len(packets)-1][12:], wire.RemoveItem(4)[12:]) {
+					t.Fatalf("blocked=%t: required update did not follow the expected %d message frames", blocked, len(want))
+				}
+				for i, op := range want {
+					if wire.ParseHeader(packets[queued+i]).Type != op {
+						t.Fatalf("expected opcode %#x in message frame %d", op, i)
+					}
+				}
+			}
+		})
+	}
 }
 
 func TestChatHandlersRouteLocalWhisperAndChannels(t *testing.T) {

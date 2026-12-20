@@ -109,12 +109,12 @@ func TestRemoteTransferCancelsTicketWhenFinalWriteFails(t *testing.T) {
 	}
 }
 
-func TestRemoteTransferReportsPendingTicketAsBusy(t *testing.T) {
+func TestRemoteTransferReportsPendingTicket(t *testing.T) {
 	w, p, s, tickets, base := remoteTransferWorld(t, nil)
 	tickets.reserveErr = store.ErrChannelTransferPending
 	w.requestChannelTransfer(p, "2")
 	awaitTicket(t, tickets.reserved, "reserved")
-	if w.channelTransferBlocked(p) != true {
+	if w.channelRefusalFor(p, nil) != transferPending {
 		t.Fatal("a second transfer is allowed while the first ticket is stored")
 	}
 	cmd := <-w.commands

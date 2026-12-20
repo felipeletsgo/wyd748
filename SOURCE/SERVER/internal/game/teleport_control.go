@@ -195,7 +195,7 @@ func (w *World) adminTeleportPlayer(p *Player, destination string) string {
 }
 
 func (w *World) adminTeleportDestination(p *Player, destination string) (uint16, uint16, string) {
-	if p.PersistencePoisoned || w.criticalTradeReserved(p) || playerCurHP(p.Char) == 0 || p.Trade != nil || p.GhostShop != nil {
+	if p.PersistencePoisoned || w.criticalTradeReserved(p) || playerCurHP(p.Char) == 0 || w.activeTradeOpponent(p) != nil || p.GhostShop != nil {
 		return 0, 0, "player_busy"
 	}
 	if w.gameplaySpaceForPlayer(p) != "" || w.itemInstanceForPlayer(p.ID) != nil || w.itemInstanceExitGraceForPlayer(p.ID) != nil {
@@ -239,7 +239,9 @@ func (w *World) adminTeleportDestination(p *Player, destination string) (uint16,
 func (w *World) finishAdminTeleport(p *Player) {
 	// An in-flight walk must not resume from its pre-teleport origin next tick.
 	clearPublishedPlayerMove(p)
-	p.ShopNPC, p.ShopTax, p.CraftNPC, p.CargoNPC, p.BrowsingGhostShopID = 0, 0, 0, 0, 0
+	p.retireLesson()
+	w.endShopBrowse(p, p.BrowsingGhostShopID)
+	p.ShopNPC, p.ShopTax, p.CraftNPC, p.CargoNPC = 0, 0, 0, 0
 	clearCityWarContext(p)
 	// Staff teleports are authorized; native GMs were exempt from the guard.
 	w.grantQuestZoneEntry(p, p.X, p.Y)

@@ -1,6 +1,8 @@
 #include "pch.h"
+#include "../../application/ActionMessage.h"
 #include "../../application/BoundedText.h"
 #include "TMFieldScene.h"
+#include "../../ui/ResourceBarProjection.h"
 #include "SGrid.h"
 #include "SControlContainer.h"
 #include "TMGlobal.h"
@@ -26,17 +28,18 @@ struct GuildMarkRequest
 	int guildKey;
 	char url[192];
 	char data[640];
-	DWORD size;
+	DWORD size{};
+	DWORD status{};
 };
 
 // C-12: the completion queue is process-lifetime, so a download thread that
 // finishes during shutdown never touches a destroyed mutex or vector.
 using GuildMarkQueue = guild_mark_download::CompletionQueue<GuildMarkRequest>;
-// Identity of the latest queued or active request and the last failure,
-// so a missing mark is retried after guild_mark_download::RetryMs.
+// Identity of the latest queued or active request and last completion,
+// so a visible mark is rechecked after guild_mark_download::RetryMs.
 guild_mark_download::PendingSlots<GuildMarkRequest, 64> g_guildMarkRequests;
 GuildMarkRequest* g_guildMarkPending[64]{};
-std::optional<unsigned int> g_guildMarkFailedAt[64];
+std::optional<unsigned int> g_guildMarkCheckedAt[64];
 std::optional<unsigned int> g_guildMarkUsedAt[64];
 constexpr unsigned int GuildMarkIdleMs = 1000;
 
@@ -59,7 +62,9 @@ DWORD WINAPI DownloadGuildMark(void* pArg)
 			DWORD status = 0;
 			DWORD statusSize = sizeof(status);
 			if (HttpQueryInfoA(file, HTTP_QUERY_STATUS_CODE | HTTP_QUERY_FLAG_NUMBER,
-				&status, &statusSize, nullptr) && status == HTTP_STATUS_OK)
+				&status, &statusSize, nullptr))
+				request->status = status;
+			if (request->status == HTTP_STATUS_OK)
 			{
 				request->size = static_cast<DWORD>(guild_mark_download::ReadBitmap(
 					request->data, sizeof(request->data), [file](char* output, std::size_t capacity) {
@@ -111,13 +116,15 @@ void TMFieldScene::PumpGuildMarkDownloads()
 		if (current)
 			g_guildMarkPending[index] = nullptr;
 		auto& slot = g_pTextureManager->m_stGuildMark[index];
-		if (current && slot.nGuild == request->guildKey && !slot.HasImage())
+		if (current && slot.nGuild == request->guildKey)
 		{
-			if (request->size != 0 &&
-				g_pTextureManager->LoadGuildTexture(index, request->data) == 1)
-				g_guildMarkFailedAt[index].reset();
-			else
-				g_guildMarkFailedAt[index] = timeGetTime();
+			g_guildMarkCheckedAt[index] = timeGetTime();
+			const auto action = guild_mark_download::Decide(request->status, request->data,
+				request->size, slot.bitmap.data());
+			if (action != guild_mark_download::Refresh::Keep)
+				g_pTextureManager->ReleaseGuildTexture(index);
+			if (action == guild_mark_download::Refresh::Replace)
+				g_pTextureManager->LoadGuildTexture(index, request->data);
 		}
 		delete request;
 	}
@@ -220,8 +227,8 @@ int TMFieldScene::OnPacketREQParty(MSG_REQParty* pStd)
 		// PARTY retains the native member name MaxHp.
 		pStd->Leader.MaxHp);
 
-	if (!pStd->Leader.PartyIndex)
-		pPartyItem->m_nState = 1;
+	// Invitations remain provisional until AddParty updates the roster.
+    pPartyItem->m_nState = 1;
 	if (pPartyList->m_nNumItem > 0)
 		pPartyList->Empty();
 
@@ -230,9 +237,6 @@ int TMFieldScene::OnPacketREQParty(MSG_REQParty* pStd)
 	if (m_pPartyPanel && !m_pPartyPanel->IsVisible())
 		SetVisibleParty();
 
-	auto pNode = (TMHuman*)g_pObjectManager->GetHumanByID(pStd->Leader.ID);
-	if (pNode)
-		pNode->SetInMiniMap(0xAAFFFF00);
 	auto pChatList = m_pChatList;
 
 	char szMsg[128]{};
@@ -258,9 +262,6 @@ int TMFieldScene::OnPacketREQParty(MSG_REQParty* pStd)
 		stCnfParty.LeaderID = pStd->Leader.ID;
 		bounded_text::Copy(stCnfParty.LeaderName, pStd->Leader.Name, sizeof(pStd->Leader.Name));
 
-		if (pNode)
-			pNode->m_bParty = 1;
-
 		SendPacket({reinterpret_cast<MSG_STANDARD*>(&stCnfParty)->Type, reinterpret_cast<char*>(&stCnfParty), sizeof(stCnfParty)});
 	}
 
@@ -269,6 +270,54 @@ int TMFieldScene::OnPacketREQParty(MSG_REQParty* pStd)
 	GetSoundAndPlay(33, 0, 0);
 
 	return 1;
+}
+
+void TMFieldScene::ProjectPartyMember(unsigned id, TMHuman* actor, PartyUpdate update)
+{
+	if (!m_pPartyList || !id || (actor && actor->m_dwID != id))
+		return;
+
+	for (int i = 0; i < m_pPartyList->m_nNumItem; ++i)
+	{
+		auto* row = static_cast<SListBoxPartyItem*>(m_pPartyList->m_pItemList[i]);
+		if (!row || row->m_dwCharID != id || row->m_nState == 1)
+			continue;
+
+		const bool self = actor && actor == m_pMyHuman;
+		const bool retiring = actor && !self && (actor->m_cDeleted || actor->m_sDelayDel || actor->m_dwDelayDel ||
+			actor->m_nWillDie == 0 || actor->m_nWillDie == 2);
+		const bool present = actor && !retiring && update != PartyUpdate::Departure;
+		const bool leader = row->m_nState == 2 || row->m_nState == 4;
+		row->m_nState = present ? (leader ? 2 : 0) : (leader ? 4 : 3);
+		const unsigned color = !present ? 0xFF777777 : leader ? 0xFFAAAAFF : 0xFFFFFFFF;
+		if (row->m_GCText.dwColor != color)
+		{
+			row->m_GCText.dwColor = color;
+			if (row->m_GCText.pFont)
+				row->m_GCText.pFont->SetText(row->m_GCText.strString, color, 0);
+		}
+		if (!actor)
+			return;
+
+		actor->m_bParty = present;
+		const bool dead = update == PartyUpdate::Death || actor->m_cDie || actor->m_stScore.CurHP <= 0 ||
+			(!self && (actor->m_nWillDie == 1 || actor->m_nWillDie == 4));
+		auto* bar = row->m_pHpProgress;
+		if (present && update != PartyUpdate::Roster)
+			resource_ui::Project(bar, dead ? 0 : actor->m_stScore.CurHP, actor->m_stScore.MaxHP);
+		if (!self)
+		{
+			if (present && !dead && bar && bar->GetCurrentProgress() > 0 && m_pMiniMapPanel)
+			{
+				actor->SetInMiniMap(0xAAFFFF00);
+				if (actor->m_pInMiniMap)
+					actor->m_pInMiniMap->SetVisible(1);
+			}
+			else
+				SAFE_DELETE(actor->m_pInMiniMap);
+		}
+		return;
+	}
 }
 
 int TMFieldScene::OnPacketAddParty(MSG_AddParty* pStd)
@@ -310,12 +359,9 @@ int TMFieldScene::OnPacketAddParty(MSG_AddParty* pStd)
 
 	pPartyList->AddItem(pPartyItem);
 
-	auto pNode = (TMHuman*)g_pObjectManager->GetHumanByID(pStd->Party.ID);
-	if (pNode)
-	{
-		pNode->m_bParty = 1;
-		pNode->SetInMiniMap(0xAAFFFF00);
-	}
+	auto* actor = m_pMyHuman && m_pMyHuman->m_dwID == pStd->Party.ID ? m_pMyHuman :
+		(g_pObjectManager ? g_pObjectManager->GetHumanByID(pStd->Party.ID) : nullptr);
+	ProjectPartyMember(pStd->Party.ID, actor, PartyUpdate::Roster);
 	// Roster refreshes can arrive repeatedly while the party remains active.
 	// Preserve the visibility chosen by the player instead of reopening the
 	// panel for every MSG_AddParty update.
@@ -386,7 +432,7 @@ int TMFieldScene::OnPacketReqChallange(MSG_STANDARD* pStd)
 	m_pendingChallengeNPC = 0;
 	if (!m_pMessageBox->IsVisible() && IsNpcInInteractionRange(npcID))
 	{
-		m_pMessageBox->SetMessage(g_pMessageStringTable[407], 60, 0);
+		m_pMessageBox->SetMessage(action_message::Text(g_pMessageStringTable, action_message::Key::CityBidHelp), 60, 0);
 		m_pMessageBox->m_npcTarget = npcID;
 		m_pMessageBox->SetVisible(1);
 	}
@@ -428,15 +474,13 @@ int TMFieldScene::Guildmark_Create(stGuildMarkInfo* pMark)
 		}
 		slots[nMarkIndex].nGuild = guildKey;
 		g_guildMarkPending[nMarkIndex] = nullptr;
-		g_guildMarkFailedAt[nMarkIndex].reset();
+		g_guildMarkCheckedAt[nMarkIndex].reset();
 	}
 
 	g_guildMarkUsedAt[nMarkIndex] = now;
 	pMark->nMarkIndex = nMarkIndex;
 	Guildmark_Link(pMark->pGuildMark, nMarkIndex, pMark->sGuildIndex);
-	const auto failedAt = g_guildMarkFailedAt[nMarkIndex];
-	if (!slots[nMarkIndex].HasImage() && !g_guildMarkPending[nMarkIndex] &&
-		(!failedAt || now - *failedAt >= guild_mark_download::RetryMs))
+	if (guild_mark_download::Due(now, g_guildMarkCheckedAt[nMarkIndex], g_guildMarkPending[nMarkIndex] != nullptr))
 	{
 		sprintf_s(pMark->strMarkFileName, "b%02d%02d%04d.bmp",
 			g_pObjectManager->m_nServerGroupIndex, pMark->nGuildChannel, pMark->nGuild);
@@ -506,7 +550,7 @@ int TMFieldScene::Guildmark_DeleteIdleGuildmark(unsigned int now)
 		slot.dwLastRenderTime = 0;
 		g_guildMarkPending[oldestIndex] = nullptr;
 		g_guildMarkRequests.Replace(oldestIndex, nullptr);
-		g_guildMarkFailedAt[oldestIndex].reset();
+		g_guildMarkCheckedAt[oldestIndex].reset();
 		g_guildMarkUsedAt[oldestIndex].reset();
 	}
 	return oldestIndex;

@@ -13,17 +13,18 @@ const (
 )
 
 type NPCDefinitionView struct {
-	Name           string          `json:"name"`
-	DisplayName    string          `json:"displayName"`
-	Channel        uint8           `json:"channel"`
-	Version        uint32          `json:"version"`
-	AppliedVersion uint32          `json:"appliedVersion"`
-	Active         bool            `json:"active"`
-	Overridden     bool            `json:"overridden"`
-	Definition     json.RawMessage `json:"definition"`
-	Source         json.RawMessage `json:"source"`
-	UpdatedBy      string          `json:"updatedBy"`
-	UpdatedAt      *time.Time      `json:"updatedAt,omitempty"`
+	Name               string          `json:"name"`
+	DisplayName        string          `json:"displayName"`
+	Channel            uint8           `json:"channel"`
+	Version            uint32          `json:"version"`
+	AppliedVersion     uint32          `json:"appliedVersion"`
+	ApplicationUnknown bool            `json:"applicationUnknown,omitempty"`
+	Active             bool            `json:"active"`
+	Overridden         bool            `json:"overridden"`
+	Definition         json.RawMessage `json:"definition"`
+	Source             json.RawMessage `json:"source"`
+	UpdatedBy          string          `json:"updatedBy"`
+	UpdatedAt          *time.Time      `json:"updatedAt,omitempty"`
 }
 
 type NPCDefinitionCatalogView struct {
@@ -85,9 +86,11 @@ func (c NPCDefinitionCommand) Validate() error {
 }
 
 type NPCDefinitionResult struct {
-	Code string              `json:"code"`
-	NPC  NPCDefinitionView   `json:"npc"`
-	NPCs []NPCDefinitionView `json:"npcs,omitempty"`
+	InvalidStockSlot int                 `json:"invalidStockSlot,omitempty"`
+	InvalidSlot      int                 `json:"invalidSlot,omitempty"`
+	Code             string              `json:"code"`
+	NPC              NPCDefinitionView   `json:"npc"`
+	NPCs             []NPCDefinitionView `json:"npcs,omitempty"`
 }
 
 type NPCDefinitionSource interface {

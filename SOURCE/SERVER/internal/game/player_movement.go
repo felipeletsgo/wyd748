@@ -194,9 +194,16 @@ func (w *World) applyDuePlayerMovement(p *Player, now time.Time) {
 			w.publishPlayerStop(p)
 			break
 		}
-		if isFinalStep && w.positionOccupiedInGameplaySpace(nextX, nextY, space, nil, p, nil) {
+		// A reserved position can commit between movement steps.
+		tile := criticalTile(nextX, nextY, space)
+		landingOwner := w.criticalTeleportTiles[tile]
+		reservedPosition := w.criticalSummonTiles[tile] != nil || landingOwner != nil && landingOwner != p
+		if reservedPosition || isFinalStep && w.positionOccupiedInGameplaySpace(nextX, nextY, space, nil, p, nil) {
 			stopReason = "destination_occupied"
 			w.publishPlayerStop(p)
+			if reservedPosition && p.Session != nil {
+				p.Session.Send(wire.ActionRouteCorrection(p.ID, p.X, p.Y))
+			}
 			break
 		}
 		p.X, p.Y = nextX, nextY
@@ -218,7 +225,7 @@ func (w *World) applyDuePlayerMovement(p *Player, now time.Time) {
 	w.syncPublicPosition(p)
 	if shop := w.ghostShops[p.BrowsingGhostShopID]; shop == nil ||
 		!inView(p.X, p.Y, shop.X, shop.Y) {
-		p.BrowsingGhostShopID = 0
+		w.endShopBrowse(p, p.BrowsingGhostShopID)
 	}
 	if p.MoveAuthorityStep == len(p.MoveAuthorityRoute) {
 		clearPublishedPlayerMove(p)

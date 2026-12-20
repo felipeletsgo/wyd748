@@ -603,6 +603,53 @@ func TestCriticalGroundDropPreservesOriginalExpiryAfterCommit(t *testing.T) {
 	}
 }
 
+func TestCriticalGroundDropPublicationAtExpiry(t *testing.T) {
+	for _, source := range []struct {
+		name  string
+		place byte
+	}{{"carry", placeInv}, {"cargo", placeStorage}} {
+		for _, boundary := range []struct {
+			name   string
+			offset time.Duration
+		}{{"before", -time.Nanosecond}, {"at", 0}, {"after", time.Nanosecond}} {
+			t.Run(source.name+"/"+boundary.name, func(t *testing.T) {
+				const slot = 5
+				w, p, _, backend, queue, release := criticalDropFixture(t, source.place, slot)
+				w.handle(command{s: p.Session, pkt: criticalDropRequest(source.place, slot)})
+				awaitCriticalWrite(t, backend.entered)
+				g := pendingCriticalDrop(t, w)
+				observer := criticalDropObserver(t, w, p, g)
+				release()
+				awaitReadyCriticalResults(t, queue, 1)
+
+				clock := w.clock.(*fakeClock)
+				clock.Advance(g.Expire.Sub(clock.Now()) + boundary.offset)
+				w.processCriticalCompletions(1)
+				if boundary.offset < 0 {
+					assertAudibleGroundDrop(t, w, p, g)
+					assertAudibleGroundDrop(t, w, observer, g)
+				} else if p.hasVisible(g.ID) || observer.hasVisible(g.ID) {
+					t.Fatal("expired drop entered a player scene")
+				}
+				assertCriticalPickupPacket(t, p, wire.CNFDropItem(uint32(source.place), slot, 17, g.X, g.Y))
+				assertCriticalPickupPacket(t, p, wire.SendItem(p.ID, source.place, slot, model.Item{}))
+				if *playerSlotOf(p, source.place, slot) != (model.Item{}) || g.criticalDrop != 0 {
+					t.Fatal("committed drop did not settle its source")
+				}
+				if boundary.offset >= 0 {
+					w.expireGroundItems(w.now())
+					if w.groundItems[g.ID] != nil {
+						t.Fatal("expired drop retained its ground cell")
+					}
+				}
+				if p.Session.QueuedPacketsForTest() != 0 || observer.Session.QueuedPacketsForTest() != 0 {
+					t.Fatal("drop sent an unexpected creation, sound, removal or duplicate confirmation")
+				}
+			})
+		}
+	}
+}
+
 // Native FUN_0046247E sends the character's own cell at GridX@24/GridY@26; the
 // item lands exactly there, never on a random neighbor.
 func TestPlayerDropLandsOnTheReportedCharacterCell(t *testing.T) {

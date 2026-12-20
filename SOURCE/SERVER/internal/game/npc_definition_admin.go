@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"wydgo/internal/control"
+	"wydgo/internal/data"
 	"wydgo/internal/npccontent"
 	"wydgo/internal/store"
 )
@@ -46,24 +47,32 @@ func (w *World) NPCDefinitions(ctx context.Context, channel uint8) (control.NPCD
 		}
 		views = append(views, npcDefinitionView(entry))
 	}
+	versions, err := w.npcActorVersions(ctx, channel, target)
+	if err != nil || versions == nil {
+		return unavailable, err
+	}
+	for i := range views {
+		views[i].AppliedVersion, views[i].Active = versions[views[i].Name]
+	}
+	return control.NPCDefinitionCatalogView{Version: 1, Available: true, Channel: channel, NPCs: views}, nil
+}
+
+func (w *World) npcActorVersions(ctx context.Context, channel uint8, target *World) (map[string]uint32, error) {
 	var versions map[string]uint32
 	if target == nil {
 		if !w.requestNPCDefinition(ctx, channel, outboxNPCCatalog, nil, &versions) {
-			return unavailable, ctx.Err()
+			return nil, ctx.Err()
 		}
 	} else {
 		snapshot := make(chan map[string]uint32, 1)
 		if err := target.submitStaff(ctx, "staff.npc-definitions.catalog", func() {
 			snapshot <- target.npcDefinitionVersions()
 		}); err != nil {
-			return unavailable, err
+			return nil, err
 		}
 		versions = <-snapshot
 	}
-	for i := range views {
-		views[i].AppliedVersion, views[i].Active = versions[views[i].Name]
-	}
-	return control.NPCDefinitionCatalogView{Version: 1, Available: true, Channel: channel, NPCs: views}, nil
+	return versions, nil
 }
 
 func (w *World) npcDefinitionTarget(channel uint8) (*World, store.NPCDefinitionStore) {
@@ -125,6 +134,10 @@ func (w *World) validateNPCDefinition(cmd control.NPCDefinitionCommand, expected
 		raw = baselineRaw
 	}
 	validated, err := npccontent.ValidateEditable(raw, baseline, w.items)
+	switch err.(type) {
+	case npccontent.SkillSlotError, data.NPCStockError:
+		return store.NPCDefinitionUpdate{}, "invalid_definition", err
+	}
 	if err != nil {
 		return store.NPCDefinitionUpdate{}, "invalid_definition", nil
 	}
@@ -176,6 +189,12 @@ func (w *World) SaveNPCDefinition(ctx context.Context, actor string, cmd control
 		} else {
 			change, code, err = w.prepareRemoteNPCDefinition(ctx, cmd, requested)
 		}
+		if stock, ok := err.(data.NPCStockError); ok {
+			return control.NPCDefinitionResult{Code: "invalid_definition", InvalidStockSlot: stock.Slot}, nil
+		}
+		if slot, ok := err.(npccontent.SkillSlotError); ok {
+			return control.NPCDefinitionResult{Code: "invalid_definition", InvalidSlot: int(slot)}, nil
+		}
 		if err != nil || code != "" {
 			return control.NPCDefinitionResult{Code: code}, err
 		}
@@ -210,6 +229,12 @@ func (w *World) SaveNPCDefinition(ctx context.Context, actor string, cmd control
 				return control.NPCDefinitionResult{}, loadErr
 			}
 			view := npcDefinitionView(entry)
+			versions, snapshotErr := w.npcActorVersions(ctx, requested.Channel, worlds[requested.Channel])
+			version, observed := versions[entry.Name]
+			view.ApplicationUnknown = snapshotErr != nil || !observed
+			if !view.ApplicationUnknown {
+				view.AppliedVersion = version
+			}
 			if view.Channel == cmd.Channel {
 				result.NPC = view
 			}

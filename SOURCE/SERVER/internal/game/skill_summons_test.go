@@ -1,6 +1,7 @@
 package game
 
 import (
+	"bytes"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -31,6 +32,9 @@ func TestGroupExitPublishesHatchlingsAfterPlayerWarps(t *testing.T) {
 					w.ox.members[p] = oxMember{session: p.Session, char: p.Char, uid: p.Char.UID, slot: p.CharSlot}
 				}
 			} else {
+				stage := &inst.Config.Stages[0]
+				stage.X, stage.Y = 1366, 1500
+				stage.SpawnX, stage.SpawnY = stage.X, stage.Y
 				w.itemInstances[inst.RuntimeID] = inst
 				w.rebuildPlayerInstanceIndex()
 			}
@@ -195,6 +199,9 @@ func TestBMSummonRecastReplacesOnlyMissingLearnedTypes(t *testing.T) {
 	owner, _ := networkedTestPlayer(1, "Owner", 2100, 2100)
 	observer, _ := networkedTestPlayer(2, "Observer", 2101, 2100)
 	w := worldWithNetworkedPlayers(owner, observer)
+	if !w.showPlayerTo(observer, owner) {
+		t.Fatal("fixture did not publish the owner before its summons")
+	}
 	owner.Char.Class, owner.Char.LearnedSkill = 2, 1<<8|1<<12|1<<15
 	skill := model.SkillDef{Index: 60, InstanceValue: 5}
 	if !w.castSummon(owner, skill, 100) || len(w.summons) != 3 {
@@ -386,17 +393,19 @@ func testGravediggerTeleportFollowers(t *testing.T, settlement string, mountInde
 	owner.Char.Class, owner.Char.Score.Level = 2, 53
 	owner.Char.LearnedSkill = 1 << 8
 	owner.Char.Inv[0] = model.Item{Index: 4038}
-	if !w.castSummon(owner, model.SkillDef{Index: 56, InstanceValue: 1}, 100) {
-		t.Fatal("could not summon the condor")
-	}
 	mount := model.Item{Index: mountIndex}
 	mount.SetMountHP(81)
 	owner.Char.Equip[mountSlot] = mount
+	if !w.showPlayerTo(oldViewer, owner) {
+		t.Fatal("fixture did not publish the owner to the origin observer")
+	}
+	if !w.castSummon(owner, model.SkillDef{Index: 56, InstanceValue: 1}, 100) {
+		t.Fatal("could not summon the condor")
+	}
 	w.syncCriaPet(owner)
 	if len(w.summons) != followerCount {
 		t.Fatalf("got %d follower actors, want %d", len(w.summons), followerCount)
 	}
-	w.showPlayerTo(oldViewer, owner)
 	type followerState struct {
 		actor *Mob
 		x, y  uint16
@@ -465,13 +474,25 @@ func testGravediggerTeleportFollowers(t *testing.T, settlement string, mountInde
 		}
 		if settlement == "rejected" {
 			assertOrigin()
+			corrections := 0
+			want := wire.ActionRouteCorrection(owner.ID, originX, originY)
 			for _, viewer := range []*Player{owner, oldViewer, newViewer} {
 				for _, packet := range readPvPTestPackets(t, viewer) {
-					switch wire.ParseHeader(packet).Type {
-					case wire.OpAction, wire.OpCreateMob, wire.OpRemoveMob:
+					header := wire.ParseHeader(packet)
+					switch header.Type {
+					case wire.OpAction:
+						if viewer != owner || header.ID != owner.ID || !bytes.Equal(packet[12:], want[12:]) {
+							t.Fatalf("rejected quest sent action %#x instead of an origin correction to %s",
+								binary.LittleEndian.Uint32(packet[20:24]), viewer.Char.Name)
+						}
+						corrections++
+					case wire.OpCreateMob, wire.OpRemoveMob:
 						t.Fatalf("rejected quest sent a scene update to %s", viewer.Char.Name)
 					}
 				}
+			}
+			if corrections != 1 {
+				t.Fatalf("rejected quest sent %d origin corrections, want 1", corrections)
 			}
 			return
 		}
@@ -547,6 +568,9 @@ func TestInstanceTeleportBringsHatchlingIntoMemberView(t *testing.T) {
 	member, _ := networkedTestPlayer(2, "Member", 2178, 2200)
 	outsider, _ := networkedTestPlayer(3, "Outsider", 2202, 2200)
 	w := worldWithNetworkedPlayers(owner, member, outsider)
+	if !w.showPlayerTo(outsider, owner) {
+		t.Fatal("fixture did not publish the owner in the public world")
+	}
 	owner.Char.Equip[mountSlot] = model.Item{Index: 2330}
 	owner.Char.Equip[mountSlot].SetMountHP(100)
 	w.syncCriaPet(owner)
@@ -638,6 +662,9 @@ func TestRecallMovesHatchlingWithOwnerOutOfPrivateRoom(t *testing.T) {
 	inst.MemberIDs = append(inst.MemberIDs, roomViewer.ID)
 	w.itemInstances = map[string]*ItemInstance{inst.RuntimeID: inst}
 	w.rebuildPlayerInstanceIndex()
+	if !w.showPlayerTo(roomViewer, owner) {
+		t.Fatal("fixture did not publish the owner inside the room")
+	}
 	owner.Char.Equip[mountSlot] = model.Item{Index: 2330}
 	owner.Char.Equip[mountSlot].SetMountHP(81)
 	w.syncCriaPet(owner)

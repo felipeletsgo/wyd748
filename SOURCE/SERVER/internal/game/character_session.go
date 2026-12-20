@@ -20,6 +20,11 @@ func (w *World) removePlayerFromWorld(p *Player, reason string) {
 		return
 	}
 	w.detachPlayerFromItemInstances(p.ID, w.now())
+	if d := w.waitingChallenge; d != nil {
+		if _, seated := d.seats[p]; seated {
+			w.waitingChallenge = nil
+		}
+	}
 	w.leavePlayerChallenge(p, false)
 	delete(w.noatumSeals, p)
 	delete(w.noatumEvictions, p)
@@ -49,7 +54,7 @@ func (w *World) removePlayerFromWorld(p *Player, reason string) {
 				other.clearPlayerChallenge()
 			}
 			if other.hasVisible(p.ID) {
-				other.Session.Send(wire.RemoveMob(p.ID, 0))
+				other.Session.SendTransition(wire.RemoveMob(p.ID, 0))
 				other.hide(p.ID)
 			}
 		}
@@ -103,17 +108,21 @@ func resetCharacterRuntime(p *Player) {
 	p.AirMoveStartedAt = time.Time{}
 	p.AirMoveSourceX, p.AirMoveSourceY = 0, 0
 	p.Visible = nil
+	p.sceneRepairs = nil
+	p.sceneIncomplete, p.sceneFollowups = false, 0
+	p.groundSceneSpace = ""
 	// The next EnterWorld sends the current weather again.
 	p.SentWeather = 0
 	p.PremiumNPC, p.PremiumVersion = 0, 0
 
 	// Open NPC/window context.
 	p.ShopNPC = 0
+	p.shopGeneration, p.shopQuote, p.sealSelection = 0, nil, sealSelection{}
 	p.ShopTax = 0
 	p.CraftNPC = 0
 	p.CargoNPC = 0
 	clearCityWarContext(p)
-	p.BrowsingGhostShopID = 0
+	p.BrowsingGhostShopID, p.browseSerial = 0, 0
 	p.GhostShop = nil
 	p.Trade = nil
 
@@ -328,22 +337,39 @@ func (w *World) onCharacterDeleteVerified(s *net.Session, p *Player, request *ch
 		s.Send(wire.MessagePanel(w.msg("_WG_Leave_Guild_Before_Deleting")))
 		return
 	}
+	retirement, err := w.planHellGateClaimRetirement(previous.UID)
+	if err != nil {
+		log.Printf("[#%d] character deletion %q Hell Gate retirement deferred: %v", s.ID, name, err)
+		s.Send(wire.MessagePanel(w.msg("_WG_Deletion_Could_Not_Saved")))
+		return
+	}
+	releasesName := !accountUsesNameExcludingSlot(p.Account, slot, previous.Name)
 	if w.criticalWrites != nil {
+		var nameClaim *criticalNameClaim
+		if releasesName {
+			claim, claimed := w.claimCharacterName(previous.Name)
+			if !claimed {
+				s.Send(wire.MessagePanel(w.msg("_WG_Deletion_Could_Not_Saved")))
+				return
+			}
+			nameClaim = &criticalNameClaim{claim: claim, release: true}
+		}
 		images := criticalPreimages(p)
 		p.Account.Chars[slot] = model.Char{}
-		options := criticalLiveMutationOptions{reject: func() {
-			if !s.IsClosed() {
-				s.Send(wire.MessagePanel(w.msg("_WG_Deletion_Could_Not_Saved")))
-			}
-		}}
+		options := criticalLiveMutationOptions{
+			instances: retirement,
+			nameClaim: nameClaim,
+			reject: func() {
+				if !s.IsClosed() {
+					s.Send(wire.MessagePanel(w.msg("_WG_Deletion_Could_Not_Saved")))
+				}
+			},
+		}
 		if previous.UID != "" {
 			// Delete the sidecar in the same transaction as the cleared slot.
 			options.character = &criticalCharacterState{uid: previous.UID}
 		}
 		err := w.queueCriticalLiveMutation("character deletion", images, func() {
-			if w.charNames != nil && !accountUsesName(p.Account, previous.Name) {
-				delete(w.charNames, strings.ToLower(previous.Name))
-			}
 			if !s.IsClosed() {
 				s.Send(selectionUpdatePacket(s, wire.OpCNFDeleteCharacter, uint16(s.ID), p))
 			}
@@ -356,25 +382,34 @@ func (w *World) onCharacterDeleteVerified(s *net.Session, p *Player, request *ch
 		return
 	}
 	p.Account.Chars[slot] = model.Char{}
-	if err := w.saveAccount(p.Account); err != nil {
-		p.Account.Chars[slot] = previous
-		log.Printf("[#%d] failed to delete character %q: %v", s.ID, name, err)
-		s.Send(wire.MessagePanel(w.msg("_WG_Deletion_Could_Not_Saved")))
-		return
-	}
-	// PostgreSQL removes this through ON DELETE CASCADE; the JSON adapter needs
-	// explicit cleanup. Failure here cannot undo the committed deletion: the
-	// sidecar is derived and another character will never reuse the UID.
-	if stateStore, ok := w.store.(charStateStore); ok && previous.UID != "" {
-		if err := stateStore.SaveCharState(previous.UID, nil); err != nil {
-			log.Printf("[#%d] failed to clear deleted character %q charstate: %v",
-				s.ID, name, err)
+	if retirement != nil {
+		if err := w.commitSyncCharacterDeletionWithInstances(p.Account, previous.UID, retirement); err != nil {
+			p.Account.Chars[slot] = previous
+			log.Printf("[#%d] failed to delete character %q and Hell Gate claims: %v", s.ID, name, err)
+			s.Send(wire.MessagePanel(w.msg("_WG_Deletion_Could_Not_Saved")))
+			return
+		}
+	} else {
+		if err := w.saveAccount(p.Account); err != nil {
+			p.Account.Chars[slot] = previous
+			log.Printf("[#%d] failed to delete character %q: %v", s.ID, name, err)
+			s.Send(wire.MessagePanel(w.msg("_WG_Deletion_Could_Not_Saved")))
+			return
+		}
+		// PostgreSQL removes this through ON DELETE CASCADE; the JSON adapter needs
+		// explicit cleanup. Failure here cannot undo the committed deletion: the
+		// sidecar is derived and another character will never reuse the UID.
+		if stateStore, ok := w.store.(charStateStore); ok && previous.UID != "" {
+			if err := stateStore.SaveCharState(previous.UID, nil); err != nil {
+				log.Printf("[#%d] failed to clear deleted character %q charstate: %v",
+					s.ID, name, err)
+			}
 		}
 	}
 	// Release the name only when no character still uses it. The slot was
 	// cleared above, so accountUsesName sees only the remaining characters.
-	if w.charNames != nil && !accountUsesName(p.Account, previous.Name) {
-		delete(w.charNames, strings.ToLower(previous.Name))
+	if !w.transactionalCharacterNames() && w.charNames != nil && !accountUsesName(p.Account, previous.Name) {
+		delete(w.charNames, normalizeCharacterNameKey(previous.Name))
 	}
 	// Deletion replaces all four selection slots because source and stock
 	// clients keep different STRUCT_SELCHAR sizes.
@@ -391,11 +426,15 @@ func (w *World) onCharacterDeleteVerified(s *net.Session, p *Player, request *ch
 // Without this check, deleting either twin would release the shared name
 // while the other remained, allowing another account to violate uniqueness.
 func accountUsesName(acc *model.Account, name string) bool {
+	return accountUsesNameExcludingSlot(acc, -1, name)
+}
+
+func accountUsesNameExcludingSlot(acc *model.Account, excludedSlot int, name string) bool {
 	if acc == nil || name == "" {
 		return false
 	}
 	for i := range acc.Chars {
-		if strings.EqualFold(acc.Chars[i].Name, name) {
+		if i != excludedSlot && strings.EqualFold(acc.Chars[i].Name, name) {
 			return true
 		}
 	}
@@ -415,25 +454,18 @@ func (w *World) onREQMobByID(s *net.Session, pkt []byte) {
 	}
 	if m := w.mobByID(id); m != nil && w.mobVisibleToPlayer(p, m) &&
 		inView(p.X, p.Y, m.X, m.Y) {
-		wasVisible := p.hasVisible(id)
+		p.requestSceneRepair(id)
 		w.showMob(p, m)
-		if wasVisible { // Recover an entity lost from the client's local scene.
-			ancient := m.Def.Equip.AncientCodes()
-			p.Session.Send(wire.CreateMobVisual(m.ID, m.Def.VisibleName(), m.X, m.Y,
-				m.Def.Mesh(), ancient[:], mobPublicExtendedAt(m, w.now()), m.Affects[:], 0))
-		}
 		return
 	}
 	if target := w.playerByID(id); target != nil && target.InWorld && target.Char != nil &&
 		w.playersShareGameplaySpace(p, target) && inView(p.X, p.Y, target.X, target.Y) {
-		if p.hasVisible(id) {
-			sendPlayerEnterView(p, target)
-		} else {
-			w.showPlayerTo(p, target)
-		}
+		p.requestSceneRepair(id)
+		w.showPlayerTo(p, target)
 		return
 	}
 	if shop := w.ghostShops[id]; shop != nil && inView(p.X, p.Y, shop.X, shop.Y) {
+		p.requestSceneRepair(id)
 		w.publishGhostShop(p, shop, true)
 	}
 }

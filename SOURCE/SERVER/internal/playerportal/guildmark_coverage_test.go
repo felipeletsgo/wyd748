@@ -39,6 +39,16 @@ func (b guildMarkBackend) PublicGuilds(ctx context.Context) (PublicGuildSnapshot
 	return b.memoryBackend.PublicGuilds(ctx)
 }
 
+func (b guildMarkBackend) MarkGuilds(ctx context.Context, id uint16) (PublicGuildSnapshot, error) {
+	if b.guildErr {
+		return PublicGuildSnapshot{}, errors.New("guild unavailable")
+	}
+	return b.memoryBackend.MarkGuilds(ctx, id)
+}
+
+func fixtureMarkTarget() string { return markTarget(publicGuildFixture().Guilds[0]) }
+func deleteFixtureMark() string { return `{"target":"` + fixtureMarkTarget() + `"}` }
+
 func guildMarkTestSession(t *testing.T, h *Handler, b *memoryBackend, dir string) (*http.Cookie, session) {
 	t.Helper()
 	h.cfg.GuildMarkDir = dir
@@ -51,7 +61,7 @@ func guildMarkTestSession(t *testing.T, h *Handler, b *memoryBackend, dir string
 }
 
 func guildMarkUpload(raw []byte) string {
-	return `{"image":"` + base64.StdEncoding.EncodeToString(raw) + `"}`
+	return `{"target":"` + fixtureMarkTarget() + `","image":"` + base64.StdEncoding.EncodeToString(raw) + `"}`
 }
 
 func TestGuildMarkLeadershipFailureAndEmptyMembershipResponses(t *testing.T) {
@@ -150,10 +160,10 @@ func TestGuildMarkUploadHandlesAuthorizationValidationStorageAndRateLimit(t *tes
 				}
 				h.cfg.Backend = guildMarkBackend{memoryBackend: b, profileErr: test.profileErr, guildErr: test.guildErr}
 				w := request(h, "POST", "/api/player/v1/guild/mark", guildMarkUpload(native), cookie, auth.CSRF)
-				if w.Code != http.StatusServiceUnavailable && w.Code != http.StatusNotFound {
+				if w.Code != http.StatusServiceUnavailable && w.Code != http.StatusConflict {
 					t.Fatalf("upload status=%d body=%s", w.Code, w.Body.String())
 				}
-				if test.noGuild && w.Code != http.StatusNotFound || !test.noGuild && w.Code != http.StatusServiceUnavailable {
+				if test.noGuild && w.Code != http.StatusConflict || !test.noGuild && w.Code != http.StatusServiceUnavailable {
 					t.Fatalf("upload status=%d does not match membership result", w.Code)
 				}
 			})
@@ -173,7 +183,7 @@ func TestGuildMarkDeleteAcceptsMissingFilesAndReportsFailures(t *testing.T) {
 	t.Run("disabled", func(t *testing.T) {
 		h, b := testHandler(t)
 		cookie, auth := guildMarkTestSession(t, h, b, "")
-		if w := request(h, "POST", "/api/player/v1/guild/mark/delete", `{}`, cookie, auth.CSRF); w.Code != http.StatusServiceUnavailable {
+		if w := request(h, "POST", "/api/player/v1/guild/mark/delete", deleteFixtureMark(), cookie, auth.CSRF); w.Code != http.StatusServiceUnavailable {
 			t.Fatalf("disabled delete status=%d body=%s", w.Code, w.Body.String())
 		}
 	})
@@ -181,7 +191,7 @@ func TestGuildMarkDeleteAcceptsMissingFilesAndReportsFailures(t *testing.T) {
 	t.Run("missing mark is idempotent", func(t *testing.T) {
 		h, b := testHandler(t)
 		cookie, auth := guildMarkTestSession(t, h, b, t.TempDir())
-		if w := request(h, "POST", "/api/player/v1/guild/mark/delete", `{}`, cookie, auth.CSRF); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"mark":null`) {
+		if w := request(h, "POST", "/api/player/v1/guild/mark/delete", deleteFixtureMark(), cookie, auth.CSRF); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"mark":null`) {
 			t.Fatalf("missing mark delete status=%d body=%s", w.Code, w.Body.String())
 		}
 	})
@@ -189,15 +199,15 @@ func TestGuildMarkDeleteAcceptsMissingFilesAndReportsFailures(t *testing.T) {
 	t.Run("filesystem failure", func(t *testing.T) {
 		h, b := testHandler(t)
 		dir := t.TempDir()
-		markDir := filepath.Join(dir, "0001.bmp")
-		if err := os.Mkdir(markDir, 0o700); err != nil {
+		markDir := filepath.Join(dir, fixtureMarkTarget(), "0001.bmp")
+		if err := os.MkdirAll(markDir, 0o700); err != nil {
 			t.Fatal(err)
 		}
 		if err := os.WriteFile(filepath.Join(markDir, "keep.txt"), []byte("keep"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		cookie, auth := guildMarkTestSession(t, h, b, dir)
-		if w := request(h, "POST", "/api/player/v1/guild/mark/delete", `{}`, cookie, auth.CSRF); w.Code != http.StatusServiceUnavailable {
+		if w := request(h, "POST", "/api/player/v1/guild/mark/delete", deleteFixtureMark(), cookie, auth.CSRF); w.Code != http.StatusServiceUnavailable {
 			t.Fatalf("failed delete status=%d body=%s", w.Code, w.Body.String())
 		}
 	})
@@ -206,7 +216,7 @@ func TestGuildMarkDeleteAcceptsMissingFilesAndReportsFailures(t *testing.T) {
 		h, b := testHandler(t)
 		guildMarkTestSession(t, h, b, t.TempDir())
 		cookie, auth := authenticatedSession(t, h, "Player")
-		if w := request(h, "POST", "/api/player/v1/guild/mark/delete", `{}`, cookie, auth.CSRF); w.Code != http.StatusForbidden {
+		if w := request(h, "POST", "/api/player/v1/guild/mark/delete", deleteFixtureMark(), cookie, auth.CSRF); w.Code != http.StatusForbidden {
 			t.Fatalf("member delete status=%d body=%s", w.Code, w.Body.String())
 		}
 	})
@@ -215,7 +225,7 @@ func TestGuildMarkDeleteAcceptsMissingFilesAndReportsFailures(t *testing.T) {
 		h, b := testHandler(t)
 		cookie, auth := guildMarkTestSession(t, h, b, t.TempDir())
 		h.cfg.Backend = guildMarkBackend{memoryBackend: b, guildErr: true}
-		if w := request(h, "POST", "/api/player/v1/guild/mark/delete", `{}`, cookie, auth.CSRF); w.Code != http.StatusServiceUnavailable {
+		if w := request(h, "POST", "/api/player/v1/guild/mark/delete", deleteFixtureMark(), cookie, auth.CSRF); w.Code != http.StatusServiceUnavailable {
 			t.Fatalf("unavailable guild delete status=%d body=%s", w.Code, w.Body.String())
 		}
 	})

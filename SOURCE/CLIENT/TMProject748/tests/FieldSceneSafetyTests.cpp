@@ -226,6 +226,23 @@ int RunFieldSceneSafetyTests(int& checks)
         create_mob_view::Citizen(create, kCreateMobTradeServerOffset, MSG_CreateMobTrade_Opcode) == 0,
         "A06-02 trade spawn reads citizenship after the shop title and rejects a short frame");
 
+    // Alternating halfway across a field must not evict the opposite neighbor.
+    int resident = 0, requests = 0;
+    const auto prefetch = [&](float coordinate) {
+        const int side = coordinate < 64 ? -1 : 1;
+        const auto need = ground_side::Demand(side < 0 ? coordinate : 128 - coordinate,
+            resident == side, true, resident == -side);
+        if (ground_neighbor::ShouldAttach(need, {})) {
+            resident = side;
+            ++requests;
+        }
+    };
+    for (int frame = 0; frame < 120; ++frame)
+        prefetch(frame % 2 ? 64.5f : 63.5f);
+    prefetch(66.0f);
+    check(requests == 1 && resident == -1, "Midpoint jitter keeps the first field through the margin");
+    prefetch(66.5f);
+    check(requests == 2 && resident == 1, "Direct traversal replaces the opposite field once");
     const auto disabled = ground_side::Demand(0.0f, false, false);
     const auto enabled = ground_side::Demand(1.0f, false, true);
     check(!disabled.Near() && ground_neighbor::ShouldAttach(enabled, disabled),
@@ -483,9 +500,8 @@ int RunFieldSceneSafetyTests(int& checks)
         "A02-08 opening a portal countdown cannot consume an inventory item");
     const auto world = Source("SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneWorld.cpp");
     const auto portalList = source_contract::Method(world, "void TMFieldScene::SetVisiblePotal(int bShow, int nPos)");
-    const auto listLoad = portalList.find("LoadMsgText2(");
-    check(listLoad != std::string::npos && portalList.find("LoadMsgText2(", listLoad + 1) == std::string::npos &&
-        source_contract::Before(portalList, "if (bShow)", "LoadMsgText2(m_pPotalList, \"UI\\\\PotalPos.txt\", 10 * nPos, 10 * (nPos + 1) - 1);") &&
+    check(source_contract::Before(portalList, "travel_selection::Reset", "!LoadPortalPage(m_pPotalList, nPos)") &&
+        source_contract::Before(portalList, "pPotalPanel->SetVisible(0)", "pPotalPanel->SetVisible(bShow)") &&
         source_contract::Before(portalList, "nPos >= 0 && nPos <= 5 ? 310 + nPos : 310", "g_pMessageStringTable[titleRow]"),
         "portal selection loads one ten-row page and keeps the caption fallback");
     const auto delayedUse = source_contract::Method(scene, "int TMFieldScene::TimeDelay(unsigned int dwServerTime)");

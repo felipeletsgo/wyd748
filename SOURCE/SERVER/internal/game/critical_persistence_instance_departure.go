@@ -81,7 +81,7 @@ func (w *World) prepareCriticalInstanceDeparture(p *Player) (*criticalInstanceDe
 	// The queue refuses a write whose runtime is reserved (W8); only a
 	// whole-aggregate write blocks every departure here.
 	if w.criticalInstanceWholeReserved() {
-		return nil, errCriticalPersistenceBusy
+		return nil, instanceConflict.busy()
 	}
 	return w.planCriticalInstanceDeparture(p.ID, false), nil
 }

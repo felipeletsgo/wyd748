@@ -9,6 +9,7 @@
 #include "TMHuman.h"
 #include "HumanAnglePolicy.h"
 #include "CMesh.h"
+#include "TMMesh.h"
 #include "TMLog.h"
 #include "../../application/SkinFrameValidation.h"
 
@@ -127,6 +128,7 @@ TMHuman* TMSkinMesh::HumanOwner() const
 
 HRESULT TMSkinMesh::RestoreDeviceObjects()
 {
+	m_partExtent = 0.0f;
 	m_bMeshGenerated = 0;
 	// Every restore pairs legacy costume parts from the first cycle position.
 	m_Cos = 1;
@@ -439,7 +441,10 @@ HRESULT TMSkinMesh::RestoreDeviceObjects()
 				CFrame* parent = m_pRoot->FindFrame(tmpMesh->m_dwID);
 
 				if (parent)
+				{
+					m_partExtent = (std::max)(m_partExtent, tmpMesh->m_pMesh->m_fRadius);
 					parent->AttachMesh(tmpMesh);
+				}
 				else
 				{
 					LOG_WRITELOG("Can't Find Parent Node in ID : %d, MshName : %s\r\n", tmpMesh->m_dwID, szName);

@@ -1,6 +1,7 @@
 package model
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"time"
@@ -174,18 +175,26 @@ func (g *Guild) AddFame(amount uint32) error {
 	return nil
 }
 
+var (
+	ErrCityBidClosed = errors.New("city registration is closed or invalid")
+	ErrCityBidOwn    = errors.New("a guild cannot challenge its own city")
+	ErrCityBidLegacy = errors.New("legacy applications must be migrated before bidding")
+	ErrCityBidLower  = errors.New("a bid cannot be reduced")
+	ErrCityBidFame   = errors.New("not enough guild fame for this bid increase")
+)
+
 // Register spends only the increase in a guild's cumulative city bid. There is
 // no entry fee or threshold. Equal totals retain the incumbent challenger.
 func (s *CityWarState) Register(g *Guild, city int, bid uint32) error {
 	if s.Phase != "registration" || g == nil || city < 0 || city >= len(s.Territories) {
-		return fmt.Errorf("city registration is closed or invalid")
+		return ErrCityBidClosed
 	}
 	t := &s.Territories[city]
 	if g.ID == 0 || t.Owner == g.ID {
-		return fmt.Errorf("a guild cannot challenge its own city")
+		return ErrCityBidOwn
 	}
 	if !s.FameBids && len(s.Entries) != 0 {
-		return fmt.Errorf("legacy applications must be migrated before bidding")
+		return ErrCityBidLegacy
 	}
 	index, previous := -1, uint32(0)
 	for i, entry := range s.Entries {
@@ -195,10 +204,10 @@ func (s *CityWarState) Register(g *Guild, city int, bid uint32) error {
 		}
 	}
 	if bid < previous {
-		return fmt.Errorf("a bid cannot be reduced")
+		return ErrCityBidLower
 	}
 	if bid-previous > g.Fame {
-		return fmt.Errorf("not enough guild fame for this bid increase")
+		return ErrCityBidFame
 	}
 	if index >= 0 && bid == previous {
 		return nil

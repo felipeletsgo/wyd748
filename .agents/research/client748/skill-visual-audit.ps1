@@ -2,9 +2,12 @@ param([string]$Root = (Resolve-Path "$PSScriptRoot/../../..").Path,
       [string]$OutputPath)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
-$runtime = Join-Path $Root 'tmproject/client748'
-$combat = Get-Content (Join-Path $Root 'tmproject/TMProject748/internal/game/entities/TMHumanCombat.cpp') -Raw
-$effects = Get-Content (Join-Path $Root 'tmproject/TMProject748/internal/game/entities/TMHumanEffects.cpp') -Raw
+$layout = Get-Content -Raw -LiteralPath "$PSScriptRoot/../repository-layout.json" | ConvertFrom-Json
+$client = Join-Path $Root $layout.client
+$server = Join-Path $Root $layout.server
+$runtime = Join-Path $client 'client748'
+$combat = Get-Content (Join-Path $client 'TMProject748/internal/game/entities/TMHumanCombat.cpp') -Raw
+$effects = Get-Content (Join-Path $client 'TMProject748/internal/game/entities/TMHumanEffects.cpp') -Raw
 $failures = [Collections.Generic.List[string]]::new()
 function Check([bool]$condition, [string]$message) {
     if (!$condition) { $failures.Add($message) }
@@ -15,9 +18,9 @@ Check (!$combat.Contains('Act1[i + m_cMount ?') -and !$combat.Contains('Act2[i +
 foreach ($act in 'Act1','Act2') {
     Check ($combat.Contains("$act[i + (m_cMount == 1 ? 3 : 0)]")) "Missing native ground $act indexing"
 }
-$eventStart = $effects.IndexOf('if (m_stEffectEvent.dwTime &&')
+$eventStart = $effects.IndexOf('void TMHuman::PlayEffectEvent(')
 if ($eventStart -lt 0) { throw 'Deferred effect event is missing from TMHumanEffects.cpp.' }
-$eventEnd = $effects.IndexOf('memset(&m_stEffectEvent', $eventStart)
+$eventEnd = $effects.IndexOf('m_stEffectEvent = {};', $eventStart)
 if ($eventEnd -le $eventStart) { throw 'Deferred effect event reset is missing or misplaced.' }
 $event = $effects.Substring($eventStart, $eventEnd - $eventStart)
 Check (!$event.Contains('m_stEffectEvent.sEffectIndex = 0')) 'Ground cast ID is erased'
@@ -52,9 +55,9 @@ Check (!$branches[2].Contains('pTarget->')) 'Resistance cast requires overlappin
 Check ($branches[3].Contains('pTarget && m_stEffectEvent.pTarget->m_pRescue') -and $branches[3].Contains('m_pRescue->StartVisible(dwServerTime)') -and $branches[3].Contains('GetSoundAndPlay(158') -and !$branches[3].Contains('new TMSkillHaste')) 'Rescue must activate the target shield with sound 158'
 Check ($branches[22].Contains('vecDest.x, vecDest.y + 1.0f, vecDest.z')) 'Bash destination swaps height and map Z'
 Check ($branches[42].Contains('vecStart.x, vecStart.y - 1.0f, vecStart.z')) 'Portal destination swaps height and map Z'
-$bash = Get-Content (Join-Path $Root 'tmproject/TMProject748/internal/render/effects/skills/TMSkillBash.cpp') -Raw
+$bash = Get-Content (Join-Path $client 'TMProject748/internal/render/effects/skills/TMSkillBash.cpp') -Raw
 Check ($bash -match 'm_vecPosition.x,\s+m_vecPosition.y,\s+[^\r\n]+m_vecPosition.z') 'Bash particles swap height and map Z'
-$shield = Get-Content (Join-Path $Root 'tmproject/TMProject748/internal/render/effects/skills/TMSkillMagicShield.cpp') -Raw
+$shield = Get-Content (Join-Path $client 'TMProject748/internal/render/effects/skills/TMSkillMagicShield.cpp') -Raw
 $shieldConstructor = $shield.Substring(0, $shield.IndexOf('TMSkillMagicShield::~TMSkillMagicShield'))
 Check ($shieldConstructor.Contains('m_pOwner->m_vecPosition.x, m_pOwner->m_fHeight, m_pOwner->m_vecPosition.y')) 'Shield origin does not follow its owner'
 
@@ -113,7 +116,7 @@ foreach ($line in Get-Content (Join-Path $runtime 'AniSound4.txt')) {
 $binary = [IO.File]::ReadAllBytes((Join-Path $runtime 'SkillData.bin'))
 Check ($binary.Length -eq 104*96) 'Unexpected SkillData.bin record count/size'
 for ($i=0;$i -lt $binary.Length;$i++) {$binary[$i]=$binary[$i] -bxor 0x5a}
-$csv = @(Get-Content (Join-Path $runtime 'SkillData.csv'))
+$csv = @(Get-Content (Join-Path $server 'data/catalog/SkillData.csv'))
 Check ($csv.Count -eq 104) 'Unexpected SkillData.csv row count'
 $report = [Collections.Generic.List[object]]::new(); $projections=0
 for ($id=0;$id -lt 104;$id++) {

@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "Basedef.h"
 #include "BaseChecksum.h"
+#include "RequiredLocale.h"
 
 // Client global tables and their loaders. BASE_* queries live in the domain
 // units BasedefItems, BasedefAppearance, BasedefCombat, BasedefWorld,
@@ -214,17 +215,10 @@ int BASE_GetSum(char* p, int size)
 	return base_checksum::Sum(p, size);
 }
 
-/** Delegates loading Strdef_Path into the global message table.
- * Supplies row count and capacity and forwards the loader result without a
- * dialog or a second interpretation of the file. */
 int BASE_ReadMessageBin()
 {
-	// The 7.48 strdef contains fewer rows than TMProject but keeps 128-byte indices.
-	return WYD748_LoadMessageStrings(
-		WYD748_TextPath(Strdef_Path).c_str(),
-		&g_pMessageStringTable[0][0],
-		_countof(g_pMessageStringTable),
-		_countof(g_pMessageStringTable[0]));
+    return required_locale::Load(required_locale::Table::Messages, Strdef_Path, g_pMessageStringTable,
+        WYD748_LoadMessageStrings, client_language::Session());
 }
 
 /** Loads effect names into the fixed-width global table.
@@ -302,8 +296,8 @@ void ReadItemName()
 
 bool ReadUIString()
 {
-	return WYD748_LoadUIStrings(WYD748_TextPath(UIString_Path).c_str(), &g_UIString[0][0],
-		_countof(g_UIString), sizeof(g_UIString[0]));
+	return required_locale::Load(required_locale::Table::UI, UIString_Path, g_UIString,
+        WYD748_LoadUIStrings, client_language::Session());
 }
 
 int BASE_InitializeServerList()

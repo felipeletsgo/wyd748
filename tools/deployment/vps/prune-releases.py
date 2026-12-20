@@ -13,7 +13,8 @@ import time
 
 
 ROOT = Path('/srv/wyd-go')
-LINK_ROOTS = (Path('/etc/wyd-go'), Path('/etc/caddy'), Path('/var/lib/wyd-go'))
+CONFIG = Path('/etc/wyd-go')
+LINK_ROOTS = (CONFIG, Path('/etc/caddy'), Path('/var/lib/wyd-go'))
 RELEASE_ID = re.compile(r'[0-9]{8}T[0-9]{6}Z')
 
 
@@ -119,6 +120,42 @@ def prune(root, rollback, keep, extra, link_roots, read_mounts, apply):
             print(f'REMOVED {name}')
 
 
+def eligible_recovery_snapshot(path, releases, protected, mounts):
+    candidate = path.name.removeprefix('recovery-')
+    if (path.name != f'recovery-{candidate}' or not RELEASE_ID.fullmatch(candidate)
+            or candidate in protected or not directory(path)
+            or path.resolve() != path or any(mount.is_relative_to(path) for mount in mounts)):
+        return False
+    verified, previous = path / 'verified', path / 'previous'
+    if any(not entry.is_file() or entry.is_symlink() for entry in (verified, previous)):
+        return False
+    prior = Path(previous.read_text(encoding='utf-8').strip())
+    return prior.parent == releases and RELEASE_ID.fullmatch(prior.name) and prior.name not in protected
+
+
+def prune_recovery(config, root, rollback, keep, extra, link_roots, read_mounts, apply):
+    if not directory(config) or config.resolve() != config:
+        raise ValueError('Invalid recovery snapshot directory')
+    if apply and not shutil.rmtree.avoids_symlink_attacks:
+        raise ValueError('This system does not support safe recovery deletion')
+    mounts = tuple(read_mounts())
+    _, protected = plan(root, rollback, keep, extra, link_roots, mounts)
+    for path in sorted(config.glob('recovery-*')):
+        if not eligible_recovery_snapshot(path, root / 'releases', protected, mounts):
+            continue
+        if not apply:
+            print(f'WOULD REMOVE {path.name}')
+            continue
+        original = path.stat(follow_symlinks=False)
+        current_mounts = tuple(read_mounts())
+        _, current_protected = plan(root, rollback, keep, extra, link_roots, current_mounts)
+        if (not eligible_recovery_snapshot(path, root / 'releases', current_protected, current_mounts)
+                or not os.path.samestat(original, path.stat(follow_symlinks=False))):
+            raise ValueError(f'Retention plan changed: {path.name}; rerun dry-run')
+        shutil.rmtree(path)
+        print(f'REMOVED {path.name}')
+
+
 @contextmanager
 def release_lock(root, timeout=30):
     import fcntl
@@ -144,6 +181,7 @@ def main():
     parser.add_argument('--rollback', required=True, metavar='RELEASE', help='installed inactive release to preserve')
     parser.add_argument('--keep', type=int, default=3, metavar='N', help='preserve the newest N releases (default: 3)')
     parser.add_argument('--protect', action='append', default=[], metavar='RELEASE', help='also preserve this release')
+    parser.add_argument('--include-recovery', action='store_true', help='include verified recovery snapshots outside retention')
     parser.add_argument('--apply', action='store_true', help='remove planned releases (default: print only)')
     args = parser.parse_args()
     if sys.platform != 'linux' or not directory(ROOT) or ROOT.resolve() != ROOT:
@@ -151,6 +189,8 @@ def main():
     try:
         with release_lock(ROOT):
             prune(ROOT, args.rollback, args.keep, args.protect, LINK_ROOTS, mountpoints, args.apply)
+            if args.include_recovery:
+                prune_recovery(CONFIG, ROOT, args.rollback, args.keep, args.protect, LINK_ROOTS, mountpoints, args.apply)
     except (OSError, RuntimeError, ValueError) as error:
         parser.exit(1, f'{error}\n')
 

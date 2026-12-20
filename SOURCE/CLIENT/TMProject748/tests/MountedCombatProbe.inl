@@ -1,5 +1,6 @@
 // Instrument only the two staged loopback clients.
 #include "TMSelectServerScene.h"
+#include "TMSelectCharScene.h"
 #include "../../ui/controls/SEditableText.h"
 #include "../../application/SkillRequestPolicy.h"
 #include "ResourceControl.h"

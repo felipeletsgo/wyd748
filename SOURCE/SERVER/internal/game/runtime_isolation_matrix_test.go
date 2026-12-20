@@ -145,6 +145,10 @@ func TestMobOwnedAffectCannotSurviveOwnerRuntimeReuse(t *testing.T) {
 	owner := &Mob{ID: 1405, InstanceID: "runtime-b", HP: 100,
 		Def: testNPCDef(model.Score{MaxHP: 100, CurHP: 100})}
 	w := testSpatialWorld([]*Mob{target, owner})
+	w.itemInstances = map[string]*ItemInstance{
+		"runtime-a": {RuntimeID: "runtime-a", MobIDs: map[uint16]struct{}{target.ID: {}}},
+		"runtime-b": {RuntimeID: "runtime-b", MobIDs: map[uint16]struct{}{owner.ID: {}}},
+	}
 	w.activeMobs[target.ID] = target
 	w.activeMobs[owner.ID] = owner
 	now := time.Unix(1_700_000_000, 0)
@@ -241,6 +245,11 @@ func TestMobOwnedAffectKillsWithoutPlayerCredit(t *testing.T) {
 		Def: testNPCDef(model.Score{MaxHP: 100, CurHP: 100})}
 	player, _ := networkedTestPlayer(1, "Observer", 2200, 2200)
 	w := testSpatialWorld([]*Mob{target, source}, player)
+	room := privateTestInstance("runtime-a", player.ID)
+	room.MobIDs = map[uint16]struct{}{target.ID: {}, source.ID: {}}
+	room.Remaining = len(room.MobIDs)
+	w.itemInstances = map[string]*ItemInstance{room.RuntimeID: room}
+	w.rebuildPlayerInstanceIndex()
 	w.activeMobs[target.ID] = target
 	now := time.Unix(1_700_000_000, 0)
 	w.clock = newFakeClock(now)
@@ -294,7 +303,7 @@ func TestPendingInstanceMembersReserveCapacityAndReconnectInPlace(t *testing.T) 
 	offline.Char.UID = "offline-stable-uid"
 	w := worldWithNetworkedPlayers(member)
 	inst := &ItemInstance{
-		RuntimeID: "shared-runtime", Config: model.VolatileInstance{ID: "shared-runtime"},
+		RuntimeID: "shared-runtime", Config: model.VolatileInstance{ID: "shared-runtime", X: 2200, Y: 2200, AreaRadius: 1},
 		MemberIDs: []uint16{member.ID}, MemberCharacterUIDs: []string{offline.Char.UID},
 	}
 	w.itemInstances = map[string]*ItemInstance{inst.RuntimeID: inst}
@@ -311,7 +320,7 @@ func TestPendingInstanceMembersReserveCapacityAndReconnectInPlace(t *testing.T) 
 	offline.InWorld = true
 	w.playersByID[offline.ID] = offline
 	w.players[offline.Session] = offline
-	w.attachRestoredInstanceMember(offline)
+	enterRestoredInstanceForTest(t, w, offline)
 	if !itemInstanceHasMember(inst, offline.ID) || len(w.pendingInstanceMembers[inst.RuntimeID]) != 0 ||
 		w.instanceReservedParticipantCount(inst) != 2 {
 		t.Fatalf("reconexao abriu nova vaga em vez de converter a pendente: members=%v pending=%v count=%d",

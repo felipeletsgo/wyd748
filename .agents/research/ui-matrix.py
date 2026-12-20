@@ -1,14 +1,14 @@
 """UI control matrix: 7.48 resources, native bindings and TMProject bindings.
 
 Read-only. Sources:
-  resource  every RC file `tmproject/client748/UI/*.bin` walked with the record
+  resource  every RC file `SOURCE/CLIENT/client748/UI/*.bin` walked with the record
             sizes the client compiles (BinPanel, BinButton, ...; files that store
             captions inline use LegacyBinButton/LegacyBinText, the same rule as
             WYD748_IsLegacyRCFile); one row per control ID and file
   native    IDs passed to the native FindControl: virtual slot 0x48 of the
             control container at scene + 0x28 (decompiled corpus)
   client    IDs passed to FindControl (or a local find*/Find* helper) in
-            tmproject/TMProject748, constants
+            SOURCE/CLIENT/TMProject748, constants
             resolved, both arms of `cond ? A : B`
   aliases   the WYD748_TranslateControlID table (internal/core/WYD748Assets.cpp):
             FindControl resolves a newer ID to its native control, so an aliased
@@ -35,8 +35,8 @@ worktree = _ilu.module_from_spec(_wt_spec)
 _wt_spec.loader.exec_module(worktree)
 
 ROOT = Path(__file__).resolve().parents[2]
-RUNTIME_UI = ROOT / 'tmproject/client748/UI'
-CORPUS = ROOT / 'tmproject/build/native-research/decompiled'
+RUNTIME_UI = ROOT / worktree.RUNTIME / 'UI'
+CORPUS = ROOT / worktree.NATIVE / 'decompiled'
 MARKER = '<!-- Decisions below are maintained by hand and kept on regeneration. -->'
 
 spec = importlib.util.spec_from_file_location('opcode_matrix', Path(__file__).with_name('opcode-matrix.py'))
@@ -69,10 +69,10 @@ def walk(data, sizes, table):
 
 
 def resource_controls():
-    sizes = opcode_matrix.compiled_sizes(set(LEGACY.values()) | set(MODERN.values()), ('UIBinary.h',))
+    sizes = opcode_matrix.compiled_sizes(set(LEGACY.values()) | set(MODERN.values()), extra_headers=('UIBinary.h',))
     controls = defaultdict(set)
     parsed = {}
-    for path in sorted(RUNTIME_UI.glob('*.bin')):
+    for path in worktree.required(RUNTIME_UI.glob('*.bin'), RUNTIME_UI):
         data = path.read_bytes()
         modern, legacy = walk(data, sizes, MODERN), walk(data, sizes, LEGACY)
         records = legacy if legacy and not modern else modern
@@ -81,13 +81,15 @@ def resource_controls():
         parsed[path.name] = ('legacy' if records is legacy and legacy and not modern else 'modern', len(records))
         for kind, control_id, parent in records:
             controls[control_id].add(f'{path.stem}:{TYPE_NAMES.get(kind, kind)}')
+    if not parsed:
+        raise ValueError(f"No readable UI controls at {RUNTIME_UI}")
     return controls, parsed, sizes
 
 
 def native_bindings(corpus=CORPUS):
     bindings = defaultdict(set)
     number = r'(0x[0-9a-f]+|\d+)'
-    for path in sorted(Path(corpus).glob('*.c')):
+    for path in worktree.required(Path(corpus).glob('*.c'), corpus):
         text = path.read_text(encoding='utf-8', errors='replace')
         for value in re.findall(r'\*\*\(int \*\*\)\(\w+ \+ 0x28\) \+ 0x48\)\)\(' + number + r'\)', text):
             bindings[int(value, 0)].add(path.stem)
@@ -99,7 +101,7 @@ def native_bindings(corpus=CORPUS):
 
 def client_constants():
     constants = {}
-    files = worktree.relative('tmproject/TMProject748', None, ROOT)
+    files = worktree.relative(worktree.PROJECT, None, ROOT)
     for rel in files:
         if rel.endswith('.h') and '/Dependencies/' not in rel:
             for name, value in re.findall(r'constexpr\s+(?:auto|int|unsigned int)\s+(\w+)\s*=\s*(0x[0-9A-Fa-f]+|\d+)\s*;',
@@ -125,7 +127,7 @@ def client_bindings():
 
 def control_aliases():
     """Newer ID -> native ID from the WYD748_TranslateControlID table."""
-    text = (ROOT / 'tmproject/TMProject748/internal/core/WYD748Assets.cpp').read_text(encoding='utf-8-sig')
+    text = (ROOT / worktree.PROJECT / 'internal/core/WYD748Assets.cpp').read_text(encoding='utf-8-sig')
     table = text[text.index('ControlIDTranslation translations[]'):]
     table = table[:table.index('};')]
     return {int(modern): int(native) for native, modern in re.findall(r'\{\s*(\d+)\s*,\s*(\d+)\s*\}', table)}

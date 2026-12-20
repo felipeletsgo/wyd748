@@ -181,12 +181,12 @@ func (w *World) initializeRuneTrack(inst *ItemInstance, now time.Time) bool {
 	return ready
 }
 
-func (w *World) tickRunePopulation(inst *ItemInstance, now time.Time) {
+func (w *World) tickRunePopulation(inst *ItemInstance, now time.Time, floorDue, portalsDue bool) {
 	rt := inst.RuneTrack
 	for _, g := range inst.Config.Uxmal.Generators {
 		if due, ok := rt.NextGenerate[g.Label]; ok && !now.Before(due) {
 			w.spawnRuneGenerator(inst, g.Label)
-			rt.NextGenerate[g.Label] = now.Add(time.Duration(g.MinuteGenerate) * npcGenerMinute)
+			rt.NextGenerate[g.Label], _ = advanceScheduledBoundary(due, now, time.Duration(g.MinuteGenerate)*npcGenerMinute)
 		}
 	}
 	switch inst.UxmalRoom {
@@ -216,11 +216,11 @@ func (w *World) tickRunePopulation(inst *ItemInstance, now time.Time) {
 		if rt.ShadowSpawnParty != 0 {
 			w.spawnRuneShadow(inst)
 		}
-		if rt.Ticks%3 == 0 && !rt.DangerPaused {
+		if floorDue && !rt.DangerPaused {
 			w.runeTrackFloorDamage(inst)
 		}
 	case 5:
-		if rt.Ticks%15 == 0 {
+		if portalsDue {
 			w.tickRunePortals(inst)
 		}
 	case 6:
@@ -228,6 +228,9 @@ func (w *World) tickRunePopulation(inst *ItemInstance, now time.Time) {
 			w.spawnRuneGenerator(inst, id)
 		}
 		for i, g := range rt.Parties {
+			if rt.ObjectiveWon || i >= len(rt.Targets) || rt.Targets[i] <= 0 {
+				continue
+			}
 			for _, p := range w.runeTrackMembers(inst, &g) {
 				if p.Session != nil {
 					p.Session.Send(wire.MessagePanel(w.trFor(p, fmtRuneProgress(rt.Collected[i], rt.Targets[i]))))
@@ -468,34 +471,59 @@ func (w *World) restrictRuneBossAccess(inst *ItemInstance) {
 	if w.runeGeneratorCount(inst, 5798) == 0 {
 		return
 	}
-	for i := range inst.RuneTrack.Parties {
-		g := &inst.RuneTrack.Parties[i]
-		for _, p := range w.runeTrackMembers(inst, g) {
-			if runeTrackRef(p) != g.Leader && runeInside(p.X, p.Y, [4]uint16{3382, 1426, 3394, 1466}) {
-				pos := w.uxmal.Uxmal.RoomPositions[2][i]
-				// Only the intruder is moved; the party leader keeps fighting.
-				w.moveRuneIntruder(inst, p, pos.X, pos.Y)
-				return
+	area := [4]uint16{3384, 1428, 3392, 1464}
+	for id, g := range inst.RuneTrack.Generators {
+		m := w.mobsByID[id]
+		if g != 5798 || m == nil || m.Dead || w.criticalGuildMobReserved(m) || runeInside(m.X, m.Y, area) {
+			continue
+		}
+		x, y, ok := w.searchLanding(3389, 1437, 27, func(x, y uint16) bool {
+			return runeInside(x, y, area) && !w.positionOccupiedInGameplaySpace(x, y, inst.RuntimeID, m, nil, nil)
+		})
+		if !ok {
+			continue
+		}
+		oldX, oldY := m.X, m.Y
+		w.publishMobRemoval(m)
+		m.X, m.Y = x, y
+		w.moveMobSpatial(m, oldX, oldY)
+		w.publishRegisteredMobSpawn(m)
+	}
+	rt := inst.RuneTrack
+	type intruder struct {
+		p     *Player
+		group int
+	}
+	var candidates []intruder
+	for i := range rt.Parties {
+		group := &rt.Parties[i]
+		for _, p := range w.runeTrackMembers(inst, group) {
+			if runeTrackRef(p) != group.Leader && runeInside(p.X, p.Y, [4]uint16{3382, 1426, 3394, 1466}) {
+				candidates = append(candidates, intruder{p, i})
 			}
 		}
 	}
-	for id, g := range inst.RuneTrack.Generators {
-		if m := w.mobsByID[id]; g == 5798 && m != nil && !runeInside(m.X, m.Y, [4]uint16{3384, 1428, 3392, 1464}) {
-			oldX, oldY := m.X, m.Y
-			m.X, m.Y = 3389, 1437
-			w.moveMobSpatial(m, oldX, oldY)
-			w.publishMobRemoval(m)
-			w.publishMobSpawn(m)
+	start := rt.nextIntruder
+	for offset := range candidates {
+		i := (start + offset) % len(candidates)
+		c := candidates[i]
+		if w.criticalPlayerReserved(c.p) {
+			continue
+		}
+		pos := w.uxmal.Uxmal.RoomPositions[2][c.group]
+		inst.RuneTrack.nextIntruder = (i + 1) % len(candidates)
+		if w.moveRuneIntruder(inst, c.p, pos.X, pos.Y) {
+			return
 		}
 	}
 }
 
-func (w *World) moveRuneIntruder(inst *ItemInstance, p *Player, x, y uint16) {
+func (w *World) moveRuneIntruder(inst *ItemInstance, p *Player, x, y uint16) bool {
 	positions, ok := w.planInstancePositionsIgnoringForInstance([]*Player{p}, x, y, map[*Player]struct{}{p: {}}, inst.RuntimeID)
 	if !ok {
-		return
+		return false
 	}
-	w.runeTrackMutation(inst, []*Player{p}, "Rune Track boss boundary", func() {
+	return w.runeTrackMutation(inst, []*Player{p}, "Rune Track boss boundary", false, func() {
 		p.X, p.Y = positions[0][0], positions[0][1]
 		p.Char.X, p.Char.Y = p.X, p.Y
 	}, nil)

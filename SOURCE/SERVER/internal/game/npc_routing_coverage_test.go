@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"wydgo/internal/model"
+	"wydgo/internal/wire"
 )
 
 func TestOnUseNPCRejectsMissingPlayerAndShortPacket(t *testing.T) {
@@ -152,9 +153,17 @@ func TestOnUseNPCRoutesConfirmedSefirotComposition(t *testing.T) {
 	giveSephiraStones(p.Char)
 	p.Char.Gold = sefirotGoldCost
 	pkt := useNPCPacket(master.ID)
-	binary.LittleEndian.PutUint32(pkt[16:20], 1)
+	binary.LittleEndian.PutUint32(pkt[16:20], 2)
 
 	w.onUseNPC(p.Session, pkt)
+	confirm := masterConfirmation(t, p, wire.KibitaActionSefirot)
+	quote := p.kibitaQuote.data
+	if st.saves != 0 || p.Char.Gold != sefirotGoldCost || quote.GoldCost != sefirotGoldCost ||
+		quote.BenefitParam != sefirotFirstItem || !hasSephiraStones(p.Char) {
+		t.Fatal("incorrect Sefirot preview or premature charge")
+	}
+	w.onKibitaConfirm(p.Session, confirm)
+	w.onKibitaConfirm(p.Session, confirm)
 
 	if st.saves != 1 || p.Char.Gold != 0 {
 		t.Fatalf("Sefirot composition did not commit once: saves=%d gold=%d", st.saves, p.Char.Gold)
@@ -205,5 +214,85 @@ func TestOnUseNPCLeavesAirMoveWindowToClient(t *testing.T) {
 
 	if got := p.Session.QueuedPacketsForTest(); got != before {
 		t.Fatalf("air-move NPC should leave its window to the client; queued %d packets, want %d", got, before)
+	}
+}
+
+func TestMasterSefirotRefusesChangedTerms(t *testing.T) {
+	for _, change := range []string{"missing", "poor", "class", "stone", "gold"} {
+		t.Run(change, func(t *testing.T) {
+			w, p, store := newAscensionWorld(t)
+			m := &Mob{ID: 1203, X: p.X + 1, Y: p.Y,
+				Def: &model.NPCDef{Name: "Knight_Leader", Tipo: model.TipoNPC, Score: &model.Score{Merchant: skillMasterMerchant}}}
+			w.registerMobSpatial(m)
+			p.show(m.ID)
+			giveSephiraStones(p.Char)
+			p.Char.Gold = sefirotGoldCost
+			slot := findSephiraStones(p.Char)[0]
+			if change == "missing" {
+				p.Char.Inv[slot] = model.Item{}
+			}
+			if change == "poor" {
+				p.Char.Gold--
+			}
+			w.onUseNPC(p.Session, confirmedAbilityResetPacket(m.ID))
+			if change == "missing" || change == "poor" {
+				if p.kibitaQuote != nil || p.ShopNPC != 0 || store.saves != 0 || p.Session.QueuedPacketsForTest() == 0 {
+					t.Fatal("expected a requirement message without a shop or offer")
+				}
+				return
+			}
+			confirm := masterConfirmation(t, p, wire.KibitaActionSefirot)
+			switch change {
+			case "class":
+				m.Def.Name = "Foema_Ancian"
+			case "stone":
+				p.Char.Inv[slot].UID = "replacement"
+			case "gold":
+				p.Char.Gold--
+			}
+			before := cloneCharacterState(p.Char)
+			w.onKibitaConfirm(p.Session, confirm)
+			if store.saves != 0 || p.Char.Gold != before.Gold || p.Char.Inv != before.Inv || p.kibitaQuote != nil {
+				t.Fatal("changed composition terms accepted")
+			}
+		})
+	}
+}
+
+func TestMasterClassOfferSettlement(t *testing.T) {
+	for class, name := range []string{"Knight_Leader", "Foema_Ancian", "Archi_Master", "ForeLearner"} {
+		t.Run(name, func(t *testing.T) {
+			w, p, _, _, base, queue, release := criticalTreasuryFixture(t, 100)
+			m := &Mob{ID: 1203, X: p.X + 1, Y: p.Y,
+				Def: &model.NPCDef{Name: name, Tipo: model.TipoNPC, Score: &model.Score{Merchant: skillMasterMerchant}}}
+			w.registerMobSpatial(m)
+			p.show(m.ID)
+			giveSephiraStones(p.Char)
+			p.Char.Gold = sefirotGoldCost
+			before := p.Char.Inv
+			request := useNPCPacket(m.ID)
+			binary.LittleEndian.PutUint32(request[16:], 2)
+			w.onUseNPC(p.Session, request)
+			reply := masterConfirmation(t, p, wire.KibitaActionSefirot)
+			frame, ok := p.Session.DequeuePacketForTest()
+			if !ok || !wire.Decrypt(frame) {
+				t.Fatal("missing offer")
+			}
+			terms, err := wire.ParseKibitaQuote(frame)
+			if err != nil || terms.BenefitParam != uint32(sefirotFirstItem+class) || terms.GoldCost != sefirotGoldCost {
+				t.Fatalf("incorrect class or cost %+v, %v", terms, err)
+			}
+			w.onKibitaConfirm(p.Session, reply)
+			awaitCriticalWrite(t, base.entered)
+			release()
+			awaitReadyCriticalResults(t, queue, 1)
+			if p.Char.Inv != before || p.Char.Gold != sefirotGoldCost || p.Session.QueuedPacketsForTest() != 0 {
+				t.Fatal("composition published before acknowledgement")
+			}
+			w.processCriticalCompletions(1)
+			if p.Char.Gold != 0 || countInventoryItem(p.Char, uint16(terms.BenefitParam)) != 1 || p.Session.QueuedPacketsForTest() == 0 {
+				t.Fatal("composition did not settle the quoted item")
+			}
+		})
 	}
 }

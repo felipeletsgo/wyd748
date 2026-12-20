@@ -73,18 +73,23 @@ func TestPlayerChallengeAcceptsMenuInviteAndSettlesDuel(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if !w.showPlayerTo(originViewer, challenger) {
+		t.Fatal("fixture did not publish the challenger to the public observer")
+	}
 	challenger.Char.Equip[mountSlot] = model.Item{Index: model.MountBabyBase}
 	challenger.Char.Equip[mountSlot].SetMountHP(81)
 	w.syncCriaPet(challenger)
 	hatchling := w.findCriaPet(challenger.ID)
+	if hatchling == nil || !originViewer.hasVisible(hatchling.ID) {
+		t.Fatal("fixture did not publish the hatchling to the public observer")
+	}
 	challenger.Char.Class, challenger.Char.LearnedSkill = 2, 1<<8
-	if hatchling == nil || !originViewer.hasVisible(hatchling.ID) ||
-		!w.castSummon(challenger, model.SkillDef{Index: 56, InstanceValue: 1}, 100) || len(w.summons) != 2 {
-		t.Fatal("fixture did not publish the hatchling and summon in the public world")
+	if !w.castSummon(challenger, model.SkillDef{Index: 56, InstanceValue: 1}, 100) || len(w.summons) != 2 {
+		t.Fatal("fixture did not summon the combat follower in the public world")
 	}
 	challenger.show(target.ID)
 	w.onPlayerChallenge(challenger.Session, wire.StandardParm2(wire.OpPlayerChallenge, challenger.ID, uint32(target.ID), 0))
-	w.onPlayerChallenge(target.Session, wire.StandardParm2(wire.OpPlayerChallenge, target.ID, uint32(challenger.ID), 4))
+	w.onChallengeDecision(target.Session, challengeFrame(target.ID, challenger.ID, target.ChallengeMode, target.ChallengeID))
 	match := w.playerChallenge
 	if match == nil || len(match.seats) != 2 || target.ChallengeFrom != 0 || !target.ChallengeUntil.IsZero() {
 		t.Fatal("the native menu acceptance did not start exactly one duel")
@@ -103,7 +108,7 @@ func TestPlayerChallengeAcceptsMenuInviteAndSettlesDuel(t *testing.T) {
 		w.playerCanInteractWithMob(target, hatchling) {
 		t.Fatal("arena entry must carry the passive hatchling and dismiss the combat summon")
 	}
-	w.onPlayerChallenge(target.Session, wire.StandardParm2(wire.OpPlayerChallenge, target.ID, uint32(challenger.ID), 4))
+	w.onChallengeDecision(target.Session, challengeFrame(target.ID, challenger.ID, target.ChallengeMode, target.ChallengeID))
 	if w.playerChallenge != match {
 		t.Fatal("repeated acceptance replaced the match")
 	}
@@ -131,14 +136,14 @@ func TestPlayerChallengeRejectsStaleAcceptAndReusedPlayerID(t *testing.T) {
 		source.show(target.ID)
 		w.onPlayerChallenge(source.Session, wire.StandardParm2(wire.OpPlayerChallenge, source.ID, uint32(target.ID), 0))
 	}
-	w.onPlayerChallenge(target.Session, wire.StandardParm2(wire.OpPlayerChallenge, target.ID, uint32(first.ID), 4))
+	w.onChallengeDecision(target.Session, challengeFrame(target.ID, first.ID, target.ChallengeMode, target.ChallengeID))
 	if target.ChallengeSession != inviter.Session {
 		t.Fatal("the old response cancelled a newer invitation")
 	}
 	inviter.Session.Close()
 	replacement, _ := networkedTestPlayer(inviter.ID, "Replacement", 2102, 2100)
 	w.playersByID[inviter.ID] = replacement
-	w.onPlayerChallenge(target.Session, wire.StandardParm2(wire.OpPlayerChallenge, target.ID, uint32(inviter.ID), 4))
+	w.onChallengeDecision(target.Session, challengeFrame(target.ID, inviter.ID, target.ChallengeMode, target.ChallengeID))
 	if target.ChallengeSession != nil || replacement.Session.QueuedPacketsForTest() != 0 {
 		t.Fatal("the new session inherited the old invitation")
 	}

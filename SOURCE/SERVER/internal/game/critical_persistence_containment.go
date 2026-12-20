@@ -53,6 +53,9 @@ func (w *World) recoverCommittedAccountFailure(result criticalPersistenceResult,
 	if err := queue.acknowledge(result.id); err != nil {
 		return false
 	}
+	if !w.releaseCriticalReservation(result.id, continuation, "committed") {
+		return false
+	}
 	delete(owner.continuations, result.id)
 	if w.criticalDisconnects == nil {
 		w.criticalDisconnects = make(map[*gameNet.Session]*criticalDisconnect)
@@ -146,6 +149,12 @@ func (w *World) containCriticalFailureLocally(id uint64, err error) bool {
 			if p == nil || !bound[p] && (p.Account == nil || !keys[accountSessionKey(p.Account.Name)]) {
 				continue
 			}
+			// A settlement owns both accounts. An unrelated write owns no
+			// trade state on the outside partner, even during a final save.
+			if peer := world.activeTradeOpponent(p); peer != nil && !bound[peer] &&
+				(peer.Account == nil || !keys[accountSessionKey(peer.Account.Name)]) {
+				world.closeTradeContext(p, "critical persistence containment")
+			}
 			p.PersistencePoisoned = true
 			if p.Session != nil {
 				p.Session.CloseWithCause(gameNet.CloseCausePersistence, nil)
@@ -164,12 +173,19 @@ func (w *World) containCriticalFailureLocally(id uint64, err error) bool {
 		w.noteQuarantineTransaction(id, err)
 	}
 	metricCriticalQuarantined.Add(1)
-	log.Printf("CRITICAL: persistence completion %d failed; isolated %d player(s) of %d account(s); shared=%t instances=%t guilds=%t; admission remains open; verified reconciliation required: %v",
-		id, isolated, len(pending.keys), continuation.sharedWorld, pending.instances, pending.guilds, err)
+	counts := quarantineRelease{reserved: len(keys)}
 	if accountOnly && store.IsUnsentWrite(err) {
-		// No adapter received this write, so its outcome is a known abort. The
-		// players are isolated above; a failed predecessor keeps its own fence.
-		w.releaseVerifiedQuarantine(id, "unsent")
+		// An unsent operation can return ownership to a still unresolved predecessor.
+		if released, ok := w.releaseQuarantineFences(id, "unsent"); ok {
+			counts = released
+		}
 	}
+	admission := "accepting"
+	if queue.stopping {
+		admission = "draining"
+	}
+	_, retained := w.criticalQuarantine[id]
+	log.Printf("CRITICAL: persistence completion %d failed; isolated=%d accounts=%d shared=%t instances=%t guilds=%t admission=%s reconciliation_required=%t accounts_released=%d accounts_reserved=%d error=%v",
+		id, isolated, len(keys), continuation.sharedWorld, pending.instances, pending.guilds, admission, retained, counts.released, counts.reserved, err)
 	return true
 }

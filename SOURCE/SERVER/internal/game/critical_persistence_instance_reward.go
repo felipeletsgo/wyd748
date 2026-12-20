@@ -17,7 +17,7 @@ func (w *World) queueCriticalInstanceReward(inst *ItemInstance, now time.Time) e
 		return errCriticalPersistenceIdentity
 	}
 	if w.criticalInstanceWholeReserved() || w.criticalInstanceRuntimeReserved(inst.RuntimeID) {
-		return errCriticalPersistenceBusy
+		return instanceConflict.busy()
 	}
 	id := inst.RuntimeID
 	if id == "" {
@@ -30,9 +30,12 @@ func (w *World) queueCriticalInstanceReward(inst *ItemInstance, now time.Time) e
 		before: cloneCriticalInstanceMembership(w), proposed: cloneCriticalInstanceMembership(w),
 		originals: maps.Clone(w.itemInstances)}
 	proposedInstance := plan.proposed.itemInstances[id]
-	proposedInstance.RewardGranted = true
-	proposedInstance.ExitAt = now.Add(10 * time.Second)
-	proposedInstance.ExitDeadline = proposedInstance.ExitAt
+	beginItemInstanceExit(proposedInstance, now)
+	if isDurablePrivateWaterInstance(proposedInstance) {
+		if err := w.preparePrivateClock(proposedInstance, 10, 0, true); err != nil {
+			return err
+		}
+	}
 	if err := plan.proposed.validateInstanceStateOwnership(); err != nil {
 		return err
 	}
@@ -61,7 +64,10 @@ func (w *World) queueCriticalInstanceReward(inst *ItemInstance, now time.Time) e
 				}
 				plan.install(w)
 				return nil
-			}, nil, func(criticalPersistenceResult) error { return check() })
+			}, func(criticalPersistenceResult) error {
+				w.startPrivateClock(w.itemInstances[id], w.now())
+				return nil
+			}, func(criticalPersistenceResult) error { return check() })
 		return err
 	}
 	leader := w.playersByID[inst.LeaderID]
@@ -111,7 +117,7 @@ func (w *World) queueCriticalInstanceReward(inst *ItemInstance, now time.Time) e
 		owner := ownerOf(leader)
 		ground = &GroundItem{ID: groundID, Item: reward, X: x, Y: y,
 			Expire: now.Add(groundItemLifetime), InstanceID: id, criticalDrop: 1,
-			OwnerUID: owner.uid, ProtectedUntil: now.Add(groundItemProtection), ownerParty: owner.party}
+			OwnerUID: owner.uid, ProtectedUntil: now.Add(groundItemProtection), deferProtectionStart: true}
 		if !plan.proposed.retainWaterGroundReward(inst, id, ground) {
 			return errCriticalPersistenceIdentity
 		}
@@ -145,6 +151,7 @@ func (w *World) queueCriticalInstanceReward(inst *ItemInstance, now time.Time) e
 				leader.Char.Inv[slot] = reward
 			}
 		}, func() {
+			w.startPrivateClock(w.itemInstances[id], w.now())
 			if ground != nil {
 				w.publishItemSpawn(ground)
 				if !leader.Session.IsClosed() {

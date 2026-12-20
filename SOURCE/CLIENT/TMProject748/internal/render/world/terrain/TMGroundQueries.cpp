@@ -210,8 +210,9 @@ float TMGround::GetHeight(TMVector2 vecPosition)
 {
     float fHeight = 1.0f;
 
-    int nX = static_cast<int>((vecPosition.x - m_vecOffset.x) / 2.0f);
-    int nY = static_cast<int>((vecPosition.y - m_vecOffset.y) / 2.0f);
+    int nX, nY;
+    if (!terrain_tile_samples::LocalTile(vecPosition.x - m_vecOffset.x, vecPosition.y - m_vecOffset.y, nX, nY))
+        return -10000.0f;
 
     // A position outside this block's 64 x 64 tiles belongs to a neighbor and
     // returns -10000 like every other neighbor position. The legacy guard let
@@ -261,8 +262,9 @@ float TMGround::GetHeight(TMVector2 vecPosition)
 
 WydColorValue TMGround::GetColor(TMVector2 vecPosition)
 {
-    int nX = static_cast<int>((vecPosition.x - m_vecOffset.x) / 2);
-    int nY = static_cast<int>((vecPosition.y - m_vecOffset.y) / 2);
+    int nX, nY;
+    if (!terrain_tile_samples::LocalTile(vecPosition.x - m_vecOffset.x, vecPosition.y - m_vecOffset.y, nX, nY))
+        return WydColorValue{ 0.0f, 0.0f, 0.0f, 1.0f };
 
     // The legacy second edge branch repeated `nX == 63`, so the last row was
     // black and the (63, 63) corner and out-of-block columns read past the
@@ -301,10 +303,9 @@ WydColorValue TMGround::GetColor(TMVector2 vecPosition)
 int TMGround::GetTileType(TMVector2 vecPosition)
 {
     constexpr int tilesPerSide = terrain_tile_samples::kTilesPerSide;
-    constexpr float blockWidth = 2.0f * tilesPerSide;
     const float x = vecPosition.x - m_vecOffset.x;
     const float y = vecPosition.y - m_vecOffset.y;
-    if (!(x >= 0.0f && x < blockWidth && y >= 0.0f && y < blockWidth))
+    if (!terrain_tile_samples::Contains(x, y))
         return 0;
 
     const int nX = static_cast<int>(x);
@@ -318,11 +319,11 @@ int TMGround::GetTileType(TMVector2 vecPosition)
 
 void TMGround::SetColor(TMVector2 vecPosition, unsigned int dwColor)
 {
-    int nX = static_cast<int>(vecPosition.x - m_vecOffset.x) / 2;
-    int nY = static_cast<int>(vecPosition.y - m_vecOffset.y) / 2;
+    int nX, nY;
+    if (!terrain_tile_samples::LocalTile(vecPosition.x - m_vecOffset.x, vecPosition.y - m_vecOffset.y, nX, nY))
+        return;
 
-    if (nX >= 0 && nX <= 63 && nY >= 0 && nY <= 63)
-        m_TileMapData[nX + (nY << 6)].dwColor = dwColor;
+    m_TileMapData[nX + nY * terrain_tile_samples::kTilesPerSide].dwColor = dwColor;
 }
 
 TMVector3 TMGround::GetNormalInGround(int nX, int nY)

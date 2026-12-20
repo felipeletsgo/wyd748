@@ -92,9 +92,7 @@ func sefirotClassForNPC(def *model.NPCDef) (int, bool) {
 	return 0, false
 }
 
-// hasSephiraStones reports whether all eight stones are in the inventory. It
-// GATES the click: without them, clicking the master is an ordinary skill-shop
-// request and must not become a composition attempt.
+// Composition requires one stone of each type before the server sends an offer.
 func hasSephiraStones(ch *model.Char) bool {
 	return findSephiraStones(ch) != nil
 }
@@ -136,6 +134,30 @@ func findSephiraStones(ch *model.Char) []int {
 		slots = append(slots, found)
 	}
 	return slots
+}
+
+func (w *World) offerSefirot(s *net.Session, p *Player, m *Mob, previous *pendingKibitaQuote) bool {
+	class, ok := sefirotClassForNPC(m.Def)
+	if !ok {
+		return false
+	}
+	if w.criticalTradeReserved(p) {
+		return true
+	}
+	if !hasSephiraStones(p.Char) {
+		s.Send(wire.MessagePanel(w.msg("_NN_Need_8_Sephera")))
+		return true
+	}
+	if p.Char.Gold < sefirotGoldCost {
+		s.Send(wire.MessagePanel(w.msg("_WG_Eight_Sephira_Stones_Gold_Required")))
+		return true
+	}
+	terms := wire.KibitaQuoteData{Action: wire.KibitaActionSefirot, ItemIndex: sephiraFirstStone,
+		ItemCount: sephiraStoneCount, GoldCost: sefirotGoldCost, BenefitParam: uint32(sefirotFirstItem + class)}
+	if w.approveKibita(p, m, terms, previous) {
+		w.craftSefirot(s, p, class)
+	}
+	return true
 }
 
 // craftSefirot ports COMP_SEPHI: eight Sephira stones and 30 million gold
@@ -202,7 +224,7 @@ func (w *World) craftEternalStone(s *net.Session, p *Player) {
 		s.Send(wire.MessagePanel(w.msg("_WG_Place_Unicons_Spirit_Phoenixs_Spirit_Side")))
 		return
 	}
-	if sapphireCount(p.Char) < eternalStoneSapphires {
+	if !canPaySapphires(p.Char, eternalStoneSapphires) {
 		s.Send(wire.MessagePanel(w.msg("_WG_Sapphires_Required")))
 		return
 	}
@@ -355,7 +377,7 @@ func (w *World) createArch(s *net.Session, p *Player) bool {
 				s.Send(wire.MessagePanel(w.msg("_WG_Arch_Has_Been_Created_Awaits_Character")))
 			}
 			announcement := fmt.Sprintf("The character %s has become a God!", arch.Name)
-			w.broadcast(func() []byte { return wire.MessagePanel(w.tr(announcement)) })
+			w.broadcastPanel(w.tr(announcement))
 			log.Printf("[#%d] Arch created name=%q class=%d slot=%d face=%d (mortal level=%d)",
 				s.ID, arch.Name, class, slot, arch.Equip[0].Index, p.Char.Score.Level)
 			w.returnToCharacterSelectionAfterCommittedChange(p, "Arch creation")
@@ -392,7 +414,7 @@ func (w *World) createArch(s *net.Session, p *Player) bool {
 	// Server announcements use the top notice, separate from paid green chat.
 	// "God" is the English term for the Arch used by the global client and sources.
 	announcement := fmt.Sprintf("The character %s has become a God!", arch.Name)
-	w.broadcast(func() []byte { return wire.MessagePanel(w.tr(announcement)) })
+	w.broadcastPanel(w.tr(announcement))
 	log.Printf("[#%d] Arch created name=%q class=%d slot=%d face=%d (mortal level=%d)",
 		s.ID, arch.Name, class, slot, arch.Equip[0].Index, p.Char.Score.Level)
 	w.returnToCharacterSelectionAfterCommittedChange(p, "Arch creation")
@@ -416,41 +438,14 @@ func isArch(ch *model.Char) bool {
 	return ch != nil && strings.EqualFold(ch.Evolution, archEvolution)
 }
 
-// refreshArchMortalLevel updates, at login, the origin Mortal level of each
-// Arch on the account.
+// refreshArchMortalLevel normalizes Arch origin links on the account and syncs
+// each linked Arch's ArchMortalLevel from its same-account Mortal.
 //
 // Natively this value is recalculated on every entry (ProcessDBMessage.cpp:1002),
 // which lets the Arch keep gaining points as the Mortal levels after
-// ascension. A deleted Mortal keeps the last known value instead of resetting
-// points already distributed.
+// ascension. Invalid, self, non-Arch, capsule, or deleted-Mortal links clear
+// ArchMortalUID while preserving the last known ArchMortalLevel instead of
+// resetting points already distributed.
 func refreshArchMortalLevel(account *model.Account) bool {
-	if account == nil {
-		return false
-	}
-	changed := false
-	for i := range account.Chars {
-		arch := &account.Chars[i]
-		if arch.Name == "" || !isArch(arch) {
-			continue
-		}
-		if arch.ArchMortalUID == "" || arch.ArchMortalUID == arch.UID {
-			continue
-		}
-		var mortal *model.Char
-		for j := range account.Chars {
-			candidate := &account.Chars[j]
-			if j != i && candidate.UID == arch.ArchMortalUID {
-				mortal = candidate
-				break
-			}
-		}
-		if mortal == nil || mortal.Name == "" || mortal.Score == nil {
-			continue
-		}
-		if arch.ArchMortalLevel != mortal.Score.Level {
-			arch.ArchMortalLevel = mortal.Score.Level
-			changed = true
-		}
-	}
-	return changed
+	return account.NormalizeArchOrigins()
 }

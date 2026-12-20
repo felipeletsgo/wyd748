@@ -6,6 +6,8 @@
 #include "SGrid.h"
 #include "UIBinary.h"
 #include "TMGround.h"
+#include "TerrainQueryPolicy.h"
+#include "HeightWindowBounds.h"
 #include "TMHouse.h"
 #include "TMSky.h"
 #include "TMSun.h"
@@ -360,54 +362,27 @@ WydVECTOR3 TMScene::GroundGetPickPos()
 	return vPickPos;
 }
 
-int TMScene::GroundGetTileType(TMVector2 vecPosition)
+int TMScene::GroundGetTileType(TMVector2 position)
 {
-	int nTileType{};
+	auto* owner = terrain_tile_samples::Owner(m_pGround, position.x, position.y);
+	return owner ? owner->GetTileType(position) : 0;
+}
 
-	if (m_pGround)
-	{
-		if (vecPosition.x >= m_pGround->m_vecOffset.x &&
-			vecPosition.x < (m_pGround->m_vecOffset.x + 128.0f) &&
-			vecPosition.y >= m_pGround->m_vecOffset.y &&
-			vecPosition.y < (m_pGround->m_vecOffset.y + 128.0f))
-		{
-			nTileType = m_pGround->GetTileType(vecPosition);
-		}
-		else if (m_pGround->m_pLeftGround
-			&& vecPosition.x >= m_pGround->m_pLeftGround->m_vecOffset.x
-			&& vecPosition.x < (m_pGround->m_pLeftGround->m_vecOffset.x + 128.0f)
-			&& vecPosition.y >= m_pGround->m_pLeftGround->m_vecOffset.y
-			&& vecPosition.y < (m_pGround->m_pLeftGround->m_vecOffset.y + 128.0f))
-		{
-			nTileType = m_pGround->m_pLeftGround->GetTileType(vecPosition);
-		}
-		else if (m_pGround->m_pRightGround
-			&& vecPosition.x >= m_pGround->m_pRightGround->m_vecOffset.x
-			&& vecPosition.x < (m_pGround->m_pRightGround->m_vecOffset.x + 128.0f)
-			&& vecPosition.y >= m_pGround->m_pRightGround->m_vecOffset.y
-			&& vecPosition.y < (m_pGround->m_pRightGround->m_vecOffset.y + 128.0f))
-		{
-			nTileType = m_pGround->m_pRightGround->GetTileType(vecPosition);
-		}
-		else if (m_pGround->m_pUpGround
-			&& vecPosition.x >= m_pGround->m_pUpGround->m_vecOffset.x
-			&& vecPosition.x < (m_pGround->m_pUpGround->m_vecOffset.x + 128.0f)
-			&& vecPosition.y >= m_pGround->m_pUpGround->m_vecOffset.y
-			&& vecPosition.y < (m_pGround->m_pUpGround->m_vecOffset.y + 128.0f))
-		{
-			nTileType = m_pGround->m_pUpGround->GetTileType(vecPosition);
-		}
-		else if (m_pGround->m_pDownGround
-			&& vecPosition.x >= m_pGround->m_pDownGround->m_vecOffset.x
-			&& vecPosition.x < (m_pGround->m_pDownGround->m_vecOffset.x + 128.0f)
-			&& vecPosition.y >= m_pGround->m_pDownGround->m_vecOffset.y
-			&& vecPosition.y < (m_pGround->m_pDownGround->m_vecOffset.y + 128.0f))
-		{
-			nTileType = m_pGround->m_pDownGround->GetTileType(vecPosition);
-		}
-	}
-
-	return nTileType;
+bool TMScene::TryActorHeight(TMVector2 position, bool gate, float& height) const
+{
+	// The unused half of the window contains zeroes, a valid height on loaded terrain.
+	if (!terrain_tile_samples::Owner(m_pGround, position.x, position.y))
+		return false;
+	const int index = height_window::Index(static_cast<int>(position.x), static_cast<int>(position.y),
+		g_HeightPosX, g_HeightPosY, 256, 256);
+	if (index < 0)
+		return false;
+	const auto& mask = gate ? m_GateMapData : m_HeightMapData;
+	const int sample = mask[index / 256][index % 256];
+	if (sample == height_window::BlockedHeight)
+		return false;
+	height = sample * 0.1f;
+	return true;
 }
 
 int TMScene::GroundGetMask(TMVector2 vecPosition)
@@ -450,54 +425,10 @@ int TMScene::GroundGetMask(IVector2 vecPosition)
 	return m_HeightMapData[nYIndex][nXIndex];
 }
 
-float TMScene::GroundGetHeight(TMVector2 vecPosition)
+float TMScene::GroundGetHeight(TMVector2 position)
 {
-	float fHeight{ -10000.0f };
-
-	if (m_pGround != nullptr)
-	{
-		if (vecPosition.x >= m_pGround->m_vecOffset.x &&
-			vecPosition.x < (m_pGround->m_vecOffset.x + 128.0f) &&
-			vecPosition.y >= m_pGround->m_vecOffset.y &&
-			vecPosition.y < (m_pGround->m_vecOffset.y + 128.0f))
-		{
-			fHeight = m_pGround->GetHeight(vecPosition);
-		}
-		else if (m_pGround->m_pLeftGround
-			&& vecPosition.x >= m_pGround->m_pLeftGround->m_vecOffset.x
-			&& vecPosition.x < (m_pGround->m_pLeftGround->m_vecOffset.x + 128.0f)
-			&& vecPosition.y >= m_pGround->m_pLeftGround->m_vecOffset.y
-			&& vecPosition.y < (m_pGround->m_pLeftGround->m_vecOffset.y + 128.0f))
-		{
-			fHeight = m_pGround->m_pLeftGround->GetHeight(vecPosition);
-		}
-		else if (m_pGround->m_pRightGround
-			&& vecPosition.x >= m_pGround->m_pRightGround->m_vecOffset.x
-			&& vecPosition.x < (m_pGround->m_pRightGround->m_vecOffset.x + 128.0f)
-			&& vecPosition.y >= m_pGround->m_pRightGround->m_vecOffset.y
-			&& vecPosition.y < (m_pGround->m_pRightGround->m_vecOffset.y + 128.0f))
-		{
-			fHeight = m_pGround->m_pRightGround->GetHeight(vecPosition);
-		}
-		else if (m_pGround->m_pUpGround
-			&& vecPosition.x >= m_pGround->m_pUpGround->m_vecOffset.x
-			&& vecPosition.x < (m_pGround->m_pUpGround->m_vecOffset.x + 128.0f)
-			&& vecPosition.y >= m_pGround->m_pUpGround->m_vecOffset.y
-			&& vecPosition.y < (m_pGround->m_pUpGround->m_vecOffset.y + 128.0f))
-		{
-			fHeight = m_pGround->m_pUpGround->GetHeight(vecPosition);
-		}
-		else if (m_pGround->m_pDownGround
-			&& vecPosition.x >= m_pGround->m_pDownGround->m_vecOffset.x
-			&& vecPosition.x < (m_pGround->m_pDownGround->m_vecOffset.x + 128.0f)
-			&& vecPosition.y >= m_pGround->m_pDownGround->m_vecOffset.y
-			&& vecPosition.y < (m_pGround->m_pDownGround->m_vecOffset.y + 128.0f))
-		{
-			fHeight = m_pGround->m_pDownGround->GetHeight(vecPosition);
-		}
-	}
-
-	return fHeight;
+	auto* owner = terrain_tile_samples::Owner(m_pGround, position.x, position.y);
+	return owner ? owner->GetHeight(position) : -10000.0f;
 }
 
 WydColorValue TMScene::GroundGetColor(TMVector2 vecPosition)

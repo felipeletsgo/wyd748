@@ -9,6 +9,81 @@ import (
 	"wydgo/internal/model"
 )
 
+func TestKingdomCapeIdentityAcrossPaymentsPostgres(t *testing.T) {
+	st := final3Database(t)
+	w, p, _ := handlerTestWorld(t)
+	uid, err := model.NewItemUID()
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.unindexPlayerCharacter(p)
+	name := "K" + uid[:9]
+	p.Account.Name, p.Char.Name, p.Char.UID = name, name, ""
+	p.Char.Score.Level = 255
+	p.Char.Inv[0] = model.Item{Index: model.SapphirePack}
+	p.Char.Inv[1] = model.Item{Index: model.SapphireItem, Eff: [6]byte{effectAmount, 14}}
+	applyScore(p.Char)
+	if err := st.CreateAccount(p.Account); err != nil {
+		t.Fatal(err)
+	}
+	w.store = st
+	claimCriticalTestPlayers(t, w, p)
+	q := newCriticalTestQueue(t, st, 1, 4)
+	w.criticalWrites = newCriticalPersistenceOwner(q)
+	var identity string
+	for step, index := range []uint16{545, 543, 549} {
+		before := cloneCharacterState(p.Char)
+		if step == 2 {
+			w.leaveKingdom(p.Session, p, time.Date(2026, 7, 27, 12, 0, 0, 0, time.Local))
+		} else {
+			w.joinKingdom(p.Session, p, model.KingdomHekalotia)
+		}
+		if len(q.pending) != 1 || before.Inv != p.Char.Inv || before.Equip != p.Char.Equip {
+			t.Fatalf("step %d did not stage exactly one payment", step)
+		}
+		result := awaitCriticalResult(t, q)
+		if result.err != nil {
+			t.Fatal(result.err)
+		}
+		w.applyCriticalCompletion(result)
+		account, err := st.LoadAccount(name)
+		if err != nil || account == nil {
+			t.Fatalf("read account at step %d: %v", step, err)
+		}
+		saved := &account.Chars[p.CharSlot]
+		cape := p.Char.Equip[model.CapeSlot]
+		if step == 0 {
+			identity = cape.UID
+		}
+		if identity == "" || cape.UID != identity || cape.Index != index || saved.Equip[model.CapeSlot] != cape ||
+			saved.Inv != p.Char.Inv || sapphireCount(saved) != [3]uint32{20, 16, 0}[step] {
+			t.Fatalf("step %d did not preserve cape identity and exact payment", step)
+		}
+	}
+}
+
+func TestKingdomCapeIdentityBeforeDirectPayment(t *testing.T) {
+	w, p, st := handlerTestWorld(t)
+	p.Char.Score.Level = 255
+	p.Char.Inv[3] = model.Item{Index: model.SapphireItem, Eff: [6]byte{effectAmount, 20}}
+	applyScore(p.Char)
+	p.Char.Equip[model.CapeSlot] = model.Item{Index: 548, UID: "invalid"}
+	w.joinKingdom(p.Session, p, model.KingdomHekalotia)
+	if st.saves != 0 || sapphireCount(p.Char) != 20 || p.Char.Equip[model.CapeSlot].Index != 548 {
+		t.Fatal("invalid identity consumed payment")
+	}
+	p.Char.Equip[model.CapeSlot] = model.Item{}
+	w.joinKingdom(p.Session, p, model.KingdomHekalotia)
+	cape := p.Char.Equip[model.CapeSlot]
+	if cape.UID == "" || cape.Index != 545 || sapphireCount(p.Char) != 16 {
+		t.Fatal("first cape has no identity or wrong cost")
+	}
+	w.leaveKingdom(p.Session, p, time.Date(2026, 7, 27, 12, 0, 0, 0, time.Local))
+	if st.saves != 2 || p.Char.Equip[model.CapeSlot].UID != cape.UID || sapphireCount(p.Char) != 0 {
+		t.Fatal("direct conversion lost identity or charged the wrong cost")
+	}
+}
+
 func TestKingdomJoinPromoteLeaveLifecycle(t *testing.T) {
 	w, p, st := handlerTestWorld(t)
 	p.Char.Score.Level = 255

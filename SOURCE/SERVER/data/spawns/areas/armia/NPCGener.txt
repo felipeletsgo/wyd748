@@ -1010,36 +1010,6 @@
 	DestRange:	2
 	DestWait:	6
 
-#	[1206]
-	MinuteGenerate:	1
-	MaxNumMob:	3
-	MinGroup:	1
-	MaxGroup:	1
-	Leader:	Krill
-	Follower:	Gremlin
-	RouteType:	2
-	StartX:	2312
-	StartY:	2046
-	StartRange:	1
-	StartWait:	9
-	DestX:	2314
-	DestY:	2047
-	DestWait:	6
-
-#	[1207]
-	MinuteGenerate:	2
-	RespawnSeconds:	24
-	MaxNumMob:	1
-	Leader:	Rei_Gremlin
-	RouteType:	2
-	StartX:	2315
-	StartY:	2046
-	StartRange:	1
-	StartWait:	9
-	DestX:	2317
-	DestY:	2047
-	DestWait:	6
-
 #	[1208]
 	MinuteGenerate:	1
 	MaxNumMob:	3

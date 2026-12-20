@@ -24,6 +24,9 @@ type StoredItem struct {
 }
 
 type StorageSnapshot struct {
+	savedUID     string
+	CharacterRef string `json:"characterRef,omitempty"`
+
 	AsOf          time.Time    `json:"asOf"`
 	Capacity      int          `json:"capacity"`
 	CharacterSlot *int         `json:"characterSlot,omitempty"`
@@ -32,7 +35,7 @@ type StorageSnapshot struct {
 }
 
 func (h *Handler) inventory(w http.ResponseWriter, r *http.Request) {
-	s, _, ok := h.current(r)
+	s, key, ok := h.current(r)
 	if !ok || s.Account == "" {
 		failure(w, 401, "Sign in to view your inventory")
 		return
@@ -42,7 +45,15 @@ func (h *Handler) inventory(w http.ResponseWriter, r *http.Request) {
 		failure(w, 400, "Invalid character slot")
 		return
 	}
-	snapshot, err := h.cfg.Backend.Inventory(r.Context(), s.Account, int(selector[0]-'0'))
+	slot := int(selector[0] - '0')
+	snapshot, err := h.cfg.Backend.Inventory(r.Context(), s.Account, slot)
+	if err == nil {
+		snapshot.CharacterRef = characterRef(key, slot, snapshot.savedUID)
+		if snapshot.CharacterRef == "" || snapshot.CharacterSlot == nil || *snapshot.CharacterSlot != slot {
+			failure(w, 503, "Storage unavailable")
+			return
+		}
+	}
 	h.storageReply(w, snapshot, err)
 }
 
@@ -110,16 +121,21 @@ func (d *Database) readStorage(ctx context.Context, query string, args ...any) (
 	if err != nil {
 		return StorageSnapshot{}, err
 	}
-	if err := json.Unmarshal(projection, &result); err != nil {
+	saved := struct {
+		*StorageSnapshot
+		UID string `json:"savedUID"`
+	}{StorageSnapshot: &result}
+	if err := json.Unmarshal(projection, &saved); err != nil {
 		return StorageSnapshot{}, err
 	}
+	result.savedUID = saved.UID
 	return result, nil
 }
 
 // Filtering happens inside SQL: reserved ABI cells and internal item data
 // never leave PostgreSQL. Each collection and timestamp share one statement.
 const inventorySQL = `SELECT jsonb_build_object(
- 'capacity',$3::integer,'characterSlot',$2::integer,
+ 'savedUID',c->>'uid','capacity',$3::integer,'characterSlot',$2::integer,
  'items',COALESCE((SELECT jsonb_agg(jsonb_build_object(
    'slot',ordinal-1,'itemId',(item->>'index')::integer,
    'effects',COALESCE(item->'eff','[0,0,0,0,0,0]'::jsonb)) ORDER BY ordinal)

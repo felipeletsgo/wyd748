@@ -98,6 +98,11 @@ type criticalLiveMutationOptions struct {
 	// character overrides the sidecar with an explicit state; a nil state
 	// deletes that UID's sidecar in the same transaction (character deletion).
 	character *criticalCharacterState
+	// instances retires exact-UID Hell Gate claims in the same transaction.
+	instances *hellGateClaimRetirement
+	// nameClaim holds a temporary in-flight character-name claim until the
+	// durable outcome is conclusive, including verified quarantine recovery.
+	nameClaim *criticalNameClaim
 	// removeActiveCharacter installs an empty selected slot after acknowledgement.
 	// The retained character identity must survive both lifecycle checks.
 	removeActiveCharacter bool
@@ -106,6 +111,9 @@ type criticalLiveMutationOptions struct {
 	check func() error
 	// reject settles non-account side effects after a certified rejection.
 	reject func()
+	// rejectErr receives the certified store error when a producer needs to
+	// distinguish conflict reasons (e.g. a transactional name conflict).
+	rejectErr func(error)
 }
 
 var errCriticalLiveMutationIdentity = errors.New("critical persistence: live mutation lost its participant identity")
@@ -130,13 +138,27 @@ func accountCarryOrGoldChanged(before, after *model.Account) bool {
 // producer then reports failure exactly as its legacy save error path did.
 func (w *World) queueCriticalLiveMutation(operation string, images []criticalPreimage,
 	publish func(), options criticalLiveMutationOptions) error {
+	nameSettled := false
+	settleName := func(committed bool) {
+		if nameSettled || options.nameClaim == nil {
+			return
+		}
+		nameSettled = true
+		w.settleCharacterNameClaim(options.nameClaim, committed)
+	}
+	admitted := false
+	defer func() {
+		if !admitted {
+			settleName(false)
+		}
+	}()
 	if len(images) == 0 {
 		return errCriticalLiveMutationIdentity
 	}
 	for _, image := range images {
-		if w.criticalTradeReserved(image.player) {
+		if conflict := w.criticalTradeConflict(image.player); conflict != noConflict {
 			w.restoreCriticalPreimages(images)
-			return errCriticalPersistenceBusy
+			return conflict.busy()
 		}
 	}
 	participants := make([]*Player, len(images))
@@ -184,6 +206,11 @@ func (w *World) queueCriticalLiveMutation(operation string, images []criticalPre
 				return errCriticalLiveMutationIdentity
 			}
 		}
+		if options.instances != nil {
+			if err := options.instances.check(); err != nil {
+				return err
+			}
+		}
 		if options.check != nil {
 			return options.check()
 		}
@@ -196,15 +223,29 @@ func (w *World) queueCriticalLiveMutation(operation string, images []criticalPre
 			}
 			image.player.SpecialCoins = maps.Clone(proposedCoins[i])
 		}
+		if options.instances != nil {
+			options.instances.install()
+		}
 		return nil
 	}
 	write := criticalWrite{accounts: proposals, character: sidecar}
-	_, err := w.submitCriticalWriteWithRejection(write, participants, false,
+	if options.instances != nil {
+		write.instances = options.instances.snapshot(w)
+		write.instanceKeys = options.instances.keys
+	}
+	id, err := w.submitCriticalWriteWithRejection(write, participants, false,
 		func(criticalPersistenceResult) error {
 			if err := check(); err != nil || options.removeActiveCharacter {
+				if err == nil {
+					settleName(true)
+				}
 				return err
 			}
-			return install()
+			if err := install(); err != nil {
+				return err
+			}
+			settleName(true)
+			return nil
 		}, func(criticalPersistenceResult) error {
 			if options.removeActiveCharacter {
 				if err := install(); err != nil {
@@ -224,13 +265,27 @@ func (w *World) queueCriticalLiveMutation(operation string, images []criticalPre
 			if err := check(); err != nil {
 				return err
 			}
-			if options.reject != nil {
+			settleName(false)
+			if options.rejectErr != nil {
+				options.rejectErr(result.err)
+			} else if options.reject != nil {
 				options.reject()
 			}
 			log.Printf("%s persistence rejected: %v", operation, result.err)
 			return nil
 		})
-	return err
+	if err != nil {
+		return err
+	}
+	admitted = true
+	if options.nameClaim != nil && w.criticalWrites != nil {
+		if continuation := w.criticalWrites.continuations[id]; continuation != nil {
+			continuation.releaseQuarantine = func(status string) {
+				settleName(status == "committed")
+			}
+		}
+	}
+	return nil
 }
 
 func (w *World) restoreCriticalPreimages(images []criticalPreimage) {

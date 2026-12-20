@@ -22,7 +22,8 @@ import (
 
 // This gate intentionally refuses the production database. It exercises the
 // real registration role and the same privilege script used in deployment.
-func TestPlayerDatabaseIntegration(t *testing.T) {
+func playerDatabaseFixture(t *testing.T) (*store.PostgresStore, *pgxpool.Pool, *Database, string) {
+	t.Helper()
 	ownerURL, playerURL := os.Getenv("WYD_TEST_PLAYER_OWNER_URL"), os.Getenv("WYD_TEST_PLAYER_DATABASE_URL")
 	if ownerURL == "" || playerURL == "" {
 		t.Skip("dedicated player database fixture is not configured")
@@ -40,12 +41,12 @@ func TestPlayerDatabaseIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer writer.Close()
+	t.Cleanup(writer.Close)
 	owner, err := pgxpool.New(ctx, ownerURL)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer owner.Close()
+	t.Cleanup(owner.Close)
 	privileges, err := os.ReadFile(os.Getenv("WYD_TEST_PLAYER_PRIVILEGES"))
 	if err != nil {
 		t.Fatal(err)
@@ -57,10 +58,36 @@ func TestPlayerDatabaseIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	t.Cleanup(db.Close)
 	if err := db.Ping(ctx); err != nil {
 		t.Fatal(err)
 	}
+
+	return writer, owner, db, ownerURL
+}
+
+func TestL24PlayerRegistrationIntegration(t *testing.T) {
+	writer, _, db, _ := playerDatabaseFixture(t)
+	ctx := context.Background()
+	var role string
+	var insert, update, remove bool
+	if err := db.pool.QueryRow(ctx, "SELECT current_user,has_table_privilege('accounts','INSERT'),has_table_privilege('accounts','UPDATE'),has_table_privilege('accounts','DELETE')").Scan(&role, &insert, &update, &remove); err != nil || role != "wyd_player" || !insert || update || remove {
+		t.Fatalf("registration role %s insert=%t update=%t delete=%t err=%v", role, insert, update, remove, err)
+	}
+	seed, err := account.Create(db, "BatchSeed", "Safe1234", "Safe1234")
+	if err != nil {
+		t.Fatal(err)
+	}
+	verifyConcurrentRegistration(t, db, *seed, "BatchRace")
+	winner, err := writer.LoadAccount("BatchRace")
+	if err != nil || winner == nil || !account.ValidStarterCargo(&winner.Cargo) || winner.Cargo == seed.Cargo {
+		t.Fatalf("starter cargo not independently issued: %v", err)
+	}
+}
+
+func TestPlayerDatabaseIntegration(t *testing.T) {
+	writer, owner, db, ownerURL := playerDatabaseFixture(t)
+	ctx := context.Background()
 	// The restricted role can update security counters, but no game-state table.
 	quota := []authlimit.Limit{{Key: "validation:player-role", Window: time.Hour, Maximum: 1}}
 	if wait, err := db.AuthenticationLimiter().Admit(ctx, quota); err != nil || wait != 0 {
@@ -140,29 +167,7 @@ func TestPlayerDatabaseIntegration(t *testing.T) {
 		}
 	}
 
-	// Duplicate registration remains atomic when workers race.
-	concurrent := *a
-	concurrent.Name = "RacePlayer"
-	var successes, duplicates atomic.Int32
-	var wg sync.WaitGroup
-	for i := 0; i < 8; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			err := db.CreateAccount(&concurrent)
-			if err == nil {
-				successes.Add(1)
-			} else if errors.Is(err, store.ErrAccountExists) {
-				duplicates.Add(1)
-			} else {
-				t.Error(err)
-			}
-		}()
-	}
-	wg.Wait()
-	if successes.Load() != 1 || duplicates.Load() != 7 {
-		t.Fatalf("duplicate race: successes=%d duplicates=%d", successes.Load(), duplicates.Load())
-	}
+	verifyConcurrentRegistration(t, db, *a, "RacePlayer")
 
 	uid, err := model.NewCharacterUID()
 	if err != nil {
@@ -421,4 +426,42 @@ func TestPlayerDatabaseIntegration(t *testing.T) {
 	if strings.Contains(string(encoded), "passwordHash") || strings.Contains(string(encoded), "WebPlayer") {
 		t.Fatal("ranking leaked private account data")
 	}
+}
+
+// Each request owns the cargo that CreateAccount replaces after the INSERT.
+func verifyConcurrentRegistration(t *testing.T, db *Database, seed model.Account, name string) {
+	t.Helper()
+	seed.Name = name
+	seed.Cargo = [model.MaxCargo]model.Item{}
+	var successes, duplicates atomic.Int32
+	var wg sync.WaitGroup
+	start := make(chan struct{})
+	for range 8 {
+		wg.Add(1)
+		go func(candidate model.Account) {
+			defer wg.Done()
+			<-start
+			err := db.CreateAccount(&candidate)
+			switch {
+			case err == nil:
+				successes.Add(1)
+				if !account.ValidStarterCargo(&candidate.Cargo) {
+					t.Error("winner did not receive starter cargo")
+				}
+			case errors.Is(err, store.ErrAccountExists):
+				duplicates.Add(1)
+				if candidate.Cargo != seed.Cargo {
+					t.Error("duplicate received cargo")
+				}
+			default:
+				t.Error(err)
+			}
+		}(seed)
+	}
+	close(start)
+	wg.Wait()
+	if successes.Load() != 1 || duplicates.Load() != 7 {
+		t.Fatalf("duplicate race: successes=%d duplicates=%d", successes.Load(), duplicates.Load())
+	}
+	t.Logf("concurrent insert: successes=%d duplicates=%d", successes.Load(), duplicates.Load())
 }

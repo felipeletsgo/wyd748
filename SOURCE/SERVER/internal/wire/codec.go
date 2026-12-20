@@ -232,6 +232,9 @@ func partyDisplayHP(hp, maxHP uint32) (uint32, uint32) {
 	}
 	displayMax := min((uint64(maxHP)+1)/100, math.MaxInt16)
 	displayHP := uint64(hp) * displayMax / uint64(maxHP)
+	if hp != 0 && displayHP == 0 {
+		displayHP = 1
+	}
 	return uint32(displayHP), uint32(displayMax)
 }
 

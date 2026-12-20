@@ -53,14 +53,21 @@ const channelCopy = portuguese ? {
   incompletePresence: 'Presence could not be confirmed for every account.',
 };
 let session: Session | undefined;
+let loginReady = false;
+let initPending = false;
 let loginSubmitting = false;
+let challengeError = '';
+let sessionGeneration = 0;
+let initRequest = 0;
 const loginChallenge = new RegistrationChallenge(el('staff-challenge'), error => {
+  challengeError = error ?? '';
   updateLogin();
   if (error) text('login-message', error);
 });
-function updateLogin() { el<HTMLButtonElement>('login-submit').disabled = !session || !loginChallenge.token || loginSubmitting; }
+function updateLogin() { el<HTMLButtonElement>('login-submit').disabled = initPending || (!session && !loginReady) || !loginChallenge.token || loginSubmitting; }
 let snapshot: Overview | undefined;
-let busy = false;
+let overviewRequest = 0;
+let overviewBusy: { session: number; request: number } | undefined;
 let offset = 0;
 let search = '';
 let filters: Record<string, string> = {};
@@ -71,7 +78,15 @@ let directorySnapshot: AccountDirectory | undefined;
 let directorySearch = '';
 let directoryCursor = '';
 let directoryHistory: string[] = [];
-let directoryBusy = false;
+let directoryRequest = 0;
+let directoryBusy: { session: number; request: number } | undefined;
+let accountCreateRequest = 0;
+let accountCreateDraft = 0;
+let accountCreateBusy: { session: number; request: number } | undefined;
+let navScrollToken = 0;
+const isOverviewBusy = () => overviewBusy !== undefined && overviewBusy.session === sessionGeneration && overviewBusy.request === overviewRequest;
+const isDirectoryBusy = () => directoryBusy !== undefined && directoryBusy.session === sessionGeneration && directoryBusy.request === directoryRequest;
+const isAccountCreateBusy = () => accountCreateBusy !== undefined && accountCreateBusy.session === sessionGeneration && accountCreateBusy.request === accountCreateRequest;
 
 class APIError extends Error {
   constructor(public status: number, public code: string) { super(code); }
@@ -126,7 +141,30 @@ const messages: Record<string, string> = {
 function explain(error: unknown) {
   return error instanceof APIError ? (messages[error.code] ?? 'The service could not complete this request. Please try again.') : 'Could not connect to the panel. Check your connection and try again.';
 }
+function isSessionLoss(error: unknown): error is APIError {
+  if (!(error instanceof APIError)) return false;
+  if (error.code === 'invalid_admin_pin' || error.code === 'invalid_credentials') return false;
+  return error.code === 'authentication_required' || error.code === 'staff_revoked' || error.code === 'invalid_csrf' || error.status === 401;
+}
+function endSession(message: string) {
+  session = undefined;
+  loginReady = true;
+  initPending = false;
+  try { resetSnapshot(true); } finally {
+    showSession();
+    text('login-message', message);
+    loginChallenge.reset();
+    updateLogin();
+  }
+}
+function handleSessionLoss(error: unknown, ownSession: number) {
+  if (ownSession !== sessionGeneration || !session?.authenticated || !isSessionLoss(error)) return false;
+  endSession(explain(error));
+  return true;
+}
 async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+  const ownSession = sessionGeneration;
+  const wasAuthenticated = !!session?.authenticated;
   const response = await fetch(`/api/v1${path}`, {
     method, credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(12000),
     headers: method === 'GET' ? {} : { 'Content-Type': 'application/json', 'X-CSRF-Token': session?.csrf ?? '' },
@@ -134,7 +172,11 @@ async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> 
   });
   if (!response.headers.get('Content-Type')?.includes('application/json')) throw new Error('Unexpected service response');
   const value = await response.json();
-  if (!response.ok) throw new APIError(response.status, value.error ?? 'request_failed');
+  if (!response.ok) {
+    const error = new APIError(response.status, value.error ?? 'request_failed');
+    if (wasAuthenticated && path.startsWith('/staff/')) handleSessionLoss(error, ownSession);
+    throw error;
+  }
   return value as T;
 }
 const globalDropPanel = setupGlobalDrop(api, explain);
@@ -148,12 +190,28 @@ const premiumPanel = setupPremiumShop(api, explain);
 const npcEditorPanel = setupNPCEditor(api, explain);
 const moderationPanel = setupPlayerModeration(api, explain);
 const teleportPanel = setupPlayerTeleport(api, explain);
-const sanctionsPanel = setupSanctions(api, explain);
+const accountPanel = setupAccountPage(api, explain);
+const sanctionsPanel = setupSanctions(api, explain, account => { selectAccount(account, { scrollTo: 'sanctions' }); });
 const noticesPanel = setupStaffNotices(api, explain);
 const maintenancePanel = setupMaintenance(api, explain);
 const auditPanel = setupAuditLog(api, explain);
 const runtimePanel = setupRuntimeCharts(api, explain);
-const accountPanel = setupAccountPage(api, explain);
+function selectAccount(rawAccount: string, options?: { summary?: AccountSummary; scrollTo?: 'account' | 'sanctions' }) {
+  const normalized = rawAccount.trim().toLowerCase();
+  if (!/^[a-z0-9]{1,12}$/.test(normalized)) return false;
+  const lockedBySanctions = sanctionsPanel.unresolvedAccount();
+  const lockedByAccount = accountPanel.unresolvedAccount();
+  const locked = lockedBySanctions || lockedByAccount;
+  if (locked && locked !== normalized) {
+    sanctionsPanel.holdTarget(locked);
+    if (lockedByAccount) accountPanel.holdTarget(locked);
+    return false;
+  }
+  const scrollTo = options?.scrollTo ?? 'account';
+  sanctionsPanel.open(normalized, { scroll: scrollTo === 'sanctions' });
+  accountPanel.open(normalized, options?.summary, { scroll: scrollTo === 'account' });
+  return true;
+}
 const storagePanel = setupPlayerStorage(api, explain);
 const logsPanel = setupServerLogs(api, explain);
 const worldPanel = setupWorldMap(api, explain, uid => { el<HTMLInputElement>('search').value = uid; void query(0, uid); document.getElementById('players')?.scrollIntoView({ block: 'start' }); });
@@ -161,6 +219,36 @@ const instancesPanel = setupInstances(api, explain, (x, y) => worldPanel.focus(x
 const contentPanel = setupContentIndex(api, explain);
 const hasCapability = (...caps: string[]) =>
   !session?.capabilities || caps.some(cap => session?.capabilities?.includes(cap));
+const canSearchDirectory = () => !!session?.authenticated && hasCapability('moderation.player.search');
+function currentFragment() {
+  const raw = (window.location.hash || '').replace(/^#/, '');
+  if (!raw) return '';
+  try { return decodeURIComponent(raw); } catch { return raw; }
+}
+function afterLayout(fn: () => void) {
+  if (typeof window.requestAnimationFrame === 'function') window.requestAnimationFrame(() => fn());
+  else queueMicrotask(fn);
+}
+function syncSectionNavigation(restoreTarget: boolean) {
+  const fragment = currentFragment();
+  const links = Array.from(document.querySelectorAll<HTMLAnchorElement>('.nav-link'));
+  const matched = fragment ? links.find(link => link.getAttribute('href') === `#${fragment}`) : undefined;
+  const activeLink = matched ?? (!fragment ? (links.find(link => link.getAttribute('href') === '#overview') ?? links[0]) : undefined);
+  for (const item of links) {
+    const selected = item === activeLink;
+    item.classList.toggle('active', selected);
+    if (selected) item.setAttribute('aria-current', 'location');
+    else item.removeAttribute('aria-current');
+  }
+  if (!restoreTarget || !session?.authenticated || el('dashboard').hidden) return;
+  const targetId = fragment || 'overview';
+  const token = ++navScrollToken;
+  afterLayout(() => {
+    if (token !== navScrollToken || !session?.authenticated || el('dashboard').hidden) return;
+    activeLink?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    document.getElementById(targetId)?.scrollIntoView?.({ block: 'start' });
+  });
+}
 function refreshStaffOps() {
   if (hasCapability('server.notice')) void noticesPanel.refresh();
   if (hasCapability('server.shutdown')) void maintenancePanel.refresh();
@@ -169,7 +257,7 @@ function refreshStaffOps() {
 }
 function refreshAuthorizedPanels(nextOffset = 0, dirCursor = directoryCursor) {
   if (hasCapability('server.status', 'moderation.player.search')) void query(nextOffset);
-  if (hasCapability('moderation.player.search')) void loadDirectory(dirCursor);
+  if (canSearchDirectory()) void loadDirectory(dirCursor);
   if (hasCapability('game.event.global-drop')) void globalDropPanel.refresh();
   if (hasCapability('game.event.quiz')) void quizPanel.refresh();
   if (hasCapability('game.boss.summon')) void bossesPanel.refresh();
@@ -183,43 +271,95 @@ function refreshAuthorizedPanels(nextOffset = 0, dirCursor = directoryCursor) {
 }
 function showSession() {
   const authenticated = session?.authenticated ?? false;
+  const dashboard = el('dashboard');
+  const wasHidden = dashboard.hidden;
   el<HTMLButtonElement>('account-create-submit').disabled = !authenticated;
   el('login').hidden = authenticated;
-  el('dashboard').hidden = !authenticated;
+  dashboard.hidden = !authenticated;
   el('staff-navigation').hidden = !authenticated;
   text('access-badge', authenticated ? `Staff / ${session!.account}` : 'Restricted access');
   if (authenticated) {
     text('session-account', session!.account);
     text('session-expiry', `Expires at ${date(session!.expiresAt)} · 15 min of inactivity`);
+    syncSectionNavigation(wasHidden && Boolean(currentFragment()));
+  } else {
+    text('session-account', '—');
+    text('session-expiry', '—');
   }
 }
-function resetSnapshot() {
-  globalDropPanel.reset();
-  quizPanel.reset();
-  bossesPanel.reset();
-  pvpDoorPanel.reset();
-  recoveryPanel.reset();
-  oxEventPanel.reset();
-  colosseumPanel.reset();
-  premiumPanel.reset();
-  npcEditorPanel.reset();
-  moderationPanel.reset();
-  teleportPanel.reset();
-  sanctionsPanel.reset();
-  noticesPanel.reset();
-  maintenancePanel.reset();
-  auditPanel.reset();
-  runtimePanel.reset();
-  accountPanel.reset();
-  storagePanel.reset();
-  logsPanel.reset();
-  worldPanel.reset();
-  instancesPanel.reset();
-  contentPanel.reset();
+function resetControl(control: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement) {
+  if (typeof control.setCustomValidity === 'function') control.setCustomValidity('');
+  if (control.form) return;
+  if ('options' in control) {
+    const options = Array.from(control.options ?? []);
+    const chosen = options.find(opt => opt.defaultSelected) ?? options[0];
+    control.value = chosen ? chosen.value : '';
+  } else if ('checked' in control && (control.type === 'checkbox' || control.type === 'radio')) {
+    control.checked = Boolean(control.defaultChecked);
+  } else {
+    control.value = control.defaultValue ?? '';
+  }
+}
+function resetDashboardControls() {
+  const dashboard = el('dashboard');
+  for (const form of dashboard.querySelectorAll<HTMLFormElement>('form')) form.reset();
+  for (const control of dashboard.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('input, select, textarea')) {
+    resetControl(control);
+  }
+}
+function resetLoginForm() {
+  const form = el<HTMLFormElement>('login-form');
+  form.reset();
+  for (const id of ['username', 'password', 'adminPin']) {
+    const input = el<HTMLInputElement>(id);
+    if (typeof input.setCustomValidity === 'function') input.setCustomValidity('');
+    input.value = '';
+  }
+}
+function resetSnapshot(clearLogin = false) {
+  sessionGeneration++;
+  initRequest++;
+  initPending = false;
+  overviewRequest++;
+  directoryRequest++;
+  persistentRequest++;
+  accountCreateRequest++;
+  accountCreateDraft++;
+  navScrollToken++;
+  overviewBusy = undefined;
+  directoryBusy = undefined;
+  accountCreateBusy = undefined;
+
+  resetDashboardControls();
+  if (clearLogin) resetLoginForm();
+
+  text('session-account', '—');
+  text('session-expiry', '—');
+  text('account-create-message', 'The account can sign in to the game once created.');
+  text('filter-message', 'Filters run in the same server pass as the search. An area needs X, Y and radius.');
+  const donateLedger = document.getElementById('donate-ledger');
+  if (donateLedger) {
+    const cell = document.createElement('td'); cell.colSpan = 5; cell.className = 'empty'; cell.textContent = 'No account selected.';
+    const row = document.createElement('tr'); row.append(cell); donateLedger.replaceChildren(row);
+  }
+  const eventReserved = document.getElementById('event-reserved'); if (eventReserved) eventReserved.textContent = '—';
+  const loginsNote = document.getElementById('account-logins-note'); if (loginsNote) loginsNote.textContent = 'Last 50 admitted game logins, kept 90 days.';
+  const runtimeBreaker = document.getElementById('runtime-breaker'); if (runtimeBreaker) runtimeBreaker.textContent = '';
+
+  for (const panel of [
+    globalDropPanel, quizPanel, bossesPanel, pvpDoorPanel, recoveryPanel, oxEventPanel,
+    colosseumPanel, premiumPanel, npcEditorPanel, moderationPanel, teleportPanel, sanctionsPanel,
+    noticesPanel, maintenancePanel, auditPanel, runtimePanel, accountPanel, storagePanel,
+    logsPanel, worldPanel, instancesPanel, contentPanel,
+  ]) {
+    try { panel.reset(); } catch { /* isolate one panel reset failure */ }
+  }
+
   snapshot = undefined; offset = 0; search = ''; filters = {};
   for (const id of Object.values(filterInputs)) el<HTMLInputElement>(id).value = '';
   closeInspector();
   el<HTMLInputElement>('search').value = '';
+  el<HTMLButtonElement>('refresh').disabled = false;
   for (const id of ['metric-online','metric-auth','metric-mobs','metric-queue','world-uptime','world-tick','world-lag','diagnostics-asof','postgres-queue','persistence-failures','world-panics','player-count','snapshot-time']) text(id,'—');
   text('world-state','Not queried');
   text('snapshot-state','Waiting for a query');
@@ -230,16 +370,26 @@ function resetSnapshot() {
   resetDirectory();
 }
 async function init() {
-  el<HTMLButtonElement>('login-submit').disabled = true;
+  const ownSession = sessionGeneration;
+  const requestId = ++initRequest;
+  initPending = true;
+  updateLogin();
   try {
-    session = await api<Session>('/auth/session');
-    showSession(); text('login-message','');
+    const nextSession = await api<Session>('/auth/session');
+    if (ownSession !== sessionGeneration || requestId !== initRequest) return;
+    session = nextSession;
+    loginReady = true;
+    showSession(); text('login-message', challengeError);
     if (session.authenticated) { refreshAuthorizedPanels(0, ''); }
   } catch (error) {
-    session = undefined; showSession(); text('login-message',explain(error));
+    if (ownSession !== sessionGeneration || requestId !== initRequest) return;
+    session = undefined; loginReady = true; showSession(); text('login-message', explain(error));
   } finally {
-    updateLogin();
-    el<HTMLButtonElement>('account-create-submit').disabled = !session?.authenticated;
+    if (ownSession === sessionGeneration && requestId === initRequest) {
+      initPending = false;
+      updateLogin();
+      el<HTMLButtonElement>('account-create-submit').disabled = !session?.authenticated;
+    }
   }
 }
 function emptyRows(message: string) {
@@ -250,6 +400,8 @@ function closeInspector() {
   inspectedUID = undefined;
   persistentRequest++;
   el('player-inspector').hidden = true;
+  for (const id of ['inspector-name','inspector-account','inspector-uid','inspector-session','inspector-class-level','inspector-hp','inspector-mp','inspector-guild','inspector-party','inspector-position','inspector-asof']) text(id,'—');
+  clearPersistent();
 }
 function clearPersistent(state = 'Waiting for a query') {
   text('persistent-state',state); text('persistent-asof','—');
@@ -267,20 +419,18 @@ function renderPersistent(player: PersistentPlayer) {
   text('persistent-exp',`${player.exp.toLocaleString('en-US')} / ${player.hold.toLocaleString('en-US')}`); text('persistent-cp',player.cp);
 }
 async function loadPersistent(player: Player) {
+  const ownSession = sessionGeneration;
   const requestId = ++persistentRequest;
   clearPersistent('Querying PostgreSQL…');
   try {
     const params = new URLSearchParams({account: player.account});
     const value = await api<PersistentPlayer>(`/staff/players/${encodeURIComponent(player.uid)}/persistent?${params}`);
-    if (requestId !== persistentRequest || inspectedUID !== player.uid) return;
+    if (ownSession !== sessionGeneration || requestId !== persistentRequest || inspectedUID !== player.uid) return;
     if (value.version !== 1 || value.uid !== player.uid || value.account.toLowerCase() !== player.account.toLowerCase()) throw new Error('Invalid persistent state');
     renderPersistent(value);
   } catch (error) {
-    if (requestId !== persistentRequest || inspectedUID !== player.uid) return;
-    if (error instanceof APIError && (error.status === 401 || error.code === 'staff_revoked')) {
-      session = undefined; resetSnapshot(); showSession(); text('login-message',explain(error));
-      return;
-    }
+    if (ownSession !== sessionGeneration || requestId !== persistentRequest || inspectedUID !== player.uid) return;
+    if (handleSessionLoss(error, ownSession)) return;
     clearPersistent(explain(error));
   }
 }
@@ -332,7 +482,7 @@ function render(data: Overview) {
     const sanction = document.createElement('button'); sanction.type = 'button'; sanction.className = 'button subtle'; sanction.textContent = 'Account';
     const locate = document.createElement('button'); locate.type = 'button'; locate.className = 'button subtle'; locate.textContent = 'Map';
     locate.setAttribute('aria-controls','world'); locate.addEventListener('click',() => worldPanel.focus(player.x,player.y)); action.append(locate);
-    sanction.setAttribute('aria-controls','account'); sanction.addEventListener('click',() => { sanctionsPanel.open(player.account); accountPanel.open(player.account); }); action.append(sanction);
+    sanction.setAttribute('aria-controls','account'); sanction.addEventListener('click',() => { selectAccount(player.account, { scrollTo: 'account' }); }); action.append(sanction);
     return row;
   });
   if (rows.length) el('player-rows').replaceChildren(...rows);
@@ -345,6 +495,7 @@ function render(data: Overview) {
   updatePagination();
 }
 function updatePagination() {
+  const busy = isOverviewBusy();
   el<HTMLButtonElement>('previous').disabled = busy || !snapshot || offset === 0;
   el<HTMLButtonElement>('next').disabled = busy || !snapshot?.hasMore;
   text('page-info',snapshot ? `${snapshot.players.length ? offset + 1 : 0}–${offset + snapshot.players.length} of ${snapshot.matched} · Each page requires a new query` : 'Up to 50 players per query · Sorted by UID');
@@ -354,11 +505,12 @@ function emptyDirectory(message: string) {
   const row = document.createElement('tr'); row.append(cell); el('account-directory-rows').replaceChildren(row);
 }
 function resetDirectory() {
+  directoryRequest++;
   directorySnapshot = undefined;
   directorySearch = '';
   directoryCursor = '';
   directoryHistory = [];
-  directoryBusy = false;
+  directoryBusy = undefined;
   el<HTMLInputElement>('account-directory-search').value = '';
   text('account-directory-status','Waiting for a query.');
   text('account-directory-page','Up to 20 accounts per query · Sorted by account');
@@ -366,8 +518,9 @@ function resetDirectory() {
   updateDirectoryPagination();
 }
 function updateDirectoryPagination() {
-  el<HTMLButtonElement>('account-directory-previous').disabled = directoryBusy || directoryHistory.length === 0;
-  el<HTMLButtonElement>('account-directory-next').disabled = directoryBusy || !directorySnapshot?.nextCursor;
+  const busy = isDirectoryBusy();
+  el<HTMLButtonElement>('account-directory-previous').disabled = busy || directoryHistory.length === 0;
+  el<HTMLButtonElement>('account-directory-next').disabled = busy || !directorySnapshot?.nextCursor;
 }
 function characterSummary(account: AccountSummary) {
   const cell = document.createElement('td');
@@ -400,7 +553,7 @@ function renderDirectory(data: AccountDirectory) {
     const updated = document.createElement('td'); updated.textContent = date(account.updatedAt);
     const actions = document.createElement('td');
     const sanctions = document.createElement('button'); sanctions.type = 'button'; sanctions.className = 'button subtle'; sanctions.textContent = 'Open account';
-    sanctions.setAttribute('aria-controls','account'); sanctions.addEventListener('click',() => { sanctionsPanel.open(account.username); accountPanel.open(account.username,account); }); actions.append(sanctions);
+    sanctions.setAttribute('aria-controls','account'); sanctions.addEventListener('click',() => { selectAccount(account.username, { summary: account, scrollTo: 'account' }); }); actions.append(sanctions);
     row.append(username,presence,characterSummary(account),updated,actions);
     return row;
   });
@@ -413,102 +566,154 @@ function renderDirectory(data: AccountDirectory) {
   updateDirectoryPagination();
 }
 async function loadDirectory(nextCursor = directoryCursor, nextSearch = directorySearch, history = directoryHistory) {
-  if (directoryBusy) return;
-  directoryBusy = true; updateDirectoryPagination(); text('account-directory-status','Querying accounts in PostgreSQL…');
+  if (isDirectoryBusy()) return;
+  const ownSession = sessionGeneration;
+  const requestId = ++directoryRequest;
+  directoryBusy = { session: ownSession, request: requestId };
+  updateDirectoryPagination(); text('account-directory-status','Querying accounts in PostgreSQL…');
   try {
     const params = new URLSearchParams({search: nextSearch,cursor: nextCursor,limit: '20'});
     const value = await api<AccountDirectory>(`/staff/accounts?${params}`);
+    if (ownSession !== sessionGeneration || requestId !== directoryRequest) return;
     if (value.version !== 1 || !value.asOf || !Array.isArray(value.accounts) || value.accounts.length > 20) throw new APIError(200,'invalid_snapshot');
     directorySnapshot = value; directorySearch = nextSearch; directoryCursor = nextCursor; directoryHistory = history; renderDirectory(value);
   } catch (error) {
-    if (error instanceof APIError && (error.status === 401 || error.code === 'staff_revoked')) {
-      session = undefined; resetSnapshot(); showSession(); text('login-message',explain(error));
-    } else {
-      text('account-directory-status',explain(error));
+    if (ownSession !== sessionGeneration || requestId !== directoryRequest) return;
+    if (handleSessionLoss(error, ownSession)) return;
+    text('account-directory-status',explain(error));
+  } finally {
+    if (ownSession === sessionGeneration && requestId === directoryRequest) {
+      directoryBusy = undefined;
+      updateDirectoryPagination();
     }
-  } finally { directoryBusy = false; updateDirectoryPagination(); }
+  }
 }
 async function query(nextOffset = 0, nextSearch = search, nextFilters = filters) {
-  if (busy) return;
-  busy = true; el<HTMLButtonElement>('refresh').disabled = true; updatePagination();
+  if (isOverviewBusy()) return;
+  const ownSession = sessionGeneration;
+  const requestId = ++overviewRequest;
+  overviewBusy = { session: ownSession, request: requestId };
+  el<HTMLButtonElement>('refresh').disabled = true; updatePagination();
   text('snapshot-state','Querying the server…');
   text('snapshot-detail',snapshot ? 'Previous data remains visible until the response arrives.' : 'Waiting for a world queue snapshot.');
   try {
     const value = await api<Overview>(`/staff/overview?${new URLSearchParams({search: nextSearch,offset: String(nextOffset),...nextFilters})}`);
+    if (ownSession !== sessionGeneration || requestId !== overviewRequest) return;
     if (value.version !== 1 || value.diagnostics?.version !== 1 || !value.diagnostics.asOf || !Array.isArray(value.players) || value.players.length > 50 || !['running','maintenance'].includes(value.state)) throw new APIError(200, 'invalid_snapshot');
     snapshot = value; offset = value.offset; search = nextSearch; filters = nextFilters; render(value);
   } catch (error) {
-    if (error instanceof APIError && (error.status === 401 || error.code === 'staff_revoked')) {
-      session = undefined; resetSnapshot(); showSession(); text('login-message',explain(error));
-    } else {
-      el('snapshot-banner').classList.add('error');
-      text('snapshot-state',snapshot ? 'Query failed · previous data' : 'Data unavailable');
-      text('snapshot-detail',explain(error));
+    if (ownSession !== sessionGeneration || requestId !== overviewRequest) return;
+    if (handleSessionLoss(error, ownSession)) return;
+    el('snapshot-banner').classList.add('error');
+    text('snapshot-state',snapshot ? 'Query failed · previous data' : 'Data unavailable');
+    text('snapshot-detail',explain(error));
+  } finally {
+    if (ownSession === sessionGeneration && requestId === overviewRequest) {
+      overviewBusy = undefined;
+      el<HTMLButtonElement>('refresh').disabled = false;
+      updatePagination();
     }
-  } finally { busy = false; el<HTMLButtonElement>('refresh').disabled = false; updatePagination(); }
+  }
 }
+const clearPasswordMismatch = () => {
+  el<HTMLInputElement>('new-account-password').setCustomValidity('');
+  el<HTMLInputElement>('new-account-confirmation').setCustomValidity('');
+};
 el<HTMLFormElement>('account-create-form').addEventListener('submit', async event => {
   event.preventDefault();
   const button = el<HTMLButtonElement>('account-create-submit');
-  if (button.disabled || !session?.authenticated) return;
+  if (isAccountCreateBusy() || button.disabled || !session?.authenticated) return;
   const username = el<HTMLInputElement>('new-account-username');
   const password = el<HTMLInputElement>('new-account-password');
   const confirmation = el<HTMLInputElement>('new-account-confirmation');
   const pin = el<HTMLInputElement>('new-account-pin');
+  clearPasswordMismatch();
   if (password.value !== confirmation.value) {
     confirmation.setCustomValidity('Passwords do not match.');
     confirmation.reportValidity();
     return;
   }
-  confirmation.setCustomValidity('');
+  const ownSession = sessionGeneration;
+  const ownDraft = accountCreateDraft;
+  const requestId = ++accountCreateRequest;
+  const payload = {
+    username: username.value,
+    password: password.value,
+    passwordConfirmation: confirmation.value,
+    adminPin: pin.value,
+  };
+  password.value = '';
+  confirmation.value = '';
+  pin.value = '';
+  accountCreateBusy = { session: ownSession, request: requestId };
   button.disabled = true;
   text('account-create-message','Creating the account securely…');
   try {
-    if (!session) session = await api<Session>('/auth/session');
-    const result = await api<AccountCreateResponse>('/accounts','POST',{
-      username:username.value,
-      password:password.value,
-      passwordConfirmation:confirmation.value,
-      adminPin:pin.value,
-    });
-    el<HTMLInputElement>('username').value = result.username;
-    el<HTMLFormElement>('account-create-form').reset();
+    const result = await api<AccountCreateResponse>('/accounts','POST',payload);
+    if (ownSession !== sessionGeneration || requestId !== accountCreateRequest) return;
+    if (ownDraft === accountCreateDraft) {
+      el<HTMLFormElement>('account-create-form').reset();
+      clearPasswordMismatch();
+    }
     text('account-create-message',`Account ${result.username} created. It can now sign in to the game.`);
-    if (session?.authenticated) void loadDirectory('',directorySearch,[]);
+    if (canSearchDirectory()) void loadDirectory('',directorySearch,[]);
   } catch (error) {
-    text('account-create-message',explain(error));
-    if (error instanceof APIError && error.code === 'invalid_csrf') session = undefined;
+    if (ownSession !== sessionGeneration || requestId !== accountCreateRequest) return;
+    if (handleSessionLoss(error, ownSession)) return;
+    text('account-create-message', ownDraft === accountCreateDraft ? explain(error) : '');
   } finally {
-    password.value = '';
-    confirmation.value = '';
-    pin.value = '';
-    button.disabled = !session?.authenticated;
+    if (ownSession === sessionGeneration && requestId === accountCreateRequest) {
+      accountCreateBusy = undefined;
+      button.disabled = !session?.authenticated;
+    }
   }
 });
-el<HTMLInputElement>('new-account-confirmation').addEventListener('input',event => {
-  (event.currentTarget as HTMLInputElement).setCustomValidity('');
-});
+el<HTMLInputElement>('new-account-username').addEventListener('input', () => { accountCreateDraft++; });
+el<HTMLInputElement>('new-account-password').addEventListener('input', () => { accountCreateDraft++; clearPasswordMismatch(); });
+el<HTMLInputElement>('new-account-confirmation').addEventListener('input', () => { accountCreateDraft++; clearPasswordMismatch(); });
+el<HTMLInputElement>('new-account-pin').addEventListener('input', () => { accountCreateDraft++; });
 el<HTMLFormElement>('login-form').addEventListener('submit', async event => {
   event.preventDefault(); const button = el<HTMLButtonElement>('login-submit');
   if (button.disabled || !loginChallenge.token || loginSubmitting) return;
+  const usernameInput = el<HTMLInputElement>('username');
+  const passwordInput = el<HTMLInputElement>('password');
+  const pinInput = el<HTMLInputElement>('adminPin');
+  const credentials = {
+    username: usernameInput.value,
+    password: passwordInput.value,
+    adminPin: pinInput.value,
+    turnstileToken: loginChallenge.token,
+  };
+  passwordInput.value = '';
+  pinInput.value = '';
+  initRequest++; initPending = false;
   loginSubmitting = true; updateLogin();
   text('login-message','Checking credentials…');
   try {
     if (!session) session = await api<Session>('/auth/session');
-    session = await api<Session>('/auth/login','POST',{username:el<HTMLInputElement>('username').value,password:el<HTMLInputElement>('password').value,adminPin:el<HTMLInputElement>('adminPin').value,turnstileToken:loginChallenge.token});
-    resetSnapshot(); showSession(); el<HTMLButtonElement>('refresh').focus();
+    session = await api<Session>('/auth/login','POST',credentials);
+    loginReady = true;
+    resetSnapshot(true); showSession(); text('login-message', '');
+    if (!currentFragment() || currentFragment() === 'overview') el<HTMLButtonElement>('refresh').focus();
     refreshAuthorizedPanels(0, '');
   } catch (error) {
     text('login-message',explain(error)); if (error instanceof APIError && error.code === 'invalid_csrf') session = undefined;
   } finally {
-    el<HTMLInputElement>('password').value = ''; el<HTMLInputElement>('adminPin').value = ''; loginSubmitting = false; loginChallenge.reset(); updateLogin();
+    passwordInput.value = ''; pinInput.value = ''; loginSubmitting = false; loginChallenge.reset(); updateLogin();
   }
 });
 el('logout').addEventListener('click',async () => {
-  const button = el<HTMLButtonElement>('logout'); button.disabled = true;
-  try { await api('/auth/logout','POST',{}); session = undefined; resetSnapshot(); showSession(); await init(); }
-  catch(error) {
-    if (error instanceof APIError && error.code === 'invalid_csrf') {session = undefined;resetSnapshot();showSession();await init();}
+  const button = el<HTMLButtonElement>('logout');
+  const ownSession = sessionGeneration;
+  button.disabled = true;
+  try {
+    await api('/auth/logout','POST',{});
+    if (ownSession !== sessionGeneration) return;
+    endSession('');
+    await init();
+  } catch(error) {
+    if (ownSession !== sessionGeneration) return;
+    if (isSessionLoss(error)) { endSession(''); await init(); }
     else {text('snapshot-state','Could not end the session');text('snapshot-detail',explain(error));el('snapshot-banner').classList.add('error');}
   } finally {button.disabled = false;}
 });
@@ -544,8 +749,11 @@ el('account-directory-next').addEventListener('click',() => {
   if (!next) return;
   void loadDirectory(next,directorySearch,[...directoryHistory,directoryCursor]);
 });
-document.querySelectorAll<HTMLAnchorElement>('.nav-link').forEach(link => link.addEventListener('click',() => {
-  document.querySelectorAll('.nav-link').forEach(item => item.classList.remove('active'));link.classList.add('active');
-}));
+window.addEventListener('hashchange', () => syncSectionNavigation(true));
+window.addEventListener('popstate', () => syncSectionNavigation(true));
+syncSectionNavigation(false);
 void init();
-void loginChallenge.start().catch(error => text('login-message', error instanceof Error ? error.message : 'Human verification unavailable.'));
+void loginChallenge.start().catch(error => {
+  challengeError = error instanceof Error ? error.message : 'Human verification unavailable.';
+  text('login-message', challengeError);
+});

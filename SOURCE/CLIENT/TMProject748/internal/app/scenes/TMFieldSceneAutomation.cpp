@@ -316,6 +316,8 @@ void TMFieldScene::GameAuto()
 					// Without rotation (or on rejection), retain the chosen attack.
 					if (m_cAutoAttack != 1 || m_dwSkillLastTime[idxSkill] == lastCast)
 						g_pObjectManager->m_cSelectShortSkill = selectedSkill;
+					if (g_pObjectManager->m_cSelectShortSkill != selectedSkill)
+						RefreshSelectedSkillDamage();
 					if (m_dwSkillLastTime[idxSkill] != lastCast)
 						return;
 				}
@@ -334,6 +336,8 @@ void TMFieldScene::GameAuto()
 			restoreManualTarget();
 			if (m_cAutoAttack != 1 || m_dwSkillLastTime[idxSkill] == lastCast)
 				g_pObjectManager->m_cSelectShortSkill = selectedSkill;
+			if (g_pObjectManager->m_cSelectShortSkill != selectedSkill)
+				RefreshSelectedSkillDamage();
 			if (m_dwSkillLastTime[idxSkill] != lastCast)
 				return;
 		}

@@ -3,6 +3,9 @@
 This document combines the general source split, [TMFieldScene](#tmfieldscene) and [TMHuman](#tmhuman) records.
 Each record retains its own snapshot, scope and validation. Use the [architecture map](../architecture-map.md) for structure.
 
+The extraction scripts below use the historical `tmproject/` tree and pinned source bodies.
+For the current `SOURCE/CLIENT/` tree, use the architecture and contract tests in [Build-Client.ps1](../../SOURCE/CLIENT/Build-Client.ps1).
+
 Status: complete. File organization, data tables, method decomposition, test
 split and include pruning are done and `CLIENT-TESTED` (visual acceptance).
 Snapshot: 2026-10-02, HEAD `34b7dcae` plus working tree.

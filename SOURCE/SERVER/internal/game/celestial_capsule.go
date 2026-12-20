@@ -209,6 +209,17 @@ func (w *World) useCelestialCapsule(s *net.Session, p *Player, item *model.Item,
 			return
 		}
 	}
+	if characterHasCapsuleAssets(p.Char, int(slot)) {
+		resend()
+		s.Send(wire.MessagePanel(w.msgFor(p, "_WG_Move_Items_Gold_To_Cargo")))
+		return
+	}
+	if w.criticalGuildIDReserved(0) || w.criticalGuildMemberReserved(p.Char.Name) ||
+		w.hasPendingCelestialSealRewards(p.Char.UID) {
+		resend()
+		s.Send(wire.MessagePanel(w.msgFor(p, "_WG_Pending_Rewards_Before_Sealing")))
+		return
+	}
 	id, ok := nextCelestialCapsuleID(p.Account)
 	if !ok {
 		resend()
@@ -227,6 +238,23 @@ func (w *World) useCelestialCapsule(s *net.Session, p *Player, item *model.Item,
 		return
 	}
 
+	charSlot := p.CharSlot
+	oldName := p.Char.Name
+	if charSlot < 0 || charSlot >= len(p.Account.Chars) {
+		resend()
+		return
+	}
+	releasesName := !accountUsesNameExcludingSlot(p.Account, charSlot, oldName)
+	var nameClaim *criticalNameClaim
+	if w.criticalWrites != nil && releasesName {
+		claim, claimed := w.claimCharacterName(oldName)
+		if !claimed {
+			resend()
+			s.Send(wire.MessagePanel(w.msg("_WG_Character_Could_Not_Sealed")))
+			return
+		}
+		nameClaim = &criticalNameClaim{claim: claim, release: true}
+	}
 	images := criticalPreimages(p)
 	oldChar := cloneCharacterState(p.Char)
 	oldChars := append([]model.Char(nil), p.Account.Chars...)
@@ -237,6 +265,7 @@ func (w *World) useCelestialCapsule(s *net.Session, p *Player, item *model.Item,
 	// stores the character snapshot but does not keep active server timers.
 	sealedCharacter.Affects = [16]model.Affect{}
 	sealedCharacter.RuntimeScore = nil
+	sealedCharacter.ArchMortalUID = ""
 	sealedCharacter.X, sealedCharacter.Y = w.charSpawn.X, w.charSpawn.Y
 	consumeOne(&sealedCharacter.Inv[slot])
 	p.Account.CelestialCapsules = append(p.Account.CelestialCapsules, model.CelestialCapsule{
@@ -244,18 +273,10 @@ func (w *World) useCelestialCapsule(s *net.Session, p *Player, item *model.Item,
 		CreatedUnix: w.now().Unix(),
 	})
 	p.Account.Cargo[cargoSlot] = seal
-	charSlot := p.CharSlot
-	oldName := p.Char.Name
-	if charSlot < 0 || charSlot >= len(p.Account.Chars) {
-		p.Account.CelestialCapsules = oldCapsules
-		p.Account.Cargo = oldCargo
-		resend()
-		return
-	}
 	p.Account.Chars[charSlot] = model.Char{}
 	publishSeal := func() {
-		if w.charNames != nil && !accountUsesName(p.Account, oldName) {
-			delete(w.charNames, strings.ToLower(oldName))
+		if !w.transactionalCharacterNames() && w.charNames != nil && !accountUsesName(p.Account, oldName) {
+			delete(w.charNames, normalizeCharacterNameKey(oldName))
 		}
 		// The persisted slot is empty; teardown still needs the old character
 		// to close shop, trade, party and summons with the right identity.
@@ -270,6 +291,7 @@ func (w *World) useCelestialCapsule(s *net.Session, p *Player, item *model.Item,
 		// The cleared slot and the deleted sidecar commit together.
 		err := w.queueCriticalLiveMutation("Celestial sealing", images, publishSeal, criticalLiveMutationOptions{
 			character:             &criticalCharacterState{uid: oldChar.UID},
+			nameClaim:             nameClaim,
 			removeActiveCharacter: true,
 			reject: func() {
 				if !s.IsClosed() {
@@ -337,10 +359,123 @@ func (w *World) onCapsuleInfo(s *net.Session, pkt []byte) {
 	s.Send(wire.CNFCapsuleInfo(uint16(s.ID), id, capsuleInfoFor(capsule)))
 }
 
+func characterHasCapsuleAssets(ch *model.Char, consumedSlot int) bool {
+	if ch == nil {
+		return false
+	}
+	if ch.Gold != 0 {
+		return true
+	}
+	for i, eq := range ch.Equip {
+		if i != 0 && i != model.CapeSlot && eq.Index != 0 {
+			return true
+		}
+	}
+	if consumedSlot >= len(ch.Inv) {
+		return true
+	}
+	for i, inv := range ch.Inv {
+		if inv.Index == 0 {
+			continue
+		}
+		if consumedSlot >= 0 && i == consumedSlot &&
+			inv.Index == model.CelestialSealItem && inv.Eff[0] == 0 &&
+			itemStackAmount(inv) == 1 {
+			if _, filled := model.CelestialSealID(inv); !filled {
+				continue
+			}
+		}
+		return true
+	}
+	return false
+}
+
+func (w *World) hasPendingCelestialSealRewards(uid string) bool {
+	uid = strings.TrimSpace(uid)
+	if w == nil || uid == "" {
+		return false
+	}
+	// The live view supersedes its saved copy. Other channels can retain
+	// medals even when their worlds are not hosted by this process.
+	if registry := w.guilds; registry != nil {
+		if hasTowerMedal(registry.Wars.Medals, uid) {
+			return true
+		}
+		active := max(registry.ActiveWarChannel, 1)
+		for channel, wars := range registry.ChannelWars {
+			if channel != active && hasTowerMedal(wars.Medals, uid) {
+				return true
+			}
+		}
+	}
+	for _, channel := range w.channelWorlds() {
+		if channel != nil && channel.blocksSealForRewards(uid) {
+			return true
+		}
+	}
+	return false
+}
+
+func hasTowerMedal(claims []model.WarMedalClaim, uid string) bool {
+	for _, claim := range claims {
+		if strings.TrimSpace(claim.CharacterUID) == uid {
+			return true
+		}
+	}
+	return false
+}
+
+func (w *World) blocksSealForRewards(uid string) bool {
+	// Whole writes and the deferred reward row can change claim ownership.
+	// A frozen claim remains visible until its runtime write is acknowledged.
+	if w.criticalInstanceRuntimeReserved("") {
+		return true
+	}
+	if w.guilds != nil {
+		// Co-hosted channels share the registry. Read inactive channels without
+		// switching the actor or replacing the live view with its older copy.
+		wars := &w.guilds.Wars
+		if active := w.guilds.ActiveWarChannel; active != 0 && w.channel != 0 && w.channel != active {
+			stored := w.guilds.ChannelWars[w.channel]
+			wars = &stored
+		}
+		// The cutoff survives guild departure before the finish write starts.
+		round, cutoff := &wars.Tower, &w.towerDeadline
+		if !round.Finished && round.Day != "" && cutoff.day == round.Day &&
+			cutoff.channel == w.channel && cutoff.end.Equal(round.EndsAt) {
+			for _, candidate := range cutoff.participants {
+				if candidate.kingdom == round.Kingdom && strings.TrimSpace(candidate.claim.CharacterUID) == uid {
+					return true
+				}
+			}
+		}
+	}
+	for _, claim := range w.hellGateRewards {
+		if strings.TrimSpace(claim.CharacterUID) == uid {
+			return true
+		}
+	}
+	for _, inst := range w.itemInstances {
+		if inst == nil {
+			continue
+		}
+		for _, claim := range inst.HellGatePendingRewards {
+			if strings.TrimSpace(claim.CharacterUID) == uid {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // onPutoutSeal ports _MSG_PutoutSeal. The extracted character is created in a
 // free account slot and keeps face/cape and Celestial progression, but loses
 // equipment, carry, gold and guild as in the native DBSrv.
 func (w *World) onPutoutSeal(s *net.Session, pkt []byte) {
+	w.extractSelectedSeal(s, pkt, sealSelection{})
+}
+
+func (w *World) extractSelectedSeal(s *net.Session, pkt []byte, selection sealSelection) {
 	p := w.players[s]
 	if p == nil || p.Account == nil || p.Char == nil || !p.InWorld ||
 		playerCurHP(p.Char) == 0 {
@@ -349,6 +484,9 @@ func (w *World) onPutoutSeal(s *net.Session, pkt []byte) {
 	// DBSrv closes any trade before touching the seal. Besides reproducing the
 	// native flow, this prevents the same item from being reserved by a trade
 	// window and the extraction at the same time.
+	if p.Trade != nil && p.Trade.invitation.session != nil {
+		w.cancelTrade(p, "invitation superseded")
+	}
 	if p.Trade != nil {
 		w.cancelTrade(p, "Celestial extraction")
 		return
@@ -380,17 +518,28 @@ func (w *World) onPutoutSeal(s *net.Session, pkt []byte) {
 		return
 	}
 	capsule, capsuleIndex := w.capsuleByID(p.Account, id)
-	if capsule == nil || capsule.ItemUID != source.UID {
+	if capsule == nil || capsule.ItemUID != source.UID || !accountOwnsCapsuleSeal(p.Account, capsule) {
 		s.Send(wire.MessagePanel(w.msg("_WG_Spirits_Seal_Data_Unavailable")))
 		return
 	}
+	if characterHasCapsuleAssets(&capsule.Character, -1) {
+		s.Send(wire.MessagePanel(w.msgFor(p, "_WG_Spirits_Seal_Recovery_Required")))
+		return
+	}
 	if !validCapsuleCharacterName(req.name) {
-		s.Send(wire.MessagePanel(w.msg("_WG_Invalid_Character_Name")))
+		s.Send(wire.MessagePanel(w.msgFor(p, "_WG_Invalid_Character_Name")))
+		w.retrySealName(p, selection)
+		return
+	}
+	if accountUsesName(p.Account, req.name) {
+		s.Send(wire.MessagePanel(w.msgFor(p, "_WG_Character_Name_Already_Use")))
+		w.retrySealName(p, selection)
 		return
 	}
 	taken, err := w.characterNameTaken(req.name)
 	if err != nil || taken {
-		s.Send(wire.MessagePanel(w.msg("_WG_Character_Name_Already_Use")))
+		s.Send(wire.MessagePanel(w.msgFor(p, "_WG_Character_Name_Already_Use")))
+		w.retrySealName(p, selection)
 		return
 	}
 	newSlot := -1
@@ -410,6 +559,7 @@ func (w *World) onPutoutSeal(s *net.Session, pkt []byte) {
 	}
 	created := cloneCharacterState(&capsule.Character)
 	created.UID, created.Name = newUID, req.name
+	created.ArchMortalUID = ""
 	created.X, created.Y = w.charSpawn.X, w.charSpawn.Y
 	created.RuntimeScore = nil
 	created.Affects = [16]model.Affect{}
@@ -436,6 +586,12 @@ func (w *World) onPutoutSeal(s *net.Session, pkt []byte) {
 		if source == nil || source.Index != model.CelestialSealItem {
 			return
 		}
+		claim, claimed := w.claimCharacterName(req.name)
+		if !claimed {
+			s.Send(wire.MessagePanel(w.msgFor(p, "_WG_Character_Name_Already_Use")))
+			w.retrySealName(p, selection)
+			return
+		}
 		images := criticalPreimages(p)
 		activeUID := p.Char.UID
 		activeState := buildCharState(p, w.now())
@@ -443,16 +599,6 @@ func (w *World) onPutoutSeal(s *net.Session, pkt []byte) {
 		*source = model.Item{}
 		p.Account.CelestialCapsules = append(p.Account.CelestialCapsules[:capsuleIndex],
 			p.Account.CelestialCapsules[capsuleIndex+1:]...)
-		nameKey := strings.ToLower(req.name)
-		if w.charNames != nil {
-			// Hold the name while the extraction is pending.
-			w.charNames[nameKey] = struct{}{}
-		}
-		releaseName := func() {
-			if w.charNames != nil && !accountUsesName(p.Account, req.name) {
-				delete(w.charNames, nameKey)
-			}
-		}
 		err := w.queueCriticalLiveMutation("Celestial extraction", images, func() {
 			w.returnToCharacterSelectionAfterCommittedChange(p, "Celestial extraction")
 			if !s.IsClosed() {
@@ -461,15 +607,19 @@ func (w *World) onPutoutSeal(s *net.Session, pkt []byte) {
 			log.Printf("[#%d] Celestial capsule id=%d extracted as %q slot=%d", s.ID, id, req.name, newSlot)
 		}, criticalLiveMutationOptions{
 			character: &criticalCharacterState{uid: activeUID, state: activeState},
-			reject: func() {
-				releaseName()
+			nameClaim: &criticalNameClaim{claim: claim},
+			rejectErr: func(err error) {
 				if !s.IsClosed() {
-					s.Send(wire.MessagePanel(w.msg("_WG_Character_Could_Not_Extracted")))
+					msgKey := "_WG_Character_Could_Not_Extracted"
+					if isCharacterNameConflict(err) {
+						msgKey = "_WG_Character_Name_Already_Use"
+					}
+					s.Send(wire.MessagePanel(w.msgFor(p, msgKey)))
+					w.retrySealName(p, selection)
 				}
 			},
 		})
 		if err != nil {
-			releaseName()
 			log.Printf("[#%d] Celestial extraction admission rejected: %v", s.ID, err)
 			s.Send(wire.MessagePanel(w.msg("_WG_Character_Could_Not_Extracted")))
 		}
@@ -507,11 +657,16 @@ func (w *World) onPutoutSeal(s *net.Session, pkt []byte) {
 		p.Account.Cargo = oldCargo
 		p.Account.CelestialCapsules = oldCapsules
 		p.Char = &p.Account.Chars[p.CharSlot]
-		s.Send(wire.MessagePanel(w.msg("_WG_Character_Could_Not_Extracted")))
+		msgKey := "_WG_Character_Could_Not_Extracted"
+		if isCharacterNameConflict(err) {
+			msgKey = "_WG_Character_Name_Already_Use"
+		}
+		s.Send(wire.MessagePanel(w.msgFor(p, msgKey)))
+		w.retrySealName(p, selection)
 		return
 	}
-	if w.charNames != nil {
-		w.charNames[strings.ToLower(req.name)] = struct{}{}
+	if !w.transactionalCharacterNames() && w.charNames != nil {
+		w.charNames[normalizeCharacterNameKey(req.name)] = struct{}{}
 	}
 	w.returnToCharacterSelectionAfterCommittedChange(p, "Celestial extraction")
 	s.Send(wire.MessagePanel(w.msg("_WG_Celestial_Character_Extracted_Successfully")))

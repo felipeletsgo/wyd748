@@ -38,7 +38,8 @@ func TestQuestPartyExperienceInstalledItems(t *testing.T) {
 			leader.Char.Exp = mortalNextLevel[349]
 			member.Char.Score.Level = 10
 			member.Char.Exp = mortalNextLevel[10]
-			member.Char.Hold = 300
+			const initialHold = 100
+			member.Char.Hold = initialHold
 			joinQuestParty(leader, owner, member)
 			owner.Char.Inv[0] = model.Item{Index: index, Eff: [6]byte{effectAmount, 2}}
 			owner.Char.Exp = mortalNextLevel[rule.MinLevel]
@@ -51,8 +52,9 @@ func TestQuestPartyExperienceInstalledItems(t *testing.T) {
 				t.Fatal("one use must retain the full personal reward and commit a single batch")
 			}
 			if leader.Char.Exp != mortalNextLevel[349]+share || member.Char.Exp != beforeMember+share ||
-				member.Char.Hold != 300 || member.Char.Gold != 0 || leader.Char.Gold != 0 ||
-				st.saved[1].Chars[0].Exp != leader.Char.Exp || st.saved[2].Chars[0].Exp != member.Char.Exp {
+				member.Char.Hold != initialHold || member.Char.Gold != 0 || leader.Char.Gold != 0 ||
+				st.saved[1].Chars[0].Exp != leader.Char.Exp || st.saved[2].Chars[0].Exp != member.Char.Exp ||
+				st.saved[2].Chars[0].Hold != initialHold {
 				t.Fatal("each other Mortal must receive a separate share without gold or debt repayment")
 			}
 		})
@@ -284,5 +286,28 @@ func TestQuestPartyExperiencePostgres(t *testing.T) {
 			p == member && (ch.Exp != mortalNextLevel[350] || ch.Score.Level != 350 || ch.CP != 5 || ch.Gold != 0) {
 			t.Fatalf("unexpected persisted outcome for player %d: EXP=%d level=%d CP=%d", p.ID, ch.Exp, ch.Score.Level, ch.CP)
 		}
+	}
+}
+
+func TestQuestNewsOnePointBoundary(t *testing.T) {
+	w, owner, _ := questRewardTestPlayer(t, 39)
+	w.gameplay.EXPRatePercent = 125
+	w.store = &killAuditStore{session: owner.Session}
+	group := []*Player{owner}
+	for id := uint16(2); id <= 5; id++ {
+		p := addZonePlayer(w, id, 2101, 2101, 500)
+		p.Account.Name = fmt.Sprintf("news%d", id)
+		group = append(group, p)
+	}
+	joinQuestParty(group...)
+	normal, edge, full, private := group[1], group[2], group[3], group[4]
+	capExp := mortalNextLevel[350]
+	edge.Char.Score.Level, edge.Char.Exp = 349, capExp-1
+	full.Char.Score.Level, full.Char.Exp = 350, capExp
+	w.playerInstance = map[uint16]string{private.ID: "newsroom"}
+	w.itemInstances = map[string]*ItemInstance{"newsroom": {RuntimeID: "newsroom", MemberIDs: []uint16{private.ID}}}
+	w.useQuestReward(owner.Session, owner, &owner.Char.Inv[0], 0, wisdomBoxRule(), 191)
+	if normal.Char.Exp != 625 || edge.Char.Exp != capExp || edge.Char.Score.Level != 350 || full.Char.Exp != capExp || private.Char.Exp != 0 {
+		t.Fatalf("ordinary=%d one-point=%d full=%d instance=%d", normal.Char.Exp, edge.Char.Exp, full.Char.Exp, private.Char.Exp)
 	}
 }

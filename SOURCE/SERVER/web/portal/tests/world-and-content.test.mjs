@@ -24,6 +24,7 @@ function panelFixture(name) {
   const makeElement = () => ({ value: '16', textContent: '', disabled: false, children: [], handlers: {}, width: 1024, height: 1024,
     append(...children) { this.children.push(...children); },
     replaceChildren(...children) { this.children = children; },
+    setAttribute(name, value) { this[name] = value; },
     addEventListener(type, handler) { this.handlers[type] = handler; },
     getContext: () => drawing, scrollIntoView() {},
   });
@@ -38,9 +39,9 @@ function panelFixture(name) {
   }, () => 'Request failed.');
   return { controller, element, requests, images };
 }
-const zone = { x: 1342, y: 1466, terrainLoaded: false, teleports: [], questZones: [], clearAreas: [], instances: [] };
-const snapshot = name => ({ x: 1342, y: 1466, radius: 16, asOf: '2026-10-22T12:00:00Z', mobs: [],
-  players: [{ uid: '1', name, account: `${name}-account`, level: 100, x: 1342, y: 1466 }] });
+const zone = (x, y) => ({ version: 1, x, y, terrainLoaded: false, teleports: [], questZones: [], clearAreas: [], instances: [] });
+const snapshot = (name, x, y) => ({ version: 1, x, y, radius: 16, asOf: '2026-10-22T12:00:00Z', mobs: [],
+  players: [{ uid: '1', name, account: `${name}-account`, level: 100, x, y, group: 0 }] });
 const instanceView = name => ({ asOf: '2026-10-22T12:00:00Z', instances: [{ name, runtimeId: 'private-instance',
   members: [{ name: `${name}-member`, leader: true }], stage: 1, mobs: 2, x: 1342, y: 1466 }] });
 const content = element => [element.textContent, ...element.children.map(content)].join(' ');
@@ -52,15 +53,19 @@ for (const outcome of ['success', 'failure']) {
     const old = f.requests.slice();
     f.controller.reset();
     f.controller.focus(1400, 1500);
-    if (outcome === 'success') { old[0].resolve(zone); old[1].resolve(snapshot('OldPlayer')); }
+    if (outcome === 'success') { old[0].resolve(zone(1342, 1466)); old[1].resolve(snapshot('OldPlayer', 1342, 1466)); }
     else old.forEach(request => request.reject(new Error('Expired session')));
     await flush();
     assert.equal(content(f.element('world-zone')).trim(), '');
     assert.equal(content(f.element('world-live')).trim(), '');
-    assert.equal(f.element('world-status').textContent, 'Reading…');
+    assert.equal(f.element('world-status')['data-state'], 'loading');
+    assert.match(f.element('world-status').textContent, /1400, 1500/);
     f.controller.focus(1500, 1600);
     assert.equal(f.requests.length, 4, 'old completion released the new request guard');
-    f.requests[2].resolve(zone); f.requests[3].resolve(snapshot('NewPlayer')); await flush();
+    f.requests[2].resolve(zone(1400, 1500)); f.requests[3].resolve(snapshot('Superseded', 1400, 1500)); await flush();
+    assert.equal(f.requests.length, 6, 'latest selection did not start after the active inspection');
+    assert.doesNotMatch(content(f.element('world-live')), /Superseded/);
+    f.requests[4].resolve(zone(1500, 1600)); f.requests[5].resolve(snapshot('NewPlayer', 1500, 1600)); await flush();
     assert.match(content(f.element('world-live')), /NewPlayer-account/);
     assert.doesNotMatch(content(f.element('world-live')), /OldPlayer/);
   });
@@ -91,9 +96,9 @@ test('Map ignores terrain image callbacks from an expired session', () => {
   f.element('world-load').handlers.click();
   f.controller.reset();
   f.images[0].onload(); f.images[0].onerror();
-  assert.equal(f.element('world-status').textContent, 'Terrain not loaded.');
+  assert.equal(f.element('world-terrain-status')['data-state'], 'empty');
   f.element('world-load').handlers.click(); f.images[1].onload();
-  assert.match(f.element('world-status').textContent, /Terrain loaded/);
+  assert.equal(f.element('world-terrain-status')['data-state'], 'loaded');
 });
 
 test('Map pixels and cells convert with the 4x4 attribute scale', () => {

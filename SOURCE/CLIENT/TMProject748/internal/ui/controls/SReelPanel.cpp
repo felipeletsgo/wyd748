@@ -103,6 +103,7 @@ void SReelPanel::SetRoll(bool bRoll, int StopPos1, int StopPos2, int StopPos3, u
 	if (!m_bVisible)
 		return;
 
+	if (bRoll) m_prize.Clear();
 	m_bRoling = bRoll;
 	m_StopPos[0] = StopPos1;
 	m_StopPos[1] = StopPos2;
@@ -172,6 +173,7 @@ void SReelPanel::FrameMove2(stGeomList* pDrawList, TMVector2 ivParentPos, int in
 
 void SReelPanel::SetVisible(int bVisible)
 {
+	if (!bVisible) m_prize.Clear();
 	SPanel::SetVisible(bVisible);
 	const int reelHeight = static_cast<int>(m_vSize.y);
 	for (int reel = 0; reel < 3; ++reel)

@@ -142,7 +142,7 @@ tbody tr:last-child td { border-bottom: 0; }
 .catalog-filters input { flex: 1; min-width: 0; }
 .catalog-filters select { width: auto; max-width: 45%; }
 .page-title { margin-bottom: 24px; }
-.page-title h1 { font-size: 24px; font-weight: 600; margin: 8px 0; }
+.page-title h1 { font-size: 24px; font-weight: 600; margin: 8px 0; overflow-wrap: anywhere; }
 .page-title p { margin: 4px 0; }
 .catalog-values { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 1.25rem; margin: 0; }
 .catalog-values dt { color: var(--muted); font-size: .85rem; margin-bottom: .4rem; }

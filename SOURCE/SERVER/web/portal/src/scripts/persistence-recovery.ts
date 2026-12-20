@@ -1,3 +1,4 @@
+import { checkReceipt, commandCopy, validRecovery } from './command-status';
 import type { components } from '../lib/api.generated';
 type Status = components['schemas']['PersistenceRecoveryStatus'];
 type Command = components['schemas']['PersistenceRecheckCommand'];
@@ -8,6 +9,11 @@ export function setupPersistenceRecovery(api: API, explain: (error: unknown) => 
   const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
   const text = (id: string, value: string) => { el(id).textContent = value; };
   const path = '/staff/persistence/quarantine';
+  const copy = commandCopy();
+  function invalidate() {
+    status = undefined;
+    text('persistence-recovery-asof', copy.stale);
+  }
   let status: Status | undefined;
   let busy = false;
   let generation = 0;
@@ -22,15 +28,13 @@ export function setupPersistenceRecovery(api: API, explain: (error: unknown) => 
 
   function setControls() {
     el<HTMLButtonElement>('persistence-recovery-refresh').disabled = busy;
-    el<HTMLInputElement>('persistence-recovery-reason').disabled = busy;
+    el<HTMLInputElement>('persistence-recovery-reason').disabled = busy || !status;
     el<HTMLButtonElement>('persistence-recovery-check').disabled = busy || !status?.quarantined.some((op) => op.checkable);
   }
 
   function render(value: Status) {
-    status = value;
-    text('persistence-recovery-count', String(value.quarantined.length));
-    text('persistence-recovery-released', String(value.released));
-    el('persistence-recovery-list').replaceChildren(...value.quarantined.map((op) => {
+    if (!validRecovery(value)) throw new Error('Invalid status');
+    const rows = value.quarantined.map((op) => {
       const item = document.createElement('li');
       const kind = op.shared ? 'shared objects: restart required'
         : op.checkable ? 'exact transaction known' : 'no transaction ID: restart required';
@@ -38,8 +42,12 @@ export function setupPersistenceRecovery(api: API, explain: (error: unknown) => 
       item.textContent = `#${op.id} channel ${op.channel}, since ${new Date(op.since).toLocaleString('en-US')}: ` +
         `${op.accounts.join(', ') || 'no account'} (${kind}${last})`;
       return item;
-    }));
+    });
+    text('persistence-recovery-count', String(value.quarantined.length));
+    text('persistence-recovery-released', String(value.released));
+    el('persistence-recovery-list').replaceChildren(...rows);
     text('persistence-recovery-asof', `Snapshot from ${new Date(value.asOf).toLocaleString('en-US')}. The list is not updated automatically.`);
+    status = value;
     setControls();
   }
 
@@ -50,18 +58,17 @@ export function setupPersistenceRecovery(api: API, explain: (error: unknown) => 
     try {
       const value = await api<Status>(path);
       if (current !== generation) return;
-      if (value.version !== 1) throw new Error('Invalid quarantine snapshot');
       render(value);
       text('persistence-recovery-message', 'List retrieved.');
     } catch (error) {
       if (current !== generation) return;
-      status = undefined;
+      invalidate();
       text('persistence-recovery-message', explain(error));
     } finally { if (current === generation) { busy = false; setControls(); } }
   }
 
   async function check() {
-    if (busy || !status) return;
+    if (busy || !status?.quarantined.some(op => op.checkable)) return;
     const reason = el<HTMLInputElement>('persistence-recovery-reason');
     if (!reason.reportValidity()) return;
     const command: Command = { version: 1, operationId: crypto.randomUUID(), reason: reason.value.trim() };
@@ -71,12 +78,13 @@ export function setupPersistenceRecovery(api: API, explain: (error: unknown) => 
     try {
       const result = await api<Result>(path, 'POST', command);
       if (current !== generation) return;
-      if (result.operationId !== command.operationId || !messages[result.code]) throw new Error('Invalid check receipt');
+      checkReceipt(result, command.operationId, messages);
       render(result.status);
       text('persistence-recovery-message', messages[result.code]);
     } catch (error) {
       if (current !== generation) return;
-      text('persistence-recovery-message', `${explain(error)} Refresh the list before trying again.`);
+      invalidate();
+      text('persistence-recovery-message', explain(error));
     } finally { if (current === generation) { busy = false; setControls(); } }
   }
 

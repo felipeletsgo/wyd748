@@ -1,5 +1,6 @@
 {
   "name": "Skill_Master",
+  "clientMerchant": 11,
   "tipo": "npc",
   "equip": {
     "rosto": {

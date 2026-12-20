@@ -154,62 +154,6 @@ inline const TMVector3 g_vecItemBillPos[28] =
 };
 
 
-inline constexpr stTeleportPos g_TeleportTable[] =
-{
-  { 2116, 2100, 700, g_pMessageStringTable[209] },
-  { 2480, 1716, 700, g_pMessageStringTable[209] },
-  { 2456, 2016, 700, g_pMessageStringTable[209] },
-  // Karden Outpost -> Noatum, priced like the KR client and the server route.
-  { 3648, 3108, 700, g_pMessageStringTable[209] },
-  { 1044, 1724, 0, g_pMessageStringTable[125] },
-  { 1044, 1716, 0, g_pMessageStringTable[126] },
-  { 1044, 1708, 0, g_pMessageStringTable[173] },
-  { 1048, 1764, 0, g_pMessageStringTable[210] },
-  { 2140, 2068, 0, g_pMessageStringTable[213] },
-  { 2468, 1716, 0, g_pMessageStringTable[211] },
-  { 2364, 2284, 0, g_pMessageStringTable[212] },
-  { 144, 3788, 0, g_pMessageStringTable[213] },
-  { 2668, 2156, 0, g_pMessageStringTable[212] },
-  { 144, 3772, 0, g_pMessageStringTable[213] },
-  { 148, 3780, 0, g_pMessageStringTable[215] },
-  { 144, 3780, 0, g_pMessageStringTable[215] },
-  { 1004, 4028, 0, g_pMessageStringTable[214] },
-  { 408, 4072, 0, g_pMessageStringTable[215] },
-  { 1004, 4064, 0, g_pMessageStringTable[214] },
-  { 744, 3820, 0, g_pMessageStringTable[215] },
-  { 1004, 3992, 0, g_pMessageStringTable[214] },
-  { 680, 4076, 0, g_pMessageStringTable[216] },
-  { 916, 3820, 0, g_pMessageStringTable[215] },
-  { 876, 3872, 0, g_pMessageStringTable[216] },
-  { 932, 3820, 0, g_pMessageStringTable[215] },
-  { 188, 188, 0, g_pMessageStringTable[126] },
-  { 2548, 1740, 1000, g_pMessageStringTable[322] },
-  { 1824, 1772, 0, g_pMessageStringTable[218] },
-  { 1172, 4080, 0, g_pMessageStringTable[211] },
-  { 1516, 3996, 0, g_pMessageStringTable[220] },
-  { 1304, 3816, 0, g_pMessageStringTable[219] },
-  { 2452, 1716, 0, g_pMessageStringTable[211] },
-  { 2452, 1988, 0, g_pMessageStringTable[211] },
-  { 3648, 3140, 700, g_pMessageStringTable[211] },
-  { 2480, 1648, 700, g_pMessageStringTable[301] },
-  // Noatum -> Karden Outpost (Nippleheim region). The KR client charges 700;
-  // its portal bit comes from the merged KR AttributeMap.
-  { 1052, 1708, 700, g_pMessageStringTable[321] },
-  // The 7.48 strdef row 485 is empty. Use UIString row 343 for this route.
-  { 1056, 1724, 0, "Kingdom War Field", 343 },
-  { 2364, 4072, 0, g_pMessageStringTable[210] },// Kefra entrance, inside to outside
-  { 1312, 1900, 0, g_pMessageStringTable[1370] },// Kefra entrance, outside to inside
-  { 2360, 3892, 0, g_pMessageStringTable[1370] },// Kefra boss entrance
-  { 2364, 3892, 0, g_pMessageStringTable[1370] },// Kefra boss entrance
-  { 2368, 3892, 0, g_pMessageStringTable[1370] },// Kefra boss entrance
-  // Kefra hall mirror: four-unit block of the server route at (2366, 3925).
-  { 2364, 3924, 700, const_cast<char*>("Uxmal") },
-  { 188, 556, 0, g_pMessageStringTable[1370] },// battle
-  { 145, 556, 0, g_pMessageStringTable[1370] },// battle
-  { 145, 616, 0, g_pMessageStringTable[1370] },// battle
-  { 188, 616, 0, g_pMessageStringTable[1370] }// battle
-};
-
 #include "../ui/AffectSkillIcons.h"
 
 inline constexpr unsigned int g_dwHandIndex[101][2] =

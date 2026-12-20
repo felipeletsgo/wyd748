@@ -97,7 +97,15 @@ void TMFieldScene::SetVisibleShop(int bShow, bool showPanels)
 			m_pInvenPanel->SetVisible(panelsVisible);
 	}
 	if (!bShow && !m_premiumNellPending)
-		m_premiumShop.Close();
+	{
+		ClearPremiumCatalog();
+        if (m_shopQuote || m_shopPending) RequestMerchantList(0);
+		m_sShopTarget = 0;
+		if (m_pGridShop)
+			m_pGridShop->m_dwMerchantID = 0;
+		if (g_pObjectManager)
+			g_pObjectManager->m_nTax = 0;
+	}
 	GetSoundAndPlay(51, 0, 0);
 	return;
 }
@@ -136,6 +144,8 @@ void TMFieldScene::SetVisibleHellGateStore(int bShow)
 			m_pInvenPanel->SetVisible(0);
 		m_dwHellStoreID = 0;
 		m_nHellStoreValue = 0;
+		if (m_pGridHellStore)
+			m_pGridHellStore->m_dwMerchantID = 0;
 		SetGridState();
 		if (m_pMessageBox && m_pMessageBox->IsVisible())
 		{
@@ -159,7 +169,20 @@ int TMFieldScene::OnPacketShopList(MSG_STANDARD* pStd)
 {
 	if (!pStd || !g_pObjectManager)
 		return 0;
-	auto pShopList = reinterpret_cast<MSG_ShopList*>(pStd);
+	if (pStd->Type != 0x7F46 || pStd->Size != 352 || !m_shopPending)
+        return 0;
+    const auto* bytes = reinterpret_cast<const unsigned char*>(pStd);
+    unsigned short merchant{}, version{};
+    unsigned int generation{};
+    memcpy(&merchant, bytes + 236, 2);
+    memcpy(&version, bytes + 238, 2);
+    memcpy(&generation, bytes + 240, 4);
+    const auto list = reinterpret_cast<const MSG_ShopList*>(pStd);
+    if (version != (list->ShopType == 3 ? 2 : 1) || generation != m_shopPending || merchant != m_sShopTarget ||
+        !IsNpcInInteractionRange(merchant) || m_premiumNellPending)
+        return 0;
+    m_shopPending = 0;
+    auto pShopList = reinterpret_cast<MSG_ShopList*>(pStd);
 
 	// ShopType 4 prepares the native fallback without showing it while the
 	// following 0x7F20 opens the embedded shop.
@@ -175,6 +198,8 @@ int TMFieldScene::OnPacketShopList(MSG_STANDARD* pStd)
 		}
 
 		m_pGridShop->Empty();
+        memcpy(m_shopPrices, bytes + 244, sizeof(m_shopPrices));
+        m_shopQuote = generation;
 
 		for (int i = 0; i < 27; ++i)
 		{
@@ -220,55 +245,58 @@ int TMFieldScene::OnPacketShopList(MSG_STANDARD* pStd)
 			}
 		}
 
-		m_premiumNellItems = {};
-		for (int i = 0; i < premium_shop::Slots; ++i)
+		if (pShopList->ShopType == static_cast<int>(premium_shop::ShopType))
 		{
-			const auto& item = pShopList->List[i];
-			if (item.sIndex <= 0 || item.sIndex >= MAX_ITEMLIST) continue;
-			auto& entry = m_premiumNellItems[i];
-			entry.ID = item.sIndex;
-			const auto& name = g_pItemList[item.sIndex].Name;
-			const int length = static_cast<int>(strnlen_s(name, sizeof(name)));
-			const int count = MultiByteToWideChar(1252, 0, name, length, nullptr, 0);
-			entry.Name.resize(count);
-			if (count) MultiByteToWideChar(1252, 0, name, length, entry.Name.data(), count);
-			if (entry.Name.empty())
+			m_premiumNellItems = {};
+			for (int i = 0; i < premium_shop::Slots; ++i)
 			{
-				char fallback[64]{};
-				sprintf_s(fallback, ui_text::RowOr(g_UIString, ui_text::kCatalogItemFallback, "Item %d"), item.sIndex);
-				const int bytes = static_cast<int>(strlen(fallback));
-				const int characters = MultiByteToWideChar(1252, 0, fallback, bytes, nullptr, 0);
-				entry.Name.resize(characters);
-				if (characters) MultiByteToWideChar(1252, 0, fallback, bytes, entry.Name.data(), characters);
+				const auto& item = pShopList->List[i];
+				if (item.sIndex <= 0 || item.sIndex >= MAX_ITEMLIST) continue;
+				auto& entry = m_premiumNellItems[i];
+				entry.ID = item.sIndex;
+				const auto& name = g_pItemList[item.sIndex].Name;
+				const int length = static_cast<int>(strnlen_s(name, sizeof(name)));
+				const int count = MultiByteToWideChar(1252, 0, name, length, nullptr, 0);
+				entry.Name.resize(count);
+				if (count) MultiByteToWideChar(1252, 0, name, length, entry.Name.data(), count);
+				if (entry.Name.empty())
+				{
+					char fallback[64]{};
+					sprintf_s(fallback, ui_text::RowOr(g_UIString, ui_text::kCatalogItemFallback, "Item %d"), item.sIndex);
+					const int bytes = static_cast<int>(strlen(fallback));
+					const int characters = MultiByteToWideChar(1252, 0, fallback, bytes, nullptr, 0);
+					entry.Name.resize(characters);
+					if (characters) MultiByteToWideChar(1252, 0, fallback, bytes, entry.Name.data(), characters);
+				}
+				auto displayedItem = item;
+				const int amount = BASE_GetItemAmount(&displayedItem);
+				entry.Quantity = amount > 0 ? amount : 1;
+				entry.Refinement = BASE_GetItemSanc(&displayedItem);
+				for (const auto& help : g_pItemHelp[item.sIndex].Help)
+				{
+					const int bytes = static_cast<int>(strnlen_s(help, sizeof(help)));
+					if (!bytes) continue;
+					const int count = MultiByteToWideChar(1252, 0, help, bytes, nullptr, 0);
+					std::wstring text(count, L'\0');
+					if (count) MultiByteToWideChar(1252, 0, help, bytes, text.data(), count);
+					entry.Details.push_back(text);
+				}
+				const auto addDetail = [&](const char* text) {
+					const int bytes = static_cast<int>(strlen(text));
+					const int characters = MultiByteToWideChar(1252, 0, text, bytes, nullptr, 0);
+					std::wstring detail(characters, L'\0');
+					if (characters) MultiByteToWideChar(1252, 0, text, bytes, detail.data(), characters);
+					entry.Details.push_back(detail);
+				};
+				item_bonus_text::ForEach(&displayedItem, [&](unsigned int, int, int, const char* text) {
+					addDetail(text);
+				});
+				item_bonus_text::ForEachCombat(&displayedItem, [&](const char* text, unsigned int) {
+					addDetail(text);
+				});
+				for (int effect = 0; effect < 3; ++effect)
+					entry.Effects[effect] = {item.stEffect[effect].cEffect, item.stEffect[effect].cValue};
 			}
-			auto displayedItem = item;
-			const int amount = BASE_GetItemAmount(&displayedItem);
-			entry.Quantity = amount > 0 ? amount : 1;
-			entry.Refinement = BASE_GetItemSanc(&displayedItem);
-			for (const auto& help : g_pItemHelp[item.sIndex].Help)
-			{
-				const int bytes = static_cast<int>(strnlen_s(help, sizeof(help)));
-				if (!bytes) continue;
-				const int count = MultiByteToWideChar(1252, 0, help, bytes, nullptr, 0);
-				std::wstring text(count, L'\0');
-				if (count) MultiByteToWideChar(1252, 0, help, bytes, text.data(), count);
-				entry.Details.push_back(text);
-			}
-			const auto addDetail = [&](const char* text) {
-				const int bytes = static_cast<int>(strlen(text));
-				const int characters = MultiByteToWideChar(1252, 0, text, bytes, nullptr, 0);
-				std::wstring detail(characters, L'\0');
-				if (characters) MultiByteToWideChar(1252, 0, text, bytes, detail.data(), characters);
-				entry.Details.push_back(detail);
-			};
-			item_bonus_text::ForEach(&displayedItem, [&](unsigned int, int, int, const char* text) {
-				addDetail(text);
-			});
-			item_bonus_text::ForEachCombat(&displayedItem, [&](const char* text, unsigned int) {
-				addDetail(text);
-			});
-			for (int effect = 0; effect < 3; ++effect)
-				entry.Effects[effect] = {item.stEffect[effect].cEffect, item.stEffect[effect].cValue};
 		}
 		g_pObjectManager->m_nTax = pShopList->Tax;
 		SetVisibleShop(1, pShopList->ShopType != static_cast<int>(premium_shop::ShopType));
@@ -299,7 +327,12 @@ int TMFieldScene::OnPacketShopList(MSG_STANDARD* pStd)
 			return 0;
 		}
 
-		m_pGridSkillMaster->Empty();
+		if (m_pGridSkillMaster->m_dwMerchantID != merchant) return 0;
+        // Preserve server slots before the native visual reorder.
+        memcpy(m_lessonBooks, pShopList->List, sizeof(m_lessonBooks));
+        memcpy(m_shopPrices, bytes + 244, sizeof(m_shopPrices));
+        m_lessonGeneration = generation;
+        m_pGridSkillMaster->Empty();
 
 		switch ((pShopList->List[0].sIndex - 5000) / 24)
 		{
@@ -501,6 +534,24 @@ int TMFieldScene::OnPacketCloseShop(MSG_STANDARD* pStd)
 	return 1;
 }
 
+int TMFieldScene::OnPacketMerchantPricePolicy(const merchant_price_policy::Packet* packet)
+{
+	if (!packet)
+		return 0;
+	merchant_price_policy::Packet parsed{};
+	if (!merchant_price_policy::Parse(packet, packet->Header.Size, parsed))
+		return 0;
+	merchant_price_policy::Entry previous{};
+	const bool hadPrevious = m_merchantPricePolicies.Find(parsed.MerchantID, previous);
+	if (!m_merchantPricePolicies.Apply(packet, packet->Header.Size))
+		return 0;
+	if (hadPrevious && (previous.Policy != parsed.Policy || previous.TaxRate != parsed.TaxRate) &&
+		m_pMessageBox && m_pMessageBox->IsVisible() && m_pMessageBox->m_dwMessage == 890 &&
+		m_pMessageBox->m_npcTarget == parsed.MerchantID)
+		CancelFieldConfirmation();
+	return 1;
+}
+
 int TMFieldScene::OnPacketItemPrice(MSG_STANDARDPARM2* pStd)
 {
 	g_pItemList[412].nPrice = pStd->Parm1;
@@ -515,13 +566,8 @@ void TMFieldScene::MouseClick_PremiumNPC(TMHuman* pOver)
 	if (!pOver || !m_pMyHuman || !g_pTimerManager || !m_pGridShop || !m_pShopPanel ||
 		m_pShopPanel->IsVisible() || m_premiumNell.IsOpen() || m_premiumNellPending)
 		return;
-	m_nIsMP = 0;
-	MSG_REQShopList stReqShopList{};
-	stReqShopList.Header.Type = MSG_REQShopList_Opcode;
-	stReqShopList.Header.ID = m_pMyHuman->m_dwID;
-	stReqShopList.TargetID = pOver->m_dwID;
 	m_pGridShop->m_dwMerchantID = pOver->m_dwID;
-	SendPacket({stReqShopList.Header.Type, reinterpret_cast<char*>(&stReqShopList), sizeof(stReqShopList)});
+	RequestMerchantList(static_cast<unsigned short>(pOver->m_dwID));
 	m_dwNPCClickTime = g_pTimerManager->GetServerTime();
 	m_sShopTarget = pOver->m_dwID;
 }
@@ -539,7 +585,7 @@ int TMFieldScene::OnPacketPremiumShopState(MSG_STANDARD* packet)
 	if (state.Kind == premium_shop::KindOpen && m_premiumShop.Open && !m_premiumNellPending)
 	{
 		m_premiumNellResult = -1;
-		const bool portuguese = client_language::Read(L"lang.txt") == client_language::Language::Portuguese;
+		const bool portuguese = client_language::Session() == client_language::Language::Portuguese;
 		if (!g_pDevice || !m_premiumNell.Open(g_pDevice->m_hWnd, portuguese, g_pObjectManager->m_szAccountDisplay))
 		{
 			SetVisibleShop(1);
@@ -552,6 +598,7 @@ int TMFieldScene::OnPacketPremiumShopState(MSG_STANDARD* packet)
 
 void TMFieldScene::RefreshPremiumNell()
 {
+	if (!m_premiumShop.Open) return;
 	for (int i = 0; i < premium_shop::Slots; ++i)
 	{
 		m_premiumNellItems[i].Price = m_premiumShop.PriceAt(i);
@@ -693,7 +740,13 @@ void TMFieldScene::CloseActorInteractions(unsigned int actorID)
 {
 	if (!actorID)
 		return;
-	if (m_pendingChallengeNPC == actorID)
+	if (m_recruitTarget == actorID)
+    {
+        m_recruitTarget = 0;
+        if (m_pMessageBox && m_pMessageBox->m_dwMessage == 0xE7B)
+            CancelFieldConfirmation();
+    }
+    if (m_pendingChallengeNPC == actorID)
 		m_pendingChallengeNPC = 0;
 	if (m_pMessageBox && m_pMessageBox->IsVisible() && m_pMessageBox->m_npcTarget == actorID)
 		CancelFieldConfirmation();
@@ -711,7 +764,10 @@ void TMFieldScene::CloseActorInteractions(unsigned int actorID)
 			SetVisibleCargo(0);
 	}
 	if (m_sShopTarget == actorID)
-		m_sShopTarget = 0;
+    {
+        m_shopPending = 0;
+        m_sShopTarget = 0;
+    }
 	if (m_pGridSkillMaster && m_pGridSkillMaster->m_dwMerchantID == actorID && m_pSkillMPanel && m_pSkillMPanel->IsVisible())
 		SetVisibleSkillMaster();
 	if (m_pGridShop && m_pGridShop->m_dwMerchantID == actorID &&
@@ -723,7 +779,58 @@ void TMFieldScene::CloseActorInteractions(unsigned int actorID)
 	}
 	if (actorID == m_dwHellStoreID)
 		SetVisibleHellGateStore(0);
-	if (actorID == m_stAutoTrade.TargetID &&
-		m_pAutoTrade && m_pAutoTrade->IsVisible())
-		SetVisibleAutoTrade(0, 0);
+	// Actor IDs can be reused. Only the matching subscription end closes the panel.
+    if (actorID == m_stAutoTrade.TargetID && m_browseSerial)
+        RefreshShopName(nullptr);
+}
+
+int TMFieldScene::LessonSlot(int book) const
+{
+    if (!m_lessonGeneration || !m_sShopTarget || !m_pGridSkillMaster ||
+        m_pGridSkillMaster->m_dwMerchantID != m_sShopTarget ||
+        !m_pSkillMPanel || !m_pSkillMPanel->IsVisible() || book < 5000 || book > 5095)
+        return -1;
+    for (int slot = 0; slot < 27; ++slot)
+        if (m_lessonBooks[slot].sIndex == book && (m_shopPrices[slot] & 0x80000000u))
+            return slot;
+    return -1;
+}
+
+unsigned int TMFieldScene::LessonTerms(int book) const
+{
+    const int slot = LessonSlot(book);
+    return slot < 0 ? 0 : m_shopPrices[slot];
+}
+
+void TMFieldScene::ClearPremiumCatalog()
+{
+    if (!m_premiumShop.Open || m_premiumNellPending)
+        return;
+    m_premiumNellItems = {};
+    m_premiumShop.Close();
+}
+
+void TMFieldScene::RequestMerchantList(unsigned short merchant)
+{
+    ClearPremiumCatalog();
+    const bool replaceLesson = merchant && m_lessonGeneration;
+    m_lessonGeneration = 0;
+    if (replaceLesson && m_pSkillMPanel && m_pSkillMPanel->IsVisible())
+        SetVisibleSkillMaster();
+    if (m_pMessageBox && m_pMessageBox->m_dwMessage == 4)
+        CancelFieldConfirmation();
+    m_shopQuote = 0;
+    if (++m_shopSequence == 0) ++m_shopSequence;
+    m_shopPending = merchant ? m_shopSequence : 0;
+    m_sShopTarget = merchant;
+    if (!m_pMyHuman) return;
+    struct Request { MSG_STANDARD header; unsigned short npc, version; unsigned int generation; };
+    static_assert(sizeof(Request) == 20);
+    Request request{};
+    request.header.Type = 0x7F45;
+    request.header.ID = m_pMyHuman->m_dwID;
+    request.npc = merchant;
+    request.version = 1;
+    request.generation = m_shopSequence;
+    SendPacket({request.header.Type, reinterpret_cast<char*>(&request), sizeof(request)});
 }

@@ -151,7 +151,7 @@ int RunKefraPortalTests(int& checks)
 
     // Visibility alone does not activate a portal: the movement prompt must
     // resolve its four-unit block in the production table before sending 0x290.
-    const auto globals = ReadSource("SOURCE/CLIENT/TMProject748/internal/core/TMGlobal.h");
+    const auto globals = ReadSource("SOURCE/CLIENT/TMProject748/internal/application/PortalRoutes.h");
     const auto tableStart = globals.find("g_TeleportTable[]");
     const auto tableEnd = globals.find("};", tableStart);
     check(tableStart != std::string::npos && tableEnd != std::string::npos,

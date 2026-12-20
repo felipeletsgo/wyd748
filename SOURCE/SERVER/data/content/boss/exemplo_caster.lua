@@ -27,10 +27,9 @@ return {
   },
 
 
-  -- IDs and ranges match data/catalog/SkillData.csv. Use OFFENSIVE spells:
-  -- 27 (Heal) and 26 (Flash), for example, are not damage skills.
+  -- This encounter extends both catalog ranges to ten tiles.
   skills = {
-    -- Ice Storm (23): ice damage, range 4.
+    -- Skill 23 uses four tiles in the catalog.
     {
       id = 23,
       cooldown_seconds = 2,
@@ -38,7 +37,7 @@ return {
       max_hp_percent = 100,      -- always available
       message = "The Black Archmage summons an ice storm!",
     },
-    -- Divine Shock (28): stronger, only from 40% HP down.
+    -- Skill 28 uses five tiles in the catalog. Enable it at 40% HP or less.
     {
       id = 28,
       cooldown_seconds = 2,

@@ -52,14 +52,18 @@ func applyPlayerRegen(ch *model.Char, base uint32) bool {
 
 func (w *World) tickPlayerRegen(now time.Time) {
 	for _, p := range w.players {
+		if p != nil && p.InviteFrom != 0 && !now.Before(p.InviteUntil) {
+			p.cancelPartyInvite()
+		}
 		if p == nil || !p.InWorld || p.Char == nil || w.criticalPlayerReserved(p) || now.Before(p.NextRegen) {
 			continue
 		}
-		p.NextRegen = now.Add(playerRegenInterval)
+		p.NextRegen, _ = advanceScheduledBoundary(p.NextRegen, now, playerRegenInterval)
 		base := naturalRecovery(w.terrain.AttributeAt(p.X, p.Y))
+		before := currentPartyVitals(p)
 		if applyPlayerRegen(p.Char, base) {
 			w.syncPlayerVitals(p)
-			w.updatePartyMember(p)
+			w.publishPartyChange(p, before)
 		}
 	}
 }

@@ -57,6 +57,34 @@ namespace
         }
     }
 
+    void CheckReporterPaths()
+    {
+        wchar_t path[MAX_PATH]{}, partial[MAX_PATH]{};
+        Check(wyd_wer::FormatDumpPaths(path, partial, L"d", MAXDWORD, MAXDWORD, 31),
+            "measure maximum reporter suffix");
+        std::wstring directory(MAX_PATH - std::wcslen(partial), L'x');
+        directory[0] = L'\u00e3';
+        Check(wyd_wer::SupportsDirectory(directory.c_str()), "longest supported reporter directory");
+        for (unsigned int attempt = 0; attempt < 32; ++attempt) {
+            Check(wyd_wer::FormatDumpPaths(path, partial, directory.c_str(), MAXDWORD, MAXDWORD, attempt),
+                "every collision candidate fits");
+            const std::wstring suffix = attempt ? L"-" + std::to_wstring(attempt) : L"";
+            const auto expected = directory + L"\\client-fastfail-p4294967295-t4294967295" + suffix + L".dmp";
+            Check(expected == path && expected + L".partial" == partial, "exact final and partial names");
+        }
+        Check(std::wcslen(partial) == MAX_PATH - 1, "last available character used");
+        Check(!wyd_wer::SupportsDirectory((directory + L'x').c_str()), "reject one extra character");
+        Check(!wyd_wer::FormatDumpPaths(path, partial, L"d", 1, 1, 32), "reject attempt outside the limit");
+        Check(wyd_wer::FormatDumpPaths(path, partial, L"d", 1, 2, 0) &&
+            std::wcscmp(partial, L"d\\client-fastfail-p1-t2.dmp.partial") == 0, "ordinary name preserved");
+        for (size_t length = 220; length <= 238; ++length) {
+            const std::string root(length, 'a');
+            Check(wyd_wer::Install((root + "\\dumps").c_str(), false) ==
+                HRESULT_FROM_WIN32(ERROR_FILENAME_EXCED_RANGE) && !wyd_wer::installed && !wyd_wer::modulePath[0],
+                "unsupported directory fails before registration");
+        }
+    }
+
     void Log(const char* message)
     {
         HANDLE file = CreateFileA(logPath.c_str(), FILE_APPEND_DATA, FILE_SHARE_READ,
@@ -151,8 +179,34 @@ namespace
         return block;
     }
 
+    struct CaptureResult
+    {
+        const char* mode;
+        DWORD expected;
+        DWORD wait = WAIT_FAILED;
+        DWORD exitCode = STILL_ACTIVE;
+        DWORD faultThread = 0;
+        DWORD dumpThread = 0;
+        DWORD exception = 0;
+        DWORD werRegistration = MAXDWORD;
+        bool dump = false;
+        bool external = false;
+        bool externalLog = false;
+        int failuresBefore = failures;
+
+        ~CaptureResult()
+        {
+            std::printf("CAPTURE case=%s wait=%lu exit=%08lX expected=%08lX dump=%d external=%d external_log=%d "
+                "fault_tid=%lu dump_tid=%lu exception=%08lX wer_registration=%08lX failures=%d\n",
+                mode, wait, exitCode, expected, dump, external, externalLog,
+                faultThread, dumpThread, exception, werRegistration, failures - failuresBefore);
+        }
+    };
+
     void RunChild(const char* executable, const std::string& directory, const char* mode, DWORD expected)
     {
+        CaptureResult result{mode, expected};
+        result.external = std::strcmp(mode, "fastfail") == 0 || std::strcmp(mode, "heap-corruption") == 0;
         Check(CreateDirectoryA(directory.c_str(), nullptr) != FALSE, "create isolated capture directory");
         std::string command = std::string("\"") + executable + "\" --child \"" + directory + "\" " + mode;
         STARTUPINFOA startup{};
@@ -162,27 +216,36 @@ namespace
             CREATE_NO_WINDOW, nullptr, nullptr, &startup, &child);
         Check(launched != FALSE, "launch console fault child (not the game)");
         if (!launched) return;
-        const DWORD wait = WaitForSingleObject(child.hProcess, 20000);
-        Check(wait == WAIT_OBJECT_0, "crash child terminates within timeout");
-        if (wait != WAIT_OBJECT_0)
+        result.wait = WaitForSingleObject(child.hProcess, 20000);
+        Check(result.wait == WAIT_OBJECT_0, "crash child terminates within timeout");
+        if (result.wait != WAIT_OBJECT_0)
         {
             // Only this test's own timed-out subprocess is terminated.
             TerminateProcess(child.hProcess, 9);
             WaitForSingleObject(child.hProcess, 5000);
         }
-        DWORD exitCode = 0;
-        GetExitCodeProcess(child.hProcess, &exitCode);
-        Check(exitCode == expected, "child retains the original exception exit code");
+        Check(GetExitCodeProcess(child.hProcess, &result.exitCode) != FALSE, "read the child exit code");
+        Check(result.exitCode == expected, "child retains the original exception exit code");
         CloseHandle(child.hThread);
         CloseHandle(child.hProcess);
-        const bool external = std::strcmp(mode, "fastfail") == 0 || std::strcmp(mode, "heap-corruption") == 0;
+        const bool external = result.external;
         std::string log = Read(directory + "\\capture.log");
-        if (external) log += Read(directory + "\\wer-crash.log");
+        if (external)
+        {
+            constexpr char registration[] = "TEST wer_registration=0x";
+            const auto marker = log.find(registration);
+            if (marker != std::string::npos)
+                result.werRegistration = std::strtoul(log.c_str() + marker + sizeof(registration) - 1, nullptr, 16);
+            const std::string werLog = Read(directory + "\\wer-crash.log");
+            result.externalLog = werLog.find("dump written=1 error=0") != std::string::npos;
+            log += werLog;
+        }
         Check(log.find("CRASH capture ready") != std::string::npos, "worker initialized before the fault");
         Check((log.find("CRASH code=") != std::string::npos) == (expected != 0), "only unhandled exceptions are captured");
 
         WIN32_FIND_DATAA data{};
         HANDLE search = FindFirstFileA((directory + "\\*.dmp").c_str(), &data);
+        result.dump = search != INVALID_HANDLE_VALUE;
         if (expected == 0)
         {
             Check(search == INVALID_HANDLE_VALUE, "normal exit and handled first-chance exceptions do not produce dumps");
@@ -235,6 +298,9 @@ namespace
             const auto marker = log.find("TEST fault_tid=");
             const DWORD faultTid = marker == std::string::npos ? 0 :
                 std::strtoul(log.c_str() + marker + std::strlen("TEST fault_tid="), nullptr, 10);
+            result.faultThread = faultTid;
+            result.dumpThread = exception->ThreadId;
+            result.exception = exception->ExceptionRecord.ExceptionCode;
             Check(exception->ThreadId == faultTid && faultTid != 0, "dump identifies the faulting thread");
             const auto workerMarker = log.find("capture_tid=");
             const DWORD workerTid = workerMarker == std::string::npos ? 0 :
@@ -278,8 +344,11 @@ int main(int argc, char** argv)
             // WER must receive the failure; SEM_NOGPFAULTERRORBOX suppresses it.
             SetErrorMode(SEM_FAILCRITICALERRORS);
             WerSetFlags(WER_FAULT_REPORTING_NO_UI);
-            const HRESULT registered = wyd_wer::Install(output.c_str());
-            if (FAILED(registered)) { std::printf("WER registration=0x%08lX\n", registered); return 21; }
+            const HRESULT registered = wyd_wer::Install(output.c_str(), false);
+            char registration[64]{};
+            sprintf_s(registration, "TEST wer_registration=0x%08lX\r\n", static_cast<unsigned long>(registered));
+            Log(registration);
+            if (FAILED(registered)) return 21;
         }
         if (std::strcmp(argv[3], "dump-failure") == 0)
             wyd_crash::state.writeDump = RejectDump;
@@ -315,6 +384,11 @@ int main(int argc, char** argv)
         return 6;
     }
     char executable[MAX_PATH]{};
+    CheckReporterPaths();
+    if (argc == 2 && std::strcmp(argv[1], "--wer-paths") == 0) {
+        std::printf("Reporter paths: %d checks, %d failures\n", checks, failures);
+        return failures ? 1 : 0;
+    }
     ReporterRegistryScope registryScope;
     char finalPath[MAX_PATH]{}, partial[MAX_PATH]{};
     const SYSTEMTIME longestTimestamp{MAXWORD, 12, 0, 31, 23, 59, 59, 999};

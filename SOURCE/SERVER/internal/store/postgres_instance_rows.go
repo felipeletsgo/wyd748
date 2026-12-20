@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"wydgo/internal/model"
 )
@@ -88,6 +89,212 @@ func (s *PostgresStore) writeOwnedInstanceRows(ctx context.Context, tx pgx.Tx,
 	return writeInstanceRows(ctx, tx, state, keys, s.instanceChannel)
 }
 
+var (
+	ErrRetiredCharacterHellGateClaimConflict = errors.New("store: retired character has active Hell Gate claim on another channel")
+	ErrHellGateClaimOwnerMissing             = errors.New("store: Hell Gate claim owner character missing")
+)
+
+func deleteRetiredAccountCharacters(ctx context.Context, tx pgx.Tx, accountKey string, desiredUIDs []pgtype.UUID, trackRetired bool) ([]string, error) {
+	if !trackRetired {
+		if len(desiredUIDs) == 0 {
+			_, err := tx.Exec(ctx, `DELETE FROM characters WHERE account_key=$1`, accountKey)
+			return nil, err
+		}
+		_, err := tx.Exec(ctx,
+			`DELETE FROM characters WHERE account_key=$1 AND NOT (character_uid=ANY($2))`,
+			accountKey, desiredUIDs)
+		return nil, err
+	}
+	var (
+		rows pgx.Rows
+		err  error
+	)
+	if len(desiredUIDs) == 0 {
+		rows, err = tx.Query(ctx, `DELETE FROM characters WHERE account_key=$1 RETURNING character_uid::text`, accountKey)
+	} else {
+		rows, err = tx.Query(ctx,
+			`DELETE FROM characters WHERE account_key=$1 AND NOT (character_uid=ANY($2)) RETURNING character_uid::text`,
+			accountKey, desiredUIDs)
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var retired []string
+	for rows.Next() {
+		var uid string
+		if err := rows.Scan(&uid); err != nil {
+			return nil, err
+		}
+		if uid != "" {
+			retired = append(retired, uid)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return retired, nil
+}
+
+func rejectOtherChannelHellGateClaims(ctx context.Context, tx pgx.Tx, ownedChannel byte, retiredUIDs []string) error {
+	if ownedChannel == 0 || len(retiredUIDs) == 0 {
+		return nil
+	}
+	normalized := make([]string, 0, len(retiredUIDs))
+	for _, uid := range retiredUIDs {
+		uid = strings.ReplaceAll(strings.ToLower(strings.TrimSpace(uid)), "-", "")
+		if uid != "" {
+			normalized = append(normalized, uid)
+		}
+	}
+	if len(normalized) == 0 {
+		return nil
+	}
+	slices.Sort(normalized)
+	normalized = slices.Compact(normalized)
+
+	var (
+		claimKind string
+		channel   int16
+		runtimeID string
+		claimUID  string
+	)
+	err := tx.QueryRow(ctx, `
+		SELECT claim_kind, channel, runtime_id, character_uid
+		FROM (
+			SELECT 'deferred' AS claim_kind, s.channel, '' AS runtime_id, lower(btrim(claim->>'characterUid')) AS character_uid
+			FROM instance_channel_state s
+			CROSS JOIN LATERAL jsonb_array_elements(
+				CASE
+					WHEN jsonb_typeof(s.payload->'hellGateRewards') = 'array' THEN s.payload->'hellGateRewards'
+					ELSE '[]'::jsonb
+				END
+			) AS claim
+			WHERE s.channel <> $1
+			  AND replace(lower(btrim(COALESCE(claim->>'characterUid', ''))), '-', '') = ANY($2::text[])
+			UNION ALL
+			SELECT 'frozen' AS claim_kind, r.channel, r.runtime_id, lower(btrim(claim->>'characterUid')) AS character_uid
+			FROM instance_runtime_state r
+			CROSS JOIN LATERAL jsonb_array_elements(
+				CASE
+					WHEN jsonb_typeof(r.payload->'hellGatePendingRewards') = 'array' THEN r.payload->'hellGatePendingRewards'
+					ELSE '[]'::jsonb
+				END
+			) AS claim
+			WHERE r.channel <> $1
+			  AND replace(lower(btrim(COALESCE(claim->>'characterUid', ''))), '-', '') = ANY($2::text[])
+		) conflicts
+		ORDER BY channel, claim_kind, runtime_id, character_uid
+		LIMIT 1`, int16(ownedChannel), normalized).Scan(&claimKind, &channel, &runtimeID, &claimUID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if claimKind == "frozen" {
+		return fmt.Errorf("%w: character %s has frozen Hell Gate claim on channel %d runtime %s",
+			ErrRetiredCharacterHellGateClaimConflict, claimUID, channel, runtimeID)
+	}
+	return fmt.Errorf("%w: character %s has deferred Hell Gate claim on channel %d",
+		ErrRetiredCharacterHellGateClaimConflict, claimUID, channel)
+}
+
+type hellGateClaimOwnerRef struct {
+	uid       pgtype.UUID
+	rawUID    string
+	runtimeID string
+}
+
+func lockScopedHellGateClaimOwners(ctx context.Context, tx pgx.Tx, ownedChannel byte,
+	channels map[byte]*model.InstanceStateSnapshot, keys []InstanceParticipant) error {
+	if ownedChannel == 0 {
+		return nil
+	}
+	var refs []hellGateClaimOwnerRef
+	seen := make(map[[16]byte]struct{})
+	var uniqueUIDs []pgtype.UUID
+	collect := func(runtimeID string, claims []model.HellGateRewardClaim) error {
+		for _, claim := range claims {
+			rawUID := strings.TrimSpace(claim.CharacterUID)
+			if rawUID == "" {
+				continue
+			}
+			var dbUID pgtype.UUID
+			if err := dbUID.Scan(rawUID); err != nil || !dbUID.Valid {
+				if runtimeID != "" {
+					return fmt.Errorf("%w: character %q invalid for frozen Hell Gate claim on channel %d runtime %s",
+						ErrHellGateClaimOwnerMissing, rawUID, ownedChannel, runtimeID)
+				}
+				return fmt.Errorf("%w: character %q invalid for deferred Hell Gate claim on channel %d",
+					ErrHellGateClaimOwnerMissing, rawUID, ownedChannel)
+			}
+			refs = append(refs, hellGateClaimOwnerRef{uid: dbUID, rawUID: rawUID, runtimeID: runtimeID})
+			if _, ok := seen[dbUID.Bytes]; !ok {
+				seen[dbUID.Bytes] = struct{}{}
+				uniqueUIDs = append(uniqueUIDs, dbUID)
+			}
+		}
+		return nil
+	}
+	for _, key := range keys {
+		snapshot := channels[key.Channel]
+		if snapshot == nil {
+			continue
+		}
+		if key.RuntimeID == "" {
+			if err := collect("", snapshot.HellGateRewards); err != nil {
+				return err
+			}
+			continue
+		}
+		for i := range snapshot.Instances {
+			if snapshot.Instances[i].RuntimeID == key.RuntimeID {
+				if err := collect(key.RuntimeID, snapshot.Instances[i].HellGatePendingRewards); err != nil {
+					return err
+				}
+				break
+			}
+		}
+	}
+	if len(uniqueUIDs) == 0 {
+		return nil
+	}
+	rows, err := tx.Query(ctx, `SELECT character_uid
+		FROM characters
+		WHERE character_uid = ANY($1)
+		ORDER BY character_uid
+		FOR KEY SHARE`, uniqueUIDs)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	present := make(map[[16]byte]struct{}, len(uniqueUIDs))
+	for rows.Next() {
+		var uid pgtype.UUID
+		if err := rows.Scan(&uid); err != nil {
+			return err
+		}
+		if uid.Valid {
+			present[uid.Bytes] = struct{}{}
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, ref := range refs {
+		if _, ok := present[ref.uid.Bytes]; !ok {
+			if ref.runtimeID != "" {
+				return fmt.Errorf("%w: character %s missing for frozen Hell Gate claim on channel %d runtime %s",
+					ErrHellGateClaimOwnerMissing, ref.rawUID, ownedChannel, ref.runtimeID)
+			}
+			return fmt.Errorf("%w: character %s missing for deferred Hell Gate claim on channel %d",
+				ErrHellGateClaimOwnerMissing, ref.rawUID, ownedChannel)
+		}
+	}
+	return nil
+}
+
 // writeInstanceRows commits the declared participants. Nil keys replace the
 // owned channel, or each channel in the snapshot if the store is unscoped.
 func writeInstanceRows(ctx context.Context, tx pgx.Tx, state *model.InstanceStateSnapshot, keys []InstanceParticipant, ownedChannel byte) error {
@@ -105,7 +312,8 @@ func writeInstanceRows(ctx context.Context, tx pgx.Tx, state *model.InstanceStat
 			}
 		}
 	}
-	if keys == nil {
+	replaceChannel := keys == nil
+	if replaceChannel {
 		for channel, snapshot := range channels {
 			if ownedChannel != 0 && channel != ownedChannel {
 				continue
@@ -114,6 +322,39 @@ func writeInstanceRows(ctx context.Context, tx pgx.Tx, state *model.InstanceStat
 			for _, runtime := range snapshot.Instances {
 				keys = append(keys, InstanceParticipant{Channel: channel, RuntimeID: runtime.RuntimeID})
 			}
+		}
+	}
+	slices.SortFunc(keys, func(a, b InstanceParticipant) int {
+		if a.Channel != b.Channel {
+			return int(a.Channel) - int(b.Channel)
+		}
+		return strings.Compare(a.RuntimeID, b.RuntimeID)
+	})
+	keys = slices.Compact(keys)
+	for _, key := range keys {
+		if key.Channel == 0 {
+			return errors.New("store: instance participant without a channel")
+		}
+		if key.RuntimeID != "" && !validInstanceRuntimeID(key.RuntimeID) {
+			return fmt.Errorf("store: invalid instance runtime ID %q", key.RuntimeID)
+		}
+	}
+	if ownedChannel != 0 {
+		if err := lockScopedHellGateClaimOwners(ctx, tx, ownedChannel, channels, keys); err != nil {
+			return err
+		}
+	}
+	if replaceChannel {
+		channelOrder := make([]byte, 0, len(channels))
+		for channel := range channels {
+			if ownedChannel != 0 && channel != ownedChannel {
+				continue
+			}
+			channelOrder = append(channelOrder, channel)
+		}
+		slices.Sort(channelOrder)
+		for _, channel := range channelOrder {
+			snapshot := channels[channel]
 			present := make([]string, 0, len(snapshot.Instances))
 			for _, runtime := range snapshot.Instances {
 				present = append(present, runtime.RuntimeID)
@@ -124,17 +365,8 @@ func writeInstanceRows(ctx context.Context, tx pgx.Tx, state *model.InstanceStat
 			}
 		}
 	}
-	slices.SortFunc(keys, func(a, b InstanceParticipant) int {
-		if a.Channel != b.Channel {
-			return int(a.Channel) - int(b.Channel)
-		}
-		return strings.Compare(a.RuntimeID, b.RuntimeID)
-	})
-	for _, key := range slices.Compact(keys) {
+	for _, key := range keys {
 		snapshot := channels[key.Channel]
-		if key.Channel == 0 {
-			return errors.New("store: instance participant without a channel")
-		}
 		if key.RuntimeID == "" {
 			globals := instanceChannelGlobals{}
 			if snapshot != nil {
@@ -154,9 +386,6 @@ func writeInstanceRows(ctx context.Context, tx pgx.Tx, state *model.InstanceStat
 				return err
 			}
 			continue
-		}
-		if !validInstanceRuntimeID(key.RuntimeID) {
-			return fmt.Errorf("store: invalid instance runtime ID %q", key.RuntimeID)
 		}
 		var runtime *model.InstanceRuntimeState
 		if snapshot != nil {

@@ -20,6 +20,7 @@
 #include "../mesh/RefinementGlowTexture.h"
 #include "TMLog.h"
 #include <cstring>
+#include <cmath>
 #include <utility>
 
 namespace {
@@ -527,7 +528,7 @@ void FrameRenderer11::DrawEffectMesh(TMMesh& mesh, const WydMATRIX& world, const
     else if (reference.m_dwRenderStateList[D3DRS_ZENABLE] == D3DZB_FALSE)
         depth = Depth::Disabled;
     PassState pass{effect.blend, depth, Sampling::LinearWrap};
-    const bool effectTextures = effect.useEffectTextures || mesh.m_bEffect == 1;
+    const bool callerEffect = effect.useEffectTextures || mesh.m_bEffect == 1;
     pass.overlay = MeshTexture(effect.overlayTexture, !effect.overlayIsModel,
         effect.overlayIsModel ? 10000 : 5000, *reference.m_pTextureManager);
     const auto animation = mesh.m_dwFVF == msa_load::UvAnimatedFvf ? effect.uvAnimation : MeshUvAnimation::None;
@@ -541,7 +542,9 @@ void FrameRenderer11::DrawEffectMesh(TMMesh& mesh, const WydMATRIX& world, const
     for (UINT i = 0; i < mesh.m_dwAttCount && SUCCEEDED(drawResult_); ++i) {
         const auto& range = mesh.m_AttRange[i];
         if (!range.FaceCount) continue;
-        const int index = i == 0 && firstTexture ? *firstTexture : mesh.m_nTextureIndex[i] + effect.textureOffset;
+        const bool overrideFirst = i == 0 && firstTexture.has_value();
+        const bool effectTextures = overrideFirst ? callerEffect : mesh.UsesEffect(i, callerEffect);
+        const int index = overrideFirst ? *firstTexture : mesh.TextureRow(i, effect.textureOffset);
         auto* texture = MeshTexture(index, effectTextures, effect.retention, *reference.m_pTextureManager);
         if (animation != MeshUvAnimation::None) {
             style.uvOffset = {uv.x, uv.y};
@@ -758,18 +761,13 @@ void FrameRenderer11::DrawSunFlare(const RDTLVERTEX (&vertices)[4], int textureI
         D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP, texture, transform, viewport.Width, viewport.Height, pass, style);
 }
 
-bool FrameRenderer11::IsStaticObjectInView(const TMMesh& mesh, float x, float y, float z, float yaw,
-    const RenderDevice& reference)
+namespace {
+bool BoxInView(DirectX::FXMVECTOR lower, DirectX::FXMVECTOR upper,
+    DirectX::FXMMATRIX worldView, const RenderDevice& reference)
 {
     using namespace DirectX;
-    const auto lower = XMVectorSet(mesh.m_fMinX, mesh.m_fMinY, mesh.m_fMinZ, 0);
-    const auto upper = XMVectorSet(mesh.m_fMaxX, mesh.m_fMaxY, mesh.m_fMaxZ, 0);
-    if (!XMVector3LessOrEqual(lower, upper))
-        return true;
-
     const auto center = XMVectorSetW((lower + upper) * 0.5f, 1);
     const auto extent = (upper - lower) * 0.5f;
-    const auto worldView = StaticObjectWorldView(mesh, x, y, z, yaw, reference);
     const auto clip = XMMatrixTranspose(worldView * Matrix(reference.m_matProj));
     // Reject a box only when its farthest point is outside a clip plane.
     const auto outside = [&](FXMVECTOR plane)
@@ -787,6 +785,35 @@ bool FrameRenderer11::IsStaticObjectInView(const TMMesh& mesh, float x, float y,
     const auto cameraDepth = XMMatrixTranspose(worldView).r[2];
     return !reference.m_bFog || fog.end <= fog.start ||
         !outside(XMVectorSet(0, 0, 0, fog.end) - cameraDepth);
+}
+
+}
+
+bool FrameRenderer11::IsSceneryInView(const TMSkinMesh& skin, const RenderDevice& reference)
+{
+    using namespace DirectX;
+    if (!skin.m_pRoot || !(skin.m_partExtent > 0.0f))
+        return false;
+
+    // Enclose the rotated part box, including nonuniform instance scale.
+    const auto& scale = skin.m_vScale;
+    const float radius = skin.m_partExtent * std::sqrt(scale.x * scale.x + scale.y * scale.y + scale.z * scale.z);
+    const auto extent = XMVectorSet(radius, radius, radius, 0);
+    const auto& pos = skin.m_vPosition;
+    const auto worldView = XMMatrixTranslation(pos.x, pos.y, pos.z) * Matrix(reference.m_matView);
+    return BoxInView(XMVectorNegate(extent), extent, worldView, reference);
+}
+
+bool FrameRenderer11::IsStaticObjectInView(const TMMesh& mesh, float x, float y, float z, float yaw,
+    const RenderDevice& reference)
+{
+    using namespace DirectX;
+    const auto lower = XMVectorSet(mesh.m_fMinX, mesh.m_fMinY, mesh.m_fMinZ, 0);
+    const auto upper = XMVectorSet(mesh.m_fMaxX, mesh.m_fMaxY, mesh.m_fMaxZ, 0);
+    if (!XMVector3LessOrEqual(lower, upper))
+        return true;
+
+    return BoxInView(lower, upper, StaticObjectWorldView(mesh, x, y, z, yaw, reference), reference);
 }
 
 void FrameRenderer11::DrawStaticObject(TMMesh& mesh, float x, float y, float z, float yaw,
@@ -820,10 +847,9 @@ void FrameRenderer11::DrawStaticObject(TMMesh& mesh, float x, float y, float z, 
         const auto& range = mesh.m_AttRange[i];
         if (!range.FaceCount) continue;
         const int textureIndex = mesh.m_nTextureIndex[i];
-        const char alpha = textureIndex >= 0 && textureIndex < MAX_MODEL_TEXTURE
-            ? textures.m_stModelTextureList[textureIndex].cAlpha : 'N';
+        const char alpha = mesh.TextureAlpha(textures, i);
         style.minAlpha = StaticObjectMinAlpha(alpha, cutout, fade, reference.m_iVGAID, reference.m_dwBitCount);
-        auto* texture = MeshTexture(textureIndex, false, (std::max)(mesh.m_dwShowTime, 10000u), textures);
+        auto* texture = MeshTexture(textureIndex, mesh.UsesEffect(i), (std::max)(mesh.m_dwShowTime, 10000u), textures);
         if (SUCCEEDED(drawResult_))
             drawResult_ = pipeline_.DrawWorldMesh(Context(), *geometry, range.FirstIndex(), 3 * range.FaceCount,
                 texture, transform, width_, height_, pass, style);
@@ -847,7 +873,7 @@ void FrameRenderer11::DrawEquipment(const CMesh& attachment, TMMesh& mesh, int p
     const bool arcane = part >= 2912 && part <= 2923;
     const bool special = alloy || arcane;
     const bool hasSecondUv = mesh.m_dwFVF == msa_load::UvAnimatedFvf;
-    if (special && (!hasSecondUv || mesh.FirstModelTexture() < 0)) return;
+    if (special && (!hasSecondUv || mesh.TextureRow(0) < 0)) return;
 
     const auto& skin = *attachment.m_pParentSkin;
     auto material = skin.m_materials;
@@ -876,7 +902,7 @@ void FrameRenderer11::DrawEquipment(const CMesh& attachment, TMMesh& mesh, int p
     style.textureAlphaOnly = true;
     if (special)
     {
-        alpha = textures.m_stModelTextureList[mesh.FirstModelTexture()].cAlpha;
+        alpha = mesh.TextureAlpha(textures);
         if (alloy)
         {
             const int base = part >= 2906 ? 260 : refinement_glow::TextureBase(attachment.m_sLegendType);
@@ -917,7 +943,7 @@ void FrameRenderer11::DrawEquipment(const CMesh& attachment, TMMesh& mesh, int p
     {
         const auto& range = mesh.m_AttRange[i];
         if (!range.FaceCount) continue;
-        auto* texture = MeshTexture(mesh.m_nTextureIndex[i], false, showTime, textures);
+        auto* texture = MeshTexture(mesh.m_nTextureIndex[i], mesh.UsesEffect(i), showTime, textures);
         if (SUCCEEDED(drawResult_))
             drawResult_ = pipeline_.DrawWorldMesh(Context(), *geometry, range.FirstIndex(),
                 3 * range.FaceCount, texture, transform, viewport.Width, viewport.Height, pass, style);
@@ -971,8 +997,7 @@ void FrameRenderer11::DrawInventory(TMMesh& mesh, const WydMATRIX& world, const 
         style.surface.anisotropy = static_cast<UINT>((std::max)(anisotropy, 1));
     }
     PassState pass{ankh ? Blend::Additive : Blend::Premultiplied, Depth::Disabled, Sampling::LinearWrap};
-    const int firstTexture = mesh.FirstModelTexture();
-    const char alpha = firstTexture < 0 ? 'N' : textures.m_stModelTextureList[firstTexture].cAlpha;
+    const char alpha = mesh.TextureAlpha(textures);
     const bool basicBlend = reference.m_bIntel || reference.m_bG400;
     const bool oldHardware = basicBlend || reference.m_bTNT;
     auto overlay = SelectInventoryOverlay(grade, legend, alpha, basicBlend, oldHardware);
@@ -1008,8 +1033,9 @@ void FrameRenderer11::DrawInventory(TMMesh& mesh, const WydMATRIX& world, const 
     for (UINT i = 0; i < mesh.m_dwAttCount && SUCCEEDED(drawResult_); ++i) {
         const auto& range = mesh.m_AttRange[i];
         if (!range.FaceCount) continue;
-        const int index = ankh && i == 0 ? 204 : mesh.m_nTextureIndex[i];
-        auto* texture = MeshTexture(textureOffset + index, ankh, retention, textures);
+        const bool overrideFirst = ankh && i == 0;
+        const int index = overrideFirst ? 204 + textureOffset : mesh.TextureRow(i, textureOffset);
+        auto* texture = MeshTexture(index, overrideFirst || mesh.UsesEffect(i, ankh), retention, textures);
         if (SUCCEEDED(drawResult_))
             drawResult_ = pipeline_.DrawWorldMesh(Context(), *geometry, range.FirstIndex(), 3 * range.FaceCount,
                 texture, transform, viewport.Width, viewport.Height, pass, style);

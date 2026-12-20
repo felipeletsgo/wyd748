@@ -42,6 +42,7 @@ TMMesh::TMMesh()
 
 	memset(m_AttRange, 0, sizeof(m_AttRange));
 	memset(m_nTextureIndex, 0, sizeof(m_nTextureIndex));
+	std::fill_n(textureTables, 32, Table::Caller);
 }
 
 TMMesh::~TMMesh()
@@ -131,9 +132,21 @@ int TMMesh::RenderForUI(int nX, int nY, float fAngle, float fScale, DWORD dwColo
 }
 
 
-int TMMesh::FirstModelTexture() const
+int TMMesh::TextureRow(unsigned subset, int offset) const
 {
-	return m_nTextureIndex[0] >= 0 && m_nTextureIndex[0] < MAX_MODEL_TEXTURE ? m_nTextureIndex[0] : -1;
+	const int row = m_nTextureIndex[subset];
+	const int limit = UsesEffect(subset) ? MAX_EFFECT_TEXTURE : MAX_MODEL_TEXTURE;
+	if (row < 0 || row >= limit || offset < -row || offset >= limit - row)
+		return -1;
+	return row + offset;
+}
+
+char TMMesh::TextureAlpha(const TextureManager& textures, unsigned subset) const
+{
+	const int row = TextureRow(subset);
+	if (row < 0) return 'N';
+	return UsesEffect(subset) ? textures.m_stEffectTextureList[row].cAlpha
+		: textures.m_stModelTextureList[row].cAlpha;
 }
 
 void TMMesh::ResetToEmpty()
@@ -148,6 +161,7 @@ void TMMesh::ResetToEmpty()
 	m_dwAttCount = 0;
 	memset(m_AttRange, 0, sizeof(m_AttRange));
 	memset(m_nTextureIndex, 0, sizeof(m_nTextureIndex));
+	std::fill_n(textureTables, 32, Table::Caller);
 }
 
 
@@ -302,36 +316,34 @@ int TMMesh::LoadMsa(const char* szFileName)
 
 		if (szTmpFileName[0] != 'a' || szTmpFileName[1] != 'a')
 		{
-			// Keep the text after the last backslash, then its stem.
-			const char* name = szTemp;
-			for (int nIndex = static_cast<int>(strlen(szTemp)) - 1; nIndex > 0; --nIndex)
-			{
-				if (szTemp[nIndex] == '\\')
-				{
-					name = &szTemp[nIndex + 1];
-					break;
-				}
-			}
-			if (!msa_load::CopyStem(szTextureName, sizeof(szTextureName), name, sizeof(szTemp)))
+			const char* name = msa_load::TextureBasename(szTemp, msa_load::TextureFieldBytes);
+			if (!msa_load::CopyStem(szTextureName, sizeof(szTextureName), name, sizeof(szTemp) - (name - szTemp)))
 				return fail("texture name length");
 		}
 		else if (!msa_load::CopyStem(szTextureName, sizeof(szTextureName), szTmpFileName, sizeof(szTmpFileName)))
 			return fail("texture name length");
 
-		m_nTextureIndex[i] = FindMeshTexture(bEffectFolder, szTextureName, szTex);
-		if (m_nTextureIndex[i] == -1)
-		{
-			// Fall back to the mesh file stem.
-			if (!msa_load::CopyStem(szTextureName, sizeof(szTextureName), szTmpFileName, sizeof(szTmpFileName)))
-				return fail("texture name length");
-			m_nTextureIndex[i] = FindMeshTexture(bEffectFolder, szTextureName, szTex);
-			if (m_nTextureIndex[i] == -1)
-			{
-				LOG_WRITELOG("%s , %s \r\n", szFileName, szTex);
-				ResetToEmpty();
-				return 0;
-			}
-		}
+		// Prefer the declared name in either table over a file-name fallback.
+		const auto resolve = [&](bool effect) {
+			const int row = FindMeshTexture(effect, szTextureName, szTex);
+			if (row < 0) return false;
+			textureTables[i] = effect ? Table::Effect : Table::Model;
+			m_nTextureIndex[i] = row;
+			return true;
+		};
+		// A Photoshop source name can match an unrelated effect (shield.psd).
+		const char* extension = strrchr(szTemp, '.');
+		const bool sourceArt = extension && !_stricmp(extension, ".psd");
+		if (resolve(bEffectFolder) || (!sourceArt && resolve(!bEffectFolder)))
+			continue;
+		if (!msa_load::CopyStem(szTextureName, sizeof(szTextureName), szTmpFileName, sizeof(szTmpFileName)))
+			return fail("texture name length");
+		if (resolve(bEffectFolder))
+			continue;
+		if (strcmp(szTemp, "NoTextur") != 0)
+			return fail("unresolved texture");
+		m_nTextureIndex[i] = -1;
+		textureTables[i] = Table::Model;
 	}
 
 	std::uint32_t indexBytes = 0;

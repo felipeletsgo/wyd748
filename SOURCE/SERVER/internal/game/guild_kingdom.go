@@ -61,8 +61,14 @@ func (w *World) guildKingdomAccounts(actor *Player, proposedActor *model.Account
 	return seeds, changes, nil
 }
 
-func installKingdomAccounts(changes map[*Player]*model.Account) {
+// Install all durable slots. Publish payment for the initiator and visible cape changes only.
+func installKingdomAccounts(changes map[*Player]*model.Account, initiator *Player) []*Player {
+	var recipients []*Player
 	for p, account := range changes {
+		if p == initiator || p.InWorld && p.Char != nil && p.CharSlot >= 0 && p.CharSlot < len(account.Chars) &&
+			p.Char.Equip[model.CapeSlot] != account.Chars[p.CharSlot].Equip[model.CapeSlot] {
+			recipients = append(recipients, p)
+		}
 		for i := range account.Chars {
 			installed := cloneCharacterState(&account.Chars[i])
 			if score := p.Account.Chars[i].Score; score != nil && installed.Score != nil {
@@ -72,10 +78,11 @@ func installKingdomAccounts(changes map[*Player]*model.Account) {
 			p.Account.Chars[i] = installed
 		}
 	}
+	return recipients
 }
 
-func (w *World) publishGuildKingdomAccounts(changes map[*Player]*model.Account) {
-	for p := range changes {
+func (w *World) publishGuildKingdomAccounts(recipients []*Player) {
+	for _, p := range recipients {
 		owner := w.playerWorld(p)
 		if owner == nil {
 			continue

@@ -69,3 +69,29 @@ func TestPartyPacketsUseOneSignedHPScale(t *testing.T) {
 		})
 	}
 }
+
+func TestPartyLifeProjectionBoundaries(t *testing.T) {
+	for _, limit := range []uint32{1, 31999, 32000, 32001, 32098, 32099, 100000, 3276699, 3276800, 2000000000, ^uint32(0)} {
+		var previous uint16
+		for _, hp := range []uint32{0, 1, 2, 99, 100, 101, 65535, limit / 2, limit - 1, limit} {
+			invite := PartyRequest(7, "A", 1, 13, hp, limit, 5)
+			row := PartyMember(7, "A", 1, 0, 13, hp, limit)
+			if len(invite) != 44 || len(row) != 40 || binary.LittleEndian.Uint32(invite[16:]) != binary.LittleEndian.Uint32(row[16:]) {
+				t.Fatalf("packet mismatch for %d/%d", hp, limit)
+			}
+			maximum := binary.LittleEndian.Uint16(row[16:])
+			current := binary.LittleEndian.Uint16(row[18:])
+			if maximum > 32767 || current > maximum || (current == 0) != (hp == 0) || (hp >= limit && current != maximum) {
+				t.Fatalf("%d/%d projected as %d/%d", hp, limit, current, maximum)
+			}
+		}
+		for step := uint64(0); step <= 65536; step++ {
+			hp := uint32(step * uint64(limit) / 65536)
+			current, _ := partyDisplayHP(hp, limit)
+			if current < uint32(previous) {
+				t.Fatalf("nonmonotonic at %d/%d", hp, limit)
+			}
+			previous = uint16(current)
+		}
+	}
+}

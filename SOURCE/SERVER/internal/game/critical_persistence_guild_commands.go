@@ -17,8 +17,8 @@ func (w *World) queueGuildCreate(p *Player, name string) error {
 		p.CharSlot >= len(p.Account.Chars) || p.Char != &p.Account.Chars[p.CharSlot] || !bindCriticalPlayer(p).current(w) {
 		return errCriticalPersistenceIdentity
 	}
-	if w.criticalGuildMutationReserved(p) {
-		return errCriticalPersistenceBusy
+	if conflict := w.criticalGuildKingdomConflict(p); conflict != noConflict {
+		return conflict.busy()
 	}
 	q := w.criticalWrites.queue
 	if w.shuttingDown || q.stopping {
@@ -44,41 +44,34 @@ func (w *World) queueGuildCreate(p *Player, name string) error {
 	retained, proposedGuilds := w.criticalGuildSnapshot(), w.criticalGuildSnapshot()
 	before, proposed := accountStateSnapshot(p.Account), accountStateSnapshot(p.Account)
 	participants, accounts := []*Player{p}, []*model.Account{proposed}
-	trade := p.Trade
-	var peer *Player
-	var peerTrade *TradeState
-	var peerBefore *model.Account
-	var offer, peerOffer TradeState
-	if trade != nil {
-		peer = w.playerByID(trade.OpponentID)
-		if peer == nil || peer == p || !peer.InWorld || peer.Account == nil || peer.Session == nil || peer.Session.IsClosed() ||
-			peer.Trade == nil || peer.Trade.OpponentID != p.ID || !bindCriticalPlayer(peer).current(w) ||
-			accountSessionKey(peer.Account.Name) == accountSessionKey(p.Account.Name) {
-			return errCriticalPersistenceIdentity
-		}
-		peerTrade, peerBefore = peer.Trade, accountStateSnapshot(peer.Account)
-		offer, peerOffer = *trade, *peerTrade
-		participants, accounts = append(participants, peer), append(accounts, peerBefore)
+	retainedTrade, validTrade := w.retainTradeState(p)
+	if !validTrade {
+		return errCriticalPersistenceIdentity
+	}
+	if retainedTrade.peer != nil {
+		participants = append(participants, retainedTrade.peer)
+		accounts = append(accounts, retainedTrade.account)
 	}
 	proposedGuilds.Guilds = append(proposedGuilds.Guilds, newGuild(id, name, p, w.now().UTC()))
 	proposed.Chars[p.CharSlot].GuildID, proposed.Chars[p.CharSlot].GuildRank = id, model.GuildRankLeader
 	// Pruning is pure registry work; never run it against the retained live state.
 	(&World{guilds: proposedGuilds}).pruneGuildWarReferences()
+	proposedGuilds = proposedGuilds.Clone()
+	plan := newCriticalGuildPlan(registry, retained, proposedGuilds, w.criticalGuildRowsSupported())
+	plan.requireNoGuild(p.Char.Name)
 	checkRetained := func() error {
-		if w.guilds != registry || !reflect.DeepEqual(w.criticalGuildSnapshot(), retained) ||
-			!reflect.DeepEqual(accountStateSnapshot(p.Account), before) || p.Trade != trade ||
-			(trade != nil && (*trade != offer || peer.Trade != peerTrade || *peerTrade != peerOffer ||
-				!reflect.DeepEqual(accountStateSnapshot(peer.Account), peerBefore))) {
+		if !plan.unchanged(w) ||
+			!reflect.DeepEqual(accountStateSnapshot(p.Account), before) || !retainedTrade.unchanged(p) {
 			return errCriticalPersistenceIdentity
 		}
 		return nil
 	}
-	_, err = w.submitCriticalWriteWithRejection(criticalWrite{guilds: proposedGuilds, accounts: accounts}, participants, false,
+	_, err = w.submitCriticalWriteWithRejection(criticalWrite{guilds: proposedGuilds, guildKeys: plan.keys(), accounts: accounts}, participants, false,
 		func(criticalPersistenceResult) error {
 			if err := checkRetained(); err != nil {
 				return err
 			}
-			*w.guilds = *proposedGuilds
+			plan.install(w)
 			p.Char.GuildID, p.Char.GuildRank = id, model.GuildRankLeader
 			return nil
 		}, func(criticalPersistenceResult) error {
@@ -112,8 +105,8 @@ func (w *World) queueGuildJoin(actor, target *Player, guild *model.Guild, cost, 
 		(!acceptance && actor == target) {
 		return errCriticalPersistenceIdentity
 	}
-	if w.criticalGuildMutationReserved(actor, target) {
-		return errCriticalPersistenceBusy
+	if conflict := w.criticalGuildMutationConflict(actor, target); conflict != noConflict {
+		return conflict.busy()
 	}
 	q := w.criticalWrites.queue
 	if w.shuttingDown || q.stopping {
@@ -148,11 +141,13 @@ func (w *World) queueGuildJoin(actor, target *Player, guild *model.Guild, cost, 
 		seenAccounts[accountSessionKey(p.Account.Name)] = true
 		before := retainedParticipant{player: p, account: accountStateSnapshot(p.Account), trade: p.Trade}
 		if p.Trade != nil {
-			peer := w.playerByID(p.Trade.OpponentID)
+			before.offer = *p.Trade
+		}
+		if p.Trade != nil && p.Trade.invitation.session == nil {
+			peer := w.activeTradeOpponent(p)
 			if peer == nil || peer == p || peer.Trade == nil || peer.Trade.OpponentID != p.ID {
 				return errCriticalPersistenceIdentity
 			}
-			before.offer = *p.Trade
 			found := false
 			for _, participant := range participants {
 				found = found || participant == peer

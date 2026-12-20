@@ -627,7 +627,10 @@ export interface paths {
         /** Read an account donate balance, pending credits and latest ledger rows (economy.donate.credit capability) */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Use nextPending from the same account to read newer pending credits */
+                    pendingCursor?: string;
+                };
                 header?: never;
                 path: {
                     account: string;
@@ -1322,7 +1325,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description 10-second points, oldest first, merged into at most 360 points; includes the circuit breaker state */
+                /** @description 10-second points, oldest first, merged into at most 360 points; includes per-point sample count and span, aggregation metadata and the circuit breaker state */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -1493,11 +1496,13 @@ export interface paths {
         };
         /**
          * Read the signed-in account's guild for management
-         * @description Resolves the guild through the account's characters in the saved guild projection, preferring the leader character. Only the leader may change the guild mark.
+         * @description Select one current guild by its opaque target. With no selection, prefer the first leadership.
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    target?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -1550,6 +1555,7 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": {
+                        target: string;
                         /** @description Base64 image bytes */
                         image: string;
                     };
@@ -1596,7 +1602,9 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": Record<string, never>;
+                    "application/json": {
+                        target: string;
+                    };
                 };
             };
             responses: {
@@ -1628,7 +1636,10 @@ export interface paths {
         /** List an account's sanction history (moderation.account.ban or moderation.account.mute) */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Exclusive ID cursor for older active sanctions on this account */
+                    activeBefore?: number;
+                };
                 header?: never;
                 path: {
                     account: string;
@@ -1637,7 +1648,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Newest 50 sanctions from PostgreSQL; active is computed at read time */
+                /** @description Newest 50 sanctions and a separate active page with full totals at the same read time */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -2226,6 +2237,7 @@ export interface paths {
             parameters: {
                 query?: {
                     q?: string;
+                    cursor?: string;
                 };
                 header?: never;
                 path?: never;
@@ -2603,11 +2615,19 @@ export interface components {
             updatedAt: string;
         } | null;
         PlayerGuildMarkResult: {
+            guildId: number;
+            target: string;
             /** @constant */
             version: 1;
             mark: components["schemas"]["PlayerGuildMark"];
         };
         PlayerGuildManagement: {
+            target: string;
+            choices: {
+                target: string;
+                name: string;
+                character: string;
+            }[];
             /** @constant */
             version: 1;
             guild: {
@@ -2656,6 +2676,8 @@ export interface components {
                 rank: 0 | 6 | 7 | 8 | 9;
             }[];
         };
+        /** @description Opaque session and slot reference for the saved occupant. Absent from account Cargo. */
+        PlayerCharacterRef: string;
         PlayerProfileResponse: {
             /** @constant */
             version: 1;
@@ -2672,6 +2694,7 @@ export interface components {
                 asOf: string;
                 characters: {
                     slot: number;
+                    characterRef: components["schemas"]["PlayerCharacterRef"];
                     name: string;
                     class: number;
                     /** @description Native zero-based level; presentation adds one */
@@ -2692,6 +2715,7 @@ export interface components {
                 capacity: 63 | 126;
                 /** @description Inventory only */
                 characterSlot?: number;
+                characterRef?: components["schemas"]["PlayerCharacterRef"];
                 /** @description Cargo only */
                 gold?: number;
                 items: {
@@ -2713,6 +2737,7 @@ export interface components {
             source: "persisted snapshot";
             character: {
                 slot: number;
+                characterRef: components["schemas"]["PlayerCharacterRef"];
                 name: string;
                 class: number;
                 /** @description Native zero-based level; presentation adds one */
@@ -3003,6 +3028,8 @@ export interface components {
             channel: number;
             version: number;
             appliedVersion: number;
+            /** @description A conflict response could not observe the active version. Ignore appliedVersion. */
+            applicationUnknown?: boolean;
             active: boolean;
             overridden: boolean;
             definition: components["schemas"]["NPCDefinitionDocument"];
@@ -3035,6 +3062,9 @@ export interface components {
             }[];
         };
         NPCDefinitionResult: {
+            invalidSlot?: number;
+            /** @description Invalid stock item at vende[invalidStockSlot - 1]. */
+            invalidStockSlot?: number;
             /** @enum {string} */
             code: "ok" | "saved_pending" | "stale_version" | "unknown_npc" | "not_editable" | "invalid_command" | "invalid_definition" | "capability_required" | "unavailable";
             npc: components["schemas"]["NPCDefinitionView"];
@@ -3082,6 +3112,7 @@ export interface components {
             version: 1;
             account: string;
             balance: number;
+            nextPending?: string;
             pending: components["schemas"]["DonatePending"][];
             ledger: components["schemas"]["DonateLedgerEntry"][];
         };
@@ -3458,6 +3489,11 @@ export interface components {
             active: boolean;
         };
         SanctionsView: {
+            activeBans: number;
+            activeMutes: number;
+            /** Format: int64 */
+            nextActiveBefore?: number;
+            active: components["schemas"]["Sanction"][];
             /** @constant */
             version: 1;
             /** Format: date-time */
@@ -3526,14 +3562,15 @@ export interface components {
         PlayerMessageResult: {
             operationId: string;
             /** @enum {string} */
-            code: "ok" | "stale_target" | "capability_required" | "operation_conflict" | "operation_capacity";
+            code: "ok" | "stale_target" | "recipient_busy" | "unconfirmed" | "capability_required" | "operation_conflict" | "operation_capacity";
             replayed: boolean;
         };
-        /** @description Schedule and reschedule require a mode and a delay of 60 to 86400 seconds. Cancel requires an empty mode and zero delay. */
+        /** @description Reschedule and cancel require the displayed positive revision as expectedRevision. Schedule and reschedule require a mode and a delay of 60 to 86400 seconds. Cancel requires an empty mode and zero delay. */
         ShutdownCommand: {
             /** @constant */
             version: 1;
             operationId: string;
+            expectedRevision?: string;
             /** @enum {string} */
             action: "schedule" | "reschedule" | "cancel";
             /** @enum {string} */
@@ -3544,6 +3581,7 @@ export interface components {
         ShutdownStatus: {
             /** @constant */
             version: 1;
+            revision: string;
             /** Format: date-time */
             asOf: string;
             scheduled: boolean;
@@ -3561,7 +3599,7 @@ export interface components {
         ShutdownResult: {
             operationId: string;
             /** @enum {string} */
-            code: "ok" | "capability_required" | "server_maintenance" | "operation_conflict" | "operation_capacity" | "shutdown_unavailable" | "already_scheduled" | "not_scheduled" | "already_started";
+            code: "ok" | "capability_required" | "server_maintenance" | "operation_conflict" | "operation_capacity" | "shutdown_unavailable" | "already_scheduled" | "not_scheduled" | "already_started" | "stale_plan";
             replayed: boolean;
             status: components["schemas"]["ShutdownStatus"];
         };
@@ -3589,10 +3627,14 @@ export interface components {
             /** @description Zero when there is no older page */
             nextBefore: number;
         };
-        /** @description P99 values are the upper bound of the fixed bucket holding the interval's 99th percentile (0 = no observation, 1000001 = above one second). Counts are per interval. */
+        /** @description Histogram p99 fields use fixed-bucket upper bounds (0 = no observation, 1000001 = above one second). Measured durations such as pool.acquireMeanMicros and channels[].heartbeatAgeMicros carry numeric microseconds without an overflow sentinel. Counts are per interval or merged group. */
         MetricsPoint: {
             /** Format: date-time */
             at: string;
+            /** @description Number of raw sampling intervals combined into this point (1 for raw points, may be below groupSize on a partial final group). */
+            samples?: number;
+            /** @description Actual duration in seconds spanned by the samples in this point. */
+            spanSeconds?: number;
             players: number;
             mobs: number;
             queueDepth: number;
@@ -3634,6 +3676,7 @@ export interface components {
             idle: number;
             total: number;
             max: number;
+            /** @description Measured mean connection acquisition duration in microseconds (numeric duration, no overflow sentinel). */
             acquireMeanMicros: number;
             /** @description Acquisitions that waited because no connection was idle. */
             emptyAcquires: number;
@@ -3653,6 +3696,10 @@ export interface components {
             outcomes: {
                 [key: string]: number;
             };
+            /** @description Guard refusals by resource, including checks before submission. Do not add these to admission totals. */
+            busyByResource?: {
+                [key: string]: number;
+            };
             admissionRejected: {
                 [key: string]: number;
             };
@@ -3667,13 +3714,34 @@ export interface components {
             tickP99Micros: number;
             commandP99Micros: number;
             queueAgeP99Micros: number;
-            /** @description Age at sampling of the last completed tick or command batch. */
+            /** @description Measured age in microseconds at sampling of the last completed tick or command batch (numeric duration, no overflow sentinel). */
             heartbeatAgeMicros: number;
         };
         BreakerState: {
             open: boolean;
             /** @enum {string} */
             reason: "" | "loop_lag" | "command_queue_age" | "persistence_backlog";
+        };
+        /** @description Effective downsampling metadata for the returned points, including partial final groups and per-series merge operators. */
+        MetricsAggregation: {
+            /** @description Number of raw sampler intervals inside the requested window before merging. */
+            rawSamples: number;
+            /** @description Target number of raw samples per merged group (1 when unmerged). */
+            groupSize: number;
+            /** @description True when raw samples were merged into multi-sample groups (groupSize > 1). */
+            downsampled: boolean;
+            /** @description Span in seconds of a full group in this response. */
+            groupSpanSeconds: number;
+            /** @description Actual number of raw samples in the final returned point (0 when points is empty). */
+            lastGroupSamples: number;
+            /** @description Actual span in seconds of the final returned point (0 when points is empty). */
+            lastGroupSpanSeconds: number;
+            /** @description True when downsampled and the final point contains fewer than groupSize samples. */
+            partialLastGroup: boolean;
+            /** @description Effective per-series aggregation operator for this response (raw when unmerged; max, sum or mean when downsampled). */
+            seriesOperators: {
+                [key: string]: "raw" | "max" | "sum" | "mean";
+            };
         };
         MetricsHistory: {
             /** @constant */
@@ -3685,6 +3753,7 @@ export interface components {
             intervalSeconds: number;
             points: components["schemas"]["MetricsPoint"][];
             breaker: components["schemas"]["BreakerState"];
+            aggregation?: components["schemas"]["MetricsAggregation"];
         };
         AccountLogin: {
             /** Format: date-time */
@@ -3777,15 +3846,32 @@ export interface components {
             version: 1;
             /** Format: date-time */
             builtAt: string;
+            /** @description Use with the same query. Empty on the final page. */
+            nextCursor?: string;
             hits: components["schemas"]["ContentHit"][];
         };
+        ContentBootRef: {
+            channel: number;
+            npc: string;
+            /** @enum {string} */
+            source: "referenced" | "reserved" | "unreferenced";
+            owners?: string[];
+            /** @enum {string} */
+            kind: "drop" | "sale" | "lesson" | "stock" | "template";
+            slot: number;
+            itemId: number;
+        };
+        ContentStockRef: {
+            npc: string;
+            slot: number;
+        };
         ContentItem: {
+            boot?: components["schemas"]["ContentBootRef"][];
             id: number;
             name: string;
-            soldBy: {
-                npc: string;
-                slot: number;
-            }[];
+            soldBy: components["schemas"]["ContentStockRef"][];
+            taughtBy?: components["schemas"]["ContentStockRef"][];
+            authoredBy?: components["schemas"]["ContentStockRef"][];
             droppedBy: {
                 mob: string;
                 slot: number;
@@ -3802,7 +3888,11 @@ export interface components {
                 id: number;
                 name: string;
                 /** @enum {string} */
-                role: "required" | "consumed" | "reward";
+                role: "required" | "consumed" | "reward" | "recharge" | "exchange_input" | "exchange_output";
+                counter?: string;
+                quantity?: number;
+                /** @description Replacement for this weapon or alternative inputs for this result. */
+                alternatives?: number[];
             }[];
         };
         ContentMobItem: {
@@ -3819,6 +3909,7 @@ export interface components {
             baseOneIn?: number;
         };
         ContentMob: {
+            boot?: components["schemas"]["ContentBootRef"][];
             name: string;
             /** @enum {string} */
             kind: "npc" | "monster";
@@ -3827,6 +3918,8 @@ export interface components {
             merchant: boolean;
             drops: components["schemas"]["ContentMobItem"][];
             sells: components["schemas"]["ContentMobItem"][];
+            lessons?: components["schemas"]["ContentMobItem"][];
+            stock?: components["schemas"]["ContentMobItem"][];
             spawns: {
                 generator: number;
                 enabled: boolean;
@@ -3889,6 +3982,8 @@ export interface components {
             }[];
         };
         MapPlayer: {
+            /** @description Public space is zero. Private numbers apply only to this snapshot. */
+            group: number;
             uid: string;
             name: string;
             account: string;
@@ -3898,6 +3993,8 @@ export interface components {
             sessionId: number;
         };
         MapMob: {
+            /** @description Public space is zero. Private numbers apply only to this snapshot. */
+            group: number;
             id: number;
             name: string;
             x: number;

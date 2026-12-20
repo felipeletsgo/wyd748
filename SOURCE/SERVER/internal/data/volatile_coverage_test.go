@@ -77,7 +77,12 @@ func TestVolatileCatalogKeepsAuthoritativeCount(t *testing.T) {
 		t.Fatal(err)
 	}
 	volatiles := loadRealVolatiles(t, root, catalog)
-	if got, want := len(volatiles.ItemCodes), 358; got != want {
+	for id := uint16(3337); id <= 3339; id++ {
+		if _, ok := volatiles.Items[id]; ok {
+			t.Errorf("retired placeholder %d still has a use rule", id)
+		}
+	}
+	if got, want := len(volatiles.ItemCodes), 355; got != want {
 		t.Fatalf("items with EF_VOLATILE=%d, want %d", got, want)
 	}
 	if got, want := len(volatiles.Codes), 124; got != want {
@@ -341,6 +346,29 @@ func TestRealCatalogHasNoGenericVolatile(t *testing.T) {
 	}
 }
 
+func TestOptionalShopStockExclusions(t *testing.T) {
+	npcs, err := LoadNPCs(filepath.Join("..", "..", "data", "npcs"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	required := map[string]bool{"ShopUse20A": true, "ShopWpnD2": true, "TestEhre": true, "TestOdinExtra": true}
+	for _, npc := range npcs {
+		if !required[npc.Name] {
+			continue
+		}
+		delete(required, npc.Name)
+		for _, item := range npc.Vende {
+			switch item.Index {
+			case 2103, 2106, 2113, 2116, 2123, 2133, 3337, 3338, 3339:
+				t.Errorf("%s reintroduced excluded item %d", npc.Name, item.Index)
+			}
+		}
+	}
+	if len(required) > 0 {
+		t.Fatalf("missing shop fixtures %v", required)
+	}
+}
+
 func TestRoundShopsSellEveryNonCelestialVariant(t *testing.T) {
 	npcs, err := LoadNPCs(filepath.Join("..", "..", "data", "npcs"))
 	if err != nil {
@@ -356,7 +384,7 @@ func TestRoundShopsSellEveryNonCelestialVariant(t *testing.T) {
 		}
 	}
 	want := []uint16{
-		417, 3330, 3336, 3337, 3338, 3339, 3453, 3454, 4003, 4004,
+		417, 3330, 3336, 3453, 3454, 4003, 4004,
 		4005, 4007, 1729, 1730, 4105, 1731, 3171, 3172, 1737, 1772,
 		4000, 4001, 3324, 3390, 3325, 3391, 3326, 3392, 3328, 3329,
 		3909, 3910, 3974, 3331, 4012,

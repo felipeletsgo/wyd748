@@ -1,17 +1,11 @@
 package game
 
 import (
-	"encoding/binary"
 	"time"
 
 	"wydgo/internal/model"
 	"wydgo/internal/net"
 	"wydgo/internal/wire"
-)
-
-const (
-	extracaoCatalyst = 1774
-	effectItemLevel  = 87 // ItemEffect.h: EF_ITEMLEVEL
 )
 
 // Skill crafting uses the artisan cooldown without requiring an NPC.
@@ -51,99 +45,6 @@ func (w *World) beginSkillCombine(s *net.Session, pkt []byte) (*Player, combineR
 		return p, combineRequest{}, false
 	}
 	return p, req, true
-}
-
-// Extraction keeps its strict comparison: the visible roll is 1..100,
-// and success requires roll < chance.
-func (w *World) rollPercentStrict(chance int) percentRoll {
-	chance = clampInt(chance, 0, 100)
-	roll := w.intn(100) + 1
-	return percentRoll{Roll: roll, Chance: chance, Success: roll < chance}
-}
-
-// extractionRecipe prepares the result without consuming live ingredients.
-func (w *World) extractionRecipe(p *Player, pos int) (model.Item, int, int, bool) {
-	if pos < 0 || pos >= model.PlayerCarrySlots {
-		return model.Item{}, 0, -1, false
-	}
-	target := p.Char.Inv[pos]
-	def, exists := w.items[target.Index]
-	if target.Index == 0 || !exists || itemAbility(target, def, "EF_ITEMLEVEL") >= 5 ||
-		itemAbility(target, def, "EF_MOBTYPE") != 0 {
-		return model.Item{}, 0, -1, false
-	}
-	resultIndex, validPos := map[int]uint16{2: 3021, 4: 3022, 8: 3023, 16: 3024, 32: 3025}[def.Pos]
-	if !validPos {
-		return model.Item{}, 0, -1, false
-	}
-
-	catalystPos := -1
-	for i := 0; i < model.PlayerCarrySlots; i++ {
-		if p.Char.Inv[i].Index == extracaoCatalyst {
-			catalystPos = i
-			break
-		}
-	}
-	if catalystPos < 0 {
-		return model.Item{}, 0, -1, false
-	}
-	result := target
-	result.Index = resultIndex
-	result.Eff[0], result.Eff[1] = effectItemLevel, byte(clampInt(itemAbility(target, def, "EF_ITEMLEVEL"), 0, 255))
-	staticDamage := staticAbility(def, "EF_DAMAGE")
-	for slot := 1; slot < 3; slot++ {
-		effectPos := slot * 2
-		if def.DynamicEffectNames[result.Eff[effectPos]] == "EF_DAMAGE" {
-			result.Eff[effectPos+1] = byte(clampInt(int(result.Eff[effectPos+1])+staticDamage, 0, 255))
-		}
-	}
-	return result, (int(playerMastery(p.Char, 2)) - 20) / 5, catalystPos, true
-}
-
-func (w *World) onCombineExtracao(s *net.Session, pkt []byte) {
-	p, ok := w.beginSkillCraft(s, 83)
-	if !ok || len(pkt) != 20 {
-		return
-	}
-	pos := int(binary.LittleEndian.Uint32(pkt[16:20]))
-	result, chance, catalystPos, valid := w.extractionRecipe(p, pos)
-	if !valid {
-		return
-	}
-	if w.criticalWrites != nil {
-		req := combineRequest{}
-		req.Pos[0], req.Pos[1] = int8(pos), int8(catalystPos)
-		req.Items[0], req.Items[1] = p.Char.Inv[pos], p.Char.Inv[catalystPos]
-		w.admitInventoryComposition(p, req, result, w.rollPercentStrict(chance), "Extracao")
-		return
-	}
-
-	w.cancelTrade(p, "skill Extracao")
-	oldInv := p.Char.Inv
-	// Consume the entire catalyst slot, including an incorrectly stacked instance.
-	p.Char.Inv[catalystPos] = model.Item{}
-	changed := map[int]struct{}{catalystPos: {}, pos: {}}
-
-	roll := w.rollPercentStrict(chance)
-	if roll.Success {
-		p.Char.Inv[pos] = result
-	} else {
-		p.Char.Inv[pos] = model.Item{}
-	}
-
-	if err := w.saveAccount(p.Account); err != nil {
-		p.Char.Inv = oldInv
-		for changedPos := range changed {
-			p.Session.Send(wire.SendItem(p.ID, placeInv, byte(changedPos), p.Char.Inv[changedPos]))
-		}
-		p.Session.Send(wire.UpdateEtc(p.ID, *p.Char))
-		p.Session.Send(wire.MessagePanel(w.msgFor(p, "_WG_Save_Failed_Reconnect_Reload_Authoritative_State")))
-		w.poisonAccountsAfterPersistenceFailure([]*model.Account{p.Account}, "skill Extracao", err)
-		return
-	}
-	for changedPos := range changed {
-		p.Session.Send(wire.SendItem(p.ID, placeInv, byte(changedPos), p.Char.Inv[changedPos]))
-	}
 }
 
 func alquimiaRecipe(req combineRequest) (int, bool) {

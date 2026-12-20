@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"wydgo/internal/model"
+	"wydgo/internal/wire"
 )
 
 func TestCriticalAccountMutationProducerChecks(t *testing.T) {
@@ -92,8 +93,22 @@ func TestCriticalAccountEconomySettlement(t *testing.T) {
 					if operation == "reset-premium" {
 						p.Char.Inv[0] = model.Item{Index: abilityResetPremiumItem}
 					}
-					master := &Mob{Def: &model.NPCDef{Score: &model.Score{Merchant: abilityResetMasterMerchant}}}
-					request = func() { w.handleAbilityResetMasterNPC(p.Session, p, master, 1) }
+					master := &Mob{ID: 1810, Def: &model.NPCDef{Score: &model.Score{Merchant: abilityResetMasterMerchant}}}
+					request = func() {
+						w.handleAbilityResetMasterNPC(p.Session, p, master, nil)
+						if offer := p.kibitaQuote; offer != nil {
+							frame, ok := p.Session.DequeuePacketForTest()
+							if !ok || !wire.Decrypt(frame) {
+								t.Fatal("missing reset offer")
+							}
+							decoded, err := wire.ParseKibitaQuote(frame)
+							if err != nil || decoded.Action != wire.KibitaActionReset || decoded.Token != offer.data.Token {
+								t.Fatalf("unexpected packet before settlement: %v", err)
+							}
+							p.kibitaQuote = nil
+							w.handleAbilityResetMasterNPC(p.Session, p, master, offer)
+						}
+					}
 				case "gem":
 					p.Char.Inv[0] = model.Item{Index: 3387, UID: "gem-source"}
 					p.Char.Equip[1] = model.Item{Index: 1000, UID: "gem-target", Eff: [6]byte{43, 238}}

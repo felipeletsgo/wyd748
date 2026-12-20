@@ -16,6 +16,11 @@ type waterGroundReward struct {
 	model.WaterGroundReward
 }
 
+type pendingPublicGroundRelease struct {
+	item          *GroundItem
+	playDropSound bool
+}
+
 func (w *World) setWaterGroundReward(runtimeID string, reward waterGroundReward) {
 	if w.waterGroundRewards == nil {
 		w.waterGroundRewards = make(map[string]waterGroundReward)
@@ -73,7 +78,7 @@ func (w *World) restoreWaterGroundItems(now time.Time) {
 		if w.itemInstances[runtimeID] != nil {
 			space = runtimeID
 		}
-		x, y, ok := w.emptyGroundCell(reward.X, reward.Y, space)
+		x, y, ok := w.findGroundPlacementCell(reward.X, reward.Y, space, reward.Item.Index)
 		if !ok {
 			continue
 		}
@@ -97,19 +102,134 @@ func (w *World) expireWaterGroundReward(runtimeID string) {
 	}
 }
 
-func (w *World) groundPickupAllowed(p *Player, item *GroundItem, now time.Time) bool {
-	if item.waterRewardRuntime != "" && !now.Before(item.Expire) {
-		return false
+func (w *World) syncWaterGroundReward(item *GroundItem) {
+	if item == nil || item.waterRewardRuntime == "" {
+		return
 	}
-	if groundItemClaimable(p, item, now) {
+	reward, present := w.waterGroundRewards[item.waterRewardRuntime]
+	if !present || reward.Item != item.Item || !reward.Expire.Equal(item.Expire) {
+		return
+	}
+	if reward.X == item.X && reward.Y == item.Y && reward.ProtectedUntil.Equal(item.ProtectedUntil) {
+		return
+	}
+	reward.X, reward.Y = item.X, item.Y
+	reward.ProtectedUntil = item.ProtectedUntil
+	w.setWaterGroundReward(item.waterRewardRuntime, reward)
+	w.markInstanceRuntimeDirty(item.waterRewardRuntime)
+}
+
+func (w *World) releaseClosedInstanceGroundItems(id string) {
+	if id == "" {
+		return
+	}
+	now := w.now()
+	var releaseIDs []uint16
+	for gid, ground := range w.groundItems {
+		if ground == nil || ground.Permanent || ground.InstanceID != id {
+			continue
+		}
+		releaseIDs = append(releaseIDs, gid)
+	}
+	slices.Sort(releaseIDs)
+	for _, gid := range releaseIDs {
+		ground := w.groundItems[gid]
+		if ground == nil || ground.Permanent || ground.InstanceID != id {
+			continue
+		}
+		w.releaseGroundItemToPublic(ground, now, false)
+	}
+}
+
+func (w *World) queuePendingPublicGroundRelease(ground *GroundItem, playDropSound bool) {
+	if w == nil || ground == nil || ground.Permanent {
+		return
+	}
+	if w.pendingPublicGroundReleases == nil {
+		w.pendingPublicGroundReleases = make(map[uint16]pendingPublicGroundRelease)
+	}
+	prev := w.pendingPublicGroundReleases[ground.ID]
+	w.pendingPublicGroundReleases[ground.ID] = pendingPublicGroundRelease{
+		item:          ground,
+		playDropSound: prev.playDropSound || playDropSound,
+	}
+}
+
+func (w *World) retryPendingPublicGroundReleases(now time.Time) {
+	if len(w.pendingPublicGroundReleases) == 0 {
+		return
+	}
+	for _, gid := range slices.Sorted(maps.Keys(w.pendingPublicGroundReleases)) {
+		pending := w.pendingPublicGroundReleases[gid]
+		ground := w.groundItems[gid]
+		if ground == nil || ground != pending.item || ground.Permanent || ground.InstanceID == "" {
+			delete(w.pendingPublicGroundReleases, gid)
+			continue
+		}
+		if w.itemInstances[ground.InstanceID] != nil {
+			delete(w.pendingPublicGroundReleases, gid)
+			continue
+		}
+		if w.releaseGroundItemToPublic(ground, now, pending.playDropSound) {
+			delete(w.pendingPublicGroundReleases, gid)
+		}
+	}
+}
+
+func (w *World) releaseGroundItemToPublic(ground *GroundItem, now time.Time, playDropSound bool) bool {
+	if ground == nil || ground.Permanent {
 		return true
 	}
-	if item.waterRewardRestored && p.Party != nil {
-		// A party is process-local. Rejoined players use the owner's live party.
-		owner := w.playerByCharacterUID(item.OwnerUID)
-		return owner != nil && owner.Party == p.Party
+	if ground.criticalReserved() || (ground.waterRewardRuntime != "" && w.criticalInstanceRuntimeReserved(ground.waterRewardRuntime)) {
+		w.queuePendingPublicGroundRelease(ground, playDropSound)
+		return false
 	}
-	return false
+	w.publishItemRemove(ground)
+	if groundItemExpired(ground, now) {
+		delete(w.pendingPublicGroundReleases, ground.ID)
+		w.expireWaterGroundReward(ground.waterRewardRuntime)
+		w.unregisterGroundItem(ground)
+		return true
+	}
+	x, y, ok := w.findGroundPlacementCell(ground.X, ground.Y, "", ground.Item.Index)
+	if !ok {
+		if ground.waterRewardRuntime != "" {
+			if reward, present := w.waterGroundRewards[ground.waterRewardRuntime]; present &&
+				reward.Item == ground.Item && reward.Expire.Equal(ground.Expire) {
+				if !reward.ProtectedUntil.Equal(ground.ProtectedUntil) {
+					reward.ProtectedUntil = ground.ProtectedUntil
+					w.setWaterGroundReward(ground.waterRewardRuntime, reward)
+					w.markInstanceRuntimeDirty(ground.waterRewardRuntime)
+				}
+				delete(w.pendingPublicGroundReleases, ground.ID)
+				w.unregisterGroundItem(ground)
+				if w.pendingWaterGroundRewards == nil {
+					w.pendingWaterGroundRewards = make(map[string]struct{})
+				}
+				w.pendingWaterGroundRewards[ground.waterRewardRuntime] = struct{}{}
+				return false
+			}
+		}
+		w.queuePendingPublicGroundRelease(ground, playDropSound)
+		return false
+	}
+	delete(w.pendingPublicGroundReleases, ground.ID)
+	if x != ground.X || y != ground.Y {
+		w.unregisterGroundItem(ground)
+		ground.X, ground.Y = x, y
+		ground.InstanceID = ""
+		w.registerGroundItem(ground)
+	} else {
+		ground.InstanceID = ""
+	}
+	if playDropSound || ground.deferProtectionStart {
+		w.publishItemSpawn(ground)
+		w.syncWaterGroundReward(ground)
+	} else {
+		w.syncWaterGroundReward(ground)
+		w.publishItemAppearance(ground, false)
+	}
+	return true
 }
 
 // takeWaterGroundReward is called only on the live actor or a detached plan.

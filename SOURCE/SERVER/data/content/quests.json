@@ -236,7 +236,7 @@
       "npc": "Treinador_I",
       "repeatable": false,
       "requires": {
-        "maxLevel": 39,
+        "maxLevel": 33,
         "mortalOnly": true,
         "items": [
           {
@@ -256,7 +256,7 @@
       "messages": {
         "offer": "Show me the First Gate Key and I will reward you.",
         "success": "Well done! Take these potions.",
-        "denied": "Come back as a Mortal below level 41, with the First Gate Key."
+        "missingItems": "Come back as a Mortal below level 35, with the First Gate Key."
       },
       "dialogue": [
         "New blood! Stand straight. Show me the key and I will fill your bag.",
@@ -287,7 +287,7 @@
       "dialogue": [
         "Kneel, and the god will look east with you. The trolls wait there.",
         "The blessing is not given. It is survived.",
-        "Seventy summers and no more. Come now, or do not come at all."
+        "Step forward if you seek the blessing."
       ]
     },
     {
@@ -434,7 +434,7 @@
       "messages": {
         "offer": "Show me the Second Gate Key and I will temper your weapon.",
         "success": "Your weapon has been tempered.",
-        "denied": "Before level 35, clear the first gate and bring me the Second Gate Key."
+        "missingItems": "Before level 35, clear the first gate and bring me the Second Gate Key."
       },
       "dialogue": [
         "Second gate, second lesson: a dull blade kills nobody but its owner.",
@@ -447,7 +447,7 @@
       "npc": "Treinador_III",
       "repeatable": false,
       "requires": {
-        "maxLevel": 39,
+        "maxLevel": 33,
         "mortalOnly": true,
         "afterQuest": 15,
         "items": [
@@ -472,7 +472,7 @@
       "messages": {
         "offer": "Show me the Final Gate Key and I will bless your whole kit.",
         "success": "Your equipment has been blessed. Go and earn it.",
-        "denied": "Clear the second gate and bring me the Final Gate Key."
+        "missingItems": "Before level 35, clear the second gate and bring me the Final Gate Key."
       },
       "dialogue": [
         "Final gate. Past it there are no trainers, only monsters.",
@@ -510,7 +510,7 @@
       "messages": {
         "offer": "Bring me the Orc Emblem from beyond the final gate.",
         "success": "You received the Lovers' Amulet.",
-        "denied": "Clear the three gates, take the Orc Emblem from their chief, then return."
+        "missingItems": "Bring me the Orc Emblem from beyond the final gate."
       },
       "dialogue": [
         "Three gates, three guards, and an orc chief behind the last one.",

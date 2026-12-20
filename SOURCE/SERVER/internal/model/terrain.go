@@ -15,8 +15,9 @@ const (
 // TerrainMap guarda os dois mapas nativos do TMSrv. Height possui uma celula
 // por coordenada do mundo; Attribute possui uma celula para cada bloco 4x4.
 type TerrainMap struct {
-	Height    []byte
-	Attribute []byte
+	Height              []byte
+	Attribute           []byte
+	RequireClientFields bool
 }
 
 func (m TerrainMap) Loaded() bool {
@@ -30,6 +31,9 @@ func (m TerrainMap) Walkable(x, y uint16) bool {
 		return true // facilita mundos isolados em testes; producao carrega os .dat
 	}
 	if int(x) >= TerrainWidth || int(y) >= TerrainHeight {
+		return false
+	}
+	if m.RequireClientFields && !ClientFieldAvailable(x, y) {
 		return false
 	}
 	if m.Height[int(y)*TerrainWidth+int(x)] == TerrainBlockedByte {

@@ -343,6 +343,6 @@
 344	Result pending. Reconnect if it does not arrive.
 345	Cost
 346	A channel transfer is already in progress.
-347	Enter the gold amount to donate.
+347	Donate in units of 1,000,000 gold.
 348	Move closer to interact.
 349	Sub-leader

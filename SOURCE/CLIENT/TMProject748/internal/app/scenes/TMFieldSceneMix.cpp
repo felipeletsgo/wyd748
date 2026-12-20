@@ -338,6 +338,11 @@ void TMFieldScene::DoNativeMix(int mixIndex)
 		break;
 	}
 
+	if (valid && ((mixIndex == 5 && g_nCombineMode == 2) || mixIndex == 6))
+		valid = odin_composition::AcceptsMixQuantities(
+			packet->Item,
+			mixIndex == 6 ? odin_composition::MixQuantityMode::Ehre : odin_composition::MixQuantityMode::Odin);
+
 	if (!valid)
 	{
 		rejectRecipe();
@@ -369,7 +374,6 @@ void TMFieldScene::SetVisibleNativeMix(int mixIndex, int bShow)
 		CloseInventoryPeers(panel);
 
 		if (m_pSkillPanel) m_pSkillPanel->SetVisible(0);
-		if (m_pSkillMPanel) m_pSkillMPanel->SetVisible(0);
 		if (m_pCPanel) m_pCPanel->SetVisible(0);
 		if (m_pInvenPanel) m_pInvenPanel->SetVisible(1);
 		PositionCompatNativeMixPanels();

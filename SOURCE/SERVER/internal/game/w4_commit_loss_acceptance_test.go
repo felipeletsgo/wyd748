@@ -29,9 +29,10 @@ import (
 type commitCutMode int
 
 const (
-	cutAfterCommitSent   commitCutMode = iota // PostgreSQL commits; the client never hears it
-	cutBeforeCommitSent                       // the COMMIT never reaches PostgreSQL
-	cutAfterAndIsolateDB                      // as after, then every connection drops and new ones are refused
+	cutAfterCommitSent    commitCutMode = iota // PostgreSQL commits; the client never hears it
+	cutBeforeCommitSent                        // the COMMIT never reaches PostgreSQL
+	cutAfterAndIsolateDB                       // as after, then every connection drops and new ones are refused
+	cutBeforeAndIsolateDB                      // as before, with the status read unavailable until the fixture restores it
 )
 
 type commitCutProxy struct {
@@ -164,18 +165,19 @@ func (p *commitCutProxy) forwardFrontend(client, server stdnet.Conn, blackhole *
 		if commit && marked && p.armed.CompareAndSwap(1, 0) {
 			p.cuts.Add(1)
 			mode := commitCutMode(p.mode.Load())
+			isolate := mode == cutAfterAndIsolateDB || mode == cutBeforeAndIsolateDB
 			blackhole.Store(true)
-			if mode != cutBeforeCommitSent {
+			if mode != cutBeforeCommitSent && mode != cutBeforeAndIsolateDB {
 				_, _ = server.Write(append(header[:], body...))
 				time.Sleep(200 * time.Millisecond) // PostgreSQL finishes the COMMIT
 			}
-			if mode == cutAfterAndIsolateDB {
+			if isolate {
 				// Refuse new connections first, so the store cannot reach
 				// PostgreSQL to resolve the outcome during its budget.
 				p.refuse.Store(true)
 			}
 			_ = client.Close()
-			if mode == cutAfterAndIsolateDB {
+			if isolate {
 				time.Sleep(50 * time.Millisecond)
 				p.dropAll()
 			}

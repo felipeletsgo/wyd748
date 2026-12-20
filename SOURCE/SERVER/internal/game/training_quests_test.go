@@ -162,6 +162,32 @@ func TestTrainingCampInstalledQuests(t *testing.T) {
 	}
 }
 
+func TestSephiraWeaponEquipRequirements(t *testing.T) {
+	catalog, err := data.LoadCatalog("../../data/catalog/itemlist.csv", "../../data/catalog/Itemname.csv", "../../data/catalog/SkillData.csv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := &World{items: catalog.Items}
+	for offset, mask := range [...]int{255, 255, 2, 5, 5, 10, 1, 1} {
+		id := uint16(938 + offset)
+		def := w.items[id]
+		if staticAbility(def, "EF_CLASS") != mask || def.ReqLevel != 0 || def.ReqStr != 0 ||
+			def.ReqInt != 0 || def.ReqDex != 0 || def.ReqCon != 0 {
+			t.Errorf("item %d must require only class mask %d", id, mask)
+		}
+		for class := byte(0); class < 4; class++ {
+			ch := &model.Char{Class: class, Score: testScore(model.Score{})}
+			weapon := model.Item{Index: id, Eff: [6]byte{43, 6}}
+			for _, slot := range []byte{6, 7} {
+				want := mask&(1<<class) != 0 && (slot == 6 || id == 938 || id == 939)
+				if w.canEquip(ch, weapon, slot) != want {
+					t.Errorf("item %d class %d slot %d: want equippable=%t with zero stats", id, class, slot, want)
+				}
+			}
+		}
+	}
+}
+
 func TestTrainingCampStarterWeapons(t *testing.T) {
 	root := filepath.Join("..", "..", "data")
 	catalog, err := data.LoadCatalog(filepath.Join(root, "catalog", "itemlist.csv"),
@@ -317,5 +343,122 @@ func TestTrainingCampPostgresExchange(t *testing.T) {
 	if !questCompleted(ch, 15) || !questCompleted(ch, 17) || questCompleted(ch, 24) || ch.Equip[6].Index != 0 ||
 		ch.Inv[0].Index != 1738 || ch.Inv[1] != weapon || ch.Inv[2].Index != 452 {
 		t.Fatalf("persisted rewards differ: quests=%v equip=%+v carry=%+v", ch.QuestsDone, ch.Equip[6], ch.Inv[:3])
+	}
+}
+
+func TestL6FinalEligibleTrainingReward(t *testing.T) {
+	quests, err := data.LoadQuests(filepath.Join("..", "..", "data", "content", "quests.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var trainer *model.QuestDef
+	for i := range quests.Quests {
+		if quests.Quests[i].ID == 16 {
+			trainer = &quests.Quests[i]
+		}
+	}
+	if trainer == nil {
+		t.Fatal("missing quest 16")
+	}
+	catalog, _ := fairyDustCatalog(t)
+	for _, mode := range []string{"confirm", "reject", "unknown"} {
+		t.Run(mode, func(t *testing.T) {
+			w, p, _ := handlerTestWorld(t)
+			claimCriticalTestPlayers(t, w, p)
+			gate, release := criticalGate(t)
+			defer release()
+			backend := &criticalTestStore{entered: make(chan criticalWrite, 4), release: gate}
+			w.criticalWrites = newCriticalPersistenceOwner(newCriticalTestQueue(t, &criticalStateTestStore{&criticalBatchTestStore{backend}}, 1, 2))
+			w.criticalAccountContainment = true
+			w.items = catalog.Items
+			p.Char.Score.Level = 33
+			p.Char.Evolution = "mortal"
+			p.Char.QuestsDone = []int32{15}
+			p.Char.Inv[0] = model.Item{Index: 453}
+			p.Char.Equip[6] = model.Item{Index: 847, Eff: [6]byte{43, 9, 60, 24}}
+			p.Char.Equip[7] = model.Item{Index: 816, Eff: [6]byte{43, 4}}
+			p.Char.Equip[2] = model.Item{Index: 816, Eff: [6]byte{43, 76, 2, 30}}
+			before := cloneCharacterState(p.Char)
+			if mode == "reject" {
+				backend.failure = criticalCertifiedRejection(t)
+			}
+			if mode == "unknown" {
+				backend.failure = errors.New("quest uncertain")
+			}
+			q := w.criticalWrites.queue
+			request := func() { w.executeQuest(p.Session, p, &Mob{}, trainer) }
+			request()
+			if len(q.pending) != 1 {
+				t.Fatal("no quest write")
+			}
+			write := awaitCriticalWrite(t, backend.entered)
+			next := write.accounts[0].Chars[p.CharSlot]
+			if write.character == nil || !questCompleted(&next, 16) || questCompleted(p.Char, 16) || p.Char.Inv != before.Inv || next.Equip[6] != before.Equip[6] || next.Equip[2] != before.Equip[2] || itemSanc(next.Equip[7]) != 6 || countInventoryItem(&next, 4016) != 100 || countInventoryItem(&next, 453) != 1 {
+				t.Fatalf("items %d key %d grade %d completed %t sidecar %t", countInventoryItem(&next, 4016), countInventoryItem(&next, 453), itemSanc(next.Equip[7]), questCompleted(&next, 16), write.character != nil)
+			}
+			release()
+			w.applyCriticalCompletion(awaitCriticalResult(t, q))
+			if mode == "confirm" {
+				request()
+				if !questCompleted(p.Char, 16) || p.Char.Inv != next.Inv || p.Char.Equip != next.Equip || len(q.pending) != 0 {
+					t.Fatal("reward repeated or lost")
+				}
+			} else if p.Char.Inv != before.Inv || p.Char.Equip != before.Equip || questCompleted(p.Char, 16) || p.PersistencePoisoned != (mode == "unknown") {
+				t.Fatal("unconfirmed reward published")
+			}
+		})
+	}
+}
+
+func TestL6TrainingFieldAdmission(t *testing.T) {
+	quests, err := data.LoadQuests(filepath.Join("..", "..", "data", "content", "quests.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	catalog, _ := fairyDustCatalog(t)
+	checked := 0
+	for _, quest := range quests.Quests {
+		switch quest.ID {
+		case 9, 15, 16, 17:
+		default:
+			continue
+		}
+		checked++
+		t.Run(quest.NPC, func(t *testing.T) {
+			w, p, _ := handlerTestWorld(t)
+			w.items = catalog.Items
+			p.Char.Evolution = "mortal"
+			if quest.Requires.AfterQuest != 0 {
+				p.Char.QuestsDone = []int32{int32(quest.Requires.AfterQuest)}
+			}
+			p.Char.Inv[0] = model.Item{Index: quest.Requires.Items[0].Index}
+			p.Char.Equip[6] = model.Item{Index: 816}
+			p.Char.Score.Level = 33
+			if reason, ok := w.questRequirementsMet(p, &quest); !ok {
+				t.Fatalf("34: %s", reason)
+			}
+			p.Char.Score.Level = 34
+			if quest.ID == 17 {
+				if reason, ok := w.questRequirementsMet(p, &quest); !ok {
+					t.Fatalf("exterior: %s", reason)
+				}
+				return
+			}
+			if quest.Requires.MaxLevel != 33 {
+				t.Fatal("wrong field limit")
+			}
+			quest.Requires.MaxLevel = 39
+			if reason, ok := w.questRequirementsMet(p, &quest); ok || reason != newbieZoneMessage {
+				t.Fatal("level 35 admitted by relaxed data")
+			}
+			p.Char.Score.Level = 33
+			p.Char.Evolution = "arch"
+			if reason, ok := w.questRequirementsMet(p, &quest); ok || reason != newbieZoneMessage {
+				t.Fatal("evolved player admitted")
+			}
+		})
+	}
+	if checked != 4 {
+		t.Fatal("missing trainer")
 	}
 }

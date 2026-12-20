@@ -1,6 +1,7 @@
 package game
 
 import (
+	"bytes"
 	"fmt"
 	"log"
 	"strings"
@@ -195,40 +196,66 @@ func itemBuffsOnly(affects [16]model.Affect) [16]model.Affect {
 	return affects
 }
 
-func carryItemBuffs(target *[16]model.Affect, source [16]model.Affect) {
+func dropExpiredAffects(affects [16]model.Affect, now time.Time) [16]model.Affect {
+	for i := range affects {
+		if affects[i].Type != 0 && !affects[i].ExpiresAt.After(now) {
+			affects[i] = model.Affect{}
+		}
+	}
+	return affects
+}
+
+func carryItemBuffs(target *[16]model.Affect, source [16]model.Affect) bool {
+	merged := *target
 	for i, buff := range source {
 		if buff.Type == 0 || buff.SourceItemIndex == 0 {
 			continue
 		}
 		slot := -1
-		for j := range target {
-			if target[j].Type == buff.Type {
-				slot = j
-				break
+		if buff.Type != affectSoulLimit {
+			for j := range merged {
+				if merged[j].Type == buff.Type {
+					slot = j
+					break
+				}
 			}
 		}
-		if slot < 0 && target[i].Type == 0 {
+		if slot < 0 && i < len(merged)-1 && merged[i].Type == 0 {
 			slot = i
 		}
-		for j := 0; slot < 0 && j < len(target)-1; j++ { // Prefer to leave slot 15 free for Soul Limit.
-			if target[j].Type == 0 {
+		for j := 0; slot < 0 && j < len(merged)-1; j++ { // Prefer to leave slot 15 free for Soul Limit.
+			if merged[j].Type == 0 {
 				slot = j
 			}
 		}
-		if slot >= 0 {
-			target[slot] = buff
+		if slot < 0 && merged[len(merged)-1].Type == 0 {
+			slot = len(merged) - 1
 		}
+		if slot < 0 {
+			return false
+		}
+		merged[slot] = buff
 	}
+	*target = merged
+	return true
 }
 
-func loadCelestialForm(ch *model.Char, form model.CelestialForm) {
+func loadCelestialForm(ch *model.Char, form model.CelestialForm, now ...time.Time) bool {
 	itemBuffs := itemBuffsOnly(ch.Affects)
+	affects := itemBuffsRemoved(form.Affects)
+	if len(now) > 0 && !now[0].IsZero() {
+		itemBuffs = dropExpiredAffects(itemBuffs, now[0])
+		affects = dropExpiredAffects(affects, now[0])
+	}
+	if !carryItemBuffs(&affects, itemBuffs) {
+		return false
+	}
 	ch.Evolution, ch.Class, ch.Equip[0] = form.Evolution, form.Class, form.Face
 	ch.Score, ch.Exp, ch.LearnedSkill = form.Score, form.Exp, form.LearnedSkill
 	ch.SecondaryLearnedSkill = form.SecondaryLearnedSkill
-	ch.ShortSkill, ch.Affects = form.ShortSkill, itemBuffsRemoved(form.Affects)
-	carryItemBuffs(&ch.Affects, itemBuffs)
+	ch.ShortSkill, ch.Affects = form.ShortSkill, affects
 	ch.RuntimeScore = nil
+	return true
 }
 
 func (w *World) syncCelestialPlayer(p *Player) {
@@ -238,18 +265,33 @@ func (w *World) syncCelestialPlayer(p *Player) {
 	markCelestialFace(&p.Char.Equip[0], p.Char.Evolution)
 	w.recalcPlayer(p.Char)
 	filterShortSkills(p.Char)
-	// The client must install the authoritative face/class before learned skills
-	// and class-relative shortcuts. Visual equipment alone does not update Class.
+	// Face controls appearance. Install the skill class before learned skills.
 	p.Session.Send(wire.SendItem(p.ID, placeEquip, 0, wire.CharacterFaceItem(*p.Char)))
+	w.advanceForm(p)
+	p.Session.Send(w.formBar(p))
 	p.Session.Send(playerScorePacket(p))
 	p.Session.Send(wire.UpdateEtc(p.ID, *p.Char))
 	p.Session.Send(playerAffectsPacket(p))
-	p.Session.Send(wire.SetShortSkill(p.ID, p.Char.ShortSkill))
 	equip := clientEquipProjection(p.Char)
-	p.Session.Send(wire.SelfEquip(p.ID, equip[:]))
+	owner := wire.SelfEquip(p.ID, equip[:])
+	view := playerAppearancePacket(p)
+	same := bytes.Equal(owner, view)
+	p.Session.Send(owner)
 	w.syncPlayerVitals(p)
-	w.refreshAppearance(p)
+	w.sendToPlayerViewProtocol(p, func(observer *Player) []byte {
+		if observer == p && same {
+			return nil
+		}
+		return bytes.Clone(view)
+	})
 	w.updatePartyMember(p)
+}
+
+func sendOwnerEquipSlot(p *Player, slot byte) {
+	if p == nil || p.Char == nil || p.Session == nil || int(slot) >= len(p.Char.Equip) {
+		return
+	}
+	p.Session.Send(wire.SendItem(p.ID, placeEquip, slot, p.Char.Equip[slot]))
 }
 
 // craftIdealStoneAtKing implements the first WYD 7.48 KingDom branch.
@@ -421,7 +463,7 @@ func (w *World) createCelestial(s *net.Session, p *Player, item *model.Item, slo
 	}
 	s.Send(wire.MessagePanel(w.msg("_WG_Character_Now_Celestial_Re_Enter_From")))
 	announcement := fmt.Sprintf("The character %s has become Celestial!", ch.Name)
-	w.broadcast(func() []byte { return wire.MessagePanel(w.tr(announcement)) })
+	w.broadcastPanel(w.tr(announcement))
 	log.Printf("[#%d] Celestial created archTier=%d cythera=%d", s.ID, tier, cytheraIndex)
 	w.returnToCharacterSelectionAfterCommittedChange(p, "Celestial creation")
 }
@@ -541,7 +583,11 @@ func (w *World) useMysteriousStone(s *net.Session, p *Player, item *model.Item, 
 	snapshot := cloneCharacterState(ch)
 	current := activeCelestialForm(ch)
 	next := *ch.AlternateCelestial
-	loadCelestialForm(ch, next)
+	if !loadCelestialForm(ch, next, w.now()) {
+		s.Send(wire.MessagePanel(w.msgFor(p, "_WG_No_Effect_Space")))
+		s.Send(wire.SendItem(p.ID, placeInv, slot, *item))
+		return
+	}
 	ch.AlternateCelestial = &current
 	consumeOne(item)
 	syncProgression(ch)
@@ -578,7 +624,7 @@ func (w *World) useFuryStone(s *net.Session, p *Player, item *model.Item, slot b
 		return
 	}
 	ch := p.Char
-	if counterBalance(p, fameCounter) < 500 {
+	if counterBalance(p, fameCounter) < celestialFuryFame {
 		s.Send(wire.MessagePanel(w.msg("_WG_Fame_Required")))
 		s.Send(wire.SendItem(p.ID, placeInv, slot, *item))
 		return
@@ -592,7 +638,7 @@ func (w *World) useFuryStone(s *net.Session, p *Player, item *model.Item, slot b
 		snapshot, oldCounters := cloneCharacterState(ch), copyCounters(p)
 		unlocked := w.intn(100) < celestialFuryUnlockChance
 		ch.CelestialLevel90Unlocked = unlocked
-		spendCounters(p, map[string]uint32{fameCounter: 500})
+		spendCounters(p, map[string]uint32{fameCounter: celestialFuryFame})
 		consumeOne(item)
 		if unlocked && !grantLevel90Cythera(ch) {
 			*ch, p.SpecialCoins = snapshot, oldCounters
@@ -629,7 +675,7 @@ func (w *World) useFuryStone(s *net.Session, p *Player, item *model.Item, slot b
 	for stone := uint16(5334); stone <= 5337; stone++ {
 		consumeInventoryItem(ch, stone, 1)
 	}
-	spendCounters(p, map[string]uint32{fameCounter: 500})
+	spendCounters(p, map[string]uint32{fameCounter: celestialFuryFame})
 	consumeOne(item)
 	success := w.intn(100) < celestialArcanaChance
 	if success {
@@ -642,10 +688,10 @@ func (w *World) useFuryStone(s *net.Session, p *Player, item *model.Item, slot b
 		s.Send(wire.MessagePanel(w.msg("_WG_Save_Failed_Nothing_Was_Consumed")))
 		return
 	}
-	w.resendInventory(p)
-	s.Send(wire.SendItem(p.ID, placeEquip, 1, ch.Equip[1]))
-	w.syncCelestialPlayer(p)
+	p.Session.Send(wire.UpdateCarry(p.ID, p.Char.Inv[:], p.Char.Gold))
 	if success {
+		sendOwnerEquipSlot(p, cytheraEquipSlot)
+		w.syncCelestialPlayer(p)
 		s.Send(wire.MessagePanel(w.msg("_WG_Arcana_Cythera_Was_Created")))
 	} else {
 		s.Send(wire.MessagePanel(w.msg("_NN_CombineFailed")))

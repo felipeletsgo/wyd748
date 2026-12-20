@@ -30,8 +30,11 @@ test('public content ships real static routes with valid internal links and no i
 });
 test('download receipt identifies the current patch and full installation', () => {
   const receipt = JSON.parse(html('client-manifest.json'));
-  assert.equal(receipt.version, 2); assert.equal(receipt.clientVersion, '7.48.205');
-  assert.equal(receipt.feedVersion, 48205);
+  const [latest] = JSON.parse(readFileSync(new URL('../src/data/release-index.json', import.meta.url), 'utf8'));
+  const version = latest.feed === 48200 ? '2' : String(latest.feed - 48000).padStart(3, '0');
+  assert.equal(receipt.version, 2);
+  assert.equal(receipt.feedVersion, latest.feed);
+  assert.equal(receipt.clientVersion, `7.48.${version}`);
   assert.equal(receipt.patch.url, `/patch/patch-${receipt.feedVersion}.zip`);
   assert.equal(receipt.fullClient.clientVersion, '7.48.2');
   assert.equal(receipt.updateFeed, '/patch/update.htm');
@@ -59,9 +62,12 @@ test('download receipt identifies the current patch and full installation', () =
   assert.match(html('news/server-stability-2026-11-01/index.html'), /database delay.*No client update is needed/s);
   assert.match(html('changelog/index.html'), /Server update — fewer disconnects/);
   assert.ok(html('changelog/index.html').includes(receipt.clientVersion));
-  assert.ok(html('news/index.html').includes('client-7-48-205'));
+  assert.ok(html('news/index.html').includes('client-7-48-206'));
+  assert.match(html('news/client-7-48-206/index.html'), /28 skills.*28 habilidades/s);
   assert.match(html('news/client-7-48-205/index.html'), /ClientSettings\.txt.*2130, 2102/s);
-  assert.match(html('news/client-7-48-204/index.html'), /10%.*nível 350/s);
+  const questNews = html('news/client-7-48-204/index.html');
+  assert.match(questNews, /online Mortals.*same channel and gameplay space.*up to 10%.*server rate.*displayed level 351.*only 1 EXP/s);
+  assert.match(questNews, /Mortais.*online no mesmo canal e espaço de jogo.*até 10%.*taxa do servidor.*nível 351.*só 1 EXP/s);
   assert.match(html('news/index.html'), /client-7-48-108/);
   assert.match(html('news/client-7-48-109/index.html'), /Asder.*Sophia/s);
   assert.match(html('news/client-7-48-110/index.html'), /Asder.*Sophia/s);

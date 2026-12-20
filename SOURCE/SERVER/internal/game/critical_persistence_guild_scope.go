@@ -3,6 +3,7 @@ package game
 import (
 	"reflect"
 	"slices"
+	"strings"
 
 	"wydgo/internal/model"
 	"wydgo/internal/store"
@@ -15,12 +16,15 @@ import (
 // dissolution of that target conflicts instead of leaving a stale reference.
 
 type criticalGuildPlan struct {
-	registry *model.GuildRegistry // live registry pointer when planned
-	retained *model.GuildRegistry
-	proposed *model.GuildRegistry
-	guilds   map[uint16]bool
-	header   bool
-	keyed    bool
+	registry      *model.GuildRegistry // live registry pointer when planned
+	retained      *model.GuildRegistry
+	proposed      *model.GuildRegistry
+	guilds        map[uint16]bool
+	readGuilds    map[uint16]bool
+	absentMembers []string
+	header        bool
+	readHeader    bool
+	keyed         bool
 }
 
 func registryHeader(r *model.GuildRegistry) model.GuildRegistry {
@@ -85,13 +89,43 @@ func newCriticalGuildPlan(registry, retained, proposed *model.GuildRegistry, key
 		if guild := findProposed(id); guild != nil {
 			for _, target := range []uint16{guild.Ally, guild.WarTarget} {
 				if target != 0 {
-					plan.guilds[target] = true
+					plan.readGuild(target)
 				}
 			}
 		}
 	}
 	plan.header = !reflect.DeepEqual(registryHeader(retained), registryHeader(proposed))
 	return plan
+}
+
+func (plan *criticalGuildPlan) readGuild(id uint16) {
+	if plan == nil || !plan.keyed || id == 0 || plan.guilds[id] {
+		return
+	}
+	if plan.readGuilds == nil {
+		plan.readGuilds = make(map[uint16]bool)
+	}
+	plan.readGuilds[id] = true
+}
+
+func (plan *criticalGuildPlan) readHeaderRow() {
+	if plan == nil || !plan.keyed || plan.header {
+		return
+	}
+	plan.readHeader = true
+}
+
+func (plan *criticalGuildPlan) requireNoGuild(character string) {
+	character = strings.TrimSpace(character)
+	if plan == nil || !plan.keyed || character == "" {
+		return
+	}
+	for _, existing := range plan.absentMembers {
+		if strings.EqualFold(existing, character) {
+			return
+		}
+	}
+	plan.absentMembers = append(plan.absentMembers, character)
 }
 
 func maps2Keys(m map[uint16]bool) []uint16 {
@@ -107,14 +141,35 @@ func (plan *criticalGuildPlan) keys() []store.GuildParticipant {
 	if !plan.keyed {
 		return nil
 	}
-	keys := make([]store.GuildParticipant, 0, len(plan.guilds)+1)
+	keys := make([]store.GuildParticipant, 0, len(plan.guilds)+len(plan.readGuilds)+len(plan.absentMembers)+1)
 	if plan.header {
 		keys = append(keys, store.GuildParticipant{})
+	} else if plan.readHeader {
+		keys = append(keys, store.GuildParticipant{ReadOnly: true})
 	}
 	for _, id := range maps2Keys(plan.guilds) {
-		keys = append(keys, store.GuildParticipant{GuildID: id})
+		key := store.GuildParticipant{GuildID: id}
+		if _, existed := guildByID(plan.retained, id); !existed {
+			if _, present := guildByID(plan.proposed, id); present {
+				key.Version = -1
+			}
+		}
+		keys = append(keys, key)
+	}
+	for _, id := range maps2Keys(plan.readGuilds) {
+		if plan.guilds[id] {
+			continue
+		}
+		keys = append(keys, store.GuildParticipant{GuildID: id, ReadOnly: true})
 	}
 	slices.SortFunc(keys, func(a, b store.GuildParticipant) int { return int(a.GuildID) - int(b.GuildID) })
+	absent := slices.Clone(plan.absentMembers)
+	slices.SortFunc(absent, func(a, b string) int {
+		return strings.Compare(strings.ToLower(a), strings.ToLower(b))
+	})
+	for _, character := range absent {
+		keys = append(keys, store.GuildParticipant{ReadOnly: true, AbsentMember: character})
+	}
 	return keys
 }
 
@@ -134,11 +189,42 @@ func (plan *criticalGuildPlan) matches(w *World, want *model.GuildRegistry) bool
 			return false
 		}
 	}
-	return !plan.header || reflect.DeepEqual(registryHeader(live), registryHeader(want))
+	for id := range plan.readGuilds {
+		if plan.guilds[id] {
+			continue
+		}
+		a, okA := guildByID(live, id)
+		b, okB := guildByID(want, id)
+		if okA != okB || okA && !reflect.DeepEqual(a, b) {
+			return false
+		}
+	}
+	return !(plan.header || plan.readHeader) || reflect.DeepEqual(registryHeader(live), registryHeader(want))
 }
 
 // unchanged checks the retained participants before installing a commit.
-func (plan *criticalGuildPlan) unchanged(w *World) bool { return plan.matches(w, plan.retained) }
+func (plan *criticalGuildPlan) unchanged(w *World) bool {
+	if !plan.matches(w, plan.retained) {
+		return false
+	}
+	if !plan.keyed {
+		return true
+	}
+	for _, character := range plan.absentMembers {
+		if guild, _ := w.guilds.FindByCharacter(character); guild != nil {
+			return false
+		}
+	}
+	for id := range plan.guilds {
+		if _, existed := guildByID(plan.retained, id); existed {
+			continue
+		}
+		if next, present := guildByID(plan.proposed, id); present && w.guilds.FindByName(next.Name) != nil {
+			return false
+		}
+	}
+	return true
+}
 
 // installed checks the committed participants before publication.
 func (plan *criticalGuildPlan) installed(w *World) bool { return plan.matches(w, plan.proposed) }

@@ -1,6 +1,7 @@
 package game
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -9,7 +10,9 @@ import (
 	"time"
 
 	"wydgo/internal/control"
+	"wydgo/internal/lang"
 	"wydgo/internal/model"
+	"wydgo/internal/wire"
 )
 
 func eventCommand(w *World, id string) control.GlobalDropCommand {
@@ -81,6 +84,94 @@ func TestGlobalDropBatchReservesCapAndRollback(t *testing.T) {
 				t.Fatal("cap not finalized")
 			}
 		})
+	}
+}
+
+func TestGlobalDropKillBatchReportsGroundCapacityOnce(t *testing.T) {
+	catalog, err := lang.Load("../../data/content/language")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, locale := range []struct {
+		language lang.Language
+		notice   string
+	}{
+		{lang.English, "There is no room to drop that item here."},
+		{lang.Portuguese, "N\xe3o h\xe1 espa\xe7o para largar esse item aqui."},
+	} {
+		for _, scenario := range []struct {
+			occupied   int
+			reject     bool
+			deliveries int
+			notices    int
+		}{{0, false, 2, 0}, {7, false, 2, 0}, {8, false, 1, 1}, {9, false, 0, 1}, {9, true, 0, 0}} {
+			t.Run(fmt.Sprintf("%s/%d-cells/rejected-%t", locale.language.Code(), scenario.occupied, scenario.reject), func(t *testing.T) {
+				w, p, first, _ := killRewardTestWorld(t, nil)
+				w.messages, w.language = catalog, locale.language
+				first.Def.Carry = nil
+				second := &Mob{ID: first.ID + 1, X: first.X, Y: first.Y, GenerIndex: -1, Def: first.Def}
+				w.mobs = append(w.mobs, second)
+				w.registerMobSpatial(second)
+				p.show(second.ID)
+				for i := range model.PlayerCarrySlots {
+					p.Char.Inv[i] = model.Item{Index: 501}
+				}
+				for i := range scenario.occupied {
+					w.registerGroundItem(&GroundItem{ID: uint16(10001 + i), Item: model.Item{Index: 501},
+						X: uint16(int(first.X) + i%3 - 1), Y: uint16(int(first.Y) + i/3 - 1), Expire: w.now().Add(time.Minute)})
+				}
+				if result := executeEvent(w, eventCommand(w, "capacity-batch-001"), true); result.Code != "ok" {
+					t.Fatalf("event start: %s", result.Code)
+				}
+				claimCriticalTestPlayers(t, w, p)
+				gate, release := criticalGate(t)
+				backend := &criticalTestStore{entered: make(chan criticalWrite, 1), release: gate}
+				if scenario.reject {
+					backend.failure = criticalCertifiedRejection(t)
+				}
+				queue := newCriticalTestQueue(t, backend, 1, 2)
+				t.Cleanup(release)
+				w.criticalWrites = newCriticalPersistenceOwner(queue)
+				plans := []*killRewardPlan{w.planMobKill(p, first, 500, 100), w.planMobKill(p, second, 500, 100)}
+				if w.globalDrop.reserved != 2 || !w.commitKillRewardBatch(p, plans, nil, "ground capacity kill batch") {
+					t.Fatal("two kills did not enter one critical write")
+				}
+				awaitCriticalWrite(t, backend.entered)
+				release()
+				awaitReadyCriticalResults(t, queue, 1)
+				if p.Session.QueuedPacketsForTest() != 0 || len(w.groundItems) != scenario.occupied || w.globalDrop.status.Dropped != 0 {
+					t.Fatal("reward state or packets appeared before acknowledgement")
+				}
+				w.processCriticalCompletions(1)
+
+				var notices, deaths, creations int
+				panel := wire.MessagePanel(locale.notice)
+				for _, packet := range readPvPTestPackets(t, p) {
+					switch wire.ParseHeader(packet).Type {
+					case wire.OpMessagePanel:
+						if bytes.Equal(packet[12:], panel[12:]) {
+							notices++
+						}
+					case wire.OpCNFMobKill:
+						deaths++
+					case wire.OpCreateItem:
+						creations++
+					}
+				}
+				wantDeaths := len(plans)
+				if scenario.reject {
+					wantDeaths = 0
+				}
+				if notices != scenario.notices || deaths != wantDeaths || creations != scenario.deliveries {
+					t.Fatalf("packets: notices=%d deaths=%d creations=%d", notices, deaths, creations)
+				}
+				status := w.globalDropSnapshot()
+				if int(status.Dropped) != scenario.deliveries || status.Active != (scenario.deliveries < 2) ||
+					status.Unresolved != 0 || w.globalDrop.reserved != 0 || len(w.groundItems) != scenario.occupied+scenario.deliveries {
+					t.Fatalf("event=%+v reserved=%d ground=%d", status, w.globalDrop.reserved, len(w.groundItems))
+				}
+			})
+		}
 	}
 }
 

@@ -60,3 +60,7 @@ func readPasswordWithConsole(reader *bufio.Reader, prompt string, handle uintptr
 	}
 	return strings.TrimRight(line, "\r\n"), nil
 }
+
+func readPasswords(reader *bufio.Reader) (string, string, error) {
+	return readPair(func(prompt string) (string, error) { return readPassword(reader, prompt) })
+}

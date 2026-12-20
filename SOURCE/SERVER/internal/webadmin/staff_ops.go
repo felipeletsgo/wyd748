@@ -145,7 +145,16 @@ func (h *Handler) sanctions(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
 	if isReadMethod(r.Method) {
-		view, err := h.cfg.Sanctions.AccountSanctions(ctx, account)
+		var before int64
+		if values, ok := r.URL.Query()["activeBefore"]; ok {
+			n, err := strconv.ParseInt(values[0], 10, 64)
+			if len(values) != 1 || err != nil || n <= 0 || strconv.FormatInt(n, 10) != values[0] {
+				writeError(w, 400, "invalid_cursor")
+				return
+			}
+			before = n
+		}
+		view, err := h.cfg.Sanctions.AccountSanctions(ctx, account, before)
 		if err != nil {
 			staffOpsTransportError(w, err)
 			return
@@ -336,7 +345,7 @@ func (h *Handler) shutdown(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.audit(r, "server.shutdown", s.Actor, "requested", "operation_id", cmd.OperationID, "action", cmd.Action,
-		"mode", cmd.Mode, "delay_seconds", cmd.DelaySeconds, "reason", cmd.Reason)
+		"mode", cmd.Mode, "delay_seconds", cmd.DelaySeconds, "expected_revision", cmd.ExpectedRevision, "reason", cmd.Reason)
 	result, err := h.cfg.Shutdown.ShutdownCommand(ctx, s.Actor, cmd, h.recheck(key, s, h.peer(r), control.ShutdownCapability))
 	if err != nil {
 		h.audit(r, "server.shutdown", s.Actor, "outcome_unknown", "operation_id", cmd.OperationID)

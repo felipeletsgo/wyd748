@@ -30,21 +30,56 @@ func (p *Player) show(id uint16) {
 	if p.Visible == nil {
 		p.Visible = make(map[uint16]struct{})
 	}
+	delete(p.sceneRepairs, id)
 	p.Visible[id] = struct{}{}
 }
 
 func (p *Player) hide(id uint16) {
+	delete(p.sceneRepairs, id)
 	delete(p.Visible, id)
 }
 
 func (w *World) showMob(p *Player, m *Mob) {
+	w.showMobInBatch(p, m, nil)
+}
+
+func (w *World) showMobInBatch(p *Player, m *Mob, ids *roomMembers) {
 	if p == nil || !p.InWorld || m == nil || m.Dead ||
-		!w.mobVisibleToPlayer(p, m) || p.hasVisible(m.ID) || !w.sceneRoom(p, 1) {
+		!w.mobVisibleInBatch(p, m, ids) || (p.hasVisible(m.ID) && !p.sceneRepairs[m.ID]) {
 		return
 	}
-	anct := m.Def.Equip.AncientCodes()
-	if w.queueSceneCreation(p, wire.CreateMobVisual(m.ID, w.crystalMobName(m), m.X, m.Y,
-		m.Def.Mesh(), anct[:], mobPublicExtendedAt(m, w.now()), m.Affects[:], 0)) {
+	if m.SummonerID != 0 && m.SummonerID != p.ID && m.SummonKind != summonKindThornWall && !p.hasVisible(m.SummonerID) {
+		owner := w.playerByID(m.SummonerID)
+		if owner != nil && owner.InWorld && owner.Char != nil && inView(p.X, p.Y, owner.X, owner.Y) && w.playersVisibleTogether(p, owner) {
+			markSceneIncomplete(p)
+			return
+		}
+	}
+	policyPkt := w.merchantPricePolicyPacket(m)
+	count := 1
+	if policyPkt != nil {
+		count = 2
+	}
+	if !w.sceneRoom(p, count) {
+		return
+	}
+	createPkt := w.mobCreationPacket(m, w.now())
+	if out := w.reactionOutput; out != nil && policyPkt == nil {
+		session := p.Session
+		*out = append(*out, reactionFrame{scene: func() {
+			if p.Session == session && p.InWorld && !m.Dead && w.mobsByID[m.ID] == m && !p.hasVisible(m.ID) && w.mobVisibleToPlayer(p, m) && inView(p.X, p.Y, m.X, m.Y) && w.queueSceneCreation(p, createPkt) {
+				p.show(m.ID)
+			}
+		}})
+		return
+	}
+	var queued bool
+	if policyPkt != nil {
+		queued = w.queueSceneCreation(p, createPkt, policyPkt)
+	} else {
+		queued = w.queueSceneCreation(p, createPkt)
+	}
+	if queued {
 		p.show(m.ID)
 	}
 }
@@ -55,25 +90,35 @@ func (w *World) showMob(p *Player, m *Mob) {
 // this check in the publication layer prevents a caller that forgets the
 // instance context from leaking CreateMob, movement, damage or death packets.
 func (w *World) mobVisibleToPlayer(p *Player, m *Mob) bool {
+	return w.mobVisibleInBatch(p, m, nil)
+}
+
+func (w *World) mobVisibleInBatch(p *Player, m *Mob, ids *roomMembers) bool {
 	if p == nil || m == nil {
 		return true
 	}
+	if m.waitingForTile {
+		return false
+	}
+	if isThornWall(m) && m.InstanceID == "" {
+		return w.batchSpace(p, ids) == ""
+	}
 	if m.InstanceID != "" {
 		if m.InstanceID == challengeSpace {
-			return w.gameplaySpaceForPlayer(p) == challengeSpace
+			return w.batchSpace(p, ids) == challengeSpace
 		}
-		return instanceMemberInStage(w.instanceForMob(m), p)
+		return instanceMemberInStage(w.instanceForMob(m), p) && w.batchSpace(p, ids) == m.InstanceID
 	}
 	// Global NPCs/merchants remain public. Hostile public monsters, however,
 	// belong to the public gameplay space and must not leak into an event
 	// runtime that happens to overlap the same physical coordinates.
 	if m.Def != nil && m.Def.IsMonster() && m.SummonerID == 0 {
-		return w.gameplaySpaceForPlayer(p) == ""
+		return w.batchSpace(p, ids) == ""
 	}
 	if m.SummonerID != 0 {
 		owner := w.playerByID(m.SummonerID)
 		if owner != nil {
-			return w.gameplaySpaceForPlayer(p) == w.gameplaySpaceForPlayer(owner)
+			return w.batchSpace(p, ids) == w.batchSpace(owner, ids)
 		}
 	}
 	return true
@@ -94,6 +139,33 @@ func (w *World) gameplaySpaceForPlayer(p *Player) string {
 		return ""
 	}
 	return runtimeID
+}
+
+// Limit membership hints to one read-only operation on this channel.
+// Resolve challenges and private rooms through the live ownership rules.
+type roomMembers [1 << 10]uint64
+
+func (w *World) collectRoomMembers(ids *roomMembers) {
+	for _, inst := range w.itemInstances {
+		if inst == nil {
+			continue
+		}
+		for _, id := range inst.MemberIDs {
+			ids[id>>6] |= 1 << (id & 63)
+		}
+	}
+}
+
+func (w *World) batchSpace(p *Player, ids *roomMembers) string {
+	if ids != nil && p != nil && ids[p.ID>>6]&(1<<(p.ID&63)) == 0 {
+		if w.playerChallenge != nil {
+			if _, ok := w.challengeSeat(w.playersByID[p.ID]); ok {
+				return challengeSpace
+			}
+		}
+		return ""
+	}
+	return w.gameplaySpaceForPlayer(p)
 }
 
 func (w *World) playersShareGameplaySpace(a, b *Player) bool {
@@ -144,23 +216,18 @@ func (w *World) playersVisibleTogether(a, b *Player) bool {
 }
 
 func (w *World) groundItemVisibleToPlayer(p *Player, g *GroundItem) bool {
-	if p == nil || g == nil || g.criticalDrop != 0 {
-		return false
-	}
-	if g.Permanent {
-		return true
-	}
-	// Every non-permanent ground item belongs to exactly one gameplay space.
-	// Empty means public; a runtime id means only that runtime. This is generic
-	// for Water, Cube, Nightmare, Hell Gate, Uxmal and player drops alike.
-	return w.gameplaySpaceForPlayer(p) == strings.TrimSpace(g.InstanceID)
+	return p != nil && groundVisibleInSpace(g, w.gameplaySpaceForPlayer(p), w.now())
+}
+
+func groundVisibleInSpace(g *GroundItem, space string, now time.Time) bool {
+	return g != nil && g.criticalDrop == 0 && (g.Permanent || (!groundItemExpired(g, now) && space == strings.TrimSpace(g.InstanceID)))
 }
 
 func (w *World) hideMob(p *Player, m *Mob, removeType uint32) {
 	if p == nil || m == nil || !p.hasVisible(m.ID) {
 		return
 	}
-	p.Session.Send(wire.RemoveMob(m.ID, removeType))
+	p.Session.SendTransition(wire.RemoveMob(m.ID, removeType))
 	p.hide(m.ID)
 }
 
@@ -173,18 +240,14 @@ func (w *World) publishGhostShop(p *Player, shop *GhostShop, repair bool) {
 		return
 	}
 	visible := p.hasVisible(shop.ID)
-	if visible && !repair {
+	if visible && !repair && !p.sceneRepairs[shop.ID] {
 		return
 	}
-	if !visible && !w.sceneRoom(p, 1) {
+	if !w.sceneRoom(p, 1) {
 		return
 	}
 	packet := wire.CreateMobTrade(shop.ID, shop.Name, shop.X, shop.Y,
 		shop.Mesh[:], &shop.Score, shop.Title)
-	if visible {
-		p.Session.Send(packet)
-		return
-	}
 	if w.queueSceneCreation(p, packet) {
 		p.show(shop.ID)
 	}
@@ -194,7 +257,8 @@ func (w *World) hideGhostShop(p *Player, shop *GhostShop) {
 	if p == nil || shop == nil || !p.hasVisible(shop.ID) {
 		return
 	}
-	p.Session.Send(wire.RemoveMob(shop.ID, 0))
+	w.endShopBrowse(p, shop.ID)
+	p.Session.SendTransition(wire.RemoveMob(shop.ID, 0))
 	p.hide(shop.ID)
 }
 
@@ -229,15 +293,6 @@ func playerViewPacketsFor(observer, subject *Player) [][]byte {
 		packets = append(packets, movement)
 	}
 	return packets
-}
-
-func sendPlayerEnterView(observer, subject *Player) {
-	if observer == nil || observer.Session == nil {
-		return
-	}
-	for _, pkt := range playerViewPacketsFor(observer, subject) {
-		observer.Session.Send(pkt)
-	}
 }
 
 // refreshAppearance publishes a real avatar appearance change (equipment,
@@ -287,15 +342,30 @@ func (w *World) showPlayerPair(a, b *Player) {
 
 // showPlayerTo creates subject on observer's client once. Each direction of a
 // pair is independent, so one side may wait for scene room (scene.go).
-func (w *World) showPlayerTo(observer, subject *Player) {
+func (w *World) showPlayerTo(observer, subject *Player) bool {
 	if observer == nil || subject == nil || observer == subject || !observer.InWorld || !subject.InWorld ||
 		observer.Char == nil || subject.Char == nil || !w.playersVisibleTogether(observer, subject) ||
-		observer.hasVisible(subject.ID) || !w.sceneRoom(observer, 2) {
-		return
+		(observer.hasVisible(subject.ID) && !observer.sceneRepairs[subject.ID]) {
+		return false
+	}
+	count := 2
+	if hasRemainingPlayerMove(observer, subject) {
+		count++
+	}
+	if !w.sceneRoom(observer, count) {
+		return false
+	}
+	// A delayed arena return must not publish the corpse again.
+	if w.playerChallenge != nil && w.playerChallenge.terminal && playerCurHP(subject.Char) == 0 {
+		if _, seated := w.challengeSeat(subject); seated {
+			return false
+		}
 	}
 	if w.queueSceneCreation(observer, playerViewPacketsFor(observer, subject)...) {
 		observer.show(subject.ID)
+		return true
 	}
+	return false
 }
 
 func (w *World) hidePlayerPair(a, b *Player) {
@@ -303,11 +373,11 @@ func (w *World) hidePlayerPair(a, b *Player) {
 		return
 	}
 	if a.hasVisible(b.ID) {
-		a.Session.Send(wire.RemoveMob(b.ID, 0))
+		a.Session.SendTransition(wire.RemoveMob(b.ID, 0))
 		a.hide(b.ID)
 	}
 	if b.hasVisible(a.ID) {
-		b.Session.Send(wire.RemoveMob(a.ID, 0))
+		b.Session.SendTransition(wire.RemoveMob(a.ID, 0))
 		b.hide(a.ID)
 	}
 }
@@ -325,11 +395,12 @@ func (w *World) rematerializePlayerAfterRevive(subject *Player) {
 		if observer == subject || !observer.hasVisible(subject.ID) {
 			continue
 		}
-		observer.Session.Send(wire.RemoveMob(subject.ID, 3))
+		observer.Session.SendTransition(wire.RemoveMob(subject.ID, 3))
 		observer.hide(subject.ID)
 	}
 	w.refreshPlayerVisibility(subject)
-	w.syncPlayerVitals(subject)
+	// All observers were retired. Successful creations already include vitals.
+	w.combatFrame(subject, wire.HpMp(subject.ID, wireScoreState(subject.Char)))
 	w.sendToPlayerView(subject, func() []byte {
 		return wire.ActionStop(subject.ID, subject.X, subject.Y)
 	})
@@ -344,6 +415,8 @@ func (w *World) refreshPlayerVisibility(p *Player) {
 	}
 	w.removeStalePlayerObservers(p)
 	w.updatePlayerSpatial(p)
+	w.reserveSceneActions(p)
+	defer func() { p.sceneFollowups = 0 }()
 	w.hideStaleSceneMobs(p)
 	w.refreshSceneMobsAndShops(p)
 	w.refreshScenePeers(p)
@@ -353,25 +426,61 @@ func (w *World) refreshPlayerVisibility(p *Player) {
 // Index the arrival and retire stale actors before the warp. Introduce the
 // traveler to observers before movement and follower updates reach them.
 func (w *World) refreshPlayerWarpVisibility(p *Player) {
-	w.removeStalePlayerObservers(p)
-	w.updatePlayerSpatial(p)
-	w.refreshWarpActors(p, nil)
+	w.prepareWarpVisibility(p, nil)
 }
 
-func (w *World) refreshWarpActors(p *Player, arriving map[*Player]struct{}) {
+func (w *World) prepareWarpVisibility(p *Player, retained *[]*Player) {
+	w.removeStalePlayerObservers(p)
+	w.updatePlayerSpatial(p)
+	w.retireStaleWarpActors(p)
+	w.refreshWarpObservers(p, nil, retained)
+}
+
+// New observers receive vitals with creation. Preserve the explicit update
+// for the owner and observers who already had the actor before movement.
+func (w *World) publishWarpVitals(p *Player, retained []*Player) {
+	w.combatFrame(p, wire.HpMp(p.ID, wireScoreState(p.Char)))
+	for _, viewer := range retained {
+		if viewer.hasVisible(p.ID) && w.playersVisibleTogether(viewer, p) {
+			w.combatFrame(viewer, wire.HpMp(p.ID, wireScoreState(p.Char)))
+		}
+	}
+}
+
+func (w *World) retireStaleWarpActors(p *Player) {
 	// A group member can leave another member's old follower view at the
 	// same time. Retire those actors before moving any follower.
 	w.hideStaleSceneMobs(p)
 	w.hideStaleScenePeers(p)
+	// Ground items and ghost shops must retire before the first warp too.
+	for id := range p.Visible {
+		if item := w.groundItems[id]; item != nil &&
+			(!inView(p.X, p.Y, item.X, item.Y) || !w.groundItemVisibleToPlayer(p, item)) {
+			p.Session.SendTransition(wire.RemoveItem(uint32(id)))
+			p.hide(id)
+		}
+		if shop := w.ghostShops[id]; shop != nil &&
+			(!inView(p.X, p.Y, shop.X, shop.Y) || !w.ghostShopVisibleToPlayer(p, shop)) {
+			w.hideGhostShop(p, shop)
+		}
+	}
+}
+
+func (w *World) refreshWarpObservers(p *Player, arriving map[*Player]struct{}, retained *[]*Player) {
 	for _, observer := range w.nearbyWorldPlayers(p.X, p.Y, viewHalfX) {
 		// Co-arrivals load new peers after their own warp and followers.
 		if _, isArriving := arriving[observer]; !isArriving {
-			w.showPlayerTo(observer, p)
+			created := w.showPlayerTo(observer, p)
+			if retained != nil && !created && observer != p && observer.hasVisible(p.ID) {
+				*retained = append(*retained, observer)
+			}
 		}
 	}
 }
 
 func (w *World) refreshPlayerWarpObjects(p *Player) {
+	w.reserveSceneActions(p)
+	defer func() { p.sceneFollowups = 0 }()
 	// New peers can use several queue slots each. Load them after the warp
 	// and followers on the traveler's session.
 	for _, subject := range w.nearbyWorldPlayers(p.X, p.Y, viewHalfX) {
@@ -384,7 +493,7 @@ func (w *World) refreshPlayerWarpObjects(p *Player) {
 func (w *World) hideStaleSceneMobs(p *Player) {
 	for id := range p.Visible {
 		m := w.mobsByID[id]
-		if m != nil && (m.Dead || !inView(p.X, p.Y, m.X, m.Y) || !w.mobVisibleToPlayer(p, m)) {
+		if m != nil && ((m.Dead && !m.pendingDefeat) || !inView(p.X, p.Y, m.X, m.Y) || !w.mobVisibleToPlayer(p, m)) {
 			w.hideMob(p, m, 0)
 		}
 	}
@@ -451,20 +560,32 @@ func (w *World) hideStaleScenePeers(p *Player) {
 func (w *World) refreshSceneGroundItems(p *Player) {
 	nearGround := w.nearbyGroundItems(p.X, p.Y, viewHalfX)
 	nearGroundIDs := make(map[uint16]struct{}, len(nearGround))
+	var space string
+	if len(nearGround) > 0 {
+		space = w.gameplaySpaceForPlayer(p)
+	}
+	now := w.now()
 	for _, g := range nearGround {
-		if !w.groundItemVisibleToPlayer(p, g) {
+		if !groundVisibleInSpace(g, space, now) {
 			continue
 		}
 		nearGroundIDs[g.ID] = struct{}{}
-		w.showGroundItem(p, g, false)
+		if p.groundSceneSpace != space && p.hasVisible(g.ID) && g.Permanent && g.Item.Index > runeSlateBase && g.Item.Index <= runeSlateLast {
+			if _, ok := runeSlateCell(g.X, g.Y); ok {
+				p.Session.SendTransition(wire.RemoveItem(uint32(g.ID)))
+				p.hide(g.ID)
+			}
+		}
+		w.queueVisibleGroundItem(p, g, space, false)
 	}
+	p.groundSceneSpace = space
 	for id := range p.Visible {
 		g := w.groundItems[id]
 		if g == nil {
 			continue
 		}
 		if _, nearby := nearGroundIDs[id]; !nearby {
-			p.Session.Send(wire.RemoveItem(uint32(g.ID)))
+			p.Session.SendTransition(wire.RemoveItem(uint32(g.ID)))
 			p.hide(g.ID)
 		}
 	}
@@ -485,10 +606,15 @@ func (w *World) publishGhostShopRemove(shop *GhostShop) {
 	}
 	for _, p := range w.nearbyWorldPlayers(shop.X, shop.Y, viewHalfX) {
 		if p.hasVisible(shop.ID) {
-			p.Session.Send(wire.RemoveMob(shop.ID, 0))
+			p.Session.SendTransition(wire.RemoveMob(shop.ID, 0))
 			p.hide(shop.ID)
 		}
 	}
+}
+
+func (w *World) shouldReceiveGhostShopItemSold(p *Player, shop *GhostShop) bool {
+	return p != nil && shop != nil && p.BrowsingGhostShopID == shop.ID &&
+		p.hasVisible(shop.ID) && w.ghostShopVisibleToPlayer(p, shop)
 }
 
 func (w *World) publishGhostShopItemSold(shop *GhostShop, pos uint32) {
@@ -496,7 +622,7 @@ func (w *World) publishGhostShopItemSold(shop *GhostShop, pos uint32) {
 		return
 	}
 	for _, p := range w.nearbyWorldPlayers(shop.X, shop.Y, viewHalfX) {
-		if p.hasVisible(shop.ID) && w.ghostShopVisibleToPlayer(p, shop) {
+		if w.shouldReceiveGhostShopItemSold(p, shop) {
 			// The auto-shop window was opened for the clone's virtual ID.
 			p.Session.Send(wire.ItemSold(shop.ID, pos))
 		}
@@ -524,31 +650,34 @@ func (w *World) publishRegisteredMobSpawn(m *Mob) {
 // updates clients whose view changed because the mob moved.
 func (w *World) publishMobMove(m *Mob, oldX, oldY uint16, speed uint32) {
 	w.moveMobSpatial(m, oldX, oldY)
-	observers := make(map[uint16]*Player)
-	for _, p := range w.nearbyWorldPlayers(oldX, oldY, viewHalfX) {
-		observers[p.ID] = p
-	}
-	for _, p := range w.nearbyWorldPlayers(m.X, m.Y, viewHalfX) {
-		observers[p.ID] = p
-	}
-	for _, p := range observers {
-		if !w.mobVisibleToPlayer(p, m) {
+	var ids roomMembers
+	ready := false
+	w.visitMoveObservers(oldX, oldY, m.X, m.Y, func(p *Player) {
+		if !ready {
+			w.collectRoomMembers(&ids)
+			ready = true
+		}
+		if !w.mobVisibleInBatch(p, m, &ids) {
 			if p.hasVisible(m.ID) {
 				w.hideMob(p, m, 0)
 			}
-			continue
+			return
 		}
 		wasVisible := p.hasVisible(m.ID)
 		nowVisible := inView(p.X, p.Y, m.X, m.Y)
 		switch {
 		case wasVisible && nowVisible:
-			p.Session.Send(wire.MobMove(m.ID, oldX, oldY, m.X, m.Y, speed))
+			// A retry can expose more active routes than half a queue.
+			// Preserve all required follow-ups in the bounded scene FIFO.
+			p.Session.SendTransition(wire.MobMove(m.ID, oldX, oldY, m.X, m.Y, speed))
 		case wasVisible && !nowVisible:
 			w.hideMob(p, m, 0)
-		case !wasVisible && nowVisible:
-			w.showMob(p, m)
+		case !wasVisible && nowVisible && !p.sceneIncomplete:
+			// The pending refresh owns optional creation. Keep its follow-up
+			// slots available to patrols already visible to this receiver.
+			w.showMobInBatch(p, m, &ids)
 		}
-	}
+	})
 }
 
 // publishPlayerMove replicates only a real destination change. Native TMSrv
@@ -581,8 +710,11 @@ func (w *World) publishPlayerMove(player *Player, fromX, fromY, targetX, targetY
 	for _, observer := range w.nearbyWorldPlayers(targetX, targetY, viewHalfX) {
 		observers[observer.ID] = observer
 	}
+	var ids roomMembers
+	w.collectRoomMembers(&ids)
+	space := w.batchSpace(player, &ids)
 	for _, observer := range observers {
-		if observer != player && !w.playersVisibleTogether(observer, player) {
+		if observer != player && w.batchSpace(observer, &ids) != space {
 			w.hidePlayerPair(observer, player)
 			continue
 		}
@@ -602,9 +734,13 @@ func (w *World) publishPlayerMove(player *Player, fromX, fromY, targetX, targetY
 	}
 }
 
+func hasRemainingPlayerMove(observer, subject *Player) bool {
+	return observer != nil && subject != nil && observer != subject && subject.MovePublished &&
+		subject.MoveAuthorityStep >= 0 && subject.MoveAuthorityStep < len(subject.MoveAuthorityRoute)
+}
+
 func remainingPlayerMovePacket(observer, subject *Player) []byte {
-	if observer == nil || subject == nil || observer == subject || !subject.MovePublished ||
-		subject.MoveAuthorityStep >= len(subject.MoveAuthorityRoute) {
+	if !hasRemainingPlayerMove(observer, subject) {
 		return nil
 	}
 	route := subject.MoveAuthorityRoute[subject.MoveAuthorityStep:]
@@ -631,8 +767,11 @@ func (w *World) publishPlayerStop(player *Player) {
 				observers[observer.ID] = observer
 			}
 		}
+		var ids roomMembers
+		w.collectRoomMembers(&ids)
+		space := w.batchSpace(player, &ids)
 		for _, observer := range observers {
-			if observer != player && !w.playersVisibleTogether(observer, player) {
+			if observer != player && w.batchSpace(observer, &ids) != space {
 				w.hidePlayerPair(observer, player)
 				continue
 			}
@@ -670,7 +809,7 @@ func (w *World) publishMobDeath(m *Mob, killerID uint16, progressByPlayer map[*P
 			continue
 		}
 		p.Session.Send(mobDeathPacket(p, m.ID, killerID, progressByPlayer))
-		p.Session.Send(wire.RemoveMob(m.ID, 1))
+		p.Session.SendTransition(wire.RemoveMob(m.ID, 1))
 		p.hide(m.ID)
 	}
 }
@@ -697,6 +836,7 @@ func (w *World) publishPlayerDeath(victim *Player, killerID uint16) {
 	}
 	// Death invalidates the server-owned route before any later client packet.
 	clearAirMove(victim)
+	clearPublishedPlayerMove(victim)
 	if !victim.InWorld {
 		return
 	}
@@ -710,7 +850,7 @@ func (w *World) publishPlayerDeath(victim *Player, killerID uint16) {
 		if recipient != victim && !recipient.hasVisible(victim.ID) {
 			continue
 		}
-		recipient.Session.Send(playerDeathPacket(recipient, victim, killerID))
+		w.combatFrame(recipient, playerDeathPacket(recipient, victim, killerID))
 	}
 }
 
@@ -734,7 +874,7 @@ func (w *World) publishMobRemoval(m *Mob) {
 		if !w.mobVisibleToPlayer(p, m) || !p.hasVisible(m.ID) {
 			continue
 		}
-		p.Session.Send(wire.RemoveMob(m.ID, 0))
+		p.Session.SendTransition(wire.RemoveMob(m.ID, 0))
 		p.hide(m.ID)
 	}
 }
@@ -745,7 +885,7 @@ func (w *World) sendToMobView(m *Mob, build func() []byte) {
 	}
 	for _, p := range w.nearbyWorldPlayers(m.X, m.Y, viewHalfX) {
 		if w.mobVisibleToPlayer(p, m) && p.hasVisible(m.ID) {
-			p.Session.Send(build())
+			w.combatFrame(p, build())
 		}
 	}
 }
@@ -759,12 +899,16 @@ func (w *World) sendToMobViewProtocol(m *Mob, build func(*Player) []byte) {
 	}
 	for _, observer := range w.nearbyWorldPlayers(m.X, m.Y, viewHalfX) {
 		if w.mobVisibleToPlayer(observer, m) && observer.hasVisible(m.ID) {
-			observer.Session.Send(build(observer))
+			w.combatFrame(observer, build(observer))
 		}
 	}
 }
 
 func (w *World) sendToPlayerView(subject *Player, build func() []byte) {
+	w.publishViewFrames(subject, build, false)
+}
+
+func (w *World) publishViewFrames(subject *Player, build func() []byte, transition bool) {
 	if subject == nil || !subject.InWorld {
 		return
 	}
@@ -772,7 +916,11 @@ func (w *World) sendToPlayerView(subject *Player, build func() []byte) {
 	for _, p := range w.nearbyWorldPlayers(subject.X, subject.Y, viewHalfX) {
 		if p == subject || p.hasVisible(subject.ID) &&
 			w.gameplaySpaceForPlayer(p) == subjectSpace {
-			p.Session.Send(build())
+			if transition {
+				p.Session.SendTransition(build())
+			} else {
+				w.combatFrame(p, build())
+			}
 		}
 	}
 }
@@ -787,7 +935,9 @@ func (w *World) sendToPlayerViewProtocol(subject *Player, build func(*Player) []
 	for _, observer := range w.nearbyWorldPlayers(subject.X, subject.Y, viewHalfX) {
 		if observer == subject || observer.hasVisible(subject.ID) &&
 			w.gameplaySpaceForPlayer(observer) == subjectSpace {
-			observer.Session.Send(build(observer))
+			if packet := build(observer); packet != nil {
+				w.combatFrame(observer, packet)
+			}
 		}
 	}
 }
@@ -869,11 +1019,15 @@ func (w *World) syncPlayerChaos(subject *Player) {
 }
 
 func (w *World) publishItemSpawn(g *GroundItem) {
+	if g == nil || g.criticalDrop != 0 || groundItemExpired(g, w.now()) {
+		return
+	}
+	w.startGroundProtectionOnPublish(g, w.now())
 	w.publishItemAppearance(g, true)
 }
 
 func (w *World) publishItemAppearance(g *GroundItem, playDropSound bool) {
-	if g == nil || g.criticalDrop != 0 {
+	if g == nil || g.criticalDrop != 0 || groundItemExpired(g, w.now()) {
 		return
 	}
 	for _, p := range w.nearbyWorldPlayers(g.X, g.Y, viewHalfX) {
@@ -882,10 +1036,20 @@ func (w *World) publishItemAppearance(g *GroundItem, playDropSound bool) {
 }
 
 func (w *World) showGroundItem(p *Player, g *GroundItem, playDropSound bool) {
-	if !w.groundItemVisibleToPlayer(p, g) || p.hasVisible(g.ID) || !w.sceneRoom(p, 1) {
+	if p == nil {
 		return
 	}
-	packet := w.groundItemCreatePacketFor(p, g)
+	space := w.gameplaySpaceForPlayer(p)
+	if groundVisibleInSpace(g, space, w.now()) {
+		w.queueVisibleGroundItem(p, g, space, playDropSound)
+	}
+}
+
+func (w *World) queueVisibleGroundItem(p *Player, g *GroundItem, space string, playDropSound bool) {
+	if p.hasVisible(g.ID) || !w.sceneRoom(p, 1) {
+		return
+	}
+	packet := w.groundItemCreatePacketInSpace(space, g)
 	if playDropSound && !g.Permanent {
 		packet[wire.GroundItemCreateFlagOffset] = 1
 	}
@@ -900,8 +1064,14 @@ func (w *World) publishItemRemove(g *GroundItem) {
 	}
 	for _, p := range w.nearbyWorldPlayers(g.X, g.Y, viewHalfX) {
 		if p.hasVisible(g.ID) {
-			p.Session.Send(wire.RemoveItem(uint32(g.ID)))
+			p.Session.SendTransition(wire.RemoveItem(uint32(g.ID)))
 			p.hide(g.ID)
 		}
 	}
+}
+
+func (w *World) mobCreationPacket(m *Mob, now time.Time) []byte {
+	anct := m.Def.Equip.AncientCodes()
+	return wire.CreateMobVisual(m.ID, w.crystalMobName(m), m.X, m.Y,
+		m.Def.Mesh(), anct[:], mobPublicExtendedAt(m, now), m.Affects[:], 0)
 }

@@ -113,8 +113,7 @@ func (w *World) syncColosseumCountdowns(now time.Time) {
 }
 
 func (w *World) colosseumCountdownPlayer(p *Player) bool {
-	return p != nil && p.InWorld && p.Char != nil && p.Session != nil && !p.Session.IsClosed() &&
-		w.players[p.Session] == p && w.gameplaySpaceForPlayer(p) == "" && colosseumArea.contains(p.X, p.Y)
+	return w.publicWorldPlayer(p) && colosseumArea.contains(p.X, p.Y)
 }
 
 func (w *World) clearColosseumCountdown(p *Player, now time.Time) {

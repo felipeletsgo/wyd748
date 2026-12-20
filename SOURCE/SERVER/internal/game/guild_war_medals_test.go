@@ -42,7 +42,7 @@ func TestWarMedalEqualChoiceEligibilityAndPendingReplay(t *testing.T) {
 }
 
 func TestWarMedalDeliverySurvivesOfflineFullInventoryAndSaveFailure(t *testing.T) {
-	w, store, a, _, _ := scheduledWarWorld(t, "2026-10-19 22:00")
+	w, store, a, _, clock := scheduledWarWorld(t, "2026-10-19 22:00")
 	prepareWarMedalPlayer(w, a)
 	claim := model.WarMedalClaim{Event: "tower/2026-10-19/finish/1", Account: a.Account.Name, CharacterUID: a.Char.UID, Item: model.WarMedalGreen}
 	w.guilds.Wars.Medals = []model.WarMedalClaim{claim}
@@ -66,6 +66,7 @@ func TestWarMedalDeliverySurvivesOfflineFullInventoryAndSaveFailure(t *testing.T
 	// Reload the durable pending queue; the rolled color does not change.
 	w.guilds.Wars = model.GuildWarState{Medals: []model.WarMedalClaim{claim}}.Clone()
 	store.err = nil
+	clock.Advance(time.Second)
 	if err := w.deliverWarMedal(); err != nil || len(w.guilds.Wars.Medals) != 0 || a.Char.Inv[5].Index != claim.Item || a.Char.Inv[5].UID == "" {
 		t.Fatal("pending reward was not delivered with a unique item identity", err)
 	}
@@ -215,8 +216,8 @@ func TestCriticalTowerRoundUsesCastleRealmAfterAcknowledgement(t *testing.T) {
 		if (w.warTower() != nil) != step.active || state.Started != step.started || state.Finished != step.done {
 			t.Fatalf("%s: wrong tower lifecycle state: %+v", step.at.Format("15:04"), state)
 		}
-		if len(w.warNotices) != priorNotices+1 || w.warNotices[priorNotices] != step.notice {
-			t.Fatalf("%s: missing localized notice %q, got %q", step.at.Format("15:04"), step.notice, w.warNotices[priorNotices:])
+		if len(w.warNotices) != priorNotices+1 || w.warNotices[priorNotices].text != step.notice {
+			t.Fatalf("%s: missing localized notice %q, got %v", step.at.Format("15:04"), step.notice, w.warNotices[priorNotices:])
 		}
 	}
 }
@@ -248,5 +249,81 @@ func TestCriticalTowerFinishCommitsMedalsAndFameOnce(t *testing.T) {
 	w.guilds.Wars.Medals = nil
 	if err := w.queueTowerWarFinish(1); err != nil || len(queue.pending) != 0 || len(w.guilds.Wars.Medals) != 0 || w.guilds.Guilds[0].Fame != 100 {
 		t.Fatal("settled tower replayed a consumed medal or fame", err)
+	}
+}
+
+func TestTowerMedalsKeepCutoffWhenCaptureCrossesDeadline(t *testing.T) {
+	w, p, _, _, backend, queue, release := criticalTreasuryFixture(t, 0)
+	clock := newFakeClock(w.now())
+	w.clock = clock
+	w.warConfig.Enabled = true
+	prepareWarMedalPlayer(w, p)
+	guild := w.guilds.FindByID(1)
+	guild.Kingdom = 7
+	late, _ := networkedTestPlayer(2, "LateAlly", 2453, 2000)
+	late.Char.GuildID, late.Char.Citizenship = guild.ID, w.channel
+	guild.Members = append(guild.Members, member(late.Char.Name, late.Account.Name, model.GuildRankMember))
+	w.players[late.Session], w.playersByID[late.ID] = late, late
+	w.updatePlayerSpatial(late)
+	p.Char.Citizenship = w.channel
+	w.guilds.Guilds = append(w.guilds.Guilds, model.Guild{ID: 2, Name: "Defenders", Kingdom: 8})
+	deadline := clock.Now().Add(time.Second)
+	w.guilds.Wars.Tower = model.TowerWarState{
+		Day: clock.Now().Format("2006-01-02"), StartsAt: clock.Now().Add(-time.Minute), EndsAt: deadline,
+		Owner: 2, Kingdom: 8, InitialKingdom: 8, DefenderCaptures: 1, Started: true,
+	}
+	tower := &Mob{ID: 990, X: towerWarSpawnX, Y: towerWarSpawnY, GuildWarTower: true, GenerIndex: -1,
+		Def: testNPCDef(model.Score{MaxHP: 9000})}
+	w.appendMobInstance(tower)
+	w.registerMobSpatial(tower)
+	w.rng = fixedRNG{value: 0}
+	w.killMobState(p, tower, 9000, 9000)
+	capture := awaitCriticalWrite(t, backend.entered)
+	if len(capture.guilds.Wars.Medals) != 1 || capture.guilds.Wars.Medals[0].Item != model.WarMedalGreen {
+		t.Fatal("the pending capture lacks its separate medal")
+	}
+	captureClaim := capture.guilds.Wars.Medals[0]
+	clock.Advance(time.Second)
+	if err := w.tickTowerWar(clock.Now()); err == nil || len(w.towerDeadline.participants) != 1 ||
+		w.guilds.Wars.Tower.Owner != 2 || len(w.guilds.Wars.Medals) != 0 {
+		t.Fatal("the deadline did not freeze participants while capture was pending")
+	}
+	release()
+	w.applyCriticalCompletion(awaitCriticalResult(t, queue))
+	if w.guilds.Wars.Tower.Owner != 1 || w.guilds.Wars.Tower.Finished || w.shutdownErr != nil {
+		t.Fatal("the pending capture failed to become authoritative before finish")
+	}
+	late.X, late.Y, p.X, p.Y = p.X, p.Y, late.X, late.Y
+	w.updatePlayerSpatial(late)
+	w.updatePlayerSpatial(p)
+	w.rng = fixedRNG{value: 1}
+	backend.failure = criticalCertifiedRejection(t)
+	if err := w.tickTowerWar(clock.Now()); err != nil {
+		t.Fatal(err)
+	}
+	firstFinish := awaitCriticalWrite(t, backend.entered)
+	if len(firstFinish.guilds.Wars.Medals) != 2 || firstFinish.guilds.Wars.Medals[0] != captureClaim {
+		t.Fatal("finish replaced or duplicated the capture claim")
+	}
+	finishClaim := firstFinish.guilds.Wars.Medals[1]
+	if finishClaim.CharacterUID != p.Char.UID || finishClaim.Item != model.WarMedalGold || finishClaim.Event == captureClaim.Event {
+		t.Fatalf("finish used the wrong participant, color, or event: %+v", finishClaim)
+	}
+	w.applyCriticalCompletion(awaitCriticalResult(t, queue))
+	if w.guilds.Wars.Tower.Finished || len(w.guilds.Wars.Medals) != 1 || w.guilds.FindByID(1).Fame != 0 {
+		t.Fatal("rejected finish published its proposal")
+	}
+	backend.failure = nil
+	w.rng = fixedRNG{value: 2}
+	if err := w.tickTowerWar(clock.Now()); err != nil {
+		t.Fatal(err)
+	}
+	retry := awaitCriticalWrite(t, backend.entered)
+	if !reflect.DeepEqual(retry.guilds.Wars.Medals, firstFinish.guilds.Wars.Medals) {
+		t.Fatal("finish retry changed the frozen recipients, colors, or claim identities")
+	}
+	w.applyCriticalCompletion(awaitCriticalResult(t, queue))
+	if !w.guilds.Wars.Tower.Finished || len(w.guilds.Wars.Medals) != 2 || w.guilds.FindByID(1).Fame != 100 || w.shutdownErr != nil {
+		t.Fatal("finish did not settle the two claims and fame exactly once")
 	}
 }

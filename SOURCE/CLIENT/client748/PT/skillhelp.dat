@@ -3,8 +3,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Ataques_de_energia_sagrada_são
-CC9900FF lançados_na_área_de_3m_x_3m.
+CC9900FF Ataques de energia sagrada são
+CC9900FF lançados na área de 3m x 3m.
 CC9900FF
 CC9900FF Dano: 5 + (Confiança/4) x 5 + INT/4.
 FFFFFFFF
@@ -13,7 +13,7 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Diminui_a_velocidade_dos adversários.
+CC9900FF Diminui a velocidade dos adversários.
 CC9900FF Movimento: -2.
 CC9900FF Redução na Velocidade de Ataque:
 CC9900FF Vs. Jogador: 10% + (Confiança/10)%.
@@ -23,8 +23,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Diminui_a_imunidade_dos_inimigos_que
-CC9900FF estão_na_área_de_3m_x_3m_do_alvo.
+CC9900FF Diminui a imunidade dos inimigos que
+CC9900FF estão na área de 3m x 3m do alvo.
 CC9900FF Vs. Jogador: -25%.
 CC9900FF Vs. Monstro: -50%.
 FFFFFFFF
@@ -54,8 +54,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Durante_o_tempo_definido,_recupera
-CC9900FF HP_a_cada_8_segundos.
+CC9900FF Durante o tempo definido, recupera
+CC9900FF HP a cada 8 segundos.
 CC9900FF
 CC9900FF Regeneração: 75 + (Confiança/2).
 5006
@@ -64,13 +64,13 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Puxa_um_inimigo_alvo_para_sua_frente.
+CC9900FF Puxa um inimigo alvo para sua frente.
 CC9900FF Probabilidade de sucesso:
 CC9900FF Vs. Jogador: 50% + (Confiança/10)%
 CC9900FF Vs. Monstro: 50% + (Confiança/5)%
 5007
-CC9900FF Ataque_de_lanças_sagradas_nos_inimigos
-CC9900FF que_estão_dentro_da_área_de_3m_x_3m.
+CC9900FF Ataque de lanças sagradas nos inimigos
+CC9900FF que estão dentro da área de 3m x 3m.
 CC9900FF Dano: 190 + (Confiança/4) x 5 + INT/4.
 CC9900FF Aprendida: resistência sagrada +20.
 FFFFFFFF
@@ -94,8 +94,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Durante_o_tempo_definido
-CC9900FF aumenta_a_velocidade_de_ataque.
+CC9900FF Durante o tempo definido
+CC9900FF aumenta a velocidade de ataque.
 CC9900FF
 CC9900FF Velocidade: 110% + (Trans/10)%.
 5010
@@ -124,8 +124,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Perfura_o_inimigo_alvo_e o_que_estiver
-CC9900FF atrás_dele_em_até_1m_de distância.
+CC9900FF Perfura o inimigo alvo e o que estiver
+CC9900FF atrás dele em até 1m de distância.
 CC9900FF
 CC9900FF Dano: 60 + (Trans/4) x 5 + FOR/4.
 5013
@@ -154,8 +154,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Durante tempo definido_aumenta_a
-CC9900FF porcentagem_de_defesa_e_ataque_crítico.
+CC9900FF Durante tempo definido aumenta a
+CC9900FF porcentagem de defesa e ataque crítico.
 CC9900FF Bônus em Crítico: 3% +(Trans/50)%.
 CC9900FF Bônus em Defesa: 7% +(Trans/50)%.
 5016
@@ -174,8 +174,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Ataque_de_fogo_no_inimigo_alvo_e ao redor do
-CC9900FF personagem_numa distância_de_3m.
+CC9900FF Ataque de fogo no inimigo alvo e ao redor do
+CC9900FF personagem numa distância de 3m.
 CC9900FF (-10% de dano se estiver chovendo):
 CC9900FF Dano: Ataque + 25 + (E. Mágica/4) x 5 + INT/4.
 5018
@@ -194,8 +194,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Ataque_de_gelo_em_um_inimigo_alvo.
-CC9900FF Em_caso_de_sucesso,_o_alvo_perde velocidade.
+CC9900FF Ataque de gelo em um inimigo alvo.
+CC9900FF Em caso de sucesso, o alvo perde velocidade.
 CC9900FF Velocidade: -13% (Jogador) ou -20% (Monstro).
 CC9900FF Dano: Ataque + 50 + (E. Mágica/4) x 5 + INT/4.
 5020
@@ -204,7 +204,7 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Ataque_no_oponente_selecionado.
+CC9900FF Ataque no oponente selecionado.
 CC9900FF
 CC9900FF Dano: Ataque + 65 + (E. Mágica/4) x 5 + INT/4.
 CC9900FF Dano extra: 2% do HP do inimigo.
@@ -224,7 +224,7 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Ataque_de_fogo_no_alvo_gastando_toda mana.
+CC9900FF Ataque de fogo no alvo gastando toda mana.
 CC9900FF (-10% de dano se estiver chovendo):
 CC9900FF Dano: Ataque + 90 + (E. Mágica/4) x 5 + INT/4.
 CC9900FF Dano extra = Mana utilizada + (INT/4) x 3.
@@ -234,8 +234,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Ataque_de_gelo_contra_o_alvo_e_todos os
-CC9900FF inimigos_ao_redor_do_alvo_em_3m_x_3m.
+CC9900FF Ataque de gelo contra o alvo e todos os
+CC9900FF inimigos ao redor do alvo em 3m x 3m.
 CC9900FF Velocidade do alvo: -1.
 CC9900FF Dano: Ataque + 210 + (E. Mágica/4) x 5 + INT/4.
 5024
@@ -244,7 +244,7 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Ataque_sagrado_de_longo_alcance_em_um_único
+CC9900FF Ataque sagrado de longo alcance em um único
 CC9900FF alvo.
 CC9900FF
 CC9900FF Dano: Ataque + 15 + (M. Sagrada/4) x 5 + INT/3.
@@ -265,8 +265,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 CC9900FF
-CC9900FF Bloqueia_a_visualização_de_todos_inimigos
-CC9900FF ao_seu_redor_(3m_x_3m)_durante_4_segundos.
+CC9900FF Bloqueia a visualização de todos inimigos
+CC9900FF ao seu redor (3m x 3m) durante 4 segundos.
 CC9900FF
 5027
 CC9900FF Recupera o HP do alvo, ou o seu HP
@@ -284,8 +284,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Ataque_que_perfura_o_inimigo_alvo_e o_que
-CC9900FF estiver_atrás_dele_em_até_1m_de distância.
+CC9900FF Ataque que perfura o inimigo alvo e o que
+CC9900FF estiver atrás dele em até 1m de distância.
 CC9900FF
 CC9900FF Dano: Ataque + 155 + (M. Sagrada/4) x 5 + INT/3.
 5029
@@ -343,8 +343,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Ataque_de_gelo_no_alvo_escolhido. Congela caso
-CC9900FF o_ataque_tenha sucesso (movimento -1).
+CC9900FF Ataque de gelo no alvo escolhido. Congela caso
+CC9900FF o ataque tenha sucesso (movimento -1).
 CC9900FF (+20% de dano se estiver nevando)
 CC9900FF Velocidade de Ataque do alvo: -10% a -50%.
 CC9900FF Dano: Ataque + 95 + (M. Negra/4) x 5 + INT/4.
@@ -354,8 +354,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Ataque_de_fogo_na_área_de_5m_x_5m_ao redor
-CC9900FF do_alvo (-10% de dano se estiver chovendo).
+CC9900FF Ataque de fogo na área de 5m x 5m ao redor
+CC9900FF do alvo (-10% de dano se estiver chovendo).
 CC9900FF
 CC9900FF Dano: Ataque + 55 + (M. Negra/4) x 5 + INT/3.
 5036
@@ -364,8 +364,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Ataque_de_gelo_no_alvo_escolhido. Congela caso
-CC9900FF o_ataque_tenha sucesso (movimento -1). (Dano +20%
+CC9900FF Ataque de gelo no alvo escolhido. Congela caso
+CC9900FF o ataque tenha sucesso (movimento -1). (Dano +20%
 CC9900FF na neve). Vel. de Ataque do alvo: -10% a -50%.
 CC9900FF Dano: Ataque + 200 + (M. Negra/4) x 5 + INT/4.
 5037
@@ -374,8 +374,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Durante_o_tempo_determinado_ataca os_inimigos
-CC9900FF ao_seu_redor_a_cada 8_segundos.
+CC9900FF Durante o tempo determinado ataca os inimigos
+CC9900FF ao seu redor a cada 8 segundos.
 CC9900FF (+50% de dano se estiver chovendo)
 CC9900FF Dano: 65 + (M. Negra/4) x 5 + INT/3.
 5038
@@ -394,7 +394,7 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Ataque_de_fogo_na_área_de_7m_x_7m do_alvo.
+CC9900FF Ataque de fogo na área de 7m x 7m do alvo.
 CC9900FF (-10% de dano se estiver chovendo)
 CC9900FF
 CC9900FF Dano: Ataque + 340 + (M. Negra/4) x 5 + INT/3.
@@ -484,7 +484,7 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Ataque_de_fogo_no_oponente selecionado.
+CC9900FF Ataque de fogo no oponente selecionado.
 CC9900FF (-10% de dano se estiver chovendo)
 CC9900FF
 CC9900FF Dano: Ataque + 25 + (Elemental/4) x 5 + INT/3.
@@ -494,8 +494,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Com_uma_certa_probabilidade, transforma_o
-CC9900FF monstro alvo_em_membro do_seu_grupo.
+CC9900FF Com uma certa probabilidade, transforma o
+CC9900FF monstro alvo em membro do seu grupo.
 CC9900FF Se o seu lvl for maior que o lvl do monstro
 CC9900FF há maior probabilidade de sucesso.
 5050
@@ -504,7 +504,7 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Ataque_de_magia_no_inimigo selecionado.
+CC9900FF Ataque de magia no inimigo selecionado.
 CC9900FF
 CC9900FF Dano: Ataque + 115 + (Elemental/4) x 5 + INT/3.
 CC9900FF
@@ -514,8 +514,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Diminui_o_ataque_dos inimigos_numa_área de
-CC9900FF 3m_x_3m_do alvo_durante_um_certo_tempo.
+CC9900FF Diminui o ataque dos inimigos numa área de
+CC9900FF 3m x 3m do alvo durante um certo tempo.
 CC9900FF
 CC9900FF Redução de dano: 10 + (Elemental/5).
 5052
@@ -524,7 +524,7 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Ataque_de_magia_no_inimigo selecionado.
+CC9900FF Ataque de magia no inimigo selecionado.
 CC9900FF
 CC9900FF Dano: Ataque + 220 + (Elemental/4) x 5 + INT/3.
 CC9900FF
@@ -534,7 +534,7 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Aumenta_sua defesa durante_certo_tempo.
+CC9900FF Aumenta sua defesa durante certo tempo.
 CC9900FF
 CC9900FF Bônus de defesa: 10 + (Elemental/4).
 CC9900FF
@@ -554,8 +554,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Ataque_de_magia_poderosa_nos_inimigos ao
-CC9900FF redor_do_alvo,_área_de_3m_x_3m.
+CC9900FF Ataque de magia poderosa nos inimigos ao
+CC9900FF redor do alvo, área de 3m x 3m.
 CC9900FF
 CC9900FF Dano: Ataque + 140 + (Elemental/4) x 5 + INT/3.
 5056
@@ -724,7 +724,7 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Ataque_no_inimigo_selecionado.
+CC9900FF Ataque no inimigo selecionado.
 CC9900FF
 CC9900FF Dano: Ataque + 15 + (Sobrevivência/4) x 5 + FOR/4.
 CC9900FF
@@ -735,8 +735,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 CC9900FF
-CC9900FF Cria_uma_cópia_de_si_para_confundir o_inimigo e
-CC9900FF move-se_com_agilidade para_o_local_selecionado.
+CC9900FF Cria uma cópia de si para confundir o inimigo e
+CC9900FF move-se com agilidade para o local selecionado.
 CC9900FF
 5074
 FFFFFFFF
@@ -744,8 +744,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Atribui_poder_de_congelamento_nas suas_armas,
-CC9900FF ataques_podem_causar lentidão_nos_inimigos.
+CC9900FF Atribui poder de congelamento nas suas armas,
+CC9900FF ataques podem causar lentidão nos inimigos.
 CC9900FF Movimento do alvo: -1.
 CC9900FF Velocidade de Ataque: -10% a -50%.
 5075
@@ -764,9 +764,9 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Campo_de_energia_que_defende_contra
-CC9900FF congelamento,_veneno,_lentidão_e
-CC9900FF ataques físicos_durante_certo_tempo.
+CC9900FF Campo de energia que defende contra
+CC9900FF congelamento, veneno, lentidão e
+CC9900FF ataques físicos durante certo tempo.
 CC9900FF Efeito adicional: Evasão +5%.
 5077
 CC9900FF Troca defesa por ataque temporariamente.
@@ -787,7 +787,7 @@ FFFFFFFF
 FFFFFFFF
 CC9900FF Habilidade de perfurar o inimigo, atingindo
 CC9900FF também criaturas que estejam diretamente atrás
-CC9900FF do alvo, até_uma distância_de_1m.
+CC9900FF do alvo, até uma distância de 1m.
 5079
 CC9900FF Aumenta o ataque físico temporariamente.
 CC9900FF Bônus de ataque: +Sobrevivência.
@@ -805,12 +805,12 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Ataque_no_inimigo_selecionado.
+CC9900FF Ataque no inimigo selecionado.
 CC9900FF
 CC9900FF Dano: Ataque + 15 + (Troca/4) x 5 + FOR/4.
 5081
-CC9900FF Vende_itens_na_loja_com_preço 6% superior
-CC9900FF ao_preço_padrão.
+CC9900FF Vende itens na loja com preço 6% superior
+CC9900FF ao preço padrão.
 CC9900FF Preço de Venda: 106% + (Troca/10)%, até 126%.
 FFFFFFFF
 FFFFFFFF
@@ -845,8 +845,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Possibilita_transformar_os_items_do inventário
-CC9900FF em_Gold, pelo mesmo_preço padrão de venda nas
+CC9900FF Possibilita transformar os items do inventário
+CC9900FF em Gold, pelo mesmo preço padrão de venda nas
 CC9900FF lojas.
 5085
 FFFFFFFF
@@ -855,11 +855,11 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Possibilita_abrir_e_guardar_items_no
-CC9900FF banco,_onde quer que você esteja.
+CC9900FF Possibilita abrir e guardar items no
+CC9900FF banco, onde quer que você esteja.
 FFFFFFFF
 5086
-CC9900FF Gasta_o_seu_Gold_em_troca_de_maior defesa.
+CC9900FF Gasta o seu Gold em troca de maior defesa.
 CC9900FF Aumento de Defesa: Troca/10.
 CC9900FF Consumo de Gold: Troca x 100.
 CC9900FF Com Troca de Espírito: defesa +100.
@@ -885,7 +885,7 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Ataque_no_inimigo_selecionado.
+CC9900FF Ataque no inimigo selecionado.
 CC9900FF
 CC9900FF Dano: Ataque + 12 + (Captura/4) x 5 + FOR/4.
 5089
@@ -894,8 +894,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Aumenta_a_capacidade_de_evasão durante
-CC9900FF certo_tempo.
+CC9900FF Aumenta a capacidade de evasão durante
+CC9900FF certo tempo.
 CC9900FF
 CC9900FF Aumento de Evasão: 10%.
 5090
@@ -925,8 +925,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Aumenta_em +1_a_distância_de_alcance
-CC9900FF das_armas_com_alcance_1.
+CC9900FF Aumenta em +1 a distância de alcance
+CC9900FF das armas com alcance 1.
 CC9900FF
 5093
 CC9900FF Pode causar um acerto adicional.
@@ -964,9 +964,9 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Possibilita_usar_o_Canhão_Guardião_do
-CC9900FF castelo_de_Noatun._Somente_possível
-CC9900FF de_usar_na_guerra_de_castelos.
+CC9900FF Possibilita usar o Canhão Guardião do
+CC9900FF castelo de Noatun. Somente possível
+CC9900FF de usar na guerra de castelos.
 CC9900FF
 5098
 FFFFFFFF
@@ -974,9 +974,9 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Convoca_plantas_com_espinhos._Estas
-CC9900FF podem_ser_eliminadas_com_ataques,
-CC9900FF ou_desaparecem_após_certo_tempo.
+CC9900FF Convoca plantas com espinhos. Estas
+CC9900FF podem ser eliminadas com ataques,
+CC9900FF ou desaparecem após certo tempo.
 CC9900FF
 5099
 FFFFFFFF
@@ -985,8 +985,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Skill_que_possibilita_a_ressucitação
-CC9900FF no_local_onde_morreu.
+CC9900FF Skill que possibilita a ressucitação
+CC9900FF no local onde morreu.
 CC9900FF
 5100
 CC9900FF Impede o alvo de usar poções de HP e MP
@@ -1005,8 +1005,8 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-CC9900FF Adiciona_+1_de_alcance
-CC9900FF em_todas_armas_e_Skills.
+CC9900FF Adiciona +1 de alcance
+CC9900FF em todas armas e Skills.
 FFFFFFFF
 5102
 FFFFFFFF
@@ -1015,6 +1015,6 @@ FFFFFFFF
 FFFFFFFF
 FFFFFFFF
 FFFFFFFF
-cc9900ff Dependendo_da_oitava_skill_aprendida,_durante_o_tempo
-cc9900ff exibido,_seus_stats_receberão_ótimos_bônus.
+cc9900ff Dependendo da oitava skill aprendida, durante o tempo
+cc9900ff exibido, seus stats receberão ótimos bônus.
 FFFFFFFF

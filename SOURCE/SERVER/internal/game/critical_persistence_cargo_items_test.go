@@ -53,8 +53,6 @@ func TestCriticalCargoItemSwapDetachedCommitAndAcknowledgement(t *testing.T) {
 		{"cargo-cargo", placeStorage, 7, placeStorage, 119},
 		{"empty-destination", placeInv, 3, placeStorage, 8},
 		{"empty-source", placeStorage, 8, placeInv, 3},
-		{"empty-slots", placeStorage, 8, placeStorage, 9},
-		{"same-slot", placeStorage, 7, placeStorage, 7},
 	} {
 		for _, secondSlot := range []bool{false, true} {
 			name := path.name + "/first-character"

@@ -11,6 +11,7 @@ import (
 	"wydgo/internal/data"
 
 	"wydgo/internal/model"
+	"wydgo/internal/wire"
 )
 
 func TestWarNoticesFitNativePanelAndDoNotOverwriteResults(t *testing.T) {
@@ -64,6 +65,8 @@ func TestScheduledCityAllCountdownsAndCommandHistory(t *testing.T) {
 func TestScheduledWarDeathDoesNotChargeCPOrExperience(t *testing.T) {
 	w, st, a, b, clock := scheduledWarWorld(t, "2026-09-13 20:06")
 	w.guilds.Wars.Cities = model.CityWarState{Day: "2026-09-13", StartsAt: clock.Now().Add(-6 * time.Minute), Phase: "battle"}
+	w.cityWarRunning = true
+	w.cityAdmission = w.cityRound()
 	a.X, a.Y, b.X, b.Y = 205, 220, 228, 220
 	w.cityFighters = map[*Player]cityFighter{a: {city: 0, guild: 1}, b: {city: 0, guild: 2}}
 	a.Char.CP, b.Char.CP, b.Char.Exp, b.Char.Hold = 75, -10, 50000, 7
@@ -491,6 +494,8 @@ func TestScheduledCityTieRetainsDefenderAndDefenseCaps(t *testing.T) {
 	for i := range w.guilds.Wars.Cities.Territories {
 		w.guilds.Wars.Cities.Territories[i] = model.CityTerritory{Owner: 1, Challenger: 2, Victories: 4}
 	}
+	w.cityWarRunning = true
+	w.cityAdmission = w.cityRound()
 	if err := w.finishCityWar(); err != nil {
 		t.Fatal(err)
 	}
@@ -519,6 +524,8 @@ func TestScheduledCityConquestRollbackAndRetry(t *testing.T) {
 				w.guilds.Wars.Cities.Territories[1].Challenger = 3
 				w.cityWarScores[1] = map[uint16]uint64{3: 1}
 			}
+			w.cityWarRunning = true
+			w.cityAdmission = w.cityRound()
 			before := w.criticalGuildSnapshot()
 			packets := a.Session.QueuedPacketsForTest()
 			if err := w.finishCityWar(); err == nil {
@@ -557,6 +564,7 @@ func TestScheduledCityConquestCriticalAcknowledgement(t *testing.T) {
 			w.guilds.Wars.Cities.Territories[0] = model.CityTerritory{Owner: 1, Challenger: 2}
 			w.cityWarScores[0] = map[uint16]uint64{2: 1}
 			w.cityWarRunning = true
+			w.cityAdmission = w.cityRound()
 			before := w.criticalGuildSnapshot()
 			packets := p.Session.QueuedPacketsForTest()
 			if reject {
@@ -703,5 +711,25 @@ func TestCastleOwnerPrunedOnGuildDissolution(t *testing.T) {
 	w.pruneGuildWarReferences()
 	if w.guilds.Wars.Castle.Owner != 0 {
 		t.Fatal("dissolved guild retained castle ownership")
+	}
+}
+
+func TestCityResultsKeepAllWhisperBytes(t *testing.T) {
+	for _, city := range cityWarZones {
+		for length := 1; length <= 15; length++ {
+			message := fmt.Sprintf("%s: winner %s. Points defense %d x attack %d. Ownership saved; defenses: %d.",
+				city.name, strings.Repeat("A", length), 12345678, 98765432, 100)
+			var received []string
+			for _, part := range splitWarNotice(message) {
+				packet := wire.MessageWhisper(0, "[WAR]", part, 7)
+				if len(packet) != 128 || packet[123] != 0 || len(part) > 95 {
+					t.Fatalf("%s: invalid whisper frame", city.name)
+				}
+				received = append(received, strings.TrimRight(string(packet[28:123]), "\x00"))
+			}
+			if strings.Join(received, " ") != message {
+				t.Fatalf("%s: incomplete city result %q", city.name, received)
+			}
+		}
 	}
 }

@@ -39,6 +39,11 @@ func (item Item) HasNoTradeEffect() bool {
 	return false
 }
 
+// HasRelativeExpiryDisplay reports whether the client shows remaining time.
+func (item Item) HasRelativeExpiryDisplay() bool {
+	return item.Index >= 3900 && item.Index < 3980
+}
+
 // ExpiryDisplayEffects returns the effect bytes sent to the client for item.
 func ExpiryDisplayEffects(item Item, now time.Time) [6]byte {
 	effects := item.Eff
@@ -46,7 +51,7 @@ func ExpiryDisplayEffects(item Item, now time.Time) [6]byte {
 		return effects
 	}
 	var values [3][2]byte
-	if item.Index >= 3900 && item.Index < 3980 {
+	if item.HasRelativeExpiryDisplay() {
 		if item.PausedUnix > 0 {
 			now = time.Unix(item.PausedUnix, 0)
 		}

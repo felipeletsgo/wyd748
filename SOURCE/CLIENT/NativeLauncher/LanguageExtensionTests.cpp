@@ -45,6 +45,14 @@ LRESULT CALLBACK CloseUnexpectedWarning(int code, WPARAM wParam, LPARAM lParam)
 int wmain(int argc, wchar_t** argv)
 {
     using namespace native_launcher_language;
+    if (argc >= 2 && std::wcscmp(argv[1], L"--https-replay") == 0) {
+        std::string path;
+        if (argc != 6 || !launcher_probe::ReadFeed(argv[2], argv[3], path)) return 1;
+        if (path.empty()) return 0;
+        if (!launcher_probe::VerifyZip(argv[4], argv[5])) return 1;
+        std::puts(path.c_str());
+        return 0;
+    }
     WNDCLASSA klass{};
     klass.lpfnWndProc = OriginalProc;
     klass.hInstance = GetModuleHandleW(nullptr);
@@ -106,8 +114,10 @@ int wmain(int argc, wchar_t** argv)
     } else {
         Check(false, "built DLL path is required");
     }
-    if (argc == 3 && std::wcscmp(argv[2], L"--https-live") == 0)
-        RunLiveHttpsProbe();
+    if (argc >= 3 && std::wcscmp(argv[2], L"--https-live") == 0) {
+        Check(argc == 5, "supply release number and ZIP SHA-256 from the receipt");
+        if (!failures) RunLiveHttpsProbe(argv[3], argv[4]);
+    }
     std::printf("Native launcher language tests: %d failures\n", failures);
     return failures ? 1 : 0;
 }

@@ -1,10 +1,13 @@
 package game
 
 import (
+	"maps"
 	"sort"
+	"strings"
 	"time"
 
 	"wydgo/internal/model"
+	"wydgo/internal/net"
 	"wydgo/internal/wire"
 )
 
@@ -20,14 +23,28 @@ const (
 
 var challengeArena = warRect{142, 4007, 195, 4082}
 
+// Keep one accepted invitation while its required output drains. The
+// original expiry and seat identities bound all retries.
+type challengeDecision struct {
+	target, inviter       *Player
+	mode                  uint32
+	deadline              time.Time
+	seats                 map[*Player]challengeSeat
+	waitFor               *net.Session
+	prefix, frames, bytes int
+}
+
 type challengeSeat struct {
-	side int
-	id   uint16
-	char *model.Char
-	x, y uint16
+	session *net.Session
+	side    int
+	id      uint16
+	char    *model.Char
+	x, y    uint16
 }
 
 type playerChallengeMatch struct {
+	terminal                      bool
+	scores                        [2]uint64
 	seats                         map[*Player]challengeSeat
 	endsAt, nextScore, nextHazard time.Time
 	names                         [2]string
@@ -47,21 +64,39 @@ func (w *World) challengeAvailable(p *Player) bool {
 		!w.criticalPlayerReserved(p) && w.gameplaySpaceForPlayer(p) == "" && !w.isOXMember(p)
 }
 
-func (w *World) challengeRoster(leader *Player, mode uint32, guildRoster bool) []*Player {
+func (w *World) currentChallengeMember(p *Player, name string) bool {
+	return p != nil && p.InWorld && p.Char != nil && w.playersByID[p.ID] == p &&
+		w.players[p.Session] == p && strings.EqualFold(p.Char.Name, name)
+}
+
+func (w *World) challengeRoster(leader *Player, mode uint32, guild *model.Guild) []*Player {
 	members := []*Player{leader}
 	appendMember := func(p *Player) {
 		if p != leader && w.challengeAvailable(p) {
 			members = append(members, p)
 		}
 	}
-	if guildRoster {
-		guild, _ := w.guildOf(leader.Char)
-		for _, p := range w.playersByID {
-			if p != nil {
-				g, _ := w.guildOf(p.Char)
-				if g != nil && g == guild {
-					appendMember(p)
+	if guild != nil {
+		// Repair missing entries at most once per roster, including offline names.
+		repaired := false
+		for i := range guild.Members {
+			m := &guild.Members[i]
+			key := normalizeCharacterNameKey(m.Character)
+			p := w.playersByName[key]
+			if !w.currentChallengeMember(p, m.Character) && !repaired {
+				repaired = true
+				if w.playersByName == nil {
+					w.playersByName = make(map[string]*Player)
 				}
+				for _, candidate := range w.playersByID {
+					if candidate != nil && candidate.Char != nil && w.currentChallengeMember(candidate, candidate.Char.Name) {
+						w.playersByName[normalizeCharacterNameKey(candidate.Char.Name)] = candidate
+					}
+				}
+				p = w.playersByName[key]
+			}
+			if w.currentChallengeMember(p, m.Character) {
+				appendMember(p)
 			}
 		}
 		sort.Slice(members[1:], func(i, j int) bool { return members[i+1].ID < members[j+1].ID })
@@ -77,6 +112,8 @@ func (w *World) challengeRoster(leader *Player, mode uint32, guildRoster bool) [
 	return members
 }
 
+func challengeQuota(own, other int) int { return min(own, 100, 150-min(75, other)) }
+
 func challengeRosterRating(players []*Player) uint32 {
 	var highest uint32
 	for _, p := range players[1:] {
@@ -89,7 +126,8 @@ func challengeRosterRating(players []*Player) uint32 {
 	return highest
 }
 
-func (w *World) startPlayerChallenge(target, inviter *Player, mode uint32) string {
+func (w *World) startPlayerChallenge(decision *challengeDecision) string {
+	target, inviter, mode := decision.target, decision.inviter, decision.mode
 	if w.playerChallenge != nil {
 		return "_WG_Player_Challenge_Busy"
 	}
@@ -102,7 +140,10 @@ func (w *World) startPlayerChallenge(target, inviter *Player, mode uint32) strin
 		return "_WG_Player_Challenge_Same_Team"
 	}
 	guildRoster := mode == 3 && am != nil && bm != nil && am.Rank > model.GuildRankMember && bm.Rank > model.GuildRankMember
-	teams := [2][]*Player{w.challengeRoster(target, mode, guildRoster), w.challengeRoster(inviter, mode, guildRoster)}
+	if !guildRoster {
+		a, b = nil, nil
+	}
+	teams := [2][]*Player{w.challengeRoster(target, mode, a), w.challengeRoster(inviter, mode, b)}
 	if (mode == 1 || mode == 2) && challengeRosterRating(teams[0]) != challengeRosterRating(teams[1]) {
 		return "_WG_Player_Challenge_Rating_Mismatch"
 	}
@@ -114,10 +155,9 @@ func (w *World) startPlayerChallenge(target, inviter *Player, mode uint32) strin
 	positions := make(map[[2]uint16]bool)
 	landings := make(map[*Player][2]uint16)
 	for side, team := range teams {
-		for _, p := range team[:min(len(team), 100)] {
-			if len(match.seats) == 150 {
-				break
-			}
+		// Reserve half for each side before redistributing unused seats.
+		limit := challengeQuota(len(team), len(teams[1-side]))
+		for _, p := range team[:limit] {
 			if _, duplicate := match.seats[p]; duplicate {
 				return "_WG_Player_Challenge_Same_Team"
 			}
@@ -127,19 +167,38 @@ func (w *World) startPlayerChallenge(target, inviter *Player, mode uint32) strin
 			}
 			positions[[2]uint16{x, y}] = true
 			landings[p] = [2]uint16{x, y}
-			match.seats[p] = challengeSeat{side: side, id: p.ID, char: p.Char, x: p.X, y: p.Y}
+			match.seats[p] = challengeSeat{session: p.Session, side: side, id: p.ID, char: p.Char, x: p.X, y: p.Y}
 		}
 	}
+	if decision.seats != nil && !maps.Equal(decision.seats, match.seats) {
+		return "_WG_Player_Challenge_No_Longer_Valid"
+	}
+	if blocked, prefix, frames, bytes := w.challengeQueueBlocker(match); blocked != nil {
+		if w.waitingChallenge != nil || !now.Before(decision.deadline) {
+			return "_WG_Player_Challenge_Busy"
+		}
+		decision.seats = match.seats
+		decision.waitFor, decision.prefix, decision.frames, decision.bytes = blocked, prefix, frames, bytes
+		w.waitingChallenge = decision
+		return ""
+	}
 	w.playerChallenge = match
+	encounter := nextChallengeID.Add(1)
 	for p, pos := range landings {
+		w.changeChallengeEncounter(p, encounter)
 		p.X, p.Y = pos[0], pos[1]
 	}
+	travelers := make([]*Player, 0, len(match.seats))
 	for p := range match.seats {
 		p.clearPlayerChallenge()
 		w.closeTradeContext(p, "player challenge")
-		w.publishChallengeMove(p)
-		p.Session.Send(wire.MessagePanel(w.msgFor(p, "_WG_Player_Challenge_Accepted")))
-		p.Session.Send(wire.StandardParm(challengeTimerOpcode, 30000, uint32(challengeDuration/time.Second)))
+		w.prepareChallengeMove(p)
+		travelers = append(travelers, p)
+	}
+	w.publishPlayerWarps(travelers)
+	for _, p := range travelers {
+		p.Session.SendTransition(wire.MessagePanel(w.msgFor(p, "_WG_Player_Challenge_Accepted")))
+		p.Session.SendTransition(wire.StandardParm(challengeTimerOpcode, 30000, uint32(challengeDuration/time.Second)))
 	}
 	return ""
 }
@@ -164,11 +223,92 @@ func (w *World) challengeLanding(side int, used map[[2]uint16]bool) (uint16, uin
 	return 0, 0, false
 }
 
-func (w *World) publishChallengeMove(p *Player) {
+func (w *World) changeChallengeEncounter(p *Player, id uint64) {
+	p.challengeEncounter = id
+	changed := false
+	for i := range p.Char.Affects {
+		effect := &p.Char.Affects[i]
+		if affectHasPlayerOwner(effect) && effect.ChallengeID != id {
+			*effect = model.Affect{}
+			changed = true
+		}
+	}
+	if changed {
+		w.recalcPlayer(p.Char)
+	}
+}
+
+// Budget the old view and every co-arrival before assigning the arena.
+func (w *World) challengeQueueBlocker(match *playerChallengeMatch) (*net.Session, int, int, int) {
+	const removal, warp = 16, 52
+	retiring := make(map[uint16]struct{}, len(match.seats))
+	type closure struct{ frames, bytes int }
+	trades := make(map[*Player]closure)
+	for p := range match.seats {
+		retiring[p.ID] = struct{}{}
+		if trade := p.Trade; trade != nil {
+			// Trade state and CloseTrade precede the first retirement.
+			trades[p] = closure{2, 772 + 12}
+			if peer := w.activeTradeOpponent(p); peer != nil {
+				trades[peer] = trades[p]
+			} else if peer := w.players[trade.invitation.session]; peer != nil && peer.incomingTrade == trade {
+				trades[peer] = closure{1, 772}
+			}
+		}
+	}
+	for p := range match.seats {
+		close := trades[p]
+		// The acceptance panel and timer require 108 and 16 bytes.
+		frames, bytes := close.frames+len(p.Visible)+len(match.seats)+2, close.bytes+len(p.Visible)*removal+len(match.seats)*warp+124
+		if p.BrowsingGhostShopID != 0 {
+			frames++
+			bytes += 24
+		}
+		if !p.Session.CanQueueTransitionAfter(close.frames, frames, bytes) {
+			return p.Session, close.frames, frames, bytes
+		}
+	}
+	for id, m := range w.summons {
+		if m == nil {
+			continue
+		}
+		if _, ok := retiring[m.SummonerID]; ok {
+			retiring[id] = struct{}{}
+		}
+	}
+	for _, observer := range w.players {
+		if _, moving := match.seats[observer]; moving || observer == nil || !observer.InWorld ||
+			observer.Session == nil || observer.Session.IsClosed() {
+			continue
+		}
+		count := 0
+		smaller, larger := observer.Visible, retiring
+		if len(smaller) > len(larger) {
+			smaller, larger = larger, smaller
+		}
+		for id := range smaller {
+			if _, found := larger[id]; found {
+				count++
+			}
+		}
+		close := trades[observer]
+		frames, bytes := close.frames+count, close.bytes+count*removal
+		if frames > 0 && !observer.Session.CanQueueTransitionAfter(close.frames, frames, bytes) {
+			return observer.Session, close.frames, frames, bytes
+		}
+	}
+	return nil, 0, 0, 0
+}
+
+func (w *World) prepareChallengeMove(p *Player) {
 	// The passive hatchling travels with its owner across the arena boundary.
 	w.removePlayerSummonsExcept(p.ID, w.findCriaPet(p.ID))
 	clearPublishedPlayerMove(p)
 	clearAirMove(p)
+}
+
+func (w *World) publishChallengeMove(p *Player) {
+	w.prepareChallengeMove(p)
 	w.refreshPlayerWarpVisibility(p)
 	w.publishPlayerWarp(p)
 }
@@ -176,7 +316,7 @@ func (w *World) publishChallengeMove(p *Player) {
 func (w *World) challengePvP(a, b *Player) (allowed, handled bool) {
 	as, aOK := w.challengeSeat(a)
 	bs, bOK := w.challengeSeat(b)
-	return aOK && bOK && as.side != bs.side && w.now().Before(w.playerChallenge.endsAt) &&
+	return aOK && bOK && as.side != bs.side && !w.playerChallenge.terminal && w.now().Before(w.playerChallenge.endsAt) &&
 		challengeArena.contains(a.X, a.Y) && challengeArena.contains(b.X, b.Y), aOK || bOK
 }
 
@@ -196,38 +336,45 @@ func (w *World) leavePlayerChallenge(p *Player, returnToOrigin bool) {
 	if !ok {
 		return
 	}
-	delete(w.playerChallenge.seats, p)
-	if p.Session != nil && !p.Session.IsClosed() {
-		p.Session.Send(wire.StandardParm(challengeTimerOpcode, 30000, 0))
-	}
-	if returnToOrigin {
-		if !p.InWorld || p.Session == nil || p.Session.IsClosed() {
+	var x, y uint16
+	if returnToOrigin && p.InWorld && p.Session != nil && !p.Session.IsClosed() {
+		free := func(x, y uint16) (uint16, uint16, bool) {
+			x, y, valid := w.resolvePlayerTeleportDestination(p, x, y)
+			return x, y, valid && !w.positionOccupiedInGameplaySpace(x, y, "", nil, p, nil)
+		}
+		x, y, ok = free(seat.x, seat.y)
+		if !ok {
+			_, rx, ry := w.recallSpawn(p.Char)
+			x, y, ok = free(rx, ry)
+		}
+		if !ok {
 			return
 		}
-		x, y, ok := w.resolvePlayerTeleportDestination(p, seat.x, seat.y)
-		if !ok {
-			_, x, y = w.recallSpawn(p.Char)
-			x, y = w.findFreePlayerPosition(x, y, 3, p)
-		}
+	} else {
+		returnToOrigin = false
+	}
+	delete(w.playerChallenge.seats, p)
+	w.changeChallengeEncounter(p, 0)
+	if p.Session != nil && !p.Session.IsClosed() {
+		p.Session.SendTransition(wire.StandardParm(challengeTimerOpcode, 30000, 0))
+	}
+	if returnToOrigin {
 		p.X, p.Y = x, y
 		w.syncPublicPosition(p)
 		if playerCurHP(p.Char) == 0 {
 			setPlayerCurHP(p.Char, min(200, playerMaxHP(p.Char)))
 			p.DeadAt = time.Time{}
 			w.syncPlayerVitals(p)
+			w.updatePartyMember(p)
 		}
 		w.publishChallengeMove(p)
 	}
 }
 
-func (w *World) tickPlayerChallenge(now time.Time) {
+func (w *World) freezeChallengeResult(now time.Time) {
 	m := w.playerChallenge
-	if m == nil {
+	if m == nil || m.terminal {
 		return
-	}
-	if !now.Before(m.nextHazard) && now.Before(m.endsAt) {
-		m.nextHazard = now.Add(challengeHazardInterval)
-		w.pulseChallengeArena(m, now)
 	}
 	if now.Before(m.nextScore) && now.Before(m.endsAt) {
 		return
@@ -248,30 +395,102 @@ func (w *World) tickPlayerChallenge(now time.Time) {
 	if active[0] && active[1] && now.Before(m.endsAt) {
 		return
 	}
-	for p := range m.seats {
-		// Let any admitted account mutation finish before changing its live image.
-		if w.criticalPlayerReserved(p) && p.Session != nil && !p.Session.IsClosed() {
-			return
+	m.scores = scores
+	m.terminal = true
+}
+
+func (w *World) retryChallengeDecision(now time.Time) {
+	d := w.waitingChallenge
+	reason := ""
+	switch {
+	case !now.Before(d.deadline):
+		reason = "_WG_Player_Challenge_Expired"
+	case w.playerChallenge != nil:
+		reason = "_WG_Player_Challenge_Busy"
+	case !d.waitFor.IsClosed() && !d.waitFor.CanQueueTransitionAfter(d.prefix, d.frames, d.bytes):
+		return
+	}
+	w.waitingChallenge = nil
+	for p, seat := range d.seats {
+		if w.players[seat.session] != p || w.playersByID[seat.id] != p || p.Session != seat.session || p.Char != seat.char || p.ID != seat.id ||
+			!p.InWorld || p.Session.IsClosed() || p.X != seat.x || p.Y != seat.y {
+			reason = "_WG_Player_Challenge_No_Longer_Valid"
+			break
 		}
 	}
-	for p := range m.seats {
-		if p.Session != nil && !p.Session.IsClosed() {
-			if scores[0] == scores[1] {
-				p.Session.Send(wire.MessagePanel(w.msgFor(p, "_WG_Player_Challenge_Draw")))
-			} else {
-				winner := 0
-				if scores[1] > scores[0] {
-					winner = 1
-				}
-				p.Session.Send(wire.MessagePanel(w.msgFor(p, "_WG_Player_Challenge_Winner", m.names[winner])))
+	if reason == "" {
+		reason = w.startPlayerChallenge(d)
+	}
+	if reason != "" {
+		for _, p := range []*Player{d.target, d.inviter} {
+			seat := d.seats[p]
+			if w.players[seat.session] == p && p.Char == seat.char && p.Session == seat.session && p.InWorld {
+				p.Session.TrySendOptional(0, wire.MessagePanel(w.msgFor(p, reason)))
 			}
 		}
-		w.leavePlayerChallenge(p, true)
 	}
-	w.playerChallenge = nil
+}
+
+func (w *World) tickPlayerChallenge(now time.Time) {
+	if w.waitingChallenge != nil {
+		w.retryChallengeDecision(now)
+	}
+	m := w.playerChallenge
+	if m == nil {
+		return
+	}
+	if !m.terminal && !now.Before(m.nextHazard) && now.Before(m.endsAt) {
+		m.nextHazard = now.Add(challengeHazardInterval)
+		w.pulseChallengeArena(m, now)
+	}
+	w.freezeChallengeResult(now)
+	if !m.terminal {
+		return
+	}
+	// Retire corpses before any warp can replace an immediate removal with a view exit.
+	for subject := range m.seats {
+		if seat, valid := w.challengeSeat(subject); !valid || !subject.InWorld || subject.Char == nil ||
+			subject.Session != seat.session || w.playersByID[subject.ID] != subject || playerCurHP(subject.Char) != 0 {
+			continue
+		}
+		for observer, seat := range m.seats {
+			if observer == subject || observer.Session == nil || observer.Session != seat.session ||
+				!observer.InWorld || w.players[observer.Session] != observer || !observer.hasVisible(subject.ID) {
+				continue
+			}
+			observer.Session.SendTransition(wire.RemoveMob(subject.ID, 3))
+			observer.hide(subject.ID)
+		}
+	}
+	for p := range m.seats {
+		if _, valid := w.challengeSeat(p); !valid || p.Session == nil || p.Session.IsClosed() || !p.InWorld || w.players[p.Session] != p {
+			delete(m.seats, p)
+			continue
+		}
+		if p.PersistencePoisoned || w.criticalPlayerReserved(p) {
+			continue
+		}
+		w.leavePlayerChallenge(p, true)
+		if _, waiting := m.seats[p]; waiting {
+			continue
+		}
+		if m.scores[0] == m.scores[1] {
+			p.Session.SendTransition(wire.MessagePanel(w.msgFor(p, "_WG_Player_Challenge_Draw")))
+		} else {
+			winner := 0
+			if m.scores[1] > m.scores[0] {
+				winner = 1
+			}
+			p.Session.SendTransition(wire.MessagePanel(w.msgFor(p, "_WG_Player_Challenge_Winner", m.names[winner])))
+		}
+	}
+	if len(m.seats) == 0 {
+		w.playerChallenge = nil
+	}
 }
 
 func (w *World) pulseChallengeArena(m *playerChallengeMatch, now time.Time) {
+	defer w.batchRoster()()
 	lo, hi := uint16(4042), uint16(4046)
 	remaining := m.endsAt.Sub(now)
 	if remaining >= 120*challengeHazardInterval {
@@ -290,6 +509,7 @@ func (w *World) pulseChallengeArena(m *playerChallengeMatch, now time.Time) {
 			hp -= min(hp-1000, playerMaxHP(p.Char)/4)
 			setPlayerCurHP(p.Char, hp)
 			w.syncPlayerVitals(p)
+			w.updatePartyMember(p)
 		}
 	}
 }

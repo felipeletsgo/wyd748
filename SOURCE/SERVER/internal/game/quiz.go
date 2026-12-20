@@ -15,9 +15,9 @@ import (
 // EXTENSAO_COORDENADA: versioned quiz with server-owned rounds and rewards.
 // Event lifetime is explicitly process-local; a restart never resumes issuance.
 type quizState struct {
-	status       control.QuizStatus
-	participants map[*net.Session]*quizParticipant
-	claimed      map[string]bool
+	status          control.QuizStatus
+	participants    map[*net.Session]*quizParticipant
+	claimed         map[string]bool
 	criticalRewards int
 }
 type quizReceipt struct {

@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "reviewed": "2026-12-11",
+  "reviewed": "2026-12-16",
   "sourceSha256": {
     "internal/render/mesh/FallbackCostumeTable.h": "CF1E12A7C6E3C151E78A92413734398E90505472CC68BE832C5B7E612777BE8B",
-    "internal/render/mesh/TMSkinMesh.cpp": "82F33B41629BFC9BD888E4BFC26DD4AF3A2BAE81065F6EAFE4B6FC976CC6D2FC",
+    "internal/render/mesh/TMSkinMesh.cpp": "45176250ABA06F869FDB5A341ED210772C836AC42081F62C3D94B5E88B0B2ED0",
     "internal/render/mesh/TMSkinMeshCostumes.cpp": "EA0FE65B07E2AED2B94188B58256FBA12F0BA6782E01D06B500E610D5DF6C21E"
   },
   "references": [
@@ -1315,13 +1315,14 @@
       "source": "internal/render/mesh/TMSkinMeshCostumes.cpp",
       "path": "mesh/newmt.msh",
       "classification": "conditional-unavailable",
-      "reason": "Hardcore mantle uses this mesh for costume 100 and skeleton 85. Availability is unresolved; no gameplay acceptance."
+      "reason": "CostumeKeepsCape blocks costume 100 on skeleton 85 until the 7.48 mesh and all three texture bindings pass review."
     }
   ],
   "evidenceSha256": {
+    "SOURCE/CLIENT/TMProject748/internal/game/entities/EntitySafetyPolicy.h": "A2DF845A5492A9B169E08D843A6B49320BAD0D3A0DAF1E737DCCFF41229AFDC0",
     "SOURCE/CLIENT/TMProject748/internal/render/mesh/CostumeSelection.h": "7936031A3F7515B3D926A7AA2CEABC151EF7989309A2F692C812D4F55EED75DD",
     "SOURCE/CLIENT/TMProject748/internal/render/mesh/CostumeTable.generated.h": "4BF8AB1A7C1FD9D24E6427F309F85962A9CF824B3FB299DB10159900D0FAC868",
-    "SOURCE/CLIENT/TMProject748/internal/game/entities/TMHuman.cpp": "1B941DBB01C936CF230ADA34DCB1878304488D4B1E6B5C849190CACC8E01928B",
-    "SOURCE/SERVER/data/catalog/itemlist.csv": "13489FD2A027FB49012F47C2A11596F59805413C885A5AD098D79ECE4957C31F"
+    "SOURCE/CLIENT/TMProject748/internal/game/entities/TMHuman.cpp": "5D9F4809366A7FB8E925531918826EA2952DC1547958BB30F0F9F1212CA9AAEF",
+    "SOURCE/SERVER/data/catalog/itemlist.csv": "4810079F1717826A12353B79613B94286CD316DF0808036F7204D1FBD600A1BB"
   }
 }

@@ -22,6 +22,7 @@ public:
 	int Render() override;
 
 	virtual int IsVisible();
+	bool IsSceneryVisible();
 	virtual int IsInTown();
 	virtual int IsInPKZone();
 	virtual int IsInCastleZone2();

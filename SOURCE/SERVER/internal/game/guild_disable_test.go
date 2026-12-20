@@ -2,9 +2,11 @@ package game
 
 import (
 	"encoding/binary"
+	"errors"
 	"testing"
 
 	"wydgo/internal/model"
+	"wydgo/internal/store"
 	"wydgo/internal/wire"
 )
 
@@ -51,6 +53,80 @@ func TestGuildDisableMasksPublicGuildStateWithoutChangingMembership(t *testing.T
 	if got := binary.LittleEndian.Uint16(unmasked[134:136]); got != wire.GuildWireID(0x1234) ||
 		unmasked[136] != model.GuildRankLeader {
 		t.Fatalf("unmasked CreateMob guild/rank=%#x/%d, want %#x/%d", binary.LittleEndian.Uint16(unmasked[134:136]), unmasked[136], wire.GuildWireID(0x1234), model.GuildRankLeader)
+	}
+}
+
+func TestDeferredGuildSuccessionMasksObserversAndRespectsQuarantine(t *testing.T) {
+	for _, outcome := range []string{"commit", "rejection", "quarantine"} {
+		t.Run(outcome, func(t *testing.T) {
+			member, _ := networkedTestPlayer(1, "Successor", 2100, 2100)
+			observer, _ := networkedTestPlayer(2, "Observer", 2101, 2100)
+			observer.show(member.ID)
+			const guildID = 7
+			member.Char.GuildID, member.Char.GuildRank = guildID, model.GuildRankMember
+			member.GuildDisable = true
+			w := worldWithNetworkedPlayers(member, observer)
+			w.criticalAccountContainment = true
+			claimCriticalTestPlayers(t, w, member)
+
+			gate, release := criticalGate(t)
+			backend := &criticalTestStore{entered: make(chan criticalWrite, 1), release: gate}
+			switch outcome {
+			case "rejection":
+				backend.failure = criticalCertifiedRejection(t)
+			case "quarantine":
+				backend.failure = errors.New("commit acknowledgement lost")
+			}
+			queue := newCriticalTestQueue(t, backend, 1, 2)
+			t.Cleanup(release)
+			w.criticalWrites = newCriticalPersistenceOwner(queue)
+			write := criticalWrite{accounts: []*model.Account{member.Account}}
+			if _, err := w.submitCriticalWriteWithRejection(write, []*Player{member}, false,
+				func(result criticalPersistenceResult) error { return result.err }, nil,
+				func(criticalPersistenceResult) error { return nil }); err != nil {
+				t.Fatal(err)
+			}
+			awaitCriticalWrite(t, backend.entered)
+			installRank := func(version int64, rank byte) {
+				g := model.Guild{ID: guildID, Name: "Seven", Incarnation: "guild-seven", Members: []model.GuildMember{{
+					Character: member.Char.Name, Account: member.Account.Name, Rank: rank,
+				}}}
+				w.onGuildSync(&guildSyncEvent{loaded: true, states: []store.GuildRowState{{
+					GuildID: guildID, Version: version, Present: true, Guild: g,
+				}}})
+			}
+			installRank(1, model.GuildRankSubFirst)
+			installRank(2, model.GuildRankLeader)
+			release()
+			result := awaitCriticalResult(t, queue)
+			if w.pendingGuildRepairs[member] != member.Char || member.Char.GuildRank != model.GuildRankMember ||
+				observer.Session.QueuedPacketsForTest() != 0 {
+				t.Fatal("guild rank reached the actor or observer before account acknowledgement")
+			}
+			w.applyCriticalCompletion(result)
+			if len(w.pendingGuildRepairs) != 0 || w.shuttingDown || observer.Session.IsClosed() {
+				t.Fatal("guild repair retained stale work or affected the observer's session")
+			}
+			packets := guildDisablePackets(t, observer)
+			if outcome == "quarantine" {
+				if !member.PersistencePoisoned || !member.Session.IsClosed() || !w.criticalAccountReserved(member.Account.Name) ||
+					member.Char.GuildRank != model.GuildRankMember || len(packets) != 0 {
+					t.Fatal("quarantined member was repaired, published, or released")
+				}
+				return
+			}
+			if member.Char.GuildID != guildID || member.Char.GuildRank != model.GuildRankLeader ||
+				member.Session.IsClosed() || w.criticalAccountReserved(member.Account.Name) {
+				t.Fatal("settlement did not repair the member from the latest roster")
+			}
+			if len(packets) != 1 || len(packets[0]) != 328 || wire.ParseHeader(packets[0]).Type != wire.OpCreateMob ||
+				binary.LittleEndian.Uint16(packets[0][16:18]) != member.ID {
+				t.Fatalf("observer received unexpected packets: %v", guildDisablePacketTypes(packets))
+			}
+			if binary.LittleEndian.Uint16(packets[0][134:136]) != 0 || packets[0][136] != 0 {
+				t.Fatal("rank repair exposed the member's masked guild affiliation")
+			}
+		})
 	}
 }
 

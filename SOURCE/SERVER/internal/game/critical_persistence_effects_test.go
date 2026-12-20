@@ -313,7 +313,7 @@ func TestCriticalPlayerRegenPreservesDeadline(t *testing.T) {
 			}
 			w.processCriticalCompletions(1)
 			w.tickPlayerRegen(w.now())
-			if !p.NextRegen.Equal(w.now().Add(playerRegenInterval)) || scenario == "due" && (playerCurHP(p.Char) <= 500 || playerCurMP(p.Char) <= 500) || scenario == "dead" && playerCurHP(p.Char) != 0 {
+			if !p.NextRegen.Equal(beforeDeadline.Add(playerRegenInterval)) || scenario == "due" && (playerCurHP(p.Char) <= 500 || playerCurMP(p.Char) <= 500) || scenario == "dead" && playerCurHP(p.Char) != 0 {
 				t.Fatal("regeneration did not resume with its original lifecycle semantics")
 			}
 		})

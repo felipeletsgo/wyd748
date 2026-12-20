@@ -32,10 +32,7 @@ type ItemDef struct {
 	DynamicEffectNames map[byte]string
 }
 
-// SkillDef preserva as 23 colunas autoritativas do SkillData.csv (ID, 21
-// parametros, duas sequencias de acao e nome). Nao existe uma coluna
-// "Unknown": o layout server-side precisa permanecer alinhado ao arquivo de
-// dados, sem inventar campos para preencher structs de outra versao.
+// SkillDef follows the 23-column SkillData.csv layout in internal/data/catalog.go (loadSkills).
 type SkillDef struct {
 	Index             int
 	SkillPoint        int

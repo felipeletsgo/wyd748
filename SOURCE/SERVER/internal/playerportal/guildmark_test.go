@@ -2,7 +2,6 @@ package playerportal
 
 import (
 	"bytes"
-	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
 	"image"
@@ -103,7 +102,7 @@ func TestGuildLeaderManagesGuildMark(t *testing.T) {
 		"owner":  {{Slot: 0, Name: "Leader"}},
 		"player": {{Slot: 0, Name: "Member"}},
 	}
-	upload := `{"image":"` + base64.StdEncoding.EncodeToString(nativeMarkFixture()) + `"}`
+	upload := guildMarkUpload(nativeMarkFixture())
 
 	if w := request(h, "GET", "/api/player/v1/guild", "", nil, ""); w.Code != 401 {
 		t.Fatalf("anonymous guild access = %d", w.Code)
@@ -117,7 +116,7 @@ func TestGuildLeaderManagesGuildMark(t *testing.T) {
 	if w := request(h, "POST", "/api/player/v1/guild/mark", upload, leader, leaderSession.CSRF); w.Code != 200 {
 		t.Fatalf("leader upload = %d %s", w.Code, w.Body.String())
 	}
-	stored, err := os.ReadFile(filepath.Join(h.cfg.GuildMarkDir, "0001.bmp"))
+	stored, err := os.ReadFile(filepath.Join(h.cfg.GuildMarkDir, fixtureMarkTarget(), "0001.bmp"))
 	if err != nil || !bytes.Equal(stored, nativeMarkFixture()) {
 		t.Fatalf("stored mark differs from the leader's BMP: %v", err)
 	}
@@ -133,14 +132,14 @@ func TestGuildLeaderManagesGuildMark(t *testing.T) {
 		t.Fatalf("guild management view = %d %s", w.Code, w.Body.String())
 	}
 
-	if w := request(h, "POST", "/api/player/v1/guild/mark", `{"image":"`+base64.StdEncoding.EncodeToString([]byte("junk"))+`"}`,
+	if w := request(h, "POST", "/api/player/v1/guild/mark", guildMarkUpload([]byte("junk")),
 		leader, leaderSession.CSRF); w.Code != 400 || !strings.Contains(w.Body.String(), "BMP") {
 		t.Fatalf("invalid image = %d %s", w.Code, w.Body.String())
 	}
-	if w := request(h, "POST", "/api/player/v1/guild/mark/delete", `{}`, leader, leaderSession.CSRF); w.Code != 200 {
+	if w := request(h, "POST", "/api/player/v1/guild/mark/delete", deleteFixtureMark(), leader, leaderSession.CSRF); w.Code != 200 {
 		t.Fatalf("delete = %d %s", w.Code, w.Body.String())
 	}
-	if _, err := os.Stat(filepath.Join(h.cfg.GuildMarkDir, "0001.bmp")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(h.cfg.GuildMarkDir, fixtureMarkTarget(), "0001.bmp")); !os.IsNotExist(err) {
 		t.Fatal("the mark was not removed")
 	}
 }

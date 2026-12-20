@@ -1,9 +1,11 @@
 package game
 
 import (
+	"encoding/binary"
 	"testing"
 
 	"wydgo/internal/model"
+	"wydgo/internal/wire"
 )
 
 func TestEnsureAuxVisibilitySpatialIndexesRepairsMissingEntries(t *testing.T) {
@@ -31,6 +33,36 @@ func TestEnsureAuxVisibilitySpatialIndexesRepairsMissingEntries(t *testing.T) {
 	w.ensureAuxVisibilitySpatialIndexes()
 	if len(w.groundItemCell) != len(w.groundItems) || len(w.ghostShopCell) != len(w.ghostShops) {
 		t.Fatal("rechecking complete spatial indexes changed their cardinality")
+	}
+}
+
+func TestNearbyGroundItemsSkipsNilRegistryEntries(t *testing.T) {
+	item := &GroundItem{ID: 1, X: 64, Y: 96}
+	w := &World{groundItems: map[uint16]*GroundItem{item.ID: item, 2: nil}}
+
+	items := w.nearbyGroundItems(item.X, item.Y, 0)
+	if len(items) != 1 || items[0] != item {
+		t.Fatalf("nearby ground items = %v, want the valid item", items)
+	}
+}
+
+func TestMovementRepairsGroundIndexWithNilRegistryEntry(t *testing.T) {
+	p, session := networkedTestPlayer(1, "GroundObserver", 2100, 2100)
+	w := worldWithNetworkedPlayers(p)
+	item := &GroundItem{ID: 18000, X: p.X + viewHalfX + 1, Y: p.Y,
+		Item: model.Item{Index: 412}, Permanent: true}
+	w.groundItems = map[uint16]*GroundItem{item.ID: item, 18001: nil}
+
+	oldX := p.X
+	p.X++
+	w.refreshPlayerVisibilityAfterMove(p, oldX, p.Y)
+	packet, ok := session.DequeuePacketForTest()
+	if !ok || len(packet) != 32 || !wire.Decrypt(packet) || wire.ParseHeader(packet).Type != wire.OpCreateItem ||
+		binary.LittleEndian.Uint16(packet[16:18]) != item.ID || !p.hasVisible(item.ID) || p.hasVisible(18001) {
+		t.Fatal("the movement delta did not publish only the valid ground item")
+	}
+	if session.QueuedPacketsForTest() != 0 || w.groundItemCells[spatialKey(item.X, item.Y)][item.ID] != item {
+		t.Fatal("the movement delta duplicated the creation or failed to index the item")
 	}
 }
 

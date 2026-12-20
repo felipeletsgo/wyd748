@@ -17,6 +17,20 @@ are unchanged.
 The language belongs to the channel, not to the client language or the
 player's citizenship. `lang.txt` still selects the client interface text.
 
+## Cross-process delivery
+
+Use the JSON message string for valid UTF-8 and the byte field for other legacy chat bodies.
+Accept one representation up to 256 bytes. Preserve Windows-1252 bytes at the client boundary.
+Verify that every receiving channel runs a byte-aware reader before enabling byte-field writers.
+Replace string-only peers in the same maintenance window when upgrading or rolling back.
+Correlate each remote request with one peer. Report absence only when every peer confirms it.
+Reject a player message from an earlier moderation epoch before requesting a peer.
+For player messages, `ok` means both packets entered the session queue.
+Admit chat and staff notices as optional batches. Keep the scene reserve and byte budget.
+Count each refused batch once in `world_chat_skipped_total`.
+Return `recipient_busy` when neither fits as a unit. Return `unconfirmed` for missing evidence.
+Keep the operation ID and draft after an uncertain receipt. Never resend automatically.
+
 ## Message files
 
 The server reads `SOURCE/SERVER/data/content/language/en.txt` and `pt.txt` at
@@ -40,8 +54,11 @@ loads `Language_wo.txt` at startup (`TMSRVIN.c` near line 73872). W2PP loads
   same verbs in the same order.
 - Files are UTF-8. The loader converts text to Windows-1252, the code page the
   7.48 client draws. Text that Windows-1252 cannot encode is rejected.
-- A row holds at most 127 bytes. Portuguese rows must fit the 94-byte top
+- A row holds at most 127 bytes. Portuguese rows must fit the 95-byte top
   notice and whisper field; a test checks this.
+- Check formatted notices in both languages. The 108-byte panel reserves 95 text bytes and one terminator.
+- Use the ticket refusal key for internal admission failures. Keep technical details in bounded logs.
+- Translate city bid errors by key. Select trainer item instructions only for missing items.
 - English is complete. A key absent from `pt.txt` uses the English text.
 
 To change a message, edit the text in both files and restart the server.
@@ -83,7 +100,7 @@ catalog. Their English text is in `en.txt` too.
 Content files keep their canonical English text. The catalog holds the
 translation of each text, and the send point translates it:
 
-- `quests.json`: `messages` (offer, success, denied) and NPC `dialogue`.
+- `quests.json`: `messages` (offer, success, denied, missingItems) and NPC `dialogue`.
 - `content/boss/*.lua`: `spawn_message`, `death_message` and the `message` of
   skills, summons and phases.
 - `instances.json`: instance and stage names, and Cube/OX questions.
@@ -124,7 +141,7 @@ refinement roll results (`Success`/`Fail`/`Penalty`).
 
 ## Validation
 
-- `internal/lang`: production catalog completeness, 94-byte Portuguese rows,
+- `internal/lang`: production catalog completeness, 95-byte Portuguese rows,
   native names, formatting, fallback, exact and pattern translation, invalid
   files and language codes.
 - `internal/game/messages_test.go`: every key in game source exists in

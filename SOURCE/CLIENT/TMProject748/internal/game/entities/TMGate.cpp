@@ -180,8 +180,7 @@ int TMGate::Render()
         auto pMesh = getMesh(m_nLeftIndex);
         if (!pMesh)
             return 0;
-        const int texture = pMesh->FirstModelTexture();
-        if (texture >= 0 && g_pTextureManager->m_stModelTextureList[texture].cAlpha == 'N')
+        if (pMesh->TextureRow(0) >= 0 && pMesh->TextureAlpha(*g_pTextureManager) == 'N')
         {
             style.overlayTexture = 6;
             style.overlayUsesBaseUv = true;

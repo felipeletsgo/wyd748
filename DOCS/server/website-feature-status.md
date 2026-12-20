@@ -67,8 +67,9 @@ Tier A saves an entry credit with each successful elixir debit. Spend the
 credit when the first wave opens for the character. Keep it for the next
 eligible Tier A entry if the run ends or the character leaves before combat.
 A late payment keeps the credit and cannot admit the character to the closed
-run. Account saves carry the spent state after combat opens. If a process
-stops before that state is saved, the interrupted entry keeps its credit.
+run. The critical writer commits the roster before combat opens.
+A process stop between commit and publication can consume an entry without combat.
+See [persistence limits](critical-persistence-plan.md) for recovery.
 
 The existing OX section adds "Start OX event" (`action=start`) to
 `POST /api/v1/staff/events/ox`, requiring `game.event.ox`. It opens the six
@@ -129,14 +130,32 @@ as if they described the latest release.
 The guild leader manages the mark in the signed-in player panel (`/player`,
 section Guild). `POST /api/player/v1/guild/mark` accepts a ready-to-use 16x12,
 24-bit BMP of 630/632 bytes unchanged, or converts a PNG, JPEG, GIF or BMP up
-to 64 KB. The player API (`-guildmark-dir /var/lib/wyd-go-guildmark`) stores
-`<guild:04>.bmp`; Caddy serves every client request
-`/patch/guildmark/b<group:02><channel:02><guild:04>.bmp` from that file. The
+to 64 KB. The player API stores each file in
+`<guildmark-dir>/<target>/<guild:04>.bmp`. Caddy forwards the legacy
+`/patch/guildmark/b<group:02><channel:02><guild:04>.bmp` path to the API.
+The API resolves the current generation before serving the BMP. The
 client downloads marks off the render thread from
 `https://wyd.forjago.com/patch/guildmark/` from client 7.48.111 onward.
 The client validates the complete BMP response.
 The client creates textures on the render
 thread, shows the mark next to the own character (score update) and other
 characters (CreateMob), and retries a missing mark after five minutes.
-Leadership is resolved from the account's characters in the saved guild
-projection; only the leader (rank 9) may upload or remove.
+
+The panel lists the account's memberships. The selected guild and character
+stay visible when the owner confirms an upload or removal. Both commands
+require the exact opaque `target` returned by `GET /api/player/v1/guild`.
+The receipt includes that target and the guild ID. A mismatch requires a new selection.
+
+The [mark projection](../../SOURCE/SERVER/internal/store/postgres_guild_public.sql)
+reads committed guild rows and matches member names to account ownership.
+Only the current leader can change a mark. A delayed directory export cannot
+authorize a change or publish an older file. New guilds use their persisted
+incarnation. Legacy rows use the full UTC creation instant when available.
+Disable changes for a row with neither identity. Keep unbound legacy BMPs
+offline until the leader uploads the mark again. Directory refresh reclaims
+only retired generation files after a successful current roster read.
+
+Before activation on existing schema v22, [check the mark view and portal role](operations.md#check-guild-mark-access-on-existing-v22-databases).
+Startup checks the new view contract.
+Coordinate the player API, panel and Caddy route. Verify both legacy URL schemes
+and client refresh separately. No change can evict a cached texture immediately.

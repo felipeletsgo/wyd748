@@ -45,6 +45,40 @@ std::string ReadNameColorSource(const char* relative)
 }
 }
 
+int RunManagedGuildDirectoryTests(int& checks)
+{
+    int failures = 0;
+    auto check = [&](bool condition, const char* name) {
+        ++checks;
+        if (!condition) { ++failures; std::printf("FAIL managed guild name: %s\n", name); }
+    };
+    std::istringstream file("0 0 1\t \tQA Armia\r\n0 0 2\t \tSilver Guard\n"
+        "0 0 3\t \tTwin  Flags\n0 0 4\t \tABCDEFGHIJKL\n"
+        "0 0 5\t \tABCDEFGHIJKLM\n0 0 6\t \tBad_Name\n"
+        "0 0 7\t \t Leading\n0 0 8\tLEGACY alias1 alias2\n"
+        "0 0 9\t \t\n0 0 10\t \tTrailing \n");
+    guild_name_748::Directory directory;
+    directory.Load(file);
+    check(directory.Find(0, 1) == "QA Armia", "complete name survives a CRLF row");
+    check(directory.Find(0, 2) == "Silver Guard", "twelve characters fit with a space");
+    check(directory.Find(0, 3) == "Twin  Flags", "internal whitespace is preserved");
+    check(directory.Find(0, 4) == "ABCDEFGHIJKL", "twelve letters fit");
+    check(directory.Find(0, 5).empty() && directory.Find(0, 6).empty(),
+        "invalid length and characters do not create a label");
+    check(directory.Find(0, 7).empty() && directory.Find(0, 9).empty() && directory.Find(0, 10).empty(),
+        "empty and padded names do not create a label");
+    check(directory.Find(0, 8) == "LEGACY", "unmarked rows keep the primary token");
+    const auto field = source_contract::Method(ReadNameColorSource("internal/app/scenes/TMFieldSceneUI.cpp"),
+        "void TMFieldScene::UpdateCompatScoreUI()");
+    const auto selection = source_contract::Method(ReadNameColorSource(
+        "internal/app/scenes/TMSelectCharSceneInput.cpp"),
+        "int TMSelectCharScene::OnMouseEventWhileSelecting(TMHuman*& pOver)");
+    const auto completeLabel = "pGuild->SetText(name.data(), 0)";
+    check(field.find(completeLabel) != std::string::npos, "character panel uses the complete label");
+    check(selection.find(completeLabel) != std::string::npos, "character selection uses the complete label");
+    return failures;
+}
+
 int RunNativeScoreHudTests(int& checks)
 {
     using namespace native_score_hud;
@@ -326,6 +360,7 @@ int RunNativeScoreHudTests(int& checks)
         && selectInput.find("guildNames.Refresh(\"Guilds.txt\")") != std::string::npos
         && selectInput.find("stEffect[1].cEffect == 28") == std::string::npos,
         "selection resolves the packet guild ID rather than a face-effect byte");
+    failures += RunManagedGuildDirectoryTests(checks);
     for (int refinement = 0; refinement <= 15; ++refinement) {
         check(cape_presentation_748::Refinement(refinement) == refinement,
             "cape material preserves every supported refinement tier");

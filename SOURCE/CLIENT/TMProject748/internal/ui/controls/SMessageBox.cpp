@@ -1,4 +1,6 @@
 #include "pch.h"
+#include "../../application/BoundedText.h"
+#include "../../platform/windows/ResourceTextGdi.h"
 // Widget control; split from SControl.h/.cpp. Include "SControl.h" for the whole library.
 #include "EventTranslator.h"
 #include "SGrid.h"
@@ -120,31 +122,42 @@ int SMessageBox::OnControlEvent(DWORD idwControlID, DWORD idwEvent)
 	return 1;
 }
 
+void SMessageBox::SetDetail(char* text)
+{
+    if (!m_detail)
+    {
+        m_detail = new SText(-1, "", 0xFFFFFFFF, 10.0f, 22.0f, 210.0f, 12.0f, -1, 1, 0, 0);
+        AddChild(m_detail);
+    }
+    m_detail->SetText(text, 0);
+}
+
 void SMessageBox::SetMessage(char* istrMessage, unsigned int dwMessageValue, char* istrMessage2)
 {
+	if (m_detail) m_detail->SetText((char*)"", 0);
 	m_dwMessage = dwMessageValue;
 	m_npcTarget = 0;
 
-	if (istrMessage && strlen(istrMessage) > 34 && !istrMessage2)
-	{
-		LPSTR pPrev = CharPrev(istrMessage, &istrMessage[34]);
-		int nLen = pPrev - istrMessage;
-
-		char szMessage[128]{};
-		strncpy(szMessage, istrMessage, nLen);
-
-		m_pMessage->SetText(szMessage, 0);
-		m_pMessage2->SetText(&istrMessage[nLen], 0);
-	}
+	char text[256]{};
+	bounded_text::Prepare(text, istrMessage, sizeof(text) - 1, false);
+	char second[256]{};
+	const int width = static_cast<int>(210.0f * RenderDevice::m_fUIScaleX);
+	if (istrMessage2)
+		bounded_text::Prepare(second, istrMessage2, sizeof(second) - 1, false);
 	else
 	{
-		m_pMessage->SetText(istrMessage, 0);
-		m_pMessage2->SetText(istrMessage2, 0);
+		const int length = static_cast<int>(strlen(text));
+		const int end = resource_text::PromptBreak(g_pDevice ? g_pDevice->m_hDC : nullptr, text, length, width);
+		bounded_text::Copy(second, text + end, length - end);
+		text[end] = 0;
 	}
+	m_pMessage->SetText(text, 0);
+	m_pMessage2->SetText(second, 0);
 }
 
 void SMessageBox::SetMessage(unsigned int dwMessageValue)
 {
+	if (m_detail) m_detail->SetText((char*)"", 0);
 	m_dwMessage = dwMessageValue;
 	m_npcTarget = 0;
 }

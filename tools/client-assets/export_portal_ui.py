@@ -11,9 +11,11 @@ SOURCE/SERVER/web/portal/public/ui/:
 * title.png  - the ornamented title plate under the login box, for a CSS 9-slice;
 * logo.png   - the "WYD II FC" login logo (logo1.wyt + logo2.wyt).
 
-Run from the repository root:  python -I tools/client-assets/export_portal_ui.py
+Run from the repository root:  python -B -I tools/client-assets/export_portal_ui.py
 """
+import shutil
 import struct
+import tempfile
 import zlib
 from pathlib import Path
 
@@ -22,17 +24,28 @@ UI = ROOT / "SOURCE/CLIENT" / "client748" / "UI"
 OUT = ROOT / "SOURCE/SERVER" / "web" / "portal" / "public" / "ui"
 
 
+# Each rectangle uses exclusive right and bottom coordinates.
+CROPS = {
+    "panel.png": (("ServerList2.wyt", 144, 0, 256, 256),),
+    "button.png": (("loginbox2.wyt", 22, 86, 93, 106),),
+    "field.png": (("loginbox2.wyt", 80, 33, 186, 49),),
+    "title.png": (("loginbox2.wyt", 1, 176, 242, 200),),
+    "logo.png": (("logo1.wyt", 2, 42, 256, 206), ("logo2.wyt", 0, 42, 251, 206)),
+}
+
+
 def read_wyt(path: Path):
     data = path.read_bytes()
-    if data[:4] != b"WT10":
-        raise SystemExit(f"{path.name} is not a WT10 texture")
-    tga = data[4:]
-    id_length, image_type = tga[0], tga[2]
-    width, height, bpp, descriptor = struct.unpack_from("<HHBB", tga, 12)
-    if image_type != 2 or bpp not in (24, 32):
-        raise SystemExit(f"{path.name}: unsupported TGA type {image_type}/{bpp} bpp")
-    pixels = tga[18 + id_length:]
+    if len(data) < 22 or data[:4] != b"WT10":
+        raise ValueError(f"{path.name} needs a complete WT10 header")
+    id_length, palette, image_type = data[4:7]
+    width, height, bpp, descriptor = struct.unpack_from("<HHBB", data, 16)
+    if palette or image_type != 2 or bpp not in (24, 32) or descriptor & 0xD0:
+        raise ValueError(f"{path.name} has an unsupported TGA layout")
     step = bpp // 8
+    pixels = memoryview(data)[22 + id_length:]
+    if not width or not height or len(pixels) < width * height * step:
+        raise ValueError(f"{path.name} lacks complete pixel data for {width}x{height}")
     image = []
     for y in range(height):
         source = y if descriptor & 0x20 else height - 1 - y
@@ -45,41 +58,102 @@ def read_wyt(path: Path):
     return image
 
 
-def crop(image, x0, y0, x1, y1):
-    return [row[x0:x1] for row in image[y0:y1]]
+def render(sheets, rectangles):
+    height = len(sheets[rectangles[0][0]])
+    rows = []
+    for name, left, top, right, bottom in rectangles:
+        sheet = sheets[name]
+        if len(sheet) != height:
+            raise ValueError("Logo sheets must have the same height")
+        if right > len(sheet[0]) or bottom > height:
+            raise ValueError(f"{name} cannot supply the rectangle ending at {right},{bottom}")
+        part = [row[left:right] for row in sheet[top:bottom]]
+        if not rows:
+            rows = part
+        else:
+            for row, extra in zip(rows, part, strict=True):
+                row.extend(extra)
+    return rows
 
 
-def write_png(path: Path, image):
-    height, width = len(image), len(image[0])
+def write_png(path: Path, image, width: int, height: int):
+    if len(image) != height or any(len(row) != width for row in image):
+        raise ValueError(f"{path.name} must be {width}x{height}")
     raw = b"".join(b"\0" + bytes(c for px in row for c in px) for row in image)
 
     def chunk(kind, payload):
         return (struct.pack(">I", len(payload)) + kind + payload +
                 struct.pack(">I", zlib.crc32(kind + payload) & 0xFFFFFFFF))
 
-    path.write_bytes(b"\x89PNG\r\n\x1a\n" +
-                     chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)) +
-                     chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
+    encoded = (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0))
+        + chunk(b"IDAT", zlib.compress(raw, 9))
+        + chunk(b"IEND", b"")
+    )
+    path.write_bytes(encoded)
+    if path.read_bytes() != encoded:
+        raise OSError(f"Could not verify {path.name}")
+
+
+def install_set(stage: Path, output: Path):
+    # Preserve unrelated files and keep a recovery copy until all moves succeed.
+    output.mkdir(parents=True, exist_ok=True)
+    backup = Path(tempfile.mkdtemp(prefix="previous-", dir=stage.parent))
+    installed = []
+    keep_backup = False
+    try:
+        for name in CROPS:
+            current = output / name
+            if current.is_symlink():
+                raise ValueError(f"Expected a regular file at {current}")
+            if current.exists():
+                shutil.copy2(current, backup / name)
+        for name in CROPS:
+            (stage / name).replace(output / name)
+            installed.append(name)
+    except BaseException as cause:
+        failures = []
+        for name in reversed(installed):
+            try:
+                previous = backup / name
+                if previous.exists():
+                    previous.replace(output / name)
+                else:
+                    (output / name).unlink(missing_ok=True)
+            except OSError as error:
+                failures.append(str(error))
+        if failures:
+            keep_backup = True
+            raise OSError(f"Restore remaining files from {backup}. {failures}") from cause
+        raise
+    finally:
+        if not keep_backup:
+            shutil.rmtree(backup)
+
+
+def export(ui: Path, output: Path, work: Path):
+    sheets = {}
+    for rectangles in CROPS.values():
+        for name, *_ in rectangles:
+            if name not in sheets:
+                sheets[name] = read_wyt(ui / name)
+    work.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="stage-", dir=work) as folder:
+        stage = Path(folder)
+        for name, rectangles in CROPS.items():
+            width = sum(right - left for _, left, _, right, _ in rectangles)
+            height = rectangles[0][4] - rectangles[0][2]
+            write_png(stage / name, render(sheets, rectangles), width, height)
+        install_set(stage, output)
 
 
 def main():
-    OUT.mkdir(parents=True, exist_ok=True)
-    for stale in ("panel.png", "button.png", "field.png", "title.png", "logo.png"):
-        (OUT / stale).unlink(missing_ok=True)
-
-    # The right-hand channel window of the server list is an empty 112x256
-    # stone panel with the ornamented NewUI corners.
-    write_png(OUT / "panel.png", crop(read_wyt(UI / "ServerList2.wyt"), 144, 0, 256, 256))
-
-    login = read_wyt(UI / "loginbox2.wyt")
-    write_png(OUT / "button.png", crop(login, 22, 86, 93, 106))   # Login/Close button
-    write_png(OUT / "field.png", crop(login, 80, 33, 186, 49))    # Account field
-    write_png(OUT / "title.png", crop(login, 1, 176, 242, 200))   # wide title plate
-
-    left, right = read_wyt(UI / "logo1.wyt"), read_wyt(UI / "logo2.wyt")
-    logo = [l + r for l, r in zip(left, right)]
-    write_png(OUT / "logo.png", crop(logo, 2, 42, 256 + 251, 206))
-    for name in ("panel.png", "button.png", "field.png", "title.png", "logo.png"):
+    try:
+        export(UI, OUT, ROOT / "build/temporary/portal-ui")
+    except (OSError, ValueError) as error:
+        raise SystemExit(f"Portal UI export failed. {error}") from error
+    for name in CROPS:
         print(OUT / name)
 
 

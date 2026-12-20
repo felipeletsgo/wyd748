@@ -16,8 +16,17 @@ spec.loader.exec_module(audit)
 class AuditParserTests(unittest.TestCase):
     def test_artifacts_are_not_counted_as_product(self):
         self.assertEqual(audit.domain('build/fixture/data/base/123'), 'local-build-or-database-artifact')
-        self.assertEqual(audit.domain('tmproject/client748/mesh/a.msh'), 'client-runtime-assets')
-        self.assertEqual(audit.domain('wydgo748/data/npcs/a.json'), 'server-data')
+        self.assertEqual(audit.domain('SOURCE/CLIENT/client748/mesh/a.msh'), 'client-runtime-assets')
+        self.assertEqual(audit.domain('SOURCE/SERVER/data/npcs/a.json'), 'server-data')
+
+    def test_deleted_product_paths_and_empty_required_roots(self):
+        for prefix, expected in [('SOURCE/CLIENT/','client-source-and-build'),
+                                 ('SOURCE/CLIENT/client748/','client-runtime-assets'),
+                                 ('SOURCE/SERVER/','server-source-and-tests'),
+                                 ('SOURCE/SERVER/data/','server-data')]:
+            self.assertEqual(audit.domain(prefix + 'removed.file'), expected)
+        with self.assertRaises(FileNotFoundError):
+            audit.worktree.files('SOURCE/SERVER/absent-required-input')
 
     def test_runtime_paths_cannot_escape(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -66,16 +75,19 @@ class ChangedRepositoryTests(unittest.TestCase):
                 with self.subTest(project=relative, reference=value):
                     self.assertNotIn((kind, value.lower()), seen)
                     seen.add((kind, value.lower()))
-                    self.assertTrue((project.parent / value).is_file(), 'project references an absent file')
+                    if '*' in value or '?' in value:
+                        self.assertTrue(any(p.is_file() for p in project.parent.glob(value)), 'empty project wildcard')
+                    else:
+                        self.assertTrue((project.parent / value).is_file(), 'project references an absent file')
 
     def test_new_client_translation_units_are_registered(self):
-        root = audit.ROOT / 'tmproject/TMProject748'
-        projects = [root / 'TMProject748.vcxproj', root / 'tests/ArchitectureTests.vcxproj']
+        root = audit.ROOT / audit.worktree.PROJECT
+        projects = [*root.glob('*.vcxproj'), *(root / 'tests').glob('*.vcxproj')]
         registered = {str((project.parent / value).resolve()).lower()
                       for project in projects for kind, value in audit.project_references(project)
                       if kind == 'ClCompile'}
         for relative in audit.changed_paths():
-            if relative.startswith('tmproject/TMProject748/internal/') and relative.endswith('.cpp'):
+            if relative.startswith('SOURCE/CLIENT/TMProject748/internal/') and relative.endswith('.cpp'):
                 path = audit.ROOT / relative
                 if path.is_file():
                     with self.subTest(path=relative):
@@ -90,10 +102,11 @@ class ChangedRepositoryTests(unittest.TestCase):
                     with self.subTest(path=relative):
                         json.loads(path.read_text(encoding='utf-8-sig'))
                         count += 1
-        self.assertGreater(count, 0)
+        if not count:
+            self.skipTest('No changed files of this type')
 
     def test_packaged_music_and_sound_references_exist(self):
-        runtime = audit.ROOT / 'tmproject/client748'
+        runtime = audit.ROOT / audit.worktree.RUNTIME
         sounds = audit.sound_rows(runtime / 'sound/soundlist.txt')
         self.assertGreater(len(sounds), 300)
         for _, value, _ in sounds:
@@ -106,7 +119,7 @@ class ChangedRepositoryTests(unittest.TestCase):
     def test_changed_wave_files_have_complete_riff_envelopes(self):
         count = 0
         for relative in audit.changed_paths():
-            if not relative.startswith('tmproject/client748/') or not relative.lower().endswith('.wav'):
+            if not relative.startswith('SOURCE/CLIENT/client748/') or not relative.lower().endswith('.wav'):
                 continue
             path = audit.ROOT / relative
             if not path.is_file():
@@ -118,7 +131,8 @@ class ChangedRepositoryTests(unittest.TestCase):
                 self.assertEqual(header[8:12], b'WAVE')
                 self.assertLessEqual(int.from_bytes(header[4:8], 'little') + 8, path.stat().st_size)
                 count += 1
-        self.assertGreater(count, 0)
+        if not count:
+            self.skipTest('No changed files of this type')
 
 
 if __name__ == '__main__':

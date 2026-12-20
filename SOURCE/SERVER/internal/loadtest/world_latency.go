@@ -12,7 +12,11 @@ import (
 	"wydgo/internal/control"
 )
 
-const worldSampleInterval = time.Second
+const (
+	worldSampleInterval = time.Second
+	worldMaxSampleGap   = 2 * worldSampleInterval
+	worldSampleMaxBytes = 1 << 20
+)
 
 const (
 	phaseRamp           = "rampUp"
@@ -125,19 +129,34 @@ func readWorldSample(ctx context.Context, client *http.Client, url string) (samp
 		sample.err = fmt.Errorf("debug/vars returned HTTP %d", resp.StatusCode)
 		return
 	}
-	var state struct {
-		Players *int                        `json:"world_active_players"`
-		Latency control.WorldCommandLatency `json:"world_command_latency_v2"`
-	}
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&state); err != nil {
+	players, latency, err := decodeWorldSample(resp.Body)
+	if err != nil {
 		sample.err = err
-	} else if state.Players == nil || state.Latency.Epoch == 0 || len(state.Latency.Channels) == 0 ||
-		state.Latency.BucketUpperMicros != control.CommandLatencyBucketMicros {
-		sample.err = fmt.Errorf("debug/vars is missing compatible World command latency metrics")
-	} else {
-		sample.players, sample.latency = *state.Players, state.Latency
+		return
 	}
+	sample.players, sample.latency = players, latency
 	return
+}
+
+func decodeWorldSample(r io.Reader) (int, control.WorldCommandLatency, error) {
+	data, err := io.ReadAll(io.LimitReader(r, worldSampleMaxBytes+1))
+	if err != nil {
+		return 0, control.WorldCommandLatency{}, err
+	}
+	if len(data) > worldSampleMaxBytes {
+		return 0, control.WorldCommandLatency{}, fmt.Errorf("debug/vars exceeds %d bytes", worldSampleMaxBytes)
+	}
+	var state struct {
+		Players *int                         `json:"world_active_players"`
+		Latency *control.WorldCommandLatency `json:"world_command_latency_v2"`
+	}
+	if err := json.Unmarshal(data, &state); err != nil {
+		return 0, control.WorldCommandLatency{}, err
+	}
+	if state.Players == nil || *state.Players < 0 || state.Latency == nil {
+		return 0, control.WorldCommandLatency{}, fmt.Errorf("debug/vars is missing compatible World command latency metrics")
+	}
+	return *state.Players, *state.Latency, nil
 }
 
 func summarizeWorldLatency(samples []worldSample, timeline RunTimeline, target int) WorldLatencyReport {
@@ -157,11 +176,11 @@ func summarizeWorldLatency(samples []worldSample, timeline RunTimeline, target i
 			sample.err != nil || sample.players != target {
 			break
 		}
-		if stable >= 0 && sample.latency.Epoch != samples[stable].latency.Epoch {
+		if stable >= 0 && !samplesContinuous(sample, samples[stable]) {
 			break
 		}
 		if stable >= 0 {
-			at := samples[i+1].at
+			at := samples[stable].at
 			out.StableAt = &at
 		}
 		stable = i
@@ -176,7 +195,12 @@ func summarizeWorldLatency(samples []worldSample, timeline RunTimeline, target i
 		}
 		before := samples[i-1]
 		phase := latencyPhase(before, sample, timeline, out.StableAt)
-		if phase == "" || !addLatencyInterval(out.Phases, phase, before, sample) || phase == phaseLaunchBoundary {
+		if phase == "" {
+			out.Unclassified++
+			continue
+		}
+		appendLatencyInterval(out.Phases, phase, before, sample)
+		if phase == phaseLaunchBoundary {
 			out.Unclassified++
 		}
 	}
@@ -193,10 +217,39 @@ func summarizeWorldLatency(samples []worldSample, timeline RunTimeline, target i
 	return out
 }
 
+func samplesContinuous(before, after worldSample) bool {
+	if before.err != nil || after.err != nil {
+		return false
+	}
+	gap := after.at.Sub(before.at)
+	if gap <= 0 || gap >= worldMaxSampleGap {
+		return false
+	}
+	if !before.from.IsZero() && !after.from.IsZero() {
+		fromGap := after.from.Sub(before.from)
+		if fromGap <= 0 || fromGap >= worldMaxSampleGap {
+			return false
+		}
+	}
+	if before.latency.Epoch != after.latency.Epoch {
+		return false
+	}
+	if len(before.latency.Channels) == 0 || len(before.latency.Channels) != len(after.latency.Channels) {
+		return false
+	}
+	for id, current := range after.latency.Channels {
+		previous, ok := before.latency.Channels[id]
+		if !ok || !latencyMonotonic(previous.QueueAge, current.QueueAge) ||
+			!latencyMonotonic(previous.Handler, current.Handler) {
+			return false
+		}
+	}
+	return true
+}
+
 func latencyPhase(before, after worldSample, timeline RunTimeline, stableAt *time.Time) string {
-	if before.err != nil || after.err != nil || before.from.Before(timeline.StartedAt) ||
-		after.at.After(timeline.StoppedAt) || !after.at.After(before.at) ||
-		before.latency.Epoch != after.latency.Epoch {
+	if !samplesContinuous(before, after) || before.from.Before(timeline.StartedAt) ||
+		after.at.After(timeline.StoppedAt) {
 		return ""
 	}
 	if timeline.AllBotsStartedAt == nil || !after.at.After(*timeline.AllBotsStartedAt) {
@@ -217,16 +270,14 @@ func latencyPhase(before, after worldSample, timeline RunTimeline, stableAt *tim
 }
 
 func addLatencyInterval(phases map[string]*WorldLatencyPhase, name string, before, after worldSample) bool {
-	if len(before.latency.Channels) != len(after.latency.Channels) {
+	if !samplesContinuous(before, after) {
 		return false
 	}
-	for id, current := range after.latency.Channels {
-		previous, ok := before.latency.Channels[id]
-		if !ok || !latencyMonotonic(previous.QueueAge, current.QueueAge) ||
-			!latencyMonotonic(previous.Handler, current.Handler) {
-			return false
-		}
-	}
+	appendLatencyInterval(phases, name, before, after)
+	return true
+}
+
+func appendLatencyInterval(phases map[string]*WorldLatencyPhase, name string, before, after worldSample) {
 	phase := phases[name]
 	if phase == nil {
 		phase = &WorldLatencyPhase{FirstAt: before.at, Channels: make(map[string]*ChannelLatencyPhase)}
@@ -247,10 +298,12 @@ func addLatencyInterval(phases map[string]*WorldLatencyPhase, name string, befor
 		phase.QueueAge.add(previous.QueueAge, current.QueueAge)
 		phase.Handler.add(previous.Handler, current.Handler)
 	}
-	return true
 }
 
 func latencyMonotonic(previous, current control.CommandLatencyReading) bool {
+	if previous.Validate() != nil || current.Validate() != nil {
+		return false
+	}
 	for i, count := range current.Buckets {
 		if count < previous.Buckets[i] {
 			return false
@@ -278,17 +331,18 @@ func (d *LatencyDistribution) add(previous, current control.CommandLatencyReadin
 }
 
 func (d *LatencyDistribution) quantiles() {
-	if d.Count == 0 {
+	if d.Count <= 0 || d.MaxUpperMicros == nil {
 		return
 	}
 	bound := func(percent int64) *int64 {
-		rank := (d.Count*percent + 99) / 100
+		rank := (d.Count/100)*percent + ((d.Count%100)*percent+99)/100
 		for i, count := range d.Buckets {
 			rank -= count
 			if rank <= 0 {
 				upper := control.CommandLatencyBucketMicros[i]
 				if upper == 0 {
-					return d.MaxUpperMicros
+					maxUpper := *d.MaxUpperMicros
+					return &maxUpper
 				}
 				upper = min(upper, *d.MaxUpperMicros)
 				return &upper

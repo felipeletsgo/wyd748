@@ -113,6 +113,10 @@ state. Ownership is still retained until serialized instance detachment and
 trade cleanup are acknowledged. Adapter errors, shared outcomes and replaced
 ownership keep the existing containment.
 
+If reservation cleanup panics after a known outcome, retain the account fence.
+Record the terminal outcome for staff and stop automatic checks of that transaction.
+Keep healthy accounts available. The server log records the operation ID and cleanup error.
+
 Evidence: `critical_persistence_recovery_test.go` (disconnected, open, panic,
 partial-apply and selection continuations; retained instance ownership;
 changed session/account/lifecycle/character/disconnect ownership is never
@@ -195,6 +199,134 @@ login, expiry reproduction in gameplay and broader recovery acceptance remain
 pending. No maintenance bypass, credential change, firewall workaround or
 production database rewrite occurred.
 The unknown-outcome recovery gaps above remain open.
+
+## Economy admission and settlement
+
+2026-12-14 local changes. See the [audit register](../bug-register.md#economy-review-december-2026)
+for evidence and open checks.
+
+- Before a Gamble draw, verify space for every reachable payout. A smaller
+  prize can require more bars at a denomination boundary. Require
+  `jackpot + 300 × bet <= MaxInt32` with 64-bit arithmetic. Report the maximum
+  legal stake in steps of 1,000. Refusal preserves the draw, trade and balances.
+- Jeffi plans all eligible groups in the first 60 slots. Release consumed
+  slots before placing outputs and remainders. Preserve existing target UIDs.
+  Check quantities and final capacity before charging one fee.
+- Ehre debits ten Lac powders from one unambiguous amount pair. Preserve
+  the UID and metadata of every remainder, including a single unit.
+- While a king, kingdom broker, Jeffi or Shaman write holds the account,
+  discard further clicks on that NPC. Keep other NPC requests in order.
+  A certified refusal permits a fresh click after settlement.
+- At a king, process a complete advanced Ideal Stone recipe before Arch
+  creation or kingdom selection. Submit only the selected operation.
+- Install the character's Cythera milestone with the equipment and experience
+  after the write succeeds.
+- Before sealing, retain only the face and cape. Require zero gold and no
+  carried items except the consumed seal. Wait for outstanding Tower medals
+  and Hell Gate rewards for the source UID across co-hosted channels.
+  Include winning Tower cutoff participants until the round settles.
+  Read live medals for the active channel and saved medals for other channels in the shared registry.
+  Block trade and extraction of older
+  capsules with assets at risk until support verifies ownership and recovery.
+  Require a single matching seal in accessible inventory or Cargo before extraction.
+- Plan attribute recovery before payment. Require at least one recoverable
+  point. Prefer the premium item. For sapphire fees, use whole packs of ten
+  up to the fee and exact loose units for the remainder.
+- Check paid credits against each counter limit before closing a trade.
+  Allow partial Fame only when the Warrior's Seal grants an Elite cape.
+  Prepare the cape once before consumption. Keep the item and trade on refusal.
+  Close the trade only after the paid counter write succeeds.
+  Report the actual Fame increase after successful settlement.
+- Merge live item effects into a detached destination form. Use the last
+  slot only when necessary. Preserve Soul Limit and reject a partial merge
+  before consuming a Mysterious Stone.
+- Refresh linked Arch levels from a Mortal on the same account in the
+  persistence snapshot and after acknowledgement. Preserve the last level
+  if the source disappears. Refresh again before character selection.
+  Compare source UIDs without case differences and keep the canonical Mortal UID.
+  Clear capsule links and preserve detached levels. Persist origin-only repairs during JSON startup.
+  PostgreSQL reconciles payload and character rows on the next committed account write.
+  For dormant accounts, build the offline repair command from SOURCE/SERVER with
+  `go build -o ../../build/repair-origins.exe ./cmd/repair-origins`.
+  Select the database explicitly through `WYD_REPAIR_DATABASE_URL`. Never put credentials in command arguments.
+  Preview up to 64 named accounts with `../../build/repair-origins.exe -accounts alice,bob`.
+  Review the database, account list and change count. Keep the digest with the maintenance record.
+  The digest binds the connection endpoint, database, schema and reviewed account rows.
+  Generate a new preview after changing the connection target or upgrading the command.
+  Use an authorized offline maintenance window and a verified backup before applying changes.
+  Stop writers normally. Resolve registered processes and leases through the owning lifecycle.
+  Append `-apply DIGEST` to the preview command only for the reviewed batch.
+  The transaction rejects registered processes, leases, lock contention, inconsistent identities and changed input.
+  It checks the approval before updating character links or account payloads.
+  After a lost acknowledgement, preview the batch again before deciding whether to retry.
+  Confirm zero remaining changes. Keep capsule ownership recovery separate.
+- At progression synchronization, limit outstanding debt to ten percent
+  of the current level interval. Locked combatants can pay debt and advance
+  eligible hatchlings. Count only EXP recipients for the group bonus.
+- After settlement, send one final `UpdateEtc` per reward participant or
+  killer credited with gold. Send changed circlet and Sefirot slots to
+  their owners. Refresh visible equipment after an event milestone.
+
+## Batch 3 local contract
+
+See the [batch 3 disposition](../bug-register.md#batch-3-local-review) for evidence from December 15, 2026.
+
+- A channel-scoped writer rejects character retirement when another channel retains a frozen or deferred Hell Gate claim.
+  Compare compact and hyphenated UIDs consistently. Lock existing claim owners before scoped instance writes.
+- Store a pending marker with each Colosseum A debit. Keep atomic groups up to the critical writer limit on supported stores.
+  Above the limit, reserve each account separately. Wait for all required acknowledgements before combat.
+  Keep unknown outcomes quarantined. Restore unused credits before login publication or after cancellation.
+  Commit the roster with its run markers intact. Acknowledge the atomic decision by the first wave boundary.
+  Open the gate on the scheduled first wave tick. Cancel entry if readiness or that tick is missed.
+  Only roster decision and cleanup writes may exceed 64 accounts. Bound both to the channel player slots.
+  Clear markers after opening. Batch present participants and retry individual cleanup after certified rejection.
+  If the process stops before opening, restore each pending credit once before admission.
+  The gate and wave can appear before payment completes. Defer player input, combat and shared kill rewards until debit acknowledgement.
+  Keep this restriction across capacity delays and certified rejection. Allow the settlement writer to retry while the event is disabled.
+  After a process stop, restore an outstanding marker only if the payment did not commit.
+  A committed payment survives a lost callback. This does not guarantee a player saw the opening before interruption.
+  Recovery still requires a verified outcome for an uncertain write.
+- Order deferred decisions across both trade sessions. Discard only the closed trade's decisions.
+  At quarantine, close a matching outside trade once. Keep both sides of an uncertain exchange reserved.
+  Trade v1 uses 0xE71 (172 bytes) and 0xE72 (772 bytes). Bind confirmations to the peer offer revision.
+  Bind each client panel to the confirmed session and peer. Compare numeric gold before clearing approvals.
+  Allow zero for trade offers. Limit Cargo transfers to positive funds that fit the destination.
+  Use server-owned seller previews for the 15 peer slots. Clear previews on closure.
+- Send Kibita and [master quotes](../wire-opcode-catalog.md#master-quotes-v1) on 0xE76 (48 bytes). Consume a matching 0xE77 (36 bytes) once.
+  Recheck the NPC, character, price, equipment, inventory and eligibility within 30 seconds.
+- Send the merchant role and tax on 0xE78 (20 bytes). Recompute the sale on the server.
+- Scope visit termination and owner stop to [shop control v1](../wire-opcode-catalog.md#ghost-shop-control-v1).
+  Defer owner stop through the seller write fence. Acknowledge removal after settlement.
+- Freeze the shop honor cutoff on close. Retry rejected writes without adding new intervals.
+- Set resale to zero for the 131 product IDs in NPC packs, including test shops.
+  The earlier count of 82 omitted 49 products with catalog quantities.
+  Use the prepared stock after applying defaults to check the exclusion list.
+  Apply the rule to every stack size, including one unit. Keep purchase prices unchanged.
+  For other stackable goods, apply the policy, passive bonus and tax per unit before multiplying by the validated quantity.
+  Use the same scale for the treasury share. Reject a malformed quantity or a balance over the cap.
+  Generate `StackSalePolicy.h` with `WYD_GENERATE_STACK_POLICY=1` and `TestL6SaleUnitTable` after changing stack rules or catalog amounts.
+
+## Batch 2 persistence contract
+
+The [December 15 review](../bug-register.md#persistence-review-december-2026) records local evidence and open acceptance checks.
+
+- Check the installed catalog inside the schema transaction before instance fencing.
+- Retain temporary name claims through indeterminate outcomes. Let PostgreSQL decide cross-account ownership.
+- Retire matching Hell Gate claims with character deletion across channels in the local cluster.
+- Reuse a character state mark only for the matching owner and positive lease session.
+- Compare multi-account character rows and name reservations in both directions inside the serializable transaction.
+  Skip roster writes only on exact equality. Always reconcile items. Run all retirement checks when any roster differs.
+- Keep ledger ownership checks in the batched insert. Use exclusive account retries only after certified retryable rejection.
+- Validate read-only guild dependencies in the write transaction. Advance versions only for mutated rows.
+- Scope Nightmare and Gamble writes to participating rows when the adapter and operation support that scope.
+- Release retained resources once after a verified outcome.
+- Cancel outstanding status reads when shutdown or maintenance stops World from processing their results.
+- Acknowledge Colosseum A credits by the first wave boundary. Cancel unready runs and refund unused credits after confirmed settlement.
+- Keep pending kills and population counts under the Colosseum run that spawned them.
+  Release their tiles and remove them from view when that run ends. Retain their entity IDs until settlement.
+
+Pending cancellation refunds and run identifiers remain process-local. A process exit before refund acknowledgement can lose an unused credit.
+Cross-process Hell Gate retirement and durable refund recovery remain open.
 
 ## Reading the migration history
 
@@ -443,6 +575,8 @@ Ineligible party members and lower-priority reserved fallback commands do not
 block unrelated attacks. These guards are tested with actual tick/creation
 entry points, not a production queue migration. Physical/Iron Spear, offensive
 skills and periodic effects now use the same reward-participant preflight.
+Generic powder and training rewards skip eggs, babies, adults, horses 3980 through 3992 and timed mount definitions.
+Only the incubation handler can charge powder for an equipped egg.
 Mount consumers retain item/character state, clocks and followers until owner
 acknowledgement. The detached CP and egg-hour producers are covered with held,
 completed-but-unacknowledged, rejected and unknown saves. CP retains the
@@ -623,6 +757,10 @@ account. Selection and entry publication wait for each required preparation
 commit. A deadline that passes during a held write requires another preparation
 commit rather than entry with expired equipment. Final identity/slot checks,
 disconnect/shutdown snapshots, no-write entry and actual dispatcher tests exist.
+At publication, resolve the saved private runtime before searching the public spawn.
+Check occupancy within that runtime and keep the landing inside the saved stage.
+If the search fails, clear transient selection and retain committed preparation and pending membership for retry.
+Attach membership and publish presence only after placement and player ID allocation succeed.
 The sidecar read remains on World; this batch migrates preparation writes, not
 all entry I/O. See `critical_persistence_entry.go` and its tests.
 
@@ -638,11 +776,11 @@ acceptable replacement for the taxed operation. Shop tests cover domain and
 admission rejection, held/repeated writes, reserved trade partners, unknown
 outcomes, disconnect/shutdown contents and actual World-loop progress.
 
-Skill-master requests through both BuyItem and ApplyBonus prepare gold, learned
+[Quoted lessons](../wire-opcode-catalog.md#lesson-quotes-v2) through 0x7F47 prepare gold, learned
 skills and shortcut changes privately. They preserve mastery/chain/level and
 advanced-evolution requirements, live identity and runtime score. Failed
-validation must not recalculate the live character. Tests exercise both packet
-paths, ordinary/ultimate learning, selected-character slots, domain/admission
+validation must not recalculate the live character. Historical checks covered both packet paths.
+Current fixtures cover ordinary and ultimate learning, selected-character slots, domain/admission
 rejection, uncertain commit, lifecycle and actual World scheduling.
 
 Native DeleteItem (`0x2E4`, 20 bytes) and SplitItem (`0x2E5`, 24 bytes) now
@@ -804,8 +942,11 @@ acknowledgement for persistence and admission boundaries only. Since W7
 bound identity to remain current; later writes park behind it. Disconnect final saves wait behind an accepted autosave. Unknown
 outcomes retain ownership and enter maintenance, without a stale terminal save.
 
-Keep the existing bucket cadence. Busy/full admission skips that account until
-its next eligible slice; no rejected snapshot is replayed or saved inline.
+Start the autosave rotation when the first slice is due. After that, advance one
+bucket per delivered World tick. A delayed tick advances one bucket and does
+not replay missed work. Flush dirty instance state at the cursor wrap.
+Busy or full admission skips that account until its next eligible slice.
+Do not replay rejected snapshots or save them inline.
 Check the bucket and retry deadline before inspecting reservations. Read
 character UIDs by index during reservation checks and queue admission.
 `critical_persistence_autosave_test.go` covers all four selected-character slots,
@@ -1256,24 +1397,23 @@ forms, while preserving legacy adapters. At that batch's completion, guild and
 sidecar/instance combined forms remained unsupported; the subsequent adapter
 batch below adds those forms without migrating their production callers.
 
-With an injected coordinator, the actual Gamble handler builds private gold,
-silver-bar inventory and jackpot/pool proposals. It performs identity, queue,
-adapter and resumable-instance ownership checks before consuming RNG; the worker
-receives detached state, never the RNG or live actors. Reciprocal trade accounts
-and the shared instance aggregate stay reserved through actor acknowledgement.
-Repeated bets, trade cancellation and dirty aggregate flushes cannot overwrite
-the accepted proposal while it is held or completed but unacknowledged.
+The coordinator checks identity, queue capacity and adapter support before drawing.
+Row adapters reserve the participating accounts and channel globals. They compare
+the saved globals and their dirty version before settlement. A commit clears only
+that version. Independent rooms keep their dirty markers and can continue combat.
+Full adapters validate all resumable owners and reserve the entire aggregate.
+The worker receives detached account and instance data.
 
 Commit installs the prepared economic fields and publishes the existing Gamble
 result/carry/etc packets; trade cancellation occurs only after successful
 settlement. Certified rejection validates full retained owner/peer accounts,
-trade pointers/offers, aggregate contents and generation before releasing fences.
+trade offers and the retained instance scope before releasing reservations.
 It consumes no gold, pays no prize, changes no pools and cancels no trade. Only
 a new intention can retry; closed transports receive no reply and their retained
 disconnects subsequently save the unchanged account/sidecar state. Inventory
 capacity rejection never admits a write or changes live gold/items/pools.
-Unknown or stale outcomes retain reservations and enter maintenance, not replay
-or reconciliation.
+Unknown or stale outcomes retain reservations. Local containment isolates the
+participants and their shared rows. Do not replay the wager.
 
 Retained aggregate comparisons use the captured admission time. Merely crossing
 a hard deadline while the worker is held is not an actor mutation; actual
@@ -1703,3 +1843,11 @@ build dependencies change. Runtime failure gates remain separately recorded.
 S2 is closed only when production saves no longer block normal World processing
 and all lifecycle/transaction requirements above are verified. Neither this
 plan nor green coordinator tests close S2.
+
+### 2026-12-16 - Account snapshot writes
+
+Keep lease checks and forced ledger validation inside the transaction.
+Advance the account version only when the account JSON changes.
+Keep identical progression rows. Touch the account timestamp when a progression row disappears.
+Reconcile characters by UID in one set per account. Resolve Mortal links after all character inserts.
+Reserve distinct names per account. Check existing owners together and reject foreign names or UIDs.

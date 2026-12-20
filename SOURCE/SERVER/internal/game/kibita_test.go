@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"wydgo/internal/model"
+	"wydgo/internal/net"
 	"wydgo/internal/wire"
 )
 
@@ -26,11 +27,27 @@ func kibitaTestWorld(level uint32) (*World, *Player, *Mob, *model.QuestDef) {
 	setItemAmount(&p.Char.Inv[0], 2)
 	p.Char.Inv[1] = model.Item{Index: 5334}
 	setItemAmount(&p.Char.Inv[1], 2)
-	m := &Mob{Def: &model.NPCDef{Name: "Kibita"}}
+	m := &Mob{ID: 1000, Def: &model.NPCDef{Name: "Kibita"}}
 	q := &model.QuestDef{ID: 89, NPC: "Kibita", Repeatable: true}
 	q.Rewards.Citizenship = true
 	w.recalcPlayer(p.Char)
 	return w, p, m, q
+}
+
+// Drive the explicit quote before testing Soul settlement in isolation.
+func (w *World) handleKibitaSoul(s *net.Session, p *Player, m *Mob, q *model.QuestDef) bool {
+	if !w.kibitaDecision(s, p, m, q, nil) {
+		return false
+	}
+	if pending := p.kibitaQuote; pending != nil {
+		pkt, ok := s.DequeuePacketForTest()
+		if !ok || !wire.Decrypt(pkt) || wire.ParseHeader(pkt).Type != wire.OpKibitaQuote {
+			panic("expected Kibita quote")
+		}
+		p.kibitaQuote = nil
+		w.kibitaDecision(s, p, m, q, pending)
+	}
+	return true
 }
 
 func TestKibitaLacWindow(t *testing.T) {
@@ -74,7 +91,7 @@ func TestKibitaSoulRejectsWithoutPayment(t *testing.T) {
 		change    func(*World, *Player, *Mob, *model.QuestDef)
 		delegated bool
 	}{
-		{"citizenship purchase", 370, func(_ *World, p *Player, _ *Mob, _ *model.QuestDef) { p.Char.Citizenship = 0 }, true},
+		{"citizenship purchase", 370, func(_ *World, p *Player, _ *Mob, _ *model.QuestDef) { p.Char.Citizenship = 0 }, false},
 		{"other channel", 370, func(_ *World, p *Player, _ *Mob, _ *model.QuestDef) { p.Char.Citizenship = 2 }, false},
 		{"arch", 370, func(_ *World, p *Player, _ *Mob, _ *model.QuestDef) { p.Char.Evolution = "arch" }, false},
 		{"celestial", 370, func(_ *World, p *Player, _ *Mob, _ *model.QuestDef) { p.Char.Evolution = "celestial" }, false},
@@ -95,7 +112,7 @@ func TestKibitaSoulRejectsWithoutPayment(t *testing.T) {
 			w, p, m, q := kibitaTestWorld(tc.level)
 			tc.change(w, p, m, q)
 			before := cloneCharacterState(p.Char)
-			if got := w.handleKibitaSoul(p.Session, p, m, q); got == tc.delegated {
+			if got := w.kibitaDecision(p.Session, p, m, q, nil); got == tc.delegated {
 				t.Fatal("incorrect routing decision")
 			}
 			if !reflect.DeepEqual(*p.Char, before) || w.store.(*craftStore).saves != 0 {
@@ -243,6 +260,12 @@ func TestKibitaSoulUsesValidatedNPCRoute(t *testing.T) {
 		packet := make([]byte, 20)
 		binary.LittleEndian.PutUint16(packet[12:14], m.ID)
 		w.onUseNPC(p.Session, packet)
+		if specialSkillLearned(p.Char, 102) || (p.kibitaQuote != nil) != allowed {
+			t.Fatal("invalid quote admission")
+		}
+		if pending := p.kibitaQuote; pending != nil {
+			w.onKibitaConfirm(p.Session, final3Frame(wire.KibitaConfirm(p.ID, pending.data.Action, m.ID, pending.data.Token)))
+		}
 		if got := specialSkillLearned(p.Char, 102); got != allowed {
 			t.Fatalf("NPC visibility=%v: Soul learned=%v", allowed, got)
 		}

@@ -77,6 +77,9 @@ func (s *JSONStore) charStateWrite(uid string, state *model.CharState) (func() e
 			return nil
 		}, nil
 	}
+	if !state.ValidFractions() {
+		return nil, fmt.Errorf("store: invalid charstate fraction for %q", uid)
+	}
 	state.Version = model.CharStateVersion
 	b, err := json.MarshalIndent(state, "", "  ")
 	if err != nil {
@@ -147,6 +150,9 @@ func (s *JSONStore) LoadCharState(uid string) (*model.CharState, error) {
 	if state.Version != model.CharStateVersion {
 		return nil, fmt.Errorf("store: charstate %q versao %d; esperado %d",
 			uid, state.Version, model.CharStateVersion)
+	}
+	if !state.ValidFractions() {
+		return nil, fmt.Errorf("store: invalid charstate fraction for %q", uid)
 	}
 	return &state, nil
 }

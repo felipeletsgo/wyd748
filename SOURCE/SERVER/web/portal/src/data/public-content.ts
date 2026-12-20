@@ -2,9 +2,9 @@
 // Do not fill unknown values with estimates or describe planned systems as live.
 export const clientRelease = {
   version: 2,
-  clientVersion: '7.48.205',
-  feedVersion: 48205,
-  publishedAt: '2026-12-12' as string | null,
+  clientVersion: '7.48.207',
+  feedVersion: 48207,
+  publishedAt: '2026-12-20' as string | null,
   launcherVersion: null,
   minimumLauncherVersion: null,
   fullClient: {
@@ -14,15 +14,26 @@ export const clientRelease = {
     sizeBytes: 261362963 as number | null,
     sha256: '331ccfe480143cfa20921c02007ca0dd50ecb54aa3ba16644c1b8ae2370bc94d' as string | null,
   },
-  patch: { url: '/patch/patch-48205.zip' },
+  patch: { url: '/patch/patch-48207.zip' },
   // This is a website receipt, not a replacement for the legacy launcher feed.
   updateFeed: '/patch/update.htm',
 } as const;
 
 // News posts are Markdown files in src/content/news (one per post).
-export { news } from './news';
+import { news } from './news';
+import revisions from './release-index.json';
+import { checkReleases } from './release-index';
+export { news };
 
 export const changelog = [
+  { date: '2026-12-20', category: 'Client and server', title: 'Client 7.48.207 — Beta fixes', entries: [
+    'This beta update fixes inventory, NPC stores, guild marks, and the Windows client. Open WYDLauncher to install the update.',
+    'Esta atualização beta corrige o inventário, as lojas de NPCs, os emblemas de guilda e o cliente Windows. Abra o WYDLauncher para instalar a atualização.',
+  ] },
+  { date: '2026-12-13', category: 'Client and server', title: 'Client 7.48.206 — Equipment and skill costs', entries: [
+    'Check the new equipment prices and mana costs for 28 skills. Walking into view no longer triggers a teleport effect.',
+    'Confira os novos preços de equipamentos e os custos de mana de 28 habilidades. Entrar no campo de visão de outro jogador deixou de causar o efeito de teleporte.',
+  ] },
   { date: '2026-12-12', category: 'Client and server', title: 'Client 7.48.205 — Client settings and Training Camp', entries: [
     'The game restores missing client settings. Carbunkle offers buffs near Kibita. The Orc Chief no longer appears in the Training Camp.',
     'O jogo restaura as configurações ausentes. O Carbunkle oferece buffs perto da Kibita. O Chefe Orc saiu do Campo de Treinamento.',
@@ -34,6 +45,14 @@ export const changelog = [
   { date: '2026-12-11', category: 'Client and server', title: 'Client 7.48.203 — Combat and scene fixes', entries: [
     'The update includes fixes for combat, inventory, and scene changes.',
     'A atualização inclui correções de combate, inventário e trocas de mapa.',
+  ] },
+  { date: '2026-12-03', category: 'Client and server', title: 'Client 7.48.202 — Starter rewards in Cargo', entries: [
+    'New accounts receive three bound items in Cargo. Creating another character does not duplicate the rewards.',
+    'Novas contas recebem três itens vinculados no Guarda-Cargas. Criar outro personagem não duplica os itens.',
+  ] },
+  { date: '2026-12-01', category: 'Client and server', title: 'Client 7.48.201 — First update for 7.48.2', entries: [
+    'Both channels now require the first update after the full installation. Run WYDLauncher.exe before signing in.',
+    'Os dois canais exigem a primeira atualização após a instalação completa. Abra o WYDLauncher.exe antes de entrar.',
   ] },
   { date: '2026-12-01', category: 'Client and server', title: 'Client 7.48.2 — New full installation', entries: [
     'Download and extract the full client to a new folder. Open WYDLauncher.exe to check for updates.',
@@ -306,6 +325,8 @@ export const changelog = [
     'Automated checks passed; real-client confirmation remains pending.',
   ] },
 ] as const;
+
+checkReleases(revisions, changelog, news, clientRelease);
 
 export const roadmap = [
   { state: 'Available', title: 'Accounts and player overview', detail: 'Register, sign in, view your saved characters and manage active website sessions.' },

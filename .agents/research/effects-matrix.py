@@ -28,8 +28,8 @@ worktree = _ilu.module_from_spec(_wt_spec)
 _wt_spec.loader.exec_module(worktree)
 
 ROOT = Path(__file__).resolve().parents[2]
-CORPUS = ROOT / 'tmproject/build/native-research/decompiled'
-CLIENT = ROOT / 'tmproject/TMProject748'
+CORPUS = ROOT / worktree.NATIVE / 'decompiled'
+CLIENT = ROOT / worktree.PROJECT
 MARKER = '<!-- Decisions below are maintained by hand and kept on regeneration. -->'
 
 spec = importlib.util.spec_from_file_location('opcode_matrix', Path(__file__).with_name('opcode-matrix.py'))
@@ -111,11 +111,13 @@ def client_text(dispatch):
         line = source.rfind('\n', 0, start) + 1
         opening = source.index('{', start)
         parts.append(source[line:matching(masked(source), opening, '{', '}') + 1])
+    if not parts:
+        raise ValueError(f"No dispatch methods in {dispatch['client_file']}")
     return '\n'.join(parts)
 
 
 def class_headers(names):
-    files = worktree.relative('tmproject/TMProject748/internal', ('.h',), ROOT)
+    files = worktree.relative(worktree.PROJECT + '/internal', ('.h',), ROOT)
     headers = set()
     for rel in files:
         if rel.endswith('.h'):
@@ -132,7 +134,7 @@ def build():
         native, native_covered = attribute(native_text, dispatch['native_key'], r'operator_new\((0x[0-9a-f]+|\d+)\)')
         client, client_covered = attribute(client_text(dispatch), dispatch['client_key'], r'\bnew\s+(\w+)\s*\(')
         classes = {re.match(r'new\s+(\w+)', label).group(1) for labels in client.values() for label in labels}
-        sizes = opcode_matrix.compiled_sizes(classes, tuple(class_headers(classes)))
+        sizes = opcode_matrix.compiled_sizes(classes, extra_headers=tuple(class_headers(classes)))
         native_of = lambda skill: [int(re.search(r'\((.*)\)', l).group(1), 0) for l in native.get(skill, [])]
         classes_of = lambda skill: [re.match(r'new\s+(\w+)', l).group(1) for l in client.get(skill, [])]
         # Modern classes may have grown (TMEffectBillBoard is 388 bytes, native

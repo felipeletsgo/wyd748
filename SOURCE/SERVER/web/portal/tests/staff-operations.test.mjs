@@ -29,7 +29,7 @@ function fixture(name, defaults = {}) {
   };
   let uuid = 0;
   const context = { exports: {}, Object, Number, Math, JSON, URLSearchParams, Date, Error,
-    document: { getElementById: element, createElement: () => node(), querySelectorAll: () => [] },
+    document: { documentElement: { lang: defaults.locale ?? "en" }, getElementById: element, createElement: () => node(), querySelectorAll: () => [] },
     crypto: { randomUUID: () => `operation-${String(++uuid).padStart(10, '0')}` },
     window: { confirm: message => { confirmations.push(message); return true; }, prompt: message => { prompts.push(message); return 'appeal accepted'; } },
   };
@@ -40,20 +40,26 @@ function fixture(name, defaults = {}) {
   return { controller, element, calls, confirmations, prompts, context, respond: handler => { respond = handler; } };
 }
 
-const sanctionView = (sanctions = []) => ({ version: 1, asOf: '2026-10-21T15:00:00Z', account: 'player', sanctions });
+const sanctionView = (sanctions = []) => ({ version: 1, asOf: '2026-10-21T15:00:00Z', account: 'player', sanctions,
+    active: sanctions.filter(s => s.active),
+    activeBans: sanctions.filter(s => s.active && s.kind === 'ban').length,
+    activeMutes: sanctions.filter(s => s.active && s.kind === 'mute').length });
 
 test('Sanctions submit the selected kind and duration and retry with the same request ID', async () => {
-  const f = fixture('sanctions', { 'sanction-kind': 'ban', 'sanction-duration': '1440', 'sanction-reason': 'Botting in Dungeon' });
+  const f = fixture('sanctions');
   f.respond(async () => sanctionView());
   f.controller.open('Player'); await flush();
   assert.equal(f.calls[0].path, '/staff/accounts/player/sanctions');
   assert.equal(f.element('sanction-submit').disabled, false);
+  f.element('sanction-kind').value = 'ban';
+  f.element('sanction-duration').value = '1440';
+  f.element('sanction-reason').value = 'Botting in Dungeon';
   let fail = true;
   f.respond(async (_path, method, command) => {
     if (method === 'GET') return sanctionView([{ id: 3, account: 'player', kind: 'ban', reason: command?.reason ?? '', actor: 'operator', durationMinutes: 1440,
       createdAt: '2026-10-21T15:00:00Z', expiresAt: '2026-10-22T15:00:00Z', revokedAt: null, revokedBy: '', revokeReason: '', active: true }]);
     if (fail) { fail = false; throw new Error('network'); }
-    return { code: 'ok', replayed: true, live: 'applied', sanction: { id: 3 } };
+    return { code: 'ok', replayed: true, live: 'applied', sanction: { id: 3, account: 'player', kind: 'ban' } };
   });
   f.element('sanction-form').handlers.submit({ preventDefault() {} }); await flush();
   const first = f.calls[1].body;
@@ -63,7 +69,7 @@ test('Sanctions submit the selected kind and duration and retry with the same re
   assert.equal(f.element('sanction-retry').hidden, false);
   f.element('sanction-retry').handlers.click(); await flush(); await flush();
   assert.equal(f.calls[2].body.requestId, first.requestId);
-  assert.match(f.element('sanction-message').textContent, /nothing was applied twice.*Online sessions/);
+  assert.match(f.element('sanction-message').textContent, /no duplicate record created.*online sessions were updated/);
   assert.equal(f.element('sanction-retry').hidden, true);
 });
 
@@ -119,17 +125,17 @@ test('Maintenance schedules and cancels with the authoritative envelope', async 
   await f.controller.refresh();
   assert.equal(f.element('maintenance-schedule').disabled, false);
   assert.equal(f.element('maintenance-cancel').disabled, true);
-  const scheduled = shutdownStatus({ scheduled: true, mode: 'shutdown', at: '2026-10-21T15:15:00Z', secondsRemaining: 900, actor: 'operator', reason: 'Database upgrade' });
+  const scheduled = shutdownStatus({ scheduled: true, revision: '7', mode: 'shutdown', at: '2026-10-21T15:15:00Z', secondsRemaining: 900, actor: 'operator', reason: 'Database upgrade' });
   f.respond(async (_path, _method, command) => ({ operationId: command.operationId, code: 'ok', replayed: false, status: scheduled }));
   f.element('maintenance-form').handlers.submit({ preventDefault() {} }); await flush();
   assert.deepEqual({ ...f.calls[1].body }, { version: 1, operationId: f.calls[1].body.operationId, action: 'schedule', mode: 'shutdown', delaySeconds: 900, reason: 'Database upgrade' });
-  assert.match(f.confirmations[0], /stays OFFLINE/);
+  assert.match(f.confirmations[0], /stay offline until someone starts it again/);
   assert.equal(f.element('maintenance-schedule').disabled, true);
   assert.equal(f.element('maintenance-cancel').disabled, false);
   f.element('maintenance-reason').value = 'Upgrade postponed';
   f.respond(async (_path, _method, command) => ({ operationId: command.operationId, code: 'ok', replayed: false, status: shutdownStatus() }));
   f.element('maintenance-cancel').handlers.click(); await flush();
-  assert.deepEqual({ ...f.calls[2].body }, { version: 1, operationId: f.calls[2].body.operationId, action: 'cancel', mode: '', delaySeconds: 0, reason: 'Upgrade postponed' });
+  assert.deepEqual({ ...f.calls[2].body }, { version: 1, operationId: f.calls[2].body.operationId, action: 'cancel', expectedRevision: '7', mode: '', delaySeconds: 0, reason: 'Upgrade postponed' });
 });
 
 test('Maintenance stays disabled without a process hook', async () => {
@@ -142,11 +148,12 @@ test('Maintenance stays disabled without a process hook', async () => {
 
 test('Maintenance reschedules the pending plan without cancelling it first', async () => {
   const f = fixture('maintenance', { 'maintenance-kind': 'restart', 'maintenance-minutes': '20', 'maintenance-reason': 'Upgrade postponed' });
-  const scheduled = shutdownStatus({ scheduled: true, mode: 'shutdown', at: '2026-10-21T15:15:00Z', secondsRemaining: 900 });
+  const scheduled = shutdownStatus({ scheduled: true, revision: '7', mode: 'shutdown', at: '2026-10-21T15:15:00Z', secondsRemaining: 900 });
   f.respond(async () => scheduled);
   await f.controller.refresh();
   assert.equal(f.element('maintenance-reschedule').disabled, false);
   assert.equal(f.element('maintenance-settings').disabled, false);
+  f.element('maintenance-kind').value = 'restart';
   f.respond(async (_path, _method, command) => ({ operationId: command.operationId, code: 'ok', replayed: false,
     status: { ...scheduled, secondsRemaining: 1200, mode: 'restart' } }));
   f.element('maintenance-reschedule').handlers.click(); await flush();
@@ -154,7 +161,7 @@ test('Maintenance reschedules the pending plan without cancelling it first', asy
   assert.equal(command.action, 'reschedule');
   assert.equal(command.mode, 'restart');
   assert.equal(command.delaySeconds, 1200);
-  assert.match(f.confirmations[0], /Reschedule maintenance/);
+  assert.match(f.confirmations[0], /Reschedule a server restart in 20 min/);
 });
 
 test('Audit history filters, pages by keyset and summarizes details as text', async () => {
@@ -169,4 +176,110 @@ test('Audit history filters, pages by keyset and summarizes details as text', as
   assert.equal(f.calls[1].path, '/staff/audit?limit=50&actor=operator&action=account.sanction&before=90');
   const summary = f.context.exports.auditSummary(entry);
   assert.ok(summary.startsWith('kind=ban · reason=<b>x</b>') && summary.length === 240 && summary.endsWith('…'));
+});
+
+test('L4 player receipts keep uncertain drafts and prevent implicit resubmission', async () => {
+  for (const code of ['unconfirmed', 'timeout', 'mismatch', 'replay']) {
+    const f = fixture('staff-notices', { locale: 'pt-BR', 'player-message-text': 'Review ID' });
+    f.controller.selectPlayer({ uid: 'char-4', name: 'Mage', account: 'Beta', sessionId: 5 }, 'a'.repeat(32));
+    f.respond(async (_path, _method, command) => {
+      if (code === 'timeout') throw new Error('timeout');
+      return { operationId: code === 'mismatch' ? 'other' : command.operationId,
+        code: code === 'unconfirmed' ? code : 'ok', replayed: code === 'replay' };
+    });
+    const submit = () => f.element('player-message-form').handlers.submit({ preventDefault() {} });
+    await submit();
+    assert.equal(f.element('player-message-text').value, 'Review ID');
+    assert.equal(f.element('player-message-submit').disabled, true);
+    assert.ok(f.element('player-message-status').textContent.includes(f.calls[0].body.operationId));
+    await submit();
+    assert.equal(f.calls.length, 1);
+  }
+});
+
+test('L12 time edits follow the displayed revision and reset clears intent', async () => {
+  const f = fixture('maintenance', { 'maintenance-kind': 'restart', 'maintenance-minutes': '17', 'maintenance-reason': 'Move window' });
+  const kind = f.element('maintenance-kind');
+  const first = shutdownStatus({ revision: '1790000000000000001', scheduled: true, mode: 'shutdown', at: '2026-10-21T15:15:00Z', secondsRemaining: 900 });
+  const current = { ...first, revision: '1790000000000000002', mode: 'restart' };
+  f.respond(async () => first);
+  await f.controller.refresh();
+  assert.equal(kind.value, 'shutdown');
+  kind.value = 'restart';
+  await f.controller.refresh();
+  assert.equal(kind.value, 'restart');
+  kind.value = 'shutdown';
+  f.respond(async (_, method, command) => ({ operationId: command.operationId, code: 'stale_plan', status: current }));
+  f.element('maintenance-reschedule').handlers.click();
+  await flush();
+  assert.equal(f.calls.length, 3);
+  assert.equal(f.calls[2].body.expectedRevision, first.revision);
+  assert.equal(f.calls[2].body.mode, 'shutdown');
+  assert.equal(kind.value, 'restart');
+  assert.match(f.element('maintenance-message').textContent, /confirm again/);
+  assert.equal(f.confirmations.length, 1);
+  f.element('maintenance-cancel').handlers.click();
+  await flush();
+  assert.equal(f.calls[3].body.expectedRevision, current.revision);
+  assert.equal(f.confirmations.length, 2);
+  f.controller.reset();
+  for (const id of ['maintenance-kind', 'maintenance-minutes', 'maintenance-reason']) assert.equal(f.element(id).value, '');
+  f.respond(async () => first);
+  await f.controller.refresh();
+  assert.equal(kind.value, 'shutdown');
+  assert.equal(f.calls.length, 5);
+});
+
+test('L12 stale Portuguese cancellation and missing revision fail closed', async () => {
+  const f = fixture('maintenance', { locale: 'pt-BR', 'maintenance-reason': 'Nova janela' });
+  const plan = shutdownStatus({ scheduled: true, mode: 'restart', at: '2026-10-21T15:15:00Z', secondsRemaining: 680 });
+  f.respond(async () => plan);
+  await f.controller.refresh();
+  assert.equal(f.element('maintenance-cancel').disabled, true);
+  f.respond(async () => ({ ...plan, revision: '12' }));
+  await f.controller.refresh();
+  f.respond(async (_, method, cmd) => ({ operationId: cmd.operationId, code: 'stale_plan', status: { ...plan, revision: '13', asOf: plan.at, secondsRemaining: 0 } }));
+  f.element('maintenance-cancel').handlers.click();
+  await flush();
+  assert.match(f.element('maintenance-message').textContent, /agendamento mudou/);
+  assert.equal(f.element('maintenance-reschedule').disabled, true);
+  assert.equal(f.element('maintenance-cancel').disabled, true);
+  assert.equal(f.calls.length, 3);
+});
+
+test('L12 boundary snapshot controls and peer drain remain consistent', async () => {
+  for (const [fraction, editable] of [['000000001', true], ['000000002', false], ['000000003', false]]) {
+    const f = fixture('maintenance', { 'maintenance-reason': 'Waiting on peer', 'maintenance-minutes': '12' });
+    const plan = shutdownStatus({ scheduled: true, revision: '25', mode: 'restart', loginsBlocked: false,
+      at: '2026-10-21T15:15:00.000000002Z', asOf: '2026-10-21T12:15:00.' + fraction + '-03:00', secondsRemaining: editable ? 0 : 10 });
+    f.respond(async () => plan);
+    await f.controller.refresh();
+    assert.match(f.element('maintenance-state').textContent, editable ? /1 s remaining/ : /locked/);
+    for (const id of ['maintenance-settings','maintenance-reschedule','maintenance-cancel','maintenance-reason']) assert.equal(f.element(id).disabled, !editable);
+    if (!editable) {
+      f.element('maintenance-reschedule').handlers.click();
+      f.element('maintenance-form').handlers.submit({ preventDefault() {} });
+      f.element('maintenance-cancel').handlers.click();
+      assert.equal(f.calls.length, 1);
+      assert.equal(f.confirmations.length, 0);
+    }
+  }
+});
+
+test('L12 failed read retires the prior snapshot and recovery retires the error', async () => {
+  const f = fixture('maintenance');
+  f.respond(async () => shutdownStatus({ revision: '444', scheduled: true, mode: 'restart', actor: 'staff', reason: 'Window', at: '2026-10-21T16:00:00Z' }));
+  await f.controller.refresh();
+  assert.match(f.element('maintenance-actor').textContent, /staff/);
+  f.respond(async () => { throw new Error('timeout'); });
+  await f.controller.refresh();
+  for (const id of ['maintenance-mode','maintenance-at','maintenance-asof','maintenance-actor']) assert.equal(f.element(id).textContent, '—');
+  for (const id of ['maintenance-reschedule','maintenance-cancel','maintenance-schedule']) assert.equal(f.element(id).disabled,true);
+  assert.match(f.element('maintenance-message').textContent,/failed/);
+  f.respond(async () => shutdownStatus({revision:'445'}));
+  await f.controller.refresh();
+  assert.equal(f.element('maintenance-message').textContent,'');
+  assert.equal(f.element('maintenance-schedule').disabled,false);
+  assert.equal(f.element('maintenance-actor').textContent,'—');
+  assert.match(f.element('maintenance-asof').textContent,/Snapshot/);
 });

@@ -22,7 +22,7 @@ func TestAutoTradeToggleClosesTheRegisteredShop(t *testing.T) {
 	}
 	drainPackets(seller)
 
-	world.onAutoTrade(seller.Session, nil)
+	world.onShopControl(seller.Session, shopControl(shopStop, shop.ID, shop.serial))
 
 	if seller.GhostShop != nil || world.ghostShops[shop.ID] != nil || store.batchSaves != 0 {
 		t.Fatalf("toggle left shop open or persisted a close: owner=%v registered=%v saves=%d",
@@ -34,8 +34,8 @@ func TestAutoTradeToggleClosesTheRegisteredShop(t *testing.T) {
 			t.Fatal("close toggle sent an invalid encrypted packet")
 		}
 		switch wire.ParseHeader(packet).Type {
-		case wire.OpCloseTrade:
-			closeSeen = true
+		case wire.OpShopControl:
+			closeSeen = packet[13] == shopStopped
 		case wire.OpMessagePanel:
 			noticeSeen = true
 		}

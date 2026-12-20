@@ -9,13 +9,14 @@ last='PostgreSQL did not return the schema state'
 while (( SECONDS < deadline )); do
     remaining=$((deadline - SECONDS))
     if (( remaining > 2 )); then remaining=2; fi
-    if result=$(timeout --kill-after=1s "${remaining}s" runuser -u postgres -- \
+    if result=$(timeout -s KILL "${remaining}s" runuser -u postgres -- \
         psql -X -qAt -p 5433 -d wydgo -v ON_ERROR_STOP=1 2>&1 <<'SQL'
 WITH required(name, kinds) AS (VALUES
     ('accounts', 'rp'),
     ('web_auth_limits', 'rp'),
     ('player_character_progression', 'v'),
-    ('player_public_guilds', 'v')
+    ('player_public_guilds', 'v'),
+    ('player_guild_mark_targets', 'v')
 )
 SELECT coalesce(string_agg('public.' || required.name, ', ' ORDER BY required.name), 'ready')
 FROM required
@@ -23,12 +24,11 @@ LEFT JOIN pg_class relation ON relation.oid = to_regclass('public.' || required.
 WHERE relation.oid IS NULL OR strpos(required.kinds, relation.relkind::text) = 0;
 SQL
     ); then
-        if [ "$result" = ready ]; then exit 0; fi
+        if [[ $result == ready ]]; then exit 0; fi
         last="Missing or invalid relations: $result"
-    elif [ -n "$result" ]; then
-        last="$result"
     else
-        last='PostgreSQL schema probe failed or timed out'
+        code=$?
+        last="PostgreSQL schema probe failed or timed out ($code). ${result:0:300}"
     fi
     if (( SECONDS < deadline )); then sleep 1; fi
 done

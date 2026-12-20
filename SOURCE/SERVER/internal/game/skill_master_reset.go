@@ -9,8 +9,7 @@ import (
 )
 
 const (
-	// Merchant 42 projects type 10 in the legacy score. The 7.48 client opens
-	// native confirmation and sends 0x28B/ClickOk=1 only after "Yes".
+	// Merchant 42 uses a neutral client projection to request a priced offer.
 	abilityResetMasterMerchant = 42
 	abilityResetSapphireCost   = uint32(30)
 	abilityResetPremiumItem    = uint16(3336) // Return Of Ability
@@ -64,7 +63,7 @@ func resetDistributedAttributes(ch *model.Char) (uint32, bool) {
 // handleAbilityResetMasterNPC applies MESTREHAB to the authoritative Score.
 // Return Of Ability takes priority; otherwise the cost is 30 Sapphires
 // supplied individually, in ten-unit packs, or both.
-func (w *World) handleAbilityResetMasterNPC(s *net.Session, p *Player, m *Mob, clickOk int32) bool {
+func (w *World) handleAbilityResetMasterNPC(s *net.Session, p *Player, m *Mob, previous *pendingKibitaQuote) bool {
 	if m == nil || !isAbilityResetMasterNPC(m.Def) {
 		return false
 	}
@@ -74,26 +73,25 @@ func (w *World) handleAbilityResetMasterNPC(s *net.Session, p *Player, m *Mob, c
 	if w.criticalTradeReserved(p) {
 		return true
 	}
-	if clickOk != 1 {
-		s.Send(wire.MessagePanel(w.msg("_WG_Resetting_Attributes_Requires_Sapphires_Or_Return")))
-		return true
-	}
 	if !abilityResetEquipmentEmpty(p.Char) {
 		s.Send(wire.MessagePanel(w.msg("_NN_Cant_with_armor")))
 		return true
 	}
-	if _, ok := naturalStats(p.Char); !ok {
-		s.Send(wire.MessagePanel(w.msg("_WG_Character_Class_Cannot_Reset")))
+	proposal, rejectMsg := w.proposeAbilityReset(p.Char)
+	if rejectMsg != "" {
+		s.Send(wire.MessagePanel(w.msg(rejectMsg)))
 		return true
 	}
-
-	usePremium := countInventoryItem(p.Char, abilityResetPremiumItem) != 0
-	if !usePremium && sapphireCount(p.Char) < abilityResetSapphireCost {
-		s.Send(wire.MessagePanel(w.msg("_WG_Need_Sapphires_Or_Return_Ability")))
+	terms := wire.KibitaQuoteData{Action: wire.KibitaActionReset, BenefitParam: proposal.recovered,
+		ItemIndex: model.SapphireItem, ItemCount: abilityResetSapphireCost}
+	if proposal.usePremium {
+		terms.ItemIndex, terms.ItemCount = abilityResetPremiumItem, 1
+	}
+	if !w.approveKibita(p, m, terms, previous) {
 		return true
 	}
 	if w.criticalWrites != nil {
-		if err := w.queueAbilityReset(p, usePremium); err != nil {
+		if err := w.queueAbilityResetProposal(p, proposal); err != nil {
 			log.Printf("[#%d] attribute reset admission: %v", s.ID, err)
 			s.Send(wire.MessagePanel(w.msg("_WG_Attribute_Reset_Unavailable_Please_Try_Again")))
 		}
@@ -101,24 +99,7 @@ func (w *World) handleAbilityResetMasterNPC(s *net.Session, p *Player, m *Mob, c
 	}
 
 	snapshot := cloneCharacterState(p.Char)
-	consumed := false
-	if usePremium {
-		consumed = consumeInventoryItem(p.Char, abilityResetPremiumItem, 1)
-	} else {
-		consumed = consumeSapphires(p.Char, abilityResetSapphireCost)
-	}
-	if !consumed {
-		*p.Char = snapshot
-		s.Send(wire.MessagePanel(w.msg("_WG_Reset_Material_Could_Not_Consumed")))
-		return true
-	}
-	recovered, ok := resetDistributedAttributes(p.Char)
-	if !ok {
-		*p.Char = snapshot
-		s.Send(wire.MessagePanel(w.msg("_WG_Character_Class_Cannot_Reset")))
-		return true
-	}
-	w.recalcPlayer(p.Char)
+	*p.Char = proposal.char
 	if err := w.saveAccount(p.Account); err != nil {
 		*p.Char = snapshot
 		w.recalcPlayer(p.Char)
@@ -134,41 +115,66 @@ func (w *World) handleAbilityResetMasterNPC(s *net.Session, p *Player, m *Mob, c
 	w.updatePartyMember(p)
 	s.Send(wire.MessagePanel(w.msg("_NN_Stat_Initialized")))
 	log.Printf("[#%d] Skill_Master reset %d point(s) for %q (premium=%t)",
-		s.ID, recovered, p.Char.Name, usePremium)
+		s.ID, proposal.recovered, p.Char.Name, proposal.usePremium)
 	return true
 }
 
-func (w *World) queueAbilityReset(p *Player, usePremium bool) error {
-	if p == nil || p.Account == nil || p.Char == nil || !abilityResetEquipmentEmpty(p.Char) ||
-		!bindCriticalPlayer(p).current(w) {
-		return errCriticalPersistenceIdentity
+type abilityResetProposal struct {
+	char       model.Char
+	recovered  uint32
+	usePremium bool
+}
+
+func (w *World) proposeAbilityReset(src *model.Char) (abilityResetProposal, string) {
+	if src == nil {
+		return abilityResetProposal{}, "_WG_Character_Class_Cannot_Reset"
 	}
-	if w.criticalTradeReserved(p) {
-		return errCriticalPersistenceBusy
+	ch := cloneCharacterState(src)
+	recovered, ok := resetDistributedAttributes(&ch)
+	if !ok {
+		return abilityResetProposal{}, "_WG_Character_Class_Cannot_Reset"
 	}
-	proposed := accountStateSnapshot(p.Account)
-	ch := &proposed.Chars[p.CharSlot]
-	if usePremium != (countInventoryItem(ch, abilityResetPremiumItem) != 0) {
-		return errCriticalPersistenceIdentity
+	if recovered == 0 {
+		return abilityResetProposal{}, "_WG_No_Distributed_Points"
+	}
+	usePremium := countInventoryItem(&ch, abilityResetPremiumItem) != 0
+	if !usePremium && !canPaySapphires(&ch, abilityResetSapphireCost) {
+		return abilityResetProposal{}, "_WG_Need_Sapphires_Or_Return_Ability"
 	}
 	consumed := false
 	if usePremium {
-		consumed = consumeInventoryItem(ch, abilityResetPremiumItem, 1)
+		consumed = consumeInventoryItem(&ch, abilityResetPremiumItem, 1)
 	} else {
-		consumed = consumeSapphires(ch, abilityResetSapphireCost)
+		consumed = consumeSapphires(&ch, abilityResetSapphireCost)
 	}
 	if !consumed {
+		return abilityResetProposal{}, "_WG_Reset_Material_Could_Not_Consumed"
+	}
+	w.recalcPlayer(&ch)
+	return abilityResetProposal{
+		char:       ch,
+		recovered:  recovered,
+		usePremium: usePremium,
+	}, ""
+}
+
+func (w *World) queueAbilityResetProposal(p *Player, proposal abilityResetProposal) error {
+	if p == nil || p.Account == nil || p.Char == nil || !abilityResetEquipmentEmpty(p.Char) ||
+		!bindCriticalPlayer(p).current(w) || proposal.recovered == 0 || proposal.char.Score == nil {
 		return errCriticalPersistenceIdentity
 	}
-	recovered, ok := resetDistributedAttributes(ch)
-	if !ok {
-		return errCriticalPersistenceIdentity
+	if conflict := w.criticalTradeConflict(p); conflict != noConflict {
+		return conflict.busy()
 	}
-	w.recalcPlayer(ch)
+	proposed := accountStateSnapshot(p.Account)
+	proposed.Chars[p.CharSlot] = proposal.char
+	ch := &proposed.Chars[p.CharSlot]
 	inv, str, intelligence, dex, con := ch.Inv, ch.Score.Str, ch.Score.Int, ch.Score.Dex, ch.Score.Con
+	nativeBase := ch.Score.NativeBaseStats
 	return w.queueCriticalAccountMutation(p, proposed, "attribute reset", "Save failed. Nothing was consumed.", func() {
 		p.Char.Inv = inv
 		p.Char.Score.Str, p.Char.Score.Int, p.Char.Score.Dex, p.Char.Score.Con = str, intelligence, dex, con
+		p.Char.Score.NativeBaseStats = nativeBase
 		w.recalcPlayer(p.Char)
 	}, func() {
 		p.Session.Send(wire.UpdateCarry(p.ID, p.Char.Inv[:], p.Char.Gold))
@@ -178,6 +184,21 @@ func (w *World) queueAbilityReset(p *Player, usePremium bool) error {
 		w.updatePartyMember(p)
 		p.Session.Send(wire.MessagePanel(w.msgFor(p, "_NN_Stat_Initialized")))
 		log.Printf("[#%d] Skill_Master reset %d point(s) for %q (premium=%t)",
-			p.Session.ID, recovered, p.Char.Name, usePremium)
+			p.Session.ID, proposal.recovered, p.Char.Name, proposal.usePremium)
 	})
+}
+
+func (w *World) queueAbilityReset(p *Player, usePremium bool) error {
+	if p == nil || p.Account == nil || p.Char == nil || !abilityResetEquipmentEmpty(p.Char) ||
+		!bindCriticalPlayer(p).current(w) {
+		return errCriticalPersistenceIdentity
+	}
+	if conflict := w.criticalTradeConflict(p); conflict != noConflict {
+		return conflict.busy()
+	}
+	proposal, rejectMsg := w.proposeAbilityReset(p.Char)
+	if rejectMsg != "" || proposal.usePremium != usePremium {
+		return errCriticalPersistenceIdentity
+	}
+	return w.queueAbilityResetProposal(p, proposal)
 }

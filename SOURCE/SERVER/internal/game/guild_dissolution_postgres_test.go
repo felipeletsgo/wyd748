@@ -14,12 +14,6 @@ import (
 func TestGuildDissolutionRemovesIncomingRelationsPostgres(t *testing.T) {
 	backend, conn := newIsolatedAccountStoreWithConn(t)
 	ctx := context.Background()
-	if _, err := conn.Exec(ctx, `
-		CREATE TABLE guild_state (LIKE public.guild_state INCLUDING ALL);
-		CREATE TABLE guild_registry_state (LIKE public.guild_registry_state INCLUDING ALL);
-		CREATE TABLE guild_rows (LIKE public.guild_rows INCLUDING ALL);`); err != nil {
-		t.Fatal(err)
-	}
 	owner, _ := networkedTestPlayer(1, "LastMember", 2100, 2100)
 	owner.Char.UID, owner.Char.GuildID, owner.Char.GuildRank = "", 1, model.GuildRankLeader
 	if err := backend.CreateAccount(owner.Account); err != nil {

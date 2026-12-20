@@ -170,7 +170,15 @@ action handlers. See
 `0x28B` uses `UseNPCPacket.h`: a 20-byte client-to-server intention with
 `TargetID` at `+12` and `ClickOk` at `+16`. A quest click requires a target
 ID of at least 1000. Merchant type 8 follows the quest route. Clicks and
-confirmations use `0/1`. The server validates the target and its context.
+confirmations use `0/1`. Sefirot composition uses `2` for a preview.
+The server validates the target and its context.
+
+<a id="kibita-quest"></a>
+Kibita keeps server merchant 74. `NPCDef.MakeScore` projects the
+`clientMerchant` override as role 11 in the low nibble. Head 51 bypasses
+the role 11 confirmation for head 58. The 7.48 client sends `ClickOk=0`
+immediately. After the citizenship quest succeeds, the character stores
+the channel number. The player information command displays that citizenship.
 
 `0x28C` uses `GuildDeprivatePacket.h`: a 16-byte client-to-server intention
 with the member's `TargetID` at `+12`. The expulsion confirmation case keeps
@@ -240,9 +248,8 @@ validates local fields and closes the panel after sending; price, shop,
 item 4147, gold, UID, effects, and rollback are exclusively WYD-Go's
 responsibility.
 
-`0x277` (ApplyBonus, 20 bytes) uses `ApplyBonusPacket.h`. `BonusType=2`,
-`Detail`, and `TargetID` express purchase intent; the server decides skill,
-points, prerequisites, cost, and persistence.
+`0x277` (ApplyBonus, 20 bytes) uses `ApplyBonusPacket.h`. The world ignores historical BonusType 2.
+Use [lesson quotes](#lesson-quotes-v2) for skill purchases.
 
 `0x373` (UseItem, 36 bytes) uses `UseItemPacket.h`, with source at
 `+12/+16`, destination at `+20/+24`, cell at `+28/+30`, and ItemID at `+32`.
@@ -277,6 +284,10 @@ remain with WYD-Go.
 The receiving actor rejects destinations outside the active world
 coordinates `0..4095`. A valid field warp applies the position and
 owner state even when the effect container is unavailable.
+After certified teleport rejection, send `0x366` effect 8 with the owner's current coordinates.
+The active client cancels its route without playing a warp or changing death state.
+Send this correction only to the owner. Observers keep the current scene.
+Keep the current position and death state after a rejected revival.
 For ordinary player movement, the server and client use speeds 1 through 7.
 The server takes the speed from the character score. It uses the same limit
 for step timing and the observer frame.
@@ -297,7 +308,7 @@ physical `0x39D/52`, `0x39D/60`, `0x39E/64|68`, and `0x36C/108..156` in
 steps of four with `DMGX`. The gate requires actual size, `Header.Size`,
 and the opcode's allowed size set to match before `OnPacketAttack`;
 calculation and publication remain authoritative in WYD-Go.
-Local queue acceptance starts attack prediction and cooldown. A rejected
+Local queue acceptance starts physical attack prediction and cooldown. A rejected
 physical attack keeps the selected target eligible for retry. Distance
 limits floating numbers, while resolved targets still receive HP updates.
 Each delayed projectile retains its originating attack's critical flag.
@@ -305,6 +316,80 @@ Each delayed projectile retains its originating attack's critical flag.
 `0x399` uses a 16-byte `MSG_STANDARDPARM` with `0` or `1` at `+12`.
 The client changes its PK state and controls after local queue acceptance.
 The server applies the requested state and reports it through a message panel.
+
+### Player cast decisions v1
+
+GAME-05 (EXTENSAO_COORDENADA). Manual aggressive casts against players and eligible party roster casts request a decision.
+The client sets a nonzero u32 sequence at +32 and u16 marker 0xC501 at +38.
+The request keeps its 48, 52 or 96 byte layout. Untagged requests keep their existing flow.
+
+Only the owner receives field packet 0x7F50 (28 bytes). Version 1 occupies +12.
+Byte +13 reports refusal (0) or admission (1). The server echoes the u32 sequence at +16.
+Actor, skill and target use u16 at +20, +22 and +24. Bytes +14..15 and +26..27 stay zero.
+Admission starts both client timers even if the attack misses or placement fails.
+A refusal releases the request. Cancellation, connection changes and expiry at 3000 ms retire pending state.
+Only a matching live decision can start these timers. Deploy the pair together.
+
+GAME-04 (MODERNIZACAO_COMPATIVEL). Use the larger absolute tile delta for primary target range.
+Aggressive skills use at least three tiles. Apply the spectral bonus only against monsters before this minimum.
+Other skills use at least six tiles. Party Summon checks the selected member before submission.
+
+### Master quotes v1
+
+EXTENSAO_COORDENADA. Reuse the Kibita v1 envelope and keep actions 1 through 3.
+Skill_Master retains server role 42. Client role 11 and head 18 send a neutral
+NPC click. The class master requests composition when slot 10 holds item 1742.
+ClickOk 2 avoids the legacy debit on 1. The updated server treats either
+composition selection as a preview. Neither selection authorizes payment.
+Ordinary lesson requests retain their own opcode.
+
+The 48-byte 0xE76 field message uses little-endian version 1 at +12,
+action at +14, zero flags at +15, NPC at +16 and item at +18.
+Gold, count and benefit use unsigned 32-bit fields at +20, +24 and +28.
+A nonzero 16-byte token starts at +32.
+
+- Action 4 quotes one item 3336 or 30 sapphires 697 and the recoverable points.
+- Action 5 quotes one of each stone 1744 through 1751 and 30000000 gold.
+  The benefit identifies the class result 1760 through 1763.
+
+The 36-byte 0xE77 reply carries the actor ID, copies bytes 12 through 17,
+clears bytes 18 and 19 and returns the token at +20. A new NPC request
+retires the previous offer. Recheck range, NPC, character, inventory and
+terms before settlement. Consume a matching decision once within 30 seconds.
+Unsupported actions cannot settle through a plain NPC click.
+
+### Lesson quotes v2
+
+EXTENSAO_COORDENADA. Only master lists use version 2 in 0x7F46.
+Preserve each original slot before the visual reorder. Interpret each price word as follows.
+
+| Bits | Value |
+| --- | --- |
+| 0 through 15 | Skill points |
+| 16 through 29 | Gold in millions |
+| 30 | Waive level and mastery for both Celestial forms |
+| 31 | Valid quote |
+
+Reject unrepresentable prices. Confirm both costs, including zero, before sending 0x7F47.
+Echo the original item, sparse slot, generation and terms.
+Check the character, evolution, class, master and current costs before applying the learning rules.
+Close the confirmation when replacing the list. Require fresh terms after a mismatch.
+To retire a lesson, send 0x7F45 from server to client with version 2, master and generation.
+Discard an old closure after a newer list replaces that generation.
+
+### Commerce selection v1
+
+EXTENSAO_COORDENADA. Keep native body offsets and little-endian integers.
+Retire inbound 0x379 and 0x3CC. Keep outbound 0x379 after acknowledgement.
+
+| Opcode | Direction | Bytes | Fields |
+| --- | --- | --- | --- |
+| 0x7F45 | Client to server | 20 | Merchant at 12, version at 14, generation at 16. Zero merchant closes the view. |
+| 0x7F46 | Server to client | 352 | List body, merchant at 236, version at 238, generation at 240, 27 final prices at 244. |
+| 0x7F47 | Client to server | 40 | Buy body, generation at 24, displayed item at 28, price at 36. |
+| 0x7F48 | Client to server | 28 | Version and Carry slot at 12 and 13, request at 16, seal at 20. |
+| 0x7F48 | Server to client | 36 | Require one matching seal without assets at risk. Echo selection and append the single-use token at 28. Renew it after a name rejection for the same seal. |
+| 0x7F49 | Client to server | 60 | Extraction body and token at 52. Keep the editor open for 4 to 12 ASCII letters until selection returns or the player cancels. Recheck character, slot, seal UID, unique ownership and stored assets before admission. |
 
 `0x376/20` and `0x379/24` use `InventoryTransactionContract.h`. SwapItem
 carries source/destination at `+12..+15` and TargetID at `+16`; Buy carries
@@ -359,29 +444,48 @@ responses, and absence of first-check persistence are covered by the published
 `trade_check_contract_test.go` tests. The native size-policy table entry is
 confirmed, but its live transport invocation remains unresolved.
 
-`0x39F` (PlayerChallenge, bidirectional, 20 bytes) uses
-`PlayerChallengeContract.h`: the other player occupies `Parm1/+12`, and
-the mode occupies `Parm2/+16`. The same envelope carries initial intent
-(`0..3`), the invitation sent to the target, and acceptance (`4`). The
-gate requires the full frame before `TMHuman::OnPacketReqRanking`; WYD-Go
-remains authoritative for lifecycle, range, expiration, and one-time use.
-WYD-Go declines all match modes at acceptance and informs both participants
-when the invitation is current. A stale response preserves any newer
-invitation. The inviter session binds the invitation across player ID reuse.
+`0x39F` (PlayerChallenge, client to server, 20 bytes) requests a match.
+`PlayerChallengeContract.h` places the target in `Parm1/+12` and mode
+`0..3` in `Parm2/+16`. The server rejects legacy acceptance mode `4`.
 
-`0x397` (AutoTrade, bidirectional, 196 bytes) uses `AutoTradeContract.h`:
-description at `+12`, twelve items at `+36`, positions at `+132`, prices at
-`+144`, fee at `+192`, and target at `+194`. The gate requires the exact
-envelope before Field terminates the description, copies the snapshot, and
-materializes offers. Validation and persistence remain with WYD-Go.
+`0xE73` (ChallengeDecision, bidirectional, 32 bytes) carries the prompt
+and confirmation. The little-endian fields are inviter (u32/+12), mode
+(u32/+16), version (u32/+20, value 1) and invitation ID (u64/+24).
+A replacement gets a new ID even for the same inviter and mode.
+A mismatched reply leaves the current invitation intact. See the
+[match rules](guild-wars.md#noatum-and-player-challenge-runtime) for all four modes.
 
-`0x39A` (ReqTradeList, client to server, 16 bytes) carries the shop target
-as a DWORD at `+12`. WYD-Go rejects zero and values above `0xFFFF` before
-narrowing to its live entity identity, so high-word aliases cannot select a
-registered ghost shop or replace the buyer's browse binding. A valid request
-still checks shop range and its live owner binding before sending the existing
-`0x397` snapshot with the virtual clone ID. This is internal server hardening
-(`MODERNIZACAO_COMPATIVEL`), with no wire-format or purchase-contract change.
+### Common guild recruitment fee
+
+EXTENSAO_COORDENADA. Use 0xE7B (24 bytes) for the common recruitment fee before confirmation.
+Send version 1 at +12, zero at +13, the target ID at +14 and a nonzero request number at +16.
+Set +20 to zero. The server echoes the selection and returns the uint32 fee at +20.
+The current common fee is 4,000,000 gold. Approval sends 0x3D5 with type zero.
+Check the target identity again before approval. The server checks membership and funds on settlement.
+Promotion through subcreate costs zero. It differs from direct recruitment into a subleader position.
+
+### Ghost shop control v1
+
+EXTENSAO_COORDENADA. Use a matched client and server for these frames.
+The client publishes 0x397 (196 bytes). A duplicate publication returns the current identity.
+0x39A (16 bytes) carries the DWORD clone ID at +12. Reject zero and high bits before narrowing.
+Check the live owner, space and range. Return 0xE7A (208 bytes) with the 0x397 payload at +12 through +195.
+Keep the title at +12, items at +36, positions at +132, prices at +144, tax at +192 and clone ID at +194.
+Append version 1 at +196, three zero bytes and a little-endian uint64 visit serial at +200.
+
+0xE79 (24 bytes) carries version 1 at +12, action at +13, uint16 clone ID at +14 and uint64 serial at +16.
+The world issues separate listing and visit serials. Require the session and current binding for each request.
+
+| Action | Direction | Meaning |
+| --- | --- | --- |
+| 1 | Server to owner | Confirm active listing |
+| 2 | Owner to server | Stop this listing after pending writes |
+| 3 | Server to owner | Confirm listing removal |
+| 4 | Buyer to server | Leave this visit |
+| 5 | Server to buyer | End this visit on closure or loss of visibility |
+
+Keep 0x384 independent from the buyer panel. Actor removal clears the name until the matching actor returns.
+The purchase packet and authoritative settlement checks remain unchanged.
 See [the browse validation record](client/port-748.md#auto-trade-browse-target-validation)
 for the regression coverage and runtime boundary.
 
@@ -560,3 +664,20 @@ were raw client wire. In particular, native `MSG_AttackOne` and `p39D_754`
 use different offsets in some reference trees. Add a new combat capture only
 after comparing it with the constructor in the currently distributed
 `WYD.exe`.
+
+### Celestial consent v1 (CLI-56)
+
+EXTENSAO_COORDENADA. Use little-endian values and the normal 12-byte header.
+Require the coordinated client before activation. Legacy 0x373 cannot settle items 5338 or 3020.
+
+- C2S 0x7F52, 36 bytes. Send version 1, step, Carry slot and zero at offsets 12..15.
+  Request (0) carries a nonzero uint32 serial at 16 and sixteen zero bytes at 20.
+  Confirm (1) and cancel (2) clear the serial and echo the 16-byte token at 20.
+- S2C 0x7F51, 48 bytes. Read version 1, operation, slot and result class at 12..15.
+  Read item uint16 at 16, percent at 18, Fame uint32 at 20, ingredient uint16 at 24 and count at 26.
+  Bytes 19 and 27 are zero. Read serial uint32 at 28 and token at 32.
+- Operations 1 and 2 consume one Ideal Stone for Celestial or SubCelestial. Operation 2 also spends the class Sefirot and Fame.
+  Operations 3 and 4 charge one Fury Stone and Fame on every attempt.
+  Operation 4 also charges one each of the four consecutive Secret Stones from 5334.
+- Keep one outstanding offer per player for 30 seconds. Consume matching decisions once.
+  Reject changed inputs before entering the existing item-use and persistence flow.

@@ -100,17 +100,32 @@ func (w *World) premiumMountBonus(ch *model.Char, now time.Time) premiumMountSta
 
 // mountMaxHP returns the data-driven HP cap, falling back to the global cap.
 func (w *World) mountMaxHP(sIndex uint16) int {
-	if stats, ok := w.mounts.Stats(model.MountType(sIndex)); ok && stats.MaxHP > 0 {
+	stats, _ := w.mounts.Stats(model.MountType(sIndex))
+	return mountHealthLimit(stats)
+}
+
+func mountHealthLimit(stats model.MountStats) int {
+	if stats.MaxHP > 0 {
 		return stats.MaxHP
 	}
 	return model.MountMaxHP
+}
+
+func (w *World) clampMountHP(mount *model.Item) {
+	if maxHP := w.mountMaxHP(mount.Index); mount.MountHP() > maxHP {
+		mount.SetMountHP(maxHP)
+	}
 }
 
 // advanceMountStage adds 30 to the item index, adds random longevity and resets
 // level. Essence uses bonus 14; growth potions use bonus 20.
 func advanceMountStage(mount *model.Item, longevityBonus int, intn func(int) int) {
 	mount.Index += model.MountTypeCount
-	mount.SetMountLongev(mount.MountLongev() + intn(longevityBonus) + 1)
+	longev := mount.MountLongev() + intn(longevityBonus) + 1
+	if longev > model.MountMaxLongevity {
+		longev = model.MountMaxLongevity
+	}
+	mount.SetMountLongev(longev)
 	mount.SetMountLevel(0)
 	mount.SetMountFood(mount.MountFood()) // Preserve food; clear stEffect[2].cValue below.
 	mount.Eff[5] = 0
@@ -201,6 +216,7 @@ func (w *World) tickPlayerMounts(now time.Time) {
 		if food == 0 {
 			// Starvation removes HP, bonuses and 0..3 longevity points.
 			mount.SetMountHP(0)
+			p.NextMountTick = time.Time{}
 			loseMountLongevity(mount, w.intn)
 			w.recalcPlayer(p.Char)
 			if p.Session != nil {
@@ -557,17 +573,30 @@ func isCriaPetFace(face uint16) bool {
 	return face >= criaPetFaceBase && face < criaPetFaceEnd
 }
 
+func isLiveCriaPet(m *Mob, ownerID uint16) bool {
+	return m != nil && !m.Dead && m.SummonerID == ownerID &&
+		m.Def != nil && isCriaPetFace(m.Def.Equip.Rosto.Index)
+}
+
 // findCriaPet finds an owner's living hatchling follower.
 func (w *World) findCriaPet(ownerID uint16) *Mob {
-	for _, m := range w.summons {
-		if m == nil || m.Dead || m.SummonerID != ownerID || m.Def == nil {
+	pet := w.hatchlings[ownerID]
+	if w.hatchlings != nil && (pet == nil || isLiveCriaPet(pet, ownerID) && w.summons[pet.ID] == pet) {
+		return pet
+	}
+	// An initialized index records absence too. Rebuild only after loss or a stale entry.
+	w.hatchlings = make(map[uint16]*Mob)
+	for id, candidate := range w.summons {
+		if candidate == nil || candidate.ID != id || candidate.SummonerID == 0 ||
+			!isLiveCriaPet(candidate, candidate.SummonerID) {
 			continue
 		}
-		if isCriaPetFace(m.Def.Equip.Rosto.Index) {
-			return m
+		owner := candidate.SummonerID
+		if current := w.hatchlings[owner]; current == nil || id < current.ID {
+			w.hatchlings[owner] = candidate
 		}
 	}
-	return nil
+	return w.hatchlings[ownerID]
 }
 
 // spawnCriaPet creates the equipped hatchling's follower mob.
@@ -575,12 +604,18 @@ func (w *World) spawnCriaPet(p *Player, cria *model.Item) {
 	if p == nil || p.Char == nil || cria == nil || w.criticalPlayerReserved(p) {
 		return
 	}
+	if w.findCriaPet(p.ID) != nil {
+		return
+	}
 	mt := model.MountType(cria.Index)
 	if mt < 0 {
 		return
 	}
 	face := uint16(criaPetFaceBase + mt)
-	x, y := w.findFreeGameplayPosition(p, nil, p.X, p.Y, 3)
+	x, y, ok := w.followerLanding(p, nil, w.playerRuntimeInstanceID(p.ID), 3)
+	if !ok {
+		return
+	}
 	hp := cria.MountHP()
 	if hp < 1 {
 		hp = 1
@@ -632,7 +667,35 @@ func (w *World) syncCriaPet(p *Player) {
 	case hasCria && existing == nil:
 		w.spawnCriaPet(p, mount)
 	case hasCria && existing != nil:
-		w.rebindSummonGameplaySpace(existing, w.playerRuntimeInstanceID(p.ID))
+		space := w.playerRuntimeInstanceID(p.ID)
+		if existing.Def == nil || existing.Def.Score == nil {
+			w.rebindSummonGameplaySpace(existing, space)
+			return
+		}
+		face := uint16(criaPetFaceBase + model.MountType(mount.Index))
+		hp := uint32(mount.MountHP())
+		faceChanged := existing.Def.Equip.Rosto.Index != face
+		projectionChanged := faceChanged || existing.HP != hp || existing.Def.Score.MaxHP != hp
+		if projectionChanged {
+			existing.Def.Equip.Rosto.Index = face
+			existing.HP, existing.Def.Score.MaxHP, existing.Def.Score.CurHP = hp, hp, hp
+		}
+		// Placement can publish immediately. Keep the hidden actor current if it must wait.
+		if existing.waitingForTile || existing.InstanceID != space {
+			w.rebindSummonGameplaySpace(existing, space)
+			return
+		}
+		if !projectionChanged {
+			return
+		}
+		if faceChanged {
+			for _, viewer := range w.players {
+				w.hideMob(viewer, existing, 3)
+			}
+			w.publishRegisteredMobSpawn(existing)
+		} else {
+			w.publishMobAffects(existing)
+		}
 	case !hasCria && existing != nil:
 		w.removeCriaPet(existing)
 	}
@@ -658,21 +721,34 @@ func (w *World) grantMountHuntExp(p *Player, m *Mob) {
 	w.publishMountHuntUpdate(w.applyMountHuntExp(p, m))
 }
 
-func (w *World) applyMountHuntExp(p *Player, m *Mob) mountHuntUpdate {
-	result := mountHuntUpdate{player: p, slot: -1}
+func (w *World) eligibleHatchling(p *Player, m *Mob) (*model.Item, int) {
 	if p == nil || p.Char == nil || m == nil || m.Def == nil || w.criticalPlayerReserved(p) {
-		return result
+		return nil, -1
 	}
 	mount, mslot := equippedMount(p.Char)
 	if mount == nil || !model.IsMountBaby(mount.Index) {
-		return result
+		return nil, -1
 	}
 	mobLevel := 0
 	if m.Def.Score != nil {
 		mobLevel = int(m.Def.Score.Level)
 	}
 	if mobLevel < mount.MountLevel() {
-		return result // Lower-level mobs do not grant hatchling experience.
+		return nil, -1 // Lower-level mobs do not grant hatchling experience.
+	}
+	return mount, mslot
+}
+
+func (w *World) hasEligibleMountHunt(p *Player, m *Mob) bool {
+	mount, _ := w.eligibleHatchling(p, m)
+	return mount != nil
+}
+
+func (w *World) applyMountHuntExp(p *Player, m *Mob) mountHuntUpdate {
+	result := mountHuntUpdate{player: p, slot: -1}
+	mount, mslot := w.eligibleHatchling(p, m)
+	if mount == nil {
+		return result
 	}
 	result.slot, result.changed = mslot, true
 	if prog := int(mount.Eff[5]) + 1; prog < criaKillsPerLevel {
@@ -688,6 +764,7 @@ func (w *World) applyMountHuntExp(p *Player, m *Mob) mountHuntUpdate {
 	evolved := false
 	if th := mountStageThreshold(mount.Index); th > 0 && level >= th {
 		advanceMountStage(mount, 14, w.intn)
+		w.clampMountHP(mount)
 		evolved = true
 	}
 	w.recalcPlayer(p.Char)
@@ -751,8 +828,8 @@ func (w *World) absorbMountDamage(target *Player, incoming int) int {
 		return incoming
 	}
 	riderPct := 75
-	if stats, ok := w.mounts.Stats(model.MountType(mount.Index)); ok &&
-		stats.RiderDamagePct > 0 {
+	stats, _ := w.mounts.Stats(model.MountType(mount.Index))
+	if stats.RiderDamagePct > 0 {
 		riderPct = stats.RiderDamagePct
 	}
 	rider := incoming * riderPct / 100
@@ -766,13 +843,15 @@ func (w *World) absorbMountDamage(target *Player, incoming int) int {
 	if absorbed <= 0 {
 		return rider
 	}
-	hp := mount.MountHP() - absorbed
+	// Old saves can exceed the type limit. Do not spend excess HP on this hit.
+	hp := min(mount.MountHP(), mountHealthLimit(stats)) - absorbed
 	if hp < 0 {
 		hp = 0
 	}
 	mount.SetMountHP(hp)
 	if hp == 0 {
 		// Injury removes longevity and bonuses, then publishes the new state.
+		target.NextMountTick = time.Time{}
 		loseMountLongevity(mount, w.intn)
 		w.recalcPlayer(target.Char)
 		if target.Session != nil {
@@ -858,7 +937,7 @@ func (w *World) applyMountItem(p *Player, s *net.Session, item *model.Item, invS
 		outcome = w.mountEssence(mount, item.Index)
 		ok, msg, rolls = outcome.OK, outcome.Message, outcome.Rolls
 	case "feed":
-		ok, msg = mountFeed(mount, item.Index)
+		ok, msg = w.mountFeed(mount, item.Index)
 	case "longevity":
 		ok, msg = mountLongevityRecoverWithRNG(mount, w.intn)
 	case "longevity_restore":
@@ -866,7 +945,7 @@ func (w *World) applyMountItem(p *Player, s *net.Session, item *model.Item, invS
 	case "level_set":
 		ok, msg = mountSetLevel(mount, rule.MountMinLevel, rule.Amount)
 	case "growth":
-		ok, msg = mountGrowthWithRNG(mount, item.Index, w.intn)
+		ok, msg = w.mountGrowth(mount, item.Index)
 	default:
 		resend()
 		log.Printf("[#%d] unknown mountAction %q item=%d", s.ID, rule.MountAction, item.Index)
@@ -941,6 +1020,7 @@ func (w *World) mountEssence(mount *model.Item, essenceIndex uint16) mountEssenc
 	if mount.MountHP() < model.MountEssenceHP {
 		mount.SetMountHP(model.MountEssenceHP)
 	}
+	w.clampMountHP(mount)
 	var rolls []percentRoll
 	if model.IsMountAdult(mount.Index) {
 		growth := w.rollPercent(mountSuccessRate(level))
@@ -969,6 +1049,7 @@ func (w *World) mountEssence(mount *model.Item, essenceIndex uint16) mountEssenc
 	mount.SetMountLevel(level)
 	if th := mountStageThreshold(mount.Index); th > 0 && level >= th {
 		advanceMountStage(mount, 14, w.intn)
+		w.clampMountHP(mount)
 		return mountEssenceOutcome{OK: true, Message: "Your mount grew to the next stage!", Rolls: rolls}
 	}
 	return mountEssenceOutcome{OK: true, Message: "Your mount gained a level.", Rolls: rolls}
@@ -985,9 +1066,36 @@ func (w *World) initShopMounts() {
 // prepareNPCShopMounts applies the same stock defaults at boot and live reload.
 // Explicit mount state remains unchanged.
 func (w *World) prepareNPCShopMounts(def *model.NPCDef) {
-	for i := range def.Vende {
-		w.initFreshMount(&def.Vende[i])
+	w.prepareShopRevision(def, def)
+}
+
+// Remember only slots initialized from a default blueprint. Explicit stock
+// can have identical visible fields without being a generated mount.
+func (w *World) prepareShopRevision(target, next *model.NPCDef) {
+	previous := w.mountBlueprints[target]
+	var generated map[int]model.Item
+	for i, blueprint := range next.Vende {
+		if !model.IsMount(blueprint.Index) {
+			continue
+		}
+		if original, ok := previous[i]; ok && original == blueprint && i < len(target.Vende) && target.Vende[i].Index == blueprint.Index {
+			next.Vende[i] = target.Vende[i]
+		} else if !w.initFreshMount(&next.Vende[i]) {
+			continue
+		}
+		if generated == nil {
+			generated = make(map[int]model.Item)
+		}
+		generated[i] = blueprint
 	}
+	if len(generated) == 0 {
+		delete(w.mountBlueprints, target)
+		return
+	}
+	if w.mountBlueprints == nil {
+		w.mountBlueprints = make(map[*model.NPCDef]map[int]model.Item)
+	}
+	w.mountBlueprints[target] = generated
 }
 
 // initFreshMount initializes zero-effect mounts with HP, food and 10..30
@@ -1034,6 +1142,14 @@ func mountFeed(mount *model.Item, feedIndex uint16) (bool, string) {
 	}
 	mount.SetMountFood(food)
 	return true, "Mount fed."
+}
+
+func (w *World) mountFeed(mount *model.Item, feedIndex uint16) (bool, string) {
+	ok, msg := mountFeed(mount, feedIndex)
+	if ok {
+		w.clampMountHP(mount)
+	}
+	return ok, msg
 }
 
 // mountLongevityRecoverWithRNG (Vol 93) adds 1..3 longevity (cap 60).
@@ -1103,6 +1219,14 @@ func mountGrowthWithRNG(mount *model.Item, potionIndex uint16, intn func(int) in
 
 func mountGrowth(mount *model.Item, potionIndex uint16) (bool, string) {
 	return mountGrowthWithRNG(mount, potionIndex, realRNG{}.Intn)
+}
+
+func (w *World) mountGrowth(mount *model.Item, potionIndex uint16) (bool, string) {
+	ok, msg := mountGrowthWithRNG(mount, potionIndex, w.intn)
+	if ok {
+		w.clampMountHP(mount)
+	}
+	return ok, msg
 }
 
 // growthCategory maps mount sIndex to Vol 94 growth potion category (3344+).

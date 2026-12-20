@@ -1,6 +1,7 @@
 package game
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -40,6 +41,7 @@ type npcDefinitionRuntime struct {
 	source     map[string]json.RawMessage
 	active     map[string]bool
 	spawned    map[string]bool
+	eventLoot  map[string]bool
 	versions   map[string]uint32
 	lastChange int64
 	nextPoll   time.Time
@@ -85,6 +87,13 @@ func (w *World) prepareNPCDefinitions(generators []model.NPCGener) ([]store.NPCD
 			used[template], spawned[template] = true, true
 		}
 	}
+	// Preserve the original templates for editing. No verified 7.48 face
+	// binding exists for these three NPCs. Reject a new spawn before seeding.
+	for _, name := range []string{"AkeProtector", "HekalProtector", "Haden"} {
+		if spawned[name] {
+			return nil, fmt.Errorf("NPC %q requires an approved 7.48 face binding before activation", name)
+		}
+	}
 	seeds := make([]store.NPCDefinitionSeed, 0, len(used))
 	for i := range w.npcs {
 		def := &w.npcs[i]
@@ -97,6 +106,13 @@ func (w *World) prepareNPCDefinitions(generators []model.NPCGener) ([]store.NPCD
 			state.active[def.Name] = true
 			seeds = append(seeds, store.NPCDefinitionSeed{Definition: *def, Active: true})
 		}
+	}
+	// Include a template when any independent origin grants kill loot.
+	// Guild objectives were added to spawned alone, outside the generator set.
+	spawnSources.IncludeInstance = func(cfg model.VolatileInstance) bool { return !expOnlyInstance(&ItemInstance{Config: cfg}) }
+	state.eventLoot, err = npccontent.SpawnNames(w.npcs, spawnSources)
+	if err != nil {
+		return nil, err
 	}
 	state.spawned = spawned
 	w.npcDefinitionState = state
@@ -135,7 +151,7 @@ func (w *World) loadStoredNPCDefinitions(seeds []store.NPCDefinitionSeed) error 
 		}
 	}
 	state.lastChange = cursor
-	w.installNPCDefinitionChanges(entries)
+	w.applyNPCDefinitionChanges(entries, false)
 	return nil
 }
 
@@ -188,10 +204,20 @@ func (w *World) tickNPCDefinitionChanges(now time.Time) {
 }
 
 func (w *World) installNPCDefinitionChanges(entries []store.NPCDefinitionRecord) {
+	w.applyNPCDefinitionChanges(entries, true)
+}
+
+func (w *World) applyNPCDefinitionChanges(entries []store.NPCDefinitionRecord, observeDelay bool) {
 	state := w.npcDefinitionState
 	if state == nil {
 		return
 	}
+	type revision struct {
+		original model.NPCDef
+		ceiling  uint32
+	}
+	changes := make(map[*model.NPCDef]revision)
+	var order []*model.NPCDef
 	for _, entry := range entries {
 		if entry.Channel != w.channel {
 			continue
@@ -220,7 +246,16 @@ func (w *World) installNPCDefinitionChanges(entries []store.NPCDefinitionRecord)
 			log.Printf("NPC definition v%d ignored; %q is not in channel %d source data", entry.Version, entry.Name, w.channel)
 			continue
 		}
-		w.prepareNPCShopMounts(&def)
+		change, seen := changes[target]
+		if !seen {
+			change = revision{original: *target, ceiling: ^uint32(0)}
+			order = append(order, target)
+		}
+		if def.Score != nil {
+			change.ceiling = min(change.ceiling, def.Score.MaxHP)
+		}
+		changes[target] = change
+		w.prepareShopRevision(target, &def)
 		stockChanged := !reflect.DeepEqual(target.Vende, def.Vende)
 		if stockChanged {
 			w.invalidateNPCShopWindows(entry.Name)
@@ -228,24 +263,38 @@ func (w *World) installNPCDefinitionChanges(entries []store.NPCDefinitionRecord)
 		*target = def // Preserve the address used by every live Mob.Def pointer.
 		w.dropListIndex = nil
 		state.versions[entry.Name] = entry.Version
-		w.refreshNPCDefinitionInstances(target)
-		observeNPCDefinitionApply(w.channel, entry.UpdatedAt, time.Now())
+		if observeDelay {
+			observeNPCDefinitionApply(w.channel, entry.UpdatedAt, time.Now())
+		}
 		log.Printf("NPC definition v%d applied to %q in channel %d", entry.Version, entry.Name, w.channel)
+	}
+	for _, target := range order {
+		change := changes[target]
+		w.refreshNPCDefinitionInstances(target, &change.original, change.ceiling)
 	}
 }
 
-func (w *World) refreshNPCDefinitionInstances(def *model.NPCDef) {
+func (w *World) refreshNPCDefinitionInstances(def, original *model.NPCDef, ceiling uint32) {
+	now := w.now()
 	for _, mob := range w.mobsByID {
 		if mob == nil || mob.Def == nil {
 			continue
 		}
+		prior := *mob
 		if mob.noatumActor != 0 && mob.Def.Name == def.Name {
 			mob.Def = noatumActorTemplate(def)
-		} else if mob.Def != def {
+		} else if mob.Def == def {
+			prior.Def = original
+		} else {
 			continue
 		}
-		if def.Score != nil && mob.HP > def.Score.MaxHP {
-			mob.HP = def.Score.MaxHP
+		mob.HP = min(mob.HP, ceiling)
+		if mob.Dead || mob.Def.Score == nil {
+			continue
+		}
+		if prior.Def.Score != nil && bytes.Equal(w.mobCreationPacket(&prior, now), w.mobCreationPacket(mob, now)) &&
+			bytes.Equal(w.merchantPricePolicyPacket(&prior), w.merchantPricePolicyPacket(mob)) {
+			continue
 		}
 		for _, player := range w.nearbyWorldPlayers(mob.X, mob.Y, viewHalfX) {
 			if player.hasVisible(mob.ID) {
@@ -268,6 +317,8 @@ func (w *World) invalidateNPCShopWindows(npcName string) {
 		// Keep the advertised grid intact until an in-flight purchase settles.
 		// TCP orders old requests before any later explicit shop reopen.
 		player.ShopNPC, player.ShopTax = 0, 0
+		player.retireLesson()
+		player.shopQuote = nil
 	}
 }
 

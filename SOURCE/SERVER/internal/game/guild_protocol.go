@@ -18,6 +18,30 @@ const (
 	guildMaxMembers     = 64_000
 )
 
+// onRecruitFee quotes common recruitment. Promotion uses the free subcreate command.
+func (w *World) onRecruitFee(s *net.Session, pkt []byte) {
+	p := w.players[s]
+	if p == nil || p.Char == nil || !p.InWorld || p.PersistencePoisoned || len(pkt) != 24 ||
+		wire.ParseHeader(pkt).ID != p.ID || pkt[12] != 1 || pkt[13] != 0 ||
+		binary.LittleEndian.Uint32(pkt[16:]) == 0 || binary.LittleEndian.Uint32(pkt[20:]) != 0 {
+		return
+	}
+	_, member := w.guildOf(p.Char)
+	if member == nil || member.Rank != model.GuildRankLeader && !model.IsSubLeader(member.Rank) {
+		return
+	}
+	target := w.playerByID(binary.LittleEndian.Uint16(pkt[14:]))
+	if target == nil || target == p || !target.InWorld || target.Char == nil || target.Session == nil ||
+		target.Session.IsClosed() || !p.hasVisible(target.ID) || !inView(p.X, p.Y, target.X, target.Y) ||
+		!w.playersShareGameplaySpace(p, target) {
+		return
+	}
+	quote := wire.Build(wire.OpRecruitFee, wire.SceneField, 24)
+	copy(quote[12:20], pkt[12:20])
+	binary.LittleEndian.PutUint32(quote[20:], guildInviteCost)
+	s.Send(quote)
+}
+
 // onInviteGuild handles MSG_STANDARDPARM2/0x3D5 from client 7.48. Recruitment
 // is direct: this protocol has no second confirmation. The text invitation
 // command retains pending invitations; this path handles the native UI button.

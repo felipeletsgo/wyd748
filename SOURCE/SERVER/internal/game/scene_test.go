@@ -2,6 +2,7 @@ package game
 
 import (
 	"encoding/binary"
+	"slices"
 	"testing"
 
 	"wydgo/internal/model"
@@ -275,6 +276,216 @@ func TestGroupWarpPublishesHatchlingBeforeNewPeers(t *testing.T) {
 	w.continueIncompleteScenes()
 	if owner.sceneIncomplete || len(owner.Visible) != members+1 {
 		t.Fatal("the remaining peers did not appear on scene retry")
+	}
+}
+
+func TestGroupWarpOrdersMixedObserverQueues(t *testing.T) {
+	first, _ := networkedTestPlayer(1, "First", 2098, 2100)
+	second, _ := networkedTestPlayer(2, "Second", 2070, 2100)
+	third, _ := networkedTestPlayer(3, "Third", 1850, 2100)
+	last, _ := networkedTestPlayer(4, "Last", 1750, 2100)
+	retained, _ := networkedTestPlayer(5, "Retained", 2100, 2101)
+	fresh, _ := networkedTestPlayer(6, "Fresh", 2133, 2100)
+	fresh.Session = gameNet.NewTestSession(int64(fresh.ID), 12)
+	travelers := []*Player{first, second, third, last}
+	w := worldWithNetworkedPlayers(first, second, third, last, retained, fresh)
+	w.showPlayerTo(retained, first)
+	w.showPlayerPair(first, second)
+	oldMob := &Mob{ID: 1100, X: 2063, Y: 2100, HP: 100, Def: testNPCDef(model.Score{MaxHP: 100})}
+	w.registerMobSpatial(oldMob)
+	w.showMob(second, oldMob)
+	if !retained.hasVisible(first.ID) || !second.hasVisible(first.ID) || !second.hasVisible(oldMob.ID) || len(fresh.Visible) != 0 {
+		t.Fatal("fixture must start with a retained actor, a stale mob, and a fresh observer")
+	}
+	for _, player := range []*Player{first, second, retained} {
+		drainPackets(player)
+	}
+	fresh.Session.Send(wire.MessagePanel("queued before group warp"))
+	for i, player := range travelers {
+		player.X = uint16(2101 + i)
+		player.Char.X = player.X
+	}
+	w.publishInstanceMemberRelocation(travelers)
+
+	type frame struct{ opcode, actor uint16 }
+	read := func(p *Player) []frame {
+		t.Helper()
+		var frames []frame
+		for _, packet := range readPvPTestPackets(t, p) {
+			h := wire.ParseHeader(packet)
+			switch h.Type {
+			case wire.OpCreateMob:
+				h.ID = binary.LittleEndian.Uint16(packet[16:18])
+			case wire.OpAction, wire.OpSetHpMp, wire.OpRemoveMob:
+			default:
+				continue
+			}
+			if h.ID <= last.ID || h.ID == oldMob.ID {
+				frames = append(frames, frame{h.Type, h.ID})
+			}
+		}
+		return frames
+	}
+	arrival := func(id uint16) []frame {
+		return []frame{{wire.OpCreateMob, id}, {wire.OpSetHpMp, id}, {wire.OpAction, id}}
+	}
+	retainedWant := []frame{{wire.OpAction, first.ID}}
+	for _, player := range travelers[1:] {
+		retainedWant = append(retainedWant, arrival(player.ID)...)
+	}
+	freshWant := []frame{}
+	for _, player := range travelers[:3] {
+		freshWant = append(freshWant, arrival(player.ID)...)
+	}
+	if got := read(retained); !slices.Equal(got, retainedWant) {
+		t.Errorf("retained observer frames = %v, want %v", got, retainedWant)
+	}
+	if got := read(fresh); !slices.Equal(got, freshWant) || fresh.Session.IsClosed() || !fresh.sceneIncomplete || fresh.hasVisible(last.ID) {
+		t.Errorf("fresh observer frames = %v, want %v with the last snapshot deferred", got, freshWant)
+	}
+	secondFrames := read(second)
+	retirement := slices.Index(secondFrames, frame{wire.OpRemoveMob, oldMob.ID})
+	firstWarp := slices.Index(secondFrames, frame{wire.OpAction, first.ID})
+	if retirement < 0 || firstWarp <= retirement {
+		t.Errorf("co-arrival must retire its stale mob before seeing the first warp: %v", secondFrames)
+	}
+	w.continueIncompleteScenes()
+	if got := read(fresh); !slices.Equal(got, arrival(last.ID)[:2]) || fresh.sceneIncomplete || !fresh.hasVisible(last.ID) {
+		t.Errorf("scene retry must create the deferred traveler without replaying any warp: %v", got)
+	}
+}
+
+func TestPrivateGroupFollowersRecoverAcrossPartialSceneRetries(t *testing.T) {
+	for _, leavesBeforeFollower := range []bool{false, true} {
+		name := "confirmed-swap"
+		if leavesBeforeFollower {
+			name = "room-change"
+		}
+		t.Run(name, func(t *testing.T) {
+			const capacity = 12
+			first, _ := networkedTestPlayer(1, "First", 2000, 2000)
+			second, _ := networkedTestPlayer(2, "Second", 2070, 2070)
+			public, _ := networkedTestPlayer(3, "Public", 2201, 2200)
+			other, _ := networkedTestPlayer(4, "OtherRoom", 2201, 2200)
+			first.Session = gameNet.NewTestSession(int64(first.ID), capacity)
+			w := worldWithNetworkedPlayers(first, second, public, other)
+			for _, p := range []*Player{first, second} {
+				item := criticalBabyMount()
+				item.UID = p.Char.Name + "-hatchling"
+				p.Char.Equip[mountSlot] = item
+				w.syncCriaPet(p)
+				drainPackets(p)
+			}
+			ownPet, peerPet := w.findCriaPet(first.ID), w.findCriaPet(second.ID)
+			if ownPet == nil || peerPet == nil || !first.hasVisible(ownPet.ID) || first.hasVisible(peerPet.ID) {
+				t.Fatal("fixture did not start with separate public followers")
+			}
+			reserve := sceneQueueReserve(capacity)
+			for first.Session.QueueFree() > reserve {
+				first.Session.Send(wire.MessagePanel("queued before warp"))
+			}
+			room := privateTestInstance("first-room", first.ID)
+			room.MemberIDs = append(room.MemberIDs, second.ID)
+			otherRoom := privateTestInstance("other-room", other.ID)
+			w.itemInstances = map[string]*ItemInstance{room.RuntimeID: room, otherRoom.RuntimeID: otherRoom}
+			w.rebuildPlayerInstanceIndex()
+			for i, p := range []*Player{first, second} {
+				p.X, p.Y = uint16(2200+i), 2200
+				p.Char.X, p.Char.Y = p.X, p.Y
+			}
+			w.publishInstanceMemberRelocation([]*Player{first, second})
+			if !first.sceneIncomplete || first.hasVisible(ownPet.ID) || first.hasVisible(peerPet.ID) ||
+				ownPet.InstanceID != room.RuntimeID || peerPet.InstanceID != room.RuntimeID {
+				t.Fatal("arrival did not stage both private followers behind the occupied queue")
+			}
+			open := func(slots int) {
+				t.Helper()
+				for first.Session.QueueFree() < reserve+slots {
+					pkt, ok := first.Session.DequeuePacketForTest()
+					if !ok || !wire.Decrypt(pkt) || wire.ParseHeader(pkt).Type != wire.OpMessagePanel {
+						t.Fatal("could not open room without consuming group frames")
+					}
+				}
+			}
+			open(1)
+			w.continueIncompleteScenes()
+			w.continueIncompleteScenes()
+			if !first.sceneIncomplete || !first.hasVisible(ownPet.ID) || first.hasVisible(second.ID) || first.hasVisible(peerPet.ID) {
+				t.Fatal("one scene slot did not prioritize the observing traveler's own hatchling")
+			}
+
+			claimCriticalTestPlayers(t, w, second)
+			backend := &criticalTestStore{entered: make(chan criticalWrite, 1)}
+			queue := newCriticalTestQueue(t, backend, 1, 2)
+			w.criticalWrites = newCriticalPersistenceOwner(queue)
+			replacement := criticalBabyMount()
+			replacement.Index++
+			replacement.UID = "replacement-hatchling"
+			replacement.SetMountHP(175)
+			w.items = map[uint16]model.ItemDef{replacement.Index: premiumTestDef(replacement.Index, mountSlot)}
+			second.Char.Inv[4] = replacement
+			w.onSwapItem(second.Session, criticalCargoSwapRequest(second, placeInv, 4, placeEquip, mountSlot))
+			awaitCriticalWrite(t, backend.entered)
+			awaitReadyCriticalResults(t, queue, 1)
+			w.processCriticalCompletions(1)
+			if w.findCriaPet(second.ID) != peerPet || peerPet.HP != 175 || first.hasVisible(peerPet.ID) {
+				t.Fatal("acknowledged swap failed to update the deferred follower in place")
+			}
+
+			open(2)
+			w.continueIncompleteScenes()
+			if !first.sceneIncomplete || !first.hasVisible(second.ID) || first.hasVisible(peerPet.ID) {
+				t.Fatal("two slots must admit only the peer's creation and vitals")
+			}
+			if leavesBeforeFollower {
+				room.MemberIDs = []uint16{first.ID}
+				otherRoom.MemberIDs = append(otherRoom.MemberIDs, second.ID)
+				w.rebuildPlayerInstanceIndex()
+				w.publishInstanceMemberRelocation([]*Player{second})
+			}
+			open(1)
+			w.continueIncompleteScenes()
+			w.continueIncompleteScenes()
+			if first.Session.IsClosed() || first.sceneIncomplete || !first.hasVisible(ownPet.ID) ||
+				first.hasVisible(second.ID) != !leavesBeforeFollower || first.hasVisible(peerPet.ID) != !leavesBeforeFollower {
+				t.Fatal("final retry did not converge on the current private scene")
+			}
+			if public.hasVisible(peerPet.ID) || other.hasVisible(peerPet.ID) != leavesBeforeFollower {
+				t.Fatal("follower publication did not respect the destination runtime")
+			}
+
+			var order []uint16
+			var removals, warps int
+			for _, pkt := range readPvPTestPackets(t, first) {
+				header := wire.ParseHeader(pkt)
+				switch header.Type {
+				case wire.OpAction:
+					if header.ID == first.ID {
+						warps++
+					}
+				case wire.OpRemoveMob:
+					if header.ID == second.ID {
+						removals++
+					}
+				case wire.OpCreateMob:
+					id := binary.LittleEndian.Uint16(pkt[16:18])
+					order = append(order, id)
+					if id == peerPet.ID && (binary.LittleEndian.Uint16(pkt[34:36]) != criaPetFaceBase+1 ||
+						binary.LittleEndian.Uint32(pkt[168:172]) != 175) {
+						t.Fatal("the first peer hatchling snapshot carried obsolete equipment")
+					}
+				}
+			}
+			wantOrder := []uint16{ownPet.ID, second.ID, peerPet.ID}
+			wantRemovals := 0
+			if leavesBeforeFollower {
+				wantOrder = wantOrder[:2]
+				wantRemovals = 1
+			}
+			if !slices.Equal(order, wantOrder) || removals != wantRemovals || warps != 1 {
+				t.Fatalf("creations %v, peer removals %d, own warps %d, want %v, %d, 1", order, removals, warps, wantOrder, wantRemovals)
+			}
+		})
 	}
 }
 

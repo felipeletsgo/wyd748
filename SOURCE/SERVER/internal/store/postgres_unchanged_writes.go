@@ -26,6 +26,7 @@ var metricPostgresUnchangedSkipped = expvar.NewInt("postgres_unchanged_writes_sk
 type unchangedMark struct {
 	hash         uint64
 	skips        uint8
+	ownerKey     string
 	leaseSession int64
 }
 
@@ -101,9 +102,46 @@ func (s *PostgresStore) forgetUnchanged(accountKeys, stateKeys []string) {
 	}
 }
 
+func stateOwnerLease(snapshots []*accountSnapshot, stateKey string) (string, int64, bool) {
+	if stateKey == "" {
+		return "", 0, false
+	}
+	var owner string
+	var lease int64
+	found := false
+	for _, snapshot := range snapshots {
+		if snapshot == nil {
+			continue
+		}
+		matched := false
+		for _, ch := range snapshot.characters {
+			if ch.uid == stateKey {
+				if matched {
+					return "", 0, false
+				}
+				matched = true
+			}
+		}
+		if !matched {
+			continue
+		}
+		if found || snapshot.key == "" || snapshot.leaseSession <= 0 {
+			return "", 0, false
+		}
+		owner = snapshot.key
+		lease = snapshot.leaseSession
+		found = true
+	}
+	return owner, lease, found
+}
+
 // unchangedBatch reports whether every account and the sidecar equal their
 // last committed marks, and counts the skip. The caller holds their fences.
 func (s *PostgresStore) unchangedBatch(snapshots []*accountSnapshot, stateKey string, statePayload []byte) bool {
+	ownerKey, ownerLease, ok := stateOwnerLease(snapshots, stateKey)
+	if !ok {
+		return false
+	}
 	stateHash := stateMark(stateKey, statePayload)
 	var localMarks [8]uint64
 	marks := accountSnapshotMarks(snapshots, localMarks[:0])
@@ -111,7 +149,8 @@ func (s *PostgresStore) unchangedBatch(snapshots []*accountSnapshot, stateKey st
 	s.unchanged.mu.Lock()
 	defer s.unchanged.mu.Unlock()
 	state, ok := s.unchanged.states[stateKey]
-	if !ok || state.hash != stateHash || state.skips >= unchangedMaxSkips {
+	if !ok || state.hash != stateHash || state.ownerKey == "" || state.ownerKey != ownerKey ||
+		state.leaseSession <= 0 || state.leaseSession != ownerLease || state.skips >= unchangedMaxSkips {
 		return false
 	}
 	for i, snapshot := range snapshots {
@@ -133,6 +172,7 @@ func (s *PostgresStore) unchangedBatch(snapshots []*accountSnapshot, stateKey st
 // rememberUnchanged records what a confirmed COMMIT wrote.
 func (s *PostgresStore) rememberUnchanged(snapshots []*accountSnapshot, stateKey string, statePayload []byte) {
 	stateHash := stateMark(stateKey, statePayload)
+	ownerKey, ownerLease, hasOwner := stateOwnerLease(snapshots, stateKey)
 	var localMarks [8]uint64
 	marks := accountSnapshotMarks(snapshots, localMarks[:0])
 
@@ -145,5 +185,16 @@ func (s *PostgresStore) rememberUnchanged(snapshots []*accountSnapshot, stateKey
 	for i, snapshot := range snapshots {
 		s.unchanged.accounts[snapshot.key] = unchangedMark{hash: marks[i], leaseSession: snapshot.leaseSession}
 	}
-	s.unchanged.states[stateKey] = unchangedMark{hash: stateHash}
+	if !hasOwner {
+		delete(s.unchanged.states, stateKey)
+		return
+	}
+	if s.unchanged.states == nil {
+		s.unchanged.states = make(map[string]unchangedMark)
+	}
+	s.unchanged.states[stateKey] = unchangedMark{
+		hash:         stateHash,
+		ownerKey:     ownerKey,
+		leaseSession: ownerLease,
+	}
 }

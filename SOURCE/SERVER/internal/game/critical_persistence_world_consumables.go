@@ -16,8 +16,11 @@ func (w *World) queueGateKey(p *Player, gate *GroundItem, slot byte, consume boo
 		chebyshev(p.X, p.Y, gate.X, gate.Y) > gateReach {
 		return errCriticalPersistenceIdentity
 	}
-	if gate.criticalReserved() || w.criticalTradeReserved(p) {
-		return errCriticalPersistenceBusy
+	if gate.criticalReserved() {
+		return objectConflict.busy()
+	}
+	if conflict := w.criticalTradeConflict(p); conflict != noConflict {
+		return conflict.busy()
 	}
 	source := p.Char.Inv[slot]
 	keyDef, keyOK := w.items[source.Index]
@@ -81,8 +84,8 @@ func (w *World) queueContractSummon(p *Player, slot byte, rule model.VolatileRul
 		int(slot) >= model.PlayerCarrySlots || !p.InWorld || playerCurHP(p.Char) == 0 {
 		return errCriticalPersistenceIdentity
 	}
-	if w.criticalTradeReserved(p) {
-		return errCriticalPersistenceBusy
+	if conflict := w.criticalTradeConflict(p); conflict != noConflict {
+		return conflict.busy()
 	}
 	plan, ok := w.planContractSummon(p, rule.Summon)
 	if !ok {
@@ -93,29 +96,29 @@ func (w *World) queueContractSummon(p *Player, slot byte, rule model.VolatileRul
 		consumeOne(&proposed.Chars[p.CharSlot].Inv[slot])
 	}
 	m, oldX, oldY, admitted := plan.summon, p.X, p.Y, false
+	tile := criticalTile(m.X, m.Y, m.InstanceID)
+	release := func() {
+		if w.criticalSummonTiles[tile] == m {
+			delete(w.criticalSummonTiles, tile)
+		}
+		if w.criticalSummonIDs[m.ID] == m {
+			delete(w.criticalSummonIDs, m.ID)
+		}
+	}
 	hooks := criticalAccountMutationHooks{
 		check: func() error {
-			reserved := w.criticalSummonIDs[m.ID]
+			reserved, held := w.criticalSummonIDs[m.ID], w.criticalSummonTiles[tile]
 			if w.mobsByID[m.ID] != nil || w.groundItems[m.ID] != nil ||
-				(!admitted && reserved != nil) || (admitted && reserved != m) ||
-				p.X != oldX || p.Y != oldY || w.playerRuntimeInstanceID(p.ID) != m.InstanceID {
+				!admitted && (reserved != nil || held != nil) || admitted && (reserved != m || held != m) ||
+				p.X != oldX || p.Y != oldY || w.playerRuntimeInstanceID(p.ID) != m.InstanceID ||
+				w.positionOccupiedInGameplaySpace(m.X, m.Y, m.InstanceID, m, nil, nil) {
 				return errCriticalPersistenceIdentity
 			}
 			return nil
 		},
-		reject: func() { delete(w.criticalSummonIDs, m.ID) },
-		afterAck: func() {
-			// Runtime coordinates are not in the account write. Resolve occupancy
-			// again after the wait without changing the materialized entity ID.
-			m.X, m.Y = w.findFreeGameplayPosition(p, nil, oldX, oldY, 3)
-			delete(w.criticalSummonIDs, m.ID)
-			w.commitContractSummon(plan)
-		},
-		releaseQuarantine: func(string) {
-			if w.criticalSummonIDs[m.ID] == m {
-				delete(w.criticalSummonIDs, m.ID)
-			}
-		},
+		reject:            release,
+		afterAck:          func() { release(); w.commitContractSummon(plan) },
+		releaseQuarantine: func(string) { release() },
 	}
 	err := w.queueCriticalAccountWrite(p, proposed, criticalWrite{}, "contract summon", "The summon could not be created.",
 		func() { p.Char.Inv[slot] = proposed.Chars[p.CharSlot].Inv[slot] },
@@ -124,6 +127,10 @@ func (w *World) queueContractSummon(p *Player, slot byte, rule model.VolatileRul
 		if w.criticalSummonIDs == nil {
 			w.criticalSummonIDs = make(map[uint16]*Mob)
 		}
+		if w.criticalSummonTiles == nil {
+			w.criticalSummonTiles = make(map[criticalTeleportTile]*Mob)
+		}
+		w.criticalSummonTiles[tile] = m
 		admitted, w.criticalSummonIDs[m.ID] = true, m
 	}
 	return err

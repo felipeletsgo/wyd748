@@ -5,10 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"golang.org/x/sync/semaphore"
 )
 
 // postgresCleanupTimeout bounds rollback independently of the operation
@@ -16,7 +18,33 @@ import (
 // cleanup never sends COMMIT, so it cannot extend a publication deadline.
 const postgresCleanupTimeout = time.Second
 
+const postgresCriticalGateWeight = 4
+
 type postgresCriticalBegin func(context.Context, pgx.TxOptions) (pgx.Tx, error)
+
+// postgresCriticalGate bounds concurrent critical account writers on first
+// attempts and grants exclusive access on certified serialization retries.
+type postgresCriticalGate struct {
+	once sync.Once
+	sem  *semaphore.Weighted
+}
+
+func (g *postgresCriticalGate) acquire(ctx context.Context, exclusive bool) (func(), error) {
+	if g == nil {
+		return func() {}, nil
+	}
+	g.once.Do(func() {
+		g.sem = semaphore.NewWeighted(postgresCriticalGateWeight)
+	})
+	weight := int64(1)
+	if exclusive {
+		weight = postgresCriticalGateWeight
+	}
+	if err := g.sem.Acquire(ctx, weight); err != nil {
+		return nil, err
+	}
+	return func() { g.sem.Release(weight) }, nil
+}
 
 // withCertifiedSerializableTx is used by migrated critical adapters. A callback
 // must use only its supplied transaction and must never commit it itself. Unlike
@@ -24,11 +52,20 @@ type postgresCriticalBegin func(context.Context, pgx.TxOptions) (pgx.Tx, error)
 // proves rejection. A transport error during COMMIT remains unknown, even when
 // a subsequent rollback succeeds; retrying could duplicate committed effects.
 func (s *PostgresStore) withCertifiedSerializableTx(run func(context.Context, pgx.Tx) error) error {
+	return s.withCertifiedSerializableTxGate(run, nil)
+}
+
+func (s *PostgresStore) withGatedCertifiedSerializableTx(run func(context.Context, pgx.Tx) error) error {
+	return s.withCertifiedSerializableTxGate(run, &s.criticalGate)
+}
+
+func (s *PostgresStore) withCertifiedSerializableTxGate(run func(context.Context, pgx.Tx) error,
+	gate *postgresCriticalGate) error {
 	started := time.Now()
 	defer observePostgresTransaction(started)
 	ctx, cancel := s.postgresContext()
 	defer cancel()
-	return s.certifiedTxWithReconciliation(ctx, s.pool.BeginTx, run, postgresReconcileBudget)
+	return s.certifiedTxWithReconciliationGate(ctx, s.pool.BeginTx, run, postgresReconcileBudget, gate)
 }
 
 // certifiedTxWithReconciliation records each attempt's top-level transaction
@@ -36,14 +73,19 @@ func (s *PostgresStore) withCertifiedSerializableTx(run func(context.Context, pg
 // unknown; its exact ID is then resolved before the result leaves the worker.
 func (s *PostgresStore) certifiedTxWithReconciliation(ctx context.Context, begin postgresCriticalBegin,
 	run func(context.Context, pgx.Tx) error, budget time.Duration) error {
+	return s.certifiedTxWithReconciliationGate(ctx, begin, run, budget, nil)
+}
+
+func (s *PostgresStore) certifiedTxWithReconciliationGate(ctx context.Context, begin postgresCriticalBegin,
+	run func(context.Context, pgx.Tx) error, budget time.Duration, gate *postgresCriticalGate) error {
 	var xid string
-	err := certifiedSerializableTx(ctx, begin, func(ctx context.Context, tx pgx.Tx) error {
+	err := certifiedSerializableTxWithGate(ctx, begin, func(ctx context.Context, tx pgx.Tx) error {
 		xid = ""
 		if err := tx.QueryRow(ctx, `SELECT pg_current_xact_id()::text`).Scan(&xid); err != nil {
 			return err
 		}
 		return run(ctx, tx)
-	})
+	}, gate)
 	if err == nil || IsWriteRejected(err) || xid == "" {
 		return err
 	}
@@ -52,17 +94,18 @@ func (s *PostgresStore) certifiedTxWithReconciliation(ctx context.Context, begin
 
 func certifiedSerializableTx(ctx context.Context, begin postgresCriticalBegin,
 	run func(context.Context, pgx.Tx) error) error {
+	return certifiedSerializableTxWithGate(ctx, begin, run, nil)
+}
+
+func certifiedSerializableTxWithGate(ctx context.Context, begin postgresCriticalBegin,
+	run func(context.Context, pgx.Tx) error, gate *postgresCriticalGate) error {
 	var last error
 	for attempt := 0; attempt < 3; attempt++ {
 		if err := ctx.Err(); err != nil {
 			return rejectWrite(fmt.Errorf("store: critical transaction deadline: %w", err))
 		}
-		tx, err := begin(ctx, pgx.TxOptions{IsoLevel: pgx.Serializable})
-		if err != nil {
-			return rejectWrite(err) // No transaction callback has run.
-		}
-		err = certifiedTransactionAttempt(ctx, tx, run)
-		if err == nil || !IsWriteRejected(err) || !isRetryablePostgres(err) {
+		err, retryable := certifiedSerializableAttempt(ctx, begin, run, gate, attempt > 0)
+		if !retryable {
 			return err
 		}
 		last = err
@@ -79,6 +122,21 @@ func certifiedSerializableTx(ctx context.Context, begin postgresCriticalBegin,
 		}
 	}
 	return rejectWrite(fmt.Errorf("store: critical transaction retry limit: %w", last))
+}
+
+func certifiedSerializableAttempt(ctx context.Context, begin postgresCriticalBegin,
+	run func(context.Context, pgx.Tx) error, gate *postgresCriticalGate, exclusive bool) (error, bool) {
+	release, err := gate.acquire(ctx, exclusive)
+	if err != nil {
+		return rejectWrite(fmt.Errorf("store: critical transaction deadline: %w", err)), false
+	}
+	defer release()
+	tx, err := begin(ctx, pgx.TxOptions{IsoLevel: pgx.Serializable})
+	if err != nil {
+		return rejectWrite(err), false // No transaction callback has run.
+	}
+	err = certifiedTransactionAttempt(ctx, tx, run)
+	return err, err != nil && IsWriteRejected(err) && isRetryablePostgres(err)
 }
 
 func certifiedTransactionAttempt(ctx context.Context, tx pgx.Tx,
@@ -184,6 +242,15 @@ func (e *UnresolvedCommitError) Unwrap() error { return e.Cause }
 // "committed", "aborted", "in progress" or "" when it is unknown.
 func (s *PostgresStore) TransactionStatus(xid string) (string, error) {
 	return s.transactionStatus(context.Background(), xid)
+}
+
+// TransactionStatusContext returns PostgreSQL's status of one top-level
+// transaction while honoring caller cancellation and the query timeout.
+func (s *PostgresStore) TransactionStatusContext(ctx context.Context, xid string) (string, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return s.transactionStatus(ctx, xid)
 }
 
 func (s *PostgresStore) transactionStatus(parent context.Context, xid string) (string, error) {

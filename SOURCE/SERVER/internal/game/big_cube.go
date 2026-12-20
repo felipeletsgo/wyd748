@@ -69,17 +69,22 @@ func (w *World) resolveBigCubeQuestion(inst *ItemInstance, now time.Time) bool {
 		return false
 	}
 	type result struct {
-		player *Player
-		char   model.Char
-		x, y   uint16
-		ok     bool
-		levels int
-		exp    uint32
+		player         *Player
+		char           model.Char
+		x, y           uint16
+		ok             bool
+		levels         int
+		exp            uint32
+		cytheraChanged bool
 	}
 	results := make([]result, 0, len(inst.MemberIDs))
 	accounts := make([]*model.Account, 0, len(inst.MemberIDs))
 	seenAccounts := make(map[*model.Account]struct{}, len(inst.MemberIDs))
 	answers := w.captureInstanceQuizAnswers(inst, quiz, now)
+	tiles, ok := w.reserveQuizDepartures(inst, answers)
+	if !ok {
+		return false
+	}
 	for _, id := range inst.MemberIDs {
 		p := w.playersByID[id]
 		if p == nil || !p.InWorld || p.Char == nil || p.Account == nil {
@@ -91,13 +96,13 @@ func (w *World) resolveBigCubeQuestion(inst *ItemInstance, now time.Time) bool {
 			oldHP, oldMP := playerCurHP(p.Char), playerCurMP(p.Char)
 			current.levels, current.exp = grantExp(p.Char, quiz.RewardExp)
 			if current.levels > 0 {
-				updateCelestialCythera(p.Char)
+				current.cytheraChanged = updateCelestialCythera(p.Char)
 			}
 			w.recalcPlayer(p.Char)
 			setPlayerCurHP(p.Char, minU32(oldHP, playerMaxHP(p.Char)))
 			setPlayerCurMP(p.Char, minU32(oldMP, playerMaxMP(p.Char)))
 		} else if !current.ok {
-			p.X, p.Y = w.findFreePlayerPosition(inst.Config.ExitX, inst.Config.ExitY, 6, p)
+			p.X, p.Y = tiles.destinations[p].xy()
 			p.Char.X, p.Char.Y = p.X, p.Y
 		}
 		results = append(results, current)
@@ -147,7 +152,7 @@ func (w *World) resolveBigCubeQuestion(inst *ItemInstance, now time.Time) bool {
 	published := make([]bigCubeResult, 0, len(results))
 	for _, current := range results {
 		published = append(published, bigCubeResult{player: current.player, ok: current.ok,
-			levels: current.levels, exp: current.exp})
+			levels: current.levels, exp: current.exp, cytheraChanged: current.cytheraChanged})
 	}
 	restore := func() {
 		*inst = oldInstance
@@ -159,9 +164,11 @@ func (w *World) resolveBigCubeQuestion(inst *ItemInstance, now time.Time) bool {
 	completed := true
 	admitted := w.commitInstanceMutation("Big Cube answer", accounts, restore, func() {
 		delete(w.instanceQuizAnswers, inst)
+		tiles.confirm()
 		completed = w.publishBigCubeAnswer(inst, published, survivors, lastQuestion, now)
-	}, nil)
+	}, tiles.release, tiles.check)
 	if !admitted {
+		tiles.release()
 		return false
 	}
 	return completed
@@ -169,10 +176,11 @@ func (w *World) resolveBigCubeQuestion(inst *ItemInstance, now time.Time) bool {
 
 // bigCubeResult is the published part of one member's answer.
 type bigCubeResult struct {
-	player *Player
-	ok     bool
-	levels int
-	exp    uint32
+	player         *Player
+	ok             bool
+	levels         int
+	exp            uint32
+	cytheraChanged bool
 }
 
 // publishBigCubeAnswer runs after the answer is durable.
@@ -200,6 +208,10 @@ func (w *World) publishBigCubeAnswer(inst *ItemInstance, results []bigCubeResult
 		if current.levels > 0 {
 			p.Session.Send(playerScorePacket(p))
 			w.syncPlayerChaos(p)
+		}
+		if current.cytheraChanged {
+			sendOwnerEquipSlot(p, 1)
+			w.refreshAppearance(p)
 		}
 		p.Session.Send(wire.UpdateEtc(p.ID, *p.Char))
 		p.Session.Send(w.quizCorrectPacket(current.exp))

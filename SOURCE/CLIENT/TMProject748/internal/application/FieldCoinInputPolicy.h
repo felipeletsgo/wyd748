@@ -61,21 +61,31 @@ constexpr bool NarrowsToWireAmount(int mode)
     return mode == 0 || mode == 1 || mode == 2 || mode == kRuneDonationMode;
 }
 
-// Checks run in the original order. The carried coin is read only where the
-// scene read it: after the non-digit and negative tests, before the mode test.
-// A08-01: an amount above the wire domain is an invalid amount. Without this
-// bound, a trade amount with 11 or more digits overflowed the 11-byte
-// "%10lld" display buffer in B_IG_OK and terminated the client.
-template<class CarriedCoin>
-Rejection Validate(int mode, std::size_t length, bool nonDigit, long long value,
-    CarriedCoin&& carriedCoin)
+constexpr long long kGoldCap = 2000000000LL;
+
+constexpr long long AmountLimit(int mode, long long carried, long long cargo)
+{
+    if (mode == kRuneDonationMode)
+        return carried;
+    const long long source = mode == 2 ? cargo : carried;
+    const long long destination = mode == 1 ? 0 : (mode == 2 ? carried : cargo);
+    if (source < 0 || destination < 0 || destination >= kGoldCap)
+        return 0;
+    const long long room = kGoldCap - destination;
+    return source < room ? source : room;
+}
+
+inline Rejection Validate(int mode, std::size_t length, bool nonDigit, long long value,
+    long long carried, long long cargo)
 {
     if (length == 0)
         return Rejection::Empty;
-    if (!SkipsAmountCheck(mode) &&
-        (nonDigit || value < 0 || (value > carriedCoin() && (!mode || mode == kRuneDonationMode)) ||
-            (mode == kRuneDonationMode && value == 0) ||
-            (NarrowsToWireAmount(mode) && value > kMaxWireAmount)))
+    if (!SkipsAmountCheck(mode) && (nonDigit || value < 0))
+        return Rejection::InvalidAmount;
+    if (NarrowsToWireAmount(mode) &&
+        (value > kMaxWireAmount || value > AmountLimit(mode, carried, cargo) ||
+            (mode != 1 && value == 0) ||
+            (mode == kRuneDonationMode && value < 50000000 && value % 1000000 != 0)))
         return Rejection::InvalidAmount;
     if (nonDigit && mode == 12)
         return Rejection::InvalidName;

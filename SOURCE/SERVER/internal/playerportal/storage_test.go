@@ -25,6 +25,7 @@ func (b *memoryBackend) Inventory(_ context.Context, name string, slot int) (Sto
 	}
 	result := storageFixture(a.Chars[slot].Inv[:model.PlayerCarrySlots])
 	result.CharacterSlot = &slot
+	result.savedUID = a.Chars[slot].UID
 	return result, nil
 }
 
@@ -89,7 +90,7 @@ func TestStorageOwnershipPrivacyAndReadOnly(t *testing.T) {
 		if w.Code != 200 || b.profileName != "Player1" || body.Version != 1 || body.Source != "persisted snapshot" || body.Storage.AsOf.IsZero() || w.Header().Get("Cache-Control") != "no-store" {
 			t.Fatalf("invalid storage response: %d %s", w.Code, w.Body.String())
 		}
-		for _, private := range []string{"secret", "uid", "password", "expiresUnix", "activatedUnix", "999"} {
+		for _, private := range []string{"secret", "uid", "password", "expiresUnix", "activatedUnix", `"itemId":999`} {
 			if strings.Contains(w.Body.String(), private) {
 				t.Fatalf("private or reserved field leaked: %s", private)
 			}

@@ -153,6 +153,7 @@ func (s *JSONStore) prepareAccountItemUIDs(accounts ...*model.Account) (
 		}
 	}
 	for _, acc := range accounts {
+		acc.NormalizeArchOrigins()
 		repairLegacyAlternateFaceUIDs(acc)
 		accountKey := strings.ToLower(acc.Name)
 		for ref := range accountItemRefs(acc) {
@@ -231,6 +232,8 @@ func (s *JSONStore) initializeItemUIDs() error {
 		if err != nil {
 			return err
 		}
+		// An origin-only repair must reach disk even if every UID is canonical.
+		originsChanged := acc.NormalizeArchOrigins()
 		if err := acc.Validate(); err != nil {
 			return fmt.Errorf("store: indexar UIDs em %q: %w", entry.Name(), err)
 		}
@@ -238,7 +241,7 @@ func (s *JSONStore) initializeItemUIDs() error {
 		if err != nil {
 			return err
 		}
-		if charactersChanged != 0 || changed != 0 {
+		if originsChanged || charactersChanged != 0 || changed != 0 {
 			encoded, err := json.MarshalIndent(&acc, "", "  ")
 			if err != nil {
 				return err

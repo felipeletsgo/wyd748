@@ -61,6 +61,85 @@ func TestStatusPointBudgetPicksFormulaByEvolution(t *testing.T) {
 	}
 }
 
+func TestArchSelectionUsesMortalLevelAcknowledgedInSameSessionPostgres(t *testing.T) {
+	pg := newIsolatedAccountStore(t)
+	w, p, s := newEnterWorldPlayer(t, 1000, 1000)
+	w.store = pg
+	const dust = 414
+	w.items = map[uint16]model.ItemDef{dust: {Index: dust}, idealStoneItem: {Index: idealStoneItem}}
+	w.volatiles = model.VolatileCatalog{
+		Items: map[uint16]model.VolatileRule{
+			dust:           {Action: "grant_next_level", Consume: true},
+			idealStoneItem: {Action: "celestial_ideal", Consume: true},
+		},
+		ItemCodes: map[uint16]int{dust: 1, idealStoneItem: 187},
+	}
+	p.Account.Name, p.Account.PasswordHash = "LinkedEntry", "fixture"
+	mortal := &p.Account.Chars[0]
+	mortal.Name, mortal.Evolution = "LinkedMortal", "mortal"
+	mortal.UID, mortal.Score.Level, mortal.Exp = "11111111111141118111111111111111", 398, mortalNextLevel[398]
+	mortal.Inv[0] = model.Item{Index: dust, UID: "44444444444444448444444444444444"}
+	arch := model.Char{
+		Name: "LinkedArch", Evolution: "arch", UID: "22222222222242228222222222222222",
+		ArchMortalUID: mortal.UID, ArchMortalLevel: mortal.Score.Level,
+		Score: &model.Score{Version: model.ScoreVersion, Level: model.CelestialMinimumArchLevel, CurHP: 1, MaxHP: 1000},
+		Exp:   mortalNextLevel[model.CelestialMinimumArchLevel],
+	}
+	arch.Inv[0] = model.Item{Index: idealStoneItem, UID: "33333333333343338333333333333333"}
+	syncProgression(&arch)
+	p.Account.Chars = append(p.Account.Chars, arch)
+	if err := pg.CreateAccount(p.Account); err != nil {
+		t.Fatal(err)
+	}
+	var err error
+	p.Account, err = pg.LoadAccount("LinkedEntry")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !w.claimAccountSession(s, p.Account.Name) {
+		t.Fatal("fixture could not claim account")
+	}
+	q := newCriticalTestQueue(t, pg, 1, 2)
+	w.criticalWrites = newCriticalPersistenceOwner(q)
+	settle := func() {
+		t.Helper()
+		result := awaitCriticalResult(t, q)
+		if result.err != nil {
+			t.Fatal(result.err)
+		}
+		w.applyCriticalCompletion(result)
+	}
+	w.onEnterWorld(s, enterWorldPacket(0))
+	if !p.InWorld || p.Char.Score.Level != 398 {
+		t.Fatal("Mortal did not enter at the initial level")
+	}
+	w.onUseItem(s, useItemPacket(0, 0))
+	if p.Char.Score.Level != 398 || p.Account.Chars[1].ArchMortalLevel != 398 {
+		t.Fatal("source or linked level changed before acknowledgement")
+	}
+	settle()
+	saved, err := pg.LoadAccount(p.Account.Name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Char.Score.Level != 399 || saved.Chars[0].Score.Level != 399 || saved.Chars[0].Inv[0].Index != 0 ||
+		p.Account.Chars[1].ArchMortalLevel != 399 || saved.Chars[1].ArchMortalLevel != 399 {
+		t.Fatal("acknowledged source level, linked Arch level and item use did not settle together")
+	}
+	w.handle(characterLogoutCommand(p))
+	settle()
+	w.onEnterWorld(s, enterWorldPacket(1))
+	if !p.InWorld || p.CharSlot != 1 || p.Char.ArchMortalUID != saved.Chars[0].UID ||
+		p.Char.Score.StatusPts != arch.Score.StatusPts+archPointsPerMortalLevel {
+		t.Fatal("same-session Arch selection did not use the new Mortal level for its point budget")
+	}
+	w.onUseItem(s, useItemPacket(0, 0))
+	settle()
+	if p.InWorld || p.Account.Chars[1].Evolution != "celestial" || p.Account.Chars[1].Inv[0].Index != 0 {
+		t.Fatal("the new linked level did not unlock evolution in the same session")
+	}
+}
+
 // TestRefreshArchMortalLevelFollowsMortal cobre o comportamento dinamico: subir
 // o Mortal DEPOIS da ascensao continua fortalecendo o Arch.
 func TestRefreshArchMortalLevelFollowsMortal(t *testing.T) {

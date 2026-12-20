@@ -2,6 +2,7 @@ package game
 
 import (
 	"encoding/binary"
+	"sync/atomic"
 	"time"
 
 	"wydgo/internal/net"
@@ -15,9 +16,30 @@ const playerChallengeTTL = 30 * time.Second
 // e retornam. Recebe-lo pelo game loop ja comprova atividade da sessao.
 func (w *World) onPing(_ *net.Session, _ []byte) {}
 
-// onPlayerChallenge trata o convite e a aceitacao do desafio entre jogadores.
-// O mesmo opcode e reutilizado pelo client: Parm2 0..3 solicita o desafio e
-// Parm2=4 aceita o convite recebido.
+var nextChallengeID atomic.Uint64
+
+func challengeFrame(recipient uint16, inviter uint16, mode uint32, id uint64) []byte {
+	b := wire.Build(wire.OpChallengeDecision, recipient, 32)
+	binary.LittleEndian.PutUint32(b[12:], uint32(inviter))
+	binary.LittleEndian.PutUint32(b[16:], mode)
+	binary.LittleEndian.PutUint32(b[20:], 1)
+	binary.LittleEndian.PutUint64(b[24:], id)
+	return b
+}
+
+func (w *World) onChallengeDecision(s *net.Session, b []byte) {
+	p := w.players[s]
+	if p == nil || s.IsClosed() || !p.InWorld || p.Char == nil || len(b) != 32 || wire.ParseHeader(b).ID != p.ID || binary.LittleEndian.Uint32(b[20:]) != 1 {
+		return
+	}
+	if p.ChallengeID == 0 || p.ChallengeID != binary.LittleEndian.Uint64(b[24:]) ||
+		uint32(p.ChallengeFrom) != binary.LittleEndian.Uint32(b[12:]) || p.ChallengeMode != binary.LittleEndian.Uint32(b[16:]) {
+		s.TrySendOptional(0, wire.MessagePanel(w.msgFor(p, "_WG_Player_Challenge_Expired")))
+		return
+	}
+	w.acceptPlayerChallenge(s, p, p.ChallengeFrom)
+}
+
 func (w *World) onPlayerChallenge(s *net.Session, pkt []byte) {
 	p := w.players[s]
 	if p == nil || s.IsClosed() || !p.InWorld || p.Char == nil || len(pkt) != 20 {
@@ -30,14 +52,6 @@ func (w *World) onPlayerChallenge(s *net.Session, pkt []byte) {
 	}
 	challengerID := binary.LittleEndian.Uint32(pkt[12:16])
 	mode := binary.LittleEndian.Uint32(pkt[16:20])
-	if mode == 4 {
-		if challengerID > uint32(^uint16(0)) {
-			w.recordSecurityViolation(s, wire.OpPlayerChallenge, "invalid challenger ID")
-			return
-		}
-		w.acceptPlayerChallenge(s, p, uint16(challengerID))
-		return
-	}
 	if mode > 3 || challengerID == 0 || challengerID > uint32(^uint16(0)) {
 		w.recordSecurityViolation(s, wire.OpPlayerChallenge, "desafio invalido")
 		return
@@ -50,12 +64,16 @@ func (w *World) onPlayerChallenge(s *net.Session, pkt []byte) {
 		s.Send(wire.MessagePanel(w.msg("_WG_Selected_Player_No_Longer_Nearby")))
 		return
 	}
+	id := nextChallengeID.Add(1)
+	if !target.Session.TrySendOptional(0, challengeFrame(wire.SceneField, challenger.ID, mode, id)) {
+		return
+	}
+	target.ChallengeID = id
 	target.ChallengeFrom = challenger.ID
 	target.ChallengeSession = challenger.Session
 	target.ChallengeMode = mode
 	target.ChallengeUntil = w.now().Add(playerChallengeTTL)
-	target.Session.Send(wire.StandardParm2(wire.OpPlayerChallenge, target.ID,
-		uint32(challenger.ID), mode))
+
 }
 
 func (w *World) acceptPlayerChallenge(s *net.Session, target *Player, challengerID uint16) {
@@ -78,13 +96,15 @@ func (w *World) acceptPlayerChallenge(s *net.Session, target *Player, challenger
 		s.Send(wire.MessagePanel(w.msgFor(target, "_WG_Player_Challenge_No_Longer_Valid")))
 		return
 	}
-	if rejection := w.startPlayerChallenge(target, challenger, mode); rejection != "" {
+	decision := &challengeDecision{target: target, inviter: challenger, mode: mode, deadline: deadline}
+	if rejection := w.startPlayerChallenge(decision); rejection != "" {
 		challenger.Session.Send(wire.MessagePanel(w.msgFor(challenger, rejection)))
 		s.Send(wire.MessagePanel(w.msgFor(target, rejection)))
 	}
 }
 
 func (p *Player) clearPlayerChallenge() {
+	p.ChallengeID = 0
 	p.ChallengeFrom = 0
 	p.ChallengeSession = nil
 	p.ChallengeMode = 0

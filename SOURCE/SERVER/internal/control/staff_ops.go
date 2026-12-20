@@ -118,10 +118,14 @@ type Sanction struct {
 }
 
 type SanctionsView struct {
-	Version   int        `json:"version"`
-	AsOf      time.Time  `json:"asOf"`
-	Account   string     `json:"account"`
-	Sanctions []Sanction `json:"sanctions"`
+	Active           []Sanction `json:"active"`
+	ActiveBans       int        `json:"activeBans"`
+	ActiveMutes      int        `json:"activeMutes"`
+	NextActiveBefore int64      `json:"nextActiveBefore,omitempty"`
+	Version          int        `json:"version"`
+	AsOf             time.Time  `json:"asOf"`
+	Account          string     `json:"account"`
+	Sanctions        []Sanction `json:"sanctions"`
 }
 
 // SanctionResult reports the durable record and its live effect. Live is
@@ -136,7 +140,7 @@ type SanctionResult struct {
 }
 
 type SanctionSource interface {
-	AccountSanctions(context.Context, string) (SanctionsView, error)
+	AccountSanctions(context.Context, string, int64) (SanctionsView, error)
 	ApplySanction(context.Context, string, SanctionCommand, func() bool) (SanctionResult, error)
 	RevokeSanction(context.Context, string, int64, SanctionRevokeCommand, func() bool) (SanctionResult, error)
 }
@@ -239,15 +243,19 @@ const (
 
 // ShutdownCommand schedules, reschedules or cancels a maintenance shutdown.
 type ShutdownCommand struct {
-	Version      int    `json:"version"`
-	OperationID  string `json:"operationId"`
-	Action       string `json:"action"`
-	Mode         string `json:"mode"`
-	DelaySeconds int    `json:"delaySeconds"`
-	Reason       string `json:"reason"`
+	ExpectedRevision int64  `json:"expectedRevision,string,omitempty"`
+	Version          int    `json:"version"`
+	OperationID      string `json:"operationId"`
+	Action           string `json:"action"`
+	Mode             string `json:"mode"`
+	DelaySeconds     int    `json:"delaySeconds"`
+	Reason           string `json:"reason"`
 }
 
 func (c ShutdownCommand) Validate() error {
+	if (c.Action == "schedule" && c.ExpectedRevision != 0) || (c.Action != "schedule" && c.ExpectedRevision <= 0) {
+		return errors.New("invalid_command")
+	}
 	if c.Version != 1 || !validOperationID(c.OperationID) || !validReason(c.Reason) {
 		return errors.New("invalid_command")
 	}
@@ -267,6 +275,7 @@ func (c ShutdownCommand) Validate() error {
 }
 
 type ShutdownStatus struct {
+	Revision         int64      `json:"revision,string"`
 	Version          int        `json:"version"`
 	AsOf             time.Time  `json:"asOf"`
 	Scheduled        bool       `json:"scheduled"`

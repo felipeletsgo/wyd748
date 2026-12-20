@@ -429,21 +429,9 @@ void TMHuman::MoveGet(TMItem* pTarget)
     if (pTarget->m_stItem.sIndex == 773 || pTarget->m_stItem.sIndex == 746)
         return;
 
-    // Currency uses a valid Carry hint. The server credits only the balance.
-    int destPos = 0;
-    if (BASE_GetItemAbility(&pTarget->m_stItem, EF_VOLATILE) != 2)
-    {
-        auto* pGrid = pScene->m_pGridInv;
-        if (!pGrid)
-            return;
-        int gridType = BASE_GetItemAbility(&pTarget->m_stItem, EF_GRID);
-        if (gridType < 0 || gridType > 7)
-            gridType = 0;
-        const auto cell = pGrid->CanAddItemInEmpty(g_pItemGridXY[gridType][0], g_pItemGridXY[gridType][1]);
-        if (cell.x < 0 || cell.y < 0)
-            return;
-        destPos = cell.x + 9 * cell.y;
-    }
+    const int destPos = pScene->PickupDestination(pTarget);
+    if (destPos < 0)
+        return;
 
     MSG_GetItem stGetItem{};
     stGetItem.Header.ID = m_dwID;

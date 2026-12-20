@@ -8,6 +8,7 @@ func TestCorruptedCrystalDeadlineWaitsForPendingDeath(t *testing.T) {
 	now := clock.Now()
 	event.deadline = now
 	crystal.Dead = true
+	crystal.pendingDefeat = true
 
 	w.tickCorruptedCrystal(now)
 	if event.phase != crystalLarge || event.deadline.IsZero() || event.live[crystal.ID] != crystal ||

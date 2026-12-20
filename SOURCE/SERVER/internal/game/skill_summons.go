@@ -76,14 +76,33 @@ func (w *World) removeContractSummons(ownerID uint16) {
 // player enters/leaves a private instance while an already materialized
 // summon still carries the previous public/runtime identity.
 func (w *World) rebindSummonGameplaySpace(summon *Mob, space string) {
-	if summon == nil || summon.InstanceID == space {
+	if summon == nil || isThornWall(summon) || (!summon.waitingForTile && summon.InstanceID == space) {
 		return
 	}
-	for _, viewer := range w.players {
-		w.hideMob(viewer, summon, 0)
+	if owner := w.playerByID(summon.SummonerID); owner != nil {
+		w.relocateSummon(owner, summon, space)
 	}
-	summon.InstanceID = space
-	w.publishMobSpawn(summon)
+}
+
+func (w *World) followerArea(owner *Player, space string, x, y uint16) bool {
+	if owner == nil || owner.Char == nil {
+		return false
+	}
+	switch space {
+	case "":
+		return w.guildCityAreaAllowed(owner.Char, x, y)
+	case challengeSpace:
+		return challengeArena.contains(x, y)
+	default:
+		return instanceMemberInStageAt(w.itemInstances[space], owner, x, y)
+	}
+}
+
+func (w *World) followerLanding(owner *Player, m *Mob, space string, radius int) (uint16, uint16, bool) {
+	return w.searchLanding(owner.X, owner.Y, radius, func(x, y uint16) bool {
+		return (x != owner.X || y != owner.Y) && w.followerArea(owner, space, x, y) &&
+			!w.positionOccupiedInGameplaySpace(x, y, space, m, nil, nil)
+	})
 }
 
 type contractSummonPlan struct {
@@ -98,8 +117,8 @@ func (w *World) planContractSummon(owner *Player, t *model.VolatileSummon) (*con
 	if owner == nil || owner.Char == nil || w.criticalPlayerReserved(owner) || t == nil || t.Face == 0 || t.HP == 0 {
 		return nil, false
 	}
-	x, y := w.findFreeGameplayPosition(owner, nil, owner.X, owner.Y, summonFollowDistance)
-	if !w.terrain.Walkable(x, y) {
+	x, y, ok := w.followerLanding(owner, nil, w.playerRuntimeInstanceID(owner.ID), summonFollowDistance)
+	if !ok {
 		return nil, false
 	}
 	attackRun := uint32(clampInt(int(t.MoveSpeed), 1, 15))
@@ -229,7 +248,16 @@ func (w *World) castSummon(owner *Player, skill model.SkillDef, mastery int) boo
 			continue
 		}
 		if m := existing[i]; m != nil {
+			m.TargetID = 0
+			if !m.waitingForTile && m.InstanceID == space && chebyshev(m.X, m.Y, owner.X, owner.Y) <= summonFollowDistance &&
+				(m.X != owner.X || m.Y != owner.Y) && w.followerArea(owner, space, m.X, m.Y) && !w.positionOccupiedInGameplaySpace(m.X, m.Y, space, m, nil, nil) {
+				continue
+			}
 			w.relocateSummon(owner, m, space)
+			continue
+		}
+		x, y, ok := w.followerLanding(owner, nil, space, summonFollowDistance)
+		if !ok {
 			continue
 		}
 		mobID := w.allocMobID()
@@ -238,7 +266,6 @@ func (w *World) castSummon(owner *Player, skill model.SkillDef, mastery int) boo
 			// Keep the MP charge when part of the group already exists.
 			return spawned > 0
 		}
-		x, y := w.findFreeGameplayPosition(owner, nil, owner.X, owner.Y, summonFollowDistance)
 		base := playerInt(owner.Char) + playerCon(owner.Char)
 		attack := template.baseAttack + base*template.minDamage/60 + mastery*template.maxDamage/60
 		defense := template.baseDefense + base*template.minDefense/100 + mastery*template.maxDefense/100
@@ -282,19 +309,23 @@ type summonCombatTarget struct {
 const summonCommandRange = 30
 
 func (w *World) summonTarget(owner *Player, id uint16) summonCombatTarget {
+	return w.summonTargetAt(owner, id, w.now())
+}
+
+func (w *World) summonTargetAt(owner *Player, id uint16, now time.Time) summonCombatTarget {
 	if owner == nil || owner.Char == nil || w.criticalPlayerReserved(owner) || id == 0 || id == owner.ID {
 		return summonCombatTarget{}
 	}
 	if id >= 1000 {
 		m := w.mobByID(id)
-		if m == nil || m.HP == 0 || !w.playerCanInteractWithMob(owner, m) ||
+		if m == nil || m.HP == 0 || !w.playerCanInteractWithMobAt(owner, m, now) ||
 			chebyshev(owner.X, owner.Y, m.X, m.Y) > summonCommandRange {
 			return summonCombatTarget{}
 		}
 		return summonCombatTarget{id: id, x: m.X, y: m.Y, mob: m}
 	}
 	p := w.playerByID(id)
-	if !w.canInitiatePvP(owner, p) || !validMobTargetAt(p, w.now()) || p == owner ||
+	if !w.canInitiatePvP(owner, p) || !validMobTargetAt(p, now) || p == owner ||
 		!w.playersShareGameplaySpace(owner, p) ||
 		p.Party != nil && p.Party == owner.Party ||
 		chebyshev(owner.X, owner.Y, p.X, p.Y) > summonCommandRange {
@@ -304,33 +335,44 @@ func (w *World) summonTarget(owner *Player, id uint16) summonCombatTarget {
 }
 
 func (w *World) ownerSummonTarget(owner *Player) summonCombatTarget {
+	return w.ownerSummonTargetAt(owner, w.now())
+}
+
+func (w *World) ownerSummonTargetAt(owner *Player, now time.Time) summonCombatTarget {
+	target, primary := w.preflightOwnerSummonTarget(owner, now)
+	if target.paused || primary {
+		return target
+	}
+	owner.CombatTargetID = 0
+	if target.id == 0 {
+		owner.LastAttackerID = 0
+	}
+	return target
+}
+
+func (w *World) preflightOwnerSummonTarget(owner *Player, now time.Time) (summonCombatTarget, bool) {
 	if owner == nil || w.criticalPlayerReserved(owner) {
-		return summonCombatTarget{paused: true}
+		return summonCombatTarget{paused: true}, false
 	}
 	if w.criticalPlayerReserved(w.playerByID(owner.CombatTargetID)) {
-		return summonCombatTarget{paused: true}
+		return summonCombatTarget{paused: true}, false
 	}
-	if target := w.summonTarget(owner, owner.CombatTargetID); target.id != 0 {
+	if target := w.summonTargetAt(owner, owner.CombatTargetID, now); target.id != 0 {
 		if target.mob != nil && w.criticalKillParticipantsReserved(owner, target.mob) {
-			return summonCombatTarget{paused: true}
+			return summonCombatTarget{paused: true}, false
 		}
-		return target
+		return target, true
 	}
 	// A held target is not an invalid command. Preflight the fallback before
 	// clearing either command, so a paused tick makes no owner-state changes.
 	if w.criticalPlayerReserved(w.playerByID(owner.LastAttackerID)) {
-		return summonCombatTarget{paused: true}
+		return summonCombatTarget{paused: true}, false
 	}
-	target := w.summonTarget(owner, owner.LastAttackerID)
+	target := w.summonTargetAt(owner, owner.LastAttackerID, now)
 	if target.mob != nil && w.criticalKillParticipantsReserved(owner, target.mob) {
-		return summonCombatTarget{paused: true}
+		return summonCombatTarget{paused: true}, false
 	}
-	owner.CombatTargetID = 0
-	if target.id != 0 {
-		return target
-	}
-	owner.LastAttackerID = 0
-	return summonCombatTarget{}
+	return target, false
 }
 
 // Idle summons stay close to their owner: they walk back beyond
@@ -348,23 +390,74 @@ func (w *World) relocateOwnerSummons(owner *Player) {
 	if owner == nil || !owner.InWorld {
 		return
 	}
-	space := w.playerRuntimeInstanceID(owner.ID)
-	for _, summon := range w.summons {
-		if summon == nil || summon.Dead || summon.SummonerID != owner.ID ||
-			summon.SummonKind == summonKindThornWall {
-			continue
+	w.publishOwnerFollowers([]*Player{owner})
+}
+
+func (w *World) publishOwnerFollowers(players []*Player) { w.publishPlannedFollowers(players, nil) }
+
+func (w *World) publishPlannedFollowers(players []*Player, planned followerDestinations) {
+	var placed []*Mob
+	for _, owner := range players {
+		space := w.playerRuntimeInstanceID(owner.ID)
+		for _, summon := range w.summons {
+			if summon == nil || summon.Dead || summon.SummonerID != owner.ID ||
+				summon.SummonKind == summonKindThornWall {
+				continue
+			}
+			if tile, ok := planned[summon]; ok && tile.space == space {
+				x, y := tile.xy()
+				w.installFollower(summon, space, x, y)
+			} else if !w.placeFollower(owner, summon, space) {
+				continue
+			}
+			w.showMob(owner, summon)
+			placed = append(placed, summon)
 		}
-		w.relocateSummon(owner, summon, space)
+	}
+	for _, summon := range placed {
+		w.publishRegisteredMobSpawn(summon)
 	}
 }
 
 func (w *World) relocateSummon(owner *Player, summon *Mob, space string) {
+	if w.placeFollower(owner, summon, space) {
+		w.publishRegisteredMobSpawn(summon)
+	}
+}
+
+func (w *World) placeFollower(owner *Player, summon *Mob, space string) bool {
+	x, y, ok := w.followerLanding(owner, summon, space, summonFollowDistance)
+	if !ok {
+		if !summon.waitingForTile {
+			for _, viewer := range w.players {
+				w.hideMob(viewer, summon, 0)
+			}
+			if key, found := w.mobCell[summon.ID]; found {
+				delete(w.mobCells[key], summon.ID)
+				if len(w.mobCells[key]) == 0 {
+					delete(w.mobCells, key)
+				}
+				delete(w.mobCell, summon.ID)
+			}
+		}
+		summon.waitingForTile = true
+		summon.TargetID = 0
+		return false
+	}
+	return w.installFollower(summon, space, x, y)
+}
+func (w *World) installFollower(summon *Mob, space string, x, y uint16) bool {
 	oldX, oldY := summon.X, summon.Y
 	oldSpace := summon.InstanceID
-	summon.X, summon.Y = w.findFreeGameplayPosition(owner, nil, owner.X, owner.Y, summonFollowDistance)
+	summon.X, summon.Y = x, y
 	summon.InstanceID = space
 	summon.TargetID = 0
-	w.moveMobSpatial(summon, oldX, oldY)
+	if summon.waitingForTile {
+		summon.waitingForTile = false
+		w.registerMobSpatial(summon)
+	} else {
+		w.moveMobSpatial(summon, oldX, oldY)
+	}
 	// The client routes a walking packet through terrain. Replace a visible
 	// actor at the destination when this change moves it without a path.
 	moved := oldX != summon.X || oldY != summon.Y || oldSpace != space
@@ -375,7 +468,7 @@ func (w *World) relocateSummon(owner *Player, summon *Mob, space string) {
 			w.hideMob(viewer, summon, 3)
 		}
 	}
-	w.publishRegisteredMobSpawn(summon)
+	return true
 }
 
 // followSummonOwner keeps an idle summon close to its owner. It does not
@@ -413,27 +506,32 @@ func (w *World) tickSummonCombat(now time.Time) {
 		if owner == nil || owner.Char == nil || !owner.InWorld || w.criticalPlayerReserved(owner) {
 			continue
 		}
+		if isThornWall(summon) {
+			continue
+		}
+		space := w.playerRuntimeInstanceID(owner.ID)
+		mount := summon.SummonKind == summonKindMount || summon.Def != nil && isCriaPetFace(summon.Def.Equip.Rosto.Index)
+		if !mount && summon.guardKind == guardNone && (summon.waitingForTile || summon.InstanceID != space) {
+			// Rebinding publishes the follower. Check the combat fence first.
+			if target, _ := w.preflightOwnerSummonTarget(owner, now); target.paused {
+				continue
+			}
+		}
+		w.rebindSummonGameplaySpace(summon, space)
+		if summon.waitingForTile {
+			continue
+		}
 		if summon.guardKind != guardNone {
 			w.tickContractGuard(owner, summon, now)
 			continue
 		}
-		passive := summon.SummonKind == summonKindThornWall || summon.SummonKind == summonKindMount ||
-			summon.Def != nil && isCriaPetFace(summon.Def.Equip.Rosto.Index)
-		var target summonCombatTarget
-		if !passive {
-			target = w.ownerSummonTarget(owner)
-			if target.paused {
-				continue
-			}
-		}
-		w.rebindSummonGameplaySpace(summon, w.playerRuntimeInstanceID(owner.ID))
-
-		if summon.SummonKind == summonKindThornWall {
+		// Baby mount pets are passive: follow the owner and never attack.
+		if mount {
+			w.followSummonOwner(owner, summon, now)
 			continue
 		}
-		// Baby mount pets are passive: follow the owner and never attack.
-		if summon.SummonKind == summonKindMount || summon.Def != nil && isCriaPetFace(summon.Def.Equip.Rosto.Index) {
-			w.followSummonOwner(owner, summon, now)
+		target := w.ownerSummonTargetAt(owner, now)
+		if target.paused {
 			continue
 		}
 		if target.id == 0 {
@@ -496,12 +594,14 @@ func (w *World) tickSummonCombat(now time.Time) {
 			if isCombatSummon(target.mob) {
 				damage = summonPvPDamage(damage)
 			}
-			damage, applied := w.applyMobEncounterDamage(target.mob, owner.ID, damage)
+			var reactions combatReactions
+			damage, applied := w.applyMobEncounterDamage(&reactions, target.mob, owner.ID, damage)
 			w.sendToMobView(summon, func() []byte {
 				return visual.packet(summon, target, damage, target.mob.Def.Score.MaxHP, false)
 			})
+			reactions.publish()
 			if target.mob.HP == 0 {
-				w.killMobState(owner, target.mob, damage, applied)
+				w.killMobStateAt(owner, target.mob, damage, applied, now)
 			} else if castsSpell && damage > 0 && activeMobAffectAt(target.mob, 19, now) == nil {
 				w.applySkillMobEffects(owner, target.mob, spell, bmSummonSpellMastery(summon, spell))
 			}

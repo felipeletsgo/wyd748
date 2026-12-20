@@ -11,6 +11,7 @@
       <div class="player-filter-actions"><button id="logs-submit" class="button primary" type="submit">Load newest</button><button id="logs-older" class="button subtle" type="button" disabled>Older →</button></div>
     </form>
     <p id="logs-status" class="muted" role="status" aria-live="polite">Not queried. Times are shown in UTC and in your local time.</p>
-    <div class="table-scroll"><table class="logs-table"><thead><tr><th>TIME (UTC)</th><th>LEVEL</th><th>MESSAGE</th></tr></thead><tbody id="logs-rows"><tr><td colspan="3" class="empty">No query has been made.</td></tr></tbody></table></div>
+    <p id="logs-empty" class="muted">No query has been made.</p>
+    <div class="table-scroll"><table class="logs-table"><thead><tr><th>TIME (UTC)</th><th>LEVEL</th><th>MESSAGE</th></tr></thead><tbody id="logs-rows"></tbody></table></div>
   </div>
 </section>

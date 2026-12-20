@@ -197,17 +197,17 @@ func TestPoisonMistPvPFromCatalog(t *testing.T) {
 }
 
 func TestTimedItemSweepRefreshesDisplayWithoutAccountWrite(t *testing.T) {
-	w, p, st, session := newTimedSwapWorld(t, nil)
+	w, p, st, session := costumeSlotTestWorld(t)
 	p.Char.Inv[0] = model.Item{}
-	p.Char.Equip[fairySlot] = model.Item{Index: 4300, UID: "33333333333343338333333333333333", ExpiresUnix: w.now().Add(7 * 24 * time.Hour).Unix()}
-	before := p.Char.Equip[fairySlot]
+	p.Char.Equip[model.CostumeSlot] = model.Item{Index: 3900, UID: "33333333333343338333333333333333", ExpiresUnix: w.now().Add(7 * 24 * time.Hour).Unix()}
+	before := p.Char.Equip[model.CostumeSlot]
 	for _, at := range []time.Time{w.now(), w.now().Add(time.Minute)} {
 		w.tickTimedItems(at)
 		pkt, ok := session.DequeuePacketForTest()
-		if !ok || !wire.Decrypt(pkt) || wire.ParseHeader(pkt).Type != wire.OpSendItem || binary.LittleEndian.Uint16(pkt[14:16]) != uint16(fairySlot) {
+		if !ok || !wire.Decrypt(pkt) || wire.ParseHeader(pkt).Type != wire.OpSendItem || binary.LittleEndian.Uint16(pkt[14:16]) != uint16(model.CostumeSlot) {
 			t.Fatal("timed item display was not refreshed")
 		}
-		if st.saves != 0 || p.Char.Equip[fairySlot] != before {
+		if st.saves != 0 || p.Char.Equip[model.CostumeSlot] != before {
 			t.Fatal("display refresh mutated or persisted the item")
 		}
 	}

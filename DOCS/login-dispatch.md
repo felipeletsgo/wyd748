@@ -75,8 +75,11 @@ receipt leaves the current request in place. A plain notice keeps the wait
 active. Requests without the tag receive the plain notice. The 15-second wait
 remains available when the server does not return a receipt.
 
-The first on-time ticket for the requested channel is retained. Socket close
-consumes the ticket once within the window. The field validates the saved
+The first matching ticket from the source starts a separate five-second wait
+for source closure. Duplicate tickets and requests cannot extend this wait.
+Only the next generation with a closed socket can consume the ticket once.
+Expiry discards the request and ticket and shows a localized timeout.
+The field validates the saved
 ticket and resolves a bounded endpoint after the source connection closes.
 It opens the destination and checks that the 116-byte `0x20D` enters the
 send queue. An invalid route, connect failure or send failure closes the

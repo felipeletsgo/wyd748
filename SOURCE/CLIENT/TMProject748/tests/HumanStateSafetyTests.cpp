@@ -214,7 +214,9 @@ void MovementTests(const std::function<void(bool, const char*)>& check)
     check(Contains(frameMove, "ground_route::NextWaypoint(nRouteIndex)") &&
         Contains(frameMove, "MoveTo(m_vecRouteBuffer[nextRouteIndex]);") &&
         Contains(frameMove, "m_vecRouteBuffer[nextRouteIndex] * fProgressRate") &&
-        Contains(frameMove, "GroundGetMask(m_vecRouteBuffer[nextRouteIndex])") &&
+        Contains(frameMove, "m_vecTargetPos.y)) : m_vecRouteBuffer[nextRouteIndex];") &&
+        Contains(frameMove, "TryActorHeight(end, m_nClass == 50, fNext)") &&
+        Contains(frameMove, "GroundGetMask(end)") &&
         Contains(frameMove, "vecNext = m_vecRouteBuffer[nextRouteIndex];") &&
         Contains(getRoute, "ground_route::NextWaypoint(m_nLastRouteIndex)") &&
         Contains(onPacketMove, "ground_route::NextWaypoint(m_nLastRouteIndex)"),
@@ -642,8 +644,9 @@ void PacketTests(const std::function<void(bool, const char*)>& check)
     check(source_contract::Before(remove, "ESCENE_TYPE::ESCENE_FIELD", "m_pPGTOver"),
         "A16-09 OnPacketRemoveMob tests the field scene before its members");
     check(source_contract::Before(remove, "ESCENE_TYPE::ESCENE_FIELD", "static_cast<TMFieldScene*>") &&
-        source_contract::Before(remove, "if (pFScene->m_pMyHuman)", "pFScene->m_pMyHuman->m_bParty = 0;"),
-        "B09#13 party removal still clears the list before the local actor exists");
+        source_contract::Before(remove, "ProjectPartyMember(m_dwID, this", "if (removeType == silentRemoval)") &&
+        remove.find("pPartyList->Empty()") == std::string::npos,
+        "B09#13 actor removal preserves the roster before the local actor exists");
     const auto render = ReadClientSource("internal/game/entities/TMHumanRender.cpp");
     const auto ui = ReadClientSource("internal/game/entities/TMHumanUI.cpp");
     const auto hover = source_contract::MaskCpp(source_contract::Method(ui, "int TMHuman::IsMouseOver()"));

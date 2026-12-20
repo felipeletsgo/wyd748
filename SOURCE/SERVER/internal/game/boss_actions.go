@@ -51,26 +51,8 @@ func (w *World) bossChangePhase(boss *BossRuntime, mob *Mob, action BossActionDe
 
 // bossCastSkill applies direct damage to the event's validated living player.
 func (w *World) bossCastSkill(boss *BossRuntime, mob *Mob, action BossActionDef, event BossEvent) {
-	target := w.playerByID(event.SourceID)
-	if !w.mobCanTargetPlayer(mob, target) {
-		return
-	}
-	// Use the configured range, falling back to melee range.
-	reach := action.CastRange
-	if reach <= 0 {
-		reach = mobAttackRange
-	}
-	if chebyshev(mob.X, mob.Y, target.X, target.Y) > reach {
-		return // The target left range after admission.
-	}
-	if !w.combatLineOfSight(mob.X, mob.Y, target.X, target.Y) {
-		return
-	}
-	skill, known := w.skills[action.SkillID]
-	if !known {
-		// Missing skills must not produce fabricated damage.
-		log.Printf("BOSS %q: skill %d missing from SkillData.csv; skipped",
-			boss.Profile.ID, action.SkillID)
+	target, skill, ok := w.bossSpellTarget(mob, action, event)
+	if !ok {
 		return
 	}
 	if action.Message != "" {
@@ -231,13 +213,13 @@ func (w *World) bossMitigateDamage(m *Mob, damage uint32) uint32 {
 
 // applyMobEncounterDamage resolves a summon or periodic hit with the same
 // shield and encounter events as direct player damage.
-func (w *World) applyMobEncounterDamage(m *Mob, sourceID uint16, damage uint32) (calculated, applied uint32) {
+func (w *World) applyMobEncounterDamage(out *combatReactions, m *Mob, sourceID uint16, damage uint32) (calculated, applied uint32) {
 	calculated = w.bossMitigateDamage(m, damage)
 	oldHP := m.HP
 	applied = minU32(calculated, oldHP)
 	m.HP -= applied
 	if applied > 0 {
-		w.notifyMobDamaged(m, oldHP, sourceID, applied)
+		w.stageMobDamage(out, m, oldHP, sourceID, applied)
 	}
 	return calculated, applied
 }
@@ -263,7 +245,8 @@ func (w *World) announceToMobView(m *Mob, message string) {
 	if message == "" {
 		return
 	}
-	w.sendToMobView(m, func() []byte { return wire.MessagePanel(w.tr(message)) })
+	text := w.tr(message)
+	w.sendToMobView(m, func() []byte { return wire.MessagePanel(text) })
 }
 
 // indexNPCDefinitionsByName keeps the first definition for each normalized name.
@@ -290,4 +273,24 @@ func (w *World) npcDefByName(name string) *model.NPCDef {
 		}
 	}
 	return nil
+}
+
+func (w *World) bossSpellTarget(mob *Mob, action BossActionDef, event BossEvent) (*Player, model.SkillDef, bool) {
+	target := w.playerByID(event.SourceID)
+	if !w.mobCanTargetPlayer(mob, target) {
+		return nil, model.SkillDef{}, false
+	}
+	// Use the configured range, falling back to melee range.
+	reach := action.CastRange
+	if reach <= 0 {
+		reach = mobAttackRange
+	}
+	if chebyshev(mob.X, mob.Y, target.X, target.Y) > reach {
+		return nil, model.SkillDef{}, false // The target left range after admission.
+	}
+	if !w.combatLineOfSight(mob.X, mob.Y, target.X, target.Y) {
+		return nil, model.SkillDef{}, false
+	}
+	skill, known := w.skills[action.SkillID]
+	return target, skill, known
 }

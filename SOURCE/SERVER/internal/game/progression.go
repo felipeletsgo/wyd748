@@ -83,8 +83,9 @@ func syncProgression(ch *model.Char) {
 	table := progressionTable(ch)
 	maxLevel := progressionMaxLevel(ch)
 	level := int(ch.Score.Level)
-	if level >= 0 && level <= int(maxLevel) {
+	if level >= 0 && level <= int(maxLevel) && level+1 < len(table) {
 		ch.NextExp = table[level+1]
+		ch.Hold = minU32(ch.Hold, heldExperienceLimit(ch))
 	} else if level > int(maxLevel) {
 		ch.NextExp = table[len(table)-1]
 	}

@@ -270,7 +270,12 @@ void WYD748_LayoutProbe(SControlContainer* container, unsigned int screenWidth,
 void WYD748_InstallDiagnostics()
 {
     char executable[MAX_PATH]{};
-    GetModuleFileNameA(nullptr, executable, MAX_PATH);
+    const DWORD length = GetModuleFileNameA(nullptr, executable, MAX_PATH);
+    if (!length || length >= MAX_PATH)
+    {
+        WYD748_DiagnosticsLog("CRASH capture unavailable stage=executable error=invalid_path\r\n");
+        return;
+    }
     char directory[MAX_PATH]{};
     strcpy_s(directory, executable);
     char* slash = strrchr(directory, '\\');

@@ -42,26 +42,36 @@ func TestTradeInvitationAdmissionAndExpiry(t *testing.T) {
 			w, _ := economyWorld(inviter, recipient)
 			clock := newFakeClock(time.Unix(2_000_000_000, 0))
 			w.clock = clock
-			w.onTrade(inviter.Session, tradePacket(recipient.ID, inviter.Char))
+			w.onTradeDecision(inviter.Session, final3Decision(recipient.ID, tradeInvite, 1))
 			if inviter.Trade == nil || recipient.Trade != nil || inviter.Trade.ExpiresAt != clock.Now().Add(tradeInviteTTL) {
 				t.Fatal("opening a trade did not create one pending invitation")
 			}
-			if _, ok := recipient.Session.DequeuePacketForTest(); !ok {
-				t.Fatal("recipient did not receive the invitation")
+			id := inviter.Trade.id
+			invite := tradeCheckResponse(t, recipient)
+			if len(invite) != 772 || wire.ParseHeader(invite).Type != wire.OpTradeState || invite[157] != tradeInvite ||
+				binary.LittleEndian.Uint64(invite[160:]) != id {
+				t.Fatal("recipient did not receive the versioned invitation")
 			}
 			clock.Advance(tc.wait)
-			w.onTrade(recipient.Session, tradePacket(inviter.ID, recipient.Char))
+			accept := final3Decision(inviter.ID, tradeActive, id)
+			w.onTradeDecision(recipient.Session, accept)
+			w.tickTrades(clock.Now())
 			if tc.want {
 				if inviter.Trade == nil || recipient.Trade == nil || inviter.Trade.invitation.session != nil ||
 					inviter.Trade.ExpiresAt != clock.Now().Add(tradeActiveTTL) || inviter.Trade.ExpiresAt != recipient.Trade.ExpiresAt {
 					t.Fatal("acceptance did not create an active pair with one deadline")
 				}
-			} else if inviter.Trade != nil || recipient.Trade != nil {
+			} else if inviter.Trade != nil || recipient.Trade != nil || recipient.incomingTrade != nil {
 				t.Fatal("expired invitation left an open trade")
 			} else {
-				packet, ok := recipient.Session.DequeuePacketForTest()
-				if !ok || !wire.Decrypt(packet) || wire.ParseHeader(packet).Type != wire.OpCloseTrade {
+				closed := tradeCheckResponse(t, recipient)
+				if len(closed) != 772 || wire.ParseHeader(closed).Type != wire.OpTradeState || closed[157] != tradeEnd ||
+					binary.LittleEndian.Uint16(closed[154:]) != inviter.ID || binary.LittleEndian.Uint64(closed[160:]) != id {
 					t.Fatal("expired acceptance did not clear the recipient's trade panel")
+				}
+				w.onTradeDecision(recipient.Session, accept)
+				if recipient.Trade != nil || recipient.incomingTrade != nil || recipient.Session.QueuedPacketsForTest() != 0 {
+					t.Fatal("a repeated acceptance reopened the expired invitation")
 				}
 			}
 		})

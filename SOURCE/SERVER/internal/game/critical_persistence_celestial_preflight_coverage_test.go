@@ -1,13 +1,101 @@
 package game
 
 import (
+	"bytes"
 	"errors"
 	"reflect"
 	"testing"
 	"time"
 
 	"wydgo/internal/model"
+	"wydgo/internal/wire"
 )
+
+func TestArcanaPaymentAndOwnerSlotAfterRoll(t *testing.T) {
+	for _, tc := range []struct {
+		name            string
+		queued, success bool
+	}{
+		{"direct_failure", false, false},
+		{"queued_failure", true, false},
+		{"direct_success", false, true},
+		{"queued_success", true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var w *World
+			var p *Player
+			var settle func()
+			if tc.queued {
+				world, player, backend, queue, release := criticalCelestialQueueFixture(t, maxCelestialLevel)
+				w, p = world, player
+				settle = func() {
+					awaitCriticalWrite(t, backend.entered)
+					if p.Session.QueuedPacketsForTest() != 0 || p.Char.Inv[0].Index != furyStoneItem {
+						t.Fatal("published or consumed before acknowledgement")
+					}
+					settleCriticalCelestialWrite(t, w, queue, release)
+				}
+			} else {
+				w, p, _ = newCelestialWorld(t, maxCelestialLevel)
+			}
+			w.rng = fixedRNG{value: celestialArcanaChance}
+			if tc.success {
+				w.rng = fixedRNG{value: celestialArcanaChance - 1}
+			}
+			c := p.Char
+			c.Evolution = "celestial"
+			want := model.Item{Index: 3501, Eff: [6]byte{43, 9}}
+			c.Equip[cytheraEquipSlot] = want
+			c.Inv[0] = model.Item{Index: furyStoneItem}
+			for k := range 4 {
+				c.Inv[k+1] = model.Item{Index: uint16(5334 + k)}
+			}
+			p.SpecialCoins = map[string]uint32{fameCounter: celestialFuryFame}
+			drainPlayerPackets(p)
+			w.useFuryStone(p.Session, p, &c.Inv[0], 0)
+			if settle != nil {
+				settle()
+			}
+			wantUpdates := 0
+			if tc.success {
+				want.Index = arcanaCytheraItem
+				wantUpdates = 1
+			}
+			if p.Char.Equip[cytheraEquipSlot] != want || p.Char.CelestialArcana != tc.success || counterBalance(p, fameCounter) != 0 {
+				t.Fatal("incorrect equipment, Arcana flag or fame")
+			}
+			for _, item := range p.Char.Inv[:5] {
+				if item.Index != 0 {
+					t.Fatal("material not consumed")
+				}
+			}
+			var carry, slots, appearance int
+			for p.Session.QueuedPacketsForTest() > 0 {
+				pkt := nextPacket(t, p)
+				switch wire.ParseHeader(pkt).Type {
+				case wire.OpUpdateCarry:
+					carry++
+					if !bytes.Equal(pkt[12:], wire.UpdateCarry(p.ID, p.Char.Inv[:], p.Char.Gold)[12:]) {
+						t.Fatal("stale payment")
+					}
+				case wire.OpSendItem:
+					if tc.success && bytes.Equal(pkt[12:], wire.SendItem(p.ID, placeEquip, 0, wire.CharacterFaceItem(*p.Char))[12:]) {
+						continue
+					}
+					slots++
+					if !bytes.Equal(pkt[12:], wire.SendItem(p.ID, placeEquip, cytheraEquipSlot, want)[12:]) {
+						t.Fatal("incorrect owner slot")
+					}
+				case wire.OpUpdateEquip:
+					appearance++
+				}
+			}
+			if carry != 1 || slots != wantUpdates || appearance != wantUpdates {
+				t.Fatalf("carry=%d slots=%d appearance=%d", carry, slots, appearance)
+			}
+		})
+	}
+}
 
 func TestCriticalCelestialRejectionsPreserveDetachedAccount(t *testing.T) {
 	tests := []struct {

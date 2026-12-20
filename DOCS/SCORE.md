@@ -108,6 +108,13 @@ The audit also checked ten timed horses and updated 12 timed KR imports via
 their source IDs. The adult mount HP caps and rider damage shares use the
 existing 7.48 rules.
 
+The [December candidate](bug-register.md#economy-review-december-2026)
+applies the destination type's HP limit after feeding, essence and stage
+changes. Before subtracting absorbed damage, discard any HP above the
+type limit in older saves. Food uses its own limit. Stage rewards stop at 60 longevity.
+Injury and starvation clear the food deadline at zero HP. The next eligible
+tick starts a full hour after revival.
+
 Classification `MODERNIZACAO_COMPATIVEL`. The KR tooltip displays attack
 speed in tenths of a percent.
 The four entries match the local values after unit conversion. The import

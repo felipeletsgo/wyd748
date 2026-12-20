@@ -133,3 +133,16 @@ func TestDiagnosticsHandleNonPositiveIntervalsAndEmptyMerge(t *testing.T) {
 		t.Fatalf("empty merge pool=%+v channels=%+v", pool, mergedChannels)
 	}
 }
+
+func TestBusyResourceDiagnosticIntervals(t *testing.T) {
+	first := RuntimeReading{Critical: CriticalReading{BusyByResource: map[string]int64{"guild": 10}}}
+	next := RuntimeReading{Critical: CriticalReading{BusyByResource: map[string]int64{"guild": 13, "character": 1}}}
+	_, _, current, _ := IntervalDiagnostics(first, next)
+	if current.BusyByResource["guild"] != 3 || current.BusyByResource["character"] != 1 {
+		t.Fatal(current)
+	}
+	_, _, merged, _ := MergeDiagnostics([]MetricsPoint{{Critical: current}, {Critical: current}})
+	if merged.BusyByResource["guild"] != 6 || merged.BusyByResource["character"] != 2 || merged.AdmissionRejected["busy"] != 0 {
+		t.Fatal(merged)
+	}
+}

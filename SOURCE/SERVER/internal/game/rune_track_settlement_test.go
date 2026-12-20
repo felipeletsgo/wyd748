@@ -1,11 +1,14 @@
 package game
 
 import (
+	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"wydgo/internal/model"
+	"wydgo/internal/wire"
 )
 
 type runeTrackSettlementStore struct{ *criticalInstanceRowsTestStore }
@@ -14,7 +17,7 @@ func (s *runeTrackSettlementStore) SaveAccounts(accounts ...*model.Account) erro
 	return s.record(criticalWrite{accounts: accounts})
 }
 
-func startTwoRuneTrackParties(t *testing.T) (*World, *Player, *Player, *ItemInstance, *fakeClock) {
+func startTwoRuneTrackParties(t *testing.T, room int) (*World, *Player, *Player, *ItemInstance, *fakeClock) {
 	t.Helper()
 	w, leader, _, _, clock := runeTrackTestWorld(t)
 	peer, _ := networkedTestPlayer(3, "PeerLeader", 3280, 1681)
@@ -29,10 +32,10 @@ func startTwoRuneTrackParties(t *testing.T) (*World, *Player, *Player, *ItemInst
 	}
 	for _, p := range []*Player{leader, peer} {
 		p.Char.Inv[0] = model.Item{Index: 5134}
-		setItemSanc(&p.Char.Inv[0], 4)
+		setItemSanc(&p.Char.Inv[0], room)
 		w.startUxmal(p.Session, p)
 	}
-	inst := w.itemInstances["uxmal:4"]
+	inst := w.itemInstances[fmt.Sprintf("uxmal:%d", room)]
 	clock.Advance(4 * time.Minute)
 	w.tickItemInstances(clock.Now())
 	clock.Advance(31 * time.Second)
@@ -44,7 +47,7 @@ func startTwoRuneTrackParties(t *testing.T) (*World, *Player, *Player, *ItemInst
 }
 
 func TestRuneTrackBlockedPartyDoesNotStopRoom(t *testing.T) {
-	w, _, peer, inst, clock := startTwoRuneTrackParties(t)
+	w, _, peer, inst, clock := startTwoRuneTrackParties(t, 4)
 	blocked := [2]uint16{3351, 1335}
 	w.terrain = model.TerrainMap{Height: make([]byte, model.TerrainCells), Attribute: make([]byte, model.AttributeCells)}
 	for y := int(blocked[1]) - 4; y <= int(blocked[1])+4; y++ {
@@ -69,7 +72,7 @@ func TestRuneTrackBlockedPartyDoesNotStopRoom(t *testing.T) {
 }
 
 func TestRuneTrackRejectedWritesRotatePartiesAndPopulation(t *testing.T) {
-	w, leader, peer, inst, clock := startTwoRuneTrackParties(t)
+	w, leader, peer, inst, clock := startTwoRuneTrackParties(t, 4)
 	for i := range inst.RuneTrack.Parties {
 		party := &inst.RuneTrack.Parties[i]
 		party.PendingReward = true
@@ -105,6 +108,84 @@ func TestRuneTrackRejectedWritesRotatePartiesAndPopulation(t *testing.T) {
 	clock.Advance(500 * time.Millisecond)
 	w.tickItemInstances(clock.Now())
 	rejectParty(peer)
+}
+
+func TestRuneTrackRabbitProgressStopsBeforeAndAfterRewardAck(t *testing.T) {
+	w, leader, peer, inst, clock := startTwoRuneTrackParties(t, 6)
+	w.rng = zeroRNG{}
+	groups := [][]*Player{w.runeTrackMembers(inst, &inst.RuneTrack.Parties[0]), w.runeTrackMembers(inst, &inst.RuneTrack.Parties[1])}
+	for _, members := range groups {
+		if len(members) != 2 {
+			t.Fatal("fixture requires two members per party")
+		}
+		for _, p := range members {
+			drainPackets(p)
+		}
+	}
+	checkProgress := func(first, second string) {
+		t.Helper()
+		for index, members := range groups {
+			for _, p := range members {
+				var progress []string
+				for _, packet := range readPvPTestPackets(t, p) {
+					if header := wire.ParseHeader(packet); header.Type == wire.OpMessagePanel {
+						message := strings.TrimRight(string(packet[12:]), "\x00")
+						if strings.Contains(message, " / ") {
+							progress = append(progress, message)
+						}
+					}
+				}
+				want := [2]string{first, second}[index]
+				if want == "" && len(progress) != 0 || want != "" && (len(progress) != 1 || progress[0] != w.trFor(p, want)) {
+					t.Fatalf("unexpected progress for %s: %q, want %q", p.Char.Name, progress, want)
+				}
+			}
+		}
+	}
+	tick := func() {
+		clock.Advance(time.Second)
+		w.tickItemInstances(clock.Now())
+	}
+	inst.RuneTrack.Targets = [3]int{1, 0, 100}
+	inst.RuneTrack.Collected = [3]int{0, 17, 0}
+	tick()
+	checkProgress("Rune Track: 0 / 1", "")
+	inst.RuneTrack.Targets[1] = 55
+	tick()
+	checkProgress("Rune Track: 0 / 1", "Rune Track: 17 / 55")
+	finishRuneMob(t, w, inst, leader, 5784, clock.Now())
+	finishRuneMob(t, w, inst, leader, 5776, clock.Now())
+	if !inst.RuneTrack.ObjectiveWon || !inst.RuneTrack.Parties[0].PendingReward || inst.RuneTrack.Parties[1].PendingReward {
+		t.Fatal("Rabbit King did not settle in favor of the winning party")
+	}
+	gain := inst.RuneTrack.Parties[0].Gold
+	leaderGold, peerGold := leader.Char.Gold, peer.Char.Gold
+	claimCriticalTestPlayers(t, w, groups[0]...)
+	gate, release := criticalGate(t)
+	backend := &criticalTestStore{entered: make(chan criticalWrite, 1), release: gate}
+	rows := &criticalInstanceRowsTestStore{&criticalInstanceAtomicTestStore{&criticalInstanceTestStore{backend}}}
+	queue := newCriticalTestQueue(t, rows, 1, 2)
+	t.Cleanup(release)
+	w.criticalWrites = newCriticalPersistenceOwner(queue)
+	tick()
+	awaitCriticalWrite(t, backend.entered)
+	tick()
+	checkProgress("", "")
+	if gain == 0 || leader.Char.Gold != leaderGold || peer.Char.Gold != peerGold {
+		t.Fatal("Rabbit King prize escaped the pending write")
+	}
+	release()
+	awaitReadyCriticalResults(t, queue, 1)
+	w.processCriticalCompletions(1)
+	completedTicks := inst.RuneTrack.Ticks
+	for range 2 {
+		tick()
+		checkProgress("", "")
+	}
+	if inst.RuneTrack.Ticks <= completedTicks || !inst.RuneTrack.Parties[0].Rewarded || inst.RuneTrack.Parties[1].Rewarded ||
+		leader.Char.Gold != leaderGold+gain || peer.Char.Gold != peerGold || len(queue.pending) != 0 {
+		t.Fatal("room did not resume population updates after settling the correct prize once")
+	}
 }
 
 func TestRuneTrackObjectiveUsesLethalHitBeforeDeadline(t *testing.T) {

@@ -30,7 +30,7 @@ func (b *memoryBackend) CharacterDetail(_ context.Context, name string, slot int
 			equipment = append(equipment, EquipmentItem{Slot: i, ItemID: c.Equip[i].Index, Effects: c.Equip[i].Eff})
 		}
 	}
-	detail := CharacterDetail{Character: Character{Slot: slot, Name: c.Name, Class: c.Class, Level: c.Score.Level, Evolution: c.Evolution},
+	detail := CharacterDetail{Character: Character{savedUID: c.UID, Slot: slot, Name: c.Name, Class: c.Class, Level: c.Score.Level, Evolution: c.Evolution},
 		Exp: c.Exp, Gold: c.Gold, CP: c.CP, AsOf: time.Date(2026, 10, 13, 0, 0, 0, 0, time.UTC), Equipment: equipment}
 	free := false
 	for slot := 0; slot < model.ArchCharacterSlots; slot++ {
@@ -53,7 +53,7 @@ func (b *memoryBackend) CharacterDetail(_ context.Context, name string, slot int
 
 func TestSavedCelestialAdviceUsesOriginLevelAndUsableInventory(t *testing.T) {
 	h, b := testHandler(t)
-	c := model.Char{Name: "ArchOne", Evolution: "arch", Score: &model.Score{Level: 355}, ArchMortalLevel: 399}
+	c := model.Char{UID: "arch-one", Name: "ArchOne", Evolution: "arch", Score: &model.Score{Level: 355}, ArchMortalLevel: 399}
 	c.Inv[62] = model.Item{Index: 5338, UID: "private-ideal-identity"}
 	b.accounts["player1"] = &model.Account{Chars: []model.Char{c}}
 	cookie, _ := authenticatedSession(t, h, "Player1")
@@ -134,7 +134,7 @@ func TestDisplayedFameIsOwnedSavedCharacterCounter(t *testing.T) {
 
 func TestSavedArchAdviceUsesEquippedItemsAndAccountSlots(t *testing.T) {
 	h, b := testHandler(t)
-	character := model.Char{Name: "Mortal", Score: &model.Score{Level: 370}, CP: -75,
+	character := model.Char{UID: "mortal-one", Name: "Mortal", Score: &model.Score{Level: 370}, CP: -75,
 		Equip: [16]model.Item{10: {Index: 1742}, 11: {Index: 1763}}}
 	b.accounts["player1"] = &model.Account{Chars: []model.Char{character}}
 	cookie, _ := authenticatedSession(t, h, "Player1")

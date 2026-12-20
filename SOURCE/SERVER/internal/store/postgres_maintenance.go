@@ -88,7 +88,11 @@ func (s *PostgresStore) ChangeMaintenance(ctx context.Context, actor string, cmd
 	if actor == "" || authorize == nil || !authorize() {
 		return p, "capability_required", false, nil
 	}
-	fingerprint := fmt.Sprintf("%#v", cmd)
+	// Preserve existing schedule receipts when adding the edit precondition.
+	fingerprint := fmt.Sprintf("control.ShutdownCommand{Version:%d, OperationID:%q, Action:%q, Mode:%q, DelaySeconds:%d, Reason:%q}", cmd.Version, cmd.OperationID, cmd.Action, cmd.Mode, cmd.DelaySeconds, cmd.Reason)
+	if cmd.ExpectedRevision != 0 {
+		fingerprint += fmt.Sprintf("@%d", cmd.ExpectedRevision)
+	}
 	var previous string
 	err = tx.QueryRow(ctx, `SELECT fingerprint,code FROM game_maintenance_operations WHERE actor=$1 AND operation_id=$2`,
 		actor, cmd.OperationID).Scan(&previous, &code)
@@ -111,6 +115,8 @@ func (s *PostgresStore) ChangeMaintenance(ctx context.Context, actor string, cmd
 		code = "already_scheduled"
 	case cmd.Action != "schedule" && !scheduled:
 		code = "not_scheduled"
+	case cmd.Action != "schedule" && cmd.ExpectedRevision != p.Revision:
+		code = "stale_plan"
 	case cmd.Action == "cancel":
 		_, err = tx.Exec(ctx, `UPDATE game_maintenance SET phase='cancelled',revision=revision+1 WHERE singleton`)
 		code = "ok"

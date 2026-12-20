@@ -243,6 +243,9 @@ func (w *World) announceBoss(x, y uint16, message string) {
 		return
 	}
 	for _, p := range w.nearbyWorldPlayers(x, y, bossAnnounceRadius) {
+		if !w.publicWorldPlayer(p) {
+			continue
+		}
 		p.Session.Send(wire.MessagePanel(w.trFor(p, message)))
 	}
 }

@@ -1,59 +1,65 @@
 #!/usr/bin/env bash
-# Switches the game between one process for both channels (wyd-game) and one
-# process per channel (wyd-game@1, wyd-game@2) (W9 phase 5). The channel
-# configurations are derived from /etc/wyd-go/server.txt. The switch refuses
-# while a player is connected and restores the single process when the channel
-# processes do not become ready. Usage: wyd-channel-processes enable|disable
+# Switch between one game process and one process per channel.
 set -euo pipefail
 test "$EUID" -eq 0
 mode=${1:?enable or disable}
+source /usr/local/sbin/wyd-release-services
+exec 8>>/srv/wyd-go/.release.lock
+flock -x -w 30 8
 test -f /etc/systemd/system/wyd-game@.service
 test -x /usr/local/sbin/wyd-channel-configs
-
-ready() {
-    local unit
-    for unit in "$@"; do systemctl is-active --quiet "$unit" || return 1; done
-    ss -lnt '( sport = :8281 )' | grep -q LISTEN &&
-        ss -lnt '( sport = :8282 )' | grep -q LISTEN &&
-        curl --fail --silent -o /dev/null -H 'Host: wyd.forjago.com' http://127.0.0.1:8082/readyz
-}
-wait_ready() {
-    local attempt
-    for attempt in {1..30}; do
-        if ready "$@"; then return 0; fi
-        sleep 1
-    done
-    return 1
-}
-
-if [ -n "$(ss -Htn state established '( sport = :8281 or sport = :8282 )')" ]; then
-    echo 'Active game connections prevent the switch' >&2
-    exit 1
-fi
+single=(wyd-game)
+split=(wyd-game@1 wyd-game@2)
+all=("${single[@]}" "${split[@]}")
+second=$(python3 -B /usr/local/sbin/wyd-channel-configs --channel2-enabled /etc/wyd-go/server.txt)
 case "$mode" in
-enable)
-    grep -qx 'channel2_enabled=true' /etc/wyd-go/server.txt
-    /usr/local/sbin/wyd-channel-configs /etc/wyd-go/server.txt /etc/wyd-go
-    systemctl start wyd-backup.service
-    systemctl disable --now wyd-game
-    systemctl enable --now wyd-game@1 wyd-game@2
-    if ! wait_ready wyd-game@1 wyd-game@2; then
-        echo 'Channel processes are not ready; restoring the single game process' >&2
-        systemctl disable --now wyd-game@1 wyd-game@2 || true
-        systemctl enable --now wyd-game
-        wait_ready wyd-game || echo 'The single game process is not ready either' >&2
-        exit 1
-    fi
-    echo 'Channel processes wyd-game@1 and wyd-game@2 are live.'
-    ;;
-disable)
-    systemctl disable --now wyd-game@1 wyd-game@2
-    systemctl enable --now wyd-game
-    wait_ready wyd-game
-    echo 'The single game process wyd-game is live.'
-    ;;
-*)
-    echo 'Usage: wyd-channel-processes enable|disable' >&2
-    exit 1
-    ;;
+    enable)
+        [[ $second == true ]]
+        target=("${split[@]}")
+        retire=("${single[@]}")
+        ;;
+    disable)
+        target=("${single[@]}")
+        retire=("${split[@]}")
+        ;;
+    *) echo 'Usage: wyd-channel-processes enable|disable' >&2; exit 1 ;;
 esac
+capture_units "${all[@]}"
+original=()
+for unit in "${all[@]}"; do
+    if [[ ${prior_active[$unit]} == active ]]; then original+=("$unit"); fi
+done
+clients=$(ss -Htn state established '( sport = :8281 or sport = :8282 )')
+[[ -z $clients ]] || { echo 'Active game connections prevent the switch' >&2; exit 1; }
+if [[ $mode == enable ]]; then
+    python3 -B /usr/local/sbin/wyd-channel-configs /etc/wyd-go/server.txt /etc/wyd-go
+fi
+
+recover_mode() {
+    local result=$1 recovery_failed=0 unit
+    trap - EXIT INT TERM
+    set +e
+    for unit in "${all[@]}"; do
+        if [[ ${prior_active[$unit]} != active ]]; then recover_step systemctl stop "$unit"; fi
+    done
+    restore_units "${all[@]}"
+    verify_units "${all[@]}"
+    if [[ "${original[*]}" == 'wyd-game' || "${original[*]}" == 'wyd-game@1 wyd-game@2' ]]; then
+        recover_step wait_release_ready 30 "$second" false "${original[@]}"
+    fi
+    if (( recovery_failed )); then echo 'Channel switch recovery incomplete' >&2; exit 2; fi
+    echo 'Channel switch failed. Verified original unit state.' >&2
+    exit "$result"
+}
+trap 'recover_mode $?' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+systemctl disable --now "${retire[@]}"
+systemctl enable --now "${target[@]}"
+wait_release_ready 30 "$second" false "${target[@]}"
+for unit in "${retire[@]}"; do
+    state=$(systemctl is-active "$unit") || :
+    [[ $state == inactive ]]
+done
+trap - EXIT INT TERM
+echo "Game processes ready: ${target[*]}"

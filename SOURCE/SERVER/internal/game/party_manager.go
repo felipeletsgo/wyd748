@@ -122,12 +122,16 @@ func (w *World) applyPartyManagerRequest(p *Player, q wire.PartyManagerRequest, 
 }
 
 func (w *World) listedPartyFor(p *Player, party *Party) bool {
+	return p != nil && w.listedPartyInSpace(w.gameplaySpaceForPlayer(p), party, nil)
+}
+
+func (w *World) listedPartyInSpace(space string, party *Party, ids *roomMembers) bool {
 	if party.closed || party.mode == wire.PartyUnlisted {
 		return false
 	}
 	for _, member := range party.Members {
 		if member == nil || !member.InWorld || member.Char == nil || member.Party != party ||
-			!w.playersShareGameplaySpace(p, member) {
+			w.batchSpace(member, ids) != space {
 			return false
 		}
 	}
@@ -177,10 +181,13 @@ func (w *World) partyManagerState(p *Player, q wire.PartyManagerRequest, status 
 			s.Roster = append(s.Roster, wire.PartyRosterRow{ID: member.ID, Name: member.Char.Name})
 		}
 	}
+	var ids roomMembers
+	w.collectRoomMembers(&ids)
+	space := w.batchSpace(p, &ids)
 	var directory []wire.PartyDirectoryRow
 	for _, leader := range w.players {
 		party := leader.Party
-		if party == nil || party.leader() != leader || !w.listedPartyFor(p, party) {
+		if party == nil || party.leader() != leader || !w.listedPartyInSpace(space, party, &ids) {
 			continue
 		}
 		directory = append(directory, wire.PartyDirectoryRow{

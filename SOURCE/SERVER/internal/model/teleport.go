@@ -30,3 +30,16 @@ func TeleportAt(teleports []Teleport, x, y uint16) (Teleport, bool) {
 	}
 	return Teleport{}, false
 }
+
+// PublicTeleportAt maps the three marked Hall blocks to one ticket gate.
+// Preserve the one-tile tolerance for movement drift after prompt selection.
+func PublicTeleportAt(routes []Teleport, x, y uint16) (Teleport, bool) {
+	if y&^3 == 3892 && (x&^3 == 2360 || x&^3 == 2368) {
+		for _, route := range routes {
+			if SamePortalAttributeBlock(route.SourceX, route.SourceY, 2366, 3893) {
+				return route, true
+			}
+		}
+	}
+	return TeleportAt(routes, x, y)
+}

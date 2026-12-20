@@ -30,7 +30,7 @@ const guildInviteTTL = 30 * time.Second
 // An unavailable transaction is rejected rather than persisting half a change.
 func (w *World) saveGuildState(accounts ...*model.Account) error {
 	if w.criticalGuildReserved() {
-		return errCriticalPersistenceBusy
+		return guildConflict.busy()
 	}
 	if err := w.syncPersistenceAllowed("guild state"); err != nil {
 		return err
@@ -139,6 +139,10 @@ func (w *World) repairGuildState(ch *model.Char, accountName ...string) bool {
 		acct = strings.TrimSpace(accountName[0])
 	}
 	guild, member := w.guildOf(ch)
+	return w.repairResolvedMembership(ch, acct, guild, member)
+}
+
+func (w *World) repairResolvedMembership(ch *model.Char, acct string, guild *model.Guild, member *model.GuildMember) bool {
 	if guild != nil && member != nil && acct != "" &&
 		strings.TrimSpace(member.Account) != "" &&
 		!strings.EqualFold(strings.TrimSpace(member.Account), acct) {
@@ -217,7 +221,7 @@ func (w *World) sendGuildChat(sender *Player, message string) {
 		if member == sender || member.Char.GuildID != guild.ID || guild.Member(member.Char.Name) == nil {
 			continue // The sender's client already inserted the local line.
 		}
-		member.Session.Send(wire.MessageWhisper(0, sender.Char.Name, message, 3))
+		queueChat(member.Session, wire.MessageWhisper(0, sender.Char.Name, message, 3))
 		delivered++
 	}
 	w.outbox.publish(outboxGuildChat, outboxPayload{Sender: sender.Char.Name, Message: message, GuildID: guild.ID})

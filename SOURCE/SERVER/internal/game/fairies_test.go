@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"wydgo/internal/model"
-	"wydgo/internal/store"
 	"wydgo/internal/wire"
 )
 
@@ -149,7 +148,7 @@ func TestFairyFlashUsesEquippedFairyAndCommitsBothSlots(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			w, p, fallback, backend, queue, release := criticalCargoFixture(t)
 			if tc.storeReject {
-				backend.failure = store.RejectUnsentWrite("test commit rejected")
+				backend.failure = criticalCertifiedRejection(t)
 			}
 			w.items = fairyTestWorld().items
 			w.items[tc.flash] = model.ItemDef{Index: tc.flash}

@@ -165,7 +165,7 @@ func (w *World) onLearnSkillAtMaster(s *net.Session, p *Player, itemIndex int, r
 	}
 	s.Send(playerScorePacket(p))
 	s.Send(wire.UpdateEtc(p.ID, *p.Char))
-	s.Send(wire.SetShortSkill(p.ID, p.Char.ShortSkill))
+	s.Send(w.formBar(p))
 	log.Printf("[#%d] learned skill=%d %q cost=%d remaining points=%d", s.ID,
 		globalSkill, skill.Name, skill.SkillPoint, playerSkillPoints(p.Char))
 }
@@ -275,6 +275,14 @@ func (w *World) forcedPlayerDestinationFree(p *Player, x, y uint16, now time.Tim
 }
 
 func (w *World) findForcedPlayerPosition(p *Player, x, y, radius uint16, now time.Time) (uint16, uint16, bool) {
+	if w.playerRuntimeInstanceID(p.ID) == "" {
+		if !w.guildCityAreaAllowed(p.Char, x, y) {
+			return 0, 0, false
+		}
+		return w.searchLanding(x, y, max(int(radius), 2)+4, func(px, py uint16) bool {
+			return (p.X != px || p.Y != py) && w.guildCityAreaAllowed(p.Char, px, py) && w.forcedPlayerDestinationFree(p, px, py, now)
+		})
+	}
 	// The placement search can return its occupied anchor when no tile fits.
 	x, y = w.findFreeGameplayPosition(p, p, x, y, radius)
 	if (x == p.X && y == p.Y) || !w.forcedPlayerDestinationFree(p, x, y, now) {
@@ -589,13 +597,17 @@ func skillAreaContains(casterX, casterY, primaryX, primaryY, candidateX, candida
 }
 
 func (w *World) skillMonsterTargets(p *Player, req skillCastRequest, skill model.SkillDef) []*Mob {
+	return w.skillMonsterTargetsAt(p, req, skill, w.now())
+}
+
+func (w *World) skillMonsterTargetsAt(p *Player, req skillCastRequest, skill model.SkillDef, now time.Time) []*Mob {
 	bonusRange := 0
 	if specialSkillLearned(p.Char, 101) {
 		bonusRange = 1
 	}
 	castRange := uint16(maxInt(attackRange, skill.Range+bonusRange))
 	primary := w.mobByID(req.TargetID)
-	if primary == nil || primary.Dead || primary.HP == 0 || !w.playerCanInteractWithMob(p, primary) ||
+	if primary == nil || primary.Dead || primary.HP == 0 || !w.playerCanInteractWithMobAt(p, primary, now) ||
 		chebyshev(p.X, p.Y, primary.X, primary.Y) > int(castRange) ||
 		!w.combatLineOfSight(p.X, p.Y, primary.X, primary.Y) {
 		return nil
@@ -609,7 +621,7 @@ func (w *World) skillMonsterTargets(p *Player, req skillCastRequest, skill model
 	if area == 0 {
 		secondary := w.mobByID(req.SecondaryTargetID)
 		if secondary != nil && secondary != primary && !secondary.Dead && secondary.HP > 0 &&
-			w.playerCanInteractWithMob(p, secondary) &&
+			w.playerCanInteractWithMobAt(p, secondary, now) &&
 			chebyshev(p.X, p.Y, secondary.X, secondary.Y) <= maxInt(1, skill.Range+bonusRange) &&
 			w.combatLineOfSight(p.X, p.Y, secondary.X, secondary.Y) {
 			targets = append(targets, secondary)
@@ -643,7 +655,7 @@ func (w *World) skillMonsterTargets(p *Player, req skillCastRequest, skill model
 		if len(targets) >= limit {
 			break
 		}
-		if !w.playerCanInteractWithMob(p, candidate) {
+		if !w.playerCanInteractWithMobAt(p, candidate, now) {
 			continue
 		}
 		// Area damage propagates from the cone origin or the primary impact.
@@ -730,6 +742,12 @@ func (w *World) saveCoinArmor(caster, target *Player) error {
 
 func (w *World) publishSupportCast(p *Player, skill model.SkillDef, affected []supportSkillResult,
 	mastery, mana int, motion byte, delay time.Duration) {
+	if skill.Index == 42 && len(affected) == 0 {
+		if !p.Session.IsClosed() {
+			p.Session.Send(wire.MessagePanel(w.msgFor(p, "_WG_Teleport_Could_Not_Completed")))
+		}
+		return
+	}
 	primary := p
 	wireTargets := []wire.SkillTarget{{ID: p.ID}}
 	if len(affected) > 0 {
@@ -750,8 +768,14 @@ func (w *World) publishSupportCast(p *Player, skill model.SkillDef, affected []s
 				skill.MaxTarget, wireTargets))
 		})
 	}
+	var delivered map[*Player]struct{}
+	var casterScore []byte
 	for _, result := range affected {
 		target := result.player
+		// A warp or recreation can replace a visible actor during this cast.
+		if result.recall || result.revived {
+			delivered = nil
+		}
 		if result.recall {
 			// W2PP DoRecall: the Resurrection caster revives in the bound city.
 			w.recallPlayer(target, "resurrection")
@@ -764,9 +788,21 @@ func (w *World) publishSupportCast(p *Player, skill model.SkillDef, affected []s
 		// sidecar. With only 0x336 the bars used a scaled WORD against wide
 		// MaxHP (29,322 / 1,202,183, about 2.4%). The extra update may flicker
 		// but avoids displaying an almost empty bar for a healthy character.
-		w.publishPlayerAffects(target)
+		if target == p && !result.revived {
+			delivered = make(map[*Player]struct{})
+			casterScore = observedPlayerScorePacket(p, p)
+			w.sendToPlayerViewProtocol(p, func(observer *Player) []byte {
+				delivered[observer] = struct{}{}
+				return slices.Clone(casterScore)
+			})
+			p.Session.Send(playerAffectsPacketAt(p, w.now()))
+		} else {
+			w.publishPlayerAffects(target)
+		}
 		w.syncPlayerVitals(target)
-		w.updatePartyMember(target)
+		if !result.revived {
+			w.updatePartyMember(target)
+		}
 		if result.revived {
 			// Resurrection intentionally removes type 3 then materializes a
 			// new entity: ordinary updates do not revive the client's dead
@@ -778,7 +814,19 @@ func (w *World) publishSupportCast(p *Player, skill model.SkillDef, affected []s
 		}
 	}
 	if !p.Session.IsClosed() {
-		w.syncPlayerScoreAndVitals(p)
+		if len(delivered) == 0 || !slices.Equal(casterScore, observedPlayerScorePacket(p, p)) {
+			w.syncPlayerScoreAndVitals(p)
+		} else {
+			space := w.gameplaySpaceForPlayer(p)
+			for _, observer := range w.nearbyWorldPlayers(p.X, p.Y, viewHalfX) {
+				if _, sent := delivered[observer]; sent {
+					continue
+				}
+				if observer == p || observer.hasVisible(p.ID) && w.gameplaySpaceForPlayer(observer) == space {
+					observer.Session.Send(observedPlayerScorePacket(observer, p))
+				}
+			}
+		}
 	}
 	if len(affected) > 0 {
 		log.Printf("[#%d] support %q affected=%d mastery=%d", p.Session.ID, skill.Name, len(affected), mastery)
@@ -787,7 +835,9 @@ func (w *World) publishSupportCast(p *Player, skill model.SkillDef, affected []s
 		skill.Index, skill.Name, mana, delay)
 }
 
-func (w *World) onSkillAttack(p *Player, req skillCastRequest) {
+// admitted tracks synchronous cooldown commitment, including misses and failed placement.
+// Coin Armor settles asynchronously and does not use the tagged player cast route.
+func (w *World) onSkillAttack(p *Player, req skillCastRequest) (admitted bool) {
 	if p == nil || p.Char == nil || w.criticalPlayerReserved(p) {
 		return
 	}
@@ -826,7 +876,7 @@ func (w *World) onSkillAttack(p *Player, req skillCastRequest) {
 	if skill.Aggressive != 0 && skillIndex != 98 {
 		playerTargets = w.skillPlayerTargets(p, req, skill)
 		if len(playerTargets) == 0 {
-			targets = w.skillMonsterTargets(p, req, skill)
+			targets = w.skillMonsterTargetsAt(p, req, skill, now)
 		} else if skillIndex == 23 {
 			// Freeze Spiral includes enemy summons around a player impact.
 			// Player and mob lookups previously made the cast exclusive.
@@ -843,7 +893,7 @@ func (w *World) onSkillAttack(p *Player, req skillCastRequest) {
 					break
 				}
 				if isCombatSummon(candidate) && !candidate.Dead && candidate.HP > 0 &&
-					w.playerCanInteractWithMob(p, candidate) &&
+					w.playerCanInteractWithMobAt(p, candidate, now) &&
 					skillAreaContains(p.X, p.Y, primary.X, primary.Y, candidate.X, candidate.Y, skill, area) &&
 					w.combatLineOfSight(centerX, centerY, candidate.X, candidate.Y) {
 					targets = append(targets, candidate)
@@ -861,17 +911,7 @@ func (w *World) onSkillAttack(p *Player, req skillCastRequest) {
 		if len(supportTargets) == 0 {
 			return
 		}
-		if skillIndex == 102 {
-			affectType, _, ok := skillAffect(skill)
-			if !ok {
-				return
-			}
-			for _, target := range supportTargets {
-				if soulLimitAffectSlot(target.Char, affectType, now) < 0 {
-					return
-				}
-			}
-		}
+
 	}
 	if skillIndex == 97 {
 		x, y := req.TargetX, req.TargetY
@@ -908,6 +948,14 @@ func (w *World) onSkillAttack(p *Player, req skillCastRequest) {
 			return
 		}
 	}
+	var placements []supportPlacement
+	if skill.Aggressive == 0 && wall == nil {
+		var accepted bool
+		placements, accepted = w.planTimedSupport(p, supportTargets, skill, mastery, now)
+		if !accepted {
+			return
+		}
+	}
 	if !spendPlayerMP(p.Char, uint32(mana)) {
 		return
 	}
@@ -918,6 +966,7 @@ func (w *World) onSkillAttack(p *Player, req skillCastRequest) {
 	// instead allowed four casts in the intended interval for one.
 	delay := skillCooldownDuration(skill)
 	p.setSkillReady(skillIndex, now.Add(delay))
+	admitted = true
 	testCaster := w.isLoadtestPlayer(p)
 	if testCaster {
 		loadtestAdmittedSkills.Add(skill.Name, 1)
@@ -930,7 +979,7 @@ func (w *World) onSkillAttack(p *Player, req skillCastRequest) {
 	}
 
 	if skill.Aggressive == 0 {
-		affected := w.applySupportSkillToTargets(p, supportTargets, skill, mastery)
+		affected := w.applyPlannedSupport(p, supportTargets, skill, mastery, placements)
 		if skillIndex >= 56 && skillIndex <= 63 && len(affected) == 0 {
 			// Restore MP when no learned summon type could be added.
 			restorePlayerMP(p.Char, uint32(mana))
@@ -977,6 +1026,7 @@ func (w *World) onSkillAttack(p *Player, req skillCastRequest) {
 	}
 	magicDamage := skillUsesMagic(p.Char, skill)
 	directDamage := skill.InstanceType >= 1 && skill.InstanceType <= 5
+	var reactions combatReactions
 	hitCount := skillHitCount(skill)
 	for _, target := range targets {
 		if !combatRollHits(playerVersusMobAccuracy(p.Char, target.Def), w.intn) {
@@ -1024,7 +1074,7 @@ func (w *World) onSkillAttack(p *Player, req skillCastRequest) {
 				if testCaster {
 					loadtestMetrics.Add("skill_damage_applied", int64(damage))
 				}
-				w.notifyMobDamaged(target, hpBeforeSkill, p.ID, damage)
+				w.stageMobDamage(&reactions, target, hpBeforeSkill, p.ID, damage)
 			}
 		} else {
 			wireTargets = append(wireTargets, wire.SkillTarget{ID: target.ID})
@@ -1051,6 +1101,7 @@ func (w *World) onSkillAttack(p *Player, req skillCastRequest) {
 			p.Char.Exp, playerCombatMP(p.Char), int16(skillIndex), motion, skillVisualLevel(mastery),
 			offensiveSkillWireMaxTargets(p.Char, skill), wireTargets))
 	})
+	reactions.publish()
 	w.syncPlayerScoreAndVitals(p)
 	w.gameplayLogf("skill", "[#%d] executed skill=%d %q targets=%d base=%d magic=%t amp=%d mastery=%d mp=-%d",
 		p.Session.ID, skillIndex, skill.Name, len(results), baseDamage, magicDamage,
@@ -1062,7 +1113,7 @@ func (w *World) onSkillAttack(p *Player, req skillCastRequest) {
 	batchPlans := make([]*killRewardPlan, 0, len(results))
 	for _, result := range results {
 		if result.mob.HP == 0 {
-			if plan := w.planMobKill(p, result.mob, result.calculated, result.applied); plan != nil {
+			if plan := w.planMobKillAt(p, result.mob, result.calculated, result.applied, now); plan != nil {
 				batchPlans = append(batchPlans, plan)
 			}
 		} else {
@@ -1078,6 +1129,7 @@ func (w *World) onSkillAttack(p *Player, req skillCastRequest) {
 		}
 	}
 	w.commitCombatKillBatch(p, batchPlans, batchAccounts, "multi-target kills", pvpKills)
+	return admitted
 }
 
 func skillHitCount(skill model.SkillDef) int {

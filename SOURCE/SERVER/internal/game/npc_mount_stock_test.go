@@ -47,7 +47,8 @@ func TestNPCLiveMountEditWhilePurchasePersists(t *testing.T) {
 	w.rng = fixedRNG{value: 7}
 	w.prepareNPCShopMounts(shop.Def)
 	original := shop.Def.Vende[0]
-	w.handle(command{s: p.Session, pkt: criticalShopRequest("buy", p.ID, shop.ID)})
+	w.fixtureQuote(p, shop)
+	w.handle(command{s: p.Session, pkt: fixtureBuy(shop.ID, original, p.shopQuote.prices[0])})
 	write := awaitCriticalWrite(t, backend.entered)
 	w.invalidateNPCShopWindows(shop.Def.Name)
 	shop.Def.Vende = []model.Item{{Index: 411}}
@@ -106,7 +107,8 @@ func TestNPCLiveMountStockCriticalPurchase(t *testing.T) {
 				backend.failure = errors.New("commit acknowledgement lost")
 			}
 			before := accountStateSnapshot(p.Account)
-			w.onBuyItem(p.Session, criticalShopRequest("buy", p.ID, shop.ID))
+			w.fixtureQuote(p, shop)
+			w.onQuotedBuy(p.Session, fixtureBuy(shop.ID, prepared, p.shopQuote.prices[0]))
 			proposal := awaitCriticalWrite(t, backend.entered)
 			item := proposal.accounts[0].Chars[p.CharSlot].Inv[1]
 			if item.Index != 2360 || item.MountHP() != prepared.MountHP() || item.MountFood() != prepared.MountFood() || item.MountLongev() != prepared.MountLongev() {
@@ -126,5 +128,72 @@ func TestNPCLiveMountStockCriticalPurchase(t *testing.T) {
 				t.Fatal("committed purchase differs from prepared stock")
 			}
 		})
+	}
+}
+
+func TestL5StockBlueprintIdentity(t *testing.T) {
+	w := &World{rng: fixedRNG{value: 2}}
+	base := model.NPCDef{Vende: []model.Item{{Index: 2360}}}
+	w.prepareNPCShopMounts(&base)
+	old := base.Vende[0]
+	w.rng = fixedRNG{value: 9}
+	next := model.NPCDef{Vende: []model.Item{{Index: 2360}}}
+	w.prepareShopRevision(&base, &next)
+	if next.Vende[0] != old {
+		t.Fatal("unchanged blueprint rerolled")
+	}
+	base = next
+	explicit := model.NPCDef{Vende: []model.Item{old}}
+	w.prepareShopRevision(&base, &explicit)
+	base = explicit
+	reset := model.NPCDef{Vende: []model.Item{{Index: 2360}}}
+	w.prepareShopRevision(&base, &reset)
+	if reset.Vende[0].MountLongev() != 19 {
+		t.Fatal("explicit stock treated as a default")
+	}
+}
+
+func TestL5StockRevisionPublication(t *testing.T) {
+	defs, err := data.LoadNPCs("../../data/npcs/Aki.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	catalog, err := data.LoadCatalog("../../data/catalog/itemlist.csv", "../../data/catalog/Itemname.csv", "../../data/catalog/SkillData.csv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := newZoneTestWorld()
+	p := addZonePlayer(w, 1, 2200, 2200, 500)
+	defs[0].Vende = []model.Item{{Index: 2360}}
+	w.npcs, w.items, w.channel, w.rng = defs, catalog.Items, 1, fixedRNG{value: 1}
+	raw, _ := json.Marshal(defs[0])
+	w.npcDefinitionState = &npcDefinitionRuntime{source: map[string]json.RawMessage{"Aki": raw}, active: map[string]bool{"Aki": true}, versions: map[string]uint32{"Aki": 1}}
+	w.initShopMounts()
+	m := &Mob{ID: 1101, Def: &w.npcs[0], X: 2201, Y: 2201, HP: defs[0].Score.MaxHP}
+	w.registerMobSpatial(m)
+	p.ShopNPC = m.ID
+	p.show(m.ID)
+	edit := func(version, hp uint32) store.NPCDefinitionRecord {
+		var def model.NPCDef
+		if err := json.Unmarshal(raw, &def); err != nil {
+			t.Fatal(err)
+		}
+		def.ExpReward++
+		def.Score.MaxHP, def.Score.CurHP = hp, hp
+		body, _ := json.Marshal(def)
+		return store.NPCDefinitionRecord{Channel: 1, Name: "Aki", Version: version, Definition: body}
+	}
+	w.rng = fixedRNG{value: 8}
+	original := m.HP
+	w.installNPCDefinitionChanges([]store.NPCDefinitionRecord{edit(2, original)})
+	if p.ShopNPC != m.ID || p.Session.QueuedPacketsForTest() != 0 || w.npcDefinitionState.versions["Aki"] != 2 {
+		t.Fatal("metadata changed stock or visual")
+	}
+	w.installNPCDefinitionChanges([]store.NPCDefinitionRecord{edit(3, original-2), edit(4, original+1), edit(5, original+2)})
+	if m.HP != original-2 || m.Def.Score.MaxHP != original+2 || w.npcDefinitionState.versions["Aki"] != 5 {
+		t.Fatal("lost intermediate ceiling")
+	}
+	if n := p.Session.QueuedPacketsForTest(); n < 2 || n > 3 {
+		t.Fatalf("expected one retire and one creation batch, got %d", n)
 	}
 }

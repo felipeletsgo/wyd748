@@ -212,12 +212,18 @@ int TMFieldScene::OnPacketAttack(MSG_STANDARD* pStd)
 
 	auto pAttacker = (TMHuman*)g_pObjectManager->GetHumanByID(pAttack->AttackerID);
 	auto pTarget = (TMHuman*)g_pObjectManager->GetHumanByID(pAttack->Dam[0].TargetID);
-	const bool confirmedCast = pAttacker == m_pMyHuman && pAttack->FlagLocal == 0 && m_pendingCastTarget &&
-		pAttack->SkillIndex == m_pendingCastSkill && pAttack->Dam[0].TargetID == m_pendingCastTarget;
+	const auto castTime = g_pTimerManager->GetServerTime();
+	const bool confirmedCast = pAttacker == m_pMyHuman && pAttack->FlagLocal == 0 &&
+		m_pendingCast.Active(castTime, CastConnection()) && !m_pendingCast.visual &&
+		pAttack->SkillIndex == m_pendingCast.skill && pAttack->Dam[0].TargetID == m_pendingCast.target;
 	if (confirmedCast)
 	{
-		m_pendingCastTarget = 0;
-		m_dwSkillLastTime[pAttack->SkillIndex] = g_pTimerManager->GetServerTime();
+		m_pendingCast.visual = true;
+		if (!m_pendingCast.serial)
+		{
+			m_dwSkillLastTime[pAttack->SkillIndex] = castTime;
+			m_pendingCast = {};
+		}
 	}
 
 	bool bomb = false;
@@ -824,20 +830,7 @@ ExtractedFlow TMFieldScene::ApplyTargetedAttackHits(MSG_Attack*& pAttack, const 
 
 				pTargetHuman->UpdateScore();
 
-				auto pPartyList = m_pPartyList;
-				if (pPartyList)
-				{
-					for (int i = 0; i < pPartyList->m_nNumItem; i++)
-					{
-						auto pPartyItem = (SListBoxPartyItem*)pPartyList->m_pItemList[i];
-						if (pPartyItem->m_dwCharID == pTargetHuman->m_dwID)
-						{
-							pPartyItem->m_pHpProgress->SetMaxProgress(pTargetHuman->m_stScore.MaxHP);
-							pPartyItem->m_pHpProgress->SetCurrentProgress(pTargetHuman->m_stScore.CurHP);
-							break;
-						}
-					}
-				}
+				ProjectPartyMember(pTargetHuman->m_dwID, pTargetHuman);
 			}
 			if (pAttack->SkillIndex >= 0 && pAttack->SkillIndex < 104 && pAttack->SkillIndex != 29)
 			{

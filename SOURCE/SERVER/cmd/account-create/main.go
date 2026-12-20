@@ -20,27 +20,42 @@ func main() {
 	noPause := flag.Bool("no-pause", false, "do not wait for ENTER before closing")
 	flag.Parse()
 
-	reader := bufio.NewReader(os.Stdin)
-	databaseURL := os.Getenv(*databaseURLEnv)
+	os.Exit(command(bufio.NewReader(os.Stdin), *databaseURLEnv, *username, *noPause, openStore))
+}
+
+type registrationDB interface {
+	account.RegistrationStore
+	Close()
+}
+
+func openStore(databaseURL string) (registrationDB, error) {
+	return store.NewPostgresStore(context.Background(), store.PostgresConfig{URL: databaseURL, MaxConns: 2})
+}
+
+func command(reader *bufio.Reader, databaseURLEnv, username string, noPause bool, open func(string) (registrationDB, error)) int {
+	databaseURL := os.Getenv(databaseURLEnv)
 	if databaseURL == "" {
-		fmt.Fprintf(os.Stderr, "Error: environment variable %s is empty.\n", *databaseURLEnv)
-		os.Exit(1)
+		fmt.Fprintf(os.Stderr, "Error: environment variable %s is empty.\n", databaseURLEnv)
+		return 1
 	}
-	st, err := store.NewPostgresStore(context.Background(), store.PostgresConfig{
-		URL: databaseURL, MaxConns: 2,
-	})
+	st, err := open(databaseURL)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Could not connect to PostgreSQL: %v\n", err)
-		os.Exit(1)
+		return 1
 	}
 	defer st.Close()
-	exitCode := run(reader, st, *username)
-	if !*noPause {
+	exitCode := run(reader, st, username)
+	if exitCode == canceledInput {
+		return 1
+	}
+	if !noPause {
 		fmt.Print("\nPress ENTER to close...")
 		_, _ = reader.ReadString('\n')
 	}
-	os.Exit(exitCode)
+	return exitCode
 }
+
+const canceledInput = -1
 
 func run(reader *bufio.Reader, st account.RegistrationStore, presetUsername string) int {
 	fmt.Println("WYD-Go - Account creation")
@@ -58,14 +73,12 @@ func run(reader *bufio.Reader, st account.RegistrationStore, presetUsername stri
 		username = strings.TrimSpace(username)
 	}
 
-	password, err := readPassword(reader, "Password: ")
+	password, confirmation, err := readPasswords(reader)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "Could not read the password: %v\n", err)
-		return 1
-	}
-	confirmation, err := readPassword(reader, "Confirm password: ")
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "Could not read the password confirmation: %v\n", err)
+		fmt.Fprintf(os.Stderr, "Could not read password input: %v\n", err)
+		if errors.Is(err, context.Canceled) {
+			return canceledInput
+		}
 		return 1
 	}
 

@@ -21,6 +21,7 @@ const minOutputQueueSize = 5
 // ListenerConfig holds only operational transport protections. Gameplay and
 // authentication rules stay in the World.
 type ListenerConfig struct {
+	OnCapacityReady func(read func() (int, int))
 	OutputQueueSize int
 	// OutputQueueBytes bounds retained output bytes; zero uses the default.
 	OutputQueueBytes     int
@@ -50,6 +51,12 @@ type connectionLimiter struct {
 
 func newConnectionLimiter(maxTotal, maxPerIP int) *connectionLimiter {
 	return &connectionLimiter{perOrigin: make(map[string]int), maxTotal: maxTotal, maxPerIP: maxPerIP}
+}
+
+func (l *connectionLimiter) capacity() (int, int) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.total, l.maxTotal
 }
 
 func (l *connectionLimiter) acquire(origin string) bool {
@@ -125,6 +132,9 @@ func ServeListenerWithConfig(ln stdnet.Listener, cfg ListenerConfig, onConn func
 	cfg.OutputQueueSize = max(cfg.OutputQueueSize, minOutputQueueSize)
 	log.Printf("WYD-Go TMSrv listening on %s", ln.Addr())
 	limiter := newConnectionLimiter(cfg.MaxConnections, cfg.MaxConnectionsPerIP)
+	if cfg.OnCapacityReady != nil {
+		cfg.OnCapacityReady(limiter.capacity)
+	}
 	var acceptDelay time.Duration
 	for {
 		c, err := ln.Accept()
@@ -157,6 +167,7 @@ func ServeListenerWithConfig(ln stdnet.Listener, cfg ListenerConfig, onConn func
 			conn:                    c,
 			remoteIP:                ip,
 			out:                     make(chan outboundPacket, cfg.OutputQueueSize),
+			burstSlots:              min(cfg.OutputQueueSize, maxTransitionPackets),
 			maxQueuedBytes:          int64(cfg.OutputQueueBytes),
 			done:                    make(chan struct{}),
 			handshakeTimeout:        cfg.HandshakeTimeout,

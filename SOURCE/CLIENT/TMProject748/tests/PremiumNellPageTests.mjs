@@ -252,3 +252,55 @@ test('item icons only use bounded numeric IDs on the official image endpoint', (
   f.update({ items: [{ slot: 2, id: '../checkout', name: 'Safe text', price: 100 }] });
   assert.equal(f.node('items').children[0].children[0].children[0].src, undefined);
 });
+
+for (const locale of ['EN', 'PT']) {
+  test('audit Nell focus and Escape ' + locale, () => {
+    const f = fixture();
+    const search = f.node('search');
+    const escape = () => f.handlers.keydown({ key: 'Escape', preventDefault() {} });
+    f.update({ locale });
+    f.buy().focus();
+    f.update({ locale, balance: 3000 });
+    assert.equal(f.document.activeElement, f.buy());
+    f.buy().onclick();
+    escape();
+    assert.deepEqual(f.commands, ['ready']);
+    f.update({ locale });
+    assert.equal(f.node('confirmation').open, false);
+    assert.equal(f.document.activeElement, f.buy());
+    f.buy().onclick();
+    f.node('confirm').onclick();
+    escape();
+    assert.deepEqual(f.commands, ['ready', 'buy:2']);
+    f.update({ locale, result: 1 });
+    assert.equal(f.document.activeElement, f.buy());
+    f.update({ locale, items: [{ slot: 2, id: 401, price: 200, name: 'Replacement' }] });
+    assert.equal(f.document.activeElement, f.node('categories').children[0]);
+    search.focus();
+    search.value = 'missing';
+    search.handlers.input();
+    escape();
+    assert.equal(search.value, '');
+    assert.equal(f.document.activeElement, search);
+    assert.deepEqual(f.commands, ['ready', 'buy:2']);
+    escape();
+    assert.deepEqual(f.commands, ['ready', 'buy:2', 'close']);
+  });
+}
+
+test('pending catalog update respects subsequent navigation', () => {
+  const f = fixture();
+  f.update();
+  f.buy().focus();
+  f.update({ pending: true });
+  f.document.activeElement = null;
+  f.update();
+  assert.equal(f.document.activeElement, f.buy());
+  f.update({ pending: true });
+  f.node('search').focus();
+  f.node('search').handlers.input();
+  f.document.activeElement = null;
+  f.update();
+  assert.equal(f.document.activeElement, null);
+  assert.deepEqual(f.commands, ['ready']);
+});

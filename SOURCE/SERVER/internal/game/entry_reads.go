@@ -137,7 +137,7 @@ func (w *World) failLoginReload(s *net.Session, reload *loginReload, message str
 	if message != "" && !s.IsClosed() {
 		s.Send(wire.MessagePanel(w.msg(message)))
 	}
-	time.AfterFunc(300*time.Millisecond, s.Close)
+	s.CloseAfterQueued()
 }
 
 func (w *World) onLoginReload(s *net.Session, result *loginReloadResult) {

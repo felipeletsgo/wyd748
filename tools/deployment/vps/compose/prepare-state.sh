@@ -6,39 +6,14 @@ umask 077
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 root=${1:?Supply an unused absolute state path}
 release=${2:?Supply the expanded release directory}
-inventory=${3:?Supply the verified launcher inventory directory}
+inventory=${3:?Supply the verified SrvCont.htm inventory directory}
+patch_root=/srv/wyd-go/patch
 [[ $(id -u) == 0 && "$root" =~ ^/([a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+$ ]]
 [[ ! -e "$root" && ! -L "$root" ]] || { echo 'State directory already exists' >&2; exit 1; }
 [[ -d "$release/web" && -f "$release/web/register/index.html" ]]
-test -s "$inventory/update.htm"
+test -s "$patch_root/update.htm"
 test -s "$inventory/SrvCont.htm"
-patch_list=$(python3 - "$inventory" <<'PY'
-from pathlib import Path
-import re
-import sys
-
-root = Path(sys.argv[1])
-feed = (root / "update.htm").read_bytes()
-if len(feed) > 8192:
-    raise SystemExit("Launcher feed exceeds its read limit")
-lines = [line.strip() for line in feed.decode("ascii").splitlines() if line.strip()]
-if not lines or lines[0] != "[WYD]":
-    raise SystemExit("Invalid launcher feed header")
-for line in lines[1:]:
-    fields = line.split()
-    if len(fields) == 2 and re.fullmatch(r"\d+", fields[0]) and re.fullmatch(r"patch-\d+\.zip", fields[1]):
-        name = fields[1]
-        if not (root / name).is_file() or not (root / name).stat().st_size:
-            raise SystemExit(f"Missing archive {name}")
-        print(name)
-    elif len(fields) == 2 and re.fullmatch(r"\d+", fields[0]) and fields[1] == "notice.txt":
-        continue
-    elif fields and fields[0] == "NOTIC":
-        continue
-    else:
-        raise SystemExit("Unsupported launcher feed entry")
-PY
-)
+python3 -B "$here/../publish-patch.py" --verify-feed "$patch_root"
 printf 'Turnstile secret for the WYD origin: ' >&2
 IFS= read -rs turnstile
 printf '\n' >&2
@@ -50,18 +25,13 @@ printf '\n' >&2
 mkdir -- "$root"
 chmod 0755 "$root"
 install -d -m 0700 "$root/private"
-install -d -m 0755 "$root/config" "$root/patch"
+install -d -m 0755 "$root/config"
 install -d -m 0755 -o 10048 -g 10048 "$root/guilds"
 install -d -m 0755 -o 10049 -g 10049 "$root/guildmarks"
 install -d -m 0700 -o 10048 -g 10048 "$root/channel1" "$root/channel2"
 install -d -m 0750 -o 10050 -g 10050 "$root/proxy"
 install -d -m 0755 -o root -g 10048 "$root/log-reader"
 install -m 0644 -o 10048 -g 10048 /dev/null "$root/guilds/Guilds.txt"
-while IFS= read -r name; do
-    if [[ -n "$name" ]]; then install -m 0644 "$inventory/$name" "$root/patch/$name"; fi
-done <<< "$patch_list"
-if [[ -f "$inventory/notice.txt" ]]; then install -m 0644 "$inventory/notice.txt" "$root/patch/notice.txt"; fi
-install -m 0644 "$inventory/update.htm" "$root/patch/update.htm"
 cp -R -- "$release/web" "$root/web"
 chmod -R u=rwX,go=rX "$root/web"
 install -m 0644 "$inventory/SrvCont.htm" "$root/web/SrvCont.htm"
@@ -87,7 +57,6 @@ install -m 0640 -g 10048 "$here/../staff.json" "$root/config/staff.json"
 
 sed -e "s|/var/lib/wyd-go-public|$root/guilds|g" \
     -e "s|/var/lib/wyd-go-guildmark|$root/guildmarks|g" \
-    -e "s|/srv/wyd-go/patch|$root/patch|g" \
     -e "s|/srv/wyd-go/current/web|$root/web|g" \
     -e "s|127.0.0.1:8082|unix/$root/proxy/staff.sock|g" \
     -e "s|127.0.0.1:8083|unix/$root/proxy/player.sock|g" \

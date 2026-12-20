@@ -6,6 +6,47 @@ for the latest verified release and [website feature status](website-feature-sta
 for the reconciled implementation matrix. Hidden Valley access is documented
 separately; its current server/data implementation is included in the latest release.
 
+## Launch content
+
+Use [qa-content.json](../../tools/deployment/qa-content.json) for excluded template filenames, runtime names and reserved item IDs.
+Keep the beta generators, names and catalog rows in source. Never assign reserved IDs to production items.
+The VPS builder excludes the templates before copying runtime files. It filters catalog names, item definitions and volatile actions in staging.
+Both release modes check the staged data with the Go loaders. Full releases export the portal catalog from the same staged tables.
+Use the [launcher procedure](../client/launcher.md) for matching client assets.
+Before activation, check current inventories, storage, overrides and shop records for reserved IDs.
+Stop on existing ownership and resolve it explicitly. The filter does not migrate player state.
+Keep beta assets and generator overlays on isolated QA installations.
+
+## Compose recovery
+
+Use [recover.py](../../tools/deployment/vps/compose/recover.py) from the reviewed deployment tools for application and portal recovery.
+Retain the adjacent parent script `vps/publish-patch.py` for feed validation.
+Keep the mandatory launcher feed unchanged. An older release with a lower admission revision is incompatible.
+Prepare an approved full release matching the published patch, its prices and the current database schema.
+Use the full committed-source manifest from `Build-VpsRelease.ps1`. Earlier full manifests with schema 2 remain valid.
+Before activating a writer with fractional deadlines, verify a [compatible rollback reader](operations.md#equipment-and-effect-deadlines).
+Keep the expanded `game/` and `web/` under one directory in `/srv/wyd-go/releases/`.
+Use the independently approved release manifest digest, patch digest and local image ID.
+Confirm a usable database backup and maintenance authority before stopping applications.
+Keep the original activation failure and recovery result in separate logs.
+
+```sh
+python3 -I -B /srv/wyd-go/deployment/compose/recover.py \
+  --release "$release" --manifest "$manifest" --approved "$manifest_sha256" \
+  --image "$compatible_image" --image-id "$image_id" --patch-hash "$patch_sha256"
+```
+
+The default command checks current state. Append `--apply` only with explicit authorization to switch portals and restart applications.
+Run without exported Compose image or state overrides. The command locks patch publication throughout recovery.
+It verifies local and public feeds, the published ZIP, both web roots, all application images, catalog sources and item prices.
+For each client catalog, it uses the newest matching entry in the published feed.
+It checks every archive needed for that lookup against both public download routes.
+Recovery stops if the feed cannot establish all three client catalogs.
+It checks the game and API binaries, both channel heartbeats, staff and player sockets, and public readiness.
+It preserves the replaced portal and environment under the printed recovery directory.
+Exit 93 reports incomplete recovery and the failing phase. Inspect actual state before retrying.
+The command leaves PostgreSQL running and does not restore data. Use the separate backup procedure for database recovery.
+
 ## Compose deployment
 
 The Compose migration is `MODERNIZACAO_COMPATIVEL`. It keeps the client
@@ -13,17 +54,17 @@ protocol and both channel IDs. The production project is `wyd`.
 Use the [release receipt](../../.agents/research/release-history.md#docker-compose-and-patch-48203--2026-12-11)
 for its image, configuration and verification.
 
-- Build the portal and run `Build-VpsRelease.ps1`. Copy `release/game/` as
+- Run `Build-VpsRelease.ps1 -SourceCommit <commit>` to build the portal and server from the reviewed source. Copy `release/game/` as
   `game/` into an empty Docker build context. Use `compose/Dockerfile` from
   `tools/deployment/vps/` and record the archive hash and image digest.
 - Keep an off-host copy of the launcher feed, `SrvCont.htm`, and ZIPs. Retain the
   externally hosted full-client archive. The baseline `notice.txt` row names
-  the full-client reset marker. The existing VPS serves the feed and patch ZIPs
-  from `/srv/wyd-go/patch`. Keep that path when using the existing publisher.
+  the full-client reset marker. Restore the verified feed, ZIPs, and notice
+  to `/srv/wyd-go/patch` on a fresh host. The publisher and both Caddy listeners use this path.
 - Keep `vps/compose/` alongside the rest of `vps/`. Install the `vps/` files
   at `/srv/wyd-go/deployment/` and expand the selected release at
   `/srv/wyd-go/current/`. Run `prepare-state.sh` with the absolute target
-  `/srv/wyd-go/compose`, expanded release, and verified launcher inventory.
+  `/srv/wyd-go/compose`, expanded release, and verified `SrvCont.htm` inventory.
   Put `WYD_STATE_ROOT` and `WYD_IMAGE` in `compose/release.env`. Set
   `WYD_POSTGRES_IMAGE` to the tested PostgreSQL 18 image digest. Use
   `WYD_GAME_BIND=127.0.0.1` for an isolated host rehearsal.
@@ -35,15 +76,18 @@ for its image, configuration and verification.
   network namespace and reach its loopback HTTP listener. Caddy talks to the
   relays through Unix sockets. This retains the existing loopback proxy trust
   and leaves the admin and API TCP ports unpublished.
-- Install the host `wyd-log-reader.service` and `.socket` and the Compose
-  drop-ins `log-reader.service.conf` and `log-reader.socket.conf`. On the
-  existing VPS, use the `wyd-compose-game` account for UID/GID `10048`.
-  Set journal
-  retention. The helper reads fixed Compose tags for the game and player API.
+- Install the host `wyd-log-reader.service` and `.socket`. Prepare state before generating their Compose overrides.
+  From the Compose directory, run `bash render-log-reader.sh "$WYD_STATE_ROOT" "$WYD_IMAGE" "$new_directory"`.
+  Use the same local image as channel one. Keep the image user unchanged in Compose.
+  The generator checks UID/GID 10048 against the host account, primary group and socket directory.
+  Install the two generated files as `10-compose.conf` under the respective service and socket drop-in directories.
+  Inspect the effective socket path, group, mode 0660 and service argument `-allow-user` on Linux staging.
+  Verify game reads succeed and unrelated local users cannot read. Set journal retention. The helper reads fixed Compose tags for the game and player API.
   The helper still reads the backup service by its systemd unit. Install the
   Compose backup service and the existing timer together. Install the Compose
-  `backup.sh` as `/usr/local/sbin/wyd-compose-backup` and provision the
-  root-only `/var/backups/wyd-go` directory. Rehearse a dump and restore.
+  `backup.sh` as `/usr/local/sbin/wyd-compose-backup`. Install
+  `backup_recovery.py`, `backup_offsite.py` and `backup_rotation.py` under `/usr/local/lib/wyd-go/`.
+  Provision the root-only `/var/backups/wyd-go` directory. Rehearse a dump and restore.
 - Import the generated `config/wyd-site.caddy` from the host Caddyfile. Validate
   the Caddy configuration before loading it. Keep the existing HTTP `/patch/`
   contract and the staff proxy authorization. Channel 1 prepares the schema.
@@ -54,8 +98,8 @@ for its image, configuration and verification.
   readiness, both channels, database ownership, socket permissions, the
   original client IP, host journal queries, and shutdown persistence.
 
-The `prepare-state.sh` input path must be empty and its inventory must contain
-only verified public feed artifacts. It generates local database credentials
+The `prepare-state.sh` target must be empty. The script validates the existing publisher feed.
+It installs `SrvCont.htm` from the inventory and generates local database credentials
 and a staff PIN. Keep `private/` out of the archive and Git. Enter the valid
 Turnstile secret without echo during authorized setup. Use an isolated
 credential for the rehearsal. Test real Turnstile verification separately.
@@ -84,6 +128,11 @@ The download page links that package through `clientRelease` in
 `web/portal/src/data/public-content.ts`.
 The site theme reuses 7.48 NewUI textures exported by
 `tools/client-assets/export_portal_ui.py`.
+The exporter checks the WT10 headers, pixel lengths, crop bounds and logo heights.
+It verifies all five PNGs under `build/temporary/portal-ui/` before replacing any output.
+If a replacement fails, the exporter restores earlier files. If restoration fails, use the backup path in the error.
+The web CI job checks artwork against the tracked PNGs in an isolated folder.
+It builds the catalog and portal before running `npm test` and the two administration scripts.
 Do not describe this deployment as a global client/server release: package
 licensing and content review, the outstanding English migration and
 critical-persistence recovery gates, and an actual remote game session remain
@@ -91,11 +140,30 @@ open. Automated checks do not mean `CLIENT_TESTED`.
 
 ## Website and HTTP contract v1
 
+Only the player and registration pages include the shared player script.
+Keep verification errors visible until verification recovers.
+Enable logout independently of profile loading. Keep logout feedback separate from profile results.
+Start one session list read when the account view opens. Read Cargo only on demand.
+Hide the guild panel for confirmed absence. Offer manual retry after service failures.
+Public guild profiles resolve relationships in the validated snapshot without a per-request lookup map.
+News numbers use positive safe decimal integers. Dates must round-trip through UTC. Categories use the same plain-text check as titles.
+
 Static Astro routes include `/`, `/register/`, `/player/`, `/ranking/`,
 `/download/`, `/play/` and its guides, `/news/` and its articles,
 `/changelog/`, `/roadmap/`, and `/client-manifest.json`.
-`/SrvCont.htm` is the static channel-population file named by
-`serverlist.bin`. Caddy rejects `/debug/*` and proxies `/api/player/*` to the
+The client maps the legacy `/SrvCont.htm` suffix in `serverlist.bin` to `/api/v1/channel-status` on the same origin.
+Keep the old file for previous clients. Custom endpoints must serve the current contract.
+
+The integrated panel serves uncached plain text. Marker `-101` precedes nine triples in channel order, starting at channel one.
+Each triple reports admitted socket count, configured connection limit and sample time in seconds since Unix second 1700000000.
+A missing channel returns `-1 0 0`. Each listener samples every five seconds outside the world loop.
+Separate processes exchange samples through PostgreSQL topic `wyd_channel_capacity_v1`. Only configured peers supply remote observations.
+The client requires clocks in sync. Future samples and samples aged 15 seconds or more are unknown.
+Both lists hide unknown bars and show a question mark. Login remains advisory. Transfer selection requires a fresh available slot.
+Listener and account checks retain final authority. A free socket does not guarantee admission.
+Check the public route and both channel samples before activation.
+
+Caddy rejects `/debug/*` and proxies `/api/player/*` to the
 player service. The staff panel is published at `https://wyd.forjago.com/admin/`:
 Caddy proxies `/admin` and `/api/v1/*` to the game process's integrated panel,
 which listens only on `127.0.0.1:8082` (`web_admin_origin`,
@@ -146,6 +214,10 @@ Ranking exposes character metadata only and orders by evolution, level,
 experience and stable name/account keys. These are persisted snapshots, not
 online presence or live combat state. No hashes, item identities, equipment,
 cargo or private account names are returned in the ranking.
+Concurrent visitors share one ranking read with a three-second deadline.
+A visitor can leave without canceling that read for other visitors.
+Cache successful rows for 30 seconds after completion. On failure, discard the rows and return HTTP 503 for five seconds.
+The next request after that interval starts another read. Response writes run outside the cache lock.
 
 JSON responses carry `version: 1`. Creation returns 201, bad JSON 400,
 unauthenticated profile/bad credentials 401, host/origin/CSRF or human-verification failure 403,
@@ -518,10 +590,26 @@ native client executables or the staff HTML entry point. It refuses an existing
 staging directory. The server installs its embedded schema in an empty database.
 For the v22 beta cutover, follow [database setup](operations.md#prepare-postgresql).
 
-Upload the archive, checksum, test executable and `config/` to a uniquely named
-`/tmp/wyd-deploy-*` directory. Review `first-install.sh` before invoking it with
-sudo and that directory. It is a **first-install script**, not an updater:
-it refuses an existing WYD deployment/cluster and never resets a database.
+Record the builder's `Release manifest SHA256` independently with the approved release.
+Upload the archive, checksum, `release-manifest.json`, test executable and complete `config/`
+to a unique `/tmp/wyd-deploy-*` directory. Keep the staged files unchanged during verification and installation.
+Use Python 3 and a reviewed copy of `verify-release.py` before running any staged script.
+Set `approved` from the independent record. Select `full` for installation or full updates.
+Use `game-only` with `--game-only` for a game archive.
+
+```sh
+WYD_RELEASE_MANIFEST_SHA256="$approved" python3 -I -B ./verify-release.py "$stage" full
+```
+
+The native entry points check mode, archive, checksum and every configuration file.
+Full releases also verify the size and SHA-256 of `playerportal.test`.
+Pass the same approval to `first-install.sh` using the sudo syntax below.
+Use this script only for a first installation.
+
+It refuses an existing WYD deployment/cluster and never resets a database.
+It resolves the native channel profile before changing the host.
+The single profile starts `wyd-game`. The split profile starts `wyd-game@1` and `wyd-game@2`.
+Installation requires the selected game units, their listeners, and portal readiness.
 It installs PostgreSQL from the official Ubuntu PGDG repository, creates the
 new roles/database, starts the native services, grants player privileges,
 backs up the database and validates Caddy before reloading. A copy of the
@@ -530,28 +618,50 @@ original Caddyfile is retained; validation failure restores it without reload.
 Later releases use `update-release.sh` from the same staging layout:
 
 ```sh
-sudo bash /tmp/wyd-deploy-<id>/config/update-release.sh /tmp/wyd-deploy-<id>
+sudo WYD_RELEASE_MANIFEST_SHA256="$approved" bash "$stage/config/update-release.sh" "$stage"
 ```
 
 It verifies the checksum, unpacks a new timestamped release with root-owned,
 non-writable modes, installs the versioned `server.txt`, units, backup script
 and Caddy site, validates Caddy, switches `/srv/wyd-go/current` atomically,
 and restarts the game or player API only when their files or configuration
-changed. A failed validation or readiness check (player API `/readyz`, active
-game unit, listener on 8281) restores the previous release and configuration.
-It never touches the database or `/var/lib/wyd-go`. A valid six-digit PIN is
-preserved. An incompatible existing PIN stops the deployment unless migration
+changed. The [full updater](../../tools/deployment/vps/update-release.sh)
+starts recovery on failure after the snapshot. This procedure applies to native units only.
+The updater reads the effective installed channel setting for rollback and game-only activation.
+For a full update, it checks the staged profile before creating a backup.
+
+- **Release operator** — Inspect the root-only snapshot in `/etc/wyd-go/recovery-<timestamp>/`.
+  It records the previous link, service states and a manifest of installation files.
+  Verified activation or rollback marks the snapshot for [release retention](operations.md#release-retention).
+  Recovery restores saved configurations, unit files, helpers and backup programs.
+  It removes manifest files that were absent before activation. Check public exports,
+  guild marks, patch data, system accounts and firewall rules separately.
+- **Database operator** — Both installers require accounts, web authentication limits,
+  character progression, public guilds and guild mark targets with the expected relation types.
+  The native full updater checks the active registration trigger and function revision before backup or activation.
+  Verify the installed registration revision and starter Cargo after the authorized migration.
+  An older revision requires a separately authorized [migration](data-layout.md).
+  [Check portal access](operations.md#check-guild-mark-access-on-existing-v22-databases) before switching releases.
+  Both installation paths grant `wyd_player` read access to `player_guild_mark_targets`.
+  Neither path creates the missing view on an existing v22 database or grants access to `guild_rows`.
+  Link recovery cannot reverse privileges, schema changes or writes.
+- **Service operator** — Recovery checks the previous link, installed files, unit states,
+  Caddy reload and running executable contents. Readiness checks have a 30-second budget.
+  They cover ports 8082 and 8083 and game listeners 8281 and, when enabled, 8282.
+  Exit code 2 during recovery means verification failed. Inspect the snapshot and diagnostics.
+  A recovered activation failure still returns the original error. Verify public routing separately.
+
+The updater preserves a valid six-digit PIN. An incompatible existing PIN stops the deployment unless migration
 was explicitly requested:
 
 ```sh
-sudo bash /tmp/wyd-deploy-<id>/config/update-release.sh /tmp/wyd-deploy-<id> --migrate-admin-pin
+sudo WYD_RELEASE_MANIFEST_SHA256="$approved" bash "$stage/config/update-release.sh" "$stage" --migrate-admin-pin
 ```
 
 Migration generates a new cryptographically random six-digit PIN without
 printing it. It atomically replaces only the PIN entry, preserves database
 credentials, keeps the environment file root-owned and mode 0600, and restarts
-the game to reload the PIN. Root-only `game.env.pre-<timestamp>` and staff
-configuration backups are restored with the previous release on failure.
+the game to reload the PIN. Recovery restores the game environment and staff settings from the same snapshot.
 Retrieve the new PIN privately on the VPS; never paste it into repository
 records, logs or screenshots. A game restart invalidates staff sessions.
 
@@ -569,13 +679,21 @@ sudo ss -lntp
 sudo systemctl start wyd-backup.service
 ```
 
-Daily native `pg_dump -Fc` backups run at approximately 04:15 UTC under
-`wyd-backup.timer`, stored root-only in `/var/backups/wyd-go/`. A dump is
-published only after `pg_restore --list` succeeds. First publication also
-tests a complete restore to a dedicated disposable validation database.
-There is not yet off-VPS backup replication, an automatic retention policy,
-alerting, or a verified ongoing restore schedule. Monitor disk usage and
-configure those before opening the game to production players.
+Daily `pg_dump -Fc` backups run under `wyd-backup.timer`.
+Store the dump and its `.manifest.json` sidecar in root-only `/var/backups/wyd-go/`.
+A single PostgreSQL snapshot supplies the dump and the independent content manifest.
+The manifest records the archive SHA-256 and each table's row count and row digest.
+The backup becomes available after `pg_restore --list` succeeds.
+Independent replication uses age encryption and Amazon S3 compliance retention.
+Provision the independent account and verify a restore before marking replication ready.
+Configure [backup retention and monitoring](#backup-retention-and-monitoring) before launch.
+
+Native and Compose captures share the backup lock and publication routine.
+Keep staging and archives on one filesystem that supports hard links.
+Name collisions stop capture without replacing the existing archive or manifest.
+Only a verified pair can update the latest receipt.
+An orderly service stop removes incomplete capture files and preserves any complete pair.
+A stop before receipt publication leaves the prior receipt in place.
 
 Each backup writes a receipt to `/var/lib/wyd-go-backup/status.json` and
 each release restore test writes `restore.json` there. The staff panel reads
@@ -594,14 +712,71 @@ native store/schema and player-role trigger, and checks shared authentication,
 duplicate races, privilege rejection, forged registrations, profiles and
 ranking order. Fixture-skipped local tests are not database proof.
 
+### Independent backup copy
+
+Use an Amazon S3 bucket in a separate AWS account with S3 Object Lock.
+Install Python 3.11 or later, the AWS CLI v2, and age on the backup host.
+Give the backup role permission to upload and verify version retention.
+Keep deletion, bulk read and restore credentials in the independent account.
+
+Set `WYD_BACKUP_BUCKET`, `WYD_BACKUP_BUCKET_OWNER`,
+`WYD_BACKUP_AGE_RECIPIENTS`, and `WYD_BACKUP_RETENTION_DAYS` in
+`/etc/wyd-go/offsite-backup.env`. Use dispatch credentials and region in the service environment.
+Give the host only the public age recipient file. Store the private identity with the recovery operator.
+The post-backup step encrypts the dump and manifest together and checks the version and retention.
+The transfer supports encrypted archives up to 5 GB. Larger payloads need multipart support.
+Read the resulting exact version and SHA-256 from `/var/lib/wyd-go-backup/offsite.json`.
+The scheduled job writes `offsite-status.json` after replication succeeds.
+The monitor receipt includes archive hashes, retention expiry and a digest of the independent version.
+
+On an isolated recovery host, use the recovery identity and read-only version access.
+Run `backup_offsite.py --bucket <bucket> --owner <account> recover <key> <version> <identity> <new-folder>`.
+The helper verifies the version, encryption and both files before the database rehearsal.
+Record the recovery point and elapsed time. Keep the independent copy private.
+
+### Backup retention and monitoring
+
+Schedule an independent recovery rehearsal after replication. Use the downloaded archive and both sidecars.
+Run local rotation only from the rehearsal success hook. Transfer the new receipt over an authenticated channel.
+Keep the bucket and owner variables from the backup environment. Set the age and minimum from the recovery policy.
+Run `python3 -B /usr/local/lib/wyd-go/backup_rotation.py --restore <receipt> --minimum <points> --days <age>`.
+Review the plan. Add `--apply` to the scheduled command to remove eligible local copies.
+Protect an archive with a sibling `.keep` file in place of the `.dump` suffix.
+Rotation preserves protected files, copies without replication evidence, and the minimum of independently retained versions.
+An interrupted removal leaves a `.dump.pruning` file. A later `--apply` resumes after the retention checks pass.
+Dry runs show interrupted removals. A `.keep` marker also protects an interrupted removal.
+The backup account requires permission to read version retention. The independent account owns remote lifecycle policy.
+
+On the separate recovery host, register this service check with the operator's monitoring system.
+Use `python3 -B check_backup.py --host <ssh-alias> --identity <file> --restore /var/lib/wyd-go-backup/restore.json --backup-hours <limit> --restore-hours <limit>`.
+Use a restricted SSH account with read access to the timer, service status, `status.json` and `offsite-status.json`.
+Route exit code 2 to the on-call operator. Route the next exit code 0 as recovery.
+The check requires active retention for a replica that matches the latest capture.
+If the restore used that capture, the independent version digest must also match.
+A `restore.pending` marker indicates an incomplete or failed rehearsal.
+Run the check after the backup and rehearsal windows.
+
 ### Database restore rehearsal
 
-Select a recent authorized archive and record its timestamp and SHA-256.
-On an isolated Linux staging host, run
-`sudo config/test-database.sh "$stage" "$archive"` from the release staging
-directory. This gate uses the staged `playerportal.test` and the effective
-`wyd_game` role. It checks ownership, opens the game store, writes a probe,
-reopens the store and checks the durable result. It removes its test databases.
+Select a recent authorized archive and its same-name `.manifest.json` sidecar.
+Keep the approved backup receipt separate from the archive and manifest.
+Use `status.json` saved at capture, or the `.recovered.json` receipt saved during independent recovery.
+Use the reviewed release verifier before running the staged script.
+On the isolated Linux staging host, run the rehearsal with the independent full release approval.
+
+```sh
+sudo WYD_RELEASE_MANIFEST_SHA256="$approved" bash "$stage/config/test-database.sh" "$stage" "$archive" "$backup_receipt"
+```
+
+The script verifies the full release before reading service configuration or creating databases.
+It checks the archive and manifest digests against the approved backup receipt before running `pg_restore`.
+It compares each restored table with the source snapshot.
+The verified `playerportal.test` opens PostgreSQL as `wyd_game` to check ownership and probe writes.
+The gate checks that both configured URIs name `wydgo` before it records a pending rehearsal.
+It rejects database or service overrides in either URI.
+It derives separate URIs for `wyd_portal_validation` and `wyd_restore_validation`.
+The test reopens the store and checks the durable result. The script drops both disposable databases before it records success.
+The restore receipt records both SHA-256 digests, the verified table count, account count, and elapsed time.
 
 The 2026-11-26 Windows rehearsal restored one synthetic account in an isolated
 PostgreSQL 18.6 cluster. `TestRestoredGameDatabase` reopened the store and read
@@ -617,6 +792,97 @@ Disable production proxy, log reader and webhook destinations. Start one
 executable hash and verify login, save, channel transfer and relogin with a
 disposable account. Stop both processes and repeat the durable read.
 Record the restore duration and both process results.
+
+### Legacy Spirit's Seal census
+
+Run this read-only census on an authorized copy of the launch account database.
+Open `psql` on that copy with `-X` and `--set=ON_ERROR_STOP=1`.
+Pass the approved account schema with `--set=launch_schema=SCHEMA`.
+Record the snapshot date, schema and counts. The `rosto` and `capa` equipment slots survive extraction.
+
+```sql
+BEGIN TRANSACTION READ ONLY;
+WITH accounts AS (
+    SELECT jsonb_typeof(payload) IS DISTINCT FROM 'object' AS invalid_payload,
+           payload -> 'celestialCapsules' AS seals
+    FROM :"launch_schema".accounts
+), snapshots AS (
+    SELECT capsule -> 'character' -> 'gold' AS gold,
+           capsule -> 'character' -> 'inv' AS inventory,
+           capsule -> 'character' -> 'equip' AS equipment
+    FROM accounts
+    CROSS JOIN LATERAL jsonb_array_elements(
+        CASE WHEN jsonb_typeof(seals) = 'array' THEN seals ELSE '[]'::jsonb END
+    ) AS stored(capsule)
+), capsules AS (
+    SELECT gold > '0'::jsonb OR items.has_assets AS has_assets,
+           jsonb_typeof(gold) IS DISTINCT FROM 'number'
+           OR gold::text !~ '^[0-9]+$' OR gold > '4294967295'::jsonb
+           OR CASE WHEN jsonb_typeof(inventory) = 'array'
+                   THEN jsonb_array_length(inventory) <> 64
+                        OR (inventory -> 63 -> 'index') IS DISTINCT FROM '0'::jsonb
+                   ELSE true END
+           OR jsonb_typeof(equipment) IS DISTINCT FROM 'object'
+           OR items.equipment_slots <> 16
+           OR NOT (equipment ?& ARRAY[
+               'rosto', 'elmo', 'armadura', 'calca', 'luva', 'bota', 'arma', 'escudo',
+               'acessorio1', 'acessorio2', 'acessorio3', 'acessorio4', 'acessorio5',
+               'acessorio6', 'montaria', 'capa'
+           ])
+           OR items.invalid_index AS unexpected
+    FROM snapshots
+    CROSS JOIN LATERAL (
+        SELECT bool_or(recoverable AND item_index > '0'::jsonb
+                       AND jsonb_typeof(item_index) = 'number') AS has_assets,
+               count(*) FILTER (WHERE equipped) AS equipment_slots,
+               bool_or(jsonb_typeof(item_index) IS DISTINCT FROM 'number'
+                       OR item_index::text !~ '^[0-9]+$'
+                       OR item_index > '65535'::jsonb) AS invalid_index
+        FROM (
+            SELECT item -> 'index' AS item_index, false AS equipped, true AS recoverable
+            FROM jsonb_array_elements(CASE WHEN jsonb_typeof(inventory) = 'array'
+                                          THEN inventory ELSE '[]'::jsonb END) AS bag(item)
+            UNION ALL
+            SELECT item -> 'index', true, slot NOT IN ('rosto', 'capa')
+            FROM jsonb_each(CASE WHEN jsonb_typeof(equipment) = 'object'
+                                 THEN equipment ELSE '{}'::jsonb END) AS worn(slot, item)
+        ) AS slots
+    ) AS items
+)
+SELECT (SELECT count(*) FROM accounts) AS accounts,
+       count(*) AS capsules,
+       count(*) FILTER (
+           WHERE has_assets AND NOT unexpected
+       ) AS capsules_requiring_recovery,
+       count(*) FILTER (WHERE unexpected) AS unexpected_snapshots,
+       (SELECT count(*) FROM accounts WHERE invalid_payload
+           OR jsonb_typeof(seals) NOT IN ('array', 'null')) AS unexpected_accounts
+FROM capsules;
+COMMIT;
+```
+
+Resolve nonzero `unexpected_accounts`, nonzero `unexpected_snapshots`, or query errors before accepting the counts.
+Malformed snapshots require review even when `capsules_requiring_recovery` is zero.
+Review each capsule that requires recovery before activation.
+Use `cmd/recover-legacy-seal` on an authorized offline database.
+Set `WYD_REPAIR_DATABASE_URL` through the approved secret source.
+Run this preview from `SOURCE/SERVER/` with the verified account and capsule ID.
+
+```text
+go run ./cmd/recover-legacy-seal -account ACCOUNT -seal ID
+```
+
+Check the item count and gold against the snapshot.
+Confirm the original owner in the support records before approving recovery.
+Resolve any conflict between those records and the current seal owner before applying.
+Repeat the command with `-apply DIGEST` from a fresh preview for the same database and schema.
+Generate a new preview after an upgrade of the recovery tool.
+Apply requires zero game process registrations and account leases.
+The transaction moves the original item UIDs and gold to the same account's Cargo.
+The character, face, cape, and seal remain available for normal extraction.
+Resolve insufficient Cargo space or inconsistent ownership before applying.
+After a lost response, preview again and verify the Cargo before retrying.
+See the [local audit result](../bug-register.md#december-17-candidate-validation).
 
 ## Validation record — October 11, 2026
 
@@ -1037,6 +1303,12 @@ effects preserve the six protocol bytes without interpreting them as combat
 attributes. The API loads item names from the packaged authoritative tables;
 missing tables fail startup rather than presenting fabricated names.
 
+The roster, detail and inventory include the same `characterRef` for an unchanged slot occupant in one session.
+The server derives it from the saved character UID and slot with a session-specific key.
+The reference grants no access. A new session or replacement changes the reference, even when names match.
+The portal clears stale details and inventory and reloads the roster on replacement or removal.
+It loads inventory only after matching the selection to a valid detail response.
+
 Selection generations and session checks discard superseded replies. New
 requests, errors and logout clear private details. The UI never edits game
 state and does not label saved base attributes as live combat statistics.
@@ -1111,9 +1383,9 @@ Database remains absent from the main menu; existing item links still work.
 from the authenticated session, ignore query-string account names, return
 version 1 persisted snapshots and use `Cache-Control: no-store`. A single
 SQL statement returns each allowlisted collection and its account timestamp.
-Internal UIDs, credentials, item timestamps and reserved ABI cells are
-excluded inside PostgreSQL. Inventory exposes 63 usable slots; Cargo exposes
-120 visible slots and unsigned 32-bit gold. API slot selectors are zero-based;
+SQL excludes item UIDs, credentials, item timestamps and reserved ABI cells.
+The database adapter keeps the character UID private. Inventory exposes 63 usable slots.
+Account Cargo exposes 126 visible slots and unsigned 32-bit gold without a character reference. API slot selectors are zero-based;
 the UI labels them starting at one and renders occupied cells only.
 
 Quantities come from instance effect 61, not static catalogue defaults.

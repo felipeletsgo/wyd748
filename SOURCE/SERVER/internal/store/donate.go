@@ -87,10 +87,11 @@ type DonateLedgerEntry struct {
 
 // DonateSummary is the staff view of one account.
 type DonateSummary struct {
-	Account string              `json:"account"`
-	Balance uint32              `json:"balance"`
-	Pending []DonateCredit      `json:"pending"`
-	Ledger  []DonateLedgerEntry `json:"ledger"`
+	NextPendingID int64               `json:"nextPendingId,omitempty"`
+	Account       string              `json:"account"`
+	Balance       uint32              `json:"balance"`
+	Pending       []DonateCredit      `json:"pending"`
+	Ledger        []DonateLedgerEntry `json:"ledger"`
 }
 
 // ErrDonateCreditApplied rejects a donate write whose credit was already

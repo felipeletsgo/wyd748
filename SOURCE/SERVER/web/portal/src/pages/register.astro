@@ -1,5 +1,6 @@
 ---
 import Public from '../layouts/Public.astro';
+import PlayerPortalScript from '../components/PlayerPortalScript.astro';
 const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? '0x4AAAAAAFUuBWIVQX0iBfhZ';
 ---
 <Public title="New Account">
@@ -16,4 +17,5 @@ const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? '0x4AAAAAA
     <p class="status" id="registration-status" role="status" aria-live="polite"></p>
     <p class="links"><a href="/player/">Login</a></p>
   </section>
+  <PlayerPortalScript />
 </Public>

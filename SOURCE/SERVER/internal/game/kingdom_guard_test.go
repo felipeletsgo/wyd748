@@ -3,8 +3,8 @@ package game
 import (
 	"testing"
 
-	netpkg "wydgo/internal/net"
 	"wydgo/internal/model"
+	netpkg "wydgo/internal/net"
 )
 
 // W2PP GetEnemyFromView: a kingdom guard skips players of its own kingdom

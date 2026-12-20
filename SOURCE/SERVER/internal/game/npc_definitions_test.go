@@ -1,6 +1,7 @@
 package game
 
 import (
+	"bytes"
 	"context"
 	"encoding/binary"
 	"encoding/json"
@@ -17,6 +18,116 @@ import (
 	"wydgo/internal/store"
 	"wydgo/internal/wire"
 )
+
+func TestNPCRevisionBatchFanoutAcrossTemplatesAndScenePressure(t *testing.T) {
+	public, _ := networkedTestPlayer(1, "Public", 2100, 2100)
+	slow, _ := networkedTestPlayer(2, "Slow", 2100, 2101)
+	private, _ := networkedTestPlayer(3, "Private", 2101, 2100)
+	w := worldWithNetworkedPlayers(public, slow, private)
+	w.channel = 1
+	w.itemInstances = map[string]*ItemInstance{
+		"revision-room": {RuntimeID: "revision-room", State: "combat", MemberIDs: []uint16{private.ID},
+			Config: model.VolatileInstance{X: 2100, Y: 2100, AreaRadius: 10}},
+	}
+	w.rebuildPlayerInstanceIndex()
+	state := &npcDefinitionRuntime{source: make(map[string]json.RawMessage), active: make(map[string]bool), versions: make(map[string]uint32)}
+	w.npcDefinitionState = state
+	for _, name := range []string{"TemplateA", "TemplateB", "Metadata"} {
+		w.npcs = append(w.npcs, model.NPCDef{Name: name, Tipo: model.TipoNPC, Score: testScore(model.Score{MaxHP: 100, CurHP: 100})})
+		body, err := json.Marshal(w.npcs[len(w.npcs)-1])
+		if err != nil {
+			t.Fatal(err)
+		}
+		state.source[name], state.active[name], state.versions[name] = body, true, 1
+	}
+	a := &Mob{ID: 1101, Def: &w.npcs[0], X: 2102, Y: 2100, HP: 100}
+	b := &Mob{ID: 1102, Def: &w.npcs[1], X: 2103, Y: 2100, HP: 100, InstanceID: "revision-room"}
+	metadata := &Mob{ID: 1103, Def: &w.npcs[2], X: 2104, Y: 2100, HP: 100}
+	secondA := &Mob{ID: 1104, Def: &w.npcs[0], X: 2105, Y: 2100, HP: 70}
+	for _, m := range []*Mob{a, b, metadata, secondA} {
+		w.appendMobInstance(m)
+		w.registerMobSpatial(m)
+	}
+	for _, p := range []*Player{public, slow, private} {
+		w.refreshPlayerVisibility(p)
+		if !p.hasVisible(a.ID) || !p.hasVisible(secondA.ID) || !p.hasVisible(metadata.ID) || p.hasVisible(b.ID) != (p == private) {
+			t.Fatal("fixture did not establish public and private scene membership")
+		}
+		drainPackets(p)
+	}
+	for slow.Session.QueueFree() > slow.creationReserve() {
+		slow.Session.Send(wire.RemoveItem(1))
+	}
+	entry := func(name string, version uint32, hp uint32, position int64) store.NPCDefinitionRecord {
+		t.Helper()
+		var def model.NPCDef
+		if err := json.Unmarshal(state.source[name], &def); err != nil {
+			t.Fatal(err)
+		}
+		def.Score.MaxHP, def.Score.CurHP = hp, hp
+		def.ExpReward++
+		body, err := json.Marshal(def)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return store.NPCDefinitionRecord{Name: name, Channel: 1, ChangeID: position, Version: version, Definition: body}
+	}
+	invalid := entry("TemplateA", 4, 70, 8)
+	invalid.Name = "TemplateB" // The payload cannot replace a different template identity.
+	w.handleNPCDefinitionEvent(&npcDefinitionEvent{poll: true, entries: []store.NPCDefinitionRecord{
+		entry("TemplateA", 2, 80, 2), entry("TemplateB", 2, 85, 3), entry("Metadata", 2, 100, 4),
+		entry("TemplateA", 3, 120, 5), entry("TemplateB", 3, 130, 6), entry("TemplateA", 2, 10, 7), invalid,
+	}})
+	if state.lastChange != 8 || state.versions["TemplateA"] != 3 || state.versions["TemplateB"] != 3 || state.versions["Metadata"] != 2 ||
+		a.Def != &w.npcs[0] || secondA.Def != a.Def || b.Def != &w.npcs[1] || a.HP != 80 || secondA.HP != 70 || b.HP != 85 ||
+		a.Def.Score.MaxHP != 120 || b.Def.Score.MaxHP != 130 || metadata.Def.ExpReward != 1 {
+		t.Fatalf("batch cursor=%d versions=%v live HP=%d,%d,%d max HP=%d,%d metadata EXP=%d",
+			state.lastChange, state.versions, a.HP, secondA.HP, b.HP, a.Def.Score.MaxHP, b.Def.Score.MaxHP, metadata.Def.ExpReward)
+	}
+	checkFrames := func(p *Player, removals, creates []*Mob) {
+		t.Helper()
+		wantRemovals, wantCreates := make(map[uint16]bool), make(map[uint16]*Mob)
+		for _, m := range removals {
+			wantRemovals[m.ID] = true
+		}
+		for _, m := range creates {
+			wantCreates[m.ID] = m
+		}
+		for _, packet := range readPvPTestPackets(t, p) {
+			header := wire.ParseHeader(packet)
+			switch header.Type {
+			case wire.OpRemoveMob:
+				if !wantRemovals[header.ID] {
+					t.Fatalf("unexpected removal for player %d: %d", p.ID, header.ID)
+				}
+				delete(wantRemovals, header.ID)
+			case wire.OpCreateMob:
+				id := binary.LittleEndian.Uint16(packet[16:18])
+				m := wantCreates[id]
+				if m == nil || wantRemovals[id] || !bytes.Equal(packet[12:], w.mobCreationPacket(m, w.now())[12:]) {
+					t.Fatalf("unexpected or stale creation for player %d: %d", p.ID, id)
+				}
+				delete(wantCreates, id)
+			}
+		}
+		if len(wantRemovals) != 0 || len(wantCreates) != 0 || p.Session.IsClosed() {
+			t.Fatalf("incomplete scene for player %d: removals=%v creates=%v", p.ID, wantRemovals, wantCreates)
+		}
+	}
+	publicActors := []*Mob{a, secondA}
+	privateActors := []*Mob{a, secondA, b}
+	checkFrames(public, publicActors, publicActors)
+	checkFrames(private, privateActors, privateActors)
+	checkFrames(slow, publicActors, nil)
+	if !slow.sceneIncomplete {
+		t.Fatal("saturated observer did not retain pending scene work")
+	}
+	w.continueIncompleteScenes()
+	checkFrames(slow, nil, publicActors)
+	if slow.sceneIncomplete || !slow.hasVisible(a.ID) || !slow.hasVisible(secondA.ID) || slow.hasVisible(b.ID) {
+		t.Fatal("retry did not recover the final public scene")
+	}
+}
 
 func loadTestNPCDefinitions(t *testing.T, w *World, generators []model.NPCGener) {
 	t.Helper()
@@ -447,7 +558,7 @@ func TestNPCSaveReportsActorAcknowledgement(t *testing.T) {
 
 func TestNPCStockEditDuringPurchasePreservesCommittedItem(t *testing.T) {
 	w, p, _, shop, backend, queue, release := criticalShopFixture(t, "buy")
-	w.handle(command{s: p.Session, pkt: criticalShopRequest("buy", p.ID, shop.ID)})
+	w.handle(command{s: p.Session, pkt: criticalShopRequest("buy", p, shop.ID)})
 	awaitCriticalWrite(t, backend.entered)
 	w.invalidateNPCShopWindows(shop.Def.Name)
 	shop.Def.Vende = []model.Item{{Index: 4147}}
@@ -484,5 +595,74 @@ func TestNPCDefinitionReferencesUseExactTemplateNames(t *testing.T) {
 	}
 	if used["Shop"] || !used["shop"] || !used["BlackOracle"] || len(used) != 2 {
 		t.Fatalf("reference discovery changed template identity: %v", used)
+	}
+}
+
+func TestL6MasterGridBeforeActivation(t *testing.T) {
+	npcs, err := data.LoadNPCs("../../data/npcs")
+	if err != nil {
+		t.Fatal(err)
+	}
+	catalog, _ := fairyDustCatalog(t)
+	checked := 0
+	for _, master := range npcs {
+		if master.Score == nil || master.Score.Merchant != 19 {
+			continue
+		}
+		checked++
+		source, err := json.Marshal(master)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := npccontent.ValidateEditable(source, master, catalog.Items); err != nil {
+			t.Fatalf("%s: %v", master.Name, err)
+		}
+		for slot := 0; slot < 27; slot++ {
+			changed := master
+			changed.Vende = append([]model.Item(nil), master.Vende...)
+			if slot%9 == 8 {
+				changed.Vende[slot] = master.Vende[0]
+			} else {
+				changed.Vende[slot] = model.Item{}
+			}
+			raw, _ := json.Marshal(changed)
+			if _, err := npccontent.ValidateEditable(raw, master, catalog.Items); err != npccontent.SkillSlotError(slot+1) {
+				t.Fatalf("slot %d: %v", slot+1, err)
+			}
+		}
+		if master.InteractionName() != "Foema_Ancian" {
+			continue
+		}
+		for _, pos := range []int{5, 6, 7} {
+			changed := master
+			changed.Vende = append([]model.Item(nil), master.Vende...)
+			changed.Vende[pos], changed.Vende[1] = changed.Vende[1], changed.Vende[pos]
+			raw, _ := json.Marshal(changed)
+			if pos == 5 {
+				if _, err := npccontent.ValidateEditable(raw, master, catalog.Items); err != nil {
+					t.Fatal(err)
+				}
+				continue
+			}
+			for _, channel := range []uint8{1, 2} {
+				w := newZoneTestWorld()
+				w.channel = channel
+				w.items = catalog.Items
+				w.npcs = []model.NPCDef{master}
+				w.npcDefinitionState = &npcDefinitionRuntime{source: map[string]json.RawMessage{master.Name: source}, active: map[string]bool{master.Name: true}, versions: map[string]uint32{master.Name: 3}}
+				cmd := control.NPCDefinitionCommand{Name: master.Name, Definition: raw}
+				if _, code, err := w.validateNPCDefinition(cmd, 3, source); code != "invalid_definition" || err != npccontent.SkillSlotError(pos+1) {
+					t.Fatalf("slot %d code %s %v", pos+1, code, err)
+				}
+				entry := store.NPCDefinitionRecord{Channel: channel, Name: master.Name, Version: 4, ChangeID: 1, Definition: raw}
+				w.handleNPCDefinitionEvent(&npcDefinitionEvent{entries: []store.NPCDefinitionRecord{entry}, poll: true})
+				if w.npcDefinitionState.versions[master.Name] != 3 || w.npcs[0].Vende[1].Index != 5027 {
+					t.Fatal("changed invalid override")
+				}
+			}
+		}
+	}
+	if checked != 4 {
+		t.Fatalf("masters %d", checked)
 	}
 }

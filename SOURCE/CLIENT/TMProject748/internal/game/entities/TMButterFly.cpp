@@ -220,7 +220,7 @@ int TMButterFly::FrameMove(unsigned int dwServerTime)
 
 		SetPosition(m_vecPosition.x, m_fHeight, m_vecPosition.y);
 
-		if (IsVisible())
+		if (IsSceneryVisible())
 		{
 			float fDis = g_pObjectManager->m_pCamera->m_vecCamPos.DistanceFrom(m_vecPosition);
 

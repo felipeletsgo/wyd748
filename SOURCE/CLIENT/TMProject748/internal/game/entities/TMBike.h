@@ -21,4 +21,7 @@ public:
 public:
 	// Origem bidimensional preservada durante a animacao do objeto.
 	TMVector2 m_vecStartPosition;
+
+private:
+	bool m_soundActive{};
 };

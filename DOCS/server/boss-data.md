@@ -57,6 +57,10 @@ spawns or is unexpectedly weak because of a typo.
 - **HP does not regenerate.** Damage persists: bosses are intended to have
   very high HP and may take hours or multiple sessions to defeat. Only death
   creates a new instance after `respawn_seconds`.
+  Compare HP with each threshold by cross multiplication in 64 bits.
+  Use rounded percentages only for display.
+  Check target eligibility, range, sight and skill availability before an instant spell consumes its cooldown.
+  A valid miss still consumes the cooldown.
   Health thresholds and reactions run on nonlethal hits. A pending lethal
   hit pauses scheduled casts until the kill reward settles.
 - **Pursuit uses the game's standard behavior.** Acquisition, leash, and
@@ -106,7 +110,7 @@ return {
   },
 
   skills = {                      -- used by caster
-    { id = 23, cooldown_seconds = 8, range = 4,   -- id/range: SkillData.csv
+    { id = 23, cooldown_seconds = 8, range = 4,   -- encounter range in tiles
       max_hp_percent = 100,       -- cast only at HP <= this value; 100 = always
       message = "text" },
   },
@@ -129,8 +133,8 @@ return {
     { item = 697, chance_percent = 100, amount = 3 },   -- item: itemlist.csv
   },
 
-  spawn_message = "text",         -- announced to the world when spawned
-  death_message = "text",
+  spawn_message = "text",         -- public players within 16 tiles (Chebyshev)
+  death_message = "text",         -- same audience at the death location
 }
 ```
 
@@ -142,11 +146,11 @@ be silently ignored and produce an unexpectedly weak boss.
 The server validates *structure*, but cannot determine whether an item or
 skill is appropriate:
 
-- **Skills** (`data/catalog/SkillData.csv`): use **offensive** magic. Skill 27 is
-  `Cura` and 26 is `Flash`; configuring them would make the boss "attack" by
-  healing. Possible offensive examples are 23 `Tempestade_de_Gelo` (range 4),
-  28 `Choque_Divino` (5), 7 `Destino` (4), and 22 `Exterminar` (3). These are
-  existing skill-data names, not text to translate in this guide.
+- **Skills** — Check the ID and range in `data/catalog/SkillData.csv`.
+  The catalog lists 7 `Destiny` (5 tiles), 22 `Explosion_Bash` (4 tiles),
+  23 `Freeze_Spiral` (4 tiles) and 28 `Holy_Shock` (5 tiles).
+  Skill 27 `Heal` restores health. Choose a damage skill for an attack.
+  The Archmage sets the encounter range to 10 tiles for both 23 and 28.
 - **Items** (`data/catalog/itemlist.csv`): a nonexistent index produces a drop the
   client cannot render. Check the index with:
 

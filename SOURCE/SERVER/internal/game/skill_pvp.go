@@ -135,6 +135,7 @@ func setOwnedAffectForPlayerAt(ch *model.Char, owner *Player, affectType byte, v
 	for i := range ch.Affects {
 		if ch.Affects[i].Type == affectType {
 			ch.Affects[i].OwnerCharacterUID = strings.TrimSpace(owner.Char.UID)
+			ch.Affects[i].ChallengeID = owner.challengeEncounter
 			return true
 		}
 	}
@@ -283,7 +284,7 @@ func (w *World) planPlayerSkill(caster *Player, targets []*Player, skill model.S
 			if nx, ny, ok := w.findForcedPlayerPosition(caster, targets[0].X, targets[0].Y, 2, now); ok {
 				clearPublishedPlayerMove(caster)
 				caster.X, caster.Y = nx, ny
-				caster.Char.X, caster.Char.Y = caster.X, caster.Y
+				w.syncPublicPosition(caster)
 				w.refreshPlayerWarpVisibility(caster)
 				w.publishPlayerWarp(caster)
 			}
@@ -358,7 +359,7 @@ func (w *World) planPlayerSkill(caster *Player, targets []*Player, skill model.S
 			if nx, ny, ok := w.findForcedPlayerPosition(target, caster.X, caster.Y, 2, now); ok {
 				clearPublishedPlayerMove(target)
 				target.X, target.Y = nx, ny
-				target.Char.X, target.Char.Y = target.X, target.Y
+				w.syncPublicPosition(target)
 				w.refreshPlayerWarpVisibility(target)
 				w.publishPlayerWarp(target)
 			}
@@ -437,6 +438,11 @@ func (w *World) planPlayerSkill(caster *Player, targets []*Player, skill model.S
 }
 
 func applyHostilePlayerSkillAffects(caster, target *Player, skill model.SkillDef, mastery int, now time.Time) {
+	if skill.AffectType == 20 || skill.TickType == 20 {
+		if i := pendingPoisonSlot(target.Char.Affects[:], now); i >= 0 {
+			defer holdPoison(target.Char.Affects[:], i, target.Char.Affects[i], &target.pendingPoison)
+		}
+	}
 	poisonMist := skill.Index == 40
 	if poisonMist {
 		skill.AffectTime = 4 // Poison Mist has four eight-second ticks.

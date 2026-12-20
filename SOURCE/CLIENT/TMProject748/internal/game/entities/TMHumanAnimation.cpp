@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "../../application/FieldPresentation.h"
 #include "TMHuman.h"
 #include "TMGlobal.h"
 #include "TMScene.h"
@@ -484,23 +485,8 @@ ExtractedFlow TMHuman::PlayWalkFrame(int& nWalkSndIndex)
             nHeadMesh = m_stMountLook.Mesh0;
         }
 
-        if (nWalkSndIndex == 8 &&
-            (int)m_vecPosition.x >> 7 > 26 &&
-            (int)m_vecPosition.x >> 7 < 31 &&
-            (int)m_vecPosition.y >> 7 > 20 &&
-            (int)m_vecPosition.y >> 7 < 25)
-        {
-            nWalkSndIndex = 83;
-        }
-
-        if (nWalkSndIndex == 9 &&
-            (int)m_vecPosition.x >> 7 > 26 &&
-            (int)m_vecPosition.x >> 7 < 31 &&
-            (int)m_vecPosition.y >> 7 > 20 &&
-            (int)m_vecPosition.y >> 7 < 25)
-        {
-            nWalkSndIndex = 82;
-        }
+        nWalkSndIndex = field_presentation::Footstep(nWalkSndIndex,
+            static_cast<int>(m_vecPosition.x) >> 7, static_cast<int>(m_vecPosition.y) >> 7);
 
         if (m_cHide || nWalkSndIndex == 4 || nSkinMeshType != 31 || this != static_cast<TMHuman*>(g_pObjectManager->m_pCamera->m_pFocusedObject))
         {

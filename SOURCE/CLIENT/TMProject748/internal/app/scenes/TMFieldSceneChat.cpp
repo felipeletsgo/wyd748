@@ -66,8 +66,7 @@ int TMFieldScene::OnPacketMessageChat(MSG_MessageChat* pStd)
 			auto pPartyItem = (SListBoxPartyItem*)pPartyList->m_pItemList[i];
 			if (pPartyItem->m_dwCharID == pStd->Header.ID)
 			{
-				pStd->String[sizeof(pStd->String) - 2] = 0;
-				pStd->String[sizeof(pStd->String) - 1] = 0;
+				chat_rows::Terminate(pStd->String);
 
 				auto pChatList = m_pChatList;
 
@@ -133,8 +132,7 @@ int TMFieldScene::OnPacketMessageWhisper(MSG_MessageWhisper* pMsg)
 
 	auto pChatList = m_pChatList;
 	pMsg->MobName[15] = 0;
-	pMsg->String[sizeof(pMsg->String) - 2] = 0;
-	pMsg->String[sizeof(pMsg->String) - 1] = 0;
+	chat_rows::Terminate(pMsg->String);
 
 	int nIndex = 0;
 	unsigned int dwColor = 0xFFFFFF00;

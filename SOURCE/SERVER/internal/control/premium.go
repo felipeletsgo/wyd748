@@ -119,11 +119,12 @@ type DonateLedgerView struct {
 }
 
 type DonateAccountView struct {
-	Version int                 `json:"version"`
-	Account string              `json:"account"`
-	Balance uint32              `json:"balance"`
-	Pending []DonatePendingView `json:"pending"`
-	Ledger  []DonateLedgerView  `json:"ledger"`
+	NextPending string              `json:"nextPending,omitempty"`
+	Version     int                 `json:"version"`
+	Account     string              `json:"account"`
+	Balance     uint32              `json:"balance"`
+	Pending     []DonatePendingView `json:"pending"`
+	Ledger      []DonateLedgerView  `json:"ledger"`
 }
 
 // ErrUnknownAccount reports a donate query for an account that does not exist.
@@ -136,5 +137,5 @@ type PremiumSource interface {
 	PremiumCatalog(context.Context) (PremiumCatalogView, error)
 	SavePremiumCatalog(context.Context, string, PremiumCatalogCommand, func() bool) (PremiumCatalogResult, error)
 	CreditDonate(context.Context, string, DonateCreditCommand, func() bool) (DonateCreditResult, error)
-	DonateAccount(context.Context, string) (DonateAccountView, error)
+	DonateAccount(context.Context, string, int64) (DonateAccountView, error)
 }

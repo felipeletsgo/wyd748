@@ -54,9 +54,9 @@ func TestNPCGeneratorLabelsAndTextBeforeFirstSection(t *testing.T) {
 		want int
 	}{
 		{line: "# [ 42 ]", want: 42},
-		{line: "# without a number", want: 0},
-		{line: "# [bad]", want: 0},
-		{line: "# [42", want: 0},
+		{line: "# without a number", want: -1},
+		{line: "# [bad]", want: -1},
+		{line: "# [42", want: -1},
 	} {
 		if got := generatorLabel(tc.line); got != tc.want {
 			t.Errorf("generatorLabel(%q) = %d, want %d", tc.line, got, tc.want)

@@ -12,6 +12,7 @@ import (
 // Warrior's Seal gives a level-355 Mortal the Elite cape of its kingdom, or the
 // white Elite of Adventurer without a kingdom (W2PP Warrior's Seal).
 func TestWarriorSealGrantsEliteCape(t *testing.T) {
+	const capeUID = "11111111111141118111111111110544"
 	for _, tc := range []struct {
 		name      string
 		evolution string
@@ -38,7 +39,7 @@ func TestWarriorSealGrantsEliteCape(t *testing.T) {
 			p.Char.Score.Level = tc.level
 			p.Char.Equip[model.CapeSlot] = model.Item{}
 			if tc.cape != 0 {
-				p.Char.Equip[model.CapeSlot] = model.Item{Index: tc.cape, UID: "cape-uid", Eff: [6]byte{43, 9}}
+				p.Char.Equip[model.CapeSlot] = model.Item{Index: tc.cape, UID: capeUID, Eff: [6]byte{43, 9}}
 			}
 			p.Char.Inv[0] = model.Item{Index: warriorSealItem}
 			w.onUseItem(p.Session, useItemPacket(0, 0))
@@ -46,7 +47,7 @@ func TestWarriorSealGrantsEliteCape(t *testing.T) {
 			if cape.Index != tc.want || counterBalance(p, fameCounter) != 10 || p.Char.Inv[0].Index != 0 {
 				t.Fatalf("cape=%+v fame=%d seal=%+v", cape, counterBalance(p, fameCounter), p.Char.Inv[0])
 			}
-			if tc.want != tc.cape && tc.cape != 0 && (cape.UID != "cape-uid" || cape.Eff != [6]byte{}) {
+			if tc.want != tc.cape && tc.cape != 0 && (cape.UID != capeUID || cape.Eff != [6]byte{}) {
 				t.Fatalf("elite cape lost identity or kept effects: %+v", cape)
 			}
 			if cape.Index != 0 && cape.UID == "" {
@@ -68,13 +69,13 @@ func TestWarriorSealRollsBackFailedSave(t *testing.T) {
 	w.volatiles.Items[warriorSealItem], w.volatiles.ItemCodes[warriorSealItem] = rule, 199
 	p.Char.Score.Level = 354
 	p.Char.Inv[0] = model.Item{Index: warriorSealItem, UID: "seal"}
-	p.Char.Equip[model.CapeSlot] = model.Item{Index: 544, UID: "red-cape", Eff: [6]byte{43, 9}}
+	p.Char.Equip[model.CapeSlot] = model.Item{Index: 544, UID: "11111111111141118111111111110544", Eff: [6]byte{43, 9}}
 	w.recalcPlayer(p.Char)
 	before, beforeCounters := cloneCharacterState(p.Char), copyCounters(p)
 	score := p.Char.Score
 	backend.err = errors.New("save unavailable")
 	w.onUseItem(p.Session, useItemPacket(0, 0))
-	if p.Char.Score != score || !reflect.DeepEqual(*p.Char, before) || !maps.Equal(p.SpecialCoins, beforeCounters) {
+	if backend.saves != 1 || p.Char.Score != score || !reflect.DeepEqual(*p.Char, before) || !maps.Equal(p.SpecialCoins, beforeCounters) {
 		t.Fatal("failed seal save changed the character, score or fame")
 	}
 }

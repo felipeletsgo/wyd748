@@ -53,8 +53,10 @@ contains unrelated items in 7.48. Keep its explicit `5811`–`5817` entries.
 
 The list also accepts catalog items with a positive static `EF_AMOUNT`,
 shop packs `3322`, `3323`, and `4024`, and Gold Fairy quest items `4117`–`4121`.
-Equipment, mounts, and eggs are ineligible. Manual merges and Gold Fairy
-pickup both enforce the list. The fairy still requires an amount on one item
+Equipment, mounts, and eggs are ineligible. Manual splits, merges and Gold Fairy
+pickup enforce the list. For a split, require a valid stack signature and one
+positive amount on the server item before creating a UID or reserving a write.
+The fairy still requires an amount on one item
 except for powders, eligible quest rewards, and catalog packs.
 
 For eligible Carry and Cargo items, a missing effect 61 represents one unit.
@@ -79,6 +81,18 @@ snapshots correct them. Certified rejection preserves the preimage, releases
 the reservation, and resynchronizes both cells. Unknown outcomes retain failure
 containment and never acknowledge, replay, or roll back a potentially committed
 merge.
+
+## Fixed composition quantities
+
+Local candidate 48207. See [ECON-29](../bug-register.md#economy-review-december-2026).
+The panel checks quantities on confirmation. The server reads the matched
+inventory slots before payment, a random draw or a write. Each fixed input
+must have no quantity effect or one effect 61 with value one. Split stacks
+before confirmation. Seven individual Lac powders make one Clue of Rune.
+
+Ehre accepts at least ten powders in slot 2 with two runes. The server
+debits ten and keeps any excess. Odin treats the Blessed Refinement target
+in slot 2 as equipment. The packet layout and item IDs stay unchanged.
 
 ## Item mouse shortcuts — October 18, 2026
 

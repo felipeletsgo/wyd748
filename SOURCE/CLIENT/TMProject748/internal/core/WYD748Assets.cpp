@@ -346,8 +346,7 @@ namespace
 
 std::string WYD748_TextPath(const char* path)
 {
-    static const auto language = client_language::Read(L"lang.txt");
-    return client_language::Resolve(path, language);
+    return client_language::Resolve(path, client_language::Session());
 }
 
 void WYD748_LocalizeCaption(const char* scene, int type, int id, int parent, int texture,

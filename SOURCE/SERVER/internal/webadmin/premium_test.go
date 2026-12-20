@@ -12,6 +12,7 @@ import (
 )
 
 type testPremium struct {
+	after          int64
 	saves, credits int
 	actor          string
 	beforeExecute  func()
@@ -43,7 +44,8 @@ func (f *testPremium) CreditDonate(_ context.Context, actor string, c control.Do
 	}
 	return control.DonateCreditResult{Code: "ok", CreditID: 11}, f.creditErr
 }
-func (f *testPremium) DonateAccount(_ context.Context, account string) (control.DonateAccountView, error) {
+func (f *testPremium) DonateAccount(_ context.Context, account string, after int64) (control.DonateAccountView, error) {
+	f.after = after
 	if f.donateReadErr != nil {
 		return control.DonateAccountView{}, f.donateReadErr
 	}
@@ -166,5 +168,25 @@ func TestStaffPermitsGotoCapability(t *testing.T) {
 	if StaffPermits(path, "reader", control.GotoCapability) || StaffPermits(path, "nobody", control.GotoCapability) ||
 		StaffPermits(filepath.Join(t.TempDir(), "missing.json"), "owner", control.GotoCapability) {
 		t.Fatal("goto granted without the capability or the staff file")
+	}
+}
+
+func TestDonatePendingCursorScope(t *testing.T) {
+	h, entries, _, _ := newTestHandler(t)
+	backend := &testPremium{}
+	h.cfg.Premium = backend
+	entries["operator"] = Staff{Capabilities: []string{StatusCapability, control.DonateCreditCapability}}
+	cookie, _, _ := loginTest(t, h)
+	path := "/api/v1/staff/accounts/player/donate?pendingCursor="
+	for _, cursor := range []string{"", "other.5", "player.0", "player.-2", "player.01", "player.45&pendingCursor=player.46", "player.9223372036854775808"} {
+		if r := request(h, "GET", path+cursor, "", cookie, ""); r.Code != 400 || backend.after != 0 {
+			t.Fatal(cursor, r.Code, backend.after)
+		}
+	}
+	if r := request(h, "GET", path+"player.91", "", cookie, ""); r.Code != 200 || backend.after != 91 {
+		t.Fatal(r.Code, backend.after)
+	}
+	if r := request(h, "GET", "/api/v1/staff/accounts/other/donate", "", cookie, ""); r.Code != 200 || backend.after != 0 {
+		t.Fatal(r.Code, backend.after)
 	}
 }

@@ -7,6 +7,7 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -137,7 +138,17 @@ func (h *Handler) donateAccount(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 	defer cancel()
 	if isReadMethod(r.Method) {
-		view, err := h.cfg.Premium.DonateAccount(ctx, account)
+		var after int64
+		if values, ok := r.URL.Query()["pendingCursor"]; ok {
+			owner, id, _ := strings.Cut(values[0], ".")
+			n, err := strconv.ParseInt(id, 10, 64)
+			if len(values) != 1 || owner != account || err != nil || n <= 0 || strconv.FormatInt(n, 10) != id {
+				writeError(w, 400, "invalid_cursor")
+				return
+			}
+			after = n
+		}
+		view, err := h.cfg.Premium.DonateAccount(ctx, account, after)
 		if err != nil {
 			premiumTransportError(w, err)
 			return

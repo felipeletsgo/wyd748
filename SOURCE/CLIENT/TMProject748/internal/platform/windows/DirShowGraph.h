@@ -87,22 +87,46 @@ namespace dirshow_graph
         filters.clear();
     }
 
-    // Reads the queued graph events and frees the parameters of each one.
-    // Returns true when playback completed at least once.
-    template <typename Events>
-    bool DrainEvents(Events& events)
+    constexpr long kAbortEvent = 0x03;
+    constexpr long kStoppedEvent = 0x06;
+
+    struct EventBatch
     {
-        bool completed = false;
+        bool completed{}, failed{}, more{};
+        explicit operator bool() const { return completed && !failed && !more; }
+    };
+    enum class Playback { Keep, Continue, Loop, Fail };
+    inline Playback Decide(EventBatch batch, bool& pending)
+    {
+        if (batch.failed)
+        {
+            pending = false;
+            return Playback::Fail;
+        }
+        pending |= batch.completed;
+        if (batch.more) return Playback::Continue;
+        if (!pending) return Playback::Keep;
+        pending = false;
+        return Playback::Loop;
+    }
+
+    template <typename Events>
+    EventBatch DrainEvents(Events& events)
+    {
+        EventBatch batch{};
         for (int i = 0; i < kMaxEventsPerNotification; ++i)
         {
             long code = 0;
             LONG_PTR first = 0, second = 0;
             if (events.GetEvent(&code, &first, &second, 0) != S_OK)
-                break;
+                return batch;
             if (code == kCompleteEvent)
-                completed = true;
+                batch.completed = true;
+            if (code == kAbortEvent || code == kStoppedEvent)
+                batch.failed = true;
             events.FreeEventParams(code, first, second);
         }
-        return completed;
+        batch.more = true;
+        return batch;
     }
 }

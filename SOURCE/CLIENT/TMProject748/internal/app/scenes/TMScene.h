@@ -1,5 +1,6 @@
 #pragma once
 #include "ExtractedFlow.h"
+#include "../../application/SceneCountdown.h"
 
 #include <cstdio>
 #include <cstddef>
@@ -75,6 +76,7 @@ public:
     int GroundNewAttach(EDirection eDir);
     WydVECTOR3 GroundGetPickPos();
     int GroundGetTileType(TMVector2 vecPosition);
+    bool TryActorHeight(TMVector2 position, bool gate, float& height) const;
     int GroundGetMask(TMVector2 vecPosition);
     int GroundGetMask(IVector2 vecPosition);
     float GroundGetHeight(TMVector2 vecPosition);
@@ -138,14 +140,12 @@ public:
     int m_nAdjustTime{};
     int m_nCameraLoop{};
     stCameraTick m_stCameraTick[1000]{};
-    static constexpr unsigned int ChannelTransferWindowMs = 15000;
-    struct PendingChannelTransfer { unsigned int startedAt; int destination; unsigned int requestID; };
+    using PendingChannelTransfer = channel_timing::Pending;
     std::optional<PendingChannelTransfer> m_pendingChannelTransfer{};
     bool ChannelTransferPending(unsigned int now) const
     {
-        return m_pendingChannelTransfer && now - m_pendingChannelTransfer->startedAt <= ChannelTransferWindowMs;
+        return m_pendingChannelTransfer && m_pendingChannelTransfer->Active(now);
     }
-    int m_bMsgRemoveServer{};
 
     // Released terrain fields kept for revisits (ClientSettings FieldCache).
     field_cache::Entry<TMGround, TMObjectContainer> m_fieldCache[field_cache::kMaxEntries]{};

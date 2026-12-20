@@ -55,8 +55,8 @@ func (*durableLoginTestStore) RevokeSanction(context.Context, int64, string, str
 	return control.Sanction{}, false, nil
 }
 
-func (*durableLoginTestStore) ListSanctions(context.Context, string, int) ([]control.Sanction, time.Time, error) {
-	return nil, time.Time{}, nil
+func (*durableLoginTestStore) ReadSanctions(_ context.Context, account string, _ int64) (control.SanctionsView, error) {
+	return control.SanctionsView{Version: 1, Account: account, AsOf: time.Now(), Sanctions: []control.Sanction{}, Active: []control.Sanction{}}, nil
 }
 
 func (s *durableLoginTestStore) ActiveSanctionState(context.Context, string) (store.SanctionState, error) {

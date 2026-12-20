@@ -55,9 +55,6 @@ func TestAutoSavePinsEveryCharacterAtFixedEntryPosition(t *testing.T) {
 		acc.Chars[1].X != 3000 || acc.Chars[1].Y != 3000 {
 		t.Fatalf("autosave alterou a conta viva: %+v", acc.Chars)
 	}
-	if !w.nextAutoSave.Equal(now.Add(accountAutoSaveSliceInterval)) {
-		t.Fatalf("proximo autosave=%v", w.nextAutoSave)
-	}
 }
 
 func TestAutoSaveIgnoresPlayerOutsideWorld(t *testing.T) {
@@ -75,6 +72,70 @@ func TestAutoSaveIgnoresPlayerOutsideWorld(t *testing.T) {
 func TestAccountAutoSaveBucketIsCaseInsensitive(t *testing.T) {
 	if accountAutoSaveBucket("Felipe") != accountAutoSaveBucket("fELIPE") {
 		t.Fatal("bucket de autosave depende da capitalizacao da conta")
+	}
+}
+
+func TestAutosaveFollowsDeliveredTicksWithJitter(t *testing.T) {
+	const playersPerBucket = 12
+	var players []*Player
+	var counts [accountAutoSaveBuckets]int
+	for id := uint16(1); len(players) < playersPerBucket*accountAutoSaveBuckets; id++ {
+		name := fmt.Sprintf("Autosave%d", id)
+		bucket := accountAutoSaveBucket(name + "Account")
+		if counts[bucket] == playersPerBucket {
+			continue
+		}
+		p, _ := networkedTestPlayer(id, name, 2100, 2100)
+		players = append(players, p)
+		counts[bucket]++
+	}
+	clock := newFakeClock(time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC))
+	start := clock.Now()
+	store := &autoSaveStore{}
+	w := worldWithNetworkedPlayers(players...)
+	w.clock, w.store = clock, store
+	w.nextAutoSave = start.Add(worldTickInterval)
+	w.markInstanceStateDirty()
+	poisoned, waiting := players[0], players[1]
+	poisoned.PersistencePoisoned = true
+	waiting.autoSaveRetryAt = start.Add(time.Minute)
+	wantPerBucket := counts
+	wantPerBucket[accountAutoSaveBucket(poisoned.Account.Name)]--
+	wantPerBucket[accountAutoSaveBucket(waiting.Account.Name)]--
+	clock.Advance(499 * time.Millisecond)
+	w.tick()
+	if len(store.names) != 0 || w.autoSaveBucket != 0 {
+		t.Fatal("an early tick started the autosave rotation")
+	}
+
+	seen := make(map[string]bool)
+	for bucket, elapsed := range []time.Duration{500, 999, 1501, 2002, 4500, 4999} {
+		clock.Advance(start.Add(elapsed * time.Millisecond).Sub(clock.Now()))
+		before := len(store.names)
+		w.tick()
+		names := store.names[before:]
+		if got := int(w.autoSaveBucket); got != (bucket+1)%accountAutoSaveBuckets || len(names) != wantPerBucket[bucket] {
+			t.Fatalf("tick %d at %d ms advanced to bucket %d and wrote %d accounts; want bucket %d and %d writes",
+				bucket+1, elapsed, got, len(names), (bucket+1)%accountAutoSaveBuckets, wantPerBucket[bucket])
+		}
+		for _, name := range names {
+			if seen[name] || accountAutoSaveBucket(name) != uint8(bucket) {
+				t.Fatalf("unexpected account %q in bucket %d", name, bucket)
+			}
+			seen[name] = true
+		}
+		if w.instanceStateDirtyAny() != (bucket < accountAutoSaveBuckets-1) {
+			t.Fatal("instance flush did not follow the bucket wrap")
+		}
+	}
+	if seen[poisoned.Account.Name] || seen[waiting.Account.Name] || len(seen) != len(players)-2 {
+		t.Fatal("rotation omitted an eligible account or saved an ineligible account")
+	}
+	w.shuttingDown = true
+	clock.Advance(worldTickInterval)
+	w.tick()
+	if w.autoSaveBucket != 0 || len(store.names) != len(seen) {
+		t.Fatal("shutdown allowed the rotation to advance")
 	}
 }
 
@@ -111,9 +172,6 @@ func TestAutoSaveDistributesAccountsAcrossFullCycle(t *testing.T) {
 		last := st.names[len(st.names)-1]
 		if got := accountAutoSaveBucket(last); got != uint8(bucket) {
 			t.Fatalf("fatia %d salvou conta %q do bucket %d", bucket, last, got)
-		}
-		if !w.nextAutoSave.Equal(now.Add(accountAutoSaveSliceInterval)) {
-			t.Fatalf("fatia %d agendou deadline %v", bucket, w.nextAutoSave)
 		}
 		if len(w.autoSaveScratch) != 0 {
 			t.Fatalf("scratch reteve %d jogadores depois da fatia %d", len(w.autoSaveScratch), bucket)

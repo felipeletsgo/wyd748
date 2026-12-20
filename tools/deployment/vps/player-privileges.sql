@@ -7,6 +7,7 @@ GRANT SELECT, INSERT ON public.accounts TO wyd_player;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.web_auth_limits TO wyd_player;
 GRANT SELECT ON public.player_character_progression TO wyd_player;
 GRANT SELECT ON public.player_public_guilds TO wyd_player;
+GRANT SELECT ON public.player_guild_mark_targets TO wyd_player;
 
 CREATE OR REPLACE FUNCTION public.wyd_check_player_registration()
 RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog AS $$

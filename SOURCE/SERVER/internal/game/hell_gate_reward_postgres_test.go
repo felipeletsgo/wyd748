@@ -13,6 +13,29 @@ import (
 	"wydgo/internal/store"
 )
 
+func openHellGateFixture(t *testing.T, ctx context.Context, url string) *pgx.Conn {
+	t.Helper()
+	// Bootstrap without fencing either channel before the occupancy check.
+	bootstrap, err := store.NewPostgresStore(ctx, store.PostgresConfig{URL: url, MaxConns: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	bootstrap.Close()
+	conn, err := pgx.Connect(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = conn.Close(ctx) })
+	return conn
+}
+
+func hellGateChannelsOccupied(ctx context.Context, conn *pgx.Conn, channel, peerChannel byte) (bool, error) {
+	var occupied bool
+	err := conn.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM instance_channel_state WHERE channel IN ($1,$2))
+		OR EXISTS(SELECT 1 FROM instance_runtime_state WHERE channel IN ($1,$2))`, int16(channel), int16(peerChannel)).Scan(&occupied)
+	return occupied, err
+}
+
 func TestHellGateRewardSurvivesReplacementAndSettlesOncePostgres(t *testing.T) {
 	url := os.Getenv("WYD_TEST_POSTGRES_URL")
 	if url == "" {
@@ -21,15 +44,9 @@ func TestHellGateRewardSurvivesReplacementAndSettlesOncePostgres(t *testing.T) {
 	ctx := context.Background()
 	const channel byte = 241
 	const peerChannel byte = 242
-	conn, err := pgx.Connect(ctx, url)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = conn.Close(ctx) })
-	var occupied bool
-	if err := conn.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM instance_channel_state WHERE channel=$1)
-		OR EXISTS(SELECT 1 FROM instance_runtime_state WHERE channel=$1)`, int16(channel)).Scan(&occupied); err != nil || occupied {
-		t.Fatalf("fixture channel %d is unavailable: occupied=%t err=%v", channel, occupied, err)
+	conn := openHellGateFixture(t, ctx, url)
+	if occupied, err := hellGateChannelsOccupied(ctx, conn, channel, peerChannel); err != nil || occupied {
+		t.Fatalf("fixture channels %d/%d unavailable: occupied=%t err=%v", channel, peerChannel, occupied, err)
 	}
 	open := func() (*store.PostgresStore, *AccountLeases) {
 		t.Helper()

@@ -232,7 +232,7 @@ func (w *World) onHellStoreBuy(s *net.Session, pkt []byte) {
 		w.recordSecurityViolation(s, header.Type, "session id mismatch")
 		return
 	}
-	if p.Trade != nil && w.criticalPlayerReserved(w.playerByID(p.Trade.OpponentID)) {
+	if peer := w.activeTradeOpponent(p); peer != nil && w.criticalPlayerReserved(peer) {
 		return
 	}
 	targetID := binary.LittleEndian.Uint16(pkt[12:14])

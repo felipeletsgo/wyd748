@@ -95,7 +95,7 @@ if ($sourceBytes.Length -ne ($entryCount * $width)) {
 
 # The most common encoded record is the all-zero plaintext record. Require it
 # to repeat so a populated endpoint cannot accidentally become the key.
-$counts = @{}
+$counts = [System.Collections.Generic.Dictionary[string,int]]::new([StringComparer]::Ordinal)
 for ($entry = 0; $entry -lt $entryCount; $entry++) {
     $record = [Convert]::ToBase64String($sourceBytes, $entry * $width, $width)
     if (-not $counts.ContainsKey($record)) { $counts[$record] = 0 }
@@ -183,7 +183,7 @@ $summary = "$channels game channels -> $Address" + $(if ($StatusUrl) { "; $statu
     $(if ($cleared) { "; $cleared records cleared beyond group $($KeepGroupCount - 1)" } else { '' })
 if ([IO.File]::Exists($destination)) {
     $existing = [IO.File]::ReadAllBytes($destination)
-    if ([Convert]::ToBase64String($existing) -eq [Convert]::ToBase64String($output)) {
+    if ([string]::Equals([Convert]::ToBase64String($existing), [Convert]::ToBase64String($output), [StringComparison]::Ordinal)) {
         Write-Output "Server list is already current ($summary): $destination"
         return
     }

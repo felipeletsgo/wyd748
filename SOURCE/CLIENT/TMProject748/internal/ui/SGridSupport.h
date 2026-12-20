@@ -9,6 +9,9 @@ int WYD748_MerchantSalePrice(TMFieldScene* scene, const STRUCT_ITEM& item, unsig
 bool WYD748_BuildQuotedSale(TMFieldScene* scene, const STRUCT_ITEM& item,
     unsigned int merchantID, int place, int slot, MSG_QuotedSale& packet);
 
+bool WYD748_CaptureSale(TMFieldScene* scene, char (&message)[128], const STRUCT_ITEM& item,
+    unsigned int merchantID, int place, int slot);
+
 // Helpers shared by the grid implementation units.
 std::unique_ptr<SGridControlItem> WYD748_CopyGridItem(
 	const STRUCT_ITEM& item, float x, float y);

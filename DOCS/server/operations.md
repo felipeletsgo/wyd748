@@ -31,7 +31,119 @@ Release `20261108T172846Z` introduced the change on both channels. Readiness and
 executable hashes passed verification. Actual game acceptance remains pending.
 See the [activation receipt](../../.agents/research/release-bm-summoner-20261108.json).
 
+### Equipment and effect deadlines
+
+Exclude expired and paused gear from combat scores. Keep item removal behind acknowledgement.
+Refresh elapsed bonuses at settlement before replay. Preserve the original eight-second pulse phase.
+Store optional expiry and final poison tick nanoseconds in character state.
+Upgrade all strict readers before enabling writers. Older binaries cannot read the additional JSON fields.
+A rollback must retain a compatible reader or convert affected rows first.
+
+Before selecting a reader that predates these fields, stop writers and run this census on the rollback database.
+Rehearse on an authorized copy. Open `psql` with `-X`, `--set=ON_ERROR_STOP=1`, and `--set=rollback_schema=SCHEMA`.
+
+```sql
+BEGIN TRANSACTION READ ONLY;
+WITH states AS (
+  SELECT payload, payload->'affects' AS affects
+  FROM :"rollback_schema".character_states
+), classified AS (
+  SELECT EXISTS (
+    SELECT 1 FROM jsonb_array_elements(affect_array.value) AS row(value)
+    WHERE jsonb_typeof(row.value) = 'object'
+      AND row.value ?| ARRAY['expiresNanos', 'nextTickNanos']
+  ) AS fractional,
+  jsonb_typeof(payload) IS DISTINCT FROM 'object'
+    OR (payload->'version')::text IS DISTINCT FROM '1'
+    OR COALESCE(jsonb_typeof(affects), 'null') NOT IN ('array', 'null')
+    OR EXISTS (
+      SELECT 1 FROM jsonb_array_elements(affect_array.value) AS row(value)
+      WHERE jsonb_typeof(row.value) <> 'object'
+    ) AS unexpected
+  FROM states
+  CROSS JOIN LATERAL (VALUES (
+    CASE WHEN jsonb_typeof(affects) = 'array' THEN affects ELSE '[]'::jsonb END
+  )) AS affect_array(value)
+)
+SELECT count(*) AS inspected_states,
+       count(*) FILTER (WHERE fractional) AS states_with_fractional_deadlines,
+       count(*) FILTER (WHERE unexpected) AS unexpected_states
+FROM classified;
+COMMIT;
+```
+
+Resolve unexpected state shapes and verify that the selected reader can load the database copy.
+A positive fractional count requires a compatible reader or a verified conversion before rollback.
+
+### Scene and landing admission
+
+Reserve at least one quarter of the normal output queue for required traffic.
+During refresh, allow one action per mobile monster, up to half the queue.
+Keep three slots available for a complete moving peer when capacity permits.
+Retry a deferred repair against current visibility. Keep the original removal obligation until departure.
+
+Order retirements, warps and following acknowledgements through the same writer.
+Retirement, warp, arena notices and visible patrol movement can extend the FIFO by at most 4096 packets.
+Defer unpublished patrols to the next scene repair. Send movement only after creation.
+Keep the byte limit and writer deadline active. Defer optional creation while the extension drains.
+Allow ordinary mandatory bursts up to one additional queue, capped at 4096 extra frames.
+Use one shared FIFO without yielding the actor. Preserve the byte ceiling and stalled-writer deadline.
+
+Before arena entry, check the frame and byte budgets of travelers, observers and trade partners.
+Include trade closure in the ordinary queue before the first transition.
+Keep one accepted challenge until its original deadline while required output drains.
+Revalidate the roster, characters, sessions and origin coordinates before admission.
+Cancel the pending match when a participant leaves the world.
+Clear deferred scene work and movement reserves at character selection.
+Retire stale views before group movement. Move passive hatchlings with their owners.
+
+Expire invitations before regeneration checks. Reject expired invitations before reporting a busy party.
+Plan timed support slots before charging. Charge once if any selected recipient accepts.
+Retain active healing and area deadlines. Resolve due pulses with the previous strength before renewal.
+Merge party row changes within one command, settlement or combat pass.
+Replay the suffix from the earliest changed row in roster order.
+Clear the panel immediately after leadership changes. Publish the final roster once at the outer boundary.
+Discard pending rows when the party dissolves. Keep death and revival animations in scene order.
+
+Collect room member IDs once per directory page or movement publication within the channel.
+Use these IDs only to skip room scans for public players. Check challenge seats separately.
+Revalidate party joins against live membership.
+Prefer an active room over exit grace. Break grace ties by latest deadline, then greatest runtime ID.
+Require private monster observers to share the current runtime and stage area.
+For monster movement, visit each cell in the two views once. Check both exact views in shared cells.
+Queue a separate movement frame for each continuing observer. Defer new actors during an incomplete scene.
+Resolve ground visibility once per refresh. Replace visible rune slates when the observer changes runtime.
+Clear ground and air routes on death. Discard deferred movement received during death.
+
+Keep a pending defeat in its cell until settlement. Restore visibility on certified rejection.
+Check the final entry cell before publishing a character.
+Commit quest travel and counters with one reserved public destination.
+Release the tile on rejection or acknowledgement. Retain it during quarantine.
+
+### NPC revision batches
+
+Keep each default mount blueprint with its template and stock slot.
+Retain generated state only while the original default remains unchanged.
+Apply revisions in order and preserve each HP ceiling and shop invalidation.
+Compare the original and final appearance and pricing packets before replacing a visible actor.
+
 ### Followers during teleport
+
+Check room boundaries, guild access and occupancy before placing a follower.
+Reserve a contract summon ID and destination until its critical write settles.
+Keep both reservations during quarantine. Release them together on certified rejection.
+Block all movement steps through a reserved summon destination in the same runtime.
+Send a route correction to the moving player.
+Keep valid summons in place during recasts. Retry missing hatchlings on the mount tick.
+Index the registered hatchling by owner within each channel. Only the matching actor can release its entry.
+Use the equipped item to decide whether to keep the follower.
+Update a hatchling in place when equipped HP changes. Replace the visible mesh when its type changes.
+Apply confirmed equipment changes while the hatchling waits for a free tile.
+Publish the updated mesh and HP when placement succeeds.
+Keep thorn walls in their cast space until removal or committed room teardown.
+With at least 24 walls, search the local mob cell when it has fewer entries than the wall registry.
+Check the exact tile, cast space and living wall in either collection.
+
 
 Move the equipped adult mount with the rider. Include its visual slot in
 the rider snapshot sent to observers at the destination.
@@ -42,13 +154,18 @@ Retire stale actors before the scene changes. Introduce the rider to new
 observers before sending the warp and follower updates. On the rider's
 connection, publish the warp and followers before loading other players, mobs,
 shops, and ground items. This order gives followers priority in the scene queue.
-For group teleports, send every member's warp before publishing followers.
+Index all destinations. Retire stale actors from every traveler before the first warp.
+Introduce each traveler to eligible observers, then send that traveler's warp immediately.
+Publish each owner's followers to that owner before showing them to others.
+Defer a follower while its eligible owner still needs a snapshot.
 Send position updates for group members already visible to each other.
 Load newly visible group members after the followers on each arriving connection.
 Use the same order for instance expiry and departures from Cube, Big Cube,
 and OX quizzes. At instance expiry, reserve a separate landing tile for each
 departing member. Commit the member positions and room change together.
 Apply the new membership before publishing the warps and followers.
+After certified teleport rejection, keep the owner and followers at the origin.
+Send the owner the existing [route correction](../wire-opcode-catalog.md) without a warp or follower update.
 Remove old actors from viewers who lose access. Keep the control packet reserve.
 Retry optional creations when the destination scene queue fills. On the
 traveler's connection, retry their nearby followers before other scene actors.
@@ -304,6 +421,10 @@ The server has these systems. The server has authority on each system.
   flow. The client still downloads `b010000<guild-id>.bmp` from its hardcoded
   mark host, so a public mark requires that asset or an equivalent URL behavior
   implemented in the 7.48 client source.
+  Guild refreshes use direct lookups below 16 online IDs or 100 registered members.
+  Larger refreshes build a temporary lookup. Unsupported names retain the original case comparison.
+  Guild challenges resolve roster names against current channel sessions and order teammates by player ID after the leader.
+  City and tower selection checks location before membership. Castle seals check guild citizenship in clustered worlds.
   Guild-war scheduling and rewards are implemented; remaining acceptance
   criteria are tracked in [Guild wars](../guild-wars.md).
 - **Kingdoms** — A player selects Akelonia or Hekalotia at the kings. The server
@@ -360,7 +481,16 @@ The server has these systems. The server has authority on each system.
   Mystic/Normal/Arcane Water chain (24 regular rooms plus three Nessus rooms).
   Each cleared regular room gives the party leader the next scroll, including
   the boss letter after room eight. Room 8 opens an independent boss instance,
-  and a Room 1 scroll can close the cycle during exit grace. Water tickets
+  and a Room 1 scroll can close the cycle during exit grace. A confirmed clear
+  survives the earlier combat deadline and a world restart. Restore the
+  cleared room without monsters and deliver its scroll when the leader returns.
+  The saved exit deadline governs the completed room and its successor ticket.
+  Water and Magic Chamber start private combat clocks at runtime installation.
+  A confirmed Water reward starts its
+  ten-second exit clock at installation. Recovery keeps recorded deadlines.
+  A Magic Chamber wave can recover its activation until its first rewarded
+  defeat commits. That defeat retires the restart record with the account reward.
+  Water tickets
   create party instances with physical room exclusion, native two-minute timers,
   mixed boss populations,
   mob counters, transactional rewards, and automatic exit. A gate key finds
@@ -373,10 +503,14 @@ The server has these systems. The server has authority on each system.
   waves with an absolute deadline and transactional party entry/exit. Water,
   Cube, Big Cube, Nightmare, Hell Gate and Uxmal isolate their participants,
   deadlines and rewards by runtime instance.
+  Hourly admission windows close at the configured start minute plus their duration.
+  Fractional arrival times do not shift this cutoff.
   Nightmare keeps scheduled party counters through admission and the 15-minute
   combat recovery period. The actor prunes expired counters in its periodic
   flush and saves the channel's globals row. Untimed and unrecognized keys
   stay in storage.
+  A boss defeat accepted before its combat cutoff commits with the account
+  rewards even when persistence starts at the cutoff.
   Hell Gate adds each replacement to the defense roster before publishing it.
   Distant replacements can target Dionys immediately, even without nearby players.
   Hell Gate records the online recipients when Dionys survives the deadline.
@@ -398,8 +532,7 @@ The server has these systems. The server has authority on each system.
   progressively by level, while Celestial/SubCelestial starts at `1/40` and
   becomes progressively slower; Mortal keeps the normal server reward. All
   124 codes are explicitly classified. The
-  3443 Spirit's Seal flow is implemented atomically with 0x2CD/0x3CC query and
-  extraction. Item 3455 remains no-direct-use because WYD 7.48 does not accept it
+  3443 Spirit's Seal keeps the 0x2CD query and requires [v1 selection](../wire-opcode-catalog.md#commerce-selection-v1) before extraction. Item 3455 remains no-direct-use because WYD 7.48 does not accept it
   in PutoutSeal.
 - **Character counters** — A character has named counters, such as Kefra
   entries and fame points. They live in `character_states`, keyed by character
@@ -410,8 +543,8 @@ The server has these systems. The server has authority on each system.
   **50 entries per seal**, explicitly requested by the owner; this is not an
   imported native or modern-retail allowance. The NPC's existing teleport
   spends the first entry, leaving 49. The separate ground portal around
-  `(2366,3893)` now checks the same counter across its entire 4x4 activation
-  block and spends one entry per successful passage, in addition to its
+  `(2366,3893)` checks the same counter across three adjacent blocks
+  (X 2360 through 2371, Y 3892 through 3895) and spends one entry per successful passage, in addition to its
   existing 700-gold fee. Zero entries are rejected even with a spare seal in
   inventory: the player must exchange it with Survivor. Already credited
   balances are not reduced by this configuration change. Admission commits
@@ -530,7 +663,9 @@ The server has these systems. The server has authority on each system.
   The large crystal spawns once per channel on Monday at 22:00 São Paulo time.
   The channel has until 22:01 to place it. A blocked origin can retry within that
   minute. The medium and small waves have ten-minute deadlines, bounded by the
-  next weekly start. At that start, any surviving crystal expires.
+  next weekly start. The server checks the deadline when it admits each hit.
+  At the next weekly start, retire the old wave. Pending deaths keep their
+  entity IDs and can settle their powder without advancing the new occurrence.
   PostgreSQL claims the weekly start before the channel announces the spawn.
   A server restart clears the live waves and keeps the claim. Missed weeks and
   unconfirmed claims do not spawn a replacement. Edit
@@ -566,6 +701,13 @@ from 500 to 2,500 EXP with these settings. The ceiling applies to stored
 channel overrides and scripted boss stats. Rates, party, equipment, and Kefra
 bonuses apply afterwards. [Party quest items](data-layout.md#party-experience-from-quest-items)
 use the global rate and a separate sharing rule.
+
+Only members eligible for EXP increase the combat party bonus. Within the
+same gameplay space and sector, capped or locked members can still repay
+combat debt and advance eligible hatchlings. Apply the evolution rate
+before debt repayment. After the write succeeds, send one final
+`UpdateEtc` per affected player in the kill batch. Include the killer
+when direct gold or converted coins increase the balance without an EXP share.
 
 The first drop pass keeps the native chance of each carry slot. Replace ordinary
 Oriharukon Powder (412) with its scrap (419). Replace Laktorerium Powder (413 or
@@ -658,6 +800,27 @@ tables does not install v22.
 This database baseline change is `EXTENSAO_COORDENADA`.
 See the [schema version in source](../../SOURCE/SERVER/internal/store/postgres.go)
 and the [Windows prerequisites](../../README.md#1-prerequisites).
+
+### Check guild mark access on existing v22 databases
+
+Before switching releases, check the target database with a database operator.
+An earlier v22 catalog can lack the mark view. The server checks installed catalogs without repairing them.
+
+```sql
+SELECT v.oid IS NOT NULL AND v.relkind = 'v' AS mark_view,
+       COALESCE(has_table_privilege(r.oid, v.oid, 'SELECT'), false) AS portal_read
+FROM (VALUES (1)) AS probe(n)
+LEFT JOIN pg_roles r ON r.rolname = 'wyd_player'
+LEFT JOIN pg_class v ON v.oid = to_regclass('public.player_guild_mark_targets');
+```
+
+Stop activation if either result is false. The installer checks relation types separately.
+For a missing view, rehearse the [canonical guild views](../../SOURCE/SERVER/internal/store/postgres_guild_public.sql) on a restored copy first.
+Use the database owner and a single transaction with the target schema set to `public`.
+The file also refreshes `player_public_guilds`. Review both definitions before an authorized migration.
+Keep the v22 marker unchanged. Verify server startup against the copy.
+The portal needs only read access to the mark view for this lookup. Keep direct access to `guild_rows` disabled.
+Verify the selected guild and its generation through the portal role. The privilege probe alone cannot verify row contents.
 
 ## Start the server
 
@@ -819,8 +982,10 @@ For recovery or automation, you can also use one of two standalone tools:
   Define `WYD_DATABASE_URL` in this terminal too. The environment inherited by
   the running game server is not copied to a second PowerShell window.
 
-  You can preset only the username. The tool always reads the password from the
-  terminal:
+  Preset only the username. Interactive password and confirmation prompts suppress echo.
+  On Unix, an unavailable terminal mode stops input. Cancellation discards the pair and skips the closing prompt.
+  Redirected streams retain line-oriented input. Keep passwords out of command arguments.
+  The command closes its PostgreSQL store before returning the exit status.
 
   ```powershell
   & ../build/server/account-create.exe -username felipe
@@ -896,7 +1061,8 @@ account containment=true`. Through the private diagnostic endpoint
 | `world_critical_quarantined` | Cumulative operations isolated since startup, not a current account-count gauge |
 | `world_critical_pending`, `_queued_jobs`, `_running`, `_quarantined_now`, `_oldest_pending_micros` | Current accepted, waiting, executing and quarantined operations, and the oldest unacknowledged age |
 | `world_critical_outcomes_total`, `world_critical_admission_rejected_total` | Worker results (`committed`, `rejected`, `indeterminate`) and refusals before queue admission |
-| `world_critical_quarantine_released_total` | Account-only quarantines released after PostgreSQL reported their exact transaction as committed or aborted |
+| `world_critical_busy_total` | Refusals by resource. Staff metrics expose interval counts in `critical.busyByResource` for account, character, guild, instance and object guards. |
+| `world_critical_quarantine_released_total` | Operations resolved after a verified transaction outcome or a known unsent write. An earlier reservation can still block an account. |
 | `world_critical_parked_total` | Writes that waited behind a background autosave of a participant instead of holding that player's input |
 | `world_instance_tick_skipped_total` | Ticks that skipped instance lifecycle work because an instance write was in flight; compare with two ticks per second per channel |
 | `world_login_replacement_total` | Logins that waited for a closed previous session to settle (`waiting`), then entered (`admitted`), gave up at five seconds (`timed_out`) or closed while waiting (`abandoned`) |
@@ -905,7 +1071,9 @@ account containment=true`. Through the private diagnostic endpoint
 | `world_channel_outbox_total` | Messages to channels of other processes (W9): `queued`, `published`, `delivered`, `request_timeout` (a staff or whisper request missed a reply), and `dropped_full`, `dropped_store`, `invalid` or `unknown_kind` failures |
 | `postgres_account_lease_fenced_total` | Account writes rejected because another live game process owns the account; any nonzero value with one process is a defect |
 | `postgres_pool_*` | Game store pool connections, acquisitions, empty-pool waits and cancellations |
-| `CRITICAL: persistence completion ... admission remains open; verified reconciliation required` | Affected accounts disconnect; account, UID, shared-object and aggregate fences remain held; unrelated admission and persistence continue |
+| `CRITICAL: persistence completion ... admission=...` | `accepting` permits unrelated submissions subject to capacity. `draining` rejects new work. `reconciliation_required` applies to this operation after local resolution. |
+| `accounts_released`, `accounts_reserved` | Distinct account keys free or still reserved after ownership returns to outstanding operations. These counts do not guarantee successful login. |
+| `critical.busyByResource` | Count each refusal once at its guard. This includes refusals before submission. Do not add these counts to `admissionRejected`. |
 | `CRITICAL: persistence completion ... entering maintenance` | Historical policy, or a coordinator constructed without containment; the production entry point enables operation containment |
 
 An adapter-certified rejection can settle only through its identity-checked
@@ -959,12 +1127,24 @@ the future recovery workflow, not an executable recovery recipe. The
 track that work; the [October 7 audit](s2-closure-audit-2026-10-07.md)
 records automated coverage and its limitations.
 
+## Local writer and destination admission
+
+Seal outbound admission when accepting the final migration frame. Bound the drain by the original client deadline.
+After a short write, count the reported bytes and complete frames. Preserve the first failure and do not retry the batch.
+Join the writer before logging final counts. Retire only unclaimed tickets after proven incomplete delivery.
+A destination actor admits the ticket digest before the source save. Critical activation confirms the reservation within the original deadline.
+Keep final login checks authoritative. An incompatible destination cannot approve the reservation.
+
 ## Channel processes on the VPS
 
 Since 2026-11-01 each channel runs in its own process: `wyd-game@1` (port 8281, staff panel) and
 `wyd-game@2` (port 8282). Both read configurations that `wyd-channel-configs` derives from
 `/etc/wyd-go/server.txt`; edit only `server.txt`. A full release regenerates both files and restarts
-both units; a game-only release restarts both units. Each command refuses while a player is connected.
+both units only for game changes. A game-only release restarts both units.
+The native installer selects both instances when channel two is enabled. Otherwise it starts `wyd-game`.
+Both profiles install the template and switch tools. Verify external routing separately.
+Mode changes take the release lock and refuse active game connections.
+On failure, the switch restores the previous activity and enablement. Exit code 2 indicates incomplete recovery.
 
 | Task | Command (root) |
 | --- | --- |
@@ -997,6 +1177,10 @@ shares its database pages. [Release record](../current-state.md)
 Add `--apply` to the reviewed command to remove eligible release directories.
 Retention and `update-release.sh` use the same lock. Retention checks the plan
 again before each removal and stops if a target becomes protected.
+
+Add `--include-recovery` to include verified configuration snapshots in the preview.
+A snapshot is eligible when neither its candidate nor its previous release is protected.
+Retention leaves unverified snapshots and snapshots with mounts for operator review.
 
 ## Stop, backup, and restore
 
@@ -1158,6 +1342,8 @@ Measure command latency from counter deltas across the same interval. In
 `Command` measures handler duration. Each array uses `DurationBucketLabels`;
 report the bucket upper bound, not an exact percentile. `+Inf` means over one
 second. Keep the per-channel readings separate when comparing channels.
+The server builds command labels from the accepted inbound opcodes at startup.
+Unrecognized opcodes share the `unknown` label.
 
 On an isolated load-test server, pass `-world-debug 127.0.0.1:6060` to
 `cmd/loadtest`. Use the debug listener of the process serving the test bots.
@@ -1167,6 +1353,10 @@ second reading in the final uninterrupted window at the target population.
 One complete sampled interval at the target thus belongs to the peak
 transition. The interval across the last launch is reported separately.
 Failed, reset, and teardown intervals are counted as unclassified.
+Reject the complete poll if any channel has a malformed histogram or an incompatible bucket layout.
+Use the same continuity checks for phase totals and the two readings that establish stability.
+Restart the baseline after a failed poll, changed channel set, process epoch change or counter reset.
+Also restart it when consecutive sample starts or completions reverse, coincide or differ by at least two seconds.
 Full population describes attendance. Draw conclusions about queue stability
 from the latency data.
 
@@ -1405,3 +1595,11 @@ This project uses the **GNU General Public License v3.0**. Refer to
 You can use, study, change, and distribute this code under the GPLv3. A
 distributed derivative must keep the same license. It must also keep its source
 code available.
+
+## Client field coverage
+
+Use paired DAT and TRN files from the supported client. Update the sector mask when the pair set changes.
+Production terrain rejects missing sectors before height checks. Gate changes cannot open missing fields.
+Startup skips routes with unsupported points. Inspect the NPCGener warnings before launch.
+Use the original group labels to trace exclusions. See the
+[launch population](data-layout.md#launch-population).

@@ -1274,7 +1274,13 @@ func TestPvPCityWarExplicitSecondTargetWithPKOff(t *testing.T) {
 	}
 	war := &w.guilds.Wars.Cities
 	war.StartsAt = w.now().Add(-6 * time.Minute)
+	war.Day = war.StartsAt.Format("2006-01-02")
 	war.Phase = "battle"
+	war.Territories[0] = model.CityTerritory{Owner: 1, Challenger: 2}
+	w.cityWarRunning = true
+	if !w.ackCityOpening(w.now()) {
+		t.Fatal("fixture did not open the scheduled battle")
+	}
 	w.cityFighters = map[*Player]cityFighter{
 		caster: {city: 0, guild: 1}, primary: {city: 0, guild: 2}, secondary: {city: 0, guild: 2},
 	}

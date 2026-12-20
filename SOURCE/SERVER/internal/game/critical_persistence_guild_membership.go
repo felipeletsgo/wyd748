@@ -63,8 +63,8 @@ func (w *World) queueGuildAccountChange(actor *Player, seeds []*Player, proposed
 	if w.criticalWrites == nil || w.guilds == nil || proposed == nil || proposed == w.guilds || actor == nil {
 		return errCriticalPersistenceIdentity
 	}
-	if w.criticalGuildMutationReserved(seeds...) {
-		return errCriticalPersistenceBusy
+	if conflict := w.criticalGuildMutationConflict(seeds...); conflict != noConflict {
+		return conflict.busy()
 	}
 	var closeTradeOnCommit string
 	for _, hook := range hooks {
@@ -98,12 +98,12 @@ func (w *World) queueGuildAccountChange(actor *Player, seeds []*Player, proposed
 			before.offer = *p.Trade
 		}
 		// A pending invitation has no reciprocal participant to reserve.
-		if p.Trade != nil && !(p == actor && closeTradeOnCommit != "" && p.Trade.invitation.session != nil) {
+		if p.Trade != nil && p.Trade.invitation.session == nil {
 			owner := w.playerWorld(p)
 			if owner == nil {
 				return errCriticalPersistenceIdentity
 			}
-			peer := owner.playerByID(p.Trade.OpponentID)
+			peer := owner.activeTradeOpponent(p)
 			if peer == nil || peer == p || peer.Trade == nil || peer.Trade.OpponentID != p.ID {
 				return errCriticalPersistenceIdentity
 			}

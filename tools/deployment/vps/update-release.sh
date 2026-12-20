@@ -4,7 +4,7 @@
 # preserve account data, the schema version and /var/lib/wyd-go state.
 # PIN migration requires an explicit --migrate-admin-pin flag and a backup. A
 # service restarts only when its files or configuration changed. A failed
-# Caddy validation or readiness check restores the previous release.
+# Caddy validation or readiness check starts verified recovery.
 set -euo pipefail
 umask 022
 test "$EUID" -eq 0
@@ -18,6 +18,9 @@ case "${2:-}" in
 esac
 stage=$(realpath -- "${1:?staging directory is required}")
 [[ "$stage" =~ ^/tmp/wyd-deploy-[A-Za-z0-9-]+$ ]] || { echo 'Invalid staging directory' >&2; exit 1; }
+mode=full
+if [[ $game_only == true ]]; then mode=game-only; fi
+python3 -I -B "$stage/config/verify-release.py" "$stage" "$mode"
 # Retention takes the same lock before reading or removing releases.
 exec 8>>/srv/wyd-go/.release.lock
 flock -x -w 30 8
@@ -29,12 +32,9 @@ test -f /etc/wyd-go/player.env
 channel_processes=false
 if systemctl is-enabled --quiet wyd-game@1.service 2>/dev/null; then channel_processes=true; fi
 game_units() { if [ "$channel_processes" = true ]; then echo wyd-game@1 wyd-game@2; else echo wyd-game; fi; }
-game_active() {
-    local unit
-    for unit in $(game_units); do systemctl is-active --quiet "$unit" || return 1; done
-}
 cd "$stage"
-sha256sum --check --strict release.sha256
+previous_second=$(python3 -B config/channel-configs.py --channel2-enabled /etc/wyd-go/server.txt)
+if [[ $channel_processes == true ]]; then previous_second=true; fi
 if [ "$game_only" = true ]; then
     # Preserve every installed setting and all non-game components. This mode
     # accepts only the game binary and its complete, explicitly packaged data.
@@ -53,7 +53,8 @@ if [ "$game_only" = true ]; then
     previous=$(readlink -f /srv/wyd-go/current)
     python3 -B "$stage/config/check-game-only-layout.py" \
         --installed-game "$previous/game" --config /etc/wyd-go/server.txt --archive release.tar.gz
-    test -z "$(ss -Htn state established '( sport = :8281 or sport = :8282 )')"
+    connections=$(timeout -s KILL 3s ss -Htn state established '( sport = :8281 or sport = :8282 )')
+    test -z "$connections"
     systemctl start wyd-backup.service
     stamp=$(date -u +%Y%m%dT%H%M%SZ)
     release="/srv/wyd-go/releases/$stamp"
@@ -71,21 +72,22 @@ if [ "$game_only" = true ]; then
     test -s "$release/game/wyd-server"
     test -s "$release/game/data/spawns/NPCGener.txt"
     source "$stage/config/game-release-activation.sh"
-    second_channel=$channel_processes
-    if grep -qx 'channel2_enabled=true' /etc/wyd-go/server.txt; then second_channel=true; fi
-    test -z "$(ss -Htn state established '( sport = :8281 or sport = :8282 )')"
-    activate_game_release /srv/wyd-go/current "$release" "$previous" "$second_channel"
+    connections=$(timeout -s KILL 3s ss -Htn state established '( sport = :8281 or sport = :8282 )')
+    test -z "$connections"
+    activate_game_release /srv/wyd-go/current "$release" "$previous" "$previous_second"
     rm -rf -- "$stage"
     printf 'Game release %s is live; previous: %s. Other services and configuration preserved.\n' "$release" "$previous"
     exit 0
 fi
 grep -q '^wyd.forjago.com {' config/wyd-site.caddy
-second_channel=false
-if grep -qx 'channel2_enabled=true' config/server.txt; then
-    grep -qx 'channel2_address=0.0.0.0:8282' config/server.txt
-    second_channel=true
+second_channel=$(python3 -B config/channel-configs.py --native-topology config/server.txt)
+if [[ $channel_processes == true && $second_channel != true ]]; then
+    echo 'Switch to single-process mode before disabling channel two.' >&2
+    exit 1
 fi
-if [ -n "$(ss -Htn state established '( sport = :8281 or sport = :8282 )')" ]; then
+bash config/check-registration.sh
+connections=$(timeout -s KILL 3s ss -Htn state established '( sport = :8281 or sport = :8282 )')
+if [[ -n $connections ]]; then
     echo 'Active game connections prevent a safe release activation' >&2
     exit 1
 fi
@@ -110,53 +112,21 @@ restart_log_reader=false
 cmp -s "$previous/game/wyd-log-reader" "$release/game/wyd-log-reader" || restart_log_reader=true
 cmp -s "$previous/game/wyd-player-api" "$release/game/wyd-player-api" || restart_player=true
 cmp -s /etc/wyd-go/server.txt config/server.txt || restart_game=true
-for unit in wyd-game.service wyd-game@.service wyd-player.service wyd-backup.service wyd-backup.timer; do
-    if ! cmp -s "/etc/systemd/system/$unit" "config/$unit"; then
-        restart_game=true
-        restart_player=true
-    fi
-done
-
-cp -p /etc/wyd-go/server.txt "/etc/wyd-go/server.txt.pre-$stamp"
-for channel in 1 2; do
-    if [ -e "/etc/wyd-go/server-ch$channel.txt" ]; then
-        cp -p "/etc/wyd-go/server-ch$channel.txt" "/etc/wyd-go/server-ch$channel.txt.pre-$stamp"
-    fi
-done
-cp -p /etc/wyd-go/game.env "/etc/wyd-go/game.env.pre-$stamp"
-cp -p /etc/wyd-go/player.env "/etc/wyd-go/player.env.pre-$stamp"
-cp -p /etc/wyd-go/staff.json "/etc/wyd-go/staff.json.pre-$stamp"
-cp -p /etc/caddy/wyd-site.caddy "/etc/caddy/wyd-site.caddy.pre-$stamp"
-mkdir -p "/etc/systemd/system/.wyd-pre-$stamp"
-cp -p /etc/systemd/system/wyd-*.service /etc/systemd/system/wyd-*.timer "/etc/systemd/system/.wyd-pre-$stamp/"
+read -r -a units <<<"$(game_units)"
+source config/release-services.sh
+source config/release-recovery.sh
+restart_timer=false
+restart_socket=false
+plan_units
+save_release_state
 
 switch_to() {
-    ln -sfn "$1" /srv/wyd-go/current.new
-    mv -Tf /srv/wyd-go/current.new /srv/wyd-go/current
+    ln -sfn "$1" /srv/wyd-go/current.new &&
+        mv -Tf /srv/wyd-go/current.new /srv/wyd-go/current
 }
-rollback() {
-    trap - ERR
-    echo "Restoring release $previous" >&2
-    if [ "$game_touched" = true ]; then systemctl stop $(game_units) || true; fi
-    if [ "$player_touched" = true ]; then systemctl stop wyd-player || true; fi
-    switch_to "$previous"
-    cp -p "/etc/wyd-go/server.txt.pre-$stamp" /etc/wyd-go/server.txt
-    for channel in 1 2; do
-        if [ -e "/etc/wyd-go/server-ch$channel.txt.pre-$stamp" ]; then
-            cp -p "/etc/wyd-go/server-ch$channel.txt.pre-$stamp" "/etc/wyd-go/server-ch$channel.txt"
-        fi
-    done
-    cp -p "/etc/wyd-go/game.env.pre-$stamp" /etc/wyd-go/game.env
-    cp -p "/etc/wyd-go/player.env.pre-$stamp" /etc/wyd-go/player.env
-    cp -p "/etc/wyd-go/staff.json.pre-$stamp" /etc/wyd-go/staff.json
-    cp -p "/etc/caddy/wyd-site.caddy.pre-$stamp" /etc/caddy/wyd-site.caddy
-    cp -p "/etc/systemd/system/.wyd-pre-$stamp/"* /etc/systemd/system/
-    systemctl daemon-reload
-    if [ "$game_touched" = true ]; then systemctl restart $(game_units) || true; fi
-    if [ "$player_touched" = true ]; then systemctl restart wyd-player || true; fi
-    systemctl reload caddy || true
-}
-trap 'rollback' ERR
+trap 'recover_release $?' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 # Public artifacts: the Guilds.txt export and the launcher patch tree. The
 # patch list grows with each release, so an existing update.htm is kept.
@@ -177,32 +147,30 @@ if [ "$migrate_pin" = true ]; then pin_options+=(--migrate); fi
 python3 config/admin-pin.py /etc/wyd-go/game.env "${pin_options[@]}"
 python3 config/set-turnstile-secret.py --from-player-env
 install -m 700 config/set-turnstile-secret.py /usr/local/sbin/wyd-set-turnstile-secret
-cmp -s "/etc/wyd-go/game.env.pre-$stamp" /etc/wyd-go/game.env || restart_game=true
+cmp -s "$backup_root/etc/wyd-go/game.env" /etc/wyd-go/game.env || restart_game=true
 install -m 644 config/server.txt /etc/wyd-go/server.txt
-install -m 755 config/channel-configs.py /usr/local/sbin/wyd-channel-configs
-install -m 700 config/channel-processes.sh /usr/local/sbin/wyd-channel-processes
+install_channel_tools
 if [ "$channel_processes" = true ]; then
     python3 config/channel-configs.py /etc/wyd-go/server.txt /etc/wyd-go
     for channel in 1 2; do
-        cmp -s "/etc/wyd-go/server-ch$channel.txt.pre-$stamp" "/etc/wyd-go/server-ch$channel.txt" || restart_game=true
+        cmp -s "$backup_root/etc/wyd-go/server-ch$channel.txt" "/etc/wyd-go/server-ch$channel.txt" || restart_game=true
     done
 fi
-install -m 644 config/wyd-game.service config/wyd-game@.service config/wyd-player.service config/wyd-backup.service config/wyd-backup.timer /etc/systemd/system/
+install -m 644 config/wyd-game.service config/wyd-player.service config/wyd-backup.service config/wyd-backup.timer /etc/systemd/system/
 install -m 700 config/backup.sh /usr/local/sbin/wyd-backup
+install -D -m 700 "config/backup_recovery.py" /usr/local/lib/wyd-go/backup_recovery.py
+install -D -m 700 "config/backup_offsite.py" /usr/local/lib/wyd-go/backup_offsite.py
+install -D -m 700 "config/backup_rotation.py" /usr/local/lib/wyd-go/backup_rotation.py
 install -m 644 config/wyd-site.caddy /etc/caddy/wyd-site.caddy
-# Staff panel log reader: its own user and socket. Each step only warns on
-# failure (|| keeps the ERR rollback trap out of it): the helper never
-# decides whether the game release goes live.
-log_reader_warning() { echo "Warning: log reader $1 failed; the game release is unaffected" >&2; }
+# Install both reader units under the same recovery manifest.
 if ! id wyd-log-reader >/dev/null 2>&1; then
-    useradd --system --no-create-home --shell /usr/sbin/nologin wyd-log-reader || log_reader_warning 'user creation'
+    useradd --system --no-create-home --shell /usr/sbin/nologin wyd-log-reader
 fi
-install -d -m 755 /var/lib/wyd-go-backup || log_reader_warning 'receipt directory'
-install -m 644 config/wyd-log-reader.service config/wyd-log-reader.socket /etc/systemd/system/ || log_reader_warning 'unit installation'
+install -d -m 755 /var/lib/wyd-go-backup
+install -m 644 config/wyd-log-reader.service config/wyd-log-reader.socket /etc/systemd/system/
 systemctl daemon-reload
 if ! caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile; then
-    rollback
-    echo 'Caddy validation failed; previous release restored' >&2
+    echo 'Caddy validation failed' >&2
     exit 1
 fi
 # server.txt binds the game listener publicly; admit only its TCP port.
@@ -214,50 +182,42 @@ fi
 switch_to "$release"
 # The operator must not disconnect active players to publish a web update.
 if [ "$restart_game" = true ]; then
-    if [ -n "$(ss -Htn state established '( sport = :8281 or sport = :8282 )')" ]; then
+    connections=$(timeout -s KILL 3s ss -Htn state established '( sport = :8281 or sport = :8282 )')
+    if [[ -n $connections ]]; then
         echo 'Active game connections prevent a safe restart' >&2
-        # No service was restarted; restore only configuration and the symlink.
-        restart_game=false
-        restart_player=false
-        rollback
         exit 1
     fi
-    player_touched=true
-    systemctl stop wyd-player
     game_touched=true
-    systemctl restart $(game_units)
+    systemctl restart "${units[@]}"
 fi
 # The player role may write only security counters, never game account state.
-schema_ready=false
-for attempt in {1..15}; do
-    if runuser -u postgres -- psql -X -p 5433 -d wydgo -Atc "SELECT to_regclass('public.web_auth_limits') IS NOT NULL AND to_regclass('public.player_character_progression') IS NOT NULL AND to_regclass('public.player_public_guilds') IS NOT NULL" | grep -qx t; then schema_ready=true; break; fi
-    sleep 1
-done
-test "$schema_ready" = true
+bash config/wait-player-schema.sh
 runuser -u postgres -- psql -X -p 5433 -d wydgo -v ON_ERROR_STOP=1 -c \
-    'GRANT SELECT, INSERT, UPDATE, DELETE ON public.web_auth_limits TO wyd_player; GRANT SELECT ON public.player_character_progression, public.player_public_guilds TO wyd_player'
-if [ "$restart_game" = true ]; then restart_player=true; fi
+    'GRANT SELECT, INSERT, UPDATE, DELETE ON public.web_auth_limits TO wyd_player;
+     GRANT SELECT ON public.player_character_progression, public.player_public_guilds TO wyd_player;
+     GRANT SELECT ON public.player_guild_mark_targets TO wyd_player;'
 if [ "$restart_player" = true ]; then player_touched=true; systemctl restart wyd-player; fi
 systemctl reload caddy
-systemctl enable --now wyd-log-reader.socket || log_reader_warning 'socket start'
-if [ "$restart_log_reader" = true ]; then systemctl try-restart wyd-log-reader.service || log_reader_warning 'restart'; fi
-
-ready=false
-for attempt in {1..15}; do
-    if curl --fail --silent -o /dev/null -H 'Host: wyd.forjago.com' http://127.0.0.1:8083/readyz &&
-        curl --fail --silent -o /dev/null -H 'Host: wyd.forjago.com' http://127.0.0.1:8082/readyz &&
-        game_active &&
-        ss -lnt '( sport = :8281 )' | grep -q LISTEN &&
-        { [ "$second_channel" = false ] || ss -lnt '( sport = :8282 )' | grep -q LISTEN; }; then
-        ready=true
-        break
-    fi
-    sleep 1
-done
-if [ "$ready" != true ]; then
-    rollback
-    echo 'Readiness check failed; previous release restored' >&2
-    exit 1
+if [[ $restart_timer == true && ${prior_active[wyd-backup.timer]} == active ]]; then
+    timer_touched=true
+    systemctl restart wyd-backup.timer
 fi
+if [[ $restart_socket == true || $restart_log_reader == true ]]; then
+    reader_touched=true
+    if [[ $restart_socket == true ]]; then
+        if [[ ${prior_active[wyd-log-reader.socket]} == active ]]; then
+            systemctl stop wyd-log-reader.service
+            systemctl restart wyd-log-reader.socket
+        elif [[ ${prior_enabled[wyd-log-reader.socket]} == not-found ]]; then
+            systemctl enable --now wyd-log-reader.socket
+        fi
+    fi
+    if [[ ${prior_active[wyd-log-reader.service]} == active ]]; then
+        systemctl restart wyd-log-reader.service
+    fi
+fi
+wait_release_ready 30 "$second_channel" true "${units[@]}"
+trap - EXIT INT TERM
+record_verified_recovery_snapshot
 rm -rf -- "$stage"
 printf 'Release %s is live (game restarted: %s, player API restarted: %s).\n' "$release" "$restart_game" "$restart_player"

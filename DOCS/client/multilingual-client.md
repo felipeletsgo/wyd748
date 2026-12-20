@@ -27,6 +27,8 @@ gameplay tables, connections and server contracts. `EN/` and `PT/` contain only
 text resources. The launcher provides a game-language selector and atomically
 saves `EN` or `PT` plus CRLF in installation-root `lang.txt`. The game reads
 the same preference when started directly. It applies on the next launch.
+The game caches the preference for text, confirmations and initial Premium Nell pages.
+The shop language buttons affect only that page.
 Language does not select a channel or change citizenship.
 
 Missing, malformed or oversized preferences default to English. Surrounding
@@ -76,11 +78,21 @@ overlay and retains canonical names. Localized records cannot supply stats,
 models, requirements, positions or effects to the game.
 
 The importer compares historical item identity fields before reusing names or
-help. It imports 2,859 historical name entries, with 242 explicit PT aliases
+help. It imports 2,859 historical name entries, with 250 explicit PT aliases
 covering current additions and reassigned IDs, including KR items. Proper
-names and established identifiers remain unchanged. Five EN aliases remove
-remaining Portuguese labels from current costume names. All 6,500 IDs have
+names and established identifiers remain unchanged. Thirteen EN aliases cover costumes and catalog labels. All 6,500 IDs have
 matching localized ItemList and Itemname records.
+
+The generator checks pack amounts for 431, 435 and 688 against EF_AMOUNT.
+Merchant stock counts remain independent. Item 5137 uses the Nightmare
+Letter entry count and cooldown from the active volatile rule. Room clocks
+remain separate. Message 53 retains the mastery placeholders. Only empty
+seals use the confirmation at index 350 in the seal flow.
+
+Mount IDs 3990 through 3992 are retired. Keep these fixed client catalog slots
+empty in the base, EN and PT tables. The generator rejects active server
+definitions or nonempty base slots for these IDs. The premium duration table
+ends at 3989.
 
 Current custom help is the authority for values. Explicit translations preserve
 the current Lac behavior, Repliction +6/+9 rules, custom commands, stack and
@@ -88,6 +100,9 @@ Combat Control instructions, store prices, quest coordinates and skill
 formulas. Historical-only item-help IDs are not introduced. `SkillData.bin`
 contains gameplay records rather than skill prose and is deliberately shared;
 the 102 skill descriptions are localized through `skillhelp.dat`.
+Generate reviewed help prose in Windows-1252. Preserve the nine color prefixes and apply skill rows last.
+Replace legacy word separators only for IDs listed in the locale policy. Keep item identifiers unchanged.
+The historical event dates in help text do not establish the active server schedule.
 
 Each language currently has 30 files: ItemList/Itemname names, item/skill help,
 indexed UI strings, message/effect tables, character descriptions, interface
@@ -96,6 +111,15 @@ and a caption sidecar. The sidecar translates 259 nonempty button/text captions
 without copying or modifying binary scene layouts. Absent optional canonical
 tables are not invented. No geometry, texture or item asset is imported from
 the historical package.
+
+## Required resources
+
+Load complete message and UI tables before use. Retry the English pack when the Portuguese table fails validation.
+Stop startup when no valid table remains. Keep UI IDs 1 through 349 except reserved row 231.
+Check the split, guild, NPC and collector messages in both packs.
+Generate oath row 300 from the Arch crystal cost. Keep each line within 33 bytes.
+Derive each hunting destination suffix from the one-based item choice in volatiles.json.
+Keep all 60 translated labels in order. Reject blocked hunting destinations during world preparation.
 
 ## Reproducible updates
 
@@ -155,7 +179,15 @@ game installation receipt is in `build/client-locales/local-install.json`.
 The latest native launcher receipt is
 `build/client-locales/native-launcher-install.json`. Its verified baseline is
 `A60DCA35B68DBE36ECE57541917A433F48282518561E2F7E89282C50F3E2E901`;
-the native launcher build directory also retains installation rollback copies.
+the build reads this original from `references/client748/native-launcher/WYDLauncher.exe`.
+On a new checkout, supply the verified original with `-BaseLauncher` once.
+The script saves a read-only copy in that local reference directory.
+Keep an independent backup of the original. The adapted executable has a different digest.
+
+Each build tests its own executable and DLL in a private output directory.
+The [local installer](../build-and-integration.md) checks both captured digests and includes the receipt in the same recovery operation.
+A matching installation retains its valid receipt. Without a complete previous pair, `rollback_directory` is null.
+A verification without installation records `verified_at` and leaves `installed_at` absent.
 
 - Sixteen Python tests cover resource inventory, all gameplay bytes, name
   table identity, checksums, format placeholders, quest keys/page boundaries,

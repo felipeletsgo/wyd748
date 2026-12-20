@@ -97,6 +97,8 @@ func (w *World) tickRunePortals(inst *ItemInstance) {
 }
 
 func (w *World) runeTrackFloorDamage(inst *ItemInstance) {
+	defer w.batchRoster()()
+	changed := make(map[*Player]struct{})
 	for _, rect := range runeTrackFloorTiles {
 		protected := false
 		for i := range inst.RuneTrack.Parties {
@@ -124,8 +126,14 @@ func (w *World) runeTrackFloorDamage(inst *ItemInstance) {
 				old := playerCurHP(p.Char)
 				next := int64(old) - int64(playerMaxHP(p.Char)/4)
 				setPlayerCurHP(p.Char, uint32(max(int64(1000), next)))
-				w.sendToPlayerView(p, func() []byte { return wire.SetHpMp(p.ID, effectiveScore(p.Char)) })
+				if playerCurHP(p.Char) != old {
+					changed[p] = struct{}{}
+				}
 			}
 		}
+	}
+	for p := range changed {
+		w.updatePartyMember(p)
+		w.syncPlayerVitals(p)
 	}
 }

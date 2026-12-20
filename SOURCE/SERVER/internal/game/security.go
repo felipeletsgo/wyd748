@@ -84,7 +84,7 @@ func opcodeAllowedInPhase(phase sessionPhase, opcode uint16) bool {
 	case phaseWorld:
 		switch opcode {
 		case wire.OpConnectAccount, wire.OpCreateCharacter, wire.OpDeleteCharacter,
-			wire.OpCharacterLogin, wire.OpCharacterTransfer:
+			wire.OpCharacterLogin, wire.OpCharacterTransfer, wire.OpSellItem, wire.OpTrade, wire.OpCloseTrade:
 			return false
 		default:
 			return true
@@ -125,11 +125,13 @@ func (w *World) validateInboundCommand(s *net.Session, pkt []byte) bool {
 		return w.rejectInboundCommand(s, pkt, header.Type,
 			fmt.Sprintf("opcode outside phase %d", phase))
 	}
-	if header.Type == wire.OpSellItem && !validSaleInventorySource(pkt) {
-		return w.rejectInboundCommand(s, pkt, header.Type, "invalid sale inventory source")
-	}
 	if header.Type == wire.OpQuotedSellItem && !validQuotedSaleSource(pkt) {
 		return w.rejectInboundCommand(s, pkt, header.Type, "invalid quoted sale version or inventory source")
+	}
+	if header.Type == wire.OpKibitaConfirm {
+		if _, err := wire.ParseKibitaConfirm(pkt); err != nil {
+			return w.rejectInboundCommand(s, pkt, header.Type, "invalid kibita confirm envelope")
+		}
 	}
 	w.relaxLearnedSkillIngressThrottle(s, pkt, header.Type)
 	return true
@@ -235,18 +237,26 @@ func exactInboundPacketSize(opcode uint16) (int, bool) {
 		return premiumFireworkUsePacketSize, true
 	case wire.OpCapsuleInfo:
 		return 16, true
-	case wire.OpPutoutSeal:
-		return 52, true
+	case wire.OpSealSelectionV1:
+		return 28, true
+	case wire.OpSealExtractV1:
+		return 60, true
 	case wire.OpBuyToto:
 		return 36, true
 	case wire.OpDoJackpotBet:
 		return 20, true
 	case wire.OpUseNPC:
 		return 20, true
+	case wire.OpCelestialDecision:
+		return wire.CelestialDecisionSize, true
+	case wire.OpKibitaConfirm:
+		return wire.KibitaConfirmSize, true
 	case wire.OpReqShopList:
 		return 16, true
-	case wire.OpBuyItem:
-		return 24, true
+	case wire.OpMerchantRequestV1:
+		return 20, true
+	case wire.OpMerchantBuyV1:
+		return 40, true
 	case wire.OpSellItem:
 		return 20, true
 	case wire.OpQuotedSellItem:
@@ -261,10 +271,14 @@ func exactInboundPacketSize(opcode uint16) (int, bool) {
 		return 32, true
 	case wire.OpPartyRemove:
 		return 16, true
+	case wire.OpTradeDecision:
+		return 172, true
 	case wire.OpTrade:
 		return 156, true
 	case wire.OpCloseTrade:
 		return 12, true
+	case wire.OpShopControl, wire.OpRecruitFee:
+		return 24, true
 	case wire.OpAutoTrade:
 		return 196, true
 	case wire.OpReqTradeList:
@@ -279,8 +293,8 @@ func exactInboundPacketSize(opcode uint16) (int, bool) {
 		return 20, true
 	case wire.OpSplitItem:
 		return 24, true
-	case wire.OpSetShortSkill:
-		return 32, true
+	case wire.OpFormBarV1:
+		return wire.FormBarSize, true
 	case wire.OpMessageChat:
 		return 108, true
 	case wire.OpMessageWhisper:
@@ -324,6 +338,8 @@ func exactInboundPacketSize(opcode uint16) (int, bool) {
 		return 52, true
 	case wire.OpAttackMulti:
 		return 96, true
+	case wire.OpChallengeDecision:
+		return 32, true
 	case wire.OpPlayerChallenge:
 		return 20, true
 	case wire.OpCombineExtracao:

@@ -64,8 +64,58 @@ class ResourceMatrixTests(unittest.TestCase):
             self.assertTrue(text.endswith(marker + '\nReviewed decision.\n'))
             self.assertNotIn('old generated content', text)
 
+    def test_empty_kr_inventory_leaves_matches_unknown(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            tsv, markdown = root / 'out.tsv', root / 'out.md'
+            reference = root / 'reference'
+            reference.mkdir()
+            with patch.object(resource, 'REFERENCE_KR', reference), \
+                 patch.object(resource, 'native_paths', return_value={'control.dat': {'native'}}), \
+                 patch.object(resource, 'client_paths', return_value={}), \
+                 patch.object(resource, 'runtime_files', return_value={}), \
+                 patch.object(resource, 'server_files', return_value={}):
+                rows, runtime = resource.build()
+                resource.write(rows, runtime, tsv, markdown)
+                self.assertEqual(rows[0]['reference_kr'], '?')
+                self.assertIn('unavailable |', markdown.read_text(encoding='utf-8'))
+
+                (reference / 'Other.DAT').touch()
+                rows, runtime = resource.build()
+                resource.write(rows, runtime, tsv, markdown)
+                self.assertEqual(rows[0]['reference_kr'], 0)
+                self.assertNotIn('unavailable |', markdown.read_text(encoding='utf-8'))
+
 
 class DataMatrixTests(unittest.TestCase):
+    def test_localized_pair_rejects_independent_drift(self):
+        reader = data.runpy.run_path(str(data.LOCALE_BUILDER))
+        def catalog(payload):
+            return payload + struct.pack('<I', reader['checksum'](payload))
+        with patch.object(data, 'ITEM_COUNT', 1):
+            base = catalog(bytes([90]) * 140)
+            names = reader['encode_names']({0: b''})
+            data.validate_locale(base, base, names)
+            with self.assertRaisesRegex(ValueError, 'checksum'):
+                data.validate_locale(base, base[:-1] + bytes([base[-1] ^ 1]), names)
+            with self.assertRaisesRegex(ValueError, 'gameplay'):
+                data.validate_locale(base, catalog(base[:139] + b'x'), names)
+            with self.assertRaisesRegex(ValueError, 'name mismatch'):
+                data.validate_locale(base, base, reader['encode_names']({0: b'new'}))
+
+
+    def test_catalog_preserves_repeated_effects_and_loader_overrides(self):
+        effects = {}
+        for value in (4, 4, 1):
+            data.add_effect(effects, 44, value)
+        self.assertEqual(effects[44], (4, 4, 1))
+        disk = data.client_items()
+        loaded, _ = data.effective_items(disk)
+        self.assertEqual(loaded[6015]['effects'][7], 100000)
+        self.assertNotIn(7, disk[6015]['effects'])
+        self.assertEqual(loaded[2103]['mesh'], disk[870]['mesh'])
+        self.assertEqual(disk[2103]['mesh'], 0)
+
     def test_canonical_server_catalog_inputs_load(self):
         for path in (data.SERVER_ITEMS, data.SERVER_SKILLS, data.SERVER_EFFECTS, data.SERVER_NAMES):
             with self.subTest(path=path):

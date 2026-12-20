@@ -56,6 +56,18 @@ constexpr bool ValidShortSkillSlot(int slot)
     return slot >= 0 && slot < kShortSkillSlots;
 }
 
+template<class Item>
+int PickupHint(int cell, bool currency, int familiar, int index, const Item* carry, int count)
+{
+    if (currency) return 0;
+    if (cell >= 0) return cell;
+    // The server owns lifetime, metadata, remaining capacity and placement.
+    if (familiar == 3915 && index > 0 && carry)
+        for (int slot = 0; slot < count; ++slot)
+            if (carry[slot].sIndex == index) return 0;
+    return -1;
+}
+
 constexpr bool CanPrioritizeGroundPickup(int itemIndex, int groundCells)
 {
     // Ground fixtures have their own interaction. The cannon uses skill 97.

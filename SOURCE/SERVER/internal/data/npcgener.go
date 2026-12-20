@@ -15,7 +15,8 @@ import (
 )
 
 // LoadNPCGener reads the traditional TMSrv generator format. Effective indices
-// follow section order; bracketed labels are decorative. #* disables a section.
+// follow section order for public and whole-file loads. Explicit selections
+// require unique bracketed labels, including zero. #* disables a section.
 func LoadNPCGener(path string) ([]model.NPCGener, error) {
 	return loadNPCGener(path, false)
 }
@@ -113,7 +114,7 @@ func loadNPCGener(path string, disableOutsideTerrain bool) ([]model.NPCGener, er
 		}
 		if disableOutsideTerrain {
 			for _, point := range g.Segments {
-				if int(point.X) >= model.TerrainWidth || int(point.Y) >= model.TerrainHeight {
+				if int(point.X) >= model.TerrainWidth || int(point.Y) >= model.TerrainHeight || point.X != 0 && point.Y != 0 && !model.ClientFieldAvailable(point.X, point.Y) {
 					log.Printf("NPCGener %s: disabled group %d (%s): route (%d,%d) outside installed terrain", path, g.Index, g.Leader, point.X, point.Y)
 					g.Enabled = false
 					break
@@ -257,16 +258,25 @@ func generSegmentIndex(key string) (int, bool) {
 	}
 }
 
-// generatorLabel reads the number of a "#	[n]" header; zero when absent.
+// Invalid labels cannot alias a valid zero selection.
 func generatorLabel(line string) int {
-	open := strings.IndexByte(line, '[')
-	end := strings.IndexByte(line, ']')
-	if open < 0 || end <= open+1 {
-		return 0
+	header, _, _ := strings.Cut(line, "//")
+	if strings.Count(header, "[") != 1 || strings.Count(header, "]") != 1 {
+		return -1
 	}
-	n, err := strconv.Atoi(strings.TrimSpace(line[open+1 : end]))
+	open, end := strings.IndexByte(header, '['), strings.IndexByte(header, ']')
+	if end <= open+1 {
+		return -1
+	}
+	raw := strings.TrimSpace(header[open+1 : end])
+	for _, c := range raw {
+		if c < '0' || c > '9' {
+			return -1
+		}
+	}
+	n, err := strconv.Atoi(raw)
 	if err != nil {
-		return 0
+		return -1
 	}
 	return n
 }

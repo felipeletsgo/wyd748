@@ -26,7 +26,7 @@ reward transactions are unchanged. See [operations](../server/operations.md).
 
 Hall admission is a separate server-side repair, not part of `0x7F30`.
 Survivor already exchanges the seal and performs a paid-in-entries visit.
-The raw `0x290` entrance around `(2366,3893)` now validates and atomically
+The raw `0x290` entrance at X 2360 through 2371 and Y 3892 through 3895 validates and atomically
 spends the same character counter; carrying an unexchanged seal cannot bypass
 an exhausted allowance. The boss-controlled Uxmal passage is a different
 portal and does not spend another hall entry.

@@ -23,7 +23,14 @@ func isThornWall(m *Mob) bool {
 // thornWallAt reports a live thorn wall on the tile in the gameplay space.
 // Player routes may cross occupied tiles, but not a wall.
 func (w *World) thornWallAt(x, y uint16, space string) bool {
-	for _, m := range w.sephiraObjects {
+	candidates := w.sephiraObjects
+	// The direct scan wins for small registries. A dense mob cell can also cost more.
+	if len(candidates) >= 24 {
+		if cell := w.mobCells[spatialKey(x, y)]; len(cell) < len(candidates) {
+			candidates = cell
+		}
+	}
+	for _, m := range candidates {
 		if isThornWall(m) && !m.Dead && m.HP > 0 && m.X == x && m.Y == y && mobGameplaySpace(m) == space {
 			return true
 		}
@@ -57,8 +64,14 @@ func (w *World) canCastThornWall(p *Player, req skillCastRequest, skill model.Sk
 		return false
 	}
 	runtimeID := w.playerRuntimeInstanceID(p.ID)
-	occupied := w.positionOccupiedExcept(req.TargetX, req.TargetY, nil, nil)
-	if runtimeID != "" {
+	var occupied bool
+	if runtimeID == "" {
+		occupied = w.positionOccupiedExcept(req.TargetX, req.TargetY, nil, nil)
+	} else {
+		if inst := w.itemInstances[runtimeID]; inst != nil && inst.RuneTrack != nil &&
+			(inst.RuneTrack.Settled || !w.now().Before(inst.RuneTrack.Start.Add(runeTrackDuration))) {
+			return false
+		}
 		occupied = w.positionOccupiedInGameplaySpace(req.TargetX, req.TargetY, runtimeID, nil, nil, nil)
 	}
 	return !occupied &&

@@ -207,7 +207,7 @@ func TestAttachRestoredWaterMemberUsesUIDAndSavedStage(t *testing.T) {
 	}
 	// The helper only needs the authoritative stage coordinates; no mob spawn
 	// is required to prove that a reconnect is not placed at 2100,2100.
-	w.attachRestoredInstanceMember(player)
+	enterRestoredInstanceForTest(t, w, player)
 	if !itemInstanceHasMember(w.itemInstances["water-normal-1"], player.ID) ||
 		player.X == 2100 && player.Y == 2100 ||
 		w.itemInstances["water-normal-1"].LeaderID != player.ID {
@@ -218,6 +218,16 @@ func TestAttachRestoredWaterMemberUsesUIDAndSavedStage(t *testing.T) {
 		t.Fatal("UID reconectado permaneceu pendente")
 	}
 	_ = clock
+}
+
+func enterRestoredInstanceForTest(t *testing.T, w *World, p *Player) {
+	t.Helper()
+	room, x, y, ok := w.planRestoredInstanceEntry(p)
+	if !ok || room == nil {
+		t.Fatalf("no landing found for restored character %s", p.Char.Name)
+	}
+	p.X, p.Y, p.Char.X, p.Char.Y = x, y, x, y
+	w.attachRestoredInstanceMember(p, room)
 }
 
 type nonAtomicInstanceStore struct{}

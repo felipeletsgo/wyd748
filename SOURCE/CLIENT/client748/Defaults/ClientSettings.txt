@@ -1,11 +1,11 @@
 # WYD client options (kept outside config.txt, which follows the 7.48 launcher).
-# Lines are Key=Value; '#' starts a comment. Missing keys use the defaults below.
+# Use Key=Value. A line starting with '#' is a comment. Missing keys use built-in values.
 
 # Frame cap while the window has focus. 0 = monitor refresh (VSync).
 FocusedFps=0
 
 # Light profile for unfocused or minimized windows (several clients side by side).
-# Frame cap; 0 disables the light profile.
+# Set IdleFps to 0 to remove only the idle frame cap. IdleHideAmbient works independently.
 IdleFps=15
 # 1 = do not draw butterflies, fish and rain/snow particles while idle.
 IdleHideAmbient=1
@@ -15,12 +15,13 @@ IdleHideAmbient=1
 # such as 1.0, 1.25, 1.5 or 2.0.
 UIScale=Auto
 
-# Anisotropic filtering for world textures: 0 (off), 2, 4, 8 or 16.
+# World texture filtering supports 0 (off), 2, 4, 8 or 16. A missing key selects 4.
 Anisotropy=8
 
-# Rain and snow area: half size in world units around the character
-# (6 = classic 7.48 area, 12 = default, up to 20). The particle count grows
-# with the area so the density stays the same.
+# Rain and snow use a half size of 6 to 20 world units. A missing key selects 12.
+# Half-unit offsets exclude the negative endpoint and include the positive endpoint.
+# At 16 both counts reach their limits of 300 drops and 1000 flakes.
+# Increasing the area further reduces density.
 WeatherArea=16
 
 # Visited fields kept in memory to avoid rebuilding them; 0 disables.

@@ -99,7 +99,7 @@ func (d *Database) Profile(ctx context.Context, name string) (Profile, error) {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 	// One statement keeps timestamps and fields from the same persisted snapshot.
-	// Credentials, cargo, inventory and internal character/item IDs never leave SQL.
+	// Keep the saved UID private. Exclude credentials, cargo, inventory and item IDs.
 	var p Profile
 	var characters []byte
 	err := d.pool.QueryRow(ctx, profileSQL, strings.ToLower(name)).Scan(
@@ -107,15 +107,24 @@ func (d *Database) Profile(ctx context.Context, name string) (Profile, error) {
 	if err != nil {
 		return Profile{}, err
 	}
-	if err := json.Unmarshal(characters, &p.Characters); err != nil {
+	var saved []struct {
+		Character
+		UID string `json:"savedUID"`
+	}
+	if err := json.Unmarshal(characters, &saved); err != nil {
 		return Profile{}, err
+	}
+	p.Characters = make([]Character, len(saved))
+	for i, ch := range saved {
+		p.Characters[i] = ch.Character
+		p.Characters[i].savedUID = ch.UID
 	}
 	return p, nil
 }
 
 const profileSQL = `SELECT payload->>'name', COALESCE((payload->>'donate')::bigint,0), created_at, updated_at,
 COALESCE((SELECT jsonb_agg(jsonb_build_object(
- 'slot', ordinal-1, 'name', c->>'name', 'class', COALESCE((c->>'class')::integer,0),
+ 'savedUID',c->>'uid', 'slot', ordinal-1, 'name', c->>'name', 'class', COALESCE((c->>'class')::integer,0),
  'level', COALESCE((c->'score'->>'level')::bigint,0),
  'evolution', COALESCE(NULLIF(c->>'evolution',''),'mortal')) ORDER BY ordinal)
  FROM jsonb_array_elements(COALESCE(NULLIF(payload->'chars','null'::jsonb),'[]'::jsonb)) WITH ORDINALITY AS chars(c, ordinal)

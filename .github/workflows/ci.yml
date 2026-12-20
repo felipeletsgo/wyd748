@@ -34,10 +34,26 @@ jobs:
       - name: Test research tooling
         run: python3 -m unittest discover -s .agents/skills/wyd-client748-research/scripts -p 'test_*.py'
       - name: Test data layout consumers and deployment preflight
+        shell: bash
         run: |
+          python3 -B tools/client-assets/check_field_meshes.py --allow-known
           python3 -B .agents/research/matrix-data-audit-tests.py
+          python3 -B .agents/research/data-consistency.py --check --tsv .agents/research/client748/inventory/item-data-differences.tsv --markdown DOCS/protocol/data-consistency.md
           python3 -B -m unittest discover -s tools/deployment -p 'test_*.py'
-          bash -n tools/deployment/vps/update-release.sh
+          python3 -B -m unittest discover -s tools/deployment/tests -p 'test_*.py'
+          while IFS= read -r -d '' script; do
+            bash -n "$script"
+          done < <(git ls-files -z -- 'tools/deployment/vps/*.sh')
+      - name: Check changed whitespace
+        shell: bash
+        env:
+          VALIDATION_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [[ -n "$VALIDATION_BASE" && ! "$VALIDATION_BASE" =~ ^0+$ ]]; then
+            git diff --check "$VALIDATION_BASE"...HEAD
+          else
+            git show --format= --check HEAD
+          fi
       - name: Test local panel shortcut
         shell: pwsh
         run: ./tools/web-admin/Test-Start-WYDAdmin.ps1
@@ -71,6 +87,10 @@ jobs:
           --health-retries 10
 
     env:
+      WYD_TEST_PLAYER_OWNER_URL: postgres://wyd_game:fixture_game@127.0.0.1:5432/wyd_portal_validation?sslmode=disable
+      WYD_TEST_PLAYER_DATABASE_URL: postgres://wyd_player:fixture_player@127.0.0.1:5432/wyd_portal_validation?sslmode=disable
+      WYD_WEB_TEST_DATABASE_URL: postgres://wyd_game:fixture_game@127.0.0.1:5432/wyd_portal_validation?sslmode=disable
+      WYD_TEST_RESTORE_DATABASE_URL: postgres://wyd_game:fixture_game@127.0.0.1:5432/wyd_restore_validation?sslmode=disable
       WYD_TEST_POSTGRES_URL: postgres://wydgo:wydgo@127.0.0.1:5432/wydgo_test?sslmode=disable
 
     steps:
@@ -84,9 +104,36 @@ jobs:
           cache-dependency-path: SOURCE/SERVER/go.sum
           cache: true
 
+      - name: Initialize isolated portal and restore databases
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U wydgo -d wydgo_test <<'SQL'
+          CREATE ROLE wyd_game LOGIN PASSWORD 'fixture_game';
+          CREATE ROLE wyd_player LOGIN PASSWORD 'fixture_player';
+          CREATE DATABASE wyd_portal_validation OWNER wyd_game;
+          CREATE DATABASE wyd_restore_validation OWNER wyd_game;
+          SQL
+          echo "WYD_TEST_PLAYER_PRIVILEGES=$GITHUB_WORKSPACE/tools/deployment/vps/player-privileges.sql" >> "$GITHUB_ENV"
+
+      - name: Test portal and restore its database
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        shell: bash
+        run: |
+          go test -count=1 -json -run '^TestPlayerDatabaseIntegration$' ./internal/playerportal | tee "$RUNNER_TEMP/portal.jsonl"
+          docker exec "$PG_CONTAINER" pg_dump -U wyd_game -Fc wyd_portal_validation |
+            docker exec -i "$PG_CONTAINER" pg_restore -U wyd_game --exit-on-error -d wyd_restore_validation
+
       - name: Test server
         # The fencing tests share one database and end other game connections.
-        run: go test -p 1 -count=1 ./...
+        shell: bash
+        run: |
+          go test -p 1 -count=1 -json -skip '^TestPlayerDatabaseIntegration$' ./... > "$RUNNER_TEMP/server.jsonl" || {
+            tail -100 "$RUNNER_TEMP/server.jsonl"
+            exit 1
+          }
+          python3 -B ../../tools/repository/verify_database_tests.py "$RUNNER_TEMP/portal.jsonl" "$RUNNER_TEMP/server.jsonl"
 
       - name: Test store with race detector
         run: go test -race -count=1 ./internal/store
@@ -97,9 +144,6 @@ jobs:
       - name: Build server
         run: go build -o "$RUNNER_TEMP/tm-check" ./cmd/server
 
-      - name: Check whitespace
-        run: git diff --check
-
   web:
     name: Web panel behavior
     runs-on: ubuntu-latest
@@ -107,6 +151,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+      - name: Set up Go for the portal catalog
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: SOURCE/SERVER/go.mod
+          cache-dependency-path: SOURCE/SERVER/go.sum
       - name: Set up Node.js
         uses: actions/setup-node@v6
         with:
@@ -115,6 +164,14 @@ jobs:
           cache-dependency-path: SOURCE/SERVER/web/portal/package-lock.json
       - name: Install portal dependencies
         run: npm ci --prefix SOURCE/SERVER/web/portal
+      - name: Verify portal artwork export
+        run: python3 -B tools/client-assets/test_export_portal_ui.py
+      - name: Build the catalog and static portal
+        working-directory: SOURCE/SERVER/web/portal
+        run: npm run build
+      - name: Test the complete portal
+        working-directory: SOURCE/SERVER/web/portal
+        run: npm test
       - name: Test player moderation and teleport
         run: node --test tools/web-admin/Test-PlayerModeration.mjs tools/web-admin/Test-PlayerTeleport.mjs
 
@@ -126,7 +183,18 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
+      - name: Validate client locales
+        run: python -B tools/client-assets/test_client_locales.py
+
+      - name: Build launcher extension and run offline tests
+        shell: pwsh
+        run: ./tools/client-assets/Test-NativeLauncherOffline.ps1
+
       - name: Build and test client
         shell: pwsh
         run: |
           ./SOURCE/CLIENT/Build-Client.ps1 -Configuration Release -Rebuild -NoDeploy
+
+      - name: Check offline SDK cache recovery
+        shell: pwsh
+        run: ./tools/client-assets/Test-ClientDependencyCache.ps1

@@ -139,17 +139,18 @@ int RunCoreDataSafetyTests(int& checks)
 
     // A08-01: currency prompts bound amounts to the 32-bit wire domain.
     {
-        const auto coin = [] { return 2147483647; };
+        constexpr int coin = 2147483647;
         const auto validate = [&](int mode, const char* text) {
             char buffer[32]{};
             std::memcpy(buffer, text, std::strlen(text) + 1);
             const int length = static_cast<int>(std::strlen(buffer));
             const bool nonDigit = coin_input::ScanAndSanitize(buffer, length);
-            return coin_input::Validate(mode, std::strlen(buffer), nonDigit, _atoi64(buffer), coin);
+            return coin_input::Validate(mode, std::strlen(buffer), nonDigit, _atoi64(buffer), mode == 2 ? 0 : coin, mode == 2 ? coin : 0);
         };
         for (int mode : {1, 2, 7}) {
-            check(validate(mode, "2147483647") == coin_input::Rejection::None,
-                "A08-01: INT32_MAX remains a valid amount");
+            const auto maximum = mode == 7 ? coin_input::Rejection::None : coin_input::Rejection::InvalidAmount;
+            check(validate(mode, "2147483647") == maximum,
+                "Cargo and trade apply the server cap before the wire bound");
             check(validate(mode, "2147483648") == coin_input::Rejection::InvalidAmount,
                 "A08-01: INT32_MAX + 1 is rejected");
             check(validate(mode, "9999999999") == coin_input::Rejection::InvalidAmount,
@@ -160,9 +161,9 @@ int RunCoreDataSafetyTests(int& checks)
                 "A08-01: twenty digits (saturated parse) are rejected");
             check(validate(mode, "12a") == coin_input::Rejection::InvalidAmount,
                 "A08-01: non-digits stay rejected");
-            const auto zero = mode == coin_input::kRuneDonationMode ? coin_input::Rejection::InvalidAmount : coin_input::Rejection::None;
-            check(validate(mode, "0") == zero && validate(mode, "1500") == coin_input::Rejection::None,
-                "ordinary positive amounts stay valid, and donations reject zero");
+            const auto zero = mode == 1 ? coin_input::Rejection::None : coin_input::Rejection::InvalidAmount;
+            check(validate(mode, "0") == zero && validate(mode, "1000000") == coin_input::Rejection::None,
+                "trade permits zero and all three actions accept one million");
         }
         check(validate(0, "2147483648") == coin_input::Rejection::InvalidAmount,
             "A08-01: deposit stays bounded by the carried coin");
@@ -172,11 +173,11 @@ int RunCoreDataSafetyTests(int& checks)
             validate(8, "12345678901") == coin_input::Rejection::None,
             "A08-01: text prompts are not currency amounts");
         // Every accepted trade amount fits the scene's 11-byte "%10lld" field.
-        for (long long accepted : {0LL, 9LL, 999999999LL, 2147483647LL}) {
+        for (long long accepted : {0LL, 9LL, 999999999LL, 2000000000LL}) {
             char field[11]{};
             const int written = std::snprintf(field, sizeof(field), "%10lld", accepted);
             check(written > 0 && written < static_cast<int>(sizeof(field)) &&
-                coin_input::Validate(1, 10, false, accepted, coin) == coin_input::Rejection::None,
+                coin_input::Validate(1, 10, false, accepted, coin, 0) == coin_input::Rejection::None,
                 "A08-01: accepted amounts fit the trade display field");
         }
     }

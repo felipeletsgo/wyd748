@@ -9,8 +9,8 @@ func (w *World) queueCriticalIndexedUse(p *Player, source byte, targetType, targ
 	if p == nil || !bindCriticalPlayer(p).current(w) || int(source) >= model.PlayerCarrySlots {
 		return errCriticalPersistenceIdentity
 	}
-	if w.criticalTradeReserved(p) {
-		return errCriticalPersistenceBusy
+	if conflict := w.criticalTradeConflict(p); conflict != noConflict {
+		return conflict.busy()
 	}
 	proposed := accountStateSnapshot(p.Account)
 	ch := &proposed.Chars[p.CharSlot]

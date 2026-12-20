@@ -70,3 +70,28 @@ func TestItemListNoTradeMatchesClient748(t *testing.T) {
 		t.Fatal("no EF_NOTRADE item found in the client list")
 	}
 }
+
+func TestRemovedMountCatalog748(t *testing.T) {
+	root := filepath.Join("..", "..", "data", "catalog")
+	catalog, err := LoadCatalog(filepath.Join(root, "itemlist.csv"), filepath.Join(root, "Itemname.csv"), filepath.Join(root, "SkillData.csv"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, locale := range []string{".", "EN", "PT"} {
+		raw, err := os.ReadFile(filepath.Join("..", "..", "..", "CLIENT", "client748", locale, "ItemList.bin"))
+		if err != nil || len(raw) != 6500*140+4 {
+			t.Fatalf("%s catalog size %d, error %v", locale, len(raw), err)
+		}
+		for id := 3990; id <= 3992; id++ {
+			if _, ok := catalog.Items[uint16(id)]; ok {
+				t.Errorf("removed mount %d is still in the server catalog", id)
+			}
+			for _, value := range raw[id*140 : (id+1)*140] {
+				if value != 0x5a {
+					t.Errorf("%s client catalog slot for removed mount %d is not empty", locale, id)
+					break
+				}
+			}
+		}
+	}
+}

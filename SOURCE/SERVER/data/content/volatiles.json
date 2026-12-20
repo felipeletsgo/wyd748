@@ -606,7 +606,7 @@
         },
         {
           "x": 2529,
-          "y": 1882
+          "y": 1881
         },
         {
           "x": 2126,
@@ -828,21 +828,6 @@
       "consume": false,
       "description": "Return of Ability is consumed by the Skill Master in the full reset."
     },
-    "3337": {
-      "action": "no_direct_use",
-      "consume": false,
-      "description": "Internal ingredient without direct use."
-    },
-    "3338": {
-      "action": "no_direct_use",
-      "consume": false,
-      "description": "Internal ingredient without direct use."
-    },
-    "3339": {
-      "action": "no_direct_use",
-      "consume": false,
-      "description": "Internal ingredient without direct use."
-    },
     "3361": {
       "action": "buff",
       "consume": true,
@@ -1015,7 +1000,7 @@
         },
         {
           "x": 2529,
-          "y": 1882
+          "y": 1881
         },
         {
           "x": 2126,

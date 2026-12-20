@@ -23,8 +23,8 @@ func (w *World) queueBasicConsumable(p *Player, slot byte, rule model.VolatileRu
 		p.Char.Inv[slot].Index == 0 || !criticalBasicConsumable(rule.Action) {
 		return errCriticalPersistenceIdentity
 	}
-	if w.criticalTradeReserved(p) {
-		return errCriticalPersistenceBusy
+	if conflict := w.criticalTradeConflict(p); conflict != noConflict {
+		return conflict.busy()
 	}
 	reject := func(message string) error { return &nativeConsumableRejection{message: message} }
 	now, oldPotion := w.now(), p.LastPotion
@@ -117,7 +117,7 @@ func (w *World) queueBasicConsumable(p *Player, slot byte, rule model.VolatileRu
 			case "magical_pill", "learn_special_skill":
 				p.Session.Send(playerScorePacket(p))
 				p.Session.Send(wire.UpdateEtc(p.ID, *p.Char))
-				p.Session.Send(wire.SetShortSkill(p.ID, p.Char.ShortSkill))
+				p.Session.Send(w.formBar(p))
 			case "restore":
 				w.syncPlayerVitals(p)
 				w.updatePartyMember(p)

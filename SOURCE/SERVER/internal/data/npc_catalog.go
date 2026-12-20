@@ -43,15 +43,34 @@ func ValidateNPCGenerators(npcs []model.NPCDef, generators []model.NPCGener) err
 	return nil
 }
 
+// NPCStockError preserves the original diagnostic and the one-based stock position.
+type NPCStockError struct {
+	Slot  int
+	Cause error
+}
+
+func (e NPCStockError) Error() string { return e.Cause.Error() }
+func (e NPCStockError) Unwrap() error { return e.Cause }
+
+func npcItemError(stock bool, slot int, cause error) error {
+	if stock && slot >= 0 && slot < model.MaxCarry {
+		return NPCStockError{Slot: slot + 1, Cause: cause}
+	}
+	return cause
+}
+
 // ValidateNPCItems checks equipment, drops, and stock, including unplaced templates.
 func ValidateNPCItems(npcs []model.NPCDef, items map[uint16]model.ItemDef) error {
 	for _, npc := range npcs {
 		equip := npc.Equip.Items()
-		for _, group := range [][]model.Item{equip[:], npc.Carry, npc.Vende} {
-			for _, item := range group {
+		for _, group := range []struct {
+			items []model.Item
+			stock bool
+		}{{equip[:], false}, {npc.Carry, false}, {npc.Vende, true}} {
+			for slot, item := range group.items {
 				if item.Index != 0 {
 					if _, ok := items[item.Index]; !ok {
-						return fmt.Errorf("NPC catalog: template %q references unsupported item %d", npc.Name, item.Index)
+						return npcItemError(group.stock, slot, fmt.Errorf("NPC catalog: template %q references unsupported item %d", npc.Name, item.Index))
 					}
 				}
 			}

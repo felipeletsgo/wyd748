@@ -18,9 +18,30 @@ void TMHuman::InitPosition(float fX, float fY, float fZ)
     if (m_dwDelayDel != 0)
         return;
 
+    m_waitingForGround = false;
     SetPosition(fX, fY, fZ);
     m_fWantHeight = fY;
+    ResetPositionRoute(m_vecPosition);
+}
 
+void TMHuman::InitFieldPosition(TMScene& scene, TMVector2 position)
+{
+    if (m_dwDelayDel)
+        return;
+    m_pendingMoveTarget.Clear();
+    ClearGroundMoveTarget();
+    ResetPositionRoute(position);
+    m_waitingForGround = !scene.TryActorHeight(position, m_nClass == 50, m_fWantHeight);
+    if (m_waitingForGround)
+        return;
+    ApplyMotionHeight();
+    m_fHeight = m_fWantHeight;
+    SetPosition(position.x, GetMyHeight(), position.y);
+}
+
+void TMHuman::ResetPositionRoute(TMVector2 position)
+{
+    m_vecPosition = position;
     m_vecMoveToPos = m_vecPosition;
     m_vecFromPos = m_vecPosition;
 
@@ -443,11 +464,13 @@ bool TMHuman::GetRoute(IVector2 vecTarget, int nCount, int bStop, bool groundMov
                             if (localField) pFScene->m_vecMyNext = vecTarget;
                             if (groundMove) m_cOnlyMove = 0;
                             OnPacketEvent(MSG_Action_Opcode, (char*)&stAction);
+                            if (localField)
+                            {
+                                // Keep interpolation padding, but stop timing at the composed endpoint.
+                                m_nMaxRouteIndex = ground_route::LastDistinctWaypoint(m_vecRouteBuffer, m_nMaxRouteIndex);
+                            }
                             if (groundMove)
                             {
-                                // The route table pads with copies of its endpoint.
-                                // End the segment at its last real step.
-                                m_nMaxRouteIndex = static_cast<int>(strlen(stAction.Route));
                                 m_nLastRouteIndex = 0;
                                 m_fProgressRate = 0.0f;
                                 m_groundMoveRetarget = false;

@@ -4,6 +4,8 @@
 #include "TMCamera.h"
 #include "TMUtil.h"
 #include "TMObject.h"
+#include "TMMesh.h"
+#include "../../render/d3d11/FrameRenderer11.h"
 
 TMBike::TMBike()
 	: TMObject()
@@ -23,31 +25,35 @@ void TMBike::InitPosition(float fX, float fY, float fZ)
 
 int TMBike::FrameMove(unsigned int dwServerTime)
 {
-    if (m_dwKey != -1 && m_dwKey != TreeNode::m_VisualKey1 && m_dwKey != TreeNode::m_VisualKey2 && m_dwKey != TreeNode::m_VisualKey3 && m_dwKey != TreeNode::m_VisualKey4)
-        return 0;
-
-    dwServerTime = g_pTimerManager->GetServerTime();
-    if (m_bVisible == 1)
+    if (m_dwKey != -1 && m_dwKey != TreeNode::m_VisualKey1 && m_dwKey != TreeNode::m_VisualKey2 &&
+        m_dwKey != TreeNode::m_VisualKey3 && m_dwKey != TreeNode::m_VisualKey4)
     {
-        float fProgress = sinf(((float)(dwServerTime % 20000) * WydToRadian(180)) / 10000.0f);
-        if (m_fAngle > -0.0099999998f && m_fAngle < 0.0099999998f)
-            m_vecPosition.y = (3.0f * fProgress) + m_vecStartPosition.y;
-        else if (m_fAngle > 3.1300001f && m_fAngle < 3.15f)
-            m_vecPosition.y = (3.0f * fProgress) + m_vecStartPosition.y;
-        else if (m_fAngle > 6.27f && m_fAngle < 6.29f)
-            m_vecPosition.y = (3.0f * fProgress) + m_vecStartPosition.y;
-        else
-            m_vecPosition.x = (3.0f * fProgress) + m_vecStartPosition.x;
-
-        // The camera has no focus while the local actor is gone from the scene.
-        TMObject* pFocused = g_pObjectManager->m_pCamera->GetFocusedObject();
-        if (fProgress < 0.1f && pFocused)
-        {
-            float fDis = pFocused->m_vecPosition.DistanceFrom(m_vecPosition);
-            if (fDis < 4.0f)
-                GetSoundAndPlay(9, 0, 0);
-        }
+        m_soundActive = false;
+        return 0;
     }
 
+    dwServerTime = g_pTimerManager->GetServerTime();
+    const float phase = sinf(static_cast<float>(dwServerTime % 20000) * WydToRadian(180) / 10000.0f);
+    const bool alongY = (m_fAngle > -0.01f && m_fAngle < 0.01f) ||
+        (m_fAngle > 3.13f && m_fAngle < 3.15f) || (m_fAngle > 6.27f && m_fAngle < 6.29f);
+    m_vecPosition = m_vecStartPosition;
+    if (alongY)
+        m_vecPosition.y += 3.0f * phase;
+    else
+        m_vecPosition.x += 3.0f * phase;
+
+    bool audible = false;
+    auto* camera = g_pObjectManager->m_pCamera;
+    auto* focus = camera ? camera->GetFocusedObject() : nullptr;
+    if (phase < 0.1f && focus && !g_bHideBackground && !m_bNullObj &&
+        focus->m_vecPosition.DistanceFrom(m_vecPosition) < 4.0f)
+    {
+        auto* mesh = g_pMeshManager->GetCommonMeshData(m_dwObjType, 0, 3_min);
+        audible = mesh && FrameRenderer11::IsStaticObjectInView(*mesh,
+            m_vecPosition.x, m_fHeight, m_vecPosition.y, m_fAngle, *g_pDevice);
+    }
+    if (audible && !m_soundActive)
+        GetSoundAndPlay(9, 0, 0);
+    m_soundActive = audible;
     return 1;
 }

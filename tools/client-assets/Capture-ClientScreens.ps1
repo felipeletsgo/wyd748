@@ -9,12 +9,13 @@ writes it into config.txt, starts WYD.exe, waits, sends the requested
 input, captures the client area with PrintWindow and closes the client. The
 original config.txt is always restored. Clicks are given in 800x600 layout
 coordinates and are mapped through the centre of the window with the same
-uniform scale the client uses (ClientSettings UIScale=Auto).
+uniform scale reported by the client layout probe for this launch.
 
 .EXAMPLE
 pwsh -File tools/client-assets/Capture-ClientScreens.ps1 -Res 2,3 -Tag login
 pwsh -File tools/client-assets/Capture-ClientScreens.ps1 -Res 3 -Tag connect -Clicks 343:299,310:472
 #>
+#requires -Version 7.4
 param(
     # Comma-separated config.txt [RES] indexes, e.g. 2,3 (2 = 800x600, 3 = 1024x768).
     [string]$Res = '2,3',
@@ -27,6 +28,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. "$PSScriptRoot/ClientCaptureLayout.ps1"
 $client = Join-Path $PSScriptRoot '..\..\SOURCE\CLIENT\client748' | Resolve-Path
 New-Item -ItemType Directory -Force $OutDir | Out-Null
 
@@ -53,7 +55,9 @@ try {
     foreach ($r in $resolutions) {
         $text = [System.Text.Encoding]::Latin1.GetString($original) -replace '\[RES\] \d+', "[RES] $r"
         [System.IO.File]::WriteAllBytes($configPath, [System.Text.Encoding]::Latin1.GetBytes($text))
-        $process = Start-Process -FilePath $executable -WorkingDirectory $client -PassThru
+        $log = Join-Path $client 'client-debug.log'
+        $offset = if (Test-Path -LiteralPath $log) { (Get-Item -LiteralPath $log).Length } else { 0 }
+        $process = Start-Process -FilePath $executable -WorkingDirectory $client -PassThru -Environment @{ WYD748_LAYOUT_PROBE = '1' }
         try {
             $hwnd = [IntPtr]::Zero
             for ($t = 0; $t -lt 900 -and $hwnd -eq [IntPtr]::Zero; $t++) {
@@ -70,14 +74,17 @@ try {
             if (-not [WydCapture]::GetClientRect($hwnd, [ref]$rect)) { throw 'Cannot read client window bounds' }
             $width = $rect.R - $rect.L; $height = $rect.B - $rect.T
             if ($width -le 0 -or $height -le 0) { throw 'Client window has no capture area' }
-            $scale = [Math]::Max(1.0, [Math]::Min($width / 800.0, $height / 600.0))
+            function Get-CurrentCaptureScale {
+                if ($process.HasExited -or ![WydCapture]::GetClientRect($hwnd, [ref]$rect) -or
+                    $rect.R - $rect.L -ne $width -or $rect.B - $rect.T -ne $height) {
+                    throw 'Client viewport changed during capture.'
+                }
+                Get-ClientCaptureScale $log $offset $process.Id $width $height
+            }
             # "x:y" pairs separated by commas or spaces (pwsh -File passes one string).
             $pairs = (($Clicks -join ',') -replace '[''"]', '') -split '[,; ]+' | Where-Object { $_ }
             foreach ($click in $pairs) {
-                $xy = $click.Split(':')
-                $x = [int]($width / 2 + ([double]$xy[0] - 400) * $scale)
-                $y = [int]($height / 2 + ([double]$xy[1] - 300) * $scale)
-                $lParam = [IntPtr](($y -shl 16) -bor ($x -band 0xFFFF))
+                $lParam = ConvertTo-ClientCapturePoint $click $width $height (Get-CurrentCaptureScale)
                 [void][WydCapture]::PostMessage($hwnd, 0x0200, [IntPtr]0, $lParam)   # WM_MOUSEMOVE
                 Start-Sleep -Milliseconds 150
                 [void][WydCapture]::PostMessage($hwnd, 0x0201, [IntPtr]1, $lParam)   # WM_LBUTTONDOWN
@@ -86,6 +93,7 @@ try {
                 Start-Sleep -Milliseconds 2500
             }
             foreach ($key in $keyCodes) {
+                $null = Get-CurrentCaptureScale
                 [void][WydCapture]::PostMessage($hwnd, 0x0100, [IntPtr]$key, [IntPtr]0)   # WM_KEYDOWN
                 [void][WydCapture]::PostMessage($hwnd, 0x0102, [IntPtr]$key, [IntPtr]0)   # WM_CHAR
                 [void][WydCapture]::PostMessage($hwnd, 0x0101, [IntPtr]$key, [IntPtr]0)   # WM_KEYUP

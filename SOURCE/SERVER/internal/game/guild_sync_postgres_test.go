@@ -13,6 +13,45 @@ import (
 	"wydgo/internal/store"
 )
 
+func openGuildSyncProcess(t *testing.T, ctx context.Context, url string) (*store.PostgresStore, string) {
+	t.Helper()
+	st, err := store.NewPostgresStore(ctx, store.PostgresConfig{URL: url, MaxConns: 4})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(st.Close)
+	name, err := st.RegisterGameProcess()
+	if err != nil {
+		t.Fatal(err)
+	}
+	st.EnableGuildRowSync()
+	return st, name
+}
+
+func openGuildSyncFixture(t *testing.T, ctx context.Context, url string, id int) (*store.PostgresStore, string, *pgx.Conn) {
+	t.Helper()
+	st, name := openGuildSyncProcess(t, ctx, url)
+	conn, err := pgx.Connect(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = conn.Close(ctx) })
+	cleanup := func() error {
+		_, err := conn.Exec(ctx, `DELETE FROM guild_rows WHERE guild_id=$1`, id)
+		return err
+	}
+	if err := cleanup(); err != nil {
+		t.Fatalf("prepare guild fixture: %v", err)
+	}
+	t.Cleanup(func() {
+		if err := cleanup(); err != nil {
+			t.Errorf("clean guild fixture: %v", err)
+		}
+	})
+
+	return st, name, conn
+}
+
 // W9 phase 3 on PostgreSQL: two game processes (two pools, two process names)
 // change one guild. A commit of process A reaches process B through the
 // notification; a write of B from a stale copy is rejected, B reloads the row,
@@ -23,30 +62,9 @@ func TestGuildRowsStayConsistentAcrossProcessesPostgres(t *testing.T) {
 		t.Skip("WYD_TEST_POSTGRES_URL is not configured for an isolated database")
 	}
 	ctx := context.Background()
-	conn, err := pgx.Connect(ctx, url)
-	if err != nil {
-		t.Fatal(err)
-	}
 	const id = 4089
-	cleanup := func() { _, _ = conn.Exec(ctx, `DELETE FROM guild_rows WHERE guild_id=$1`, id) }
-	cleanup()
-	t.Cleanup(func() { cleanup(); _ = conn.Close(ctx) })
-
-	open := func() (*store.PostgresStore, string) {
-		st, err := store.NewPostgresStore(ctx, store.PostgresConfig{URL: url, MaxConns: 4})
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(st.Close)
-		name, err := st.RegisterGameProcess()
-		if err != nil {
-			t.Fatal(err)
-		}
-		st.EnableGuildRowSync()
-		return st, name
-	}
-	storeA, nameA := open()
-	storeB, nameB := open()
+	storeA, nameA, conn := openGuildSyncFixture(t, ctx, url, id)
+	storeB, nameB := openGuildSyncProcess(t, ctx, url)
 	// Seed the guild through process A's store before both processes start.
 	seed, err := storeA.LoadGuilds()
 	if err != nil {

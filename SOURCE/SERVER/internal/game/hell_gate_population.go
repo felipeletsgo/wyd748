@@ -1,6 +1,9 @@
 package game
 
-import "wydgo/internal/model"
+import (
+	"wydgo/internal/model"
+	"wydgo/internal/wire"
+)
 
 // byte_63C300/byte_63C301, formation zero, used by sub_514310.
 var hellGateFollowerOffsets759 = [12][2]int{
@@ -78,6 +81,7 @@ func (w *World) spawnHellGateDefenseGroup(inst *ItemInstance, spawn model.Volati
 }
 
 func (w *World) replenishHellGateAttackers(inst *ItemInstance) {
+	before := instanceDisplayedMobCount(inst)
 	pending := inst.HellGateReplacements
 	inst.HellGateReplacements = nil
 	for _, spawn := range pending {
@@ -88,4 +92,11 @@ func (w *World) replenishHellGateAttackers(inst *ItemInstance) {
 		}
 	}
 	inst.Remaining = len(inst.MobIDs)
+	if count := instanceDisplayedMobCount(inst); count != before {
+		for _, id := range inst.MemberIDs {
+			if p := w.playersByID[id]; p != nil && p.InWorld && p.Session != nil {
+				p.Session.Send(wire.StandardParm(wire.OpInstanceMobs, instanceSignalID, count))
+			}
+		}
+	}
 }

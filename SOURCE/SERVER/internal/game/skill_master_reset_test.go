@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"wydgo/internal/model"
+	"wydgo/internal/wire"
 )
 
 func abilityResetTestWorld(t *testing.T) (*World, *Player, *Mob, *craftStore) {
@@ -36,6 +37,19 @@ func confirmedAbilityResetPacket(id uint16) []byte {
 	return pkt
 }
 
+func masterConfirmation(t *testing.T, p *Player, action uint8) []byte {
+	t.Helper()
+	if p.kibitaQuote == nil || p.kibitaQuote.data.Action != action {
+		t.Fatalf("missing master offer %d", action)
+	}
+	q := p.kibitaQuote.data
+	decoded, err := wire.ParseKibitaQuote(final3Frame(wire.KibitaQuote(wire.SceneField, q)))
+	if err != nil || decoded.Token != q.Token || decoded.BenefitParam != q.BenefitParam {
+		t.Fatalf("master quote round trip failed: %v", err)
+	}
+	return final3Frame(wire.KibitaConfirm(p.ID, action, q.NPCID, q.Token))
+}
+
 func TestSkillMasterUsesPremiumFirstAndResetsAtMostOneHundredPerStat(t *testing.T) {
 	w, p, master, store := abilityResetTestWorld(t)
 	p.Char.Inv[0] = model.Item{Index: abilityResetPremiumItem}
@@ -44,6 +58,7 @@ func TestSkillMasterUsesPremiumFirstAndResetsAtMostOneHundredPerStat(t *testing.
 	p.Char.Inv[3] = model.Item{Index: model.SapphirePack}
 
 	w.onUseNPC(p.Session, confirmedAbilityResetPacket(master.ID))
+	w.onKibitaConfirm(p.Session, masterConfirmation(t, p, wire.KibitaActionReset))
 
 	e := p.Char.Score
 	if store.saves != 1 || p.Char.Inv[0].Index != 0 ||
@@ -61,6 +76,7 @@ func TestSkillMasterConsumesThirtySapphiresWithoutPremium(t *testing.T) {
 	}
 
 	w.onUseNPC(p.Session, confirmedAbilityResetPacket(master.ID))
+	w.onKibitaConfirm(p.Session, masterConfirmation(t, p, wire.KibitaActionReset))
 
 	if store.saves != 1 {
 		t.Fatalf("reset por safiras salvou %d vez(es)", store.saves)
@@ -105,6 +121,7 @@ func TestSkillMasterRollsBackMaterialAndStatsOnSaveFailure(t *testing.T) {
 	store.err = errors.New("database unavailable")
 
 	w.onUseNPC(p.Session, confirmedAbilityResetPacket(master.ID))
+	w.onKibitaConfirm(p.Session, masterConfirmation(t, p, wire.KibitaActionReset))
 
 	if store.saves != 1 || p.Char.Inv != before.Inv ||
 		p.Char.Score.Str != before.Score.Str || p.Char.Score.Int != before.Score.Int ||
@@ -122,5 +139,50 @@ func TestSkillMasterDoesNotExecuteBeforeNativeConfirmation(t *testing.T) {
 
 	if store.saves != 0 || p.Char.Inv != before.Inv || p.Char.Score.Str != before.Score.Str {
 		t.Fatal("clique sem confirmacao executou o reset")
+	}
+}
+
+func TestMasterQuoteRechecksPaymentAndPoints(t *testing.T) {
+	for _, change := range []string{"payment", "points", "replaced", "valid"} {
+		t.Run(change, func(t *testing.T) {
+			w, p, m, store := abilityResetTestWorld(t)
+			for i := 0; i < 3; i++ {
+				p.Char.Inv[i] = model.Item{Index: model.SapphirePack}
+			}
+			w.onUseNPC(p.Session, useNPCPacket(m.ID))
+			confirm := masterConfirmation(t, p, wire.KibitaActionReset)
+			q := p.kibitaQuote.data
+			if q.ItemIndex != model.SapphireItem || q.ItemCount != 30 || q.BenefitParam != 160 || store.saves != 0 {
+				t.Fatalf("incorrect reset preview %+v", q)
+			}
+			switch change {
+			case "payment":
+				p.Char.Inv[3] = model.Item{Index: abilityResetPremiumItem}
+			case "points":
+				p.Char.Score.Int--
+			case "replaced":
+				w.onUseNPC(p.Session, useNPCPacket(m.ID))
+			}
+			before := cloneCharacterState(p.Char)
+			w.onKibitaConfirm(p.Session, confirm)
+			w.onKibitaConfirm(p.Session, confirm)
+			if change == "valid" {
+				if store.saves != 1 || p.Char.Inv[0].Index != 0 {
+					t.Fatal("expected one sapphire charge")
+				}
+			} else if store.saves != 0 || p.Char.Inv != before.Inv || *p.Char.Score != *before.Score {
+				t.Fatal("stale offer changed character")
+			}
+		})
+	}
+}
+
+func TestMasterZeroRefundHasNoOffer(t *testing.T) {
+	w, p, m, store := abilityResetTestWorld(t)
+	p.Char.Inv[0] = model.Item{Index: abilityResetPremiumItem}
+	p.Char.Score.Str, p.Char.Score.Int, p.Char.Score.Dex, p.Char.Score.Con = 8, 4, 7, 6
+	w.onUseNPC(p.Session, useNPCPacket(m.ID))
+	if p.kibitaQuote != nil || store.saves != 0 || p.Char.Inv[0].Index != abilityResetPremiumItem {
+		t.Fatal("zero refund must not quote or spend")
 	}
 }

@@ -1,11 +1,6 @@
 package game
 
-import (
-	"log"
-
-	"wydgo/internal/model"
-	"wydgo/internal/wire"
-)
+import "wydgo/internal/model"
 
 // Plan both aggregates privately, including seal ownership and account-local ID
 // remapping. Workers receive neither live players nor trade continuations.
@@ -40,18 +35,7 @@ func (w *World) queueTrade(a, b *Player, aInv, bInv [model.MaxCarry]model.Item, 
 			a.Char.Inv, b.Char.Inv = aCopy.Char.Inv, bCopy.Char.Inv
 			a.Char.Gold, b.Char.Gold = aGold, bGold
 			a.Account.CelestialCapsules, b.Account.CelestialCapsules = aAccount.CelestialCapsules, bAccount.CelestialCapsules
-			a.Trade, b.Trade = nil, nil
-			for _, p := range []*Player{a, b} {
-				if !p.Session.IsClosed() {
-					p.Session.Send(wire.UpdateCarry(p.ID, p.Char.Inv[:], p.Char.Gold))
-				}
-			}
-			for _, p := range []*Player{a, b} {
-				if !p.Session.IsClosed() {
-					p.Session.Send(wire.CloseTrade(p.ID))
-				}
-			}
-			log.Printf("TRADE committed: %s(%d gold) <-> %s(%d gold)", a.Char.Name, aOffer.Gold, b.Char.Name, bOffer.Gold)
+			w.finishTrade(a, b)
 			return nil
 		}, nil, func(result criticalPersistenceResult) error {
 			// Nothing moved. Close the confirmed offers so both players review

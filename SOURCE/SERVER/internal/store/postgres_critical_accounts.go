@@ -44,7 +44,7 @@ func (s *PostgresStore) SaveCriticalAccounts(accounts ...*model.Account) (err er
 	}
 	s.fenceAccountSnapshots(seq, snapshots)
 	writeStarted = true
-	return s.withCertifiedSerializableTx(func(ctx context.Context, tx pgx.Tx) error {
+	return s.withGatedCertifiedSerializableTx(func(ctx context.Context, tx pgx.Tx) error {
 		return s.persistAccountSnapshots(ctx, tx, snapshots, false)
 	})
 }

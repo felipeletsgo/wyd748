@@ -276,7 +276,6 @@ func (w *World) planGlobalDrop(p *Player, m *Mob) []plannedDrop {
 		planned[0].globalDrop = reservation
 		return planned
 	}
-	reservation.owner.party = p.Party
 	return []plannedDrop{{player: p, inventoryPos: -1, item: item, x: m.X, y: m.Y,
 		instanceID: strings.TrimSpace(m.InstanceID), source: "global-drop", sourceSlot: -1,
 		globalDrop: reservation}}

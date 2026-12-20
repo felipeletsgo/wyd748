@@ -10,7 +10,282 @@ import (
 	"time"
 
 	"wydgo/internal/model"
+	"wydgo/internal/wire"
 )
+
+func TestPublicThornWallStaysThroughCriticalRoomAdmission(t *testing.T) {
+	for _, outcome := range []string{"commit", "rejection"} {
+		t.Run(outcome, func(t *testing.T) {
+			w, owner, _, observer, _, backend, queue, rule, release := criticalInstanceEntryFixture(t, "water", outcome)
+			w.npcRoles.ThornWall = w.npcs[0].Name
+			x, y := owner.X+3, owner.Y
+			skill := model.SkillDef{Index: 98, Range: 6}
+			wall := w.prepareThornWall(owner, skillCastRequest{TargetX: x, TargetY: y}, skill)
+			if wall == nil {
+				t.Fatal("fixture could not create the public wall")
+			}
+			w.publishThornWall(owner, wall, skill, 40, 1)
+			if !observer.hasVisible(wall.ID) || !w.thornWallAt(x, y, "") {
+				t.Fatal("public observer did not receive the wall before entry")
+			}
+			deadline := wall.ExpiresAt
+			drainPlayerPackets(observer)
+
+			w.onUseItem(owner.Session, useItemPacket(0, 0))
+			awaitCriticalWrite(t, backend.entered)
+			w.tickSummonCombat(w.now())
+			if w.playerRuntimeInstanceID(owner.ID) != "" || !w.thornWallAt(x, y, "") || !observer.hasVisible(wall.ID) {
+				t.Fatal("pending entry changed wall visibility or membership")
+			}
+			release()
+			awaitReadyCriticalResults(t, queue, 1)
+			w.processCriticalCompletions(1)
+			w.tickSummonCombat(w.now())
+			room := w.playerRuntimeInstanceID(owner.ID)
+			if outcome == "commit" {
+				if room != rule.Instance.ID || owner.hasVisible(wall.ID) || w.thornWallAt(x, y, room) {
+					t.Fatal("the private room received the public wall after entry")
+				}
+			} else if room != "" || !owner.hasVisible(wall.ID) {
+				t.Fatal("rejected entry changed the owner's wall visibility or membership")
+			}
+			if w.mobsByID[wall.ID] != wall || wall.ExpiresAt != deadline || !w.thornWallAt(x, y, "") || !observer.hasVisible(wall.ID) {
+				t.Fatal("entry changed the public wall identity, expiry, collision or visibility")
+			}
+			for _, packet := range readPvPTestPackets(t, observer) {
+				if header := wire.ParseHeader(packet); header.Type == wire.OpRemoveMob && header.ID == wall.ID {
+					t.Fatal("public observer received an early wall removal")
+				}
+			}
+			w.tickSephiraObjects(deadline)
+			if !wall.Dead || w.mobsByID[wall.ID] != nil || w.thornWallAt(x, y, "") || observer.hasVisible(wall.ID) {
+				t.Fatal("expiry did not clear the public wall")
+			}
+			assertCriticalPickupPacket(t, observer, wire.RemoveMob(wall.ID, 0))
+			if observer.Session.QueuedPacketsForTest() != 0 {
+				t.Fatal("wall expiry sent an extra packet")
+			}
+		})
+	}
+}
+
+func TestPrivateThornWallWaitsForWaterRoomExit(t *testing.T) {
+	for _, outcome := range []string{"commit", "rejection"} {
+		t.Run(outcome, func(t *testing.T) {
+			w, owner, member, outsider, _, entry, entryQueue, rule, releaseEntry := criticalInstanceEntryFixture(t, "water", "commit")
+			w.onUseItem(owner.Session, useItemPacket(0, 0))
+			awaitCriticalWrite(t, entry.entered)
+			releaseEntry()
+			awaitReadyCriticalResults(t, entryQueue, 1)
+			w.processCriticalCompletions(1)
+
+			room := w.itemInstances[rule.Instance.ID]
+			if room == nil || w.playerRuntimeInstanceID(owner.ID) != room.RuntimeID ||
+				w.playerRuntimeInstanceID(member.ID) != room.RuntimeID {
+				t.Fatal("ticket did not admit both members")
+			}
+			outsider.X, outsider.Y = owner.X, owner.Y
+			w.updatePlayerSpatial(outsider)
+			w.npcRoles.ThornWall = w.npcs[0].Name
+			x, y := owner.X+3, owner.Y
+			skill := model.SkillDef{Index: 98, Range: 6}
+			wall := w.prepareThornWall(owner, skillCastRequest{TargetX: x, TargetY: y}, skill)
+			if wall == nil {
+				t.Fatal("fixture could not place a wall inside the private room")
+			}
+			w.publishThornWall(owner, wall, skill, 40, 1)
+			for _, player := range []*Player{owner, member, outsider} {
+				drainPlayerPackets(player)
+			}
+			assertRetained := func() {
+				t.Helper()
+				if w.itemInstances[room.RuntimeID] != room || w.mobsByID[wall.ID] != wall ||
+					!w.thornWallAt(x, y, room.RuntimeID) || w.thornWallAt(x, y, "") ||
+					!owner.hasVisible(wall.ID) || !member.hasVisible(wall.ID) || outsider.hasVisible(wall.ID) {
+					t.Fatal("private wall lost collision or visibility before a committed exit")
+				}
+			}
+			assertRetained()
+
+			gate, releaseExit := criticalGate(t)
+			exit := &criticalTestStore{entered: make(chan criticalWrite, 1), release: gate}
+			if outcome == "rejection" {
+				exit.failure = criticalCertifiedRejection(t)
+			}
+			exitQueue := newCriticalTestQueue(t, &criticalInstanceAtomicTestStore{&criticalInstanceTestStore{exit}}, 1, 4)
+			t.Cleanup(releaseExit)
+			w.criticalWrites = newCriticalPersistenceOwner(exitQueue)
+			setInstanceCombatDeadline(room, w.now())
+			w.tickItemInstances(w.now())
+			awaitCriticalWrite(t, exit.entered)
+			assertRetained()
+			releaseExit()
+			awaitReadyCriticalResults(t, exitQueue, 1)
+			assertRetained()
+			w.processCriticalCompletions(1)
+
+			if outcome == "rejection" {
+				assertRetained()
+			} else if w.itemInstances[room.RuntimeID] != nil || w.mobsByID[wall.ID] != nil ||
+				w.thornWallAt(x, y, room.RuntimeID) || !wall.Dead ||
+				w.playerRuntimeInstanceID(owner.ID) != "" || w.playerRuntimeInstanceID(member.ID) != "" {
+				t.Fatal("committed exit retained the private room, its members or wall")
+			}
+			for _, player := range []*Player{owner, member, outsider} {
+				removals := 0
+				for _, packet := range readPvPTestPackets(t, player) {
+					if header := wire.ParseHeader(packet); header.Type == wire.OpRemoveMob && header.ID == wall.ID {
+						removals++
+					}
+				}
+				wantRemovals := 0
+				if outcome == "commit" && player != outsider {
+					wantRemovals = 1
+					if player.hasVisible(wall.ID) {
+						t.Fatalf("player %d retained the retired wall in view", player.ID)
+					}
+				}
+				if removals != wantRemovals {
+					t.Fatalf("player %d received %d wall removals, want %d", player.ID, removals, wantRemovals)
+				}
+			}
+		})
+	}
+}
+
+func TestPrivateThornWallDoesNotSurviveRuntimeReusePostgres(t *testing.T) {
+	db := newIsolatedAccountStore(t)
+	w, owner, member, _, clock := instanceTestWorld()
+	w.store = db
+	w.npcRoles.ThornWall = w.npcs[0].Name
+	for slot := range 2 {
+		ticket, err := materializeItem(model.Item{Index: 100})
+		if err != nil {
+			t.Fatal(err)
+		}
+		owner.Char.Inv[slot] = ticket
+	}
+	for _, participant := range []*Player{owner, member} {
+		participant.Account.PasswordHash = "room-reuse-test-only"
+		if err := db.CreateAccount(participant.Account); err != nil {
+			t.Fatal(err)
+		}
+	}
+	claimCriticalTestPlayers(t, w, owner, member)
+	queue := newCriticalTestQueue(t, db, 1, 4)
+	w.criticalWrites = newCriticalPersistenceOwner(queue)
+	settle := func(operation string) {
+		t.Helper()
+		result := awaitCriticalResult(t, queue)
+		if result.err != nil {
+			t.Fatalf("%s: %v", operation, result.err)
+		}
+		w.applyCriticalCompletion(result)
+		if w.shutdownErr != nil {
+			t.Fatalf("%s acknowledgement: %v", operation, w.shutdownErr)
+		}
+	}
+
+	w.onUseItem(owner.Session, useItemPacket(0, 0))
+	settle("first admission")
+	room := w.itemInstanceForPlayer(owner.ID)
+	if room == nil || len(room.MobIDs) != 1 {
+		t.Fatal("first room did not enter combat")
+	}
+	x, y := owner.X+3, owner.Y
+	req := skillCastRequest{TargetX: x, TargetY: y}
+	skill := model.SkillDef{Index: 98, Range: 6}
+	wall := w.prepareThornWall(owner, req, skill)
+	if wall == nil {
+		t.Fatal("fixture could not place the first wall")
+	}
+	w.publishThornWall(owner, wall, skill, 40, 1)
+
+	for id := range room.MobIDs {
+		mob := w.mobsByID[id]
+		w.killMobState(owner, mob, mob.HP, mob.HP)
+	}
+	settle("room clear")
+	if room.ExitAt.IsZero() {
+		w.tickItemInstances(clock.Now())
+		settle("room reward")
+	}
+	if room.ExitAt.IsZero() || !room.ExitAt.Before(wall.ExpiresAt) || !member.hasVisible(wall.ID) {
+		t.Fatal("room clear did not leave a live wall through exit grace")
+	}
+	clock.Advance(room.ExitAt.Sub(clock.Now()))
+	w.tickItemInstances(clock.Now())
+	settle("rewarded room exit")
+	stored, err := db.LoadInstanceState()
+	if err != nil || stored == nil || len(stored.Instances) != 0 {
+		t.Fatalf("closed room retained a durable row: state=%+v err=%v", stored, err)
+	}
+	drainPlayerPackets(member)
+
+	w.onUseItem(owner.Session, useItemPacket(1, 0))
+	settle("reused room admission")
+	next := w.itemInstanceForPlayer(owner.ID)
+	if next == nil || next == room || next.RuntimeID != room.RuntimeID || w.itemInstanceForPlayer(member.ID) != next {
+		t.Fatal("second ticket did not reuse the closed runtime for a new party run")
+	}
+	if w.mobsByID[wall.ID] != nil || w.sephiraObjects[wall.ID] != nil ||
+		w.thornWallAt(x, y, next.RuntimeID) || member.hasVisible(wall.ID) {
+		t.Fatal("previous wall leaked into the new run")
+	}
+	for _, packet := range readPvPTestPackets(t, member) {
+		if wire.ParseHeader(packet).Type == wire.OpCreateMob && binary.LittleEndian.Uint16(packet[16:18]) == wall.ID {
+			t.Fatal("observer received the previous wall during re-entry")
+		}
+	}
+	stored, err = db.LoadInstanceState()
+	if err != nil || stored == nil || len(stored.Instances) != 1 || stored.Instances[0].RuntimeID != next.RuntimeID ||
+		stored.Instances[0].RewardGranted || !stored.Instances[0].ClearedAt.IsZero() {
+		t.Fatalf("reused row carried the old clear or reward: state=%+v err=%v", stored, err)
+	}
+	replacement := w.prepareThornWall(owner, req, skill)
+	if replacement == nil || !replacement.ExpiresAt.After(wall.ExpiresAt) {
+		t.Fatal("old wall reservation prevented a fresh cast in the reused room")
+	}
+	w.publishThornWall(owner, replacement, skill, 40, 1)
+	w.tickSephiraObjects(wall.ExpiresAt)
+	if !member.hasVisible(replacement.ID) || !w.thornWallAt(x, y, next.RuntimeID) {
+		t.Fatal("the previous wall deadline affected the new cast")
+	}
+}
+
+func TestInstanceEntryRetainsOutgoingInvitationUntilSettlement(t *testing.T) {
+	for _, outcome := range []string{"commit", "rejection", "unknown"} {
+		t.Run(outcome, func(t *testing.T) {
+			w, leader, _, peer, _, backend, q, _, release := criticalInstanceEntryFixture(t, "water", outcome)
+			invite := &TradeState{OpponentID: peer.ID, id: 710, ExpiresAt: w.now().Add(time.Minute),
+				invitation: tradeInviteRecipient{session: peer.Session, character: peer.Char, characterUID: peer.Char.UID}}
+			leader.Trade, peer.Trade, peer.incomingTrade = invite, nil, invite
+			w.onUseItem(leader.Session, useItemPacket(0, 0))
+			if len(q.pending) != 1 {
+				t.Fatal("outgoing invitation blocked entry")
+			}
+			write := awaitCriticalWrite(t, backend.entered)
+			if len(write.accounts) != 2 || w.criticalPlayerReserved(peer) || leader.Trade != invite || peer.incomingTrade != invite {
+				t.Fatal("unexpected invitee reservation or premature cancellation")
+			}
+			release()
+			awaitReadyCriticalResults(t, q, 1)
+			w.processCriticalCompletions(1)
+			if outcome == "commit" {
+				if leader.Trade != nil || peer.incomingTrade != nil || leader.Char.Inv[0].Index != 0 {
+					t.Fatal("committed ticket did not close the invitation")
+				}
+			} else if leader.Trade != invite || peer.incomingTrade != invite || leader.Char.Inv[0].Index == 0 {
+				t.Fatal("unconfirmed ticket changed the invitation or inventory")
+			}
+			for peer.Session.QueuedPacketsForTest() > 0 {
+				if wire.ParseHeader(nextPacket(t, peer)).Type == wire.OpCloseTrade {
+					t.Fatal("invitee received an unrelated trade close")
+				}
+			}
+		})
+	}
+}
 
 func TestExpiredCriticalInstanceEntryChecksEachDeadline(t *testing.T) {
 	now := time.Unix(500, 0)
@@ -102,6 +377,7 @@ func TestCriticalInstanceEntryDetachedBatchAndSettlement(t *testing.T) {
 				membership := cloneCriticalInstanceMembership(w)
 				oldMobs := maps.Clone(w.mobsByID)
 				trade, peerTrade := leader.Trade, peer.Trade
+				party := leader.Party
 				w.onUseItem(leader.Session, useItemPacket(0, 0))
 				proposal := awaitCriticalWrite(t, base.entered)
 				if len(proposal.accounts) != 3 || proposal.instances == nil || proposal.character != nil ||
@@ -123,15 +399,19 @@ func TestCriticalInstanceEntryDetachedBatchAndSettlement(t *testing.T) {
 					remove := make([]byte, 16)
 					binary.LittleEndian.PutUint32(remove[12:16], uint32(member.ID))
 					w.onPartyRemove(leader.Session, remove)
+					assertCriticalPickupPacket(t, leader, wire.MessagePanel(w.msgFor(leader, "_WG_Party_Busy")))
 					w.cancelTrade(peer, "competing cancellation")
 					for _, p := range people {
-						if !reflect.DeepEqual(accountStateSnapshot(p.Account), before[p]) || !w.criticalPlayerReserved(p) ||
-							p.Session.QueuedPacketsForTest() != 0 {
-							t.Fatalf("%s changed or published a retained participant", phase)
+						if !reflect.DeepEqual(accountStateSnapshot(p.Account), before[p]) || !w.criticalPlayerReserved(p) {
+							t.Fatalf("%s changed or released retained participant %d", phase, p.ID)
+						}
+						if p.Session.QueuedPacketsForTest() != 0 {
+							t.Fatalf("%s published opcode %#x to retained participant %d", phase, wire.ParseHeader(nextPacket(t, p)).Type, p.ID)
 						}
 					}
 					if !reflect.DeepEqual(w.itemInstances, membership.itemInstances) ||
 						!maps.Equal(w.playerInstance, membership.playerInstance) || !maps.Equal(w.mobsByID, oldMobs) ||
+						leader.Party != party || member.Party != party || party.indexOf(member) < 0 ||
 						leader.Trade != trade || peer.Trade != peerTrade || len(base.entered) != 0 {
 						t.Fatalf("%s changed membership, monsters or trade", phase)
 					}
@@ -154,9 +434,27 @@ func TestCriticalInstanceEntryDetachedBatchAndSettlement(t *testing.T) {
 					}
 					inst := w.itemInstances[rule.Instance.ID]
 					if inst == nil || !itemInstanceHasMember(inst, leader.ID) || !itemInstanceHasMember(inst, member.ID) ||
-						itemInstanceHasMember(inst, peer.ID) || leader.X == before[leader].Chars[0].X ||
-						!reflect.DeepEqual(w.instanceStateSnapshot(), proposal.instances) {
-						t.Fatal("entry did not install its complete detached membership")
+						itemInstanceHasMember(inst, peer.ID) || leader.X == before[leader].Chars[0].X {
+						t.Fatal("entry did not install its detached membership")
+					}
+					want := *proposal.instances
+					if kind == "water" {
+						if len(want.Instances) != 1 || !want.Instances[0].PrivateClock.StartedAt.IsZero() {
+							t.Fatal("durable Water entry must stage an unstarted clock")
+						}
+						row := want.Instances[0]
+						row.PrivateClock.StartedAt = w.now()
+						row.CombatDeadline = w.now().Add(time.Duration(row.PrivateClock.Seconds) * time.Second)
+						if row.PrivateClock.HardSeconds > 0 {
+							row.HardDeadline = w.now().Add(time.Duration(row.PrivateClock.HardSeconds) * time.Second)
+						}
+						if !row.HardDeadline.IsZero() && row.HardDeadline.Before(row.CombatDeadline) {
+							row.CombatDeadline = row.HardDeadline
+						}
+						want.Instances = []model.InstanceRuntimeState{row}
+					}
+					if !reflect.DeepEqual(w.instanceStateSnapshot(), &want) {
+						t.Fatalf("installed runtime differs from the durable proposal after acknowledgement: got %+v want %+v", w.instanceStateSnapshot().Instances, want.Instances)
 					}
 					if kind == "big-cube" {
 						if inst.State != "big_cube_waiting" || !inst.QuizDeadline.IsZero() || len(inst.MobIDs) != 0 {

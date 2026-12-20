@@ -1,4 +1,9 @@
 #include "pch.h"
+#include "../../application/ActionMessage.h"
+#include "../../application/CelestialPrompt.h"
+#include "../../application/PortalRoutes.h"
+#include "../../application/TravelSelection.h"
+#include "../../core/ClientLanguage.h"
 #include "FieldHelpControls.h"
 #include "../../wire/FieldNoticeContract.h"
 #include "WeatherPacket.h"
@@ -388,7 +393,6 @@ TMFieldScene::TMFieldScene()
 	m_pChatWhisper_C = 0;
 	m_pChatGuild_C = 0;
 	m_pMiniPanel = 0;
-	m_nIsMP = 0;
 	m_bShowExp = 0;
 
 	strcpy(m_cChatType, "");
@@ -443,6 +447,7 @@ TMFieldScene::~TMFieldScene()
 int TMFieldScene::InitializeScene()
 {
 	m_kefraPortal.Reset();
+	m_merchantPricePolicies.Clear();
 	// A quit countdown belongs to the field scene that started it. A stamp
 	// left by a lost connection would close this scene or block its input.
 	g_dwStartQuitGameTime = 0;
@@ -465,8 +470,16 @@ void TMFieldScene::CancelFieldConfirmation()
 	if (!m_pMessageBox)
 		return;
 	const auto message = m_pMessageBox->m_dwMessage;
-	if (message == 84)
-		m_pendingBargain.Cancel();
+	if (message == 601 && m_tradePhase == 1)
+        SendTradeDecision(4, MSG_Trade{});
+    if (message == MSG_PlayerChallenge_Opcode) memset(m_challengePrompt, 0, sizeof(m_challengePrompt));
+    if (message == 0xE7B)
+        m_recruitTarget = 0;
+    if (message == 0x7F51) DecideStone(false);
+    if (message == 0xE76)
+        memset(m_kibitaDecision, 0, sizeof(m_kibitaDecision));
+    if (message == 84)
+        m_pendingBargain.Cancel();
 	if (message == 38 || message == 883)
 		m_pendingItemConfirmation.Cancel();
 	if (message == 740 || message == 890)
@@ -708,8 +721,7 @@ int TMFieldScene::OnControlEvent(unsigned int idwControlID, unsigned int idwEven
 		// Keep the prompt and its text on rejection instead of consuming the modal.
 		if (m_nCoinMsgType == 6)
 		{
-			if (SendCapsuleItem())
-				SetInVisibleInputCoin();
+			SendCapsuleItem();
 			return 1;
 		}
 
@@ -717,6 +729,10 @@ int TMFieldScene::OnControlEvent(unsigned int idwControlID, unsigned int idwEven
 
 		int inputTextLen = strlen(inputText);
 
+		if (!g_pObjectManager)
+			return 1;
+		const auto carried = g_pObjectManager->m_stMobData.Coin;
+		const auto cargo = g_pObjectManager->m_nCargoCoin;
 		const auto allSource = coin_input::AllAmountSource(m_nCoinMsgType);
 		if (allSource == coin_input::AllSource::None || strcmp(inputText, "all"))
 		{
@@ -725,7 +741,7 @@ int TMFieldScene::OnControlEvent(unsigned int idwControlID, unsigned int idwEven
 			long long nInputValue = _atoi64(pInputText->GetText());
 
 			switch (coin_input::Validate(m_nCoinMsgType, strlen(pInputText->GetText()), bFind,
-				nInputValue, [] { return g_pObjectManager->m_stMobData.Coin; }))
+				nInputValue, carried, cargo))
 			{
 			case coin_input::Rejection::Empty:
 			{
@@ -745,7 +761,7 @@ int TMFieldScene::OnControlEvent(unsigned int idwControlID, unsigned int idwEven
 			}
 			case coin_input::Rejection::InvalidName:
 			{
-				m_pMessagePanel->SetMessage(g_pMessageStringTable[409], 1000);
+				m_pMessagePanel->SetMessage(action_message::Text(g_pMessageStringTable, action_message::Key::InvalidSplit), 1000);
 				m_pMessagePanel->SetVisible(1, 1);
 				m_pControlContainer->SetFocusedControl(pInputText);
 				return 1;
@@ -815,6 +831,11 @@ int TMFieldScene::OnControlEvent(unsigned int idwControlID, unsigned int idwEven
 					!g_pObjectManager || !g_pObjectManager->m_stTrade.OpponentID)
 					break;
 
+				const auto& offer = g_pObjectManager->m_stTrade;
+				if (!m_tradeSession || m_tradePhase != 2 || offer.OpponentID != m_tradePeer ||
+					offer.MyCheck || pMyCheckButton->m_bSelected || offer.TradeMoney == nInputValue)
+					break;
+
 				pMyCheckButton->m_bSelected = 0;
 				pOpCheckButton->m_bSelected = 0;
 
@@ -826,7 +847,7 @@ int TMFieldScene::OnControlEvent(unsigned int idwControlID, unsigned int idwEven
 				g_pObjectManager->m_stTrade.Header.Type = MSG_Trade_Opcode;
 
 				WYD748_LogTradeSend("gold", g_pObjectManager->m_stTrade);
-				SendOneMessage((char*)&g_pObjectManager->m_stTrade, sizeof(g_pObjectManager->m_stTrade));
+				SendTradeDecision(3, g_pObjectManager->m_stTrade);
 
 				auto pMyGold = static_cast<SText*>(m_pControlContainer->FindControl(619u));
 
@@ -1033,7 +1054,7 @@ int TMFieldScene::OnControlEvent(unsigned int idwControlID, unsigned int idwEven
 				{
 					if (m_pMessagePanel)
 					{
-						m_pMessagePanel->SetMessage(g_pMessageStringTable[409], 1000);
+						m_pMessagePanel->SetMessage(action_message::Text(g_pMessageStringTable, action_message::Key::InvalidSplit), 1000);
 						m_pMessagePanel->SetVisible(1, 1);
 					}
 					m_pControlContainer->SetFocusedControl(pInputText);
@@ -1058,19 +1079,9 @@ int TMFieldScene::OnControlEvent(unsigned int idwControlID, unsigned int idwEven
 		}
 		else
 		{
-			char szText[11]{};
-			if (allSource == coin_input::AllSource::Carried)
-			{
-				sprintf_s(szText, "%d", g_pObjectManager->m_stMobData.Coin);
-
-				pInputText->SetText(szText);
-			}
-			else if (allSource == coin_input::AllSource::Cargo)
-			{
-				sprintf_s(szText, "%d", g_pObjectManager->m_nCargoCoin);
-
-				pInputText->SetText(szText);
-			}
+			char szText[24]{};
+			sprintf_s(szText, "%lld", coin_input::AmountLimit(m_nCoinMsgType, carried, cargo));
+			pInputText->SetText(szText);
 		}
 
 		return 1;
@@ -1435,13 +1446,14 @@ int TMFieldScene::OnControlEvent(unsigned int idwControlID, unsigned int idwEven
 			!CopyServerEndpointAt(endpoint, g_pServerList, group, channel))
 			return 1;
 
-		if (row->m_nCurrent < 0)
+		const auto availability = row->m_capacity.Availability();
+		if (availability == ChannelCapacity::State::Unknown)
 		{
 			m_pMessagePanel->SetMessage(ui_text::RowOr(g_UIString, ui_text::kChannelStatusUnavailable,
 				"Channel status is unavailable. Try again."), 4000);
 			m_pMessagePanel->SetVisible(1, 1);
 		}
-		else if (row->m_nCurrent < 700)
+		else if (availability == ChannelCapacity::State::Available)
 		{
 			m_nServerMove = channel;
 			m_dwLastTeleport = dwServerTime;
@@ -1460,16 +1472,16 @@ int TMFieldScene::OnControlEvent(unsigned int idwControlID, unsigned int idwEven
 		return 1;
 	}
 	if (idwControlID == 12545)
-	{
-		if (m_bAirmove_ShowUI == 1)
-			return 1;
-		if (m_stPotalItem.Header.ID)
-			m_stPotalItem.ItemID = idwEvent + 1;
-		else
-			SetVisiblePotal(0, 0);
-		return 1;
-	}
-	if (idwControlID == 641)
+    {
+        const int choice = travel_selection::Current(m_pPotalList, m_bAirmove_ShowUI == 1);
+        const bool valid = choice >= 0 && m_pPotalPanel && m_pPotalPanel->IsVisible() &&
+            (m_bAirmove_ShowUI == 1 || m_stPotalItem.Header.ID);
+        if (m_pControlContainer)
+            if (auto button = static_cast<SButton*>(m_pControlContainer->FindControl(12546)))
+                button->SetEnable(valid);
+        return 1;
+    }
+    if (idwControlID == 641)
 	{
 		int extractedResult{};
 		const ExtractedFlow extractedFlow = OnPgtPartyButton(extractedResult);
@@ -1500,14 +1512,15 @@ int TMFieldScene::OnControlEvent(unsigned int idwControlID, unsigned int idwEven
 		m_pBtnPGTGuildWar->SetVisible(0);
 		m_pBtnPGTGuildAlly->SetVisible(0);
 		m_pBtnPGTGuildInvite->SetVisible(0);
-		m_pBtnPGTGICommon->SetVisible(1);
-		if (m_pMyHuman->m_sGuildLevel == 9 && (m_pPGTOver->m_sGuildLevel < 3 || m_pPGTOver->m_sGuildLevel > 8) &&
-			m_pMyHuman->m_usGuild == m_pPGTOver->m_usGuild)
-		{
-			m_pBtnPGTGIChief1->SetVisible(1);
-			m_pBtnPGTGIChief2->SetVisible(1);
-			m_pBtnPGTGIChief3->SetVisible(1);
-		}
+		const int rank = m_pMyHuman->m_sGuildLevel;
+        const bool canRecruit = m_pMyHuman->m_usGuild && rank >= 3 && rank <= 9 &&
+            m_pPGTOver != m_pMyHuman && !m_pPGTOver->m_usGuild;
+        m_pBtnPGTGICommon->SetVisible(canRecruit);
+		const bool canPromote = guild_prompt::CanPromote(m_pMyHuman->m_usGuild, rank,
+			m_pPGTOver->m_usGuild, m_pPGTOver->m_sGuildLevel);
+		m_pBtnPGTGIChief1->SetVisible(canPromote);
+		m_pBtnPGTGIChief2->SetVisible(0);
+		m_pBtnPGTGIChief3->SetVisible(0);
 		return 0;
 	}
 	if (idwControlID == 912)
@@ -1517,7 +1530,7 @@ int TMFieldScene::OnControlEvent(unsigned int idwControlID, unsigned int idwEven
 		if (extractedFlow == ExtractedFlow::Return)
 			return extractedResult;
 	}
-	if (idwControlID >= 913 && idwControlID <= 915)
+	if (idwControlID == TMB_PGT_GICHIEF1)
 	{
 		int extractedResult{};
 		const ExtractedFlow extractedFlow = OnPgtGuildChiefButton(extractedResult);
@@ -1882,10 +1895,9 @@ ExtractedFlow TMFieldScene::OnCompatFieldControl(unsigned int& dwServerTime, uns
 		SetVisibleAutoTrade(0, 0);
 		{ extractedResult = 1; return ExtractedFlow::Return; }
 	case 1913: // native skill close button
+		CloseSkillMaster();
 		if (m_pSkillPanel)
 			m_pSkillPanel->SetVisible(0);
-		if (m_pSkillMPanel)
-			m_pSkillMPanel->SetVisible(0);
 		if (m_pDescPanel)
 			m_pDescPanel->SetVisible(0);
 		// Skill and mastery are one native 7.48 window and share button 295.
@@ -1935,15 +1947,20 @@ ExtractedFlow TMFieldScene::OnCompatFieldControl(unsigned int& dwServerTime, uns
 		SetVisibleSkill();
 		{ extractedResult = 0; return ExtractedFlow::Return; }
 	case B_AUTOTRADEBTN:
-		// FUN_004662c5 routes native button 313 directly to the title prompt
-		// while AutoTrade is closed and to the native close path while visible.
-		if (!m_pMyHuman || !m_pMyHuman->IsInTown())
-			{ extractedResult = 1; return ExtractedFlow::Return; }
 		if (m_pAutoTrade && m_pAutoTrade->IsVisible())
-			SetVisibleAutoTrade(0, 0);
-		else
-			VisibleInputTradeName();
-		{ extractedResult = 1; return ExtractedFlow::Return; }
+            SetVisibleAutoTrade(0, 0);
+        else if (m_ownedShop && m_ownerSerial && m_pMessageBox && !m_pMessageBox->IsVisible())
+        {
+            const bool pt = client_language::Session() == client_language::Language::Portuguese;
+            char prompt[64]{};
+            strcpy_s(prompt, pt ? "Encerrar as vendas da sua loja?" : "Stop selling in your shop?");
+            m_stopSerial = m_ownerSerial;
+            m_pMessageBox->SetMessage(prompt, 0xE79, nullptr);
+            m_pMessageBox->SetVisible(1);
+        }
+        else if (!m_ownedShop && m_pMyHuman && m_pMyHuman->IsInTown())
+            VisibleInputTradeName();
+        { extractedResult = 1; return ExtractedFlow::Return; }
 	case 65799: // party
 		SetVisibleParty();
 		{ extractedResult = 0; return ExtractedFlow::Return; }
@@ -2469,9 +2486,13 @@ ExtractedFlow TMFieldScene::OnMoneyButton(int& extractedResult)
 	}
 	else if (m_pTradePanel && m_pTradePanel->IsVisible() == 1)
 	{
-		if (g_pObjectManager->m_stTrade.TradeMoney > 0)
+		if (!g_pObjectManager || m_tradePhase != 2 || !m_tradeSession ||
+			g_pObjectManager->m_stTrade.OpponentID != m_tradePeer || g_pObjectManager->m_stTrade.MyCheck)
 			{ extractedResult = 1; return ExtractedFlow::Return; }
 
+		char amount[24]{};
+		sprintf_s(amount, "%d", g_pObjectManager->m_stTrade.TradeMoney);
+		static_cast<SEditableText*>(pEdit)->SetText(amount);
 		m_nCoinMsgType = 1;
 		pText->SetText(g_pMessageStringTable[137], 0);
 		m_pControlContainer->SetFocusedControl(pEdit);
@@ -2594,19 +2615,14 @@ ExtractedFlow TMFieldScene::OnPgtTradeButton(int& extractedResult)
 	}
 
 	auto pTradePanel = m_pTradePanel;
-	if (!g_pObjectManager->m_stTrade.OpponentID || pTradePanel->IsVisible() != 1)
+	if (!m_tradeSession && !pTradePanel->IsVisible())
 	{
-		// Invitation packets carry no offer. Clear the reusable buffer before the
-		// server parses CarryPos/Item, otherwise stale trade bytes abort the invite.
-		// The interaction menu stores its target in m_pPGTOver.  m_dwOpID is
-		// only the legacy message-box target and may be zero on this path.
-		WYD748_ResetTradeOffer(
-			g_pObjectManager->m_stTrade,
-			static_cast<unsigned short>(tradeTargetID));
-		g_pObjectManager->m_stTrade.Header.Type = MSG_Trade_Opcode;
-		g_pObjectManager->m_stTrade.Header.ID = m_pMyHuman->m_dwID;
-		WYD748_LogTradeSend("invite", g_pObjectManager->m_stTrade);
-		SendOneMessage((char*)&g_pObjectManager->m_stTrade, sizeof(MSG_Trade));
+		MSG_Trade invite{};
+		WYD748_ResetTradeOffer(invite, static_cast<unsigned short>(tradeTargetID));
+		invite.Header.Type = MSG_Trade_Opcode;
+		invite.Header.ID = m_pMyHuman->m_dwID;
+		WYD748_LogTradeSend("invite", invite);
+		SendTradeDecision(1, invite);
 
 		m_pPGTOver = nullptr;
 		m_dwOpID = 0;
@@ -2666,28 +2682,66 @@ ExtractedFlow TMFieldScene::OnPgtGuildCommonButton(int& extractedResult)
 		{ extractedResult = 0; return ExtractedFlow::Return; }
 	if (m_pPGTOver->m_usGuild)
 	{
-		m_pMessagePanel->SetMessage(g_pMessageStringTable[364], 2000);
+		m_pMessagePanel->SetMessage(action_message::Text(g_pMessageStringTable, action_message::Key::AlreadyGuilded), 2000);
 		m_pMessagePanel->SetVisible(1, 1);
 		{ extractedResult = 0; return ExtractedFlow::Return; }
 	}
 
-	if (g_pObjectManager->m_stMobData.Coin >= 1000000)
-	{
-		MSG_STANDARDPARM2 stParm2{};
-		stParm2.Header.Type = MSG_InviteGuild_Opcode;
-		stParm2.Header.ID = m_pMyHuman->m_dwID;
-		stParm2.Parm1 = m_pPGTOver->m_dwID;
+	if (!m_pMessageBox || m_pMessageBox->IsVisible() || m_pPGTOver == m_pMyHuman ||
+        !m_pMyHuman->m_usGuild || m_pMyHuman->m_sGuildLevel < 3 || m_pMyHuman->m_sGuildLevel > 9)
+        { extractedResult = 0; return ExtractedFlow::Return; }
+    m_recruitTarget = static_cast<unsigned short>(m_pPGTOver->m_dwID);
+    strncpy_s(m_recruitName, m_pPGTOver->m_szName, _TRUNCATE);
+    if (!++m_recruitRequest) ++m_recruitRequest;
+    m_recruitFee = 0;
+    unsigned char request[24]{};
+    MSG_STANDARD header{};
+    header.Type = 0xE7B;
+    header.ID = m_pMyHuman->m_dwID;
+    memcpy(request, &header, sizeof(header));
+    request[12] = 1;
+    memcpy(request + 14, &m_recruitTarget, 2);
+    memcpy(request + 16, &m_recruitRequest, 4);
+    SendOneMessage(reinterpret_cast<char*>(request), sizeof(request));
+    extractedResult = 0;
+    return ExtractedFlow::Return;
+}
 
-		SendPacket({reinterpret_cast<MSG_STANDARD*>(&stParm2)->Type, reinterpret_cast<char*>(&stParm2), sizeof(stParm2)});
-		m_pPGTPanel->SetVisible(0);
-		m_pPGTOver = 0;
-		{ extractedResult = 0; return ExtractedFlow::Return; }
-	}
-
-	m_pMessagePanel->SetMessage(g_pMessageStringTable[155], 2000);
-	m_pMessagePanel->SetVisible(1, 1);
-	{ extractedResult = 0; return ExtractedFlow::Return; }
-
+int TMFieldScene::ReceiveRecruitFee(MSG_STANDARD* packet)
+{
+    if (!packet || packet->Size != 24 || !m_recruitTarget || m_recruitFee ||
+        !m_pMessageBox || m_pMessageBox->IsVisible() || !g_pObjectManager ||
+        !m_pPGTPanel || !m_pPGTPanel->IsVisible() || !m_pPGTOver)
+        return 1;
+    const auto bytes = reinterpret_cast<const unsigned char*>(packet);
+    unsigned short target{};
+    unsigned int request{}, fee{};
+    memcpy(&target, bytes + 14, 2);
+    memcpy(&request, bytes + 16, 4);
+    memcpy(&fee, bytes + 20, 4);
+    if (bytes[12] != 1 || bytes[13] || target != m_recruitTarget || request != m_recruitRequest ||
+        !fee || fee > 2000000000u || m_pPGTOver->m_dwID != target ||
+        strcmp(m_pPGTOver->m_szName, m_recruitName) || m_pPGTOver->m_usGuild)
+        return 1;
+    m_recruitFee = fee;
+    const bool pt = client_language::Session() == client_language::Language::Portuguese;
+    char prompt[80]{}, price[64]{};
+    sprintf_s(prompt, pt ? "Recrutar %s?" : "Recruit %s?", m_recruitName);
+    sprintf_s(price, pt ? "Custo: %u de ouro" : "Cost: %u gold", fee);
+    if (g_pObjectManager->m_stMobData.Coin < static_cast<int>(fee))
+    {
+        if (m_pMessagePanel)
+        {
+            m_pMessagePanel->SetMessage(price, 2500);
+            m_pMessagePanel->SetVisible(1, 1);
+        }
+        return 1;
+    }
+    m_pMessageBox->SetMessage(prompt, 0xE7B, price);
+    m_pMessageBox->m_npcTarget = 0;
+    m_pMessageBox->SetVisible(1);
+    m_pPGTPanel->SetVisible(0);
+    return 1;
 }
 
 // Extracted from TMFieldScene::OnControlEvent; behavior is unchanged.
@@ -2713,22 +2767,18 @@ ExtractedFlow TMFieldScene::OnPgtGuildChiefButton(int& extractedResult)
 		}
 		if (m_pPGTOver->m_usGuild != m_pMyHuman->m_usGuild)
 		{
-			m_pMessagePanel->SetMessage(g_pMessageStringTable[365], 2000);
+			m_pMessagePanel->SetMessage(action_message::Text(g_pMessageStringTable, action_message::Key::DifferentGuild), 2000);
 			m_pMessagePanel->SetVisible(1, 1);
 			{ extractedResult = 0; return ExtractedFlow::Return; }
 		}
-		if (m_pPGTOver->m_sGuildLevel >= 3 && m_pPGTOver->m_sGuildLevel <= 8)
+		if (!guild_prompt::CanPromote(m_pMyHuman->m_usGuild, m_pMyHuman->m_sGuildLevel,
+			m_pPGTOver->m_usGuild, m_pPGTOver->m_sGuildLevel))
 		{
 			m_pMessagePanel->SetMessage(g_pMessageStringTable[366], 2000);
 			m_pMessagePanel->SetVisible(1, 1);
 			{ extractedResult = 0; return ExtractedFlow::Return; }
 		}
-		if (g_pObjectManager->m_stMobData.Coin < 50000000)
-		{
-			m_pMessagePanel->SetMessage(g_pMessageStringTable[155], 2000);
-			m_pMessagePanel->SetVisible(1, 1);
-			{ extractedResult = 0; return ExtractedFlow::Return; }
-		}
+
 	}
 
 	VisibleInputGuildName(*m_pPGTOver);
@@ -2958,10 +3008,6 @@ ExtractedFlow TMFieldScene::OnPartyListSelect(int& cktrans, unsigned int& dwServ
 		// Server text is data, never a format, and LeaderName has 16 bytes.
 		strncpy_s(stCNFParty2.LeaderName, pPartyItem->GetText(), _TRUNCATE);
 
-		auto pHuman = (TMHuman*)g_pObjectManager->GetHumanByID(pPartyItem->m_dwCharID);
-		if (pHuman)
-			pHuman->m_bParty = 1;
-
 		SendOneMessage((char*)&stCNFParty2, sizeof(stCNFParty2));
 	}
 	else if (pPartyItem	&& g_pEventTranslator->m_bCtrl == 1	&& pPartyItem->m_bSelectEnable == 1	&& !pPartyList->m_bRButton)
@@ -2979,6 +3025,7 @@ ExtractedFlow TMFieldScene::OnPartyListSelect(int& cktrans, unsigned int& dwServ
 	}
 	else if (pPartyItem && pPartyList->m_bRButton == 1)
 	{
+		if (m_pendingCast.target != pPartyItem->m_dwCharID) m_pendingCast = {};
 		int skillId = g_pObjectManager->m_cShortSkill[g_pObjectManager->m_cSelectShortSkill];
 		if (IsSkillCoolingDown(skillId, dwServerTime))
 			{ extractedResult = 1; return ExtractedFlow::Return; }
@@ -3030,41 +3077,36 @@ ExtractedFlow TMFieldScene::OnPartyListSelect(int& cktrans, unsigned int& dwServ
 				|| skillId == 45
 				|| skillId == 13))
 		{
-			if (skillId != 42)
-			{
-				auto pHuman = (TMHuman*)g_pObjectManager->GetHumanByID(pPartyItem->m_dwCharID);
-
-				if (!pHuman)
-					{ extractedResult = 1; return ExtractedFlow::Return; }
-				if (!pHuman->m_bParty)
-					{ extractedResult = 1; return ExtractedFlow::Return; }
-
-				int x1 = (int)m_pMyHuman->m_vecPosition.x;
-				int y1 = (int)m_pMyHuman->m_vecPosition.y;
-				if (m_stMoveStop.NextX)
+			const auto unavailable = [&] {
+				if (m_pMessagePanel)
 				{
-					x1 = m_stMoveStop.NextX;
-					y1 = m_stMoveStop.NextY;
+					const bool pt = client_language::Session() == client_language::Language::Portuguese;
+					m_pMessagePanel->SetMessage(pt ? "Aliado ausente ou fora de alcance." :
+						"Party member unavailable or out of range.", 1500);
+					m_pMessagePanel->SetVisible(1, 1);
 				}
-
-				int x2 = (int)pHuman->m_vecPosition.x;
-				int y2 = (int)pHuman->m_vecPosition.y;
-				if (x1 <= 0 || y1 <= 0 || x2 <= 0 || y2 <= 0)
-					{ extractedResult = 1; return ExtractedFlow::Return; }
-
-				int distance = BASE_GetDistance(x1, y1, x2, y2);
-				int range = cktrans + g_pSpell[skillId].Range;
-
-				int ty = y2;
-				int tx = x2;
-
+				extractedResult = 1;
+				return ExtractedFlow::Return;
+			};
+			auto* pHuman = g_pObjectManager->GetHumanByID(pPartyItem->m_dwCharID);
+			if (!pHuman || !pHuman->m_bParty || pHuman->m_cDeleted || pHuman->m_dwDelayDel ||
+				pHuman->m_sDelayDel || pHuman->m_cDie || !pHuman->m_stScore.CurHP)
+				return unavailable();
+			const int x1 = m_stMoveStop.NextX ? m_stMoveStop.NextX : (int)m_pMyHuman->m_vecPosition.x;
+			const int y1 = m_stMoveStop.NextX ? m_stMoveStop.NextY : (int)m_pMyHuman->m_vecPosition.y;
+			const int x2 = (int)pHuman->m_vecPosition.x;
+			const int y2 = (int)pHuman->m_vecPosition.y;
+			if (x1 <= 0 || y1 <= 0 || x2 <= 0 || y2 <= 0)
+				return unavailable();
+			const int distance = skill_cast::Distance(x1, y1, x2, y2);
+			const int range = skill_cast::Range(g_pSpell[skillId].Range, false, pHuman->m_dwID, false);
+			int tx = x2, ty = y2;
+			if (skillId != 42)
 				BASE_GetHitPosition(x1, y1, &tx, &ty, (char*)m_HeightMapData, 8);
-				if (distance > range || tx != x2 || ty != y2)
-					{ extractedResult = 1; return ExtractedFlow::Return; }
-
-				if (!(BASE_GetAttr(x1, y1) & 0x40) && (BASE_GetAttr(x2, y2) & 0x40))
-					{ extractedResult = 1; return ExtractedFlow::Return; }
-			}
+			if (distance > range || tx != x2 || ty != y2)
+				return unavailable();
+			if (skillId != 42 && !(BASE_GetAttr(x1, y1) & 0x40) && (BASE_GetAttr(x2, y2) & 0x40))
+				return unavailable();
 
 			MSG_Attack stAttack{};
 			stAttack.Header.Type = MSG_Attack_Multi_Opcode;
@@ -3087,16 +3129,9 @@ ExtractedFlow TMFieldScene::OnPartyListSelect(int& cktrans, unsigned int& dwServ
 				stAttack.PosY = m_stMoveStop.NextY;
 				stAttack.TargetY = stAttack.PosY;
 			}
-			SendPacket({reinterpret_cast<MSG_STANDARD*>(&stAttack)->Type, reinterpret_cast<char*>(&stAttack), sizeof(stAttack)});
-
-			MSG_Attack localAttack = stAttack;
-			localAttack.FlagLocal = 1;
-			if (cktrans)
-				localAttack.DoubleCritical |= 8u;
-
-			OnPacketEvent(MSG_Attack_Multi_Opcode, (char*)&localAttack);
-			m_dwOldAttackTime = dwServerTime;
-			m_dwSkillLastTime[skillId] = dwServerTime;
+			skill_cast::Tag(stAttack);
+			if (QueueClientPacket(reinterpret_cast<char*>(&stAttack), sizeof(stAttack)))
+				CommitManualSkillCast(stAttack, dwServerTime, cktrans, true);
 		}
 	}
 	{ extractedResult = 1; return ExtractedFlow::Return; }
@@ -3107,7 +3142,8 @@ ExtractedFlow TMFieldScene::OnPartyListSelect(int& cktrans, unsigned int& dwServ
 ExtractedFlow TMFieldScene::OnTradeMyCheck(int& extractedResult)
 {
 	if (!m_pTradePanel || !m_pTradePanel->IsVisible() || !m_pMyHuman ||
-		!g_pObjectManager || !g_pObjectManager->m_stTrade.OpponentID ||
+		!g_pObjectManager || !m_tradeSession || m_tradePhase != 2 || !m_tradePeer ||
+		g_pObjectManager->m_stTrade.OpponentID != m_tradePeer ||
 		!g_pApp || !g_pApp->m_pTimerManager)
 		{ extractedResult = 1; return ExtractedFlow::Return; }
 
@@ -3131,7 +3167,7 @@ ExtractedFlow TMFieldScene::OnTradeMyCheck(int& extractedResult)
 		stTrade.Header.ID = m_pMyHuman->m_dwID;
 		stTrade.Header.Type = MSG_Trade_Opcode;
 		WYD748_LogTradeSend("confirm", stTrade);
-		SendPacket({reinterpret_cast<MSG_STANDARD*>(&stTrade)->Type, reinterpret_cast<char*>(&stTrade), sizeof(stTrade)});
+		SendTradeDecision(3, stTrade);
 
 		m_dwLastCheckTime = now;
 		{ extractedResult = 0; return ExtractedFlow::Return; }
@@ -3142,7 +3178,6 @@ ExtractedFlow TMFieldScene::OnTradeMyCheck(int& extractedResult)
 		m_pMessagePanel->SetMessage(g_pMessageStringTable[41], 2000);
 		m_pMessagePanel->SetVisible(1, 1);
 	}
-	m_dwLastCheckTime = now;
 	{ extractedResult = 1; return ExtractedFlow::Return; }
 
 }
@@ -3150,34 +3185,20 @@ ExtractedFlow TMFieldScene::OnTradeMyCheck(int& extractedResult)
 // Extracted from TMFieldScene::OnControlEvent; behavior is unchanged.
 ExtractedFlow TMFieldScene::OnAutoTradeRun(int& extractedResult)
 {
-	if (!field_interaction::HasAutoTradeOffers(m_stAutoTrade.Item))
+	if (!m_pMyHuman || m_ownedShop || m_browseSerial || m_stAutoTrade.TargetID != m_pMyHuman->m_dwID)
+        { extractedResult = 1; return ExtractedFlow::Return; }
+    if (!field_interaction::HasAutoTradeOffers(m_stAutoTrade.Item))
 	{
 		m_pMessagePanel->SetMessage(g_pMessageStringTable[145], 2000);
 		m_pMessagePanel->SetVisible(1, 1);
 		{ extractedResult = 1; return ExtractedFlow::Return; }
 	}
 
-	auto pButtonRun = (SButton*)m_pControlContainer->FindControl(667u);
-	m_stAutoTrade.Header.Type = 919;
-	m_stAutoTrade.TargetID = m_pMyHuman->m_dwID;
-	SendOneMessage((char*)&m_stAutoTrade, sizeof(m_stAutoTrade));
-
-	auto pButtonCancel = (SButton*)m_pControlContainer->FindControl(668u);
-	if (pButtonRun)
-		pButtonRun->SetVisible(0);
-	if (pButtonCancel)
-		pButtonCancel->SetVisible(1);
-
-	auto pAutoTrade =  m_pAutoTrade;
-	if (pAutoTrade && pAutoTrade->IsVisible() == 1)
-	{
-		if (m_pCargoPanel)
-			m_pCargoPanel->SetVisible(0);
-
-		pAutoTrade->SetRealPos((float)g_pDevice->m_dwScreenWidth - pAutoTrade->m_nWidth, 0.0f);
-	}
-
-	{ extractedResult = 1; return ExtractedFlow::Return; }
+	m_stAutoTrade.Header.Type = MSG_AutoTrade_Opcode;
+    m_stAutoTrade.Header.ID = m_pMyHuman->m_dwID;
+    SendOneMessage(reinterpret_cast<char*>(&m_stAutoTrade), sizeof(m_stAutoTrade));
+    SetVisibleAutoTrade(0, 0);
+    { extractedResult = 1; return ExtractedFlow::Return; }
 
 }
 
@@ -3192,20 +3213,17 @@ ExtractedFlow TMFieldScene::OnPortalButton(int& extractedResult)
 		extractedResult = 1;
 		return ExtractedFlow::Return;
 	}
-	if (m_bAirmove_ShowUI == 1)
-	{
-		if (AirMove_Start(m_pPotalList->GetSelectedIndex()))
-			AirMove_ShowUI(0);
-		{ extractedResult = 1; return ExtractedFlow::Return; }
-	}
-
-	if (!m_stPotalItem.ItemID)
-	{
-		if (m_pPotalList->GetSelectedIndex() < 0)
-			{ extractedResult = 1; return ExtractedFlow::Return; }
-		m_stPotalItem.ItemID = m_pPotalList->GetSelectedIndex() + 1;
-	}
-	if (m_stPotalItem.Header.ID)
+	const int choice = travel_selection::Current(m_pPotalList, m_bAirmove_ShowUI == 1);
+    if (choice < 0)
+        { extractedResult = 1; return ExtractedFlow::Return; }
+    if (m_bAirmove_ShowUI == 1)
+    {
+        if (AirMove_Start(choice))
+            AirMove_ShowUI(0);
+        { extractedResult = 1; return ExtractedFlow::Return; }
+    }
+    m_stPotalItem.ItemID = choice + 1;
+    if (m_stPotalItem.Header.ID)
 	{
 		// Portal consumables are Carry slots.  Use the native 9x7 transform
 		// in compatibility mode so consuming a ticket removes the same item.
@@ -3390,6 +3408,11 @@ int TMFieldScene::OnMouseEvent(unsigned int dwFlags, unsigned int wParam, int nX
 	return OnMouseEventCompat(dwFlags, wParam, nX, nY);
 }
 
+unsigned long long TMFieldScene::CastConnection() const
+{
+    return g_pSocketManager ? g_pSocketManager->ConnectionGeneration() : 0;
+}
+
 int TMFieldScene::OnPacketEvent(unsigned int dwCode, char* buf)
 {
 	if (g_pCurrentScene != this)
@@ -3469,6 +3492,31 @@ int TMFieldScene::OnPacketEvent(unsigned int dwCode, char* buf)
 		return OnPacketWeather(reinterpret_cast<MSG_STANDARDPARM*>(pStd));
 	case kefra_portal::StateOpcode:
 		return OnPacketKefraPortalState(reinterpret_cast<const kefra_portal::State*>(pStd));
+	case 0xE72: return ReceiveTradeState(pStd);
+    case 0xE79: return ReceiveShopControl(pStd);
+    case 0xE7A: return OnPacketAutoTrade(pStd);
+    case 0xE7B: return ReceiveRecruitFee(pStd);
+    case 0xE73:
+    {
+        if (pStd->Size != sizeof(m_challengePrompt) || !m_pMyHuman || !m_pMessageBox ||
+            m_pMessageBox->IsVisible() || !g_pObjectManager) return 1;
+        MSG_STANDARDPARM2 prompt{};
+        static_assert(sizeof(prompt) == 20);
+        memcpy(&prompt, pStd, sizeof(prompt));
+        unsigned int version{};
+        unsigned long long invitation{};
+        const auto* bytes = reinterpret_cast<const unsigned char*>(pStd);
+        memcpy(&version, bytes + 20, 4);
+        memcpy(&invitation, bytes + 24, 8);
+        if (version != 1 || !invitation || static_cast<unsigned int>(prompt.Parm2) > 3 ||
+            !g_pObjectManager->GetHumanByID(prompt.Parm1)) return 0;
+        memcpy(m_challengePrompt, pStd, sizeof(m_challengePrompt));
+        return m_pMyHuman->OnPacketReqRanking(&prompt);
+    }
+    case 0x7F51: return ReceiveStone(pStd);
+    case 0xE76: return ReceiveKibitaQuote(pStd);
+    case merchant_price_policy::Opcode:
+		return OnPacketMerchantPricePolicy(reinterpret_cast<const merchant_price_policy::Packet*>(pStd));
 	case MSG_CreateItem_Opcode:
 		return OnPacketCreateItem(reinterpret_cast<MSG_CreateItem*>(pStd));
 	case MSG_CNFDropItem_Opcode:
@@ -3493,8 +3541,8 @@ int TMFieldScene::OnPacketEvent(unsigned int dwCode, char* buf)
 		return OnPacketSetHpMode(pStd);
 	case 0x18D:
 		return OnPacketReqChallange(pStd);
-	case 0x378:
-		return OnPacketSetShortSkill(reinterpret_cast<MSG_SetShortSkill*>(pStd));
+	case MSG_FormBarV1_Opcode:
+		return OnPacketSetShortSkill(reinterpret_cast<MSG_FormBarV1*>(pStd));
 	case 0x19C:
 		return OnPacketClearMenu(pStd);
 	case MSG_CombineComplete_Opcode:
@@ -3516,11 +3564,50 @@ int TMFieldScene::OnPacketEvent(unsigned int dwCode, char* buf)
 	case MSG_ResultGamble_Opcode:
 		return OnPacketRESULTGAMBLE(reinterpret_cast<MSG_ResultGamble*>(pStd));
 	case MSG_AutoTrade_Opcode:
-		return OnPacketAutoTrade(pStd);
+		return 1; // Only a versioned snapshot can bind a buyer.
 	case MSG_SwapItem_Opcode:
 		return OnPacketSwapItem(pStd);
-	case MSG_ShopList_Opcode:
-		return OnPacketShopList(pStd);
+	case 0x7F45:
+    {
+        if (pStd->Size != 20) return 0;
+        const auto b = reinterpret_cast<const unsigned char*>(pStd);
+        unsigned short npc{}, version{};
+        unsigned int generation{};
+        memcpy(&npc, b + 12, 2);
+        memcpy(&version, b + 14, 2);
+        memcpy(&generation, b + 16, 4);
+        if (version == 2 && npc == m_sShopTarget && generation && generation == m_lessonGeneration)
+        {
+            m_lessonGeneration = 0;
+            m_sShopTarget = 0;
+            if (m_pMessageBox && m_pMessageBox->m_dwMessage == 4) CancelFieldConfirmation();
+            if (m_pSkillMPanel && m_pSkillMPanel->IsVisible()) SetVisibleSkillMaster();
+        }
+        return 1;
+    }
+    case 0x7F46:
+        return OnPacketShopList(pStd);
+    case skill_cast::DecisionOpcode:
+    {
+        if (!m_pMyHuman || !g_pTimerManager) return 0;
+        const auto now = g_pTimerManager->GetServerTime();
+        const int skill = m_pendingCast.Resolve(reinterpret_cast<const unsigned char*>(buf),
+            pStd->Size, m_pMyHuman->m_dwID, now, CastConnection());
+        if (skill >= 0 && skill < 248)
+            m_dwOldAttackTime = m_dwSkillLastTime[skill] = now;
+        return 1;
+    }
+    case 0x7F48:
+    {
+        if (pStd->Size != 36 || m_nCoinMsgType != 6 || m_stCapsuleItem.SourPos < 0) return 0;
+        const auto* bytes = reinterpret_cast<const unsigned char*>(pStd);
+        unsigned int sequence{};
+        memcpy(&sequence, bytes + 16, 4);
+        if (bytes[12] != 1 || bytes[13] != m_stCapsuleItem.SourPos || sequence != m_sealSequence ||
+            memcmp(bytes + 20, &m_selectedSeal, 8)) return 0;
+        memcpy(&m_sealToken, bytes + 28, 8);
+        return 1;
+    }
 	case MSG_Sell_Opcode:
 		return OnPacketSell(pStd);
 	case MSG_Deposit_Opcode:
@@ -3652,7 +3739,7 @@ int TMFieldScene::FrameMove(unsigned int dwServerTime)
 	if (statusRevision != m_channelStatusRevision)
 	{
 		m_channelStatusRevision = statusRevision;
-		if (m_pServerPanel && m_pServerPanel->IsVisible() && !m_dwLastSelServer)
+		if (m_pServerPanel && m_pServerPanel->IsVisible() && !m_dwLastSelServer && !m_cLastTeleport)
 		{
 			const auto row = m_pServerList ? m_pServerList->GetServerItem(m_pServerList->GetSelectedIndex()) : nullptr;
 			const auto destination = row ? row->m_destination : ServerChannelDestination{};
@@ -4035,51 +4122,54 @@ int TMFieldScene::OnMsgBoxEvent(unsigned int idwControlID, unsigned int idwEvent
 	switch (m_pMessageBox->m_dwMessage)
 	{
 	case 601:
-	{
-		if (!m_pTradePanel)
-			return 1;
-
-		auto pNode = g_pObjectManager->GetHumanByID(m_pMessageBox->m_dwArg);
-		if (!pNode)
-		{
-			if (m_pMessagePanel)
-			{
-				m_pMessagePanel->SetMessage(g_pMessageStringTable[37], 2000);
-				m_pMessagePanel->SetVisible(1, 1);
-			}
-			return 1;
-		}
-
-		// The received invitation is opponent state, not our local offer. Build an
-		// empty acceptance before sending so stale Item/CarryPos bytes cannot be
-		// interpreted as an offer and prevent the trade window from opening.
-		WYD748_ResetTradeOffer(g_pObjectManager->m_stTrade,
-			static_cast<unsigned short>(m_pMessageBox->m_dwArg));
-
-		MSG_Trade stTrade{};
-		memcpy(&stTrade, &g_pObjectManager->m_stTrade, sizeof(stTrade));
-		stTrade.Header.ID = m_pMyHuman->m_dwID;
-		stTrade.Header.Type = MSG_Trade_Opcode;
-		WYD748_LogTradeSend("accept", stTrade);
-		SendPacket({reinterpret_cast<MSG_STANDARD*>(&stTrade)->Type, reinterpret_cast<char*>(&stTrade), sizeof(stTrade)});
-		if (!m_pTradePanel->IsVisible())
-		{
-			auto pTextMyName = static_cast<SText*>(m_pControlContainer->FindControl(TMT_TRADE_MYNAME));
-			auto pTextOPName = static_cast<SText*>(m_pControlContainer->FindControl(TMT_TRADE_OPNAME));
-
-			char szMyName[128]{};
-			char szOPName[128]{};
-			sprintf_s(szMyName, "[%s]:%d", m_pMyHuman->m_szName, strlen(m_pMyHuman->m_szName));
-			sprintf_s(szOPName, "[%s]:%d", pNode->m_szName, strlen(pNode->m_szName));
-			if (pTextMyName)
-				pTextMyName->SetText(szMyName, 1);
-			if (pTextOPName)
-				pTextOPName->SetText(szOPName, 1);
-			SetVisibleTrade(1);
-		}
-	}
-	break;
-	case 11:
+        if (m_tradePhase == 1 && m_tradePeer == m_pMessageBox->m_dwArg)
+        {
+            MSG_Trade empty{};
+            WYD748_ResetTradeOffer(empty, m_tradePeer);
+            SendTradeDecision(2, empty);
+        }
+        m_pMessageBox->m_dwMessage = 0;
+        m_pMessageBox->SetVisible(0);
+        break;
+    case 0xE7B:
+    {
+        const auto id = m_recruitTarget;
+        m_recruitTarget = 0;
+        m_pMessageBox->m_dwMessage = 0;
+        m_pMessageBox->m_npcTarget = 0;
+        m_pMessageBox->SetVisible(0);
+        auto target = id && g_pObjectManager ? g_pObjectManager->GetHumanByID(id) : nullptr;
+        if (!target || !m_pMyHuman || m_pMyHuman->m_cDie || !m_recruitFee || target->m_cDeleted || target->m_dwDelayDel ||
+            target->m_usGuild || strcmp(target->m_szName, m_recruitName) ||
+            g_pObjectManager->m_stMobData.Coin < static_cast<int>(m_recruitFee))
+            break;
+        MSG_STANDARDPARM2 invite{};
+        invite.Header.Type = MSG_InviteGuild_Opcode;
+        invite.Header.ID = m_pMyHuman->m_dwID;
+        invite.Parm1 = id;
+        SendOneMessage(reinterpret_cast<char*>(&invite), sizeof(invite));
+        break;
+    }
+    case 0xE79:
+        if (m_ownerSerial && m_stopSerial == m_ownerSerial)
+            SendShopControl(2, m_ownedShop, m_stopSerial);
+        m_stopSerial = 0;
+        m_pMessageBox->m_dwMessage = 0;
+        m_pMessageBox->SetVisible(0);
+        break;
+    case 0x7F51:
+        DecideStone(true);
+        m_pMessageBox->m_dwMessage = 0;
+        m_pMessageBox->SetVisible(0);
+        break;
+    case 0xE76:
+        if (m_kibitaDecision[12] == 1)
+            SendOneMessage(reinterpret_cast<char*>(m_kibitaDecision), sizeof(m_kibitaDecision));
+        memset(m_kibitaDecision, 0, sizeof(m_kibitaDecision));
+        m_pMessageBox->m_dwMessage = 0;
+        m_pMessageBox->SetVisible(0);
+        break;
+    case 11:
 	{
 		m_pMessageBox->SetVisible(0);
 		m_bRespawnPromptOffered = true;
@@ -4095,18 +4185,25 @@ int TMFieldScene::OnMsgBoxEvent(unsigned int idwControlID, unsigned int idwEvent
 	}
 	break;
 	case 4:
-	{
-		MSG_ApplyBonus stApplyBonus{};
-
-		stApplyBonus.Header.ID = m_pMyHuman->m_dwID;
-		stApplyBonus.Header.Type = MSG_ApplyBonus_Opcode;
-		stApplyBonus.BonusType = 2;
-		stApplyBonus.Detail = static_cast<short>(m_pMessageBox->m_dwArg);
-		stApplyBonus.TargetID = static_cast<unsigned short>(m_pMessageBox->m_npcTarget);
-		SendPacket({reinterpret_cast<MSG_STANDARD*>(&stApplyBonus)->Type, reinterpret_cast<char*>(&stApplyBonus), sizeof(stApplyBonus)});
-	}
-	break;
-	case TMB_HELLSTORE_SELECT_1:
+    {
+        const int slot = LessonSlot(static_cast<int>(m_pMessageBox->m_dwArg));
+        const auto master = m_pMessageBox->m_npcTarget;
+        CancelFieldConfirmation();
+        if (slot < 0 || master != m_sShopTarget) break;
+        struct Lesson { MSG_Buy buy; unsigned int generation; STRUCT_ITEM item; unsigned int terms; };
+        static_assert(sizeof(Lesson) == 40);
+        Lesson request{};
+        request.buy.Header.Type = 0x7F47;
+        request.buy.Header.ID = m_pMyHuman->m_dwID;
+        request.buy.TargetID = m_sShopTarget;
+        request.buy.TargetCarryPos = static_cast<short>((slot / 9) * 27 + slot % 9);
+        request.generation = m_lessonGeneration;
+        request.item = m_lessonBooks[slot];
+        request.terms = m_shopPrices[slot];
+        SendOneMessage(reinterpret_cast<char*>(&request), sizeof(request));
+        break;
+    }
+    case TMB_HELLSTORE_SELECT_1:
 	case TMB_HELLSTORE_SELECT_2:
 	case TMB_HELLSTORE_SELECT_3:
 	case TMB_HELLSTORE_SELECT_4:
@@ -4187,9 +4284,13 @@ int TMFieldScene::OnMsgBoxEvent(unsigned int idwControlID, unsigned int idwEvent
 		int nX = (int)m_pMyHuman->m_vecPosition.x;
 		int nY = (int)m_pMyHuman->m_vecPosition.y;
 		char bAttr = BASE_GetAttr(nX, nY);
-		if (bAttr & 0x10)
-		{
-			MSG_ReqTeleport stParam{};
+		const int x = nX & 0xFFFC, y = nY & 0xFFFC;
+        const bool corridor = m_nLastPotal == -1 && x == 1756 && (y == 3616 || y == 3644 || y == 3672);
+        const bool sameRoute = m_nLastPotal >= 0 && m_nLastPotal < static_cast<int>(_countof(g_TeleportTable)) &&
+            g_TeleportTable[m_nLastPotal].nX == x && g_TeleportTable[m_nLastPotal].nY == y;
+        if ((bAttr & 0x10) && (sameRoute || corridor))
+        {
+            MSG_ReqTeleport stParam{};
 			stParam.Header.ID = g_pObjectManager->m_dwCharID;
 			stParam.Header.Type = MSG_ReqTeleport_Opcode;
 			stParam.Reserved = 0;
@@ -4206,18 +4307,20 @@ int TMFieldScene::OnMsgBoxEvent(unsigned int idwControlID, unsigned int idwEvent
 	}
 	break;
 	case MSG_PlayerChallenge_Opcode:
-	{
-		MSG_STANDARDPARM2 stQuest{};
-
-		stQuest.Header.Type = MSG_PlayerChallenge_Opcode;
-		stQuest.Header.ID = m_pMyHuman->m_dwID;
-		stQuest.Parm1 = m_pMessageBox->m_dwArg;
-		stQuest.Parm2 = 4;
-		SendPacket({reinterpret_cast<MSG_STANDARD*>(&stQuest)->Type, reinterpret_cast<char*>(&stQuest), sizeof(stQuest)});
-		m_pPGTOver = nullptr;
-	}
-	break;
-	case 1737:
+    {
+        MSG_STANDARDPARM2 prompt{};
+        memcpy(&prompt, m_challengePrompt, sizeof(prompt));
+        if (m_pMyHuman && prompt.Header.Type == 0xE73 && prompt.Parm1 == m_pMessageBox->m_dwArg)
+        {
+            prompt.Header.ID = static_cast<unsigned short>(m_pMyHuman->m_dwID);
+            memcpy(m_challengePrompt, &prompt, sizeof(prompt));
+            SendOneMessage(reinterpret_cast<char*>(m_challengePrompt), sizeof(m_challengePrompt));
+        }
+        memset(m_challengePrompt, 0, sizeof(m_challengePrompt));
+        m_pPGTOver = nullptr;
+        break;
+    }
+    case 1737:
 	{
 		const int slot = m_nEntranceTicketSlot;
 		m_nEntranceTicketSlot = -1;
@@ -4259,7 +4362,6 @@ int TMFieldScene::OnMsgBoxEvent(unsigned int idwControlID, unsigned int idwEvent
 	break;
 	case 15:
 	case 10:
-	case 1742:
 	case 233:
 	case 58:
 	{
@@ -4361,7 +4463,8 @@ int TMFieldScene::OnMsgBoxEvent(unsigned int idwControlID, unsigned int idwEvent
 	{
 		auto saleGrid = m_pHellgateStore && m_pHellgateStore->IsVisible()
 			? m_pGridHellStore : m_pGridShop;
-		if (m_pGridInv == nullptr || saleGrid == nullptr || !saleGrid->m_dwMerchantID || m_pMyHuman == nullptr)
+		if (m_pGridInv == nullptr || saleGrid == nullptr || !saleGrid->m_dwMerchantID || m_pMyHuman == nullptr ||
+			(m_pMessageBox && m_pMessageBox->m_npcTarget && m_pMessageBox->m_npcTarget != saleGrid->m_dwMerchantID))
 		{
 			SGridControl::m_pSellItem = nullptr;
 			return 1;
@@ -4395,7 +4498,8 @@ int TMFieldScene::OnMsgBoxEvent(unsigned int idwControlID, unsigned int idwEvent
 
 			MSG_QuotedSale stSell{};
 			if (!WYD748_BuildQuotedSale(this, *pSellItem->m_pItem,
-				saleGrid->m_dwMerchantID, sDestType, sDestPos, stSell))
+				saleGrid->m_dwMerchantID, sDestType, sDestPos, stSell) ||
+                !SameSaleConfirmation(m_saleConfirmation, stSell))
 			{
 				SGridControl::m_pSellItem = nullptr;
 				return 1;
@@ -4405,7 +4509,6 @@ int TMFieldScene::OnMsgBoxEvent(unsigned int idwControlID, unsigned int idwEvent
 		SGridControl::m_pSellItem = nullptr;
 	}
 	break;
-	case 271:
 	case 88:
 	{
 		MSG_UseNPC stQuest{};
@@ -4427,7 +4530,7 @@ int TMFieldScene::OnMsgBoxEvent(unsigned int idwControlID, unsigned int idwEvent
 			return 1;
 
 		MSG_QuotedSale sale{};
-		if (WYD748_BuildQuotedSale(this, *live, 0, 1, slot, sale))
+		if (WYD748_BuildQuotedSale(this, *live, 0, 1, slot, sale) && SameSaleConfirmation(m_saleConfirmation, sale))
 			SendOneMessage(reinterpret_cast<char*>(&sale), sizeof(sale));
 	}
 	break;
@@ -4477,4 +4580,207 @@ void TMFieldScene::GetTimeString(char (&text)[128], int seconds, int nativeTime)
 		bounded_text::Format(text, "%5d", seconds);
 	else
 		bounded_text::Format(text, g_pMessageStringTable[293], seconds / 60);
+}
+
+// Version 1 keeps the 156-byte native offer at the start of each frame.
+void TMFieldScene::SendTradeDecision(unsigned char action, const MSG_Trade& offer)
+{
+    if (!m_pMyHuman || (action != 1 && (!m_tradeSession || !m_tradePeer))) return;
+    if (action == 1 && m_tradeSession) return;
+    if (action == 3 && m_tradePhase != 2) return;
+    MSG_Trade body = offer;
+    body.Header.Type = 0xE71;
+    body.Header.ID = static_cast<unsigned short>(m_pMyHuman->m_dwID);
+    if (action != 1) body.OpponentID = m_tradePeer;
+    unsigned char bytes[172]{};
+    memcpy(bytes, &body, sizeof(body));
+    bytes[156] = 1;
+    bytes[157] = action;
+    const auto id = action == 1 ? ++m_tradeSerial : m_tradeSession;
+    memcpy(bytes + 160, &id, 8);
+    memcpy(bytes + 168, &m_peerRevision, 4);
+    SendOneMessage(reinterpret_cast<char*>(bytes), sizeof(bytes));
+    if (action == 4) ResetTradeSession();
+}
+
+void TMFieldScene::ResetTradeSession()
+{
+    m_tradeSession = 0;
+    m_peerTradeGold = 0;
+    m_tradePhase = 0;
+    m_tradePeer = 0;
+    m_peerRevision = 0;
+    memset(m_peerSeals, 0, sizeof(m_peerSeals));
+}
+
+int TMFieldScene::ReceiveTradeState(MSG_STANDARD* packet)
+{
+    if (!packet || packet->Size != 772 || !m_pMyHuman || !g_pObjectManager) return 0;
+    const auto* bytes = reinterpret_cast<const unsigned char*>(packet);
+    MSG_Trade offer{};
+    memcpy(&offer, bytes, sizeof(offer));
+    const unsigned short peer = offer.OpponentID;
+    const auto action = bytes[157];
+    unsigned long long id{};
+    unsigned int revision{};
+    memcpy(&id, bytes + 160, 8);
+    memcpy(&revision, bytes + 168, 4);
+    if (!id || !peer || bytes[156] != 1 || bytes[158] || bytes[159]) return 0;
+    if (action == 1 || action == 5)
+    {
+        if (m_tradeSession) return 1;
+        m_tradeSession = id;
+        m_peerTradeGold = 0;
+        m_tradePeer = peer;
+        m_peerRevision = 0;
+        m_tradePhase = action;
+        if (action == 5) return 1;
+        if (!m_pMessageBox || m_pMessageBox->IsVisible() || !g_pObjectManager->GetHumanByID(peer))
+        {
+            SendTradeDecision(4, MSG_Trade{});
+            return 1;
+        }
+        g_pObjectManager->m_stTrade.OpponentID = 0;
+        return m_pMyHuman->OnPacketTrade(&offer);
+    }
+    if (m_tradeSession != id || peer != m_tradePeer) return 1;
+    if (action == 4)
+    {
+        if (m_pMessageBox && m_pMessageBox->m_dwMessage == 601 && m_pMessageBox->m_dwArg == peer)
+        {
+            m_pMessageBox->m_dwMessage = 0;
+            m_pMessageBox->SetVisible(0);
+        }
+        ResetTradeSession();
+        return m_pMyHuman->OnPacketQuitTrade(packet);
+    }
+    if (action == 2)
+    {
+        if (m_tradePhase != 1 && m_tradePhase != 5) return 1;
+        if (!g_pObjectManager->GetHumanByID(peer))
+        {
+            SendTradeDecision(4, MSG_Trade{});
+            return 1;
+        }
+        m_tradePhase = 2;
+        WYD748_ResetTradeOffer(g_pObjectManager->m_stTrade, peer);
+    }
+    else if (action != 3 || m_tradePhase != 2 || revision < m_peerRevision ||
+        g_pObjectManager->m_stTrade.OpponentID != peer) return 1;
+    m_peerRevision = revision;
+    static_assert(sizeof(MSG_CAPSULEINFO) == 52);
+    memset(m_peerSeals, 0, sizeof(m_peerSeals));
+    for (int i = 0; i < 15; ++i)
+        memcpy(reinterpret_cast<unsigned char*>(&m_peerSeals[i]) + 12, bytes + 172 + i * 40, 40);
+    return m_pMyHuman->OnPacketTrade(&offer);
+}
+
+bool TMFieldScene::RequestStone(int slot, const STRUCT_ITEM& item)
+{
+    if (!m_pMyHuman || !m_pMessageBox || m_pMessageBox->IsVisible() || slot < 0 || slot >= 63)
+        return false;
+    MSG_STANDARD header{};
+    header.Type = 0x7F52;
+    header.ID = static_cast<unsigned short>(m_pMyHuman->m_dwID);
+    if (++m_stoneSerial == 0) ++m_stoneSerial;
+    m_stoneSource = item;
+    m_stoneForm = m_formRevision;
+    memset(m_stoneDecision, 0, sizeof(m_stoneDecision));
+    memcpy(m_stoneDecision, &header, sizeof(header));
+    m_stoneDecision[12] = 1;
+    m_stoneDecision[14] = static_cast<unsigned char>(slot);
+    memcpy(m_stoneDecision + 16, &m_stoneSerial, 4);
+    return SendOneMessage(reinterpret_cast<char*>(m_stoneDecision), sizeof(m_stoneDecision)) != 0;
+}
+
+int TMFieldScene::ReceiveStone(MSG_STANDARD* packet)
+{
+    if (!packet || packet->Size != 48 || !m_pMyHuman || !m_pMessageBox) return 0;
+    const auto* b = reinterpret_cast<const unsigned char*>(packet);
+    if (m_pMessageBox->IsVisible() || m_stoneForm != m_formRevision || m_stoneDecision[12] != 1 ||
+        m_stoneDecision[13] || b[14] != m_stoneDecision[14] || packet->ID != m_pMyHuman->m_dwID ||
+        memcmp(b + 28, &m_stoneSerial, 4)) return 1;
+    celestial_prompt::Text text{};
+    const bool pt = client_language::Session() == client_language::Language::Portuguese;
+    if (!celestial_prompt::Format(b, m_stoneSource.sIndex, pt, text)) return 0;
+    memset(m_stoneDecision + 16, 0, 4);
+    memcpy(m_stoneDecision + 20, b + 32, 16);
+    m_stoneDecision[13] = 1;
+    m_pMessageBox->SetMessage(text.action, 0x7F51, text.cost);
+    m_pMessageBox->SetDetail(text.title);
+    m_pMessageBox->SetVisible(1);
+    return 1;
+}
+
+void TMFieldScene::DecideStone(bool accept)
+{
+    if (m_stoneDecision[13] != 1) return;
+    const int slot = m_stoneDecision[14];
+    auto grid = GetCarryGridForSlot(slot);
+    int x = 0, y = 0;
+    GetCarryCellForSlot(slot, x, y);
+    auto item = grid ? grid->GetItem(x, y) : nullptr;
+    if (!accept || m_stoneForm != m_formRevision || !item || !item->m_pItem ||
+        memcmp(item->m_pItem, &m_stoneSource, sizeof(m_stoneSource))) m_stoneDecision[13] = 2;
+    SendOneMessage(reinterpret_cast<char*>(m_stoneDecision), sizeof(m_stoneDecision));
+    memset(m_stoneDecision, 0, sizeof(m_stoneDecision));
+}
+
+int TMFieldScene::ReceiveKibitaQuote(MSG_STANDARD* packet)
+{
+    if (!packet || packet->Size != 48 || !m_pMyHuman || !m_pMessageBox || m_pMessageBox->IsVisible()) return 1;
+    const auto* b = reinterpret_cast<const unsigned char*>(packet);
+    unsigned short npc{}, item{};
+    unsigned int gold{}, count{}, benefit{};
+    memcpy(&npc, b + 16, 2);
+    memcpy(&item, b + 18, 2);
+    memcpy(&gold, b + 20, 4);
+    memcpy(&count, b + 24, 4);
+    memcpy(&benefit, b + 28, 4);
+    const unsigned char emptyToken[16]{};
+    if (!memcmp(b + 32, emptyToken, sizeof(emptyToken)) ||
+        b[12] != 1 || b[13] || b[15] || b[14] < 1 || b[14] > 5 ||
+        !npc || !benefit || !IsNpcInInteractionRange(npc)) return 0;
+    const bool pt = client_language::Session() == client_language::Language::Portuguese;
+    char title[96]{}, price[96]{};
+    if (b[14] == 1)
+    {
+        if (item || count) return 0;
+        sprintf_s(title, pt ? "Cidadania do canal %u?" : "Citizenship on channel %u?", benefit);
+        sprintf_s(price, pt ? "%u de ouro" : "%u gold", gold);
+    }
+    else if (b[14] == 4)
+    {
+        if (gold || benefit > 400 || !((item == 3336 && count == 1) || (item == 697 && count == 30)))
+            return 0;
+        sprintf_s(title, pt ? "Recuperar %u pontos?" : "Recover %u stat points?", benefit);
+        sprintf_s(price, "%u x %.28s", count, g_pItemList[item].Name);
+        for (char& ch : price)
+            if (ch == '_') ch = ' ';
+    }
+    else if (b[14] == 5)
+    {
+        if (item != 1744 || count != 8 || !gold || benefit < 1760 || benefit > 1763)
+            return 0;
+        sprintf_s(title, pt ? "Criar %.28s?" : "Craft %.28s?", g_pItemList[benefit].Name);
+        sprintf_s(price, pt ? "%u pedras + %u ouro" : "%u stones + %u gold", count, gold);
+    }
+    else
+    {
+        if (gold || count != 1 || item >= 6500 || !item) return 0;
+        strcpy_s(title, b[14] == 2 ? (pt ? "Soul por 1 hora?" : "Soul for 1 hour?") :
+            (pt ? "Aprender Soul?" : "Learn Soul?"));
+        sprintf_s(price, "1 x %.28s", g_pItemList[item].Name);
+    }
+    MSG_STANDARD header{};
+    header.Type = 0xE77;
+    header.ID = static_cast<unsigned short>(m_pMyHuman->m_dwID);
+    memset(m_kibitaDecision, 0, sizeof(m_kibitaDecision));
+    memcpy(m_kibitaDecision, &header, sizeof(header));
+    memcpy(m_kibitaDecision + 12, b + 12, 6);
+    memcpy(m_kibitaDecision + 20, b + 32, 16);
+    m_pMessageBox->SetMessage(title, 0xE76, price);
+    m_pMessageBox->m_npcTarget = npc;
+    m_pMessageBox->SetVisible(1);
+    return 1;
 }

@@ -60,6 +60,16 @@ type Session struct {
 	remoteIP                string
 	out                     chan outboundPacket
 	sendMu                  sync.Mutex
+	burstSlots              int
+	transitionTail          []outboundPacket // FIFO behind out, protected by sendMu.
+	tailDepth               atomic.Int64
+	transitionEnd           int64
+	consumed                atomic.Int64
+	admitted                int64 // Protected by sendMu.
+	sealed                  atomic.Bool
+	finalSequence           int64
+	finalFailure            func()
+	finalTimeout            *time.Timer
 	done                    chan struct{}
 	doneOnce                sync.Once
 	closeMu                 sync.Mutex
@@ -165,8 +175,7 @@ func (s *Session) RejectAdmission(message []byte) {
 	}
 	// The grace period must not let a later peer close hide the decision.
 	s.recordClose(CloseCauseAdmission, nil)
-	s.Send(message)
-	time.AfterFunc(300*time.Millisecond, s.Close)
+	s.TrySendFinal(message, time.Time{}, nil)
 }
 
 func (s *Session) closeDone() {
@@ -183,6 +192,42 @@ func (s *Session) Send(pkt []byte) {
 	s.TrySend(pkt)
 }
 
+// SendTransition preserves retirement, warp and patrol order during large scene changes.
+// Only these frames open a bounded extension. Regular sends share the byte limit.
+func (s *Session) SendTransition(pkt []byte) {
+	s.admitOutbound(0, false, false, true, time.Time{}, nil, pkt)
+}
+
+const maxTransitionPackets = 4096
+
+// CanQueueTransition checks a complete actor-owned move before it changes
+// positions. The writer can drain during publication. Each send still enforces
+// both bounds under the same lock, including sends from other producers.
+func (s *Session) CanQueueTransition(frames, bytes int) bool {
+	return s.CanQueueTransitionAfter(0, frames, bytes)
+}
+
+// CanQueueTransitionAfter checks the ordinary prefix included in the total.
+// A trade can close before the first transition extends the queue.
+func (s *Session) CanQueueTransitionAfter(prefix, frames, bytes int) bool {
+	if s == nil || prefix < 0 || frames < prefix || bytes < 0 || cap(s.out) == 0 {
+		return false
+	}
+	s.sendMu.Lock()
+	defer s.sendMu.Unlock()
+	return !s.IsClosed() && !s.sealed.Load() &&
+		(prefix == 0 || s.transitionEnd > s.consumed.Load() || prefix <= cap(s.out)+s.burstSlots-len(s.out)-len(s.transitionTail)) &&
+		frames <= cap(s.out)+maxTransitionPackets-len(s.out)-len(s.transitionTail) &&
+		int64(bytes) <= s.outputByteLimit()-s.queuedBytes.Load()
+}
+
+func (s *Session) outputByteLimit() int64 {
+	if s.maxQueuedBytes > 0 {
+		return s.maxQueuedBytes
+	}
+	return defaultMaxQueuedBytes
+}
+
 // TrySend reports whether the packet was queued for delivery.
 func (s *Session) TrySend(pkt []byte) bool {
 	return s.enqueuePackets(0, false, pkt)
@@ -195,12 +240,66 @@ func (s *Session) TrySendOptional(reserve int, packets ...[]byte) bool {
 }
 
 func (s *Session) enqueuePackets(reserve int, optional bool, packets ...[]byte) bool {
+	return s.admitOutbound(reserve, optional, false, false, time.Time{}, nil, packets...)
+}
+
+// TrySendFinal seals the source queue in the same critical section as the
+// terminal frame. The callback runs only after proven incomplete output.
+func (s *Session) TrySendFinal(packet []byte, deadline time.Time, incomplete func()) bool {
+	return s.admitOutbound(0, false, true, false, deadline, incomplete, packet)
+}
+
+func (s *Session) sealLocked(deadline time.Time, incomplete func()) {
+	s.finalSequence = s.admitted
+	s.finalFailure = incomplete
+	if deadline.IsZero() {
+		timeout := s.frameWriteTimeout
+		if timeout <= 0 {
+			timeout = defaultFrameWriteTimeout
+		}
+		deadline = time.Now().Add(timeout)
+	}
+	s.finalTimeout = time.AfterFunc(max(0, time.Until(deadline)), s.Close)
+	s.sealed.Store(true)
+}
+
+// CloseAfterQueued drains an already enqueued login response.
+func (s *Session) CloseAfterQueued() {
+	s.sendMu.Lock()
+	if s.sealed.Load() || s.IsClosed() {
+		s.sendMu.Unlock()
+		return
+	}
+	s.sealLocked(time.Time{}, nil)
+	drained := s.sentPackets.Load() >= s.finalSequence
+	s.sendMu.Unlock()
+	if drained {
+		s.Close()
+	}
+}
+
+func (s *Session) finishWriter() {
+	s.Close()
+	s.sendMu.Lock()
+	if s.finalTimeout != nil {
+		s.finalTimeout.Stop()
+	}
+	incomplete := s.finalFailure
+	s.finalFailure = nil
+	failed := s.sentPackets.Load() < s.finalSequence
+	s.sendMu.Unlock()
+	if failed && incomplete != nil {
+		incomplete()
+	}
+}
+
+func (s *Session) admitOutbound(reserve int, optional, terminal, transition bool, deadline time.Time, incomplete func(), packets ...[]byte) bool {
 	if s == nil || len(packets) == 0 {
 		return false
 	}
 	var size int64
 	for _, pkt := range packets {
-		if len(pkt) < wire.HeaderSize || len(pkt) > wire.MaxPacketSize || s.out == nil {
+		if len(pkt) < wire.HeaderSize || len(pkt) > wire.MaxPacketSize || cap(s.out) == 0 {
 			s.CloseWithCause(CloseCauseInvalidOutbound, fmt.Errorf("invalid outbound packet: %d bytes", len(pkt)))
 			return false
 		}
@@ -208,14 +307,11 @@ func (s *Session) enqueuePackets(reserve int, optional bool, packets ...[]byte) 
 	}
 
 	s.sendMu.Lock()
-	if s.IsClosed() {
+	if s.IsClosed() || s.sealed.Load() {
 		s.sendMu.Unlock()
 		return false
 	}
-	limit := s.maxQueuedBytes
-	if limit <= 0 {
-		limit = defaultMaxQueuedBytes
-	}
+	limit := s.outputByteLimit()
 	byteBudget := limit
 	if optional {
 		byteBudget -= min(limit/4, max(0, limit-size))
@@ -227,7 +323,14 @@ func (s *Session) enqueuePackets(reserve int, optional bool, packets ...[]byte) 
 		}
 		return false
 	}
-	if len(packets) > s.QueueFree()-reserve {
+	free := cap(s.out) - len(s.out) - len(s.transitionTail)
+	if !optional && (transition || s.transitionEnd > s.consumed.Load()) {
+		free += maxTransitionPackets
+	} else if !optional {
+		// Additional required frames share the FIFO and the original byte ceiling.
+		free += s.burstSlots
+	}
+	if len(packets) > free-reserve {
 		s.sendMu.Unlock()
 		if !optional {
 			s.CloseWithCause(CloseCauseOutputOverflow, fmt.Errorf("output queue full at %d packets", cap(s.out)))
@@ -237,13 +340,28 @@ func (s *Session) enqueuePackets(reserve int, optional bool, packets ...[]byte) 
 
 	// The writer only frees room. Holding sendMu makes the entire sequence
 	// fit even if a different producer tries to enqueue at the same time.
+	s.admitted += int64(len(packets))
+	if transition {
+		s.transitionEnd = s.admitted
+	}
+	if terminal {
+		s.sealLocked(deadline, incomplete)
+	}
 	s.queuedBytes.Add(size)
 	elapsed := time.Since(serverStart)
 	for _, pkt := range packets {
 		binary.LittleEndian.PutUint32(pkt[8:12], tickAt(elapsed))
 		wire.FinishPacket(pkt, byte(sendKey.Add(1)))
-		s.out <- outboundPacket{data: pkt, queuedAt: elapsed}
-		depth := len(s.out)
+		frame := outboundPacket{data: pkt, queuedAt: elapsed}
+		if len(s.transitionTail) == 0 && len(s.out) < cap(s.out) {
+			s.out <- frame
+		} else {
+			s.transitionTail = append(s.transitionTail, frame)
+			s.tailDepth.Store(int64(len(s.transitionTail)))
+			// The writer can free the last slot before it sees tailDepth.
+			s.refillLocked()
+		}
+		depth := len(s.out) + len(s.transitionTail)
 		raiseMax(&s.queueHighWater, int64(depth))
 		raiseMax(&outputHighWater, int64(depth))
 		metricOutputDepth.Add(outputDepthLabel(depth, cap(s.out)), 1)
@@ -252,13 +370,34 @@ func (s *Session) enqueuePackets(reserve int, optional bool, packets ...[]byte) 
 	return true
 }
 
+func (s *Session) refillLocked() {
+	for len(s.transitionTail) > 0 && len(s.out) < cap(s.out) {
+		s.out <- s.transitionTail[0]
+		s.transitionTail[0] = outboundPacket{}
+		s.transitionTail = s.transitionTail[1:]
+	}
+	if len(s.transitionTail) == 0 {
+		s.transitionTail = nil
+	}
+	s.tailDepth.Store(int64(len(s.transitionTail)))
+}
+
+func (s *Session) consumeFrame() {
+	s.consumed.Add(1)
+	if s.tailDepth.Load() != 0 {
+		s.sendMu.Lock()
+		s.refillLocked()
+		s.sendMu.Unlock()
+	}
+}
+
 // QueueFree reports how many more packets fit in the output queue now. Scene
 // publication uses it to defer optional creations instead of overflowing.
 func (s *Session) QueueFree() int {
 	if s == nil || s.out == nil {
 		return 0
 	}
-	return cap(s.out) - len(s.out)
+	return max(0, cap(s.out)-len(s.out)-int(s.tailDepth.Load()))
 }
 
 // QueueCapacity is the configured packet capacity of the output queue.
@@ -296,7 +435,7 @@ func (s *Session) QueuedPacketsForTest() int {
 	if s == nil || s.out == nil {
 		return 0
 	}
-	return len(s.out)
+	return len(s.out) + int(s.tailDepth.Load())
 }
 
 // DequeuePacketForTest removes and returns the next encrypted outbound packet.
@@ -308,6 +447,7 @@ func (s *Session) DequeuePacketForTest() ([]byte, bool) {
 	}
 	select {
 	case pkt := <-s.out:
+		s.consumeFrame()
 		s.queuedBytes.Add(-int64(len(pkt.data)))
 		return pkt.data, true
 	default:
@@ -403,7 +543,7 @@ func (s *Session) finishCloseRecord() {
 // writeLoop drains outbound packets. Every exit closes the connection so a
 // failed or stalled writer also releases the reader and gameplay reservation.
 func (s *Session) writeLoop() {
-	defer s.Close()
+	defer s.finishWriter()
 	timeout := s.frameWriteTimeout
 	if timeout <= 0 {
 		timeout = defaultFrameWriteTimeout
@@ -453,6 +593,7 @@ func (s *Session) writeLoop() {
 				return
 			}
 			n, err := s.conn.Write(batch)
+			s.accountWrittenPrefix(batch, n, packets)
 			if err != nil {
 				s.recordClose(writeFailureCause(err), err)
 				return
@@ -464,10 +605,9 @@ func (s *Session) writeLoop() {
 			if window > 0 {
 				lastWrite = time.Now()
 			}
-			s.sentPackets.Add(packets)
-			metricOutputPackets.Add(packets)
-			metricOutputBytes.Add(int64(n))
-			metricOutputWrites.Add(1)
+			if s.sealed.Load() && s.sentPackets.Load() >= s.finalSequence {
+				return
+			}
 			if cap(batch) > 2*writeBatchBytes {
 				batch = nil // Do not retain a buffer grown by one oversized burst.
 			}
@@ -475,6 +615,28 @@ func (s *Session) writeLoop() {
 			return
 		}
 	}
+}
+
+// Count only complete frames in the reported prefix. Never retry a short write.
+func (s *Session) accountWrittenPrefix(batch []byte, n int, packets int64) {
+	if n <= 0 || n > len(batch) {
+		return
+	}
+	if n < len(batch) {
+		packets = 0
+		for offset := 0; offset+wire.HeaderSize <= n; {
+			size := int(binary.LittleEndian.Uint16(batch[offset:]))
+			if size < wire.HeaderSize || offset+size > n {
+				break
+			}
+			packets++
+			offset += size
+		}
+	}
+	s.sentPackets.Add(packets)
+	metricOutputPackets.Add(packets)
+	metricOutputBytes.Add(int64(n))
+	metricOutputWrites.Add(1)
 }
 
 // holdBurst waits once for more packets after recent activity. One timer
@@ -510,6 +672,7 @@ func (s *Session) holdBurst(batch []byte, packets int64, window time.Duration, t
 
 // takeOutbound records one dequeued packet and appends it to the batch.
 func (s *Session) takeOutbound(batch []byte, pkt outboundPacket) []byte {
+	s.consumeFrame()
 	s.queuedBytes.Add(-int64(len(pkt.data)))
 	wait := max(time.Since(serverStart)-pkt.queuedAt, 0)
 	micros := wait.Microseconds()
@@ -525,9 +688,11 @@ func (s *Session) Serve(handler func(*Session, []byte)) {
 	// The reader's own exit reason applies only when no earlier cause exists.
 	var cause CloseCause
 	var detail error
+	var writer sync.WaitGroup
 	defer s.finishCloseRecord()
-	defer s.conn.Close()
+	defer writer.Wait()
 	defer handler(s, nil)
+	defer s.conn.Close()
 	// End the lifetime before notifying World so a retry can recognize a dead
 	// socket reservation even when the world command queue is full.
 	defer func() {
@@ -557,7 +722,8 @@ func (s *Session) Serve(handler func(*Session, []byte)) {
 	}
 	log.Printf("[#%d] connected: %s (InitCode OK)", s.ID, s.RemoteAddr())
 
-	go s.writeLoop()
+	writer.Add(1)
+	go func() { defer writer.Done(); s.writeLoop() }()
 
 	idleTimeout := s.idleTimeout
 	if idleTimeout <= 0 {

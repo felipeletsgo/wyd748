@@ -57,6 +57,9 @@ func (w *World) remotePeers() int {
 // Use one request per channel so replies from one channel cannot fill another
 // channel's place. The requests share the caller's deadline and run in parallel.
 func (w *World) staffReadReplies(ctx context.Context, kind string, body []byte) []outboxPayload {
+	return w.channelReplies(ctx, kind, outboxPayload{Body: body})
+}
+func (w *World) channelReplies(ctx context.Context, kind string, payload outboxPayload) []outboxPayload {
 	count := len(w.remoteChannels)
 	if w.outbox == nil {
 		return nil
@@ -64,7 +67,7 @@ func (w *World) staffReadReplies(ctx context.Context, kind string, body []byte) 
 	results := make(chan []outboxPayload, count)
 	for channel := range w.remoteChannels {
 		go func() {
-			results <- w.outbox.requestTo(ctx, channel, kind, outboxPayload{Body: body}, 1)
+			results <- w.outbox.requestTo(ctx, channel, kind, payload, 1)
 		}()
 	}
 	replies := make([]outboxPayload, 0, count)
@@ -159,11 +162,27 @@ func (w *World) remoteTeleport(ctx context.Context, actor string, c control.Tele
 
 func (w *World) remoteMessagePlayer(ctx context.Context, actor string, c control.PlayerMessageCommand, local control.PlayerMessageResult) control.PlayerMessageResult {
 	body, _ := json.Marshal(remoteStaffCommand{Actor: actor, Message: c})
-	for _, reply := range w.outbox.request(ctx, outboxStaffMessage, outboxPayload{Body: body}, w.remotePeers()) {
+	absent := 0
+	var failure control.PlayerMessageResult
+	for _, reply := range w.staffReadReplies(ctx, outboxStaffMessage, body) {
 		var result control.PlayerMessageResult
-		if json.Unmarshal(reply.Body, &result) == nil && result.Code != "stale_target" && result.Code != "" {
-			return result
+		if json.Unmarshal(reply.Body, &result) != nil || result.OperationID != c.OperationID {
+			continue
 		}
+		switch result.Code {
+		case "ok":
+			return result
+		case "stale_target":
+			absent++
+		case "recipient_busy", "operation_conflict", "operation_capacity", "capability_required":
+			failure = result
+		}
+	}
+	if failure.Code != "" {
+		return failure
+	}
+	if absent != w.remotePeers() {
+		local.Code = "unconfirmed"
 	}
 	return local
 }
@@ -248,22 +267,47 @@ func (w *World) overviewPart(q control.Query) overviewPart {
 		QueueDepth: overview.QueueDepth, Players: overview.Players}
 }
 
-// remoteWhisper offers a whisper to the other processes and reports "not
-// connected" to the sender when none of them delivers it.
+// Only unanimous negative replies establish absence.
 func (w *World) remoteWhisper(s *net.Session, sender, target, message string) {
-	outbox, peers := w.outbox, w.remotePeers()
+	peers := w.remotePeers()
+	p := w.players[s]
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), outboxRequestTimeout)
 		defer cancel()
-		for _, reply := range outbox.request(ctx, outboxWhisper, outboxPayload{Sender: sender, Target: target, Message: message}, peers) {
-			if reply.Delivered {
+		absent := 0
+		key := "_WG_Whisper_Unconfirmed"
+		for _, reply := range w.channelReplies(ctx, outboxWhisper, outboxPayload{Sender: sender, Target: target, Message: message}) {
+			switch reply.Outcome {
+			case "queued":
 				return
+			case "absent":
+				absent++
+			case "recipient_busy":
+				key = "_WG_Whisper_Busy"
 			}
 		}
-		w.commands <- command{queuedAt: time.Now(), apply: func() {
-			if !s.IsClosed() {
-				s.Send(wire.MessagePanel(w.msg("_NN_Not_Connected")))
-			}
-		}}
+		if absent == peers {
+			key = "_NN_Not_Connected"
+		}
+		w.queueWhisperFeedback(s, p, sender, key)
 	}()
+}
+
+// Advisory feedback must never keep a remote worker waiting for the actor.
+func (w *World) queueWhisperFeedback(s *net.Session, p *Player, sender, key string) {
+	const omitted = "whisper_feedback_omitted"
+	if s == nil || p == nil || s.IsClosed() {
+		metricChannelOutbox.Add(omitted, 1)
+		return
+	}
+	select {
+	case w.commands <- command{queuedAt: time.Now(), apply: func() {
+		if s.IsClosed() || w.players[s] != p || !p.InWorld || p.Char == nil || p.Char.Name != sender ||
+			!queueChat(s, wire.MessagePanel(w.msgFor(p, key))) {
+			metricChannelOutbox.Add(omitted, 1)
+		}
+	}}:
+	default:
+		metricChannelOutbox.Add(omitted, 1)
+	}
 }

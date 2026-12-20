@@ -330,6 +330,86 @@ func TestPvPDeathAndReviveRematerializeForObservers(t *testing.T) {
 	}
 }
 
+func TestInPlaceBlessRevivalKeepsDeathPositionUntilFreshMovement(t *testing.T) {
+	w, killer, victim, clock := newPvPCatalogFixture(t).duel(0, 3)
+	foema := addPvPTestPlayer(w, 3, "Foema", victim.X, victim.Y+2)
+	witness := addPvPTestPlayer(w, 4, "WalkingWitness", victim.X+3, victim.Y+4)
+	foema.Char.Class, foema.Char.LearnedSkill = 1, 1<<(31-24)
+	foema.Char.Score.Mastery[1] = 255
+	w.recalcPlayer(foema.Char)
+	setPlayerCurMP(foema.Char, playerMaxMP(foema.Char))
+	party := &Party{Members: []*Player{foema, victim}}
+	foema.Party, victim.Party = party, party
+	pvpTestRouteNorth(t, w, victim, "22")
+	pvpTestRouteNorth(t, w, witness, "22")
+	deadX, deadY, witnessY := victim.X, victim.Y, witness.Y
+	setPlayerCurHP(victim.Char, 1)
+	claimCriticalTestPlayers(t, w, killer, victim)
+	gate, release := criticalGate(t)
+	backend := &criticalTestStore{entered: make(chan criticalWrite, 1), release: gate}
+	queue := newCriticalTestQueue(t, &criticalBatchTestStore{backend}, 1, 4)
+	t.Cleanup(release)
+	w.criticalWrites = newCriticalPersistenceOwner(queue)
+	if !pvpTestSwing(t, w, killer, victim) {
+		t.Fatal("lethal swing was not admitted")
+	}
+	awaitCriticalWrite(t, backend.entered)
+	release()
+	w.applyCriticalCompletion(awaitCriticalResult(t, queue))
+	if playerCurHP(victim.Char) != 0 || victim.DeadAt.IsZero() || victim.MovePublished ||
+		len(victim.MoveAuthorityRoute) != 0 || victim.X != deadX || victim.Y != deadY || !witness.MovePublished {
+		t.Fatal("lethal settlement did not clear only the victim's pending route")
+	}
+	fresh := addPvPTestPlayer(w, 5, "NewWitness", victim.X-2, victim.Y+4)
+	if !w.showPlayerTo(fresh, victim) {
+		t.Fatal("a fresh observer could not see the corpse")
+	}
+	for _, viewer := range []*Player{killer, victim, foema, fresh} {
+		drainPlayerPackets(viewer)
+	}
+	w.criticalTeleportTiles = make(map[criticalTeleportTile]*Player)
+	for y := foema.Y - 7; y <= foema.Y+7; y++ {
+		for x := foema.X - 7; x <= foema.X+7; x++ {
+			w.criticalTeleportTiles[criticalTile(x, y, "")] = foema
+		}
+	}
+	if !pvpTestCast(t, w, foema, victim, 31) || playerCurHP(victim.Char) != playerMaxHP(victim.Char)/2 ||
+		victim.X != deadX || victim.Y != deadY || !victim.DeadAt.IsZero() {
+		t.Fatal("Bless Revival did not revive in place when all pull destinations were occupied")
+	}
+	for _, viewer := range []*Player{killer, fresh} {
+		removed, created := false, false
+		for _, packet := range readPvPTestPackets(t, viewer) {
+			header := wire.ParseHeader(packet)
+			switch {
+			case header.Type == wire.OpRemoveMob && header.ID == victim.ID:
+				removed = binary.LittleEndian.Uint32(packet[12:16]) == 3
+			case header.Type == wire.OpCreateMob && binary.LittleEndian.Uint16(packet[16:18]) == victim.ID:
+				if !removed || created || binary.LittleEndian.Uint16(packet[12:14]) != deadX || binary.LittleEndian.Uint16(packet[14:16]) != deadY {
+					t.Fatalf("%s received an early, duplicate, or displaced living actor", viewer.Char.Name)
+				}
+				created = true
+			}
+		}
+		if !created {
+			t.Fatalf("%s did not receive the revived actor", viewer.Char.Name)
+		}
+	}
+	clear(w.criticalTeleportTiles)
+	clock.Advance(time.Second)
+	w.advancePlayerMovement(victim, clock.Now())
+	w.advancePlayerMovement(witness, clock.Now())
+	if victim.X != deadX || victim.Y != deadY || witness.Y != witnessY-2 {
+		t.Fatal("the old dead route resumed or the unrelated living route stopped")
+	}
+	pvpTestRouteNorth(t, w, victim, "2")
+	clock.Advance(time.Second)
+	w.advancePlayerMovement(victim, clock.Now())
+	if victim.X != deadX || victim.Y != deadY-1 {
+		t.Fatal("the revived player could not start a fresh route at its announced position")
+	}
+}
+
 func TestPvPTowerWarKillPolicyThroughCombatPacket(t *testing.T) {
 	fixture := newPvPCatalogFixture(t)
 	for _, scenario := range []struct {

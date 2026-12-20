@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"sync"
@@ -50,6 +51,7 @@ func TestSerializationConflictProbe(t *testing.T) {
 	for _, workers := range []int{1, 2, 4} {
 		retriesBefore := metricPostgresTxRetries.Value()
 		var failed atomic.Int64
+		writeErrors := make([]error, len(list))
 		var wg sync.WaitGroup
 		started := time.Now()
 		for worker := range workers {
@@ -62,6 +64,7 @@ func TestSerializationConflictProbe(t *testing.T) {
 					state := &model.CharState{Version: model.CharStateVersion}
 					if err := st.SavePlayerStateBatch(nil, account.Chars[0].UID, state, account); err != nil {
 						failed.Add(1)
+						writeErrors[i] = err
 					}
 				}
 			}()
@@ -69,5 +72,73 @@ func TestSerializationConflictProbe(t *testing.T) {
 		wg.Wait()
 		t.Logf("workers=%d writes=%d failed=%d retries=%d elapsed=%s", workers, accounts, failed.Load(),
 			metricPostgresTxRetries.Value()-retriesBefore, time.Since(started).Round(time.Millisecond))
+		// Read back after stopping the timer. A fast failed batch is never a pass.
+		for i, expected := range list {
+			if err := serializationProbeError(st, expected, writeErrors[i]); err != nil {
+				t.Errorf("workers=%d account=%s: %v", workers, expected.Name, err)
+			}
+		}
+		if t.Failed() {
+			return
+		}
+	}
+}
+
+func serializationProbeError(st *PostgresStore, expected *model.Account, writeErr error) error {
+	if writeErr != nil {
+		return fmt.Errorf("certified write: %w", writeErr)
+	}
+	saved, err := st.LoadAccount(expected.Name)
+	if err != nil {
+		return fmt.Errorf("read back: %w", err)
+	}
+	if saved == nil || len(saved.Chars) == 0 {
+		return fmt.Errorf("missing saved character")
+	}
+	got, want := &saved.Chars[0], &expected.Chars[0]
+	if got.UID != want.UID || got.Gold != want.Gold {
+		return fmt.Errorf("durable character mismatch, gold=%d want=%d", got.Gold, want.Gold)
+	}
+	for i := range 30 {
+		if got.Inv[i].Index != want.Inv[i].Index {
+			return fmt.Errorf("durable item mismatch at slot %d", i)
+		}
+	}
+	return nil
+}
+
+func TestSerializationProbeRejectsFalseSuccess(t *testing.T) {
+	failure := errors.New("probe write rejected")
+	if !errors.Is(serializationProbeError(nil, nil, failure), failure) {
+		t.Fatal("lost write failure")
+	}
+	st, accounts := criticalAccountsPostgresFixture(t)
+	var wg sync.WaitGroup
+	results := make([]error, len(accounts))
+	for i, a := range accounts {
+		for slot := range 30 {
+			a.Chars[0].Inv[slot] = model.Item{Index: uint16(400 + slot)}
+		}
+		a.Chars[0].Gold += uint32(10 + i)
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			results[i] = st.SavePlayerStateBatch(nil, a.Chars[0].UID, &model.CharState{Version: model.CharStateVersion}, a)
+		}()
+	}
+	wg.Wait()
+	for i, a := range accounts {
+		if err := serializationProbeError(st, a, results[i]); err != nil {
+			t.Fatal(err)
+		}
+		a.Chars[0].Gold++
+		if err := serializationProbeError(st, a, nil); err == nil {
+			t.Fatal("accepted missing durable gold update")
+		}
+		a.Chars[0].Gold--
+		a.Chars[0].Inv[29].Index++
+		if err := serializationProbeError(st, a, nil); err == nil {
+			t.Fatal("accepted missing inventory update")
+		}
 	}
 }

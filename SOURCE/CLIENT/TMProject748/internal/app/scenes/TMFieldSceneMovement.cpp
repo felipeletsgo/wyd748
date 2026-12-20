@@ -1,4 +1,7 @@
 #include "pch.h"
+#include "../../application/PortalRoutes.h"
+#include "../../core/ClientLanguage.h"
+#include "../../application/TravelSelection.h"
 #include "../../application/BoundedText.h"
 #include "../../application/SceneSafetyPolicy.h"
 #include "TMFieldScene.h"
@@ -152,7 +155,12 @@ int TMFieldScene::UpdateTeleportPrompt()
 		return g_pMessageStringTable[index];
 	};
 
-	const bool isStanding = m_pMyHuman->m_eMotion == ECHAR_MOTION::ECMOTION_STAND01 ||
+	if (m_bTeleportMsg && m_nLastPotal != nPosIndex && m_pMessageBox && m_pMessageBox->m_dwMessage == 16)
+    {
+        if (m_pMessageBox->IsVisible()) CancelFieldConfirmation();
+        m_bTeleportMsg = 0;
+    }
+    const bool isStanding = m_pMyHuman->m_eMotion == ECHAR_MOTION::ECMOTION_STAND01 ||
 		m_pMyHuman->m_eMotion == ECHAR_MOTION::ECMOTION_STAND02;
 	if (isStanding)
 	{
@@ -222,59 +230,26 @@ int TMFieldScene::UpdateTeleportPrompt()
 
 						m_nLastPotal = nPosIndex;
 
-						char szGoto[256]{};
-						char* pPrompt = messageAt(43);
-						if (hasPortalIndex)
-						{
-							char* pNamedFormat = messageAt(208);
-							const auto& portal = g_TeleportTable[nPosIndex];
-							const char* pTarget = ui_text::RowOr(g_UIString, portal.targetLocaleRow, portal.szTarget);
-							if (pNamedFormat && pTarget &&
-								sprintf_s(szGoto, _countof(szGoto), pNamedFormat, pTarget) >= 0)
-								pPrompt = szGoto;
-						}
-
-						if (!pPrompt)
-						{
-							WYD748_DiagnosticsLog("teleport prompt unavailable x=%d y=%d attr=0x%02X index=%d\r\n",
-								x, y, bAttr, nPosIndex);
-						}
-						else
-						{
-							int nShowPrice = 0;
-							if (hasPortalIndex)
-							{
-								if (!m_cWarClan && m_pMyHuman->m_cMantua &&
-									m_pMyHuman->m_cMantua != 3)
-									nShowPrice = 1;
-								if (m_cWarClan == 7 && m_pMyHuman->m_cMantua != 1)
-									nShowPrice = 1;
-								if (m_cWarClan == 8 && m_pMyHuman->m_cMantua != 2)
-									nShowPrice = 1;
-								if (m_cWarClan == -1)
-									nShowPrice = 1;
-							}
-
-							if (hasPortalIndex && g_TeleportTable[nPosIndex].nPrice > 0 &&
-								nShowPrice == 1)
-							{
-								char* pPriceFormat = messageAt(207);
-								char szPrice[256]{};
-								if (pPriceFormat &&
-									sprintf_s(szPrice, _countof(szPrice), pPriceFormat,
-										g_TeleportTable[nPosIndex].nPrice) >= 0)
-									m_pMessageBox->SetMessage(pPrompt, 16, szPrice);
-								else
-									m_pMessageBox->SetMessage(pPrompt, 16, nullptr);
-							}
-							else
-							{
-								m_pMessageBox->SetMessage(pPrompt, 16, nullptr);
-							}
-						}
-						if (pPrompt)
-						{
-							m_pMyHuman->ClearSkillApproach();
+						// Hell Gate corridors have private, server-selected routes.
+                        const bool corridor = x == 1756 && (y == 3616 || y == 3644 || y == 3672);
+                        if (!hasPortalIndex && !corridor) return 1;
+                        char szGoto[96]{}, szPrice[64]{};
+                        char* pPrompt = messageAt(43);
+                        if (hasPortalIndex)
+                        {
+                            const auto& route = g_TeleportTable[nPosIndex];
+                            const bool pt = client_language::Session() == client_language::Language::Portuguese;
+                            sprintf_s(szGoto, pt ? "Ir para %s?" : "Go to %s?", pt ? route.pt : route.en);
+                            const char* cost = route.ticket ?
+                                (pt ? "%d de ouro + 1 entrada" : "%d gold + 1 entry") :
+                                (pt ? "%d de ouro" : "%d gold");
+                            sprintf_s(szPrice, cost, route.nPrice);
+                            pPrompt = szGoto;
+                        }
+                        if (pPrompt)
+                        {
+                            m_pMessageBox->SetMessage(pPrompt, 16, hasPortalIndex ? szPrice : nullptr);
+                            m_pMyHuman->ClearSkillApproach();
 							m_pMessageBox->SetVisible(1);
 							m_bTeleportMsg = 1;
 							WYD748_DiagnosticsLog("teleport prompt x=%d y=%d attr=0x%02X motion=%d index=%d visible=%d\r\n",
@@ -726,6 +701,10 @@ void TMFieldScene::AirMove_End(AirMoveEndReason reason)
 
 int TMFieldScene::AirMove_ShowUI(bool bShow)
 {
+    travel_selection::Reset(m_pPotalList, m_pControlContainer ?
+        static_cast<SButton*>(m_pControlContainer->FindControl(12546)) : nullptr);
+    if (bShow && m_stPotalItem.Header.ID)
+        CancelPortalSelection();
 	auto pPotalPanel = m_pPotalPanel;
 	if (!pPotalPanel)
 		return 0;

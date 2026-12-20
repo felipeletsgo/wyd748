@@ -1,4 +1,7 @@
 #include "pch.h"
+#include "../../application/PortalRoutes.h"
+#include "../../application/TravelSelection.h"
+#include "WYD748Assets.h"
 #include "CameraZoom.h"
 #include "../../application/AssetLoadValidation.h"
 #include "WeatherPacket.h"
@@ -46,10 +49,10 @@ namespace
 	constexpr RECT FieldMusicBounds = { 2048, 1792, 2688, 2304 };
 }
 
-void TMFieldScene::UpdateZoneMusic()
+int TMFieldScene::ZonePresentation()
 {
-	if (!m_pMyHuman || !m_pGround || !g_pApp || !g_pApp->m_binactive || !g_pApp->m_pBGMManager)
-		return;
+	if (!m_pMyHuman || !m_pGround)
+		return 0;
 
 	const POINT position{static_cast<LONG>(m_pMyHuman->m_vecPosition.x),
 		static_cast<LONG>(m_pMyHuman->m_vecPosition.y)};
@@ -83,7 +86,15 @@ void TMFieldScene::UpdateZoneMusic()
 	else if (tileX >= 17 && tileX <= 19 && tileY >= 30)
 		track = 11;
 
-	if (DS_SOUND_MANAGER::m_nMusicIndex != track)
+	return track;
+}
+
+void TMFieldScene::UpdateZoneMusic()
+{
+	if (!g_pApp || !g_pApp->m_binactive || !g_pApp->m_pBGMManager)
+		return;
+	const int track = ZonePresentation();
+	if (track && DS_SOUND_MANAGER::m_nMusicIndex != track)
 		g_pApp->m_pBGMManager->PlayMusic(track);
 }
 
@@ -132,14 +143,48 @@ void SetMinimapPos()
 	}
 }
 
+static bool LoadPortalPage(SListBox* list, int page)
+{
+	if (!list)
+		return false;
+	list->Empty();
+	travel_selection::PortalPage rows{};
+	if (list->m_nMaxCount - list->m_cEditable < 10 ||
+		!travel_selection::ReadPortalPage(WYD748_TextPath("UI\\PotalPos.txt").c_str(), page, rows))
+		return false;
+	for (auto& row : rows)
+	{
+		if (!list->AddItem(new SListBoxItem(row.text, row.color | 0xFF000000u,
+			0.f, 0.f, list->m_nWidth, 16.f, 0, 0x77777777u, 1u, 0)))
+		{
+			list->Empty();
+			return false;
+		}
+	}
+	if (list->m_pScrollBar)
+		list->m_pScrollBar->SetCurrentPos(0);
+	return true;
+}
+
 void TMFieldScene::SetVisiblePotal(int bShow, int nPos)
 {
+    travel_selection::Reset(m_pPotalList, m_pControlContainer ?
+        static_cast<SButton*>(m_pControlContainer->FindControl(12546)) : nullptr);
 	if (m_bAirmove_ShowUI == 1)
 		AirMove_ShowUI(0);
 
 	auto pPotalPanel = m_pPotalPanel;
-	if (!pPotalPanel)
+	if (!pPotalPanel || (bShow && !LoadPortalPage(m_pPotalList, nPos)))
+	{
+		if (pPotalPanel)
+			pPotalPanel->SetVisible(0);
+		else if (m_pPotalList)
+			m_pPotalList->Empty();
+		if (m_stPotalItem.Header.ID)
+			m_pendingPortalItem.Cancel();
+		m_stPotalItem = {};
 		return;
+	}
 
 	char strTmp1[32]{};
 	strncpy_s(strTmp1, g_pMessageStringTable[382], _TRUNCATE);
@@ -173,8 +218,6 @@ void TMFieldScene::SetVisiblePotal(int bShow, int nPos)
 	{
 		if (m_pSkillPanel)
 			m_pSkillPanel->m_bVisible = 0;
-
-		LoadMsgText2(m_pPotalList, "UI\\PotalPos.txt", 10 * nPos, 10 * (nPos + 1) - 1);
 
 		if (m_pPotalText)
 		{
@@ -465,7 +508,7 @@ int TMFieldScene::OnPacketCreateMobCompat(MSG_STANDARD* pStd)
 	// full source handler also updates party, trade, target and HUD controls;
 	// those controls are absent in the legacy resource and must not be touched
 	// while the character/world synchronization is being established.
-	if (!pStd || !m_pHumanContainer || !m_pGround)
+	if (!pStd || !m_pHumanContainer)
 		return 1;
 
 	auto pCreateMob = reinterpret_cast<MSG_CreateMob*>(pStd);
@@ -483,6 +526,8 @@ int TMFieldScene::OnPacketCreateMobCompat(MSG_STANDARD* pStd)
 	{
 		// Retire all target/effect references before creating the new actor.
 		// DeleteObject marks the old node; normal scene cleanup owns destruction.
+		CloseActorInteractions(pCreateMob->MobID);
+		m_merchantPricePolicies.Erase(pCreateMob->MobID);
 		pExisting->DelayDelete();
 		g_pObjectManager->DeleteObject(pExisting);
 		pExisting = nullptr;
@@ -506,6 +551,12 @@ int TMFieldScene::OnPacketCreateMobCompat(MSG_STANDARD* pStd)
 	}
 	if (pCreateMob->MobID == g_pObjectManager->m_dwCharID)
 		return 1; // Login owns the authoritative self's lifetime.
+
+	if (pCreateMob->MobID >= merchant_price_policy::MinMerchantID)
+	{
+		CloseActorInteractions(pCreateMob->MobID);
+		m_merchantPricePolicies.Erase(pCreateMob->MobID);
+	}
 
 	auto pHuman = new TMHuman(this);
 	if (!pHuman)
@@ -554,6 +605,8 @@ int TMFieldScene::OnPacketCreateMobCompat(MSG_STANDARD* pStd)
 		// and to enable the 0x39A click request, so the compat spawn must retain it.
 		memcpy(pHuman->m_TradeDesc, pCreateMobTrade->Desc, sizeof(pHuman->m_TradeDesc));
 		pHuman->m_TradeDesc[sizeof(pHuman->m_TradeDesc) - 1] = 0;
+        if (m_browseSerial && m_stAutoTrade.TargetID == pHuman->m_dwID)
+            RefreshShopName(pHuman);
 		if (pHuman->m_pAutoTradeDesc)
 			pHuman->m_pAutoTradeDesc->SetText(pHuman->m_TradeDesc, 0);
 	}
@@ -585,23 +638,15 @@ int TMFieldScene::OnPacketCreateMobCompat(MSG_STANDARD* pStd)
 	const TMVector2 vecPosition{
 		static_cast<float>(pCreateMob->PosX) + 0.5f,
 		static_cast<float>(pCreateMob->PosY) + 0.5f};
-	pHuman->InitPosition(vecPosition.x, m_pGround->GetHeight(vecPosition), vecPosition.y);
 	pHuman->m_cHide = (pHuman->m_dwID < 1000) && ((pHuman->m_stScore.Merchant & 1) != 0);
-	m_pHumanContainer->AddChild(pHuman);
 	// The roster outlives visible actors. Restore its projection after InitObject.
-	if (m_pPartyList)
-	{
-		for (int i = 0; i < m_pPartyList->m_nNumItem; ++i)
-		{
-			auto member = static_cast<SListBoxPartyItem*>(m_pPartyList->m_pItemList[i]);
-			if (member && member->m_nState != 1 && member->m_dwCharID == pHuman->m_dwID)
-			{
-				pHuman->m_bParty = 1;
-				pHuman->SetInMiniMap(0xAAFFFF00);
-				break;
-			}
-		}
-	}
+	ProjectPartyMember(pHuman->m_dwID, pHuman);
+	const float localHeight = m_pGround ? m_pGround->GetHeight(vecPosition) : -10000.0f;
+	if (localHeight == -10000.0f)
+		pHuman->InitFieldPosition(*this, vecPosition);
+	else
+		pHuman->InitPosition(vecPosition.x, localHeight, vecPosition.y);
+	m_pHumanContainer->AddChild(pHuman);
 	return 1;
 }
 

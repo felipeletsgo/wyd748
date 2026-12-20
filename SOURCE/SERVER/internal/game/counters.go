@@ -59,17 +59,24 @@ func spendCounters(p *Player, cost map[string]uint32) bool {
 	return true
 }
 
-// grantCounters credits balances, saturating at the maximum without wrapping.
+// grantCounters credits balances, saturating at the maximum without wrapping
+// and preserving any already-overcap balance without mutating it.
 func grantCounters(p *Player, reward map[string]uint32) {
 	if p == nil || len(reward) == 0 {
 		return
 	}
-	if p.SpecialCoins == nil {
-		p.SpecialCoins = make(map[string]uint32, len(reward))
-	}
 	for name, amount := range reward {
+		if amount == 0 {
+			continue
+		}
+		if p.SpecialCoins == nil {
+			p.SpecialCoins = make(map[string]uint32, len(reward))
+		}
 		balance := p.SpecialCoins[name]
-		if balance > model.MaxQuestCounter-amount {
+		if balance >= model.MaxQuestCounter {
+			continue
+		}
+		if amount > model.MaxQuestCounter-balance {
 			balance = model.MaxQuestCounter
 		} else {
 			balance += amount
@@ -91,6 +98,41 @@ func copyCounters(p *Player) map[string]uint32 {
 	return c
 }
 
+// canGrantItemCounters reports whether a grant_counter item can credit all
+// requested counters, or grant Warrior's Seal's Elite cape with valid balances.
+func canGrantItemCounters(p *Player, itemIndex uint16, rule model.VolatileRule) bool {
+	if p == nil || len(rule.Counters) == 0 {
+		return false
+	}
+	for name, amount := range rule.Counters {
+		balance := counterBalance(p, name)
+		if balance > model.MaxQuestCounter || amount > model.MaxQuestCounter {
+			return false
+		}
+		if amount > model.MaxQuestCounter-balance {
+			if itemIndex != warriorSealItem || name != fameCounter {
+				return false
+			}
+			if _, ok := warriorSealCape(p.Char); !ok {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// Prepare the cape before any counter or inventory mutation.
+func prepareCounterCape(ch *model.Char, itemIndex uint16) (model.Item, error) {
+	if itemIndex != warriorSealItem {
+		return model.Item{}, nil
+	}
+	change, eligible := warriorSealCape(ch)
+	if !eligible {
+		return model.Item{}, nil
+	}
+	return change.materialize(ch.Equip[model.CapeSlot])
+}
+
 // useCounterGrant implements the volatile "grant_counter" action. The item and
 // balance are saved atomically before confirmation; a failed save restores both.
 // Survivor's Locked Seal exchange is a quest recharge, not this item-use action.
@@ -100,15 +142,26 @@ func (w *World) useCounterGrant(s *net.Session, p *Player, item *model.Item, slo
 		s.Send(wire.SendItem(p.ID, placeInv, slot, *item))
 		return
 	}
+	if !canGrantItemCounters(p, item.Index, rule) {
+		s.Send(wire.SendItem(p.ID, placeInv, slot, *item))
+		return
+	}
+	cape, err := prepareCounterCape(p.Char, item.Index)
+	if err != nil {
+		resyncUsedItem(s, p, slot)
+		s.Send(wire.MessagePanel(w.msgFor(p, "_WG_Item_Use_Unavailable_Please_Try_Again")))
+		return
+	}
 	before := *item
 	countersBefore := copyCounters(p)
 	capeBefore := p.Char.Equip[model.CapeSlot]
 
 	grantCounters(p, rule.Counters)
-	eliteCape := before.Index == warriorSealItem && warriorSealCape(p.Char)
+	eliteCape := cape.Index != 0
 	var scoreBefore model.Score
 	runtimeBefore, attackSpeedBefore := p.Char.RuntimeScore, p.Char.RuntimeAttackSpeedPercent
 	if eliteCape {
+		p.Char.Equip[model.CapeSlot] = cape
 		scoreBefore = *p.Char.Score
 		w.recalcPlayer(p.Char)
 	}
@@ -127,13 +180,18 @@ func (w *World) useCounterGrant(s *net.Session, p *Player, item *model.Item, slo
 		s.Send(wire.SendItem(p.ID, placeInv, slot, *item))
 		return
 	}
+	w.cancelTrade(p, "item consumed")
 	s.Send(wire.SendItem(p.ID, placeInv, slot, *item))
 	if eliteCape {
 		w.publishWarriorSealCape(p)
+		if delta := counterBalance(p, fameCounter) - countersBefore[fameCounter]; delta < rule.Counters[fameCounter] {
+			s.Send(wire.MessagePanel(w.msgFor(p, "_WG_Seal_Fame_Credited_D", delta)))
+		}
 	}
-	for name, amount := range rule.Counters {
+	for name := range rule.Counters {
+		after := counterBalance(p, name)
 		log.Printf("[#%d] counter %q +%d = %d (item %d volatile %d)",
-			s.ID, name, amount, counterBalance(p, name), before.Index, code)
+			s.ID, name, after-countersBefore[name], after, before.Index, code)
 	}
 }
 

@@ -8,7 +8,75 @@ import (
 	"time"
 
 	"wydgo/internal/model"
+	"wydgo/internal/wire"
 )
+
+func TestDeadMovementCannotReplayAfterRecallAcknowledgement(t *testing.T) {
+	for _, outcome := range []string{"commit", "rejection"} {
+		t.Run(outcome, func(t *testing.T) {
+			w, p, _ := handlerTestWorld(t)
+			w.terrain = loadedFlatTerrain()
+			clock := newFakeClock(time.Unix(pvpTestStartUnix, 0))
+			w.clock = clock
+			claimCriticalTestPlayers(t, w, p)
+			setPlayerCurHP(p.Char, 0)
+			p.DeadAt = clock.Now().Add(-10 * time.Second)
+			deadX, deadY := p.X, p.Y
+			_, spawnX, spawnY := w.playerRecallSpawn(p.Char, true)
+			arrivalX, arrivalY := w.findFreePlayerPosition(spawnX, spawnY, 3, p)
+			gate, release := criticalGate(t)
+			backend := &criticalTestStore{entered: make(chan criticalWrite, 1), release: gate}
+			if outcome == "rejection" {
+				backend.failure = criticalCertifiedRejection(t)
+			}
+			queue := newCriticalTestQueue(t, &criticalInstanceAtomicTestStore{&criticalInstanceTestStore{backend}}, 1, 4)
+			t.Cleanup(release)
+			w.criticalWrites = newCriticalPersistenceOwner(queue)
+			if !w.recallPlayer(p, "restart") {
+				t.Fatal("dead player could not submit the recall")
+			}
+			proposal := awaitCriticalWrite(t, backend.entered)
+			move := func(op uint16) {
+				packet := wire.Build(op, p.ID, 52)
+				copy(packet[12:], movementRequestForTest(p.X, p.Y, p.X+1, p.Y, "6")[12:])
+				pvpTestFrame(t, w, p, packet)
+			}
+			for _, phase := range []string{"held", "completed before acknowledgement"} {
+				if phase == "completed before acknowledgement" {
+					release()
+					awaitReadyCriticalResults(t, queue, 1)
+				}
+				move(wire.OpAction)
+				move(wire.OpActionStop)
+				if len(w.criticalDeferred[p.Session]) != 0 || p.MovePublished || p.X != deadX || p.Y != deadY {
+					t.Fatalf("%s recall retained movement from the dead character", phase)
+				}
+			}
+			w.processCriticalCompletions(1)
+			clock.Advance(time.Second)
+			w.advancePlayerMovement(p, clock.Now())
+			if p.Session.IsClosed() || w.criticalPlayerReserved(p) || p.MovePublished || len(p.MoveAuthorityRoute) != 0 {
+				t.Fatal("acknowledgement left movement queued or interrupted the session")
+			}
+			if outcome == "rejection" {
+				if p.X != deadX || p.Y != deadY || playerCurHP(p.Char) != 0 {
+					t.Fatal("rejected recall changed the dead player's state")
+				}
+				return
+			}
+			if p.X != arrivalX || p.Y != arrivalY || !p.DeadAt.IsZero() ||
+				playerCurHP(p.Char) != playerCurHP(&proposal.accounts[0].Chars[p.CharSlot]) {
+				t.Fatal("recall did not revive the character at the proposed destination")
+			}
+			move(wire.OpAction)
+			clock.Advance(time.Second)
+			w.advancePlayerMovement(p, clock.Now())
+			if p.X != arrivalX+1 || p.Y != arrivalY {
+				t.Fatal("fresh movement did not resume after revival")
+			}
+		})
+	}
+}
 
 func TestCriticalRecallDetachedDepartureAndRevival(t *testing.T) {
 	for _, room := range []bool{false, true} {
@@ -26,7 +94,7 @@ func TestCriticalRecallDetachedDepartureAndRevival(t *testing.T) {
 					w.itemInstances = make(map[string]*ItemInstance)
 					w.pendingInstanceMembers = make(map[string]map[string]struct{})
 					w.pendingInstanceLeaders = make(map[string]string)
-					inst = &ItemInstance{Config: model.VolatileInstance{ID: "water-recall"}, RuntimeID: "water-recall",
+					inst = &ItemInstance{Config: model.VolatileInstance{ID: "water-recall", X: p.X, Y: p.Y, AreaRadius: 12}, RuntimeID: "water-recall",
 						LeaderID: p.ID, MemberIDs: []uint16{p.ID}, MemberCharacterUIDs: []string{p.Char.UID},
 						LeaderCharacterUID: p.Char.UID, HardDeadline: w.now().Add(time.Hour)}
 					w.itemInstances[inst.RuntimeID] = inst
