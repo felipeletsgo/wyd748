@@ -8,8 +8,10 @@ Server items compared: 3148. Differences by field:
 
 | Field | Differences |
 | --- | --- |
-| effects | 1775 |
-| mesh | 2 |
+| effects | 1785 |
+| mesh | 6 |
+| price | 4 |
+| pos | 2 |
 
 Client records with data but no server row: 3.
 
@@ -103,7 +105,7 @@ Differences: 36 {'ForceDamage (no server column)': 36}.
 
 ## Item names: `Itemname.bin` (client) vs `Itemname.csv` (server)
 
-Client names: 2886; server names: 3153; server names absent from the client: 267; names that differ: 2; client-only: 0.
+Client names: 2884; server names: 3153; server names absent from the client: 270; names that differ: 2; client-only: 1.
 
 | Index | Client | Server |
 | --- | --- | --- |
@@ -118,14 +120,10 @@ The optional CSV comparison is unavailable. See the binary comparison above.
 
 The TSV separates disk and loaded values. Tuples retain repeated effects in slot order.
 WYD748_LoadItemList applies mesh aliases. WYD748_ApplyItemListWide replaces the first matching slot.
-Loaded differences by field group {'effects': 1771, 'mesh': 7}.
+Loaded differences by field group {'effects': 1785, 'mesh': 11, 'price': 4, 'pos': 2}.
 
 | Item | Change | Disk | Loaded |
 | --- | --- | --- | --- |
-| 6015 | effect 7 | None | 100000 |
-| 6015 | effect 8 | None | 100000 |
-| 6015 | effect 9 | None | 100000 |
-| 6015 | effect 10 | None | 100000 |
 | 4020 | mesh | 2837 | 2860 |
 | 2103 | mesh from 870 | 0 | 36 |
 | 2103 | texture from 870 | 0 | 0 |
@@ -144,28 +142,28 @@ Loaded differences by field group {'effects': 1771, 'mesh': 7}.
 
 Coverage requires matching catalog checksums, gameplay bytes and names for each locale.
 
-- EN covers 3153/3153 server keys. Extra keys 3347.
-- PT covers 3153/3153 server keys. Extra keys 3347.
+- EN covers 3149/3153 server keys. Extra keys 3348.
+- PT covers 3149/3153 server keys. Extra keys 3348.
 
 ### Input SHA-256
 
 Text hashes use LF line endings.
 
-- SOURCE/CLIENT/client748/ItemList.bin `c0827a3e43d6596a48078fca14864dc868a90c3b0e1a0d739d8dceee284f5b1e`
+- SOURCE/CLIENT/client748/ItemList.bin `84caee1ad114c9c10cac11e4ac4ab3f58bce1682a8170abafe327dac417e07c8`
 - SOURCE/SERVER/data/catalog/itemlist.csv `adaf09375577b9c6828e74787d7434c617f02b59295178cf2e84fcfefe26b682`
-- SOURCE/CLIENT/client748/Itemname.bin `85f94862a322c4820f2664bf3c259bc32437e39a8701d6ed9af558b78891690b`
+- SOURCE/CLIENT/client748/Itemname.bin `acdcd7cc7e06565f5113e411ce502e28df2105d491735a23515bded244c6c8bb`
 - SOURCE/SERVER/data/catalog/Itemname.csv `e93a8ceb600878d8e2f8d9567ce4fac9b258a603e973ab3bd5d1bb29ff9627e0`
-- SOURCE/CLIENT/client748/ItemListWide.csv `dcc77185def369f857aeb805b8479fe101524828954b33f322d897b2a6497ce0`
+- SOURCE/CLIENT/client748/ItemListWide.csv `48d6e064c20068633a5bf5ad056fb70210eb1c7aa8b828e838c72c37cc3d767f`
 - SOURCE/CLIENT/TMProject748/internal/ui/ItemEffect.h `77992e7c378c205d59113bdf76c033ae4ddc1c0653f9046349273841b86b4f1b`
 - SOURCE/SERVER/data/catalog/ItemEffect.h `b140828c4d2d3863347dbebae0e3d70e670810f2dceaecf04e542c88cbf26f24`
 - SOURCE/CLIENT/client748/SkillData.bin `d5902527a39027da1bc172002678426cda2645f39ee2cc5fc7571c5a95770669`
 - SOURCE/SERVER/data/catalog/SkillData.csv `e62b81e2de62091d1407dfce33f9d54a8e6b7dba2d77ca0ef74188ceeafbd522`
 - SOURCE/CLIENT/TMProject748/internal/core/LegacyDWeaponVisuals.h `1fd3b717f8a49c6f4409eeedd11a53ffb98e8aab4b961738a6125181e064155e`
 - SOURCE/CLIENT/TMProject748/internal/core/WYD748Assets.cpp `a13cf616973665cd304dc1ac31be7476e3cfa71d65d3b52294d0df96ee064172`
-- SOURCE/CLIENT/client748/EN/ItemList.bin `74b02a9f4cf40c3822428c22f4d4279d860d2d53ecbeaefe2bc5a4c0b4688bbf`
-- SOURCE/CLIENT/client748/EN/Itemname.bin `0af075c3fae10156222e668c90346da2375640098b5d3d652cf5d1ae086e7e19`
-- SOURCE/CLIENT/client748/PT/ItemList.bin `5ead5eab8142d8707b3fdae49d04062e40e007a1d06912cc2a54b87b6d3e2118`
-- SOURCE/CLIENT/client748/PT/Itemname.bin `807c74a91ef7f53ec9e02764785997edfcda70d971ca13b5c9fa1a8b796eb3e1`
+- SOURCE/CLIENT/client748/EN/ItemList.bin `d9cfefff457e9a0185406efc33979f4302a693927ac7bda71b480cf001910e20`
+- SOURCE/CLIENT/client748/EN/Itemname.bin `f80d4c0f5e09e00076114a9cfbd0424f69933171262fa23f8fdfc6c7fb0ab431`
+- SOURCE/CLIENT/client748/PT/ItemList.bin `62fb2699da68965678645bbea946d019f6a5e7721d86cfe88a0d90e3276c8373`
+- SOURCE/CLIENT/client748/PT/Itemname.bin `c2adcd21a3889a32a94106a48779657b63bdcf84120e5e45c833ff2b8f2549e3`
 
 <!-- Decisions below are maintained by hand and kept on regeneration. -->
 
