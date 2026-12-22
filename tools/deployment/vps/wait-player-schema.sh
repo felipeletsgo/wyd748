@@ -6,11 +6,13 @@ wait_seconds=${1:-20}
 [[ "$wait_seconds" =~ ^[1-9][0-9]{0,2}$ ]] || { echo 'Invalid schema wait timeout' >&2; exit 2; }
 deadline=$((SECONDS + wait_seconds))
 last='PostgreSQL did not return the schema state'
+probe_output=$(mktemp)
+trap 'rm -f -- "$probe_output"' EXIT
 while (( SECONDS < deadline )); do
     remaining=$((deadline - SECONDS))
     if (( remaining > 2 )); then remaining=2; fi
-    if result=$(timeout -s KILL "${remaining}s" runuser -u postgres -- \
-        psql -X -qAt -p 5433 -d wydgo -v ON_ERROR_STOP=1 2>&1 <<'SQL'
+    if timeout -s KILL "${remaining}s" runuser -u postgres -- \
+        psql -X -qAt -p 5433 -d wydgo -v ON_ERROR_STOP=1 >"$probe_output" 2>&1 <<'SQL'
 WITH required(name, kinds) AS (VALUES
     ('accounts', 'rp'),
     ('web_auth_limits', 'rp'),
@@ -23,12 +25,14 @@ FROM required
 LEFT JOIN pg_class relation ON relation.oid = to_regclass('public.' || required.name)
 WHERE relation.oid IS NULL OR strpos(required.kinds, relation.relkind::text) = 0;
 SQL
-    ); then
+    then
+        IFS= read -r -n 300 result < "$probe_output" || true
         if [[ $result == ready ]]; then exit 0; fi
         last="Missing or invalid relations: $result"
     else
         code=$?
-        last="PostgreSQL schema probe failed or timed out ($code). ${result:0:300}"
+        IFS= read -r -n 300 result < "$probe_output" || true
+        last="PostgreSQL schema probe failed or timed out ($code). $result"
     fi
     if (( SECONDS < deadline )); then sleep 1; fi
 done
