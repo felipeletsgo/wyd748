@@ -3,22 +3,20 @@
 Reviewed on 2026-12-22 UTC. Use this page for the latest recorded deployment and
 launch decisions. Use the owning documents for procedures and defect status.
 
-## Active release 7.48.208 beta
+## Active release 7.48.209 beta
 
-Release `20261222T002414Z` became active at 00:30:16 UTC on 2026-12-22.
-The launcher serves mandatory patch `48208`. Both channels require client
-revision `0x07480008` or later in this release line. The portal advertises
-7.48.208 in English and Brazilian Portuguese.
+Release `20261222T025344Z` became active at 02:57 UTC on 2026-12-22.
+The launcher serves mandatory patch `48209`. Both channels require client
+revision `0x07480009` or later in this release line. The portal advertises
+7.48.209 in English and Brazilian Portuguese.
 
-The two game channels and player API passed readiness. PostgreSQL stayed
-online at schema v22. The production backup passed an isolated restore on
-the same schema. The restored snapshot contained zero reserved QA items and
-zero seals requiring recovery.
+The owner authorized a clean test server without a backup. The database started
+empty at schema v22. Earlier accounts, WYD backups and releases no longer exist on the VPS.
+No rollback release or database copy is available. The daily backup timer is disabled at the owner's request.
 
-Windows DX11 build, WARP and crash capture checks passed for the published pair.
-Gameplay acceptance for 7.48.208 remains pending.
-The [release receipt](../.agents/research/release-history.md#patch-48208-beta-candidate--2026-12-21)
-records the exact artifacts, deployment verification and rollback requirements.
+Gameplay acceptance for 7.48.209 on the VPS remains pending.
+The [release receipt](../.agents/research/release-history.md#patch-48209-beta-reset--2026-12-22)
+records the artifacts, the removal scope and the verification.
 
 ## Public portal and launcher routes
 
@@ -50,9 +48,8 @@ appear in the release history.
 
 ## Pre-activation validation
 
-The locally installed Win32 revision 9 candidate is the next local patch after
-the published 7.48.208 pair. See the active release receipt for its crash
-capture evidence and the bug register for the candidate's visual checks.
+The locally installed Win32 revision 9 pair matches the published 7.48.209 pair.
+See the active release receipt for its crash capture evidence and the bug register for its visual checks.
 The [candidate validation](bug-register.md#december-17-candidate-validation) records focused server and PostgreSQL checks.
 The [December 18 follow-up](bug-register.md#december-18-candidate-validation) covers critical persistence, autosave, shutdown, hatchling recovery, and restored instance entry.
 The December 18 Windows race sweep passed all 2,078 selected game and companion tests.
@@ -68,7 +65,7 @@ new view on existing schema v22 installations. The activation verified portal re
 access and the Caddy route. Unbound legacy marks require a new upload.
 
 The [economy changes](bug-register.md#economy-review-december-2026) use revision 7
-for patch `48207`. The local visual fixes use `0x07480009` for unpublished patch `48209`.
+for patch `48207`. The visual fixes use `0x07480009` in published patch `48209`.
 
 The active release includes the [skill mana costs](client/combat-control.md#skill-mana-costs),
 [player visibility correction](bug-register.md#bug-072--player-view-entry),
@@ -137,15 +134,15 @@ Keep the release in beta until these checks have evidence for the selected candi
 
 | Acceptance | Evidence still required |
 | --- | --- |
-| Backup recovery | The 48208 archive passed restore, ownership and write/read after reopening. Verify retained copies, rotation and operator alert delivery on independent hosts. [Restore procedure](server/public-launch.md#database-restore-rehearsal) |
+| Backup recovery | The owner disabled backups on the test server on 2026-12-22. Before launch, enable `wyd-backup.timer`, rehearse a restore, and verify retained copies, rotation and operator alert delivery on independent hosts. [Restore procedure](server/public-launch.md#database-restore-rehearsal) |
 | Launch topology | [IN-009](bug-register.md#in-009--standalone-channels-share-durable-instance-rows) passed local PostgreSQL checks. Run both Linux channel processes. Verify login, durable save, instance recovery after restart, channel transfer and relogin. [Deployment procedure](server/public-launch.md) |
 | QA content | Patches 48207 and 48208 supply launch-filtered catalogs. The restored production snapshot contained zero reserved items in accounts, projections and shops, and zero active QA NPC definitions. Verify installation through the launcher. See [REL-03](bug-register.md#december-20-launch-catalog-review). |
 | Final release artifacts | Match security and build checks to the executable hashes selected for launch. [Audit evidence](server/prelaunch-audit-2026-11-26.md#validation-and-release-evidence) |
 | Character state rollback | Verify the selected rollback reader against an authorized launch database copy before activating writers with fractional effect deadlines. [Rollback census](server/operations.md#equipment-and-effect-deadlines) |
-| Channel stop and boot | The source keeps both channels stopped after a staff shutdown and restores the panel relay after a restart. Activate the Compose files and boot unit on the VPS, then verify shutdown, restart and host boot. [Procedure](server/public-launch.md#channel-stop-restart-and-boot) |
-| Client address behind Cloudflare | The source accepts `CF-Connecting-IP` only from Cloudflare networks. The active Caddy configuration still needs this change. Load it on the VPS and verify per-network quotas with two networks. [Contract](server/public-launch.md#client-address-behind-cloudflare) |
-| Client and advertised content | The owner confirmed shop use, combat, player trade, and NPC purchases and sales for 7.48.207. Authenticated Windows DX11 sessions verified the local bow buff and field vegetation changes on loopback. Patch 48208 published these changes. VPS gameplay for 7.48.208 remains pending. [Bug register](bug-register.md#december-20-client-visual-follow-up) · [Client adaptation](client/port-748.md) |
-| Hunting travel | The local Windows DX11 client verified the scroll order in EN and PT. Check the launch database and resolve the camera defect at the Hunter Troll landing. [Travel acceptance](bug-register.md#december-20-travel-panel-acceptance) |
+| Channel stop and boot | The VPS passed crash recovery, clean stop, relay recovery and a boot unit start on 2026-12-22. Verify shutdown and restart from the staff panel and one host reboot. [Procedure](server/public-launch.md#channel-stop-restart-and-boot) |
+| Client address behind Cloudflare | The active Caddy configuration accepts `CF-Connecting-IP` only from Cloudflare networks. The player API received the visitor address and ignored forged headers on 2026-12-22. Verify registration quotas from two networks. [Contract](server/public-launch.md#client-address-behind-cloudflare) |
+| Client and advertised content | The owner confirmed shop use, combat, player trade, and NPC purchases and sales for 7.48.207. Authenticated Windows DX11 sessions verified the local bow buff and field vegetation changes on loopback. Patch 48208 published these changes. VPS gameplay for 7.48.209 remains pending. [Bug register](bug-register.md#december-20-client-visual-follow-up) · [Client adaptation](client/port-748.md) |
+| Hunting travel | The local Windows DX11 client verified the scroll order in EN and PT. Patch 48209 corrects the camera at the Hunter Troll landing ([BUG-078](bug-register.md#visual-follow-up--2026-12-22)). Check it on the VPS. [Travel acceptance](bug-register.md#december-20-travel-panel-acceptance) |
 
 The [bug register](bug-register.md#queue) owns current report status.
 The [persistence plan](server/critical-persistence-plan.md#current-gaps-and-acceptance-criteria)

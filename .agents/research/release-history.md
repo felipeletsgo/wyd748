@@ -10,7 +10,32 @@ This archive preserves dated release and implementation records. Delivery and pe
 The owner authorized a clean installation of the test server on the VPS.
 The owner requested no backup and the removal of all WYD game data, backups and earlier releases.
 Client revision 9 and patch `48209` correct BUG-075 through BUG-079.
-Publication and activation results follow after verification.
+
+Release `20261222T025344Z` uses commit `46630c02a10db930f1280a0f9254f9d3d2113b0f`.
+The Compose image is `wyd:48209-665e1d8aa9b8`.
+
+- Release archive SHA-256 is `665e1d8aa9b86f98aa08d68ff8a27e5bb0b5875aafbdb214868d1d47bba86437`.
+  Manifest SHA-256 is `6ef188ee12b69a9ef2392d44ea5643e7f0543f7c9809f0e176756415ce251c03`.
+  All 14,371 files matched after extraction. The image files passed hash verification.
+- Patch `48209` SHA-256 is `e57085a151616421432d03e569f81db305e57919fb33d14bd80f05eac9a06255`.
+  It has 15 entries. The public HTTPS download matched. Publication preceded server activation.
+- `WYD.exe` SHA-256 is `8d60d875b3cfc37c8cfb7cb046f7ac9e02fc54a64a4b1179a0bf02d1306a1c25`.
+  `WydCrashReporter.dll` SHA-256 is `76415ca187738dfe11853a27a82db15076ce5e59efe0de3554690cbda6b69313`.
+  The passed WER capture receipt is `35d4efc5b6c84f8f906ed5c3d4cbaf7d`. A later run in another session
+  did not get external captures for the same executable. The WARP gates passed.
+- Removed: the `wyd_database` volume, Compose state, 18 database dumps, earlier releases and images,
+  archived clients, native units and configuration, and earlier Caddy fragments of the WYD site.
+- Kept: patches 48201 to 48208, the Turnstile key, DNS, Cloudflare, certificates, the host Caddyfile and other projects.
+  The stopped native PostgreSQL cluster on port 5433 was not inspected or changed.
+- The new database has zero accounts at schema v22. The state preparation generated new database passwords and a new staff PIN.
+- Public pages, readiness, channel status, the feed and both game ports passed. `forjago.com` returned 200.
+- Killing channel 1 restarted it. The panel returned after 14 seconds. After `SIGTERM`, both channels stayed stopped with exit `0`.
+  `wyd-channels.service` started them again. The host was not rebooted because it serves other projects.
+- The player API received the operator address through Cloudflare. A direct request with forged headers kept `127.0.0.1`.
+- The [source validation](https://github.com/felipeletsgo/wyd748/actions/runs/50952857716) passed for `9781c7476`.
+  Commit `46630c02a` changes only portal content and this record. Its portal build and 256 portal tests passed locally.
+
+Staff panel shutdown, registration with Turnstile, staff sign-in and gameplay remain pending.
 
 ### Patch 48208 beta candidate — 2026-12-21
 

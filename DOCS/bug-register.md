@@ -97,11 +97,11 @@ in progress. No publication or restart is authorized by this register.
 | BUG-072 | P2 | Entering view plays a teleport effect on nearby players | Active in 7.48.206. [Player view entry](#bug-072--player-view-entry) |
 | BUG-073 | P2 | A missing target field prevents loading the skill catalog | Active in 7.48.206. [Skill catalog](#bug-073--skill-catalog) |
 | BUG-074 | P2 | Three Sephira weapons require attributes to equip | Active in 7.48.206. [Sephira requirements](#bug-074--sephira-requirements) |
-| BUG-075 | P3 | The monster counter overlaps the minimap at 1024×768 | Corrected in the local 7.48.209 candidate. `CLIENT-TESTED` at 1024×768. [Visual follow-up](#visual-follow-up--2026-12-22) |
-| BUG-076 | P3 | The Water HUD omits the ten-second exit period | Corrected in the local 7.48.209 candidate. `CLIENT-TESTED` with the exit countdown and server timer contract. [Visual follow-up](#visual-follow-up--2026-12-22) |
-| BUG-077 | P3 | The Griphon Master panel clips PT names and headers | Corrected in the local 7.48.209 candidate. `CLIENT-TESTED` in EN and PT. [Visual follow-up](#visual-follow-up--2026-12-22) |
-| BUG-078 | P2 | The camera shows geometry and sky at the Hunter Troll landing | Corrected in the local 7.48.209 candidate at `(2529, 1881)`. `CLIENT-TESTED`. [Visual follow-up](#visual-follow-up--2026-12-22) |
-| BUG-079 | P3 | The PT guild invitation label overlaps the Ally button at 800×600 | Corrected in the local 7.48.209 candidate. `CLIENT-TESTED` at 800×600. [Visual follow-up](#visual-follow-up--2026-12-22) |
+| BUG-075 | P3 | The monster counter overlaps the minimap at 1024×768 | Included in 7.48.209. `CLIENT-TESTED` at 1024×768. [Visual follow-up](#visual-follow-up--2026-12-22) |
+| BUG-076 | P3 | The Water HUD omits the ten-second exit period | Included in 7.48.209. `CLIENT-TESTED` with the exit countdown and server timer contract. [Visual follow-up](#visual-follow-up--2026-12-22) |
+| BUG-077 | P3 | The Griphon Master panel clips PT names and headers | Included in 7.48.209. `CLIENT-TESTED` in EN and PT. [Visual follow-up](#visual-follow-up--2026-12-22) |
+| BUG-078 | P2 | The camera shows geometry and sky at the Hunter Troll landing | Included in 7.48.209 at `(2529, 1881)`. `CLIENT-TESTED`. [Visual follow-up](#visual-follow-up--2026-12-22) |
+| BUG-079 | P3 | The PT guild invitation label overlaps the Ally button at 800×600 | Included in 7.48.209. `CLIENT-TESTED` at 800×600. [Visual follow-up](#visual-follow-up--2026-12-22) |
 
 ### Visual findings — 2026-12-21
 
@@ -120,7 +120,7 @@ in progress. No publication or restart is authorized by this register.
 The local candidate uses client revision 9 and identity `0x07480009`.
 Its Windows executable SHA-256 is
 `8D60D875B3CFC37C8CFB7CB046F7AC9E02FC54A64A4B1179A0BF02D1306A1C25`.
-The candidate is unpublished and does not authorize a server restart.
+Patch 48209 published this executable on 2026-12-22.
 
 - **BUG-075.** Center the counter at a fixed UI offset. A Windows DX11 capture at
   1024×768 keeps it clear of the minimap and the target bar.
@@ -136,8 +136,8 @@ The candidate is unpublished and does not authorize a server restart.
   shows `Expulsar`, `Aliado` and `Convidar` without overlap.
 
 Automated client, server, WARP and focused race checks passed. Physical-GPU
-acceptance remains separate from the WARP render gates. Publication and
-activation remain pending.
+acceptance remains separate from the WARP render gates. The VPS activated
+7.48.209 on 2026-12-22. VPS gameplay acceptance remains pending.
 
 ### BUG-074 — Sephira requirements
 

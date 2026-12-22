@@ -7,7 +7,8 @@ for the reconciled implementation matrix. Hidden Valley access is documented
 separately; its current server/data implementation is included in the latest release.
 
 Production uses [Compose](#compose-deployment). The native game and player API units are historical.
-The host still runs Caddy, `wyd-backup.timer`, `wyd-backup.service` and the log reader under systemd.
+The host still runs Caddy, `wyd-channels.service` and the log reader under systemd.
+The owner disabled `wyd-backup.timer` on the test server on 2026-12-22. Enable it before launch.
 
 ## Launch content
 
@@ -131,7 +132,9 @@ Install `relay.sh` beside the Compose file. The panel can take about 30 seconds 
 **AUTOMATED TESTED.** `test_compose_channels.py` covers the policy, boot hold and relay exits.
 A local Compose fixture with PostgreSQL 18 reproduced the stale relay and the unwanted start after exit `0`.
 It then passed shutdown, restart, held boot and operator start.
-Verify the boot unit after a clean engine stop on Linux staging. VPS activation is pending.
+The VPS runs this configuration since 2026-12-22. A killed channel restarted, and the panel returned after 14 seconds.
+Both channels stayed stopped after exit `0`. `wyd-channels.service` then started them.
+A staff panel shutdown and a full host reboot remain unverified on the VPS.
 
 The `prepare-state.sh` target must be empty. The script validates the existing publisher feed.
 It installs `SrvCont.htm` from the inventory and generates local database credentials
@@ -151,7 +154,9 @@ Compare the network list with the published list before each Caddy change. A mis
 makes its visitors share one quota. Regenerate the Compose copy from the reviewed source before loading it.
 
 **AUTOMATED TESTED.** `test_caddy_client_address.py` sends IPv4, IPv6, forged and missing headers through Caddy 2.11.9.
-Set `WYD_TEST_CADDY` when `caddy` is not in `PATH`. Without Caddy, the live cases skip. VPS activation is pending.
+Set `WYD_TEST_CADDY` when `caddy` is not in `PATH`. Without Caddy, the live cases skip.
+The VPS loaded this rule on 2026-12-22. A capture at the player API showed the real visitor address through Cloudflare.
+A direct request with forged headers kept its peer address.
 
 ## Scope and release gates
 
