@@ -130,7 +130,7 @@ jobs:
         shell: bash
         run: |
           go test -p 1 -count=1 -json -skip '^TestPlayerDatabaseIntegration$' ./... > "$RUNNER_TEMP/server.jsonl" || {
-            tail -100 "$RUNNER_TEMP/server.jsonl"
+            python3 -B ../../tools/repository/report_go_test_failures.py "$RUNNER_TEMP/server.jsonl"
             exit 1
           }
           python3 -B ../../tools/repository/verify_database_tests.py "$RUNNER_TEMP/portal.jsonl" "$RUNNER_TEMP/server.jsonl"
