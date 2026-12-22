@@ -1,9 +1,10 @@
 # Shared multilingual client
 
-Status: the multilingual full-client baseline was published as 7.48.001;
+Status: this contract is active in the release recorded by [current state](../current-state.md).
+The dated history follows. The multilingual full-client baseline was published as 7.48.001;
 audit corrections were published as mandatory patch 7.48.002, followed by the
 caption legibility correction in mandatory patch 7.48.003 on 2026-10-24,
-with paired server minimum revision 3 active. Candidate builds and automated
+with server minimum revision 3 at that date. Candidate builds and automated
 validation passed. The installed local game executable was verified as 7.48.003
 on October 25; a subsequent caption candidate is built locally only (see below).
 The production native launcher and its language extension

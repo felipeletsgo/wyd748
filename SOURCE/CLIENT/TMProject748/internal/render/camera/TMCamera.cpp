@@ -74,6 +74,9 @@ TMVector3 TMCamera::UpdateCameraPosition(float sightLength)
         if ((dwElapsedTime > 1000 && m_nEarthLevel != 10) ||
             (dwElapsedTime > 5000 && m_nEarthLevel == 10))
         {
+            // A background window can miss the last entry animation sample.
+            if (m_nEarthLevel == 10)
+                sightLength = m_fSightLength = m_fWantLength;
             m_dwSetTime = 0;
             m_nEarthLevel = 0;
             m_fHorizonAngle = m_fBackHorizonAngle;

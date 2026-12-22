@@ -1,10 +1,13 @@
-# Public portal and native VPS deployment
+# Public portal and VPS deployment
 
 This document is an append-only deployment ledger: initial setup and older
 feature descriptions reflect their recorded dates. Use [current state](../current-state.md)
 for the latest verified release and [website feature status](website-feature-status.md)
 for the reconciled implementation matrix. Hidden Valley access is documented
 separately; its current server/data implementation is included in the latest release.
+
+Production uses [Compose](#compose-deployment). The native game and player API units are historical.
+The host still runs Caddy, `wyd-backup.timer`, `wyd-backup.service` and the log reader under systemd.
 
 ## Launch content
 
@@ -98,19 +101,65 @@ for its image, configuration and verification.
   readiness, both channels, database ownership, socket permissions, the
   original client IP, host journal queries, and shutdown persistence.
 
+### Channel stop, restart and boot
+
+`MODERNIZACAO_COMPATIVEL`. Both channels use `restart: on-failure`:
+
+| Event | Result |
+| --- | --- |
+| Staff shutdown, exit `0` | Both channels stay stopped. The staff panel is offline. |
+| Staff restart, exit `75` | Docker starts both channels again. |
+| Crash or incomplete drain | Docker starts the channel again. |
+| Host or Docker start | `wyd-channels.service` starts the channels, except after a completed staff shutdown. |
+
+Start both channels after a shutdown:
+
+```sh
+sudo bash /srv/wyd-go/deployment/compose/start-channels.sh \
+  /srv/wyd-go/deployment/compose/compose.yaml /srv/wyd-go/compose/release.env
+```
+
+Docker does not resume a cleanly stopped `on-failure` container when the engine starts.
+Install and enable `compose/wyd-channels.service` together with this Compose file.
+Its `--boot` mode compares the last completed maintenance plan with the channel start time.
+An operator start after the shutdown permits later boot starts.
+
+The staff and player relays share their target's network namespace. A restarted target gets a new one.
+[relay.sh](../../tools/deployment/vps/compose/relay.sh) exits after four failed probes, so Docker starts it in the current namespace.
+Install `relay.sh` beside the Compose file. The panel can take about 30 seconds to return after a restart.
+
+**AUTOMATED TESTED.** `test_compose_channels.py` covers the policy, boot hold and relay exits.
+A local Compose fixture with PostgreSQL 18 reproduced the stale relay and the unwanted start after exit `0`.
+It then passed shutdown, restart, held boot and operator start.
+Verify the boot unit after a clean engine stop on Linux staging. VPS activation is pending.
+
 The `prepare-state.sh` target must be empty. The script validates the existing publisher feed.
 It installs `SrvCont.htm` from the inventory and generates local database credentials
 and a staff PIN. Keep `private/` out of the archive and Git. Enter the valid
 Turnstile secret without echo during authorized setup. Use an isolated
 credential for the rehearsal. Test real Turnstile verification separately.
 
+### Client address behind Cloudflare
+
+`MODERNIZACAO_COMPATIVEL`. Registration and sign-in quotas use the address in `X-Forwarded-For`.
+[wyd-site.caddy](../../tools/deployment/vps/wyd-site.caddy) sets one address for the staff panel, player API and guild marks:
+
+- A peer in the [Cloudflare networks](https://www.cloudflare.com/ips/) supplies the visitor in `CF-Connecting-IP`.
+- Any other peer keeps its own address. Caddy ignores the headers it sends.
+
+Compare the network list with the published list before each Caddy change. A missing network
+makes its visitors share one quota. Regenerate the Compose copy from the reviewed source before loading it.
+
+**AUTOMATED TESTED.** `test_caddy_client_address.py` sends IPv4, IPv6, forged and missing headers through Caddy 2.11.9.
+Set `WYD_TEST_CADDY` when `caddy` is not in `PATH`. Without Caddy, the live cases skip. VPS activation is pending.
+
 ## Scope and release gates
 
-The public origin is `https://wyd.forjago.com`. The Spaceship A record `wyd`
-points to `46.224.58.209` with a five-minute TTL. This is the same VPS as
-Forjago/app-td; that application's Docker database and Caddy host remain
-unchanged. WYD uses native Go processes and its own PostgreSQL 18 cluster
-listening only on `127.0.0.1:5433`.
+The public origin is `https://wyd.forjago.com`. Cloudflare holds the authoritative DNS
+and proxies the web records to the VPS at `46.224.58.209`. The game ports use that address directly.
+This is the same VPS as Forjago/app-td; that application's Docker database and Caddy host remain
+unchanged. WYD runs in its own Compose project. Its PostgreSQL 18 container
+has no published port. See [current state](../current-state.md#public-portal-and-launcher-routes).
 
 This batch is `MODERNIZACAO_COMPATIVEL`: the public HTTP API is new, but game
 account payloads, password hashing, the native credential limits and wire
@@ -119,7 +168,7 @@ The initial database was created empty; no local accounts, characters, guild
 registry, staff credentials or test accounts were imported. This is an initial
 installation decision, not a claim that the live database is still empty.
 
-The game listener is public on `0.0.0.0:8281` (ufw admits TCP 8281 only), and
+The game listeners are public on TCP ports 8281 and 8282, and
 the distributed `serverlist.bin` points every channel at `46.224.58.209`. The
 VPS never serves the game client: outbound traffic is a cost, so the full
 client is distributed through an external Google Drive link; the VPS serves
@@ -298,8 +347,8 @@ checks passed. Successful real player/staff sign-in after these new challenges
 still requires an operator test; static/build checks do not prove that flow.
 
 This is application hardening, not a penetration-test certification or a
-volumetric-DDoS guarantee. Cloudflare HTTP proxy/WAF is not active on the
-current direct-origin hostname. Game TCP protection and signed/authenticated
+volumetric-DDoS guarantee. At that date the hostname had no Cloudflare proxy.
+The [Cloudflare activation](../current-state.md#public-portal-and-launcher-routes) superseded that state on 2026-12-21. Game TCP protection and signed/authenticated
 legacy-launcher updates remain separate deployment concerns.
 
 The first publication attempt detected an established game
@@ -578,6 +627,10 @@ own `/var/lib/wyd-go` state/export directory.
 
 ## Deployment and operations
 
+The native installer, updater and game units in this section are historical. Use
+[Compose deployment](#compose-deployment) for production. The packaging, manifest and backup
+instructions remain current.
+
 Build the portal first from `SOURCE/SERVER/web/portal` with `npm run check` and
 `npm run build`. Package from the repository root:
 
@@ -675,10 +728,11 @@ that fix and was corrected in place on October 11, 2026.
 Operational checks on the VPS:
 
 ```sh
-systemctl status wyd-game wyd-player postgresql@18-main
+cd /srv/wyd-go/deployment/compose
+sudo docker compose --env-file /srv/wyd-go/compose/release.env ps
 curl -f https://wyd.forjago.com/readyz
-sudo journalctl -u wyd-game -u wyd-player --since '10 minutes ago'
-sudo ss -lntp
+sudo journalctl CONTAINER_TAG=wyd-compose-game-ch1 CONTAINER_TAG=wyd-compose-game-ch2 CONTAINER_TAG=wyd-compose-player --since '10 minutes ago'
+systemctl status caddy wyd-backup.timer
 sudo systemctl start wyd-backup.service
 ```
 

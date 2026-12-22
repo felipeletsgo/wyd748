@@ -1181,8 +1181,9 @@ acceptance remain open. No global language/release-readiness claim is made.
 `SOURCE/CLIENT/client748/WYDLauncher.exe` is the OnGame 7.47 launcher adapted to
 this client. It downloads incremental patches from the VPS, keeps
 `config.txt` and `guilds.txt` current and starts `WYD.exe`. Existing installations
-can still receive game corrections through this launcher. The current full client
-is hosted on the VPS over HTTPS; the historical Google Drive distribution is superseded.
+can still receive game corrections through this launcher. The
+[download page](https://wyd.forjago.com/download/) links the full client on Google Drive.
+The VPS serves only patches.
 
 Classification: `PARIDADE_NATIVA` for the patch protocol (traced in the
 native 7.47 launcher, compatible with the 7.48 `config.txt`, `Music.txt` and
@@ -1471,7 +1472,7 @@ pwsh -NoProfile -File tools/deployment/Publish-ClientPatch.ps1 -Version $version
 ```
 
 The current release line accepts versions from `48002` through `49999`.
-The example uses `48005` because the recorded feed already contains `48004`.
+The version in the example is illustrative.
 Read the live feed before each publication and use its maximum plus one.
 
 The default patch and full-client builders apply the [launch content policy](../server/public-launch.md#launch-content).
@@ -1509,7 +1510,7 @@ source-built language selector to its main dialog. Build and install with
 Distribute `WYDLauncher.exe` and `WYDLauncherLanguage.dll` together. See the
 [multilingual client contract](multilingual-client.md) for pinned provenance,
 the `lang.txt` contract, automated coverage and remaining visual validation.
-This local candidate has not been published.
+The [7.48.001 full client](#full-client-748001-2026-10-23-published) first published this pair.
 
 Every client patch is a mandatory update. The game server rejects, before
 authentication, any client whose compiled build revision is below its minimum
@@ -1543,8 +1544,8 @@ deploy it with the release.
 - Patcher: every original string, code byte and dialog verified against the
   7.47 image; output dialogs contain no non-ASCII text; code and data
   sections are byte-identical apart from the listed patches (automated).
-- Feed: `http://wyd.forjago.com/patch/update.htm` and `/patch/guilds.txt`
-  return 200 without redirect; other HTTP paths redirect to HTTPS.
+- Feed: `https://wyd.forjago.com/patch/update.htm` and `/patch/guilds.txt`
+  return 200. Every HTTP path redirects to HTTPS with status 308.
 - Patch builder: a dry run produced a valid ZIP whose entries match the
   client tree.
 - Not yet `CLIENT_TESTED`: the launcher window, settings dialog, a real

@@ -32,6 +32,9 @@ services:
 
   channel1:
     <<: *runtime
+    # Exit 0 is a staff shutdown and stays stopped. Exit 75 requests a restart.
+    # wyd-channels.service starts the channels when the host boots.
+    restart: &channel-restart on-failure
     command: [-config, /etc/wyd-go/server-ch1.txt]
     env_file: ${WYD_STATE_ROOT}/private/channel1.env
     volumes:
@@ -59,6 +62,7 @@ services:
 
   channel2:
     <<: *runtime
+    restart: *channel-restart
     command: [-config, /etc/wyd-go/server-ch2.txt]
     env_file: ${WYD_STATE_ROOT}/private/game.env
     volumes:
@@ -115,8 +119,8 @@ services:
     network_mode: service:channel1
     depends_on:
       channel1: {condition: service_healthy, restart: true}
-    entrypoint: [socat, 'UNIX-LISTEN:/proxy/staff.sock,unlink-early,fork,mode=0660', 'TCP4:127.0.0.1:8082']
-    volumes: ['${WYD_STATE_ROOT}/proxy:/proxy']
+    entrypoint: [bash, /relay.sh, /proxy/staff.sock, '8082']
+    volumes: ['${WYD_STATE_ROOT}/proxy:/proxy', './relay.sh:/relay.sh:ro']
     logging: *local-logs
 
   player-socket:
@@ -125,8 +129,8 @@ services:
     network_mode: service:player
     depends_on:
       player: {condition: service_healthy, restart: true}
-    entrypoint: [socat, 'UNIX-LISTEN:/proxy/player.sock,unlink-early,fork,mode=0660', 'TCP4:127.0.0.1:8083']
-    volumes: ['${WYD_STATE_ROOT}/proxy:/proxy']
+    entrypoint: [bash, /relay.sh, /proxy/player.sock, '8083']
+    volumes: ['${WYD_STATE_ROOT}/proxy:/proxy', './relay.sh:/relay.sh:ro']
     logging: *local-logs
 
 networks:

@@ -15,7 +15,7 @@ critical_persistence_workers=4
 critical_persistence_capacity=1024
 
 # Additional PIN required only by the web administration panel. Configure a
-# local value of 6 to 12 digits; never commit the production PIN.
+# local value of exactly six digits; never commit the production PIN.
 admin_access_pin=123456
 
 # Local panel started by tm.exe; logs remain in this console.

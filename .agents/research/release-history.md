@@ -62,6 +62,8 @@ the manual beacon only when the path is outside `/register*`, `/player*` and
 - Fifteen live route checks passed. Public pages included the integrity-tagged
   beacon and a matching CSP. Account, registration, administration, readiness,
   and patch-feed responses omitted the beacon and its CSP permission.
+  Correction, 2026-12-21: a later check found no `integrity` attribute on `/`
+  and `/pt/`. The portal source has none.
 - The native WinINet probe fetched the feed, guild list and patch `48207` over
   HTTPS with zero failures. The 1,493,564-byte ZIP matched the published
   SHA-256 `a71dd10c8a8af6c961566389e8b9f500aea7202604f3527b319836fc914e3c6a`.

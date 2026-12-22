@@ -221,6 +221,7 @@ constexpr int kQuizSendRejected = 340;
 constexpr int kLoginTimedOut = 341;
 constexpr int kChannelStatusUnavailable = 342;
 constexpr int kFieldActionPending = 344;
+constexpr int kTravelCost = 345;
 constexpr int kChannelTransferPending = 346;
 constexpr int kRuneDonationCaption = 347;
 constexpr int kMoveCloserToInteract = 348;

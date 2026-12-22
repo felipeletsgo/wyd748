@@ -80,7 +80,7 @@ Do not report success from exit code, empty tests, staging-file existence, or SS
 ## Verify, record, and clean
 
 - Download the advertised ZIP and verify feed, URL, archive, and entry hashes.
-- Check applicable HTTP/HTTPS metadata and readiness.
+- Check HTTPS metadata, the HTTP 308 redirect, and readiness.
 - For activated services, verify logs and the running release identity and hash.
 - Update the existing receipt with provenance, hashes, public verification, active components, restart result, rollback, and pending gates.
 - Report source, STATICALLY VERIFIED, AUTOMATED TESTED, local runtime installation, publication, active server, and CLIENT-TESTED separately.

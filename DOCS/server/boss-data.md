@@ -3,8 +3,10 @@
 Each `.lua` file in this directory defines **one** boss. The server loads all
 `.lua` files in alphabetical order at startup.
 
-The four `exemplo_*.lua` files are **active** — one boss of each type. To disable
-one, remove its file or change its extension (only `.lua` files are loaded).
+The supplied configurations leave the `boss` key commented out, so no Lua boss
+is active at launch. Set `boss=data/content/boss` to load the directory. The four
+`exemplo_*.lua` files show one boss of each type. To disable one, remove its
+file or change its extension (only `.lua` files are loaded).
 
 An error in any file **stops startup** intentionally. Failing immediately with
 a message identifying the field is better than running with a boss that never
@@ -21,11 +23,9 @@ spawns or is unexpectedly weak because of a typo.
   The effective `max_hp` must be positive after all overrides.
 - **Prefer an NPC that `NPCGener.txt` does not spawn.** Reusing the appearance
   of an ordinary or quest mob (`Immort_Hydra`, `Aparicao`, `Elf_Servant1`, etc.)
-  can confuse players. The catalog contains 491 NPCs, many of which are not
-  spawned and are available as distinct boss appearances. Examples include
-  `Demon_Lord__` (level 400), `Dark_Shadow___` (400), `Astaroth`,
-  `Cyclop_Arch` (200), `Fire_Golem` (218), and `E-Dracolich`. To list unused
-  NPCs:
+  can confuse players. Many templates in `data/npcs/` have no public generator
+  and are available as distinct boss appearances. To list NPCs outside the root
+  generator file:
 
   ```bash
   comm -23 <(ls data/npcs/*.json | sed 's|.*/||; s|\.json$||' | sort) \

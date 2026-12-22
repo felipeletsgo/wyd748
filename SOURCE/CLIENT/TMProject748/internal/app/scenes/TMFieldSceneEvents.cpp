@@ -2,6 +2,7 @@
 #include "../../application/ActionMessage.h"
 #include "TMFieldScene.h"
 #include "FieldActionPolicy.h"
+#include "FieldSceneWorldSupport.h"
 #include "ResourceControl.h"
 #include "DirShow.h"
 #include "SGrid.h"
@@ -540,9 +541,7 @@ int TMFieldScene::OnPacketRemainCount(MSG_STANDARDPARM* pStd)
 	sprintf(szText, ui_text::RowOr(g_UIString, ui_text::kTotoRemaining, "%d Left"), pStd->Parm);
 	if (m_pRemainText)
 	{
-		if (g_pDevice)
-			m_pRemainText->SetPos((float)g_pDevice->m_dwScreenWidth - RenderDevice::UiPx(200.0f),
-				30.0f * RenderDevice::m_fUIScaleY);
+		PositionInstanceCount(*m_pRemainText);
 		m_pRemainText->SetText(szText, 0);
 		m_pRemainText->SetVisible(1);
 	}
@@ -593,9 +592,7 @@ int TMFieldScene::OnPacketRemainNPCCount(MSG_STANDARDPARM* pStd)
 
 	if (m_pRemainText)
 	{
-		if (g_pDevice)
-			m_pRemainText->SetPos((float)g_pDevice->m_dwScreenWidth - RenderDevice::UiPx(200.0f),
-				30.0f * RenderDevice::m_fUIScaleY);
+		PositionInstanceCount(*m_pRemainText);
 		m_pRemainText->SetText(szText, 0);
 		m_pRemainText->SetVisible(1);
 	}

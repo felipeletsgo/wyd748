@@ -1,6 +1,6 @@
 # Gameplay bug register
 
-Reviewed on 2026-12-04. This register owns the current status of each `BUG` ID.
+Reviewed on 2026-12-22. This register owns the current status of each `BUG` ID.
 Use [current state](current-state.md) for release identity and launch gates.
 
 ## Queue
@@ -80,23 +80,64 @@ in progress. No publication or restart is authorized by this register.
 | BUG-055 | P3 | The potion bar counts a basic stack as one | Source corrected. Count the units in each HP and MP stack. [Potion counter](#bug-055--potion-bar-counts-basic-stacks-as-one) |
 | BUG-056 | P2 | The Erion war tower appears outside combat | Source corrected. Reserve the legacy tower at the event anchor. [Tower evidence](#bug-056--erion-war-tower-spawns-outside-combat) |
 | BUG-057 | P2 | The Erion tower arena blocks public walking | Source corrected. Allow public movement through the arena. [Movement evidence](#bug-057--erion-tower-arena-blocks-public-walking) |
-| BUG-058 | P3 | Kefra Guard appears at full monster size | Corrected locally. Apply the miniature scale to face 363. [Guard scale](#bug-058--kefra-guard-size) |
-| BUG-059 | P2 | Two Kefra bosses spawn in the public hall | Corrected locally. Keep one generator under the weekly reset. [Spawn evidence](#bug-059--duplicate-public-kefra-spawn) |
-| BUG-060 | P3 | Redundant public Hazling and GargulaFogo groups | Corrected locally. Keep one copy of each identical group. [Regional spawn review](#bug-060--redundant-public-monster-groups) |
-| BUG-061 | P3 | Monster labels expose template markers and conflicting spellings | Corrected locally. Use canonical visible labels and the shared Krill template. [Monster labels](#bug-061--monster-labels-expose-template-markers) |
+| BUG-058 | P3 | Kefra Guard appears at full monster size | Included in 7.48.203. In-game acceptance pending. Apply the miniature scale to face 363. [Guard scale](#bug-058--kefra-guard-size) |
+| BUG-059 | P2 | Two Kefra bosses spawn in the public hall | Included in 7.48.203. In-game acceptance pending. Keep one generator under the weekly reset. [Spawn evidence](#bug-059--duplicate-public-kefra-spawn) |
+| BUG-060 | P3 | Redundant public Hazling and GargulaFogo groups | Included in 7.48.203. In-game acceptance pending. Keep one copy of each identical group. [Regional spawn review](#bug-060--redundant-public-monster-groups) |
+| BUG-061 | P3 | Monster labels expose template markers and conflicting spellings | Included in 7.48.203. In-game acceptance pending. Use canonical visible labels and the shared Krill template. [Monster labels](#bug-061--monster-labels-expose-template-markers) |
 | BUG-062 | P2 | Monsters stop patrolling near dead or hidden players | Active on both channels. In-game acceptance pending. [Monster patrol](#bug-062--monsters-stop-patrolling-near-dead-or-hidden-players) |
 | BUG-063 | P2 | Resizing the game can leave a narrow view with empty space | Window creation and fullscreen return use the fixed launcher size. [Window sizing](#bug-063--game-window-size) |
 | BUG-064 | P2 | A dead mortal below level 35 returns to town | Restart uses the Training Camp birth point while the character qualifies. [Training revival](#bug-064--training-camp-revival) |
-| BUG-065 | P2 | Carb Invasor hits too hard against 700 defense | Corrected locally. [Monster physical damage](#bug-065--monster-physical-damage) |
-| BUG-066 | P2 | The cape trial misses the reset and quest items drop too rarely | Corrected locally. [Quest cycle and drops](#bug-066--quest-cycle-and-drops) |
-| BUG-067 | P2 | Double hits apply Roast Chicken only once | Corrected locally. [Courage per hit](#bug-067--courage-per-hit) |
-| BUG-068 | P2 | Five quest items block trade and sale | Catalogs corrected locally. [Quest item trade](#bug-068--quest-item-trade) |
-| BUG-069 | P2 | Trainer II accepts advanced weapons and gives physical damage to Glaive | Corrected locally. [Starter weapons](#bug-069--starter-weapons) |
+| BUG-065 | P2 | Carb Invasor hits too hard against 700 defense | Included in 7.48.204. In-game acceptance pending. [Monster physical damage](#bug-065--monster-physical-damage) |
+| BUG-066 | P2 | The cape trial misses the reset and quest items drop too rarely | Included in 7.48.204. In-game acceptance pending. [Quest cycle and drops](#bug-066--quest-cycle-and-drops) |
+| BUG-067 | P2 | Double hits apply Roast Chicken only once | Included in 7.48.204. In-game acceptance pending. [Courage per hit](#bug-067--courage-per-hit) |
+| BUG-068 | P2 | Five quest items block trade and sale | Included in 7.48.204. In-game acceptance pending. [Quest item trade](#bug-068--quest-item-trade) |
+| BUG-069 | P2 | Trainer II accepts advanced weapons and gives physical damage to Glaive | Included in 7.48.204. In-game acceptance pending. [Starter weapons](#bug-069--starter-weapons) |
 | BUG-070 | P2 | Beginner buff NPCs show numbered template names | Active on both channels in 7.48.205. [Carbunkle labels](#bug-070--carbunkle-labels) |
 | BUG-071 | P2 | Chefe Orc spawns inside the Training Camp | Active on both channels in 7.48.205. [Training Camp orcs](#bug-071--training-camp-orcs) |
 | BUG-072 | P2 | Entering view plays a teleport effect on nearby players | Active in 7.48.206. [Player view entry](#bug-072--player-view-entry) |
 | BUG-073 | P2 | A missing target field prevents loading the skill catalog | Active in 7.48.206. [Skill catalog](#bug-073--skill-catalog) |
 | BUG-074 | P2 | Three Sephira weapons require attributes to equip | Active in 7.48.206. [Sephira requirements](#bug-074--sephira-requirements) |
+| BUG-075 | P3 | The monster counter overlaps the minimap at 1024×768 | Corrected in the local 7.48.209 candidate. `CLIENT-TESTED` at 1024×768. [Visual follow-up](#visual-follow-up--2026-12-22) |
+| BUG-076 | P3 | The Water HUD omits the ten-second exit period | Corrected in the local 7.48.209 candidate. `CLIENT-TESTED` with the exit countdown and server timer contract. [Visual follow-up](#visual-follow-up--2026-12-22) |
+| BUG-077 | P3 | The Griphon Master panel clips PT names and headers | Corrected in the local 7.48.209 candidate. `CLIENT-TESTED` in EN and PT. [Visual follow-up](#visual-follow-up--2026-12-22) |
+| BUG-078 | P2 | The camera shows geometry and sky at the Hunter Troll landing | Corrected in the local 7.48.209 candidate at `(2529, 1881)`. `CLIENT-TESTED`. [Visual follow-up](#visual-follow-up--2026-12-22) |
+| BUG-079 | P3 | The PT guild invitation label overlaps the Ally button at 800×600 | Corrected in the local 7.48.209 candidate. `CLIENT-TESTED` at 800×600. [Visual follow-up](#visual-follow-up--2026-12-22) |
+
+### Visual findings — 2026-12-21
+
+`CLIENT-TESTED` captures on Windows DX11 recorded these defects. See the [correction follow-up](#visual-follow-up--2026-12-22).
+
+- **BUG-075.** `TMFieldScene::OnPacketRemainCount` positions the counter from the viewport edge.
+  Captures: `party-2i0vidgl/`, `party-0da1a_i6/` and `party-myz2crgu/`.
+- **BUG-076.** The counter showed `01:37` when the first Water room granted its reward.
+- **BUG-077.** Captures: `party-n2fxqq3p/`.
+- **BUG-078.** Captures: `party-e1q0kciv/` and `party-byc3xxy5/`. This defect is a
+  [launch gate](current-state.md#launch-readiness).
+- **BUG-079.** The label extends into the adjacent button.
+
+### Visual follow-up — 2026-12-22
+
+The local candidate uses client revision 9 and identity `0x07480009`.
+Its Windows executable SHA-256 is
+`8D60D875B3CFC37C8CFB7CB046F7AC9E02FC54A64A4B1179A0BF02D1306A1C25`.
+The candidate is unpublished and does not authorize a server restart.
+
+- **BUG-075.** Center the counter at a fixed UI offset. A Windows DX11 capture at
+  1024×768 keeps it clear of the minimap and the target bar.
+- **BUG-076.** Start the ten-second exit timer only after the reward commit and
+  send the remaining seconds to members of the same runtime. The Water capture
+  shows `Restart 4` and `01:55` in the intended HUD area.
+- **BUG-077.** Use separate route, destination and cost columns. EN and PT
+  captures keep the headers and destination names inside the Griphon panel.
+- **BUG-078.** Preserve the camera's entry view while the landing shake runs.
+  The capture at `(2529, 1881)` shows the terrain and actors without sky or
+  geometry intrusion.
+- **BUG-079.** Use the short localized invitation label. The 800×600 PT capture
+  shows `Expulsar`, `Aliado` and `Convidar` without overlap.
+
+Automated client, server, WARP and focused race checks passed. Physical-GPU
+acceptance remains separate from the WARP render gates. Publication and
+activation remain pending.
 
 ### BUG-074 — Sephira requirements
 

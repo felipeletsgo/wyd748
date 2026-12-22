@@ -68,7 +68,7 @@
 68	Expel
 69	Announce_War
 70	Allied
-71	Invite_the_guild
+71	Invite
 72	Menu
 73	Normal_guild_member
 74	Chief¥°master

@@ -2338,6 +2338,20 @@ func waterExitPhase(inst *ItemInstance) bool {
 	return isDurablePrivateWaterInstance(inst) && inst.RewardGranted && !inst.ExitAt.IsZero()
 }
 
+func (w *World) sendWaterExitTimer(inst *ItemInstance, now time.Time) {
+	if !waterExitPhase(inst) {
+		return
+	}
+	seconds := remainingInstanceSeconds(inst.ExitAt, now)
+	for _, id := range inst.MemberIDs {
+		member := w.playersByID[id]
+		if member != nil && member.InWorld && member.Session != nil && !member.Session.IsClosed() &&
+			w.playerRuntimeInstanceID(id) == inst.RuntimeID {
+			member.Session.Send(wire.StandardParm(wire.OpInstanceTime, instanceSignalID, uint32(seconds)))
+		}
+	}
+}
+
 func beginItemInstanceExit(inst *ItemInstance, now time.Time) {
 	inst.RewardGranted = true
 	inst.ClearedAt = time.Time{}
@@ -2470,6 +2484,7 @@ func (w *World) completeItemInstance(inst *ItemInstance, now time.Time) {
 		return
 	}
 	w.markInstanceRuntimeDirty(inst.RuntimeID)
+	w.sendWaterExitTimer(inst, w.now())
 	w.tryWaterAutoAdvance(inst, receipt, now)
 }
 

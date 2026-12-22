@@ -181,6 +181,17 @@ public:
 };
 }
 
+bool AddFlightRow(SListBox& list, int x, int y, const char* destination)
+{
+    travel_selection::PortalRow row{};
+    if (!destination || !*destination || strlen(destination) >= sizeof(row.destination))
+        return false;
+    sprintf_s(row.field, "%04d %04d", x, y);
+    strcpy_s(row.destination, destination);
+    strcpy_s(row.coordinates, "0");
+    return list.AddItem(new PortalListItem(row, 0xFFFFFFFFu, list)) != 0;
+}
+
 static bool LoadPortalPage(SListBox* list, int page)
 {
 	if (!list)
@@ -478,6 +489,9 @@ void TMFieldScene::InitCameraView()
 	if (m_pSky)
 		m_pSky->m_bVisible = 0;
 	m_bTab = 0;
+	// Preserve the final view even if DirectInput loses focus during entry.
+	pCamera->m_fBackVerticalAngle = pCamera->m_fVerticalAngle;
+	pCamera->m_fBackHorizonAngle = pCamera->m_fHorizonAngle;
 	pCamera->EarthQuake(10);
 }
 

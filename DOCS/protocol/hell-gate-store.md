@@ -48,8 +48,9 @@ participants are rejected without a purchase response.
 
 ## Existing public merchant
 
-- NPC `Hell_Store` (head 51) spawns at (1746, 3670), in the Hell Gate entrance
-  room. Global NPCs stay visible inside the Hell Gate instance.
+- NPC `Hell_Store` (head 51) belongs at (1746, 3670), in the Hell Gate entrance
+  room. The template exists, but no public generator spawns it. See
+  [ECON-26](../bug-register.md). Global NPCs stay visible inside the Hell Gate instance.
 - Prices: weapon 9,000,000, armor 6,000,000, amulet 5,000,000, random
   7,000,000 gold. Random picks one of the three categories with equal chance.
 - Pools, derived from the catalog:

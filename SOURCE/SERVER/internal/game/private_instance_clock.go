@@ -43,6 +43,9 @@ func (w *World) startPrivateClock(inst *ItemInstance, at time.Time) {
 	w.applyPrivateClock(inst)
 	inst.clockUnrecorded = true
 	w.markInstanceRuntimeDirty(inst.RuntimeID)
+	if inst.PrivateClock.Exit {
+		w.sendWaterExitTimer(inst, at)
+	}
 }
 
 func (w *World) applyPrivateClock(inst *ItemInstance) {

@@ -1,12 +1,14 @@
 package game
 
 import (
+	"encoding/binary"
 	"errors"
 	"reflect"
 	"testing"
 	"time"
 
 	"wydgo/internal/model"
+	"wydgo/internal/wire"
 )
 
 func criticalWaterItemRewardFixture(t *testing.T) (*World, *Player, *Player, *ItemInstance, *criticalTestStore, *criticalPersistence, func()) {
@@ -30,8 +32,36 @@ func criticalWaterItemRewardFixture(t *testing.T) (*World, *Player, *Player, *It
 	return w, leader, member, inst, backend, queue, release
 }
 
+func checkWaterExitTimer(t *testing.T, want int, players ...*Player) {
+	t.Helper()
+	for _, p := range players {
+		count := 0
+		for {
+			packet, ok := p.Session.DequeuePacketForTest()
+			if !ok {
+				break
+			}
+			if !wire.Decrypt(packet) {
+				t.Fatal("invalid Water packet")
+			}
+			if wire.ParseHeader(packet).Type != wire.OpInstanceTime {
+				continue
+			}
+			if len(packet) != 16 || binary.LittleEndian.Uint32(packet[12:]) != 10 {
+				t.Fatalf("unexpected Water exit timer for player %d", p.ID)
+			}
+			count++
+		}
+		if count != want {
+			t.Fatalf("player %d received %d exit timers, want %d", p.ID, count, want)
+		}
+	}
+}
+
 func TestCriticalWaterRewardCommitsItemAndExitGraceTogether(t *testing.T) {
 	w, leader, member, inst, backend, queue, release := criticalWaterItemRewardFixture(t)
+	drainPlayerPackets(leader)
+	drainPlayerPackets(member)
 	now := w.now()
 	beforeLeader, beforeMember := accountStateSnapshot(leader.Account), accountStateSnapshot(member.Account)
 	slot := firstFreeVisibleInventorySlot(leader.Char)
@@ -57,6 +87,7 @@ func TestCriticalWaterRewardCommitsItemAndExitGraceTogether(t *testing.T) {
 		t.Fatal("detached Water reward has no materialized item UID")
 	}
 
+	checkWaterExitTimer(t, 0, leader, member)
 	settleCriticalCelestialWrite(t, w, queue, release)
 	if leader.Char.Inv[slot].UID != uid || leader.Char.Inv[slot].Index != inst.Config.RewardItem ||
 		!inst.RewardGranted || !inst.ExitAt.Equal(now.Add(10*time.Second)) ||
@@ -66,10 +97,13 @@ func TestCriticalWaterRewardCommitsItemAndExitGraceTogether(t *testing.T) {
 	if err := w.queueCriticalInstanceReward(inst, now); !errors.Is(err, errCriticalPersistenceIdentity) {
 		t.Fatalf("duplicate Water reward admission = %v, want identity rejection", err)
 	}
+	checkWaterExitTimer(t, 1, leader, member)
 }
 
 func TestCriticalWaterCompletionWithoutItemPersistsOnlyInstanceGrace(t *testing.T) {
 	w, leader, member, inst, backend, queue, release := criticalWaterItemRewardFixture(t)
+	drainPlayerPackets(leader)
+	drainPlayerPackets(member)
 	inst.Config.RewardItem = 0
 	beforeLeader, beforeMember := accountStateSnapshot(leader.Account), accountStateSnapshot(member.Account)
 	now := w.now()
@@ -84,6 +118,7 @@ func TestCriticalWaterCompletionWithoutItemPersistsOnlyInstanceGrace(t *testing.
 		!reflect.DeepEqual(accountStateSnapshot(member.Account), beforeMember) || inst.RewardGranted {
 		t.Fatal("no-item completion changed account state or omitted its aggregate fence")
 	}
+	checkWaterExitTimer(t, 0, leader, member)
 	settleCriticalCelestialWrite(t, w, queue, release)
 	if !inst.RewardGranted || !inst.ExitAt.Equal(now.Add(10*time.Second)) ||
 		!reflect.DeepEqual(accountStateSnapshot(leader.Account), beforeLeader) ||
@@ -91,10 +126,13 @@ func TestCriticalWaterCompletionWithoutItemPersistsOnlyInstanceGrace(t *testing.
 		w.criticalInstanceRuntimeReserved(inst.RuntimeID) {
 		t.Fatal("no-item completion did not settle its instance grace atomically")
 	}
+	checkWaterExitTimer(t, 1, leader, member)
 }
 
 func TestCriticalWaterRewardCertifiedRejectionPreservesItemAndInstance(t *testing.T) {
 	w, leader, member, inst, backend, queue, release := criticalWaterItemRewardFixture(t)
+	drainPlayerPackets(leader)
+	drainPlayerPackets(member)
 	backend.failure = criticalCertifiedRejection(t)
 	beforeLeader, beforeMember := accountStateSnapshot(leader.Account), accountStateSnapshot(member.Account)
 	now := w.now()
@@ -103,12 +141,14 @@ func TestCriticalWaterRewardCertifiedRejectionPreservesItemAndInstance(t *testin
 		t.Fatalf("queue Water reward: %v", err)
 	}
 	awaitCriticalWrite(t, backend.entered)
+	checkWaterExitTimer(t, 0, leader, member)
 	settleCriticalCelestialWrite(t, w, queue, release)
 	if !reflect.DeepEqual(accountStateSnapshot(leader.Account), beforeLeader) ||
 		!reflect.DeepEqual(accountStateSnapshot(member.Account), beforeMember) || inst.RewardGranted ||
 		!inst.ExitAt.IsZero() || !inst.ExitDeadline.IsZero() || w.criticalInstanceRuntimeReserved(inst.RuntimeID) {
 		t.Fatal("certified rejection consumed the Water reward or changed exit grace")
 	}
+	checkWaterExitTimer(t, 0, leader, member)
 }
 
 func TestCriticalWaterRewardUsesInvisibleGroundReservationWhenInventoryIsFull(t *testing.T) {

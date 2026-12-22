@@ -5,6 +5,7 @@
 #include "../../application/BoundedText.h"
 #include "../../application/SceneSafetyPolicy.h"
 #include "TMFieldScene.h"
+#include "FieldSceneWorldSupport.h"
 #include "../../game/entities/DeathMotionPolicy.h"
 #include "SGrid.h"
 #include "SControlContainer.h"
@@ -763,68 +764,27 @@ int TMFieldScene::AirMove_ShowUI(bool bShow)
 
 		m_pPotalText->SetText(g_pMessageStringTable[378], 0);
 		m_pPotalText->SetTextColor(0xFFFFFFFF);
+		char coordinates[] = "X / Y";
 		if (m_pPotalText1)
-			m_pPotalText1->SetText(g_pMessageStringTable[380], 0);
+			m_pPotalText1->SetText(coordinates, 0);
 		if (m_pPotalText2)
 			m_pPotalText2->SetText(g_pMessageStringTable[379], 0);
 		if (m_pPotalText3)
-			m_pPotalText3->SetText(g_pMessageStringTable[381], 0);
+			m_pPotalText3->SetText(const_cast<char*>(ui_text::RowOr(g_UIString, ui_text::kTravelCost, "Cost")), 0);
 
-		char strAirMoveList[10][256]{};
-
-		char strAirMovePlaceName[10][64]{};
-		sprintf_s(strAirMovePlaceName[0], "%.18s", place0 + 1);
-		sprintf_s(strAirMovePlaceName[1], "%.18s", place1 + 1);
-		sprintf_s(strAirMovePlaceName[2], "%.18s", place2 + 1);
-		sprintf_s(strAirMovePlaceName[3], "%.18s", g_pMessageStringTable[212]);
-		sprintf_s(strAirMovePlaceName[4], "%.18s", g_pMessageStringTable[218]);
-
-		for (int i = 0; i < 5; ++i)
-		{
-			while (1)
-			{
-				if (strlen(strAirMovePlaceName[i]) >= 18)
-					break;
-
-				strcat(strAirMovePlaceName[i], " ");
-			}
-		}
-
-		for (int i = 0; i < 5; ++i)
-			sprintf(strAirMoveList[i], "FFFFFF    %04d %04d  %s               %d", AirMoveDestinations[i].nX, AirMoveDestinations[i].nY, strAirMovePlaceName[i], 0);
-
+		const char* names[] = {place0 + 1, place1 + 1, place2 + 1,
+			g_pMessageStringTable[212], g_pMessageStringTable[218]};
 		m_pPotalList->Empty();
 		for (int j = 0; j < 5; ++j)
 		{
-			char szTemp[256]{};
-			sprintf(szTemp, "%s", strAirMoveList[j]);
-
-			char szCol[7]{};
-			strncpy(szCol, szTemp, 6u);
-
-			unsigned int dwCol = 0;
-			sscanf(szCol, "%x", &dwCol);
-
-			auto szRet = strstr(szTemp, "\n");
-			if (szRet)
-				szRet[0] = 0;
-
-			char szText[256]{};
-			sprintf(szText, "%s", &szTemp[6]);
-
-			auto pItem = new SListBoxItem(
-				szText,
-				dwCol | 0xFF000000,
-				0.0f,
-				0.0f,
-				m_pPotalList->m_nWidth,
-				16.0f,
-				0,
-				0x77777777,
-				1,
-				0);
-
-			m_pPotalList->AddItem(pItem);
+			const auto& route = AirMoveDestinations[j];
+			if (!AddFlightRow(*m_pPotalList, route.nX, route.nY, names[j]))
+			{
+				m_pPotalList->Empty();
+				pPotalPanel->SetVisible(0);
+				m_bAirmove_ShowUI = false;
+				return 0;
+			}
 		}
 
 		if (m_pPotalList->m_pScrollBar)

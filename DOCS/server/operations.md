@@ -485,8 +485,10 @@ The server has these systems. The server has authority on each system.
   cleared room without monsters and deliver its scroll when the leader returns.
   The saved exit deadline governs the completed room and its successor ticket.
   Water and Magic Chamber start private combat clocks at runtime installation.
-  A confirmed Water reward starts its
-  ten-second exit clock at installation. Recovery keeps recorded deadlines.
+  A confirmed Water reward starts its ten-second exit clock at installation.
+  Send the remaining exit time to connected members of that runtime through
+  `0x3A1`. A rejected reward leaves the combat timer unchanged.
+  Recovery keeps recorded deadlines.
   A Magic Chamber wave can recover its activation until its first rewarded
   defeat commits. That defeat retires the restart record with the account reward.
   Water tickets
@@ -839,7 +841,7 @@ flag.
 Build [the server executable](#build-the-software). From `SOURCE/SERVER/`, run it.
 
 ```powershell
-& ../build/server/tm.exe
+& ../../build/server/tm.exe
 ```
 
 Use `go run` only for development. This command builds the code again at each
@@ -852,7 +854,7 @@ go run ./cmd/server
 The server reads the configuration from `data/config/server.txt`. A command-line flag
 replaces a data-file value. Examples: `-addr`, `-npcs`, and `-items`. The
 `-accounts` flag applies only to the explicit JSON development adapter. To see
-all the flags, run `../build/server/tm.exe -h`.
+all the flags, run `../../build/server/tm.exe -h`.
 
 The same `tm.exe` process can start the local administrative panel. If its
 assets were not built, the game listener continues but the console reports that
@@ -877,7 +879,7 @@ capability checks. Its current gameplay controls are:
 
 - player account creation: open **Create account**, enter the new credentials and
   confirm with the administrative PIN. Usernames are 4–12 ASCII letters or
-  digits; passwords are 4–10 visible characters without spaces. The account is
+  digits; new passwords are 8–10 visible characters without spaces. The account is
   created without characters and receives no staff permission. This flow is
   available in the panel embedded in `tm.exe`; the standalone web API remains
   read-only;
@@ -977,7 +979,7 @@ For recovery or automation, you can also use one of two standalone tools:
 - Use `account-create`, the local command-line tool:
 
   ```powershell
-  & ../build/server/account-create.exe
+  & ../../build/server/account-create.exe
   ```
 
   Define `WYD_DATABASE_URL` in this terminal too. The environment inherited by
@@ -989,13 +991,13 @@ For recovery or automation, you can also use one of two standalone tools:
   The command closes its PostgreSQL store before returning the exit status.
 
   ```powershell
-  & ../build/server/account-create.exe -username felipe
+  & ../../build/server/account-create.exe -username felipe
   ```
 
 - Or start the HTTP API on loopback:
 
   ```powershell
-  & ../build/server/account-api.exe -addr 127.0.0.1:8080
+  & ../../build/server/account-api.exe -addr 127.0.0.1:8080
   ```
 
   Create an account:
@@ -1138,21 +1140,21 @@ Keep final login checks authoritative. An incompatible destination cannot approv
 
 ## Channel processes on the VPS
 
-Since 2026-11-01 each channel runs in its own process: `wyd-game@1` (port 8281, staff panel) and
-`wyd-game@2` (port 8282). Both read configurations that `wyd-channel-configs` derives from
-`/etc/wyd-go/server.txt`; edit only `server.txt`. A full release regenerates both files and restarts
-both units only for game changes. A game-only release restarts both units.
-The native installer selects both instances when channel two is enabled. Otherwise it starts `wyd-game`.
-Both profiles install the template and switch tools. Verify external routing separately.
-Mode changes take the release lock and refuse active game connections.
-On failure, the switch restores the previous activity and enablement. Exit code 2 indicates incomplete recovery.
+Each channel runs in its own process. Since 2026-12-11 the Compose services are `channel1`
+(port 8281, staff panel) and `channel2` (port 8282). Both read configurations under
+`/srv/wyd-go/compose/config/`. Run these commands as root from `/srv/wyd-go/deployment/compose`.
 
-| Task | Command (root) |
+| Task | Command |
 | --- | --- |
-| Switch to channel processes | `wyd-channel-processes enable` |
-| Return to one process for both channels | `wyd-channel-processes disable` |
-| Restart one channel | `systemctl restart wyd-game@2` |
-| Read the logs of both channels | `journalctl -u 'wyd-game*.service'` |
+| Show both channels | `docker compose --env-file /srv/wyd-go/compose/release.env ps channel1 channel2` |
+| Start both channels after a staff shutdown | `bash start-channels.sh "$PWD/compose.yaml" /srv/wyd-go/compose/release.env` |
+| Read the logs of both channels | `journalctl CONTAINER_TAG=wyd-compose-game-ch1 CONTAINER_TAG=wyd-compose-game-ch2` |
+
+Use [scheduled maintenance](staff-operations.md#scheduled-maintenance) for a planned stop or restart.
+See [channel stop, restart and boot](public-launch.md#channel-stop-restart-and-boot) for the restart policy.
+
+The native units `wyd-game`, `wyd-game@1`, `wyd-game@2` and `wyd-player`, and the
+`wyd-channel-processes` switch, are historical. The Compose cutover disabled them.
 
 A failure or restart of one channel process keeps the other channel's sessions and admission. The
 staff panel of channel 1 lists the players of both channels and routes kick and teleport to the
@@ -1172,8 +1174,7 @@ default. Set `--keep N` to change the number of newest releases to preserve.
 It also keeps targets of links found in the deployment, configuration and
 game state trees, and releases with mounted paths. Pass `--protect RELEASE_ID`
 for shared files referenced directly by configuration or outside these trees.
-For the recorded 7.48.113 release, preserve `20261113T040547Z` while the portal
-shares its database pages. [Release record](../current-state.md)
+Check the [current release](../current-state.md) and its receipt for shared paths first.
 
 Add `--apply` to the reviewed command to remove eligible release directories.
 Retention and `update-release.sh` use the same lock. Retention checks the plan
@@ -1258,7 +1259,8 @@ expire 30 calendar days after first equip. `ShopKRMt01`, `ShopKRMt02`, and
 Premium deadlines are server-authoritative metadata bound to the item's UID.
 They continue while the item is unequipped or the account is offline, never
 restart on trade or relogin, and are not trusted from the 7.48 packet. Fairies
-use the same absolute UID-bound expiration system.
+use the same UID-bound metadata, but their timer
+[pauses when unequipped](data-layout.md).
 
 ## Do the static checks
 

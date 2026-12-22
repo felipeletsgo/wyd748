@@ -85,7 +85,7 @@ from `web/`.
   changed payload files.
 - `RELEASE/SERVER/WYD-server-linux-amd64-reorg-portal-20261128.tar.gz`
   has SHA-256 `32367F6AFCA69FC3D0D28A71C6EFBFC55EB8CC809CA7B8B767B422BCE5D1C34B`.
-  Its manifest sits beside the archive. The package was verified locally.
+  The package was verified locally. The tree keeps its manifest without the archive.
 - The former portal `dist/` and generated catalog were moved to the ignored
   `build/pre-push-portal-20261128/` directory. The inventory in
   `build/dx11-reorg-20261128/portal-output-before.csv` records 3,343 files
@@ -148,9 +148,9 @@ The shared pickup fixture uses a controlled World clock for admission and expiry
 
 The versioned workflow checks repository layout, research, assets, the Go
 server with PostgreSQL, and the C++ client on Windows. It neither publishes
-nor configures an external server. The supported runtime is the native
-`build/server/tm.exe` process started from `SOURCE/SERVER/`; the repository has no
-container architecture or deployment-provider integration.
+nor configures an external server. The local runtime is the native
+`build/server/tm.exe` process started from `SOURCE/SERVER/`. Production runs the
+Linux binaries in the [Compose project](server/public-launch.md#compose-deployment).
 
 The historical `cmd/npcconvert` converter is not part of the runtime. When its
 input format is needed, it requires explicit `-in` and `-out` arguments; it

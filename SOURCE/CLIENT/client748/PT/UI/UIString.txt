@@ -68,7 +68,7 @@
 68	Expulsar
 69	Declarar_Guerra
 70	Aliado
-71	Convidar_para_a_Guild
+71	Convidar
 72	Menu
 73	Membro_da_Guild
 74	Líder

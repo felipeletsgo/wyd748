@@ -24,7 +24,7 @@ account, and leaves the game server listening on TCP port `8281`.
 ### 1. Prerequisites
 
 - PowerShell 7;
-- the Go version specified in [`SOURCE/SERVER/go.mod`](SOURCE/SERVER/go.mod) (currently `1.26.5`);
+- the Go version specified in [`SOURCE/SERVER/go.mod`](SOURCE/SERVER/go.mod) (currently `1.26.11`);
 - Node.js `22.12` or later, with `npm`;
 - PostgreSQL 16 or later, with `psql` available in the terminal.
 
@@ -159,7 +159,7 @@ for port options and the override path.
   username, and database in the URL.
 - The game does not connect: confirm that the server announced
   `0.0.0.0:8281`, the client uses the correct address, and `8281/TCP` is open.
-- The panel did not start: generate `SOURCE/SERVER/web/portal/dist` with
+- The panel did not start: generate `build/temporary/server-portal/dist` with
   `tools/web-admin/Start-WYDAdmin.ps1` or disable the panel in the configuration.
 - `data/...` paths cannot be found: the process was started outside
   `SOURCE/SERVER/`.

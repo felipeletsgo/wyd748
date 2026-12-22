@@ -426,13 +426,10 @@ int EventTranslator::CameraEventData()
                 fProgress = 1.0f;
 
             pCamera->m_fVerticalAngle = (float)((float)(1.0f - fProgress) * 0.1f) - (float)(WydToRadian(45) * fProgress);
-            pCamera->m_fBackVerticalAngle = (float)((float)(1.0f - fProgress) * 0.1f) - (float)(WydToRadian(45) * fProgress);
             pCamera->m_fHorizonAngle = (float)((float)(1.0f - fProgress) * WydToRadian(180)) + (float)(WydToRadian(45) * fProgress);
-            pCamera->m_fBackHorizonAngle = (float)((float)(1.0f - fProgress) * WydToRadian(180)) + (float)(WydToRadian(45) * fProgress);
             const float targetDistance = dwSceneType == ESCENE_TYPE::ESCENE_FIELD
                 ? camera_zoom::FieldDefaultDistance : pCamera->m_fMaxCamLen;
             pCamera->m_fSightLength = (1.0f - fProgress) * 3.5f + targetDistance * fProgress;
-            pCamera->m_fWantLength = pCamera->m_fSightLength;
         }
         else
         {

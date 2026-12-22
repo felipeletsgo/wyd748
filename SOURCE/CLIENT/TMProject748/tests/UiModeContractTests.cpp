@@ -602,6 +602,14 @@ int RunUiModeContractTests(int& checks)
     check(camera.find("? camera_zoom::FieldDefaultDistance : pCamera->m_fMaxCamLen;") != std::string::npos &&
         camera.find("targetDistance * fProgress;") != std::string::npos,
         "the entry animation ends at the field default instead of the wheel maximum");
+    const auto entryStart = camera.find("else if (pCamera->m_nEarthLevel == 10)");
+    const auto entryEnd = camera.find("else", entryStart + 4);
+    check(source_contract::Before(initCamera, "m_fBackVerticalAngle = pCamera->m_fVerticalAngle;", "pCamera->EarthQuake(10);") &&
+        source_contract::Before(initCamera, "m_fBackHorizonAngle = pCamera->m_fHorizonAngle;", "pCamera->EarthQuake(10);") &&
+        entryStart != std::string::npos && entryEnd != std::string::npos &&
+        camera.substr(entryStart, entryEnd - entryStart).find("m_fBack") == std::string::npos &&
+        camera.substr(entryStart, entryEnd - entryStart).find("m_fWantLength =") == std::string::npos,
+        "field entry retains the final camera pose across missing or partial mouse samples");
     const auto zoomPackets = ReadAppSource("internal/game/entities/TMHumanPackets.cpp");
     const auto teleportCamera = source_contract::Method(zoomPackets, "int TMHuman::OnPacketIllusion(MSG_STANDARD* pStd)");
     const auto enterDungeon = teleportCamera.find("if (bDestIsDungeon == 1 && !bNowIsDungeon)");
@@ -1056,6 +1064,18 @@ int RunUiModeContractTests(int& checks)
         instance_timer::Remaining(600, 1000, 1999) == 600,
         "the instance countdown survives a backward clock correction before its first tick");
     const auto events = ReadAppSource("internal/app/scenes/TMFieldSceneEvents.cpp");
+    const auto remainHud = source_contract::Method(events, "int TMFieldScene::OnPacketRemainCount(MSG_STANDARDPARM* pStd)");
+    const auto countLayout = source_contract::Method(ReadAppSource("internal/app/scenes/TMFieldSceneUI.cpp"),
+        "void PositionInstanceCount(SText& count)");
+    check(remainHud.find("PositionInstanceCount(*m_pRemainText)") != std::string::npos &&
+        countLayout.find("m_dwScreenWidth * 0.5f - RenderDevice::UiPx(50.0f)") != std::string::npos &&
+        countLayout.find("RenderDevice::UiPx(5.0f)") != std::string::npos,
+        "keep the remaining count above the timer and clear of the minimap");
+    const auto flightPanel = source_contract::Method(ReadAppSource("internal/app/scenes/TMFieldSceneMovement.cpp"),
+        "int TMFieldScene::AirMove_ShowUI(bool bShow)");
+    check(flightPanel.find("AddFlightRow(") != std::string::npos &&
+        flightPanel.find("%.18s") == std::string::npos && flightPanel.find("kTravelCost") != std::string::npos,
+        "flight destinations use separate cells and a compact cost header");
     const auto timerHud = source_contract::Method(events, "void TMFieldScene::UpdateInstanceTimerHud(unsigned int dwServerTime)");
     check(timerHud.find("instance_timer::Remaining(m_nLastTime, m_dwStartRankTime, dwServerTime)") != std::string::npos &&
         timerHud.find("sprintf_s(szTime, \"%02d : %02d\", remaining / 60, remaining % 60);") != std::string::npos &&

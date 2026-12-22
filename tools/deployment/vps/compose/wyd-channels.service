@@ -1,0 +1,12 @@
+[Unit]
+Description=Start the WYD game channels after a host or Docker start
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /srv/wyd-go/deployment/compose/start-channels.sh /srv/wyd-go/deployment/compose/compose.yaml /srv/wyd-go/compose/release.env --boot
+TimeoutStartSec=300
+
+[Install]
+WantedBy=docker.service

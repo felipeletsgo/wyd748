@@ -50,8 +50,9 @@ appear in the release history.
 
 ## Pre-activation validation
 
-The locally installed Win32 revision 8 candidate matches the published
-7.48.208 pair. See the active release receipt for its crash capture evidence.
+The locally installed Win32 revision 9 candidate is the next local patch after
+the published 7.48.208 pair. See the active release receipt for its crash
+capture evidence and the bug register for the candidate's visual checks.
 The [candidate validation](bug-register.md#december-17-candidate-validation) records focused server and PostgreSQL checks.
 The [December 18 follow-up](bug-register.md#december-18-candidate-validation) covers critical persistence, autosave, shutdown, hatchling recovery, and restored instance entry.
 The December 18 Windows race sweep passed all 2,078 selected game and companion tests.
@@ -67,7 +68,7 @@ new view on existing schema v22 installations. The activation verified portal re
 access and the Caddy route. Unbound legacy marks require a new upload.
 
 The [economy changes](bug-register.md#economy-review-december-2026) use revision 7
-for patch `48207`. Both source contracts use `0x07480007`.
+for patch `48207`. The local visual fixes use `0x07480009` for unpublished patch `48209`.
 
 The active release includes the [skill mana costs](client/combat-control.md#skill-mana-costs),
 [player visibility correction](bug-register.md#bug-072--player-view-entry),
@@ -95,13 +96,10 @@ See the [launch audit snapshot](server/prelaunch-audit-2026-11-26.md#candidate-c
 [guild wars](guild-wars.md#noatum-and-player-challenge-runtime), and
 [server operations](server/operations.md).
 
-The local server candidate carries followers during ordinary warps, Illusion,
+The active server carries followers during ordinary warps, Illusion,
 Player Challenge, Bless Revival, Divine Fury, and group exits. It queues
 followers before loading the destination scene on the rider's client and keeps
-that priority on a scene retry. The local QA ports still serve the earlier
-`build/temporary/audit-visual-20261209/tm.exe` build as of 2026-12-10.
-Activation of `build/temporary/mount-teleport/wyd-server-mount-follower-retry.exe`
-and in-game acceptance are pending.
+that priority on a scene retry. In-game acceptance is pending.
 [Scene retry validation](bug-register.md#owned-followers-during-teleport-scene-retry-2026-12-10)
 [Group arrival validation](bug-register.md#hatchlings-during-crowded-group-arrival-2026-12-10)
 [Player crowd validation](bug-register.md#hatchling-arrival-among-players-2026-12-10)
@@ -141,11 +139,12 @@ Keep the release in beta until these checks have evidence for the selected candi
 | --- | --- |
 | Backup recovery | The 48208 archive passed restore, ownership and write/read after reopening. Verify retained copies, rotation and operator alert delivery on independent hosts. [Restore procedure](server/public-launch.md#database-restore-rehearsal) |
 | Launch topology | [IN-009](bug-register.md#in-009--standalone-channels-share-durable-instance-rows) passed local PostgreSQL checks. Run both Linux channel processes. Verify login, durable save, instance recovery after restart, channel transfer and relogin. [Deployment procedure](server/public-launch.md) |
-| QA content | Patch 48207 supplies all ten launch-filtered catalogs. The restored production snapshot contained zero reserved items in accounts, projections and shops, and zero active QA NPC definitions. Verify installation through the launcher. See [REL-03](bug-register.md#december-20-launch-catalog-review). |
+| QA content | Patches 48207 and 48208 supply launch-filtered catalogs. The restored production snapshot contained zero reserved items in accounts, projections and shops, and zero active QA NPC definitions. Verify installation through the launcher. See [REL-03](bug-register.md#december-20-launch-catalog-review). |
 | Final release artifacts | Match security and build checks to the executable hashes selected for launch. [Audit evidence](server/prelaunch-audit-2026-11-26.md#validation-and-release-evidence) |
 | Character state rollback | Verify the selected rollback reader against an authorized launch database copy before activating writers with fractional effect deadlines. [Rollback census](server/operations.md#equipment-and-effect-deadlines) |
-| Compose migration | The VPS runs the `wyd` project. Both channels, the player API, the Caddy relays and PostgreSQL passed readiness. [Compose deployment](server/public-launch.md#compose-deployment) |
-| Client and advertised content | The owner confirmed shop use, combat, player trade, and NPC purchases and sales for 7.48.207. Authenticated Windows DX11 sessions verified the local bow buff and field vegetation changes on loopback. VPS gameplay for the visual candidate remains pending. [Bug register](bug-register.md#december-20-client-visual-follow-up) · [Client adaptation](client/port-748.md) |
+| Channel stop and boot | The source keeps both channels stopped after a staff shutdown and restores the panel relay after a restart. Activate the Compose files and boot unit on the VPS, then verify shutdown, restart and host boot. [Procedure](server/public-launch.md#channel-stop-restart-and-boot) |
+| Client address behind Cloudflare | The source accepts `CF-Connecting-IP` only from Cloudflare networks. The active Caddy configuration still needs this change. Load it on the VPS and verify per-network quotas with two networks. [Contract](server/public-launch.md#client-address-behind-cloudflare) |
+| Client and advertised content | The owner confirmed shop use, combat, player trade, and NPC purchases and sales for 7.48.207. Authenticated Windows DX11 sessions verified the local bow buff and field vegetation changes on loopback. Patch 48208 published these changes. VPS gameplay for 7.48.208 remains pending. [Bug register](bug-register.md#december-20-client-visual-follow-up) · [Client adaptation](client/port-748.md) |
 | Hunting travel | The local Windows DX11 client verified the scroll order in EN and PT. Check the launch database and resolve the camera defect at the Hunter Troll landing. [Travel acceptance](bug-register.md#december-20-travel-panel-acceptance) |
 
 The [bug register](bug-register.md#queue) owns current report status.

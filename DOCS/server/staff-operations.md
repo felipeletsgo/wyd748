@@ -156,9 +156,11 @@ maintainer accounts. Add it only to other authorized accounts. The installed
   account session or loading character-selection state.
 - At zero the process follows the SIGTERM path: the panel stops, the World
   persists every player and the process exits. Exit code `0` for shutdown,
-  `75` for restart. The VPS unit uses `Restart=on-failure`, so `75` restarts
-  the service and `0` leaves it stopped. A process started by hand does not
-  restart itself.
+  `75` for restart. The channel services use `restart: on-failure`. Docker
+  starts a channel again after `75` and leaves it stopped after `0`.
+- Restart and shutdown are separate modes. Shutdown stops both channels and the
+  staff panel until an operator [starts them on the host](public-launch.md#channel-stop-restart-and-boot).
+- A process started by hand does not restart itself.
 - An unsuccessful final drain exits `1`, exactly like SIGTERM.
 - Standalone channel processes use one PostgreSQL plan and share operation receipts.
   Each channel sends notices to its own players and resumes the plan after restart.

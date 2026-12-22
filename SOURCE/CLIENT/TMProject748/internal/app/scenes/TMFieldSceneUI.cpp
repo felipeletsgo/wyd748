@@ -582,6 +582,14 @@ void TMFieldScene::UpdateCompatLearnedSkillUI()
 	}
 }
 
+void PositionInstanceCount(SText& count)
+{
+	// Leave the target health bar between this row and the countdown.
+	if (g_pDevice)
+		count.SetPos((float)g_pDevice->m_dwScreenWidth * 0.5f - RenderDevice::UiPx(50.0f),
+			RenderDevice::UiPx(5.0f));
+}
+
 void TMFieldScene::InitializeRuntimeCounterTexts()
 {
 	if (!m_pControlContainer || !g_pDevice)
@@ -607,14 +615,12 @@ void TMFieldScene::InitializeRuntimeCounterTexts()
 	// instance-mob path rather than changing the shared string table ABI.
 	sprintf(szTempLeft, "Monsters 100");
 	m_pRemainText = new SText(-2, szTempLeft, 0xFFFFAA00,
-		((float)g_pDevice->m_dwScreenWidth / RenderDevice::m_fUIScaleX) - 210.0f,
-		30.0f, 100.0f, 16.0f, 0, 0x77777777, 1, 0);
+		0.0f, 0.0f, 100.0f, 16.0f, 0, 0x77777777, 1, 0);
 	if (m_pRemainText)
 	{
 		m_pRemainText->m_Font.m_fSize = 2.0f;
 		m_pRemainText->SetVisible(0);
-		m_pRemainText->SetPos((float)g_pDevice->m_dwScreenWidth - RenderDevice::UiPx(200.0f),
-			RenderDevice::UiPx(30.0f));
+		PositionInstanceCount(*m_pRemainText);
 		m_pControlContainer->AddItem(m_pRemainText);
 	}
 }

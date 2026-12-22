@@ -341,7 +341,7 @@ int RunKillLabelLocaleChecks(int& checks)
             ui_text::kCatalogItemFallback, ui_text::kNellComplete, ui_text::kNellRejected,
             ui_text::kNellWaiting, ui_text::kNellUnavailable, ui_text::kQuizSendRejected,
             ui_text::kLoginTimedOut, ui_text::kChannelStatusUnavailable, ui_text::kFieldActionPending,
-            ui_text::kMoveCloserToInteract, ui_text::kGuildSubLeader};
+            ui_text::kMoveCloserToInteract, ui_text::kGuildSubLeader, ui_text::kTravelCost};
         bool present = loaded;
         bool unique = true;
         for (std::size_t index = 0; index < sizeof(sceneRows) / sizeof(sceneRows[0]); ++index)
@@ -354,6 +354,9 @@ int RunKillLabelLocaleChecks(int& checks)
         }
         check(present && unique, std::string(pack.relative) + " supplies distinct scene, combat and item rows");
         const bool portuguese = std::string(pack.relative).find("/PT/") != std::string::npos;
+        check(std::strcmp(strings[71], portuguese ? "Convidar" : "Invite") == 0 &&
+            std::strcmp(strings[ui_text::kTravelCost], portuguese ? "Custo" : "Cost") == 0,
+            std::string(pack.relative) + " supplies short guild invitation and travel cost captions");
         const char* approachFallback = "Move closer to interact.";
         const char* subLeaderFallback = "Sub-leader";
         check(std::strcmp(ui_text::RowOr(strings, ui_text::kMoveCloserToInteract, approachFallback),
