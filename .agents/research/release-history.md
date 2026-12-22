@@ -5,6 +5,13 @@ This archive preserves dated release and implementation records. Delivery and pe
 
 ## December 2026 release records
 
+### Patch 48209 beta reset — 2026-12-22
+
+The owner authorized a clean installation of the test server on the VPS.
+The owner requested no backup and the removal of all WYD game data, backups and earlier releases.
+Client revision 9 and patch `48209` correct BUG-075 through BUG-079.
+Publication and activation results follow after verification.
+
 ### Patch 48208 beta candidate — 2026-12-21
 
 Release `20261222T002414Z` activated at 00:30:16 UTC on December 22.

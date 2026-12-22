@@ -2,9 +2,9 @@
 // Do not fill unknown values with estimates or describe planned systems as live.
 export const clientRelease = {
   version: 2,
-  clientVersion: '7.48.208',
-  feedVersion: 48208,
-  publishedAt: '2026-12-21' as string | null,
+  clientVersion: '7.48.209',
+  feedVersion: 48209,
+  publishedAt: '2026-12-22' as string | null,
   launcherVersion: null,
   minimumLauncherVersion: null,
   fullClient: {
@@ -14,7 +14,7 @@ export const clientRelease = {
     sizeBytes: 261362963 as number | null,
     sha256: '331ccfe480143cfa20921c02007ca0dd50ecb54aa3ba16644c1b8ae2370bc94d' as string | null,
   },
-  patch: { url: '/patch/patch-48208.zip' },
+  patch: { url: '/patch/patch-48209.zip' },
   // This is a website receipt, not a replacement for the legacy launcher feed.
   updateFeed: '/patch/update.htm',
 } as const;
@@ -26,6 +26,13 @@ import { checkReleases } from './release-index';
 export { news };
 
 export const changelog = [
+  { date: '2026-12-22', category: 'Client and server', title: 'Client 7.48.209 — Interface fixes and beta reset', entries: [
+    'This beta update fixes the monster counter, the Water exit timer, the Griphon Master panel, the arrival camera, and the guild invitation button.',
+    'The beta server started again with an empty database. Register a new account to play.',
+  ], titlePT: 'Cliente 7.48.209 — correções de interface e reinício do beta', entriesPT: [
+    'Esta atualização beta corrige o contador de monstros, o tempo de saída da Water, o painel do Griphon Master, a câmera na chegada e o botão de convite da guilda.',
+    'O servidor beta recomeçou com o banco de dados vazio. Registre uma nova conta para jogar.',
+  ] },
   { date: '2026-12-21', category: 'Client and server', title: 'Client 7.48.208 — Beta fixes', entries: [
     'This beta update fixes world rendering, dialog layout, and NPC interactions. The portal is available in English and Brazilian Portuguese.',
   ], titlePT: 'Cliente 7.48.208 — correções do beta', entriesPT: [
