@@ -202,6 +202,23 @@ func loadRemL3RefundPlayer(t *testing.T, w *World, st *remL3RefundStore, id uint
 	return p
 }
 
+func openRemL3RefundCombat(t *testing.T, w *World, clock *fakeClock, q *criticalPersistence, st *remL3RefundStore) {
+	t.Helper()
+	clock.Advance(time.Second)
+	w.tickColosseum(clock.Now())
+	awaitRemL3RefundWrite(t, st.entered)
+	awaitReadyCriticalResults(t, q, 1)
+	w.processCriticalCompletions(1)
+	if w.colosseum.stage != 1 || colosseumMobs(w) != 0 {
+		t.Fatal("roster acknowledgement opened combat before the first wave")
+	}
+	clock.current = w.colosseum.startedAt.Add(time.Minute)
+	w.tickColosseum(clock.Now())
+	awaitRemL3RefundWrite(t, st.entered)
+	awaitReadyCriticalResults(t, q, 1)
+	w.processCriticalCompletions(1)
+}
+
 func TestRemL3RefundNoPrematureDebitOnCancellationAndDiscardedWorld(t *testing.T) {
 	start := time.Date(2026, 10, 21, 20, 5, 0, 0, time.UTC)
 	st := newRemL3RefundStore()
@@ -215,7 +232,7 @@ func TestRemL3RefundNoPrematureDebitOnCancellationAndDiscardedWorld(t *testing.T
 	st.failures["beta"] = criticalCertifiedRejection(t)
 	w1.startColosseum(model.ColosseumTierA, start)
 
-	clock1.Advance(time.Minute)
+	clock1.Advance(50 * time.Second)
 	w1.tickColosseum(clock1.Now())
 	ev := awaitRemL3RefundWrite(t, st.entered)
 	if !slices.Equal(ev.accounts, []string{"alpha", "beta"}) || !slices.Equal(ev.credits, []bool{false, false}) {
@@ -233,7 +250,7 @@ func TestRemL3RefundNoPrematureDebitOnCancellationAndDiscardedWorld(t *testing.T
 
 	// Alpha disconnects and the run cancels at minute 17 with zero in-memory refunds needed.
 	removeRemL2ColPlayer(w1, alpha1)
-	clock1.Advance(11 * time.Minute)
+	clock1.Advance(11*time.Minute + 10*time.Second)
 	w1.tickColosseum(clock1.Now())
 	if len(w1.colosseum.refunds) != 0 || !st.storedCredit("alpha") || !st.storedCredit("beta") {
 		t.Fatal("cancellation created premature debit or relied on in-memory refunds")
@@ -261,8 +278,8 @@ func TestRemL3RefundNoPrematureDebitOnCancellationAndDiscardedWorld(t *testing.T
 		t.Fatal("preserved credits did not admit both participants without consuming elixirs")
 	}
 
-	// Minute 6 settles the whole group atomically under capacity 1 and opens combat on ack.
-	clock2.Advance(time.Minute)
+	// Prepare the entire roster atomically under capacity 1.
+	clock2.Advance(50 * time.Second)
 	w2.tickColosseum(clock2.Now())
 	ev2 := awaitRemL3RefundWrite(t, st.entered)
 	if !slices.Equal(ev2.accounts, []string{"alpha", "beta"}) || !slices.Equal(ev2.credits, []bool{false, false}) {
@@ -270,9 +287,10 @@ func TestRemL3RefundNoPrematureDebitOnCancellationAndDiscardedWorld(t *testing.T
 	}
 	awaitReadyCriticalResults(t, q2, 1)
 	w2.processCriticalCompletions(1)
+	openRemL3RefundCombat(t, w2, clock2, q2, st)
 	if w2.colosseum.stage != 2 || colosseumMobs(w2) == 0 ||
 		alpha2.Char.ColosseumElixirCredit || beta2.Char.ColosseumElixirCredit ||
-		st.storedCredit("alpha") || st.storedCredit("beta") || st.committedBatchWrites() != 1 {
+		st.storedCredit("alpha") || st.storedCredit("beta") || st.committedBatchWrites() != 3 {
 		t.Fatalf("atomic settlement did not open combat once with both debits durable: stage=%d mobs=%d writes=%d",
 			w2.colosseum.stage, colosseumMobs(w2), st.committedBatchWrites())
 	}
@@ -314,7 +332,7 @@ func TestRemL3RefundBlockedParticipantPreventsPrematureDebitBeforeDiscardedWorld
 	awaitRemL3RefundWrite(t, st.entered)
 
 	// Minute 6 must defer the whole group rather than debiting alpha alone.
-	clock.Advance(time.Minute)
+	clock.Advance(50 * time.Second)
 	w.tickColosseum(clock.Now())
 	if len(st.entered) != 0 || w.colosseum.stage != 1 || colosseumMobs(w) != 0 ||
 		!alpha.Char.ColosseumElixirCredit || !st.storedCredit("alpha") {
@@ -323,7 +341,7 @@ func TestRemL3RefundBlockedParticipantPreventsPrematureDebitBeforeDiscardedWorld
 
 	// Alpha leaves, run cancels at minute 17, beta's unrelated write finishes, World is discarded.
 	removeRemL2ColPlayer(w, alpha)
-	clock.Advance(11 * time.Minute)
+	clock.Advance(11*time.Minute + 10*time.Second)
 	w.tickColosseum(clock.Now())
 	if len(w.colosseum.refunds) != 0 {
 		t.Fatal("cancellation queued unnecessary in-memory refunds")
@@ -343,7 +361,7 @@ func TestRemL3RefundBlockedParticipantPreventsPrematureDebitBeforeDiscardedWorld
 	discardRemL3RefundWorld(t, q2)
 }
 
-func TestRemL3RefundAtomicBatchParksBehindConcurrentAutosaveAndOpensCombatOnAck(t *testing.T) {
+func TestRemL3RefundAtomicBatchParksBehindConcurrentAutosaveBeforeFirstWave(t *testing.T) {
 	start := time.Date(2026, 10, 21, 20, 5, 0, 0, time.UTC)
 	st := newRemL3RefundStore()
 	seedRemL3RefundAccount(st, "alpha", "uid-alpha", true)
@@ -367,8 +385,8 @@ func TestRemL3RefundAtomicBatchParksBehindConcurrentAutosaveAndOpensCombatOnAck(
 		t.Fatalf("unexpected autosave write: %+v", autoEv)
 	}
 
-	// Minute 6 parks the entire group settlement behind alpha's autosave.
-	clock.Advance(time.Minute)
+	// Preparation parks the entire group settlement behind alpha's autosave.
+	clock.Advance(50 * time.Second)
 	w.tickColosseum(clock.Now())
 	if w.colosseum.stage != 1 || colosseumMobs(w) != 0 || q.parked != 1 {
 		t.Fatalf("group settlement did not park behind autosave: stage=%d mobs=%d parked=%d",
@@ -392,9 +410,10 @@ func TestRemL3RefundAtomicBatchParksBehindConcurrentAutosaveAndOpensCombatOnAck(
 	awaitReadyCriticalResults(t, q, 1)
 	w.processCriticalCompletions(1)
 
+	openRemL3RefundCombat(t, w, clock, q, st)
 	if w.colosseum.stage != 2 || colosseumMobs(w) == 0 ||
 		alpha.Char.ColosseumElixirCredit || beta.Char.ColosseumElixirCredit ||
-		st.storedCredit("alpha") || st.storedCredit("beta") || st.committedBatchWrites() != 1 {
+		st.storedCredit("alpha") || st.storedCredit("beta") || st.committedBatchWrites() != 3 {
 		t.Fatalf("parked atomic settlement did not commit and open combat cleanly: stage=%d mobs=%d writes=%d",
 			w.colosseum.stage, colosseumMobs(w), st.committedBatchWrites())
 	}
@@ -418,7 +437,7 @@ func TestRemL3RefundUnknownBatchOutcomeQuarantinesGroupAndReconcilesAcrossDiscar
 			beta := loadRemL3RefundPlayer(t, w, st, 2, "beta", 2616, 1726)
 			w.startColosseum(model.ColosseumTierA, start)
 
-			clock.Advance(time.Minute)
+			clock.Advance(50 * time.Second)
 			w.tickColosseum(clock.Now())
 			ev := awaitRemL3RefundWrite(t, st.entered)
 			if !slices.Equal(ev.accounts, []string{"alpha", "beta"}) {
@@ -437,7 +456,7 @@ func TestRemL3RefundUnknownBatchOutcomeQuarantinesGroupAndReconcilesAcrossDiscar
 			}
 
 			// Cancel run at minute 17: unknown outcome must never authorize refunds or drop blocks.
-			clock.Advance(11 * time.Minute)
+			clock.Advance(11*time.Minute + 10*time.Second)
 			w.tickColosseum(clock.Now())
 			if len(w.colosseum.refunds) != 0 ||
 				!w.colosseum.creditBlocked(alphaKey) || !w.colosseum.creditBlocked(betaKey) {

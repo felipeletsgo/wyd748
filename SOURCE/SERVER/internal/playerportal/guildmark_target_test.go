@@ -152,7 +152,7 @@ func TestGuildMark41ConcurrentPublication(t *testing.T) {
 }
 
 func TestGuildMark41RowsBeforeExport(t *testing.T) {
-	url := loopbackPortalTestURL(t)
+	url := loopbackDatabaseTestURL(t, "WYD_TEST_GUILD_MARK_DATABASE_URL")
 	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
 	defer cancel()
 	pool, err := pgxpool.New(ctx, url)
@@ -169,6 +169,12 @@ func TestGuildMark41RowsBeforeExport(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer writer.Close()
+	defer func() {
+		_, err := pool.Exec(ctx, "DELETE FROM guild_rows WHERE guild_id=1; DELETE FROM guild_state WHERE singleton; DELETE FROM accounts WHERE name_key='owner'")
+		if err != nil {
+			t.Error(err)
+		}
+	}()
 	db := &Database{pool: pool}
 	exec := func(sql string) {
 		t.Helper()

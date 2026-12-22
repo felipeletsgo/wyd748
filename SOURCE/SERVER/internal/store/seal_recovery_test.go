@@ -2,15 +2,54 @@ package store
 
 import (
 	"context"
+	"fmt"
+	"net/url"
+	"os"
 	"reflect"
 	"testing"
+	"time"
 
+	"github.com/jackc/pgx/v5"
 	"wydgo/internal/model"
 )
 
 func TestOfflineLegacySealRecovery(t *testing.T) {
-	st, other := criticalAccountsPostgresFixture(t)
+	dsn := os.Getenv("WYD_TEST_POSTGRES_URL")
+	if dsn == "" {
+		t.Skip("WYD_TEST_POSTGRES_URL requires an isolated test database")
+	}
 	ctx := context.Background()
+	admin, err := pgx.Connect(ctx, dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer admin.Close(ctx)
+	schema := fmt.Sprintf("seal_recovery_%x", time.Now().UnixNano())
+	identifier := pgx.Identifier{schema}.Sanitize()
+	if _, err := admin.Exec(ctx, "CREATE SCHEMA "+identifier); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if _, err := admin.Exec(ctx, "DROP SCHEMA "+identifier+" CASCADE"); err != nil {
+			t.Error(err)
+		}
+	}()
+	isolated, err := url.Parse(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	query := isolated.Query()
+	query.Set("search_path", schema)
+	isolated.RawQuery = query.Encode()
+	st, err := NewPostgresStore(ctx, PostgresConfig{URL: isolated.String(), MaxConns: 3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	other := postgresTestAccount("sealpeer", "SealPeer", model.Item{Index: 4011})
+	if err := st.CreateAccount(other); err != nil {
+		t.Fatal(err)
+	}
 	owner := legacyOriginAccount()
 	owner.CargoGold = 50
 	owner.Cargo[0] = model.Item{Index: 3914}
@@ -20,7 +59,6 @@ func TestOfflineLegacySealRecovery(t *testing.T) {
 	ch.Inv[3] = model.Item{Index: 3914, ActivatedUnix: 100, ExpiresUnix: 300, PausedUnix: 200}
 	ch.Gold = 900
 	// Timed items already have a UID when sealed.
-	var err error
 	ch.Inv[3].UID, err = model.NewItemUID()
 	if err != nil {
 		t.Fatal(err)
@@ -85,7 +123,7 @@ func TestOfflineLegacySealRecovery(t *testing.T) {
 	}
 	stamp := preview().Digest
 	assertUnchanged()
-	if _, err = RecoverLegacySeal(ctx, conn.Conn(), other[0].Name, 7, ""); err == nil {
+	if _, err = RecoverLegacySeal(ctx, conn.Conn(), other.Name, 7, ""); err == nil {
 		t.Fatal("another account obtained the seal preview")
 	}
 	exec("INSERT INTO game_processes(process) VALUES('seal-recovery-fixture')")
@@ -96,7 +134,7 @@ func TestOfflineLegacySealRecovery(t *testing.T) {
 	refuse(stamp)
 	assertUnchanged()
 
-	exec("UPDATE item_instances SET account_key=$1,location='mismatched' WHERE uid=$2::text::uuid", other[0].Name, asset.UID)
+	exec("UPDATE item_instances SET account_key=$1,location='mismatched' WHERE uid=$2::text::uuid", other.Name, asset.UID)
 	refuse("")
 	exec("UPDATE item_instances SET account_key=$1,location='capsule[7]/equip[2]' WHERE uid=$2::text::uuid", owner.Name, asset.UID)
 	assertUnchanged()

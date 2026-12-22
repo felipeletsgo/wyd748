@@ -34,7 +34,7 @@ func TestChannelTransferReceiptRejectsTheRequestedAttempt(t *testing.T) {
 	cluster, source, target, players := channelIsolationFixture(t)
 	cluster.enter(source)
 	player := players[0]
-	target.staffOps.shutdown = &shutdownPlan{requested: true}
+	target.maintenanceOwner().staffOps.shutdown = &shutdownPlan{requested: true}
 	destination := fmt.Sprint(target.channel)
 	const firstID, secondID = 0x53000001, 0x53000002
 	for _, request := range []struct {
@@ -150,9 +150,9 @@ func TestChannelTransferRejectsUnsafeEntryWithoutSaving(t *testing.T) {
 				case "target-shutdown":
 					target.shuttingDown = true
 				case "source-maintenance":
-					w.staffOps.shutdown = &shutdownPlan{requested: true}
+					w.maintenanceOwner().staffOps.shutdown = &shutdownPlan{requested: true}
 				case "target-maintenance":
-					target.staffOps.shutdown = &shutdownPlan{requested: true}
+					target.maintenanceOwner().staffOps.shutdown = &shutdownPlan{requested: true}
 				}
 				w.requestChannelTransfer(p, argument)
 				if len(base.entered) != 0 || backend.account != nil || backend.state != nil || len(c.tickets) != 0 || len(c.transfers) != 0 {
@@ -186,11 +186,6 @@ func TestChannelTransferRechecksLifecycleAfterCommit(t *testing.T) {
 					target.store, target.channel = backend, 3-channel
 					clock := newFakeClock(time.Date(2026, 10, 26, 12, 0, 0, 0, time.UTC))
 					w.clock, target.clock = clock, clock
-					if name == "source-cutoff" {
-						w.staffOps.shutdown = &shutdownPlan{at: clock.Now().Add(control.ShutdownLoginCutoff + time.Second)}
-					} else if name == "target-cutoff" {
-						target.staffOps.shutdown = &shutdownPlan{at: clock.Now().Add(control.ShutdownLoginCutoff + time.Second)}
-					}
 					c, err := NewChannelCluster(backend)
 					if err != nil {
 						t.Fatal(err)
@@ -204,6 +199,9 @@ func TestChannelTransferRechecksLifecycleAfterCommit(t *testing.T) {
 						if err := c.attach(world); err != nil {
 							t.Fatal(err)
 						}
+					}
+					if name == "source-cutoff" || name == "target-cutoff" {
+						w.maintenanceOwner().staffOps.shutdown = &shutdownPlan{at: clock.Now().Add(control.ShutdownLoginCutoff + time.Second)}
 					}
 					c.enter(w)
 					if !w.claimAccountSession(session, p.Account.Name) {
@@ -223,9 +221,9 @@ func TestChannelTransferRechecksLifecycleAfterCommit(t *testing.T) {
 					case "target-shutdown":
 						target.shuttingDown = true
 					case "source-maintenance":
-						w.staffOps.shutdown = &shutdownPlan{requested: true}
+						w.maintenanceOwner().staffOps.shutdown = &shutdownPlan{requested: true}
 					case "target-maintenance":
-						target.staffOps.shutdown = &shutdownPlan{requested: true}
+						target.maintenanceOwner().staffOps.shutdown = &shutdownPlan{requested: true}
 					case "source-cutoff", "target-cutoff":
 						clock.Advance(time.Second)
 					}

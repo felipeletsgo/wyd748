@@ -2,6 +2,7 @@ package game
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"testing"
 	"testing/synctest"
@@ -61,8 +62,44 @@ func remoteTransferWorld(t *testing.T, failure error) (*World, *Player, *gameNet
 	tickets := newFakeTicketStore()
 	w.leases = &AccountLeases{store: newFakeLeaseStore(), tickets: tickets, process: "p1"}
 	WithRemoteChannels(2)(w)
+	connectTestChannelArrival(t, w)
 	claimCriticalTestPlayers(t, w, p)
 	return w, p, s, tickets, base
+}
+
+func connectTestChannelArrival(t *testing.T, source *World) {
+	t.Helper()
+	peer := newZoneTestWorld()
+	peer.channel = 2
+	peer.leases = source.leases
+	WithRemoteChannels(source.channel)(peer)
+	source.outbox = &ChannelOutbox{channel: source.channel, queue: make(chan store.ChannelMessage, 1)}
+	peer.outbox = &ChannelOutbox{channel: peer.channel, queue: make(chan store.ChannelMessage, 1)}
+	// Drive both actor endpoints without a database poll interval.
+	// The test still uses the actual arrival and confirmation handlers.
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	t.Cleanup(func() { cancel(); <-done })
+	go func() {
+		defer close(done)
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case message := <-source.outbox.queue:
+				var payload outboxPayload
+				if message.Kind == outboxArrivalReservation && json.Unmarshal(message.Payload, &payload) == nil {
+					peer.onArrivalReservation(&message, payload)
+					select {
+					case reply := <-peer.outbox.queue:
+						source.outbox.deliverReply(reply.Payload)
+					case <-ctx.Done():
+						return
+					}
+				}
+			}
+		}
+	}()
 }
 
 func awaitTicket(t *testing.T, ch chan []byte, what string) []byte {

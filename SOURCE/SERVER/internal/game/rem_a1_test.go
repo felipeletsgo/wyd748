@@ -10,14 +10,14 @@ func TestRemA1Mixed(t *testing.T) {
 	ch, w := charComEquip(0, 1, 2, 3, 4, 6), &World{}
 	ch.Equip[1] = model.Item{Index: 500, Eff: [6]byte{43, 76}}
 	ch.Equip[2].Eff = [6]byte{43, 241}
-	ch.Equip[3], ch.Equip[4] = model.Item{Index: 2360}, model.Item{Index: 3992}
+	ch.Equip[3], ch.Equip[4] = model.Item{Index: 2360}, model.Item{Index: 3989}
 	want := [4]model.Item{ch.Equip[1], ch.Equip[2], ch.Equip[3], ch.Equip[4]}
 	w.refineQuestReward(ch, &model.QuestRefine{Slot: -1, Sanc: 6})
 	if [4]model.Item{ch.Equip[1], ch.Equip[2], ch.Equip[3], ch.Equip[4]} != want {
 		t.Fatalf("preserved slots changed: got %+v want %+v", ch.Equip[1:5], want)
 	}
-	if itemSanc(ch.Equip[0]) != 6 || itemSanc(ch.Equip[6]) != 6 {
-		t.Fatalf("sanc got (%d,%d), want (6,6)", itemSanc(ch.Equip[0]), itemSanc(ch.Equip[6]))
+	if itemSanc(ch.Equip[0]) != 0 || itemSanc(ch.Equip[6]) != 6 {
+		t.Fatalf("sanc got (%d,%d), want (0,6)", itemSanc(ch.Equip[0]), itemSanc(ch.Equip[6]))
 	}
 }
 

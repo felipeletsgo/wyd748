@@ -102,6 +102,7 @@ func testDurableChannelTicketBetweenProcesses(t *testing.T, account, processPref
 	one.commands = make(chan command, 4)
 	one.leases = &AccountLeases{store: pg, tickets: pg, process: sourceProcess}
 	WithRemoteChannels(2)(one)
+	connectTestChannelArrival(t, one)
 	one.accountSessions = map[string]*gameNet.Session{key: source}
 	if err := one.leases.claim(account, 1, source.ID); err != nil {
 		t.Fatalf("source lease: %v", err)
@@ -113,6 +114,9 @@ func testDurableChannelTicketBetweenProcesses(t *testing.T, account, processPref
 		t.Fatal("remote transfer did not wait for the durable ticket")
 	}
 	cmd := <-one.commands
+	if cmd.channelTicket == nil || cmd.channelTicket.err != nil {
+		t.Fatalf("destination reservation failed: %+v", cmd.channelTicket)
+	}
 	// A plain login of the account is refused while the ticket waits.
 	if err := (&AccountLeases{store: pg, process: targetProcess}).claim(account, 2, 99); err != errAccountTransferPending {
 		t.Fatalf("plain login during the transfer: %v", err)

@@ -1,23 +1,30 @@
 package game
 
 import (
+	"context"
 	"encoding/binary"
 	"errors"
 	"testing"
 	"time"
 
 	"wydgo/internal/model"
+	"wydgo/internal/store"
 )
 
 func TestL7MountCatalogRefinement(t *testing.T) {
 	catalog, _ := fairyDustCatalog(t)
+	for _, id := range []uint16{3990, 3991, 3992} {
+		if _, exists := catalog.Items[id]; exists {
+			t.Fatalf("retired mount %d appeared in the catalog", id)
+		}
+	}
 	w, p, _, _, _, _, _ := criticalTreasuryFixture(t, 0)
 	w.items = catalog.Items
 	rule := model.VolatileRule{Action: "refine", Consume: true, RefineMax: 9}
 	p.Char.Inv[0] = model.Item{Index: 413, Eff: [6]byte{effectAmount, 5}, UID: "powder"}
 	var timed, family int
 	for id, def := range catalog.Items {
-		if model.IsMountEgg(id) || model.IsMount(id) || (id >= 3980 && id <= 3992) {
+		if model.IsMountEgg(id) || model.IsMount(id) || (id >= 3980 && id <= 3989) {
 			family++
 		} else if def.Pos == 1<<mountSlot && staticAbility(def, "EF_WDAY") > 0 && staticAbility(def, premiumTimedMarker) == 1 {
 			timed++
@@ -38,7 +45,7 @@ func TestL7MountCatalogRefinement(t *testing.T) {
 		}
 	}
 	t.Logf("protected catalog rows: %d mount family, %d timed", family, timed)
-	if timed < 99 || family < 100 {
+	if timed < 99 || family < 97 {
 		t.Fatal("catalog coverage incomplete")
 	}
 }
@@ -235,7 +242,14 @@ func l7ArmorPacket() []byte {
 }
 
 func TestL7MountedArmorAndCargoPostgres(t *testing.T) {
-	st := final3Database(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	_, database := isolatedAuditProcessSchema(t, ctx)
+	st, err := store.NewPostgresStore(ctx, store.PostgresConfig{URL: database, MaxConns: 3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(st.Close)
 	w, p, _ := useItemWorld(model.VolatileRule{Action: "refine", Consume: true, RefineMax: 9})
 	clock := newFakeClock(time.Unix(1800000000, 0))
 	w.clock = clock

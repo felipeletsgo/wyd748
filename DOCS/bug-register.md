@@ -528,6 +528,9 @@ Both item 2399 dialogs show the full name, the zero price and the question insid
 The widest row is 162 of 210 pixels in PT and 136 of 210 pixels in EN. Both cancellations preserved the item.
 Evidence: local `build/temporary/client-build/visual-sale-layout-candidate/`.
 
+2026-12-21, ECON-36. **MODERNIZACAO_COMPATIVEL**. Add item 3314 to the generated DX11 unit-stack sale table.
+**AUTOMATED TESTED**. The Go catalog check matches the generated table. The Windows Release build passed the DX11 and crash capture gates.
+
 **CLIENT-TESTED** at 800 × 600 in PT against the isolated Windows server.
 Aki offered zero for item 2399. Confirming removed the item and kept 100,000,000 gold in PostgreSQL.
 The fixture placed Aki near the character entry point. The shop used its normal sale contract.

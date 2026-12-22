@@ -17,10 +17,14 @@ import (
 )
 
 func loopbackPortalTestURL(t *testing.T) string {
+	return loopbackDatabaseTestURL(t, "WYD_TEST_POSTGRES_URL")
+}
+
+func loopbackDatabaseTestURL(t *testing.T, variable string) string {
 	t.Helper()
-	url := os.Getenv("WYD_TEST_POSTGRES_URL")
+	url := os.Getenv(variable)
 	if url == "" {
-		t.Skip("WYD_TEST_POSTGRES_URL must name an isolated loopback database")
+		t.Skipf("%s must name an isolated loopback database", variable)
 	}
 	cfg, err := pgxpool.ParseConfig(url)
 	if err != nil {

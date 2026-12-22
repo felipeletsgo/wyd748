@@ -257,6 +257,7 @@ inline bool UnitStack(int item)
     case 3207:
     case 3208:
     case 3209:
+    case 3314:
     case 3322:
     case 3323:
     case 3326:

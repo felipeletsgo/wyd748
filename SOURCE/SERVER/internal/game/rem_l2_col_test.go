@@ -143,6 +143,11 @@ func addRemL2ColPlayer(t *testing.T, w *World, st *remL2ColStore, id uint16, nam
 	st.mu.Lock()
 	st.accounts[name] = accountStateSnapshot(acc)
 	st.mu.Unlock()
+	return placeRemL2ColPlayer(t, w, id, acc, x, y)
+}
+
+func placeRemL2ColPlayer(t *testing.T, w *World, id uint16, acc *model.Account, x, y uint16) *Player {
+	t.Helper()
 	p := addShutdownPlayer(w, id, acc)
 	p.X, p.Y = x, y
 	w.updatePlayerSpatial(p)
@@ -175,7 +180,7 @@ func TestRemL2ColSettlesCreditDurablyBeforeCombat(t *testing.T) {
 		t.Fatal("saved credit did not admit player without charging again")
 	}
 
-	clock.Advance(time.Minute)
+	clock.Advance(50 * time.Second)
 	w.tickColosseum(clock.Now())
 	ev := awaitRemL2ColWrite(t, st.entered)
 	if ev.account != "solo" || ev.credit || ev.sidecar {
@@ -200,13 +205,11 @@ func TestRemL2ColSettlesCreditDurablyBeforeCombat(t *testing.T) {
 		t.Fatal("settlement did not commit durably before combat tick")
 	}
 
-	clock.Advance(time.Second)
-	w.tickColosseum(clock.Now())
-	if w.colosseum.stage != 2 || colosseumMobs(w) == 0 || len(q.pending) != 0 || st.writeCount("solo", false) != 1 {
-		t.Fatalf("combat did not open with exactly one settlement: stage=%d mobs=%d writes=%d",
+	if p.Char.ColosseumPendingCredit != w.colosseum.runToken || len(q.pending) != 0 || st.writeCount("solo", false) != 1 {
+		t.Fatalf("expected one refundable debit before the roster decision: stage=%d mobs=%d writes=%d",
 			w.colosseum.stage, colosseumMobs(w), st.writeCount("solo", false))
 	}
-	colosseumFixturesState(t, w, arenaGateItem, gateOpen)
+	colosseumFixturesState(t, w, arenaGateItem, gateClosed)
 }
 
 func TestRemL2ColSettlesAcrossConcurrentAutosave(t *testing.T) {
@@ -228,8 +231,8 @@ func TestRemL2ColSettlesAcrossConcurrentAutosave(t *testing.T) {
 		t.Fatalf("expected held autosave with credit=true, got %+v", autoWrite)
 	}
 
-	// Minute 6 must park the foreground settlement behind the autosave and wait.
-	clock.Advance(time.Minute)
+	// Preparation must park the foreground settlement behind the autosave and wait.
+	clock.Advance(50 * time.Second)
 	w.tickColosseum(clock.Now())
 	if w.colosseum.stage != 1 || colosseumMobs(w) != 0 || q.parked != 1 {
 		t.Fatalf("settlement did not park behind autosave: stage=%d mobs=%d parked=%d",
@@ -249,10 +252,9 @@ func TestRemL2ColSettlesAcrossConcurrentAutosave(t *testing.T) {
 		t.Fatal("older autosave overwrote or dropped the settled credit")
 	}
 
-	clock.Advance(time.Second)
-	w.tickColosseum(clock.Now())
-	if w.colosseum.stage != 2 || colosseumMobs(w) == 0 || st.writeCount("autosaved", false) != 1 {
-		t.Fatalf("combat did not start cleanly after parked settlement: stage=%d writes=%d",
+	if w.colosseum.stage != 1 || colosseumMobs(w) != 0 ||
+		p.Char.ColosseumPendingCredit != w.colosseum.runToken || st.writeCount("autosaved", false) != 1 {
+		t.Fatalf("expected one refundable debit after autosave: stage=%d writes=%d",
 			w.colosseum.stage, st.writeCount("autosaved", false))
 	}
 }
@@ -265,7 +267,7 @@ func TestRemL2ColSettlesMultipleParticipantsWithLimitedCapacity(t *testing.T) {
 	beta := addRemL2ColPlayer(t, w, st, 2, "beta", "uid-beta", 2616, 1726, true)
 	w.startColosseum(model.ColosseumTierA, start)
 
-	clock.Advance(time.Minute)
+	clock.Advance(50 * time.Second)
 	w.tickColosseum(clock.Now())
 	first := awaitRemL2ColWrite(t, st.entered)
 	if first.account != "alpha" || first.credit || w.colosseum.stage != 1 || colosseumMobs(w) != 0 {
@@ -290,11 +292,10 @@ func TestRemL2ColSettlesMultipleParticipantsWithLimitedCapacity(t *testing.T) {
 		t.Fatal("participants did not durably settle under capacity 1")
 	}
 
-	clock.Advance(time.Second)
-	w.tickColosseum(clock.Now())
-	if w.colosseum.stage != 2 || colosseumMobs(w) == 0 ||
+	if w.colosseum.stage != 1 || colosseumMobs(w) != 0 ||
+		alpha.Char.ColosseumPendingCredit != w.colosseum.runToken || beta.Char.ColosseumPendingCredit != w.colosseum.runToken ||
 		st.writeCount("alpha", false) != 1 || st.writeCount("beta", false) != 1 {
-		t.Fatalf("combat did not open with one settlement each: stage=%d alpha=%d beta=%d",
+		t.Fatalf("expected one refundable debit per player: stage=%d alpha=%d beta=%d",
 			w.colosseum.stage, st.writeCount("alpha", false), st.writeCount("beta", false))
 	}
 }
@@ -307,7 +308,7 @@ func TestRemL2ColCertifiedRejectionRetriesWithoutPublishingCombat(t *testing.T) 
 	p := addRemL2ColPlayer(t, w, st, 1, "retryable", "uid-retry", 2615, 1726, true)
 	w.startColosseum(model.ColosseumTierA, start)
 
-	clock.Advance(time.Minute)
+	clock.Advance(50 * time.Second)
 	w.tickColosseum(clock.Now())
 	awaitRemL2ColWrite(t, st.entered)
 	awaitReadyCriticalResults(t, q, 1)
@@ -326,10 +327,9 @@ func TestRemL2ColCertifiedRejectionRetriesWithoutPublishingCombat(t *testing.T) 
 	awaitReadyCriticalResults(t, q, 1)
 	w.processCriticalCompletions(1)
 
-	clock.Advance(time.Second)
-	w.tickColosseum(clock.Now())
-	if w.colosseum.stage != 2 || colosseumMobs(w) == 0 || p.Char.ColosseumElixirCredit || st.storedCredit("retryable") {
-		t.Fatal("retry after certified rejection did not settle and open combat")
+	if w.colosseum.stage != 1 || colosseumMobs(w) != 0 || p.Char.ColosseumElixirCredit ||
+		st.storedCredit("retryable") || p.Char.ColosseumPendingCredit != w.colosseum.runToken {
+		t.Fatal("retry did not prepare a refundable debit with combat still closed")
 	}
 }
 
@@ -345,7 +345,7 @@ func TestRemL2ColQuarantinesUnknownOutcomeAndBlocksReuseUntilResolved(t *testing
 			p := addRemL2ColPlayer(t, w, st, 1, "uncertain", "uid-uncertain", 2615, 1726, true)
 			w.startColosseum(model.ColosseumTierA, start)
 
-			clock.Advance(time.Minute)
+			clock.Advance(50 * time.Second)
 			w.tickColosseum(clock.Now())
 			awaitRemL2ColWrite(t, st.entered)
 			awaitReadyCriticalResults(t, q, 1)
@@ -358,7 +358,7 @@ func TestRemL2ColQuarantinesUnknownOutcomeAndBlocksReuseUntilResolved(t *testing
 			}
 
 			// Cancel the run before combat: unknown outcome must NEVER authorize a refund.
-			clock.Advance(11 * time.Minute)
+			clock.Advance(11*time.Minute + 10*time.Second)
 			w.tickColosseum(clock.Now())
 			if len(w.colosseum.refunds) != 0 || !w.colosseum.creditBlocked(charKey) {
 				t.Fatal("unknown settlement authorized a refund or cleared its block on cancellation")
@@ -407,9 +407,11 @@ func TestRemL2ColRefundSurvivesDisconnectAndQuarantineAndReturnsOnLaterAdmission
 		w.startColosseum(model.ColosseumTierA, start)
 
 		// Alpha commits settlement; beta stays rejected until cancellation at minute 17.
-		clock.Advance(time.Minute)
+		clock.Advance(50 * time.Second)
 		w.tickColosseum(clock.Now())
-		awaitRemL2ColWrite(t, st.entered)
+		if write := awaitRemL2ColWrite(t, st.entered); write.account != "alpha" {
+			t.Fatalf("unexpected settlement: %+v", write)
+		}
 		awaitReadyCriticalResults(t, q, 1)
 		w.processCriticalCompletions(1)
 		if alpha.Char.ColosseumElixirCredit || st.storedCredit("alpha") || w.colosseum.stage != 1 {
@@ -418,28 +420,39 @@ func TestRemL2ColRefundSurvivesDisconnectAndQuarantineAndReturnsOnLaterAdmission
 
 		// Alpha disconnects before minute 17 cancellation runs.
 		removeRemL2ColPlayer(w, alpha)
-		clock.Advance(11 * time.Minute)
+		clock.Advance(11*time.Minute + 10*time.Second)
 		w.tickColosseum(clock.Now()) // cancels run -> queues refund for uid-alpha, preserves beta's credit
 		if !beta.Char.ColosseumElixirCredit || !st.storedCredit("beta") {
 			t.Fatal("unsettled participant lost credit on cancellation")
 		}
-		if w.colosseum.refunds["uid:uid-alpha"] == nil || len(st.entered) != 0 || len(q.pending) != 0 {
-			t.Fatal("refund was dropped or attempted a write on a disconnected stale player")
+		for len(q.pending) != 0 {
+			if write := awaitRemL2ColWrite(t, st.entered); write.account != "beta" {
+				t.Fatalf("cancellation wrote to the disconnected player: %+v", write)
+			}
+			awaitReadyCriticalResults(t, q, 1)
+			w.processCriticalCompletions(1)
 		}
 
 		// Repeated ticks while offline must neither drop the refund nor write to stale alpha.
 		clock.Advance(time.Second)
 		w.tickColosseum(clock.Now())
-		if w.colosseum.refunds["uid:uid-alpha"] == nil || len(st.entered) != 0 {
-			t.Fatal("offline tick dropped pending refund or wrote stale player")
+		if len(st.entered) != 0 {
+			t.Fatal("offline tick wrote to a disconnected player")
 		}
 
 		// Next day: same character UID rejoins on a new Player/Session with credit=false and an Elixir.
 		nextStart := start.Add(24 * time.Hour)
 		clock.Advance(24*time.Hour - 12*time.Minute - time.Second)
-		rejoined := addRemL2ColPlayer(t, w, st, 10, "alpha", "uid-alpha", 2615, 1726, false)
+		saved, err := st.LoadAccount("alpha")
+		if err != nil || saved == nil || saved.Chars[0].ColosseumPendingCredit == "" {
+			t.Fatalf("offline debit marker was not persisted: %v", err)
+		}
+		rejoined := placeRemL2ColPlayer(t, w, 10, saved, 2615, 1726)
 		rejoined.Char.Inv[0] = model.Item{Index: colosseumElixirItem}
-		w.startColosseum(model.ColosseumTierA, nextStart)
+		published := false
+		if !w.reconcileColosseumPendingCreditsOnAdmission(rejoined.Session, rejoined, nil, func() { published = true }) || published {
+			t.Fatal("admission did not wait for the durable refund")
+		}
 
 		// Admission must trigger the durable refund on rejoined without consuming Inv[0].
 		refWrite := awaitRemL2ColWrite(t, st.entered)
@@ -448,14 +461,13 @@ func TestRemL2ColRefundSurvivesDisconnectAndQuarantineAndReturnsOnLaterAdmission
 		}
 		awaitReadyCriticalResults(t, q, 1)
 		w.processCriticalCompletions(1)
-		if !rejoined.Char.ColosseumElixirCredit || !st.storedCredit("alpha") ||
+		if !published || !rejoined.Char.ColosseumElixirCredit || !st.storedCredit("alpha") ||
 			rejoined.Char.Inv[0].Index != colosseumElixirItem || w.colosseum.refunds["uid:uid-alpha"] != nil {
 			t.Fatal("refund did not restore credit cleanly on rejoined player without consuming elixir")
 		}
 
 		// Next tick admits rejoined using the restored credit (no second elixir, no double-credit).
-		clock.Advance(time.Second)
-		w.tickColosseum(clock.Now())
+		w.startColosseum(model.ColosseumTierA, nextStart)
 		if w.colosseum.paid[rejoined] != rejoined.Char || len(w.colosseum.unpaid) != 0 ||
 			rejoined.Char.Inv[0].Index != colosseumElixirItem || len(st.entered) != 0 {
 			t.Fatal("rejoined player was not admitted with the restored credit")
@@ -478,7 +490,7 @@ func TestRemL2ColRefundSurvivesDisconnectAndQuarantineAndReturnsOnLaterAdmission
 				w.admitColosseumCredit(blocker)
 
 				// Settle p (uid-qrefund sorts before uid-zblocker).
-				clock.Advance(time.Minute)
+				clock.Advance(50 * time.Second)
 				w.tickColosseum(clock.Now())
 				awaitRemL2ColWrite(t, st.entered) // qrefund commits
 				awaitRemL2ColWrite(t, st.entered) // zblocker rejected
@@ -492,7 +504,7 @@ func TestRemL2ColRefundSurvivesDisconnectAndQuarantineAndReturnsOnLaterAdmission
 				st.mu.Lock()
 				st.failures["qrefund"] = &store.UnresolvedCommitError{XID: "9202", Cause: errors.New("refund ack lost")}
 				st.mu.Unlock()
-				clock.Advance(11 * time.Minute)
+				clock.Advance(11*time.Minute + 10*time.Second)
 				w.tickColosseum(clock.Now()) // cancels run -> submits refund for qrefund
 				awaitRemL2ColWrite(t, st.entered)
 				awaitReadyCriticalResults(t, q, 1)
@@ -537,7 +549,11 @@ func TestRemL2ColRefundSurvivesDisconnectAndQuarantineAndReturnsOnLaterAdmission
 				}
 				w.onDisconnect(p.Session)
 				removeRemL2ColPlayer(w, p)
-				returned := addRemL2ColPlayer(t, w, st, 20, "qrefund", "uid-qrefund", 2615, 1726, false)
+				saved, err := st.LoadAccount("qrefund")
+				if err != nil || saved == nil || saved.Chars[0].ColosseumPendingCredit == "" {
+					t.Fatalf("aborted refund lost the debit marker: %v", err)
+				}
+				returned := placeRemL2ColPlayer(t, w, 20, saved, 2615, 1726)
 				clock.Advance(time.Second)
 				w.tickColosseum(clock.Now())
 				retryWrite := awaitRemL2ColWrite(t, st.entered)

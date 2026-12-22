@@ -9,7 +9,7 @@ last='PostgreSQL did not return the schema state'
 while (( SECONDS < deadline )); do
     remaining=$((deadline - SECONDS))
     if (( remaining > 2 )); then remaining=2; fi
-    if result=$(timeout --kill-after=1s "${remaining}s" runuser -u postgres -- \
+    if result=$(timeout -s KILL "${remaining}s" runuser -u postgres -- \
         psql -X -qAt -p 5433 -d wydgo -v ON_ERROR_STOP=1 2>&1 <<'SQL'
 WITH required(name, kinds) AS (VALUES
     ('accounts', 'rp'),

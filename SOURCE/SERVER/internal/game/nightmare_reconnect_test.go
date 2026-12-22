@@ -216,6 +216,7 @@ func TestNightmareReconnectPartyReturnWaitsForDisconnectCommit(t *testing.T) {
 	w, p, _ := criticalLifecycleTestWorld(t, queue)
 	room := addCriticalWaterRoom(w, p)
 	room.Config.Mode, room.Config.NightmareTier = "shared_timed_zone", "normal"
+	room.Config.Stages = []model.VolatileInstanceStage{{SpawnX: p.X, SpawnY: p.Y, AreaRadius: 4}}
 	room.HardDeadline = w.now().Add(10 * time.Minute)
 	peer, _ := networkedTestPlayer(2, "ConnectedPeer", p.X+1, p.Y)
 	w.players[peer.Session], w.playersByID[peer.ID] = peer, peer

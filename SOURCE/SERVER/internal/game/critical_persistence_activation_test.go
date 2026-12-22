@@ -98,7 +98,7 @@ func TestCriticalActivatedWorldNeverWritesInlineDuringGameplay(t *testing.T) {
 	for range 8 {
 		deliverCriticalLoopTick(t, ticks)
 		send(command{s: stay.Session, pkt: criticalPKModePacket(true)})
-		send(command{s: stay.Session, pkt: inboundPacket(wire.OpSysQuit, 12)})
+		send(command{s: stay.Session, pkt: inboundPacket(wire.OpSysQuit, 16)})
 	}
 	send(command{s: leave.Session, pkt: inboundPacket(wire.OpCharacterLogout, 12)})
 	send(command{s: leave.Session}) // physical disconnect after logout
@@ -130,7 +130,8 @@ func TestCriticalActivatedWorldNeverWritesInlineDuringGameplay(t *testing.T) {
 				t.Fatalf("activated gameplay attempted %d unmigrated inline write(s): %v", delta, w.syncPersistenceRejected)
 			}
 			if w.players[leave.Session] != nil || !stay.PKMode || stay.Char.CP == -3 {
-				t.Fatal("activated gameplay did not apply deferred packets, logout or CP recovery")
+				t.Fatalf("activated gameplay: logout=%t PK mode=%t CP=%d",
+					w.players[leave.Session] == nil, stay.PKMode, stay.Char.CP)
 			}
 			return
 		case <-time.After(10 * time.Millisecond):

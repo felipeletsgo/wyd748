@@ -8,6 +8,7 @@ PORTAL = ("wydgo/internal/playerportal", "TestPlayerDatabaseIntegration")
 RESTORE = ("wydgo/internal/playerportal", "TestRestoredGameDatabase")
 SERVER = {
     RESTORE,
+    ("wydgo/internal/playerportal", "TestGuildMark41RowsBeforeExport"),
     ("wydgo/internal/authlimit", "TestDurableQuotaIntegration"),
     ("wydgo/cmd/server", "TestStartWebAdminPostgres"),
 }

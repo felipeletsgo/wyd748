@@ -453,8 +453,12 @@ func TestL6TrainingFieldAdmission(t *testing.T) {
 			}
 			p.Char.Score.Level = 33
 			p.Char.Evolution = "arch"
+			if !quest.Requires.MortalOnly {
+				t.Fatal("training quest lacks the Mortal requirement")
+			}
+			quest.Requires.MortalOnly = false
 			if reason, ok := w.questRequirementsMet(p, &quest); ok || reason != newbieZoneMessage {
-				t.Fatal("evolved player admitted")
+				t.Fatalf("relaxed quest data: admitted=%t, reason=%q", ok, reason)
 			}
 		})
 	}
