@@ -10,6 +10,8 @@ import unittest
 from unittest import mock
 import zipfile
 
+import qa_partition as policy
+
 
 TOOLS = Path(__file__).resolve().parent
 SPEC = importlib.util.spec_from_file_location("publish_patch", TOOLS / "vps" / "publish-patch.py")
@@ -123,10 +125,18 @@ class ClientPatchTransferTest(unittest.TestCase):
         scripts.mkdir(parents=True)
         script = scripts / "Publish-ClientPatch.ps1"
         shutil.copyfile(TOOLS / script.name, script)
+        for name in ("deployment/qa_partition.py", "deployment/qa-content.json",
+                     "client-assets/build_client_locales.py"):
+            target = root / "tools" / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(TOOLS.parent / name, target)
         output = root / "build" / "patch"
         output.mkdir(parents=True)
-        payload = b"zip fixture content"
-        (output / "patch-48114.zip").write_bytes(payload)
+        archive = output / "patch-48114.zip"
+        runtime = TOOLS.parents[1] / "SOURCE/CLIENT/client748"
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as bundle:
+            for name in policy.CLIENT:
+                bundle.writestr(name, policy.client_bytes(name, (runtime / name).read_bytes()))
         log = root / "mock-ssh.log"
         driver = root / "test.ps1"
         driver.write_text(MOCK_SSH, encoding="utf-8")
@@ -140,7 +150,7 @@ class ClientPatchTransferTest(unittest.TestCase):
         self.assertEqual(len(set(stages)), 3)
         for stage in stages:
             self.assertTrue(any(line.startswith("if [ -d") and f"rmdir -- '{stage}'" in line for line in lines))
-        digest = hashlib.sha256(payload).hexdigest()
+        digest = hashlib.sha256(archive.read_bytes()).hexdigest()
         self.assertEqual(sum(line.startswith("sudo -n") and digest in line for line in lines), 2)
 
 

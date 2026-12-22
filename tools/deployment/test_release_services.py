@@ -210,7 +210,7 @@ CONFIG
     def test_update_reads_the_effective_channel_profile(self):
         update = local_paths(source("update-release.sh"))
         prior = update[update.index("previous_second=$("):update.index('if [ "$game_only" = true ]; then\n    # Preserve')]
-        candidate = update[update.index("second_channel=$("):update.index("connections=", update.index("second_channel=$("))]
+        candidate = update[update.index("second_channel=$("):update.index("bash config/check-registration.sh")]
         config = '''
 echo '  CHANNEL2_ENABLED = "True"' >etc/wyd-go/server.txt
 echo '  CHANNEL2_ENABLED = "0"' >config/server.txt

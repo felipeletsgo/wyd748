@@ -96,6 +96,8 @@ class BuildClientPatchTest(unittest.TestCase):
         for name in policy.CLIENT:
             (self.client / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(root / "SOURCE/CLIENT/client748" / name, self.client / name)
+        with (self.client / "ItemListWide.csv").open("ab") as wide:
+            wide.write(f"\n{min(policy.RESERVED)},7,100000\n".encode("ascii"))
         self.git("add", ".")
         self.git("commit", "--quiet", "-m", "Fixture with beta catalogs")
         beta = self.git("rev-parse", "HEAD").strip()
@@ -109,8 +111,14 @@ class BuildClientPatchTest(unittest.TestCase):
             policy.check_client(bundle)
             filtered = {name: bundle.read(name) for name in policy.CLIENT}
             for name in policy.CLIENT:
-                before = (self.client / name).read_bytes()
-                self.assertNotEqual(bundle.read(name), before, name)
+                before = subprocess.check_output([
+                    GIT, "-C", str(self.root), "-c", "core.autocrlf=true", "cat-file",
+                    "--filters", f"{beta}:SOURCE/CLIENT/client748/{name}",
+                ])
+                expected = policy.client_bytes(name, before)
+                self.assertEqual(hashlib.sha256(filtered[name]).digest(), hashlib.sha256(expected).digest(), name)
+                if name == "ItemListWide.csv":
+                    self.assertNotEqual(filtered[name], before)
                 if name.endswith("ItemList.bin"):
                     for index in range(6500):
                         offset = index * 140
