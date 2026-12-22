@@ -726,7 +726,8 @@ active database reads and command delivery.
 - Names: character names were already unique in `character_names`. Schema v20 makes guild names unique
   in `guild_rows` with the same rule as the server (trimmed ASCII, case-insensitive).
 - Service: `tools/deployment/vps/wyd-game@.service` runs channel `%i` from `/etc/wyd-go/server-ch%i.txt`
-  with 800 MB and one CPU each. The release scripts do not install it.
+  with 800 MB and one CPU each. This native unit is historical.
+  Production uses the [Compose channels](public-launch.md#compose-deployment).
 - Staff: the panel process adds the other processes' players to its overview and account presence,
   through requests on the channel outbox with a 3 s reply bound. A kick or teleport whose session is not
   on the panel's channel goes to the other processes; the process that holds the session checks UID,

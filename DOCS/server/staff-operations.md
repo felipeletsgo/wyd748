@@ -64,13 +64,13 @@ Check the audit record before acknowledging an uncertain delivery. Do not resend
 
 ## Capabilities
 
-Add these to the staff file (`web_admin_staff`, `/etc/wyd-go/staff.json` on
+Add these to the staff file (`web_admin_staff`, `/srv/wyd-go/compose/config/staff.json` on
 the VPS) to grant each operation. Staff must sign in again after a change.
 A staff entry may hold up to 32 capabilities. The tracked local
 (`SOURCE/SERVER/data/config/staff.json`) and VPS template
 (`tools/deployment/vps/staff.json`) grant `content.npc.shop` to their
 maintainer accounts. Add it only to other authorized accounts. The installed
-`/etc/wyd-go/staff.json` remains separately managed.
+`/srv/wyd-go/compose/config/staff.json` remains separately managed.
 
 | Capability | Grants |
 | --- | --- |
@@ -320,6 +320,7 @@ maintainer accounts. Add it only to other authorized accounts. The installed
 - `backup.sh` writes `/var/lib/wyd-go-backup/status.json` (time, file name,
   size, SHA-256) and `test-database.sh` writes `restore.json` after the
   release restore test. The panel shows both; dumps cannot be downloaded.
+  The test server has no receipts while its [backup](public-launch.md#database-backup) is disabled.
 - Without `web_admin_log_reader_socket` (local Windows), the views report
   that the service runs only on the VPS.
 

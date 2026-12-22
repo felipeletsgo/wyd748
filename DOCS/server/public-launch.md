@@ -226,9 +226,9 @@ Caddy proxies `/admin` and `/api/v1/*` to the game process's integrated panel,
 which listens only on `127.0.0.1:8082` (`web_admin_origin`,
 `web_admin_trusted_proxies`). Sign-in needs the game password plus the PIN
 `WYD_ADMIN_PIN`, exactly six ASCII digits (leading zeroes are valid), generated
-once in root-only `/etc/wyd-go/game.env`
+once in root-only `/srv/wyd-go/compose/private/channel1.env`
 (`admin_access_pin_env`); capabilities come from the versioned
-`tools/deployment/vps/staff.json`, installed as `/etc/wyd-go/staff.json`
+`tools/deployment/vps/staff.json`, installed as `/srv/wyd-go/compose/config/staff.json`
 (at most 9 entries per account). Sessions use a `__Host-` Secure cookie, CSRF
 tokens and exact Host/Origin checks; cross-origin POSTs are rejected. Serve
 launcher patches and guild files under `/patch/` over HTTPS. The HTTP listener
@@ -322,19 +322,27 @@ historical deployment records below.
   in effect. Identifier keys are hashed; secrets and challenge tokens are not
   logged.
 
-Both root-only mode-0600 authentication environment files require the same
-Turnstile secret. The installed `/usr/local/sbin/wyd-set-turnstile-secret`
-reads a replacement from stdin, validates both paths and preserves unrelated
-settings. For rotation on the VPS:
+The channel 1 and player API environment files require the same Turnstile secret.
+Both files are root-only with mode 0600. The command below reads the replacement from stdin
+and preserves unrelated settings. For rotation on the VPS:
 
 ```bash
 read -r -s -p 'New Turnstile secret: ' wyd_turnstile_secret
 printf '\n'
-printf '%s\n' "$wyd_turnstile_secret" | sudo python3 /usr/local/sbin/wyd-set-turnstile-secret
+printf '%s\n' "$wyd_turnstile_secret" | sudo python3 -B -c '
+import pathlib, runpy, sys
+helper = runpy.run_path("/srv/wyd-go/deployment/set-turnstile-secret.py")
+secret = sys.stdin.readline(258).rstrip("\r\n")
+for name in ("channel1", "player"):
+    helper["configure"](pathlib.Path("/srv/wyd-go/compose/private") / f"{name}.env", secret)
+'
 unset wyd_turnstile_secret
-# Restart only after confirming there are no game players connected.
-sudo systemctl restart wyd-game wyd-player
+# Recreate only after confirming there are no game players connected.
+sudo docker compose --env-file /srv/wyd-go/compose/release.env \
+  -f /srv/wyd-go/deployment/compose/compose.yaml up -d --wait --force-recreate channel1 channel2 player staff-socket player-socket
 ```
+
+Running `set-turnstile-secret.py` directly updates only the historical native paths.
 
 The release updater takes a database backup, checks active game connections
 before a necessary restart, verifies both API readiness endpoints and retains
@@ -624,7 +632,8 @@ fields. Game-owner writes remain unaffected. Review this SQL whenever the
 registration payload or password format changes.
 
 Credentials are generated on the VPS and held in root-only
-`/etc/wyd-go/game.env` and `player.env`, never in Git or deployment archives.
+`/srv/wyd-go/compose/private/`, never in Git or deployment archives.
+The rest of this paragraph describes the historical native units.
 Game, player API and PostgreSQL have independent systemd resource limits.
 The services have distinct unprivileged OS users, no capabilities, read-only
 release trees and no access to home directories. Only the game can write its
@@ -737,11 +746,26 @@ cd /srv/wyd-go/deployment/compose
 sudo docker compose --env-file /srv/wyd-go/compose/release.env ps
 curl -f https://wyd.forjago.com/readyz
 sudo journalctl CONTAINER_TAG=wyd-compose-game-ch1 CONTAINER_TAG=wyd-compose-game-ch2 CONTAINER_TAG=wyd-compose-player --since '10 minutes ago'
-systemctl status caddy wyd-backup.timer
-sudo systemctl start wyd-backup.service
+systemctl status caddy wyd-channels.service wyd-log-reader.socket
 ```
 
-Daily `pg_dump -Fc` backups run under `wyd-backup.timer`.
+### Database backup
+
+The test server has no backup since 2026-12-22. The reset removed the archives and their directory.
+Install the current programs before enabling the timer:
+
+```sh
+sudo install -d -m 0700 /var/backups/wyd-go
+sudo install -d -m 0755 /usr/local/lib/wyd-go
+cd /srv/wyd-go/deployment
+sudo install -m 0644 backup_recovery.py backup_offsite.py backup_rotation.py /usr/local/lib/wyd-go/
+sudo install -m 0755 compose/backup.sh /usr/local/sbin/wyd-compose-backup
+sudo install -m 0644 compose/wyd-backup.service wyd-backup.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl start wyd-backup.service && sudo systemctl enable --now wyd-backup.timer
+```
+
+When enabled, daily `pg_dump -Fc` backups run under `wyd-backup.timer`.
 Store the dump and its `.manifest.json` sidecar in root-only `/var/backups/wyd-go/`.
 A single PostgreSQL snapshot supplies the dump and the independent content manifest.
 The manifest records the archive SHA-256 and each table's row count and row digest.
@@ -762,7 +786,8 @@ each release restore test writes `restore.json` there. The staff panel reads
 them, together with the game, player API and backup journals, through the
 `wyd-log-reader.socket`/`.service` pair installed by `first-install.sh` and
 `update-release.sh` (user `wyd-log-reader`, member of `systemd-journal`). The
-game reaches it with `web_admin_log_reader_socket=/run/wyd-log-reader/socket`;
+game reaches it with `web_admin_log_reader_socket=/run/wyd-log-reader/socket`.
+Compose mounts that directory from `/srv/wyd-go/compose/log-reader`;
 see [staff operations](staff-operations.md#server-logs-and-backup-status).
 Rolling back from schema v9/v10 removes only those version markers.
 

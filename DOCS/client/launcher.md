@@ -202,7 +202,7 @@ All 1,076 game files and 6,661 site files passed hash verification. The nine-fil
 
 The owner authorized restart and activation. Release `20261103T010701Z` ran
 minimum revision 100 on both channels. The feed was `[WYD]` plus `48100 notice.txt`.
-Earlier feeds and ZIPs remain in `/srv/wyd-go/patch-archive/20261103T010659Z/`.
+The 2026-12-22 server reset removed the archived feeds and ZIPs from the VPS.
 The website used the verified Google Drive full client with native HTTPS.
 Subsequent patches started at 48101. At that time, older clients had to install the new full client.
 
@@ -1023,8 +1023,8 @@ Starts [release line 7.48](#release-line-748) and retires patches 10001-10045.
 `85C9C648B389BE91CA348351590FCBEFA6752A4D4E849AFBBCB1F054CA12FDE2` with
 `WYDLauncherLanguage.dll` `003134AB…6BF59`; `WYD.exe` `D29873E2…76B7BB3A`.
 Distributed through the owner's Drive link (archive not downloaded or hashed
-here). The live feed is the 48001 baseline; the 100xx list and ZIPs are archived
-in `/srv/wyd-go/patch-archive/20261023T203833Z/`. Activation receipt:
+here). At that date the live feed was the 48001 baseline. The 2026-12-22 server reset
+removed the archived 100xx list and ZIPs. Activation receipt:
 [current state](../current-state.md).
 
 ### Full client contents
@@ -1301,7 +1301,7 @@ Use the current full client package for installations with an HTTP-only launcher
 
 - `/patch/update.htm` and `/patch/patch-<version>.zip` from `/srv/wyd-go/patch`;
 - `/patch/guilds.txt` from the game server's `Guilds.txt` export in
-  `/var/lib/wyd-go-public` (`guilds_txt` in `server.txt`).
+  `/srv/wyd-go/compose/guilds` (mounted at the `guilds_txt` directory of `server.txt`).
 
 The current baseline is `[VERSION] 48200` in the distributed `config.txt`.
 See the [full-client reset](#7482-full-client-reset).

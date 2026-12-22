@@ -1018,7 +1018,7 @@ For recovery or automation, you can also use one of two standalone tools:
 walkable tile within 16 cells of world coordinate `X,Y` (1..4095, the
 4096-pixel map image uses the same numbers). It is granted per game account by
 the `game.command.goto` capability in the staff file (`web_admin_staff`,
-`/etc/wyd-go/staff.json` on the VPS, `tools/deployment/vps/staff.json` in the
+`/srv/wyd-go/compose/config/staff.json` on the VPS, `tools/deployment/vps/staff.json` in the
 release), which the server re-reads on each use. For any other account
 `/goto` keeps its normal whisper meaning. The command uses the authoritative
 teleport and persistence path, refuses dead, trading or saving characters,

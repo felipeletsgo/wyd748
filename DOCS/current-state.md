@@ -55,7 +55,7 @@ The [December 18 follow-up](bug-register.md#december-18-candidate-validation) co
 The December 18 Windows race sweep passed all 2,078 selected game and companion tests.
 Another 96 service tests passed. Local PostgreSQL records cover all four required CI-02 integrations.
 The [Windows inventory](bug-register.md#december-18-candidate-validation) matched 4,689 of 4,930 Go test functions to individual pass records.
-The 7.48.208 commit passed the unrestricted GitHub Go suite with PostgreSQL,
+The 7.48.209 source passed the unrestricted GitHub Go suite with PostgreSQL,
 the storage race checks, vet and the server build.
 
 ## Source and release contracts
@@ -136,7 +136,7 @@ Keep the release in beta until these checks have evidence for the selected candi
 | --- | --- |
 | Backup recovery | The owner disabled backups on the test server on 2026-12-22. Before launch, enable `wyd-backup.timer`, rehearse a restore, and verify retained copies, rotation and operator alert delivery on independent hosts. [Restore procedure](server/public-launch.md#database-restore-rehearsal) |
 | Launch topology | [IN-009](bug-register.md#in-009--standalone-channels-share-durable-instance-rows) passed local PostgreSQL checks. Run both Linux channel processes. Verify login, durable save, instance recovery after restart, channel transfer and relogin. [Deployment procedure](server/public-launch.md) |
-| QA content | Patches 48207 and 48208 supply launch-filtered catalogs. The restored production snapshot contained zero reserved items in accounts, projections and shops, and zero active QA NPC definitions. Verify installation through the launcher. See [REL-03](bug-register.md#december-20-launch-catalog-review). |
+| QA content | Patches 48207 to 48209 supply launch-filtered catalogs. The 7.48.209 database started without accounts from the launch-filtered server data. Verify installation through the launcher. See [REL-03](bug-register.md#december-20-launch-catalog-review). |
 | Final release artifacts | Match security and build checks to the executable hashes selected for launch. [Audit evidence](server/prelaunch-audit-2026-11-26.md#validation-and-release-evidence) |
 | Character state rollback | Verify the selected rollback reader against an authorized launch database copy before activating writers with fractional effect deadlines. [Rollback census](server/operations.md#equipment-and-effect-deadlines) |
 | Channel stop and boot | The VPS passed crash recovery, clean stop, relay recovery and a boot unit start on 2026-12-22. Verify shutdown and restart from the staff panel and one host reboot. [Procedure](server/public-launch.md#channel-stop-restart-and-boot) |
@@ -166,6 +166,8 @@ Verify the selected backup separately if database restoration is necessary. Foll
 
 ## Historical records
 
+The [48208 deployment receipt](../.agents/research/release-history.md#patch-48208-beta-candidate--2026-12-21)
+covers the release that the clean installation replaced.
 The [48207 deployment receipt](../.agents/research/release-history.md#patch-48207-beta-candidate--2026-12-20)
 covers the preceding Windows client, schema migration and gameplay verification.
 The [48206 deployment receipt](../.agents/research/release-history.md#docker-compose-and-patch-48206--2026-12-13)
