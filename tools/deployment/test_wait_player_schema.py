@@ -28,7 +28,7 @@ class PlayerSchemaWaitTest(unittest.TestCase):
                 "retry) if [ -e \"$SCHEMA_COUNT\" ]; then echo ready; else touch \"$SCHEMA_COUNT\"; echo public.web_auth_limits; fi ;;\n"
                 "missing) echo 'public.player_public_guilds, public.web_auth_limits' ;;\n"
                 "error) echo 'fixture connection refused' >&2; exit 1 ;;\n"
-                "hang) sleep 30 ;;\n"
+                "hang) trap '' TERM; sleep 30 ;;\n"
                 "esac\n",
                 encoding="utf-8",
             )
