@@ -16385,7 +16385,7 @@ Extra arrivals kept their items, gold, counters, and origin positions. Two avail
 Each successful arrival released its reservation and sent one warp to the destination observer. Survivor redeemed the seal and retained 49 visits.
 The previous character logout and level cap checks also passed. Win32 NPC and gameplay acceptance remain pending.
 
-2026-12-20, GAME-11. **CLIENT-TESTED** with authenticated Windows DX11 clients. Reused the [seven patrol entry receipts](../build/temporary/client-build/visual-authenticated-48207/quest-arrival-timing.json).
+2026-12-20, GAME-11. **CLIENT-TESTED** with authenticated Windows DX11 clients. Reused seven patrol entry receipts from local evidence file `build/temporary/client-build/visual-authenticated-48207/quest-arrival-timing.json`.
 Both profiles confirmed the seven doors and reached the quest destinations. Five ticketed entries consumed one item per character in disposable PostgreSQL.
 The Blessing Priest follow-up confirmed rejection at level 69 and entry at level 70 on the same quest settlement path.
 
@@ -16725,7 +16725,7 @@ Acknowledgement preceded the warp, balance update, and localized arrival packet.
 CLIENT-TESTED. The installed 7.48.207 DX11 client completed the Armia Field to Dungeon route in both PT and EN.
 Each client displayed the native confirmation with the destination and 700 gold, arrived at Dungeon, and showed the localized arrival banner.
 The balance changed from 1,000 to 300, and the server log recorded one committed teleport from (2669,2157) to (146,3775) with gold=-700 in each isolated run.
-Evidence: [PT captures](../build/temporary/client-build/visual-authenticated-48207/party-rea5odr9/) and [EN captures](../build/temporary/client-build/visual-authenticated-48207/party-19z3j5pe/).
+Local evidence directories are `build/temporary/client-build/visual-authenticated-48207/party-rea5odr9/` (PT) and `build/temporary/client-build/visual-authenticated-48207/party-19z3j5pe/` (EN).
 
 ### Expiry and guild refresh acceptance
 

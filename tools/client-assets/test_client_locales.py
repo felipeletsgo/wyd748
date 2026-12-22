@@ -396,8 +396,7 @@ class ClientLocalesTests(unittest.TestCase):
         self.assertEqual(pt[286].decode("cp1252"), "Busque itens pelo nome ou ID.")
         self.assertEqual(en[343].decode("cp1252"), "Kingdom War Field")
         self.assertEqual(pt[343].decode("cp1252"), "Campo da Guerra dos Reinos")
-        canonical = b'\r\n'.join(self.read('', 'UI/UIString.txt').splitlines()) + b'\r\n'
-        self.assertEqual(hashlib.sha256(canonical).hexdigest(),
+        self.assertEqual(locales.canonical_resource_sha256('UI/UIString.txt', self.read('', 'UI/UIString.txt')),
                          self.policy['canonical_text_sha256']['UI/UIString.txt'])
         policy_rows = {}
         for row in self.policy['files']['UI/UIString.txt'].splitlines():
@@ -439,7 +438,7 @@ class ClientLocalesTests(unittest.TestCase):
                 self.assertLessEqual(len(row[7:]), 66)
                 row.decode('cp1252')
         self.assertEqual(self.read('', 'UI/command.txt'), self.read('EN', 'UI/command.txt'))
-        self.assertEqual(hashlib.sha256(self.read('', 'UI/command.txt')).hexdigest(),
+        self.assertEqual(locales.canonical_resource_sha256('UI/command.txt', self.read('', 'UI/command.txt')),
                          self.policy['canonical_text_sha256']['UI/command.txt'])
         self.assertEqual(self.read('PT', 'UI/command.txt').decode('cp1252').replace('\r\n', '\n'),
                          self.policy['files']['UI/command.txt'])
@@ -517,6 +516,16 @@ class ClientLocalesTests(unittest.TestCase):
         policy['canonical_text_sha256']['skillhelp.dat'] = '0' * 64
         with self.assertRaisesRegex(ValueError, 'Canonical text changed: skillhelp.dat'):
             locales.build(self.runtime, Path('unused-historical-input'), policy)
+
+    def test_canonical_resource_hash_normalizes_only_text_line_endings(self):
+        content = b'line\nnext\xe9\n'
+        windows_content = content.replace(b'\n', b'\r\n')
+        self.assertEqual(locales.canonical_resource_sha256('UI/interface.txt', windows_content),
+                         hashlib.sha256(content).hexdigest())
+        self.assertNotEqual(locales.canonical_resource_sha256('UI/interface.txt', content.replace(b'next', b'new')),
+                            hashlib.sha256(content).hexdigest())
+        self.assertEqual(locales.canonical_resource_sha256('UI/strdef.bin', windows_content),
+                         hashlib.sha256(windows_content).hexdigest())
 
     def test_changed_catalog_or_names_requires_translation_review(self):
         for field, message in (('canonical_itemlist_sha256', 'Canonical item catalog changed'),

@@ -227,10 +227,16 @@ def nightmare_help(row, language):
     return [b'FFFFFFFF ' + line.encode('cp1252') for line in lines] + [b'FFFFFFFF '] * (9 - len(lines))
 
 
+def canonical_resource_sha256(relative, data):
+    if not relative.endswith('.bin'):
+        data = data.replace(b'\r\n', b'\n')
+    return hashlib.sha256(data).hexdigest()
+
+
 def build(runtime, source, overrides):
     output = {}; gaps = []; imported = []
     for relative, expected in overrides['canonical_text_sha256'].items():
-        if hashlib.sha256((runtime / relative).read_bytes()).hexdigest() != expected:
+        if canonical_resource_sha256(relative, (runtime / relative).read_bytes()) != expected:
             raise ValueError(f'Canonical text changed: {relative}; review translations before regenerating')
     active_data = (runtime / "ItemList.bin").read_bytes()
     if hashlib.sha256(active_data).hexdigest() != overrides['canonical_itemlist_sha256']:
