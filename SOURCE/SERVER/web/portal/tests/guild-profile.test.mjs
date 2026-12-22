@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import vm from 'node:vm';
+import { runLocalizedModule } from './portal-locale-fixture.mjs';
 import ts from 'typescript';
 const source = readFileSync(new URL('../src/lib/guild-profile.ts', import.meta.url), 'utf8');
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
@@ -14,11 +14,11 @@ class Element {
   addEventListener(event, handler) { this.handlers[event] = handler; }
   setAttribute(key, value) { this.attributes[key] = value; }
 }
-function setup(responses = [], path = '/guilds/Alpha%20Team/') {
+function setup(responses = [], path = '/guilds/Alpha%20Team/', search = '') {
   const elements = new Map(), requests = [], exports = {}, root = new Element();
   root.querySelector = selector => { if (!elements.has(selector)) elements.set(selector, new Element()); return elements.get(selector); };
-  vm.runInNewContext(compiled, { exports, AbortSignal, TextEncoder, window: { location: { pathname: path } },
-    document: { createElement: tag => new Element(tag), createDocumentFragment: () => new Element('fragment') },
+  runLocalizedModule(compiled, { exports, AbortSignal, TextEncoder, URLSearchParams, window: { location: { pathname: path, search } },
+    document: { documentElement: { lang: path.startsWith('/pt/') ? 'pt-BR' : 'en' }, createElement: tag => new Element(tag), createDocumentFragment: () => new Element('fragment') },
     fetch: async (path, options) => { requests.push({ path, options }); const reply = responses.shift(); if (reply instanceof Error) throw reply; return reply; },
   });
   return { exports, requests, root, element: id => root.querySelector(`#guild-profile-${id}`) };
@@ -28,6 +28,14 @@ const fixture = () => ({ version: 1, asOf: '2026-10-13T12:00:00Z', source: 'pers
   members: [{ name: 'Leader', rank: 9 }, ...Array.from({ length: 24 }, (_, i) => ({ name: `Member${i}`, rank: 0 }))],
 } });
 const response = value => ({ ok: true, status: 200, headers: { get: () => null }, text: async () => JSON.stringify(value) });
+test('the localized profile shell reads the same guild from the shared API', async () => {
+  const h = setup([response(fixture())], '/pt/guild-profile/', '?name=Alpha+Team');
+  h.exports.mountGuildProfile(h.root); await flush();
+  assert.equal(h.requests[0].path, '/api/player/v1/guilds/Alpha%20Team');
+  assert.equal(h.element('name').textContent, 'Alpha Team');
+  assert.equal(h.element('relations').textContent, 'Alvo de guerra: Beta');
+  assert.equal(h.element('fame').textContent, '4.294.967.295');
+});
 test('public guild profile validates roles, canonical identity and uint32 Fame', () => {
   const h = setup(); assert.equal(h.exports.parseGuildProfile(fixture(), 'alpha team').fame, 4294967295);
   const mutations = [v => v.version++, v => v.guild.name = 'Other', v => v.guild.kingdom = 1, v => v.guild.kingdom = '7', v => v.guild.fame = -1, v => v.guild.fame = 1.5, v => v.guild.fame = 4294967296,

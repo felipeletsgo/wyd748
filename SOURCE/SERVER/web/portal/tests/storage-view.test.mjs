@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import vm from 'node:vm';
+import { runLocalizedModule } from './portal-locale-fixture.mjs';
 import test from 'node:test';
 import ts from 'typescript';
 
@@ -20,7 +20,7 @@ const result = storage => ({ version: 1, source: 'persisted snapshot', storage }
 function fixture(slot = 0) {
   let identity = 'session'; let responder = async () => result(inventory); const calls = [];
   const context = { exports: {}, require: () => ({ displayTime: value => value }), document: { createElement: tag => new Element(tag), createDocumentFragment: () => new Element('fragment') } };
-  vm.runInNewContext(compiled, context);
+  runLocalizedModule(compiled, context);
   const disclosure = new Element('details'), items = new Element('ul'), summary = new Element(), saved = new Element(), status = new Element(), refresh = new Element('button');
   const controller = new context.exports.StorageView(disclosure, items, summary, saved, status, refresh,
     async path => { calls.push(path); return responder(path); }, () => identity, () => {});

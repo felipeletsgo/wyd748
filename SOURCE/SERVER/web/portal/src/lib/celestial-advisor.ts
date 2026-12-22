@@ -1,5 +1,7 @@
 import type { components } from './api.generated';
+import { activePortalLocale } from './portal-locale';
 
+const { t } = activePortalLocale();
 type Advice = components['schemas']['PlayerCelestialAscension'];
 const gates = ['arch', 'level', 'mortalLevel', 'idealStone'] as const;
 const displayedLevel = (value: number) => Number.isInteger(value) && value >= 1 && value <= 4294967296;
@@ -21,21 +23,21 @@ export class CelestialAdvisor {
       new Set(advice.checks.map(check => check.id)).size !== gates.length ||
       advice.applicable !== advice.checks.find(check => check.id === 'arch')?.met ||
       advice.requirementsMet !== advice.checks.every(check => check.met)) {
-      this.disclosure.hidden = false; this.status.textContent = 'Progression unavailable. Refresh to try again.'; return;
+      this.disclosure.hidden = false; this.status.textContent = t("Progression unavailable. Refresh to try again."); return;
     }
     if (!advice.applicable) return;
     const labels = new Map<string, string>([
-      ['level', `Arch level ${advice.requiredLevel}`], ['mortalLevel', `Source Mortal level ${advice.requiredMortalLevel}`],
-      ['idealStone', 'Ideal Stone · Inventory'],
+      ['level', t("Arch level {level}", { level: advice.requiredLevel })], ['mortalLevel', t("Source Mortal level {level}", { level: advice.requiredMortalLevel })],
+      ['idealStone', t("Ideal Stone · Inventory")],
     ]);
     const fragment = document.createDocumentFragment();
     for (const id of gates.slice(1)) {
       const term = document.createElement('dt'); term.textContent = labels.get(id)!;
-      const value = document.createElement('dd'); value.textContent = advice.checks.find(check => check.id === id)!.met ? 'Met' : 'Missing';
+      const value = document.createElement('dd'); value.textContent = advice.checks.find(check => check.id === id)!.met ? t("Met") : t("Missing");
       fragment.append(term, value);
     }
     this.checks.replaceChildren(fragment);
-    this.status.textContent = advice.requirementsMet ? 'Saved requirements met. Use the Ideal Stone in-game.' : 'Missing requirements.';
+    this.status.textContent = advice.requirementsMet ? t("Saved requirements met. Use the Ideal Stone in-game.") : t("Missing requirements.");
     this.disclosure.hidden = false;
   }
 }

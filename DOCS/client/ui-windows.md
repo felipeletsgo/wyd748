@@ -152,6 +152,8 @@ Button release consumes the press before the click interval check.
 The scrollbar uses the last viewport position, including an attached editor.
 Resizing chat with Plus recalculates this position.
 Chat and whisper handlers keep 95 payload bytes in their 96-byte fields. Shout retains its separate 94-byte limit.
+Group chat wraps at the available history width with the active Windows-1252 font.
+Speech bubbles reserve space for all rendered lines of the message.
 Confirmation boxes normalize underscores before measuring Windows-1252 text with the active font.
 They wrap at the last fitting word boundary and preserve explicit second lines.
 The chat flood check compares an attempt with the fourth previous submission

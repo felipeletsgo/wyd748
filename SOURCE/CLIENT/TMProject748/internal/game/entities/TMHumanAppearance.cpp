@@ -1021,38 +1021,13 @@ void TMHuman::SetPacketMOBItem(STRUCT_MOB* pMobData)
                     m_cLastMount = m_cMount;
                 }
 
-                const int nMountMaxHP = mount_health::Maximum(tempIndex);
                 const int nMountDisplayMaxHP = mount_health::DisplayMaximum(tempIndex);
                 const int nMountDisplayHP = mount_health::DisplayCurrent(tempIndex, nMountHP);
 
-                // The 7.48 compatibility field does not create the optional
-                // mount progress control; keep materializing the character
-                // and mount mesh even when that HUD bar is unavailable.
                 if (m_pMountHPBar)
                 {
                     m_pMountHPBar->SetMaxProgress(nMountDisplayMaxHP);
                     m_pMountHPBar->SetCurrentProgress(nMountDisplayHP);
-                }
-
-                if (pFScene)
-                {
-                    if (pFScene->m_pMHPBar)
-                    {
-                        pFScene->m_pMHPBar->SetMaxProgress(nMountDisplayMaxHP);
-                        pFScene->m_pMHPBar->SetCurrentProgress(nMountDisplayHP);
-                    }
-
-                    char szMHP[32]{};
-                    if (pFScene->m_pMaxMHPText)
-                    {
-                        sprintf_s(szMHP, "%d", nMountMaxHP);
-                        pFScene->m_pMaxMHPText->SetText(szMHP, 0);
-                    }
-                    if (pFScene->m_pCurrentMHPText)
-                    {
-                        sprintf_s(szMHP, "%d", nMountHP);
-                        pFScene->m_pCurrentMHPText->SetText(szMHP, 0);
-                    }
                 }
 
                 if (_nEquipIdx && (tempIndex < 3980 || tempIndex >= 3999))
@@ -1062,23 +1037,10 @@ void TMHuman::SetPacketMOBItem(STRUCT_MOB* pMobData)
                 m_cMount = 0;
         }
         else
-        {
             m_cMount = 0;
-            if (pFScene && !pFScene->m_bAirMove)
-            {
-                char zero[] = "0";
-                if (pFScene->m_pMaxMHPText)
-                    pFScene->m_pMaxMHPText->SetText(zero, 0);
-                if (pFScene->m_pCurrentMHPText)
-                    pFScene->m_pCurrentMHPText->SetText(zero, 0);
-            }
-
-            if (pFScene && pFScene->m_pMHPBar)
-                pFScene->m_pMHPBar->SetCurrentProgress(0);
-        }
 
         // Imported premium mounts bypass the legacy visual mapper above. They
-        // still need the same HUD projection on login and equipment refresh.
+        // still need the same overhead bar on login and equipment refresh.
         if (hasImportedMount && m_cMount == 1)
         {
             const int nMountHP = BASE_GetItemAbility(&pMobData->Equip[14], 80);
@@ -1089,14 +1051,11 @@ void TMHuman::SetPacketMOBItem(STRUCT_MOB* pMobData)
                 m_pMountHPBar->SetMaxProgress(displayMax);
                 m_pMountHPBar->SetCurrentProgress(displayHP);
             }
-            if (pFScene && pFScene->m_pMHPBar)
-            {
-                pFScene->m_pMHPBar->SetMaxProgress(displayMax);
-                pFScene->m_pMHPBar->SetCurrentProgress(displayHP);
-            }
         }
 
         pMobData->Equip[14].sIndex = tempIndex;
+        if (pFScene)
+            pFScene->UpdateMountHealthUI();
         m_stSancInfo.Legend0 = static_cast<unsigned char>(g_pItemList[sItem[0]].nGrade);
         m_stSancInfo.Legend1 = static_cast<unsigned char>(g_pItemList[sItem[1]].nGrade);
         m_stSancInfo.Legend2 = static_cast<unsigned char>(g_pItemList[sItem[2]].nGrade);

@@ -17,9 +17,32 @@ Deployment identities and validation limits are in [current state](../current-st
 | Ranking | Persisted character ranking and supported filters | No separate competitive/event ladder projections |
 | Guilds | Searchable name directory and public saved profiles: kingdom, Fame, members/roles, allies and war target; signed-in guild section on `/player` where the leader uploads or removes the guild mark | No member administration or war-history UI; nonempty production rendering remains manual |
 | Downloads and updates | External full-client link, launcher patches, changelog and versioned manifest | Use the launcher guide and current release receipt for versions, hashes and installation evidence |
-| News and roadmap | News posts as validated Markdown files in `web/portal/src/content/news` (plain paragraphs, no HTML); roadmap and changelog in versioned static content; optional build-time site banner (`PUBLIC_SITE_BANNER`) | Publishing is a Git change plus build and release by decision; there is no panel editor |
+| News and roadmap | Validated news in `web/portal/src/content/news`, versioned roadmap and changelog, and an optional bilingual [site banner](#public-portal-languages) | Publishing is a Git change plus build and release by decision; there is no panel editor |
 | Game reference content | Read-only item, skill and quest catalogues with detail URLs | Catalogue presence is not proof that every listed game mechanic is implemented |
 | Staff panel | Authenticated, capability-gated account lookup/actions, existing game controls, persistent bans and chat mutes, scheduled notices and staff messages, scheduled maintenance shutdown/restart, a persisted audit history, runtime charts, account login/action history and storage, server logs and backup receipts, live map, instance list, content index and case notes ([staff operations and plan](staff-operations.md)) | Six-digit PIN supplements staff authorization; it is not an anonymous write credential. Use the latest release receipt for activation; source tests do not establish browser or gameplay acceptance |
+
+## Public portal languages
+
+`MODERNIZACAO_COMPATIVEL`. The public and player pages use English at their
+existing URLs and Brazilian Portuguese under `/pt/`. The language links at
+the top right open the same page in the other language. The browser carries query filters and
+fragments across the switch. Guild profiles also accept a `name` query
+parameter on the static profile page.
+
+The flags represent the English and Brazilian Portuguese locale options.
+Artwork comes from Wikimedia Commons. [United States flag](https://commons.wikimedia.org/wiki/File:Flag_of_the_United_States.svg), [Brazil flag](https://commons.wikimedia.org/wiki/File:Flag_of_Brazil.svg).
+
+The page language controls labels, errors, dates, numbers and the player
+verification widget. The portal keeps the account session on the same origin.
+Catalog identifiers and names come from the same server tables in both
+languages. The private staff panel has its own interface.
+
+Keep interface phrases in `web/portal/src/lib/portal-pt.ts` and guide text in
+`web/portal/src/data/editorial-pt.json`. Add titles and entries for both
+languages to the changelog. Follow the [news format](../client/launcher.md#website-release-notes)
+when adding a post. English supplies the fallback for missing translations.
+Set `PUBLIC_SITE_BANNER_PT` for a Portuguese notice and `PUBLIC_SITE_BANNER`
+for its English counterpart.
 
 The current public service is `cmd/player-api`, behind Caddy with a loopback
 listener, and the integrated staff panel remains on the game process's private

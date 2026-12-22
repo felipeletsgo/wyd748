@@ -18,10 +18,10 @@ public:
     // Cria e restaura a skin mesh quando ela ainda nao existe.
     int InitObject() override;
 
-    // Desenha a vegetacao conforme distancia, hardware e chaves visuais.
+    // Cull and draw field vegetation with the active view and distance.
     int Render() override;
 
-    // Atualiza visibilidade, altura, iluminacao e animacao da skin mesh.
+    // Update vegetation in non-field scenes.
     int FrameMove(unsigned int dwServerTime) override;
 
     // Recria ou restaura recursos dependentes do dispositivo Direct3D.
@@ -33,4 +33,8 @@ public:
 public:
     LOOK_INFO m_stLookInfo; // Aparencia usada para construir a skin mesh.
     SANC_INFO m_stSancInfo; // Refinamentos visuais usados pela skin mesh.
+
+private:
+    bool MatchesCameraKey() const;
+    void UpdateSkin();
 };

@@ -9,11 +9,20 @@ namespace travel_selection
 {
 struct PortalRow
 {
-    char text[256]{};
+    char field[64]{};
+    char destination[256]{};
+    char coordinates[12]{};
     unsigned int color{};
 };
 
 using PortalPage = std::array<PortalRow, 10>;
+
+inline std::string_view TrimPortalPadding(std::string_view value)
+{
+    const auto first = value.find_first_not_of(" \t");
+    if (first == std::string_view::npos) return {};
+    return value.substr(first, value.find_last_not_of(" \t") - first + 1);
+}
 
 inline bool ReadPortalPage(const char* path, int page, PortalPage& result)
 {
@@ -56,9 +65,19 @@ inline bool ReadPortalPage(const char* path, int page, PortalPage& result)
         const auto route = routes[page][line % 10];
         if (value.size() <= route.size() || value.substr(value.size() - route.size()) != route) return false;
         const auto label = value.substr(0, value.size() - route.size());
-        if (label.find_first_not_of(" \t") == std::string_view::npos ||
-            (label.back() != ' ' && label.back() != '\t')) return false;
-        value.copy(row.text, value.size());
+        if (label.back() != ' ' && label.back() != '\t') return false;
+        const auto namedFields = TrimPortalPadding(label);
+        const auto endOfField = namedFields.find(']');
+        if (namedFields.empty() || namedFields.front() != '[' || endOfField == std::string_view::npos || endOfField < 2 ||
+            namedFields.size() <= endOfField + 1 || (namedFields[endOfField + 1] != ' ' && namedFields[endOfField + 1] != '\t'))
+            return false;
+        const auto field = namedFields.substr(0, endOfField + 1);
+        const auto destination = TrimPortalPadding(namedFields.substr(endOfField + 1));
+        if (TrimPortalPadding(field.substr(1, field.size() - 2)).empty() || destination.empty() ||
+            field.size() >= sizeof(row.field) || destination.size() >= sizeof(row.destination)) return false;
+        field.copy(row.field, field.size());
+        destination.copy(row.destination, destination.size());
+        route.copy(row.coordinates, route.size());
     }
     result = rows;
     return true;

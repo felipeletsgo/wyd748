@@ -150,7 +150,7 @@ def inline_captions(data):
     return result
 
 
-UI_STRING_IDS = frozenset(range(1, 350)) - {231}
+UI_STRING_IDS = frozenset(range(1, 351)) - {231}
 
 
 def validate_ui_strings(data):

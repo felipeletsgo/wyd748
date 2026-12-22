@@ -5,6 +5,7 @@
 #include "TMCamera.h"
 #include "TMObject.h"
 #include "TMGlobal.h"
+#include "../../d3d11/FrameRenderer11.h"
 #include "../../d3d11/TexturedDraw11.h"
 
 TMLeaf::TMLeaf(int nType) :
@@ -34,14 +35,9 @@ int TMLeaf::Render()
     if (g_bHideBackground == 1)
         return 0;
 
-    if (m_dwKey != -1 &&
-        m_dwKey != TreeNode::m_VisualKey1 &&
-        m_dwKey != TreeNode::m_VisualKey2 &&
-        m_dwKey != TreeNode::m_VisualKey3 && 
-        m_dwKey != TreeNode::m_VisualKey4)
-    {
+    const bool fieldScene = g_pCurrentScene->GetSceneType() == ESCENE_TYPE::ESCENE_FIELD;
+    if (!fieldScene && !MatchesCameraKey())
         return 0;
-    }
 
     TMVector2 vec
     {
@@ -50,10 +46,17 @@ int TMLeaf::Render()
     };
 
     const float distanceSquared = m_vecPosition.DistanceFrom2(vec);
-    if (distanceSquared > leaf_fade::CullDistanceSquared)
+    if (distanceSquared > leaf_fade::CullDistanceSquared || !m_pSkinMesh)
         return 1;
 
-    if (m_pSkinMesh && m_bVisible == 1)
+    if (fieldScene)
+    {
+        if (!FrameRenderer11::IsSceneryInView(*m_pSkinMesh, *g_pDevice))
+            return 1;
+        UpdateSkin();
+    }
+
+    if (m_bVisible == 1)
     {
         auto& material = m_pSkinMesh->m_materials;
         material.Specular = {1.0f, 1.0f, 1.0f, 1.0f};
@@ -89,42 +92,45 @@ int TMLeaf::Render()
 	return 1;
 }
 
-int TMLeaf::FrameMove(unsigned int dwServerTime)
+int TMLeaf::FrameMove(unsigned int)
 {
+    if (g_pCurrentScene->GetSceneType() == ESCENE_TYPE::ESCENE_FIELD)
+        return 1;
+
     if ((m_dwObjType != 312 || (int)m_vecPosition.x != 3632 || (int)m_vecPosition.y != 3106) &&
-        m_dwKey != -1 &&
-        m_dwKey != TreeNode::m_VisualKey1 &&
-        m_dwKey != TreeNode::m_VisualKey2 &&
-        m_dwKey != TreeNode::m_VisualKey3 &&
-        m_dwKey != TreeNode::m_VisualKey4)
+        !MatchesCameraKey())
     {
         return 0;
     }
 
-    TMVector2 vec
+    const TMVector2 cameraPosition
     {
         g_pObjectManager->m_pCamera->m_cameraPos.x,
-        g_pObjectManager->m_pCamera->m_cameraPos.z 
+        g_pObjectManager->m_pCamera->m_cameraPos.z
     };
 
-    if (m_vecPosition.DistanceFrom2(vec) > leaf_fade::CullDistanceSquared)
-        return 1;
-
-    dwServerTime = g_pTimerManager->GetServerTime();
-
-    if (m_pSkinMesh)
-    {
-        m_bVisible = 1;
-
-        int nMask = g_pCurrentScene->GroundGetMask(m_vecPosition);
-
-        if (nMask < 127)
-            m_fHeight = (float)nMask * 0.1f;
-
-        m_pSkinMesh->FrameMove(dwServerTime);
-    }
+    if (m_pSkinMesh && m_vecPosition.DistanceFrom2(cameraPosition) <= leaf_fade::CullDistanceSquared)
+        UpdateSkin();
 
     return 1;
+}
+
+bool TMLeaf::MatchesCameraKey() const
+{
+    return m_dwKey == -1 || m_dwKey == TreeNode::m_VisualKey1 ||
+        m_dwKey == TreeNode::m_VisualKey2 || m_dwKey == TreeNode::m_VisualKey3 ||
+        m_dwKey == TreeNode::m_VisualKey4;
+}
+
+void TMLeaf::UpdateSkin()
+{
+    m_bVisible = 1;
+
+    const int mask = g_pCurrentScene->GroundGetMask(m_vecPosition);
+    if (mask < 127)
+        m_fHeight = static_cast<float>(mask) * 0.1f;
+
+    m_pSkinMesh->FrameMove(g_pTimerManager->GetServerTime());
 }
 
 void TMLeaf::RestoreDeviceObjects()

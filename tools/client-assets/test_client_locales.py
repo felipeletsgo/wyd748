@@ -21,6 +21,10 @@ class ClientLocalesTests(unittest.TestCase):
         cls.runtime = locales.RUNTIME
         cls.policy = json.loads(locales.POLICY.read_text(encoding='utf-8'))
         cls.base_items = locales.item_rows((cls.runtime / 'ItemList.bin').read_bytes())
+        manifest = locales.POLICY.parents[1] / 'deployment/qa-content.json'
+        qa = json.loads(manifest.read_text(encoding='utf-8'))
+        cls.reserved_ids = {int(index) for index in qa['items']}
+        cls.launch_partition = all(not any(cls.base_items[index]) for index in cls.reserved_ids)
 
     def read(self, language, relative):
         return (self.runtime / language / relative).read_bytes()
@@ -103,10 +107,21 @@ class ClientLocalesTests(unittest.TestCase):
             self.assertIn((18, mask), struct.iter_unpack('<hh', row[80:128]), index)
 
     def test_itemname_ids_and_names_match_each_localized_catalog(self):
-        for language in ('EN', 'PT'):
+        expected_ids = set(range(6500))
+        if self.launch_partition:
+            expected_ids -= self.reserved_ids
+        for language in ('', 'EN', 'PT'):
             records = locales.names(self.read(language, 'Itemname.bin'))
-            self.assertEqual(set(records), set(range(6500)))
-            for index, item in enumerate(locales.item_rows(self.read(language, 'ItemList.bin'))):
+            items = locales.item_rows(self.read(language, 'ItemList.bin'))
+            for index in self.reserved_ids:
+                self.assertEqual(not any(items[index]), self.launch_partition, (language, index))
+                if self.launch_partition:
+                    self.assertNotIn(index, records, (language, index))
+            if not language:
+                continue  # The legacy base name table is sparse.
+            self.assertEqual(set(records), expected_ids, language)
+            for index in expected_ids:
+                item = items[index]
                 self.assertEqual(item[:64].split(b'\0', 1)[0], records[index], (language, index))
 
     def test_catalog_labels_and_nightmare_letter(self):
@@ -147,8 +162,12 @@ class ClientLocalesTests(unittest.TestCase):
     def test_new_and_imported_item_names_use_reviewed_aliases(self):
         for language, field in (('EN', 'english_item_names'), ('PT', 'item_names')):
             records = locales.names(self.read(language, 'Itemname.bin'))
-            for index, text in self.policy[field].items():
-                self.assertEqual(records[int(index)], text.encode('cp1252'), (language, index))
+            for key, text in self.policy[field].items():
+                index = int(key)
+                if self.launch_partition and index in self.reserved_ids:
+                    self.assertNotIn(index, records, (language, index))
+                else:
+                    self.assertEqual(records[index], text.encode('cp1252'), (language, index))
 
     def test_custom_help_and_repliction_rules_survive_translation(self):
         for language in ('EN', 'PT'):
@@ -165,6 +184,8 @@ class ClientLocalesTests(unittest.TestCase):
                 self.assertNotIn(b'30%', text)
 
     def test_reviewed_help_after_skill_overrides(self):
+        canonical = locales.help_records((self.runtime / 'itemhelp.dat').read_bytes())
+        self.assertEqual([row.rstrip().decode('cp1252') for row in canonical[4153]], self.policy['item_help_en']['4153'])
         for lang in ('EN', 'PT'):
             items = locales.help_records(self.read(lang, 'itemhelp.dat'))
             skills = locales.help_records(self.read(lang, 'skillhelp.dat'))
@@ -177,6 +198,7 @@ class ClientLocalesTests(unittest.TestCase):
             skeleton = b' '.join(row[9:] for row in items[4153])
             self.assertIn(b'Skeleton' if lang == 'EN' else b'Esqueleto', skeleton)
             self.assertIn(b'30 days' if lang == 'EN' else b'30 dias', skeleton)
+            self.assertEqual([row[:8] for row in items[4153][-3:]], [b'FF0000FF'] * 3, lang)
             if lang == 'EN':
                 for key, body in self.policy['item_help_en'].items():
                     self.assertEqual([row.rstrip().decode('cp1252') for row in items[int(key)]], body)
@@ -359,7 +381,7 @@ class ClientLocalesTests(unittest.TestCase):
         # Row 231 remains reserved.
         self.assertEqual(set(pt), locales.UI_STRING_IDS)
         self.assertEqual(self.read('', 'UI/UIString.txt'), self.read('EN', 'UI/UIString.txt'))
-        for index in range(267, 350):
+        for index in range(267, 351):
             self.assertTrue(en[index] and pt[index])
         for rows in (en, pt):
             self.assertEqual(locales.format_tokens(rows[328]), [b'%s'])
@@ -381,7 +403,7 @@ class ClientLocalesTests(unittest.TestCase):
         for row in self.policy['files']['UI/UIString.txt'].splitlines():
             index, text = row.split(None, 1)
             policy_rows[int(index)] = text
-        for index in range(267, 350):
+        for index in range(267, 351):
             self.assertEqual(pt[index].decode("cp1252"), policy_rows[index], index)
 
     def test_custom_help_pagination_and_command_tokens_are_preserved(self):
@@ -500,6 +522,9 @@ class ClientLocalesTests(unittest.TestCase):
         for field, message in (('canonical_itemlist_sha256', 'Canonical item catalog changed'),
                                ('canonical_itemname_sha256', 'Canonical item names changed')):
             policy = copy.deepcopy(self.policy)
+            if self.launch_partition and field == 'canonical_itemname_sha256':
+                # Let the launch catalog reach the name guard without changing the beta input policy.
+                policy['canonical_itemlist_sha256'] = hashlib.sha256(self.read('', 'ItemList.bin')).hexdigest()
             policy[field] = '0' * 64
             with self.assertRaisesRegex(ValueError, message):
                 locales.build(self.runtime, Path('unused-historical-input'), policy)

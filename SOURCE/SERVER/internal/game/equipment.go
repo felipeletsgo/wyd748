@@ -643,6 +643,10 @@ func (w *World) canEquip(ch *model.Char, item model.Item, pos byte) bool {
 	if advanced {
 		return true
 	}
+	if model.IsMount(item.Index) {
+		// Mount state uses these bytes instead of dynamic item effects.
+		item.Eff = [6]byte{}
+	}
 	levelReq := def.ReqLevel + itemAbility(item, def, "EF_LEVEL")
 	strReq := def.ReqStr + itemAbility(item, def, "EF_REQ_STR")
 	intReq := def.ReqInt + itemAbility(item, def, "EF_REQ_INT")

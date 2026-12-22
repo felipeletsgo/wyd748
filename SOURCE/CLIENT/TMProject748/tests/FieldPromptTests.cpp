@@ -55,6 +55,48 @@ void Prompts(HDC dc, int width, const char* file)
     assert(resource_text::PromptWidth(dc, token.c_str(), cut + 1) > width);
 }
 
+void ChallengePrompts(HDC dc, int width, const char* file)
+{
+    std::ifstream input(file, std::ios::binary);
+    char questionFormat[129]{}, followup[129]{};
+    input.seekg(153 * 128);
+    assert(input.read(questionFormat, 128));
+    assert(input.read(followup, 128));
+    for (int i = 0; i < 128; ++i) {
+        questionFormat[i] ^= 0x5a;
+        followup[i] ^= 0x5a;
+    }
+
+    for (const char* mode : {"1 : 1", "5 : 5", "10 : 10", "All : All", "Todos:Todos"}) {
+        std::string modeLabel(mode);
+        for (char& character : modeLabel) {
+            if (character == ' ') character = static_cast<char>(0xa0);
+        }
+        for (const char* name : {"PartyLead", "WWWWWWWWWWWWWWW"}) {
+            char question[256]{}, text[256]{};
+            bounded_text::Format(question, questionFormat, name, modeLabel.c_str());
+            bounded_text::Format(text, "%s %s", question, followup);
+            const int length = static_cast<int>(strlen(text));
+            const int first = resource_text::PromptBreak(dc, text, length, width);
+            const int next = first + resource_text::PromptBreak(dc, text + first, length - first, width);
+            const auto modePosition = std::string(text).find(modeLabel);
+            assert(modePosition != std::string::npos);
+            const int modeStart = static_cast<int>(modePosition);
+            const int modeEnd = modeStart + static_cast<int>(modeLabel.size());
+            assert(first <= modeStart || first >= modeEnd);
+            assert(next <= modeStart || next >= modeEnd);
+            assert(std::string(text, first) + std::string(text + first, next - first) + (text + next) == text);
+            assert(resource_text::PromptWidth(dc, text, first) <= width);
+            assert(resource_text::PromptWidth(dc, text + first, next - first) <= width);
+            const int lastWidth = resource_text::PromptWidth(dc, text + next, length - next);
+            if (lastWidth > width) {
+                fprintf(stderr, "%s, %s, %s: final line is %d px in %d px\n", file, mode, name, lastWidth, width);
+                exit(3);
+            }
+        }
+    }
+}
+
 int main()
 {
     Chat<MSG_MessageChat>();
@@ -75,8 +117,10 @@ int main()
         auto font = api.CreateTypeface((13 * percent + 50) / 100, 500, "Tahoma");
         assert(font);
         auto old = api.Select(dc, font);
-        for (const char* file : {"UI/strdef.bin", "EN/UI/strdef.bin", "PT/UI/strdef.bin"})
+        for (const char* file : {"UI/strdef.bin", "EN/UI/strdef.bin", "PT/UI/strdef.bin"}) {
             Prompts(dc, 210 * percent / 100, file);
+            ChallengePrompts(dc, 210 * percent / 100, file);
+        }
         api.Select(dc, old);
         api.DeleteResource(font);
     }

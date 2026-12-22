@@ -27,6 +27,7 @@ public:
     int OnControlEvent(DWORD idwControlID, DWORD idwEvent) override;
     virtual void SetMessage(char* istrMessage, unsigned int dwMessageValue, char* istrMessage2);
     virtual void SetMessage(unsigned int dwMessageValue);
+    void SetWrappedMessage(const char* message, unsigned int messageValue);
     void SetDetail(char* text);
     int OnCharEvent(char iCharCode, int lParam) override;
     void FrameMove2(stGeomList* pDrawList, TMVector2 ivParentPos, int inParentLayer, int nFlag) override;

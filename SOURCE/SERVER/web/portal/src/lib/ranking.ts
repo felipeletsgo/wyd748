@@ -1,3 +1,6 @@
+import { activePortalLocale } from './portal-locale';
+
+const { t, numberLocale } = activePortalLocale();
 export type RankedCharacter = { name: string; class: number; level: number; evolution: string };
 export type RankingFilters = { search: string; class: string; evolution: string; page: number };
 export const classNames = ['TransKnight', 'Foema', 'BeastMaster', 'Hunter'];
@@ -59,7 +62,7 @@ export function mountRanking(root: HTMLElement) {
     const fragment = document.createDocumentFragment();
     for (const { character, rank } of data.rows) {
       const row = document.createElement('tr');
-      for (const value of [rank, character.name, classNames[character.class] ?? 'Unknown', character.level + 1, Object.hasOwn(evolutionNames, character.evolution) ? evolutionNames[character.evolution] : 'Unknown']) {
+      for (const value of [rank, character.name, classNames[character.class] ?? t("Unknown"), character.level + 1, Object.hasOwn(evolutionNames, character.evolution) ? evolutionNames[character.evolution] : t("Unknown")]) {
         const cell = document.createElement('td'); cell.textContent = String(value); row.append(cell);
       }
       fragment.append(row);
@@ -67,11 +70,11 @@ export function mountRanking(root: HTMLElement) {
     if (!data.rows.length) {
       const row = document.createElement('tr'); const cell = document.createElement('td');
       cell.colSpan = 5; cell.className = 'empty-row';
-      cell.textContent = loaded ? rows.length ? 'No matches in the top 100.' : 'No ranked characters yet.' : 'Ranking unavailable.';
+      cell.textContent = loaded ? rows.length ? t("No matches in the top 100.") : t("No ranked characters yet.") : t("Ranking unavailable.");
       row.append(cell); fragment.append(row);
     }
     body.replaceChildren(fragment);
-    position.textContent = loaded ? `${data.page} / ${data.pages} · ${data.total} characters` : '';
+    position.textContent = loaded ? `${data.page} / ${data.pages} · ${t("{count} characters", { count: data.total })}` : '';
     previous.disabled = !loaded || data.page <= 1;
     next.disabled = !loaded || data.page >= data.pages;
   }
@@ -89,7 +92,7 @@ export function mountRanking(root: HTMLElement) {
     if (loading) return;
     loading = true; refresh.disabled = true; filtersGroup.disabled = true;
     previous.disabled = true; next.disabled = true; root.setAttribute('aria-busy', 'true');
-    status.textContent = 'Loading…'; status.dataset.error = 'false';
+    status.textContent = t("Loading…"); status.dataset.error = 'false';
     try {
       const response = await fetch('/api/player/v1/ranking', { credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(8000) });
       if (!response.ok) throw new Error('Unavailable');
@@ -101,10 +104,10 @@ export function mountRanking(root: HTMLElement) {
           && Number.isInteger(row.level) && row.level >= 0 && row.level <= 4294967295
           && typeof row.evolution === 'string')) throw new Error('Invalid ranking');
       rows = data.characters; loaded = true;
-      status.textContent = `Updated ${new Date(data.asOf).toLocaleString('en-US')}`;
+      status.textContent = t("Updated {date}", { date: new Date(data.asOf).toLocaleString(numberLocale) });
     } catch {
       rows = []; loaded = false;
-      status.textContent = 'Ranking unavailable. Try Refresh.'; status.dataset.error = 'true';
+      status.textContent = t("Ranking unavailable. Try Refresh."); status.dataset.error = 'true';
     } finally {
       loading = false; refresh.disabled = false; filtersGroup.disabled = !loaded;
       root.setAttribute('aria-busy', 'false'); render(); if (loaded) remember();

@@ -346,3 +346,4 @@
 347	Doe em lotes de 1.000.000 gold.
 348	Aproxime-se para interagir.
 349	Sublíder
+350	Criar um item aleatório desta categoria?

@@ -51,7 +51,7 @@ struct Window::State
     std::wstring Account;
     EmbeddedNavigation Navigation;
     bool Portuguese = false, Pending = false, Alive = true, Ready = false, Apartment = false;
-    bool Presented = false, Failed = false;
+    bool Presented = false, Failed = false, FocusRequested = false;
     ULONGLONG Started = GetTickCount64();
 
     void Fail(const char* stage, HRESULT error = E_FAIL)
@@ -109,10 +109,12 @@ struct Window::State
     }
     HRESULT Focus()
     {
-        if (Alive && Controller && Presented && !Failed && IsWindowVisible(Handle) &&
-            GetForegroundWindow() == GetAncestor(Owner, GA_ROOT))
-            return Controller->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
-        return S_FALSE;
+        if (!Alive || !Controller || !Presented || Failed || IsIconic(Owner) ||
+            !IsWindowVisible(Handle) || GetForegroundWindow() != GetAncestor(Owner, GA_ROOT))
+            return S_FALSE;
+        FocusRequested = false;
+        if (IsChild(Handle, GetFocus())) return S_FALSE;
+        return Controller->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
     }
     static LRESULT CALLBACK Procedure(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
     {
@@ -165,6 +167,9 @@ bool Window::HandleOwnerMessage(void* owner, unsigned int message, std::uintptr_
     switch (message)
     {
     case WM_SIZE:
+        if (wparam == SIZE_MINIMIZED) state->FocusRequested = true;
+        state->SyncOwner();
+        break;
     case WM_WINDOWPOSCHANGED:
         state->SyncOwner();
         break;
@@ -172,8 +177,11 @@ bool Window::HandleOwnerMessage(void* owner, unsigned int message, std::uintptr_
         if (wparam) state->SyncOwner();
         else if (state->Controller) state->Present(false);
         break;
+    case WM_ACTIVATE:
+        if (LOWORD(wparam) != WA_INACTIVE) state->FocusRequested = true;
+        break;
     case WM_SETFOCUS:
-        state->Focus();
+        state->FocusRequested = true;
         break;
     }
     if (!BlocksGameInput(owner)) return false;
@@ -376,6 +384,9 @@ void Window::Close()
 Action Window::Poll()
 {
     if (!state_) return {};
+    // The owner can receive focus again while Windows restores its window.
+    // Transfer focus after those messages finish and the browser is visible.
+    if (state_->FocusRequested) state_->Focus();
     if (!state_->Ready && GetTickCount64() - state_->Started > 15000) state_->Fail("ready-timeout", HRESULT_FROM_WIN32(WAIT_TIMEOUT));
     if (state_->Actions.empty()) return {};
     Action action = state_->Actions.front(); state_->Actions.pop_front();

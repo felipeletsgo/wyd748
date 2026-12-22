@@ -349,6 +349,7 @@ _WG_Save_Failed_Transfer_Was_Not_Applied	Falha ao salvar. A transferência não 
 _WG_Character_Has_Nothing_Right_Now	Este personagem não tem nada para você agora.
 _WG_Open_Merchant_Before_Buying_Item	Abra um mercador antes de comprar um item.
 _WG_Merchant_No_Longer_Available	Esse mercador não está mais disponível.
+_WG_Dionys_Does_Not_Buy_Items	Dionys não compra itens.
 _WG_Merchant_No_Longer_Available_2	O mercador não está mais disponível.
 _NN_He_Is_Not_Merchant	Esse personagem não é um mercador.
 _WG_Shop_Item_No_Longer_Available	Esse item da loja não está mais disponível.
@@ -720,6 +721,9 @@ _WG_Listed_Item_Changed_Purchase_Canceled	O item anunciado mudou. Compra cancela
 _WG_Sellers_Cargo_Has_Reached_Its_Gold	O Baú do vendedor atingiu o limite de gold.
 _WG_Item_Belongs_Another_Player_Now	Este item pertence a outro jogador por enquanto.
 _WG_Only_Leader_Can	Somente o líder pode %s.
+_WG_Only_Leader_Can_Promote	Somente o líder pode promover membros da guilda.
+_WG_Only_Leader_Can_Form_Alliance	Somente o líder pode formar uma aliança entre guildas.
+_WG_Only_Leader_Can_Declare_War	Somente o líder pode declarar guerra.
 _WG_Legacy_City_Applications_Refunded_Submit_Explicit	Inscrições antigas de cidade devolvidas. Faça um lance explícito de fama da guilda.
 _WG_Saturday_Bidding_Closed_Unspent_Guild_Fame	Lances de sábado encerrados. Fama não gasta zerada; lances aceitos mantidos.
 _WG_Tower_War_Over_Without_Winning_Kingdom	A Guerra da Torre terminou sem reino vencedor.
@@ -829,7 +833,7 @@ _WG_Party_Member_Already_Registered	Um membro do grupo já está inscrito.
 _WG_Need_Rune_Track_Ticket_First_Inventory	Você precisa de um bilhete da Rune Track nos primeiros 60 espaços do inventário.
 _WG_Rune_Track_Refinement_Invalid	Esse refinamento da Rune Track é inválido.
 _WG_Rune_Track_Room_Full_Or_Already	Essa sala da Rune Track está cheia ou já em andamento.
-_WG_Rune_Track_Registration_Confirmed_Remain_Entrance	Inscrição confirmada. Fique na entrada com o grupo até o próximo ciclo de 20 minutos.
+_WG_Rune_Track_Registration_Confirmed_Remain_Entrance	Inscrição feita. Aguarde o próximo ciclo de 20 min com o grupo na entrada.
 _WG_Rune_Track	Rune Track: %d / %d
 _WG_Server_War_Not_Available_Server	A guerra entre servidores não está disponível neste servidor.
 _WG_Character_Could_Not_Validated_Learn_Skill	Não foi possível validar o personagem para aprender esta skill.

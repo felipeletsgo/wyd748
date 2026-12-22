@@ -4,8 +4,19 @@ $work = Join-Path $PSScriptRoot '../../../../build/temporary/client-build/mounte
 $work = (New-Item -ItemType Directory -Path (Join-Path $work ([guid]::NewGuid().ToString('N'))) -Force).FullName
 $log = Join-Path $work 'arena.log'
 $oldPassword = $env:WYD_QA_RENDER_PASSWORD
+$fixtureCapture = @{ PollCount = 0; Receipts = @{} }
 function Get-NetTCPConnection { return $true }
-function Start-Sleep { }
+function Start-Sleep {
+    ++$fixtureCapture.PollCount
+    if ($fixtureCapture.PollCount -gt 2) { return }
+    foreach ($entry in $fixtureCapture.Receipts.GetEnumerator()) {
+        if ($fixtureCapture.PollCount -eq 1) {
+            [IO.File]::WriteAllText($entry.Key, '')
+        } else {
+            $entry.Value | Set-Content -LiteralPath $entry.Key
+        }
+    }
+}
 function Get-Process {
     [pscustomobject]@{ ModuleName = 'd3d11.dll' }
     [pscustomobject]@{ ModuleName = 'dxgi.dll' }
@@ -31,7 +42,7 @@ function Start-Process {
         if ($skill -eq -1) { Add-Content $log "$prefix attacked mob id=1000 Boar dmg=50 hp=100/500" }
         else { Add-Content $log "$prefix skill=33 Spell mob=1000 dmg=50 magic=true" }
     }
-    $lines | Set-Content -LiteralPath $Environment.WYD_QA_RENDER_RECEIPT
+    $fixtureCapture.Receipts[$Environment.WYD_QA_RENDER_RECEIPT] = $lines
     $process = [pscustomobject]@{ Id = $actor; HasExited = $false }
     $process | Add-Member ScriptMethod CloseMainWindow { $this.HasExited = $true }
     $process | Add-Member ScriptMethod WaitForExit { return $true }
@@ -47,6 +58,8 @@ try {
     }
     foreach ($case in 'complete','missing') {
         'old log' | Set-Content $log
+        $fixtureCapture.PollCount = 0
+        $fixtureCapture.Receipts.Clear()
         $output = "$work/$case"
         $failed = $false
         try {

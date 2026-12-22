@@ -59,6 +59,7 @@ loads `Language_wo.txt` at startup (`TMSRVIN.c` near line 73872). W2PP loads
 - Check formatted notices in both languages. The 108-byte panel reserves 95 text bytes and one terminator.
 - Use the ticket refusal key for internal admission failures. Keep technical details in bounded logs.
 - Translate city bid errors by key. Select trainer item instructions only for missing items.
+- Use complete message keys for guild leader refusals. Translate each action in the catalog.
 - English is complete. A key absent from `pt.txt` uses the English text.
 
 To change a message, edit the text in both files and restart the server.

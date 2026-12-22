@@ -846,14 +846,16 @@ ExtractedFlow SGridControl::SellItemOnShop(TMFieldScene*& pScene, int& extracted
 	else
 	{
 		char szMessage[128]{};
+		char price[128]{};
 		if (!m_dwMerchantID || !pScene->m_merchantPricePolicies.Has(m_dwMerchantID) ||
 			!pScene->m_pMessageBox || !WYD748_FormatSellConfirmation(szMessage, SGridControl::m_pSellItem) ||
-            !WYD748_CaptureSale(pScene, szMessage, *SGridControl::m_pSellItem->m_pItem, m_dwMerchantID, sSellType, sSellPos))
+            !WYD748_CaptureSale(pScene, price, *SGridControl::m_pSellItem->m_pItem, m_dwMerchantID, sSellType, sSellPos))
 		{
 			SGridControl::m_pSellItem = nullptr;
 			{ extractedResult = 1; return ExtractedFlow::Return; }
 		}
-		pScene->m_pMessageBox->SetMessage(szMessage, 890, g_pMessageStringTable[343]);
+		pScene->m_pMessageBox->SetMessage(price, 890, g_pMessageStringTable[343]);
+		pScene->m_pMessageBox->SetDetail(szMessage);
 		pScene->m_pMessageBox->m_npcTarget = m_dwMerchantID;
 		pScene->m_pMessageBox->SetVisible(1);
 		g_pCursor->DetachItem();

@@ -177,6 +177,25 @@ void SGridControl::UpdateDescPanelHeight()
 	if (!lastParamText)
 		return;
 	float descPanelHeight = lastParamText->m_nPosY + lastParamText->m_nHeight + 25.0f;
+	if (SGridControl::m_sLastMouseOverIndex == 3443 && SGridControl::m_pLastMouseOverItem &&
+		SGridControl::m_pLastMouseOverItem->m_pItem && FilledCapsuleId(*SGridControl::m_pLastMouseOverItem->m_pItem))
+	{
+		const float padding = 24.0f * RenderDevice::m_fUIScaleX;
+		float width = pFScene->m_fDescPanelWidth;
+		if (const auto* name = pFScene->m_pDescNameText)
+			width = (std::max)(width, name->m_Font.GetSingleLineWidth() + padding);
+		for (const auto* row : pFScene->m_pParamText)
+			if (row)
+				width = (std::max)(width, row->m_Font.GetSingleLineWidth() + padding);
+		width = (std::min)(width, static_cast<float>(g_pDevice->m_dwScreenWidth));
+		pFScene->m_pDescPanel->SetSize(width, descPanelHeight);
+		const float offset = (width - pFScene->m_fDescPanelWidth) * 0.5f;
+		if (auto* name = pFScene->m_pDescNameText)
+			name->SetPos(pFScene->m_vecDescNamePos.x + offset, pFScene->m_vecDescNamePos.y);
+		for (int i = 0; i < NUM_ITEM_DESC_PARAMS; ++i)
+			if (auto* row = pFScene->m_pParamText[i])
+				row->SetPos(pFScene->m_vecDescParamPos[i].x + offset, pFScene->m_vecDescParamPos[i].y);
+	}
 	if (IsSkill(SGridControl::m_sLastMouseOverIndex) && pFScene->m_pDescNameText)
 	{
 		// Prose and computed requirements must never share a text control. Measure
@@ -1005,10 +1024,11 @@ int SGridControl::DescribeOutsideShop(SGridControlItem*& pItem, SText*& pParamTe
 		const auto scene = static_cast<TMFieldScene*>(g_pCurrentScene);
 		const bool hellStore = scene && scene->m_pHellgateStore && scene->m_pHellgateStore->IsVisible();
 		const auto shop = scene ? (hellStore ? scene->m_pGridHellStore : scene->m_pGridShop) : nullptr;
-		const int nPrice = WYD748_MerchantSalePrice(scene, *pItem->m_pItem, shop ? shop->m_dwMerchantID : 0);
+		const unsigned int merchantID = shop ? shop->m_dwMerchantID : 0;
+		const int nPrice = hellStore && !merchantID ? -1 : WYD748_MerchantSalePrice(scene, *pItem->m_pItem, merchantID);
 		char szText[128]{};
 		if (nPrice >= 0) sprintf(szText, g_pMessageStringTable[58], nPrice);
-		else strcpy_s(szText, "--");
+		else if (!hellStore) strcpy_s(szText, "--");
 		pParamText->SetText(szText, 0);
 	}
 	else if (m_eGridType == TMEGRIDTYPE::GRID_SKILLM)

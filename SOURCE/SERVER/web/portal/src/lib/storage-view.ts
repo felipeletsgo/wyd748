@@ -1,6 +1,8 @@
 import type { components } from './api.generated';
 import { displayTime } from './account-sessions';
+import { activePortalLocale } from './portal-locale';
 
+const { t, numberLocale, href } = activePortalLocale();
 type Response = components['schemas']['PlayerStorageResponse'];
 
 // Fetch only when expanded. A selection, collapse or sign-out invalidates
@@ -35,7 +37,7 @@ export class StorageView {
     const owner = this.identity(), slot = this.slot;
     if (!owner || slot === undefined || !this.disclosure.open) { this.reset(); return; }
     this.reset(); const generation = this.generation;
-    this.status.textContent = 'Loading…'; this.status.dataset.error = 'false';
+    this.status.textContent = t("Loading…"); this.status.dataset.error = 'false';
     try {
       const response = await this.api<Response>(slot === null ? '/cargo' : `/characters/${slot}/inventory`);
       if (generation !== this.generation || owner !== this.identity()) return;
@@ -55,21 +57,21 @@ export class StorageView {
       const fragment = document.createDocumentFragment();
       [...storage.items].sort((a, b) => a.slot - b.slot).forEach(item => {
         const tile = document.createElement('li'); tile.className = 'equipment-slot';
-        const position = document.createElement('span'); position.className = 'muted'; position.textContent = `Slot ${item.slot + 1}`;
-        const name = document.createElement(item.name ? 'a' : 'span'); name.textContent = item.name || `Item ${item.itemId}`;
-        if (item.name) (name as HTMLAnchorElement).href = `/database/items/${item.itemId}/`;
+        const position = document.createElement('span'); position.className = 'muted'; position.textContent = t("Slot {position}", { position: item.slot + 1 });
+        const name = document.createElement(item.name ? 'a' : 'span'); name.textContent = item.name || t("Item {id}", { id: item.itemId });
+        if (item.name) (name as HTMLAnchorElement).href = href(`/database/items/${item.itemId}/`);
         const quantity = document.createElement('span'); quantity.textContent = `×${item.quantity}`;
         tile.append(position, name, quantity); fragment.append(tile);
       });
       this.items.replaceChildren(fragment);
-      this.summary.textContent = `${storage.items.length} / ${capacity} slots${slot === null ? ` · Gold ${storage.gold!.toLocaleString('en-US')}` : ''}`;
-      this.timestamp.textContent = `Saved: ${displayTime(storage.asOf)}`;
-      this.status.textContent = storage.items.length === 0 ? 'No items.' : '';
+      this.summary.textContent = `${t("{count} / {capacity} slots", { count: storage.items.length, capacity })}${slot === null ? ` · ${t("Gold {amount}", { amount: storage.gold!.toLocaleString(numberLocale) })}` : ''}`;
+      this.timestamp.textContent = t("Saved: {date}", { date: displayTime(storage.asOf) });
+      this.status.textContent = storage.items.length === 0 ? t("No items.") : '';
     } catch (error) {
       if (generation === this.generation && owner === this.identity()) {
         if (slot !== null && (error as { status?: number })?.status === 404) { this.clear(); this.reloadRoster(); return; }
         this.items.replaceChildren(); this.summary.replaceChildren(); this.timestamp.replaceChildren();
-        this.status.textContent = 'Unable to load saved items. Try again.'; this.status.dataset.error = 'true';
+        this.status.textContent = t("Unable to load saved items. Try again."); this.status.dataset.error = 'true';
       }
     } finally {
       if (generation === this.generation && owner === this.identity()) this.refresh.disabled = false;

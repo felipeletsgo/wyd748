@@ -84,6 +84,12 @@ void TMFieldScene::SetVisibleTrade(int bShow)
 	if (!m_pTradePanel)
 		return;
 
+	// These labels show offered gold. The inventory displays the wallet balance.
+	if (pMyGold)
+		pMyGold->SetText((char*)"         0", 0);
+	if (pOPGold)
+		pOPGold->SetText((char*)"         0", 0);
+
 	if (m_pTradePanel->IsVisible() == 1 && !bShow)
 		bSendQuit = true;
 
@@ -124,10 +130,6 @@ void TMFieldScene::SetVisibleTrade(int bShow)
 				}
 			}
 		}
-		if (pMyGold)
-			pMyGold->SetText((char*)"         0", 0);
-		if (pOPGold)
-			pOPGold->SetText((char*)"         0", 0);
 		m_pTradePanel->SetVisible(bShow);
 		if (m_pInvenPanel)
 			m_pInvenPanel->SetVisible(0);
@@ -200,9 +202,9 @@ void TMFieldScene::SetVisibleTrade(int bShow)
 		auto pMyCheckButton = static_cast<SButton*>(m_pControlContainer->FindControl(TMB_TRADE_MYCHECK));
 
 		if (pOpCheckButton)
-			pOpCheckButton->m_bSelected = 0;
+			pOpCheckButton->SetSelected(0);
 		if (pMyCheckButton)
-			pMyCheckButton->m_bSelected = 0;
+			pMyCheckButton->SetSelected(0);
 
 		m_dwLastCheckTime = g_pApp->m_pTimerManager->GetServerTime();
 	}
@@ -585,7 +587,7 @@ void TMFieldScene::RefreshShopName(TMHuman* actor)
     if (!label) return;
     char blank[1]{};
     const bool valid = actor && actor->m_dwID == m_stAutoTrade.TargetID &&
-        !actor->m_cDeleted && !actor->m_nWillDie && !actor->m_dwDelayDel && actor->m_TradeDesc[0] &&
+        !actor->m_cDeleted && actor->m_nWillDie == -1 && !actor->m_dwDelayDel && actor->m_TradeDesc[0] &&
         strncmp(actor->m_TradeDesc, m_stAutoTrade.Desc, sizeof(actor->m_TradeDesc)) == 0;
     label->SetText(valid ? actor->m_szName : blank, 1);
 }

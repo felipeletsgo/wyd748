@@ -5,11 +5,223 @@ This archive preserves dated release and implementation records. Delivery and pe
 
 ## December 2026 release records
 
+### Patch 48208 beta candidate — 2026-12-21
+
+This candidate pairs admission revision 8 with the Windows DX11 patch and
+the bilingual portal. Record publication and activation evidence after the
+release gates pass.
+
+### Public Cloudflare Web Analytics — 2026-12-21
+
+Cloudflare Free collects Web Analytics for public pages on `forjago.com` and
+`wyd.forjago.com`. Cloudflare Free does not provide path rules for this site,
+so automatic injection is disabled. The two origins install the manual beacon
+only on public HTML pages. Login, registration, administration, APIs and patch
+routes do not contain the beacon.
+
+The response transform `Public pages - allow Web Analytics beacon` applies to
+successful HTML responses on the same public routes. It allows the exact
+beacon path and its versioned path prefix in `script-src`. It preserves the
+rest of the origin policy. Authentication and administration retain the
+Turnstile CSP.
+
+The owner approved the Portuguese and English ForjaGo privacy notices. Release
+`20261221T165739Z-analytics` changed only `/privacidade/` and `/en/privacy/`.
+The active ForjaGo release is `20261221T181421Z-analytics-manual`. The prior
+release remains available for rollback. The VPS switched both static document
+roots without a service reload or restart. The WYD portal source now inserts
+the manual beacon only when the path is outside `/register*`, `/player*` and
+`/pt/register*`, `/pt/player*`.
+
+- Browser navigation passed on both public sites. Web Analytics reported one
+  page view for each hostname in the Page views report under Hosts.
+- Fifteen live route checks passed. Public pages included the integrity-tagged
+  beacon and a matching CSP. Account, registration, administration, readiness,
+  and patch-feed responses omitted the beacon and its CSP permission.
+- The native WinINet probe fetched the feed, guild list and patch `48207` over
+  HTTPS with zero failures. The 1,493,564-byte ZIP matched the published
+  SHA-256 `a71dd10c8a8af6c961566389e8b9f500aea7202604f3527b319836fc914e3c6a`.
+  `/readyz` reported ready. Both channel ports accepted TCP connections.
+
+### Official Cloudflare Free activation — 2026-12-21
+
+The owner authorized moving the authoritative DNS for `forjago.com` from
+Spaceship to Cloudflare Free. DNSSEC was disabled at Spaceship before the
+nameserver change. Spaceship now delegates the zone to
+`ezra.ns.cloudflare.com` and `maisie.ns.cloudflare.com`, and public resolvers
+confirmed both nameservers after propagation.
+
+- The Cloudflare zone preserves the root A record (`46.224.58.209`), the
+  proxied `wyd.forjago.com` A record and `www` CNAME. The iCloud MX records,
+  iCloud DKIM CNAME, SPF TXT and Apple domain-verification TXT remain DNS only.
+- Cloudflare Free proxying is active for the web records. The game continues
+  to use the origin address on TCP ports 8281 and 8282, so the game channels
+  do not pass through the HTTP proxy.
+- The default Free-plan WAF is active. The deployed custom rule
+  `WYD synthetic WAF check` blocks only `wyd.forjago.com` at
+  `/__wyd_waf_check__` when `X-WYD-WAF-Test: block` is present. The normal
+  request returned 404 from the origin and the synthetic request returned
+  Cloudflare 403. The rule cannot affect normal portal, API or launcher paths.
+- After activation, `/`, `/pt/`, `/readyz`, `/api/v1/channel-status`,
+  `/patch/update.htm` and `/client-manifest.json` returned HTTP 200 through
+  Cloudflare. HTTP patch access remains a 308 redirect to HTTPS. The patch
+  `48207` download remained 1,493,564 bytes with SHA-256
+  `a71dd10c8a8af6c961566389e8b9f500aea7202604f3527b319836fc914e3c6a`.
+  Native WinINet launcher tests fetched the feed, guild list and ZIP through
+  the proxied site with zero failures. TCP 8281 and 8282 accepted connections.
+- No game, player API, socket relay or database process was restarted during
+  the DNS or Cloudflare activation. The HTTPS origin remains the existing
+  Caddy deployment. Origin firewall allowlisting and client-IP restoration
+  through `CF-Connecting-IP` remain outside this change.
+
+At 04:00 UTC, a final official-site acceptance check created disposable
+Portuguese account `qapt03572126`, displayed `Conta criada.`, signed in to the
+Portuguese account panel, displayed the account data and empty character list,
+and signed out back to the Portuguese login form. The official Portuguese
+pages, readiness endpoint and channel-status endpoint returned HTTP 200 through
+Cloudflare. The native launcher probe then fetched the feed, `guilds.txt` and
+patch `48207` with zero failures. The feed contained nine lines, the ZIP was
+1,493,564 bytes with the published SHA-256, and TCP ports 8281 and 8282 both
+accepted connections.
+
+### HTTPS-only launcher feed — 2026-12-21
+
+The owner authorized removal of the plain-HTTP launcher exception. Caddy now
+redirects every HTTP request to `https://wyd.forjago.com` with status 308 and
+serves `/patch/update.htm`, patch ZIPs and `/patch/guilds.txt` only through the
+HTTPS listener. The game channels and player API were not restarted.
+
+- The adapted native launcher already upgraded the legacy patch strings to TLS.
+  An isolated launcher update through the Cloudflare laboratory completed from
+  48200 to 48207 and matched all 29 entries. The WinINet certificate probe passed.
+- The recovery verifier now checks one HTTPS feed and archive. Its 16 focused
+  tests passed. HTTP is no longer a required publication endpoint.
+- The active Caddy configuration was validated and reloaded. HTTP and HTTPS
+  public probes, the HTTPS feed, the patch hash, `/readyz`, the two channel
+  samples and TCP ports 8281 and 8282 were checked after reload.
+- The first staged fragment used the standalone topology and was rejected by
+  post-reload probes because internal Compose routes returned 502. It was
+  restored immediately. The final reload used the saved Compose fragment with
+  only the HTTP `import wyd_patch` removed. No game, player API, socket relay
+  or database container restarted. The final active Caddy hash is
+  `6f633ae704d8242392e0204310e9c84406365b6709c0c8cea8769c5be146f1f2`.
+
+At 03:42 UTC, the final production verification passed. The native WinINet
+launcher probe fetched the feed, `guilds.txt` and patch 48207 over HTTPS with
+zero failures. The feed contained nine lines and advertised 48207. The ZIP
+download was 1,493,564 bytes with SHA-256
+`a71dd10c8a8af6c961566389e8b9f500aea7202604f3527b319836fc914e3c6a`.
+Both channels reported fresh status samples, and TCP 8281 and 8282 accepted
+connections. `/readyz`, the client manifest and the Portuguese portal returned
+HTTP 200.
+
+### Cloudflare zone WAF rehearsal — 2026-12-21
+
+DigitalPlat registered `wydgoqa2026.dpdns.org` with its free slot. The public
+delegation matched the two assigned Cloudflare nameservers. Cloudflare Free
+routes `edge.wydgoqa2026.dpdns.org` to the existing read-only test Worker.
+The production portal and its DNS stayed in place.
+
+- The custom rule matches one test hostname, one control path, and one
+  synthetic header. HTTP and HTTPS returned 200 without the header and 403
+  from Cloudflare before the Worker ran when the header matched.
+  The HTTPS block returned Ray ID `a6d3c0f7fd43e6c8-GIG`.
+- The launcher feed matched production over both protocols. The patch
+  `48207` ZIP matched its published SHA-256. The Worker returned fresh status
+  for both channels, and TCP connections passed on ports 8281 and 8282.
+- Trusted HTTPS became available at 03:20:56 UTC. A test launcher with the
+  isolated HTTPS adapter updated from `48200` to `48207` through the zone.
+  All 29 installed files matched the release receipt. The test settings
+  retained their bytes. The adapter SHA-256 is
+  `40b2f53062bbd3b3322a03d71323b53e01d2a9760604efe87a023325b797bff6`.
+  The separate WinINet probe passed after retrying a timeout at the expired
+  certificate fixture. No gameplay session was started.
+
+### Cloudflare Worker rehearsal — 2026-12-20
+
+The free `wydgo-edge-test` Worker serves the public website entry pages,
+patch files, and channel status on its `workers.dev` hostname. It accepts only
+GET and HEAD for these public routes. It does not relay account or staff routes.
+Production DNS remains in Spaceship. No production configuration or process changed.
+
+- The official launcher updated an isolated fixture from `48200` to `48207`
+  against the direct production origin. It matched all 29 final patch entries.
+- A second isolated launcher used a source-built HTTPS adapter that changes
+  only the network destination to the test Worker. WinINet fetched the feed,
+  guild list, and patch ZIP. The launcher advanced from `48200` to `48207`.
+  All 29 entries matched and the test settings file retained its bytes.
+  The staging adapter SHA-256 is
+  `3c3482bea7d1e1a0cf63254f776886a85384122ac612a113fd674dd14a8a5a71`.
+- Both production TCP ports completed connections. The test Worker returned
+  HTTP 200 and fresh channel samples for both channels. This proves reachability
+  and status delivery. In-game acceptance remains separate.
+- Cloudflare Browser Integrity Check rejected a default Python HTTP request
+  with HTTP 403 and error 1010 before it reached the Worker. Custom and managed
+  WAF rule tests require an active Cloudflare zone for the test hostname.
+  The official zone was excluded from the rehearsal.
+
+### Bilingual public portal — 2026-12-20
+
+Publication `portal-20261220T225712Z` activated English and Brazilian Portuguese
+on `wyd.forjago.com`. The selector and flags appear at the top right.
+The `MODERNIZACAO_COMPATIVEL` payload contains 6,658 public files and was built
+from the approved portal worktree on `61404cc54`, using the production catalog.
+Archive SHA-256 is `196ac7dcfb96a9b538415876b0287383bf93686786e6e3e47f8eef6df5c1c4aa`.
+
+- Both locales expose 3,139 item pages, 103 skill pages, and 24 quest pages.
+  The six catalog sources matched the active release hashes. The public catalog,
+  search index, launcher feed, and client manifest retained their published bytes.
+- The authorized Caddy reload applied the existing Turnstile policy to the
+  Portuguese registration and sign-in pages. HTTPS checks matched the deployed
+  pages and flags, both policies, and player API readiness. A real registration
+  and sign-in challenge still require player acceptance.
+- Both channels, the player API, the socket relays, and PostgreSQL retained their
+  container IDs and start times. The game release remains `20261220T070719Z`.
+  The active document root is `/srv/wyd-go/compose/web`. The prior web tree,
+  Caddy fragment, and deployment receipt are under
+  `/srv/wyd-go/compose/portal-20261220T225712Z/`.
+
+At 23:04 UTC, a browser test used both production forms in Brazilian Portuguese.
+Turnstile completed for registration and sign-in. Registration displayed
+`Conta criada.` The same account opened its account page with an empty character
+list. Signing out returned to the Portuguese sign-in form. The test account
+remains in production with no characters and its browser session closed.
+
 ### Patch 48207 beta candidate — 2026-12-20
 
 The release pairs Windows DX11 client revision 7 with the server that requires it.
 The patch replaces all ten client catalogs with their launch-filtered versions.
-Publication, activation, and in-game acceptance require separate receipts.
+
+- Local source commit `61404cc54bfc99799b6d7bf7f2431aeade7f31b5` produced
+  release `20261220T070719Z` and image `wyd:48207-a86b6ed8dd25`.
+  The release archive SHA-256 is
+  `a86b6ed8dd252cd928c6e07fc8fdd6d99d8cc9ee1315fbdd31bedad43b49d98e`.
+- The mandatory patch contains 29 files. The feed and each ZIP entry matched
+  over HTTP and HTTPS. The ZIP SHA-256 is
+  `a71dd10c8a8af6c961566389e8b9f500aea7202604f3527b319836fc914e3c6a`.
+  The client SHA-256 is
+  `fd9c0f7582b746c4ebab4b86ea88e57989aefaf75c613c6719ee3b662c2a0eab`.
+  The crash reporter SHA-256 is
+  `54b41d126b060288d6003e8045b3ee98980fb4d150ab3115b749b3546a69e1c9`.
+  Both match the isolated Windows crash capture receipt.
+- The production backup `wydgo-20261220T070837Z.dump` restored four accounts as
+  `wyd_game` in an isolated PostgreSQL instance. The candidate store wrote a probe
+  and read it after reopening. The census found zero reserved QA items across
+  accounts, projections and shops, zero active QA NPC definitions and zero
+  legacy seals that require recovery.
+- The authorized guild mark view migration passed on the clone and then on
+  production. The player API role can read the new projection. Direct reads of
+  `guild_rows` remain restricted. The same PostgreSQL container stayed online
+  at schema v22.
+- Activation completed at 07:11:58 UTC. The application restart covered both
+  channels, the player API and both socket relays. The active binaries, catalogs,
+  both serving roots, public feed and readiness matched. Each channel reported
+  one heartbeat. The post-readiness check found zero fatal log lines.
+  Compose rollback evidence is retained in `compose/recovery-23l0fyq3`.
+- The local client installation matched all 29 published files. The owner
+  confirmed shop use, combat, player trade, and NPC purchases and sales
+  in 7.48.207 (`CLIENT-TESTED`).
+  Local evidence is under `build/release-48207/`.
 
 ### Docker Compose and patch 48206 — 2026-12-13
 

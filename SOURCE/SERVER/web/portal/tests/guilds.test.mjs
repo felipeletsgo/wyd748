@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import vm from 'node:vm';
+import { runLocalizedModule } from './portal-locale-fixture.mjs';
 import ts from 'typescript';
 
 const source = readFileSync(new URL('../src/lib/guilds.ts', import.meta.url), 'utf8');
@@ -21,7 +21,7 @@ function setup(responses = []) {
   const root = new Element(); root.querySelector = selector => {
     if (!elements.has(selector)) elements.set(selector, new Element()); return elements.get(selector);
   };
-  vm.runInNewContext(compiled, { exports, AbortSignal,
+  runLocalizedModule(compiled, { exports, AbortSignal,
     document: { createElement: tag => new Element(tag), createDocumentFragment: () => new Element('fragment') },
     fetch: async (path, options) => { requests.push({ path, options }); const reply = responses.shift(); if (reply instanceof Error) throw reply; return reply; },
   });

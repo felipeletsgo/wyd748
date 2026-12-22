@@ -75,6 +75,7 @@ public:
     float m_fWeaponLength = 0.0f;
     char m_cFireEffect = 0;
     char m_cMagicWeapon = 0;
+    std::optional<WydVECTOR3> m_magicWeaponBowCenter;
     int m_bEnchant = 0;
     char m_cAssert = 0;
     char m_cGoldPiece = 0;

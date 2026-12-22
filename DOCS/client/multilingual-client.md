@@ -80,8 +80,10 @@ models, requirements, positions or effects to the game.
 The importer compares historical item identity fields before reusing names or
 help. It imports 2,859 historical name entries, with 250 explicit PT aliases
 covering current additions and reassigned IDs, including KR items. Proper
-names and established identifiers remain unchanged. Thirteen EN aliases cover costumes and catalog labels. All 6,500 IDs have
-matching localized ItemList and Itemname records.
+names and established identifiers remain unchanged. Thirteen EN aliases cover costumes and catalog labels.
+Beta catalogs have matching localized ItemList and Itemname records for all 6,500 IDs.
+Launch catalogs retain fixed ItemList slots and omit names, help and wide effects for reserved QA IDs.
+Locale verification accepts either complete set. Keep beta catalogs as the generation inputs.
 
 The generator checks pack amounts for 431, 435 and 688 against EF_AMOUNT.
 Merchant stock counts remain independent. Item 5137 uses the Nightmare
@@ -120,6 +122,7 @@ Check the split, guild, NPC and collector messages in both packs.
 Generate oath row 300 from the Arch crystal cost. Keep each line within 33 bytes.
 Derive each hunting destination suffix from the one-based item choice in volatiles.json.
 Keep all 60 translated labels in order. Reject blocked hunting destinations during world preparation.
+Render the field, destination and coordinates in separate columns. Keep one selectable row per destination.
 
 ## Reproducible updates
 

@@ -1,21 +1,23 @@
 ---
 import Public from '../layouts/Public.astro';
 import PlayerPortalScript from '../components/PlayerPortalScript.astro';
+import { portalLocale } from "../lib/portal-locale";
+const { t, href } = portalLocale(Astro.url.pathname);
 const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? '0x4AAAAAAFUuBWIVQX0iBfhZ';
 ---
-<Public title="New Account">
+<Public title={t("New Account")}>
   <section class="panel">
-    <span class="title">New Account</span>
+    <span class="title">{t("New Account")}</span>
     <form id="registration-form" class="form">
-      <label for="reg-username">Account</label><input id="reg-username" name="username" autocomplete="username" required minlength="4" maxlength="12" pattern="[A-Za-z0-9]{4,12}" spellcheck="false" title="4 to 12 letters or digits" />
-      <label for="reg-password">Password</label><input id="reg-password" name="password" type="password" autocomplete="new-password" required minlength="8" maxlength="10" pattern="[!-~]{8,10}" title="8 to 10 characters, no spaces" />
-      <label for="reg-confirm">Confirm</label><input id="reg-confirm" name="passwordConfirmation" type="password" autocomplete="new-password" required minlength="8" maxlength="10" />
+      <label for="reg-username">{t("Account")}</label><input id="reg-username" name="username" autocomplete="username" required minlength="4" maxlength="12" pattern="[A-Za-z0-9]{4,12}" spellcheck="false" title={t("4 to 12 letters or digits")} />
+      <label for="reg-password">{t("Password")}</label><input id="reg-password" name="password" type="password" autocomplete="new-password" required minlength="8" maxlength="10" pattern="[!-~]{8,10}" title={t("8 to 10 characters, no spaces")} />
+      <label for="reg-confirm">{t("Confirm")}</label><input id="reg-confirm" name="passwordConfirmation" type="password" autocomplete="new-password" required minlength="8" maxlength="10" />
       <div id="registration-challenge" data-sitekey={turnstileSiteKey}></div>
-      <noscript>JavaScript and human verification are required to create an account.</noscript>
-      <div class="actions"><button class="button" type="submit" disabled>Create</button></div>
+      <noscript>{t("JavaScript and human verification are required to create an account.")}</noscript>
+      <div class="actions"><button class="button" type="submit" disabled>{t("Create")}</button></div>
     </form>
     <p class="status" id="registration-status" role="status" aria-live="polite"></p>
-    <p class="links"><a href="/player/">Login</a></p>
+    <p class="links"><a href={href("/player/")}>{t("Login")}</a></p>
   </section>
   <PlayerPortalScript />
 </Public>

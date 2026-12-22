@@ -147,7 +147,6 @@ public:
     void SetHandEffect(int nHandEffect);
     void CheckAffect();
     void SetChatMessage(const char* szString);
-    int GetChatLen(const char* szString, int* pHeight);
     void SetPacketMOBItem(STRUCT_MOB* pMobData);
     void SetPacketEquipItem(unsigned short* sEquip);
     void SetColorItem(char* sEquip2);

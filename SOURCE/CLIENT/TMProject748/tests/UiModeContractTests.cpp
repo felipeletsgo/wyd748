@@ -882,6 +882,19 @@ int RunUiModeContractTests(int& checks)
         magic.find("vecStartOut.y+0.2f") != std::string::npos &&
         magic.find("m_emitters.TryEmit(swing_emitter::MagicWeapon,dwServerTime)") != std::string::npos,
         "weapon emissions keep allocation guards, scene ownership, height and their own clock");
+    const auto equipment = buffCode(ReadAppSource("internal/render/mesh/CMesh.cpp"));
+    check(equipment.find("m_pParentSkin->m_pSwingEffect[hand->hand]") != std::string::npos &&
+        equipment.find("if(equipment&&swing->m_nWeaponType==101)") != std::string::npos &&
+        equipment.find("constauto&center=equipment->m_vecCenter;") != std::string::npos &&
+        equipment.find("swing->m_magicWeaponBowCenter=WydVECTOR3{center.x,center.y,center.z};") != std::string::npos &&
+        equipment.find("swing->m_magicWeaponBowCenter.reset();") != std::string::npos,
+        "a bow uses the drawn model center for its own hand and clears it when the bow is absent");
+    check(magic.find("*m_magicWeaponBowCenter+WydVECTOR3{0.0f,0.0f,(4.5f-sample)*step}") != std::string::npos &&
+        magic.find("WydVECTOR3{0.0f,0.0f,m_fWeaponLength-sample*step}") != std::string::npos &&
+        magic.find("vecStartOut.y:vecStartOut.y+0.2f") != std::string::npos &&
+        magic.find("pChild->m_vecPosition=position;") != std::string::npos &&
+        magic.find("pChild2->m_vecPosition=position;") != std::string::npos,
+        "both Magic Weapon particle families are centered on bows and keep the previous anchor for other weapons");
     const auto armor = buffCode(source_contract::Method(swings,
         "if (m_cArmorClass == 1 && !g_bHideEffect && m_emitters.TryEmit(swing_emitter::ArmorClass, dwServerTime))"));
     check(armor.find("(float)(fRand*0.01f)+0.1f,(float)(fRand*0.01f)+0.1f,(float)(fRand*0.01f)+0.1f") != std::string::npos &&

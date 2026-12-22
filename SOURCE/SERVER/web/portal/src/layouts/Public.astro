@@ -1,27 +1,76 @@
 ---
 import '../styles/public.css';
 import '../styles/wyd-theme.css';
+import { portalLocale } from '../lib/portal-locale';
 interface Props { title: string; description?: string }
-const { title, description = 'WYD 7.48 — accounts, guides, ranking, project news and client downloads.' } = Astro.props;
+const { lang, href, alternatePath, t } = portalLocale(Astro.url.pathname);
+const { title, description = t('WYD 7.48 — accounts, guides, ranking, project news and client downloads.') } = Astro.props;
 // Optional site-wide notice set at build time (for example during maintenance).
-const banner = (import.meta.env.PUBLIC_SITE_BANNER ?? '').trim().slice(0, 200);
+const englishBanner = (import.meta.env.PUBLIC_SITE_BANNER ?? '').trim().slice(0, 200);
+const portugueseBanner = (import.meta.env.PUBLIC_SITE_BANNER_PT ?? '').trim().slice(0, 200);
+const isPortuguese = lang === 'pt-BR';
+const usePortugueseBanner = isPortuguese && !!portugueseBanner;
+const banner = usePortugueseBanner ? portugueseBanner : englishBanner;
+const analyticsPublicPath = !/^\/(?:pt\/)?(?:register|player)(?:\/|$)/.test(Astro.url.pathname);
+const analyticsBeacon = analyticsPublicPath
+  ? 'https://static.cloudflareinsights.com/beacon.min.js'
+  : undefined;
 const links = [['/', 'Home'], ['/news/', 'News'], ['/player/', 'Account'], ['/ranking/', 'Ranking'], ['/guilds/', 'Guilds'], ['/download/', 'Download']];
+const languages = [
+  { code: 'en', label: 'English', flag: '/ui/flag-us.png' },
+  { code: 'pt-BR', label: 'Português', flag: '/ui/flag-br.png' },
+];
 ---
 <!doctype html>
-<html lang="en">
+<html lang={lang}>
   <head>
     <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} /><meta name="theme-color" content="#101211" />
     <title>{title} · WYD 7.48</title><link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="alternate" hreflang={lang} href={Astro.url.pathname} />
+    <link rel="alternate" hreflang={isPortuguese ? 'en' : 'pt-BR'} href={alternatePath} />
+    {analyticsBeacon && <script type="module" src={analyticsBeacon} data-cf-beacon='{"token":"78b73b2185534bd0a50825b64b0c9dbe"}'></script>}
   </head>
   <body>
-    <a class="skip" href="#main">Skip to content</a>
+    <a class="skip" href="#main">{t('Skip to content')}</a>
     <header class="site-header">
-      <a href="/" class="logo" aria-label="WYD 7.48 home"><img src="/ui/logo.png" alt="WYD" width="505" height="164" /></a>
-      <nav aria-label="Main navigation">{links.map(([url, label]) => <a class="button" href={url} aria-current={Astro.url.pathname === url ? 'page' : url !== '/' && Astro.url.pathname.startsWith(url) ? 'location' : undefined}>{label}</a>)}</nav>
+      <nav class="site-language" aria-label={t('Language')}>
+        {languages.map(({ code, label, flag }) => {
+          const current = code === lang;
+          const Option = current ? 'span' : 'a';
+          return <Option
+            class="site-language-option"
+            lang={code}
+            aria-current={current ? 'true' : undefined}
+            href={current ? undefined : alternatePath}
+            hreflang={current ? undefined : code}
+            data-language-switch={current ? undefined : ''}
+          ><img src={flag} width="22" height="16" alt="" />{label}</Option>;
+        })}
+      </nav>
+      <a href={href('/')} class="logo" aria-label={t('WYD 7.48 home')}><img src="/ui/logo.png" alt="WYD" width="505" height="164" /></a>
+      <nav aria-label={t('Main navigation')}>{links.map(([url, label]) => <a class="button" href={href(url)} aria-current={Astro.url.pathname === href(url) ? 'page' : url !== '/' && Astro.url.pathname.startsWith(href(url)) ? 'location' : undefined}>{t(label)}</a>)}</nav>
     </header>
-    {banner && <p class="site-banner" role="status">{banner}</p>}
+    {banner && <p class="site-banner" lang={usePortugueseBanner ? 'pt-BR' : 'en'} role="status">{banner}</p>}
     <main id="main"><slot /></main>
-    <footer class="site-footer"><nav aria-label="Project information"><a href="/play/rules/">Guidelines</a><a href="/play/faq/">Help</a><a href="/changelog/">Changelog</a><a href="/roadmap/">Roadmap</a></nav><p>WYD 7.48 · With Your Destiny</p></footer>
+    <footer class="site-footer"><nav aria-label={t('Project information')}><a href={href('/play/rules/')}>{t('Guidelines')}</a><a href={href('/play/faq/')}>{t('Help')}</a><a href={href('/changelog/')}>{t('Changelog')}</a><a href={href('/roadmap/')}>{t('Roadmap')}</a></nav><p>WYD 7.48 · With Your Destiny</p></footer>
+    <script>
+      const link = document.querySelector<HTMLAnchorElement>('[data-language-switch]');
+      if (link) {
+        const copyLocation = () => {
+          const current = new URL(window.location.href);
+          const guild = /^\/guilds\/([^/]+)\/?$/.exec(current.pathname);
+          if (guild) {
+            const name = new URLSearchParams(`name=${guild[1].replaceAll('+', '%2B')}`).get('name') ?? '';
+            current.searchParams.set('name', name);
+          }
+          link.search = current.search;
+          link.hash = current.hash;
+        };
+        copyLocation();
+        link.addEventListener('pointerdown', copyLocation);
+        link.addEventListener('click', copyLocation);
+      }
+    </script>
   </body>
 </html>

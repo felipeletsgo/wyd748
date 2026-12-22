@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import vm from 'node:vm';
+import { runLocalizedModule } from './portal-locale-fixture.mjs';
 import ts from 'typescript';
 const source = readFileSync(new URL('../src/lib/catalog-search.ts', import.meta.url), 'utf8');
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
@@ -27,11 +27,11 @@ function setup(kind = 'skills', response = { ok: true, json: async () => ({ sche
   root.querySelector('tbody').children = ['static rows'];
   const state = { url: new URL(url), requests: [], events: {} };
   const exports = {};
-  vm.runInNewContext(compiled, { exports, URL, URLSearchParams, AbortSignal,
+  runLocalizedModule(compiled, { exports, URL, URLSearchParams, AbortSignal,
     location: { get search() { return state.url.search; }, get href() { return state.url.href; } },
     history: { replaceState(_state, _unused, url) { state.url = new URL(url); } },
     window: { addEventListener(event, handler) { state.events[event] = handler; } },
-    document: { createElement: tag => new Element(tag), createDocumentFragment: () => new Element('fragment') },
+    document: { documentElement: { lang: state.url.pathname.startsWith('/pt/') ? 'pt-BR' : 'en' }, createElement: tag => new Element(tag), createDocumentFragment: () => new Element('fragment') },
     fetch: async (path, options) => { state.requests.push({ path, options }); if (response instanceof Error) throw response; return response; },
   });
   return { exports, root, state, element: selector => root.querySelector(selector) };
@@ -60,6 +60,15 @@ test('catalog search, pagination, clear and back navigation use one anonymous re
   h.state.url.search = '?class=0&page=99'; h.state.events.popstate();
   assert.equal(h.element('tbody').children.length, 11); assert.equal(h.element('[data-class]').value, '0');
   assert.equal(h.state.requests.length, 1); assert.equal(h.state.requests[0].options.credentials, 'omit');
+});
+test('Portuguese catalog keeps the skill filter, shared API and localized detail links', async () => {
+  const h = setup('skills', undefined, 'https://example.test/pt/database/skills/?class=shared');
+  h.exports.mountCatalog(h.root); await flush();
+  const [row] = h.element('tbody').children;
+  assert.equal(row.children[1].children[0].href, '/pt/database/skills/44/');
+  assert.equal(row.children[2].textContent, 'Compartilhada');
+  assert.equal(h.element('[data-page]').textContent, '1 / 1 · 1 habilidade');
+  assert.equal(h.state.requests[0].path, '/database/index.json');
 });
 test('item search ignores injected class filters and renders names as text', async () => {
   const malicious = [{ id: 5000, name: '<img src=x onerror=alert(1)>' }];

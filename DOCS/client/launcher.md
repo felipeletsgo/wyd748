@@ -1232,7 +1232,7 @@ the original bytes first:
 
 | Change | Detail |
 | --- | --- |
-| Update host | `update.htm` and file base URL become `http://wyd.forjago.com/patch/` |
+| Update host | The adapted native transport upgrades the legacy patch strings to `https://wyd.forjago.com/patch/` before network access |
 | FTP fallback | A failed HTTP download fell back to FTP at the third-party `80.77.12.45`; now `127.0.0.1` (fails closed) |
 | Language | Every Portuguese message, button, dialog label and the window title (`WYD 7.48`) is English |
 | Resolutions | The settings radios list this client's 11-entry `[RES]` table (`NewApp.cpp` `stResList`) |
@@ -1265,15 +1265,17 @@ handles installation on game startup.
    by ten.
 5. If the newest version is in another ten-thousand range than the local one
    (`version / 10000` differs), the launcher asks for a new full client.
-6. Each file is fetched over plain HTTP on port 80 (`InternetConnect`,
-   no TLS) from the base URL. ZIPs are extracted over the client folder,
+6. The legacy URL strings are upgraded to HTTPS before each request. The
+   transport connects to port 443, validates the Windows certificate store,
+   rejects redirects and disables FTP fallback. ZIPs are extracted over the client folder,
    creating folders, then deleted; `[VERSION]` advances after each patch.
 7. **Start** copies `serverlist.<N>` over `serverlist.bin` if it exists (N is
    the server combo index, both entries are `WYD-Go`; no such file ships) and
    runs `WYD.EXE` from the launcher folder.
 
 The launcher cannot delete files, replace itself while running, or verify
-downloads beyond HTTP and ZIP CRCs. Patches travel over plain HTTP.
+downloads beyond HTTPS status and ZIP CRCs. The adapted native transport
+rejects certificate failures, redirects, foreign hosts and FTP fallback.
 
 Client 7.48.110 included `SwapLauncher()`. This legacy path
 can copy `TMPWYDLauncher.exe` over `WYDLauncher.exe` without authentication.
@@ -1292,15 +1294,28 @@ not authenticate the first launcher or migration helper it delivers.
 
 ## Server feed
 
-Caddy serves `/patch/` on both `http://` (no redirect, for the launcher) and
-`https://wyd.forjago.com`:
+Caddy serves `/patch/` over HTTPS at `wyd.forjago.com`. HTTP requests receive
+a 308 redirect to HTTPS. The distributed launcher connects directly over TLS.
+Use the current full client package for installations with an HTTP-only launcher.
 
 - `/patch/update.htm` and `/patch/patch-<version>.zip` from `/srv/wyd-go/patch`;
 - `/patch/guilds.txt` from the game server's `Guilds.txt` export in
   `/var/lib/wyd-go-public` (`guilds_txt` in `server.txt`).
 
-The client base version is `[VERSION] 48001` in the distributed
-`config.txt`. The baseline list is `tools/deployment/vps/update.htm`.
+The current baseline is `[VERSION] 48200` in the distributed `config.txt`.
+See the [full-client reset](#7482-full-client-reset).
+
+### HTTPS-only patch delivery — 2026-12-21
+
+The production Caddy configuration now redirects every HTTP request to
+`https://wyd.forjago.com` with status 308. The `/patch/` feed, ZIPs and guild
+export are served only from the HTTPS listener. The native launcher already
+uses the HTTPS adapter, so its update flow remains compatible.
+
+The release recovery verifier checks the HTTPS feed and archive once. It no
+longer treats an HTTP launcher response as a required publication endpoint.
+HTTP-only legacy launchers must install the current full client before they can
+receive incremental patches.
 
 ## Release line 7.48
 
@@ -1507,14 +1522,18 @@ up to 10042 predate the gate; 10043, 10044 and 10045 carried revisions 1-3.
 Release line 7.48: the 7.48.001 full client carries revision 1, so patch 48002
 carries revision 2.
 
+### Website release notes
+
 Every published patch or player-visible server release also updates the
 website: the `clientRelease` receipt and a `changelog` entry in
 `SOURCE/SERVER/web/portal/src/data/public-content.ts`, and a player-facing news
 post as a new file `SOURCE/SERVER/web/portal/src/content/news/<slug>.md`. A post
 has `number` (the next one after the highest existing), `slug` (same as the
-file name), `date`, `category`, `title` and `summary` front-matter lines,
-then plain-text paragraphs separated by blank lines; markup and HTML are not
-interpreted, and a malformed post fails the build. `tests/news-content.test.mjs`
+file name), `date`, `category`, `title` and `summary` front-matter lines.
+Add `title-pt` and `summary-pt` for Brazilian Portuguese. Place English
+paragraphs first, then add a line with `--- pt-BR ---` and the translated
+paragraphs. Separate paragraphs with blank lines. The build rejects HTML and
+incomplete translations. `tests/news-content.test.mjs`
 checks every post, and `tests/public-content.test.mjs` fails when News does not
 mention the latest published patch. Build the portal, run its tests and
 deploy it with the release.

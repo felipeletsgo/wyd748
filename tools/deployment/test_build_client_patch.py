@@ -20,13 +20,13 @@ class VerifyClientPatchTest(unittest.TestCase):
         runtime = SCRIPT.parents[2] / "SOURCE/CLIENT/client748"
         filtered = {name: policy.client_bytes(name, (runtime / name).read_bytes()) for name in policy.CLIENT}
         archive = Path(self.enterContext(tempfile.TemporaryDirectory())) / "patch.zip"
-        original = (runtime / "ItemListWide.csv").read_bytes()
-        self.assertNotEqual(original, filtered["ItemListWide.csv"])
+        reserved_id = min(policy.RESERVED)
+        reserved = filtered["ItemListWide.csv"] + f"\n{reserved_id},7,100000\n".encode("ascii")
         cases = {
             "valid": (filtered, None),
             "incomplete": ({name: data for name, data in filtered.items() if name != "PT/itemhelp.dat"},
                            "Missing launch catalogs: PT/itemhelp.dat"),
-            "reserved": ({**filtered, "ItemListWide.csv": original}, "Reserved item in ItemListWide.csv"),
+            "reserved": ({**filtered, "ItemListWide.csv": reserved}, "Reserved item in ItemListWide.csv"),
             "duplicate": ({**filtered, "en/ITEMLIST.BIN": filtered["EN/ItemList.bin"]}, "duplicate Windows paths"),
         }
         for case, (entries, error) in cases.items():

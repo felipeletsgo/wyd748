@@ -52,8 +52,19 @@ int main(int argc, char** argv)
             for (int index = 0; index < 10; ++index)
             {
                 assert(std::getline(input, line));
-                assert(line.substr(7).starts_with(rows[index].text));
-                List list{{static_cast<unsigned>(index), rows[index].text}, 10, index};
+                const auto& row = rows[index];
+                const std::string_view text{line};
+                const auto fieldStart = text.find('[');
+                const auto fieldEnd = text.find(']', fieldStart);
+                const auto destinationStart = text.find_first_not_of(" \t", fieldEnd + 1);
+                const auto routeEnd = text.find_last_not_of(" \t\r");
+                const auto yStart = text.rfind(' ', routeEnd);
+                const auto xStart = text.find_last_of(" \t", yStart - 1) + 1;
+                const auto destinationEnd = text.find_last_not_of(" \t", xStart - 1);
+                assert(text.substr(fieldStart, fieldEnd - fieldStart + 1) == row.field);
+                assert(text.substr(destinationStart, destinationEnd - destinationStart + 1) == row.destination);
+                assert(text.substr(xStart, routeEnd - xStart + 1) == row.coordinates);
+                List list{{static_cast<unsigned>(index), row.field}, 10, index};
                 assert(Current(&list, false) == index);
                 ++list.row.m_dwID;
                 assert(Current(&list, false) == -1);
@@ -77,6 +88,8 @@ int main(int argc, char** argv)
                     reject(data + "GGGGGG" + line.substr(6) + "\n" + rest);
                     reject(data + std::string(300, 'x') + "\n" + rest);
                     reject(data + line + '\0' + "\n" + rest);
+                    reject(data + line.substr(0, fieldEnd) + " " + line.substr(fieldEnd + 1) + "\n" + rest);
+                    reject(data + line.substr(0, fieldEnd + 1) + " " + line.substr(xStart) + "\n" + rest);
                 }
                 data += line + "\n";
             }
@@ -85,5 +98,5 @@ int main(int argc, char** argv)
     }
     assert(!ReadPortalPage("", 0, rows));
     assert(!ReadPortalPage(argv[1], -1, rows) && !ReadPortalPage(argv[1], 6, rows));
-    puts("Travel boundaries passed: two timer origins, 180 choices, 594 rejected pages.");
+    puts("Travel boundaries passed: two timer origins, 180 choices, 630 rejected pages.");
 }

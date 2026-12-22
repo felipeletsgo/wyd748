@@ -2,6 +2,7 @@
 // Widget control; split from SControl.h/.cpp. Include "SControl.h" for the whole library.
 #include "SGrid.h"
 #include "SControl.h"
+#include "ResourceControl.h"
 #include "TMGlobal.h"
 #include "SControlContainer.h"
 #include "TMFieldScene.h"
@@ -162,6 +163,8 @@ int SButton::OnMouseEvent(unsigned int dwFlags, unsigned int wParam, int nX, int
 void SButton::SetSelected(int bSelected)
 {
 	m_bSelected = bSelected;
+	// Packet-driven state changes must update the draw texture immediately.
+	Update();
 }
 
 void SButton::FrameMove2(stGeomList* pDrawList, TMVector2 ivParentPos, int inParentLayer, int nFlag)
@@ -205,7 +208,8 @@ void SButton::Update()
 	{
 		m_GCPanel.nTextureIndex = 3;
 	}
-	else if (m_bOver == 1)
+	// The trade checkbox hover and press textures also show the approval mark.
+	else if (m_bOver == 1 && m_dwControlID != TMB_TRADE_MYCHECK && m_dwControlID != TMB_TRADE_OPCHECK)
 	{
 		if (m_bPressed == 1)
 			m_GCPanel.nTextureIndex = 2;

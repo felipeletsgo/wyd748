@@ -67,7 +67,7 @@ try {
             $path = $receipts[$role]
             $text = if (Test-Path -LiteralPath $path) { Get-Content -LiteralPath $path -Raw }
             # Attempts bound capture time. Only the receipt matcher can establish damage.
-            if ([regex]::Matches([string]$text, '(?m)^\d+\t(action|no-target)\t').Count -lt 20) { $finished = $false }
+            if (!$text -or [regex]::Matches($text, '(?m)^\d+\t(action|no-target)\t').Count -lt 20) { $finished = $false }
         }
         if ([Environment]::TickCount64 - $run.startTick -gt 100000) { throw 'Mounted combat capture timed out.' }
         Start-Sleep -Milliseconds 500

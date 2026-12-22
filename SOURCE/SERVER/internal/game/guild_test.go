@@ -4,6 +4,7 @@ import (
 	"errors"
 	"testing"
 
+	"wydgo/internal/lang"
 	"wydgo/internal/model"
 	netpkg "wydgo/internal/net"
 )
@@ -44,12 +45,37 @@ func TestRequireGuildLeader(t *testing.T) {
 	}
 }
 
-func TestGuildAuthMessageDistingueOsDoisCasos(t *testing.T) {
-	if got := guildAuthMessage(errGuildNotLeader, "expel"); got != "Only the leader can expel." {
-		t.Fatalf("mensagem de nao-lider incorreta: %q", got)
+func TestGuildPromotionRefusalsUseChannelLanguage(t *testing.T) {
+	catalog, err := lang.Load("../../data/content/language")
+	if err != nil {
+		t.Fatal(err)
 	}
-	if got := guildAuthMessage(errGuildMissing, "expel"); got != "You do not belong to a guild." {
-		t.Fatalf("mensagem de sem-guild incorreta: %q", got)
+	for _, tc := range []struct {
+		language  lang.Language
+		notLeader string
+		missing   string
+	}{
+		{lang.English, "Only the leader can promote guild members.", "You do not belong to a guild."},
+		{lang.Portuguese, "Somente o líder pode promover membros da guilda.", "Você não pertence a uma guilda."},
+	} {
+		w := newZoneTestWorld()
+		w.messages = catalog
+		w.language = tc.language
+		p := addZonePlayer(w, 1, 2100, 2100, 1000)
+		p.Char.Name = "Member"
+		w.guilds = guildTestWorld(guildWithMembers(1, "Guild",
+			member("Leader", "leader", model.GuildRankLeader),
+			member("Member", "member", model.GuildRankMember),
+		)).guilds
+		w.guildCommandSubLeader(p.Session, p, "Other")
+		if got := panelText(t, p); got != lang.Encode(tc.notLeader) {
+			t.Fatalf("language %v: non-leader notice = %q", tc.language, got)
+		}
+		p.Char.Name = "Outsider"
+		w.guildCommandSubLeader(p.Session, p, "Other")
+		if got := panelText(t, p); got != lang.Encode(tc.missing) {
+			t.Fatalf("language %v: non-member notice = %q", tc.language, got)
+		}
 	}
 }
 

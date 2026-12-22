@@ -40,6 +40,7 @@ private:
     float m_fRasterScale;
     int m_bRasterMultiLine;
     int m_nRasterWidth{};
+    int m_nRasterHeight{};
     int m_bCheckZero;
     int Rasterize();
     CachedDeviceResource11<texture_upload11::FontMask> m_mask;

@@ -72,22 +72,20 @@ func TestL6SaleUnitTable(t *testing.T) {
 				if !w.isStackableItem(id) {
 					continue
 				}
-				for _, policy := range []byte{0, 1} {
-					for _, tax := range []uint32{0, 7, 20} {
-						var net [256]uint64
-						for qty := 1; qty <= 255; qty++ {
-							item := model.Item{Index: id, Eff: [6]byte{61, byte(qty)}}
-							_, price, _, ok := w.inventorySaleQuote(&model.Char{}, item, policy, tax, true)
-							if !ok {
-								t.Fatal(i, qty)
+				for _, tax := range []uint32{0, 7, 20} {
+					var net [256]uint64
+					for qty := 1; qty <= 255; qty++ {
+						item := model.Item{Index: id, Eff: [6]byte{61, byte(qty)}}
+						_, price, _, ok := w.inventorySaleQuote(&model.Char{}, item, tax, true)
+						if !ok {
+							t.Fatal(i, qty)
+						}
+						net[qty] = price
+						for cut := 1; cut <= qty/2; cut++ {
+							if net[cut]+net[qty-cut] != price {
+								t.Fatal(i, qty, cut)
 							}
-							net[qty] = price
-							for cut := 1; cut <= qty/2; cut++ {
-								if net[cut]+net[qty-cut] != price {
-									t.Fatal(i, qty, cut)
-								}
-								checks++
-							}
+							checks++
 						}
 					}
 				}
@@ -261,12 +259,10 @@ func TestL6FullPackStock(t *testing.T) {
 			t.Fatal("missing client exclusion", i)
 		}
 		for _, qty := range []byte{1, 5, 10, 120, 255} {
-			for _, policy := range []byte{0, 1} {
-				item := model.Item{Index: uint16(i), Eff: [6]byte{61, qty}}
-				base, net, treasury, ok := w.inventorySaleQuote(&model.Char{}, item, policy, 13, true)
-				if !ok || base != 0 || net != 0 || treasury != 0 || zeroResaleMerchantPrice(i, 99) != 0 {
-					t.Fatal(i, qty, policy)
-				}
+			item := model.Item{Index: uint16(i), Eff: [6]byte{61, qty}}
+			base, net, treasury, ok := w.inventorySaleQuote(&model.Char{}, item, 13, true)
+			if !ok || base != 0 || net != 0 || treasury != 0 || zeroResaleMerchantPrice(i, 99) != 0 {
+				t.Fatal(i, qty)
 			}
 		}
 	}

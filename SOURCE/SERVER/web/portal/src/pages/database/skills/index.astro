@@ -1,5 +1,7 @@
 ---
 import Public from '../../../layouts/Public.astro';
 import CatalogList from '../../../components/CatalogList.astro';
+import { portalLocale } from "../../../lib/portal-locale";
+const { t, href } = portalLocale(Astro.url.pathname);
 ---
-<Public title="Skills"><section class="page-title"><a class="muted" href="/database/">Database</a><h1>Skills</h1></section><CatalogList kind="skills" /></Public>
+<Public title={t("Skills")}><section class="page-title"><a class="muted" href={href("/database/")}>{t("Database")}</a><h1>{t("Skills")}</h1></section><CatalogList kind="skills" /></Public>

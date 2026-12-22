@@ -613,12 +613,14 @@ void SGridControl::RButton(int nCellX, int nCellY, int bPtInRect)
 			!(pFScene->m_pTradePanel && pFScene->m_pTradePanel->IsVisible()))
 		{
 			char message[128]{};
+			char price[128]{};
 			if (pFScene->m_pMessageBox && !pFScene->m_pMessageBox->IsVisible() &&
 				WYD748_FormatSellConfirmation(message, pItem) &&
-                WYD748_CaptureSale(pFScene, message, *pItem->m_pItem, 0, 1, nativeCarryPos))
+                WYD748_CaptureSale(pFScene, price, *pItem->m_pItem, 0, 1, nativeCarryPos))
 			{
 				pFScene->m_pendingBargain.Capture(nativeCarryPos, pItem->m_pItem);
-				pFScene->m_pMessageBox->SetMessage(message, 84, g_pMessageStringTable[343]);
+				pFScene->m_pMessageBox->SetMessage(price, 84, g_pMessageStringTable[343]);
+				pFScene->m_pMessageBox->SetDetail(message);
 				pFScene->m_pMessageBox->m_dwArg = nativeCarryPos;
 				pFScene->m_pMessageBox->SetVisible(1);
 				g_pEventTranslator->m_bRBtn = 1;

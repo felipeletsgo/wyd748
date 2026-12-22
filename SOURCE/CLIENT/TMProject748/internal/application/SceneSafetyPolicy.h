@@ -225,6 +225,7 @@ constexpr int kChannelTransferPending = 346;
 constexpr int kRuneDonationCaption = 347;
 constexpr int kMoveCloserToInteract = 348;
 constexpr int kGuildSubLeader = 349;
+constexpr int kDionysCraftPrompt = 350;
 }
 
 namespace character_name

@@ -24,6 +24,13 @@ img { max-width: 100%; height: auto; }
 [hidden] { display: none !important; }
 
 .site-header { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 28px 16px 8px; }
+.site-language { align-self: flex-end; justify-content: flex-end; gap: 4px; font-size: .875rem; }
+.site-language-option {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 8px;
+  border: 1px solid transparent; border-radius: 4px;
+}
+.site-language-option[aria-current] { background: var(--raised); border-color: var(--line); font-weight: 700; }
+.site-language-option img { display: block; width: 22px; height: 16px; object-fit: contain; }
 .logo img { width: min(360px, 80vw); display: block; }
 nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 main { width: min(640px, 100% - 32px); margin: 16px auto 32px; flex: 1; }

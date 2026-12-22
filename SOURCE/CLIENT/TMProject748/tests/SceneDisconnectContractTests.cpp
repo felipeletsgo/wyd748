@@ -894,6 +894,12 @@ int RunSceneDisconnectContractTests(int& checks)
         source_contract::Lacks(sendItemHandler, "memcpy(g_pObjectManager->m_stMobData.Carry, pMobData->Carry,"),
         "B09#11 the inventory packet commits one Carry slot before updating its grid");
     const auto localOnly = sendItemHandler.find("if (g_pCurrentScene->m_pMyHuman != this)");
+    const auto itemRelease = source_contract::Method(sendItemHandler,
+        "const auto releaseReplacedItem = [&pFScene](SGridControlItem* item)");
+    check(source_contract::Before(itemRelease, "if (SGridControl::m_pLastMouseOverItem == item)",
+        "pFScene->m_pDescPanel->SetVisible(0);") &&
+        source_contract::Before(itemRelease, "pFScene->m_pDescPanel->SetVisible(0);", "delete item;"),
+        "an authoritative slot replacement retires the tooltip for the removed visual before deletion");
     const auto itemIndexGuard = sendItemHandler.find(
         "if (pSendItem->Item.sIndex < 0 || pSendItem->Item.sIndex >= MAX_ITEMLIST)");
     const auto hpOnlyStart = sendItemHandler.find("if (pFScene && m_cMount == 1 && pSendItem->DestType == 0 && pSendItem->DestPos == 14 &&");
@@ -905,7 +911,9 @@ int RunSceneDisconnectContractTests(int& checks)
         hpOnly.find("pMobData->Equip[14] = pSendItem->Item;") != std::string::npos &&
         hpOnly.find("m_stSelCharData.Equip[characterSlot][14] = pSendItem->Item;") != std::string::npos &&
         hpOnly.find("*item = pSendItem->Item;") != std::string::npos &&
-        hpOnly.find("updateMountHPBars();") != std::string::npos &&
+        hpOnly.find("updateOverheadMountHP();") != std::string::npos &&
+        source_contract::Before(hpOnly, "pMobData->Equip[14] = pSendItem->Item;",
+            "pFScene->UpdateMountHealthUI();") &&
         hpOnly.find("return 1;") != std::string::npos &&
         source_contract::Lacks(hpOnly, "InitObject(") && source_contract::Lacks(hpOnly, "new "),
         "owner mount HP snapshots update C.C., tooltip, selection and bars without recreating models or grids");
@@ -988,7 +996,7 @@ int RunSceneDisconnectContractTests(int& checks)
         "Carry and Cargo updates, including potion stacks, do not rebuild the equipped model");
     const auto itemFinalization = appearanceGuard != std::string::npos && !equipmentVisuals.empty()
         ? sendItemHandler.substr(appearanceGuard + equipmentVisuals.size()) : std::string{};
-    check(itemFinalization.find("updateMountHPBars();") != std::string::npos &&
+    check(itemFinalization.find("updateOverheadMountHP();") != std::string::npos &&
         itemFinalization.find("pFScene->UpdateScoreUI();") != std::string::npos &&
         itemFinalization.find("SGridControl::m_sLastMouseOverIndex = -1;") != std::string::npos,
         "SendItem keeps the mount bars, score UI, and hover invalidation for each destination");
@@ -1085,11 +1093,13 @@ int RunSceneDisconnectContractTests(int& checks)
     const auto mountHudGuard = updateEquipHandler.find(
         "if (g_pCurrentScene->GetSceneType() == ESCENE_TYPE::ESCENE_FIELD)");
     const auto mountHudCast = updateEquipHandler.find(
-        "auto pFScene = static_cast<TMFieldScene*>(g_pCurrentScene);");
-    const auto mountHudWrite = updateEquipHandler.find("pFScene->m_pMHPBar->SetCurrentProgress(displayHP);");
+        "pScene = static_cast<TMFieldScene*>(g_pCurrentScene);");
+    const auto mountHudWrite = updateEquipHandler.find("pScene->UpdateScoreUI();");
     check(!updateEquipHandler.empty() && mountHudGuard != std::string::npos &&
         mountHudCast != std::string::npos && mountHudWrite != std::string::npos &&
-        mountHudGuard < mountHudCast && mountHudCast < mountHudWrite,
+        mountHudGuard < mountHudCast && mountHudCast < mountHudWrite &&
+        source_contract::InOrder(updateEquipHandler.find("SetPacketEquipItem(pEquip->sEquip);"), mountHudWrite) &&
+        source_contract::Lacks(updateEquipHandler, "m_pMHPBar"),
         "UpdateEquip accesses mount HUD only after verifying the field scene type");
     const auto quitTradeBody = source_contract::Method(packetSource,
         "int TMHuman::OnPacketQuitTrade(MSG_STANDARD* pStd)");
@@ -1608,8 +1618,21 @@ int RunSceneDisconnectContractTests(int& checks)
         closeSplit.find("IsNativeMixCarryReserved(slot) ? 0xFFFF0000 : 0xFFFFFFFF") != std::string::npos &&
         closeSplit.find("m_nCoinMsgType = -1;") != std::string::npos,
         "closing a split clears its mode and alias and restores only a live item highlight");
-    const auto compatInit = source_contract::Method(LoadSource("SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneUI.cpp"),
+    const auto fieldUi = LoadSource("SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneUI.cpp");
+    const auto mountHud = source_contract::Method(fieldUi, "void TMFieldScene::UpdateMountHealthUI()");
+    const auto compatScore = source_contract::Method(fieldUi, "void TMFieldScene::UpdateCompatScoreUI()");
+    const auto compatInit = source_contract::Method(fieldUi,
         "int TMFieldScene::InitializeCompatFieldScene()");
+    check(compatInit.find("FindControl(TMT_CURRENT_MHP)") != std::string::npos &&
+        compatInit.find("FindControl(TMT_MAX_MHP)") != std::string::npos &&
+        compatInit.find("FindControl(TMP_MHP_PROGRESS)") != std::string::npos &&
+        compatInit.find("FindControl(TMP_MHP_PROGRESS_TR)") != std::string::npos &&
+        compatScore.find("UpdateMountHealthUI();") != std::string::npos &&
+        mountHud.find("{m_pMHPBar, m_pMHPBarT}") != std::string::npos &&
+        mountHud.find("resource_ui::Project(bar, current, maximum);") != std::string::npos &&
+        mountHud.find("updateText(m_pCurrentMHPText, current);") != std::string::npos &&
+        mountHud.find("updateText(m_pMaxMHPText, maximum);") != std::string::npos,
+        "compact HUD projects both mount bars and labels on initial and refreshed scores");
     const auto fieldTerrain = compatInit.find("if (!ground->LoadTileMap(szMapPath))");
     const auto fieldMiniMap = compatInit.find("m_pGround->SetMiniMapData();", fieldTerrain);
     check(fieldTerrain != std::string::npos && fieldMiniMap != std::string::npos &&
@@ -1918,6 +1941,16 @@ int RunSceneDisconnectContractTests(int& checks)
         markFieldSource.find("PumpGuildMarkDownloads();") != std::string::npos &&
         worldSource.find("Guildmark_Create(&pHuman->m_stGuildMark);") != std::string::npos,
         "guild marks download safely from the WYD-Go site and appear for visible characters");
+    const auto visibleActorRefresh = source_contract::Method(worldSource, "int TMFieldScene::OnPacketCreateMobCompat(MSG_STANDARD* pStd)");
+    const auto existingActor = visibleActorRefresh.find("if (pExisting)");
+    const auto applyGuild = visibleActorRefresh.find("pExisting->m_usGuild = pCreateMob->Guild;", existingActor);
+    const auto applyRank = visibleActorRefresh.find("pExisting->m_sGuildLevel = guildRank;", existingActor);
+    const auto storeOwnerRank = visibleActorRefresh.find("g_pObjectManager->m_stMobData.GuildLevel = pCreateMob->GuildLevel;", existingActor);
+    const auto refreshMark = visibleActorRefresh.find("pExisting->UpdateGuildName();", existingActor);
+    check(source_contract::InOrder(existingActor, applyGuild) && source_contract::InOrder(applyGuild, applyRank) &&
+        source_contract::InOrder(applyRank, storeOwnerRank) && source_contract::InOrder(storeOwnerRank, refreshMark) &&
+        source_contract::InOrder(refreshMark, visibleActorRefresh.find("return 1;", existingActor)),
+        "CreateMob updates the live actor's guild mark and keeps the owner's rank for subsequent score updates");
     // Guild rank selects the mark border: leader (9) gold, sub-leaders
     // (Sub1..Sub3 = ranks 6..8, inside the native 3..8 band) silver.
     const auto markLink = socialSource.find("void TMFieldScene::Guildmark_Link(");

@@ -1,15 +1,17 @@
 ---
 import Public from '../layouts/Public.astro';
+import { portalLocale } from "../lib/portal-locale";
+const { t } = portalLocale(Astro.url.pathname);
 ---
-<Public title="Guilds" description="Guild names from the WYD 7.48 server's public client directory.">
+<Public title={t("Guilds")} description={t("Guild names from the WYD 7.48 server's public client directory.")}>
   <section class="panel" id="guilds-panel">
-    <h1 class="title">Guilds</h1>
-    <label>Guild<input id="guilds-search" type="search" maxlength="12" placeholder="Search guilds" autocomplete="off" disabled /></label>
-    <div class="table-wrap"><table><thead><tr><th>Guild</th></tr></thead><tbody id="guilds-list"></tbody></table></div>
-    <div class="pagination" aria-label="Guild directory pages"><button class="button" type="button" id="guilds-previous" disabled>Previous</button><span id="guilds-page" role="status" aria-live="polite"></span><button class="button" type="button" id="guilds-next" disabled>Next</button></div>
-    <button class="button" type="button" id="guilds-refresh">Refresh</button>
+    <h1 class="title">{t("Guilds")}</h1>
+    <label>{t("Guild")}<input id="guilds-search" type="search" maxlength="12" placeholder={t("Search guilds")} autocomplete="off" disabled /></label>
+    <div class="table-wrap"><table><thead><tr><th>{t("Guild")}</th></tr></thead><tbody id="guilds-list"></tbody></table></div>
+    <div class="pagination" aria-label={t("Guild directory pages")}><button class="button" type="button" id="guilds-previous" disabled>{t("Previous")}</button><span id="guilds-page" role="status" aria-live="polite"></span><button class="button" type="button" id="guilds-next" disabled>{t("Next")}</button></div>
+    <button class="button" type="button" id="guilds-refresh">{t("Refresh")}</button>
     <p class="status" id="guilds-status" role="status" aria-live="polite"></p>
-    <noscript>Enable JavaScript to load the guild directory.</noscript>
+    <noscript>{t("Enable JavaScript to load the guild directory.")}</noscript>
   </section>
   <script>import { mountGuilds } from '../lib/guilds'; const root = document.getElementById('guilds-panel'); if (root) mountGuilds(root);</script>
 </Public>

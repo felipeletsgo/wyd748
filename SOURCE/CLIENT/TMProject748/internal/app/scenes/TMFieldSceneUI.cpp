@@ -24,6 +24,7 @@
 #include "../../ui/GuildNameDirectory.h"
 #include "../../ui/CapePresentation748.h"
 #include "../../application/NativeSpecialSkills.h"
+#include "../../application/MountHealthContract.h"
 #include "../../application/BoundedText.h"
 #include "../../application/SceneSafetyPolicy.h"
 #include "../../game/entities/HumanPacketPolicy.h"
@@ -52,6 +53,42 @@ namespace
 		ObservedAffectPanel() : SPanel(200, 0, 0, 16, 16, 0xFFFFFFFFu, RENDERCTRLTYPE::RENDER_IMAGE_STRETCH) {}
 		int OnMouseEvent(unsigned int, unsigned int, int, int) override { return 0; }
 	};
+}
+
+void TMFieldScene::UpdateMountHealthUI()
+{
+	auto& mount = g_pObjectManager->m_stMobData.Equip[14];
+	const bool mounted = m_pMyHuman && m_pMyHuman->m_cMount == 1 && !m_bAirMove &&
+		(m_pMyHuman->m_sMountIndex < 27 || m_pMyHuman->m_sMountIndex > 30);
+	const int maximum = mounted
+		? mount_health::DisplayMaximum(mount.sIndex) : 0;
+	const bool visible = maximum > 0;
+	const int current = visible ? std::clamp(mount_health::DisplayCurrent(
+		mount.sIndex, BASE_GetItemAbility(&mount, EF_MOUNTHP)), 0, maximum) : 0;
+
+	for (auto* bar : {m_pMHPBar, m_pMHPBarT})
+	{
+		if (!bar)
+			continue;
+		if (visible)
+			resource_ui::Project(bar, current, maximum);
+		bar->SetVisible(visible);
+	}
+
+	auto updateText = [visible](SText* text, int value)
+	{
+		if (!text)
+			return;
+		if (visible)
+		{
+			char number[16]{};
+			sprintf_s(number, "%d", value);
+			text->SetText(number, 0);
+		}
+		text->SetVisible(visible);
+	};
+	updateText(m_pCurrentMHPText, current);
+	updateText(m_pMaxMHPText, maximum);
 }
 
 void TMFieldScene::UpdateCompatScoreUI()
@@ -104,6 +141,7 @@ void TMFieldScene::UpdateCompatScoreUI()
 	resource_ui::Project(
 		static_cast<SProgressBar*>(m_pControlContainer->FindControl(TMP_MP_PROGRESS_TR)),
 		pMobData->CurrentScore.CurMP, pMobData->CurrentScore.MaxMP);
+	UpdateMountHealthUI();
 
 	auto setNumber = [this](unsigned int controlID, long long value)
 	{
@@ -663,6 +701,11 @@ int TMFieldScene::InitializeCompatFieldScene()
 		m_pHellgateStore = static_cast<SPanel*>(m_pControlContainer->FindControl(6185u));
 		m_pHellStoreDesc = static_cast<SListBox*>(m_pControlContainer->FindControl(6201u));
 		m_pGridHellStore = static_cast<SGridControl*>(m_pControlContainer->FindControl(6208u));
+		if (m_pGridHellStore)
+		{
+			m_pGridHellStore->m_bSelectEnable = 1;
+			m_pGridHellStore->m_eGridType = TMEGRIDTYPE::GRID_SHOP;
+		}
 		m_pPotalPanel = static_cast<SPanel*>(m_pControlContainer->FindControl(12544));
 		m_pPotalList = static_cast<SListBox*>(m_pControlContainer->FindControl(12545));
 		// FieldScene2.bin has title 12549 and three column labels 12550..12552.
@@ -1132,7 +1175,10 @@ int TMFieldScene::InitializeCompatFieldScene()
 			pSkillMPanel1->m_bSelectEnable = 0;
 		}
 		m_pSkillPanel = static_cast<SPanel*>(m_pControlContainer->FindControl(1905));
-		m_pTradePanel = static_cast<SPanel*>(m_pControlContainer->FindControl(576));
+		m_pTradePanel = static_cast<SPanel*>(m_pControlContainer->FindControl(TMP_TRADE_PANEL));
+		constexpr int tradeCaptionRow = 61;
+		if (auto* caption = dynamic_cast<SText*>(m_pControlContainer->FindControl(TMT_TRADE_CAPTION)))
+			caption->SetText(const_cast<char*>(ui_text::RowOr(g_UIString, tradeCaptionRow, "Trade")), 0);
 		// FieldScene2.bin is the native 7.48-compatible resource.  It does not
 		// necessarily materialize all ten pages from the newer trade layout, so
 		// configure only the grids that are actually present.
@@ -1483,6 +1529,10 @@ int TMFieldScene::InitializeCompatFieldScene()
 	// and native FUN_004aec3d deliberately rejects mouse rotation in that mode.
 	InitCameraView();
 	SetCameraView();
+	m_pCurrentMHPText = dynamic_cast<SText*>(m_pControlContainer->FindControl(TMT_CURRENT_MHP));
+	m_pMaxMHPText = dynamic_cast<SText*>(m_pControlContainer->FindControl(TMT_MAX_MHP));
+	m_pMHPBar = dynamic_cast<SProgressBar*>(m_pControlContainer->FindControl(TMP_MHP_PROGRESS));
+	m_pMHPBarT = dynamic_cast<SProgressBar*>(m_pControlContainer->FindControl(TMP_MHP_PROGRESS_TR));
 	UpdateCompatScoreUI();
 	return 1;
 }
@@ -1538,6 +1588,12 @@ void TMFieldScene::PositionCompatNativeRoots()
 	// Auto trade 646, input boxes 640/626, skill master 1889, 669 and 6185.
 	for (unsigned int controlID : { 646u, 640u, 626u, 1889u, 669u, 6185u })
 		centre(controlID);
+	// Leave room for the localized shop captions before both values.
+	for (const unsigned int controlID : { TMT_ATRADE_TITLE, TMT_ATRADE_ID })
+	{
+		if (auto* value = m_pControlContainer->FindControl(controlID))
+			value->SetPos(RenderDevice::UiPx(100.0f), value->m_nPosY);
+	}
 	// 8705 and 8961 use (W - w) / 2 and (H - h) / 2.
 	for (unsigned int controlID : { 8705u, 8961u })
 	{

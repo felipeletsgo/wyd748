@@ -203,9 +203,23 @@ write. It is not a durable receipt across reconnection.
 
 ## Lifecycle
 
+On 2026-12-20, the local Windows DX11 client displayed the embedded shop in EN
+and PT at 1024 × 768. Client counters measured 312 ms in PT and 344–938 ms in
+two EN samples from the NPC interaction to WebView presentation.
+Two runs with a missing runtime reached native fallback after 16 ms.
+Both fallback windows displayed the same fixture price.
+The EN catalog recovered after minimize and restore. Search and Close worked
+through Windows accessibility controls. See `party-k1aldkpx`,
+`party-uuu71oo7` and `party-3e_vb3f8` in
+`build/temporary/client-build/visual-authenticated-48207/`.
+
+- On restore, give the visible WebView keyboard focus after Win32 completes owner activation.
+- Keep existing keyboard focus inside the WebView. Leave background and minimized windows alone.
 - Restore keyboard focus by slot and item ID after a refresh. Use the selected category if the item disappears.
 - Preserve search focus. Clear a populated search on the first Escape. Ignore repeats and pending purchases.
 - Keep the full balance and price separate from the purchase button. Stack narrow cards.
+
+See the [December 21 native focus and scale checks](../bug-register.md#december-21-nell-keyboard-and-scale).
 
 - Opening another NPC, moving away, logout or a new `0x7F46` closes the premium
   context on the server. The client clears its premium state when the shop
@@ -224,9 +238,8 @@ write. It is not a durable receipt across reconnection.
   at the last valid revision remain available.
 - The embedded page starts hidden and replaces the native panel only after
   its ready handshake. Initialization failure or a 15-second ready timeout
-  retains/restores the native panel. The browser host is a child of the
-  game window, centered at up to 800 by 560 client pixels. The owner stays
-  enabled so its browser child can receive input. Game window input and
+  retains/restores the native panel. The browser child fills the game client area.
+  The owner stays enabled to allow input to the browser child. Game window input and
   accelerators are intercepted while the shop is presented; DirectInput
   samples are drained without dispatching movement, skills or camera input.
   Held game keys are released, and mouse dispatch resumes only after a

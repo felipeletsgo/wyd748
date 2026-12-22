@@ -100,6 +100,12 @@ namespace merchant_price_policy
             return Find(merchantID, ignored);
         }
 
+        bool IsDionys(unsigned int merchantID) const
+        {
+            Entry entry{};
+            return Find(merchantID, entry) && entry.Policy == PolicyHellGateDionys;
+        }
+
     private:
         std::unordered_map<std::uint16_t, Entry> entries_{};
     };

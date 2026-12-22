@@ -235,6 +235,13 @@ See the [buff placement trace](../../.agents/research/client748/flows/combat/per
 The Release client built and passed automated tests. In-game visual
 comparison remains pending, including mounted characters and observers.
 
+### Magic Weapon bow placement
+
+`MODERNIZACAO_COMPATIVEL`. Center both Dano(+) particle layers on the drawn
+bow mesh. Spread particles along the bow axis. Retain the established
+placement for other weapons.
+[Regression and acceptance](../bug-register.md#december-20-client-visual-follow-up)
+
 ### Aura of Life and ground rings
 
 The Aura of Life cast ring and persistent circle now sit just above the

@@ -1,8 +1,10 @@
 ---
 import Public from '../../../layouts/Public.astro';
 import CatalogList from '../../../components/CatalogList.astro';
+import { portalLocale } from "../../../lib/portal-locale";
+const { t, href } = portalLocale(Astro.url.pathname);
 ---
-<Public title="Quests" description="Configured quests and NPC exchanges for WYD 7.48.">
-  <section class="page-title"><a class="muted" href="/database/">Database</a><h1>Quests</h1></section>
+<Public title={t("Quests")} description={t("Configured quests and NPC exchanges for WYD 7.48.")}>
+  <section class="page-title"><a class="muted" href={href("/database/")}>{t("Database")}</a><h1>{t("Quests")}</h1></section>
   <CatalogList kind="quests" />
 </Public>

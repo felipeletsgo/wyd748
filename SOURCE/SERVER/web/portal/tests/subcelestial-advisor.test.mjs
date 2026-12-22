@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import vm from 'node:vm';
+import { runLocalizedModule } from './portal-locale-fixture.mjs';
 import test from 'node:test';
 import ts from 'typescript';
 
@@ -17,7 +17,7 @@ const advice = { applicable: true, requirementsMet: false, requiredLevel: 121, r
   checks: ['celestial', 'level', 'fame', 'sefirot', 'idealStone', 'noAlternate', 'face', 'rewardSpace'].map(id => ({ id, met: id !== 'fame' })) };
 function fixture() {
   const context = { exports: {}, document: { createElement: tag => new Element(tag), createDocumentFragment: () => new Element('fragment') } };
-  vm.runInNewContext(compiled, context);
+  runLocalizedModule(compiled, context);
   const disclosure = new Element('details'), checks = new Element('dl'), status = new Element();
   return { controller: new context.exports.SubCelestialAdvisor(disclosure, checks, status), disclosure, checks, status };
 }

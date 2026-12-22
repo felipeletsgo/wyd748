@@ -1,39 +1,37 @@
 ---
 import Public from '../layouts/Public.astro';
 import { clientRelease } from '../data/public-content';
+import { portalLocale } from "../lib/portal-locale";
+const { t, href } = portalLocale(Astro.url.pathname);
 const clientUrl = clientRelease.fullClient.url;
 ---
 <Public title="Download">
   <section class="panel center">
-    <h1 class="title">Download</h1>
-    <p>Full client · WYD {clientRelease.fullClient.clientVersion} · Windows</p>
+    <h1 class="title">{t("Download")}</h1>
+    <p>{t("Full client · WYD {version} · Windows", { version: clientRelease.fullClient.clientVersion })}</p>
     {clientUrl
-      ? <p><a class="button" href={clientUrl} rel="noopener noreferrer">Download client</a></p>
-      : <p class="status" role="status">The client is not available yet.</p>}
-    <p>Full installation: {clientRelease.fullClient.clientVersion}. Download from Google Drive and keep the adapted native launcher for future updates.</p>
-    <p lang="pt-BR">Instalação completa: {clientRelease.fullClient.clientVersion}. Baixe pelo Google Drive e mantenha o launcher nativo adaptado para as próximas atualizações.</p>
-    <p>The adapted native launcher downloads updates through HTTPS and validates the server certificate.</p>
-    <p lang="pt-BR">O launcher nativo adaptado baixa as atualizações por HTTPS e valida o certificado do servidor.</p>
-    <p>The server requires client {clientRelease.clientVersion}. Install the full client and open its launcher to check for updates.</p>
-    <p lang="pt-BR">O servidor exige o cliente {clientRelease.clientVersion}. Instale o cliente completo e abra o launcher para verificar as atualizações.</p>
+      ? <p><a class="button" href={clientUrl} rel="noopener noreferrer">{t("Download client")}</a></p>
+      : <p class="status" role="status">{t("The client is not available yet.")}</p>}
+    <p>{t("Full installation: {version}. Download from Google Drive and keep the adapted native launcher for future updates.", { version: clientRelease.fullClient.clientVersion })}</p>
+    <p>{t("The adapted native launcher downloads updates through HTTPS and validates the server certificate.")}</p>
+    <p>{t("The server requires client {version}. Install the full client and open its launcher to check for updates.", { version: clientRelease.clientVersion })}</p>
     <ol class="steps">
-      <li>Extract the client into a folder you can write to.</li>
-      <li>Run <strong>WYDLauncher.exe</strong>. The native launcher installs game updates before <strong>Start</strong>.</li>
-      <li>Use <strong>Settings</strong> in the native launcher for resolution and window mode.</li>
+      <li>{t("Extract the client into a folder you can write to.")}</li>
+      <li>{t("Run WYDLauncher.exe. The native launcher installs game updates before Start.")}</li>
+      <li>{t("Use Settings in the native launcher for resolution and window mode.")}</li>
     </ol>
-    <p lang="pt-BR">Extraia em uma pasta com permissão de escrita e abra WYDLauncher.exe. Use Settings para escolher resolução e modo de janela.</p>
-    <p class="links"><a href="/play/getting-started/">Installation guide</a> · <a href="/play/faq/">Help</a></p>
+    <p class="links"><a href={href("/play/getting-started/")}>{t("Installation guide")}</a> · <a href={href("/play/faq/")}>{t("Help")}</a></p>
     <details class="disclosure prose">
-    <summary>Client {clientRelease.fullClient.clientVersion} · Details</summary>
-    <dl class="details"><dt>Version</dt><dd>{clientRelease.fullClient.clientVersion}</dd><dt>Game language</dt><dd>English or Brazilian Portuguese, selected in the launcher</dd></dl>
-    <p>Clients from before the {clientRelease.fullClient.clientVersion} baseline must download the full client. Use its launcher to install new updates.</p>
-    <p>Every client update is mandatory. The server checks the game build; changing the version counter does not make an old executable compatible.</p>
-    <p><a href="/client-manifest.json">Versioned download receipt (JSON)</a></p>
-    {clientRelease.fullClient.sha256 && <p class="muted">Full client / Cliente completo: {clientRelease.fullClient.sizeBytes} bytes · SHA-256: <code>{clientRelease.fullClient.sha256}</code></p>}
+    <summary>{t("Client {version} · Details", { version: clientRelease.fullClient.clientVersion })}</summary>
+    <dl class="details"><dt>{t("Version")}</dt><dd>{clientRelease.fullClient.clientVersion}</dd><dt>{t("Game language")}</dt><dd>{t("English or Brazilian Portuguese, selected in the launcher")}</dd></dl>
+    <p>{t("Clients from before the {version} baseline must download the full client. Use its launcher to install new updates.", { version: clientRelease.fullClient.clientVersion })}</p>
+    <p>{t("Every client update is mandatory. The server checks the game build; changing the version counter does not make an old executable compatible.")}</p>
+    <p><a href="/client-manifest.json">{t("Versioned download receipt (JSON)")}</a></p>
+    {clientRelease.fullClient.sha256 && <p class="muted">{t("Full client")}: {clientRelease.fullClient.sizeBytes} bytes · SHA-256: <code>{clientRelease.fullClient.sha256}</code></p>}
     </details>
-    <details class="disclosure prose"><summary>Repair an installation</summary>
-      <p>Close the game. Extract the full client into a new writable folder, then run its launcher. Keep all asset folders together.</p>
-      <p>Do not edit the version counter, mix client files or disable antivirus protection.</p>
+    <details class="disclosure prose"><summary>{t("Repair an installation")}</summary>
+      <p>{t("Close the game. Extract the full client into a new writable folder, then run its launcher. Keep all asset folders together.")}</p>
+      <p>{t("Do not edit the version counter, mix client files or disable antivirus protection.")}</p>
     </details>
   </section>
 </Public>

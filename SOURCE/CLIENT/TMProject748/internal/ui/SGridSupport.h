@@ -9,7 +9,7 @@ int WYD748_MerchantSalePrice(TMFieldScene* scene, const STRUCT_ITEM& item, unsig
 bool WYD748_BuildQuotedSale(TMFieldScene* scene, const STRUCT_ITEM& item,
     unsigned int merchantID, int place, int slot, MSG_QuotedSale& packet);
 
-bool WYD748_CaptureSale(TMFieldScene* scene, char (&message)[128], const STRUCT_ITEM& item,
+bool WYD748_CaptureSale(TMFieldScene* scene, char (&price)[128], const STRUCT_ITEM& item,
     unsigned int merchantID, int place, int slot);
 
 // Helpers shared by the grid implementation units.

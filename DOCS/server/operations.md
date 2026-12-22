@@ -415,12 +415,11 @@ The server has these systems. The server has authority on each system.
   expulsion, and leader succession. It gives a guild chat channel. It keeps the
   membership and writes the native `Guilds.txt` name list. The native `0x3D5`
   recruit button is server-authoritative, checks kingdom/rank/gold/cooldown,
-  and commits both accounts with the guild. The server now packs the native
-  guild id/rank fields in `CreateMob`, `UpdateScore`, and `EnterWorld`, and
-  rewrites `Guilds.txt`; this is the complete server side of the 7.48 mark
-  flow. The client still downloads `b010000<guild-id>.bmp` from its hardcoded
-  mark host, so a public mark requires that asset or an equivalent URL behavior
-  implemented in the 7.48 client source.
+  and commits both accounts with the guild. `EnterWorld` and `CreateMob` carry
+  guild ID and rank. `UpdateScore` carries guild ID. After acknowledgement,
+  `CreateMob` refreshes both fields on the owner and visible actors without
+  moving them. A zero guild ID hides the mark. The client uses `Guilds.txt` for
+  guild names and the guild-mark endpoint for bitmap data.
   Guild refreshes use direct lookups below 16 online IDs or 100 registered members.
   Larger refreshes build a temporary lookup. Unsupported names retain the original case comparison.
   Guild challenges resolve roster names against current channel sessions and order teammates by player ID after the leader.
@@ -603,6 +602,8 @@ The server has these systems. The server has authority on each system.
   online incubation timer; unequipping or disconnecting pauses it. A hatchling
   grows into an adult and follows its owner outside the party. A mounted
   character absorbs some damage. The server calculates hunger and longevity.
+  Check mount equipment requirements against the item catalog. The stored
+  effect bytes carry mount state.
 - **Player shops** — A Ghost Shop sells Cargo items in Armia. A stationary clone
   does the sale. The owner stays free to move and to play. Each listing earns
   one honor point per ten minutes from its own opening time. Closing a listing

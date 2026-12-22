@@ -115,9 +115,9 @@ class RecoveryTest(unittest.TestCase):
             return b""
         raise AssertionError(args)
 
-    def fetch(self, path, scheme="https", socket=None):
+    def fetch(self, path, socket=None):
         if path.startswith("patch/"):
-            if scheme == self.fault or path == self.fault:
+            if path == self.fault:
                 return b"wrong"
             return (self.recovery.root / path).read_bytes()
         if path == "readyz":
@@ -265,8 +265,10 @@ class RecoveryTest(unittest.TestCase):
         self.assertFalse(self.ops)
 
     def test_public_patch(self):
-        for self.fault in ("http", "https"):
-            with self.subTest(protocol=self.fault), self.assertRaisesRegex(r.Incomplete, "launcher feed"):
+        for path, message in (("patch/update.htm", "HTTPS launcher feed"),
+                              ("patch/" + self.archive.name, "HTTPS .* differs")):
+            with self.subTest(path=path), self.assertRaisesRegex(r.Incomplete, message):
+                self.fault = path
                 self.recovery.preflight()
 
     def test_incomplete(self):

@@ -188,6 +188,30 @@ func TestCanEquipIsServerAuthoritative(t *testing.T) {
 	}
 }
 
+func TestCanEquipMountUsesCatalogRequirements(t *testing.T) {
+	for _, index := range []uint16{2332, 2362} {
+		def := model.ItemDef{
+			Index: index, Pos: 1 << mountSlot, ReqLevel: 80,
+			DynamicEffectNames: map[byte]string{1: "EF_LEVEL"},
+		}
+		w := &World{items: map[uint16]model.ItemDef{index: def}}
+		mount := model.Item{Index: index}
+		mount.SetMountHP(4600)
+		mount.SetMountLevel(1)
+		mount.SetMountLongev(40)
+		mount.SetMountFood(10)
+
+		atMinimum := &model.Char{Score: testScore(model.Score{Level: 80})}
+		if !w.canEquip(atMinimum, mount, mountSlot) {
+			t.Errorf("mount %d rejected a character at the catalog level", index)
+		}
+		belowMinimum := &model.Char{Score: testScore(model.Score{Level: 79})}
+		if w.canEquip(belowMinimum, mount, mountSlot) {
+			t.Errorf("mount %d bypassed the catalog level", index)
+		}
+	}
+}
+
 func TestAdvancedEvolutionEquipUsesMortalBodyAndIgnoresRequirements(t *testing.T) {
 	const (
 		tkArmor  = 100

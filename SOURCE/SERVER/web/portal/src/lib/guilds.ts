@@ -1,3 +1,6 @@
+import { activePortalLocale } from './portal-locale';
+
+const { t, href, lang } = activePortalLocale();
 export type PublicGuild = { id: number; name: string };
 const maximumBytes = 131072;
 const pageSize = 20;
@@ -38,16 +41,16 @@ export function mountGuilds(root: HTMLElement) {
     for (const guild of matches.slice((page - 1) * pageSize, page * pageSize)) {
       const row = document.createElement('tr'); const cell = document.createElement('td');
       const link = document.createElement('a');
-      link.textContent = guild.name; link.href = `/guilds/${encodeURIComponent(guild.name)}/`;
+      link.textContent = guild.name; link.href = lang === "pt-BR" ? href(`/guild-profile/?name=${encodeURIComponent(guild.name)}`) : `/guilds/${encodeURIComponent(guild.name)}/`;
       cell.append(link); row.append(cell); fragment.append(row);
     }
     if (!fragment.childNodes.length) {
       const row = document.createElement('tr'); const cell = document.createElement('td'); cell.className = 'empty-row';
-      cell.textContent = loaded ? rows.length ? 'No matching guilds.' : 'No guilds yet.' : 'Guild directory unavailable.';
+      cell.textContent = loaded ? rows.length ? t("No matching guilds.") : t("No guilds yet.") : t("Guild directory unavailable.");
       row.append(cell); fragment.append(row);
     }
     body.replaceChildren(fragment);
-    position.textContent = loaded ? `${page} / ${pages} · ${matches.length} guilds` : '';
+    position.textContent = loaded ? `${page} / ${pages} · ${t("{count} guilds", { count: matches.length })}` : '';
     previous.disabled = loading || !loaded || page <= 1;
     next.disabled = loading || !loaded || page >= pages;
   }
@@ -55,7 +58,7 @@ export function mountGuilds(root: HTMLElement) {
     if (loading) return;
     loading = true; refresh.disabled = true; search.disabled = true;
     previous.disabled = true; next.disabled = true; root.setAttribute('aria-busy', 'true');
-    status.textContent = 'Loading…'; status.dataset.error = 'false';
+    status.textContent = t("Loading…"); status.dataset.error = 'false';
     try {
       const response = await fetch('/patch/guilds.txt', { credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(8000) });
       if (!response.ok || Number(response.headers.get('Content-Length') ?? 0) > maximumBytes) throw new Error('Unavailable');
@@ -63,7 +66,7 @@ export function mountGuilds(root: HTMLElement) {
       status.textContent = '';
     } catch {
       rows = []; loaded = false;
-      status.textContent = 'Guild directory unavailable. Try Refresh.'; status.dataset.error = 'true';
+      status.textContent = t("Guild directory unavailable. Try Refresh."); status.dataset.error = 'true';
     } finally {
       loading = false; refresh.disabled = false; search.disabled = !loaded;
       root.setAttribute('aria-busy', 'false'); render();

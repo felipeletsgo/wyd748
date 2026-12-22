@@ -1582,17 +1582,22 @@ func (w *World) positionOccupiedExceptPlayers(x, y uint16, exceptMob *Mob,
 // findFreePlayerPosition tries adjacent tiles first, then expands in rings.
 // It ignores the player, who may already occupy the recall tile while reviving.
 func (w *World) findFreePlayerPosition(x, y uint16, radius int, player *Player) (uint16, uint16) {
-	var ch *model.Char
-	if player != nil {
-		ch = player.Char
-	}
 	nx, ny, ok := w.searchLanding(x, y, radius, func(px, py uint16) bool {
-		return !w.positionOccupiedExcept(px, py, nil, player) && w.guildCityAreaAllowed(ch, px, py)
+		return w.publicPlayerLandingAllowed(player, px, py)
 	})
 	if !ok {
 		return x, y
 	}
 	return nx, ny
+}
+
+func (w *World) publicPlayerLandingAllowed(p *Player, x, y uint16) bool {
+	var ch *model.Char
+	if p != nil {
+		ch = p.Char
+	}
+	return !w.positionOccupiedExcept(x, y, nil, p) && w.guildCityAreaAllowed(ch, x, y) &&
+		w.newbieZoneDestinationAllowed(p, x, y)
 }
 
 func (w *World) searchLanding(x, y uint16, radius int, allowed func(uint16, uint16) bool) (uint16, uint16, bool) {

@@ -407,9 +407,9 @@ maintainer accounts. Add it only to other authorized accounts. The installed
   [launcher and patch guide](../client/launcher.md). Paragraphs are rendered
   as escaped text, so HTML in a post fails the build instead of reaching
   players.
-- Building the portal with `PUBLIC_SITE_BANNER` set shows that text (up to
-  200 characters, escaped) at the top of every public page, for example during
-  maintenance. The game is not affected.
+- Set `PUBLIC_SITE_BANNER` for an English notice and `PUBLIC_SITE_BANNER_PT`
+  for its Brazilian Portuguese version. The build displays up to 200 escaped
+  characters. See [portal languages](website-feature-status.md#public-portal-languages).
 
 Next steps for the panel are planned in the [staff panel roadmap](#implementation-plan).
 

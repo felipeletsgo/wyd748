@@ -81,10 +81,10 @@ FFFFFF
 AAFFAA
 AAFFAA [Random]
 AAFFAA Random weapon, armor or amulet.
-AAFFAA The purchased item receives random
+AAFFAA The item receives random
 AAFFAA bonus options.
 AAFFAA You cannot choose a specific item
-AAFFAA or category for this purchase.
+AAFFAA or category in this option.
 AAFFAA No refinement level is applied.
 AAFFAA Leave enough free inventory space
 AAFFAA for the selected item.
@@ -98,3 +98,11 @@ FFFFFF
 FFFFFF
 FFFFFF
 FFFFFF
+AAFFAA
+AAFFAA Dionys
+AAFFAA Choose a category to create an item.
+AAFFAA Creation costs gold.
+AAFFAA The item and bonus options are random.
+AAFFAA New items have no refinement.
+AAFFAA Leave a free slot in Carry.
+AAFFAA Dionys does not buy items.

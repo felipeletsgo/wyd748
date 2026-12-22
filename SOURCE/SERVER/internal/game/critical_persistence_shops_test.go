@@ -614,7 +614,7 @@ func TestCriticalShopTaxedPathRejectsWithoutInlineFallback(t *testing.T) {
 			request := criticalShopRequest(kind, p, shop.ID)
 			if kind == "sale" {
 				_, rate, taxed := w.cityShopTax(shop)
-				_, net, treasury, valid := w.inventorySaleQuote(p.Char, p.Char.Inv[5], w.salePolicyForMerchant(shop), rate, taxed)
+				_, net, treasury, valid := w.inventorySaleQuote(p.Char, p.Char.Inv[5], rate, taxed)
 				if !valid || treasury == 0 {
 					t.Fatal("fixture must quote a valid taxed sale")
 				}

@@ -369,13 +369,18 @@ int TMEffectSWSwing::FrameMove(unsigned int dwServerTime)
         dwColor[1] = 0xFF555500;
         dwColor[2] = 0xFF005500;
 
+        const float step = m_fWeaponLength / 10.0f;
 
         for (int j = 0; j < 3; ++j)
         {
-            float fUnit = m_fWeaponLength / 10.0f;
-
-            WydVECTOR3 vecWeapon{ 0.0, 0.0, m_fWeaponLength - (float)((float)(rand() % 10) * fUnit) };
+            const float sample = static_cast<float>(rand() % 10);
+            // A bow extends on both sides of its center in mesh space.
+            const WydVECTOR3 vecWeapon = m_magicWeaponBowCenter
+                ? *m_magicWeaponBowCenter + WydVECTOR3{0.0f, 0.0f, (4.5f - sample) * step}
+                : WydVECTOR3{0.0f, 0.0f, m_fWeaponLength - sample * step};
             WydVec3Transform(&vecStartOut, &vecWeapon, &m_matEffect);
+            const TMVector3 position{vecStartOut.x,
+                m_magicWeaponBowCenter ? vecStartOut.y : vecStartOut.y + 0.2f, vecStartOut.z};
 
             float fRand = (float)(rand() % 5);
             TMEffectBillBoard* pChild = new TMEffectBillBoard(56,
@@ -392,7 +397,7 @@ int TMEffectSWSwing::FrameMove(unsigned int dwServerTime)
                 pChild->SetColor(dwColor[j]);
                 pChild->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
                 pChild->m_nFade = 1;
-                pChild->m_vecPosition = TMVector3(vecStartOut.x, vecStartOut.y + 0.2f, vecStartOut.z);
+                pChild->m_vecPosition = position;
                 g_pCurrentScene->m_pEffectContainer->AddChild(pChild);
             }
 
@@ -410,7 +415,7 @@ int TMEffectSWSwing::FrameMove(unsigned int dwServerTime)
                 pChild2->m_fAxisAngle = (float)(3.1415927f * fRand) / 3.0f;
                 pChild2->m_efAlphaType = EEFFECT_ALPHATYPE::EF_BRIGHT;
                 pChild2->m_nFade = 1;
-                pChild2->m_vecPosition = TMVector3(vecStartOut.x, vecStartOut.y + 0.2f, vecStartOut.z);
+                pChild2->m_vecPosition = position;
                 g_pCurrentScene->m_pEffectContainer->AddChild(pChild2);
             }
         }

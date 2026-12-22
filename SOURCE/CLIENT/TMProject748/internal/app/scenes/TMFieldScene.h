@@ -176,6 +176,7 @@ public:
 	void SetGridState();
 	void SetEquipGridState(int bDefault);
 	void UpdateScoreUI();
+	void UpdateMountHealthUI();
 	void RefreshSelectedSkillDamage();
 	void UpdateSkillBelt();
 	void UpdateMyHuman();

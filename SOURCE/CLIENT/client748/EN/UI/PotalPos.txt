@@ -44,8 +44,8 @@ FFFFFF [Capra]        Horizon Cropper          2236 3993
 FFFFFF [Capra]        Horizon Cropper          2209 3989
 FFFFFF [Capra]        Horizon Cropper          2453 4067
 FFFFFF [Capra]        Horizon Cropper          2485 4043
-FFFFFF [Capra]        Cruel Ape        	       2537 3897
-FFFFFF [Capra]        Cruel Ape        	       2489 3919
+FFFFFF [Capra]        Cruel Ape                2537 3897
+FFFFFF [Capra]        Cruel Ape                2489 3919
 FFFFFF [Capra]        Lich Vatama              2269 3910
 FFFFFF [Capra]        Lich Crunt               2202 3866
 FFFFFF [Ice Field]    Riflaim Bear             3664 3024

@@ -427,27 +427,12 @@ void TMHuman::UpdateLabelPosition(bool commonMesh)
         LabelPosition();
 }
 
-static void UpdateMountHudVisibility(const TMHuman& human, TMFieldScene& scene)
-{
-    if (scene.m_pMyHuman != &human)
-        return;
-
-    const bool visible = human.m_cMount == 1 &&
-        (human.m_sMountIndex < 27 || human.m_sMountIndex > 30) && !scene.m_bAirMove;
-    if (scene.m_pMHPBar)
-        scene.m_pMHPBar->SetVisible(visible);
-    if (scene.m_pMHPBarT)
-        scene.m_pMHPBarT->SetVisible(visible);
-}
-
 void TMHuman::LabelPosition()
 {
     auto pFScene = static_cast<TMFieldScene*>(g_pCurrentScene);
 
     if (m_dwDelayDel)
         return;
-
-    UpdateMountHudVisibility(*this, *pFScene);
 
     m_pTitleNameLabel->SetVisible(0);
     m_pTitleProgressBar->SetVisible(0);
@@ -720,10 +705,9 @@ void TMHuman::LabelPosition()
                     int nLen2 = strlen(m_pNameLabel->GetText());
                     int nLen4 = strlen(m_pNickNameLabel->GetText());
 
-                    if (m_cMount)
-                        m_pChatMsg->SetRealPos((float)vPosInX - (float)(m_pChatMsg->m_nWidth / 2.0f), (float)vPosInY - 85.0f);
-                    else
-                        m_pChatMsg->SetRealPos((float)vPosInX - (float)(m_pChatMsg->m_nWidth / 2.0f), (float)vPosInY - 75.0f);
+                    const float chatGap = (m_cMount ? 44.0f : 25.0f) * RenderDevice::m_fUIScaleY;
+                    m_pChatMsg->SetRealPos(vPosInX - m_pChatMsg->m_nWidth * 0.5f,
+                        vPosInY - chatGap - m_pChatMsg->m_nHeight);
 
                     // Native FUN_00504a80 (UI mode 2) anchors the title 13 pixels below
                     // NewUI_AutoTrade_BG (140/150 centering widths respectively).
@@ -887,8 +871,6 @@ void TMHuman::LabelPosition2()
 
     if (m_dwDelayDel)
         return;
-
-    UpdateMountHudVisibility(*this, *pFScene);
 
     m_pTitleNameLabel->SetVisible(0);
     m_pTitleProgressBar->SetVisible(0);
@@ -1154,7 +1136,8 @@ void TMHuman::LabelPosition2()
                     int nLen2 = strlen(m_pNameLabel->GetText());
                     int nLen4 = strlen(m_pNickNameLabel->GetText());
 
-                    m_pChatMsg->SetRealPos((float)vPosInX - (float)(m_pChatMsg->m_nWidth / 2.0f), (float)vPosInY - 120.0f);
+                    m_pChatMsg->SetRealPos(vPosInX - m_pChatMsg->m_nWidth * 0.5f,
+                        vPosInY - 38.0f - m_pChatMsg->m_nHeight);
                     // Keep the alternate render path byte-for-byte equivalent to
                     // FUN_00504a80's separate title/background screen anchors.
                     m_pAutoTradeDesc->SetRealPos((float)vPosInX - ((140.0f * fWidthRatio) / 2.0f), (float)vPosInY);
@@ -1299,25 +1282,13 @@ void TMHuman::SetChatMessage(const char* szString)
     m_dwStartChatMsgTime = g_pTimerManager->GetServerTime();
     m_pChatMsg->SetText(temp, 0);
 
-    int height = 0;
-    const float width = static_cast<float>(GetChatLen(temp, &height)) * RenderDevice::m_fUIScaleX;
-    m_pChatMsg->SetSize(width, static_cast<float>(height) * RenderDevice::m_fUIScaleY);
-}
-
-int TMHuman::GetChatLen(const char* szString, int* pHeight)
-{
-    if (m_dwDelayDel)
-        return 0;
-
-    const auto length = strlen(szString);
-    if (length >= 41)
-    {
-        *pHeight = 50;
-        return 256;
-    }
-
-    *pHeight = 40;
-    return 6 * static_cast<int>(length) + 20;
+    const auto& font = m_pChatMsg->m_Font;
+    const auto lineWidths = font.m_szStringSize;
+    const int width = *std::max_element(lineWidths, lineWidths + _countof(font.m_szStringSize));
+    const int height = font.m_nLineNumber * RenderDevice::m_nFontSize;
+    m_pChatMsg->SetSize(width + 20.0f * RenderDevice::m_fUIScaleX,
+        (std::max)(40.0f * RenderDevice::m_fUIScaleY,
+            height + 16.0f * RenderDevice::m_fUIScaleY));
 }
 
 void TMHuman::SetInMiniMap(unsigned int dwCol)
@@ -1349,9 +1320,9 @@ void TMHuman::UpdateGuildName()
 {
     if (!m_dwDelayDel)
     {
+        m_stGuildMark.bHideGuildmark = !m_usGuild;
         if (!m_usGuild)
         {
-            m_stGuildMark.bHideGuildmark = 1;
             if (m_stGuildMark.pGuildMark)
                 m_stGuildMark.pGuildMark->SetVisible(0);
         }

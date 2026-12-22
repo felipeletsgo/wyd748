@@ -7,15 +7,14 @@ import (
 	"testing"
 )
 
-func TestLaunchCatalogPartition(t *testing.T) {
-	root := os.Getenv("WYD_LAUNCH_DATA")
-	if root == "" {
-		t.Skip("requires a staged launch inventory")
-	}
-	var policy struct {
-		Items     map[uint16]string
-		Templates map[string]string
-	}
+type launchCatalogPolicy struct {
+	Items     map[uint16]string
+	Templates map[string]string
+}
+
+func loadLaunchCatalogPolicy(t *testing.T) launchCatalogPolicy {
+	t.Helper()
+	var policy launchCatalogPolicy
 	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "tools", "deployment", "qa-content.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -23,6 +22,15 @@ func TestLaunchCatalogPartition(t *testing.T) {
 	if err = json.Unmarshal(raw, &policy); err != nil || len(policy.Items) == 0 || len(policy.Templates) == 0 {
 		t.Fatalf("invalid QA policy: %v", err)
 	}
+	return policy
+}
+
+func TestLaunchCatalogPartition(t *testing.T) {
+	root := os.Getenv("WYD_LAUNCH_DATA")
+	if root == "" {
+		t.Skip("requires a staged launch inventory")
+	}
+	policy := loadLaunchCatalogPolicy(t)
 	for _, beta := range []bool{true, false} {
 		dir := root
 		if beta {

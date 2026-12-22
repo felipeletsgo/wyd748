@@ -1,14 +1,17 @@
 ---
 import Public from '../../layouts/Public.astro';
 import { playPages } from '../../data/public-content';
+import { portalLocale } from "../../lib/portal-locale";
+import { editorial } from '../../data/editorial';
+const { lang, t, href } = portalLocale(Astro.url.pathname);
 export function getStaticPaths() { return playPages.map(page => ({ params: { slug: page.slug }, props: { page } })); }
 const { page } = Astro.props;
 ---
-<Public title={page.title} description={page.summary}>
+<Public title={editorial(lang, page.title)} description={editorial(lang, page.summary)}>
   <article class="panel prose">
-    <p class="breadcrumb"><a href="/play/">Play</a> / {page.title}</p>
-    <h1 class="title">{page.title}</h1><p class="lead">{page.summary}</p>
-    {page.sections.map(section => <section><h2>{section.title}</h2>{section.paragraphs.map(text => <p>{text}</p>)}</section>)}
-    <p class="links"><a href="/download/">Download</a> · <a href="/player/">Your account</a> · <a href="/roadmap/">Roadmap</a></p>
+    <p class="breadcrumb"><a href={href("/play/")}>{t("Play")}</a> / {editorial(lang, page.title)}</p>
+    <h1 class="title">{editorial(lang, page.title)}</h1><p class="lead">{editorial(lang, page.summary)}</p>
+    {page.sections.map(section => <section><h2>{editorial(lang, section.title)}</h2>{section.paragraphs.map(text => <p>{editorial(lang, text)}</p>)}</section>)}
+    <p class="links"><a href={href("/download/")}>Download</a> · <a href={href("/player/")}>{t("Your account")}</a> · <a href={href("/roadmap/")}>{t("Roadmap")}</a></p>
   </article>
 </Public>

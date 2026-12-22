@@ -60,7 +60,7 @@ for its image, configuration and verification.
 - Keep an off-host copy of the launcher feed, `SrvCont.htm`, and ZIPs. Retain the
   externally hosted full-client archive. The baseline `notice.txt` row names
   the full-client reset marker. Restore the verified feed, ZIPs, and notice
-  to `/srv/wyd-go/patch` on a fresh host. The publisher and both Caddy listeners use this path.
+  to `/srv/wyd-go/patch` on a fresh host. The publisher and Caddy HTTPS listener use this path.
 - Keep `vps/compose/` alongside the rest of `vps/`. Install the `vps/` files
   at `/srv/wyd-go/deployment/` and expand the selected release at
   `/srv/wyd-go/current/`. Run `prepare-state.sh` with the absolute target
@@ -89,8 +89,8 @@ for its image, configuration and verification.
   `backup_recovery.py`, `backup_offsite.py` and `backup_rotation.py` under `/usr/local/lib/wyd-go/`.
   Provision the root-only `/var/backups/wyd-go` directory. Rehearse a dump and restore.
 - Import the generated `config/wyd-site.caddy` from the host Caddyfile. Validate
-  the Caddy configuration before loading it. Keep the existing HTTP `/patch/`
-  contract and the staff proxy authorization. Channel 1 prepares the schema.
+  the Caddy configuration before loading it. Serve `/patch/` over HTTPS and
+  keep the staff proxy authorization. Channel 1 prepares the schema.
   Its container check uses the local panel `/healthz`. The staff panel
   `/readyz` waits for both channels. Apply player-role grants before starting the player API.
 - Validate Compose with `docker compose --env-file /srv/wyd-go/compose/release.env -f /srv/wyd-go/deployment/compose/compose.yaml config --quiet`.
@@ -151,6 +151,9 @@ News numbers use positive safe decimal integers. Dates must round-trip through U
 Static Astro routes include `/`, `/register/`, `/player/`, `/ranking/`,
 `/download/`, `/play/` and its guides, `/news/` and its articles,
 `/changelog/`, `/roadmap/`, and `/client-manifest.json`.
+The public and player HTML routes also have Brazilian Portuguese pages under `/pt/`.
+Caddy applies the same Turnstile policy to `/register/`, `/player/`, and their Portuguese equivalents.
+The localized guild profile uses `/pt/guild-profile/?name=<name>`.
 The client maps the legacy `/SrvCont.htm` suffix in `serverlist.bin` to `/api/v1/channel-status` on the same origin.
 Keep the old file for previous clients. Custom endpoints must serve the current contract.
 
@@ -173,9 +176,9 @@ once in root-only `/etc/wyd-go/game.env`
 (`admin_access_pin_env`); capabilities come from the versioned
 `tools/deployment/vps/staff.json`, installed as `/etc/wyd-go/staff.json`
 (at most 9 entries per account). Sessions use a `__Host-` Secure cookie, CSRF
-tokens and exact Host/Origin checks; cross-origin POSTs are rejected. `/patch/*` (launcher patches and the `Guilds.txt` export) is
-served on plain HTTP as well, without the HTTPS redirect, because the 7.4x
-launcher has no TLS.
+tokens and exact Host/Origin checks; cross-origin POSTs are rejected. Serve
+launcher patches and guild files under `/patch/` over HTTPS. The HTTP listener
+redirects all paths to the official HTTPS host with status 308.
 
 The public pages and staff panel share `wyd-theme.css`: charcoal surfaces,
 muted gold accents, modern typography and existing 7.48 logo/stone textures.
@@ -507,10 +510,10 @@ These controls bound application work and account creation, **not** volumetric
 DDoS traffic before it reaches the VPS. Server-validated Turnstile is now
 required, as documented below; bots rotating networks still encounter global
 quotas. Before broad public promotion, review the VPS
-provider's upstream DDoS protection. Do not enable a DNS HTTP proxy blindly:
-the same hostname carries native game TCP and the plain-HTTP legacy launcher,
-and proxying also changes trusted client-IP handling. Neither CSRF nor the
-browser's disabled submit button is a bot challenge.
+provider's upstream DDoS protection. Do not enable a DNS HTTP proxy blindly.
+Keep native game TCP separate from the web listener and preserve trusted
+client-IP handling. The launcher patch feed now uses HTTPS only. Neither CSRF
+nor the browser's disabled submit button is a bot challenge.
 
 Validation: `AUTOMATED TESTED` with
 `go test -race -count=1 -v ./internal/playerportal ./cmd/player-api`, the

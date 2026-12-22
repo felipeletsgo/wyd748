@@ -72,14 +72,14 @@ def command(*args, timeout=30):
                           timeout=timeout).stdout
 
 
-def fetch(path, scheme="https", socket=None):
+def fetch(path, socket=None):
     args = ["curl", "-fsS", "--max-time", "20"]
     if socket:
         args += ["--unix-socket", str(socket), "-H", "Host: " + HOST]
         url = "http://localhost/" + path
     else:
-        url = scheme + "://" + HOST + "/" + path
-    # Do not accept redirects, including an HTTP launcher redirect.
+        url = "https://" + HOST + "/" + path
+    # The launcher requires a direct HTTP 200 over HTTPS.
     result = command(*args, "-w", "%{http_code}", url)
     require(result[-3:] == b"200", f"HTTP status mismatch for {path}")
     return result[:-3]
@@ -140,14 +140,12 @@ class Recovery:
                        *args, timeout=180)
 
     def public_patch(self):
-        for protocol in ("http", "https"):
-            require(fetch("patch/update.htm", protocol) == self.feed, f"{protocol} launcher feed differs")
+        require(fetch("patch/update.htm") == self.feed, "HTTPS launcher feed differs")
         self.public_archive(self.patch, self.patch_hash)
 
     def public_archive(self, path, expected):
-        for protocol in ("http", "https"):
-            archive = fetch("patch/" + path.name, protocol)
-            require(hashlib.sha256(archive).hexdigest() == expected, f"{protocol} {path.name} differs")
+        archive = fetch("patch/" + path.name)
+        require(hashlib.sha256(archive).hexdigest() == expected, f"HTTPS {path.name} differs")
 
     def catalog_archives(self, versions):
         yield self.patch

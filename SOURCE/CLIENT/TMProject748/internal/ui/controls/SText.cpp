@@ -338,7 +338,8 @@ void SText::FrameMove2(stGeomList* pDrawList, TMVector2 ivParentPos, int inParen
 		else
 			m_GCText.nPosX = ivParentPos.x + band.left;
 	}
-	else if (m_dwControlID == field_caption_layout::PartyRowCaption)
+	else if (m_dwControlID == field_caption_layout::PartyRowCaption ||
+		m_dwControlID == field_caption_layout::PortalRowCaption)
 	{
 		const float padding = m_dwAlignType == TEXT_ALIGN_LEFT ? 12.0f : 4.0f;
 		m_Font.SetMaximumWidth((std::max)(1.0f, m_nWidth - padding * fWidthRatio));
@@ -346,8 +347,9 @@ void SText::FrameMove2(stGeomList* pDrawList, TMVector2 ivParentPos, int inParen
 	else
 		m_Font.SetMaximumWidth(0.0f);
 
-	m_GCText.nPosY = (float)(ivParentPos.y + m_nPosY)
-		+ (float)((float)((float)(m_nHeight - (float)(16.0f * fHeightRatio)) / 2.0f) + 2.0f);
+	const float textHeight = m_Font.m_bMultiLine == 1
+		? static_cast<float>(m_Font.m_nLineNumber * RenderDevice::m_nFontSize) : 16.0f * fHeightRatio;
+	m_GCText.nPosY = ivParentPos.y + m_nPosY + (m_nHeight - textHeight) * 0.5f + 2.0f;
 	m_GCText.nWidth = m_nWidth;
 	m_GCText.nHeight = m_nHeight;
 	m_GCText.nLayer = inParentLayer;

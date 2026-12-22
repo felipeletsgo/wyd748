@@ -9,6 +9,7 @@
 #include "TerrainQueryPolicy.h"
 #include "TerrainTileMapReader.h"
 #include "../../../application/CDataIntegrity.h"
+#include "../../../ui/MiniMapLayout.h"
 #include "TMCamera.h"
 #include "TMEffectBillBoard.h"
 #include "TMSkillFire.h"
@@ -309,8 +310,8 @@ int TMGround::FrameMove(unsigned int dwServerTime)
             {
                 pUISet->pTextureCoord->nStartX = nPosX - static_cast<int>(((static_cast<float>(TextureManager::DYNAMIC_TEXTURE_WIDTH) / 8.0f) * m_fMiniMapScale));
                 pUISet->pTextureCoord->nStartY = static_cast<int>(((static_cast<float>(TextureManager::DYNAMIC_TEXTURE_HEIGHT - nPosY)) - ((static_cast<float>(TextureManager::DYNAMIC_TEXTURE_HEIGHT) / 8.0f) * TMGround::m_fMiniMapScale)));
-                pUISet->pTextureCoord->nWidth = static_cast<int>((static_cast<float>(TextureManager::DYNAMIC_TEXTURE_WIDTH) / 4.0f) * m_fMiniMapScale);
-                pUISet->pTextureCoord->nHeight = static_cast<int>((static_cast<float>(TextureManager::DYNAMIC_TEXTURE_HEIGHT) / 4.0f) * m_fMiniMapScale);
+                pUISet->pTextureCoord->nWidth = mini_map_layout::CropTexels(TextureManager::DYNAMIC_TEXTURE_WIDTH, m_fMiniMapScale);
+                pUISet->pTextureCoord->nHeight = mini_map_layout::CropTexels(TextureManager::DYNAMIC_TEXTURE_HEIGHT, m_fMiniMapScale);
 
                 pUISet->pTextureCoord->nStartY -= 4;
             }

@@ -45,23 +45,12 @@ func (w *World) merchantPricePolicyPacket(m *Mob) []byte {
 	return wire.MerchantPricePolicy(m.ID, policy, taxRate)
 }
 
-func (w *World) salePolicyForMerchant(m *Mob) byte {
-	if w != nil && m != nil && mobHasTemplate(m, w.npcRoles.HellGateProtector) {
-		return wire.MerchantPricePolicyHellGateDionys
-	}
-	return wire.MerchantPricePolicyStandard
-}
-
 // merchantSaleQuote computes the authoritative sale price and city treasury
-// share for a server-selected pricing policy, preserving Dionys bands,
-// passive trade bonuses, zero-resale exclusions, and city tax.
+// share, including passive trade bonuses, zero-resale exclusions, and city tax.
 func merchantSaleQuote(ch *model.Char, itemID uint16, catalogPrice uint64, exists bool,
-	policy byte, taxRate uint32, taxed bool) (basePrice, netPrice, treasury uint64) {
+	taxRate uint32, taxed bool) (basePrice, netPrice, treasury uint64) {
 	if exists {
 		basePrice = catalogPrice / 4 // WYD sale price is 25% of purchase price.
-	}
-	if policy == wire.MerchantPricePolicyHellGateDionys {
-		basePrice = dionysSalePrice(basePrice)
 	}
 	basePrice = passiveMerchantSalePrice(ch, itemID, basePrice)
 	basePrice = zeroResaleMerchantPrice(int(itemID), basePrice)
@@ -75,9 +64,9 @@ func merchantSaleQuote(ch *model.Char, itemID uint16, catalogPrice uint64, exist
 }
 
 // Quote one unit first. Scaling after all rounding keeps every partition additive.
-func (w *World) inventorySaleQuote(ch *model.Char, item model.Item, policy byte, taxRate uint32, taxed bool) (base, net, treasury uint64, valid bool) {
+func (w *World) inventorySaleQuote(ch *model.Char, item model.Item, taxRate uint32, taxed bool) (base, net, treasury uint64, valid bool) {
 	def, exists := w.items[item.Index]
-	base, net, treasury = merchantSaleQuote(ch, item.Index, uint64(def.Price), exists, policy, taxRate, taxed)
+	base, net, treasury = merchantSaleQuote(ch, item.Index, uint64(def.Price), exists, taxRate, taxed)
 	if !w.isStackableItem(item.Index) {
 		return base, net, treasury, true
 	}

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import vm from 'node:vm';
+import { runLocalizedModule } from './portal-locale-fixture.mjs';
 import ts from 'typescript';
 
 const source = readFileSync(new URL('../src/lib/ranking.ts', import.meta.url), 'utf8');
@@ -24,7 +24,7 @@ function setup(url = 'https://example.test/ranking/', responses = []) {
   };
   const state = { url: new URL(url), requests: [], events: {} };
   const exports = {};
-  vm.runInNewContext(compiled, { exports, URL, URLSearchParams, AbortSignal,
+  runLocalizedModule(compiled, { exports, URL, URLSearchParams, AbortSignal,
     location: { get search() { return state.url.search; }, get href() { return state.url.href; } },
     history: { replaceState(_state, _unused, next) { state.url = new URL(next); } },
     window: { addEventListener(event, handler) { state.events[event] = handler; } },

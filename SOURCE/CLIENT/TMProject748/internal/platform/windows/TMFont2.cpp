@@ -127,8 +127,8 @@ int TMFont2::StoreText(const char* szString, unsigned int dwColor, int bCheckZer
 
 	// Render may retry with this instance's own buffer after a device failure.
 	memmove(m_szString, szString, nStrLength + 1);
-	m_szString[83] = 0;
-	m_szString[82] = 0;
+	if (m_bMultiLine != 1)
+		m_szString[82] = 0;
 	m_bCheckZero = bCheckZero;
 	return 1;
 }
@@ -140,6 +140,7 @@ int TMFont2::Rasterize()
 	const auto failTexture = [this]() {
 		m_mask.Reset();
 		m_nRasterWidth = 0;
+		m_nRasterHeight = 0;
 		return FALSE;
 	};
 	if (!g_pDevice || !g_pDevice->m_hDC)
@@ -163,7 +164,7 @@ int TMFont2::Rasterize()
 	// Windows-1252 has one byte per glyph, including accented letters. The
 	// old DBCS boundary test could move an accent into the wrong chunk.
 	memset(m_szStringArray, 0, sizeof(m_szStringArray));
-	m_nLineNumber = nLen > 42 ? 2 : 1;
+	m_nLineNumber = (std::max)(1, (nLen + 41) / 42);
 	for (int line = 0; line < m_nLineNumber; ++line)
 	{
 		const int offset = line * 42;
@@ -175,9 +176,9 @@ int TMFont2::Rasterize()
 		RenderDevice::m_nFontSize >= INT_MAX / m_nLineNumber - 1)
 		return failTexture();
 	const int maskRows = m_nLineNumber * (RenderDevice::m_nFontSize + 1);
+	const int maskHeight = (std::max)(RenderDevice::m_nFontTextureSizeY, maskRows);
 	if (!font_mask::ValidMaskDimensions(RenderDevice::m_nFontTextureSize,
-		RenderDevice::m_nFontTextureSize, maskRows) ||
-		maskRows > RenderDevice::m_nFontTextureSizeY)
+		RenderDevice::m_nFontTextureSize, maskRows))
 		return failTexture();
 
 	memset(m_szStringSize, 0, sizeof(m_szStringSize));
@@ -200,7 +201,7 @@ int TMFont2::Rasterize()
 	auto* bitmapBits = g_pDevice->m_pBitmapBits;
 	if (bitmapWidth > baseWidth)
 	{
-		bitmapHeight = RenderDevice::m_nFontTextureSizeY;
+		bitmapHeight = maskHeight;
 		if (!wideBitmap.Create(bitmapWidth, bitmapHeight, bitmapBits))
 			return failTexture();
 	}
@@ -269,9 +270,10 @@ int TMFont2::Rasterize()
 	if (!m_mask.Get())
 		m_mask.Store(renderer->CachedResources(), std::make_unique<texture_upload11::FontMask>());
 	if (FAILED(m_mask.Get()->Update(renderer->Context(), bitmapBits, bitmapWidth,
-		bitmapHeight, maskRows, RenderDevice::m_nFontTextureSizeY)))
+		bitmapHeight, maskRows, maskHeight)))
 		return failTexture();
 	m_nRasterWidth = bitmapWidth;
+	m_nRasterHeight = maskHeight;
 	return TRUE;
 }
 
@@ -317,7 +319,7 @@ int TMFont2::Render(int nPosX, int nPosY, int nRenderType)
 	const auto draw = [&](float sourceY, float width, float x, float y, DWORD color, float scale) {
 		const auto quad = screen_quads::Font(0.0f, sourceY, width, static_cast<float>(RenderDevice::m_nFontSize),
 			x, y, scale, scale, static_cast<float>(m_nRasterWidth),
-			static_cast<float>(RenderDevice::m_nFontTextureSizeY));
+			static_cast<float>(m_nRasterHeight));
 		renderer->DrawFontMask(m_mask.Get()->View(), quad, color);
 	};
 	if (m_bMultiLine != 1 && GetSingleLineWidth() <= 0.0f)

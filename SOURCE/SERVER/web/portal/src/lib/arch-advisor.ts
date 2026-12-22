@@ -1,5 +1,7 @@
 import type { components } from './api.generated';
+import { activePortalLocale } from './portal-locale';
 
+const { t } = activePortalLocale();
 type Advice = components['schemas']['PlayerArchAscension'];
 const gates = ['mortal', 'level', 'eternalStone', 'sefirot', 'freeSlot'] as const;
 
@@ -22,21 +24,21 @@ export class ArchAdvisor {
       new Set(advice.checks.map(check => check.id)).size !== gates.length ||
       advice.applicable !== advice.checks.find(check => check.id === 'mortal')?.met ||
       advice.requirementsMet !== advice.checks.every(check => check.met)) {
-      this.disclosure.hidden = false; this.status.textContent = 'Progression unavailable. Refresh to try again.'; return;
+      this.disclosure.hidden = false; this.status.textContent = t("Progression unavailable. Refresh to try again."); return;
     }
     if (!advice.applicable) return;
     const labels = new Map<string, string>([
-      ['level', `Level ${advice.requiredLevel}`], ['eternalStone', 'Eternal Stone · Accessory 3'],
-      ['sefirot', 'Sefirot · Accessory 4'], ['freeSlot', 'Free character slot'],
+      ['level', t("Level {level}", { level: advice.requiredLevel })], ['eternalStone', t("Eternal Stone · Accessory 3")],
+      ['sefirot', t("Sefirot · Accessory 4")], ['freeSlot', t("Free character slot")],
     ]);
     const fragment = document.createDocumentFragment();
     for (const id of gates.slice(1)) {
       const term = document.createElement('dt'); term.textContent = labels.get(id)!;
-      const value = document.createElement('dd'); value.textContent = advice.checks.find(check => check.id === id)!.met ? 'Met' : 'Missing';
+      const value = document.createElement('dd'); value.textContent = advice.checks.find(check => check.id === id)!.met ? t("Met") : t("Missing");
       fragment.append(term, value);
     }
     this.checks.replaceChildren(fragment);
-    this.status.textContent = advice.requirementsMet ? 'Saved requirements met. Ascend at the king in-game.' : 'Missing requirements.';
+    this.status.textContent = advice.requirementsMet ? t("Saved requirements met. Ascend at the king in-game.") : t("Missing requirements.");
     this.disclosure.hidden = false;
   }
 }

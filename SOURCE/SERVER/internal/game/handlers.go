@@ -645,7 +645,7 @@ func (w *World) publishCharacterEntry(p *Player, slot int) {
 		if isLoadtestAccountName(p.Account.Name, w.loadtestAccountPrefix) {
 			entryX, entryY = w.loadtestSpawnForAccount(p.Account.Name, p)
 		}
-		landingOK = !w.positionOccupiedExcept(entryX, entryY, nil, p) && w.guildCityAreaAllowed(ch, entryX, entryY)
+		landingOK = w.publicPlayerLandingAllowed(p, entryX, entryY)
 	}
 	if !landingOK {
 		p.CharSlot, p.Char = -1, nil
@@ -1572,7 +1572,7 @@ func zeroResaleMerchantPrice(itemID int, price uint64) uint64 {
 }
 
 // onSellItem: 0x37A. Ordinary sales require the open shop context. The native
-// Hell Store panel opens locally, so its target is validated independently.
+// Public Hell Store panel opens locally, so its target is validated independently.
 func (w *World) onSellItem(s *net.Session, pkt []byte, expected ...saleExpectation) {
 	p := w.players[s]
 	if p == nil || p.Char == nil || p.Account == nil || !p.InWorld || w.shuttingDown ||
@@ -1599,10 +1599,11 @@ func (w *World) onSellItem(s *net.Session, pkt []byte, expected ...saleExpectati
 			}
 			return
 		}
-		hellStore := w.isHellStoreNPC(m)
-		if hellStore && !w.hellStoreAvailable(p, m) {
+		if mobHasTemplate(m, w.npcRoles.HellGateProtector) {
+			s.Send(wire.MessagePanel(w.msgFor(p, "_WG_Dionys_Does_Not_Buy_Items")))
 			return
 		}
+		hellStore := mobHasTemplate(m, w.npcRoles.HellGateShop)
 		if !hellStore && p.ShopNPC == 0 {
 			log.Printf("[#%d] sale without an open shop", s.ID)
 			return
@@ -1654,7 +1655,7 @@ func (w *World) onSellItem(s *net.Session, pkt []byte, expected ...saleExpectati
 	if m != nil {
 		city, taxRate, taxed = w.cityShopTax(m)
 	}
-	basePrice, netPrice, treasury, valid := w.inventorySaleQuote(p.Char, *src, w.salePolicyForMerchant(m), taxRate, taxed)
+	basePrice, netPrice, treasury, valid := w.inventorySaleQuote(p.Char, *src, taxRate, taxed)
 	if !valid {
 		s.Send(wire.SendItem(p.ID, myType, myPos, *src))
 		return
@@ -2017,6 +2018,12 @@ func (w *World) recallPlayer(p *Player, reason string) bool {
 	if w.criticalWrites != nil {
 		return w.queueCriticalRecall(p, reason)
 	}
+	dead := playerCurHP(p.Char) == 0
+	city, spawnX, spawnY := w.playerRecallSpawn(p.Char, dead)
+	x, y := w.findFreePlayerPosition(spawnX, spawnY, 3, p)
+	if !w.newbieZoneDestinationAllowed(p, x, y) {
+		return false
+	}
 	w.leavePlayerChallenge(p, false)
 	// Restart or recall also exits the instance. Without detaching the member,
 	// later cleanup could teleport them to the old room or block re-entry.
@@ -2026,7 +2033,6 @@ func (w *World) recallPlayer(p *Player, reason string) bool {
 	// socket logout, it must not leave a UID pending that would reattach the
 	// character to the old room on the next login.
 	w.detachPlayerFromItemInstancesMode(p.ID, now, false)
-	dead := playerCurHP(p.Char) == 0
 	if dead {
 		for _, observer := range w.nearbyWorldPlayers(p.X, p.Y, viewHalfX) {
 			if observer == p || observer.Session == nil || !observer.hasVisible(p.ID) {
@@ -2042,8 +2048,7 @@ func (w *World) recallPlayer(p *Player, reason string) bool {
 		setPlayerCurHP(p.Char, hp)
 		p.DeadAt = time.Time{}
 	}
-	city, spawnX, spawnY := w.playerRecallSpawn(p.Char, dead)
-	p.X, p.Y = w.findFreePlayerPosition(spawnX, spawnY, 3, p)
+	p.X, p.Y = x, y
 	p.Char.X, p.Char.Y = p.X, p.Y
 	clearPublishedPlayerMove(p)
 	// Persist the safe position. A disk failure does not abort recall because

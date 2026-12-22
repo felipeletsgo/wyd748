@@ -64,6 +64,19 @@ int RunResourceBarProjectionTests(int& checks)
             check(reopened.visible && !reopened.expanded, "closed map reopens compact");
         }
     }
+    for (const auto& map : { std::pair<float, float>{137.0f, 0.6f}, {160.0f, 0.6f}, {400.0f, 1.5f} }) {
+        const float size = map.first * 1.25f;
+        const float span = static_cast<float>(mini_map_layout::CropTexels(512, map.second));
+        const auto center = mini_map_layout::ProjectMarker(0, 0, size, span, 4);
+        check(center.inside && center.x == size / 2 - 2 && center.y == center.x,
+            "marker uses the rendered panel center at nondefault UI scale");
+        const auto nearby = mini_map_layout::ProjectMarker(4, 3, size, span, 4);
+        check(nearby.inside && nearby.x > center.x && nearby.x < center.x + 2.0f &&
+            nearby.y < center.y - 10.0f && nearby.y > center.y - 14.0f,
+            "marker shares the rotated crop scale in both map sizes");
+        check(!mini_map_layout::ProjectMarker(80, 80, size, span, 4).inside,
+            "marker outside the crop is hidden");
+    }
     Bar stale;
     stale.SetCurrentProgress(150);
     // Fixture behavior only: it shows why Project sets the maximum before the current value.

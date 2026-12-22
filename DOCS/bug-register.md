@@ -251,7 +251,7 @@ acceptance. See [economy admission and settlement](server/critical-persistence-p
 | ECON-01, GAME-86 | Block unsafe seals and extraction. Check pending claims for the source UID. | RemA4 tested asset and claim predicates in one world. L7 blocked transfer and extraction of legacy assets and duplicate seal extraction. EN and PT notices passed. |
 | ECON-03, ECON-04 | Preserve mount state and higher grades. Keep eligible slot zero. | RemA1Mixed and RemA5MixedPostgres covered mixed grades and weapon identity. TestL6FinalEligibleTrainingReward passed commit, duplicate, rejection and uncertainty. L7 protected 100 mount-family rows and 99 additional timed mounts from training refinement. Incubation passed commit, rejection and uncertainty. |
 | GAME-24, GAME-25, GAME-26 | Distinguish equal source names, filter event loot by origin and break sorting ties by source. | TestL6EventDropCatalogOrigins counted 65 exclusions and 367 eligible templates per channel. TestL6DropSourceTies passed. See the [serialized page evidence](#drop-catalog-pages-across-rebuilds). Check client widths and guild play. |
-| GAME-33 | Validate all 27 skill master positions before save and activation. | TestL6MasterGridBeforeActivation checked 108 invalid positions and the 5027 rotation in both channels. Portal checks passed. Verify the live editor and client display. |
+| GAME-33 | Validate all 27 skill master positions before save and activation. | TestL6MasterGridBeforeActivation checked 108 invalid positions and the 5027 rotation in both channels. Portal checks passed. See the [master grid acceptance](#master-grid-acceptance). |
 | GAME-93 | Check field eligibility for all three trainers. | TestL6TrainingFieldAdmission covered both sides of the level boundary, evolution and the exterior exchange. EN and PT limits match. |
 | ECON-37 | Check stack eligibility and quantity before splitting. | RemA1Stack rejected a mount and duplicate amounts. |
 | ECON-10 | Apply the confirmed Cythera tier with the item reward. | RemA1Milestone checked the pending and committed states. TestL6CytheraSecondItemAndRollback covered replacement, rejection and quarantine under race. |
@@ -403,7 +403,7 @@ Keep the changes local. The [persistence contract](server/critical-persistence-p
 | ECON-05, ECON-06, GAME-27 | Order deferred decisions by trade identity and check both deadlines | Three Trade tests passed. Check other invitation consumers and replay cost. |
 | ECON-07, ECON-23, GAME-15, PERF-03 | Settle closing honor, check capacity, notify busy buyers and limit sale notices to subscribers | Four Shop tests passed. Verify failed close admission and retry. |
 | ECON-16, GAME-08, ECON-17, GAME-16, GAME-09, PERF-17 | Check live pickup rights, expiry and placement | Two Ground tests passed. ECON-16 uses the owner index. TestL6ProtectedPickupAfterPartyChange passed six race cases. See [restored Water pickup](#restored-water-pickup). Check full cells separately. |
-| ECON-36 | Apply the zero resale rule to 131 pack products. The first 82 excluded catalog defaults. | PostgreSQL credited 2259 for nine units and 1004 plus 1255 for split sales. Win32 checked 3930 pack cases. Confirm the dialog in game. |
+| ECON-36 | Apply the zero resale rule to 131 pack products. The first 82 excluded catalog defaults. | PostgreSQL credited 2259 for nine units and 1004 plus 1255 for split sales. Win32 checked 3930 pack cases. See the [visual follow-up](#merchant-resale-dialog). |
 | ECON-34, GAME-14, ECON-19, ECON-26 | Initially open | See the follow-up below. |
 
 **AUTOMATED TESTED** covers 18 new top-level `TestRemL3` cases with the race detector across local builds.
@@ -424,8 +424,114 @@ The [current contract](server/critical-persistence-plan.md#batch-3-local-contrac
 | ECON-05, GAME-14, GAME-27 | Stale confirmations, invitation replay and reward admission passed. | Check the complete worker and client flows. |
 | ECON-34, ECON-19, ECON-26 | Seller slot, Soul quote and merchant price bands passed. | Win32 compiled. Client acceptance remains pending. |
 
+2026-12-21, ECON-26. **STATICALLY VERIFIED.** Both Hell Gate merchants are outside the four city tax rectangles.
+The public generator list has no `Hell_Store` entry. A local run at its documented position showed no merchant there.
+The Win32 sale quote and settlement with the instance protector remain pending.
+
+2026-12-21, ECON-26. **CLIENT-TESTED partial.** The installed DX11 client opened the instance protector's store.
+The disposable instance started in protection with the configured Dionys. It omitted the combat waves.
+The Gladius tooltip showed 7,875 gold, which matched half of the 15,750 quarter price.
+Clicking the sale area with the Gladius on the cursor opened no confirmation and sent no sale request.
+PostgreSQL retained the Gladius and 123,456 gold. The client binds grid 6208 but leaves it in the default mode.
+The sale branch requires a shop grid. Sale confirmation and settlement remain open.
+See `build/temporary/client-build/visual-authenticated-48207/party-0wlb7buo/`.
+
+2026-12-21, ECON-26. **MODERNIZACAO_COMPATIVEL.** Set sale grid 6208 to use the existing merchant interaction.
+The sale acceptance below predates the owner's [crafting rule](protocol/hell-gate-store.md#sales-and-crafting-policy).
+**AUTOMATED TESTED.** The Win32 Release target built, and ArchitectureTests passed 3,223,499 checks.
+**CLIENT-TESTED.** The installed PT client opened the 7,875 gold confirmation beside the live instance protector.
+Cancel kept the Gladius and 123,456 gold. Confirm removed one item and showed 131,331 gold.
+PostgreSQL matched each state. The client received the slot update before the gold update.
+See `party-vz4pkl3x/dionys-sale-acceptance.json`.
+
+2026-12-21, ECON-26. **MODERNIZACAO_COMPATIVEL.** Dionys crafts from the selected category for gold.
+**AUTOMATED TESTED.** Both sale packet formats leave Carry and gold unchanged. The public merchant retains quarter pricing.
+The focused Go and race checks passed. Win32 Release built, and ArchitectureTests passed 3,223,498 checks.
+**CLIENT-TESTED.** In the installed PT DX11 client, the item tooltip showed no sale quote.
+Attempted sale opened no confirmation. PostgreSQL retained Gladius 867 and 10,123,456 gold.
+The amulet option delivered item 551, kept the Gladius, and left 5,123,456 gold.
+The final client showed `Criar` centered on the button and opened crafting confirmation.
+Evidence is in `build/temporary/client-build/visual-authenticated-48207/`, runs `party-11yzgx4p` and `party-54ycnl3w`.
+
 The earlier 18 cases were not repeated. Keep failed fixture runs separate from passing cases.
-No deployment, installation or activation occurred.
+
+2026-12-20, ECON-19. **CLIENT-TESTED** in local authenticated Windows DX11 at 1024 × 768 with PT and EN clients.
+Both clients displayed channel 1 citizenship for 400,000 gold, permanent Soul for one class stone and one-hour Soul for one Lac scrap.
+Cancellation preserved the gold or item in each flow. PostgreSQL confirmed the citizenship charge, two class stones consumed and both hero capes.
+Temporary Soul used a loopback server with the world clock set to Monday at 21:15. Both inventories lost one Lac scrap and both clients showed the effect.
+PostgreSQL recorded the effect's expiry near 22:16. The PT test channel supplied its own messages to both clients.
+Captures and database receipts are under `build/temporary/client-build/visual-authenticated-48207/` in `party-t6trrc33/` and `party-vl9v1v6y/`.
+
+#### Peer seal preview
+
+2026-12-20, ECON-34. **AUTOMATED TESTED** on an NVIDIA RTX 3050 Laptop GPU at 1024 × 768.
+The offline Win32 client rendered 20 frames in EN and PT from the normal Go trade handler output.
+Both slots showed the seller's correct class, level and strength when hovered. The same check passed after swapping slots.
+The old tooltip stayed visible with a stationary pointer after a swap, a replacement with an ordinary item and cancellation.
+The offer and its preview data updated in all six failures. The visible tooltip kept the previous contents.
+The quest progress line also extends past the tooltip background. The tooltip defects remain open.
+Evidence: local `build/temporary/client-build/visual-seal-48207/results.json` and its 20 captures.
+
+2026-12-20, ECON-34. **CLIENT-TESTED** on two authenticated local clients.
+The PT buyer saw the seller's Foema seal at level 191 and strength 1252. The quest line extended beyond the tooltip.
+The old tooltip stayed after the seller removed the seal. Mouse motion cleared it. Closing the trade also left it visible.
+
+Follow-up, **MODERNIZACAO_COMPATIVEL**. Size the seal tooltip to the rendered rows and keep it inside the viewport.
+Clear the active preview when the offer changes or the trade closes.
+**AUTOMATED TESTED** on the physical DX11 adapter in PT and EN at 1024 × 768.
+Both quest lines fit. All six stationary captures hid the preview after offer replacement, withdrawal or cancellation.
+Evidence: local `build/temporary/client-build/visual-seal-layout-candidate/results.json`.
+
+**CLIENT-TESTED** with a PT buyer and EN seller on the isolated Windows server.
+The buyer saw the seller's level 191 Foema seal with 1252 strength and the full quest line.
+Removing the offered seal and closing the trade each hid the preview with the buyer's pointer stationary.
+Evidence: local `build/temporary/client-build/visual-authenticated-48207/commerce-seal-candidate-18300/`.
+
+**CLIENT-TESTED** with an EN buyer and PT seller on the isolated Windows server.
+The full quest line fit for both Foema seals. The strength values were 1252 and 1251.
+Withdrawal, replacement, and closure cleared the preview while the buyer's pointer stayed still.
+Hovering again displayed the current seal's data.
+Evidence: local `build/temporary/client-build/visual-authenticated-48207/commerce-seal-en-candidate-17668/`.
+
+#### Seal extraction editor
+
+2026-12-20, ECON-35. **AUTOMATED TESTED** on an NVIDIA RTX 3050 Laptop GPU at 1024 × 768.
+All 16 stages passed in EN and PT. The normal Carry refresh closed the active name editor and invalidated its selection.
+The previous confirmation kept both seals. A new selection reopened the editor and used the server response for the new slot contents.
+Closing the new editor cleared the selection.
+Evidence: local `build/temporary/client-build/visual-extraction-48207/results.json` and its 16 captures.
+
+AUTOMATED TESTED. A second physical DX11 run exercised extraction confirmation in both locale profiles.
+The client emitted its normal selection and confirmation. Both seals stayed visible while the test backend held acknowledgement.
+After acknowledgement the server consumed only the chosen seal. The character selector rendered the original and restored characters.
+This fixture used the Go world dispatcher and a test persistence backend. The EN world supplied both success notices.
+Evidence: local `build/temporary/client-build/visual-extraction-settlement-48207/results.json`.
+
+2026-12-20, ECON-35. **CLIENT-TESTED** on authenticated local Windows DX11 clients in EN and PT.
+Both profiles confirmed extraction. The selection screen showed each restored Foema at level 191 with the selected seal's strength.
+The original characters reentered the world. The account with two seals kept the unselected seal.
+
+#### Merchant resale dialog
+
+2026-12-20, ECON-36. **AUTOMATED TESTED** on an NVIDIA RTX 3050 Laptop GPU at 1024 × 768 and 800 × 600.
+The offline native client used the server merchant creation and pricing messages, then opened the normal sale confirmation.
+All 16 pack dialogs quoted zero. Both potion controls quoted 37 gold. All 18 cancellations preserved the items.
+At 800 × 600 in PT, item 2399 draws the final zero outside the dialog. Its 222-pixel line exceeds the 210-pixel content width.
+2026-12-20, ECON-36. **CLIENT-TESTED** with the installed PT client at 1024 × 768.
+Aki quoted zero for item 2399. The item disappeared after confirmation. PostgreSQL retained 100,000,000 gold and no instance of item 2399.
+The price touched the right border in that build.
+
+Follow-up, **MODERNIZACAO_COMPATIVEL**. Show the item name, quoted price and confirmation on three rows.
+Merchant and Bargain confirmations share the layout and keep the existing quoted sale.
+**AUTOMATED TESTED** on the physical NVIDIA DX11 adapter at 800 × 600 in PT and EN.
+Both item 2399 dialogs show the full name, the zero price and the question inside the frame.
+The widest row is 162 of 210 pixels in PT and 136 of 210 pixels in EN. Both cancellations preserved the item.
+Evidence: local `build/temporary/client-build/visual-sale-layout-candidate/`.
+
+**CLIENT-TESTED** at 800 × 600 in PT against the isolated Windows server.
+Aki offered zero for item 2399. Confirming removed the item and kept 100,000,000 gold in PostgreSQL.
+The fixture placed Aki near the character entry point. The shop used its normal sale contract.
+Evidence: local `build/temporary/client-build/visual-authenticated-48207/commerce-candidate-7148/sale-results.json`.
 
 ## Persistence review December 2026
 
@@ -438,8 +544,8 @@ See the [persistence contract](server/critical-persistence-plan.md#batch-2-persi
 | ECON-15, ECON-22, PERF-40 | Normalize Arch origins, bind skip marks to owner and lease, batch the item ledger. | Origins, MarkLease and LedgerRotation passed. L8 verified SQL and independent counter reads after a lease switch and character transfer. Missing rows, retained peers, 19 skips and the forced write passed. Check historical links and ledger rollback. |
 | ECON-38, ECON-05 | Limit quarantine cleanup to the reciprocal trade ID. | TestL6TradeOutsideOwner passed five race cases across two runs. Both closure orders prevented transfer. The outside partner received one close and released ownership after save. L8 added 16 withdrawal cases and four PostgreSQL cases. Both receipt orders preserved the independent save and fenced only the uncertain account. |
 | ECON-38, ECON-24, ECON-25, GAME-59, GAME-92 | Close reciprocal trades, separate Donate polling and release retained resources. | L8 verified unsent trade, combat, treasury, pickup and party rewards. A failed autosave retained only unresolved owners. The initial pickup fixture expired before admission. A new simultaneous expiry case passed. |
-| PERF-01 | Prepare premium details only for type 4. Clear stale details on close and merchant change. | L9 compared 1,000 synthetic lists per path. Ordinary detail allocations fell from 350,000 to zero. Premium counts matched. Check live EN/PT fallback and timings. |
-| PERF-10 | Consume disabled field meshes without creating nodes. | L9 found 764 disabled records in 119 local files. Mixed offset and truncation cases passed. Runtime frame costs and sibling updates remain open. |
+| PERF-01 | Prepare premium details only for type 4. Clear stale details on close and merchant change. | L9 compared 1,000 synthetic lists per path. Ordinary detail allocations fell from 350,000 to zero. Premium counts matched. EN/PT [opening and fallback](protocol/premium-shop.md#lifecycle) passed on 2026-12-20. |
+| PERF-10 | Consume disabled field meshes without creating nodes. | L9 found 764 disabled records in 119 local files. Mixed offset and truncation cases passed. See the [December 21 client result](#disabled-field-meshes). |
 | PERF-46, PERF-47 | Separate startup, align CPU and frame windows, and subtract the pacing budget before counting stalls. | L9 Win32 trace recorded two 15-frame windows with equal CPU and render averages. Focus changes and uncapped thresholds passed. |
 | PERF-30, PERF-31, PERF-32, PERF-39 | Bound status reads and writer admission. Advance one autosave bucket per delivered tick after startup. | ScanCancel and WriterGate passed. Measure jitter, contention and independent progress. |
 | ECON-11, GAME-75, GAME-80, GAME-60, PERF-33 | Limit party, room and globals reservations. Defer Rune Track leadership changes. | LeaderChain passed. L9 checked two mandatory promotions across ticket and donation acknowledgements in PostgreSQL. Nine race cases covered rejected and unknown writes, voluntary transfer and delayed floor rewards. L8 verified Rune Track registration with unrelated, same-room and global holds. OX paid once after delayed completion and skipped an occupied exit. Nightmare committed the reward and boss defeat together in PostgreSQL. Restore kept the deadline. Independent expiry, rejection and quarantine passed. L8 wager tests preserved damage and attack timing across commit, rejection, lost receipt and stale versions on channels 1 and 2. |
@@ -2324,7 +2430,7 @@ still protects concurrent changes.
 
 **STATICALLY VERIFIED.** The ordinary connection sequence aligns on the
 7.48.118 source pair. The last documented activation is 7.48.117. See
-[current state](current-state.md#source-and-candidate).
+[current state](current-state.md#source-and-release-contracts).
 
 | Stage | Current source verdict |
 | --- | --- |
@@ -5181,6 +5287,30 @@ link to the migration remain unverified.
 - **CLIENT-TESTED.** Pending. Walk across the boundary at levels 34, 35, and 36.
   Verify the corrected position and the notice for blocked entry.
 
+**Arch entry follow-up, 2026-12-20 (MODERNIZACAO_COMPATIVEL).**
+
+- **Owner report.** An Arch appeared inside the Training Camp. The report
+  does not identify the character slot or coordinates.
+- **STATICALLY VERIFIED.** Use the training-field admission rule for each
+  public landing candidate. Reject a restricted fallback before character
+  entry or synchronous revival. Preserve the private instance entry path.
+- **AUTOMATED TESTED.** On the shipped map, create an Arch, select its slot and
+  confirm the entry packet uses the server's Armia coordinates. A controlled
+  terrain fixture reproduced entry onto a restricted tile. Entry now finds a
+  legal neighbor or rejects the request. A blocked restart keeps the corpse.
+  The reported production landing was not reproduced.
+- **CLIENT-TESTED (isolated loopback).** Two level-one characters had saved
+  positions inside the camp. With the candidate server and Windows DX11
+  clients, the Arch entered Armia at `(2094,2102)`. The mortal entered the
+  camp at `(2112,2042)`. Each minimap matched the server log.
+  Evidence is under `build/temporary/client-build/visual-authenticated-48207/arch-entry-3964/`.
+- **CLIENT-TESTED (creation and first entry).** A level 371 Mortal created an
+  Arch through King Harabard in the disposable world. The Mortal stayed in
+  slot one. The new level one Arch entered Armia at `(2086, 2104)`.
+  The minimap matched the server. The map marks this tile with `0x01` and
+  marks the training camp with `0x80` set. The fixture placed the King nearby.
+  Evidence: `build/temporary/client-build/visual-authenticated-48207/party-4va0u203/`.
+
 ### BUG-043 — Player-shop insufficient-gold notice
 
 - **Owner report, 2026-12-01.** Confirming a purchase without enough gold gives
@@ -5254,7 +5384,9 @@ link to the migration remain unverified.
 - GAME-01 (MODERNIZACAO_COMPATIVEL, 2026-12-15) removes the spend prompt and confirmation dispatch.
   The client sends the ordinary neutral NPC request. No exchange is available.
   Two visits per language passed under the Go race detector with no account changes or saves.
-  Release x86 built locally. Live NPC interaction remains pending. Earlier prompt evidence follows.
+  Release x86 built locally. **CLIENT-TESTED** with authenticated PT and EN DX11 interfaces on the PT channel.
+  The server logged two neutral requests. Both clients showed the unavailable notice without the former spend prompt.
+  See `build/temporary/client-build/visual-authenticated-48207/party-xgn3261a/`.
 
 - **STATICALLY VERIFIED** (2026-12-01). The user capture shows the Kill Point
   confirmation. Entry 348 in the active EN/PT `UI/strdef.bin` and the historical
@@ -6020,8 +6152,8 @@ Logs are in `build/temporary/client-build/audit-b06/`.
   and passed afterward. It covered a reciprocal trade, repeated clicks,
   prior contexts, range, runtime, and the public fallback. Server build and
   `go vet ./internal/game` passed.
-- **CLIENT-TESTED pending.** Click Freyja in Rune Track +6 preparation and
-  check for a single amount prompt. The fix requires a server update.
+- **CLIENT-TESTED locally, 2026-12-21.** Clicking Freyja in the private +6 room opened one donation prompt without a generic notice.
+  See `build/temporary/client-build/visual-authenticated-48207/party-44y55j5t/PT-rune-freyja-dialog.jpg`.
 
 Logs are in `build/temporary/client-build/audit-b07/`.
 
@@ -6563,8 +6695,9 @@ Logs are in `build/temporary/client-build/helper-mounted88-2026-12-02/`.
 - Dionys and the public head-51 store accept the existing 0x37A sale request
   without an ordinary shop session. Full-width slot validation, authoritative
   interaction/lifecycle checks and existing critical persistence remain in
-  force. Only Dionys applies the historical quarter-price adjustment. See the
-  [store contract](protocol/hell-gate-store.md) for thresholds and economic limits.
+  force. Only Dionys applies the historical quarter-price adjustment. The
+  current [crafting rule](protocol/hell-gate-store.md#sales-and-crafting-policy)
+  supersedes the Dionys sale behavior.
 - Preserved choices and gaps: event schedule/duration, calibrated boss/protector
   HP/defense, shop prices and completion reward are unchanged. Other boss stats
   are not imported. Exact historical generator-call/replacement cadence remains
@@ -12202,6 +12335,77 @@ visible at depth 82, where the previous outdoor fog hid it.
   with eight captures at different camera angles. The new draw distance
   still needs a game check at the same position in clear weather and rain.
 
+### December 20 client visual follow-up
+
+- **GAME-19. MODERNIZACAO_COMPATIVEL.** The 1:1 invitation used two fixed lines. The first line extended past the right edge.
+  The client now wraps both localized message rows to the dialog width and keeps the match mode together.
+  **AUTOMATED TESTED.** `FieldPromptTests` covered four scales, all mode labels and wide names. Locale validation preserved both placeholders and the message table checksums.
+  **CLIENT-TESTED.** At 1024 × 768, the EN invitation for PartyLead and the PT invitation with a 13-letter wide name fit the panel.
+  Cancel closed the EN prompt. Confirm opened the arena in both clients. See `build/temporary/client-build/visual-authenticated-48207/party-02e1qsbi/`.
+  The verified Release binary was installed in the local client directory. See `build/temporary/client-build/challenge-prompt-qa/local-installation.json`.
+- **Field vegetation. STATICALLY VERIFIED.** The 7.48.207 captures show the
+  Armia flowerbeds disappearing near `(2114, 2133)`. `Field1616.dat` places leaf
+  types 312, 315, and 316 beside the wall. Their separate draw path still used
+  camera sector keys. [Field visibility contract](client/port-748.md#field-vegetation-visibility-2026-12-20)
+- **Field vegetation. AUTOMATED TESTED.** The WARP regression failed before
+  the fix. It passed with a mismatched sector key, an outside-view position,
+  return to view, and distance rejection.
+- **Magic Weapon. STATICALLY VERIFIED.** Dano(+) placed both particle layers
+  along one side of bows. Both now use the drawn mesh center.
+  [Buff placement contract](client/effects-compatibility-matrix.md#magic-weapon-bow-placement)
+- **Magic Weapon. AUTOMATED TESTED.** Both placement contracts passed. All 28
+  bow asset variants produced symmetric samples within their mesh bounds.
+- **CLIENT-TESTED (local fixture).** The Win32 DX11 candidate opened to server
+  selection. A separate fixture used the shipped Armia map and a test character
+  on a GeForce RTX 3050 Laptop GPU. At `(2114, 2133)`, two camera angles drew
+  39 and 36 plants where the previous code drew 32 each. A controlled sector-key
+  mismatch drew 37 plants with the correction and zero with the previous code.
+- **Field vegetation. CLIENT-TESTED.** The same local candidate entered Armia
+  through an authenticated Windows session. At `(2114, 2133)`, three camera
+  presets showed the flowerbeds wherever they were in view. Both beds were
+  visible again when the camera returned to its wide preset. This run used
+  keyboard camera presets. The fixture above covers the controlled yaw sweep.
+  Captures are in `build/temporary/client-build/visual-authenticated-48207/party-ezcsr4iy/`.
+- **CLIENT-TESTED (local fixture).** The same DX11 renderer placed 168 sampled
+  Dano(+) particles on both sides of the Heaven's Bow center. The previous code
+  placed all 162 sampled particles on one side. Captures and measurements are in
+  `build/temporary/client-build/visual-48207/`.
+- **Magic Weapon. CLIENT-TESTED.** A Foema equipped Heaven's Bow (825) through
+  Carry and cast Dano(+) in an authenticated Armia session. The buff icon
+  appeared and the glow reached both sides of the grip across two low-camera
+  frames. The effect stayed attached after two changes of direction.
+  Captures are in `build/temporary/client-build/visual-authenticated-48207/party-jio_zu20/`.
+
+#### Instance HUD and reward notices
+
+**AUTOMATED TESTED.** The Windows DX11 fixture captured 26 physical GPU frames at 1024 × 768 in EN and PT.
+All 164 checks passed. The field scene used messages from the Go game handlers.
+
+- **GAME-87.** Rune Track showed 0 / 1 while active. After victory, the last notice expired and no progress notice arrived.
+- **GAME-113.** The Hell Gate counter showed 250, 251, 251 and 252. Reset cleared the timer and counter.
+- **GAME-102.** The entrant saw the public notice before room acknowledgement. After acknowledgement, only the public control saw the next notice.
+- **GAME-88.** Three receipt cases per language matched the items shown in Carry. They covered both stored, one stored and both on the floor.
+
+The fixture displayed the HUD and Carry in one local field.
+Authenticated room transitions and the actual boss encounter remain pending. See [ground reward pickup](#ground-reward-pickup).
+Results and captures are under `build/temporary/client-build/visual-instance-hud-48207/`.
+
+#### Ground reward pickup
+
+**GAME-88 and CLI-27. AUTOMATED TESTED.** A Windows DX11 fixture captured eight stages per language on the physical adapter.
+The full inventory showed its EN or PT notice and left both rewards on the ground without sending a pickup.
+After the fixture freed two slots, two right clicks per language each produced one normal pickup request.
+The rune and ticket stayed on the ground until acknowledgement. Each confirmation removed its floor object and filled one slot.
+The fixture used the Go command handler and the in-memory persistence backend.
+Results and captures are under `build/temporary/client-build/visual-ground-reward-48207/`.
+See the [authenticated Rune Track follow-up](#december-21-authenticated-rune-track-follow-up).
+
+**CLI-27 follow-up. AUTOMATED TESTED.** Eighteen physical DX11 captures covered both mouse buttons with Gold Fairy and all 63 Carry slots filled.
+In EN and PT, each button merged five powder units into the existing 250 after acknowledgement.
+Two ten-unit attempts kept 250 in Carry and ten on the ground. The client displayed the localized capacity notice.
+The fixture used actual mouse handlers and a test persistence backend. Authenticated acceptance remains pending.
+Results and captures are under `build/temporary/client-build/visual-pickup-merge-48207/`.
+
 ### Followers after the Gravedigger teleport, 2026-12-09
 
 - **Confirmed and corrected locally.** The quest moves the player from the
@@ -13457,6 +13661,10 @@ GAME-47, GAME-73 and GAME-76 through GAME-79 (MODERNIZACAO_COMPATIVEL) reserve r
 GAME-87 suppresses completed and inactive progress counters. ECON-12 applies whole-million units in both donation checks.
 On 2026-12-15 four race tests passed. Nine occupants used nine cells, Amon avoided a held anchor,
 solo entry failed and the donation charged exactly three million without movement loss.
+
+2026-12-21. **ECON-12. CLIENT-TESTED locally.** Freyja displayed whole-million units and refused 1,500,000 gold.
+The client accepted an entry of 51,000,000 gold. PostgreSQL recorded a debit of 50,000,000 for the leader and none for the member.
+See `build/temporary/client-build/visual-authenticated-48207/party-44y55j5t/` and `party-kwubqmbo/` in the same directory.
 The tests loaded production instance selections. Release x86 built locally.
 Concurrent rollback, quarantine, intruder rotation and client acceptance remain pending.
 
@@ -13498,9 +13706,10 @@ Live client acceptance remains pending.
 
 ## Compose feed root
 
-DEP-01 (MODERNIZACAO_COMPATIVEL) uses the publisher feed for both Caddy listeners.
+DEP-01 (MODERNIZACAO_COMPATIVEL) uses the publisher feed through the Caddy HTTPS listener.
 On 2026-12-15 the shell parsed. A local inventory fixture passed with its archive and failed without it.
-Disposable host HTTP and HTTPS hash comparisons remain pending.
+The 2026-12-21 correction removed the HTTP patch requirement. The release verifier now checks
+the HTTPS feed and archive, while HTTP requests redirect to HTTPS.
 
 ## Batch 5B private phase activation
 
@@ -13551,6 +13760,12 @@ PERF-14, PERF-15, and PERF-24 (MODERNIZACAO_COMPATIVEL) skip persistence for
 valid net-zero trades, unchanged Cargo slots, and structurally empty clears.
 Focused checks covered trade confirmation, insufficient gold, the 20-byte Cargo
 response, both clear aliases, active trade closure, and durable residual-field changes.
+
+**PERF-15. 2026-12-20. CLIENT-TESTED on isolated Windows DX11.** The PT client deposited
+one Warp Scroll, picked it up, and selected its original Cargo slot. The item remained in that slot.
+Selecting a different slot moved the item once. Returning it to Carry cleared the cursor.
+Clicking two empty Cargo slots left both grids unchanged.
+Evidence is under `build/temporary/client-build/visual-authenticated-48207/party-amav9nkp/`.
 PostgreSQL and native client acceptance remain pending.
 
 ## Notification encoding and spatial lookups
@@ -13579,29 +13794,172 @@ See [backup retention and monitoring](server/public-launch.md#backup-retention-a
 
 CLI-19 through CLI-23 and CLI-61 (MODERNIZACAO_COMPATIVEL) bind trade controls to the peer and numeric offer.
 The Win32 policy fixture checked 2,058 gold decisions and the two-second boundary across clock wrap.
-The Release x86 build passed. Live panels, stale funds, slot actions and paired approvals remain pending.
+The Release x86 build passed. See [paired trade controls](#paired-trade-controls) for local DX11 acceptance evidence.
 
 CLI-38, CLI-44 and CLI-45 (MODERNIZACAO_COMPATIVEL) update the [Nell page](protocol/premium-shop.md#lifecycle).
-Three Node cases checked EN and PT navigation, Escape and pending focus. WebView2 scaling remains pending.
+Three Node cases checked EN and PT navigation, Escape and pending focus.
+On 2026-12-20, the EN host recovered after minimize and restore at 1024 × 768.
+Search and Close worked through Windows accessibility controls. See the [native follow-up](#december-21-nell-keyboard-and-scale).
 
 CLI-24 through CLI-26 use [shop control v1](wire-opcode-catalog.md#ghost-shop-control-v1).
 A Go race test verified independent visits, foreign requests, duplicate stops and clone ID reuse.
 Both held-purchase cases passed under the race detector. Each participant received one closure after settlement.
-The local Release x86 build passed. Client interaction and coordinated acceptance remain pending.
+
+### December 21 automatic shop acceptance
+
+CLI-24 and CLI-25. **MODERNIZACAO_COMPATIVEL.** Resolve the seller when the matching shop actor is live.
+The prior condition rejected the live actor's `-1` state. Keep the actor ID and title checks.
+Give the localized title and name captions separate columns with bounded text.
+
+**AUTOMATED TESTED.** The Release x86 build and all three WARP gates passed. The installed executable matched both QA copies.
+**CLIENT-TESTED.** The PT composition panel and EN buyer panel kept the captions separate at 1024 × 768.
+The buyer saw the seller and both prices, lost the panel after moving out of range, and reopened it on return.
+Reusing the same clone ID showed the new shop title and the current stock.
+
+**CLI-24 and CLI-25. CLIENT-TESTED.** A disposable server delayed the matching shop actor while the listing remained open.
+The buyer name field started empty, showed `PartyLead` on arrival, cleared on removal and showed `PartyLead` again on return.
+The title, both prices and the open panel stayed visible in all four captures.
+See `party-4df_wl7e/shop-label-capture-check.json` in the local visual QA output.
+
+**CLI-26. CLIENT-TESTED.** The PT owner confirmed the stop dialog and the EN buyer's panel closed.
+The buyer also lost the panel when the owner returned to character selection and when the seller process ended.
+The disposable server recorded the disconnect and removed the active shop.
+
+The disposable run evidence is under `build/temporary/client-build/visual-authenticated-48207/party-litdfsa1/`.
+See `party-uu5qog4_/` for the stop dialog and character selection captures.
+
+### December 21 Nell keyboard and scale
+
+- **CLI-38. CLIENT-TESTED.** At 800 × 600 and 125% Windows display scaling, both locales showed 2 billion Donate.
+  The wallet and card showed the full amount. The card's coin icon and purchase button stayed separate.
+- **CLI-44. CLIENT-TESTED.** In both full client locales, Escape cleared search and dismissed the confirmation.
+  Tab reached the next card. Escape then closed the shop. The C key opened the native character panel.
+- **CLI-45. MODERNIZACAO_COMPATIVEL.** The restored confirmation received no keyboard input on the original PT host.
+  The host now transfers focus after activation when its WebView is visible. Existing WebView focus stays in place.
+  **CLIENT-TESTED.** The corrected Release x86 client restored the open confirmation in both shop languages.
+  Without a click inside the shop, the first Escape dismissed the confirmation and the second returned to the game.
+  The C key opened the native character panel. Both disposable balances and item counts stayed unchanged.
+  The earlier automated page tests cover Escape during a pending submission.
+- **LOC-15. CLIENT-TESTED.** Swapping the two local preference files during play preserved the native and initial shop languages.
+  Both page language buttons worked. Reopening the PT shop restored PT after an EN page override.
+
+The evidence files are under `build/temporary/client-build/visual-authenticated-48207/`.
+See `party-hcaige4_/nell-keyboard.json`, `party-qxr_kclb/nell-restore-focus.json` and `party-exs_y83a/nell-language-ui.json`.
+
+### Paired trade controls
+
+**GAME-14 and CLI-19. AUTOMATED TESTED.** Two disposable Windows DX11 clients produced 44 captures at 1024 × 768.
+All 102 lifecycle checks passed in EN and PT.
+The receiver saw the invitation, declined it, and accepted a new one. Both clients closed the active trade after one close action.
+A trade request while busy kept the current peer. Expiry dismissed the pending prompt, and the next trade showed the new peer.
+The third peer and expiry clock came from the Go fixture.
+
+**Visual finding.** The active player trade window shows “Merchant by” in EN and “Loja de” in PT.
+The title appears above the two correct participant labels. It remains visible after switching peers.
+The title and authenticated acceptance remain pending.
+Results and captures are under `build/temporary/client-build/visual-trade-lifecycle-48207/`.
+
+**CLI-20, CLI-21, CLI-22, CLI-23 and CLI-61. AUTOMATED TESTED.** Two disposable Windows DX11 clients captured 68 frames in EN and PT.
+The two views agreed on the quantities in 15 slots, withdrawal and replacement of the final slot, and gold changes.
+The editor showed the existing offer and kept focus after rejecting 300 gold against a refreshed balance of 100.
+The accepted offer changed from 75 to zero. A peer's new offer cleared prior approvals. The early click showed the two-second notice.
+Both clients kept their inventory and gold until acknowledgement. Then 15 stacks and 50 gold moved once.
+The test used normal grid events, direct button events, Go world handlers, and an isolated persistence backend.
+
+**Visual findings.** All 32 mismatches across 634 checks came from an empty own-gold label before the first gold edit.
+At zero, the peer's corresponding label read 0. After the first edit, the player's own label displayed the correct amount.
+The logical marks changed after approval, but the captured indicators did not visibly change with the pointer stationary.
+Eight indicator regions changed by at most six intensity levels in the captured frames.
+Validate the corrected indicators with pointer interaction and the installed client in an authenticated session.
+Results, captures and pixel measurements are under `build/temporary/client-build/visual-trade-offer-48207/`.
+
+**2026-12-20. CLIENT-TESTED (isolated loopback).** Two installed Windows DX11 clients authenticated and opened a trade through the game UI.
+The initial own-gold label was blank in EN and PT. The title still showed “Merchant by” and “Loja de.”
+The approver saw the red mark immediately. The peer saw it only after moving the mouse, including motion away from the indicator.
+With the peer's pointer stationary, withdrawing the offered item removed the item but left the old approval mark.
+Moving the mouse cleared that mark. The nine captured indicator regions confirmed the sequence.
+This narrows the previous fixture result to updates on the receiving view during real clicks.
+Evidence is under `build/temporary/client-build/visual-authenticated-48207/party-phllmdsw/`.
+
+**CLI-19 and CLI-20 candidate. AUTOMATED TESTED.** The trade opens with
+localized “Trade” and “Troca” titles. Both offer labels read zero with an
+empty offer and a 100,000,000-gold wallet. The local Windows DX11 fixture
+confirmed both titles and labels.
+Captures are under `build/temporary/client-build/visual-trade-title-candidate/`.
+
+**CLI-19 and CLI-20 candidate. CLIENT-TESTED (isolated loopback).** The
+authenticated Windows DX11 clients opened one trade in PT and EN. The
+titles read “Troca” and “Trade”. Each client displayed zero on both offer
+rows. The PT inventory showed 4,000,000 gold, and the EN inventory showed zero.
+Captures are under `build/temporary/client-build/visual-authenticated-48207/party-trade-title-gold-candidate-3120/`.
+
+**CLI-23 candidate. CLIENT-TESTED (isolated loopback).** The EN receiving
+view displayed the PT approval with its pointer stationary. The follow-up
+used an empty Carry and did not submit a withdrawal.
+Evidence is under `build/temporary/client-build/visual-authenticated-48207/party-trade-candidate-12716/`.
+
+**CLI-22 candidate. CLIENT-TESTED (isolated loopback).** The PT client offered
+and approved one Warp Scroll. The EN client showed the item and the approval.
+Removing the item cleared both from the EN view with its pointer stationary.
+Captures are under `build/temporary/client-build/visual-authenticated-48207/party-trade-withdrawal-candidate-18324/`.
+
+**GAME-14, CLI-21 and CLI-61. 2026-12-20. CLIENT-TESTED on isolated Windows DX11.**
+An authenticated pair declined an invitation, then opened a new trade from the other player.
+The server settled 999 gold once. The two Carry balances were 1 and 999.
+The next trade opened with empty offers. Closing it dismissed both panels.
+Earlier automated checks cover expiry, busy peers and out-of-order decisions.
+
+The peer kept its approval when the local player resubmitted 1,000 gold unchanged.
+The same amount produced no new gold message. A real change to 999 cleared both approvals.
+In a separate session, the receiver kept the incoming mark on the unchanged 1,000-gold offer.
+The receiver confirmed within two seconds of the peer approval. The server settled 1,000 gold once.
+
+Each of the 15 empty item slots preserved approval when the peer had checked and when the local player had checked.
+Neither pass sent an item mutation. Removing an occupied slot sent one update and cleared both views.
+
+**Approval presentation. MODERNIZACAO_COMPATIVEL.** The original unchecked hover image included a red mark.
+Only the selected state displays the mark after the correction. A gold or item change cleared it with the pointer stationary.
+The Release x86 build and both WARP render gates passed. Local installation verified the executable and reporter hashes.
+Evidence is under `build/temporary/client-build/visual-authenticated-48207/party-z471y5di/`,
+`party-lh7_oy0o/` and `party-amav9nkp/`.
 
 ## Local guild recruitment review
 
 CLI-28 uses the [common fee contract](wire-opcode-catalog.md#common-guild-recruitment-fee).
 Race checks passed at 3,999,999, 4,000,000 and 4,000,001 gold, including repeated submission during a write.
 Certified rejection preserved balances. An unknown outcome quarantined both participants.
-Promotion succeeded with zero gold. Release x86 built locally. EN and PT dialog checks remain pending.
+Promotion succeeded with zero gold. Release x86 built locally. The authenticated follow-up below supersedes the pending dialog check.
+
+2026-12-20. AUTOMATED TESTED. Physical DX11 replay supersedes the pending offline dialog check.
+The EN and PT profiles showed the 4,000,000 gold fee.
+At 3,999,999 gold, the client showed the price notice. At 4,000,000, it opened the confirmation.
+Cancel cleared the target and preserved the balance in both profiles. The fixture supplied the leader`s initial rank.
+The authenticated recruitment confirmation is recorded below.
+Evidence in local `build/temporary/client-build/visual-guild-48207/results.json`.
+
+Authenticated follow-up. **CLIENT-TESTED** on Windows DX11 7.48.207.
+Both interfaces showed PartyView and the 4,000,000 gold fee. On Sunday the PT confirmation was refused and the balance remained 4,000,000.
+With the isolated server clock in a weekday, the EN confirmation enrolled PartyView. PostgreSQL recorded one membership and the balance fell to zero.
+The loopback test server used the release Go source with a process-local UTC+14 clock.
+Evidence is under `build/temporary/client-build/visual-authenticated-48207/party-ojnnxpy4/` and `party-uibwcqsx/`.
 
 ## Lessons, invitations and travel selection
 
 CLI-33, CLI-34 and CLI-47 use [lesson quotes v2](wire-opcode-catalog.md#lesson-quotes-v2).
 Eight Go race cases covered basic and ultimate books across four evolutions, including changed terms and duplicate approval.
 A separate race case verified retirement on teleport and preservation of a newer generation.
-The first eight cases preceded the retirement change. Live tooltips, EN and PT prompts and composition remain pending.
+The first eight cases preceded the retirement change.
+**CLIENT-TESTED** on 2026-12-21 in `party-loi07uab`. CLI-33 passed with authenticated PT and EN clients at 1024 × 768.
+Both learned Heaven's Dust for 24 skill points and zero gold. PostgreSQL confirmed one learned skill and unchanged gold in both accounts.
+Destiny showed 224 points and 5 million gold for Mortal, and 224 points and 50 million gold for Celestial.
+The Mortal attempt failed the level requirement and did not spend points or gold. Cancelling the Celestial prompt preserved both.
+CLI-34. Mortal displayed the level and mastery requirements for Destiny.
+**CLIENT-TESTED** on 2026-12-21 in `party-ggpwb__d`. The same TransKnight omitted both rows in Celestial and SubCelestial.
+The shop kept the 224 skill point and 50 million gold costs in both forms.
+CLI-47. The composition prompt replaced the lesson panels after the Eternal Stone was equipped.
+**CLIENT-TESTED** on 2026-12-21 in `party-_9zvb8_j`. The local server held the first KnightLeader lesson reply for 17 seconds.
+When it arrived during the Sefirot prompt, neither lesson panel reopened. A fresh request worked after cancel.
+PostgreSQL showed the same gold balance and no learned skills.
 
 CLI-42 (MODERNIZACAO_COMPATIVEL) reserves party flags and map color for roster confirmation.
 CLI-53 (MODERNIZACAO_COMPATIVEL) clears travel selection on open and cancel. Require a current nonblank row.
@@ -13620,10 +13978,87 @@ All 60 configured landings passed walkability checks. A blocked fixture failed v
 The fourth choice passed commit, rejection and uncertain settlement under the Go race detector.
 The base, EN and PT scroll lists use the server coordinates.
 
+### December 20 travel panel acceptance
+
+- **CLI-53. MODERNIZACAO_COMPATIVEL.** The inventory right-click release
+  reached the new travel list and selected row seven. The list now consumes
+  right-button releases. A left click still selects a destination.
+- **AUTOMATED TESTED.** The focused DX11 WARP fixture covered the right-button
+  release, a deliberate left click, and a fresh page. Release Win32 built.
+- **CLIENT-TESTED.** Both authenticated clients opened all six scroll pages
+  without a selected destination. Confirm without a row did not travel.
+  Both selected row four, canceled, and reopened with a clear selection.
+  Both Griphon Master panels cleared selection when a blank row was clicked.
+  Switching from flight to scroll and back cleared the selected row.
+  Confirming without a row left the character in place.
+  A confirmed Dungeon flight landed at `(2365, 2279)`.
+  The level 80 training flight returned to its origin. Its destination
+  `(2112, 2051)` requires a mortal below displayed level 35.
+- **GAME-104. CLIENT-TESTED.** All 60 row positions matched in both locales.
+  The panel uses `X / Y` to keep its coordinate header inside the border.
+  Base and EN remove stray tabs from the two Kefra `Cruel Ape` coordinates.
+- **GAME-103. CLIENT-TESTED (local consumption and landing).** Armia scroll
+  row four landed at `(2529, 1881)`. The isolated PostgreSQL account had zero
+  remaining copies of item 3432. Its other five scrolls and all six control
+  account scrolls remained.
+- **GAME-103. STATICALLY VERIFIED (active release).** On 2026-12-21, the deployed
+  terrain matched the local acceptance map. The active content matched the release
+  artifact and used `(2529, 1881)` for row four of item 3432. Read-only PostgreSQL
+  queries found no matching item instances or copies in the six account payloads.
+  See `build/audit-442-local/launch-scroll-and-mark-readonly.log`.
+- **Open visual defect.** At `(2529, 1881)`, the camera showed geometry
+  intersecting the viewport and sky below the terrain, before and after
+  character death. A separate authenticated run reproduced the view.
+  The cause and relationship to the Armia vegetation issue are unverified.
+- **Open visual defect.** The Griphon Master panel clips the first three
+  destination names in PT. The coordinate and cost headers exceed their cells.
+- Captures are in `build/temporary/client-build/visual-authenticated-48207/`.
+  Use `party-e1q0kciv/` for the original selection, `party-skl7yudg/` for both
+  page sets, `party-byc3xxy5/` for the repeated view and database counts, and
+  `party-mt1_t60c/` for the corrected headers and Kefra coordinates. Use
+  `party-n2fxqq3p/` for the Griphon Master panel and flight evidence.
+
+### Locale and startup evidence
+
 LOC-01, LOC-03, LOC-04 and CLI-55 (MODERNIZACAO_COMPATIVEL) use [required resources](client/multilingual-client.md#required-resources).
 The local Win32 harness passed 20 table cases and five fallback actions.
 The resource checks covered four UI keys, split and guild messages, collector confirmation, scroll labels and four Arch oath costs.
-The client CI job includes the locale suite. This batch ran only new cases. Live EN and PT acceptance remains pending.
+The client CI job includes the locale suite. This batch ran only new cases.
+
+December 20, **CLI-55 and LOC-21. CLIENT-TESTED** at 1024 × 768 on Win32 DX11.
+The four Arch oaths opened in PT and EN. Each showed 100 million EXP,
+possible level loss and point reassignment. Both lines fit.
+The Nightmare Letter help showed 13 entries and 12 hours in both locales.
+PostgreSQL retained one copy of every seeded item after canceling the dialogs.
+For CLI-35, the single-line oath resource wrapped at a word boundary in
+both locales. The two lines preserved the full warning. The separate
+Celestial quote text and its cost line also fit in the native dialog.
+Evidence: `build/temporary/client-build/visual-authenticated-48207/party-fybu6qr0/`.
+
+2026-12-20, LOC-04. The earlier startup run used lowercase `pt`, which selected English.
+Corrected the disposable setup script to write `PT`. The full client rendered both healthy prompts and all ten independent fallback pairs.
+The fixture called the warning panel directly. It opened the inventory prompt through the native Shift-click handler with a synthetic stack.
+The published 7.48.207 client showed both expected startup error dialogs with `PT` selected and no valid fallback.
+The receipt and captures are in `build/temporary/client-build/visual-locale-48207/`.
+Both healthy 7.48.207 profiles showed the localized warning after a normal login attempt with an empty account.
+Both profiles opened the localized split prompt by Shift-clicking a stack bought from Aki. Cancel kept all 120 units in each inventory.
+The installed client started in all ten fallback variants. Each affected login region matched the healthy EN capture pixel for pixel.
+The other region matched the healthy PT capture in every variant. The two startup failures without a fallback passed in the earlier run.
+
+2026-12-21, LOC-01. **AUTOMATED TESTED.** All 35 locale checks passed with the launch catalogs.
+Reuse the authenticated split, guild and Arch oath captures. The collector prompt and hunting scroll labels still need live evidence.
+
+2026-12-21, LOC-01. **MODERNIZACAO_COMPATIVEL.** The authenticated client opened all six hunting scrolls in EN and PT.
+The old renderer drew each row as one string. Its padding placed the English coordinates under the destination heading.
+The parser now separates the bracketed field, localized label and canonical coordinates. The renderer gives each cell a fixed column.
+One selectable row still corresponds to the original choice. See [localized resources](client/multilingual-client.md#required-resources).
+The native boundary check passed 180 catalog rows and 630 rejection cases. The earlier captures are in `party-gepnil_s`.
+
+2026-12-21, LOC-01. **CLIENT-TESTED.** Installed Win32 Release x86 displayed all six hunting scroll pages in both languages at 1024×768.
+Each page displayed ten aligned field, destination and coordinate rows. Both clients highlighted the last row as one choice.
+PostgreSQL retained all 12 test scrolls after cancellation. The Balmus prompt and confirmation fit in both languages.
+The English client also canceled the dialog. A local Saturday clock opened registration for the test. No bid was placed.
+See `party-5deikdvq` and `party-lodal6tb` in the local evidence.
 
 CLI-02 (MODERNIZACAO_COMPATIVEL) compares server-list records with ordinal equality.
 The local /xa to /xG change required Force, matched a fresh output and preserved the timestamp on an unchanged write.
@@ -13641,7 +14076,27 @@ An in-memory writer drained ordered traffic. A stalled writer reached its deadli
 
 Five of seven patrol cases overflowed at 64 slots before the movement change. That run was not repeated.
 New cases passed in all seven zones with combat and overlapping patrols at 32 and 256 slots.
-These checks do not establish live client behavior, multi-channel Linux performance or sustained capacity.
+
+2026-12-20, GAME-28. **AUTOMATED TESTED** on an NVIDIA RTX 3050 Laptop GPU across all seven quest areas.
+The Go fixture used cataloged quest gates, terrain and patrol routes. A test store acknowledged each entry before the server published travel.
+The native offline client rendered 168 captures across traveler and observer views. All 170 patrol appearances preceded their 192 movement messages.
+Every sampled patrol expected by the server stayed present and grounded. Both views drew moving patrol members in every area.
+All five required tickets disappeared from the traveler's Carry after entry in the automated run.
+
+2026-12-20, GAME-28. **CLIENT-TESTED** at Gravedigger on two authenticated local Windows DX11 clients.
+Both players confirmed entry. Both saw the patrol. The observer saw the traveler arrive and move during combat.
+The fixture supplied Warp Scrolls and extra HP.
+
+2026-12-20, GAME-28. **CLIENT-TESTED** follow-up with two authenticated Windows DX11 clients and isolated PostgreSQL.
+Both clients entered at Gardener and saw the invaders move and attack. The observer saw the traveler walk. Both consumed ticket 4039.
+At Knighthood Guard, both clients saw the Taurs move and attack. The observer saw the traveler move from (2246, 1576) to (2243, 1578).
+Both clients entered Kaizen at Scout and consumed ticket 4040. The EN client saw the PT traveler move from (465, 3902) to (469, 3894).
+Both clients entered at the Guard and saw the Hydra patrols. The observer saw the traveler move from (670, 3756) to (667, 3753). Both consumed ticket 4041.
+Both clients entered at Envoy, walked under attack, and consumed ticket 4042. The PT client saw the EN player arrive and move.
+Both clients entered at Gargoyle Watcher and saw the patrol. The observer saw the traveler move from (818, 4062) to (816, 4060).
+Each Gravedigger player consumed one ticket 4038 in the authenticated PostgreSQL fixture.
+The first saved frame with the patrol fell within 1.6 seconds of the logged server completion in all 14 samples.
+The bound includes JPEG capture and whole-second log rounding. The fixture supplied Warp Scrolls and extra HP.
 See [scene admission](server/operations.md#scene-and-landing-admission) for the active contract.
 
 ### Restored Water pickup
@@ -13776,6 +14231,12 @@ The English boundary and five action checks passed. The initial Portuguese asser
 Independent decoding matched all twelve dialogue observations. A separate Portuguese packet test verified chat, denial, occupied slot resync and refusal.
 The archived December 17 run passed the corrected Windows-1252 assertions for the boundary levels, dialogue and all five equipment refusals.
 Win32 dialogue and refusal display remain pending.
+
+2026-12-20, LOC-08. **CLIENT-TESTED** on isolated PT and EN channels with both Windows DX11 clients.
+After the native confirmation, a Mortal at level 69 received the full level 70–74 refusal in each language. The NPC dialogue appeared in the bubble and chat.
+The level 70 Mortal received the success notice and reached the original Troll area at `(2651, 1984)` in both sessions.
+The fixture placed the existing priest beside the test characters. It kept the original destination and quest rules. The EN chat log split a word at its column limit.
+Captures are in `build/temporary/client-build/visual-authenticated-48207/party-x2s68eri/` and `party-kr1r13fi/`. LOC-14 is separate.
 
 ### NPC editor drafts, validation and applied versions
 
@@ -13925,12 +14386,73 @@ Trainer item instructions apply only to missing items. Level messages use displa
 Local packet tests covered English, Portuguese and English fallback. They checked 38 stale ticket IDs and four participant refusals.
 Trainer checks preserved the level 35 exchange and rejected excess levels without writes. Client rendering remains pending.
 
+2026-12-21. **LOC-06. CLIENT-TESTED with a visual failure.** At 1024 × 768, the PT registration notice ended at `20 minut`.
+The catalog includes the full word `minutos`. The PT text uses 85 bytes in Windows-1252, within the 95-byte packet field.
+**STATICALLY VERIFIED.** `TMFont2::StoreText` terminates single-line text at byte 82. The shown text matches that prefix.
+The previous EN text used 90 bytes. See `build/temporary/client-build/visual-authenticated-48207/party-44y55j5t/PT-rune-registration.jpg`.
+
+2026-12-21. **LOC-06. MODERNIZACAO_COMPATIVEL.** Shorten the two registration notices for the existing single-line renderer.
+Both keep the confirmation, party, entrance and 20-minute cycle. The PT notice uses 74 bytes and the EN notice uses 78.
+**AUTOMATED TESTED.** The production catalog gates and the registration packet subtests passed for PT, EN and English fallback.
+**CLIENT-TESTED.** The native Win32 DX11 client showed both full notices at 1024 × 768 after the party leader registered with Uxmal.
+See `build/temporary/client-build/visual-authenticated-48207/party-hml653r6/PT-uxmal-notice.jpg` and `build/temporary/client-build/visual-authenticated-48207/party-jmm8mmrk/EN-uxmal-notice.jpg`.
+
 ### 2026-12-16 · CLI-07, CLI-08, CLI-09, CLI-16, CLI-17 · MODERNIZACAO_COMPATIVEL
 
 [Field ownership](client/performance-and-visuals-plan.md#local-field-loader) now covers actors, walking surfaces, crossings, tile access and vegetation.
 Release x86 and the WARP field scene passed. Focused checks covered 16,656 bounds, ownership and footprint assertions.
 Extracted methods used local terrain records and simulated mesh placement. Simulated attachment covered 65,280 transitions over 170 enabled directions.
-Physical client checks remain pending for first visible frames, gate placement, minimap updates, footsteps and effects.
+The December 16 checks did not cover physical GPU rendering, gate placement, minimap updates, footsteps or effects.
+
+2026-12-20, CLI-07. **AUTOMATED TESTED** with the offline DX11 client on an NVIDIA RTX 3050 Laptop GPU.
+The client attached actual terrain on four field borders. Sixteen scenarios covered both arrival orders, on foot and mounted.
+Two teleports, two actor reentries and two same-field placements used the normal client handlers with in-memory inputs.
+All 22 matched the target height before the first visible frame and rendered at that height.
+The ten delayed cases drew no actor pixels during the three frames without terrain. Each of the 22 cases needed one frame to generate its first pose.
+Captures and measurements are in `build/temporary/client-build/visual-actor-48207/first-appearance/`.
+Authenticated gameplay and the remaining field checks still require acceptance.
+
+2026-12-20, CLI-09. **AUTOMATED TESTED** with loaded maps and the DX11 minimap on an NVIDIA RTX 3050 Laptop GPU.
+Eight cardinal crossings covered all four borders with and without a resident neighbor. The scene switched on the first update.
+Three southeast crossings switched in two updates with no resident neighbor, the correct neighbor, or the other neighbor.
+The northwest Field2931 regression case switched west with the north neighbor resident. The missing diagonal field left the valid west field active.
+The test checked all nine minimap tiles, the displayed coordinates and the loaded height window in 16 captured frames.
+The fixture set the actor position directly. Live traversal and an asset read failure remain pending.
+Evidence is in `build/temporary/client-build/visual-crossing-48207/`.
+
+2026-12-21, CLI-09. **CLIENT-TESTED** with two authenticated Windows DX11 clients.
+PartyLead walked from Field1916 through Field2016 to Field2015. PartyMate saw the actor move, and the minimap showed the expected coordinates.
+The walk crossed X=2560 and Y=2048 in separate updates. The prior fixture covers the exact corner case.
+With `Field0816.trn` withheld from the PT copy, Field0815 and its coordinates remained visible. The EN control loaded the adjacent field and crossed the border.
+Restoring the file during the same PT scene left its terrain error active. This run did not verify recovery after a new scene.
+For CLI-07 and CLI-16, authenticated captures show the remote actor entering and walking on uneven terrain with dust. The first visible frame and audible footsteps remain pending.
+Captures and logs are indexed in `build/temporary/client-build/visual-authenticated-48207/party-jligf0u1/field-traversal-results.json`.
+
+2026-12-21, CLI-07. **CLIENT-TESTED** on an authenticated Windows DX11 client with frame capture instrumentation.
+PartyMate observed from Field2015 at `(2583, 2045)`. PartyLead warped into Field2016 at `(2582, 2049)`.
+The first draw attempt at the destination changed zero pixels. The next frame drew 424 actor pixels at the terrain height of 0.1.
+The previous off-field actor changed zero pixels while waiting for terrain. The same-field control drew 527 pixels at its terrain height.
+See `party-egr0ckxh/live-actor.csv`, `party-egr0ckxh/Capture0000.jpg` and `party-6j5ck83f/live-actor.csv`.
+The earlier authenticated walk and arena reentry complement the 22 offline placements.
+
+2026-12-20, CLI-08. **AUTOMATED TESTED** with the offline DX11 client on an NVIDIA RTX 3050 Laptop GPU.
+The normal item handler placed the castle gate half a unit inside and outside each of the four borders.
+Both leaves used the owning terrain height in all eight boundary placements and in one cataloged world placement.
+The active field returned the expected miss in the four outside placements. Nine captures and their draw heights are in `build/temporary/client-build/visual-gate-48207/physical/`.
+**CLIENT-TESTED** with two authenticated DX11 clients at Noatum. Both leaves remained aligned on both sides of the gate at `(1094, 1690)`.
+PartyLead crossed from `(1088, 1690)` to `(1096, 1692)`. PartyMate observed from `(1100, 1690)`.
+See `PT-noatum-through-gate.jpg` and `EN-noatum-peer-through-gate.jpg` in `build/temporary/client-build/visual-authenticated-48207/party-f23o53tw/`.
+
+2026-12-20, CLI-16. **AUTOMATED TESTED** with the offline DX11 client on an NVIDIA RTX 3050 Laptop GPU.
+The normal movement handler crossed all four borders. The fixture recorded 2,363 running updates at actor heights from −0.6 to 0.8.
+Surface classes 0, 1, and 3 matched the terrain that owned each position.
+DirectSound reported playback for all 73 footstep submissions. All 80 dust emissions started at the actor height.
+Eight captures show rendered dust, one on each side of every border. Listening and authenticated play remain pending.
+Evidence is in `build/temporary/client-build/visual-surface-48207/physical/`.
+
+2026-12-21, CLI-16. **CLIENT-TESTED** with authenticated Windows DX11 clients.
+PartyLead walked from `(2556, 2068)` to `(2564, 2067)` across X=2560. The capture showed dust and the game audio contained nine matching ground footsteps.
+The audio matches used only the PT game process. Evidence is in `build/temporary/client-build/visual-authenticated-48207/party-t30i4_sf/`.
 
 ### 2026-12-16 · CLI-10, CLI-14, PERF-09 · MODERNIZACAO_COMPATIVEL
 
@@ -13939,6 +14461,27 @@ The Release x86 client and test targets built. WARP checked 82 visibility cases 
 An isolated bike fixture checked 9,612 poses and 12 sound sequences. Camera and audio calls used substitutes.
 Across 144 simulated midpoint sequences, requests fell from 5,904 to 144. Both implementations made 288 requests during direct traversal.
 Live audio, selection scenes, cache hits, frame timing and physical GPU validation remain pending.
+
+2026-12-21, PERF-09. Authenticated captures recorded 921 frames at a 15 FPS background cap and 7,334 uncapped frames in the foreground.
+The 95th-percentile frame times were 68.021 and 8.574 ms, respectively.
+Raw timing and asset loads are indexed in `build/temporary/client-build/visual-authenticated-48207/party-jligf0u1/field-traversal-results.json`.
+
+2026-12-21, PERF-09. **CLIENT-TESTED locally.** The authenticated Windows DX11 client crossed Y=2048 in both directions in two outdoor camera presets.
+The same installed binary stayed in the foreground with the same frame cap. Across 1,735 measured return frames, p95 ranged from 8.563 to 8.637 ms.
+Both fields remained visible during the crossings. Each of the three route fields loaded its terrain and objects once. The return measurements recorded zero reloads.
+Measurements and captures are indexed in `build/temporary/client-build/visual-authenticated-48207/party-hh2ne9n8/field-perf-results.json`.
+
+2026-12-20, CLI-14. **AUTOMATED TESTED** on an NVIDIA RTX 3050 Laptop GPU in Field0931.
+The three shipped coal car types moved and changed framebuffer pixels in all 12 captured stages.
+Each played the DirectSound sample on approach and return. None submitted sound while remaining nearby or outside range.
+The fixture positioned the actor and set the clock to exercise the normal movement and sound triggers.
+Viewing and listening during authenticated play remain pending.
+Evidence: local `build/temporary/client-build/visual-coalcar-48207/results.json`.
+
+2026-12-21, CLI-14. **CLIENT-TESTED** in Field0931 with an authenticated Windows DX11 client.
+From `(1178, 4009)`, the cart moved into range and its sample played twice. It played twice again after the player returned from `(1189, 4007)`.
+The six-second far control had no cart sound. The prior fixture covers all three cart models and the approach and departure triggers.
+Process audio and captures are indexed in `build/temporary/client-build/visual-authenticated-48207/party-t30i4_sf/results.json`.
 
 ### 2026-12-16 · CLI-11, CLI-12, CLI-13 · MODERNIZACAO_COMPATIVEL
 
@@ -13949,20 +14492,135 @@ The separator check selected model row 737. The shield checks retained model row
 WARP drew inventory samples for meshes 10–12 and the Ankh override. Separate UV samples covered 1598, 1846, 1967 and 1895.
 The samples used triangle fixtures. Full scene appearance, item projection and physical GPU acceptance remain pending.
 
+2026-12-20, CLI-11. **AUTOMATED TESTED** on an NVIDIA RTX 3050 Laptop GPU with the offline DX11 client.
+All 27 conditional items drew in Carry with the expected effect-table rows. The three Ankh items used row 204 and retained their distinct colors.
+Eleven placements across five maps drew visible pixels. All 35 submissions matched the audited material table and row.
+The inventory capture for item 271 showed a black icon. Item availability and icon readability in authenticated gameplay remain pending.
+Captures and measurements are in `build/temporary/client-build/visual-inventory-48207/`.
+
+2026-12-20, CLI-11 local follow-up. **CLIENT-TESTED** with authenticated PT and EN Win32 DX11 clients.
+Both inventories received the 27 model entries through disposable account fixtures. Item 271 remained dark in each, with a readable tooltip.
+The checked-in NPC and content JSON references for all 27 entries were NPC equipment. No shop, drop, or quest reward reference was found there.
+Nine placed actors with those appearances rendered visible materials, including GodGovernment with item 271. The fixture kept the original templates and placed copies of five monsters as stationary actors.
+The dark Carry projections remain an open finding if an acquisition path supplies these entries. Production acquisition data was outside this check.
+Captures are in `build/temporary/client-build/visual-authenticated-48207/party-cnfqhraq/` and `party-g1gnxa9_/`.
+
+2026-12-21, CLI-11. **STATICALLY VERIFIED.** The worktree has 207 equipment references across 85 NPC files for the 27 IDs.
+The same IDs have no NPC Carry or permanent world object entries. The other content matches are unrelated numeric fields.
+See `build/audit-442-local/cli11-acquisition-census.json`.
+
+2026-12-21, CLI-11. **STATICALLY VERIFIED (active release).** A read-only census found zero matches for the 27 IDs across six accounts,
+150 item instances, 1,166 active NPC stock and Carry records, and the empty premium shop.
+The 26 numeric matches in the ten active content JSON files were the previously classified non-item fields.
+Item 271 remains dark in the local test inventory. The launch census found no player acquisition or ownership for it.
+See `build/audit-442-local/cli11-vps-readonly.log` and `build/audit-442-local/cli11-vps-static-content.json`.
+
+2026-12-20, CLI-10 and CLI-12. **AUTOMATED TESTED** on an NVIDIA RTX 3050 Laptop GPU.
+The production DX11 renderer drew six butterfly variants, three fish variants and one tree variant.
+Four complete models rendered in four views each. The five untextured ranges covered 54 triangles and drew visible pixels when isolated.
+Captures and metrics are in `build/temporary/client-build/visual-acceptance-48207/`.
+The server selection, character selection and creation scenes rendered at 800×600 and 1280×720 in EN and PT.
+The offline fixture measured 1,080 settled frames. Server selection peaked at 628 draw calls and 8.31 ms GPU time at the 95th percentile.
+The selection captures and measurements are in `build/temporary/client-build/visual-selection-48207/`.
+**CLIENT-TESTED** for CLI-12. Authenticated DX11 captures identified meshes 1893, 1895, 1896 and 1922 at their installed locations in Field2822 and Field2824.
+The character views used nearby walkable tiles. See `build/temporary/client-build/visual-authenticated-48207/party-f23o53tw/`.
+
+2026-12-21, CLI-10. **AUTOMATED TESTED** on the NVIDIA RTX 3050 Laptop GPU. The remaining 79 tree and seasonal combinations each submitted geometry and changed the framebuffer.
+The prior physical test covers the base tree, all six butterfly variants and all three fish variants. See `build/temporary/client-build/visual-scenery-seasonal-48207/seasonal-render.log`.
+**CLIENT-TESTED locally.** The installed Win32 client showed moving butterflies and trees in Field2016 and fish in Field1817.
+An instrumented authenticated run at `(326, 3763)` in Field0229 measured 90 frames with the background hidden and 90 with it visible.
+The camera and 1024 × 768 viewport stayed fixed. Peak instrumented draw calls were 207 and 806. GPU time at p95 was 0.281 and 1.752 ms, respectively.
+The toggle covers the whole background. See `build/temporary/client-build/visual-authenticated-48207/party-bassev9z/dense-field-results.json`.
+
 ### 2026-12-16 · CLI-05, CLI-32, CLI-40, CLI-41 · MODERNIZACAO_COMPATIVEL
 
 [Quick roster](protocol/party-manager.md#quick-roster) now distinguishes positive HP from death and reconciles visible actors after vitals, departure and reentry.
 [Challenge returns](guild-wars.md#noatum-and-player-challenge-runtime) retire visible corpses before moving any participant.
 Go tests checked 11 maximum HP values, 110 paired packet samples and 24 observer sequences across four delayed returns.
 The server and Release x86 client built. Two WARP-hosted scenarios checked control state across 13 slots and late roster delivery.
-These checks did not measure rendered pixels. Physical client appearance, skill targeting and live revival remain pending.
+
+2026-12-20, PERF-05 and the quick roster portion of CLI-05 and CLI-32. **AUTOMATED TESTED** on an NVIDIA RTX 3050 Laptop GPU.
+Two native DX11 instances replayed the server messages for joining, damage, death, Bless Revival and leadership transfer in PT and EN.
+All 60 rows in 30 captures matched the server HP and expected order, levels and bar widths.
+Both perspectives showed the death and revival animations. The observer lost the minimap marker on death and regained it after revival.
+**CLIENT-TESTED** on 7.48.207 with two authenticated clients and an isolated Windows server.
+The EN client accepted the PT invitation. Its quick roster tracked damage to the PT character at 55/80 and 40/80 HP.
+The PT leader transferred leadership through the party manager. Both managers moved the new leader to the first row.
+The EN quick roster also moved the new leader to the first row and kept both levels visible.
+In a second authenticated session, a Gremlin defeated the PT character at 0/80 HP and the return-to-town prompt appeared.
+The EN quick roster cleared the dead member's HP bar and minimap marker, then hid the row text.
+The EN party manager still listed both members. Returning to town restored 80/80 HP and refilled the EN roster bar.
+A targeted Bless Revival and recovery at the death location remain pending. These captures do not measure delivery timing.
+The reverse invitation opened the PT quick roster on 7.48.207. It showed the invitation, both member levels, and the localized exit control.
+Against the local QA Queen, the PT bar cleared at 0/83 HP. The EN player reached the adjacent cells while the ally remained dead.
+The selected skill and the observed clicks did not establish a targeted cast. The live one-pixel width and delivery timing remain pending.
+Captures and the local server receipt are in `build/temporary/client-build/visual-authenticated-48207/party-jhczqsvh/` and `build/audit-442-local/win32-manual-runs/party-pt-lensjf1d/`.
+2026-12-20 follow-up. A fresh authenticated session confirmed the dead target and the EN quick roster.
+Selecting the dead member through the roster and activating the visible skill control still produced no revival acknowledgement.
+The session stopped cleanly without claiming a pass. Evidence is in `build/temporary/client-build/visual-authenticated-48207/party-nyq8tkkn/`.
+2026-12-20 input-path follow-up. Source inspection confirmed that the native cast path requires a plain right-click while the dead actor is under the mouse.
+The fresh session used the populated shortcut and reached the dead state, but the observer could not bring the corpse under the cursor after relocation.
+No cast or acknowledgement was claimed. Evidence is in `build/temporary/client-build/visual-authenticated-48207/party-o7jflzyk/`.
+2026-12-20, authenticated targeting follow-up. The EN Foema selected Bless
+Revival and could no longer select the living PT ally with the same cursor.
+When the QA Queen defeated the ally, the Foema saw the death animation.
+The body then disappeared while its owner remained dead at 0/83 HP.
+Evidence is in `build/temporary/client-build/visual-authenticated-48207/party-1b2m6nxc/`.
+**STATICALLY VERIFIED** (`MODERNIZACAO_COMPATIVEL`). Death animation completion
+no longer starts local retirement for remote players. Server removal and NPC
+corpse expiry keep their existing behavior. See
+[combat target identity](client/port-748.md#combat-target-identity-during-actor-retirement).
+**AUTOMATED TESTED.** The Release x86 solution built. The Direct3D 11 render
+and field scene gates passed on WARP.
+**CLIENT-TESTED.** The EN observer retained the PT ally's body 13 seconds
+after the death capture. Bless Revival selected the corpse. The third cast
+restored 41/83 HP and 22/45 MP. Both clients showed the animation. The owner
+prompt closed, and the observer's roster filled the ally's HP bar.
+The first captures show the restored HP within 1.56 seconds on the owner and
+1.63 seconds on the observer. One loopback sample includes cast and capture time.
+The server logged one affected target. See
+`build/temporary/client-build/visual-authenticated-48207/party-9cnid_99/`.
+**CLIENT-TESTED, CLI-05 and CLI-42.** A second authenticated session showed a
+visible fill in the first HP column on the invite and the confirmed row.
+The owner showed 2,246/545,259 HP at confirmation. Declining the first invite
+cleared the provisional row. The next invite succeeded on server confirmation.
+Evidence is in `build/temporary/client-build/visual-authenticated-48207/party-irchb8xu/`.
+**CLI-41, follow-up (MODERNIZACAO_COMPATIVEL).** The same session reproduced
+a missing compact marker and a displaced expanded marker. Project each marker
+from the rendered panel center with the active crop and map rotation.
+The Release x86 build, two WARP gates and 163 focused UI checks passed.
+**CLIENT-TESTED, CLI-41.** Both authenticated clients showed the marker inside
+the compact map. The expanded map placed it next to the local arrow in the
+direction of the teammate. The old mark cleared after the teammate moved.
+Leaving the party cleared the observer's row. Bless Revival targeting passed
+in the previous authenticated session. See
+`build/temporary/client-build/visual-authenticated-48207/party-63tn49y9/`.
+
+2026-12-21. **CLI-40. CLIENT-TESTED** with authenticated PT and EN Win32 DX11 clients.
+The disposable server scheduled damage and recovery through the normal effects tick.
+The EN roster followed the PT owner's HP from 3,292 to 1,292 to 1,992.
+The fill measured 136, 54, and 82 pixels. The row stayed in place when the owner left view.
+After recovery off-screen, the roster and the returning actor showed full HP.
+See `build/temporary/client-build/visual-authenticated-48207/party-5igstk8v/party-recovery-acceptance.json`.
 
 ### 2026-12-16 · CLI-39, CLI-48, CLI-57 · MODERNIZACAO_COMPATIVEL
 
 [Field skills](client/port-748.md#skill-shortcut-swing-and-cast-checks) use adjusted Illusion MP, common damage labels and the last distinct waypoint.
 Go checked 36 mana boundaries. WARP-hosted checks covered 12 caster and observer previews, vitals, 192 routes and their joined variants.
 Both pages updated HUD and Character text on acknowledgement, clearing and rotation. Assignment and drag received source checks.
-Physical casting, retargeting and input validation remain pending.
+CLI-48. CLIENT-TESTED on 2026-12-20 with local Win32 DX11 PT and EN clients.
+The adjusted Illusion cost was 44 MP. The caster started at 44, moved and displayed 0 MP. The observer stayed at 65 MP.
+Removing the mana-saving cap left 43 MP and restored the 45 MP cost. The same target then gave the localized refusal and no movement.
+The server admitted the target again after the cap was equipped. See `build/temporary/client-build/visual-authenticated-48207/party-n8c57g6v/`.
+Physical retargeting and input validation remained pending after that run.
+2026-12-21. **CLI-39. CLIENT-TESTED.** The installed Win32 client struck TrailBoarA, then changed target and struck TrailBoarB.
+Owner and observer saw the attack and damage move to the selected target. The first selected damage appeared within 580 ms of input dispatch in the captures.
+During a separate approach, PartyLead ran from (2184, 2104) to (2187, 2102) and then swung. Both clients showed the resumed attack from the open path.
+Capture timings include input dispatch and image capture. See `party-37kd_xt9/weapon-trail-and-retarget-results.json`.
+CLI-57. **CLIENT-TESTED** on 2026-12-21 in `party-dnnrwebk` at 1024 × 768.
+PT and EN changed the selected shortcut by keyboard, switched pages, and showed separate damage and healing estimates.
+PT also dragged a learned skill from the Skill panel into the shortcut bar and selected it afterward.
+The damage estimate was blue and the healing estimate was green in both HUD and character text.
 
 ### 2026-12-16 · CLI-58 · EXTENSAO_COORDENADA
 
@@ -14057,11 +14715,45 @@ No live launcher update, game session or publication occurred.
 
 ### 2026-12-16 - CLI-06, CLI-29 and CLI-35 - MODERNIZACAO_COMPATIVEL
 
+December 20, **CLI-29. CLIENT-TESTED (local partial).** At 1024 × 768,
+the PT leader saw one promotion action, typed the selected member's name,
+and confirmed. The server assigned rank 6, the first subleader rank.
+Both clients displayed the PT channel notice. The EN leader also saw one
+Sub-leader action and confirmed the name at 1024 × 768. The server assigned rank 6.
+The resized PT and EN captures in `party-q3w3tv1c` show the HUD and Character panel at 640 × 457 and 1008 × 729.
+**CLIENT-TESTED** on 2026-12-21. PT at 800 × 600 and EN at 1280 × 845 showed a single promotion action and a complete name prompt.
+The EN client requested 1280 × 960. Windows limited the test window to 845 pixels of client height.
+Both leaders typed `PartyMate`, confirmed, and received the server's rank 6 acknowledgement. See `party-b5e0hs9e` and `party-tj87la74`.
+At 800 × 600, the PT guild invitation label extends into the adjacent Ally button. The promotion prompt fits.
+Evidence: `build/temporary/client-build/visual-authenticated-48207/party-ll9jv3vu/`.
+EN evidence: `build/temporary/client-build/visual-authenticated-48207/party-zgzuvg24/`.
+
 [Field controls](client/ui-windows.md#input-and-hud-behavior) preserve chat payloads, show one promotion action and measure confirmation text before wrapping.
 AUTOMATED TESTED with Win32 packet lengths 0 through 96, four city results, all eight promotion masks and name confirmation.
 GDI measured base, EN and PT rows 152, 300, 350 and 356 at four scales. All three WARP gates passed.
 The incremental Win32 Release build passed. External crash reporting failed six checks across fast-fail and heap corruption.
 The candidate remains uninstalled. Physical client acceptance and the external capture receipt remain pending.
+
+2026-12-20. CLI-06. AUTOMATED TESTED on physical DX11 in EN and PT at 1024 × 768.
+The chat history showed all 95 bytes for nearby chat and whispers from known and out-of-view senders.
+Group chat from an out-of-view member stored all 95 bytes in one row. Both captures clipped its suffix.
+The nearby actor's speech bubble also clipped the suffix in both locales. Its chat history showed the full message.
+The other branches and authenticated acceptance remain pending.
+Evidence in local `build/temporary/client-build/visual-guild-48207/results.json`.
+
+Follow-up, **MODERNIZACAO_COMPATIVEL**. Wrap group history to the chat panel.
+Size the speech bubble to its rendered lines and place it above the actor bars.
+**AUTOMATED TESTED.** The incremental Release build and three DX11 WARP gates passed.
+The physical DX11 fixture rendered all 95 bytes in PT and EN in both paths.
+The three-row speech bubble stayed above the HP and MP bars.
+Evidence in local `build/temporary/client-build/visual-chat-candidate/`.
+
+**CLIENT-TESTED (isolated loopback).** An EN observer saw the full nearby message
+from a PT sender in the chat history and in the speech bubble above the bars.
+Evidence in local `build/temporary/client-build/visual-authenticated-48207/party-chat-candidate-6960/`.
+Both authenticated clients sent and received group messages across two rows.
+The PT client displayed `FINALGROUP`. The EN client displayed `FINALPT`.
+Evidence in local `build/temporary/client-build/visual-authenticated-48207/party-chat-candidate-9944/`.
 
 ### 2026-12-16 - CLI-59 and CLI-60 - MODERNIZACAO_COMPATIVEL
 
@@ -14105,10 +14797,22 @@ The Linux fixture also passed redirected input. It uses Go and the existing term
 - 2026-12-20. The owner retired IDs 3990 through 3992. The base, EN and PT catalog slots are empty.
   AUTOMATED TESTED. The Go catalog checks and locale generator verified the removal.
   This disposition supersedes the CAT-01 appearance, trade and duration checks above.
+- CAT-01 closed. The published 7.48.207 server archive omits all three IDs from
+  item definitions, names and premium durations. The verified patch and local
+  installation match for the seven checked files. The Win32 catalog loader kept
+  all three slots empty in base, EN and PT after loading names and wide values.
+  The active 3989 control loaded in all three runs. The five QA profiles still
+  match their original removal receipt. Evidence is under
+  `build/temporary/client-build/cat-01-48207/`.
 - AUTOMATED TESTED. Locale tests cover companion names, gameplay bytes, pack amounts, Nightmare Letter help and messages 53 and 350.
 - STATICALLY VERIFIED. The filled seal retains its naming path. Equipped mount mappings remain separate.
-- Pending client acceptance includes shop and search labels, prompts and help.
-- CAT-01 remains partial. The server has no configured premium duration for these IDs. Expiry and relogin remain unverified.
+- LOC-22. 2026-12-20. CLIENT-TESTED on isolated Windows DX11. An empty seal opened the complete PT question with both actions visible.
+  Cancel preserved both seals in Carry. The earlier locale check covers EN and the authenticated extraction covers the filled seal.
+  Captures are under `build/temporary/client-build/visual-authenticated-48207/commerce-vja8d790/`.
+- LOC-02 closed on 2026-12-20. CLIENT-TESTED. Native merchant tooltips showed the
+  localized names for 3020 and 3389. Both exact ID queries returned no drop sources.
+  See `party-6qzgdagn`, `party-k1aldkpx` and `party-uuu71oo7` in the local visual evidence.
+- The remaining locale findings still require client acceptance for prompts and help.
 
 See the [locale contract](client/multilingual-client.md#preference-and-resource-contract).
 
@@ -14118,6 +14822,13 @@ See the [locale contract](client/multilingual-client.md#preference-and-resource-
 - AUTOMATED TESTED. Wire tests check layouts and invalid fields. Server tests cover changed terms, missing materials, duplicate confirmation and reset settlement outcomes.
 - Win32 Release compiled. The isolated C++ receiver used simulated controls and actual EN/PT labels. All four class settlements withheld results until acknowledgement.
 - Pending client acceptance includes actual localized text, layout, cancellation and integrated settlement. Asset classification and crash receipt checks remain open.
+- 2026-12-20 client acceptance supersedes the pending quotes above. **CLIENT-TESTED** in authenticated local Windows DX11 at 1024 × 768, with PT and EN clients on a PT test channel.
+- GAME-90. Both dialogs fit and cancellation kept both payment options. Confirmation returned 100 points for one Return Of Ability in each client.
+  The next offer returned 42 points in PT and 45 in EN for 30 sapphires each. The character panels reached 500 available points.
+  PostgreSQL confirmed that the first reset preserved all sapphires and the second consumed them. Both clients showed the channel's no-points refusal.
+- GAME-91. Both clients displayed the four class names, eight stones and 30 million gold. Cancellation kept the stones and gold.
+  Confirming Transknight placed item 1760 in each inventory and reduced both balances from 65 to 35 million. PostgreSQL matched both inventories.
+  The channel refused a further offer after the stones were spent. Captures and database receipts are in `build/temporary/client-build/visual-authenticated-48207/party-gj4_waw7/`.
 
 ### 2026-12-16 - QA-01, QA-06 and QA-09 - MODERNIZACAO_COMPATIVEL
 
@@ -14126,7 +14837,16 @@ See the [locale contract](client/multilingual-client.md#preference-and-resource-
 - AUTOMATED TESTED. The [capture workflow](client/performance-and-visuals-plan.md) reconciled simulated rider and observer streams.
   A missing observer result emitted no rows. The layout helper passed 198 points and four metadata refusals.
   The Win32 probe compiled after including the character selection header directly.
-- Pending client acceptance includes real mounted damage and visible control hits. No live downloads or game launches occurred.
+- QA-06 follow-up. **Confirmed and corrected locally.** The Win32 runner stopped if a client had not written its capture receipt.
+  The poll now waits through missing and empty files. The focused workflow test covers both states and withholds rows for missing observer damage.
+- QA-06 follow-up. **CLIENT-TESTED** on 2026-12-21 with two mounted PT clients against a disposable Windows arena.
+  Each client's two physical hits and ten spell hits matched separate server events and peer receipts.
+  Both clients loaded D3D11 and DXGI. The verified rows are in `build/temporary/client-build/mounted-probes/current-qa06/receipts-with-target/matched.tsv`.
+- QA-09 follow-up. **CLIENT-TESTED** in the installed 7.48.207 Windows DX11 client at 1024 × 768.
+  The process reported scales of 1.25 in automatic mode and 1.00 in fixed mode.
+  In both modes, mapped clicks opened the server's channel list, selected channel 1 and opened the login form.
+  The account field displayed the synthetic input. Eight captures and process layout receipts are in
+  `build/temporary/client-build/visual-authenticated-48207/scale-controls-vu7n2bdw/`.
 
 ### 2026-12-16 - GAME-04 and GAME-05
 
@@ -14134,7 +14854,12 @@ See the [locale contract](client/multilingual-client.md#preference-and-resource-
 - GAME-05 (EXTENSAO_COORDENADA). AUTOMATED TESTED. The Win32 build and WARP [cast decision checks](wire-opcode-catalog.md#player-cast-decisions-v1) passed.
   Stale, malformed and duplicate responses did not start cooldown. Fifteen server cases covered all request sizes, refusals, hits, misses and blocked placement.
   Five cases used the race detector.
-- Pending client acceptance includes paired gameplay, moving targets, equipment changes and visible cooldown feedback. Local builds remain uninstalled.
+- 2026-12-21 CLIENT-TESTED (partial). The installed Windows DX11 client accepted Party Summon at one and five tiles.
+  At eight tiles, the client showed the range refusal without starting cooldown.
+  Fire hit a nearby opponent and started cooldown. A rapid repeat produced no second hit.
+  Fire also approached a moving opponent from eight tiles and hit once in range.
+  Evidence is in the local `party-1dk_zshv/cast-range-results.json` receipt.
+- **CLIENT-TESTED** in the existing authenticated PT and EN captures. `party-1dk_zshv/cast-range-results.json` and its frames showed the out-of-range rejection, admitted Fire hit and cooldown repeat, plus the immediate and settled frames after a target change. No test was repeated.
 
 ### 2026-12-16 - OPS-05, PERF-45 and PERF-02 - MODERNIZACAO_COMPATIVEL
 
@@ -14148,7 +14873,7 @@ See the [locale contract](client/multilingual-client.md#preference-and-resource-
 - PERF-02. STATICALLY VERIFIED. Stationary entry uses CreateMob and vitals. Moving actors also receive remaining movement.
   Group arrival publishes the explicit warp before followers. Revival retains its separate action.
   Prior snapshot28b evidence recorded one action in each of 210 unrestricted arrival traces. No code change or rerun.
-  Installed client visuals remain pending.
+  **CLIENT-TESTED** in the existing authenticated PT and EN captures. `party-qmlm1k39` showed both followers after room arrival and after movement, while `party-9cnid_99` showed the Bless Revival owner and observer update. No additional test was run.
 
 ### 2026-12-16 - CLI-01 - EXTENSAO_COORDENADA
 
@@ -14157,6 +14882,22 @@ See the [locale contract](client/multilingual-client.md#preference-and-resource-
   The Win32 client built. A focused C++ harness passed 33 checks covering both languages, saturation, empty, unknown and expired states.
 - STATICALLY VERIFIED. Both panels use the same policy and progress maximum. Periodic refresh preserves active messages.
 - Pending acceptance includes deployed routing, clock alignment, installed client layout and actual transfer and relogin. No public activity occurred.
+- 2026-12-21. **CLIENT-TESTED.** Installed PT and EN DX11 clients displayed both public channels and their empty population bars.
+  The disposable profiles used the installed public server list. Public HTTPS returned two samples aged one and two seconds.
+  Both channels reported 0 of 400. Seven unconfigured slots reported unknown. The route returned HTTP 200 with `Cache-Control: no-store`.
+  Session scope ended at the server selection screen, per the owner's exclusion of transfer and relogin.
+  Evidence: local `visual-authenticated-48207/live-channel-select-68a7nw6b/channel-selection.json`.
+
+### Master grid acceptance
+
+2026-12-21, GAME-33. **CLIENT-TESTED.** Installed PT and EN DX11 clients opened each skill master by clicking the normal Armia NPC.
+Each locale drew 96 lesson icons across four panels. Each master sent 27 entries with padding in slots 9, 18 and 27.
+The Foema panel showed Heal in the fourth position of its top row and displayed a localized tooltip.
+The test used a disposable world and moved characters near the original spawns. Normal interaction opened each panel.
+
+**STATICALLY VERIFIED (active release).** All eight master definitions matched the captured quotes.
+Each channel had four active source definitions at version 1 with no override.
+Evidence: local `visual-authenticated-48207/master-grids-3ievsc__/master-grid-acceptance.json`.
 
 ### 2026-12-16 - DEP-03 - MODERNIZACAO_COMPATIVEL
 
@@ -14221,6 +14962,23 @@ SubCelestial creation and both Arcana roll outcomes saved their exact item and F
 The database rejected a Fame update and rolled back the item changes. Repeating a completed confirmation sent no new write or response.
 The first run's successful outcomes needed the correct Celestial face in the fixture. Only those two cases were rerun.
 
+December 20, **CLIENT-TESTED (local partial).** Both Mortals received the
+unavailable notice in the PT channel language. The EN Celestial saw 60%, one Fury Stone and
+500 Fame for the level unlock. The panel stated that failure spends both.
+The EN SubCelestial TK quote showed one Ideal Stone, one TK Sefirot and
+100 Fame. The EN client canceled both quotes and kept the items.
+The PT Arcana quote showed 30%, one Fury Stone, 500 Fame and four Secret
+Stones. The PT SubCelestial FM and EN Arch quotes also fit.
+Cancel kept the seeded items in PostgreSQL. The remaining form and locale
+combinations await client acceptance.
+Evidence: `build/temporary/client-build/visual-authenticated-48207/party-fybu6qr0/`
+and sessions `party-4va0u203/` and `party-ll9jv3vu/` in the same directory.
+
+December 21, **CLI-56. CLIENT-TESTED locally.** The installed Release x86 executable showed the five remaining locale and operation pairs.
+English Arcana and FM SubCelestial quotes fit. Portuguese Arch ascension, level unlock and TK SubCelestial quotes also fit.
+Cancel closed every prompt and PostgreSQL retained the seeded items. The native formatter tests passed for all four classes and operations in both locales.
+The two authenticated 1024 × 768 runs used disposable profiles. See `party-10xv89ux/` and `party-2zhq2wq1/` in the same directory.
+
 ### 2026-12-16 - CLI-49, CLI-50, CLI-51, CLI-52 - MODERNIZACAO_COMPATIVEL
 
 Field presentation supplies the swing texture independently of music playback. Each present hand receives the same visibility and texture.
@@ -14228,6 +14986,49 @@ Terrain 9 selects steps 346 and 347 in both regions. Water and special actor pat
 DirectShow drains up to 64 events per notification. Terminal errors cancel looping and start the existing retry delay.
 FieldPresentationTests covers texture rules, hand combinations, terrain boundaries and mixed event batches.
 Physical audio and gameplay acceptance remain pending.
+
+2026-12-20, CLI-49 and CLI-50. **AUTOMATED TESTED** on an NVIDIA RTX 3050 Laptop GPU.
+Both weapon trails changed pixels in Armia and the field. The zone path submitted textures 221 and 222 respectively.
+The player skill path submitted texture 217. The hidden skill submitted no trails.
+Removing each effect in turn left the other hand drawing with texture 222.
+The fixture triggered native attack animations and used a synthetic actor ID for the non-player color path.
+Evidence: local `build/temporary/client-build/visual-swings-48207/results.json`.
+
+2026-12-21, CLI-50. **CLIENT-TESTED.** The installed Win32 client showed trails on both swords for PartyLead.
+PartyMate drew one trail with a single sword. Both views showed the same active hands in normal attacks against the test boars.
+The earlier renderer checks cover hidden and absent effects. See `party-37kd_xt9/weapon-trail-and-retarget-results.json` and its captures.
+CLI-49 still needs an authenticated NPC swing across zones. This run used player weapon trails.
+
+2026-12-21, CLI-49. **CLIENT-TESTED** in two authenticated Win32 DX11 clients.
+Monsters with the same weapon attacked the PT character through normal server AI.
+The EN observer saw a cyan trail at (2191, 2102) and an amber trail at (3741, 2876).
+Comparison frames showed no weapon trail. The PT character took damage in both zones.
+See `party-_vtnxjk9/npc-swing-acceptance.json` and its captures.
+
+2026-12-20, CLI-51. **AUTOMATED TESTED** in the Win32 client with the shipped town and field MP3 files.
+DirectShow reported two natural completion events. Both restarted playback from the beginning through the normal window callback.
+The town playback clock stayed fixed after stopping. Selecting the field track built a working graph and advanced its separate clock.
+The fixture sought near each end to trigger completion. Audible playback and device failure during gameplay remain unverified.
+Evidence: local `build/temporary/client-build/visual-music-48207/playback.csv`.
+
+2026-12-21, CLI-51. The authenticated EN client produced music output in town and after travel to a field.
+The EN test copy used only its music channel. Audio device failure and recovery during gameplay remain pending.
+Both process captures are indexed in `build/temporary/client-build/visual-authenticated-48207/party-t30i4_sf/results.json`.
+
+2026-12-21, CLI-51. **CLIENT-TESTED partial review.** A disposable DX11 client injected `EC_ERRORABORT` into the live DirectShow graph during authenticated gameplay.
+The window callback cleared the failed track. The normal zone update restarted the same track after 1,047 ms.
+The playback clock advanced to 1.639 seconds after restart. The workstation had one playback endpoint.
+Physical audio endpoint loss and recovery remain pending on a separate playback device.
+See `party-lcfrmeeh/audio-recovery-acceptance.json`.
+
+2026-12-20, CLI-52. **AUTOMATED TESTED** on actual type-9 ground in Field2823 and Field3026 on either side of the region rule.
+The normal Win32 movement path produced 1,078 running updates. DirectSound reported playback for all 32 sampled steps, 16 for each sound.
+Both files played in both fields. The fixture used the local adapter and shipped map files. Listening remains pending.
+Evidence: local `build/temporary/client-build/visual-terrain-audio-48207/results.json`.
+
+2026-12-21, CLI-52. **CLIENT-TESTED** with an authenticated Windows DX11 client.
+Field2823 emitted eleven matches for the two shipped footstep files. Field3026 emitted eight. Both files matched in each field.
+The test used normal player movement and captured the PT process without music. Evidence is in `build/temporary/client-build/visual-authenticated-48207/party-t30i4_sf/`.
 
 ### 2026-12-16 - OPS-06, LOC-05, LOC-11 - MODERNIZACAO_COMPATIVEL
 
@@ -14292,6 +15093,19 @@ The game reads the launcher language once. Shop page controls remain independent
 Maintenance schedule and reschedule confirmations include action, delay, reason, player warning, save and service outcome in both languages.
 Eight maintenance-confirmation cases and strict TypeScript checking passed. No command was submitted.
 
+2026-12-21, CLI-43. **CLIENT-TESTED partial** on authenticated Windows DX11 at 1024 × 768.
+Both machines opened their distinct reel panels in English and Portuguese. Both panels displayed a zero prize after a loss.
+The English type 1 panel displayed a gross prize of 2,000 after a 1,000 bet. Closing it during the next roll suppressed the prize notice.
+The server confirmed 11 committed rounds. PostgreSQL matched both expected final balances. The credit field displayed the balance less the selected bet.
+The disposable fixture moved both cataloged machines to an open field. See `party-1o0soj5s/gamble-results.json`.
+Nonzero Portuguese results, English type 2 wins, mixed cash and bar payouts, and ten-digit physical layout remain pending.
+
+2026-12-21, CLI-43. **CLIENT-TESTED** on authenticated Windows DX11 at 1024 × 768.
+Both native panels displayed the expected loss, gold prize, mixed gold and bar payout, and all ten digits of 2,147,483,647 in PT and EN.
+The disposable server supplied reel stops and legal jackpot inputs. The diagnostic client only opened the panels for the remaining combinations.
+Bets, animation, prize notices and settlement used the normal flow. PostgreSQL matched the gold and bar totals for all 12 controlled rounds.
+The earlier run verified that closing the panel suppresses the notice. See `party-ijg_5c3k/gamble-acceptance.json` for the full matrix.
+
 ### 2026-12-16 - WEB-26 - MODERNIZACAO_COMPATIVEL
 
 The staff index separates authored entries from restored channel snapshots in both directions.
@@ -14307,7 +15121,20 @@ The editor keeps the typed name and inventory coordinates. A rejected name recei
 Both pickup paths share one destination check. Only the server merges stacks and reports insufficient space.
 Win32 tests covered 12,920 printable substitutions, both prompts, currency and slot hints.
 Go race tests covered reserved and duplicate names, both boundary extractions, full merges, overflow, expiration, stale slots and incompatible metadata.
-The Release x86 build passed. Physical modal layout and gameplay remain pending.
+The Release x86 build passed. CLI-04 physical modal layout remains pending.
+
+CLI-04. **CLIENT-TESTED** on 2026-12-21 with the PT Win32 DX11 client at 1024 × 768.
+The prompt, name field and both buttons fit. A PostgreSQL transaction delayed the name reservation.
+The conflict notice appeared, and the modal retained the name. PostgreSQL retained the seal and capsule.
+A new 12-letter name succeeded without selecting the seal again. The client returned to character selection.
+PostgreSQL confirmed one new character and removal of the original seal and capsule.
+See `build/temporary/client-build/visual-authenticated-48207/commerce-3e2ps1g1/capsule-name-acceptance.json`.
+
+CLI-27. **CLIENT-TESTED** on 2026-12-20 with authenticated Win32 DX11 clients and disposable PostgreSQL.
+The PT player equipped Gold Angel 3915 and filled all 63 Carry slots. The EN player dropped two powder stacks.
+A right click merged five units into the 250-unit stack. Both clients removed that ground item.
+A left click on the ten-unit stack showed the PT full-inventory notice. The stack stayed visible to both clients.
+PostgreSQL retained 255 units and 63 occupied slots after the refusal. See `party-wq_6pm_q` in the local visual evidence.
 
 ### 2026-12-16 - CLI-03 and CLI-46 - MODERNIZACAO_COMPATIVEL
 
@@ -14316,7 +15143,13 @@ Premium cells retain Donate pricing. Packed items outside shops show catalog val
 The Go matrix matched 4,224 displayed totals and debits across six IDs, 16 ordinary merchant selectors, two rates and 22 discount cases.
 The common master exit restores the independent Skill position and retires the lesson once.
 Release x86 passed. A Win32 harness exercised 81 grid positions and 16 paired panel histories with stand-in controls.
-The live store, native panel interactions and physical screen bounds remain pending.
+CLI-03 closed on 2026-12-20. CLIENT-TESTED on Windows DX11.
+Rusi showed 15,000 Gold for ten scrolls. The Premium Nell native fallback showed 37 Donate.
+The EN embedded shop showed the same Donate amount.
+See `party-k1aldkpx` and `party-uuu71oo7` in the local visual evidence.
+**CLIENT-TESTED.** CLI-46 passed in `party-loi07uab` at 1024 × 768.
+The paired panels stayed within the viewport. The S shortcut closed both panels, then reopened the independent Skill window at center.
+Inventory replaced the pair in PT. Moving outside the mentor's range closed both panels in EN. A distant PT interaction showed the range refusal.
 
 ### 2026-12-16 - QA-07 and QA-13 - MODERNIZACAO_COMPATIVEL
 
@@ -14333,7 +15166,21 @@ The locale generator replaces legacy word separators in reviewed item and skill 
 The current English input had 49 high-byte rows across 16 items. Portuguese item 4153 had three broken markers.
 The historical list of 54 rows was unavailable. Preserve historical values pending event owner review.
 The generator matched 60 resources. Checks covered Windows-1252, color prefixes, nine rows, buffer bounds, skill precedence and formulas.
-The native tooltip and Premium Nell still require visual confirmation.
+LOC-16. 2026-12-20. CLIENT-TESTED. The EN #411 tooltip rendered normalized prose.
+The PT #4153 tooltip omitted the final three help lines in Carry and the ordinary shop.
+The EN and PT native premium fallback also omitted the final restriction and duration text.
+The EN embedded card retained those lines in its accessibility text.
+See `party-k1aldkpx`, `party-uuu71oo7` and `party-3e_vb3f8` in the local visual evidence.
+Tooltip acceptance remains open for #4153.
+
+LOC-16 follow-up. **MODERNIZACAO_COMPATIVEL.** The last three lines of item 4153 used zero alpha in the help table's RGBA format.
+The base, EN and PT records now use opaque red for those lines. Base uses the reviewed English wording.
+**AUTOMATED TESTED.** The focused locale tests verify the item record, color prefixes and row limits.
+**CLIENT-TESTED** on 2026-12-21 in `party-fvro4_fk`. Carry, ShopCostume and the native Nell fallback showed all three lines in both locales.
+The embedded cards and confirmation dialogs in `party-6mu5xvxo` showed the item name, restrictions, 30-day term, expiry, quantity, and 37 Donate price.
+The cards use the catalog's underscore-separated names. The help sentences display spaces and the full text.
+Both clients canceled. PostgreSQL retained 100 Donate and one seeded costume per account.
+Full locale generation stops at the unrelated `UI/strdef.bin` checksum.
 
 ### 2026-12-16 - CLI-30 - MODERNIZACAO_COMPATIVEL
 
@@ -14342,6 +15189,40 @@ The render thread replaces changed valid bitmaps after checking the request and 
 HTTP 404 and 410 clear the bitmap. Other failures retain it.
 Release x86 and policy tests passed for timer wrap, the four-request limit, eviction, replacement and transient responses.
 Physical device recovery, endpoint behavior and in-game labels remain unverified.
+
+2026-12-21. **CLIENT-TESTED partial.** An authenticated DX11 diagnostic client injected one device loss during presentation.
+The hardware renderer reopened the window and restored the guild mark from the local QA bitmap without relogin.
+The camera returned to a low view. Tab restored a high view at a different zoom.
+Physical device loss and refresh through the public endpoint still need evidence.
+Receipt: local `visual-authenticated-48207/party-3g9jnq6y/guild-device-recovery-acceptance.json`.
+
+WEB-06. The release 7.48.207 migration verified read access to the v22 projection and reported zero rows.
+The restore preflight confirmed restricted view access. The snapshot had no mark to refresh in the client.
+Receipts: local `build/release-48207/migrate-host.log` and `restored-guild-view-preflight.txt`.
+On 2026-12-21, a read-only query of the live v22 projection still returned zero marks.
+CLI-30 and WEB-06 share the deployed mark acceptance requirement.
+
+2026-12-21, CLI-30 and WEB-06. **CLIENT-TESTED (local HTTP).** Two authenticated
+DX11 clients loaded a magenta BMP, replaced it with a cyan BMP, and removed it after HTTP 404.
+The character sessions remained active. The EN capture verified both character labels.
+The diagnostic build used a loopback HTTP URL and a seven-second refresh interval.
+Evidence: local `visual-authenticated-48207/guild-http-ksfj03b9/guild-http-receipt.json`.
+
+2026-12-21, WEB-06. **STATICALLY VERIFIED (before the route correction).** Caddy read a legacy static directory.
+The production portal over its Unix socket returned HTTP 404 with `Cache-Control: no-store`.
+The Caddy origin returned HTTP 404 with `no-cache`. The public edge returned HTTP 404 with `max-age=14400`.
+See local `visual-guild-http-48207/upstream-and-caddy-guild-mark.txt` and `unix-upstream-guild-mark-headers.txt`.
+The read-only Caddy adaptation confirmed one guild mark route changes and all unrelated handlers stay equivalent.
+The candidate targets the existing player socket. See `visual-guild-http-48207/caddy-route-dry-run.json`.
+
+#### Guild mark route activation
+
+2026-12-21, WEB-06. **DEPLOYED AND VERIFIED.** Caddy proxies the legacy guild mark path to the player API.
+Only Caddy reloaded. Both channel containers and the player API kept their start times.
+The origin and Cloudflare returned HTTP 404 with `Cache-Control: no-store`, and Cloudflare reported `BYPASS`.
+The launcher feed still advertised patch `48207`. The live projection and mark directory were empty.
+Positive DX11 acceptance remains pending until a guild mark is published.
+Local receipts: `visual-guild-http-48207/caddy-route-activation.log`, `after-route-mark-headers.txt`, and `live-published-guild-mark-census.txt`.
 
 ### 2026-12-16 - ART-01 and ART-02 - MODERNIZACAO_COMPATIVEL
 
@@ -14366,6 +15247,14 @@ Two paired runs showed increased mean latency. Retain the original ledger compar
 
 - CLI-18. Ground effects use neutral cells in field scenes. The first effect no longer controls sibling traversal.
   WARP covered hidden billboard traversal, order and rotated draws. A sector model covered nine records in seven cells at both angles.
+  2026-12-20. AUTOMATED TESTED on an NVIDIA RTX 3050 Laptop GPU with the offline DX11 client.
+  At shallow angles, the original cell logic hid effects at all nine placements. The correction restored visible pixels at all nine.
+  At steeper control angles, both versions drew visible effects at all nine placements.
+  Field2922 contains two composite effects. Both visible parts returned, and both versions submitted the center mesh without a color change.
+  The captures and measurements are in `build/temporary/client-build/visual-field-48207/`.
+  **CLIENT-TESTED** with two authenticated DX11 clients at the nine target areas. The local fixture disabled hostile spawns.
+  Both clients used walkable tiles near blocked targets. Camera changes showed blue mist, gray fog and floor illumination in their respective scenes.
+  See `build/temporary/client-build/visual-authenticated-48207/party-f23o53tw/`.
 - CLI-15 remains open. Run python -B tools/client-assets/check_field_meshes.py for strict validation.
   CI reports the two known gaps and rejects new ones. Field0529 requests 674 at 44352 and 46820.
   The field check now covers eight additional meshes created by seven record types in the loader.
@@ -14375,6 +15264,10 @@ Two paired runs showed increased mean latency. Retain the original ledger compar
   Local 6.80, 7.48, 7.50 and 7.70 maps agree at both coordinates. Their lists provide no verified binding.
 - ART-03. Rebuilt 798 invalid normals from 414 nondegenerate faces. Eight shared vertices needed separate directions.
   Compared positions, UVs, weights, palette and valid normals per corner. Physical lighting and pose comparisons remain pending.
+  2026-12-20. AUTOMATED TESTED on an NVIDIA RTX 3050 Laptop GPU with the native DX11 skin pipeline.
+  Compared six complete models at three angles, including all 15 tree poses. All 60 unlit frame pairs matched exactly.
+  Three models showed a lighting difference in the full view. Three showed it when tested with a repaired face isolated.
+  The captures, asset hashes and measurements are in `build/temporary/client-build/visual-art-48207/`. In-game placement was outside this comparison.
 - ART-04. The owner excluded nine IDs from four optional shops. Removed eleven entries and checked order and remaining effects.
   Catalog identities, prices and equipment visuals stayed unchanged.
 - DOC-01. [Catalog report](protocol/data-consistency.md) distinguishes disk and loader values and verifies localized key coverage.
@@ -14401,7 +15294,7 @@ Two paired runs showed increased mean latency. Retain the original ledger compar
 - DOC-01. Check localized catalog length, checksum, gameplay bytes and names before reporting EN and PT coverage.
 - ART-04. The [port record](client/port-748.md) now distinguishes former stock from the retained visual aliases.
 - DEP-01. HTTP and HTTPS loopback fixtures returned matching feed and archive hashes. Caddy and the approved candidate remain pending.
-- REL-01, QA-02, OPS-01 and OPS-02. See the [launch hold](current-state.md#local-launch-hold-2026-12-16).
+- REL-01, QA-02, OPS-01 and OPS-02. See the [pre-activation validation](current-state.md#pre-activation-validation).
 - PERF-41. Two local pairs of 100 writes moved cargo and changed effects on PostgreSQL 16.
   Mean latency increased from 6.83 to 7.48 ms. CPU across eight visible database processes rose from 4.92 to 6.41 ms per write.
   Sent bytes increased from 65,686 to 118,984. Received bytes fell from 77,026 to 767. Allocations fell from about 4,884 to 1,605.
@@ -14429,7 +15322,7 @@ Two paired runs showed increased mean latency. Retain the original ledger compar
 One wide run took 8.73 ms versus 8.54 ms previously. Both timed runs improved.
 These workloads differ from batch 80. Neither the original workload nor a production deployment was repeated.
 The CPU sample covers the database processes visible at the start of each run.
-See [current launch gates](current-state.md#local-launch-hold-2026-12-16). CLIENT-TESTED remains pending.
+See [current launch gates](current-state.md#launch-readiness). CLIENT-TESTED remains pending.
 
 2026-12-18. A separate Windows benchmark compared the original and current writers on disposable PostgreSQL 18.7.
 Four paired runs per writer used 240 operations each, with single-account saves and six-account settlements across 12 accounts.
@@ -14624,6 +15517,12 @@ MODERNIZACAO_COMPATIVEL. Local Windows server and isolated PostgreSQL 18 with th
 The server build and game vet passed. The physical display and relogin remain unverified.
 No game launch, production access or publication.
 
+2026-12-21. **ECON-02. CLIENT-TESTED** in the PT Win32 DX11 client with disposable PostgreSQL.
+An EXP-locked Celestial killed a local fixture boar. One converted coin bundle credited 30,000 gold.
+The open inventory changed from 123,456 to 153,456. EXP and inventory contents stayed the same.
+Character logout and reentry on the same local channel showed 153,456, matching PostgreSQL.
+See `build/temporary/client-build/visual-authenticated-48207/party-0oj8zjp3/coin-balance-acceptance.json`.
+
 ## Batch 96 - 2026-12-17
 
 MODERNIZACAO_COMPATIVEL. ECON-18. Local Windows server and isolated PostgreSQL 18 with the Go race detector.
@@ -14691,7 +15590,17 @@ MODERNIZACAO_COMPATIVEL. Local Windows server with isolated PostgreSQL 16 and Go
   Apply the type limit before subtracting damage. Reuse the catalog lookup for rider damage and HP.
   All 22 affected types passed after the correction. The regression checked the owner's equipment packet.
   Feed, essence and revival checks covered all 29 adult item IDs in the installed catalog.
-  Physical client bars and numeric text remain unverified.
+  CLIENT-TESTED on 2026-12-20 in local Win32 DX11. Item 2360 went from 7,200 to 10,000 HP.
+  The bar above the rider filled and the item tooltip reported 10,000. PostgreSQL confirmed the cap.
+  The first capture lacked the compact mount bar and numeric labels. The field scene did not bind controls 12802 through 12805.
+  **STATICALLY VERIFIED.** The field scene now binds all four controls. Owner equipment snapshots drive the bar and both values.
+  Travel and equipment events update visibility. Nearby actor label updates cannot change the owner HUD.
+  **AUTOMATED TESTED.** The Release x86 solution build and both WARP gates passed.
+  The architecture gate reported only the existing missing QA amulet 6015 wide catalog effects.
+  **CLIENT-TESTED.** In local Win32 DX11 at 1024 × 768, the compact HUD showed 7,200 of 10,000 HP on entry.
+  Feeding filled the bar and showed 10,000 of 10,000. Unequipping hid the fill and numbers. Re-equipping restored both values.
+  The EN observer with a passive hatchling kept the mount cells blank. See `party-gt9lm4xm` in the local visual evidence.
+  The tested client SHA-256 is `0B45057C93C39DC565DFD0C7FADA94EA5BF2B29F51F2745167A3906FA6476062`.
 - GAME-108. Five revival routes covered injury, starvation, timing near the old deadline and certified write rejection.
   Separate direct feed and revival item probes checked the legacy path.
   Food stayed at five until the first full eligible hour and decreased once. Explicit saves verified the resulting food.
@@ -15115,6 +16024,49 @@ The World quarantined the quiz participants and kept the unrelated public observ
 No unconfirmed departure or reward was published. PostgreSQL stored the winner's reward once.
 A fresh World left the process-local quiz inactive. Verify the acknowledged departure in the Win32 client.
 
+2026-12-21. GAME-47, GAME-48, and GAME-49. CLIENT-TESTED on Windows DX11.
+Both authenticated clients saw the same two players in distinct cells in regular Cube room 2.
+Both clients showed 15 monsters. After the quiz, both players landed on different public tiles in Azran.
+The old private routes did not resume. Both clients displayed each player's new public movement.
+The QA copies of both monster types used one HP and one attack.
+
+2026-12-21. GAME-31. CLIENT-TESTED for regular Cube.
+The public client saw no private actors or quiz at matching coordinates in both rooms.
+It saw the private actors after ticket entry. The Big Cube boundary and follower remain pending.
+
+2026-12-21. GAME-31. STATICALLY VERIFIED. Rule 51 is the only configured ticket for Big Cube.
+`onReqUseItem` sends that ticket to public OX before private instance dispatch.
+CLIENT-TESTED. Both DX11 clients displayed the inactive OX notice and kept both tickets after confirming use.
+The private room boundary still needs a dedicated local fixture. See `party-tebq8cb3/` in the local visual QA output.
+
+2026-12-21. GAME-31. CLIENT-TESTED in a dedicated private Big Cube fixture.
+The same ground click reached `(1365, 1447)` in public and stopped at the private east edge `(1362, 1447)`.
+The owner and hatchling moved inward. The nearby public observer did not see them until they returned to Armia.
+The local ticket bypassed the public OX route. The landing moved to the edge and kept the original room bounds.
+Evidence: `party-i2a3lpy1/big-cube-results.json` in the local visual QA output.
+
+2026-12-21. GAME-114 and GAME-115. CLIENT-TESTED for Normal Water on Windows DX11.
+Both players returned to the public entrance ten seconds after their first clear granted the next scroll.
+On the next run, both entered room 2 when the leader used the reward scroll. Both HUDs started at `02:00`.
+Both entered room 3 automatically after the leader equipped a Silver Angel and completed room 2.
+Room 3 expired after two minutes. Both players returned to the public entrance without a new reward or restart.
+The copied monster templates used one HP and one attack. Magic Chamber clock presentation remains pending.
+Evidence: `party-uftpcq0a/water-results.json` in the local visual QA output.
+
+2026-12-21. GAME-115. CLIENT-TESTED across the Normal Magic Chamber transition on Windows DX11.
+The first room started at `03:00`. After the clear, the EN client showed `00:02` with no monsters remaining.
+Both players moved after ten seconds. Both HUDs showed `02:58` in room 2 with 50 monsters remaining.
+The first room used four nearby one-HP Orcs. The clock durations, room bounds and second room stayed configured.
+The PT monster counter overlapped the minimap at 1024×768. Evidence: `party-0da1a_i6/magic-results.json`.
+
+2026-12-21. Water HUD defect. CLIENT-TESTED. The combat counter still showed `01:37` when the first room granted its reward.
+The ten-second exit period controls when players must use the next scroll. The HUD did not display that period.
+The same remaining-monster counter also overlapped the minimap in Water at 1024×768.
+
+2026-12-21. Cube HUD defect. CLIENT-TESTED. The remaining-monster counter overlaps the minimap at 1024×768 in PT and EN.
+`TMFieldScene::OnPacketRemainCount` positions the counter from the viewport edge.
+The capture pair and the server excerpt are in `party-2i0vidgl/cube-results.json` under the local visual QA output.
+
 GAME-73 (MODERNIZACAO_COMPATIVEL). Reserve and confirm every party landing during a Rune Track relocation.
 This includes a member already at the assigned position. Stop that member's old route on acknowledgement.
 AUTOMATED TESTED. The installed-terrain matrix covered 71 Balrog portal combinations.
@@ -15250,7 +16202,14 @@ A rejected finish granted no fame or medal. The retry kept the same recipient, c
 GAME-37. AUTOMATED TESTED. A lethal hit cleared the victim's live route before the next movement tick.
 An in-place Bless Revival replaced the corpse at the same tile for both the killer and a newly arrived observer.
 The victim stayed there until fresh input. A living witness finished its existing route.
-Win32 observer acceptance remains pending.
+**CLIENT-TESTED** for route interruption. A skeleton stopped PartyLead at `(150, 3789)` during a walk toward the corridor.
+The minimap kept that position through the hit and the death prompt.
+2026-12-21 **CLIENT-TESTED** for in-place recovery on local Windows DX11.
+PartyView died in the Armia border corridor at `(2099, 2134)`.
+The PT Foema arrived after death and cast from the restricted side.
+The EN owner stayed at the death tile. The owner and observer saw the HP bars recover.
+A separate recovery in the same session verified movement on new input.
+See the local `party-jn9msyw1/revival-border-results.json` receipt.
 
 GAME-52. AUTOMATED TESTED for Party Summon on the installed terrain at all five guild city borders.
 With the first permitted landing occupied, the cast used the next permitted tile in each city.
@@ -15286,24 +16245,91 @@ Settlement removed the wall and sent one removal to the observer. A certified ex
 The server rejected a new cast without spending MP, starting cooldown, or restoring collision.
 Win32 gameplay observation remains pending.
 
+2026-12-21, GAME-105. **CLIENT-TESTED** in authenticated PT and EN Win32 DX11 clients.
+PartyLead cast Thorn Wall at (1119, 3553) in Normal Water Room 1. Both views showed it before its lifetime expired.
+The caster reused the same tile. The wall was visible with 11 seconds left on the room timer.
+The room closed 12 seconds after the second cast. Both clients returned to the public entrance with no wall or room HUD.
+The earlier server tests cover observer removal, collision, rejected exits, and the Rune Track cutoff.
+See `party-tcm799v9/water-thorn-wall-acceptance.json` and its captures.
+
 GAME-21. AUTOMATED TESTED with Go race detection and isolated PostgreSQL 18.7.
 The [challenge arena](guild-wars.md#noatum-and-player-challenge-runtime) froze both weighted scores before handling an unknown commit outcome at the deadline.
 The healthy participant returned at the first settlement tick and received one announcement for the original winner.
 The server kept the winner's account reserved until PostgreSQL confirmed the exact transaction.
 Reconciliation released the account and preserved the saved gold and public position. It did not change the result or publish it again.
-The historical timing traces were unavailable for comparison. Win32 gameplay remains unverified.
+The historical timing traces were unavailable for comparison.
+**CLIENT-TESTED** on 2026-12-21 with two authenticated Windows DX11 clients and disposable PostgreSQL.
+The All versus All challenge refused members of the same guild. The same players entered after PartyMate left the guild.
+PartyLead displayed level 111 and PartyMate level 81. Both players kept full HP through the last six seconds.
+Both clients announced PartyLead's team as the winner and returned to their pre-entry positions in Armia.
+The test overlay changed only the match duration to 52 seconds. See `party-6t12twgl` and `party-ljrokutx` in the local visual evidence.
 
 GAME-17. AUTOMATED TESTED. Two roster updates arrived while an account write held the successor's character.
 Commit and certified rejection reconciled the successor with the latest rank. Both sent one masked scene update to the observer.
 An unknown write outcome kept the account reserved and discarded the pending rank repair without observer publication.
 The three cases passed Go race detection with simulated sessions and roster receipts. Win32 gameplay remains unverified.
 
+2026-12-20. GAME-17 and LOC-03. AUTOMATED TESTED with 28 physical DX11 captures in EN and PT.
+The owner and observer kept the original rank while the write was pending. No new packets arrived in either view.
+After acknowledgement, the server sent the new rank 9 in both scene updates. Both clients kept rank 0 and the member mark layout.
+Explicit guild hide and restore updated the mark in both views. After guild removal, the observer still drew the mark.
+The owner's mark disappeared, but the Character panel still showed the old guild name.
+The test used a local bitmap and disabled remote requests. Actor walking and authenticated acceptance remain pending.
+Evidence in local `build/temporary/client-build/visual-guild-label-48207/results.json`.
+
+LOC-03 authenticated recruitment follow-up. The PT client received the acceptance notice and the EN observer saw the new member walk.
+The PT Character panel kept its Guild field empty after reopening. The EN leader's panel displayed QA Armia.
+PostgreSQL confirmed the new membership. Recheck the guild field after correction. The earlier succession and guild mark paths remain pending.
+Evidence is under `build/temporary/client-build/visual-authenticated-48207/party-uibwcqsx/`.
+
+2026-12-21. **LOC-03 and GAME-17. MODERNIZACAO_COMPATIVEL.** Apply confirmed guild metadata to the existing actor.
+The authenticated PT Character panel showed QA Armia after recruitment and cleared it on departure while open.
+Both clients announced the promotion. PostgreSQL stored rank 6. See `party-yfaowqyx` in the local visual evidence.
+In `party-5b0ul572`, PostgreSQL stored rank 9 for the successor and cleared the former leader's membership.
+The successor's client kept the old border and drew the former leader's mark. The packet handler skipped guild fields for existing actors.
+Apply the guild ID and rank without recreating the actor. Update the owner's cached rank before the following score packet.
+See [guild packet ownership](server/operations.md#systems).
+**AUTOMATED TESTED.** The Release x86 solution, guild mark contract, and two WARP suites passed.
+The first installation gate stopped at the separate item 6015 catalog assertion and retained the prior executable.
+**CLIENT-TESTED locally.** After the fix, the owner and observer showed silver at rank 6 and gold at rank 9.
+Both views removed the former leader's mark at departure. The last departure removed the successor's mark and dissolved the guild.
+The authenticated QA build supplied a local bitmap through the existing render path. See `party-dc_bpkhm` for the paired captures and database receipts.
+LOC-03 passed. GAME-17 still requires the authenticated delayed-write and roster-receipt scenarios.
+
+2026-12-21. **GAME-17. CLIENT-TESTED** with disposable PostgreSQL and two authenticated Windows DX11 clients.
+Both clients kept PartyMate's silver sub-leader mark while the guild row write waited on a transaction lock.
+After release, both displayed the gold leader mark. The stored roster moved from ranks 9 and 6 to one member at rank 9.
+The old leader's account had no guild after commit. Two longer test holds reached the write deadline and retained the old roster.
+See `party-kxa9tfl5/delayed-succession-receipt.json` and `party-8t5_jkck` in the local visual evidence.
+The separate-account receipt received its own client check below.
+
+2026-12-21, GAME-17. **CLIENT-TESTED** with two authenticated Win32 DX11 clients and disposable PostgreSQL.
+A held Cargo deposit reserved PartyMate's account. A separate guild row transaction advanced the roster from version 1 to 2.
+The World received version 2 while the account remained reserved. Both clients kept the previous rank display during the hold.
+After the deposit committed, both clients showed PartyMate's gold leader border. Cargo increased by exactly 1,000 gold.
+PostgreSQL held ranks 6 and 9 after the repair. The fixture used the production deposit and guild receipt paths.
+See `build/temporary/client-build/visual-authenticated-48207/party-wy2yw9kx/separate-account-receipt.json`.
+
+2026-12-21. **MODERNIZACAO_COMPATIVEL.** Guild member promotion refused by the Portuguese channel included the English verb `promote`.
+Guild leader refusals now select complete messages for invitation, removal, promotion, alliance and war declaration.
+**AUTOMATED TESTED.** The promotion command sent the right notice for non-leaders and outsiders in both channel languages.
+**CLIENT-TESTED.** The Portuguese promotion refusal fit the top panel at 1024 × 768. See `party-kxa9tfl5/PT-promotion-refusal-pt.jpg`.
+
+2026-12-21. **Local client installation and LOC-01. AUTOMATED TESTED.** Validate the catalog against its configured content partition.
+The installed launch catalogs exclude all four reserved QA IDs. The Go probes accepted beta and launch and rejected mixed locales and incorrect wide effects.
+The native test verifies the 100,000 effect value with a synthetic row. The patch test rejects a reserved entry even when the input is already filtered.
+The loopback probe uses the versioned status response for cache checks and covers the legacy response in the synchronous reader.
+All 35 locale tests passed against the launch catalogs. The three affected checks passed against beta catalogs.
+The reviewed English invitation rows match the canonical digest. See `build/temporary/client-build/wide-catalog-gates/`.
+The Release x86 build passed crash capture, client I/O and three WARP gates.
+The installed executable and crash reporter matched the build hashes. The result is local.
+
 GAME-30. MODERNIZACAO_COMPATIVEL. Restore per-traveler warp publication during [group relocation](server/operations.md#followers-during-teleport).
 The prior order queued every observer creation before the warps. The fresh observer used 13 frames in a 12-slot normal FIFO.
 Retire all stale scenes before the first warp. Publish each warp before admitting the next traveler's optional creation.
 AUTOMATED TESTED with Go race detection. The retained observer received each warp in order.
 The fresh observer received three arrivals and deferred the fourth. Scene retry sent the remaining creation and vitals without replaying its warp.
-Windows server build passed. Win32 gameplay remains unverified.
+Windows server build passed. See the authenticated group arrival below for Win32 evidence.
 
 GAME-54. MODERNIZACAO_COMPATIVEL. Apply acknowledged equipment changes before [hatchling placement](server/operations.md#followers-during-teleport).
 The prior server restored a blocked hatchling with its old mesh and HP after a committed swap or feeding.
@@ -15314,16 +16340,44 @@ A visible hatchling received one score update after feeding increased HP. At the
 A certified rejection preserved both items and the observer view. An indeterminate swap retained account ownership without publishing the proposed change.
 Windows server build passed. Win32 gameplay remains pending.
 
+GAME-54. MODERNIZACAO_COMPATIVEL. On 2026-12-20 the server read hatchling longevity as an added level requirement.
+Check the catalog requirements without reading mount state as item effects. Preserve the stored state.
+AUTOMATED TESTED. The new regression rejects levels below the catalog minimum and accepts the minimum for both mount stages.
+CLIENT-TESTED in local Win32 DX11 with PT and EN clients. Swap piglet 2330 for wolf 2332 and back.
+The owner and observer both showed the equipped model. The tooltip and PostgreSQL confirmed 8,200 and 4,600 HP respectively.
+Feeding raised piglet HP from 3,200 to 8,200. The boar reached 12,000 HP and stayed there after another feed.
+**CLIENT-TESTED** in local Win32 DX11 for the 1:1 arena. The rider and passive hatchling entered together with their respective owners.
+Both owners moved inside the arena. The rider switched to a passive hatchling, which appeared with the equipped model.
+After the timer expired, both clients displayed the draw notice and showed both hatchlings at the original Armia positions.
+See `build/temporary/client-build/visual-authenticated-48207/party-chxfqwzn/`.
+GAME-31 still requires Big Cube client acceptance.
+
+2026-12-21, GAME-54. **CLIENT-TESTED** in authenticated PT and EN Windows DX11 clients.
+A local QA fixture withheld placement after a warp. The observer saw no follower after the owner equipped wolf 2332.
+After release, both clients showed the wolf. The tooltip and disposable PostgreSQL confirmed 4,600 HP.
+The server reused actor ID 8429. See `party-msaqu6s2` in the local visual evidence.
+
 GAME-02 and GAME-54. AUTOMATED TESTED under Go race detection with simulated sessions.
 Repeated private group scene retries admitted the observer's hatchling before its peer and the peer's hatchling.
 A confirmed swap updated the deferred hatchling. Its first creation carried the new mesh and 175 HP with the same ID.
 When the peer changed runtimes before completion, the observer received one peer removal and no old follower creation.
-The peer's hatchling was absent from the overlapping public viewer's scene at completion. Win32 gameplay remains unverified.
+The peer's hatchling was absent from the overlapping public viewer's scene at completion.
+
+2026-12-21, GAME-02 and GAME-30. **CLIENT-TESTED** with the installed Windows DX11 executable in PT and EN.
+Two party members entered Water Normal room 1 with one scroll. Both clients showed both characters and both hatchlings after arrival.
+The local server trace recorded one warp per traveler in the same runtime before publishing both followers.
+See `party-qmlm1k39` in the local visual evidence. The race tests supply the queue retry and public observer isolation evidence.
 
 PERF-26. AUTOMATED TESTED under Go race detection with a 16-slot simulated observer queue.
 A Beastmaster recast retired only the displaced creature. Recasting and retrying while the queue was full added no frames.
 After the queue drained, the observer received one creation with the same ID and HP. The creature retained its active effect.
 Win32 frame timing remains unverified.
+
+2026-12-21, PERF-26. **CLIENT-TESTED** in authenticated Win32 DX11 at 1024 × 768.
+The scene kept the same three familiars during four idle windows and four stable recasts. The server created zero actors on each recast.
+The median was 8.334 ms in both groups. P95 was 8.594 ms across 1,921 idle frames and 8.582 ms across 1,922 recast frames.
+The client stayed focused and performed no terrain or map object loads during the measured windows.
+See `party-7on_5pqt/summon-frame-acceptance.json` and its timing traces.
 
 GAME-11. AUTOMATED TESTED with Go race detection on the installed terrain.
 All 16 configured quest routes processed three competing requests with zero, one, and two available tiles.
@@ -15331,12 +16385,19 @@ Extra arrivals kept their items, gold, counters, and origin positions. Two avail
 Each successful arrival released its reservation and sent one warp to the destination observer. Survivor redeemed the seal and retained 49 visits.
 The previous character logout and level cap checks also passed. Win32 NPC and gameplay acceptance remain pending.
 
+2026-12-20, GAME-11. **CLIENT-TESTED** with authenticated Windows DX11 clients. Reused the [seven patrol entry receipts](../build/temporary/client-build/visual-authenticated-48207/quest-arrival-timing.json).
+Both profiles confirmed the seven doors and reached the quest destinations. Five ticketed entries consumed one item per character in disposable PostgreSQL.
+The Blessing Priest follow-up confirmed rejection at level 69 and entry at level 70 on the same quest settlement path.
+
 GAME-94. AUTOMATED TESTED with Go race detection on the installed terrain.
 Eight dispatcher cases covered both public directions, both challenge boundaries, and overlapping private rooms.
 The search skipped landings beyond eight cells, the caster's tile, and cells outside the challenge arena.
 Valid moves reached the owner and the same-room observer. Public and other-room observers received no move.
 Rejected moves preserved mana and cooldown. Challenge moves preserved the saved public position.
 A separate closed-gate test rejected the cast across the gate and verified the Freeze Spiral target area. Win32 gameplay remains pending.
+CLIENT-TESTED (local partial) on 2026-12-20. The owner minimap matched three public destinations between one and eight cells away.
+The PT caster and EN observer received the same public movement events. After both entered a 1:1 challenge, the caster moved from (189, 4045) to (185, 4040).
+Physical boundary rejection, private observer isolation and landing search cases remain pending.
 
 PERF-23. STATICALLY VERIFIED for the current 7.48 skill catalog.
 Resurrection and Bless Revival each select one target. Only a dead Resurrection caster can produce a recall result.
@@ -15348,19 +16409,34 @@ Citizenship, kingdom, and guild writes held a shortcut edit until acknowledgemen
 Reopening the account after autosave preserved the edited slot, all other slots, and the alternate form.
 In channel 2, guild creation preserved the class token. The server admitted Rescue and rejected a different class's Heal.
 The first guild fixture used channel 3 and hit the guild citizenship limit. The launch covers channels 1 and 2.
-Win32 interaction and coordinated activation remain pending.
+**CLIENT-TESTED** on 2026-12-21 in `party-ggpwb__d`. The EN client switched from TransKnight to Foema and displayed both bars.
+The second page cast Haste. The client displayed the buff and the server recorded 52 MP spent. Both TransKnight pages returned on switchback.
+Coordinated activation remains pending.
 
 GAME-106. AUTOMATED TESTED with Go race detection on disposable PostgreSQL 16.16.
 A Celestial switch and return preserved both shortcut pages of each form after autosave and account reload.
 This passed for matching and different classes. Neither prior revision could edit the returned form.
 A database rejection preserved the original form and stone. The deferred edit applied after rejection.
 A simulated lost acknowledgement after commit quarantined the account and discarded its deferred edit.
-Win32 interaction and coordinated activation remain pending.
+**CLIENT-TESTED** on 2026-12-21 in `party-ggpwb__d`. A same-class PT switch and a cross-class EN switch showed both pages before and after return.
+PostgreSQL confirmed that each form kept its 20 slots and each switch consumed one stone.
+Coordinated activation remains pending.
 
 PERF-17. AUTOMATED TESTED with Go race detection and the world clock at the expiry boundary.
 Carry and Cargo each sent one source confirmation and one empty-slot update before, at, and after expiry.
 Only the pre-expiry acknowledgement created an audible ground item for the source and observer. Expiry released the cell without scene traffic.
-Win32 display and sound remain pending.
+**CLIENT-TESTED (partial).** In `party-wq_6pm_q`, two committed Carry drops cleared the EN source slots.
+Both objects appeared in the EN and PT views. The session ended before the natural disappearance capture.
+**CLIENT-TESTED (partial)** on 2026-12-21 in `party-ohfvrb5e`. The server committed Carry item 412 at 01:11:56 local time.
+Both fixed client views showed the item at 01:13:46 and showed the same tile empty at 01:14:02.
+**CLIENT-TESTED (partial)** in `party-y13c9sqk`. Backpack opened Cargo, and the donor dropped item 412 from slot zero.
+PostgreSQL showed nine units before the drop and no item in the account after acknowledgement.
+Both clients showed the drop just before the two-minute deadline and the empty tile seven seconds after it.
+Audible playback on the client remains pending.
+
+2026-12-21. **CLIENT-TESTED** for PERF-17 audio. A subsequent Cargo drop of item 412 played the item-drop sample once on the PT observer.
+Its 21-second process capture around natural expiry had no samples above dither. The earlier Carry and Cargo captures show the visual removal.
+The audio run is `build/temporary/client-build/visual-authenticated-48207/party-1qu4gqf3/`.
 
 GAME-09. AUTOMATED TESTED with Go race detection in English and Portuguese.
 Two monster kills shared one critical write. With zero or seven occupied cells, both event rewards reached the ground without a notice.
@@ -15386,6 +16462,12 @@ GAME-113. AUTOMATED TESTED with Go race detection and the installed Hell Gate da
 Each of two members received one counter after partial replacement and one after recovery. The blocked retry sent none.
 Each counter matched the live attacker count. A player outside the room received no counter. Win32 display remains pending.
 
+2026-12-21. GAME-113. CLIENT-TESTED in the Hell Gate opening on Windows DX11.
+Both clients showed zero during admission and one after the spider appeared.
+Killing the spider changed both counters to nine. The countdown continued at the same deadline.
+The fixture shifted the admission start minute and used a nearby one-HP spider. The corridor wave stayed configured.
+The PT counter overlapped the minimap at 1024×768. Evidence: `party-myz2crgu/hell-gate-results.json`.
+
 PERF-36. STATICALLY VERIFIED for solitary and grouped replacement. Each queued death uses its own formation pointer.
 A solitary actor has no formation. A returning leader updates only the live slots in its group.
 Existing AUTOMATED TESTED evidence covers the solitary deadline and persistence, plus equal, staggered and blocked group placement.
@@ -15395,10 +16477,98 @@ Only the original caster and the eligible party member gained EXP. Their confirm
 The fallen member, the member across the sector boundary, and the later caster saw the death without receiving EXP.
 The private member received no combat frame. A certified rejection sent no kill confirmation or balance update. Win32 display remains pending.
 
+2026-12-21, GAME-110. **CLIENT-TESTED** in three authenticated Windows DX11 clients.
+All three views showed the lethal fourth pulse. The original caster and party member each gained 2,600 EXP.
+The alternate caster stayed at zero. PostgreSQL matched all three displayed totals.
+A disposable server assembled the party and invoked the skill effect producer at the fourth pulse's deadline.
+See `build/temporary/client-build/visual-authenticated-48207/party-9zjwlyzb/poison-credit-acceptance.json`.
+
+2026-12-21, GAME-41 and GAME-55. **CLIENT-TESTED** with authenticated PT and EN Windows DX11 clients.
+The two party profiles executed individual damage and healing skill producers. Both clients showed the effects and updated health and mana bars.
+The PT editor and HUD captures, plus the EN damage and healing captures, are in `party-dnnrwebk`.
+
+2026-12-21, GAME-04. **CLIENT-TESTED** with authenticated Windows DX11 clients.
+The party summon accepted one and five tiles, refused the eight-tile request, and Fire reached the target after movement.
+The refusal panel and admitted effects are in `party-1dk_zshv`.
+
+2026-12-21, GAME-56. **CLIENT-TESTED** with authenticated PT and EN Windows DX11 clients.
+Arcana and Celestial item feedback appeared with the inventory and tooltip panels after acknowledgement.
+The PT and EN captures are in `party-10xv89ux`, `party-ll9jv3vu`, and `party-fybu6qr0`.
+
+2026-12-21, LOC-11. **CLIENT-TESTED** with authenticated PT and EN Windows DX11 clients.
+The shop, inventory, split dialog, travel captions, and merchant-area views rendered in both locale packs.
+The paired captures are in `commerce-1c8ik_5a`.
+
+2026-12-21, LOC-14. **CLIENT-TESTED observation remains pending.**
+The Celestial capture showed a specific rule refusal. Both clients used the Portuguese QA channel.
+Verify the generic equipment admission refusal on separately configured English and Portuguese channels.
+
+2026-12-21, LOC-14. **CLIENT-TESTED** with authenticated Windows DX11 on separate EN and PT channels.
+Both clients showed the localized generic refusal and retained the powder after the refinement request.
+A disposable server forced the normal persistence busy error. The client sent the native request.
+See `build/temporary/client-build/visual-authenticated-48207/party-q2tmcb8d/equipment-admission-acceptance.json`.
+
+2026-12-21, PERF-23. **CLIENT-TESTED** with authenticated Windows DX11 party clients.
+The owner and observer showed health and mana bars before damage, after the actor was recreated, and after revival.
+The paired death, revival, and roster captures are in `party-owd8e9go`.
+
+2026-12-21, GAME-07. **CLIENT-TESTED** with authenticated PT and EN Windows DX11 clients.
+The Big Cube private corridor admitted the owner, blocked the outside route, and returned the player after an incorrect answer.
+The owner and observer captures are in `party-i2a3lpy1`.
+
+2026-12-21, GAME-102. **CLIENT-TESTED** with authenticated PT and EN Windows DX11 clients.
+Water Normal showed room entry, the room boss, combat, and return to the public area after timeout.
+The lifecycle captures are in `party-uftpcq0a`.
+
+2026-12-21, GAME-74. **CLIENT-TESTED** with authenticated PT and EN Windows DX11 clients.
+Rune Track displayed the floor, the dropped rune, the reward confirmation, and the collected rune after recovery.
+The paired floor and reward captures are in `party-kwubqmbo`.
+
+2026-12-21, GAME-09. **CLIENT-TESTED partial observation.**
+The full-inventory refusal appeared in PT and the EN observer confirmed that the ground item remained.
+This was manual pickup. Verify the separate no-space notice after a committed monster reward in both channel languages.
+Evidence is in `party-wq_6pm_q/PT-fairy-full-refusal.jpg` and `EN-ten-stays-on-ground.jpg`.
+
+2026-12-21, GAME-09. **CLIENT-TESTED** with authenticated Windows DX11 on separate EN and PT channels.
+Both clients showed the localized no-space panel and gained 2,550 EXP after the kill.
+The disposable inventory and all nine ground cells were full. Each server log recorded both rejected reward drops.
+See `build/temporary/client-build/visual-authenticated-48207/party-iaq7c7q2/ground-reward-acceptance.json`.
+
+2026-12-21, GAME-94. **CLIENT-TESTED partial review.**
+The retained DX11 session proves public displacement, 1:1 challenge movement, and no-mana refusal.
+It contains no valid capture of an occupied landing or exhausted destination search, so GAME-94 remains open.
+
+2026-12-21, GAME-94. **CLIENT-TESTED partial review** from three authenticated Win32 DX11 clients.
+A disposable server probe reserved the target and its two-cell ring. The cast kept its position, MP and cooldown.
+With only the target reserved, it moved from (2112, 2042) to (2114, 2043) and spent 44 MP.
+The public owner and peer received that movement. Later private casts preserved the saved public coordinates.
+The authenticated public observer at (188, 4045) received zero Illusion packets during the challenge.
+A wall blocked one private cast before movement or cost. A walkable target outside the arena remains to be checked.
+See `party-b7yki7u6/illusion-boundary-acceptance.json`.
+
+2026-12-21, GAME-94. **CLIENT-TESTED**. This session closes the remaining arena boundary check.
+The local test server changed the challenge entry tile to (194, 4036).
+The installed DX11 client targeted two walkable tiles outside the arena, within range and line of sight.
+Both casts kept position, MP, cooldown and saved public coordinates. The owner received no movement packet.
+See `party-q68_56eh/challenge-edge-acceptance.json`.
+
+2026-12-21, GAME-23. **CLIENT-TESTED partial review.**
+The retained captures cover Trainer, Arch oath, Rune Track, and arena states across PT and EN.
+They do not show every required state with the party panel, maximum HP, level, and row order together, so the gate remains open.
+
+2026-12-21, GAME-23. **CLIENT-TESTED.** Three local Windows DX11 windows showed the same three party rows in order.
+The server published current and maximum HP to both observers. The side panel drew their ratio and displayed the level.
+Trainer III raised maximum HP from 124 to 163. Four Arch oaths reduced displayed level from 370 to 360.
+Rune Track damage reduced the bar to 1,000/8,000. The arena hazard reduced it to 6,000/8,000, and death cleared it.
+The exit restored the roster bar to 200/8,000. The server also sent that recovery to a distant member during scheduled exit.
+The diagnostic death left the owner's large HUD at zero and the return prompt open in the immediate post-exit capture.
+Natural arena death and the owner HUD after the next vitals update were outside this setup and need a separate check.
+Evidence: local `visual-authenticated-48207/progression-fuet0cqo/party-progression-acceptance.json`.
+
 GAME-87. AUTOMATED TESTED with two parties in the Rabbit King room and Go race detection.
 Active objectives sent each party its own progress. A party with a zero target received none.
 After victory, both parties stopped receiving progress while the reward write was held and after it completed.
-Population updates resumed, and the winner received the prize once. Win32 display remains pending.
+Population updates resumed, and the winner received the prize once. See the [authenticated Rune Track follow-up](#december-21-authenticated-rune-track-follow-up).
 
 PERF-07. AUTOMATED TESTED with Go race detection across 13 chat and four staff delivery routes.
 Available queues admitted every expected frame. Pressured queues refused one complete batch, counted one omission, and kept the next required update.
@@ -15409,6 +16579,13 @@ PERF-08. AUTOMATED TESTED with Go race detection across two changed definitions 
 Each eligible observer received one final replacement per actor. The private actor stayed private, and a slow observer recovered the two final public actors.
 The ordered batch kept the lowest valid HP ceiling and advanced the poll cursor past stale and invalid entries.
 Existing evidence covers an in-flight purchase during a stock edit. Live gameplay measurements remain pending.
+
+2026-12-21, PERF-08. **CLIENT-TESTED** with authenticated PT and EN Win32 DX11 observers.
+The server polled 100 revisions from one committed batch in disposable PostgreSQL.
+Each observer received one removal and one final creation for the same actor.
+The final packet retained 80 current HP with 120 maximum HP and face 245.
+The EN view showed the initial and final models in the same position.
+See `party-2sojxrby/npc-revision-acceptance.json`. The earlier 300-observer measurement used automated queues.
 
 ECON-01. Correct the [read-only launch census](server/public-launch.md#legacy-spirits-seal-census) for malformed asset data.
 The old query reported zero unexpected snapshots for twelve malformed cases. It counted six capsules as requiring recovery.
@@ -15437,6 +16614,12 @@ The equipped hatchling deferred under crowding. Reopening a public tile restored
 Owner and observer visibility returned. The observer received the movement frame during normal idle follow.
 The first Armia result passed. The other cities passed after the fixture supplied a store for hometown persistence.
 The earlier Big Cube and challenge tests establish private-space behavior. Win32 gameplay acceptance remains pending.
+
+2026-12-21. GAME-53. CLIENT-TESTED at the Armia guild gate on Windows DX11.
+Both views showed the passive hatchling stay outside when its nonmember owner clicked inside.
+The server recalled the owner to the public square. The gate observer lost both actors and saw them again in the square.
+The fixture assigned Armia to the test guild and placed the clients beside the gate.
+Evidence: `party-hiisd4um/guild-border-results.json`.
 
 Three additional Windows log-reader cases passed under race detection.
 They cover backup receipt display and journal pagination after a short scan or reply size limit.
@@ -15485,7 +16668,9 @@ Host configuration and the independent restore hook remain pending.
 GAME-26. TestDropPageBodiesStableAcrossChannelRebuilds passed with the Go race detector.
 The server dispatcher returned 1,448 ordinary and 1,520 event pages per simulated channel.
 Across three rebuilds per scenario, 17,808 page bodies matched their respective channel baselines after normalizing the catalog generation field.
-All 12 old-generation queries returned empty pages. Win32 presentation acceptance remains pending under GAME-24 and GAME-25.
+All 12 old-generation queries returned empty pages.
+GAME-24 passed [Win32 presentation acceptance](protocol/drop-list.md#wire-v2) on 2026-12-20.
+2026-12-21, GAME-25. **CLIENT-TESTED** in authenticated PT and EN Win32 DX11 clients. The guild target, action menu, promotion dialog and acknowledgement rendered in both locales, and the selected member changed to sub-leader. The current source uses the localized `_WG_Only_Leader_Can_Promote` key. A fresh authenticated non-leader run displayed `Somente o líder pode promover membros da guilda.` in `party-hc1af_ps/PT-promotion-refusal-current.jpg`. The 7.48.207 installation used for the report still contains the older generic `%s` catalog and must be rebuilt before retesting that notice.
 
 ### Server rejection coverage
 
@@ -15537,7 +16722,10 @@ The source files match the recorded candidate manifest. This review reused the i
 GAME-06 and LOC-05. AUTOMATED TESTED. All 41 configured routes and two Kefra blocks passed in EN and PT with the Go race detector.
 The account save staged gold and applicable hometown bits. Hall entry put the ticket in the same write.
 Acknowledgement preceded the warp, balance update, and localized arrival packet.
-The panel layout, interaction and trip still need Win32 acceptance.
+CLIENT-TESTED. The installed 7.48.207 DX11 client completed the Armia Field to Dungeon route in both PT and EN.
+Each client displayed the native confirmation with the destination and 700 gold, arrived at Dungeon, and showed the localized arrival banner.
+The balance changed from 1,000 to 300, and the server log recorded one committed teleport from (2669,2157) to (146,3775) with gold=-700 in each isolated run.
+Evidence: [PT captures](../build/temporary/client-build/visual-authenticated-48207/party-rea5odr9/) and [EN captures](../build/temporary/client-build/visual-authenticated-48207/party-19z3j5pe/).
 
 ### Expiry and guild refresh acceptance
 
@@ -15545,8 +16733,21 @@ PERF-21. AUTOMATED TESTED. Periodic damage coincided with expiry of a health pot
 Both viewers received one final score frame when damage remained visible and when HP clamped to the restored maximum.
 Native bars remain pending.
 
+2026-12-21, PERF-21. **CLIENT-TESTED** in two authenticated Windows DX11 views.
+The owner and observer bars matched the damage and restored health limit in both cases.
+Mana dropped to 0 and 280 respectively. The two views showed the same values in their overhead bars.
+A disposable server aligned the poison pulse and potion expiry. The normal tick applied both changes.
+See `build/temporary/client-build/visual-authenticated-48207/party-1i2z596i/vitals-acceptance.json`.
+
 PERF-28. AUTOMATED TESTED. Retained receipts cover detached removal, exact slot packets, no repeated acknowledgement, and expiry in the World loop.
-The first-equip case sent the Shire expiry to the owner. Native timer and removal display remain pending.
+The first-equip case sent the Shire expiry to the owner.
+**CLIENT-TESTED.** The PT Gold Angel tooltip displayed the remaining relative duration. PostgreSQL confirmed the active expiry.
+The fresh PT Shire showed its three-day duration in Carry. First equip displayed the fixed local date and persisted a 259,200-second lifetime.
+The EN Shire expired in game. Both views lost the horse and the EN equipment slot emptied. The tooltip stayed visible under a stationary pointer.
+**STATICALLY VERIFIED.** The slot update now hides the retired visual's tooltip before release. `MODERNIZACAO_COMPATIVEL`.
+**AUTOMATED TESTED.** Release x86 built. Architecture checks reported only the existing QA amulet 6015 catalog mismatch.
+**CLIENT-TESTED.** The corrected EN client cleared the slot and tooltip with the pointer stationary after PostgreSQL removed the expired row.
+See `party-wq_6pm_q`, `party-ez9timtt` and `party-4y3cjhno`. The last capture used SHA-256 `ACE87E62BF276B05E4EAE78797CF47B5B93E4EBD30E95BDB52E65B05CBFB082B`.
 
 PERF-18. AUTOMATED TESTED. Retained Windows receipts show a guild refresh preserved the departing character while its final save owned it.
 The guild creation and admission cases reached final save after disconnect. Combined autosave and representative timing remain pending.
@@ -15568,19 +16769,44 @@ Floor display, portal confirmation and recovery still need Win32 acceptance.
 
 GAME-88. AUTOMATED TESTED. Eight EN and PT cases checked localized reward receipts, delivery to inventory or floor, and rollback after certified rejection.
 After save acknowledgement, each floor reward retained its owner and item identity. A second acknowledged write moved it to inventory and sent one pickup confirmation.
-Receipt display and pickup still need Win32 acceptance.
+See the [authenticated Rune Track follow-up](#december-21-authenticated-rune-track-follow-up) for receipt and ground display.
+
+#### December 21 authenticated Rune Track follow-up
+
+**GAME-87. CLIENT-TESTED locally.** Both Windows DX11 clients showed 49 / 50 before the last GoldCabuncle kill and 50 / 50 when the Rabbit King appeared.
+The counter cleared after victory and stayed hidden during movement in the room.
+
+**GAME-88. CLIENT-TESTED locally.** The leader received Tiwaz in Carry and 33,000,000 gold. PostgreSQL confirmed item 5131 and a final balance of 133,000,000.
+The other member kept all 63 slots occupied and saw the Tiwaz on the ground with the floor notice. The channel supplied PT notices to both clients.
+
+The isolated +6 encounter used two authenticated clients at 1024 × 768.
+The fixture seeded 49 collections, extended preparation, moved the landing and targets, limited other spawns and set both targets to one HP.
+Registration, the last collection, boss defeat and reward settlement used actual client actions and the local PostgreSQL database.
+See `build/temporary/client-build/visual-authenticated-48207/party-kwubqmbo/`.
 
 ### Field population in both channels
 
 GAME-13. AUTOMATED TESTED. The Windows preflight prepared both candidate worlds from 4,302 shared generator groups with no terrain rejection.
-The preflight ended before opening game listeners or persistence. Travel in the installed client remains pending.
+CLIENT-TESTED. The same authenticated route rendered the Dungeon field after the paid arrival in both installed language profiles.
+The GAME-06 captures cover the public portal population path.
+**CLIENT-TESTED** at the corrected Field0129 sector. Both authenticated clients saw the local skeletons after arrival.
+PartyLead walked one tile diagonally before the hit. The server named `Esqueleto` as the attacker for both players.
+See `build/temporary/client-build/visual-authenticated-48207/party-xgn3261a/`.
 
 ### Mixed combat reaction and settlement
 
 GAME-36. AUTOMATED TESTED. A two-target skill hit a surviving boss and defeated a second mob in two Go race cases.
 The caster and observer received the initiating skill, retaliation, player HP, boss phase notice and boss HP in order.
 Commit confirmed the second mob's defeat once. Certified rejection restored its HP without publishing a defeat or replaying combat.
-A distant player received no scene frames. Combat playback in the installed client remains pending.
+A distant player received no scene frames.
+
+2026-12-21, GAME-36. **CLIENT-TESTED** with authenticated EN and PT Windows DX11 clients.
+Both clients received the two-target attack, Flash retaliation, HP and phase notice before the first defeat confirmation.
+The caster lost 188 HP. The boss stayed alive at 5,821 HP. PostgreSQL held the other target's reward until commit.
+The poison tick then defeated the boss. Each client received one hit and one defeat confirmation for that tick.
+The caster saw two awards of 510 XP. PostgreSQL recorded 1,020 XP and 356 gold.
+The fixtures staged the cast and poison. Production combat and persistence handled both defeats.
+See `build/temporary/client-build/visual-authenticated-48207/party-vbs04ptp/mixed-combat-acceptance.json`.
 
 ### Party roster after progression, floor damage and arena events
 
@@ -15652,6 +16878,13 @@ PostgreSQL rejected the first medal write. After recovery, the winner received t
 Both cases checked durable state, publication after acknowledgement and the other channel's unchanged war state.
 Retained city and seal cases cover caps, settlement and final seal progression. Win32 war display and medal receipt remain pending.
 
+2026-12-21, PERF-38. **CLIENT-TESTED.** Two installed Win32 DX11 clients saw the scheduled tower result.
+The PT winner saw the green medal icon, item name and award notice. The EN observer's inventory stayed empty.
+Both received PT war notices from the PT channel. The winner alone received one slot update after the result.
+PostgreSQL recorded item 4055 in slot zero and 100 additional guild fame. Later ticks left both unchanged.
+The fixture staged a contested round and increased the winner's HP to survive nearby trolls before cutoff.
+Evidence: local `visual-authenticated-48207/tower-medal-bqlvln_q/tower-medal-acceptance.json`.
+
 PERF-42. AUTOMATED TESTED. Four Windows pairs used PostgreSQL 18.7 and replaced only the roster writes in the baseline.
 The current writer used nine SQL statements with one to four characters, including the shared Mortal and Arch name.
 The four-slot median fell from 2.25 to 1.96 ms for a stable roster and from 2.93 to 1.67 ms with a rename.
@@ -15664,6 +16897,17 @@ The server process used less CPU in three pairs and the same CPU in one. Median 
 Actor p99 stayed near 2.0 ms. End-to-end p99 improved in three pairs and rose in one.
 The median of the four end-to-end p99 values rose from 46.1 to 54.3 ms.
 The later [autosave timeline](#autosave-latency-trace-and-disposable-client-removal) checked where the latency accumulated.
+
+### Disabled field meshes
+
+2026-12-21, PERF-10. **CLIENT-TESTED** in an authenticated Win32 DX11 field session at 1024 × 768.
+One copy of `Field1129.dat` retained 154 disabled records. The second removed those records and preserved 1,719 records byte for byte in order.
+Both copies kept 2,765 ground object nodes. The torches remained visible and animated in the same fixed view.
+Across three four-second windows per copy, p95 frame time was 8.569 ms with the records and 8.567 ms without them.
+The run measured 1,440 and 1,441 frames, respectively.
+A separate local diagnostic build counted zero mesh lookups and zero load attempts for each ID from 520 to 530.
+It counted 2,048,000 lookups and 209 load attempts overall.
+See `visual-disabled-mesh-qa/disabled-mesh-acceptance.json`.
 
 ### Autosave latency trace and disposable client removal
 
@@ -15853,11 +17097,11 @@ The approved production backup still needs ownership, write, and reopen checks o
 
 ### Current installed crash capture
 
-QA-02. AUTOMATED TESTED. Receipt `f6d5ff7e14d848158ac207b0a759801d` matches the installed Win32 client and reporter.
+QA-02. AUTOMATED TESTED. Receipt `b0c7796c5b5d4326ad36d48e4d07bb7b` matches the locally installed Win32 client and reporter.
 Its retained log records 250 checks and zero failures. Five fatal cases produced valid dumps with matching exception codes and thread IDs.
 Windows Error Reporting produced both external dumps. Normal exit and a handled exception produced no dump.
-This receipt supersedes the [earlier candidate receipt](#december-17-candidate-validation).
-The launch archive and in-game acceptance remain separate release gates.
+The published patch retains the pair recorded in receipt `f6d5ff7e14d848158ac207b0a759801d`.
+The [paired trade controls](#paired-trade-controls) record authenticated local acceptance of the new candidate.
 
 ### Compose recovery with inherited client catalogs - MODERNIZACAO_COMPATIVEL
 
@@ -15914,4 +17158,6 @@ Patch 48206 supplies three item tables. Seven catalogs still come from the basel
 The local filter cleared all ten. The patch publisher now validates them before SSH and binds the verified archive to its upload digest.
 The focused checks accepted the filtered set and refused missing, duplicate and reserved catalog entries.
 A mocked upload confirmed the digest handoff and refused the retained 48206 patch before transport.
-The selected launch archives, approved database ownership census and actual installation acceptance remain pending.
+The published patch 48207 replaced all ten catalogs. HTTP and HTTPS downloads matched all 29 archive entries.
+The restored production snapshot contained zero reserved items in accounts, projections and shops, and zero active QA NPC definitions.
+The local installation matched all 29 files. The owner confirmed shop use, combat, player trade, and NPC purchases and sales in 7.48.207. See the [48207 release receipt](../.agents/research/release-history.md#patch-48207-beta-candidate--2026-12-20).

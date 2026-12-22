@@ -580,7 +580,10 @@ int TMFieldScene::OnControlEvent(unsigned int idwControlID, unsigned int idwEven
 			m_nHellStoreValue >= TMB_HELLSTORE_SELECT_1 && m_nHellStoreValue <= TMB_HELLSTORE_SELECT_4 &&
 			m_pMessageBox && !m_pMessageBox->IsVisible())
 		{
-			m_pMessageBox->SetMessage(g_pMessageStringTable[144], m_nHellStoreValue, 0);
+			const bool dionys = m_merchantPricePolicies.IsDionys(m_dwHellStoreID);
+			const char* prompt = dionys ? ui_text::RowOr(g_UIString, ui_text::kDionysCraftPrompt,
+				"Create a random item from this category?") : g_pMessageStringTable[144];
+			m_pMessageBox->SetMessage(const_cast<char*>(prompt), m_nHellStoreValue, 0);
 			m_pMessageBox->m_dwArg = m_dwHellStoreID;
 			m_pMessageBox->m_npcTarget = m_dwHellStoreID;
 			m_pMessageBox->SetVisible(1);
@@ -836,8 +839,8 @@ int TMFieldScene::OnControlEvent(unsigned int idwControlID, unsigned int idwEven
 					offer.MyCheck || pMyCheckButton->m_bSelected || offer.TradeMoney == nInputValue)
 					break;
 
-				pMyCheckButton->m_bSelected = 0;
-				pOpCheckButton->m_bSelected = 0;
+				pMyCheckButton->SetSelected(0);
+				pOpCheckButton->SetSelected(0);
 
 				m_dwLastCheckTime = g_pApp->m_pTimerManager->GetServerTime();
 
@@ -4611,6 +4614,15 @@ void TMFieldScene::ResetTradeSession()
     m_tradePeer = 0;
     m_peerRevision = 0;
     memset(m_peerSeals, 0, sizeof(m_peerSeals));
+
+    // A closed trade must not retain a tooltip that points at a deleted item.
+    SGridControl::m_pLastMouseOverItem = nullptr;
+    SGridControl::m_sLastMouseOverIndex = -1;
+    m_capsuleHoverId = 0;
+    m_capsuleTooltipInfo = {};
+    m_capsuleTooltipDirty = false;
+    if (m_pDescPanel)
+        m_pDescPanel->SetVisible(0);
 }
 
 int TMFieldScene::ReceiveTradeState(MSG_STANDARD* packet)

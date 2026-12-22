@@ -36,7 +36,7 @@ input::placeholder { color: #969c90; }
 .skip:focus { position: fixed; z-index: 10; top: 10px; left: 10px; padding: 12px; background: var(--raised); color: var(--text); }
 
 /* Public pages retain the original frame, with quieter typography and spacing. */
-.site-header { gap: 24px; padding: 40px 16px 12px; }
+.site-header { gap: 16px; padding: 12px 16px; }
 .logo img { width: min(240px, 65vw); height: auto; }
 nav { gap: 8px; }
 main { margin-top: 24px; }
@@ -97,7 +97,6 @@ body:not(.admin) :is(th, td) { padding: 10px 8px; border-color: var(--line); whi
   .admin .panel-heading { flex-wrap: wrap; gap: 10px; }
 }
 @media (max-width: 480px) {
-  .site-header { padding-top: 24px; gap: 18px; }
   nav { gap: 6px; }
   nav .button { min-width: 0; padding-inline: 12px; }
   body:not(.admin) .panel { border-width: 12px; border-image-width: 12px; padding: 14px 10px; }

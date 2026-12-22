@@ -67,12 +67,12 @@ func (w *World) requireGuildLeader(ch *model.Char) (*model.Guild, error) {
 	return guild, nil
 }
 
-// guildAuthMessage translates authorization errors into panel text.
-func guildAuthMessage(err error, action string) string {
+// guildAuthMessageKey selects a complete localized authorization notice.
+func guildAuthMessageKey(err error, leaderNotice string) string {
 	if errors.Is(err, errGuildNotLeader) {
-		return fmt.Sprintf("Only the leader can %s.", action)
+		return leaderNotice
 	}
-	return "You do not belong to a guild."
+	return "_WG_Do_Not_Belong_Guild"
 }
 
 // guildOf resolves membership through the canonical registry.
@@ -307,7 +307,7 @@ func (w *World) guildCommandInvite(s *net.Session, p *Player, arg string) {
 	}
 	guild, err := w.requireGuildLeader(p.Char)
 	if err != nil {
-		s.Send(wire.MessagePanel(w.tr(guildAuthMessage(err, "invite"))))
+		w.panel(s, guildAuthMessageKey(err, "_WG_Only_Leader_Can_Invite"))
 		return
 	}
 	if strings.EqualFold(target, p.Char.Name) {
@@ -521,7 +521,7 @@ func (w *World) guildCommandExpel(s *net.Session, p *Player, arg string) {
 	}
 	guild, err := w.requireGuildLeader(p.Char)
 	if err != nil {
-		s.Send(wire.MessagePanel(w.tr(guildAuthMessage(err, "expel"))))
+		w.panel(s, guildAuthMessageKey(err, "_WG_Only_Leader_Can_Remove_Members"))
 		return
 	}
 	if strings.EqualFold(target, p.Char.Name) {
@@ -647,7 +647,7 @@ func (w *World) guildCommandSubLeader(s *net.Session, p *Player, arg string) {
 	}
 	guild, err := w.requireGuildLeader(p.Char)
 	if err != nil {
-		s.Send(wire.MessagePanel(w.tr(guildAuthMessage(err, "promote"))))
+		w.panel(s, guildAuthMessageKey(err, "_WG_Only_Leader_Can_Promote"))
 		return
 	}
 	promoted := w.guildPlayerByName(target)
@@ -714,7 +714,7 @@ func (w *World) onGuildAlly(s *net.Session, pkt []byte) {
 	allyID := uint16(binary.LittleEndian.Uint32(pkt[16:20]))
 	guild, err := w.requireGuildLeader(p.Char)
 	if err != nil {
-		s.Send(wire.MessagePanel(w.tr(guildAuthMessage(err, "ally"))))
+		w.panel(s, guildAuthMessageKey(err, "_WG_Only_Leader_Can_Form_Alliance"))
 		return
 	}
 	// The client claims its own guild in the first field; do not trust it.
@@ -781,7 +781,7 @@ func (w *World) onGuildWar(s *net.Session, pkt []byte) {
 	}
 	guild, err := w.requireGuildLeader(p.Char)
 	if err != nil {
-		s.Send(wire.MessagePanel(w.tr(guildAuthMessage(err, "declare war"))))
+		w.panel(s, guildAuthMessageKey(err, "_WG_Only_Leader_Can_Declare_War"))
 		return
 	}
 	claimed := binary.LittleEndian.Uint32(pkt[12:16])

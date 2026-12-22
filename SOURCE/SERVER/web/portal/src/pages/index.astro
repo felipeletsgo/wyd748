@@ -1,20 +1,23 @@
 ---
 import Public from '../layouts/Public.astro';
 import { news, clientRelease } from '../data/public-content';
+import { portalLocale } from "../lib/portal-locale";
+import { localNews } from '../data/news';
+const { lang, t, href } = portalLocale(Astro.url.pathname);
 ---
-<Public title="Home">
+<Public title={t("Home")}>
   <section class="panel center">
     <h1 class="title">WYD 7.48</h1>
-    <p>A familiar world, a rebuilt server. Join the testing journey.</p>
-    <p><a class="button" href="/register/">New Account</a> <a class="button" href="/download/">Download</a></p>
+    <p>{t("A familiar world, a rebuilt server. Join the testing journey.")}</p>
+    <p><a class="button" href={href("/register/")}>{t("New Account")}</a> <a class="button" href={href("/download/")}>Download</a></p>
   </section>
-  <section class="panel"><h2 class="title">Start here</h2>
-    <div class="card-grid"><a class="content-card" href="/play/getting-started/"><h3>Getting started</h3><p>Install, update and create your first character.</p></a><a class="content-card" href="/play/classes/"><h3>Choose a class</h3><p>Meet the four starting classes.</p></a></div>
-    <p>Client {clientRelease.clientVersion}</p>
-    <p class="links"><a href="/ranking/">Character ranking</a> · <a href="/play/server/">Server information</a></p>
+  <section class="panel"><h2 class="title">{t("Start here")}</h2>
+    <div class="card-grid"><a class="content-card" href={href("/play/getting-started/")}><h3>{t("Getting started")}</h3><p>{t("Install, update and create your first character.")}</p></a><a class="content-card" href={href("/play/classes/")}><h3>{t("Choose a class")}</h3><p>{t("Meet the four starting classes.")}</p></a></div>
+    <p>{t("Client {version}", { version: clientRelease.clientVersion })}</p>
+    <p class="links"><a href={href("/ranking/")}>{t("Character ranking")}</a> · <a href={href("/play/server/")}>{t("Server information")}</a></p>
   </section>
-  <section class="panel"><h2 class="title">Latest news</h2>
-    {news.slice(0, 3).map(post => <article class="content-entry"><p class="eyebrow"><time datetime={post.date}>{post.date}</time> · {post.category}</p><h3><a href={`/news/${post.slug}/`}>{post.title}</a></h3><p>{post.summary}</p></article>)}
-    <p class="links"><a href="/news/">All news</a></p>
+  <section class="panel"><h2 class="title">{t("Latest news")}</h2>
+    {news.slice(0, 3).map(post => localNews(post, lang)).map(post => <article class="content-entry" lang={post.lang}><p class="eyebrow"><time datetime={post.date}>{post.date}</time> · {t(post.category)}</p><h3><a href={href(`/news/${post.slug}/`)}>{post.title}</a></h3><p>{post.summary}</p></article>)}
+    <p class="links"><a href={href("/news/")}>{t("All news")}</a></p>
   </section>
 </Public>

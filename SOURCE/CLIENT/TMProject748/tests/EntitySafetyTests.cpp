@@ -601,9 +601,10 @@ int RunEntitySafetyTests(int& checks)
             mobItem.find("human_equipment::CatalogIndex(pMobData->Equip[i].sIndex)") != std::string::npos &&
             mobItem.find("human_equipment::CatalogIndex(pMobData->Equip[15].sIndex)") != std::string::npos,
             "local equipment reads the catalog only through validated indices");
-        check(mobItem.find("mount_health::Maximum(tempIndex)") != std::string::npos &&
-            mobItem.find("mount_health::DisplayMaximum(tempIndex)") != std::string::npos,
-            "mount maximum HP and its display use the bounded mount health policy");
+        check(mobItem.find("mount_health::DisplayMaximum(tempIndex)") != std::string::npos &&
+            source_contract::Before(mobItem, "pMobData->Equip[14].sIndex = tempIndex;",
+                "pFScene->UpdateMountHealthUI();"),
+            "mount appearance projects the overhead maximum and refreshes the owner HUD after restoring the item ID");
         const auto equipItem = source_contract::Method(appearance, "void TMHuman::SetPacketEquipItem(unsigned short* sEquip)");
         const auto circlet = equipItem.find("if (!human_equipment::IsCirclet(sEquip[1] & 0xFFF))");
         const auto clear = equipItem.find("m_stLookInfo.HelmMesh = 0;", circlet);

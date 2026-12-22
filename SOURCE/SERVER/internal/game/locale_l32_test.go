@@ -53,11 +53,16 @@ func TestAdmissionMessagesL32(t *testing.T) {
 				t.Fatal("ticket count")
 			}
 			assertCriticalPickupPacket(t, p, wire.SendItem(p.ID, placeInv, 0, p.Char.Inv[0]))
-			want := choose("Rune Track confirmed. Stay at the entrance with your party until the next 20-minute cycle.", "Inscrição confirmada. Fique na entrada com o grupo até o próximo ciclo de 20 minutos.")
-			if len(want) > 95 || len(wire.MessagePanel(want)) != 108 {
-				t.Fatal("panel limit")
+			want := choose("Registered. Wait at the entrance with your party for the next 20-minute cycle.", "Inscrição feita. Aguarde o próximo ciclo de 20 min com o grupo na entrada.")
+			const singleLineLimit = 82
+			if len(want) > singleLineLimit {
+				t.Fatalf("registration notice has %d bytes, limit %d", len(want), singleLineLimit)
 			}
-			assertCriticalPickupPacket(t, p, wire.MessagePanel(want))
+			packet := wire.MessagePanel(want)
+			if len(packet) != 108 {
+				t.Fatalf("registration panel packet has %d bytes, want 108", len(packet))
+			}
+			assertCriticalPickupPacket(t, p, packet)
 		})
 		t.Run(fmt.Sprintf("instance-%d", locale), func(t *testing.T) {
 			count := 0

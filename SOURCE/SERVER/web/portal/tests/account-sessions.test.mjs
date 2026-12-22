@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import vm from 'node:vm';
+import { runLocalizedModule } from './portal-locale-fixture.mjs';
 import test from 'node:test';
 import ts from 'typescript';
 
@@ -21,7 +21,7 @@ function fixture() {
   const calls = []; let identity = 'csrf-current', signedOut = 0;
   let responder = async () => ({ version: 1, asOf: timestamp, sessions: [session, { ...session, current: false, id: 'b'.repeat(64) }] });
   const context = { exports: {}, document: { createElement: tag => new Element(tag), createDocumentFragment: () => new Element('fragment') } };
-  vm.runInNewContext(compiled, context);
+  runLocalizedModule(compiled, context);
   const list = new Element('ul'), status = new Element(), refresh = new Element('button'), all = new Element('button');
   const controller = new context.exports.AccountSessions(list, status, refresh, all,
     async (path, body) => { calls.push([path, body]); return responder(path, body); }, () => identity, () => { signedOut++; identity = undefined; });

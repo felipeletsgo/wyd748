@@ -25,26 +25,24 @@ int WYD748_MerchantSalePrice(TMFieldScene* scene, const STRUCT_ITEM& item, unsig
     if (!scene || !g_pObjectManager || !WYD748_IsValidItemIndex(item.sIndex)) return 0;
     const auto& character = g_pObjectManager->m_stMobData;
     int tax = 0;
-    auto policy = server_sale_quote::MerchantPolicy::Standard;
     if (merchantID != 0)
     {
         merchant_price_policy::Entry bound{};
         if (scene->m_merchantPricePolicies.Find(merchantID, bound))
         {
+            if (bound.Policy != merchant_price_policy::PolicyStandard) return -1;
             tax = bound.TaxRate;
-            policy = bound.Policy == merchant_price_policy::PolicyHellGateDionys
-                ? server_sale_quote::MerchantPolicy::HellGateDionys
-                : server_sale_quote::MerchantPolicy::Standard;
         }
         else
         {
             const bool hellStore = scene->m_pHellgateStore && scene->m_pHellgateStore->IsVisible();
-            tax = hellStore ? 0 : g_pObjectManager->m_nTax;
+            if (hellStore) return -1;
+            tax = g_pObjectManager->m_nTax;
         }
     }
-    const int unit = server_sale_quote::CalculateForPolicy(item.sIndex, g_pItemList[item.sIndex].nPrice,
+    const int unit = server_sale_quote::Calculate(item.sIndex, g_pItemList[item.sIndex].nPrice,
         character.Class, character.LearnedSkill[0], character.CurrentScore.Mastery[2],
-        tax, policy);
+        tax);
     return server_sale_quote::StackTotal(item, unit);
 }
 
@@ -108,15 +106,12 @@ bool WYD748_IsValidItemIndex(const short itemIndex)
 	return itemIndex >= 0 && itemIndex < MAX_ITEMLIST;
 }
 
-bool WYD748_CaptureSale(TMFieldScene* scene, char (&message)[128], const STRUCT_ITEM& item,
+bool WYD748_CaptureSale(TMFieldScene* scene, char (&price)[128], const STRUCT_ITEM& item,
     unsigned int merchantID, int place, int slot)
 {
     MSG_QuotedSale quote{};
     if (!WYD748_BuildQuotedSale(scene, item, merchantID, place, slot, quote)) return false;
-    const size_t used = strnlen_s(message, sizeof(message));
-    if (used + 2 >= sizeof(message)) return false;
-    message[used] = ' ';
-    if (_snprintf_s(message + used + 1, sizeof(message) - used - 1, _TRUNCATE,
+    if (_snprintf_s(price, sizeof(price), _TRUNCATE,
         g_pMessageStringTable[58], static_cast<int>(quote.ExpectedPrice)) < 0) return false;
     scene->m_saleConfirmation = quote;
     return true;

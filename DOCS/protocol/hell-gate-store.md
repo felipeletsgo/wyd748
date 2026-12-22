@@ -25,9 +25,10 @@ unchanged until the server replies, and preserves the shop for another purchase.
 If Carry is full, the client gives local feedback and sends no request. The
 server still validates the slot if the inventory changes before processing.
 
-The current English `UI/hellStoredesc.txt` lists purchase rules: a random item
-of the category, random options, no refinement, unlimited purchases and required
-inventory space. Selling is a separate 0x37A flow, not part of 0x2BD.
+The panel lists the category price, selection rules and inventory requirements.
+The public merchant uses control 6208 and the shared merchant grid handler for
+the [quoted sale contract](opcode-compatibility-matrix.md#current-quote-contract-2026-11-02).
+Dionys uses the same category controls with crafting labels.
 
 ## Packet
 
@@ -80,9 +81,8 @@ Code: `SOURCE/SERVER/internal/game/hell_store.go`; client open path:
 executable or packet. Purchases require the tracked protector of the caller's
 exact instance, membership, visibility and interaction range, protection phase,
 positive protector HP, and time remaining before the absolute event deadline.
-An admission-phase NPC, dead protector, foreign instance or expired encounter
-cannot sell items. The existing public `Hell_Store` remains available under its
-previous rules; it does not silently acquire the new catalogs.
+Crafting is available only during the caller's active protection phase. The
+public `Hell_Store` keeps its existing catalogs.
 
 The owner requested the 7.59 random shop. `hell_store_759.go` implements its
 20 weapons, 40 armor pieces and 14 accessories, including special accessories
@@ -112,36 +112,28 @@ bundled data are historical evidence, not a matched native-7.48 server binary.
 
 ## Critical persistence migration and activation
 
-### Native-panel sales: local follow-up (2026-10-18)
+### Sales and crafting policy
 
 The existing 20-byte 0x37A request carries the target NPC as u16 at offset 12,
 the container type as u16 at offset 14 and the Carry position as u16 at offset
 16. The server validates full-width fields before converting them to internal
 indices; wide aliases and the reserved Carry position are rejected.
 
-Head-51 panels do not establish an ordinary `ShopNPC` session. Sales now resolve
-the visible interaction target directly for `HG_Dionys` and `Hell_Store`, without
-weakening ordinary merchant session checks. Dionys additionally requires the
-tracked live protector, exact runtime, membership, protection phase and an
-unexpired absolute deadline, as purchases do. Filled seals, passive-item rules,
-taxes and the character gold cap retain their existing checks.
+`HG_Dionys` crafts one random item from the selected category for gold through
+0x2BD. Eligibility requires the tracked live protector, exact runtime,
+membership, protection phase and an unexpired deadline. Merchant policy byte 1
+selects the crafting text and suppresses item sale quotes in the client. The
+server rejects both legacy 0x37A and quoted 0x7F40 sale requests to Dionys before
+any item or gold mutation. This is a `MODERNIZACAO_COMPATIVEL`.
 
-The supplied 7.59 sale handler applies an adjustment to the quarter-catalog
-price: strictly above 10,000, halve it; otherwise, strictly above 5,000, multiply
-by two thirds with integer truncation; otherwise leave it unchanged. This rule
-now applies only to `HG_Dionys`. Public `Hell_Store` retains its existing
-quarter-price policy. Special historical potion/stack pricing is not imported;
-this is not a claim of complete historical sale-economy parity.
+Head-51 panels do not establish an ordinary `ShopNPC` session. The public
+`Hell_Store` resolves the visible merchant directly and retains quarter-catalog
+pricing, passive-item rules, taxes and the character gold cap. Sales publish
+inventory removal and gold after commit through the existing persistence path.
 
-Both synchronous save/rollback and detached S2 persistence retain the existing
-sale path. Inventory removal, gold and success frames are published only after
-commit; pending requests cannot sell twice. Unknown S2 outcomes remain containment
-cases, not certified rollbacks. These sale changes were published in release
-`20261018T234132Z` with game/API restart, running hashes and readiness verified.
-Actual sales in the client remain unverified.
-
-Historical authority: the same `TMSRVIN.c` hash above, sale handler around lines
-62471–62700. Native 7.48 open/request evidence remains unchanged.
+Release `20261018T234132Z` permitted sales to Dionys and applied the historical
+price bands from `TMSRVIN.c` around lines 62471–62700. The current crafting rule
+supersedes that behavior.
 
 ### Existing persistence path
 
@@ -174,8 +166,7 @@ See the [critical persistence plan](../server/critical-persistence-plan.md).
   refusals, save failure, detached proposals, pending-request deduplication and
   success publication only after committed persistence. The complete server
   suite and `go vet ./...` passed on 2026-10-18. Published in server release
-  `20261018T171412Z` with game/API restart, payload hashes and readiness checked;
-  actual purchases in the client remain unverified.
+  `20261018T171412Z` with game/API restart, payload hashes and readiness checked.
 - Coordinator path: `critical_persistence_purchases_test.go` covers detached
   proposals, repetition/rejection, trade reservations, unknown outcomes,
   disconnect/readmission, shutdown snapshot contents and actual World-loop
@@ -183,10 +174,9 @@ See the [critical persistence plan](../server/critical-persistence-plan.md).
   in the critical persistence plan; these purchase tests alone do not prove
   those guarantees or production-local containment for every purchase failure.
 - Client: `HellStoreClickContractTests.cpp`; architecture tests pass.
-- Local sale follow-up: `hell_store_sale_test.go` covers price thresholds,
-  no ordinary-shop context, lifecycle/runtime/range refusals, wide fields,
-  reserved slots, gold cap, synchronous failure, detached proposals and committed
-  publication. Public-shop pricing is checked separately. The full server suite
-  and `go vet ./...` passed; these changes have not been published.
-- Pending: `CLIENT-TESTED` (open, buy each category, sell, verify resulting
-  inventory/gold, and exercise refusals in the real client).
+- `hell_store_sale_test.go` covers denial of both sale requests at Dionys and
+  retained quarter pricing at the public merchant.
+- `CLIENT-TESTED` on 2026-12-21 in the local Portuguese DX11 client. The sale
+  attempt preserved Carry and gold. Selecting an amulet produced one item and
+  deducted 5,000,000 gold in disposable PostgreSQL. The installed client also
+  showed the centered `Criar` caption and opened its crafting confirmation.

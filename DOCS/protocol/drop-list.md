@@ -62,8 +62,11 @@ paging, exact selections, old replies, and catalog changes after event expiry.
 Patch `48116` ships the v2 client. Release `20261120T194118Z` introduced v2
 on both channels and required revision 116. See the [release receipt](../../.agents/research/release-748116-20261120.json).
 
-`CLIENT-TESTED` is pending. Select AdamantTauron and an item from its drops
-in the two tabs. Compare the chances and verify Back, Close and Escape.
+`CLIENT-TESTED` on 2026-12-20 with the local Windows DX11 client at 1024 × 768.
+The EN and PT views showed Adamantite Ore (#578) from AdamantTauron at 0.01%
+base and 0.01% with the fixture's +0% bonus. Both search directions agreed.
+Back restored the search, and Close and Escape dismissed the panel.
+See `build/temporary/client-build/visual-authenticated-48207/party-6qzgdagn/`.
 
 ## Wire v1
 

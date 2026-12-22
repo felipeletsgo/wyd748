@@ -78,29 +78,30 @@ int RunGridInsertionTests(int& checks)
     check(ReadGridSource("SGridCommerce.cpp").find("WYD748_BuildQuotedSale(") != std::string::npos &&
         ReadGridSource("../app/scenes/TMFieldScene.cpp").find("WYD748_BuildQuotedSale(") != std::string::npos,
         "Ctrl-sale and confirmation use the versioned expected-item and price contract");
-    struct SaleCase { int item, price, cls; unsigned int learned; int trade, tax; bool dionys; int expected; };
+    struct SaleCase { int item, price, cls; unsigned int learned; int trade, tax; int expected; };
     const SaleCase sales[] = {
-        {400, 20004, 0, 0, 0, 0, false, 5001},
-        {400, 20004, 0, 0, 0, 0, true, 3334},
-        {400, 40004, 0, 0, 0, 0, false, 10001},
-        {400, 40004, 0, 0, 0, 0, true, 5000},
-        {412, 1000000, 0, 0, 0, 0, false, 0},
-        {419, 1000000, 0, 0, 0, 0, false, 250000},
-        {412, 1000000, 3, 1u << 9, 255, 10, false, 0},
-        {419, 1000000, 3, 1u << 9, 255, 10, false, 283500},
-        {693, 10000, 3, 1u << 9, 255, 10, false, 2250},
-        {400, 4000, 3, 1u << 9, 255, 5, false, 950},
-        {400, 4004, 3, 1u << 9, 0, 0, false, 1061},
-        {400, 16777223, 0, 0, 0, 10, false, 3774875},
-        {400, INT_MAX, 3, 1u << 9, 255, 100, false, 0},
+        {400, 20004, 0, 0, 0, 0, 5001},
+        {400, 40004, 0, 0, 0, 0, 10001},
+        {412, 1000000, 0, 0, 0, 0, 0},
+        {419, 1000000, 0, 0, 0, 0, 250000},
+        {412, 1000000, 3, 1u << 9, 255, 10, 0},
+        {419, 1000000, 3, 1u << 9, 255, 10, 283500},
+        {693, 10000, 3, 1u << 9, 255, 10, 2250},
+        {400, 4000, 3, 1u << 9, 255, 5, 950},
+        {400, 4004, 3, 1u << 9, 0, 0, 1061},
+        {400, 16777223, 0, 0, 0, 10, 3774875},
+        {400, INT_MAX, 3, 1u << 9, 255, 100, 0},
     };
     for (const auto& sale : sales)
         check(server_sale_quote::Calculate(sale.item, sale.price, sale.cls, sale.learned,
-            sale.trade, sale.tax, sale.dionys) == sale.expected,
-            "sale display matches Go quarter price, Dionys, passive, tax and special-item policy");
+            sale.trade, sale.tax) == sale.expected,
+            "sale display matches Go quarter price, passive, tax and special-item policy");
     check(ReadGridSource("SGridTooltip.cpp").find("WYD748_MerchantSalePrice(") != std::string::npos &&
-        source.find("server_sale_quote::CalculateForPolicy(") != std::string::npos,
+        source.find("server_sale_quote::Calculate(") != std::string::npos,
         "merchant tooltip uses server policy instead of the historical native quote");
+    check(source_contract::Before(source, "bound.Policy != merchant_price_policy::PolicyStandard",
+        "server_sale_quote::Calculate(") && source.find("if (total < 0) return false;") != std::string::npos,
+        "craft-only merchant policies cannot display or send a sale quote");
     check(itemSource.find("m_GCObj.n3DObjIndex = grid_item_presentation::IconMesh(") != std::string::npos,
         "production grid constructor applies the cape mesh mapping before item scaling");
     unsigned int prices[27]{};

@@ -498,6 +498,9 @@ int SListBox::OnMouseEvent(unsigned int dwFlags, unsigned int wParam, int nX, in
 		return 1;
 	if (dwFlags != WM_LBUTTONUP && dwFlags != WM_RBUTTONUP)
 		return 0;
+	// A right-click can open the travel list before the button is released.
+	if (m_dwControlID == 12545 && dwFlags == WM_RBUTTONUP)
+		return 1;
 
 	if (dwFlags == WM_LBUTTONUP && m_cEditable == 1 && m_pEditLine)
 	{

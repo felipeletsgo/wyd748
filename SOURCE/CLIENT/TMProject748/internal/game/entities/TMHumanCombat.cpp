@@ -659,26 +659,6 @@ void TMHuman::Punched(int nDamage, TMVector2 vecFrom, short sSkillIndex)
                 sprintf(szMP, "%u", m_stScore.MaxMP);
                 pFScene->m_pMaxMPText->SetText(szMP, 0);
             }
-            if (pFScene->m_pCurrentMHPText && m_pMountHPBar)
-            {
-                int nHP = m_pMountHPBar->GetCurrentProgress();
-                if (!m_cMount)
-                    nHP = 0;
-
-                char szMHP[32]{};
-                sprintf(szMHP, "%d", nHP);
-                pFScene->m_pCurrentMHPText->SetText(szMHP, 0);
-            }
-            if (pFScene->m_pMaxMHPText && m_pMountHPBar)
-            {
-                int nMaxHP = m_pMountHPBar->GetMaxProgress();
-                if (!m_cMount)
-                    nMaxHP = 0;
-
-                char szMHP[32]{};
-                sprintf(szMHP, "%d", nMaxHP);
-                pFScene->m_pMaxMHPText->SetText(szMHP, 0);
-            }
             if (!pFScene->m_bAirMove)
             {
                 resource_ui::ProjectNativeHpVisual(pFScene->m_pHPBar, m_stScore.CurHP, m_stScore.MaxHP);
@@ -691,11 +671,6 @@ void TMHuman::Punched(int nDamage, TMVector2 vecFrom, short sSkillIndex)
             {
                 pFScene->m_pMPBar->SetMaxProgress(m_stScore.MaxMP);
                 pFScene->m_pMPBar->SetCurrentProgress(m_stScore.CurMP);
-            }
-            if (m_pMountHPBar && pFScene->m_pMHPBar && pFScene->m_pMHPBarT)
-            {
-                pFScene->m_pMHPBar->SetMaxProgress(m_pMountHPBar->GetMaxProgress());
-                pFScene->m_pMHPBar->SetCurrentProgress(m_pMountHPBar->GetCurrentProgress());
             }
         }
         return;

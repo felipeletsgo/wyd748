@@ -32,6 +32,7 @@
 #include "TMShade.h"
 #include "TMGate.h"
 #include "../../ui/MiniMapLayout.h"
+#include "../../ui/FieldCaptionLayout.h"
 #include "TMHuman.h"
 #include "../../game/entities/EntityReentryPolicy.h"
 #include "../../application/SceneSafetyPolicy.h"
@@ -143,6 +144,43 @@ void SetMinimapPos()
 	}
 }
 
+namespace
+{
+class PortalListItem final : public SListBoxItem
+{
+    // Use the column starts in the FieldScene2 portal panel at the design scale.
+    static constexpr float DestinationX = 100.0f;
+    static constexpr float CoordinatesX = 244.0f;
+    static constexpr float RowHeight = 16.0f;
+
+    SText m_field;
+    SText m_destination;
+    SText m_coordinates;
+
+public:
+    PortalListItem(const travel_selection::PortalRow& row, unsigned int color, const SListBox& list)
+        : SListBoxItem(nullptr, color, 0.f, 0.f, 0.f, RowHeight, 0, 0x77777777u, 1u, 0),
+          m_field(-1, row.field, color, 0.f, 0.f, DestinationX, RowHeight, 0, 0, 1u, 0),
+          m_destination(-1, row.destination, color, DestinationX, 0.f, CoordinatesX - DestinationX, RowHeight, 0, 0, 1u, 0),
+          m_coordinates(-1, row.coordinates, color, CoordinatesX, 0.f, 68.f, RowHeight, 0, 0, 1u, 0)
+    {
+        SetSize(list.m_nWidth, m_nHeight);
+        for (auto* cell : {&m_field, &m_destination, &m_coordinates})
+            cell->SetControlID(field_caption_layout::PortalRowCaption);
+    }
+
+    char* GetText() override { return m_field.GetText(); }
+
+    void FrameMove2(stGeomList* drawList, TMVector2 rowPosition, int layer, int selected) override
+    {
+        SListBoxItem::FrameMove2(drawList, rowPosition, layer, selected);
+        m_field.FrameMove2(drawList, rowPosition, layer, 0);
+        m_destination.FrameMove2(drawList, rowPosition, layer, 0);
+        m_coordinates.FrameMove2(drawList, rowPosition, layer, 0);
+    }
+};
+}
+
 static bool LoadPortalPage(SListBox* list, int page)
 {
 	if (!list)
@@ -154,8 +192,7 @@ static bool LoadPortalPage(SListBox* list, int page)
 		return false;
 	for (auto& row : rows)
 	{
-		if (!list->AddItem(new SListBoxItem(row.text, row.color | 0xFF000000u,
-			0.f, 0.f, list->m_nWidth, 16.f, 0, 0x77777777u, 1u, 0)))
+        if (!list->AddItem(new PortalListItem(row, row.color | 0xFF000000u, *list)))
 		{
 			list->Empty();
 			return false;
@@ -190,14 +227,13 @@ void TMFieldScene::SetVisiblePotal(int bShow, int nPos)
 	strncpy_s(strTmp1, g_pMessageStringTable[382], _TRUNCATE);
 	char strTmp2[32]{};
 	strncpy_s(strTmp2, g_pMessageStringTable[383], _TRUNCATE);
-	char strTmp3[32]{};
-	strncpy_s(strTmp3, g_pMessageStringTable[384], _TRUNCATE);
+	char coordinates[] = "X / Y";
 	if (m_pPotalText1)
 		m_pPotalText1->SetText(strTmp1, 0);
 	if (m_pPotalText2)
 		m_pPotalText2->SetText(strTmp2, 0);
 	if (m_pPotalText3)
-		m_pPotalText3->SetText(strTmp3, 0);
+		m_pPotalText3->SetText(coordinates, 0);
 
 	if (bShow && m_pMyHuman)
 		m_pMyHuman->ClearSkillApproach();
@@ -545,7 +581,21 @@ int TMFieldScene::OnPacketCreateMobCompat(MSG_STANDARD* pStd)
 			pExisting->RefreshMantua();
 		}
 		if (pCreateMob->MobID < 1000)
+		{
+			const auto guildRank = static_cast<unsigned char>(pCreateMob->GuildLevel);
+			if (pExisting->m_usGuild != pCreateMob->Guild || pExisting->m_sGuildLevel != guildRank)
+			{
+				pExisting->m_usGuild = pCreateMob->Guild;
+				pExisting->m_sGuildLevel = guildRank;
+				if (pExisting == m_pMyHuman)
+				{
+					g_pObjectManager->m_stMobData.Guild = pCreateMob->Guild;
+					g_pObjectManager->m_stMobData.GuildLevel = pCreateMob->GuildLevel;
+				}
+				pExisting->UpdateGuildName();
+			}
 			pExisting->m_ucChaosLevel = static_cast<unsigned char>(pCreateMob->MobName[12]);
+		}
 		pExisting->UpdateNameColor748();
 		return 1;
 	}

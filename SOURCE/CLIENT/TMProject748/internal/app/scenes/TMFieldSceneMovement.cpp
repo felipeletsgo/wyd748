@@ -611,6 +611,7 @@ bool TMFieldScene::AirMove_Start(int nIndex)
 	m_cOldAirMoveMount = m_pMyHuman->m_cMount;
 
 	m_pMyHuman->UpdateMount();
+	UpdateMountHealthUI();
 	m_pMyHuman->m_bIgnoreHeight = 1;
 	m_dwAirMove_TickTime = g_pTimerManager->GetServerTime();
 	m_dwAirMove_FrameTickTime = m_dwAirMove_TickTime;
@@ -674,6 +675,7 @@ void TMFieldScene::AirMove_End(AirMoveEndReason reason)
 			m_pMyHuman->UpdateMount();
 		}
 
+		UpdateMountHealthUI();
 		m_pMyHuman->m_bIgnoreHeight = 0;
 		m_dwAirMove_TickTime = 0;
 		m_dwAirMove_FrameTickTime = 0;

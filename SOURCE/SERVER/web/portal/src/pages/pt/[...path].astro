@@ -1,0 +1,28 @@
+---
+import type { AstroComponentFactory } from 'astro/runtime/server/index.js';
+
+interface Props {
+  Page: AstroComponentFactory;
+  pageProps: Record<string, unknown>;
+}
+
+export async function getStaticPaths() {
+  const pages = import.meta.glob<{
+    default: AstroComponentFactory;
+    getStaticPaths?: () => { params: Record<string, string>; props: Record<string, unknown> }[];
+  }>(['../*.astro', '../{news,play,database}/**/*.astro']);
+  const routes = await Promise.all(Object.entries(pages).map(async ([file, load]) => {
+    const { default: Page, getStaticPaths } = await load();
+    const path = file.slice(3, -6).replace(/(^|\/)index$/, '');
+    if (!getStaticPaths) return [{ params: { path: path || undefined }, props: { Page, pageProps: {} } }];
+    return getStaticPaths().map(({ params, props }) => ({
+      params: { path: path.replace(/\[(\w+)\]/g, (_, key: string) => params[key]) },
+      props: { Page, pageProps: props },
+    }));
+  }));
+  return routes.flat();
+}
+
+const { Page, pageProps } = Astro.props;
+---
+<Page {...pageProps} />

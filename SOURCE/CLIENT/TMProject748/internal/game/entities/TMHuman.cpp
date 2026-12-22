@@ -25,6 +25,7 @@
 #include "../../ui/ResourceBarProjection.h"
 #include "../../ui/ObservedAffectProjection.h"
 #include "../../ui/NameColorPolicy748.h"
+#include "../../ui/MiniMapLayout.h"
 #include "SControlContainer.h"
 #include "TMEffectSWSwing.h"
 #include "ObjectManager.h"
@@ -1465,24 +1466,22 @@ int TMHuman::FrameMove(unsigned int dwServerTime)
                 m_pNameLabel->SetVisible(1);
         }
     }
-    if (m_pInMiniMap)
+    if (m_pInMiniMap && g_pCurrentScene->m_eSceneType == ESCENE_TYPE::ESCENE_FIELD)
     {
-        TMObject* pFocusedObject = g_pObjectManager->m_pCamera->m_pFocusedObject;
-        float temp = 86.0f;
-        if (TMGround::m_fMiniMapScale < 1.0f)
-            temp = 74.0f;
-
-        if (pFocusedObject)
+        const auto* field = static_cast<TMFieldScene*>(g_pCurrentScene);
+        const auto* owner = field->m_pMyHuman;
+        auto* map = field->m_pMiniMapPanel;
+        if (owner && map && map->IsVisible() && !m_dwDelayDel && !m_sDelayDel && !m_cDeleted)
         {
-            float fX = pFocusedObject->m_vecPosition.x - m_vecPosition.x;
-            float fY = pFocusedObject->m_vecPosition.y - m_vecPosition.y;
-            float fX2 = (((-(float)((0.70710701f * fX) + (-0.70710701f * fY)) * 2.0f) + temp)
-                + TMGround::m_fMiniMapScale * 120.0f);
-            float fY2 = (((((0.70710701f * fX) + (0.70710701f * fY)) * 2.0f) + temp)
-                + TMGround::m_fMiniMapScale * 120.0f);
-
-            // Marker offsets are minimap layout pixels; scale them with the map.
-            m_pInMiniMap->SetPos(fX2 * RenderDevice::m_fUIScaleX, fY2 * RenderDevice::m_fUIScaleY);
+            const int textureSize = TextureManager::DYNAMIC_TEXTURE_WIDTH;
+            const float worldSpan = static_cast<float>(
+                mini_map_layout::CropTexels(textureSize, TMGround::m_fMiniMapScale) * (512 / textureSize));
+            const auto position = mini_map_layout::ProjectMarker(
+                m_vecPosition.x - owner->m_vecPosition.x, m_vecPosition.y - owner->m_vecPosition.y,
+                map->m_nWidth, worldSpan, m_pInMiniMap->m_nWidth);
+            m_pInMiniMap->SetVisible(position.inside);
+            if (position.inside)
+                m_pInMiniMap->SetPos(position.x, position.y);
         }
     }
 
@@ -2167,16 +2166,7 @@ void TMHuman::FrameMoveSkinMesh(unsigned int& dwServerTime, int& nWalkSndIndex)
                             TMFieldScene* pFScene = (TMFieldScene*)g_pCurrentScene;
                             pFScene->OfferRespawnPrompt(false);
                         }
-                        else
-                        {
-                            if (m_dwID < 1000)
-                            {
-                                if (!m_dwDeadTime)
-                                    m_dwDeadTime = dwServerTime;
-                                if (!m_cClone)
-                                    m_nWillDie = 1;
-                            }
-                        }
+                        // Keep remote player corpses targetable until the server removes them.
                         m_bDoubleAttack = 0;
                     }
                     else if (m_eMotion == ECHAR_MOTION::ECMOTION_SEAT)

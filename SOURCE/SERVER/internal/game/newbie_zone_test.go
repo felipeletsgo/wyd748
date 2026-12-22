@@ -40,6 +40,95 @@ func TestNewbieZoneEligibilityUsesDisplayedLevel35(t *testing.T) {
 	}
 }
 
+func TestNewArchEntersArmiaOutsideTrainingField(t *testing.T) {
+	w, p, _ := newAscensionWorld(t)
+	terrain, err := data.LoadTerrain("../../data/world/maps/HeightMap.dat", "../../data/world/maps/AttributeMap.dat")
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.terrain = terrain
+	prepareArchCandidate(p, 0)
+	if !w.createArch(p.Session, p) || p.InWorld || len(p.Account.Chars) < 2 || !isArch(&p.Account.Chars[1]) {
+		t.Fatal("ascension did not create an Arch and return to selection")
+	}
+	w.onEnterWorld(p.Session, enterWorldPacket(1))
+	if !p.InWorld || p.CharSlot != 1 || !isArch(p.Char) ||
+		chebyshev(p.X, p.Y, 2091, 2100) > armiaSpawnSpread || terrain.NewbieZone(p.X, p.Y) {
+		t.Fatalf("Arch did not enter Armia outside the training field: slot=%d position=(%d,%d)", p.CharSlot, p.X, p.Y)
+	}
+	for {
+		packet, ok := p.Session.DequeuePacketForTest()
+		if !ok || !wire.Decrypt(packet) {
+			t.Fatal("missing valid Arch entry confirmation")
+		}
+		if wire.ParseHeader(packet).Type == wire.OpEnterWorld {
+			if binary.LittleEndian.Uint16(packet[12:14]) != p.X || binary.LittleEndian.Uint16(packet[14:16]) != p.Y {
+				t.Fatal("client entry confirmation did not use the same Armia position")
+			}
+			break
+		}
+	}
+}
+
+func TestArchEntrySkipsTrainingFieldLanding(t *testing.T) {
+	for _, blocked := range []bool{false, true} {
+		name := "safe neighbor"
+		if blocked {
+			name = "no safe neighbor"
+		}
+		t.Run(name, func(t *testing.T) {
+			w, p, session := newEnterWorldPlayer(t, 100, 1000)
+			w.terrain = loadedFlatTerrain()
+			const city = 2
+			ch := &p.Account.Chars[0]
+			ch.Evolution = archEvolution
+			ch.Score.Level = 0
+			stageHomeCity(ch, city)
+			x, y := cityWarZones[city].exitX, cityWarZones[city].exitY
+			radius := 0
+			if blocked {
+				radius = 8
+			}
+			for ax := (int(x) - radius) / 4; ax <= (int(x)+radius)/4; ax++ {
+				for ay := (int(y) - radius) / 4; ay <= (int(y)+radius)/4; ay++ {
+					w.terrain.Attribute[ay*model.AttributeWidth+ax] |= 0x80
+				}
+			}
+			w.onEnterWorld(session, enterWorldPacket(0))
+			if blocked {
+				if p.InWorld || p.Char != nil || p.ID != 0 {
+					t.Fatalf("Arch entered without an allowed landing at (%d,%d)", p.X, p.Y)
+				}
+				assertCharacterEntryRejection(t, w, p, "_WG_Character_Could_Not_Prepared_Try_Again")
+				return
+			}
+			if !p.InWorld || w.terrain.NewbieZone(p.X, p.Y) || chebyshev(p.X, p.Y, x, y) > 8 {
+				t.Fatalf("Arch did not use an allowed neighbor: entered=%t position=(%d,%d)", p.InWorld, p.X, p.Y)
+			}
+		})
+	}
+}
+
+func TestArchRestartWithoutAllowedLandingKeepsCorpse(t *testing.T) {
+	w, p, store := handlerTestWorld(t)
+	w.terrain = loadedFlatTerrain()
+	const city = 2
+	stageHomeCity(p.Char, city)
+	p.Char.Evolution = archEvolution
+	setPlayerCurHP(p.Char, 0)
+	zone := homeCityZones[city]
+	for ax := (int(zone.returnX) - 3) / 4; ax <= (int(zone.returnX)+17)/4; ax++ {
+		for ay := (int(zone.returnY) - 3) / 4; ay <= (int(zone.returnY)+17)/4; ay++ {
+			w.terrain.Attribute[ay*model.AttributeWidth+ax] |= 0x80
+		}
+	}
+	x, y := p.X, p.Y
+	w.onRestart(p.Session)
+	if p.X != x || p.Y != y || playerCurHP(p.Char) != 0 || store.saves != 0 || p.Session.QueuedPacketsForTest() != 0 {
+		t.Fatal("restart with no allowed landing moved or revived the Arch")
+	}
+}
+
 // Reaching displayed level 35 inside the field returns the character to its
 // home city; walking or teleporting back in is refused.
 func TestTrainingFieldReturnsAndBlocksLevel35(t *testing.T) {

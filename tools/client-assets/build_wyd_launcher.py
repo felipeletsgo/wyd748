@@ -6,7 +6,7 @@ update.htm, compares each "<version> <file>..." line with [VERSION] in
 config.txt, downloads newer ZIPs plus guilds.txt, extracts them and starts
 WYD.EXE. This script adapts a verified copy without touching the reference:
 
-* update host: the OnGame URLs become http://wyd.forjago.com/patch/;
+* update host: the OnGame URLs become https://wyd.forjago.com/patch/;
 * the FTP fallback to a third-party IP (80.77.12.45) becomes 127.0.0.1;
 * every Portuguese UI string and dialog label is translated to English;
 * the resolution radios follow this client's 1-based [RES] table;
@@ -33,7 +33,7 @@ ASSETS = {  # copied unchanged: neutral "With Your Destiny" artwork and its HTML
     "Launcher.hat": "120d00100a9e49eba21b90d656c7a9d5b025621fae1700d64c0b3530fa76e3f7",
 }
 
-PATCH_BASE = "http://wyd.forjago.com/patch/"
+PATCH_BASE = "https://wyd.forjago.com/patch/"
 TITLE = "WYD 7.48"
 
 # .data strings: virtual address -> (original cp1252 text, replacement). The

@@ -8,7 +8,8 @@ from threading import Thread
 
 RESPONSES = {
     "/status": b"0 17",
-    "/invalid": b"0 ?",
+    "/api/v1/channel-status": b"-101 17 100 100" + b" -1 0 0" * 8,
+    "/invalid": b"-101 0 ?",
     "/limit": b"5" * 1023,
     "/oversized": b"5" * 1024,
     "/embedded-null": b"0\x0017",
@@ -43,7 +44,8 @@ def main():
                 ("--http", "/limit", RESPONSES["/limit"].decode("ascii")),
                 ("--http", "/oversized", "-"),
                 ("--http", "/embedded-null", "-"),
-                ("--async-check", "/status", "0 17"),
+                ("--async-check", "/SrvCont.htm", RESPONSES["/api/v1/channel-status"].decode("ascii")),
+                ("--async-check", "/status", "-"),
                 ("--async-check", "/invalid", "-"),
             )
             for mode, path, expected in cases:
@@ -53,7 +55,7 @@ def main():
             worker.join()
     with TemporaryDirectory(prefix="io-probe-", dir=probe.parent) as scratch:
         subprocess.run([probe, "--missing-cache", Path(scratch) / "asset.bin"], check=True, timeout=20)
-    print("Client I/O probe passed 7 cases.")
+    print(f"Client I/O probe passed {len(cases) + 1} cases.")
 
 
 if __name__ == "__main__":

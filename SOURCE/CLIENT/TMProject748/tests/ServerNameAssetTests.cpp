@@ -265,16 +265,12 @@ int RunServerNameAssetTests(int& checks)
         const auto wideList = asset.parent_path() / "ItemListWide.csv";
         check(WYD748_LoadItemListWide(wideList.string().c_str(), items.data(), items.size()),
             "shipped wide item catalog loads");
-        check(effectValue(items[6015], 7) == 100000 && effectValue(items[6015], 8) == 100000 &&
-            effectValue(items[6015], 9) == 100000 && effectValue(items[6015], 10) == 100000 &&
-            effectValue(items[6015], 18) == 255 && items[6015].nIndexMesh == 91,
-            "limit test amulet carries 32-bit attribute bonuses");
 
         std::vector<STRUCT_ITEMLIST> wide(8);
         wide[1].stEffect[0] = { 7, 5 };
-        const char good[] = "# comment\r\n\n1,7,70000\r\n1, 8 ,-2\n2,9,2147483647\n";
+        const char good[] = "# comment\r\n\n1,7,100000\r\n1, 8 ,-2\n2,9,2147483647\n";
         check(WYD748_ApplyItemListWide(good, sizeof(good) - 1, wide.data(), wide.size()) &&
-            wide[1].stEffect[0].sEffect == 7 && wide[1].stEffect[0].sValue == 70000 &&
+            wide[1].stEffect[0].sEffect == 7 && wide[1].stEffect[0].sValue == 100000 &&
             wide[1].stEffect[1].sEffect == 8 && wide[1].stEffect[1].sValue == -2 &&
             wide[2].stEffect[0].sValue == 2147483647,
             "wide catalog replaces a matching effect and fills empty slots");

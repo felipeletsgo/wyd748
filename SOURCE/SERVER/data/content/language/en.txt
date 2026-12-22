@@ -352,6 +352,7 @@ _WG_Save_Failed_Transfer_Was_Not_Applied	Save failed. The transfer was not appli
 _WG_Character_Has_Nothing_Right_Now	This character has nothing for you right now.
 _WG_Open_Merchant_Before_Buying_Item	Open a merchant before buying an item.
 _WG_Merchant_No_Longer_Available	That merchant is no longer available.
+_WG_Dionys_Does_Not_Buy_Items	Dionys does not buy items.
 _WG_Merchant_No_Longer_Available_2	The merchant is no longer available.
 _NN_He_Is_Not_Merchant	That character is not a merchant.
 _WG_Shop_Item_No_Longer_Available	That shop item is no longer available.
@@ -723,6 +724,9 @@ _WG_Listed_Item_Changed_Purchase_Canceled	The listed item changed. Purchase canc
 _WG_Sellers_Cargo_Has_Reached_Its_Gold	The seller's Cargo has reached its gold limit.
 _WG_Item_Belongs_Another_Player_Now	This item belongs to another player for now.
 _WG_Only_Leader_Can	Only the leader can %s.
+_WG_Only_Leader_Can_Promote	Only the leader can promote guild members.
+_WG_Only_Leader_Can_Form_Alliance	Only the leader can form a guild alliance.
+_WG_Only_Leader_Can_Declare_War	Only the leader can declare war.
 _WG_Legacy_City_Applications_Refunded_Submit_Explicit	Legacy city applications refunded. Submit an explicit guild-fame bid.
 _WG_Saturday_Bidding_Closed_Unspent_Guild_Fame	Saturday bidding closed. Unspent guild fame reset; accepted city bids retained.
 _WG_Tower_War_Over_Without_Winning_Kingdom	Tower war over without a winning kingdom.
@@ -832,7 +836,7 @@ _WG_Party_Member_Already_Registered	A party member is already registered.
 _WG_Need_Rune_Track_Ticket_First_Inventory	You need a Rune Track ticket in the first 60 inventory slots.
 _WG_Rune_Track_Refinement_Invalid	That Rune Track refinement is invalid.
 _WG_Rune_Track_Room_Full_Or_Already	That Rune Track room is full or already running.
-_WG_Rune_Track_Registration_Confirmed_Remain_Entrance	Rune Track confirmed. Stay at the entrance with your party until the next 20-minute cycle.
+_WG_Rune_Track_Registration_Confirmed_Remain_Entrance	Registered. Wait at the entrance with your party for the next 20-minute cycle.
 _WG_Rune_Track	Rune Track: %d / %d
 _WG_Server_War_Not_Available_Server	Server war is not available on this server.
 _WG_Character_Could_Not_Validated_Learn_Skill	The character could not be validated to learn this skill.

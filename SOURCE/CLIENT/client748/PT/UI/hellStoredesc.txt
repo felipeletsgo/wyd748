@@ -81,10 +81,10 @@ FFFFFF
 AAFFAA 
 AAFFAA [Aleatório]
 AAFFAA Arma, armadura ou amuleto aleatório.
-AAFFAA O item comprado recebe adicionais
+AAFFAA O item recebe adicionais
 AAFFAA aleatórios.
 AAFFAA Não é possível escolher o item
-AAFFAA nem a categoria desta compra.
+AAFFAA nem a categoria desta opção.
 AAFFAA Nenhum nível de refinação é aplicado.
 AAFFAA Deixe espaço livre suficiente
 AAFFAA para o item selecionado.
@@ -98,3 +98,11 @@ FFFFFF
 FFFFFF 
 FFFFFF 
 FFFFFF 
+AAFFAA
+AAFFAA Dionys
+AAFFAA Escolha uma categoria para criar um item.
+AAFFAA A criação custa gold.
+AAFFAA O item e os adicionais são aleatórios.
+AAFFAA O item criado vem sem refinação.
+AAFFAA Deixe um espaço livre no inventário.
+AAFFAA Dionys não compra itens.

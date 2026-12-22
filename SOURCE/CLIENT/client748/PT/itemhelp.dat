@@ -2425,9 +2425,9 @@ FFFFFFFF Equipe no espaço oposto
 FFFFFFFF à Medalha da Guilda para usar
 FFFFFFFF o traje de Esqueleto.
 FFFFFFFF > Não pode ser trocado, colocado
-FFFF0000 à venda ou jogado no chão.
-FFFF0000 > Dura 30 dias.
-FFFF0000 > Desaparece ao expirar.
+FF0000FF à venda ou jogado no chão.
+FF0000FF > Dura 30 dias.
+FF0000FF > Desaparece ao expirar.
 5000
 FFFFFFFF
 FFFFFFFF
@@ -3418,33 +3418,3 @@ FFFFFFFF brincos, que nunca quebram)
 FFFFFFFF
 FFFFFFFF
 FFFF0000 > Arraste sobre o item equipado
-6016
-CC9900FF Quatro domínios: +300.
-CC9900FF O limite de domínio continua sendo 320.
-CC9900FF Disponível a Mortais e formas avançadas.
-FFFFFFFF
-FFFFFFFF
-FFFFFFFF
-FFFFFFFF
-FFFFFFFF
-FFFFFFFF
-6017
-CC9900FF Substitui os dois adicionais da armadura.
-CC9900FF Bônus: dois efeitos de 160 (total 320).
-CC9900FF O refino aplica a escala normal ao bônus.
-CC9900FF Preserva refino e tintura.
-CC9900FF Arraste à parte de set equipada.
-FFFFFFFF
-FFFFFFFF
-FFFFFFFF
-FFFFFFFF
-6018
-CC9900FF Substitui os dois adicionais da armadura.
-CC9900FF Bônus: dois efeitos de 160 (total 320).
-CC9900FF O refino aplica a escala normal ao bônus.
-CC9900FF Preserva refino e tintura.
-CC9900FF Arraste à parte de set equipada.
-FFFFFFFF
-FFFFFFFF
-FFFFFFFF
-FFFFFFFF

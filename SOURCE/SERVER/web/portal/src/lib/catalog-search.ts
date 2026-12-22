@@ -1,3 +1,6 @@
+import { activePortalLocale } from './portal-locale';
+
+const { t, href } = activePortalLocale();
 type Entry = { id: number; name: string; class?: number | null };
 export type Filters = { search: string; selectedClass: string; page: number };
 const classes = ['TransKnight', 'Foema', 'BeastMaster', 'Hunter'];
@@ -44,12 +47,12 @@ export function mountCatalog(root: HTMLElement) {
     for (const entry of result.entries) {
       const row = document.createElement('tr'); const id = document.createElement('td'); id.textContent = String(entry.id);
       const name = document.createElement('td'); const link = document.createElement('a');
-      link.href = `/database/${kind}/${entry.id}/`; link.textContent = entry.name; name.append(link); row.append(id, name);
-      if (kind === 'skills') { const cell = document.createElement('td'); cell.textContent = entry.class === null ? 'Shared' : classes[entry.class!] ?? 'Unknown'; row.append(cell); }
+      link.href = href(`/database/${kind}/${entry.id}/`); link.textContent = entry.name; name.append(link); row.append(id, name);
+      if (kind === 'skills') { const cell = document.createElement('td'); cell.textContent = entry.class === null ? t("Shared") : classes[entry.class!] ?? t("Unknown"); row.append(cell); }
       fragment.append(row);
     }
-    if (!result.entries.length) { const row = document.createElement('tr'); const cell = document.createElement('td'); cell.colSpan = kind === 'skills' ? 3 : 2; cell.className = 'empty-row'; cell.textContent = 'No matches.'; row.append(cell); fragment.append(row); }
-    body.replaceChildren(fragment); position.textContent = `${result.page} / ${result.pages} · ${result.total} ${result.total === 1 ? kind.slice(0, -1) : kind}`;
+    if (!result.entries.length) { const row = document.createElement('tr'); const cell = document.createElement('td'); cell.colSpan = kind === 'skills' ? 3 : 2; cell.className = 'empty-row'; cell.textContent = t("No matches."); row.append(cell); fragment.append(row); }
+    body.replaceChildren(fragment); position.textContent = `${result.page} / ${result.pages} · ${result.total} ${t(result.total === 1 ? kind.slice(0, -1) : kind)}`;
     previous.disabled = result.page <= 1; next.disabled = result.page >= result.pages;
   }
   function change() { filters = readFilters(new URLSearchParams({ q: search.value, class: selectedClass?.value ?? '' })); render(); remember(); }
@@ -68,6 +71,6 @@ export function mountCatalog(root: HTMLElement) {
         || !rows.every((row: Entry) => row && Number.isSafeInteger(row.id) && row.id >= 0 && (kind === 'quests' || row.id <= 6500) && typeof row.name === 'string'
           && (kind !== 'skills' || row.class === null || Number.isInteger(row.class) && row.class! >= 0 && row.class! <= 3))) throw new Error('Invalid catalog');
       entries = rows; fieldset.disabled = false; reset.disabled = false; render(); remember(); status.textContent = '';
-    } catch { status.textContent = 'Search unavailable. Reload to try again.'; status.dataset.error = 'true'; }
+    } catch { status.textContent = t("Search unavailable. Reload to try again."); status.dataset.error = 'true'; }
   })();
 }

@@ -9,6 +9,11 @@
 #include "SControlContainer.h"
 #include "TMFieldScene.h"
 
+namespace
+{
+	constexpr float kMessageTextWidth = 210.0f;
+}
+
 SMessageBox::SMessageBox(const char* istrMessage, char ibyMessageBoxType, float inX, float inY)
 	: SPanel(-2, inX, inY, 256.0f, 128.0f,
 		0x1010101, RENDERCTRLTYPE::RENDER_IMAGE_STRETCH)
@@ -37,6 +42,7 @@ SMessageBox::SMessageBox(const char* istrMessage, char ibyMessageBoxType, float 
 		(float)strlen(istrMessage) * 6.0f, 12.0f, -1, 1, 0, 0);
 	m_pMessage2 = new SText(-1, istrMessage, 0xFFFFFFFF, 10.0f, 52.0f,
 		(float)strlen(istrMessage) * 6.0f, 12.0f, -1, 1, 0, 0);
+	m_detail = new SText(-1, "", 0xFFFFFFFF, 10.0f, 31.0f, kMessageTextWidth, 12.0f, -1, 1, 0, 0);
 	m_pCaption = new SText(-1, g_pMessageStringTable[237], 0xFFFFFFFF, 96.0f, 8.0f,
 		(float)strlen(g_pMessageStringTable[237]) * 6.0f, 12.0f, -1, 1, 0, 0);
 
@@ -48,6 +54,8 @@ SMessageBox::SMessageBox(const char* istrMessage, char ibyMessageBoxType, float 
 		AddChild(m_pMessage);
 	if (m_pMessage2 != nullptr)
 		AddChild(m_pMessage2);
+	AddChild(m_detail);
+	m_detail->SetVisible(0);
 
 	m_pMessage->SetText((char*)"", 0);
 	m_pMessage2->SetText((char*)"", 0);
@@ -124,24 +132,30 @@ int SMessageBox::OnControlEvent(DWORD idwControlID, DWORD idwEvent)
 
 void SMessageBox::SetDetail(char* text)
 {
-    if (!m_detail)
-    {
-        m_detail = new SText(-1, "", 0xFFFFFFFF, 10.0f, 22.0f, 210.0f, 12.0f, -1, 1, 0, 0);
-        AddChild(m_detail);
-    }
-    m_detail->SetText(text, 0);
+	const bool hasDetail = text && *text;
+	const float scaleY = RenderDevice::m_fUIScaleY;
+	m_pMessage->SetPos(m_pMessage->m_nPosX, (hasDetail ? 44.0f : 36.0f) * scaleY);
+	m_pMessage2->SetPos(m_pMessage2->m_nPosX, (hasDetail ? 57.0f : 52.0f) * scaleY);
+	m_detail->SetText(text, 0);
+	m_detail->SetVisible(hasDetail);
 }
 
 void SMessageBox::SetMessage(char* istrMessage, unsigned int dwMessageValue, char* istrMessage2)
 {
-	if (m_detail) m_detail->SetText((char*)"", 0);
+	SetDetail(nullptr);
 	m_dwMessage = dwMessageValue;
 	m_npcTarget = 0;
 
 	char text[256]{};
 	bounded_text::Prepare(text, istrMessage, sizeof(text) - 1, false);
 	char second[256]{};
-	const int width = static_cast<int>(210.0f * RenderDevice::m_fUIScaleX);
+	const int width = static_cast<int>(kMessageTextWidth * RenderDevice::m_fUIScaleX);
+	// The constructor uses a short placeholder caption. Resize both message
+	// controls to the actual text band before rendering a localized prompt.
+	if (m_pMessage)
+		m_pMessage->SetSize(static_cast<float>(width), m_pMessage->m_nHeight);
+	if (m_pMessage2)
+		m_pMessage2->SetSize(static_cast<float>(width), m_pMessage2->m_nHeight);
 	if (istrMessage2)
 		bounded_text::Prepare(second, istrMessage2, sizeof(second) - 1, false);
 	else
@@ -155,9 +169,29 @@ void SMessageBox::SetMessage(char* istrMessage, unsigned int dwMessageValue, cha
 	m_pMessage2->SetText(second, 0);
 }
 
+void SMessageBox::SetWrappedMessage(const char* message, unsigned int messageValue)
+{
+	char text[256]{};
+	bounded_text::Prepare(text, message, sizeof(text) - 1, false);
+	const auto dc = g_pDevice ? g_pDevice->m_hDC : nullptr;
+	const int width = static_cast<int>(kMessageTextWidth * RenderDevice::m_fUIScaleX);
+	const int length = static_cast<int>(strlen(text));
+	const int end = resource_text::PromptBreak(dc, text, length, width);
+	if (resource_text::PromptWidth(dc, text + end, length - end) <= width)
+	{
+		SetMessage(text, messageValue, nullptr);
+		return;
+	}
+
+	char first[256]{};
+	bounded_text::Copy(first, text, end);
+	SetMessage(text + end, messageValue, nullptr);
+	SetDetail(first);
+}
+
 void SMessageBox::SetMessage(unsigned int dwMessageValue)
 {
-	if (m_detail) m_detail->SetText((char*)"", 0);
+	SetDetail(nullptr);
 	m_dwMessage = dwMessageValue;
 	m_npcTarget = 0;
 }

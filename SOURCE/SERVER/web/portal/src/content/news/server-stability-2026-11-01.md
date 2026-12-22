@@ -4,7 +4,9 @@ slug: server-stability-2026-11-01
 date: 2026-11-01
 category: News
 title: Server update: fewer disconnects and smoother play
-summary: Fewer disconnects in crowded areas and after database delays; saving no longer pauses your actions. / Menos quedas em áreas cheias e após atrasos do banco; o salvamento não pausa mais suas ações.
+summary: Fewer disconnects in crowded areas and after database delays; saving no longer pauses your actions.
+title-pt: Atualização do servidor — menos quedas e jogo mais fluido
+summary-pt: Menos quedas em áreas cheias e após atrasos do banco; o salvamento não pausa mais suas ações.
 ---
 
 A short database delay no longer disconnects you. The server cancels only the action that failed, keeps your items and gold as they were, and lets you try again.
@@ -17,7 +19,9 @@ Login errors caused by the server now say to try again shortly instead of report
 
 No client update is needed. Automated checks passed; actual gameplay acceptance remains pending.
 
-Português: um atraso curto do banco de dados não desconecta mais você. O servidor cancela só a ação que falhou, mantém seus itens e gold como estavam e deixa você tentar de novo.
+--- pt-BR ---
+
+Um atraso curto do banco de dados não desconecta mais você. O servidor cancela só a ação que falhou, mantém seus itens e gold como estavam e deixa você tentar de novo.
 
 Chegar numa área cheia não estoura mais a sua conexão. A cena agora carrega em alguns instantes, em vez de tudo de uma vez.
 

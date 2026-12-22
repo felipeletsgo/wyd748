@@ -1,25 +1,25 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import vm from 'node:vm';
+import { runLocalizedModule } from './portal-locale-fixture.mjs';
 import test from 'node:test';
 import ts from 'typescript';
 import { portalDist as dist } from '../build-paths.mjs';
 
 const source = readFileSync(new URL('../src/lib/registration-challenge.ts', import.meta.url), 'utf8');
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-function fixture(sitekey = 'public-test-key', action = 'register') {
+function fixture(sitekey = 'public-test-key', action = 'register', lang = 'en') {
   let script, options, timeout, resets = 0, removed = false;
   const changes = [];
   const context = {
     exports: {},
-    document: { createElement: () => ({ remove: () => { removed = true; } }), head: { append: value => { script = value; } } },
+    document: { documentElement: { lang }, createElement: () => ({ remove: () => { removed = true; } }), head: { append: value => { script = value; } } },
     window: { setTimeout: callback => { timeout = callback; return 1; }, clearTimeout: () => {}, turnstile: {
       // The real provider rejects ready() when its script uses async/defer.
       ready: () => { throw new Error('Remove async/defer before using ready().'); },
       render: (_container, value) => { options = value; return 'widget-1'; }, reset: id => { assert.equal(id, 'widget-1'); resets++; },
     } },
   };
-  vm.runInNewContext(compiled, context);
+  runLocalizedModule(compiled, context);
   const challenge = new context.exports.RegistrationChallenge({ dataset: { sitekey, action } }, error => changes.push(error));
   return { challenge, context, changes, get script() { return script; }, get options() { return options; }, get resets() { return resets; }, get removed() { return removed; }, timeout: () => timeout() };
 }
@@ -35,6 +35,13 @@ test('widget binds the public site key and registration action without an inline
   assert.equal(f.options.theme, 'dark'); assert.equal(f.options.language, 'en'); assert.equal(f.options['response-field'], false);
   f.options.callback('single-use-token'); assert.equal(f.challenge.token, 'single-use-token');
   f.challenge.reset(); assert.equal(f.challenge.token, ''); assert.equal(f.resets, 1);
+});
+test('the Portuguese page selects Brazilian Portuguese for verification and retry messages', async () => {
+  const f = fixture('public-test-key', 'login', 'pt-BR');
+  const started = f.challenge.start(); f.script.onload(); await started;
+  assert.equal(f.options.language, 'pt-br');
+  f.options['expired-callback']();
+  assert.match(f.changes.at(-1), /verificação humana expirou/);
 });
 
 test('expiry, timeout and provider errors invalidate an already solved token', async () => {

@@ -226,8 +226,9 @@ critical reservation remain silent until its durable completion publishes state.
 Bounded malformed destinations, dead players and empty sources now receive
 their authoritative source slot. Invalid source addresses are never truncated.
 
-Sale tooltips now follow current Go payment rules: quarter catalog price,
-Dionys-only price bands, Huntress passive, then integer city tax. Items 412
+Sale tooltips follow current Go payment rules: quarter catalog price, Huntress
+passive, then integer city tax. Dionys crafts items for gold and shows no sale
+quote. Items 412
 and ability-185 items no longer display unsupported native quote overrides.
 The server retains all permission, persistence, inventory and gold-cap checks.
 The historical `NativeSaleQuote.h` records native arithmetic; it no longer
@@ -975,8 +976,15 @@ with the same translation, rotation, and scale used for its DX11 draw.
 Reject a mesh when all its bounds are outside one clip plane or beyond
 the end of active fog. Keep the cell's objects as independent siblings so
 one skipped draw cannot hide a wall or fountain in the same cell.
-Keep camera keys for legacy updates and specialized effects that use them.
+Keep camera keys for legacy updates and specialized effects that still use them.
 [Regression and in-game check](../bug-register.md#field-scenery-disappears-when-the-camera-turns-2026-12-10)
+
+#### Field vegetation visibility, 2026-12-20
+
+`MODERNIZACAO_COMPATIVEL`. Cull animated field vegetation with its DX11 skin
+bounds, the active view, and the existing distance limit. Update animation
+after the draw passes those checks. Keep the existing leaf opacity curve.
+[Regression and acceptance](../bug-register.md#december-20-client-visual-follow-up)
 
 ## Input on release and deactivation
 
@@ -1023,6 +1031,8 @@ coordinates to the ordered destinations for items 3432 through 3437 in
 `data/content/volatiles.json`. Keep the route table in `TravelSelection.h`
 and all localized tables aligned with those choices. A failed read or
 insufficient capacity clears the list, hides the panel and blocks confirmation.
+Show hunting coordinates under `X / Y` in both locales. Use left-click to
+select a row. Consume the right-button release that can follow inventory open.
 
 The active gold or price editor owns the mouse for the entire event. Clicks
 outside the editor cannot reach a field target while that editor is open.
@@ -2234,6 +2244,11 @@ only the presentation angle was wrong. The panel now stays axis-aligned and
 control only. Pending: `CLIENT-TESTED`, including the expanded map near tile
 edges, where the rotated corners may sample past the composed 3x3 tiles.
 
+Party and kingdom markers use the same crop span and rotation as the minimap.
+Their offsets start at the rendered panel center. Hide a marker when its square
+would extend past the panel. Compact and expanded views use the local actor as
+their reference.
+
 ### Imported costume and mount presentation (2026-10-13)
 
 Grid and ground icons resolve `BASE_GetMeshIndex` through `mesh/MeshList.txt`.
@@ -2365,7 +2380,8 @@ Illusion Move waits until more than 1,000 ms elapse on the server clock.
 Manual and automatic skill requests check actor identity before target selection.
 Skip deleted or retiring actors and IDs outside the attack target field range.
 Check the full ID before conversion to the packet's 16-bit field. A registered
-corpse can still be a resurrection target. Ground and self casts keep their
+player corpse stays targetable until the server removes it. The death animation
+does not start the NPC corpse timer. Ground and self casts keep their
 existing markers. The server still validates the requested target.
 
 ### Skill movement and explicit secondary targets
@@ -2763,6 +2779,11 @@ while preserving null scene/model and local-human guards.
 
 Closing the trade invalidates its gold prompt. If the edit is open, the
 shared prompt close also clears the draft and restores the configured focus.
+
+The approval controls show the selected texture only while that side is
+checked. Hover and press keep the unchecked texture for an unchecked control.
+Offer changes clear the displayed approvals even with the pointer stationary.
+This presentation change is `MODERNIZACAO_COMPATIVEL`.
 
 This cleanup-order fix is `MODERNIZACAO_COMPATIVEL`; no packet, asset, or
 server rule changed. Four source-contract regressions protect the order and

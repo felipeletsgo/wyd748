@@ -6,6 +6,7 @@
 namespace field_caption_layout {
 
 constexpr unsigned int PartyRowCaption = 0x7F431080u;
+constexpr unsigned int PortalRowCaption = 0x7F431081u;
 
 struct Band {
     float left, right;
@@ -19,6 +20,8 @@ inline bool IsBoundedCaption(unsigned int parent, unsigned int control)
     if (parent == 0x7F410000u || parent == 0x7F431000u)
         return true;
     if (parent == 513 && control >= 5768 && control <= 5785)
+        return true;
+    if (parent == 646 && (control == 665 || control == 666 || control == 6079 || control == 6080))
         return true;
     return (parent == 1905 && (control == 5786 || (control >= 5788 && control <= 5791))) ||
         (parent == 1889 && control >= 6050 && control <= 6052);

@@ -7,7 +7,31 @@
 #include "TMUtil.h"
 #include "../../application/IndexedPartyMessage.h"
 #include "../../application/ChatListRows.h"
+#include "../../platform/windows/ResourceTextGdi.h"
 #include "../../wire/PlayerMobName.h"
+
+namespace
+{
+void AddWrappedChatRows(SListBox& chat, const char* name, const char* message, unsigned int color)
+{
+	char text[160]{};
+	snprintf(text, sizeof(text), "[%s]> %s", name, message);
+	const auto dc = g_pDevice ? g_pDevice->m_hDC : nullptr;
+	const float scale = RenderDevice::m_fUIScaleX;
+	const float right = chat.m_cScrollBar == 2 && chat.m_pScrollBar
+		? chat.m_pScrollBar->m_nPosX : chat.m_nWidth;
+	const int width = static_cast<int>(right - 12.0f * scale);
+	for (const char* start = text; *start;)
+	{
+		// A single-line font stores at most 82 bytes. Match its CP1252 metrics.
+		char row[83]{};
+		const int available = static_cast<int>((std::min)(sizeof(row) - 1, strlen(start)));
+		const int count = resource_text::PromptBreak(dc, start, available, width);
+		start = chat_rows::Split(start, count, row);
+		chat.AddItem(new SListBoxItem(row, color, 0.0f, 0.0f, 300.0f, 16.0f, 0, 0x77777777, 1, 0));
+	}
+}
+}
 
 void TMFieldScene::SetWhisper(char cOn)
 {
@@ -68,12 +92,7 @@ int TMFieldScene::OnPacketMessageChat(MSG_MessageChat* pStd)
 			{
 				chat_rows::Terminate(pStd->String);
 
-				auto pChatList = m_pChatList;
-
-				char szMsg[128]{};
-				snprintf(szMsg, sizeof(szMsg), "[%s]> %s", pPartyItem->GetText(), pStd->String);
-
-				pChatList->AddItem(new SListBoxItem(szMsg, 0xFFAAFFAA, 0.0f, 0.0f, 300.0f, 16.0f, 0, 0x77777777, 1, 0));
+				AddWrappedChatRows(*m_pChatList, pPartyItem->GetText(), pStd->String, 0xFFAAFFAA);
 
 				g_pTimerManager->GetServerTime();
 				return 0;
@@ -109,12 +128,7 @@ int TMFieldScene::OnPacketMessageChat_Index(MSG_MessageChat* pStd)
 			auto pPartyItem = (SListBoxPartyItem*)pPartyList->m_pItemList[i];
 			if (pPartyItem->m_dwCharID == pStd->Header.ID)
 			{
-				auto pChatList = m_pChatList;
-
-				char szMsg[128]{};
-				snprintf(szMsg, sizeof(szMsg), "[%s]> %s", pPartyItem->GetText(), str);
-
-				pChatList->AddItem(new SListBoxItem(szMsg, 0xFFAAFFAA, 0.0f, 0.0f, 300.0f, 16.0f, 0, 0x77777777, 1, 0));
+				AddWrappedChatRows(*m_pChatList, pPartyItem->GetText(), str, 0xFFAAFFAA);
 
 				g_pTimerManager->GetServerTime();
 				return 0;
@@ -137,6 +151,7 @@ int TMFieldScene::OnPacketMessageWhisper(MSG_MessageWhisper* pMsg)
 	int nIndex = 0;
 	unsigned int dwColor = 0xFFFFFF00;
 	bool bDrawText = true;
+	bool partyChat = false;
 
 	char szMsg[128]{};
 	if (pMsg->String[0] == '-' && pMsg->Color == kWhisperChannelColor)
@@ -172,6 +187,7 @@ int TMFieldScene::OnPacketMessageWhisper(MSG_MessageWhisper* pMsg)
 		{
 			dwColor = 0xFFFF99FF;
 			nIndex = 1;
+			partyChat = true;
 		}
 	}
 	else if (pMsg->String[0] == '@' && pMsg->Color == kWhisperChannelColor)
@@ -218,6 +234,13 @@ int TMFieldScene::OnPacketMessageWhisper(MSG_MessageWhisper* pMsg)
 
 	if (!bDrawText)
 		return 1;
+
+	if (partyChat && pChatList)
+	{
+		AddWrappedChatRows(*pChatList, pMsg->MobName, &pMsg->String[nIndex], dwColor);
+		g_pTimerManager->GetServerTime();
+		return 1;
+	}
 
 	const auto messageLength = strlen(pMsg->String);
 	if (messageLength <= 43)
@@ -273,6 +296,11 @@ bool TMFieldScene::InsertInChatList(SListBox* pChatList, STRUCT_MOB *pMobData, S
 	// (the second row of a short message was allocated and never owned).
 	char playerName[16]{};
 	player_mob_name::Decode(pMobData->MobName, playerName);
+	if (colorId == kWhisperPartyColor && pChatList)
+	{
+		AddWrappedChatRows(*pChatList, playerName, &stMsgWhisper.String[startId], dwColor);
+		return true;
+	}
 	const size_t len = strlen(stMsgWhisper.String) + strlen(playerName);
 	const size_t maxLen = 55;
 	char istrText[128]{};

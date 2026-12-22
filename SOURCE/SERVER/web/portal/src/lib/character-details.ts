@@ -3,7 +3,9 @@ import { displayTime } from './account-sessions';
 import type { ArchAdvisor } from './arch-advisor';
 import type { CelestialAdvisor } from './celestial-advisor';
 import type { SubCelestialAdvisor } from './subcelestial-advisor';
+import { activePortalLocale } from './portal-locale';
 
+const { t, numberLocale, href } = activePortalLocale();
 type Response = components['schemas']['PlayerCharacterResponse'];
 const equipmentSlots = ['Helmet', 'Armor', 'Pants', 'Gloves', 'Boots', 'Weapon', 'Shield',
   'Accessory 1', 'Accessory 2', 'Accessory 3', 'Accessory 4', 'Accessory 5', 'Accessory 6', 'Mount', 'Cape'];
@@ -38,7 +40,7 @@ export class CharacterDetails {
     this.clear();
     const generation = this.generation;
     this.selected = { slot, ref }; this.panel.hidden = false;
-    this.title.textContent = 'Character'; this.status.textContent = 'Loading…'; this.status.dataset.error = 'false';
+    this.title.textContent = t("Character"); this.status.textContent = t("Loading…"); this.status.dataset.error = 'false';
     try {
       const response = await this.api<Response>(`/characters/${slot}`);
       if (generation !== this.generation || owner !== this.identity()) return;
@@ -48,12 +50,12 @@ export class CharacterDetails {
       if (character.fame !== undefined && (!Number.isInteger(character.fame) || character.fame < 0 || character.fame > 4294967295)) throw new Error('Invalid Fame response');
       this.title.textContent = character.name;
       const labels = [
-        ['Class', classes[character.class] ?? 'Unknown'], ['Evolution', evolutions[character.evolution] ?? 'Unknown'],
-        ['Level', String(character.level + 1)], ['EXP', character.exp.toLocaleString('en-US')],
-        ['Gold', character.gold.toLocaleString('en-US')], ['CP', String(character.cp)],
+        [t("Class"), classes[character.class] ?? t("Unknown")], [t("Evolution"), evolutions[character.evolution] ?? t("Unknown")],
+        [t("Level"), String(character.level + 1)], ['EXP', character.exp.toLocaleString(numberLocale)],
+        [t("Gold"), character.gold.toLocaleString(numberLocale)], ['CP', String(character.cp)],
       ];
       // Omit unknown data during a rolling release; never derive Fame from CP.
-      if (character.fame !== undefined) labels.push(['Fame', character.fame.toLocaleString('en-US')]);
+      if (character.fame !== undefined) labels.push([t("Fame"), character.fame.toLocaleString(numberLocale)]);
       const stats = document.createDocumentFragment();
       for (const [label, value] of labels) {
         const term = document.createElement('dt'); term.textContent = label;
@@ -64,15 +66,15 @@ export class CharacterDetails {
       const equipment = document.createDocumentFragment();
       equipmentSlots.forEach((label, index) => {
         const tile = document.createElement('li'); tile.className = 'equipment-slot';
-        const heading = document.createElement('span'); heading.className = 'muted'; heading.textContent = label;
+        const heading = document.createElement('span'); heading.className = 'muted'; heading.textContent = t(label);
         const item = items.get(index + 1);
         const name = document.createElement(item?.name ? 'a' : 'span');
-        name.textContent = item ? item.name || `Item ${item.itemId}` : 'Empty';
-        if (item?.name) (name as HTMLAnchorElement).href = `/database/items/${item.itemId}/`;
+        name.textContent = item ? item.name || t("Item {id}", { id: item.itemId }) : t("Empty");
+        if (item?.name) (name as HTMLAnchorElement).href = href(`/database/items/${item.itemId}/`);
         tile.append(heading, name); equipment.append(tile);
       });
       this.stats.replaceChildren(stats); this.equipment.replaceChildren(equipment);
-      this.timestamp.textContent = `Saved: ${displayTime(character.asOf)}`;
+      this.timestamp.textContent = t("Saved: {date}", { date: displayTime(character.asOf) });
       this.advisor?.render(character.ascension);
       this.celestialAdvisor?.render(character.celestialAscension);
       this.subCelestialAdvisor?.render(character.subCelestialAscension);
@@ -84,8 +86,8 @@ export class CharacterDetails {
         this.advisor?.clear();
         this.celestialAdvisor?.clear();
         this.subCelestialAdvisor?.clear();
-        this.title.textContent = 'Character'; this.stats.replaceChildren(); this.equipment.replaceChildren(); this.timestamp.replaceChildren();
-        this.status.textContent = 'Unable to load this character. Try again.'; this.status.dataset.error = 'true';
+        this.title.textContent = t("Character"); this.stats.replaceChildren(); this.equipment.replaceChildren(); this.timestamp.replaceChildren();
+        this.status.textContent = t("Unable to load this character. Try again."); this.status.dataset.error = 'true';
       }
     } finally {
       if (generation === this.generation && owner === this.identity()) this.refresh.disabled = false;

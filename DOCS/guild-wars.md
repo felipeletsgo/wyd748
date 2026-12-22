@@ -763,6 +763,7 @@ settlement (`0x55EAB0`). The local 7.48 content supplies the fixture positions.
   another eligible observation. The round ends by clearing actors and opening gates.
 - Ctrl + right-click requests a challenge on `0x39F`.
   The coordinated `0xE73` prompt and confirmation use 32 bytes with version 1, mode, inviter and a single-use invitation ID.
+  The client wraps the localized invitation to the dialog's text width. It can use a third row above the buttons.
   Reserve 75 seats per side. Reassign unused seats up to 100 per team.
   Freeze the result before settling a persistence receipt at the match deadline.
   Return healthy participants as soon as a checked public tile is free.

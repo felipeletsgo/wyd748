@@ -77,15 +77,16 @@ int RunFieldSceneSafetyTests(int& checks)
         humanUiSource.find("if (MountIndex >= 3980 && MountIndex <= 3999)") == std::string::npos &&
         humanUiSource.find("m_pMountHPBar->SetVisible(1);") != std::string::npos,
         "premium no-life mounts keep the mount HUD bar visible for the full projection");
-    const auto mountHud = source_contract::Method(humanUiSource,
-        "static void UpdateMountHudVisibility(const TMHuman& human, TMFieldScene& scene)");
+    const auto mountHud = source_contract::Method(Source(
+        "SOURCE/CLIENT/TMProject748/internal/app/scenes/TMFieldSceneUI.cpp"),
+        "void TMFieldScene::UpdateMountHealthUI()");
     const auto nameLabel = source_contract::Method(humanUiSource, "void TMHuman::LabelPosition()");
     const auto commonLabel = source_contract::Method(humanUiSource, "void TMHuman::LabelPosition2()");
-    const char* updateMountHud = "UpdateMountHudVisibility(*this, *pFScene);";
-    check(source_contract::Before(mountHud, "if (scene.m_pMyHuman != &human)", "scene.m_pMHPBar->SetVisible(visible);") &&
-        source_contract::Before(mountHud, "if (scene.m_pMyHuman != &human)", "scene.m_pMHPBarT->SetVisible(visible);") &&
-        nameLabel.find(updateMountHud) != std::string::npos && commonLabel.find(updateMountHud) != std::string::npos,
-        "B09#02 both label paths use the owner gate before changing optional mount HUD visibility");
+    check(source_contract::Before(mountHud, "m_pMyHuman->m_cMount == 1 && !m_bAirMove",
+        "bar->SetVisible(visible);") &&
+        source_contract::Lacks(nameLabel, "m_pMHPBar") &&
+        source_contract::Lacks(commonLabel, "m_pMHPBar"),
+        "B09#02 mount HUD visibility uses the owner state independently of nearby actor labels");
     const auto materialize = source_contract::Method(Source(
         "SOURCE/CLIENT/TMProject748/internal/game/entities/TMHumanAppearance.cpp"),
         "void TMHuman::SetPacketMOBItem(STRUCT_MOB* pMobData)");

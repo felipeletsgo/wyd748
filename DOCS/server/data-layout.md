@@ -214,6 +214,8 @@ inventory packets. Both channels load the quests and Unicornio spawn.
   `(2112, 2042)` on Restart. The server selects a nearby free tile if needed.
   At level 35, revival uses the existing city or guild return point. The
   training return preserves the bound city and uses the existing revive save.
+- Public entry and revival check the final landing tile. Only mortals below
+  displayed level 35 can land in the Training Camp.
 - Trainers I through III use the field admission rule at confirmation. Only Mortals below displayed level 35 qualify.
   Keep accepted writes valid during the field exit. The exterior Trainer Leader still accepts level 35.
 - For Trainer II, equip a grade A

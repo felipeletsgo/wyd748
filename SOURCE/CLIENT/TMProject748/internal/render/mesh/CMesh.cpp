@@ -45,15 +45,23 @@ CMesh::~CMesh()
 }
 
 namespace {
-std::optional<int> HandAttachment(const CMesh& mesh)
+struct EquipmentAttachment
+{
+    int hand;
+    int part;
+};
+
+std::optional<EquipmentAttachment> HandAttachment(const CMesh& mesh)
 {
     const auto& skin = *mesh.m_pParentSkin;
     if (!skin.m_pOwner) return {};
     switch (skin.m_nBoneAniIndex)
     {
     case 0: case 1: case 2: case 4: case 5: case 6: case 9: case 10: case 11: case 12: case 45: case 46:
-        if (mesh.m_dwID == g_dwHandIndex[skin.m_nBoneAniIndex][0]) return skin.m_Look.Mesh6;
-        if (mesh.m_dwID == g_dwHandIndex[skin.m_nBoneAniIndex][1]) return skin.m_Look.Mesh7;
+        if (mesh.m_dwID == g_dwHandIndex[skin.m_nBoneAniIndex][0])
+            return EquipmentAttachment{0, skin.m_Look.Mesh6};
+        if (mesh.m_dwID == g_dwHandIndex[skin.m_nBoneAniIndex][1])
+            return EquipmentAttachment{1, skin.m_Look.Mesh7};
         break;
     case 47:
         // This skeleton substitutes only the special rigid weapon meshes.
@@ -62,7 +70,7 @@ std::optional<int> HandAttachment(const CMesh& mesh)
             if (mesh.m_dwID != g_dwHandIndex[47][i]) continue;
             const int part = i == 0 ? skin.m_Look.Mesh6 : skin.m_Look.Mesh7;
             if ((part >= 2889 && part <= 2901) || (part >= 2906 && part <= 2909) ||
-                (part >= 2912 && part <= 2923)) return part;
+                (part >= 2912 && part <= 2923)) return EquipmentAttachment{i, part};
             break;
         }
         break;
@@ -103,12 +111,22 @@ int CMesh::Render(const WydMATRIX& world, bool bright, bool modulateTextureAlpha
     if (!renderer || !renderer->Active()) return 1;
     if (const auto hand = HandAttachment(*this))
     {
-        const int part = *hand;
+        const int part = hand->part;
+        TMMesh* equipment = nullptr;
         if ((part >= 13 && part < 1000) || (part > 2700 && part < MAX_COMMON_MESH))
+            equipment = g_pMeshManager->GetCommonMeshData(part, 0, 20_min);
+        if (auto* swing = m_pParentSkin->m_pSwingEffect[hand->hand])
         {
-            if (auto* equipment = g_pMeshManager->GetCommonMeshData(part, 0, 20_min))
-                renderer->DrawEquipment(*this, *equipment, part, world, cAlpha, bright, *g_pDevice, *g_pTextureManager);
+            if (equipment && swing->m_nWeaponType == 101)
+            {
+                const auto& center = equipment->m_vecCenter;
+                swing->m_magicWeaponBowCenter = WydVECTOR3{center.x, center.y, center.z};
+            }
+            else
+                swing->m_magicWeaponBowCenter.reset();
         }
+        if (equipment)
+            renderer->DrawEquipment(*this, *equipment, part, world, cAlpha, bright, *g_pDevice, *g_pTextureManager);
         return 1;
     }
     if (m_pMesh && m_numPalette)

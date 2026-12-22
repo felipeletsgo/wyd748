@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import vm from 'node:vm';
+import { runLocalizedModule } from './portal-locale-fixture.mjs';
 import test from 'node:test';
 import ts from 'typescript';
 
@@ -21,7 +21,7 @@ function fixture() {
   let identity = 'current-session'; let responder = async () => ({ version: 1, character: detail });
   const calls = [];
   const context = { exports: {}, require: () => ({ displayTime: value => value }), document: { createElement: tag => new Element(tag), createDocumentFragment: () => new Element('fragment') } };
-  vm.runInNewContext(compiled, context);
+  runLocalizedModule(compiled, context);
   const panel = new Element(), title = new Element(), stats = new Element('dl'), equipment = new Element('ul'), saved = new Element(), status = new Element(), refresh = new Element('button');
   const advisor = { clears: 0, rendered: [], clear() { this.clears++; this.rendered = []; }, render(value) { this.rendered.push(value); } };
   const celestialAdvisor = { ...advisor, rendered: [] };

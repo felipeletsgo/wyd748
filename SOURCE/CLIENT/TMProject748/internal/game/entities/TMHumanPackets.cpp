@@ -37,6 +37,7 @@
 #include "TMFont3.h"
 #include "TMSkillJudgement.h"
 #include "TMEffectFirework.h"
+#include "../../app/scenes/FieldSceneTradeSupport.h"
 
 int TMHuman::OnPacketEvent(unsigned int dwCode, char* buf)
 {
@@ -750,17 +751,26 @@ int TMHuman::OnPacketRemoveMob(MSG_STANDARD* pStd)
 int TMHuman::OnPacketSendItem(MSG_STANDARD* pStd)
 {
     auto pSendItem = reinterpret_cast<MSG_SendItem*>(pStd);
+    TMFieldScene* pFScene{};
 
     // Ownership transfers only after PickupItem/PickupAtItem removes the item
-    // from its grid. Apply the same cleanup to Equip, Carry, and Cargo so hover,
-    // sale, and attachment pointers cannot reference freed memory. This is a
-    // local policy equivalent to Empty, not a claim of native cleanup parity.
-    const auto releaseReplacedItem = [](SGridControlItem* item)
+    // from its grid. Retire its tooltip and shared interaction pointers together.
+    const auto releaseReplacedItem = [&pFScene](SGridControlItem* item)
     {
         if (!item)
             return;
         if (SGridControl::m_pLastMouseOverItem == item)
+        {
             SGridControl::m_pLastMouseOverItem = nullptr;
+            if (pFScene)
+            {
+                pFScene->m_capsuleHoverId = 0;
+                pFScene->m_capsuleTooltipInfo = {};
+                pFScene->m_capsuleTooltipDirty = false;
+                if (pFScene->m_pDescPanel)
+                    pFScene->m_pDescPanel->SetVisible(0);
+            }
+        }
         if (SGridControl::m_pLastAttachedItem == item)
             SGridControl::m_pLastAttachedItem = nullptr;
         if (SGridControl::m_pSellItem == item)
@@ -769,8 +779,6 @@ int TMHuman::OnPacketSendItem(MSG_STANDARD* pStd)
             g_pCursor->m_pAttachedItem = nullptr;
         delete item;
     };
-
-    TMFieldScene* pFScene{};
 
     // ObjectManager validates the frame size on entry. Local array capacity
     // bounds each index before any copy or visual effect. Additional source
@@ -802,7 +810,7 @@ int TMHuman::OnPacketSendItem(MSG_STANDARD* pStd)
         memcmp(&pSendItem->Item, &pFScene->m_selectedSeal, sizeof(STRUCT_ITEM)) != 0)
         pFScene->SetInVisibleInputCoin();
 
-    const auto updateMountHPBars = [&] {
+    const auto updateOverheadMountHP = [&] {
         if (m_cMount != 1)
             return;
         const int mountIndex = pMobData->Equip[14].sIndex;
@@ -813,18 +821,6 @@ int TMHuman::OnPacketSendItem(MSG_STANDARD* pStd)
         {
             m_pMountHPBar->SetMaxProgress(displayMax);
             m_pMountHPBar->SetCurrentProgress(displayHP);
-        }
-        if (pFScene)
-        {
-            if (pFScene->m_pMHPBar)
-            {
-                pFScene->m_pMHPBar->SetMaxProgress(displayMax);
-                pFScene->m_pMHPBar->SetCurrentProgress(displayHP);
-            }
-            char text[32]{};
-            sprintf_s(text, "%d", hp);
-            if (pFScene->m_pCurrentMHPText)
-                pFScene->m_pCurrentMHPText->SetText(text, 0);
         }
     };
 
@@ -841,7 +837,8 @@ int TMHuman::OnPacketSendItem(MSG_STANDARD* pStd)
             if (auto* icon = pFScene->m_pGridDRing->GetItem(0, 0))
                 if (auto* item = icon->GetItem())
                     *item = pSendItem->Item;
-        updateMountHPBars();
+        updateOverheadMountHP();
+        pFScene->UpdateMountHealthUI();
         SGridControl::m_sLastMouseOverIndex = -1;
         return 1;
     }
@@ -1006,7 +1003,7 @@ int TMHuman::OnPacketSendItem(MSG_STANDARD* pStd)
         InitAngle(0, m_fAngle, 0);
     }
 
-    updateMountHPBars();
+    updateOverheadMountHP();
 
     if (pFScene)
         pFScene->UpdateScoreUI();
@@ -1070,22 +1067,6 @@ int TMHuman::OnPacketUpdateEquip(MSG_STANDARD* pStd)
             {
                 m_pMountHPBar->SetMaxProgress(displayMax);
                 m_pMountHPBar->SetCurrentProgress(displayHP);
-            }
-            if (g_pCurrentScene->GetSceneType() == ESCENE_TYPE::ESCENE_FIELD)
-            {
-                auto pFScene = static_cast<TMFieldScene*>(g_pCurrentScene);
-                // Equip refresh can arrive before optional 7.59 HUD controls;
-                // the 7.48 character and mount state remain authoritative.
-                if (pFScene->m_pMHPBar)
-                {
-                    pFScene->m_pMHPBar->SetMaxProgress(displayMax);
-                    pFScene->m_pMHPBar->SetCurrentProgress(displayHP);
-                }
-                char szMHP[32] = { 0 };
-                sprintf_s(szMHP, "%d", nMountHP);
-
-                if (pFScene->m_pCurrentMHPText)
-                    pFScene->m_pCurrentMHPText->SetText(szMHP, 0);
             }
         }
     }
@@ -1274,6 +1255,8 @@ int TMHuman::OnPacketUpdateScore(MSG_STANDARD* pStd)
     unsigned short usGuild = pUpdateScore->Guild;
 
     m_usGuild = usGuild;
+    if (g_pCurrentScene && g_pCurrentScene->m_pMyHuman == this)
+        g_pObjectManager->m_stMobData.Guild = usGuild;
 
     if (usGuild)
     {
@@ -1335,24 +1318,6 @@ int TMHuman::OnPacketUpdateScore(MSG_STANDARD* pStd)
                 m_pMountHPBar->SetCurrentProgress(displayHP);
             }
 
-            if (pFScene)
-            {
-                // Score packets also precede optional modern HUD binding on a
-                // 7.48 field scene, so update only controls that actually exist.
-                if (pFScene->m_pMHPBar)
-                {
-                    pFScene->m_pMHPBar->SetMaxProgress(displayMax);
-                    pFScene->m_pMHPBar->SetCurrentProgress(displayHP);
-                }
-
-                if (nMountHP < 0)
-                    nMountHP = 0;
-
-                char szMHP[32]{};
-                sprintf(szMHP, "%d", nMountHP);
-                if (pFScene->m_pCurrentMHPText)
-                    pFScene->m_pCurrentMHPText->SetText(szMHP, 0);
-            }
         }
 
         if (pFScene)
@@ -1483,8 +1448,6 @@ int TMHuman::OnPacketSetHpMp(MSG_SetHpMp* pStd)
                 m_stScore.CurHP, m_stScore.MaxHP);
         resource_ui::Project(pFScene->m_pMPBar, m_stScore.CurMP, m_stScore.MaxMP);
 
-        if (m_pMountHPBar && pFScene->m_pMHPBar && pFScene->m_pMHPBarT)
-            pFScene->m_pMHPBar->SetCurrentProgress(m_pMountHPBar->GetCurrentProgress());
         if (pFScene->m_pMainCharName)
             pFScene->m_pMainCharName->SetText(m_szName, 0);
         if (pFScene->m_pCurrentHPText)
@@ -1514,26 +1477,6 @@ int TMHuman::OnPacketSetHpMp(MSG_SetHpMp* pStd)
             sprintf(szMP, "%u", m_stScore.MaxMP);
             if (pFScene->m_pMaxMPText)
                 pFScene->m_pMaxMPText->SetText(szMP, 0);
-        }
-        if (pFScene->m_pCurrentMHPText && m_pMountHPBar)
-        {
-            int nHP = m_pMountHPBar->GetCurrentProgress();
-            if (!m_cMount)
-                nHP = 0;
-
-            char szMHP[32]{};
-            sprintf(szMHP, "%d", nHP);
-            pFScene->m_pCurrentMHPText->SetText(szMHP, 0);
-        }
-        if (pFScene->m_pMaxMHPText && m_pMountHPBar)
-        {
-            int nMaxHP = m_pMountHPBar->GetMaxProgress();
-            if (!m_cMount)
-                nMaxHP = 0;
-
-            char szMHP[32]{};
-            sprintf(szMHP, "%d", nMaxHP);
-            pFScene->m_pMaxMHPText->SetText(szMHP, 0);
         }
     }
     if (m_stScore.CurHP > 0)
@@ -1948,7 +1891,9 @@ int TMHuman::OnPacketTrade(MSG_Trade* pStd)
 			if (g_pCursor && g_pCursor->m_pAttachedItem && g_pCursor->m_pAttachedItem == pPickedItem)
 				g_pCursor->m_pAttachedItem = 0;
 
-            SAFE_DELETE(pPickedItem);
+			// Replace the peer visual and clear shared hover aliases first. A
+			// stationary cursor must not retain a deleted seal tooltip.
+			WYD748_ReleaseAutoTradeItem(pPickedItem);
 
             if (pStd->Item[i].sIndex > 0)
             {
@@ -1967,6 +1912,16 @@ int TMHuman::OnPacketTrade(MSG_Trade* pStd)
                 }
             }
         }
+		if (bChanged)
+		{
+			SGridControl::m_pLastMouseOverItem = nullptr;
+			SGridControl::m_sLastMouseOverIndex = -1;
+			pScene->m_capsuleHoverId = 0;
+			pScene->m_capsuleTooltipInfo = {};
+			pScene->m_capsuleTooltipDirty = false;
+			if (pScene->m_pDescPanel)
+				pScene->m_pDescPanel->SetVisible(0);
+		}
 
 		auto pOPGold = (SText*)pScene->m_pControlContainer->FindControl(TMT_TRADE_OPGOLD);
 
@@ -1979,9 +1934,9 @@ int TMHuman::OnPacketTrade(MSG_Trade* pStd)
 			auto pMyCheck = (SButton*)pScene->m_pControlContainer->FindControl(TMB_TRADE_MYCHECK);
 			auto pOtherCheck = (SButton*)pScene->m_pControlContainer->FindControl(TMB_TRADE_OPCHECK);
 			if (pMyCheck)
-				pMyCheck->m_bSelected = 0;
+				pMyCheck->SetSelected(0);
 			if (pOtherCheck)
-				pOtherCheck->m_bSelected = 0;
+				pOtherCheck->SetSelected(0);
 
 			pScene->m_dwLastCheckTime = g_pApp->m_pTimerManager->GetServerTime();
 			g_pObjectManager->m_stTrade.MyCheck = pMyCheck ? pMyCheck->m_bSelected : 0;
@@ -2150,7 +2105,7 @@ int TMHuman::OnPacketCNFCheck(MSG_STANDARD* pStd)
 
 	auto pMyCheckButton = (SButton*)g_pCurrentScene->m_pControlContainer->FindControl(TMB_TRADE_MYCHECK);
 	if (pMyCheckButton)
-		pMyCheckButton->m_bSelected = 1;
+		pMyCheckButton->SetSelected(1);
 	return 1;
 }
 
@@ -2187,11 +2142,21 @@ int TMHuman::OnPacketReqRanking(MSG_STANDARDPARM2* pStd)
         const auto challengeMode = static_cast<unsigned int>(pStd->Parm2) % challenge_label::kModes;
         char szMode[64]{};
         challenge_label::Format(g_UIString[challenge_label::kFirstUIString + challengeMode], challengeMode, szMode);
+        // Keep the mode together when the dialog wraps Windows-1252 text.
+        for (char& character : szMode) {
+            if (character == ' ') character = static_cast<char>(0xa0);
+        }
 
-        char szTemp[128]{};
-        sprintf(szTemp, g_pMessageStringTable[153], pHuman->m_szName, szMode);
+        char name[sizeof(pHuman->m_szName) + 1]{};
+        bounded_text::Copy(name, pHuman->m_szName, sizeof(pHuman->m_szName));
+        char question[256]{};
+        bounded_text::Format(question, g_pMessageStringTable[153], name, szMode);
+        const auto length = strlen(question);
+        char text[256]{};
+        bounded_text::Format(text, "%s%s%s", question,
+            length && question[length - 1] != ' ' ? " " : "", g_pMessageStringTable[154]);
 
-        pScene->m_pMessageBox->SetMessage(szTemp, MSG_PlayerChallenge_Opcode, g_pMessageStringTable[154]);
+        pScene->m_pMessageBox->SetWrappedMessage(text, MSG_PlayerChallenge_Opcode);
         pScene->m_pMessageBox->SetVisible(1);
         pScene->m_pMessageBox->m_dwArg = pStd->Parm1;
     }

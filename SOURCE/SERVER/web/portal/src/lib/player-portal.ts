@@ -7,9 +7,11 @@ import { SubCelestialAdvisor } from './subcelestial-advisor';
 import { StorageView } from './storage-view';
 import { GuildManager } from './guild-manager';
 import type { components } from './api.generated';
+import { activePortalLocale } from './portal-locale';
+
+const { t, numberLocale } = activePortalLocale();
 type Session = { version: number; authenticated: boolean; username: string; csrf: string };
 type Character = components['schemas']['PlayerProfileResponse']['profile']['characters'][number];
-type PortalLocale = 'en' | 'pt';
 export class ApiError extends Error {
   readonly status: number | undefined;
   constructor(message: string, status?: number) {
@@ -17,41 +19,6 @@ export class ApiError extends Error {
     this.name = 'ApiError';
     this.status = status;
   }
-}
-const portalMessages: Record<PortalLocale, {
-  logout: string;
-  loading: string;
-  signingOut: string;
-  serviceUnavailableLater: string;
-  serviceUnavailable: string;
-  connectionUnavailable: string;
-}> = {
-  en: {
-    logout: 'Logout',
-    loading: 'Loading…',
-    signingOut: 'Signing out…',
-    serviceUnavailableLater: 'Service unavailable. Please try again later.',
-    serviceUnavailable: 'Service unavailable',
-    connectionUnavailable: 'Connection unavailable. Please try again later.',
-  },
-  pt: {
-    logout: 'Sair',
-    loading: 'Carregando…',
-    signingOut: 'Saindo…',
-    serviceUnavailableLater: 'Serviço indisponível. Tente novamente mais tarde.',
-    serviceUnavailable: 'Serviço indisponível',
-    connectionUnavailable: 'Conexão indisponível. Tente novamente mais tarde.',
-  },
-};
-function portalLocale(preferred?: string): PortalLocale {
-  const docLang = typeof document !== 'undefined' ? document.documentElement?.lang?.trim() ?? '' : '';
-  const navLang = typeof navigator !== 'undefined' ? navigator.language?.trim() ?? '' : '';
-  const tag = (preferred?.trim() || docLang || navLang || 'en').toLowerCase();
-  return tag === 'pt' || tag.startsWith('pt-') ? 'pt' : 'en';
-}
-function text(key: keyof typeof portalMessages.en, locale?: string): string {
-  const lang = portalLocale(locale);
-  return portalMessages[lang]?.[key] ?? portalMessages.en[key];
 }
 const base = '/api/player/v1';
 let session: Session | undefined;
@@ -119,16 +86,16 @@ async function api<T>(path: string, body?: Record<string, string>): Promise<T> {
   if (response.status === 401 && session?.authenticated && requestSession === session) {
     session = undefined;
     clearProfile();
-    status('login-status', 'Your website session ended. Reload this page to sign in.', true);
+    status('login-status', t("Your website session ended. Reload this page to sign in."), true);
     updateLogin();
   }
-  if (!data) throw new ApiError(text('serviceUnavailableLater'), response.status);
-  if (!response.ok) throw new ApiError(typeof data.error === 'string' ? data.error : text('serviceUnavailable'), response.status);
-  if (data.version !== 1) throw new ApiError('Unsupported API version', response.status);
+  if (!data) throw new ApiError(t("Service unavailable. Please try again later."), response.status);
+  if (!response.ok) throw new ApiError(typeof data.error === 'string' ? t(data.error) : t("Service unavailable"), response.status);
+  if (data.version !== 1) throw new ApiError(t("Unsupported API version"), response.status);
   return data as T;
 }
 function message(error: unknown): string {
-  return error instanceof Error && error.name !== 'TimeoutError' && error.name !== 'TypeError' ? error.message : text('connectionUnavailable');
+  return error instanceof Error && error.name !== 'TimeoutError' && error.name !== 'TypeError' ? error.message : t("Connection unavailable. Please try again later.");
 }
 const classes = ['TransKnight', 'Foema', 'BeastMaster', 'Hunter'];
 const evolutions: Record<string, string> = { mortal: 'Mortal', arch: 'Arch', celestial: 'Celestial', subcelestial: 'Subcelestial' };
@@ -138,7 +105,7 @@ function characters(id: string, rows: Character[]) {
   rows.slice(0, 4).forEach(character => {
     const row = document.createElement('tr');
     // Native persisted levels are zero-based. Names are always text, never HTML.
-    const values = [character.name, classes[character.class] ?? 'Unknown', String(character.level + 1), evolutions[character.evolution] ?? 'Unknown'];
+    const values = [character.name, classes[character.class] ?? t("Unknown"), String(character.level + 1), evolutions[character.evolution] ?? t("Unknown")];
     values.forEach((value, index) => {
       const cell = document.createElement('td');
       if (index === 0) {
@@ -149,15 +116,15 @@ function characters(id: string, rows: Character[]) {
     });
     fragment.append(row);
   });
-  if (rows.length === 0) { const row = document.createElement('tr'); const cell = document.createElement('td'); cell.colSpan = 4; cell.className = 'empty-row'; cell.textContent = 'No characters yet. Create your first character in the game.'; row.append(cell); fragment.append(row); }
+  if (rows.length === 0) { const row = document.createElement('tr'); const cell = document.createElement('td'); cell.colSpan = 4; cell.className = 'empty-row'; cell.textContent = t("No characters yet. Create your first character in the game."); row.append(cell); fragment.append(row); }
   target.replaceChildren(fragment);
 }
 function renderProfile(data: components['schemas']['PlayerProfileResponse']) {
   const name = element('profile-username'); if (name) name.textContent = data.profile.username;
-  const balance = element('profile-balance'); if (balance) balance.textContent = `Cash: ${data.profile.donate.toLocaleString('en-US')}`;
+  const balance = element('profile-balance'); if (balance) balance.textContent = t("Cash: {amount}", { amount: data.profile.donate.toLocaleString(numberLocale) });
   characters('profile-characters', data.profile.characters);
-  const created = element('profile-created'); if (created) created.textContent = `Account created: ${displayTime(data.profile.createdAt)}`;
-  const asOf = element('profile-asof'); if (asOf) asOf.textContent = `Saved account snapshot: ${displayTime(data.profile.asOf)}`;
+  const created = element('profile-created'); if (created) created.textContent = t("Account created: {date}", { date: displayTime(data.profile.createdAt) });
+  const asOf = element('profile-asof'); if (asOf) asOf.textContent = t("Saved account snapshot: {date}", { date: displayTime(data.profile.asOf) });
   status('profile-status', '');
   void guildManager?.load();
 }
@@ -180,7 +147,7 @@ function clearProfile() {
   if (profilePanel) profilePanel.hidden = true;
   const logoutButton = element<HTMLButtonElement>('logout-button');
   if (logoutButton) {
-    logoutButton.textContent = text('logout');
+    logoutButton.textContent = t("Logout");
     logoutButton.disabled = false;
   }
   for (const id of ['profile-username', 'profile-balance', 'profile-created', 'profile-asof', 'profile-status', 'logout-status', 'profile-characters']) {
@@ -208,14 +175,14 @@ async function profile(rosterOnly = false) {
   pendingProfile = undefined;
   const logoutButton = element<HTMLButtonElement>('logout-button');
   if (logoutButton) {
-    logoutButton.textContent = text('logout');
+    logoutButton.textContent = t("Logout");
     logoutButton.disabled = false;
   }
   if (element('logout-status')) status('logout-status', '');
   if (!rosterOnly) cargoView?.select(null);
   loginPanel.hidden = true; profilePanel.hidden = false;
   if (!rosterOnly) void accountSessions?.load();
-  status('profile-status', text('loading'));
+  status('profile-status', t("Loading…"));
   try {
     const data = await api<components['schemas']['PlayerProfileResponse']>('/profile');
     if (revision !== profileRevision || identity !== session || !session?.authenticated) return;
@@ -240,18 +207,18 @@ function connectForm(id: string, path: string, statusID: string) {
     const button = form.querySelector<HTMLButtonElement>('button[type="submit"]');
     if (!session || !button || button.disabled) return;
     if (path === '/accounts' && !registrationChallenge?.token) {
-      updateRegistration('Complete human verification before creating an account.'); return;
+      updateRegistration(t("Complete human verification before creating an account")); return;
     }
-    if (path === '/login' && !loginChallenge?.token) { updateLogin('Complete human verification before signing in.'); return; }
+    if (path === '/login' && !loginChallenge?.token) { updateLogin(t("Complete human verification before signing in")); return; }
     const data = new FormData(form); const body: Record<string, string> = {};
     for (const key of ['username', 'password', 'passwordConfirmation']) { const value = data.get(key); if (typeof value === 'string') body[key] = value; }
     if (path === '/accounts') { body.turnstileToken = registrationChallenge!.token; registrationSubmitting = true; }
     if (path === '/login') { body.turnstileToken = loginChallenge!.token; loginSubmitting = true; }
-    button.disabled = true; status(statusID, path === '/login' ? 'Signing in…' : 'Creating your account…');
+    button.disabled = true; status(statusID, path === '/login' ? t("Signing in…") : t("Creating your account…"));
     try {
       const result = await api<Session>(path, body);
-      if (path === '/login') { session = result; form.reset(); status(statusID, 'Signed in.'); await profile(); }
-      else { form.reset(); status(statusID, 'Account created.'); }
+      if (path === '/login') { session = result; form.reset(); status(statusID, t("Signed in.")); await profile(); }
+      else { form.reset(); status(statusID, t("Account created.")); }
     } catch (error) { status(statusID, message(error), true); }
     finally {
       form.querySelectorAll<HTMLInputElement>('input[type="password"]').forEach(input => { input.value = ''; });
@@ -301,15 +268,15 @@ async function initialize() {
   }
   const logoutButton = element<HTMLButtonElement>('logout-button');
   if (logoutButton) {
-    logoutButton.textContent = text('logout');
+    logoutButton.textContent = t("Logout");
     logoutButton.addEventListener('click', async () => {
       const logoutIdentity = session;
       if (loggingOut || logoutButton.disabled || !logoutIdentity?.authenticated) return;
       const revision = ++logoutRevision;
       loggingOut = true;
-      logoutButton.textContent = text('logout');
+      logoutButton.textContent = t("Logout");
       logoutButton.disabled = true;
-      logoutStatus(text('signingOut'));
+      logoutStatus(t("Signing out…"));
       try {
         await api('/logout', {});
         if (revision !== logoutRevision || session !== logoutIdentity) return;
@@ -320,7 +287,7 @@ async function initialize() {
         if (revision === logoutRevision && session === logoutIdentity && session?.authenticated) {
           loggingOut = false;
           logoutStatus(message(error), true);
-          logoutButton.textContent = text('logout');
+          logoutButton.textContent = t("Logout");
           logoutButton.disabled = false;
           applyPendingProfile(logoutIdentity);
         }

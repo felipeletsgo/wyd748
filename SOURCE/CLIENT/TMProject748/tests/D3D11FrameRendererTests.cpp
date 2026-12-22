@@ -19,6 +19,7 @@
 #include "TMFieldScene.h"
 #include "TMGround.h"
 #include "TMHuman.h"
+#include "TMLeaf.h"
 #include "TMMesh.h"
 #include "TMObjectContainer.h"
 #include "TMSkinMesh.h"
@@ -380,6 +381,33 @@ void CheckSceneryDraw(FrameRenderer11& renderer, HWND window, RenderDevice& owne
     }
     TMTree tree(331);
     draw(tree, 0);
+
+    TMLeaf leaf(312);
+    leaf.m_stLookInfo.Skin0 = static_cast<unsigned char>(leaf.m_dwObjType - 55);
+    leaf.InitObject();
+    leaf.InitPosition(2118.5f, 0, 2134.5f);
+    leaf.m_dwKey = 0x4567;
+    auto& camera = g_pObjectManager->m_pCamera->m_cameraPos;
+    const auto savedCamera = camera;
+    camera = {2118.5f, 0, 2129.5f};
+    WydMatrixTranslation(&owner.m_matView, -2118.5f, 0, -2129.5f);
+    const auto checkLeaf = [&](float expectedOpacity, const char* message) {
+        auto& opacity = leaf.m_pSkinMesh->m_materials.Diffuse.a;
+        opacity = -1.0f;
+        leaf.FrameMove(0);
+        leaf.Render();
+        Expect(opacity == expectedOpacity, message);
+    };
+    checkLeaf(1.0f, "Draw the Armia flowerbed inside the view despite its sector key");
+    owner.m_matView._41 += 100.0f;
+    checkLeaf(-1.0f, "Cull the nearby flowerbed outside the view");
+    owner.m_matView._41 -= 100.0f;
+    checkLeaf(1.0f, "Restore the flowerbed as soon as it returns to view");
+    camera.z -= 30.0f;
+    checkLeaf(-1.0f, "Cull the flowerbed beyond the leaf distance limit");
+    camera = savedCamera;
+    WydMatrixIdentity(&owner.m_matView);
+    std::puts("Armia flowerbed visibility PASS");
 }
 
 void CheckAnimatedScenery(RenderDevice& owner, TextureManager& textures)
@@ -974,6 +1002,7 @@ void CheckTravelUI(TMFieldScene& scene)
 {
     scene.m_eSceneType = ESCENE_TYPE::ESCENE_FIELD;
     auto* list = new SListBox(-2, 10, 10, 0, 0, 260, 200, 0, RENDERCTRLTYPE::RENDER_IMAGE_STRETCH, 1, 0, 0);
+    list->SetControlID(12545);
     scene.m_pPotalList = list;
     auto* panel = new SPanel(-2, 0, 0, 90, 90, 0, RENDERCTRLTYPE::RENDER_IMAGE_STRETCH);
     scene.m_pPotalPanel = panel;
@@ -990,6 +1019,10 @@ void CheckTravelUI(TMFieldScene& scene)
     }
     scene.SetVisiblePotal(1, 0);
     Expect(panel->IsVisible() && list->m_nNumItem == 10, "Recover portal selection");
+    Expect(list->OnMouseEvent(WM_RBUTTONUP, 0, 32, 8) == 1 && list->GetSelectedIndex() == -1,
+        "The release of the inventory right-click does not select a travel row");
+    Expect(list->OnMouseEvent(WM_LBUTTONUP, 0, 32, 8) == 1 && list->GetSelectedIndex() == 0,
+        "A left-click selects the travel row");
     scene.SetVisiblePotal(1, 6);
     Expect(!panel->IsVisible() && !list->m_nNumItem, "Reject an unavailable portal page");
     std::puts("Portal panel recovery passed");

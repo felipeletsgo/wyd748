@@ -124,8 +124,22 @@ void TMFieldScene::SetVisibleHellGateStore(int bShow)
 		CloseInventoryPeers(m_pHellgateStore);
 		if (m_pInvenPanel)
 			m_pInvenPanel->SetVisible(1);
+		const bool dionys = m_merchantPricePolicies.IsDionys(m_dwHellStoreID);
 		if (m_pHellStoreDesc)
-			LoadMsgText2(m_pHellStoreDesc, (char*)"UI\\hellStoredesc.txt", 0, 20);
+			LoadMsgText2(m_pHellStoreDesc, "UI\\hellStoredesc.txt", dionys ? 101 : 0, dionys ? 107 : 20);
+		// The native panel shares 6192 between the image button and its caption button.
+		for (auto* node = m_pHellgateStore->m_pDown; node; node = node->m_pNextLink)
+		{
+			auto* control = static_cast<SControl*>(node);
+			if (control->GetControlID() != TMB_HELLSTORE_OK || control->m_eCtrlType != CONTROL_TYPE::CTRL_TYPE_BUTTON)
+				continue;
+			auto* action = static_cast<SButton*>(control);
+			if (action->m_GCPanel.pFont)
+			{
+				action->SetText(const_cast<char*>(ui_text::RowOr(g_UIString, dionys ? 11 : 162, dionys ? "Create" : "Buy")));
+				break;
+			}
+		}
 
 		m_pHellgateStore->SetVisible(1);
 		if (g_pDevice)

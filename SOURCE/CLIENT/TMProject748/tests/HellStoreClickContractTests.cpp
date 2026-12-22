@@ -65,6 +65,9 @@ int RunHellStoreClickContractTests(int& checks)
         ui.find("m_pHellStoreDesc = static_cast<SListBox*>(m_pControlContainer->FindControl(6201u))") != std::string::npos &&
         ui.find("m_pGridHellStore = static_cast<SGridControl*>(m_pControlContainer->FindControl(6208u))") != std::string::npos,
         "A02-06 the live store owns its existing panel, description and grid bindings");
+    check(source_contract::Before(ui, "FindControl(6208u)", "m_pGridHellStore->m_bSelectEnable = 1;") &&
+        source_contract::Before(ui, "FindControl(6208u)", "m_pGridHellStore->m_eGridType = TMEGRIDTYPE::GRID_SHOP;"),
+        "the Hell Gate sale area accepts items through the merchant grid handler");
 
     const auto scene = ReadSceneUnit("TMFieldScene.cpp");
     check(scene.find("stHellBuy.Header.Type = 701;") != std::string::npos &&
