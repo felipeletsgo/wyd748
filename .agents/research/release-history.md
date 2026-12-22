@@ -7,9 +7,33 @@ This archive preserves dated release and implementation records. Delivery and pe
 
 ### Patch 48208 beta candidate — 2026-12-21
 
-This candidate pairs admission revision 8 with the Windows DX11 patch and
-the bilingual portal. Record publication and activation evidence after the
-release gates pass.
+Release `20261222T002414Z` activated at 00:30:16 UTC on December 22.
+The committed release source is `7732043354ebe4a29c8b0f2450bc628ee2faa236`.
+The Compose image is `wyd:48208-c47104d0c1fb`.
+
+- Release archive SHA-256 is `c47104d0c1fba9a65a755f2e7afb600733dad023866fd1cbbd72e4304a9af40e`.
+  Manifest SHA-256 is `a22136c24b2781691e09d99d26d57ac230f9da643560d2e39d52ae8e99a62746`.
+  All 14,371 files matched after extraction. The image and running applications passed hash verification.
+- Patch `48208` SHA-256 is `a786aa492e89b878ffe7022b681034c74f941c3f4e4ee9f2c2efecdbd051ce3b`.
+  HTTP and HTTPS returned the same feed and ZIP. All 23 entries matched.
+  Catalog prices matched the server, portal and three client catalogs.
+- `WYD.exe` SHA-256 is `a3021627e2f676f1c54bf5f3ac1bfcb4b010cb811629e368c327d10d57f562cb`.
+  `WydCrashReporter.dll` SHA-256 is `76415ca187738dfe11853a27a82db15076ce5e59efe0de3554690cbda6b69313`.
+  The Release build passed the DX11 WARP gates and WER capture.
+  The capture receipt is `a25a93c90d854d868f3d18a2bdbb0a50`.
+- The pre-activation backup `wydgo-20261222T002448Z.dump` restored in isolation at schema v22.
+  The reopened store verified six accounts. The census found zero reserved QA items,
+  active QA NPC definitions or legacy seals requiring recovery.
+- Both channels, the player API and socket relays restarted. Each channel registered
+  one heartbeat. PostgreSQL kept its running container. No fatal lines appeared
+  after readiness. The public English and Portuguese routes reported 7.48.208.
+- The public guild list was empty. An absent guild mark returned HTTP 404 with
+  `Cache-Control: no-store`. Positive guild mark and 7.48.208 gameplay acceptance remain pending.
+
+The [Go validation](https://github.com/felipeletsgo/wyd748/actions/runs/50934078595/job/157233480534)
+passed for the release source. The subsequent native schema probe fix passed
+the [repository validation](https://github.com/felipeletsgo/wyd748/actions/runs/50934554386/job/157235066553).
+Keep patch 48208 and select a rollback image compatible with revision 8.
 
 ### Public Cloudflare Web Analytics — 2026-12-21
 

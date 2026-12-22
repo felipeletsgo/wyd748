@@ -1,25 +1,29 @@
 # Current project state
 
-Reviewed on 2026-12-21. Use this page for the latest recorded deployment and
+Reviewed on 2026-12-22 UTC. Use this page for the latest recorded deployment and
 launch decisions. Use the owning documents for procedures and defect status.
 
-## Active release 7.48.207 beta
+## Active release 7.48.208 beta
 
-Release `20261220T070719Z` became active at 07:11:58 UTC on 2026-12-20.
-Both game channels and the player API passed readiness after the restart.
-PostgreSQL stayed online at schema v22. The guild mark views were migrated
-before activation. A verified copy of the production backup passed the restore,
-ownership, and write and reopen checks.
+Release `20261222T002414Z` became active at 00:30:16 UTC on 2026-12-22.
+The launcher serves mandatory patch `48208`. Both channels require client
+revision `0x07480008` or later in this release line. The portal advertises
+7.48.208 in English and Brazilian Portuguese.
 
-The [guild mark route](bug-register.md#guild-mark-route-activation) now reaches the player API through Caddy.
+The two game channels and player API passed readiness. PostgreSQL stayed
+online at schema v22. The production backup passed an isolated restore on
+the same schema. The restored snapshot contained zero reserved QA items and
+zero seals requiring recovery.
+
+Windows DX11 build, WARP and crash capture checks passed for the published pair.
+Gameplay acceptance for 7.48.208 remains pending.
+The [release receipt](../.agents/research/release-history.md#patch-48208-beta-candidate--2026-12-21)
+records the exact artifacts, deployment verification and rollback requirements.
+
+## Public portal and launcher routes
+
+The [guild mark route](bug-register.md#guild-mark-route-activation) reaches the player API through Caddy.
 The public endpoint honors `no-store`. Client acceptance still needs a published mark.
-
-The mandatory patch `48207` contains the validated Windows DX11 pair and replaces
-all ten filtered client catalogs. Both channels require build `0x07480007` or
-later in this release line. The public feed and ZIP passed HTTP and HTTPS checks.
-At activation, all 29 installed files matched the published ZIP. The owner confirmed shop use,
-combat, player trade, and NPC purchases and sales (`CLIENT-TESTED`). See the
-[release receipt](../.agents/research/release-history.md#patch-48207-beta-candidate--2026-12-20).
 
 The official portal serves English at `/` and Brazilian Portuguese at `/pt/`.
 Production browser checks passed for Portuguese registration, sign-in, and sign-out.
@@ -39,32 +43,22 @@ plan does not support path exclusions. Both origins install the beacon manually
 on public pages. The [analytics receipt](../.agents/research/release-history.md#public-cloudflare-web-analytics--2026-12-21)
 records the scope, the bilingual privacy notices, and verification for both
 hostnames.
-The 04:00 UTC final acceptance created, logged into and logged out of a
-Portuguese test account, then revalidated the HTTPS launcher feed, patch 48207,
-readiness and both channel ports.
 
-The launcher patch feed is now HTTPS-only. Caddy redirects HTTP requests to the
-official HTTPS host with status 308. The Caddy reload receipt and post-change
-checks are recorded in the release history.
-The first standalone-fragment attempt was rolled back after internal route
-probes returned 502. The final reload used the Compose fragment and preserved
-all application container start times.
-The final launcher probe downloaded the HTTPS feed, guild export and patch
-48207 successfully. Both channel status samples and TCP listeners passed.
+The launcher patch feed uses HTTPS. Caddy redirects HTTP requests to the
+HTTPS host with status 308. The Caddy reload receipt and post-change checks
+appear in the release history.
 
 ## Pre-activation validation
 
-The locally installed Win32 revision 7 candidate matches the
-[current isolated crash capture](bug-register.md#current-installed-crash-capture).
-The public patch retains its original pair. The next local candidate includes
-the party revival, minimap and trade approval corrections.
-See the active release for published gameplay evidence.
+The locally installed Win32 revision 8 candidate matches the published
+7.48.208 pair. See the active release receipt for its crash capture evidence.
 The [candidate validation](bug-register.md#december-17-candidate-validation) records focused server and PostgreSQL checks.
 The [December 18 follow-up](bug-register.md#december-18-candidate-validation) covers critical persistence, autosave, shutdown, hatchling recovery, and restored instance entry.
 The December 18 Windows race sweep passed all 2,078 selected game and companion tests.
 Another 96 service tests passed. Local PostgreSQL records cover all four required CI-02 integrations.
 The [Windows inventory](bug-register.md#december-18-candidate-validation) matched 4,689 of 4,930 Go test functions to individual pass records.
-The unrestricted Go suite result remains pending.
+The 7.48.208 commit passed the unrestricted GitHub Go suite with PostgreSQL,
+the storage race checks, vet and the server build.
 
 ## Source and release contracts
 
@@ -145,7 +139,7 @@ Keep the release in beta until these checks have evidence for the selected candi
 
 | Acceptance | Evidence still required |
 | --- | --- |
-| Backup recovery | The 48207 pre-migration archive passed restore, ownership and write/read after reopening. Verify retained copies, rotation and operator alert delivery on independent hosts. [Restore procedure](server/public-launch.md#database-restore-rehearsal) |
+| Backup recovery | The 48208 archive passed restore, ownership and write/read after reopening. Verify retained copies, rotation and operator alert delivery on independent hosts. [Restore procedure](server/public-launch.md#database-restore-rehearsal) |
 | Launch topology | [IN-009](bug-register.md#in-009--standalone-channels-share-durable-instance-rows) passed local PostgreSQL checks. Run both Linux channel processes. Verify login, durable save, instance recovery after restart, channel transfer and relogin. [Deployment procedure](server/public-launch.md) |
 | QA content | Patch 48207 supplies all ten launch-filtered catalogs. The restored production snapshot contained zero reserved items in accounts, projections and shops, and zero active QA NPC definitions. Verify installation through the launcher. See [REL-03](bug-register.md#december-20-launch-catalog-review). |
 | Final release artifacts | Match security and build checks to the executable hashes selected for launch. [Audit evidence](server/prelaunch-audit-2026-11-26.md#validation-and-release-evidence) |
@@ -176,6 +170,8 @@ Verify the selected backup separately if database restoration is necessary. Foll
 
 ## Historical records
 
+The [48207 deployment receipt](../.agents/research/release-history.md#patch-48207-beta-candidate--2026-12-20)
+covers the preceding Windows client, schema migration and gameplay verification.
 The [48206 deployment receipt](../.agents/research/release-history.md#docker-compose-and-patch-48206--2026-12-13)
 covers the previous release, launcher and backup evidence.
 The [release and implementation history](../.agents/research/release-history.md#november-2026-release-records)
